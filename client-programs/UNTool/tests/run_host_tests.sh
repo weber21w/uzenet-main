@@ -1,0 +1,260 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+python3 tests/build_layout_test.py
+python3 tests/test_sd_release_builder.py
+python3 tests/test_provisioning_contract.py
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fsanitize=address,undefined \
+    -Itests/fake -I. tests/tool_update_check_test.c tool_update_check.c \
+    -Wl,--gc-sections -o /tmp/untool-version-check-test
+/tmp/untool-version-check-test
+cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_H=86 -fsanitize=address,undefined -Itests/fake -I. tests/console_history_test.c -o /tmp/untool-history-test
+/tmp/untool-history-test
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/ip_address_test.c ip_address.c -o /tmp/untool-ip-family-test
+/tmp/untool-ip-family-test
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/tls_connect_test.c esp_tls_connect.c -o /tmp/untool-tls-family-test
+/tmp/untool-tls-family-test
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/bootloader_test.c bootloader.c -o /tmp/untool-bootloader-test
+/tmp/untool-bootloader-test
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/diagnostics_test.c diagnostics.c -o /tmp/untool-diagnostics-test
+/tmp/untool-diagnostics-test
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fsanitize=address,undefined -Itests/fake -I. tests/diagnostic_export_test.c diagnostic_ui.c -Wl,--gc-sections -o /tmp/untool-diagnostic-export-test
+/tmp/untool-diagnostic-export-test
+cc -std=gnu99 -Wall -Wextra -Werror -Wno-misleading-indentation -fsanitize=address,undefined -Itests/fake -I. tests/network_ota_test.c network_ota.c -o /tmp/untool-network-ota-test
+/tmp/untool-network-ota-test
+cc -std=gnu99 -Wall -Wextra -Werror -Wno-misleading-indentation -fsanitize=address,undefined -Itests/fake -I. tests/remote_help_test.c remote_help.c remote_help_state.c -o /tmp/untool-remote-help-test
+/tmp/untool-remote-help-test
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/remote_help_state_test.c remote_help_state.c -o /tmp/untool-help-state-test
+/tmp/untool-help-state-test
+python3 tests/test_startup_update.py
+cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
+    -ffunction-sections -fdata-sections -fsanitize=address,undefined -Itests/fake -I. \
+    tests/console_mode_test.c console_history.c -Wl,--gc-sections -o /tmp/untool-console-mode-test
+/tmp/untool-console-mode-test
+cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
+    -ffunction-sections -fdata-sections -fsanitize=address,undefined -Itests/fake -I. \
+    tests/mode_status_ui_test.c ui_log.c -Wl,--gc-sections -o /tmp/untool-mode-status-test
+/tmp/untool-mode-status-test
+
+for source in \
+	UNTool.c platform_uart.c platform_sd.c esp_cfg.c esp_hw.c \
+	esp_flash_layout.c esp_at_cmd.c ip_address.c esp_sysflash.c esp_at_escape.c esp_rom.c \
+	esp_wifi_scan.c esp_validate.c esp_recovery.c ui_log.c input_text.c input_keyboard.c input_pad.c \
+	esp_device.c account_tools.c uzenet_config.c uzenet_ca.c uzenet_enroll.c uzenet_cert.c uzenet_assoc.c
+do
+	cc -std=gnu99 -Wall -Wextra -Werror \
+		-DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
+		-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c -fsyntax-only "$source"
+done
+
+cc -std=gnu99 -Wall -Wextra -Werror \
+	-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+	tests/rom_protocol_host_test.c esp_rom.c \
+	-o tests/rom_protocol_host_test
+./tests/rom_protocol_host_test
+rm -f tests/rom_protocol_host_test
+cc -std=gnu99 -Wall -Wextra -Werror -DUNTOOL_ESP32C3 \
+    -Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+    tests/rom_protocol_host_test.c esp_rom.c -o tests/rom_protocol_host_test
+./tests/rom_protocol_host_test
+rm -f tests/rom_protocol_host_test
+
+cc -std=gnu99 -Wall -Wextra -Werror \
+	-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+	tests/firmware_dependency_host_test.c esp_validate.c \
+	-o tests/firmware_dependency_host_test
+./tests/firmware_dependency_host_test
+rm -f tests/firmware_dependency_host_test
+cc -std=gnu99 -Wall -Wextra -Werror -DUNTOOL_ESP32C3 \
+    -Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+    tests/firmware_dependency_host_test.c esp_validate.c -o tests/firmware_dependency_host_test
+./tests/firmware_dependency_host_test
+rm -f tests/firmware_dependency_host_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections \
+	-DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
+	-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+	tests/wifi_scan_parser_test.c esp_wifi_scan.c \
+	-Wl,--gc-sections -o tests/wifi_scan_parser_test
+./tests/wifi_scan_parser_test
+rm -f tests/wifi_scan_parser_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
+    -ffunction-sections -fdata-sections -Itests/fake -I. \
+    tests/wifi_scan_capture_test.c -Wl,--gc-sections -o tests/wifi_scan_capture_test
+./tests/wifi_scan_capture_test
+rm -f tests/wifi_scan_capture_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections \
+	-fsanitize=address,undefined -fno-omit-frame-pointer \
+	-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+	tests/uzenet_enroll_parser_test.c uzenet_enroll.c uzenet_cert.c \
+	-Wl,--gc-sections -fsanitize=address,undefined -o tests/uzenet_enroll_parser_test
+./tests/uzenet_enroll_parser_test
+rm -f tests/uzenet_enroll_parser_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -DESP_CONSOLE_STANDALONE \
+    -Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+    tests/uzenet_enroll_parser_test.c uzenet_enroll.c uzenet_cert.c \
+    -o tests/uzenet_enroll_parser_test
+./tests/uzenet_enroll_parser_test
+rm -f tests/uzenet_enroll_parser_test
+
+
+cc -std=gnu99 -Wall -Wextra -Werror \
+	-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+	tests/uzenet_enroll_download_test.c uzenet_enroll.c \
+	-o tests/uzenet_enroll_download_test
+./tests/uzenet_enroll_download_test
+rm -f tests/uzenet_enroll_download_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -DESP_CONSOLE_STANDALONE \
+    -Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+    tests/uzenet_enroll_download_test.c uzenet_enroll.c \
+    -o tests/uzenet_enroll_download_test
+./tests/uzenet_enroll_download_test
+rm -f tests/uzenet_enroll_download_test
+
+
+cc -std=gnu99 -Wall -Wextra -Werror \
+	-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+	tests/uzenet_config_host_test.c uzenet_config.c \
+	-o tests/uzenet_config_host_test
+./tests/uzenet_config_host_test
+rm -f tests/uzenet_config_host_test
+
+
+cc -std=gnu99 -Wall -Wextra -Werror \
+	-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+	tests/esp_sysflash_host_test.c esp_sysflash.c \
+	-o tests/esp_sysflash_host_test
+./tests/esp_sysflash_host_test
+rm -f tests/esp_sysflash_host_test
+
+cc -std=gnu99 -Wall -Wextra -Werror \
+	-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+	tests/uzenet_ca_host_test.c uzenet_ca.c \
+	-o tests/uzenet_ca_host_test
+./tests/uzenet_ca_host_test
+rm -f tests/uzenet_ca_host_test
+
+cc -std=gnu99 -Wall -Wextra -Werror \
+	-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+	tests/uzenet_cert_host_test.c uzenet_cert.c \
+	-o tests/uzenet_cert_host_test
+./tests/uzenet_cert_host_test
+rm -f tests/uzenet_cert_host_test
+
+cc -std=gnu99 -Wall -Wextra -Werror \
+	-Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+	tests/uzenet_assoc_host_test.c uzenet_assoc.c \
+	-o tests/uzenet_assoc_host_test
+./tests/uzenet_assoc_host_test
+rm -f tests/uzenet_assoc_host_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+ tests/firmware_identity_test.c esp_at_cmd.c ip_address.c uzenet_config.c -Wl,--gc-sections -o tests/firmware_identity_test
+./tests/firmware_identity_test
+rm -f tests/firmware_identity_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+ tests/recovery_gate_test.c esp_recovery.c esp_flash_layout.c -Wl,--gc-sections -o tests/recovery_gate_test
+./tests/recovery_gate_test
+rm -f tests/recovery_gate_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
+ tests/wifi_connect_test.c esp_at_cmd.c ip_address.c esp_at_escape.c -Wl,--gc-sections -o tests/wifi_connect_test
+./tests/wifi_connect_test
+rm -f tests/wifi_connect_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -Itests/fake -I. tests/input_keyboard_test.c input_pad.c -o tests/input_keyboard_test
+./tests/input_keyboard_test
+rm -f tests/input_keyboard_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. \
+    tests/uart_diagnostics_test.c platform_uart.c -Wl,--gc-sections -o tests/uart_diagnostics_test
+./tests/uart_diagnostics_test
+rm -f tests/uart_diagnostics_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -Itests/fake -I. tests/esp_hw_test.c esp_hw.c -o tests/esp_hw_test
+./tests/esp_hw_test
+rm -f tests/esp_hw_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -Itests/fake -I. tests/sd_wait_test.c platform_sd.c -o tests/sd_wait_test
+./tests/sd_wait_test
+rm -f tests/sd_wait_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fsanitize=address,undefined \
+    -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 -Itests/fake -I. \
+    tests/progress_ui_test.c ui_log.c -Wl,--gc-sections -o tests/progress_ui_test
+./tests/progress_ui_test
+rm -f tests/progress_ui_test
+
+for lan in 0 1; do
+ cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -DUNTOOL_LAN_TERMINAL=$lan -Itests/fake -I. tests/tool_handoff_test.c esp_tools.c -Wl,--gc-sections -o /tmp/untool-tool-handoff-test
+ /tmp/untool-tool-handoff-test
+done
+
+cc -std=gnu99 -Wall -Wextra -Werror -Wno-unused-function \
+    -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
+    -ffunction-sections -fdata-sections -Itests/fake -I. \
+    tests/account_ui_test.c -Wl,--gc-sections -o tests/account_ui_test
+./tests/account_ui_test
+rm -f tests/account_ui_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
+    -Itests/fake -I. tests/esp_device_test.c -o tests/esp_device_test
+./tests/esp_device_test
+rm -f tests/esp_device_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
+    -ffunction-sections -fdata-sections -Itests/fake -I. \
+    tests/account_tools_test.c -Wl,--gc-sections -o tests/account_tools_test
+./tests/account_tools_test
+rm -f tests/account_tools_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -Wno-misleading-indentation -DSCREEN_TILES_H=86 -Itests/fake -I. tests/console_test.c esp_console.c console_history.c -o tests/console_test
+./tests/console_test
+rm -f tests/console_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -Itests/fake -I. tests/config_draft_test.c esp_cfg.c -o tests/config_draft_test
+./tests/config_draft_test
+rm -f tests/config_draft_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. tests/console_baud_test.c esp_at_cmd.c ip_address.c input_pad.c -Wl,--gc-sections -o tests/console_baud_test
+./tests/console_baud_test
+rm -f tests/console_baud_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. tests/saved_link_test.c uzenet_assoc.c esp_at_cmd.c ip_address.c -Wl,--gc-sections -o tests/saved_link_test
+./tests/saved_link_test
+rm -f tests/saved_link_test
+
+protocol_flags=
+if test -f ../../uzenet-roms/uzenet-roms-protocol.h; then
+    protocol_flags="-DSERVER_PROTOCOL_CHECK -I../../uzenet-roms"
+fi
+cc -std=gnu99 -Wall -Wextra -Werror -Wno-misleading-indentation $protocol_flags \
+    -ffunction-sections -fdata-sections -fsanitize=address,undefined \
+    -Itests/fake -I. tests/update_test.c -Wl,--gc-sections -o tests/update_test
+./tests/update_test
+rm -f tests/update_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fsanitize=address,undefined \
+    -Itests/fake -I. tests/sparse_flash_test.c esp_validate.c esp_recovery.c esp_flash_layout.c \
+    -Wl,--gc-sections -o tests/sparse_flash_test
+./tests/sparse_flash_test
+rm -f tests/sparse_flash_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. \
+    tests/app_update_test.c esp_app_update.c esp_validate.c -Wl,--gc-sections -o /tmp/untool-app-update-test
+python3 tests/test_app_update.py /tmp/untool-app-update-test
+
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/lan_frame_test.c -o /tmp/untool-lan-frame-test
+/tmp/untool-lan-frame-test
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -DUNTOOL_LAN_TERMINAL=1 -Itests/fake -I. tests/lan_terminal_tool_test.c lan_terminal.c -o /tmp/untool-lan-tool-test
+/tmp/untool-lan-tool-test
+
+python3 tests/test_lan_build_modes.py
+
+python3 tests/test_wifi_setup_flow.py

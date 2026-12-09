@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/espressif/esp-at.git",
+  "tag": "v2.3.0.0_esp8266",
+  "commit": "795c42d8f3ddb90544ade142433cec788711270c",
+  "sdk_repository": "https://github.com/espressif/ESP8266_RTOS_SDK.git",
+  "sdk_branch": "release/v3.4",
+  "sdk_commit": "c965e03d2b7418b085c394dc98c6a0d3371c2abd",
+  "module": "module_esp8266_default",
+  "release_branch_observed": "d824dd3a7abdcf1d9919037831dd9a05931074c4",
+  "selection": "Latest published ESP8266 release inspected on 2026-10-18; development branch is not substituted automatically"
+}

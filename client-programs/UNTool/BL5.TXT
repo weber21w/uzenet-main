@@ -1,0 +1,33 @@
+UNTool Bootloader 5 recovery guide
+
+Native account tools, the UART console, and the updater need BL5 5.0.6+.
+Phone/PC, guest, and invitation enrollment still work from the main program.
+
+Tools -> Upgrade Bootloader opens the embedded BootJacker on BL5 5.0.6+
+after checking the embedded ROM CRC and asking for confirmation.
+UNTool cannot launch BootJacker through an API missing from an older loader.
+Use the installed loader's game menu to launch BJTOV5.UZE from the SD root.
+Power-cycle into that menu using its normal entry procedure.
+
+1. Use an SD card readable by the installed loader. GameLoader 0.4.6 needs
+   an SDSC card, MBR, FAT16 first partition, and contiguous game files.
+2. Select BJTOV5.UZE. Leave BUILT-IN (DEFAULT) selected and press A.
+3. BootJacker validates its payload and installed hardware without writing.
+   CHECKS PASSED is required. It displays the selected target version.
+4. Release all buttons, then hold START+A for three seconds to install.
+   Keep power on. Video pauses while writing.
+5. Only ALL 4096 BYTES VERIFIED indicates success. Power off, then hold A
+   while powering on to enter BL5. Reload UN_TOOL.UZE and retry the tool.
+
+BootJacker supports certain ATmega644/644A configurations only. Unsupported
+MCUs, protected lock bits, or incompatible fuses require ISP access. Follow
+BootJacker's result rather than assuming every old loader can be upgraded.
+Do not use this package to replace a working newer loader unnecessarily.
+
+Power loss or incomplete writing can require an ISP programmer. There is no
+power-loss rollback. BootJacker retains its own checks and explicit install
+confirmation; UNTool never performs the bootloader write itself.
+
+Source/build instructions: the matching Uzebox checkout's tools/bootjacker
+README.md. The bundled BJTOV5.UZE contains its built-in bootloader payload;
+no network connection or SPI RAM is needed by BootJacker itself.

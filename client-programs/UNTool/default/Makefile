@@ -1,0 +1,438 @@
+## UNTool Uzebox build
+PROJECT = UN_TOOL
+PYTHON ?= python3
+PACKROM ?= $(UZEBIN_DIR)/packrom
+ESP_TARGET ?= esp8266
+# LAN terminal is opt-in on both AVR and ESP; no runtime SD sidecar files.
+LAN_TERMINAL ?= 0
+UI_TEXT_SHIFT ?= 3
+ifneq ($(LAN_TERMINAL),0)
+ifneq ($(LAN_TERMINAL),1)
+$(error LAN_TERMINAL must be 0 or 1)
+endif
+endif
+ifeq ($(LAN_TERMINAL),1)
+ifneq ($(ESP_TARGET),esp8266)
+$(error LAN_TERMINAL=1 currently requires ESP_TARGET=esp8266)
+endif
+LAN_TERMINAL_OBJECTS = lan_terminal.o
+endif
+MCU = atmega644
+TARGET = $(PROJECT).elf
+CC = avr-gcc
+INFO = ../gameinfo.properties
+UZEBOX_ROOT ?= $(if $(wildcard ../../../kernel),../../..,../../../../uzebox-master)
+UZEBIN_DIR ?= $(UZEBOX_ROOT)/bin
+
+## Kernel settings
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+
+KERNEL_OPTIONS = -DVIDEO_MODE=80 -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24
+KERNEL_OPTIONS += -DM80_TILESET_SOURCE=\"esp_font.s\"
+KERNEL_OPTIONS += -DSPIRAM_RELAX_GUARD=1 -DSPIRAM_PROBE_REPORT=1
+# Null mixer: measured HSYNC helper body=208 cycles; sync edges at 68/136.
+KERNEL_OPTIONS += -DAUDIO_OUT_HSYNC_CYCLES=208 -DNULL_MIXER_SYNC0_WAIT=56 -DNULL_MIXER_HSYNC_WAIT=62
+KERNEL_OPTIONS += -DINTRO_LOGO=0 -DSOUND_MIXER=MIXER_TYPE_NULL -DMUSIC_VSYNC_PROCESS=0
+KERNEL_OPTIONS += -DUART=3 -DSOUND_CHANNEL_5_ENABLE=0 -DUART_RX_BUFFER_SIZE=256 -DUART_TX_BUFFER_SIZE=32
+KERNEL_OPTIONS += -DCONTROLLERS_VSYNC_READ=1
+KERNEL_OPTIONS += -DPF_USE_LSEEK=1 -DPF_USE_WRITE=0
+ifeq ($(ESP_TARGET),esp32c3)
+KERNEL_OPTIONS += -DUNTOOL_ESP32C3
+INFO = ../gameinfo-c3.properties
+UZENET_DEP ?= ../build/firmware-c3/UZENET4.DEP
+else ifneq ($(ESP_TARGET),esp8266)
+$(error Unsupported ESP_TARGET $(ESP_TARGET))
+endif
+
+## Options common to compile, link, and assembly rules
+# Intercept GCC's assembler, including LTO, to guard generated CLI sites.
+export UNTOOL_REAL_AS := $(shell $(CC) -print-prog-name=as)
+COMMON = -mmcu=$(MCU) -B$(abspath ../tools/avr-hsync)/
+
+CFLAGS = $(COMMON)
+CFLAGS += -Wall -gdwarf-2 -std=gnu99 -DF_CPU=28636363UL
+CFLAGS += -flto -maccumulate-args -fno-inline-small-functions -fmerge-all-constants -Os -fsigned-char -ffunction-sections -fdata-sections
+CFLAGS += -mcall-prologues -ffreestanding -fomit-frame-pointer
+CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
+CFLAGS += $(KERNEL_OPTIONS) -DUNTOOL_LAN_TERMINAL=$(LAN_TERMINAL) -DUI_TEXT_SHIFT=$(UI_TEXT_SHIFT)
+ifneq ($(NETWORK_OTA_TEST_DIR),)
+CFLAGS += -DUNTOOL_NETWORK_OTA_TEST -I$(abspath $(NETWORK_OTA_TEST_DIR))
+endif
+
+ASMFLAGS = $(COMMON)
+ASMFLAGS += $(CFLAGS)
+ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
+
+LDFLAGS = $(COMMON) -flto -flto-partition=none -Os -mcall-prologues -maccumulate-args -fno-inline-small-functions -fmerge-all-constants
+LDFLAGS += -Wl,-Map=$(@:.elf=.map)
+LDFLAGS += -Wl,-gc-sections
+LDFLAGS += -Wl,--relax
+
+HEX_FLASH_FLAGS = -R .eeprom
+
+HEX_EEPROM_FLAGS = -j .eeprom
+HEX_EEPROM_FLAGS += --set-section-flags=.eeprom="alloc,load"
+HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
+
+## Kernel, Petit FatFs, and UNTool objects
+OBJECTS = \
+	uzeboxVideoEngineCore.o \
+	uzeboxCore.o \
+	uzeboxSoundEngineCore.o \
+	uzeboxVideoEngine.o \
+	spiram.o \
+	pff.o \
+	diskio.o \
+	UNTool.o \
+	esp_tools.o \
+	platform_uart.o \
+	platform_sd.o \
+	bootloader.o \
+	esp_cfg.o \
+	esp_hw.o \
+	esp_flash_layout.o \
+	esp_at_cmd.o \
+	ip_address.o \
+	esp_tls_connect.o \
+	tool_update_check.o \
+	esp_at_escape.o \
+	esp_sysflash.o \
+	esp_wifi_scan.o \
+	esp_rom.o \
+	esp_validate.o \
+	esp_recovery.o \
+	esp_app_update.o \
+	video_sync.o \
+	video_stack.o \
+	ui_log.o \
+	input_pad.o \
+	input_keyboard.o \
+	input_text.o \
+	uzenet_config.o \
+	uzenet_ca.o \
+	uzenet_enroll.o \
+	account_tools.o \
+	esp_device.o \
+	uzenet_cert.o \
+	uzenet_assoc.o \
+	remote_help_state.o
+
+INCLUDES = -I../assets -I"$(KERNEL_DIR)" -I"$(KERNEL_DIR)/petitfatfs"
+SRAM_RESERVE ?= 512
+BOOTJACKER ?= $(UZEBOX_ROOT)/tools/bootjacker/default/BJTOV5.UZE
+
+all: check-tree $(TARGET) $(PROJECT).hex $(PROJECT).eep $(PROJECT).lss $(PROJECT).UZE size check-sram
+
+.PHONY: check-tree
+check-tree:
+	@test -f "$(KERNEL_DIR)/uzeboxCore.c" || { \
+		echo "ERROR: set UZEBOX_ROOT to a checkout containing kernel and bin"; \
+		exit 1; \
+	}
+	@test -f "$(KERNEL_DIR)/petitfatfs/pff.h" || { \
+		echo "ERROR: missing $(KERNEL_DIR)/petitfatfs/pff.h"; \
+		exit 1; \
+	}
+	@test -f "$(KERNEL_DIR)/petitfatfs/pff.c" || { \
+		echo "ERROR: missing $(KERNEL_DIR)/petitfatfs/pff.c"; \
+		exit 1; \
+	}
+	@test -f "$(KERNEL_DIR)/petitfatfs/diskio.c" || { \
+		echo "ERROR: missing $(KERNEL_DIR)/petitfatfs/diskio.c"; \
+		exit 1; \
+	}
+	@test -x "$(PACKROM)" || { \
+		echo "ERROR: missing executable $(PACKROM)"; \
+		exit 1; \
+	}
+
+## Compile Uzebox kernel files
+uzeboxVideoEngineCore.o: ../video_core.s $(KERNEL_DIR)/uzeboxVideoEngineCore.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+uzeboxSoundEngineCore.o: $(KERNEL_DIR)/uzeboxSoundEngineCore.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+uzeboxSoundEngine.o: $(KERNEL_DIR)/uzeboxSoundEngine.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+spiram.o: $(KERNEL_DIR)/spiram.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+## Compile Petit FatFs from the kernel's actual directory
+pff.o: $(KERNEL_DIR)/petitfatfs/pff.c $(KERNEL_DIR)/petitfatfs/pff.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+diskio.o: ../platform_disk.c $(KERNEL_DIR)/petitfatfs/diskio.c $(KERNEL_DIR)/petitfatfs/diskio.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+video_stack.o: ../video_stack.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+video_sync.o: ../video_sync.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+## Compile UNTool sources from the parent directory
+esp_console.o: ../esp_console.c ../esp_console.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_tools.o: ../esp_tools.c ../esp_tools.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+UNTool.o: ../UNTool.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+platform_uart.o: ../platform_uart.c ../platform_uart.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+bootloader.o: ../bootloader.c ../bootloader.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+platform_sd.o: ../platform_sd.c ../platform_sd.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_cfg.o: ../esp_cfg.c ../esp_cfg.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_hw.o: ../esp_hw.c ../esp_hw.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_flash_layout.o: ../esp_flash_layout.c ../esp_flash_layout.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_at_cmd.o: ../esp_at_cmd.c ../esp_at_cmd.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+tool_update_check.o: ../tool_update_check.c ../tool_update_check.h ../untool_version.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_at_escape.o: ../esp_at_escape.c ../esp_at_escape.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_sysflash.o: ../esp_sysflash.c ../esp_sysflash.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_wifi_scan.o: ../esp_wifi_scan.c ../esp_wifi_scan.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_rom.o: ../esp_rom.c ../esp_rom.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_app_update.o: ../esp_app_update.c ../esp_app_update.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_validate.o: ../esp_validate.c ../esp_validate.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_recovery.o: ../esp_recovery.c ../esp_recovery.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+ui_log.o: ../ui_log.c ../ui_log.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+input_pad.o: ../input_pad.c ../input_keyboard.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+input_keyboard.o: ../input_keyboard.c ../input_keyboard.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+input_text.o: ../input_text.c ../input_text.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+uzenet_config.o: ../uzenet_config.c ../uzenet_config.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+uzenet_ca.o: ../uzenet_ca.c ../uzenet_ca.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+esp_device.o: ../esp_device.c ../esp_device.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+account_tools.o: ../account_tools.c ../account_tools.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+uzenet_enroll.o: ../uzenet_enroll.c ../uzenet_enroll.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+uzenet_cert.o: ../uzenet_cert.c ../uzenet_cert.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+uzenet_assoc.o: ../uzenet_assoc.c ../uzenet_assoc.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+## Link and package
+$(TARGET): $(OBJECTS) diagnostics.o network_ota.o
+	$(CC) $(LDFLAGS) $(OBJECTS) diagnostics.o network_ota.o -o $@
+
+%.hex: $(TARGET)
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+
+%.eep: $(TARGET)
+	-avr-objcopy $(HEX_EEPROM_FLAGS) -O ihex $< $@ || exit 0
+
+%.lss: $(TARGET)
+	avr-objdump -h -S $< > $@
+
+$(PROJECT)-base.uze: $(PROJECT).hex $(INFO) ../icon.raw ../tools/verify_video_timing.py
+	$(PYTHON) ../tools/verify_flash.py $(TARGET)
+	$(PYTHON) ../tools/verify_video_timing.py $(TARGET)
+	$(PYTHON) ../tools/verify_spiram_timing.py $(TARGET)
+	$(PACKROM) $< $@ $(INFO)
+
+.PHONY: size
+size: $(TARGET)
+	@echo
+	@avr-size -C --mcu=$(MCU) $(TARGET)
+
+.PHONY: check-sram
+check-sram: $(TARGET)
+	$(PYTHON) ../tools/verify_sram.py $(TARGET) --reserve $(SRAM_RESERVE)
+
+UZENET_FIRMWARE_ROOT ?= ../../../custom-firmware
+UZENET_DEP ?= ../build/firmware/UZENET4.DEP
+UZCA ?= ../build/firmware/UZCA.BIN
+UZENET_1M_CHECKOUT ?=
+
+$(UZENET_DEP):
+	@echo "ERROR: missing $@; run make firmware-dependency first"
+	@exit 1
+
+$(UZCA):
+	@echo "ERROR: missing $@; supply trusted roots with UZCA=/path/to/UZCA.BIN"
+	@exit 1
+
+$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --packrom "$(PACKROM)" --output . --update-output
+
+.PHONY: firmware-dependency
+firmware-dependency:
+ifeq ($(ESP_TARGET),esp32c3)
+	$(PYTHON) "$(UZENET_FIRMWARE_ROOT)/tools/package_c3_firmware.py"
+else
+	$(PYTHON) ../tools/build_uzenet_dependency.py --firmware-root "$(UZENET_FIRMWARE_ROOT)" --output ../build/firmware $(if $(UZENET_1M_CHECKOUT),--one-m-checkout "$(UZENET_1M_CHECKOUT)")
+endif
+
+.PHONY: sd-release
+sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze
+	@test -f "$(BOOTJACKER)" || { echo "ERROR: build tools/bootjacker or set BOOTJACKER to BJTOV5.UZE"; exit 1; }
+	@test -n "$(UZCA)" || { echo "ERROR: set UZCA=/etc/uzenet/enrollment/UZCA.BIN"; exit 1; }
+	@test -f "$(UZENET_DEP)" || { echo "ERROR: missing $(UZENET_DEP); run make firmware-dependency"; exit 1; }
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --packrom "$(PACKROM)" --output UNTool-SD
+
+.PHONY: host-test
+host-test:
+	sh ../tests/run_host_tests.sh
+
+.PHONY: clean
+clean:
+	-rm -f $(PROJECT)-base.uze
+	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map
+
+-include $(shell mkdir dep 2>/dev/null) $(wildcard dep/*)
+
+# Shared terminal/updater helper embedded in the firmware dependency.
+.PHONY: console
+console: UARTCON.uze
+esp_console_main.o: ../UNTool.c ../esp_tools.h
+	$(CC) $(INCLUDES) $(CFLAGS) -Wno-unused-function -DESP_CONSOLE_STANDALONE -c $< -o $@
+update.o: ../update.c ../update.h
+	$(CC) $(INCLUDES) $(CFLAGS) -UPF_USE_WRITE -DPF_USE_WRITE=1 -c $< -o $@
+pff_write.o: $(KERNEL_DIR)/petitfatfs/pff.c
+	$(CC) $(INCLUDES) $(CFLAGS) -UPF_USE_WRITE -DPF_USE_WRITE=1 -c $< -o $@
+diskio_write.o: ../platform_disk.c
+	$(CC) $(INCLUDES) $(CFLAGS) -UPF_USE_WRITE -DPF_USE_WRITE=1 -c $< -o $@
+uzenet_enroll_tools.o: ../uzenet_enroll.c ../uzenet_enroll.h
+	$(CC) $(INCLUDES) $(CFLAGS) -DESP_CONSOLE_STANDALONE -c $< -o $@
+UARTCON.elf: $(filter-out UNTool.o pff.o diskio.o uzenet_enroll.o,$(OBJECTS)) uzenet_enroll_tools.o esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o
+	$(CC) $(LDFLAGS) $^ -o $@
+	$(PYTHON) ../tools/verify_flash.py $@
+	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+UARTCON.hex: UARTCON.elf
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+UARTCON.uze: UARTCON.hex ../console.properties ../icon.raw ../tools/verify_video_timing.py
+	$(PYTHON) ../tools/verify_video_timing.py UARTCON.elf
+	$(PYTHON) ../tools/verify_spiram_timing.py UARTCON.elf
+	$(PACKROM) $< $@ ../console.properties
+
+.PHONY: console-font
+console-font:
+	$(PYTHON) ../tools/build_console_font.py --kernel "$(KERNEL_DIR)" --output ../assets/esp_font.s
+uzeboxVideoEngineCore.o: ../assets/esp_font.s
+
+
+
+
+terminal_main.o: ../terminal_main.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+console_history.o: ../console_history.c ../console_history.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+TERMINAL.elf: $(filter-out UNTool.o pff.o diskio.o uzenet_enroll.o,$(OBJECTS)) terminal_main.o esp_console.o console_history.o pff_write.o diskio_write.o
+	$(CC) $(LDFLAGS) $^ -o $@
+	$(PYTHON) ../tools/verify_flash.py $@
+	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+TERMINAL.hex: TERMINAL.elf
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+TERMINAL.uze: TERMINAL.hex ../console.properties ../icon.raw
+	$(PYTHON) ../tools/verify_video_timing.py TERMINAL.elf
+	$(PYTHON) ../tools/verify_spiram_timing.py TERMINAL.elf
+	$(PACKROM) $< $@ ../console.properties
+
+ip_address.o: ../ip_address.c ../ip_address.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+esp_tls_connect.o: ../esp_tls_connect.c ../esp_at_cmd.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+wifi_main.o: ../UNTool.c ../esp_tools.h
+	$(CC) $(INCLUDES) $(CFLAGS) -Wno-unused-function -DESP_WIFI_STANDALONE -c $< -o $@
+WIFI.elf: $(filter-out UNTool.o,$(OBJECTS)) wifi_main.o diagnostics.o
+	$(CC) $(LDFLAGS) $^ -o $@
+	$(PYTHON) ../tools/verify_flash.py $@
+	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+WIFI.hex: WIFI.elf
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+WIFI.uze: WIFI.hex ../console.properties ../icon.raw
+	$(PYTHON) ../tools/verify_video_timing.py WIFI.elf
+	$(PYTHON) ../tools/verify_spiram_timing.py WIFI.elf
+	$(PACKROM) $< $@ ../console.properties
+
+
+diagnostics.o: ../diagnostics.c ../diagnostics.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+diagnostic_ui.o: ../diagnostic_ui.c ../diagnostics.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+diagnostic_main.o: ../diagnostic_main.c ../diagnostics.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+DIAG.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) diagnostic_main.o diagnostics.o diagnostic_ui.o remote_help.o $(LAN_TERMINAL_OBJECTS) pff_write.o diskio_write.o
+	$(CC) $(LDFLAGS) $^ -o $@
+	$(PYTHON) ../tools/verify_flash.py $@
+	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+DIAG.hex: DIAG.elf
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+DIAG.uze: DIAG.hex ../console.properties ../icon.raw
+	$(PYTHON) ../tools/verify_video_timing.py DIAG.elf
+	$(PYTHON) ../tools/verify_spiram_timing.py DIAG.elf
+	$(PACKROM) $< $@ ../console.properties
+
+network_ota.o: ../network_ota.c ../network_ota.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+
+.PHONY: FORCE_NETWORK_OTA_CONFIG
+network_ota_build.flags: FORCE_NETWORK_OTA_CONFIG ../tools/build_mode_stamp.py
+	$(PYTHON) ../tools/build_mode_stamp.py $@ "$(NETWORK_OTA_TEST_DIR)" "$(LAN_TERMINAL)" "$(UI_TEXT_SHIFT)"
+$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o lan_terminal.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
+
+remote_help.o: ../remote_help.c ../remote_help.h ../../../uzenet-common/remote_help.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+remote_help_state.o: ../remote_help_state.c ../remote_help_state.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+lan_terminal.o: ../lan_terminal.c ../lan_terminal.h ../../../uzenet-common/lan_terminal.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@

@@ -1,0 +1,96 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "uzebox.h"
+#include "esp_at_cmd.h"
+#include "platform_uart.h"
+#include "uzenet_assoc.h"
+#include "esp_mode.h"
+static u8 mode;
+u8 esp_tls_family,esp_wifi_families;
+static u8 existing_family;
+u8 EspAtWifiConnected(void){esp_wifi_families=1;return 1;}
+void EspModeSet(u8 state){mode=state;}
+
+void (*esp_apply_progress)(PGM_P);
+static unsigned pulses,frames,resets,escapes,reply_at; static u8 delayed_reply,fragmented_reply,marker_only; static u8 no_pong,no_rsvp,no_handoff_pong,fail_handoff_reset;
+static void pulse(PGM_P text){assert(text && *text);pulses++;}
+static char cmds[24][112]; static u8 ncmd; static u8 rx[64],rlen,rpos,probe[16],plen; static u32 reopened;
+static void feed(u8 b){ assert(rlen<sizeof(rx)); rx[rlen++]=b; }
+void WaitVsync(int n){
+    frames+=n;
+    if(reply_at && frames>=reply_at){
+        if(fragmented_reply){
+            static const u8 response[]={0x21,0x4d,0,0,0x36,0,0,0,0,0,0,0,0,0};
+            feed(response[fragmented_reply-1]);
+            if(fragmented_reply==sizeof(response)){fragmented_reply=0;reply_at=0;}
+            else{fragmented_reply++;reply_at=frames+1;}
+        }else{
+            feed(0x36);
+            if(!marker_only) for(u8 i=0;i<9;i++) feed(0);
+            reply_at=0;
+        }
+    }
+}
+u8 EspAtEnsureCommandMode(void){ return 1; }
+u8 EspAtExitPassthrough(void){ assert(plen==14 && resets==1); escapes++; return 1; }
+u8 EspAtRun(const char* cmd,u16 frames,EspAtResult* r){ (void)frames; memset(r,0,sizeof(*r)); r->ok=1;if(!strcmp(cmd,"AT+CIPSTATUS"))r->ssl_link=existing_family; assert(ncmd<24); strcpy(cmds[ncmd++],cmd);
+    if(!strcmp(cmd,"AT+RST")){
+        resets++;
+        if(resets==2){ assert(plen==14 && escapes==1); if(fail_handoff_reset) return 0; }
+    }
+    return 1; }
+u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r){ return EspAtRun(cmd,frames,r); }
+void EspUartReopen(u32 baud){ reopened=baud; }
+void EspUartFlushRx(void){ rlen=rpos=0; }
+void EspUartPut(u8 c){
+	if(c==0x37 && (plen==0 || resets==2)){
+        if(!no_pong && !(resets==2 && no_handoff_pong)) feed(0x38);
+        return;
+    }
+	assert(plen<sizeof(probe)); probe[plen++]=c;
+	if(plen==14){ assert(probe[0]==0x20 && !memcmp(probe+1,"UNTOOL00",8)); if(!no_rsvp){
+        if(delayed_reply) reply_at=frames+180;
+        else {feed(0x36);if(!marker_only) for(u8 i=0;i<9;i++) feed(0);}
+    } }
+}
+u8 EspUartDrain(u16 frames){ (void)frames; return 1; }
+s16 EspUartGet(void){ return rpos<rlen?rx[rpos++]:-1; }
+static u8 saw(const char* s){ for(u8 i=0;i<ncmd;i++) if(!strcmp(cmds[i],s)) return 1; return 0; }
+int main(void){
+    esp_apply_progress=pulse;
+	assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_OK);
+    assert(mode==ESP_MODE_TUNNEL);
+	assert(saw("AT+SYSSTORE=1")); assert(saw("AT+CIPMUX=0")); assert(saw("AT+CIPMODE=1"));
+	assert(saw("AT+CIPSSLCCONF=3,0,1")); assert(saw("AT+CIPRECONNINTV=10")); assert(saw("AT+CIPSNTPCFG=1,0"));
+	assert(saw("AT+CIPSSLCSNI=\"uzenet.ddns.net\""));
+	assert(saw("AT+UART_DEF=9600,8,1,0,0"));
+	assert(saw("AT+SAVETRANSLINK=1,\"uzenet.ddns.net\",34567,\"SSL\"")); assert(saw("AT+RST"));
+	assert(reopened==9600UL && plen==14 && resets==2 && escapes==1);
+    assert(pulses>=120);
+    ncmd=rlen=rpos=plen=0;resets=escapes=0; frames=pulses=0; no_pong=1;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_LINK_PING_FAIL);
+    assert(pulses>=1200 && frames<=1500);
+    ncmd=rlen=rpos=plen=0;resets=escapes=0; no_pong=0; no_rsvp=1;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_CERT_LOGIN_FAIL);
+    ncmd=rlen=rpos=plen=0;resets=escapes=0; no_rsvp=0;no_handoff_pong=1;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_LINK_PING_FAIL);
+    assert(resets==2 && escapes==1 && plen==14);
+    ncmd=rlen=rpos=plen=0;resets=escapes=0; no_handoff_pong=0;fail_handoff_reset=1;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_REBOOT_FAIL);
+    ncmd=rlen=rpos=plen=0;resets=escapes=0;fail_handoff_reset=0;delayed_reply=1;fragmented_reply=1;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_OK);
+    assert(!reply_at && resets==2);
+    ncmd=rlen=rpos=plen=0;resets=escapes=0;delayed_reply=0;marker_only=1;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_CERT_LOGIN_FAIL);
+    assert(resets==1 && !escapes);
+    puts("PASS: Room proof accepts a delayed fragmented ten-byte RSVP through idle beacons and rejects a marker-only reply");
+    puts("PASS: certificate verification reboots into fresh saved TLS; ping-only handoff leaves ROM identity unclaimed and failures reject setup");
+    puts("PASS: UNTool saves v2.3 mutual-TLS SAVETRANSLINK and verifies raw ping + Room probe"); return 0;
+    ncmd=rlen=rpos=plen=0;resets=escapes=0;frames=pulses=0;
+    no_pong=no_rsvp=no_handoff_pong=fail_handoff_reset=delayed_reply=fragmented_reply=marker_only=0;reply_at=0;
+    esp_tls_family=0;existing_family=2;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.us")==UZASSOC_OK);
+    assert(saw("AT+CIPV6=1")&&saw("AT+SAVETRANSLINK=1,\"uzenet.us\",34567,\"SSLv6\""));
+
+}

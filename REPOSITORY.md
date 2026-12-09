@@ -5,9 +5,13 @@
 repositories; this import does not change or remove them.
 
 - `uzenet-*`: services, web API, website, browser gateway, and service tests.
-- `custom-firmware/{src,include,client,server,tests}`: portable protocol code
-  and test fixtures shared by the server and firmware. These are server build
-  dependencies, not a bundled ESP8266 SDK or a complete firmware checkout.
+- `custom-firmware/`: portable protocol code, ESP8266/ESP32-C3 overlays, firmware
+  build/package tools, browser terminal sources and tests. SDK revisions are pinned;
+  SDK checkouts and generated firmware remain external build inputs.
+- `client-programs/UNTool/`: UzeNet Tool v1.8 build 2026120903, including setup,
+  Remote Help, the opt-in LAN terminal, tests and single-file ROM packaging. Its
+  checksum-pinned downloader retrieves the matching public build inputs/ROM;
+  see its README for clean-build and first-time setup instructions.
 - `client-programs/UzenetRadio/radio_client_protocol.{c,h}`: the small client
   decoder used by the server's wire-format parity test.
 - `tests`, `tools`, `third_party`, `iso-builder`: installer checks, packaging,

@@ -1,0 +1,109 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "../esp_device.c"
+
+static u8 rx[512],tx[9],nonce[8]={0,1,2,3,4,5,6,7};
+static u16 rx_len,rx_at;
+static char command[80],screen[24][87];
+static u8 command_len,tx_len,sending,store_mode,original_store,mode;
+static u8 at_ok,firmware_ok,wifi_ok,clock_ok,dns_ok,query_ok,config_ok;
+static u8 tls_ok,prompt_ok,reply_kind,drain_ok,restore_ok,enroll_ok,tcp_ok;
+static unsigned frames,commands,tls_attempts,waits,writes;
+
+static void feed(const void* data,unsigned len){assert(rx_len+len<=sizeof(rx));memcpy(rx+rx_len,data,len);rx_len+=len;}
+static void text(const char* s){feed(s,strlen(s));}
+static void packet(const u8* data,u16 len){char h[24];sprintf(h,"+IPD,%u:",len);text(h);feed(data,len);}
+static void queue_reply(void){
+    u8 reply[45];memcpy(reply,"UZID1",5);memcpy(reply+5,tx+1,8);memset(reply+13,0xA5,32);
+    if(reply_kind==1) reply[5]^=1;
+    if(reply_kind==2){packet(reply,24);return;}
+    if(reply_kind==3){feed(reply,45);return;}
+    if(reply_kind==4){text("+IPD,4097:");return;}
+    if(reply_kind==5){reply[5]^=1;packet(reply,45);reply[5]^=1;}
+    packet((const u8*)"!M\0\0",4);
+    packet(reply,7);packet(reply+7,38);
+}
+u8 UzenetConfigHostValid(const char* host){return host && !strcmp(host,"uzenet.us");}
+u8 EspAtEnsureCommandMode(void){return at_ok;}
+u8 EspAtFirmwareCurrent(void){return firmware_ok;}
+u8 EspAtWifiConnected(void){return wifi_ok;}
+u8 EspAtRunRaw(const char* cmd,u16 timeout,EspAtResult* r){
+    (void)timeout;commands++;memset(r,0,sizeof(*r));
+    assert(!strstr(cmd,"SYSFLASH") && !strstr(cmd,"UART_DEF") && !strstr(cmd,"SAVETRANSLINK"));
+    if(!strcmp(cmd,"AT+SYSSTORE=0")){store_mode=0;writes++;return 1;}
+    if(!strcmp(cmd,"AT+SYSSTORE=1")){if(!restore_ok)return 0;store_mode=1;return 1;}
+    if(!strcmp(cmd,"AT+CIPCLOSE")){sending=0;return 1;}
+    if(!strcmp(cmd,"AT+CIPSNTPTIME?")){if(clock_ok)strcpy(r->ntp_time,"12:34");return 1;}
+    if(strstr(cmd,"AT+CIPDOMAIN="))return dns_ok;
+    assert(store_mode==0); /* No SSL or socket configuration may be persisted. */
+    if(strstr(cmd,"AT+CIPSSLCCONF=")){mode=strstr(cmd,"=3,")?3:2;}
+    if(strstr(cmd,"AT+CIPSTART=")){
+        if(strstr(cmd,"\"TCP\"")) return tcp_ok;
+        tls_attempts++;
+        return strstr(cmd,",34567")?tls_ok:enroll_ok;
+    }
+    return config_ok;
+}
+u8 EspAtRun(const char* cmd,u16 timeout,EspAtResult* r){return EspAtRunRaw(cmd,timeout,r);}
+u8 EspAtRun_P(PGM_P cmd,u16 timeout,EspAtResult* r){return EspAtRunRaw(cmd,timeout,r);}
+void EspUartFlushRx(void){rx_len=rx_at=0;}
+s16 EspUartGet(void){return rx_at<rx_len?rx[rx_at++]:-1;}
+void EspUartPut(u8 c){
+    if(sending){assert(tx_len<9);tx[tx_len++]=c;if(tx_len==9){assert(tx[0]==0x39 && mode==3);queue_reply();}return;}
+    if(c=='\r')return;
+    if(c!='\n'){assert(command_len<sizeof(command)-1);command[command_len++]=c;return;}
+    command[command_len]=0;command_len=0;
+    if(!strcmp(command,"AT+SYSSTORE?")){
+        if(query_ok){text(store_mode?"+SYSSTORE:1\r\nOK\r\n":"+SYSSTORE:0\r\nOK\r\n");}
+        else text("ERROR\r\n");
+    }else{
+        assert(!strcmp(command,"AT+CIPSEND=9"));
+        if(prompt_ok){text(">");sending=1;tx_len=0;}
+        else text("ERROR\r\n");
+    }
+}
+void EspUartWrite_P(PGM_P s){while(*s)EspUartPut(*s++);}
+u8 EspUartDrain(u16 timeout){(void)timeout;return drain_ok;}
+void WaitVsync(int n){frames+=n;assert(frames<10000);}
+void UiClear(void){memset(screen,0,sizeof(screen));}
+void UiPrint_P(u8 x,u8 y,PGM_P text){(void)x;assert(y<24 && strlen(text)<87);strcpy(screen[y],text);}
+void InputWaitA(void){waits++;}
+static u8 shown(const char* text){for(u8 i=0;i<24;i++)if(strstr(screen[i],text))return 1;return 0;}
+static void reset(void){
+    rx_len=rx_at=command_len=tx_len=sending=mode=reply_kind=0;
+    at_ok=firmware_ok=wifi_ok=clock_ok=dns_ok=query_ok=config_ok=1;
+    tls_ok=prompt_ok=drain_ok=restore_ok=enroll_ok=tcp_ok=1;
+    store_mode=original_store=1;frames=commands=tls_attempts=waits=writes=0;UiClear();
+}
+static EspDeviceResult probe(void){
+    u8 fingerprint[32];memset(fingerprint,0,sizeof(fingerprint));
+    EspDeviceResult result=EspDeviceIdentity("uzenet.us",nonce,fingerprint);
+    if(result==ESP_DEVICE_OK)for(u8 i=0;i<32;i++)assert(fingerprint[i]==0xA5);
+    if(restore_ok)assert(store_mode==original_store);
+    return result;
+}
+int main(void){
+    reset();assert(probe()==ESP_DEVICE_OK && tls_attempts==1);
+    reset();store_mode=original_store=0;assert(probe()==ESP_DEVICE_OK);
+    reset();reply_kind=5;assert(probe()==ESP_DEVICE_OK);
+    for(u8 i=1;i<=4;i++){reset();reply_kind=i;assert(probe()==ESP_DEVICE_REPLY);}
+    reset();at_ok=0;assert(probe()==ESP_DEVICE_AT && !writes);
+    reset();query_ok=0;assert(probe()==ESP_DEVICE_STATE && !writes);
+    reset();config_ok=0;assert(probe()==ESP_DEVICE_CONFIG);
+    reset();tls_ok=0;assert(probe()==ESP_DEVICE_TLS);
+    reset();prompt_ok=0;assert(probe()==ESP_DEVICE_SEND);
+    reset();drain_ok=0;assert(probe()==ESP_DEVICE_SEND);
+    reset();restore_ok=0;assert(probe()==ESP_DEVICE_RESTORE);
+    reset();u8 hash[32];assert(EspDeviceIdentity("bad host",nonce,hash)==ESP_DEVICE_HOST && !commands);
+    reset();EspDeviceDiagnostics("uzenet.us");assert(shown("certificate accepted") && waits==1);
+    reset();at_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("power/reset") && !writes);
+    reset();firmware_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("Install Uzenet FW") && !writes);
+    reset();wifi_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("WiFi setup") && !writes);
+    reset();dns_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("DNS: failed") && !writes);
+    reset();clock_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("not synchronized"));
+    reset();tcp_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("TCP port unreachable") && !tls_attempts);
+    reset();enroll_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("Enrollment TLS failed") && tls_attempts==2);
+    reset();reply_kind=1;EspDeviceDiagnostics("uzenet.us");assert(shown("acceptance unconfirmed"));
+    puts("PASS: nonce-bound identity over bounded +IPD, wrong/stale/truncated replies, stage-specific diagnostics and SYSSTORE restoration");
+}

@@ -1,0 +1,15 @@
+# Persistent owner-state rooms (profile 11)
+
+Opt in with one local seat, capacity four and CONFIG width `0x22` (two-byte width plus lobby flag). UART START may add `0x40` for deferred replies. Other profiles retain their existing behavior. SERVICE_INFO version 5 is required; UART framing remains v4.
+
+START completes when this console is bound, even alone. The LIVE reply supplies membership and phase. LOBBY action 1 starts the room; any active member can start, including with an outdated membership epoch, because this action is idempotent. Phase 0 is waiting and phase 1 is playing. Newly bound players enter an already running room immediately. No round barrier or global input timeline exists.
+
+UART opcode 34 (LIVE) takes zero bytes to poll, or five bytes: record key (0–15), then four opaque value bytes. The reply payload, excluding the outer reply opcode, is `[tag,status,local_mask,active_mask,host_seat,phase,epoch_lo,epoch_hi]`, optionally followed by `[source_seat,key,value0,value1,value2,value3]`. OK acknowledges acceptance into the bounded outgoing slot. WAIT means retry the write later; incoming records and roster are still returned. Same-tag retries replay the cached response without resending or consuming another record.
+
+UR_INPUT carries the sender's owned seat bit, a monotonically increasing record sequence as frame, and eight body bytes `[epoch_lo,epoch_hi,key,value0,value1,value2,value3,0]`. The authenticated relay validates ownership and current epoch, then forwards UR_FRAME with the authenticated source mask. Receivers retain only the newest sequence per seat/key; unread records are delivered round-robin. This is a lossy latest-state channel, so games must periodically republish state and make repeated events idempotent. It is not an exactly-once event queue.
+
+Roster membership epochs increment on joins and leaves. A new epoch clears all cached incoming records and sequence baselines, preventing stale occupants from updating reused seats. Roster byte 7 identifies a sticky host: it changes only when that host leaves. Explicit CLOSE/LEAVE removes one member; 15 seconds without traffic also removes that member. Remaining players continue. Empty rooms close. Live rooms do not have the normal one-hour room lifetime, but sequence/epoch exhaustion still ends the room safely. This profile uses the relay rather than direct peer links.
+
+Zombienator uses the host only for shared pickup spawning, with local authority over movement and each player's eight zombies. It republishes state, repeats remote hit requests until retirement, and repeats pickup removal until the host confirms it. Local death respawns immediately while preserving score.
+
+Validation: tests/test_live_e2e.py drives the real TLS/UDP Room and UART endpoint through solo start, late joins, host migration and seat reuse. tests/test_live.c covers epoch fencing, reordered records, transaction retry and bounded backpressure. Zombienator tools/check_live_network.py exercises the real AVR with timed UART/PA7. Physical hardware validation is separate; existing installed firmware needs updating before using this opt-in profile.

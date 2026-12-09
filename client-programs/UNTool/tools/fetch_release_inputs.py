@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Fetch and verify the public v1.8 build inputs; never overwrite different files."""
+import argparse
+import hashlib
+import io
+from pathlib import Path
+import tarfile
+import urllib.request
+
+ORIGIN = 'https://uzenet.us/downloads/untool-2026120903/'
+SOURCE_SHA256 = 'bc6e0c2b4a8d45f8987f57d78b57252d980ab94cfb8ff2252ab56fffef2d31de'
+ROM_SHA256 = 'f8463dd2000c1d2f1b31ac4ad4a4222e357f0059011c7ff6528acc2bd77bdda9'
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def verified_download(name, expected):
+    with urllib.request.urlopen(ORIGIN + name, timeout=60) as response:
+        data = response.read()
+    if digest(data) != expected:
+        raise SystemExit('Release checksum mismatch: ' + name)
+    return data
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true', help='check cached inputs without network access')
+    parser.add_argument('--rom', action='store_true', help='also fetch the exact published single-file ROM')
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    cache = root / 'build/release-inputs/source.tar.gz'
+    if cache.is_symlink():
+        raise SystemExit('Refusing source archive symlink')
+    if cache.exists():
+        data = cache.read_bytes()
+        if digest(data) != SOURCE_SHA256:
+            raise SystemExit('Cached source archive differs; preserve and review it: ' + str(cache))
+    elif args.check:
+        raise SystemExit('Missing cached source archive: ' + str(cache))
+    else:
+        data = verified_download('source.tar.gz', SOURCE_SHA256)
+    pending = [(cache, data, 0o644)]
+    prefix = 'client-programs/UNTool/build/firmware/'
+    with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
+        for member in archive.getmembers():
+            if member.name in (prefix + 'UZENET4.DEP', prefix + 'UZCA.BIN'):
+                target = root / 'build/firmware' / Path(member.name).name
+            elif member.name.startswith('uzebox/'):
+                target = root / 'build' / member.name
+            else:
+                continue
+            if not member.isfile() or '..' in Path(member.name).parts or Path(member.name).is_absolute():
+                raise SystemExit('Unsafe release archive member: ' + member.name)
+            pending.append((target, archive.extractfile(member).read(), member.mode & 0o777))
+    required = {root / 'build/firmware/UZENET4.DEP', root / 'build/firmware/UZCA.BIN',
+                root / 'build/uzebox/kernel/uzeboxCore.c',
+                root / 'build/uzebox/tools/bootjacker/default/BJTOV5.UZE'}
+    if not required.issubset({item[0] for item in pending}):
+        raise SystemExit('Release source archive is missing required build inputs')
+    if args.rom:
+        target = root / 'build/release/UN_TOOL.UZE'
+        if target.is_symlink():
+            raise SystemExit('Refusing ROM symlink')
+        if target.exists():
+            rom = target.read_bytes()
+            if digest(rom) != ROM_SHA256:
+                raise SystemExit('Existing ROM differs; preserve and review it: ' + str(target))
+        elif args.check:
+            raise SystemExit('Missing published ROM: ' + str(target))
+        else:
+            rom = verified_download('UN_TOOL.UZE', ROM_SHA256)
+        pending.append((target, rom, 0o644))
+    # Check the entire set before adding files, and preserve any existing local changes.
+    missing = []
+    for target, payload, mode in pending:
+        if any(parent.is_symlink() for parent in (target, *target.parents)):
+            raise SystemExit('Refusing symlink in input path: ' + str(target))
+        if target.exists():
+            if target.read_bytes() != payload:
+                raise SystemExit('Existing input differs; preserve and review it: ' + str(target))
+        elif args.check:
+            raise SystemExit('Missing build input: ' + str(target))
+        else:
+            missing.append((target, payload, mode))
+    for target, payload, mode in missing:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('xb') as output:
+            output.write(payload)
+        target.chmod(mode)
+    print('Verified', len(pending), 'release inputs; added', len(missing))
+    if args.rom:
+        print('Published ROM:', root / 'build/release/UN_TOOL.UZE')
+
+
+if __name__ == '__main__':
+    main()

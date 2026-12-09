@@ -1,6 +1,6 @@
-const {chromium}=require('../../client-programs/UNTool/build/remote-help-20261204/browser/node_modules/playwright');
+const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path');
-(async()=>{const browser=await chromium.launch({headless:true,executablePath:'/home/datastream/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell',args:['--no-sandbox']});try{
+(async()=>{const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {}),args:['--no-sandbox']});try{
  const page=await browser.newPage({acceptDownloads:true});await page.goto(process.argv[2]);await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('Connected through'));
  await page.locator('#line').fill('AT');await page.locator('#form button').click();await page.waitForFunction(()=>document.querySelector('#out').textContent==='AT\r\n');
  await page.locator('#raw').check();await page.locator('#out').focus();await page.keyboard.type('x');await page.keyboard.press('Control+c');

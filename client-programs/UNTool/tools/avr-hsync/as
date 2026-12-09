@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""Gate compiler-emitted CLI, including GCC LTO output, before assembly."""
+import os, re, subprocess, sys, tempfile
+from pathlib import Path
+args=sys.argv[1:]
+real=os.environ.get('UNTOOL_REAL_AS')
+if not real or Path(real).resolve()==Path(__file__).resolve():
+    sys.exit('UNTOOL_REAL_AS must identify the compiler toolchain assembler')
+# GCC passes a temporary preprocessed assembly file, including for LTO.
+source=Path(args[-1])
+text=source.read_text()
+if '.global VideoSyncFence' not in text and '.macro cli' not in text:
+    text=re.sub(r'(?m)^(\s*)cli\s*$',r'\1call VideoSyncFence\n\1cli',text)
+with tempfile.TemporaryDirectory(prefix='untool-hsync-as-') as tmp:
+    patched=Path(tmp)/'guarded.s';patched.write_text(text)
+    result=subprocess.run([real,*args[:-1],str(patched)])
+sys.exit(result.returncode)

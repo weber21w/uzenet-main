@@ -1,0 +1,77 @@
+#include "flash_text.h"
+#include "uzenet_ca.h"
+#include "platform_sd.h"
+#include "esp_sysflash.h"
+#include "esp_validate.h"
+#include <avr/pgmspace.h>
+#include <string.h>
+
+#define PKI_HEADER 8u
+#define PKI_ITEM_HEADER 4u
+#define PKI_MAGIC_LO 0xF1u
+#define PKI_MAGIC_HI 0xF1u
+#define PKI_CA_TYPE 1u
+
+static u32 ca_base;
+static u8 ca_embedded;
+
+static u16 le16(const u8* p){ return (u16)p[0]|((u16)p[1]<<8); }
+static u32 le32(const u8* p){ return (u32)p[0]|((u32)p[1]<<8)|((u32)p[2]<<16)|((u32)p[3]<<24); }
+static u32 pad4(u32 n){ return (n+3UL)&~3UL; }
+
+static u8 pem_at(u32 offset,u16 payload){
+	static const char marker[] PROGMEM="-----BEGIN CERTIFICATE-----";
+	u8 got[27];
+	if(payload<sizeof(got)) return 0u;
+	if(!EspSdSeek(ca_base+offset) || EspSdRead(got,sizeof(got))!=sizeof(got)) return 0u;
+	for(u8 i=0;i<sizeof(got);i++) if(got[i]!=(u8)pgm_read_byte(marker+i)) return 0u;
+	return 1u;
+}
+
+UzenetCaResult __attribute__((noinline)) UzenetCaValidate(const char* path,u32* size_out){
+	u8 h[PKI_HEADER],item[PKI_ITEM_HEADER]; u32 size=EspSdFileSizeByRead(path),off=PKI_HEADER;
+	ca_base=0; ca_embedded=0;
+    if(!size){
+        if(EspSdOpen(path)) return UZCA_BAD_SIZE;
+        u8 meta[16];
+        path=ESP_FW_UZE_PATH;
+        if(!EspSdOpen(path) || !EspSdHasExactSize(ESP_FW_TOTAL_UZE_BYTES) ||
+           !EspSdSeek(ESP_FW_UZE_BASE+144UL) || EspSdRead(meta,16)!=16) return UZCA_FILE_NOT_FOUND;
+        if(memcmp(meta,"UZCAEMB1",8)) return UZCA_FILE_NOT_FOUND;
+        if(le32(meta+8)!=ESP_FW_DEPENDENCY_BYTES-8192UL) return UZCA_BAD_FORMAT;
+        size=le32(meta+12); ca_base=ESP_FW_UZE_BASE+le32(meta+8); ca_embedded=1;
+    }
+	if(size>UZENET_CA_MAX_SIZE || size<PKI_HEADER+2u*PKI_ITEM_HEADER || (size&3u)) return UZCA_BAD_SIZE;
+	if(!EspSdOpen(path) || !EspSdSeek(ca_base) || EspSdRead(h,sizeof(h))!=sizeof(h)) return UZCA_FILE_NOT_FOUND;
+	if(h[0]!=PKI_MAGIC_LO || h[1]!=PKI_MAGIC_HI || le16(h+2)!=2u || le32(h+4)!=size-PKI_HEADER) return UZCA_BAD_FORMAT;
+	for(u8 id=0;id<2u;id++){
+		if(off+PKI_ITEM_HEADER>size || !EspSdSeek(ca_base+off) || EspSdRead(item,sizeof(item))!=sizeof(item)) return UZCA_BAD_FORMAT;
+		u16 payload=le16(item+2);
+		if(item[0]!=PKI_CA_TYPE || item[1]!=id || !payload) return UZCA_BAD_FORMAT;
+		off+=PKI_ITEM_HEADER;
+		if(off+(u32)pad4(payload)>size || !pem_at(off,payload)) return UZCA_BAD_FORMAT;
+		/* Padding bytes in official ESP-AT PKI images are 0xFF. */
+		for(u32 p=(u32)payload;p<pad4(payload);p++){
+			u8 b; if(!EspSdSeek(ca_base+off+p) || EspSdRead(&b,1)!=1 || b!=0xFFu) return UZCA_BAD_FORMAT;
+		}
+		off+=pad4(payload);
+	}
+	if(off!=size) return UZCA_BAD_FORMAT;
+	if(size_out) *size_out=size;
+	return UZCA_OK;
+}
+
+UzenetCaResult __attribute__((noinline)) UzenetCaInstall(const char* path,u16 size,UzenetCaProgressFn progress){
+	return EspSysFlashWriteSdAt(UZENET_CA_PARTITION,ca_embedded?ESP_FW_UZE_PATH:path,ca_base,size,progress)==ESP_SYSFLASH_OK?UZCA_OK:UZCA_INSTALL_FAIL;
+}
+
+PGM_P UzenetCaResultText_P(UzenetCaResult result){
+    static const char texts[] PROGMEM=
+        "OK\0"
+        "UZCA.BIN not found\0"
+        "Bad ESP-AT CA image size\0"
+        "Bad ESP-AT CA image\0"
+        "client_ca SYSFLASH failed\0"
+        "CA install failed";
+    return FlashText(texts,(unsigned int)result,5);
+}

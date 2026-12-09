@@ -1,0 +1,103 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "esp_target.h"
+#include "esp_cfg.h"
+#include "esp_at_cmd.h"
+#include "esp_hw.h"
+#include "esp_tools.h"
+#include "platform_uart.h"
+#include "ui_log.h"
+#include "input_keyboard.h"
+#include "untool_version.h"
+#include "bootloader.h"
+#include "diagnostics.h"
+#include "remote_help_state.h"
+#include "uzenet_assoc.h"
+#include "tool_update_check.h"
+#include "flash_text.h"
+#include "uzenet_config.h"
+
+Config g_cfg;
+u8 esp_time_enabled;
+char esp_time_utc[6];
+char esp_wifi_ip[16]="192.168.1.42";
+char esp_wifi_mac[18]="02:11:22:33:44:55";
+char esp_wifi_ip6[40]="2001:db8::42";
+static char screen[24][87];
+static u8 wifi,ssl,checks,resets,launched,raw,failed_restore;
+static u16 choice;static u8 help_enabled,stock,versions;
+char esp_at_version[32];
+u8 EspAtReadVersion(void){versions++;strcpy(esp_at_version,"1.7.4.0 (stock)");return 1;}
+u8 HelpStateEnabled(void){return help_enabled;}
+static unsigned inputs;
+static u8 wifi_calls,wifi_delay,cancel_wifi;
+u8 esp_wifi_families=3,uzenet_ssl_failure;
+void (*esp_apply_progress)(PGM_P text);
+void (*uzenet_ssl_progress)(u8,u8);
+static u16 ticks;
+u16 GetVsyncCounter(void){return ticks;}
+void DiagRecord(u8 kind,u8 id,u8 result,u16 value){(void)kind;(void)id;(void)result;(void)value;}
+PGM_P UzenetSslFailureText(void){return "Test SSL result";}
+static u32 firmware_build=0x431eb04dUL;
+void EspBootloaderStatus(char* text,u8 size){snprintf(text,size,"Bootloader: BL API 5.0.06 [B00710AD]");}
+void UiClear(void){memset(screen,' ',sizeof(screen));for(u8 i=0;i<24;i++)screen[i][86]=0;}
+void UiPrint(u8 x,u8 y,const char* text){while(*text&&x<86)screen[y][x++]=*text++;}
+void UiCopy_P(char* out,u8 n,PGM_P text){snprintf(out,n,"%s",text);}
+void UiPrint_P(u8 x,u8 y,PGM_P text){UiPrint(x,y,text);}
+void WaitVsync(int n){ticks+=n;}
+void EspHwResetNormal(void){resets++;raw=0;}
+void EspUartResetRxCount(void){}
+u32 EspUartRxCount(void){return 0;}
+void EspUartReopen(u32 baud){assert(baud==9600);}
+u8 EspAtEnsureCommandMode(void){assert(resets!=2 || raw);raw=0;return 1;}
+u32 EspFirmwareBuild(void){assert(!raw);return firmware_build;}
+u8 EspAtFirmwareCurrent(void){esp_time_enabled=!stock;return !stock;}
+u8 EspAtWifiConnected(void){wifi_calls++;return wifi && wifi_calls>wifi_delay;}
+u8 EspProbeWasCancelled(void){return 0;}
+u32 ToolInstalledBuild(void){return UNTOOL_BUILD;}
+u8 UzenetResumeBootSsl(void){assert(resets==1);checks++;raw=ssl==1&&!failed_restore;return raw;}
+u8 UzenetCheckSslAutoconnect(void){assert(checks==1&&resets==2);assert(uzenet_ssl_progress&&esp_apply_progress);uzenet_ssl_progress(UZSSL_WAIT,1);WaitVsync(120);esp_apply_progress(0);return failed_restore?2:ssl;}
+void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP)&&!esp_time_enabled);launched++;}
+u16 InputPad(void){return cancel_wifi?BTN_B:0;}
+u16 InputMenu(void){if(!inputs++)return choice;assert(inputs<3);return BTN_B;}
+u16 InputChooseAB(void){assert(stock);return BTN_B;}
+void EspTimeIdle(void){assert(!raw||!esp_time_enabled);}
+static void show_time(void){}
+static u8 probe_with_screen(u32* baud){(void)baud;assert(0);return 0;}
+static u8 confirm_install(void){assert(0);return 0;}
+static u8 do_flash_only(void){assert(0);return 0;}
+static void setup_wifi(void){assert(!raw);}
+
+/* Generated verbatim from the production setup_start function. */
+#include "startup_update.inc"
+
+static void run(u8 network,u8 link,u16 button,u8 restore_failure){
+    wifi=network;ssl=link;choice=button;failed_restore=restore_failure;
+    checks=resets=launched=raw=inputs=wifi_calls=0;
+    setup_start();
+    if(network){assert(strstr(screen[4],esp_wifi_ip[0]?"192.168.1.42":"none"));assert(strstr(screen[9],esp_wifi_ip6[0]?"2001:db8::42":"none"));}
+    assert(strstr(screen[10],"Bootloader: BL API 5.0.06 [B00710AD]"));
+    assert(strstr(screen[7],firmware_build?"Firmware ID: 431eb04d":"Firmware ID: unavailable"));
+    assert(resets==(network&&(!link||restore_failure)?2:1)&&checks==network);
+    if(!network)assert(wifi_calls==20);
+    assert(strstr(screen[5],"Check for tool update"));
+}
+int main(void){
+    run(1,1,BTN_X,0);assert(launched==1&&raw);
+    run(1,1,BTN_B,0);assert(!launched&&!raw);
+    run(1,0,BTN_X,0);assert(launched==1);
+    run(0,0,BTN_B,0);assert(!launched&&strstr(screen[4],"no IP yet"));
+    run(1,0,BTN_X,1);assert(launched==1&&strstr(screen[12],"AT mode unavailable"));
+    wifi_delay=5;run(1,1,BTN_B,0);assert(wifi_calls==6);wifi_delay=0;
+    esp_wifi_ip[0]=0;run(1,1,BTN_B,0);strcpy(esp_wifi_ip,"192.168.1.42");
+    esp_wifi_ip6[0]=0;run(1,1,BTN_B,0);strcpy(esp_wifi_ip6,"2001:db8::42");
+    firmware_build=0;run(0,0,BTN_B,0);
+    wifi=checks=resets=wifi_calls=0;cancel_wifi=1;setup_start();assert(resets==1&&!checks&&wifi_calls==1);
+    stock=1;wifi=1;wifi_calls=0;checks=resets=launched=inputs=0;setup_start();
+    assert(resets==1&&!checks&&!launched&&versions==1);
+    assert(strstr(screen[2],"ESP AT firmware detected")&&strstr(screen[6],"1.7.4.0"));
+    assert(strstr(screen[7],"UzeNet TLS firmware not detected"));assert(strstr(screen[15],"WiFi: connected")&&strstr(screen[16],"192.168.1.42")&&strstr(screen[17],esp_wifi_mac));stock=0;
+    help_enabled=1;checks=resets=launched=inputs=0;esp_time_enabled=1;setup_start();assert(resets==1&&launched==1&&!checks&&!inputs);
+    puts("PASS: persistent help startup bypass; one-reset boot socket reuse, explicit update, offline handling and cold fallback");
+}

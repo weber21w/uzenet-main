@@ -1,0 +1,179 @@
+menu "Uzenet extension"
+config UN_UART_PATH_TRACE
+    bool "TEST ONLY: UART read / AT passthrough / accepted TCP write trace"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266 && !UN_RX_PATH_TRACE && !UN_NETWORK_BENCH
+    default n
+config UN_RADIO_GENERATOR_MATRIX
+    bool "TEST ONLY: PC-configured write-size and Nagle comparison"
+    depends on UN_RADIO_GENERATOR
+    default n
+config UN_RADIO_GENERATOR
+    bool "TEST ONLY: internal TCP generator with quiet UART"
+    depends on UN_UART_PATH_TRACE
+    default n
+config UN_PACKET_FLIGHT
+    bool "TEST ONLY: rolling packet history frozen on a long send"
+    depends on UN_UART_PATH_TRACE && UN_RADIO_GENERATOR
+    default n
+config UN_UART_HANDOFF_FIX
+    bool "TEST ONLY: retain AT transmit buffer until consumer completes"
+    depends on UN_UART_PATH_TRACE
+    default n
+config UN_RX_PATH_TRACE
+    bool "TEST ONLY: live receive path and buffer ownership trace"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266 && !UN_NETWORK_BENCH
+    default n
+config UN_RX_PATH_COPY
+    bool "TEST ONLY: release driver buffers before IP queueing"
+    depends on UN_RX_PATH_TRACE
+    default n
+config UN_NETWORK_BENCH
+    bool "Development-only automatic network comparison sequence"
+    depends on UN_ENABLE && UN_RUNTIME_TRACE && IDF_TARGET_ESP8266
+    default n
+config UN_NETWORK_BENCH_SECONDS
+    int "Steady trial duration in seconds"
+    depends on UN_NETWORK_BENCH
+    range 60 1800
+    default 300
+config UN_NETWORK_BENCH_PROFILE
+    int "Fixed profile or -1 for the comparison sequence"
+    depends on UN_NETWORK_BENCH
+    range -1 9
+    default -1
+config UN_NETWORK_BENCH_IRAM
+    bool "Place selected TCP output routines in IRAM for a comparison"
+    depends on UN_NETWORK_BENCH
+    default n
+config UN_NETWORK_BENCH_SACK
+    bool "Development-only TCP selective acknowledgment comparison"
+    depends on UN_NETWORK_BENCH && LWIP_TCP_QUEUE_OOSEQ
+    select LWIP_TCP_SACK_OUT
+    default n
+config UN_NETWORK_BENCH_SACK_HT
+    bool "Follow SACK baseline with controlled QoS/HT comparisons"
+    depends on UN_NETWORK_BENCH_SACK
+    default n
+config UN_ENABLE
+    bool "Enable Uzebox PA7-triggered Uzenet mode"
+    depends on AT_BASE_ON_UART && (IDF_TARGET_ESP8266 || IDF_TARGET_ESP32C3)
+    default n
+    help
+        Reserves GPIO0 (ESP8266) or GPIO9 (ESP32-C3) for Uzebox PA7.
+        The pin acknowledges with an open-drain pulse, then senses AVR readiness.
+        Requires an external/module 3.3 V pull-up. Never drive PA7 high.
+        Arm after 100 ms high; a 20..100 ms low pulse requests entry on release.
+        Bootloader strapping on reset is unchanged. Do not use the entry pin for another
+        driver function in this board profile.
+config UN_RELAY
+    bool "Enable authenticated Room UDP relay client"
+    depends on UN_ENABLE
+    default n
+    help
+        Use the provisioned TLS passthrough socket for match tickets and a
+        separate authenticated UDP socket for up to four player seats.
+config UN_UART_DIRECT
+    bool "BENCH ONLY: direct fast transparent UART callbacks"
+    depends on UN_BOOT_STREAM && IDF_TARGET_ESP8266
+    default n
+    help
+        Separately packaged Radio comparison. Above 9600 baud, ordinary
+        transparent traffic calls the upstream UART adapter without ownership
+        locks or boot/game observers. Custom-mode entry is refused throughout
+        this comparison. Command mode, 9600 boot traffic, an already-owned
+        BL6 transfer, TLS fixes, worker storage and diagnostics remain enabled.
+config UN_LAZY_CLIENT
+    bool "Comparison: allocate game client only while in use"
+    depends on UN_RELAY && IDF_TARGET_ESP8266
+    default n
+    help
+        Keep ordinary passthrough free of the large game client allocation.
+        Acquire it before PA7 entry, retaining the current protocol and backend.
+        Release only after exit, UDP close and all pending control/CLOSE bytes.
+        Preserve the last failure across release. Allocation failure refuses
+        entry without consuming stock bytes or acknowledging PA7.
+config UN_BOOT_STREAM
+    bool "BL6 bootloader service and temporary fast UART (development)"
+    depends on UN_RELAY && IDF_TARGET_ESP8266
+    default n
+    help
+        Enabled by the standard ESP8266 development build recipe. Hardware
+        high-baud qualification remains pending. The 1 MiB profile is opt-in.
+        Requires the matching BL6 GRANT_RX build and UNFS ESC server entry.
+        Raw 9600 boot traffic temporarily uses 3579545 requested baud, with
+        bounded queues, local grants and a 9600 return handshake. No NVS baud
+        setting is changed. A failed transfer is quarantined until the old
+        transparent session ends; no buffered payload is replayed.
+config UN_LOW_LATENCY
+    bool "Default TCP_NODELAY and keep networking awake"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266
+    default y
+    help
+        All newly allocated TCP connections disable Nagle, including accepted
+        sockets and ordinary AT traffic. Randomize automatic source ports at
+        allocation time, retaining local collision checks. Keep a CPU sleep lock and
+        select WIFI_PS_NONE at startup, station events and TLS connect entry.
+        No saved Wi-Fi or transport settings are rewritten.
+config UN_BEACON_INACTIVE_SECONDS
+    int "Station beacon inactivity limit (seconds)"
+    depends on UN_LOW_LATENCY
+    range 3 60
+    default 6
+    help
+        Six keeps the SDK default. Other values are explicit bench comparisons
+        applied through the SDK station API after Wi-Fi starts. This does not
+        change AVR data/PONG recovery or write saved Wi-Fi settings.
+config UN_STARTUP_TRACE
+    bool "Diagnostic Wi-Fi timeline and TLS step timings"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266
+    default n
+    help
+        Bounded public event timestamps and TLS state durations. No packet,
+        hostname, SSID, certificate or key contents are retained.
+config UN_RADIO_PACING
+    bool "BENCH ONLY: decoded-sample pacing for native47 Radio"
+    depends on UN_BOOT_STREAM && IDF_TARGET_ESP8266
+    default n
+    help
+        Separate comparison image only. After an explicit PCM128 Link and
+        Audio47, bound transparent UART bursts to1200decoded samples with
+        a51923sample/s release budget. No gameplay protocol or baud change.
+config UN_RUNTIME_TRACE
+    bool "BENCH ONLY: reset-persistent numeric UART callback trace"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266
+    default n
+    help
+        Checked RTC snapshots of callback stages, counters, UART status and
+        Wi-Fi event timestamps, heap low-water marks and sampler gaps.
+        No user data is retained.
+config UN_CRYPTO_SPEED
+    bool "Experimental speed optimization for software modular exponentiation"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266
+    default n
+    help
+        Compile only the pinned software exponentiation port at GCC O2.
+        Keep its algorithm, allocation sizes, blinding and checks unchanged.
+config UN_FAULT_INJECTION
+    bool "TEST ONLY: deterministic outgoing UDP faults"
+    depends on UN_RELAY
+    default n
+    help
+        Adds a seeded packet fault generator and one delayed packet slot.
+        Never enable in production packages. Only affects custom UDP traffic.
+config UN_MAC_BENCH
+    bool "TEST ONLY: paired heap-free HMAC measurement"
+    depends on UN_RELAY && IDF_TARGET_ESP8266 && !UN_FAULT_INJECTION
+    default n
+    help
+        Compare at most 4096 pairs during custom sessions, alternating order.
+        Keep the original wire tag and report any mismatch. Exclude pairs
+        spanning a task switch; ISR time remains included. Uses diagnostic
+        page7 and a pinned scheduler switch counter. Package separately.
+endmenu
+
+config UN_LAN_TERMINAL
+    bool "Opt-in LAN physical UART terminal"
+    default n
+    depends on UN_ENABLE && IDF_TARGET_ESP8266
+    help
+        Small HTTP terminal, enabled explicitly by UNTool; local approval required.

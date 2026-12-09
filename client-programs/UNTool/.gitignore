@@ -1,0 +1,12 @@
+# Generated build dependencies/listings and local emulator state.
+default/dep/
+default/*.lss
+default/*.eep
+default/config.cfg
+default/esp.cfg
+default/eeprom.bin
+build/
+default/ESPSETUP-SD/
+__pycache__/
+default/network_ota_build.flags
+default/SHA256SUMS.txt

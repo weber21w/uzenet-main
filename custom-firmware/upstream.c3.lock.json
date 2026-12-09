@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/espressif/esp-at.git",
+  "tag": "v4.1.1.0",
+  "commit": "7c092f9aee793d6dbfae31e7585637baa14fb4ce",
+  "sdk_repository": "https://github.com/espressif/esp-idf.git",
+  "sdk_branch": "release/v5.4",
+  "sdk_commit": "8ad0d3d8f2faab752635bee36070313c47c07a13",
+  "module": "module_esp32c3_default"
+}

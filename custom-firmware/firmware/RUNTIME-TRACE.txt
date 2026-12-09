@@ -1,0 +1,25 @@
+Bench-only Radio UART trace
+
+Build with tools/build_firmware.py --runtime-trace --output <separate-directory>.
+The default firmware compiles these hooks out. Firmware fingerprints distinguish
+the trace configuration. No flash, settings, certificate or payload logging is
+used by the trace.
+
+The existing GPIO timer samples every200ms after the first high-baud transparent
+write. Two checksum-protected RTC records alternate, publishing sequence last.
+The latest valid record survives an external reset; a power-on invalidates it.
+Early AT/startup traffic does not overwrite it. UNDIAG pages4,8,9 return the
+snapshot copied at startup, so reconnect can retrieve the preceding failure.
+
+Words0..5: RTC1 magic, build, boot count, uptime ms, Wi-Fi disconnect count/reason.
+Words6..11: six callback stage nibbles, UART STATUS/CONF1/INT_ENA/INT_RAW,
+packed callback ages (five6-bit50ms fields; worker2-bit250ms field, saturating).
+Words12..17: stock wrapper write calls/bytes, read calls/bytes, notify calls/bytes.
+Tools/decode_runtime_trace.py decodes the bench JSON. An idle stage has age0.
+A saturated age gives a lower bound. A callback waiting on a driver/AT call
+does not alone prove why that callee stopped progressing.
+
+Sampling takes no bridge or UART-driver locks. It reads UART status registers,
+never the FIFO data register. Normal Radio playback interrupts and PWM are
+unaffected by these ESP-only hooks. The optional Radio stream-diagnostics ROM
+only queries read-only status and observes PA7; it never drives that signal.

@@ -1,0 +1,706 @@
+/* UART ownership bridge for the pinned ESP-AT targets. Included after upstream UART
+ * definitions. No network socket, credential, reconnect or baud configuration
+ * is changed. Legacy output is buffered/backpressured while custom mode owns
+ * the UART; its original byte order is restored on EXIT. */
+#if defined(CONFIG_UN_ENABLE) && (defined(CONFIG_IDF_TARGET_ESP8266) || defined(CONFIG_IDF_TARGET_ESP32C3))
+#include "freertos/semphr.h"
+#include "freertos/timers.h"
+#include "un_session.h"
+#ifdef CONFIG_IDF_TARGET_ESP32C3
+#define UN_ENTRY_GPIO GPIO_NUM_9
+#define UN_WORKER_STACK 4096
+#else
+#define UN_ENTRY_GPIO GPIO_NUM_0
+#define UN_WORKER_STACK 2048
+#endif
+
+static UnSession un_session;
+static UnTrigger un_trigger;
+static TimerHandle_t un_gpio_timer;
+static volatile bool un_pin_requested;
+static SemaphoreHandle_t un_rx_lock,un_tx_lock,un_writer_lock;
+static TaskHandle_t un_task_handle;
+static volatile bool un_ready;
+#ifdef CONFIG_UN_BOOT_STREAM
+static bool un_legacy_writer;
+#endif
+static uint8_t un_tx[UN_ENCODED_MAX],un_tx_used;
+static uint8_t un_tx_pos;
+/* One complete control packet may wait behind a paused streaming output.
+ * State uploads need no TX slot and continue in the opposite direction. */
+static uint8_t un_rx_pending[UN_BODY_MAX],un_rx_pending_n;
+static bool un_exiting,un_ack_low;
+static uint32_t un_ack_at,un_last_rx;
+static volatile bool un_io_failed;
+#ifdef CONFIG_IDF_TARGET_ESP8266
+/* Short binary requests should not spend ten character times in the RX FIFO.
+ * Change only custom ownership; restore the actual stock fields, including a
+ * disabled timeout. Preserve RX/TX thresholds and flow-control bits even if
+ * their values changed while active. Uses the existing driver ISR; no new
+ * per-byte bridge work. Shorter gaps can cause more RX notifications. */
+static uint32_t un_rx_timeout_saved;
+static uint32_t un_rx_timeout_swap(uint32_t value) {
+    const uint32_t mask=UART_RX_TOUT_EN | (UART_RX_TOUT_THRHD<<UART_RX_TOUT_THRHD_S);
+    taskENTER_CRITICAL();
+    uint32_t previous=READ_PERI_REG(UART_CONF1(esp_at_uart_port));
+    WRITE_PERI_REG(UART_CONF1(esp_at_uart_port),(previous&~mask)|(value&mask));
+    taskEXIT_CRITICAL();
+    return previous&mask;
+}
+#endif
+#ifdef CONFIG_UN_RADIO_PACING
+static void un_radio_pace_connection_reset(void);
+#endif
+#ifdef CONFIG_UN_RX_PATH_TRACE
+#include "un_rx_path.inc"
+#endif
+#include "un_diagnostics.inc"
+#include "un_net.inc"
+#include "un_boot.inc"
+#include "un_lan.inc"
+/* Keep the idle worker/backend linked for a useful callback comparison.
+ * Volatile prevents the compiler from pruning their state after seeing the
+ * diagnostic entry fence. The package records the extra byte separately. */
+#ifdef CONFIG_UN_UART_DIRECT
+static volatile bool un_uart_direct_comparison=true;
+#else
+#define un_uart_direct_comparison false
+#endif
+/* No application/protocol inspection. Custom entry is fenced for this entire
+ * comparison, including AT/status transitions during an unlocked callback.
+ * An owned BL6 transfer keeps its bridge. */
+static inline bool un_uart_direct(void) {
+#ifdef CONFIG_UN_UART_DIRECT
+    uint32_t baud=0;
+    return un_transparent && !un_session.active && !un_capture &&
+        !un_boot_owned() && uart_get_baudrate(esp_at_uart_port,&baud)==ESP_OK && baud>9600;
+#else
+    return false;
+#endif
+}
+#ifdef CONFIG_UN_RADIO_PACING
+#include "un_radio_pace.inc"
+#endif
+uint8_t un_session_extension(uint8_t type,const uint8_t *p,uint8_t n){
+    if(un_diag_control(type,p,n))return 1;
+#ifdef CONFIG_UN_RELAY
+    return un_net_extension(type,p,n);
+#else
+    return 0;
+#endif
+}
+
+void un_put(uint8_t b) {
+    if(un_tx_used<sizeof(un_tx)) un_tx[un_tx_used++]=b;
+    else un_io_failed=true;
+#ifdef CONFIG_UN_RELAY
+    if(un_client_ready() && un_tx_used>un_client.metrics.uart_peak)un_client.metrics.uart_peak=un_tx_used;
+#endif
+}
+static bool un_raw_write(const uint8_t *data,uint16_t length) {
+    while(length) {
+        int32_t n=at_port_write_data((uint8_t *)data,length);
+        if(n<=0 || n>length) {un_io_failed=true;return false;}
+        data+=n;length-=(uint16_t)n;
+    }
+    return true;
+}
+static void un_flush_reply(void) {
+    /* No SDK software TX queue in custom mode. With FIFO empty there is at
+     * most one old byte in the shifter. Even if PA7 rises immediately after
+     * the sample below, this single admission can add only tx_batch bytes.
+     * Only this worker writes the FIFO while active; stock writers defer. */
+    if(!un_tx_used || un_ack_low || un_io_failed ||
+       (uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS-un_ack_at<2*portTICK_PERIOD_MS ||
+       ((READ_PERI_REG(UART_STATUS(esp_at_uart_port))>>UART_TXFIFO_CNT_S)&UART_TXFIFO_CNT) ||
+       gpio_get_level(UN_ENTRY_GPIO)) return;
+    uint32_t profile_at=un_profile_start();
+    unsigned left=un_tx_used-un_tx_pos;
+    if(left>un_session.tx_batch)left=un_session.tx_batch;
+    int n=uart_tx_chars(esp_at_uart_port,(const char *)un_tx+un_tx_pos,left);
+    if(n<0 || (unsigned)n>left){un_io_failed=true;return;}
+    un_tx_pos+=(uint8_t)n;
+#ifdef CONFIG_UN_RELAY
+    if(un_client_ready())uc_uart_metrics(&un_client,(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS,0,n,un_tx_used-un_tx_pos,0);
+#endif
+    if(un_tx_pos==un_tx_used)un_tx_pos=un_tx_used=0;
+    un_profile_end(&un_profile.flush,profile_at);
+}
+static bool un_full_duplex(void){
+#ifdef CONFIG_UN_RELAY
+    return un_endpoint.snapshot_stream || un_endpoint.input_duplex;
+#else
+    return false;
+#endif
+}
+static void un_receive_byte(uint8_t byte){
+#ifdef CONFIG_UN_RELAY
+    if(un_client_ready())un_client.metrics.uart_rx++;
+#endif
+    if(!un_full_duplex()){un_exiting=un_session_byte(&un_session,byte)!=0;return;}
+    uint8_t n=un_receive(&un_session.rx,byte);
+    if(!n)return;
+#ifdef CONFIG_UN_RELAY
+    if(un_session.rx.data[0]==UN_SNAPSHOT_WRITE){
+        ue_snapshot_write(&un_endpoint,&un_client,un_session.rx.data+1,n-1,un_now());return;
+    }
+    if(un_session.rx.data[0]==UN_INPUT_WRITE){ue_input_write(&un_endpoint,&un_client,un_session.rx.data+1,n-1,un_now());return;}
+    if(un_session.rx.data[0]==UN_TIMED_WRITE){ue_timed_write(&un_endpoint,&un_client,un_session.rx.data+1,n-1,un_now());return;}
+#endif
+    if(un_tx_used){memcpy(un_rx_pending,un_session.rx.data,n);un_rx_pending_n=n;}
+    else un_exiting=un_session_dispatch(&un_session,n)!=0;
+}
+static int32_t un_at_read(uint8_t *buf,int32_t n) {
+#ifdef CONFIG_UN_LAN_TERMINAL
+    if(ul_fenced)return 0;
+    if(ul_active)return ul_read(buf,n);
+#endif
+    int32_t result;
+    if(un_uart_direct())return at_port_read_data(buf,n);
+    if(!un_rx_lock) return at_port_read_data(buf,n);
+    UN_RT_CALL(UN_RT_READ);UN_RT_STAGE(UN_RT_READ,1);
+    xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+    UN_RT_STAGE(UN_RT_READ,2);
+#ifdef CONFIG_UN_RELAY
+    if(un_inject_count && un_transparent){
+        result=(n<0 || n>un_inject_count)?un_inject_count:n;
+        if(buf)memcpy(buf,un_inject+un_inject_pos,result);
+        un_inject_pos+=(uint8_t)result;un_inject_count-=(uint8_t)result;
+    }else
+#endif
+#ifdef CONFIG_UN_BOOT_STREAM
+    if(un_boot_filtered()){un_boot_idle();result=un_boot_mode==UNB_RESTORE?0:un_boot_read(buf,n);}
+    else
+#endif
+    {UN_RT_STAGE(UN_RT_READ,3);result=un_session.active?0:at_port_read_data(buf,n);}
+#ifdef CONFIG_UN_RADIO_PACING
+    if(buf && result>0 && un_transparent && !un_session.active && !un_capture && !un_boot_owned())
+        un_radio_arm_feed(&un_radio_arm,buf,(size_t)result);
+#endif
+    xSemaphoreGive(un_rx_lock);
+    UN_RT_BYTES(UN_RT_READ,result);UN_RT_STAGE(UN_RT_READ,0);
+    return result;
+}
+static int32_t un_at_available(void) {
+#ifdef CONFIG_UN_LAN_TERMINAL
+    if(ul_fenced)return 0;
+    if(ul_active)return ul_available();
+#endif
+    int32_t result;
+    if(un_uart_direct())return at_port_get_data_length();
+    if(!un_rx_lock) return at_port_get_data_length();
+    UN_RT_STAGE(UN_RT_AVAILABLE,1);
+    xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+    UN_RT_STAGE(UN_RT_AVAILABLE,2);
+#ifdef CONFIG_UN_RELAY
+    if(un_inject_count && un_transparent)result=un_inject_count;
+    else
+#endif
+#ifdef CONFIG_UN_BOOT_STREAM
+    if(un_boot_filtered()){un_boot_idle();result=un_boot_mode==UNB_RESTORE?0:un_boot_up_count;}
+    else
+#endif
+    {UN_RT_STAGE(UN_RT_AVAILABLE,3);result=un_session.active?0:at_port_get_data_length();}
+    xSemaphoreGive(un_rx_lock);
+    UN_RT_STAGE(UN_RT_AVAILABLE,0);
+    return result;
+}
+static int32_t un_at_write(uint8_t *data,int32_t n) {
+#ifdef CONFIG_UN_LAN_TERMINAL
+    if(ul_fenced)return -1;
+    if(ul_active)return ul_write(data,n);
+#endif
+    int32_t done=0;
+    uint32_t stream_at=un_stream_write_begin();
+    if(un_uart_direct()){
+        un_stream_enable();
+        done=at_port_write_data(data,n);
+        un_stream_write_end(n,done,stream_at);
+        return done;
+    }
+    if(!un_writer_lock || !un_tx_lock) return at_port_write_data(data,n);
+    /* Keep whole legacy calls ordered even if this producer must wait for
+     * ring space. Never hold the UART TX lock while waiting for space. */
+    xSemaphoreTake(un_writer_lock,portMAX_DELAY);
+    UN_RT_CALL(UN_RT_WRITE);UN_RT_STAGE(UN_RT_WRITE,1);
+#ifdef CONFIG_UN_BOOT_STREAM
+    xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+    un_boot_writer=true;
+    xSemaphoreGive(un_rx_lock);
+#endif
+    while(done<n) {
+        int32_t part;
+        bool deferred;
+#ifdef CONFIG_UN_BOOT_STREAM
+        xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+#endif
+        xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+        UN_RT_STAGE(UN_RT_WRITE,2);
+        deferred=un_session.active!=0;
+#ifdef CONFIG_UN_BOOT_STREAM
+        if(deferred || un_capture || !un_transparent)un_boot_match=0;
+        un_boot_browser_epoch();
+#endif
+#ifdef CONFIG_UN_RELAY
+        if(un_capture){
+            part=0;
+            if(!deferred || UN_DEFERRED_BYTES-un_session.count>=4){
+                (void)un_net_tap(data[done]);part=1;
+            }
+        }else
+#endif
+#ifdef CONFIG_UN_BOOT_STREAM
+        if(un_boot_returning){
+            /* A tunnel may connect during the local offline-return exchange.
+             * Its beacons must not become bytes in the synthetic X frame. */
+            part=n-done;
+        }else if((un_boot_mode==UNB_BROWSER || un_boot_mode==UNB_DRAIN) && !deferred && un_transparent && !un_capture){
+            un_boot_browser_server(data[done]);un_boot_local_flush();
+            part=1;xTaskNotifyGive(un_task_handle);
+        }else if(un_boot_owned() && un_boot_mode!=UNB_BROWSER){
+            deferred=true;
+            part=un_boot_mode==UNB_FAILED?-1:(int32_t)un_boot_stream_feed(&un_boot_stream,data+done,n-done);
+            if(part>0){
+                un_boot_at=un_now();un_boot_pump();
+                /* Payload is already queued to the UART driver. Waking the
+                 * higher-priority worker after every ring-sized piece can
+                 * interrupt the producer before it replenishes TX. UART RX
+                 * still wakes grants/replies; retain other phase wakeups and
+                 * the worker's ordinary bounded service cadence. */
+                if(un_boot_stream.state!=UB_PAYLOAD)xTaskNotifyGive(un_task_handle);
+            }
+        }else if(!deferred && un_transparent && !un_capture){
+            uint32_t baud=0;
+            bool known=uart_get_baudrate(esp_at_uart_port,&baud)==ESP_OK;
+            if(known && baud==9600){
+                un_boot_observe(data[done]);
+                part=at_port_write_data(data+done,1);
+                if(part!=1 && un_boot_owned())un_boot_fail();
+                if(un_boot_owned())xTaskNotifyGive(un_task_handle);
+            }else{
+                un_boot_match=0;
+                if(known){
+                    un_stream_enable();
+                    /* Stock TX can block on UART ring space. Let legacy RX
+                     * and notifications run during that wait. Whole writes
+                     * remain ordered by un_writer_lock; mode entry/drain is
+                     * fenced until this producer returns. The9600 boot
+                     * observer/owned paths retain their original locking. */
+                    un_legacy_writer=true;
+                    UN_RT_ENABLE();UN_RT_STAGE(UN_RT_WRITE,3);
+#ifdef CONFIG_UN_RADIO_PACING
+                    uint8_t radio_enabled=un_radio_arm.enabled;
+                    uint32_t radio_epoch=un_radio_epoch;
+#endif
+                    xSemaphoreGive(un_tx_lock);xSemaphoreGive(un_rx_lock);
+#ifdef CONFIG_UN_RADIO_PACING
+                    part=un_radio_write(data+done,n-done,radio_enabled,radio_epoch);
+#else
+#ifdef CONFIG_UN_NETWORK_BENCH
+                    uint32_t bench_at=un_nb_ms();
+                    part=at_port_write_data(data+done,un_nb_uart_amount(n-done));
+                    un_nb_uart_end(bench_at,part);
+#else
+                    part=at_port_write_data(data+done,n-done);
+#endif
+#endif
+                    UN_RT_STAGE(UN_RT_WRITE,4);
+                    xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+                    xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+#ifdef CONFIG_UN_RADIO_PACING
+                    /* A disconnect may occur during the unlocked write.
+                     * Publish pending state only after locking the epoch. */
+                    un_radio_partial_pending=radio_enabled && radio_epoch==un_radio_epoch && un_radio_pacer.used!=0u;
+#endif
+                    un_legacy_writer=false;
+                }else part=at_port_write_data(data+done,n-done);
+            }
+        }else
+#endif
+        if(deferred) {
+            uint16_t chunk=(n-done>UN_DEFERRED_BYTES)?UN_DEFERRED_BYTES:(uint16_t)(n-done);
+            part=un_defer(&un_session,data+done,chunk);
+        } else {
+#if defined(CONFIG_UN_RUNTIME_TRACE) && !defined(CONFIG_UN_BOOT_STREAM)
+            uint32_t baud=0;
+            if(un_transparent && uart_get_baudrate(esp_at_uart_port,&baud)==ESP_OK && baud!=9600)
+                UN_RT_ENABLE();
+            UN_RT_STAGE(UN_RT_WRITE,3);
+#endif
+            part=at_port_write_data(data+done,n-done);
+            UN_RT_STAGE(UN_RT_WRITE,4);
+        }
+        xSemaphoreGive(un_tx_lock);
+#ifdef CONFIG_UN_BOOT_STREAM
+        xSemaphoreGive(un_rx_lock);
+#endif
+        if(part<0 || (!part && !deferred)) break;
+        if(!part) vTaskDelay(1);
+        else done+=part;
+    }
+#ifdef CONFIG_UN_BOOT_STREAM
+    xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+    un_boot_writer=false;
+    xSemaphoreGive(un_rx_lock);
+#endif
+    un_stream_write_end(n,done,stream_at);
+    UN_RT_BYTES(UN_RT_WRITE,done);UN_RT_STAGE(UN_RT_WRITE,0);
+    xSemaphoreGive(un_writer_lock);
+    return done;
+}
+static bool un_at_wait(int32_t timeout) {
+    bool result;
+    if(un_uart_direct())return at_port_wait_write_complete(timeout);
+    if(!un_tx_lock) return at_port_wait_write_complete(timeout);
+    UN_RT_STAGE(UN_RT_WAIT,1);
+#ifdef CONFIG_UN_BOOT_STREAM
+    xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+#endif
+    xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+    UN_RT_STAGE(UN_RT_WAIT,2);
+    /* Deferred bytes are not yet physically transmitted. Do not report them
+     * drained, and do not wait for EXIT while holding a mutex it requires. */
+    result=!un_session.active && !un_session.count &&
+#ifdef CONFIG_UN_BOOT_STREAM
+        !un_legacy_writer && (!un_boot_owned() || un_boot_mode==UNB_BROWSER) && !un_boot_local_n &&
+#endif
+        (UN_RT_STAGE(UN_RT_WAIT,3),at_port_wait_write_complete(timeout));
+    xSemaphoreGive(un_tx_lock);
+#ifdef CONFIG_UN_BOOT_STREAM
+    xSemaphoreGive(un_rx_lock);
+#endif
+    UN_RT_STAGE(UN_RT_WAIT,0);
+    return result;
+}
+static bool un_uart_notify(int32_t n,uint32_t timeout) {
+#ifdef CONFIG_UN_LAN_TERMINAL
+    if(ul_active||ul_fenced){xTaskNotifyGive(un_task_handle);return true;}
+#endif
+    bool active=false;
+    if(un_uart_direct())return esp_at_port_recv_data_notify(n,timeout);
+    UN_RT_CALL(UN_RT_NOTIFY);UN_RT_BYTES(UN_RT_NOTIFY,n);UN_RT_STAGE(UN_RT_NOTIFY,1);
+    if(un_ready) {
+        xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+        UN_RT_STAGE(UN_RT_NOTIFY,2);
+        active=un_session.active!=0;
+#ifdef CONFIG_UN_BOOT_STREAM
+        active=active || un_boot_filtered();
+#endif
+        xSemaphoreGive(un_rx_lock);
+    }
+    if(active) {
+        xTaskNotifyGive(un_task_handle);
+        UN_RT_STAGE(UN_RT_NOTIFY,0);
+        return true;
+    }
+    UN_RT_STAGE(UN_RT_NOTIFY,3);
+    bool result=esp_at_port_recv_data_notify(n,timeout);
+    UN_RT_STAGE(UN_RT_NOTIFY,0);
+    return result;
+}
+static void un_uart_overflow(void) {
+    un_stream_fault(0);
+    if(!un_rx_lock || !un_tx_lock) return;
+    xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+    xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+    un_diagnostics.overflow++;un_diag_fault(0x06000100);
+    if(un_session.active) {un_session_rx_reset(&un_session);un_io_failed=true;}
+#ifdef CONFIG_UN_BOOT_STREAM
+    if(un_boot_owned())un_boot_fail();
+#endif
+    xSemaphoreGive(un_tx_lock);xSemaphoreGive(un_rx_lock);
+}
+static bool un_enter(void) {
+    bool entered=false;
+    uint32_t baud;
+    if(un_uart_direct_comparison)return false;
+    if(!un_ready) return false;
+    xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+    xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+    /* Do not steal bytes already submitted to an AT command/socket. Caller
+     * retries only after the UART becomes idle. Nothing is flushed/discarded. */
+    if(!un_session.active &&
+#ifdef CONFIG_UN_BOOT_STREAM
+       !un_legacy_writer && !un_boot_owned() && !un_boot_up_count &&
+#endif
+#ifdef CONFIG_UN_RADIO_PACING
+       !un_radio_partial_pending &&
+#endif
+       gpio_get_level(UN_ENTRY_GPIO) &&
+       at_port_get_data_length()==0 && at_port_wait_write_complete(250) &&
+       uart_get_baudrate(esp_at_uart_port,&baud)==ESP_OK && baud &&
+       un_net_acquire() &&
+       gpio_set_level(UN_ENTRY_GPIO,0)==ESP_OK &&
+       gpio_set_direction(UN_ENTRY_GPIO,GPIO_MODE_OUTPUT_OD)==ESP_OK) {
+#ifdef CONFIG_IDF_TARGET_ESP8266
+        un_rx_timeout_saved=un_rx_timeout_swap(UART_RX_TOUT_EN | (1UL<<UART_RX_TOUT_THRHD_S));
+#endif
+        un_tx_used=un_tx_pos=un_rx_pending_n=0;un_io_failed=un_exiting=false;
+        /* Sample once per entry, before ENTERED. No baud negotiation, extra
+         * wakeups or calculation in the pump; stock AT owns baud changes. */
+        un_session.tx_batch=UN_PA7_TX_BATCH_FOR_BAUD(baud);
+        un_session_enter(&un_session);
+        un_ack_low=true;
+        un_ack_at=(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;
+        entered=true;
+    }
+    xSemaphoreGive(un_tx_lock);
+    xSemaphoreGive(un_rx_lock);
+    return entered;
+}
+static void un_gpio_sample(TimerHandle_t timer) {
+    (void)timer;
+#ifdef CONFIG_UN_LAN_TERMINAL
+    if(ul_enabled||ul_fenced)return;
+#endif
+    if(un_ready){un_failure_tick();un_stream_tick();UN_RT_TICK();}
+    /* No UART locks or network operations in the timer service. Sampling
+     * continues even while the UART worker waits for a stock TX to drain. */
+    if(un_ready && !un_session.active && un_trigger_sample(&un_trigger,gpio_get_level(UN_ENTRY_GPIO)!=0,
+            (uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS)) {
+        un_pin_requested=true;xTaskNotifyGive(un_task_handle);
+    }
+}
+static void un_exit_locked(void) {
+    uint8_t chunk[32],n;
+    un_net_close();
+    /* Caller holds RX and TX locks; custom EXIT ACK has left the FIFO.
+     * EXIT explicitly commits the AVR to receiving the unpaced stock stream.
+     * Existing writer calls remain blocked until this old output is drained. */
+    do {
+        n=0;
+        while(n<sizeof(chunk) && un_deferred_pop(&un_session,&chunk[n])) n++;
+        if(n) un_raw_write(chunk,n);
+    } while(n);
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    (void)un_rx_timeout_swap(un_rx_timeout_saved);
+#endif
+    un_session.active=0;un_session_rx_reset(&un_session);
+    un_exiting=un_ack_low=false;un_tx_pos=un_tx_used=un_rx_pending_n=0;
+    un_pin_requested=false;memset(&un_trigger,0,sizeof(un_trigger));
+}
+static void un_service(void) {
+        bool exit=false;
+        uint32_t now;
+        if(un_ready) {
+            UN_RT_STAGE(UN_RT_WORKER,1);
+            if(un_pin_requested) {un_pin_requested=false;un_enter();}
+            uint32_t profile_at=un_profile_start();
+            xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+            UN_RT_STAGE(UN_RT_WORKER,2);
+            xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+            UN_RT_STAGE(UN_RT_WORKER,3);
+            un_profile_end(&un_profile.lock_wait,profile_at);
+            /* Entry may have waited for old stock TX; never compare an ACK
+             * timestamp against the worker's earlier pre-entry clock. */
+            now=(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;
+            uint32_t service_start=(uint32_t)un_diag_time_us();
+            if(un_session.active){un_diag_service(&un_diagnostics,service_start);un_profile_sample();
+                un_diag_pause(&un_diagnostics,service_start,!un_ack_low && gpio_get_level(UN_ENTRY_GPIO));
+            }else{un_diag_pause(&un_diagnostics,service_start,0);un_diagnostics.service_valid=0;}
+#ifdef CONFIG_UN_RELAY
+            if(un_session.active && un_client_ready())uc_uart_metrics(&un_client,now,0,0,un_tx_used-un_tx_pos,
+                un_tx_used && !un_ack_low && gpio_get_level(UN_ENTRY_GPIO));
+#endif
+            profile_at=un_profile_start();
+            if(un_session.active) {
+                uint8_t byte;unsigned budget=64;
+                if(un_ack_low && now-un_ack_at>=UN_PA7_ACK_MS+portTICK_PERIOD_MS) {
+                    if(gpio_set_direction(UN_ENTRY_GPIO,GPIO_MODE_INPUT)==ESP_OK) {
+                        un_ack_low=false;un_ack_at=now;
+                        /* Let the open-drain line rise before interpreting
+                         * low as AVR READY; do not sample our own ACK tail. */
+                    }
+                    else un_io_failed=true;
+                }
+                un_flush_reply();
+                if(!un_tx_used && un_rx_pending_n){
+                    memcpy(un_session.rx.data,un_rx_pending,un_rx_pending_n);
+                    un_exiting=un_session_dispatch(&un_session,un_rx_pending_n)!=0;
+                    un_rx_pending_n=0;un_flush_reply();
+                }
+                /* Keep a complete pending reply until delivered. A pause
+                 * never blocks network polling, nor permits a later response
+                 * to overwrite/interleave with this one. One request at a time. */
+                if(!un_tx_used && now-un_last_rx>250) un_session_rx_reset(&un_session);
+                while(!un_ack_low && (!un_tx_used || un_full_duplex()) && !un_rx_pending_n && !un_exiting && !un_io_failed &&
+                      budget-- && at_port_get_data_length()>0) {
+                    if(at_port_read_data(&byte,1)!=1) break;
+                    un_last_rx=now;
+                    un_receive_byte(byte);
+                    un_flush_reply();
+                }
+                if(un_exiting && !un_tx_used && !un_io_failed &&
+                   !((READ_PERI_REG(UART_STATUS(esp_at_uart_port))>>UART_TXFIFO_CNT_S)&UART_TXFIFO_CNT) &&
+                   !gpio_get_level(UN_ENTRY_GPIO)) {
+                    un_exit_locked();exit=true;
+                }
+            }
+            un_profile_end(&un_profile.uart,profile_at);
+            /* UART notification wakes this worker. Parse a new sample before
+             * network scheduling, avoiding a further 5 ms wait to transmit. */
+#ifdef CONFIG_UN_BOOT_STREAM
+            profile_at=un_profile_start();
+            UN_RT_STAGE(UN_RT_WORKER,4);
+            un_boot_service();
+            if(un_boot_released){un_boot_released=false;exit=true;}
+            un_profile_end(&un_profile.boot,profile_at);
+#endif
+            UN_RT_STAGE(UN_RT_WORKER,5);un_net_poll();
+#ifdef CONFIG_UN_RELAY
+            profile_at=un_profile_start();
+            if(un_session.active && !un_ack_low && !un_exiting && !un_io_failed &&
+               !un_tx_used && !un_rx_pending_n && !un_session.rx.count && !at_port_get_data_length()){
+                /* Network polling may receive a packet on a later RTOS tick.
+                 * Aging that new timestamp against the earlier UART snapshot
+                 * wraps unsigned elapsed time and falsely expires the peer. */
+                if(!ue_service(&un_endpoint,&un_game,&un_client,un_now()))
+                    ug_push(&un_game,&un_client);
+                un_flush_reply();
+            }
+            un_profile_end(&un_profile.endpoint,profile_at);
+#endif
+            int32_t internal_pending=0;
+#ifdef CONFIG_UN_RELAY
+            internal_pending=un_inject_count;
+#ifdef CONFIG_UN_BOOT_STREAM
+            if(un_boot_mode!=UNB_RESTORE)internal_pending+=un_boot_up_count;
+#endif
+#endif
+            uint32_t work=(uint32_t)un_diag_time_us()-service_start;
+            if(work>un_diagnostics.service_work)un_diagnostics.service_work=work;
+            if(un_io_failed)un_diag_fault(0x06000200);
+#ifdef CONFIG_UN_RELAY
+            if(un_client_ready() && un_client.failure.source)un_diag_fault(((uint32_t)un_client.failure.source<<24)|
+                ((uint32_t)un_client.failure.stage<<16)|((uint32_t)un_client.failure.reason<<8)|un_client.failure.peers);
+#endif
+            xSemaphoreGive(un_tx_lock);
+            xSemaphoreGive(un_rx_lock);
+            UN_RT_STAGE(UN_RT_WORKER,6);
+            if(internal_pending)esp_at_port_recv_data_notify(internal_pending,0);
+            if(exit) {
+                int32_t pending=at_port_get_data_length();
+                if(pending>0) esp_at_port_recv_data_notify(pending,portMAX_DELAY);
+            }
+            UN_RT_STAGE(UN_RT_WORKER,0);
+        }
+}
+static void un_worker(void *unused) {
+    (void)unused;
+    for(;;) {
+#ifdef CONFIG_UN_RX_PATH_TRACE
+        un_rx_path_tick();
+#endif
+#ifdef CONFIG_UN_NETWORK_BENCH
+        un_nb_tick();
+#endif
+#ifdef CONFIG_UN_LOW_LATENCY
+        un_network_beacon_service();
+#endif
+#ifdef CONFIG_UN_LAN_TERMINAL
+        if(ul_tick()){vTaskDelay(1);continue;}
+#endif
+        un_service();
+        /* A 1 ms active receive/pump cadence; stock mode keeps the old idle
+         * budget. UART notifications still wake immediately. */
+        TickType_t delay=pdMS_TO_TICKS((un_session.active
+#ifdef CONFIG_UN_BOOT_STREAM
+            || un_boot_owned()
+#endif
+            )?UN_PA7_SERVICE_MS:5);
+        ulTaskNotifyTake(pdTRUE,delay?delay:1);
+    }
+}
+static void un_platform_init(void) {
+#if defined(CONFIG_ESP_CONSOLE_UART_NUM) && CONFIG_ESP_CONSOLE_UART_NUM == CONFIG_AT_UART_PORT
+    /* Console writes would bypass ownership and invalidate the tail bound. */
+    return;
+#endif
+    un_rx_lock=xSemaphoreCreateMutex();un_tx_lock=xSemaphoreCreateMutex();
+    un_writer_lock=xSemaphoreCreateMutex();
+    if(!un_rx_lock || !un_tx_lock || !un_writer_lock) return;
+    un_diag_init();
+    un_session.capabilities=UN_CAP_CONTROL|UN_CAP_LEGACY_RX;
+#ifdef CONFIG_UN_RELAY
+    un_session.capabilities|=UN_CAP_RELAY|UN_CAP_DIRECT|UN_CAP_GAME|UN_CAP_OOB;
+#endif
+    /* Factory pin tables may reassign UART pins: reject an entry-pin collision. */
+#ifdef CONFIG_IDF_TARGET_ESP32C3
+    if(g_uart_port_pin.tx_pin==UN_ENTRY_GPIO || g_uart_port_pin.rx_pin==UN_ENTRY_GPIO ||
+       g_uart_port_pin.cts_pin==UN_ENTRY_GPIO || g_uart_port_pin.rts_pin==UN_ENTRY_GPIO) return;
+#else
+    if(s_at_uart_port_pin.tx==UN_ENTRY_GPIO || s_at_uart_port_pin.rx==UN_ENTRY_GPIO ||
+       s_at_uart_port_pin.cts==UN_ENTRY_GPIO || s_at_uart_port_pin.rts==UN_ENTRY_GPIO) return;
+#endif
+    {
+        gpio_config_t cfg={0};
+        cfg.pin_bit_mask=1UL<<UN_ENTRY_GPIO;cfg.mode=GPIO_MODE_INPUT;
+        cfg.pull_up_en=GPIO_PULLUP_ENABLE;cfg.intr_type=GPIO_INTR_DISABLE;
+        if(gpio_config(&cfg)!=ESP_OK) return;
+    }
+    un_gpio_timer=xTimerCreate("un-gpio",pdMS_TO_TICKS(5)?pdMS_TO_TICKS(5):1,
+        pdTRUE,NULL,un_gpio_sample);
+    if(!un_gpio_timer) return;
+    if(xTaskCreate(un_worker,"uzenet",UN_WORKER_STACK,NULL,5,&un_task_handle)!=pdPASS)
+        un_task_handle=NULL;
+}
+/* Read-only installer identity. This does not enter the binary UART mode. */
+static uint8_t un_query_firmware(uint8_t *cmd_name) {
+#ifdef CONFIG_IDF_TARGET_ESP32C3
+    static const uint8_t reply[]="+UZFW:4,2\r\n";
+#else
+    static const uint8_t reply[]="+UZFW:4,1\r\n";
+#endif
+    (void)cmd_name;
+    if(!un_ready) return ESP_AT_RESULT_CODE_ERROR;
+    esp_at_port_write_data((uint8_t *)reply,sizeof(reply)-1);
+    return ESP_AT_RESULT_CODE_OK;
+}
+#if defined(CONFIG_UN_RELAY) && defined(CONFIG_UN_FAULT_INJECTION)
+static uint8_t un_setup_faults(int32_t count){
+    int32_t v[4];uint8_t p[9];
+    if(count!=4 || !un_ready || un_session.active)return ESP_AT_RESULT_CODE_ERROR;
+    for(unsigned i=0;i<4;i++)if(esp_at_get_para_as_digit(i,v+i)!=ESP_AT_PARA_PARSE_RESULT_OK || v[i]<0)return ESP_AT_RESULT_CODE_ERROR;
+    if(v[1]>65535 || v[2]>15 || v[3]>2000)return ESP_AT_RESULT_CODE_ERROR;
+    un_diag_put32(p,(uint32_t)v[0]);p[4]=v[1];p[5]=v[1]>>8;p[6]=v[2];p[7]=v[3];p[8]=v[3]>>8;
+    xSemaphoreTake(un_rx_lock,portMAX_DELAY);xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+    uint8_t ok=un_fault_config(p,sizeof p);
+    xSemaphoreGive(un_tx_lock);xSemaphoreGive(un_rx_lock);
+    return ok?ESP_AT_RESULT_CODE_OK:ESP_AT_RESULT_CODE_ERROR;
+}
+#endif
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
+#include "un_rx_filter.inc"
+#endif
+static esp_at_cmd_struct un_identity_command[]={
+    {"+UZFW",NULL,un_query_firmware,NULL,NULL},
+#ifdef CONFIG_UN_UART_PATH_TRACE
+    {"+UNPKT",NULL,NULL,un_setup_packets,NULL},
+#ifdef CONFIG_UN_RADIO_GENERATOR
+    {"+UNGEN",NULL,NULL,un_setup_generator,NULL},
+#endif
+#endif
+#ifdef CONFIG_UN_LAN_TERMINAL
+    {"+UNLAN",NULL,NULL,un_setup_lan,NULL},
+#endif
+    {"+UNDIAG",NULL,un_query_diagnostics,NULL,NULL}
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
+    ,{"+UNSSL",NULL,un_query_ssl_timing,NULL,NULL}
+    ,{"+F",un_test_rx_filter,un_query_rx_filter,un_setup_rx_filter,NULL}
+    ,{"+FD",NULL,un_query_rx_filter_stats,NULL,NULL}
+#endif
+#if defined(CONFIG_UN_RELAY) && defined(CONFIG_UN_FAULT_INJECTION)
+    ,{"+UNFAULT",NULL,NULL,un_setup_faults,NULL}
+#endif
+};
+static void un_start(void) {
+    /* Pin entry is the only entry path. Never advertise readiness without a
+     * worker and a running sampler. The identity query cannot enter game mode. */
+    un_ready=un_task_handle!=NULL && un_gpio_timer!=NULL &&
+        xTimerStart(un_gpio_timer,0)==pdPASS;
+    esp_at_custom_cmd_array_regist(un_identity_command,sizeof un_identity_command/sizeof *un_identity_command);
+    if(un_ready && !un_uart_direct_comparison) un_session.capabilities|=UN_CAP_GPIO_ENTRY|UN_CAP_PA7_FLOW;
+    else
+        un_session.capabilities&=(uint8_t)~(UN_CAP_GPIO_ENTRY|UN_CAP_PA7_FLOW);
+}
+#endif

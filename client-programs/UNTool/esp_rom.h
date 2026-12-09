@@ -1,0 +1,36 @@
+#ifndef ESP_ROM_H
+#define ESP_ROM_H
+
+#include "uzebox.h"
+
+#define ESP_FLASH_BEGIN		0x02
+#define ESP_FLASH_DATA		0x03
+#define ESP_FLASH_END		0x04
+#define ESP_SYNC		0x08
+#define ESP_WRITE_REG		0x09
+#define ESP_READ_REG		0x0A
+
+#define ESP_BLOCK_SIZE	0x400
+#define ESP_FLASH_SECTOR_SIZE	0x1000UL
+
+u8 EspRomSync(u32 baud);
+/* ESP8266 ROM has no CHANGE_BAUDRATE command. This returns 0 unless a
+ * future flasher-stub implementation replaces it. */
+u8 EspRomChangeBaud(u32 old_baud,u32 new_baud);
+u8 EspRomReadReg(u32 addr,u32* value);
+u8 EspRomWriteReg(u32 addr,u32 value,u32 mask,u32 delay_us);
+u8 EspRomFlashId(u32* flash_id);
+/* Read only public boot metadata: partition table and OTA selectors. */
+u8 EspRomReadBootWord(u32 address,u32* value);
+u32 EspRomEraseSize(u32 addr,u32 size);
+u8 EspFlashBegin(u32 addr,u32 size);
+u8 EspFlashBlock(const u8* data,u16 len,u16 seq);
+/* Caller supplies ESP_BLOCK_SIZE writable bytes, exclusive through the ACK.
+ * Reads valid_len once, pads with FF, then checksums/sends from memory. */
+u8 EspFlashBlockFromSd(u32 file_offset,u16 valid_len,u16 seq,u8* block);
+u8 EspFlashBlockFromSpi(u8 bank,u16 address,u16 valid_len,u16 seq);
+u8 EspFlashEnd(u8 reboot);
+u8 EspRomLastStatus(void);
+u8 EspRomLastError(void);
+
+#endif

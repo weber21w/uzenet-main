@@ -1,0 +1,13 @@
+# Append through the upstream build/menuconfig for the PA7-wired Uzebox profile.
+# Stock command families, UART factory parameters and PKI layout stay inherited.
+CONFIG_UN_ENABLE=y
+CONFIG_UN_RELAY=y
+# The standard ESP8266 development build includes BL6 bootloader service.
+# The build recipe keeps the space-constrained 1 MiB profile opt-in.
+CONFIG_UN_BOOT_STREAM=y
+# Leave more heap for mutual-TLS private-key operations on ESP8266. The
+# 2048-byte output limit covers its 1460-byte passthrough sends and the
+# single device certificate; retain the full incoming record limit.
+CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=2048
+# Size-optimized production code; retain assertions and every AT family.
+CONFIG_COMPILER_OPTIMIZATION_LEVEL_RELEASE=y

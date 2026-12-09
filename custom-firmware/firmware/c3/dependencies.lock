@@ -1,0 +1,76 @@
+dependencies:
+  espressif/bootloader_support_plus:
+    component_hash: dcc4179f64307edd2cfbcfe9e3c0b9609807d08354e894492be8fa92455e70fa
+    dependencies:
+    - name: espressif/cmake_utilities
+      registry_url: https://components.espressif.com
+      require: private
+      version: 0.*
+    - name: idf
+      require: private
+      version: '>=5.0'
+    - name: espressif/xz
+      registry_url: https://components.espressif.com
+      require: private
+      version: 1.*
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    targets:
+    - esp32c2
+    - esp32c3
+    - esp32c6
+    - esp32
+    - esp32h2
+    version: 0.2.7
+  espressif/cmake_utilities:
+    component_hash: 351350613ceafba240b761b4ea991e0f231ac7a9f59a9ee901f751bddc0bb18f
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.1'
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    version: 0.5.3
+  espressif/esp_websocket_client:
+    component_hash: ae561d39222a399ddda5e470913c3d54a3c0f53dce15b8d21a3aaa4226dd74b1
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.2.3
+  espressif/mdns:
+    component_hash: d36b265164be5139f92de993f08f5ecaa0de0c0acbf84deee1f10bb5902d04ff
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.4.3
+  espressif/xz:
+    component_hash: 2e7e68e2a238bbe702cb33339b1e21c424eaebb2f311858a10c4671e5297a026
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.1'
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    version: 1.1.1
+  idf:
+    source:
+      type: idf
+    version: 5.4.1
+direct_dependencies:
+- espressif/bootloader_support_plus
+- espressif/esp_websocket_client
+- espressif/mdns
+manifest_hash: 7e5363ecab9911bd8f0c9e5b2e25c9b61c6d9d40ba276b8d741e52164d259672
+target: esp32c3
+version: 2.0.0

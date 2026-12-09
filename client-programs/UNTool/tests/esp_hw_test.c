@@ -1,0 +1,49 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "esp_hw.h"
+#include "esp_cfg.h"
+#include "esp_at_cmd.h"
+#include "ui_log.h"
+#include <avr/io.h>
+u8 PORTA,DDRA,PORTD,DDRD;
+Config g_cfg;
+static u8 phase,flash,success_at,calls,retrying,reset_frames,idle_calls;
+void EspAtForegroundIdle(void){idle_calls++;} static u16 choice; static u32 baud;
+void UiLogClear_P(PGM_P p){if(!strcmp(p,"Retrying..."))retrying=1;}
+void UiLogAdd_P(PGM_P p){(void)p;}
+void UiLogAdd(const char* p){assert(p);}
+void EspUartResetRxCount(void){}
+u32 EspUartRxCount(void){return 0;}
+u16 InputChooseAB(void){return choice;}
+void EspUartReopen(u32 b){baud=b;}
+void WaitVsync(int n){
+ assert(!(PORTA&_BV(PA7)) && !(PORTD&_BV(PD3)));
+ assert((DDRA&0x7f)==0x55 && (DDRD&~_BV(PD3))==0x51);
+ if(phase<2){
+  assert(n==1);assert(!!(DDRA&_BV(PA7))==flash);
+  assert(!!(DDRD&_BV(PD3))==(reset_frames<2));
+  if(++reset_frames==122)phase=2;
+ }else assert(!(DDRA&_BV(PA7)) && !(DDRD&_BV(PD3)));
+}
+u8 EspRomSync(u32 b){assert(flash && b==115200 && baud==b); if(calls)assert(retrying);return ++calls>=success_at;}
+u8 EspRomLastError(void){return 0xff;}
+u8 EspProbeAtBaudEscaped(u32 *b,EspProbeStatusFn status){assert(!flash && !status);*b=9600;if(calls)assert(retrying);return ++calls>=success_at;}
+static void start(u8 mode,u8 success,u16 button){
+ flash=mode;success_at=success;choice=button;phase=calls=retrying=reset_frames=idle_calls=0;
+ PORTA=PORTD=0xff; DDRA=0xd5; DDRD=0x59;
+}
+int main(void){
+ start(0,1,BTN_B);EspHwResetNormal();assert(phase==2 && !calls && idle_calls==122);
+ assert(!(DDRA&_BV(PA7)) && !(DDRD&_BV(PD3)));
+
+ start(1,1,BTN_B);assert(EspBootFlash());assert(phase==2 && calls==1);
+ assert(PORTA==0x7f && PORTD==0xf7);
+ start(0,1,BTN_B);assert(EspBootNormal());assert(g_cfg.at_baud==9600);
+ start(0,2,BTN_A);assert(EspBootNormal());assert(calls==2);
+ start(0,3,BTN_B);assert(!EspBootNormal());assert(calls==1);
+ start(1,2,BTN_A);assert(EspBootFlash());assert(calls==2);
+ start(1,3,BTN_A);assert(!EspBootFlash());assert(calls==2);
+ start(1,3,BTN_B);assert(!EspBootFlash());assert(calls==1);
+ puts("PASS: PA7/PD3 reset order, low/released outputs, preserved GPIO bits, ROM baud, normal boot, manual retry and cancel");
+}

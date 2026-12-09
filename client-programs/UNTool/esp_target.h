@@ -1,0 +1,16 @@
+#ifndef ESP_TARGET_H
+#define ESP_TARGET_H
+#ifdef UNTOOL_ESP32C3
+#define ESP_TARGET_NAME "ESP32-C3"
+#define ESP_BOOT_PIN "GPIO9"
+#define ESP_FW_IDENTITY "+UZFW:4,2"
+#define ESP_FW_MARKER "UZNETC34"
+#define ESP_UPDATE_ID "UNTOOLC3"
+#else
+#define ESP_TARGET_NAME "ESP8266"
+#define ESP_BOOT_PIN "GPIO0"
+#define ESP_FW_IDENTITY "+UZFW:4,1"
+#define ESP_FW_MARKER "UZNETFW4"
+#define ESP_UPDATE_ID "UNTOOL00"
+#endif
+#endif

@@ -1,0 +1,6 @@
+#ifndef UNTOOL_VERSION_H
+#define UNTOOL_VERSION_H
+#define UNTOOL_VERSION "1.8"
+#define UNTOOL_BUILD 2026120903UL
+#define UNTOOL_TITLE "UzeNet Tool v" UNTOOL_VERSION
+#endif

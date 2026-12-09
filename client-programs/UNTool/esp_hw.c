@@ -1,0 +1,71 @@
+#include "esp_target.h"
+#include "input_keyboard.h"
+#include "esp_hw.h"
+#include "ui_log.h"
+#include "esp_rom.h"
+#include "platform_uart.h"
+#include "esp_at_cmd.h"
+#include "esp_cfg.h"
+#include "esp_mode.h"
+#include <avr/io.h>
+#include <stdio.h>
+
+void EspHwInit(void){
+    /* Open-drain style: low or high impedance. Never drive 5 V high.
+     * ESP GPIO0/reset require their board's external 3.3 V pull-ups. */
+    DDRA&=~_BV(PA7); PORTA&=~_BV(PA7);
+    DDRD&=~_BV(PD3); PORTD&=~_BV(PD3);
+}
+static void reset_wait(u8 frames){
+    while(frames--){if(EspAtForegroundIdle)EspAtForegroundIdle();WaitVsync(1);}
+}
+static void reset(u8 flash){
+    ESP_MODE(ESP_MODE_UNKNOWN);
+    EspHwInit();
+    DDRD|=_BV(PD3); /* Assert reset before changing GPIO0 (also game-mode input). */
+    if(flash) DDRA|=_BV(PA7);
+    reset_wait(2);
+    DDRD&=~_BV(PD3);
+    /* Keep GPIO0 asserted through the entire startup interval, not just
+     * the first 33 ms after reset. This does not depend on flash contents. */
+    reset_wait(120);
+    DDRA&=~_BV(PA7);
+}
+void EspHwResetNormal(void){ reset(0); }
+static u8 reply(u8 flash){
+    if(flash){ EspUartReopen(115200UL); return EspRomSync(115200UL); }
+    /* Preserved SAVETRANSLINK settings can boot directly into passthrough.
+     * Escape at each candidate baud before sending any AT command. */
+    return EspProbeAtBaudEscaped(&g_cfg.at_baud,0);
+}
+static u8 __attribute__((noinline)) boot(u8 flash){
+    UI_LOG_CLEAR("PA7 / PD3 boot");
+    EspUartResetRxCount();
+    reset(flash);
+    if(reply(flash)){
+        UI_LOG_ADD("ESP detected");
+        WaitVsync(60); return 1;
+    }
+    if(flash && EspRomLastError()==0xFC){
+        UI_LOG_ADD("ESP not verified");
+        return 0;
+    }
+    char diagnostic[32];
+    sprintf_P(diagnostic,PSTR("No sync; UART RX: %lu"),(unsigned long)EspUartRxCount());
+    UiLogAdd(diagnostic);
+    UI_LOG_ADD("RX is not an AT/ROM reply");
+#ifndef UNTOOL_ESP32C3
+    UI_LOG_ADD("ESP-01S: EN/GPIO2 pull-ups");
+#endif
+    if(flash) UI_LOG_ADD("Hold " ESP_BOOT_PIN " low, reset, release");
+    else UI_LOG_ADD("Release " ESP_BOOT_PIN ", then reset ESP");
+    UI_LOG_ADD("(A)[1] retry  (B)[2] cancel");
+    if(InputChooseAB()&BTN_B) return 0;
+    UI_LOG_CLEAR("Retrying...");
+    UiLogAdd_P(flash?PSTR("ROM sync at 115200"):PSTR("Scanning AT baud rates"));
+    WaitVsync(60);
+    if(reply(flash)) return 1;
+    UI_LOG_ADD("ESP still not responding"); return 0;
+}
+u8 EspBootNormal(void){ return boot(0); }
+u8 EspBootFlash(void){ return boot(1); }
