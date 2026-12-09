@@ -52,6 +52,23 @@ try:
  else:raise AssertionError('LAN helper did not return')
  assert memory('FLASH',0,128)==original
  shot('lan-terminal-cancel-return')
+ # Exercise the new calibration helper on the actual AVR, then cancel preview.
+ for _ in range(24):press(32)
+ screen_contains('> Display calibration');press(256)
+ for _ in range(60):
+  run(60)
+  try:screen_contains('Display calibration');break
+  except AssertionError:pass
+ else:raise AssertionError('calibration helper did not launch')
+ screen_contains('Inset: 3');press(128);screen_contains('Inset: 4');shot('calibration-preview')
+ press(1)
+ for _ in range(60):
+  run(60)
+  try:screen_contains('Draft:');break
+  except AssertionError:pass
+ else:raise AssertionError('calibration cancel did not return')
+ assert memory('FLASH',0,128)==original
+
  (a.output/'RESULT.txt').write_text('PASS: native AVR menu, inset dual selection, LAN helper handoff, confirmation/cancel and resident flash preservation. Physical ESP transport remains unverified.\n')
  print('PASS: actual AVR LAN tool selection, bundled helper handoff/cancel/return and main flash preservation')
 finally:

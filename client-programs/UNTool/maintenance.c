@@ -4,6 +4,7 @@
 #include "input_keyboard.h"
 #include "esp_cfg.h"
 #include "esp_at_cmd.h"
+#include "platform_uart.h"
 #include "uzenet_config.h"
 #include "uzenet_assoc.h"
 #include "diagnostics.h"
@@ -31,6 +32,7 @@ static void repair_inner(void){
  UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Repair  (B)[2] Cancel");
  if(InputChooseAB()&BTN_B)return;
  repair_tick=GetVsyncCounter();
+ EspUartReopen(g_cfg.at_baud);
  if(!EspAtEnsureCommandMode()){UI_LOG_CLEAR("AT unavailable: use UART diagnostics");UiLogWait();return;}
  if(!EspAtFirmwareCurrent()){UI_LOG_CLEAR("Custom firmware required: Install Uzenet FW");UiLogWait();return;}
  if(!EspAtWifiConnected()){UI_LOG_CLEAR("No station IP: run WiFi setup first");UiLogWait();return;}

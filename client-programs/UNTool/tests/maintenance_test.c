@@ -8,9 +8,9 @@
 #include "diagnostics.h"
 #include "esp_tools.h"
 #include "ui_log.h"
-static char screen[24][87];static u8 records;
+static char screen[24][87];static u8 records;static u16 keys[16];static u8 key_at;static unsigned saves;static u8 saved,save_ok=1;
 Config g_cfg;u8 ui_text_shift=3;static unsigned calls,repairs;static u8 mode,answer=BTN_A;void(*esp_apply_progress)(PGM_P);
-void UiSettingsLoad(void){}u8 UiSettingsSave(u8 n){(void)n;return 1;}
+void UiSettingsLoad(void){}u8 UiSettingsSave(u8 n){saves++;if(save_ok)saved=n;return save_ok;}
 u8 UzenetConfigLoadHost(char host[UZENET_HOST_BYTES]){strcpy(host,"uzenet.us");return 1;}
 u8 EspAtEnsureCommandMode(void){return 1;}u8 EspAtFirmwareCurrent(void){return 1;}u8 EspAtWifiConnected(void){return 1;}
 u8 EspAtRunRaw(const char* cmd,u16 frames,EspAtResult* r){(void)frames;calls++;memset(r,0,sizeof(*r));if(strstr(cmd,"CIPDOMAIN")){r->dns_valid=mode!=1;return r->dns_valid;}assert(strstr(cmd,"CIPSTART=\"TCP\""));r->tcp_connected=mode!=2;return r->tcp_connected;}
@@ -27,8 +27,15 @@ u16 DiagCount(void){return records;}
 u8 DiagRead(u16 n,u8* out){static const u8 data[][8]={{0,0,1,2,0,0x78,0x56,0},{0,0,1,3,0,0x34,0x12,0},{0,0,1,7,0,192,0,0},{0,0,1,8,0,2,1,0},{0,0,1,9,3,0,0,0},{0,0,4,0,4,0,0,0}};assert(n<6);memcpy(out,data[n],8);return 1;}
 PGM_P UzenetSslFailureTextFor(u8 failure){(void)failure;return "recorded failure";}
 PGM_P EspLayoutName_P(EspFlashSize layout){assert(layout==ESP_FLASH_4M);return "4M";}
-u16 InputMenu(void){return BTN_B;}u16 InputPad(void){return 0;}void WaitVsync(int n){(void)n;}
+u16 InputMenu(void){u16 k=keys[key_at];if(k){key_at++;assert(key_at<16);return k;}return BTN_B;}u16 InputPad(void){return 0;}void WaitVsync(int n){(void)n;}
 void EspToolLaunch(u8 action){assert(action==ESP_TOOL_HELP);}
 void SummaryRun(void);
+void EspUartReopen(u32 baud){assert(baud==9600);calls++;}
+void DisplayRun(void);
 void RepairRun(void);
-int main(void){answer=BTN_B;RepairRun();assert(!calls&&!repairs);answer=BTN_A;mode=1;RepairRun();assert(!repairs);mode=2;RepairRun();assert(!repairs);mode=3;RepairRun();assert(repairs==1);mode=0;RepairRun();assert(repairs==2&&g_cfg.at_baud==9600);unsigned before=calls;SummaryRun();assert(strstr(screen[11]+2,"not recorded")&&calls==before);records=6;SummaryRun();assert(strstr(screen[6]+2,"12345678")&&strstr(screen[7]+2,"192.0.2.1")&&strstr(screen[8]+18,"4M")&&calls==before);puts("PASS: repair consent, DNS/TCP gates, existing-certificate verification and no enrollment or PKI dependency");}
+int main(void){g_cfg.at_baud=9600;answer=BTN_B;RepairRun();assert(!calls&&!repairs);answer=BTN_A;mode=1;RepairRun();assert(!repairs);mode=2;RepairRun();assert(!repairs);mode=3;RepairRun();assert(repairs==1);mode=0;RepairRun();assert(repairs==2&&g_cfg.at_baud==9600);unsigned before=calls;SummaryRun();assert(strstr(screen[11]+2,"not recorded")&&calls==before);records=6;SummaryRun();assert(strstr(screen[6]+2,"12345678")&&strstr(screen[7]+2,"192.0.2.1")&&strstr(screen[8]+18,"4M")&&calls==before);ui_text_shift=3;keys[0]=BTN_RIGHT;keys[1]=BTN_B;key_at=0;DisplayRun();assert(ui_text_shift==3&&!saves);
+ keys[1]=BTN_A;key_at=0;DisplayRun();assert(saved==4&&saves==1);
+ ui_text_shift=6;keys[0]=BTN_RIGHT;key_at=0;DisplayRun();assert(saved==6);
+ keys[0]=BTN_X;key_at=0;DisplayRun();assert(saved==3);
+ save_ok=0;keys[0]=BTN_RIGHT;keys[1]=BTN_A;keys[2]=BTN_B;key_at=0;ui_text_shift=3;DisplayRun();assert(ui_text_shift==3);
+ puts("PASS: calibration preview/cancel, save, clamp, default and failed save; read-only summary");puts("PASS: repair consent, DNS/TCP gates, existing-certificate verification and no enrollment or PKI dependency");}

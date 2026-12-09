@@ -34,13 +34,20 @@ const fs=require('fs'),path=require('path'),assert=require('assert');
   events.push({seq:2,tick:3,kind:5,stage:0,result:0,value:4},
    {seq:3,tick:4,kind:1,stage:4,result:3,value:0x0102},
    {seq:4,tick:5,kind:1,stage:5,result:0,value:24},
-   {seq:5,tick:6,kind:1,stage:6,result:2,value:0});
+   {seq:5,tick:6,kind:1,stage:6,result:2,value:0},
+   {seq:6,tick:7,kind:1,stage:7,result:0,value:192},
+   {seq:7,tick:8,kind:1,stage:8,result:0,value:258},
+   {seq:8,tick:9,kind:1,stage:9,result:3,value:0},
+   {seq:9,tick:10,kind:1,stage:10,result:1,value:0},
+   {seq:10,tick:11,kind:1,stage:11,result:1,value:0},
+   {seq:11,tick:12,kind:1,stage:12,result:0,value:0});
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
   await page.locator('#trace').filter({hasText:'TLS round trip 4 ticks (~67 ms)'}).waitFor();
-  assert.equal((await page.locator('#trace').textContent()).split('\n').length,5);
+  assert.equal((await page.locator('#trace').textContent()).split('\n').length,11);
   assert((await page.locator('#trace').textContent()).includes('WiFi step=3 result=1 join=2'));
   assert((await page.locator('#trace').textContent()).includes('WiFi received bytes=24'));
   assert((await page.locator('#trace').textContent()).includes('ESP mode=TUNNEL'));
+  for(const expected of ['IPv4 octets 1-2: 192.0','IPv4 octets 3-4: 2.1','Detected flash: 4M','DNS resolution verified','TCP connection verified','Saved SSL repair result=0'])assert((await page.locator('#trace').textContent()).includes(expected));
   if(process.env.SUPPORT_SCREENSHOT)await page.screenshot({path:process.env.SUPPORT_SCREENSHOT,fullPage:true});
   s.state='disconnected';s.resumable=1;
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
