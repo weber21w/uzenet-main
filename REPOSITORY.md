@@ -1,0 +1,75 @@
+# Repository layout
+
+`weber21w/uzenet-main` is the current server-suite source repository.
+`weber21w/uzenet-server` and `weber21w/uzenet-radio-server` remain historical
+repositories; this import does not change or remove them.
+
+- `uzenet-*`: services, web API, website, browser gateway, and service tests.
+- `custom-firmware/{src,include,client,server,tests}`: portable protocol code
+  and test fixtures shared by the server and firmware. These are server build
+  dependencies, not a bundled ESP8266 SDK or a complete firmware checkout.
+- `client-programs/UzenetRadio/radio_client_protocol.{c,h}`: the small client
+  decoder used by the server's wire-format parity test.
+- `tests`, `tools`, `third_party`, `iso-builder`: installer checks, packaging,
+  dependencies, and ISO setup.
+- `uzenet-browser/deployed-web-assets.json`: checksums for the browser release
+  published from emulator commit `9e39e67127486b66c7068e7607a5da1df18de22e`.
+
+The emulator source lives in <https://github.com/weber21w/cuzebox-ex>. Full
+Uzebox games, firmware SDKs, credentials, databases, captures, local build
+trees, and generated release archives are outside this source import.
+Optional game/client integration tests require their corresponding client
+checkouts; the server build does not require those complete projects.
+
+## Build and website assets
+
+Follow the dependency list and supported core installer in `README.md` and
+`UBUNTU_CORE_INSTALL.md`. Build services with `make all`. No install or service
+restart occurs during the build.
+
+The website's frontend sources and release metadata are included. Before a
+website installation, retrieve its matching runtime and corresponding source
+archives, including retained game-specific emulator builds:
+
+```sh
+python3 tools/fetch_web_assets.py
+python3 tools/fetch_web_assets.py --check
+```
+
+The downloader checks the pinned SHA-256 of every asset and refuses to overwrite
+a different existing file. Keep the manifest, frontend, WASM runtimes, and
+corresponding source archives together when updating a browser release.
+For new emulator builds, use the maintained `tools/package_uzenet_web.py` in
+`cuzebox-ex`. The older overlay scripts here describe historical builds and
+must not be applied over the merged emulator checkout.
+
+Published ROMs and other website download payloads are release/runtime data;
+retain them in deployment backups or restore them separately before replacing
+an existing website. In particular, do not use a source-only checkout with an
+installer's `rsync --delete` against a live site before restoring those assets.
+
+## Import validation
+
+The import preserves server source bytes apart from CRLF-to-LF normalization.
+It includes the five UNFS source/documentation updates present on 2026-12-09,
+which were made after the initial import preparation.
+One synthetic Turnstile test assertion has a narrowly scoped Gitleaks annotation.
+Shell scripts retain executable permissions. The original workspace and running
+server were not changed by preparation of this repository.
+
+The supported service build passes. Full test status is recorded with the import
+evidence: the existing Turnstile installer test fails in both the original and
+imported source; CA ownership lifecycle tests need root privileges; the existing
+Lichess test link command omits its audit helper. Do not interpret those checks
+as passing. Radio, Room, ROMs, Identity, firmware-cache, preferences, score,
+UNFS, client-helper, and ZIP-stream tests pass. Additional existing failures
+include the simulator fixture link, website assertion, and browser Room/chat
+assignment assertion. The browser tests were rerun with their WebSocket
+dependency available. The source import did not change those service
+implementations; follow-up fixes should be separate commits.
+
+Server components retain their existing license notices and license text.
+The repository uses GPLv3, preserving the existing server suite license in
+`LICENSE`, as confirmed by the repository owner on 2026-12-09. Third-party
+components retain their own license notices. The original AGPL-only
+repository state is retained in Git history and in a backup branch.

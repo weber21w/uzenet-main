@@ -1,0 +1,22 @@
+[Unit]
+Description=UzeNet UDP relay / rendezvous service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=uzenet-relay
+Group=uzenet-relay
+EnvironmentFile=-/etc/uzenet-relay/uzenet-relay.conf
+ExecStart=/usr/local/bin/uzenet-relay --bind ${UZENET_RELAY_BIND:-::} --port ${UZENET_RELAY_PORT:-43810} --state-dir ${UZENET_RELAY_STATE_DIR:-/var/lib/uzenet-relay} ${UZENET_RELAY_VERBOSE:+--verbose}
+WorkingDirectory=/var/lib/uzenet-relay
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/uzenet-relay
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,63 @@
+UzeNet server pass 227 - MegaBomber late-join sync
+==================================================
+
+This pass is the server counterpart to MegaBomber pass227.  It builds on
+pass226 registered account aliases and pass225 device/multi-local ownership.
+
+MegaBomber random start / running-room late join
+-----------------------------------------------
+* The current MegaBomber probe requests min_players=1, max_slots=4, so a lone
+  human can start immediately with three deterministic bot slots.
+* Random public MegaBomber RSVPs are created with PUBLIC,
+  ALLOW_CPU_REPLACE and ALLOW_LATE_JOIN.
+* A new authenticated device may claim available CPU/open seats while the RSVP
+  is already RUNNING.
+* Claimed seats are immediately device/certificate bound for reconnect, but are
+  not added to tcp_network_mask until a legal sync barrier.
+* The pending device's !M beacon therefore intentionally may contain
+  local_mask bits that are absent from network_mask.
+* Room suppresses old-run STATE to that pending device.
+* Existing participants continue exchanging the same fixed four-slot gameplay
+  frames without a membership/format change.
+* Once every current gameplay participant sends SYNC with ALLOW_JOIN, Room
+  advances STATE and admits the pending seats.  Existing and newly admitted
+  clients all receive the same new epoch/network mask.
+
+RSVP isolation / setup authority
+--------------------------------
+* ARMED/UzeSpy reservations remain reservation-only: an unrelated random player
+  cannot consume an apparently open seat in them.
+* The authoritative MATCH_READY_EX descriptor comes from the lowest currently
+  connected network seat rather than a timing-dependent first/last writer.
+* Other descriptors cannot overwrite it.
+
+Generic matchmaking flags
+-------------------------
+Generic Room matchmaking creation flags are now also named in the shared
+`uzenet_compact_protocol.h` so UzeSpy/future clients do not duplicate magic
+values.  The stable mapping is:
+  0x01 START_ON_MIN
+  0x02 DROP_SOFT
+  0x04 ALLOW_CPU_REPLACE
+  0x08 ALLOW_LATE_JOIN
+  0x10 PUBLIC
+  0x80 ARMED
+This keeps the late-join mechanism reusable for later games.
+
+Tests
+-----
+Added uzenet-room/test_megabomber_solo_start.py, proving a one-human random
+match starts and emits fixed P1/0/0/0 frames.
+
+Added uzenet-room/test_megabomber_late_join.py.  It proves that:
+* P1/P2 can already be exchanging deterministic fixed-four frames;
+* P3 can reserve a seat while the run is active;
+* P3 receives !M network=0x03/local=0x04 and no pre-barrier STATE;
+* the P1/P2 frame stream remains unchanged;
+* only current players need to reach ALLOW_JOIN;
+* P1/P2/P3 all receive the same post-barrier STATE with network_mask=0x07.
+
+All canonical uzenet-room tests pass, including certificate/Identity login,
+generic compact relay, EEPROM matchmaking, Elo/high scores, Radio/tunnels,
+MegaBomber stateless protocol, multi-local/device masks and late join.
+Affected Identity/API/site registration tests from pass226 also pass.

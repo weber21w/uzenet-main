@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+[[ "$(id -u)" == "0" ]] || exec sudo "$0" "$@"
+if [[ -r /etc/uzenet/api.env ]]; then
+	set -a
+	source /etc/uzenet/api.env
+	set +a
+fi
+exec /usr/bin/python3 /opt/uzenet/uzenet-api/enrollment_manage.py "$@"

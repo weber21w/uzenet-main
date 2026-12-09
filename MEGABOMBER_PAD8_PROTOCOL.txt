@@ -1,0 +1,16 @@
+MegaBomber pass 221 server protocol update
+
+FRAME_INPUT (0x3E): [cmd][packed pad] -- 2 bytes total.
+FRAME_PAIR  (0x45): [event][P1 packed pad][P2 packed pad] -- 3 bytes total.
+
+Packed MegaBomber pad bits:
+ bit 0 B
+ bit 1 A
+ bit 2 X
+ bit 3 START
+ bit 4 UP
+ bit 5 DOWN
+ bit 6 LEFT
+ bit 7 RIGHT
+
+The Room-side pairing FIFO now stores uint8_t samples. No compatibility change is made to other compact game commands. Client-side gameplay buffering is intentionally absent; any future MegaBomber latency/jitter FIFO belongs in SPI RAM rather than AVR SRAM.

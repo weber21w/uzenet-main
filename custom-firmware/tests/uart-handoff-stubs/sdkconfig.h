@@ -1,0 +1,1 @@
+#define CONFIG_UN_UART_HANDOFF_FIX 1

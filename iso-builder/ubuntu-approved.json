@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "version": "26.04",
+  "architecture": "amd64",
+  "iso_name": "ubuntu-26.04-live-server-amd64.iso",
+  "url": "https://releases.ubuntu.com/26.04/ubuntu-26.04-live-server-amd64.iso",
+  "sha256_url": "https://releases.ubuntu.com/26.04/SHA256SUMS",
+  "sha256": "dec49008a71f6098d0bcfc822021f4d042d5f2db279e4d75bdd981304f1ca5d9"
+}

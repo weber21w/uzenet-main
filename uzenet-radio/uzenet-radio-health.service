@@ -1,0 +1,10 @@
+[Unit]
+Description=Validate curated UzeNet Radio station endpoints
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=@SERVICE_USER@
+Group=@SERVICE_GROUP@
+ExecStart=/usr/local/libexec/uzenet-radio-validate --manifest /etc/uzenet-radio/stations.tsv --output /var/lib/uzenet-radio/station-health.json --summary-output /var/lib/uzenet-radio/station-health.tsv

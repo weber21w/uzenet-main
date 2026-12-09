@@ -1,0 +1,48 @@
+UzeNet Pass 226 - registered display-name aliases
+
+Account names
+-------------
+Each account now stores four user-selected display forms:
+  display_name     3..13 characters, login/account name
+  display_name_10  1..10 characters
+  display_name_7   1..7 characters
+  display_name_4   1..4 characters
+
+All forms use the existing [A-Za-z0-9_-] alphabet. Only the full display_name
+is globally unique/authentication-facing. Short aliases are cosmetic and do not
+create identities or permissions.
+
+Registration and migration
+--------------------------
+The web signup form asks for all four forms and initially suggests simple
+truncations as editable defaults. Existing databases are migrated in place;
+missing aliases are initialized by truncating the full display name. Forum/
+ESPSETUP invitation-created accounts receive the same safe defaults because the
+inviter should not have to choose another user's abbreviations.
+
+Authenticated users can edit the 10/7/4-character aliases later from the
+Account page through PUT /api/account/names. The full account/login name is not
+changed by that endpoint.
+
+Identity / Room
+---------------
+The old private Identity query remains:
+  UZNAME01 + uid_be16
+
+A new private width-aware query is:
+  UZNAME02 + uid_be16 + width_u8
+
+Both replies remain one length byte plus a fixed 13-byte ASCII field.
+UZNAME02 chooses the longest registered form that fits the requested width.
+For widths below four characters it truncates display_name_4. Width 13 keeps
+the historic full-name behavior for legacy database rows.
+
+Room's existing opt-in PLAYER_NAME wire message is unchanged. It now uses
+UZNAME02, so a game requesting width 7 can receive CUNNING and width 4 can
+receive CNFW for account CUNNINGFELLOW when the user registered those aliases.
+No player-name data is automatically pushed to AVR clients.
+
+MegaBomber
+----------
+No MegaBomber client change is required. Pass 225 remains wire-compatible.
+MegaBomber currently does not request player names.

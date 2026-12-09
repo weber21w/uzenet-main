@@ -1,0 +1,19 @@
+[Unit]
+Description=Copy Caddy access metadata to UzeNet audit
+After=uzenet-audit.service
+
+[Service]
+User=uzenet-audit
+Group=uzenet-audit
+SupplementaryGroups=systemd-journal
+Environment=UZENET_AUDIT_SOCKET=/run/uzenet-audit/events.sock
+ExecStart=/usr/bin/python3 /opt/uzenet/uzenet-audit/access.py
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,99 @@
+UzeNet Room pass 223 - stateless tiny-client bootstrap and fixed-slot Pair8
+2026-09-22
+
+Architecture retained
+---------------------
+ESP/TLS -> Room -> Identity certificate lookup -> RSVP/matchmaking -> gameplay.
+Identity remains game agnostic. All MegaBomber specialization lives in Room's
+ROM profile / RSVP layer.
+
+Passive authenticated bootstrap
+-------------------------------
+A certificate-authenticated TLS socket no longer needs an AVR ping before Room
+can establish identity. While waiting for a ROM probe Room advertises:
+    !0    authenticated Room connection, no game seat yet
+
+After MEGABMBR matchmaking Room advertises:
+    !1 .. !4    authoritative zero/one-based seat indication on wire
+
+The two-byte seat advertisement is repeated every 250 ms while the Pair8
+client is outside gameplay. STATE is also repeated until its epoch is ACKed.
+
+MegaBomber matchmaking priority
+-------------------------------
+1. Reclaim an ARMED RSVP seat already reserved to this authenticated UID.
+2. Otherwise join a PUBLIC OPEN MEGABMBR RSVP.
+3. Otherwise create a PUBLIC OPEN MEGABMBR RSVP and wait.
+
+An unrelated random player can no longer consume an apparently open seat in
+an ARMED/UzeSpy RSVP.
+
+Game format
+-----------
+MEGABMBR declares idempotently:
+    input_bytes = 1
+    max_players = 4
+    frame_mode  = FIXED_SLOTS
+
+Room's hot path is therefore:
+    client -> Room: [PAD_DATA][pad8]
+    Room -> clients: [FRAME_DATA][P1][P2][P3][P4]
+
+The downstream frame is permanently five bytes; disconnected/non-network
+slots are zero filled. Membership changes do not change parser shape.
+
+Room keeps four 4096-entry one-byte queues per active MegaBomber RSVP (16 KiB
+host RAM total for pad queues). Queue overflow aborts rather than silently
+dropping deterministic input. Per-RSVP pairing and per-client writes are
+serialized so deeper buffering cannot reorder/interleave output.
+
+Authoritative STATE
+-------------------
+Pair8 STATE is fixed size and contains epoch, network mask, input width, max
+players, common seed, and the five-byte MegaBomber setup descriptor. It is
+repeated outside gameplay until STATE_ACK(epoch).
+
+GAME_HANDOFF(epoch) deliberately clears that ACK for one client while keeping
+its TLS/UID/RSVP/seat, causing !N + STATE to be restated after an AVR arena
+flash. GAME_LOADED(epoch) marks the child ready. There is no GAME_GO reply;
+Room simply withholds fixed FRAME_DATA until every active seat is loaded and
+has supplied a pad sample.
+
+Generic synchronization payload
+-------------------------------
+SYNC is:
+    [SYNC][flags][len_lo][len_hi][0..65535 payload bytes]
+
+Room stores each participant's optional payload on Linux heap memory, waits
+for the current run mask, advances epoch, pushes a new STATE, and can relay
+non-empty SYNC_DATA records. MegaBomber currently uses ALLOW_JOIN + length 0.
+This provides a generic future path for games where one client contributes a
+world snapshot and others contribute zero bytes, without complicating the
+normal PAD_DATA parser.
+
+Late-join admission into a currently running MegaBomber round is not enabled
+in pass 223. The barrier/state/payload primitives needed for a later
+join-at-sync implementation are present.
+
+Tests
+-----
+Canonical top-level uzenet-room-server builds cleanly with:
+    gcc -O2 -Wall -Wextra -pthread ...
+
+PASS test_certificate_login.py
+  Includes real passive !0 after TLS/certificate/Identity authentication and
+  !N after MEGABMBR probe.
+PASS test_compact_protocol.py
+PASS test_eeprom_matchmaking.py
+PASS test_elo_contract.py
+PASS test_elo_e2e.py
+PASS test_megabomber_pair_protocol.py
+PASS test_megabomber_stateless_e2e.py
+  Two real certificate-authenticated clients exercise !0, !1/!2, fixed STATE,
+  same-game handoff, fixed P1..P4 frame, and zero-length SYNC.
+PASS test_radio_keepalive_contract.py
+PASS test_radio_tunnel_smoke.py
+
+The canonical top-level Room is the validated build. The bundled
+uzenet-radio/uzenet-room source/protocol documentation is synchronized to the
+same pass, but that historical mirror retains its original surrounding tree.

@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodic UzeNet Radio station health check
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=6h
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

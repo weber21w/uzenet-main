@@ -1,0 +1,12 @@
+{
+  "exports": [
+    {
+      "mount": "/music/mod",
+      "root": "/var/lib/uzenet/files/mod",
+      "members": true,
+      "guests": false,
+      "users": [],
+      "extensions": [".mod"]
+    }
+  ]
+}

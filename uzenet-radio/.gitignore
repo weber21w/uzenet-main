@@ -1,0 +1,50 @@
+# --- OS/editor noise ---
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.bak
+*.tmp
+.vscode/
+.idea/
+
+# --- C/C++ build artifacts ---
+_obj_/
+obj/
+build/
+dist/
+bin/
+*.o
+*.a
+*.so
+*.d
+*.obj
+*.exe
+*.dll
+*.map
+*.elf
+*.hex
+
+# Common per-service built binaries (your tree shows these)
+uzenet-*/uzenet-*-server
+uzenet-admin/uzenet-admin-server
+uzenet-fatfs/uzenet-fatfs-server
+uzenet-irc/uzenet-irc-server
+uzenet-metrics/uzenet-metrics-server
+uzenet-lynx/uzenet-lynx-server
+uzenet-phone/uzenet-phone-server
+uzenet-radio/uzenet-radio-server
+uzenet-sim/uzenet-sim-server
+uzenet-zipstream/uzenet-zipstream-server
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+uzenet-api/.venv/
+pip-wheel-metadata/
+
+# --- Secrets / keys / certs / local config --

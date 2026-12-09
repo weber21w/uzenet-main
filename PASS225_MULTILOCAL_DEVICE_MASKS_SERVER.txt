@@ -1,0 +1,70 @@
+UzeNet Room pass225 - device-bound multi-local seats
+2026-09-22
+
+Identity model
+--------------
+- Account UID remains the authentication/permission identity.
+- Each physical ESP/Uzebox should use its own certificate.  The full 32-byte
+  SHA-256 of that certificate's public key is the Room device identity.
+- Multiple certificates may belong to one account; no database schema change is
+  required because device_codes/device_certificates are already one-to-many
+  beneath users.
+- RSVP seats become bound to the claiming certificate/device.  A reconnect by
+  that certificate reclaims the exact seat mask; another certificate under the
+  same UID cannot steal it.
+- Additional seats owned by one certificate are local guests.  They carry the
+  same account UID/permissions for security and accountability, plus a guest
+  index (0 primary, 1..3 guest).  They are not separate authenticated accounts.
+
+Automatic ownership beacon
+--------------------------
+- Replaces !N with exactly four automatically repeated bytes:
+    ! M network_mask local_mask
+- Before a game owns seats both masks are zero.
+- No INFO or names are automatically pushed.
+
+Multi-local matchmaking
+-----------------------
+- New SET_LOCAL_COUNT (0x2c) + count 1..4 may be sent before ROM identify;
+  omitted = 1.  Room claims the whole couch group atomically.
+- Matchmaking priority remains:
+    exact device-bound reconnect
+    -> ARMED reservation belonging to this UID
+    -> public OPEN RSVP
+    -> create public RSVP
+- Unrelated random users still cannot consume ARMED/UzeSpy reservations.
+- Pair8 disconnect preserves the device-bound reservation and stalls the
+  deterministic match; reconnecting the same certificate restores it.
+
+Fixed MegaBomber hot path
+-------------------------
+- Each physical client sends PAD_DATA plus four pad bytes.  It fills only its
+  local_mask and zero-fills other slots.
+- Room ignores unowned upload bytes, queues each owned seat separately, combines
+  all current seat owners, and sends FRAME_DATA + P1/P2/P3/P4.
+- A physical client sends READY/LOADED/SYNC once; Room applies it to all seats in
+  its local_mask.  Duplicate frame delivery to a multi-seat connection is
+  explicitly deduplicated.
+- 4096 one-byte FIFO entries per player remain server-side; deterministic input
+  is never silently dropped.
+
+Opt-in names
+------------
+- New PLAYER_NAME (0x22) request: [slot 0..3][width 1..13].
+- Reply is bounded to !P + slot + width + exactly width display bytes, maximum
+  17 bytes.  A full roster is never pushed unexpectedly.
+- Identity adds private UZNAME01 + uid_be16 -> [len][13-byte name field].
+- Primary seats use the authenticated account display name.  Guests are rendered
+  as base-G1 at long widths or GUEST1/GST1 at shorter widths.  The request width
+  format leaves room for registered custom short aliases later without changing
+  the game wire protocol.
+
+Tests
+-----
+- Canonical Room builds cleanly with -Wall -Wextra.
+- make test passes certificate/Identity login+revocation, generic compact relay,
+  EEPROM matchmaking, score/Elo, Radio/tunnels, MegaBomber stateless flow, and
+  the new multi-local/device test.
+- The multi-local E2E test verifies two seats from certificate A, one seat from
+  certificate B under the SAME account UID, fixed frame 11/22/33/00, guest name
+  labeling, and exact A seat-mask reclaim after reconnect.

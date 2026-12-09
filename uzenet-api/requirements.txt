@@ -1,0 +1,2 @@
+gunicorn
+qrcode>=7.4,<9

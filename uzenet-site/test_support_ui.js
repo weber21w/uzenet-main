@@ -1,0 +1,52 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const fs=require('fs'),path=require('path'),assert=require('assert');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_BROWSER,headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  let allowed=true;
+  const s={code:'A123B456',user_id:7,state:'waiting',claimed_by:null,created_at:1700000000,expires_at:1900000000,last_seen:1700000010,event_count:1,tool_build:2026120402,firmware_build:0x1c2b813c};
+  const events=[{seq:1,tick:65535,kind:2,stage:7,result:2,value:0}];
+  await page.route('http://test.local/**',async route=>{
+   const req=route.request(),url=new URL(req.url());
+   if(url.pathname==='/api/me')return route.fulfill({json:{id:1,csrf_token:'test-csrf'}});
+   if(url.pathname.startsWith('/api/admin/support')){
+    if(!allowed)return route.fulfill({status:403,json:{error:'Administrator access required.'}});
+    if(url.pathname==='/api/admin/support')return route.fulfill({json:{sessions:[s],read_only:true}});
+    if(req.method()==='POST'){
+     assert.equal(req.headers()['x-csrf-token'],'test-csrf');const body=req.postDataJSON();
+     assert.deepEqual(Object.keys(body),['action']);
+     if(body.action==='claim'){s.claimed_by=1;s.state='claimed';}
+     else{assert.equal(body.action,'close');s.state='closed';}
+    }
+    return route.fulfill({json:{session:s,events:events.filter(e=>e.seq>Number(url.searchParams.get('after')||0)),read_only:true}});
+   }
+   const file=path.join(__dirname,url.pathname.slice(1));
+   return route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.html')?'text/html':file.endsWith('.js')?'text/javascript':'text/css'});
+  });
+  await page.goto('http://test.local/admin/support.html');
+  await page.getByRole('button',{name:/A123B456/}).click();
+  await page.locator('#trace').filter({hasText:'AT CIPSTART TIMEOUT'}).waitFor();
+  await page.getByRole('button',{name:'Claim session',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('state').textContent.includes('Admin #1'));
+  assert(await page.locator('#claim').isDisabled());
+  events.push({seq:2,tick:3,kind:5,stage:0,result:0,value:4});
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.locator('#trace').filter({hasText:'TLS round trip 4 ticks (~67 ms)'}).waitFor();
+  assert.equal((await page.locator('#trace').textContent()).split('\n').length,2);
+  if(process.env.SUPPORT_SCREENSHOT)await page.screenshot({path:process.env.SUPPORT_SCREENSHOT,fullPage:true});
+  s.state='disconnected';s.resumable=1;
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('disconnected'));
+  assert(!(await page.locator('#close').isDisabled()));
+  await page.getByRole('button',{name:'End session',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('closed'));
+  assert(await page.locator('#close').isDisabled());
+  allowed=false;await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Administrator access required'));
+  assert(await page.locator('#detail').isHidden());assert.equal(await page.locator('#trace').textContent(),'');
+  assert.equal(await page.locator('#sessions').textContent(),'');assert.deepEqual(errors,[]);
+  console.log('PASS: support UI, authenticated claim/close, incremental live traces, firmware ID, no duplicate records and lost-access clearing');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1);});

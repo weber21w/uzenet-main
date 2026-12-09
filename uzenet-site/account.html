@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>Your UzeNet account</title>
+	<link rel="stylesheet" href="/app.css?v=20261102-device-tools" />
+</head>
+<body>
+	<header class="topbar">
+		<a class="wordmark" href="/">Uze<span>Net</span></a>
+		<nav class="nav">
+			<a href="/">Home</a>
+			
+			<a href="/admin" id="navAdmin" class="hidden">Admin</a>
+			<button class="linkButton hidden" id="logoutButton" type="button">Sign out</button>
+		</nav>
+	</header>
+	<main class="narrow wide">
+		<section class="card pageCard" id="loadingCard">
+			<p class="small">Loading your account…</p>
+		</section>
+		<section class="card pageCard hidden" id="signinCard">
+			<h1>Sign in required</h1>
+			<p class="small">Sign in on the home page to manage your UzeNet account and enrolled devices.</p>
+			<a class="btn primary" href="/">Go to sign in</a>
+		</section>
+		<div class="accountGrid hidden" id="accountView">
+			<section class="card pageCard">
+				<div class="eyebrow">Active account</div>
+				<h1 id="accountName"></h1>
+				<h2>Game display names</h2>
+				<p class="small">Games with limited screen space can request one of your shorter registered names instead of truncating the full account name.</p>
+				<form id="gameNamesForm">
+					<label class="lbl" for="accountName10">10 characters</label>
+					<input class="in" id="accountName10" maxlength="10" pattern="[A-Za-z0-9_-]{1,10}" required />
+					<label class="lbl" for="accountName7">7 characters</label>
+					<input class="in" id="accountName7" maxlength="7" pattern="[A-Za-z0-9_-]{1,7}" required />
+					<label class="lbl" for="accountName4">4 characters</label>
+					<input class="in" id="accountName4" maxlength="4" pattern="[A-Za-z0-9_-]{1,4}" required />
+					<label class="lbl" for="accountFujinetName">FujiNet name (optional, 8 characters)</label>
+                    <input class="in" id="accountFujinetName" maxlength="8" pattern="[A-Za-z0-9_-]{1,8}" />
+                    <p class="small">Leave blank for a unique UZE_XXXX name. This override applies to your first player slot; additional slots keep their unique names. Changes apply to new sessions.</p>
+                    <button class="btn" type="submit">Save game names</button>
+				</form>
+				<div class="notice" id="gameNamesMsg" role="status"></div>
+                <h2>Clock timezone</h2>
+                <p class="small">UzeNet Radio uses this timezone. UTC is the default. Named zones follow daylight-saving changes automatically; a running radio updates within 30 seconds.</p>
+                <form id="timezoneForm">
+                    <label class="lbl" for="accountTimezone">Timezone</label>
+                    <select class="in" id="accountTimezone" disabled><option value="UTC">UTC</option></select>
+                    <button class="btn" id="saveTimezone" type="submit" disabled>Save timezone</button>
+                </form>
+                <div class="notice" id="timezoneMsg" role="status"></div>
+				<h2>Online status</h2>
+				<form id="presenceForm">
+					<label class="presenceCheckbox"><input id="accountHideOnline" type="checkbox" /> Hide my online status</label>
+					<p class="hint">Hide your account from the public users-online list on all devices. Players in your games can still see you.</p>
+					<button class="btn" type="submit">Save online status</button>
+				</form>
+				<div class="notice" id="presenceMsg" role="status"></div>
+				<h2>Permissions</h2>
+				<div class="permissionList" id="permissionList"></div>
+				<h2>Account recovery</h2>
+				<p class="small">
+					Rotate your recovery code if the original was lost or exposed.
+					The replacement is shown once.
+				</p>
+				<button class="btn" id="rotateRecoveryButton" type="button">
+					Create replacement code
+				</button>
+				<div class="newCode recoveryCode hidden" id="accountRecoveryBox">
+					<div class="small">Save your recovery code</div>
+					<output id="accountRecoveryCode"></output>
+					<div class="hint">This code is shown once. Keep it somewhere private.</div>
+				</div>
+			</section>
+			<section class="card pageCard">
+				<div class="eyebrow">UzeSpy / Uzebox login</div>
+				<h2>Enrolled devices</h2>
+                <p class="hint">Device status refreshes automatically every 10 seconds while this page is open.</p>
+				<p class="small">
+                    Add a Uzebox to your account with a one-use code. In UNTool (Uzenet Tool),
+                    choose “Enroll with invite code” and enter it. No administrator is needed.
+                    Revoke lost or replaced devices below.
+                </p>
+                <button class="btn primary" id="addUzeboxButton" type="button">Add Uzebox</button>
+                <div class="notice" id="enrollmentMsg" role="status"></div>
+                <div class="newCode hidden" id="enrollmentCodeBox">
+                    <div class="small">Enter this code in UNTool (Uzenet Tool)</div>
+                    <output id="enrollmentCode"></output>
+                    <div class="hint" id="enrollmentExpiry"></div>
+                    <p class="small">Shown once. Keep it private; it connects a console to your account.</p>
+                    <button class="btn" id="copyEnrollmentCode" type="button">Copy code</button>
+                </div>
+                <div id="pendingEnrollment"></div>
+				<div class="notice" id="accountMsg" role="status"></div>
+				<div class="deviceList" id="deviceList"></div>
+				<div class="accountDangerActions"><button class="btn danger" id="revokeAllDevicesButton" type="button">Revoke all devices</button></div>
+			</section>
+			<section class="card pageCard">
+				<div class="eyebrow">Emulator development</div>
+				<h2>CUzeboxEX certificates</h2>
+				<p class="small">Four reusable identities for testing. Extract the ZIP and use a different numbered folder for each emulator. All four belong to your account and share its permissions and rankings.</p>
+				<button class="btn primary" id="downloadDevelopmentCertificates" type="button">Download all four</button>
+				<p class="hint">Keys are private. Downloads reuse your certificates until expiry or revocation. Revoke a lost key, then download its replacement. These slots do not use your physical device allowance.</p>
+				<div id="developmentCertificates" class="deviceList"></div>
+				<div id="developmentMsg" class="notice" role="status"></div>
+			</section>
+			<section class="card pageCard">
+				<div class="eyebrow">Records</div>
+				<h2>High scores</h2>
+				<p class="small">Your best value on each board plus the number of distinct scores you have submitted. Repeating the exact same score does not create another entry.</p>
+				<div class="deviceList" id="highscoreList"><p class="small">No high scores yet.</p></div>
+			</section>
+			<section class="card pageCard">
+				<div class="eyebrow">Competitive play</div>
+				<h2>Game ratings</h2>
+				<p class="small">Elo is tracked independently for each UzeNet game. New rated players start at that game's configured starting rating.</p>
+				<div class="deviceList" id="eloList"><p class="small">No rated games yet.</p></div>
+			</section>
+			<section class="card pageCard">
+				<div class="eyebrow">Online chess</div>
+				<h2>Lichess</h2>
+				<p class="small">
+					Create a Lichess personal access token with only the
+					<code>board:play</code> permission, then paste it here. UzeNet
+					validates and encrypts it; the token is never displayed again.
+				</p>
+				<div id="lichessDisconnected">
+					<div class="newCode hidden" id="lichessDefaultNotice">
+						<div class="small">Shared Lichess access is available</div>
+						<div>
+							You can play casual games as
+							<strong id="lichessDefaultUsername"></strong> without adding a token.
+						</div>
+						<div class="hint">
+							The shared account supports one live game at a time.
+							Add your own token for private, unrestricted access.
+						</div>
+					</div>
+					<p><a href="https://lichess.org/account/oauth/token/create?scopes[]=board:play&amp;description=UzeNet"
+						target="_blank" rel="noopener">Create a token on Lichess</a></p>
+					<form id="lichessForm" autocomplete="off">
+						<label class="lbl" for="lichessToken">Lichess API token</label>
+						<div class="passwordField">
+							<input class="in" id="lichessToken" name="lichess_api_token" type="password"
+								autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="4096"
+								aria-describedby="lichessTokenHint" required />
+							<button class="passwordToggle" type="button"
+								data-password-toggle="lichessToken" aria-controls="lichessToken"
+								aria-label="Show token" aria-pressed="false" title="Show token">
+								<span aria-hidden="true">👁</span>
+							</button>
+						</div>
+						<p class="hint" id="lichessTokenHint">Paste the API token created on Lichess, not your UzeNet password.</p>
+						<button class="btn primary" type="submit">Save Lichess token</button>
+					</form>
+				</div>
+				<div class="hidden" id="lichessConnected">
+					<p>Connected as <strong id="lichessUsername"></strong>.</p>
+					<button class="btn danger" id="disconnectLichessButton" type="button">
+						Disconnect Lichess
+					</button>
+				</div>
+				<div class="notice" id="lichessMsg" role="status"></div>
+			</section>
+		</div>
+	</main>
+	<script src="/account.js?v=20261102-device-tools"></script>
+	<script src="/password-visibility.js?v=20260728-1"></script>
+	<script src="/presence.js?v=20261025-1"></script>
+</body>
+</html>

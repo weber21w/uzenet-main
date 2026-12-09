@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UzeNet directory administration</title><link rel="stylesheet" href="/app.css?v=20261020-accounts"></head>
+<body><header class="topbar"><a class="wordmark" href="/">Uze<span>Net</span></a>
+<nav class="nav"><a href="/admin/">Administration</a><a href="/servers.html">Public directory</a><a href="/admin/messages.html" data-admin-inbox>Messages</a></nav></header>
+<main class="narrow wide"><p id="directoryMessage" role="status">Checking access…</p>
+<div id="directoryAdmin" class="hidden">
+<section class="card pageCard"><h1>Server discovery</h1>
+<p>Publishing exposes only your server name, region, capabilities, and aggregate service health. No account or private-room information is published.</p>
+<p class="hint">Server ID: <span id="serverId"></span></p>
+<form id="directorySettings">
+<label><input id="publishServer" type="checkbox"> Allow other directories to list this server</label>
+<label class="lbl" for="serverOrigin">Canonical HTTPS address</label><input class="in" id="serverOrigin" type="url" placeholder="https://uzenet.us" required>
+<label class="lbl" for="serverName">Server name</label><input class="in" id="serverName" maxlength="80" required>
+<label class="lbl" for="serverRegion">Region</label><input class="in" id="serverRegion" maxlength="64" placeholder="Northern Virginia, US" required>
+<button class="btn" type="submit">Save publishing settings</button></form>
+</section>
+<section class="card pageCard"><h2>Listed servers</h2>
+<p>Add canonical HTTPS addresses of servers whose operators have enabled publishing. Checks run every minute. A listing does not grant login, gameplay, content, or administrative trust.</p>
+<form id="addDirectoryServer"><label class="lbl" for="remoteOrigin">Server HTTPS address</label>
+<input class="in" id="remoteOrigin" type="url" placeholder="https://example.com" required>
+<button class="btn" type="submit">Add server</button></form>
+<div id="directoryEntries"></div><button class="btn" type="button" id="refreshDirectory">Refresh status</button>
+</section></div></main><script src="/admin/directory.js?v=20261023-1"></script><script src="/admin/inbox-badge.js"></script>	<script src="/presence.js?v=20261025-1"></script>
+</body></html>

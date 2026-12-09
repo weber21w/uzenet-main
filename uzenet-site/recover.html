@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>Recover your UzeNet account</title>
+	<link rel="stylesheet" href="/app.css?v=20261020-accounts" />
+	<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
+</head>
+<body>
+	<header class="topbar">
+		<a class="wordmark" href="/">Uze<span>Net</span></a>
+		<nav class="nav"><a href="/">Home</a><a href="/register.html">Sign up</a></nav>
+	</header>
+	<main class="narrow">
+		<section class="card pageCard">
+			<div class="eyebrow">Account recovery</div>
+			<h1>Use your recovery code</h1>
+			<p class="small">
+				Enter the one-time code shown when you created your account.
+				Successful recovery replaces it with a new code.
+			</p>
+			<form id="recoveryForm">
+				<label class="lbl" for="recoveryName">Display name</label>
+				<input class="in" id="recoveryName" autocomplete="username"
+					minlength="3" maxlength="13" required />
+				<label class="lbl" for="recoveryCode">Recovery code</label>
+				<input class="in codeInput" id="recoveryCode" autocomplete="off"
+					maxlength="29" required />
+				<label class="lbl" for="password">New password</label>
+				<div class="passwordField">
+					<input class="in" id="password" type="password" autocomplete="new-password"
+						minlength="10" maxlength="128" required />
+					<button class="passwordToggle" type="button" data-password-toggle="password"
+						aria-controls="password" aria-label="Show password" aria-pressed="false"
+						title="Show password"><span aria-hidden="true">👁</span></button>
+				</div>
+				<label class="lbl" for="confirmPassword">Confirm password</label>
+				<div class="passwordField">
+					<input class="in" id="confirmPassword" type="password"
+						autocomplete="new-password" minlength="10" maxlength="128" required />
+					<button class="passwordToggle" type="button" data-password-toggle="confirmPassword"
+						aria-controls="confirmPassword" aria-label="Show password" aria-pressed="false"
+						title="Show password"><span aria-hidden="true">👁</span></button>
+				</div>
+				<div id="turnstileContainer" class="captchaBox"></div>
+				<button class="btn primary full" id="recoveryButton" type="submit">
+					Recover account
+				</button>
+			</form>
+			<div class="notice" id="recoveryMsg" role="status"></div>
+			<div class="newCode recoveryCode hidden" id="newRecoveryBox">
+				<div class="small">Save your replacement recovery code</div>
+				<output id="newRecoveryCode"></output>
+				<div class="hint">Your previous recovery code is no longer valid.</div>
+				<div class="completionActions">
+					<a class="btn primary full" href="/account.html">Continue to Account</a>
+				</div>
+			</div>
+		</section>
+	</main>
+	<script src="/password-visibility.js?v=20260728-1"></script>
+	<script src="/recover.js?v=20260728-4"></script>
+	<script src="/presence.js?v=20261025-1"></script>
+</body>
+</html>

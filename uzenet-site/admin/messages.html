@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin messages</title>
+<link rel="stylesheet" href="/app.css"></head><body>
+<header class="topbar"><a class="wordmark" href="/">UzeNet</a><nav class="nav">
+<a href="/admin/">Administration</a><a href="/admin/directory.html">Server directory</a>
+<a href="/admin/messages.html" data-admin-inbox>Messages</a></nav></header>
+<main class="narrow wide"><section class="card pageCard"><h1>Admin messages</h1>
+<p>Read status is personal. Dismissing a message clears it for all administrators and records your decision. The latest 100 messages are shown, with pending items first.</p>
+<p>Federation introductions will appear here once signed peer introductions are supported. Trust approval and blocking are not available yet.</p>
+<p id="messageStatus" role="status">Checking access…</p><div id="messages"></div>
+<button class="btn" id="refreshMessages" type="button">Refresh</button></section></main>
+<script src="/admin/messages.js"></script><script src="/admin/inbox-badge.js"></script>	<script src="/presence.js?v=20261025-1"></script>
+</body></html>

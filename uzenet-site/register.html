@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta name="referrer" content="no-referrer" />
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>Create a UzeNet account</title>
+	<link rel="stylesheet" href="/app.css?v=20261020-accounts" />
+	<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
+</head>
+<body>
+	<header class="topbar">
+		<a class="wordmark" href="/">Uze<span>Net</span></a>
+		<nav class="nav">
+			<a href="/">Home</a>
+			<a href="/account.html">Account</a>
+		</nav>
+	</header>
+	<main class="narrow">
+		<section class="card pageCard">
+			<div class="eyebrow" id="registrationEyebrow">UzeNet account</div>
+			<h1 id="registrationTitle">Create your account</h1>
+			<p class="small" id="registrationIntro">
+				Request a UzeNet invitation on the Uzebox forum, then enter the PM code in
+				UNTool (Uzenet Tool). Your account and console certificate are created automatically.
+			</p>
+			<form id="emailForm" class="hidden">
+				<label class="lbl" for="signupEmail">Email address</label>
+				<input class="in" id="signupEmail" type="email" autocomplete="email" maxlength="254" required />
+				<p class="small">We will email a signup link. Your email stays private and is not shown to other players.</p>
+				<button class="btn primary full" id="emailButton" type="submit" disabled>Send signup link</button>
+			</form>
+			<form id="registerForm" class="hidden">
+				<label class="lbl" for="displayName">Display name</label>
+				<input class="in" id="displayName" autocomplete="username" minlength="3" maxlength="13"
+					pattern="[A-Za-z0-9_-]{3,13}" required />
+				<div class="hint">3–13 letters, numbers, underscores, or hyphens.</div>
+				<label class="lbl" for="displayName10">10-character game name</label>
+				<input class="in" id="displayName10" maxlength="10" pattern="[A-Za-z0-9_-]{1,10}" required />
+				<div class="hint">Used by games that can display up to 10 characters.</div>
+				<label class="lbl" for="displayName7">7-character game name</label>
+				<input class="in" id="displayName7" maxlength="7" pattern="[A-Za-z0-9_-]{1,7}" required />
+				<div class="hint">Choose a readable abbreviation rather than relying on truncation.</div>
+				<label class="lbl" for="displayName4">4-character game name</label>
+				<input class="in" id="displayName4" maxlength="4" pattern="[A-Za-z0-9_-]{1,4}" required />
+				<div class="hint">For very small scoreboards and player labels.</div>
+				<label class="lbl" for="password">Password</label>
+				<div class="passwordField">
+					<input class="in" id="password" type="password" autocomplete="new-password"
+						minlength="10" maxlength="128" required />
+					<button class="passwordToggle" type="button" data-password-toggle="password"
+						aria-controls="password" aria-label="Show password" aria-pressed="false"
+						title="Show password"><span aria-hidden="true">👁</span></button>
+				</div>
+				<label class="lbl" for="confirmPassword">Confirm password</label>
+				<div class="passwordField">
+					<input class="in" id="confirmPassword" type="password" autocomplete="new-password"
+						minlength="10" maxlength="128" required />
+					<button class="passwordToggle" type="button" data-password-toggle="confirmPassword"
+						aria-controls="confirmPassword" aria-label="Show password" aria-pressed="false"
+						title="Show password"><span aria-hidden="true">👁</span></button>
+				</div>
+				
+				<button class="btn primary full" id="registerButton" type="submit" disabled>Create account</button>
+			</form>
+			<div id="turnstileContainer" class="captchaBox"></div>
+			<div class="notice" id="registerMsg" role="status"></div>
+			<div class="newCode recoveryCode hidden" id="recoveryCodeBox">
+				<div class="small">Save this one-time account recovery code before continuing</div>
+				<output id="recoveryCode"></output>
+				<div class="hint">It is shown once. Keep it somewhere private.</div>
+				<div class="completionActions">
+					<a class="btn primary full" id="continueToAccount" href="/account.html">
+						Continue to Account
+					</a>
+				</div>
+			</div>
+			<div id="registrationPrompt">
+				<div class="divider"></div>
+				<div class="small">
+					Already registered? <a class="textLink" href="/">Sign in</a>.
+				</div>
+			</div>
+		</section>
+	</main>
+	<script src="/password-visibility.js?v=20260728-1"></script>
+	<script src="/register.js?v=20261021-untool"></script>
+	<script src="/presence.js?v=20261025-1"></script>
+</body>
+</html>

@@ -1,0 +1,975 @@
+#define _POSIX_C_SOURCE 200809L
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <time.h>
+#include <unistd.h>
+#include "uzenet_relay_protocol.h"
+
+#define UZRL_DEFAULT_BIND "::"
+#define UZRL_DEFAULT_PORT 43810
+#define UZRL_MAX_PACKET_SIZE 1500
+#define UZRL_MAX_CLIENTS 512
+#define UZRL_MAX_ROOMS 256
+#define UZRL_ROOM_HOST_SEAT 0
+#define UZRL_ROOM_GUEST_SEAT 1
+#define UZRL_CLIENT_TIMEOUT_MS 15000ULL
+#define UZRL_STATUS_INTERVAL_MS 5000ULL
+#define UZRL_CODE_ALPHABET "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+typedef struct {
+	int used;
+	uint32_t session_id;
+	struct sockaddr_storage addr;
+	socklen_t addr_len;
+	uint64_t last_seen_ms;
+	uint32_t room_id;
+	uint8_t seat_index;
+	uint8_t want_direct;
+	uint8_t want_relay;
+	uint32_t app_id;
+	char name[UZRL_NAME_LEN];
+} uzrl_client_t;
+
+typedef struct {
+	int used;
+	uint32_t room_id;
+	char room_code[UZRL_ROOM_CODE_LEN];
+	uint32_t app_id;
+	uint32_t host_session_id;
+	uint32_t guest_session_id;
+	uint8_t direct_ok_mask;
+	uint8_t room_flags;
+	char host_name[UZRL_NAME_LEN];
+	char game_title[UZRL_GAME_TITLE_LEN];
+	uint64_t created_ms;
+} uzrl_room_t;
+
+typedef struct {
+	int sockfd;
+	int sock_family;
+	char bind_host[128];
+	char bind_port_str[16];
+	char state_dir[256];
+	int verbose;
+	uint64_t started_ms;
+	uint64_t last_status_ms;
+	uzrl_client_t clients[UZRL_MAX_CLIENTS];
+	uzrl_room_t rooms[UZRL_MAX_ROOMS];
+} uzrl_server_t;
+
+static volatile sig_atomic_t g_running = 1;
+
+static void on_signal(int sig)
+{
+	(void)sig;
+	g_running = 0;
+}
+
+static uint64_t now_ms(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000ULL);
+}
+
+static uint32_t random_u32(void)
+{
+	uint32_t v = 0;
+	int fd = open("/dev/urandom", O_RDONLY);
+	if (fd >= 0) {
+		if (read(fd, &v, sizeof(v)) == (ssize_t)sizeof(v)) {
+			close(fd);
+			if (v) return v;
+		}
+		close(fd);
+	}
+	v = (uint32_t)time(NULL) ^ (uint32_t)getpid() ^ (uint32_t)now_ms();
+	v ^= (v << 13);
+	v ^= (v >> 17);
+	v ^= (v << 5);
+	if (!v) v = 0x1A2B3C4DUL;
+	return v;
+}
+
+static void srv_log(uzrl_server_t *srv, const char *fmt, ...)
+{
+	(void)srv;
+	va_list ap;
+	char line[640];
+	time_t t;
+	struct tm tmv;
+	int n;
+
+	time(&t);
+	localtime_r(&t, &tmv);
+	n = (int)strftime(line, sizeof(line), "%Y-%m-%d %H:%M:%S ", &tmv);
+	if (n < 0) n = 0;
+	va_start(ap, fmt);
+	vsnprintf(line + n, sizeof(line) - (size_t)n, fmt, ap);
+	va_end(ap);
+	fprintf(stdout, "%s\n", line);
+	fflush(stdout);
+}
+
+static void sanitize_name(char *name)
+{
+	size_t i;
+	name[UZRL_NAME_LEN - 1] = '\0';
+	for (i = 0; i < UZRL_NAME_LEN - 1 && name[i]; ++i) {
+		unsigned char c = (unsigned char)name[i];
+		if (c < 32 || c > 126) name[i] = '_';
+	}
+	if (!name[0]) {
+		strncpy(name, "Player", UZRL_NAME_LEN - 1);
+		name[UZRL_NAME_LEN - 1] = '\0';
+	}
+}
+
+static void sanitize_game_title(char *title)
+{
+	size_t i;
+	title[UZRL_GAME_TITLE_LEN - 1] = '\0';
+	for (i = 0; i < UZRL_GAME_TITLE_LEN - 1 && title[i]; ++i) {
+		unsigned char c = (unsigned char)title[i];
+		if (c < 32 || c > 126) title[i] = ' ';
+	}
+	for (i = strlen(title); i > 0; --i) {
+		if (title[i - 1] != ' ' && title[i - 1] != '\t') break;
+		title[i - 1] = '\0';
+	}
+	if (!title[0]) {
+		strncpy(title, "UNKNOWN GAME", UZRL_GAME_TITLE_LEN - 1);
+		title[UZRL_GAME_TITLE_LEN - 1] = '\0';
+	}
+}
+
+static void sanitize_room_code(char *code)
+{
+	size_t i;
+	for (i = 0; i < UZRL_ROOM_CODE_LEN; ++i) {
+		char c = code[i];
+		if (!c) break;
+		if (c >= 'a' && c <= 'z') code[i] = (char)(c - 'a' + 'A');
+		if (!((code[i] >= 'A' && code[i] <= 'Z') || (code[i] >= '0' && code[i] <= '9'))) code[i] = '_';
+	}
+	code[UZRL_ROOM_CODE_LEN - 1] = '\0';
+}
+
+static bool sockaddr_equal(const struct sockaddr_storage *a, socklen_t a_len, const struct sockaddr_storage *b, socklen_t b_len)
+{
+	(void)a_len;
+	(void)b_len;
+	if (a->ss_family != b->ss_family) return false;
+	if (a->ss_family == AF_INET) {
+		const struct sockaddr_in *ai = (const struct sockaddr_in *)a;
+		const struct sockaddr_in *bi = (const struct sockaddr_in *)b;
+		return ai->sin_port == bi->sin_port && ai->sin_addr.s_addr == bi->sin_addr.s_addr;
+	}
+	if (a->ss_family == AF_INET6) {
+		const struct sockaddr_in6 *ai6 = (const struct sockaddr_in6 *)a;
+		const struct sockaddr_in6 *bi6 = (const struct sockaddr_in6 *)b;
+		return ai6->sin6_port == bi6->sin6_port && ai6->sin6_scope_id == bi6->sin6_scope_id &&
+			memcmp(&ai6->sin6_addr, &bi6->sin6_addr, sizeof(ai6->sin6_addr)) == 0;
+	}
+	return false;
+}
+
+static bool sockaddr_is_v4_mapped(const struct sockaddr_storage *addr)
+{
+	if (addr->ss_family == AF_INET6) {
+		const struct sockaddr_in6 *ai6 = (const struct sockaddr_in6 *)addr;
+		return IN6_IS_ADDR_V4MAPPED(&ai6->sin6_addr);
+	}
+	return false;
+}
+
+static uint16_t sockaddr_port_be(const struct sockaddr_storage *addr)
+{
+	if (addr->ss_family == AF_INET) return ((const struct sockaddr_in *)addr)->sin_port;
+	if (addr->ss_family == AF_INET6) return ((const struct sockaddr_in6 *)addr)->sin6_port;
+	return 0;
+}
+
+static uint8_t sockaddr_family_code(const struct sockaddr_storage *addr)
+{
+	if (addr->ss_family == AF_INET) return UZRL_AF_IPV4;
+	if (sockaddr_is_v4_mapped(addr)) return UZRL_AF_IPV4;
+	if (addr->ss_family == AF_INET6) return UZRL_AF_IPV6;
+	return UZRL_AF_UNSPEC;
+}
+
+static void sockaddr_copy_ip_bytes(const struct sockaddr_storage *addr, uint8_t *out, uint8_t *out_len)
+{
+	if (addr->ss_family == AF_INET) {
+		const struct sockaddr_in *ai = (const struct sockaddr_in *)addr;
+		memcpy(out, &ai->sin_addr, 4);
+		*out_len = 4;
+		return;
+	}
+	if (sockaddr_is_v4_mapped(addr)) {
+		const struct sockaddr_in6 *ai6 = (const struct sockaddr_in6 *)addr;
+		memcpy(out, &ai6->sin6_addr.s6_addr[12], 4);
+		*out_len = 4;
+		return;
+	}
+	if (addr->ss_family == AF_INET6) {
+		const struct sockaddr_in6 *ai6 = (const struct sockaddr_in6 *)addr;
+		memcpy(out, &ai6->sin6_addr, 16);
+		*out_len = 16;
+		return;
+	}
+	memset(out, 0, UZRL_ADDRLEN_MAX);
+	*out_len = 0;
+}
+
+static void addr_to_string(const struct sockaddr_storage *addr, socklen_t addr_len, char *out, size_t out_sz)
+{
+	char host[128];
+	char serv[32];
+	char tmp[192];
+	int rc;
+
+	rc = getnameinfo((const struct sockaddr *)addr, addr_len, host, sizeof(host), serv, sizeof(serv),
+		NI_NUMERICHOST | NI_NUMERICSERV);
+	if (rc != 0) {
+		snprintf(out, out_sz, "?:0");
+		return;
+	}
+	if (addr->ss_family == AF_INET6) snprintf(tmp, sizeof(tmp), "[%s]:%s", host, serv);
+	else snprintf(tmp, sizeof(tmp), "%s:%s", host, serv);
+	if (out_sz) {
+		strncpy(out, tmp, out_sz - 1);
+		out[out_sz - 1] = '\0';
+	}
+}
+
+static uzrl_client_t *find_client_by_session(uzrl_server_t *srv, uint32_t sid)
+{
+	for (int i = 0; i < UZRL_MAX_CLIENTS; ++i) if (srv->clients[i].used && srv->clients[i].session_id == sid) return &srv->clients[i];
+	return NULL;
+}
+
+static uzrl_client_t *find_client_by_addr(uzrl_server_t *srv, const struct sockaddr_storage *addr, socklen_t addr_len)
+{
+	for (int i = 0; i < UZRL_MAX_CLIENTS; ++i) {
+		if (srv->clients[i].used && sockaddr_equal(&srv->clients[i].addr, srv->clients[i].addr_len, addr, addr_len)) return &srv->clients[i];
+	}
+	return NULL;
+}
+
+static uzrl_room_t *find_room_by_id(uzrl_server_t *srv, uint32_t rid)
+{
+	for (int i = 0; i < UZRL_MAX_ROOMS; ++i) if (srv->rooms[i].used && srv->rooms[i].room_id == rid) return &srv->rooms[i];
+	return NULL;
+}
+
+static uzrl_room_t *find_room_by_code(uzrl_server_t *srv, const char *code)
+{
+	for (int i = 0; i < UZRL_MAX_ROOMS; ++i) if (srv->rooms[i].used && strncmp(srv->rooms[i].room_code, code, UZRL_ROOM_CODE_LEN) == 0) return &srv->rooms[i];
+	return NULL;
+}
+
+static uzrl_client_t *alloc_client(uzrl_server_t *srv, const struct sockaddr_storage *addr, socklen_t addr_len)
+{
+	for (int i = 0; i < UZRL_MAX_CLIENTS; ++i) {
+		if (!srv->clients[i].used) {
+			uint32_t sid;
+			memset(&srv->clients[i], 0, sizeof(srv->clients[i]));
+			sid = random_u32();
+			while (!sid || find_client_by_session(srv, sid)) sid = random_u32();
+			srv->clients[i].used = 1;
+			srv->clients[i].session_id = sid;
+			srv->clients[i].addr = *addr;
+			srv->clients[i].addr_len = addr_len;
+			srv->clients[i].last_seen_ms = now_ms();
+			srv->clients[i].seat_index = 0xFF;
+			strncpy(srv->clients[i].name, "Player", sizeof(srv->clients[i].name) - 1);
+			return &srv->clients[i];
+		}
+	}
+	return NULL;
+}
+
+static uzrl_room_t *alloc_room(uzrl_server_t *srv)
+{
+	for (int i = 0; i < UZRL_MAX_ROOMS; ++i) {
+		if (!srv->rooms[i].used) {
+			uint32_t rid;
+			memset(&srv->rooms[i], 0, sizeof(srv->rooms[i]));
+			rid = random_u32();
+			while (!rid || find_room_by_id(srv, rid)) rid = random_u32();
+			srv->rooms[i].used = 1;
+			srv->rooms[i].room_id = rid;
+			srv->rooms[i].created_ms = now_ms();
+			return &srv->rooms[i];
+		}
+	}
+	return NULL;
+}
+
+static void free_room(uzrl_room_t *room)
+{
+	memset(room, 0, sizeof(*room));
+}
+
+static void free_client(uzrl_client_t *client)
+{
+	memset(client, 0, sizeof(*client));
+}
+
+static int send_packet_raw(uzrl_server_t *srv, const struct sockaddr_storage *addr, socklen_t addr_len,
+	uint8_t type, uint8_t flags, uint32_t session_id, uint32_t room_id, uint32_t seq,
+	const void *payload, uint16_t payload_len)
+{
+	uint8_t buffer[UZRL_MAX_PACKET_SIZE];
+	uzrl_header_t hdr;
+
+	if (sizeof(hdr) + payload_len > sizeof(buffer)) return -1;
+	memset(&hdr, 0, sizeof(hdr));
+	hdr.magic_be = htonl(UZRL_MAGIC_U32);
+	hdr.version = UZRL_VERSION;
+	hdr.type = type;
+	hdr.flags = flags;
+	hdr.header_len = (uint8_t)sizeof(hdr);
+	hdr.session_id_be = htonl(session_id);
+	hdr.room_id_be = htonl(room_id);
+	hdr.seq_be = htonl(seq);
+	hdr.payload_len_be = htons(payload_len);
+	memcpy(buffer, &hdr, sizeof(hdr));
+	if (payload_len && payload) memcpy(buffer + sizeof(hdr), payload, payload_len);
+	return (int)sendto(srv->sockfd, buffer, sizeof(hdr) + payload_len, 0, (const struct sockaddr *)addr, addr_len);
+}
+
+static int send_packet_to_client(uzrl_server_t *srv, const uzrl_client_t *client,
+	uint8_t type, uint8_t flags, uint32_t room_id, const void *payload, uint16_t payload_len)
+{
+	return send_packet_raw(srv, &client->addr, client->addr_len, type, flags, client->session_id, room_id, 0, payload, payload_len);
+}
+
+static void send_error(uzrl_server_t *srv, const struct sockaddr_storage *addr, socklen_t addr_len,
+	uint32_t session_id, uint32_t room_id, uint16_t code, const char *msg)
+{
+	uzrl_error_t err;
+	memset(&err, 0, sizeof(err));
+	err.code_be = htons(code);
+	strncpy(err.message, msg, sizeof(err.message) - 1);
+	send_packet_raw(srv, addr, addr_len, UZRLT_ERROR, 0, session_id, room_id, 0, &err, sizeof(err));
+}
+
+static void fill_room_response(uzrl_room_resp_t *resp, const uzrl_room_t *room, const uzrl_client_t *client, uint8_t member_count)
+{
+	memset(resp, 0, sizeof(*resp));
+	snprintf(resp->room_code, sizeof(resp->room_code), "%s", room->room_code);
+	resp->app_id_be = htonl(room->app_id);
+	resp->seat_index = client->seat_index;
+	resp->member_count = member_count;
+	resp->direct_allowed = client->want_direct ? 1 : 0;
+	resp->relay_allowed = client->want_relay ? 1 : 0;
+	resp->assigned_session_id_be = htonl(client->session_id);
+}
+
+static void send_peer_info_to(uzrl_server_t *srv, const uzrl_client_t *dst, const uzrl_client_t *peer)
+{
+	uzrl_peer_info_t info;
+	uint8_t flags = 0;
+	uint8_t addr_len = 0;
+
+	memset(&info, 0, sizeof(info));
+	info.peer_session_id_be = htonl(peer->session_id);
+	info.peer_port_be = sockaddr_port_be(&peer->addr);
+	info.peer_seat_index = peer->seat_index;
+	if (peer->want_direct) flags |= UZRL_FLAG_ALLOW_DIRECT;
+	if (peer->want_relay) flags |= UZRL_FLAG_ALLOW_RELAY;
+	if (peer->seat_index == UZRL_ROOM_HOST_SEAT) flags |= UZRL_FLAG_ROOM_OWNER;
+	if (sockaddr_family_code(&peer->addr) == UZRL_AF_IPV6) flags |= UZRL_FLAG_PEER_IPV6;
+	info.flags = flags;
+	memcpy(info.peer_name, peer->name, sizeof(info.peer_name));
+	info.peer_name[sizeof(info.peer_name) - 1] = '\0';
+	info.addr_family = sockaddr_family_code(&peer->addr);
+	sockaddr_copy_ip_bytes(&peer->addr, info.peer_addr, &addr_len);
+	info.addr_len = addr_len;
+	if (sockaddr_family_code(&peer->addr) == UZRL_AF_IPV4) {
+		uint8_t tmp_addr[UZRL_ADDRLEN_MAX];
+		uint8_t tmp_len = 0;
+		sockaddr_copy_ip_bytes(&peer->addr, tmp_addr, &tmp_len);
+		if (tmp_len == 4) memcpy(&info.peer_ipv4_be, tmp_addr, 4);
+	}
+	send_packet_to_client(srv, dst, UZRLT_PEER_INFO, flags, dst->room_id, &info, sizeof(info));
+}
+
+static void send_punch_status_to(uzrl_server_t *srv, const uzrl_client_t *dst, const uzrl_room_t *room)
+{
+	uzrl_punch_status_t st;
+	memset(&st, 0, sizeof(st));
+	st.peer_ready = room->guest_session_id != 0 ? 1 : 0;
+	st.direct_established = room->direct_ok_mask == 0x03 ? 1 : 0;
+	st.relay_allowed = 1;
+	send_packet_to_client(srv, dst, UZRLT_PUNCH_STATUS, 0, room->room_id, &st, sizeof(st));
+}
+
+static void notify_room_pair(uzrl_server_t *srv, uzrl_room_t *room)
+{
+	uzrl_client_t *host = find_client_by_session(srv, room->host_session_id);
+	uzrl_client_t *guest = find_client_by_session(srv, room->guest_session_id);
+	if (host && guest) {
+		send_peer_info_to(srv, host, guest);
+		send_peer_info_to(srv, guest, host);
+		send_punch_status_to(srv, host, room);
+		send_punch_status_to(srv, guest, room);
+	}
+}
+
+static void generate_room_code(uzrl_server_t *srv, char *out)
+{
+	static const char alphabet[] = UZRL_CODE_ALPHABET;
+	const size_t n = sizeof(alphabet) - 1;
+	char code[UZRL_ROOM_CODE_LEN];
+	memset(code, 0, sizeof(code));
+	for (int tries = 0; tries < 1024; ++tries) {
+		uint32_t r = random_u32();
+		for (int i = 0; i < 6; ++i) {
+			code[i] = alphabet[r % n];
+			r /= (uint32_t)n;
+		}
+		code[6] = '\0';
+		if (!find_room_by_code(srv, code)) {
+			memcpy(out, code, sizeof(code));
+			return;
+		}
+	}
+	strncpy(out, "ROOMXX", UZRL_ROOM_CODE_LEN - 1);
+	out[UZRL_ROOM_CODE_LEN - 1] = '\0';
+}
+
+static uint8_t room_member_count(const uzrl_room_t *room)
+{
+	uint8_t n = 0;
+	if (room->host_session_id) ++n;
+	if (room->guest_session_id) ++n;
+	return n;
+}
+
+static void detach_client_from_room(uzrl_server_t *srv, uzrl_client_t *client, const char *reason)
+{
+	uzrl_room_t *room;
+	(void)reason;
+	if (!client || !client->room_id) return;
+	room = find_room_by_id(srv, client->room_id);
+	if (!room) {
+		client->room_id = 0;
+		client->seat_index = 0xFF;
+		return;
+	}
+	if (client->session_id == room->host_session_id) {
+		if (room->guest_session_id) {
+			uzrl_client_t *peer = find_client_by_session(srv, room->guest_session_id);
+			if (peer) {
+				send_packet_to_client(srv, peer, UZRLT_PEER_LEFT, 0, room->room_id, NULL, 0);
+				peer->room_id = 0;
+				peer->seat_index = 0xFF;
+			}
+		}
+		free_room(room);
+	} else if (client->session_id == room->guest_session_id) {
+		uzrl_client_t *peer = find_client_by_session(srv, room->host_session_id);
+		if (peer) send_packet_to_client(srv, peer, UZRLT_PEER_LEFT, 0, room->room_id, NULL, 0);
+		room->guest_session_id = 0;
+		room->direct_ok_mask &= 0x01;
+	}
+	client->room_id = 0;
+	client->seat_index = 0xFF;
+}
+
+static void destroy_client(uzrl_server_t *srv, uzrl_client_t *client, const char *reason)
+{
+	if (!client || !client->used) return;
+	detach_client_from_room(srv, client, reason);
+	free_client(client);
+}
+
+static int parse_room_req(const uint8_t *payload, size_t payload_len, uzrl_room_req_t *out, uint8_t *room_flags, char *game_title)
+{
+	if (payload_len < sizeof(*out)) return -1;
+	memcpy(out, payload, sizeof(*out));
+	out->room_code[UZRL_ROOM_CODE_LEN - 1] = '\0';
+	out->name[UZRL_NAME_LEN - 1] = '\0';
+	sanitize_room_code(out->room_code);
+	sanitize_name(out->name);
+	if (room_flags != NULL) *room_flags = UZRL_FLAG_PUBLIC_ROOM;
+	if (game_title != NULL) {
+		strncpy(game_title, "UNKNOWN GAME", UZRL_GAME_TITLE_LEN - 1);
+		game_title[UZRL_GAME_TITLE_LEN - 1] = '\0';
+	}
+	if (payload_len >= sizeof(uzrl_room_req_v2_t)) {
+		uzrl_room_req_v2_t req2;
+		memcpy(&req2, payload, sizeof(req2));
+		if (room_flags != NULL) *room_flags = req2.room_flags;
+		if (game_title != NULL) {
+			memcpy(game_title, req2.game_title, UZRL_GAME_TITLE_LEN);
+			game_title[UZRL_GAME_TITLE_LEN - 1] = '\0';
+			sanitize_game_title(game_title);
+		}
+	}
+	return 0;
+}
+
+static void update_client_endpoint(uzrl_client_t *client, const struct sockaddr_storage *src, socklen_t src_len)
+{
+	client->addr = *src;
+	client->addr_len = src_len;
+	client->last_seen_ms = now_ms();
+}
+
+static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_room_req_t req;
+	uzrl_client_t *client;
+	uzrl_room_t *room;
+	uzrl_room_resp_t resp;
+	char ab[128];
+	char game_title[UZRL_GAME_TITLE_LEN];
+	uint8_t room_flags = UZRL_FLAG_PUBLIC_ROOM;
+
+	if (parse_room_req(payload, payload_len, &req, &room_flags, game_title) != 0) {
+		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "bad create payload");
+		return;
+	}
+	client = hdr_session_id ? find_client_by_session(srv, hdr_session_id) : NULL;
+	if (!client) client = find_client_by_addr(srv, src, src_len);
+	if (!client) client = alloc_client(srv, src, src_len);
+	if (!client) {
+		send_error(srv, src, src_len, 0, 0, UZRL_ERR_INTERNAL, "server full");
+		return;
+	}
+	update_client_endpoint(client, src, src_len);
+	client->want_direct = req.want_direct ? 1 : 0;
+	client->want_relay = req.want_relay ? 1 : 0;
+	client->app_id = ntohl(req.app_id_be);
+	strncpy(client->name, req.name, sizeof(client->name) - 1);
+	client->name[sizeof(client->name) - 1] = '\0';
+	sanitize_name(client->name);
+	if (client->room_id) detach_client_from_room(srv, client, "create new room");
+	if (req.room_code[0] && find_room_by_code(srv, req.room_code)) {
+		send_error(srv, src, src_len, client->session_id, 0, UZRL_ERR_ROOM_EXISTS, "room exists");
+		return;
+	}
+	room = alloc_room(srv);
+	if (!room) {
+		send_error(srv, src, src_len, client->session_id, 0, UZRL_ERR_INTERNAL, "room table full");
+		return;
+	}
+	if (req.room_code[0]) {
+		memcpy(room->room_code, req.room_code, sizeof(room->room_code));
+		room->room_code[sizeof(room->room_code) - 1] = '\0';
+	} else generate_room_code(srv, room->room_code);
+	room->app_id = client->app_id;
+	room->host_session_id = client->session_id;
+	room->room_flags = (room_flags & UZRL_FLAG_PUBLIC_ROOM);
+	snprintf(room->host_name, sizeof(room->host_name), "%s", client->name);
+	snprintf(room->game_title, sizeof(room->game_title), "%s", game_title);
+	client->room_id = room->room_id;
+	client->seat_index = UZRL_ROOM_HOST_SEAT;
+	fill_room_response(&resp, room, client, room_member_count(room));
+	send_packet_to_client(srv, client, UZRLT_ROOM_CREATED,
+		(client->want_direct ? UZRL_FLAG_ALLOW_DIRECT : 0) |
+		(client->want_relay ? UZRL_FLAG_ALLOW_RELAY : 0) |
+		(room->room_flags & UZRL_FLAG_PUBLIC_ROOM) |
+		UZRL_FLAG_ROOM_OWNER,
+		room->room_id, &resp, sizeof(resp));
+	addr_to_string(src, src_len, ab, sizeof(ab));
+	srv_log(srv, "Created room %s app=%08X host=%s session=%08X name=%s public=%u title=%s",
+		room->room_code, room->app_id, ab, client->session_id, client->name,
+		(room->room_flags & UZRL_FLAG_PUBLIC_ROOM) ? 1U : 0U, room->game_title);
+}
+
+static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_room_req_t req;
+	uzrl_room_t *room;
+	uzrl_client_t *client;
+	uzrl_room_resp_t resp;
+	char ab[128];
+	uint32_t app;
+
+	if (parse_room_req(payload, payload_len, &req, NULL, NULL) != 0) {
+		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "bad join payload");
+		return;
+	}
+	if (!req.room_code[0]) {
+		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "missing room code");
+		return;
+	}
+	room = find_room_by_code(srv, req.room_code);
+	if (!room) {
+		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_ROOM_NOT_FOUND, "room not found");
+		return;
+	}
+	if (room->guest_session_id) {
+		send_error(srv, src, src_len, hdr_session_id, room->room_id, UZRL_ERR_ROOM_FULL, "room full");
+		return;
+	}
+	client = hdr_session_id ? find_client_by_session(srv, hdr_session_id) : NULL;
+	if (!client) client = find_client_by_addr(srv, src, src_len);
+	if (!client) client = alloc_client(srv, src, src_len);
+	if (!client) {
+		send_error(srv, src, src_len, 0, room->room_id, UZRL_ERR_INTERNAL, "server full");
+		return;
+	}
+	update_client_endpoint(client, src, src_len);
+	client->want_direct = req.want_direct ? 1 : 0;
+	client->want_relay = req.want_relay ? 1 : 0;
+	client->app_id = ntohl(req.app_id_be);
+	strncpy(client->name, req.name, sizeof(client->name) - 1);
+	client->name[sizeof(client->name) - 1] = '\0';
+	sanitize_name(client->name);
+	if (client->room_id && client->room_id != room->room_id) detach_client_from_room(srv, client, "join other room");
+	app = ntohl(req.app_id_be);
+	if (room->app_id && app && room->app_id != app) {
+		send_error(srv, src, src_len, client->session_id, room->room_id, UZRL_ERR_APP_MISMATCH, "app mismatch");
+		return;
+	}
+	room->guest_session_id = client->session_id;
+	room->direct_ok_mask = 0;
+	client->room_id = room->room_id;
+	client->seat_index = UZRL_ROOM_GUEST_SEAT;
+	fill_room_response(&resp, room, client, room_member_count(room));
+	send_packet_to_client(srv, client, UZRLT_ROOM_JOINED,
+		(client->want_direct ? UZRL_FLAG_ALLOW_DIRECT : 0) |
+		(client->want_relay ? UZRL_FLAG_ALLOW_RELAY : 0),
+		room->room_id, &resp, sizeof(resp));
+	{
+		uzrl_client_t *host = find_client_by_session(srv, room->host_session_id);
+		if (host) {
+			fill_room_response(&resp, room, host, room_member_count(room));
+			send_packet_to_client(srv, host, UZRLT_ROOM_JOINED,
+				(host->want_direct ? UZRL_FLAG_ALLOW_DIRECT : 0) |
+				(host->want_relay ? UZRL_FLAG_ALLOW_RELAY : 0) |
+				UZRL_FLAG_ROOM_OWNER,
+				room->room_id, &resp, sizeof(resp));
+		}
+	}
+	notify_room_pair(srv, room);
+	addr_to_string(src, src_len, ab, sizeof(ab));
+	srv_log(srv, "Joined room %s guest=%s session=%08X name=%s", room->room_code, ab, client->session_id, client->name);
+}
+
+static void handle_heartbeat(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_client_t *client = hdr_session_id ? find_client_by_session(srv, hdr_session_id) : NULL;
+	uint32_t echo = 0;
+	uzrl_heartbeat_ack_t ack;
+
+	if (!client) client = find_client_by_addr(srv, src, src_len);
+	if (!client) {
+		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_NO_ROOM, "unknown session");
+		return;
+	}
+	update_client_endpoint(client, src, src_len);
+	if (payload_len >= 4) memcpy(&echo, payload, 4);
+	ack.echo_tag_be = echo;
+	ack.server_time_ms_be = htonl((uint32_t)(now_ms() & 0xffffffffUL));
+	send_packet_to_client(srv, client, UZRLT_HEARTBEAT_ACK, 0, client->room_id, &ack, sizeof(ack));
+}
+
+static void handle_punch_ok(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len, uint32_t hdr_session_id)
+{
+	uzrl_client_t *client = find_client_by_session(srv, hdr_session_id);
+	uzrl_room_t *room;
+
+	if (!client) client = find_client_by_addr(srv, src, src_len);
+	if (!client || !client->room_id) return;
+	update_client_endpoint(client, src, src_len);
+	room = find_room_by_id(srv, client->room_id);
+	if (!room) return;
+	if (client->seat_index == UZRL_ROOM_HOST_SEAT) room->direct_ok_mask |= 0x01;
+	else if (client->seat_index == UZRL_ROOM_GUEST_SEAT) room->direct_ok_mask |= 0x02;
+	send_punch_status_to(srv, client, room);
+	if (room->host_session_id) {
+		uzrl_client_t *host = find_client_by_session(srv, room->host_session_id);
+		if (host && host != client) send_punch_status_to(srv, host, room);
+	}
+	if (room->guest_session_id) {
+		uzrl_client_t *guest = find_client_by_session(srv, room->guest_session_id);
+		if (guest && guest != client) send_punch_status_to(srv, guest, room);
+	}
+}
+
+static void handle_leave(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len, uint32_t hdr_session_id)
+{
+	uzrl_client_t *client = find_client_by_session(srv, hdr_session_id);
+	if (!client) client = find_client_by_addr(srv, src, src_len);
+	if (client) {
+		client->last_seen_ms = now_ms();
+		destroy_client(srv, client, "client leave");
+	}
+}
+
+static void handle_relay_data(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, uint32_t hdr_room_id, uint8_t flags, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_client_t *client = find_client_by_session(srv, hdr_session_id);
+	uzrl_room_t *room;
+	uzrl_client_t *peer = NULL;
+
+	(void)hdr_room_id;
+	if (!client) client = find_client_by_addr(srv, src, src_len);
+	if (!client) {
+		send_error(srv, src, src_len, hdr_session_id, hdr_room_id, UZRL_ERR_NO_ROOM, "unknown session");
+		return;
+	}
+	update_client_endpoint(client, src, src_len);
+	if (payload_len > UZRL_MAX_RELAY_PAYLOAD) {
+		send_error(srv, src, src_len, client->session_id, client->room_id, UZRL_ERR_BAD_PACKET, "relay payload too large");
+		return;
+	}
+	room = find_room_by_id(srv, client->room_id);
+	if (!room) {
+		send_error(srv, src, src_len, client->session_id, 0, UZRL_ERR_NO_ROOM, "no room");
+		return;
+	}
+	if (client->session_id == room->host_session_id && room->guest_session_id) peer = find_client_by_session(srv, room->guest_session_id);
+	else if (client->session_id == room->guest_session_id && room->host_session_id) peer = find_client_by_session(srv, room->host_session_id);
+	if (!peer) {
+		send_error(srv, src, src_len, client->session_id, room->room_id, UZRL_ERR_NO_PEER, "no peer");
+		return;
+	}
+	send_packet_to_client(srv, peer, UZRLT_RELAY_FROM_PEER, flags, room->room_id, payload, (uint16_t)payload_len);
+}
+
+static void handle_list_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_room_list_req_t req;
+	uzrl_room_list_resp_t resp;
+	uint32_t app_id = 0U;
+
+	memset(&resp, 0, sizeof(resp));
+	if (payload_len >= sizeof(req)) {
+		memcpy(&req, payload, sizeof(req));
+		app_id = ntohl(req.app_id_be);
+	}
+	for (int i = 0; i < UZRL_MAX_ROOMS && resp.count < UZRL_ROOM_LIST_MAX; ++i) {
+		uzrl_room_t *room = &srv->rooms[i];
+		uzrl_room_list_entry_t *ent;
+		if (!room->used) continue;
+		if ((room->room_flags & UZRL_FLAG_PUBLIC_ROOM) == 0U) continue;
+		if (room->host_session_id == 0U) continue;
+		if (room->guest_session_id != 0U) continue;
+		if ((app_id != 0U) && (room->app_id != 0U) && (room->app_id != app_id)) continue;
+		ent = &resp.entries[resp.count++];
+		memcpy(ent->room_code, room->room_code, sizeof(ent->room_code));
+		strncpy(ent->host_name, room->host_name[0] ? room->host_name : "HOST", sizeof(ent->host_name) - 1);
+		ent->host_name[sizeof(ent->host_name) - 1] = '\0';
+		strncpy(ent->game_title, room->game_title[0] ? room->game_title : "UNKNOWN GAME", sizeof(ent->game_title) - 1);
+		ent->game_title[sizeof(ent->game_title) - 1] = '\0';
+		ent->member_count = (uint8_t)room_member_count(room);
+		ent->flags = room->room_flags;
+	}
+	send_packet_raw(srv, src, src_len, UZRLT_ROOM_LIST, 0U, hdr_session_id, 0U, 0U, &resp, sizeof(resp));
+}
+
+static void handle_packet(uzrl_server_t *srv, const uint8_t *packet, size_t packet_len,
+	const struct sockaddr_storage *src, socklen_t src_len)
+{
+	uzrl_header_t hdr;
+	uint16_t plen;
+	uint32_t sid;
+	uint32_t rid;
+	const uint8_t *payload;
+	char ab[128];
+
+	if (packet_len < sizeof(uzrl_header_t)) return;
+	memcpy(&hdr, packet, sizeof(hdr));
+	if (ntohl(hdr.magic_be) != UZRL_MAGIC_U32 || hdr.version != UZRL_VERSION || hdr.header_len != sizeof(hdr)) return;
+	plen = ntohs(hdr.payload_len_be);
+	if ((size_t)hdr.header_len + plen > packet_len) {
+		send_error(srv, src, src_len, ntohl(hdr.session_id_be), ntohl(hdr.room_id_be), UZRL_ERR_BAD_PACKET, "truncated packet");
+		return;
+	}
+	sid = ntohl(hdr.session_id_be);
+	rid = ntohl(hdr.room_id_be);
+	payload = packet + hdr.header_len;
+	if (srv->verbose) {
+		addr_to_string(src, src_len, ab, sizeof(ab));
+		srv_log(srv, "RX type=%u from=%s sid=%08X rid=%08X payload=%u", hdr.type, ab, sid, rid, plen);
+	}
+	switch (hdr.type) {
+		case UZRLT_CREATE_REQ: handle_create_req(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_JOIN_REQ: handle_join_req(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_HEARTBEAT: handle_heartbeat(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_LEAVE: handle_leave(srv, src, src_len, sid); break;
+		case UZRLT_PUNCH_OK: handle_punch_ok(srv, src, src_len, sid); break;
+		case UZRLT_LIST_REQ: handle_list_req(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_RELAY_DATA: handle_relay_data(srv, src, src_len, sid, rid, hdr.flags, payload, plen); break;
+		default: send_error(srv, src, src_len, sid, rid, UZRL_ERR_UNSUPPORTED, "unsupported packet type"); break;
+	}
+}
+
+static void tick_timeouts(uzrl_server_t *srv)
+{
+	uint64_t now = now_ms();
+	if (now >= srv->last_status_ms + UZRL_STATUS_INTERVAL_MS) {
+		int clients = 0;
+		int rooms = 0;
+		for (int i = 0; i < UZRL_MAX_CLIENTS; ++i) if (srv->clients[i].used) ++clients;
+		for (int i = 0; i < UZRL_MAX_ROOMS; ++i) if (srv->rooms[i].used) ++rooms;
+		srv_log(srv, "Status: clients=%d rooms=%d uptime=%llums", clients, rooms,
+			(unsigned long long)(now - srv->started_ms));
+		srv->last_status_ms = now;
+	}
+	for (int i = 0; i < UZRL_MAX_CLIENTS; ++i) {
+		if (srv->clients[i].used && now > srv->clients[i].last_seen_ms + UZRL_CLIENT_TIMEOUT_MS) {
+			char ab[128];
+			addr_to_string(&srv->clients[i].addr, srv->clients[i].addr_len, ab, sizeof(ab));
+			srv_log(srv, "Client timed out %s session=%08X", ab, srv->clients[i].session_id);
+			destroy_client(srv, &srv->clients[i], "timeout");
+		}
+	}
+}
+
+static int ensure_state_dir(const char *path)
+{
+	struct stat st;
+	if (!path[0]) return 0;
+	if (stat(path, &st) == 0) return S_ISDIR(st.st_mode) ? 0 : -1;
+	if (mkdir(path, 0755) != 0 && errno != EEXIST) return -1;
+	return 0;
+}
+
+static void usage(const char *argv0)
+{
+	fprintf(stderr, "Usage: %s [--bind ADDR] [--port PORT] [--state-dir DIR] [--verbose]\n", argv0);
+}
+
+static int parse_args(uzrl_server_t *srv, int argc, char **argv)
+{
+	strncpy(srv->bind_host, UZRL_DEFAULT_BIND, sizeof(srv->bind_host) - 1);
+	strncpy(srv->bind_port_str, "43810", sizeof(srv->bind_port_str) - 1);
+	strncpy(srv->state_dir, "/var/lib/uzenet-relay", sizeof(srv->state_dir) - 1);
+	srv->verbose = 0;
+	for (int i = 1; i < argc; ++i) {
+		if (!strcmp(argv[i], "--bind") && i + 1 < argc) strncpy(srv->bind_host, argv[++i], sizeof(srv->bind_host) - 1);
+		else if (!strcmp(argv[i], "--port") && i + 1 < argc) strncpy(srv->bind_port_str, argv[++i], sizeof(srv->bind_port_str) - 1);
+		else if (!strcmp(argv[i], "--state-dir") && i + 1 < argc) strncpy(srv->state_dir, argv[++i], sizeof(srv->state_dir) - 1);
+		else if (!strcmp(argv[i], "--verbose")) srv->verbose = 1;
+		else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { usage(argv[0]); return 1; }
+		else { usage(argv[0]); return -1; }
+	}
+	srv->bind_host[sizeof(srv->bind_host) - 1] = '\0';
+	srv->bind_port_str[sizeof(srv->bind_port_str) - 1] = '\0';
+	srv->state_dir[sizeof(srv->state_dir) - 1] = '\0';
+	return 0;
+}
+
+static int open_server_socket(uzrl_server_t *srv)
+{
+	struct addrinfo hints;
+	struct addrinfo *res = NULL;
+	struct addrinfo *ai;
+	int rc;
+	int fd = -1;
+
+	memset(&hints, 0, sizeof(hints));
+	hints.ai_family = AF_UNSPEC;
+	hints.ai_socktype = SOCK_DGRAM;
+	hints.ai_flags = AI_PASSIVE | AI_NUMERICSERV;
+	rc = getaddrinfo(srv->bind_host, srv->bind_port_str, &hints, &res);
+	if (rc != 0) {
+		fprintf(stderr, "getaddrinfo(%s,%s): %s\n", srv->bind_host, srv->bind_port_str, gai_strerror(rc));
+		return -1;
+	}
+	for (ai = res; ai; ai = ai->ai_next) {
+		int on = 1;
+		fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
+		if (fd < 0) continue;
+		setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
+		if (ai->ai_family == AF_INET6) {
+			int off = 0;
+			setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &off, sizeof(off));
+		}
+		if (bind(fd, ai->ai_addr, ai->ai_addrlen) == 0) {
+			srv->sock_family = ai->ai_family;
+			break;
+		}
+		close(fd);
+		fd = -1;
+	}
+	freeaddrinfo(res);
+	if (fd < 0) {
+		perror("bind");
+		return -1;
+	}
+	srv->sockfd = fd;
+	return 0;
+}
+
+int main(int argc, char **argv)
+{
+	uzrl_server_t srv;
+	int rc;
+
+	memset(&srv, 0, sizeof(srv));
+	rc = parse_args(&srv, argc, argv);
+	if (rc != 0) return rc > 0 ? 0 : 1;
+	if (ensure_state_dir(srv.state_dir) != 0) {
+		perror("ensure_state_dir");
+		return 1;
+	}
+	signal(SIGINT, on_signal);
+	signal(SIGTERM, on_signal);
+	signal(SIGPIPE, SIG_IGN);
+	if (open_server_socket(&srv) != 0) return 1;
+	srv.started_ms = now_ms();
+	srv.last_status_ms = srv.started_ms;
+	srv_log(&srv, "uzenet-relay listening on %s:%s family=%s state_dir=%s",
+		srv.bind_host, srv.bind_port_str,
+		srv.sock_family == AF_INET6 ? "AF_INET6" : (srv.sock_family == AF_INET ? "AF_INET" : "UNKNOWN"),
+		srv.state_dir);
+	while (g_running) {
+		fd_set rfds;
+		struct timeval tv;
+		FD_ZERO(&rfds);
+		FD_SET(srv.sockfd, &rfds);
+		tv.tv_sec = 0;
+		tv.tv_usec = 200000;
+		int sel = select(srv.sockfd + 1, &rfds, NULL, NULL, &tv);
+		if (sel < 0) {
+			if (errno == EINTR) {
+				tick_timeouts(&srv);
+				continue;
+			}
+			perror("select");
+			break;
+		}
+		if (sel > 0 && FD_ISSET(srv.sockfd, &rfds)) {
+			uint8_t packet[UZRL_MAX_PACKET_SIZE];
+			struct sockaddr_storage src;
+			socklen_t slen = sizeof(src);
+			ssize_t got = recvfrom(srv.sockfd, packet, sizeof(packet), 0, (struct sockaddr *)&src, &slen);
+			if (got > 0) handle_packet(&srv, packet, (size_t)got, &src, slen);
+		}
+		tick_timeouts(&srv);
+	}
+	srv_log(&srv, "uzenet-relay shutting down");
+	close(srv.sockfd);
+	return 0;
+}

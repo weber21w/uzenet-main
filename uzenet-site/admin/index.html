@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>UzeNet administration</title>
+	<link rel="stylesheet" href="/app.css?v=20261020-accounts" />
+</head>
+<body>
+	<header class="topbar">
+		<a class="wordmark" href="/">Uze<span>Net</span></a>
+		<nav class="nav">
+			<a href="/">Home</a>
+			<a href="/account.html">Account</a>
+			
+			<a href="/admin/directory.html">Server directory</a>
+            <a href="/admin/support.html">Remote Help</a>
+			<button class="linkButton hidden" id="logoutButton" type="button">Sign out</button>
+		<a href="/admin/messages.html" data-admin-inbox>Messages</a></nav>
+	</header>
+	<main class="narrow wide adminPage">
+		<section class="card pageCard" id="loadingCard">
+			<p class="small">Loading administration…</p>
+		</section>
+		<section class="card pageCard hidden" id="deniedCard">
+			<h1>Administrator access required</h1>
+			<p class="small">This page is available to UzeNet administrators and founders.</p>
+			<a class="btn" href="/account.html">Back to account</a>
+		</section>
+		<section class="card pageCard hidden" id="adminView">
+			<div class="eyebrow">UzeNet administration</div>
+			<div class="adminOpsHeading">
+				<div>
+					<h1>Operations dashboard</h1>
+					<p class="small">Live snapshots from UzeNet Room and Radio. This view refreshes every five seconds while the page is visible.</p>
+				</div>
+				<button class="btn" id="refreshOps" type="button">Refresh</button>
+			</div>
+			<div class="notice" id="opsMsg" role="status"></div>
+			<div class="opsGrid">
+				<section class="opsPanel" id="roomOps">
+					<div class="opsPanelTitle"><div><div class="eyebrow">Core service</div><h2>UzeNet Room</h2></div><span class="opsState" id="roomState">Loading</span></div>
+					<div class="metricGrid" id="roomMetrics"></div>
+					<h3>Connected clients</h3>
+					<div class="opsTableWrap"><table class="opsTable"><thead><tr><th>User</th><th>ROM</th><th>Build</th><th>Auth</th><th>Transport</th><th>RSVP</th><th>IP</th><th>Idle</th></tr></thead><tbody id="roomClients"></tbody></table></div>
+					<h3>Matches / RSVPs</h3>
+					<div class="opsTableWrap"><table class="opsTable"><thead><tr><th>ID</th><th>ROM</th><th>State</th><th>Players</th><th>Frame</th></tr></thead><tbody id="roomMatches"></tbody></table></div>
+					<h3>Tunnel activity</h3>
+					<div class="opsTableWrap"><table class="opsTable compactOpsTable"><thead><tr><th>Tunnel</th><th>Client → service</th><th>Service → client</th><th>Denied</th></tr></thead><tbody id="roomTunnels"></tbody></table></div>
+				</section>
+				<section class="opsPanel" id="radioOps">
+					<div class="opsPanelTitle"><div><div class="eyebrow">Media service</div><h2>UzeNet Radio</h2></div><span class="opsState" id="radioState">Loading</span></div>
+					<div class="metricGrid" id="radioMetrics"></div>
+					<h3>Radio sessions</h3>
+					<div class="opsTableWrap"><table class="opsTable"><thead><tr><th>User</th><th>Station</th><th>Build</th><th>Quality</th><th>Buffer</th><th>Audio</th><th>State</th><th>Action</th></tr></thead><tbody id="radioSessions"></tbody></table></div>
+				</section>
+			</div>
+
+			<section class="opsPanel lifecyclePanel" id="enrollmentLifecycle">
+				<div class="opsPanelTitle">
+					<div><div class="eyebrow">Credential lifecycle</div><h2>Enrollment PKI</h2></div>
+					<span class="opsState" id="lifecycleState">Loading</span>
+				</div>
+				<div class="metricGrid" id="lifecycleMetrics"></div>
+				<div class="notice" id="lifecycleWarnings" role="status"></div>
+				<div class="hint" id="lifecycleDetail"></div>
+			</section>
+
+			<div class="divider adminSectionDivider"></div>
+			<div class="eyebrow">Console enrollment</div>
+			<div class="adminHeading">
+				<div>
+					<h1>Forum invitations</h1>
+					<p class="small">Create a one-use UNTool (Uzenet Tool) code after approving a user on the forum. The clear code is returned once and is never stored by the server.</p>
+				</div>
+				<label class="adminTerminalToggle"><input id="showTerminalInvites" type="checkbox" /> Show completed / expired</label>
+			</div>
+			<form id="inviteCreateForm" class="adminInviteForm">
+				<div><label class="lbl" for="inviteName">UzeNet name</label><input class="in" id="inviteName" minlength="3" maxlength="13" pattern="[A-Za-z0-9_-]{3,13}" required placeholder="ForumUser" /></div>
+				<div><label class="lbl" for="inviteDays">Expires in</label><select class="in" id="inviteDays"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></div>
+				<div class="adminInviteNote"><label class="lbl" for="inviteNote">Private admin note</label><input class="in" id="inviteNote" maxlength="160" placeholder="Forum username / request thread" /></div>
+				<div class="adminInviteSubmit"><button class="btn primary" type="submit">Create invitation</button></div>
+			</form>
+			<div class="notice" id="inviteMsg" role="status"></div>
+			<div class="inviteSecret hidden" id="inviteSecretBox">
+				<div><div class="eyebrow">Send this code privately</div><code id="inviteSecretCode"></code><div class="hint">Shown only in this response. Closing or refreshing this page will not reveal it again.</div></div>
+				<button class="btn" id="copyInviteCode" type="button">Copy code</button>
+			</div>
+			<div class="adminInviteList" id="inviteList"></div>
+
+			<div class="divider adminSectionDivider"></div>
+			<div class="adminHeading">
+				<div>
+					<h1>User privileges</h1>
+					<p class="small">
+						Changes take effect immediately. Granting Administration makes a user an admin.
+						Founder accounts always have every privilege and cannot be modified here.
+					</p>
+				</div>
+				<div class="adminFilters">
+					<input class="in adminSearch" id="userSearch" type="search" placeholder="Find user" autocomplete="off" />
+					<select class="in" id="roleFilter" aria-label="Role filter">
+						<option value="">All roles</option>
+						<option value="founder">Founders</option>
+						<option value="admin">Admins</option>
+						<option value="user">Users</option>
+					</select>
+					<select class="in" id="statusFilter" aria-label="Account status filter">
+						<option value="">All statuses</option>
+						<option value="active">Active</option>
+						<option value="suspended">Suspended</option>
+						<option value="pending">Pending</option>
+					</select>
+				</div>
+			</div>
+			<div class="notice" id="adminMsg" role="status"></div>
+			<div class="adminUserList" id="userList"></div>
+
+			<div class="divider adminSectionDivider"></div>
+			<div class="eyebrow">Competitive ratings</div>
+			<h2>Per-game Elo</h2>
+			<p class="small">Defaults are 1200 starting Elo and K=32. Changing the starting value affects only players who have not yet established a rating for that ROM; K applies to future matches.</p>
+			<form id="eloConfigForm" class="adminInviteForm">
+				<div><label class="lbl" for="eloRomId">Room ROM ID</label><input class="in codeInput" id="eloRomId" minlength="8" maxlength="8" placeholder="GAME0001" required /></div>
+				<div><label class="lbl" for="eloInitial">Starting Elo</label><input class="in" id="eloInitial" type="number" min="100" max="10000" value="1200" required /></div>
+				<div><label class="lbl" for="eloK">K factor</label><input class="in" id="eloK" type="number" min="1" max="128" value="32" required /></div>
+				<div><label class="lbl" for="eloEnabled">Rated</label><select class="in" id="eloEnabled"><option value="1" selected>Enabled</option><option value="0">Disabled</option></select></div>
+				<div class="adminInviteSubmit"><button class="btn primary" type="submit">Save Elo settings</button></div>
+			</form>
+			<div class="notice" id="eloMsg" role="status"></div>
+			<div class="adminInviteList" id="eloGameList"></div>
+
+			<div class="divider adminSectionDivider"></div>
+			<div class="eyebrow">Worldwide records</div>
+			<h2>High-score boards</h2>
+			<p class="small">Board 0 is the default zero-configuration board. Additional board IDs can represent difficulty/mode categories. Choose Higher for points or Lower for times/moves. Exact duplicate scores from the same user are automatically ignored.</p>
+			<form id="highscoreConfigForm" class="adminInviteForm">
+				<div><label class="lbl" for="scoreRomId">Room ROM ID</label><input class="in codeInput" id="scoreRomId" minlength="8" maxlength="8" placeholder="SOLITR01" required /></div>
+				<div><label class="lbl" for="scoreBoardId">Board ID</label><input class="in" id="scoreBoardId" type="number" min="0" max="255" value="0" required /></div>
+				<div><label class="lbl" for="scoreBoardName">Board name</label><input class="in" id="scoreBoardName" maxlength="32" value="High Scores" required /></div>
+				<div><label class="lbl" for="scoreSort">Ranking</label><select class="in" id="scoreSort"><option value="high" selected>Higher is better</option><option value="low">Lower is better</option></select></div>
+				<div><label class="lbl" for="scoreUnit">Unit (optional)</label><input class="in" id="scoreUnit" maxlength="16" placeholder="points, ms, frames" /></div>
+				<div><label class="lbl" for="scoreEnabled">Board</label><select class="in" id="scoreEnabled"><option value="1" selected>Enabled</option><option value="0">Disabled</option></select></div>
+				<div class="adminInviteSubmit"><button class="btn primary" type="submit">Save high-score board</button></div>
+			</form>
+			<div class="notice" id="highscoreMsg" role="status"></div>
+			<div class="adminInviteList" id="highscoreBoardList"></div>
+
+			<div class="divider adminSectionDivider"></div>
+			<div class="eyebrow">Official releases</div>
+			<h2>Latest ROM set</h2>
+			<p class="small">
+				Each entry maps one exact 8-byte Room ROM ID to the current official file.
+				Replacing a file creates an immutable release-history entry. You can unpublish a title without deleting it, inspect/download older releases, or explicitly select a historical release. Build numbers normally increase for new uploads.
+			</p>
+            <form id="downloadPolicyForm">
+                <label><input type="checkbox" id="browserGuests" /> Enable Play as guest in the browser</label>
+                <label><input type="checkbox" id="browserGuestsRegistered" /> Allow guests to play registered players (including real Uzebox users)</label>
+                <label>New guest connections per IP per hour <input type="number" id="browserGuestHourlyLimit" min="1" max="1000" step="1" value="30" required /></label>
+                <p>Shared by everyone behind the same router. Resets on the hour; closing a tab does not refund a connection.</p>
+                <p>Both guest options default off. Without mixed play, guests match only other guests. Guest matches are unrated. Changes disconnect existing guest sessions.</p>
+                <label><input type="checkbox" id="publicRomDownloads" /> Allow published ROM downloads without signing in</label>
+                <p class="hint">Applies to the browser game library, public ROM catalog, individual downloads and latest-ROM ZIP. Unpublished releases remain private. Published .uze and .hex files up to 64 MiB appear in the browser library.</p>
+                <button class="btn" type="submit">Save access settings</button>
+                <div class="notice" id="downloadPolicyMsg" role="status"></div>
+            </form>
+			<form id="romCreateForm" class="adminRomForm">
+				<div>
+					<label class="lbl" for="romId">Room ROM ID</label>
+					<input class="in codeInput" id="romId" minlength="8" maxlength="8" placeholder="UZRADIO1" required />
+				</div>
+				<div>
+					<label class="lbl" for="romTitle">Title</label>
+					<input class="in" id="romTitle" maxlength="80" placeholder="UzeNet Radio" required />
+				</div>
+				<div>
+					<label class="lbl" for="romBuild">Build</label>
+					<input class="in" id="romBuild" type="number" min="1" max="4294967295" value="1" required />
+				</div>
+				<div>
+					<label class="lbl" for="romVersion">Version</label>
+					<input class="in" id="romVersion" maxlength="32" placeholder="v5" />
+				</div>
+				<div class="adminRomFileField">
+					<label class="lbl" for="romFile">ROM file</label>
+					<input class="in" id="romFile" type="file" accept=".uze,.hex,.bin" required />
+				</div>
+				<div class="adminRomDescriptionField">
+					<label class="lbl" for="romDescription">Description</label>
+					<input class="in" id="romDescription" maxlength="240" placeholder="Official current release" />
+				</div>
+				<div class="adminRomDescriptionField">
+					<label class="lbl" for="romReleaseNotes">Release notes</label>
+					<textarea class="in" id="romReleaseNotes" maxlength="1000" rows="3" placeholder="What changed in this build"></textarea>
+				</div>
+				<div class="adminRomSubmit">
+					<button class="btn primary" type="submit">Add official ROM</button>
+				</div>
+			</form>
+			<div class="notice" id="romMsg" role="status"></div>
+			<div class="adminRomList" id="romList"></div>
+		</section>
+	</main>
+	<script src="/admin/admin.js?v=20261022-guest-limit"></script>
+<script src="/admin/inbox-badge.js"></script>	<script src="/presence.js?v=20261025-1"></script>
+</body>
+</html>

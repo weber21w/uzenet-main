@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Remote Help</title>
+<link rel="stylesheet" href="/app.css"></head><body>
+<header class="topbar"><a class="wordmark" href="/">UzeNet</a><nav class="nav">
+<a href="/admin/">Administration</a><a href="/admin/support.html">Remote Help</a></nav></header>
+<main class="narrow wide"><section class="card pageCard"><h1>Remote Help</h1>
+<p>Read-only startup diagnostics and live TLS timing. One administrator may claim a session.
+The user can disconnect at any time. Sessions expire after ten minutes; an offline device is marked disconnected after twenty seconds.
+An enabled session can resume after a powered reset; its original deadline stays fixed.
+Records are retained for seven days. Passwords, command arguments and raw UART text are never collected.</p>
+<p id="status" role="status">Checking administrator access…</p>
+<button id="refresh" type="button" class="btn">Refresh</button><div id="sessions"></div>
+<section id="detail" hidden><h2 id="title"></h2><p id="state"></p>
+<button id="claim" class="btn" type="button">Claim session</button>
+<button id="close" class="btn" type="button">End session</button>
+<pre id="trace" style="overflow:auto;max-height:60vh;white-space:pre-wrap"></pre></section>
+</section></main><script src="/admin/support.js"></script></body></html>

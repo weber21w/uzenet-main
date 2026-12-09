@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "platform": "esp8266",
+  "module": "ESP-WROOM-02",
+  "version": "2.3.0.0",
+  "archive_name": "ESP-WROOM-02-AT-V2.3.0.0.zip",
+  "url": "https://dl.espressif.com/esp-at/firmwares/esp8266/ESP-WROOM-02-AT-V2.3.0.0.zip",
+  "factory_basename": "factory_WROOM-02.bin",
+  "dependency_name": "ESPAT23.DEP",
+  "factory_copy_name": "factory_WROOM-02.bin",
+  "dependency_magic": "UZFW2",
+  "dependency_header_bytes": 512,
+  "firmware_slot_bytes": 4194304,
+  "uze_program_region_bytes": 61952,
+  "uze_total_bytes": 8514048
+}

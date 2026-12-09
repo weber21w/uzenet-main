@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+[[ "$(id -u)" == "0" ]] || exec sudo "$0" "$@"
+set -a
+source /etc/uzenet/api.env
+set +a
+exec /usr/bin/python3 /opt/uzenet/uzenet-api/manage.py "$@"

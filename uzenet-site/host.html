@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Host a UzeNet server</title><link rel="stylesheet" href="/app.css"></head>
+<body><header class="topbar"><a class="wordmark" href="/">UzeNet</a>
+<nav class="nav"><a href="/servers.html">Servers</a><a href="/account.html">Account</a></nav></header>
+<main class="narrow"><section class="card pageCard"><h1>Host a UzeNet server</h1>
+<p><strong>Source publication pending:</strong> the public repository currently lacks the server source. The script below will stop before installation until that source is published.</p>
+<p>Use an Ubuntu server with your own hostname. Configure DNS and public TCP ports 80, 443, 34567, 34568 and UDP 34567 first. The default certificate setup also requires www.YOUR_DOMAIN; use <code>--no-www</code> if that name is unavailable.</p>
+<p><a href="/install-server.sh" download="install-server.sh">Download installer script</a> · <a href="https://github.com/weber21w/uzenet-main">Official source repository</a></p>
+<p>Inspect the downloaded script, then run it as your normal user. It uses Git to obtain the latest main branch and starts the core installer, which requests sudo access.</p>
+<pre>bash install-server.sh --domain YOUR_DOMAIN --cert-email YOUR_EMAIL</pre>
+<p>Run the same command to update a clean checkout. Local changes and divergent history stop the update. Installation restarts services, so schedule updates outside active games.</p>
+<p>Your server has its own accounts and configuration. Directory publication is opt-in. Installing does not copy this server's private settings or grant federation trust.</p>
+</section></main>	<script src="/presence.js?v=20261025-1"></script>
+</body></html>

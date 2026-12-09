@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>UzeNet scoreboards</title>
+	<link rel="stylesheet" href="/app.css?v=20261020-accounts" />
+</head>
+<body>
+<header class="topbar"><a class="wordmark" href="/">Uze<span>Net</span></a><nav class="nav"><a href="/">Home</a><a href="/account.html">Account</a></nav></header>
+<main class="narrow wide">
+	<section class="card pageCard">
+		<div class="eyebrow">Worldwide records</div><h1>High Scores</h1>
+		<p class="small">Each game may expose one or more boards. A user's exact same score is stored only once on a board; another user may tie that score. Boards can rank either higher values or lower values such as completion times.</p>
+		<div class="small" id="scoresUpdated">Loading…</div>
+		<div class="adminInviteList" id="highscoreBoards"></div>
+	</section>
+	<section class="card pageCard">
+		<div class="eyebrow">Competitive play</div><h1>Per-game Elo</h1>
+		<p class="small">Ratings are separate for every 8-byte UzeNet ROM identity. Wins, losses and draws adjust both players after a mutually confirmed rated match.</p>
+		<div class="adminInviteList" id="eloBoards"></div>
+	</section>
+</main>
+<script src="/scores.js?v=20260816-2"></script>
+	<script src="/presence.js?v=20261025-1"></script>
+</body></html>

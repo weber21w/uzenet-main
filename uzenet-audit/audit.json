@@ -1,0 +1,8 @@
+{
+  "storage_directory": "/var/log/uzenet/audit",
+  "retention_days": 60,
+  "queue_records": 8192,
+  "segment_bytes": 67108864,
+  "socket": "/run/uzenet-audit/events.sock",
+  "status": "/run/uzenet-audit/status.json"
+}

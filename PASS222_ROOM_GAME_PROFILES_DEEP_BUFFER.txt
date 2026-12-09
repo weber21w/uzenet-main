@@ -1,0 +1,26 @@
+UzeNet server pass 222 - Room game profiles and deep host buffering
+
+Architecture verified against the supplied production tree:
+- ESPSETUP owns Wi-Fi, certificates, saved TLS and reconnect on the ESP8266.
+- Room terminates the public TLS gameplay/control connection.
+- Room asks the private Identity service to map the TLS client public-key digest to UID + permissions.
+- The ROM probe gives Room the trusted eight-byte game identity.
+- Room owns RSVP selection, stable slots, matchmaking/readiness, compact TCP, UDP lockstep, and service tunnels.
+- Identity remains game-agnostic.
+- Optional sidecars remain appropriate for simulation/persistence/validation/spectators, not merely buffering.
+
+Changes:
+- Added a Room-side ROM profile table. Unknown ROMs keep generic behavior.
+- MEGABMBR selects ROOM_GAME_PROFILE_PAIR8.
+- MegaBomber host FIFO increased from 64 to 4096 8-bit samples per player (~68.3 seconds at 60 Hz).
+- Queue counters are 32-bit; queue depth is a per-profile policy.
+- Deterministic input is never silently dropped. Queue exhaustion aborts the RSVP instead of desynchronizing clients.
+- Added per-RSVP pairing serialization so concurrent client threads cannot reorder paired frames.
+- Added per-client send serialization so raw gameplay/control/tunnel writes cannot byte-interleave on one TLS connection.
+- Room status JSON now exposes game_profile, pair_depth, pair_q0, pair_q1 and pair_overflows per match, plus a global pair_fifo_overflows counter.
+- MegaBomber wire protocol remains unchanged from pass 221: 2 bytes/frame upstream and 3 bytes/frame downstream.
+- No AVR SRAM/SPI-RAM changes are required by this server pass.
+
+Validation:
+- uzenet-room builds cleanly with -O2 -Wall -Wextra -pthread.
+- Full canonical Room test suite passes: compact protocol, Radio keepalive/tunnels, EEPROM matchmaking, Elo contract/e2e, certificate login, MegaBomber profile.

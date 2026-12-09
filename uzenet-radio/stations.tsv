@@ -1,0 +1,8 @@
+# stable-id	genre	name	primary|fallback sources
+zzap	C64	ZZAP Radio - C64 SID	https://zzapradio.org.uk/Zzap%20Radio.m3u
+crash	ZX Spectrum	CRASH Radio - ZX Spectrum	https://crashradio.org.uk/CRASH%20Radio.m3u
+ericade	Tracker	ericade.radio - Tracked Music	https://radio.ericade.net/sc/stream/1/|http://legacy.ericade.net:8000/stream/1/
+slay	C64 Remix	SLAY Radio - C64 Remixes	https://www.slayradio.org/tune_in.php/128kbps/slayradio.128.m3u
+nectarine	Demoscene	Nectarine - Demoscene Radio	https://scenestream.io/necta64.mp3|https://scenestream.io/necta128.ogg
+radiosega	Game Music	RadioSEGA - Video Game Music	https://icecast.radiosega.net/rs-mpeg.mp3
+kohina	Game Music	Kohina - Oldschool Game Music	https://kohina.duckdns.org/playlist_https.m3u|https://kohina.brona.dk/icecast/stream.ogg

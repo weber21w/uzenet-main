@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect your Uzebox — UzeNet</title><link rel="stylesheet" href="/app.css"></head>
+<body><header class="topbar"><a class="wordmark" href="/">Uze<span>Net</span></a></header>
+<main class="narrow"><section class="card pageCard"><h1>Connect your Uzebox</h1>
+<p>Approve only a console you are setting up yourself. Check that the code below matches your TV.</p>
+<form id="login"><h2>Sign in</h2><label class="lbl" for="name">Account name</label><input class="in" id="name" autocomplete="username" required><label class="lbl" for="password">Password</label><input class="in" type="password" id="password" autocomplete="current-password" required><button class="btn" type="submit">Sign in</button>
+<p><a href="/register.html" target="_blank" rel="noopener">Create an account</a>, then return here. <button class="linkButton" id="refresh" type="button">Check sign-in</button></p></form>
+<p id="account"></p>
+<form id="approval"><label class="lbl" for="code">Code shown on your TV</label><input class="in" id="code" maxlength="9" autocomplete="off" required>
+<label><input id="confirm" type="checkbox" required> This code matches my TV, and I want to add this console to my account.</label>
+<p><button class="btn primary" id="approve" disabled type="submit">Approve console</button></p></form>
+<p id="message" role="status"></p></section></main><script src="/pair.js" defer></script>	<script src="/presence.js?v=20261025-1"></script>
+</body></html>
