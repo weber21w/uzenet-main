@@ -1,0 +1,8 @@
+# Local emulator state copied from the original development directory.
+default/esp.cfg
+default/config.cfg
+default/eeprom.bin
+default/dep/
+default/*.lss
+default/*.eep
+default/sd-root/
