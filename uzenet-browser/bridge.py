@@ -98,6 +98,9 @@ from connect_four_gateway import ConnectFourCommands
 from reversi_gateway import ReversiCommands
 from fujinet_gateway import FujinetCommands
 from unos_gateway import UnosCommands
+import uzespy_gateway as uzespy
+
+LOBBY_LIMIT = 32  # Web UzeSpy chat tabs; separate from the eight gameplay seats.
 
 
 class Bridge:
@@ -105,6 +108,7 @@ class Bridge:
         self.app, self.lib, self.origin = app, lib, origin
         self.room_host, self.room_port, self.ca = room_host, room_port, ca
         self.active = set()
+        self.lobby = set()
         self.guests = Guests(app.store)
         self.chat = BrowserChat(app.store, origin)
         self.pending = 0
@@ -112,8 +116,12 @@ class Bridge:
             db.execute("CREATE TABLE IF NOT EXISTS browser_devices (device_id INTEGER PRIMARY KEY REFERENCES device_codes(id) ON DELETE CASCADE)")
             db.execute("DELETE FROM device_codes WHERE id IN (SELECT device_id FROM browser_devices)")
 
-    def authenticate(self, cookie, csrf, radio=False, unos=False):
+    def authenticate(self, cookie, csrf, radio=False, unos=False, lobby=False):
         session, user = self.app._require_active_user({"HTTP_COOKIE": cookie, "HTTP_X_CSRF_TOKEN": csrf}, csrf=True)
+        if lobby:
+            if not {"room.use", "chat.use"}.issubset(set(user["permissions"])):
+                raise GuestError("This account does not have lobby chat permission.")
+            return session, user
         if not {"room.use", "ssh.use" if unos else "radio.use" if radio else "gameplay.use"}.issubset(set(user["permissions"])):
             raise ValueError("Gameplay permission required")
         return session, user
@@ -141,6 +149,7 @@ class Bridge:
         audit.emit('browser.connection_attempt')
         uid = device = endpoint = writer = udp = None
         guest = False
+        lobby = False
         reserved = False
         ws.chat_token = None
         try:
@@ -152,30 +161,37 @@ class Bridge:
             if getattr(ws, "native", False) and protocol != "packets-v1":
                 await ws.close(1008, "Native endpoint requires packets-v1"); return
             audit.bind(protocol=protocol)
-            if protocol not in ("uart-v4", "packets-v1", "radio-v1", "stud-v1", "farkle-v1", "holdem-v1", "connect-four-v1", "reversi-v1", "fujinet-v1", "unos-v1"):
+            if protocol not in ("uart-v4", "packets-v1", "radio-v1", "stud-v1", "farkle-v1", "holdem-v1", "connect-four-v1", "reversi-v1", "fujinet-v1", "unos-v1", "uzespy-v1"):
                 await ws.close(1008, "Unsupported browser protocol"); return
+            lobby = protocol == "uzespy-v1"
             if self.pending >= 8:
                 await ws.close(1013, "Server full"); return
             self.pending += 1; reserved = True
             guest = data.get("guest") is True
             if guest and protocol=="unos-v1":
                 await ws.close(1008,"UNOS requires a signed-in account with SSH permission");return
+            if guest and lobby:
+                await ws.close(1008,"Sign in to use the UzeSpy lobby");return
             audit.bind(guest=guest)
             if guest:
                 # Caddy appends the real peer to X-Forwarded-For. Only loopback can reach this service.
                 session, user = self.guests.create(peer)
                 uid = int(session["uid"])
             else:
-                session, user = self.authenticate(ws.request_headers.get("Cookie", ""), str(data.get("csrf", "")), protocol == "radio-v1", protocol == "unos-v1")
+                session, user = self.authenticate(ws.request_headers.get("Cookie", ""), str(data.get("csrf", "")), protocol == "radio-v1", protocol == "unos-v1", lobby)
             candidate = int(session["uid"])
             audit.bind(user_id=candidate,guest_name=user['display_name'] if guest else None)
             audit.emit('browser.authenticated')
-            if candidate in self.active or len(self.active) >= 8:
-                await ws.close(1013, "Browser session already open or server full"); return
-            if not self.app.store.check_rate("browser.connect", str(candidate), 10, 3600):
+            # The lobby page is tracked apart from gameplay so a player can keep
+            # chatting in one tab while playing in /try/ in another.
+            seats, limit = (self.lobby, LOBBY_LIMIT) if lobby else (self.active, 8)
+            if candidate in seats or len(seats) >= limit:
+                await ws.close(1013, "UzeSpy is already open in another tab" if lobby and candidate in seats
+                               else "Browser session already open or server full"); return
+            if not self.app.store.check_rate("browser.lobby" if lobby else "browser.connect", str(candidate), 30 if lobby else 10, 3600):
                 await ws.close(1008, "Try again later"); return
             uid = candidate
-            self.active.add(uid)
+            seats.add(uid)
             # Generation is slow; it must not stall other players' network ticks.
             blob = await asyncio.to_thread(generate_esp_certificate, valid_days=1, common_name="UzeNet Browser")
             meta = await asyncio.to_thread(esp_certificate_metadata, blob)
@@ -192,13 +208,16 @@ class Bridge:
                 hostname = urlsplit(self.origin).hostname
                 reader, writer = await asyncio.wait_for(asyncio.open_connection(self.room_host, self.room_port, ssl=ctx, server_hostname=hostname), 8)
                 audit.emit('browser.connected',destination=self.room_host,destination_port=self.room_port)
-                if not getattr(ws, "native", False):
+                if not getattr(ws, "native", False) and not lobby:
                     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                     udp.connect((self.room_host, self.room_port)); udp.setblocking(False)
                 if getattr(ws, "native", False):
                     await ws.record(7)
                 if protocol in ('uart-v4', 'packets-v1'):
                     ws.chat_token = self.chat.register(user, session)
+                if lobby:
+                    await self.run_uzespy(ws, reader, writer, session, user, uid, device)
+                    return
                 await ws.send(json.dumps({"status":"connected", "transport":"relay", "protocol":protocol, "reset":protocol == "packets-v1", "player":user["display_name"], "chat_token":ws.chat_token}))
                 if getattr(ws, "native", False):
                     from native_control import run_native
@@ -238,7 +257,7 @@ class Bridge:
                 if endpoint: endpoint.close()
                 if device:
                     with self.app.store.connect() as db: db.execute("DELETE FROM device_codes WHERE id=?", (device,))
-                if uid: self.active.discard(uid)
+                if uid: (self.lobby if lobby else self.active).discard(uid)
                 if guest and uid: self.guests.close(uid)
                 if reserved: self.pending -= 1
             finally:
@@ -247,6 +266,93 @@ class Bridge:
                            bytes_out=max(ws.bytes_out, getattr(ws, 'native_bytes_out', 0)),
                            duration_ms=int((time.monotonic()-started)*1000))
                 audit.CONTEXT.reset(audit_token)
+
+    async def run_uzespy(self, ws, reader, writer, session, user, uid, device):
+        """Web UzeSpy: the same Room lobby as hardware UzeSpy, spoken as JSON."""
+        writer.write(uzespy.IDENTITY)
+        await writer.drain()
+        stream, rooms, names = uzespy.LobbyStream(), uzespy.RoomList(), {}
+        ready = asyncio.Event()
+
+        def name_for(peer):
+            if peer not in names:
+                if len(names) >= 512: names.clear()
+                row = self.app.store.get_user(peer) if 0 < peer < 0xffff else None
+                names[peer] = row['display_name'] if row else f'Player {peer}'
+            return names[peer]
+
+        async def emit(event):
+            await asyncio.wait_for(ws.send(json.dumps(event)), 5)  # A stalled tab is closed.
+
+        async def downstream():
+            while True:
+                data = await (reader.read(4096) if ready.is_set() else asyncio.wait_for(reader.read(4096), 8))
+                if not data: return
+                for event in stream.feed(data):
+                    if event[0] == 'login':
+                        ready.set()
+                        await emit({"type": "connected", "protocol": "uzespy-v1", "player": user["display_name"], "uid": uid})
+                        continue
+                    _, tid, payload = event
+                    if tid == uzespy.TUNNEL_CHAT:
+                        if uzespy.permission_denied(payload):
+                            await emit({"type": "error", "text": "This account cannot send lobby chat."})
+                        else:
+                            line = uzespy.decode_chat(payload, name_for)
+                            if line: await emit(line)
+                    elif tid == uzespy.TUNNEL_MATCHMAKING:
+                        if uzespy.permission_denied(payload):
+                            await emit({"type": "rooms_error", "status": "denied"})
+                        else:
+                            listing = rooms.feed(payload)
+                            if listing: await emit(listing)
+
+        async def upstream():
+            await ready.wait()
+            sent, listed = [], 0.0
+            async for message in ws:
+                if not isinstance(message, str) or len(message) > 1024:
+                    raise ValueError('Invalid UzeSpy request')
+                request = json.loads(message)
+                now = time.monotonic()
+                try:
+                    if isinstance(request, dict) and request.get('op') == 'chat':
+                        sent = [t for t in sent if now - t < 10]
+                        if len(sent) >= 5: raise ValueError('Please wait a few seconds before sending more.')
+                        sent.append(now)
+                    elif isinstance(request, dict) and request.get('op') == 'rooms':
+                        if now - listed < 1: continue
+                        listed = now
+                    writer.write(uzespy.encode_request(request))
+                    await writer.drain()
+                except ValueError as exc:
+                    await emit({"type": "error", "text": str(exc)})
+
+        async def authorization():
+            while True:
+                await asyncio.sleep(10)
+                current = self.app.store.get_user(uid)
+                with self.app.store.connect() as db:
+                    valid = db.execute('SELECT 1 FROM device_codes WHERE id=? AND revoked_at IS NULL', (device,)).fetchone()
+                if (not valid or not current or current['status'] != 'active' or time.time() >= session['exp']
+                        or not {'room.use', 'chat.use'}.issubset(current['permissions'])):
+                    await ws.close(1008, "Sign-in expired or chat access removed. Sign in again.")
+                    return
+
+        async def keepalive():
+            await ready.wait()
+            while True:
+                await asyncio.sleep(uzespy.KEEPALIVE_SECONDS)
+                writer.write(uzespy.LINK_PING)
+                await writer.drain()
+
+        tasks = [asyncio.create_task(fn()) for fn in (upstream, downstream, authorization, keepalive)]
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done: task.result()
+        finally:
+            for task in tasks: task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     async def run_radio(self, ws, reader, writer, session, uid, device, stud=False, farkle=False, holdem=False, connect_four=False, reversi=False, fujinet=False, unos=False):
         commands = UnosCommands() if unos else FujinetCommands() if fujinet else ReversiCommands() if reversi else ConnectFourCommands() if connect_four else HoldemCommands() if holdem else FarkleCommands() if farkle else StudCommands() if stud else RadioCommands()

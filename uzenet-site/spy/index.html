@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>UzeSpy - UzeNet</title>
+ <link rel="stylesheet" href="/app.css?v=20261025-presence">
+ <link rel="stylesheet" href="/spy/spy.css?v=20261209-1">
+</head>
+<body>
+ <header class="topbar">
+  <a class="wordmark" href="/">Uze<span>Net</span></a>
+  <nav class="nav" aria-label="Main navigation"><a href="/">Home</a><a href="/try/">Try UzeNet</a><a href="/spy/" aria-current="page">UzeSpy</a><a href="/roms.html">Downloads</a><a href="/account.html">Account</a></nav>
+ </header>
+ <main class="wrap spy">
+  <div class="spyHead">
+   <div>
+    <div class="eyebrow">UzeSpy</div>
+    <h1>Lobby</h1>
+    <p class="small">The same chat and game rooms as UzeSpy on a Uzebox. Everyone online sees the lobby, whether they are on hardware, an emulator or this page.</p>
+   </div>
+   <div class="spyStatus"><span id="status" class="pill" role="status">Connecting…</span><button id="reconnect" class="btn hidden" type="button">Reconnect</button></div>
+  </div>
+
+  <section id="signedOut" class="card pageCard hidden">
+   <h2>Sign in to join the lobby</h2>
+   <p>UzeSpy uses your UzeNet account so other players see your name.</p>
+   <div class="heroButtons"><a class="btn primary" href="/account.html">Sign in</a><a class="btn" href="/register.html">Create an account</a></div>
+  </section>
+
+  <div id="lobby" class="spyGrid hidden">
+   <section class="card spyMain">
+    <div class="spyTabs" role="tablist" aria-label="UzeSpy">
+     <button id="tabChat" class="spyTab" role="tab" aria-selected="true" aria-controls="panelChat" type="button">Chat <span id="chatBadge" class="badge hidden"></span></button>
+     <button id="tabRooms" class="spyTab" role="tab" aria-selected="false" aria-controls="panelRooms" type="button" tabindex="-1">Rooms <span id="roomCount" class="badge hidden"></span></button>
+    </div>
+
+    <div id="panelChat" class="spyPanel" role="tabpanel" aria-labelledby="tabChat">
+     <div class="channels" role="group" aria-label="Chat channel" id="channels"></div>
+     <ol id="chatLog" class="chatLog" aria-live="polite" aria-label="Chat messages"></ol>
+     <form id="chatForm" class="chatForm" autocomplete="off">
+      <label class="visuallyHidden" for="chatText">Message</label>
+      <input id="chatText" class="in" maxlength="240" placeholder="Say something to the lobby" disabled>
+      <button class="btn primary" type="submit" id="chatSend" disabled>Send</button>
+     </form>
+     <div class="chatMeta"><span id="chatNote" class="hint"></span><span id="chatCount" class="hint">0/240</span></div>
+    </div>
+
+    <div id="panelRooms" class="spyPanel hidden" role="tabpanel" aria-labelledby="tabRooms">
+     <div class="roomsBar">
+      <p class="small">Games waiting for players right now. Rooms refresh every 10 seconds.</p>
+      <button id="refreshRooms" class="btn" type="button" disabled>Refresh</button>
+     </div>
+     <div id="roomsNote" class="notice hidden"></div>
+     <ul id="roomList" class="roomList"></ul>
+    </div>
+   </section>
+
+   <aside class="spySide">
+    <section class="card">
+     <div class="cardTitle">Online now</div>
+     <div id="onlineCount" class="small">Loading…</div>
+     <ul id="onlineUsers" class="onlineList"></ul>
+    </section>
+    <section class="card">
+     <div class="cardTitle">Play</div>
+     <p class="small">Pick a game in the browser emulator, or run UzeSpy and the game on your Uzebox.</p>
+     <div class="sideButtons"><a class="btn primary" href="/try/">Play in your browser</a><a class="btn" href="/roms.html">Downloads</a></div>
+    </section>
+   </aside>
+  </div>
+ </main>
+ <script src="/spy/spy.js?v=20261209-1"></script>
+ <script src="/presence.js?v=20261025-1"></script>
+</body>
+</html>
