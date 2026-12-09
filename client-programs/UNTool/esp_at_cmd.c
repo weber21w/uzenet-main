@@ -98,7 +98,8 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                 }
                 if(!strncmp_P(line,PSTR("+CWMODE_DEF:"),12)&&line[12]>='1'&&line[12]<='3'&&!line[13])r->legacy_wifi=1;
                 if(!strncmp_P(line,PSTR("+CIPDOMAIN:\""),12)&&EspIp4(line+12))r->dns_valid=1;
-                if(!strcmp_P(line,PSTR("CONNECT")))r->tcp_connected=1;
+                if(!strcmp_P(line,PSTR("CONNECT")))r->tcp_connected|=1;
+                if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"TCP\","),19))r->tcp_connected|=2;
                 parse_mac(line);
                 parse_time(line,r->ntp_time);
                 parse_ping(line,r);

@@ -14,6 +14,7 @@ int main(void){
  EspAtResult result;
  reply="+CIPDOMAIN:\"192.0.2.1\"\r\nOK\r\n";assert(EspAtRunRaw("AT+CIPDOMAIN=\"example.test\",2",10,&result)&&result.dns_valid);
  reply="+CIPDOMAIN:\"0.0.0.0\"\r\nOK\r\n";assert(EspAtRunRaw("AT+CIPDOMAIN=\"example.test\",2",10,&result)&&!result.dns_valid);
+ reply="+CIPSTATUS:0,\"TCP\",\"192.0.2.1\",34567,1234,0\r\nOK\r\n";assert(EspAtRunRaw("AT+CIPSTATUS",10,&result)&&result.tcp_connected==2);
  reply="CONNECT\r\nOK\r\n";assert(EspAtRunRaw("AT+CIPSTART",10,&result)&&result.tcp_connected);
  reply="OK\r\n";assert(EspAtRunRaw("AT+CIPSTART",10,&result)&&!result.tcp_connected);
 

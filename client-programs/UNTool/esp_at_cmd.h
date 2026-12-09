@@ -6,7 +6,7 @@
 
 typedef struct{
 	u8 ok;
-    u8 dns_valid,tcp_connected;
+    u8 dns_valid,tcp_connected; /* TCP: bit 0 CONNECT, bit 1 queried TCP link zero. */
 	u8 error;
 	u8 timeout;
 	u8 firmware_current;
