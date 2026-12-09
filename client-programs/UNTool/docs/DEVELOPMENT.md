@@ -12,7 +12,7 @@ make -C default -j2 LAN_TERMINAL=1 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox
 sh tests/run_host_tests.sh
 ```
 
-The downloader pins the published source archive and extracts matching public
+The downloader pins a version-independent build-input archive and extracts matching public
 trust roots, the firmware dependency and a frozen Uzebox kernel/tools snapshot.
 It preserves existing different files. No ESP SDK checkout is needed to rebuild
 the ROM; ESP overlay sources and SDK revision locks live in `custom-firmware`.
@@ -48,7 +48,7 @@ number must increase for a new public release. Only Git-tracked source files are
 archived, so local untracked files cannot enter a release accidentally. Then:
 
 ```sh
-python3 tools/prepare_release.py --build --output build/untool-2026120904 \
+python3 tools/prepare_release.py --build --output build/untool-2026120905 \
   --notes 'Guided setup, clearer next actions and expanded diagnostics.'
 ```
 

@@ -13,6 +13,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 import zlib
+from fetch_release_inputs import CACHE_PATH
 from build_sd_release import BASE, ACTIVE, TOTAL, DEP_LEN_OFF, validate_dep, validate_ca
 
 TOOL = Path(__file__).resolve().parents[1]
@@ -89,7 +90,7 @@ def source_archive(destination, extra):
                 raise ValueError('Unexpected source path: '+name)
             archive.add(path,arcname=name,recursive=False)
         # The cached archive was checksum-verified before this function is called.
-        with tarfile.open(TOOL/'build/release-inputs/source.tar.gz') as inputs:
+        with tarfile.open(TOOL/CACHE_PATH) as inputs:
             for member in inputs.getmembers():
                 if member.name.startswith('uzebox/'):
                     archive.addfile(member, inputs.extractfile(member))

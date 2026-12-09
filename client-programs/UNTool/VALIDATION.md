@@ -742,7 +742,7 @@ session still needs testing with the complete new UZE; main-only ISP flashing
 would retain an older helper on SD. The official ROM manifest was not published.
 
 
-## Persistent Remote Help v1.3 (2026120501, December 5 2026)
+## Persistent Remote Help (development validation, December 5 2026)
 
 Implementation is complete locally; server activation is pending maintenance
 access restoration. See `build/remote-help-resume-20261205/RESULT.json` and

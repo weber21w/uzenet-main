@@ -4,58 +4,6 @@ These notes retain earlier investigations and measurements. Commands assume
 `client-programs/UNTool` as the working directory unless stated otherwise.
 Use the current README and setup guide for current user instructions.
 
-# UzeNet Tool v1.8
-
-Current published release: **v1.8, build 2026120903**. The source for this
-release lives here under `client-programs/UNTool`. Firmware overlays and shared
-protocol headers live at `../../custom-firmware` and `../../uzenet-common`.
-See [first-time setup and release checksums](../releases/2026120903/README.txt).
-
-To obtain the exact published ROM and its verified build inputs from uzenet.us:
-
-```sh
-# Run from client-programs/UNTool; Python 3 and HTTPS access are required.
-python3 tools/fetch_release_inputs.py --rom
-python3 tools/fetch_release_inputs.py --check --rom
-```
-
-Copy only `build/release/UN_TOOL.UZE` to the SD card root, keeping its filename.
-The firmware, trust roots, helpers and browser page are embedded in that file.
-The bundled factory image requires at least 2 MiB flash; it is not a 1 MiB image.
-The download helper pins SHA-256 values, checks all inputs before adding them,
-and refuses to overwrite different files. It does not install or flash anything.
-
-For a clean source build matching this release's LAN-enabled feature selection:
-
-```sh
-# Requires AVR GCC 7.3, AVR binutils/libc, make, Python 3 and a C++ compiler.
-python3 tools/fetch_release_inputs.py
-mkdir -p build/uzebox/bin
-make -C build/uzebox/tools/packrom release DEST_DIR=../../bin
-make -C default LAN_TERMINAL=1 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox
-sh tests/run_host_tests.sh
-```
-
-This uses the frozen Uzebox kernel/tools snapshot and matching LAN-enabled
-ESP8266 dependency from the published source archive. Its source archive checksum
-is pinned in the downloader. The `custom-firmware` sources and SDK revision locks
-are included in this repository to rebuild the ESP application separately.
-The optional LAN browser regression also requires Node.js and Playwright:
-
-```sh
-npm install --prefix build/browser-test --no-save playwright@1.65.2
-build/browser-test/node_modules/.bin/playwright install chromium
-NODE_PATH="$(pwd)/build/browser-test/node_modules" python3 ../../custom-firmware/tests/test_lan_terminal.py
-```
-
-Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an existing Chromium binary.
-
-Generated inputs and binaries stay out of Git. Build output is the single
-`default/UN_TOOL.UZE`; the `*-base.uze` and helper images are intermediate files.
-The LAN terminal remains opt-in (`LAN_TERMINAL=1`); builds default to disabled.
-`UI_TEXT_SHIFT` defaults to 3, with supported values 0 through 6.
-
-
 The startup and tools screens show the application version from
 `untool_version.h`. **B / Tools** opens the tools list; **B / MAIN SCREEN** returns to
 the startup checks. The SD executable remains `UN_TOOL.UZE`.
@@ -1059,7 +1007,7 @@ Caddy route. Server logs and instrument captures remain host evidence, not SD
 runtime files. Each test ROM is one padded UZE built with packrom dependency=.
 
 
-Remote Help (v1.3)
+Remote Help
 ------------------
 Tools → **Request Remote Help** asks for consent once. Press A to share safe
 startup diagnostics over the existing certificate-authenticated Room TLS link.

@@ -24,7 +24,7 @@ class ReleaseTest(unittest.TestCase):
         subprocess.run([sys.executable,str(ROOT/'tools/build_firmware_dependency.py'),str(factory),str(root/'fw.dep')],check=True,capture_output=True)
         dep = bytearray((root/'fw.dep').read_bytes())
         dep[104:112] = b'UZNETFW4'
-        program = b'UZROMID1UNTOOL00'+struct.pack('<I',2026120904)+b'UzeNet Tool v1.9\0'
+        program = b'UZROMID1UNTOOL00'+struct.pack('<I',2026120905)+b'UzeNet Tool v1.2\0'
         header = bytearray(512)
         header[:6] = b'UZEBOX'
         struct.pack_into('<I',header,8,len(program))
@@ -42,27 +42,27 @@ class ReleaseTest(unittest.TestCase):
         cls.work.cleanup()
 
     def test_identity(self):
-        self.assertEqual(identity('#define UNTOOL_VERSION "1.9"\n#define UNTOOL_BUILD 2026120904UL\n'),('1.9',2026120904))
+        self.assertEqual(identity('#define UNTOOL_VERSION "1.2"\n#define UNTOOL_BUILD 2026120905UL\n'),('1.2',2026120905))
         with self.assertRaises(ValueError):identity('#define UNTOOL_BUILD 0UL')
 
     def test_valid_and_stale(self):
-        validate_rom(self.rom,2026120904,'1.9')
-        with self.assertRaises(ValueError):validate_rom(self.rom,2026120904,'1.8')
-        with self.assertRaises(ValueError):validate_rom(self.rom,2026120903)
-        with self.assertRaises(ValueError):validate_rom(self.rom[:61952],2026120904)
+        validate_rom(self.rom,2026120905,'1.2')
+        with self.assertRaises(ValueError):validate_rom(self.rom,2026120905,'1.1')
+        with self.assertRaises(ValueError):validate_rom(self.rom,2026120904)
+        with self.assertRaises(ValueError):validate_rom(self.rom[:61952],2026120905)
 
     def test_corruption_and_dirty_staging(self):
         for position in (512,61952+512,ACTIVE,len(self.rom)-1):
             broken=bytearray(self.rom);broken[position]^=1
-            with self.assertRaises((ValueError,SystemExit)):validate_rom(broken,2026120904)
+            with self.assertRaises((ValueError,SystemExit)):validate_rom(broken,2026120905)
 
     def test_required_helper(self):
         broken=bytearray(self.rom);broken[61952+336:61952+344]=b'\xff'*8
-        with self.assertRaises((ValueError,SystemExit)):validate_rom(broken,2026120904)
+        with self.assertRaises((ValueError,SystemExit)):validate_rom(broken,2026120905)
 
     def test_card_identity_and_escaping(self):
-        rendered=card(dict(version='1.9',build=2026120904,file_size=len(self.rom),sha256='abc123',release_notes='<test> & notes'))
-        for expected in ('v1.9','2026-12-09 build 2026120904','abc123','untool-2026120904','&lt;test&gt; &amp; notes'):
+        rendered=card(dict(version='1.2',build=2026120905,file_size=len(self.rom),sha256='abc123',release_notes='<test> & notes'))
+        for expected in ('v1.2','2026-12-09 build 2026120905','abc123','untool-2026120905','&lt;test&gt; &amp; notes'):
             self.assertIn(expected,rendered)
 
 

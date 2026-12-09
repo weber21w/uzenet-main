@@ -1,8 +1,8 @@
-# UzeNet Tool v1.9
+# UzeNet Tool v1.2
 
 Uzebox setup and diagnostics for ESP8266 UzeNet adapters. Source: `client-programs/UNTool`.
-The v1.9 source build is **2026120904**; the pinned public download remains v1.8
-until a new release is explicitly published.
+The current release is **v1.2, build 2026120905**. It includes all current features
+and fixes; earlier development version labels have been retired.
 
 - [First-time setup: buttons at each step](docs/FIRST_SETUP.md)
 - [Troubleshooting and Remote Help](docs/TROUBLESHOOTING.md)
@@ -29,8 +29,8 @@ python3 tools/fetch_release_inputs.py --rom
 python3 tools/fetch_release_inputs.py --check --rom
 ```
 
-That downloads the pinned v1.8 ROM to `build/release/UN_TOOL.UZE` and its frozen
-build inputs. Use the development guide to build the current v1.9 source.
+That downloads the pinned v1.2 ROM to `build/release/UN_TOOL.UZE` and its frozen
+build inputs. Use the development guide to rebuild it from source.
 
 LAN terminal builds remain optional (`LAN_TERMINAL=0` by default).
 The shared display inset defaults to three extra columns (`UI_TEXT_SHIFT=3`,

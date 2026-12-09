@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch and verify the public v1.8 build inputs; never overwrite different files."""
+"""Fetch and verify the public v1.2 ROM and frozen build inputs; never overwrite different files."""
 import argparse
 import hashlib
 import io
@@ -7,17 +7,19 @@ from pathlib import Path
 import tarfile
 import urllib.request
 
-ORIGIN = 'https://uzenet.us/downloads/untool-2026120903/'
-SOURCE_SHA256 = 'bc6e0c2b4a8d45f8987f57d78b57252d980ab94cfb8ff2252ab56fffef2d31de'
-ROM_SHA256 = 'f8463dd2000c1d2f1b31ac4ad4a4222e357f0059011c7ff6528acc2bd77bdda9'
+ORIGIN = 'https://uzenet.us/downloads/untool-2026120905/'
+INPUT_ORIGIN = 'https://uzenet.us/downloads/untool-build-inputs/ed79347c231ab6c2b9fcebf8d9b543ba38a9b83f661a31703bf8bd29f5d13e33/'
+SOURCE_SHA256 = 'ed79347c231ab6c2b9fcebf8d9b543ba38a9b83f661a31703bf8bd29f5d13e33'
+CACHE_PATH = Path('build/release-inputs') / SOURCE_SHA256 / 'inputs.tar.gz'
+ROM_SHA256 = 'e86ce75033ba10c0eb9b9de3539554f218c349d05956d1080d4327557a594267'
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def verified_download(name, expected):
-    with urllib.request.urlopen(ORIGIN + name, timeout=60) as response:
+def verified_download(name, expected, origin=ORIGIN):
+    with urllib.request.urlopen(origin + name, timeout=60) as response:
         data = response.read()
     if digest(data) != expected:
         raise SystemExit('Release checksum mismatch: ' + name)
@@ -30,7 +32,7 @@ def main():
     parser.add_argument('--rom', action='store_true', help='also fetch the exact published single-file ROM')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    cache = root / 'build/release-inputs/source.tar.gz'
+    cache = root / CACHE_PATH
     if cache.is_symlink():
         raise SystemExit('Refusing source archive symlink')
     if cache.exists():
@@ -40,7 +42,7 @@ def main():
     elif args.check:
         raise SystemExit('Missing cached source archive: ' + str(cache))
     else:
-        data = verified_download('source.tar.gz', SOURCE_SHA256)
+        data = verified_download('inputs.tar.gz', SOURCE_SHA256, INPUT_ORIGIN)
     pending = [(cache, data, 0o644)]
     prefix = 'client-programs/UNTool/build/firmware/'
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
