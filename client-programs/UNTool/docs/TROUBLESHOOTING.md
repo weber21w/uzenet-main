@@ -14,7 +14,10 @@ saved UzeNet link required by Radio.
   and 2.4 GHz availability before repeating enrollment.
 - **Saved TLS link not ready:** keep the final reason visible. Credentials can
   remain installed after a failed verification; avoid repeatedly creating guests.
-  Open **Tools → Startup diagnostics** or request Remote Help.
+  Use **A / Retry saved SSL** on the main screen first. This repeats the
+  connection proof without enrolling another guest or writing credentials.
+  **Y / Register / replace credentials** is separate. Open **Tools → Startup
+  diagnostics** or request Remote Help if the retry still fails.
 - **AT mode unavailable:** the primary action opens diagnostics. Report the
   transport mode and recent trace, rather than assuming certificates were lost.
 - **Screen cropped:** builds default to a three-character inset across the UI.

@@ -23,7 +23,7 @@ static void progress_P(EspProgressFn progress,PGM_P text,u16 cur,u16 total){
 
 EspFwCheckResult EspRecoveryLastFwCheck(void){ return g_lastFwCheck; }
 
-EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareFromSd(EspProgressFn progress,u8* block){
+EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmed(EspProgressFn progress,u8* block,EspFlashConfirmFn confirm){
     if(!block) return ESP_REC_BUFFER_FAIL; /* Fail before erase or writes. */
     const EspFlashLayout* layout;
     u32 flash_id;
@@ -41,6 +41,12 @@ EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareFromSd(EspProgressFn
     if(fw!=ESP_FW_OK){
         progress_P(progress,EspFwCheckText_P(fw),0,0);
         return ESP_REC_FILE_FAIL;
+    }
+    if(confirm){
+        /* The full-screen prompt may end the original hidden-VRAM lease. */
+        block=0;
+        block=confirm(layout,info.image_size);
+        if(!block) return ESP_REC_CANCELLED;
     }
     if(!EspSdOpen(ESP_FW_UZE_PATH)) return ESP_REC_FILE_FAIL;
     left=info.image_size;
@@ -76,6 +82,10 @@ EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareFromSd(EspProgressFn
      * Both callers reset through EspBootNormal(), then require the Uzenet
      * firmware identity before reporting installation success. */
     return ESP_REC_OK;
+}
+
+EspRecoveryResult EspFlashFirmwareFromSd(EspProgressFn progress,u8* block){
+    return EspFlashFirmwareConfirmed(progress,block,0);
 }
 
 EspRecoveryResult EspFullRecovery(EspProgressFn progress,u8* block){

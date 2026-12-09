@@ -9,7 +9,9 @@ Config g_cfg;
 static u8 buffer[1024]; static u8 id_ok; static u32 id; static u8 writes,checks;
 static EspFwCheckResult validation=ESP_FW_CRC_MISMATCH;
 static u8 begin_ok=1,block_ok=1,normal_ok=1,identity_ok=1;
-static unsigned blocks,ends,boots,identities,settings;
+static unsigned blocks,ends,boots,identities,settings,approvals;
+static u8 allow_write;
+static u8* confirm(const EspFlashLayout* layout,u32 bytes){assert(!writes&&!blocks&&validation==ESP_FW_OK);assert(layout->id==ESP_FLASH_4M&&bytes==1500);approvals++;return allow_write?buffer:0;}
 u8 EspRomFlashId(u32 *value){*value=id;return id_ok;}
 EspFwCheckResult EspValidateFirmwareEx(EspFirmwareInfo *info,const EspFlashLayout *layout,EspValidateProgressFn progress){
  (void)progress; memset(info,0,sizeof(*info));info->used_sectors[0]=1;
@@ -33,7 +35,13 @@ int main(void){
  assert(EspFlashFirmwareFromSd(0,buffer)==ESP_REC_FLASH_ID_FAIL);assert(!writes&&!checks);
  id_ok=1;id=0x0040ef;assert(EspFlashFirmwareFromSd(0,buffer)==ESP_REC_FLASH_ID_FAIL);assert(!writes&&!checks);
  id=0x1640ef;assert(EspFlashFirmwareFromSd(0,buffer)==ESP_REC_FILE_FAIL);assert(!writes&&checks==1);
+ assert(EspFlashFirmwareConfirmed(0,buffer,confirm)==ESP_REC_FILE_FAIL);assert(!writes&&!approvals);
+ validation=ESP_FW_FLASH_TOO_SMALL; reset_counts();
+ assert(EspFlashFirmwareConfirmed(0,buffer,confirm)==ESP_REC_FILE_FAIL);assert(!writes&&!approvals);
  validation=ESP_FW_OK; reset_counts();
+ assert(EspFlashFirmwareConfirmed(0,buffer,confirm)==ESP_REC_CANCELLED);assert(approvals==1&&!writes&&!blocks&&!boots);
+ allow_write=1;reset_counts();assert(EspFlashFirmwareConfirmed(0,buffer,confirm)==ESP_REC_OK);assert(approvals==2&&writes==4&&blocks==2);
+ reset_counts();
  assert(EspFlashFirmwareFromSd(0,buffer)==ESP_REC_OK);assert(writes==4 && blocks==2 && !ends && !boots);
  id=0x1440ef; reset_counts(); assert(EspFlashFirmwareFromSd(0,buffer)==ESP_REC_OK);assert(blocks==2);id=0x1640ef;
  reset_counts(); begin_ok=0;

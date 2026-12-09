@@ -6,12 +6,17 @@ bundled ESP8266 firmware; ESP32-C3 has a separate build.
 1. Copy only **UN_TOOL.UZE** to the SD card root and start it. Keep the filename.
 2. If firmware is missing or stock AT firmware is detected, press **A / Install
    UzeNet firmware**. From Tools, the same action is **Install Uzenet FW**.
-   Read the warning, then **A / install**. This erases Wi-Fi and certificates.
-   **B / cancel** returns without installing.
+   The tool first reads the flash identity and validates the embedded image.
+   At **Ready to install**, check the detected flash capacity and image size.
+   **A / Erase and install** erases Wi-Fi and certificates; **B / Cancel**
+   returns the ESP to normal boot without erasing or writing flash. Invalid
+   flash IDs, an image that does not fit or a CRC failure never offer this
+   final erase confirmation.
 3. Wait for **SUCCESS: UzeNet firmware detected after reboot**. A successful
    write without that runtime check is not a verified installation. Press **A**
    to continue into Wi-Fi setup. If custom firmware was already compatible,
-   use **A / Set up WiFi** from the main screen instead.
+   use **A / Set up WiFi** when no IP is shown. If Wi-Fi is already connected,
+   use **Y / Register / replace credentials** to start first-time enrollment.
 4. Choose **A / Setup**, then **A / Scan**. Select the AP with arrows and **A**.
    Release the button; choose **X / Auto** at the BSSID prompt for normal use.
    The selected SSID appears during password entry. Use **A** to add a character,
@@ -28,9 +33,11 @@ bundled ESP8266 firmware; ESP32-C3 has a separate build.
    Only **SETUP COMPLETE - 5/5 verified / Saved TLS ready** confirms completion.
    You can now start UzeNet Radio.
 
-The main screen offers Wi-Fi setup when no IP is available, registration/SSL
-setup when Wi-Fi works but saved SSL is unverified, and diagnostics when AT
-communication is unavailable. A verified saved link shows **Setup 5/5 verified**.
+The main screen offers Wi-Fi setup when no IP is available, a saved-SSL retry when Wi-Fi works but SSL is unverified, and diagnostics
+when AT communication is unavailable. **Y / Register / replace credentials**
+is the separate enrollment action; retrying a saved link does not create a
+new guest or overwrite credentials. If AT is unavailable, **Y** retries the
+connection and **A** opens diagnostics. A verified saved link shows **Setup 5/5 verified**.
 Use **B / Tools** for advanced actions; **MAIN SCREEN** is the first tool.
 
 ## Check flash capacity before migration

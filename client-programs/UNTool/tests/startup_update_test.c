@@ -57,8 +57,8 @@ u8 EspAtFirmwareCurrent(void){esp_time_enabled=!stock;return !stock;}
 u8 EspAtWifiConnected(void){wifi_calls++;return wifi && wifi_calls>wifi_delay;}
 u8 EspProbeWasCancelled(void){return 0;}
 u32 ToolInstalledBuild(void){return UNTOOL_BUILD;}
-u8 UzenetResumeBootSsl(void){assert(resets==1);checks++;raw=ssl==1&&!failed_restore;return raw;}
-u8 UzenetCheckSslAutoconnect(void){assert(checks==1&&resets==2);assert(uzenet_ssl_progress&&esp_apply_progress);uzenet_ssl_progress(UZSSL_WAIT,1);WaitVsync(120);esp_apply_progress(0);return failed_restore?2:ssl;}
+u8 UzenetResumeBootSsl(void){assert(resets==1+2*checks);checks++;raw=ssl==1&&!failed_restore;return raw;}
+u8 UzenetCheckSslAutoconnect(void){assert(resets==2*checks);assert(uzenet_ssl_progress&&esp_apply_progress);uzenet_ssl_progress(UZSSL_WAIT,1);WaitVsync(120);esp_apply_progress(0);return failed_restore?2:ssl;}
 void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG)&&!esp_time_enabled);launched++;last_tool=action;}
 u16 InputPad(void){return cancel_wifi?BTN_B:0;}
 u16 InputMenu(void){if(!inputs++)return choice;assert(inputs<3);return BTN_B;}
@@ -66,7 +66,6 @@ u16 InputChooseAB(void){assert(stock);return BTN_B;}
 void EspTimeIdle(void){assert(!raw||!esp_time_enabled);}
 static void show_time(void){}
 static u8 probe_with_screen(u32* baud){(void)baud;assert(0);return 0;}
-static u8 confirm_install(void){assert(0);return 0;}
 static u8 do_flash_only(void){assert(0);return 0;}
 static void setup_wifi(void){assert(!raw);wifi_setup++;}
 static void do_enroll_uzenet(u8 pairing){assert(pairing==1&&!raw);enrolled++;}
@@ -82,13 +81,16 @@ static void run(u8 network,u8 link,u16 button,u8 restore_failure){
     if(network){assert(strstr(screen[4],esp_wifi_ip[0]?"192.168.1.42":"none"));assert(strstr(screen[9],esp_wifi_ip6[0]?"2001:db8::42":"none"));}
     assert(strstr(screen[10],"Bootloader: BL API 5.0.06 [B00710AD]"));
     assert(strstr(screen[7],firmware_build?"Firmware ID: 431eb04d":"Firmware ID: unavailable"));
-    assert(resets==(network&&(!link||restore_failure)?2:1)&&checks==network);
+    u8 cycles=(network&&((button==BTN_A&&!link&&!restore_failure)||(button==BTN_Y&&restore_failure)))?2:1;
+    assert(resets==cycles*(network&&(!link||restore_failure)?2:1)&&checks==cycles*network);
     if(!network)assert(wifi_calls==20);
     assert(strstr(screen[5],"Check for tool update"));
 }
 int main(void){
     run(0,0,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Next 3/5"));
-    run(1,0,BTN_A,0);assert(enrolled==1&&!wifi_setup&&strstr(screen[16],"Next 4/5"));
+    run(1,0,BTN_A,0);assert(!enrolled&&!wifi_setup&&checks==2&&strstr(screen[8],"Retry saved SSL"));
+    run(1,0,BTN_Y,0);assert(enrolled==1&&!wifi_setup&&strstr(screen[17],"replace credentials"));
+    run(1,0,BTN_Y,1);assert(!enrolled&&!wifi_setup&&checks==2);
     run(1,0,BTN_A,1);assert(last_tool==ESP_TOOL_DIAG&&!enrolled&&!wifi_setup);
     run(1,1,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Setup 5/5 verified"));
     run(1,1,BTN_X,0);assert(launched==1&&raw);

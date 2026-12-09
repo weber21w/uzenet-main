@@ -45,8 +45,13 @@ static void header(u32 size){
     wr32(h+12,ESP_FW_SLOT_BYTES);wr32(h+16,size);
     wr32(h+20,crc(file+ESP_FW_IMAGE_OFFSET,size));memcpy(h+104,ESP_FW_MARKER,8);
 }
+static u8 approved_block[1024];
+static u8* confirm(const EspFlashLayout* layout,u32 size){
+    assert(!begins&&!packets&&layout->id==ESP_FLASH_4M&&size==image_size);
+    memset(approved_block,0xa5,sizeof(approved_block));return approved_block;
+}
 static void verify(unsigned expected){
-    u8 block[1024];assert(EspFlashFirmwareFromSd(0,block)==ESP_REC_OK);
+    u8 block[1024];assert(EspFlashFirmwareConfirmed(0,block,confirm)==ESP_REC_OK);
     assert(!memcmp(flash,file+ESP_FW_IMAGE_OFFSET,image_size));
     assert(packets==expected);
     for(u32 i=image_size;i<((image_size+4095)&~4095UL);i++)assert(flash[i]==255);

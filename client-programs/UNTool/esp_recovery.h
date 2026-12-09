@@ -16,8 +16,11 @@ typedef enum{
 	ESP_REC_AT_FAIL,
 	ESP_REC_CONFIG_FAIL,
 	ESP_REC_FLASH_ID_FAIL,
-	ESP_REC_BUFFER_FAIL
+	ESP_REC_BUFFER_FAIL,
+    ESP_REC_CANCELLED
 } EspRecoveryResult;
+
+typedef u8* (*EspFlashConfirmFn)(const EspFlashLayout* layout,u32 image_bytes);
 
 typedef void (*EspProgressFn)(const char* msg,u16 cur,u16 total);
 
@@ -25,6 +28,11 @@ typedef void (*EspProgressFn)(const char* msg,u16 cur,u16 total);
  * Caller must supply 1024 exclusive writable bytes for the entire operation,
  * then hardware-reset with EspBootNormal() and verify its identity. */
 EspRecoveryResult EspFlashFirmwareFromSd(EspProgressFn progress,u8* block);
+/* Optional confirmation runs only after flash ID, image fit and CRC pass,
+ * and before any erase/write. It returns a fresh exclusive 1024-byte workspace
+ * on approval, or NULL to cancel. The old workspace may be invalidated while
+ * the confirmation screen changes rendering modes. */
+EspRecoveryResult EspFlashFirmwareConfirmed(EspProgressFn progress,u8* block,EspFlashConfirmFn confirm);
 EspRecoveryResult EspFullRecovery(EspProgressFn progress,u8* block);
 EspFwCheckResult EspRecoveryLastFwCheck(void);
 

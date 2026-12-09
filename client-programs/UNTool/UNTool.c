@@ -77,26 +77,13 @@ static void __attribute__((noinline)) show_time(void){
 }
 
 
-static u8 confirm_install(void){
-    u16 buttons;
-    UiClear();
-    UI_PRINT(4,1,UNTOOL_TITLE);
-    UI_PRINT(4,2,"Setup 2/5: Install bundled firmware");
-    UI_PRINT(4,3,"Firmware is inside UN_TOOL.UZE");
-    UI_PRINT(4,4,"Flash size and image fit checked before erase");
-    UI_PRINT(2,5,"Erases WiFi and credentials");
-    UI_PRINT(4,7,"Then re-enroll; success requires runtime verification");
-    UI_PRINT(2,UI_FOOTER_Y,"(A)[1] install   (B)[2] cancel");
-    buttons=InputChooseAB();
-    return (buttons&BTN_B)?0:1;
-}
 
 static PGM_P rec_text_P(EspRecoveryResult r){
     static const char text[] PROGMEM=
         "OK\0Failed\0E01 ROM sync failed\0SD file failed\0"
         "E04 Flash begin failed\0E05 Flash data failed\0E06 Flash end failed\0"
         "Failed\0E08 Bad firmware\0E07 WiFi failed\0"
-        "E02 Unknown flash ID\0No transfer buffer\0Failed";
+        "E02 Unknown flash ID\0No transfer buffer\0Cancelled; flash unchanged";
     if(r==ESP_REC_FILE_FAIL && EspRecoveryLastFwCheck()!=ESP_FW_OK)
         return EspFwCheckText_P(EspRecoveryLastFwCheck());
     return FlashText(text,(unsigned)r,12);
@@ -421,6 +408,23 @@ static void __attribute__((noinline)) do_validate_fw(void){
 	UiLogWait();
 }
 
+static u8* confirm_verified_flash(const EspFlashLayout* layout,u32 image_bytes){
+    char line[48],name[5];
+    loading_normal();UiProgressEnd();UiClear();
+    UI_PRINT(2,1,UNTOOL_TITLE);
+    UI_PRINT(2,2,"Setup 2/5: Ready to install");
+    UiCopy_P(name,sizeof(name),EspLayoutName_P(layout->id));
+    snprintf_P(line,sizeof(line),PSTR("Detected %s flash; image %lu KiB"),name,(unsigned long)((image_bytes+1023)/1024));
+    UiPrint(2,5,line);
+    UI_PRINT(2,7,"Image CRC verified; fits detected flash");
+    UI_PRINT(2,9,"No flash erased yet");
+    UI_PRINT(2,11,"Installation erases WiFi and credentials");
+    UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Erase and install  (B)[2] Cancel");
+    u8 accepted=(InputChooseAB()&BTN_A)!=0;
+    UiProgressBegin();loading_fast();
+    return accepted?UiProgressWorkspace():0;
+}
+
 static u8 do_flash_only(void){
 	EspRecoveryResult r;
 	if(!EspBootFlash()){
@@ -433,9 +437,13 @@ static u8 do_flash_only(void){
 		UI_LOG_ADD("ROM baud fixed 115200");
 	UiProgressBegin();
 	loading_fast();
-	r=EspFlashFirmwareFromSd(progress_log,UiProgressWorkspace());
+	r=EspFlashFirmwareConfirmed(progress_log,UiProgressWorkspace(),confirm_verified_flash);
 	loading_normal();
 	UiProgressEnd();
+    if(r==ESP_REC_CANCELLED){
+        /* Leave ROM mode without another AT probe/retry prompt on cancel. */
+        EspHwResetNormal();EspUartReopen(g_cfg.at_baud);
+    }
     if(r==ESP_REC_OK){
         u8 booted=EspBootNormal();
         UI_LOG_CLEAR("Verify firmware");
@@ -882,6 +890,7 @@ static u8 __attribute__((noinline,section(".text"))) wait_startup_wifi(void){
 }
 
 static void __attribute__((noinline)) setup_start(void){
+restart:
     if(HelpStateEnabled()){
         esp_time_enabled=0;
         EspHwResetNormal();EspUartReopen(9600UL);
@@ -935,7 +944,7 @@ other_firmware:
     UI_PRINT(2,11,"ROM loader is recoverable");
     UI_PRINT(4,13,"Bundled ESP firmware is included in UN_TOOL.UZE");
     UI_PRINT(4,UI_FOOTER_Y,"(A)[1] Install UzeNet firmware  (B)[2] Tools / WiFi");
-    if((InputChooseAB()&BTN_A) && confirm_install() && do_flash_only()) setup_wifi();
+    if((InputChooseAB()&BTN_A) && do_flash_only()) setup_wifi();
     return;
 current:
     g_cfg.at_baud=baud;
@@ -995,8 +1004,8 @@ current:
         UI_PRINT(2,8,"(A)[1] Diagnose SSL  (B)[2] Tools");
         UI_PRINT(2,16,"Setup paused: restore ESP communication");
     }else if(wifi_ready){
-        UI_PRINT(2,8,"(A)[1] Register / SSL setup  (B)[2] Tools");
-        UI_PRINT(2,16,"Next 4/5: Register, then verify saved SSL");
+        UI_PRINT(2,8,"(A)[1] Retry saved SSL  (B)[2] Tools");
+        UI_PRINT(2,16,"Saved SSL unverified - retry before registering");
     }else{
         UI_PRINT(2,8,"(A)[1] Set up WiFi  (B)[2] Tools");
         UI_PRINT(2,16,"Next 3/5: Connect to your 2.4 GHz WiFi");
@@ -1005,6 +1014,10 @@ current:
      * Never inject idle AT clock requests into that stream. */
     if(probe) esp_time_enabled=0;
     u16 actions=BTN_A|BTN_B|BTN_X;
+    if(wifi_ready && probe!=1){
+        actions|=BTN_Y;
+        UiPrint_P(2,17,probe==2?PSTR("(Y)[4] Retry saved SSL - keeps credentials"):PSTR("(Y)[4] Register / replace credentials"));
+    }
     while(InputPad()&actions) WaitVsync(1);
     u16 choice;
     while(!((choice=InputMenu())&actions)){
@@ -1018,8 +1031,12 @@ current:
     }
     if(choice&BTN_A){
         if(probe==2) EspToolLaunch(ESP_TOOL_DIAG);
-        else if(wifi_ready && probe!=1) do_enroll_uzenet(1);
+        else if(wifi_ready && probe!=1) goto restart;
         else setup_wifi();
+    }
+    else if(choice&BTN_Y){
+        if(probe==2) goto restart;
+        do_enroll_uzenet(1);
     }
     else if(choice&BTN_X){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_UPDATE);}
 }
@@ -1124,7 +1141,7 @@ int __attribute__((section(".text"))) main(void){
 				case 7: do_apply(); break;
 				case 8: do_rom_info(); break;
 				case 9: do_validate_fw(); break;
-				case 10: if(confirm_install() && do_flash_only()) setup_wifi(); break;
+				case 10: if(do_flash_only()) setup_wifi(); break;
 				case 11:
                 case 20: EspToolLaunch(action==11?ESP_TOOL_CONSOLE:ESP_TOOL_UPDATE); break;
 				case 12: (void)EspBootFlash(); UiLogWait(); break;
