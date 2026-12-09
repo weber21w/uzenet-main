@@ -80,8 +80,10 @@ static void __attribute__((noinline)) show_time(void){
 static u8 confirm_install(void){
     u16 buttons;
     UiClear();
-    UI_PRINT(4,2,"Install bundled UzeNet firmware");
+    UI_PRINT(4,1,UNTOOL_TITLE);
+    UI_PRINT(4,2,"Setup 2/5: Install bundled firmware");
     UI_PRINT(4,3,"Firmware is inside UN_TOOL.UZE");
+    UI_PRINT(4,4,"Flash size and image fit checked before erase");
     UI_PRINT(2,5,"Erases WiFi and credentials");
     UI_PRINT(4,7,"Then re-enroll; success requires runtime verification");
     UI_PRINT(2,UI_FOOTER_Y,"(A)[1] install   (B)[2] cancel");
@@ -599,7 +601,8 @@ static void do_enroll_uzenet(u8 pairing){
 #else
 static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
     if(pairing==1){
-        UiClear(); UI_PRINT(2,2,"Register device");
+        UiClear(); UI_PRINT(2,1,UNTOOL_TITLE);
+        UI_PRINT(2,2,"Setup 4/5: Register device");
         UI_PRINT(2,5,"(A)[1] Phone / PC");
         UI_PRINT(2,7,"(B)[2] GUEST (LIMITED ACCESS)");
         UI_PRINT(2,9,"(X)[3] Account tools");
@@ -757,7 +760,7 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
     UiProgressEnd();
 	if(cr!=UZCERT_OK){ UiLogAdd_P(UzenetCertResultText_P(cr)); UiLogWait(); return; }
 
-	UI_LOG_ADD("Verify saved TLS link");
+	UI_LOG_ADD("Setup 5/5: Verify saved TLS link");
     UiProgressBegin();
     esp_apply_progress=saved_link_status;
 	verify=UzenetConfigureAndVerifySavedLink(uzenet_host);
@@ -771,7 +774,8 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
 	g_cfg.at_baud=9600UL;
 
 	UiClear();
-	UI_PRINT(2,2,"SETUP COMPLETE");
+	UI_PRINT(2,1,UNTOOL_TITLE);
+	UI_PRINT(2,2,"SETUP COMPLETE - 5/5 verified");
 	sprintf_P(b,PSTR("Account: %s"),account); UiPrint(2,5,b);
 	if(recovery[0]){
 		UI_PRINT(2,8,"Save recovery code:");
@@ -782,7 +786,7 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
 		UI_PRINT(2,10,"Recovery kept");
 		UI_PRINT(2,13,"Device associated");
 	}
-	UI_PRINT(2,14,"Saved TLS ready");
+	UI_PRINT(2,14,"Saved TLS ready - start UzeNet Radio");
 	UiLogWait();
 }
 
@@ -794,7 +798,8 @@ static void setup_wifi(void){
     if(!EspAtEnsureCommandMode()){
         UI_LOG_CLEAR("WiFi setup"); UI_LOG_ADD("E11 No AT mode"); UiLogWait(); return;
     }
-    UiClear(); UI_PRINT(2,2,"Connect to WiFi");
+    UiClear(); UI_PRINT(2,1,UNTOOL_TITLE);
+    UI_PRINT(2,2,"Setup 3/5: Connect to WiFi");
     UI_PRINT(2,5,"Select 2.4 GHz WiFi");
     UI_PRINT(2,7,"(A)[1] Setup  (B)[2] Keep");
     if(InputChooseAB()&BTN_A){
@@ -817,6 +822,8 @@ static void setup_wifi(void){
         g_cfg.cipmux=1; g_cfg.transparent=0; g_cfg.server_enable=0;
         UI_LOG_CLEAR("Connecting WiFi...");
         if(!EspConnectWifi()){
+            DiagRecord(DIAG_START,4,esp_wifi_step,((u16)esp_wifi_error<<8)|esp_wifi_join_error);
+            DiagRecord(DIAG_START,5,0,esp_wifi_rx);
             char detail[48];
             UI_LOG_ADD("E09 Failed step:");
             UiLogAdd_P(EspWifiStepName());
@@ -903,6 +910,7 @@ static void __attribute__((noinline)) setup_start(void){
 other_firmware:
     UiClear();
     UI_PRINT(2,1,UNTOOL_TITLE);
+    UI_PRINT(4,3,"Setup 1/5: Identify ESP firmware");
     UiPrint_P(4,2,at_ok?PSTR("ESP AT firmware detected"):PSTR("No working AT firmware detected"));
     sprintf_P(diagnostic,PSTR("RX bytes: %lu"),(unsigned long)EspUartRxCount());
     UiPrint(2,5,diagnostic);
@@ -938,7 +946,7 @@ current:
     if(build){sprintf_P(diagnostic,PSTR("Firmware ID: %08lx"),(unsigned long)build);UiPrint(2,7,diagnostic);}
     else UI_PRINT(2,7,"Firmware ID: unavailable");
     UI_PRINT(2,3,"SSL Auto-connect Checking...");
-    UI_PRINT(2,8,"(A)[1] WiFi / register  (B)[2] Tools");
+    UI_PRINT(2,8,"Checking next setup step...");
     UI_PRINT(2,11,"Saved connection");
     UI_PRINT(2,12,"Checking saved link...");
     u8 probe=0,wifi_ready=0;
@@ -980,6 +988,19 @@ current:
         "UzeNet: server responding     \0"
         "ESP AT mode unavailable     ";
     UiPrint_P(2,12,FlashText(states,probe,2));
+    if(probe==1){
+        UI_PRINT(2,8,"(A)[1] WiFi settings  (B)[2] Tools");
+        UI_PRINT(2,16,"Setup 5/5 verified - ready for UzeNet Radio");
+    }else if(probe==2){
+        UI_PRINT(2,8,"(A)[1] Diagnose SSL  (B)[2] Tools");
+        UI_PRINT(2,16,"Setup paused: restore ESP communication");
+    }else if(wifi_ready){
+        UI_PRINT(2,8,"(A)[1] Register / SSL setup  (B)[2] Tools");
+        UI_PRINT(2,16,"Next 4/5: Register, then verify saved SSL");
+    }else{
+        UI_PRINT(2,8,"(A)[1] Set up WiFi  (B)[2] Tools");
+        UI_PRINT(2,16,"Next 3/5: Connect to your 2.4 GHz WiFi");
+    }
     /* A successful Home check leaves the raw tunnel ready for the next ROM.
      * Never inject idle AT clock requests into that stream. */
     if(probe) esp_time_enabled=0;
@@ -995,7 +1016,11 @@ current:
     if(probe==1 && !(choice&BTN_X)){
         if(EspAtEnsureCommandMode()) esp_time_enabled=1;
     }
-    if(choice&BTN_A) setup_wifi();
+    if(choice&BTN_A){
+        if(probe==2) EspToolLaunch(ESP_TOOL_DIAG);
+        else if(wifi_ready && probe!=1) do_enroll_uzenet(1);
+        else setup_wifi();
+    }
     else if(choice&BTN_X){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_UPDATE);}
 }
 

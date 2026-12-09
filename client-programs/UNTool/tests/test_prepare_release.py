@@ -1,0 +1,70 @@
+"""Reject incomplete/corrupt/stale release ROMs and keep generated metadata aligned."""
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'tools'))
+from prepare_release import identity, validate_rom, card
+from build_sd_release import pack_uze, ACTIVE
+
+
+class ReleaseTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.TemporaryDirectory()
+        root = Path(cls.work.name)
+        factory = root/'factory.bin'
+        factory.write_bytes(b'ESP test firmware' * 64)
+        # Use the production dependency builder and packrom-layout implementation.
+        import subprocess
+        subprocess.run([sys.executable,str(ROOT/'tools/build_firmware_dependency.py'),str(factory),str(root/'fw.dep')],check=True,capture_output=True)
+        dep = bytearray((root/'fw.dep').read_bytes())
+        dep[104:112] = b'UZNETFW4'
+        program = b'UZROMID1UNTOOL00'+struct.pack('<I',2026120904)+b'UzeNet Tool v1.9\0'
+        header = bytearray(512)
+        header[:6] = b'UZEBOX'
+        struct.pack_into('<I',header,8,len(program))
+        struct.pack_into('<I',header,334,zlib.crc32(program)&0xffffffff)
+        helper = bytes(header)+program
+        base = root/'base.uze'
+        base.write_bytes(helper)
+        packed = root/'UN_TOOL.UZE'
+        pack_uze(base,dep,packed,b'public roots fixture'.ljust(32,b'\xff'),console=helper,terminal=helper,
+            wifi=helper,bootjacker=helper,diagnostics=helper)
+        cls.rom = packed.read_bytes()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.work.cleanup()
+
+    def test_identity(self):
+        self.assertEqual(identity('#define UNTOOL_VERSION "1.9"\n#define UNTOOL_BUILD 2026120904UL\n'),('1.9',2026120904))
+        with self.assertRaises(ValueError):identity('#define UNTOOL_BUILD 0UL')
+
+    def test_valid_and_stale(self):
+        validate_rom(self.rom,2026120904,'1.9')
+        with self.assertRaises(ValueError):validate_rom(self.rom,2026120904,'1.8')
+        with self.assertRaises(ValueError):validate_rom(self.rom,2026120903)
+        with self.assertRaises(ValueError):validate_rom(self.rom[:61952],2026120904)
+
+    def test_corruption_and_dirty_staging(self):
+        for position in (512,61952+512,ACTIVE,len(self.rom)-1):
+            broken=bytearray(self.rom);broken[position]^=1
+            with self.assertRaises((ValueError,SystemExit)):validate_rom(broken,2026120904)
+
+    def test_required_helper(self):
+        broken=bytearray(self.rom);broken[61952+336:61952+344]=b'\xff'*8
+        with self.assertRaises((ValueError,SystemExit)):validate_rom(broken,2026120904)
+
+    def test_card_identity_and_escaping(self):
+        rendered=card(dict(version='1.9',build=2026120904,file_size=len(self.rom),sha256='abc123',release_notes='<test> & notes'))
+        for expected in ('v1.9','2026-12-09 build 2026120904','abc123','untool-2026120904','&lt;test&gt; &amp; notes'):
+            self.assertIn(expected,rendered)
+
+
+if __name__ == '__main__':
+    unittest.main()

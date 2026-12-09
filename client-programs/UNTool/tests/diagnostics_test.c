@@ -22,6 +22,7 @@ int main(void){
  assert(!DiagCommand("AT+CWJAP=\"SSID\",\"password-secret\"",0));
  DiagAtResult("AT+CWJAP=\"SSID\",\"password-secret\"",0,1,123);
  assert(!memmem(ram,sizeof(ram),"password-secret",15));
+ DiagModeChanged(2);assert(DiagRead(DiagCount()-1,r)&&r[2]==DIAG_START&&r[3]==6&&r[4]==2);
  ram[DIAG_BASE+10]^=1;DiagInit(0);assert(!DiagCount());
  present=0;DiagInit(1);DiagRecord(1,1,1,1);assert(!DiagCount());
  puts("PASS: SPI trace ring wrap, persistent handoff, bounds, damaged metadata and secret argument exclusion");

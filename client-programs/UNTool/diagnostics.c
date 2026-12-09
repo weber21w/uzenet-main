@@ -43,3 +43,5 @@ u8 DiagCommand(const char* cmd,u8 flash){
     return 0;
 }
 void DiagAtResult(const char* cmd,u8 flash,u8 result,u16 rx){DiagRecord(DIAG_AT,DiagCommand(cmd,flash),result,rx);}
+
+void DiagModeChanged(u8 mode){DiagRecord(DIAG_START,6,mode,0);}

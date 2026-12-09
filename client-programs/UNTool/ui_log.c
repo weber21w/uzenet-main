@@ -1,5 +1,6 @@
 #include "input_keyboard.h"
 #include "ui_log.h"
+#include "diag_hook.h"
 #include "spiram.h"
 #include <stdio.h>
 #include <string.h>
@@ -51,7 +52,9 @@ static void mode_status(void){
 void EspModeSet(u8 mode){
     if(mode>ESP_MODE_ROM)mode=ESP_MODE_UNKNOWN;
     if(mode==esp_mode)return;
-    esp_mode=mode;mode_status();
+    esp_mode=mode;
+    if(DiagModeChanged)DiagModeChanged(mode);
+    mode_status();
 }
 
 void UiClear(void){

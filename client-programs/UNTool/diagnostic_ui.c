@@ -20,6 +20,12 @@ static void format_record(char* out,u16 index){
         PGM_P p=names;u8 id=r[3];if(id>5)id=0;while(id--){while(pgm_read_byte(p++)){}}
         char name[29];UiCopy_P(name,sizeof(name),p);
         snprintf_P(out,64,PSTR("%5u SSL %-25s attempt=%u"),tick,name,r[4]);
+    }else if(r[2]==DIAG_START && r[3]==4){
+        snprintf_P(out,64,PSTR("%5u WiFi step=%u result=%u join=%u"),tick,r[4],value>>8,value&255);
+    }else if(r[2]==DIAG_START && r[3]==5){
+        snprintf_P(out,64,PSTR("%5u WiFi received bytes=%u"),tick,value);
+    }else if(r[2]==DIAG_START && r[3]==6){
+        snprintf_P(out,64,PSTR("%5u ESP mode=%u (0=? 1=AT 2=tunnel 3=ROM)"),tick,r[4]);
     }else if(r[2]==DIAG_RESULT){
         char reason[46];UiCopy_P(reason,sizeof(reason),UzenetSslFailureTextFor(r[4]));
         snprintf_P(out,64,PSTR("%5u %s (%us)"),tick,reason,value/60);
@@ -41,7 +47,7 @@ u8 DiagExport(void){
             else if(index==4)strcpy_P(line,PSTR("kind 1=start 2=AT 3=SSL 4=result; stage is numeric ID"));
             else if(index==5)strcpy_P(line,PSTR("SSL stages: 0=wait 1=escape 2=status 3=resume 4=reply 5=OK"));
             else if(index==6)strcpy_P(line,PSTR("No command arguments, passwords, certificate or RX text"));
-            else if(index==7)strcpy_P(line,PSTR("Start IDs: 0=reset 1=WiFi/IP 2=FW low16 3=FW high16"));
+            else if(index==7)strcpy_P(line,PSTR("Start: 0=reset 1=IP 2/3=FW 4/5=WiFi error/RX 6=mode"));
             else if(index-8<DiagCount())format_record(line,index-8);
             u8 n=strlen(line);if(n>63)n=63;memcpy(sector+row*64,line,n);sector[row*64+63]='\n';
         }

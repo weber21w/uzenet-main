@@ -1,0 +1,71 @@
+name: UNTool checks
+on:
+  push:
+    paths: ['client-programs/UNTool/**', 'custom-firmware/**', 'uzenet-common/**', 'uzenet-site/admin/support.js', 'uzenet-site/test_support_ui.js', '.github/workflows/untool.yml']
+  pull_request:
+    paths: ['client-programs/UNTool/**', 'custom-firmware/**', 'uzenet-common/**', 'uzenet-site/admin/support.js', 'uzenet-site/test_support_ui.js', '.github/workflows/untool.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: untool-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Host and packaging regressions
+        working-directory: client-programs/UNTool
+        run: sh tests/run_host_tests.sh
+  avr:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lan: [0, 1]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install pinned AVR GCC 7.3 toolchain
+        run: |
+          curl --fail --location --retry 3 https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu.tar.bz2 -o "$RUNNER_TEMP/avr.tar.bz2"
+          echo "bd8c37f6952a2130ac9ee32c53f6a660feb79bee8353c8e289eb60fdcefed91e  $RUNNER_TEMP/avr.tar.bz2" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/avr"
+          tar -xjf "$RUNNER_TEMP/avr.tar.bz2" --strip-components=1 -C "$RUNNER_TEMP/avr"
+          echo "$RUNNER_TEMP/avr/bin" >> "$GITHUB_PATH"
+      - name: Fetch frozen inputs and build with timing and memory gates
+        working-directory: client-programs/UNTool
+        run: |
+          python3 tools/fetch_release_inputs.py
+          mkdir -p build/uzebox/bin
+          make -C build/uzebox/tools/packrom release DEST_DIR=../../bin
+          make -C default -j2 LAN_TERMINAL=${{ matrix.lan }} UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox
+      - name: Validate release preparation
+        if: matrix.lan == 1
+        working-directory: client-programs/UNTool
+        run: python3 tools/prepare_release.py --notes 'Continuous integration build. Hardware validation pending.' --output build/ci-release
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: untool-lan-${{ matrix.lan }}-${{ github.sha }}
+          path: |
+            client-programs/UNTool/default/UN_TOOL.UZE
+            client-programs/UNTool/default/*.map
+            client-programs/UNTool/build/ci-release/
+          if-no-files-found: error
+          retention-days: 14
+  lan-browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/untool-browser" --no-save playwright@1.65.2
+          "$RUNNER_TEMP/untool-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Physical UART bridge and browser regressions
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/untool-browser/node_modules"
+          python3 custom-firmware/tests/test_lan_terminal.py
+          node uzenet-site/test_support_ui.js

@@ -26,6 +26,7 @@ char esp_wifi_mac[18]="02:11:22:33:44:55";
 char esp_wifi_ip6[40]="2001:db8::42";
 static char screen[24][87];
 static u8 wifi,ssl,checks,resets,launched,raw,failed_restore;
+static u8 enrolled,wifi_setup,last_tool;
 static u16 choice;static u8 help_enabled,stock,versions;
 char esp_at_version[32];
 u8 EspAtReadVersion(void){versions++;strcpy(esp_at_version,"1.7.4.0 (stock)");return 1;}
@@ -58,7 +59,7 @@ u8 EspProbeWasCancelled(void){return 0;}
 u32 ToolInstalledBuild(void){return UNTOOL_BUILD;}
 u8 UzenetResumeBootSsl(void){assert(resets==1);checks++;raw=ssl==1&&!failed_restore;return raw;}
 u8 UzenetCheckSslAutoconnect(void){assert(checks==1&&resets==2);assert(uzenet_ssl_progress&&esp_apply_progress);uzenet_ssl_progress(UZSSL_WAIT,1);WaitVsync(120);esp_apply_progress(0);return failed_restore?2:ssl;}
-void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP)&&!esp_time_enabled);launched++;}
+void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG)&&!esp_time_enabled);launched++;last_tool=action;}
 u16 InputPad(void){return cancel_wifi?BTN_B:0;}
 u16 InputMenu(void){if(!inputs++)return choice;assert(inputs<3);return BTN_B;}
 u16 InputChooseAB(void){assert(stock);return BTN_B;}
@@ -67,12 +68,14 @@ static void show_time(void){}
 static u8 probe_with_screen(u32* baud){(void)baud;assert(0);return 0;}
 static u8 confirm_install(void){assert(0);return 0;}
 static u8 do_flash_only(void){assert(0);return 0;}
-static void setup_wifi(void){assert(!raw);}
+static void setup_wifi(void){assert(!raw);wifi_setup++;}
+static void do_enroll_uzenet(u8 pairing){assert(pairing==1&&!raw);enrolled++;}
 
 /* Generated verbatim from the production setup_start function. */
 #include "startup_update.inc"
 
 static void run(u8 network,u8 link,u16 button,u8 restore_failure){
+    enrolled=wifi_setup=last_tool=0;
     wifi=network;ssl=link;choice=button;failed_restore=restore_failure;
     checks=resets=launched=raw=inputs=wifi_calls=0;
     setup_start();
@@ -84,6 +87,10 @@ static void run(u8 network,u8 link,u16 button,u8 restore_failure){
     assert(strstr(screen[5],"Check for tool update"));
 }
 int main(void){
+    run(0,0,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Next 3/5"));
+    run(1,0,BTN_A,0);assert(enrolled==1&&!wifi_setup&&strstr(screen[16],"Next 4/5"));
+    run(1,0,BTN_A,1);assert(last_tool==ESP_TOOL_DIAG&&!enrolled&&!wifi_setup);
+    run(1,1,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Setup 5/5 verified"));
     run(1,1,BTN_X,0);assert(launched==1&&raw);
     run(1,1,BTN_B,0);assert(!launched&&!raw);
     run(1,0,BTN_X,0);assert(launched==1);

@@ -25,7 +25,12 @@ def run(mode):
     with urllib.request.urlopen(urllib.request.Request(base+path,data=body,headers=h),timeout=6) as r:
      data=r.read()
      return r.status,dict(r.headers),gzip.decompress(data) if r.headers.get('Content-Encoding')=='gzip' else data
-   except urllib.error.HTTPError as e:return e.code,dict(e.headers),e.read()
+   except urllib.error.HTTPError as e:
+    # A rejected oversized request may close with unread body bytes, causing a
+    # TCP reset after its HTTP status/headers have already arrived.
+    try: data=e.read()
+    except OSError: data=b''
+    return e.code,dict(e.headers),data
    except (urllib.error.URLError,OSError):return 0,{},b'Listener closed'
   try:
    assert request('/')[2].startswith(b'<!doctype html>')

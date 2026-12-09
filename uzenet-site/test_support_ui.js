@@ -31,10 +31,16 @@ const fs=require('fs'),path=require('path'),assert=require('assert');
   await page.getByRole('button',{name:'Claim session',exact:true}).click();
   await page.waitForFunction(()=>document.getElementById('state').textContent.includes('Admin #1'));
   assert(await page.locator('#claim').isDisabled());
-  events.push({seq:2,tick:3,kind:5,stage:0,result:0,value:4});
+  events.push({seq:2,tick:3,kind:5,stage:0,result:0,value:4},
+   {seq:3,tick:4,kind:1,stage:4,result:3,value:0x0102},
+   {seq:4,tick:5,kind:1,stage:5,result:0,value:24},
+   {seq:5,tick:6,kind:1,stage:6,result:2,value:0});
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
   await page.locator('#trace').filter({hasText:'TLS round trip 4 ticks (~67 ms)'}).waitFor();
-  assert.equal((await page.locator('#trace').textContent()).split('\n').length,2);
+  assert.equal((await page.locator('#trace').textContent()).split('\n').length,5);
+  assert((await page.locator('#trace').textContent()).includes('WiFi step=3 result=1 join=2'));
+  assert((await page.locator('#trace').textContent()).includes('WiFi received bytes=24'));
+  assert((await page.locator('#trace').textContent()).includes('ESP mode=TUNNEL'));
   if(process.env.SUPPORT_SCREENSHOT)await page.screenshot({path:process.env.SUPPORT_SCREENSHOT,fullPage:true});
   s.state='disconnected';s.resumable=1;
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
