@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Emulator lobby tests: build uzenet-relay, run it and the WebSocket gateway
+on loopback, and check lobby listing, filters, version checks and relaying
+between a UDP client and a WebSocket (browser) client.
+
+    python3 uzenet-relay/tests/test_lobby.py
+"""
+import base64
+import os
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RELAY_DIR = os.path.dirname(HERE)
+
+MAGIC = 0x555A524C
+HDR = struct.Struct("!IBBBBIIIHH")
+CREATE, JOIN, HEARTBEAT, LEAVE, LIST, LOBBY_LIST_REQ, RELAY_DATA = 0x10, 0x11, 0x12, 0x13, 0x15, 0x16, 0x20
+ROOM_CREATED, ROOM_JOINED, PEER_INFO, RELAY_FROM_PEER, LOBBY_LIST, ERROR = 0x30, 0x31, 0x32, 0x35, 0x38, 0x3F
+PUBLIC, EMU_LOBBY, IN_PROGRESS = 0x10, 0x20, 0x40
+ENTRY = struct.Struct("!8s16s48sI32sHBB")
+
+
+def free_port(kind=socket.SOCK_DGRAM):
+    s = socket.socket(socket.AF_INET, kind)
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+def packet(ptype, payload=b"", sid=0, rid=0, flags=0):
+    return HDR.pack(MAGIC, 1, ptype, flags, HDR.size, sid, rid, 0, len(payload), 0) + payload
+
+
+def room_req(code="", crc=0, name="P", room_flags=PUBLIC | EMU_LOBBY, title="GAME", version=None, direct=1):
+    base = struct.pack("!8sI16sBB2x", code.encode(), crc, name.encode(), direct, 1)
+    if version is None:
+        return base
+    return base + struct.pack("!B3x48s32s", room_flags, title.encode(), version.encode())
+
+
+def cstr(b):
+    return b.split(b"\0", 1)[0].decode()
+
+
+def parse(data):
+    magic, ver, ptype, flags, hlen, sid, rid, seq, plen, _ = HDR.unpack_from(data)
+    assert magic == MAGIC and hlen == HDR.size
+    return ptype, flags, sid, rid, data[HDR.size:HDR.size + plen]
+
+
+class UdpClient:
+    def __init__(self, port):
+        self.s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.s.settimeout(2)
+        self.addr = ("127.0.0.1", port)
+        self.sid = 0
+        self.rid = 0
+
+    def send(self, ptype, payload=b""):
+        self.s.sendto(packet(ptype, payload, self.sid, self.rid), self.addr)
+
+    def recv(self, want=None):
+        while True:
+            ptype, flags, sid, rid, payload = parse(self.s.recv(2048))
+            if want is None or ptype in want or ptype == ERROR:
+                return ptype, flags, sid, rid, payload
+
+    def enter(self, ptype, payload):
+        self.send(ptype, payload)
+        t, flags, sid, rid, p = self.recv({ROOM_CREATED, ROOM_JOINED})
+        if t in (ROOM_CREATED, ROOM_JOINED):
+            self.sid = struct.unpack_from("!I", p, 16)[0]
+            self.rid = rid
+            return t, cstr(p[:8])
+        return t, p
+
+    def close(self):
+        if self.sid:
+            self.send(LEAVE)
+        self.s.close()
+
+
+class WsClient:
+    """Minimal masked-frame WebSocket client for the gateway."""
+
+    def __init__(self, port, emscripten_port_msg=False):
+        self.s = socket.create_connection(("127.0.0.1", port), timeout=2)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall(("GET /emu_lobby/ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                        "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: binary\r\n\r\n" % key).encode())
+        head = b""
+        while b"\r\n\r\n" not in head:
+            head += self.s.recv(1)
+        assert b" 101 " in head, head
+        self.sid = 0
+        self.rid = 0
+        if emscripten_port_msg:
+            self.raw(b"\xff\xff\xff\xffport\x12\x34")
+
+    def raw(self, data):
+        mask = os.urandom(4)
+        n = len(data)
+        head = struct.pack("!BB", 0x82, 0x80 | n) if n < 126 else struct.pack("!BBH", 0x82, 0x80 | 126, n)
+        self.s.sendall(head + mask + bytes(b ^ mask[i & 3] for i, b in enumerate(data)))
+
+    def send(self, ptype, payload=b""):
+        self.raw(packet(ptype, payload, self.sid, self.rid))
+
+    def _read(self, n):
+        out = b""
+        while len(out) < n:
+            chunk = self.s.recv(n - len(out))
+            if not chunk:
+                raise EOFError
+            out += chunk
+        return out
+
+    def recv(self, want=None):
+        while True:
+            b0, b1 = self._read(2)
+            n = b1 & 0x7F
+            if n == 126:
+                n = struct.unpack("!H", self._read(2))[0]
+            data = self._read(n)
+            if b0 & 0x0F != 2:
+                continue
+            ptype, flags, sid, rid, payload = parse(data)
+            if want is None or ptype in want or ptype == ERROR:
+                return ptype, flags, sid, rid, payload
+
+    enter = UdpClient.enter
+
+    def close(self):
+        self.s.close()
+
+
+class LobbyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        subprocess.check_call(["make", "-s", "-C", RELAY_DIR])
+        cls.port = free_port()
+        cls.ws_port = free_port(socket.SOCK_STREAM)
+        cls.relay = subprocess.Popen([os.path.join(RELAY_DIR, "uzenet-relay"), "--bind", "127.0.0.1",
+                                      "--port", str(cls.port), "--state-dir", cls.tmp], stdout=subprocess.DEVNULL)
+        cls.ws = subprocess.Popen([sys.executable, os.path.join(RELAY_DIR, "uzenet-relay-ws.py"), "--port", str(cls.ws_port),
+                                   "--relay-port", str(cls.port)])
+        for _ in range(50):
+            try:
+                socket.create_connection(("127.0.0.1", cls.ws_port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ws.terminate()
+        cls.relay.terminate()
+        cls.ws.wait()
+        cls.relay.wait()
+
+    def lobby(self, client, crc=0, version="", flags=0, offset=0, limit=0):
+        client.send(LOBBY_LIST_REQ, struct.pack("!IHBB32s", crc, offset, limit, flags, version.encode()))
+        t, _, _, _, p = client.recv({LOBBY_LIST})
+        self.assertEqual(t, LOBBY_LIST)
+        total, off, count = struct.unpack_from("!HHB", p)
+        self.assertEqual(len(p), 8 + count * ENTRY.size)
+        entries = []
+        for i in range(count):
+            code, host, title, app, ver, age, members, eflags = ENTRY.unpack_from(p, 8 + i * ENTRY.size)
+            entries.append(dict(code=cstr(code), host=cstr(host), title=cstr(title), crc=app,
+                                version=cstr(ver), members=members, flags=eflags))
+        return total, entries
+
+    def test_lobby_filter_join_and_relay(self):
+        host = UdpClient(self.port)
+        other = UdpClient(self.port)
+        legacy = UdpClient(self.port)
+        private = UdpClient(self.port)
+        t, code = host.enter(CREATE, room_req(crc=0x1234, name="Alice", title="MEGATRIS", version="v1.0"))
+        self.assertEqual(t, ROOM_CREATED)
+        other.enter(CREATE, room_req(crc=0x5678, name="Bob", title="BUGZ", version="v1.0"))
+        legacy.enter(CREATE, room_req(crc=0x1234, name="Old"))  # v1 payload: public, but not a lobby match
+        private.enter(CREATE, room_req(crc=0x1234, name="Eve", room_flags=EMU_LOBBY, version="v1.0"))
+
+        watcher = UdpClient(self.port)
+        total, entries = self.lobby(watcher, version="v1.0")
+        self.assertEqual([e["host"] for e in entries], ["Alice", "Bob"])  # oldest first
+        total, entries = self.lobby(watcher, crc=0x1234, version="v1.0")
+        self.assertEqual((total, entries[0]["code"], entries[0]["title"], entries[0]["crc"]), (1, code, "MEGATRIS", 0x1234))
+        self.assertEqual(self.lobby(watcher, version="v2.0")[0], 0)
+        self.assertEqual(self.lobby(watcher, limit=1, offset=1)[1][0]["host"], "Bob")
+
+        # A different version is refused with a message naming the host's version.
+        wrong = UdpClient(self.port)
+        t, p = wrong.enter(JOIN, room_req(code=code, crc=0x1234, name="W", version="v0.9"))
+        self.assertEqual(t, ERROR)
+        self.assertEqual(struct.unpack_from("!H", p)[0], 10)
+        self.assertIn("v1.0", cstr(p[2:]))
+        t, p = wrong.enter(JOIN, room_req(code=code, crc=0x1234, name="W"))  # no version at all
+        self.assertEqual(t, ERROR)
+
+        # A browser joins through the gateway, relay-only, and data flows both ways.
+        browser = WsClient(self.ws_port, emscripten_port_msg=True)
+        t, joined = browser.enter(JOIN, room_req(code=code, crc=0x1234, name="Web", version="v1.0", direct=0))
+        self.assertEqual((t, joined), (ROOM_JOINED, code))
+        t, flags, _, _, info = host.recv({PEER_INFO})
+        self.assertEqual(t, PEER_INFO)
+        self.assertFalse(flags & 0x01, "browser must not be offered for direct punching")
+        self.assertEqual(cstr(info[12:28]), "Web")
+        host.send(RELAY_DATA, b"hello browser")
+        self.assertEqual(browser.recv({RELAY_FROM_PEER})[4], b"hello browser")
+        browser.send(RELAY_DATA, b"hello native")
+        self.assertEqual(host.recv({RELAY_FROM_PEER})[4], b"hello native")
+
+        # Full matches are hidden unless asked for, then marked in progress.
+        self.assertEqual(self.lobby(watcher, crc=0x1234)[0], 0)
+        total, entries = self.lobby(watcher, crc=0x1234, flags=1)
+        self.assertEqual((total, entries[0]["members"]), (1, 2))
+        self.assertTrue(entries[0]["flags"] & IN_PROGRESS)
+
+        # The legacy public list still sees the old-style room.
+        watcher.send(LIST, struct.pack("!IB3x", 0, 8))
+        p = watcher.recv({0x37})[4]
+        self.assertIn("Old", [cstr(p[4 + i * 76 + 8:4 + i * 76 + 24]) for i in range(p[0])])
+
+        for c in (host, other, legacy, private, watcher, wrong, browser):
+            c.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -541,6 +541,10 @@ https://$DOMAIN {
 	handle /api/* {
 		reverse_proxy 127.0.0.1:5000
 	}
+	handle /emu_lobby/ws {
+		reverse_proxy 127.0.0.1:43811
+	}
+	redir /emu_lobby /emu_lobby/
 	handle {
 		root * /opt/uzenet/uzenet-site
 		file_server

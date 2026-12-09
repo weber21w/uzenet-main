@@ -157,3 +157,57 @@ Current server timeout:
 
 This pass adds lightweight public-room discovery over the same UDP relay protocol.
 Hosts may mark a room public or private at create time. Public rooms with only a host present are returned by `UZRLT_LIST_REQ`, so clients can browse and auto-join without manually typing the room code. Private rooms remain code-only and are not listed.
+
+
+## Emulator lobby
+
+The emulator lobby lists netplay matches between emulators (CUzeboxEX, native
+or in a browser). It is separate from Uzenet gameplay. A lobby match is an
+ordinary public room, so joining, punching and relaying work as above.
+
+### Creating and joining with a version
+
+`CREATE_REQ` and `JOIN_REQ` may carry `uzrl_room_req_v3_t`: the v2 request
+(`uzrl_room_req_t`, `room_flags`, `game_title[48]`) followed by
+`emu_version[32]`, the emulator's version name (CUzeboxEX `VER_NAME`). Older
+relays read only the prefix they know.
+
+- A `CREATE_REQ` whose `room_flags` include `PUBLIC_ROOM (0x10)` and
+  `EMU_LOBBY (0x20)` makes a lobby match. Its `app_id` is the ROM CRC.
+- A `JOIN_REQ` to a room created with a version must give the same version.
+  Otherwise the relay answers `ERROR` with code `VERSION_MISMATCH (10)` and the
+  text `VERSION MISMATCH: HOST HAS <version>`. The room-full and app checks
+  still apply.
+
+### `LOBBY_LIST_REQ (0x16)` -> `LOBBY_LIST (0x38)`
+
+Request payload, `uzrl_lobby_list_req_t` (40 bytes):
+
+- `app_id_be`: ROM CRC to match, or `0` for any game
+- `offset_be`: first match to return
+- `limit`: matches to return, at most 10 (`0` means 10)
+- `flags`: `INCLUDE_FULL (0x01)` also lists matches that a guest has joined
+- `emu_version[32]`: version to match, or empty for any
+
+Matches are ordered oldest first. The reply, `uzrl_lobby_list_resp_t`, carries
+`total_be` (all matches that pass the filters), `offset_be`, `count` and then
+`count` entries of `uzrl_lobby_entry_t` (112 bytes each); only those entries are
+sent:
+
+- `room_code[8]`, `host_name[16]`, `game_title[48]`
+- `app_id_be` (ROM CRC), `emu_version[32]`
+- `age_s_be`: seconds since the match was created
+- `member_count`
+- `flags`: `PUBLIC_ROOM | EMU_LOBBY`, plus `IN_PROGRESS (0x40)` once a guest has joined
+
+A relay without the lobby answers `ERROR` (`UNSUPPORTED`). Lobby matches also
+appear in the older `LIST_REQ` public-room list.
+
+### Browser clients
+
+`uzenet-relay-ws` lets browsers use this protocol over WebSocket: each binary
+WebSocket message is one datagram to or from the relay, through a UDP socket
+of its own per connection, so the relay sees each browser as a separate
+client. Browsers ask for relay only (`want_direct = 0`), so native peers never
+try to punch to them. The 10-byte port announcement that Emscripten's socket
+layer sends first (`FF FF FF FF 'p' 'o' 'r' 't'` + port) is dropped.

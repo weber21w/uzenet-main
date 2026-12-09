@@ -74,3 +74,56 @@ That means:
 
 This pass adds lightweight public-room discovery over the same UDP relay protocol.
 Hosts may mark a room public or private at create time. Public rooms with only a host present are returned by `UZRLT_LIST_REQ`, so clients can browse and auto-join without manually typing the room code. Private rooms remain code-only and are not listed.
+
+
+## Emulator lobby
+
+The relay also serves the emulator matchmaking lobby used by CUzeboxEX
+(**Simple Netplay**, lobby server `uzenet.us` by default) and by the
+`uzenet.us/emu_lobby/` page. A lobby match is a public room tagged with the
+ROM CRC and the emulator's version; the lobby lists waiting matches by game and
+version and refuses joins from another version. See
+[PROTOCOL.md](PROTOCOL.md#emulator-lobby).
+
+## WebSocket gateway for browsers
+
+`uzenet-relay-ws.py` (Python 3 standard library only) lets browser pages and
+the browser build of CUzeboxEX reach the relay. Each WebSocket connection gets
+its own UDP socket to the relay; each binary message is one datagram.
+
+```bash
+./uzenet-relay-ws.py --bind 127.0.0.1 --port 43811 --relay-host 127.0.0.1 --relay-port 43810
+```
+
+Options: `--max-clients` (256), `--max-per-ip` (8), `--rate` (messages per
+second per connection, 400), `--trust-proxy` (take the client address from
+`X-Forwarded-For`, for use behind Caddy), `--verbose`.
+
+`install-uzenet-relay.sh` installs it as `/usr/local/bin/uzenet-relay-ws` with
+the `uzenet-relay-ws` systemd service, and the Caddyfile written by
+`install-uzenet-core.sh` proxies `/emu_lobby/ws` to it.
+
+## Tests
+
+```bash
+python3 tests/test_lobby.py -v
+```
+
+builds the relay and runs it with the gateway on loopback: lobby ordering,
+game and version filters, paging, version-mismatch refusal, a browser guest
+joining over WebSocket and relaying data with a UDP host, and the legacy
+public-room list.
+
+## Browser play on the lobby page
+
+The lobby page lists matches without anything else installed. To let visitors
+play in the browser too, build CUzeboxEX with
+`make TSYS=emscripten FLAG_WEB_NETPLAY=1 VER_NAME=<native release name>`, copy
+`cuzebox.js` and `cuzebox.wasm` to `uzenet-site/emu_lobby/` on the server and
+add `emulator.json` there:
+
+```json
+{"script":"cuzebox.js","version":"<native release name>"}
+```
+
+Browser players can only play native players of that same version.

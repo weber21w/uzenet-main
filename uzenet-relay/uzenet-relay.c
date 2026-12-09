@@ -7,6 +7,7 @@
 #include <signal.h>
 #include <stdarg.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,6 +58,7 @@ typedef struct {
 	uint8_t room_flags;
 	char host_name[UZRL_NAME_LEN];
 	char game_title[UZRL_GAME_TITLE_LEN];
+	char emu_version[UZRL_EMU_VERSION_LEN];
 	uint64_t created_ms;
 } uzrl_room_t;
 
@@ -157,6 +159,19 @@ static void sanitize_game_title(char *title)
 		strncpy(title, "UNKNOWN GAME", UZRL_GAME_TITLE_LEN - 1);
 		title[UZRL_GAME_TITLE_LEN - 1] = '\0';
 	}
+}
+
+/* Version names are printable ASCII without spaces; anything else is dropped. */
+static void sanitize_emu_version(char *ver)
+{
+	size_t i;
+	size_t o = 0;
+	ver[UZRL_EMU_VERSION_LEN - 1] = '\0';
+	for (i = 0; i < UZRL_EMU_VERSION_LEN - 1 && ver[i]; ++i) {
+		unsigned char c = (unsigned char)ver[i];
+		if (c > 32 && c < 127) ver[o++] = (char)c;
+	}
+	ver[o] = '\0';
 }
 
 static void sanitize_room_code(char *code)
@@ -368,7 +383,7 @@ static void send_error(uzrl_server_t *srv, const struct sockaddr_storage *addr, 
 	uzrl_error_t err;
 	memset(&err, 0, sizeof(err));
 	err.code_be = htons(code);
-	strncpy(err.message, msg, sizeof(err.message) - 1);
+	snprintf(err.message, sizeof(err.message), "%s", msg);
 	send_packet_raw(srv, addr, addr_len, UZRLT_ERROR, 0, session_id, room_id, 0, &err, sizeof(err));
 }
 
@@ -503,9 +518,16 @@ static void destroy_client(uzrl_server_t *srv, uzrl_client_t *client, const char
 	free_client(client);
 }
 
-static int parse_room_req(const uint8_t *payload, size_t payload_len, uzrl_room_req_t *out, uint8_t *room_flags, char *game_title)
+static int parse_room_req(const uint8_t *payload, size_t payload_len, uzrl_room_req_t *out, uint8_t *room_flags, char *game_title, char *emu_version)
 {
 	if (payload_len < sizeof(*out)) return -1;
+	if (emu_version != NULL) {
+		emu_version[0] = '\0';
+		if (payload_len >= sizeof(uzrl_room_req_v3_t)) {
+			memcpy(emu_version, payload + offsetof(uzrl_room_req_v3_t, emu_version), UZRL_EMU_VERSION_LEN);
+			sanitize_emu_version(emu_version);
+		}
+	}
 	memcpy(out, payload, sizeof(*out));
 	out->room_code[UZRL_ROOM_CODE_LEN - 1] = '\0';
 	out->name[UZRL_NAME_LEN - 1] = '\0';
@@ -545,9 +567,10 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 	uzrl_room_resp_t resp;
 	char ab[128];
 	char game_title[UZRL_GAME_TITLE_LEN];
+	char emu_version[UZRL_EMU_VERSION_LEN];
 	uint8_t room_flags = UZRL_FLAG_PUBLIC_ROOM;
 
-	if (parse_room_req(payload, payload_len, &req, &room_flags, game_title) != 0) {
+	if (parse_room_req(payload, payload_len, &req, &room_flags, game_title, emu_version) != 0) {
 		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "bad create payload");
 		return;
 	}
@@ -581,9 +604,10 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 	} else generate_room_code(srv, room->room_code);
 	room->app_id = client->app_id;
 	room->host_session_id = client->session_id;
-	room->room_flags = (room_flags & UZRL_FLAG_PUBLIC_ROOM);
+	room->room_flags = (room_flags & (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY));
 	snprintf(room->host_name, sizeof(room->host_name), "%s", client->name);
 	snprintf(room->game_title, sizeof(room->game_title), "%s", game_title);
+	snprintf(room->emu_version, sizeof(room->emu_version), "%s", emu_version);
 	client->room_id = room->room_id;
 	client->seat_index = UZRL_ROOM_HOST_SEAT;
 	fill_room_response(&resp, room, client, room_member_count(room));
@@ -594,9 +618,11 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 		UZRL_FLAG_ROOM_OWNER,
 		room->room_id, &resp, sizeof(resp));
 	addr_to_string(src, src_len, ab, sizeof(ab));
-	srv_log(srv, "Created room %s app=%08X host=%s session=%08X name=%s public=%u title=%s",
+	srv_log(srv, "Created room %s app=%08X host=%s session=%08X name=%s public=%u lobby=%u version=%s title=%s",
 		room->room_code, room->app_id, ab, client->session_id, client->name,
-		(room->room_flags & UZRL_FLAG_PUBLIC_ROOM) ? 1U : 0U, room->game_title);
+		(room->room_flags & UZRL_FLAG_PUBLIC_ROOM) ? 1U : 0U,
+		(room->room_flags & UZRL_FLAG_EMU_LOBBY) ? 1U : 0U,
+		room->emu_version[0] ? room->emu_version : "-", room->game_title);
 }
 
 static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
@@ -607,9 +633,10 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 	uzrl_client_t *client;
 	uzrl_room_resp_t resp;
 	char ab[128];
+	char emu_version[UZRL_EMU_VERSION_LEN];
 	uint32_t app;
 
-	if (parse_room_req(payload, payload_len, &req, NULL, NULL) != 0) {
+	if (parse_room_req(payload, payload_len, &req, NULL, NULL, emu_version) != 0) {
 		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "bad join payload");
 		return;
 	}
@@ -624,6 +651,17 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 	}
 	if (room->guest_session_id) {
 		send_error(srv, src, src_len, hdr_session_id, room->room_id, UZRL_ERR_ROOM_FULL, "room full");
+		return;
+	}
+	/* Netplay only works between identical emulator versions. Rooms made by
+	 * clients that send no version keep the old behaviour. */
+	if (room->emu_version[0] && strcmp(room->emu_version, emu_version) != 0) {
+		char msg[48];
+		snprintf(msg, sizeof(msg), "VERSION MISMATCH: HOST HAS %s", room->emu_version);
+		send_error(srv, src, src_len, hdr_session_id, room->room_id, UZRL_ERR_VERSION_MISMATCH, msg);
+		addr_to_string(src, src_len, ab, sizeof(ab));
+		srv_log(srv, "Refused join of room %s from %s: version %s, host has %s",
+			room->room_code, ab, emu_version[0] ? emu_version : "-", room->emu_version);
 		return;
 	}
 	client = hdr_session_id ? find_client_by_session(srv, hdr_session_id) : NULL;
@@ -787,6 +825,66 @@ static void handle_list_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 	send_packet_raw(srv, src, src_len, UZRLT_ROOM_LIST, 0U, hdr_session_id, 0U, 0U, &resp, sizeof(resp));
 }
 
+/*
+ * Emulator matchmaking lobby: public rooms flagged UZRL_FLAG_EMU_LOBBY,
+ * filtered by game (app_id = ROM CRC) and emulator version, oldest first so
+ * the player who has waited longest is matched first. A lobby match is an
+ * ordinary relay room, so joining one uses JOIN_REQ with its room code.
+ */
+static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_lobby_list_req_t req;
+	uzrl_lobby_list_resp_t resp;
+	int order[UZRL_MAX_ROOMS];
+	int n = 0;
+	unsigned offset;
+	unsigned limit;
+	uint32_t app_id;
+	uint64_t now = now_ms();
+
+	memset(&req, 0, sizeof(req));
+	memcpy(&req, payload, payload_len < sizeof(req) ? payload_len : sizeof(req));
+	app_id = ntohl(req.app_id_be);
+	sanitize_emu_version(req.emu_version);
+	offset = ntohs(req.offset_be);
+	limit = req.limit ? req.limit : UZRL_LOBBY_LIST_MAX;
+	if (limit > UZRL_LOBBY_LIST_MAX) limit = UZRL_LOBBY_LIST_MAX;
+
+	for (int i = 0; i < UZRL_MAX_ROOMS; ++i) {
+		const uzrl_room_t *room = &srv->rooms[i];
+		int j;
+		if (!room->used || !room->host_session_id) continue;
+		if ((room->room_flags & (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY)) != (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY)) continue;
+		if (room->guest_session_id && !(req.flags & UZRL_LOBBY_LIST_INCLUDE_FULL)) continue;
+		if (app_id && room->app_id != app_id) continue;
+		if (req.emu_version[0] && strcmp(room->emu_version, req.emu_version) != 0) continue;
+		for (j = n; j > 0 && srv->rooms[order[j - 1]].created_ms > room->created_ms; --j) order[j] = order[j - 1];
+		order[j] = i;
+		++n;
+	}
+
+	memset(&resp, 0, sizeof(resp));
+	resp.total_be = htons((uint16_t)n);
+	resp.offset_be = htons((uint16_t)offset);
+	for (unsigned k = offset; k < (unsigned)n && resp.count < limit; ++k) {
+		const uzrl_room_t *room = &srv->rooms[order[k]];
+		uzrl_lobby_entry_t *ent = &resp.entries[resp.count++];
+		uint64_t age = (now - room->created_ms) / 1000ULL;
+		memcpy(ent->room_code, room->room_code, sizeof(ent->room_code));
+		memcpy(ent->host_name, room->host_name, sizeof(ent->host_name));
+		memcpy(ent->game_title, room->game_title, sizeof(ent->game_title));
+		memcpy(ent->emu_version, room->emu_version, sizeof(ent->emu_version));
+		ent->app_id_be = htonl(room->app_id);
+		ent->age_s_be = htons(age > 65535ULL ? 65535U : (uint16_t)age);
+		ent->member_count = room_member_count(room);
+		ent->flags = room->room_flags | (room->guest_session_id ? UZRL_FLAG_IN_PROGRESS : 0);
+	}
+	/* Send only the filled entries. */
+	send_packet_raw(srv, src, src_len, UZRLT_LOBBY_LIST, 0U, hdr_session_id, 0U, 0U, &resp,
+		(uint16_t)(offsetof(uzrl_lobby_list_resp_t, entries) + resp.count * sizeof(uzrl_lobby_entry_t)));
+}
+
 static void handle_packet(uzrl_server_t *srv, const uint8_t *packet, size_t packet_len,
 	const struct sockaddr_storage *src, socklen_t src_len)
 {
@@ -819,6 +917,7 @@ static void handle_packet(uzrl_server_t *srv, const uint8_t *packet, size_t pack
 		case UZRLT_LEAVE: handle_leave(srv, src, src_len, sid); break;
 		case UZRLT_PUNCH_OK: handle_punch_ok(srv, src, src_len, sid); break;
 		case UZRLT_LIST_REQ: handle_list_req(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_LOBBY_LIST_REQ: handle_lobby_list_req(srv, src, src_len, sid, payload, plen); break;
 		case UZRLT_RELAY_DATA: handle_relay_data(srv, src, src_len, sid, rid, hdr.flags, payload, plen); break;
 		default: send_error(srv, src, src_len, sid, rid, UZRL_ERR_UNSUPPORTED, "unsupported packet type"); break;
 	}
