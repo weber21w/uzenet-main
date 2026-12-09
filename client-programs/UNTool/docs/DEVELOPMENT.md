@@ -48,7 +48,7 @@ number must increase for a new public release. Only Git-tracked source files are
 archived, so local untracked files cannot enter a release accidentally. Then:
 
 ```sh
-python3 tools/prepare_release.py --build --output build/untool-2026120906 \
+python3 tools/prepare_release.py --build --output build/untool-2026120907 \
   --notes 'Guided setup, clearer next actions and expanded diagnostics.'
 ```
 
@@ -72,3 +72,7 @@ and verify the public download, card and hardware manifest afterward.
 
 The output directory is a developer release bundle. Users copy **only
 UN_TOOL.UZE** to the SD card. It contains all required runtime data.
+
+Display preference uses EEPROM block `0x1002` (versioned signature, 0-6 bounds
+and complement check); host preference remains block `0x1001`. Helper actions
+131-134 select installer, repair, calibration and summary inside DIAG.

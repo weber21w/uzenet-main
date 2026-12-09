@@ -1,4 +1,5 @@
 #include "esp_recovery.h"
+#include "diag_hook.h"
 #include "esp_rom.h"
 #include "esp_hw.h"
 #include "esp_cfg.h"
@@ -30,6 +31,7 @@ EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmed(EspProgres
     if(!EspRomFlashId(&flash_id) || !(layout=EspDetectLayoutFromFlashId(flash_id)))
         return ESP_REC_FLASH_ID_FAIL;
     g_cfg.flash_size=layout->id;
+    if(DiagFlashDetected)DiagFlashDetected(layout->id);
     EspFirmwareInfo info;
     EspFwCheckResult fw;
     u32 left,file_offset=0;

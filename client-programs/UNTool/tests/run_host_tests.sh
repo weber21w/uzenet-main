@@ -260,3 +260,14 @@ cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -DUNTOOL_LAN_TE
 python3 tests/test_lan_build_modes.py
 
 python3 tests/test_wifi_setup_flow.py
+cc -std=gnu99 -Wall -Wextra -Werror -Itests/fake -I. tests/ui_settings_test.c ui_settings.c -o /tmp/untool-ui-settings
+/tmp/untool-ui-settings
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 -Itests/fake -I. tests/maintenance_test.c maintenance.c -Wl,--gc-sections -o /tmp/untool-maintenance
+/tmp/untool-maintenance
+
+cc -std=gnu99 -Wall -Wextra -Werror -DUNTOOL_RUNTIME_LAYOUT -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 -ffunction-sections -fdata-sections -fsanitize=address,undefined -Itests/fake -I. tests/mode_status_ui_test.c ui_log.c -Wl,--gc-sections -o /tmp/untool-runtime-layout
+/tmp/untool-runtime-layout
+
+/tmp/untool-ui-settings valid
+/tmp/untool-ui-settings bad
+/tmp/untool-ui-settings corrupt

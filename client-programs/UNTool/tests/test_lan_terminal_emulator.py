@@ -34,9 +34,9 @@ try:
   except AssertionError:run(60)
  else:raise AssertionError('startup did not reach Tools')
  original=memory('FLASH',0,128)
- screen_contains('1 of 24')
- for _ in range(23):press(32)
- screen_contains('> LAN UART terminal');screen_contains('24 of 24');shot('lan-terminal-menu')
+ screen_contains('1 of 27')
+ for _ in range(26):press(32)
+ screen_contains('> LAN UART terminal');screen_contains('27 of 27');shot('lan-terminal-menu')
  press(256)
  for _ in range(60):
   run(60)

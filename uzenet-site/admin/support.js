@@ -14,6 +14,12 @@
   if(e.kind===1&&e.stage===4)return prefix+`WiFi step=${e.result} result=${e.value>>>8} join=${e.value&255}`;
   if(e.kind===1&&e.stage===5)return prefix+`WiFi received bytes=${e.value}`;
   if(e.kind===1&&e.stage===6)return prefix+`ESP mode=${['UNKNOWN','AT','TUNNEL','ROM'][e.result]||'UNKNOWN'}`;
+  if(e.kind===1&&e.stage===7)return prefix+`IPv4 octets 1-2: ${e.value&255}.${e.value>>>8}`;
+  if(e.kind===1&&e.stage===8)return prefix+`IPv4 octets 3-4: ${e.value&255}.${e.value>>>8}`;
+  if(e.kind===1&&e.stage===9)return prefix+`Detected flash: ${['512K','1M','2M','4M'][e.result]||'unknown'}`;
+  if(e.kind===1&&e.stage===10)return prefix+'DNS resolution verified';
+  if(e.kind===1&&e.stage===11)return prefix+'TCP connection verified';
+  if(e.kind===1&&e.stage===12)return prefix+`Saved SSL repair result=${e.result} (credentials unchanged)`;
   if(e.kind===2)return prefix+`AT ${commands[e.stage]||'unknown'} ${['OK','ERROR','TIMEOUT'][e.result]||e.result} rx=${e.value}`;
   if(e.kind===3)return prefix+`SSL ${ssl[e.stage]||e.stage} attempt=${e.result}`;
   if(e.kind===5)return prefix+`TLS round trip ${e.value} ticks (~${Math.round(e.value*1000/60)} ms)`;

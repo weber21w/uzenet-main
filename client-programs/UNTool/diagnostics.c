@@ -45,3 +45,16 @@ u8 DiagCommand(const char* cmd,u8 flash){
 void DiagAtResult(const char* cmd,u8 flash,u8 result,u16 rx){DiagRecord(DIAG_AT,DiagCommand(cmd,flash),result,rx);}
 
 void DiagModeChanged(u8 mode){DiagRecord(DIAG_START,6,mode,0);}
+
+void DiagFlashDetected(u8 layout){DiagRecord(DIAG_START,9,layout,0);}
+void DiagWifiSnapshot(const char* ip){
+ u8 octets[4];
+ for(u8 i=0;i<4;i++){
+  u16 n=0;u8 count=0;
+  while(*ip>='0'&&*ip<='9'){n=n*10+*ip++-'0';if(++count>3||n>255)return;}
+  if(!count||(i<3?*ip++!='.':*ip!=0))return;
+  octets[i]=n;
+ }
+ DiagRecord(DIAG_START,7,0,(u16)octets[0]|(u16)octets[1]<<8);
+ DiagRecord(DIAG_START,8,0,(u16)octets[2]|(u16)octets[3]<<8);
+}

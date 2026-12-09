@@ -57,7 +57,9 @@ void EspModeSet(u8 mode){
     mode_status();
 }
 
+void UiSettingsLoad(void) __attribute__((weak));
 void UiClear(void){
+    if(UiSettingsLoad)UiSettingsLoad();
     progress_active=0;
 	ClearVram();
 	memset(vram,' ',(u16)UI_W*UI_H);
@@ -133,6 +135,7 @@ void UiLogAdd_P(PGM_P s){
 /* Mode 80 uses scanlines, despite the old public prototype's parameter name.
  * Keep sync timing unchanged; render one text row (8 lines), centered within
  * the normal 24-row display. Restore before any prompts/results are shown. */
+u8 UiInProgress(void){return progress_active;}
 void __attribute__((noinline)) UiProgressBegin(void){
     UiClear(); g_count=0;
     UI_PRINT(2,0,"Working...");

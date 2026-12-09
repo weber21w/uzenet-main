@@ -30,7 +30,7 @@ u8 EspToolResume(void){
     u8 h[8]; ram_bus();
     SpiRamReadInto(MARKER_BANK,MARKER_ADDR,h,sizeof(h));
     SpiRamWriteU8(MARKER_BANK,MARKER_ADDR,0); /* consume before any startup work */
-    if(memcmp_P(h,PSTR("ESPT"),4) || (h[4]&15)!=2 || (h[5]!=ESP_TOOL_CONSOLE && h[5]!=ESP_TOOL_UPDATE && h[5]!=ESP_TOOL_RETURN && h[5]!=ESP_TOOL_ACCOUNT && h[5]!=ESP_TOOL_REGISTER && h[5]!=ESP_TOOL_INVITE && h[5]!=ESP_TOOL_WIFI && h[5]!=ESP_TOOL_DIAG && h[5]!=ESP_TOOL_HELP
+    if(memcmp_P(h,PSTR("ESPT"),4) || (h[4]&15)!=2 || (h[5]!=ESP_TOOL_CONSOLE && h[5]!=ESP_TOOL_UPDATE && h[5]!=ESP_TOOL_RETURN && h[5]!=ESP_TOOL_ACCOUNT && h[5]!=ESP_TOOL_REGISTER && h[5]!=ESP_TOOL_INVITE && h[5]!=ESP_TOOL_WIFI && h[5]!=ESP_TOOL_DIAG && h[5]!=ESP_TOOL_HELP && h[5]!=ESP_TOOL_INSTALL && h[5]!=ESP_TOOL_REPAIR && h[5]!=ESP_TOOL_DISPLAY && h[5]!=ESP_TOOL_SUMMARY
 #if UNTOOL_LAN_TERMINAL
         && h[5]!=ESP_TOOL_LAN
 #endif
@@ -47,7 +47,7 @@ void __attribute__((noinline)) EspToolLaunch(u8 action){
         UiLogWait(); return;
     }
     UI_LOG_CLEAR("Loading tool...");
-    if(!EspSdBootAt(action==ESP_TOOL_RETURN?0:action==ESP_TOOL_CONSOLE?ESP_TERMINAL_OFFSET:action==ESP_TOOL_WIFI?ESP_WIFI_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP
+    if(!EspSdBootAt(action==ESP_TOOL_RETURN?0:action==ESP_TOOL_CONSOLE?ESP_TERMINAL_OFFSET:action==ESP_TOOL_WIFI?ESP_WIFI_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP||action==ESP_TOOL_INSTALL||action==ESP_TOOL_REPAIR||action==ESP_TOOL_DISPLAY||action==ESP_TOOL_SUMMARY
 #if UNTOOL_LAN_TERMINAL
         ||action==ESP_TOOL_LAN
 #endif

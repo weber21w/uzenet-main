@@ -105,6 +105,7 @@ OBJECTS = \
 	video_sync.o \
 	video_stack.o \
 	ui_log.o \
+	ui_settings.o \
 	input_pad.o \
 	input_keyboard.o \
 	input_text.o \
@@ -408,7 +409,7 @@ diagnostic_ui.o: ../diagnostic_ui.c ../diagnostics.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 diagnostic_main.o: ../diagnostic_main.c ../diagnostics.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-DIAG.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) diagnostic_main.o diagnostics.o diagnostic_ui.o remote_help.o $(LAN_TERMINAL_OBJECTS) pff_write.o diskio_write.o
+DIAG.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) diagnostic_main.o diagnostics.o diagnostic_ui.o remote_help.o installer.o maintenance.o $(LAN_TERMINAL_OBJECTS) pff_write.o diskio_write.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
@@ -436,3 +437,11 @@ remote_help_state.o: ../remote_help_state.c ../remote_help_state.h
 
 lan_terminal.o: ../lan_terminal.c ../lan_terminal.h ../../../uzenet-common/lan_terminal.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+ui_settings.o: ../ui_settings.c ../ui_layout.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+installer.o: ../installer.c ../esp_recovery.h ../untool_version.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+maintenance.o: ../maintenance.c ../ui_layout.h ../untool_version.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+ui_settings.o installer.o maintenance.o: network_ota_build.flags

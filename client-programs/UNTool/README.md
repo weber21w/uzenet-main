@@ -1,7 +1,7 @@
 # UzeNet Tool v1.2
 
 Uzebox setup and diagnostics for ESP8266 UzeNet adapters. Source: `client-programs/UNTool`.
-The current source is **v1.2, build 2026120906**. The pinned public download is
+The current source is **v1.2, build 2026120907**. The pinned public download is
 build **2026120905** until the new source build is explicitly published. Earlier
 development version labels have been retired.
 
@@ -38,3 +38,12 @@ The shared display inset defaults to three extra columns (`UI_TEXT_SHIFT=3`,
 range 0-6). The ESP32-C3 build is separate; see
 [its support notes](../../custom-firmware/ESP32-C3.md). Hardware validation of
 new builds remains separate from automated software tests.
+
+Tools now includes **Repair saved SSL**, **Display calibration**, and **Device
+summary**. Repair reuses installed credentials, checks DNS/TCP first and requires
+consent before changing saved transport settings. Calibration saves an inset of
+0-6 columns in EEPROM across resets and embedded helpers. Summary reads the
+recorded trace without disturbing a live tunnel. Installer code runs in the
+embedded diagnostics helper; no additional SD files are needed.
+
+Physical validation: [hardware regression checklist](docs/HARDWARE_REGRESSION.md).

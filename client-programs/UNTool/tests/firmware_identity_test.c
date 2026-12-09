@@ -11,6 +11,12 @@ void EspUartWrite(const char *text){assert(strlen(text)<sizeof(last_command));st
 s16 EspUartGet(void){return *rx?(u8)*rx++:-1;}
 void WaitVsync(int frames){(void)frames;}
 int main(void){
+ EspAtResult result;
+ reply="+CIPDOMAIN:\"192.0.2.1\"\r\nOK\r\n";assert(EspAtRunRaw("AT+CIPDOMAIN=\"example.test\",2",10,&result)&&result.dns_valid);
+ reply="+CIPDOMAIN:\"0.0.0.0\"\r\nOK\r\n";assert(EspAtRunRaw("AT+CIPDOMAIN=\"example.test\",2",10,&result)&&!result.dns_valid);
+ reply="CONNECT\r\nOK\r\n";assert(EspAtRunRaw("AT+CIPSTART",10,&result)&&result.tcp_connected);
+ reply="OK\r\n";assert(EspAtRunRaw("AT+CIPSTART",10,&result)&&!result.tcp_connected);
+
  reply="AT+UZFW?\r\n+UZFW:4,1\r\nOK\r\n"; assert(EspAtFirmwareCurrent());
  reply="OK\r\n"; assert(!EspAtFirmwareCurrent());
  reply="+UZFW:3,1\r\nOK\r\n"; assert(!EspAtFirmwareCurrent());

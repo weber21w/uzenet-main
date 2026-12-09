@@ -8,7 +8,7 @@ repositories; this import does not change or remove them.
 - `custom-firmware/`: portable protocol code, ESP8266/ESP32-C3 overlays, firmware
   build/package tools, browser terminal sources and tests. SDK revisions are pinned;
   SDK checkouts and generated firmware remain external build inputs.
-- `client-programs/UNTool/`: UzeNet Tool v1.2 build 2026120906, including setup,
+- `client-programs/UNTool/`: UzeNet Tool v1.2 build 2026120907, including setup,
   Remote Help, the opt-in LAN terminal, tests and single-file ROM packaging. Its
   checksum-pinned downloader retrieves the matching public build inputs/ROM;
   see its README for clean-build and first-time setup instructions.

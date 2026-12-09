@@ -13,12 +13,13 @@ void UiPrint(u8 x,u8 y,const char* s);
 void UiPrint_P(u8 x,u8 y,PGM_P s);
 void UiCopy_P(char* dst,u8 size,PGM_P s);
 #define UI_SELECTION_LEFT 4
-#define UI_SELECTION_RIGHT (78-UI_TEXT_SHIFT)
+#define UI_SELECTION_RIGHT (78-UI_EFFECTIVE_SHIFT)
 #define UI_SELECTION_TEXT 6
 void UiSelection(u8 row,u8 selected);
 void UiClear(void);
 void UiPairQr(u16 address);
 void UiLogWait(void);
+u8 UiInProgress(void);
 void UiProgressBegin(void);
 void UiProgressUpdate(const char* text);
 void UiProgressUpdateCount(const char* text,u16 current,u16 total);

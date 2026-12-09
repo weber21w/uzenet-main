@@ -97,6 +97,8 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                     esp_at_version[sizeof(esp_at_version)-1]=0;
                 }
                 if(!strncmp_P(line,PSTR("+CWMODE_DEF:"),12)&&line[12]>='1'&&line[12]<='3'&&!line[13])r->legacy_wifi=1;
+                if(!strncmp_P(line,PSTR("+CIPDOMAIN:\""),12)&&EspIp4(line+12))r->dns_valid=1;
+                if(!strcmp_P(line,PSTR("CONNECT")))r->tcp_connected=1;
                 parse_mac(line);
                 parse_time(line,r->ntp_time);
                 parse_ping(line,r);
@@ -210,7 +212,7 @@ u8 __attribute__((noinline,section(".text"))) EspAtWifiConnected(void){
     capture_wifi=0;if(!ok)esp_wifi_mac[0]=0;
     u8 ready=ok&&r.wifi_has_ip;
     esp_wifi_families=ready?r.wifi_has_ip:0;
-    if(ready){strcpy(esp_wifi_ip,r.wifi_ip);strcpy(esp_wifi_ip6,r.wifi_ip6);}
+    if(ready){if(DiagWifiSnapshot)DiagWifiSnapshot(r.wifi_ip);strcpy(esp_wifi_ip,r.wifi_ip);strcpy(esp_wifi_ip6,r.wifi_ip6);}
     else esp_wifi_ip[0]=esp_wifi_ip6[0]=0;
     return ready;
 }

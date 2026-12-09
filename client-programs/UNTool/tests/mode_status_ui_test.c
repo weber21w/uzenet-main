@@ -4,6 +4,9 @@
 #include "ui_log.h"
 #include "esp_mode.h"
 u8 vram[86*24];
+#ifdef UNTOOL_RUNTIME_LAYOUT
+u8 ui_text_shift=UI_TEXT_SHIFT;
+#endif
 u16 GetVsyncCounter(void){return 0;}
 void WaitVsync(int n){(void)n;}
 void ClearVram(void){memset(vram,' ',sizeof(vram));}
@@ -36,6 +39,13 @@ int main(void){
     UiPrint(UI_TEXT_WIDTH-2,7,"ABCDE");label("AB",7,UI_TEXT_WIDTH-2);
     for(u8 i=UI_ORIGIN_X+UI_TEXT_WIDTH;i<86;i++)assert(vram[7*86+i]==' ');
     for(u8 i=0;i<86;i++)assert(vram[8*86+i]==' ');
+#ifdef UNTOOL_RUNTIME_LAYOUT
+    for(u8 shift=0;shift<=6;shift++){
+        ui_text_shift=shift;UiClear();UiPrint(0,7,"EDGE");label("EDGE",7,0);
+        UiPrint(UI_TEXT_WIDTH-2,8,"ABCDE");label("AB",8,UI_TEXT_WIDTH-2);
+        for(u8 i=UI_ORIGIN_X+UI_TEXT_WIDTH;i<86;i++)assert(vram[8*86+i]==' ');
+    }
+#endif
     puts("PASS: shared configurable inset preserves both edges and clips within a row");
     puts("PASS: SCART-safe dual markers preserve text and survive edge cropping");
     puts("PASS: mode footer, progress status, controls/counter spacing and scratch isolation");
