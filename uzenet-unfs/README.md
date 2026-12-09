@@ -202,3 +202,85 @@ Validation: `python3 -m unittest discover -s uzenet-unfs/tests` and
 `make -C uzenet-room test`. The native read fixture measured roughly 6.9 times
 more requests per second after eliminating repeated SQLite opens; that measures
 server processing, not UART or hardware transfer speed.
+
+
+## Public archive search and cache
+
+The optional `external_cache.py` worker searches **public Mod Archive pages**
+and **VGMRips' public website requests**, using ordinary curl HTTP/HTTPS. No
+Mod Archive API key, login, browser session or cookies are required. TLS
+verification stays enabled. Redirects and resolved addresses are checked; only
+the archive hosts are allowed. Challenge/error pages fail normally. There is no
+browser-challenge bypass or MP3 transcoding.
+
+Room's existing LIST request triggers the worker for a root search/first page,
+after the normal export ACL check. The worker returns an immutable SQLite
+snapshot containing local entries and validated cached music. Later rows/pages
+use that snapshot. Room rechecks the current master catalog's ACL/root identity
+before listing or opening a file, and keeps its connection-owned handles. A
+missing, busy or failed worker preserves the local browser. No AVR changes,
+new wire operations or UART buffers are required.
+
+- UzeMOD accepts complete, standard 31-sample four-channel ProTracker layouts.
+  `M.K.` and `M!K!` are checked; the latter is canonicalized to `M.K.` for the
+  current loader. Other signatures, packed/15-sample/multichannel modules,
+  invalid order/sample/loop bounds and oversized files are excluded.
+- VGM profiles check every chip clock, command boundary, wait/end and loop
+  target. PSG accepts one SN76489 or one AY/YM2149; GBP, VBP and WSP accept
+  their own chip; POKEY accepts its supported single/dual chip configuration;
+  2A03 accepts the base NES APU. Mixed chips, unsupported expansions and stream
+  commands are excluded. Standard data blocks currently require a separate
+  player-aware converter, including address-prefixed NES DMC RAM blocks and DMC-enabled tracks; they
+  are excluded rather than silently playing incomplete tracks.
+- VGZ is decompressed on the server with a bounded output size. The client's
+  reported **uncompressed** capacity controls admission. Downloads are normal
+  `.mod`/`.vgm` bytes, never HTML, ZIP, VGZ or a set of separate runtime files.
+- GD3 supplies composer/game/title. Registered Mod Archive artist credits may
+  augment MODs; sample-name guesses and pack-ripper names never become composer
+  credits. Cached metadata remains searchable with the existing field prefixes.
+
+Public search results are bounded to three VGM packs/twelve candidate tracks
+by default; normal MOD search uses the first public result page. Each lookup has
+a six-second budget, below the existing player's ten-second request deadline.
+Slow/blocked candidates are skipped, and available local/cached results remain
+usable. Reopening search refreshes the first page; repeating a search later can
+pick up candidates that exceeded an earlier budget. Successful searches and HTTP
+metadata are cached for an hour; failures/empty searches back off for a minute.
+When the cache budget is full, new imports stop until old data expires; existing
+local/cached results remain available. Audio is immutable and shared by matching source/profile IDs, so repeat downloads
+do not refetch it. Search metadata never grants export access.
+
+Install the worker after configuring the normal catalog and building/installing
+the updated Room binary:
+
+```sh
+sudo make -C uzenet-unfs install-external
+sudo systemctl restart uzenet-room
+```
+
+The installer detects Room's service user, creates only a `.unfs-external`
+subdirectory inside each export, preserves existing export ownership/ACLs and
+Room's unit, and installs a small service drop-in. A pre-existing
+`/etc/uzenet/unfs/external.json` is preserved. Use `UNFS_USER=...` when installing
+before Room's unit exists. `external.example.json` documents the default
+1-GiB cache, 2-MiB per-file ceiling and seven-day retention. The indexer omits
+`.unfs-external`; imported music appears through worker snapshots. The daily GC
+timer removes expired immutable audio/HTTP/snapshot files. Old active descriptors
+remain readable; an expired old browser snapshot may need reopening.
+
+For an administrator's cold/warm search check (the path printed is a private
+server-side catalog, not a player installation file):
+
+```sh
+sudo -u uzenet python3 /usr/local/lib/uzenet-unfs/external_cache.py \
+  --config /etc/uzenet/unfs/external.json --search /music/mod agression
+```
+
+`make -C uzenet-unfs test-external` covers strict MOD/VGM admission, compressed
+size bounds, curl limits/redirects/conditional caching, public-page parsing,
+capacity snapshots, actual C mount/search/open/read, master ACL revocation and
+local fallback when the worker is absent.
+
+`sudo make -C uzenet-unfs remove-external` disables the optional worker and its
+maintenance timer while preserving cached music, state and configuration.
+Room falls back to its normal local catalog while the worker is absent.

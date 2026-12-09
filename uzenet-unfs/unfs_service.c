@@ -12,6 +12,8 @@
 #include <sys/stat.h>
 #include <inttypes.h>
 
+#include "external_client.inc"
+
 void unfs_session_init(unfs_session *s){memset(s,0,sizeof(*s));s->initialized=1;s->root_fd=s->file_fd=-1;}
 void unfs_session_close(unfs_session *s){
     if(s->initialized){
@@ -160,6 +162,12 @@ uint8_t unfs_service(unfs_session *s,unfs_principal who,const char *catalog,cons
         if(bl<9||b[8]>UF_QUERY_MAX||(bl!=9u+b[8]&&bl!=13u+b[8])||memchr(b+9,0,b[8]))goto finish;
         uint32_t maximum=bl==13u+b[8]?uf_get32(b+9+b[8]):UINT32_MAX;
         uint32_t directory=uf_get32(b),offset=uf_get32(b+4);char prefix[4096]="",terms[512];sqlite3_stmt *q=0;
+        /* A new root search/first page may acquire validated archive files.
+         * Subsequent rows/pages retain this immutable listing snapshot. */
+        if(!directory&&!offset){
+            uf_external_refresh(s,b+9,b[8],maximum);
+            if(!uf_current_access(s,who,catalog)){status=UF_DENIED;unfs_session_close(s);goto finish;}
+        }
         if(directory){
             if(!uf_prepare(s->db,&q,"SELECT path FROM entries WHERE export=? AND id=? AND kind=1")){status=UF_IO_ERROR;goto finish;}
             sqlite3_bind_int(q,1,s->export_id);sqlite3_bind_int64(q,2,directory);

@@ -115,7 +115,7 @@ def build(config, output):
             suffixes={x.lower() for x in e.get('extensions',[])}
             paths=[]
             for folder,dirs,files in os.walk(root,followlinks=False):
-                dirs[:]=sorted(x for x in dirs if not (Path(folder)/x).is_symlink())
+                dirs[:]=sorted(x for x in dirs if x != '.unfs-external' and not (Path(folder)/x).is_symlink())
                 for name in sorted(dirs+files):
                     p=Path(folder)/name
                     if p.is_symlink() or not (p.is_dir() or p.is_file()):continue

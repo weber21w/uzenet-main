@@ -3,6 +3,7 @@ all:
 	@echo "UNFS is built into Room; make -C ../uzenet-room builds the service."
 test:
 	python3 tests/test_service.py -v
+	python3 tests/test_external.py -v
 	python3 tests/test_room_tls.py
 clean:
 	@true
@@ -14,3 +15,18 @@ remove:
 	rm -rf /usr/local/lib/uzenet-unfs
 status:
 	@test ! -f /var/lib/uzenet/unfs/catalog.sqlite3 || ls -l /var/lib/uzenet/unfs/catalog.sqlite3
+
+.PHONY: install-external test-external
+install-external:
+	./install-external.sh
+
+test-external:
+	python3 tests/test_external.py -v
+
+.PHONY: remove-external
+remove-external:
+	-systemctl disable --now uzenet-unfs-external.service uzenet-unfs-external-gc.timer
+	rm -f /etc/systemd/system/uzenet-unfs-external.service /etc/systemd/system/uzenet-unfs-external-gc.service /etc/systemd/system/uzenet-unfs-external-gc.timer /etc/systemd/system/uzenet-room.service.d/unfs-external.conf
+	systemctl daemon-reload
+
+remove: remove-external

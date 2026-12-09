@@ -1,0 +1,12 @@
+{
+  "catalog": "/var/lib/uzenet/unfs/catalog.sqlite3",
+  "state": "/var/lib/uzenet/unfs/external",
+  "socket": "/run/uzenet-unfs-external/worker.sock",
+  "providers": {"modarchive": true, "vgmrips": true},
+  "search_seconds": 6,
+  "search_ttl": 3600,
+  "maximum_results": 12,
+  "maximum_file_bytes": 2097152,
+  "cache_bytes": 1073741824,
+  "retention_seconds": 604800
+}

@@ -169,3 +169,5 @@ $(TARGET): support_service.inc support_store.c support_store.h ../uzenet-common/
 .PHONY: test-remote-help
 test-remote-help:
 	python3 tests/test_remote_help.py
+
+$(TARGET): ../uzenet-unfs/external_client.inc ../uzenet-unfs/unfs_service.c ../uzenet-unfs/unfs_service.h ../uzenet-common/unfs_protocol.h
