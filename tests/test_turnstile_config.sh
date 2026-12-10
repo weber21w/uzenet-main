@@ -67,7 +67,7 @@ for service in \
 		}
 done
 
-grep -Fq 'Local registration API verified' "$PROJECT_ROOT/install-uzenet-core.sh" \
+grep -Fq 'Local API verified (invite-only enrollment).' "$PROJECT_ROOT/install-uzenet-core.sh" \
 	|| {
 		echo "FAIL: installer lacks post-restart API verification" >&2
 		exit 1

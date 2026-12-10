@@ -61,16 +61,27 @@ One synthetic Turnstile test assertion has a narrowly scoped Gitleaks annotation
 Shell scripts retain executable permissions. The original workspace and running
 server were not changed by preparation of this repository.
 
-The supported service build passes. Full test status is recorded with the import
-evidence: the existing Turnstile installer test fails in both the original and
-imported source; CA ownership lifecycle tests need root privileges; the existing
-Lichess test link command omits its audit helper. Do not interpret those checks
-as passing. Radio, Room, ROMs, Identity, firmware-cache, preferences, score,
-UNFS, client-helper, and ZIP-stream tests pass. Additional existing failures
-include the simulator fixture link, website assertion, and browser Room/chat
-assignment assertion. The browser tests were rerun with their WebSocket
-dependency available. The source import did not change those service
-implementations; follow-up fixes should be separate commits.
+The initial import recorded failing installer/UI assertions, incomplete fixture
+link commands, privileged CA fixture ownership, and browser chat membership.
+The 2026-12-10 test repairs keep the server's security and current protocols:
+CA tests simulate only ownership changes inside temporary directories and verify
+private-key modes; simulator fixtures use current Radio build dependencies,
+windowed updater requests and valid UZE CRCs. Browser chat now groups all peer
+seats by the shared match ID while retaining isolation between different matches.
+
+Install native dependencies from `README.md`, then run the tests without sudo:
+The JavaScript checks require Node.js 18 or newer; CI uses Node.js 22.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-test.txt
+make -j2 all
+make test
+```
+
+`Server regression checks` runs the same build and test commands on GitHub.
+The optional ROM-dependent bot tests still require their separate game inputs.
 
 Server components retain their existing license notices and license text.
 The repository uses GPLv3, preserving the existing server suite license in

@@ -15,9 +15,9 @@ class Store:
         return self.users.get(uid)
 
 
-def ticket(room):
+def ticket(room, peer=0):
     data = bytearray(68)
-    data[:4] = b'UNCT'; data[10:18] = room.to_bytes(8, 'little'); data[22] = 3
+    data[:4] = b'UNCT'; data[10:18] = room.to_bytes(8, 'little'); data[22] = peer
     return bytes(data)
 
 
@@ -27,7 +27,7 @@ class ChatTest(unittest.IsolatedAsyncioTestCase):
         members = []
         for i in range(1, 5):
             token = chat.register(store.users[i], {'uid': i, 'exp': time.time()+60})
-            chat.bind(token, ticket(42))
+            chat.bind(token, ticket(42, i - 1))
             member = chat.members[token]; member.attached = True; members.append(member)
         self.assertIsNone(chat.publish(members[0], 'All four'))
         for member in members: self.assertEqual(member.queue.get_nowait()['text'], 'All four')
@@ -56,7 +56,8 @@ class ChatTest(unittest.IsolatedAsyncioTestCase):
                     ws = await connect(token)
                     self.assertFalse((await receive(ws))['enabled'])
                 a, b, outsider = sockets[:3]
-                for token, room in zip(tokens, [10, 10, 20]): chat.bind(token, ticket(room))
+                for peer, (token, room) in enumerate(zip(tokens, [10, 10, 20])):
+                    chat.bind(token, ticket(room, peer))
                 for ws in (a, b, outsider): self.assertTrue((await receive(ws))['enabled'])
                 await a.send(json.dumps({'text': '<script>alert(1)</script>', 'name': 'Imposter', 'room': 20}))
                 event = await receive(a)

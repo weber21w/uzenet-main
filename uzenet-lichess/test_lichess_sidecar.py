@@ -148,6 +148,7 @@ def main() -> None:
                 f"-DROOM_SVC_TCP_PORT={room_port}",
                 "-I", str(HERE.parent / "uzenet-identity" / "tests" / "include"),
                 str(HERE / "uzenet-lichess.c"),
+                str(HERE.parent / "uzenet-audit" / "native.c"),
                 "-lcurl", "-l:libsqlite3.so.0", "-lcrypto", "-o", str(binary),
             ],
             text=True,

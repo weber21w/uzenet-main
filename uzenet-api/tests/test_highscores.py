@@ -29,6 +29,8 @@ with tempfile.TemporaryDirectory(prefix='uzenet-highscore-api-') as td:
     root=Path(td)
     app=UzeNetApplication({'UZENET_DB_PATH':str(root/'accounts.db'),'UZENET_DEVICE_PEPPER':'highscore-api-pepper-abcdefghijklmnopqrstuvwxyz',
         'UZENET_SESSION_SECRET':'highscore-api-session-secret-abcdefghijklmnopqrstuvwxyz','UZENET_COOKIE_SECURE':'0','UZENET_SCRYPT_N':'1024',
+        'UZENET_ROM_DIR': str(root / 'roms'),
+        'UZENET_ROM_UPDATER_DIR': str(root / 'rom-updater'),
         'UZENET_CERT_DOWNLOAD_DIR':str(root/'certs')})
     admin,_=app.store.register('Score_Admin','admin-password-123',None)
     a,_=app.store.register('Score_A','score-player-a-password',None)

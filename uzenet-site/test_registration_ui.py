@@ -79,7 +79,7 @@ assert "devices = devices.filter(item => item.id !== device.id)" in account_js
 assert 'api("/api/device-codes", {cache:"no-store"})' in account_js
 assert 'method:"DELETE"' in account_js
 assert 'api("/api/device-codes", {method:"DELETE"' in account_js
-assert "Revoke every enrolled Uzebox certificate" in account_js
+assert "Revoke every device and development certificate for this account?" in account_js
 assert '"Certificate enrolled"' in account_js
 assert 'device.not_after_at' in account_js and 'Expires:' in account_js
 assert 'renewal_state === "renew_now"' in account_js and 'Renewal recommended' in account_js

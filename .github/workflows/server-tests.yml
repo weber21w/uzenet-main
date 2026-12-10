@@ -1,0 +1,37 @@
+name: Server regression checks
+on:
+  push:
+    branches: [main]
+    paths: ['uzenet-*/**', 'custom-firmware/src/**', 'custom-firmware/include/**', 'custom-firmware/server/**', 'custom-firmware/client/**', 'custom-firmware/tests/**', 'client-programs/UzenetRadio/**', 'tests/**', 'Makefile', 'dependencies.txt', 'requirements-test.txt', 'install-uzenet-core.sh', 'configure-uzenet-turnstile.sh', '.github/workflows/server-tests.yml']
+  pull_request:
+    paths: ['uzenet-*/**', 'custom-firmware/src/**', 'custom-firmware/include/**', 'custom-firmware/server/**', 'custom-firmware/client/**', 'custom-firmware/tests/**', 'client-programs/UzenetRadio/**', 'tests/**', 'Makefile', 'dependencies.txt', 'requirements-test.txt', 'install-uzenet-core.sh', 'configure-uzenet-turnstile.sh', '.github/workflows/server-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: server-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  services:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config python3-venv ffmpeg \
+            libmicrohttpd-dev libssl-dev libwebsockets-dev libjson-c-dev libevent-dev \
+            zlib1g-dev libcurl4-openssl-dev libsqlite3-dev libavcodec-dev \
+            libavformat-dev libavutil-dev libswscale-dev libswresample-dev libicu-dev
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements-test.txt
+      - name: Build supported services
+        run: make -j2 all
+      - name: Run full suite without root privileges
+        run: |
+          . .venv/bin/activate
+          make test

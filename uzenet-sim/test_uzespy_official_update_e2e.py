@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib, hmac, os, socket, sqlite3, ssl, struct, subprocess, sys, tempfile, time, zlib
 from pathlib import Path
 
+from fixture_build import build_radio, room_environment
+
 ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "uzenet-api"
 IDENTITY = ROOT / "uzenet-identity"
@@ -61,7 +63,11 @@ def make_client_cert(cert,key):
 def code_hash(): return hmac.new(PEPPER.encode(),CODE,hashlib.sha256).hexdigest()
 
 def make_uze(path:Path):
-    hdr=bytearray(512); hdr[:6]=b"UZEBOX"; program=bytes((i*13+7)&255 for i in range(1537)); struct.pack_into("<I",hdr,8,len(program)); path.write_bytes(hdr+program)
+    hdr=bytearray(512); hdr[:6]=b"UZEBOX"; hdr[6]=1
+    program=bytes((i*13+7)&255 for i in range(1537))
+    struct.pack_into("<I",hdr,8,len(program))
+    struct.pack_into("<I",hdr,0x14e,zlib.crc32(program))
+    path.write_bytes(hdr+program)
 
 def create_db(path, stored, file_size, sha):
     db=sqlite3.connect(path); db.executescript((API/"schema.sql").read_text()); now=int(time.time())
@@ -75,9 +81,9 @@ def create_db(path, stored, file_size, sha):
 def compile_all(tmp, room_port, identity_port, room_sock, cert,key):
     identity=tmp/"identity"; room=tmp/"room"; roms=tmp/"roms"; radio=tmp/"radio"
     subprocess.run(["gcc","-std=c11","-O2","-Wall","-Wextra","-Werror",f"-DIDENTITY_TCP_PORT={identity_port}",f"-I{IDENTITY/'tests/include'}","-o",str(identity),str(IDENTITY/"uzenet-identity-server.c"),"-lcrypto","-Wl,-l:libsqlite3.so.0"],check=True)
-    subprocess.run(["gcc","-std=c11","-O2","-Wall","-Wextra","-Werror","-pthread",f"-DPORT={room_port}",f"-DUDP_PORT={room_port}",f"-DIDENTITY_TCP_PORT={identity_port}",f'-DROOM_SVC_SOCK_PATH="{room_sock}"',f'-DCERT_FILE="{cert}"',f'-DKEY_FILE="{key}"',"-o",str(room),str(ROOM/"uzenet-room-server.c"),"-lssl","-lcrypto"],check=True)
+    subprocess.run(["gcc","-std=c11","-O2","-Wall","-Wextra","-Werror","-pthread",f"-DPORT={room_port}",f"-DUDP_PORT={room_port}",f"-DIDENTITY_TCP_PORT={identity_port}",f'-DROOM_SVC_SOCK_PATH="{room_sock}"',f'-DCERT_FILE="{cert}"',f'-DKEY_FILE="{key}"',"-o",str(room),str(ROOM/"uzenet-room-server.c"),str(ROOT/"uzenet-audit/native.c"),"-lssl","-lcrypto"],check=True)
     subprocess.run(["gcc","-std=c11","-O2","-Wall","-Wextra","-Werror","-pthread","-o",str(roms),str(ROMS/"uzenet-roms-server.c"),str(ROMS/"uzenet-roms-protocol.c"),"-lsqlite3"],check=True)
-    subprocess.run(["gcc","-std=c11","-D_POSIX_C_SOURCE=200809L","-O2","-Wall","-Wextra","-Werror","-pthread","-DUZENET_RADIO_TEST_MODE=1",f'-DROOM_SOCKET_PATH="{room_sock}"',f'-DRADIO_STATUS_PATH="{tmp/"radio-status.json"}"',f'-DFAVORITES_ROOT="{tmp/"favorites"}"',f'-DBUTTONS_ROOT="{tmp/"buttons"}"',f'-DSTATE_ROOT="{tmp/"state"}"',f'-DPREFERENCES_ROOT="{tmp/"prefs"}"',f'-DLEGACY_SETTINGS_ROOT="{tmp/"legacy"}"',f'-DTRACKS_ROOT="{tmp/"tracks"}"',f'-DHEALTH_PATH="{tmp/"health.tsv"}"',"-o",str(radio),str(RADIO/"uzenet-radio-server.c"),str(RADIO/"uzenet-radio-protocol.c"),str(RADIO/"uzenet-radio-clock.c"),str(RADIO/"uzenet-radio-search.c"),str(RADIO/"uzenet-radio-defaults.c"),str(RADIO/"uzenet-radio-favorites.c"),str(RADIO/"uzenet-radio-buttons.c"),str(RADIO/"uzenet-radio-playlist.c"),str(RADIO/"uzenet-radio-state.c"),str(RADIO/"uzenet-radio-manifest.c"),str(RADIO/"uzenet-radio-settings.c"),str(RADIO/"uzenet-radio-tracks.c"),str(RADIO/"uzenet-radio-metadata.c"),str(RADIO/"uzenet-radio-dsp.c"),str(RADIO/"uzenet-radio-health.c"),str(RADIO/"uzenet-radio-url-policy.c"),str(ROOT/"uzenet-common/uzenet-preferences.c")],check=True)
+    radio = build_radio(tmp, room_sock)
     return identity,room,roms,radio
 
 def tls_connect(port,cert,key):
@@ -107,7 +113,7 @@ def catalog(s):
         elif p[:1]==b"S" and p[1]==1: raise RuntimeError(p[2:].decode(errors="replace"))
 def get_rom(s, sdroot:Path, corrupt=False):
     final=sdroot/"UZRADIO.UZE"; stage=sdroot/"UZRADIO.NEW"; stage.unlink(missing_ok=True)
-    send_tunnel(s,TUNNEL_UPDATER,b"\x03"+ROM_ID+struct.pack("<I",BUILD)); crc=0; expected_off=0; altered=False
+    send_tunnel(s,TUNNEL_UPDATER,b"\x03"+ROM_ID+struct.pack("<IIII",BUILD,0,65536,40000)); crc=0; expected_off=0; altered=False
     with stage.open("wb") as f:
         while True:
             _,p=recv_tunnel(s,TUNNEL_UPDATER)
@@ -165,12 +171,12 @@ def main():
         env=os.environ.copy();env["UZENET_DB_PATH"]=str(db);env["UZENET_DEVICE_PEPPER"]=PEPPER
         ident=subprocess.Popen([str(bins[0])],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); room=roms=radio=None
         try:
-            wait_tcp(ip,ident); room=subprocess.Popen([str(bins[1])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True);wait_tcp(rp,room);wait_path(room_sock,room)
+            wait_tcp(ip,ident); room_env=room_environment(env,t,romdir); room=subprocess.Popen([str(bins[1])],env=room_env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True);wait_tcp(rp,room);wait_path(room_sock,room)
             renv=os.environ.copy();renv.update(UZENET_ROOM_SOCKET=str(room_sock),UZENET_DB_PATH=str(db),UZENET_ROM_DIR=str(romdir),UZENET_ROMS_STATUS_PATH=str(t/"roms-status.json"),UZENET_ROMS_CHUNK_DELAY_NS="10000000")
             roms=subprocess.Popen([str(bins[2])],env=renv,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); radio=subprocess.Popen([str(bins[3])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True);time.sleep(.15)
             with tls_connect(rp,cc,ck) as s: login(s,True)
             with tls_connect(rp,cc,ck) as s:
-                login(s,False); rows=catalog(s);assert len(rows)==1 and rows[0][3:11]==ROM_ID and struct.unpack_from("<I",rows[0],11)[0]==BUILD
+                login(s,False); rows=catalog(s);assert len(rows)==1 and rows[0][4:12]==ROM_ID and struct.unpack_from("<I",rows[0],12)[0]==BUILD
                 assert (sdroot/"UZRADIO.UZE").read_bytes()==old
                 # Deliberately corrupt one staged transfer. CRC rejection must delete
                 # the .NEW file and preserve the previously installed ROM.
