@@ -303,6 +303,12 @@ async function main() {
     await waitFor('both to play', async () => (await api.cmd('NETPLAY_STATUS')).session_started &&
       cdp.eval(`document.getElementById('emuStatus').textContent.startsWith('Playing')`), 30000, 500);
     console.log('match started:', await cdp.eval(`document.getElementById('emuStatus').textContent`));
+    // Each side shows the name the other player typed.
+    const bst = JSON.parse(await cdp.eval(`Module.ccall('netplay_web_status', 'string', [], [])`));
+    const peerNames = { native: (await api.cmd('NETPLAY_STATUS')).peer_name, browser: bst.peer_name };
+    console.log('names seen: by native', JSON.stringify(peerNames.native), 'by browser', JSON.stringify(peerNames.browser),
+      '(browser\'s own name', JSON.stringify(bst.local_name) + ')');
+    assert.equal(peerNames.native, 'Chrome', 'the native emulator shows the browser player\'s name');
 
     // Let it settle, then measure.
     await sleep(2000);
