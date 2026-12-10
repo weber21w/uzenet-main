@@ -2,3 +2,9 @@ UZENET_RELAY_BIND=::
 UZENET_RELAY_PORT=43810
 UZENET_RELAY_STATE_DIR=/var/lib/uzenet-relay
 UZENET_RELAY_VERBOSE=0
+# Rooms one IP address may host at once (0 = no limit). Browsers arrive
+# through the WebSocket gateway on 127.0.0.1, which is exempt.
+UZENET_RELAY_MAX_ROOMS_PER_IP=4
+# Extra sites whose pages may use the browser gateway, comma separated.
+# Pages from the relay's own site are always allowed.
+#UZENET_RELAY_WS_ORIGINS=https://example.org

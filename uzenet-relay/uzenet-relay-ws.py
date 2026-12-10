@@ -13,6 +13,12 @@ WebSocket message, after a 10-byte "port" announcement that is dropped here.
 Browsers are never offered for direct UDP punching: the relay forwards their
 gameplay packets (they request relay-only in their CREATE/JOIN).
 
+Only pages from the same site may connect: a browser's Origin header must
+name the host the request was sent to (Caddy passes the Host header on), or
+one of the --allowed-origin values, so other websites cannot use the gateway
+as a free relay. Requests without an Origin (not from a browser) are let
+through, since such clients can reach the UDP relay directly anyway.
+
 Standard library only. Usually run behind Caddy at /emu_lobby/ws.
 """
 
@@ -24,6 +30,7 @@ import logging
 import os
 import struct
 import time
+from urllib.parse import urlsplit
 
 WS_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 EMSCRIPTEN_PORT_MSG = b"\xff\xff\xff\xffport"
@@ -149,7 +156,19 @@ class Connection:
             log.info("close %s", self.ip)
 
 
-async def handshake(reader, writer):
+def origin_allowed(headers, args):
+    """True when the page that opened this WebSocket may use the gateway."""
+    origin = headers.get("origin", "").strip().lower().rstrip("/")
+    if not origin or args.any_origin:
+        return True
+    if origin in args.allowed_origins:
+        return True
+    parsed = urlsplit(origin)
+    host = headers.get("host", "").strip().lower()
+    return bool(parsed.netloc) and parsed.scheme in ("http", "https") and parsed.netloc == host
+
+
+async def handshake(reader, writer, args):
     request = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 10)
     lines = request.decode("latin-1").split("\r\n")
     headers = {}
@@ -160,6 +179,10 @@ async def handshake(reader, writer):
     key = headers.get("sec-websocket-key")
     if not lines[0].startswith("GET ") or "websocket" not in headers.get("upgrade", "").lower() or not key:
         writer.write(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        return None
+    if not origin_allowed(headers, args):
+        log.info("refused origin %s", headers.get("origin", ""))
+        writer.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
         return None
     accept = base64.b64encode(hashlib.sha1(key.encode() + WS_GUID).digest()).decode()
     reply = ["HTTP/1.1 101 Switching Protocols", "Upgrade: websocket", "Connection: Upgrade",
@@ -186,7 +209,7 @@ async def serve_client(reader, writer, args, limits):
     ip = "?"
     counted = False
     try:
-        headers = await handshake(reader, writer)
+        headers = await handshake(reader, writer, args)
         if headers is None:
             return
         ip = client_ip(writer, headers, args.trust_proxy)
@@ -221,8 +244,13 @@ async def main():
     ap.add_argument("--max-per-ip", type=int, default=8)
     ap.add_argument("--rate", type=int, default=400, help="messages per second per connection")
     ap.add_argument("--trust-proxy", action="store_true", help="use X-Forwarded-For from a local proxy")
+    ap.add_argument("--allowed-origin", action="append", default=[], metavar="ORIGIN",
+                    help="also accept pages from ORIGIN, e.g. https://example.org (repeatable)")
+    ap.add_argument("--any-origin", action="store_true", help="accept pages from any website")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
+    env_origins = os.environ.get("UZENET_RELAY_WS_ORIGINS", "")
+    args.allowed_origins = {o.strip().lower().rstrip("/") for o in args.allowed_origin + env_origins.split(",") if o.strip()}
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
                         format="%(asctime)s %(name)s %(message)s")
     limits = Limits(args)

@@ -31,7 +31,9 @@ Type=simple
 User=uzenet-relay
 Group=uzenet-relay
 EnvironmentFile=-/etc/uzenet-relay/uzenet-relay.conf
-ExecStart=/usr/local/bin/uzenet-relay --bind ${UZENET_RELAY_BIND:-::} --port ${UZENET_RELAY_PORT:-43810} --state-dir ${UZENET_RELAY_STATE_DIR:-/var/lib/uzenet-relay} ${UZENET_RELAY_VERBOSE:+--verbose}
+# systemd has no ${VAR:-default}; the shell applies the defaults. The local
+# WebSocket gateway carries many browsers from 127.0.0.1 and limits them itself.
+ExecStart=/bin/sh -c 'exec /usr/local/bin/uzenet-relay --bind "$${UZENET_RELAY_BIND:-::}" --port "$${UZENET_RELAY_PORT:-43810}" --state-dir "$${UZENET_RELAY_STATE_DIR:-/var/lib/uzenet-relay}" --max-rooms-per-ip "$${UZENET_RELAY_MAX_ROOMS_PER_IP:-4}" --gateway 127.0.0.1 --gateway ::1 $$([ "$${UZENET_RELAY_VERBOSE:-0}" = 1 ] && echo --verbose)'
 WorkingDirectory=/var/lib/uzenet-relay
 Restart=always
 RestartSec=2
@@ -57,7 +59,9 @@ Type=simple
 User=uzenet-relay
 Group=uzenet-relay
 EnvironmentFile=-/etc/uzenet-relay/uzenet-relay.conf
-ExecStart=/usr/bin/python3 /usr/local/bin/uzenet-relay-ws --bind 127.0.0.1 --port ${UZENET_RELAY_WS_PORT:-43811} --relay-host 127.0.0.1 --relay-port ${UZENET_RELAY_PORT:-43810} --trust-proxy
+# Only pages from the site itself may connect (see the script); add more
+# sites with UZENET_RELAY_WS_ORIGINS=https://a.example,https://b.example.
+ExecStart=/bin/sh -c 'exec /usr/bin/python3 /usr/local/bin/uzenet-relay-ws --bind 127.0.0.1 --port "$${UZENET_RELAY_WS_PORT:-43811}" --relay-host 127.0.0.1 --relay-port "$${UZENET_RELAY_PORT:-43810}" --trust-proxy'
 Restart=always
 RestartSec=2
 NoNewPrivileges=true

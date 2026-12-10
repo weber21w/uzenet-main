@@ -23,7 +23,7 @@ HDR = struct.Struct("!IBBBBIIIHH")
 CREATE, JOIN, HEARTBEAT, LEAVE, LIST, LOBBY_LIST_REQ, RELAY_DATA = 0x10, 0x11, 0x12, 0x13, 0x15, 0x16, 0x20
 ROOM_CREATED, ROOM_JOINED, PEER_INFO, RELAY_FROM_PEER, LOBBY_LIST, ERROR = 0x30, 0x31, 0x32, 0x35, 0x38, 0x3F
 PUBLIC, EMU_LOBBY, IN_PROGRESS = 0x10, 0x20, 0x40
-ENTRY = struct.Struct("!8s16s48sI32sHBB")
+ENTRY = struct.Struct("!8s16s48sI32sHBB32s")
 
 
 def free_port(kind=socket.SOCK_DGRAM):
@@ -38,11 +38,14 @@ def packet(ptype, payload=b"", sid=0, rid=0, flags=0):
     return HDR.pack(MAGIC, 1, ptype, flags, HDR.size, sid, rid, 0, len(payload), 0) + payload
 
 
-def room_req(code="", crc=0, name="P", room_flags=PUBLIC | EMU_LOBBY, title="GAME", version=None, direct=1):
+def room_req(code="", crc=0, name="P", room_flags=PUBLIC | EMU_LOBBY, title="GAME", version=None, direct=1, note=None):
     base = struct.pack("!8sI16sBB2x", code.encode(), crc, name.encode(), direct, 1)
     if version is None:
         return base
-    return base + struct.pack("!B3x48s32s", room_flags, title.encode(), version.encode())
+    base += struct.pack("!B3x48s32s", room_flags, title.encode(), version.encode())
+    if note is None:
+        return base
+    return base + struct.pack("!32s", note.encode())
 
 
 def cstr(b):
@@ -90,15 +93,23 @@ class UdpClient:
 class WsClient:
     """Minimal masked-frame WebSocket client for the gateway."""
 
-    def __init__(self, port, emscripten_port_msg=False):
+    def __init__(self, port, emscripten_port_msg=False, origin=None, host="lobby.example"):
         self.s = socket.create_connection(("127.0.0.1", port), timeout=2)
         key = base64.b64encode(os.urandom(16)).decode()
-        self.s.sendall(("GET /emu_lobby/ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                        "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: binary\r\n\r\n" % key).encode())
+        extra = "Origin: %s\r\n" % origin if origin else ""
+        self.s.sendall(("GET /emu_lobby/ws HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n%s"
+                        "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: binary\r\n\r\n"
+                        % (host, extra, key)).encode())
         head = b""
         while b"\r\n\r\n" not in head:
-            head += self.s.recv(1)
-        assert b" 101 " in head, head
+            chunk = self.s.recv(1)
+            if not chunk:
+                break
+            head += chunk
+        self.status = int(head.split(b" ", 2)[1]) if head.startswith(b"HTTP/") else 0
+        if self.status != 101:
+            self.s.close()
+            raise PermissionError(self.status)
         self.sid = 0
         self.rid = 0
         if emscripten_port_msg:
@@ -148,10 +159,10 @@ class LobbyTest(unittest.TestCase):
         subprocess.check_call(["make", "-s", "-C", RELAY_DIR])
         cls.port = free_port()
         cls.ws_port = free_port(socket.SOCK_STREAM)
-        cls.relay = subprocess.Popen([os.path.join(RELAY_DIR, "uzenet-relay"), "--bind", "127.0.0.1",
-                                      "--port", str(cls.port), "--state-dir", cls.tmp], stdout=subprocess.DEVNULL)
+        # Like the installed service: the local gateway is exempt from the per-address room limit.
+        cls.relay = cls.start_relay(cls.port, "--gateway", "127.0.0.1")
         cls.ws = subprocess.Popen([sys.executable, os.path.join(RELAY_DIR, "uzenet-relay-ws.py"), "--port", str(cls.ws_port),
-                                   "--relay-port", str(cls.port)])
+                                   "--relay-port", str(cls.port), "--allowed-origin", "https://partner.example"])
         for _ in range(50):
             try:
                 socket.create_connection(("127.0.0.1", cls.ws_port), timeout=0.2).close()
@@ -160,11 +171,58 @@ class LobbyTest(unittest.TestCase):
                 time.sleep(0.1)
 
     @classmethod
+    def start_relay(cls, port, *extra):
+        return subprocess.Popen([os.path.join(RELAY_DIR, "uzenet-relay"), "--bind", "127.0.0.1",
+                                 "--port", str(port), "--state-dir", cls.tmp] + list(extra), stdout=subprocess.DEVNULL)
+
+    @classmethod
     def tearDownClass(cls):
         cls.ws.terminate()
         cls.relay.terminate()
         cls.ws.wait()
         cls.relay.wait()
+
+    def test_room_limit_per_address(self):
+        port = free_port()
+        relay = self.start_relay(port, "--max-rooms-per-ip", "2")
+        clients = [UdpClient(port) for _ in range(3)]
+        try:
+            time.sleep(0.3)
+            self.assertEqual(clients[0].enter(CREATE, room_req(version="v1"))[0], ROOM_CREATED)
+            self.assertEqual(clients[1].enter(CREATE, room_req(version="v1"))[0], ROOM_CREATED)
+            t, p = clients[2].enter(CREATE, room_req(version="v1"))
+            self.assertEqual((t, struct.unpack_from("!H", p)[0]), (ERROR, 11))
+            # A host opening a new room replaces its old one, so it is not refused.
+            self.assertEqual(clients[1].enter(CREATE, room_req(version="v1"))[0], ROOM_CREATED)
+            clients[0].close()
+            clients[0] = UdpClient(port)
+            time.sleep(0.2)
+            self.assertEqual(clients[2].enter(CREATE, room_req(version="v1"))[0], ROOM_CREATED)
+        finally:
+            for c in clients:
+                c.close()
+            relay.terminate()
+            relay.wait()
+
+    def test_gateway_origin(self):
+        for origin, host in (("https://lobby.example", "lobby.example"), ("https://partner.example", "lobby.example"),
+                             (None, "lobby.example")):
+            WsClient(self.ws_port, origin=origin, host=host).close()
+        for origin in ("https://evil.example", "https://lobby.example.evil.example", "null"):
+            with self.assertRaises(PermissionError) as ctx:
+                WsClient(self.ws_port, origin=origin, host="lobby.example")
+            self.assertEqual(ctx.exception.args[0], 403)
+
+    def test_note(self):
+        host = UdpClient(self.port)
+        old = UdpClient(self.port)
+        host.enter(CREATE, room_req(crc=0xBEEF, name="N", version="v9", note="best of 3\x01"))
+        old.enter(CREATE, room_req(crc=0xBEEF, name="O", version="v9"))  # v3 request: no note
+        watcher = UdpClient(self.port)
+        _, entries = self.lobby(watcher, crc=0xBEEF, version="v9")
+        self.assertEqual([(e["host"], e["note"]) for e in entries], [("N", "best of 3"), ("O", "")])
+        for c in (host, old, watcher):
+            c.close()
 
     def lobby(self, client, crc=0, version="", flags=0, offset=0, limit=0):
         client.send(LOBBY_LIST_REQ, struct.pack("!IHBB32s", crc, offset, limit, flags, version.encode()))
@@ -174,9 +232,9 @@ class LobbyTest(unittest.TestCase):
         self.assertEqual(len(p), 8 + count * ENTRY.size)
         entries = []
         for i in range(count):
-            code, host, title, app, ver, age, members, eflags = ENTRY.unpack_from(p, 8 + i * ENTRY.size)
+            code, host, title, app, ver, age, members, eflags, note = ENTRY.unpack_from(p, 8 + i * ENTRY.size)
             entries.append(dict(code=cstr(code), host=cstr(host), title=cstr(title), crc=app,
-                                version=cstr(ver), members=members, flags=eflags))
+                                version=cstr(ver), members=members, flags=eflags, note=cstr(note)))
         return total, entries
 
     def test_lobby_filter_join_and_relay(self):

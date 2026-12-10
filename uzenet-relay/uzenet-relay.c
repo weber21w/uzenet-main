@@ -59,8 +59,12 @@ typedef struct {
 	char host_name[UZRL_NAME_LEN];
 	char game_title[UZRL_GAME_TITLE_LEN];
 	char emu_version[UZRL_EMU_VERSION_LEN];
+	char note[UZRL_LOBBY_NOTE_LEN];
 	uint64_t created_ms;
 } uzrl_room_t;
+
+#define UZRL_DEFAULT_MAX_ROOMS_PER_IP 4
+#define UZRL_MAX_GATEWAYS 4
 
 typedef struct {
 	int sockfd;
@@ -69,6 +73,12 @@ typedef struct {
 	char bind_port_str[16];
 	char state_dir[256];
 	int verbose;
+	/* Rooms one IP address may host at once; 0 = no limit. */
+	int max_rooms_per_ip;
+	/* Addresses of WebSocket gateways (uzenet-relay-ws), which carry many
+	 * browsers from one address and limit them themselves. */
+	char gateways[UZRL_MAX_GATEWAYS][64];
+	int gateway_count;
 	uint64_t started_ms;
 	uint64_t last_status_ms;
 	uzrl_client_t clients[UZRL_MAX_CLIENTS];
@@ -271,6 +281,19 @@ static void addr_to_string(const struct sockaddr_storage *addr, socklen_t addr_l
 	if (out_sz) {
 		strncpy(out, tmp, out_sz - 1);
 		out[out_sz - 1] = '\0';
+	}
+}
+
+/* The address without the port; IPv4-mapped IPv6 becomes plain IPv4. */
+static void addr_ip_string(const struct sockaddr_storage *addr, char *out, size_t out_sz)
+{
+	out[0] = '\0';
+	if (addr->ss_family == AF_INET) {
+		inet_ntop(AF_INET, &((const struct sockaddr_in *)addr)->sin_addr, out, (socklen_t)out_sz);
+	} else if (addr->ss_family == AF_INET6) {
+		const struct in6_addr *a6 = &((const struct sockaddr_in6 *)addr)->sin6_addr;
+		if (IN6_IS_ADDR_V4MAPPED(a6)) inet_ntop(AF_INET, &a6->s6_addr[12], out, (socklen_t)out_sz);
+		else inet_ntop(AF_INET6, a6, out, (socklen_t)out_sz);
 	}
 }
 
@@ -518,9 +541,48 @@ static void destroy_client(uzrl_server_t *srv, uzrl_client_t *client, const char
 	free_client(client);
 }
 
-static int parse_room_req(const uint8_t *payload, size_t payload_len, uzrl_room_req_t *out, uint8_t *room_flags, char *game_title, char *emu_version)
+/* Same printable-ASCII rule as titles, but an empty note stays empty. */
+static void sanitize_note(char *note)
+{
+	size_t i;
+	note[UZRL_LOBBY_NOTE_LEN - 1] = '\0';
+	for (i = 0; i < UZRL_LOBBY_NOTE_LEN - 1 && note[i]; ++i) {
+		unsigned char c = (unsigned char)note[i];
+		if (c < 32 || c > 126) note[i] = ' ';
+	}
+	for (i = strlen(note); i > 0 && note[i - 1] == ' '; --i) note[i - 1] = '\0';
+}
+
+/* Returns 1 when the host at src may open another room. */
+static int room_quota_ok(uzrl_server_t *srv, const struct sockaddr_storage *src)
+{
+	char ip[64];
+	char other[64];
+	int hosted = 0;
+	if (srv->max_rooms_per_ip <= 0) return 1;
+	addr_ip_string(src, ip, sizeof(ip));
+	for (int g = 0; g < srv->gateway_count; ++g) if (!strcmp(ip, srv->gateways[g])) return 1;
+	for (int i = 0; i < UZRL_MAX_ROOMS; ++i) {
+		const uzrl_client_t *host;
+		if (!srv->rooms[i].used) continue;
+		host = find_client_by_session(srv, srv->rooms[i].host_session_id);
+		if (!host) continue;
+		addr_ip_string(&host->addr, other, sizeof(other));
+		if (!strcmp(ip, other)) ++hosted;
+	}
+	return hosted < srv->max_rooms_per_ip;
+}
+
+static int parse_room_req(const uint8_t *payload, size_t payload_len, uzrl_room_req_t *out, uint8_t *room_flags, char *game_title, char *emu_version, char *note)
 {
 	if (payload_len < sizeof(*out)) return -1;
+	if (note != NULL) {
+		note[0] = '\0';
+		if (payload_len >= sizeof(uzrl_room_req_v4_t)) {
+			memcpy(note, payload + offsetof(uzrl_room_req_v4_t, note), UZRL_LOBBY_NOTE_LEN);
+			sanitize_note(note);
+		}
+	}
 	if (emu_version != NULL) {
 		emu_version[0] = '\0';
 		if (payload_len >= sizeof(uzrl_room_req_v3_t)) {
@@ -568,9 +630,10 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 	char ab[128];
 	char game_title[UZRL_GAME_TITLE_LEN];
 	char emu_version[UZRL_EMU_VERSION_LEN];
+	char note[UZRL_LOBBY_NOTE_LEN];
 	uint8_t room_flags = UZRL_FLAG_PUBLIC_ROOM;
 
-	if (parse_room_req(payload, payload_len, &req, &room_flags, game_title, emu_version) != 0) {
+	if (parse_room_req(payload, payload_len, &req, &room_flags, game_title, emu_version, note) != 0) {
 		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "bad create payload");
 		return;
 	}
@@ -593,6 +656,10 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 		send_error(srv, src, src_len, client->session_id, 0, UZRL_ERR_ROOM_EXISTS, "room exists");
 		return;
 	}
+	if (!room_quota_ok(srv, src)) {
+		send_error(srv, src, src_len, client->session_id, 0, UZRL_ERR_TOO_MANY_ROOMS, "too many rooms from this address");
+		return;
+	}
 	room = alloc_room(srv);
 	if (!room) {
 		send_error(srv, src, src_len, client->session_id, 0, UZRL_ERR_INTERNAL, "room table full");
@@ -608,6 +675,7 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 	snprintf(room->host_name, sizeof(room->host_name), "%s", client->name);
 	snprintf(room->game_title, sizeof(room->game_title), "%s", game_title);
 	snprintf(room->emu_version, sizeof(room->emu_version), "%s", emu_version);
+	snprintf(room->note, sizeof(room->note), "%s", note);
 	client->room_id = room->room_id;
 	client->seat_index = UZRL_ROOM_HOST_SEAT;
 	fill_room_response(&resp, room, client, room_member_count(room));
@@ -636,7 +704,7 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 	char emu_version[UZRL_EMU_VERSION_LEN];
 	uint32_t app;
 
-	if (parse_room_req(payload, payload_len, &req, NULL, NULL, emu_version) != 0) {
+	if (parse_room_req(payload, payload_len, &req, NULL, NULL, emu_version, NULL) != 0) {
 		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "bad join payload");
 		return;
 	}
@@ -875,6 +943,7 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 		memcpy(ent->host_name, room->host_name, sizeof(ent->host_name));
 		memcpy(ent->game_title, room->game_title, sizeof(ent->game_title));
 		memcpy(ent->emu_version, room->emu_version, sizeof(ent->emu_version));
+		memcpy(ent->note, room->note, sizeof(ent->note));
 		ent->app_id_be = htonl(room->app_id);
 		ent->age_s_be = htons(age > 65535ULL ? 65535U : (uint16_t)age);
 		ent->member_count = room_member_count(room);
@@ -956,7 +1025,11 @@ static int ensure_state_dir(const char *path)
 
 static void usage(const char *argv0)
 {
-	fprintf(stderr, "Usage: %s [--bind ADDR] [--port PORT] [--state-dir DIR] [--verbose]\n", argv0);
+	fprintf(stderr, "Usage: %s [--bind ADDR] [--port PORT] [--state-dir DIR] [--max-rooms-per-ip N]\n"
+		"          [--gateway ADDR]... [--verbose]\n"
+		"  --max-rooms-per-ip N  rooms one address may host at once (default %d, 0 = no limit)\n"
+		"  --gateway ADDR        address of a WebSocket gateway, exempt from that limit\n",
+		argv0, UZRL_DEFAULT_MAX_ROOMS_PER_IP);
 }
 
 static int parse_args(uzrl_server_t *srv, int argc, char **argv)
@@ -965,7 +1038,18 @@ static int parse_args(uzrl_server_t *srv, int argc, char **argv)
 	strncpy(srv->bind_port_str, "43810", sizeof(srv->bind_port_str) - 1);
 	strncpy(srv->state_dir, "/var/lib/uzenet-relay", sizeof(srv->state_dir) - 1);
 	srv->verbose = 0;
+	srv->max_rooms_per_ip = UZRL_DEFAULT_MAX_ROOMS_PER_IP;
+	srv->gateway_count = 0;
 	for (int i = 1; i < argc; ++i) {
+		if (!strcmp(argv[i], "--max-rooms-per-ip") && i + 1 < argc) { srv->max_rooms_per_ip = atoi(argv[++i]); continue; }
+		if (!strcmp(argv[i], "--gateway") && i + 1 < argc) {
+			++i;
+			if (srv->gateway_count < UZRL_MAX_GATEWAYS) {
+				snprintf(srv->gateways[srv->gateway_count], sizeof(srv->gateways[0]), "%s", argv[i]);
+				++srv->gateway_count;
+			}
+			continue;
+		}
 		if (!strcmp(argv[i], "--bind") && i + 1 < argc) strncpy(srv->bind_host, argv[++i], sizeof(srv->bind_host) - 1);
 		else if (!strcmp(argv[i], "--port") && i + 1 < argc) strncpy(srv->bind_port_str, argv[++i], sizeof(srv->bind_port_str) - 1);
 		else if (!strcmp(argv[i], "--state-dir") && i + 1 < argc) strncpy(srv->state_dir, argv[++i], sizeof(srv->state_dir) - 1);

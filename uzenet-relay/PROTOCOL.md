@@ -178,6 +178,16 @@ relays read only the prefix they know.
   Otherwise the relay answers `ERROR` with code `VERSION_MISMATCH (10)` and the
   text `VERSION MISMATCH: HOST HAS <version>`. The room-full and app checks
   still apply.
+- A `CREATE_REQ` may instead carry `uzrl_room_req_v4_t`: v3 followed by
+  `note[32]`, a short printable-ASCII note from the host ("best of 3") that the
+  lobby list shows with the match.
+
+The relay limits how many rooms one IP address hosts at once
+(`--max-rooms-per-ip`, default 4). A `CREATE_REQ` over the limit gets `ERROR`
+with code `TOO_MANY_ROOMS (11)`. A host that opens a new room leaves its old
+one first, so this only stops one address from filling the lobby. Addresses
+given with `--gateway` (the WebSocket gateway, which carries many browsers
+from one address and limits them itself) are exempt.
 
 ### `LOBBY_LIST_REQ (0x16)` -> `LOBBY_LIST (0x38)`
 
@@ -185,13 +195,13 @@ Request payload, `uzrl_lobby_list_req_t` (40 bytes):
 
 - `app_id_be`: ROM CRC to match, or `0` for any game
 - `offset_be`: first match to return
-- `limit`: matches to return, at most 10 (`0` means 10)
+- `limit`: matches to return, at most 8 (`0` means 8)
 - `flags`: `INCLUDE_FULL (0x01)` also lists matches that a guest has joined
 - `emu_version[32]`: version to match, or empty for any
 
 Matches are ordered oldest first. The reply, `uzrl_lobby_list_resp_t`, carries
 `total_be` (all matches that pass the filters), `offset_be`, `count` and then
-`count` entries of `uzrl_lobby_entry_t` (112 bytes each); only those entries are
+`count` entries of `uzrl_lobby_entry_t` (144 bytes each); only those entries are
 sent:
 
 - `room_code[8]`, `host_name[16]`, `game_title[48]`
@@ -199,6 +209,7 @@ sent:
 - `age_s_be`: seconds since the match was created
 - `member_count`
 - `flags`: `PUBLIC_ROOM | EMU_LOBBY`, plus `IN_PROGRESS (0x40)` once a guest has joined
+- `note[32]`: the host's note, empty if none
 
 A relay without the lobby answers `ERROR` (`UNSUPPORTED`). Lobby matches also
 appear in the older `LIST_REQ` public-room list.
@@ -211,3 +222,8 @@ of its own per connection, so the relay sees each browser as a separate
 client. Browsers ask for relay only (`want_direct = 0`), so native peers never
 try to punch to them. The 10-byte port announcement that Emscripten's socket
 layer sends first (`FF FF FF FF 'p' 'o' 'r' 't'` + port) is dropped.
+
+The gateway refuses (HTTP 403) a WebSocket from a page on another website:
+the browser's `Origin` must name the host the request was sent to, or one of
+`--allowed-origin` / `UZENET_RELAY_WS_ORIGINS`. Clients that send no `Origin`
+(not browsers) are let through; they could use the UDP relay directly anyway.
