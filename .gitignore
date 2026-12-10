@@ -88,6 +88,10 @@ logs/
 uzenet-common/uzenet-pref
 uzenet-lichess/uzenet-lichess
 uzenet-relay/uzenet-relay
+# The browser emulator installed for the emulator lobby page (a CUzeboxEX release)
+uzenet-site/emu_lobby/cuzebox.js
+uzenet-site/emu_lobby/cuzebox.wasm
+uzenet-site/emu_lobby/emulator.json
 uzenet-uzespy/uzenet-uzespy
 uzenet-video/uzenet-video
 uzenet-virtual-fujinet/uzenet-virtual-fujinet

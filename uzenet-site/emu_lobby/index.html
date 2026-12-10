@@ -9,10 +9,16 @@ table.matches{width:100%;border-collapse:collapse;margin:8px 0}
 table.matches th,table.matches td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(127,127,127,.25);vertical-align:middle}
 table.matches td.code{font-family:ui-monospace,monospace;letter-spacing:.08em}
 table.matches tr.playing td{opacity:.6}
+table.matches tr.invited td{background:rgba(255,200,0,.12)}
+table.matches td.actions{white-space:nowrap}
+table.matches .note{font-size:.85em;opacity:.8;font-style:italic}
+#versionCounts{margin:4px 0 8px}
+#hostInvite input{min-width:22em;max-width:100%}
 .small{font-size:.9em}
 #emuArea[hidden]{display:none}
 #emuScreen canvas{display:block;margin:12px auto;max-width:100%;image-rendering:pixelated;background:#000}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row[hidden],#versionCounts[hidden],#inviteHint[hidden]{display:none}
 </style></head>
 <body>
 <header class="topbar"><a class="wordmark" href="/">Uze<span>Net</span></a>
@@ -30,6 +36,7 @@ This is emulator netplay (two emulators running the same game in lockstep), not 
 <button class="btn" id="refresh" type="button">Refresh</button>
 </div>
 <div id="lobbyMessage" role="status">Connecting to the lobby…</div>
+<div id="versionCounts" class="small" hidden></div>
 <table class="matches" id="matchTable" hidden>
 <thead><tr><th>Game</th><th>Host</th><th>Version</th><th>Status</th><th>Room code</th><th></th></tr></thead>
 <tbody id="matchRows"></tbody>
@@ -38,12 +45,15 @@ This is emulator netplay (two emulators running the same game in lockstep), not 
 
 <section class="card pageCard">
 <h2>Join from CUzeboxEX</h2>
+<p id="inviteHint" hidden>You were invited to match <b id="inviteHintCode" class="code"></b>. Join it from CUzeboxEX with
+that room code, or in your browser below.</p>
 <ol>
 <li>Load the same game as the host.</li>
 <li>Open the menu at the top of the window: <b>Netplay → Simple Netplay</b>.</li>
 <li>Choose <b>Browse games</b> and pick the match, or choose <b>Join game</b> and type its room code.</li>
 </ol>
-<p class="small">To host, choose <b>Host game</b>; your match appears here until someone joins.
+<p class="small">To host, choose <b>Host game</b>; your match appears here until someone joins. Its
+<b>Copy invite link</b> button gives a link to send to a friend.
 The lobby server is set in <b>Netplay Settings → Lobby server</b> (default <code>uzenet.us</code>).
 An emulator older than the lobby still connects with a room code, but is not listed.</p>
 </section>
@@ -52,13 +62,20 @@ An emulator older than the lobby still connects with a room code, but is not lis
 <h2>Play in your browser</h2>
 <div id="emuUnavailable" role="status">Checking for the browser emulator…</div>
 <div id="emuArea" hidden>
-<p>Load your copy of the game, then host a match or join one from the list. The browser emulator plays through the
-server relay. It is CUzeboxEX <b id="emuVersion"></b>, so it can play native players on that version only.</p>
+<p>Pick a game from the library or load your own copy, then host a match or join one from the list. Joining a match
+fetches its game from the library when it is there. The browser emulator plays through the server relay. It is
+CUzeboxEX <b id="emuVersion"></b>, so it can play native players on that version only.</p>
 <div class="row">
 <label>Your name <input id="playerName" maxlength="12" autocomplete="nickname"></label>
-<label>Game ROM <input id="romFile" type="file" accept=".uze,.hex" disabled></label>
 </div>
 <div class="row">
+<label>Game library <select id="libraryGame" disabled></select></label>
+<button class="btn" id="loadLibrary" type="button" disabled>Load</button>
+<label>or your own ROM <input id="romFile" type="file" accept=".uze,.hex" disabled></label>
+<span id="libraryStatus" class="small"></span>
+</div>
+<div class="row">
+<label>Note for your match <input id="matchNote" maxlength="31" size="24" placeholder="e.g. best of 3"></label>
 <button class="btn" id="hostMatch" type="button" disabled>Host a match</button>
 <label>Room code <input id="joinCode" maxlength="8" size="9" autocapitalize="characters"></label>
 <button class="btn" id="joinMatch" type="button" disabled>Join</button>
@@ -67,11 +84,15 @@ server relay. It is CUzeboxEX <b id="emuVersion"></b>, so it can play native pla
 <button class="btn" id="leaveMatch" type="button" disabled>Leave</button>
 </div>
 <div id="emuStatus" role="status">Loading emulator…</div>
+<div class="row" id="hostInvite" hidden>
+<label>Invite link <input id="inviteUrl" readonly></label>
+<button class="btn" id="copyInvite" type="button">Copy invite link</button>
+</div>
 <div id="emuScreen"><canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas></div>
 <p class="small">Keyboard: arrows move · Enter starts · A/S/Q/W are B/A/Y/X · Shift keys are L/R. Keep this tab visible while playing.</p>
 </div>
 </section>
 </main>
-<script src="lobby.js?v=20261209-2"></script>
+<script src="lobby.js?v=20261210-1"></script>
 <script src="/presence.js?v=20261025-1"></script>
 </body></html>

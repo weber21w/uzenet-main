@@ -19,8 +19,9 @@
   var ERROR = 0x3F;
   var FLAG_IN_PROGRESS = 0x40;
   var INCLUDE_FULL = 0x01;
-  var ENTRY = 112;
-  var PAGE = 10;
+  var ENTRY = 144;
+  var PAGE = 8;
+  var NOTE_LEN = 32;
   var MAX_ROWS = 200;
   var REFRESH_MS = 5000;
 
@@ -69,8 +70,7 @@
   var ws = null;
   var wsBackoff = 1000;
   var pending = null;       // rows being collected for the current refresh
-  var pendingIncludeFull = false;
-  var matches = [];
+  var matches = [];         // waiting and in-progress matches, for the counts
   var listedAt = 0;
   var refreshTimer = null;
   var lobbyUnsupported = false;
@@ -102,9 +102,10 @@
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(refresh, REFRESH_MS);
     if (pending && Date.now() - pending.started < 4000) return;
-    pendingIncludeFull = $('showPlaying').checked;
+    // Always fetch matches being played too: they count towards the players
+    // on each version, and the checkbox only decides whether they are shown.
     pending = { rows: [], started: Date.now() };
-    ws.send(lobbyListReq(0, pendingIncludeFull));
+    ws.send(lobbyListReq(0, true));
   }
 
   function onPacket(b) {
@@ -140,12 +141,13 @@
         version: cstr(p, o + 76, 32),
         age: pv.getUint16(o + 108),
         members: p[o + 110],
-        playing: (p[o + 111] & FLAG_IN_PROGRESS) !== 0
+        playing: (p[o + 111] & FLAG_IN_PROGRESS) !== 0,
+        note: cstr(p, o + 112, NOTE_LEN)
       });
     }
     var next = offset + count;
     if (count > 0 && next < total && pending.rows.length < MAX_ROWS) {
-      ws.send(lobbyListReq(next, pendingIncludeFull));
+      ws.send(lobbyListReq(next, true));
       return;
     }
     matches = pending.rows;
@@ -175,18 +177,21 @@
     });
     versionSel.value = chosen;
 
+    renderCounts();
     var text = $('filterText').value.trim().toLowerCase();
-    var shown = matches.filter(function (m) {
+    var showPlaying = $('showPlaying').checked;
+    var listed = matches.filter(function (m) { return showPlaying || !m.playing; });
+    var shown = listed.filter(function (m) {
       if (chosen && m.version !== chosen) return false;
-      if (text && (m.title + ' ' + m.host + ' ' + m.code).toLowerCase().indexOf(text) < 0) return false;
+      if (text && (m.title + ' ' + m.host + ' ' + m.code + ' ' + m.note).toLowerCase().indexOf(text) < 0) return false;
       return true;
     });
     var waiting = shown.filter(function (m) { return !m.playing; }).length;
 
     // Rebuild the rows only when the matches change, so buttons do not move
     // under the pointer on every refresh; otherwise just update the ages.
-    var key = JSON.stringify([emu.ready, emu.version, shown.map(function (m) {
-      return [m.code, m.title, m.host, m.version, m.crc, m.playing];
+    var key = JSON.stringify([emu.ready, emu.version, inviteCode, shown.map(function (m) {
+      return [m.code, m.title, m.host, m.version, m.crc, m.playing, m.note];
     })]);
     if (key === renderedKey) {
       shown.forEach(function (m, i) {
@@ -198,18 +203,63 @@
     }
     $('matchTable').hidden = shown.length === 0;
     if (lobbyUnsupported) return;
-    if (matches.length === 0) {
-      setMessage(crcFilter ? 'No matches for this game are waiting. Host one and it shows up here.'
-        : 'No matches are waiting. Host one from CUzeboxEX or below and it shows up here.');
+    var updated = ' Updated ' + new Date(listedAt).toLocaleTimeString() + '.';
+    if (inviteCode && !matches.some(function (m) { return m.code === inviteCode; })) {
+      setMessage('The match ' + inviteCode + ' from your invite link is not open any more: the host left or it ' +
+        'already started.' + updated);
+    } else if (listed.length === 0) {
+      setMessage((crcFilter ? 'No matches for this game are waiting. Host one and it shows up here.'
+        : 'No matches are waiting. Host one from CUzeboxEX or below and it shows up here.') + updated);
     } else {
       setMessage(waiting + (waiting === 1 ? ' match is' : ' matches are') + ' waiting' +
-        (shown.length < matches.length ? ' (' + (matches.length - shown.length) + ' hidden by filters)' : '') +
-        '. Updated ' + new Date(listedAt).toLocaleTimeString() + '.');
+        (shown.length < listed.length ? ' (' + (listed.length - shown.length) + ' hidden by filters)' : '') +
+        '.' + updated);
     }
+  }
+
+  // Players per emulator version: one for a waiting match, two once it is
+  // being played. Players on other versions cannot be matched with you.
+  function renderCounts() {
+    var byVersion = {};
+    matches.forEach(function (m) {
+      var v = byVersion[m.version || 'unknown'] || (byVersion[m.version || 'unknown'] = { waiting: 0, playing: 0 });
+      if (m.playing) v.playing += Math.max(2, m.members); else v.waiting += 1;
+    });
+    var box = $('versionCounts');
+    box.textContent = '';
+    var versions = Object.keys(byVersion).sort().reverse();
+    box.hidden = versions.length === 0;
+    if (!versions.length) return;
+    box.appendChild(document.createTextNode('Players in the lobby: '));
+    versions.forEach(function (v, i) {
+      var c = byVersion[v];
+      var b = document.createElement('b');
+      b.textContent = v + (v === emu.version ? ' (browser)' : '');
+      if (i) box.appendChild(document.createTextNode(' · '));
+      box.appendChild(b);
+      box.appendChild(document.createTextNode(' ' + c.waiting + ' waiting' + (c.playing ? ', ' + c.playing + ' playing' : '')));
+    });
+  }
+
+  function inviteLink(code) {
+    return location.origin + location.pathname + '?code=' + encodeURIComponent(code);
+  }
+
+  function copyButton(label, text, done) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn';
+    b.textContent = label;
+    b.onclick = function () {
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+        .then(function () { b.textContent = done; }, function () { window.prompt('Copy this:', text); });
+    };
+    return b;
   }
 
   var renderedKey = '';
   var statusCells = [];
+  var inviteCode = (params.get('code') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
 
   function buildRows(shown) {
     var rows = $('matchRows');
@@ -217,7 +267,7 @@
     statusCells = [];
     shown.forEach(function (m) {
       var tr = document.createElement('tr');
-      if (m.playing) tr.className = 'playing';
+      tr.className = (m.playing ? 'playing' : '') + (m.code === inviteCode ? ' invited' : '');
       function cell(t, cls) {
         var td = document.createElement('td');
         td.textContent = t;
@@ -227,21 +277,21 @@
       }
       var game = cell(m.title || 'Unknown game');
       game.title = 'ROM CRC ' + hex8(m.crc);
+      if (m.note) {
+        var note = document.createElement('div');
+        note.className = 'note';
+        note.textContent = m.note;
+        game.appendChild(note);
+      }
       cell(m.host || '—');
       cell(m.version || 'unknown');
       statusCells.push(cell(m.playing ? 'Being played' : 'Waiting ' + ageText(m.age)));
       cell(m.code, 'code');
-      var actions = cell('');
+      var actions = cell('', 'actions');
       if (!m.playing) {
-        var copy = document.createElement('button');
-        copy.type = 'button';
-        copy.className = 'btn';
-        copy.textContent = 'Copy code';
-        copy.onclick = function () {
-          (navigator.clipboard ? navigator.clipboard.writeText(m.code) : Promise.reject())
-            .then(function () { copy.textContent = 'Copied'; }, function () { copy.textContent = m.code; });
-        };
-        actions.appendChild(copy);
+        actions.appendChild(copyButton('Copy code', m.code, 'Copied'));
+        actions.appendChild(document.createTextNode(' '));
+        actions.appendChild(copyButton('Copy invite link', inviteLink(m.code), 'Link copied'));
         if (emu.ready && m.version === emu.version) {
           var play = document.createElement('button');
           play.type = 'button';
@@ -257,14 +307,15 @@
   }
 
   $('refresh').onclick = function () { pending = null; refresh(); };
-  $('showPlaying').onchange = function () { pending = null; refresh(); };
+  $('showPlaying').onchange = render;
   $('filterText').oninput = render;
   $('filterVersion').onchange = render;
 
   // ---- browser emulator --------------------------------------------------
 
-  var emu = { ready: false, version: '', romLoaded: false, crc: 0, role: '', peerName: '', poll: null };
-  var buttons = ['romFile', 'hostMatch', 'joinMatch', 'readyMatch', 'startMatch', 'leaveMatch'];
+  var emu = { ready: false, version: '', romLoaded: false, crc: 0, role: '', peerName: '', poll: null, loading: false };
+  var buttons = ['romFile', 'libraryGame', 'loadLibrary', 'hostMatch', 'joinMatch', 'readyMatch', 'startMatch', 'leaveMatch'];
+  var library = [];
 
   function emuStatus(text) { $('emuStatus').textContent = text; }
 
@@ -308,10 +359,74 @@
     return name.replace(/^.*[\\/]/, '').replace(/\.(uze|hex)$/i, '');
   }
 
+  // ---- game library (the same catalog as /try/) --------------------------
+
+  var MAX_ROM_BYTES = 128 * 1024 * 1024;
+
+  function stem(name) { return (name || '').replace(/^.*[\\/]/, '').replace(/\.(uze|hex)$/i, '').toLowerCase(); }
+
+  async function loadLibraryList() {
+    var note = $('libraryStatus');
+    try {
+      var r = await fetch('/api/roms', { cache: 'no-store', credentials: 'same-origin' });
+      if (r.status === 401 || r.status === 403) throw new Error('Sign in to pick from the game library, or load your own ROM.');
+      if (!r.ok) throw new Error('The game library is unavailable. You can still load your own ROM.');
+      var data = await r.json();
+      library = (data.roms || []).filter(function (g) {
+        return /\.(uze|hex)$/i.test(g.file_name) && Number.isSafeInteger(g.file_size) && g.file_size > 0 &&
+          g.file_size <= MAX_ROM_BYTES && Number.isSafeInteger(g.id) && /^[0-9a-f]{64}$/.test(g.sha256);
+      });
+      var sel = $('libraryGame');
+      sel.textContent = '';
+      library.forEach(function (g) {
+        sel.appendChild(new Option(g.title + ' — ' + (g.version || 'build ' + g.build), String(g.id)));
+      });
+      note.textContent = library.length ? '' : 'No games are published in the library yet. Load your own ROM.';
+    } catch (e) {
+      library = [];
+      note.textContent = e.message;
+    }
+    updateButtons(emu.role ? status() : null);
+  }
+
+  async function loadLibraryGame(game) {
+    if (!game || emu.loading) return false;
+    emu.loading = true;
+    updateButtons(null);
+    try {
+      emuStatus('Downloading ' + game.title + '…');
+      var r = await fetch('/api/roms/' + game.id + '/download', { credentials: 'same-origin' });
+      if (!r.ok) throw new Error('Could not download ' + game.title + '. Sign in and try again.');
+      var bytes = new Uint8Array(await r.arrayBuffer());
+      if (bytes.length !== game.file_size) throw new Error('The download of ' + game.title + ' was incomplete.');
+      var hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), function (b) {
+        return ('0' + b.toString(16)).slice(-2);
+      }).join('');
+      if (hash !== game.sha256) throw new Error('The download of ' + game.title + ' failed its check.');
+      if (Module.installBundledFiles) Module.installBundledFiles(bytes, '/user/roms');
+      await loadRom(game.file_name, bytes);
+      return emu.romLoaded;
+    } catch (e) {
+      emuStatus(e.message);
+      return false;
+    } finally {
+      emu.loading = false;
+      updateButtons(emu.role ? status() : null);
+    }
+  }
+
+  // A library game whose file name matches the title a match was hosted with.
+  function libraryGameFor(m) {
+    var want = stem(m && m.title);
+    if (!want) return null;
+    return library.filter(function (g) { return stem(g.file_name) === want || (g.title || '').toLowerCase() === want; })[0] || null;
+  }
+
   function hostMatch() {
     if (!emu.romLoaded) { emuStatus('Load the game first.'); return; }
     applyName();
-    if (!call('netplay_web_host', 'number', ['string', 'string'], [lobbyHostName(), romTitle()])) {
+    var note = $('matchNote').value.trim().replace(/[^\x20-\x7e]/g, '').slice(0, NOTE_LEN - 1);
+    if (!call('netplay_web_host', 'number', ['string', 'string', 'string'], [lobbyHostName(), romTitle(), note])) {
       emuStatus('Could not open a match.');
       return;
     }
@@ -320,10 +435,16 @@
     startPolling();
   }
 
-  function joinMatch(m) {
+  async function joinMatch(m) {
     var code = $('joinCode').value.trim().toUpperCase();
-    if (!emu.romLoaded) { emuStatus('Load the game first.'); return; }
     if (!code) { emuStatus('Type the room code from the list or from the host.'); return; }
+    // Fetch the match's game from the library when it is there and nothing,
+    // or another game, is loaded.
+    if (m && m.crc && (!emu.romLoaded || emu.crc !== m.crc)) {
+      var game = libraryGameFor(m);
+      if (game) await loadLibraryGame(game);
+    }
+    if (!emu.romLoaded) { emuStatus('Load the game first: ' + ((m && m.title) || 'the same game as the host') + '.'); return; }
     if (m && m.crc && emu.crc && m.crc !== emu.crc) {
       emuStatus('That match runs a different ROM (CRC ' + hex8(m.crc) + '); you loaded CRC ' + hex8(emu.crc) + '.');
       return;
@@ -347,10 +468,20 @@
 
   function updateButtons(st) {
     var inMatch = !!emu.role;
-    $('romFile').disabled = !emu.ready || inMatch;
-    $('hostMatch').disabled = !emu.ready || inMatch || !emu.romLoaded;
-    $('joinMatch').disabled = !emu.ready || inMatch || !emu.romLoaded;
+    var busy = !emu.ready || inMatch || emu.loading;
+    $('romFile').disabled = busy;
+    $('libraryGame').disabled = busy || !library.length;
+    $('loadLibrary').disabled = busy || !library.length;
+    $('hostMatch').disabled = busy || !emu.romLoaded;
+    // Joining can fetch the game from the library first.
+    $('joinMatch').disabled = busy || (!emu.romLoaded && !library.length);
     $('leaveMatch').disabled = !inMatch;
+    var invite = emu.role === 'host' && st && st.room_code && !st.session_started ? st.room_code : '';
+    if ($('hostInvite').dataset.code !== invite) {
+      $('hostInvite').dataset.code = invite;
+      $('hostInvite').hidden = !invite;
+      $('inviteUrl').value = invite ? inviteLink(invite) : '';
+    }
     var connected = !!(st && st.connected);
     var started = !!(st && st.session_started);
     $('readyMatch').disabled = !connected || started;
@@ -405,8 +536,9 @@
     emu.version = manifest.version || '';
     $('emuVersion').textContent = emu.version || '(unknown version)';
     try { $('playerName').value = localStorage.getItem('emuLobbyName') || ''; } catch (e) { /* storage blocked */ }
-    if (params.get('code')) $('joinCode').value = params.get('code').toUpperCase();
+    if (inviteCode) $('joinCode').value = inviteCode;
     buttons.forEach(function (id) { $(id).disabled = true; });
+    loadLibraryList();
 
     // SDL renames the document after its window; keep this page's title.
     var pageTitle = document.title;
@@ -418,6 +550,8 @@
       canvas: $('canvas'),
       // Emscripten sends every UDP socket over this WebSocket URL.
       websocket: { url: wsUrl, subprotocol: 'binary' },
+      // A new release replaces these files under the same names.
+      locateFile: function (p, prefix) { return prefix + p + '?v=' + encodeURIComponent(emu.version); },
       print: console.log,
       printErr: console.error,
       onAbort: function (what) { emuStatus('Emulator error: ' + what); },
@@ -438,7 +572,7 @@
       }
     };
     var s = document.createElement('script');
-    s.src = manifest.script;
+    s.src = manifest.script + '?v=' + encodeURIComponent(emu.version);
     s.async = true;
     s.onerror = function () { emuStatus('Could not load the emulator.'); };
     document.body.appendChild(s);
@@ -448,6 +582,20 @@
     var f = e.target.files[0];
     if (f) await loadRom(f.name, new Uint8Array(await f.arrayBuffer()));
   };
+  $('loadLibrary').onclick = function () {
+    var id = $('libraryGame').value;
+    loadLibraryGame(library.filter(function (g) { return String(g.id) === id; })[0]);
+  };
+  $('copyInvite').onclick = function () {
+    var url = $('inviteUrl').value;
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject())
+      .then(function () { $('copyInvite').textContent = 'Link copied'; },
+        function () { $('inviteUrl').select(); });
+  };
+  if (inviteCode) {
+    $('inviteHint').hidden = false;
+    $('inviteHintCode').textContent = inviteCode;
+  }
   $('hostMatch').onclick = hostMatch;
   $('joinMatch').onclick = function () {
     var code = $('joinCode').value.trim().toUpperCase();
