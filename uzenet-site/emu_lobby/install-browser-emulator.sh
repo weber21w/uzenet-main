@@ -29,7 +29,6 @@ while [ $# -gt 0 ]; do
 	esac
 done
 [ -f "$DIR/lobby.js" ] || { echo "no lobby page in $DIR" >&2; exit 1; }
-command -v unzip >/dev/null || { echo "unzip is required" >&2; exit 1; }
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -46,10 +45,18 @@ fi
 [ -n "$ZIP" ] && [ -f "$ZIP" ] || { echo "give --tag TAG or the zip file" >&2; exit 1; }
 
 mkdir "$TMP/x"
-unzip -q "$ZIP" -d "$TMP/x"
-for f in cuzebox.js cuzebox.wasm emulator.json; do
-	[ -f "$TMP/x/$f" ] || { echo "$f is missing from $ZIP" >&2; exit 1; }
-done
+# Only the three files, by name (python3 rather than unzip, which servers
+# often lack).
+python3 - "$ZIP" "$TMP/x" <<'PY' || exit 1
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    names = set(z.namelist())
+    for f in ("cuzebox.js", "cuzebox.wasm", "emulator.json"):
+        if f not in names:
+            sys.exit(f + " is missing from " + sys.argv[1])
+        with open(sys.argv[2] + "/" + f, "wb") as out:
+            out.write(z.read(f))
+PY
 grep -q "_netplay_web_status" "$TMP/x/cuzebox.js" || { echo "this build has no lobby netplay (FLAG_WEB_NETPLAY=1)" >&2; exit 1; }
 VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$TMP/x/emulator.json")"
 

@@ -21,6 +21,11 @@
 // by default the native one hosts and the browser joins from the invite link),
 // --version X (default: read from the native build), --seconds 10,
 // --min-fps 55, --headed (a visible Chrome window), --keep (keep the work folder).
+//
+// --site https://uzenet.us plays over the internet against a deployed site
+// instead: its relay (UDP 43810), gateway, page, browser emulator and game
+// library. --build is then not used; build --native with the version the
+// site's emu_lobby/emulator.json names, and give a --rom from its library.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -51,9 +56,11 @@ function parseArgs() {
     else if (k === '--headed') a.headed = true;
     else if (k === '--browser-hosts') a.browserHosts = true;
     else if (k === '--keep') a.keep = true;
+    else if (k === '--site') a.site = new URL(v()).origin;
     else throw new Error('unknown option ' + k);
   }
-  for (const k of ['chrome', 'build', 'native', 'rom']) if (!a[k]) throw new Error('--' + k + ' is required');
+  for (const k of ['chrome', 'native', 'rom'].concat(a.site ? [] : ['build']))
+    if (!a[k]) throw new Error('--' + k + ' is required');
   return a;
 }
 
@@ -198,16 +205,28 @@ async function main() {
   try {
     // Site: the repo's pages, plus the browser build and the ROM.
     const site = path.join(work, 'site');
-    copyDir(SITE_DIR, site);
     const lobbyDir = path.join(site, 'emu_lobby');
-    for (const f of ['cuzebox.js', 'cuzebox.wasm']) fs.copyFileSync(path.join(a.build, f), path.join(lobbyDir, f));
-
     const [relayPort, wsPort, httpPort, apiPort] = await Promise.all([freePort(), freePort(), freePort(), freePort()]);
-    const origin = 'http://127.0.0.1:' + httpPort;
-    run(path.join(RELAY_DIR, 'uzenet-relay'), ['--bind', '127.0.0.1', '--port', String(relayPort), '--state-dir', work,
-      '--gateway', '127.0.0.1'], path.join(work, 'relay.log'));
-    run('python3', [path.join(RELAY_DIR, 'uzenet-relay-ws.py'), '--port', String(wsPort), '--relay-port', String(relayPort),
-      '--allowed-origin', origin], path.join(work, 'gateway.log'));
+    let origin, lobby, wsArg;
+    if (a.site) {
+      origin = a.site;
+      lobby = new URL(a.site).hostname;
+      wsArg = '';
+      const emu = await (await fetch(origin + '/emu_lobby/emulator.json')).json();
+      a.version = a.version || emu.version;
+      console.log('site', origin, 'browser emulator', emu.version);
+    } else {
+      copyDir(SITE_DIR, site);
+      for (const f of ['cuzebox.js', 'cuzebox.wasm']) fs.copyFileSync(path.join(a.build, f), path.join(lobbyDir, f));
+      origin = 'http://127.0.0.1:' + httpPort;
+      lobby = '127.0.0.1:' + relayPort;
+      wsArg = '&ws=' + encodeURIComponent('ws://127.0.0.1:' + wsPort + '/emu_lobby/ws');
+      run(path.join(RELAY_DIR, 'uzenet-relay'), ['--bind', '127.0.0.1', '--port', String(relayPort), '--state-dir', work,
+        '--gateway', '127.0.0.1'], path.join(work, 'relay.log'));
+      run('python3', [path.join(RELAY_DIR, 'uzenet-relay-ws.py'), '--port', String(wsPort), '--relay-port', String(relayPort),
+        '--allowed-origin', origin], path.join(work, 'gateway.log'));
+    }
+    const startSite = async title => { if (!a.site) server = await serveSite(site, httpPort, { file: a.rom, title }); };
 
     // Native host.
     const nativeDir = path.join(work, 'native');
@@ -215,11 +234,10 @@ async function main() {
     run(a.native, ['--headless', '--api-port', String(apiPort), '--config', path.join(nativeDir, 'config.cfg'), a.rom],
       path.join(work, 'native.log'), { cwd: nativeDir });
     const api = await Api.connect(apiPort);
-    const lobby = '127.0.0.1:' + relayPort;
     const srv = await api.cmd('NETPLAY_LOBBY SERVER ' + lobby);
     const version = a.version || srv.version;
-    fs.writeFileSync(path.join(lobbyDir, 'emulator.json'), JSON.stringify({ script: 'cuzebox.js', version }));
-    const wsArg = '&ws=' + encodeURIComponent('ws://127.0.0.1:' + wsPort + '/emu_lobby/ws');
+    if (a.site) assert.equal(srv.version, version, 'build --native with the site\'s version');
+    else fs.writeFileSync(path.join(lobbyDir, 'emulator.json'), JSON.stringify({ script: 'cuzebox.js', version }));
     const cdp = await Cdp.launch(a.chrome, path.join(work, 'chrome-profile'), a.headed);
     const pressReady = () => cdp.eval(`(() => { const b = document.getElementById('readyMatch');
       if (!b.disabled && b.textContent === 'Ready') b.click(); return b.textContent === 'Not ready'; })()`);
@@ -232,11 +250,12 @@ async function main() {
       const invite = await api.cmd('NETPLAY_LOBBY INVITE');
       const hostTitle = (await api.cmd('NETPLAY_LOBBY LIST')).matches.find(m => m.code === code).title;
       console.log('native host opened', code, 'on version', version, 'invite', invite.link);
-      server = await serveSite(site, httpPort, { file: a.rom, title: hostTitle });
+      await startSite(hostTitle);
 
-      // Browser guest: open the invite link (on this test site), as a friend
-      // would, with no game loaded: joining takes it from the game library.
-      await cdp.send('Page.navigate', { url: origin + '/emu_lobby/' + invite.link.slice(invite.link.indexOf('?')) + wsArg });
+      // Browser guest: open the invite link, as a friend would, with no game
+      // loaded: joining takes it from the game library.
+      await cdp.send('Page.navigate', { url: a.site ? invite.link :
+        origin + '/emu_lobby/' + invite.link.slice(invite.link.indexOf('?')) + wsArg });
       const row = await waitFor('the match in the lobby list', () => cdp.eval(`(() => {
         const tr = [...document.querySelectorAll('#matchRows tr')].find(r => r.textContent.includes(${JSON.stringify(code)}));
         const b = tr && [...tr.querySelectorAll('button')].find(x => x.textContent === 'Join in browser');
@@ -254,11 +273,17 @@ async function main() {
       await waitFor('the host to start', async () => (await api.cmd('NETPLAY_LOBBY START')).ok, 15000, 500);
     } else {
       // Browser host: pick the game from the library, add a note, host.
-      server = await serveSite(site, httpPort, { file: a.rom, title: 'Test game' });
-      await cdp.send('Page.navigate', { url: origin + '/emu_lobby/?' + wsArg.slice(1) });
+      await startSite('Test game');
+      await cdp.send('Page.navigate', { url: origin + '/emu_lobby/' + (wsArg ? '?' + wsArg.slice(1) : '') });
       await waitFor('the game library', () => cdp.eval(`(() => { const b = document.getElementById('loadLibrary');
         return !!b && !b.disabled; })()`), 60000);
-      await cdp.eval(`document.getElementById('loadLibrary').click(); true`);
+      // The library game with the native emulator's ROM file name.
+      assert.ok(await cdp.eval(`(async () => {
+        const d = await (await fetch('/api/roms')).json();
+        const g = (d.roms || d).find(r => r.file_name === ${JSON.stringify(path.basename(a.rom))});
+        if (!g) return false;
+        document.getElementById('libraryGame').value = String(g.id);
+        document.getElementById('loadLibrary').click(); return true; })()`), 'the ROM is not in the site\'s game library');
       await waitFor('the game to load', () => cdp.eval(`!document.getElementById('hostMatch').disabled`), 30000);
       await cdp.eval(`document.getElementById('playerName').value = 'Chrome';
         document.getElementById('matchNote').value = 'browser host'; document.getElementById('hostMatch').click(); true`);
@@ -313,4 +338,5 @@ async function main() {
   }
 }
 
-main();
+if (require.main === module) main();
+else module.exports = { Cdp, waitFor, sleep };
