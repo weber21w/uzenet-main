@@ -369,6 +369,29 @@ def main() -> None:
                 )]
             assert "device.certificate_login" in events
 
+            # A certificate client that asks one control question and hangs up
+            # (the Doom bot discovery poll) is a normal close, not a failed login.
+            def failed_logins() -> int:
+                time.sleep(0.3)
+                with sqlite3.connect(db_path) as db:
+                    return db.execute(
+                        "SELECT count(*) FROM audit_log WHERE event='room.login_failed'"
+                    ).fetchone()[0]
+
+            before = failed_logins()
+            for _ in range(3):
+                with tls_connect(port, client_cert, client_key) as poll:
+                    poll.sendall(b"\x7c")
+                    header = bytearray()
+                    while len(header) < 8:
+                        chunk = poll.recv(8 - len(header)); assert chunk
+                        header.extend(chunk)
+                    assert bytes(header[:4]) == b"UNBT"
+            assert failed_logins() == before, "bot poll counted as a failed login"
+            # Real failures are still counted.
+            assert rejected(port, probe(), other_cert, other_key)
+            assert failed_logins() == before + 1
+
 
             # An expired self-signed certificate is no longer treated as an enrolled
             # credential even though Room deliberately ignores CA-chain trust.

@@ -643,6 +643,7 @@ typedef struct{
 	uint8_t boot_active, boot_requested;
 	pthread_t boot_owner; /* Only this worker may write during raw boot traffic. */
 	int tls_read_error;
+	uint8_t control_closed; /* peer hung up after a served control command */
 	uint8_t un_control_mode; /* opt-in relay: suppress idle ready beacons */ /* captured before another thread uses SSL */
 	uint8_t un_bot_match[8],un_bot_peer;
     struct {
@@ -2628,6 +2629,7 @@ static int wait_first_with_ready_beacon(client_t *c, uint8_t *out,
 }
 
 static int do_login_and_probe(client_t *c){
+	c->control_closed = 0;
 	const int client_index = (int)(c - clients);
 	uint8_t pw[PASS_LEN];
 	uint8_t tail[PROBE_TAIL_LEN];
@@ -2748,7 +2750,12 @@ static int do_login_and_probe(client_t *c){
 			if(n > UN_MAX_SLOTS) n = UN_MAX_SLOTS;
 			c->requested_local_players = n;
 		}
-		if(!wait_first_with_ready_beacon(c, &first, 1, 0)) goto fail;
+		if(!wait_first_with_ready_beacon(c, &first, 1, 0)){
+			/* The client was authenticated and its command answered; hanging up
+			 * now (for example after a bot discovery poll) is a normal close. */
+			c->control_closed = 1;
+			goto fail;
+		}
 	}
 
 	if(first == UN_CMD_ROM_IDENTIFY){
@@ -4107,10 +4114,14 @@ static void *client_thread(void *arg){
 
 boot_login:
 	if(!do_login_and_probe(c)){
-		ua_event("room.login_failed","ip",c->ip,0);
-		__sync_fetch_and_add(&g_logins_failed, 1);
-		syslog(LOG_WARNING, "room: failed login from %s", c->ip);
-		audit_room_login(0, 0, c->ip);
+		if(c->control_closed){
+			syslog(LOG_DEBUG, "room: control session closed from %s", c->ip);
+		}else{
+			ua_event("room.login_failed","ip",c->ip,0);
+			__sync_fetch_and_add(&g_logins_failed, 1);
+			syslog(LOG_WARNING, "room: failed login from %s", c->ip);
+			audit_room_login(0, 0, c->ip);
+		}
 		if(c->using_tls && c->ssl) SSL_free(c->ssl);
 		set_linger_rst(c->fd);
 		close(c->fd);
