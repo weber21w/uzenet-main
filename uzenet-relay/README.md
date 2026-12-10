@@ -58,6 +58,11 @@ which carries many browsers from one address; the installed service passes
 `--gateway 127.0.0.1 --gateway ::1`. Set the limit with
 `UZENET_RELAY_MAX_ROOMS_PER_IP` in `/etc/uzenet-relay/uzenet-relay.conf`.
 
+The relay also carries the emulator lobby's chat: one public channel, kept in
+memory only (the last 64 messages, for an hour at most) and never logged.
+Each sender may post 4 messages at once and then one every 3 seconds, and the
+whole relay at most 60 a minute. `--no-chat` turns it off.
+
 ## Install as a service
 
 ```bash

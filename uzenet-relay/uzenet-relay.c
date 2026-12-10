@@ -66,6 +66,27 @@ typedef struct {
 #define UZRL_DEFAULT_MAX_ROOMS_PER_IP 4
 #define UZRL_MAX_GATEWAYS 4
 
+/* Lobby chat: kept in memory only. */
+#define UZRL_CHAT_KEEP 64                 /* newest messages kept */
+#define UZRL_CHAT_MAX_AGE_MS 3600000ULL   /* and for an hour at most */
+#define UZRL_CHAT_SENDERS 128             /* rate-limit slots, least recently used reused */
+#define UZRL_CHAT_BURST 4                 /* messages one sender may send at once */
+#define UZRL_CHAT_REFILL_MS 3000ULL       /* then one more every 3 s */
+#define UZRL_CHAT_PER_MINUTE 60           /* from everyone together */
+
+typedef struct {
+	uint32_t id;
+	uint64_t at_ms;
+	char name[UZRL_NAME_LEN];
+	char text[UZRL_CHAT_TEXT_LEN];
+} uzrl_chat_msg_t;
+
+typedef struct {
+	char key[80];
+	uint64_t last_ms;
+	uint32_t tokens_milli;
+} uzrl_chat_sender_t;
+
 typedef struct {
 	int sockfd;
 	int sock_family;
@@ -79,6 +100,12 @@ typedef struct {
 	 * browsers from one address and limit them themselves. */
 	char gateways[UZRL_MAX_GATEWAYS][64];
 	int gateway_count;
+	int chat_off;
+	uint32_t chat_next_id;
+	uzrl_chat_msg_t chat[UZRL_CHAT_KEEP];
+	uzrl_chat_sender_t chat_senders[UZRL_CHAT_SENDERS];
+	uint64_t chat_minute_start_ms;
+	int chat_minute_count;
 	uint64_t started_ms;
 	uint64_t last_status_ms;
 	uzrl_client_t clients[UZRL_MAX_CLIENTS];
@@ -954,6 +981,147 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 		(uint16_t)(offsetof(uzrl_lobby_list_resp_t, entries) + resp.count * sizeof(uzrl_lobby_entry_t)));
 }
 
+static int is_gateway(const uzrl_server_t *srv, const char *ip)
+{
+	for (int g = 0; g < srv->gateway_count; ++g) if (!strcmp(ip, srv->gateways[g])) return 1;
+	return 0;
+}
+
+/* Printable ASCII, outer spaces removed; may end up empty. */
+static void sanitize_chat_text(char *text)
+{
+	size_t i;
+	size_t start = 0;
+	text[UZRL_CHAT_TEXT_LEN - 1] = '\0';
+	for (i = 0; text[i]; ++i) {
+		unsigned char c = (unsigned char)text[i];
+		if (c < 32 || c > 126) text[i] = ' ';
+	}
+	while (text[start] == ' ') ++start;
+	if (start) memmove(text, text + start, strlen(text + start) + 1);
+	for (i = strlen(text); i > 0 && text[i - 1] == ' '; --i) text[i - 1] = '\0';
+}
+
+/*
+ * Returns 1 when src may post now. Each sender has a small burst that
+ * refills slowly; browsers all come from the gateway's address, so behind a
+ * gateway each WebSocket (its own UDP port there) counts as a sender.
+ */
+static int chat_rate_ok(uzrl_server_t *srv, const struct sockaddr_storage *src, uint64_t now)
+{
+	char ip[64];
+	char key[80];
+	uzrl_chat_sender_t *s = NULL;
+	uzrl_chat_sender_t *oldest = &srv->chat_senders[0];
+	uint64_t refill;
+	addr_ip_string(src, ip, sizeof(ip));
+	if (is_gateway(srv, ip)) snprintf(key, sizeof(key), "%s/%u", ip, (unsigned)ntohs(sockaddr_port_be(src)));
+	else snprintf(key, sizeof(key), "%s", ip);
+
+	if (now - srv->chat_minute_start_ms >= 60000ULL) {
+		srv->chat_minute_start_ms = now;
+		srv->chat_minute_count = 0;
+	}
+	if (srv->chat_minute_count >= UZRL_CHAT_PER_MINUTE) return 0;
+
+	for (int i = 0; i < UZRL_CHAT_SENDERS; ++i) {
+		uzrl_chat_sender_t *c = &srv->chat_senders[i];
+		if (c->key[0] && !strcmp(c->key, key)) { s = c; break; }
+		if (c->last_ms < oldest->last_ms) oldest = c;
+	}
+	if (!s) {
+		s = oldest;
+		snprintf(s->key, sizeof(s->key), "%s", key);
+		s->tokens_milli = UZRL_CHAT_BURST * 1000U;
+		s->last_ms = now;
+	}
+	refill = (now - s->last_ms) * 1000ULL / UZRL_CHAT_REFILL_MS;
+	s->tokens_milli = (uint32_t)((s->tokens_milli + refill > UZRL_CHAT_BURST * 1000ULL) ?
+		UZRL_CHAT_BURST * 1000ULL : s->tokens_milli + refill);
+	s->last_ms = now;
+	if (s->tokens_milli < 1000U) return 0;
+	s->tokens_milli -= 1000U;
+	++srv->chat_minute_count;
+	return 1;
+}
+
+static const uzrl_chat_msg_t *chat_msg(const uzrl_server_t *srv, uint32_t id, uint64_t now)
+{
+	const uzrl_chat_msg_t *m;
+	if (!id) return NULL;
+	m = &srv->chat[id % UZRL_CHAT_KEEP];
+	if (m->id != id || now > m->at_ms + UZRL_CHAT_MAX_AGE_MS) return NULL;
+	return m;
+}
+
+/*
+ * LOBBY_CHAT_REQ: posts the request's text (if any), then answers with the
+ * messages after after_id. See uzenet_relay_protocol.h.
+ */
+static void handle_lobby_chat_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_lobby_chat_req_t req;
+	uzrl_lobby_chat_resp_t resp;
+	uint64_t now = now_ms();
+	uint32_t latest;
+	uint32_t after;
+	uint32_t first;
+
+	if (srv->chat_off) {
+		send_error(srv, src, src_len, hdr_session_id, 0U, UZRL_ERR_CHAT_OFF, "CHAT IS OFF");
+		return;
+	}
+	memset(&req, 0, sizeof(req));
+	memcpy(&req, payload, payload_len < sizeof(req) ? payload_len : sizeof(req));
+	sanitize_chat_text(req.text);
+	if (req.text[0]) {
+		uzrl_chat_msg_t *m;
+		if (!chat_rate_ok(srv, src, now)) {
+			send_error(srv, src, src_len, hdr_session_id, 0U, UZRL_ERR_CHAT_LIMIT, "SLOW DOWN");
+			return;
+		}
+		sanitize_name(req.name);
+		m = &srv->chat[srv->chat_next_id % UZRL_CHAT_KEEP];
+		m->id = srv->chat_next_id++;
+		m->at_ms = now;
+		memcpy(m->name, req.name, sizeof(m->name));
+		memcpy(m->text, req.text, sizeof(m->text));
+		if (srv->verbose) {
+			char ab[128];
+			addr_to_string(src, src_len, ab, sizeof(ab));
+			srv_log(srv, "Chat #%u from %s name=%s", m->id, ab, m->name);
+		}
+	}
+
+	latest = srv->chat_next_id - 1U;
+	after = ntohl(req.after_id_be);
+	if (!after || after > latest) {
+		/* The newest messages. */
+		first = (latest > UZRL_CHAT_LIST_MAX) ? latest - UZRL_CHAT_LIST_MAX + 1U : 1U;
+	} else {
+		first = after + 1U;
+	}
+	if (latest >= UZRL_CHAT_KEEP && first < latest - UZRL_CHAT_KEEP + 1U) first = latest - UZRL_CHAT_KEEP + 1U;
+
+	memset(&resp, 0, sizeof(resp));
+	resp.latest_id_be = htonl(latest);
+	for (uint32_t id = first; id && id <= latest && resp.count < UZRL_CHAT_LIST_MAX; ++id) {
+		const uzrl_chat_msg_t *m = chat_msg(srv, id, now);
+		uzrl_chat_entry_t *e;
+		uint64_t age;
+		if (!m) continue;
+		e = &resp.entries[resp.count++];
+		age = (now - m->at_ms) / 1000ULL;
+		e->id_be = htonl(m->id);
+		e->age_s_be = htons(age > 65535ULL ? 65535U : (uint16_t)age);
+		memcpy(e->name, m->name, sizeof(e->name));
+		memcpy(e->text, m->text, sizeof(e->text));
+	}
+	send_packet_raw(srv, src, src_len, UZRLT_LOBBY_CHAT, 0U, hdr_session_id, 0U, 0U, &resp,
+		(uint16_t)(offsetof(uzrl_lobby_chat_resp_t, entries) + resp.count * sizeof(uzrl_chat_entry_t)));
+}
+
 static void handle_packet(uzrl_server_t *srv, const uint8_t *packet, size_t packet_len,
 	const struct sockaddr_storage *src, socklen_t src_len)
 {
@@ -987,6 +1155,7 @@ static void handle_packet(uzrl_server_t *srv, const uint8_t *packet, size_t pack
 		case UZRLT_PUNCH_OK: handle_punch_ok(srv, src, src_len, sid); break;
 		case UZRLT_LIST_REQ: handle_list_req(srv, src, src_len, sid, payload, plen); break;
 		case UZRLT_LOBBY_LIST_REQ: handle_lobby_list_req(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_LOBBY_CHAT_REQ: handle_lobby_chat_req(srv, src, src_len, sid, payload, plen); break;
 		case UZRLT_RELAY_DATA: handle_relay_data(srv, src, src_len, sid, rid, hdr.flags, payload, plen); break;
 		default: send_error(srv, src, src_len, sid, rid, UZRL_ERR_UNSUPPORTED, "unsupported packet type"); break;
 	}
@@ -1026,9 +1195,10 @@ static int ensure_state_dir(const char *path)
 static void usage(const char *argv0)
 {
 	fprintf(stderr, "Usage: %s [--bind ADDR] [--port PORT] [--state-dir DIR] [--max-rooms-per-ip N]\n"
-		"          [--gateway ADDR]... [--verbose]\n"
+		"          [--gateway ADDR]... [--no-chat] [--verbose]\n"
 		"  --max-rooms-per-ip N  rooms one address may host at once (default %d, 0 = no limit)\n"
-		"  --gateway ADDR        address of a WebSocket gateway, exempt from that limit\n",
+		"  --gateway ADDR        address of a WebSocket gateway, exempt from that limit\n"
+		"  --no-chat             turn off the emulator lobby's chat\n",
 		argv0, UZRL_DEFAULT_MAX_ROOMS_PER_IP);
 }
 
@@ -1040,6 +1210,8 @@ static int parse_args(uzrl_server_t *srv, int argc, char **argv)
 	srv->verbose = 0;
 	srv->max_rooms_per_ip = UZRL_DEFAULT_MAX_ROOMS_PER_IP;
 	srv->gateway_count = 0;
+	srv->chat_off = 0;
+	srv->chat_next_id = 1U;
 	for (int i = 1; i < argc; ++i) {
 		if (!strcmp(argv[i], "--max-rooms-per-ip") && i + 1 < argc) { srv->max_rooms_per_ip = atoi(argv[++i]); continue; }
 		if (!strcmp(argv[i], "--gateway") && i + 1 < argc) {
@@ -1054,6 +1226,7 @@ static int parse_args(uzrl_server_t *srv, int argc, char **argv)
 		else if (!strcmp(argv[i], "--port") && i + 1 < argc) strncpy(srv->bind_port_str, argv[++i], sizeof(srv->bind_port_str) - 1);
 		else if (!strcmp(argv[i], "--state-dir") && i + 1 < argc) strncpy(srv->state_dir, argv[++i], sizeof(srv->state_dir) - 1);
 		else if (!strcmp(argv[i], "--verbose")) srv->verbose = 1;
+		else if (!strcmp(argv[i], "--no-chat")) srv->chat_off = 1;
 		else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { usage(argv[0]); return 1; }
 		else { usage(argv[0]); return -1; }
 	}

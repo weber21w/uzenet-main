@@ -24,6 +24,8 @@ CREATE, JOIN, HEARTBEAT, LEAVE, LIST, LOBBY_LIST_REQ, RELAY_DATA = 0x10, 0x11, 0
 ROOM_CREATED, ROOM_JOINED, PEER_INFO, RELAY_FROM_PEER, LOBBY_LIST, ERROR = 0x30, 0x31, 0x32, 0x35, 0x38, 0x3F
 PUBLIC, EMU_LOBBY, IN_PROGRESS = 0x10, 0x20, 0x40
 ENTRY = struct.Struct("!8s16s48sI32sHBB32s")
+CHAT_REQ, LOBBY_CHAT = 0x17, 0x39
+CHAT_ENTRY = struct.Struct("!IH2x16s120s")
 
 
 def free_port(kind=socket.SOCK_DGRAM):
@@ -223,6 +225,84 @@ class LobbyTest(unittest.TestCase):
         self.assertEqual([(e["host"], e["note"]) for e in entries], [("N", "best of 3"), ("O", "")])
         for c in (host, old, watcher):
             c.close()
+
+    def chat(self, client, after=0, name="", text=""):
+        """Returns (latest_id, [(id, name, text)]) or ("error", code)."""
+        client.send(CHAT_REQ, struct.pack("!I16s120s", after, name.encode(), text.encode()))
+        t, _, _, _, p = client.recv({LOBBY_CHAT})
+        if t == ERROR:
+            return "error", struct.unpack_from("!H", p)[0]
+        latest, count = struct.unpack_from("!IB", p)
+        self.assertEqual(len(p), 8 + count * CHAT_ENTRY.size)
+        out = []
+        for i in range(count):
+            mid, age, mname, mtext = CHAT_ENTRY.unpack_from(p, 8 + i * CHAT_ENTRY.size)
+            out.append((mid, cstr(mname), cstr(mtext)))
+        return latest, out
+
+    def test_chat(self):
+        port = free_port()
+        relay = self.start_relay(port)
+        a, b = UdpClient(port), UdpClient(port)
+        try:
+            time.sleep(0.3)
+            self.assertEqual(self.chat(a), (0, []))
+            self.assertEqual(self.chat(a, name="Ann", text="hello"), (1, [(1, "Ann", "hello")]))
+            # Control characters and outer spaces go; an empty name becomes Player.
+            self.assertEqual(self.chat(b, after=1, text="  \x01hi  "), (2, [(2, "Player", "hi")]))
+            # Only spaces: nothing is posted, the request just fetches.
+            self.assertEqual(self.chat(b, after=2, text="   "), (2, []))
+            self.assertEqual(self.chat(a, after=2, name="Ann", text="3")[0], 3)
+            self.assertEqual(self.chat(a, after=3, name="Ann", text="4")[0], 4)
+            # One address gets a burst of 4, shared by every client there.
+            self.assertEqual(self.chat(b, after=4, text="5"), ("error", 12))
+            self.assertEqual(self.chat(a, after=4, text="5"), ("error", 12))
+            # after 0: the newest; otherwise the ones after after_id.
+            self.assertEqual([m[0] for m in self.chat(b)[1]], [1, 2, 3, 4])
+            self.assertEqual([m[0] for m in self.chat(b, after=2)[1]], [3, 4])
+            # An id from before a relay restart: start over with the newest.
+            self.assertEqual([m[0] for m in self.chat(b, after=999)[1]], [1, 2, 3, 4])
+            time.sleep(3.1)
+            self.assertEqual(self.chat(b, after=4, text="later")[0], 5)
+        finally:
+            a.close()
+            b.close()
+            relay.terminate()
+            relay.wait()
+
+    def test_chat_paging_and_off(self):
+        port, off_port = free_port(), free_port()
+        relay = self.start_relay(port, "--gateway", "127.0.0.1")
+        off = self.start_relay(off_port, "--no-chat")
+        clients = [UdpClient(port) for _ in range(3)]
+        quiet = UdpClient(off_port)
+        try:
+            time.sleep(0.3)
+            # Behind a gateway each port is a sender of its own.
+            for i in range(12):
+                self.assertNotEqual(self.chat(clients[i % 3], text="m%d" % (i + 1))[0], "error")
+            latest, newest = self.chat(clients[0])
+            self.assertEqual((latest, [m[0] for m in newest]), (12, list(range(5, 13))))
+            first = self.chat(clients[0], after=1)[1]
+            self.assertEqual([m[2] for m in first], ["m%d" % i for i in range(2, 10)])
+            self.assertEqual([m[0] for m in self.chat(clients[0], after=first[-1][0])[1]], [10, 11, 12])
+            self.assertEqual(self.chat(quiet, text="hi"), ("error", 13))
+        finally:
+            for c in clients + [quiet]:
+                c.close()
+            for r in (relay, off):
+                r.terminate()
+                r.wait()
+
+    def test_chat_through_gateway(self):
+        a = WsClient(self.ws_port, host="lobby.example")
+        b = WsClient(self.ws_port, host="lobby.example")
+        try:
+            latest = self.chat(a, name="Web", text="from a")[0]
+            self.assertEqual(self.chat(b, after=latest - 1), (latest, [(latest, "Web", "from a")]))
+        finally:
+            a.close()
+            b.close()
 
     def lobby(self, client, crc=0, version="", flags=0, offset=0, limit=0):
         client.send(LOBBY_LIST_REQ, struct.pack("!IHBB32s", crc, offset, limit, flags, version.encode()))

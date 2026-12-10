@@ -24,6 +24,17 @@
   var NOTE_LEN = 32;
   var MAX_ROWS = 200;
   var REFRESH_MS = 5000;
+  var CHAT_REQ = 0x17;
+  var LOBBY_CHAT = 0x39;
+  var CHAT_ENTRY = 144;
+  var CHAT_TEXT_LEN = 120;
+  var NAME_LEN = 16;
+  var ERR_UNSUPPORTED = 2;
+  var ERR_CHAT_LIMIT = 12;
+  var ERR_CHAT_OFF = 13;
+  var CHAT_POLL_MS = 3000;
+  var CHAT_POLL_HIDDEN_MS = 15000;
+  var CHAT_MAX_LINES = 200;
 
   var params = new URLSearchParams(location.search);
   var wsUrl = params.get('ws') ||
@@ -86,11 +97,12 @@
       return;
     }
     ws.binaryType = 'arraybuffer';
-    ws.onopen = function () { wsBackoff = 1000; refresh(); };
+    ws.onopen = function () { wsBackoff = 1000; refresh(); chatPoll(); };
     ws.onmessage = function (ev) { if (ev.data instanceof ArrayBuffer) onPacket(new Uint8Array(ev.data)); };
     ws.onclose = function () {
       ws = null;
       pending = null;
+      chat.pending = null;
       setMessage('Lost the lobby connection; retrying…');
       setTimeout(connect, wsBackoff);
       wsBackoff = Math.min(wsBackoff * 2, 30000);
@@ -100,6 +112,9 @@
   function refresh() {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     clearTimeout(refreshTimer);
+    // One request at a time: relay errors do not say which request they
+    // answer, so a chat error must not be taken for a list error.
+    if (chatBusy()) { refreshTimer = setTimeout(refresh, 250); return; }
     refreshTimer = setTimeout(refresh, REFRESH_MS);
     if (pending && Date.now() - pending.started < 4000) return;
     // Always fetch matches being played too: they count towards the players
@@ -118,7 +133,9 @@
     if (hlen + plen > b.length) return;
     var p = b.subarray(hlen, hlen + plen);
     var pv = new DataView(p.buffer, p.byteOffset, p.byteLength);
+    if (type === LOBBY_CHAT) { onChat(p, pv); return; }
     if (type === ERROR) {
+      if (chat.pending) { onChatError(p.length >= 2 ? pv.getUint16(0) : 0); return; }
       // Relays from before the emulator lobby answer LOBBY_LIST_REQ this way.
       if (pending) {
         pending = null;
@@ -306,6 +323,122 @@
     });
   }
 
+  // ---- lobby chat --------------------------------------------------------
+  // One public channel per relay (LOBBY_CHAT_REQ / LOBBY_CHAT): each request
+  // fetches the messages after the last one shown and may post one.
+
+  var chat = { after: 0, pending: null, timer: null, off: false, lines: 0, queue: [] };
+
+  function chatBusy() { return !!(chat.pending && Date.now() - chat.pending.started < 4000); }
+
+  function chatReq(after, name, text) {
+    var p = new Uint8Array(4 + NAME_LEN + CHAT_TEXT_LEN);
+    new DataView(p.buffer).setUint32(0, after >>> 0);
+    function put(off, len, s) {
+      for (var i = 0; i < s.length && i < len - 1; i++) p[off + i] = s.charCodeAt(i) & 0x7f;
+    }
+    put(4, NAME_LEN, name || '');
+    put(4 + NAME_LEN, CHAT_TEXT_LEN, text || '');
+    return packet(CHAT_REQ, p);
+  }
+
+  function cleanText(s, max) { return s.replace(/[^\x20-\x7e]/g, '').trim().slice(0, max); }
+
+  function chatName() { return cleanText($('chatName').value, 12) || ($('playerName') && cleanText($('playerName').value, 12)) || ''; }
+
+  // Sends the next post if one is waiting, else a fetch; one request at a time.
+  function chatPoll() {
+    clearTimeout(chat.timer);
+    chat.timer = setTimeout(chatPoll, document.hidden ? CHAT_POLL_HIDDEN_MS : CHAT_POLL_MS);
+    if (chat.off || !ws || ws.readyState !== WebSocket.OPEN || chatBusy()) return;
+    if (pending && Date.now() - pending.started < 4000) { clearTimeout(chat.timer); chat.timer = setTimeout(chatPoll, 250); return; }
+    var text = chat.queue.length ? chat.queue[0] : '';
+    chat.pending = { started: Date.now(), text: text };
+    ws.send(chatReq(chat.after, chatName(), text));
+  }
+
+  function chatStatus(t) { $('chatStatus').textContent = t; }
+
+  function onChat(p, pv) {
+    var sent = chat.pending && chat.pending.text;
+    chat.pending = null;
+    if (p.length < 8) return;
+    if (sent) { chat.queue.shift(); chatStatus(''); }
+    var latest = pv.getUint32(0);
+    var count = p[4];
+    var log = $('chatLog');
+    var atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+    var last = chat.after;
+    if (latest < chat.after) last = 0;   // the relay restarted: its ids start over
+    for (var i = 0; i < count && 8 + (i + 1) * CHAT_ENTRY <= p.length; i++) {
+      var o = 8 + i * CHAT_ENTRY;
+      var id = pv.getUint32(o);
+      if (id <= last) continue;
+      last = id;
+      addChatLine(pv.getUint16(o + 4), cstr(p, o + 8, NAME_LEN), cstr(p, o + 8 + NAME_LEN, CHAT_TEXT_LEN));
+    }
+    chat.after = count ? last : latest;
+    if (atBottom) log.scrollTop = log.scrollHeight;
+    // More waiting (a page of 8 came back), or a post queued: ask again now.
+    if ((count === 8 && last < latest) || chat.queue.length) chatPoll();
+  }
+
+  function addChatLine(ageS, name, text) {
+    var log = $('chatLog');
+    var line = document.createElement('div');
+    line.className = 'msg';
+    var time = document.createElement('span');
+    time.className = 'time';
+    time.textContent = new Date(Date.now() - ageS * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    var who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = (name || 'Player') + ':';
+    line.appendChild(time);
+    line.appendChild(who);
+    line.appendChild(document.createTextNode(text));
+    log.appendChild(line);
+    if (++chat.lines > CHAT_MAX_LINES) { log.removeChild(log.firstChild); chat.lines--; }
+  }
+
+  function onChatError(code) {
+    var sent = chat.pending && chat.pending.text;
+    chat.pending = null;
+    if (code === ERR_CHAT_LIMIT) {
+      chatStatus('You are sending messages too fast. Yours is sent in a few seconds.');
+      clearTimeout(chat.timer);
+      chat.timer = setTimeout(chatPoll, 3000);
+      return;
+    }
+    if (code === ERR_CHAT_OFF || code === ERR_UNSUPPORTED) {
+      chat.off = true;
+      chat.queue = [];
+      $('chatForm').hidden = true;
+      chatStatus(code === ERR_CHAT_OFF ? 'Chat is turned off on this server.'
+        : 'This server\'s relay does not have lobby chat yet.');
+      return;
+    }
+    if (sent) chat.queue.shift();
+    chatStatus('The server refused that message (error ' + code + ').');
+  }
+
+  $('chatForm').onsubmit = function (ev) {
+    ev.preventDefault();
+    var text = cleanText($('chatText').value, CHAT_TEXT_LEN - 1);
+    if (!text || chat.off) return;
+    if (chat.queue.length >= 3) { chatStatus('Wait for your last messages to go through.'); return; }
+    chat.queue.push(text);
+    $('chatText').value = '';
+    chatPoll();
+  };
+  $('chatName').onchange = function () {
+    var name = cleanText($('chatName').value, 12);
+    $('chatName').value = name;
+    if ($('playerName')) $('playerName').value = name;
+    try { localStorage.setItem('emuLobbyName', name); } catch (e) { /* storage blocked */ }
+  };
+  try { $('chatName').value = localStorage.getItem('emuLobbyName') || ''; } catch (e) { /* storage blocked */ }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) chatPoll(); });
+
   $('refresh').onclick = function () { pending = null; refresh(); };
   $('showPlaying').onchange = render;
   $('filterText').oninput = render;
@@ -336,6 +469,7 @@
   function applyName() {
     var name = $('playerName').value.trim().replace(/[^\x20-\x7e]/g, '').slice(0, 12);
     try { localStorage.setItem('emuLobbyName', name); } catch (e) { /* storage blocked */ }
+    $('chatName').value = name;
     if (name) call('netplay_web_set_name', null, ['string'], [name]);
   }
 

@@ -241,6 +241,23 @@ async function main() {
     const cdp = await Cdp.launch(a.chrome, path.join(work, 'chrome-profile'), a.headed);
     const pressReady = () => cdp.eval(`(() => { const b = document.getElementById('readyMatch');
       if (!b.disabled && b.textContent === 'Ready') b.click(); return b.textContent === 'Not ready'; })()`);
+    // Lobby chat both ways: the page's chat box and NETPLAY_LOBBY CHAT. Not on
+    // a deployed site, where it would post in its public chat.
+    const chatCheck = async () => {
+      if (a.site) return;
+      const n = 'native says hi ' + process.pid;
+      assert.ok((await api.cmd('NETPLAY_LOBBY CHAT ' + n)).ok, 'native could not chat');
+      await waitFor('the native message on the page', () => cdp.eval(
+        `document.getElementById('chatLog').textContent.includes(${JSON.stringify(n)})`), 15000);
+      await cdp.eval(`document.getElementById('chatName').value = 'Chrome';
+        document.getElementById('chatText').value = 'browser says hi';
+        document.getElementById('chatForm').requestSubmit(); true`);
+      const seen = await waitFor('the page\'s message in the native chat log', async () => {
+        const l = await api.cmd('NETPLAY_LOBBY CHATLOG');
+        return l.messages && l.messages.find(m => m.text === 'browser says hi'); }, 15000, 500);
+      assert.equal(seen.name, 'Chrome');
+      console.log('chat: native and page each read the other\'s message');
+    };
 
     if (!a.browserHosts) {
       await api.cmd('NETPLAY_LOBBY NOTE browser test');
@@ -264,6 +281,7 @@ async function main() {
       assert.match(row, /browser test/, 'the host\'s note is listed');
       assert.match(await cdp.eval(`document.getElementById('versionCounts').textContent`), /1 waiting/);
       assert.equal(await cdp.eval(`document.getElementById('joinCode').value`), code);
+      await chatCheck();
       await cdp.eval(`document.getElementById('playerName').value = 'Chrome';
         [...document.querySelectorAll('#matchRows button')].find(x => x.textContent === 'Join in browser').click(); true`);
 
@@ -285,6 +303,7 @@ async function main() {
         document.getElementById('libraryGame').value = String(g.id);
         document.getElementById('loadLibrary').click(); return true; })()`), 'the ROM is not in the site\'s game library');
       await waitFor('the game to load', () => cdp.eval(`!document.getElementById('hostMatch').disabled`), 30000);
+      await chatCheck();
       await cdp.eval(`document.getElementById('playerName').value = 'Chrome';
         document.getElementById('matchNote').value = 'browser host'; document.getElementById('hostMatch').click(); true`);
       const invite = await waitFor('the invite link', () => cdp.eval(`document.getElementById('inviteUrl').value`), 30000);

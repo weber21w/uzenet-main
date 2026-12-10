@@ -18,7 +18,12 @@ table.matches .note{font-size:.85em;opacity:.8;font-style:italic}
 #emuArea[hidden]{display:none}
 #emuScreen canvas{display:block;margin:12px auto;max-width:100%;image-rendering:pixelated;background:#000}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.row[hidden],#versionCounts[hidden],#inviteHint[hidden]{display:none}
+.row[hidden],#versionCounts[hidden],#inviteHint[hidden],#chatCard[hidden]{display:none}
+#chatLog{height:14em;overflow-y:auto;border:1px solid rgba(127,127,127,.3);border-radius:6px;padding:6px 8px;font-size:.95em}
+#chatLog .msg{margin:2px 0;overflow-wrap:anywhere}
+#chatLog .time{opacity:.6;font-size:.85em;margin-right:6px}
+#chatLog .who{font-weight:600;margin-right:4px}
+#chatText{flex:1;min-width:12em}
 </style></head>
 <body>
 <header class="topbar"><a class="wordmark" href="/">Uze<span>Net</span></a>
@@ -41,6 +46,19 @@ This is emulator netplay (two emulators running the same game in lockstep), not 
 <thead><tr><th>Game</th><th>Host</th><th>Version</th><th>Status</th><th>Room code</th><th></th></tr></thead>
 <tbody id="matchRows"></tbody>
 </table>
+</section>
+
+<section class="card pageCard" id="chatCard">
+<h2>Lobby chat</h2>
+<p class="small">Everyone in the emulator lobby sees this, in CUzeboxEX and on this page. Messages are not saved: the
+server keeps the last ones for up to an hour. Be kind, and don't share personal details.</p>
+<div id="chatLog" role="log" aria-live="polite"></div>
+<form class="row" id="chatForm" autocomplete="off">
+<label>Name <input id="chatName" maxlength="12" size="12" autocomplete="nickname"></label>
+<input id="chatText" maxlength="119" placeholder="Say something" aria-label="Message">
+<button class="btn" id="chatSend" type="submit">Send</button>
+</form>
+<div id="chatStatus" class="small" role="status"></div>
 </section>
 
 <section class="card pageCard">
@@ -93,6 +111,6 @@ CUzeboxEX <b id="emuVersion"></b>, so it can play native players on that version
 </div>
 </section>
 </main>
-<script src="lobby.js?v=20261210-1"></script>
+<script src="lobby.js?v=20261210-2"></script>
 <script src="/presence.js?v=20261025-1"></script>
 </body></html>

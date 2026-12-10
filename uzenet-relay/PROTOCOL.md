@@ -214,6 +214,31 @@ sent:
 A relay without the lobby answers `ERROR` (`UNSUPPORTED`). Lobby matches also
 appear in the older `LIST_REQ` public-room list.
 
+### `LOBBY_CHAT_REQ (0x17)` -> `LOBBY_CHAT (0x39)`
+
+The lobby chat: one public channel per relay, kept in memory (the last 64
+messages, for an hour at most). No session is needed.
+
+Request payload, `uzrl_lobby_chat_req_t` (140 bytes):
+
+- `after_id_be`: the last message id the client has, or `0`
+- `name[16]`: the sender's name (only used when posting; empty becomes `Player`)
+- `text[120]`: a message to post first, or empty to only fetch. Characters
+  outside printable ASCII become spaces and outer spaces are removed.
+
+The reply, `uzrl_lobby_chat_resp_t`, carries `latest_id_be`, `count` and
+`count` entries of `uzrl_chat_entry_t` (144 bytes each: `id_be`, `age_s_be`,
+`name[16]`, `text[120]`), oldest first. With `after_id` 0, or an id above
+`latest_id` (from before a relay restart), they are the newest 8; otherwise the
+first 8 after `after_id`, and the client asks again while `latest_id` is past
+the last one it got. Ids start at 1 and only grow while the relay runs.
+
+Posting too fast gets `ERROR` `CHAT_LIMIT (12)`: each sender may post 4
+messages at once and then one every 3 seconds, and the relay takes at most 60
+a minute from everyone. A sender is an IP address, or for a `--gateway`
+address an address and port (one per browser). A relay started with
+`--no-chat` answers `ERROR` `CHAT_OFF (13)`; older relays answer `UNSUPPORTED`.
+
 ### Browser clients
 
 `uzenet-relay-ws` lets browsers use this protocol over WebSocket: each binary
