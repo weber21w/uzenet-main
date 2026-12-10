@@ -40,6 +40,7 @@ int main(void){
 #else
  assert(!EspToolResume());
 #endif
+ for(u8 action=ESP_TOOL_ACCOUNT;action<=ESP_TOOL_INVITE;action*=2)EspToolLaunch(action);
  puts("PASS: LAN handoff accepted only when compiled in");
  puts("PASS: tool handoff preserves settings, consumes once and rejects corruption/version/action errors");
 }

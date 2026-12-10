@@ -47,3 +47,10 @@ recorded trace without disturbing a live tunnel. Installer code runs in the
 embedded diagnostics helper; no additional SD files are needed.
 
 Physical validation: [hardware regression checklist](docs/HARDWARE_REGRESSION.md).
+
+Text entry and status dialogs use shared ASCII frames inside the saved display
+inset. Password fields retain the AP name, show a masked scrolling value and
+character count, and blink the insertion cursor rather than the selected key.
+Frames stay in place while the field and selection cells change. Enrollment now
+runs in a separate embedded helper to leave room for the UI; the SD card still
+needs only UN_TOOL.UZE.

@@ -18,7 +18,7 @@ def run(frames):
  command(f'RUN_FRAMES {frames}');deadline=time.monotonic()+90
  while command('GET_STATE')['run_frames_remaining']:
   assert time.monotonic()<deadline,'frame run timed out';time.sleep(.1)
-def press(mask):command(f'SET_INPUT 0 {mask} 4');run(10)
+def press(mask):command(f'SET_INPUT 0 {mask} 4');run(30)
 def memory(region,address,count):return bytes(command(f'READ_MEM {region} {address} {count}')['values'])
 def screen_contains(text):
  ram=b''.join(memory('SRAM',n,256) for n in range(0,4096,256));assert text.encode() in ram,text
@@ -27,11 +27,10 @@ def shot(name):command('SCREENSHOT '+str((a.output/(name+'.png')).resolve()))
 try:
  client.wait_ready(15)
  command('EMU_SET resident_bootloader 1');command('EMU_SET resident_bootloader_file '+str(a.bootloader.resolve()));command('EMU_SET frame_limiter 0');command('EMU_SET fast_flash 1')
- command('LOAD_ROM WAIT '+str(a.bundle.resolve()));run(600)
+ command('LOAD_ROM WAIT '+str(a.bundle.resolve()));run(600);shot('startup')
  for _ in range(80):
-  press(1)
   try:screen_contains('Draft:');break
-  except AssertionError:run(60)
+  except AssertionError:press(1);run(60)
  else:raise AssertionError('startup did not reach Tools')
  original=memory('FLASH',0,128)
  screen_contains('1 of 27')
@@ -92,6 +91,10 @@ try:
 
  (a.output/'RESULT.txt').write_text('PASS: native AVR menu, inset dual selection, LAN helper handoff, confirmation/cancel and resident flash preservation. Physical ESP transport remains unverified.\n')
  print('PASS: actual AVR LAN tool selection, bundled helper handoff/cancel/return and main flash preservation')
+except Exception:
+ try:shot('failure')
+ except Exception:pass
+ raise
 finally:
  try:command('QUIT')
  except Exception:pass

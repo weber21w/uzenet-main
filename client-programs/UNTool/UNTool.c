@@ -116,10 +116,8 @@ static void __attribute__((noinline)) draw_main_menu(void){
 	u8 y=4;
 	UiClear();
     UI_PRINT(2,1,UNTOOL_TITLE);
-    for(u8 x=2;x<UI_TEXT_WIDTH;x++){
-        UI_PRINT(x,2,"=");
-        UI_PRINT(x,22,"=");
-    }
+    UI_PRINT(2,2,"======================================================================================");
+    UI_PRINT(2,22,"======================================================================================");
     UI_PRINT(2,3,"Tools");
     UI_PRINT(2,23,"[Arrows] Move  (A)[1] Select  (B)[2] MAIN SCREEN");
     show_time();
