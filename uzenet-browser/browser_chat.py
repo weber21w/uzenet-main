@@ -56,7 +56,8 @@ class BrowserChat:
         member = self.members.get(token)
         if not member:
             return
-        member.room = (ticket[10:18] + ticket[22:23]
+        # The match ID is shared by every seat; byte 22 is the individual peer.
+        member.room = (ticket[10:18]
                        if ticket and len(ticket) == 68 and ticket[:4] == b'UNCT' and ticket[5] == 0 else None)
         while not member.queue.empty():
             member.queue.get_nowait()

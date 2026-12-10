@@ -42,6 +42,8 @@ def main():
             "UZENET_DEVICE_PEPPER":"admin-life-pepper-with-at-least-32-characters",
             "UZENET_SESSION_SECRET":"admin-life-session-with-at-least-32-characters",
             "UZENET_COOKIE_SECURE":"0","UZENET_SCRYPT_N":"1024",
+            "UZENET_ROM_DIR": str(root / "roms"),
+            "UZENET_ROM_UPDATER_DIR": str(root / "rom-updater"),
             "UZENET_CERT_DOWNLOAD_DIR":str(root/"cert-downloads"),
             "UZENET_ENROLLMENT_BASE":str(root),
         })

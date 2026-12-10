@@ -59,6 +59,8 @@ def main() -> None:
                 "UZENET_SESSION_SECRET": "admin-test-session-secret-with-at-least-32-characters",
                 "UZENET_COOKIE_SECURE": "0",
                 "UZENET_SCRYPT_N": "1024",
+                "UZENET_ROM_DIR": str(root / "roms"),
+                "UZENET_ROM_UPDATER_DIR": str(root / "rom-updater"),
                 "UZENET_CERT_DOWNLOAD_DIR": str(root / "cert-downloads"),
                 "UZENET_ROOM_STATUS_PATH": str(root / "room-status.json"),
                 "UZENET_RADIO_STATUS_PATH": str(root / "radio-status.json"),

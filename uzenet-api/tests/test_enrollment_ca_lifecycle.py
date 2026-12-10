@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+from contextlib import redirect_stdout
+import io
 import subprocess
 import sys
 import tempfile
 import time
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 API = HERE.parent
@@ -16,6 +19,7 @@ from enrollment_ca import (
     prepare_rotation, read_metadata, refresh_client_ca, retire_previous, rollback_rotation,
 )
 from runtime_ca import create as create_runtime
+import enrollment_manage
 
 
 def main() -> None:
@@ -111,10 +115,26 @@ def main() -> None:
         except ValueError as exc:
             assert "private key is missing" in str(exc)
 
-        recovery = subprocess.run([
-            sys.executable, str(tool), "--base", str(lost), "--no-systemctl",
+        ownership = []
+        def fixture_chown(path, user, group):
+            # Only simulate privileged ownership inside this temporary fixture;
+            # the real CLI still enforces root ownership in production.
+            assert Path(path).resolve().is_relative_to(lost.resolve())
+            assert user == "root" and group in {"root", "uzenet"}
+            ownership.append((Path(path).name, user, group))
+
+        recovery_output = io.StringIO()
+        with patch.object(sys, "argv", [
+            str(tool), "--base", str(lost), "--no-systemctl",
             "recover-lost-ca-key", "--ca-days", "30", "--server-days", "5"
-        ], check=True, text=True, stdout=subprocess.PIPE).stdout
+        ]), patch.object(enrollment_manage, "_chown", fixture_chown), redirect_stdout(recovery_output):
+            assert enrollment_manage.main() == 0
+        recovery = recovery_output.getvalue()
+        assert ("enroll-ca.key", "root", "root") in ownership
+        assert ("enroll-server.key", "root", "uzenet") in ownership
+        assert (lost_next / "enroll-ca.key").stat().st_mode & 0o777 == 0o600
+        assert (lost_next / "enroll-server.key").stat().st_mode & 0o777 == 0o640
+        assert lost_next.stat().st_mode & 0o777 == 0o750
         assert "EMERGENCY ENROLLMENT ROOT PREPARED" in recovery
         assert read_metadata(lost_next)["ca_sha256"] != old_lost_ca
         promoted = commit_rotation(lost_current, lost_next, lost_previous)

@@ -19,6 +19,7 @@ ROOM = ROOT / "uzenet-room"
 RADIO = ROOT / "uzenet-radio"
 sys.path.insert(0, str(API))
 
+from fixture_build import build_radio
 from account_store import AccountStore  # noqa: E402
 from enroll_protocol import unpack_response  # noqa: E402
 from enrollment_ca import create as create_enrollment_ca  # noqa: E402
@@ -110,27 +111,10 @@ def compile_services(tmp: Path, room_port: int, identity_port: int,
         f"-DPORT={room_port}", f"-DUDP_PORT={room_port}",
         f"-DIDENTITY_TCP_PORT={identity_port}", f'-DROOM_SVC_SOCK_PATH="{room_sock}"',
         f'-DCERT_FILE="{server_cert}"', f'-DKEY_FILE="{server_key}"',
-        "-o", str(room), str(ROOM / "uzenet-room-server.c"), "-lssl", "-lcrypto",
+        "-o", str(room), str(ROOM / "uzenet-room-server.c"),
+        str(ROOT / "uzenet-audit/native.c"), "-lssl", "-lcrypto",
     ], check=True)
-    subprocess.run([
-        "gcc", "-std=c11", "-D_POSIX_C_SOURCE=200809L", "-O2", "-Wall", "-Wextra", "-Werror", "-pthread",
-        "-DUZENET_RADIO_TEST_MODE=1", f'-DROOM_SOCKET_PATH="{room_sock}"',
-        f'-DRADIO_STATUS_PATH="{tmp/"radio-status.json"}"',
-        f'-DFAVORITES_ROOT="{tmp/"favorites"}"', f'-DBUTTONS_ROOT="{tmp/"buttons"}"',
-        f'-DSTATE_ROOT="{tmp/"state"}"', f'-DPREFERENCES_ROOT="{tmp/"prefs"}"',
-        f'-DLEGACY_SETTINGS_ROOT="{tmp/"legacy"}"', f'-DTRACKS_ROOT="{tmp/"tracks"}"',
-        f'-DHEALTH_PATH="{tmp/"health.tsv"}"',
-        "-o", str(radio),
-        str(RADIO / "uzenet-radio-server.c"), str(RADIO / "uzenet-radio-protocol.c"),
-        str(RADIO / "uzenet-radio-clock.c"), str(RADIO / "uzenet-radio-search.c"),
-        str(RADIO / "uzenet-radio-defaults.c"), str(RADIO / "uzenet-radio-favorites.c"),
-        str(RADIO / "uzenet-radio-buttons.c"), str(RADIO / "uzenet-radio-playlist.c"),
-        str(RADIO / "uzenet-radio-state.c"), str(RADIO / "uzenet-radio-manifest.c"),
-        str(RADIO / "uzenet-radio-settings.c"), str(RADIO / "uzenet-radio-tracks.c"),
-        str(RADIO / "uzenet-radio-metadata.c"), str(RADIO / "uzenet-radio-dsp.c"),
-        str(RADIO / "uzenet-radio-health.c"), str(RADIO / "uzenet-radio-url-policy.c"),
-        str(ROOT / "uzenet-common/uzenet-preferences.c"),
-    ], check=True)
+    radio = build_radio(tmp, room_sock)
     return identity, room, radio
 
 
@@ -204,7 +188,7 @@ def negotiate_radio(sock) -> None:
     while time.monotonic() < deadline:
         payload = recv_radio(sock)
         if payload[:1] == b"V":
-            assert payload == bytes((ord("V"), 5, 5, 80, 0xff, 0x03, 1, 4)), payload
+            assert payload == bytes((ord("V"), 5, 5, 144, 0xff, 0x03, 1, 4)), payload
             return
         if payload[:2] == b"S\x01":
             raise AssertionError(payload)
@@ -242,7 +226,7 @@ def play_first_favorite(sock) -> None:
                 saw_station = True
         elif payload == b"MTEST STREAM":
             saw_metadata = True
-        elif payload == b"S\x00PLAYING 1-BIT BALANCED":
+        elif payload == b"S\x00PLAYING 1-BIT":
             saw_playing = True
         elif payload[:1] == b"A":
             saw_audio = True

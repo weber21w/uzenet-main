@@ -152,6 +152,8 @@ def main() -> None:
                 "UZENET_TURNSTILE_SITEKEY": "test-site-key",
                 "UZENET_COOKIE_SECURE": "0",
                 "UZENET_SCRYPT_N": "1024",
+                "UZENET_ROM_DIR": str(root / "roms"),
+                "UZENET_ROM_UPDATER_DIR": str(root / "rom-updater"),
                 "UZENET_CERT_DOWNLOAD_DIR": str(root / "cert-downloads"),
                 "UZENET_CERT_DOWNLOAD_TTL_SECONDS": "600",
                 "TURNSTILE_VERIFIER": lambda token, remote: token == "human",
@@ -162,6 +164,9 @@ def main() -> None:
         status, _, config = json_request(application, "GET", "/api/config")
         assert status == 200
         assert config == {
+            "browser_guests": False,
+            "browser_guests_registered": False,
+            "browser_guest_hourly_limit": 30,
             "registration_available": True,
             "registration_mode": "open",
             "email_verification_required": False,
@@ -178,6 +183,8 @@ def main() -> None:
                 "UZENET_REGISTRATION_MODE": "invite",
                 "UZENET_COOKIE_SECURE": "0",
                 "UZENET_SCRYPT_N": "1024",
+                "UZENET_ROM_DIR": str(root / "roms"),
+                "UZENET_ROM_UPDATER_DIR": str(root / "rom-updater"),
                 "UZENET_CERT_DOWNLOAD_DIR": str(root / "invite-cert-downloads"),
                 "TURNSTILE_VERIFIER": lambda token, remote: token == "human",
             }
@@ -211,7 +218,7 @@ def main() -> None:
             {"label": "Should not mint"}, cookie=invite_cookie,
             csrf=invite_me["csrf_token"],
         )
-        assert status == 403 and "esp" in denied_device["error"].lower()
+        assert status == 403 and "untool invitation" in denied_device["error"].lower()
 
         registration = {
             "display_name": "Player_One",

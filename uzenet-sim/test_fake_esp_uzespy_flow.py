@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 HERE=Path(__file__).resolve().parent; sys.path.insert(0,str(HERE))
 from fake_esp_at import FakeEspAt
+from fixture_build import room_environment
 import test_uzespy_official_update_e2e as e2e
 
 class SerialClient:
@@ -46,7 +47,7 @@ def main():
         env=os.environ.copy();env['UZENET_DB_PATH']=str(db);env['UZENET_DEVICE_PEPPER']=e2e.PEPPER
         ident=subprocess.Popen([str(bins[0])],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT,text=True);room=roms=radio=None
         try:
-            e2e.wait_tcp(ip,ident);room=subprocess.Popen([str(bins[1])],stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT,text=True);e2e.wait_tcp(rp,room);e2e.wait_path(room_sock,room)
+            e2e.wait_tcp(ip,ident);room_env=room_environment(env,t,romdir);room=subprocess.Popen([str(bins[1])],env=room_env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT,text=True);e2e.wait_tcp(rp,room);e2e.wait_path(room_sock,room)
             renv=os.environ.copy();renv.update(UZENET_ROOM_SOCKET=str(room_sock),UZENET_DB_PATH=str(db),UZENET_ROM_DIR=str(romdir),UZENET_ROMS_STATUS_PATH=str(t/'roms-status.json'),UZENET_ROMS_CHUNK_DELAY_NS='10000000')
             roms=subprocess.Popen([str(bins[2])],env=renv,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT,text=True);radio=subprocess.Popen([str(bins[3])],stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT,text=True);time.sleep(.15)
             # Initial direct proof binds the synthetic client cert in this test DB.
@@ -59,10 +60,11 @@ def main():
                 p=cli.tunnel_recv(5)
                 if p[:1]==b'E':entry=p
                 if p[:1]==b'L':break
-            assert entry and entry[3:11]==e2e.ROM_ID
+            assert entry and entry[4:12]==e2e.ROM_ID
             cli.tunnel_send(5,b'\x01'+e2e.ROM_ID+struct.pack('<I',e2e.BUILD-1))
             while True:
                 p=cli.tunnel_recv(5)
+                if p[:2]==b'S\x01':raise AssertionError(p)
                 if p[:1]==b'C':
                     assert len(p)==6 and p[1]==2 and struct.unpack_from('<I',p,2)[0]==e2e.BUILD;break
             # Runtime title may change only UART_CUR. Escape retains the socket;
