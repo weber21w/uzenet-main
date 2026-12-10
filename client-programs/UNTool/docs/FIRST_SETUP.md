@@ -47,8 +47,9 @@ Use **B / Tools** for advanced actions; **MAIN SCREEN** is the first tool.
 
 Use **B / Tools → ROM Info → A**, then read **Detected … flash**. The bundle
 contains both factory images and selects one automatically. A 1 MiB module uses
-one application slot without ESP firmware OTA. All other UzeNet features and
-non-OTA AT command families, including LAN terminal and BL6, are retained.
+one application slot without ESP firmware OTA. All UzeNet features,
+including LAN terminal and BL6, are retained. Both flash sizes omit the unused
+MQTT, mDNS, WPS and SmartConfig AT services; modern TLS and RF diagnostics remain.
 UNTool's own ROM updater and ROM-loader firmware installation remain available.
 The 2 MiB image supports 2/4 MiB flash and also provides ESP firmware OTA.
 The LAN terminal service stays off until explicitly started on either size. 512 KiB is unsupported.

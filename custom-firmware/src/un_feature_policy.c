@@ -43,25 +43,45 @@ esp_err_t __wrap_esp_wifi_set_mode(wifi_mode_t mode)
 esp_err_t __wrap_esp_smartconfig_start(const smartconfig_start_config_t *cfg)
 {
     if(un_feature_disabled(UN_FEATURE_NO_PROVISION))return ESP_ERR_INVALID_STATE;
+#if defined(CONFIG_UN_NANO) && !defined(CONFIG_AT_SMARTCONFIG_COMMAND_SUPPORT)
+    (void)cfg;return ESP_ERR_NOT_SUPPORTED;
+#else
     esp_err_t e=__real_esp_smartconfig_start(cfg);if(e==ESP_OK)smartconfig_active=true;return e;
+#endif
 }
 esp_err_t __wrap_esp_smartconfig_stop(void)
 {
+#if defined(CONFIG_UN_NANO) && !defined(CONFIG_AT_SMARTCONFIG_COMMAND_SUPPORT)
+    return ESP_OK;
+#else
     esp_err_t e=__real_esp_smartconfig_stop();if(e==ESP_OK)smartconfig_active=false;return e;
+#endif
 }
 esp_err_t __wrap_esp_wifi_wps_enable(const esp_wps_config_t *cfg)
 {
     if(un_feature_disabled(UN_FEATURE_NO_PROVISION))return ESP_ERR_INVALID_STATE;
+#if defined(CONFIG_UN_NANO) && !defined(CONFIG_AT_WPS_COMMAND_SUPPORT)
+    (void)cfg;return ESP_ERR_NOT_SUPPORTED;
+#else
     esp_err_t e=__real_esp_wifi_wps_enable(cfg);if(e==ESP_OK)wps_active=true;return e;
+#endif
 }
 esp_err_t __wrap_esp_wifi_wps_disable(void)
 {
+#if defined(CONFIG_UN_NANO) && !defined(CONFIG_AT_WPS_COMMAND_SUPPORT)
+    return ESP_OK;
+#else
     esp_err_t e=__real_esp_wifi_wps_disable();if(e==ESP_OK)wps_active=false;return e;
+#endif
 }
 esp_err_t __wrap_esp_wifi_wps_start(int timeout)
 {
     if(un_feature_disabled(UN_FEATURE_NO_PROVISION))return ESP_ERR_INVALID_STATE;
+#if defined(CONFIG_UN_NANO) && !defined(CONFIG_AT_WPS_COMMAND_SUPPORT)
+    (void)timeout;return ESP_ERR_NOT_SUPPORTED;
+#else
     return __real_esp_wifi_wps_start(timeout);
+#endif
 }
 esp_err_t __wrap_esp_wifi_scan_start(const wifi_scan_config_t *cfg,bool block)
 {

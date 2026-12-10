@@ -20,7 +20,8 @@ PARITY_FIELDS=('command_families','uart_protocol_version','lan_terminal_enabled'
     'bootloader_service_enabled','relay_enabled','small_nothrow_allocator',
     'startup_trace','network_low_latency','configured_beacon_inactive_seconds',
     'tls_configuration','source_sha256','runtime_trace','game_client_on_demand',
-    'uart_direct_comparison','custom_mode_entry_enabled')
+    'uart_direct_comparison','custom_mode_entry_enabled','reduced_at_services',
+    'omitted_at_services')
 
 
 def validate_profile_parity(primary, small):
@@ -103,6 +104,8 @@ def compose(root, checkout=None, report_name="package-report.json"):
         lan_terminal_enabled=report['lan_terminal_enabled'],
         bootloader_service_enabled=report['bootloader_service_enabled'],
         small_nothrow_allocator=report['small_nothrow_allocator'],
+        reduced_at_services=report['reduced_at_services'],
+        omitted_at_services=report['omitted_at_services'],
         segments=segments, credentials="blank", nvs="blank",
         hardware_tested=False, flashed=False)
 
@@ -113,6 +116,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--checkout", type=Path, help="Isolated primary 2 MiB checkout")
     parser.add_argument("--lan-terminal", action="store_true", help="Primary image includes the LAN terminal")
+    parser.add_argument("--full-at-services", action="store_true", help="Both builds retain the full general-purpose AT comparison profile")
     parser.add_argument("--one-m-checkout", type=Path, help="Include a verified single-slot 1 MiB build")
     args = parser.parse_args()
     root = args.firmware_root.resolve()
@@ -126,7 +130,8 @@ def main():
     # slot sizes immediately before constructing a factory image.
     subprocess.run([sys.executable, str(root / "tools/package_firmware.py"),
                    '--checkout',str(primary),'--output',str(args.output/'primary-app'),
-                   '--report',str(primary_report),*(['--lan-terminal'] if args.lan_terminal else [])],
+                   '--report',str(primary_report),*(['--lan-terminal'] if args.lan_terminal else []),
+                   *(['--full-at-services'] if args.full_at_services else [])],
                    cwd=root, env=env, check=True)
     image, dependency, manifest = compose(root,primary,str(primary_report))
     if len(image)!=2*1024*1024:
@@ -135,7 +140,8 @@ def main():
         subprocess.run([sys.executable,str(root/'tools/package_firmware.py'),
             '--checkout',str(args.one_m_checkout.resolve()),'--output',str(args.output/'one-m-app'),
             '--report',str(args.output/'one-m-report.json'),
-            *(['--lan-terminal'] if args.lan_terminal else [])],cwd=root,env=env,check=True)
+            *(['--lan-terminal'] if args.lan_terminal else []),
+            *(['--full-at-services'] if args.full_at_services else [])],cwd=root,env=env,check=True)
         small, _, small_manifest=compose(root,args.one_m_checkout,str(args.output/'one-m-report.json'))
         validate_profile_parity(json.loads(primary_report.read_text()),
             json.loads((args.output/'one-m-report.json').read_text()))

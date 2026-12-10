@@ -72,6 +72,14 @@ config UN_RELAY
     help
         Use the provisioned TLS passthrough socket for match tickets and a
         separate authenticated UDP socket for up to four player seats.
+config UN_NANO
+    bool "Reduced AT services: omit MQTT, mDNS, WPS and SmartConfig"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266
+    default n
+    help
+        Shared UzeNet profile on both flash sizes. Keep modern TLS, all UzeNet
+        services, diagnostics and RF factory-test commands. The build recipe
+        selects this profile by default; use --full-at-services for comparisons.
 config UN_SMALL_ALLOC
     bool "Size-saving NVS nothrow allocation without C++ exception runtime"
     depends on UN_ENABLE && IDF_TARGET_ESP8266 && !COMPILER_CXX_EXCEPTIONS

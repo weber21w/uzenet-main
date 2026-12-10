@@ -532,6 +532,8 @@ if not c3 and (tree/'sdkconfig').exists():
             fingerprint.update(setting.encode())
     if 'CONFIG_UN_SMALL_ALLOC=y' in (tree/'sdkconfig').read_text().splitlines():
         fingerprint.update(b'UN_SMALL_ALLOC=1')
+    if 'CONFIG_UN_NANO=y' in (tree/'sdkconfig').read_text().splitlines():
+        fingerprint.update(b'UN_NANO=1')
     fingerprint.update(b'AT_FW_OTA=1' if 'CONFIG_AT_OTA_SUPPORT=y' in (tree/'sdkconfig').read_text().splitlines() else b'AT_FW_OTA=0')
     for feature in ('UN_RELAY','UN_BOOT_STREAM'):
         if 'CONFIG_'+feature+'=y' not in (tree/'sdkconfig').read_text().splitlines():

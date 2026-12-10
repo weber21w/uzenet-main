@@ -32,6 +32,9 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT / 'build/dist/uzebox-pa7')
     parser.add_argument('--report', type=Path, default=ROOT / 'build/package-report.json')
     parser.add_argument('--lan-terminal',action='store_true',help='Explicit matching flag for an isolated LAN terminal candidate')
+    services=parser.add_mutually_exclusive_group()
+    services.add_argument('--nano',dest='nano',action='store_true',default=True,help='Shared reduced AT services (default)')
+    services.add_argument('--full-at-services',dest='nano',action='store_false',help='Require the full general-purpose AT comparison profile')
     parser.add_argument('--allow-mac-bench', action='store_true', help='Permit the separate development-only MAC benchmark package')
     parser.add_argument('--radio-baseline', action='store_true', help='Validate a separate bench package without relay or BL6 service')
     parser.add_argument('--uart-direct', action='store_true', help='Validate the separate direct transparent UART callback comparison')
@@ -59,6 +62,8 @@ def main():
         if revision != lock[key]:
             raise SystemExit('Unexpected upstream revision: ' + str(repo))
     config = config_values(tree / 'sdkconfig')
+    if args.nano:
+        assert args.output.resolve()!=ROOT/'build/dist/uzebox-pa7' and args.report.resolve()!=ROOT/'build/package-report.json', 'Reduced AT packages need separate output paths'
     lan=config.get('CONFIG_UN_LAN_TERMINAL')=='y'
     assert lan==args.lan_terminal,'LAN terminal requires an explicit matching candidate package flag'
     if lan:
@@ -156,6 +161,8 @@ def main():
     nm = args.compiler_bin / 'xtensa-lx106-elf-nm'
     names = {line.split()[-1] for line in subprocess.check_output(
         [str(nm), str(build / 'esp-at.elf')], text=True).splitlines() if line.split()}
+    from nano_profile import validate as validate_services, DISABLED as OMITTED_AT_SERVICES
+    validate_services(config,names,args.nano,require_game=not args.radio_baseline)
     user_ota={'at_setup_cmd_userota','esp_https_ota'}
     if config.get('CONFIG_AT_OTA_SUPPORT')=='y':
         assert user_ota<=names, 'OTA-enabled firmware lost the USEROTA engine'
@@ -195,11 +202,12 @@ def main():
                       'un_rx_filter_input','un_rx_filter_set_mask','un_rx_filter_get_stats',
                       'un_setup_rx_filter','un_query_rx_filter','__wrap_at_cmd_parse',
                       'un_feature_policy_apply','un_feature_disabled',
-                      'un_lwip_feature_policy','un_mdns_feature_policy','un_mld6_feature_policy',
+                      'un_lwip_feature_policy','un_mld6_feature_policy',
                       '__wrap_esp_wifi_set_mode','__wrap_esp_wifi_set_storage',
                       '__wrap_esp_smartconfig_start','__wrap_esp_smartconfig_stop',
                       '__wrap_esp_wifi_wps_enable','__wrap_esp_wifi_wps_disable',
                       '__wrap_esp_wifi_wps_start','__wrap_esp_wifi_scan_start')
+    if not args.nano:required_symbols+=('un_mdns_feature_policy',)
     if not args.radio_baseline:
         required_symbols+=('uc_next', 'uc_receive', 'ur_mac', 'ud_receive', 'ud_next', 'ue_command', 'ue_start', 'ue_tick', 'us_tick', 'us_name_set', 'us_check', 'ug_push', 'up_next', 'up_run', 'up_receive', 'uo_next', 'uo_receive', 'uo_write', 'uo_read', 'uo_ack')
     for symbol in required_symbols:
@@ -262,6 +270,8 @@ def main():
                   app_sha256=sha(app), elf_sha256=sha(build / 'esp-at.elf'),
                   small_nothrow_allocator=small_alloc,
                   firmware_ota_enabled=config.get('CONFIG_AT_OTA_SUPPORT')=='y',
+                  reduced_at_services=args.nano,
+                  omitted_at_services=list(OMITTED_AT_SERVICES) if args.nano else [],
                   sdkconfig_sha256=sha(tree / 'sdkconfig'),
                   lan_terminal_enabled=config.get('CONFIG_UN_LAN_TERMINAL')=='y',
                   lan_terminal_page_gzip=True if config.get('CONFIG_UN_LAN_TERMINAL')=='y' else False,
@@ -393,6 +403,7 @@ def main():
         # Describe the linked comparison, without advertising omitted game
         # protocols merely because their source files exist in the checkout.
         keep=('status','scope','esp_at_commit','sdk_commit','app_bytes',
+              'reduced_at_services','omitted_at_services',
               'app_slot_bytes','slot_remaining_bytes','app_sha256','elf_sha256',
               'sdkconfig_sha256','mac_benchmark_enabled','mac_backend',
               'experimental_boot_grants','bootloader_service_enabled',

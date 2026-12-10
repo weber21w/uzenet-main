@@ -300,6 +300,7 @@ UZENET_DEP ?= ../build/firmware/UZENET4.DEP
 UZCA ?= ../build/firmware/UZCA.BIN
 UZENET_1M_CHECKOUT ?=
 UZENET_CHECKOUT ?=
+FULL_AT_SERVICES ?= 0
 
 $(UZENET_DEP):
 	@echo "ERROR: missing $@; run make firmware-dependency first"
@@ -317,7 +318,7 @@ firmware-dependency:
 ifeq ($(ESP_TARGET),esp32c3)
 	$(PYTHON) "$(UZENET_FIRMWARE_ROOT)/tools/package_c3_firmware.py"
 else
-	$(PYTHON) ../tools/build_uzenet_dependency.py --firmware-root "$(UZENET_FIRMWARE_ROOT)" --output ../build/firmware $(if $(UZENET_CHECKOUT),--checkout "$(UZENET_CHECKOUT)") $(if $(filter 1,$(LAN_TERMINAL)),--lan-terminal) $(if $(UZENET_1M_CHECKOUT),--one-m-checkout "$(UZENET_1M_CHECKOUT)")
+	$(PYTHON) ../tools/build_uzenet_dependency.py --firmware-root "$(UZENET_FIRMWARE_ROOT)" --output ../build/firmware $(if $(UZENET_CHECKOUT),--checkout "$(UZENET_CHECKOUT)") $(if $(filter 1,$(LAN_TERMINAL)),--lan-terminal) $(if $(filter 1,$(FULL_AT_SERVICES)),--full-at-services) $(if $(UZENET_1M_CHECKOUT),--one-m-checkout "$(UZENET_1M_CHECKOUT)")
 endif
 
 .PHONY: sd-release

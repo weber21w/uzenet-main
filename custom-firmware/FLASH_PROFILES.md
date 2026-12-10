@@ -16,9 +16,10 @@ Actual ESP-01/ESP-12F hardware still needs acceptance tests.
 
 The 1 MiB and 2/4 MiB profiles retain the same UzeNet UART-v4 game and Radio
 interfaces, BL6 bootloader service, optional LAN terminal, startup diagnostics,
-WiFi, networking, provisioning and all non-OTA AT command families. They use the
-same mbedTLS configuration and verified-peer-chain release policy, and the same
-checked NVS nothrow allocator. MQTT, mDNS, WPS and SmartConfig remain included.
+WiFi, networking and provisioning. The same reduced AT service profile is used
+on both sizes: MQTT, mDNS, WPS and SmartConfig are omitted. They use the same mbedTLS configuration and verified-peer-chain release policy, and the same
+checked NVS nothrow allocator. Base, user, WiFi, socket, ping and RF factory-test
+AT commands remain included. No TLS algorithms or verification options are cut.
 The LAN listener stays inactive until the user explicitly starts it.
 
 The feature difference is ESP firmware OTA: the 1 MiB layout has one app slot
@@ -44,7 +45,7 @@ while the existing 2/4 MiB profile uses DIO/80 MHz.
 This is a rebuilt application with a relocated customization table, never a
 truncated 2 MiB image. Certificate partition sizes and verification are retained.
 Packaging checks the geometry, image size and required linked implementations,
-and rejects a mixed-size bundle if any declared non-OTA feature or TLS option
+and rejects a mixed-size bundle if any declared UzeNet feature, AT service selection or TLS option
 differs. Partition size and compiler timing gates remain mandatory.
 
 ## Build
@@ -60,8 +61,10 @@ python3 tools/build_firmware.py --checkout /path/to/2m/esp-at \
   --lan-terminal --output /path/to/2m-package
 ```
 
-Both defaults enable BL6, startup tracing and release of the verified TLS peer
-chain. Explicit diagnostic comparison flags still use separate outputs and the
+Both defaults select the reduced AT services and enable BL6, startup tracing
+and release of the verified TLS peer chain. Use `--full-at-services` on both
+firmware builds and the packaging command for a full AT comparison. The make
+wrapper accepts `FULL_AT_SERVICES=1` for that comparison. Explicit diagnostic comparison flags still use separate outputs and the
 same hard size checks. No installed device or approved build input is modified.
 
 From client-programs/UNTool/default, package both verified builds:

@@ -132,7 +132,8 @@ def prepare(output, rom_path, notes):
     frozen = validate_dep(TOOL/'build/firmware/UZENET4.DEP')
     verify_firmware_inputs(dependency,frozen)
     profile_note=('Includes automatic 1 MiB and 2/4 MiB selection. ESP firmware OTA is disabled\n'
-        'on 1 MiB; all non-OTA features, including LAN terminal and BL6, are retained.' if frozen[208:216]==b'UZFW1M01'
+        'on 1 MiB. Both sizes retain all UzeNet features, including LAN terminal and BL6;\n'
+        'MQTT, mDNS, WPS and SmartConfig AT services are omitted on both sizes.' if frozen[208:216]==b'UZFW1M01'
         else 'Requires at least 2 MiB flash; there is no 1 MiB image in this release.')
     ca = (TOOL/'build/firmware/UZCA.BIN').read_bytes()
     validate_ca(TOOL/'build/firmware/UZCA.BIN')

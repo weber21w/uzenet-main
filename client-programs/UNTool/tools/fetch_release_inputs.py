@@ -8,8 +8,8 @@ import tarfile
 import urllib.request
 
 ORIGIN = 'https://uzenet.us/downloads/untool-2026120905/'
-INPUT_ORIGIN = 'https://uzenet.us/downloads/untool-build-inputs/422f3977bb22001b577e58e74f5a241bb882c1738ca0fc03e51f517524961905/'
-SOURCE_SHA256 = '422f3977bb22001b577e58e74f5a241bb882c1738ca0fc03e51f517524961905'
+INPUT_ORIGIN = 'https://uzenet.us/downloads/untool-build-inputs/53c399880e143b24000fef27a5fcf79fd4de8e7f59d908c222141db131ffdbe7/'
+SOURCE_SHA256 = '53c399880e143b24000fef27a5fcf79fd4de8e7f59d908c222141db131ffdbe7'
 CACHE_PATH = Path('build/release-inputs') / SOURCE_SHA256 / 'inputs.tar.gz'
 ROM_SHA256 = 'e86ce75033ba10c0eb9b9de3539554f218c349d05956d1080d4327557a594267'
 

@@ -40,7 +40,11 @@ boot.add_argument('--boot-grants',action='store_true',default=None,help='Enable 
 boot.add_argument('--no-boot-grants',dest='boot_grants',action='store_false',help='Build a separate compatibility package without BL6 service')
 ap.add_argument('--single-slot-1m',action='store_true',help='Build a separate 1 MiB checkout without OTA')
 ap.add_argument('--lan-terminal',action='store_true',help='Isolated opt-in LAN UART terminal candidate; requires --output')
+services=ap.add_mutually_exclusive_group()
+services.add_argument('--nano',dest='nano',action='store_true',default=True,help='Shared reduced AT services (default); no TLS or UzeNet feature cuts')
+services.add_argument('--full-at-services',dest='nano',action='store_false',help='Comparison build retaining MQTT, mDNS, WPS and SmartConfig')
 args=ap.parse_args();tree=args.checkout.resolve()
+assert not args.nano or args.output, 'Reduced AT builds need a separate --output directory'
 assert not args.lan_terminal or args.output,'LAN terminal needs an isolated output; slot fit is checked after linking'
 assert not args.generator_matrix or(args.radio_generator and args.output),'Generator matrix requires isolated generator output'
 assert not args.packet_flight or(args.radio_generator and args.uart_path_trace and args.output),'Flight recorder requires isolated generator'
@@ -99,6 +103,8 @@ else:
 assert 'CONFIG_UN_FAULT_INJECTION=y' not in config.read_text(),'Use a private test build; fault injection cannot be packaged for release'
 assert 'CONFIG_ENABLE_COAP=y' not in config.read_text(),'This build recipe has not provisioned the optional CoAP dependency'
 assert 'CONFIG_MBEDTLS_V3=y' in config.read_text(),'This recipe requires the pinned module TLS v3 profile'
+from nano_profile import configure
+config.write_text(configure(config.read_text(),args.nano))
 # Retaining the parsed peer chain is optional; verification always runs.
 # Explicitly select both branches so a later normal build restores the default.
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE' not in line]
@@ -175,6 +181,7 @@ subprocess.check_call([sys.executable,str(ROOT/'tools/check_rx_filter.py'),'--ch
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_feature_policy.py')])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_nothrow_alloc.py')])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_user_ota.py'),str(tree)])
+subprocess.check_call([sys.executable,str(ROOT/'tests/test_nano_profile.py')])
 if args.uart_direct:subprocess.check_call([sys.executable,str(ROOT/'tools/check_uart_direct.py')])
 if args.lazy_client:subprocess.check_call([sys.executable,str(ROOT/'tools/check_lazy_client.py')])
 if args.network_bench:subprocess.check_call([sys.executable,str(ROOT/'tools/check_network_bench.py'),'--checkout',str(tree)])
@@ -251,6 +258,7 @@ subprocess.check_call(['cmake','-S',str(sdk/'components/bootloader/subproject'),
 subprocess.check_call(['cmake','--build',str(tree/'build'),'--','-j'+str(args.jobs)],env=env,cwd=tree)
 package=[sys.executable,str(ROOT/'tools/package_firmware.py'),
     '--checkout',str(tree),'--compiler-bin',str(args.compiler_bin)]
+if not args.nano:package+=['--full-at-services']
 if args.lan_terminal:package+=['--lan-terminal']
 if args.output:
     package+=['--output',str(args.output.resolve()),'--report',str(args.output.resolve()/'package-report.json')]

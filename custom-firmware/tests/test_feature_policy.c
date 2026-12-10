@@ -20,6 +20,7 @@ typedef int *SemaphoreHandle_t;
 #define ESP_OK 0
 #define ESP_ERR_INVALID_STATE -2
 #define ESP_ERR_WIFI_NOT_STARTED -3
+#define ESP_ERR_NOT_SUPPORTED -4
 #define ERR_OK 0
 #define portMAX_DELAY 10000
 static int mode=3,persistence,nvs_writes,sc_started,wps_started,sc_stopped,wps_stopped,scans,queue_error,lwip_error,mdns_error;
@@ -45,9 +46,19 @@ int un_mdns_feature_policy(int off){(void)off;return mdns_error;}
 #include "../src/un_feature_policy.c"
 int main(void){
  assert(un_rx_filter_get_mask()==0);
+#ifdef CONFIG_UN_NANO
+ assert(__wrap_esp_smartconfig_start(NULL)==ESP_ERR_NOT_SUPPORTED && __wrap_esp_wifi_wps_enable(NULL)==ESP_ERR_NOT_SUPPORTED);
+ assert(__wrap_esp_wifi_wps_start(1)==ESP_ERR_NOT_SUPPORTED);
+ assert(__wrap_esp_smartconfig_stop()==ESP_OK && __wrap_esp_wifi_wps_disable()==ESP_OK);
+#else
  assert(__wrap_esp_smartconfig_start(NULL)==0 && __wrap_esp_wifi_wps_enable(NULL)==0);
+#endif
  assert(un_rx_filter_set_mask(0x3ffe));assert(mode==1 && persistence==0 && !nvs_writes);
+#ifdef CONFIG_UN_NANO
+ assert(sc_stopped==0 && wps_stopped==0);
+#else
  assert(sc_stopped==1 && wps_stopped==1);
+#endif
  assert(__wrap_esp_wifi_set_mode(3)==ESP_ERR_INVALID_STATE);
  assert(__wrap_esp_smartconfig_start(NULL)==ESP_ERR_INVALID_STATE);
  assert(__wrap_esp_wifi_wps_enable(NULL)==ESP_ERR_INVALID_STATE);
@@ -56,7 +67,11 @@ int main(void){
  assert(!un_rx_filter_set_mask(0x4000) && un_rx_filter_get_mask()==0x3ffe);
  assert(un_rx_filter_set_mask(0));assert(mode==3 && !nvs_writes && persistence==0);
  assert(__wrap_esp_wifi_scan_start(NULL,false)==0 && scans==1);
+#ifdef CONFIG_UN_NANO
+ assert(sc_started==0 && wps_started==0);
+#else
  assert(sc_started==1 && wps_started==1); /* clearing never restarts enrollment */
+#endif
  queue_error=1;assert(!un_rx_filter_set_mask(0x0800));assert(mode==3 && !un_rx_filter_get_mask());queue_error=0;
  real_mode_error=1;assert(!un_rx_filter_set_mask(0x0800));assert(!un_rx_filter_get_mask() && !nvs_writes);real_mode_error=0;
  assert(un_rx_filter_set_mask(0x0800));assert(mode==1);
