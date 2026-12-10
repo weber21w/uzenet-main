@@ -70,6 +70,7 @@ windowed updater requests and valid UZE CRCs. Browser chat now groups all peer
 seats by the shared match ID while retaining isolation between different matches.
 
 Install native dependencies from `README.md`, then run the tests without sudo:
+The JavaScript checks require Node.js 18 or newer; CI uses Node.js 22.
 
 ```sh
 python3 -m venv .venv
