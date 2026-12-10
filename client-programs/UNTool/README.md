@@ -1,7 +1,7 @@
 # UzeNet Tool v1.2
 
 Uzebox setup and diagnostics for ESP8266 UzeNet adapters. Source: `client-programs/UNTool`.
-The current source is **v1.2, build 2026121003**. The pinned public download is
+The current source is **v1.2, build 2026121004**. The pinned public download is
 build **2026120905** until the new source build is explicitly published. Earlier
 development version labels have been retired.
 
@@ -15,9 +15,12 @@ Firmware, trust roots, helper programs and the LAN terminal page are embedded
 using packrom's `dependency=` support. No runtime data sidecars are required.
 
 The bundle selects a **1 MiB** or **2/4 MiB** factory image automatically from
-the flash ID. The final confirmation identifies the selected profile. ESP
-firmware OTA, the LAN terminal and BL6 service are disabled in the 1 MiB image.
-UNTool ROM updates remain available. Both images share the checked NVS allocator.
+the flash ID. The final confirmation identifies the selected profile. Only ESP
+firmware OTA is disabled in the 1 MiB image. LAN terminal, BL6,
+diagnostics, modern TLS, games and every non-OTA AT command family are retained
+on both sizes. UNTool ROM updates remain available. Both images share the
+checked NVS allocator. Firmware installation uses the ESP ROM loader and the
+embedded SD payload before WiFi or server access is needed.
 Installation checks flash identity and validates the image before erasing.
 Initial factory installation erases Wi-Fi and device credentials.
 

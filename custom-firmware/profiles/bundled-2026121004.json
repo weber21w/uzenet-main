@@ -1,0 +1,112 @@
+{
+  "firmware": "Uzenet UART v4",
+  "base_esp_at": "2.3.0.0",
+  "image_bytes": 2097152,
+  "image_sha256": "59c1d4ebb1867b69ee763324ef62261693ae18239b1a9d351f6d5ce4486ee766",
+  "dependency_sha256": "b17fd9cf3624cc68ef55fcdc6b37be70ad568db4380def7ca2194b058caeed10",
+  "application_sha256": "09b8771ff6fdd0dcae30e0960d3ccc89c4d9f8d8dd567cbfe53ef395094eb1ab",
+  "application_bytes": 879360,
+  "application_slot_bytes": 917504,
+  "firmware_ota_enabled": true,
+  "lan_terminal_enabled": true,
+  "bootloader_service_enabled": true,
+  "small_nothrow_allocator": true,
+  "segments": [
+    {
+      "name": "app",
+      "offset": 65536,
+      "bytes": 879360,
+      "sha256": "09b8771ff6fdd0dcae30e0960d3ccc89c4d9f8d8dd567cbfe53ef395094eb1ab"
+    },
+    {
+      "name": "at_customize",
+      "offset": 983040,
+      "bytes": 3072,
+      "sha256": "9ab66d8f76bf976d388d7b6247452c0c54a2ec854adc94aad77c2536b1d650ec"
+    },
+    {
+      "name": "bootloader",
+      "offset": 0,
+      "bytes": 9744,
+      "sha256": "bba58292ddde23f834a32de010189e0bf2843876efe0978bcb420f4ab483e90d"
+    },
+    {
+      "name": "factory_param",
+      "offset": 987136,
+      "bytes": 4096,
+      "sha256": "8ebeb5fb677936d8a3b4315a594c29543259de379bf4960e5611d457ea911b6a"
+    },
+    {
+      "name": "otadata",
+      "offset": 36864,
+      "bytes": 8192,
+      "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f"
+    },
+    {
+      "name": "partition_table",
+      "offset": 32768,
+      "bytes": 3072,
+      "sha256": "1591c9d4bbb519b468229cd03c73e6dfc2bd87d9d472f883fb78b45fef4b8c16"
+    }
+  ],
+  "credentials": "blank",
+  "nvs": "blank",
+  "hardware_tested": false,
+  "flashed": false,
+  "one_m": {
+    "firmware": "Uzenet UART v4",
+    "base_esp_at": "2.3.0.0",
+    "image_bytes": 1048576,
+    "image_sha256": "607f7dbd7624e0f2c704f5029fcf78abacb98b131e444b39c2eb504f8eec7813",
+    "dependency_sha256": "e2d4a44ac0387c5df4e934b80d9c6e3792fcd0fa59adfb961afffe9d1dae389a",
+    "application_sha256": "f197e5e0e3095e0e6a7f743d247fe72cff2822fc7162a69c2c67921b2039a0b5",
+    "application_bytes": 843264,
+    "application_slot_bytes": 851968,
+    "firmware_ota_enabled": false,
+    "lan_terminal_enabled": true,
+    "bootloader_service_enabled": true,
+    "small_nothrow_allocator": true,
+    "segments": [
+      {
+        "name": "app",
+        "offset": 65536,
+        "bytes": 843264,
+        "sha256": "f197e5e0e3095e0e6a7f743d247fe72cff2822fc7162a69c2c67921b2039a0b5"
+      },
+      {
+        "name": "at_customize",
+        "offset": 917504,
+        "bytes": 3072,
+        "sha256": "8870c72062f8c9d5fd96a2026dd49e6a33867abad6fbeccc9df20edcda19372e"
+      },
+      {
+        "name": "bootloader",
+        "offset": 0,
+        "bytes": 9744,
+        "sha256": "c7d39f97577f49021a2139a3c5d5ecfda0f5f835046019b4c137f106e244cd00"
+      },
+      {
+        "name": "factory_param",
+        "offset": 921600,
+        "bytes": 4096,
+        "sha256": "8ebeb5fb677936d8a3b4315a594c29543259de379bf4960e5611d457ea911b6a"
+      },
+      {
+        "name": "otadata",
+        "offset": 36864,
+        "bytes": 8192,
+        "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f"
+      },
+      {
+        "name": "partition_table",
+        "offset": 32768,
+        "bytes": 3072,
+        "sha256": "e04646eb7776136c45f0f8820a8c75eb72c0a3d01c1017ffc5a0ab831b7221f6"
+      }
+    ],
+    "credentials": "blank",
+    "nvs": "blank",
+    "hardware_tested": false,
+    "flashed": false
+  }
+}

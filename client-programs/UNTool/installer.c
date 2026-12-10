@@ -71,6 +71,7 @@ static u8* confirm_verified_flash(const EspFlashLayout* layout,u32 image_bytes){
     loading_normal();UiProgressEnd();UiClear();
     UiFrame_P(PSTR(" Install firmware "),21);
     UI_PRINT(2,2,"Setup 2/5: Ready to install");
+    UI_PRINT(2,3,"Offline install - no WiFi required");
     UiCopy_P(name,sizeof(name),EspLayoutName_P(layout->id));
     snprintf_P(line,sizeof(line),PSTR("Detected %s flash; image %lu KiB"),name,(unsigned long)((image_bytes+1023)/1024));
     UiPrint(2,5,line);

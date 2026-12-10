@@ -1,85 +1,85 @@
-# Flash profiles
+# ESP8266 flash profiles
 
-The supported module targets are ESP-01 and ESP-12F, using GPIO1/3 for UART
-and GPIO0/RESET for automatic programming. Capacity is determined from the
-flash chip ID, not the module name. 4 Mbit means 512 KiB; 4 MiB means 32 Mbit.
-ESP-01 hardware validation is required before claiming it as verified.
+UNTool bundles both factory images in one padded UN_TOOL.UZE. It uses the ESP
+ROM loader and JEDEC flash ID to select and CRC-check the image before erase.
+This requires the SD card and working GPIO0/reset/UART wiring, but no WiFi,
+account, certificate or server. Firmware installation and runtime identification
+come first; WiFi and enrollment follow. Factory installation erases saved WiFi
+and credentials. A cancelled/failed preflight performs no erase or write.
 
-The default ESP-AT build uses 2 MiB of flash and also runs on 4 MiB modules.
-This development profile includes the BL6 bootloader service alongside the
-existing AT and game interfaces. `--no-boot-grants` produces a separate
-compatibility package without that service.
-The optional 1 MiB build has one application slot and disables AT firmware OTA.
-ROM-loader installation and recovery remain available. Both profiles use the
-same exception-free NVS nothrow allocator; null on heap exhaustion is retained
-and linked exception/new-handler users are rejected by the packager. Every
-existing AT command family remains enabled. Normal assertions remain enabled. It uses DIO at 40 MHz,
-retains the UART-v4 game interface and all certificate partition sizes, and
-shares ROM/AT UART on GPIO1/3 in the UNTool recovery package.
+The supported capacities are 1, 2 and 4 MiB. A 4 Mbit chip has only 512 KiB and
+is not supported. Module names alone do not establish flash capacity. GPIO1/3
+are used for both ROM and AT UART, with a 9600-baud AT factory configuration.
+Actual ESP-01/ESP-12F hardware still needs acceptance tests.
+
+## Feature parity
+
+The 1 MiB and 2/4 MiB profiles retain the same UzeNet UART-v4 game and Radio
+interfaces, BL6 bootloader service, optional LAN terminal, startup diagnostics,
+WiFi, networking, provisioning and all non-OTA AT command families. They use the
+same mbedTLS configuration and verified-peer-chain release policy, and the same
+checked NVS nothrow allocator. MQTT, mDNS, WPS and SmartConfig remain included.
+The LAN listener stays inactive until the user explicitly starts it.
+
+The feature difference is ESP firmware OTA: the 1 MiB layout has one app slot
+and omits both CIUPDATE and USEROTA. The SDK otherwise compiled USEROTA's HTTP
+update engine even with AT_OTA_SUPPORT disabled. Its guarded removal recovers
+enough space for the complete non-OTA feature set. The enabled OTA implementation
+and every non-OTA user command are checked against the pinned upstream source.
+
+UNTool ROM downloads/updates and ROM-loader firmware installation remain
+available on every supported capacity. The 2 MiB factory image works on 2/4 MiB
+chips and retains firmware OTA. Flash layouts differ; 1 MiB uses DIO/40 MHz,
+while the existing 2/4 MiB profile uses DIO/80 MHz.
 
 | Region | 1 MiB offset | Size |
 | --- | --- | --- |
 | Bootloader | 0x00000 | Below 0x08000 |
 | Partition table | 0x08000 | 4 KiB |
 | Boot selection | 0x09000 | 8 KiB |
-| NVS settings | 0x0B000 | 20 KiB |
+| NVS | 0x0B000 | 20 KiB |
 | Application | 0x10000 | 832 KiB |
-| AT customization and credentials | 0xE0000 | 128 KiB |
+| Customization and credentials | 0xE0000 | 128 KiB |
 
-The application is rebuilt because the customization table address is compiled
-into ESP-AT. This is not a truncated 2 MiB image. The package checks the complete
-layout and rejects oversized applications. Settings and credentials are erased
-by a full installation; configure Wi-Fi and enroll afterward.
+This is a rebuilt application with a relocated customization table, never a
+truncated 2 MiB image. Certificate partition sizes and verification are retained.
+Packaging checks the geometry, image size and required linked implementations,
+and rejects a mixed-size bundle if any declared non-OTA feature or TLS option
+differs. Partition size and compiler timing gates remain mandatory.
 
 ## Build
 
-Use an isolated checkout at the pinned ESP-AT revision, with the pinned SDK and
-its required submodules available as `esp-idf`. Do not reuse the default checkout
-for this profile. With the toolchain and Python dependencies installed:
+Use isolated checkouts at the pinned ESP-AT and SDK revisions, with installed
+SDK submodules, Python dependencies and the recorded per-profile sdkconfig in
+`profiles/`. From custom-firmware, enable the optional LAN code on both or neither:
 
 ```sh
-python3 tools/build_firmware.py --checkout /path/to/isolated/esp-at --single-slot-1m
+python3 tools/build_firmware.py --checkout /path/to/1m/esp-at \
+  --single-slot-1m --lan-terminal --output /path/to/1m-package
+python3 tools/build_firmware.py --checkout /path/to/2m/esp-at \
+  --lan-terminal --output /path/to/2m-package
 ```
 
-The build produces `build/dist/uzebox-1m` and `build/package-report-1m.json`.
-BL6 is not enabled by default in this constrained profile; its existing features
-are retained. `--single-slot-1m --boot-grants` is a size experiment packaged
-separately as `build/dist/uzebox-1m-boot-grants`, with the same hard slot-size
-check. It must fit without removing the profile's existing command families.
-The LAN terminal is also omitted in 1 MiB. The default firmware artifacts are not replaced. The application-only output
-requires the matching bootloader and partition tables; use UNTool's full recovery
-package for initial installation.
+Both defaults enable BL6, startup tracing and release of the verified TLS peer
+chain. Explicit diagnostic comparison flags still use separate outputs and the
+same hard size checks. No installed device or approved build input is modified.
 
-From `client-programs/UNTool/default`:
+From client-programs/UNTool/default, package both verified builds:
 
 ```sh
 make firmware-dependency LAN_TERMINAL=1 UZENET_CHECKOUT=/path/to/2m/esp-at UZENET_1M_CHECKOUT=/path/to/1m/esp-at
 make sd-release UZCA=/path/to/trusted/UZCA.BIN
 ```
 
-UNTool selects the image from the detected flash ID. A 1 MiB module requires
-the optional payload; it cannot use the default image. 512 KiB is unsupported.
-Module names do not establish capacity. Confirm the flash ID and wiring.
+Only UN_TOOL.UZE goes on the SD card. Firmware, helper ROMs, trust roots and all
+required data use packrom dependency support. Intermediate SDK/app files are
+not runtime SD files.
 
-Hardware acceptance must cover boot, saved Wi-Fi after power loss, enrollment,
-TLS login, game traffic, and interrupted-write recovery on the actual 1 MiB
-module. A successful build does not establish those results.
+## Hardware acceptance
 
-## Bundled build 2026121003
-
-The fresh 1 MiB application is 849,168 bytes in an 851,968-byte slot (2,800
-bytes free). The LAN-enabled 2 MiB application is 878,608 bytes in a 917,504-byte
-slot (38,896 bytes free). Both use the same allocator and AT command families;
-OTA, BL6, LAN and startup tracing remain profile-dependent. Standard 2 MiB TLS
-frees the verified peer chain; 1 MiB retains its existing peer-chain policy.
-All certificate partition sizes and verification remain intact.
-
-The installer selects from the flash ID, validates the selected image's CRC,
-and shows its profile before the erase confirmation. A 1 MiB selection explicitly
-says ESP firmware OTA is disabled. This does not disable UNTool ROM downloads.
-Both complete factory images are embedded in the single padded UN_TOOL.UZE.
-
-The per-profile sdkconfig snapshots in `profiles/` record this build. Copy the
-matching snapshot into an isolated checkout before running the recipe above;
-for 2 MiB also use `--lan-terminal --output /path/to/separate/package` to retain
-the bundled optional LAN feature. Its listener remains off until UNTool starts it.
+Software checks do not prove a physical boot. Test actual 1/2/4 MiB hardware:
+ROM-loader installation with WiFi unavailable, runtime firmware identity,
+saved WiFi across power loss, enrollment, saved mutual TLS, multiplayer across
+capacities, Radio, LAN terminal, BL6 and interrupted-write recovery. Check OTA
+on 2/4 MiB and its explicit absence on 1 MiB. Preserve evidence and stop on an
+uncertain write or failed runtime verification.

@@ -41,7 +41,7 @@ boot.add_argument('--no-boot-grants',dest='boot_grants',action='store_false',hel
 ap.add_argument('--single-slot-1m',action='store_true',help='Build a separate 1 MiB checkout without OTA')
 ap.add_argument('--lan-terminal',action='store_true',help='Isolated opt-in LAN UART terminal candidate; requires --output')
 args=ap.parse_args();tree=args.checkout.resolve()
-assert not args.lan_terminal or (args.output and not args.single_slot_1m),'LAN terminal needs an isolated normal2MiB output'
+assert not args.lan_terminal or args.output,'LAN terminal needs an isolated output; slot fit is checked after linking'
 assert not args.generator_matrix or(args.radio_generator and args.output),'Generator matrix requires isolated generator output'
 assert not args.packet_flight or(args.radio_generator and args.uart_path_trace and args.output),'Flight recorder requires isolated generator'
 assert not args.radio_generator or(args.uart_path_trace and args.output),'Generator requires isolated UART trace'
@@ -60,13 +60,12 @@ assert not args.uart_direct or (args.output and not any((args.radio_baseline,arg
 assert not args.lazy_client or (args.output and not any((args.uart_direct,args.radio_baseline,args.radio_pacing,args.network_bench,args.runtime_trace,args.mac_bench,args.single_slot_1m)) and args.boot_grants is not False), 'Lazy client comparison requires separate full-feature2MiB output and ordinary callbacks/diagnostics'
 assert not args.crypto_speed or args.output, 'Use --output for the crypto speed comparison'
 assert args.startup_trace is None or args.output, 'Use --output for explicit startup trace comparisons'
-if args.startup_trace is None:args.startup_trace=not (args.mac_bench or args.single_slot_1m)
+if args.startup_trace is None:args.startup_trace=not args.mac_bench
 peer_profile=args.release_peer_cert
-if peer_profile is None:args.release_peer_cert=not (args.mac_bench or args.single_slot_1m)
-# Keep every existing feature in the small-flash profile. Its current slot
-# cannot accommodate the BL6 bridge without further size work. An explicit
-# --boot-grants experiment still goes through the normal hard fit check.
-boot_enabled=args.boot_grants if args.boot_grants is not None else not args.single_slot_1m
+if peer_profile is None:args.release_peer_cert=not args.mac_bench
+# Both sizes retain the same UzeNet services. The single-slot profile omits
+# both OTA command engines; every application still passes the hard fit gate.
+boot_enabled=args.boot_grants if args.boot_grants is not None else True
 assert not args.radio_pacing or (args.output and boot_enabled and not args.radio_baseline and not args.single_slot_1m), 'Radio pacing needs separate full-feature2MiB output'
 if args.radio_baseline:boot_enabled=False
 ninja=shutil.which('ninja') or str(ROOT/'build/build-tools/bin/ninja')
@@ -75,7 +74,7 @@ if not pathlib.Path(ninja).is_file():
 if args.single_slot_1m and tree==(ROOT/'upstream/esp-at').resolve():
     raise SystemExit('Use an isolated --checkout for the 1 MiB profile.')
 assert args.jobs>0,'--jobs must be positive'
-assert not (peer_profile is not None and (args.mac_bench or args.single_slot_1m)), 'Use the standard2MiB TLS comparison profile'
+assert not (peer_profile is not None and args.mac_bench), 'Use an ordinary TLS profile for peer-chain comparisons'
 lock=json.loads((ROOT/'upstream.lock.json').read_text())
 for repo,expected in ((tree,lock['commit']),(tree/'esp-idf',lock['sdk_commit'])):
     assert subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=True).strip()==expected
@@ -158,6 +157,9 @@ lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_MAC_BENCH'
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_MAC_BENCH=y' if args.mac_bench else '# CONFIG_UN_MAC_BENCH is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_SMALL_ALLOC' not in line]
 config.write_text('\n'.join(lines)+'\nCONFIG_UN_SMALL_ALLOC=y\n')
+if args.single_slot_1m:
+    lines=[line for line in config.read_text().splitlines() if 'CONFIG_AT_OTA_SUPPORT' not in line]
+    config.write_text('\n'.join(lines)+'\n# CONFIG_AT_OTA_SUPPORT is not set\n')
 subprocess.check_call([sys.executable,str(ROOT/'tools/build_lan_page.py')])
 subprocess.check_call([sys.executable,str(ROOT/'tools/apply_overlay.py'),str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_failure_hooks.py'),str(tree)])
@@ -172,6 +174,7 @@ subprocess.check_call([sys.executable,str(ROOT/'tools/check_tcp_recovery.py'),st
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_rx_filter.py'),'--checkout',str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_feature_policy.py')])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_nothrow_alloc.py')])
+subprocess.check_call([sys.executable,str(ROOT/'tools/check_user_ota.py'),str(tree)])
 if args.uart_direct:subprocess.check_call([sys.executable,str(ROOT/'tools/check_uart_direct.py')])
 if args.lazy_client:subprocess.check_call([sys.executable,str(ROOT/'tools/check_lazy_client.py')])
 if args.network_bench:subprocess.check_call([sys.executable,str(ROOT/'tools/check_network_bench.py'),'--checkout',str(tree)])
@@ -273,7 +276,7 @@ elif peer_profile is not None:
 elif args.mac_bench:
     package+=['--allow-mac-bench','--output',str(ROOT/'build/dist/mac-bench'),'--report',str(ROOT/'build/package-report-mac-bench.json')]
 elif args.single_slot_1m:
-    suffix='1m-boot-grants' if boot_enabled else '1m'
+    suffix='1m' if boot_enabled else '1m-no-boot-grants'
     package+=['--output',str(ROOT/('build/dist/uzebox-'+suffix)),'--report',str(ROOT/('build/package-report-'+suffix+'.json'))]
 elif args.boot_grants is True:
     package+=['--output',str(ROOT/'build/dist/boot-grants'),'--report',str(ROOT/'build/package-report-boot-grants.json')]

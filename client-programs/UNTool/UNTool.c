@@ -881,6 +881,7 @@ other_firmware:
     EspBootloaderStatus(diagnostic,sizeof(diagnostic));UiPrint(2,10,diagnostic);
     UI_PRINT(2,11,"ESP ROM recovery supported");
     UI_PRINT(4,13,"Bundled ESP firmware is included in UN_TOOL.UZE");
+    UI_PRINT(4,14,"Install first; no network required");
     UI_PRINT(4,UI_FOOTER_Y,"(A)[1] Install UzeNet firmware  (B)[2] Tools / WiFi");
     if((InputChooseAB()&BTN_A) && do_flash_only()) setup_wifi();
     return;

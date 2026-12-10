@@ -156,6 +156,11 @@ def main():
     nm = args.compiler_bin / 'xtensa-lx106-elf-nm'
     names = {line.split()[-1] for line in subprocess.check_output(
         [str(nm), str(build / 'esp-at.elf')], text=True).splitlines() if line.split()}
+    user_ota={'at_setup_cmd_userota','esp_https_ota'}
+    if config.get('CONFIG_AT_OTA_SUPPORT')=='y':
+        assert user_ota<=names, 'OTA-enabled firmware lost the USEROTA engine'
+    else:
+        assert not user_ota&names, 'Single-slot firmware still links an unusable OTA engine'
     small_alloc=config.get('CONFIG_UN_SMALL_ALLOC')=='y'
     assert small_alloc, 'Both ESP8266 profiles require the checked nothrow allocator'
     assert config.get('CONFIG_COMPILER_CXX_EXCEPTIONS')!='y'
@@ -284,6 +289,7 @@ def main():
                   tls_out_content_bytes=int(config['CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN']),
                   tls_in_content_bytes=int(config['CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN']),
                   tls_keep_peer_certificate=config.get('CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE')=='y',
+                  tls_configuration={k:v for k,v in config.items() if k.startswith('CONFIG_MBEDTLS_')},
                   network_low_latency=config.get('CONFIG_UN_LOW_LATENCY')=='y',
                   configured_beacon_inactive_seconds=int(config.get('CONFIG_UN_BEACON_INACTIVE_SECONDS','6')),
                   startup_trace=config.get('CONFIG_UN_STARTUP_TRACE')=='y',

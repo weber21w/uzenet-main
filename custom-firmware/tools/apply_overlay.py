@@ -490,6 +490,8 @@ extern volatile uint32_t un_mac_switches;
 if not c3:
     from feature_overlay import install
     install(ROOT,sdk,lwip,startup_patch)
+    from user_ota_overlay import patch_user_ota
+    startup_patch(tree,'components/at/src/at_user_cmd.c','components/at/src/at_user_cmd.c',patch_user_ota)
 write_changed(target,normalize(changed));write_changed(kpath,normalize(kchanged));write_changed(cpath,normalize(cchanged))
 for source,destination in copies.items():
     path=tree/destination;path.parent.mkdir(parents=True,exist_ok=True)
@@ -530,6 +532,7 @@ if not c3 and (tree/'sdkconfig').exists():
             fingerprint.update(setting.encode())
     if 'CONFIG_UN_SMALL_ALLOC=y' in (tree/'sdkconfig').read_text().splitlines():
         fingerprint.update(b'UN_SMALL_ALLOC=1')
+    fingerprint.update(b'AT_FW_OTA=1' if 'CONFIG_AT_OTA_SUPPORT=y' in (tree/'sdkconfig').read_text().splitlines() else b'AT_FW_OTA=0')
     for feature in ('UN_RELAY','UN_BOOT_STREAM'):
         if 'CONFIG_'+feature+'=y' not in (tree/'sdkconfig').read_text().splitlines():
             fingerprint.update((feature+'=0').encode())

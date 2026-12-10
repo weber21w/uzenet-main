@@ -29,6 +29,7 @@ void UiCopy_P(char* out,u8 n,PGM_P s){snprintf(out,n,"%s",s);}
 PGM_P EspLayoutName_P(EspFlashSize id){assert(id==ESP_FLASH_4M||id==ESP_FLASH_1M);return id==ESP_FLASH_1M?"1M":"4M";}
 u16 InputChooseAB(void){
  assert(!active&&!fast);
+ assert(strstr(screen[3],"Offline install - no WiFi required"));
  if(strstr(screen[5],"Detected 1M")){
   assert(strstr(screen[5],"image 1024 KiB"));
   assert(strstr(screen[6],"Selected: 1 MiB single-slot firmware"));

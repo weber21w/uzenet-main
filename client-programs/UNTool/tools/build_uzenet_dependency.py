@@ -16,6 +16,20 @@ from build_firmware_dependency import build, validate
 
 MARKER = b"UZNETFW4"
 KEEP = {"bootloader", "partition_table", "otadata", "app", "at_customize", "factory_param"}
+PARITY_FIELDS=('command_families','uart_protocol_version','lan_terminal_enabled',
+    'bootloader_service_enabled','relay_enabled','small_nothrow_allocator',
+    'startup_trace','network_low_latency','configured_beacon_inactive_seconds',
+    'tls_configuration','source_sha256','runtime_trace','game_client_on_demand',
+    'uart_direct_comparison','custom_mode_entry_enabled')
+
+
+def validate_profile_parity(primary, small):
+    """Bundled sizes have the same feature contract, with only OTA omitted."""
+    if not primary['firmware_ota_enabled'] or small['firmware_ota_enabled']:
+        raise ValueError('Expected OTA on 2/4 MiB and disabled on 1 MiB')
+    for field in PARITY_FIELDS:
+        if primary[field]!=small[field]:
+            raise ValueError('Firmware profiles differ beyond OTA: '+field)
 
 
 def sha(data):
@@ -120,8 +134,11 @@ def main():
     if args.one_m_checkout:
         subprocess.run([sys.executable,str(root/'tools/package_firmware.py'),
             '--checkout',str(args.one_m_checkout.resolve()),'--output',str(args.output/'one-m-app'),
-            '--report',str(args.output/'one-m-report.json')],cwd=root,env=env,check=True)
+            '--report',str(args.output/'one-m-report.json'),
+            *(['--lan-terminal'] if args.lan_terminal else [])],cwd=root,env=env,check=True)
         small, _, small_manifest=compose(root,args.one_m_checkout,str(args.output/'one-m-report.json'))
+        validate_profile_parity(json.loads(primary_report.read_text()),
+            json.loads((args.output/'one-m-report.json').read_text()))
         from build_firmware_dependency import add_one_m
         dependency=add_one_m(dependency,small)
         manifest['one_m']=small_manifest

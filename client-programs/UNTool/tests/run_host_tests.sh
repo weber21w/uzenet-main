@@ -5,6 +5,7 @@ python3 ../../custom-firmware/tools/check_nothrow_alloc.py
 python3 tests/build_layout_test.py
 python3 tests/test_sd_release_builder.py
 python3 tests/test_prepare_release.py
+python3 tests/test_firmware_profile_parity.py
 python3 tests/test_flash_confirmation.py
 python3 tests/test_provisioning_contract.py
 cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fsanitize=address,undefined \
