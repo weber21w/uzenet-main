@@ -646,6 +646,8 @@ typedef struct{
 	uint8_t control_closed; /* peer hung up after a served control command */
 	uint8_t un_control_mode; /* opt-in relay: suppress idle ready beacons */ /* captured before another thread uses SSL */
 	uint8_t un_bot_match[8],un_bot_peer;
+	uint8_t un_bot_watch; /* open bot discovery connection: push list changes */
+	uint32_t un_bot_list_sig;
     struct {
         uint8_t correlation[8],pending,kind,board,ready;
         uint8_t reply[200];uint32_t id;uint64_t deadline;
@@ -2600,6 +2602,7 @@ static void set_client_identity(client_t *c, uint16_t uid, uint32_t permissions)
 static int wait_first_with_ready_beacon(client_t *c, uint8_t *out,
 					 int cert_authenticated, uint64_t legacy_deadline){
 	uint64_t next_beacon = now_us() + 100000ULL;
+	uint64_t next_bot_check = now_us() + 200000ULL;
 	for(;;){
         if(!score_control_flush(c))return 0;
 		int r = recv_data(c, out, 1);
@@ -2620,6 +2623,12 @@ static int wait_first_with_ready_beacon(client_t *c, uint8_t *out,
 				if(!send_mask_beacon(c)) return 0;
 				next_beacon = now + 250000ULL;
 			}
+			if(c->un_bot_watch && now >= next_bot_check){
+				uint8_t list[UR_BOT_LIST_HEADER+UR_BOT_LIST_MAX*UR_BOT_LIST_RECORD];
+				unsigned n = ur_room_bot_watch(c, list);
+				if(n && !send_data_all(c, list, n)) return 0;
+				next_bot_check = now + 200000ULL;
+			}
 		}else if(now >= legacy_deadline){
 			return 0;
 		}
@@ -2630,6 +2639,8 @@ static int wait_first_with_ready_beacon(client_t *c, uint8_t *out,
 
 static int do_login_and_probe(client_t *c){
 	c->control_closed = 0;
+	c->un_bot_watch = 0;
+	c->un_bot_list_sig = 0;
 	const int client_index = (int)(c - clients);
 	uint8_t pw[PASS_LEN];
 	uint8_t tail[PROBE_TAIL_LEN];
@@ -2721,6 +2732,8 @@ static int do_login_and_probe(client_t *c){
 			uint8_t reply[UR_BOT_LIST_HEADER+UR_BOT_LIST_MAX*UR_BOT_LIST_RECORD];
 			set_client_identity(c,uid,permissions);
 			unsigned n=ur_room_bot_list(c,reply);c->un_control_mode=1;
+			/* Keep watching: later changes to this list are pushed to the bot. */
+			c->un_bot_watch=!reply[5];c->un_bot_list_sig=ur_room_bot_list_sig(reply,n);
 			if(!send_data_all(c,reply,n))goto fail;
 		}else if(first == UR_PEER_INFO){
 			uint8_t target, reply[68];

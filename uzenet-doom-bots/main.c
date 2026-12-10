@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/time.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -208,6 +210,21 @@ fail:
     pthread_mutex_destroy(&job.mutex);return 1;
 }
 static void print_match(const uint8_t match[8]){for(unsigned i=0;i<8;i++)printf("%02x",match[i]);}
+/* Read one UNBT list: 1 = list, 0 = denied/unsupported, -1 = link failed.
+ * Bytes before the header (an idle "!M" beacon sent before the first
+ * command) are skipped. */
+static int read_bot_list(SSL *tls,uint8_t *reply){
+    uint8_t b=0;
+    for(unsigned skipped=0;;skipped++){
+        if(skipped>=64 || !bot_tls_record(tls,NULL,0,&b,1))return -1;
+        if(b=='U')break;
+    }
+    reply[0]=b;
+    if(!bot_tls_record(tls,NULL,0,reply+1,UR_BOT_LIST_HEADER-1))return -1;
+    if(memcmp(reply,"UNBT",4) || reply[4]!=1 || reply[5] || reply[6]>UR_BOT_LIST_MAX)return 0;
+    if(!bot_tls_record(tls,NULL,0,reply+UR_BOT_LIST_HEADER,reply[6]*UR_BOT_LIST_RECORD))return -1;
+    return 1;
+}
 int main(int argc,char **argv){
     BotOptions options={.port="34567"};const char *bundle=NULL,*modules="build",*trace_directory=NULL;
     unsigned max_bots=3,max_games=8;int once=0,list_only=0;
@@ -239,23 +256,66 @@ int main(int argc,char **argv){
         fprintf(stderr,"The ROM does not match the native gameplay build; rebuild both from matching sources\n");return 1;
     }
     struct {pid_t pid;uint8_t match[8];} children[32]={0};unsigned failure=0;
-    do{
+    /* One discovery connection stays open. Room pushes a fresh list whenever it
+     * changes; the bot re-asks once a minute (and whenever a worker exits) as a
+     * safety net, and reconnects with growing waits if the link drops. */
+    SSL *tls=NULL;int fd=-1,ask=1,awaiting=0,lost_logged=0;
+    unsigned backoff=1;uint32_t retry_at=bot_now(),asked_at=0;
+    for(;;){
         int status;pid_t done;
         while((done=waitpid(-1,&status,WNOHANG))>0)for(unsigned i=0;i<32;i++)if(children[i].pid==done){
             if(!WIFEXITED(status) || WEXITSTATUS(status))failure=1;
-            children[i].pid=0;
+            children[i].pid=0;ask=1;
         }
         if(stopping)break;
-        int fd;SSL *tls=bot_tls_connect(context,&options,&fd);uint8_t query=UR_BOT_LIST;
-        uint8_t reply[UR_BOT_LIST_HEADER+UR_BOT_LIST_MAX*UR_BOT_LIST_RECORD];
-        if(!tls || !bot_tls_record(tls,&query,1,reply,UR_BOT_LIST_HEADER)){
-            fprintf(stderr,"Bot discovery connection failed\n");failure=1;
-        }else if(memcmp(reply,"UNBT",4) || reply[4]!=1 || reply[5] || reply[6]>UR_BOT_LIST_MAX){
+        uint32_t now=bot_now();
+        if(!tls){
+            if((int32_t)(now-retry_at)<0){poll(NULL,0,250);continue;}
+            tls=bot_tls_connect(context,&options,&fd);
+            if(!tls){
+                if(!lost_logged)fprintf(stderr,"Bot discovery connection failed; retrying with backoff\n");
+                lost_logged=1;failure=1;
+                if(once || list_only)break;
+                retry_at=now+backoff*1000u;backoff=backoff<32?backoff*2:60;continue;
+            }
+            struct timeval limit={.tv_sec=10};(void)setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&limit,sizeof limit);
+            ask=1;awaiting=0;
+        }
+        int drop=0;
+        if(ask || (uint32_t)(now-asked_at)>=60000u){
+            uint8_t query=UR_BOT_LIST;
+            if(!bot_tls_record(tls,&query,1,NULL,0))drop=1;
+            else{asked_at=now;ask=0;awaiting=1;}
+        }
+        if(!drop && !SSL_pending(tls)){
+            struct pollfd wait={.fd=fd,.events=POLLIN};
+            int ready=poll(&wait,1,1000);
+            if(ready<=0){
+                if(awaiting && (uint32_t)(bot_now()-asked_at)>15000u)drop=1; /* Room stopped answering. */
+                else continue;
+            }
+        }
+        uint8_t reply[UR_BOT_LIST_HEADER+UR_BOT_LIST_MAX*UR_BOT_LIST_RECORD];int got=-1;
+        if(!drop)got=read_bot_list(tls,reply);
+        if(got<0)drop=1;
+        if(drop){
+            if(!lost_logged)fprintf(stderr,"Bot discovery connection lost; reconnecting\n");
+            lost_logged=1;
+            SSL_free(tls);close(fd);tls=NULL;fd=-1;
+            if(once || list_only){failure=1;break;}
+            retry_at=bot_now()+backoff*1000u;backoff=backoff<32?backoff*2:60;continue;
+        }
+        awaiting=0;
+        if(lost_logged){fprintf(stderr,"Bot discovery connected\n");lost_logged=0;}
+        if(!got){
             fprintf(stderr,"Bot discovery denied or unsupported; check the server's bot certificate pins\n");failure=1;
-        }else{
-            unsigned bytes=reply[6]*UR_BOT_LIST_RECORD;
-            if(!bot_tls_record(tls,NULL,0,reply+UR_BOT_LIST_HEADER,bytes))failure=1;
-            else for(unsigned i=0;i<reply[6];i++){
+            SSL_free(tls);close(fd);tls=NULL;fd=-1;
+            if(once || list_only)break;
+            backoff=60;retry_at=bot_now()+backoff*1000u;continue;
+        }
+        backoff=1;
+        {
+            for(unsigned i=0;i<reply[6];i++){
                 uint8_t *r=reply+UR_BOT_LIST_HEADER+i*UR_BOT_LIST_RECORD;
                 unsigned map=6,limit=0;
                 for(unsigned m=0;m<6 && map==6;m++)for(unsigned n=0;n<4;n++){
@@ -276,11 +336,10 @@ int main(int argc,char **argv){
                 printf("Started %s worker %ld for ",maps[map],(long)child);print_match(r);puts("");
             }
         }
-        if(tls)SSL_free(tls);
-        if(fd>=0)close(fd);
-        if(list_only)break;
-        if(!once)poll(NULL,0,1000);
-    }while(!once);
+        if(once || list_only)break;
+    }
+    if(tls)SSL_free(tls);
+    if(fd>=0)close(fd);
     /* Stop discovery immediately; active matches drain through their workers. */
     for(;;){pid_t child=waitpid(-1,NULL,0);if(child>0)continue;if(errno==EINTR)continue;break;}
     for(unsigned i=0;i<6;i++)dlclose(simulations[i].library);
