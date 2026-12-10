@@ -106,7 +106,7 @@ int main(void){
     stock=1;wifi=1;wifi_calls=0;checks=resets=launched=inputs=0;setup_start();
     assert(resets==1&&!checks&&!launched&&versions==1);
     assert(strstr(screen[2],"ESP AT firmware detected")&&strstr(screen[6],"1.7.4.0"));
-    assert(strstr(screen[7],"UzeNet TLS firmware not detected"));assert(strstr(screen[15],"WiFi: connected")&&strstr(screen[16],"192.168.1.42")&&strstr(screen[17],esp_wifi_mac));stock=0;
+    assert(strstr(screen[7],"UzeNet TLS firmware not detected"));assert(strstr(screen[11],"connection not verified"));assert(strstr(screen[15],"WiFi: connected")&&strstr(screen[16],"192.168.1.42")&&strstr(screen[17],esp_wifi_mac));stock=0;
     help_enabled=1;checks=resets=launched=inputs=0;esp_time_enabled=1;setup_start();assert(resets==1&&launched==1&&!checks&&!inputs);
     puts("PASS: persistent help startup bypass; one-reset boot socket reuse, explicit update, offline handling and cold fallback");
 }

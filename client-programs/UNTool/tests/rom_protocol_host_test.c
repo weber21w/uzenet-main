@@ -6,6 +6,8 @@
 #include "esp_rom.h"
 #include "esp_mode.h"
 static u8 mode;
+static unsigned erase_commands,data_commands;
+void EspRecoveryMutation(u8 erase){if(erase)erase_commands++;else data_commands++;}
 void EspModeSet(u8 state){mode=state;}
 
 #define MAX_WIRE 2200
@@ -196,7 +198,8 @@ static void test_sync_status_position(void){
 }
 
 static void test_flash_begin_packet(void){
-	assert(EspFlashBegin(0,0x2000UL));
+    unsigned before=erase_commands;
+	assert(EspFlashBegin(0,0x2000UL));assert(erase_commands==before+1);
 	#ifdef UNTOOL_ESP32C3
     assert(last_frame_len==28 && rd32(&last_frame[24])==0);
     assert(rd32(&last_frame[8])==0x2000UL);
@@ -269,7 +272,7 @@ static void test_buffered_sd_blocks(void){
     u8 sum=0xEF;
     for(unsigned i=512;i<sizeof(data);i++) sum^=data[i];
     assert(last_frame[4]==sum && rd32(last_frame+12)==17);
-    unsigned sent=op_count[ESP_FLASH_DATA];
+    unsigned sent=op_count[ESP_FLASH_DATA],reported=data_commands;
     assert(!EspFlashBlockFromSd(0,0,0,block));
     assert(!EspFlashBlockFromSd(0,ESP_BLOCK_SIZE+1,0,block));
     assert(!EspFlashBlockFromSd(0,ESP_BLOCK_SIZE,0,0));
@@ -278,7 +281,7 @@ static void test_buffered_sd_blocks(void){
     assert(!EspFlashBlockFromSd(sizeof(data)+1,ESP_BLOCK_SIZE,0,block));
     sd_size=sizeof(data)-1;
     assert(!EspFlashBlockFromSd(512,ESP_BLOCK_SIZE,17,block));
-    assert(op_count[ESP_FLASH_DATA]==sent && !wire_len);
+    assert(op_count[ESP_FLASH_DATA]==sent && !wire_len);assert(data_commands==reported&&EspRomLastError()==ESP_ROM_SOURCE_ERROR);
     sd_size=sizeof(data);
     assert(EspFlashBlockFromSd(512,ESP_BLOCK_SIZE,17,block));
     assert(!memcmp(last_frame+24,data+512,ESP_BLOCK_SIZE));

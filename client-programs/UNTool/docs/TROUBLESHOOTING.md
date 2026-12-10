@@ -49,3 +49,19 @@ transport and last SSL result. Missing records say so. It does not treat the
 configured/default flash capacity as a measured value. **X** opens Remote Help,
 which relays the same safe trace records. The snapshot may be older than the
 current network state; use MAIN SCREEN to refresh startup checks.
+
+## Installer stop summary
+
+Report the reason, stage, detected flash/ID, and mutation status from the final
+screen. This screen remains until Continue; a brief progress display is not a
+success indication. Before mutating commands are sent, it explicitly reports
+**NO FLASH CHANGES**. After an erase or data command is sent, a timeout cannot
+prove whether the ESP performed it. The summary distinguishes an acknowledged
+erase, the count of ROM-acknowledged data blocks, and partial/uncertain writes.
+An SD seek/read failure during transfer is reported separately from ROM replies.
+A completed transfer with failed runtime verification is not called success.
+
+The startup line **ESP ROM recovery supported; connection not verified** describes
+a supported recovery method, not a completed probe. ROM connection and flash
+identity are checked by the installer/ROM Info. A stock AT response alone proves
+neither of those. Flash capacity is measured, not inferred from AT version.

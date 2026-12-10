@@ -1,4 +1,5 @@
 #include "esp_rom.h"
+#include "esp_recovery.h"
 #include "platform_uart.h"
 #include "platform_sd.h"
 #include "spiram.h"
@@ -366,6 +367,7 @@ u8 EspFlashBegin(u32 addr,u32 size){
 	wr32(&data[4],blocks);
 	wr32(&data[8],ESP_BLOCK_SIZE);
 	wr32(&data[12],addr);
+	if(EspRecoveryMutation)EspRecoveryMutation(1);
 	send_cmd(ESP_FLASH_BEGIN,data,sizeof(data),0x00);
 	return wait_reply(ESP_FLASH_BEGIN,600,0);
 }
@@ -382,6 +384,7 @@ u8 EspFlashBlock(const u8* data,u16 len,u16 seq){
 	wr32(&header[4],seq);
 	wr32(&header[8],0);
 	wr32(&header[12],0);
+	if(EspRecoveryMutation)EspRecoveryMutation(0);
 	send_cmd_parts(ESP_FLASH_DATA,header,sizeof(header),data,len,
 		checksum(data,len));
 	return wait_reply(ESP_FLASH_DATA,120,0);
@@ -391,7 +394,7 @@ u8 __attribute__((noinline)) EspFlashBlockFromSd(u32 file_offset,u16 valid_len,u
     /* The caller owns a full packet buffer. Read it once, then checksum and
      * transmit from memory. No SD transaction occurs inside a UART frame. */
     if(!block || !valid_len || valid_len>ESP_BLOCK_SIZE) return 0;
-    if(!EspSdSeek(file_offset) || EspSdRead(block,valid_len)!=valid_len) return 0;
+    if(!EspSdSeek(file_offset) || EspSdRead(block,valid_len)!=valid_len){g_lastStatus=1;g_lastError=ESP_ROM_SOURCE_ERROR;return 0;}
     for(u16 i=valid_len;i<ESP_BLOCK_SIZE;i++) block[i]=0xFF;
     return EspFlashBlock(block,ESP_BLOCK_SIZE,seq);
 }

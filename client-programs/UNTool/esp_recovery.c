@@ -10,10 +10,20 @@
 #include "esp_at_cmd.h"
 #include "ui_log.h"
 #include <stdio.h>
+#include <string.h>
 
 #define ROM_BAUD 115200UL
 
 static EspFwCheckResult g_lastFwCheck=ESP_FW_OK;
+EspRecoveryReport esp_recovery_report;
+void EspRecoveryResetReport(void){
+ memset(&esp_recovery_report,0,sizeof(esp_recovery_report));
+ esp_recovery_report.layout=255;g_lastFwCheck=ESP_FW_OK;
+}
+void EspRecoveryMutation(u8 erase){
+ if(erase){esp_recovery_report.erase_sent=1;esp_recovery_report.erase_pending=1;}
+ else esp_recovery_report.data_sent=1;
+}
 
 static void progress_P(EspProgressFn progress,PGM_P text,u16 cur,u16 total){
     char message[29];
@@ -25,18 +35,23 @@ static void progress_P(EspProgressFn progress,PGM_P text,u16 cur,u16 total){
 EspFwCheckResult EspRecoveryLastFwCheck(void){ return g_lastFwCheck; }
 
 EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmed(EspProgressFn progress,u8* block,EspFlashConfirmFn confirm){
+    EspRecoveryResetReport();
     if(!block) return ESP_REC_BUFFER_FAIL; /* Fail before erase or writes. */
     const EspFlashLayout* layout;
     u32 flash_id;
-    if(!EspRomFlashId(&flash_id) || !(layout=EspDetectLayoutFromFlashId(flash_id)))
-        return ESP_REC_FLASH_ID_FAIL;
+    esp_recovery_report.stage=ESP_REC_STAGE_ID;
+    if(!EspRomFlashId(&flash_id))return ESP_REC_FLASH_ID_FAIL;
+    esp_recovery_report.id_read=1;esp_recovery_report.flash_id=flash_id;
+    if(!(layout=EspDetectLayoutFromFlashId(flash_id)))return ESP_REC_FLASH_ID_FAIL;
     g_cfg.flash_size=layout->id;
+    esp_recovery_report.layout=layout->id;
     if(DiagFlashDetected)DiagFlashDetected(layout->id);
     EspFirmwareInfo info;
     EspFwCheckResult fw;
     u32 left,file_offset=0;
     u16 blocks;
 
+    esp_recovery_report.stage=ESP_REC_STAGE_VALIDATE;
     progress_P(progress,PSTR("Validate FW"),0,0);
     fw=EspValidateFirmwareEx(&info,layout,progress);
     g_lastFwCheck=fw;
@@ -45,23 +60,30 @@ EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmed(EspProgres
         return ESP_REC_FILE_FAIL;
     }
     if(confirm){
+        esp_recovery_report.stage=ESP_REC_STAGE_CONFIRM;
         /* The full-screen prompt may end the original hidden-VRAM lease. */
         block=0;
         block=confirm(layout,info.image_size);
         if(!block) return ESP_REC_CANCELLED;
     }
+    esp_recovery_report.stage=ESP_REC_STAGE_OPEN;
     if(!EspSdOpen(ESP_FW_UZE_PATH)) return ESP_REC_FILE_FAIL;
     left=info.image_size;
     blocks=(u16)((info.image_size+(ESP_BLOCK_SIZE-1UL))/ESP_BLOCK_SIZE);
     progress_P(progress,PSTR("Erase 000000"),0,blocks);
+    esp_recovery_report.stage=ESP_REC_STAGE_ERASE;
     if(!EspFlashBegin(0,info.image_size)) return ESP_REC_FLASH_BEGIN_FAIL;
+    esp_recovery_report.erase_acked=1;esp_recovery_report.erase_pending=0;
     while(left){
         u16 sector=file_offset>>12;
         u16 length=left>=ESP_FLASH_SECTOR_SIZE?ESP_FLASH_SECTOR_SIZE:(u16)left;
         if(info.used_sectors[sector>>3] & (1u<<(sector&7))){
             /* Start an explicitly addressed sector. Never skip sequence numbers
              * or erase a sector after writing any of its four packets. */
+            esp_recovery_report.stage=ESP_REC_STAGE_ERASE;
             if(!EspFlashBegin(file_offset,length)) return ESP_REC_FLASH_BEGIN_FAIL;
+            esp_recovery_report.stage=ESP_REC_STAGE_DATA;
+            esp_recovery_report.erase_pending=0;
             for(u16 offset=0;offset<length;offset+=ESP_BLOCK_SIZE){
                 u16 valid=length-offset;
                 if(valid>ESP_BLOCK_SIZE) valid=ESP_BLOCK_SIZE;
@@ -72,12 +94,14 @@ EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmed(EspProgres
                     WaitVsync(10);
                 }
                 if(retry==3) return ESP_REC_FLASH_DATA_FAIL;
+                esp_recovery_report.blocks_acked++;
             }
         }
         left-=length;
         file_offset+=length;
         progress_P(progress,PSTR("Write/skip KiB"),(file_offset+1023)>>10,blocks);
     }
+    esp_recovery_report.stage=ESP_REC_STAGE_DONE;
     progress_P(progress,PSTR("Finish"),0,0);
     /* Every FLASH_DATA has been acknowledged. Do not use ROM FLASH_END to
      * reboot: it can lose the reply and does not re-sample the boot straps.
@@ -91,6 +115,7 @@ EspRecoveryResult EspFlashFirmwareFromSd(EspProgressFn progress,u8* block){
 }
 
 EspRecoveryResult EspFullRecovery(EspProgressFn progress,u8* block){
+    EspRecoveryResetReport();
     u32 v;
     progress_P(progress,PSTR("Boot flash mode"),0,0);
     if(!EspBootFlash()) return ESP_REC_SYNC_FAIL;

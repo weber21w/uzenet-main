@@ -16,6 +16,8 @@ static PGM_P rec_text_P(EspRecoveryResult r){
         "E04 Flash begin failed\0E05 Flash data failed\0E06 Flash end failed\0"
         "Failed\0E08 Bad firmware\0E07 WiFi failed\0"
         "E02 Unknown flash ID\0No transfer buffer\0Cancelled; flash unchanged";
+    if(r==ESP_REC_FLASH_ID_FAIL)return esp_recovery_report.id_read?PSTR("Unsupported flash capacity"):PSTR("Flash ID read failed");
+    if(r==ESP_REC_FLASH_DATA_FAIL && EspRomLastError()==ESP_ROM_SOURCE_ERROR)return PSTR("SD image seek/read failed during transfer");
     if(r==ESP_REC_FILE_FAIL && EspRecoveryLastFwCheck()!=ESP_FW_OK)
         return EspFwCheckText_P(EspRecoveryLastFwCheck());
     return FlashText(text,(unsigned)r,12);
@@ -31,6 +33,39 @@ static void progress_log(const char* msg,u16 cur,u16 total){
 
 static void loading_fast(void){EmulatorHint(EMU_HINT_SPEED,1);}
 static void loading_normal(void){EmulatorHint(EMU_HINT_SPEED,0);}
+static void install_report(EspRecoveryResult result){
+    const EspRecoveryReport* report=&esp_recovery_report;
+    UI_LOG_CLEAR("Firmware installation result");
+    UiLogAdd_P(rec_text_P(result));
+    if(result==ESP_REC_AT_FAIL)UI_LOG_ADD("Stopped at: runtime firmware verification");
+    else{
+        static const char stages[] PROGMEM="ROM connection\0Flash identity\0Image validation\0Erase confirmation\0Reopen SD image\0Flash erase\0Firmware data transfer\0Image transfer complete";
+        UI_LOG_ADD("Stage:");UiLogAdd_P(FlashText(stages,report->stage,7));
+    }
+    if(report->layout!=255){
+        UI_LOG_ADD("Detected flash:");UiLogAdd_P(EspLayoutName_P(report->layout));
+    }else if(report->id_read){
+        char line[48];snprintf_P(line,sizeof(line),PSTR("Flash ID %06lx: unsupported capacity"),(unsigned long)(report->flash_id&0xffffffUL));UiLogAdd(line);
+    }else UI_LOG_ADD("Flash ID/capacity not verified");
+    if(!report->erase_sent && !report->data_sent){
+        UI_LOG_ADD("NO FLASH CHANGES: no erase/write commands sent");
+    }else{
+        UiLogAdd_P(report->erase_acked?PSTR("Erase acknowledged by ROM"):PSTR("Erase sent; completion unknown"));
+        if(report->erase_acked&&report->erase_pending)UI_LOG_ADD("Last erase command outcome unknown");
+        char line[48];snprintf_P(line,sizeof(line),PSTR("Data blocks acknowledged by ROM: %u"),report->blocks_acked);UiLogAdd(line);
+        if(!report->data_sent)UI_LOG_ADD("No firmware data commands sent");
+        else if(report->stage!=ESP_REC_STAGE_DONE)UI_LOG_ADD("PARTIAL / UNCERTAIN WRITE - reinstall to recover");
+        if(result!=ESP_REC_OK)UI_LOG_ADD("Firmware not verified; flash may have changed");
+    }
+    if(result==ESP_REC_OK)UI_LOG_ADD("SUCCESS: runtime UzeNet firmware verified");
+    if(result==ESP_REC_FLASH_BEGIN_FAIL || result==ESP_REC_FLASH_DATA_FAIL || result==ESP_REC_FLASH_ID_FAIL || result==ESP_REC_SYNC_FAIL){
+        char line[32];snprintf_P(line,sizeof(line),PSTR("Loader status/error %02X / %02X"),EspRomLastStatus(),EspRomLastError());UiLogAdd(line);
+    }
+    if(result==ESP_REC_SYNC_FAIL || result==ESP_REC_FLASH_ID_FAIL){
+        char line[40];snprintf_P(line,sizeof(line),PSTR("UART RX bytes: %lu"),(unsigned long)EspUartRxCount());UiLogAdd(line);
+    }
+}
+
 static u8* confirm_verified_flash(const EspFlashLayout* layout,u32 image_bytes){
     char line[48],name[5];
     loading_normal();UiProgressEnd();UiClear();
@@ -50,8 +85,9 @@ static u8* confirm_verified_flash(const EspFlashLayout* layout,u32 image_bytes){
 
 static u8 do_flash_only(void){
 	EspRecoveryResult r;
+    EspRecoveryResetReport();
 	if(!EspBootFlash()){
-		UI_LOG_ADD("E01 ROM sync failed");
+        install_report(ESP_REC_SYNC_FAIL);
 		UiLogWait();
 		return 0;
 	}
@@ -80,13 +116,7 @@ static u8 do_flash_only(void){
             UI_LOG_ADD("Next: WiFi / Register");
         }
     }
-	UI_LOG_ADD("---------------");
-	UiLogAdd_P(rec_text_P(r));
-	if(r==ESP_REC_FLASH_BEGIN_FAIL || r==ESP_REC_FLASH_DATA_FAIL || r==ESP_REC_FLASH_END_FAIL){
-		char b[32];
-		sprintf_P(b,PSTR("ROM %02X/%02X"),EspRomLastStatus(),EspRomLastError());
-		UiLogAdd(b);
-	}
+    install_report(r);
 	UiLogWait();
     return r==ESP_REC_OK;
 }

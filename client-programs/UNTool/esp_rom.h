@@ -2,6 +2,8 @@
 #define ESP_ROM_H
 
 #include "uzebox.h"
+/* Local SD source failure, not a status returned by ESP ROM. */
+#define ESP_ROM_SOURCE_ERROR 0xFBu
 
 #define ESP_FLASH_BEGIN		0x02
 #define ESP_FLASH_DATA		0x03

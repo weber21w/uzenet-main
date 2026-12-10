@@ -19,7 +19,7 @@ u8 EspSdHasExactSize(u32 size){return size==ESP_FW_TOTAL_UZE_BYTES;}
 u8 EspSdSeek(u32 p){pos=p;return p<=ESP_FW_TOTAL_UZE_BYTES;}
 u16 EspSdRead(void *p,u16 n){if(pos+n>ESP_FW_TOTAL_UZE_BYTES)return 0;memcpy(p,file+pos,n);pos+=n;return n;}
 u8 EspFlashBegin(u32 address,u32 size){
-    begins++;
+    EspRecoveryMutation(1);begins++;
     if(fail_begin==begins)return 0;
     assert(!(address&4095));
     if(begins==1)assert(address==0 && size==image_size);
@@ -28,7 +28,7 @@ u8 EspFlashBegin(u32 address,u32 size){
     base=address;sequence=0;return 1;
 }
 u8 EspFlashBlockFromSd(u32 offset,u16 valid,u16 seq,u8 *block){
-    packets++;
+    EspRecoveryMutation(0);packets++;
     assert(begins>1 && seq==sequence && valid && valid<=1024);
     assert(offset==ESP_FW_IMAGE_OFFSET+base+(u32)seq*1024);
     if(fail_data)return 0;
