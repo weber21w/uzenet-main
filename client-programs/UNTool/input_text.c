@@ -15,7 +15,12 @@ static const u8 row_lengths[] PROGMEM={13,13,11,10,1};
 /* The omitted Tab/Caps/Shift keys account for the larger left margins. */
 static const u8 row_left[] PROGMEM={5,11,12,14,32};
 
-static u8 finish(u8 result){ InputKeyboardEnd(); return result; }
+static u8 finish(u8 result){
+    InputKeyboardEnd();
+    /* A dialog-closing press must not activate the screen underneath it. */
+    while(InputPad()&(BTN_A|BTN_B|BTN_X|BTN_Y|BTN_START|BTN_SELECT))WaitVsync(1);
+    return result;
+}
 static void draw_field(char* dst,u8 hidden,u8 blink,u8 capacity){
     char b[33];
     u8 n=strlen(dst), start=n>31?n-31:0;

@@ -25,7 +25,8 @@ void UiFrame_P(PGM_P title,u8 bottom){(void)bottom;UiPrint_P(3,1,title);}
 void WaitVsync(int count){
     (void)count; assert(++frame<40);
     pads[0]=pads[1]=0;
-    if(scenario==6){
+    if(scenario==7){if(frame<4)pads[0]=BTN_B;}
+    else if(scenario==6){
         if(frame==1 || frame==2) pads[1]=BTN_START; /* hold: only toggles once */
         if(frame==3) pending[0]=9;
         if(frame==4) pending[1]=13;
@@ -107,6 +108,7 @@ int main(void){
     UiClear();draw_kbd(0,0,0,0);assert(screen[11][4]=='['&&screen[11][6]==']');
     char code[25]; start(4); assert(InputInviteCode(code));
     assert(!strcmp(code,"UZEN-AAAA-AAAA-AAAA-AAAA"));
+    text[0]=0;start(7);assert(!InputText(text,sizeof(text),0));assert(frame>=4&&!InputPad());
     /* Every printable ASCII character is available using pad + case toggle. */
     for(u8 ch=32;ch<127;ch++){
         u8 found=0;
