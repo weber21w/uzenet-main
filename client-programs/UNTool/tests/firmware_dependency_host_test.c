@@ -50,6 +50,8 @@ int main(int argc,char**argv){
         EspFlashLayout two={ESP_FLASH_2M,2UL*1024UL*1024UL,0,0};
         assert(EspValidateFirmware(&info,&two)==ESP_FW_OK);
         assert(info.image_size==2097152 && !strcmp(info.version,"UN4-2.3.0.0"));
+        EspFlashLayout four={ESP_FLASH_4M,0x400000UL,0,0};
+        assert(EspValidateFirmware(&info,&four)==ESP_FW_OK && info.image_offset==ESP_FW_IMAGE_OFFSET && info.image_size==0x200000UL);
         if(!memcmp(file_data+ESP_FW_UZE_BASE+208,"UZFW1M01",8)){
             EspFlashLayout one={ESP_FLASH_1M,0x100000UL,0,0},half={ESP_FLASH_512K,0x80000UL,0,0};
             assert(EspValidateFirmware(&info,&one)==ESP_FW_OK);

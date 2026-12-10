@@ -61,6 +61,7 @@ changed=changed[:end]+'#include "un_esp.inc"\n'+changed[end:]
 def normalize(s):return s.replace('\r\n','\n')
 target=tree/relative
 copies={
+ 'firmware/un_small_alloc.cpp':'main/un/un_small_alloc.cpp',
  '../uzenet-common/lan_terminal.h':'main/un/lan_terminal.h',
  'include/un_uart_handoff.h':'main/un/un_uart_handoff.h',
  'firmware/un_uart_handoff.c':'main/un/un_uart_handoff.c',
@@ -167,6 +168,10 @@ coriginal=subprocess.check_output(['git','-C',str(tree),'show','HEAD:main/CMakeL
 anchor='INCLUDE_DIRS ${includes}' if c3 else 'INCLUDE_DIRS "include"'
 assert coriginal.count(anchor)==1
 cchanged=coriginal.replace(anchor,anchor+' "un"')+'\nif(CONFIG_UN_ENABLE)\nset_source_files_properties(un/un_wire.c PROPERTIES COMPILE_DEFINITIONS UN_WIRE_DIAGNOSTICS=1)\nendif()\n'
+if not c3:
+    cchanged=cchanged.replace('idf_component_register(SRCS ${srcs}',
+        'if(CONFIG_UN_SMALL_ALLOC)\nlist(APPEND srcs un/un_small_alloc.cpp)\nendif()\n\nidf_component_register(SRCS ${srcs}')
+    cchanged+='\nif(CONFIG_UN_SMALL_ALLOC)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,un_small_alloc")\nendif()\n'
 if not c3:
     # at_cmd_parse(input,length,record) copies its input before returning.
     # Keep the private parser adapter restricted to this verified archive ABI.
@@ -523,6 +528,8 @@ if not c3 and (tree/'sdkconfig').exists():
             fingerprint.update(setting.encode())
         if setting.startswith('CONFIG_UN_BEACON_INACTIVE_SECONDS=') and setting!='CONFIG_UN_BEACON_INACTIVE_SECONDS=6':
             fingerprint.update(setting.encode())
+    if 'CONFIG_UN_SMALL_ALLOC=y' in (tree/'sdkconfig').read_text().splitlines():
+        fingerprint.update(b'UN_SMALL_ALLOC=1')
     for feature in ('UN_RELAY','UN_BOOT_STREAM'):
         if 'CONFIG_'+feature+'=y' not in (tree/'sdkconfig').read_text().splitlines():
             fingerprint.update((feature+'=0').encode())

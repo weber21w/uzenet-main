@@ -46,6 +46,11 @@ jobs:
         if: matrix.lan == 1
         working-directory: client-programs/UNTool
         run: python3 tools/prepare_release.py --notes 'Continuous integration build. Hardware validation pending.' --output build/ci-release
+      - name: Validate actual firmware selection with production C code
+        working-directory: client-programs/UNTool
+        run: |
+          cc -std=gnu99 -Wall -Wextra -Werror -Itests/fake -I. tests/firmware_dependency_host_test.c esp_validate.c -o build/validate-firmware
+          build/validate-firmware default/UN_TOOL.UZE
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: untool-lan-${{ matrix.lan }}-${{ github.sha }}

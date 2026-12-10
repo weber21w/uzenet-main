@@ -64,6 +64,19 @@ def validate_dep_bytes(data):
     return data
 
 
+def verify_firmware_inputs(dependency, frozen):
+    """Both capacity profiles must match the declared, validated build input."""
+    n=struct.unpack_from('<I',frozen,16)[0]
+    if dependency[:144]!=frozen[:144] or dependency[512:512+n]!=frozen[512:512+n]:
+        raise ValueError('Embedded firmware differs from the declared frozen input')
+    if dependency[208:228]!=frozen[208:228]:
+        raise ValueError('Embedded 1 MiB firmware header differs from the declared input')
+    if frozen[208:216]==b'UZFW1M01':
+        offset,size,_=struct.unpack_from('<III',frozen,216)
+        if dependency[offset:offset+size]!=frozen[offset:offset+size]:
+            raise ValueError('Embedded 1 MiB firmware differs from the declared input')
+
+
 def card(metadata):
     build = str(metadata['build'])
     date = f'{build[:4]}-{build[4:6]}-{build[6:8]}'
@@ -117,9 +130,10 @@ def prepare(output, rom_path, notes):
     subprocess.run(['python3',str(TOOL/'tools/fetch_release_inputs.py'),'--check'],check=True)
     # Verify that the code being distributed embeds exactly the declared inputs.
     frozen = validate_dep(TOOL/'build/firmware/UZENET4.DEP')
-    n = struct.unpack_from('<I',frozen,16)[0]
-    if dependency[512:512+n] != frozen[512:512+n]:
-        raise ValueError('Embedded firmware differs from the declared frozen input')
+    verify_firmware_inputs(dependency,frozen)
+    profile_note=('Includes automatic 1 MiB and 2/4 MiB selection. ESP firmware OTA is disabled\n'
+        'on 1 MiB; LAN terminal and BL6 service are omitted there.' if frozen[208:216]==b'UZFW1M01'
+        else 'Requires at least 2 MiB flash; there is no 1 MiB image in this release.')
     ca = (TOOL/'build/firmware/UZCA.BIN').read_bytes()
     validate_ca(TOOL/'build/firmware/UZCA.BIN')
     offset, size, _ = struct.unpack_from('<III',dependency,152)
@@ -135,8 +149,8 @@ Copy ONLY UN_TOOL.UZE to the SD card root and retain its filename.
 Firmware, trust roots, helpers and required data are embedded.
 
 First-time setup: see client-programs/UNTool/docs/FIRST_SETUP.md in source.tar.gz.
-Factory installation erases WiFi and credentials. This frozen ESP8266 image
-requires at least 2 MiB flash; there is no 1 MiB image in this release.
+Factory installation erases WiFi and credentials.
+{profile_note}
 
 Build selection:
 {flags}

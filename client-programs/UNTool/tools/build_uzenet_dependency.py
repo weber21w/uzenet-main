@@ -30,7 +30,7 @@ def compose(root, checkout=None, report_name="package-report.json"):
     if report["status"] != "passed" or report["uart_protocol_version"] != 4:
         raise ValueError("A verified UART-v4 firmware build is required")
     flash = json.loads((built / "flasher_args.json").read_text())
-    small = checkout is not None
+    small = flash['flash_settings']['flash_size'] == '1MB'
     expected = {"flash_mode": "dio", "flash_size": "1MB" if small else "2MB", "flash_freq": "40m" if small else "80m"}
     if flash["flash_settings"] != expected or report['flash_settings'] != expected:
         raise ValueError("Review the changed ESP flash geometry before packaging")
@@ -84,6 +84,11 @@ def compose(root, checkout=None, report_name="package-report.json"):
         firmware="Uzenet UART v4", base_esp_at="2.3.0.0",
         image_bytes=len(image), image_sha256=sha(image),
         dependency_sha256=sha(dependency), application_sha256=report["app_sha256"],
+        application_bytes=report['app_bytes'], application_slot_bytes=report['app_slot_bytes'],
+        firmware_ota_enabled=report['firmware_ota_enabled'],
+        lan_terminal_enabled=report['lan_terminal_enabled'],
+        bootloader_service_enabled=report['bootloader_service_enabled'],
+        small_nothrow_allocator=report['small_nothrow_allocator'],
         segments=segments, credentials="blank", nvs="blank",
         hardware_tested=False, flashed=False)
 
@@ -92,21 +97,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--firmware-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--checkout", type=Path, help="Isolated primary 2 MiB checkout")
+    parser.add_argument("--lan-terminal", action="store_true", help="Primary image includes the LAN terminal")
     parser.add_argument("--one-m-checkout", type=Path, help="Include a verified single-slot 1 MiB build")
     args = parser.parse_args()
     root = args.firmware_root.resolve()
+    args.output=args.output.resolve()
+    args.output.mkdir(parents=True, exist_ok=True)
+    primary=args.checkout.resolve() if args.checkout else root/'upstream/esp-at'
+    primary_report=args.output/'primary-report.json'
     env = dict(os.environ, PYTHONPATH=str(root / "build/python-deps") +
                os.pathsep + os.environ.get("PYTHONPATH", ""))
     # Verify pinned SDK, installed sources, linked symbols, image checksum and
     # slot sizes immediately before constructing a factory image.
-    subprocess.run([sys.executable, str(root / "tools/package_firmware.py")],
+    subprocess.run([sys.executable, str(root / "tools/package_firmware.py"),
+                   '--checkout',str(primary),'--output',str(args.output/'primary-app'),
+                   '--report',str(primary_report),*(['--lan-terminal'] if args.lan_terminal else [])],
                    cwd=root, env=env, check=True)
-    image, dependency, manifest = compose(root)
+    image, dependency, manifest = compose(root,primary,str(primary_report))
+    if len(image)!=2*1024*1024:
+        raise ValueError('Primary firmware must use the 2 MiB layout')
     if args.one_m_checkout:
         subprocess.run([sys.executable,str(root/'tools/package_firmware.py'),
-            '--checkout',str(args.one_m_checkout),'--output',str(root/'build/dist/uzebox-1m'),
-            '--report',str(root/'build/package-report-1m.json')],cwd=root,env=env,check=True)
-        small, _, small_manifest=compose(root,args.one_m_checkout,'package-report-1m.json')
+            '--checkout',str(args.one_m_checkout.resolve()),'--output',str(args.output/'one-m-app'),
+            '--report',str(args.output/'one-m-report.json')],cwd=root,env=env,check=True)
+        small, _, small_manifest=compose(root,args.one_m_checkout,str(args.output/'one-m-report.json'))
         from build_firmware_dependency import add_one_m
         dependency=add_one_m(dependency,small)
         manifest['one_m']=small_manifest

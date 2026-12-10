@@ -7,7 +7,9 @@ bundled ESP8266 firmware; ESP32-C3 has a separate build.
 2. If firmware is missing or stock AT firmware is detected, press **A / Install
    UzeNet firmware**. From Tools, the same action is **Install Uzenet FW**.
    The tool first reads the flash identity and validates the embedded image.
-   At **Ready to install**, check the detected flash capacity and image size.
+   At **Ready to install**, check the detected flash capacity, selected profile
+   and image size. A 1 MiB chip selects the single-slot image and displays
+   **ESP firmware OTA disabled on 1 MiB**. A 2/4 MiB chip selects the 2 MiB image.
    **A / Erase and install** erases Wi-Fi and certificates; **B / Cancel**
    returns the ESP to normal boot without erasing or writing flash. Invalid
    flash IDs, an image that does not fit or a CRC failure never offer this
@@ -42,9 +44,11 @@ Use **B / Tools** for advanced actions; **MAIN SCREEN** is the first tool.
 
 ## Check flash capacity before migration
 
-Use **B / Tools → ROM Info → A**, then read **Detected … flash**. The current
-bundle contains a 2 MiB factory image, suitable for compatible 2/4 MiB modules.
-For a 1 MiB module, stop and report that capacity. A smaller compatible image
-must be supplied separately by the developer. No flash operation is authorized
-by a failed or unknown flash-ID probe; installation rejects an image that does
-not fit before erase/write.
+Use **B / Tools → ROM Info → A**, then read **Detected … flash**. The bundle
+contains both factory images and selects one automatically. A 1 MiB module uses
+one application slot without ESP firmware OTA, the LAN terminal or BL6 service.
+UNTool's own ROM updater and ROM-loader firmware installation remain available.
+The 2 MiB image supports 2/4 MiB flash and includes those firmware features; the
+LAN terminal service stays off until explicitly started. 512 KiB is unsupported.
+No flash operation is authorized by a failed or unknown flash-ID probe;
+installation rejects an image that does not fit before erase/write.

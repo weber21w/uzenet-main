@@ -48,7 +48,7 @@ number must increase for a new public release. Only Git-tracked source files are
 archived, so local untracked files cannot enter a release accidentally. Then:
 
 ```sh
-python3 tools/prepare_release.py --build --output build/untool-2026121002 \
+python3 tools/prepare_release.py --build --output build/untool-2026121003 \
   --notes 'Guided setup, clearer next actions and expanded diagnostics.'
 ```
 

@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+python3 ../../custom-firmware/tools/check_nothrow_alloc.py
 python3 tests/build_layout_test.py
 python3 tests/test_sd_release_builder.py
 python3 tests/test_prepare_release.py

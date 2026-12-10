@@ -156,6 +156,13 @@ def main():
     nm = args.compiler_bin / 'xtensa-lx106-elf-nm'
     names = {line.split()[-1] for line in subprocess.check_output(
         [str(nm), str(build / 'esp-at.elf')], text=True).splitlines() if line.split()}
+    small_alloc=config.get('CONFIG_UN_SMALL_ALLOC')=='y'
+    assert small_alloc, 'Both ESP8266 profiles require the checked nothrow allocator'
+    assert config.get('CONFIG_COMPILER_CXX_EXCEPTIONS')!='y'
+    if config.get('CONFIG_ESPTOOLPY_FLASHSIZE_1MB')=='y':
+        assert config.get('CONFIG_AT_OTA_SUPPORT')!='y'
+    assert 'un_small_alloc' in names, 'Nothrow allocator was not linked'
+    assert not any(n.startswith(('_Unwind_', '__cxa_throw', '_ZSt15get_new_handler', '_ZSt15set_new_handler')) for n in names), 'ESP8266 profile acquired exception/new-handler runtime'
     lan_symbols={'un_setup_lan','ul_enabled','ul_active','ul_buffers','ul_task','un_lan_page'}
     if lan:
         assert lan_symbols<=names,'LAN terminal enabled but linked components are missing'
@@ -248,6 +255,8 @@ def main():
                   app_bytes=app_size, app_slot_bytes=min(p.size for p in slots),
                   slot_remaining_bytes=min(p.size for p in slots) - app_size,
                   app_sha256=sha(app), elf_sha256=sha(build / 'esp-at.elf'),
+                  small_nothrow_allocator=small_alloc,
+                  firmware_ota_enabled=config.get('CONFIG_AT_OTA_SUPPORT')=='y',
                   sdkconfig_sha256=sha(tree / 'sdkconfig'),
                   lan_terminal_enabled=config.get('CONFIG_UN_LAN_TERMINAL')=='y',
                   lan_terminal_page_gzip=True if config.get('CONFIG_UN_LAN_TERMINAL')=='y' else False,

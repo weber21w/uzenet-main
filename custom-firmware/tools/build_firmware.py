@@ -156,6 +156,8 @@ config.write_text('\n'.join(lines)+'\n'+('# CONFIG_UN_RELAY is not set' if args.
 assert not (args.mac_bench and args.single_slot_1m),'Use the normal 2 MiB bench profile'
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_MAC_BENCH' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_MAC_BENCH=y' if args.mac_bench else '# CONFIG_UN_MAC_BENCH is not set')+'\n')
+lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_SMALL_ALLOC' not in line]
+config.write_text('\n'.join(lines)+'\nCONFIG_UN_SMALL_ALLOC=y\n')
 subprocess.check_call([sys.executable,str(ROOT/'tools/build_lan_page.py')])
 subprocess.check_call([sys.executable,str(ROOT/'tools/apply_overlay.py'),str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_failure_hooks.py'),str(tree)])
@@ -169,6 +171,7 @@ subprocess.check_call([sys.executable,str(ROOT/'tools/check_tls_buffers.py'),str
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_tcp_recovery.py'),str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_rx_filter.py'),'--checkout',str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_feature_policy.py')])
+subprocess.check_call([sys.executable,str(ROOT/'tools/check_nothrow_alloc.py')])
 if args.uart_direct:subprocess.check_call([sys.executable,str(ROOT/'tools/check_uart_direct.py')])
 if args.lazy_client:subprocess.check_call([sys.executable,str(ROOT/'tools/check_lazy_client.py')])
 if args.network_bench:subprocess.check_call([sys.executable,str(ROOT/'tools/check_network_bench.py'),'--checkout',str(tree)])
@@ -188,7 +191,9 @@ if args.single_slot_1m:
         'nvs,data,nvs,0xB000,20K\n'
         'ota_0,app,ota_0,0x10000,0xD0000\n'
         'at_customize,0x40,0,0xE0000,0x20000\n')
-    original=(ROOT/'upstream/esp-at/module_config/module_esp8266_default/at_customize.csv').read_text()
+    # Read the pinned baseline, never another checkout's possibly relocated CSV.
+    original=subprocess.check_output(['git','-C',str(tree),'show',
+        'HEAD:module_config/module_esp8266_default/at_customize.csv'],text=True)
     rows=[]
     for line in original.splitlines():
         if line and not line.startswith('#'):

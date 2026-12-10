@@ -8,7 +8,8 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from prepare_release import identity, validate_rom, card
+from prepare_release import identity, validate_rom, card, verify_firmware_inputs
+from build_firmware_dependency import add_one_m, ONE_M_OFFSET
 from build_sd_release import pack_uze, ACTIVE
 
 
@@ -59,6 +60,17 @@ class ReleaseTest(unittest.TestCase):
     def test_required_helper(self):
         broken=bytearray(self.rom);broken[61952+336:61952+344]=b'\xff'*8
         with self.assertRaises((ValueError,SystemExit)):validate_rom(broken,2026120905)
+
+    def test_both_firmware_inputs_match(self):
+        dep=validate_rom(self.rom,2026120905)
+        dual=add_one_m(dep,b'\x5a'*1048576)
+        verify_firmware_inputs(dual,dual)
+        with self.assertRaises(ValueError):verify_firmware_inputs(dep,dual)
+        with self.assertRaises(ValueError):verify_firmware_inputs(dual,dep)
+        changed=bytearray(dual);changed[ONE_M_OFFSET+42]^=1
+        with self.assertRaises(ValueError):verify_firmware_inputs(changed,dual)
+        changed=bytearray(dual);changed[512+42]^=1
+        with self.assertRaises(ValueError):verify_firmware_inputs(changed,dual)
 
     def test_card_identity_and_escaping(self):
         rendered=card(dict(version='1.2',build=2026120905,file_size=len(self.rom),sha256='abc123',release_notes='<test> & notes'))

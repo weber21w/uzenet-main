@@ -74,6 +74,14 @@ static u8* confirm_verified_flash(const EspFlashLayout* layout,u32 image_bytes){
     UiCopy_P(name,sizeof(name),EspLayoutName_P(layout->id));
     snprintf_P(line,sizeof(line),PSTR("Detected %s flash; image %lu KiB"),name,(unsigned long)((image_bytes+1023)/1024));
     UiPrint(2,5,line);
+#ifdef UNTOOL_ESP32C3
+    UI_PRINT(2,6,"Selected: ESP32-C3 4 MiB firmware");
+#else
+    if(layout->id==ESP_FLASH_1M){
+        UI_PRINT(2,6,"Selected: 1 MiB single-slot firmware");
+        UI_PRINT(2,8,"ESP firmware OTA disabled on 1 MiB");
+    }else UI_PRINT(2,6,"Selected: 2 MiB firmware (2/4 MiB flash)");
+#endif
     UI_PRINT(2,7,"Image CRC verified; fits detected flash");
     UI_PRINT(2,9,"No flash erased yet");
     UI_PRINT(2,11,"Installation erases WiFi and credentials");

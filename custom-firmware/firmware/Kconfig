@@ -72,6 +72,14 @@ config UN_RELAY
     help
         Use the provisioned TLS passthrough socket for match tickets and a
         separate authenticated UDP socket for up to four player seats.
+config UN_SMALL_ALLOC
+    bool "Size-saving NVS nothrow allocation without C++ exception runtime"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266 && !COMPILER_CXX_EXCEPTIONS
+    default n
+    help
+        Preserve NVS nothrow allocation and null-on-exhaustion behavior without
+        linking the unused exception/new-handler runtime. No code in this
+        profile may install a C++ new handler; packaging checks the linked ELF.
 config UN_UART_DIRECT
     bool "BENCH ONLY: direct fast transparent UART callbacks"
     depends on UN_BOOT_STREAM && IDF_TARGET_ESP8266

@@ -1,7 +1,7 @@
 # UzeNet Tool v1.2
 
 Uzebox setup and diagnostics for ESP8266 UzeNet adapters. Source: `client-programs/UNTool`.
-The current source is **v1.2, build 2026121002**. The pinned public download is
+The current source is **v1.2, build 2026121003**. The pinned public download is
 build **2026120905** until the new source build is explicitly published. Earlier
 development version labels have been retired.
 
@@ -14,8 +14,10 @@ Copy only **UN_TOOL.UZE** to the SD card root, keeping its filename.
 Firmware, trust roots, helper programs and the LAN terminal page are embedded
 using packrom's `dependency=` support. No runtime data sidecars are required.
 
-The current factory firmware input requires **2 MiB or 4 MiB flash**. A 1 MiB
-module needs a separately built compatible image; this bundle has none.
+The bundle selects a **1 MiB** or **2/4 MiB** factory image automatically from
+the flash ID. The final confirmation identifies the selected profile. ESP
+firmware OTA, the LAN terminal and BL6 service are disabled in the 1 MiB image.
+UNTool ROM updates remain available. Both images share the checked NVS allocator.
 Installation checks flash identity and validates the image before erasing.
 Initial factory installation erases Wi-Fi and device credentials.
 
@@ -30,8 +32,10 @@ python3 tools/fetch_release_inputs.py --rom
 python3 tools/fetch_release_inputs.py --check --rom
 ```
 
-That downloads the pinned v1.2 ROM to `build/release/UN_TOOL.UZE` and its frozen
-build inputs. Use the development guide to rebuild it from source.
+The `--rom` option downloads the last published v1.2 ROM to
+`build/release/UN_TOOL.UZE`. The default build inputs track this source build,
+including both firmware profiles; the public ROM remains the older build until
+publication. Use the development guide to build the current source.
 
 LAN terminal builds remain optional (`LAN_TERMINAL=0` by default).
 The shared display inset defaults to three extra columns (`UI_TEXT_SHIFT=3`,
