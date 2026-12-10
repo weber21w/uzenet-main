@@ -35,7 +35,7 @@ EspRecoveryResult EspFlashFirmwareFromSd(EspProgressFn progress,u8* block);
 EspRecoveryResult EspFlashFirmwareConfirmed(EspProgressFn progress,u8* block,EspFlashConfirmFn confirm);
 EspRecoveryResult EspFullRecovery(EspProgressFn progress,u8* block);
 EspFwCheckResult EspRecoveryLastFwCheck(void);
-enum {ESP_REC_STAGE_SYNC,ESP_REC_STAGE_ID,ESP_REC_STAGE_VALIDATE,ESP_REC_STAGE_CONFIRM,ESP_REC_STAGE_OPEN,ESP_REC_STAGE_ERASE,ESP_REC_STAGE_DATA,ESP_REC_STAGE_DONE};
+enum {ESP_REC_STAGE_SYNC,ESP_REC_STAGE_ID,ESP_REC_STAGE_VALIDATE,ESP_REC_STAGE_CONFIRM,ESP_REC_STAGE_OPEN,ESP_REC_STAGE_ERASE,ESP_REC_STAGE_DATA,ESP_REC_STAGE_DONE,ESP_REC_STAGE_BUFFER};
 typedef struct {u8 stage,layout,erase_sent,erase_acked,erase_pending,data_sent,id_read;u16 blocks_acked;u32 flash_id;} EspRecoveryReport;
 extern EspRecoveryReport esp_recovery_report;
 void EspRecoveryResetReport(void);

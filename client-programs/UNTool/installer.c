@@ -39,8 +39,8 @@ static void install_report(EspRecoveryResult result){
     UiLogAdd_P(rec_text_P(result));
     if(result==ESP_REC_AT_FAIL)UI_LOG_ADD("Stopped at: runtime firmware verification");
     else{
-        static const char stages[] PROGMEM="ROM connection\0Flash identity\0Image validation\0Erase confirmation\0Reopen SD image\0Flash erase\0Firmware data transfer\0Image transfer complete";
-        UI_LOG_ADD("Stage:");UiLogAdd_P(FlashText(stages,report->stage,7));
+        static const char stages[] PROGMEM="ROM connection\0Flash identity\0Image validation\0Erase confirmation\0Reopen SD image\0Flash erase\0Firmware data transfer\0Image transfer complete\0Transfer buffer";
+        UI_LOG_ADD("Stage:");UiLogAdd_P(FlashText(stages,report->stage,8));
     }
     if(report->layout!=255){
         UI_LOG_ADD("Detected flash:");UiLogAdd_P(EspLayoutName_P(report->layout));
@@ -55,7 +55,7 @@ static void install_report(EspRecoveryResult result){
         char line[48];snprintf_P(line,sizeof(line),PSTR("Data blocks acknowledged by ROM: %u"),report->blocks_acked);UiLogAdd(line);
         if(!report->data_sent)UI_LOG_ADD("No firmware data commands sent");
         else if(report->stage!=ESP_REC_STAGE_DONE)UI_LOG_ADD("PARTIAL / UNCERTAIN WRITE - reinstall to recover");
-        if(result!=ESP_REC_OK)UI_LOG_ADD("Firmware not verified; flash may have changed");
+        if(result!=ESP_REC_OK){UI_LOG_ADD("Firmware not verified; flash may have changed");UI_LOG_ADD("Recover/reinstall before relying on firmware");}
     }
     if(result==ESP_REC_OK)UI_LOG_ADD("SUCCESS: runtime UzeNet firmware verified");
     if(result==ESP_REC_FLASH_BEGIN_FAIL || result==ESP_REC_FLASH_DATA_FAIL || result==ESP_REC_FLASH_ID_FAIL || result==ESP_REC_SYNC_FAIL){
@@ -85,6 +85,7 @@ static u8* confirm_verified_flash(const EspFlashLayout* layout,u32 image_bytes){
 
 static u8 do_flash_only(void){
 	EspRecoveryResult r;
+    u8 runtime_version=0;
     EspRecoveryResetReport();
 	if(!EspBootFlash()){
         install_report(ESP_REC_SYNC_FAIL);
@@ -110,13 +111,14 @@ static u8 do_flash_only(void){
         if(!booted || !EspAtFirmwareCurrent()){
             r=ESP_REC_AT_FAIL;
             UI_LOG_ADD("UzeNet firmware NOT verified after reboot");
-            if(booted&&EspAtReadVersion())UiLogAdd(esp_at_version);
+            if(booted)runtime_version=EspAtReadVersion();
         }else{
             UI_LOG_ADD("SUCCESS: UzeNet firmware detected after reboot");
             UI_LOG_ADD("Next: WiFi / Register");
         }
     }
     install_report(r);
+    if(runtime_version){UI_LOG_ADD("Runtime AT version:");UiLogAdd(esp_at_version);}
 	UiLogWait();
     return r==ESP_REC_OK;
 }

@@ -36,6 +36,7 @@ EspFwCheckResult EspRecoveryLastFwCheck(void){ return g_lastFwCheck; }
 
 EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmed(EspProgressFn progress,u8* block,EspFlashConfirmFn confirm){
     EspRecoveryResetReport();
+    esp_recovery_report.stage=ESP_REC_STAGE_BUFFER;
     if(!block) return ESP_REC_BUFFER_FAIL; /* Fail before erase or writes. */
     const EspFlashLayout* layout;
     u32 flash_id;
