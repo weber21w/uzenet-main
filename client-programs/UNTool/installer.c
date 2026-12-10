@@ -34,7 +34,7 @@ static void loading_normal(void){EmulatorHint(EMU_HINT_SPEED,0);}
 static u8* confirm_verified_flash(const EspFlashLayout* layout,u32 image_bytes){
     char line[48],name[5];
     loading_normal();UiProgressEnd();UiClear();
-    UI_PRINT(2,1,UNTOOL_TITLE);
+    UiFrame_P(PSTR(" Install firmware "),21);
     UI_PRINT(2,2,"Setup 2/5: Ready to install");
     UiCopy_P(name,sizeof(name),EspLayoutName_P(layout->id));
     snprintf_P(line,sizeof(line),PSTR("Detected %s flash; image %lu KiB"),name,(unsigned long)((image_bytes+1023)/1024));
@@ -42,7 +42,7 @@ static u8* confirm_verified_flash(const EspFlashLayout* layout,u32 image_bytes){
     UI_PRINT(2,7,"Image CRC verified; fits detected flash");
     UI_PRINT(2,9,"No flash erased yet");
     UI_PRINT(2,11,"Installation erases WiFi and credentials");
-    UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Erase and install  (B)[2] Cancel");
+    UI_PRINT(2,UI_FOOTER_Y,"[ (A)[1] Erase and install ]   [ (B)[2] Cancel ]");
     u8 accepted=(InputChooseAB()&BTN_A)!=0;
     UiProgressBegin();loading_fast();
     return accepted?UiProgressWorkspace():0;

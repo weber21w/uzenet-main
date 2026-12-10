@@ -94,7 +94,7 @@ static void enrollment_status(PGM_P text){
     UiProgressUpdate(message);
     UiProgressStats(0,0);
 }
-#ifdef ESP_CONSOLE_STANDALONE
+#ifdef ESP_ENROLL_STANDALONE
 static void saved_link_status(PGM_P ignored){
     (void)ignored;
     enrollment_status(PSTR("Verify saved TLS link"));
@@ -467,7 +467,7 @@ static void do_update_app(void){
 #endif
 
 /* Volatile writes keep entered passwords out of reusable stack memory. */
-#ifdef ESP_CONSOLE_STANDALONE
+#ifdef ESP_ENROLL_STANDALONE
 static void account_clear(void* data,u16 len){
     volatile u8* p=data;
     while(len--) *p++=0;
@@ -542,7 +542,7 @@ done:
 
 #endif
 
-#ifndef ESP_CONSOLE_STANDALONE
+#ifndef ESP_ENROLL_STANDALONE
 static void do_enroll_uzenet(u8 pairing){
     EspToolLaunch(pairing?ESP_TOOL_REGISTER:ESP_TOOL_INVITE);
 }
@@ -561,7 +561,7 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
         while(InputPad()&(BTN_A|BTN_B|BTN_X)) WaitVsync(1);
         pairing=(choice&BTN_X)?3:((choice&BTN_B)?2:1);
     }
-#ifdef ESP_CONSOLE_STANDALONE
+#ifdef ESP_ENROLL_STANDALONE
     if(pairing==3){
         UiClear(); UI_PRINT(2,2,"UzeNet account");
         UI_PRINT(2,5,"(A)[1] Log in"); UI_PRINT(2,7,"(B)[2] Sign up with email");
@@ -574,7 +574,7 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
         while(InputPad()&(BTN_A|BTN_B|BTN_X)) WaitVsync(1);
     }
 #endif
-#ifdef ESP_CONSOLE_STANDALONE
+#ifdef ESP_ENROLL_STANDALONE
     if(pairing==5 && !AccountToolsMenu(uzenet_host)) return;
 #endif
     /* Enrollment can leave a live transparent tunnel. Never poll it as AT. */
@@ -625,7 +625,7 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
 
 	UiProgressBegin();
     uzenet_enroll_progress=enrollment_status;
-    #ifdef ESP_CONSOLE_STANDALONE
+    #ifdef ESP_ENROLL_STANDALONE
     if(pairing>=3){
         UiProgressEnd();
         recovery[0]=0;
@@ -667,7 +667,7 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
         uzenet_enroll_progress=0; UiProgressEnd();
     }
 	if(er!=UZENROLL_OK){
-#ifdef ESP_CONSOLE_STANDALONE
+#ifdef ESP_ENROLL_STANDALONE
         /* Error payloads carry the server's reason in the name field.
          * Keep disabled-guest and quota messages visible, and never interpret
          * credential/bootstrap payloads as an error explanation. */
@@ -981,7 +981,17 @@ current:
     else if(choice&BTN_X){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_UPDATE);}
 }
 
-#ifdef ESP_CONSOLE_STANDALONE
+#ifdef ESP_ENROLL_STANDALONE
+int main(void){
+    EspUartInit();EspHwInit();u8 action=EspToolResume();
+    if(!action)EspCfgDefaults();
+    DiagInit(0);EspUartReopen(g_cfg.at_baud);
+    VideoSyncSetRendering(20,SCREEN_TILES_V*8);
+    if(!UzenetConfigLoadHost(uzenet_host))strcpy_P(uzenet_host,PSTR("uzenet.us"));
+    do_enroll_uzenet(action==ESP_TOOL_ACCOUNT?3:(action==ESP_TOOL_REGISTER?1:0));
+    for(;;)EspToolLaunch(ESP_TOOL_RETURN);
+}
+#elif defined ESP_CONSOLE_STANDALONE
 /* Keep startup code before Mode 80 tables to use alignment padding. */
 int __attribute__((section(".text"))) main(void){
     EspUartInit(); EspHwInit();
@@ -989,16 +999,13 @@ int __attribute__((section(".text"))) main(void){
     if(!action) EspCfgDefaults();
     EspUartReopen(g_cfg.at_baud);
     if(action==ESP_TOOL_UPDATE || !action || UpdatePending()) UpdateRun(action!=ESP_TOOL_UPDATE);
-    else if(action==ESP_TOOL_ACCOUNT || action==ESP_TOOL_REGISTER || action==ESP_TOOL_INVITE){
-        if(!UzenetConfigLoadHost(uzenet_host)) strcpy_P(uzenet_host,PSTR("uzenet.us"));
-        do_enroll_uzenet(action==ESP_TOOL_ACCOUNT?3:(action==ESP_TOOL_REGISTER?1:0));
-    }else EspToolLaunch(ESP_TOOL_CONSOLE);
+    else EspToolLaunch(ESP_TOOL_CONSOLE);
     for(;;) EspToolLaunch(ESP_TOOL_RETURN);
 }
 #elif defined ESP_WIFI_STANDALONE
 int __attribute__((section(".text"))) main(void){
     EspUartInit();EspHwInit();
-    if(!EspToolResume())EspCfgDefaults();
+    u8 action=EspToolResume();if(!action)EspCfgDefaults();
     DiagInit(0);
     EspUartReopen(g_cfg.at_baud);
     VideoSyncSetRendering(20,SCREEN_TILES_V*8);

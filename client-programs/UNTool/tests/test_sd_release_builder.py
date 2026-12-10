@@ -68,6 +68,16 @@ with tempfile.TemporaryDirectory(prefix='UNTool-sd-release-') as td:
     validate(wifibundle[BASE:ACTIVE])
     validate(bootbundle[BASE:ACTIVE])
     validate(diagbundle[BASE:ACTIVE])
+    enrollcmd=diagcmd+['--enrollment',str(console)]
+    subprocess.run(enrollcmd,check=True,capture_output=True,text=True)
+    enrollbundle=(t/'tools/UN_TOOL.UZE').read_bytes()
+    assert enrollbundle[BASE+368:BASE+376]==b'UZENRL01'
+    validate(enrollbundle[BASE:ACTIVE])
+    broken_enroll=bytearray(enrollbundle[BASE:ACTIVE]);broken_enroll[512+3*1024*1024+327680+512]^=1
+    try:validate(broken_enroll)
+    except SystemExit:pass
+    else:raise AssertionError('corrupt enrollment helper accepted')
+
     broken_diag=bytearray(diagbundle[BASE:ACTIVE]);broken_diag[tooloffset-BASE+262144+512]^=1
     try: validate(broken_diag)
     except SystemExit: pass

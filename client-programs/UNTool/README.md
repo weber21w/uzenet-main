@@ -1,7 +1,7 @@
 # UzeNet Tool v1.2
 
 Uzebox setup and diagnostics for ESP8266 UzeNet adapters. Source: `client-programs/UNTool`.
-The current source is **v1.2, build 2026120907**. The pinned public download is
+The current source is **v1.2, build 2026120908**. The pinned public download is
 build **2026120905** until the new source build is explicitly published. Earlier
 development version labels have been retired.
 

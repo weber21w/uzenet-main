@@ -46,6 +46,16 @@ def validate(data: bytes):
             raise SystemExit('ERROR: embedded CA checksum mismatch')
         if any(b!=0xff for b in data[offset+size:]): raise SystemExit('ERROR: embedded CA padding is not FF')
         end=offset
+    if data[368:376]==b'UZENRL01':
+        offset,size,helper_crc=struct.unpack_from('<III',data,376)
+        if offset!=HEADER+3*1024*1024+327680 or not 512<size<=61952 or HEADER+n>offset or offset+size>end:
+            raise SystemExit('ERROR: invalid enrollment helper geometry')
+        rom=data[offset:offset+size]
+        program=struct.unpack_from('<I',rom,8)[0]
+        if rom[:6]!=b'UZEBOX' or not 1<=program<=61440 or program+512>size or zlib.crc32(rom)&0xffffffff!=helper_crc:
+            raise SystemExit('ERROR: invalid enrollment helper checksum/header')
+        if any(b!=0xff for b in data[offset+size:end]):raise SystemExit('ERROR: enrollment padding is not FF')
+        end=offset
     if data[336:344]==b'UZDIAG01':
         offset,size,diag_crc=struct.unpack_from('<III',data,344)
         if offset!=HEADER+3*1024*1024+262144 or not 512<size<=61952 or HEADER+n>offset or offset+size>end:

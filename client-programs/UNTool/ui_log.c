@@ -14,7 +14,7 @@
 #define UI_LOG_Y0 ((u8)4)
 #define UI_LOG_LINES ((u8)(UI_H-8))
 
-static u8 g_count,progress_active;
+static u8 g_count,progress_active,log_frame;
 static u8 esp_mode;
 static u16 progress_tick;
 static u16 elapsed_seconds,stage_start;
@@ -41,7 +41,7 @@ static u16 vram_offset(u8 x,u8 y){
 static void clear_row(u8 y){
 	if(y>=UI_H) return;
 	u16 offset=vram_offset(0,y);
-	for(u8 x=0;x<UI_VISIBLE_W;x++)
+	for(u8 x=1;x<UI_VISIBLE_W-2;x++)
 		vram[offset+x]=(u8)' ';
 }
 
@@ -60,7 +60,7 @@ void EspModeSet(u8 mode){
 void UiSettingsLoad(void) __attribute__((weak));
 void UiClear(void){
     if(UiSettingsLoad)UiSettingsLoad();
-    progress_active=0;
+    progress_active=log_frame=0;
 	ClearVram();
 	memset(vram,' ',(u16)UI_W*UI_H);
     mode_status();
@@ -74,7 +74,7 @@ void UiSelection(u8 row,u8 selected){
 
 void UiPrint(u8 x,u8 y,const char* s){
 	if(y>=UI_H) return;
-	while(*s && x<UI_VISIBLE_W)
+	while(*s && x<(log_frame&&y>=2&&y<21?UI_VISIBLE_W-3:UI_VISIBLE_W))
 		vram[vram_offset(x++,y)]=ascii_tile(*s++);
 }
 
@@ -91,21 +91,38 @@ void UiCopy_P(char* dst,u8 size,PGM_P s){
 
 void UiPrint_P(u8 x,u8 y,PGM_P s){
 	if(y>=UI_H) return;
-	while(x<UI_VISIBLE_W){
+	while(x<(log_frame&&y>=2&&y<21?UI_VISIBLE_W-3:UI_VISIBLE_W)){
 		char c=(char)pgm_read_byte(s++);
 		if(!c) break;
 		vram[vram_offset(x++,y)]=ascii_tile(c);
 	}
 }
 
+void UiFrame_P(PGM_P title,u8 bottom){
+    u8 right=UI_VISIBLE_W-2;
+    if(bottom>=UI_H)bottom=UI_H-1;
+    for(u8 x=0;x<=right;x++){
+        vram[vram_offset(x,1)]=(x&&x<right)?'-':'+';
+        vram[vram_offset(x,bottom)]=(x&&x<right)?'-':'+';
+    }
+    for(u8 y=2;y<bottom;y++){
+        vram[vram_offset(0,y)]='|';vram[vram_offset(right,y)]='|';
+    }
+    vram[vram_offset(2,1)]=' ';
+    u8 x=3;for(;x<right-1;x++){char c=pgm_read_byte(title++);if(!c)break;vram[vram_offset(x,1)]=ascii_tile(c); }
+    vram[vram_offset(x,1)]=' ';
+}
+
 void UiLogClear(const char* title){
 	UiClear();
+	log_frame=1;UiFrame_P(PSTR("Status"),21);
 	UiPrint(2,2,title);
 	g_count=0;
 }
 
 void UiLogClear_P(PGM_P title){
 	UiClear();
+	log_frame=1;UiFrame_P(PSTR("Status"),21);
 	UiPrint_P(2,2,title);
 	g_count=0;
 }
@@ -200,7 +217,7 @@ u8* UiProgressWorkspace(void){
 }
 
 void UiLogWait(void){
-	UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Continue");
+	UI_PRINT(2,UI_FOOTER_Y,"[ (A)[1] Continue ]");
     InputWaitA();
 }
 

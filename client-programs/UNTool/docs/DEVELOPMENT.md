@@ -48,7 +48,7 @@ number must increase for a new public release. Only Git-tracked source files are
 archived, so local untracked files cannot enter a release accidentally. Then:
 
 ```sh
-python3 tools/prepare_release.py --build --output build/untool-2026120907 \
+python3 tools/prepare_release.py --build --output build/untool-2026120908 \
   --notes 'Guided setup, clearer next actions and expanded diagnostics.'
 ```
 
@@ -76,3 +76,14 @@ UN_TOOL.UZE** to the SD card. It contains all required runtime data.
 Display preference uses EEPROM block `0x1002` (versioned signature, 0-6 bounds
 and complement check); host preference remains block `0x1001`. Helper actions
 131-134 select installer, repair, calibration and summary inside DIAG.
+
+The enrollment/account UI now uses `ENROLL.uze` internally at dependency offset
+`512 + 3 MiB + 327680`, identified by `UZENRL01` at header byte 368. Account,
+registration and invite handoff actions route there; Wi-Fi and updater helpers
+retain their own roles. The packager embeds and verifies this helper inside the
+same fixed-size padded UN_TOOL.UZE. Never copy intermediate helpers to the SD.
+
+`UiFrame_P` draws a bounded ASCII frame once. Log scrolling preserves its edges.
+Text prompts retain their frame and grid, update the edited field/cursor and
+only move selection brackets; changing case redraws letters without clearing
+the window. Passwords stay masked unless Show is explicitly selected.

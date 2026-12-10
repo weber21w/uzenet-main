@@ -308,8 +308,8 @@ $(UZCA):
 	@echo "ERROR: missing $@; supply trusted roots with UZCA=/path/to/UZCA.BIN"
 	@exit 1
 
-$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --packrom "$(PACKROM)" --output . --update-output
+$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --packrom "$(PACKROM)" --output . --update-output
 
 .PHONY: firmware-dependency
 firmware-dependency:
@@ -320,11 +320,11 @@ else
 endif
 
 .PHONY: sd-release
-sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze
+sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze
 	@test -f "$(BOOTJACKER)" || { echo "ERROR: build tools/bootjacker or set BOOTJACKER to BJTOV5.UZE"; exit 1; }
 	@test -n "$(UZCA)" || { echo "ERROR: set UZCA=/etc/uzenet/enrollment/UZCA.BIN"; exit 1; }
 	@test -f "$(UZENET_DEP)" || { echo "ERROR: missing $(UZENET_DEP); run make firmware-dependency"; exit 1; }
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --packrom "$(PACKROM)" --output UNTool-SD
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --packrom "$(PACKROM)" --output UNTool-SD
 
 .PHONY: host-test
 host-test:
@@ -333,7 +333,7 @@ host-test:
 .PHONY: clean
 clean:
 	-rm -f $(PROJECT)-base.uze
-	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map
+	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map
 
 -include $(shell mkdir dep 2>/dev/null) $(wildcard dep/*)
 
@@ -445,3 +445,16 @@ installer.o: ../installer.c ../esp_recovery.h ../untool_version.h
 maintenance.o: ../maintenance.c ../ui_layout.h ../untool_version.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 ui_settings.o installer.o maintenance.o: network_ota_build.flags
+
+enroll_main.o: ../UNTool.c ../esp_tools.h ../untool_version.h network_ota_build.flags
+	$(CC) $(INCLUDES) $(CFLAGS) -Wno-unused-function -DESP_ENROLL_STANDALONE -c $< -o $@
+ENROLL.elf: $(filter-out UNTool.o uzenet_enroll.o,$(OBJECTS)) enroll_main.o uzenet_enroll_tools.o diagnostics.o
+	$(CC) $(LDFLAGS) $^ -o $@
+	$(PYTHON) ../tools/verify_flash.py $@
+	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+ENROLL.hex: ENROLL.elf
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+ENROLL.uze: ENROLL.hex ../console.properties ../icon.raw
+	$(PYTHON) ../tools/verify_video_timing.py ENROLL.elf
+	$(PYTHON) ../tools/verify_spiram_timing.py ENROLL.elf
+	$(PACKROM) $< $@ ../console.properties

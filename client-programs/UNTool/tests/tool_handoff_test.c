@@ -10,7 +10,7 @@ static u8 ram[65536];
 static u8 loader,boots;
 static char screen[128];
 u8 EspToolLoaderAvailable(void){return loader;}
-u8 EspSdBootAt(u32 offset,u8 action){assert((offset==ESP_TOOL_OFFSET && action==ESP_TOOL_ACCOUNT)||(offset==ESP_TERMINAL_OFFSET && action==ESP_TOOL_CONSOLE)||(offset==ESP_WIFI_OFFSET&&action==ESP_TOOL_WIFI)||(offset==ESP_DIAG_OFFSET&&(action==ESP_TOOL_DIAG||action==ESP_TOOL_LAN||(action>=ESP_TOOL_INSTALL&&action<=ESP_TOOL_SUMMARY))));boots++;return 0;}
+u8 EspSdBootAt(u32 offset,u8 action){assert((offset==ESP_ENROLL_OFFSET && (action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE))||(offset==ESP_TERMINAL_OFFSET && action==ESP_TOOL_CONSOLE)||(offset==ESP_WIFI_OFFSET&&action==ESP_TOOL_WIFI)||(offset==ESP_DIAG_OFFSET&&(action==ESP_TOOL_DIAG||action==ESP_TOOL_LAN||(action>=ESP_TOOL_INSTALL&&action<=ESP_TOOL_SUMMARY))));boots++;return 0;}
 void UiLogClear_P(PGM_P text){strcpy(screen,text);}
 void UiLogAdd_P(PGM_P text){strcat(screen," ");strcat(screen,text);}
 void UiLogWait(void){}

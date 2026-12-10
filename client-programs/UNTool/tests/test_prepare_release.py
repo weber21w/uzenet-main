@@ -34,7 +34,7 @@ class ReleaseTest(unittest.TestCase):
         base.write_bytes(helper)
         packed = root/'UN_TOOL.UZE'
         pack_uze(base,dep,packed,b'public roots fixture'.ljust(32,b'\xff'),console=helper,terminal=helper,
-            wifi=helper,bootjacker=helper,diagnostics=helper)
+            wifi=helper,bootjacker=helper,diagnostics=helper,enrollment=helper)
         cls.rom = packed.read_bytes()
 
     @classmethod

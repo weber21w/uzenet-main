@@ -17,6 +17,8 @@ void UiCopy_P(char* dst,u8 size,PGM_P s);
 #define UI_SELECTION_TEXT 6
 void UiSelection(u8 row,u8 selected);
 void UiClear(void);
+/* ASCII frame, clipped to the calibrated viewport; caller clears once. */
+void UiFrame_P(PGM_P title,u8 bottom);
 void UiPairQr(u16 address);
 void UiLogWait(void);
 u8 UiInProgress(void);

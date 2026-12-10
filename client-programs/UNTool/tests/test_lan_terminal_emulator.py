@@ -68,6 +68,27 @@ try:
   except AssertionError:pass
  else:raise AssertionError('calibration cancel did not return')
  assert memory('FLASH',0,128)==original
+ for _ in range(5):press(32)
+ screen_contains('> Edit password');press(256);run(30)
+ screen_contains('WiFi password')
+ for _ in range(3):press(256)
+ screen_contains('***');screen_contains('3/64 chars');shot('framed-password')
+ for _ in range(4):press(1)
+ screen_contains('Draft:')
+ for _ in range(4):press(16)
+ screen_contains('> Account / register');press(256)
+ for _ in range(60):
+  run(60)
+  try:screen_contains('GUEST (LIMITED ACCESS)');break
+  except AssertionError:pass
+ else:raise AssertionError('embedded enrollment helper did not launch')
+ shot('enrollment-handoff');press(2)
+ for _ in range(60):
+  run(60)
+  try:screen_contains('Draft:');break
+  except AssertionError:pass
+ else:raise AssertionError('enrollment cancellation did not return')
+ assert memory('FLASH',0,128)==original
 
  (a.output/'RESULT.txt').write_text('PASS: native AVR menu, inset dual selection, LAN helper handoff, confirmation/cancel and resident flash preservation. Physical ESP transport remains unverified.\n')
  print('PASS: actual AVR LAN tool selection, bundled helper handoff/cancel/return and main flash preservation')

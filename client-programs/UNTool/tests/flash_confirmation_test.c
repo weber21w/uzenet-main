@@ -21,6 +21,7 @@ u8* UiProgressWorkspace(void){assert(active&&fast&&leases);return workspace;}
 void UiClear(void){assert(!active&&!fast);memset(screen,' ',sizeof(screen));for(unsigned i=0;i<24;i++)screen[i][86]=0;}
 void UiPrint(u8 x,u8 y,const char* s){assert(!active);while(*s&&x<86)screen[y][x++]=*s++;}
 void UiPrint_P(u8 x,u8 y,PGM_P s){UiPrint(x,y,s);}
+void UiFrame_P(PGM_P title,u8 bottom){(void)bottom;UiPrint_P(3,1,title);}
 void UiCopy_P(char* out,u8 n,PGM_P s){snprintf(out,n,"%s",s);}
 PGM_P EspLayoutName_P(EspFlashSize id){assert(id==ESP_FLASH_4M);return "4M";}
 u16 InputChooseAB(void){assert(!active&&!fast);assert(strstr(screen[5],"Detected 4M flash; image 2048 KiB"));assert(strstr(screen[7],"CRC verified"));assert(strstr(screen[9],"No flash erased yet"));assert(strstr(screen[11],"erases WiFi and credentials"));return answer;}

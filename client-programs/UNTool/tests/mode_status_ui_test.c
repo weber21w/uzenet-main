@@ -46,6 +46,13 @@ int main(void){
         for(u8 i=UI_ORIGIN_X+UI_TEXT_WIDTH;i<86;i++)assert(vram[8*86+i]==' ');
     }
 #endif
+    UiClear();UiFrame_P(PSTR(" A deliberately very long window title that must be clipped before the right border even on an overscanned screen "),21);
+    label("+",1,0);label("+",1,UI_TEXT_WIDTH-2);label("|",10,0);label("|",10,UI_TEXT_WIDTH-2);
+    label("+",21,UI_TEXT_WIDTH-2);
+    UiLogClear_P(PSTR("Framed log"));
+    for(unsigned row=0;row<40;row++)UiLogAdd_P(PSTR("Long log line must not overwrite the vertical frame even when longer than a calibrated viewport can display ................................"));
+    for(u8 row=4;row<20;row++){label("|",row,0);label("|",row,UI_TEXT_WIDTH-2);}
+    puts("PASS: framed dialog bounds and clipped title");
     puts("PASS: shared configurable inset preserves both edges and clips within a row");
     puts("PASS: SCART-safe dual markers preserve text and survive edge cropping");
     puts("PASS: mode footer, progress status, controls/counter spacing and scratch isolation");

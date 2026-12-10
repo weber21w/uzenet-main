@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#define ESP_CONSOLE_STANDALONE
+#define ESP_ENROLL_STANDALONE
 #define main unused_tool_main
 #include "../UNTool.c"
 #undef main

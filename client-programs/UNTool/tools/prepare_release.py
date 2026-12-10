@@ -50,7 +50,7 @@ def validate_rom(rom, build, version=None):
     dependency = validate_dep_bytes(rom[BASE:ACTIVE])
     if any(dependency[offset:offset+8] != marker for offset, marker in (
         (144,b'UZCAEMB1'),(176,b'UZTOOL01'),(240,b'UZTERM01'),
-        (272,b'UZWIFI01'),(304,b'UZBOOT01'),(336,b'UZDIAG01'))):
+        (272,b'UZWIFI01'),(304,b'UZBOOT01'),(336,b'UZDIAG01'),(368,b'UZENRL01'))):
         raise ValueError('Missing embedded trust roots or required helper')
     return dependency
 

@@ -170,7 +170,7 @@ cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. -ffunct
 rm -f tests/wifi_connect_test
 
 cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined \
-    -Itests/fake -I. tests/input_keyboard_test.c input_pad.c -o tests/input_keyboard_test
+    -DSCREEN_TILES_V=24 -Itests/fake -I. tests/input_keyboard_test.c input_pad.c -o tests/input_keyboard_test
 ./tests/input_keyboard_test
 rm -f tests/input_keyboard_test
 

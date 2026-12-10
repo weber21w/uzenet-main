@@ -7,7 +7,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 source = (root / "UNTool.c").read_text()
 start = source.index("static u16 startup_tick,stage_tick,last_tick;")
-end = source.index("\n#ifdef ESP_CONSOLE_STANDALONE", start)
+end = source.index("\n#ifdef ESP_ENROLL_STANDALONE\nint main", start)
 with tempfile.TemporaryDirectory(prefix="untool-startup-test-") as directory:
     work = Path(directory)
     (work / "startup_update.inc").write_text(source[start:end])

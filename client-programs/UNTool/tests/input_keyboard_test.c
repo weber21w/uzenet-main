@@ -6,20 +6,22 @@
 #include "../input_text.c"
 static u16 pads[2];
 static u8 frame, scenario;
+static unsigned clears;
 static char screen[24][86];
 u16 ReadJoypad(u8 port){ return pads[port]; }
-void UiClear(void){memset(screen,' ',sizeof(screen));}
+void UiClear(void){clears++;memset(screen,' ',sizeof(screen));}
 void UiPrint(u8 x,u8 y,const char *s){
     if(y<24 && x<86){u8 col=x;for(const char* p=s;*p && col<86;p++)screen[y][col++]=*p;}
-    if(y==5 && scenario==6){
+    if(y==5 && x==2 && scenario==6){
         assert(s[0]==((frame==2 || frame==3)?'s':'*'));
     }
-    if(y==5 && scenario==3){
+    if(y==5 && x==2 && scenario==3){
         assert(strlen(s)==32);
-        for(u8 i=0;i<32;i++) assert(s[i]=='*' || s[i]==' ');
+        for(u8 i=0;i<32;i++) assert(s[i]=='*' || s[i]==' ' || s[i]=='_');
     }
 }
 void UiPrint_P(u8 x,u8 y,PGM_P s){UiPrint(x,y,s);}
+void UiFrame_P(PGM_P title,u8 bottom){(void)bottom;UiPrint_P(3,1,title);}
 void WaitVsync(int count){
     (void)count; assert(++frame<40);
     pads[0]=pads[1]=0;
@@ -89,7 +91,7 @@ int main(void){
     pending[0]=27; assert(InputMenu()==BTN_B);
     InputKeyboardEnd(); assert(InputMenu()==0); assert(enabled);
     char text[65]="";
-    start(1); assert(InputText(text,sizeof(text),0)); assert(!strcmp(text,"a1"));
+    unsigned previous_clears=clears;start(1); assert(InputText(text,sizeof(text),0)); assert(!strcmp(text,"a1"));assert(clears==previous_clears+1);
     start(2); text[0]=0; assert(InputText(text,4,0)); assert(!strcmp(text,"xxx"));
     memset(text,'z',64);text[64]=0;
     start(3); assert(!InputText(text,sizeof(text),1)); assert(strlen(text)==64);
