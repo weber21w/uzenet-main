@@ -1411,28 +1411,19 @@ static void flush_tunnels(client_t *c){
 ---------------------------- */
 
 static int mm_queue_bytes_locked(client_t *c, int tunnel_id, const uint8_t *p, int len){
-	if(!c) return 0;
-	if(c->fd < 0) return 0;
+	/* Every tunnel queue holds [len][payload] records, which flush_tunnels()
+	 * turns into [0xF0|tid][len][payload] frames.  Matchmaking replies used to
+	 * be queued without the length byte, so the flusher read the opcode (0x81..)
+	 * as a length and the reply never reached the client.  Queue them exactly
+	 * like other tunnel replies; queue_tunnel_locked() is all-or-nothing. */
+	if(!c || c->fd < 0) return 0;
 	if(tunnel_id < 0 || tunnel_id >= MAX_SERVICE_TUNNELS) return 0;
-	if(len <= 0) return 0;
+	if(len <= 0 || len > ROOM_MAX_FRAME_PAYLOAD) return 0;
 
 	struct service_tunnel *t = &c->tunnels[tunnel_id];
-	const int qsz = (int)sizeof(t->queue);
-
-	int used = (t->head - t->tail + qsz) % qsz;
-	int free = (qsz - 1) - used;
-
-	/* all-or-nothing so we don't corrupt the tunnel stream */
-	if(free < len)
-		return 0;
-
-	int h = t->head;
-	for(int i=0; i<len; i++){
-		t->queue[h] = p[i];
-		h = (h + 1) % qsz;
-	}
-	t->head = h;
-	return 1;
+	const int before = t->head;
+	queue_tunnel_locked(c, tunnel_id, p, len);
+	return t->head != before;
 }
 
 static uint8_t mm_state_for_wire(const rsvp_t *r){

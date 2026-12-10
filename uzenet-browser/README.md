@@ -1,5 +1,39 @@
 # Browser gameplay
 
+## Web UzeSpy lobby (`/spy/`)
+
+`uzenet-site/spy/` is the web version of UzeSpy: the same lobby chat and room
+list as UzeSpy on a Uzebox, laid out for a browser. It uses `/browser/ws` with
+protocol `uzespy-v1`. The bridge logs in to Room as `UZESPY00` with a temporary
+certificate, exactly like hardware UzeSpy, and then speaks JSON to the page:
+
+- page → bridge: `{"op":"chat","chan":0-7,"text":...}` and `{"op":"rooms"}`;
+- bridge → page: `connected`, `chat` (with the sender's display name looked up
+  on the server), `rooms` (`source` `classic` for RSVP rooms, `relay` for
+  UART-v4/browser matches), `rooms_error` and `error`.
+
+The page never writes raw Room bytes, so it cannot reach other tunnels or Room
+commands. Chat is plain printable ASCII, 1–240 characters, 5 messages per 10
+seconds; room lists at most once per second. Chat goes through tunnel 0 and the
+`uzenet-uzespy` sidecar, so hardware UzeSpy, emulators and the page share one
+lobby. The room list combines matchmaking `LIST` (classic) and `UB_LIST`
+(relay); private matches stay hidden. Seeing relay matches needs
+`gameplay.use` in addition to `matchmaking.use`.
+
+Lobby tabs need a signed-in account with `room.use` and `chat.use`; guests are
+refused. Each account may have one lobby tab, tracked apart from gameplay, so a
+player can chat in `/spy/` while playing in `/try/`; up to 32 lobby tabs share
+the server. Permissions and the session are rechecked every 10 seconds. The
+bridge sends a Room link ping every 15 seconds because Room closes non-gameplay
+connections after 30 quiet seconds.
+
+`test_uzespy_gateway.py` covers the translator. `test_uzespy_lobby.py` runs real
+Identity, Room TLS and the chat sidecar: names, chat fan-out, input checks, rate
+limits, both room lists, one tab per account, the idle keepalive, revocation and
+cleanup. For page work, `python3 uzespy_fixture.py 18850` serves the site, API
+and bridge locally; open `http://localhost:18850/fixture-login` (a second test
+player chats and holds a match open).
+
 UNOS build 4 uses `unos-v1` on `/browser/ws`, with provisioned transparent UART
 bootstrap and private Room tunnel 9. It requires a signed-in account with
 `room.use` and `ssh.use`; guests are rejected. The adapter accepts UNOS's exact
