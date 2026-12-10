@@ -7,11 +7,11 @@ from pathlib import Path
 import tarfile
 import urllib.request
 
-ORIGIN = 'https://uzenet.us/downloads/untool-2026120905/'
+ORIGIN = 'https://uzenet.us/downloads/untool-2026121005/'
 INPUT_ORIGIN = 'https://uzenet.us/downloads/untool-build-inputs/53c399880e143b24000fef27a5fcf79fd4de8e7f59d908c222141db131ffdbe7/'
 SOURCE_SHA256 = '53c399880e143b24000fef27a5fcf79fd4de8e7f59d908c222141db131ffdbe7'
 CACHE_PATH = Path('build/release-inputs') / SOURCE_SHA256 / 'inputs.tar.gz'
-ROM_SHA256 = 'e86ce75033ba10c0eb9b9de3539554f218c349d05956d1080d4327557a594267'
+ROM_SHA256 = 'bb01d4439c4b5ac2e98b91059c8f68d0de1224e3692a1cbd6b8fb293d9857296'
 
 
 def digest(data):
