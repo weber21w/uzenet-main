@@ -37,9 +37,8 @@ python3 tools/fetch_release_inputs.py --check --rom
 ```
 
 The `--rom` option downloads the last published v1.2 ROM to
-`build/release/UN_TOOL.UZE`. The default build inputs track this source build,
-including both firmware profiles; the public ROM remains the older build until
-publication. Use the development guide to build the current source.
+`build/release/UN_TOOL.UZE`. The pinned build inputs include both matching
+firmware profiles. Use the development guide to rebuild the release from source.
 
 LAN terminal builds remain optional (`LAN_TERMINAL=0` by default).
 The shared display inset defaults to three extra columns (`UI_TEXT_SHIFT=3`,
