@@ -61,7 +61,7 @@ erase, the count of ROM-acknowledged data blocks, and partial/uncertain writes.
 An SD seek/read failure during transfer is reported separately from ROM replies.
 A completed transfer with failed runtime verification is not called success.
 
-The startup line **ESP ROM recovery supported; connection not verified** describes
+The startup line **ESP ROM recovery supported** describes
 a supported recovery method, not a completed probe. ROM connection and flash
 identity are checked by the installer/ROM Info. A stock AT response alone proves
 neither of those. Flash capacity is measured, not inferred from AT version.
