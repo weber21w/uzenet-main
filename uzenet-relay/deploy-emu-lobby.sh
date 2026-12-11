@@ -7,7 +7,7 @@
 #   uzenet-relay/deploy-emu-lobby.sh [options] COMMIT
 #
 #     --host USER@HOST     server to deploy to (default ubuntu@uzenet.us)
-#     --identity FILE      ssh key
+#     --identity FILE      ssh key (SSH="ssh.exe -i KEY" in the environment picks another ssh command)
 #     --site-dir DIR       the site's folder on the server (default /opt/uzenet/uzenet-site)
 #     --url URL            the site's address, to check it serves the new page (default https://uzenet.us)
 #     --check              only show what is live and what would change; change nothing
@@ -149,6 +149,7 @@ fi
 
 # ---- on your computer ------------------------------------------------------
 HOST=ubuntu@uzenet.us
+SSH="${SSH:-ssh}"
 SSH_OPTS=()
 PASS=()
 while [ $# -gt 0 ]; do
@@ -172,5 +173,5 @@ TAR="$(mktemp)"
 trap 'rm -f "$TAR"' EXIT
 git -C "$REPO" archive --format=tar --prefix=candidate/ "$SHA" uzenet-relay uzenet-site/emu_lobby > "$TAR"
 echo "==> $SHORT to $HOST:~/$REL"
-ssh "${SSH_OPTS[@]}" "$HOST" "mkdir -p ~/$REL && cd ~/$REL && tar -xf - && echo $SHA > COMMIT" < "$TAR"
-ssh "${SSH_OPTS[@]}" "$HOST" "cd ~/$REL && bash candidate/uzenet-relay/deploy-emu-lobby.sh --remote ${PASS[*]:-}"
+$SSH "${SSH_OPTS[@]}" "$HOST" "mkdir -p ~/$REL && cd ~/$REL && tar -xf - && echo $SHA > COMMIT" < "$TAR"
+$SSH "${SSH_OPTS[@]}" "$HOST" "cd ~/$REL && bash candidate/uzenet-relay/deploy-emu-lobby.sh --remote ${PASS[*]:-}"
