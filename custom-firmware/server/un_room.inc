@@ -315,10 +315,26 @@ done:
 static void ur_room_ticket(client_t *c,const uint8_t request[UR_REQUEST],uint8_t reply[UR_TICKET]){
     ur_room_issue_ticket(c,request,reply,NULL);
 }
+static unsigned ur_room_bot_records(uint8_t *reply);
 static unsigned ur_room_bot_list(client_t *c,uint8_t *reply){
     memset(reply,0,UR_BOT_LIST_HEADER);memcpy(reply,"UNBT",4);reply[4]=1;reply[5]=1;
     if(!ur_room_bot_allowed(c))return UR_BOT_LIST_HEADER;
-    reply[5]=0;pthread_mutex_lock(&ur_lock);ur_room_expire(ur_now_us());
+    return ur_room_bot_records(reply);
+}
+static uint32_t ur_room_bot_list_sig(const uint8_t *list,unsigned n){
+    uint32_t h=2166136261u;for(unsigned i=0;i<n;i++)h=(h^list[i])*16777619u;return h;
+}
+/* A bot discovery connection that stays open after UR_BOT_LIST is sent a fresh
+ * list whenever it changes, so bots join as soon as a match wants them instead
+ * of polling. Returns the bytes to send, or 0 when nothing changed. */
+static unsigned ur_room_bot_watch(client_t *c,uint8_t *reply){
+    memset(reply,0,UR_BOT_LIST_HEADER);memcpy(reply,"UNBT",4);reply[4]=1;
+    unsigned n=ur_room_bot_records(reply);uint32_t sig=ur_room_bot_list_sig(reply,n);
+    if(sig==c->un_bot_list_sig)return 0;
+    c->un_bot_list_sig=sig;return n;
+}
+static unsigned ur_room_bot_records(uint8_t *reply){
+    reply[5]=0;reply[6]=0;pthread_mutex_lock(&ur_lock);ur_room_expire(ur_now_us());
     for(unsigned i=0;i<UR_ROOMS && reply[6]<UR_BOT_LIST_MAX;i++){
         const UrRoom *r=&ur_rooms[i];
         if(!r->used || r->ended || !ur_room_is_doom(r) || !(r->active&1) || r->phase==1 || r->claimed==15)continue;

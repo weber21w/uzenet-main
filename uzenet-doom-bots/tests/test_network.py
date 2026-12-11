@@ -7,7 +7,11 @@ sys.path.insert(0,str(F/'tests'))
 from test_relay_e2e import cert,read_record,run
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--map',default='E1M1',choices=('E1M1','MAP01','MAP07','MAP32','GDM03','DW501'));args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--map',default='E1M1',choices=('E1M1','MAP01','MAP07','MAP32','GDM03','DW501'))
+    # --watch: start the bot service before any match exists. It keeps one
+    # discovery connection open and must be told by Room when the match opens;
+    # its own safety re-ask is a minute away, so a quick join proves the push.
+    ap.add_argument('--watch',action='store_true');args=ap.parse_args()
     with tempfile.TemporaryDirectory(prefix='doom-native-network-') as directory:
         d=Path(directory);servercert,serverkey=cert(d,'localhost');botcert,botkey=cert(d,'doom-bot')
         humans=[cert(d,'human-'+str(i)) for i in range(2)]
@@ -82,6 +86,12 @@ def main():
                 for _ in range(100):
                     try:s=connect(0);s.close();break
                     except OSError:time.sleep(.03)
+                def start_bots(*extra):
+                    return subprocess.Popen([str(R/'build/uzenet-doom-bots'),'--server','localhost','--port',str(port),
+                        '--cert',str(botcert),'--key',str(botkey),'--ca',str(servercert),
+                        '--bundle',str(G/'default/MEGADOOM.UZE'),'--modules',str(R/'build'),
+                        '--trace-dir',str(traces),*extra],stdout=botlog,stderr=botlog,start_new_session=True)
+                if args.watch:process=start_bots();time.sleep(2)  # idle discovery link, empty list
                 join(0);start=time.monotonic();last_print=start;full_at=None;after_takeover=0
                 while time.monotonic()-start<60:
                     now=int(time.monotonic()*1000)&0xffffffff
@@ -119,14 +129,12 @@ def main():
                                 if i==0:
                                     for seat in (1,2,3):bot_inputs.add(v[3+seat*3:6+seat*3])
                                 if len(clients)==2 and mask==15:after_takeover+=i==0
-                    if process is None and clients[0]['steps']>=10:
-                        process=subprocess.Popen([str(R/'build/uzenet-doom-bots'),'--server','localhost','--port',str(port),
-                            '--cert',str(botcert),'--key',str(botkey),'--ca',str(servercert),
-                            '--bundle',str(G/'default/MEGADOOM.UZE'),'--modules',str(R/'build'),
-                            '--trace-dir',str(traces),'--once'],stdout=botlog,stderr=botlog,start_new_session=True)
+                    if process is None and clients[0]['steps']>=10:process=start_bots('--once')
                     if process and process.poll() is not None:raise AssertionError(('bots exited',process.returncode,(d/'bots.log').read_text()))
                     if lib.probe_active_mask(0)==15 and clients[0]['stage']=='play':
-                        if full_at is None:full_at=time.monotonic();print('all three bots active',flush=True)
+                        if full_at is None:
+                            full_at=time.monotonic();print('all three bots active after %.1fs'%(full_at-start),flush=True)
+                            if args.watch:assert full_at-start<15,('bots were not told about the match',full_at-start)
                         if not takeover and time.monotonic()-full_at>4:
                             join(1);takeover=True;assert clients[1]['ticket'][23]==8;print('human replaces bot in seat 4',flush=True)
                     if time.monotonic()-last_print>5:
@@ -135,7 +143,12 @@ def main():
                     time.sleep(.001)
                 assert after_takeover>=100,('takeover did not finish',[(c['stage'],c['steps']) for c in clients],(d/'bots.log').read_text())
                 clients[0]['tls'].sendall(b'\x7a');assert read_record(clients[0]['tls'],b'UNCX',4)==b'UNCX'
-                process.wait(timeout=5);assert process.returncode==0,(d/'bots.log').read_text()
+                if args.watch:
+                    # The service keeps running after the match ends; stop it like systemd does.
+                    time.sleep(2);os.killpg(process.pid,15)
+                    log=(d/'bots.log').read_text()
+                    assert 'connection lost' not in log and 'connection failed' not in log,log
+                process.wait(timeout=10);assert process.returncode==0,(d/'bots.log').read_text()
                 matched=0
                 for path in traces.glob('*.bin'):
                     data=path.read_bytes();offset=0
