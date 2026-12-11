@@ -174,10 +174,16 @@ relays read only the prefix they know.
 
 - A `CREATE_REQ` whose `room_flags` include `PUBLIC_ROOM (0x10)` and
   `EMU_LOBBY (0x20)` makes a lobby match. Its `app_id` is the ROM CRC.
-- A `JOIN_REQ` to a room created with a version must give the same version.
-  Otherwise the relay answers `ERROR` with code `VERSION_MISMATCH (10)` and the
-  text `VERSION MISMATCH: HOST HAS <version>`. The room-full and app checks
-  still apply.
+- A `JOIN_REQ` to a room created with a version must give a compatible
+  version. Otherwise the relay answers `ERROR` with code `VERSION_MISMATCH (10)`
+  and the text `VERSION MISMATCH: HOST HAS <version>`. The room-full and app
+  checks still apply.
+- Compatible: a version may end in `+` and 8 hex digits, the emulator's
+  compatibility key (CUzeboxEX sends `<release>+<key>`, for example
+  `v2026.12.12.1+3F0A19C2`; the release part is shortened to fit). Builds with
+  the same key emulate identically. Two versions that both carry a key are
+  compatible when the keys are equal (any letter case), whatever the release
+  part. Otherwise they must be the same text, as before.
 - A `CREATE_REQ` may instead carry `uzrl_room_req_v4_t`: v3 followed by
   `note[32]`, a short printable-ASCII note from the host ("best of 3") that the
   lobby list shows with the match.
@@ -197,9 +203,13 @@ Request payload, `uzrl_lobby_list_req_t` (40 bytes):
 - `offset_be`: first match to return
 - `limit`: matches to return, at most 8 (`0` means 8)
 - `flags`: `INCLUDE_FULL (0x01)` also lists matches that a guest has joined
-- `emu_version[32]`: version to match, or empty for any
+- `emu_version[32]`: version to match (compatible versions, as for
+  `JOIN_REQ`), or empty for any
 
-Matches are ordered oldest first. The reply, `uzrl_lobby_list_resp_t`, carries
+Matches whose host the relay has not heard from for 7 seconds are left out
+(emulators send a heartbeat every 3 seconds), so a match whose host closed the
+emulator or lost its connection disappears before the 15 second timeout ends
+it. Matches are ordered oldest first. The reply, `uzrl_lobby_list_resp_t`, carries
 `total_be` (all matches that pass the filters), `offset_be`, `count` and then
 `count` entries of `uzrl_lobby_entry_t` (144 bytes each); only those entries are
 sent:
