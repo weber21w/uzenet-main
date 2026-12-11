@@ -65,6 +65,34 @@ whole relay at most 60 a minute. When a public lobby match opens, the relay
 announces it there ("Lee is hosting Megatris - best of 3 - room ABC123"), at
 most once a minute per host. `--no-chat` turns chat and announcements off.
 
+- **Looking for a match.** A player can post a request for a game ("Lee
+  wants to play Megatris"), at most once a minute. The page and CUzeboxEX
+  offer anyone with that game a button to host it, and tell the requester when
+  someone does.
+- **Names.** A name used in the lobby (in the chat or to host a match) in the
+  last hour belongs to that player's address; anyone else posting under it is
+  refused (`NAME_TAKEN`), whatever the letter case. `Player` is everyone's.
+- **Word filter.** `--chat-blocklist FILE` refuses messages and names that
+  contain any word in the file (one per line, any case, `#` for comments). The
+  relay re-reads the file when it changes. The installed service uses
+  `/etc/uzenet-relay/chat-blocklist.txt` (created empty).
+- **Moderation.** With `--admin-token-file FILE` (the installed service uses
+  `/etc/uzenet-relay/admin-token`, created with a random token, readable by
+  root only besides the service), `uzenet-relay-admin` hides messages and
+  blocks senders:
+
+  ```bash
+  sudo uzenet-relay-admin list              # newest messages with ids and senders
+  sudo uzenet-relay-admin hide 42           # stop showing message 42
+  sudo uzenet-relay-admin block 42 [60]     # refuse its sender for 60 minutes; hides all they said
+  sudo uzenet-relay-admin unblock           # lift every block
+  ```
+
+  Players who already have a hidden message on screen keep it until they
+  reload. Blocks are by address (for browsers, the browser's own address,
+  which the gateway reports), so a block can also catch others behind the
+  same address, and a determined sender can come back from another one.
+
 ## Install as a service
 
 ```bash
@@ -72,6 +100,23 @@ most once a minute per host. `--no-chat` turns chat and announcements off.
 ```
 
 That script rebuilds the binary, creates the `uzenet-relay` system user, creates `/etc/uzenet-relay` and `/var/lib/uzenet-relay`, installs `/usr/local/bin/uzenet-relay`, and installs and enables a systemd unit.
+
+### Updating a server
+
+```bash
+uzenet-relay/deploy-emu-lobby.sh --check COMMIT    # what is live, what would change
+uzenet-relay/deploy-emu-lobby.sh COMMIT            # deploy
+```
+
+run from your computer, deploys the relay, gateway, admin tool, units and the
+`/emu_lobby` page files from a commit of this repository to a server that
+already runs the lobby (`--host`, default `ubuntu@uzenet.us`; `--identity` for
+the ssh key). On the server it builds the commit, compares it with what is
+live, stops if a lobby match is being played or if the live files are not what
+its last deploy installed (`--force` to go on), backs up, installs, checks the
+relay answers, the admin tool works and the site serves the new page, and puts
+the backup back if anything fails. Each run keeps its files and backup in
+`~/releases/emu-lobby-<commit>-<time>/`.
 
 ## Compatibility note
 
@@ -116,8 +161,12 @@ its own UDP socket to the relay; each binary message is one datagram.
 
 Options: `--max-clients` (256), `--max-per-ip` (8), `--rate` (messages per
 second per connection, 400), `--trust-proxy` (take the client address from
-`X-Forwarded-For`, for use behind Caddy), `--allowed-origin ORIGIN`
-(repeatable), `--any-origin`, `--verbose`.
+the last `X-Forwarded-For` entry, the one Caddy adds, for use behind Caddy),
+`--allowed-origin ORIGIN` (repeatable), `--any-origin`, `--verbose`.
+
+Each connection's UDP socket first tells the relay which browser it carries
+(`GATEWAY_CLIENT`), so chat limits, names and blocks apply per browser. The
+relay takes that only from addresses given with `--gateway`.
 
 Only pages from the gateway's own site may connect: a browser's `Origin` must
 match the `Host` it sent the request to (Caddy passes it on), so other
@@ -138,8 +187,10 @@ python3 tests/test_lobby.py -v
 builds the relay and runs it with the gateway on loopback: lobby ordering,
 game and version filters, paging, notes, version-mismatch refusal, the
 per-address room limit, the gateway's site check, a browser guest joining
-over WebSocket and relaying data with a UDP host, and the legacy public-room
-list.
+over WebSocket and relaying data with a UDP host, the legacy public-room
+list, and the lobby chat: paging, match announcements, game requests, taken
+names, the word filter, moderation through `uzenet-relay-admin`, and browser
+addresses reported by the gateway.
 
 ```bash
 node tests/test_browser_match.js --chrome /path/to/chrome-headless-shell \
@@ -152,7 +203,15 @@ build and plays. It reports frames per second on both sides (netplay runs in
 lockstep, so the native side runs only as fast as the browser keeps up) and
 fails below `--min-fps` (55). It needs Node 22 or later and no npm packages.
 Build both emulators with the same `VER_NAME`. Playwright's
-`chrome-headless-shell` works, as does a normal Chrome or Chromium.
+`chrome-headless-shell` works, as does a normal Chrome or Chromium. It also
+checks the chat both ways, joining from the chat's match line, "Looking for a
+match" both ways, and the page's notice when someone joins its match.
+
+`--site https://uzenet.us` runs it against a deployed site instead: the native
+emulator hosts a private match (not listed or announced) that the browser
+joins from the invite link. It says nothing in the site's public chat unless
+`--chat` is added: then the page posts one message marked as an automated
+test, and the native emulator must read it.
 
 ## Browser play on the lobby page
 

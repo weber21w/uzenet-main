@@ -26,7 +26,7 @@ PUBLIC, EMU_LOBBY, IN_PROGRESS = 0x10, 0x20, 0x40
 ENTRY = struct.Struct("!8s16s48sI32sHBB32s")
 CHAT_REQ, LOBBY_CHAT = 0x17, 0x39
 CHAT_ENTRY = struct.Struct("!IHBx16s120s")
-CHAT_FLAG_MATCH = 0x01
+CHAT_FLAG_MATCH, CHAT_FLAG_WANTED = 0x01, 0x02
 
 
 def free_port(kind=socket.SOCK_DGRAM):
@@ -227,9 +227,9 @@ class LobbyTest(unittest.TestCase):
         for c in (host, old, watcher):
             c.close()
 
-    def chat(self, client, after=0, name="", text=""):
-        """Returns (latest_id, [(id, name, text)]) or ("error", code)."""
-        client.send(CHAT_REQ, struct.pack("!I16s120s", after, name.encode(), text.encode()))
+    def chat(self, client, after=0, name="", text="", wanted=False):
+        """Returns (latest_id, [(id, name, text[, "match"|"wanted"])]) or ("error", code)."""
+        client.send(CHAT_REQ, struct.pack("!I16s120sB3x", after, name.encode(), text.encode(), CHAT_FLAG_WANTED if wanted else 0))
         t, _, _, _, p = client.recv({LOBBY_CHAT})
         if t == ERROR:
             return "error", struct.unpack_from("!H", p)[0]
@@ -238,8 +238,85 @@ class LobbyTest(unittest.TestCase):
         out = []
         for i in range(count):
             mid, age, mflags, mname, mtext = CHAT_ENTRY.unpack_from(p, 8 + i * CHAT_ENTRY.size)
-            out.append((mid, cstr(mname), cstr(mtext)) + (("match",) if mflags & CHAT_FLAG_MATCH else ()))
+            out.append((mid, cstr(mname), cstr(mtext)) + (("match",) if mflags & CHAT_FLAG_MATCH else ())
+                       + (("wanted",) if mflags & CHAT_FLAG_WANTED else ()))
         return latest, out
+
+    def admin(self, port, token, op, mid=0, minutes=0):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(2)
+        s.sendto(packet(0x19, struct.pack("!64sB3xII", token.encode(), op, mid, minutes)), ("127.0.0.1", port))
+        t, _, _, _, p = parse(s.recv(2048))
+        s.close()
+        return ("error", struct.unpack_from("!H", p)[0]) if t == ERROR else p.decode()
+
+    def test_chat_moderation(self):
+        port = free_port()
+        words = os.path.join(self.tmp, "words.txt")
+        token_file = os.path.join(self.tmp, "token")
+        with open(words, "w") as f:
+            f.write("# comment\nbadword\n")
+        with open(token_file, "w") as f:
+            f.write("0123456789abcdefTOKEN\n")
+        relay = self.start_relay(port, "--chat-blocklist", words, "--admin-token-file", token_file)
+        a, b = UdpClient(port), UdpClient(port)
+        b.s.bind(("127.0.0.2", 0))
+        try:
+            time.sleep(0.3)
+            # Blocked words, any case, in the text or the name.
+            self.assertEqual(self.chat(a, name="Ann", text="you BadWord"), ("error", 14))
+            self.assertEqual(self.chat(a, name="xbadwordx", text="hi"), ("error", 14))
+            # The list is re-read when it changes.
+            time.sleep(1.1)
+            with open(words, "w") as f:
+                f.write("other\n")
+            self.assertEqual(self.chat(a, name="Ann", text="you badword")[0], 1)
+            # Names: Ann is a's now; b cannot use it (any case), Player is anyone's.
+            self.assertEqual(self.chat(b, name="ANN", text="I am Ann"), ("error", 15))
+            self.assertEqual(self.chat(b, text="hello")[0], 2)
+            # Game requests: one a minute.
+            self.assertEqual(self.chat(b, after=2, name="Bo", text="MEGATRIS", wanted=True),
+                             (3, [(3, "Bo", "wants to play MEGATRIS", "wanted")]))
+            self.assertEqual(self.chat(b, name="Bo", text="TETRIS", wanted=True), ("error", 12))
+            # Admin: a wrong token is refused; list shows senders.
+            self.assertEqual(self.admin(port, "wrong-token-xxxxxxxx", 1), ("error", 14))
+            listing = self.admin(port, "0123456789abcdefTOKEN", 1)
+            self.assertIn("1 127.0.0.1 Ann: you badword", listing)
+            self.assertIn("3 127.0.0.2 Bo: wants to play MEGATRIS", listing)
+            # Hide one message; block b, which hides all of b's and refuses more.
+            self.assertIn("hid 1", self.admin(port, "0123456789abcdefTOKEN", 2, 1))
+            self.assertIn("blocked 127.0.0.2 for 5 minutes", self.admin(port, "0123456789abcdefTOKEN", 3, 3, 5))
+            self.assertEqual(self.chat(a)[1], [])
+            self.assertEqual(self.chat(b, name="Bo", text="let me in"), ("error", 14))
+            # The same through the admin tool.
+            out = subprocess.check_output([sys.executable, os.path.join(RELAY_DIR, "uzenet-relay-admin.py"), "unblock",
+                                           "--relay", "127.0.0.1:%d" % port, "--token-file", token_file]).decode()
+            self.assertIn("unblocked", out)
+            self.assertEqual([m[0] for m in self.chat(a)[1]], [2, 3])
+        finally:
+            a.close()
+            b.close()
+            relay.terminate()
+            relay.wait()
+
+    def test_chat_gateway_clients(self):
+        # Through the gateway each browser counts as its own address: two
+        # WebSockets from one browser share a name; the relay never trusts a
+        # GATEWAY_CLIENT claim from anyone but a gateway.
+        a1 = WsClient(self.ws_port, host="lobby.example")
+        a2 = WsClient(self.ws_port, host="lobby.example")
+        direct = UdpClient(self.port)
+        try:
+            time.sleep(0.2)
+            latest = self.chat(a1, name="Webby", text="one")[0]
+            self.assertEqual(self.chat(a2, after=latest, name="Webby", text="two")[1][0][1:], ("Webby", "two"))
+            direct.s.bind(("127.0.0.3", 0))
+            direct.send(0x18, b"127.0.0.1".ljust(48, b"\0"))
+            self.assertEqual(self.chat(direct, name="Webby", text="me too"), ("error", 15))
+        finally:
+            a1.close()
+            a2.close()
+            direct.close()
 
     def test_chat_match_posts(self):
         port, off_port = free_port(), free_port()

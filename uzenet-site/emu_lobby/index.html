@@ -29,6 +29,8 @@ table.matches .note{font-size:.85em;opacity:.8;font-style:italic}
 #chatLog .matchPost.gone{background:none;opacity:.6}
 #chatLog .matchAction{margin-left:8px}
 #chatLog .matchAction .btn{padding:1px 8px;font-size:.85em}
+#chatLog .wantedPost{background:rgba(0,160,255,.10);border-radius:4px;padding:2px 4px}
+#chatLog .why{opacity:.75;font-size:.85em}
 </style></head>
 <body>
 <header class="topbar"><a class="wordmark" href="/">Uze<span>Net</span></a>
@@ -63,6 +65,7 @@ personal details.</p>
 <label>Name <input id="chatName" maxlength="12" size="12" autocomplete="nickname"></label>
 <input id="chatText" maxlength="119" placeholder="Say something" aria-label="Message">
 <button class="btn" id="chatSend" type="submit">Send</button>
+<button class="btn" id="chatAsk" type="button" title="Post that you want to play the game loaded (or picked in the library) below; you are told when someone hosts it">Looking for a match</button>
 </form>
 <div id="chatStatus" class="small" role="status"></div>
 </section>
@@ -117,6 +120,6 @@ CUzeboxEX <b id="emuVersion"></b>, so it can play native players on that version
 </div>
 </section>
 </main>
-<script src="lobby.js?v=20261211-1"></script>
+<script src="lobby.js?v=20261212-1"></script>
 <script src="/presence.js?v=20261025-1"></script>
 </body></html>

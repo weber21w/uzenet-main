@@ -26,6 +26,10 @@
 // instead: its relay (UDP 43810), gateway, page, browser emulator and game
 // library. --build is then not used; build --native with the version the
 // site's emu_lobby/emulator.json names, and give a --rom from its library.
+// The native emulator then hosts a private match (not listed, not announced)
+// and the browser joins it from the invite link. Nothing is said in the site's
+// public chat unless --chat is also given: then the page posts one message,
+// marked as an automated test, and the native emulator must read it.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -57,10 +61,12 @@ function parseArgs() {
     else if (k === '--browser-hosts') a.browserHosts = true;
     else if (k === '--keep') a.keep = true;
     else if (k === '--site') a.site = new URL(v()).origin;
+    else if (k === '--chat') a.chat = true;
     else throw new Error('unknown option ' + k);
   }
   for (const k of ['chrome', 'native', 'rom'].concat(a.site ? [] : ['build']))
     if (!a[k]) throw new Error('--' + k + ' is required');
+  if (a.chat && !a.site) throw new Error('--chat is for --site (the local test always checks the chat)');
   return a;
 }
 
@@ -241,14 +247,26 @@ async function main() {
     const cdp = await Cdp.launch(a.chrome, path.join(work, 'chrome-profile'), a.headed);
     const pressReady = () => cdp.eval(`(() => { const b = document.getElementById('readyMatch');
       if (!b.disabled && b.textContent === 'Ready') b.click(); return b.textContent === 'Not ready'; })()`);
-    // Lobby chat both ways: the page's chat box and NETPLAY_LOBBY CHAT. Not on
-    // a deployed site, where it would post in its public chat.
+    // Lobby chat both ways: the page's chat box and NETPLAY_LOBBY CHAT. On a
+    // deployed site only with --chat, and then only the page's one message.
     const chatCheck = async () => {
-      if (a.site) return;
+      if (a.site && !a.chat) return;
       // An empty chat says so (when the browser hosts, nothing was said yet).
       const empty = await waitFor('the chat to load', () => cdp.eval(`(() => {
         const l = document.getElementById('chatLog');
         return l.classList.contains('loaded') && (l.children.length ? 'has messages' : getComputedStyle(l, '::before').content); })()`), 15000);
+      if (a.site) {
+        const said = 'automated lobby test ' + new Date().toISOString().slice(0, 16) + ', please ignore';
+        await cdp.eval(`document.getElementById('chatName').value = 'LobbyTest';
+          document.getElementById('chatText').value = ${JSON.stringify(said)};
+          document.getElementById('chatForm').requestSubmit(); true`);
+        const got = await waitFor('the page\'s message in the native chat log', async () => {
+          const l = await api.cmd('NETPLAY_LOBBY CHATLOG');
+          return l.messages && l.messages.find(m => m.text === said); }, 20000, 1000);
+        assert.equal(got.name, 'LobbyTest');
+        console.log('chat on', origin + ': the native emulator read the page\'s message', JSON.stringify(said));
+        return;
+      }
       if (a.browserHosts) assert.match(empty, /No messages yet/);
       const n = 'native says hi ' + process.pid;
       assert.ok((await api.cmd('NETPLAY_LOBBY CHAT ' + n)).ok, 'native could not chat');
@@ -266,11 +284,13 @@ async function main() {
 
     if (!a.browserHosts) {
       await api.cmd('NETPLAY_LOBBY NOTE browser test');
-      assert.ok((await api.cmd('NETPLAY_LOBBY HOST')).ok, 'native host could not open a match');
+      assert.ok((await api.cmd('NETPLAY_LOBBY HOST' + (a.site ? ' PRIVATE' : ''))).ok, 'native host could not open a match');
       const code = (await waitFor('the room code', async () => { const s = await api.cmd('NETPLAY_STATUS');
         return s.relay_ready && s.room_code ? s : null; })).room_code;
       const invite = await api.cmd('NETPLAY_LOBBY INVITE');
-      const hostTitle = (await api.cmd('NETPLAY_LOBBY LIST')).matches.find(m => m.code === code).title;
+      const listed = (await api.cmd('NETPLAY_LOBBY LIST')).matches.find(m => m.code === code);
+      assert.ok(a.site ? !listed : listed, a.site ? 'the private match is listed' : 'the match is not listed');
+      const hostTitle = listed ? listed.title : '';
       console.log('native host opened', code, 'on version', version, 'invite', invite.link);
       await startSite(hostTitle);
 
@@ -278,18 +298,32 @@ async function main() {
       // loaded: joining takes it from the game library.
       await cdp.send('Page.navigate', { url: a.site ? invite.link :
         origin + '/emu_lobby/' + invite.link.slice(invite.link.indexOf('?')) + wsArg });
-      const row = await waitFor('the match in the lobby list', () => cdp.eval(`(() => {
-        const tr = [...document.querySelectorAll('#matchRows tr')].find(r => r.textContent.includes(${JSON.stringify(code)}));
-        const b = tr && [...tr.querySelectorAll('button')].find(x => x.textContent === 'Join in browser');
-        return b && !document.getElementById('loadLibrary').disabled ? tr.className + ' | ' + tr.textContent : null; })()`), 60000);
-      assert.match(row, /invited/, 'the invited match is picked out');
-      assert.match(row, /browser test/, 'the host\'s note is listed');
-      assert.match(await cdp.eval(`document.getElementById('versionCounts').textContent`), /1 waiting/);
+      if (!a.site) {
+        const row = await waitFor('the match in the lobby list', () => cdp.eval(`(() => {
+          const tr = [...document.querySelectorAll('#matchRows tr')].find(r => r.textContent.includes(${JSON.stringify(code)}));
+          const b = tr && [...tr.querySelectorAll('button')].find(x => x.textContent === 'Join in browser');
+          return b && !document.getElementById('loadLibrary').disabled ? tr.className + ' | ' + tr.textContent : null; })()`), 60000);
+        assert.match(row, /invited/, 'the invited match is picked out');
+        assert.match(row, /browser test/, 'the host\'s note is listed');
+        assert.match(await cdp.eval(`document.getElementById('versionCounts').textContent`), /1 waiting/);
+      } else {
+        await waitFor('the page to load the game library', () => cdp.eval(`(() => { const b = document.getElementById('joinMatch');
+          return !!b && !b.disabled; })()`), 60000);
+      }
       assert.equal(await cdp.eval(`document.getElementById('joinCode').value`), code);
       await chatCheck();
+      if (!a.site) {
+        // The native player asks for its game: the page offers to host it.
+        assert.ok((await api.cmd('NETPLAY_LOBBY ASK')).ok, 'native could not ask for a game');
+        const asked = await waitFor('the request on the page', () => cdp.eval(`(() => {
+          const l = [...document.querySelectorAll('#chatLog .wantedPost')].pop();
+          return l && l.querySelector('button') ? l.textContent : null; })()`), 15000);
+        assert.match(asked, /wants to play .*Host it in browser/);
+        console.log('chat:', asked);
+      }
       // Join from the chat's announcement of the match (on a deployed site,
       // from the list: the chat there may have scrolled on).
-      const joinFrom = a.site ? '#matchRows' : '#chatLog .matchPost';
+      const joinFrom = a.site ? '' : '#chatLog .matchPost';
       if (!a.site) {
         const post = await waitFor('the match announced in the chat', () => cdp.eval(`(() => {
           const l = [...document.querySelectorAll('#chatLog .matchPost')].find(x => x.textContent.includes(${JSON.stringify(code)}));
@@ -298,7 +332,8 @@ async function main() {
         assert.match(post, /is hosting .* - browser test - room /);
       }
       await cdp.eval(`document.getElementById('playerName').value = 'Chrome';
-        [...document.querySelectorAll(${JSON.stringify(joinFrom + ' button')})].find(x => x.textContent === 'Join in browser').click(); true`);
+        ${a.site ? "document.getElementById('joinMatch')" :
+          "[...document.querySelectorAll(" + JSON.stringify(joinFrom + ' button') + ")].find(x => x.textContent === 'Join in browser')"}.click(); true`);
 
       // Both ready, the native host starts.
       await waitFor('the browser to connect', async () => (await api.cmd('NETPLAY_STATUS')).connected && pressReady(), 30000, 500);
@@ -319,6 +354,15 @@ async function main() {
         document.getElementById('loadLibrary').click(); return true; })()`), 'the ROM is not in the site\'s game library');
       await waitFor('the game to load', () => cdp.eval(`!document.getElementById('hostMatch').disabled`), 30000);
       await chatCheck();
+      if (!a.site) {
+        await cdp.eval(`document.getElementById('chatAsk').click(); true`);
+        const want = await waitFor('the page\'s request in the native chat log', async () => {
+          const l = await api.cmd('NETPLAY_LOBBY CHATLOG');
+          return l.messages && l.messages.find(m => m.wanted && m.name === 'Chrome'); }, 15000, 500);
+        assert.match(want.text, /^wants to play /);
+        assert.match(await waitFor('the page to confirm', () => cdp.eval(`document.getElementById('chatStatus').textContent`)), /Asked for/);
+        console.log('chat: native sees', JSON.stringify(want.name + ' ' + want.text));
+      }
       await cdp.eval(`document.getElementById('playerName').value = 'Chrome';
         document.getElementById('matchNote').value = 'browser host'; document.getElementById('hostMatch').click(); true`);
       const invite = await waitFor('the invite link', () => cdp.eval(`document.getElementById('inviteUrl').value`), 30000);
@@ -336,6 +380,9 @@ async function main() {
       }
       assert.ok((await api.cmd('NETPLAY_LOBBY JOIN ' + code)).ok, 'native guest could not join');
       await waitFor('the native guest to connect', async () => (await api.cmd('NETPLAY_STATUS')).connected && pressReady(), 30000, 500);
+      // The page tells the host (and chimes) when someone joins.
+      assert.match(await waitFor('the joined notice', () => cdp.eval(`document.getElementById('chatStatus').textContent`), 10000),
+        /joined your match/);
       await api.cmd('NETPLAY_LOBBY READY 1');
       await waitFor('the browser host to start', () => cdp.eval(`(() => { const b = document.getElementById('startMatch');
         if (b.disabled) return false; b.click(); return true; })()`), 15000, 500);

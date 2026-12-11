@@ -32,10 +32,13 @@
   var ERR_UNSUPPORTED = 2;
   var ERR_CHAT_LIMIT = 12;
   var ERR_CHAT_OFF = 13;
+  var ERR_CHAT_REFUSED = 14;
+  var ERR_NAME_TAKEN = 15;
   var CHAT_POLL_MS = 3000;
   var CHAT_POLL_HIDDEN_MS = 15000;
   var CHAT_MAX_LINES = 200;
   var CHAT_FLAG_MATCH = 0x01;
+  var CHAT_FLAG_WANTED = 0x02;
 
   var params = new URLSearchParams(location.search);
   var wsUrl = params.get('ws') ||
@@ -327,20 +330,24 @@
 
   // ---- lobby chat --------------------------------------------------------
   // One public channel per relay (LOBBY_CHAT_REQ / LOBBY_CHAT): each request
-  // fetches the messages after the last one shown and may post one.
+  // fetches the messages after the last one shown and may post one. The
+  // relay adds its own lines: "<host> is hosting ... - room CODE" (MATCH) and
+  // "<name> wants to play <title>" (WANTED, from Ask for a game).
 
-  var chat = { after: 0, pending: null, timer: null, off: false, lines: 0, queue: [], matchLines: [] };
+  var chat = { after: 0, pending: null, timer: null, off: false, lines: 0, queue: [], matchLines: [],
+    wantedLines: [], asked: {}, unread: 0, loadedOnce: false };
 
   function chatBusy() { return !!(chat.pending && Date.now() - chat.pending.started < 4000); }
 
-  function chatReq(after, name, text) {
-    var p = new Uint8Array(4 + NAME_LEN + CHAT_TEXT_LEN);
+  function chatReq(after, name, text, flags) {
+    var p = new Uint8Array(4 + NAME_LEN + CHAT_TEXT_LEN + 4);
     new DataView(p.buffer).setUint32(0, after >>> 0);
     function put(off, len, s) {
       for (var i = 0; i < s.length && i < len - 1; i++) p[off + i] = s.charCodeAt(i) & 0x7f;
     }
     put(4, NAME_LEN, name || '');
     put(4 + NAME_LEN, CHAT_TEXT_LEN, text || '');
+    p[4 + NAME_LEN + CHAT_TEXT_LEN] = flags || 0;
     return packet(CHAT_REQ, p);
   }
 
@@ -354,23 +361,27 @@
     chat.timer = setTimeout(chatPoll, document.hidden ? CHAT_POLL_HIDDEN_MS : CHAT_POLL_MS);
     if (chat.off || !ws || ws.readyState !== WebSocket.OPEN || chatBusy()) return;
     if (pending && Date.now() - pending.started < 4000) { clearTimeout(chat.timer); chat.timer = setTimeout(chatPoll, 250); return; }
-    var text = chat.queue.length ? chat.queue[0] : '';
-    chat.pending = { started: Date.now(), text: text };
-    ws.send(chatReq(chat.after, chatName(), text));
+    var post = chat.queue.length ? chat.queue[0] : null;
+    chat.pending = { started: Date.now(), post: post };
+    ws.send(chatReq(chat.after, chatName(), post ? post.text : '', post && post.wanted ? CHAT_FLAG_WANTED : 0));
   }
 
   function chatStatus(t) { $('chatStatus').textContent = t; }
 
   function onChat(p, pv) {
-    var sent = chat.pending && chat.pending.text;
+    var sent = chat.pending && chat.pending.post;
     chat.pending = null;
     if (p.length < 8) return;
-    if (sent) { chat.queue.shift(); chatStatus(''); }
+    if (sent) {
+      chat.queue.shift();
+      chatStatus(sent.wanted ? 'Asked for ' + sent.text + '. You will hear when someone hosts it.' : '');
+      if (sent.wanted) chat.asked[sent.text.toLowerCase()] = Date.now();
+    }
     var latest = pv.getUint32(0);
     var count = p[4];
     var log = $('chatLog');
     log.classList.add('loaded');   // an empty log now means no messages, not "still loading"
-    var atBottom =log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+    var atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
     var last = chat.after;
     if (latest < chat.after) last = 0;   // the relay restarted: its ids start over
     for (var i = 0; i < count && 8 + (i + 1) * CHAT_ENTRY <= p.length; i++) {
@@ -381,6 +392,7 @@
       addChatLine(pv.getUint16(o + 4), cstr(p, o + 8, NAME_LEN), cstr(p, o + 8 + NAME_LEN, CHAT_TEXT_LEN), p[o + 6]);
     }
     chat.after = count ? last : latest;
+    chat.loadedOnce = true;
     if (atBottom) log.scrollTop = log.scrollHeight;
     // A match was just announced: list it now rather than at the next refresh.
     if (chat.newMatch) { chat.newMatch = false; refresh(); }
@@ -393,41 +405,110 @@
     var line = document.createElement('div');
     var at = Date.now() - ageS * 1000;
     var match = (flags & CHAT_FLAG_MATCH) ? /room ([A-Z0-9]+)$/.exec(text) : null;
-    line.className = 'msg' + (match ? ' matchPost' : '');
+    var wanted = (flags & CHAT_FLAG_WANTED) ? /^wants to play (.+)$/.exec(text) : null;
+    var mine = (name || 'Player') === (chatName() || 'Player');
+    line.className = 'msg' + (match ? ' matchPost' : '') + (wanted ? ' wantedPost' : '');
     var time = document.createElement('span');
     time.className = 'time';
     time.textContent = new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     var who = document.createElement('span');
     who.className = 'who';
-    // The relay's own line for a new match reads "<host> is hosting ...".
-    who.textContent = (name || 'Player') + (match ? '' : ':');
+    // The relay's own lines read "<name> is hosting ..." / "<name> wants to play ...".
+    who.textContent = (name || 'Player') + (match || wanted ? '' : ':');
     line.appendChild(time);
     line.appendChild(who);
     line.appendChild(document.createTextNode(text));
+    var act = document.createElement('span');
+    act.className = 'matchAction';
+    line.appendChild(act);
     if (match) {
-      var act = document.createElement('span');
-      act.className = 'matchAction';
-      line.appendChild(act);
-      chat.matchLines.push({ code: match[1], at: at, el: line, act: act, state: '' });
+      var ml = { code: match[1], at: at, el: line, act: act, state: '',
+        title: text.replace(/^is hosting /, '').split(' - ')[0], fresh: chat.loadedOnce && ageS < 60 };
+      chat.matchLines.push(ml);
       chat.newMatch = true;
       updateChatMatches();
     }
+    if (wanted && !mine) {
+      chat.wantedLines.push({ title: wanted[1], el: line, act: act, state: '' });
+      updateWantedLines();
+    }
     log.appendChild(line);
+    // Lines that came in while this tab was in the background.
+    if (chat.loadedOnce && !mine && document.hidden) { chat.unread++; showUnread(); }
     if (++chat.lines > CHAT_MAX_LINES) {
       var gone = log.firstChild;
       chat.matchLines = chat.matchLines.filter(function (m) { return m.el !== gone; });
+      chat.wantedLines = chat.wantedLines.filter(function (m) { return m.el !== gone; });
       log.removeChild(gone);
       chat.lines--;
     }
   }
 
-  // Match lines offer to join while their match is waiting, and say so
-  // once a later list shows it has gone (started, or the host left).
+  // ---- alerts --------------------------------------------------------------
+
+  var baseTitle = document.title;
+  var audio = null;
+
+  function showUnread() {
+    document.title = (chat.unread ? '(' + chat.unread + ') ' : '') + baseTitle;
+  }
+
+  // A short two-note chime. Browsers only allow sound after the player has
+  // clicked or typed on the page, so the first alerts may be silent.
+  function chime() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      [660, 880].forEach(function (f, i) {
+        var o = audio.createOscillator();
+        var g = audio.createGain();
+        var t = audio.currentTime + i * 0.15;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        o.connect(g);
+        g.connect(audio.destination);
+        o.start(t);
+        o.stop(t + 0.15);
+      });
+    } catch (e) { /* no audio */ }
+  }
+
+  function alertPlayer(text) {
+    chatStatus(text);
+    chime();
+    if (document.hidden) { chat.unread++; showUnread(); }
+  }
+
+  document.addEventListener('pointerdown', function () { if (audio && audio.state === 'suspended') audio.resume(); });
+
+  // ---- match and request lines -------------------------------------------
+
+  // Why the browser player cannot join m, or '' when it can.
+  function joinProblem(m) {
+    if (!emu.ready) return '';
+    if (m.version !== emu.version) return 'needs CUzeboxEX ' + (m.version || 'of the same version');
+    if (emu.romLoaded && emu.crc === m.crc) return '';
+    if (libraryGameFor(m)) return '';
+    return 'game not in the library: load your copy of ' + (m.title || 'it') + ' first';
+  }
+
+  // Match lines offer to join while their match is waiting, say why not when
+  // the browser cannot, and say so once a later list shows it has gone
+  // (started, or the host left).
   function updateChatMatches() {
     chat.matchLines.forEach(function (ml) {
       var m = matches.filter(function (x) { return x.code === ml.code; })[0];
-      var state = m ? (m.playing ? 'playing' : (emu.ready && m.version === emu.version ? 'join' : 'open'))
+      var problem = m && !m.playing ? joinProblem(m) : '';
+      var state = m ? (m.playing ? 'playing' : (!emu.ready ? 'open' : (problem ? 'cannot:' + problem : 'join')))
         : (listedAt > ml.at + 1000 ? 'gone' : '');
+      // Someone hosted a game this player asked for.
+      var asked = chat.asked[(m && m.title || ml.title).toLowerCase()];
+      if (ml.fresh && asked && ml.at > asked && state && state !== 'gone' && state !== 'playing') {
+        ml.fresh = false;
+        alertPlayer((m && m.host || 'Someone') + ' is hosting ' + (m && m.title || ml.title) + ', which you asked for.');
+      }
       if (state === ml.state) return;
       ml.state = state;
       ml.act.textContent = '';
@@ -439,7 +520,13 @@
         b.textContent = 'Join in browser';
         b.onclick = function () { $('joinCode').value = m.code; joinMatch(m); };
         ml.act.appendChild(b);
-      } else if (state === 'open') {
+      } else if (state === 'open' || state.indexOf('cannot:') === 0) {
+        if (state !== 'open') {
+          var why = document.createElement('span');
+          why.className = 'why';
+          why.textContent = '(' + state.slice(7) + ') ';
+          ml.act.appendChild(why);
+        }
         ml.act.appendChild(copyButton('Copy code', ml.code, 'Copied'));
       } else if (state) {
         ml.act.textContent = state === 'playing' ? '(being played)' : '(closed)';
@@ -447,10 +534,43 @@
     });
   }
 
+  function libraryGameTitled(title) {
+    var want = (title || '').toLowerCase();
+    return library.filter(function (g) { return stem(g.file_name) === want || (g.title || '').toLowerCase() === want; })[0] || null;
+  }
+
+  // Someone asked for a game: offer to host it when the browser can.
+  function updateWantedLines() {
+    chat.wantedLines.forEach(function (wl) {
+      var loaded = emu.romLoaded && romTitle().toLowerCase() === wl.title.toLowerCase();
+      var state = !emu.ready || emu.role ? '' : (loaded ? 'host' : (libraryGameTitled(wl.title) ? 'load' : ''));
+      if (state === wl.state) return;
+      wl.state = state;
+      wl.act.textContent = '';
+      if (!state) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn small';
+      b.textContent = 'Host it in browser';
+      b.onclick = async function () {
+        if (!(emu.romLoaded && romTitle().toLowerCase() === wl.title.toLowerCase())) {
+          if (!await loadLibraryGame(libraryGameTitled(wl.title))) return;
+        }
+        hostMatch();
+      };
+      wl.act.appendChild(b);
+    });
+  }
+
   function onChatError(code) {
-    var sent = chat.pending && chat.pending.text;
+    var sent = chat.pending && chat.pending.post;
     chat.pending = null;
     if (code === ERR_CHAT_LIMIT) {
+      if (sent && sent.wanted) {
+        chat.queue.shift();
+        chatStatus('You can ask for a game once a minute.');
+        return;
+      }
       chatStatus('You are sending messages too fast. Yours is sent in a few seconds.');
       clearTimeout(chat.timer);
       chat.timer = setTimeout(chatPoll, 3000);
@@ -465,17 +585,41 @@
       return;
     }
     if (sent) chat.queue.shift();
-    chatStatus('The server refused that message (error ' + code + ').');
+    if (code === ERR_NAME_TAKEN) {
+      chatStatus('Someone else in the lobby is using the name ' + (chatName() || 'you chose') + '. Pick another name.');
+      $('chatName').focus();
+    } else if (code === ERR_CHAT_REFUSED) {
+      chatStatus('The server refused that message.');
+    } else {
+      chatStatus('The server refused that message (error ' + code + ').');
+    }
+  }
+
+  function queuePost(post) {
+    if (chat.off) return false;
+    if (chat.queue.length >= 3) { chatStatus('Wait for your last messages to go through.'); return false; }
+    chat.queue.push(post);
+    chatPoll();
+    return true;
   }
 
   $('chatForm').onsubmit = function (ev) {
     ev.preventDefault();
     var text = cleanText($('chatText').value, CHAT_TEXT_LEN - 1);
-    if (!text || chat.off) return;
-    if (chat.queue.length >= 3) { chatStatus('Wait for your last messages to go through.'); return; }
-    chat.queue.push(text);
-    $('chatText').value = '';
-    chatPoll();
+    if (text && queuePost({ text: text })) $('chatText').value = '';
+  };
+  // Ask for a game: the one loaded in the browser player, else the one
+  // picked in the game library.
+  $('chatAsk').onclick = function () {
+    var title = '';
+    if (emu.romLoaded) title = romTitle();
+    else if (library.length) {
+      var g = library.filter(function (x) { return String(x.id) === $('libraryGame').value; })[0];
+      title = g ? g.title : '';
+    }
+    title = cleanText(title, 47);
+    if (!title) { chatStatus('Pick a game in the library below (or load one) first, then ask for it.'); return; }
+    queuePost({ text: title, wanted: true });
   };
   $('chatName').onchange = function () {
     var name = cleanText($('chatName').value, 12);
@@ -484,7 +628,12 @@
     try { localStorage.setItem('emuLobbyName', name); } catch (e) { /* storage blocked */ }
   };
   try { $('chatName').value = localStorage.getItem('emuLobbyName') || ''; } catch (e) { /* storage blocked */ }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) chatPoll(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    chat.unread = 0;
+    showUnread();
+    chatPoll();
+  });
 
   $('refresh').onclick = function () { pending = null; refresh(); };
   $('showPlaying').onchange = render;
@@ -668,6 +817,15 @@
     $('readyMatch').disabled = !connected || started;
     $('readyMatch').textContent = st && st.local_ready ? 'Not ready' : 'Ready';
     $('startMatch').disabled = !(connected && !started && emu.role === 'host' && st.local_ready && st.peer_ready);
+    // Chat lines that depend on what is loaded or whether a match is open.
+    updateChatMatches();
+    updateWantedLines();
+    // Someone joined the match this page is hosting.
+    if (emu.role === 'host' && connected && !emu.alerted) {
+      emu.alerted = true;
+      alertPlayer((st.peer_name || 'A player') + ' joined your match.');
+    }
+    if (!connected) emu.alerted = false;
     if (!inMatch || !st) return;
     // The peer's lobby name is cleared once play starts; keep showing it.
     if (st.peer_name) emu.peerName = st.peer_name;

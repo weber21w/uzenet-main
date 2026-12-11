@@ -219,12 +219,18 @@ appear in the older `LIST_REQ` public-room list.
 The lobby chat: one public channel per relay, kept in memory (the last 64
 messages, for an hour at most). No session is needed.
 
-Request payload, `uzrl_lobby_chat_req_t` (140 bytes):
+Request payload, `uzrl_lobby_chat_req_t` (144 bytes; the first 140 alone are
+an ordinary message, as older clients send):
 
 - `after_id_be`: the last message id the client has, or `0`
 - `name[16]`: the sender's name (only used when posting; empty becomes `Player`)
 - `text[120]`: a message to post first, or empty to only fetch. Characters
   outside printable ASCII become spaces and outer spaces are removed.
+- `flags`: `WANTED (0x02)` makes the post a request for a game: `text` is the
+  game's title (47 characters at most) and the relay posts
+  `wants to play <title>` with `flags` `WANTED`. One a minute per sender;
+  more get `CHAT_LIMIT`.
+- 3 reserved bytes
 
 The reply, `uzrl_lobby_chat_resp_t`, carries `latest_id_be`, `count` and
 `count` entries of `uzrl_chat_entry_t` (144 bytes each: `id_be`, `age_s_be`,
@@ -235,9 +241,17 @@ the last one it got. Ids start at 1 and only grow while the relay runs.
 
 Posting too fast gets `ERROR` `CHAT_LIMIT (12)`: each sender may post 4
 messages at once and then one every 3 seconds, and the relay takes at most 60
-a minute from everyone. A sender is an IP address, or for a `--gateway`
-address an address and port (one per browser). A relay started with
+a minute from everyone. A sender is an IP address; for a `--gateway` address,
+the browser's address the gateway reported with `GATEWAY_CLIENT`, else the
+gateway's address and port (one per browser). A relay started with
 `--no-chat` answers `ERROR` `CHAT_OFF (13)`; older relays answer `UNSUPPORTED`.
+
+A post is refused with `ERROR` `CHAT_REFUSED (14)` when its text or name
+contains a word from the relay's `--chat-blocklist`, or its sender is blocked
+(see `CHAT_ADMIN_REQ`), and with `NAME_TAKEN (15)` when another sender used
+that name (any letter case) in the lobby in the last hour, in the chat or as a
+match host. `Player` is everyone's. Hidden messages and everything from a
+blocked sender are left out of replies.
 
 When a public emulator lobby match opens, the relay posts a line itself, with
 `flags` `MATCH (0x01)`: `name` is the host's name and `text` reads
@@ -245,7 +259,26 @@ When a public emulator lobby match opens, the relay posts a line itself, with
 always ending with the room code, which clients use to offer a join. The
 title and note are shortened if needed, never the code. One sender's matches
 are announced at most once a minute, the announcement counts against the
-sender's chat limits, and none is posted with `--no-chat`.
+sender's chat limits, and none is posted with `--no-chat`. Hosting a match
+also makes the host's name theirs, as posting does.
+
+### `GATEWAY_CLIENT (0x18)`
+
+Sent by a WebSocket gateway on each of its UDP sockets, before anything else:
+`uzrl_gateway_client_t`, `ip[48]`, the browser's address as text. The relay
+uses it as the sender for chat limits, names and blocks. It takes it only from
+`--gateway` addresses and ignores it from anyone else. No reply.
+
+### `CHAT_ADMIN_REQ (0x19)` -> `CHAT_ADMIN (0x3A)`
+
+Moderation, for `uzenet-relay-admin`. Payload `uzrl_chat_admin_req_t`:
+`token[64]` (the contents of the relay's `--admin-token-file`), `op`, 3
+reserved bytes, `id_be`, `minutes_be`. `op` is `LIST (1)` (the newest
+messages with ids, senders and names), `HIDE (2)` message `id`, `BLOCK (3)`
+the sender of message `id` for `minutes` (default 60; also hides everything
+they said), or `UNBLOCK (4)` everyone. The reply is a short text report. A
+wrong token, or a relay without `--admin-token-file`, gets `ERROR`
+`CHAT_REFUSED`.
 
 ### Browser clients
 

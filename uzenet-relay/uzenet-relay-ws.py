@@ -35,6 +35,7 @@ from urllib.parse import urlsplit
 WS_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 EMSCRIPTEN_PORT_MSG = b"\xff\xff\xff\xffport"
 MAX_MESSAGE = 1500
+GATEWAY_CLIENT = 0x18
 
 log = logging.getLogger("uzenet-relay-ws")
 
@@ -118,6 +119,11 @@ class Connection:
         loop = asyncio.get_running_loop()
         self.transport, _ = await loop.create_datagram_endpoint(
             lambda: RelayProtocol(self), remote_addr=(self.args.relay_host, self.args.relay_port))
+        # Tell the relay whose browser this UDP port carries, so lobby chat
+        # limits, names and blocks apply per player (GATEWAY_CLIENT).
+        ip = self.ip.encode("ascii", "replace")[:47]
+        self.transport.sendto(struct.pack("!IBBBBIIIHH", 0x555A524C, 1, GATEWAY_CLIENT, 0, 24, 0, 0, 0, 48, 0)
+                              + ip.ljust(48, b"\0"))
         log.info("open %s", self.ip)
         fragments = b""
         try:
@@ -199,9 +205,11 @@ def client_ip(writer, headers, trust_proxy):
     peer = writer.get_extra_info("peername")
     ip = peer[0] if peer else "?"
     if trust_proxy and ip in ("127.0.0.1", "::1"):
+        # The last entry is the one the local proxy added; earlier ones come
+        # from the client and could be anything.
         forwarded = headers.get("x-forwarded-for", "")
         if forwarded:
-            ip = forwarded.split(",")[0].strip()
+            ip = forwarded.split(",")[-1].strip() or ip
     return ip
 
 
