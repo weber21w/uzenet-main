@@ -4,7 +4,7 @@ This is a game gateway, not a general ESP networking proxy. No destination,
 socket-open command, other tunnel, or cross-game payload is accepted.
 """
 class FujinetCommands:
-    GAMES = {b'FUJITZEE': (1, 6), b'FNBATTLE': (2, 10), b'FNCHECK1': (8, 8), b'FNBACKGM': (9, 20)}
+    GAMES = {b'FNCHNCK1': (13, 130), b'FUJITZEE': (1, 6), b'FNBATTLE': (2, 10), b'FNCHECK1': (8, 8), b'FNBACKGM': (9, 20)}
 
     def __init__(self):
         self.pending = bytearray()

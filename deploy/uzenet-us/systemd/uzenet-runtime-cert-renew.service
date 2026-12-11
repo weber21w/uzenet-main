@@ -1,0 +1,6 @@
+[Unit]
+Description=Renew UzeNet Room TLS leaf under stable runtime root
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/uzenet-runtime-pki --base /etc/uzenet/runtime renew-server --if-within-days 60 --restart-service uzenet-room.service

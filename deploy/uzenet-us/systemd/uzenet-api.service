@@ -1,0 +1,26 @@
+[Unit]
+Description=UzeNet account API
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+WorkingDirectory=/opt/uzenet/uzenet-api
+EnvironmentFile=/etc/uzenet/api.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/gunicorn -c gunicorn.conf.py app:app
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/uzenet
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+SyslogIdentifier=uzenet-api
+
+[Install]
+WantedBy=multi-user.target

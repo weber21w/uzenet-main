@@ -1,0 +1,24 @@
+[Unit]
+Description=UzeNet Room Server
+Wants=network-online.target
+After=network-online.target uzenet-identity.service
+Requires=uzenet-identity.service
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+ExecStart=/usr/local/bin/uzenet-room-server
+UMask=0007
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/run/uzenet
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+SyslogIdentifier=uzenet-room
+
+[Install]
+WantedBy=multi-user.target

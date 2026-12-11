@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://qalobby.fujinet.online/server",
+  "public_url": "https://YOUR-CHINESE-CHECKERS-HOST",
+  "appkey": null,
+  "name": "Chinese Checkers",
+  "region": "us",
+  "clients": []
+}

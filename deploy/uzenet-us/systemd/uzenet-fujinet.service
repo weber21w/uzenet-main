@@ -1,0 +1,17 @@
+[Unit]
+Description=UzeNet FujiNet tunnel adapter
+After=uzenet-room.service uzenet-stud.service uzenet-farkle.service
+Wants=uzenet-room.service uzenet-stud.service uzenet-farkle.service
+[Service]
+User=uzenet
+Group=uzenet
+ExecStart=/usr/bin/python3 /opt/uzenet/fujinet/adapter.py --room-socket /run/uzenet/room.sock --stud-port 8090 --farkle-port 8091
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+MemoryMax=64M
+[Install]
+WantedBy=multi-user.target

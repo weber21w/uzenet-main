@@ -1,0 +1,1 @@
+{"bench_only":true,"cycles":6,"reset_ms":500,"quiet_startup_ms":20000,"saved_profile_writes":false,"queries":["AT+UNSSL?","AT+SYSRAM?","AT+UNDIAG?"],"video_audio":false}

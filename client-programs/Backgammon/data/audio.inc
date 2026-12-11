@@ -1,0 +1,15 @@
+/* Small synthesized effects; no PCM samples or background music. Commands
+   are frame deltas, command, argument, ending with PATCH_END. */
+enum { FX_MENU, FX_SELECT, FX_ROLL, FX_MOVE, FX_HIT, FX_INVALID, FX_TURN, FX_WIN };
+const char fxMenu[] PROGMEM={0,PC_WAVE,0,0,PC_ENV_SPEED,-45,2,PC_NOTE_CUT,0,0,PATCH_END};
+const char fxSelect[] PROGMEM={0,PC_WAVE,0,0,PC_ENV_SPEED,-24,0,PC_NOTE_DOWN,12,4,PC_NOTE_CUT,0,0,PATCH_END};
+const char fxRoll[] PROGMEM={0,PC_NOISE_PARAMS,3,0,PC_ENV_SPEED,-12,3,PC_NOISE_PARAMS,7,3,PC_ENV_VOL,180,3,PC_NOISE_PARAMS,1,4,PC_NOTE_CUT,0,0,PATCH_END};
+const char fxMove[] PROGMEM={0,PC_WAVE,0,0,PC_NOTE_DOWN,24,0,PC_ENV_SPEED,-32,5,PC_NOTE_CUT,0,0,PATCH_END};
+const char fxHit[] PROGMEM={0,PC_WAVE,0,0,PC_ENV_SPEED,-14,0,PC_NOTE_DOWN,12,3,PC_NOTE_DOWN,7,5,PC_NOTE_CUT,0,0,PATCH_END};
+const char fxInvalid[] PROGMEM={0,PC_WAVE,0,0,PC_NOTE_DOWN,24,0,PC_ENV_SPEED,-22,3,PC_NOTE_DOWN,5,5,PC_NOTE_CUT,0,0,PATCH_END};
+const char fxTurn[] PROGMEM={0,PC_WAVE,0,0,PC_NOTE_DOWN,12,0,PC_ENV_SPEED,-12,5,PC_NOTE_UP,7,0,PC_ENV_VOL,200,7,PC_NOTE_CUT,0,0,PATCH_END};
+const char fxWin[] PROGMEM={0,PC_WAVE,0,0,PC_NOTE_DOWN,12,0,PC_ENV_SPEED,-7,6,PC_NOTE_UP,4,0,PC_ENV_VOL,220,6,PC_NOTE_UP,3,0,PC_ENV_VOL,220,6,PC_NOTE_UP,5,0,PC_ENV_VOL,220,18,PC_NOTE_CUT,0,0,PATCH_END};
+const struct PatchStruct audioPatches[] PROGMEM={
+    {0,0,fxMenu,0,0},{0,0,fxSelect,0,0},{1,0,fxRoll,0,0},{0,0,fxMove,0,0},
+    {0,0,fxHit,0,0},{0,0,fxInvalid,0,0},{0,0,fxTurn,0,0},{0,0,fxWin,0,0}
+};

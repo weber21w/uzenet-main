@@ -1,0 +1,20 @@
+[Unit]
+Description=UzeNet FujiNet fujitzee
+After=network.target
+[Service]
+User=uzenet
+Group=uzenet
+Environment=PORT=8088
+Environment=GO_PROD=1
+ExecStart=/opt/uzenet/fujinet/fujitzee-local
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=256M
+[Install]
+WantedBy=multi-user.target

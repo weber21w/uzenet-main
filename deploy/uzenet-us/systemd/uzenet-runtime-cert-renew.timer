@@ -1,0 +1,12 @@
+[Unit]
+Description=Check UzeNet Room runtime TLS leaf lifetime
+
+[Timer]
+OnBootSec=20min
+OnUnitActiveSec=7d
+RandomizedDelaySec=6h
+Persistent=true
+Unit=uzenet-runtime-cert-renew.service
+
+[Install]
+WantedBy=timers.target

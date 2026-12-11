@@ -1,0 +1,294 @@
+#include "radio_boot_task.h"
+#include <string.h>
+extern void UzenetPlatformDiagnosticByte(uint8_t) __attribute__((weak));
+
+enum { DONE, TX, LINK, IDENTITY, GUARD_BEFORE, GUARD_AFTER, AT, PROMPT,
+       BAUD_SETTLE, NEW_AT, REJECT_PROMPT, RESUME_RETRY, RX_QUIET, SSL_DIAG };
+
+/* ESP-AT: >20ms idle before +++; >=1s before the next AT command.
+ * Three NTSC frames give50ms before escape. Preserve the65-frame post guard. */
+#define ESCAPE_PRE_GUARD_FRAMES 3u
+#define ESCAPE_POST_GUARD_FRAMES 65u
+#define RESUME_FRAMES 5400u /* Slow Wi-Fi/TLS reconnects get 90 seconds. */
+
+static void wait_state(radio_boot_task_t *t, uint8_t state, uint16_t now, uint16_t limit)
+{
+    t->state=state; t->since=now; t->limit=limit;
+    t->ok=7u;t->error=t->fail=0u;
+    t->rejected=t->rx_count=0u;
+    t->rx_tail_pos=t->rx_tail_count=0u;
+}
+static void finish(radio_boot_task_t *t, uint8_t result)
+{
+    t->failed_state=t->state;
+    if(t->state==REJECT_PROMPT){
+        t->rejected=1u;
+        t->rx_count=t->received;
+    }
+    t->result=result; t->state=DONE;
+}
+uint8_t RadioBootFailureStage(const radio_boot_task_t *t)
+{
+    switch(t->failed_state){
+    case AT:return RADIO_BOOT_STAGE_ESCAPE;
+    case BAUD_SETTLE:case REJECT_PROMPT:return RADIO_BOOT_STAGE_UART;
+    case NEW_AT:return RADIO_BOOT_STAGE_VERIFY;
+    case RX_QUIET:return RADIO_BOOT_STAGE_DRAIN;
+    case PROMPT:case RESUME_RETRY:return RADIO_BOOT_STAGE_SEND;
+    case LINK:return RADIO_BOOT_STAGE_LINK;
+    case IDENTITY:return RADIO_BOOT_STAGE_ID;
+    default:return RADIO_BOOT_STAGE_TX;
+    }
+}
+static void send_text(radio_boot_task_t *t, const char *text, uint8_t next,
+                       uint16_t now, uint16_t limit)
+{
+    t->length=(uint8_t)strlen(text);
+    memcpy(t->bytes,text,t->length);
+    t->position=0u; t->next=next;
+    wait_state(t,TX,now,limit);
+}
+static void start_link(radio_boot_task_t *t,uint16_t now,uint16_t limit)
+{
+    wait_state(t,LINK,now,limit);
+    t->ping=now-60u;
+}
+static void record_rx(radio_boot_task_t *t,uint8_t b)
+{
+    if(t->rx_count<255u)++t->rx_count;
+    t->rx_tail[t->rx_tail_pos]=b;t->rx_tail_pos=(t->rx_tail_pos+1u)&15u;
+    if(t->rx_tail_count<16u)++t->rx_tail_count;
+}
+/* AT terminal replies must occupy a whole line. An unsolicited diagnostic
+ * containing ERROR/FAIL is not itself the response to our AT command. */
+static uint8_t response_line(radio_boot_task_t *t,uint8_t b)
+{
+    if(b=='\r'){t->fail=1u;return 0u;}
+    if(b=='\n'){
+        uint8_t result=(t->ok&1u) && t->error==2u?1u:
+            (((t->ok&2u) && t->error==5u) || ((t->ok&4u) && t->error==4u))?2u:0u;
+        t->ok=7u;t->error=t->fail=0u;return result;
+    }
+    uint8_t p=t->error;
+    if(t->fail)t->ok=0u;
+    if(p>=2u || b!=(uint8_t)"OK"[p])t->ok&=(uint8_t)~1u;
+    if(p>=5u || b!=(uint8_t)"ERROR"[p])t->ok&=(uint8_t)~2u;
+    if(p>=4u || b!=(uint8_t)"FAIL"[p])t->ok&=(uint8_t)~4u;
+    if(t->error<255u)++t->error;
+    return 0u;
+}
+static void start_quiet(radio_boot_task_t *t,uint16_t now)
+{
+    wait_state(t,RX_QUIET,now,120u);t->ping=now;
+}
+void RadioBootBegin(radio_boot_task_t *t,uint8_t operation,uint16_t now,
+                    uint16_t frames,uint32_t baud,const uint8_t *rom)
+{
+    memset(t,0,sizeof(*t)); t->operation=operation; t->baud=baud; t->started=now;
+    t->result=UZENET_BOOT_OK;
+    if(operation==RADIO_BOOT_LINK){start_link(t,now,frames);return;}
+    if(operation==RADIO_BOOT_IDENTIFY){
+        t->bytes[0]=UZENET_CMD_ROM_IDENTIFY;
+        memcpy(t->bytes+1u,rom,8u);
+        t->bytes[9]=UZENET_CMD_SET_AUTO_FILTER;
+        t->bytes[10]=t->bytes[11]=0u;
+        t->bytes[12]=UZENET_CMD_CHECK_RSVP;t->bytes[13]=0u;
+        t->length=14u;t->next=IDENTITY;
+        wait_state(t,TX,now,frames);return;
+    }
+    wait_state(t,GUARD_BEFORE,now,ESCAPE_PRE_GUARD_FRAMES);
+}
+uint8_t RadioBootPoll(radio_boot_task_t *t,uint16_t now)
+{
+    uint8_t expired=(uint16_t)(now-t->since)>=t->limit;
+    if(t->state==DONE)return 1u;
+    if(t->state==RX_QUIET){
+        for(uint8_t n=0u;n<16u;++n){
+            int16_t b=UzenetPlatformUartGet();if(b<0)break;
+            record_rx(t,(uint8_t)b);t->ping=now;
+        }
+        if((uint16_t)(now-t->ping)>=6u){
+            /* Only bytes arriving after the clean AT line is sent can enter
+             * its freshly reset response parser. No blocking drain loops. */
+            send_text(t,"AT\r\n",NEW_AT,now,120u);
+        }else if(expired)finish(t,UZENET_BOOT_BAUD_FAILED);
+        return t->state==DONE;
+    }
+#if (defined(RADIO_SSL_FAULT_DIAGNOSTICS) && RADIO_SSL_FAULT_DIAGNOSTICS) || (defined(RADIO_STREAM_DIAGNOSTICS) && RADIO_STREAM_DIAGNOSTICS) || (defined(RADIO_FIRMWARE_DEBUG) && RADIO_FIRMWARE_DEBUG)
+    if(t->state==SSL_DIAG){
+        for(uint8_t n=0u;n<16u;++n){
+            int16_t b=UzenetPlatformUartGet();if(b<0)break;
+            record_rx(t,(uint8_t)b);
+            if(UzenetPlatformDiagnosticByte)UzenetPlatformDiagnosticByte((uint8_t)b);
+            if(response_line(t,(uint8_t)b)){expired=1u;break;}
+        }
+        if(expired){
+#if defined(RADIO_FIRMWARE_DEBUG) && RADIO_FIRMWARE_DEBUG && !(defined(RADIO_STREAM_DIAGNOSTICS) && RADIO_STREAM_DIAGNOSTICS)
+            if(t->operation==RADIO_BOOT_BAUD){send_text(t,"AT\r\n",AT,now,120u);return 0u;}
+#endif
+#if defined(RADIO_STREAM_DIAGNOSTICS) && RADIO_STREAM_DIAGNOSTICS
+            if(t->operation==RADIO_BOOT_BAUD){
+                /* Read-only stream-failure evidence, before the recovery
+                 * reset discards Wi-Fi/TLS diagnostics. Command mode was
+                 * established by a complete AT/OK reply. */
+                if(t->verify_retry==1u){
+                    t->verify_retry=2u;
+                    send_text(t,"AT+UNDIAG?\r\n",SSL_DIAG,now,600u);return 0u;
+                }
+                if(t->verify_retry==2u){
+                    t->verify_retry=3u;
+                    send_text(t,"AT+CWRECONNCFG?\r\n",SSL_DIAG,now,600u);return 0u;
+                }
+                if(t->verify_retry==3u){
+                    t->verify_retry=4u;
+                    send_text(t,"AT+CWAUTOCONN?\r\n",SSL_DIAG,now,600u);return 0u;
+                }
+                send_text(t,"AT\r\n",AT,now,120u);return 0u;
+            }
+#endif
+#if defined(RADIO_SSL_ENDPOINT_QUERY) && RADIO_SSL_ENDPOINT_QUERY
+            /* Test-only public configuration/status. Never reads a key,
+             * password, certificate payload, or private SDK storage. */
+            const char *query=NULL;
+            switch(t->verify_retry){
+            case 1u:query="AT+CIPSSLCCONF?\r\n";break;
+            case 2u:query="AT+CIPSSLCCN?\r\n";break;
+            case 3u:query="AT+CIPSSLCSNI?\r\n";break;
+            case 4u:query="AT+CIPSNTPCFG?\r\n";break;
+            case 5u:query="AT+CIPSNTPTIME?\r\n";break;
+            case 6u:query="AT+CIPRECONNINTV?\r\n";break;
+            case 7u:query="AT+SAVETRANSLINK?\r\n";break;
+            case 8u:query="AT+CIPSTATUS\r\n";break;
+#if defined(RADIO_SSL_ENDPOINT_PROBE) && RADIO_SSL_ENDPOINT_PROBE
+            /* Explicit temporary diagnostic connection. Does not change the
+             * saved profile, authentication mode, CA or client certificate. */
+            case 9u:query="AT+CIPSTART=\"SSL\",\"uzenet.us\",34567\r\n";break;
+            case 10u:query="AT+UNSSL?\r\n";break;
+#endif
+            }
+            if(query){++t->verify_retry;send_text(t,query,SSL_DIAG,now,1800u);return 0u;}
+#endif
+            wait_state(t,RESUME_RETRY,now,60u);
+        }
+        return 0u;
+    }
+#endif
+    if(t->state==RESUME_RETRY){
+        if((uint16_t)(now-t->started)>=RESUME_FRAMES){
+            finish(t,UZENET_BOOT_LINK_FAILED);return 1u;
+        }
+        if(expired){
+            UzenetPlatformUartFlushRx();
+            send_text(t,"AT+CIPSEND\r\n",PROMPT,now,120u);
+        }
+        return 0u;
+    }
+    if(t->state==TX){
+        if(UzenetPlatformUartTryPut(t->bytes[t->position])){
+            if(++t->position==t->length)wait_state(t,t->next,now,t->limit);
+        }else if(expired)finish(t,UZENET_BOOT_SEND_FAILED);
+        return t->state==DONE;
+    }
+    if(t->state==GUARD_BEFORE){
+        for(uint8_t n=0u;n<16u;++n)if(UzenetPlatformUartGet()<0)break;
+        if(expired)send_text(t,"+++",GUARD_AFTER,now,ESCAPE_POST_GUARD_FRAMES);
+        return 0u;
+    }
+    if(t->state==GUARD_AFTER){
+        for(uint8_t n=0u;n<16u;++n)if(UzenetPlatformUartGet()<0)break;
+        if(expired){UzenetPlatformUartFlushRx();send_text(t,"AT\r\n",AT,now,900u);}
+        return 0u;
+    }
+    if(t->state==LINK && (uint16_t)(now-t->ping)>=60u){
+        if(UzenetPlatformUartTryPut(UZENET_CMD_LINK_PING))t->ping=now;
+    }
+    for(uint8_t count=0u;count<16u;++count){
+        int16_t r=UzenetPlatformUartGet();if(r<0)break;
+        uint8_t b=(uint8_t)r;
+        record_rx(t,b);
+        if(t->state==LINK){
+            if(b==UZENET_EVT_LINK_PONG){finish(t,UZENET_BOOT_OK);return 1u;}
+        }else if(t->state==IDENTITY){
+            if(!t->received && b!=UZENET_EVT_RSVP_RESULT)continue;
+            t->bytes[t->received++]=b;
+            if(t->received==10u){finish(t,UZENET_BOOT_OK);return 1u;}
+        }else if(t->state==PROMPT || t->state==REJECT_PROMPT){
+            if(b=='>'){
+                if(t->state==REJECT_PROMPT)finish(t,UZENET_BOOT_BAUD_FAILED);
+                else start_link(t,now,t->operation==RADIO_BOOT_BAUD?300u:1800u);
+                return t->state==DONE;
+            }
+            if(response_line(t,b)==2u){
+                /* An explicit rejection leaves command mode intact. Saved
+                 * TLS may still be reconnecting, so retry once per second.
+                 * A missing prompt is ambiguous and must never cause another
+                 * AT command to be injected into a possible raw tunnel. */
+                if((t->operation==RADIO_BOOT_RESUME || t->operation==RADIO_BOOT_BAUD) &&
+                   (uint16_t)(now-t->started)<RESUME_FRAMES){
+#if defined(RADIO_SSL_FAULT_DIAGNOSTICS) && RADIO_SSL_FAULT_DIAGNOSTICS
+                    if(t->operation==RADIO_BOOT_RESUME && !t->verify_retry){
+                        ++t->verify_retry;
+                        /* Read-only custom-firmware TLS status, only after
+                         * an explicit rejection established command mode. */
+                        send_text(t,"AT+UNSSL?\r\n",SSL_DIAG,now,600u);return 0u;
+                    }
+#endif
+                    wait_state(t,RESUME_RETRY,now,60u);return 0u;
+                }
+                t->rejected=1u;finish(t,UZENET_BOOT_LINK_FAILED);return 1u;
+            }
+        }else if(t->state==BAUD_SETTLE){
+            if(response_line(t,b)==2u){
+                t->received=t->rx_count;
+                send_text(t,"AT+CIPSEND\r\n",REJECT_PROMPT,now,120u);return 0u;
+            }
+        }else{
+            uint8_t response=response_line(t,b);
+            uint8_t ok=response==1u,bad=response==2u;
+            if(ok){
+                if(t->state==AT && t->operation==RADIO_BOOT_BAUD){
+#if defined(RADIO_STREAM_DIAGNOSTICS) && RADIO_STREAM_DIAGNOSTICS
+                    if(!t->verify_retry){
+                        t->verify_retry=1u;
+                        send_text(t,"AT+UNSSL?\r\n",SSL_DIAG,now,600u);return 0u;
+                    }
+                    t->verify_retry=0u;
+#elif defined(RADIO_FIRMWARE_DEBUG) && RADIO_FIRMWARE_DEBUG
+                    if(!t->verify_retry){t->verify_retry=1u;send_text(t,"AT+UNDIAG?\r\n",SSL_DIAG,now,600u);return 0u;}
+                    t->verify_retry=0u;
+#endif
+                    /* snprintf pulls in a large AVR formatter; build the small
+                     * decimal command in the task's existing TX storage. */
+                    char digits[7];uint8_t n=0u;uint32_t baud=t->baud;
+                    do{digits[n++]='0'+baud%10u;baud/=10u;}while(baud);
+                    memcpy(t->bytes,"AT+UART_CUR=",12u);uint8_t p=12u;
+                    while(n)t->bytes[p++]=digits[--n];
+                    memcpy(t->bytes+p,",8,1,0,0\r\n",10u);t->length=p+10u;
+                    t->position=0u;t->next=BAUD_SETTLE;wait_state(t,TX,now,12u);
+                }else send_text(t,"AT+CIPSEND\r\n",PROMPT,now,120u);
+                return 0u;
+            }
+            if(bad){t->rejected=1u;expired=1u;break;}
+        }
+    }
+    if(t->state==BAUD_SETTLE && expired){
+        UzenetPlatformUartReopen(t->baud);UzenetPlatformUartFlushRx();
+        start_quiet(t,now);return 0u;
+    }
+    if(expired){
+        if(t->state==PROMPT){
+            /* A lost '>' cannot justify injecting another AT line into a
+             * possible raw SSL tunnel. Probe for actual peer data instead. */
+            start_link(t,now,t->operation==RADIO_BOOT_BAUD?300u:1800u);
+        }else if(t->state==NEW_AT && t->verify_retry<2u){
+            /* The speed has changed; stay at this speed. A transitional or
+             * partial AT line must not make us switch baud again immediately.
+             * Wait for 100 ms without RX, then try a fresh complete AT line. */
+            ++t->verify_retry;start_quiet(t,now);
+        }else if(t->state==AT && t->rejected && !t->retry++){
+            UzenetPlatformUartFlushRx();send_text(t,"AT\r\n",AT,now,900u);
+        }else finish(t,t->state==LINK?UZENET_BOOT_NO_LINK:
+                        t->state==IDENTITY?UZENET_BOOT_BAD_REPLY:UZENET_BOOT_BAUD_FAILED);
+    }
+    return t->state==DONE;
+}

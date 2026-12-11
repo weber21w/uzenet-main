@@ -1,0 +1,22 @@
+[Unit]
+Description=UzeNet authenticated browser UART relay
+After=network-online.target uzenet-room.service uzenet-api.service
+Wants=network-online.target
+[Service]
+User=uzenet
+Group=uzenet
+WorkingDirectory=/opt/uzenet/uzenet-browser
+EnvironmentFile=/etc/uzenet/api.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/uzenet/uzenet-browser/bridge.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/uzenet
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+[Install]
+WantedBy=multi-user.target

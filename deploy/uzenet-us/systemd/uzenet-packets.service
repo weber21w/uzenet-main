@@ -1,0 +1,21 @@
+[Unit]
+Description=UzeNet native browser gameplay forwarding
+After=uzenet-browser.service
+Requires=uzenet-browser.service
+PartOf=uzenet-browser.service
+[Service]
+User=uzenet
+Group=uzenet
+EnvironmentFile=/etc/uzenet/api.env
+Environment=UZENET_BROWSER_CONTROL=/run/uzenet-browser/control.sock
+ExecStart=/opt/uzenet/uzenet-browser/packet-frontend
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+[Install]
+WantedBy=multi-user.target

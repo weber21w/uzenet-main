@@ -1,0 +1,25 @@
+--- a/main.go
++++ b/main.go
+@@ -37,11 +37,11 @@
+ func main() {
+ 	log.Print("Starting server...")
+ 
+-	PRODUCTION_MODE = os.Getenv("GO_PROD") == "1"
++	PRODUCTION_MODE = false
+ 
+ 	if PRODUCTION_MODE {
+ 		gin.SetMode(gin.ReleaseMode)
+-		UpdateLobby = true
++		UpdateLobby = false
+ 	} else {
+ 		LobbyEndpoint = LOBBY_QA_ENDPOINT_UPSERT
+ 	}
+@@ -76,7 +76,7 @@
+ 	initializeGameServer()
+ 	initializeTables()
+ 
+-	router.Run(":" + port)
++	router.Run("127.0.0.1:" + port)
+ }
+ 
+ // Set aside the masked dice and roll whatever is left

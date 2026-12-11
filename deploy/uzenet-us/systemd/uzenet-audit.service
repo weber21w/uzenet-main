@@ -1,0 +1,22 @@
+[Unit]
+Description=UzeNet asynchronous audit collector
+After=local-fs.target
+
+[Service]
+User=uzenet-audit
+Group=uzenet-audit
+ExecStart=/usr/bin/python3 /opt/uzenet/uzenet-audit/collector.py
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=uzenet-audit
+RuntimeDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

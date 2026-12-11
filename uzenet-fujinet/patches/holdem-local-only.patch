@@ -1,0 +1,20 @@
+--- a/main.go
++++ b/main.go
+@@ -45,7 +45,7 @@
+ 	flag.Parse()
+ 
+ 	// Set environment flags
+-	UpdateLobby = os.Getenv("GO_PROD") == "1" && !disableLobby
++	UpdateLobby = false
+ 
+ 	if UpdateLobby {
+ 		log.Printf("This instance will update the lobby at " + LOBBY_ENDPOINT_UPSERT)
+@@ -67,7 +67,7 @@
+ 
+ 	log.Printf("WebSocket server starting on :" + port) // Client connects to 8080
+ 
+-	if err := router.Run(":" + port); err != nil {
++	if err := router.Run("127.0.0.1:" + port); err != nil {
+ 		log.Fatalf("Failed to run server: %v", err)
+ 	}
+ 

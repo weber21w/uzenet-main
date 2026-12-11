@@ -1,0 +1,27 @@
+[Unit]
+Description=UzeNet Radio Sidecar
+Wants=network-online.target
+After=network-online.target uzenet-room.service
+Requires=uzenet-room.service
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+WorkingDirectory=/var/lib/uzenet-radio
+ExecStart=/usr/local/bin/uzenet-radio-server
+UMask=0007
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/run/uzenet /var/lib/uzenet-radio
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+SyslogIdentifier=uzenet-radio
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

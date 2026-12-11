@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://qalobby.fujinet.online/server",
+  "public_url": "https://YOUR-GAME-HOST",
+  "appkey": null,
+  "name": "Backgammon",
+  "region": "us",
+  "clients": []
+}

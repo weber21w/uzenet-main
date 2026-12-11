@@ -1,0 +1,31 @@
+{
+  "upstream": "https://github.com/weber21w/cuzebox-ex",
+  "revision": "d62c1f2bdced837db42538daf1d9f46cf368f102",
+  "emscripten": "6.0.12",
+  "overlay": "uzenet-browser/browser_uart.inc",
+  "features": [
+    "uzenet-uart-v4",
+    "loading-speed-hints-v1",
+    "web-ui-v2",
+    "pointer-coordinates-v1",
+    "browser-controls-v1",
+    "network-reset-cleanup-v1",
+    "local-uzenet-firmware-v1",
+    "bootloader5-chainload-v1",
+    "provisioned-at-bootstrap-v1",
+    "avr-uart-divider-timing-v1",
+    "radio-transparent-tls-v1",
+    "radio-config-profile-v1",
+    "radio-connected-restart-v1",
+    "uart-continuous-rx-timing-v1",
+    "independent-input-stream-v1",
+    "uart-triggered-network-send-v1",
+    "unos-remote-desktop-v1"
+  ],
+  "bootloader_sha256": "224ab9dd6e53102175b26394b24defce25204ad966578f381538f5d685f5900d",
+  "sha256": {
+    "cuzebox.js": "c132c479fe09219fbb0ad388cf6f7e54250e50492814015443698c874779ee7d",
+    "cuzebox.wasm": "e627871bba6364628bc9bd65714f356b43ab843acab56152245b4cb808d11cf3",
+    "source.tar.gz": "fa7142eb6a1f97e29c8c3c3982b67965f3c06ccd56fd7a81163b4ffaba620415"
+  }
+}

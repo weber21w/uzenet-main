@@ -1,0 +1,32 @@
+[Unit]
+Description=UzeNet ESPSETUP Invitation Enrollment
+Wants=network-online.target
+After=network-online.target uzenet-identity.service
+Requires=uzenet-identity.service
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+WorkingDirectory=/opt/uzenet/uzenet-api
+EnvironmentFile=/etc/uzenet/api.env
+Environment=PYTHONUNBUFFERED=1
+Environment=UZENET_ENROLL_PORT=34568
+Environment=UZENET_ENROLL_BUNDLE_DIR=/var/lib/uzenet/enrollments
+Environment=UZENET_ENROLL_TLS_CERT=/etc/uzenet/enrollment/enroll-server.crt
+Environment=UZENET_ENROLL_TLS_KEY=/etc/uzenet/enrollment/enroll-server.key
+Environment=UZENET_DEVICE_CERT_VALID_DAYS=7305
+ExecStart=/usr/bin/python3 /opt/uzenet/uzenet-api/uzenet-enroll-server.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/uzenet
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+SyslogIdentifier=uzenet-enroll
+
+[Install]
+WantedBy=multi-user.target

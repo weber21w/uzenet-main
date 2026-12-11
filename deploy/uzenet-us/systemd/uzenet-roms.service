@@ -1,0 +1,28 @@
+[Unit]
+Description=UzeNet Official ROM Updater Sidecar
+After=uzenet-room.service uzenet-api.service
+Requires=uzenet-room.service
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+Environment=UZENET_DB_PATH=/var/lib/uzenet/accounts.db
+Environment=UZENET_ROM_DIR=/var/lib/uzenet/roms
+Environment=UZENET_ROMS_STATUS_PATH=/run/uzenet/roms-status.json
+ExecStart=/usr/local/bin/uzenet-roms-server
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/run/uzenet
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+SyslogIdentifier=uzenet-roms
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
