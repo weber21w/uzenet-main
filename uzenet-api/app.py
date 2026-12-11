@@ -100,6 +100,7 @@ class UzeNetApplication:
             "CERTIFICATE_GENERATOR", generate_esp_certificate
         )
         self.rom_dir = Path(get("UZENET_ROM_DIR", "/var/lib/uzenet/roms"))
+        self._rom_crc_cache: dict[str, str] = {}
         self.rom_updater_dir = Path(get("UZENET_ROM_UPDATER_DIR", "/var/lib/uzenet/rom-updater"))
         self.room_status_path = Path(get("UZENET_ROOM_STATUS_PATH", "/run/uzenet/room-status.json"))
         self.radio_status_path = Path(get("UZENET_RADIO_STATUS_PATH", "/run/uzenet/radio-status.json"))
@@ -502,12 +503,36 @@ class UzeNetApplication:
             return
         self._rom_path(stored_name).unlink(missing_ok=True)
 
-    @staticmethod
-    def _public_rom(rom: dict) -> dict:
+    def _rom_crc(self, rom: dict) -> str:
+        """The program CRC-32 in a .uze header (bytes 334-337), as 8 hex digits.
+
+        Emulators identify a game in netplay and in the emulator lobby by this
+        CRC, so listing it lets them find the exact build a match needs before
+        downloading. Empty when the file is not a .uze or its header has none.
+        Cached by SHA-256, which changes whenever the stored file does."""
+        sha = str(rom.get("sha256") or "")
+        cached = self._rom_crc_cache.get(sha)
+        if cached is not None:
+            return cached
+        crc = ""
+        try:
+            with self._rom_path(str(rom.get("stored_name") or "")).open("rb") as handle:
+                header = handle.read(512)
+            if len(header) == 512 and header[:6] == b"UZEBOX":
+                value = int.from_bytes(header[334:338], "little")
+                crc = f"{value:08X}" if value else ""
+        except OSError:
+            return ""
+        if sha:
+            self._rom_crc_cache[sha] = crc
+        return crc
+
+    def _public_rom(self, rom: dict) -> dict:
         result = {key: value for key, value in rom.items() if key != "stored_name"}
         result["download_url"] = f"/api/roms/{int(result['id'])}/download"
         result["lookup_url"] = f"/api/roms/by-id/{result['room_rom_id_hex']}"
         result["updater_compatible"] = Path(str(result["file_name"])).suffix.lower() == ".uze"
+        result["rom_crc"] = self._rom_crc(rom)
         return result
 
     @staticmethod
