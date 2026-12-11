@@ -1,0 +1,94 @@
+http://uzenet.us, http://www.uzenet.us {
+# Add inside each public site block. No headers, credentials or query strings.
+log {
+    output stdout
+    format filter {
+        wrap json
+        fields {
+            request>headers delete
+            resp_headers delete
+            request>uri regexp "\\?.*$" ""
+        }
+    }
+}
+
+	handle /.well-known/acme-challenge/* {
+		root * /var/www/letsencrypt
+		file_server
+	}
+	handle {
+		redir https://uzenet.us{uri} permanent
+	}
+}
+
+https://uzenet.us {
+# Add inside each public site block. No headers, credentials or query strings.
+log {
+    output stdout
+    format filter {
+        wrap json
+        fields {
+            request>headers delete
+            resp_headers delete
+            request>uri regexp "\\?.*$" ""
+        }
+    }
+}
+
+	tls /etc/uzenet/server.crt /etc/uzenet/server.key
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Cache-Control "no-cache, must-revalidate"
+	}
+	handle /browser/packets {
+		reverse_proxy 127.0.0.1:8766
+	}
+	handle /browser/ws {
+		reverse_proxy 127.0.0.1:8765
+	}
+	handle /backgammon {
+		redir /backgammon/ 308
+	}
+	handle_path /backgammon/* {
+		reverse_proxy 127.0.0.1:8093
+	}
+	handle /chinese-checkers {
+		redir /chinese-checkers/ 308
+	}
+	handle_path /chinese-checkers/* {
+		reverse_proxy 127.0.0.1:8097
+	}
+	handle /emu_lobby/ws {
+		reverse_proxy 127.0.0.1:43811
+	}
+	handle /api/* {
+		reverse_proxy 127.0.0.1:5000
+	}
+	handle {
+		root * /opt/uzenet/uzenet-site
+		file_server
+	}
+}
+
+https://www.uzenet.us {
+# Add inside each public site block. No headers, credentials or query strings.
+log {
+    output stdout
+    format filter {
+        wrap json
+        fields {
+            request>headers delete
+            resp_headers delete
+            request>uri regexp "\\?.*$" ""
+        }
+    }
+}
+
+    tls /etc/uzenet/server.crt /etc/uzenet/server.key
+    redir https://uzenet.us{uri} permanent
+}

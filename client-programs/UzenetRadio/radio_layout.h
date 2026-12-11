@@ -1,0 +1,31 @@
+#ifndef RADIO_LAYOUT_H
+#define RADIO_LAYOUT_H
+/* Keep both sample rates on one compact, fixed video layout. */
+#define RADIO_UI_WIDTH 32u
+#define RADIO_UI_HEIGHT 16u
+#define RADIO_STATUS_ROW 14u
+#define RADIO_FOOTER_FIRST_ROW 13u
+#define RADIO_FOOTER_LAST_ROW 13u
+#define RADIO_BUTTON_ROW 8u
+#define RADIO_PLAYER_STATION_ROW 3u
+#define RADIO_PLAYER_TRACK_ROW 4u
+#define RADIO_PLAYER_CONTROL_ROW 5u
+#define RADIO_PLAYER_ANALYZER_ROW 0u
+#define RADIO_ANALYZER_ROWS 3u
+#define RADIO_TRANSPORT_COUNT 10u
+#define RADIO_PRESET_LABEL_ROW 7u
+#define RADIO_LIST_FIRST_ROW 5u
+#define RADIO_LIST_VISIBLE_ROWS 6u
+#define RADIO_BROWSER_NAV_ROW 11u
+#define RADIO_BROWSER_ACTION_ROW 12u
+#define RADIO_SETTINGS_RESUME_ROW 10u
+#define RADIO_SETTINGS_DIAG_ROW 11u
+#define RADIO_SETTINGS_UPDATE_ROW 12u
+#define RADIO_HELP_ROW 12u
+#if RADIO_BUTTON_ROW+3u > RADIO_FOOTER_FIRST_ROW
+#error Radio presets overlap the footer
+#endif
+#if RADIO_LIST_FIRST_ROW+RADIO_LIST_VISIBLE_ROWS > RADIO_BROWSER_NAV_ROW
+#error Radio station rows overlap browser navigation
+#endif
+#endif

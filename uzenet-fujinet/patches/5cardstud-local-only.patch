@@ -1,0 +1,20 @@
+--- a/main.go
++++ b/main.go
+@@ -36,7 +36,7 @@
+ 	log.Print("Starting server...")
+ 
+ 	// Set environment flags
+-	UpdateLobby = os.Getenv("GO_PROD") == "1"
++	UpdateLobby = false
+ 
+ 	if UpdateLobby {
+ 		log.Printf("This instance will update the lobby at " + LOBBY_ENDPOINT_UPSERT)
+@@ -72,7 +72,7 @@
+ 	initializeGameServer()
+ 	initializeTables()
+ 
+-	router.Run(":" + port)
++	router.Run("127.0.0.1:" + port)
+ }
+ 
+ // Api Request steps

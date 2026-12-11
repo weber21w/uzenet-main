@@ -1,0 +1,59 @@
+{
+  "rom": "FN_CHNCK.UZE",
+  "room_rom_id": "FNCHNCK1",
+  "build": 3,
+  "sha256": "6ce4a6aaefcd1c3c4b1c507109821a5b289d56de6dcfdf642d774831b470780c",
+  "flash_bytes": 26210,
+  "static_sram_bytes": 3333,
+  "flash_tiles": 162,
+  "unit_tests": 16,
+  "c_python_path_comparisons": 4320,
+  "c_python_bot_decision_comparisons": 216,
+  "seeded_complete_hard_matches": [
+    2,
+    6
+  ],
+  "mixed_transport_test_turns": 100,
+  "bot_options": {
+    "seats": "per-color Human/Bot; all-bot local games allowed",
+    "difficulty": [
+      "Easy",
+      "Normal",
+      "Hard"
+    ],
+    "speed": [
+      "Fast",
+      "Normal",
+      "Slow"
+    ],
+    "online": "host-reserved bots and fill-empty/start; humans locked; shared server timer; human-only rematch readiness"
+  },
+  "avr_checks": [
+    "local seat toggles and inactive seats",
+    "Hard and speed selection",
+    "local human plus computer",
+    "six-player hotseat",
+    "draft undo and atomic three-hop turn",
+    "lost move reply recovery",
+    "host cannot replace itself with a bot",
+    "reserved P2 skipped by joining HTTP friend",
+    "mixed six-player table with AVR host, direct HTTP P3 and bots P2/P4/P5/P6",
+    "four scheduled bot turns return to human",
+    "leave",
+    "cursor tile alternates white/gold while selected",
+    "Back preserves draft and cursor",
+    "Quit exits local game and sends online LEAVE",
+    "online polling/bot turns continue through popup"
+  ],
+  "mouse": "Nintendo/Hyperkin SNES-port targeted conservative direct polling; physical hardware unverified",
+  "sound": "silent Radio mixer",
+  "deployment": "build 3 verified locally; publication pending",
+  "prior_build_backup": "default/build1-before-bot-options.zip",
+  "verified_utc": "2026-10-28T23:10:28.722555+00:00",
+  "public_catalog_id": 35,
+  "public_service_url": "https://uzenet.us/chinese-checkers/",
+  "public_verification_receipt": "default/deploy/release/public-verification.json",
+  "deployed_utc": "2026-10-28T19:33:52.464020+00:00",
+  "cursor": "5 Hz white blink; gold destinations",
+  "menu": "bordered BACK/QUIT; local pause; online polling continues"
+}

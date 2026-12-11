@@ -1,0 +1,268 @@
+Radio SSL recovery, 2026-11-23
+==============================
+
+Complete: run144 qualified the45-second reset hold and original-state restore.
+No active Radio instrument session. Read the shared live ownership state before
+starting any further device action.
+
+Normal deliverable: ../default/UN_RADIO.UZE
+SHA256: f38106afa01f018f8921294fbb8ed62aea2f0229ae19169643cb1699f2d0a7f3
+Program58190 bytes; padded single UZE62063 bytes, including the111-byte manifest
+through packrom dependency=. No separate runtime files are needed on SD.
+No reset-injection or diagnostic-only state is present in the normal ROM.
+
+Client behavior
+---------------
+Transient boot/link/login/baud errors automatically retry with5/10/15-second
+backoff and a500-ms open-drain ESP reset. UART returns to the saved default
+before every new probe. Only an explicit incompatible capability reply remains
+a terminal protocol error. No persistent ESP profile or certificate is changed.
+
+Initial raw-link probing gets90seconds. Escape AT, ROM identification and Hello
+responses get15seconds. Explicitly rejected CIPSEND retries get up to90seconds.
+A silent escape AT is never blindly repeated into a possibly reopened raw
+connection. A missing send prompt leads to a raw-link probe. Baud verification
+uses an RX quiet interval and fresh complete AT lines at the selected speed.
+
+AT and CIPSEND rejection parsing requires a whole-line ERROR or FAIL. Embedded
+text such as SSL ERROR, SEND FAIL, or NOTERROR is not treated as a terminal
+reply. Foreground waits remain cooperative for cursor, scrolling and audio.
+Unsigned silence remains0x80; PWM is not disabled.
+
+Server deployment
+-----------------
+Used the existing strict pinned-host SSH alias uzenet-maintenance. Access is
+documented in ../../../AWS_TEST_SERVER.md. SFA2's archived publishing script
+runs on this host; no new upload API or account credentials were needed.
+
+The live Room binary exactly matched its archived doom-enable-20261026 source
+build. Rebuilding that baseline reproduced the installed binary byte-for-byte.
+Only the TLS timeout change was applied to that source: five-second idle-socket
+limit, then a separate30-second budget once a TLS ClientHello arrives. Newer
+local Room features were not included. Certificate and account policy stayed
+unchanged. Original installed binary remains backed up on the server.
+
+Server-side tests pass: stale OpenSSL error queue, bounded stalled handshake,
+independent idle and TLS deadlines, and a concurrent healthy client. A6.1-second
+paused TLS peer fails under the old five-second budget and passes under thirty.
+The live deployed service also passed a certificate-verified TLSv1.3 handshake
+paused6.1seconds alongside a3.5-ms healthy client handshake. All eight checked
+dependent/core services were active after the restart jobs completed.
+Evidence: ../../../build/room-tls-deploy-20261123/deployed.json
+Source before/after, baseline hashes, build/test logs and rollback location are
+in that directory. This verifies the server behavior, not a sole cause for all
+of the ESP's intermittent TLS failures.
+
+Software validation
+-------------------
+All five final v8 reset cases pass in the emulator without user input: link,
+identification, Hello, baud change, and a45-second reset hold; audio follows.
+Final normal-ROM playback, both controller ports/combined directions, cursor,
+15.7/31.4kHz selection, pause/resume/stop/search and sync pass. The disconnected
+retry/scroll/cursor test checks4,701,872 PWM writes, all0x80.
+
+Host tests and linked controller/UART/stack/renderer checks pass, including all
+219 scanlines'6/5 pixel cadence, inline PCM update and interrupt safety. The
+wire analyzer's generated8N1 tests reject missing markers, missing RSVP,
+pre-reset identity and pairing an abandoned login with a later retry.
+
+Software evidence:
+../build/hardware-ssl-v8/emulator-suite.json
+../build/playback/20261123-073435/result.json
+../build/idle-audio/audio-writes.json
+Host log: /tmp/radio-ssl-line-checks.log
+
+Physical evidence and limits
+----------------------------
+Run135: three offline PCM profiles passed sampled70-ms scope sync windows at
+100MS/s. Initial restoration verify mismatch was investigated with independent
+full matching readbacks, followed by checked recovery. Both failure and recovery
+evidence are retained. PD7/PWM is unprobed: analog audio and physical audio-slot
+timing remain unqualified. Emulator PWM and real sync are separate evidence.
+
+Runs136/137: a real AT reply arrived about5.2seconds after the command, outside
+the old two2-second waits. Longer escape wait accepts that delayed reply.
+Read-only diagnostics show intermittent TLS failures after successful Wi-Fi,
+DNS and TCP. Unset clock/empty SNI were observed but not proved causal; no TLS
+verification or persistent settings were weakened or changed.
+
+Run139: saved TLS recovered after the link-phase reset, with fresh ordered ROM
+identity, RSVP, Hello and exact capabilities. An explicit endpoint probe was
+compiled into this test ROM but never sent: wire inspection proves no CIPSTART
+and no saved-profile writes. This is genuine saved-profile recovery.
+
+Runs140/141/142: retained inconclusive trials. Run140's old marker was truncated
+at the baud transition, leading to the cooperative padded marker fix. Run141
+never reached the requested fault. Run142 reached the baud-reset fault late
+at139.667seconds, leaving only40seconds of post-fault observation; it cannot
+qualify recovery. Failed results were not overwritten to manufacture passes.
+
+Run143: six-minute physical capture using the v7 test ROM. Reset injected during
+115200 baud verification at95.831seconds; fresh post-reset ROM identification at
+248.725seconds and capabilities complete at250.390seconds, about155seconds after
+the fault. Both UART wires have zero framing errors during that exchange. No
+explicit TLS connect or saved-profile write was sent. Sampled sync passed;
+original flash, EEPROM, all fuse/lock bytes and scope settings were restored
+and verified. This qualifies automatic baud-reset recovery, with variable and
+sometimes long startup latency. The v8 whole-line rejection change is covered
+by the final emulator/host tests and the v8 long-hold hardware ROM.
+
+Run144: six-minute capture using the final v8 long-hold test ROM. The UART
+marker at52.251seconds accompanies a programmed2700-frame (about45-second)
+open-drain reset hold. PD3 is not independently probed. Post-release identity
+at147.991seconds and exact capabilities at148.218seconds have zero framing
+errors. Recovery to115200 completed at150.953seconds, with a fresh link PONG,
+Link115200 and Startup. This is about51seconds after programmed reset release
+for SSL capabilities,54seconds for normal115200 startup. No explicit TLS
+connect or saved-profile write was sent. Sync passed in the sampled scope
+window. Original flash/EEPROM/fuses/lock and scope settings restored and verified.
+
+Run143 also returned to115200 and sent Startup at253.139seconds, about157seconds
+after its injected baud-reset marker. The ready-wire-audit.json next to each
+result records the independent post-capability UART evidence.
+
+Key evidence:
+../build/hardware-test/captures/run-139-ssl-link/saved-link-qualification.json
+../build/hardware-test/captures/run-143-ssl-baud/results.json
+../build/hardware-test/captures/run-144-ssl-delayed/results.json
+Machine-readable summary: ../build/ssl-recovery-results.json
+
+Follow-up identified the captured TLS failures as RSA CertificateVerify memory
+allocation errors(mbedTLS -0x4310). Fixed ESP build d685577e releases the verified
+server chain before signing:6/6 first-attempt cold boots, no retained failures,
+and normal Radio SSL/115200 startup passed in155. The fixed ESP remains in
+slot1, original7a9af5b9 retained in slot0; AVR/EEPROM/fuses and scope restored.
+See ../../../build/radio-tls-investigation-20261123/FINDINGS.txt and results.json.
+Wi-Fi/startup timing still varies; measured TLS-ready range6.3-20.0seconds.
+
+
+Global ESP8266 network policy qualification, 2026-11-23 (runs161..163)
+------------------------------------------------------------------
+Build652d82e3 now defaults all TCP sockets to NODELAY and keeps CPU/Wi-Fi awake.
+Automatic TCP source ports draw randomness when allocated; the server capture
+had shown stale tuple/sequence reuse after resets, with ACK-only responses to
+new SYNs. Local port collision checks remain enabled. No saved Wi-Fi, TLS,
+UART, credentials or partitions changed. Peer-chain memory fix remains active.
+
+Six reset trials:6/6 first attempt, no retained TCP/TLS failures, actual modem
+sleep0 and zero policy errors. Median IP-to-TLS-ready15.8s ->4.0s relative to
+same-bench run156; TCP38..43ms and post-TCP TLS3.339..3.357s. Association can
+still take1.0..5.5s (reason205 before IP on four boots). No blanket reliability
+or new UDP/BL6 throughput claim. Normal Radio163's real SSL and115200 startup
+passed, including settings/favorites and sampled scope SYNC. PD7 unprobed.
+
+Original AVR flash/EEPROM/signature/fuses/lock and scope settings restored.
+Retained ESP7a9af5b9 slot0; active652d82e3 slot1. SD remains removed. Bench idle,
+next unused run164. Use explicit ISP4us with the existing supervised runners;
+read the live ledger and ownership marker first. Intermittent AVRDUDE readback
+verification faults required checked recovery in160/162; do not erase markers
+or claim restoration based on an error message alone. Run162 had full raw reads
+matching originals twice after boot. All recovery evidence is retained.
+
+Measurements and exact tested standard package record:
+/home/datastream/dev/uzenet-master/build/radio-tls-latency-20261123/results.json
+/home/datastream/dev/uzenet-master/custom-firmware/build/dist/uzebox-pa7/HARDWARE-VALIDATION.json
+Normal ROM unchanged:UN_RADIO.UZE, one padded package with concatenated payload.
+
+
+2026-11-23 startup-phase investigation: READ THIS BEFORE OLDER ENTRIES
+===================================================================
+Bench instruments idle. No AVR ownership marker. Original AVR flash/EEPROM,
+signature, fuses/lock and scope settings restored/verified after normal181.
+SD removed, probes unchanged. Next unused run182. Awaiting user power cycle
+(leaving SD out/probes untouched) to isolate the failed normal Radio startup.
+Read live ledger before any operation; do not perform another ESP write blindly.
+
+Active ESP357de5c4 slot1, SHA256
+0f0570ebd7ef9f71885d5645e0d74d08d9662bbf5fee9e9d3428cd564f9c04b0.
+OTA179 passed, six-reset survey180:6/6 first-attempt TLS successes, no retained
+failures; actual Wi-Fi power saving0, CPU lock held, policy errors0. Original
+7a9af5b9 remains retained slot0. Host standard distribution remains qualified
+652d82e3, unchanged; no new production promotion was performed.
+
+Live Room server narrow fix deployed from exact previous live source. All64
+slots had inherited un_control_mode1 and suppressed ready beacons, retaining
+hours-old sockets after ESP resets; full pool reset new TCP before ServerHello.
+Clears flag on accept, adds kernel keepalive30/10/3 plus unacked timeout60s;
+healthy silent clients retain indefinite application lifetime. Old source fails
+actual TLS slot-reuse regression; candidate passes five reuses and65s idle test.
+Delayed TLS/concurrent TLS health tests pass; all dependent services active.
+Pool monitoring after deployment peaked at3 clients and returned to1.
+Rollback binary retained remotely; see room-slot-fix/deployed.json.
+
+Median TCP40ms, TLS3443.5ms, RSA signing2434.292ms, key exchange720.341ms.
+Wi-Fi address acquisition1040..14555ms remains variable with AUTH_EXPIRE,
+NO_AP_FOUND, ASSOC_FAIL, HANDSHAKE_TIMEOUT and CONNECTION_FAIL. DHCP address
+conflict check536..984ms retained. O2 exponentiation experiment was slower,
+rejected; active357 uses original Os math plus early awake policy and tracing.
+
+Radio13 candidate is default/UN_RADIO.UZE (single padded concatenated package),
+SHA2568e74d8c4cc2becdc0da67ea50116c8877b19d081aab060825102d2cf728cc970.
+Pre+++ guard50ms, post guard~1.08s preserved. Native and linked timing tests
+pass. Normal181 video sync passed but UART did NOT qualify: no decodable AVR TX
+while ESP ready beacons arrived. Possible pre-network RAM/startup state or
+capture issue, not proven. Do NOT claim Radio13 hardware SSL startup or a measured
+one-second hardware improvement. Original Radio12 restored on board. Old host
+ROM preserved in build/radio-startup-phases-20261123/rom-before/UN_RADIO.UZE.
+Disconnected emulator passes cursor/scroll/retry/SD-error recovery and4,701,872
+OCR2A writes exactly0x80. Physical PD7 audio remains unprobed.
+
+ISP readback failures at changing addresses occurred with both avrdude6.3/8.3
+and multiple clocks. User reconfirmed SD removed; probably no external PA4 RAM
+CS pull-up. Floating CS/RAM bus contention remains a hypothesis. Latest178..181
+restorations passed. Isolated8.3 wrapper strips only obsolete-u; no verification
+is disabled. Use explicit8us and wrapper in build/radio-startup-phases-20261123/
+avrdude8-bin. Never bypass verification or delete another ownership marker.
+
+Evidence/results:
+/home/datastream/dev/uzenet-master/build/radio-startup-phases-20261123/results.json
+/home/datastream/dev/uzenet-master/build/radio-startup-phases-20261123/safe-180-summary.json
+/home/datastream/dev/uzenet-master/client-programs/UzenetRadio/build/hardware-test/captures/run-181-normal/results.json
+
+Older history follows; where it conflicts, use this entry and the live ledger.
+-------------------------------------------------------------------------
+
+
+2026-11-23 FINAL AFTER POWER CYCLE: supersedes pending entries below
+=================================================================
+Bench idle. Original AVR flash, EEPROM, fuses, lock and scope settings restored
+and verified. No ownership marker or active instrument processes. SD remains
+removed; probes unchanged. Next run185. Original BOOTRST configuration enters
+bootloader, so "No SD" on the TV is expected while card is removed.
+
+User power cycle confirmed. Passive182 observed ESP ready beacons; original
+AVR boots bootloader, so that capture cannot diagnose Radio's RAM or TX path.
+Temporary marker183 reported RAM size8 (64K units; not exhaustive integrity
+qualification), entered networking and passed real SSL application startup,
+video sync and full restoration. Unmodified Radio13 repeated in184: PASS,
+SSL identify/RSVP/Hello/capabilities,115200 PING/PONG, Link/Buttons/Startup,
+settings/favorite-end replies and video sync. No framing errors in qualified
+exchange. Pre-escape47.6ms, post-escape1079.4ms. Capabilities-to-PONG1691.9ms,
+versus prior Radio12 reference2726.9ms, approximately1.035s saved.
+
+Earlier normal181 failed with no decodable TX. Cause remains unproven; do not
+claim that power cycle conclusively fixed RAM contention. Missing RAM CS
+pull-up remains an ISP-contention hypothesis. Keep failed evidence.
+
+Active and standard ESP357de5c4, exact tested SHA256
+0f0570ebd7ef9f71885d5645e0d74d08d9662bbf5fee9e9d3428cd564f9c04b0.
+Six resets180 all first-attempt success. Original Os math retained; O2 rejected.
+Early awake policy and bounded numeric startup tracing now standard2MiB build
+default. No credentials/NVS/CA partitions changed. Slot0 original7a9af5b9
+retained. Previous standard652d82e3 bundle archived in host-default-before.
+Qualification covers reset/TLS and stock-AT Radio startup/SYNC; no new physical
+PD7 audio or UDP/BL6 throughput qualification. Disconnected emulator confirmed
+responsive cursor, looping errors/retry/SD recovery and4,701,872 OCR2A writes0x80.
+
+Radio13:client-programs/UzenetRadio/default/UN_RADIO.UZE, SHA256
+8e74d8c4cc2becdc0da67ea50116c8877b19d081aab060825102d2cf728cc970.
+One padded UZE with concatenated manifest. No extra runtime SD file.
+Live Room stale-slot reset/keepalive fix remains deployed and tested. Median
+TCP40ms, TLS3443.5ms, signature2434.3ms; Wi-Fi association remains variable,
+address acquisition1.04..14.555s. DHCP conflict checks retained.
+
+Use isolated avrdude8-bin adapter and explicit8us for future supervised tests;
+intermittent historical verification faults remain unresolved. Never disable
+verification or delete ownership markers. Read live ledger before instruments.
+Full evidence:build/radio-startup-phases-20261123/results.json.
+-------------------------------------------------------------------------

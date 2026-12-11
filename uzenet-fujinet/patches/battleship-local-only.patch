@@ -1,0 +1,26 @@
+--- a/main.go
++++ b/main.go
+@@ -37,12 +37,12 @@
+ func main() {
+ 	log.Print("Starting server...")
+ 
+-	PRODUCTION_MODE = os.Getenv("GO_PROD") == "1"
++	PRODUCTION_MODE = false
+ 
+ 	// Set environment flags
+ 	if PRODUCTION_MODE {
+ 		gin.SetMode(gin.ReleaseMode)
+-		UpdateLobby = true
++		UpdateLobby = false
+ 	} else {
+ 		LobbyEndpoint = LOBBY_QA_ENDPOINT_UPSERT
+ 
+@@ -84,7 +84,7 @@
+ 
+ 	initializeTables()
+ 
+-	router.Run(":" + port)
++	router.Run("127.0.0.1:" + port)
+ }
+ 
+ // Api Request steps

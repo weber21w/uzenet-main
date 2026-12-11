@@ -1,0 +1,6 @@
+[Unit]
+Description=Renew UzeNet enrollment TLS leaf when approaching expiry
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/uzenet-enrollment renew-server --if-within-days 60

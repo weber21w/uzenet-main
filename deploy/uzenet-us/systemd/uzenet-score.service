@@ -1,0 +1,29 @@
+[Unit]
+Description=UzeNet score/high-score/Elo sidecar
+After=uzenet-room.service uzenet-api.service
+Requires=uzenet-room.service uzenet-api.service
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+WorkingDirectory=/opt/uzenet/uzenet-score
+Environment=PYTHONUNBUFFERED=1
+Environment=UZENET_DB_PATH=/var/lib/uzenet/accounts.db
+Environment=UZENET_ROOM_SOCKET=/run/uzenet/room.sock
+ExecStart=/usr/bin/python3 /opt/uzenet/uzenet-score/server.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/run/uzenet /var/lib/uzenet
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+SyslogIdentifier=uzenet-score
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

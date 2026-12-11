@@ -1,0 +1,19 @@
+[Unit]
+Description=Shared Backgammon game service for UzeNet and FujiNet
+After=network.target
+[Service]
+User=uzenet
+Group=uzenet
+WorkingDirectory=/opt/uzenet/backgammon
+ExecStart=/usr/bin/python3 /opt/uzenet/backgammon/backgammon_service.py --bind 127.0.0.1 --port 8093
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+[Install]
+WantedBy=multi-user.target

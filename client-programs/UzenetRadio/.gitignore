@@ -1,0 +1,11 @@
+# Local runtime state and generated build/test artifacts.
+build/
+__pycache__/
+default/dep/
+default/.radio-build-config*
+default/*.su
+default/*.lss
+default/*.eep
+default/esp.cfg
+default/config.cfg
+default/eeprom.bin

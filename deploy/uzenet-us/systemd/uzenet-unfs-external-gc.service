@@ -1,0 +1,13 @@
+[Unit]
+Description=Expire old UzeNet music cache files
+
+[Service]
+Type=oneshot
+User=uzenet
+Group=uzenet
+UMask=0027
+ExecStart=/usr/bin/python3 /usr/local/lib/uzenet-unfs/external_cache.py --config /etc/uzenet/unfs/external.json --gc
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

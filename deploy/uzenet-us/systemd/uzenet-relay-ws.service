@@ -1,0 +1,22 @@
+[Unit]
+Description=UzeNet relay WebSocket gateway for browser emulators (/emu_lobby/ws)
+After=network-online.target uzenet-relay.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=uzenet-relay
+Group=uzenet-relay
+EnvironmentFile=-/etc/uzenet-relay/uzenet-relay.conf
+# Only pages from the site itself may connect (see the script); add more
+# sites with UZENET_RELAY_WS_ORIGINS=https://a.example,https://b.example.
+ExecStart=/bin/sh -c 'exec /usr/bin/python3 /usr/local/bin/uzenet-relay-ws --bind 127.0.0.1 --port "$${UZENET_RELAY_WS_PORT:-43811}" --relay-host 127.0.0.1 --relay-port "$${UZENET_RELAY_PORT:-43810}" --trust-proxy'
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

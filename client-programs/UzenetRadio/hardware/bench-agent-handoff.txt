@@ -1,0 +1,675 @@
+2026-11-23 ESP TRIAL PREFLIGHT208 ACTIVE; RADIO19 RESTORED AFTER207
+Recover207 passed full wire audit: selected retained ESP7a9af5b9 slot0, exactly two selector sectors erased, partition table unchanged, retained app MD5 verified. Actual Radio19/d3/EEPROM/bootloader restored and independently verified by private current-state Session. Current ESP baseline7a9af5b9; working357de5c4 still in slot1 and archives. Prefight208 is read-only and uses candidate08acaf49 package with same retained rollback. Next install209 only after passing208. Keep common marker until AVR restoration verified; shared historical baseline untouched. No probe/settings/server changes. SD removed.
+
+2026-11-23 ESP LEGACY-DUPLEX TRIAL: RECOVER207 ACTIVE
+Radio19 permanent AVR baseline8c6e8546a46b363cd5d2c55060ea8b43aaa6b71f71aa63ba625e5fbc7f433d7d, hfuse d3, EEPROM28a3b7979142c9d1060f78617c0397c35c7bd441c625844fce5e24fe84f03cd5. Private checked current-state AVR session in build/radio-recovery-20261123/esp-duplex/current_avr_session.py preserves19/d3 and claims common marker before reads; shared historical d2 baseline NOT changed. Offline restore-command regression passed. Each OTA utility must restore actual Radio19 and leave marker until verified.
+Recover207 selects retained ESP7a9af5b9 slot0 by only the two selector sectors, after verifying baseline MD5. Existing357de5c4 slot1 and archive retained. Next preflight208, install209 candidate08acaf49, SDK configuration identical to357 and app-only128 bytes larger. Candidate releases RX/TX bridge locks only during high-baud transparent stock TX waits, retaining whole-call writer lock and fencing custom entry/drain. Native negative reproduces duplex starvation; fixed native and sanitizer suites pass. Not yet hardware qualified; do not claim root solved.
+Radio19 recovery capture206 completed: two complete outages resumed once per event, about14s each, one measured service probe0.489s after last audio. Later third outage extends beyond capture; subsequent live status confirmed playback resumed. Root return-path stall persists. Normal19 UZE d3c2116932f56a708b77b60d5b4e7a05cc1c7d7e797f2e86a4a4214046f1bd9e remains the production file. SD removed, probes unchanged, servers unchanged. Read common marker/ledger before device access. Evidence build/radio-recovery-20261123/esp-duplex.
+
+2026-11-23 RADIO19 VERIFIED; PASSIVE CAPTURE206 ACTIVE
+Normal Radio19 d3c2116932f56a708b77b60d5b4e7a05cc1c7d7e797f2e86a4a4214046f1bd9e permanently installed by ISP205, fullflash8c6e8546a46b363cd5d2c55060ea8b43aaa6b71f71aa63ba625e5fbc7f433d7d. All full readbacks passed; actual EEPROM28a3b7979142c9d1060f78617c0397c35c7bd441c625844fce5e24fe84f03cd5 and bootloader3be6c506f328ddd978c0dd933254ad51bc9316ebacc9e173ba4ad72eb974a535 preserved, hfuse d3 unchanged. No restore pending.
+Passive UART/status capture206 owns marker for3min. No ISP/GPIO/probe changes in capture. Next unused run207. Check live marker and ledger before devices. SD remains removed. ESP357de5c4, servers unchanged.
+
+2026-11-23 RADIO19 PERMANENT ISP205 IN PROGRESS
+Current owner marker is build/radio-recovery-20261123/install205; do not access devices until it releases. Candidate19 d3c2116932f56a708b77b60d5b4e7a05cc1c7d7e797f2e86a4a4214046f1bd9e passed native/link timing and full private emulator fault/delayed-resume/error/PCM tests. Actual pre-install Radio18 is independently backed up in install205/original and backup-check. Installer preserves EEPROM, bootloader and d3 fuse; verifies full readbacks; restores actual18 on failure. Next unused run206 reserved for passive final soak.
+
+2026-11-23 RADIO18 VERIFIED; RADIO19 FINAL CANDIDATE; BENCH IDLE
+Radio18 00cd86ed88d6d8fc392e46b6e361f5bf4b7e7be892d78a91d9dbc23213e39ab7 installed and independently verified in build/radio-recovery-20261123/install204. Current fullflash422966c1dd519d9d7e98afac3b4b32348c40ab3bbfcf981f24445e393ef02383, EEPROM28a3b7979142c9d1060f78617c0397c35c7bd441c625844fce5e24fe84f03cd5, actual bootloader preserved, hfuse d3 direct boot. No restore pending. Capture203 complete and marker released; next unused run205.
+Radio17 capture203 confirmed500ms probe timing but exposed duplicate resets after TLS came back and fresh ResumeLast being probed before delayed CONNECTING. Native actual-function regression reproduces17's queued reconnect. Radio18 fences active network recovery and starts20s source startup grace when play/resume/restart is sent. Private fault, delayed1.2s server reply, PCM/sync and existing error tests passed.
+Radio19 candidate narrows the fence to active network recovery state, so a failed reconnect returning buffered playback can retry even with its legacy bootstrap flag set. Native regression covers both transitions; final emulator test running. Production file currently candidate19 d3c2116932f56a708b77b60d5b4e7a05cc1c7d7e797f2e86a4a4214046f1bd9e; DO NOT assume it matches installed18. No ESP/server changes. SD removed, probes unchanged. Check marker/ledger before devices.
+
+2026-11-23 RADIO17 INSTALLED; CAPTURE203 COMPLETE; RADIO18 CANDIDATE
+Normal Radio17 b25e71460ef72d4a235d96d79384e73ca1acf829f779f92b0fa5ee88d47ebaff is permanently installed by ISP202. Full readbacks verified; actual EEPROM, bootloader and hfuse d3 preserved. No restore pending. Saved TLS and Zzap Radio playback confirmed by server status.
+Radio17 probes a silent stream after500ms with less than2s reserve, PONG deadline100..500ms bounded by remaining audio. New audio cancels probe; a responsive service gets a source-only restart. A silent link skips baud-restore AT and goes directly to500ms reset, saved TLS authentication and ResumeLast. Emulator actual fault tests passed, silent link reset began at63 frames with14115 PCM bytes left. SPI writer/audio/render timing unchanged from16, minimum21 cycles, known128KiB layout.
+Underlying ESP/SSL stall NOT fixed. Passive UART/status capture203 runs5min and makes no ISP/probe/GPIO changes. Check live marker/ledger before devices. Probes unchanged, SD removed, ESP357de5c4 slot1 with7a9af5b9 rollback slot0. No server/ESP firmware changes. Next unused run204. Evidence /home/datastream/dev/uzenet-master/build/radio-recovery-20261123/results.json. Capture203 finished and released its marker. Radio18 candidate fixes a duplicate reconnect queued by the watchdog in the action-to-network handoff, and starts source startup grace at command submission. Native regression fails17 and passes18; final delayed-response emulator test is running. No new ISP writes yet; next unused run204.
+
+2026-11-23 RADIO16 INSTALLED; BENCH IDLE; WHINE FIX CONFIRMED
+Radio16 e72d75f5402c360307c5e469e2f3f163ef11f7810b875b37a0688094c894e7e5 installed and independently verified in install196. User confirms: "The loud whine is gone". Single padded UN_RADIO.UZE, program58212 bytes.
+Root cause:17-cycle paired SPI writer produced sample/FF instead of sample/sample on hardware. Minimum21 cycles passes full128KiB, paired immediate, byte control and native-rate tests with zero errors (run195). Board is128KiB per user; no automatic256/512KiB expansion. Sequential mode explicitly verified. PD7 PWM remains unprobed; listening confirmation is user evidence.
+Temporary diagnostics199/200/201 all restored exact normal Radio16, EEPROM, bootloader and fuses, with two full independent checks after implicit verify. Latest proof run201/results.json. Current full flash SHA a9318704c249b2eac061bc3af3420064f6425406eed9f23d397cd3c19c5acf57, EEPROM28a3b7979142c9d1060f78617c0397c35c7bd441c625844fce5e24fe84f03cd5. Hfuse d3 remains direct application boot; SD not needed to run Radio. No restore pending; historical baseline unchanged.
+Buffer stalls unresolved. AVR B reports continue while Room inbound counters/Radio ACK freeze, with no Room flow hold/parser stash. Known upstream station has data. Guarded AT stops responding during failure. Healthy diagnostics show no UART errors, about26KiB heap and RSSI around-66dBm; recovery resets increment boot counter as expected. No proven runtime Wi-Fi cause. Run201 caught one underrun near229s, PA7-low latch remained clear throughout, arguing against ordinary custom GPIO entry. No speculative ESP/server changes deployed.
+Evidence /home/datastream/dev/uzenet-master/build/radio-buffer-whine-20261123/results.json and stream201-summary.json. Emulator16 full playback/controller/rate/PCM/recovery tests pass. Stream201 guarded hooks also pass private playback and native boot-state tests; hooks compile out of production. Normal rebuild matches installed UZE.
+No active ownership marker, instrument process or remote trace. SD removed; probes unchanged. Next unused run202. ESP357de5c4 slot1 with7a9af5b9 slot0 rollback retained. Room/Radio servers unchanged this investigation. Check live marker/ledger before device access; preserve actual current Radio16, NOT old d2/baseline assumptions.
+
+2026-11-23 PERMANENT ISP INSTALL189: Radio15 left running for user test
+User explicitly requested latest ROM installed by ISP and confirmed SD removed.
+Installed Radio15 SHA256 3009306ff70cf920088e4425d7f0f2d7a157999eb6202517171d006ba18c202c.
+Full flash/EEPROM backups independently matched before writing; installed image
+passed implicit AVRDUDE verification and independent full readbacks. EEPROM
+unchanged; bootloader byte-for-byte preserved against actual backup/reference.
+High fuse d2->d3 selects direct application reset, so Radio starts WITHOUT SD.
+Other fuses/signature/lock unchanged. This is a permanent user-test install;
+NO restore is pending. Historical bench baseline was NOT overwritten.
+Actual pre-install user state preserved in /home/datastream/dev/uzenet-master/build/radio-permanent-isp-20261123/run189/original.
+Original high fuse in that backup is d2; future normal SD-boot behavior requires
+restoring that original BOOTRST selection when requested. Current fuse is d3;
+old temporary bench scripts' d2/baseline assumptions no longer apply.
+No ownership marker, no active instrument process. Next run190. ISP8us using
+isolated AVRDUDE8.3 adapter; no verification was disabled. Latest full flash and
+EEPROM digests plus commands/logs in /home/datastream/dev/uzenet-master/build/radio-permanent-isp-20261123/run189/results.json.
+ESP357de5c4 and matching live Radio server995a46d7 unchanged this turn. Audio,
+connection and search behavior are now for user testing; flash verification is
+not a claim that physical ringing/stall symptoms have been resolved.
+
+2026-11-23 TECHNO search investigation / Radio15 candidate
+Full actual production search worker on uzenet.us returned32 uppercase TECHNO
+results, including Sunshine Live-Techno and90s90s Techno HQ. Live server remains
+995a46d7; no backend redeploy this turn. Direct API also returned matches.
+Client previously showed NO STATIONS whenever count0, including in-flight or
+failed requests. Radio15 distinguishes loading/searching, request failure,
+connection failure and a completed search with no matches. list redraw state
+is invalidated at begin/end/error. Full private emulator playback/real-parser
+search-failure and zero-result regressions passed, plus native linked checks.
+ROM15 SHA256 3009306ff70cf920088e4425d7f0f2d7a157999eb6202517171d006ba18c202c. Single padded UN_RADIO.UZE;
+not copied to SD, not physically qualified. TV/user still has Radio14 on SD.
+Original user search cause remains unconfirmed: current Room shows a certificate
+socket without completed ROM login; awaiting whether user reloaded / TV status.
+Capture188 passive only, did not capture a Search command. No ISP/GPIO writes.
+Bench instruments idle. Next run189; preserve historical AVR backup and confirm
+SD removal before any future ISP. Evidence /home/datastream/dev/uzenet-master/build/radio-search-20261123/results.json.
+
+2026-11-23 LIVE AUDIO SERVER RATE SYNC COMPLETED
+Matching server995a46d7 deployed, rollback76884049 retained remotely. Native
+actual sender verifies normalized ticks at both rates and audio-before-PLAYING.
+Private emulator explicitly switched15.7->31.4->15.7kHz with no underruns/drops;
+full playback/controller/reconnect/error-preservation suite passed. Evidence
+/home/datastream/dev/uzenet-master/client-programs/UzenetRadio/build/playback/20261123-134039/result.json
+Ring symptom unverified: user reload/listening check pending. No ROM/SD update
+required. Captures186/187 were passive only, instruments idle, next run188.
+No new hardware audio/PWM qualification. Server source parity was missed by
+earlier tests that used updated local fixtures against an older live binary.
+New native sender/packet-order regression added. See /home/datastream/dev/uzenet-master/build/radio-stall-20261123/results.json.
+
+Radio stall investigation2026-11-23
+Live Room TLS/ROM session was authenticated; Radio worker alive but no audio,
+client buffer0, server audio_age65535. Worker slept in credit reservation while
+upstream TCP had95400 bytes queued. Actual live binary76884049 was older than
+ROM14's runtime-rate changes. Its credit sender counted wire samples; client
+reports playback ticks (two per low-rate sample). New sender normalizes both.
+Live server also sent6-byte settings while current client expects7 including
+sample-rate policy. Local playback tests used updated server and missed drift.
+
+Deployed matching server995a46d7, backup/rollback retained remotely. Changes vs
+previous live source are runtime low/high rate support, normalized credit,
+settings rate policy, diagnostics, and current524-sample banks. Added PLAYING
+notification only after successful audio delivery. No ROM/ESP/provisioning
+changes this turn. Idle prior daemon needed SIGKILL after graceful shutdown
+cleared all sessions/workers but remained blocked on its Room socket read.
+Room and Identity remained running. Health/readiness checks passed.
+
+Native tests exercise actual low/high audio sender,32/16 normalized ticks per
+16 samples, packet rate flag, audio-before-PLAYING ordering, credit wrap and
+cancellation, codec, settings and clock. Private FFmpeg playback passed; an
+additional pointer-driven rate-switch run is in progress. Physical ringing is
+unverified; requires user's reload/listening feedback. No claim it is solved.
+SD remains in user's board; no ISP/reset/GPIO writes were performed. Captures186
+and187 are passive UART only. Historical AVR baseline remains outdated after
+user SD bootload; don't rebaseline without preserving new user state.
+
+2026-11-23 Radio14 autoplay and error/reconnect corrections
+Radio14 SHA256 711c3200740a79a53654caa2d1c4002bab6c03b9fee0b1d0f453f23e37681759; single padded UN_RADIO.UZE.
+Live capture185 proved SSL/Room login succeeded, then server HISTORY READ FAILED.
+Live state and tracks dirs were root:root0750, inaccessible to service uzenet.
+Corrected directory ownership, verified read/write as service; added systemd
+StateDirectory drop-in and installer settings to repair ownership at startup.
+No server binary or certificate/NVS changes. No ISP/GPIO/reset writes this run.
+Radio defaults now play first favorite when auto-resume enabled and no last
+station exists. Preserve primary source/network errors, clear stale queued
+ResumeLast on failure, and report Room-login failure without claiming rejected
+certificate. After UART restore, force new ESP reset before new Room identify.
+Full private-service playback/regression suite passed, including live production
+state-machine and parser paths via controlled fixture injections. Native and
+linked IRQ/controller/UART/video timing checks pass. Radio14 hardware playback
+remains untested. Awaiting SD return to reader; current TV runs Radio13.
+Bench instruments idle, next run186. User bootloaded Radio13 from SD; historical
+AVR ISP baseline no longer describes current flash. Do not rebaseline blindly.
+SD is in user's Uzebox; require removal confirmation before future ISP work.
+Evidence /home/datastream/dev/uzenet-master/build/radio-autoplay-20261123/results.json
+
+2026-11-23 FINAL AFTER POWER CYCLE: supersedes pending entries below
+=================================================================
+Bench idle. Original AVR flash, EEPROM, fuses, lock and scope settings restored
+and verified. No ownership marker or active instrument processes. SD remains
+removed; probes unchanged. Next run185. Original BOOTRST configuration enters
+bootloader, so "No SD" on the TV is expected while card is removed.
+
+User power cycle confirmed. Passive182 observed ESP ready beacons; original
+AVR boots bootloader, so that capture cannot diagnose Radio's RAM or TX path.
+Temporary marker183 reported RAM size8 (64K units; not exhaustive integrity
+qualification), entered networking and passed real SSL application startup,
+video sync and full restoration. Unmodified Radio13 repeated in184: PASS,
+SSL identify/RSVP/Hello/capabilities,115200 PING/PONG, Link/Buttons/Startup,
+settings/favorite-end replies and video sync. No framing errors in qualified
+exchange. Pre-escape47.6ms, post-escape1079.4ms. Capabilities-to-PONG1691.9ms,
+versus prior Radio12 reference2726.9ms, approximately1.035s saved.
+
+Earlier normal181 failed with no decodable TX. Cause remains unproven; do not
+claim that power cycle conclusively fixed RAM contention. Missing RAM CS
+pull-up remains an ISP-contention hypothesis. Keep failed evidence.
+
+Active and standard ESP357de5c4, exact tested SHA256
+0f0570ebd7ef9f71885d5645e0d74d08d9662bbf5fee9e9d3428cd564f9c04b0.
+Six resets180 all first-attempt success. Original Os math retained; O2 rejected.
+Early awake policy and bounded numeric startup tracing now standard2MiB build
+default. No credentials/NVS/CA partitions changed. Slot0 original7a9af5b9
+retained. Previous standard652d82e3 bundle archived in host-default-before.
+Qualification covers reset/TLS and stock-AT Radio startup/SYNC; no new physical
+PD7 audio or UDP/BL6 throughput qualification. Disconnected emulator confirmed
+responsive cursor, looping errors/retry/SD recovery and4,701,872 OCR2A writes0x80.
+
+Radio13:client-programs/UzenetRadio/default/UN_RADIO.UZE, SHA256
+8e74d8c4cc2becdc0da67ea50116c8877b19d081aab060825102d2cf728cc970.
+One padded UZE with concatenated manifest. No extra runtime SD file.
+Live Room stale-slot reset/keepalive fix remains deployed and tested. Median
+TCP40ms, TLS3443.5ms, signature2434.3ms; Wi-Fi association remains variable,
+address acquisition1.04..14.555s. DHCP conflict checks retained.
+
+Use isolated avrdude8-bin adapter and explicit8us for future supervised tests;
+intermittent historical verification faults remain unresolved. Never disable
+verification or delete ownership markers. Read live ledger before instruments.
+Full evidence:build/radio-startup-phases-20261123/results.json.
+-------------------------------------------------------------------------
+
+2026-11-23 startup-phase investigation: READ THIS BEFORE OLDER ENTRIES
+===================================================================
+Bench instruments idle. No AVR ownership marker. Original AVR flash/EEPROM,
+signature, fuses/lock and scope settings restored/verified after normal181.
+SD removed, probes unchanged. Next unused run182. Awaiting user power cycle
+(leaving SD out/probes untouched) to isolate the failed normal Radio startup.
+Read live ledger before any operation; do not perform another ESP write blindly.
+
+Active ESP357de5c4 slot1, SHA256
+0f0570ebd7ef9f71885d5645e0d74d08d9662bbf5fee9e9d3428cd564f9c04b0.
+OTA179 passed, six-reset survey180:6/6 first-attempt TLS successes, no retained
+failures; actual Wi-Fi power saving0, CPU lock held, policy errors0. Original
+7a9af5b9 remains retained slot0. Host standard distribution remains qualified
+652d82e3, unchanged; no new production promotion was performed.
+
+Live Room server narrow fix deployed from exact previous live source. All64
+slots had inherited un_control_mode1 and suppressed ready beacons, retaining
+hours-old sockets after ESP resets; full pool reset new TCP before ServerHello.
+Clears flag on accept, adds kernel keepalive30/10/3 plus unacked timeout60s;
+healthy silent clients retain indefinite application lifetime. Old source fails
+actual TLS slot-reuse regression; candidate passes five reuses and65s idle test.
+Delayed TLS/concurrent TLS health tests pass; all dependent services active.
+Pool monitoring after deployment peaked at3 clients and returned to1.
+Rollback binary retained remotely; see room-slot-fix/deployed.json.
+
+Median TCP40ms, TLS3443.5ms, RSA signing2434.292ms, key exchange720.341ms.
+Wi-Fi address acquisition1040..14555ms remains variable with AUTH_EXPIRE,
+NO_AP_FOUND, ASSOC_FAIL, HANDSHAKE_TIMEOUT and CONNECTION_FAIL. DHCP address
+conflict check536..984ms retained. O2 exponentiation experiment was slower,
+rejected; active357 uses original Os math plus early awake policy and tracing.
+
+Radio13 candidate is default/UN_RADIO.UZE (single padded concatenated package),
+SHA2568e74d8c4cc2becdc0da67ea50116c8877b19d081aab060825102d2cf728cc970.
+Pre+++ guard50ms, post guard~1.08s preserved. Native and linked timing tests
+pass. Normal181 video sync passed but UART did NOT qualify: no decodable AVR TX
+while ESP ready beacons arrived. Possible pre-network RAM/startup state or
+capture issue, not proven. Do NOT claim Radio13 hardware SSL startup or a measured
+one-second hardware improvement. Original Radio12 restored on board. Old host
+ROM preserved in build/radio-startup-phases-20261123/rom-before/UN_RADIO.UZE.
+Disconnected emulator passes cursor/scroll/retry/SD-error recovery and4,701,872
+OCR2A writes exactly0x80. Physical PD7 audio remains unprobed.
+
+ISP readback failures at changing addresses occurred with both avrdude6.3/8.3
+and multiple clocks. User reconfirmed SD removed; probably no external PA4 RAM
+CS pull-up. Floating CS/RAM bus contention remains a hypothesis. Latest178..181
+restorations passed. Isolated8.3 wrapper strips only obsolete-u; no verification
+is disabled. Use explicit8us and wrapper in build/radio-startup-phases-20261123/
+avrdude8-bin. Never bypass verification or delete another ownership marker.
+
+Evidence/results:
+/home/datastream/dev/uzenet-master/build/radio-startup-phases-20261123/results.json
+/home/datastream/dev/uzenet-master/build/radio-startup-phases-20261123/safe-180-summary.json
+/home/datastream/dev/uzenet-master/client-programs/UzenetRadio/build/hardware-test/captures/run-181-normal/results.json
+
+Older history follows; where it conflicts, use this entry and the live ledger.
+-------------------------------------------------------------------------
+
+UZENET HARDWARE BENCH: AGENT HANDOFF
+==================================
+Written 2026-11-23 after verified run 134. This describes the existing physical
+setup, not proposed wiring. Read this before the historical hardware notes.
+No instruments were operated to write this guide.
+
+Purpose and limits
+------------------
+Use the AVRISP to install temporary AVR workloads, the ESP's existing Wi-Fi
+connection for network traffic/OTA, and the scope/analyzer for independent
+electrical evidence. The user has authorized this testing and firmware work.
+Keep existing features and the BL5 fixed-address bootlib interface intact.
+The user cannot conveniently reach the bench and will not move the fragile
+probe connections. No USB UART, controller robot, camera, or remote power relay
+is part of the verified workflow. ISP reset is not a board power cycle.
+
+Distribute each AVR program as ONE padded .uze, with concatenated assets via
+packrom dependency=. Do not require separate runtime files on SD. Host logs,
+build intermediates and ISP recovery images are separate bench artifacts.
+
+1. Establish ownership and current state before touching hardware
+---------------------------------------------------------------
+All paths below assume this shell setup:
+
+  cd /home/datastream/dev/uzebox-master/demos/BootloaderUzenet
+  export BL6_ROOT="$PWD"
+  export BL6_HW="$BL6_ROOT/tools/hardware"
+  export BL6_EV="$BL6_ROOT/default/hardware-20261121"
+  export BL6_DEV="$BL6_EV/boot-throughput-development"
+  export PATH="/home/datastream/.local/share/joust-dev/avr/bin:$PATH"
+  export UZENET_ISP_BITCLOCK_US=2
+  export BL6_EEPROM="$BL6_EV/esp-control-121/eeprom-recheck-2.bin"
+
+Read these first; this file's dated snapshot is not a substitute for later runs:
+
+  cat "$BL6_EV/direct-proof-live-state.json"
+  test ! -e "$BL6_HW/.active-avr-session" || cat "$BL6_HW/.active-avr-session"
+  systemctl --user list-units --all 'uzenet-*' --no-pager
+  ps -eo pid,ppid,args | rg 'sigrok-cli|avrdude|scope_|esp-ota/run.py|bench_'
+
+One hardware owner at a time. The marker contains the active session directory.
+Do not delete it to bypass recovery. A service in active/exited state can be
+finished (RemainAfterExit=yes); check MainPID, logs and session restoration.
+Conversely, an absent marker does not prove no process is using an instrument.
+Close competing scope clients/PulseView before taking those USB interfaces.
+
+Last verified state (run 134, 2026-11-23 10:13 UTC):
+* AVR: original UZRADIO1 build 12 with BL5 marker 0x5012; restored and verified.
+* AVR signature 1e9609; fuses low d7, high d2, extended ff; lock ff.
+* ESP: baseline build 7a9af5b9 in slot 0, exact application MD5 and boot verified.
+  Candidate e377be12 remains in inactive slot 1; no speed gain is established.
+* Current EEPROM preservation snapshot: $BL6_EEPROM, exactly 2048 bytes.
+  SHA-256: 3a3397d27e634d76403b40c33cc116d2f97d447fc0ef0114facced79f90455d3
+* Original full 65536-byte AVR flash SHA-256:
+  52179471ea41d081065639161b45bd0bfa8deb4b43d0e19d5805ee148cbb56ea
+* SD removed, normal board power on, ISP connected, probe wiring unchanged.
+* Scope settings restored; no active test session. Next unused run was 135.
+  Check live state and filesystem before allocating a number; never reuse one.
+
+The historical EEPROM in bench-baseline.json has a different hash. Preserve
+CURRENT settings using the explicit --eeprom-snapshot option. Do not overwrite
+the historical backup or change its expected hash to make a check pass. If a
+future legitimate application changes EEPROM, independently read/verify a new
+snapshot and document it before using that snapshot as the preservation target.
+
+2. Physical connections, already measured
+-----------------------------------------
+Pin numbers are ATmega644 40-pin DIP numbers, not ESP pins or analyzer labels.
+
+Instrument       Signal / direction                     AVR port   DIP pin
+Scope CH1        Video sync (diagnostic output in tests) PB0        1
+Scope CH2        ESP TX -> AVR RX0                       PD0        14
+Scope CH3        SPI SCK / slow diagnostic report        PB7        8
+Scope CH4        No probe                                --         --
+Analyzer D0      AVR TX0 -> ESP RX                       PD1        15
+Analyzer D1      ESP TX -> AVR RX0                       PD0        14
+Analyzer D5      SPI SCK / slow diagnostic report        PB7        8
+Analyzer D3      Currently flat; historical SCK duplicate --        --
+Analyzer D4      Small pickup previously seen; unassigned --       --
+Analyzer D2/6/7  Unassigned                              --         --
+Probe grounds   Board ground                            GND        11 or 31
+AVRISP mkII      Existing six-pin programming header     SPI/reset  header
+
+D0..D7 mean sigrok bit numbers (some analyzer cases say CH1..CH8).
+The initial Nov 17 WIRETEST found D3 and D5 identical. Later evidence found D3
+flat; use D5. Do not copy the old channel table without this correction.
+
+Other connected control nets, operated through AVR software, not probed:
+* PD3, DIP 17: ESP RESET; drive low or release, never actively drive 5 V high.
+* PA7, DIP 33: ESP GPIO0; drive low or release, never actively drive 5 V high.
+* SD CS is PD6; SPI RAM CS is PA4. Keep both inactive/high in UART-only tests.
+
+The actual target is ATmega644, NOT ATmega644P: only USART0 is available.
+Use -p m644, never -F. Official ESP wiring stays on UART0. Old UART1 BL6
+prototypes are unsuitable unchanged; PD3 also has the ESP-reset role.
+
+No MOSI, MISO, chip-select, or PA7 signal is reliably observed by these leads.
+SCK activity alone is not proof of an SPI command or received data. Scope CH3
+can measure fast SCK timing; 12/24 MS/s cannot decode a ~14.318 MHz SCK reliably.
+PB7 carries a 9600-baud report only when a diagnostic explicitly emits one.
+
+3. Host tools and USB access
+---------------------------
+Installed tools: avrdude, sigrok-cli, sigrok-firmware-fx2lafw, PulseView,
+Python 3 with PyUSB/numpy, and the AVR GCC toolchain in the PATH above.
+
+Device                  VID:PID    Access
+Siglent SDS1104X-E       f4ec:ee38  scope_usb.py / PyUSB
+FX2 eight-channel LA    0925:3881  sigrok driver fx2lafw
+AVRISP mkII             03eb:2104  avrdude -c avrisp2 -P usb
+
+  lsusb
+  python3 -c 'import usb.core, numpy; print("Python dependencies available")'
+  avrdude -?
+  sigrok-cli --version
+
+Bus/device numbers change on USB reset; identify devices by VID:PID and require
+exactly one match. Do not hard-code /dev/bus/usb/... numbers. The scope's access
+rule is already installed from tools/hardware/60-bl6-instruments.rules. A future
+host may need that rule and the sigrok packages, but do not reinstall software
+or request sudo as a routine first step on this host.
+
+The scope helper works around truncated Linux USBTMC replies by assembling USB
+packets itself. It temporarily detaches the USBTMC kernel driver and reattaches
+it on exit. Use it rather than raw reads from /dev/usbtmc0 or an untested VISA
+transport. No Ethernet adapter is required. Analyzer firmware loading by
+sigrok is volatile FX2 firmware, not an EEPROM update.
+
+4. Scope: screenshots, waveforms and completion reports
+-------------------------------------------------------
+Run these only when no other job owns the scope. Use fresh output paths:
+
+  python3 "$BL6_HW/scope_usb.py"
+  python3 "$BL6_HW/scope_usb.py" --screenshot /tmp/bl6-scope-new.bmp
+  python3 "$BL6_HW/scope_waveform.py" /tmp/bl6-wave-new --channels 1 2 3
+  python3 "$BL6_HW/transport_capture.py" --output /tmp/bl6-sync-new.json \
+    video /tmp/bl6-wave-new
+
+The first two commands read identity/current screen without changing setup.
+Waveform export freezes a common acquisition, saves raw signed 8-bit samples,
+descriptor/settings/timing/hashes, then restores acquisition and transfer
+settings. Enabled channels only; finish or stop an existing SINGLE acquisition
+first. Check manifest complete status and the reported sample counts/intervals.
+The video analysis assumes PB0 is emitting normal sync, not diagnostic pulses.
+
+Do NOT use --probe-check on the live bench: it is for the scope's calibration
+terminal and changes CH1 configuration. No probe needs moving for this guide.
+Keep physical probe switches and scope attenuation at x10. Compensation is
+adequate for timing, but precision overshoot/rise-time claims are unqualified.
+
+For custom SCPI work, use ScopeUSB as a context manager. Its query allowlist
+and _send_command implementation are in scope_usb.py. Save all settings you
+will change, restore in finally, and verify readback. Trigger-level writes on
+this instrument take BNC voltage while readback includes probe attenuation:
+a displayed 2.5 V threshold at x10 requires a 0.25 V write. Do not blindly
+replay trigger-level readback as a write. Preserve scale/probe metadata; raw
+ADC values are not automatically calibrated voltages.
+
+scope_report.py provides ScopeReport for the existing PB7 report protocol:
+* Captures CH3 alone, 14M memory, 0.1 s/div, falling trigger at displayed 2.5 V.
+* Polls fresh-acquisition status and exports each triggered record.
+* Uses fixed -8/+8 raw-ADC hysteresis, 9600/8N1 decode; the caller validates
+  report magic, length, CRC and identity. Decode alone is not a passing test.
+* Restores trigger/channel/timebase/memory/transfer settings and verifies them.
+* Assumes the already verified CH3 vertical setup; it does not configure scale
+  or offset. Recheck those if the physical setup or scope settings change.
+
+OTA preflight --scope-report already integrates this with the analyzer. Run 134
+proved agreement between analog completion and a full digital transaction audit.
+Its scope-report-settings.json records the exact before/after configuration.
+Normal restored configuration included CH1/2/3 on, CH4 off, AUTO, CH1 trigger,
+20 us/div, 7M memory. Preserve whatever valid settings exist when a new run starts.
+
+Align instruments using shared waveform edges/protocol events, not USB launch
+times. They have independent clocks. A clean short sync record does not prove
+correct graphics or uninterrupted sync throughout an entire long transfer.
+
+5. Analyzer: capture bytes and verify acquisition before decoding
+----------------------------------------------------------------
+Keep the analyzer in its existing direct PC USB port. Use fresh files:
+
+  sigrok-cli --driver fx2lafw --scan
+  sigrok-cli --driver fx2lafw --config samplerate=2m --samples 4000000 \
+    --output-format binary --output-file /tmp/bl6-logic-new.bin \
+    > /tmp/bl6-logic-new.log 2>&1
+  stat -c '%s bytes' /tmp/bl6-logic-new.bin
+  sha256sum /tmp/bl6-logic-new.bin
+
+With all eight channels enabled as above, binary output is ONE BYTE PER SAMPLE.
+That example must have exactly 4,000,000 bytes (2 seconds at 2 MS/s), even if
+sigrok returns exit status zero. Check logs for USB errors/early termination.
+Use 2 MS/s for 9600/115200 diagnostics, 12 MS/s for tentative fast UART work.
+Long 24 MS/s captures repeatedly stopped early; that mode is not qualified.
+At 3.579545 Mbaud, 12 MS/s has only ~3.35 samples per bit, so independent exact
+payload/CRC validation and sample-phase checks are essential.
+
+Decode a raw sample byte with (sample >> channel) & 1: D0=bit0, D1=bit1,
+D5=bit5. The reusable 8N1 decoder is frames() in at-probe/analyze.py, including
+center_edges=True for unbiased edge placement at low oversampling. Different
+diagnostics have different framing; use their matching analyze.py rather than
+assuming the generic bulk/echo parser fits every stream. transport_capture.py
+also supports the established bulk and escaped-echo workloads.
+
+Require expected byte count, framing, exact deterministic bytes and CRC, plus
+the workload's completion report. Preserve original raw capture and decoder
+settings. Never repair bits to agree with an expected CRC. A NAK can mean a
+receive timeout, not necessarily corrupt UART data. A checksummed AVR result
+and independent wire qualification are distinct pieces of evidence.
+
+Recent acquisition faults: run 128 returned all seven valid AVR SPI RAM CRCs
+but fast analyzer decoding failed. Run 129's 24 MS/s capture stopped early.
+Run 132 even corrupted slow PB7 reports. After an analyzer USB reset, run 133's
+slow checkpoint agreed with the scope and run 134 passed the full slow audit.
+Fast capture still needs requalification; successful slow decoding is not that.
+
+6. ISP: preserve the target and use managed sessions
+---------------------------------------------------
+Latest complete verified ISP runs used a 2 us bit-clock period (-B 2). Both
+2 us and 8 us have had historical faults; 8 us is not an unconditional cure.
+Set the environment explicitly: some older launchers still default to 8 us.
+The AVRISP senses target power; the board uses its normal power supply.
+
+A read-only identity check, only when idle (it still resets/interrupts the AVR):
+
+  avrdude -p m644 -c avrisp2 -P usb -B 2 -u -n \
+    -U signature:r:-:h -U lfuse:r:-:h -U hfuse:r:-:h \
+    -U efuse:r:-:h -U lock:r:-:h
+
+Expect 1e9609 / d7 / d2 / ff / ff at the original restored baseline. Temporary
+diagnostics deliberately use hfuse d3 (BOOTRST only). Do not treat their state
+as a new baseline. Invalid signatures/fuses/readbacks are a reason to stop
+before writes, not to force a chip type or overwrite recovery manifests.
+
+Use tools/hardware/avr_session.py for application diagnostics:
+
+  make -C "$BL6_HW/esp-reset"
+  python3 "$BL6_HW/avr_session.py" deploy /absolute/path/TEST.UZE \
+    /absolute/path/new-session --eeprom-snapshot "$BL6_EEPROM"
+  # The diagnostic is now running. Capture/drive its workload, then:
+  python3 "$BL6_HW/avr_session.py" restore /absolute/path/new-session
+
+Those two CLI calls illustrate the API; unattended tests must put deployment,
+workload and restoration in ONE supervised runner with try/finally and SIGTERM
+handling. Never rely on an agent remembering to issue restore after a crash.
+Session(directory, eeprom_snapshot=...) is the Python API used by current
+runners. Import it after setting UZENET_ISP_BITCLOCK_US. It:
+* Validates the padded .uze and CRC, archives it and the reset helper.
+* Reads/verifies original flash, EEPROM, signature and fuses before any write.
+* Enforces the historical flash hash plus the explicit current EEPROM hash.
+* Preserves the original top 4 KiB bootloader and temporarily changes d2 to d3.
+* Creates .active-avr-session before writes; records every command and phase.
+* On restore, runs the normal ESP reset helper, restores original AVR flash
+  and hfuse, verifies EEPROM/other fuses, then verifies again after boot.
+* Removes the marker only after verified AVR restoration. EEPROM is preserved
+  and verified, not automatically rewritten if a diagnostic modifies it.
+
+Session remembers its ISP clock; changing the environment later does not
+override an existing session's saved clock. Inspect the source/state before
+attempting a different recovery speed. Never blindly edit restore_verified.
+
+Recovery after an interrupted runner, once it has actually stopped:
+
+  export BL6_SESSION="$(cat "$BL6_HW/.active-avr-session")"
+  cat "$BL6_SESSION/session.json"
+  python3 "$BL6_HW/avr_session.py" restore "$BL6_SESSION"
+
+Retain logs if restore fails; do not remove the marker or run a new install.
+If backup failed before target_write_attempted, no restoration write is needed.
+If the main flash verify passes but a later read disagrees, consider transport
+failure and collect independent complete readbacks before programming again.
+Run 133 was recovered using two matching full readbacks at 2 us after USB reset.
+Current verified recovery evidence is esp-ota-preflight-134/original/ plus its
+session manifest. Keep the original Nov 17 backup and all recovery files intact.
+avrdude can trim trailing erased flash; the helper documents/pads to 65536 bytes.
+
+Do not use this application-only helper unchanged to test a new bootloader:
+it intentionally preserves BL5. The later BL6 boot-image runners have separate
+image/address/size checks and restoration logic. Reuse their checked method in
+a new development run, retaining the fixed API and the original recovery image.
+
+7. SD-free ESP control, OTA and a supervised example
+---------------------------------------------------
+ESP firmware sources: /home/datastream/dev/uzenet-master/custom-firmware/
+Current bench LAN: host 192.168.0.103 (Wi-Fi), ESP 192.168.0.11. Verify these
+before a network test; addresses can change. UART0 starts at 9600/8N1 for AT;
+ESP ROM diagnostics use 115200. BL6 fast loading uses a specialized negotiated
+rate, not a general switch of every command exchange to that rate.
+
+tools/hardware/esp-ota/run.py installs a temporary AVR helper by ISP and uses
+AT+USEROTA with a local HTTP server for application updates. The ESP fetches
+its own image over Wi-Fi; no SD or PC USB UART is needed. ESPOTA.UZE contains
+both pinned ESP images as its concatenated payload. Read esp-ota/README.txt,
+run.py, common.py and the selected package profile before changing an image.
+Do not log provisioning secrets or dump SDK configuration/private ESP regions.
+
+Modes:
+* preflight: no ESP flash writes; reads public metadata, verifies baseline
+  image MD5 and running build. It DOES temporarily program/reset the AVR.
+* install: verifies matching preflight, updates inactive slot, checks candidate
+  identity/MD5 and retained baseline, and verifies after controlled reset.
+* inspect: checks the known candidate in slot 1 after an uncertain install.
+* recover: verifies retained slot 0 then erases only the two OTA selector
+  sectors at 0x9000/0xa000 to restore original selection. It writes ESP flash.
+
+Restore of the AVR alone does NOT roll back the ESP firmware. Install/recover
+require matching passing preflight evidence and preserve original slot 0.
+Do not use a generic erase-flash command, AT+CIUPDATE, or substitute the older
+SD/ROM updater when OTA selectors are active. After a timeout, inspect actual
+state rather than repeat a possibly completed installation.
+
+Example of the already validated supervised preflight pattern, after checking
+the bench is idle, SD remains removed, and the current snapshot is still valid:
+
+  export BL6_RUN="$(python3 -c 'import json,os; print(json.load(open(os.environ["BL6_EV"]+"/direct-proof-live-state.json"))["next_service_number"])')"
+  python3 "$BL6_DEV/launch_ota.py" "$BL6_RUN" preflight \
+    --scope-report --isp-bitclock-us 2 --eeprom-snapshot "$BL6_EEPROM"
+  export BL6_UNIT="uzenet-esp-ota-$BL6_RUN.service"
+  systemctl --user show "$BL6_UNIT" -p ActiveState -p SubState -p MainPID -p ExecMainStatus
+  tail -n 40 "$BL6_DEV/unit$BL6_RUN.log"
+
+Use a fresh run number/output directory. launch_ota.py starts systemd-run with
+RuntimeMaxSec=1200, TimeoutStopSec=600, KillMode=mixed and persistent logs; the
+runner handles SIGTERM/SIGINT and restores in finally. Do not start competing
+captures or ISP operations while it runs. --scope-report is currently limited
+to preflight. Preparation-only builds/archive without touching hardware:
+
+  python3 "$BL6_HW/esp-ota/run.py" /absolute/path/new-preparation \
+    --mode preflight --prepare-only
+
+If an active test needs to stop, signal only its main process and allow cleanup:
+
+  systemctl --user kill --kill-who=main --signal=SIGTERM "$BL6_UNIT"
+
+Then monitor logs/session until restoration completes. Avoid SIGKILL or stopping
+all child processes during restoration. A terminated experiment may have a
+failed service status despite successful restoration; inspect session.json.
+After success, require results.json passed, original_avr_restored, session.json
+restore_verified, absence of the active marker, and (when used) verified scope
+settings restoration. scope-results.json alone is the analog sub-result, not
+the full digital audit. Update live state with the actual firmware identity,
+session/service status, evidence paths and next unused number after completion.
+
+Some development scripts are run-specific, not reusable CLIs. In particular
+bench_control.py and launch_candidate.py retain obsolete run 133/recovery 132
+gates and an old ISP clock. Do not run them unchanged or remove their checks;
+prepare a new runner against current verified evidence. Frozen qualifications
+and captures must remain unchanged. Record new code, hashes and results in a
+fresh run directory, separate from qualified evidence.
+
+8. Recovering an instrument USB fault without rewiring
+-----------------------------------------------------
+First stop the instrument's owning process through normal cleanup. A targeted
+USB reset has recovered the ISP and analyzer, but is not a routine prerequisite.
+Example for the ANALYZER ONLY, when idle:
+
+  python3 - <<'PY'
+  import usb.core
+  devices = list(usb.core.find(find_all=True, idVendor=0x0925, idProduct=0x3881))
+  if len(devices) != 1:
+      raise SystemExit(f'Expected one analyzer, found {len(devices)}')
+  devices[0].reset()
+  print('Analyzer USB reset; re-enumerate and validate known traffic next')
+  PY
+
+For an ISP transport fault the corresponding IDs are 0x03eb/0x2104. Log which
+device was reset, re-enumerate and repeat read-only identity/full checks before
+resuming writes. Do not reset a hub or scope indiscriminately. A USB reset does
+not prove target reset, board power cycling, or corrected analog wiring.
+
+9. Evidence quality, remaining limits, and useful entry points
+--------------------------------------------------------------
+Run 129 had 30,980 host bytes still unsent and 16 TCP retransmissions when the
+largest transfer was rejected. That does not establish bad UART payload or an
+ESP firmware regression. Run 128's AVR CRCs passed but its fast wire audit did
+not. Candidate e377be12 therefore has no qualified performance gain. Next work
+is a clean baseline repeat with verified capture, then isolate TCP/Wi-Fi delays.
+Use tcp_socket_trace.py / tcp_delivery_analysis.py when attributing those delays.
+
+Historical baseline run 110 measured ~116 kB/s staged SPI RAM reception for the
+largest block. This is not end-to-end SD download or flash-program speed. Keep
+network delivery, serial reception, RAM validation, SD writing and SPM timings
+separate. No current claim proves complete 128 KiB SPI RAM integrity, precision
+edge shape, full-game video correctness, or unattended cold-power control.
+
+SD insertion has disrupted ISP readbacks on this setup; SD initialization also
+remains unresolved despite the user's known-good card. Keep it removed for these
+UART/OTA tests. Do not request card swaps when the test does not need SD. Any
+future SD test must account for the shared SPI bus and BL5's automatic single-
+file flashing, which is why restoration includes a post-boot flash verification.
+
+Key files relative to BootloaderUzenet:
+  tools/hardware/avr_session.py                 checked deploy/restore
+  tools/hardware/bench-baseline.json            historical recovery hashes
+  tools/hardware/scope_usb.py                   working USB transport/screenshot
+  tools/hardware/scope_waveform.py              raw waveform export
+  tools/hardware/scope_report.py                independent PB7 report capture
+  tools/hardware/transport_capture.py           UART/protocol/sync analysis
+  tools/hardware/esp-ota/                       SD-free ESP OTA + audit
+  tools/hardware/wiring-rom/                    historical signal-ID diagnostic
+  tools/hardware/README.txt                     chronological measurement log
+  tools/hardware/remote-bench.txt               original map/plans; partly stale
+  default/hardware-20261121/direct-proof-live-state.json
+  default/hardware-20261121/esp-ota-preflight-134/results.json
+  default/hardware-20261121/esp-ota-preflight-134/session.json
+  default/hardware-20261121/esp-ota-preflight-134/scope-report-settings.json
+  default/hardware-20261121/boot-throughput-development/measurement-iteration134.json
+
+Offline checks, when modifying the corresponding helpers (no instruments):
+  python3 -m unittest discover -s tools/hardware -p 'test_avr_session.py' -v
+  python3 -m unittest discover -s tools/hardware -p 'test_scope_waveform.py' -v
+  python3 -m unittest discover -s tools/hardware/esp-ota -p 'test_ota.py' -v
+
+At handoff, state what actually ran, which firmware is active, whether AVR and
+scope restoration passed, whether a marker/service remains, and where evidence
+lives. Distinguish an unqualified measurement from a verified failure of the
+device under test. Keep the user informed during long tests; no physical change
+is needed merely to resume this established workflow.
+
+
+Global ESP8266 network policy qualification, 2026-11-23 (runs161..163)
+------------------------------------------------------------------
+Build652d82e3 now defaults all TCP sockets to NODELAY and keeps CPU/Wi-Fi awake.
+Automatic TCP source ports draw randomness when allocated; the server capture
+had shown stale tuple/sequence reuse after resets, with ACK-only responses to
+new SYNs. Local port collision checks remain enabled. No saved Wi-Fi, TLS,
+UART, credentials or partitions changed. Peer-chain memory fix remains active.
+
+Six reset trials:6/6 first attempt, no retained TCP/TLS failures, actual modem
+sleep0 and zero policy errors. Median IP-to-TLS-ready15.8s ->4.0s relative to
+same-bench run156; TCP38..43ms and post-TCP TLS3.339..3.357s. Association can
+still take1.0..5.5s (reason205 before IP on four boots). No blanket reliability
+or new UDP/BL6 throughput claim. Normal Radio163's real SSL and115200 startup
+passed, including settings/favorites and sampled scope SYNC. PD7 unprobed.
+
+Original AVR flash/EEPROM/signature/fuses/lock and scope settings restored.
+Retained ESP7a9af5b9 slot0; active652d82e3 slot1. SD remains removed. Bench idle,
+next unused run164. Use explicit ISP4us with the existing supervised runners;
+read the live ledger and ownership marker first. Intermittent AVRDUDE readback
+verification faults required checked recovery in160/162; do not erase markers
+or claim restoration based on an error message alone. Run162 had full raw reads
+matching originals twice after boot. All recovery evidence is retained.
+
+Measurements and exact tested standard package record:
+/home/datastream/dev/uzenet-master/build/radio-tls-latency-20261123/results.json
+/home/datastream/dev/uzenet-master/custom-firmware/build/dist/uzebox-pa7/HARDWARE-VALIDATION.json
+Normal ROM unchanged:UN_RADIO.UZE, one padded package with concatenated payload.

@@ -1,0 +1,24 @@
+[Unit]
+Description=UzeNet UzeSpy Sidecar (lobby chat + sideload)
+After=uzenet-room.service
+Wants=uzenet-room.service
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+WorkingDirectory=/var/lib/uzenet-uzespy
+ExecStart=/usr/local/bin/uzenet-uzespy
+UMask=0007
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadOnlyPaths=/var/lib/uzenet-uzespy
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+SyslogIdentifier=uzenet-uzespy
+
+[Install]
+WantedBy=multi-user.target

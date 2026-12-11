@@ -1,0 +1,86 @@
+{
+  "device_access_ready": true,
+  "current_owner": "Idle after331; Radio35 permanently ISP-verified, ESP32806c88 slot1 and golden7a9af5b9 slot0; scope restored",
+  "hardware_tested": true,
+  "target": {
+    "mcu": "ATmega644 (not 644P), verified baseline signature 1e9609",
+    "package_pin_numbers": "ATmega644 40-pin DIP",
+    "clock_hz_nominal": 28636360
+  },
+  "scope": {
+    "model": "Siglent SDS1104X-E",
+    "connection": "PyUSB via BL6 scope_usb.py; VID:PID f4ec:ee38",
+    "channels": {
+      "CH1": {
+        "signal": "SYNC",
+        "avr": "PB0",
+        "pin": 1
+      },
+      "CH2": {
+        "signal": "ESP TX to AVR RX",
+        "avr": "PD0",
+        "pin": 14
+      },
+      "CH3": {
+        "signal": "SPI clock",
+        "avr": "PB7",
+        "pin": 8
+      }
+    }
+  },
+  "analyzer": {
+    "model": "FX2 eight-channel logic analyzer",
+    "connection": "sigrok fx2lafw; VID:PID 0925:3881",
+    "channels": {
+      "D0": {
+        "signal": "AVR TX to ESP RX",
+        "avr": "PD1",
+        "pin": 15
+      },
+      "D1": {
+        "signal": "ESP TX to AVR RX",
+        "avr": "PD0",
+        "pin": 14
+      },
+      "D5": {
+        "signal": "SPI clock",
+        "avr": "PB7",
+        "pin": 8
+      }
+    }
+  },
+  "grounds": {
+    "signal": "GND",
+    "pins": [
+      11,
+      31
+    ]
+  },
+  "optional_unconnected_probes": {
+    "raw_audio_pwm": "PD7 / OC2A; channel and physical pin not assigned",
+    "video_pixels": "PORTC; channel not assigned"
+  },
+  "isp": {
+    "programmer": "AVRISP mkII",
+    "connection": "Checked current_avr_session.py; AVRISP mkII, m644, usb, -B32, normal implicit verification",
+    "target_signature": "1e9609",
+    "existing_backup": "BL6 verified full-flash baseline; snapshot pinned by avr_session.py",
+    "existing_flash_workflow": "/home/datastream/dev/uzebox-master/demos/BootloaderUzenet/tools/hardware/avr_session.py"
+  },
+  "remaining_information": [
+    "Saved SSL endpoint context and cause of ESP TLS setup failure; Radio retries and diagnoses it",
+    "PD7 remains unprobed; hardware audio timing unqualified"
+  ],
+  "handoff_source": "bench-agent-handoff.txt",
+  "latest_hardware_sync_evidence": "/home/datastream/dev/uzenet-master/build/radio-gui-20261125/capture331/sync.json",
+  "latest_ssl_evidence": "/home/datastream/dev/uzenet-master/client-programs/UzenetRadio/build/hardware-test/captures/run-155-normal/results.json",
+  "latest_ssl_server_deployment": "/home/datastream/dev/uzenet-master/build/room-tls-deploy-20261123/deployed.json",
+  "latest_ssl_baud_reset_evidence": "/home/datastream/dev/uzenet-master/client-programs/UzenetRadio/build/hardware-test/captures/run-143-ssl-baud/results.json",
+  "latest_ssl_summary": "/home/datastream/dev/uzenet-master/client-programs/UzenetRadio/build/ssl-recovery-results.json",
+  "latest_tls_investigation": "/home/datastream/dev/uzenet-master/build/radio-tls-investigation-20261123/results.json",
+  "latest_rom_install": "/home/datastream/dev/uzenet-master/build/radio-ram-retry-20261125/install-radio35-330/results.json",
+  "latest_radio_gui_evidence": "/home/datastream/dev/uzenet-master/build/radio-gui-20261125/FINAL-VALIDATION.json",
+  "latest_hardware_playback_evidence": "/home/datastream/dev/uzenet-master/build/radio-gui-20261125/capture331/playback-summary.json",
+  "pending_account_pairing": "User requested D3thAdd3r; hardware still GuestC5DDE41C. Waiting for UZEBOX SD in USB reader, then normal UN_TOOL browser pairing.",
+  "pending_sd_copy_script": "/home/datastream/dev/uzenet-master/build/radio-gui-20261125/copy-sd.py"
+}

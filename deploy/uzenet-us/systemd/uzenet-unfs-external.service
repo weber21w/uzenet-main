@@ -1,0 +1,22 @@
+[Unit]
+Description=UzeNet public music search and validated cache
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+UMask=0027
+RuntimeDirectory=uzenet-unfs-external
+RuntimeDirectoryMode=0750
+ExecStart=/usr/bin/python3 /usr/local/lib/uzenet-unfs/external_cache.py --config /etc/uzenet/unfs/external.json
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=Check UzeNet enrollment TLS leaf lifetime
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=7d
+RandomizedDelaySec=6h
+Persistent=true
+Unit=uzenet-enrollment-cert-renew.service
+
+[Install]
+WantedBy=timers.target

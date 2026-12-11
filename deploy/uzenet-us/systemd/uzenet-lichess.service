@@ -1,0 +1,27 @@
+[Unit]
+Description=UzeNet Lichess Sidecar
+Wants=network-online.target
+After=network-online.target uzenet-room.service
+Requires=uzenet-room.service
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+EnvironmentFile=/etc/uzenet/api.env
+ExecStart=/usr/local/bin/uzenet-lichess
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/run/uzenet /var/lib/uzenet
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+SyslogIdentifier=uzenet-lichess
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

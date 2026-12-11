@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh public UzeNet server directory
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=60s
+Unit=uzenet-directory.service
+
+[Install]
+WantedBy=timers.target
