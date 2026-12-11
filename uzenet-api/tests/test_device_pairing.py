@@ -29,6 +29,8 @@ def tls_request(port, ca, line):
 
 
 def run(out):
+    try: import qrcode  # noqa: F401  (the enroll server builds the pairing QR with it)
+    except ImportError: raise SystemExit("FAIL: qrcode is missing; install uzenet-api/requirements.txt")
     out.mkdir(parents=True,exist_ok=False)
     app=UzeNetApplication({"UZENET_EMAIL_VERIFICATION_REQUIRED": "0", "UZENET_DB_PATH":str(out/"accounts.db"),"UZENET_DEVICE_PEPPER":PEPPER,
         "UZENET_SESSION_SECRET":"pairing-test-session-secret-at-least-32-characters","UZENET_SCRYPT_N":"1024",

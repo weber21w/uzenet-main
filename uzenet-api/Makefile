@@ -34,6 +34,12 @@ test:
 	@python3 tests/test_rom_catalog.py
 	@python3 tests/test_updater_downloads.py
 	@python3 tests/test_schema_upgrade.py
+	@python3 tests/test_device_pairing.py
+	@python3 tests/test_account_enrollment.py
+	@python3 tests/test_admin_audit_lookup.py
+	@python3 tests/test_fujinet_names.py
+	@python3 tests/test_public_tool_update.py
+	@python3 tests/test_timezone.py
 
 install:
 	@chmod +x install-uzenet-api.sh
