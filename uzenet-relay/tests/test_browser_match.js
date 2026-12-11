@@ -245,6 +245,11 @@ async function main() {
     // a deployed site, where it would post in its public chat.
     const chatCheck = async () => {
       if (a.site) return;
+      // The fresh relay has no messages: the page says so.
+      const empty = await waitFor('the empty-chat line', () => cdp.eval(`(() => {
+        const l = document.getElementById('chatLog');
+        return l.classList.contains('loaded') && getComputedStyle(l, '::before').content; })()`), 15000);
+      assert.match(empty, /No messages yet/);
       const n = 'native says hi ' + process.pid;
       assert.ok((await api.cmd('NETPLAY_LOBBY CHAT ' + n)).ok, 'native could not chat');
       await waitFor('the native message on the page', () => cdp.eval(

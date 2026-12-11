@@ -367,7 +367,8 @@
     var latest = pv.getUint32(0);
     var count = p[4];
     var log = $('chatLog');
-    var atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+    log.classList.add('loaded');   // an empty log now means no messages, not "still loading"
+    var atBottom =log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
     var last = chat.after;
     if (latest < chat.after) last = 0;   // the relay restarted: its ids start over
     for (var i = 0; i < count && 8 + (i + 1) * CHAT_ENTRY <= p.length; i++) {
