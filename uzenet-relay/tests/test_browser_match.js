@@ -247,6 +247,18 @@ async function main() {
     const cdp = await Cdp.launch(a.chrome, path.join(work, 'chrome-profile'), a.headed);
     const pressReady = () => cdp.eval(`(() => { const b = document.getElementById('readyMatch');
       if (!b.disabled && b.textContent === 'Ready') b.click(); return b.textContent === 'Not ready'; })()`);
+    // Load the library game with the native emulator's ROM file name.
+    const loadLibraryRom = async () => {
+      await waitFor('the game library', () => cdp.eval(`(() => { const b = document.getElementById('loadLibrary');
+        return !!b && !b.disabled; })()`), 60000);
+      assert.ok(await cdp.eval(`(async () => {
+        const d = await (await fetch('/api/roms')).json();
+        const g = (d.roms || d).find(r => r.file_name === ${JSON.stringify(path.basename(a.rom))});
+        if (!g) return false;
+        document.getElementById('libraryGame').value = String(g.id);
+        document.getElementById('loadLibrary').click(); return true; })()`), 'the ROM is not in the site\'s game library');
+      await waitFor('the game to load', () => cdp.eval(`!document.getElementById('hostMatch').disabled`), 30000);
+    };
     // Lobby chat both ways: the page's chat box and NETPLAY_LOBBY CHAT. On a
     // deployed site only with --chat, and then only the page's one message.
     const chatCheck = async () => {
@@ -307,8 +319,9 @@ async function main() {
         assert.match(row, /browser test/, 'the host\'s note is listed');
         assert.match(await cdp.eval(`document.getElementById('versionCounts').textContent`), /1 waiting/);
       } else {
-        await waitFor('the page to load the game library', () => cdp.eval(`(() => { const b = document.getElementById('joinMatch');
-          return !!b && !b.disabled; })()`), 60000);
+        // A private match is not listed, so the page cannot know its game:
+        // the friend loads it first, as the invite tells them to.
+        await loadLibraryRom();
       }
       assert.equal(await cdp.eval(`document.getElementById('joinCode').value`), code);
       await chatCheck();
@@ -343,16 +356,7 @@ async function main() {
       // Browser host: pick the game from the library, add a note, host.
       await startSite('Test game');
       await cdp.send('Page.navigate', { url: origin + '/emu_lobby/' + (wsArg ? '?' + wsArg.slice(1) : '') });
-      await waitFor('the game library', () => cdp.eval(`(() => { const b = document.getElementById('loadLibrary');
-        return !!b && !b.disabled; })()`), 60000);
-      // The library game with the native emulator's ROM file name.
-      assert.ok(await cdp.eval(`(async () => {
-        const d = await (await fetch('/api/roms')).json();
-        const g = (d.roms || d).find(r => r.file_name === ${JSON.stringify(path.basename(a.rom))});
-        if (!g) return false;
-        document.getElementById('libraryGame').value = String(g.id);
-        document.getElementById('loadLibrary').click(); return true; })()`), 'the ROM is not in the site\'s game library');
-      await waitFor('the game to load', () => cdp.eval(`!document.getElementById('hostMatch').disabled`), 30000);
+      await loadLibraryRom();
       await chatCheck();
       if (!a.site) {
         await cdp.eval(`document.getElementById('chatAsk').click(); true`);
