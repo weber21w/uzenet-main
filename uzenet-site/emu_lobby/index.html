@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UzeNet emulator lobby</title><link rel="stylesheet" href="/app.css?v=20261020-accounts">
+<style>
+.lobbyTools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:12px 0}
+.lobbyTools input[type=search]{min-width:14em}
+table.matches{width:100%;border-collapse:collapse;margin:8px 0}
+table.matches th,table.matches td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(127,127,127,.25);vertical-align:middle}
+table.matches td.code{font-family:ui-monospace,monospace;letter-spacing:.08em}
+table.matches tr.playing td{opacity:.6}
+table.matches tr.invited td{background:rgba(255,200,0,.12)}
+table.matches td.actions{white-space:nowrap}
+table.matches .note{font-size:.85em;opacity:.8;font-style:italic}
+#versionCounts{margin:4px 0 8px}
+#hostInvite input{min-width:22em;max-width:100%}
+.small{font-size:.9em}
+#emuArea[hidden]{display:none}
+#emuScreen canvas{display:block;margin:12px auto;max-width:100%;image-rendering:pixelated;background:#000}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row[hidden],#versionCounts[hidden],#inviteHint[hidden],#chatCard[hidden]{display:none}
+#chatLog{height:14em;overflow-y:auto;border:1px solid rgba(127,127,127,.3);border-radius:6px;padding:6px 8px;font-size:.95em}
+#chatLog .msg{margin:2px 0;overflow-wrap:anywhere}
+#chatLog.loaded:empty::before{content:"No messages yet. Say hi, or ask who wants a match.";opacity:.6;font-style:italic}
+#chatLog .time{opacity:.6;font-size:.85em;margin-right:6px}
+#chatLog .who{font-weight:600;margin-right:4px}
+#chatText{flex:1;min-width:12em}
+#chatLog .matchPost{background:rgba(255,200,0,.10);border-radius:4px;padding:2px 4px}
+#chatLog .matchPost.gone{background:none;opacity:.6}
+#chatLog .matchAction{margin-left:8px}
+#chatLog .matchAction .btn{padding:1px 8px;font-size:.85em}
+#chatLog .wantedPost{background:rgba(0,160,255,.10);border-radius:4px;padding:2px 4px}
+#chatLog .why{opacity:.75;font-size:.85em}
+</style></head>
+<body>
+<header class="topbar"><a class="wordmark" href="/">Uze<span>Net</span></a>
+<nav class="nav"><a href="/try/">Play</a><a href="/emu_lobby/">Emulator lobby</a><a href="/servers.html">Servers</a><a href="/account.html">Account</a></nav></header>
+<main class="narrow wide">
+<section class="card pageCard">
+<h1>Emulator lobby</h1>
+<p>Netplay matches waiting for a second player, from CUzeboxEX on any computer and from this page.
+This is emulator netplay (two emulators running the same game in lockstep), not Uzenet gameplay.</p>
+<p class="hint">Players can only be matched when they run the same game (same ROM) and the same CUzeboxEX version.</p>
+<div class="lobbyTools">
+<label>Game <input type="search" id="filterText" placeholder="Search games or hosts"></label>
+<label>Version <select id="filterVersion"><option value="">All versions</option></select></label>
+<label><input type="checkbox" id="showPlaying"> Show matches being played</label>
+<button class="btn" id="refresh" type="button">Refresh</button>
+</div>
+<div id="lobbyMessage" role="status">Connecting to the lobby…</div>
+<div id="versionCounts" class="small" hidden></div>
+<table class="matches" id="matchTable" hidden>
+<thead><tr><th>Game</th><th>Host</th><th>Version</th><th>Status</th><th>Room code</th><th></th></tr></thead>
+<tbody id="matchRows"></tbody>
+</table>
+</section>
+
+<section class="card pageCard" id="chatCard">
+<h2>Lobby chat</h2>
+<p class="small">Everyone in the emulator lobby sees this, in CUzeboxEX and on this page. Messages are not saved: the
+server keeps the last ones for up to an hour. New public matches are announced here too. Be kind, and don't share
+personal details.</p>
+<div id="chatLog" role="log" aria-live="polite"></div>
+<form class="row" id="chatForm" autocomplete="off">
+<label>Name <input id="chatName" maxlength="12" size="12" autocomplete="nickname"></label>
+<input id="chatText" maxlength="119" placeholder="Say something" aria-label="Message">
+<button class="btn" id="chatSend" type="submit">Send</button>
+<button class="btn" id="chatAsk" type="button" title="Post that you want to play the game loaded (or picked in the library) below; you are told when someone hosts it">Looking for a match</button>
+</form>
+<div id="chatStatus" class="small" role="status"></div>
+</section>
+
+<section class="card pageCard">
+<h2>Join from CUzeboxEX</h2>
+<p id="inviteHint" hidden>You were invited to match <b id="inviteHintCode" class="code"></b>. Join it from CUzeboxEX with
+that room code, or in your browser below.</p>
+<ol>
+<li>Load the same game as the host.</li>
+<li>Open the menu at the top of the window: <b>Netplay → Simple Netplay</b>.</li>
+<li>Choose <b>Browse games</b> and pick the match, or choose <b>Join game</b> and type its room code.</li>
+</ol>
+<p class="small">To host, choose <b>Host game</b>; your match appears here until someone joins. Its
+<b>Copy invite link</b> button gives a link to send to a friend.
+The lobby server is set in <b>Netplay Settings → Lobby server</b> (default <code>uzenet.us</code>).
+An emulator older than the lobby still connects with a room code, but is not listed.</p>
+</section>
+
+<section class="card pageCard" id="browserPlay">
+<h2>Play in your browser</h2>
+<div id="emuUnavailable" role="status">Checking for the browser emulator…</div>
+<div id="emuArea" hidden>
+<p>Pick a game from the library or load your own copy, then host a match or join one from the list. Joining a match
+fetches its game from the library when it is there. The browser emulator plays through the server relay. It is
+CUzeboxEX <b id="emuVersion"></b>, so it can play native players on that version only.</p>
+<div class="row">
+<label>Your name <input id="playerName" maxlength="12" autocomplete="nickname"></label>
+</div>
+<div class="row">
+<label>Game library <select id="libraryGame" disabled></select></label>
+<button class="btn" id="loadLibrary" type="button" disabled>Load</button>
+<label>or your own ROM <input id="romFile" type="file" accept=".uze,.hex" disabled></label>
+<span id="libraryStatus" class="small"></span>
+</div>
+<div class="row">
+<label>Note for your match <input id="matchNote" maxlength="31" size="24" placeholder="e.g. best of 3"></label>
+<button class="btn" id="hostMatch" type="button" disabled>Host a match</button>
+<label>Room code <input id="joinCode" maxlength="8" size="9" autocapitalize="characters"></label>
+<button class="btn" id="joinMatch" type="button" disabled>Join</button>
+<button class="btn" id="readyMatch" type="button" disabled>Ready</button>
+<button class="btn" id="startMatch" type="button" disabled>Start</button>
+<button class="btn" id="leaveMatch" type="button" disabled>Leave</button>
+</div>
+<div id="emuStatus" role="status">Loading emulator…</div>
+<div class="row" id="hostInvite" hidden>
+<label>Invite link <input id="inviteUrl" readonly></label>
+<button class="btn" id="copyInvite" type="button">Copy invite link</button>
+</div>
+<div id="emuScreen"><canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas></div>
+<p class="small">Keyboard: arrows move · Enter starts · A/S/Q/W are B/A/Y/X · Shift keys are L/R. Keep this tab visible while playing.</p>
+</div>
+</section>
+</main>
+<script src="lobby.js?v=20261212-1"></script>
+<script src="/presence.js?v=20261025-1"></script>
+</body></html>

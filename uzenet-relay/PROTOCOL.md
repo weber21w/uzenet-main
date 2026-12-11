@@ -157,3 +157,139 @@ Current server timeout:
 
 This pass adds lightweight public-room discovery over the same UDP relay protocol.
 Hosts may mark a room public or private at create time. Public rooms with only a host present are returned by `UZRLT_LIST_REQ`, so clients can browse and auto-join without manually typing the room code. Private rooms remain code-only and are not listed.
+
+
+## Emulator lobby
+
+The emulator lobby lists netplay matches between emulators (CUzeboxEX, native
+or in a browser). It is separate from Uzenet gameplay. A lobby match is an
+ordinary public room, so joining, punching and relaying work as above.
+
+### Creating and joining with a version
+
+`CREATE_REQ` and `JOIN_REQ` may carry `uzrl_room_req_v3_t`: the v2 request
+(`uzrl_room_req_t`, `room_flags`, `game_title[48]`) followed by
+`emu_version[32]`, the emulator's version name (CUzeboxEX `VER_NAME`). Older
+relays read only the prefix they know.
+
+- A `CREATE_REQ` whose `room_flags` include `PUBLIC_ROOM (0x10)` and
+  `EMU_LOBBY (0x20)` makes a lobby match. Its `app_id` is the ROM CRC.
+- A `JOIN_REQ` to a room created with a version must give the same version.
+  Otherwise the relay answers `ERROR` with code `VERSION_MISMATCH (10)` and the
+  text `VERSION MISMATCH: HOST HAS <version>`. The room-full and app checks
+  still apply.
+- A `CREATE_REQ` may instead carry `uzrl_room_req_v4_t`: v3 followed by
+  `note[32]`, a short printable-ASCII note from the host ("best of 3") that the
+  lobby list shows with the match.
+
+The relay limits how many rooms one IP address hosts at once
+(`--max-rooms-per-ip`, default 4). A `CREATE_REQ` over the limit gets `ERROR`
+with code `TOO_MANY_ROOMS (11)`. A host that opens a new room leaves its old
+one first, so this only stops one address from filling the lobby. Addresses
+given with `--gateway` (the WebSocket gateway, which carries many browsers
+from one address and limits them itself) are exempt.
+
+### `LOBBY_LIST_REQ (0x16)` -> `LOBBY_LIST (0x38)`
+
+Request payload, `uzrl_lobby_list_req_t` (40 bytes):
+
+- `app_id_be`: ROM CRC to match, or `0` for any game
+- `offset_be`: first match to return
+- `limit`: matches to return, at most 8 (`0` means 8)
+- `flags`: `INCLUDE_FULL (0x01)` also lists matches that a guest has joined
+- `emu_version[32]`: version to match, or empty for any
+
+Matches are ordered oldest first. The reply, `uzrl_lobby_list_resp_t`, carries
+`total_be` (all matches that pass the filters), `offset_be`, `count` and then
+`count` entries of `uzrl_lobby_entry_t` (144 bytes each); only those entries are
+sent:
+
+- `room_code[8]`, `host_name[16]`, `game_title[48]`
+- `app_id_be` (ROM CRC), `emu_version[32]`
+- `age_s_be`: seconds since the match was created
+- `member_count`
+- `flags`: `PUBLIC_ROOM | EMU_LOBBY`, plus `IN_PROGRESS (0x40)` once a guest has joined
+- `note[32]`: the host's note, empty if none
+
+A relay without the lobby answers `ERROR` (`UNSUPPORTED`). Lobby matches also
+appear in the older `LIST_REQ` public-room list.
+
+### `LOBBY_CHAT_REQ (0x17)` -> `LOBBY_CHAT (0x39)`
+
+The lobby chat: one public channel per relay, kept in memory (the last 64
+messages, for an hour at most). No session is needed.
+
+Request payload, `uzrl_lobby_chat_req_t` (144 bytes; the first 140 alone are
+an ordinary message, as older clients send):
+
+- `after_id_be`: the last message id the client has, or `0`
+- `name[16]`: the sender's name (only used when posting; empty becomes `Player`)
+- `text[120]`: a message to post first, or empty to only fetch. Characters
+  outside printable ASCII become spaces and outer spaces are removed.
+- `flags`: `WANTED (0x02)` makes the post a request for a game: `text` is the
+  game's title (47 characters at most) and the relay posts
+  `wants to play <title>` with `flags` `WANTED`. One a minute per sender;
+  more get `CHAT_LIMIT`.
+- 3 reserved bytes
+
+The reply, `uzrl_lobby_chat_resp_t`, carries `latest_id_be`, `count` and
+`count` entries of `uzrl_chat_entry_t` (144 bytes each: `id_be`, `age_s_be`,
+`flags`, a reserved byte, `name[16]`, `text[120]`), oldest first. With `after_id` 0, or an id above
+`latest_id` (from before a relay restart), they are the newest 8; otherwise the
+first 8 after `after_id`, and the client asks again while `latest_id` is past
+the last one it got. Ids start at 1 and only grow while the relay runs.
+
+Posting too fast gets `ERROR` `CHAT_LIMIT (12)`: each sender may post 4
+messages at once and then one every 3 seconds, and the relay takes at most 60
+a minute from everyone. A sender is an IP address; for a `--gateway` address,
+the browser's address the gateway reported with `GATEWAY_CLIENT`, else the
+gateway's address and port (one per browser). A relay started with
+`--no-chat` answers `ERROR` `CHAT_OFF (13)`; older relays answer `UNSUPPORTED`.
+
+A post is refused with `ERROR` `CHAT_REFUSED (14)` when its text or name
+contains a word from the relay's `--chat-blocklist`, or its sender is blocked
+(see `CHAT_ADMIN_REQ`), and with `NAME_TAKEN (15)` when another sender used
+that name (any letter case) in the lobby in the last hour, in the chat or as a
+match host. `Player` is everyone's. Hidden messages and everything from a
+blocked sender are left out of replies.
+
+When a public emulator lobby match opens, the relay posts a line itself, with
+`flags` `MATCH (0x01)`: `name` is the host's name and `text` reads
+`is hosting <title> - <note> - room <CODE>` (no note part when there is none),
+always ending with the room code, which clients use to offer a join. The
+title and note are shortened if needed, never the code. One sender's matches
+are announced at most once a minute, the announcement counts against the
+sender's chat limits, and none is posted with `--no-chat`. Hosting a match
+also makes the host's name theirs, as posting does.
+
+### `GATEWAY_CLIENT (0x18)`
+
+Sent by a WebSocket gateway on each of its UDP sockets, before anything else:
+`uzrl_gateway_client_t`, `ip[48]`, the browser's address as text. The relay
+uses it as the sender for chat limits, names and blocks. It takes it only from
+`--gateway` addresses and ignores it from anyone else. No reply.
+
+### `CHAT_ADMIN_REQ (0x19)` -> `CHAT_ADMIN (0x3A)`
+
+Moderation, for `uzenet-relay-admin`. Payload `uzrl_chat_admin_req_t`:
+`token[64]` (the contents of the relay's `--admin-token-file`), `op`, 3
+reserved bytes, `id_be`, `minutes_be`. `op` is `LIST (1)` (the newest
+messages with ids, senders and names), `HIDE (2)` message `id`, `BLOCK (3)`
+the sender of message `id` for `minutes` (default 60; also hides everything
+they said), or `UNBLOCK (4)` everyone. The reply is a short text report. A
+wrong token, or a relay without `--admin-token-file`, gets `ERROR`
+`CHAT_REFUSED`.
+
+### Browser clients
+
+`uzenet-relay-ws` lets browsers use this protocol over WebSocket: each binary
+WebSocket message is one datagram to or from the relay, through a UDP socket
+of its own per connection, so the relay sees each browser as a separate
+client. Browsers ask for relay only (`want_direct = 0`), so native peers never
+try to punch to them. The 10-byte port announcement that Emscripten's socket
+layer sends first (`FF FF FF FF 'p' 'o' 'r' 't'` + port) is dropped.
+
+The gateway refuses (HTTP 403) a WebSocket from a page on another website:
+the browser's `Origin` must name the host the request was sent to, or one of
+`--allowed-origin` / `UZENET_RELAY_WS_ORIGINS`. Clients that send no `Origin`
+(not browsers) are let through; they could use the UDP relay directly anyway.

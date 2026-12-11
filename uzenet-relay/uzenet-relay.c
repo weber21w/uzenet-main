@@ -7,6 +7,7 @@
 #include <signal.h>
 #include <stdarg.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,8 +58,67 @@ typedef struct {
 	uint8_t room_flags;
 	char host_name[UZRL_NAME_LEN];
 	char game_title[UZRL_GAME_TITLE_LEN];
+	char emu_version[UZRL_EMU_VERSION_LEN];
+	char note[UZRL_LOBBY_NOTE_LEN];
 	uint64_t created_ms;
 } uzrl_room_t;
+
+#define UZRL_DEFAULT_MAX_ROOMS_PER_IP 4
+#define UZRL_MAX_GATEWAYS 4
+
+/* Lobby chat: kept in memory only. */
+#define UZRL_CHAT_KEEP 64                 /* newest messages kept */
+#define UZRL_CHAT_MAX_AGE_MS 3600000ULL   /* and for an hour at most */
+#define UZRL_CHAT_SENDERS 128             /* rate-limit slots, least recently used reused */
+#define UZRL_CHAT_BURST 4                 /* messages one sender may send at once */
+#define UZRL_CHAT_REFILL_MS 3000ULL       /* then one more every 3 s */
+#define UZRL_CHAT_PER_MINUTE 60           /* from everyone together */
+
+#define UZRL_CHAT_MATCH_GAP_MS 60000ULL   /* one "is hosting" line per sender a minute */
+#define UZRL_CHAT_WANTED_GAP_MS 60000ULL  /* and one "wants to play" */
+#define UZRL_CHAT_NAMES 256               /* names in use, for UZRL_ERR_NAME_TAKEN */
+#define UZRL_CHAT_NAME_KEEP_MS 3600000ULL /* a name stays someone's for an hour */
+#define UZRL_CHAT_BLOCKS 64
+#define UZRL_CHAT_WORDS 256
+#define UZRL_CHAT_WORD_LEN 40
+#define UZRL_GATEWAY_CLIENTS 1024         /* gateway UDP port -> browser address */
+#define UZRL_KEY_LEN 80
+
+typedef struct {
+	uint32_t id;
+	uint64_t at_ms;
+	uint8_t flags;
+	uint8_t hidden;
+	char key[UZRL_KEY_LEN];               /* sender, for moderation; never sent to clients */
+	char name[UZRL_NAME_LEN];
+	char text[UZRL_CHAT_TEXT_LEN];
+} uzrl_chat_msg_t;
+
+typedef struct {
+	char key[UZRL_KEY_LEN];
+	uint64_t last_ms;
+	uint32_t tokens_milli;
+	uint64_t last_match_ms;
+	uint64_t last_wanted_ms;
+} uzrl_chat_sender_t;
+
+typedef struct {
+	char lname[UZRL_NAME_LEN];            /* lower case */
+	char key[UZRL_KEY_LEN];
+	uint64_t last_ms;
+} uzrl_chat_name_t;
+
+typedef struct {
+	char key[UZRL_KEY_LEN];
+	uint64_t until_ms;
+} uzrl_chat_block_t;
+
+typedef struct {
+	char gw_ip[64];
+	uint16_t port;
+	char ip[48];
+	uint64_t last_ms;
+} uzrl_gateway_client_entry_t;
 
 typedef struct {
 	int sockfd;
@@ -67,6 +127,29 @@ typedef struct {
 	char bind_port_str[16];
 	char state_dir[256];
 	int verbose;
+	/* Rooms one IP address may host at once; 0 = no limit. */
+	int max_rooms_per_ip;
+	/* Addresses of WebSocket gateways (uzenet-relay-ws), which carry many
+	 * browsers from one address and limit them themselves. */
+	char gateways[UZRL_MAX_GATEWAYS][64];
+	int gateway_count;
+	int chat_off;
+	uint32_t chat_next_id;
+	uzrl_chat_msg_t chat[UZRL_CHAT_KEEP];
+	uzrl_chat_sender_t chat_senders[UZRL_CHAT_SENDERS];
+	uint64_t chat_minute_start_ms;
+	int chat_minute_count;
+	uzrl_chat_name_t chat_names[UZRL_CHAT_NAMES];
+	uzrl_chat_block_t chat_blocks[UZRL_CHAT_BLOCKS];
+	uzrl_gateway_client_entry_t gw_clients[UZRL_GATEWAY_CLIENTS];
+	/* --chat-blocklist: words refused in messages and names, reloaded when the file changes. */
+	char chat_words_path[256];
+	time_t chat_words_mtime;
+	int chat_word_count;
+	char chat_words[UZRL_CHAT_WORDS][UZRL_CHAT_WORD_LEN];
+	/* --admin-token-file; empty = no moderation commands. */
+	char admin_token_path[256];
+	char admin_token[64];
 	uint64_t started_ms;
 	uint64_t last_status_ms;
 	uzrl_client_t clients[UZRL_MAX_CLIENTS];
@@ -157,6 +240,19 @@ static void sanitize_game_title(char *title)
 		strncpy(title, "UNKNOWN GAME", UZRL_GAME_TITLE_LEN - 1);
 		title[UZRL_GAME_TITLE_LEN - 1] = '\0';
 	}
+}
+
+/* Version names are printable ASCII without spaces; anything else is dropped. */
+static void sanitize_emu_version(char *ver)
+{
+	size_t i;
+	size_t o = 0;
+	ver[UZRL_EMU_VERSION_LEN - 1] = '\0';
+	for (i = 0; i < UZRL_EMU_VERSION_LEN - 1 && ver[i]; ++i) {
+		unsigned char c = (unsigned char)ver[i];
+		if (c > 32 && c < 127) ver[o++] = (char)c;
+	}
+	ver[o] = '\0';
 }
 
 static void sanitize_room_code(char *code)
@@ -256,6 +352,19 @@ static void addr_to_string(const struct sockaddr_storage *addr, socklen_t addr_l
 	if (out_sz) {
 		strncpy(out, tmp, out_sz - 1);
 		out[out_sz - 1] = '\0';
+	}
+}
+
+/* The address without the port; IPv4-mapped IPv6 becomes plain IPv4. */
+static void addr_ip_string(const struct sockaddr_storage *addr, char *out, size_t out_sz)
+{
+	out[0] = '\0';
+	if (addr->ss_family == AF_INET) {
+		inet_ntop(AF_INET, &((const struct sockaddr_in *)addr)->sin_addr, out, (socklen_t)out_sz);
+	} else if (addr->ss_family == AF_INET6) {
+		const struct in6_addr *a6 = &((const struct sockaddr_in6 *)addr)->sin6_addr;
+		if (IN6_IS_ADDR_V4MAPPED(a6)) inet_ntop(AF_INET, &a6->s6_addr[12], out, (socklen_t)out_sz);
+		else inet_ntop(AF_INET6, a6, out, (socklen_t)out_sz);
 	}
 }
 
@@ -368,7 +477,7 @@ static void send_error(uzrl_server_t *srv, const struct sockaddr_storage *addr, 
 	uzrl_error_t err;
 	memset(&err, 0, sizeof(err));
 	err.code_be = htons(code);
-	strncpy(err.message, msg, sizeof(err.message) - 1);
+	snprintf(err.message, sizeof(err.message), "%s", msg);
 	send_packet_raw(srv, addr, addr_len, UZRLT_ERROR, 0, session_id, room_id, 0, &err, sizeof(err));
 }
 
@@ -503,9 +612,55 @@ static void destroy_client(uzrl_server_t *srv, uzrl_client_t *client, const char
 	free_client(client);
 }
 
-static int parse_room_req(const uint8_t *payload, size_t payload_len, uzrl_room_req_t *out, uint8_t *room_flags, char *game_title)
+/* Same printable-ASCII rule as titles, but an empty note stays empty. */
+static void sanitize_note(char *note)
+{
+	size_t i;
+	note[UZRL_LOBBY_NOTE_LEN - 1] = '\0';
+	for (i = 0; i < UZRL_LOBBY_NOTE_LEN - 1 && note[i]; ++i) {
+		unsigned char c = (unsigned char)note[i];
+		if (c < 32 || c > 126) note[i] = ' ';
+	}
+	for (i = strlen(note); i > 0 && note[i - 1] == ' '; --i) note[i - 1] = '\0';
+}
+
+/* Returns 1 when the host at src may open another room. */
+static int room_quota_ok(uzrl_server_t *srv, const struct sockaddr_storage *src)
+{
+	char ip[64];
+	char other[64];
+	int hosted = 0;
+	if (srv->max_rooms_per_ip <= 0) return 1;
+	addr_ip_string(src, ip, sizeof(ip));
+	for (int g = 0; g < srv->gateway_count; ++g) if (!strcmp(ip, srv->gateways[g])) return 1;
+	for (int i = 0; i < UZRL_MAX_ROOMS; ++i) {
+		const uzrl_client_t *host;
+		if (!srv->rooms[i].used) continue;
+		host = find_client_by_session(srv, srv->rooms[i].host_session_id);
+		if (!host) continue;
+		addr_ip_string(&host->addr, other, sizeof(other));
+		if (!strcmp(ip, other)) ++hosted;
+	}
+	return hosted < srv->max_rooms_per_ip;
+}
+
+static int parse_room_req(const uint8_t *payload, size_t payload_len, uzrl_room_req_t *out, uint8_t *room_flags, char *game_title, char *emu_version, char *note)
 {
 	if (payload_len < sizeof(*out)) return -1;
+	if (note != NULL) {
+		note[0] = '\0';
+		if (payload_len >= sizeof(uzrl_room_req_v4_t)) {
+			memcpy(note, payload + offsetof(uzrl_room_req_v4_t, note), UZRL_LOBBY_NOTE_LEN);
+			sanitize_note(note);
+		}
+	}
+	if (emu_version != NULL) {
+		emu_version[0] = '\0';
+		if (payload_len >= sizeof(uzrl_room_req_v3_t)) {
+			memcpy(emu_version, payload + offsetof(uzrl_room_req_v3_t, emu_version), UZRL_EMU_VERSION_LEN);
+			sanitize_emu_version(emu_version);
+		}
+	}
 	memcpy(out, payload, sizeof(*out));
 	out->room_code[UZRL_ROOM_CODE_LEN - 1] = '\0';
 	out->name[UZRL_NAME_LEN - 1] = '\0';
@@ -536,6 +691,8 @@ static void update_client_endpoint(uzrl_client_t *client, const struct sockaddr_
 	client->last_seen_ms = now_ms();
 }
 
+static void chat_post_match(uzrl_server_t *srv, const struct sockaddr_storage *src, const uzrl_room_t *room);
+
 static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
 	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
 {
@@ -545,9 +702,11 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 	uzrl_room_resp_t resp;
 	char ab[128];
 	char game_title[UZRL_GAME_TITLE_LEN];
+	char emu_version[UZRL_EMU_VERSION_LEN];
+	char note[UZRL_LOBBY_NOTE_LEN];
 	uint8_t room_flags = UZRL_FLAG_PUBLIC_ROOM;
 
-	if (parse_room_req(payload, payload_len, &req, &room_flags, game_title) != 0) {
+	if (parse_room_req(payload, payload_len, &req, &room_flags, game_title, emu_version, note) != 0) {
 		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "bad create payload");
 		return;
 	}
@@ -570,6 +729,10 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 		send_error(srv, src, src_len, client->session_id, 0, UZRL_ERR_ROOM_EXISTS, "room exists");
 		return;
 	}
+	if (!room_quota_ok(srv, src)) {
+		send_error(srv, src, src_len, client->session_id, 0, UZRL_ERR_TOO_MANY_ROOMS, "too many rooms from this address");
+		return;
+	}
 	room = alloc_room(srv);
 	if (!room) {
 		send_error(srv, src, src_len, client->session_id, 0, UZRL_ERR_INTERNAL, "room table full");
@@ -581,9 +744,11 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 	} else generate_room_code(srv, room->room_code);
 	room->app_id = client->app_id;
 	room->host_session_id = client->session_id;
-	room->room_flags = (room_flags & UZRL_FLAG_PUBLIC_ROOM);
+	room->room_flags = (room_flags & (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY));
 	snprintf(room->host_name, sizeof(room->host_name), "%s", client->name);
 	snprintf(room->game_title, sizeof(room->game_title), "%s", game_title);
+	snprintf(room->emu_version, sizeof(room->emu_version), "%s", emu_version);
+	snprintf(room->note, sizeof(room->note), "%s", note);
 	client->room_id = room->room_id;
 	client->seat_index = UZRL_ROOM_HOST_SEAT;
 	fill_room_response(&resp, room, client, room_member_count(room));
@@ -594,9 +759,13 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 		UZRL_FLAG_ROOM_OWNER,
 		room->room_id, &resp, sizeof(resp));
 	addr_to_string(src, src_len, ab, sizeof(ab));
-	srv_log(srv, "Created room %s app=%08X host=%s session=%08X name=%s public=%u title=%s",
+	srv_log(srv, "Created room %s app=%08X host=%s session=%08X name=%s public=%u lobby=%u version=%s title=%s",
 		room->room_code, room->app_id, ab, client->session_id, client->name,
-		(room->room_flags & UZRL_FLAG_PUBLIC_ROOM) ? 1U : 0U, room->game_title);
+		(room->room_flags & UZRL_FLAG_PUBLIC_ROOM) ? 1U : 0U,
+		(room->room_flags & UZRL_FLAG_EMU_LOBBY) ? 1U : 0U,
+		room->emu_version[0] ? room->emu_version : "-", room->game_title);
+	if ((room->room_flags & (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY)) == (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY))
+		chat_post_match(srv, src, room);
 }
 
 static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
@@ -607,9 +776,10 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 	uzrl_client_t *client;
 	uzrl_room_resp_t resp;
 	char ab[128];
+	char emu_version[UZRL_EMU_VERSION_LEN];
 	uint32_t app;
 
-	if (parse_room_req(payload, payload_len, &req, NULL, NULL) != 0) {
+	if (parse_room_req(payload, payload_len, &req, NULL, NULL, emu_version, NULL) != 0) {
 		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "bad join payload");
 		return;
 	}
@@ -624,6 +794,17 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 	}
 	if (room->guest_session_id) {
 		send_error(srv, src, src_len, hdr_session_id, room->room_id, UZRL_ERR_ROOM_FULL, "room full");
+		return;
+	}
+	/* Netplay only works between identical emulator versions. Rooms made by
+	 * clients that send no version keep the old behaviour. */
+	if (room->emu_version[0] && strcmp(room->emu_version, emu_version) != 0) {
+		char msg[48];
+		snprintf(msg, sizeof(msg), "VERSION MISMATCH: HOST HAS %s", room->emu_version);
+		send_error(srv, src, src_len, hdr_session_id, room->room_id, UZRL_ERR_VERSION_MISMATCH, msg);
+		addr_to_string(src, src_len, ab, sizeof(ab));
+		srv_log(srv, "Refused join of room %s from %s: version %s, host has %s",
+			room->room_code, ab, emu_version[0] ? emu_version : "-", room->emu_version);
 		return;
 	}
 	client = hdr_session_id ? find_client_by_session(srv, hdr_session_id) : NULL;
@@ -787,6 +968,504 @@ static void handle_list_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 	send_packet_raw(srv, src, src_len, UZRLT_ROOM_LIST, 0U, hdr_session_id, 0U, 0U, &resp, sizeof(resp));
 }
 
+/*
+ * Emulator matchmaking lobby: public rooms flagged UZRL_FLAG_EMU_LOBBY,
+ * filtered by game (app_id = ROM CRC) and emulator version, oldest first so
+ * the player who has waited longest is matched first. A lobby match is an
+ * ordinary relay room, so joining one uses JOIN_REQ with its room code.
+ */
+static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_lobby_list_req_t req;
+	uzrl_lobby_list_resp_t resp;
+	int order[UZRL_MAX_ROOMS];
+	int n = 0;
+	unsigned offset;
+	unsigned limit;
+	uint32_t app_id;
+	uint64_t now = now_ms();
+
+	memset(&req, 0, sizeof(req));
+	memcpy(&req, payload, payload_len < sizeof(req) ? payload_len : sizeof(req));
+	app_id = ntohl(req.app_id_be);
+	sanitize_emu_version(req.emu_version);
+	offset = ntohs(req.offset_be);
+	limit = req.limit ? req.limit : UZRL_LOBBY_LIST_MAX;
+	if (limit > UZRL_LOBBY_LIST_MAX) limit = UZRL_LOBBY_LIST_MAX;
+
+	for (int i = 0; i < UZRL_MAX_ROOMS; ++i) {
+		const uzrl_room_t *room = &srv->rooms[i];
+		int j;
+		if (!room->used || !room->host_session_id) continue;
+		if ((room->room_flags & (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY)) != (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY)) continue;
+		if (room->guest_session_id && !(req.flags & UZRL_LOBBY_LIST_INCLUDE_FULL)) continue;
+		if (app_id && room->app_id != app_id) continue;
+		if (req.emu_version[0] && strcmp(room->emu_version, req.emu_version) != 0) continue;
+		for (j = n; j > 0 && srv->rooms[order[j - 1]].created_ms > room->created_ms; --j) order[j] = order[j - 1];
+		order[j] = i;
+		++n;
+	}
+
+	memset(&resp, 0, sizeof(resp));
+	resp.total_be = htons((uint16_t)n);
+	resp.offset_be = htons((uint16_t)offset);
+	for (unsigned k = offset; k < (unsigned)n && resp.count < limit; ++k) {
+		const uzrl_room_t *room = &srv->rooms[order[k]];
+		uzrl_lobby_entry_t *ent = &resp.entries[resp.count++];
+		uint64_t age = (now - room->created_ms) / 1000ULL;
+		memcpy(ent->room_code, room->room_code, sizeof(ent->room_code));
+		memcpy(ent->host_name, room->host_name, sizeof(ent->host_name));
+		memcpy(ent->game_title, room->game_title, sizeof(ent->game_title));
+		memcpy(ent->emu_version, room->emu_version, sizeof(ent->emu_version));
+		memcpy(ent->note, room->note, sizeof(ent->note));
+		ent->app_id_be = htonl(room->app_id);
+		ent->age_s_be = htons(age > 65535ULL ? 65535U : (uint16_t)age);
+		ent->member_count = room_member_count(room);
+		ent->flags = room->room_flags | (room->guest_session_id ? UZRL_FLAG_IN_PROGRESS : 0);
+	}
+	/* Send only the filled entries. */
+	send_packet_raw(srv, src, src_len, UZRLT_LOBBY_LIST, 0U, hdr_session_id, 0U, 0U, &resp,
+		(uint16_t)(offsetof(uzrl_lobby_list_resp_t, entries) + resp.count * sizeof(uzrl_lobby_entry_t)));
+}
+
+static int is_gateway(const uzrl_server_t *srv, const char *ip)
+{
+	for (int g = 0; g < srv->gateway_count; ++g) if (!strcmp(ip, srv->gateways[g])) return 1;
+	return 0;
+}
+
+/* Printable ASCII, outer spaces removed; may end up empty. */
+static void sanitize_chat_text(char *text)
+{
+	size_t i;
+	size_t start = 0;
+	text[UZRL_CHAT_TEXT_LEN - 1] = '\0';
+	for (i = 0; text[i]; ++i) {
+		unsigned char c = (unsigned char)text[i];
+		if (c < 32 || c > 126) text[i] = ' ';
+	}
+	while (text[start] == ' ') ++start;
+	if (start) memmove(text, text + start, strlen(text + start) + 1);
+	for (i = strlen(text); i > 0 && text[i - 1] == ' '; --i) text[i - 1] = '\0';
+}
+
+static void lower_copy(char *out, size_t out_sz, const char *in)
+{
+	size_t i;
+	for (i = 0; i + 1 < out_sz && in[i]; ++i) out[i] = (char)((in[i] >= 'A' && in[i] <= 'Z') ? in[i] + 32 : in[i]);
+	out[i] = '\0';
+}
+
+/*
+ * GATEWAY_CLIENT: remembers which browser is behind a gateway's UDP port.
+ * Only gateways may say so; anyone else's claim is ignored.
+ */
+static void handle_gateway_client(uzrl_server_t *srv, const struct sockaddr_storage *src, const uint8_t *payload, size_t payload_len)
+{
+	char gw[64];
+	uzrl_gateway_client_t gc;
+	uint16_t port = ntohs(sockaddr_port_be(src));
+	uzrl_gateway_client_entry_t *slot = &srv->gw_clients[0];
+	addr_ip_string(src, gw, sizeof(gw));
+	if (!is_gateway(srv, gw)) return;
+	memset(&gc, 0, sizeof(gc));
+	memcpy(&gc, payload, payload_len < sizeof(gc) ? payload_len : sizeof(gc));
+	gc.ip[sizeof(gc.ip) - 1] = '\0';
+	for (size_t i = 0; gc.ip[i]; ++i) {
+		char c = gc.ip[i];
+		if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') || c == '.' || c == ':')) return;
+	}
+	if (!gc.ip[0]) return;
+	for (int i = 0; i < UZRL_GATEWAY_CLIENTS; ++i) {
+		uzrl_gateway_client_entry_t *e = &srv->gw_clients[i];
+		if (e->port == port && !strcmp(e->gw_ip, gw)) { slot = e; break; }
+		if (e->last_ms < slot->last_ms) slot = e;
+	}
+	snprintf(slot->gw_ip, sizeof(slot->gw_ip), "%s", gw);
+	slot->port = port;
+	snprintf(slot->ip, sizeof(slot->ip), "%s", gc.ip);
+	slot->last_ms = now_ms();
+}
+
+/*
+ * Who is sending, for chat limits, names and blocks: the address, or for a
+ * browser behind a gateway the browser's own address (GATEWAY_CLIENT), else
+ * the gateway's address and port (one per WebSocket).
+ */
+static void chat_sender_key(const uzrl_server_t *srv, const struct sockaddr_storage *src, char *key, size_t key_sz)
+{
+	char ip[64];
+	uint16_t port = ntohs(sockaddr_port_be(src));
+	addr_ip_string(src, ip, sizeof(ip));
+	if (!is_gateway(srv, ip)) { snprintf(key, key_sz, "%s", ip); return; }
+	for (int i = 0; i < UZRL_GATEWAY_CLIENTS; ++i) {
+		const uzrl_gateway_client_entry_t *e = &srv->gw_clients[i];
+		if (e->port == port && e->ip[0] && !strcmp(e->gw_ip, ip)) { snprintf(key, key_sz, "%s", e->ip); return; }
+	}
+	snprintf(key, key_sz, "%s/%u", ip, (unsigned)port);
+}
+
+/* The rate-limit slot of a sender key; the least recently used is reused. */
+static uzrl_chat_sender_t *chat_sender(uzrl_server_t *srv, const char *key, uint64_t now)
+{
+	uzrl_chat_sender_t *oldest = &srv->chat_senders[0];
+	for (int i = 0; i < UZRL_CHAT_SENDERS; ++i) {
+		uzrl_chat_sender_t *c = &srv->chat_senders[i];
+		if (c->key[0] && !strcmp(c->key, key)) return c;
+		if (c->last_ms < oldest->last_ms) oldest = c;
+	}
+	memset(oldest, 0, sizeof(*oldest));
+	snprintf(oldest->key, sizeof(oldest->key), "%s", key);
+	oldest->tokens_milli = UZRL_CHAT_BURST * 1000U;
+	oldest->last_ms = now;
+	return oldest;
+}
+
+/*
+ * Returns 1 when key may post now: each sender has a small burst that
+ * refills slowly, and the whole relay a cap per minute.
+ */
+static int chat_rate_ok(uzrl_server_t *srv, const char *key, uint64_t now)
+{
+	uzrl_chat_sender_t *s;
+	uint64_t refill;
+	if (now - srv->chat_minute_start_ms >= 60000ULL) {
+		srv->chat_minute_start_ms = now;
+		srv->chat_minute_count = 0;
+	}
+	if (srv->chat_minute_count >= UZRL_CHAT_PER_MINUTE) return 0;
+	s = chat_sender(srv, key, now);
+	refill = (now - s->last_ms) * 1000ULL / UZRL_CHAT_REFILL_MS;
+	s->tokens_milli = (uint32_t)((s->tokens_milli + refill > UZRL_CHAT_BURST * 1000ULL) ?
+		UZRL_CHAT_BURST * 1000ULL : s->tokens_milli + refill);
+	s->last_ms = now;
+	if (s->tokens_milli < 1000U) return 0;
+	s->tokens_milli -= 1000U;
+	++srv->chat_minute_count;
+	return 1;
+}
+
+static int chat_blocked(const uzrl_server_t *srv, const char *key, uint64_t now)
+{
+	for (int i = 0; i < UZRL_CHAT_BLOCKS; ++i)
+		if (srv->chat_blocks[i].key[0] && now < srv->chat_blocks[i].until_ms && !strcmp(srv->chat_blocks[i].key, key)) return 1;
+	return 0;
+}
+
+/* --chat-blocklist: re-read when the file has changed. */
+static void chat_words_reload(uzrl_server_t *srv)
+{
+	struct stat st;
+	FILE *f;
+	char line[256];
+	if (!srv->chat_words_path[0]) return;
+	if (stat(srv->chat_words_path, &st) != 0) { srv->chat_word_count = 0; srv->chat_words_mtime = 0; return; }
+	if (st.st_mtime == srv->chat_words_mtime) return;
+	f = fopen(srv->chat_words_path, "r");
+	if (!f) return;
+	srv->chat_words_mtime = st.st_mtime;
+	srv->chat_word_count = 0;
+	while (fgets(line, sizeof(line), f) && srv->chat_word_count < UZRL_CHAT_WORDS) {
+		char *w = line;
+		size_t n;
+		while (*w == ' ' || *w == '\t') ++w;
+		n = strcspn(w, "\r\n");
+		w[n] = '\0';
+		while (n > 0 && (w[n - 1] == ' ' || w[n - 1] == '\t')) w[--n] = '\0';
+		if (!w[0] || w[0] == '#') continue;
+		lower_copy(srv->chat_words[srv->chat_word_count++], UZRL_CHAT_WORD_LEN, w);
+	}
+	fclose(f);
+	srv_log(srv, "Chat blocklist: %d words", srv->chat_word_count);
+}
+
+static int chat_has_blocked_word(uzrl_server_t *srv, const char *text)
+{
+	char lower[UZRL_CHAT_TEXT_LEN];
+	chat_words_reload(srv);
+	lower_copy(lower, sizeof(lower), text);
+	for (int i = 0; i < srv->chat_word_count; ++i) if (strstr(lower, srv->chat_words[i])) return 1;
+	return 0;
+}
+
+/*
+ * Returns 1 when name is free for key: nobody else used it in the lobby in
+ * the last hour. "Player" is everyone's. With claim, key takes or keeps it.
+ */
+static int chat_name_ok(uzrl_server_t *srv, const char *name, const char *key, int claim, uint64_t now)
+{
+	char lname[UZRL_NAME_LEN];
+	uzrl_chat_name_t *slot = NULL;
+	uzrl_chat_name_t *oldest = &srv->chat_names[0];
+	lower_copy(lname, sizeof(lname), name);
+	if (!strcmp(lname, "player")) return 1;
+	for (int i = 0; i < UZRL_CHAT_NAMES; ++i) {
+		uzrl_chat_name_t *n = &srv->chat_names[i];
+		if (n->lname[0] && !strcmp(n->lname, lname)) {
+			if (strcmp(n->key, key) && now < n->last_ms + UZRL_CHAT_NAME_KEEP_MS) return 0;
+			slot = n;
+			break;
+		}
+		if (n->last_ms < oldest->last_ms) oldest = n;
+	}
+	if (!claim) return 1;
+	if (!slot) slot = oldest;
+	snprintf(slot->lname, sizeof(slot->lname), "%s", lname);
+	snprintf(slot->key, sizeof(slot->key), "%s", key);
+	slot->last_ms = now;
+	return 1;
+}
+
+static uzrl_chat_msg_t *chat_append(uzrl_server_t *srv, uint8_t flags, const char *key, const char *name, const char *text, uint64_t now)
+{
+	uzrl_chat_msg_t *m = &srv->chat[srv->chat_next_id % UZRL_CHAT_KEEP];
+	memset(m, 0, sizeof(*m));
+	m->id = srv->chat_next_id++;
+	m->at_ms = now;
+	m->flags = flags;
+	snprintf(m->key, sizeof(m->key), "%s", key);
+	snprintf(m->name, sizeof(m->name), "%s", name);
+	snprintf(m->text, sizeof(m->text), "%s", text);
+	return m;
+}
+
+/*
+ * Announces a new public lobby match in the chat ("is hosting <title> - <note>
+ * - room <CODE>"), unless chat is off, the host is blocked, the relay is at
+ * its cap, or this sender announced one in the last minute (re-hosting is not
+ * news). The host's name becomes theirs in the lobby, if nobody else has it.
+ */
+static void chat_post_match(uzrl_server_t *srv, const struct sockaddr_storage *src, const uzrl_room_t *room)
+{
+	uint64_t now = now_ms();
+	uzrl_chat_sender_t *s;
+	char key[UZRL_KEY_LEN];
+	char text[UZRL_CHAT_TEXT_LEN];
+	char title[UZRL_GAME_TITLE_LEN];
+	size_t room_len;
+	size_t len;
+	if (srv->chat_off) return;
+	chat_sender_key(srv, src, key, sizeof(key));
+	(void)chat_name_ok(srv, room->host_name, key, 1, now);
+	if (chat_blocked(srv, key, now)) return;
+	if (chat_has_blocked_word(srv, room->game_title) || chat_has_blocked_word(srv, room->note) || chat_has_blocked_word(srv, room->host_name)) return;
+	s = chat_sender(srv, key, now);
+	if (s->last_match_ms && now - s->last_match_ms < UZRL_CHAT_MATCH_GAP_MS) return;
+	if (!chat_rate_ok(srv, key, now)) return;
+	s->last_match_ms = now;
+	/* The room code always fits at the end: shorten the title and note first. */
+	snprintf(title, sizeof(title), "%s", room->game_title[0] ? room->game_title : "a game");
+	room_len = strlen(" - room ") + strlen(room->room_code);
+	len = (size_t)snprintf(text, sizeof(text), "is hosting %s%s%s", title, room->note[0] ? " - " : "", room->note);
+	if (len > sizeof(text) - 1U - room_len) len = sizeof(text) - 1U - room_len;
+	snprintf(text + len, sizeof(text) - len, " - room %s", room->room_code);
+	sanitize_chat_text(text);
+	chat_append(srv, UZRL_CHAT_FLAG_MATCH, key, room->host_name, text, now);
+}
+
+static const uzrl_chat_msg_t *chat_msg(const uzrl_server_t *srv, uint32_t id, uint64_t now)
+{
+	const uzrl_chat_msg_t *m;
+	if (!id) return NULL;
+	m = &srv->chat[id % UZRL_CHAT_KEEP];
+	if (m->id != id || now > m->at_ms + UZRL_CHAT_MAX_AGE_MS) return NULL;
+	return m;
+}
+
+/*
+ * LOBBY_CHAT_REQ: posts the request's text (if any), then answers with the
+ * messages after after_id. See uzenet_relay_protocol.h.
+ */
+static void handle_lobby_chat_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_lobby_chat_req_t req;
+	uzrl_lobby_chat_resp_t resp;
+	uint64_t now = now_ms();
+	uint32_t latest;
+	uint32_t after;
+	uint32_t first;
+
+	if (srv->chat_off) {
+		send_error(srv, src, src_len, hdr_session_id, 0U, UZRL_ERR_CHAT_OFF, "CHAT IS OFF");
+		return;
+	}
+	memset(&req, 0, sizeof(req));
+	memcpy(&req, payload, payload_len < sizeof(req) ? payload_len : sizeof(req));
+	sanitize_chat_text(req.text);
+	if ((req.flags & UZRL_CHAT_FLAG_WANTED) && req.text[0]) {
+		/* A request for a game: the text is its title. */
+		char title[UZRL_GAME_TITLE_LEN];
+		memcpy(title, req.text, sizeof(title) - 1U);   /* a title is at most 47 characters */
+		title[sizeof(title) - 1U] = '\0';
+		snprintf(req.text, sizeof(req.text), "wants to play %s", title);
+	}
+	if (req.text[0]) {
+		char key[UZRL_KEY_LEN];
+		uzrl_chat_msg_t *m;
+		uint8_t flags = (req.flags & UZRL_CHAT_FLAG_WANTED) ? UZRL_CHAT_FLAG_WANTED : 0U;
+		chat_sender_key(srv, src, key, sizeof(key));
+		sanitize_name(req.name);
+		if (chat_blocked(srv, key, now) || chat_has_blocked_word(srv, req.text) || chat_has_blocked_word(srv, req.name)) {
+			send_error(srv, src, src_len, hdr_session_id, 0U, UZRL_ERR_CHAT_REFUSED, "MESSAGE REFUSED");
+			return;
+		}
+		if (!chat_name_ok(srv, req.name, key, 0, now)) {
+			send_error(srv, src, src_len, hdr_session_id, 0U, UZRL_ERR_NAME_TAKEN, "NAME IN USE");
+			return;
+		}
+		if (flags) {
+			uzrl_chat_sender_t *s = chat_sender(srv, key, now);
+			if (s->last_wanted_ms && now - s->last_wanted_ms < UZRL_CHAT_WANTED_GAP_MS) {
+				send_error(srv, src, src_len, hdr_session_id, 0U, UZRL_ERR_CHAT_LIMIT, "SLOW DOWN");
+				return;
+			}
+		}
+		if (!chat_rate_ok(srv, key, now)) {
+			send_error(srv, src, src_len, hdr_session_id, 0U, UZRL_ERR_CHAT_LIMIT, "SLOW DOWN");
+			return;
+		}
+		if (flags) chat_sender(srv, key, now)->last_wanted_ms = now;
+		(void)chat_name_ok(srv, req.name, key, 1, now);
+		m = chat_append(srv, flags, key, req.name, req.text, now);
+		if (srv->verbose) srv_log(srv, "Chat #%u from %s name=%s", m->id, key, m->name);
+	}
+
+	latest = srv->chat_next_id - 1U;
+	after = ntohl(req.after_id_be);
+	if (!after || after > latest) {
+		/* The newest messages. */
+		first = (latest > UZRL_CHAT_LIST_MAX) ? latest - UZRL_CHAT_LIST_MAX + 1U : 1U;
+	} else {
+		first = after + 1U;
+	}
+	if (latest >= UZRL_CHAT_KEEP && first < latest - UZRL_CHAT_KEEP + 1U) first = latest - UZRL_CHAT_KEEP + 1U;
+
+	memset(&resp, 0, sizeof(resp));
+	resp.latest_id_be = htonl(latest);
+	for (uint32_t id = first; id && id <= latest && resp.count < UZRL_CHAT_LIST_MAX; ++id) {
+		const uzrl_chat_msg_t *m = chat_msg(srv, id, now);
+		uzrl_chat_entry_t *e;
+		uint64_t age;
+		if (!m || m->hidden || chat_blocked(srv, m->key, now)) continue;
+		e = &resp.entries[resp.count++];
+		age = (now - m->at_ms) / 1000ULL;
+		e->id_be = htonl(m->id);
+		e->age_s_be = htons(age > 65535ULL ? 65535U : (uint16_t)age);
+		e->flags = m->flags;
+		memcpy(e->name, m->name, sizeof(e->name));
+		memcpy(e->text, m->text, sizeof(e->text));
+	}
+	send_packet_raw(srv, src, src_len, UZRLT_LOBBY_CHAT, 0U, hdr_session_id, 0U, 0U, &resp,
+		(uint16_t)(offsetof(uzrl_lobby_chat_resp_t, entries) + resp.count * sizeof(uzrl_chat_entry_t)));
+}
+
+/* Constant-time comparison, so the token cannot be guessed byte by byte. */
+static int token_equal(const char *a, const char *b, size_t n)
+{
+	unsigned char d = 0;
+	for (size_t i = 0; i < n; ++i) d |= (unsigned char)(a[i] ^ b[i]);
+	return d == 0;
+}
+
+/*
+ * CHAT_ADMIN_REQ: moderation with the admin token. Answers CHAT_ADMIN with a
+ * text report. See uzenet_relay_protocol.h.
+ */
+static void handle_chat_admin_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_chat_admin_req_t req;
+	char token[sizeof(req.token)];
+	char out[1100];
+	size_t pos = 0;
+	uint64_t now = now_ms();
+	uint32_t id;
+	const uzrl_chat_msg_t *target = NULL;
+	char ab[128];
+
+	memset(&req, 0, sizeof(req));
+	memcpy(&req, payload, payload_len < sizeof(req) ? payload_len : sizeof(req));
+	memset(token, 0, sizeof(token));
+	snprintf(token, sizeof(token), "%s", srv->admin_token);
+	addr_to_string(src, src_len, ab, sizeof(ab));
+	if (!srv->admin_token[0] || !token_equal(req.token, token, sizeof(token))) {
+		srv_log(srv, "Chat admin refused from %s", ab);
+		send_error(srv, src, src_len, hdr_session_id, 0U, UZRL_ERR_CHAT_REFUSED, "REFUSED");
+		return;
+	}
+	id = ntohl(req.id_be);
+	if (id) {
+		target = chat_msg(srv, id, now);
+		if (!target) {
+			pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "no message %u\n", (unsigned)id);
+		}
+	}
+	switch (req.op) {
+		case UZRL_CHAT_ADMIN_LIST: {
+			uint32_t latest = srv->chat_next_id - 1U;
+			uint32_t first = latest > 12U ? latest - 11U : 1U;
+			for (uint32_t i = first; i && i <= latest && pos < sizeof(out) - 200U; ++i) {
+				const uzrl_chat_msg_t *m = chat_msg(srv, i, now);
+				if (!m) continue;
+				pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "%u %s%s%s %s: %.60s\n", (unsigned)m->id,
+					m->key, m->hidden ? " hidden" : "", chat_blocked(srv, m->key, now) ? " blocked" : "", m->name, m->text);
+			}
+			if (!pos) pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "no messages\n");
+			break;
+		}
+		case UZRL_CHAT_ADMIN_HIDE:
+			if (target) {
+				((uzrl_chat_msg_t *)target)->hidden = 1;
+				pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "hid %u\n", (unsigned)id);
+			}
+			break;
+		case UZRL_CHAT_ADMIN_BLOCK:
+			if (target) {
+				uint32_t minutes = ntohl(req.minutes_be) ? ntohl(req.minutes_be) : 60U;
+				uzrl_chat_block_t *slot = &srv->chat_blocks[0];
+				for (int i = 0; i < UZRL_CHAT_BLOCKS; ++i) {
+					uzrl_chat_block_t *b = &srv->chat_blocks[i];
+					if (!strcmp(b->key, target->key)) { slot = b; break; }
+					if (b->until_ms < slot->until_ms) slot = b;
+				}
+				snprintf(slot->key, sizeof(slot->key), "%s", target->key);
+				slot->until_ms = now + (uint64_t)minutes * 60000ULL;
+				pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "blocked %s for %u minutes\n", slot->key, (unsigned)minutes);
+			}
+			break;
+		case UZRL_CHAT_ADMIN_UNBLOCK:
+			memset(srv->chat_blocks, 0, sizeof(srv->chat_blocks));
+			pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "unblocked everyone\n");
+			break;
+		default:
+			pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "unknown op %u\n", (unsigned)req.op);
+			break;
+	}
+	if (pos >= sizeof(out)) pos = sizeof(out) - 1U;
+	srv_log(srv, "Chat admin op %u id %u from %s", (unsigned)req.op, (unsigned)id, ab);
+	send_packet_raw(srv, src, src_len, UZRLT_CHAT_ADMIN, 0U, hdr_session_id, 0U, 0U, out, (uint16_t)pos);
+}
+
+static int load_admin_token(uzrl_server_t *srv)
+{
+	FILE *f;
+	size_t n;
+	if (!srv->admin_token_path[0]) return 0;
+	f = fopen(srv->admin_token_path, "r");
+	if (!f) { perror(srv->admin_token_path); return -1; }
+	n = fread(srv->admin_token, 1, sizeof(srv->admin_token) - 1U, f);
+	fclose(f);
+	srv->admin_token[n] = '\0';
+	srv->admin_token[strcspn(srv->admin_token, "\r\n ")] = '\0';
+	if (strlen(srv->admin_token) < 16) {
+		fprintf(stderr, "%s: the admin token must be at least 16 characters\n", srv->admin_token_path);
+		return -1;
+	}
+	return 0;
+}
+
 static void handle_packet(uzrl_server_t *srv, const uint8_t *packet, size_t packet_len,
 	const struct sockaddr_storage *src, socklen_t src_len)
 {
@@ -819,6 +1498,10 @@ static void handle_packet(uzrl_server_t *srv, const uint8_t *packet, size_t pack
 		case UZRLT_LEAVE: handle_leave(srv, src, src_len, sid); break;
 		case UZRLT_PUNCH_OK: handle_punch_ok(srv, src, src_len, sid); break;
 		case UZRLT_LIST_REQ: handle_list_req(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_LOBBY_LIST_REQ: handle_lobby_list_req(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_LOBBY_CHAT_REQ: handle_lobby_chat_req(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_GATEWAY_CLIENT: handle_gateway_client(srv, src, payload, plen); break;
+		case UZRLT_CHAT_ADMIN_REQ: handle_chat_admin_req(srv, src, src_len, sid, payload, plen); break;
 		case UZRLT_RELAY_DATA: handle_relay_data(srv, src, src_len, sid, rid, hdr.flags, payload, plen); break;
 		default: send_error(srv, src, src_len, sid, rid, UZRL_ERR_UNSUPPORTED, "unsupported packet type"); break;
 	}
@@ -857,7 +1540,15 @@ static int ensure_state_dir(const char *path)
 
 static void usage(const char *argv0)
 {
-	fprintf(stderr, "Usage: %s [--bind ADDR] [--port PORT] [--state-dir DIR] [--verbose]\n", argv0);
+	fprintf(stderr, "Usage: %s [--bind ADDR] [--port PORT] [--state-dir DIR] [--max-rooms-per-ip N]\n"
+		"          [--gateway ADDR]... [--no-chat] [--chat-blocklist FILE] [--admin-token-file FILE] [--verbose]\n"
+		"  --max-rooms-per-ip N    rooms one address may host at once (default %d, 0 = no limit)\n"
+		"  --gateway ADDR          address of a WebSocket gateway, exempt from that limit\n"
+		"  --no-chat               turn off the emulator lobby's chat\n"
+		"  --chat-blocklist FILE   refuse chat messages and names containing a word from FILE\n"
+		"                          (one per line, # comments; re-read when it changes)\n"
+		"  --admin-token-file FILE allow chat moderation (uzenet-relay-admin.py) with the token in FILE\n",
+		argv0, UZRL_DEFAULT_MAX_ROOMS_PER_IP);
 }
 
 static int parse_args(uzrl_server_t *srv, int argc, char **argv)
@@ -866,11 +1557,27 @@ static int parse_args(uzrl_server_t *srv, int argc, char **argv)
 	strncpy(srv->bind_port_str, "43810", sizeof(srv->bind_port_str) - 1);
 	strncpy(srv->state_dir, "/var/lib/uzenet-relay", sizeof(srv->state_dir) - 1);
 	srv->verbose = 0;
+	srv->max_rooms_per_ip = UZRL_DEFAULT_MAX_ROOMS_PER_IP;
+	srv->gateway_count = 0;
+	srv->chat_off = 0;
+	srv->chat_next_id = 1U;
 	for (int i = 1; i < argc; ++i) {
+		if (!strcmp(argv[i], "--max-rooms-per-ip") && i + 1 < argc) { srv->max_rooms_per_ip = atoi(argv[++i]); continue; }
+		if (!strcmp(argv[i], "--gateway") && i + 1 < argc) {
+			++i;
+			if (srv->gateway_count < UZRL_MAX_GATEWAYS) {
+				snprintf(srv->gateways[srv->gateway_count], sizeof(srv->gateways[0]), "%s", argv[i]);
+				++srv->gateway_count;
+			}
+			continue;
+		}
 		if (!strcmp(argv[i], "--bind") && i + 1 < argc) strncpy(srv->bind_host, argv[++i], sizeof(srv->bind_host) - 1);
 		else if (!strcmp(argv[i], "--port") && i + 1 < argc) strncpy(srv->bind_port_str, argv[++i], sizeof(srv->bind_port_str) - 1);
 		else if (!strcmp(argv[i], "--state-dir") && i + 1 < argc) strncpy(srv->state_dir, argv[++i], sizeof(srv->state_dir) - 1);
 		else if (!strcmp(argv[i], "--verbose")) srv->verbose = 1;
+		else if (!strcmp(argv[i], "--no-chat")) srv->chat_off = 1;
+		else if (!strcmp(argv[i], "--chat-blocklist") && i + 1 < argc) snprintf(srv->chat_words_path, sizeof(srv->chat_words_path), "%s", argv[++i]);
+		else if (!strcmp(argv[i], "--admin-token-file") && i + 1 < argc) snprintf(srv->admin_token_path, sizeof(srv->admin_token_path), "%s", argv[++i]);
 		else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { usage(argv[0]); return 1; }
 		else { usage(argv[0]); return -1; }
 	}
@@ -924,12 +1631,13 @@ static int open_server_socket(uzrl_server_t *srv)
 
 int main(int argc, char **argv)
 {
-	uzrl_server_t srv;
+	static uzrl_server_t srv;   /* a few hundred KB: not on the stack */
 	int rc;
 
 	memset(&srv, 0, sizeof(srv));
 	rc = parse_args(&srv, argc, argv);
 	if (rc != 0) return rc > 0 ? 0 : 1;
+	if (load_admin_token(&srv) != 0) return 1;
 	if (ensure_state_dir(srv.state_dir) != 0) {
 		perror("ensure_state_dir");
 		return 1;
