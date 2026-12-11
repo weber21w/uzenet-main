@@ -35,6 +35,7 @@
   var CHAT_POLL_MS = 3000;
   var CHAT_POLL_HIDDEN_MS = 15000;
   var CHAT_MAX_LINES = 200;
+  var CHAT_FLAG_MATCH = 0x01;
 
   var params = new URLSearchParams(location.search);
   var wsUrl = params.get('ws') ||
@@ -195,6 +196,7 @@
     versionSel.value = chosen;
 
     renderCounts();
+    updateChatMatches();
     var text = $('filterText').value.trim().toLowerCase();
     var showPlaying = $('showPlaying').checked;
     var listed = matches.filter(function (m) { return showPlaying || !m.playing; });
@@ -327,7 +329,7 @@
   // One public channel per relay (LOBBY_CHAT_REQ / LOBBY_CHAT): each request
   // fetches the messages after the last one shown and may post one.
 
-  var chat = { after: 0, pending: null, timer: null, off: false, lines: 0, queue: [] };
+  var chat = { after: 0, pending: null, timer: null, off: false, lines: 0, queue: [], matchLines: [] };
 
   function chatBusy() { return !!(chat.pending && Date.now() - chat.pending.started < 4000); }
 
@@ -376,29 +378,73 @@
       var id = pv.getUint32(o);
       if (id <= last) continue;
       last = id;
-      addChatLine(pv.getUint16(o + 4), cstr(p, o + 8, NAME_LEN), cstr(p, o + 8 + NAME_LEN, CHAT_TEXT_LEN));
+      addChatLine(pv.getUint16(o + 4), cstr(p, o + 8, NAME_LEN), cstr(p, o + 8 + NAME_LEN, CHAT_TEXT_LEN), p[o + 6]);
     }
     chat.after = count ? last : latest;
     if (atBottom) log.scrollTop = log.scrollHeight;
+    // A match was just announced: list it now rather than at the next refresh.
+    if (chat.newMatch) { chat.newMatch = false; refresh(); }
     // More waiting (a page of 8 came back), or a post queued: ask again now.
     if ((count === 8 && last < latest) || chat.queue.length) chatPoll();
   }
 
-  function addChatLine(ageS, name, text) {
+  function addChatLine(ageS, name, text, flags) {
     var log = $('chatLog');
     var line = document.createElement('div');
-    line.className = 'msg';
+    var at = Date.now() - ageS * 1000;
+    var match = (flags & CHAT_FLAG_MATCH) ? /room ([A-Z0-9]+)$/.exec(text) : null;
+    line.className = 'msg' + (match ? ' matchPost' : '');
     var time = document.createElement('span');
     time.className = 'time';
-    time.textContent = new Date(Date.now() - ageS * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    time.textContent = new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     var who = document.createElement('span');
     who.className = 'who';
-    who.textContent = (name || 'Player') + ':';
+    // The relay's own line for a new match reads "<host> is hosting ...".
+    who.textContent = (name || 'Player') + (match ? '' : ':');
     line.appendChild(time);
     line.appendChild(who);
     line.appendChild(document.createTextNode(text));
+    if (match) {
+      var act = document.createElement('span');
+      act.className = 'matchAction';
+      line.appendChild(act);
+      chat.matchLines.push({ code: match[1], at: at, el: line, act: act, state: '' });
+      chat.newMatch = true;
+      updateChatMatches();
+    }
     log.appendChild(line);
-    if (++chat.lines > CHAT_MAX_LINES) { log.removeChild(log.firstChild); chat.lines--; }
+    if (++chat.lines > CHAT_MAX_LINES) {
+      var gone = log.firstChild;
+      chat.matchLines = chat.matchLines.filter(function (m) { return m.el !== gone; });
+      log.removeChild(gone);
+      chat.lines--;
+    }
+  }
+
+  // Match lines offer to join while their match is waiting, and say so
+  // once a later list shows it has gone (started, or the host left).
+  function updateChatMatches() {
+    chat.matchLines.forEach(function (ml) {
+      var m = matches.filter(function (x) { return x.code === ml.code; })[0];
+      var state = m ? (m.playing ? 'playing' : (emu.ready && m.version === emu.version ? 'join' : 'open'))
+        : (listedAt > ml.at + 1000 ? 'gone' : '');
+      if (state === ml.state) return;
+      ml.state = state;
+      ml.act.textContent = '';
+      ml.el.classList.toggle('gone', state === 'gone' || state === 'playing');
+      if (state === 'join') {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn small';
+        b.textContent = 'Join in browser';
+        b.onclick = function () { $('joinCode').value = m.code; joinMatch(m); };
+        ml.act.appendChild(b);
+      } else if (state === 'open') {
+        ml.act.appendChild(copyButton('Copy code', ml.code, 'Copied'));
+      } else if (state) {
+        ml.act.textContent = state === 'playing' ? '(being played)' : '(closed)';
+      }
+    });
   }
 
   function onChatError(code) {

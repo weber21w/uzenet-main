@@ -228,7 +228,7 @@ Request payload, `uzrl_lobby_chat_req_t` (140 bytes):
 
 The reply, `uzrl_lobby_chat_resp_t`, carries `latest_id_be`, `count` and
 `count` entries of `uzrl_chat_entry_t` (144 bytes each: `id_be`, `age_s_be`,
-`name[16]`, `text[120]`), oldest first. With `after_id` 0, or an id above
+`flags`, a reserved byte, `name[16]`, `text[120]`), oldest first. With `after_id` 0, or an id above
 `latest_id` (from before a relay restart), they are the newest 8; otherwise the
 first 8 after `after_id`, and the client asks again while `latest_id` is past
 the last one it got. Ids start at 1 and only grow while the relay runs.
@@ -238,6 +238,14 @@ messages at once and then one every 3 seconds, and the relay takes at most 60
 a minute from everyone. A sender is an IP address, or for a `--gateway`
 address an address and port (one per browser). A relay started with
 `--no-chat` answers `ERROR` `CHAT_OFF (13)`; older relays answer `UNSUPPORTED`.
+
+When a public emulator lobby match opens, the relay posts a line itself, with
+`flags` `MATCH (0x01)`: `name` is the host's name and `text` reads
+`is hosting <title> - <note> - room <CODE>` (no note part when there is none),
+always ending with the room code, which clients use to offer a join. The
+title and note are shortened if needed, never the code. One sender's matches
+are announced at most once a minute, the announcement counts against the
+sender's chat limits, and none is posted with `--no-chat`.
 
 ### Browser clients
 

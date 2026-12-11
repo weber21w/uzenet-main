@@ -74,9 +74,12 @@ typedef struct {
 #define UZRL_CHAT_REFILL_MS 3000ULL       /* then one more every 3 s */
 #define UZRL_CHAT_PER_MINUTE 60           /* from everyone together */
 
+#define UZRL_CHAT_MATCH_GAP_MS 60000ULL   /* one "is hosting" line per sender a minute */
+
 typedef struct {
 	uint32_t id;
 	uint64_t at_ms;
+	uint8_t flags;
 	char name[UZRL_NAME_LEN];
 	char text[UZRL_CHAT_TEXT_LEN];
 } uzrl_chat_msg_t;
@@ -85,6 +88,7 @@ typedef struct {
 	char key[80];
 	uint64_t last_ms;
 	uint32_t tokens_milli;
+	uint64_t last_match_ms;
 } uzrl_chat_sender_t;
 
 typedef struct {
@@ -647,6 +651,8 @@ static void update_client_endpoint(uzrl_client_t *client, const struct sockaddr_
 	client->last_seen_ms = now_ms();
 }
 
+static void chat_post_match(uzrl_server_t *srv, const struct sockaddr_storage *src, const uzrl_room_t *room);
+
 static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
 	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
 {
@@ -718,6 +724,8 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 		(room->room_flags & UZRL_FLAG_PUBLIC_ROOM) ? 1U : 0U,
 		(room->room_flags & UZRL_FLAG_EMU_LOBBY) ? 1U : 0U,
 		room->emu_version[0] ? room->emu_version : "-", room->game_title);
+	if ((room->room_flags & (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY)) == (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY))
+		chat_post_match(srv, src, room);
 }
 
 static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
@@ -1003,38 +1011,43 @@ static void sanitize_chat_text(char *text)
 }
 
 /*
- * Returns 1 when src may post now. Each sender has a small burst that
- * refills slowly; browsers all come from the gateway's address, so behind a
- * gateway each WebSocket (its own UDP port there) counts as a sender.
+ * The rate-limit slot of src. Browsers all come from the gateway's address,
+ * so behind a gateway each WebSocket (its own UDP port there) is a sender.
  */
-static int chat_rate_ok(uzrl_server_t *srv, const struct sockaddr_storage *src, uint64_t now)
+static uzrl_chat_sender_t *chat_sender(uzrl_server_t *srv, const struct sockaddr_storage *src, uint64_t now)
 {
 	char ip[64];
 	char key[80];
-	uzrl_chat_sender_t *s = NULL;
 	uzrl_chat_sender_t *oldest = &srv->chat_senders[0];
-	uint64_t refill;
 	addr_ip_string(src, ip, sizeof(ip));
 	if (is_gateway(srv, ip)) snprintf(key, sizeof(key), "%s/%u", ip, (unsigned)ntohs(sockaddr_port_be(src)));
 	else snprintf(key, sizeof(key), "%s", ip);
+	for (int i = 0; i < UZRL_CHAT_SENDERS; ++i) {
+		uzrl_chat_sender_t *c = &srv->chat_senders[i];
+		if (c->key[0] && !strcmp(c->key, key)) return c;
+		if (c->last_ms < oldest->last_ms) oldest = c;
+	}
+	memset(oldest, 0, sizeof(*oldest));
+	snprintf(oldest->key, sizeof(oldest->key), "%s", key);
+	oldest->tokens_milli = UZRL_CHAT_BURST * 1000U;
+	oldest->last_ms = now;
+	return oldest;
+}
 
+/*
+ * Returns 1 when src may post now: each sender has a small burst that
+ * refills slowly, and the whole relay a cap per minute.
+ */
+static int chat_rate_ok(uzrl_server_t *srv, const struct sockaddr_storage *src, uint64_t now)
+{
+	uzrl_chat_sender_t *s;
+	uint64_t refill;
 	if (now - srv->chat_minute_start_ms >= 60000ULL) {
 		srv->chat_minute_start_ms = now;
 		srv->chat_minute_count = 0;
 	}
 	if (srv->chat_minute_count >= UZRL_CHAT_PER_MINUTE) return 0;
-
-	for (int i = 0; i < UZRL_CHAT_SENDERS; ++i) {
-		uzrl_chat_sender_t *c = &srv->chat_senders[i];
-		if (c->key[0] && !strcmp(c->key, key)) { s = c; break; }
-		if (c->last_ms < oldest->last_ms) oldest = c;
-	}
-	if (!s) {
-		s = oldest;
-		snprintf(s->key, sizeof(s->key), "%s", key);
-		s->tokens_milli = UZRL_CHAT_BURST * 1000U;
-		s->last_ms = now;
-	}
+	s = chat_sender(srv, src, now);
 	refill = (now - s->last_ms) * 1000ULL / UZRL_CHAT_REFILL_MS;
 	s->tokens_milli = (uint32_t)((s->tokens_milli + refill > UZRL_CHAT_BURST * 1000ULL) ?
 		UZRL_CHAT_BURST * 1000ULL : s->tokens_milli + refill);
@@ -1043,6 +1056,46 @@ static int chat_rate_ok(uzrl_server_t *srv, const struct sockaddr_storage *src, 
 	s->tokens_milli -= 1000U;
 	++srv->chat_minute_count;
 	return 1;
+}
+
+static uzrl_chat_msg_t *chat_append(uzrl_server_t *srv, uint8_t flags, const char *name, const char *text, uint64_t now)
+{
+	uzrl_chat_msg_t *m = &srv->chat[srv->chat_next_id % UZRL_CHAT_KEEP];
+	memset(m, 0, sizeof(*m));
+	m->id = srv->chat_next_id++;
+	m->at_ms = now;
+	m->flags = flags;
+	snprintf(m->name, sizeof(m->name), "%s", name);
+	snprintf(m->text, sizeof(m->text), "%s", text);
+	return m;
+}
+
+/*
+ * Announces a new public lobby match in the chat ("is hosting <title> - <note>
+ * - room <CODE>"), unless chat is off, the relay is at its cap, or this
+ * sender announced one in the last minute (re-hosting is not news).
+ */
+static void chat_post_match(uzrl_server_t *srv, const struct sockaddr_storage *src, const uzrl_room_t *room)
+{
+	uint64_t now = now_ms();
+	uzrl_chat_sender_t *s;
+	char text[UZRL_CHAT_TEXT_LEN];
+	char title[UZRL_GAME_TITLE_LEN];
+	size_t room_len;
+	size_t len;
+	if (srv->chat_off) return;
+	s = chat_sender(srv, src, now);
+	if (s->last_match_ms && now - s->last_match_ms < UZRL_CHAT_MATCH_GAP_MS) return;
+	if (!chat_rate_ok(srv, src, now)) return;
+	s->last_match_ms = now;
+	/* The room code always fits at the end: shorten the title and note first. */
+	snprintf(title, sizeof(title), "%s", room->game_title[0] ? room->game_title : "a game");
+	room_len = strlen(" - room ") + strlen(room->room_code);
+	len = (size_t)snprintf(text, sizeof(text), "is hosting %s%s%s", title, room->note[0] ? " - " : "", room->note);
+	if (len > sizeof(text) - 1U - room_len) len = sizeof(text) - 1U - room_len;
+	snprintf(text + len, sizeof(text) - len, " - room %s", room->room_code);
+	sanitize_chat_text(text);
+	chat_append(srv, UZRL_CHAT_FLAG_MATCH, room->host_name, text, now);
 }
 
 static const uzrl_chat_msg_t *chat_msg(const uzrl_server_t *srv, uint32_t id, uint64_t now)
@@ -1082,11 +1135,7 @@ static void handle_lobby_chat_req(uzrl_server_t *srv, const struct sockaddr_stor
 			return;
 		}
 		sanitize_name(req.name);
-		m = &srv->chat[srv->chat_next_id % UZRL_CHAT_KEEP];
-		m->id = srv->chat_next_id++;
-		m->at_ms = now;
-		memcpy(m->name, req.name, sizeof(m->name));
-		memcpy(m->text, req.text, sizeof(m->text));
+		m = chat_append(srv, 0U, req.name, req.text, now);
 		if (srv->verbose) {
 			char ab[128];
 			addr_to_string(src, src_len, ab, sizeof(ab));
@@ -1115,6 +1164,7 @@ static void handle_lobby_chat_req(uzrl_server_t *srv, const struct sockaddr_stor
 		age = (now - m->at_ms) / 1000ULL;
 		e->id_be = htonl(m->id);
 		e->age_s_be = htons(age > 65535ULL ? 65535U : (uint16_t)age);
+		e->flags = m->flags;
 		memcpy(e->name, m->name, sizeof(e->name));
 		memcpy(e->text, m->text, sizeof(e->text));
 	}

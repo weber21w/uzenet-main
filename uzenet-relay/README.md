@@ -61,7 +61,9 @@ which carries many browsers from one address; the installed service passes
 The relay also carries the emulator lobby's chat: one public channel, kept in
 memory only (the last 64 messages, for an hour at most) and never logged.
 Each sender may post 4 messages at once and then one every 3 seconds, and the
-whole relay at most 60 a minute. `--no-chat` turns it off.
+whole relay at most 60 a minute. When a public lobby match opens, the relay
+announces it there ("Lee is hosting Megatris - best of 3 - room ABC123"), at
+most once a minute per host. `--no-chat` turns chat and announcements off.
 
 ## Install as a service
 

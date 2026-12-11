@@ -245,11 +245,11 @@ async function main() {
     // a deployed site, where it would post in its public chat.
     const chatCheck = async () => {
       if (a.site) return;
-      // The fresh relay has no messages: the page says so.
-      const empty = await waitFor('the empty-chat line', () => cdp.eval(`(() => {
+      // An empty chat says so (when the browser hosts, nothing was said yet).
+      const empty = await waitFor('the chat to load', () => cdp.eval(`(() => {
         const l = document.getElementById('chatLog');
-        return l.classList.contains('loaded') && getComputedStyle(l, '::before').content; })()`), 15000);
-      assert.match(empty, /No messages yet/);
+        return l.classList.contains('loaded') && (l.children.length ? 'has messages' : getComputedStyle(l, '::before').content); })()`), 15000);
+      if (a.browserHosts) assert.match(empty, /No messages yet/);
       const n = 'native says hi ' + process.pid;
       assert.ok((await api.cmd('NETPLAY_LOBBY CHAT ' + n)).ok, 'native could not chat');
       await waitFor('the native message on the page', () => cdp.eval(
@@ -287,8 +287,18 @@ async function main() {
       assert.match(await cdp.eval(`document.getElementById('versionCounts').textContent`), /1 waiting/);
       assert.equal(await cdp.eval(`document.getElementById('joinCode').value`), code);
       await chatCheck();
+      // Join from the chat's announcement of the match (on a deployed site,
+      // from the list: the chat there may have scrolled on).
+      const joinFrom = a.site ? '#matchRows' : '#chatLog .matchPost';
+      if (!a.site) {
+        const post = await waitFor('the match announced in the chat', () => cdp.eval(`(() => {
+          const l = [...document.querySelectorAll('#chatLog .matchPost')].find(x => x.textContent.includes(${JSON.stringify(code)}));
+          return l && l.querySelector('button') ? l.textContent : null; })()`), 15000);
+        console.log('chat:', post);
+        assert.match(post, /is hosting .* - browser test - room /);
+      }
       await cdp.eval(`document.getElementById('playerName').value = 'Chrome';
-        [...document.querySelectorAll('#matchRows button')].find(x => x.textContent === 'Join in browser').click(); true`);
+        [...document.querySelectorAll(${JSON.stringify(joinFrom + ' button')})].find(x => x.textContent === 'Join in browser').click(); true`);
 
       // Both ready, the native host starts.
       await waitFor('the browser to connect', async () => (await api.cmd('NETPLAY_STATUS')).connected && pressReady(), 30000, 500);
@@ -318,6 +328,12 @@ async function main() {
         const l = await api.cmd('NETPLAY_LOBBY LIST'); return l.matches && l.matches.find(m => m.code === code); });
       assert.equal(listing.note, 'browser host');
       assert.equal(listing.host, 'Chrome');
+      if (!a.site) {
+        // The native emulator reads the announcement, with the code to join.
+        const post = (await api.cmd('NETPLAY_LOBBY CHATLOG')).messages.find(m => m.match && m.code === code);
+        assert.ok(post && post.name === 'Chrome' && /is hosting .* - browser host - room /.test(post.text), JSON.stringify(post));
+        console.log('chat: native sees', JSON.stringify(post.name + ' ' + post.text));
+      }
       assert.ok((await api.cmd('NETPLAY_LOBBY JOIN ' + code)).ok, 'native guest could not join');
       await waitFor('the native guest to connect', async () => (await api.cmd('NETPLAY_STATUS')).connected && pressReady(), 30000, 500);
       await api.cmd('NETPLAY_LOBBY READY 1');

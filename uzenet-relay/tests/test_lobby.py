@@ -25,7 +25,8 @@ ROOM_CREATED, ROOM_JOINED, PEER_INFO, RELAY_FROM_PEER, LOBBY_LIST, ERROR = 0x30,
 PUBLIC, EMU_LOBBY, IN_PROGRESS = 0x10, 0x20, 0x40
 ENTRY = struct.Struct("!8s16s48sI32sHBB32s")
 CHAT_REQ, LOBBY_CHAT = 0x17, 0x39
-CHAT_ENTRY = struct.Struct("!IH2x16s120s")
+CHAT_ENTRY = struct.Struct("!IHBx16s120s")
+CHAT_FLAG_MATCH = 0x01
 
 
 def free_port(kind=socket.SOCK_DGRAM):
@@ -236,9 +237,42 @@ class LobbyTest(unittest.TestCase):
         self.assertEqual(len(p), 8 + count * CHAT_ENTRY.size)
         out = []
         for i in range(count):
-            mid, age, mname, mtext = CHAT_ENTRY.unpack_from(p, 8 + i * CHAT_ENTRY.size)
-            out.append((mid, cstr(mname), cstr(mtext)))
+            mid, age, mflags, mname, mtext = CHAT_ENTRY.unpack_from(p, 8 + i * CHAT_ENTRY.size)
+            out.append((mid, cstr(mname), cstr(mtext)) + (("match",) if mflags & CHAT_FLAG_MATCH else ()))
         return latest, out
+
+    def test_chat_match_posts(self):
+        port, off_port = free_port(), free_port()
+        relay = self.start_relay(port)
+        off = self.start_relay(off_port, "--no-chat")
+        host, other, quiet = UdpClient(port), UdpClient(port), UdpClient(off_port)
+        try:
+            time.sleep(0.3)
+            _, code = host.enter(CREATE, room_req(name="Lee", title="MEGATRIS", version="v1", note="best of 3"))
+            latest, msgs = self.chat(other)
+            self.assertEqual(msgs, [(1, "Lee", "is hosting MEGATRIS - best of 3 - room " + code, "match")])
+            # Re-hosting within a minute is not announced again; nor are private rooms.
+            host.enter(CREATE, room_req(name="Lee", title="MEGATRIS", version="v1"))
+            other.enter(CREATE, room_req(name="Pat", room_flags=EMU_LOBBY, version="v1"))
+            self.assertEqual(self.chat(other, after=1), (1, []))
+            # A long title and note are cut, never the room code; ordinary
+            # messages have no flag.
+            third = UdpClient(port)
+            third.s.bind(("127.0.0.2", 0))
+            _, code3 = third.enter(CREATE, room_req(name="Max", title="T" * 47, version="v1", note="N" * 31))
+            text = self.chat(other, after=1)[1][0][2]
+            self.assertTrue(text.endswith(" - room " + code3) and len(text) <= 119, text)
+            self.assertEqual(self.chat(other, after=2, text="hi")[1], [(3, "Player", "hi")])
+            third.close()
+            # No chat, no announcement, and hosting still works.
+            self.assertEqual(quiet.enter(CREATE, room_req(version="v1"))[0], ROOM_CREATED)
+            self.assertEqual(self.chat(quiet), ("error", 13))
+        finally:
+            for c in (host, other, quiet):
+                c.close()
+            for r in (relay, off):
+                r.terminate()
+                r.wait()
 
     def test_chat(self):
         port = free_port()
