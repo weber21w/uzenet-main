@@ -58,9 +58,19 @@ void EspUartResetRxCount(void){}
 u32 EspUartRxCount(void){return 0;}
 void EspUartReopen(u32 baud){assert(baud==9600);}
 u8 EspAtEnsureCommandMode(void){assert(resets!=2 || raw);raw=0;return 1;}
-u32 EspFirmwareBuild(void){assert(!raw);return firmware_build;}
+static void assert_tool_build_visible(void){
+    char expected[40];snprintf(expected,sizeof(expected),"Tool build: %lu",(unsigned long)UNTOOL_BUILD);
+    assert(strstr(screen[6],expected));
+}
+u32 EspFirmwareBuild(void){assert(!raw);assert_tool_build_visible();return firmware_build;}
 u8 EspAtFirmwareCurrent(void){esp_time_enabled=!stock;return !stock;}
-u8 EspAtWifiConnected(void){wifi_calls++;return wifi && wifi_calls>wifi_delay;}
+u8 EspAtWifiConnected(void){
+    if(!stock){
+        assert_tool_build_visible();
+        assert(strstr(screen[7],firmware_build?"Firmware ID: 431eb04d":"Firmware ID: unavailable"));
+    }
+    wifi_calls++;return wifi && wifi_calls>wifi_delay;
+}
 u8 EspProbeWasCancelled(void){return 0;}
 u32 ToolInstalledBuild(void){return UNTOOL_BUILD;}
 u8 UzenetResumeBootSsl(void){assert(resets==1+2*checks);checks++;raw=ssl==1&&!failed_restore;return raw;}

@@ -939,6 +939,8 @@ other_firmware:
 current:
     g_cfg.at_baud=baud;
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Firmware compatible");
+    /* Local identity must stay visible while device/network checks wait. */
+    sprintf_P(diagnostic,PSTR("Tool build: %lu"),(unsigned long)ToolInstalledBuild());UiPrint(2,6,diagnostic);
     EspBootloaderStatus(diagnostic,sizeof(diagnostic));UiPrint(2,10,diagnostic);
     u32 build=EspFirmwareBuild();
     DiagRecord(DIAG_START,2,0,(u16)build);DiagRecord(DIAG_START,3,0,(u16)(build>>16));
@@ -990,7 +992,6 @@ refresh:
 render_status:
     UiClearRow(3);UiClearRow(8);UiClearRow(12);UiClearRow(14);UiClearRow(16);UiClearRow(17);
     UI_PRINT(2,5,"(X)[3] Check for tool update      ");
-    sprintf_P(diagnostic,PSTR("Tool build: %lu"),(unsigned long)ToolInstalledBuild());UiPrint(2,6,diagnostic);
     UI_PRINT(2,3,"SSL Auto-connect ");
     if(probe==2) UI_PRINT(19,3,"Unknown - check AT");
     else if(!wifi_ready) UI_PRINT(19,3,"Waiting for WiFi     ");
