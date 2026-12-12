@@ -20,13 +20,19 @@ bundled ESP8266 firmware; ESP32-C3 has a separate build.
    to continue into Wi-Fi setup. If custom firmware was already compatible,
    use **A / Set up WiFi** when no IP is shown. If Wi-Fi is already connected,
    use **Y / Register / replace credentials** to start first-time enrollment.
-4. Choose **A / Setup**, then **A / Scan**. Select the AP with arrows and **A**.
+4. Choose **A / Scan**, or **X / Manual** for a hidden SSID. In the AP list,
+   **X / Rescan** refreshes the results. Empty and failed scans also offer
+   **A / Rescan**. Select the AP with arrows and **A**.
    Release the button; choose **X / Auto** at the BSSID prompt for normal use.
    The selected SSID appears during password entry. Use **A** to add a character,
    **B** to delete, **Select** to change case, and **Y / Done** to finish.
-   A physical keyboard can type directly; **Enter** finishes.
+   A physical keyboard can type directly; **Enter** finishes. Canceling password
+   entry returns to network selection. **B / Back** in the AP list returns to
+   the Wi-Fi choices without leaving the tool.
 5. At **Save WiFi and connect?**, press **A / connect**. Wait for the station
-   IPv4 address and MAC. If already configured, **B / Keep** uses saved Wi-Fi.
+   IPv4 address and MAC. **B / Back** returns to password entry before any join
+   command is sent. If already configured, **Y / Check saved WiFi** checks the
+   existing connection. **B / Tools** explicitly leaves Wi-Fi setup.
 6. Choose **A / Register**. The registration screen offers **B / GUEST (LIMITED
    ACCESS)**, **A / Phone / PC**, or **X / Account tools**. Select the appropriate
    account path. For guest setup, confirm the intended server, normally

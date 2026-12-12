@@ -744,26 +744,38 @@ static void setup_wifi(void){
     if(!EspAtEnsureCommandMode()){
         UI_LOG_CLEAR("WiFi setup"); UI_LOG_ADD("E11 No AT mode"); UiLogWait(); return;
     }
+    u16 choice;
+    u8 manual;
+    const u16 actions=BTN_A|BTN_B|BTN_X|BTN_Y;
+choose_network:
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE);
     UI_PRINT(2,2,"Setup 3/5: Connect to WiFi");
     UI_PRINT(2,5,"Select 2.4 GHz WiFi");
-    UI_PRINT(2,7,"(A)[1] Setup  (B)[2] Keep");
-    if(InputChooseAB()&BTN_A){
-        UiClear(); UI_PRINT(2,2,"WiFi network");
-        UI_PRINT(2,5,"(A)[1] Scan  (B)[2] Manual");
-        u8 manual=(InputChooseAB()&BTN_B)!=0;
+    UI_PRINT(2,7,"(A)[1] Scan  (X)[3] Manual");
+    UI_PRINT(2,UI_FOOTER_Y,"(Y)[4] Check saved WiFi  (B)[2] Tools");
+    while(InputPad()&actions)WaitVsync(1);
+    do{WaitVsync(1);choice=InputMenu();}while(!(choice&actions));
+    while(InputPad()&actions)WaitVsync(1);
+    if(choice&BTN_B)return;
+    if(!(choice&BTN_Y)){
+        manual=(choice&BTN_X)!=0;
+select_network:
         if(manual){
-            if(!InputText(g_cfg.ssid,sizeof(g_cfg.ssid),0)) return;
+            if(!InputText(g_cfg.ssid,sizeof(g_cfg.ssid),0)) goto choose_network;
             g_cfg.bssid[0]=0; g_cfg.open_network=0;
-        }else if(!do_wifi_scan()) return;
+        }else if(!do_wifi_scan()) goto choose_network;
         g_cfg.pass[0]=0;
-        if(!g_cfg.open_network && !InputWifiPassword(g_cfg.pass,sizeof(g_cfg.pass),g_cfg.ssid)) return;
+enter_password:
+        if(!g_cfg.open_network && !InputWifiPassword(g_cfg.pass,sizeof(g_cfg.pass),g_cfg.ssid)) goto select_network;
         if(manual) g_cfg.open_network=!g_cfg.pass[0];
         EspCfgChanged(1);
         UiClear(); UI_PRINT(2,2,"Save WiFi and connect?");
         UiPrint(2,5,g_cfg.ssid);
-        UI_PRINT(2,UI_FOOTER_Y,"(A)[1] connect  (B)[2] cancel");
-        if(InputChooseAB()&BTN_B) return;
+        UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Connect  (B)[2] Back");
+        if(InputChooseAB()&BTN_B){
+            if(g_cfg.open_network)goto select_network;
+            goto enter_password;
+        }
         g_cfg.wifi_mode=1; g_cfg.dhcp_sta=1; g_cfg.autoconn=1;
         g_cfg.cipmux=1; g_cfg.transparent=0; g_cfg.server_enable=0;
         UI_LOG_CLEAR("Connecting WiFi...");
@@ -777,22 +789,22 @@ static void setup_wifi(void){
             UiLogAdd(detail);
             UI_LOG_ADD("Result 1=ERROR 2=timeout 0=local");
             UI_LOG_ADD("Join: 1=time 2=password 3=AP 4=failed");
-            UiLogWait(); return;
+            UiLogWait(); goto choose_network;
         }
     }
     UI_LOG_CLEAR("Checking WiFi");
     u8 ready=wait_startup_wifi();
-    if(ready==2)return;
+    if(ready==2)goto choose_network;
     if(!ready){
         UI_LOG_ADD("E10 No WiFi IP address");
-        UI_LOG_ADD("Retry WiFi setup"); UiLogWait(); return;
+        UI_LOG_ADD("Retry WiFi setup"); UiLogWait(); goto choose_network;
     }
     UiClear(); UI_PRINT(2,2,"WiFi connected");
     UI_PRINT(4,5,"IPv4: ");UiPrint(10,5,esp_wifi_ip);
     UI_PRINT(4,6,"MAC: ");UiPrint(10,6,esp_wifi_mac);
     if(!EspAtFirmwareCurrent()){
         UI_PRINT(4,8,"Install UzeNet firmware before Radio / registration");
-        UiLogWait();return;
+        UiLogWait();goto choose_network;
     }
     UI_PRINT(4,8,"Next: register device");
     UiPrint(4,9,uzenet_host);
@@ -895,7 +907,7 @@ current:
     else UI_PRINT(2,7,"Firmware ID: unavailable");
     UI_PRINT(2,3,"SSL Auto-connect Checking...");
     UI_PRINT(2,8,"Checking next setup step...");
-    UI_PRINT(2,11,"Saved connection");
+    UI_PRINT(2,11,"Saved SSL link");
     UI_PRINT(2,12,"Checking saved link...");
     u8 probe=0,wifi_ready=0;
     UI_PRINT(2,4,"WiFi: connecting...");
@@ -928,14 +940,16 @@ current:
     UI_PRINT(2,5,"(X)[3] Check for tool update      ");
     sprintf_P(diagnostic,PSTR("Tool build: %lu"),(unsigned long)ToolInstalledBuild());UiPrint(2,6,diagnostic);
     UI_PRINT(2,3,"SSL Auto-connect ");
-    if(probe==1) UI_PRINT(19,3,"Active       ");
+    if(!wifi_ready) UI_PRINT(19,3,"Waiting for WiFi     ");
+    else if(probe==1) UI_PRINT(19,3,"Active       ");
     else if(probe==2) UI_PRINT(19,3,"Unknown - check AT");
     else UI_PRINT(19,3,"Not ready            ");
     static const char states[] PROGMEM=
         "UzeNet: not ready            \0"
         "UzeNet: server responding     \0"
         "ESP AT mode unavailable     ";
-    UiPrint_P(2,12,FlashText(states,probe,2));
+    if(wifi_ready)UiPrint_P(2,12,FlashText(states,probe,2));
+    else UI_PRINT(2,12,"UzeNet: waiting for WiFi");
     if(probe==1){
         UI_PRINT(2,8,"(A)[1] WiFi settings  (B)[2] Tools");
         UI_PRINT(2,16,"Setup 5/5 verified - ready for UzeNet Radio");
@@ -947,7 +961,7 @@ current:
         UI_PRINT(2,16,"Saved SSL unverified - retry before registering");
     }else{
         UI_PRINT(2,8,"(A)[1] Set up WiFi  (B)[2] Tools");
-        UI_PRINT(2,16,"Next 3/5: Connect to your 2.4 GHz WiFi");
+        UI_PRINT(2,16,"Next 3/5: (A)[1] Connect to your 2.4 GHz WiFi");
     }
     /* A successful Home check leaves the raw tunnel ready for the next ROM.
      * Never inject idle AT clock requests into that stream. */

@@ -87,7 +87,9 @@ static void run(u8 network,u8 link,u16 button,u8 restore_failure){
     assert(strstr(screen[5],"Check for tool update"));
 }
 int main(void){
-    run(0,0,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Next 3/5"));
+    run(0,0,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Next 3/5: (A)[1]"));
+    assert(strstr(screen[3],"Waiting for WiFi")&&strstr(screen[12],"waiting for WiFi"));
+    assert(!checks&&!strstr(screen[12],"not ready"));
     run(1,0,BTN_A,0);assert(!enrolled&&!wifi_setup&&checks==2&&strstr(screen[8],"Retry saved SSL"));
     run(1,0,BTN_Y,0);assert(enrolled==1&&!wifi_setup&&strstr(screen[17],"replace credentials"));
     run(1,0,BTN_Y,1);assert(!enrolled&&!wifi_setup&&checks==2);

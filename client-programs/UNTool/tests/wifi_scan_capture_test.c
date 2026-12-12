@@ -10,8 +10,22 @@ static unsigned menu_calls, record_reads, row_writes;
 static u16 last_row_frame;
 static u8 selection_test,confirm_test,pad_calls;
 static u8 snapshot[sizeof(vram)];
+static u16 scripted_buttons[8];
+static u8 scripted,menu_ready,button_pos,button_count,scan_requests,scan_scenario;
 void EspUartFlushRx(void){}
-void EspUartWrite_P(PGM_P s){(void)s;}
+void EspUartWrite_P(PGM_P s){
+    if(!scripted || strcmp(s,"AT+CWLAP\r\n"))return;
+    scan_requests++;position=gap=0;
+    if(scan_requests==1 && scan_scenario==1)strcpy(reply,"OK\r\n");
+    else if(scan_requests==1 && scan_scenario==2)strcpy(reply,"ERROR\r\n");
+    else strcpy(reply,"+CWLAP:(3,\"Fresh AP\",-50,\"00:11:22:33:44:55\",6)\r\nOK\r\n");
+}
+void EspUartWrite(const char *s){(void)s;}
+u8 EspUartDrain(u16 frames){(void)frames;return 1;}
+void EspUartReopen(u32 baud){assert(baud==9600);}
+u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult *r){(void)cmd;(void)frames;(void)r;return 1;}
+u8 SpiRamInit(void){return 0;}
+void UiClear(void){memset(vram,' ',sizeof vram);menu_ready=0;}
 s16 EspUartGet(void){
     polls++;
     if(!reply[position]) return -1;
@@ -24,6 +38,7 @@ u16 GetVsyncCounter(void){return clock_ticks;}
 void WaitVsync(int n){clock_ticks+=(u16)n;}
 u16 InputPad(void){if(confirm_test)return pad_calls++<3?BTN_A:0;return 0;}
 u16 InputMenu(void){
+    if(scripted && menu_ready){assert(button_pos<button_count);return scripted_buttons[button_pos++];}
     if(confirm_test){assert(pad_calls>=4);return BTN_X;}
     if(!selection_test) return 0;
     menu_calls++;
@@ -61,7 +76,9 @@ u16 InputMenu(void){
     assert(menu_calls<23);
     return 0;
 }
+u16 InputChooseAB(void){return InputMenu();}
 void UiPrint(u8 x,u8 y,const char*s){
+    if(scripted && y==UI_FOOTER_Y && strstr(s,"Rescan"))menu_ready=1;
     if(selection_test && y>=AP_FIRST_ROW && y<AP_FIRST_ROW+AP_PAGE_ROWS){
         assert(!row_writes || clock_ticks!=last_row_frame);
         last_row_frame=clock_ticks;
@@ -89,6 +106,16 @@ void SpiRamReadInto(u8 bank,u16 addr,void* dst,u16 count){
     record_reads++;
 }
 static void reset(void){position=polls=gap=0;clock_ticks=65500;}
+static void rescan_test(u8 scenario){
+    selection_test=confirm_test=0;scripted=1;menu_ready=button_pos=scan_requests=0;
+    scan_scenario=scenario;button_count=2;
+    scripted_buttons[0]=scenario?BTN_A:BTN_X;scripted_buttons[1]=BTN_B;
+    char ssid[33]="unchanged",bssid[18]="00:00:00:00:00:00";u8 open=9;
+    reset();assert(!EspWifiScanSelect(9600,ssid,bssid,&open));
+    assert(scan_requests==2&&button_pos==2&&ap_count==1);
+    assert(!strcmp(ssid,"unchanged")&&!strcmp(bssid,"00:00:00:00:00:00")&&open==9);
+    assert(!memcmp(vram+screen_offset(AP_SSID_COL,AP_FIRST_ROW),"Fresh AP",8));
+}
 int main(void){
     memset(reply,'x',1200);strcpy(reply+1200,"\r\nOK\r\n");
     reset();assert(capture_scan_to_spi()==1);assert(raw_bytes==strlen(reply));
@@ -105,4 +132,6 @@ int main(void){
     char selected_bssid[18]="00:11:22:33:44:55";confirm_test=1;
     assert(confirm_bssid(selected_bssid)&&!selected_bssid[0]);
     puts("PASS: AP Select must be released before the BSSID choice; Auto clears the pin");
+    rescan_test(0);rescan_test(1);rescan_test(2);
+    puts("PASS: full scan retries from populated, empty and failed scans without selecting or leaving the scanner");
 }

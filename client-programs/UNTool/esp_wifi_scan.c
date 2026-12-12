@@ -28,6 +28,7 @@
 #define AP_REC_RSSI 51u
 #define AP_REC_CHANNEL 52u
 #define AP_REC_ECN 53u
+#define AP_RESCAN 2u
 
 extern u8 vram[];
 
@@ -416,12 +417,14 @@ static u8 select_ap(char ssid[33],char bssid[18],u8* open_network){
     u8 drawn_top=255;
     u8 drawn_selected=255;
     u8 footer_dirty=1;
-	u16 previous=InputPad();
+	while(InputPad()&(BTN_A|BTN_B|BTN_X))WaitVsync(1);
+	u16 previous=0;
 	if(!ap_count){
 		clear_screen_row(UI_FOOTER_Y);
-		UI_PRINT(2,UI_FOOTER_Y,"No APs. (A)[1] Back");
-		while(!(InputMenu()&(BTN_A|BTN_B))) WaitVsync(1);
-		return 0;
+		UI_PRINT(2,UI_FOOTER_Y,"No APs. (A)[1] Rescan (B)[2] Back");
+		u16 choice;
+		do{WaitVsync(1);choice=InputMenu();}while(!(choice&(BTN_A|BTN_B|BTN_X)));
+		return (choice&BTN_B)?0:AP_RESCAN;
 	}
 	while(1){
 		char status[48];
@@ -444,7 +447,7 @@ static u8 select_ap(char ssid[33],char bssid[18],u8* open_network){
         if(footer_dirty){
             clear_screen_row(UI_FOOTER_Y);
             UI_PRINT(2,UI_FOOTER_Y,
-                "[Arrows] Move/page (A)[1] Select (B)[2] Back");
+                "[Arrows] Move/page (A)[1] Select (X)[3] Rescan (B)[2] Back");
             footer_dirty=0;
         }
 		u16 joy=InputMenu();
@@ -468,6 +471,7 @@ static u8 select_ap(char ssid[33],char bssid[18],u8* open_network){
 				top=(u8)(selected-AP_PAGE_ROWS+1u);
 		}
 		if(pressed&BTN_B) return 0;
+		if(pressed&BTN_X) return AP_RESCAN;
 		if(pressed&BTN_A){
 			u8 ecn;
 			if(use_spiram){
@@ -493,6 +497,7 @@ u8 EspWifiScanSelect(u32 at_baud,char ssid[33],char bssid[18],
 		u8* open_network){
 	EspAtResult result;
 	u8 scan_result;
+rescan:
 	ap_count=0;
 	ap_truncated=0;
 	/* Retry on each scan: a failed probe is not a capacity measurement. */
@@ -536,8 +541,8 @@ u8 EspWifiScanSelect(u32 at_baud,char ssid[33],char bssid[18],
 	if(!scan_result){
 		clear_screen_row(UI_FOOTER_Y);
 		UI_PRINT(2,UI_FOOTER_Y,
-			"Scan failed. (A)[1] Back");
-		while(!(InputMenu()&(BTN_A|BTN_B))) WaitVsync(1);
+			"Scan failed. (A)[1] Rescan (B)[2] Back");
+		if(InputChooseAB()&BTN_A)goto rescan;
 		return 0;
 	}
 	clear_screen_row(1);
@@ -549,5 +554,7 @@ u8 EspWifiScanSelect(u32 at_baud,char ssid[33],char bssid[18],
 	}else{
 		UI_PRINT(2,1,"Scan complete");
 	}
-	return select_ap(ssid,bssid,open_network);
+	scan_result=select_ap(ssid,bssid,open_network);
+	if(scan_result==AP_RESCAN)goto rescan;
+	return scan_result;
 }

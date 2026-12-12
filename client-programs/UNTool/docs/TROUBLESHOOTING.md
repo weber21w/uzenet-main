@@ -5,6 +5,11 @@ failure reason separately. A ping proves IP connectivity, not certificate/TLS
 readiness. Stock AT firmware can configure Wi-Fi but cannot provide the custom
 saved UzeNet link required by Radio.
 
+**X / Rescan** refreshes the AP list inside Wi-Fi setup. Back from the AP list,
+password entry, or connection confirmation stays within the Wi-Fi tool.
+Choosing **B / Tools** loads the Uzebox main ROM from SD through its bootloader;
+that ROM-loading progress is separate from installing ESP8266 firmware.
+
 - **Firmware update did not take:** use **Install Uzenet FW** for migration from
   stock firmware. **Update ESP app** and network OTA are different operations.
   Report the detected flash capacity and exact final installation result.
