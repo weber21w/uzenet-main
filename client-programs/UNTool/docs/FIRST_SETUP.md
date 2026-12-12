@@ -32,8 +32,12 @@ bundled ESP8266 firmware; ESP32-C3 has a separate build.
 5. At **Save WiFi and connect?**, press **A / connect**. Wait for the station
    IPv4 address and MAC. **B / Back** returns to password entry before any join
    command is sent. If already configured, **Y / Check saved WiFi** checks the
-   existing connection. **B / Tools** explicitly leaves Wi-Fi setup.
-6. Choose **A / Register**. The registration screen offers **B / GUEST (LIMITED
+   existing configuration with **Y / Reconnect saved WiFi**; no password needs
+   to be entered again. The tool shows the target SSID and whether it is
+   joining, waiting for DHCP, or disconnected. **B / Tools** explicitly leaves
+   Wi-Fi setup.
+6. After Wi-Fi connects, **A / MAIN SCREEN** checks the existing saved SSL
+   setup. For a new device, choose **Y / Register**. The registration screen offers **B / GUEST (LIMITED
    ACCESS)**, **A / Phone / PC**, or **X / Account tools**. Select the appropriate
    account path. For guest setup, confirm the intended server, normally
    `uzenet.us`, and complete its enrollment flow. The server can refuse guests
@@ -48,6 +52,13 @@ is the separate enrollment action; retrying a saved link does not create a
 new guest or overwrite credentials. If AT is unavailable, **Y** retries the
 connection and **A** opens diagnostics. A verified saved link shows **Setup 5/5 verified**.
 Use **B / Tools** for advanced actions; **MAIN SCREEN** is the first tool.
+
+The main screen refreshes Wi-Fi/IP and saved SSL status every five idle seconds
+while AT mode is available. Once the tunnel is active, it checks only the raw
+server reply and leaves the IP address as the last AT snapshot. Separate Wi-Fi
+and SSL check ages make that distinction visible. Two missed tunnel replies
+mark the link unready; a later reply can restore readiness without a reset.
+AT commands and idle NTP requests are paused while a tunnel owns the UART.
 
 ## Check flash capacity before migration
 

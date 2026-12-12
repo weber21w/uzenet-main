@@ -7,6 +7,7 @@
 #include "uzenet_assoc.h"
 #include "esp_mode.h"
 static u8 mode;
+u8 EspModeGet(void){return mode;}
 u8 esp_tls_family,esp_wifi_families;
 static u8 existing_family;
 u8 EspAtWifiConnected(void){esp_wifi_families=1;return 1;}
@@ -86,6 +87,11 @@ int main(void){
     assert(resets==1 && !escapes);
     puts("PASS: Room proof accepts a delayed fragmented ten-byte RSVP through idle beacons and rejects a marker-only reply");
     puts("PASS: certificate verification reboots into fresh saved TLS; ping-only handoff leaves ROM identity unclaimed and failures reject setup");
+    ncmd=rlen=rpos=plen=0;resets=escapes=0;no_pong=no_handoff_pong=0;mode=ESP_MODE_TUNNEL;
+    assert(UzenetPollSavedLink()&&!ncmd&&!plen&&!escapes&&!resets);
+    no_pong=1;unsigned before=frames;assert(!UzenetPollSavedLink()&&frames-before<=60&&uzenet_ssl_failure==UZSSL_NO_REPLY);
+    mode=ESP_MODE_AT;before=frames;assert(!UzenetPollSavedLink()&&frames==before&&!ncmd&&!plen);
+    puts("PASS: idle tunnel proofs send only the raw challenge, stay bounded, and never issue AT or select a ROM");
     puts("PASS: UNTool saves v2.3 mutual-TLS SAVETRANSLINK and verifies raw ping + Room probe"); return 0;
     ncmd=rlen=rpos=plen=0;resets=escapes=0;frames=pulses=0;
     no_pong=no_rsvp=no_handoff_pong=fail_handoff_reset=delayed_reply=fragmented_reply=marker_only=0;reply_at=0;

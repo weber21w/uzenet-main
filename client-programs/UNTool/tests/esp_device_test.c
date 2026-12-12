@@ -7,6 +7,7 @@ static u8 rx[512],tx[9],nonce[8]={0,1,2,3,4,5,6,7};
 static u16 rx_len,rx_at;
 static char command[80],screen[24][87];
 static u8 command_len,tx_len,sending,store_mode,original_store,mode;
+static u8 dns_empty,tcp_empty,tls_empty;
 static u8 at_ok,firmware_ok,wifi_ok,clock_ok,dns_ok,query_ok,config_ok;
 static u8 tls_ok,prompt_ok,reply_kind,drain_ok,restore_ok,enroll_ok,tcp_ok;
 static unsigned frames,commands,tls_attempts,waits,writes;
@@ -35,11 +36,13 @@ u8 EspAtRunRaw(const char* cmd,u16 timeout,EspAtResult* r){
     if(!strcmp(cmd,"AT+SYSSTORE=1")){if(!restore_ok)return 0;store_mode=1;return 1;}
     if(!strcmp(cmd,"AT+CIPCLOSE")){sending=0;return 1;}
     if(!strcmp(cmd,"AT+CIPSNTPTIME?")){if(clock_ok)strcpy(r->ntp_time,"12:34");return 1;}
-    if(strstr(cmd,"AT+CIPDOMAIN="))return dns_ok;
+    if(strstr(cmd,"AT+CIPDOMAIN=")){r->dns_valid=dns_ok&&!dns_empty;return dns_ok;}
+    if(!strcmp(cmd,"AT+CIPSTATUS")){r->tcp_connected=2;r->ssl_link=mode==3;return 1;}
     assert(store_mode==0); /* No SSL or socket configuration may be persisted. */
     if(strstr(cmd,"AT+CIPSSLCCONF=")){mode=strstr(cmd,"=3,")?3:2;}
     if(strstr(cmd,"AT+CIPSTART=")){
-        if(strstr(cmd,"\"TCP\"")) return tcp_ok;
+        if(strstr(cmd,"\"TCP\"")){r->tcp_connected=tcp_ok&&!tcp_empty;return tcp_ok;}
+        r->tcp_connected=tls_ok&&!tls_empty;
         tls_attempts++;
         return strstr(cmd,",34567")?tls_ok:enroll_ok;
     }
@@ -71,6 +74,7 @@ void UiPrint_P(u8 x,u8 y,PGM_P text){(void)x;assert(y<24 && strlen(text)<87);str
 void InputWaitA(void){waits++;}
 static u8 shown(const char* text){for(u8 i=0;i<24;i++)if(strstr(screen[i],text))return 1;return 0;}
 static void reset(void){
+    dns_empty=tcp_empty=tls_empty=0;
     rx_len=rx_at=command_len=tx_len=sending=mode=reply_kind=0;
     at_ok=firmware_ok=wifi_ok=clock_ok=dns_ok=query_ok=config_ok=1;
     tls_ok=prompt_ok=drain_ok=restore_ok=enroll_ok=tcp_ok=1;
@@ -101,9 +105,13 @@ int main(void){
     reset();firmware_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("Install Uzenet FW") && !writes);
     reset();wifi_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("WiFi setup") && !writes);
     reset();dns_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("DNS: failed") && !writes);
+    reset();dns_empty=1;EspDeviceDiagnostics("uzenet.us");assert(shown("DNS: failed")&&!writes);
+    reset();tcp_empty=1;EspDeviceDiagnostics("uzenet.us");assert(shown("runtime TCP 34567 not verified")&&!tls_attempts);
+    reset();tls_empty=1;assert(probe()==ESP_DEVICE_TLS);
     reset();clock_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("not synchronized"));
-    reset();tcp_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("TCP port unreachable") && !tls_attempts);
-    reset();enroll_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("Enrollment TLS failed") && tls_attempts==2);
+    reset();tcp_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("runtime TCP 34567 not verified") && !tls_attempts);
+    reset();enroll_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("certificate accepted") && tls_attempts==1);
+    reset();tls_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("TCP passed; runtime TLS not established"));
     reset();reply_kind=1;EspDeviceDiagnostics("uzenet.us");assert(shown("acceptance unconfirmed"));
     puts("PASS: nonce-bound identity over bounded +IPD, wrong/stale/truncated replies, stage-specific diagnostics and SYSSTORE restoration");
 }

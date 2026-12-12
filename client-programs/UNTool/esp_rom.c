@@ -367,7 +367,8 @@ u8 EspFlashBegin(u32 addr,u32 size){
 	wr32(&data[4],blocks);
 	wr32(&data[8],ESP_BLOCK_SIZE);
 	wr32(&data[12],addr);
-	if(EspRecoveryMutation)EspRecoveryMutation(1);
+	/* The zero-size form only attaches SPI for a flash-ID read. */
+	if(size && EspRecoveryMutation)EspRecoveryMutation(1);
 	send_cmd(ESP_FLASH_BEGIN,data,sizeof(data),0x00);
 	return wait_reply(ESP_FLASH_BEGIN,600,0);
 }

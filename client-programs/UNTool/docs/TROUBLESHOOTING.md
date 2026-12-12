@@ -5,6 +5,19 @@ failure reason separately. A ping proves IP connectivity, not certificate/TLS
 readiness. Stock AT firmware can configure Wi-Fi but cannot provide the custom
 saved UzeNet link required by Radio.
 
+The main screen updates connection results and shows the age of each check.
+Wi-Fi/IP polls require verified AT mode. A live tunnel is checked with a raw
+server challenge only; its displayed IP is the last AT snapshot. Unknown
+transport pauses polling rather than injecting AT bytes into a possible tunnel.
+Use **WiFi setup → Y / Reconnect saved WiFi** to reuse the ESP's saved
+configuration. It does not read a password, enroll a guest, or rewrite PKI.
+After reconnection, **A / MAIN SCREEN** verifies the existing SSL setup.
+
+Startup diagnostics checks a resolved DNS address, an acknowledged TCP
+connection and queried TCP socket on port 34567, then an SSL socket and the
+nonce-bound Room response. A failure names the last verified stage. A missing
+TLS socket does not establish that a certificate expired or negotiation failed.
+
 **X / Rescan** refreshes the AP list inside Wi-Fi setup. Back from the AP list,
 password entry, or connection confirmation stays within the Wi-Fi tool.
 Choosing **B / Tools** loads the Uzebox main ROM from SD through its bootloader;
@@ -53,7 +66,7 @@ that a missing or expired certificate can be repaired without enrollment.
 transport and last SSL result. Missing records say so. It does not treat the
 configured/default flash capacity as a measured value. **X** opens Remote Help,
 which relays the same safe trace records. The snapshot may be older than the
-current network state; use MAIN SCREEN to refresh startup checks.
+current network state; use MAIN SCREEN for live checks and their timestamps.
 
 ## Installer stop summary
 

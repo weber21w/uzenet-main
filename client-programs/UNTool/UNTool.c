@@ -38,6 +38,8 @@
 #include "diagnostics.h"
 #include "diag_hook.h"
 #include "remote_help_state.h"
+#include "esp_mode.h"
+#include "connection_status.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -50,6 +52,7 @@ static void setup_wifi(void);
 static void setup_wifi(void){EspToolLaunch(ESP_TOOL_WIFI);}
 #endif
 
+#ifdef ESP_WIFI_STANDALONE
 static void __attribute__((noinline)) ping_target(const char* host){
     char result[32];u16 ms;
     UiPrint(2,11,host);
@@ -68,6 +71,9 @@ static void __attribute__((noinline)) do_ping(void){
     else ping_target(host);
     UiLogWait();
 }
+#else
+static void do_ping(void){EspToolLaunch(ESP_TOOL_PING);}
+#endif
 
 static void __attribute__((noinline)) show_time(void){
     if(!esp_time_enabled) return;
@@ -322,17 +328,21 @@ static u8 __attribute__((unused)) do_wifi_scan(void){
     return 1;
 }
 
+#ifdef ESP_WIFI_STANDALONE
 static void do_apply(void){
 	UI_LOG_CLEAR("Apply Defaults");
 	UiProgressBegin();
     esp_apply_progress=enrollment_status;
-    u8 ok=EspApplyDefaults();
+	u8 ok=EspApplyDefaults();
     esp_apply_progress=0;
     UiProgressEnd();
     if(ok){ UI_LOG_ADD("WiFi saved; options applied"); }
     else { UI_LOG_ADD("Failed at:"); UiLogAdd_P(EspWifiStepName()); }
 	UiLogWait();
 }
+#else
+static void do_apply(void){EspToolLaunch(ESP_TOOL_APPLY);}
+#endif
 
 static void __attribute__((noinline)) do_rom_info(void){
 	u32 reg;
@@ -741,23 +751,44 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
 #ifdef ESP_WIFI_STANDALONE
 static void setup_wifi(void){
     EspUartReopen(g_cfg.at_baud);
+    u16 choice;
+    u8 manual,wifi_state,have_ssid;
+    char saved_ssid[33];
+    const u16 actions=BTN_A|BTN_B|BTN_X|BTN_Y;
+choose_network:
     if(!EspAtEnsureCommandMode()){
         UI_LOG_CLEAR("WiFi setup"); UI_LOG_ADD("E11 No AT mode"); UiLogWait(); return;
     }
-    u16 choice;
-    u8 manual;
-    const u16 actions=BTN_A|BTN_B|BTN_X|BTN_Y;
-choose_network:
+    have_ssid=EspAtWifiSsid(saved_ssid,&wifi_state);
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE);
     UI_PRINT(2,2,"Setup 3/5: Connect to WiFi");
     UI_PRINT(2,5,"Select 2.4 GHz WiFi");
     UI_PRINT(2,7,"(A)[1] Scan  (X)[3] Manual");
-    UI_PRINT(2,UI_FOOTER_Y,"(Y)[4] Check saved WiFi  (B)[2] Tools");
+    UI_PRINT(2,9,"WiFi SSID:");
+    if(have_ssid&&saved_ssid[0])UiPrint(14,9,saved_ssid);
+    else UI_PRINT(14,9,"unavailable");
+    static const char wifi_states[] PROGMEM="Not started\0Connected; waiting for DHCP\0Connected / IPv4 ready\0Connecting\0Disconnected\0State unavailable";
+    UiPrint_P(2,11,FlashText(wifi_states,wifi_state,5));
+    UI_PRINT(2,13,"Reconnect uses saved WiFi; certificate is kept");
+    UI_PRINT(2,UI_FOOTER_Y,"(Y)[4] Reconnect saved WiFi  (B)[2] Tools");
     while(InputPad()&actions)WaitVsync(1);
     do{WaitVsync(1);choice=InputMenu();}while(!(choice&actions));
     while(InputPad()&actions)WaitVsync(1);
     if(choice&BTN_B)return;
-    if(!(choice&BTN_Y)){
+    if(choice&BTN_Y){
+        UI_LOG_CLEAR("Reconnect saved WiFi");
+        if(have_ssid)UiLogAdd(saved_ssid);
+        UiProgressBegin();esp_apply_progress=enrollment_status;
+        u8 reconnected=EspReconnectSavedWifi();
+        esp_apply_progress=0;UiProgressEnd();
+        if(!reconnected){
+            if(esp_wifi_join_error==2)UI_LOG_ADD("Saved password rejected: use Scan / Manual");
+            else if(esp_wifi_join_error==3)UI_LOG_ADD("Saved AP not found: retry or use Scan");
+            else if(esp_wifi_error==2)UI_LOG_ADD("Reconnect timed out: retry or use Scan");
+            else UI_LOG_ADD("Saved reconnect failed: retry or use Scan / Manual");
+            UI_LOG_ADD("Certificate unchanged");UiLogWait();goto choose_network;
+        }
+    }else{
         manual=(choice&BTN_X)!=0;
 select_network:
         if(manual){
@@ -806,10 +837,14 @@ enter_password:
         UI_PRINT(4,8,"Install UzeNet firmware before Radio / registration");
         UiLogWait();goto choose_network;
     }
-    UI_PRINT(4,8,"Next: register device");
+    UI_PRINT(4,8,"Next: check saved SSL or register a new device");
     UiPrint(4,9,uzenet_host);
-    UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Register  (B)[2] Menu");
-    if(InputChooseAB()&BTN_A) do_enroll_uzenet(1);
+    UI_PRINT(2,UI_FOOTER_Y,"(A)[1] MAIN SCREEN  (Y)[4] Register  (B)[2] Tools");
+    while(InputPad()&actions)WaitVsync(1);
+    do{WaitVsync(1);choice=InputMenu();}while(!(choice&(BTN_A|BTN_B|BTN_Y)));
+    while(InputPad()&actions)WaitVsync(1);
+    if(choice&BTN_A)EspToolLaunch(ESP_TOOL_HOME);
+    else if(choice&BTN_Y)do_enroll_uzenet(1);
 }
 
 #endif
@@ -817,6 +852,10 @@ enter_password:
 static u16 startup_tick,stage_tick,last_tick;
 static u8 startup_stage;
 static u16 startup_ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
+static void __attribute__((noinline)) live_mode(void){
+    UiClearRow(14);
+    UiPrint_P(2,14,EspModeGet()==ESP_MODE_TUNNEL?PSTR("Live: server proof; IP is last AT snapshot"):EspModeGet()==ESP_MODE_AT?PSTR("Live: WiFi / IP and saved SSL checks"):PSTR("Live checks paused: transport unknown"));
+}
 static void startup_progress(PGM_P unused){
     (void)unused;u16 now=startup_ticks();if((u16)(now-last_tick)<15)return;last_tick=now;
     static const char names[] PROGMEM="Automatic tunnel reply\0Restore AT mode\0Check SSL socket\0Resume passthrough\0Server reply\0Saved SSL verified\0WiFi / IP address";
@@ -910,12 +949,19 @@ current:
     UI_PRINT(2,11,"Saved SSL link");
     UI_PRINT(2,12,"Checking saved link...");
     u8 probe=0,wifi_ready=0;
+    u8 live_check=0,misses=0;
+    ConnectionClock clock={startup_ticks(),0,0,0,0};
+    u16 poll_tick,draw_tick;
     UI_PRINT(2,4,"WiFi: connecting...");
+refresh:
+    probe=0;
     startup_tick=stage_tick=startup_ticks();last_tick=startup_tick-15;startup_stage=6;
     esp_apply_progress=startup_progress;
-    wifi_ready=wait_startup_wifi();
+    wifi_ready=live_check?EspAtWifiConnected():wait_startup_wifi();
+    ConnectionClockChecked(&clock,1,startup_ticks());
     esp_apply_progress=0;
     if(wifi_ready==2)return;
+    UiClearRow(9);UiClearRow(13);UiClearRow(15);
     if(wifi_ready){
         UI_PRINT(2,4,"IPv4:                  ");
         if(esp_wifi_ip[0])UiPrint(8,4,esp_wifi_ip);else UI_PRINT(8,4,"none");
@@ -925,7 +971,7 @@ current:
         startup_tick=stage_tick=startup_ticks();last_tick=startup_tick-15;startup_stage=UZSSL_STATUS;
         uzenet_ssl_progress=startup_ssl_stage;esp_apply_progress=startup_progress;
         probe=UzenetResumeBootSsl();
-        if(probe!=1){
+        if(probe!=1 && !live_check){
             /* If the original socket was not ready, keep the cold proof path. */
             UI_PRINT(2,5,"Retrying saved SSL from reset...");
             EspHwResetNormal();
@@ -934,21 +980,27 @@ current:
             probe=UzenetCheckSslAutoconnect();
         }
         esp_apply_progress=0;uzenet_ssl_progress=0;
+        ConnectionClockChecked(&clock,2,startup_ticks());
         DiagRecord(DIAG_RESULT,probe,uzenet_ssl_failure,(u16)(startup_ticks()-startup_tick));
         UiPrint_P(2,15,UzenetSslFailureText());
-    }else UI_PRINT(2,4,"WiFi: no IP yet       ");
+    }else{
+        UI_PRINT(2,4,"WiFi: no IP yet       ");
+        if(EspModeGet()!=ESP_MODE_AT){probe=2;uzenet_ssl_failure=UZSSL_AT_UNAVAILABLE;}
+    }
+render_status:
+    UiClearRow(3);UiClearRow(8);UiClearRow(12);UiClearRow(14);UiClearRow(16);UiClearRow(17);
     UI_PRINT(2,5,"(X)[3] Check for tool update      ");
     sprintf_P(diagnostic,PSTR("Tool build: %lu"),(unsigned long)ToolInstalledBuild());UiPrint(2,6,diagnostic);
     UI_PRINT(2,3,"SSL Auto-connect ");
-    if(!wifi_ready) UI_PRINT(19,3,"Waiting for WiFi     ");
+    if(probe==2) UI_PRINT(19,3,"Unknown - check AT");
+    else if(!wifi_ready) UI_PRINT(19,3,"Waiting for WiFi     ");
     else if(probe==1) UI_PRINT(19,3,"Active       ");
-    else if(probe==2) UI_PRINT(19,3,"Unknown - check AT");
     else UI_PRINT(19,3,"Not ready            ");
     static const char states[] PROGMEM=
         "UzeNet: not ready            \0"
         "UzeNet: server responding     \0"
         "ESP AT mode unavailable     ";
-    if(wifi_ready)UiPrint_P(2,12,FlashText(states,probe,2));
+    if(wifi_ready || probe==2)UiPrint_P(2,12,FlashText(states,probe,2));
     else UI_PRINT(2,12,"UzeNet: waiting for WiFi");
     if(probe==1){
         UI_PRINT(2,8,"(A)[1] WiFi settings  (B)[2] Tools");
@@ -965,15 +1017,34 @@ current:
     }
     /* A successful Home check leaves the raw tunnel ready for the next ROM.
      * Never inject idle AT clock requests into that stream. */
-    if(probe) esp_time_enabled=0;
+    if(probe || !wifi_ready || EspModeGet()!=ESP_MODE_AT)esp_time_enabled=0;
+    else if(!esp_time_enabled)esp_time_enabled=1;
+    live_mode();
     u16 actions=BTN_A|BTN_B|BTN_X;
-    if(wifi_ready && probe!=1){
+    if(probe==2 || (wifi_ready && probe!=1)){
         actions|=BTN_Y;
         UiPrint_P(2,17,probe==2?PSTR("(Y)[4] Retry saved SSL - keeps credentials"):PSTR("(Y)[4] Register / replace credentials"));
     }
     while(InputPad()&actions) WaitVsync(1);
+    poll_tick=startup_ticks();draw_tick=poll_tick-60;
     u16 choice;
     while(!((choice=InputMenu())&actions)){
+        u16 now=startup_ticks();ConnectionClockAdvance(&clock,now);
+        if((u16)(now-draw_tick)>=60){
+            UiClearRow(18);
+            if(clock.valid&2)snprintf_P(diagnostic,sizeof(diagnostic),PSTR("WiFi checked %us ago; SSL checked %us ago"),clock.wifi,clock.ssl);
+            else snprintf_P(diagnostic,sizeof(diagnostic),PSTR("WiFi checked %us ago; SSL not checked"),clock.wifi);
+            UiPrint(2,18,diagnostic);draw_tick=now;live_mode();
+        }
+        if((u16)(now-poll_tick)>=300){
+            poll_tick=now;
+            if(EspModeGet()==ESP_MODE_TUNNEL && wifi_ready){
+                u8 ready=UzenetPollSavedLink();
+                ConnectionClockChecked(&clock,2,startup_ticks());
+                if(ready){misses=0;if(probe!=1){probe=1;UiClearRow(15);UiPrint_P(2,15,UzenetSslFailureText());goto render_status;}}
+                else if(misses<2 && ++misses==2){probe=0;UiClearRow(15);UiPrint_P(2,15,UzenetSslFailureText());goto render_status;}
+            }else if(EspModeGet()==ESP_MODE_AT){live_check=1;goto refresh;}
+        }
         EspTimeIdle();
         show_time();
         WaitVsync(1);
@@ -1023,7 +1094,9 @@ int __attribute__((section(".text"))) main(void){
     EspUartReopen(g_cfg.at_baud);
     VideoSyncSetRendering(20,SCREEN_TILES_V*8);
     if(!UzenetConfigLoadHost(uzenet_host))strcpy_P(uzenet_host,PSTR("uzenet.us"));
-    setup_wifi();
+    if(action==ESP_TOOL_PING)do_ping();
+    else if(action==ESP_TOOL_APPLY)do_apply();
+    else setup_wifi();
     for(;;)EspToolLaunch(ESP_TOOL_RETURN);
 }
 #else

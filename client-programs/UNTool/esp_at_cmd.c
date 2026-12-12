@@ -16,6 +16,8 @@ void (*esp_apply_progress)(PGM_P text);
 u8 esp_time_enabled;
 char esp_at_version[32];
 static u8 capture_version,capture_wifi;
+static char* capture_ssid;
+static u8 ssid_valid,ssid_state;
 char esp_time_utc[6];
 char esp_wifi_ip[16],esp_wifi_ip6[40],esp_wifi_mac[18];
 u8 esp_wifi_families,esp_tls_family;
@@ -59,10 +61,30 @@ static void parse_mac(const char* line){
     if(nonzero){memcpy(esp_wifi_mac,p,17);esp_wifi_mac[17]=0;}
 }
 
+static void parse_ssid(const char* line){
+    if(!capture_ssid)return;
+    const char* p;
+    u8 state=255,n=0;
+    if(!strncmp_P(line,PSTR("+CWSTATE:"),9) && line[9]>='0' && line[9]<='4' && line[10]==','){
+        state=line[9]-'0';p=line+11;
+    }else if(!strncmp_P(line,PSTR("+CWJAP_DEF:"),11))p=line+11;
+    else return;
+    ssid_valid=0;
+    if(*p++!='"')return;
+    while(*p && *p!='"'){
+        char c=*p++;
+        if(c=='\\'){if(!*p)return;c=*p++;}
+        if(n==32 || (u8)c<32 || (u8)c>126)return;
+        capture_ssid[n++]=c;
+    }
+    if(*p++!='"' || (state!=255?*p!=0:*p!=','))return;
+    capture_ssid[n]=0;ssid_state=state;ssid_valid=1;
+}
+
 static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
     ESP_MODE(ESP_MODE_UNKNOWN);
 	if(esp_apply_progress) esp_apply_progress(EspWifiStepName());
-	char line[64];
+	char line[96];
 	u8 len=0;
 	memset(r,0,sizeof(EspAtResult));
 	EspUartFlushRx();
@@ -101,6 +123,7 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                 if(!strcmp_P(line,PSTR("CONNECT")))r->tcp_connected|=1;
                 if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"TCP\","),19))r->tcp_connected|=2;
                 parse_mac(line);
+                parse_ssid(line);
                 parse_time(line,r->ntp_time);
                 parse_ping(line,r);
                 if(!strncmp_P(line,PSTR("+CWJAP:"),7) && line[7]>='1' && line[7]<='9' && !line[8]) r->join_error=line[7]-'0';
@@ -195,6 +218,7 @@ void EspTimeIdle(void){
     static u16 delay;
     EspAtResult r;
     if(!esp_time_enabled){delay=0;esp_time_utc[0]=0;return;}
+    if(EspModeGet && EspModeGet()!=ESP_MODE_AT){delay=0;return;}
     if(delay){delay--;return;}
     delay=600; /* Retry/poll every ten idle seconds, bounded UART wait. */
     if(esp_time_enabled==1){
@@ -216,6 +240,22 @@ u8 __attribute__((noinline,section(".text"))) EspAtWifiConnected(void){
     if(ready){if(DiagWifiSnapshot)DiagWifiSnapshot(r.wifi_ip);strcpy(esp_wifi_ip,r.wifi_ip);strcpy(esp_wifi_ip6,r.wifi_ip6);}
     else esp_wifi_ip[0]=esp_wifi_ip6[0]=0;
     return ready;
+}
+
+u8 EspAtWifiSsid(char ssid[33],u8* state){
+    EspAtResult r;ssid[0]=0;*state=255;ssid_valid=0;capture_ssid=ssid;
+    u8 ok=run_raw(PSTR("AT+CWSTATE?"),1,60,&r);
+    if(!ok && r.error){ssid_valid=0;ok=run_raw(PSTR("AT+CWJAP_DEF?"),1,60,&r);}
+    capture_ssid=0;
+    if(!ok || !ssid_valid){ssid[0]=0;return 0;}
+    *state=ssid_state;return 1;
+}
+
+u8 EspReconnectSavedWifi(void){
+    EspAtResult r;esp_wifi_step=8;esp_wifi_error=esp_wifi_join_error=0;esp_wifi_rx=0;
+    u8 ok=run_raw(PSTR("AT+CWJAP"),1,1800,&r);
+    esp_wifi_error=r.error?1:r.timeout?2:0;esp_wifi_join_error=r.join_error;esp_wifi_rx=r.rx_bytes;
+    return ok;
 }
 
 u8 EspAtPing(const char* host,u16* milliseconds){

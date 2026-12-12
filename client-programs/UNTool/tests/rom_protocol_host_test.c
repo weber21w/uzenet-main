@@ -309,9 +309,10 @@ static void test_spi_streamed_final_flash_block(void){
 }
 
 static void test_rom_flash_id_register_path(void){
+    unsigned original_erase_count=erase_commands;
 	u32 id=0;
 	memset(op_count,0,sizeof(op_count));
-	assert(EspRomFlashId(&id));
+	assert(EspRomFlashId(&id));assert(erase_commands==original_erase_count);
 	assert(id==0x001640EFUL);
 	assert(op_count[0x0B]==0); /* 0x0B is not an ESP8266 ROM Flash-ID op */
 	#ifdef UNTOOL_ESP32C3

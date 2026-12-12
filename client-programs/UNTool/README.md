@@ -5,6 +5,12 @@ The current public hardware-test release is **v1.2, build 2026121005**, with
 automatic firmware selection for 1, 2 and 4 MiB ESP8266 modules. Earlier
 development version labels have been retired. Physical setup testing is pending.
 
+The current development build is **2026121201**. It adds live connection check
+ages, raw tunnel liveness checks, target-SSID display and saved-Wi-Fi reconnect,
+explicit DNS/TCP/TLS/Room diagnostics, and Wi-Fi rescan/Back navigation. Host
+checks pass; physical regression coverage remains listed separately below.
+Updating GitHub source does not replace the public download on uzenet.us.
+
 - [First-time setup: buttons at each step](docs/FIRST_SETUP.md)
 - [Troubleshooting and Remote Help](docs/TROUBLESHOOTING.md)
 - [Build, tests and release preparation](docs/DEVELOPMENT.md)

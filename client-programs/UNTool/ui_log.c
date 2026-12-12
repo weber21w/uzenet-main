@@ -16,6 +16,7 @@
 
 static u8 g_count,progress_active,log_frame;
 static u8 esp_mode;
+u8 EspModeGet(void){return esp_mode;}
 static u16 progress_tick;
 static u16 elapsed_seconds,stage_start;
 static u8 partial_second;
@@ -44,6 +45,7 @@ static void clear_row(u8 y){
 	for(u8 x=1;x<UI_VISIBLE_W-2;x++)
 		vram[offset+x]=(u8)' ';
 }
+void __attribute__((noinline)) UiClearRow(u8 row){clear_row(row);}
 
 static void mode_status(void){
     static const char labels[][12] PROGMEM={"ESP:UNKNOWN","ESP:AT     ","ESP:TUNNEL ","ESP:ROM    "};

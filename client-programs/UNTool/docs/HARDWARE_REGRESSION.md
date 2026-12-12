@@ -11,6 +11,9 @@ Each case needs an observed result; an unchecked box is not a pass.
 | Cold boot | Remove power, start tool three times | Consistent firmware/IP/SSL state; no guest creation | Pending |
 | Warm reset | Reset AVR with saved Wi-Fi/TLS | Saved settings reconnect; displayed state is verified | Pending |
 | Radio handoff | Boot Radio, then tool, then Radio | Correct UART recovery and SSL readiness each time | Pending |
+| Live status | Lose and regain Wi-Fi / server reachability while idle | Ages advance; no AT in tunnel; two missed raw replies degrade status; later proof recovers | Host regression passed; physical pending |
+| Saved Wi-Fi reconnect | Reconnect from displayed target SSID | No password read/re-entry, no enrollment/PKI write; IP checked before SSL | Host regression passed; physical pending |
+| ROM re-entry | Repeat read-only ROM probes after cold and warm resets | Boot-mode digit, GPIO0 sample and retry recorded; full flash unchanged | Updated bench built; physical pending |
 | Stock migration | Start stock AT firmware, Install FW | Detected flash/image fit before final erase approval | Pending |
 | Cancel install | Cancel final validated-image prompt | Normal boot; original Wi-Fi/certificate intact; no erase | Pending |
 | Small/unknown flash | Use 1 MiB without matching image or unknown ID | Refusal before erase; no false success | Pending |
@@ -34,3 +37,18 @@ Attach screenshots, trace and server evidence as appropriate. Distinguish
 software/host/emulator passes from these physical results. Never label a build
 hardware-verified based solely on CI. Repair changes saved transport settings,
 not Wi-Fi credentials or certificate partitions; verify these independently.
+
+## Bench findings, December 11, 2026
+
+On the connected physical 4 MiB module, a full original-image restore wrote
+all planned data but its immediate verification failed at ROM synchronization.
+After a power cycle, an independent read-only full-flash digest matched the
+archived original. Original AVR EEPROM/bootloader and unchanged fuses were also
+verified. This establishes recovery of that device, not a passing 1.7.x
+UNTool migration or physical coverage for 1/2 MiB modules.
+
+SD initialization returned zero command replies with the ISP target connected;
+the recovery file became readable with that cable disconnected after power-off.
+The electrical cause remains unproven. The bench now refuses SD actions through
+a directly attached ISP by default; automatic SD matrices require separately
+verified SPI isolation. Idle bench buttons perform a read-only ROM probe.

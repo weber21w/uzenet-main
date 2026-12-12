@@ -63,13 +63,15 @@ static u8 configure(const char* host,u8 mutual){
 static u8 connect(const char* host,u16 port){
     EspAtResult r; char cmd[72];
     sprintf_P(cmd,PSTR("AT+CIPSTART=\"SSL\",\"%s\",%u"),host,port);
-    return EspAtRunRaw(cmd,1800,&r);
+    return EspAtRunRaw(cmd,1800,&r) && (r.tcp_connected&1) &&
+        EspAtRun_P(PSTR("AT+CIPSTATUS"),120,&r) && r.ssl_link;
 }
 
 static u8 tcp_connect(const char* host,u16 port){
     EspAtResult r; char cmd[72];
     sprintf_P(cmd,PSTR("AT+CIPSTART=\"TCP\",\"%s\",%u"),host,port);
-    return EspAtRunRaw(cmd,1800,&r);
+    return EspAtRunRaw(cmd,1800,&r) && (r.tcp_connected&1) &&
+        EspAtRun_P(PSTR("AT+CIPSTATUS"),120,&r) && (r.tcp_connected&2);
 }
 
 static u8 prompt(void){
@@ -165,43 +167,34 @@ void EspDeviceDiagnostics(const char* host){
         UI_PRINT(2,9,"Invalid host: Preferred server"); goto done;
     }
     sprintf_P(cmd,PSTR("AT+CIPDOMAIN=\"%s\""),host);
-    if(!EspAtRunRaw(cmd,600,&r)){
+    if(!EspAtRunRaw(cmd,600,&r) || !r.dns_valid){
         UI_PRINT(2,9,"DNS: failed / unsupported");
         UI_PRINT(2,11,"Check host, DNS and Internet."); goto done;
     }
     UI_PRINT(2,8,"DNS: server resolved");
-    if(!store_query(&old)){
-        UI_PRINT(2,10,"SYSSTORE unreadable; skip TLS"); goto done;
+    if(!EspDeviceTransientBegin(&old)){
+        UI_PRINT(2,10,"Transient state unavailable; TCP/TLS not tested");goto done;
     }
-    if(!configure(host,0)){
-        UI_PRINT(2,10,"TLS config failed: check firmware");
+    if(!EspAtRun_P(PSTR("AT+CIPMUX=0"),120,&r) || !EspAtRun_P(PSTR("AT+CIPMODE=0"),120,&r)){
+        UI_PRINT(2,10,"TCP transport configuration failed");
         if(!restore(old)) UI_PRINT(2,12,"Restore failed - restart ESP.");
         goto done;
     }
-    UI_PRINT(2,9,"Server TCP: testing (60s/port max)");
-    u8 tcp=tcp_connect(host,34568);
-    if(!tcp){(void)close_socket();tcp=tcp_connect(host,34569);}
+    UI_PRINT(2,9,"Runtime TCP 34567: testing (30s max)");
+    u8 tcp=tcp_connect(host,34567);
     (void)close_socket();
     if(!tcp){
         u8 restored=restore(old);
-        UI_PRINT(2,10,"Server TCP port unreachable.");
-        UI_PRINT(2,12,"Check Internet/firewall/server port.");
+        UI_PRINT(2,10,"DNS passed; runtime TCP 34567 not verified");
+        UI_PRINT(2,12,"TLS not tested; check network / server port");
         if(!restored) UI_PRINT(2,14,"Restore failed - restart ESP.");
         goto done;
     }
-    UI_PRINT(2,9,"Server TCP port: reachable");
-    UI_PRINT(2,10,"Enrollment TLS: testing (60s/port)");
-    u8 enrollment=connect(host,34568);
-    if(!enrollment){(void)close_socket();enrollment=connect(host,34569);}
+    UI_PRINT(2,9,"Runtime TCP 34567: reachable");
     if(!restore(old)){
         UI_PRINT(2,11,"Restore failed - restart ESP.");goto done;
     }
-    if(!enrollment){
-        UI_PRINT(2,10,"Enrollment TLS failed: check clock/UZCA.BIN,");
-        UI_PRINT(2,11,"host, Internet and server.");goto done;
-    }
-    UI_PRINT(2,10,"Enrollment TLS: server verified");
-    UI_PRINT(2,11,"Testing runtime mutual TLS / cert");
+    UI_PRINT(2,10,"Testing runtime mutual TLS / Room proof");
     EspDeviceResult result=EspDeviceIdentity(host,nonce,(u8*)fingerprint);
     if(result==ESP_DEVICE_OK){
         UI_PRINT(2,12,"Runtime TLS: certificate accepted");
@@ -211,10 +204,13 @@ void EspDeviceDiagnostics(const char* host){
         UI_PRINT(2,14,"Check Room, account and permissions.");
     }else if(result==ESP_DEVICE_RESTORE){
         UI_PRINT(2,12,"Restore failed - restart ESP.");
+    }else if(result==ESP_DEVICE_CONFIG || result==ESP_DEVICE_STATE || result==ESP_DEVICE_AT){
+        UI_PRINT(2,12,"Runtime TLS not tested: AT/configuration failed");
+    }else if(result==ESP_DEVICE_SEND){
+        UI_PRINT(2,12,"TLS socket present; UART send failed");
     }else{
-        UI_PRINT(2,12,"Runtime TLS/transport failed.");
-        UI_PRINT(2,14,"Check certificate expiry, runtime CA and server.");
-        UI_PRINT(2,15,"Repair/renew if the certificate is damaged.");
+        UI_PRINT(2,12,"TCP passed; runtime TLS not established");
+        UI_PRINT(2,14,"Cause unverified; inspect clock / TLS / server");
     }
 done:
     UI_PRINT(2,18,"PKI and saved link unchanged.");

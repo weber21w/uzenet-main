@@ -10,7 +10,7 @@ static u8 ram[65536];
 static u8 loader,boots;
 static char screen[128];
 u8 EspToolLoaderAvailable(void){return loader;}
-u8 EspSdBootAt(u32 offset,u8 action){assert((offset==ESP_ENROLL_OFFSET && (action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE))||(offset==ESP_TERMINAL_OFFSET && action==ESP_TOOL_CONSOLE)||(offset==ESP_WIFI_OFFSET&&action==ESP_TOOL_WIFI)||(offset==ESP_DIAG_OFFSET&&(action==ESP_TOOL_DIAG||action==ESP_TOOL_LAN||(action>=ESP_TOOL_INSTALL&&action<=ESP_TOOL_SUMMARY))));boots++;return 0;}
+u8 EspSdBootAt(u32 offset,u8 action){assert((offset==ESP_ENROLL_OFFSET && (action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE))||(offset==ESP_TERMINAL_OFFSET && action==ESP_TOOL_CONSOLE)||(offset==ESP_WIFI_OFFSET&&(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY))||(!offset&&(action==ESP_TOOL_HOME||action==ESP_TOOL_RETURN))||(offset==ESP_DIAG_OFFSET&&(action==ESP_TOOL_DIAG||action==ESP_TOOL_LAN||(action>=ESP_TOOL_INSTALL&&action<=ESP_TOOL_SUMMARY))));boots++;return 0;}
 void UiLogClear_P(PGM_P text){strcpy(screen,text);}
 void UiLogAdd_P(PGM_P text){strcat(screen," ");strcat(screen,text);}
 void UiLogWait(void){}
@@ -41,6 +41,9 @@ int main(void){
  assert(!EspToolResume());
 #endif
  for(u8 action=ESP_TOOL_ACCOUNT;action<=ESP_TOOL_INVITE;action*=2)EspToolLaunch(action);
+ EspToolSave(ESP_TOOL_HOME);assert(EspToolResume()==ESP_TOOL_HOME);EspToolLaunch(ESP_TOOL_HOME);
+ EspToolSave(ESP_TOOL_PING);assert(EspToolResume()==ESP_TOOL_PING);EspToolLaunch(ESP_TOOL_PING);
+ EspToolSave(ESP_TOOL_APPLY);assert(EspToolResume()==ESP_TOOL_APPLY);EspToolLaunch(ESP_TOOL_APPLY);
  puts("PASS: LAN handoff accepted only when compiled in");
  puts("PASS: tool handoff preserves settings, consumes once and rejects corruption/version/action errors");
 }

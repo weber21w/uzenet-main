@@ -32,6 +32,8 @@ cc -std=gnu99 -Wall -Wextra -Werror -Wno-misleading-indentation -fsanitize=addre
 /tmp/untool-remote-help-test
 cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/remote_help_state_test.c remote_help_state.c -o /tmp/untool-help-state-test
 /tmp/untool-help-state-test
+cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fsanitize=address,undefined -Itests/fake -I. tests/saved_wifi_test.c esp_at_cmd.c ip_address.c -Wl,--gc-sections -o /tmp/untool-saved-wifi-test
+/tmp/untool-saved-wifi-test
 python3 tests/test_startup_update.py
 cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
     -ffunction-sections -fdata-sections -fsanitize=address,undefined -Itests/fake -I. \

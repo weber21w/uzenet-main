@@ -35,6 +35,10 @@ u8 EspAtFirmwareCurrent(void);
 u8 EspAtReadVersion(void);
 extern char esp_at_version[32];
 u8 EspAtWifiConnected(void);
+/* Read only the target SSID/state; never reads a password. State 255=unknown. */
+u8 EspAtWifiSsid(char ssid[33],u8* state);
+/* Execute CWJAP using the ESP's existing configuration; no config/PKI writes. */
+u8 EspReconnectSavedWifi(void);
 u8 EspAtPing(const char* host,u16* milliseconds);
 u8 EspAtExitPassthrough(void);
 extern u8 esp_time_enabled;

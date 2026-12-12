@@ -17,6 +17,8 @@
 #include "tool_update_check.h"
 #include "flash_text.h"
 #include "uzenet_config.h"
+#include "esp_mode.h"
+#include "connection_status.h"
 
 Config g_cfg;
 u8 esp_time_enabled;
@@ -31,7 +33,8 @@ static u16 choice;static u8 help_enabled,stock,versions;
 char esp_at_version[32];
 u8 EspAtReadVersion(void){versions++;strcpy(esp_at_version,"1.7.4.0 (stock)");return 1;}
 u8 HelpStateEnabled(void){return help_enabled;}
-static unsigned inputs;
+static unsigned inputs,live_pings;
+static u8 live_test,unknown_mode;
 static u8 wifi_calls,wifi_delay,cancel_wifi;
 u8 esp_wifi_families=3,uzenet_ssl_failure;
 void (*esp_apply_progress)(PGM_P text);
@@ -46,6 +49,9 @@ void UiClear(void){memset(screen,' ',sizeof(screen));for(u8 i=0;i<24;i++)screen[
 void UiPrint(u8 x,u8 y,const char* text){while(*text&&x<86)screen[y][x++]=*text++;}
 void UiCopy_P(char* out,u8 n,PGM_P text){snprintf(out,n,"%s",text);}
 void UiPrint_P(u8 x,u8 y,PGM_P text){UiPrint(x,y,text);}
+void UiClearRow(u8 y){memset(screen[y],' ',86);screen[y][86]=0;}
+u8 EspModeGet(void){if(unknown_mode)return ESP_MODE_UNKNOWN;return raw?ESP_MODE_TUNNEL:ESP_MODE_AT;}
+u8 UzenetPollSavedLink(void){assert(raw);live_pings++;uzenet_ssl_failure=live_pings<=2?UZSSL_NO_REPLY:UZSSL_OK;return live_pings>2;}
 void WaitVsync(int n){ticks+=n;}
 void EspHwResetNormal(void){resets++;raw=0;}
 void EspUartResetRxCount(void){}
@@ -61,7 +67,7 @@ u8 UzenetResumeBootSsl(void){assert(resets==1+2*checks);checks++;raw=ssl==1&&!fa
 u8 UzenetCheckSslAutoconnect(void){assert(resets==2*checks);assert(uzenet_ssl_progress&&esp_apply_progress);uzenet_ssl_progress(UZSSL_WAIT,1);WaitVsync(120);esp_apply_progress(0);return failed_restore?2:ssl;}
 void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG)&&!esp_time_enabled);launched++;last_tool=action;}
 u16 InputPad(void){return cancel_wifi?BTN_B:0;}
-u16 InputMenu(void){if(!inputs++)return choice;assert(inputs<3);return BTN_B;}
+u16 InputMenu(void){if(live_test){assert(++inputs<1500);if(live_test==1){wifi=1;return checks?BTN_B:0;}if(live_test==2)return live_pings>=3?BTN_B:0;unknown_mode=1;return inputs>400?BTN_B:0;}if(!inputs++)return choice;assert(inputs<3);return BTN_B;}
 u16 InputChooseAB(void){assert(stock);return BTN_B;}
 void EspTimeIdle(void){assert(!raw||!esp_time_enabled);}
 static void show_time(void){}
@@ -109,6 +115,16 @@ int main(void){
     assert(resets==1&&!checks&&!launched&&versions==1);
     assert(strstr(screen[2],"ESP AT firmware detected")&&strstr(screen[6],"1.7.4.0"));
     assert(strstr(screen[7],"UzeNet TLS firmware not detected"));assert(strstr(screen[11],"ESP ROM recovery supported")&&!strstr(screen[11],"recoverable"));assert(strstr(screen[15],"WiFi: connected")&&strstr(screen[16],"192.168.1.42")&&strstr(screen[17],esp_wifi_mac));stock=0;
+    /* IP acquired after the startup wait is detected without another reset. */
+    cancel_wifi=0;live_test=1;wifi=ssl=checks=resets=raw=inputs=wifi_calls=0;ssl=1;setup_start();
+    assert(resets==1&&checks==1&&strstr(screen[12],"server responding"));
+    /* Two missing raw proofs degrade readiness; a later raw proof recovers it.
+     * No background CIFSR/reset/escape is allowed through the tunnel. */
+    live_test=2;wifi=ssl=1;checks=resets=raw=inputs=wifi_calls=live_pings=0;setup_start();
+    assert(resets==1&&checks==1&&wifi_calls==1&&live_pings==3&&strstr(screen[3],"Active"));
+    live_test=3;wifi=ssl=checks=resets=raw=inputs=wifi_calls=0;setup_start();
+    assert(resets==1&&!checks&&wifi_calls==20&&strstr(screen[18],"SSL not checked"));
+    live_test=unknown_mode=0;
     help_enabled=1;checks=resets=launched=inputs=0;esp_time_enabled=1;setup_start();assert(resets==1&&launched==1&&!checks&&!inputs);
     puts("PASS: persistent help startup bypass; one-reset boot socket reuse, explicit update, offline handling and cold fallback");
 }

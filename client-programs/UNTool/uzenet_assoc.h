@@ -31,6 +31,8 @@ extern u8 uzenet_ssl_failure;
 extern void (*uzenet_ssl_progress)(u8 stage,u8 attempt);
 u8 UzenetCheckSslAutoconnect(void);
 u8 UzenetResumeBootSsl(void);
+/* One bounded raw link challenge. Never sends AT, changes settings or selects a ROM. */
+u8 UzenetPollSavedLink(void);
 PGM_P UzenetSslFailureText(void);
 PGM_P UzenetSslFailureTextFor(u8 failure);
 PGM_P UzenetAssocResultText_P(UzenetAssocResult result);

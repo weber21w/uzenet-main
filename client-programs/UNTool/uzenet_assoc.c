@@ -62,6 +62,14 @@ static u8 wait_raw_byte(u8 wanted,u16 frames){
 	return 0u;
 }
 
+u8 UzenetPollSavedLink(void){
+    if(!EspModeGet || EspModeGet()!=ESP_MODE_TUNNEL)return 0;
+    EspUartFlushRx();EspUartPut(UZENET_LINK_PING);
+    if(!EspUartDrain(30)){uzenet_ssl_failure=UZSSL_TX_FAILED;return 0;}
+    if(!wait_raw_byte(UZENET_LINK_PONG,60)){uzenet_ssl_failure=UZSSL_NO_REPLY;return 0;}
+    uzenet_ssl_failure=UZSSL_OK;return 1;
+}
+
 u8 UzenetCheckSavedLink(void){
     EspAtResult r;
     /* AT+CIPSEND without a length resumes an already connected passthrough
