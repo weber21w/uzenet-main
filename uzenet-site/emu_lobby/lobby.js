@@ -184,17 +184,43 @@
     return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm';
   }
 
+  // Emulator versions. A version ending in "+" and 8 hex digits carries a
+  // compatibility key: releases with the same key play each other. Others
+  // (older emulators) only play the very same version.
+  function verKey(v) {
+    var m = /\+([0-9A-Fa-f]{8})$/.exec(v || '');
+    return m ? m[1].toUpperCase() : '';
+  }
+  function verRelease(v) { return verKey(v) ? v.slice(0, -9) : (v || ''); }
+  function verGroup(v) { return verKey(v) ? 'key:' + verKey(v) : (v || 'unknown'); }
+  function verCompatible(a, b) { return !!a && !!b && verGroup(a) === verGroup(b); }
+  // Groups of compatible versions, with the release names seen in each.
+  function versionGroups() {
+    var groups = {};
+    function add(v) {
+      if (!v) return;
+      var g = groups[verGroup(v)] || (groups[verGroup(v)] = { id: verGroup(v), names: [] });
+      if (g.names.indexOf(verRelease(v)) < 0) g.names.push(verRelease(v));
+    }
+    matches.forEach(function (m) { add(m.version); });
+    add(emu.netVersion);
+    Object.keys(groups).forEach(function (k) { groups[k].names.sort().reverse(); });
+    return groups;
+  }
+  function groupLabel(g) { return g.names.join(' / ') || 'unknown'; }
+
   function render() {
     var versionSel = $('filterVersion');
     var chosen = versionSel.value;
-    var versions = {};
-    matches.forEach(function (m) { if (m.version) versions[m.version] = true; });
-    if (emu.version) versions[emu.version] = true;
-    if (chosen) versions[chosen] = true;
+    var groups = versionGroups();
+    if (chosen && !groups[chosen]) groups[chosen] = { id: chosen, names: [chosen.replace(/^key:/, '')] };
     versionSel.textContent = '';
     versionSel.appendChild(new Option('All versions', ''));
-    Object.keys(versions).sort().reverse().forEach(function (v) {
-      versionSel.appendChild(new Option(v + (v === emu.version ? ' (browser emulator)' : ''), v));
+    Object.keys(groups).sort(function (a, b) {
+      return groupLabel(groups[b]).localeCompare(groupLabel(groups[a]));
+    }).forEach(function (k) {
+      var mine = emu.netVersion && verGroup(emu.netVersion) === k;
+      versionSel.appendChild(new Option(groupLabel(groups[k]) + (mine ? ' (browser emulator)' : ''), k));
     });
     versionSel.value = chosen;
 
@@ -204,7 +230,7 @@
     var showPlaying = $('showPlaying').checked;
     var listed = matches.filter(function (m) { return showPlaying || !m.playing; });
     var shown = listed.filter(function (m) {
-      if (chosen && m.version !== chosen) return false;
+      if (chosen && verGroup(m.version) !== chosen) return false;
       if (text && (m.title + ' ' + m.host + ' ' + m.code + ' ' + m.note).toLowerCase().indexOf(text) < 0) return false;
       return true;
     });
@@ -212,7 +238,7 @@
 
     // Rebuild the rows only when the matches change, so buttons do not move
     // under the pointer on every refresh; otherwise just update the ages.
-    var key = JSON.stringify([emu.ready, emu.version, inviteCode, shown.map(function (m) {
+    var key = JSON.stringify([emu.ready, emu.netVersion, inviteCode, shown.map(function (m) {
       return [m.code, m.title, m.host, m.version, m.crc, m.playing, m.note];
     })]);
     if (key === renderedKey) {
@@ -239,24 +265,28 @@
     }
   }
 
-  // Players per emulator version: one for a waiting match, two once it is
-  // being played. Players on other versions cannot be matched with you.
+  // Players per group of compatible emulator versions: one for a waiting
+  // match, two once it is being played. Other groups cannot be matched with you.
   function renderCounts() {
     var byVersion = {};
+    var groups = versionGroups();
     matches.forEach(function (m) {
-      var v = byVersion[m.version || 'unknown'] || (byVersion[m.version || 'unknown'] = { waiting: 0, playing: 0 });
+      var g = verGroup(m.version);
+      var v = byVersion[g] || (byVersion[g] = { waiting: 0, playing: 0 });
       if (m.playing) v.playing += Math.max(2, m.members); else v.waiting += 1;
     });
     var box = $('versionCounts');
     box.textContent = '';
-    var versions = Object.keys(byVersion).sort().reverse();
+    var versions = Object.keys(byVersion).sort(function (a, b) {
+      return groupLabel(groups[b]).localeCompare(groupLabel(groups[a]));
+    });
     box.hidden = versions.length === 0;
     if (!versions.length) return;
     box.appendChild(document.createTextNode('Players in the lobby: '));
     versions.forEach(function (v, i) {
       var c = byVersion[v];
       var b = document.createElement('b');
-      b.textContent = v + (v === emu.version ? ' (browser)' : '');
+      b.textContent = groupLabel(groups[v]) + (emu.netVersion && verGroup(emu.netVersion) === v ? ' (browser)' : '');
       if (i) box.appendChild(document.createTextNode(' · '));
       box.appendChild(b);
       box.appendChild(document.createTextNode(' ' + c.waiting + ' waiting' + (c.playing ? ', ' + c.playing + ' playing' : '')));
@@ -306,7 +336,8 @@
         game.appendChild(note);
       }
       cell(m.host || '—');
-      cell(m.version || 'unknown');
+      var ver = cell(verRelease(m.version) || 'unknown');
+      if (verKey(m.version)) ver.title = 'Plays with every version whose key is ' + verKey(m.version);
       statusCells.push(cell(m.playing ? 'Being played' : 'Waiting ' + ageText(m.age)));
       cell(m.code, 'code');
       var actions = cell('', 'actions');
@@ -314,7 +345,7 @@
         actions.appendChild(copyButton('Copy code', m.code, 'Copied'));
         actions.appendChild(document.createTextNode(' '));
         actions.appendChild(copyButton('Copy invite link', inviteLink(m.code), 'Link copied'));
-        if (emu.ready && m.version === emu.version) {
+        if (emu.ready && verCompatible(m.version, emu.netVersion)) {
           var play = document.createElement('button');
           play.type = 'button';
           play.className = 'btn';
@@ -488,7 +519,10 @@
   // Why the browser player cannot join m, or '' when it can.
   function joinProblem(m) {
     if (!emu.ready) return '';
-    if (m.version !== emu.version) return 'needs CUzeboxEX ' + (m.version || 'of the same version');
+    if (!verCompatible(m.version, emu.netVersion)) {
+      return 'needs CUzeboxEX ' + (verRelease(m.version) || 'of the same version') +
+        (verKey(m.version) ? ' or a compatible version' : '');
+    }
     if (emu.romLoaded && emu.crc === m.crc) return '';
     if (libraryGameFor(m)) return '';
     return 'game not in the library: load your copy of ' + (m.title || 'it') + ' first';
@@ -642,7 +676,9 @@
 
   // ---- browser emulator --------------------------------------------------
 
-  var emu = { ready: false, version: '', romLoaded: false, crc: 0, role: '', peerName: '', poll: null, loading: false };
+  // version: the release (emulator.json); netVersion: what it sends to the
+  // lobby and peers, read from the emulator once it runs.
+  var emu = { ready: false, version: '', netVersion: '', romLoaded: false, crc: 0, role: '', peerName: '', poll: null, loading: false };
   var buttons = ['romFile', 'libraryGame', 'loadLibrary', 'hostMatch', 'joinMatch', 'readyMatch', 'startMatch', 'leaveMatch'];
   var library = [];
 
@@ -873,6 +909,7 @@
     $('emuUnavailable').hidden = true;
     $('emuArea').hidden = false;
     emu.version = manifest.version || '';
+    emu.netVersion = emu.version;
     $('emuVersion').textContent = emu.version || '(unknown version)';
     try { $('playerName').value = localStorage.getItem('emuLobbyName') || ''; } catch (e) { /* storage blocked */ }
     if (inviteCode) $('joinCode').value = inviteCode;
@@ -896,6 +933,8 @@
       onAbort: function (what) { emuStatus('Emulator error: ' + what); },
       onRuntimeInitialized: function () {
         emu.ready = true;
+        var st0 = status();
+        if (st0 && st0.netplay_version) emu.netVersion = st0.netplay_version;
         emuStatus('Emulator ready. Load your copy of the game.');
         updateButtons(null);
         render();
