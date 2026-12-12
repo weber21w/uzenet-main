@@ -35,6 +35,46 @@ reads match, normalize the omitted FF tail before extracting the bootloader.
 A short output file alone is not evidence that the two reads differ. Compare
 the normalized result to a previously verified image when available.
 
+The December 12 console had a valid BL API 5.0.12 image but high fuse `D3`,
+which bypassed it on reset. A separately requested repair enabled BOOTRST
+(`D2`) and verified unchanged flash, EEPROM and other fuses. Preserve this
+new fuse baseline in later bench work; restoring historical `D3` would disable
+the boot menu again. The on-screen API version checks the flash header, not
+the reset fuse.
+
+## Standalone stock 1.7.4 test
+
+The directly attached ISP interfered with SD access on this console. For local
+tests, generate a **new** private fixture with `prepare_bench.py
+--local-stock-test --filename AT17TEST.UZE --output <new-directory>` plus the
+usual pinned esptool and stock-fixture arguments. Build with that directory as
+`BENCH_BUILD`, then stage the resulting padded ROM as **AT17TEST.UZE**, alongside
+the current self-contained **UN_TOOL.UZE**. Never overwrite an existing recovery
+file or copy a newly blank recovery area over a committed backup.
+
+With the ISP console connector disconnected, boot **Stock AT 1.7.4 test**:
+
+1. **A / Prepare backup** reads all 4 MiB of current ESP flash, verifies the
+   streamed digest and independently rereads the SD copy before committing its
+   backup marker. A reusable backup must match the current physical chip and
+   its complete current flash; an older valid backup alone cannot authorize
+   installation. A mismatch stops without replacing the backup or ESP firmware.
+2. At **Full 4 MiB backup verified on SD**, **A / Flash stock** installs the
+   pinned official 1.7.4 image. **B / Cancel** leaves ESP flash unchanged.
+3. The fixture verifies every flashed range, then checks the running AT version
+   at 115200. A written image without the expected runtime reply is a failed
+   verification, with its stage retained on screen.
+4. **B / Load UNTool** starts the production ROM. Check the stock version and
+   absence of the custom TLS identity, then exercise **Install Uzenet FW**.
+5. The standalone menu's **Y / Restore backup**, followed by **A / Restore**,
+   restores the complete captured ESP image and verifies its full-flash digest.
+   **X / Read-only ROM probe** does not erase/write ESP flash.
+
+Every operation keeps its inputs and recovery region inside one padded ROM.
+The test ROM becomes private as soon as backup completes. It must not be
+published or shared, because the recovery area includes Wi-Fi and PKI data.
+No AVR ISP flash or fuse operation is needed for this standalone sequence.
+
 `prepare_bench.py` consumes the previously downloaded official stock fixtures and
 the pinned SDK's esptool source. It verifies source files against their recorded
 provenance, extracts Espressif's RAM flasher stub, and generates the dependency

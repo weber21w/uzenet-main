@@ -19,6 +19,9 @@
 #include <avr/eeprom.h>
 #include <string.h>
 #include <stdio.h>
+#ifndef BENCH_FILENAME
+#define BENCH_FILENAME "HWTEST.UZE"
+#endif
 extern u8 vram[];
 /* Render only the first 12 rows. Borrow the last 1032 VRAM bytes rather
  * than allocating another 1 KiB and exceeding SRAM's stack reserve. */
@@ -62,9 +65,9 @@ static u8 open_file(void){
   * cluster. Reopening each 1 KiB block retraverses the entire chain. */
  if(recovery_file_open)return 1;
  if(!EspSdMount()){eeprom_byte(0x716,10);return 0;}
- if(!EspSdOpen("HWTEST.UZE")){eeprom_byte(0x716,11);return 0;}
+ if(!EspSdOpen(BENCH_FILENAME)){eeprom_byte(0x716,11);return 0;}
  if(!EspSdHasExactSize(BENCH_TOTAL)){
-  u32 actual=EspSdFileSizeByRead("HWTEST.UZE");for(u8 i=0;i<4;i++)eeprom_byte(0x71c+i,(u8)(actual>>(8*i)));
+  u32 actual=EspSdFileSizeByRead(BENCH_FILENAME);for(u8 i=0;i<4;i++)eeprom_byte(0x71c+i,(u8)(actual>>(8*i)));
   eeprom_byte(0x716,12);return 0;
  }
  recovery_file_open=1;return 1;
@@ -133,7 +136,16 @@ static u8 backup_info(u8 digest[16]){
 static u8 backup(void){
  u8 expected[17],actual[16];BenchMd5 m;
  /* Never overwrite the only valid recovery image on a repeated run. */
- if(backup_info(expected))return sd_digest(BENCH_BACKUP,0x400000UL,actual)&&!memcmp(actual,expected,16);
+ if(backup_info(expected)){
+  /* A reusable file is safe only if it still represents this chip's current
+   * complete flash, not merely a valid older configuration for the same chip. */
+  if(!sd_digest(BENCH_BACKUP,0x400000UL,actual)||memcmp(actual,expected,16))return 0;
+  if(!BenchStubStart(BUFFER)||!BenchFlashDigest(0,0x400000UL,actual))return 0;
+  if(memcmp(actual,expected,16)){
+   eeprom_byte(0x716,14);UiPrint_P(2,6,PSTR("ESP differs from saved backup; no install"));return 0;
+  }
+  return 1;
+ }
  if(!BenchStubStart(BUFFER))return 0;
  status(2,0);
  /* Explicitly initialize SPI geometry before reading; no erase command. */
@@ -221,8 +233,74 @@ static u8 restore(void){
  status(7,0);if(!boot_rom()||!BenchStubStart(BUFFER)||!BenchFlashDigest(0,0x400000UL,actual)||memcmp(actual,expected,16))return 0;
  done_bytes=0x400000UL;EspHwResetNormal();return 1;
 }
+#ifdef BENCH_LOCAL_STOCK_TEST
+static u16 local_button(u16 mask){
+ while(ReadJoypad(0)&mask)WaitVsync(1);
+ u16 key;do{WaitVsync(1);key=ReadJoypad(0)&mask;}while(!key);
+ while(ReadJoypad(0)&mask)WaitVsync(1);
+ return key;
+}
+static void local_stock_test(void){
+ for(;;){
+  UiClear();UiPrint_P(2,1,PSTR("Stock ESP8266 AT 1.7.4 test - private backup"));
+  UiPrint_P(2,3,PSTR("ISP must be disconnected; keep SD and power on"));
+  UiPrint_P(2,4,PSTR("(A)[1] Prepare backup, then confirm stock install"));
+  UiPrint_P(2,5,PSTR("(Y)[4] Restore backup  (X)[3] Read-only ROM probe"));
+  UiPrint_P(2,6,PSTR("(B)[2] Load UN_TOOL.UZE"));
+  u16 key=local_button(BTN_A|BTN_B|BTN_X|BTN_Y);
+  if(key&BTN_B){
+   recovery_file_open=0;EspHwResetNormal();
+   if(!EspSdBootAt(0,0)){UiPrint_P(2,8,PSTR("UN_TOOL.UZE could not load; (A)[1] Continue"));local_button(BTN_A);}
+   continue;
+  }
+  UiClear();UiPrint_P(2,1,PSTR("Stock AT test / full-flash recovery"));
+  done_bytes=0;status(1,0);u8 ok=0,cancelled=0;
+  if((key&BTN_X) || open_file()){
+   if(boot_rom()){
+    if(key&BTN_A){
+     UiPrint_P(2,4,PSTR("Preparing and verifying current full-flash backup"));
+     ok=backup();
+     if(ok){
+      EspHwResetNormal();
+      UiClearRow(4);UiPrint_P(2,4,PSTR("Full 4 MiB backup verified on SD"));
+      UiPrint_P(2,5,PSTR("Install stock 1.7.4? WiFi / TLS will be replaced"));
+      UiPrint_P(2,6,PSTR("(A)[1] Flash stock  (B)[2] Cancel; keep current ESP"));
+      if(local_button(BTN_A|BTN_B)&BTN_B){cancelled=1;ok=1;}
+      else{
+       UiClearRow(5);UiClearRow(6);
+       ok=boot_rom()&&install_stock(1);
+       if(ok){
+        status(10,0);EspUartReopen(115200UL);
+        ok=EspAtEnsureCommandMode()&&EspAtReadVersion()&&!strncmp_P(esp_at_version,PSTR("1.7.4"),5);
+        if(ok){UiPrint_P(2,4,PSTR("Stock AT runtime verified at 115200"));UiPrint(2,5,esp_at_version);}
+        else UiPrint_P(2,4,PSTR("Image verified; stock AT runtime check failed"));
+       }
+      }
+     }
+    }else if(key&BTN_Y){
+     UiPrint_P(2,4,PSTR("Restore full ESP backup? Replaces current firmware"));
+     UiPrint_P(2,5,PSTR("(A)[1] Restore  (B)[2] Cancel"));
+     if(local_button(BTN_A|BTN_B)&BTN_B){cancelled=1;ok=1;}
+     else{UiClearRow(4);UiClearRow(5);ok=restore();}
+    }else{
+     u8 digest[16];status(9,0);ok=BenchStubStart(BUFFER)&&BenchFlashDigest(0,4096,digest);
+    }
+   }
+  }
+  u8 failed=stage;status(ok?0x80:0xff,ok?1:failed);EspHwResetNormal();
+  UiPrint_P(2,10,cancelled?PSTR("Cancelled; ESP flash unchanged - (A)[1] Menu"):ok?PSTR("Complete - (A)[1] Menu; (B)[2] Load UNTool"):PSTR("Stopped; keep recovery file - (A)[1] Menu"));
+  if(local_button(ok&&!cancelled?BTN_A|BTN_B:BTN_A)&BTN_B){
+   recovery_file_open=0;
+   if(!EspSdBootAt(0,0)){UiPrint_P(2,10,PSTR("Could not load UN_TOOL.UZE - (A)[1] Menu"));local_button(BTN_A);}
+  }
+ }
+}
+#endif
 int __attribute__((section(".text"))) main(void){
  EspUartInit();EspHwInit();EspSpiDeselect();EspCfgDefaults();VideoSyncSetRendering(20,12*8);VideoSyncSetCallback(0);UiClear();
+#ifdef BENCH_LOCAL_STOCK_TEST
+ local_stock_test();
+#endif
  UiPrint_P(2,1,PSTR("UzeNet hardware bench - private recovery data"));
  UiPrint_P(2,3,PSTR("Keep power and SD connected during operations"));
  u8 command[12];eeprom_read_block(command,MAILBOX,sizeof(command));

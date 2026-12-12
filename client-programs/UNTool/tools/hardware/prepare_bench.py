@@ -10,6 +10,7 @@ import base64
 import hashlib
 import json
 from pathlib import Path
+import re
 import zlib
 
 BASE = 512+61440
@@ -31,7 +32,13 @@ def main():
     p.add_argument('--esptool', required=True, type=Path)
     p.add_argument('--fixtures', required=True, type=Path)
     p.add_argument('--output', required=True, type=Path)
+    p.add_argument('--local-stock-test', action='store_true', help='Standalone 1.7.4 test with fresh backup and local confirmation')
+    p.add_argument('--filename', default='HWTEST.UZE', help='Runtime 8.3 filename of this single padded ROM')
     args = p.parse_args()
+    if not re.fullmatch(r'[A-Z0-9_]{1,8}\.UZE',args.filename):
+        p.error('filename must be an uppercase 8.3 .UZE name')
+    if args.local_stock_test and (args.output/'HWTEST.UZE').exists():
+        p.error('Use a new local-test directory; an existing ROM may contain a private recovery backup')
     args.output.mkdir(parents=True, exist_ok=True)
     s = stub(args.esptool)
     lines = ['/* From pinned Espressif esptool, GPL-2.0-or-later. Bench only. */']
@@ -81,20 +88,23 @@ def main():
     payload.extend(b'\xff'*0x400000)
     total = BASE+len(payload)
     h = ['/* Generated physical bench fixture, not a public release. */',
+         '#define BENCH_FILENAME "'+args.filename+'"',
          'typedef struct {u8 profile;u32 address,offset,bytes;u8 digest[16];} BenchSegment;',
          f'#define BENCH_SEGMENT_COUNT {len(rows)}', f'#define BENCH_METADATA {meta}UL',
          f'#define BENCH_BACKUP {backup}UL', f'#define BENCH_TOTAL {total}UL',
          'static const BenchSegment bench_segments[] PROGMEM={']
+    if args.local_stock_test:h.insert(1,'#define BENCH_LOCAL_STOCK_TEST 1')
     for r in rows:
         h += ['{%d,%dUL,%dUL,%dUL,{%s}},' % (r['profile'],r['address'],r['offset'],r['bytes'],
               ','.join(str(b) for b in bytes.fromhex(r['md5'])))]
     h += ['};']
     (args.output/'bench_assets.h').write_text('\n'.join(h)+'\n')
     (args.output/'BENCH.DEP').write_bytes(payload)
-    info = '\n'.join(['name=UzeNet hardware bench','author=UzeNet','year=2026','description=Private stock AT regression and recovery',
+    info = '\n'.join(['name='+('Stock AT 1.7.4 test' if args.local_stock_test else 'UzeNet hardware bench'),'author=UzeNet','year=2026','description=Private stock AT regression and recovery',
                       'dependency='+str((args.output/'BENCH.DEP').resolve())])+'\n'
     (args.output/'gameinfo.properties').write_text(info)
     manifest = dict(flash_bytes=0x400000,segments=rows,metadata_offset=meta,backup_offset=backup,
+                    runtime_filename=args.filename,local_stock_test=args.local_stock_test,
                     total_bytes=total,esptool_source_sha256=hashlib.sha256(args.esptool.read_bytes()).hexdigest(),
                     dependency_sha256=hashlib.sha256(payload).hexdigest())
     (args.output/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
