@@ -101,6 +101,7 @@ static void run(u8 network,u8 link,u16 button,u8 restore_failure){
     assert(resets==cycles*(network&&(!link||restore_failure)?2:1)&&checks==cycles*network);
     if(!network)assert(wifi_calls==20);
     assert(strstr(screen[5],"Check for tool update"));
+    assert(!!strstr(screen[5],"(Connect WiFi first)")==!network);
 }
 int main(void){
     run(0,0,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Next 3/5: (A)[1]"));
@@ -114,6 +115,9 @@ int main(void){
     run(1,1,BTN_X,0);assert(launched==1&&raw);
     run(1,1,BTN_B,0);assert(!launched&&!raw);
     run(1,0,BTN_X,0);assert(launched==1);
+    run(0,0,BTN_X,0);assert(wifi_setup==1&&!launched&&!enrolled);
+    unknown_mode=1;run(0,0,BTN_X,0);assert(last_tool==ESP_TOOL_DIAG&&!wifi_setup);
+    unknown_mode=0;
     run(0,0,BTN_B,0);assert(!launched&&strstr(screen[4],"no IP yet"));
     run(1,0,BTN_X,1);assert(launched==1&&strstr(screen[12],"AT mode unavailable"));
     wifi_delay=5;run(1,1,BTN_B,0);assert(wifi_calls==6);wifi_delay=0;
@@ -128,6 +132,7 @@ int main(void){
     /* IP acquired after the startup wait is detected without another reset. */
     cancel_wifi=0;live_test=1;wifi=ssl=checks=resets=raw=inputs=wifi_calls=0;ssl=1;setup_start();
     assert(resets==1&&checks==1&&strstr(screen[12],"server responding"));
+    assert(!strstr(screen[5],"Connect WiFi first"));
     /* Two missing raw proofs degrade readiness; a later raw proof recovers it.
      * No background CIFSR/reset/escape is allowed through the tunnel. */
     live_test=2;wifi=ssl=1;checks=resets=raw=inputs=wifi_calls=live_pings=0;setup_start();

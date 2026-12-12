@@ -991,7 +991,9 @@ refresh:
     }
 render_status:
     UiClearRow(3);UiClearRow(8);UiClearRow(12);UiClearRow(14);UiClearRow(16);UiClearRow(17);
-    UI_PRINT(2,5,"(X)[3] Check for tool update      ");
+    UiClearRow(5);
+    UI_PRINT(2,5,"(X)[3] Check for tool update");
+    if(!wifi_ready)UI_PRINT(30,5," (Connect WiFi first)");
     UI_PRINT(2,3,"SSL Auto-connect ");
     if(probe==2) UI_PRINT(19,3,"Unknown - check AT");
     else if(!wifi_ready) UI_PRINT(19,3,"Waiting for WiFi     ");
@@ -1063,7 +1065,12 @@ render_status:
         if(probe==2) goto restart;
         do_enroll_uzenet(1);
     }
-    else if(choice&BTN_X){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_UPDATE);}
+    else if(choice&BTN_X){
+        if(!wifi_ready){
+            if(probe==2)EspToolLaunch(ESP_TOOL_DIAG);
+            else setup_wifi();
+        }else{esp_time_enabled=0;EspToolLaunch(ESP_TOOL_UPDATE);}
+    }
 }
 
 #ifdef ESP_ENROLL_STANDALONE
