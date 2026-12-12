@@ -483,6 +483,48 @@ class LobbyTest(unittest.TestCase):
         for c in (host, other, legacy, private, watcher, wrong, browser):
             c.close()
 
+    def test_compatible_versions(self):
+        # Versions carrying the same key ("+" and 8 hex digits) list and join
+        # across release names; other keys and keyless names do not.
+        crc = 0xC0FFEE
+        host = UdpClient(self.port)
+        t, code = host.enter(CREATE, room_req(crc=crc, name="Key", version="v2026.12.12.1+3F0A19C2"))
+        self.assertEqual(t, ROOM_CREATED)
+        watcher = UdpClient(self.port)
+        self.assertEqual(self.lobby(watcher, crc=crc, version="v2026.12.20.1+3f0a19c2")[0], 1)
+        self.assertEqual(self.lobby(watcher, crc=crc, version="v2026.12.20.1+00000001")[0], 0)
+        self.assertEqual(self.lobby(watcher, crc=crc, version="v2026.12.12.1")[0], 0)
+        self.assertEqual(self.lobby(watcher, crc=crc, version="v2026.12.12.1+3F0A19C")[0], 0)  # 7 digits: no key
+        for version in ("v2026.12.12.1+00000001", "v2026.12.12.1", "v2026.12.12.1+3F0A19CZ"):
+            c = UdpClient(self.port)
+            t, p = c.enter(JOIN, room_req(code=code, crc=crc, name="No", version=version))
+            self.assertEqual((t, struct.unpack_from("!H", p)[0]), (ERROR, 10), version)
+            c.close()
+        guest = UdpClient(self.port)
+        t, joined = guest.enter(JOIN, room_req(code=code, crc=crc, name="Newer", version="v2027.01.05.2+3F0A19C2"))
+        self.assertEqual((t, joined), (ROOM_JOINED, code))
+        for c in (host, watcher, guest):
+            c.close()
+
+    def test_quiet_host_unlisted(self):
+        # A match whose host stopped sending (closed without LEAVE) drops out
+        # of the list after 7 s, before the 15 s timeout; heartbeats keep one listed.
+        crc = 0xDEAD01
+        quiet = UdpClient(self.port)
+        alive = UdpClient(self.port)
+        quiet.enter(CREATE, room_req(crc=crc, name="Quiet", version="v1"))
+        alive.enter(CREATE, room_req(crc=crc, name="Alive", version="v1"))
+        watcher = UdpClient(self.port)
+        self.assertEqual(self.lobby(watcher, crc=crc)[0], 2)
+        for _ in range(3):
+            time.sleep(3)
+            alive.send(HEARTBEAT, struct.pack("!I", 1))
+        total, entries = self.lobby(watcher, crc=crc)
+        self.assertEqual([e["host"] for e in entries], ["Alive"])
+        quiet.sid = 0   # it "crashed": no LEAVE
+        for c in (quiet, alive, watcher):
+            c.close()
+
 
 if __name__ == "__main__":
     unittest.main()

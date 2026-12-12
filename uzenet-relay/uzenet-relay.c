@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include <arpa/inet.h>
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <netdb.h>
@@ -30,6 +31,9 @@
 #define UZRL_ROOM_HOST_SEAT 0
 #define UZRL_ROOM_GUEST_SEAT 1
 #define UZRL_CLIENT_TIMEOUT_MS 15000ULL
+/* Emulators send a heartbeat every 3 s: a lobby match whose host has been
+ * silent longer than this is no longer listed (it is dropped at the timeout). */
+#define UZRL_LOBBY_HOST_QUIET_MS 7000ULL
 #define UZRL_STATUS_INTERVAL_MS 5000ULL
 #define UZRL_CODE_ALPHABET "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -240,6 +244,28 @@ static void sanitize_game_title(char *title)
 		strncpy(title, "UNKNOWN GAME", UZRL_GAME_TITLE_LEN - 1);
 		title[UZRL_GAME_TITLE_LEN - 1] = '\0';
 	}
+}
+
+/*
+ * Emulator versions that can play each other. A name ending in "+" and 8 hex
+ * digits ("v2026.12.12.1+3F0A19C2") carries the emulator's compatibility key:
+ * two such names match when their keys do, whatever the release part. Names
+ * without one (older emulators) match only themselves.
+ */
+static const char *emu_version_key(const char *v)
+{
+	const char *plus = strrchr(v, '+');
+	if (!plus || strlen(plus + 1) != 8) return NULL;
+	for (int i = 1; i <= 8; ++i) if (!isxdigit((unsigned char)plus[i])) return NULL;
+	return plus + 1;
+}
+
+static int emu_versions_compatible(const char *a, const char *b)
+{
+	const char *ka = emu_version_key(a);
+	const char *kb = emu_version_key(b);
+	if (ka && kb) return strncasecmp(ka, kb, 8) == 0;
+	return strcmp(a, b) == 0;
 }
 
 /* Version names are printable ASCII without spaces; anything else is dropped. */
@@ -796,9 +822,9 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 		send_error(srv, src, src_len, hdr_session_id, room->room_id, UZRL_ERR_ROOM_FULL, "room full");
 		return;
 	}
-	/* Netplay only works between identical emulator versions. Rooms made by
+	/* Netplay only works between compatible emulator versions. Rooms made by
 	 * clients that send no version keep the old behaviour. */
-	if (room->emu_version[0] && strcmp(room->emu_version, emu_version) != 0) {
+	if (room->emu_version[0] && !emu_versions_compatible(room->emu_version, emu_version)) {
 		char msg[48];
 		snprintf(msg, sizeof(msg), "VERSION MISMATCH: HOST HAS %s", room->emu_version);
 		send_error(srv, src, src_len, hdr_session_id, room->room_id, UZRL_ERR_VERSION_MISMATCH, msg);
@@ -1001,7 +1027,14 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 		if ((room->room_flags & (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY)) != (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY)) continue;
 		if (room->guest_session_id && !(req.flags & UZRL_LOBBY_LIST_INCLUDE_FULL)) continue;
 		if (app_id && room->app_id != app_id) continue;
-		if (req.emu_version[0] && strcmp(room->emu_version, req.emu_version) != 0) continue;
+		if (req.emu_version[0] && !emu_versions_compatible(room->emu_version, req.emu_version)) continue;
+		/* A host the relay hasn't heard from for a while has most likely
+		 * closed its emulator or lost its connection: leave it out of the
+		 * list now rather than when it times out. */
+		{
+			const uzrl_client_t *host = find_client_by_session(srv, room->host_session_id);
+			if (!host || now > host->last_seen_ms + UZRL_LOBBY_HOST_QUIET_MS) continue;
+		}
 		for (j = n; j > 0 && srv->rooms[order[j - 1]].created_ms > room->created_ms; --j) order[j] = order[j - 1];
 		order[j] = i;
 		++n;
