@@ -27,6 +27,8 @@ extern u8 vram[];
 static u32 chip[4],flash_id;
 static u8 result_code,stage;
 static u8 recovery_file_open;
+static u8 reset_profile;
+u8 bench_uart_idle_high;
 static char line[70];
 static u32 done_bytes;
 static u8 restore_sectors[128];
@@ -83,7 +85,19 @@ static u8 sd_digest(u32 offset,u32 bytes,u8 digest[16]){
  }
  bench_md5_end(&m,digest);return 1;
 }
+static u8 identify_chip(void){
+ eeprom_byte(0x716,0);eeprom_byte(0x717,2);
+ if(!EspRomFlashId(&flash_id)||((flash_id>>16)&255u)!=22){eeprom_byte(0x716,2);return 0;}
+ eeprom_byte(0x717,3);
+ for(u8 i=0;i<4;i++)if(!EspRomReadReg(0x3ff00050UL+4*i,chip+i))return 0;
+ return 1;
+}
 static u8 boot_rom(void){
+ if(reset_profile){
+  eeprom_byte(0x793,255);eeprom_byte(0x797,0);eeprom_byte(0x717,1);
+  if(!EspBootFlash()){eeprom_byte(0x716,1);return 0;}
+  return identify_chip();
+ }
  for(u8 attempt=0;attempt<2;attempt++){
  EspHwInit();DDRD|=_BV(PD3);WaitVsync(6);
  DDRA|=_BV(PA7);WaitVsync(attempt?180:90);
@@ -107,12 +121,7 @@ static u8 boot_rom(void){
   * Normal boot and the completion reset explicitly release it. */
  EspUartReopen(115200UL);eeprom_byte(0x717,1);
  if(!EspRomSync(115200UL)){eeprom_byte(0x716,1);continue;}
- eeprom_byte(0x716,0);
- eeprom_byte(0x717,2);
- if(!EspRomFlashId(&flash_id)||((flash_id>>16)&255u)!=22){eeprom_byte(0x716,2);return 0;}
- eeprom_byte(0x717,3);
- for(u8 i=0;i<4;i++)if(!EspRomReadReg(0x3ff00050UL+4*i,chip+i))return 0;
- return 1;
+ return identify_chip();
  }
  return 0;
 }
@@ -216,15 +225,19 @@ int __attribute__((section(".text"))) main(void){
  EspUartInit();EspHwInit();EspSpiDeselect();EspCfgDefaults();VideoSyncSetRendering(20,12*8);VideoSyncSetCallback(0);UiClear();
  UiPrint_P(2,1,PSTR("UzeNet hardware bench - private recovery data"));
  UiPrint_P(2,3,PSTR("Keep power and SD connected during operations"));
- u8 command[10];eeprom_read_block(command,MAILBOX,sizeof(command));
+ u8 command[12];eeprom_read_block(command,MAILBOX,sizeof(command));
+ reset_profile=command[10]==1;
+ bench_uart_idle_high=command[11]==1;
  if(memcmp_P(command,PSTR("UZBENCH"),7)||command[7]<1||command[7]>6||(u8)(command[7]^command[8])!=255||command[9]!=0xa7){
   /* An unarmed/local button must never erase or restore flash. */
   UiPrint_P(2,8,PSTR("Read-only bench: (A)[1] ROM probe"));
   while(ReadJoypad(0)&BTN_A)WaitVsync(1);
   while(!(ReadJoypad(0)&BTN_A))WaitVsync(1);
-  command[7]=5;
+  command[7]=5;reset_profile=bench_uart_idle_high=0;
  }
  eeprom_byte(0x707,0);
+ eeprom_byte(0x798,reset_profile);
+ eeprom_byte(0x799,bench_uart_idle_high);
  status(1,0);
  u8 ok=0;
  if((command[7]>=5||open_file())&&boot_rom()){

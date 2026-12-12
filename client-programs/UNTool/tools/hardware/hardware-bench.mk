@@ -1,7 +1,7 @@
 # Invoke alongside default/Makefile. Nothing is added to the public ROM.
 BENCH_BUILD ?= $(abspath ../build/hardware-1_7x-20261210/bench)
 BENCH_SRC := $(abspath ../tools/hardware/avr)
-BENCH_OBJECTS = $(filter-out UNTool.o pff.o diskio.o esp_rom.o platform_sd.o,$(OBJECTS)) pff_write.o $(BENCH_BUILD)/bench_diskio.o $(BENCH_BUILD)/bench_platform_sd.o
+BENCH_OBJECTS = $(filter-out UNTool.o pff.o diskio.o esp_rom.o esp_hw.o platform_uart.o platform_sd.o,$(OBJECTS)) pff_write.o $(BENCH_BUILD)/bench_diskio.o $(BENCH_BUILD)/bench_platform_sd.o $(BENCH_BUILD)/bench_hw.o $(BENCH_BUILD)/bench_uart.o
 .PHONY: hardware-bench
 hardware-bench: $(BENCH_BUILD)/HWTEST.UZE
 $(BENCH_BUILD)/bench_main.o: $(BENCH_SRC)/bench_main.c $(BENCH_BUILD)/bench_assets.h
@@ -49,4 +49,8 @@ $(BENCH_BUILD)/bench_diskio_instrumented.inc: $(KERNEL_DIR)/petitfatfs/diskio.c 
 $(BENCH_BUILD)/bench_diskio.o: $(BENCH_SRC)/bench_diskio.c $(BENCH_BUILD)/bench_diskio_instrumented.inc
 	$(CC) $(CFLAGS) $(INCLUDES) -I.. -I$(BENCH_BUILD) -UPF_USE_WRITE -DPF_USE_WRITE=1 -c $< -o $@
 $(BENCH_BUILD)/bench_platform_sd.o: $(BENCH_SRC)/bench_platform_sd.c
+	$(CC) $(CFLAGS) $(INCLUDES) -I.. -c $< -o $@
+$(BENCH_BUILD)/bench_hw.o: $(BENCH_SRC)/bench_hw.c ../esp_hw.c
+	$(CC) $(CFLAGS) $(INCLUDES) -I.. -c $< -o $@
+$(BENCH_BUILD)/bench_uart.o: $(BENCH_SRC)/bench_uart.c ../platform_uart.c
 	$(CC) $(CFLAGS) $(INCLUDES) -I.. -c $< -o $@

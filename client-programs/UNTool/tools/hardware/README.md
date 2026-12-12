@@ -29,6 +29,12 @@ Keep all backup files private. ESP backups and decoded UART captures may include
 Wi-Fi passwords, certificates, private keys and session data. Never publish a
 bench `.uze` after its recovery area has been written.
 
+Avrdude 6.3 can trim trailing `0xFF` bytes from a raw AVR read (65,508 bytes
+was observed for the 65,536-byte address space). After two successful independent
+reads match, normalize the omitted FF tail before extracting the bootloader.
+A short output file alone is not evidence that the two reads differ. Compare
+the normalized result to a previously verified image when available.
+
 `prepare_bench.py` consumes the previously downloaded official stock fixtures and
 the pinned SDK's esptool source. It verifies source files against their recorded
 provenance, extracts Espressif's RAM flasher stub, and generates the dependency
@@ -125,6 +131,24 @@ Action 6 stores its digest at `0x734`, like action 5, and reports 4,194,304
 completed bytes. `run_action.py probe-full --expected-md5 ...` requires both
 successful readback and equality to the supplied original digest. Verify the
 reported chip identity against the original backup result as well.
+
+`--native-reset` uses production `EspBootFlash()` reset/probe behavior. The
+private `bench_hw.c` cancels only a failed probe's interactive retry prompt;
+reset timing and UART protocol remain the production code. Native profile
+results leave the separately captured boot-mode/pin fields null.
+
+`--idle-high` is an experimental, read-only UART comparison. It holds the TX
+GPIO latch high while the UART is reconfigured. It is not a production change
+or a demonstrated cure for the intermittent synchronization failure. In the
+December 12 four-run comparison, both diagnostic/native reset profiles passed
+with idle-high off and on; all full-flash digests matched the original. An
+earlier diagnostic attempt entered ROM mode 1 with GPIO0 low but failed sync.
+The post-ESP-flash failure was not exercised by these read-only tests.
+
+For probe-full, distinguish `full_flash_read_succeeded` from checksum equality.
+An expected-hash mismatch after a valid read can mean settings changed since
+that backup; it is not a ROM synchronization failure. SD fields are null when
+the operation did not use SD. Scope captures and EEPROM snapshots remain private.
 
 The current bench source keeps HWTEST.UZE open between accesses so ascending
 seeks reuse the current FAT cluster. The earlier standalone restore reopened

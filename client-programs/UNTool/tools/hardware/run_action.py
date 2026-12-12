@@ -76,6 +76,8 @@ def main():
     p.add_argument('--capture',action='store_true')
     p.add_argument('--isolated-spi',action='store_true',help='Require separately verified isolation of the SD and ISP shared bus')
     p.add_argument('--expected-md5',help='Required original full-flash checksum for probe-full')
+    p.add_argument('--native-reset',action='store_true',help='Read-only check with production EspBootFlash reset/probe behavior')
+    p.add_argument('--idle-high',action='store_true',help='Read-only comparison: hold TX GPIO latch high during baud changes')
     a=p.parse_args()
     if a.action=='probe-full':
         try:
@@ -88,10 +90,14 @@ def main():
             p.error('Backup result is not a successful full-flash backup')
     if a.action in ('backup','stock174','stock170','restore') and not a.isolated_spi:
         p.error('SD actions disabled with a directly attached ISP: isolate the SPI bus first. Read-only probe/probe-full do not use SD.')
+    if (a.native_reset or a.idle_high) and a.action not in ('probe','probe-full'):
+        p.error('The native reset comparison is read-only')
     e=bytearray(a.eeprom_base.read_bytes())
     if len(e)!=2048: p.error('Expected a complete original ATmega644 EEPROM backup')
     e[0x700:0x708]=b'UZBENCH'+bytes([ACTIONS[a.action]])
     e[0x708:0x710]=bytes([255-ACTIONS[a.action],0xa7])+bytes(6)
+    e[0x70a]=int(a.native_reset)
+    e[0x70b]=int(a.idle_high)
     e[0x710:0x744]=bytes(0x34)
     a.output.mkdir(parents=True,exist_ok=False,mode=0o700)
     mailbox=a.output/'command-eeprom.hex'
@@ -122,14 +128,20 @@ def main():
     r={'action':a.action,'success':b[0x714]==128 and b[0x715]==1,
        'completed_bytes':int.from_bytes(b[0x710:0x714],'little'),
        'phase':b[0x714],'result':b[0x715],
-       'rom_boot_mode':b[0x793],'boot_retry':b[0x797],'gpio0_pin_sample':b[0x794]&128,
+       'reset_profile':'native' if b[0x798] else 'diagnostic',
+       'tx_idle_high':bool(b[0x799]),
+       'rom_boot_mode':None if b[0x798] else b[0x793],'boot_retry':b[0x797],'gpio0_pin_sample':None if b[0x798] else b[0x794]&128,
        'diagnostic':b[0x716],'boot_step':b[0x717],'rom_status':b[0x718],'rom_error':b[0x719],'verify_index':b[0x71a],'sd_bytes':int.from_bytes(b[0x71c:0x720],'little'),'sd_mount_result':b[0x71b],'sd_init_status':b[0x790],
        'flash_id':hex(int.from_bytes(b[0x720:0x724],'little')),
        'public_chip_identity':b[0x724:0x734].hex(),
        'boot_sector_md5':b[0x734:0x744].hex() if a.action=='probe' else None,
        'elapsed_s':round(time.monotonic()-start)}
+    if a.action in ('probe','probe-full'):
+        r['sd_not_used']=True
+        r['sd_bytes']=r['sd_mount_result']=r['sd_init_status']=None
     if a.action=='probe-full':
-        r['full_flash_md5']=b[0x734:0x744].hex()
+        r['full_flash_read_succeeded']=r['success']
+        r['full_flash_md5']=b[0x734:0x744].hex() if r['success'] else None
         r['full_flash_matches_original']=r['success'] and r['full_flash_md5']==a.expected_md5.lower()
         r['success']=r['full_flash_matches_original']
     (a.output/'result.json').write_text(json.dumps(r,indent=2)+'\n')
