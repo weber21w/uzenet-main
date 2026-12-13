@@ -19,7 +19,7 @@ SUBDIRS_DEFAULT := $(if $(filter 1,$(WITH_OPTIONAL)),$(SERVICE_DIRS),$(filter-ou
 SUBDIRS ?= $(SUBDIRS_DEFAULT)
 CONTINUE ?= 0
 
-.PHONY: help dirs deps third_party fixlf all test iso-test clean install remove status
+.PHONY: help dirs deps third_party fixlf all test test-env iso-test clean install remove status
 
 help:
 	@echo "Targets:"; \
@@ -27,7 +27,8 @@ help:
 	echo "  make third_party   - fetch vendored deps (uthash/miniz)"; \
 	echo "  make fixlf         - convert CRLF -> LF in repo text files"; \
 	echo "  make all           - build supported Linux services"; \
-	echo "  make test          - run service tests that exist"; \
+	echo "  make test-env      - Python test dependencies (as in CI) in .venv"; \
+	echo "  make test          - run service tests that exist (uses .venv if present)"; \
 	echo "  make iso-test      - test Ubuntu 26.04 UzeNet ISO builder (no ISO download)"; \
 	echo "  make install       - install all services (sudo)"; \
 	echo "  make remove        - remove/uninstall all services (sudo)"; \
@@ -64,8 +65,24 @@ all:
 		fi; \
 	done; exit $$failed
 
+# The Python test dependencies CI uses (requirements-test.txt), in .venv.
+# Distribution packages can be too old: Ubuntu 22.04's python3-websockets
+# 9.1 fails the browser gateway tests on Python 3.10.
+test-env:
+	python3 -m venv .venv
+	.venv/bin/pip install -q -r requirements-test.txt
+	@echo "[root] test environment ready in .venv; make test uses it"
+	@echo "[root] system libraries the tests build against (ICU, ffmpeg, libwebsockets...) come from make deps"
+
+# make test uses .venv when it exists and no other virtualenv is active.
 test:
 	@set -e; failed=0; \
+	if [ -z "$$VIRTUAL_ENV" ] && [ -x .venv/bin/python3 ]; then \
+		export PATH="$(CURDIR)/.venv/bin:$$PATH" VIRTUAL_ENV="$(CURDIR)/.venv"; \
+		echo "[root] using .venv"; \
+	fi; \
+	python3 -c 'import sys; import websockets as w; v=tuple(int(x) for x in w.__version__.split(".")[:2]); sys.exit(0 if (10,0) <= v < (14,0) else "websockets %s is installed; the tests need 10 to 13 (requirements-test.txt)" % w.__version__)' 2>/dev/null || { \
+		echo "[root] the tests need Python websockets 10 to 13 (requirements-test.txt): run make test-env" >&2; exit 1; }; \
 	if [ -f tests/test_build_all_dependencies.py ]; then \
 		echo "[root] build-all dependency contract"; \
 		python3 tests/test_build_all_dependencies.py; \

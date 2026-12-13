@@ -282,7 +282,8 @@ if reverting the game too; do not restore the account database over new activity
 ## Validation
 
 `make -C uzenet-browser test` needs Python websockets (10–13), OpenSSL and a C
-compiler. It uses temporary accounts and a Room test identity seam, and checks
+compiler. Distribution packages may be older (Ubuntu 22.04 has 9.1): run
+`make test-env` at the top once, and the top-level `make test` uses its `.venv`. It uses temporary accounts and a Room test identity seam, and checks
 origin/CSRF rejection, two real WebSocket/TLS/UDP sessions, 120 matching inputs,
 and credential cleanup. It does not contact the public server.
 
