@@ -124,6 +124,33 @@ typedef struct {
 	uint64_t last_ms;
 } uzrl_gateway_client_entry_t;
 
+/* Spectating: match streams, kept apart from rooms so spectators can finish
+ * watching a match for a while after its host has left. */
+#define UZRL_STREAMS UZRL_MAX_ROOMS
+#define UZRL_STREAM_MAX_BYTES (8U * 1024U * 1024U)          /* one stream */
+#define UZRL_DEFAULT_STREAM_BUDGET (64U * 1024U * 1024U)    /* all together */
+#define UZRL_STREAM_KEEP_MS 60000ULL      /* after the host leaves */
+#define UZRL_STREAM_SPECTATORS 32         /* addresses counted per stream */
+#define UZRL_SPECTATOR_RECENT_MS 10000ULL
+
+typedef struct {
+	struct sockaddr_storage addr;
+	socklen_t addr_len;
+	uint64_t last_ms;
+} uzrl_spectator_t;
+
+typedef struct {
+	int used;
+	uint32_t room_id;                     /* the room it belongs to while the host is there */
+	char room_code[UZRL_ROOM_CODE_LEN];
+	uint32_t stream_id;
+	uint8_t *data;
+	uint32_t len;
+	uint32_t cap;
+	uint64_t ended_ms;                    /* 0 while the host is in the room */
+	uzrl_spectator_t spectators[UZRL_STREAM_SPECTATORS];
+} uzrl_stream_t;
+
 typedef struct {
 	int sockfd;
 	int sock_family;
@@ -161,6 +188,10 @@ typedef struct {
 	uint64_t last_status_ms;
 	uzrl_client_t clients[UZRL_MAX_CLIENTS];
 	uzrl_room_t rooms[UZRL_MAX_ROOMS];
+	/* --stream-budget: bytes of match streams kept at once; 0 = no spectating. */
+	uint32_t stream_budget;
+	uint32_t stream_bytes;
+	uzrl_stream_t streams[UZRL_STREAMS];
 } uzrl_server_t;
 
 static volatile sig_atomic_t g_running = 1;
@@ -538,8 +569,28 @@ static uzrl_room_t *alloc_room(uzrl_server_t *srv)
 	return NULL;
 }
 
-static void free_room(uzrl_room_t *room)
+static uzrl_stream_t *find_stream_by_room(uzrl_server_t *srv, uint32_t rid)
 {
+	if (!rid) return NULL;
+	for (int i = 0; i < UZRL_STREAMS; ++i) {
+		if (srv->streams[i].used && !srv->streams[i].ended_ms && srv->streams[i].room_id == rid) return &srv->streams[i];
+	}
+	return NULL;
+}
+
+static void free_stream(uzrl_server_t *srv, uzrl_stream_t *st)
+{
+	if (!st->used) return;
+	srv->stream_bytes -= st->cap;
+	free(st->data);
+	memset(st, 0, sizeof(*st));
+}
+
+static void free_room(uzrl_server_t *srv, uzrl_room_t *room)
+{
+	/* Its stream stays a while, so spectators can watch to the end. */
+	uzrl_stream_t *st = find_stream_by_room(srv, room->room_id);
+	if (st) st->ended_ms = now_ms();
 	memset(room, 0, sizeof(*room));
 }
 
@@ -700,7 +751,7 @@ static void detach_client_from_room(uzrl_server_t *srv, uzrl_client_t *client, c
 				peer->seat_index = 0xFF;
 			}
 		}
-		free_room(room);
+		free_room(srv, room);
 	} else if (client->session_id == room->guest_session_id) {
 		uzrl_client_t *peer = find_client_by_session(srv, room->host_session_id);
 		if (peer) send_packet_to_client(srv, peer, UZRLT_PEER_LEFT, 0, room->room_id, NULL, 0);
@@ -948,15 +999,19 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 	fill_room_response(&resp, room, client, room_member_count(room));
 	send_packet_to_client(srv, client, UZRLT_ROOM_JOINED,
 		(client->want_direct ? UZRL_FLAG_ALLOW_DIRECT : 0) |
-		(client->want_relay ? UZRL_FLAG_ALLOW_RELAY : 0),
+		(client->want_relay ? UZRL_FLAG_ALLOW_RELAY : 0) |
+		(room->room_flags & UZRL_FLAG_PUBLIC_ROOM),
 		room->room_id, &resp, sizeof(resp));
 	{
 		uzrl_client_t *host = find_client_by_session(srv, room->host_session_id);
 		if (host) {
 			fill_room_response(&resp, room, host, room_member_count(room));
+			/* With the room's public flag, as in ROOM_CREATED: older emulators
+			 * read it here as whether their own room is public. */
 			send_packet_to_client(srv, host, UZRLT_ROOM_JOINED,
 				(host->want_direct ? UZRL_FLAG_ALLOW_DIRECT : 0) |
 				(host->want_relay ? UZRL_FLAG_ALLOW_RELAY : 0) |
+				(room->room_flags & UZRL_FLAG_PUBLIC_ROOM) |
 				UZRL_FLAG_ROOM_OWNER,
 				room->room_id, &resp, sizeof(resp));
 		}
@@ -1114,7 +1169,10 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 		int j;
 		if (!room->used || !room->host_session_id) continue;
 		if ((room->room_flags & (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY)) != (UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY)) continue;
-		if (room->guest_session_id && !(req.flags & UZRL_LOBBY_LIST_INCLUDE_FULL)) continue;
+		if (req.flags & UZRL_LOBBY_LIST_WATCHABLE) {
+			const uzrl_stream_t *st = find_stream_by_room(srv, room->room_id);
+			if (!room->guest_session_id || !st || !st->len) continue;
+		} else if (room->guest_session_id && !(req.flags & UZRL_LOBBY_LIST_INCLUDE_FULL)) continue;
 		if (app_id && room->app_id != app_id) continue;
 		if (req.emu_version[0] && !emu_versions_compatible(room->emu_version, req.emu_version)) continue;
 		/* A host the relay hasn't heard from for a while has most likely
@@ -1145,6 +1203,10 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 		ent->age_s_be = htons(age > 65535ULL ? 65535U : (uint16_t)age);
 		ent->member_count = room_member_count(room);
 		ent->flags = room->room_flags | (room->guest_session_id ? UZRL_FLAG_IN_PROGRESS : 0);
+		{
+			const uzrl_stream_t *st = find_stream_by_room(srv, room->room_id);
+			if (st && st->len) ent->flags |= UZRL_FLAG_SPECTATE;
+		}
 	}
 	/* An older release: one entry, last on the first page, saying a new one
 	 * is out (its matches are not listed here). It is not counted in total. */
@@ -1164,6 +1226,182 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 	/* Send only the filled entries. */
 	send_packet_raw(srv, src, src_len, UZRLT_LOBBY_LIST, 0U, hdr_session_id, 0U, 0U, &resp,
 		(uint16_t)(offsetof(uzrl_lobby_list_resp_t, entries) + resp.count * sizeof(uzrl_lobby_entry_t)));
+}
+
+/*
+ * Spectating. The host of a match sends its match stream with STREAM_DATA,
+ * in order: the relay takes a piece that starts at or before what it has
+ * and answers with how much it has, so the host resends from there after a
+ * loss. A piece at offset 0 with a new stream id starts a new stream (a new
+ * match in the same room).
+ */
+static unsigned stream_spectator_count(const uzrl_stream_t *st, uint64_t now)
+{
+	unsigned n = 0;
+	for (int i = 0; i < UZRL_STREAM_SPECTATORS; ++i) {
+		if (st->spectators[i].last_ms && now < st->spectators[i].last_ms + UZRL_SPECTATOR_RECENT_MS) ++n;
+	}
+	return n;
+}
+
+static void send_stream_ack(uzrl_server_t *srv, const uzrl_client_t *client, uint32_t room_id, const uzrl_stream_t *st)
+{
+	uzrl_stream_ack_t ack;
+	memset(&ack, 0, sizeof(ack));
+	if (st) {
+		ack.stream_id_be = htonl(st->stream_id);
+		ack.length_be = htonl(st->len);
+		ack.spectators_be = htons((uint16_t)stream_spectator_count(st, now_ms()));
+	}
+	send_packet_to_client(srv, client, UZRLT_STREAM_ACK, 0, room_id, &ack, sizeof(ack));
+}
+
+static void handle_stream_data(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_client_t *client = find_client_by_session(srv, hdr_session_id);
+	uzrl_room_t *room;
+	uzrl_stream_t *st;
+	uzrl_stream_data_t pkt;
+	size_t data_len;
+	uint32_t id;
+	uint32_t offset;
+	uint32_t end;
+
+	if (!client) client = find_client_by_addr(srv, src, src_len);
+	room = client ? find_room_by_id(srv, client->room_id) : NULL;
+	if (!room || room->host_session_id != client->session_id) {
+		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_NO_ROOM, "not hosting a match");
+		return;
+	}
+	update_client_endpoint(client, src, src_len);
+	if (!srv->stream_budget) {
+		send_error(srv, src, src_len, client->session_id, room->room_id, UZRL_ERR_NO_STREAM, "SPECTATING IS OFF");
+		return;
+	}
+	if (payload_len < offsetof(uzrl_stream_data_t, data) || payload_len > sizeof(pkt)) {
+		send_error(srv, src, src_len, client->session_id, room->room_id, UZRL_ERR_BAD_PACKET, "bad stream data");
+		return;
+	}
+	memcpy(&pkt, payload, payload_len);
+	data_len = payload_len - offsetof(uzrl_stream_data_t, data);
+	id = ntohl(pkt.stream_id_be);
+	offset = ntohl(pkt.offset_be);
+	st = find_stream_by_room(srv, room->room_id);
+	if (!st || st->stream_id != id || ((pkt.flags & UZRL_STREAM_FLAG_START) && offset == 0)) {
+		if (offset != 0 || !id) {
+			send_stream_ack(srv, client, room->room_id, (st && st->stream_id == id) ? st : NULL);
+			return;
+		}
+		if (!st) {
+			for (int i = 0; i < UZRL_STREAMS && !st; ++i) if (!srv->streams[i].used) st = &srv->streams[i];
+			if (!st) {
+				/* Make room: the stream that ended longest ago goes. */
+				for (int i = 0; i < UZRL_STREAMS; ++i) {
+					uzrl_stream_t *o = &srv->streams[i];
+					if (o->ended_ms && (!st || o->ended_ms < st->ended_ms)) st = o;
+				}
+				if (!st) {
+					send_error(srv, src, src_len, client->session_id, room->room_id, UZRL_ERR_NO_STREAM, "TOO MANY MATCHES STREAMING");
+					return;
+				}
+				free_stream(srv, st);
+			}
+			st->used = 1;
+			st->room_id = room->room_id;
+			memcpy(st->room_code, room->room_code, sizeof(st->room_code));
+		}
+		st->stream_id = id;
+		st->len = 0;
+		memset(st->spectators, 0, sizeof(st->spectators));
+	}
+	end = offset + (uint32_t)data_len;
+	if (offset <= st->len && end > st->len) {
+		if (end > UZRL_STREAM_MAX_BYTES) {
+			send_error(srv, src, src_len, client->session_id, room->room_id, UZRL_ERR_NO_STREAM, "MATCH STREAM TOO LONG");
+			return;
+		}
+		if (end > st->cap) {
+			uint32_t cap = st->cap ? st->cap : 64U * 1024U;
+			uint8_t *p;
+			while (cap < end) cap *= 2U;
+			if (cap > UZRL_STREAM_MAX_BYTES) cap = UZRL_STREAM_MAX_BYTES;
+			if (srv->stream_bytes - st->cap + cap > srv->stream_budget || !(p = realloc(st->data, cap))) {
+				send_error(srv, src, src_len, client->session_id, room->room_id, UZRL_ERR_NO_STREAM, "NO ROOM FOR MORE STREAMS");
+				return;
+			}
+			srv->stream_bytes = srv->stream_bytes - st->cap + cap;
+			st->data = p;
+			st->cap = cap;
+		}
+		memcpy(st->data + st->len, pkt.data + (st->len - offset), end - st->len);
+		st->len = end;
+	}
+	send_stream_ack(srv, client, room->room_id, st);
+}
+
+/* A spectator asks for the stream of the match with room_code, from offset. */
+static void handle_spectate_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_spectate_req_t req;
+	uzrl_spectate_data_t resp;
+	uzrl_stream_t *st = NULL;
+	uint32_t offset;
+	uint32_t want_id;
+	size_t room_for;
+	uint32_t n;
+	uint64_t now = now_ms();
+	uzrl_spectator_t *slot = NULL;
+	char code[UZRL_ROOM_CODE_LEN];
+
+	if (payload_len < sizeof(req)) {
+		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "bad spectate request");
+		return;
+	}
+	memcpy(&req, payload, sizeof(req));
+	memcpy(code, req.room_code, sizeof(code));
+	code[sizeof(code) - 1] = '\0';
+	sanitize_room_code(code);
+	/* The live stream with this code, else the one that ended last. */
+	for (int i = 0; i < UZRL_STREAMS; ++i) {
+		uzrl_stream_t *o = &srv->streams[i];
+		if (!o->used || strncmp(o->room_code, code, sizeof(code)) != 0) continue;
+		if (!st || !o->ended_ms || (st->ended_ms && o->ended_ms > st->ended_ms)) st = o;
+		if (!o->ended_ms) break;
+	}
+	if (!st || !st->len) {
+		if (find_room_by_code(srv, code)) send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_NO_STREAM, "THIS MATCH CAN'T BE WATCHED");
+		else send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_ROOM_NOT_FOUND, "NO SUCH MATCH");
+		return;
+	}
+	want_id = ntohl(req.stream_id_be);
+	offset = ntohl(req.offset_be);
+	if (want_id && want_id != st->stream_id) offset = 0;
+	if (offset > st->len) offset = st->len;
+	/* Never send more than was sent to us. */
+	room_for = payload_len - sizeof(req);
+	n = st->len - offset;
+	if (n > room_for) n = (uint32_t)room_for;
+	if (n > UZRL_STREAM_CHUNK) n = UZRL_STREAM_CHUNK;
+	for (int i = 0; i < UZRL_STREAM_SPECTATORS; ++i) {
+		uzrl_spectator_t *sp = &st->spectators[i];
+		if (sp->last_ms && sockaddr_equal(&sp->addr, sp->addr_len, src, src_len)) { slot = sp; break; }
+		if (!slot || sp->last_ms < slot->last_ms) slot = sp;
+	}
+	if (slot) {
+		memcpy(&slot->addr, src, sizeof(*src));
+		slot->addr_len = src_len;
+		slot->last_ms = now;
+	}
+	memset(&resp, 0, offsetof(uzrl_spectate_data_t, data));
+	resp.stream_id_be = htonl(st->stream_id);
+	resp.offset_be = htonl(offset);
+	resp.length_be = htonl(st->len);
+	resp.flags = st->ended_ms ? 0 : UZRL_SPECTATE_FLAG_LIVE;
+	memcpy(resp.data, st->data + offset, n);
+	send_packet_raw(srv, src, src_len, UZRLT_SPECTATE_DATA, 0U, hdr_session_id, 0U, 0U, &resp,
+		(uint16_t)(offsetof(uzrl_spectate_data_t, data) + n));
 }
 
 static int is_gateway(const uzrl_server_t *srv, const char *ip)
@@ -1640,6 +1878,8 @@ static void handle_packet(uzrl_server_t *srv, const uint8_t *packet, size_t pack
 		case UZRLT_GATEWAY_CLIENT: handle_gateway_client(srv, src, payload, plen); break;
 		case UZRLT_CHAT_ADMIN_REQ: handle_chat_admin_req(srv, src, src_len, sid, payload, plen); break;
 		case UZRLT_RELAY_DATA: handle_relay_data(srv, src, src_len, sid, rid, hdr.flags, payload, plen); break;
+		case UZRLT_STREAM_DATA: handle_stream_data(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_SPECTATE_REQ: handle_spectate_req(srv, src, src_len, sid, payload, plen); break;
 		default: send_error(srv, src, src_len, sid, rid, UZRL_ERR_UNSUPPORTED, "unsupported packet type"); break;
 	}
 }
@@ -1664,6 +1904,9 @@ static void tick_timeouts(uzrl_server_t *srv)
 			destroy_client(srv, &srv->clients[i], "timeout");
 		}
 	}
+	for (int i = 0; i < UZRL_STREAMS; ++i) {
+		if (srv->streams[i].used && srv->streams[i].ended_ms && now > srv->streams[i].ended_ms + UZRL_STREAM_KEEP_MS) free_stream(srv, &srv->streams[i]);
+	}
 }
 
 static int ensure_state_dir(const char *path)
@@ -1678,14 +1921,16 @@ static int ensure_state_dir(const char *path)
 static void usage(const char *argv0)
 {
 	fprintf(stderr, "Usage: %s [--bind ADDR] [--port PORT] [--state-dir DIR] [--max-rooms-per-ip N]\n"
-		"          [--gateway ADDR]... [--no-chat] [--chat-blocklist FILE] [--admin-token-file FILE] [--verbose]\n"
+		"          [--gateway ADDR]... [--no-chat] [--chat-blocklist FILE] [--admin-token-file FILE]\n"
+		"          [--stream-budget MB] [--verbose]\n"
+		"  --stream-budget MB      memory for match streams that spectators watch (default %u, 0 = off)\n"
 		"  --max-rooms-per-ip N    rooms one address may host at once (default %d, 0 = no limit)\n"
 		"  --gateway ADDR          address of a WebSocket gateway, exempt from that limit\n"
 		"  --no-chat               turn off the emulator lobby's chat\n"
 		"  --chat-blocklist FILE   refuse chat messages and names containing a word from FILE\n"
 		"                          (one per line, # comments; re-read when it changes)\n"
 		"  --admin-token-file FILE allow chat moderation (uzenet-relay-admin.py) with the token in FILE\n",
-		argv0, UZRL_DEFAULT_MAX_ROOMS_PER_IP);
+		argv0, UZRL_DEFAULT_STREAM_BUDGET / (1024U * 1024U), UZRL_DEFAULT_MAX_ROOMS_PER_IP);
 }
 
 static int parse_args(uzrl_server_t *srv, int argc, char **argv)
@@ -1698,7 +1943,15 @@ static int parse_args(uzrl_server_t *srv, int argc, char **argv)
 	srv->gateway_count = 0;
 	srv->chat_off = 0;
 	srv->chat_next_id = 1U;
+	srv->stream_budget = UZRL_DEFAULT_STREAM_BUDGET;
 	for (int i = 1; i < argc; ++i) {
+		if (!strcmp(argv[i], "--stream-budget") && i + 1 < argc) {
+			long mb = atol(argv[++i]);
+			if (mb < 0) mb = 0;
+			if (mb > 1024) mb = 1024;
+			srv->stream_budget = (uint32_t)mb * 1024U * 1024U;
+			continue;
+		}
 		if (!strcmp(argv[i], "--max-rooms-per-ip") && i + 1 < argc) { srv->max_rooms_per_ip = atoi(argv[++i]); continue; }
 		if (!strcmp(argv[i], "--gateway") && i + 1 < argc) {
 			++i;
