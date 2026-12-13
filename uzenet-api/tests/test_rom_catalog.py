@@ -249,9 +249,13 @@ def main() -> None:
         )
         assert status == 400 and "embedded room rom id" in result["error"].lower()
 
+        # As a freshly started server: no CRC cached from the upload responses,
+        # so the list itself must be able to read each file's header.
+        app._rom_crc_cache.clear()
         status, _, listing = json_request(app, "GET", "/api/roms", cookie=user_cookie)
         assert status == 200 and listing["format"] == "UZENET-OFFICIAL-ROM-SET"
         assert [item["room_rom_id"] for item in listing["roms"]] == ["UZRADIO1"]
+        assert "stored_name" not in listing["roms"][0]
         # The header's program CRC, as emulators name a game in the lobby.
         assert listing["roms"][0]["rom_crc"] == "%08X" % int.from_bytes(first_blob[334:338], "little")
         assert listing["roms"][0]["rom_crc"] != ""
