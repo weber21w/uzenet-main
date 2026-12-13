@@ -29,6 +29,8 @@ CHAT_ENTRY = struct.Struct("!IHBx16s120s")
 CHAT_FLAG_MATCH, CHAT_FLAG_WANTED = 0x01, 0x02
 STREAM_DATA, SPECTATE_REQ, STREAM_ACK, SPECTATE_DATA = 0x1A, 0x1B, 0x3B, 0x3C
 SPECTATE, STREAM_CHUNK = 0x80, 1024
+RANKINGS_REQ, RESULT_REPORT, RANKINGS = 0x1C, 0x1D, 0x3D
+RANK_ENTRY = struct.Struct("!16sIIII")
 
 
 def free_port(kind=socket.SOCK_DGRAM):
@@ -560,6 +562,82 @@ class LobbyTest(unittest.TestCase):
             self.assertEqual(self.stream(host, 1, 0, b"x", start=True), (ERROR, 16))
             host.close()
         finally:
+            relay.terminate()
+            relay.wait()
+
+    def rankings(self, client, crc=0, offset=0, limit=0, room=RANK_ENTRY.size * 8):
+        client.send(RANKINGS_REQ, struct.pack("!IHBx", crc, offset, limit) + bytes(room))
+        t, _, _, _, p = client.recv({RANKINGS})
+        self.assertEqual(t, RANKINGS)
+        total, off, count = struct.unpack_from("!HHB", p)
+        rows = [RANK_ENTRY.unpack_from(p, 8 + i * RANK_ENTRY.size) for i in range(count)]
+        return total, [(cstr(r[0]),) + r[1:] for r in rows]
+
+    def match(self, port, host_name, guest_name, crc, result=None, frame=600, p1=None, p2=None, reporter="host"):
+        host, guest = UdpClient(port), UdpClient(port)
+        _, code = host.enter(CREATE, room_req(crc=crc, name=host_name, title="RANKED", version="v1.0"))
+        guest.enter(JOIN, room_req(code=code, crc=crc, name=guest_name, version="v1.0"))
+        if result:
+            who = host if reporter == "host" else guest
+            who.send(RESULT_REPORT, struct.pack("!B3xI16s16s", result, frame, (p1 or host_name).encode(), (p2 or guest_name).encode()))
+        return host, guest
+
+    def test_rankings(self):
+        port = free_port()
+        state = tempfile.mkdtemp()
+        cmd = [os.path.join(RELAY_DIR, "uzenet-relay"), "--bind", "127.0.0.1", "--port", str(port),
+               "--state-dir", state, "--played-seconds", "1"]
+        relay = subprocess.Popen(cmd, stdout=subprocess.DEVNULL)
+        c = UdpClient(port)
+        try:
+            time.sleep(0.3)
+            self.assertEqual(self.rankings(c), (0, []))
+            # A result from the host, naming the room's players: counted, and the match is played.
+            h, g = self.match(port, "Ann", "Bob", 0xAA, result=1)
+            time.sleep(0.1)
+            # Repeats, within a few seconds, are not counted.
+            h.send(RESULT_REPORT, struct.pack("!B3xI16s16s", 2, 900, b"Ann", b"Bob"))
+            time.sleep(0.1)
+            h.close(); g.close()
+            time.sleep(0.2)
+            self.assertEqual(self.rankings(c, 0xAA), (2, [("Ann", 1, 1, 0, 0), ("Bob", 1, 0, 1, 0)]))
+            # The guest can't report; names that aren't the room's players don't count;
+            # a short match without a result isn't played.
+            for kw in ({"reporter": "guest"}, {"p1": "Ann", "p2": "Zed"}, {}):
+                h, g = self.match(port, "Ann", "Bob", 0xAA, result=None if not kw else 2, **kw)
+                time.sleep(0.1)
+                h.close(); g.close()
+            time.sleep(0.2)
+            self.assertEqual(self.rankings(c, 0xAA)[1][0], ("Ann", 1, 1, 0, 0))
+            # A match lasting long enough is played; player 2 named first works; draws.
+            h, g = self.match(port, "Cy", "Ann", 0xAA)
+            time.sleep(1.2)
+            h.close(); g.close()
+            h, g = self.match(port, "Cy", "Bob", 0xAA, result=3)
+            h.close(); g.close()
+            h, g = self.match(port, "Bob", "Cy", 0xBB, result=1, p1="Cy", p2="Bob")  # the guest is player 1, and wins
+            h.close(); g.close()
+            # The default name is not ranked; the other player still is.
+            h, g = self.match(port, "Player", "Ann", 0xBB, result=2)
+            h.close(); g.close()
+            time.sleep(0.2)
+            # Most wins first, then most played, then fewest losses.
+            self.assertEqual(self.rankings(c, 0xAA), (3, [("Ann", 2, 1, 0, 0), ("Cy", 2, 0, 0, 1), ("Bob", 2, 0, 1, 1)]))
+            self.assertEqual(self.rankings(c, 0xBB), (3, [("Ann", 1, 1, 0, 0), ("Cy", 1, 1, 0, 0), ("Bob", 1, 0, 1, 0)]))
+            # All games together, a page at a time, never more than the request's room.
+            total, rows = self.rankings(c)
+            self.assertEqual((total, rows), (3, [("Ann", 3, 2, 0, 0), ("Cy", 3, 1, 0, 1), ("Bob", 3, 0, 2, 1)]))
+            self.assertEqual(self.rankings(c, offset=1, limit=1)[1], [("Cy", 3, 1, 0, 1)])
+            self.assertEqual(len(self.rankings(c, room=RANK_ENTRY.size * 2)[1]), 2)
+            self.assertEqual(len(self.rankings(c, room=RANK_ENTRY.size * 2 - 1)[1]), 1)
+            # Kept across a restart.
+            relay.terminate(); relay.wait()
+            self.assertTrue(os.path.exists(os.path.join(state, "rankings.tsv")))
+            relay = subprocess.Popen(cmd, stdout=subprocess.DEVNULL)
+            time.sleep(0.3)
+            self.assertEqual(self.rankings(c), (total, rows))
+        finally:
+            c.close()
             relay.terminate()
             relay.wait()
 

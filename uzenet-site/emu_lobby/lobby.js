@@ -39,6 +39,11 @@
   var CHAT_MAX_LINES = 200;
   var CHAT_FLAG_MATCH = 0x01;
   var CHAT_FLAG_WANTED = 0x02;
+  var RANKINGS_REQ = 0x1C;
+  var RANKINGS = 0x3D;
+  var RANK_ENTRY = 32;
+  var RANK_PAGE = 8;
+  var RANK_REFRESH_MS = 30000;
 
   var params = new URLSearchParams(location.search);
   var wsUrl = params.get('ws') ||
@@ -101,12 +106,13 @@
       return;
     }
     ws.binaryType = 'arraybuffer';
-    ws.onopen = function () { wsBackoff = 1000; refresh(); chatPoll(); };
+    ws.onopen = function () { wsBackoff = 1000; refresh(); chatPoll(); rankRefresh(); };
     ws.onmessage = function (ev) { if (ev.data instanceof ArrayBuffer) onPacket(new Uint8Array(ev.data)); };
     ws.onclose = function () {
       ws = null;
       pending = null;
       chat.pending = null;
+      rank.pending = null;
       setMessage('Lost the lobby connection; retrying…');
       setTimeout(connect, wsBackoff);
       wsBackoff = Math.min(wsBackoff * 2, 30000);
@@ -118,7 +124,7 @@
     clearTimeout(refreshTimer);
     // One request at a time: relay errors do not say which request they
     // answer, so a chat error must not be taken for a list error.
-    if (chatBusy()) { refreshTimer = setTimeout(refresh, 250); return; }
+    if (chatBusy() || rankBusy()) { refreshTimer = setTimeout(refresh, 250); return; }
     refreshTimer = setTimeout(refresh, REFRESH_MS);
     if (pending && Date.now() - pending.started < 4000) return;
     // Always fetch matches being played too: they count towards the players
@@ -138,8 +144,10 @@
     var p = b.subarray(hlen, hlen + plen);
     var pv = new DataView(p.buffer, p.byteOffset, p.byteLength);
     if (type === LOBBY_CHAT) { onChat(p, pv); return; }
+    if (type === RANKINGS) { onRankings(p, pv); return; }
     if (type === ERROR) {
       if (chat.pending) { onChatError(p.length >= 2 ? pv.getUint16(0) : 0); return; }
+      if (rank.pending) { onRankingsError(); return; }
       // Relays from before the emulator lobby answer LOBBY_LIST_REQ this way.
       if (pending) {
         pending = null;
@@ -226,6 +234,7 @@
 
     renderCounts();
     updateChatMatches();
+    rankGames();
     var text = $('filterText').value.trim().toLowerCase();
     var showPlaying = $('showPlaying').checked;
     var listed = matches.filter(function (m) { return showPlaying || !m.playing; });
@@ -359,6 +368,98 @@
     });
   }
 
+  // ---- rankings ----------------------------------------------------------
+  // RANKINGS_REQ / RANKINGS: the lobby's leaderboard, of one game (its ROM
+  // CRC) or of all games. Games that tell the emulator who won count wins
+  // and losses; every lobby match counts as played. Names are not accounts.
+
+  var rank = { crc: crcFilter, offset: 0, total: 0, pending: null, timer: null, titles: {}, off: false };
+
+  function rankBusy() { return !!(rank.pending && Date.now() - rank.pending.started < 4000); }
+
+  function rankingsReq(crc, offset) {
+    // Padded: the lobby answers with no more than it is sent.
+    var p = new Uint8Array(8 + RANK_PAGE * RANK_ENTRY);
+    var dv = new DataView(p.buffer);
+    dv.setUint32(0, crc >>> 0);
+    dv.setUint16(4, offset);
+    p[6] = RANK_PAGE;
+    return packet(RANKINGS_REQ, p);
+  }
+
+  function rankRefresh() {
+    clearTimeout(rank.timer);
+    if (rank.off || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (chatBusy() || rankBusy() || (pending && Date.now() - pending.started < 4000)) {
+      rank.timer = setTimeout(rankRefresh, 300);
+      return;
+    }
+    rank.timer = setTimeout(rankRefresh, document.hidden ? RANK_REFRESH_MS * 4 : RANK_REFRESH_MS);
+    rank.pending = { started: Date.now(), crc: rank.crc, offset: rank.offset };
+    ws.send(rankingsReq(rank.crc, rank.offset));
+  }
+
+  function onRankingsError() {
+    rank.pending = null;
+    rank.off = true;
+    $('rankStatus').textContent = 'This server\'s lobby does not keep rankings yet.';
+    $('rankTable').hidden = true;
+  }
+
+  function onRankings(p, pv) {
+    var asked = rank.pending;
+    rank.pending = null;
+    if (!asked || p.length < 8) return;
+    var total = pv.getUint16(0);
+    var offset = pv.getUint16(2);
+    var count = p[4];
+    var body = $('rankRows');
+    body.textContent = '';
+    for (var i = 0; i < count && 8 + (i + 1) * RANK_ENTRY <= p.length; i++) {
+      var o = 8 + i * RANK_ENTRY;
+      var tr = document.createElement('tr');
+      [String(offset + i + 1), cstr(p, o, NAME_LEN), pv.getUint32(o + 20), pv.getUint32(o + 24), pv.getUint32(o + 28),
+        pv.getUint32(o + 16)].forEach(function (v, k) {
+        var td = document.createElement('td');
+        td.textContent = v;
+        if (k !== 1) td.className = 'num';
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    }
+    rank.total = total;
+    $('rankTable').hidden = count === 0;
+    $('rankPrev').disabled = offset === 0;
+    $('rankNext').disabled = offset + count >= total;
+    $('rankStatus').textContent = total === 0 ? 'Nobody is ranked for this yet. Play a lobby match!'
+      : total + (total === 1 ? ' player' : ' players') + ' ranked. Updated ' + new Date().toLocaleTimeString() + '.';
+  }
+
+  // Games seen in the lobby can be picked; their titles come from the matches.
+  function rankGames() {
+    var sel = $('rankGame');
+    var chosen = sel.value;
+    matches.forEach(function (m) { if (m.crc && m.title) rank.titles[hex8(m.crc)] = m.title; });
+    if (crcFilter && !rank.titles[hex8(crcFilter)]) rank.titles[hex8(crcFilter)] = 'This game (' + hex8(crcFilter) + ')';
+    var key = Object.keys(rank.titles).sort().join();
+    if (key === sel.dataset.key) return;
+    sel.dataset.key = key;
+    sel.textContent = '';
+    sel.appendChild(new Option('All games', '0'));
+    Object.keys(rank.titles).sort(function (a, b) { return rank.titles[a].localeCompare(rank.titles[b]); }).forEach(function (c) {
+      sel.appendChild(new Option(rank.titles[c], c));
+    });
+    sel.value = sel.dataset.init ? chosen : (rank.crc ? hex8(rank.crc) : '0');
+    sel.dataset.init = '1';
+  }
+
+  function rankPick(crc, offset) {
+    rank.crc = crc >>> 0;
+    rank.offset = Math.max(0, offset);
+    rank.off = false;
+    rankRefresh();
+  }
+
   // ---- lobby chat --------------------------------------------------------
   // One public channel per relay (LOBBY_CHAT_REQ / LOBBY_CHAT): each request
   // fetches the messages after the last one shown and may post one. The
@@ -391,7 +492,7 @@
     clearTimeout(chat.timer);
     chat.timer = setTimeout(chatPoll, document.hidden ? CHAT_POLL_HIDDEN_MS : CHAT_POLL_MS);
     if (chat.off || !ws || ws.readyState !== WebSocket.OPEN || chatBusy()) return;
-    if (pending && Date.now() - pending.started < 4000) { clearTimeout(chat.timer); chat.timer = setTimeout(chatPoll, 250); return; }
+    if ((pending && Date.now() - pending.started < 4000) || rankBusy()) { clearTimeout(chat.timer); chat.timer = setTimeout(chatPoll, 250); return; }
     var post = chat.queue.length ? chat.queue[0] : null;
     chat.pending = { started: Date.now(), post: post };
     ws.send(chatReq(chat.after, chatName(), post ? post.text : '', post && post.wanted ? CHAT_FLAG_WANTED : 0));
@@ -670,6 +771,9 @@
   });
 
   $('refresh').onclick = function () { pending = null; refresh(); };
+  $('rankGame').onchange = function () { rankPick(parseInt($('rankGame').value, 16) || 0, 0); };
+  $('rankPrev').onclick = function () { rankPick(rank.crc, rank.offset - RANK_PAGE); };
+  $('rankNext').onclick = function () { rankPick(rank.crc, rank.offset + RANK_PAGE); };
   $('showPlaying').onchange = render;
   $('filterText').oninput = render;
   $('filterVersion').onchange = render;

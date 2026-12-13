@@ -31,6 +31,8 @@ table.matches .note{font-size:.85em;opacity:.8;font-style:italic}
 #chatLog .matchAction .btn{padding:1px 8px;font-size:.85em}
 #chatLog .wantedPost{background:rgba(0,160,255,.10);border-radius:4px;padding:2px 4px}
 #chatLog .why{opacity:.75;font-size:.85em}
+#rankTable .num{text-align:right;font-variant-numeric:tabular-nums}
+#rankTable[hidden]{display:none}
 </style></head>
 <body>
 <header class="topbar"><a class="wordmark" href="/">Uze<span>Net</span></a>
@@ -52,6 +54,22 @@ This is emulator netplay (two emulators running the same game in lockstep), not 
 <table class="matches" id="matchTable" hidden>
 <thead><tr><th>Game</th><th>Host</th><th>Version</th><th>Status</th><th>Room code</th><th></th></tr></thead>
 <tbody id="matchRows"></tbody>
+</table>
+</section>
+
+<section class="card pageCard" id="rankCard">
+<h2>Rankings</h2>
+<p class="small">Every lobby match counts as played. Games that tell the emulator who won also count wins, losses and
+draws (the host's emulator reports them). Names are not accounts, so this is for fun.</p>
+<div class="lobbyTools">
+<label>Game <select id="rankGame"><option value="0">All games</option></select></label>
+<button class="btn" id="rankPrev" type="button" disabled>Previous</button>
+<button class="btn" id="rankNext" type="button" disabled>Next</button>
+</div>
+<div id="rankStatus" class="small" role="status">Loading rankings…</div>
+<table class="matches" id="rankTable" hidden>
+<thead><tr><th class="num">#</th><th>Player</th><th class="num">Won</th><th class="num">Lost</th><th class="num">Drawn</th><th class="num">Played</th></tr></thead>
+<tbody id="rankRows"></tbody>
 </table>
 </section>
 
@@ -120,6 +138,6 @@ CUzeboxEX <b id="emuVersion"></b>, so it can play native players on that version
 </div>
 </section>
 </main>
-<script src="lobby.js?v=20261212-2"></script>
+<script src="lobby.js?v=20261213-1"></script>
 <script src="/presence.js?v=20261025-1"></script>
 </body></html>
