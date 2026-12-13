@@ -14,21 +14,13 @@ stores an authenticated encrypted value in the shared SQLite account database.
 The plaintext token is never returned or displayed later. Removing the
 connection deletes the stored token.
 
-An administrator may provide one shared fallback token:
-
-```bash
-sudo uzenet-account lichess-default set
-sudo uzenet-account lichess-default status
-sudo uzenet-account lichess-default remove
-```
-
-`set` uses a hidden prompt. It also accepts `--token-file PATH` for automated
-configuration. Use a dedicated Lichess account. A player's personal token
-always takes priority over the fallback. Shared-account games are forced to
-casual, and the sidecar allows only one shared seek or live game at a time.
-Another player receives `LCH_ERR_SHARED_BUSY` until the shared identity is
-free. `LCH_CAP_SHARED_ACCOUNT` in the hello response lets the client explain
-that it is using the fallback.
+Each player must connect their own Lichess account for public matchmaking.
+The sidecar rejects a shared fallback with `LCH_ERR_NO_TOKEN`, even for casual
+seeks. Legacy fallback storage is still recognized in the hello capability so
+the ROM can explain that a personal connection is required. Lichess generally
+prohibits account sharing; its exceptions require disclosure and arranged
+activities rather than ordinary lobby seeks. See the
+[Lichess Terms of Service](https://lichess.org/terms-of-service).
 
 ## Network path
 
@@ -63,6 +55,12 @@ The client receives `LCH_SV_SEEKING` while waiting and can cancel with
 `LCH_CL_CANCEL_SEEK`. Public Board API seeks must be Rapid or slower; UzeNet
 rejects shorter time controls before contacting Lichess.
 
+Only fresh standard games are supported. Finish any existing game on Lichess
+before starting another on Uzebox. The relay rejects already-played positions,
+custom initial positions, and other variants instead of rendering an incorrect
+board. Automatic reconnection and resuming interrupted games are not supported;
+finish an interrupted game on the Lichess website or app.
+
 ## Game messages
 
 Client messages include hello, new game, move, resign, abort, ping, chat,
@@ -70,8 +68,19 @@ move-history request, chat-history request, and cancel seek. Server messages
 include hello, seeking, game start, opponent move, clock, chat, game end,
 history information, pong, and errors.
 
+`LCH_SV_MOVE_ACCEPTED` (`0x8B`) has the same four-byte layout as a move and is
+sent once when the game stream confirms the local player's move. The mover is
+identified by ply parity, so an update arriving before the HTTP response is
+handled correctly. Repeated snapshots do not repeat a move, and a snapshot
+containing both the local move and an immediate reply forwards both in order.
+The ROM handles Lichess's king-to-rook castling notation using its board state.
+
 Clock seconds are transmitted big-endian. Square numbers are 0 through 63,
 from `a1` through `h8`. Promotions use the constants in the protocol header.
+
+HTTP 429 responses pause new Lichess API requests for at least one minute
+using a monotonic clock. Room traffic and established streams continue during
+that pause. Do not retry API operations repeatedly during a rate limit.
 
 ## Operations
 
@@ -91,9 +100,12 @@ make -C uzenet-lichess test
 ```
 
 The deterministic test uses a fake Room connection and fake Lichess HTTP
-server. It verifies encrypted shared-token loading, casual enforcement,
-single-user locking, tunnel 6 framing, seek/event ordering, game start,
-clock/move feed, and final result without touching Lichess.org.
+server. It verifies personal-account selection, rejection of shared seeks,
+tunnel 6 framing, seek/event ordering, illegal-move rejection, early and late
+move confirmations, duplicate and coalesced updates, clock/move feed, and final
+result without touching Lichess.org. Additional callback checks cover both
+colors, castling-compatible packet layouts, unsupported positions, game IDs,
+timeout/draw results, and rate-limit backoff.
 
 Lichess Board API rules apply. In particular, engine assistance is forbidden
 for ordinary accounts.

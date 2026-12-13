@@ -1,0 +1,974 @@
+#include <uzebox.h>
+#include <avr/pgmspace.h>
+#include <string.h>
+
+#include "graphics.inc"
+#include "patches.inc"
+#include "music.inc"
+#include "ChessBoard.h"
+#include "LichessProtocol.h"
+#include "Network.h"
+#include "Lichess.h"
+
+#define EVENT_HELLO 0x01
+#define EVENT_START 0x02
+#define EVENT_OPP_MOVE 0x04
+#define EVENT_ACCEPTED 0x08
+#define EVENT_END 0x10
+#define EVENT_ERROR 0x20
+#define EVENT_CLOCK 0x40
+#define EVENT_SEEKING 0x80
+
+typedef struct {
+	uint8_t minutes;
+	uint8_t increment;
+} TimeControl;
+
+static const TimeControl time_controls[4] PROGMEM = {
+	{10, 0},
+	{10, 5},
+	{15, 10},
+	{30, 0}
+};
+
+static const char color_names[3][7] PROGMEM = {
+	"Auto",
+	"White",
+	"Black"
+};
+
+static const char time_names[4][6] PROGMEM = {
+	"10+0",
+	"10+5",
+	"15+10",
+	"30+0"
+};
+
+static ChessBoard board;
+static uint8_t cursor_position;
+static uint8_t blinking1;
+static uint8_t blinking2;
+static uint8_t blink_status;
+static uint8_t pieces_count;
+static uint8_t nonpawn_pieces_count;
+static uint16_t move_count;
+static uint8_t settings;
+static uint8_t color_preference;
+static uint8_t time_control;
+
+static uint8_t event_flags;
+static uint8_t server_capabilities;
+static LchGameStart start_event;
+static LchMove opponent_event;
+static LchMove accepted_event;
+static LchGameEnd end_event;
+static LchError error_event;
+static LchClock clock_event;
+
+static uint8_t local_side;
+static uint8_t side_to_move;
+static uint8_t pending_move;
+static uint8_t game_finished;
+static uint8_t game_interrupted;
+static uint8_t resign_requested;
+static uint8_t opponent_flash;
+static uint16_t white_seconds;
+static uint16_t black_seconds;
+static LchMove local_move;
+
+static void process_events(void);
+static void draw_board(void);
+
+static void play_sound(uint8_t sound_event) {
+	if (settings & SETTINGS_SOUND) {
+		TriggerFx(sound_event, 0xFF, true);
+	}
+}
+
+static void play_song(char *song) {
+	if (settings & SETTINGS_MUSIC) {
+		StartSong(song);
+	}
+}
+
+static void wait_release(void) {
+	while (ReadJoypad(0) | ReadJoypad(1)) {
+		Uzenet_WaitVsync(1);
+		process_events();
+	}
+}
+
+static void clear_menu_title(void) {
+	uint8_t x;
+	for (x = 14; x < 40; ++x) {
+		SetTile(x, 9, MENU_FONT_START);
+		SetTile(x, 10, MENU_FONT_START);
+	}
+	Print(20, 9, PSTR("LICHESS"));
+}
+
+static void print_network_status(void) {
+	Print(12, 25, PSTR("Net:             "));
+	switch (uzenet_step) {
+	case UN_STEP_READY:
+		Print(17, 25, PSTR("Ready"));
+		break;
+	case UN_STEP_ERROR:
+		if (uzenet_error == UN_ERROR_NO_LINK) {
+			Print(17, 25, PSTR("Run UNTool"));
+		} else {
+			Print(17, 25, PSTR("Error"));
+		}
+		break;
+	case UN_STEP_WAIT_LINK:
+		Print(17, 25, PSTR("Saved TLS"));
+		break;
+	case UN_STEP_LOGIN:
+		Print(17, 25, PSTR("Login"));
+		break;
+	default:
+		Print(17, 25, PSTR("ESP8266"));
+		break;
+	}
+}
+
+static void show_menu(void) {
+	uint8_t menu_cursor = 0;
+	uint16_t buttons = 0;
+
+	SetTileTable(menu);
+	SetFontTilesIndex(MENU_FONT_START);
+	ClearVram();
+	EnableSoundEngine();
+
+	for (;;) {
+		Uzenet_WaitVsync(1);
+		DrawMap2(0, 0, menu_screen);
+		clear_menu_title();
+		Print(12, 20, PSTR("Color:"));
+		Print(12, 21, PSTR("Time:"));
+		Print(12, 22, PSTR("Rated:"));
+		Print(12, 23, PSTR("Sound:"));
+		Print(12, 24, PSTR("Music:"));
+		Print(12, 26, PSTR("press START to seek"));
+		Print(19, 20, color_names[color_preference]);
+		Print(19, 21, time_names[time_control]);
+		Print(19, 22, yesno[(settings & SETTINGS_RATED) != 0]);
+		Print(19, 23, yesno[(settings & SETTINGS_SOUND) != 0]);
+		Print(19, 24, yesno[(settings & SETTINGS_MUSIC) != 0]);
+		Print(10, (uint8_t)(20 + menu_cursor), PSTR(">"));
+		print_network_status();
+
+		buttons = ReadJoypad(0) | ReadJoypad(1);
+		if (!buttons) {
+			continue;
+		}
+		if (buttons & BTN_START) {
+			wait_release();
+			play_sound(SOUND_SELECT);
+			return;
+		}
+		if (buttons & BTN_UP) {
+			if (menu_cursor != 0) {
+				--menu_cursor;
+				play_sound(SOUND_MOVE_CURSOR);
+			} else {
+				play_sound(SOUND_CANT_MOVE_CURSOR);
+			}
+		} else if (buttons & BTN_DOWN) {
+			if (menu_cursor != 4) {
+				++menu_cursor;
+				play_sound(SOUND_MOVE_CURSOR);
+			} else {
+				play_sound(SOUND_CANT_MOVE_CURSOR);
+			}
+		} else if (buttons & (BTN_LEFT | BTN_RIGHT)) {
+			int8_t direction = (buttons & BTN_RIGHT) ? 1 : -1;
+			if (menu_cursor == 0) {
+				int8_t next = (int8_t)color_preference + direction;
+				if (next >= 0 && next < 3) {
+					color_preference = (uint8_t)next;
+					play_sound(SOUND_MOVE_CURSOR);
+				} else {
+					play_sound(SOUND_CANT_MOVE_CURSOR);
+				}
+			} else if (menu_cursor == 1) {
+				int8_t next = (int8_t)time_control + direction;
+				if (next >= 0 && next < 4) {
+					time_control = (uint8_t)next;
+					play_sound(SOUND_MOVE_CURSOR);
+				} else {
+					play_sound(SOUND_CANT_MOVE_CURSOR);
+				}
+			} else {
+				uint8_t bit;
+				if (menu_cursor == 2) {
+					bit = SETTINGS_RATED;
+				} else if (menu_cursor == 3) {
+					bit = SETTINGS_SOUND;
+				} else {
+					bit = SETTINGS_MUSIC;
+				}
+				if (buttons & BTN_RIGHT) {
+					settings |= bit;
+				} else {
+					settings &= (uint8_t)~bit;
+				}
+				play_sound(SOUND_MOVE_CURSOR);
+			}
+		}
+		wait_release();
+	}
+}
+
+static void show_connection_screen(const char *message) {
+	SetTileTable(menu);
+	SetFontTilesIndex(MENU_FONT_START);
+	ClearVram();
+	DrawMap2(0, 0, menu_screen);
+	clear_menu_title();
+	Print(12, 20, message);
+	print_network_status();
+}
+
+static uint8_t wait_for_network(void) {
+	show_connection_screen(PSTR("Connecting..."));
+	for (;;) {
+		Uzenet_WaitVsync(1);
+		if (Uzenet_IsReady()) {
+			return 1;
+		}
+		if (uzenet_step == UN_STEP_ERROR) {
+			show_connection_screen(PSTR("A retry  SELECT back"));
+			if (ReadJoypad(0) & BTN_A) {
+				wait_release();
+				Uzenet_Retry();
+				show_connection_screen(PSTR("Connecting..."));
+			}
+		}
+		if ((ReadJoypad(0) | ReadJoypad(1)) & BTN_SELECT) {
+			wait_release();
+			return 0;
+		}
+		print_network_status();
+	}
+}
+
+static uint8_t send_packet(const void *packet, uint8_t length) {
+	for (;;) {
+		if (Uzenet_TrySendTunnel(LCH_TUNNEL, packet, length)) {
+			return 1;
+		}
+		if (uzenet_step == UN_STEP_ERROR) {
+			return 0;
+		}
+		Uzenet_WaitVsync(1);
+	}
+}
+
+static void print_seek_error(uint8_t code) {
+	if (code == LCH_ERR_NO_TOKEN) {
+		show_connection_screen(PSTR("Connect your Lichess"));
+		Print(12, 21, PSTR("on UzeNet Account page"));
+	} else if (code == LCH_ERR_SHARED_BUSY) {
+		show_connection_screen(PSTR("Connect your Lichess"));
+		Print(12, 21, PSTR("on UzeNet Account page"));
+	} else if (code == LCH_ERR_ALREADY_GAME) {
+		show_connection_screen(PSTR("Finish active game"));
+		Print(12, 21, PSTR("on Lichess first"));
+	} else {
+		show_connection_screen(PSTR("Lichess server error"));
+	}
+	Print(12, 22, PSTR("press a button"));
+	wait_release();
+	while (!(ReadJoypad(0) | ReadJoypad(1))) {
+		Uzenet_WaitVsync(1);
+	}
+	wait_release();
+}
+
+static uint8_t begin_seek(void) {
+	LchHello hello = {LCH_CL_HELLO, LCH_PROTO_VERSION, {0, 0}};
+	LchNewGame request;
+	TimeControl selected;
+
+	event_flags = 0;
+	server_capabilities = 0;
+	if (!send_packet(&hello, sizeof(hello))) {
+		return 0;
+	}
+	show_connection_screen(PSTR("Lichess handshake"));
+	while (!(event_flags & EVENT_HELLO)) {
+		Uzenet_WaitVsync(1);
+		if (event_flags & EVENT_ERROR) {
+			print_seek_error(error_event.code);
+			return 0;
+		}
+		if (uzenet_step == UN_STEP_ERROR) {
+			return 0;
+		}
+	}
+	event_flags &= (uint8_t)~EVENT_HELLO;
+	if (server_capabilities & LCH_CAP_SHARED_ACCOUNT) {
+		print_seek_error(LCH_ERR_NO_TOKEN);
+		return 0;
+	}
+
+	memcpy_P(&selected, &time_controls[time_control], sizeof(selected));
+	request.type = LCH_CL_NEW_GAME;
+	request.flags = (settings & SETTINGS_RATED) ? LCH_FLAG_RATED : 0;
+	if (color_preference == 1) {
+		request.flags |= LCH_COLOR_WHITE;
+	} else if (color_preference == 2) {
+		request.flags |= LCH_COLOR_BLACK;
+	}
+	request.minutes = selected.minutes;
+	request.increment = selected.increment;
+	if (!send_packet(&request, sizeof(request))) {
+		return 0;
+	}
+
+	show_connection_screen(PSTR("Seeking opponent"));
+	for (;;) {
+		Uzenet_WaitVsync(1);
+		if (event_flags & EVENT_START) {
+			event_flags &= (uint8_t)~(EVENT_START | EVENT_SEEKING);
+			return 1;
+		}
+		if (event_flags & EVENT_ERROR) {
+			uint8_t code = error_event.code;
+			event_flags &= (uint8_t)~EVENT_ERROR;
+			print_seek_error(code);
+			return 0;
+		}
+		if ((ReadJoypad(0) | ReadJoypad(1)) & BTN_SELECT) {
+			LchOneByte cancel = {LCH_CL_CANCEL_SEEK};
+			wait_release();
+			(void)send_packet(&cancel, sizeof(cancel));
+			return 0;
+		}
+		if (uzenet_step == UN_STEP_ERROR) {
+			return 0;
+		}
+	}
+}
+
+static uint8_t display_position(uint8_t square) {
+	uint8_t file = square & 7;
+	uint8_t display_rank = (uint8_t)(7 - (square >> 3));
+	return (uint8_t)((display_rank << 4) | file);
+}
+
+static uint8_t square_from_display(uint8_t position) {
+	uint8_t file = position & 7;
+	uint8_t display_rank = (position >> 4) & 7;
+	return (uint8_t)(file + (7 - display_rank) * 8);
+}
+
+static void draw_piece(
+	uint8_t x,
+	uint8_t y,
+	uint8_t piece_type,
+	uint8_t piece_color
+) {
+	const char *piece_map;
+	uint8_t square_color = ((x - y) % 2)
+		? SQUARE_COLOR_BLACK
+		: SQUARE_COLOR_WHITE;
+
+	piece_map = pieces_map[piece_color][square_color][piece_type];
+	if (((blinking1 == (uint8_t)(y * 16 + x))
+		|| (blinking2 == (uint8_t)(y * 16 + x)))
+		&& (blink_status & 8)) {
+		piece_map = blink_piece_map;
+	}
+	DrawMap2(
+		(uint8_t)(x * BOARD_SQUARE_SIZE_X + BOARD_OFFSET_X),
+		(uint8_t)(y * BOARD_SQUARE_SIZE_Y + BOARD_OFFSET_Y),
+		piece_map
+	);
+}
+
+static void print_game_text(uint8_t x, uint8_t y, const char *text) {
+	uint8_t character;
+	while (x < 40 && (character = pgm_read_byte(text++)) != 0) {
+		uint8_t tile = 0;
+		if (character >= 'A' && character <= 'Z') {
+			tile = GAME_TEXT_A + character - 'A';
+		} else if (character >= '0' && character <= '9') {
+			tile = GAME_FONT_0 + character - '0';
+		} else if (character == '<') {
+			tile = GAME_TEXT_LEFT;
+		}
+		SetTile(x++, y, tile);
+	}
+}
+
+static void draw_clock_value(uint8_t y, uint16_t seconds) {
+	uint16_t minutes;
+	if (seconds > 5999) {
+		seconds = 5999;
+	}
+	minutes = seconds / 60;
+	seconds %= 60;
+	SetTile(30, y, (uint8_t)(GAME_FONT_0 + (minutes / 10) % 10));
+	SetTile(31, y, (uint8_t)(GAME_FONT_0 + minutes % 10));
+	SetTile(32, y, (uint8_t)(GAME_FONT_0 + (seconds / 10)));
+	SetTile(33, y, (uint8_t)(GAME_FONT_0 + seconds % 10));
+}
+
+static void draw_clocks(void) {
+	print_game_text(28, 0, PSTR("W"));
+	print_game_text(28, 1, PSTR("B"));
+	draw_clock_value(0, white_seconds);
+	draw_clock_value(1, black_seconds);
+	print_game_text(35, 0, side_to_move == LCH_SIDE_WHITE ? PSTR("<") : PSTR(" "));
+	print_game_text(35, 1, side_to_move == LCH_SIDE_BLACK ? PSTR("<") : PSTR(" "));
+}
+
+static void draw_board(void) {
+	uint8_t x;
+	uint8_t y;
+	uint8_t count = 0;
+	uint8_t nonpawns = 0;
+
+	++blink_status;
+	Uzenet_WaitVsync(1);
+	process_events();
+
+	for (y = 0; y < 8; ++y) {
+		for (x = 0; x < 8; ++x) {
+			uint8_t square = (uint8_t)(x + (7 - y) * 8);
+			uint8_t piece = ChessBoard_Piece(&board, square);
+			uint8_t type = piece & CH_TYPE_MASK;
+			uint8_t color = (piece & CH_COLOR_MASK)
+				? PIECE_COLOR_BLACK
+				: PIECE_COLOR_WHITE;
+			if (type != CH_PIECE_NONE) {
+				++count;
+				if (type != CH_PIECE_PAWN) {
+					++nonpawns;
+				}
+			}
+			draw_piece(x, y, type, color);
+		}
+	}
+	if (count < pieces_count) {
+		play_sound(SOUND_CAPTURE);
+	}
+	if (nonpawns > nonpawn_pieces_count) {
+		play_sound(SOUND_PROMOTION);
+	}
+	pieces_count = count;
+	nonpawn_pieces_count = nonpawns;
+	draw_clocks();
+
+	if (opponent_flash != 0) {
+		--opponent_flash;
+		if (opponent_flash == 0) {
+			blinking1 = blinking2 = 0xFF;
+		}
+	}
+}
+
+static void clear_status(void) {
+	print_game_text(28, 27, PSTR("            "));
+}
+
+static void show_status(const char *message) {
+	clear_status();
+	print_game_text(28, 27, message);
+}
+
+static void log_move(const LchMove *move, uint8_t moving_side) {
+	uint8_t y;
+	uint16_t number;
+
+	++move_count;
+	y = (uint8_t)(move_count + 1);
+	if (y > 25) {
+		y = 25;
+		Uzenet_WaitVsync(1);
+		for (uint8_t x = 28; x < 40; ++x) {
+			for (uint8_t row = 2; row < 25; ++row) {
+				vram[x + row * 40] = vram[x + (row + 1) * 40];
+			}
+		}
+	}
+	if (moving_side == LCH_SIDE_WHITE) {
+		number = (uint16_t)((move_count + 1) / 2);
+		SetTile(28, y, (uint8_t)(GAME_FONT_0 + (number / 100) % 10));
+		SetTile(29, y, (uint8_t)(GAME_FONT_0 + (number / 10) % 10));
+		SetTile(30, y, (uint8_t)(GAME_FONT_0 + number % 10));
+	}
+	SetTile(32, y, (uint8_t)(GAME_FONT_A + (move->from_sq & 7)));
+	SetTile(33, y, (uint8_t)(GAME_FONT_0 + (move->from_sq >> 3) + 1));
+	SetTile(34, y, (uint8_t)(GAME_FONT_A + (move->to_sq & 7)));
+	SetTile(35, y, (uint8_t)(GAME_FONT_0 + (move->to_sq >> 3) + 1));
+	if (move->promo == LCH_PROMO_Q) {
+		SetTile(36, y, GAME_FONT_QUEEN);
+	} else if (move->promo == LCH_PROMO_R) {
+		SetTile(36, y, GAME_FONT_ROOK);
+	} else if (move->promo == LCH_PROMO_B) {
+		SetTile(36, y, GAME_FONT_BISHOP);
+	} else if (move->promo == LCH_PROMO_N) {
+		SetTile(36, y, GAME_FONT_KNIGHT);
+	}
+}
+
+static uint8_t select_square(uint8_t *position, uint8_t *selected) {
+	for (;;) {
+		uint16_t buttons;
+		draw_board();
+		if (game_finished || uzenet_step == UN_STEP_ERROR) {
+			return 0;
+		}
+		buttons = ReadJoypad(0);
+		if (buttons & BTN_SELECT) {
+			resign_requested = 1;
+			wait_release();
+			return 0;
+		}
+		if (buttons & BTN_LEFT) {
+			if ((*position & 7) != 0) {
+				--*position;
+				play_sound(SOUND_MOVE_CURSOR);
+			} else {
+				play_sound(SOUND_CANT_MOVE_CURSOR);
+			}
+		} else if (buttons & BTN_RIGHT) {
+			if ((*position & 7) != 7) {
+				++*position;
+				play_sound(SOUND_MOVE_CURSOR);
+			} else {
+				play_sound(SOUND_CANT_MOVE_CURSOR);
+			}
+		} else if (buttons & BTN_UP) {
+			if ((*position & 0x70) != 0) {
+				*position -= 16;
+				play_sound(SOUND_MOVE_CURSOR);
+			} else {
+				play_sound(SOUND_CANT_MOVE_CURSOR);
+			}
+		} else if (buttons & BTN_DOWN) {
+			if ((*position & 0x70) != 0x70) {
+				*position += 16;
+				play_sound(SOUND_MOVE_CURSOR);
+			} else {
+				play_sound(SOUND_CANT_MOVE_CURSOR);
+			}
+		} else if (buttons & (BTN_A | BTN_B | BTN_X | BTN_Y | BTN_SL | BTN_SR)) {
+			*selected = square_from_display(*position);
+			play_sound(SOUND_SELECT);
+			wait_release();
+			return 1;
+		}
+		blinking1 = *position;
+		if (buttons) {
+			wait_release();
+		}
+	}
+}
+
+static uint8_t choose_promotion(uint8_t destination) {
+	uint8_t selected_piece = 0;
+	uint8_t piece_color = local_side == LCH_SIDE_WHITE
+		? PIECE_COLOR_WHITE
+		: PIECE_COLOR_BLACK;
+
+	for (;;) {
+		uint16_t buttons;
+		DrawMap2(BOARD_PROMOTION_X, BOARD_PROMOTION_Y, game_promotion);
+		DrawMap2(
+			BOARD_PROMOTION_X + 1,
+			BOARD_PROMOTION_Y + 1,
+			pieces_map[piece_color][0][PIECE_TYPE_QUEEN]
+		);
+		DrawMap2(
+			BOARD_PROMOTION_X + 1 + BOARD_SQUARE_SIZE_X,
+			BOARD_PROMOTION_Y + 1,
+			pieces_map[piece_color][0][PIECE_TYPE_KNIGHT]
+		);
+		DrawMap2(
+			BOARD_PROMOTION_X + 1 + BOARD_SQUARE_SIZE_X * 2,
+			BOARD_PROMOTION_Y + 1,
+			pieces_map[piece_color][0][PIECE_TYPE_ROOK]
+		);
+		DrawMap2(
+			BOARD_PROMOTION_X + 1 + BOARD_SQUARE_SIZE_X * 3,
+			BOARD_PROMOTION_Y + 1,
+			pieces_map[piece_color][0][PIECE_TYPE_BISHOP]
+		);
+		if (blink_status & 8) {
+			DrawMap2(
+				BOARD_PROMOTION_X + 1
+					+ BOARD_SQUARE_SIZE_X * selected_piece,
+				BOARD_PROMOTION_Y + 1,
+				blink_piece_map
+			);
+		}
+		Uzenet_WaitVsync(1);
+		process_events();
+		if (game_finished) {
+			return LCH_PROMO_NONE;
+		}
+		++blink_status;
+		buttons = ReadJoypad(0);
+		if (buttons & BTN_LEFT) {
+			if (selected_piece != 0) {
+				--selected_piece;
+				play_sound(SOUND_MOVE_CURSOR);
+			}
+			wait_release();
+		} else if (buttons & BTN_RIGHT) {
+			if (selected_piece != 3) {
+				++selected_piece;
+				play_sound(SOUND_MOVE_CURSOR);
+			}
+			wait_release();
+		} else if (buttons & (BTN_A | BTN_B | BTN_X | BTN_Y | BTN_SL | BTN_SR)) {
+			(void)destination;
+			play_sound(SOUND_SELECT);
+			wait_release();
+			if (selected_piece == 1) {
+				return LCH_PROMO_N;
+			}
+			if (selected_piece == 2) {
+				return LCH_PROMO_R;
+			}
+			if (selected_piece == 3) {
+				return LCH_PROMO_B;
+			}
+			return LCH_PROMO_Q;
+		}
+	}
+}
+
+static uint8_t read_local_move(LchMove *move) {
+	uint8_t source;
+	uint8_t target;
+	uint8_t own_color = local_side == LCH_SIDE_BLACK
+		? CH_COLOR_BLACK
+		: CH_COLOR_WHITE;
+
+restart_selection:
+	blinking1 = blinking2 = 0xFF;
+	for (;;) {
+		uint8_t piece;
+		if (!select_square(&cursor_position, &source)) {
+			return 0;
+		}
+		piece = ChessBoard_Piece(&board, source);
+		if ((piece & CH_TYPE_MASK) != CH_PIECE_NONE
+			&& (piece & CH_COLOR_MASK) == own_color) {
+			break;
+		}
+		play_sound(SOUND_CANT_MOVE_CURSOR);
+	}
+
+	blinking2 = display_position(source);
+	for (;;) {
+		uint8_t piece;
+		if (!select_square(&cursor_position, &target)) {
+			return 0;
+		}
+		if (target == source) {
+			blinking2 = 0xFF;
+			goto restart_selection;
+		}
+		piece = ChessBoard_Piece(&board, target);
+		if ((piece & CH_TYPE_MASK) == CH_PIECE_NONE
+			|| (piece & CH_COLOR_MASK) != own_color) {
+			break;
+		}
+		play_sound(SOUND_CANT_MOVE_CURSOR);
+	}
+
+	move->type = LCH_CL_MOVE;
+	move->from_sq = source;
+	move->to_sq = target;
+	move->promo = LCH_PROMO_NONE;
+	if ((ChessBoard_Piece(&board, source) & CH_TYPE_MASK) == CH_PIECE_PAWN
+		&& ((target >> 3) == 0 || (target >> 3) == 7)) {
+		move->promo = choose_promotion(target);
+	}
+	blinking1 = blinking2 = 0xFF;
+	return !game_finished;
+}
+
+static void init_game(void) {
+	TimeControl selected;
+	SetTileTable(game);
+	ClearVram();
+	DrawMap2(0, 0, game_board);
+
+	ChessBoard_Init(&board);
+	local_side = start_event.my_side <= LCH_SIDE_BLACK
+		? start_event.my_side
+		: LCH_SIDE_WHITE;
+	side_to_move = LCH_SIDE_WHITE;
+	cursor_position = local_side == LCH_SIDE_WHITE ? 0x64 : 0x14;
+	blinking1 = blinking2 = 0xFF;
+	blink_status = 0;
+	pieces_count = 32;
+	nonpawn_pieces_count = 16;
+	move_count = 0;
+	pending_move = 0;
+	game_finished = 0;
+	game_interrupted = 0;
+	resign_requested = 0;
+	opponent_flash = 0;
+
+	memcpy_P(&selected, &time_controls[time_control], sizeof(selected));
+	white_seconds = black_seconds = (uint16_t)selected.minutes * 60;
+	if (start_event.flags & LCH_FLAG_RATED) {
+		show_status(PSTR("RATED"));
+	} else {
+		show_status(PSTR("CASUAL"));
+	}
+	draw_board();
+}
+
+static void process_events(void) {
+	if (event_flags & EVENT_CLOCK) {
+		white_seconds = ((uint16_t)clock_event.white_hi << 8)
+			| clock_event.white_lo;
+		black_seconds = ((uint16_t)clock_event.black_hi << 8)
+			| clock_event.black_lo;
+		side_to_move = clock_event.flags & 1
+			? LCH_SIDE_BLACK
+			: LCH_SIDE_WHITE;
+		event_flags &= (uint8_t)~EVENT_CLOCK;
+	}
+	if (event_flags & EVENT_ACCEPTED) {
+		if (pending_move
+			&& accepted_event.from_sq == local_move.from_sq
+			&& ChessBoard_NormalizeDestination(
+				&board, accepted_event.from_sq, accepted_event.to_sq
+			) == local_move.to_sq
+			&& accepted_event.promo == local_move.promo) {
+			ChessBoard_ApplyMove(
+				&board,
+				local_move.from_sq,
+				local_move.to_sq,
+				local_move.promo
+			);
+			log_move(&local_move, local_side);
+			pending_move = 0;
+			side_to_move = local_side ^ 1;
+			show_status(PSTR("THEIR TURN"));
+		}
+		event_flags &= (uint8_t)~EVENT_ACCEPTED;
+	}
+	if (event_flags & EVENT_OPP_MOVE) {
+		blinking1 = display_position(opponent_event.from_sq);
+		blinking2 = display_position(opponent_event.to_sq);
+		opponent_flash = 45;
+		ChessBoard_ApplyMove(
+			&board,
+			opponent_event.from_sq,
+			opponent_event.to_sq,
+			opponent_event.promo
+		);
+		log_move(&opponent_event, local_side ^ 1);
+		side_to_move = local_side;
+		play_sound(SOUND_REMOTE_MOVE);
+		show_status(PSTR("YOUR TURN"));
+		event_flags &= (uint8_t)~EVENT_OPP_MOVE;
+	}
+	if (event_flags & EVENT_ERROR) {
+		if (error_event.code == LCH_ERR_REMOTE_CLOSED
+			|| error_event.code == LCH_ERR_NO_GAME
+			|| error_event.code == LCH_ERR_ALREADY_GAME) {
+			pending_move = 0;
+			game_interrupted = 1;
+			game_finished = 1;
+			show_status(PSTR("INTERRUPTED"));
+		} else if (pending_move) {
+			pending_move = 0;
+			side_to_move = local_side;
+			play_sound(SOUND_MOVE_ERROR);
+			show_status(PSTR("BAD MOVE"));
+		} else {
+			show_status(PSTR("SERVER ERROR"));
+		}
+		event_flags &= (uint8_t)~EVENT_ERROR;
+	}
+	if (event_flags & EVENT_END) {
+		game_finished = 1;
+		event_flags &= (uint8_t)~EVENT_END;
+	}
+	if (uzenet_step == UN_STEP_ERROR) {
+		game_finished = 1;
+	}
+}
+
+static void send_resign(void) {
+	LchOneByte resign = {LCH_CL_RESIGN};
+	if (send_packet(&resign, sizeof(resign))) {
+		show_status(PSTR("RESIGNING"));
+	}
+}
+
+static void show_game_result(void) {
+	blinking1 = blinking2 = 0xFF;
+	draw_board();
+	if (uzenet_step == UN_STEP_ERROR) {
+		show_status(PSTR("NETWORK LOST"));
+	} else if (game_interrupted) {
+		print_game_text(28, 26, PSTR("GAME"));
+		show_status(PSTR("INTERRUPTED"));
+	} else if (end_event.result == LCH_RESULT_WIN) {
+		show_status(PSTR("YOU WIN"));
+		play_sound(SOUND_MATE);
+	} else if (end_event.result == LCH_RESULT_LOSS) {
+		show_status(PSTR("YOU LOSE"));
+		play_sound(SOUND_MATE);
+	} else if (end_event.result == LCH_RESULT_DRAW) {
+		show_status(PSTR("DRAW"));
+		play_sound(SOUND_DRAW);
+	} else {
+		show_status(PSTR("GAME ENDED"));
+	}
+	wait_release();
+	while (!(ReadJoypad(0) | ReadJoypad(1))) {
+		draw_board();
+	}
+	wait_release();
+}
+
+static void play_game(void) {
+	while (!game_finished) {
+		process_events();
+		if (game_finished) {
+			break;
+		}
+		if (resign_requested) {
+			resign_requested = 0;
+			send_resign();
+		}
+		if (side_to_move == local_side && !pending_move) {
+			show_status(PSTR("YOUR TURN"));
+			if (read_local_move(&local_move)) {
+				if (send_packet(&local_move, sizeof(local_move))) {
+					pending_move = 1;
+					show_status(PSTR("VALIDATING"));
+				}
+			}
+		} else {
+			uint16_t buttons;
+			draw_board();
+			buttons = ReadJoypad(0) | ReadJoypad(1);
+			if (buttons & BTN_SELECT) {
+				wait_release();
+				send_resign();
+			}
+		}
+	}
+	show_game_result();
+}
+
+void Uzenet_OnTunnelFrame(
+	uint8_t tunnel,
+	const uint8_t *payload,
+	uint8_t length
+) {
+	if (tunnel != LCH_TUNNEL || length == 0) {
+		return;
+	}
+	switch (payload[0]) {
+	case LCH_SV_HELLO:
+		if (length >= sizeof(LchServerHello)) {
+			const LchServerHello *hello = (const LchServerHello *)payload;
+			server_capabilities = hello->capabilities;
+			event_flags |= EVENT_HELLO;
+		}
+		break;
+	case LCH_SV_GAME_START:
+		if (length >= sizeof(LchGameStart)) {
+			memcpy(&start_event, payload, sizeof(start_event));
+			event_flags |= EVENT_START;
+		}
+		break;
+	case LCH_SV_OPP_MOVE:
+		if (length >= sizeof(LchMove)) {
+			memcpy(&opponent_event, payload, sizeof(opponent_event));
+			event_flags |= EVENT_OPP_MOVE;
+		}
+		break;
+	case LCH_SV_MOVE_ACCEPTED:
+		if (length >= sizeof(LchMove)) {
+			memcpy(&accepted_event, payload, sizeof(accepted_event));
+			event_flags |= EVENT_ACCEPTED;
+		}
+		break;
+	case LCH_SV_GAME_END:
+		if (length >= sizeof(LchGameEnd)) {
+			memcpy(&end_event, payload, sizeof(end_event));
+			event_flags |= EVENT_END;
+		}
+		break;
+	case LCH_SV_ERROR:
+		if (length >= sizeof(LchError)) {
+			memcpy(&error_event, payload, sizeof(error_event));
+			event_flags |= EVENT_ERROR;
+		}
+		break;
+	case LCH_SV_CLOCK:
+		if (length >= sizeof(LchClock)) {
+			memcpy(&clock_event, payload, sizeof(clock_event));
+			event_flags |= EVENT_CLOCK;
+		}
+		break;
+	case LCH_SV_SEEKING:
+		event_flags |= EVENT_SEEKING;
+		break;
+	default:
+		break;
+	}
+}
+
+int main(void) {
+	struct EepromBlockStruct eeprom_data;
+
+	InitMusicPlayer(patches);
+	settings = SETTINGS_SOUND | SETTINGS_MUSIC;
+	color_preference = 0;
+	time_control = 1;
+	if (EepromReadBlock(EEPR_BLOCK_ID, &eeprom_data) == 0
+		&& eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_SIGNATURE) {
+		if (eeprom_data.data[EEPR_COLOR_POS] < 3) {
+			color_preference = eeprom_data.data[EEPR_COLOR_POS];
+		}
+		if (eeprom_data.data[EEPR_TIME_POS] < 4) {
+			time_control = eeprom_data.data[EEPR_TIME_POS];
+		}
+		settings = eeprom_data.data[EEPR_SETTINGS_POS]
+			& (SETTINGS_SOUND | SETTINGS_MUSIC | SETTINGS_RATED);
+	}
+
+	Uzenet_Init();
+	for (;;) {
+		show_menu();
+		eeprom_data.id = EEPR_BLOCK_ID;
+		eeprom_data.data[EEPR_COLOR_POS] = color_preference;
+		eeprom_data.data[EEPR_SETTINGS_POS] = settings;
+		eeprom_data.data[EEPR_TIME_POS] = time_control;
+		eeprom_data.data[EEPR_SIGNATURE_POS] = EEPR_SIGNATURE;
+		EepromWriteBlock(&eeprom_data);
+
+		if (!wait_for_network()) {
+			continue;
+		}
+		if (!begin_seek()) {
+			continue;
+		}
+		play_song((char *)music);
+		if ((settings & (SETTINGS_SOUND | SETTINGS_MUSIC)) == 0) {
+			DisableSoundEngine();
+		}
+		init_game();
+		play_game();
+		StopSong();
+	}
+}

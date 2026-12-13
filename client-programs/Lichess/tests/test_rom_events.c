@@ -1,0 +1,151 @@
+#include <assert.h>
+#include <stdio.h>
+
+#define main lichess_rom_main
+#include "../Lichess.c"
+#undef main
+
+uint8_t vram[40 * 28];
+volatile uint8_t uzenet_step = UN_STEP_READY;
+volatile uint8_t uzenet_error;
+
+static uint8_t simulate_handshake;
+static uint8_t shared_handshake;
+static uint8_t new_game_requests;
+static uint8_t joy_reads;
+static uint8_t personal_account_prompt;
+
+void SetTileTable(const void *table) { (void)table; }
+void SetFontTilesIndex(uint8_t index) { (void)index; }
+void ClearVram(void) {}
+void DrawMap2(uint8_t x, uint8_t y, const void *map) {
+	(void)x; (void)y; (void)map;
+}
+void Print(uint8_t x, uint8_t y, const char *text) {
+	(void)x; (void)y;
+	if (strcmp(text, "Connect your Lichess") == 0) personal_account_prompt = 1;
+}
+void SetTile(uint8_t x, uint8_t y, uint8_t tile) {
+	assert(x < 40 && y < 28);
+	vram[x + y * 40] = tile;
+}
+uint16_t ReadJoypad(uint8_t joypad) {
+	(void)joypad;
+	return joy_reads++ == 2 ? BTN_A : 0;
+}
+void TriggerFx(uint8_t patch, uint8_t volume, bool retrigger) {
+	(void)patch; (void)volume; (void)retrigger;
+}
+void Uzenet_WaitVsync(uint8_t frames) { (void)frames; }
+uint8_t Uzenet_TrySendTunnel(uint8_t tunnel, const void *payload, uint8_t length) {
+	const uint8_t *packet = payload;
+	assert(tunnel == LCH_TUNNEL);
+	assert(length != 0);
+	if (simulate_handshake && packet[0] == LCH_CL_HELLO) {
+		LchServerHello hello = {
+			LCH_SV_HELLO, LCH_PROTO_VERSION,
+			shared_handshake ? LCH_CAP_SHARED_ACCOUNT : 0, 0
+		};
+		Uzenet_OnTunnelFrame(tunnel, (const uint8_t *)&hello, sizeof(hello));
+	} else if (packet[0] == LCH_CL_NEW_GAME) {
+		const LchNewGame *request = payload;
+		LchGameStart start = {LCH_SV_GAME_START, 0, 10, 0, 0, 8, "test1234"};
+		++new_game_requests;
+		assert(request->minutes == 10 && request->increment == 0);
+		Uzenet_OnTunnelFrame(tunnel, (const uint8_t *)&start, sizeof(start));
+	}
+	return 1;
+}
+
+static void reset_game(void) {
+	ChessBoard_Init(&board);
+	event_flags = 0;
+	settings = 0;
+	local_side = LCH_SIDE_WHITE;
+	side_to_move = LCH_SIDE_WHITE;
+	pending_move = 1;
+	game_finished = 0;
+	game_interrupted = 0;
+	move_count = 0;
+	local_move = (LchMove){LCH_CL_MOVE, 12, 28, 0};
+}
+
+static void receive_move(uint8_t type, uint8_t from, uint8_t to) {
+	LchMove move = {type, from, to, 0};
+	Uzenet_OnTunnelFrame(LCH_TUNNEL, (const uint8_t *)&move, sizeof(move));
+}
+
+int main(void) {
+	LchClock clock = {LCH_SV_CLOCK, 0, 2, 87, 2, 86};
+	LchError error = {LCH_SV_ERROR, LCH_ERR_BAD_MOVE, 0, 0};
+	LchGameEnd end = {LCH_SV_GAME_END, LCH_RESULT_WIN, 1, 0};
+	show_status(PSTR("YOUR TURN"));
+	assert(vram[28 + 27 * 40] == GAME_TEXT_A + 'Y' - 'A');
+	assert(vram[32 + 27 * 40] == 0);
+	assert(vram[39 + 27 * 40] == 0);
+
+	reset_game();
+	receive_move(LCH_SV_MOVE_ACCEPTED, 12, 28);
+	receive_move(LCH_SV_OPP_MOVE, 52, 36);
+	Uzenet_OnTunnelFrame(LCH_TUNNEL, (const uint8_t *)&clock, sizeof(clock));
+	process_events();
+	assert(!pending_move && side_to_move == LCH_SIDE_WHITE);
+	assert(ChessBoard_Piece(&board, 28) == CH_PIECE_PAWN);
+	assert(ChessBoard_Piece(&board, 36) == (CH_PIECE_PAWN | CH_COLOR_BLACK));
+	assert(move_count == 2 && white_seconds == 599 && black_seconds == 598);
+
+	/* A repeated confirmation must not apply the same move twice. */
+	receive_move(LCH_SV_MOVE_ACCEPTED, 12, 28);
+	process_events();
+	assert(move_count == 2);
+
+	reset_game();
+	receive_move(LCH_SV_MOVE_ACCEPTED, 11, 27);
+	process_events();
+	assert(pending_move && move_count == 0);
+	Uzenet_OnTunnelFrame(LCH_TUNNEL, (const uint8_t *)&error, sizeof(error));
+	process_events();
+	assert(!pending_move && move_count == 0);
+	assert(ChessBoard_Piece(&board, 12) == CH_PIECE_PAWN);
+	for (uint8_t code = LCH_ERR_ALREADY_GAME; code <= LCH_ERR_REMOTE_CLOSED; ++code) {
+		if (code == LCH_ERR_BAD_MOVE) continue;
+		reset_game();
+		error.code = code;
+		Uzenet_OnTunnelFrame(LCH_TUNNEL, (const uint8_t *)&error, sizeof(error));
+		process_events();
+		assert(game_finished && game_interrupted && !pending_move);
+		assert(move_count == 0);
+	}
+
+	/* Locally selected e1g1 is confirmed by Lichess as e1h1. */
+	reset_game();
+	board.squares[5] = board.squares[6] = CH_PIECE_NONE;
+	local_move = (LchMove){LCH_CL_MOVE, 4, 6, 0};
+	receive_move(LCH_SV_MOVE_ACCEPTED, 4, 7);
+	process_events();
+	assert(!pending_move && move_count == 1);
+	assert(ChessBoard_Piece(&board, 6) == CH_PIECE_KING);
+	assert(ChessBoard_Piece(&board, 5) == CH_PIECE_ROOK);
+
+	board.squares[61] = board.squares[62] = CH_PIECE_NONE;
+	receive_move(LCH_SV_OPP_MOVE, 60, 63);
+	process_events();
+	assert(ChessBoard_Piece(&board, 62) == (CH_PIECE_KING | CH_COLOR_BLACK));
+	assert(ChessBoard_Piece(&board, 61) == (CH_PIECE_ROOK | CH_COLOR_BLACK));
+	Uzenet_OnTunnelFrame(LCH_TUNNEL, (const uint8_t *)&end, sizeof(end));
+	process_events();
+	assert(game_finished);
+
+	/* A fallback HELLO must never result in a public seek. */
+	simulate_handshake = 1;
+	shared_handshake = 1;
+	joy_reads = 0;
+	assert(begin_seek() == 0);
+	assert(personal_account_prompt && new_game_requests == 0);
+	shared_handshake = 0;
+	assert(begin_seek() == 1);
+	assert(new_game_requests == 1);
+
+	puts("PASS: ROM move confirmation, reply ordering, castling, rejection, personal account seek");
+	return 0;
+}

@@ -41,6 +41,7 @@ enum{
 	LCH_SV_CLOCK        = 0x88,
 	LCH_SV_CHAT         = 0x89,
 	LCH_SV_SEEKING      = 0x8A,
+	LCH_SV_MOVE_ACCEPTED= 0x8B,
 };
 
 /* Flags for NEW_GAME */
@@ -206,6 +207,9 @@ typedef struct{
 	u8	to_sq;
 	u8	promo;
 } LCH_MsgSvOppMove;
+
+/* A move confirmed by the authoritative game stream, in the same layout. */
+typedef LCH_MsgSvOppMove LCH_MsgSvMoveAccepted;
 
 typedef struct{
 	u8	type;		/* LCH_SV_GAME_END */
