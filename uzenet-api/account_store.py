@@ -1950,10 +1950,12 @@ class AccountStore:
         return result
 
     def list_official_roms(self, include_unpublished: bool = False) -> list[dict]:
+        # stored_name lets the API read each file's header (rom_crc);
+        # _public_rom() leaves it out of what clients see.
         with self.connect() as db:
             where = "" if include_unpublished else "WHERE published=1 "
             rows = db.execute(
-                "SELECT id,room_rom_id,build,title,version,description,release_notes,file_name,"
+                "SELECT id,room_rom_id,build,title,version,description,release_notes,file_name,stored_name,"
                 "file_size,sha256,published,created_at,updated_at FROM official_roms " + where +
                 "ORDER BY title COLLATE NOCASE,room_rom_id,id"
             ).fetchall()
