@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import tempfile
 import zipfile
+import zlib
 from urllib.parse import urlparse
 import sys
 
@@ -63,6 +64,7 @@ def make_uze(payload: bytes, room_rom_id: str | None = None, build: int | None =
     header = bytearray(512)
     header[:6] = b"UZEBOX"
     header[8:12] = len(payload).to_bytes(4, "little")
+    header[334:338] = zlib.crc32(payload).to_bytes(4, "little")
     if dependency:
         header[0x195:0x199] = len(dependency).to_bytes(4, "little")
         prefix = bytes(header) + payload
@@ -250,6 +252,9 @@ def main() -> None:
         status, _, listing = json_request(app, "GET", "/api/roms", cookie=user_cookie)
         assert status == 200 and listing["format"] == "UZENET-OFFICIAL-ROM-SET"
         assert [item["room_rom_id"] for item in listing["roms"]] == ["UZRADIO1"]
+        # The header's program CRC, as emulators name a game in the lobby.
+        assert listing["roms"][0]["rom_crc"] == "%08X" % int.from_bytes(first_blob[334:338], "little")
+        assert listing["roms"][0]["rom_crc"] != ""
 
         status, _, lookup = json_request(
             app, "GET", "/api/roms/by-id/555A524144494F31", cookie=user_cookie
