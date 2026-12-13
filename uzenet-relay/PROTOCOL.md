@@ -224,6 +224,25 @@ sent:
 A relay without the lobby answers `ERROR` (`UNSUPPORTED`). Lobby matches also
 appear in the older `LIST_REQ` public-room list.
 
+**New release entry.** The relay remembers the newest CUEX release it has seen
+in a version sent with `CREATE_REQ`, `JOIN_REQ` or `LOBBY_LIST_REQ`. It takes
+only names that are just a release (`v2026.12.13` or `v2026.12.13.1`) plus a
+compatibility key, and it ignores any release dated after tomorrow. A client
+that gives an older release and can't play the newest one sees no matches from
+it, because other versions aren't listed. That client gets one extra entry,
+last on the first page (`offset` 0, if `limit` leaves room) and not counted in
+`total_be`:
+
+- `room_code` `UPDATE1` (generated codes never contain a `1`)
+- `game_title` `CUEX <release> IS OUT`, `host_name` `LOBBY`
+- `app_id` 0 and the newest `emu_version`
+- `note` `UPDATE TO SEE MOST MATCHES`
+
+`JOIN_REQ` for `UPDATE1` answers
+`ERROR` (`VERSION_MISMATCH`) "NEW CUEX: GITHUB.COM/WEBER21W/CUZEBOX-EX", which
+the emulator shows. The relay learns from clients only, so after a restart
+it shows no entry until a client on the newest release lists, hosts or joins.
+
 ### `LOBBY_CHAT_REQ (0x17)` -> `LOBBY_CHAT (0x39)`
 
 The lobby chat: one public channel per relay, kept in memory (the last 64

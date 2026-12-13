@@ -154,6 +154,9 @@ typedef struct {
 	/* --admin-token-file; empty = no moderation commands. */
 	char admin_token_path[256];
 	char admin_token[64];
+	/* The newest emulator release seen ("v2026.12.13+1CC8F953"), learnt from
+	 * clients; older ones are told about it in their lobby list. */
+	char newest_emu_version[UZRL_EMU_VERSION_LEN];
 	uint64_t started_ms;
 	uint64_t last_status_ms;
 	uzrl_client_t clients[UZRL_MAX_CLIENTS];
@@ -266,6 +269,83 @@ static int emu_versions_compatible(const char *a, const char *b)
 	const char *kb = emu_version_key(b);
 	if (ka && kb) return strncasecmp(ka, kb, 8) == 0;
 	return strcmp(a, b) == 0;
+}
+
+/*
+ * Telling players on an older release that a new one is out: other releases
+ * do not see each other's matches, so an old emulator's lobby looks empty.
+ * The relay learns the newest release from the version names clients send
+ * ("v2026.12.13+1CC8F953", or "v2026.12.13.1+..."), and an older client's
+ * lobby list gets one extra entry naming it. Joining that entry
+ * (UZRL_UPDATE_ROOM_CODE, which room codes never use: they have no 1) answers
+ * with where to get it. A release dated after tomorrow is not believed.
+ */
+#define UZRL_UPDATE_ROOM_CODE "UPDATE1"
+#define UZRL_UPDATE_URL "GITHUB.COM/WEBER21W/CUZEBOX-EX"
+
+/* The release's numbers (year, month, day, build), or 0 for another name. */
+static int emu_release_parts(const char *v, int out[4])
+{
+	int n = 0;
+	char tail = 0;
+	char rel[UZRL_EMU_VERSION_LEN];
+	const char *plus = strchr(v, '+');
+	size_t len = plus ? (size_t)(plus - v) : strlen(v);
+	if (len >= sizeof(rel)) return 0;
+	memcpy(rel, v, len);
+	rel[len] = '\0';
+	out[3] = 0;
+	n = sscanf(rel, "v%4d.%2d.%2d.%d%c", &out[0], &out[1], &out[2], &out[3], &tail);
+	if (n != 3 && n != 4) return 0;
+	if (out[0] < 2020 || out[1] < 1 || out[1] > 12 || out[2] < 1 || out[2] > 31 || out[3] < 0) return 0;
+	{
+		/* sscanf stops early on "v2026.12.13x": the name must be just the numbers. */
+		char again[UZRL_EMU_VERSION_LEN];
+		if (n == 3) snprintf(again, sizeof(again), "v%04d.%02d.%02d", out[0], out[1], out[2]);
+		else snprintf(again, sizeof(again), "v%04d.%02d.%02d.%d", out[0], out[1], out[2], out[3]);
+		if (strcmp(again, rel) != 0) return 0;
+	}
+	return 1;
+}
+
+static int emu_release_cmp(const int a[4], const int b[4])
+{
+	for (int i = 0; i < 4; ++i) if (a[i] != b[i]) return a[i] < b[i] ? -1 : 1;
+	return 0;
+}
+
+static void note_emu_version(uzrl_server_t *srv, const char *v)
+{
+	int p[4], best[4];
+	time_t t = time(NULL) + 86400;
+	struct tm tm;
+	if (!emu_version_key(v) || !emu_release_parts(v, p)) return;
+	gmtime_r(&t, &tm);
+	if (p[0] * 10000 + p[1] * 100 + p[2] > (tm.tm_year + 1900) * 10000 + (tm.tm_mon + 1) * 100 + tm.tm_mday) return;
+	if (srv->newest_emu_version[0] && emu_release_parts(srv->newest_emu_version, best) && emu_release_cmp(p, best) <= 0) return;
+	snprintf(srv->newest_emu_version, sizeof(srv->newest_emu_version), "%s", v);
+	srv_log(srv, "Newest emulator release seen: %s", v);
+}
+
+/* Whether a client on version v should be told about the newest release:
+ * its release is older and it cannot play that one. */
+static int emu_update_due(const uzrl_server_t *srv, const char *v)
+{
+	int p[4], best[4];
+	if (!srv->newest_emu_version[0] || !v[0]) return 0;
+	if (!emu_release_parts(v, p) || !emu_release_parts(srv->newest_emu_version, best)) return 0;
+	if (emu_release_cmp(p, best) >= 0) return 0;
+	return !emu_versions_compatible(v, srv->newest_emu_version);
+}
+
+/* The newest release's name without its key, for people. */
+static void emu_release_name(const char *v, char *out, size_t out_len)
+{
+	const char *plus = strchr(v, '+');
+	size_t len = plus ? (size_t)(plus - v) : strlen(v);
+	if (len >= out_len) len = out_len - 1;
+	memcpy(out, v, len);
+	out[len] = '\0';
 }
 
 /* Version names are printable ASCII without spaces; anything else is dropped. */
@@ -774,6 +854,7 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 	snprintf(room->host_name, sizeof(room->host_name), "%s", client->name);
 	snprintf(room->game_title, sizeof(room->game_title), "%s", game_title);
 	snprintf(room->emu_version, sizeof(room->emu_version), "%s", emu_version);
+	note_emu_version(srv, emu_version);
 	snprintf(room->note, sizeof(room->note), "%s", note);
 	client->room_id = room->room_id;
 	client->seat_index = UZRL_ROOM_HOST_SEAT;
@@ -813,7 +894,14 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_BAD_PACKET, "missing room code");
 		return;
 	}
+	note_emu_version(srv, emu_version);
 	room = find_room_by_code(srv, req.room_code);
+	if (!room && !strcmp(req.room_code, UZRL_UPDATE_ROOM_CODE)) {
+		/* The lobby list's "new release" entry (its title names the release;
+		 * an error message holds 47 characters). */
+		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_VERSION_MISMATCH, "NEW CUEX: " UZRL_UPDATE_URL);
+		return;
+	}
 	if (!room) {
 		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_ROOM_NOT_FOUND, "room not found");
 		return;
@@ -1016,6 +1104,7 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 	memcpy(&req, payload, payload_len < sizeof(req) ? payload_len : sizeof(req));
 	app_id = ntohl(req.app_id_be);
 	sanitize_emu_version(req.emu_version);
+	note_emu_version(srv, req.emu_version);
 	offset = ntohs(req.offset_be);
 	limit = req.limit ? req.limit : UZRL_LOBBY_LIST_MAX;
 	if (limit > UZRL_LOBBY_LIST_MAX) limit = UZRL_LOBBY_LIST_MAX;
@@ -1056,6 +1145,21 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 		ent->age_s_be = htons(age > 65535ULL ? 65535U : (uint16_t)age);
 		ent->member_count = room_member_count(room);
 		ent->flags = room->room_flags | (room->guest_session_id ? UZRL_FLAG_IN_PROGRESS : 0);
+	}
+	/* An older release: one entry, last on the first page, saying a new one
+	 * is out (its matches are not listed here). It is not counted in total. */
+	if (offset == 0U && resp.count < limit && emu_update_due(srv, req.emu_version)) {
+		uzrl_lobby_entry_t *ent = &resp.entries[resp.count++];
+		char rel[UZRL_EMU_VERSION_LEN];
+		emu_release_name(srv->newest_emu_version, rel, sizeof(rel));
+		memset(ent, 0, sizeof(*ent));
+		memcpy(ent->room_code, UZRL_UPDATE_ROOM_CODE, sizeof(UZRL_UPDATE_ROOM_CODE));
+		snprintf(ent->host_name, sizeof(ent->host_name), "%s", "LOBBY");
+		snprintf(ent->game_title, sizeof(ent->game_title), "CUEX %s IS OUT", rel);
+		memcpy(ent->emu_version, srv->newest_emu_version, sizeof(ent->emu_version));
+		snprintf(ent->note, sizeof(ent->note), "%s", "UPDATE TO SEE MOST MATCHES");
+		ent->member_count = 0;
+		ent->flags = UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY;
 	}
 	/* Send only the filled entries. */
 	send_packet_raw(srv, src, src_len, UZRLT_LOBBY_LIST, 0U, hdr_session_id, 0U, 0U, &resp,

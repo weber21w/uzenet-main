@@ -506,6 +506,55 @@ class LobbyTest(unittest.TestCase):
         for c in (host, watcher, guest):
             c.close()
 
+    def test_new_release_entry(self):
+        # A client on an older release that cannot play the newest one seen
+        # gets one extra entry, last on the first page and not counted, naming
+        # that release; joining it answers where to get it.
+        port = free_port()
+        relay = self.start_relay(port)
+        c = UdpClient(port)
+        try:
+            time.sleep(0.3)
+            old, new = "v2026.12.12+AAAAAAAA", "v2026.12.13+1CC8F953"
+            self.assertEqual(self.lobby(c, version=old), (0, []))  # nothing newer seen yet
+            self.assertEqual(self.lobby(c, version=new), (0, []))  # learnt from this request
+            total, entries = self.lobby(c, version=old)
+            self.assertEqual(total, 0)
+            self.assertEqual([(e["code"], e["title"], e["host"], e["crc"], e["version"], e["note"]) for e in entries],
+                             [("UPDATE1", "CUEX v2026.12.13 IS OUT", "LOBBY", 0, new, "UPDATE TO SEE MOST MATCHES")])
+            self.assertEqual(len(self.lobby(c, crc=0x1234, version=old)[1]), 1)       # with THIS GAME ONLY too
+            self.assertEqual(len(self.lobby(c, version="v2026.12.05")[1]), 1)         # builds without a key too
+            self.assertEqual(self.lobby(c, version=old, offset=1)[1], [])              # first page only
+            self.assertEqual(self.lobby(c, version="v2026.12.10+1cc8f953")[1], [])     # older but compatible
+            self.assertEqual(self.lobby(c, version=new)[1], [])
+            self.assertEqual(self.lobby(c, version="")[1], [])                         # the web page
+            # Not believed: a release after tomorrow, or a name that is not just the numbers.
+            self.lobby(c, version="v2099.01.01+12345678")
+            self.lobby(c, version="v2026.12.13.5x+12345678")
+            self.assertEqual(self.lobby(c, version=old)[1][0]["title"], "CUEX v2026.12.13 IS OUT")
+            # Its entry sits after the real matches.
+            host = UdpClient(port)
+            t, code = host.enter(CREATE, room_req(crc=7, name="Al", version="v2026.12.11+AAAAAAAA"))
+            self.assertEqual(t, ROOM_CREATED)
+            total, entries = self.lobby(c, version=old)
+            self.assertEqual((total, [e["code"] for e in entries]), (1, [code, "UPDATE1"]))
+            self.assertEqual([e["code"] for e in self.lobby(c, version=old, limit=1)[1]], [code])  # no room left
+            # Joining it: the address, as a version mismatch.
+            joiner = UdpClient(port)
+            t, p = joiner.enter(JOIN, room_req(code="UPDATE1", name="Old", version=old))
+            self.assertEqual((t, struct.unpack_from("!H", p)[0], cstr(p[2:])),
+                             (ERROR, 10, "NEW CUEX: GITHUB.COM/WEBER21W/CUZEBOX-EX"))
+            # A newer build of the same day, learnt from a hosted match, takes over.
+            newer = UdpClient(port)
+            newer.enter(CREATE, room_req(crc=8, name="Bo", version="v2026.12.13.1+DEADBEEF"))
+            self.assertEqual(self.lobby(c, version=new)[1][-1]["title"], "CUEX v2026.12.13.1 IS OUT")
+            for x in (host, joiner, newer):
+                x.close()
+        finally:
+            c.close()
+            relay.terminate()
+            relay.wait()
+
     def test_quiet_host_unlisted(self):
         # A match whose host stopped sending (closed without LEAVE) drops out
         # of the list after 7 s, before the 15 s timeout; heartbeats keep one listed.
