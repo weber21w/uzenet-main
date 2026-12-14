@@ -1,11 +1,13 @@
 # Lichess for Uzebox
 
-This is a dedicated UzeNet/Lichess chess client for Uzebox. It is derived from
-Martin Sustek's original `chess4uzebox` presentation and input code, but the
-AVR micro-Max chess engine and all local CPU-opponent modes have been removed.
-Original artwork source files retain their historical filenames under
-`resources/` for attribution; the project, ROM metadata, build target, and
-generated files are all named `Lichess`.
+This is a dedicated UzeNet/Lichess chess client for Uzebox. It originated from
+Martin Sustek's `chess4uzebox` code, with the AVR micro-Max chess engine and
+all local CPU-opponent modes removed. The current board, outlined piece set,
+purple palette and title artwork are original generated graphics. The board
+has no file/rank labels; the move history retains coordinate notation.
+Historical artwork files remain under `resources/` for attribution and are
+not used by the current graphics generator. The generic 6x8 bitmap font is
+retained.
 
 Lichess is authoritative for matchmaking, move legality, clocks, and game
 results. The ROM retains only a compact 64-square board so it can render moves
@@ -107,6 +109,12 @@ If asset data is added later, packrom's `dependency=` metadata must append it
 to this same image; the padding step preserves that embedded payload.
 The `.hex`, `.eep`, `.elf`, `.lss`, and `.map` files are build intermediates.
 
+The editable artwork source is `tools/build_graphics.py`. To regenerate the
+checked-in `graphics.inc` and `piece_maps.inc`, install Pillow and run
+`make -C default graphics`. An optional preview is available with
+`python3 tools/build_graphics.py --preview default/art-preview.png`.
+Ordinary AVR builds use the generated includes and do not require Pillow.
+
 Run the host-side board/protocol regression without an AVR toolchain:
 
 ```sh
@@ -143,5 +151,9 @@ Identity/Room and relay against a local AI fixture. Install the repository's
 `NODE_PATH`. The assets directory needs the public `index.html`, the emulator
 loader as `served-cuzebox.js`, and its matching `.wasm`. This check covers a
 late guest connection, a stable title image, moves and confirmed resignation.
+Add `--promotion-test` to play 32 plies through the browser, promote both
+colors after the move log starts scrolling, and verify that later ordinary
+moves clear the promotion glyph and old move number. Screenshots include the
+new board, promotion choices, and subsequent move history.
 The transport test also checks the popup, live clock updates, cancelling the
 resign confirmation, and an explicitly confirmed resignation.

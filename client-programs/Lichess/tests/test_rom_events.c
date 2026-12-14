@@ -133,6 +133,31 @@ int main(void) {
 	assert(wait_for_network() && retries == 1 && frames == 5);
 	ready_frame = 0;
 	assert(menu_draws == 2 && status_draws == 2);
+	/* No coordinate frame remains outside the 8x8 board. */
+	for (uint8_t y = 0; y < 28; ++y) {
+		for (uint8_t x = 0; x < 40; ++x) {
+			uint8_t tile = (uint8_t)game_board[2 + y * 40 + x];
+			if (x >= BOARD_OFFSET_X && x < BOARD_OFFSET_X + 24
+				&& y >= BOARD_OFFSET_Y && y < BOARD_OFFSET_Y + 24) {
+				assert(tile == 171 || tile == 172);
+			} else assert(tile == 0);
+		}
+	}
+	/* Promotion and ordinary moves reuse the bottom row after scrolling.
+	 * Clear both the old promotion glyph and White's number on Black's row. */
+	move_count = 24;
+	LchMove promotion = {LCH_CL_MOVE, 48, 56, LCH_PROMO_Q};
+	log_move(&promotion, LCH_SIDE_WHITE);
+	assert(vram[36 + 25 * 40] == GAME_FONT_QUEEN);
+	LchMove ordinary = {LCH_CL_MOVE, 63, 62, LCH_PROMO_NONE};
+	log_move(&ordinary, LCH_SIDE_BLACK);
+	assert(vram[36 + 25 * 40] == 0);
+	assert(vram[28 + 25 * 40] == 0 && vram[30 + 25 * 40] == 0);
+	assert(vram[36 + 24 * 40] == GAME_FONT_QUEEN);
+	log_move(&ordinary, LCH_SIDE_WHITE);
+	assert(vram[36 + 25 * 40] == 0 && vram[28 + 25 * 40] == GAME_FONT_0);
+	log_move(&ordinary, LCH_SIDE_BLACK);
+	assert(vram[36 + 25 * 40] == 0 && vram[28 + 25 * 40] == 0);
 
 	LchClock clock = {LCH_SV_CLOCK, 0, 2, 87, 2, 86};
 	LchError error = {LCH_SV_ERROR, LCH_ERR_BAD_MOVE, 0, 0};

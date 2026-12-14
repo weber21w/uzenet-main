@@ -23,11 +23,41 @@ from test_transport_emulator import (PROJECT, REPO, Fixture, Lichess, PEPPER,
                                     SECRET, TOKEN, compile_services, port)
 from websockets.legacy.server import serve
 
+PROMOTION_ROUNDS = [
+    ('e2e4', 'e7e5'), ('g1f3', 'b8c6'), ('f1c4', 'f8c5'),
+    ('d2d3', 'd7d6'), ('b1c3', 'g8f6'), ('d1e2', 'd8e7'),
+    ('f3g1', 'c6b8'), ('c1e3', 'c8e6'),
+    ('a2a4', 'h7h5'), ('a4a5', 'h5h4'), ('a5a6', 'h4h3'),
+    ('a6b7', 'h3g2'), ('b7a8q', 'g2h1q'),
+    ('a8a7', 'h1h2'), ('a7a8', 'h2h1'), ('a8a7', 'h1h2'),
+]
+
+
+class PromotionLichess(Lichess):
+    """Both sides promote after the visible history fills, then move normally."""
+    def do_POST(self):
+        prefix = '/api/board/game/game1234/move/'
+        if not self.path.startswith(prefix):
+            return super().do_POST()
+        fixture = self.server.fixture
+        try:
+            self.check()
+            self.rfile.read(int(self.headers.get('Content-Length', 0)))
+            pair = PROMOTION_ROUNDS[len(fixture.moves) // 2]
+            assert self.path[len(prefix):] == pair[0], self.path
+            fixture.moves.extend(pair)
+            fixture.updates.put(self.state())
+            self.answer(200, {'ok': True})
+        except Exception as exc:
+            fixture.errors.append(str(exc))
+            self.answer(500, {'error': 'Fixture request failed'})
+
 
 async def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--assets', type=Path, required=True)
     ap.add_argument('--gateway-dir', type=Path, default=REPO / 'uzenet-browser')
+    ap.add_argument('--promotion-test', action='store_true')
     ap.add_argument('--output', type=Path, default=PROJECT / 'default/browser-verification')
     args = ap.parse_args()
     sys.path.insert(0, str(REPO / 'uzenet-browser'))
@@ -94,13 +124,14 @@ async def main():
             def do_GET(self):
                 path = urlsplit(self.path).path
                 if path == '/test/info':
-                    data = json.dumps({'symbols': symbols, 'requests': fixture.requests, 'errors': fixture.errors}).encode(); mime = 'application/json'
+                    data = json.dumps({'symbols': symbols, 'requests': fixture.requests, 'errors': fixture.errors,
+                        'promotion_rounds': PROMOTION_ROUNDS if args.promotion_test else []}).encode(); mime = 'application/json'
                 elif path == '/api/me':
                     data = json.dumps({'csrf_token': csrf}).encode(); mime = 'application/json'
                 elif path == '/api/config': data = b'{"browser_guests":true}'; mime = 'application/json'
                 elif path == '/api/roms':
                     data = json.dumps({'roms': [dict(id=41, title='Lichess', room_rom_id='UZCHESS1',
-                        build=2, file_name='LICHESS.UZE', file_size=len(rom), sha256=hashlib.sha256(rom).hexdigest())]}).encode(); mime = 'application/json'
+                        build=3, file_name='LICHESS.UZE', file_size=len(rom), sha256=hashlib.sha256(rom).hexdigest())]}).encode(); mime = 'application/json'
                 elif path == '/api/roms/41/download': data = rom; mime = 'application/octet-stream'
                 elif path.endswith('/') or path.endswith('index.html'): data = index; mime = 'text/html'
                 else:
@@ -119,7 +150,7 @@ async def main():
         try:
             start(binaries[0]); await until(lambda: listening(identity_port))
             start(binaries[1]); await until(lambda: (root / 'room.sock').exists())
-            provider = ThreadingHTTPServer(('127.0.0.1', 0), Lichess)
+            provider = ThreadingHTTPServer(('127.0.0.1', 0), PromotionLichess if args.promotion_test else Lichess)
             provider.daemon_threads = True; provider.fixture = fixture
             servers.append(provider); threading.Thread(target=provider.serve_forever, daemon=True).start()
             start(binaries[2], dict(env, LICHESS_API_BASE=f'http://127.0.0.1:{provider.server_port}', LICHESS_GUEST_AI_USER_ID=str(owner)))
@@ -136,10 +167,12 @@ async def main():
             assert '/api/challenge/ai' in fixture.requests
             assert '/api/board/seek' not in fixture.requests
             assert '/api/board/game/game1234/resign' in fixture.requests
-            assert fixture.moves == ['e2e4', 'e7e5']
+            assert fixture.moves == ([m for pair in PROMOTION_ROUNDS for m in pair]
+                                     if args.promotion_test else ['e2e4', 'e7e5'])
             (args.output / 'result.json').write_text(json.dumps(dict(ok=True, actual_browser_wasm=True,
                 fixture_only=True, late_connection_retry=True, guest_ai_only=True,
                 certificate_authentication=True, moves=fixture.moves, resignation_verified=True,
+                scrolling_promotions_verified=args.promotion_test,
                 rom_sha256=hashlib.sha256(rom).hexdigest(), requests=fixture.requests), indent=2) + '\n')
             print('PASS: actual browser WASM, late guest connection, certificate TLS, AI game, moves and resignation')
         finally:

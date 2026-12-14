@@ -9,7 +9,7 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
  try{
   await page.goto(url);
   await page.waitForFunction(()=>Module.ready);
-  const {symbols}=await (await page.request.get(new URL('/test/info',url).href)).json();
+  const {symbols,promotion_rounds}=await (await page.request.get(new URL('/test/info',url).href)).json();
   await page.evaluate(s=>window.sym=s,symbols);
   const mem=async(name,n=1)=>page.evaluate(({name,n})=>Array.from({length:n},(_,i)=>Module._web_read_sram(sym[name]+i)),{name,n});
   const frames=async n=>{const f=await page.evaluate(()=>Module._main_web_frame_count());await page.waitForFunction(t=>Module._main_web_frame_count()>=t,f+n,{timeout:30000});};
@@ -19,6 +19,10 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
   await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Loaded Lichess'));
   await ready(()=>Module._web_read_sram(sym.uzenet_step)===3);
   assert.deepEqual(await mem('uzenet_error'),[1]);
+  // Exercise START from the setup menu, even if the launcher already opened
+  // the connection-error page, whose retry control is A rather than START.
+  if((await mem('vram',1120))[12+20*40]!==143)await press('Tab');
+  await ready(()=>Module._web_read_sram(sym.vram+12+20*40)===143);
   const title=await page.locator('canvas').screenshot();
   await frames(120);
   assert.deepEqual(await page.locator('canvas').screenshot(),title,'idle title has no flicker or partial logo');
@@ -28,9 +32,44 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
   await press('Enter');
   await ready(()=>Module._web_read_sram(sym.cursor_position)===0x64&&Module._web_read_sram(sym.uzenet_step)===2);
   await frames(30);
-  await press('s');await press('ArrowUp');await press('ArrowUp');await press('s');
-  await ready(()=>Module._web_read_sram(sym.board+28)===1&&Module._web_read_sram(sym.board+36)===9&&!Module._web_read_sram(sym.pending_move));
-  assert.deepEqual(await mem('move_count',2),[2,0]);
+  if(promotion_rounds.length){
+   async function square(name){
+    const file=name.charCodeAt(0)-97,row=8-Number(name[1]);
+    const [position]=await mem('cursor_position');
+    for(let r=position>>4;r!==row;r+=row>r?1:-1)await press(row>r?'ArrowDown':'ArrowUp');
+    for(let f=position&7;f!==file;f+=file>f?1:-1)await press(file>f?'ArrowRight':'ArrowLeft');
+    await press('s');
+   }
+   for(let i=0;i<promotion_rounds.length;i++){
+    const uci=promotion_rounds[i][0];
+    await square(uci.slice(0,2));await square(uci.slice(2,4));
+    if(uci.length===5)await press('s'); // Queen is the default promotion choice.
+    await page.waitForFunction(plies=>(Module._web_read_sram(sym.move_count)|(Module._web_read_sram(sym.move_count+1)<<8))===plies&&!Module._web_read_sram(sym.pending_move),(i+1)*2,{timeout:15000});
+    // move_count changes before log_move's VSync and scrolling finish.
+    await frames(10);
+    if(i===12){
+     const board=await mem('board',64);
+     assert.equal(board[56],5);assert.equal(board[7],13);
+     await frames(15);await page.locator('canvas').screenshot({path:path.join(out,'promotions-confirmed.png')});
+     assert.equal((await mem('vram',1120))[36+25*40],192);
+    }
+    if(i>=13){
+     const vram=await mem('vram',1120);
+     assert.equal(vram[36+25*40],0,'ordinary move has no stale promotion marker');
+     assert.equal(vram[36+24*40],0,'both ordinary moves clear the marker');
+     assert.equal(vram[28+25*40],0,'Black row has no stale White move number');
+    }
+   }
+   await frames(15);await page.locator('canvas').screenshot({path:path.join(out,'moves-after-promotion.png')});
+   console.log('PASS: both colors promote after 24 plies, later scrolling moves have no stale glyph');
+  }else{
+   await press('s');await press('ArrowUp');await press('ArrowUp');await press('s');
+   await ready(()=>Module._web_read_sram(sym.board+28)===1&&Module._web_read_sram(sym.board+36)===9&&!Module._web_read_sram(sym.pending_move));
+   assert.deepEqual(await mem('move_count',2),[2,0]);
+  }
+  const border=await mem('vram',1120);
+  for(let y=2;y<26;y++)assert.equal(border[y*40+2],0,'no rank coordinates');
+  for(let x=3;x<27;x++)assert.equal(border[40+x],0,'no file coordinates');
   await frames(10);await page.locator('canvas').screenshot({path:path.join(out,'moves-confirmed.png')});
   await press('Tab');await press('ArrowDown');await press('s');
   await frames(10);await page.locator('canvas').screenshot({path:path.join(out,'resign-confirm.png')});

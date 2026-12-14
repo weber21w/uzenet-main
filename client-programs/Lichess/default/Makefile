@@ -82,7 +82,7 @@ uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c
 	$(CC) $(INCLUDES) $(CFLAGS) -c  $<
 
 ## Compile game sources
-$(GAME).o: ../$(GAME).c
+$(GAME).o: ../$(GAME).c ../Lichess.h ../graphics.inc ../piece_maps.inc
 	$(CC) $(INCLUDES) $(CFLAGS) -c  $<
 
 ChessBoard.o: ../ChessBoard.c ../ChessBoard.h
@@ -124,6 +124,10 @@ size: ${TARGET}
 
 ## Clean target
 .PHONY: clean
+graphics:
+	python3 ../tools/build_graphics.py
+
+.PHONY: graphics
 clean:
 	-rm -rf $(OBJECTS) $(GAME).* dep/*
 

@@ -631,6 +631,9 @@ static void log_move(const LchMove *move, uint8_t moving_side) {
 			}
 		}
 	}
+	/* The last visible row is reused after scrolling. Clear every field,
+	 * including promotion and the move number on Black's rows. */
+	for (uint8_t x = 28; x < 40; ++x) SetTile(x, y, 0);
 	if (moving_side == LCH_SIDE_WHITE) {
 		number = (uint16_t)((move_count + 1) / 2);
 		SetTile(28, y, (uint8_t)(GAME_FONT_0 + (number / 100) % 10));
