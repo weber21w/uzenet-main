@@ -76,7 +76,11 @@ These limits follow the [Board API restrictions](https://github.com/lichess-org/
 and [AI challenge API](https://lichess.org/api#tag/Challenges/operation/challengeAi).
 Bullet is not offered. Correspondence and other variants are not supported:
 this client plays a fresh standard game and cannot save/resume an interrupted position.
-Untimed AI games show `--:--`; timed clocks support three-digit minute counts.
+Untimed AI games show `--:--`; timed clocks support three-digit minute counts
+and tick between authoritative server snapshots. Browser Disconnect cancels
+a seek or resigns an active AI game; closing a tab also attempts cancellation.
+After an abrupt connection loss, finish the game on Lichess. A shared testing
+game may require its account owner.
 
 When the operator enables temporary guest testing, users without a connected
 personal account are restricted to unrated AI games. The menu displays **AI only**

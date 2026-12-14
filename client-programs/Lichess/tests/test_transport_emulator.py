@@ -420,8 +420,8 @@ def main():
             advance(lambda: tiles(11, 10, 9) == text_tiles('GAME MENU'))
             assert '/api/board/game/game1234/resign' not in fixture.requests
             fixture.updates.put(dict(type='gameState', moves=' '.join(fixture.moves),
-                                     wtime=597000, btime=596000, status='started'))
-            advance(lambda: memory('white_seconds', 2) == bytes((85, 2)))
+                                     wtime=258000, btime=257000, status='started'))
+            advance(lambda: memory('white_seconds', 2) in (bytes((1, 1)), bytes((2, 1))))
             run(15)  # Let the complete modal frame reach the capture surface.
             command('SCREENSHOT ' + str((args.output / 'game-menu.png').resolve()))
             press(32)   # DOWN selects Resign.

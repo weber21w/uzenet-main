@@ -161,6 +161,23 @@ int main(void) {
 	log_move(&ordinary, LCH_SIDE_BLACK);
 	assert(vram[36 + 25 * 40] == 0 && vram[28 + 25 * 40] == 0);
 
+
+	/* Timed clocks tick on the active side and resync to server snapshots. */
+	reset_game(); ui_game_tiles = 1; game_untimed = clock_frames = 0;
+	white_seconds = 10; black_seconds = 20;
+	for (uint8_t i = 0; i < 60; ++i) Uzenet_OnFrame();
+	assert(white_seconds == 9 && black_seconds == 20);
+	LchClock sync = {LCH_SV_CLOCK,1,0,30,0,40};
+	Uzenet_OnTunnelFrame(LCH_TUNNEL,(const uint8_t *)&sync,sizeof(sync));process_events();
+	for (uint8_t i = 0; i < 60; ++i) Uzenet_OnFrame();
+	assert(white_seconds == 30 && black_seconds == 39);
+	game_untimed = 1;
+	for (uint8_t i = 0; i < 60; ++i) Uzenet_OnFrame();
+	assert(black_seconds == 39);
+	game_untimed = 0; game_finished = 1;
+	for (uint8_t i = 0; i < 60; ++i) Uzenet_OnFrame();
+	assert(black_seconds == 39);
+	ui_game_tiles = 0;
 	LchClock clock = {LCH_SV_CLOCK, 0, 2, 87, 2, 86};
 	LchError error = {LCH_SV_ERROR, LCH_ERR_BAD_MOVE, 0, 0};
 	LchGameEnd end = {LCH_SV_GAME_END, LCH_RESULT_WIN, 1, 0};

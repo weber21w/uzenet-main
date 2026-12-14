@@ -61,6 +61,7 @@ async def main():
     ap.add_argument('--human', action='store_true')
     ap.add_argument('--ai-level', type=int, default=1, choices=range(1,9))
     ap.add_argument('--unlimited', action='store_true')
+    ap.add_argument('--disconnect-test', action='store_true')
     ap.add_argument('--output', type=Path, default=PROJECT / 'default/browser-verification')
     args = ap.parse_args()
     sys.path.insert(0, str(REPO / 'uzenet-browser'))
@@ -130,7 +131,8 @@ async def main():
                 if path == '/test/info':
                     data = json.dumps({'symbols': symbols, 'requests': fixture.requests, 'errors': fixture.errors,
                         'promotion_rounds': PROMOTION_ROUNDS if args.promotion_test else [],
-                        'human': args.human, 'ai_level': args.ai_level, 'unlimited': args.unlimited}).encode(); mime = 'application/json'
+                        'human': args.human, 'ai_level': args.ai_level, 'unlimited': args.unlimited,
+                        'disconnect_test': args.disconnect_test}).encode(); mime = 'application/json'
                 elif path == '/api/me':
                     data = json.dumps({'csrf_token': csrf}).encode(); mime = 'application/json'
                 elif path == '/api/config': data = b'{"browser_guests":true}'; mime = 'application/json'
@@ -142,7 +144,7 @@ async def main():
                 else:
                     name = Path(path).name
                     if name.startswith('uzenet') and name.endswith('.js'):
-                        data = (REPO / 'uzenet-site/try/uzenet-lichess-20261214.js').read_bytes()
+                        data = (REPO / 'uzenet-site/try/uzenet-options-20261214.js').read_bytes()
                         data = data.replace(b'location.host + packetPath', f"(location.hostname + ':{ws_port}') + packetPath".encode())
                     elif name.startswith('cuzebox') and name.endswith('.js'):
                         data = (args.assets / 'served-cuzebox.js').read_bytes()
@@ -171,13 +173,14 @@ async def main():
             assert not fixture.errors, fixture.errors
             assert ('/api/challenge/ai' in fixture.requests) == (not args.human)
             assert ('/api/board/seek' in fixture.requests) == args.human
-            assert '/api/board/game/game1234/resign' in fixture.requests
+            assert ('/api/board/game/game1234/resign' in fixture.requests) == (not args.disconnect_test or not args.human)
             assert fixture.moves == ([m for pair in PROMOTION_ROUNDS for m in pair]
                                      if args.promotion_test else ['e2e4', 'e7e5'])
             (args.output / 'result.json').write_text(json.dumps(dict(ok=True, actual_browser_wasm=True,
                 fixture_only=True, late_connection_retry=True, guest_ai_only=not args.human,
                 human_opponent=args.human, ai_level=args.ai_level, unlimited=args.unlimited,
-                certificate_authentication=True, moves=fixture.moves, resignation_verified=True,
+                certificate_authentication=True, moves=fixture.moves, resignation_verified=not args.disconnect_test or not args.human,
+                disconnect_cleanup_verified=args.disconnect_test,
                 scrolling_promotions_verified=args.promotion_test,
                 rom_sha256=hashlib.sha256(rom).hexdigest(), requests=fixture.requests), indent=2) + '\n')
             print('PASS: actual browser WASM, late guest connection, certificate TLS, AI game, moves and resignation')

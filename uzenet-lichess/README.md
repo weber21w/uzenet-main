@@ -50,7 +50,10 @@ including level-1 AI for guests and the selected account owner.
 Only one game or pending request can use a Lichess account at once. Before
 creating an AI game the relay checks ongoing games, including games left active
 after a disconnect or restart. Finish those on Lichess before trying again.
-Cancelling an AI request that has already created a game resigns it.
+Cancelling an AI request that has already created a game resigns it. The browser
+page sends cancellation on Disconnect, ROM change and pagehide; an active AI
+game is resigned, while an already-started human game remains on Lichess.
+An abrupt network loss still requires finishing the game on Lichess.
 
 Hello capabilities are additive: `0x01` denotes an unusable legacy shared
 fallback, `0x02` denotes an AI-only guest fallback, and `0x04` advertises opponent,

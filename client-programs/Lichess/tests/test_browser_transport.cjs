@@ -9,7 +9,11 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
  try{
   await page.goto(url);
   await page.waitForFunction(()=>Module.ready);
-  const {symbols,promotion_rounds,human,ai_level,unlimited}=await (await page.request.get(new URL('/test/info',url).href)).json();
+  // Finish emulator startup before installing the test cartridge.
+  await page.evaluate(()=>Module._mainui_debug_set_paused?.(0));
+  const boot=await page.evaluate(()=>Module._main_web_frame_count());
+  await page.waitForFunction(f=>Module._main_web_frame_count()>f+120,boot);
+  const {symbols,promotion_rounds,human,ai_level,unlimited,disconnect_test}=await (await page.request.get(new URL('/test/info',url).href)).json();
   await page.evaluate(s=>window.sym=s,symbols);
   const mem=async(name,n=1)=>page.evaluate(({name,n})=>Array.from({length:n},(_,i)=>Module._web_read_sram(sym[name]+i)),{name,n});
   const frames=async n=>{const f=await page.evaluate(()=>Module._main_web_frame_count());await page.waitForFunction(t=>Module._main_web_frame_count()>=t,f+n,{timeout:30000});};
@@ -17,6 +21,7 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
   const ready=async fn=>page.waitForFunction(fn,null,{timeout:45000});
   await page.locator('#gameLibrary').selectOption('41');await page.locator('#loadGame').click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Loaded Lichess'));
+  await page.evaluate(()=>Module._mainui_debug_set_paused?.(0));
   await ready(()=>Module._web_read_sram(sym.uzenet_step)===3);
   assert.deepEqual(await mem('uzenet_error'),[1]);
   // Exercise START from the setup menu, even if the launcher already opened
@@ -76,9 +81,25 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
   }
   const border=await mem('vram',1120);
   if(unlimited){assert.equal(border[31],197);assert.equal(border[33],200);}
+  else{
+   const before=await mem('white_seconds',2);const seconds=before[0]+256*before[1];
+   await frames(75);const after=await mem('white_seconds',2);
+   assert(after[0]+256*after[1]<seconds,'active clock ticks between server snapshots');
+  }
   for(let y=2;y<26;y++)assert.equal(border[y*40+2],0,'no rank coordinates');
   for(let x=3;x<27;x++)assert.equal(border[40+x],0,'no file coordinates');
   await frames(10);await page.locator('canvas').screenshot({path:path.join(out,'moves-confirmed.png')});
+  if(disconnect_test){
+   await page.locator('#online').click();
+   if(!human)await page.waitForFunction(async()=>{
+    const info=await(await fetch('/test/info')).json();return info.requests.some(x=>x.endsWith('/resign'));
+   });
+   else{
+    await frames(30);const info=await(await page.request.get(new URL('/test/info',url).href)).json();
+    assert(!info.requests.some(x=>x.endsWith('/resign')),'disconnect cannot resign a human game');
+   }
+   console.log('PASS: browser disconnect cleanup for '+(human?'Human':'AI'));return;
+  }
   await press('Tab');await press('ArrowDown');await press('s');
   await frames(10);await page.locator('canvas').screenshot({path:path.join(out,'resign-confirm.png')});
   let info=await (await page.request.get(new URL('/test/info',url).href)).json();
@@ -91,7 +112,7 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
  }catch(e){
   await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});
   console.error(await page.evaluate(()=>({network:document.querySelector('#networkStatus').textContent,
-   state:window.sym&&Object.fromEntries(['uzenet_step','uzenet_error','cursor_position','local_side','event_flags','game_finished'].map(n=>[n,Module._web_read_sram(sym[n])])),metrics:Module.uzenetMetrics})).catch(()=>({})));
+   paused:Module._mainui_debug_is_paused?.(),frame_count:Module._main_web_frame_count(),state:window.sym&&Object.fromEntries(['uzenet_step','uzenet_error','cursor_position','local_side','event_flags','game_finished'].map(n=>[n,Module._web_read_sram(sym[n])])),metrics:Module.uzenetMetrics})).catch(()=>({})));
   throw e;
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

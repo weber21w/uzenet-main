@@ -39,7 +39,7 @@ static const char time_names[TIME_COUNT][10] PROGMEM = {
  "10+0", "10+5", "15+10", "30+0", "30+20", "3+0", "3+2", "5+0", "5+3", "Unlimited", "Custom"
 };
 static uint8_t opponent, ai_level = 1, custom_minutes = 10, custom_increment = 5;
-static uint8_t capabilities_known, game_untimed;
+static uint8_t capabilities_known, game_untimed, clock_frames;
 
 static ChessBoard board;
 static uint8_t cursor_position;
@@ -108,6 +108,13 @@ static void show_pointer(void) {
 void Uzenet_OnFrame(void) {
 	hide_pointer();
 	Input_Update();
+	/* Display ticks between authoritative snapshots; results remain server-owned. */
+	if (ui_game_tiles && !game_untimed && !game_finished && !game_interrupted
+		&& uzenet_step == UN_STEP_READY && ++clock_frames >= 60) {
+		clock_frames = 0;
+		uint16_t *seconds = side_to_move == LCH_SIDE_WHITE ? &white_seconds : &black_seconds;
+		if (*seconds) --*seconds;
+	}
 }
 
 static void play_sound(uint8_t sound_event) {
@@ -210,7 +217,7 @@ static void draw_menu_values(void) {
 	Print(MENU_VALUE_X, 21, yesno[(settings & SETTINGS_SOUND) != 0]);
 	Print(MENU_VALUE_X, 22, yesno[(settings & SETTINGS_MUSIC) != 0]);
 	Print(16, 23, PSTR("                        "));
-	Print(16, 23, opponent == OPPONENT_AI ? PSTR("AI: blitz+ or unlimited") : PSTR("Human: rapid or slower"));
+	Print(16, 23, opponent == OPPONENT_AI ? (time_control == TIME_UNLIMITED ? PSTR("Disconnect resigns AI") : PSTR("AI: blitz+ or unlimited")) : PSTR("Human: rapid or slower"));
 }
 
 static void show_menu(void) {
@@ -912,6 +919,7 @@ static void init_game(void) {
 	resign_requested = 0;
 	opponent_flash = 0;
 
+	clock_frames = 0;
 	game_untimed = start_event.minutes == 0 && start_event.increment == 0;
 	white_seconds = black_seconds = (uint16_t)start_event.minutes * 60;
 	if (start_event.flags & LCH_FLAG_RATED) {
@@ -924,6 +932,7 @@ static void init_game(void) {
 
 static void process_events(void) {
 	if (event_flags & EVENT_CLOCK) {
+		clock_frames = 0;
 		white_seconds = ((uint16_t)clock_event.white_hi << 8)
 			| clock_event.white_lo;
 		black_seconds = ((uint16_t)clock_event.black_hi << 8)
