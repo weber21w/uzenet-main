@@ -18,6 +18,7 @@
   }
   let canReset = false, resetting = false;
   let lastError = '', waitingSince = 0, waitingOp = 0;
+  let gauntlet = false, matchActive = false, waitingTag = -1, inputWaitingSince = 0;
   const errors = {
     1:'The game sent an invalid network request.', 2:'Network requests arrived out of sequence.',
     3:'The match is unavailable or has ended. Reconnect and select UzeNet again.',
@@ -40,13 +41,46 @@
           if (crc === 0) {
             if (!receive && frame[0] === 0x30) {
               if (!waitingSince) waitingSince = Date.now();
-              waitingOp = frame[2];
-              if (waitingOp === 1) lastError = '';
-            } else if (receive && frame[0] === 0xb1) {
+              waitingOp = frame[2]; waitingTag = frame[1];
+              if (waitingOp === 1) {
+                lastError = ''; matchActive = false; inputWaitingSince = 0;
+                gauntlet = String.fromCharCode(...frame.slice(3,11)) === 'GAUNTLET';
+              }
+              if (gauntlet && !matchActive && !lastError && (waitingOp === 1 || waitingOp === 28 || (waitingOp === 26 && frame.length === 4)))
+                status.textContent = 'UzeNet: connecting to the game service...';
+            } else if (receive && frame[0] === 0xb1 && (!gauntlet || frame[1] === waitingTag)) {
               waitingSince = 0;
               if (frame[2] & 0x10) {
                 lastError = `UzeNet E${frame[3]}: ${errors[frame[3]] || 'The match failed.'}`;
                 status.textContent = lastError + ' Reconnect before trying another match.';
+              } else if (!lastError && gauntlet) {
+                const result = frame[2] & ~0x40; // OOB availability is independent.
+                if (waitingOp === 3) {
+                  if (result === 0 && !inputWaitingSince) inputWaitingSince = Date.now();
+                  else if (result === 0x80) {
+                    inputWaitingSince = 0;
+                    if (matchActive)
+                      status.textContent = 'UzeNet: two-player match connected. Keep both game tabs visible.';
+                  }
+                }
+                if (result === 8 && waitingOp === 3) {
+                  matchActive = false; inputWaitingSince = 0;
+                  status.textContent = 'UzeNet: player found. Synchronizing the game...';
+                } else if (result === 0x80) {
+                  if (waitingOp === 2 && frame.length === 11) {
+                    status.textContent = frame[4] === 3 ?
+                      'UzeNet: player found. Synchronizing the game...' :
+                      'UzeNet: waiting for another player. Both players need the same ROM build.';
+                  } else if (waitingOp === 22) {
+                    matchActive = true;
+                    status.textContent = 'UzeNet: two-player match connected. Keep both game tabs visible.';
+                  } else if (waitingOp === 1 && frame.length === 11) {
+                    // Deferred START can return the MATCH payload directly.
+                    status.textContent = frame[4] === 3 ?
+                      'UzeNet: player found. Synchronizing the game...' :
+                      'UzeNet: waiting for another player. Both players need the same ROM build.';
+                  }
+                }
               } else if (!lastError && frame[2] & 0x80) {
                 const text = 'Online â€” match connected. Keep this tab visible during play.';
                 if (status.textContent !== text) status.textContent = text;
@@ -64,7 +98,9 @@
   }
   let watchTx = observer(false), watchRx = observer(true);
   setInterval(() => {
-    if (connected && !lastError && waitingSince && Date.now()-waitingSince > 10000)
+    if (connected && !lastError && gauntlet && matchActive && inputWaitingSince && Date.now()-inputWaitingSince > 10000)
+      status.textContent = 'UzeNet: waiting for player input. Keep both game tabs visible and check the other connection.';
+    else if (connected && !lastError && waitingSince && Date.now()-waitingSince > 10000)
       status.textContent = waitingOp === 1 ? 'Waiting for a compatible player. Both players need the same ROM build.' :
         'Waiting for the other player. They may still be loading; keep both game tabs visible.';
   }, 1000);
@@ -80,6 +116,7 @@
     if (old) old.close();
     button.textContent = 'Connect online';
     waitingSince = 0;
+    matchActive = false; waitingTag = -1; inputWaitingSince = 0;
     watchTx = observer(false); watchRx = observer(true);
     status.textContent = (lastError ? lastError + ' ' : '') + (message || 'Offline. Connect before choosing UzeNet in your game.');
   }
@@ -126,6 +163,7 @@
     }
     if (resetting) return;
     resetting = true; connected = false; pending = []; waitingSince = 0; lastError = '';
+    matchActive = false; waitingTag = -1; inputWaitingSince = 0;
     watchTx = observer(false); watchRx = observer(true);
     Module._web_uart_connect(0);
     status.textContent = 'Leaving the previous matchâ€¦';
@@ -219,6 +257,7 @@
   guest.addEventListener('click', () => connectOnline(true));
   document.addEventListener('uzenet-rom-change', event => {
     disconnect('ROM changed. Connect online or as a guest.');
+    gauntlet = event?.detail?.roomRomId === 'GAUNTLET';
     stud = event?.detail?.roomRomId === 'FN5STUD1';
     fujinet = ['FUJITZEE','FNBATTLE','FNCHECK1','FNBACKGM','FNCHNCK1'].includes(event?.detail?.roomRomId);
     reversi = event?.detail?.roomRomId === 'FNREVRS1';
@@ -229,11 +268,12 @@
     radio = lichess || stud || farkle || holdem || connectFour || reversi || fujinet || event?.detail?.roomRomId === 'UZRADIO1';
   });
   document.getElementById('rom').addEventListener('change', async event => {
-    disconnect('ROM changed. Connect online or as a guest.'); radio = false; stud = false; farkle = false; holdem = false; connectFour = false; reversi = false; fujinet = false; lichess = false;
+    disconnect('ROM changed. Connect online or as a guest.'); gauntlet = false; radio = false; stud = false; farkle = false; holdem = false; connectFour = false; reversi = false; fujinet = false; lichess = false;
     const file = event.target.files[0];
     if(file){
       const bytes = new Uint8Array(await file.slice(0,65536).arrayBuffer());
       const identity = new TextDecoder('latin1').decode(bytes);
+      gauntlet = identity.includes('UZROMID1GAUNTLET') || identity.slice(14,46).split('\0')[0] === 'Gauntlet';
       stud = identity.includes('UZROMID1FN5STUD1');
       fujinet = ['FUJITZEE','FNBATTLE','FNCHECK1','FNBACKGM','FNCHNCK1'].some(id => identity.includes('UZROMID1'+id));
       reversi = identity.includes('UZROMID1FNREVRS1');
