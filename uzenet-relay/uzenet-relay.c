@@ -65,7 +65,24 @@ typedef struct {
 	char emu_version[UZRL_EMU_VERSION_LEN];
 	char note[UZRL_LOBBY_NOTE_LEN];
 	uint64_t created_ms;
+	uint64_t guest_joined_ms;             /* for counting matches played */
+	char guest_name[UZRL_NAME_LEN];
+	uint32_t last_result_frame;           /* results reported, counted once */
+	uint64_t last_result_ms;
+	int results;
 } uzrl_room_t;
+
+/* Rankings: per game (app_id) and player name, kept in state_dir/rankings.tsv. */
+#define UZRL_RANKS 4096
+#define UZRL_RANK_PLAYED_MS 60000ULL      /* a guest in a lobby match this long played it */
+#define UZRL_RANK_SAVE_MS 10000ULL        /* the file is written at most this often */
+#define UZRL_RANK_RESULT_GAP_MS 5000ULL   /* one result per room this often */
+typedef struct {
+	uint32_t app_id;
+	char name[UZRL_NAME_LEN];
+	uint32_t played, wins, losses, draws;
+	uint64_t last_ms;
+} uzrl_rank_t;
 
 #define UZRL_DEFAULT_MAX_ROOMS_PER_IP 4
 #define UZRL_MAX_GATEWAYS 4
@@ -192,6 +209,11 @@ typedef struct {
 	uint32_t stream_budget;
 	uint32_t stream_bytes;
 	uzrl_stream_t streams[UZRL_STREAMS];
+	int rank_count;
+	int rank_dirty;
+	uint64_t rank_played_ms;              /* --played-seconds, default UZRL_RANK_PLAYED_MS */
+	uint64_t rank_saved_ms;
+	uzrl_rank_t ranks[UZRL_RANKS];
 } uzrl_server_t;
 
 static volatile sig_atomic_t g_running = 1;
@@ -586,6 +608,99 @@ static void free_stream(uzrl_server_t *srv, uzrl_stream_t *st)
 	memset(st, 0, sizeof(*st));
 }
 
+/*
+ * Rankings. Names are not accounts: anyone may use any free name, so this is
+ * a friendly leaderboard, not a record anyone should rely on. "Player" (the
+ * default name) is not ranked.
+ */
+static uzrl_rank_t *rank_get(uzrl_server_t *srv, uint32_t app_id, const char *name)
+{
+	uzrl_rank_t *r = NULL;
+	if (!name[0] || !strcasecmp(name, "Player")) return NULL;
+	for (int i = 0; i < srv->rank_count; ++i) {
+		if (srv->ranks[i].app_id == app_id && !strncasecmp(srv->ranks[i].name, name, UZRL_NAME_LEN)) return &srv->ranks[i];
+	}
+	if (srv->rank_count < UZRL_RANKS) {
+		r = &srv->ranks[srv->rank_count++];
+	} else {
+		/* Full: the one not seen for longest goes. */
+		r = &srv->ranks[0];
+		for (int i = 1; i < UZRL_RANKS; ++i) if (srv->ranks[i].last_ms < r->last_ms) r = &srv->ranks[i];
+	}
+	memset(r, 0, sizeof(*r));
+	r->app_id = app_id;
+	snprintf(r->name, sizeof(r->name), "%s", name);
+	return r;
+}
+
+/* A guest who stayed a minute or more in a lobby match, or got a result, played it. */
+static void rank_played(uzrl_server_t *srv, uzrl_room_t *room)
+{
+	uint64_t now = now_ms();
+	const char *names[2];
+	if (!room->guest_joined_ms || !(room->room_flags & UZRL_FLAG_EMU_LOBBY) ||
+	    (!room->results && now < room->guest_joined_ms + srv->rank_played_ms)) {
+		room->guest_joined_ms = 0;
+		return;
+	}
+	room->guest_joined_ms = 0;
+	names[0] = room->host_name;
+	names[1] = room->guest_name;
+	if (!strcasecmp(names[0], names[1])) return;
+	for (int i = 0; i < 2; ++i) {
+		uzrl_rank_t *r = rank_get(srv, room->app_id, names[i]);
+		if (!r) continue;
+		r->played++;
+		r->last_ms = now;
+		srv->rank_dirty = 1;
+	}
+}
+
+static void rank_save(uzrl_server_t *srv)
+{
+	char path[300], tmp[310];
+	FILE *f;
+	if (!srv->state_dir[0]) return;
+	snprintf(path, sizeof(path), "%s/rankings.tsv", srv->state_dir);
+	snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+	f = fopen(tmp, "w");
+	if (!f) return;
+	fprintf(f, "# app_id\tplayed\twins\tlosses\tdraws\tname\n");
+	for (int i = 0; i < srv->rank_count; ++i) {
+		const uzrl_rank_t *r = &srv->ranks[i];
+		fprintf(f, "%08X\t%u\t%u\t%u\t%u\t%.*s\n", r->app_id, r->played, r->wins, r->losses, r->draws, UZRL_NAME_LEN - 1, r->name);
+	}
+	if (fclose(f) == 0) rename(tmp, path);
+	srv->rank_dirty = 0;
+	srv->rank_saved_ms = now_ms();
+}
+
+static void rank_load(uzrl_server_t *srv)
+{
+	char path[300], line[256];
+	FILE *f;
+	if (!srv->state_dir[0]) return;
+	snprintf(path, sizeof(path), "%s/rankings.tsv", srv->state_dir);
+	f = fopen(path, "r");
+	if (!f) return;
+	while (fgets(line, sizeof(line), f) && srv->rank_count < UZRL_RANKS) {
+		unsigned app, played, wins, losses, draws;
+		char name[64];
+		uzrl_rank_t *r;
+		if (line[0] == '#') continue;
+		if (sscanf(line, "%x\t%u\t%u\t%u\t%u\t%63[^\t\r\n]", &app, &played, &wins, &losses, &draws, name) != 6) continue;
+		name[UZRL_NAME_LEN - 1] = '\0';
+		sanitize_name(name);
+		r = rank_get(srv, app, name);
+		if (!r) continue;
+		r->played = played;
+		r->wins = wins;
+		r->losses = losses;
+		r->draws = draws;
+	}
+	fclose(f);
+}
+
 static void free_room(uzrl_server_t *srv, uzrl_room_t *room)
 {
 	/* Its stream stays a while, so spectators can watch to the end. */
@@ -742,6 +857,7 @@ static void detach_client_from_room(uzrl_server_t *srv, uzrl_client_t *client, c
 		client->seat_index = 0xFF;
 		return;
 	}
+	if (client->session_id == room->host_session_id || client->session_id == room->guest_session_id) rank_played(srv, room);
 	if (client->session_id == room->host_session_id) {
 		if (room->guest_session_id) {
 			uzrl_client_t *peer = find_client_by_session(srv, room->guest_session_id);
@@ -992,8 +1108,12 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 		send_error(srv, src, src_len, client->session_id, room->room_id, UZRL_ERR_APP_MISMATCH, "app mismatch");
 		return;
 	}
+	if (room->guest_session_id && room->guest_session_id != client->session_id) rank_played(srv, room);
 	room->guest_session_id = client->session_id;
 	room->direct_ok_mask = 0;
+	room->guest_joined_ms = now_ms();
+	room->results = 0;
+	snprintf(room->guest_name, sizeof(room->guest_name), "%s", client->name);
 	client->room_id = room->room_id;
 	client->seat_index = UZRL_ROOM_GUEST_SEAT;
 	fill_room_response(&resp, room, client, room_member_count(room));
@@ -1402,6 +1522,122 @@ static void handle_spectate_req(uzrl_server_t *srv, const struct sockaddr_storag
 	memcpy(resp.data, st->data + offset, n);
 	send_packet_raw(srv, src, src_len, UZRLT_SPECTATE_DATA, 0U, hdr_session_id, 0U, 0U, &resp,
 		(uint16_t)(offsetof(uzrl_spectate_data_t, data) + n));
+}
+
+/*
+ * The host of a lobby match reports who won one (a game's 0x87 hint). Its
+ * names must be the room's two players. The same frame again, or another
+ * result within a few seconds, is not counted.
+ */
+static void handle_result_report(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_client_t *client = find_client_by_session(srv, hdr_session_id);
+	uzrl_room_t *room;
+	uzrl_result_report_t rep;
+	uint32_t frame;
+	uint64_t now = now_ms();
+	uzrl_rank_t *r1, *r2;
+	int p1_host;
+
+	if (!client) client = find_client_by_addr(srv, src, src_len);
+	room = client ? find_room_by_id(srv, client->room_id) : NULL;
+	if (!room || room->host_session_id != client->session_id || !room->guest_session_id || !(room->room_flags & UZRL_FLAG_EMU_LOBBY)) return;
+	if (payload_len < sizeof(rep)) return;
+	update_client_endpoint(client, src, src_len);
+	memcpy(&rep, payload, sizeof(rep));
+	frame = ntohl(rep.frame_be);
+	if (rep.result < UZRL_RESULT_P1 || rep.result > UZRL_RESULT_DRAW) return;
+	if (room->results && (frame == room->last_result_frame || now < room->last_result_ms + UZRL_RANK_RESULT_GAP_MS)) return;
+	rep.p1[UZRL_NAME_LEN - 1] = '\0';
+	rep.p2[UZRL_NAME_LEN - 1] = '\0';
+	sanitize_name(rep.p1);
+	sanitize_name(rep.p2);
+	if (!strcasecmp(room->host_name, room->guest_name)) return;
+	if (!strcasecmp(rep.p1, room->host_name) && !strcasecmp(rep.p2, room->guest_name)) p1_host = 1;
+	else if (!strcasecmp(rep.p1, room->guest_name) && !strcasecmp(rep.p2, room->host_name)) p1_host = 0;
+	else return;
+	room->results++;
+	room->last_result_frame = frame;
+	room->last_result_ms = now;
+	r1 = rank_get(srv, room->app_id, p1_host ? room->host_name : room->guest_name);
+	r2 = rank_get(srv, room->app_id, p1_host ? room->guest_name : room->host_name);
+	if (rep.result == UZRL_RESULT_DRAW) {
+		if (r1) r1->draws++;
+		if (r2) r2->draws++;
+	} else {
+		uzrl_rank_t *w = (rep.result == UZRL_RESULT_P1) ? r1 : r2;
+		uzrl_rank_t *l = (rep.result == UZRL_RESULT_P1) ? r2 : r1;
+		if (w) w->wins++;
+		if (l) l->losses++;
+	}
+	if (r1) r1->last_ms = now;
+	if (r2) r2->last_ms = now;
+	srv->rank_dirty = 1;
+	srv_log(srv, "Result in room %s: %s %s %s", room->room_code, rep.p1,
+		rep.result == UZRL_RESULT_DRAW ? "drew with" : rep.result == UZRL_RESULT_P1 ? "beat" : "lost to", rep.p2);
+}
+
+static int rank_cmp(const void *a, const void *b)
+{
+	const uzrl_rank_t *x = (const uzrl_rank_t *)a;
+	const uzrl_rank_t *y = (const uzrl_rank_t *)b;
+	if (x->wins != y->wins) return x->wins > y->wins ? -1 : 1;
+	if (x->played != y->played) return x->played > y->played ? -1 : 1;
+	if (x->losses != y->losses) return x->losses < y->losses ? -1 : 1;
+	return strcasecmp(x->name, y->name);
+}
+
+/* The leaderboard of one game, or of all games added up per name. */
+static void handle_rankings_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	static uzrl_rank_t list[UZRL_RANKS];
+	uzrl_rankings_req_t req;
+	uzrl_rankings_resp_t resp;
+	uint32_t app_id;
+	unsigned offset, limit;
+	int n = 0;
+
+	memset(&req, 0, sizeof(req));
+	memcpy(&req, payload, payload_len < sizeof(req) ? payload_len : sizeof(req));
+	app_id = ntohl(req.app_id_be);
+	offset = ntohs(req.offset_be);
+	limit = req.limit ? req.limit : UZRL_RANKINGS_MAX;
+	if (limit > UZRL_RANKINGS_MAX) limit = UZRL_RANKINGS_MAX;
+	/* Never answer with more than was sent: the request is padded for its answer. */
+	if (payload_len < offsetof(uzrl_rankings_resp_t, entries)) return;
+	if (limit > (payload_len - offsetof(uzrl_rankings_resp_t, entries)) / sizeof(uzrl_ranking_entry_t))
+		limit = (unsigned)((payload_len - offsetof(uzrl_rankings_resp_t, entries)) / sizeof(uzrl_ranking_entry_t));
+	for (int i = 0; i < srv->rank_count; ++i) {
+		const uzrl_rank_t *r = &srv->ranks[i];
+		int j;
+		if (app_id && r->app_id != app_id) continue;
+		for (j = 0; j < n && strncasecmp(list[j].name, r->name, UZRL_NAME_LEN); ++j) {}
+		if (j == n) {
+			list[n] = *r;
+			++n;
+		} else {
+			list[j].played += r->played;
+			list[j].wins += r->wins;
+			list[j].losses += r->losses;
+			list[j].draws += r->draws;
+		}
+	}
+	qsort(list, (size_t)n, sizeof(list[0]), rank_cmp);
+	memset(&resp, 0, sizeof(resp));
+	resp.total_be = htons((uint16_t)(n > 65535 ? 65535 : n));
+	resp.offset_be = htons((uint16_t)offset);
+	for (unsigned k = offset; k < (unsigned)n && resp.count < limit; ++k) {
+		uzrl_ranking_entry_t *e = &resp.entries[resp.count++];
+		memcpy(e->name, list[k].name, sizeof(e->name));
+		e->played_be = htonl(list[k].played);
+		e->wins_be = htonl(list[k].wins);
+		e->losses_be = htonl(list[k].losses);
+		e->draws_be = htonl(list[k].draws);
+	}
+	send_packet_raw(srv, src, src_len, UZRLT_RANKINGS, 0U, hdr_session_id, 0U, 0U, &resp,
+		(uint16_t)(offsetof(uzrl_rankings_resp_t, entries) + resp.count * sizeof(uzrl_ranking_entry_t)));
 }
 
 static int is_gateway(const uzrl_server_t *srv, const char *ip)
@@ -1880,6 +2116,8 @@ static void handle_packet(uzrl_server_t *srv, const uint8_t *packet, size_t pack
 		case UZRLT_RELAY_DATA: handle_relay_data(srv, src, src_len, sid, rid, hdr.flags, payload, plen); break;
 		case UZRLT_STREAM_DATA: handle_stream_data(srv, src, src_len, sid, payload, plen); break;
 		case UZRLT_SPECTATE_REQ: handle_spectate_req(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_RESULT_REPORT: handle_result_report(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_RANKINGS_REQ: handle_rankings_req(srv, src, src_len, sid, payload, plen); break;
 		default: send_error(srv, src, src_len, sid, rid, UZRL_ERR_UNSUPPORTED, "unsupported packet type"); break;
 	}
 }
@@ -1907,6 +2145,7 @@ static void tick_timeouts(uzrl_server_t *srv)
 	for (int i = 0; i < UZRL_STREAMS; ++i) {
 		if (srv->streams[i].used && srv->streams[i].ended_ms && now > srv->streams[i].ended_ms + UZRL_STREAM_KEEP_MS) free_stream(srv, &srv->streams[i]);
 	}
+	if (srv->rank_dirty && now >= srv->rank_saved_ms + UZRL_RANK_SAVE_MS) rank_save(srv);
 }
 
 static int ensure_state_dir(const char *path)
@@ -1922,8 +2161,9 @@ static void usage(const char *argv0)
 {
 	fprintf(stderr, "Usage: %s [--bind ADDR] [--port PORT] [--state-dir DIR] [--max-rooms-per-ip N]\n"
 		"          [--gateway ADDR]... [--no-chat] [--chat-blocklist FILE] [--admin-token-file FILE]\n"
-		"          [--stream-budget MB] [--verbose]\n"
+		"          [--stream-budget MB] [--played-seconds N] [--verbose]\n"
 		"  --stream-budget MB      memory for match streams that spectators watch (default %u, 0 = off)\n"
+		"  --played-seconds N      a guest this long in a lobby match counts as a match played (default 60)\n"
 		"  --max-rooms-per-ip N    rooms one address may host at once (default %d, 0 = no limit)\n"
 		"  --gateway ADDR          address of a WebSocket gateway, exempt from that limit\n"
 		"  --no-chat               turn off the emulator lobby's chat\n"
@@ -1944,7 +2184,13 @@ static int parse_args(uzrl_server_t *srv, int argc, char **argv)
 	srv->chat_off = 0;
 	srv->chat_next_id = 1U;
 	srv->stream_budget = UZRL_DEFAULT_STREAM_BUDGET;
+	srv->rank_played_ms = UZRL_RANK_PLAYED_MS;
 	for (int i = 1; i < argc; ++i) {
+		if (!strcmp(argv[i], "--played-seconds") && i + 1 < argc) {
+			long s = atol(argv[++i]);
+			srv->rank_played_ms = (uint64_t)(s < 0 ? 0 : s) * 1000ULL;
+			continue;
+		}
 		if (!strcmp(argv[i], "--stream-budget") && i + 1 < argc) {
 			long mb = atol(argv[++i]);
 			if (mb < 0) mb = 0;
@@ -2032,6 +2278,7 @@ int main(int argc, char **argv)
 		perror("ensure_state_dir");
 		return 1;
 	}
+	rank_load(&srv);
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
 	signal(SIGPIPE, SIG_IGN);
@@ -2067,6 +2314,7 @@ int main(int argc, char **argv)
 		}
 		tick_timeouts(&srv);
 	}
+	if (srv.rank_dirty) rank_save(&srv);
 	srv_log(&srv, "uzenet-relay shutting down");
 	close(srv.sockfd);
 	return 0;

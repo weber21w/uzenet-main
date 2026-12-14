@@ -332,6 +332,35 @@ The lobby list marks a match whose host streams with `SPECTATE (0x80)`.
 `LOBBY_LIST_REQ` with `flags` `WATCHABLE (0x02)` lists only matches being
 played that stream.
 
+### Rankings: `RESULT_REPORT (0x1D)`, `RANKINGS_REQ (0x1C)` -> `RANKINGS (0x3D)`
+
+The relay keeps, per game (`app_id`) and player name, matches played, wins,
+losses and draws, in `state_dir/rankings.tsv` (written at most every 10
+seconds and on exit; 4096 rows, the longest unseen dropped first). Names are
+compared without case; the default name `Player` is not ranked. Names are
+not accounts, so this is a friendly leaderboard, not a record.
+
+**Played.** When the guest of a lobby room (`EMU_LOBBY`) leaves, or the room
+closes, the match counts as played for both players if the guest was in it
+for `--played-seconds` (default 60) or a result came.
+
+**Host -> relay.** `RESULT_REPORT` carries `uzrl_result_report_t`: `result`
+(`P1 (1)`, `P2 (2)` or `DRAW (3)`), 3 reserved bytes, `frame_be` (the match
+frame it came at), `p1[16]` and `p2[16]`, the players' names. The relay
+takes it only from the host of a lobby room with a guest, and only when the
+two names are the room's host and guest (in either order; the host may be
+player 2). A report for the same frame, or within 5 seconds of the last one
+in the room, is ignored, so a host may send it more than once. No reply.
+
+**Anyone -> relay.** `RANKINGS_REQ` carries `uzrl_rankings_req_t`: `app_id_be`
+(0 for all games, adding up each name's rows), `offset_be`, `limit` (at most
+8), a reserved byte, then padding. No session is needed. `RANKINGS`
+(`uzrl_rankings_resp_t`) carries `total_be` (players ranked), `offset_be`,
+`count`, 3 reserved bytes, then `count` entries of `name[16]`, `played_be`,
+`wins_be`, `losses_be`, `draws_be`, ordered by wins, then played, then fewest
+losses. The answer is never longer than the request's payload: the request
+is padded for the entries it wants (8 + 32 bytes each).
+
 ### `GATEWAY_CLIENT (0x18)`
 
 Sent by a WebSocket gateway on each of its UDP sockets, before anything else:
