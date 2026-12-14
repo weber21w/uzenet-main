@@ -12,18 +12,23 @@ typedef int8_t s8;
 typedef uint16_t u16;
 typedef int16_t s16;
 
-#define BTN_LEFT 0x0001
-#define BTN_RIGHT 0x0002
-#define BTN_UP 0x0004
-#define BTN_DOWN 0x0008
-#define BTN_A 0x0010
-#define BTN_B 0x0020
-#define BTN_X 0x0040
-#define BTN_Y 0x0080
-#define BTN_SL 0x0100
-#define BTN_SR 0x0200
-#define BTN_START 0x0400
-#define BTN_SELECT 0x0800
+#define BTN_B 1
+#define BTN_Y 2
+#define BTN_SELECT 4
+#define BTN_START 8
+#define BTN_UP 16
+#define BTN_DOWN 32
+#define BTN_LEFT 64
+#define BTN_RIGHT 128
+#define BTN_A 256
+#define BTN_X 512
+#define BTN_SL 1024
+#define BTN_SR 2048
+#define MOUSE_SIGNATURE 0x8000
+#define SCREEN_TILES_H 40
+#define SCREEN_TILES_V 28
+#define TILE_WIDTH 6
+#define TILE_HEIGHT 8
 
 #define PC_WAVE 1
 #define PC_ENV_SPEED 2

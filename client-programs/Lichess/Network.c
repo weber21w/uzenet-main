@@ -182,6 +182,8 @@ void Uzenet_FrameTick(void) {
 	}
 }
 
+void __attribute__((weak)) Uzenet_OnFrame(void) {}
+
 void Uzenet_WaitVsync(uint8_t frames) {
 	while (frames--) {
 		for (;;) {
@@ -193,6 +195,7 @@ void Uzenet_WaitVsync(uint8_t frames) {
 		}
 		Uzenet_FrameTick();
 		Uzenet_Update();
+		Uzenet_OnFrame();
 	}
 }
 

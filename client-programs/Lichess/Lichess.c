@@ -8,6 +8,7 @@
 #include "ChessBoard.h"
 #include "LichessProtocol.h"
 #include "Network.h"
+#include "Input.h"
 #include "Lichess.h"
 
 #define EVENT_HELLO 0x01
@@ -75,9 +76,43 @@ static uint8_t opponent_flash;
 static uint16_t white_seconds;
 static uint16_t black_seconds;
 static LchMove local_move;
+static uint8_t ui_game_tiles;
+static uint8_t pointer_visible, pointer_x, pointer_y, pointer_under, pointer_tile;
+
+#define POPUP_X 5
+#define POPUP_Y 8
+#define POPUP_W 22
+#define POPUP_H 12
+static uint8_t popup_under[POPUP_W * POPUP_H];
+static uint8_t popup_visible;
 
 static void process_events(void);
 static void draw_board(void);
+static void popup_copy(uint8_t restore);
+
+static void hide_pointer(void) {
+	if (pointer_visible) {
+		uint16_t offset = pointer_x + (uint16_t)pointer_y * 40;
+		if (vram[offset] == pointer_tile) vram[offset] = pointer_under;
+		pointer_visible = 0;
+	}
+}
+
+static void show_pointer(void) {
+	hide_pointer();
+	if (!input.mouse_present) return;
+	pointer_x = input.x / TILE_WIDTH;
+	pointer_y = input.y / TILE_HEIGHT;
+	pointer_under = vram[pointer_x + (uint16_t)pointer_y * 40];
+	pointer_tile = ui_game_tiles ? GAME_TEXT_LEFT : MENU_FONT_START + '>' - ' ';
+	SetTile(pointer_x, pointer_y, pointer_tile);
+	pointer_visible = 1;
+}
+
+void Uzenet_OnFrame(void) {
+	hide_pointer();
+	Input_Update();
+}
 
 static void play_sound(uint8_t sound_event) {
 	if (settings & SETTINGS_SOUND) {
@@ -92,7 +127,7 @@ static void play_song(char *song) {
 }
 
 static void wait_release(void) {
-	while (ReadJoypad(0) | ReadJoypad(1)) {
+	while (input.buttons) {
 		Uzenet_WaitVsync(1);
 		process_events();
 	}
@@ -136,6 +171,8 @@ static void show_menu(void) {
 	uint8_t menu_cursor = 0;
 	uint16_t buttons = 0;
 
+	hide_pointer();
+	ui_game_tiles = 0;
 	SetTileTable(menu);
 	SetFontTilesIndex(MENU_FONT_START);
 	ClearVram();
@@ -158,8 +195,24 @@ static void show_menu(void) {
 		Print(19, 24, yesno[(settings & SETTINGS_MUSIC) != 0]);
 		Print(10, (uint8_t)(20 + menu_cursor), PSTR(">"));
 		print_network_status();
+		if (input.mouse_present && input.mouse_moved && input.x / TILE_WIDTH >= 10
+			&& input.y / TILE_HEIGHT >= 20 && input.y / TILE_HEIGHT <= 24) {
+			menu_cursor = input.y / TILE_HEIGHT - 20;
+		}
+		show_pointer();
 
-		buttons = ReadJoypad(0) | ReadJoypad(1);
+		buttons = input.buttons;
+		if (buttons & INPUT_MOUSE_LEFT) {
+			uint8_t row = input.y / TILE_HEIGHT;
+			if (input.x / TILE_WIDTH >= 10 && row >= 20 && row <= 24) {
+				menu_cursor = row - 20;
+				buttons = BTN_RIGHT;
+			} else if (row == 26 && input.x / TILE_WIDTH >= 10) {
+				buttons = BTN_START;
+			} else {
+				buttons = 0;
+			}
+		}
 		if (!buttons) {
 			continue;
 		}
@@ -222,6 +275,8 @@ static void show_menu(void) {
 }
 
 static void show_connection_screen(const char *message) {
+	hide_pointer();
+	ui_game_tiles = 0;
 	SetTileTable(menu);
 	SetFontTilesIndex(MENU_FONT_START);
 	ClearVram();
@@ -240,13 +295,13 @@ static uint8_t wait_for_network(void) {
 		}
 		if (uzenet_step == UN_STEP_ERROR) {
 			show_connection_screen(PSTR("A retry  SELECT back"));
-			if (ReadJoypad(0) & BTN_A) {
+			if (input.buttons & (BTN_A | INPUT_MOUSE_LEFT)) {
 				wait_release();
 				Uzenet_Retry();
 				show_connection_screen(PSTR("Connecting..."));
 			}
 		}
-		if ((ReadJoypad(0) | ReadJoypad(1)) & BTN_SELECT) {
+		if (input.buttons & (BTN_SELECT | INPUT_MOUSE_RIGHT)) {
 			wait_release();
 			return 0;
 		}
@@ -281,7 +336,7 @@ static void print_seek_error(uint8_t code) {
 	}
 	Print(12, 22, PSTR("press a button"));
 	wait_release();
-	while (!(ReadJoypad(0) | ReadJoypad(1))) {
+	while (!(input.buttons)) {
 		Uzenet_WaitVsync(1);
 	}
 	wait_release();
@@ -341,7 +396,7 @@ static uint8_t begin_seek(void) {
 			print_seek_error(code);
 			return 0;
 		}
-		if ((ReadJoypad(0) | ReadJoypad(1)) & BTN_SELECT) {
+		if (input.buttons & (BTN_SELECT | INPUT_MOUSE_RIGHT)) {
 			LchOneByte cancel = {LCH_CL_CANCEL_SEEK};
 			wait_release();
 			(void)send_packet(&cancel, sizeof(cancel));
@@ -480,6 +535,76 @@ static void show_status(const char *message) {
 	print_game_text(28, 27, message);
 }
 
+static void popup_copy(uint8_t restore) {
+	hide_pointer();
+	for (uint8_t y = 0; y < POPUP_H; ++y) {
+		for (uint8_t x = 0; x < POPUP_W; ++x) {
+			uint16_t offset = POPUP_X + x + (uint16_t)(POPUP_Y + y) * 40;
+			uint16_t saved = x + (uint16_t)y * POPUP_W;
+			if (restore) vram[offset] = popup_under[saved];
+			else popup_under[saved] = vram[offset];
+		}
+	}
+	if (restore) popup_visible = 0;
+}
+
+static void draw_game_menu(uint8_t confirm, uint8_t selected) {
+	for (uint8_t y = 0; y < POPUP_H; ++y) {
+		for (uint8_t x = 0; x < POPUP_W; ++x) {
+			SetTile(POPUP_X + x, POPUP_Y + y,
+				x == 0 || x == POPUP_W - 1 || y == 0 || y == POPUP_H - 1 ? 172 : 0);
+		}
+	}
+	print_game_text(11, 10, confirm ? PSTR("RESIGN GAME") : PSTR("GAME MENU"));
+	print_game_text(11, 12, confirm ? PSTR("CANCEL") : PSTR("RESUME"));
+	print_game_text(11, 14, PSTR("RESIGN"));
+	print_game_text(23, (uint8_t)(12 + selected * 2), PSTR("<"));
+	print_game_text(6, 17, PSTR("CLOCKS KEEP RUNNING"));
+	popup_visible = 1;
+	show_pointer();
+}
+
+/* Cover only the board, leaving live clocks, move log and status unobscured.
+ * Keep rendering cheap enough for the AVR's blanking interval. Board state is
+ * still updated by events and redrawn when the menu closes. */
+static uint8_t game_menu(void) {
+	uint8_t selected = 0, confirm = 0, result = 0;
+	wait_release();
+	popup_copy(0);
+	for (;;) {
+		uint16_t buttons;
+		Uzenet_WaitVsync(1);
+		process_events();
+		if (game_finished) break;
+		draw_clocks();
+		draw_game_menu(confirm, selected);
+		buttons = input.pressed;
+		if (buttons & (BTN_SELECT | BTN_B | INPUT_MOUSE_RIGHT)) {
+			break;
+		}
+		if (buttons & BTN_UP) selected = 0;
+		else if (buttons & BTN_DOWN) selected = 1;
+		if (input.mouse_present && (input.mouse_moved || (buttons & INPUT_MOUSE_LEFT))) {
+			uint8_t row = input.y / TILE_HEIGHT;
+			if (input.x / TILE_WIDTH >= 7 && input.x / TILE_WIDTH <= 24
+				&& (row == 12 || row == 14)) selected = (row - 12) / 2;
+			else buttons &= (uint16_t)~INPUT_MOUSE_LEFT;
+		}
+		if (buttons & (BTN_A | BTN_START | INPUT_MOUSE_LEFT)) {
+			if (selected == 0) break;
+			if (confirm) {
+				result = !game_finished;
+				break;
+			}
+			confirm = 1;
+			selected = 0;
+		}
+	}
+	popup_copy(1);
+	wait_release();
+	return result && !game_finished;
+}
+
 static void log_move(const LchMove *move, uint8_t moving_side) {
 	uint8_t y;
 	uint16_t number;
@@ -523,12 +648,24 @@ static uint8_t select_square(uint8_t *position, uint8_t *selected) {
 		if (game_finished || uzenet_step == UN_STEP_ERROR) {
 			return 0;
 		}
-		buttons = ReadJoypad(0);
-		if (buttons & BTN_SELECT) {
-			resign_requested = 1;
-			wait_release();
-			return 0;
+		buttons = input.buttons;
+		if (buttons & (BTN_SELECT | INPUT_MOUSE_RIGHT)) {
+			if (game_menu()) {
+				resign_requested = 1;
+				return 0;
+			}
+			continue;
 		}
+		if (input.mouse_present && (input.mouse_moved || (buttons & INPUT_MOUSE_LEFT))) {
+			uint8_t x = input.x / TILE_WIDTH;
+			uint8_t y = input.y / TILE_HEIGHT;
+			if (x >= BOARD_OFFSET_X && x < BOARD_OFFSET_X + BOARD_SQUARE_SIZE_X * 8
+				&& y >= BOARD_OFFSET_Y && y < BOARD_OFFSET_Y + BOARD_SQUARE_SIZE_Y * 8) {
+				*position = (uint8_t)(((y - BOARD_OFFSET_Y) / BOARD_SQUARE_SIZE_Y) * 16
+					+ (x - BOARD_OFFSET_X) / BOARD_SQUARE_SIZE_X);
+			} else buttons &= (uint16_t)~INPUT_MOUSE_LEFT;
+		}
+		show_pointer();
 		if (buttons & BTN_LEFT) {
 			if ((*position & 7) != 0) {
 				--*position;
@@ -557,7 +694,7 @@ static uint8_t select_square(uint8_t *position, uint8_t *selected) {
 			} else {
 				play_sound(SOUND_CANT_MOVE_CURSOR);
 			}
-		} else if (buttons & (BTN_A | BTN_B | BTN_X | BTN_Y | BTN_SL | BTN_SR)) {
+		} else if (buttons & (BTN_A | BTN_B | BTN_X | BTN_Y | BTN_SL | BTN_SR | INPUT_MOUSE_LEFT)) {
 			*selected = square_from_display(*position);
 			play_sound(SOUND_SELECT);
 			wait_release();
@@ -613,7 +750,22 @@ static uint8_t choose_promotion(uint8_t destination) {
 			return LCH_PROMO_NONE;
 		}
 		++blink_status;
-		buttons = ReadJoypad(0);
+		buttons = input.buttons;
+		if (buttons & (BTN_SELECT | INPUT_MOUSE_RIGHT)) {
+			if (game_menu()) {
+				resign_requested = 1;
+				return LCH_PROMO_NONE;
+			}
+			continue;
+		}
+		if (input.mouse_present && (input.mouse_moved || (buttons & INPUT_MOUSE_LEFT))) {
+			uint8_t x = input.x / TILE_WIDTH, y = input.y / TILE_HEIGHT;
+			if (x >= BOARD_PROMOTION_X + 1 && x < BOARD_PROMOTION_X + 13
+				&& y >= BOARD_PROMOTION_Y + 1 && y < BOARD_PROMOTION_Y + 4) {
+				selected_piece = (x - BOARD_PROMOTION_X - 1) / BOARD_SQUARE_SIZE_X;
+			} else buttons &= (uint16_t)~INPUT_MOUSE_LEFT;
+		}
+		show_pointer();
 		if (buttons & BTN_LEFT) {
 			if (selected_piece != 0) {
 				--selected_piece;
@@ -626,7 +778,7 @@ static uint8_t choose_promotion(uint8_t destination) {
 				play_sound(SOUND_MOVE_CURSOR);
 			}
 			wait_release();
-		} else if (buttons & (BTN_A | BTN_B | BTN_X | BTN_Y | BTN_SL | BTN_SR)) {
+		} else if (buttons & (BTN_A | BTN_B | BTN_X | BTN_Y | BTN_SL | BTN_SR | INPUT_MOUSE_LEFT)) {
 			(void)destination;
 			play_sound(SOUND_SELECT);
 			wait_release();
@@ -693,11 +845,13 @@ restart_selection:
 		move->promo = choose_promotion(target);
 	}
 	blinking1 = blinking2 = 0xFF;
-	return !game_finished;
+	return !game_finished && !resign_requested;
 }
 
 static void init_game(void) {
 	TimeControl selected;
+	hide_pointer();
+	ui_game_tiles = 1;
 	SetTileTable(game);
 	ClearVram();
 	DrawMap2(0, 0, game_board);
@@ -777,6 +931,7 @@ static void process_events(void) {
 		event_flags &= (uint8_t)~EVENT_OPP_MOVE;
 	}
 	if (event_flags & EVENT_ERROR) {
+		if (resign_requested == 2) resign_requested = 0;
 		if (error_event.code == LCH_ERR_REMOTE_CLOSED
 			|| error_event.code == LCH_ERR_NO_GAME
 			|| error_event.code == LCH_ERR_ALREADY_GAME) {
@@ -806,6 +961,7 @@ static void process_events(void) {
 static void send_resign(void) {
 	LchOneByte resign = {LCH_CL_RESIGN};
 	if (send_packet(&resign, sizeof(resign))) {
+		resign_requested = 2;
 		show_status(PSTR("RESIGNING"));
 	}
 }
@@ -831,7 +987,7 @@ static void show_game_result(void) {
 		show_status(PSTR("GAME ENDED"));
 	}
 	wait_release();
-	while (!(ReadJoypad(0) | ReadJoypad(1))) {
+	while (!(input.buttons)) {
 		draw_board();
 	}
 	wait_release();
@@ -843,11 +999,11 @@ static void play_game(void) {
 		if (game_finished) {
 			break;
 		}
-		if (resign_requested) {
+		if (resign_requested == 1) {
 			resign_requested = 0;
 			send_resign();
 		}
-		if (side_to_move == local_side && !pending_move) {
+		if (side_to_move == local_side && !pending_move && !resign_requested) {
 			show_status(PSTR("YOUR TURN"));
 			if (read_local_move(&local_move)) {
 				if (send_packet(&local_move, sizeof(local_move))) {
@@ -858,11 +1014,10 @@ static void play_game(void) {
 		} else {
 			uint16_t buttons;
 			draw_board();
-			buttons = ReadJoypad(0) | ReadJoypad(1);
-			if (buttons & BTN_SELECT) {
-				wait_release();
-				send_resign();
-			}
+			buttons = input.buttons;
+			show_pointer();
+			if ((buttons & (BTN_SELECT | INPUT_MOUSE_RIGHT)) && game_menu())
+				resign_requested = 1;
 		}
 	}
 	show_game_result();
@@ -947,6 +1102,7 @@ int main(void) {
 			& (SETTINGS_SOUND | SETTINGS_MUSIC | SETTINGS_RATED);
 	}
 
+	Input_Init();
 	Uzenet_Init();
 	for (;;) {
 		show_menu();

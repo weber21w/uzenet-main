@@ -25,6 +25,7 @@ void Uzenet_Retry(void);
 void Uzenet_Update(void);
 void Uzenet_FrameTick(void);
 void Uzenet_WaitVsync(uint8_t frames);
+void Uzenet_OnFrame(void);
 
 uint8_t Uzenet_IsReady(void);
 uint8_t Uzenet_TxIdle(void);

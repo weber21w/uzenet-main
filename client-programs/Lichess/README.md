@@ -37,7 +37,22 @@ Lichess before starting a fresh game on Uzebox.
 - A/B/X/Y/L/R: select square or promotion piece
 - Start: begin matchmaking
 - Select while seeking: cancel
-- Select during a game: resign
+- Select during a game: open the game menu
+- In the game menu: D-pad selects Resume/Resign, A confirms, B/Select closes
+- Resign opens a second confirmation with Cancel selected by default
+
+SNES/Hyperkin mice work on either controller port alongside a joypad on the
+other port. Move the pointer and left-click a source square, then a destination;
+left-click also chooses a promotion. Right-click opens/closes the game menu.
+In the setup menu, click a setting to cycle it or click the Start prompt to play.
+Online clocks keep running while the game menu is open. The board redraws with
+any moves received during the popup when it closes.
+
+The mouse reader follows UzeVBP's spaced standard/extended-word transaction and
+sign-magnitude axis decoding. It polls once per frame with automatic kernel
+controller reads disabled, so a VSync cannot relatch the bus halfway through a
+mouse packet. Mouse clicks use distinct input bits rather than joypad A/X.
+Physical Hyperkin testing remains separate from the decoder/emulator checks.
 
 Only Rapid-or-slower public seeks are offered. Both rated and casual games use
 the player's own Lichess account. The ROM refuses public matchmaking through
@@ -113,3 +128,5 @@ separate from this software check.
 
 Add `--guest-ai` to test that same ROM through the server's shared AI path.
 Its results are written under `default/transport-verification/guest-ai/`.
+The transport test also checks the popup, live clock updates, cancelling the
+resign confirmation, and an explicitly confirmed resignation.

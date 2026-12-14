@@ -12,8 +12,26 @@ volatile uint8_t uzenet_error;
 static uint8_t simulate_handshake;
 static uint8_t handshake_capabilities;
 static uint8_t new_game_requests;
-static uint8_t joy_reads;
 static uint8_t personal_account_prompt;
+static const uint16_t *input_script;
+static uint8_t input_count, input_offset;
+static uint16_t frame_buttons;
+static uint8_t frames;
+static uint8_t inject_clock_frame;
+static uint8_t inject_end_frame;
+
+void Input_ReadRaw(InputRaw *raw) {
+	*raw = (InputRaw){{frame_buttons, 0}, {0, 0}};
+}
+
+static void script(const uint16_t *buttons, uint8_t count) {
+	input_script = buttons;
+	input_count = count;
+	input_offset = 0;
+	frames = 0;
+	frame_buttons = 0;
+	Input_Init();
+}
 
 void SetTileTable(const void *table) { (void)table; }
 void SetFontTilesIndex(uint8_t index) { (void)index; }
@@ -31,12 +49,26 @@ void SetTile(uint8_t x, uint8_t y, uint8_t tile) {
 }
 uint16_t ReadJoypad(uint8_t joypad) {
 	(void)joypad;
-	return joy_reads++ == 2 ? BTN_A : 0;
+	return 0;
 }
 void TriggerFx(uint8_t patch, uint8_t volume, bool retrigger) {
 	(void)patch; (void)volume; (void)retrigger;
 }
-void Uzenet_WaitVsync(uint8_t frames) { (void)frames; }
+void Uzenet_WaitVsync(uint8_t count) {
+	while (count--) {
+		assert(++frames < 100);
+		frame_buttons = input_offset < input_count ? input_script[input_offset++] : 0;
+		Uzenet_OnFrame();
+		if (inject_clock_frame && frames == inject_clock_frame) {
+			LchClock clock = {LCH_SV_CLOCK, 0, 1, 2, 1, 3};
+			Uzenet_OnTunnelFrame(LCH_TUNNEL, (const uint8_t *)&clock, sizeof(clock));
+		}
+		if (inject_end_frame && frames == inject_end_frame) {
+			LchGameEnd end = {LCH_SV_GAME_END, LCH_RESULT_LOSS, 1, 0};
+			Uzenet_OnTunnelFrame(LCH_TUNNEL, (const uint8_t *)&end, sizeof(end));
+		}
+	}
+}
 uint8_t Uzenet_TrySendTunnel(uint8_t tunnel, const void *payload, uint8_t length) {
 	const uint8_t *packet = payload;
 	assert(tunnel == LCH_TUNNEL);
@@ -139,7 +171,8 @@ int main(void) {
 	/* A fallback HELLO must never result in a public seek. */
 	simulate_handshake = 1;
 	handshake_capabilities = LCH_CAP_SHARED_ACCOUNT;
-	joy_reads = 0;
+	const uint16_t dismiss[] = {BTN_A, 0};
+	script(dismiss, sizeof(dismiss) / sizeof(dismiss[0]));
 	assert(begin_seek() == 0);
 	assert(personal_account_prompt && new_game_requests == 0);
 	handshake_capabilities = 0;
@@ -150,6 +183,54 @@ int main(void) {
 	handshake_capabilities = LCH_CAP_GUEST_AI;
 	assert(begin_seek() == 1);
 	assert(new_game_requests == 2);
+
+	/* Opening the menu and selecting Resume never requests resignation. */
+	reset_game();
+	const uint16_t resume[] = {BTN_A, 0};
+	script(resume, sizeof(resume) / sizeof(resume[0]));
+	assert(game_menu() == 0 && !resign_requested);
+
+	/* A first Resign choice opens confirmation with Cancel selected. */
+	const uint16_t cancel[] = {BTN_DOWN, 0, BTN_A, 0, BTN_A, 0};
+	script(cancel, sizeof(cancel) / sizeof(cancel[0]));
+	assert(game_menu() == 0 && !resign_requested);
+
+	/* Explicit second confirmation is required; network clocks keep flowing. */
+	const uint16_t confirm[] = {BTN_DOWN, 0, BTN_A, 0, BTN_DOWN, 0, BTN_A, 0};
+	script(confirm, sizeof(confirm) / sizeof(confirm[0]));
+	inject_clock_frame = 4;
+	assert(game_menu() == 1);
+	assert(white_seconds == 258 && black_seconds == 259);
+	inject_clock_frame = 0;
+	assert(vram[11 + 10 * 40] != GAME_TEXT_A + 'R' - 'A');
+
+	/* A game ending while confirmation is open closes the popup safely. */
+	script(confirm, sizeof(confirm) / sizeof(confirm[0]));
+	inject_end_frame = 4;
+	assert(game_menu() == 0 && game_finished && !popup_visible);
+	inject_end_frame = 0;
+
+	/* Actual mouse words select a board square without becoming pad buttons. */
+	reset_game();
+	const uint16_t click[] = {MOUSE_SIGNATURE | 0x0200, MOUSE_SIGNATURE};
+	script(click, sizeof(click) / sizeof(click[0]));
+	input.x = (BOARD_OFFSET_X + 4 * BOARD_SQUARE_SIZE_X + 1) * TILE_WIDTH;
+	input.y = (BOARD_OFFSET_Y + 6 * BOARD_SQUARE_SIZE_Y + 1) * TILE_HEIGHT;
+	uint8_t position = 0, square = 0;
+	assert(select_square(&position, &square) && square == 12 && position == 0x64);
+
+	/* A left click outside the board never selects the previous square. */
+	const uint16_t outside[] = {MOUSE_SIGNATURE | 0x0200, MOUSE_SIGNATURE, BTN_A, 0};
+	script(outside, sizeof(outside) / sizeof(outside[0]));
+	input.x = input.y = 0;
+	position = 0x64;
+	assert(select_square(&position, &square) && square == 12 && frames == 4);
+
+	/* The mouse can activate Resume in the popup. */
+	script(click, sizeof(click) / sizeof(click[0]));
+	input.x = 12 * TILE_WIDTH;
+	input.y = 12 * TILE_HEIGHT;
+	assert(game_menu() == 0);
 
 	puts("PASS: ROM move confirmation, reply ordering, castling, rejection, personal account seek");
 	return 0;

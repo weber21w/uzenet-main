@@ -18,7 +18,7 @@ KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
 KERNEL_OPTIONS  = -DVIDEO_MODE=5 -DINTRO_LOGO=1 -DSOUND_CHANNEL_4_ENABLE=1 -DSOUND_CHANNEL_2_ENABLE=1 -DSOUND_CHANNEL_3_ENABLE=1 -DSOUND_MIXER=1
 KERNEL_OPTIONS += -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DENABLE_MIXER=1
 KERNEL_OPTIONS += -DUART=2 -DUART_RX_BUFFER_SIZE=256 -DUART_TX_BUFFER_SIZE=64
-KERNEL_OPTIONS += -DCONTROLLERS_VSYNC_READ=1
+KERNEL_OPTIONS += -DCONTROLLERS_VSYNC_READ=0
 
 ## Options common to compile, link and assembly rules
 COMMON = -mmcu=$(MCU)
@@ -50,7 +50,7 @@ HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
 
 
 ## Objects that must be built in order to link
-OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAME).o ChessBoard.o Network.o
+OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAME).o ChessBoard.o Network.o Input.o InputHardware.o
 
 ## Objects explicitly added by the user
 LINKONLYOBJECTS =
@@ -61,6 +61,9 @@ INCLUDES = -I"$(KERNEL_DIR)"
 ## Build
 .DELETE_ON_ERROR:
 all: $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
+
+# Kernel options affect controller-bus ownership; rebuild when they change.
+$(OBJECTS): Makefile
 
 ## Compile Kernel files
 uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s
@@ -86,6 +89,12 @@ ChessBoard.o: ../ChessBoard.c ../ChessBoard.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 Network.o: ../Network.c ../Network.h ../../../uzenet-uzebox-client/uzenet_boot_client.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+Input.o: ../Input.c ../Input.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+InputHardware.o: ../InputHardware.c ../Input.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 UzenetCredentials.o: ../UzenetCredentials.c ../UzenetCredentials.h

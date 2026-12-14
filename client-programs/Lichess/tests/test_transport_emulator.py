@@ -404,7 +404,32 @@ def main():
             assert memory('side_to_move') == bytes((0,))
             advance(lambda: tiles(15, 14) != bytes((173,)))
             command('SCREENSHOT ' + str((args.output / 'moves-confirmed.png').resolve()))
-            press(4)  # SELECT resigns from the active game.
+            def text_tiles(value):
+                return bytes(201 + ord(character) - ord('A') if character != ' ' else 0
+                             for character in value)
+
+            press(4)  # SELECT opens a menu without sending a resignation.
+            advance(lambda: tiles(11, 10, 9) == text_tiles('GAME MENU'))
+            assert '/api/board/game/game1234/resign' not in fixture.requests
+            fixture.updates.put(dict(type='gameState', moves=' '.join(fixture.moves),
+                                     wtime=597000, btime=596000, status='started'))
+            advance(lambda: memory('white_seconds', 2) == bytes((85, 2)))
+            run(15)  # Let the complete modal frame reach the capture surface.
+            command('SCREENSHOT ' + str((args.output / 'game-menu.png').resolve()))
+            press(32)   # DOWN selects Resign.
+            press(256)  # A opens confirmation, with Cancel selected.
+            advance(lambda: tiles(11, 10, 11) == text_tiles('RESIGN GAME'))
+            assert '/api/board/game/game1234/resign' not in fixture.requests
+            run(15)
+            command('SCREENSHOT ' + str((args.output / 'resign-confirm.png').resolve()))
+            press(256)  # Cancel keeps playing and preserves the live position.
+            assert '/api/board/game/game1234/resign' not in fixture.requests
+            assert memory('board', 64)[28] == 1 and memory('board', 64)[36] == 9
+            press(4)
+            press(32)
+            press(256)
+            press(32)   # Explicitly select Resign on the confirmation page.
+            press(256)
             advance(lambda: memory('game_finished') == bytes((1,)))
             expected_status = bytes(201 + ord(character) - ord('A') if character != ' ' else 0
                                     for character in 'YOU LOSE')
@@ -425,6 +450,7 @@ def main():
                       'certificate_authentication': True, 'room_tunnel': 6,
                       'move_acknowledged': True, 'opponent_move_rendered': True,
                       'resignation_verified': True, 'moves': fixture.moves,
+                      'resign_confirmation': True, 'menu_live_clock_verified': True,
                       'rom_sha256': hashlib.sha256((PROJECT / 'default/Lichess.uze').read_bytes()).hexdigest(),
                       'requests': fixture.requests}
             (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
