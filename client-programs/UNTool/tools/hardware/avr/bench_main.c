@@ -5,6 +5,7 @@
 #include "uzebox.h"
 #include "platform_uart.h"
 #include "platform_sd.h"
+#include "esp_tools.h"
 #include "platform_spi.h"
 #include "esp_hw.h"
 #include "esp_rom.h"

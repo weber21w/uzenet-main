@@ -5,13 +5,13 @@ BENCH_OBJECTS = $(filter-out UNTool.o pff.o diskio.o esp_rom.o esp_hw.o platform
 .PHONY: hardware-bench
 hardware-bench: $(BENCH_BUILD)/HWTEST.UZE
 $(BENCH_BUILD)/bench_main.o: $(BENCH_SRC)/bench_main.c $(BENCH_BUILD)/bench_assets.h
-	$(CC) $(CFLAGS) $(INCLUDES) -I.. -I$(BENCH_SRC) -I$(BENCH_BUILD) -UPF_USE_WRITE -DPF_USE_WRITE=1 -c $< -o $@
+	$(CC) $(CFLAGS) $(INCLUDES) -Werror=implicit-function-declaration -I.. -I$(BENCH_SRC) -I$(BENCH_BUILD) -UPF_USE_WRITE -DPF_USE_WRITE=1 -c $< -o $@
 $(BENCH_BUILD)/bench_rom.o: $(BENCH_SRC)/bench_rom.c $(BENCH_BUILD)/bench_stub.h
 	$(CC) $(CFLAGS) $(INCLUDES) -I.. -I$(BENCH_SRC) -I$(BENCH_BUILD) -c $< -o $@
 $(BENCH_BUILD)/bench_md5.o: $(BENCH_SRC)/bench_md5.c $(BENCH_SRC)/bench_md5.h
 	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
 $(BENCH_BUILD)/HWTEST.elf: $(BENCH_OBJECTS) $(BENCH_BUILD)/bench_main.o $(BENCH_BUILD)/bench_rom.o $(BENCH_BUILD)/bench_md5.o
-	$(CC) $(LDFLAGS) $^ -o $@
+	$(CC) $(LDFLAGS) -Werror=lto-type-mismatch $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
 $(BENCH_BUILD)/HWTEST.hex: $(BENCH_BUILD)/HWTEST.elf
