@@ -219,6 +219,7 @@ sent:
 - `age_s_be`: seconds since the match was created
 - `member_count`
 - `flags`: `PUBLIC_ROOM | EMU_LOBBY`, plus `IN_PROGRESS (0x40)` once a guest has joined
+  and `SPECTATE (0x80)` when the host streams the match (see Spectating)
 - `note[32]`: the host's note, empty if none
 
 A relay without the lobby answers `ERROR` (`UNSUPPORTED`). Lobby matches also
@@ -290,6 +291,46 @@ title and note are shortened if needed, never the code. One sender's matches
 are announced at most once a minute, the announcement counts against the
 sender's chat limits, and none is posted with `--no-chat`. Hosting a match
 also makes the host's name theirs, as posting does.
+
+### Spectating: `STREAM_DATA (0x1A)`, `SPECTATE_REQ (0x1B)`
+
+The host of a lobby match may stream it so others can watch. The stream is
+the emulator's match replay (CUzeboxEX `documentation/match-replay-format.md`):
+a header with the start state, then each frame's inputs. The relay only stores
+bytes; it does not read them.
+
+**Host -> relay.** `STREAM_DATA` carries `uzrl_stream_data_t`: `stream_id_be`
+(any number but 0, new for each match), `offset_be`, `flags`, 3 reserved
+bytes, then up to 1024 bytes of the stream. The relay takes it only from the
+room's host. A piece is kept when it starts at or before the length the relay
+has (the part it already has is skipped); a piece past that is ignored.
+Either way the relay answers `STREAM_ACK (0x3B)`, `uzrl_stream_ack_t`:
+`stream_id_be`, `length_be` (bytes it has), `spectators_be` (addresses that
+asked for the stream in the last 10 seconds). The host resends from
+`length` whatever was lost. A piece at offset 0 with a new `stream_id` (or
+with `START (0x01)`) starts the stream again, for a new match in the room.
+
+One stream holds 8 MB at most, and all streams together `--stream-budget`
+MB (default 64; `0` turns spectating off). Past either, or with spectating
+off, `STREAM_DATA` gets `ERROR` `NO_STREAM (16)` and the host stops
+streaming. A stream stays 60 seconds after its host leaves, so spectators
+who are behind can watch the end.
+
+**Spectator -> relay.** `SPECTATE_REQ` carries `uzrl_spectate_req_t`:
+`room_code[8]`, `stream_id_be` (0 for the current stream), `offset_be`,
+then padding. No session is needed. The answer, `SPECTATE_DATA (0x3C)`
+(`uzrl_spectate_data_t`), carries `stream_id_be`, `offset_be`, `length_be`
+(the stream's length so far), `flags` (`LIVE (0x01)` while the host is in
+the room), 3 reserved bytes, and the stream from `offset`: at most 1024
+bytes and never more than the request's padding, so the relay never sends
+more than it is sent. When `stream_id` names an older stream, the answer
+starts at offset 0 of the current one. Without a stream the answer is
+`ERROR`: `NO_STREAM` when the match exists but doesn't stream,
+`ROOM_NOT_FOUND` when there is no such match.
+
+The lobby list marks a match whose host streams with `SPECTATE (0x80)`.
+`LOBBY_LIST_REQ` with `flags` `WATCHABLE (0x02)` lists only matches being
+played that stream.
 
 ### `GATEWAY_CLIENT (0x18)`
 

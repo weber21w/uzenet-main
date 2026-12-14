@@ -27,6 +27,8 @@ ENTRY = struct.Struct("!8s16s48sI32sHBB32s")
 CHAT_REQ, LOBBY_CHAT = 0x17, 0x39
 CHAT_ENTRY = struct.Struct("!IHBx16s120s")
 CHAT_FLAG_MATCH, CHAT_FLAG_WANTED = 0x01, 0x02
+STREAM_DATA, SPECTATE_REQ, STREAM_ACK, SPECTATE_DATA = 0x1A, 0x1B, 0x3B, 0x3C
+SPECTATE, STREAM_CHUNK = 0x80, 1024
 
 
 def free_port(kind=socket.SOCK_DGRAM):
@@ -482,6 +484,84 @@ class LobbyTest(unittest.TestCase):
 
         for c in (host, other, legacy, private, watcher, wrong, browser):
             c.close()
+
+    def stream(self, host, sid, offset, data, start=False):
+        host.send(STREAM_DATA, struct.pack("!IIB3x", sid, offset, 1 if start else 0) + data)
+        t, _, _, _, p = host.recv({STREAM_ACK})
+        return (t,) + struct.unpack_from("!IIH", p) if t == STREAM_ACK else (t, struct.unpack_from("!H", p)[0])
+
+    def spectate(self, client, code, sid=0, offset=0, room=STREAM_CHUNK):
+        client.send(SPECTATE_REQ, struct.pack("!8sII", code.encode(), sid, offset) + bytes(room))
+        t, _, _, _, p = client.recv({SPECTATE_DATA})
+        if t != SPECTATE_DATA:
+            return t, struct.unpack_from("!H", p)[0]
+        sid, off, length, flags = struct.unpack_from("!IIIB", p)
+        return t, sid, off, length, flags, p[16:]
+
+    def test_spectate(self):
+        host = UdpClient(self.port)
+        guest = UdpClient(self.port)
+        fan = UdpClient(self.port)
+        stranger = UdpClient(self.port)
+        _, code = host.enter(CREATE, room_req(crc=0x77, name="Streamer", title="STREAMED", version="v1.0"))
+        guest.enter(JOIN, room_req(code=code, crc=0x77, name="Guest", version="v1.0"))
+
+        # Nothing streamed yet: the match can't be watched and isn't listed as watchable.
+        self.assertEqual(self.spectate(fan, code), (ERROR, 16))
+        self.assertEqual(self.spectate(fan, "NOSUCH"), (ERROR, 4))
+        self.assertEqual(self.lobby(fan, crc=0x77, flags=2)[0], 0)
+        # Only the host streams.
+        self.assertEqual(self.stream(guest, 5, 0, b"x", start=True), (ERROR, 7))
+        self.assertEqual(self.stream(stranger, 5, 0, b"x", start=True), (ERROR, 7))
+
+        blob = bytes((i * 7) & 0xFF for i in range(3000))
+        self.assertEqual(self.stream(host, 5, 0, blob[:1000], start=True), (STREAM_ACK, 5, 1000, 0))
+        self.assertEqual(self.stream(host, 5, 2000, blob[2000:3000]), (STREAM_ACK, 5, 1000, 0))  # a gap: ignored
+        self.assertEqual(self.stream(host, 5, 500, blob[500:1500]), (STREAM_ACK, 5, 1500, 0))     # overlap: the new part kept
+        self.assertEqual(self.stream(host, 5, 1500, blob[1500:2500]), (STREAM_ACK, 5, 2500, 0))
+        self.assertEqual(self.stream(host, 9, 100, b"zz"), (STREAM_ACK, 0, 0, 0))                  # another stream needs offset 0
+
+        total, entries = self.lobby(fan, crc=0x77, flags=2)
+        self.assertEqual(total, 1)
+        self.assertTrue(entries[0]["flags"] & IN_PROGRESS and entries[0]["flags"] & SPECTATE)
+
+        # A spectator reads it all, never more than it asked room for.
+        got = b""
+        while True:
+            t, sid, off, length, flags, data = self.spectate(fan, code, 5, len(got), room=700)
+            self.assertEqual((t, sid, off, length, flags & 1), (SPECTATE_DATA, 5, len(got), 2500, 1))
+            self.assertLessEqual(len(data), 700)
+            if not data:
+                break
+            got += data
+        self.assertEqual(got, blob[:2500])
+        self.assertEqual(self.stream(host, 5, 2500, blob[2500:]), (STREAM_ACK, 5, 3000, 1))      # one spectator
+        # Asking for an old stream starts from the beginning of the current one.
+        self.assertEqual(self.spectate(fan, code, 4, 1200)[2], 0)
+
+        # A new match in the same room replaces the stream.
+        self.assertEqual(self.stream(host, 6, 0, b"new match", start=True)[:3], (STREAM_ACK, 6, 9))
+        self.assertEqual(self.spectate(fan, code, 5, 2000)[1:], (6, 0, 9, 1, b"new match"))
+
+        # After the host leaves, the stream can still be watched to the end.
+        host.close()
+        time.sleep(0.2)
+        self.assertEqual(self.spectate(fan, code)[1:], (6, 0, 9, 0, b"new match"))
+        for c in (guest, fan, stranger):
+            c.close()
+
+    def test_spectating_off(self):
+        port = free_port()
+        relay = self.start_relay(port, "--stream-budget", "0")
+        try:
+            time.sleep(0.3)
+            host = UdpClient(port)
+            _, code = host.enter(CREATE, room_req(crc=1, name="H", version="v1.0"))
+            self.assertEqual(self.stream(host, 1, 0, b"x", start=True), (ERROR, 16))
+            host.close()
+        finally:
+            relay.terminate()
+            relay.wait()
 
     def test_compatible_versions(self):
         # Versions carrying the same key ("+" and 8 hex digits) list and join
