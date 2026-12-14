@@ -8,6 +8,8 @@ packet-frontend: packet_frontend.c native_gateway.c native_gateway.h
 endpoint.so: endpoint.c $(SOURCES) $(wildcard $(FW)/include/*.h)
 	$(CC) -std=c99 -O2 -Wall -Wextra -Werror -fPIC -shared -I$(FW)/include endpoint.c $(SOURCES) -lcrypto -o $@
 test: all
+	python3 test_lichess_gateway.py
+	node test_web_lichess.js
 	python3 test_uzespy_gateway.py
 	python3 test_uzespy_lobby.py
 	python3 test_browser_chat.py

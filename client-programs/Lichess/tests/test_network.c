@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <avr/io.h>
 
 #include "../Network.h"
 #include "host_include/uzebox.h"
@@ -42,7 +43,12 @@ static void tick(void) { Uzenet_FrameTick(); Uzenet_Update(); }
 static void connect_saved_link(void) {
 	static const uint8_t probe[] = {0x20, 'U','Z','C','H','E','S','S','1', 0x26,0,0,0x35,0};
 	static const uint8_t rsvp[] = {0x36,0,0,0,0,0,0,0,0,0};
+	DDRA = PORTA = (1 << PA7) | (1 << PA6);
+	DDRD = PORTD = (1 << PD3);
 	Uzenet_Init();
+	assert(!(DDRA & (1 << PA7)) && !(PORTA & (1 << PA7)));
+	assert(!(DDRD & (1 << PD3)) && !(PORTD & (1 << PD3)));
+	assert((DDRA & (1 << PA6)) && (PORTA & (1 << PA6)));
 	assert(UBRR0H == 1 && UBRR0L == 0x74);
 	assert(uzenet_step == UN_STEP_WAIT_LINK);
 	tick();

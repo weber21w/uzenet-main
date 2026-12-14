@@ -27,6 +27,13 @@ and sends raw tunnel-6 frames. UNTool owns the hostname, Wi-Fi, certificates,
 and reconnect settings. Run UNTool if the saved link cannot become ready.
 No additional router port or second ESP connection is needed.
 
+In the [web emulator](https://uzenet.us/try/), load Lichess from the library,
+then click **Play as guest** or **Connect online**, and press Enter/Start in
+the game. UNTool is only needed for physical hardware. Start retries the link
+if the ROM timed out before the browser connected. Guests use the temporary
+AI mode described below; signed-in players can connect their own Lichess token
+on the Account page.
+
 The ROM checks the link every five seconds and stops the local game if replies
 are missing for fifteen seconds. An interrupted game must be finished on
 Lichess before starting a fresh game on Uzebox.
@@ -128,5 +135,13 @@ separate from this software check.
 
 Add `--guest-ai` to test that same ROM through the server's shared AI path.
 Its results are written under `default/transport-verification/guest-ai/`.
+
+`tests/test_browser_transport.py --assets /path/to/public-emulator-assets`
+tests the actual browser WASM through the browser gateway, certificate TLS,
+Identity/Room and relay against a local AI fixture. Install the repository's
+`requirements-test.txt`, Playwright Chromium, and expose Playwright through
+`NODE_PATH`. The assets directory needs the public `index.html`, the emulator
+loader as `served-cuzebox.js`, and its matching `.wasm`. This check covers a
+late guest connection, a stable title image, moves and confirmed resignation.
 The transport test also checks the popup, live clock updates, cancelling the
 resign confirmation, and an explicitly confirmed resignation.

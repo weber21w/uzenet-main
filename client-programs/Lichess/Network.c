@@ -6,6 +6,9 @@
 #include <uzebox.h>
 
 #include "../../uzenet-uzebox-client/uzenet_boot_client.h"
+#include "../../uzenet-uzebox-client/uzenet_rom_identity.h"
+
+UZENET_ROM_IDENTITY_DEFINE(lichess_identity, "UZCHESS1", 2);
 
 #define UN_TUNNEL_BUFFER 64
 #define UN_SEND_BUFFER 32
@@ -114,17 +117,18 @@ static void room_feed(uint8_t byte) {
 }
 
 void Uzenet_Init(void) {
+	UZENET_ROM_IDENTITY_KEEP(lichess_identity);
 	uzenet_error = UN_ERROR_NONE;
 	uzenet_step = UN_STEP_WAIT_LINK;
 	step_frames = frames_without_pong = 0;
 	send_length = send_sent = saw_pong = 0;
 	memset(&room_rx, 0, sizeof(room_rx));
 	uart_boot_9600();
-	/* Keep a provisioned ESP running. UNTool owns its saved mutual-TLS link. */
-	PORTA |= (1 << PA6);
-	DDRA |= (1 << PA6);
-	PORTD |= (1 << PD3);
-	DDRD |= (1 << PD3);
+	/* Release boot/reset to their 3.3 V pull-ups; preserve a live saved link. */
+	PORTA &= (uint8_t)~(1 << PA7);
+	DDRA &= (uint8_t)~(1 << PA7);
+	PORTD &= (uint8_t)~(1 << PD3);
+	DDRD &= (uint8_t)~(1 << PD3);
 }
 
 void Uzenet_Retry(void) {

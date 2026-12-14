@@ -19,6 +19,7 @@ extern volatile uint8_t PORTD;
 #define RXEN0 4
 #define TXEN0 3
 #define PA6 6
+#define PA7 7
 #define PD3 3
 
 #endif

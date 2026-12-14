@@ -88,7 +88,7 @@ $(GAME).o: ../$(GAME).c
 ChessBoard.o: ../ChessBoard.c ../ChessBoard.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
-Network.o: ../Network.c ../Network.h ../../../uzenet-uzebox-client/uzenet_boot_client.h
+Network.o: ../Network.c ../Network.h ../../../uzenet-uzebox-client/uzenet_boot_client.h ../../../uzenet-uzebox-client/uzenet_rom_identity.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 Input.o: ../Input.c ../Input.h

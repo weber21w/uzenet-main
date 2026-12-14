@@ -133,43 +133,46 @@ static void wait_release(void) {
 	}
 }
 
-static void clear_menu_title(void) {
-	uint8_t x;
-	for (x = 14; x < 40; ++x) {
-		SetTile(x, 9, MENU_FONT_START);
-		SetTile(x, 10, MENU_FONT_START);
-	}
-	Print(20, 9, PSTR("LICHESS"));
+static uint8_t shown_network_step = 0xff;
+static uint8_t shown_network_error = 0xff;
+
+static void draw_menu_background(void) {
+	hide_pointer();
+	DrawMap2(0, 0, menu_screen);
+	shown_network_step = shown_network_error = 0xff;
 }
 
 static void print_network_status(void) {
-	Print(12, 25, PSTR("Net:             "));
+	const char *text;
+	if (shown_network_step == uzenet_step && shown_network_error == uzenet_error) return;
+	shown_network_step = uzenet_step;
+	shown_network_error = uzenet_error;
 	switch (uzenet_step) {
-	case UN_STEP_READY:
-		Print(17, 25, PSTR("Ready"));
-		break;
+	case UN_STEP_READY: text = PSTR("Net: Ready              "); break;
 	case UN_STEP_ERROR:
-		if (uzenet_error == UN_ERROR_NO_LINK) {
-			Print(17, 25, PSTR("Run UNTool"));
-		} else {
-			Print(17, 25, PSTR("Error"));
-		}
+		text = uzenet_error == UN_ERROR_NO_LINK
+			? PSTR("Net: No UzeNet link      ") : PSTR("Net: Connection error    ");
 		break;
-	case UN_STEP_WAIT_LINK:
-		Print(17, 25, PSTR("Saved TLS"));
-		break;
-	case UN_STEP_LOGIN:
-		Print(17, 25, PSTR("Login"));
-		break;
-	default:
-		Print(17, 25, PSTR("ESP8266"));
-		break;
+	case UN_STEP_WAIT_LINK: text = PSTR("Net: Waiting for link    "); break;
+	case UN_STEP_LOGIN: text = PSTR("Net: Login              "); break;
+	default: text = PSTR("Net: ESP8266            "); break;
 	}
+	Print(12, 25, text);
+}
+
+static void draw_menu_values(void) {
+	for (uint8_t y = 20; y <= 24; ++y) Print(19, y, PSTR("       "));
+	Print(19, 20, color_names[color_preference]);
+	Print(19, 21, time_names[time_control]);
+	Print(19, 22, yesno[(settings & SETTINGS_RATED) != 0]);
+	Print(19, 23, yesno[(settings & SETTINGS_SOUND) != 0]);
+	Print(19, 24, yesno[(settings & SETTINGS_MUSIC) != 0]);
 }
 
 static void show_menu(void) {
 	uint8_t menu_cursor = 0;
 	uint16_t buttons = 0;
+	uint8_t drawn_cursor = 0xff, drawn_color = 0xff, drawn_time = 0xff, drawn_settings = 0xff;
 
 	hide_pointer();
 	ui_game_tiles = 0;
@@ -178,27 +181,32 @@ static void show_menu(void) {
 	ClearVram();
 	EnableSoundEngine();
 
+	draw_menu_background();
+	for (uint8_t y = 20; y <= 26; ++y) {
+		for (uint8_t x = 10; x < 40; ++x) SetTile(x, y, MENU_FONT_START);
+	}
+	Print(12, 20, PSTR("Color:"));
+	Print(12, 21, PSTR("Time:"));
+	Print(12, 22, PSTR("Rated:"));
+	Print(12, 23, PSTR("Sound:"));
+	Print(12, 24, PSTR("Music:"));
+	Print(12, 26, PSTR("press START to play"));
 	for (;;) {
 		Uzenet_WaitVsync(1);
-		DrawMap2(0, 0, menu_screen);
-		clear_menu_title();
-		Print(12, 20, PSTR("Color:"));
-		Print(12, 21, PSTR("Time:"));
-		Print(12, 22, PSTR("Rated:"));
-		Print(12, 23, PSTR("Sound:"));
-		Print(12, 24, PSTR("Music:"));
-		Print(12, 26, PSTR("press START to seek"));
-		Print(19, 20, color_names[color_preference]);
-		Print(19, 21, time_names[time_control]);
-		Print(19, 22, yesno[(settings & SETTINGS_RATED) != 0]);
-		Print(19, 23, yesno[(settings & SETTINGS_SOUND) != 0]);
-		Print(19, 24, yesno[(settings & SETTINGS_MUSIC) != 0]);
-		Print(10, (uint8_t)(20 + menu_cursor), PSTR(">"));
-		print_network_status();
 		if (input.mouse_present && input.mouse_moved && input.x / TILE_WIDTH >= 10
 			&& input.y / TILE_HEIGHT >= 20 && input.y / TILE_HEIGHT <= 24) {
 			menu_cursor = input.y / TILE_HEIGHT - 20;
 		}
+		if (drawn_cursor != menu_cursor) {
+			if (drawn_cursor != 0xff) Print(10, (uint8_t)(20 + drawn_cursor), PSTR(" "));
+			Print(10, (uint8_t)(20 + menu_cursor), PSTR(">"));
+			drawn_cursor = menu_cursor;
+		}
+		if (drawn_color != color_preference || drawn_time != time_control || drawn_settings != settings) {
+			draw_menu_values();
+			drawn_color = color_preference; drawn_time = time_control; drawn_settings = settings;
+		}
+		print_network_status();
 		show_pointer();
 
 		buttons = input.buttons;
@@ -280,13 +288,14 @@ static void show_connection_screen(const char *message) {
 	SetTileTable(menu);
 	SetFontTilesIndex(MENU_FONT_START);
 	ClearVram();
-	DrawMap2(0, 0, menu_screen);
-	clear_menu_title();
+	draw_menu_background();
 	Print(12, 20, message);
 	print_network_status();
 }
 
 static uint8_t wait_for_network(void) {
+	uint8_t showed_error = 0;
+	if (uzenet_step == UN_STEP_ERROR) Uzenet_Retry();
 	show_connection_screen(PSTR("Connecting..."));
 	for (;;) {
 		Uzenet_WaitVsync(1);
@@ -294,10 +303,12 @@ static uint8_t wait_for_network(void) {
 			return 1;
 		}
 		if (uzenet_step == UN_STEP_ERROR) {
-			show_connection_screen(PSTR("A retry  SELECT back"));
+			if (!showed_error) show_connection_screen(PSTR("A retry  SELECT back"));
+			showed_error = 1;
 			if (input.buttons & (BTN_A | INPUT_MOUSE_LEFT)) {
 				wait_release();
 				Uzenet_Retry();
+				showed_error = 0;
 				show_connection_screen(PSTR("Connecting..."));
 			}
 		}

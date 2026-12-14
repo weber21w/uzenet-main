@@ -19,6 +19,7 @@ static uint16_t frame_buttons;
 static uint8_t frames;
 static uint8_t inject_clock_frame;
 static uint8_t inject_end_frame;
+static uint8_t menu_draws, status_draws, retries, ready_frame;
 
 void Input_ReadRaw(InputRaw *raw) {
 	*raw = (InputRaw){{frame_buttons, 0}, {0, 0}};
@@ -36,13 +37,18 @@ static void script(const uint16_t *buttons, uint8_t count) {
 void SetTileTable(const void *table) { (void)table; }
 void SetFontTilesIndex(uint8_t index) { (void)index; }
 void ClearVram(void) {}
+void EnableSoundEngine(void) {}
 void DrawMap2(uint8_t x, uint8_t y, const void *map) {
 	(void)x; (void)y; (void)map;
+	if (map == menu_screen) ++menu_draws;
 }
 void Print(uint8_t x, uint8_t y, const char *text) {
 	(void)x; (void)y;
+	if (y == 25) ++status_draws;
 	if (strcmp(text, "Connect your Lichess") == 0) personal_account_prompt = 1;
 }
+void Uzenet_Retry(void) { ++retries; uzenet_step = UN_STEP_WAIT_LINK; }
+uint8_t Uzenet_IsReady(void) { return uzenet_step == UN_STEP_READY; }
 void SetTile(uint8_t x, uint8_t y, uint8_t tile) {
 	assert(x < 40 && y < 28);
 	vram[x + y * 40] = tile;
@@ -59,6 +65,7 @@ void Uzenet_WaitVsync(uint8_t count) {
 		assert(++frames < 100);
 		frame_buttons = input_offset < input_count ? input_script[input_offset++] : 0;
 		Uzenet_OnFrame();
+		if (ready_frame && frames == ready_frame) uzenet_step = UN_STEP_READY;
 		if (inject_clock_frame && frames == inject_clock_frame) {
 			LchClock clock = {LCH_SV_CLOCK, 0, 1, 2, 1, 3};
 			Uzenet_OnTunnelFrame(LCH_TUNNEL, (const uint8_t *)&clock, sizeof(clock));
@@ -108,6 +115,25 @@ static void receive_move(uint8_t type, uint8_t from, uint8_t to) {
 }
 
 int main(void) {
+	/* The complete old logo, including the raised 4, is replaced in the map. */
+	assert((uint8_t)menu_screen[2 + 8 * 40 + 23] == MENU_FONT_START);
+	assert((uint8_t)menu_screen[2 + 8 * 40 + 24] == MENU_FONT_START);
+	for (uint8_t i = 0; i < 7; ++i)
+		assert((uint8_t)menu_screen[2 + 9 * 40 + 22 + i] == MENU_FONT_START + "LICHESS"[i] - ' ');
+	/* Idle frames repaint neither the background nor the unchanged status. */
+	const uint16_t start_menu[] = {0, 0, 0, 0, BTN_START, 0};
+	script(start_menu, sizeof(start_menu) / sizeof(start_menu[0]));
+	show_menu();
+	assert(menu_draws == 1 && status_draws == 1);
+	/* START after a link timeout retries, allowing a late browser connection. */
+	uzenet_step = UN_STEP_ERROR;
+	uzenet_error = UN_ERROR_NO_LINK;
+	script(NULL, 0);
+	ready_frame = 5;
+	assert(wait_for_network() && retries == 1 && frames == 5);
+	ready_frame = 0;
+	assert(menu_draws == 2 && status_draws == 2);
+
 	LchClock clock = {LCH_SV_CLOCK, 0, 2, 87, 2, 86};
 	LchError error = {LCH_SV_ERROR, LCH_ERR_BAD_MOVE, 0, 0};
 	LchGameEnd end = {LCH_SV_GAME_END, LCH_RESULT_WIN, 1, 0};
