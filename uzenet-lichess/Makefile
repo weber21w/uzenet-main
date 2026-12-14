@@ -24,6 +24,7 @@ all: $(PROJECT)
 
 test: $(PROJECT)
 	@python3 test_lichess_sidecar.py
+	@python3 test_guest_ai.py
 
 $(PROJECT): $(SRCS) $(HDRS)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ $(SRCS) $(LDFLAGS) $(LDLIBS)

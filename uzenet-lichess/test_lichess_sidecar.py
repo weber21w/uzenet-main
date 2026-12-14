@@ -403,6 +403,7 @@ def main() -> None:
         binary = root / "uzenet-lichess-test"
         compile_fixture(HERE / "uzenet-lichess.c", binary, room_port)
         env = os.environ.copy()
+        env.pop("LICHESS_GUEST_AI_USER_ID", None)
         env.update({
             "UZENET_DB_PATH": str(database), "UZENET_SESSION_SECRET": secret,
             "LICHESS_API_BASE": f"http://127.0.0.1:{httpd.server_port}",

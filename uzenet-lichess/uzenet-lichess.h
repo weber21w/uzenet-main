@@ -105,6 +105,8 @@ enum{
 
 /* LCH_SV_HELLO capability bits */
 #define LCH_CAP_SHARED_ACCOUNT	0x01
+/* NEW_GAME starts unrated AI play. Omit SHARED_ACCOUNT for older ROMs. */
+#define LCH_CAP_GUEST_AI		0x02
 
 /* Optional INFO codes (SV_INFO.info_code) – not heavily used yet */
 enum{

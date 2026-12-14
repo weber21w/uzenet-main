@@ -2,7 +2,7 @@
 
 This is a dedicated UzeNet/Lichess chess client for Uzebox. It is derived from
 Martin Sustek's original `chess4uzebox` presentation and input code, but the
-AVR micro-Max chess engine and all CPU-opponent modes have been removed.
+AVR micro-Max chess engine and all local CPU-opponent modes have been removed.
 Original artwork source files retain their historical filenames under
 `resources/` for attribution; the project, ROM metadata, build target, and
 generated files are all named `Lichess`.
@@ -18,7 +18,7 @@ received over UzeNet. This avoids recursive AI search and its stack/flash cost.
   authenticated TLS passthrough connection to UzeNet
 - An active UzeNet account with `lichess.use` (granted by default)
 - Your own Lichess account with a personal `board:play` token connected on the
-  UzeNet Account page
+  UzeNet Account page, or the relay's temporary guest AI mode enabled
 - An updated UzeNet Lichess relay that sends move acknowledgements (`0x8B`)
 
 The ROM uses the ESP's saved TLS connection to Room on TCP port 34567 at
@@ -45,6 +45,13 @@ a shared fallback account and explains where to connect a personal account.
 Lichess generally prohibits account sharing; its narrow exceptions are for
 disclosed, arranged activities rather than general lobby seeks. See the
 [Lichess Terms of Service](https://lichess.org/terms-of-service).
+
+When the operator enables guest AI testing, Start instead opens an unrated
+level-1 Lichess AI game for players without their own connected account. The
+selected shared testing account also uses this AI mode for its owner. The
+server honors color/time choices, forces casual play, and permits only one
+game on the shared account at a time. Other personal accounts retain normal
+matchmaking. This is compatible with the existing ROM and needs no SD update.
 
 Select castling by moving the king to its final square, such as `e1` to `g1`.
 Lichess's king-to-rook castling updates are converted for the local board.
@@ -103,3 +110,6 @@ HTTP fixture. It uses temporary certificates/accounts and a fake token;
 it never contacts live Lichess or UzeNet. Results and screenshots are written
 to `default/transport-verification/`. Physical ESP and Uzebox testing remains
 separate from this software check.
+
+Add `--guest-ai` to test that same ROM through the server's shared AI path.
+Its results are written under `default/transport-verification/guest-ai/`.

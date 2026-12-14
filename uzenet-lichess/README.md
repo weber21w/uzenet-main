@@ -22,6 +22,40 @@ prohibits account sharing; its exceptions require disclosure and arranged
 activities rather than ordinary lobby seeks. See the
 [Lichess Terms of Service](https://lichess.org/terms-of-service).
 
+## Temporary guest AI testing
+
+An operator can enable unrated level-1 Lichess AI games for UzeNet users who
+have no personal Lichess connection. Set `LICHESS_GUEST_AI_USER_ID` to the
+UzeNet user ID whose saved Lichess account is being offered for testing:
+
+```ini
+# /etc/systemd/system/uzenet-lichess.service.d/guest-ai.conf
+[Service]
+Environment=LICHESS_GUEST_AI_USER_ID=YOUR_UZENET_USER_ID
+```
+
+Run `sudo systemctl daemon-reload` and restart `uzenet-lichess` after changing
+this override. The setting contains an account reference, not a token. The
+relay reads the existing encrypted row at runtime; removing that Lichess
+connection disables guest access. With the setting absent, guest AI is disabled.
+Remove the override and reload/restart the service to turn temporary access off.
+
+The selected testing account, including its owner, is reserved for AI games
+while enabled. Other players' personal connections take precedence and retain
+their public matchmaking behavior. Guest requests always use `/api/challenge/ai`,
+force casual play even if the ROM's rated option is selected, and honor the
+chosen color and time control. No guest public seek is submitted.
+
+Only one game or pending request can use a Lichess account at once. Before
+creating an AI game the relay checks ongoing games, including games left active
+after a disconnect or restart. Finish those on Lichess before trying again.
+Cancelling an AI request that has already created a game resigns it.
+
+This works with the existing Uzebox ROM: hello capability `0x02` announces
+guest AI, and its ordinary new-game packet is routed to the AI endpoint. The
+older `0x01` shared-account capability still blocks public matchmaking.
+The ROM's existing connection and busy prompts are unchanged.
+
 ## Network path
 
 The Uzebox logs into the normal TLS UzeNet Room connection and sends Lichess
@@ -106,6 +140,12 @@ move confirmations, duplicate and coalesced updates, clock/move feed, and final
 result without touching Lichess.org. Additional callback checks cover both
 colors, castling-compatible packet layouts, unsupported positions, game IDs,
 timeout/draw results, and rate-limit backoff.
+
+`test_guest_ai.py` additionally covers saved-account references and revocation,
+personal precedence, shared-account locking, unrated AI creation, move/reply
+streaming, resignation, cancellation races, ongoing-game checks, HTTP failures,
+and rate-limit cooldowns. Both suites run with `make -C uzenet-lichess test`
+using fake tokens and local fixtures.
 
 Lichess Board API rules apply. In particular, engine assistance is forbidden
 for ordinary accounts.

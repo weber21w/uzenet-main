@@ -10,7 +10,7 @@ volatile uint8_t uzenet_step = UN_STEP_READY;
 volatile uint8_t uzenet_error;
 
 static uint8_t simulate_handshake;
-static uint8_t shared_handshake;
+static uint8_t handshake_capabilities;
 static uint8_t new_game_requests;
 static uint8_t joy_reads;
 static uint8_t personal_account_prompt;
@@ -44,7 +44,7 @@ uint8_t Uzenet_TrySendTunnel(uint8_t tunnel, const void *payload, uint8_t length
 	if (simulate_handshake && packet[0] == LCH_CL_HELLO) {
 		LchServerHello hello = {
 			LCH_SV_HELLO, LCH_PROTO_VERSION,
-			shared_handshake ? LCH_CAP_SHARED_ACCOUNT : 0, 0
+			handshake_capabilities, 0
 		};
 		Uzenet_OnTunnelFrame(tunnel, (const uint8_t *)&hello, sizeof(hello));
 	} else if (packet[0] == LCH_CL_NEW_GAME) {
@@ -138,13 +138,18 @@ int main(void) {
 
 	/* A fallback HELLO must never result in a public seek. */
 	simulate_handshake = 1;
-	shared_handshake = 1;
+	handshake_capabilities = LCH_CAP_SHARED_ACCOUNT;
 	joy_reads = 0;
 	assert(begin_seek() == 0);
 	assert(personal_account_prompt && new_game_requests == 0);
-	shared_handshake = 0;
+	handshake_capabilities = 0;
 	assert(begin_seek() == 1);
 	assert(new_game_requests == 1);
+	/* The deployed ROM ignores the additive AI capability. The relay routes
+	 * this same NEW_GAME packet to AI and clears its rated flag server-side. */
+	handshake_capabilities = LCH_CAP_GUEST_AI;
+	assert(begin_seek() == 1);
+	assert(new_game_requests == 2);
 
 	puts("PASS: ROM move confirmation, reply ordering, castling, rejection, personal account seek");
 	return 0;

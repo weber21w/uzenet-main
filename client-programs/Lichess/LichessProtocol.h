@@ -64,6 +64,7 @@ enum {
 };
 
 #define LCH_CAP_SHARED_ACCOUNT 0x01
+#define LCH_CAP_GUEST_AI 0x02
 
 #pragma pack(push, 1)
 typedef struct {

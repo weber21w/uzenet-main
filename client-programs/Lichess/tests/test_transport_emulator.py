@@ -54,7 +54,9 @@ def wait_for(predicate, timeout=8):
 
 
 class Fixture:
-    def __init__(self):
+    def __init__(self, guest_ai=False):
+        # Guest mode uses a different UzeNet user's encrypted account row.
+        self.guest_ai = guest_ai
         self.event_open = threading.Event()
         self.seek = threading.Event()
         self.paired = threading.Event()
@@ -99,7 +101,10 @@ class Lichess(BaseHTTPRequestHandler):
         fixture = self.server.fixture
         try:
             self.check()
-            if self.path == '/api/stream/event':
+            if self.path == '/api/account/playing?nb=1':
+                assert fixture.guest_ai
+                self.answer(200, {'nowPlaying': []})
+            elif self.path == '/api/stream/event':
                 self.headers_stream()
                 fixture.event_open.set()
                 assert fixture.seek.wait(30)
@@ -131,7 +136,17 @@ class Lichess(BaseHTTPRequestHandler):
         try:
             self.check()
             body = self.rfile.read(int(self.headers.get('Content-Length', 0)))
-            if self.path == '/api/board/seek':
+            if self.path == '/api/challenge/ai':
+                assert fixture.guest_ai
+                fields = parse_qs(body.decode())
+                assert fields == {'level': ['1'], 'clock.limit': ['600'],
+                                  'clock.increment': ['5'], 'variant': ['standard'],
+                                  'color': ['random']}, fields
+                self.answer(201, {'id': 'game1234', 'player': 'white', 'turns': 0,
+                                  'rated': False, 'source': 'ai', 'variant': {'key': 'standard'}})
+                fixture.paired.set()
+            elif self.path == '/api/board/seek':
+                assert not fixture.guest_ai
                 assert fixture.event_open.is_set()
                 fields = parse_qs(body.decode())
                 assert fields == {'rated': ['false'], 'time': ['10'],
@@ -202,7 +217,10 @@ def main():
     parser.add_argument('--emulator', type=Path, default=REPO.parent / 'cuzebox-ex/cuzebox')
     parser.add_argument('--api-tools', type=Path, default=REPO.parent / 'cuzebox-ex/tools')
     parser.add_argument('--output', type=Path, default=PROJECT / 'default/transport-verification')
+    parser.add_argument('--guest-ai', action='store_true', help='Use a saved account belonging to another UzeNet user')
     args = parser.parse_args()
+    if args.guest_ai:
+        args.output = args.output / 'guest-ai'
     args.output.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(args.api_tools))
     from cuzebox_api import CUzeBoxApi
@@ -213,7 +231,7 @@ def main():
             symbols[parts[2]] = int(parts[0], 16) - 0x800000
     processes = []
     client = None
-    fixture = Fixture()
+    fixture = Fixture(args.guest_ai)
     httpd = None
     bridge = None
     with tempfile.TemporaryDirectory(prefix='lichess-transport-') as temp, (args.output / 'verification.log').open('w') as log:
@@ -228,7 +246,12 @@ def main():
                 db.execute('INSERT INTO user_permissions(user_id,permission,granted_at) VALUES(42,?,?)', (permission, now))
             db.execute('INSERT INTO device_codes(id,user_id,label,code_hash,code_last4,created_at) VALUES(1,42,?,?,?,?)',
                        ('Fixture', hmac.new(PEPPER.encode(), CODE, hashlib.sha256).hexdigest(), '5678', now))
-        store.set_lichess_account(UID, 'fixture', 'Fixture', TOKEN, ['board:play'], SECRET)
+        token_owner = UID
+        if args.guest_ai:
+            token_owner = UID + 1
+            with store.connect() as db:
+                db.execute("INSERT INTO users(id,display_name,password_hash,status,created_at,updated_at) VALUES(?,'Guest AI Fixture','unused','active',?,?)", (token_owner, now, now))
+        store.set_lichess_account(token_owner, 'fixture', 'Fixture', TOKEN, ['board:play'], SECRET)
         cert, key = root / 'server.crt', root / 'server.key'
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
                         '-keyout', str(key), '-out', str(cert), '-days', '1', '-subj', '/CN=localhost'],
@@ -278,6 +301,9 @@ def main():
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
             relay_env = environment.copy()
             relay_env['LICHESS_API_BASE'] = f'http://127.0.0.1:{httpd.server_port}'
+            relay_env.pop('LICHESS_GUEST_AI_USER_ID', None)
+            if args.guest_ai:
+                relay_env['LICHESS_GUEST_AI_USER_ID'] = str(token_owner)
             start(binaries[2], relay_env)
             time.sleep(.1)
             bridge = socket.socket()
@@ -385,12 +411,17 @@ def main():
             advance(lambda: tiles(28, 27, len(expected_status)) == expected_status)
             command('SCREENSHOT ' + str((args.output / 'game-ended.png').resolve()))
             assert '/api/board/game/game1234/resign' in fixture.requests
+            if args.guest_ai:
+                assert '/api/challenge/ai' in fixture.requests
+                assert '/api/board/seek' not in fixture.requests
+                assert '/api/stream/event' not in fixture.requests
             assert not fixture.errors, fixture.errors
             assert b'AT+' not in bridge_bytes['tx']
             assert b'12345678' not in bridge_bytes['tx']
             assert b'\xf6\x04\x8b\x0c\x1c\x00' in bridge_bytes['rx']
             assert b'\xf6\x04\x83\x34\x24\x00' in bridge_bytes['rx']
             result = {'ok': True, 'fixture_only': True, 'actual_avr_rom': True,
+                      'guest_ai': args.guest_ai,
                       'certificate_authentication': True, 'room_tunnel': 6,
                       'move_acknowledged': True, 'opponent_move_rendered': True,
                       'resignation_verified': True, 'moves': fixture.moves,
