@@ -83,6 +83,7 @@ typedef struct{
 
 	char			game_id[16];
 	atomic_int		in_game;
+	int game_ai;
 	int				my_side;		/* LCH_SIDE_*, or -1 unknown */
 
 	u16				white_secs;
@@ -539,7 +540,7 @@ static int load_user_token(u16 user_id, LichessPrefs *out){
 	sqlite3_bind_int(statement, 1, user_id);
 	if(sqlite3_step(statement) == SQLITE_ROW){
 		if(read_token_row(statement, secret, out)) goto done;
-		/* Reserve the selected testing account for AI play, including its owner. */
+		/* Preserve the old AI default; explicit personal requests select their opponent. */
 		out->guest_ai = guest_id == user_id;
 		rc = 0;
 		goto done;
@@ -1119,6 +1120,7 @@ typedef struct{
 	u8 flags;
 	u8 minutes;
 	u8 increment;
+	u8 ai, level;
 } SeekWorkerArgs;
 
 static int curl_cancel_seek(void *userdata,
@@ -1269,7 +1271,7 @@ static int lichess_open_seek(client_t *c, const char *token,
 	return (status >= 200 && status < 300) ? 0 : -1;
 }
 
-static int lichess_create_guest_ai(client_t *c, const char *token,
+static int lichess_create_ai(client_t *c, const char *token,
 	const SeekWorkerArgs *args)
 {
 	char response[8192], form[160], side[16], id[16];
@@ -1286,9 +1288,14 @@ static int lichess_create_guest_ai(client_t *c, const char *token,
 	const char *color = "random";
 	if((args->flags & LCH_COLOR_MASK) == LCH_COLOR_WHITE) color = "white";
 	else if((args->flags & LCH_COLOR_MASK) == LCH_COLOR_BLACK) color = "black";
-	snprintf(form, sizeof(form),
-		"level=1&clock.limit=%u&clock.increment=%u&variant=standard&color=%s",
-		(unsigned)args->minutes * 60U, (unsigned)args->increment, color);
+	if(args->minutes || args->increment)
+		snprintf(form, sizeof(form),
+			"level=%u&clock.limit=%u&clock.increment=%u&variant=standard&color=%s",
+			(unsigned)args->level, (unsigned)args->minutes * 60U,
+			(unsigned)args->increment, color);
+	else
+		snprintf(form, sizeof(form), "level=%u&variant=standard&color=%s",
+			(unsigned)args->level, color);
 	rc = lichess_json_request(token, "/api/challenge/ai", form,
 		response, sizeof(response));
 	if(rc) return rc;
@@ -1360,8 +1367,8 @@ static void *seek_thread_main(void *userdata){
 	c->event_game_id[0] = '\0';
 	c->event_side = -1;
 	c->event_error = 0;
-	if(token && c->prefs.guest_ai){
-		rc = lichess_create_guest_ai(c, token, args);
+	if(token && args->ai){
+		rc = lichess_create_ai(c, token, args);
 	}else if(token && pthread_create(&event_tid, NULL, account_event_thread, c) == 0){
 		for(int i=0; i<100 && !c->event_ready && !c->seek_quit; ++i) usleep(10000);
 		if(c->event_ready && !c->seek_quit)
@@ -1379,7 +1386,7 @@ static void *seek_thread_main(void *userdata){
 		started = 1;
 	}
 	pthread_mutex_unlock(&g_game_start_mutex);
-	if(!started && c->event_found && c->prefs.guest_ai)
+	if(!started && c->event_found && args->ai)
 		rc = lichess_resign_game(token, c->event_game_id) == 0 ? -3 : -1;
 	if(!started){
 		if(rc == -4)
@@ -1421,8 +1428,8 @@ static void handle_hello(client_t *c, const LCH_MsgClHello *m){
 	h.proto_ver   = 1;
 	/* The shipped ROM rejects SHARED_ACCOUNT but ignores new capability bits.
 	 * GUEST_AI therefore permits its existing NEW_GAME flow without a ROM update. */
-	h.capabilities= c->prefs.guest_ai ? LCH_CAP_GUEST_AI :
-		(c->prefs.is_default ? LCH_CAP_SHARED_ACCOUNT : 0);
+	h.capabilities = LCH_CAP_GAME_OPTIONS |
+		(c->prefs.is_default ? (c->prefs.guest_ai ? LCH_CAP_GUEST_AI : LCH_CAP_SHARED_ACCOUNT) : 0);
 	h.reserved    = 0;
 	lch_enqueue_to_client(c, &h, sizeof(h));
 }
@@ -1456,14 +1463,27 @@ static void handle_new_game(client_t *c, const LCH_MsgClNewGame *m){
 			return;
 		}
 	}
-	/* Public Board API seeks must be Rapid or slower. */
-	if(m->minutes == 0 || m->minutes > 180 || m->increment > 60 ||
-	   (unsigned)m->minutes * 60U +
-	   (unsigned)m->increment * 40U < 480U){
-		send_error(c, LCH_ERR_GENERIC, m->minutes, m->increment);
+	u8 mode = m->flags & (LCH_FLAG_AI | LCH_FLAG_HUMAN);
+	if(mode == (LCH_FLAG_AI | LCH_FLAG_HUMAN) ||
+	   (!(m->flags & LCH_FLAG_AI) && (m->flags & LCH_AI_LEVEL_MASK))){
+		send_error(c, LCH_ERR_GENERIC, 0, 0);
 		return;
 	}
-	u8 effective_flags = c->prefs.guest_ai ? m->flags & LCH_COLOR_MASK : m->flags;
+	int ai = mode ? mode == LCH_FLAG_AI : c->prefs.guest_ai;
+	/* A shared fallback can never seek a human, even with a forged packet.
+	 * Its authenticated owner may explicitly use their own saved account. */
+	if(!ai && c->prefs.is_default){
+		send_error(c, LCH_ERR_NO_TOKEN, 0, 0);
+		return;
+	}
+	unsigned estimate = (unsigned)m->minutes * 60U + (unsigned)m->increment * 40U;
+	int untimed = m->minutes == 0 && m->increment == 0;
+	if(m->minutes > 180 || m->increment > 60 ||
+	   (untimed ? !ai : estimate < (ai ? 180U : 480U))){
+		send_error(c, LCH_ERR_TIME_CONTROL, m->minutes, m->increment);
+		return;
+	}
+	u8 effective_flags = ai ? m->flags & (u8)~LCH_FLAG_RATED : m->flags;
 	SeekWorkerArgs *args = calloc(1, sizeof(*args));
 	if(!args){
 		send_error(c, LCH_ERR_GENERIC, 0, 0);
@@ -1473,6 +1493,9 @@ static void handle_new_game(client_t *c, const LCH_MsgClNewGame *m){
 	args->flags = effective_flags;
 	args->minutes = m->minutes;
 	args->increment = m->increment;
+	args->ai = ai;
+	args->level = (m->flags & LCH_FLAG_AI) ? 1U + ((m->flags & LCH_AI_LEVEL_MASK) >> LCH_AI_LEVEL_SHIFT) : 1U;
+	c->game_ai = ai;
 	c->seek_quit = 0;
 	c->seek_running = 1;
 	if(pthread_create(&c->seek_tid, NULL, seek_thread_main, args) != 0){
@@ -1759,7 +1782,7 @@ static void handle_client_frame(client_t *c, const u8 *buf, u8 len){
 		pthread_mutex_lock(&g_game_start_mutex);
 		c->seek_quit = 1;
 		/* GAME_START can already be queued when the ROM's cancel arrives. */
-		int cancel_game = c->prefs.guest_ai && c->in_game;
+		int cancel_game = c->game_ai && c->in_game;
 		pthread_mutex_unlock(&g_game_start_mutex);
 		if(cancel_game)
 			handle_resign(c, NULL);

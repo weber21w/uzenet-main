@@ -9,7 +9,7 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
  try{
   await page.goto(url);
   await page.waitForFunction(()=>Module.ready);
-  const {symbols,promotion_rounds}=await (await page.request.get(new URL('/test/info',url).href)).json();
+  const {symbols,promotion_rounds,human,ai_level,unlimited}=await (await page.request.get(new URL('/test/info',url).href)).json();
   await page.evaluate(s=>window.sym=s,symbols);
   const mem=async(name,n=1)=>page.evaluate(({name,n})=>Array.from({length:n},(_,i)=>Module._web_read_sram(sym[name]+i)),{name,n});
   const frames=async n=>{const f=await page.evaluate(()=>Module._main_web_frame_count());await page.waitForFunction(t=>Module._main_web_frame_count()>=t,f+n,{timeout:30000});};
@@ -21,13 +21,20 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
   assert.deepEqual(await mem('uzenet_error'),[1]);
   // Exercise START from the setup menu, even if the launcher already opened
   // the connection-error page, whose retry control is A rather than START.
-  if((await mem('vram',1120))[12+20*40]!==143)await press('Tab');
-  await ready(()=>Module._web_read_sram(sym.vram+12+20*40)===143);
+  if((await mem('vram',1120))[26+14*40]!==134)await press('Tab');
+  await ready(()=>Module._web_read_sram(sym.vram+26+14*40)===134);
   const title=await page.locator('canvas').screenshot();
   await frames(120);
   assert.deepEqual(await page.locator('canvas').screenshot(),title,'idle title has no flicker or partial logo');
   fs.writeFileSync(path.join(out,'title.png'),title);
-  await page.locator('#guest').click();
+  if(human)await press('ArrowRight');
+  else if(ai_level>1||unlimited){
+   await press('ArrowDown');
+   for(let i=1;i<ai_level;i++)await press('ArrowRight');
+   if(unlimited){await press('ArrowDown');for(let i=1;i<9;i++)await press('ArrowRight');}
+  }
+  await frames(10);await page.locator('canvas').screenshot({path:path.join(out,'selected-options.png')});
+  await page.locator(human?'#online':'#guest').click();
   await page.waitForFunction(()=>document.querySelector('#networkStatus').textContent.includes('Lichess is online'));
   await press('Enter');
   await ready(()=>Module._web_read_sram(sym.cursor_position)===0x64&&Module._web_read_sram(sym.uzenet_step)===2);
@@ -68,6 +75,7 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
    assert.deepEqual(await mem('move_count',2),[2,0]);
   }
   const border=await mem('vram',1120);
+  if(unlimited){assert.equal(border[31],197);assert.equal(border[33],200);}
   for(let y=2;y<26;y++)assert.equal(border[y*40+2],0,'no rank coordinates');
   for(let x=3;x<27;x++)assert.equal(border[40+x],0,'no file coordinates');
   await frames(10);await page.locator('canvas').screenshot({path:path.join(out,'moves-confirmed.png')});

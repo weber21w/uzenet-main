@@ -63,19 +63,29 @@ controller reads disabled, so a VSync cannot relatch the bus halfway through a
 mouse packet. Mouse clicks use distinct input bits rather than joypad A/X.
 Physical Hyperkin testing remains separate from the decoder/emulator checks.
 
-Only Rapid-or-slower public seeks are offered. Both rated and casual games use
-the player's own Lichess account. The ROM refuses public matchmaking through
-a shared fallback account and explains where to connect a personal account.
-Lichess generally prohibits account sharing; its narrow exceptions are for
-disclosed, arranged activities rather than general lobby seeks. See the
-[Lichess Terms of Service](https://lichess.org/terms-of-service).
+Choose **AI** or **Human** in the setup menu. AI supports strength 1–8,
+Auto/White/Black, unlimited time, and real-time presets 3+0, 3+2, 5+0, 5+3,
+10+0, 10+5, 15+10, 30+0 and 30+20. AI games are always unrated.
+Human matchmaking requires the player's own connected Lichess account and
+supports casual or rated Rapid/Classical presets (10+0 and slower).
+Custom clocks offer 1–180 minutes and 0–60 seconds increment. The estimated
+clock duration must be at least 3 minutes for AI or 8 minutes for human seeks.
+The menu filters incompatible presets and rejects a custom clock that is too fast.
 
-When the operator enables guest AI testing, Start instead opens an unrated
-level-1 Lichess AI game for players without their own connected account. The
-selected shared testing account also uses this AI mode for its owner. The
-server honors color/time choices, forces casual play, and permits only one
-game on the shared account at a time. Other personal accounts retain normal
-matchmaking. This is compatible with the existing ROM and needs no SD update.
+These limits follow the [Board API restrictions](https://github.com/lichess-org/api/blob/master/doc/specs/lichess-api.yaml)
+and [AI challenge API](https://lichess.org/api#tag/Challenges/operation/challengeAi).
+Bullet is not offered. Correspondence and other variants are not supported:
+this client plays a fresh standard game and cannot save/resume an interrupted position.
+Untimed AI games show `--:--`; timed clocks support three-digit minute counts.
+
+When the operator enables temporary guest testing, users without a connected
+personal account are restricted to unrated AI games. The menu displays **AI only**
+after connecting; the relay also rejects forged Human requests. Guests can choose
+AI strength, side and supported clocks. The account owner can explicitly choose
+Human with their own saved account; old ROMs retain their existing AI default.
+Only one game or pending request may use an account at a time. Removing the saved
+connection revokes guest access. Finish any ongoing game on Lichess before starting
+another. Lichess's [Terms of Service](https://lichess.org/terms-of-service) apply.
 
 Select castling by moving the king to its final square, such as `e1` to `g1`.
 Lichess's king-to-rook castling updates are converted for the local board.
@@ -157,3 +167,7 @@ moves clear the promotion glyph and old move number. Screenshots include the
 new board, promotion choices, and subsequent move history.
 The transport test also checks the popup, live clock updates, cancelling the
 resign confirmation, and an explicitly confirmed resignation.
+
+Browser fixture examples: add `--human` for signed-in public matchmaking, or
+`--ai-level 8 --unlimited` for a guest AI game without clocks. These use local
+fixtures and fake tokens, and never contact the live Lichess API.

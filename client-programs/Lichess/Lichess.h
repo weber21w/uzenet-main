@@ -66,6 +66,8 @@ const char blink_piece_map[11] PROGMEM = {3, 3, 173, 173, 173, 173, 173, 173, 17
 #define GAME_FONT_BISHOP (GAME_FONT_QUEEN + 3)
 #define GAME_FONT_CHECK (GAME_FONT_QUEEN + 4)
 #define GAME_FONT_HALF (GAME_FONT_QUEEN + 5)
+#define GAME_FONT_DASH 197
+#define GAME_FONT_COLON 200
 #define GAME_FONT_D (GAME_FONT_A + 3)
 #define GAME_FONT_E (GAME_FONT_A + 4)
 #define GAME_FONT_M (198)
@@ -78,7 +80,12 @@ const char blink_piece_map[11] PROGMEM = {3, 3, 173, 173, 173, 173, 173, 173, 17
 #define EEPR_SETTINGS_POS (1)
 #define EEPR_TIME_POS (2)
 #define EEPR_SIGNATURE_POS (3)
-#define EEPR_SIGNATURE (0xC4)
+#define EEPR_LEGACY_SIGNATURE (0xC4)
+#define EEPR_SIGNATURE (0xC5)
+#define EEPR_OPPONENT_POS 4
+#define EEPR_LEVEL_POS 5
+#define EEPR_MINUTES_POS 6
+#define EEPR_INCREMENT_POS 7
 
 // names for yes/no menu choices
 const char yesno[2][4] PROGMEM = {

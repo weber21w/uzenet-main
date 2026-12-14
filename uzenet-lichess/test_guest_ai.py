@@ -29,6 +29,9 @@ class Fixture:
         self.errors = []
         self.creates = 0
         self.resigns = 0
+        self.api_token = TOKEN
+        self.event_token = PERSONAL_TOKEN
+        self.level, self.minutes, self.increment = 1, 10, 5
         self.create_started = threading.Event()
         self.release_create = threading.Event()
         self.release_create.set()
@@ -52,7 +55,7 @@ class HTTP(BaseHTTPRequestHandler):
     def check(self):
         fixture = self.server.fixture
         fixture.requests.append(self.path)
-        token = PERSONAL_TOKEN if self.path == "/api/stream/event" else TOKEN
+        token = fixture.event_token if self.path == "/api/stream/event" else fixture.api_token
         assert self.headers.get("Authorization") == "Bearer " + token
         return fixture
 
@@ -107,11 +110,11 @@ class HTTP(BaseHTTPRequestHandler):
             fixture = self.check()
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             if self.path == "/api/challenge/ai":
-                assert parse_qs(body.decode()) == {
-                    "level": ["1"], "clock.limit": ["600"],
-                    "clock.increment": ["5"], "variant": ["standard"],
-                    "color": ["white"],
-                }
+                expected = {"level": [str(fixture.level)], "variant": ["standard"], "color": ["white"]}
+                if fixture.minutes or fixture.increment:
+                    expected.update({"clock.limit": [str(fixture.minutes * 60)],
+                                     "clock.increment": [str(fixture.increment)]})
+                assert parse_qs(body.decode()) == expected
                 fixture.creates += 1
                 fixture.create_started.set()
                 assert fixture.release_create.wait(5)
@@ -199,14 +202,14 @@ def main():
             def error(uid, code):
                 assert until(uid, 0x85)[1] == code
 
-            assert hello(GUEST) == bytes((0x81, 1, 2, 0))
-            assert hello(OWNER) == bytes((0x81, 1, 2, 0))
-            assert hello(PERSONAL) == bytes((0x81, 1, 0, 0))
+            assert hello(GUEST) == bytes((0x81, 1, 6, 0))
+            assert hello(OWNER) == bytes((0x81, 1, 4, 0))
+            assert hello(PERSONAL) == bytes((0x81, 1, 4, 0))
             new(PERSONAL)
             error(PERSONAL, 3)  # Its own credential goes to the public event stream.
             assert fixture.requests == ["/api/stream/event"]
             send_frame(connection, bytes((2, 3, 181, 5)), GUEST)
-            error(GUEST, 1)
+            error(GUEST, 9)
             assert len(fixture.requests) == 1
 
             fixture.release_create.clear()
@@ -217,7 +220,7 @@ def main():
             new(OWNER)
             error(OWNER, 8)
             assert fixture.creates == 1
-            assert hello(GUEST)[2] == 2  # A HELLO during creation preserves its token.
+            assert hello(GUEST)[2] == 6  # A HELLO during creation preserves its token.
             fixture.release_create.set()
             start = until(GUEST, 0x82)
             assert start[1:6] == bytes((2, 10, 5, 0, 8)), start
@@ -231,7 +234,7 @@ def main():
 
             # Deleting the selected row disables access: no copied fallback key.
             store.delete_lichess_account(OWNER)
-            assert hello(GUEST)[2] == 0
+            assert hello(GUEST)[2] == 4
             new(GUEST)
             error(GUEST, 2)
             restore_owner()
@@ -291,6 +294,36 @@ def main():
             new(SECOND)
             error(SECOND, 8)
             assert len(fixture.requests) == calls + 1  # Creation failure released the slot.
+            # Explicit modes never silently fall back to a different opponent.
+            fixture.mode = "empty"
+            calls = len(fixture.requests)
+            send_frame(connection, bytes((2, 0x10, 10, 5)), GUEST)
+            error(GUEST, 2)  # Shared fallback cannot request human matchmaking.
+            for flags, minutes, inc, code in ((0x18,10,5,1), (8,1,0,9), (8,2,1,9), (0x10,5,3,9)):
+                send_frame(connection, bytes((2,flags,minutes,inc)), OWNER)
+                error(OWNER,code)
+            assert len(fixture.requests) == calls
+            # The signed-in owner can explicitly choose Human with their own key.
+            fixture.event_token = TOKEN
+            send_frame(connection, bytes((2,0x10,10,5)), OWNER)
+            error(OWNER,3)  # This fixture deliberately rejects its event stream.
+            assert fixture.requests[-1] == "/api/stream/event"
+            fixture.event_token = PERSONAL_TOKEN
+            time.sleep(.05)
+            # Every AI strength, Blitz clocks, and unlimited are transmitted.
+            for uid, level, minutes, inc, token in (
+                    (GUEST,8,3,0,TOKEN), (GUEST,1,0,0,TOKEN), (PERSONAL,5,10,5,PERSONAL_TOKEN)):
+                fixture.level, fixture.minutes, fixture.increment = level, minutes, inc
+                fixture.api_token = token
+                flags = 0x0B | ((level-1)<<5)  # rated + white + AI: server clears rated
+                send_frame(connection, bytes((2,flags,minutes,inc)), uid)
+                start = until(uid,0x82)
+                assert not start[1]&1 and start[2:4] == bytes((minutes,inc))
+                send_frame(connection,bytes((4,)),uid)
+                until(uid,0x84)
+                time.sleep(.05)
+            fixture.api_token = TOKEN
+            fixture.level, fixture.minutes, fixture.increment = 1,10,5
             fixture.mode = "rate"
             new(GUEST)
             error(GUEST, 3)
@@ -311,7 +344,7 @@ def main():
             httpd.server_close()
             listener.close()
     print("PASS: AI-only guests, saved row reference, personal precedence, casual flags, "
-          "shared lock, ongoing games, move/reply, resignation, cancellation races, "
+          "explicit Human/AI, levels, Blitz/unlimited, shared lock, ongoing games, move/reply, resignation, cancellation races, "
           "revocation, HTTP failure and 429 cooldown")
 
 

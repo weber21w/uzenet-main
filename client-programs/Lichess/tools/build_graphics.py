@@ -155,6 +155,8 @@ def generate(preview=None):
     for n,c in enumerate('MO'):game[198+n]=glyph(c)
     for n,c in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZ'):game[201+n]=glyph(c)
     game[227]=glyph('<',ACCENT)
+    game[197]=glyph('-')
+    game[200]=glyph(':')
     board=[0]*(40*28)
     for y in range(24):
         for x in range(24):board[(y+2)*40+x+3]=171 if (x//3+y//3)%2==0 else 172

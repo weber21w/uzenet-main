@@ -24,7 +24,7 @@ activities rather than ordinary lobby seeks. See the
 
 ## Temporary guest AI testing
 
-An operator can enable unrated level-1 Lichess AI games for UzeNet users who
+An operator can enable unrated Lichess AI games for UzeNet users who
 have no personal Lichess connection. Set `LICHESS_GUEST_AI_USER_ID` to the
 UzeNet user ID whose saved Lichess account is being offered for testing:
 
@@ -40,21 +40,22 @@ relay reads the existing encrypted row at runtime; removing that Lichess
 connection disables guest access. With the setting absent, guest AI is disabled.
 Remove the override and reload/restart the service to turn temporary access off.
 
-The selected testing account, including its owner, is reserved for AI games
-while enabled. Other players' personal connections take precedence and retain
-their public matchmaking behavior. Guest requests always use `/api/challenge/ai`,
-force casual play even if the ROM's rated option is selected, and honor the
-chosen color and time control. No guest public seek is submitted.
+Guest requests always use `/api/challenge/ai` and force casual play. New ROMs
+select strength 1–8, color and clocks. The authenticated owner can explicitly
+choose Human using their own saved account; an account supplied as a guest
+fallback can never seek a human. Personal connections take precedence.
+Legacy requests without explicit mode flags keep their previous routing,
+including level-1 AI for guests and the selected account owner.
 
 Only one game or pending request can use a Lichess account at once. Before
 creating an AI game the relay checks ongoing games, including games left active
 after a disconnect or restart. Finish those on Lichess before trying again.
 Cancelling an AI request that has already created a game resigns it.
 
-This works with the existing Uzebox ROM: hello capability `0x02` announces
-guest AI, and its ordinary new-game packet is routed to the AI endpoint. The
-older `0x01` shared-account capability still blocks public matchmaking.
-The ROM's existing connection and busy prompts are unchanged.
+Hello capabilities are additive: `0x01` denotes an unusable legacy shared
+fallback, `0x02` denotes an AI-only guest fallback, and `0x04` advertises opponent,
+strength and clock options. New ROMs require `0x04` before sending those options,
+so an older relay cannot silently route AI requests into human matchmaking.
 
 ## Network path
 
@@ -78,7 +79,7 @@ The compact client payloads are defined in `uzenet-lichess.h`.
 
 ## Matchmaking
 
-`LCH_CL_NEW_GAME` starts real Board API matchmaking:
+`LCH_CL_NEW_GAME` with Human selected starts Board API matchmaking:
 
 1. Open `/api/stream/event` first.
 2. Open `/api/board/seek` and keep it open.
@@ -88,6 +89,18 @@ The compact client payloads are defined in `uzenet-lichess.h`.
 The client receives `LCH_SV_SEEKING` while waiting and can cancel with
 `LCH_CL_CANCEL_SEEK`. Public Board API seeks must be Rapid or slower; UzeNet
 rejects shorter time controls before contacting Lichess.
+
+AI requests use `/api/challenge/ai` after checking `/api/account/playing`.
+They accept Blitz-or-slower clocks or unlimited time (omit both clock fields
+and days); human seeks accept Rapid-or-slower clocks. Bullet and correspondence
+are not exposed. The server validates these limits before contacting Lichess.
+
+The four-byte NEW_GAME format remains `[type, flags, minutes, increment]`.
+Flags: rated `0x01`, color `0x06`, AI `0x08`, Human `0x10`, AI level-minus-one
+in bits 5–7. AI and Human are mutually exclusive; AI always clears rated.
+A request without either mode bit keeps legacy routing. Minutes/increment
+`0/0` means unlimited AI. Other clocks are limited to 180 minutes and 60 seconds
+increment. `LCH_ERR_TIME_CONTROL` (`9`) reports an unsupported clock.
 
 Only fresh standard games are supported. Finish any existing game on Lichess
 before starting another on Uzebox. The relay rejects already-played positions,

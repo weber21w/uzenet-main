@@ -54,9 +54,10 @@ def wait_for(predicate, timeout=8):
 
 
 class Fixture:
-    def __init__(self, guest_ai=False):
+    def __init__(self, guest_ai=False, minutes=10, increment=5, level=1):
         # Guest mode uses a different UzeNet user's encrypted account row.
         self.guest_ai = guest_ai
+        self.minutes, self.increment, self.level = minutes, increment, level
         self.event_open = threading.Event()
         self.seek = threading.Event()
         self.paired = threading.Event()
@@ -93,9 +94,13 @@ class Lichess(BaseHTTPRequestHandler):
         self.wfile.flush()
 
     def state(self, **extra):
-        return dict(type='gameState', moves=' '.join(self.server.fixture.moves),
-                    wtime=599000, btime=598000, winc=5000, binc=5000,
-                    status='started', **extra)
+        fixture = self.server.fixture
+        value = dict(type='gameState', moves=' '.join(fixture.moves), status='started', **extra)
+        if fixture.minutes or fixture.increment:
+            value.update(wtime=(fixture.minutes * 60 - 1) * 1000,
+                         btime=(fixture.minutes * 60 - 2) * 1000,
+                         winc=fixture.increment * 1000, binc=fixture.increment * 1000)
+        return value
 
     def do_GET(self):
         fixture = self.server.fixture
@@ -139,9 +144,11 @@ class Lichess(BaseHTTPRequestHandler):
             if self.path == '/api/challenge/ai':
                 assert fixture.guest_ai
                 fields = parse_qs(body.decode())
-                assert fields == {'level': ['1'], 'clock.limit': ['600'],
-                                  'clock.increment': ['5'], 'variant': ['standard'],
-                                  'color': ['random']}, fields
+                expected = {'level': [str(fixture.level)], 'variant': ['standard'], 'color': ['random']}
+                if fixture.minutes or fixture.increment:
+                    expected.update({'clock.limit': [str(fixture.minutes * 60)],
+                                     'clock.increment': [str(fixture.increment)]})
+                assert fields == expected, fields
                 self.answer(201, {'id': 'game1234', 'player': 'white', 'turns': 0,
                                   'rated': False, 'source': 'ai', 'variant': {'key': 'standard'}})
                 fixture.paired.set()
@@ -149,8 +156,8 @@ class Lichess(BaseHTTPRequestHandler):
                 assert not fixture.guest_ai
                 assert fixture.event_open.is_set()
                 fields = parse_qs(body.decode())
-                assert fields == {'rated': ['false'], 'time': ['10'],
-                                  'increment': ['5'], 'variant': ['standard'],
+                assert fields == {'rated': ['false'], 'time': [str(fixture.minutes)],
+                                  'increment': [str(fixture.increment)], 'variant': ['standard'],
                                   'color': ['random']}, fields
                 self.headers_stream()
                 fixture.seek.set()
@@ -390,6 +397,7 @@ def main():
             command('EMU_SET frame_limiter 0')
             run(600)
             advance(lambda: memory('uzenet_step') == bytes((2,)))
+            if not args.guest_ai: press(128)  # Personal account explicitly chooses Human.
             press(8)  # START, using the actual SNES controller mask.
             advance(lambda: fixture.paired.is_set() and memory('local_side') == bytes((0,))
                     and memory('cursor_position') == b'\x64')

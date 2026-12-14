@@ -58,13 +58,17 @@ async def main():
     ap.add_argument('--assets', type=Path, required=True)
     ap.add_argument('--gateway-dir', type=Path, default=REPO / 'uzenet-browser')
     ap.add_argument('--promotion-test', action='store_true')
+    ap.add_argument('--human', action='store_true')
+    ap.add_argument('--ai-level', type=int, default=1, choices=range(1,9))
+    ap.add_argument('--unlimited', action='store_true')
     ap.add_argument('--output', type=Path, default=PROJECT / 'default/browser-verification')
     args = ap.parse_args()
     sys.path.insert(0, str(REPO / 'uzenet-browser'))
     sys.path.insert(0, str(args.gateway_dir.resolve()))
     from bridge import Bridge, UzeNetApplication
     args.output.mkdir(parents=True, exist_ok=True)
-    fixture = Fixture(guest_ai=True)
+    fixture = Fixture(guest_ai=not args.human, minutes=0 if args.unlimited else 10,
+                      increment=0 if args.unlimited else 5, level=args.ai_level)
     processes = []
     servers = []
     with tempfile.TemporaryDirectory(prefix='lichess-browser-') as directory, (args.output / 'verification.log').open('w') as log:
@@ -125,13 +129,14 @@ async def main():
                 path = urlsplit(self.path).path
                 if path == '/test/info':
                     data = json.dumps({'symbols': symbols, 'requests': fixture.requests, 'errors': fixture.errors,
-                        'promotion_rounds': PROMOTION_ROUNDS if args.promotion_test else []}).encode(); mime = 'application/json'
+                        'promotion_rounds': PROMOTION_ROUNDS if args.promotion_test else [],
+                        'human': args.human, 'ai_level': args.ai_level, 'unlimited': args.unlimited}).encode(); mime = 'application/json'
                 elif path == '/api/me':
                     data = json.dumps({'csrf_token': csrf}).encode(); mime = 'application/json'
                 elif path == '/api/config': data = b'{"browser_guests":true}'; mime = 'application/json'
                 elif path == '/api/roms':
                     data = json.dumps({'roms': [dict(id=41, title='Lichess', room_rom_id='UZCHESS1',
-                        build=3, file_name='LICHESS.UZE', file_size=len(rom), sha256=hashlib.sha256(rom).hexdigest())]}).encode(); mime = 'application/json'
+                        build=4, file_name='LICHESS.UZE', file_size=len(rom), sha256=hashlib.sha256(rom).hexdigest())]}).encode(); mime = 'application/json'
                 elif path == '/api/roms/41/download': data = rom; mime = 'application/octet-stream'
                 elif path.endswith('/') or path.endswith('index.html'): data = index; mime = 'text/html'
                 else:
@@ -164,13 +169,14 @@ async def main():
                     origin + '/try/', str(args.output.resolve()))
                 assert await node.wait() == 0, 'Browser integration failed; see screenshots/log'
             assert not fixture.errors, fixture.errors
-            assert '/api/challenge/ai' in fixture.requests
-            assert '/api/board/seek' not in fixture.requests
+            assert ('/api/challenge/ai' in fixture.requests) == (not args.human)
+            assert ('/api/board/seek' in fixture.requests) == args.human
             assert '/api/board/game/game1234/resign' in fixture.requests
             assert fixture.moves == ([m for pair in PROMOTION_ROUNDS for m in pair]
                                      if args.promotion_test else ['e2e4', 'e7e5'])
             (args.output / 'result.json').write_text(json.dumps(dict(ok=True, actual_browser_wasm=True,
-                fixture_only=True, late_connection_retry=True, guest_ai_only=True,
+                fixture_only=True, late_connection_retry=True, guest_ai_only=not args.human,
+                human_opponent=args.human, ai_level=args.ai_level, unlimited=args.unlimited,
                 certificate_authentication=True, moves=fixture.moves, resignation_verified=True,
                 scrolling_promotions_verified=args.promotion_test,
                 rom_sha256=hashlib.sha256(rom).hexdigest(), requests=fixture.requests), indent=2) + '\n')

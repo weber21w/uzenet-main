@@ -25,25 +25,21 @@ typedef struct {
 	uint8_t increment;
 } TimeControl;
 
-static const TimeControl time_controls[4] PROGMEM = {
-	{10, 0},
-	{10, 5},
-	{15, 10},
-	{30, 0}
+#define TIME_COUNT 11
+#define TIME_UNLIMITED 9
+#define TIME_CUSTOM 10
+#define OPPONENT_AI 0
+#define OPPONENT_HUMAN 1
+static const TimeControl time_controls[TIME_COUNT] PROGMEM = {
+ {10,0}, {10,5}, {15,10}, {30,0}, {30,20},
+ {3,0}, {3,2}, {5,0}, {5,3}, {0,0}, {0,0}
 };
-
-static const char color_names[3][7] PROGMEM = {
-	"Auto",
-	"White",
-	"Black"
+static const char color_names[3][7] PROGMEM = {"Auto", "White", "Black"};
+static const char time_names[TIME_COUNT][10] PROGMEM = {
+ "10+0", "10+5", "15+10", "30+0", "30+20", "3+0", "3+2", "5+0", "5+3", "Unlimited", "Custom"
 };
-
-static const char time_names[4][6] PROGMEM = {
-	"10+0",
-	"10+5",
-	"15+10",
-	"30+0"
-};
+static uint8_t opponent, ai_level = 1, custom_minutes = 10, custom_increment = 5;
+static uint8_t capabilities_known, game_untimed;
 
 static ChessBoard board;
 static uint8_t cursor_position;
@@ -160,123 +156,138 @@ static void print_network_status(void) {
 	Print(12, 25, text);
 }
 
+#define MENU_X 18
+#define MENU_VALUE_X 29
+#define MENU_CURSOR_X 16
+#define MENU_FIRST_Y 14
+#define MENU_ROWS 9
+
+static void menu_number(uint8_t y, uint8_t value) {
+	uint8_t x = MENU_VALUE_X;
+	if (value >= 100) SetTile(x++, y, MENU_FONT_START + '0' - ' ' + value / 100);
+	if (value >= 10) SetTile(x++, y, MENU_FONT_START + '0' - ' ' + (value / 10) % 10);
+	SetTile(x, y, MENU_FONT_START + '0' - ' ' + value % 10);
+}
+
+static TimeControl selected_time(void) {
+	TimeControl value;
+	if (time_control == TIME_CUSTOM) return (TimeControl){custom_minutes, custom_increment};
+	memcpy_P(&value, &time_controls[time_control], sizeof(value));
+	return value;
+}
+
+static uint8_t time_allowed(uint8_t which) {
+	TimeControl value;
+	if (which == TIME_CUSTOM) return 1;
+	memcpy_P(&value, &time_controls[which], sizeof(value));
+	if (!value.minutes && !value.increment) return opponent == OPPONENT_AI;
+	return (uint16_t)value.minutes * 60U + (uint16_t)value.increment * 40U >=
+		(opponent == OPPONENT_AI ? 180U : 480U);
+}
+
+static uint8_t clock_valid(void) {
+	TimeControl value = selected_time();
+	if (!value.minutes && !value.increment) return opponent == OPPONENT_AI;
+	return (uint16_t)value.minutes * 60U + (uint16_t)value.increment * 40U >=
+		(opponent == OPPONENT_AI ? 180U : 480U);
+}
+
+static uint8_t guest_only(void) {
+	return capabilities_known && (server_capabilities & LCH_CAP_GUEST_AI);
+}
+
 static void draw_menu_values(void) {
-	for (uint8_t y = 20; y <= 24; ++y) Print(19, y, PSTR("       "));
-	Print(19, 20, color_names[color_preference]);
-	Print(19, 21, time_names[time_control]);
-	Print(19, 22, yesno[(settings & SETTINGS_RATED) != 0]);
-	Print(19, 23, yesno[(settings & SETTINGS_SOUND) != 0]);
-	Print(19, 24, yesno[(settings & SETTINGS_MUSIC) != 0]);
+	for (uint8_t y = MENU_FIRST_Y; y < MENU_FIRST_Y + MENU_ROWS; ++y)
+		Print(MENU_VALUE_X, y, PSTR("           "));
+	Print(MENU_VALUE_X, 14, guest_only() ? PSTR("AI only") : opponent == OPPONENT_AI ? PSTR("AI") : PSTR("Human"));
+	if (opponent == OPPONENT_AI) menu_number(15, ai_level);
+	else Print(MENU_VALUE_X, 15, PSTR("--"));
+	Print(MENU_VALUE_X, 16, time_names[time_control]);
+	if (time_control == TIME_CUSTOM) { menu_number(17, custom_minutes); menu_number(18, custom_increment); }
+	else { Print(MENU_VALUE_X, 17, PSTR("--")); Print(MENU_VALUE_X, 18, PSTR("--")); }
+	Print(MENU_VALUE_X, 19, color_names[color_preference]);
+	Print(MENU_VALUE_X, 20, yesno[opponent == OPPONENT_HUMAN && (settings & SETTINGS_RATED)]);
+	Print(MENU_VALUE_X, 21, yesno[(settings & SETTINGS_SOUND) != 0]);
+	Print(MENU_VALUE_X, 22, yesno[(settings & SETTINGS_MUSIC) != 0]);
+	Print(16, 23, PSTR("                        "));
+	Print(16, 23, opponent == OPPONENT_AI ? PSTR("AI: blitz+ or unlimited") : PSTR("Human: rapid or slower"));
 }
 
 static void show_menu(void) {
-	uint8_t menu_cursor = 0;
-	uint16_t buttons = 0;
-	uint8_t drawn_cursor = 0xff, drawn_color = 0xff, drawn_time = 0xff, drawn_settings = 0xff;
-
-	hide_pointer();
-	ui_game_tiles = 0;
-	SetTileTable(menu);
-	SetFontTilesIndex(MENU_FONT_START);
-	ClearVram();
-	EnableSoundEngine();
-
+	uint8_t cursor = 0, drawn_cursor = 0xff, dirty = 1, hello_sent = 0, shown_caps = 0xff;
+	hide_pointer(); ui_game_tiles = 0;
+	SetTileTable(menu); SetFontTilesIndex(MENU_FONT_START); ClearVram(); EnableSoundEngine();
 	draw_menu_background();
-	for (uint8_t y = 20; y <= 26; ++y) {
-		for (uint8_t x = 10; x < 40; ++x) SetTile(x, y, MENU_FONT_START);
-	}
-	Print(12, 20, PSTR("Color:"));
-	Print(12, 21, PSTR("Time:"));
-	Print(12, 22, PSTR("Rated:"));
-	Print(12, 23, PSTR("Sound:"));
-	Print(12, 24, PSTR("Music:"));
-	Print(12, 26, PSTR("press START to play"));
+	for (uint8_t y = 14; y <= 24; ++y)
+		for (uint8_t x = 16; x < 40; ++x) SetTile(x, y, MENU_FONT_START);
+	Print(MENU_X, 14, PSTR("Opponent:")); Print(MENU_X, 15, PSTR("Strength:"));
+	Print(MENU_X, 16, PSTR("Time:")); Print(MENU_X, 17, PSTR("Minutes:"));
+	Print(MENU_X, 18, PSTR("Inc secs:")); Print(MENU_X, 19, PSTR("Side:"));
+	Print(MENU_X, 20, PSTR("Rated:")); Print(MENU_X, 21, PSTR("Sound:"));
+	Print(MENU_X, 22, PSTR("Music:")); Print(12, 26, PSTR("press START to play"));
+	capabilities_known = 0;
 	for (;;) {
+		uint16_t buttons;
 		Uzenet_WaitVsync(1);
-		if (input.mouse_present && input.mouse_moved && input.x / TILE_WIDTH >= 10
-			&& input.y / TILE_HEIGHT >= 20 && input.y / TILE_HEIGHT <= 24) {
-			menu_cursor = input.y / TILE_HEIGHT - 20;
+		if (uzenet_step != UN_STEP_READY) { hello_sent = capabilities_known = 0; }
+		else if (!hello_sent) {
+			LchHello hello = {LCH_CL_HELLO, LCH_PROTO_VERSION, {0, 0}};
+			hello_sent = Uzenet_TrySendTunnel(LCH_TUNNEL, &hello, sizeof(hello));
 		}
-		if (drawn_cursor != menu_cursor) {
-			if (drawn_cursor != 0xff) Print(10, (uint8_t)(20 + drawn_cursor), PSTR(" "));
-			Print(10, (uint8_t)(20 + menu_cursor), PSTR(">"));
-			drawn_cursor = menu_cursor;
+		uint8_t caps = guest_only();
+		if (caps != shown_caps) {
+			shown_caps = caps; dirty = 1;
+			if (caps) opponent = OPPONENT_AI;
 		}
-		if (drawn_color != color_preference || drawn_time != time_control || drawn_settings != settings) {
-			draw_menu_values();
-			drawn_color = color_preference; drawn_time = time_control; drawn_settings = settings;
+		if (input.mouse_present && input.mouse_moved && input.x / TILE_WIDTH >= MENU_CURSOR_X
+			&& input.y / TILE_HEIGHT >= MENU_FIRST_Y && input.y / TILE_HEIGHT < MENU_FIRST_Y + MENU_ROWS)
+			cursor = input.y / TILE_HEIGHT - MENU_FIRST_Y;
+		if (drawn_cursor != cursor) {
+			if (drawn_cursor != 0xff) Print(MENU_CURSOR_X, MENU_FIRST_Y + drawn_cursor, PSTR(" "));
+			Print(MENU_CURSOR_X, MENU_FIRST_Y + cursor, PSTR(">")); drawn_cursor = cursor;
 		}
-		print_network_status();
-		show_pointer();
-
-		buttons = input.buttons;
+		if (dirty) { draw_menu_values(); dirty = 0; }
+		print_network_status(); show_pointer(); buttons = input.buttons;
 		if (buttons & INPUT_MOUSE_LEFT) {
 			uint8_t row = input.y / TILE_HEIGHT;
-			if (input.x / TILE_WIDTH >= 10 && row >= 20 && row <= 24) {
-				menu_cursor = row - 20;
-				buttons = BTN_RIGHT;
-			} else if (row == 26 && input.x / TILE_WIDTH >= 10) {
-				buttons = BTN_START;
-			} else {
-				buttons = 0;
-			}
+			if (input.x / TILE_WIDTH >= MENU_CURSOR_X && row >= MENU_FIRST_Y && row < MENU_FIRST_Y + MENU_ROWS) {
+				cursor = row - MENU_FIRST_Y; buttons = BTN_RIGHT;
+			} else if (row == 26 && input.x / TILE_WIDTH >= 10) buttons = BTN_START;
+			else buttons = 0;
 		}
-		if (!buttons) {
-			continue;
-		}
+		if (!buttons) continue;
 		if (buttons & BTN_START) {
 			wait_release();
-			play_sound(SOUND_SELECT);
-			return;
+			if (clock_valid()) { play_sound(SOUND_SELECT); return; }
+			Print(16, 23, PSTR("Clock is too fast       ")); continue;
 		}
-		if (buttons & BTN_UP) {
-			if (menu_cursor != 0) {
-				--menu_cursor;
-				play_sound(SOUND_MOVE_CURSOR);
-			} else {
-				play_sound(SOUND_CANT_MOVE_CURSOR);
-			}
-		} else if (buttons & BTN_DOWN) {
-			if (menu_cursor != 4) {
-				++menu_cursor;
-				play_sound(SOUND_MOVE_CURSOR);
-			} else {
-				play_sound(SOUND_CANT_MOVE_CURSOR);
-			}
-		} else if (buttons & (BTN_LEFT | BTN_RIGHT)) {
+		if ((buttons & BTN_UP) && cursor) --cursor;
+		else if ((buttons & BTN_DOWN) && cursor < MENU_ROWS - 1) ++cursor;
+		else if (buttons & (BTN_LEFT | BTN_RIGHT)) {
 			int8_t direction = (buttons & BTN_RIGHT) ? 1 : -1;
-			if (menu_cursor == 0) {
+			dirty = 1;
+			if (cursor == 0 && !guest_only()) {
+				opponent = opponent == OPPONENT_AI ? OPPONENT_HUMAN : OPPONENT_AI;
+				if (!time_allowed(time_control)) time_control = 1;
+			} else if (cursor == 1 && opponent == OPPONENT_AI) {
+				int8_t next = (int8_t)ai_level + direction;
+				if (next >= 1 && next <= 8) ai_level = next;
+			} else if (cursor == 2) {
+				uint8_t next = time_control;
+				do { next = (uint8_t)((next + TIME_COUNT + direction) % TIME_COUNT); } while (!time_allowed(next));
+				time_control = next;
+			} else if ((cursor == 3 || cursor == 4) && time_control == TIME_CUSTOM) {
+				uint8_t *value = cursor == 3 ? &custom_minutes : &custom_increment;
+				int16_t next = *value + direction;
+				if (next >= (cursor == 3 ? 1 : 0) && next <= (cursor == 3 ? 180 : 60)) *value = next;
+			} else if (cursor == 5) {
 				int8_t next = (int8_t)color_preference + direction;
-				if (next >= 0 && next < 3) {
-					color_preference = (uint8_t)next;
-					play_sound(SOUND_MOVE_CURSOR);
-				} else {
-					play_sound(SOUND_CANT_MOVE_CURSOR);
-				}
-			} else if (menu_cursor == 1) {
-				int8_t next = (int8_t)time_control + direction;
-				if (next >= 0 && next < 4) {
-					time_control = (uint8_t)next;
-					play_sound(SOUND_MOVE_CURSOR);
-				} else {
-					play_sound(SOUND_CANT_MOVE_CURSOR);
-				}
-			} else {
-				uint8_t bit;
-				if (menu_cursor == 2) {
-					bit = SETTINGS_RATED;
-				} else if (menu_cursor == 3) {
-					bit = SETTINGS_SOUND;
-				} else {
-					bit = SETTINGS_MUSIC;
-				}
-				if (buttons & BTN_RIGHT) {
-					settings |= bit;
-				} else {
-					settings &= (uint8_t)~bit;
-				}
-				play_sound(SOUND_MOVE_CURSOR);
+				if (next >= 0 && next < 3) color_preference = next;
+			} else if (cursor >= 6 && (cursor != 6 || opponent == OPPONENT_HUMAN)) {
+				uint8_t bit = cursor == 6 ? SETTINGS_RATED : cursor == 7 ? SETTINGS_SOUND : SETTINGS_MUSIC;
+				if (direction > 0) settings |= bit; else settings &= (uint8_t)~bit;
 			}
+			play_sound(SOUND_MOVE_CURSOR);
 		}
 		wait_release();
 	}
@@ -339,6 +350,9 @@ static void print_seek_error(uint8_t code) {
 	} else if (code == LCH_ERR_SHARED_BUSY) {
 		show_connection_screen(PSTR("Connect your Lichess"));
 		Print(12, 21, PSTR("on UzeNet Account page"));
+	} else if (code == LCH_ERR_TIME_CONTROL) {
+		show_connection_screen(PSTR("Unsupported clock"));
+		Print(12, 21, PSTR("AI blitz+ Human rapid+"));
 	} else if (code == LCH_ERR_ALREADY_GAME) {
 		show_connection_screen(PSTR("Finish active game"));
 		Print(12, 21, PSTR("on Lichess first"));
@@ -380,9 +394,22 @@ static uint8_t begin_seek(void) {
 		return 0;
 	}
 
-	memcpy_P(&selected, &time_controls[time_control], sizeof(selected));
+	if (!(server_capabilities & LCH_CAP_GAME_OPTIONS)) {
+		show_connection_screen(PSTR("Update UzeNet server"));
+		wait_release();
+		while (!input.buttons) Uzenet_WaitVsync(1);
+		wait_release();
+		return 0;
+	}
+	if (opponent == OPPONENT_HUMAN && (server_capabilities & LCH_CAP_GUEST_AI)) {
+		print_seek_error(LCH_ERR_NO_TOKEN);
+		return 0;
+	}
+	selected = selected_time();
 	request.type = LCH_CL_NEW_GAME;
-	request.flags = (settings & SETTINGS_RATED) ? LCH_FLAG_RATED : 0;
+	request.flags = opponent == OPPONENT_AI
+		? LCH_FLAG_AI | ((ai_level - 1) << LCH_AI_LEVEL_SHIFT)
+		: LCH_FLAG_HUMAN | ((settings & SETTINGS_RATED) ? LCH_FLAG_RATED : 0);
 	if (color_preference == 1) {
 		request.flags |= LCH_COLOR_WHITE;
 	} else if (color_preference == 2) {
@@ -394,7 +421,7 @@ static uint8_t begin_seek(void) {
 		return 0;
 	}
 
-	show_connection_screen(PSTR("Seeking opponent"));
+	show_connection_screen(opponent == OPPONENT_AI ? PSTR("Starting Lichess AI") : PSTR("Seeking human"));
 	for (;;) {
 		Uzenet_WaitVsync(1);
 		if (event_flags & EVENT_START) {
@@ -471,16 +498,15 @@ static void print_game_text(uint8_t x, uint8_t y, const char *text) {
 }
 
 static void draw_clock_value(uint8_t y, uint16_t seconds) {
-	uint16_t minutes;
-	if (seconds > 5999) {
-		seconds = 5999;
-	}
-	minutes = seconds / 60;
+	uint16_t minutes = seconds / 60;
+	if (minutes > 999) minutes = 999;
 	seconds %= 60;
-	SetTile(30, y, (uint8_t)(GAME_FONT_0 + (minutes / 10) % 10));
-	SetTile(31, y, (uint8_t)(GAME_FONT_0 + minutes % 10));
-	SetTile(32, y, (uint8_t)(GAME_FONT_0 + (seconds / 10)));
-	SetTile(33, y, (uint8_t)(GAME_FONT_0 + seconds % 10));
+	SetTile(30,y,game_untimed || minutes < 100 ? 0 : GAME_FONT_0 + minutes / 100);
+	SetTile(31,y,game_untimed ? GAME_FONT_DASH : GAME_FONT_0 + (minutes / 10) % 10);
+	SetTile(32,y,game_untimed ? GAME_FONT_DASH : GAME_FONT_0 + minutes % 10);
+	SetTile(33,y,GAME_FONT_COLON);
+	SetTile(34,y,game_untimed ? GAME_FONT_DASH : GAME_FONT_0 + seconds / 10);
+	SetTile(35,y,game_untimed ? GAME_FONT_DASH : GAME_FONT_0 + seconds % 10);
 }
 
 static void draw_clocks(void) {
@@ -488,8 +514,8 @@ static void draw_clocks(void) {
 	print_game_text(28, 1, PSTR("B"));
 	draw_clock_value(0, white_seconds);
 	draw_clock_value(1, black_seconds);
-	print_game_text(35, 0, side_to_move == LCH_SIDE_WHITE ? PSTR("<") : PSTR(" "));
-	print_game_text(35, 1, side_to_move == LCH_SIDE_BLACK ? PSTR("<") : PSTR(" "));
+	print_game_text(37, 0, side_to_move == LCH_SIDE_WHITE ? PSTR("<") : PSTR(" "));
+	print_game_text(37, 1, side_to_move == LCH_SIDE_BLACK ? PSTR("<") : PSTR(" "));
 }
 
 static void draw_board(void) {
@@ -863,7 +889,6 @@ restart_selection:
 }
 
 static void init_game(void) {
-	TimeControl selected;
 	hide_pointer();
 	ui_game_tiles = 1;
 	SetTileTable(game);
@@ -887,8 +912,8 @@ static void init_game(void) {
 	resign_requested = 0;
 	opponent_flash = 0;
 
-	memcpy_P(&selected, &time_controls[time_control], sizeof(selected));
-	white_seconds = black_seconds = (uint16_t)selected.minutes * 60;
+	game_untimed = start_event.minutes == 0 && start_event.increment == 0;
+	white_seconds = black_seconds = (uint16_t)start_event.minutes * 60;
 	if (start_event.flags & LCH_FLAG_RATED) {
 		show_status(PSTR("RATED"));
 	} else {
@@ -1050,6 +1075,7 @@ void Uzenet_OnTunnelFrame(
 		if (length >= sizeof(LchServerHello)) {
 			const LchServerHello *hello = (const LchServerHello *)payload;
 			server_capabilities = hello->capabilities;
+			capabilities_known = 1;
 			event_flags |= EVENT_HELLO;
 		}
 		break;
@@ -1098,24 +1124,31 @@ void Uzenet_OnTunnelFrame(
 }
 
 int main(void) {
-	struct EepromBlockStruct eeprom_data;
+	struct EepromBlockStruct eeprom_data = {0};
 
 	InitMusicPlayer(patches);
 	settings = SETTINGS_SOUND | SETTINGS_MUSIC;
 	color_preference = 0;
 	time_control = 1;
 	if (EepromReadBlock(EEPR_BLOCK_ID, &eeprom_data) == 0
-		&& eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_SIGNATURE) {
+		&& (eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_SIGNATURE || eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_LEGACY_SIGNATURE)) {
 		if (eeprom_data.data[EEPR_COLOR_POS] < 3) {
 			color_preference = eeprom_data.data[EEPR_COLOR_POS];
 		}
-		if (eeprom_data.data[EEPR_TIME_POS] < 4) {
+		if (eeprom_data.data[EEPR_TIME_POS] < (eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_LEGACY_SIGNATURE ? 4 : TIME_COUNT)) {
 			time_control = eeprom_data.data[EEPR_TIME_POS];
 		}
 		settings = eeprom_data.data[EEPR_SETTINGS_POS]
 			& (SETTINGS_SOUND | SETTINGS_MUSIC | SETTINGS_RATED);
 	}
 
+	if (eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_SIGNATURE) {
+		if (eeprom_data.data[EEPR_OPPONENT_POS] <= OPPONENT_HUMAN) opponent = eeprom_data.data[EEPR_OPPONENT_POS];
+		if (eeprom_data.data[EEPR_LEVEL_POS] >= 1 && eeprom_data.data[EEPR_LEVEL_POS] <= 8) ai_level = eeprom_data.data[EEPR_LEVEL_POS];
+		if (eeprom_data.data[EEPR_MINUTES_POS] >= 1 && eeprom_data.data[EEPR_MINUTES_POS] <= 180) custom_minutes = eeprom_data.data[EEPR_MINUTES_POS];
+		if (eeprom_data.data[EEPR_INCREMENT_POS] <= 60) custom_increment = eeprom_data.data[EEPR_INCREMENT_POS];
+	}
+	if (!time_allowed(time_control)) time_control = 1;
 	Input_Init();
 	Uzenet_Init();
 	for (;;) {
@@ -1125,6 +1158,10 @@ int main(void) {
 		eeprom_data.data[EEPR_SETTINGS_POS] = settings;
 		eeprom_data.data[EEPR_TIME_POS] = time_control;
 		eeprom_data.data[EEPR_SIGNATURE_POS] = EEPR_SIGNATURE;
+		eeprom_data.data[EEPR_OPPONENT_POS] = opponent;
+		eeprom_data.data[EEPR_LEVEL_POS] = ai_level;
+		eeprom_data.data[EEPR_MINUTES_POS] = custom_minutes;
+		eeprom_data.data[EEPR_INCREMENT_POS] = custom_increment;
 		EepromWriteBlock(&eeprom_data);
 
 		if (!wait_for_network()) {

@@ -20,6 +20,7 @@ static uint8_t frames;
 static uint8_t inject_clock_frame;
 static uint8_t inject_end_frame;
 static uint8_t menu_draws, status_draws, retries, ready_frame;
+static uint8_t expected_minutes = 10, expected_increment, last_request_flags;
 
 void Input_ReadRaw(InputRaw *raw) {
 	*raw = (InputRaw){{frame_buttons, 0}, {0, 0}};
@@ -90,7 +91,8 @@ uint8_t Uzenet_TrySendTunnel(uint8_t tunnel, const void *payload, uint8_t length
 		const LchNewGame *request = payload;
 		LchGameStart start = {LCH_SV_GAME_START, 0, 10, 0, 0, 8, "test1234"};
 		++new_game_requests;
-		assert(request->minutes == 10 && request->increment == 0);
+		assert(request->minutes == expected_minutes && request->increment == expected_increment);
+		last_request_flags = request->flags;
 		Uzenet_OnTunnelFrame(tunnel, (const uint8_t *)&start, sizeof(start));
 	}
 	return 1;
@@ -221,19 +223,71 @@ int main(void) {
 
 	/* A fallback HELLO must never result in a public seek. */
 	simulate_handshake = 1;
-	handshake_capabilities = LCH_CAP_SHARED_ACCOUNT;
+	handshake_capabilities = LCH_CAP_SHARED_ACCOUNT | LCH_CAP_GAME_OPTIONS;
 	const uint16_t dismiss[] = {BTN_A, 0};
 	script(dismiss, sizeof(dismiss) / sizeof(dismiss[0]));
 	assert(begin_seek() == 0);
 	assert(personal_account_prompt && new_game_requests == 0);
-	handshake_capabilities = 0;
+	handshake_capabilities = LCH_CAP_GAME_OPTIONS;
+	opponent = OPPONENT_HUMAN;
 	assert(begin_seek() == 1);
 	assert(new_game_requests == 1);
 	/* The deployed ROM ignores the additive AI capability. The relay routes
 	 * this same NEW_GAME packet to AI and clears its rated flag server-side. */
-	handshake_capabilities = LCH_CAP_GUEST_AI;
+	handshake_capabilities = LCH_CAP_GUEST_AI | LCH_CAP_GAME_OPTIONS;
+	opponent = OPPONENT_AI;
 	assert(begin_seek() == 1);
 	assert(new_game_requests == 2);
+	/* Every mode is explicit, and AI requests can never retain the rated bit. */
+	assert(last_request_flags == LCH_FLAG_AI);
+	settings = SETTINGS_RATED;
+	ai_level = 8;
+	time_control = TIME_UNLIMITED;
+	expected_minutes = expected_increment = 0;
+	assert(begin_seek());
+	assert(last_request_flags == (LCH_FLAG_AI | (7 << LCH_AI_LEVEL_SHIFT)));
+	assert(!(last_request_flags & LCH_FLAG_RATED));
+	game_untimed = 1; draw_clock_value(0, 0);
+	assert(vram[31] == GAME_FONT_DASH && vram[33] == GAME_FONT_COLON);
+	game_untimed = 0; draw_clock_value(0, 10800);
+	assert(vram[30] == GAME_FONT_0 + 1 && vram[31] == GAME_FONT_0 + 8 && vram[32] == GAME_FONT_0);
+	opponent = OPPONENT_HUMAN;
+	for (uint8_t i = 0; i < TIME_UNLIMITED; ++i) assert(time_allowed(i) == (i < 5));
+	assert(!time_allowed(TIME_UNLIMITED));
+	time_control = TIME_CUSTOM; custom_minutes = 3; custom_increment = 2;
+	assert(!clock_valid()); opponent = OPPONENT_AI; assert(clock_valid());
+	custom_minutes = 1; custom_increment = 0; assert(!clock_valid());
+	custom_minutes = 2; custom_increment = 1; assert(!clock_valid());
+	opponent = OPPONENT_HUMAN;
+	script(dismiss, sizeof(dismiss) / sizeof(dismiss[0]));
+	assert(!begin_seek() && new_game_requests == 3); /* shared guest cannot seek a human */
+	handshake_capabilities = 0;
+	opponent = OPPONENT_AI;
+	script(dismiss, sizeof(dismiss) / sizeof(dismiss[0]));
+	assert(!begin_seek() && new_game_requests == 3); /* old relay cannot silently select another opponent */
+	time_control = 0; ai_level = 1; settings = 0;
+	expected_minutes = 10;
+	/* The new rows accept level, custom minutes/increment and side edits. */
+	simulate_handshake = 0;
+	time_control = 1; custom_minutes = 10; custom_increment = 5;
+	const uint16_t options[] = {
+	 BTN_DOWN,0,BTN_RIGHT,0, BTN_DOWN,0,BTN_LEFT,0,BTN_LEFT,0,
+	 BTN_DOWN,0,BTN_RIGHT,0, BTN_DOWN,0,BTN_LEFT,0,
+	 BTN_DOWN,0,BTN_RIGHT,0, BTN_START,0
+	};
+	script(options,sizeof(options)/sizeof(options[0]));show_menu();
+	assert(ai_level == 2 && time_control == TIME_CUSTOM);
+	assert(custom_minutes == 11 && custom_increment == 4 && color_preference == 1);
+	assert(clock_valid());
+	/* A live guest HELLO changes the menu to AI-only before Start. */
+	simulate_handshake = 1; handshake_capabilities = LCH_CAP_GAME_OPTIONS | LCH_CAP_GUEST_AI;
+	opponent = OPPONENT_HUMAN;
+	const uint16_t guest[] = {BTN_RIGHT,0,BTN_START,0};
+	script(guest,sizeof(guest)/sizeof(guest[0]));show_menu();
+	assert(opponent == OPPONENT_AI && guest_only());
+	color_preference = 0;
+
+
 
 	/* Opening the menu and selecting Resume never requests resignation. */
 	reset_game();

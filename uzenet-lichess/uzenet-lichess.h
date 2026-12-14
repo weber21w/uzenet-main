@@ -46,6 +46,11 @@ enum{
 
 /* Flags for NEW_GAME */
 #define LCH_FLAG_RATED		0x01
+/* Explicit opponent selection; top three bits encode AI level minus one. */
+#define LCH_FLAG_AI 0x08
+#define LCH_FLAG_HUMAN 0x10
+#define LCH_AI_LEVEL_MASK 0xE0
+#define LCH_AI_LEVEL_SHIFT 5
 
 #define LCH_COLOR_MASK		0x06
 #define LCH_COLOR_AUTO		0x00
@@ -100,13 +105,15 @@ enum{
 	LCH_ERR_NO_GAME       = 5,
 	LCH_ERR_BAD_MOVE      = 6,
 	LCH_ERR_REMOTE_CLOSED = 7,
-	LCH_ERR_SHARED_BUSY   = 8
+	LCH_ERR_SHARED_BUSY   = 8,
+	LCH_ERR_TIME_CONTROL  = 9
 };
 
 /* LCH_SV_HELLO capability bits */
 #define LCH_CAP_SHARED_ACCOUNT	0x01
 /* NEW_GAME starts unrated AI play. Omit SHARED_ACCOUNT for older ROMs. */
 #define LCH_CAP_GUEST_AI		0x02
+#define LCH_CAP_GAME_OPTIONS 0x04
 
 /* Optional INFO codes (SV_INFO.info_code) – not heavily used yet */
 enum{
@@ -131,9 +138,9 @@ typedef struct{
 
 typedef struct{
 	u8	type;		/* LCH_CL_NEW_GAME */
-	u8	flags;		/* rated + color pref */
-	u8	minutes;	/* 1..255 (base minutes) */
-	u8	increment;	/* 0..255 (seconds) */
+	u8	flags;		/* rated, color, opponent and AI level */
+	u8	minutes;	/* 0..180; 0/0 is untimed AI */
+	u8	increment;	/* 0..60 seconds */
 } LCH_MsgClNewGame;
 
 typedef struct{
