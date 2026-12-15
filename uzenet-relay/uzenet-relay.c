@@ -1141,12 +1141,15 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 	srv_log(srv, "Joined room %s guest=%s session=%08X name=%s", room->room_code, ab, client->session_id, client->name);
 }
 
+static unsigned stream_spectator_count(const uzrl_stream_t *st, uint64_t now);
+
 static void handle_heartbeat(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
 	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
 {
 	uzrl_client_t *client = hdr_session_id ? find_client_by_session(srv, hdr_session_id) : NULL;
 	uint32_t echo = 0;
 	uzrl_heartbeat_ack_t ack;
+	const uzrl_stream_t *st;
 
 	if (!client) client = find_client_by_addr(srv, src, src_len);
 	if (!client) {
@@ -1155,8 +1158,11 @@ static void handle_heartbeat(uzrl_server_t *srv, const struct sockaddr_storage *
 	}
 	update_client_endpoint(client, src, src_len);
 	if (payload_len >= 4) memcpy(&echo, payload, 4);
+	memset(&ack, 0, sizeof(ack));
 	ack.echo_tag_be = echo;
 	ack.server_time_ms_be = htonl((uint32_t)(now_ms() & 0xffffffffUL));
+	st = client->room_id ? find_stream_by_room(srv, client->room_id) : NULL;
+	if (st) ack.watchers_be = htons((uint16_t)stream_spectator_count(st, now_ms()));
 	send_packet_to_client(srv, client, UZRLT_HEARTBEAT_ACK, 0, client->room_id, &ack, sizeof(ack));
 }
 
@@ -1268,6 +1274,9 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 {
 	uzrl_lobby_list_req_t req;
 	uzrl_lobby_list_resp_t resp;
+	uint8_t watchers[UZRL_LOBBY_LIST_MAX];
+	uint8_t out[sizeof(uzrl_lobby_list_resp_t) + UZRL_LOBBY_LIST_MAX];
+	size_t out_len;
 	int order[UZRL_MAX_ROOMS];
 	int n = 0;
 	unsigned offset;
@@ -1308,6 +1317,7 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 	}
 
 	memset(&resp, 0, sizeof(resp));
+	memset(watchers, 0, sizeof(watchers));
 	resp.total_be = htons((uint16_t)n);
 	resp.offset_be = htons((uint16_t)offset);
 	for (unsigned k = offset; k < (unsigned)n && resp.count < limit; ++k) {
@@ -1326,6 +1336,10 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 		{
 			const uzrl_stream_t *st = find_stream_by_room(srv, room->room_id);
 			if (st && st->len) ent->flags |= UZRL_FLAG_SPECTATE;
+			if (st) {
+				unsigned w = stream_spectator_count(st, now);
+				watchers[resp.count - 1] = (uint8_t)(w > 255U ? 255U : w);
+			}
 		}
 	}
 	/* An older release: one entry, last on the first page, saying a new one
@@ -1343,9 +1357,14 @@ static void handle_lobby_list_req(uzrl_server_t *srv, const struct sockaddr_stor
 		ent->member_count = 0;
 		ent->flags = UZRL_FLAG_PUBLIC_ROOM | UZRL_FLAG_EMU_LOBBY;
 	}
-	/* Send only the filled entries. */
-	send_packet_raw(srv, src, src_len, UZRLT_LOBBY_LIST, 0U, hdr_session_id, 0U, 0U, &resp,
-		(uint16_t)(offsetof(uzrl_lobby_list_resp_t, entries) + resp.count * sizeof(uzrl_lobby_entry_t)));
+	/* Send only the filled entries, then (if asked) a watcher count for each. */
+	out_len = offsetof(uzrl_lobby_list_resp_t, entries) + resp.count * sizeof(uzrl_lobby_entry_t);
+	memcpy(out, &resp, out_len);
+	if (req.flags & UZRL_LOBBY_LIST_WATCHERS) {
+		memcpy(out + out_len, watchers, resp.count);
+		out_len += resp.count;
+	}
+	send_packet_raw(srv, src, src_len, UZRLT_LOBBY_LIST, 0U, hdr_session_id, 0U, 0U, out, (uint16_t)out_len);
 }
 
 /*

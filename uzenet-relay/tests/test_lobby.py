@@ -29,6 +29,7 @@ CHAT_ENTRY = struct.Struct("!IHBx16s120s")
 CHAT_FLAG_MATCH, CHAT_FLAG_WANTED = 0x01, 0x02
 STREAM_DATA, SPECTATE_REQ, STREAM_ACK, SPECTATE_DATA = 0x1A, 0x1B, 0x3B, 0x3C
 SPECTATE, STREAM_CHUNK = 0x80, 1024
+HEARTBEAT_ACK, LIST_WATCHERS = 0x36, 0x04
 RANKINGS_REQ, RESULT_REPORT, RANKINGS = 0x1C, 0x1D, 0x3D
 RANK_ENTRY = struct.Struct("!16sIIII")
 
@@ -424,13 +425,22 @@ class LobbyTest(unittest.TestCase):
         t, _, _, _, p = client.recv({LOBBY_LIST})
         self.assertEqual(t, LOBBY_LIST)
         total, off, count = struct.unpack_from("!HHB", p)
-        self.assertEqual(len(p), 8 + count * ENTRY.size)
+        watchers = bool(flags & LIST_WATCHERS)
+        self.assertEqual(len(p), 8 + count * ENTRY.size + (count if watchers else 0))
         entries = []
         for i in range(count):
             code, host, title, app, ver, age, members, eflags, note = ENTRY.unpack_from(p, 8 + i * ENTRY.size)
             entries.append(dict(code=cstr(code), host=cstr(host), title=cstr(title), crc=app,
                                 version=cstr(ver), members=members, flags=eflags, note=cstr(note)))
+            if watchers:
+                entries[-1]["watchers"] = p[8 + count * ENTRY.size + i]
         return total, entries
+
+    def heartbeat_watchers(self, client):
+        client.send(HEARTBEAT, struct.pack("!I", 0x1234))
+        t, _, _, _, p = client.recv({HEARTBEAT_ACK})
+        self.assertEqual((t, len(p)), (HEARTBEAT_ACK, 12))
+        return struct.unpack_from("!H", p, 8)[0]
 
     def test_lobby_filter_join_and_relay(self):
         host = UdpClient(self.port)
@@ -538,6 +548,10 @@ class LobbyTest(unittest.TestCase):
             got += data
         self.assertEqual(got, blob[:2500])
         self.assertEqual(self.stream(host, 5, 2500, blob[2500:]), (STREAM_ACK, 5, 3000, 1))      # one spectator
+        # Both players hear how many watch (in heartbeat replies), and so does the lobby list when asked.
+        self.assertEqual((self.heartbeat_watchers(host), self.heartbeat_watchers(guest)), (1, 1))
+        self.assertEqual(self.lobby(fan, crc=0x77, flags=2 | LIST_WATCHERS)[1][0]["watchers"], 1)
+        self.assertNotIn("watchers", self.lobby(fan, crc=0x77, flags=2)[1][0])
         # Asking for an old stream starts from the beginning of the current one.
         self.assertEqual(self.spectate(fan, code, 4, 1200)[2], 0)
 
