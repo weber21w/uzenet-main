@@ -41,6 +41,7 @@ test:
 	@python3 tests/test_fujinet_names.py
 	@python3 tests/test_public_tool_update.py
 	@python3 tests/test_timezone.py
+	@python3 tests/test_replays.py
 
 install:
 	@chmod +x install-uzenet-api.sh

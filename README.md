@@ -307,6 +307,21 @@ downloading the catalog.
 
 The actual UzeSpy client uses tunnel 5 plus a recovery-slot/journal transaction; see [`UZENET_UZESPY_ACTUAL_CLIENT.md`](UZENET_UZESPY_ACTUAL_CLIENT.md).
 
+### Shared match replays
+
+CUzeboxEX's **SHARE A REPLAY** uploads a netplay match replay (`.cmr`) with
+`POST /api/replays` (the file as `application/octet-stream`, no sign-in needed).
+The API checks its header, stores it under `/var/lib/uzenet/replays`, and
+answers 201 with the replay's `id`, what the header says (game CRC and name,
+players, CUzeboxEX version) and `url`, `/emu_lobby/?replay=<id>`: the lobby
+page plays it in the browser emulator, loading the game from the library by
+its CRC or asking for the visitor's copy. `GET /api/replays/<id>` gives the
+description and `GET /api/replays/<id>/file` the file. Limits, all settable in
+the environment: 4 MB a replay (`UZENET_REPLAY_MAX_BYTES`), 1 GB in all
+(`UZENET_REPLAY_MAX_TOTAL_BYTES`; full means 507 until replays expire), 20
+uploads an hour from one address (`UZENET_REPLAY_UPLOADS_PER_HOUR`), and 90
+days (`UZENET_REPLAY_TTL_DAYS`) unless the uploader was signed in.
+
 Participating UZE clients may embed the 20-byte release marker
 `UZROMID1 + room_rom_id[8] + build_le32`. `uzenet-uzebox-client/uzenet_rom_identity.h`
 is the canonical AVR declaration and `tools/uzenet_rom_metadata.py` validates
