@@ -16,8 +16,10 @@ Choose **Multiplayer**, then **Two Controllers** or **Uzenet Online**. Online
 players need the same release and an ESP module provisioned with compatible
 custom Uzenet UART-v4 firmware, saved 115200-baud mutual-TLS Room configuration,
 and a valid account/device identity. The game automatically finds another
-waiting player; each console uses its first controller. The waiting player
-watches the shot on their own screen. Local play uses controller 1 for P1 and
+waiting player; each console uses its first controller. Before the round,
+the matchup screen displays both Uzenet player-profile names and identifies
+your seat. Both players press A to get ready; B cancels from this screen or
+while searching for an opponent. Local play uses controller 1 for P1 and
 controller 2 for P2.
 
 - Left/Right: aim.
@@ -29,6 +31,11 @@ controller 2 for P2.
   notice and can return to the menu with A/B.
 - At online hole results, P1 presses A to advance both players. P1 also closes
   the final results with A.
+
+Start+Select is only an in-game exit shortcut; it is not required on the waiting
+screen. The spectator sees the active player's aiming line, mouse cursor, angle,
+camera view and changing power bar before the shot. A brief named turn banner
+appears whenever control changes, without delaying input.
 
 Nintendo/Hyperkin SNES-port mice and combined SuperMouse reports are supported
 on either controller port. Use the physical sensitivity button on Hyperkin
@@ -86,6 +93,22 @@ The title-return handshake keeps the second console connected until P1 has
 actually consumed its acknowledgment. Cancellation uses the shared firmware
 helper, with module reset recovery if cancellation fails.
 
+The matchup reads UART-v4 DISPLAY_NAME for both seats after the loading barrier.
+These are the ESP's configured player-profile display names, not authenticated
+account/login names. Firmware defaults remain Player 1 / Player 2 when profiles
+are unavailable. Names use the complete kernel 6x8-cell font (five ink columns);
+compact UI glyphs reserve a fifth column for wide letters such as W/w and M/m.
+Matchup names show up to twenty ASCII characters. Turn banners shorten long
+names with an ellipsis to leave room for the possessive turn label.
+
+Each player explicitly readies with an ordered control message before gameplay.
+Shot previews contain the turn/hole/owner, aim, power/direction, cursor and camera.
+The transport keeps only the newest unsent preview and sends at most ten per
+second. One already-uploading preview remains immutable. A separate control queue
+always takes priority over the next preview, preserving shot, settlement and ready
+ordering. The receiver animates the power gauge between updates. Previews are
+presentation only, never grant a shot, and are ignored after their shot/turn ends.
+
 ## Controller reports
 
 `MgControls.c` reads both ports in a single 32-clock transaction, with interrupts
@@ -134,6 +157,12 @@ mouse GUI navigation and both local seats. `--mixed-input --shots-only` on
 `test_pair_rom.py` tests a legacy mouse and a combined report across Uzenet.
 `test_controls_wire.c` checks the shared transaction and conservative timing;
 host input/gameplay cases run under the same sanitizers as the other tests.
+
+Add `--presentation-check --cancel-check --mixed-input --shots-only` to the paired
+test to check both names from separate ESP profile files, the ready gate, complete
+name/banner font pixels, B cancellation/rejoin, live aim/HUD/cursor and power, plus
+shot agreement and disconnect. Keyboard chat and a new text-area renderer are
+deferred; this release keeps the existing course display.
 
 ## Provenance and licenses
 

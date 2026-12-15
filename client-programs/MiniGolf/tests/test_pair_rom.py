@@ -12,10 +12,11 @@ import struct
 import subprocess
 import sys
 import time
+import re
 
 ROOT=Path(__file__).resolve().parents[1]
 def layout():
-    fields=['state','activePlayer','localSeat','online','shotSequence','mapIndex','strokes','balls','finishedMask','outgoingLength','incomingLength','syncStage','input','cursorX','cursorY','cursorVisible','startScreenOptionIdx','setupOption']
+    fields=['state','activePlayer','localSeat','online','shotSequence','mapIndex','strokes','balls','finishedMask','outgoingLength','incomingLength','syncStage','input','cursorX','cursorY','cursorVisible','startScreenOptionIdx','setupOption','readyMask','turnTimer','remoteValid','remoteMode','remoteCursorX','remoteCursorY','remoteCursorVisible','cam']
     extra=['sizeof(MgBall)','offsetof(MgBall,power)','offsetof(MgBall,direction)','offsetof(MgGame,map)+offsetof(MgMap,end)','sizeof(MgControlReport)']
     source=ROOT/'build/layout.c'
     source.write_text('#include "MiniGolf.h"\n#include "MgControls.h"\n#include <stddef.h>\nconst u16 layout[] PROGMEM={'+','.join('offsetof(MgGame,'+f+')' for f in fields)+','+','.join(extra)+'};\n')
@@ -38,11 +39,13 @@ def main():
     p.add_argument('--ordinary-shots',type=int,default=4,help='Use 0 for the separate nine-hole progression check')
     p.add_argument('--shots-only',action='store_true',help='Test ordinary shots and explicit disconnect instead of fixture holes')
     p.add_argument('--mixed-input',action='store_true',help='Use a legacy SNES mouse on one console and a combined pad/mouse report on the other')
+    p.add_argument('--presentation-check',action='store_true',help='Verify named ready screen, native font pixels, turn banners and live aim/power presentation')
+    p.add_argument('--cancel-check',action='store_true',help='Cancel the first waiting session with B and rejoin')
     args=p.parse_args();sys.path.insert(0,str(args.emulator_root/'tools'))
     from uzenet_local import LocalNetwork,port
     from cuzebox_api import CUzeBoxApi
     offsets=layout();network=LocalNetwork(args.server_root,args.work)
-    apis=[];bases=[];trace=[]
+    apis=[];bases=[];trace=[];presentation={};names=['D3thAdd3r','Wide_wwwM']
     def cmd(i,text):
         r=apis[i].command(text);assert r.get('ok'),(text,r);return r
     def read(i,field,n=1):return cmd(i,f'READ_MEM SRAM {bases[i]+offsets[field]} {n}')['values']
@@ -65,10 +68,39 @@ def main():
         for player in range(2):
             positions=[cmd(i,f'READ_MEM SRAM {bases[i]+offsets["balls"]+player*offsets["ballSize"]} 8')['values'] for i in range(2)]
             assert positions[0]==positions[1],positions
+    def ball_value(i,field):
+        active=value(i,'activePlayer')
+        address=bases[i]+offsets['balls']+active*offsets['ballSize']
+        if field=='direction':return cmd(i,f'READ_MEM SRAM {address+offsets["direction"]} 1')['values'][0]
+        return struct.unpack('<f',bytes(cmd(i,f'READ_MEM SRAM {address+offsets["power"]} 4')['values']))[0]
+    font=[]
+    for line in (ROOT/'kernel/videoMode22/gfx.inc').read_text().splitlines():
+        if '.byte' in line:font.extend(int(x,16) for x in re.findall(r'0x([0-9a-fA-F]+)',line))
+    def framebuffer(i):
+        running=not cmd(i,'GET_STATE')['paused']
+        if running:cmd(i,'PAUSE')
+        base=cmd(i,'READ_SYMBOL front_buffer')['addr']
+        data=b''.join(bytes(cmd(i,f'READ_MEM SRAM {base+offset} 128')['values']) for offset in range(0,1024,128))
+        if running:cmd(i,'RESUME')
+        assert len(data)==1024
+        return data
+    def check_text(i,text,x,y):
+        data=framebuffer(i)
+        for letter,ch in enumerate(text):
+            for row in range(8):
+                bits=font[ord(ch)*8+row]
+                for col in range(6):
+                    px=x+letter*6+col;py=y+row
+                    actual=bool(data[py*16+px//8]&(0x80>>(px&7)))
+                    assert actual==bool(bits&(0x80>>col)),('font pixel',i,ch,px,py)
     try:
         network.start()
         for i,identity in enumerate(network.identities):
             config=identity['config'];config.write_text(config.read_text().replace('ResidentBootloader=1','ResidentBootloader=0'))
+            profiles=bytearray(100)
+            for local in range(4):profiles[local*25]=255
+            encoded=names[i].encode();profiles[0]=len(encoded);profiles[1:1+len(encoded)]=encoded
+            Path(str(config)+'.uzenet-profiles.bin').write_bytes(profiles)
             apiport=port()
             network.launch([args.emulator_root/'cuzebox','--headless','--config',config,'--api-port',apiport,ROOT/'build/MINIGOLF.UZE'],cwd=config.parent,
                            env={**os.environ,'SDL_AUDIODRIVER':'dummy','SDL_VIDEODRIVER':'dummy'},name=f'emulator-{i}')
@@ -79,9 +111,52 @@ def main():
         for i in range(2):
             button(i,32);button(i,32);button(i,256);assert value(i,'state')==11
             button(i,32);button(i,256)
-        wait(lambda:all(value(i,'state')==4 for i in range(2)),'matchmaking',65)
+            if i==0 and args.cancel_check:
+                time.sleep(1);button(i,1);wait(lambda:value(i,'state')==0,'B cancels waiting')
+                button(i,32);button(i,32);button(i,256);button(i,32);button(i,256)
+        wait(lambda:all(value(i,'state')==15 for i in range(2)),'named matchup screen',65)
         seats={value(i,'localSeat'):i for i in range(2)};assert len(seats)==2
+        time.sleep(.15)
+        if args.presentation_check:
+            for i in range(2):
+                check_text(i,names[seats[0]],4,18);check_text(i,names[seats[1]],4,37)
+                cmd(i,'SCREENSHOT '+str(args.work.resolve()/f'matchup-{i}.bmp'))
+            presentation['profile_names']=names
+        button(seats[0],256)
+        wait(lambda:all(value(i,'readyMask')==1 for i in range(2)),'first player ready')
+        assert all(value(i,'state')==15 for i in range(2))
+        button(seats[1],256)
+        wait(lambda:all(value(i,'state')==4 for i in range(2)),'both players ready')
+        if args.presentation_check:
+            name=names[seats[0]]+"'s Turn"
+            check_text(seats[0],name,(128-len(name)*6)//2,28)
+            cmd(seats[0],'SCREENSHOT '+str(args.work.resolve()/'turn-banner.bmp'))
+            presentation['turn_banner']=name
         print('Matched two authenticated AVR clients:',seats,flush=True)
+        if args.presentation_check:
+            owner=seats[0];watcher=seats[1]
+            wait(lambda:all(value(i,'turnTimer')==0 for i in range(2)),'turn banner clears')
+            cmd(owner,f'SET_INPUT 0 {wire_packet(64,7,-5)} 6');time.sleep(.2);cmd(owner,'CLEAR_INPUT 0');time.sleep(.2)
+            target=ball_value(owner,'direction')
+            wait(lambda:value(watcher,'remoteValid')==1 and value(watcher,'remoteMode')==0 and ball_value(watcher,'direction')==target,'live aim direction')
+            assert read(owner,'cursorX')[0]==value(watcher,'remoteCursorX')
+            assert read(owner,'cursorY')[0]==value(watcher,'remoteCursorY')
+            a,b=framebuffer(owner),framebuffer(watcher)
+            for y in range(8):
+                for x in list(range(44))+list(range(84,128)):
+                    assert bool(a[y*16+x//8]&(128>>(x&7)))==bool(b[y*16+x//8]&(128>>(x&7))),('live HUD pixel',x,y)
+            cmd(watcher,'SCREENSHOT '+str(args.work.resolve()/'watching-aim.bmp'))
+            cmd(owner,'SET_INPUT 0 33280 240') # legacy left mouse button
+            wait(lambda:value(owner,'state')==5 and value(watcher,'remoteMode')==1,'live power selection')
+            assert value(watcher,'state')==4 and not any(read(watcher,'strokes',18))
+            power1=ball_value(watcher,'power');time.sleep(.2);power2=ball_value(watcher,'power')
+            assert power1!=power2 and 20<=power1<=150 and 20<=power2<=150
+            cmd(watcher,'SCREENSHOT '+str(args.work.resolve()/'watching-power.bmp'))
+            presentation.update(live_direction=target,power_samples=[power1,power2],live_cursor=True,hud_pixels_agree=True)
+            cmd(owner,'CLEAR_INPUT 0')
+            wait(lambda:all(value(i,'state')==4 for i in range(2)) and read(0,'shotSequence',2)==[1,0],'presentation shot reconciliation')
+            agree();print('Confirmed named matchup, ready gate, banner and live aim/cursor/angle/power',flush=True)
+        sequence_base=int.from_bytes(bytes(read(0,'shotSequence',2)),'little')
         for shot in range(args.ordinary_shots):
             owner=seats[value(0,'activePlayer')]
             if args.mixed_input:
@@ -91,7 +166,8 @@ def main():
                 cmd(owner,'CLEAR_INPUT 0');cmd(owner^1,'CLEAR_INPUT 0');time.sleep(.1)
                 button(owner,0x8200 if owner==seats[0] else 256)
             else:button(owner,256)
-            wait(lambda:all(value(i,'state')==4 for i in range(2)) and read(0,'shotSequence',2)[0]==shot+1,'shot reconciliation')
+            expected_sequence=(sequence_base+shot+1)&65535
+            wait(lambda:all(value(i,'state')==4 for i in range(2)) and int.from_bytes(bytes(read(0,'shotSequence',2)),'little')==expected_sequence,'shot reconciliation')
             agree();trace.append({'shot':shot+1,'scores':read(0,'strokes',18)})
             print('Confirmed ordinary shot',shot+1,flush=True)
         if args.shots_only:
@@ -101,7 +177,7 @@ def main():
                 assert time.monotonic()<until,'explicit disconnect did not propagate';time.sleep(.05)
             button(1,256)
             assert value(1,'state')==0
-            result={'passed':True,'identity_service':'real','ordinary_shots':args.ordinary_shots,'mixed_mouse_and_pad':args.mixed_input,'explicit_disconnect':True,'trace':trace}
+            result={'passed':True,'identity_service':'real','ordinary_shots':args.ordinary_shots+bool(args.presentation_check),'mixed_mouse_and_pad':args.mixed_input,'explicit_disconnect':True,'waiting_B_cancel':args.cancel_check,'presentation':presentation,'trace':trace}
             (args.work/'result.json').write_text(json.dumps(result,indent=2)+'\n')
             print('PASS: ordinary paired AVR shots, canonical positions/scores, explicit leave, peer notification and return to menu',flush=True)
             return

@@ -1,10 +1,10 @@
 {
   "passed": true,
-  "build": 2026121402,
-  "version": "1.1",
-  "rom_sha256": "c8a7aea98bb77aef0494305d6028fa4c58baf06504298a3c18ea1c38b3071071",
-  "flash_bytes": 44326,
-  "static_sram_bytes": 2867,
+  "build": 2026121403,
+  "version": "1.2",
+  "rom_sha256": "93324698e94e4e8d1d302e7f2186b132e5a7a00560b8447c35f8859ef3ee78d3",
+  "flash_bytes": 47174,
+  "static_sram_bytes": 3010,
   "host_sanitizers": [
     "address",
     "undefined"
@@ -13,49 +13,30 @@
   "host_transport": "passed",
   "host_controller_wire": "passed: 32 shared clocks, both ports, signed X/Y, latch/low/high/byte-gap timings",
   "packaged_solo_and_both_local_controllers": "passed",
-  "mouse_rom": {
-    "passed": true,
-    "checks": [
-      "both ports: simultaneous button word and signed X/Y through GPIO",
-      "combined mouse aiming plus D-pad in one update; no replayed motion",
-      "legacy SNES/Hyperkin report: left-button power and release-to-putt",
-      "mouse hover, then D-pad menu navigation, then mouse click",
-      "local P2 mouse aim/putt with inactive P1 pad/mouse ignored"
-    ],
-    "hardware": "emulated serial reports; physical devices untested"
-  },
   "network_shots": {
     "passed": true,
     "identity_service": "real",
     "ordinary_shots": 2,
     "mixed_mouse_and_pad": true,
     "explicit_disconnect": true,
+    "waiting_B_cancel": true,
+    "presentation": {
+      "profile_names": [
+        "D3thAdd3r",
+        "Wide_wwwM"
+      ],
+      "turn_banner": "D3thAdd3r's Turn",
+      "live_direction": 14,
+      "power_samples": [
+        90.33332824707031,
+        96.33332824707031
+      ],
+      "live_cursor": true,
+      "hud_pixels_agree": true
+    },
     "trace": [
       {
         "shot": 1,
-        "scores": [
-          1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ]
-      },
-      {
-        "shot": 2,
         "scores": [
           1,
           0,
@@ -90,5 +71,54 @@
   "packaging": "single padded UZE with packrom dependency payload; CRC, identity/build and payload verified",
   "clean_build": "byte-identical from client-programs/MiniGolf; default wrapper also verified",
   "physical_hardware": "not tested",
-  "public_internet_gameplay": "not tested"
+  "public_internet_gameplay": "not tested",
+  "network_presentation": {
+    "passed": true,
+    "identity_service": "real",
+    "ordinary_shots": 2,
+    "mixed_mouse_and_pad": true,
+    "explicit_disconnect": true,
+    "waiting_B_cancel": true,
+    "presentation": {
+      "profile_names": [
+        "D3thAdd3r",
+        "Wide_wwwM"
+      ],
+      "turn_banner": "D3thAdd3r's Turn",
+      "live_direction": 14,
+      "power_samples": [
+        90.33332824707031,
+        96.33332824707031
+      ],
+      "live_cursor": true,
+      "hud_pixels_agree": true
+    },
+    "trace": [
+      {
+        "shot": 1,
+        "scores": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "name_source": "UART-v4 player-profile display names; not authenticated account names",
+  "font": "Full 6x8-cell font for names/banners; repaired fifth columns and spacing in compact wide letters"
 }

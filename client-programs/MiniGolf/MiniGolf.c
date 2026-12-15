@@ -105,15 +105,16 @@ static void MgDrawChar4x6(s16 x,s16 y,char ch,u8 color)
 	u8 col,row,bits;
 	const u8 *glyph = MgFindGlyph4x6(ch);
 	if(!glyph) return;
-	for(col=0; col<4; col++)
+	for(col=0; col<((ch=='W'||ch=='w'||ch=='M'||ch=='m'||ch=='V'||ch=='v')?5:4); col++)
 	{
 		bits = pgm_read_byte(glyph + col);
 		for(row=0; row<5; row++) if(bits & (1u << row)) ArduboyDrawPixel(x + col, y + row, color);
 	}
 }
 
-static void MgDrawText4x6(s16 x,s16 y,const char *text,u8 color){ while(*text){ MgDrawChar4x6(x,y,*text++,color); x += 5; } }
-static void MgDrawText4x6P(s16 x,s16 y,const char *text,u8 color){char ch;while((ch=pgm_read_byte(text++))){MgDrawChar4x6(x,y,ch,color);x+=5;}}
+static u8 MgCharAdvance(char ch){return (ch=='W'||ch=='w'||ch=='M'||ch=='m'||ch=='V'||ch=='v')?6:5;}
+static void MgDrawText4x6(s16 x,s16 y,const char *text,u8 color){ while(*text){char ch=*text++; MgDrawChar4x6(x,y,ch,color); x += MgCharAdvance(ch); } }
+static void MgDrawText4x6P(s16 x,s16 y,const char *text,u8 color){char ch;while((ch=pgm_read_byte(text++))){MgDrawChar4x6(x,y,ch,color);x+=MgCharAdvance(ch);}}
 static void MgDrawNumber4x6(s16 x,s16 y,s16 value,u8 color)
 {
 	char buf[8]; u8 len=0,i; u16 mag;
@@ -122,7 +123,21 @@ static void MgDrawNumber4x6(s16 x,s16 y,s16 value,u8 color)
 	while(mag && len < sizeof(buf)){ buf[len++] = (char)('0' + (mag % 10u)); mag /= 10u; }
 	for(i=0;i<len;i++){ MgDrawChar4x6(x,y,buf[len-1u-i],color); x += 5; }
 }
-static u8 MgMeasureText4x6(const char *text){ u8 n=0; while(*text++) n++; return n*5u; }
+static u8 MgMeasureText4x6(const char *text){ u8 n=0; while(*text)n+=MgCharAdvance(*text++);return n; }
+/* Complete 6x8 cells, using the font already resident in the video kernel. */
+static void MgDrawName(s16 x,s16 y,const char *text,u8 limit){
+    for(u8 i=0;i<limit && text[i];i++){
+        u8 ch=(u8)text[i];if(ch<32 || ch>126)ch='?';
+        for(u8 row=0;row<8;row++){
+            u8 bits=pgm_read_byte(font6x8_h+(u16)ch*8+row);
+            for(u8 col=0;col<5;col++)if(bits&(0x80u>>col))ArduboyDrawPixel(x+i*6+col,y+row,MG_WHITE);
+        }
+    }
+}
+static const char *MgPlayerName(const MgGame *g,u8 p){
+    static const char local[2][9]={"Player 1","Player 2"};
+    return g->online?MgNetName(p):local[p&1u];
+}
 
 static void MgDrawBox(s16 x,s16 y,u8 w,u8 h){ ArduboyFillRect(x,y,w,h,MG_BLACK); ArduboyDrawRect(x,y,w,h,MG_WHITE); }
 
@@ -267,6 +282,7 @@ static void MgResetBallForCurrentMap(MgGame *g)
 
 static void MgLoadCurrentMap(MgGame *g){
     MgLoadMap(g->mapIndex,&g->map);g->finishedMask=0;
+    g->remoteValid=0;g->cursorState=255;g->turnTimer=75;
     for(u8 p=0;p<g->playerCount;p++){g->activePlayer=p;MgResetBallForCurrentMap(g);}
     g->activePlayer=g->mapIndex%g->playerCount;
     g->input.current=g->input.previous=MgControls_Buttons(g->online?0:g->activePlayer);
@@ -422,6 +438,7 @@ static u8 MgAllFinished(const MgGame *g){return g->finishedMask==((1u<<g->player
 static void MgNextTurn(MgGame *g)
 {
     g->shotSequence++;g->syncStage=0;g->motionFrames=0;
+    g->remoteValid=0;g->cursorState=255;g->turnTimer=75;
     if(MgAllFinished(g)){
         g->holeScoreDelta=(s8)MgGetCurrentHoleDelta(g);g->state=MG_STATE_MAP_COMPLETE;return;
     }
@@ -456,6 +473,7 @@ static void MgLaunchShot(MgGame *g)
     MgBall *b=&g->balls[g->activePlayer];
     b->power=(u8)(b->power+0.5f);
     if(g->online){
+        MgNetDiscardPreview();
         MgPacket(g,1);g->outgoing[5]=b->direction;g->outgoing[6]=(u8)b->power;g->outgoingLength=7;
     }
     MgBallStartHit(b);g->strokes[g->activePlayer][g->mapIndex]++;
@@ -497,11 +515,27 @@ static void MgStepBalls(MgGame *g)
 static void MgAcceptPacket(MgGame *g)
 {
     u8 *v=g->incoming,n=g->incomingLength;
+    /* Presentation can outlive its turn in the reliable carrier. Discard it
+     * after a shot/turn boundary instead of applying or faulting gameplay. */
+    if(n && v[0]==7){
+        if(n!=16 || v[5]>2 || v[7]<MG_BALL_MIN_POWER || v[7]>MG_BALL_MAX_POWER ||
+           v[8]>1 || v[9]>=MG_SCREEN_W || v[10]>=MG_SCREEN_H || v[11]>1)goto bad;
+        if((u16)MgRead16(v+1)!=g->shotSequence || v[3]!=g->mapIndex || v[4]!=g->activePlayer ||
+           g->activePlayer==g->localSeat || g->state!=MG_STATE_AIMING)goto ignored;
+        s16 x=MgRead16(v+12),y=MgRead16(v+14);
+        s16 maxX=g->map.width>MG_SCREEN_W?g->map.width-MG_SCREEN_W+5:0;
+        s16 maxY=g->map.height>MG_SCREEN_H?g->map.height-MG_SCREEN_H+5:0;
+        if(x<-5 || x>maxX || y<-5 || y>maxY)goto bad;
+        MgBall *b=&g->balls[g->activePlayer];b->direction=v[6];b->power=v[7];b->powerIncreasing=v[8];
+        g->remoteMode=v[5];g->remoteCursorX=v[9];g->remoteCursorY=v[10];g->remoteCursorVisible=v[11];
+        g->remoteCameraX=x;g->remoteCameraY=y;g->remoteValid=1;goto ignored;
+    }
     if(n<5 || (u16)MgRead16(v+1)!=g->shotSequence || v[3]!=g->mapIndex || v[4]!=g->activePlayer)goto bad;
     if(v[0]==1){
         if(n!=7 || g->activePlayer==g->localSeat || g->state!=MG_STATE_AIMING ||
            v[6]<MG_BALL_MIN_POWER || v[6]>MG_BALL_MAX_POWER)goto bad;
         g->balls[g->activePlayer].direction=v[5];g->balls[g->activePlayer].power=v[6];
+        g->remoteValid=0;
         MgBallStartHit(&g->balls[g->activePlayer]);g->strokes[g->activePlayer][g->mapIndex]++;
         g->motionFrames=0;g->state=MG_STATE_BALL_IN_MOTION;
     }else if(v[0]==2){
@@ -527,9 +561,24 @@ static void MgAcceptPacket(MgGame *g)
     }else if(v[0]==6){
         if(n!=5 || g->localSeat!=0 || g->state!=MG_STATE_GAME_SUMMARY || g->syncStage!=2)goto bad;
         MgQuitToMenu(g);
+    }else if(v[0]==8){
+        if(n!=5 || g->state!=MG_STATE_NET_MATCHUP)goto bad;
+        g->readyMask|=1u<<(g->localSeat^1u);
     }else goto bad;
+ignored:
     g->incomingLength=0;return;
 bad:MgNetError(g);g->incomingLength=0;
+}
+static void MgQueuePreview(MgGame *g)
+{
+    if(!g->online || g->activePlayer!=g->localSeat || g->outgoingLength ||
+       (g->state!=MG_STATE_AIMING && g->state!=MG_STATE_CHOOSING_POWER && g->state!=MG_STATE_MAP_EXPLORER))return;
+    const MgBall *b=&g->balls[g->activePlayer];u8 v[16];
+    v[0]=7;MgPut16(v+1,g->shotSequence);v[3]=g->mapIndex;v[4]=g->activePlayer;
+    v[5]=g->state==MG_STATE_CHOOSING_POWER?1:g->state==MG_STATE_MAP_EXPLORER?2:0;
+    v[6]=b->direction;v[7]=(u8)(b->power+0.5f);v[8]=b->powerIncreasing;
+    v[9]=g->cursorX[g->input.port];v[10]=g->cursorY[g->input.port];v[11]=g->cursorVisible[g->input.port];
+    MgPut16(v+12,g->cam.cameraX);MgPut16(v+14,g->cam.cameraY);MgNetPreview(v,sizeof v);
 }
 static void MgOnlineTick(MgGame *g)
 {
@@ -618,7 +667,26 @@ static void MgDrawMapSummary(const MgGame *g)
 
 static void MgDrawMapExplorerIndicator(MgGame *g)
 {
-	if(g->cam.textFlashToggle){ MgDrawBox(0,56,42,8); MgDrawText4x6P(2,57,PSTR("View Map"),MG_WHITE); }
+	if(g->cam.textFlashToggle){ MgDrawBox(0,56,50,8); MgDrawText4x6P(2,57,PSTR("View Map"),MG_WHITE); }
+}
+
+static void MgDrawMatchup(const MgGame *g)
+{
+    MgDrawText4x6P(4,1,g->localSeat?PSTR("You are P2"):PSTR("You are P1"),MG_WHITE);
+    MgDrawText4x6P(4,10,(g->readyMask&1u)?PSTR("P1: Ready"):PSTR("P1: Waiting"),MG_WHITE);
+    MgDrawName(4,18,MgPlayerName(g,0),20);
+    MgDrawText4x6P(4,29,(g->readyMask&2u)?PSTR("P2: Ready"):PSTR("P2: Waiting"),MG_WHITE);
+    MgDrawName(4,37,MgPlayerName(g,1),20);
+    MgDrawText4x6P(4,54,PSTR("A: Ready  B: Cancel"),MG_WHITE);
+}
+static void MgDrawTurnBanner(const MgGame *g)
+{
+    char text[21];const char *name=MgPlayerName(g,g->activePlayer);u8 n=0;
+    while(n<13 && name[n]){text[n]=name[n];n++;}
+    if(n==13 && name[n])text[10]=text[11]=text[12]='.';
+    memcpy(text+n,"'s Turn",8);
+    s16 x=(MG_SCREEN_W-(s16)(n+7)*6)/2;
+    MgDrawBox(1,23,126,18);MgDrawName(x,28,text,20);
 }
 
 static void MgDrawPauseMenu(const MgGame *g)
@@ -831,6 +899,13 @@ void MgTick(MgGame *g)
     }
     MgUpdatePointer(g);
 	g->secondsDelta = 1.0f / 60.0f;
+    if(g->turnTimer)g->turnTimer--;
+    if(g->online && g->activePlayer!=g->localSeat && g->state==MG_STATE_AIMING && g->remoteValid && g->remoteMode==1){
+        MgBall *b=&g->balls[g->activePlayer];
+        b->power+=(b->powerIncreasing?1.0f:-1.0f)*MG_POWER_CHANGE_PER_SECOND*g->secondsDelta;
+        if(b->power>=MG_BALL_MAX_POWER){b->power=MG_BALL_MAX_POWER;b->powerIncreasing=0;}
+        if(b->power<=MG_BALL_MIN_POWER){b->power=MG_BALL_MIN_POWER;b->powerIncreasing=1;}
+    }
 	if(g->holeNameTimer) g->holeNameTimer--;
 
 	if(g->state == MG_STATE_START_SCREEN)
@@ -862,7 +937,20 @@ void MgTick(MgGame *g)
     else if(g->state==MG_STATE_NET_CONNECT){
         if(MgJustPressed(&g->input,MG_BTN_B)){MgQuitToMenu(g);return;}
         if(MgNetPhase()==MG_NET_ERROR)MgNetError(g);
-        else if(MgNetPhase()==MG_NET_PLAY){g->localSeat=MgNetSeat();MgStartGameAtMap(g,0,0);}
+        else if(MgNetPhase()==MG_NET_PLAY){
+            g->localSeat=MgNetSeat();MgStartGameAtMap(g,0,0);
+            g->state=MG_STATE_NET_MATCHUP;g->readyMask=0;g->turnTimer=0;
+        }
+    }
+    else if(g->state==MG_STATE_NET_MATCHUP){
+        if(MgJustPressed(&g->input,MG_BTN_B)){MgQuitToMenu(g);return;}
+        if(MgJustPressed(&g->input,MG_BTN_A) && !(g->readyMask&(1u<<g->localSeat)) && !g->outgoingLength){
+            g->readyMask|=1u<<g->localSeat;MgPacket(g,8);
+        }
+        if(g->readyMask==3 && !g->outgoingLength){
+            g->state=MG_STATE_AIMING;g->turnTimer=75;g->cursorState=255;
+            g->input.current=g->input.previous=MgControls_Buttons(0);
+        }
     }
     else if(g->state==MG_STATE_NET_ERROR){
         if(MgJustPressed(&g->input,MG_BTN_A) || MgJustPressed(&g->input,MG_BTN_B))MgQuitToMenu(g);
@@ -883,7 +971,7 @@ void MgTick(MgGame *g)
 	else if(g->state == MG_STATE_MAP_SUMMARY)
 	{
 		if(MgJustPressed(&g->input,MG_BTN_B)) g->state = MG_STATE_START_SCREEN;
-		else if(MgJustPressed(&g->input,MG_BTN_A)){ g->state = MG_STATE_AIMING; g->holeNameTimer = 90; }
+		else if(MgJustPressed(&g->input,MG_BTN_A)){ g->state = MG_STATE_AIMING; g->holeNameTimer = 90;g->turnTimer=75; }
 	}
 	else if(g->state == MG_STATE_AIMING)
 	{
@@ -958,6 +1046,10 @@ void MgTick(MgGame *g)
 
 	if(g->state == MG_STATE_AIMING || g->state == MG_STATE_CHOOSING_POWER || g->state == MG_STATE_BALL_IN_MOTION)
 		MgFocusCamera(&g->cam,(s16)g->balls[g->activePlayer].x,(s16)g->balls[g->activePlayer].y,g->map.width,g->map.height);
+    if(g->online && g->activePlayer!=g->localSeat && g->state==MG_STATE_AIMING && g->remoteValid){
+        g->cam.cameraX=g->remoteCameraX;g->cam.cameraY=g->remoteCameraY;
+    }
+    MgQueuePreview(g);
 
 	frame5++; frame8++; frame15++; flash30++;
 	if(frame5 >= 5){ frame5 = 0; g->cam.treadmillFrame = (g->cam.treadmillFrame + 1) & 7; }
@@ -992,12 +1084,12 @@ void MgDisplay(const MgGame *g)
             MgDrawText4x6P(5,20,PSTR("Connection Lost"),MG_WHITE);
             MgDrawText4x6P(5,30,PSTR("A/B: Main Menu"),MG_WHITE);
         }else{
-            MgDrawText4x6P(5,20,MgNetPhase()==MG_NET_ENTER?PSTR("Connecting Module..."):PSTR("Finding Player..."),MG_WHITE);
+            MgDrawText4x6P(5,20,MgNetPhase()==MG_NET_ENTER?PSTR("Connecting Module..."):MgNetPhase()==MG_NET_NAMES?PSTR("Loading Names..."):PSTR("Finding Player..."),MG_WHITE);
             MgDrawText4x6P(5,30,PSTR("Ghost Balls"),MG_WHITE);
             MgDrawText4x6P(5,43,PSTR("B: Cancel"),MG_WHITE);
         }
-        MgDrawText4x6P(5,55,PSTR("Start+Select: Exit"),MG_WHITE);
     }
+	else if(g->state==MG_STATE_NET_MATCHUP)MgDrawMatchup(g);
 	else if(g->state == MG_STATE_HOLE_SELECTION) MgDrawHoleSelection((MgGame*)g);
 	else if(g->state == MG_STATE_INSTRUCTIONS) MgDrawInstructions(g);
 	else if(g->state == MG_STATE_MAP_SUMMARY)
@@ -1013,7 +1105,8 @@ void MgDisplay(const MgGame *g)
 		MgDrawMap((MgGame*)g);
 		MgDrawHole((MgGame*)g,g->map.end.x,g->map.end.y,!MgIsBallNearHole(g));
 		MgDrawPlayers(g);
-		if((g->state == MG_STATE_AIMING || g->state == MG_STATE_CHOOSING_POWER) && (!g->online || g->activePlayer==g->localSeat)) MgDrawAimHud(&g->balls[g->activePlayer],&g->cam);
+		if((g->state == MG_STATE_AIMING || g->state == MG_STATE_CHOOSING_POWER) &&
+           !(g->online && g->activePlayer!=g->localSeat && g->remoteValid && g->remoteMode==2))MgDrawAimHud(&g->balls[g->activePlayer],&g->cam);
 		if(g->state == MG_STATE_MAP_EXPLORER) MgDrawMapExplorerIndicator((MgGame*)g);
 		if(g->state == MG_STATE_PAUSE_MENU) MgDrawPauseMenu(g);
 		if(g->state == MG_STATE_BALL_IN_MOTION || g->state == MG_STATE_AIMING || g->state == MG_STATE_CHOOSING_POWER || g->state==MG_STATE_NET_SYNC) MgDrawStrokeHud(g);
@@ -1026,6 +1119,12 @@ void MgDisplay(const MgGame *g)
         s16 x=g->cursorX[p],y=g->cursorY[p];
         ArduboyDrawLine(x-3,y,x+3,y,MG_INVERT);ArduboyDrawLine(x,y-3,x,y+3,MG_INVERT);
     }
+    if(g->online && g->activePlayer!=g->localSeat && g->state==MG_STATE_AIMING && g->remoteValid && g->remoteCursorVisible){
+        s16 x=g->remoteCursorX,y=g->remoteCursorY;
+        ArduboyDrawLine(x-3,y,x+3,y,MG_INVERT);ArduboyDrawLine(x,y-3,x,y+3,MG_INVERT);
+    }
+    if(g->playerCount==2 && g->turnTimer && g->state==MG_STATE_AIMING &&
+       !(g->online && g->activePlayer!=g->localSeat && g->remoteValid && g->remoteMode!=0))MgDrawTurnBanner(g);
 	ArduboyDisplay();
 }
 

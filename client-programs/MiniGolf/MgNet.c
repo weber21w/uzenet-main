@@ -13,7 +13,10 @@ static struct {
     u8 request[26], tx[MG_NET_MAX], rx[MG_NET_MAX];
     u8 phase,seat,op,txLength,txOffset,chunk,txStage;
     u8 rxLength,rxOffset,rxReady,reading,ready;
-    u16 sentAt,started,lastPoll;
+    u8 control[MG_NET_MAX],controlLength,preview[16],previewLength;
+    char names[2][21];
+    u8 namesKnown,nameSeat;
+    u16 sentAt,started,lastPoll,previewAt;
 } net;
 static u16 now(void){ return (u16)(GetVsyncCounter()*17u); }
 u8 um_write(u8 b){ return UartSendChar(b)==0; }
@@ -52,15 +55,30 @@ static u8 request(u8 op,const u8 *p,u8 n){
 }
 void MgNetBegin(void){
     memset(&net,0,sizeof net);uart();
+    memcpy(net.names[0],"Player 1",9);memcpy(net.names[1],"Player 2",9);
     net.phase=MG_NET_ENTER;net.started=now();
     um_reconnect(&net.serial,now(),13,2);
 }
 u8 MgNetPhase(void){return net.phase;}
 u8 MgNetSeat(void){return net.seat;}
-u8 MgNetBusy(void){return net.txLength!=0;}
+u8 MgNetBusy(void){return net.txLength || net.controlLength;}
+const char *MgNetName(u8 seat){return net.names[seat&1u];}
 u8 MgNetSend(const u8 *p,u8 n){
-    if(net.phase!=MG_NET_PLAY || net.txLength || !n || n>MG_NET_MAX)return 0;
-    memcpy(net.tx,p,n);net.txLength=n;net.txOffset=net.txStage=0;return 1;
+    if(net.phase!=MG_NET_PLAY || net.controlLength || !n || n>MG_NET_MAX)return 0;
+    memcpy(net.control,p,n);net.controlLength=n;return 1;
+}
+void MgNetPreview(const u8 *p,u8 n){
+    if(net.phase==MG_NET_PLAY && n==16){memcpy(net.preview,p,n);net.previewLength=n;}
+}
+void MgNetDiscardPreview(void){net.previewLength=0;}
+static void load_next(u16 time){
+    if(net.txLength)return;
+    u8 n=net.controlLength;
+    if(n){memcpy(net.tx,net.control,n);net.controlLength=0;}
+    else if(net.previewLength && (u16)(time-net.previewAt)>=100u){
+        n=net.previewLength;memcpy(net.tx,net.preview,n);net.previewLength=0;net.previewAt=time;
+    }
+    if(n){net.txLength=n;net.txOffset=net.txStage=0;}
 }
 u8 MgNetReceive(u8 *p){
     if(!net.rxReady)return 0;
@@ -80,7 +98,14 @@ static void accept(u8 n){
         net.seat=v[3]-1;net.ready=1;break;
     case UM_BARRIER:
         if(n!=3){fail();break;}
-        net.phase=MG_NET_PLAY;break;
+        net.phase=MG_NET_NAMES;net.started=now();net.lastPoll=now()-100u;break;
+    case UM_DISPLAY_NAME:
+        if(n<5 || v[3]!=net.nameSeat || v[4]>20 || n!=5u+v[4]){fail();break;}
+        if(v[4]){
+            for(u8 i=0;i<v[4];i++)net.names[net.nameSeat][i]=(v[5+i]>=32 && v[5+i]<=126)?v[5+i]:'?';
+            net.names[net.nameSeat][v[4]]=0;
+        }
+        net.namesKnown|=1u<<net.nameSeat;break;
     case UM_CHAT_BEGIN:
         if(n!=3){fail();break;}
         net.txStage=1;break;
@@ -133,7 +158,15 @@ void MgNetPoll(void){
     }else if(net.phase==MG_NET_MATCH){
         if(net.ready){u8 label=1;request(UM_BARRIER,&label,1);}
         else request(UM_POLL,0,0);
-    }else if(net.reading)request(UM_CHAT_NEXT,0,0);
+    }else if(net.phase==MG_NET_NAMES){
+        if(net.namesKnown==3 || (u16)(time-net.started)>=20000u)net.phase=MG_NET_PLAY;
+        else if((u16)(time-net.lastPoll)>=100u){
+            net.nameSeat=(net.namesKnown&1u)?1:0;
+            u8 args[2]={net.nameSeat,20};request(UM_DISPLAY_NAME,args,2);net.lastPoll=time;
+        }
+    }else{
+    load_next(time);
+    if(net.reading)request(UM_CHAT_NEXT,0,0);
     else if(!net.rxReady && (u16)(time-net.lastPoll)>=100u){
         net.lastPoll=time;request(UM_CHAT_READ,0,0);
     }else if(net.txLength){
@@ -143,6 +176,7 @@ void MgNetPoll(void){
             request(UM_CHAT_WRITE,net.tx+net.txOffset,net.chunk);
         }else request(UM_CHAT_STATUS,0,0);
     }else if((u16)(time-net.lastPoll)>=250u)request(UM_CHAT_STATUS,0,0);
+    }
 }
 void MgNetWaitVsync(void){u16 f=GetVsyncCounter();while(GetVsyncCounter()==f)MgNetPoll();}
 void MgNetClose(void){

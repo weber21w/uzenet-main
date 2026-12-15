@@ -2,8 +2,13 @@
 from pathlib import Path
 import subprocess
 import os
+import re
 root=Path(__file__).resolve().parents[1]
-subprocess.run(['cc','-std=gnu99','-O1','-g','-fsanitize=address,undefined','-I'+str(root/'tests/include'),str(root/'tests/test_game.c'),'-lm','-o',str(root/'build/test_game')],check=True)
+rows=[]
+for line in (root/'kernel/videoMode22/gfx.inc').read_text().splitlines():
+    if '.byte' in line:rows.extend(int(x,16) for x in re.findall(r'0x([0-9A-Fa-f]+)',line))
+(root/'build/host_font.c').write_text('const unsigned char font6x8_h[] = {'+','.join(map(str,rows))+'};\n')
+subprocess.run(['cc','-std=gnu99','-O1','-g','-fsanitize=address,undefined','-I'+str(root/'tests/include'),str(root/'tests/test_game.c'),str(root/'build/host_font.c'),'-lm','-o',str(root/'build/test_game')],check=True)
 subprocess.run([str(root/'build/test_game')],check=True,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'})
 subprocess.run(['cc','-std=gnu99','-O1','-g','-fsanitize=address,undefined','-I'+str(root/'tests/include'),str(root/'tests/test_network.c'),str(root/'network/un_minimal.c'),str(root/'network/un_wire.c'),'-o',str(root/'build/test_network')],check=True)
 subprocess.run([str(root/'build/test_network')],check=True,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'})

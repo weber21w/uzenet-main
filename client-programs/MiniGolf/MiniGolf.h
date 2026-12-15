@@ -105,7 +105,8 @@ typedef enum
 	MG_STATE_MULTIPLAYER_SETUP,
 	MG_STATE_NET_CONNECT,
 	MG_STATE_NET_SYNC,
-	MG_STATE_NET_ERROR
+	MG_STATE_NET_ERROR,
+    MG_STATE_NET_MATCHUP
 } MgGameState;
 
 typedef struct {
@@ -126,7 +127,8 @@ typedef struct
 } MgCameraState;
 
 typedef struct { s16 x; s16 y; u8 w; u8 h; } MgRect;
-typedef struct { char c; const u8 data[4]; } MgGlyph4x6;
+typedef struct { char c; const u8 data[5]; } MgGlyph4x6;
+extern const u8 font6x8_h[] PROGMEM;
 
 typedef struct
 {
@@ -145,6 +147,8 @@ typedef struct
 	u8 outgoing[24], incoming[24];
 	u16 shotSequence, syncStarted, motionFrames;
     u8 cursorX[2],cursorY[2],cursorVisible[2],cursorPort,cursorState,pointerAction;
+    u8 readyMask,turnTimer,remoteValid,remoteMode,remoteCursorX,remoteCursorY,remoteCursorVisible;
+    s16 remoteCameraX,remoteCameraY;
 	u8 totalPar;
 
 	u8 startScreenOptionIdx;

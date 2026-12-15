@@ -11,9 +11,14 @@ void MgNetWaitVsync(void){}void MgNetPoll(void){}void MgNetBegin(void){}
 void MgNetClose(void){}u8 MgNetPhase(void){return MG_NET_PLAY;}u8 MgNetSeat(void){return 0;}
 u8 MgNetSend(const u8 *p,u8 n){(void)p;(void)n;return 0;}u8 MgNetReceive(u8 *p){(void)p;return 0;}
 u8 MgNetBusy(void){return 0;}
+const char *MgNetName(u8 seat){return seat?"D3thAdd3r":"Wide_www";}
+static u8 lastPreview[16],previewCount;
+void MgNetPreview(const u8 *p,u8 n){assert(n==16);memcpy(lastPreview,p,n);previewCount++;}
+void MgNetDiscardPreview(void){previewCount=0;}
+static u8 pixels[64][128];
+void ArduboyDrawPixel(s16 x,s16 y,u8 c){if(x>=0 && x<128 && y>=0 && y<64){if(c==MG_INVERT)pixels[y][x]^=1;else pixels[y][x]=c;}}
 #define DRAW(name,args) void name args {}
 DRAW(ArduboyClear,(void)) DRAW(ArduboyDisplay,(void))
-DRAW(ArduboyDrawPixel,(s16 x,s16 y,u8 c))
 DRAW(ArduboyDrawLine,(s16 x,s16 y,s16 x2,s16 y2,u8 c))
 DRAW(ArduboyDrawRect,(s16 x,s16 y,u8 w,u8 h,u8 c))
 DRAW(ArduboyFillRect,(s16 x,s16 y,u8 w,u8 h,u8 c))
@@ -101,6 +106,33 @@ int main(void){
     fresh(&a,2);a.online=1;a.localSeat=1;oldDirection=a.balls[0].direction;
     MgControls_Decode(0,MG_BTN_LEFT|MG_BTN_A,0x4030);MgTick(&a);
     assert(a.state==MG_STATE_AIMING && a.balls[0].direction==oldDirection);
+    /* Names use the complete kernel font, while compact wide glyphs retain
+     * their fifth column and reserve enough space before the next letter. */
+    memset(pixels,0,sizeof pixels);MgDrawChar4x6(0,0,'w',MG_WHITE);
+    assert(pixels[2][4] && pixels[3][4] && pixels[4][4]);assert(MgMeasureText4x6("wow")==17);
+    memset(pixels,0,sizeof pixels);MgDrawName(0,0,"WwMm_'",6);
+    for(u8 letter=0;letter<6;letter++){
+        u8 ink=0;for(u8 y=0;y<8;y++)for(u8 x=0;x<5;x++)ink+=pixels[y][letter*6+x];assert(ink);
+    }
+    fresh(&a,2);fresh(&b,2);a.online=b.online=1;a.localSeat=0;b.localSeat=1;
+    a.state=MG_STATE_NET_MATCHUP;b.state=MG_STATE_NET_MATCHUP;
+    a.readyMask=1;MgPacket(&a,8);deliver(&a,&b);assert(b.readyMask==1 && b.state==MG_STATE_NET_MATCHUP);
+    b.readyMask|=2;MgPacket(&b,8);deliver(&b,&a);assert(a.readyMask==3);
+    MgControls_Decode(0,0,0);MgTick(&a);assert(a.state==MG_STATE_AIMING && a.turnTimer==75);
+    a.state=MG_STATE_CHOOSING_POWER;a.balls[0].direction=37;a.balls[0].power=90;a.balls[0].powerIncreasing=1;
+    a.cursorX[0]=94;a.cursorY[0]=21;a.cursorVisible[0]=1;
+    b.state=MG_STATE_AIMING;MgQueuePreview(&a);assert(previewCount && lastPreview[5]==1);
+    memcpy(b.incoming,lastPreview,16);b.incomingLength=16;MgAcceptPacket(&b);
+    assert(b.remoteValid && b.remoteMode==1 && b.remoteCursorX==94 && b.balls[0].direction==37 && b.balls[0].power==90);
+    assert(b.state==MG_STATE_AIMING && !b.strokes[0][0]);
+    MgTick(&b);assert(b.balls[0].power>90 && b.state==MG_STATE_AIMING);
+    MgLaunchShot(&a);deliver(&a,&b);assert(!b.remoteValid && b.state==MG_STATE_BALL_IN_MOTION);
+    memcpy(b.incoming,lastPreview,16);b.incomingLength=16;MgAcceptPacket(&b);
+    assert(b.state==MG_STATE_BALL_IN_MOTION && !b.remoteValid); /* late view never restarts aiming */
+    stop(&a);stop(&b);deliver(&a,&b);deliver(&b,&a);assert(!a.remoteValid && a.turnTimer==75);
+    memcpy(b.incoming,lastPreview,16);b.incomingLength=16;MgAcceptPacket(&b);
+    assert(b.state==MG_STATE_AIMING && !b.remoteValid); /* previous-turn view ignored */
     puts("PASS: alternating/skip turns, starter rotation, restart scores, ghost balls, stroke cap, delayed online reconciliation, ownership and single-player");
     puts("PASS: combined digital/mouse reports, legacy mouse buttons, signed X/Y, one-time motion consumption, mixed menu/aim input, mouse putting and per-turn ownership");
+    puts("PASS: complete wide glyphs/names, two-player ready screen, turn banner lifetime, live presentation/power, and stale-preview rejection across shots/turns");
 }

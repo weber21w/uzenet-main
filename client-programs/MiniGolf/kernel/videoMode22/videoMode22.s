@@ -36,6 +36,7 @@
 .global sub_video_mode_22
 
 .global sBuffer
+.global font6x8_h
 
 .global Display
 .global ArduboyDisplay
