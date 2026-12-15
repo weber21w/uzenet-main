@@ -24,6 +24,7 @@ from esp_cert import CertificateError, generate_esp_certificate
 from enrollment_ca import lifecycle_snapshot as enrollment_lifecycle_snapshot
 
 from updater_downloads import serve_updater
+from replays import ReplayError, ReplayFull, ReplayStore
 from rom_identity import RomIdentityError, validate_uze_identity
 from development_certificates import DevelopmentCertificates
 from server_directory import ServerDirectory
@@ -108,6 +109,13 @@ class UzeNetApplication:
         self.radio_control_path = Path(get("UZENET_RADIO_CONTROL_PATH", "/run/uzenet/radio-control.sock"))
         self.radio_control = supplied.get("RADIO_CONTROL")
         self.radio_health_path = Path(get("UZENET_RADIO_HEALTH_PATH", "/var/lib/uzenet-radio/station-health.tsv"))
+        self.replays = ReplayStore(
+            get("UZENET_REPLAY_DIR", "/var/lib/uzenet/replays"),
+            max_bytes=int(get("UZENET_REPLAY_MAX_BYTES", str(4 * 1024 * 1024))),
+            max_total_bytes=int(get("UZENET_REPLAY_MAX_TOTAL_BYTES", str(1024 * 1024 * 1024))),
+            ttl_days=int(get("UZENET_REPLAY_TTL_DAYS", "90")),
+        )
+        self.replay_uploads_per_hour = int(get("UZENET_REPLAY_UPLOADS_PER_HOUR", "20"))
         self.rom_max_bytes = int(get("UZENET_ROM_MAX_BYTES", str(256 * 1024 * 1024)))
         if not 65536 <= self.rom_max_bytes <= 256 * 1024 * 1024:
             raise RuntimeError("UZENET_ROM_MAX_BYTES must be between 65536 and 268435456")
@@ -864,6 +872,47 @@ class UzeNetApplication:
                     raise ValidationError('Supply only action.')
                 self.admin_messages.action(int(suffix), data['action'], int(session['uid']), remote_ip)
                 return self._json(start_response, 200, self.admin_messages.listing(int(session['uid'])))
+
+            if path == "/api/replays" and method == "POST":
+                # A CUzeboxEX match replay, as the raw file. Only this content
+                # type is taken: browsers must ask first (CORS) to send it from
+                # another site, which this API never allows.
+                if environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip() != "application/octet-stream":
+                    raise ValidationError("Send the replay file as application/octet-stream.")
+                try:
+                    length = int(environ.get("CONTENT_LENGTH") or "0")
+                except ValueError as exc:
+                    raise ValidationError("Invalid request length.") from exc
+                if length <= 0:
+                    raise ValidationError("Send the replay file.")
+                if length > self.replays.max_bytes:
+                    return self._json(start_response, 413, {
+                        "error": f"A match replay may be at most {self.replays.max_bytes // 1024} KB."})
+                if not self.store.check_rate("replay.upload", remote_ip, self.replay_uploads_per_hour, 3600):
+                    return self._json(start_response, 429, {"error": "Too many replays shared; try again in an hour."})
+                blob = environ["wsgi.input"].read(length)
+                session = self._session(environ)
+                try:
+                    meta = self.replays.save(blob, int(session["uid"]) if session else None)
+                except ReplayError as exc:
+                    raise ValidationError(str(exc)) from exc
+                except ReplayFull as exc:
+                    return self._json(start_response, 507, {"error": str(exc)})
+                audit.emit("replay.shared", component="api", replay_id=meta["id"], size=meta["size"],
+                           user_id=int(session["uid"]) if session else None)
+                return self._json(start_response, 201, dict(meta, url=f"/emu_lobby/?replay={meta['id']}"))
+
+            if path.startswith("/api/replays/") and method == "GET":
+                parts = path[len("/api/replays/"):].split("/")
+                meta = self.replays.get(parts[0]) if len(parts) in (1, 2) else None
+                if meta is None or (len(parts) == 2 and parts[1] != "file"):
+                    return self._json(start_response, 404, {"error": "No such replay: it may have expired."})
+                if len(parts) == 1:
+                    return self._json(start_response, 200, dict(meta, url=f"/emu_lobby/?replay={meta['id']}"))
+                blob = self.replays.read(meta["id"])
+                if blob is None:
+                    return self._json(start_response, 404, {"error": "No such replay: it may have expired."})
+                return self._binary_download(start_response, blob, f"{meta['id']}.cmr")
 
             if path == "/api/health" and method == "GET":
                 return self._json(start_response, 200, self.directory.health())

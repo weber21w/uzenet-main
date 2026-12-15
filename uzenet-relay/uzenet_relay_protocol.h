@@ -76,6 +76,7 @@ enum {
 	/* Rankings: the host's report of a match result, and the leaderboard. */
 	UZRLT_RANKINGS_REQ      = 0x1C,
 	UZRLT_RESULT_REPORT     = 0x1D,
+	UZRLT_STATS_REQ         = 0x1E,
 	UZRLT_RELAY_DATA        = 0x20,
 	UZRLT_ROOM_CREATED      = 0x30,
 	UZRLT_ROOM_JOINED       = 0x31,
@@ -91,6 +92,7 @@ enum {
 	UZRLT_STREAM_ACK        = 0x3B,
 	UZRLT_SPECTATE_DATA     = 0x3C,
 	UZRLT_RANKINGS          = 0x3D,
+	UZRLT_STATS             = 0x3E,
 	UZRLT_ERROR             = 0x3F
 };
 
@@ -271,8 +273,42 @@ enum {
 	UZRL_CHAT_ADMIN_LIST    = 1,
 	UZRL_CHAT_ADMIN_HIDE    = 2,
 	UZRL_CHAT_ADMIN_BLOCK   = 3,
-	UZRL_CHAT_ADMIN_UNBLOCK = 4
+	UZRL_CHAT_ADMIN_UNBLOCK = 4,
+	/* STATS  how matches connected (direct or relayed), last day, 7 and 30 days */
+	UZRL_CHAT_ADMIN_STATS   = 5
 };
+
+/*
+ * STATS_REQ -> STATS: how matches connected over the last days, answered only
+ * to WebSocket gateways (the lobby page); anyone else gets no answer.
+ * A pairing counts once its guest has stayed --pair-seconds (default 10).
+ * Kinds: UZRL_STATS_IPV4 and UZRL_STATS_IPV6 are pairs that could try a
+ * direct path, by the players' address family (IPv6 when both are);
+ * UZRL_STATS_RELAY_ONLY are pairs where a player asked for the relay only
+ * (browsers, or direct turned off).
+ */
+enum {
+	UZRL_STATS_IPV4       = 0,
+	UZRL_STATS_IPV6       = 1,
+	UZRL_STATS_RELAY_ONLY = 2,
+	UZRL_STATS_KINDS      = 3
+};
+#define UZRL_STATS_MAX_DAYS 30
+
+#pragma pack(push, 1)
+typedef struct {
+	uint8_t days;		/* 1..UZRL_STATS_MAX_DAYS; 0 = 7 */
+	uint8_t reserved[3];
+} uzrl_stats_req_t;
+
+typedef struct {
+	uint8_t days;		/* the days counted */
+	uint8_t kinds;		/* UZRL_STATS_KINDS */
+	uint8_t reserved[2];
+	uint32_t direct_be[UZRL_STATS_KINDS];
+	uint32_t relayed_be[UZRL_STATS_KINDS];
+} uzrl_stats_resp_t;
+#pragma pack(pop)
 
 #pragma pack(push, 1)
 typedef struct {

@@ -18,7 +18,7 @@ table.matches .note{font-size:.85em;opacity:.8;font-style:italic}
 #emuArea[hidden]{display:none}
 #emuScreen canvas{display:block;margin:12px auto;max-width:100%;image-rendering:pixelated;background:#000}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.row[hidden],#versionCounts[hidden],#inviteHint[hidden],#chatCard[hidden]{display:none}
+.row[hidden],#replayRow[hidden],#versionCounts[hidden],#punchStats[hidden],#inviteHint[hidden],#chatCard[hidden]{display:none}
 #chatLog{height:14em;overflow-y:auto;border:1px solid rgba(127,127,127,.3);border-radius:6px;padding:6px 8px;font-size:.95em}
 #chatLog .msg{margin:2px 0;overflow-wrap:anywhere}
 #chatLog.loaded:empty::before{content:"No messages yet. Say hi, or ask who wants a match.";opacity:.6;font-style:italic}
@@ -51,6 +51,7 @@ This is emulator netplay (two emulators running the same game in lockstep), not 
 </div>
 <div id="lobbyMessage" role="status">Connecting to the lobby…</div>
 <div id="versionCounts" class="small" hidden></div>
+<div id="punchStats" class="small" hidden></div>
 <table class="matches" id="matchTable" hidden>
 <thead><tr><th>Game</th><th>Host</th><th>Version</th><th>Status</th><th>Room code</th><th></th></tr></thead>
 <tbody id="matchRows"></tbody>
@@ -128,6 +129,12 @@ CUzeboxEX <b id="emuVersion"></b>, so it can play native players on that version
 <button class="btn" id="startMatch" type="button" disabled>Start</button>
 <button class="btn" id="leaveMatch" type="button" disabled>Leave</button>
 </div>
+<div class="row" id="replayRow" hidden>
+<span id="replayInfo"></span>
+<button class="btn" id="replayPlay" type="button" disabled>Watch</button>
+<button class="btn" id="replayStop" type="button" disabled>Stop</button>
+<a class="btn" id="replayDownload" href="#" download>Download .cmr</a>
+</div>
 <div id="emuStatus" role="status">Loading emulator…</div>
 <div class="row" id="hostInvite" hidden>
 <label>Invite link <input id="inviteUrl" readonly></label>
@@ -138,6 +145,6 @@ CUzeboxEX <b id="emuVersion"></b>, so it can play native players on that version
 </div>
 </section>
 </main>
-<script src="lobby.js?v=20261215-1"></script>
+<script src="lobby.js?v=20261215-3"></script>
 <script src="/presence.js?v=20261025-1"></script>
 </body></html>

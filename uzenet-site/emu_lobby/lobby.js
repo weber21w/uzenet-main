@@ -45,6 +45,10 @@
   var RANK_ENTRY = 32;
   var RANK_PAGE = 8;
   var RANK_REFRESH_MS = 30000;
+  var STATS_REQ = 0x1E;
+  var STATS = 0x3E;
+  var STATS_DAYS = 7;
+  var STATS_REFRESH_MS = 300000;
 
   var params = new URLSearchParams(location.search);
   var wsUrl = params.get('ws') ||
@@ -107,13 +111,14 @@
       return;
     }
     ws.binaryType = 'arraybuffer';
-    ws.onopen = function () { wsBackoff = 1000; refresh(); chatPoll(); rankRefresh(); };
+    ws.onopen = function () { wsBackoff = 1000; refresh(); chatPoll(); rankRefresh(); statsRefresh(); };
     ws.onmessage = function (ev) { if (ev.data instanceof ArrayBuffer) onPacket(new Uint8Array(ev.data)); };
     ws.onclose = function () {
       ws = null;
       pending = null;
       chat.pending = null;
       rank.pending = null;
+      stats.pending = 0;
       setMessage('Lost the lobby connection; retrying…');
       setTimeout(connect, wsBackoff);
       wsBackoff = Math.min(wsBackoff * 2, 30000);
@@ -125,7 +130,7 @@
     clearTimeout(refreshTimer);
     // One request at a time: relay errors do not say which request they
     // answer, so a chat error must not be taken for a list error.
-    if (chatBusy() || rankBusy()) { refreshTimer = setTimeout(refresh, 250); return; }
+    if (chatBusy() || rankBusy() || statsBusy()) { refreshTimer = setTimeout(refresh, 250); return; }
     refreshTimer = setTimeout(refresh, REFRESH_MS);
     if (pending && Date.now() - pending.started < 4000) return;
     // Always fetch matches being played too: they count towards the players
@@ -146,7 +151,11 @@
     var pv = new DataView(p.buffer, p.byteOffset, p.byteLength);
     if (type === LOBBY_CHAT) { onChat(p, pv); return; }
     if (type === RANKINGS) { onRankings(p, pv); return; }
+    if (type === STATS) { onStats(p, pv); return; }
     if (type === ERROR) {
+      // Relays from before the statistics answer STATS_REQ with an error;
+      // it is sent only when nothing else is waiting, so this is its answer.
+      if (stats.pending && !chat.pending && !rank.pending && !pending) { stats.pending = 0; stats.unsupported = true; return; }
       if (chat.pending) { onChatError(p.length >= 2 ? pv.getUint16(0) : 0); return; }
       if (rank.pending) { onRankingsError(); return; }
       // Relays from before the emulator lobby answer LOBBY_LIST_REQ this way.
@@ -194,6 +203,49 @@
   function statusText(m) {
     if (!m.playing) return 'Waiting ' + ageText(m.age);
     return 'Being played' + (m.watchers ? ' · ' + m.watchers + ' watching' : '');
+  }
+
+  // ---- how matches connect (punch statistics) ------------------------------
+
+  var stats = { pending: 0, timer: null, unsupported: false };
+
+  // A new relay never answers a STATS_REQ it refuses, so stop waiting soon.
+  function statsBusy() { return !!(stats.pending && Date.now() - stats.pending < 1500); }
+
+  function statsRefresh() {
+    clearTimeout(stats.timer);
+    if (!ws || ws.readyState !== WebSocket.OPEN || stats.unsupported) return;
+    // Alone on the wire, like the other requests, so an old relay's error is not mistaken.
+    if (pending || chatBusy() || rankBusy() || statsBusy()) {
+      stats.timer = setTimeout(statsRefresh, 1000);
+      return;
+    }
+    stats.timer = setTimeout(statsRefresh, STATS_REFRESH_MS);
+    stats.pending = Date.now();
+    ws.send(packet(STATS_REQ, new Uint8Array([STATS_DAYS, 0, 0, 0])));
+  }
+
+  // "Last 7 days: 12 of 15 matches connected directly (80%)." Pairs that asked for the
+  // relay only (browsers) are left out: they never try a direct path.
+  function onStats(p, pv) {
+    stats.pending = 0;
+    if (p.length < 4 || p[1] < 2 || p.length < 4 + p[1] * 8) return;
+    var kinds = p[1], direct = 0, relayed = 0, relayOnly = 0;
+    for (var k = 0; k < kinds; k++) {
+      var d = pv.getUint32(4 + k * 4), r = pv.getUint32(4 + (kinds + k) * 4);
+      if (k < 2) { direct += d; relayed += r; } else { relayOnly += d + r; }
+    }
+    var box = $('punchStats');
+    var tried = direct + relayed;
+    box.hidden = tried + relayOnly === 0;
+    if (box.hidden) return;
+    var text = 'Last ' + p[0] + ' days: ';
+    if (tried) {
+      text += direct + ' of ' + tried + (tried === 1 ? ' match' : ' matches') + ' between emulators connected directly (' +
+        Math.round(direct * 100 / tried) + '%); the rest went through the lobby server.';
+    }
+    if (relayOnly) text += (tried ? ' ' : '') + relayOnly + (relayOnly === 1 ? ' match' : ' matches') + ' with a browser player went through the lobby server.';
+    box.textContent = text;
   }
 
   function ageText(s) {
@@ -400,7 +452,7 @@
   function rankRefresh() {
     clearTimeout(rank.timer);
     if (rank.off || !ws || ws.readyState !== WebSocket.OPEN) return;
-    if (chatBusy() || rankBusy() || (pending && Date.now() - pending.started < 4000)) {
+    if (chatBusy() || rankBusy() || statsBusy() || (pending && Date.now() - pending.started < 4000)) {
       rank.timer = setTimeout(rankRefresh, 300);
       return;
     }
@@ -502,7 +554,7 @@
     clearTimeout(chat.timer);
     chat.timer = setTimeout(chatPoll, document.hidden ? CHAT_POLL_HIDDEN_MS : CHAT_POLL_MS);
     if (chat.off || !ws || ws.readyState !== WebSocket.OPEN || chatBusy()) return;
-    if ((pending && Date.now() - pending.started < 4000) || rankBusy()) { clearTimeout(chat.timer); chat.timer = setTimeout(chatPoll, 250); return; }
+    if ((pending && Date.now() - pending.started < 4000) || rankBusy() || statsBusy()) { clearTimeout(chat.timer); chat.timer = setTimeout(chatPoll, 250); return; }
     var post = chat.queue.length ? chat.queue[0] : null;
     chat.pending = { started: Date.now(), post: post };
     ws.send(chatReq(chat.after, chatName(), post ? post.text : '', post && post.wanted ? CHAT_FLAG_WANTED : 0));
@@ -832,6 +884,96 @@
     emuStatus('Loaded ' + name + ' (CRC ' + hex8(emu.crc) + '). Host a match or join one.');
     updateButtons(st);
     Module.canvas.focus({ preventScroll: true });
+    if (replay.meta && !replay.started && emu.crc === replay.crc && Module._mainui_match_replay_play) playReplay();
+  }
+
+  // ---- a shared match replay (?replay=<id>) ------------------------------
+  // CUzeboxEX uploads a match replay to /api/replays and gets a link here.
+  // The page loads the replay's game (from the library by its CRC, or the
+  // player's own copy) and plays the replay in the browser emulator.
+
+  var replayId = (params.get('replay') || '').trim().toLowerCase();
+  if (!/^[a-z0-9]{10}$/.test(replayId)) replayId = '';
+  var replay = { meta: null, crc: 0, started: false, poll: null, bytes: null };
+
+  async function fetchReplayMeta() {
+    $('replayRow').hidden = false;
+    $('replayDownload').hidden = true;
+    try {
+      var r = await fetch('/api/replays/' + replayId, { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status === 404 ? 'This shared replay is not here any more (replays expire after 90 days).' : 'Could not fetch the shared replay.');
+      replay.meta = await r.json();
+    } catch (e) {
+      $('replayInfo').textContent = e.message;
+      return;
+    }
+    var m = replay.meta;
+    replay.crc = parseInt(m.rom_crc, 16) >>> 0;
+    var when = m.started_at ? ' · ' + new Date(m.started_at * 1000).toLocaleDateString() : '';
+    $('replayInfo').textContent = 'Shared replay: ' + (m.players || []).join(' vs ') + ' · ' +
+      (m.rom_name || 'game ' + m.rom_crc).replace(/\.(uze|hex)$/i, '') + ' · CUzeboxEX ' + verRelease(m.emu_version) + when;
+    $('replayDownload').href = '/api/replays/' + replayId + '/file';
+    $('replayDownload').hidden = false;
+  }
+
+  // Once the emulator runs and the library is listed: load the game, then play.
+  async function prepareReplay() {
+    var m = replay.meta;
+    if (!m) return;
+    if (!Module._mainui_match_replay_play) {
+      replay.meta = null;
+      emuStatus('This browser emulator is too old to play replays. Download the replay and watch it in CUzeboxEX.');
+      updateReplayButtons();
+      return;
+    }
+    if (!verCompatible(m.emu_version, emu.netVersion)) {
+      emuStatus('This replay was recorded with CUzeboxEX ' + verRelease(m.emu_version) + ', which this browser emulator (' +
+        verRelease(emu.netVersion) + ') cannot play. Download it and watch it in that CUzeboxEX version.');
+      return;
+    }
+    if (emu.romLoaded && emu.crc === replay.crc) { if (!replay.started) playReplay(); return; }
+    var game = library.filter(function (g) { return (g.rom_crc || '').toUpperCase() === m.rom_crc; })[0];
+    if (game && await loadLibraryGame(game)) return;   // loadRom starts the replay
+    emuStatus('Load your copy of ' + (m.rom_name || 'the game') + ' (CRC ' + m.rom_crc + ') to watch the replay.');
+  }
+
+  async function playReplay() {
+    if (!replay.meta || emu.role || replay.busy) return;
+    replay.busy = true;
+    try {
+      if (!replay.bytes) {
+        emuStatus('Downloading the replay…');
+        var r = await fetch('/api/replays/' + replayId + '/file');
+        if (!r.ok) throw new Error('Could not download the replay.');
+        replay.bytes = new Uint8Array(await r.arrayBuffer());
+      }
+      try { Module.FS.mkdir('/user/replays'); } catch (e) { /* already there */ }
+      var path = '/user/replays/' + replayId + '.cmr';
+      Module.FS.writeFile(path, replay.bytes);
+      var ok = call('mainui_match_replay_play', 'number', ['string'], [path]);
+      emuStatus(call('mainui_match_replay_status', 'string') || (ok ? 'Playing the replay.' : 'Could not play the replay.'));
+      if (!ok) return;
+      replay.started = true;
+      $('replayPlay').textContent = 'Watch again';
+      clearInterval(replay.poll);
+      replay.poll = setInterval(function () {
+        emuStatus(call('mainui_match_replay_status', 'string') || '');
+        if (!call('mainui_match_replay_active', 'number')) { clearInterval(replay.poll); replay.poll = null; }
+        updateReplayButtons();
+      }, 500);
+      Module.canvas.focus({ preventScroll: true });
+    } catch (e) {
+      emuStatus(e.message);
+    } finally {
+      replay.busy = false;
+    }
+    updateReplayButtons();
+  }
+
+  function updateReplayButtons() {
+    var active = emu.ready && replay.started && !!Module._mainui_match_replay_active && !!call('mainui_match_replay_active', 'number');
+    $('replayPlay').disabled = !emu.ready || !replay.meta || !!emu.role || !emu.romLoaded || emu.crc !== replay.crc;
+    $('replayStop').disabled = !active;
   }
 
   function romTitle() {
@@ -947,6 +1089,7 @@
   }
 
   function updateButtons(st) {
+    if (replayId) updateReplayButtons();
     var inMatch = !!emu.role;
     var busy = !emu.ready || inMatch || emu.loading;
     $('romFile').disabled = busy;
@@ -1010,6 +1153,8 @@
 
   async function setupEmulator() {
     var manifest;
+    var replayMeta = replayId ? fetchReplayMeta() : null;
+    if (replayId) $('browserPlay').scrollIntoView();
     try {
       var r = await fetch('emulator.json', { cache: 'no-cache' });
       if (!r.ok) throw new Error(r.status);
@@ -1028,7 +1173,7 @@
     try { $('playerName').value = localStorage.getItem('emuLobbyName') || ''; } catch (e) { /* storage blocked */ }
     if (inviteCode) $('joinCode').value = inviteCode;
     buttons.forEach(function (id) { $(id).disabled = true; });
-    loadLibraryList();
+    var libraryListed = loadLibraryList();
 
     // SDL renames the document after its window; keep this page's title.
     var pageTitle = document.title;
@@ -1061,6 +1206,7 @@
               .catch(function (e) { emuStatus('Could not fetch ' + rom + ': ' + e); });
           }
         }
+        if (replayMeta) Promise.all([replayMeta, libraryListed]).then(prepareReplay);
       }
     };
     var s = document.createElement('script');
@@ -1103,6 +1249,12 @@
     updateButtons(status());
   };
   $('leaveMatch').onclick = leaveMatch;
+  $('replayPlay').onclick = playReplay;
+  $('replayStop').onclick = function () {
+    call('mainui_match_replay_stop', null);
+    emuStatus(call('mainui_match_replay_status', 'string') || 'Stopped the replay.');
+    updateReplayButtons();
+  };
   $('canvas').addEventListener('pointerdown', function () { Module.canvas.focus({ preventScroll: true }); });
   window.addEventListener('pagehide', function () { if (emu.role) call('netplay_web_leave', null); });
 
