@@ -25,6 +25,8 @@ static u8 wrong_chip,reply_error,secured;
 static unsigned waits,rx_gap,rx_delay;
 static u8 silent;
 static u8 drop_op;
+static u8 malformed;
+static unsigned replayed_frames;
 static u32 drop_address;
 static u8 read_command;
 static u32 read_address_bytes;
@@ -136,10 +138,17 @@ static void finish_command(void){
 	}
 	wire_len=0;
     if(op==drop_op && ((op!=ESP_READ_REG && op!=ESP_WRITE_REG) || rd32(last_frame+8)==drop_address))rx_len=rx_pos=0;
+    if(malformed && op==ESP_READ_REG){
+        if(malformed==1)rx_len--;
+        if(malformed==2){rx_len=4;rx[0]=0xc0;rx[1]=0xdb;rx[2]=0;rx[3]=0xc0;}
+        if(malformed==3)rx[3]++;
+        if(malformed==4||malformed==7)rx[2]=ESP_WRITE_REG;
+        if(malformed==5){u8 payload[60]={0};make_reply(op,0,payload,sizeof(payload));}
+    }
 }
 
 static u16 ticks;
-u16 GetVsyncCounter(void){return ticks++;}
+u16 GetVsyncCounter(void){static unsigned reads;if((++reads&3)==0)ticks++;return ticks;}
 void WaitVsync(int count){ waits+=count; }
 void EspUartInit(void){}
 void EspUartReopen(u32 baud){ (void)baud; }
@@ -155,6 +164,7 @@ void EspUartPut(u8 c){
 
 s16 EspUartGet(void){
     if(silent) return -1;
+    if(malformed==7 && rx_len && rx_pos==rx_len){rx_pos=0;replayed_frames++;}
     if(rx_gap){rx_gap--;return -1;}
     rx_gap=rx_delay;
 	if(rx_pos>=rx_len) return -1;
@@ -347,9 +357,31 @@ static void test_flash_id_failure_steps(void){
         assert(!EspRomFlashId(&id));
         assert(EspRomFlashIdStep()==i+1);
         assert(EspRomLastStatus()==0xff && EspRomLastError()==0xff);
+        const EspRomDiagnostic* d=EspRomLastDiagnostic();
+        assert(d->command==lost[i].op&&d->argument==lost[i].address&&d->fault==ESP_ROM_DIAG_TIMEOUT);
         assert(erase_commands==erases && data_commands==data);
     }
     drop_op=0;assert(EspRomFlashId(&id) && EspRomFlashIdStep()==11);
+}
+
+static void test_reply_diagnostics(void){
+    u32 value;const EspRomDiagnostic* d=EspRomLastDiagnostic();
+    assert(EspRomReadReg(0x40001000,&value));
+    assert(d->command==ESP_READ_REG&&d->argument==0x40001000&&d->value==0xfff0c101);
+    assert(d->fault==ESP_ROM_DIAG_OK&&d->frame==8+STATUS_BYTES&&d->rx==rx_len);
+    const u8 faults[]={ESP_ROM_DIAG_PARTIAL,ESP_ROM_DIAG_ESCAPE,ESP_ROM_DIAG_HEADER,ESP_ROM_DIAG_UNEXPECTED,ESP_ROM_DIAG_OVERSIZE};
+    for(malformed=1;malformed<=5;malformed++){
+        assert(!EspRomReadReg(0x40001000,&value));
+        assert(d->command==ESP_READ_REG&&d->argument==0x40001000&&d->fault==faults[malformed-1]);
+        assert(d->rx&&d->frame<=48);
+        assert(EspRomLastStatus()==0xff&&EspRomLastError()==0xff);
+    }
+    malformed=7;replayed_frames=0;u16 before=ticks;
+    assert(!EspRomReadReg(0x40001000,&value));
+    assert(replayed_frames && (u16)(ticks-before)<70 && d->fault==ESP_ROM_DIAG_UNEXPECTED);
+    malformed=0;silent=1;
+    assert(!EspRomReadReg(0x40001000,&value));
+    assert(d->fault==ESP_ROM_DIAG_TIMEOUT&&!d->rx&&!d->frame);silent=0;
 }
 
 int main(void){
@@ -372,10 +404,12 @@ int main(void){
 	test_erase_math();
 	test_sync_status_position();
     wrong_chip=1;assert(!EspRomSync(115200UL));assert(mode==ESP_MODE_UNKNOWN);wrong_chip=0;
+    assert(!EspRomChipVerified()&&EspRomLastDiagnostic()->fault==ESP_ROM_DIAG_CHIP);
 #ifdef UNTOOL_ESP32C3
     secured=1;assert(!EspRomSync(115200UL));secured=0;
 #endif
     reply_error=1;assert(!EspFlashBegin(0,0x1000));reply_error=0;
+    assert(EspRomLastDiagnostic()->fault==ESP_ROM_DIAG_ERROR);
 	test_flash_begin_packet();
 	test_full_flash_block();
 	test_streamed_final_flash_block();
@@ -383,6 +417,7 @@ int main(void){
 	test_spi_streamed_final_flash_block();
 	test_rom_flash_id_register_path();
     test_flash_id_failure_steps();
+    test_reply_diagnostics();
 	puts("rom_protocol_host_test: OK");
 	return 0;
 }

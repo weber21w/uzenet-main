@@ -47,7 +47,7 @@ void __attribute__((noinline)) EspToolLaunch(u8 action){
         UiLogWait(); return;
     }
     UI_LOG_CLEAR("Loading tool...");
-    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:action==ESP_TOOL_CONSOLE?ESP_TERMINAL_OFFSET:(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY)?ESP_WIFI_OFFSET:(action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE)?ESP_ENROLL_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP||action==ESP_TOOL_INSTALL||action==ESP_TOOL_REPAIR||action==ESP_TOOL_DISPLAY||action==ESP_TOOL_SUMMARY
+    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:action==ESP_TOOL_INSTALL?ESP_INSTALL_OFFSET:action==ESP_TOOL_CONSOLE?ESP_TERMINAL_OFFSET:(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY)?ESP_WIFI_OFFSET:(action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE)?ESP_ENROLL_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP||action==ESP_TOOL_REPAIR||action==ESP_TOOL_DISPLAY||action==ESP_TOOL_SUMMARY
 #if UNTOOL_LAN_TERMINAL
         ||action==ESP_TOOL_LAN
 #endif

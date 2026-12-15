@@ -38,6 +38,18 @@
 static u8 g_lastStatus=0xFF;
 static u8 g_lastError=0xFF;
 static u8 g_flashIdStep;
+static u8 g_chipVerified;
+static EspRomDiagnostic g_diagnostic;
+
+const EspRomDiagnostic* EspRomLastDiagnostic(void){return &g_diagnostic;}
+u8 EspRomChipVerified(void){return g_chipVerified;}
+PGM_P EspRomDiagnosticText(u8 fault){
+    static const char names[] PROGMEM="Waiting\0Valid reply\0Timeout / no matching reply\0Incomplete SLIP frame\0Invalid SLIP escape\0Reply exceeds buffer\0Invalid reply length/header\0Unexpected reply packet\0ROM error status\0SPI stayed busy\0Chip not verified";
+    return FlashText(names,fault,10);
+}
+
+static u32 rd32(const u8* p){return (u32)p[0]|((u32)p[1]<<8)|((u32)p[2]<<16)|((u32)p[3]<<24);}
+static u16 rom_ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
 
 u8 EspRomFlashIdStep(void){return g_flashIdStep;}
 PGM_P EspRomFlashIdStepName(void){
@@ -102,6 +114,9 @@ static void send_cmd_parts(u8 cmd,
 	 */
 	u16 len=(u16)(prefix_len+payload_len);
 	reply_pending();
+    g_diagnostic.argument=prefix_len>=4?rd32(prefix):0;g_diagnostic.value=0;
+    g_diagnostic.rx=g_diagnostic.frame=0;
+    g_diagnostic.command=cmd;g_diagnostic.reply=255;g_diagnostic.fault=ESP_ROM_DIAG_WAIT;
 	EspUartPut(SLIP_END);
 	slip_byte(0x00);
 	slip_byte(cmd);
@@ -126,14 +141,18 @@ static u8 read_slip(u8* dst,u16 max,u16* out_len,u16 frames){
 	u16 n=0;
 	u8 esc=0;
 	u8 started=0;
-	u16 start=GetVsyncCounter();
-	while((u16)(GetVsyncCounter()-start)<frames){
+    u8 overflow=0;
+	u16 start=rom_ticks();
+	while((u16)(rom_ticks()-start)<frames){
 		for(u16 l=0;l<262;l++){
 			s16 rr=EspUartGet();
 			if(rr<0) continue;
 			u8 b=(u8)rr;
+            if(g_diagnostic.rx!=65535u)g_diagnostic.rx++;
 			if(b==SLIP_END){
 				if(started && n){
+					g_diagnostic.frame=n;
+					if(overflow){g_diagnostic.fault=ESP_ROM_DIAG_OVERSIZE;return 0;}
 					*out_len=n;
 					return 1;
 				}
@@ -146,15 +165,17 @@ static u8 read_slip(u8* dst,u16 max,u16* out_len,u16 frames){
 			if(esc){
 				if(b==SLIP_ESC_END) b=SLIP_END;
 				else if(b==SLIP_ESC_ESC) b=SLIP_ESC;
-				else return 0;
+				else{g_diagnostic.frame=n;g_diagnostic.fault=ESP_ROM_DIAG_ESCAPE;return 0;}
 				esc=0;
 			}else if(b==SLIP_ESC){
 				esc=1;
 				continue;
 			}
-			if(n<max) dst[n++]=b;
+			if(n<max) dst[n++]=b;else overflow=1;
 		}
 	}
+    if(n){g_diagnostic.frame=n;g_diagnostic.fault=ESP_ROM_DIAG_PARTIAL;}
+    else if(g_diagnostic.fault!=ESP_ROM_DIAG_UNEXPECTED)g_diagnostic.fault=ESP_ROM_DIAG_TIMEOUT;
 	return 0;
 }
 
@@ -165,6 +186,7 @@ static u16 reply_data_len(const u8* r){
 static u8 reply_status_ok(const u8* r,u16 n){
 	u16 dl;
 	u16 status_pos;
+    g_diagnostic.fault=ESP_ROM_DIAG_HEADER;
 	if(n<8) return 0;
 	dl=reply_data_len(r);
 	/* Status and error precede any reserved status bytes. */
@@ -172,18 +194,24 @@ static u8 reply_status_ok(const u8* r,u16 n){
 	status_pos=(u16)(8+dl-ROM_STATUS_BYTES);
 	g_lastStatus=r[status_pos];
 	g_lastError=r[status_pos+1];
+    g_diagnostic.fault=g_lastStatus?ESP_ROM_DIAG_ERROR:ESP_ROM_DIAG_OK;
 	return g_lastStatus==0;
 }
 
 static u8 wait_reply(u8 cmd,u16 frames,u32* value){
     u8 r[48];
     u16 n;
-    while(read_slip(r,sizeof(r),&n,frames)){
+    u16 start=rom_ticks(),elapsed;
+    while((elapsed=(u16)(rom_ticks()-start))<frames){
+        if(!read_slip(r,sizeof(r),&n,frames-elapsed))return 0;
+        if(n>=2)g_diagnostic.reply=r[1];
+        if(n>=8)g_diagnostic.value=rd32(r+4);
         if(n>=8 && r[0]==1 && r[1]==cmd){
             if(!reply_status_ok(r,n)) return 0;
             if(value) *value=((u32)r[4])|((u32)r[5]<<8)|((u32)r[6]<<16)|((u32)r[7]<<24);
             return 1;
         }
+        g_diagnostic.fault=ESP_ROM_DIAG_UNEXPECTED;
     }
     return 0;
 }
@@ -195,9 +223,11 @@ static u8 matching_chip(void){
     EspUartFlushRx();
     send_cmd(0x14,0,0,0);
     while(read_slip(r,sizeof(r),&n,60)){
-        if(n==32 && r[0]==1 && r[1]==0x14 && reply_status_ok(r,n))
-            return r[20]==5 && !r[21] && !r[22] && !r[23] &&
-                   !(r[8]&5) && !r[12];
+        if(n==32 && r[0]==1 && r[1]==0x14){
+            g_diagnostic.reply=r[1];
+            if(reply_status_ok(r,n))return r[20]==5 && !r[21] && !r[22] && !r[23] && !(r[8]&5) && !r[12];
+            return 0;
+        }
     }
     return 0;
 #else
@@ -208,6 +238,7 @@ static u8 matching_chip(void){
 
 u8 __attribute__((noinline)) EspRomSync(u32 baud){
     ESP_MODE(ESP_MODE_UNKNOWN);
+    g_chipVerified=0;
 	u8 data[36];
 	(void)baud;
 	EspUartFlushRx();
@@ -216,7 +247,8 @@ u8 __attribute__((noinline)) EspRomSync(u32 baud){
 	for(u8 tries=0;tries<8;tries++){
 		send_cmd(ESP_SYNC,data,36,0x00);
 		if(wait_reply(ESP_SYNC,60,0)){
-            if(matching_chip()){ESP_MODE(ESP_MODE_ROM);return 1;}
+            if(matching_chip()){g_chipVerified=1;ESP_MODE(ESP_MODE_ROM);return 1;}
+            if(g_diagnostic.fault==ESP_ROM_DIAG_OK)g_diagnostic.fault=ESP_ROM_DIAG_CHIP;
             g_lastStatus=1;g_lastError=0xFC;
             return 0;
         }
@@ -320,6 +352,7 @@ u8 EspRomFlashId(u32* flash_id){
 	if(!ok && g_flashIdStep==9){
 		g_lastStatus=1;
 		g_lastError=0xFD; /* SPI USR command did not complete. */
+        g_diagnostic.fault=ESP_ROM_DIAG_BUSY;
 	}
 
 restore:
@@ -327,11 +360,13 @@ restore:
 	{
 		u8 saved_status=g_lastStatus;
 		u8 saved_error=g_lastError;
+        EspRomDiagnostic saved=g_diagnostic;
 		(void)EspRomWriteReg(SPI_USR_REG,old_usr,0xFFFFFFFFUL,0);
 		(void)EspRomWriteReg(SPI_USR2_REG,old_usr2,0xFFFFFFFFUL,0);
 		if(!ok){
 			g_lastStatus=saved_status;
 			g_lastError=saved_error;
+            g_diagnostic=saved;
 		}
 	}
 	if(ok)g_flashIdStep=11;

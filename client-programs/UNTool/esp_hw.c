@@ -43,11 +43,12 @@ static u8 __attribute__((noinline)) boot(u8 flash){
     EspUartResetRxCount();
     reset(flash);
     if(reply(flash)){
-        UI_LOG_ADD("ESP detected");
+        UiLogAdd_P(flash?PSTR(ESP_TARGET_NAME " ROM verified"):PSTR("ESP detected"));
         WaitVsync(60); return 1;
     }
     if(flash && EspRomLastError()==0xFC){
-        UI_LOG_ADD("ESP not verified");
+        UI_LOG_ADD("Chip not verified; flash blocked");
+        UI_LOG_ADD("Expected " ESP_TARGET_NAME " ROM");
         return 0;
     }
     char diagnostic[32];

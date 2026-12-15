@@ -88,6 +88,26 @@ or transfer. A successful ID still requires supported capacity, image CRC and
 fit checks, and explicit **Erase and install** confirmation. This is a timing
 workaround under hardware test, not proof of the Omega failure's cause.
 
+On a failed installation, **X / ROM details** opens a second screen; **A**
+returns to the installation result. Photograph both screens. Details include
+the target and ROM chip-verification result, outgoing opcode and first 32-bit
+argument (the register address for READ/WRITE_REG), response value, raw received
+byte count, decoded frame length, reply opcode, ROM status/error and parser
+fault. The first failed ID exchange and the final/retry exchange are shown
+separately. Timeout, partial framing, bad SLIP escapes, oversize replies, invalid
+headers, unexpected packets, ROM errors and SPI-busy failures are distinguished.
+Unexpected packets share one bounded command deadline; they cannot restart it
+indefinitely. Only numeric ROM metadata is retained, not serial payloads,
+Wi-Fi passwords or certificates. Detail screens stay available until Continue.
+
+Flash JEDEC ID/capacity identifies the memory, not the ESP family. A successful
+ESP8266 ROM connection requires its ROM signature at `0x40001000` to equal
+`0xFFF0C101`; a mismatched/unverified chip stops before flash attachment or
+installation. ESP32 replacements may share a module footprint, but the ESP8266
+image does not support them. ESP32-C3 uses the separate target build, security
+information check and GPIO9 boot strap. Footprint alone is insufficient to
+select firmware or assume the board's reset/boot/UART wiring is compatible.
+
 The startup line **ESP ROM recovery supported** describes
 a supported recovery method, not a completed probe. ROM connection and flash
 identity are checked by the installer/ROM Info. A stock AT response alone proves

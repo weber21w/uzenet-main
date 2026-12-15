@@ -26,6 +26,14 @@ u8 EspRomFlashId(u32* flash_id);
 /* Last read-only JEDEC probe step; retained across best-effort cleanup. */
 u8 EspRomFlashIdStep(void);
 PGM_P EspRomFlashIdStepName(void);
+enum {ESP_ROM_DIAG_WAIT,ESP_ROM_DIAG_OK,ESP_ROM_DIAG_TIMEOUT,ESP_ROM_DIAG_PARTIAL,
+      ESP_ROM_DIAG_ESCAPE,ESP_ROM_DIAG_OVERSIZE,ESP_ROM_DIAG_HEADER,
+      ESP_ROM_DIAG_UNEXPECTED,ESP_ROM_DIAG_ERROR,ESP_ROM_DIAG_BUSY,ESP_ROM_DIAG_CHIP};
+/* Numeric ROM metadata only: never UART payloads, credentials or key data. */
+typedef struct {u32 argument,value;u16 rx,frame;u8 command,reply,fault;} EspRomDiagnostic;
+const EspRomDiagnostic* EspRomLastDiagnostic(void);
+PGM_P EspRomDiagnosticText(u8 fault);
+u8 EspRomChipVerified(void);
 /* Read only public boot metadata: partition table and OTA selectors. */
 u8 EspRomReadBootWord(u32 address,u32* value);
 u32 EspRomEraseSize(u32 addr,u32 size);

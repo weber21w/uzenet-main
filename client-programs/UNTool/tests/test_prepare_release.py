@@ -35,7 +35,7 @@ class ReleaseTest(unittest.TestCase):
         base.write_bytes(helper)
         packed = root/'UN_TOOL.UZE'
         pack_uze(base,dep,packed,b'public roots fixture'.ljust(32,b'\xff'),console=helper,terminal=helper,
-            wifi=helper,bootjacker=helper,diagnostics=helper,enrollment=helper)
+            wifi=helper,bootjacker=helper,diagnostics=helper,enrollment=helper,installer=helper)
         cls.rom = packed.read_bytes()
 
     @classmethod
@@ -58,8 +58,9 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaises((ValueError,SystemExit)):validate_rom(broken,2026120905)
 
     def test_required_helper(self):
-        broken=bytearray(self.rom);broken[61952+336:61952+344]=b'\xff'*8
-        with self.assertRaises((ValueError,SystemExit)):validate_rom(broken,2026120905)
+        for offset in (336,400):
+            broken=bytearray(self.rom);broken[61952+offset:61952+offset+8]=b'\xff'*8
+            with self.assertRaises((ValueError,SystemExit)):validate_rom(broken,2026120905)
 
     def test_both_firmware_inputs_match(self):
         dep=validate_rom(self.rom,2026120905)

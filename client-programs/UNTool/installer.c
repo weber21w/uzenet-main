@@ -9,6 +9,7 @@
 #include "input_keyboard.h"
 #include "platform_uart.h"
 #include "untool_version.h"
+#include "esp_target.h"
 #include "flash_text.h"
 #include <stdio.h>
 static PGM_P rec_text_P(EspRecoveryResult r){
@@ -35,6 +36,7 @@ static void progress_log(const char* msg,u16 cur,u16 total){
 static void loading_fast(void){EmulatorHint(EMU_HINT_SPEED,1);}
 static void loading_normal(void){EmulatorHint(EMU_HINT_SPEED,0);}
 static u8 id_retry_step,id_retry_status,id_retry_error;
+static EspRomDiagnostic first_id_exchange;
 /* Reuse alignment space before Mode 80's tile tables. */
 static void install_report(EspRecoveryResult result) __attribute__((noinline,section(".text")));
 static void install_report(EspRecoveryResult result){
@@ -104,9 +106,45 @@ static u8* confirm_verified_flash(const EspFlashLayout* layout,u32 image_bytes){
     return accepted?UiProgressWorkspace():0;
 }
 
+static void rom_exchange_details(const EspRomDiagnostic* d,u8 status,u8 error){
+    char line[64];
+    snprintf_P(line,sizeof(line),PSTR("Cmd %02X arg %08lX value %08lX"),d->command,(unsigned long)d->argument,(unsigned long)d->value);UiLogAdd(line);
+    snprintf_P(line,sizeof(line),PSTR("RX %u frame %u reply %02X status %02X/%02X"),d->rx,d->frame,d->reply,status,error);UiLogAdd(line);
+    UiLogAdd_P(EspRomDiagnosticText(d->fault));
+}
+static void install_details(void){
+    UI_LOG_CLEAR("ROM diagnostic details");
+    char line[48];snprintf_P(line,sizeof(line),PSTR("Tool build: %lu"),(unsigned long)UNTOOL_BUILD);UiLogAdd(line);
+    UI_LOG_ADD("Target: " ESP_TARGET_NAME);
+    UiLogAdd_P(EspRomChipVerified()?PSTR("ROM chip signature verified"):PSTR("ROM chip NOT verified; flash blocked"));
+    if(id_retry_step){
+        snprintf_P(line,sizeof(line),PSTR("First ID attempt, step %u:"),id_retry_step);UiLogAdd(line);
+        rom_exchange_details(&first_id_exchange,id_retry_status,id_retry_error);
+        UI_LOG_ADD("Final / retry exchange:");
+    }else UI_LOG_ADD("Last ROM exchange:");
+    rom_exchange_details(EspRomLastDiagnostic(),EspRomLastStatus(),EspRomLastError());
+    if(esp_recovery_report.id_read){
+        snprintf_P(line,sizeof(line),PSTR("JEDEC flash ID: %06lX"),(unsigned long)(esp_recovery_report.flash_id&0xffffffUL));UiLogAdd(line);
+    }
+    UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Back to result");InputWaitA();
+}
+static void install_wait(EspRecoveryResult result){
+    if(result==ESP_REC_OK || result==ESP_REC_CANCELLED){UiLogWait();return;}
+    const u16 keys=BTN_A|BTN_X;
+    for(;;){
+        UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Continue  (X)[3] ROM details");
+        while(InputPad()&keys)WaitVsync(1);
+        u16 key;do{WaitVsync(1);key=InputMenu();}while(!(key&keys));
+        while(InputPad()&keys)WaitVsync(1);
+        if(key&BTN_A)return;
+        install_details();install_report(result);
+    }
+}
+
 static u8* __attribute__((noinline,section(".text"))) retry_flash_id(u32* flash_id){
     id_retry_step=EspRomFlashIdStep();
     id_retry_status=EspRomLastStatus();id_retry_error=EspRomLastError();
+    first_id_exchange=*EspRomLastDiagnostic();
     loading_normal();UiProgressEnd();
     u8 ok=EspBootFlash();
     if(ok){
@@ -132,7 +170,7 @@ static u8 do_flash_only(void){
     EspRecoveryResetReport();
 	if(!EspBootFlash()){
         install_report(ESP_REC_SYNC_FAIL);
-		UiLogWait();
+		install_wait(ESP_REC_SYNC_FAIL);
 		return 0;
 	}
 	/* The recovery routine reads and validates the flash ID before any write. */
@@ -162,7 +200,7 @@ static u8 do_flash_only(void){
     }
     install_report(r);
     if(runtime_version){UI_LOG_ADD("Runtime AT version:");UiLogAdd(esp_at_version);}
-	UiLogWait();
+	install_wait(r);
     return r==ESP_REC_OK;
 }
 

@@ -310,8 +310,8 @@ $(UZCA):
 	@echo "ERROR: missing $@; supply trusted roots with UZCA=/path/to/UZCA.BIN"
 	@exit 1
 
-$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --packrom "$(PACKROM)" --output . --update-output
+$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --packrom "$(PACKROM)" --output . --update-output
 
 .PHONY: firmware-dependency
 firmware-dependency:
@@ -322,11 +322,11 @@ else
 endif
 
 .PHONY: sd-release
-sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze
+sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze
 	@test -f "$(BOOTJACKER)" || { echo "ERROR: build tools/bootjacker or set BOOTJACKER to BJTOV5.UZE"; exit 1; }
 	@test -n "$(UZCA)" || { echo "ERROR: set UZCA=/etc/uzenet/enrollment/UZCA.BIN"; exit 1; }
 	@test -f "$(UZENET_DEP)" || { echo "ERROR: missing $(UZENET_DEP); run make firmware-dependency"; exit 1; }
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --packrom "$(PACKROM)" --output UNTool-SD
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --packrom "$(PACKROM)" --output UNTool-SD
 
 .PHONY: host-test
 host-test:
@@ -334,6 +334,7 @@ host-test:
 
 .PHONY: clean
 clean:
+	-rm -f INSTALL.elf INSTALL.hex INSTALL.uze INSTALL.map installer_main.o installer.o
 	-rm -f $(PROJECT)-base.uze
 	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map
 
@@ -411,7 +412,7 @@ diagnostic_ui.o: ../diagnostic_ui.c ../diagnostics.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 diagnostic_main.o: ../diagnostic_main.c ../diagnostics.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-DIAG.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) diagnostic_main.o diagnostics.o diagnostic_ui.o remote_help.o installer.o maintenance.o $(LAN_TERMINAL_OBJECTS) pff_write.o diskio_write.o
+DIAG.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) diagnostic_main.o diagnostics.o diagnostic_ui.o remote_help.o maintenance.o $(LAN_TERMINAL_OBJECTS) pff_write.o diskio_write.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
@@ -422,6 +423,19 @@ DIAG.uze: DIAG.hex ../console.properties ../icon.raw
 	$(PYTHON) ../tools/verify_spiram_timing.py DIAG.elf
 	$(PACKROM) $< $@ ../console.properties
 
+installer_main.o: ../installer_main.c ../esp_tools.h ../diagnostics.h
+	$(CC) $(INCLUDES) $(CFLAGS) -Werror=implicit-function-declaration -c $< -o $@
+INSTALL.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) installer_main.o installer.o diagnostics.o pff_write.o diskio_write.o
+	$(CC) $(LDFLAGS) -Werror=lto-type-mismatch $^ -o $@
+	$(PYTHON) ../tools/verify_flash.py $@
+	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+INSTALL.hex: INSTALL.elf
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+INSTALL.uze: INSTALL.hex ../installer.properties ../icon.raw
+	$(PYTHON) ../tools/verify_video_timing.py INSTALL.elf
+	$(PYTHON) ../tools/verify_spiram_timing.py INSTALL.elf
+	$(PACKROM) $< $@ ../installer.properties
+
 network_ota.o: ../network_ota.c ../network_ota.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
@@ -429,7 +443,7 @@ network_ota.o: ../network_ota.c ../network_ota.h
 .PHONY: FORCE_NETWORK_OTA_CONFIG
 network_ota_build.flags: FORCE_NETWORK_OTA_CONFIG ../tools/build_mode_stamp.py
 	$(PYTHON) ../tools/build_mode_stamp.py $@ "$(NETWORK_OTA_TEST_DIR)" "$(LAN_TERMINAL)" "$(UI_TEXT_SHIFT)"
-$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o lan_terminal.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
+$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o installer_main.o lan_terminal.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
 
 remote_help.o: ../remote_help.c ../remote_help.h ../../../uzenet-common/remote_help.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@

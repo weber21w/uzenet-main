@@ -32,6 +32,12 @@ with tempfile.TemporaryDirectory(prefix='UNTool-sd-release-') as td:
     toolcmd=cmd.copy();toolcmd[-1]=str(t/'tools');toolcmd+=['--console',str(console)]
     subprocess.run(toolcmd,check=True,capture_output=True,text=True)
     toolbundle=(t/'tools/UN_TOOL.UZE').read_bytes();assert len(toolbundle)==TOTAL
+    installcmd=cmd.copy();installcmd[-1]=str(t/'install');installcmd+=['--installer',str(console)]
+    subprocess.run(installcmd,check=True,capture_output=True,text=True)
+    installbundle=(t/'install/UN_TOOL.UZE').read_bytes();assert len(installbundle)==TOTAL
+    assert installbundle[BASE+400:BASE+408]==b'UZINST01'
+    assert installbundle[BASE+512+3*1024*1024+393216:BASE+512+3*1024*1024+393216+len(h+prog)]==console.read_bytes()
+    assert not (t/'install/INSTALL.UZE').exists()
     tooloffset=BASE+512+3*1024*1024
     assert toolbundle[tooloffset:tooloffset+len(h+prog)]==console.read_bytes()
     assert toolbundle[BASE+176:BASE+184]==b'UZTOOL01'
@@ -64,6 +70,15 @@ with tempfile.TemporaryDirectory(prefix='UNTool-sd-release-') as td:
     import sys
     sys.path.insert(0,str(ROOT/'tools'))
     from build_firmware_dependency import validate
+    validate(installbundle[BASE:ACTIVE])
+    corrupt=bytearray(installbundle[BASE:ACTIVE]);corrupt[512+3*1024*1024+393216+512]^=1
+    try:validate(corrupt)
+    except SystemExit as e:assert 'installer helper checksum' in str(e)
+    else:raise AssertionError('corrupt installer helper accepted')
+    corrupt=bytearray(installbundle[BASE:ACTIVE]);struct.pack_into('<I',corrupt,408,512+3*1024*1024+327680)
+    try:validate(corrupt)
+    except SystemExit as e:assert 'installer helper geometry' in str(e)
+    else:raise AssertionError('overlapping installer helper accepted')
     validate(terminalbundle[BASE:ACTIVE])
     validate(wifibundle[BASE:ACTIVE])
     validate(bootbundle[BASE:ACTIVE])

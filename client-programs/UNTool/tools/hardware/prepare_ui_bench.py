@@ -41,6 +41,8 @@ int __attribute__((section(".text"))) main(void){
 #define InputChooseAB BenchConfirm
 #define UiLogWait BenchSnapshot
 '''+original_install
+    text=replace_once(text,'install_wait(ESP_REC_SYNC_FAIL);','BenchSnapshot();')
+    text=replace_once(text,'install_wait(r);','BenchSnapshot();')
     text+='''
 #include "platform_sd.h"
 #include "platform_spi.h"

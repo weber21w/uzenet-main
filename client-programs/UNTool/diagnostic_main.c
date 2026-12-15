@@ -5,7 +5,6 @@
 #include "platform_uart.h"
 #include "esp_hw.h"
 #include "video_sync.h"
-void InstallerRun(void);
 void RepairRun(void);
 void DisplayRun(void);
 void SummaryRun(void);
@@ -16,7 +15,6 @@ int main(void){
 #if UNTOOL_LAN_TERMINAL
     else if(action==ESP_TOOL_LAN)LanTerminalRun();
 #endif
-    else if(action==ESP_TOOL_INSTALL)InstallerRun();
     else if(action==ESP_TOOL_REPAIR)RepairRun();
     else if(action==ESP_TOOL_DISPLAY)DisplayRun();
     else if(action==ESP_TOOL_SUMMARY)SummaryRun();

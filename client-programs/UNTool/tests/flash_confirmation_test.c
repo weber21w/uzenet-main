@@ -10,11 +10,15 @@
 #include "ui_log.h"
 #include "input_keyboard.h"
 #include "untool_version.h"
+#include "esp_target.h"
 EspRecoveryReport esp_recovery_report;
 void EspRecoveryResetReport(void){memset(&esp_recovery_report,0,sizeof(esp_recovery_report));esp_recovery_report.layout=255;}
 Config g_cfg;char esp_at_version[32];
 static unsigned resets,reopens,waits;
 static u8 id_retry_step,id_retry_status,id_retry_error,retry_mode;
+static EspRomDiagnostic first_id_exchange,diagnostic;
+static u16 queued_keys[4];static unsigned key_count,key_pos,detail_backs;
+static char detail_log[4096];static u8 in_details;
 static unsigned rom_boots,id_reads,uart_reads,workspace_requests;
 static char report_log[2048];
 static char screen[24][87];static u8 active=1,fast=1,answer;static u8 workspace[1024];static unsigned leases;
@@ -43,9 +47,12 @@ u16 InputChooseAB(void){
  }
  assert(strstr(screen[7],"CRC verified"));assert(strstr(screen[9],"No flash erased yet"));assert(strstr(screen[11],"erases WiFi and credentials"));return answer;
 }
-void UiLogAdd_P(PGM_P s){strcat(report_log,s);strcat(report_log,"\n");}
+void UiLogAdd_P(PGM_P s){strcat(report_log,s);strcat(report_log,"\n");if(in_details){strcat(detail_log,s);strcat(detail_log,"\n");}}
 void UiLogAdd(const char* s){UiLogAdd_P(s);}
-void UiLogClear_P(PGM_P s){snprintf(report_log,sizeof(report_log),"%s\n",s);}
+void UiLogClear_P(PGM_P s){snprintf(report_log,sizeof(report_log),"%s\n",s);in_details=!strcmp(s,"ROM diagnostic details");}
+u16 InputMenu(void){return key_pos<key_count?queued_keys[key_pos++]:BTN_A;}
+u16 InputPad(void){return 0;}
+void InputWaitA(void){detail_backs++;}
 void UiLogWait(void){waits++;}
 void WaitVsync(int frames){assert(frames==1&&!active&&!fast);}
 u8 EspBootFlash(void){assert(!active&&!fast);rom_boots++;return !(retry_mode==3&&rom_boots==2);}
@@ -60,6 +67,9 @@ u8 EspRomLastStatus(void){return rom_status;}
 u8 EspRomLastError(void){return rom_error;}
 PGM_P EspRomFlashIdStepName(void){return "Attach SPI";}
 u8 EspRomFlashIdStep(void){return 1;}
+const EspRomDiagnostic* EspRomLastDiagnostic(void){return &diagnostic;}
+PGM_P EspRomDiagnosticText(u8 fault){(void)fault;return "Timeout / no matching reply";}
+u8 EspRomChipVerified(void){return 1;}
 u8 EspRomReadReg(u32 addr,u32* value){assert(!active&&!fast&&addr==0x60000078UL);uart_reads++;*value=0x62000;return retry_mode!=4;}
 u8 EspRomFlashId(u32* value){assert(!active&&!fast);id_reads++;*value=0x1640ef;return retry_mode!=2;}
 static void progress_log(const char* s,u16 a,u16 b){(void)s;(void)a;(void)b;}
@@ -107,5 +117,13 @@ int main(void){
   assert(strstr(report_log,"ID retry normal display")&&strstr(report_log,"NO FLASH CHANGES"));
   assert(id_reads==(retry_mode==3?0:1)&&uart_reads==(retry_mode==3?0:1));
  }
+ diagnostic=(EspRomDiagnostic){.command=ESP_READ_REG,.argument=0x60000200,.rx=7,.frame=3,.fault=ESP_ROM_DIAG_PARTIAL};
+ first_id_exchange=(EspRomDiagnostic){.command=ESP_FLASH_BEGIN,.argument=0,.rx=0,.frame=0,.fault=ESP_ROM_DIAG_TIMEOUT};
+ queued_keys[0]=BTN_X;queued_keys[1]=BTN_A;key_count=2;key_pos=0;detail_log[0]=0;
+ install_report(ESP_REC_FLASH_ID_FAIL);install_wait(ESP_REC_FLASH_ID_FAIL);
+ assert(detail_backs==1&&key_pos==2);
+ assert(strstr(detail_log,"Target: ESP8266")&&strstr(detail_log,"ROM chip signature verified"));
+ assert(strstr(detail_log,"Cmd 02 arg 00000000")&&strstr(detail_log,"Cmd 0A arg 60000200"));
+ assert(strstr(detail_log,"RX 7 frame 3")&&strstr(detail_log,"Timeout / no matching reply"));
  puts("PASS: actual verified-flash prompt, explicit cancel/approval and fresh hidden-VRAM workspace lease");
 }
