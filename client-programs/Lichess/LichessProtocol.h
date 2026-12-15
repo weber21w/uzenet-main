@@ -14,6 +14,7 @@ enum {
 	LCH_CL_ABORT = 0x05,
 	LCH_CL_PING = 0x06,
 	LCH_CL_CANCEL_SEEK = 0x0A,
+	LCH_CL_CHALLENGE = 0x0B,
 
 	LCH_SV_HELLO = 0x81,
 	LCH_SV_GAME_START = 0x82,
@@ -66,12 +67,18 @@ enum {
 	LCH_ERR_BAD_MOVE = 6,
 	LCH_ERR_REMOTE_CLOSED = 7,
 	LCH_ERR_SHARED_BUSY = 8,
-	LCH_ERR_TIME_CONTROL = 9
+	LCH_ERR_TIME_CONTROL = 9,
+	LCH_ERR_CHALLENGE_DECLINED = 10,
+	LCH_ERR_CHALLENGE_ENDED = 11,
+	LCH_ERR_USERNAME = 12
 };
 
 #define LCH_CAP_SHARED_ACCOUNT 0x01
 #define LCH_CAP_GUEST_AI 0x02
 #define LCH_CAP_GAME_OPTIONS 0x04
+#define LCH_CAP_DIRECT_CHALLENGE 0x08
+#define LCH_CAP_GUEST_HUMAN 0x10
+#define LCH_USERNAME_MAX 20
 
 #pragma pack(push, 1)
 typedef struct {
@@ -86,6 +93,11 @@ typedef struct {
 	uint8_t minutes;
 	uint8_t increment;
 } LchNewGame;
+
+typedef struct {
+	uint8_t type, flags, minutes, increment, name_len;
+	char username[LCH_USERNAME_MAX];
+} LchChallenge;
 
 typedef struct {
 	uint8_t type;

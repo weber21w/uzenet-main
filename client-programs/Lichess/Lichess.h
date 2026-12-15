@@ -81,11 +81,14 @@ const char blink_piece_map[11] PROGMEM = {3, 3, 173, 173, 173, 173, 173, 173, 17
 #define EEPR_TIME_POS (2)
 #define EEPR_SIGNATURE_POS (3)
 #define EEPR_LEGACY_SIGNATURE (0xC4)
-#define EEPR_SIGNATURE (0xC5)
+#define EEPR_OPTIONS_SIGNATURE (0xC5)
+#define EEPR_SIGNATURE (0xC6)
 #define EEPR_OPPONENT_POS 4
 #define EEPR_LEVEL_POS 5
 #define EEPR_MINUTES_POS 6
 #define EEPR_INCREMENT_POS 7
+#define EEPR_NAME_LEN_POS 8
+#define EEPR_NAME_POS 9
 
 // names for yes/no menu choices
 const char yesno[2][4] PROGMEM = {

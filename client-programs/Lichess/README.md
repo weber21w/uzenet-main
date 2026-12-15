@@ -70,14 +70,28 @@ controller reads disabled, so a VSync cannot relatch the bus halfway through a
 mouse packet. Mouse clicks use distinct input bits rather than joypad A/X.
 Physical Hyperkin testing remains separate from the decoder/emulator checks.
 
-Choose **AI** or **Human** in the setup menu. AI supports strength 1–8,
+Choose **AI**, **Human** (random matchmaking), or **Challenge** in the setup menu. AI supports strength 1–8,
 Auto/White/Black, unlimited time, and real-time presets 3+0, 3+2, 5+0, 5+3,
 10+0, 10+5, 15+10, 30+0 and 30+20. AI games are always unrated.
-Human matchmaking requires the player's own connected Lichess account and
-supports casual or rated Rapid/Classical presets (10+0 and slower).
+Human matchmaking supports casual or rated Rapid/Classical presets (10+0 and
+slower). Rated games require the player's own connected Lichess account;
+operators can temporarily enable casual guest matchmaking through a saved testing account.
 Custom clocks offer 1–180 minutes and 0–60 seconds increment. The estimated
-clock duration must be at least 3 minutes for AI or 8 minutes for human seeks.
+clock duration must be at least 3 minutes for AI/direct challenges or 8 minutes for human seeks.
 The menu filters incompatible presets and rejects a custom clock that is too fast.
+
+For a direct game, choose **Challenge**, select **Player** and press A (or click)
+to enter the opponent's Lichess username with the on-screen keyboard. D-pad moves,
+A adds, B deletes, Start finishes and Select cancels. The last username is saved.
+Set the clock, side and rated/casual preference, then Start sends the challenge.
+For **3+3**, choose Custom, Minutes 3 and Inc secs 3. The opponent accepts on
+Lichess; Select or browser Disconnect cancels a pending challenge. Declines and
+ended challenges return an explanation. An active human game is not resigned by
+Disconnect. Direct challenges require your own connected account.
+
+Lichess estimates duration as starting seconds + 40 times the increment.
+Rapid is 480–1499 seconds (8:00–24:59): 3+3 is Blitz, 5+5 and 10+0 are Rapid.
+See [Lichess time controls](https://lichess.org/faq#time-controls).
 
 These limits follow the [Board API restrictions](https://github.com/lichess-org/api/blob/master/doc/specs/lichess-api.yaml)
 and [AI challenge API](https://lichess.org/api#tag/Challenges/operation/challengeAi).
@@ -89,11 +103,14 @@ a seek or resigns an active AI game; closing a tab also attempts cancellation.
 After an abrupt connection loss, finish the game on Lichess. A shared testing
 game may require its account owner.
 
-When the operator enables temporary guest testing, users without a connected
-personal account are restricted to unrated AI games. The menu displays **AI only**
-after connecting; the relay also rejects forged Human requests. Guests can choose
-AI strength, side and supported clocks. The account owner can explicitly choose
-Human with their own saved account; old ROMs retain their existing AI default.
+Temporary guest testing uses an operator-selected saved account. It defaults to
+unrated AI play; with `LICHESS_GUEST_HUMAN=1`, guests can also select casual random
+Human matchmaking at Rapid or slower. Rated play and direct challenges require a
+personal connection. The relay clears forged rated flags and rejects guest direct
+invitations. When Human access is disabled, the menu displays **AI only**.
+Guests can choose AI strength, side and supported clocks. The account owner can
+explicitly choose Human/Challenge with their own saved account; old ROMs retain
+their existing AI default.
 Only one game or pending request may use an account at a time. Removing the saved
 connection revokes guest access. Finish any ongoing game on Lichess before starting
 another. Lichess's [Terms of Service](https://lichess.org/terms-of-service) apply.

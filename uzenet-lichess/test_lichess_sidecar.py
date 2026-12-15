@@ -434,7 +434,7 @@ def main() -> None:
 
             send_frame(connection, bytes((0x01, 1, 0, 0)))
             hello = until(lambda uid, message: uid == UID and message[0] == 0x81)
-            assert hello == bytes((0x81, 1, 4, 0)), hello
+            assert hello == bytes((0x81, 1, 12, 0)), hello
             send_frame(connection, bytes((0x02, 1, 10, 5)))
             start = until(lambda uid, message: uid == UID and message[0] == 0x82)
             assert start[1:6] == bytes((1, 10, 5, 0, 8)), start

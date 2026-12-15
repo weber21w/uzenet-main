@@ -12,6 +12,7 @@ volatile uint8_t uzenet_error;
 static uint8_t simulate_handshake;
 static uint8_t handshake_capabilities;
 static uint8_t new_game_requests;
+static uint8_t direct_requests;
 static uint8_t personal_account_prompt;
 static const uint16_t *input_script;
 static uint8_t input_count, input_offset;
@@ -87,6 +88,13 @@ uint8_t Uzenet_TrySendTunnel(uint8_t tunnel, const void *payload, uint8_t length
 			handshake_capabilities, 0
 		};
 		Uzenet_OnTunnelFrame(tunnel, (const uint8_t *)&hello, sizeof(hello));
+	} else if (packet[0] == LCH_CL_CHALLENGE) {
+		const LchChallenge *request=payload;
+		assert(length==25 && request->name_len==2 && !memcmp(request->username,"AB",2));
+		assert(request->minutes==3 && request->increment==3 && (request->flags & LCH_FLAG_HUMAN));
+		++direct_requests;
+		LchGameStart start={LCH_SV_GAME_START,request->flags,3,3,0,8,"test1234"};
+		Uzenet_OnTunnelFrame(tunnel,(const uint8_t *)&start,sizeof(start));
 	} else if (packet[0] == LCH_CL_NEW_GAME) {
 		const LchNewGame *request = payload;
 		LchGameStart start = {LCH_SV_GAME_START, 0, 10, 0, 0, 8, "test1234"};
@@ -303,6 +311,36 @@ int main(void) {
 	script(guest,sizeof(guest)/sizeof(guest[0]));show_menu();
 	assert(opponent == OPPONENT_AI && guest_only());
 	color_preference = 0;
+	/* Challenge clocks allow Blitz, and the controller keyboard edits a name. */
+	assert(valid_username("AB") && valid_username("Player_123-AB"));
+	assert(!valid_username("A") && !valid_username("a/b") && !valid_username("ABCDEFGHIJKLMNOPQRSTU"));
+	capabilities_known=0;challenge_name[0]=0;
+	const uint16_t name_keys[]={BTN_A,0,BTN_RIGHT,0,BTN_A,0,BTN_START,0};
+	script(name_keys,sizeof(name_keys)/sizeof(name_keys[0]));
+	assert(edit_challenge_name() && !strcmp(challenge_name,"AB"));
+	const uint16_t name_cancel[]={BTN_B,0,BTN_SELECT,0};
+	script(name_cancel,sizeof(name_cancel)/sizeof(name_cancel[0]));
+	assert(!edit_challenge_name() && !strcmp(challenge_name,"AB"));
+	opponent=OPPONENT_CHALLENGE;time_control=TIME_CUSTOM;custom_minutes=3;custom_increment=3;
+	assert(clock_valid() && !time_allowed(TIME_UNLIMITED));
+	handshake_capabilities=LCH_CAP_GAME_OPTIONS|LCH_CAP_DIRECT_CHALLENGE;
+	script(NULL,0);assert(begin_seek() && direct_requests==1 && new_game_requests==3);
+	handshake_capabilities=LCH_CAP_GAME_OPTIONS;
+	script(dismiss,2);assert(!begin_seek() && direct_requests==1);
+	handshake_capabilities=LCH_CAP_GAME_OPTIONS|LCH_CAP_DIRECT_CHALLENGE|LCH_CAP_GUEST_AI;
+	script(dismiss,2);assert(!begin_seek() && direct_requests==1);
+	/* Opt-in shared human play stays casual and cannot access direct challenges. */
+	handshake_capabilities=LCH_CAP_GAME_OPTIONS|LCH_CAP_DIRECT_CHALLENGE|LCH_CAP_GUEST_AI|LCH_CAP_GUEST_HUMAN;
+	capabilities_known=1;server_capabilities=handshake_capabilities;opponent=OPPONENT_CHALLENGE;
+	script(dismiss,2);assert(!begin_seek() && direct_requests==1);
+	opponent=OPPONENT_HUMAN;time_control=1;settings=SETTINGS_RATED;
+	expected_minutes=10;expected_increment=5;
+	script(NULL,0);assert(begin_seek() && last_request_flags==LCH_FLAG_HUMAN && new_game_requests==4);
+	/* Cycling a connected guest's menu never reaches Challenge. */
+	opponent=OPPONENT_HUMAN;
+	const uint16_t shared_menu[]={BTN_RIGHT,0,BTN_RIGHT,0,BTN_START,0};
+	script(shared_menu,sizeof(shared_menu)/sizeof(shared_menu[0]));show_menu();
+	assert(opponent==OPPONENT_HUMAN && guest_account() && !guest_only());
 
 
 

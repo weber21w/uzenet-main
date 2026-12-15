@@ -116,7 +116,7 @@ typedef struct{
 	atomic_int		event_found;
 	char			event_game_id[16];
 	int				event_side;
-	int				event_error;
+	atomic_int		event_error;
 } client_t;
 
 static client_t g_clients[LCH_MAX_CLIENTS];
@@ -1121,6 +1121,7 @@ typedef struct{
 	u8 minutes;
 	u8 increment;
 	u8 ai, level;
+	char username[LCH_USERNAME_MAX + 1];
 } SeekWorkerArgs;
 
 static int curl_cancel_seek(void *userdata,
@@ -1134,7 +1135,12 @@ static int curl_cancel_seek(void *userdata,
 static void account_event_cb(const char *line, void *userdata){
 	client_t *c = (client_t*)userdata;
 	char game_id[16], color[16];
-	if(!line || !strstr(line, "\"type\":\"gameStart\"")) return;
+	char json[4096];
+	if(!line) return;
+	snprintf(json,sizeof(json),"%s",line);
+	if(compact_json(json)) return;
+	line=json;
+	if(!strstr(line, "\"type\":\"gameStart\"")) return;
 	if(strstr(line, "\"hasMoved\":true")){
 		c->event_error = LCH_ERR_ALREADY_GAME;
 		c->seek_quit = 1;
@@ -1213,6 +1219,7 @@ static void *account_event_thread(void *userdata){
 	curl_easy_setopt(curl, CURLOPT_HEADERDATA, c);
 	curl_easy_setopt(curl, CURLOPT_USERAGENT, "uzenet-lichess/1.0");
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, 0L);
+	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
 	curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
 	curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, curl_cancel_seek);
 	curl_easy_setopt(curl, CURLOPT_XFERINFODATA, c);
@@ -1223,6 +1230,9 @@ static void *account_event_thread(void *userdata){
 	}
 	curl_slist_free_all(headers);
 	curl_easy_cleanup(curl);
+	if(!c->event_found && !c->seek_quit){
+		c->event_error=LCH_ERR_REMOTE_CLOSED;c->seek_quit=1;
+	}
 	return NULL;
 }
 
@@ -1324,6 +1334,119 @@ static int lichess_create_ai(client_t *c, const char *token,
 	return 0;
 }
 
+typedef struct{
+	client_t *client;
+	char id[16];
+	int accepted, invalid;
+} ChallengeResponse;
+
+static int valid_challenge_id(const char *id){
+	if(strlen(id) != 8) return 0;
+	for(unsigned i=0;i<8;++i)
+		if(!((id[i]>='a' && id[i]<='z') || (id[i]>='A' && id[i]<='Z') ||
+		     (id[i]>='0' && id[i]<='9'))) return 0;
+	return 1;
+}
+
+/* Find this object's ID, never the ID inside a nested user/variant object. */
+static int challenge_object_id(const char *object,char id[16]){
+	if(!object || object[0]!='{') return -1;
+	unsigned depth=0;
+	for(const char *p=object;*p;++p){
+		if(*p=='{') ++depth;
+		else if(*p=='}'){if(!--depth) break;}
+		else if(*p=='"'){
+			if(depth==1 && !strncmp(p,"\"id\":\"",6))
+				return parse_string_after(p,"\"id\":\"",id,16);
+			for(++p;*p && *p!='"';++p) if(*p=='\\' && p[1]) ++p;
+			if(!*p) break;
+		}
+	}
+	return -1;
+}
+
+static void challenge_response_cb(const char *line, void *userdata){
+	ChallengeResponse *response = userdata;
+	char json[4096], done[32];
+	snprintf(json,sizeof(json),"%s",line);
+	if(compact_json(json)){ response->invalid=1; return; }
+	if(parse_string_after(json,"\"done\":\"",done,sizeof(done)) == 0){
+		if(!strcmp(done,"accepted")) response->accepted=1;
+		else {
+			response->client->event_error = !strcmp(done,"declined") ?
+				LCH_ERR_CHALLENGE_DECLINED : LCH_ERR_CHALLENGE_ENDED;
+			response->client->seek_quit=1;
+		}
+	}else if(!response->id[0]){
+		const char *challenge = strstr(json,"\"challenge\":{");
+		challenge = challenge ? strchr(challenge,'{') : json;
+		if(challenge_object_id(challenge,response->id) ||
+		   !valid_challenge_id(response->id)) response->invalid=1;
+	}
+}
+
+static int curl_cancel_challenge(void *userdata,
+	curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow)
+{
+	ChallengeResponse *response=userdata;
+	(void)dltotal; (void)dlnow; (void)ultotal; (void)ulnow;
+	/* Read the ID before acting on an acceptance that raced the first line. */
+	return !g_running || response->client->seek_quit || response->invalid ||
+		(response->id[0] && (response->client->event_found || response->accepted));
+}
+
+static int lichess_open_challenge(client_t *c, const char *token,
+	const SeekWorkerArgs *args, char id[16])
+{
+	if(lichess_api_paused()) return -2;
+	CURL *curl=curl_easy_init();
+	if(!curl) return -1;
+	struct curl_slist *headers=NULL;
+	char url[512], auth[1200], form[200];
+	const char *color=(args->flags & LCH_COLOR_MASK)==LCH_COLOR_WHITE ? "white" :
+		(args->flags & LCH_COLOR_MASK)==LCH_COLOR_BLACK ? "black" : "random";
+	ChallengeResponse response={.client=c};
+	StreamCtx stream={.cb=challenge_response_cb,.userdata=&response};
+	snprintf(url,sizeof(url),"%s/api/challenge/%s",lichess_base_url(),args->username);
+	snprintf(auth,sizeof(auth),"Authorization: Bearer %s",token);
+	snprintf(form,sizeof(form),"rated=%s&clock.limit=%u&clock.increment=%u&variant=standard&color=%s&keepAliveStream=true",
+		(args->flags & LCH_FLAG_RATED) ? "true" : "false",(unsigned)args->minutes*60U,
+		(unsigned)args->increment,color);
+	headers=curl_slist_append(headers,auth);
+	headers=curl_slist_append(headers,"Content-Type: application/x-www-form-urlencoded");
+	headers=curl_slist_append(headers,"Accept: application/x-ndjson");
+	curl_easy_setopt(curl,CURLOPT_URL,url);
+	curl_easy_setopt(curl,CURLOPT_HTTPHEADER,headers);
+	curl_easy_setopt(curl,CURLOPT_POST,1L);
+	curl_easy_setopt(curl,CURLOPT_POSTFIELDS,form);
+	curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,stream_write_cb);
+	curl_easy_setopt(curl,CURLOPT_WRITEDATA,&stream);
+	curl_easy_setopt(curl,CURLOPT_USERAGENT,"uzenet-lichess/1.0");
+	curl_easy_setopt(curl,CURLOPT_CONNECTTIMEOUT,5L);
+	curl_easy_setopt(curl,CURLOPT_TIMEOUT,600L);
+	curl_easy_setopt(curl,CURLOPT_NOPROGRESS,0L);
+	curl_easy_setopt(curl,CURLOPT_XFERINFOFUNCTION,curl_cancel_challenge);
+	curl_easy_setopt(curl,CURLOPT_XFERINFODATA,&response);
+	CURLcode result=curl_easy_perform(curl);
+	long status=0; curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&status);
+	lichess_http_status(status);
+	if(stream.len){stream.buf[stream.len]=0;challenge_response_cb(stream.buf,&response);}
+	snprintf(id,16,"%s",response.id);
+	curl_slist_free_all(headers);curl_easy_cleanup(curl);
+	if(status==429) return -2;
+	if(c->seek_quit || !g_running) return -3;
+	if(status<200 || status>=300 || response.invalid || !id[0] ||
+	   (result!=CURLE_OK && result!=CURLE_ABORTED_BY_CALLBACK)) return -1;
+	return response.accepted || c->event_found ? 0 : -1;
+}
+
+static int lichess_cancel_challenge(const char *token,const char *id){
+	char url[512];
+	if(!valid_challenge_id(id)) return -1;
+	snprintf(url,sizeof(url),"%s/api/challenge/%s/cancel",lichess_base_url(),id);
+	return lichess_post_no_body(token,url);
+}
+
 static void start_matched_game(client_t *c, const SeekWorkerArgs *args){
 	/* A terminal callback can still be returning when a new seek begins. */
 	if(c->stream_started){
@@ -1362,6 +1485,7 @@ static void *seek_thread_main(void *userdata){
 	const char *token = get_token_for_client(c);
 	pthread_t event_tid;
 	int rc = -1;
+	char challenge_id[16]={0};
 	c->event_ready = 0;
 	c->event_found = 0;
 	c->event_game_id[0] = '\0';
@@ -1369,15 +1493,29 @@ static void *seek_thread_main(void *userdata){
 	c->event_error = 0;
 	if(token && args->ai){
 		rc = lichess_create_ai(c, token, args);
-	}else if(token && pthread_create(&event_tid, NULL, account_event_thread, c) == 0){
+	}else if(token){
+		if(args->username[0] || c->prefs.is_default){
+			char response[8192];
+			rc=lichess_json_request(token,"/api/account/playing?nb=1",NULL,response,sizeof(response));
+			const char *playing=rc ? NULL : strstr(response,"\"nowPlaying\":[");
+			if(!rc) rc=!playing ? -1 : playing[strlen("\"nowPlaying\":[")]!=']' ? -5 : 0;
+			if(rc) goto seek_done;
+		}
+		if(pthread_create(&event_tid,NULL,account_event_thread,c)!=0) goto seek_done;
 		for(int i=0; i<100 && !c->event_ready && !c->seek_quit; ++i) usleep(10000);
 		if(c->event_ready && !c->seek_quit)
-			rc = lichess_open_seek(c, token, args->flags, args->minutes, args->increment);
+			rc = args->username[0] ? lichess_open_challenge(c,token,args,challenge_id) :
+				lichess_open_seek(c, token, args->flags, args->minutes, args->increment);
 		else
 			c->seek_quit = 1;
 		for(int i=0; i<200 && !c->event_found && !c->seek_quit; ++i) usleep(10000);
 		c->seek_quit = c->seek_quit || !c->event_found;
 		pthread_join(event_tid, NULL);
+	}
+	seek_done:;
+	if(args->username[0] && rc) c->seek_quit=1;
+	if(args->username[0] && c->event_found && (!challenge_id[0] || strcmp(challenge_id,c->event_game_id))){
+		c->event_error=LCH_ERR_ALREADY_GAME;c->seek_quit=1;
 	}
 	int started = 0;
 	pthread_mutex_lock(&g_game_start_mutex);
@@ -1388,8 +1526,16 @@ static void *seek_thread_main(void *userdata){
 	pthread_mutex_unlock(&g_game_start_mutex);
 	if(!started && c->event_found && args->ai)
 		rc = lichess_resign_game(token, c->event_game_id) == 0 ? -3 : -1;
+	/* Before GAME_START, cancellation also cleans up an acceptance race.
+	 * Once an active human board is exposed, Disconnect never resigns it. */
+	if(!started && challenge_id[0]){
+		int cleanup=lichess_cancel_challenge(token,challenge_id);
+		if(cleanup && !c->event_error) rc=-1;
+	}
 	if(!started){
-		if(rc == -4)
+		if(rc == -5)
+			send_error(c,LCH_ERR_ALREADY_GAME,0,0);
+		else if(rc == -4)
 			send_error(c, LCH_ERR_SHARED_BUSY, 0, 0);
 		else if(c->event_error)
 			send_error(c, (u8)c->event_error, 0, 0);
@@ -1418,6 +1564,11 @@ static void send_error(client_t *c, u8 code, u8 a0, u8 a1){
 /* LCH handlers                                                          */
 /* --------------------------------------------------------------------- */
 
+static int guest_human_enabled(void){
+	const char *value=getenv("LICHESS_GUEST_HUMAN");
+	return value && !strcmp(value,"1");
+}
+
 static void handle_hello(client_t *c, const LCH_MsgClHello *m){
 	(void)m;
 	if(!c->in_game && !c->seek_running && !c->stream_running)
@@ -1428,13 +1579,14 @@ static void handle_hello(client_t *c, const LCH_MsgClHello *m){
 	h.proto_ver   = 1;
 	/* The shipped ROM rejects SHARED_ACCOUNT but ignores new capability bits.
 	 * GUEST_AI therefore permits its existing NEW_GAME flow without a ROM update. */
-	h.capabilities = LCH_CAP_GAME_OPTIONS |
+	h.capabilities = LCH_CAP_GAME_OPTIONS | LCH_CAP_DIRECT_CHALLENGE |
 		(c->prefs.is_default ? (c->prefs.guest_ai ? LCH_CAP_GUEST_AI : LCH_CAP_SHARED_ACCOUNT) : 0);
+	if(c->prefs.is_default && c->prefs.guest_ai && guest_human_enabled()) h.capabilities |= LCH_CAP_GUEST_HUMAN;
 	h.reserved    = 0;
 	lch_enqueue_to_client(c, &h, sizeof(h));
 }
 
-static void handle_new_game(client_t *c, const LCH_MsgClNewGame *m){
+static void handle_game_request(client_t *c, const LCH_MsgClNewGame *m, const char *username){
 	if(c->in_game || c->seek_running || c->stream_running){
 		send_error(c, LCH_ERR_ALREADY_GAME, 0, 0);
 		return;
@@ -1464,26 +1616,26 @@ static void handle_new_game(client_t *c, const LCH_MsgClNewGame *m){
 		}
 	}
 	u8 mode = m->flags & (LCH_FLAG_AI | LCH_FLAG_HUMAN);
-	if(mode == (LCH_FLAG_AI | LCH_FLAG_HUMAN) ||
+	if((username && mode != LCH_FLAG_HUMAN) || mode == (LCH_FLAG_AI | LCH_FLAG_HUMAN) ||
 	   (!(m->flags & LCH_FLAG_AI) && (m->flags & LCH_AI_LEVEL_MASK))){
 		send_error(c, LCH_ERR_GENERIC, 0, 0);
 		return;
 	}
 	int ai = mode ? mode == LCH_FLAG_AI : c->prefs.guest_ai;
-	/* A shared fallback can never seek a human, even with a forged packet.
-	 * Its authenticated owner may explicitly use their own saved account. */
-	if(!ai && c->prefs.is_default){
+	/* Temporary guests may seek casual humans only when explicitly enabled.
+	 * Outgoing direct invitations always require a personal connection. */
+	if(!ai && c->prefs.is_default && (!guest_human_enabled() || username)){
 		send_error(c, LCH_ERR_NO_TOKEN, 0, 0);
 		return;
 	}
 	unsigned estimate = (unsigned)m->minutes * 60U + (unsigned)m->increment * 40U;
 	int untimed = m->minutes == 0 && m->increment == 0;
 	if(m->minutes > 180 || m->increment > 60 ||
-	   (untimed ? !ai : estimate < (ai ? 180U : 480U))){
+	   (untimed ? !ai : estimate < (ai || username ? 180U : 480U))){
 		send_error(c, LCH_ERR_TIME_CONTROL, m->minutes, m->increment);
 		return;
 	}
-	u8 effective_flags = ai ? m->flags & (u8)~LCH_FLAG_RATED : m->flags;
+	u8 effective_flags = ai || c->prefs.is_default ? m->flags & (u8)~LCH_FLAG_RATED : m->flags;
 	SeekWorkerArgs *args = calloc(1, sizeof(*args));
 	if(!args){
 		send_error(c, LCH_ERR_GENERIC, 0, 0);
@@ -1494,6 +1646,7 @@ static void handle_new_game(client_t *c, const LCH_MsgClNewGame *m){
 	args->minutes = m->minutes;
 	args->increment = m->increment;
 	args->ai = ai;
+	if(username) snprintf(args->username,sizeof(args->username),"%s",username);
 	args->level = (m->flags & LCH_FLAG_AI) ? 1U + ((m->flags & LCH_AI_LEVEL_MASK) >> LCH_AI_LEVEL_SHIFT) : 1U;
 	c->game_ai = ai;
 	c->seek_quit = 0;
@@ -1509,6 +1662,23 @@ static void handle_new_game(client_t *c, const LCH_MsgClNewGame *m){
 		LCH_SV_SEEKING, effective_flags, m->minutes, m->increment
 	};
 	lch_enqueue_to_client(c, &seeking, sizeof(seeking));
+}
+
+static void handle_new_game(client_t *c,const LCH_MsgClNewGame *m){
+	handle_game_request(c,m,NULL);
+}
+
+static void handle_challenge(client_t *c,const LCH_MsgClChallenge *m){
+	char username[LCH_USERNAME_MAX+1];
+	if(m->name_len<2 || m->name_len>LCH_USERNAME_MAX){send_error(c,LCH_ERR_USERNAME,0,0);return;}
+	for(unsigned i=0;i<m->name_len;++i){
+		char ch=m->username[i];
+		if(!((ch>='a' && ch<='z') || (ch>='A' && ch<='Z') ||
+		     (ch>='0' && ch<='9') || ch=='_' || ch=='-')){send_error(c,LCH_ERR_USERNAME,0,0);return;}
+	}
+	memcpy(username,m->username,m->name_len);username[m->name_len]=0;
+	LCH_MsgClNewGame request={LCH_CL_NEW_GAME,m->flags,m->minutes,m->increment};
+	handle_game_request(c,&request,username);
 }
 
 static void handle_move(client_t *c, const LCH_MsgClMove *m){
@@ -1742,6 +1912,10 @@ static void handle_client_frame(client_t *c, const u8 *buf, u8 len){
 		if(len >= sizeof(LCH_MsgClNewGame)){
 			handle_new_game(c, (const LCH_MsgClNewGame*)buf);
 		}
+		break;
+	case LCH_CL_CHALLENGE:
+		if(len==sizeof(LCH_MsgClChallenge)) handle_challenge(c,(const LCH_MsgClChallenge*)buf);
+		else send_error(c,LCH_ERR_USERNAME,0,0);
 		break;
 	case LCH_CL_MOVE:
 		if(len >= sizeof(LCH_MsgClMove)){

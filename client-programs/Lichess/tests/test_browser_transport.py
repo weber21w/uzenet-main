@@ -59,17 +59,20 @@ async def main():
     ap.add_argument('--gateway-dir', type=Path, default=REPO / 'uzenet-browser')
     ap.add_argument('--promotion-test', action='store_true')
     ap.add_argument('--human', action='store_true')
+    ap.add_argument('--direct-challenge', action='store_true')
+    ap.add_argument('--guest-human', action='store_true')
     ap.add_argument('--ai-level', type=int, default=1, choices=range(1,9))
     ap.add_argument('--unlimited', action='store_true')
     ap.add_argument('--disconnect-test', action='store_true')
     ap.add_argument('--output', type=Path, default=PROJECT / 'default/browser-verification')
     args = ap.parse_args()
+    args.human = args.human or args.direct_challenge or args.guest_human
     sys.path.insert(0, str(REPO / 'uzenet-browser'))
     sys.path.insert(0, str(args.gateway_dir.resolve()))
     from bridge import Bridge, UzeNetApplication
     args.output.mkdir(parents=True, exist_ok=True)
-    fixture = Fixture(guest_ai=not args.human, minutes=0 if args.unlimited else 10,
-                      increment=0 if args.unlimited else 5, level=args.ai_level)
+    fixture = Fixture(guest_ai=not args.human, minutes=3 if args.direct_challenge else 0 if args.unlimited else 10,
+                      increment=3 if args.direct_challenge else 0 if args.unlimited else 5, level=args.ai_level,direct=args.direct_challenge,guest_human=args.guest_human)
     processes = []
     servers = []
     with tempfile.TemporaryDirectory(prefix='lichess-browser-') as directory, (args.output / 'verification.log').open('w') as log:
@@ -131,14 +134,14 @@ async def main():
                 if path == '/test/info':
                     data = json.dumps({'symbols': symbols, 'requests': fixture.requests, 'errors': fixture.errors,
                         'promotion_rounds': PROMOTION_ROUNDS if args.promotion_test else [],
-                        'human': args.human, 'ai_level': args.ai_level, 'unlimited': args.unlimited,
+                        'human': args.human, 'direct_challenge':args.direct_challenge,'guest_human':args.guest_human,'ai_level': args.ai_level, 'unlimited': args.unlimited,
                         'disconnect_test': args.disconnect_test}).encode(); mime = 'application/json'
                 elif path == '/api/me':
                     data = json.dumps({'csrf_token': csrf}).encode(); mime = 'application/json'
                 elif path == '/api/config': data = b'{"browser_guests":true}'; mime = 'application/json'
                 elif path == '/api/roms':
                     data = json.dumps({'roms': [dict(id=41, title='Lichess', room_rom_id='UZCHESS1',
-                        build=5, file_name='LICHESS.UZE', file_size=len(rom), sha256=hashlib.sha256(rom).hexdigest())]}).encode(); mime = 'application/json'
+                        build=6, file_name='LICHESS.UZE', file_size=len(rom), sha256=hashlib.sha256(rom).hexdigest())]}).encode(); mime = 'application/json'
                 elif path == '/api/roms/41/download': data = rom; mime = 'application/octet-stream'
                 elif path.endswith('/') or path.endswith('index.html'): data = index; mime = 'text/html'
                 else:
@@ -160,7 +163,7 @@ async def main():
             provider = ThreadingHTTPServer(('127.0.0.1', 0), PromotionLichess if args.promotion_test else Lichess)
             provider.daemon_threads = True; provider.fixture = fixture
             servers.append(provider); threading.Thread(target=provider.serve_forever, daemon=True).start()
-            start(binaries[2], dict(env, LICHESS_API_BASE=f'http://127.0.0.1:{provider.server_port}', LICHESS_GUEST_AI_USER_ID=str(owner)))
+            start(binaries[2], dict(env, LICHESS_API_BASE=f'http://127.0.0.1:{provider.server_port}', LICHESS_GUEST_AI_USER_ID=str(owner),LICHESS_GUEST_HUMAN='1' if args.guest_human else '0'))
             await asyncio.sleep(.2)
             http = ThreadingHTTPServer(('127.0.0.1', http_port), Handler)
             http.daemon_threads = True; servers.append(http)
@@ -172,13 +175,14 @@ async def main():
                 assert await node.wait() == 0, 'Browser integration failed; see screenshots/log'
             assert not fixture.errors, fixture.errors
             assert ('/api/challenge/ai' in fixture.requests) == (not args.human)
-            assert ('/api/board/seek' in fixture.requests) == args.human
+            assert ('/api/board/seek' in fixture.requests) == (args.human and not args.direct_challenge)
+            assert ('/api/challenge/AB' in fixture.requests) == args.direct_challenge
             assert ('/api/board/game/game1234/resign' in fixture.requests) == (not args.disconnect_test or not args.human)
             assert fixture.moves == ([m for pair in PROMOTION_ROUNDS for m in pair]
                                      if args.promotion_test else ['e2e4', 'e7e5'])
             (args.output / 'result.json').write_text(json.dumps(dict(ok=True, actual_browser_wasm=True,
                 fixture_only=True, late_connection_retry=True, guest_ai_only=not args.human,
-                human_opponent=args.human, ai_level=args.ai_level, unlimited=args.unlimited,
+                human_opponent=args.human, direct_challenge=args.direct_challenge,guest_human=args.guest_human,ai_level=args.ai_level, unlimited=args.unlimited,
                 certificate_authentication=True, moves=fixture.moves, resignation_verified=not args.disconnect_test or not args.human,
                 disconnect_cleanup_verified=args.disconnect_test,
                 scrolling_promotions_verified=args.promotion_test,

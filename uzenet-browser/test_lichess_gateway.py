@@ -36,6 +36,18 @@ class LichessGatewayTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 gateway.feed(data)
 
+    def test_direct_challenge(self):
+        def packet(name, length=None):
+            return bytes((0xf6,25,11,0x11,3,3,len(name) if length is None else length))+name.ljust(20,b'\0')
+        request=packet(b'Player_123-AB')
+        gateway=LichessCommands();gateway.feed(gateway.IDENTITY)
+        self.assertEqual(b''.join(gateway.feed(bytes((byte,))) for byte in request),request)
+        for name,length in ((b'A',None),(b'Player',0),(b'Player',21),
+                            (b'a/b',None),(b'a\0b',None),(b'a%b',None),(b'a\xffb',None)):
+            gateway=LichessCommands();gateway.feed(gateway.IDENTITY)
+            with self.subTest(name=name),self.assertRaises(ValueError):
+                gateway.feed(packet(name,length))
+
 
 if __name__ == '__main__':
     unittest.main()

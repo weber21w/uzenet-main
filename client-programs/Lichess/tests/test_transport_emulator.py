@@ -54,9 +54,11 @@ def wait_for(predicate, timeout=8):
 
 
 class Fixture:
-    def __init__(self, guest_ai=False, minutes=10, increment=5, level=1):
+    def __init__(self, guest_ai=False, minutes=10, increment=5, level=1, direct=False,guest_human=False):
         # Guest mode uses a different UzeNet user's encrypted account row.
         self.guest_ai = guest_ai
+        self.direct = direct
+        self.guest_human = guest_human
         self.minutes, self.increment, self.level = minutes, increment, level
         self.event_open = threading.Event()
         self.seek = threading.Event()
@@ -107,7 +109,7 @@ class Lichess(BaseHTTPRequestHandler):
         try:
             self.check()
             if self.path == '/api/account/playing?nb=1':
-                assert fixture.guest_ai
+                assert fixture.guest_ai or fixture.direct or fixture.guest_human
                 self.answer(200, {'nowPlaying': []})
             elif self.path == '/api/stream/event':
                 self.headers_stream()
@@ -152,6 +154,13 @@ class Lichess(BaseHTTPRequestHandler):
                 self.answer(201, {'id': 'game1234', 'player': 'white', 'turns': 0,
                                   'rated': False, 'source': 'ai', 'variant': {'key': 'standard'}})
                 fixture.paired.set()
+            elif self.path == '/api/challenge/AB':
+                assert fixture.direct and fixture.event_open.is_set()
+                assert parse_qs(body.decode()) == {'rated':['false'],'clock.limit':['180'],
+                    'clock.increment':['3'],'variant':['standard'],'color':['random'],'keepAliveStream':['true']}
+                self.headers_stream();self.line({'id':'game1234','status':'created'})
+                fixture.seek.set();assert fixture.paired.wait(30)
+                self.line({'done':'accepted'})
             elif self.path == '/api/board/seek':
                 assert not fixture.guest_ai
                 assert fixture.event_open.is_set()

@@ -14,6 +14,7 @@ int main(void) {
 	assert(sizeof(move) == 4);
 	assert(sizeof(LchGameStart) == 14);
 	assert(sizeof(LchClock) == 6);
+	assert(sizeof(LchChallenge) == 25);
 	assert(move.from_sq == 12 && move.to_sq == 28);
 	assert(accepted.type == 0x8B);
 	assert(LCH_TUNNEL == 6);

@@ -202,9 +202,9 @@ def main():
             def error(uid, code):
                 assert until(uid, 0x85)[1] == code
 
-            assert hello(GUEST) == bytes((0x81, 1, 6, 0))
-            assert hello(OWNER) == bytes((0x81, 1, 4, 0))
-            assert hello(PERSONAL) == bytes((0x81, 1, 4, 0))
+            assert hello(GUEST) == bytes((0x81, 1, 14, 0))
+            assert hello(OWNER) == bytes((0x81, 1, 12, 0))
+            assert hello(PERSONAL) == bytes((0x81, 1, 12, 0))
             new(PERSONAL)
             error(PERSONAL, 3)  # Its own credential goes to the public event stream.
             assert fixture.requests == ["/api/stream/event"]
@@ -220,7 +220,7 @@ def main():
             new(OWNER)
             error(OWNER, 8)
             assert fixture.creates == 1
-            assert hello(GUEST)[2] == 6  # A HELLO during creation preserves its token.
+            assert hello(GUEST)[2] == 14  # A HELLO during creation preserves its token.
             fixture.release_create.set()
             start = until(GUEST, 0x82)
             assert start[1:6] == bytes((2, 10, 5, 0, 8)), start
@@ -234,7 +234,7 @@ def main():
 
             # Deleting the selected row disables access: no copied fallback key.
             store.delete_lichess_account(OWNER)
-            assert hello(GUEST)[2] == 4
+            assert hello(GUEST)[2] == 12
             new(GUEST)
             error(GUEST, 2)
             restore_owner()

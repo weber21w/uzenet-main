@@ -30,6 +30,7 @@ typedef struct {
 #define TIME_CUSTOM 10
 #define OPPONENT_AI 0
 #define OPPONENT_HUMAN 1
+#define OPPONENT_CHALLENGE 2
 static const TimeControl time_controls[TIME_COUNT] PROGMEM = {
  {10,0}, {10,5}, {15,10}, {30,0}, {30,20},
  {3,0}, {3,2}, {5,0}, {5,3}, {0,0}, {0,0}
@@ -40,6 +41,7 @@ static const char time_names[TIME_COUNT][10] PROGMEM = {
 };
 static uint8_t opponent, ai_level = 1, custom_minutes = 10, custom_increment = 5;
 static uint8_t capabilities_known, game_untimed, clock_frames;
+static char challenge_name[LCH_USERNAME_MAX + 1];
 
 static ChessBoard board;
 static uint8_t cursor_position;
@@ -189,39 +191,47 @@ static uint8_t time_allowed(uint8_t which) {
 	memcpy_P(&value, &time_controls[which], sizeof(value));
 	if (!value.minutes && !value.increment) return opponent == OPPONENT_AI;
 	return (uint16_t)value.minutes * 60U + (uint16_t)value.increment * 40U >=
-		(opponent == OPPONENT_AI ? 180U : 480U);
+		(opponent == OPPONENT_HUMAN ? 480U : 180U);
 }
 
 static uint8_t clock_valid(void) {
 	TimeControl value = selected_time();
 	if (!value.minutes && !value.increment) return opponent == OPPONENT_AI;
 	return (uint16_t)value.minutes * 60U + (uint16_t)value.increment * 40U >=
-		(opponent == OPPONENT_AI ? 180U : 480U);
+		(opponent == OPPONENT_HUMAN ? 480U : 180U);
+}
+
+static uint8_t guest_account(void) {
+	return capabilities_known && (server_capabilities & LCH_CAP_GUEST_AI);
 }
 
 static uint8_t guest_only(void) {
-	return capabilities_known && (server_capabilities & LCH_CAP_GUEST_AI);
+	return guest_account() && !(server_capabilities & LCH_CAP_GUEST_HUMAN);
 }
 
 static void draw_menu_values(void) {
 	for (uint8_t y = MENU_FIRST_Y; y < MENU_FIRST_Y + MENU_ROWS; ++y)
 		Print(MENU_VALUE_X, y, PSTR("           "));
-	Print(MENU_VALUE_X, 14, guest_only() ? PSTR("AI only") : opponent == OPPONENT_AI ? PSTR("AI") : PSTR("Human"));
+	Print(MENU_VALUE_X, 14, guest_only() ? PSTR("AI only") : opponent == OPPONENT_AI ? PSTR("AI") : opponent == OPPONENT_HUMAN ? PSTR("Human") : PSTR("Challenge"));
+	Print(MENU_X, 15, opponent == OPPONENT_CHALLENGE ? PSTR("Player:  ") : PSTR("Strength:"));
 	if (opponent == OPPONENT_AI) menu_number(15, ai_level);
-	else Print(MENU_VALUE_X, 15, PSTR("--"));
+	else if (opponent == OPPONENT_CHALLENGE) {
+		if (!challenge_name[0]) Print(MENU_VALUE_X, 15, PSTR("A to enter"));
+		else for (uint8_t i=0; i<10 && challenge_name[i]; ++i)
+			SetTile(MENU_VALUE_X+i, 15, MENU_FONT_START + challenge_name[i] - ' ');
+	} else Print(MENU_VALUE_X, 15, PSTR("--"));
 	Print(MENU_VALUE_X, 16, time_names[time_control]);
 	if (time_control == TIME_CUSTOM) { menu_number(17, custom_minutes); menu_number(18, custom_increment); }
 	else { Print(MENU_VALUE_X, 17, PSTR("--")); Print(MENU_VALUE_X, 18, PSTR("--")); }
 	Print(MENU_VALUE_X, 19, color_names[color_preference]);
-	Print(MENU_VALUE_X, 20, yesno[opponent == OPPONENT_HUMAN && (settings & SETTINGS_RATED)]);
+	Print(MENU_VALUE_X, 20, yesno[opponent != OPPONENT_AI && !guest_account() && (settings & SETTINGS_RATED)]);
 	Print(MENU_VALUE_X, 21, yesno[(settings & SETTINGS_SOUND) != 0]);
 	Print(MENU_VALUE_X, 22, yesno[(settings & SETTINGS_MUSIC) != 0]);
 	Print(16, 23, PSTR("                        "));
-	Print(16, 23, opponent == OPPONENT_AI ? (time_control == TIME_UNLIMITED ? PSTR("Disconnect resigns AI") : PSTR("AI: blitz+ or unlimited")) : PSTR("Human: rapid or slower"));
+	Print(16, 23, opponent == OPPONENT_AI ? (time_control == TIME_UNLIMITED ? PSTR("Disconnect resigns AI") : PSTR("AI: blitz+ or unlimited")) : opponent == OPPONENT_HUMAN ? (guest_account() ? PSTR("Guest: casual rapid+") : PSTR("Human: rapid or slower")) : PSTR("A edits player; blitz+"));
 }
 
-static void show_menu(void) {
-	uint8_t cursor = 0, drawn_cursor = 0xff, dirty = 1, hello_sent = 0, shown_caps = 0xff;
+static void draw_setup_screen(void) {
 	hide_pointer(); ui_game_tiles = 0;
 	SetTileTable(menu); SetFontTilesIndex(MENU_FONT_START); ClearVram(); EnableSoundEngine();
 	draw_menu_background();
@@ -232,6 +242,76 @@ static void show_menu(void) {
 	Print(MENU_X, 18, PSTR("Inc secs:")); Print(MENU_X, 19, PSTR("Side:"));
 	Print(MENU_X, 20, PSTR("Rated:")); Print(MENU_X, 21, PSTR("Sound:"));
 	Print(MENU_X, 22, PSTR("Music:")); Print(12, 26, PSTR("press START to play"));
+}
+
+static uint8_t valid_username(const char *name) {
+	uint8_t len = 0;
+	while (name[len]) {
+		char c = name[len];
+		if (++len > LCH_USERNAME_MAX || !((c >= 'A' && c <= 'Z') ||
+			(c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) return 0;
+	}
+	return len >= 2;
+}
+
+/* A controller/mouse keyboard works on physical hardware and in the browser. */
+static uint8_t edit_challenge_name(void) {
+	static const char keys[] PROGMEM = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+	char draft[LCH_USERNAME_MAX+1];
+	uint8_t selected = 0, drawn = 0xff, dirty = 1, length;
+	memcpy(draft, challenge_name, sizeof(draft)); length = strlen(draft);
+	hide_pointer(); memset(vram,MENU_FONT_START,SCREEN_TILES_H*SCREEN_TILES_V);
+	Print(7,4,PSTR("Challenge Lichess player"));
+	Print(5,6,PSTR("Username (2-20 characters):"));
+	for (uint8_t i=0;i<38;++i)
+		SetTile(5+(i%8)*4,11+(i/8)*2,MENU_FONT_START+pgm_read_byte(keys+i)-' ');
+	Print(4,22,PSTR("DELETE")); Print(17,22,PSTR("DONE")); Print(27,22,PSTR("CANCEL"));
+	Print(4,25,PSTR("A add  B delete  START done"));
+	Print(4,26,PSTR("SELECT cancel"));
+	wait_release();
+	for (;;) {
+		uint16_t buttons;
+		Uzenet_WaitVsync(1); process_events();
+		if (guest_account()) { wait_release(); return 0; }
+		if (input.mouse_present && (input.mouse_moved || (input.buttons & INPUT_MOUSE_LEFT)) && input.y/8 >= 11 && input.y/8 <= 19
+			&& input.x/6 >= 4 && input.x/6 < 36) {
+			uint8_t cell = ((input.y/8-11)/2)*8+(input.x/6-4)/4;
+			if (cell < 38) selected = cell;
+		}
+		if (selected != drawn) {
+			if (drawn != 0xff) Print(4+(drawn%8)*4,11+(drawn/8)*2,PSTR(" "));
+			Print(4+(selected%8)*4,11+(selected/8)*2,PSTR(">")); drawn=selected;
+		}
+		if (dirty) {
+			for (uint8_t i=0;i<LCH_USERNAME_MAX;++i)
+				SetTile(7+i,8,MENU_FONT_START+(i<length ? draft[i] : '_')-' ');
+			dirty=0;
+		}
+		show_pointer(); buttons=input.buttons;
+		if (buttons & INPUT_MOUSE_LEFT) {
+			uint8_t row=input.y/8, col=input.x/6;
+			buttons = row>=11 && row<=19 && col>=4 && col<36 && ((row-11)/2)*8+(col-4)/4<38 ? BTN_A :
+				row==22 && col>=4 && col<10 ? BTN_B : row==22 && col>=17 && col<21 ? BTN_START : row==22 && col>=27 && col<33 ? BTN_SELECT : 0;
+		}
+		if (buttons & (BTN_SELECT | INPUT_MOUSE_RIGHT)) { wait_release(); return 0; }
+		if (buttons & BTN_START) {
+			wait_release();
+			if (valid_username(draft)) { memcpy(challenge_name,draft,sizeof(draft)); return 1; }
+			Print(4,24,PSTR("Enter 2-20 letters/numbers")); continue;
+		}
+		if ((buttons & BTN_A) && length < LCH_USERNAME_MAX) { draft[length++]=pgm_read_byte(keys+selected); draft[length]=0; dirty=1; }
+		else if ((buttons & BTN_B) && length) { draft[--length]=0; dirty=1; }
+		else if (buttons & BTN_LEFT) selected=selected ? selected-1 : 37;
+		else if (buttons & BTN_RIGHT) selected=(selected+1)%38;
+		else if (buttons & BTN_UP) selected=selected>=8 ? selected-8 : selected;
+		else if (buttons & BTN_DOWN) selected=selected+8<38 ? selected+8 : selected;
+		wait_release();
+	}
+}
+
+static void show_menu(void) {
+	uint8_t cursor = 0, drawn_cursor = 0xff, dirty = 1, hello_sent = 0, shown_caps = 0xff;
+	draw_setup_screen();
 	capabilities_known = 0;
 	for (;;) {
 		uint16_t buttons;
@@ -241,10 +321,10 @@ static void show_menu(void) {
 			LchHello hello = {LCH_CL_HELLO, LCH_PROTO_VERSION, {0, 0}};
 			hello_sent = Uzenet_TrySendTunnel(LCH_TUNNEL, &hello, sizeof(hello));
 		}
-		uint8_t caps = guest_only();
+		uint8_t caps = capabilities_known ? server_capabilities & (LCH_CAP_GUEST_AI|LCH_CAP_GUEST_HUMAN) : 0;
 		if (caps != shown_caps) {
 			shown_caps = caps; dirty = 1;
-			if (caps) opponent = OPPONENT_AI;
+			if (guest_only() || (guest_account() && opponent==OPPONENT_CHALLENGE)) opponent = OPPONENT_AI;
 		}
 		if (input.mouse_present && input.mouse_moved && input.x / TILE_WIDTH >= MENU_CURSOR_X
 			&& input.y / TILE_HEIGHT >= MENU_FIRST_Y && input.y / TILE_HEIGHT < MENU_FIRST_Y + MENU_ROWS)
@@ -263,6 +343,10 @@ static void show_menu(void) {
 			else buttons = 0;
 		}
 		if (!buttons) continue;
+		if (opponent == OPPONENT_CHALLENGE && ((cursor==1 && (buttons & (BTN_A|BTN_LEFT|BTN_RIGHT))) ||
+			((buttons & BTN_START) && !valid_username(challenge_name)))) {
+			(void)edit_challenge_name(); draw_setup_screen(); drawn_cursor=0xff; dirty=1; continue;
+		}
 		if (buttons & BTN_START) {
 			wait_release();
 			if (clock_valid()) { play_sound(SOUND_SELECT); return; }
@@ -274,7 +358,8 @@ static void show_menu(void) {
 			int8_t direction = (buttons & BTN_RIGHT) ? 1 : -1;
 			dirty = 1;
 			if (cursor == 0 && !guest_only()) {
-				opponent = opponent == OPPONENT_AI ? OPPONENT_HUMAN : OPPONENT_AI;
+				uint8_t count=guest_account() ? 2 : 3;
+				opponent = (opponent + count + direction) % count;
 				if (!time_allowed(time_control)) time_control = 1;
 			} else if (cursor == 1 && opponent == OPPONENT_AI) {
 				int8_t next = (int8_t)ai_level + direction;
@@ -290,7 +375,7 @@ static void show_menu(void) {
 			} else if (cursor == 5) {
 				int8_t next = (int8_t)color_preference + direction;
 				if (next >= 0 && next < 3) color_preference = next;
-			} else if (cursor >= 6 && (cursor != 6 || opponent == OPPONENT_HUMAN)) {
+			} else if (cursor >= 6 && (cursor != 6 || (opponent != OPPONENT_AI && !guest_account()))) {
 				uint8_t bit = cursor == 6 ? SETTINGS_RATED : cursor == 7 ? SETTINGS_SOUND : SETTINGS_MUSIC;
 				if (direction > 0) settings |= bit; else settings &= (uint8_t)~bit;
 			}
@@ -359,7 +444,13 @@ static void print_seek_error(uint8_t code) {
 		Print(12, 21, PSTR("on UzeNet Account page"));
 	} else if (code == LCH_ERR_TIME_CONTROL) {
 		show_connection_screen(PSTR("Unsupported clock"));
-		Print(12, 21, PSTR("AI blitz+ Human rapid+"));
+		Print(12, 21, PSTR("Seek rapid+ Others blitz+"));
+	} else if (code == LCH_ERR_CHALLENGE_DECLINED) {
+		show_connection_screen(PSTR("Challenge declined"));
+	} else if (code == LCH_ERR_CHALLENGE_ENDED) {
+		show_connection_screen(PSTR("Challenge ended"));
+	} else if (code == LCH_ERR_USERNAME) {
+		show_connection_screen(PSTR("Invalid Lichess username"));
 	} else if (code == LCH_ERR_ALREADY_GAME) {
 		show_connection_screen(PSTR("Finish active game"));
 		Print(12, 21, PSTR("on Lichess first"));
@@ -401,14 +492,15 @@ static uint8_t begin_seek(void) {
 		return 0;
 	}
 
-	if (!(server_capabilities & LCH_CAP_GAME_OPTIONS)) {
+	if (!(server_capabilities & LCH_CAP_GAME_OPTIONS) || (opponent == OPPONENT_CHALLENGE && !(server_capabilities & LCH_CAP_DIRECT_CHALLENGE))) {
 		show_connection_screen(PSTR("Update UzeNet server"));
 		wait_release();
 		while (!input.buttons) Uzenet_WaitVsync(1);
 		wait_release();
 		return 0;
 	}
-	if (opponent == OPPONENT_HUMAN && (server_capabilities & LCH_CAP_GUEST_AI)) {
+	if ((opponent == OPPONENT_HUMAN && (server_capabilities & LCH_CAP_GUEST_AI) && !(server_capabilities & LCH_CAP_GUEST_HUMAN)) ||
+		(opponent == OPPONENT_CHALLENGE && (server_capabilities & LCH_CAP_GUEST_AI))) {
 		print_seek_error(LCH_ERR_NO_TOKEN);
 		return 0;
 	}
@@ -416,7 +508,7 @@ static uint8_t begin_seek(void) {
 	request.type = LCH_CL_NEW_GAME;
 	request.flags = opponent == OPPONENT_AI
 		? LCH_FLAG_AI | ((ai_level - 1) << LCH_AI_LEVEL_SHIFT)
-		: LCH_FLAG_HUMAN | ((settings & SETTINGS_RATED) ? LCH_FLAG_RATED : 0);
+		: LCH_FLAG_HUMAN | (((settings & SETTINGS_RATED) && !(server_capabilities & LCH_CAP_GUEST_AI)) ? LCH_FLAG_RATED : 0);
 	if (color_preference == 1) {
 		request.flags |= LCH_COLOR_WHITE;
 	} else if (color_preference == 2) {
@@ -424,11 +516,21 @@ static uint8_t begin_seek(void) {
 	}
 	request.minutes = selected.minutes;
 	request.increment = selected.increment;
-	if (!send_packet(&request, sizeof(request))) {
+	if (opponent == OPPONENT_CHALLENGE) {
+		LchChallenge challenge = {LCH_CL_CHALLENGE,request.flags,request.minutes,request.increment,0,{0}};
+		if (!valid_username(challenge_name)) { print_seek_error(LCH_ERR_USERNAME); return 0; }
+		challenge.name_len = strlen(challenge_name);
+		memcpy(challenge.username,challenge_name,challenge.name_len);
+		if (!send_packet(&challenge,sizeof(challenge))) return 0;
+	} else if (!send_packet(&request, sizeof(request))) {
 		return 0;
 	}
 
-	show_connection_screen(opponent == OPPONENT_AI ? PSTR("Starting Lichess AI") : PSTR("Seeking human"));
+	show_connection_screen(opponent == OPPONENT_AI ? PSTR("Starting Lichess AI") : opponent == OPPONENT_HUMAN ? PSTR("Seeking human") : PSTR("Waiting for acceptance"));
+	if (opponent == OPPONENT_CHALLENGE) {
+		for (uint8_t i=0;challenge_name[i];++i) SetTile(12+i,21,MENU_FONT_START+challenge_name[i]-' ');
+		Print(12,22,PSTR("SELECT cancels"));
+	}
 	for (;;) {
 		Uzenet_WaitVsync(1);
 		if (event_flags & EVENT_START) {
@@ -1140,7 +1242,7 @@ int main(void) {
 	color_preference = 0;
 	time_control = 1;
 	if (EepromReadBlock(EEPR_BLOCK_ID, &eeprom_data) == 0
-		&& (eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_SIGNATURE || eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_LEGACY_SIGNATURE)) {
+		&& (eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_SIGNATURE || eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_OPTIONS_SIGNATURE || eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_LEGACY_SIGNATURE)) {
 		if (eeprom_data.data[EEPR_COLOR_POS] < 3) {
 			color_preference = eeprom_data.data[EEPR_COLOR_POS];
 		}
@@ -1151,11 +1253,16 @@ int main(void) {
 			& (SETTINGS_SOUND | SETTINGS_MUSIC | SETTINGS_RATED);
 	}
 
-	if (eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_SIGNATURE) {
-		if (eeprom_data.data[EEPR_OPPONENT_POS] <= OPPONENT_HUMAN) opponent = eeprom_data.data[EEPR_OPPONENT_POS];
+	if (eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_SIGNATURE || eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_OPTIONS_SIGNATURE) {
+		if (eeprom_data.data[EEPR_OPPONENT_POS] <= (eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_SIGNATURE ? OPPONENT_CHALLENGE : OPPONENT_HUMAN)) opponent = eeprom_data.data[EEPR_OPPONENT_POS];
 		if (eeprom_data.data[EEPR_LEVEL_POS] >= 1 && eeprom_data.data[EEPR_LEVEL_POS] <= 8) ai_level = eeprom_data.data[EEPR_LEVEL_POS];
 		if (eeprom_data.data[EEPR_MINUTES_POS] >= 1 && eeprom_data.data[EEPR_MINUTES_POS] <= 180) custom_minutes = eeprom_data.data[EEPR_MINUTES_POS];
 		if (eeprom_data.data[EEPR_INCREMENT_POS] <= 60) custom_increment = eeprom_data.data[EEPR_INCREMENT_POS];
+	}
+	if (eeprom_data.data[EEPR_SIGNATURE_POS] == EEPR_SIGNATURE && eeprom_data.data[EEPR_NAME_LEN_POS] <= LCH_USERNAME_MAX) {
+		uint8_t length = eeprom_data.data[EEPR_NAME_LEN_POS];
+		memcpy(challenge_name,eeprom_data.data+EEPR_NAME_POS,length); challenge_name[length]=0;
+		if (!valid_username(challenge_name)) challenge_name[0]=0;
 	}
 	if (!time_allowed(time_control)) time_control = 1;
 	Input_Init();
@@ -1171,6 +1278,8 @@ int main(void) {
 		eeprom_data.data[EEPR_LEVEL_POS] = ai_level;
 		eeprom_data.data[EEPR_MINUTES_POS] = custom_minutes;
 		eeprom_data.data[EEPR_INCREMENT_POS] = custom_increment;
+		eeprom_data.data[EEPR_NAME_LEN_POS] = strlen(challenge_name);
+		memcpy(eeprom_data.data+EEPR_NAME_POS,challenge_name,LCH_USERNAME_MAX);
 		EepromWriteBlock(&eeprom_data);
 
 		if (!wait_for_network()) {

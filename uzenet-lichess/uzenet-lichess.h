@@ -29,6 +29,7 @@ enum{
 	LCH_CL_REQ_MOVES    = 0x08,
 	LCH_CL_REQ_CHAT     = 0x09,
 	LCH_CL_CANCEL_SEEK  = 0x0A,
+	LCH_CL_CHALLENGE    = 0x0B,
 
 	/* Server -> Client */
 	LCH_SV_HELLO        = 0x81,
@@ -106,7 +107,10 @@ enum{
 	LCH_ERR_BAD_MOVE      = 6,
 	LCH_ERR_REMOTE_CLOSED = 7,
 	LCH_ERR_SHARED_BUSY   = 8,
-	LCH_ERR_TIME_CONTROL  = 9
+	LCH_ERR_TIME_CONTROL  = 9,
+	LCH_ERR_CHALLENGE_DECLINED = 10,
+	LCH_ERR_CHALLENGE_ENDED = 11,
+	LCH_ERR_USERNAME = 12
 };
 
 /* LCH_SV_HELLO capability bits */
@@ -114,6 +118,9 @@ enum{
 /* NEW_GAME starts unrated AI play. Omit SHARED_ACCOUNT for older ROMs. */
 #define LCH_CAP_GUEST_AI		0x02
 #define LCH_CAP_GAME_OPTIONS 0x04
+#define LCH_CAP_DIRECT_CHALLENGE 0x08
+#define LCH_CAP_GUEST_HUMAN 0x10
+#define LCH_USERNAME_MAX 20
 
 /* Optional INFO codes (SV_INFO.info_code) – not heavily used yet */
 enum{
@@ -142,6 +149,11 @@ typedef struct{
 	u8	minutes;	/* 0..180; 0/0 is untimed AI */
 	u8	increment;	/* 0..60 seconds */
 } LCH_MsgClNewGame;
+
+typedef struct{
+	u8 type, flags, minutes, increment, name_len;
+	char username[LCH_USERNAME_MAX];
+} LCH_MsgClChallenge;
 
 typedef struct{
 	u8	type;		/* LCH_CL_MOVE */

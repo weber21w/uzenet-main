@@ -13,7 +13,7 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
   await page.evaluate(()=>Module._mainui_debug_set_paused?.(0));
   const boot=await page.evaluate(()=>Module._main_web_frame_count());
   await page.waitForFunction(f=>Module._main_web_frame_count()>f+120,boot);
-  const {symbols,promotion_rounds,human,ai_level,unlimited,disconnect_test}=await (await page.request.get(new URL('/test/info',url).href)).json();
+  const {symbols,promotion_rounds,human,direct_challenge,guest_human,ai_level,unlimited,disconnect_test}=await (await page.request.get(new URL('/test/info',url).href)).json();
   await page.evaluate(s=>window.sym=s,symbols);
   const mem=async(name,n=1)=>page.evaluate(({name,n})=>Array.from({length:n},(_,i)=>Module._web_read_sram(sym[name]+i)),{name,n});
   const frames=async n=>{const f=await page.evaluate(()=>Module._main_web_frame_count());await page.waitForFunction(t=>Module._main_web_frame_count()>=t,f+n,{timeout:30000});};
@@ -32,14 +32,22 @@ const fs=require('fs'), path=require('path'), assert=require('assert');
   await frames(120);
   assert.deepEqual(await page.locator('canvas').screenshot(),title,'idle title has no flicker or partial logo');
   fs.writeFileSync(path.join(out,'title.png'),title);
-  if(human)await press('ArrowRight');
+  if(direct_challenge){
+   await press('ArrowRight');await press('ArrowRight');await press('ArrowDown');await press('s');
+   await ready(()=>Module._web_read_sram(sym.vram+5+11*40)===141);
+   await press('s');await press('ArrowRight');await press('s');
+   await page.locator('canvas').screenshot({path:path.join(out,'challenge-keyboard.png')});
+   await press('Enter');await press('ArrowDown');await press('ArrowLeft');await press('ArrowLeft');
+   await press('ArrowDown');for(let i=0;i<7;i++)await press('ArrowLeft');
+   await press('ArrowDown');for(let i=0;i<2;i++)await press('ArrowLeft');
+  }else if(human)await press('ArrowRight');
   else if(ai_level>1||unlimited){
    await press('ArrowDown');
    for(let i=1;i<ai_level;i++)await press('ArrowRight');
    if(unlimited){await press('ArrowDown');for(let i=1;i<9;i++)await press('ArrowRight');}
   }
   await frames(10);await page.locator('canvas').screenshot({path:path.join(out,'selected-options.png')});
-  await page.locator(human?'#online':'#guest').click();
+  await page.locator(human&&!guest_human?'#online':'#guest').click();
   await page.waitForFunction(()=>document.querySelector('#networkStatus').textContent.includes('Lichess is online'));
   await press('Enter');
   await ready(()=>Module._web_read_sram(sym.cursor_position)===0x64&&Module._web_read_sram(sym.uzenet_step)===2);

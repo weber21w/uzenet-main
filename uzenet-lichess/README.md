@@ -14,10 +14,10 @@ stores an authenticated encrypted value in the shared SQLite account database.
 The plaintext token is never returned or displayed later. Removing the
 connection deletes the stored token.
 
-Each player must connect their own Lichess account for public matchmaking.
-The sidecar rejects a shared fallback with `LCH_ERR_NO_TOKEN`, even for casual
-seeks. Legacy fallback storage is still recognized in the hello capability so
-the ROM can explain that a personal connection is required. Lichess generally
+Personal connections support normal public matchmaking and direct invitations.
+Shared fallbacks are rejected with `LCH_ERR_NO_TOKEN` except for the explicit
+temporary guest modes below. Legacy fallback storage is still recognized in the
+hello capability so the ROM can explain that a personal connection is required. Lichess generally
 prohibits account sharing; its exceptions require disclosure and arranged
 activities rather than ordinary lobby seeks. See the
 [Lichess Terms of Service](https://lichess.org/terms-of-service).
@@ -40,15 +40,19 @@ relay reads the existing encrypted row at runtime; removing that Lichess
 connection disables guest access. With the setting absent, guest AI is disabled.
 Remove the override and reload/restart the service to turn temporary access off.
 
-Guest requests always use `/api/challenge/ai` and force casual play. New ROMs
-select strength 1–8, color and clocks. The authenticated owner can explicitly
-choose Human using their own saved account; an account supplied as a guest
-fallback can never seek a human. Personal connections take precedence.
+Guest requests default to `/api/challenge/ai` and force casual play. New ROMs
+select strength 1–8, color and clocks. For temporary guest human testing, set
+`Environment=LICHESS_GUEST_HUMAN=1` alongside the selected account reference and
+restart the sidecar when idle. Guests can then explicitly seek random humans
+at Rapid or slower. The relay always clears the rated flag for fallback accounts
+and rejects guest direct challenges. Personal connections take precedence;
+their owner retains normal Human/Challenge and rated options. Without this
+opt-in, fallback Human requests are rejected.
 Legacy requests without explicit mode flags keep their previous routing,
 including level-1 AI for guests and the selected account owner.
 
 Only one game or pending request can use a Lichess account at once. Before
-creating an AI game the relay checks ongoing games, including games left active
+creating an AI game or a guest human seek the relay checks ongoing games, including games left active
 after a disconnect or restart. Finish those on Lichess before trying again.
 Cancelling an AI request that has already created a game resigns it. The browser
 page sends cancellation on Disconnect, ROM change and pagehide; an active AI
@@ -59,6 +63,10 @@ Hello capabilities are additive: `0x01` denotes an unusable legacy shared
 fallback, `0x02` denotes an AI-only guest fallback, and `0x04` advertises opponent,
 strength and clock options. New ROMs require `0x04` before sending those options,
 so an older relay cannot silently route AI requests into human matchmaking.
+`0x08` advertises outgoing direct challenges. It is a protocol capability;
+an AI-only fallback still cannot send challenges.
+`0x10` permits casual random Human matchmaking for a guest fallback. The older
+`0x02` bit still identifies fallback guests, keeping older ROMs in their AI-only flow.
 
 ## Network path
 
@@ -105,6 +113,21 @@ A request without either mode bit keeps legacy routing. Minutes/increment
 `0/0` means unlimited AI. Other clocks are limited to 180 minutes and 60 seconds
 increment. `LCH_ERR_TIME_CONTROL` (`9`) reports an unsupported clock.
 
+Outgoing direct challenges use `LCH_CL_CHALLENGE` (`0x0B`), a 25-byte payload:
+`[type, flags, minutes, increment, username_length, username[20]]`. Usernames are
+2–20 ASCII letters, digits, underscores or hyphens. The Human flag is required.
+The relay enforces personal-account ownership, shared-account locks and ongoing
+game checks before creating a challenge. Clocks are timed Blitz or slower,
+including 3+3; color and rated/casual settings are forwarded.
+
+The account event stream opens before `POST /api/challenge/{username}` with
+`keepAliveStream=true`, so invitations stay available while waiting. Accepted
+game IDs must match the created challenge ID. A decline or ended stream produces
+errors 10/11; invalid usernames produce error 12. Cancellation calls the challenge
+cancel endpoint and handles acceptance racing with cancellation before exposing
+GAME_START. Once an active human board is exposed, Disconnect never resigns it.
+Existing `board:play` connections support this route; no extra scope is required.
+
 Only fresh standard games are supported. Finish any existing game on Lichess
 before starting another on Uzebox. The relay rejects already-played positions,
 custom initial positions, and other variants instead of rendering an incorrect
@@ -114,7 +137,7 @@ finish an interrupted game on the Lichess website or app.
 ## Game messages
 
 Client messages include hello, new game, move, resign, abort, ping, chat,
-move-history request, chat-history request, and cancel seek. Server messages
+move-history request, chat-history request, direct challenge, and cancel seek. Server messages
 include hello, seeking, game start, opponent move, clock, chat, game end,
 history information, pong, and errors.
 
