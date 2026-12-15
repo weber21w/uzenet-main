@@ -1,0 +1,9 @@
+/build/
+/default/*
+!/default/Makefile
+!/default/FRGFEAST.uze
+/data/graphics/optimized.inc
+/data/sound/midiconv-output/
+/data/sound/music-compressed.inc
+__pycache__/
+*.pyc
