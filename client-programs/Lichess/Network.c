@@ -8,7 +8,7 @@
 #include "../../uzenet-uzebox-client/uzenet_boot_client.h"
 #include "../../uzenet-uzebox-client/uzenet_rom_identity.h"
 
-UZENET_ROM_IDENTITY_DEFINE(lichess_identity, "UZCHESS1", 4);
+UZENET_ROM_IDENTITY_DEFINE(lichess_identity, "UZCHESS1", 5);
 
 #define UN_TUNNEL_BUFFER 64
 #define UN_SEND_BUFFER 32

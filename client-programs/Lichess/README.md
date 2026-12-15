@@ -5,6 +5,13 @@ Martin Sustek's `chess4uzebox` code, with the AVR micro-Max chess engine and
 all local CPU-opponent modes removed. The current board, outlined piece set,
 purple palette and title artwork are original generated graphics. The board
 has no file/rank labels; the move history retains coordinate notation.
+Pieces are drawn directly on their final 18x24 pixel grid, with solid one-pixel
+outlines, distinct crowns, rook battlements, a bishop slit and a knight's face.
+The familiar Staunton silhouettes in Lichess's
+[Cburnett set](https://github.com/lichess-org/lila/tree/master/public/piece/cburnett)
+provided a visual reference; these sprites are independently drawn and retain
+this client's purple palette and outlined style. There is no smoothing or
+downsampling in the piece generator.
 Historical artwork files remain under `resources/` for attribution and are
 not used by the current graphics generator. The generic 6x8 bitmap font is
 retained.

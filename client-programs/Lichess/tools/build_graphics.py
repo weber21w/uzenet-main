@@ -11,7 +11,6 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 TW, TH = 6, 8
-SCALE = 4
 
 
 def color(rgb):
@@ -44,64 +43,69 @@ def glyph(character, foreground=WHITE):
 
 
 def piece(kind, black=False):
-    """Simple outlined silhouettes, authored on an 18x24 logical grid."""
-    image = Image.new('RGBA', (18 * SCALE, 24 * SCALE))
-    d = ImageDraw.Draw(image)
-    fill = rgb(INK if black else WHITE) + (255,)
-    edge = rgb(DETAIL if black else INK) + (255,)
-    def box(coords): return tuple(round(v * SCALE) for v in coords)
-    def poly(points):
-        points = [(round(x * SCALE), round(y * SCALE)) for x, y in points]
-        d.polygon(points, fill=fill)
-        d.line(points + [points[0]], fill=edge, width=SCALE, joint='curve')
-    def ellipse(coords): d.ellipse(box(coords), fill=fill, outline=edge, width=SCALE)
-    def line(points, width=.7):
-        d.line([(round(x * SCALE), round(y * SCALE)) for x, y in points], fill=edge, width=max(1, round(width * SCALE)))
-    # Shared pedestal keeps silhouettes steady and conserves flash tiles.
-    if kind == 1:  # Pawn
-        poly([(7,9),(11,9),(10.5,12),(12.5,18),(5.5,18),(7.5,12)])
-        ellipse((5.8,3.5,12.2,10))
-    elif kind == 2:  # Rook: three crenellations and a straight tower.
-        poly([(3.5,3),(6,3),(6,6),(8,6),(8,3),(10,3),(10,6),(12,6),(12,3),
-              (14.5,3),(14,9),(12,10),(12,17),(14,19),(4,19),(6,17),(6,10),(4,9)])
-        line([(5,10),(13,10)]); line([(6,16.5),(12,16.5)])
-    elif kind == 3:  # Knight: ear, muzzle, eye and mane.
-        poly([(4,19),(5,16),(7,12),(5.5,11),(3,12),(2,9.5),(5.5,6),(7,5),
-              (8,2),(10,5),(12.5,7),(14,12),(13,17),(15,19)])
-        line([(10,7),(11.5,10),(11,15)])
-        d.ellipse(box((6.5,7.5,7.5,8.5)), fill=edge)
-        line([(3,10),(5.5,9.5)], .5)
-    elif kind == 4:  # Bishop: pointed mitre with a diagonal cut.
-        poly([(7,12),(11,12),(10.5,16),(14,19),(4,19),(7.5,16)])
-        ellipse((5,5,13,13))
-        poly([(6,8),(9,3),(12,8)])
-        line([(10,5.5),(7.5,10)], .9)
-        ellipse((8,1.5,10,3.5))
-    elif kind == 5:  # Queen: three crown points and a broad crown band.
-        poly([(3,5),(6,10),(9,3),(12,10),(15,5),(12.5,15),(11,17),(14,19),
-              (4,19),(7,17),(5.5,15)])
-        line([(5.5,13.5),(12.5,13.5)])
-        for x,y in ((3,4),(9,2),(15,4)): ellipse((x-1,y-1,x+1,y+1))
-    elif kind == 6:  # King: cross above a rounded crown.
-        poly([(7,11),(11,11),(10.5,16),(14,19),(4,19),(7.5,16)])
-        ellipse((4,6.5,14,13))
-        poly([(8,2),(10,2),(10,3.5),(12,3.5),(12,5.5),(10,5.5),(10,8),
-              (8,8),(8,5.5),(6,5.5),(6,3.5),(8,3.5)])
-        line([(6.5,12),(11.5,12)])
+    """Original Staunton-style pixel silhouettes, authored at their final size.
+
+    A one-pixel boundary and integer detail strokes survive RGB332 output.
+    No downsampling: the bishop slit, crown gaps and knight's face are actual
+    pixels rather than subpixel marks that disappear when reduced.
+    """
+    mask = Image.new('L', (18, 24))
+    d = ImageDraw.Draw(mask)
+    details = []
+    if kind == 1:  # Pawn: round head, distinct collar and tapered stem.
+        d.polygon([(7,10),(10,10),(10,13),(12,16),(5,16),(7,13)], fill=255)
+        d.ellipse((5,4,12,11), fill=255)
+        details = [[(6,12),(11,12)]]
+    elif kind == 2:  # Rook: deep two-pixel gaps between three square merlons.
+        d.polygon([(3,3),(5,3),(5,6),(7,6),(7,3),(10,3),(10,6),
+                   (12,6),(12,3),(14,3),(14,9),(12,11),(12,16),
+                   (5,16),(5,11),(3,9)], fill=255)
+        details = [[(4,9),(13,9)]]
+    elif kind == 3:  # Knight: long muzzle, upright ear, curved mane and jaw.
+        d.polygon([(5,16),(7,13),(8,11),(6,10),(3,11),(1,10),
+                   (1,8),(5,5),(7,4),(8,1),(10,3),(12,4),
+                   (14,7),(15,11),(14,15),(12,16)], fill=255)
+        details = [[(7,6),(8,6)], [(2,9),(4,9)],
+                   [(11,6),(12,8),(12,12),(11,14)]]
+    elif kind == 4:  # Bishop: tall pointed mitre, with an open diagonal slit.
+        d.polygon([(8,3),(9,3),(12,6),(13,9),(12,11),(10,12),
+                   (10,14),(12,16),(5,16),(7,14),(7,12),(5,11),
+                   (4,9),(5,6)], fill=255)
+        d.rectangle((8,1,9,2), fill=255)
+        # Negative space makes the cut legible on either square color.
+        d.line([(11,5),(8,8)], fill=0, width=1)
+        details = [[(6,12),(11,12)]]
+    elif kind == 5:  # Queen: three separate jewels and a broad flared crown.
+        d.polygon([(2,5),(6,10),(8,4),(9,4),(11,10),(15,5),
+                   (13,13),(11,14),(10,15),(12,16),(5,16),
+                   (7,15),(6,14),(4,13)], fill=255)
+        for box in ((1,3,3,5),(7,1,10,4),(14,3,16,5)):
+            d.rectangle(box, fill=255)
+        details = [[(5,12),(12,12)], [(6,14),(11,14)]]
+    elif kind == 6:  # King: a wide cross above a rounded, closed crown.
+        d.polygon([(7,1),(10,1),(10,3),(12,3),(12,5),(10,5),
+                   (10,8),(7,8),(7,5),(5,5),(5,3),(7,3)], fill=255)
+        d.polygon([(5,8),(12,8),(14,10),(13,12),(10,13),
+                   (10,14),(12,16),(5,16),(7,14),(7,13),
+                   (4,12),(3,10)], fill=255)
+        details = [[(5,12),(12,12)]]
     if kind:
-        poly([(5,18),(13,18),(14.5,20.5),(14.5,21.5),(3.5,21.5),(3.5,20.5)])
-    # Keep a small deliberate palette; no photographic shading or texture.
-    image = image.resize((18,24), Image.Resampling.LANCZOS)
-    alpha = image.getchannel('A')
-    result = Image.new('RGBA', image.size)
+        # Identical bottom eight rows share tiles across all six pieces.
+        d.rectangle((5,16,12,18), fill=255)
+        d.polygon([(5,18),(12,18),(14,20),(14,22),(3,22),(3,20)], fill=255)
+        details += [[(5,18),(12,18)], [(4,20),(13,20)]]
+    fill, edge = rgb(INK if black else WHITE), rgb(DETAIL if black else INK)
+    result = Image.new('RGBA', mask.size)
     for y in range(24):
         for x in range(18):
-            if alpha.getpixel((x,y)) >= 128:
-                p=image.getpixel((x,y))
-                # Preserve outline/interior contrast without extra ramp colors.
-                choices=(rgb(INK if black else WHITE), rgb(DETAIL if black else INK))
-                c=min(choices,key=lambda c:sum((c[i]-p[i])**2 for i in range(3)))
-                result.putpixel((x,y),c+(255,))
+            if mask.getpixel((x,y)):
+                boundary = any(not (0 <= nx < 18 and 0 <= ny < 24)
+                               or not mask.getpixel((nx,ny))
+                               for nx,ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)))
+                result.putpixel((x,y),(edge if boundary else fill)+(255,))
+    ink = ImageDraw.Draw(result)
+    for stroke in details:
+        ink.line(stroke, fill=edge+(255,), width=1)
     return result
 
 

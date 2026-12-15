@@ -138,7 +138,7 @@ async def main():
                 elif path == '/api/config': data = b'{"browser_guests":true}'; mime = 'application/json'
                 elif path == '/api/roms':
                     data = json.dumps({'roms': [dict(id=41, title='Lichess', room_rom_id='UZCHESS1',
-                        build=4, file_name='LICHESS.UZE', file_size=len(rom), sha256=hashlib.sha256(rom).hexdigest())]}).encode(); mime = 'application/json'
+                        build=5, file_name='LICHESS.UZE', file_size=len(rom), sha256=hashlib.sha256(rom).hexdigest())]}).encode(); mime = 'application/json'
                 elif path == '/api/roms/41/download': data = rom; mime = 'application/octet-stream'
                 elif path.endswith('/') or path.endswith('index.html'): data = index; mime = 'text/html'
                 else:
