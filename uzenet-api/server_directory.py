@@ -8,10 +8,13 @@ import threading
 import time
 import uuid
 from contextlib import closing
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from account_store import ValidationError
 from admin_messages import AdminMessages
+from enrollment_ca import read_metadata
+from enroll_protocol import HEALTH_REQUEST, HEALTH_REPLY
 
 STATES = {'online', 'degraded', 'offline', 'unknown'}
 SERVICES = ('api', 'room', 'radio', 'roms', 'enrollment', 'browser', 'udp')
@@ -107,10 +110,58 @@ def clean_manifest(value, origin):
     return result
 
 
+ENROLLMENT_PROBE_TIMEOUT = 1.0
+
+
+def enrollment_tls_health(root, port, now):
+    result = {'status': 'offline', 'method': 'local_tls_verified',
+              'checked_at': now, 'tls_verified': False}
+    try:
+        hostname = read_metadata(root)['domain']
+        context = ssl.create_default_context(cafile=str(root / 'enroll-ca.crt'))
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return {**result, 'status': 'unknown', 'reason': 'tls_config_unavailable'}
+    deadline = time.monotonic() + ENROLLMENT_PROBE_TIMEOUT
+
+    def remaining():
+        timeout = deadline - time.monotonic()
+        if timeout <= 0:
+            raise TimeoutError('Enrollment health deadline')
+        return timeout
+
+    try:
+        # Pin the local listener, but verify its configured public DNS identity
+        # against the dedicated enrollment CA. Never learn trust from the peer.
+        with socket.create_connection(('127.0.0.1', port), timeout=remaining()) as raw:
+            raw.settimeout(remaining())
+            with context.wrap_socket(raw, server_hostname=hostname) as peer:
+                result['tls_verified'] = True
+                peer.settimeout(remaining())
+                peer.sendall((HEALTH_REQUEST + '\n').encode('ascii'))
+                reply = bytearray()
+                while len(reply) < len(HEALTH_REPLY):
+                    peer.settimeout(remaining())
+                    chunk = peer.recv(len(HEALTH_REPLY) - len(reply))
+                    if not chunk:
+                        break
+                    reply.extend(chunk)
+                if reply != HEALTH_REPLY:
+                    return {**result, 'reason': 'invalid_health_reply'}
+    except ssl.SSLCertVerificationError:
+        return {**result, 'reason': 'tls_verification_failed'}
+    except OSError:
+        return {**result, 'reason': 'health_reply_failed' if result['tls_verified'] else 'connection_failed'}
+    return {**result, 'status': 'online'}
+
+
 class ServerDirectory:
-    def __init__(self, store, runtime_status):
+    def __init__(self, store, runtime_status, enrollment_base="/etc/uzenet", enrollment_port=34568):
         self.store = store
         self.runtime_status = runtime_status
+        self.enrollment_root = Path(enrollment_base) / "enrollment"
+        self.enrollment_port = int(enrollment_port)
+        if not 1 <= self.enrollment_port <= 65535:
+            raise ValueError("Invalid enrollment listener port")
         self.lock = threading.Lock()
         self.cached_health = None
         self.cached_at = 0
@@ -152,7 +203,8 @@ class ServerDirectory:
                 services[name] = {'status': ('unknown' if not raw.get('available') or not valid else
                     'offline' if raw.get('stale') else 'online'), 'method': 'local_snapshot',
                     'checked_at': generated if valid else None}
-            for name, port in (('enrollment', 34568), ('browser', 8765)):
+            services['enrollment'] = enrollment_tls_health(self.enrollment_root, self.enrollment_port, now)
+            for name, port in (('browser', 8765),):
                 try:
                     with socket.create_connection(('127.0.0.1', port), timeout=0.2):
                         status = 'online'

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import audit_client as audit
+from enroll_protocol import HEALTH_REQUEST, HEALTH_REPLY
 from pathlib import Path
 import socket
 import socketserver
@@ -116,6 +117,10 @@ class Handler(socketserver.BaseRequestHandler):
         self.request.settimeout(12.0)
         try:
             line = read_line(self.request)
+            if line == HEALTH_REQUEST:
+                self.request.sendall(HEALTH_REPLY)
+                audit.emit("enroll.health_checked", status="ok")
+                return
             if line.startswith(public_tool_update.VERSION_PREFIX):
                 public_tool_update.serve_version(self.request, line, DB,
                     Path(os.environ.get("UZENET_ROM_DIR", "/var/lib/uzenet/roms")))

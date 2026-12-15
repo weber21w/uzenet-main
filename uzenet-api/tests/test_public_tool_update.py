@@ -19,6 +19,7 @@ from account_store import AccountStore
 from enrollment_ca import create
 from runtime_ca import create as create_runtime
 import public_tool_update as update
+from enroll_protocol import HEALTH_REQUEST, HEALTH_REPLY
 
 
 def run(root, enroll_server=API / "uzenet-enroll-server.py", ipv6=False):
@@ -89,6 +90,13 @@ def run(root, enroll_server=API / "uzenet-enroll-server.py", ipv6=False):
                     if not part:return bytes(data)
                     data.extend(part)
         try:
+            with client.wrap_socket(socket.create_connection(server.server_address[:2], timeout=3), server_hostname="localhost") as sock:
+                sock.sendall((HEALTH_REQUEST+'\n').encode('ascii'))
+                assert update.exact(sock,len(HEALTH_REPLY))==HEALTH_REPLY
+                assert sock.recv(1)==b''
+            with store.connect() as db:
+                for table,rows in before.items():
+                    assert db.execute(f"SELECT * FROM {table}").fetchall()==rows,table
             assert manifest() == b"UZVER001UNTOOL00" + struct.pack("<III",7,len(image),zlib.crc32(image))
             assert not manifest("OTHERROM")
             with connect() as sock:

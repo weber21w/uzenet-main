@@ -119,7 +119,8 @@ class UzeNetApplication:
         self.admin_messages = AdminMessages(self.store)
         self.remote_help = RemoteHelp(get("UZENET_SUPPORT_DB", self.database_path + ".support"))
         self.directory = ServerDirectory(self.store, lambda service: self._runtime_status(
-            {'room': self.room_status_path, 'radio': self.radio_status_path, 'roms': self.roms_status_path}[service], service))
+            {'room': self.room_status_path, 'radio': self.radio_status_path, 'roms': self.roms_status_path}[service], service),
+            enrollment_base=self.enrollment_base, enrollment_port=get('UZENET_ENROLL_PORT', '34568'))
         self.development_certificates = DevelopmentCertificates(self.store, self.session_secret,
             supplied.get('DEVELOPMENT_CERTIFICATE_GENERATOR', generate_esp_certificate),
             get('UZENET_DEVELOPMENT_CA_CERT', '/etc/uzenet/runtime/runtime-ca.crt'))

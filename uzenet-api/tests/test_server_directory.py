@@ -18,7 +18,8 @@ def main():
             'UZENET_DEVICE_PEPPER': 'directory-test-pepper-at-least-32-characters',
             'UZENET_SESSION_SECRET': 'directory-test-session-at-least-32-characters',
             'UZENET_COOKIE_SECURE': '0', 'UZENET_SCRYPT_N': '1024',
-            'UZENET_CERT_DOWNLOAD_DIR': str(Path(temp)/'downloads')})
+            'UZENET_CERT_DOWNLOAD_DIR': str(Path(temp)/'downloads'),
+            'UZENET_ENROLLMENT_BASE': str(Path(temp)/'configured-trust'), 'UZENET_ENROLL_PORT': '23456'})
         uid,_ = app.store.register('DirAdmin', 'password-for-testing-123', None)
         ordinary,_ = app.store.register('DirectoryUser', 'password-for-testing-456', None)
         with app.store.connect() as db:
@@ -35,6 +36,7 @@ def main():
         assert ServerDirectory(app.store, lambda _: {}).settings()['server_id'] == identity
         assert request(app,'PUT','/api/admin/directory',{**config,'origin':'https://['},cookie,csrf)[0] == 400
         d = app.directory
+        assert d.enrollment_root == Path(temp)/"configured-trust"/"enrollment" and d.enrollment_port == 23456
         d.cached_at = 0
         now = int(time.time())
         d.runtime_status = lambda service: {'available':service!='roms', 'stale':service=='radio', 'generated_at':now}

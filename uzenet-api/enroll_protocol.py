@@ -3,6 +3,9 @@ from __future__ import annotations
 import struct
 
 REQUEST_PREFIX = "UZENROLL2 "
+# Read-only, credential-free application acknowledgement after verified TLS.
+HEALTH_REQUEST = "UZHEALTH1"
+HEALTH_REPLY = b"UZHEALTH1 OK\n"
 MAGIC = b"UZE2"
 VERSION = 2
 STATUS_OK = 0

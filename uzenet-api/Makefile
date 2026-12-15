@@ -12,6 +12,7 @@ test:
 	@python3 tests/test_presence.py
 	@python3 tests/test_admin_messages.py
 	@python3 tests/test_server_directory.py
+	@python3 tests/test_directory_tls_health.py
 	@python3 tests/test_development_certificates.py
 	@python3 tests/test_esp_cert.py
 	@python3 tests/test_invite_enrollment.py
