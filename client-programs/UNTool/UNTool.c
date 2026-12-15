@@ -382,6 +382,7 @@ static void __attribute__((noinline)) do_rom_info(void){
 		}
 	}else{
 		UI_LOG_ADD("Flash ID failed");
+		UI_LOG_ADD("Flash ID step:");UiLogAdd_P(EspRomFlashIdStepName());
 		sprintf_P(b,PSTR("ROM %02X/%02X"),EspRomLastStatus(),EspRomLastError());
 		UiLogAdd(b);
 	}

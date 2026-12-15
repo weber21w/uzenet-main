@@ -4,6 +4,7 @@
 #include "platform_sd.h"
 #include "spiram.h"
 #include "esp_mode.h"
+#include "flash_text.h"
 
 #define SLIP_END	0xC0
 #define SLIP_ESC	0xDB
@@ -36,6 +37,13 @@
 
 static u8 g_lastStatus=0xFF;
 static u8 g_lastError=0xFF;
+static u8 g_flashIdStep;
+
+u8 EspRomFlashIdStep(void){return g_flashIdStep;}
+PGM_P EspRomFlashIdStepName(void){
+    static const char names[] PROGMEM="Not started\0Attach SPI\0Read SPI USR\0Read SPI USR2\0Set read length\0Set SPI flags\0Set JEDEC command\0Clear SPI result\0Start JEDEC read\0Wait JEDEC read\0Read flash ID\0Complete";
+    return FlashText(names,g_flashIdStep,11);
+}
 
 static void wr32(u8* p,u32 v){
 	p[0]=(u8)v;
@@ -272,6 +280,7 @@ u8 EspRomFlashId(u32* flash_id){
 	u32 old_usr2;
 	u32 cmd;
 	u8 ok=0;
+	g_flashIdStep=1;
 
 	/* ESP8266 ROM has no Flash-ID serial opcode. FLASH_BEGIN(0,0) attaches
 	 * SPI flash, then READ_REG/WRITE_REG drive SPI0's USR command engine. */
@@ -285,27 +294,30 @@ u8 EspRomFlashId(u32* flash_id){
 #else
 	if(!EspFlashBegin(0,0)) return 0;
 #endif
-	if(!EspRomReadReg(SPI_USR_REG,&old_usr)) return 0;
-	if(!EspRomReadReg(SPI_USR2_REG,&old_usr2)) return 0;
+	g_flashIdStep=2;if(!EspRomReadReg(SPI_USR_REG,&old_usr)) return 0;
+	g_flashIdStep=3;if(!EspRomReadReg(SPI_USR2_REG,&old_usr2)) return 0;
 
+	g_flashIdStep=4;
 #ifdef UNTOOL_ESP32C3
     if(!EspRomWriteReg(SPI_REG_BASE+0x28UL,23UL,0xFFFFFFFFUL,0)) goto restore;
 #else
 	if(!EspRomWriteReg(SPI_USR1_REG,23UL<<8,0xFFFFFFFFUL,0)) goto restore;
 #endif
-	if(!EspRomWriteReg(SPI_USR_REG,SPI_USR_COMMAND|SPI_USR_MISO,0xFFFFFFFFUL,0)) goto restore;
-	if(!EspRomWriteReg(SPI_USR2_REG,(7UL<<SPI_USR2_DLEN_SHIFT)|SPIFLASH_RDID,0xFFFFFFFFUL,0)) goto restore;
-	if(!EspRomWriteReg(SPI_W0_REG,0,0xFFFFFFFFUL,0)) goto restore;
-	if(!EspRomWriteReg(SPI_CMD_REG,SPI_CMD_USR,0xFFFFFFFFUL,0)) goto restore;
+	g_flashIdStep=5;if(!EspRomWriteReg(SPI_USR_REG,SPI_USR_COMMAND|SPI_USR_MISO,0xFFFFFFFFUL,0)) goto restore;
+	g_flashIdStep=6;if(!EspRomWriteReg(SPI_USR2_REG,(7UL<<SPI_USR2_DLEN_SHIFT)|SPIFLASH_RDID,0xFFFFFFFFUL,0)) goto restore;
+	g_flashIdStep=7;if(!EspRomWriteReg(SPI_W0_REG,0,0xFFFFFFFFUL,0)) goto restore;
+	g_flashIdStep=8;if(!EspRomWriteReg(SPI_CMD_REG,SPI_CMD_USR,0xFFFFFFFFUL,0)) goto restore;
 
 	for(u8 i=0;i<20;i++){
+		g_flashIdStep=9;
 		if(!EspRomReadReg(SPI_CMD_REG,&cmd)) goto restore;
 		if(!(cmd&SPI_CMD_USR)){
+			g_flashIdStep=10;
 			if(EspRomReadReg(SPI_W0_REG,flash_id)) ok=1;
 			break;
 		}
 	}
-	if(!ok){
+	if(!ok && g_flashIdStep==9){
 		g_lastStatus=1;
 		g_lastError=0xFD; /* SPI USR command did not complete. */
 	}
@@ -322,6 +334,7 @@ restore:
 			g_lastError=saved_error;
 		}
 	}
+	if(ok)g_flashIdStep=11;
 	return ok;
 }
 

@@ -24,6 +24,8 @@ static u16 op_count[256];
 static u8 wrong_chip,reply_error,secured;
 static unsigned waits,rx_gap,rx_delay;
 static u8 silent;
+static u8 drop_op;
+static u32 drop_address;
 static u8 read_command;
 static u32 read_address_bytes;
 #ifdef UNTOOL_ESP32C3
@@ -133,6 +135,7 @@ static void finish_command(void){
 		make_reply(op,0,status,STATUS_BYTES);
 	}
 	wire_len=0;
+    if(op==drop_op && ((op!=ESP_READ_REG && op!=ESP_WRITE_REG) || rd32(last_frame+8)==drop_address))rx_len=rx_pos=0;
 }
 
 static u16 ticks;
@@ -313,6 +316,7 @@ static void test_rom_flash_id_register_path(void){
 	u32 id=0;
 	memset(op_count,0,sizeof(op_count));
 	assert(EspRomFlashId(&id));assert(erase_commands==original_erase_count);
+	assert(EspRomFlashIdStep()==11 && !strcmp(EspRomFlashIdStepName(),"Complete"));
 	assert(id==0x001640EFUL);
 	assert(op_count[0x0B]==0); /* 0x0B is not an ESP8266 ROM Flash-ID op */
 	#ifdef UNTOOL_ESP32C3
@@ -322,6 +326,30 @@ static void test_rom_flash_id_register_path(void){
 #endif
 	assert(op_count[ESP_WRITE_REG]>=7);
 	assert(op_count[ESP_READ_REG]>=4);
+}
+
+static void test_flash_id_failure_steps(void){
+    unsigned erases=erase_commands,data=data_commands;u32 id;
+#ifdef UNTOOL_ESP32C3
+    const u32 base=0x60002000UL,usr=base+0x18,usr2=base+0x20,length=base+0x28,w0=base+0x58;
+    const u8 attach=0x0d;
+#else
+    const u32 base=0x60000200UL,usr=base+0x1c,usr2=base+0x24,length=base+0x20,w0=base+0x40;
+    const u8 attach=ESP_FLASH_BEGIN;
+#endif
+    const struct {u8 op;u32 address;} lost[]={
+        {attach,0},{ESP_READ_REG,usr},{ESP_READ_REG,usr2},
+        {ESP_WRITE_REG,length},{ESP_WRITE_REG,usr},{ESP_WRITE_REG,usr2},
+        {ESP_WRITE_REG,w0},{ESP_WRITE_REG,base},{ESP_READ_REG,base},{ESP_READ_REG,w0}
+    };
+    for(unsigned i=0;i<sizeof(lost)/sizeof(lost[0]);i++){
+        drop_op=lost[i].op;drop_address=lost[i].address;
+        assert(!EspRomFlashId(&id));
+        assert(EspRomFlashIdStep()==i+1);
+        assert(EspRomLastStatus()==0xff && EspRomLastError()==0xff);
+        assert(erase_commands==erases && data_commands==data);
+    }
+    drop_op=0;assert(EspRomFlashId(&id) && EspRomFlashIdStep()==11);
 }
 
 int main(void){
@@ -354,6 +382,7 @@ int main(void){
     test_buffered_sd_blocks();
 	test_spi_streamed_final_flash_block();
 	test_rom_flash_id_register_path();
+    test_flash_id_failure_steps();
 	puts("rom_protocol_host_test: OK");
 	return 0;
 }

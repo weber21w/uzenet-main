@@ -2,6 +2,7 @@
 #define ESP_ROM_H
 
 #include "uzebox.h"
+#include <avr/pgmspace.h>
 /* Local SD source failure, not a status returned by ESP ROM. */
 #define ESP_ROM_SOURCE_ERROR 0xFBu
 
@@ -22,6 +23,9 @@ u8 EspRomChangeBaud(u32 old_baud,u32 new_baud);
 u8 EspRomReadReg(u32 addr,u32* value);
 u8 EspRomWriteReg(u32 addr,u32 value,u32 mask,u32 delay_us);
 u8 EspRomFlashId(u32* flash_id);
+/* Last read-only JEDEC probe step; retained across best-effort cleanup. */
+u8 EspRomFlashIdStep(void);
+PGM_P EspRomFlashIdStepName(void);
 /* Read only public boot metadata: partition table and OTA selectors. */
 u8 EspRomReadBootWord(u32 address,u32* value);
 u32 EspRomEraseSize(u32 addr,u32 size);

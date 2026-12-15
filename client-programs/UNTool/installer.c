@@ -6,6 +6,7 @@
 #include "esp_rom.h"
 #include "esp_tools.h"
 #include "ui_log.h"
+#include "input_keyboard.h"
 #include "platform_uart.h"
 #include "untool_version.h"
 #include "flash_text.h"
@@ -63,6 +64,11 @@ static void install_report(EspRecoveryResult result){
     }
     if(result==ESP_REC_SYNC_FAIL || result==ESP_REC_FLASH_ID_FAIL){
         char line[40];snprintf_P(line,sizeof(line),PSTR("UART RX bytes: %lu"),(unsigned long)EspUartRxCount());UiLogAdd(line);
+        if(result==ESP_REC_FLASH_ID_FAIL && !report->id_read){
+            UI_LOG_ADD("Flash ID step:");UiLogAdd_P(EspRomFlashIdStepName());
+            if(EspRomLastStatus()==0xff && EspRomLastError()==0xff)UI_LOG_ADD("No valid ROM reply at this step");
+        }
+        snprintf_P(line,sizeof(line),PSTR("Tool build: %lu"),(unsigned long)UNTOOL_BUILD);UiLogAdd(line);
     }
 }
 

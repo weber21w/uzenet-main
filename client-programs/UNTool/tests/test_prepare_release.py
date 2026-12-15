@@ -76,6 +76,7 @@ class ReleaseTest(unittest.TestCase):
         rendered=card(dict(version='1.2',build=2026120905,file_size=len(self.rom),sha256='abc123',release_notes='<test> & notes'))
         for expected in ('v1.2','2026-12-09 build 2026120905','abc123','untool-2026120905','&lt;test&gt; &amp; notes'):
             self.assertIn(expected,rendered)
+        self.assertIn('<div class="downloadActions"><a class="btn primary" href="/api/roms/37/download" download="UN_TOOL.UZE">',rendered)
 
 
 if __name__ == '__main__':

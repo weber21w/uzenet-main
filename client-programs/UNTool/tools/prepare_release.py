@@ -84,7 +84,7 @@ def card(metadata):
     <h2>UzeNet Tool</h2>
     <p>Uzebox / ESP8266 &middot; v{metadata['version']} &middot; {date} build {build} &middot; {metadata['file_size']/1048576:.2f} MiB</p>
     <p>{html.escape(metadata['release_notes'])}</p>
-    <p><a href="/api/roms/37/download">Download UN_TOOL.UZE</a></p>
+    <div class="downloadActions"><a class="btn primary" href="/api/roms/37/download" download="UN_TOOL.UZE">Download UN_TOOL.UZE</a></div>
     <p>Copy only <code>UN_TOOL.UZE</code> to your SD card root and keep its filename. All required data is embedded.</p>
     <p>SHA-256: <code>{metadata['sha256']}</code></p>
     <p><a href="/downloads/untool-{build}/README.txt">Release notes</a> &middot; <a href="/downloads/untool-{build}/SHA256SUMS.txt">Checksums</a> &middot; <a href="/downloads/untool-{build}/source.tar.gz">Source and verification</a></p>

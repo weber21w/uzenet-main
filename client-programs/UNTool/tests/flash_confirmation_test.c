@@ -52,8 +52,10 @@ u32 EspUartRxCount(void){return 7;}
 void EspUartReopen(u32 baud){assert(baud==9600);reopens++;}
 u8 EspAtFirmwareCurrent(void){assert(0);return 0;}
 u8 EspAtReadVersion(void){assert(0);return 0;}
-u8 EspRomLastStatus(void){return 0;}
-u8 EspRomLastError(void){return 0;}
+static u8 rom_status,rom_error;
+u8 EspRomLastStatus(void){return rom_status;}
+u8 EspRomLastError(void){return rom_error;}
+PGM_P EspRomFlashIdStepName(void){return "Attach SPI";}
 static void progress_log(const char* s,u16 a,u16 b){(void)s;(void)a;(void)b;}
 PGM_P FlashText(PGM_P p,u8 n,u8 max){(void)n;(void)max;return p;}
 static PGM_P rec_text_P(EspRecoveryResult r){(void)r;return "specific reason";}
@@ -71,6 +73,12 @@ int main(void){
  active=fast=0;answer=BTN_B;g_cfg.at_baud=9600;
  assert(!do_flash_only()&&resets==1&&reopens==1&&waits==1&&!active&&!fast);
  assert(strstr(report_log,"NO FLASH CHANGES"));
+ EspRecoveryResetReport();esp_recovery_report.stage=ESP_REC_STAGE_ID;rom_status=rom_error=0xff;
+ install_report(ESP_REC_FLASH_ID_FAIL);
+ assert(strstr(report_log,"NO FLASH CHANGES")&&!strstr(report_log,"Erase sent"));
+ assert(strstr(report_log,"Attach SPI")&&strstr(report_log,"No valid ROM reply"));
+ char build[40];snprintf(build,sizeof(build),"Tool build: %lu",(unsigned long)UNTOOL_BUILD);assert(strstr(report_log,build));
+ rom_status=rom_error=0;
  EspRecoveryResetReport();esp_recovery_report.stage=ESP_REC_STAGE_ID;esp_recovery_report.id_read=1;esp_recovery_report.flash_id=0x1740ef;
  install_report(ESP_REC_FLASH_ID_FAIL);assert(strstr(report_log,"1740ef: unsupported capacity")&&strstr(report_log,"NO FLASH CHANGES"));
  EspRecoveryResetReport();esp_recovery_report.erase_sent=esp_recovery_report.erase_pending=1;install_report(ESP_REC_FLASH_BEGIN_FAIL);assert(strstr(report_log,"completion unknown")&&!strstr(report_log,"NO FLASH CHANGES"));
