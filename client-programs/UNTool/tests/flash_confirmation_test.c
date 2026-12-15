@@ -14,13 +14,15 @@ EspRecoveryReport esp_recovery_report;
 void EspRecoveryResetReport(void){memset(&esp_recovery_report,0,sizeof(esp_recovery_report));esp_recovery_report.layout=255;}
 Config g_cfg;char esp_at_version[32];
 static unsigned resets,reopens,waits;
+static u8 id_retry_step,id_retry_status,id_retry_error,retry_mode;
+static unsigned rom_boots,id_reads,uart_reads,workspace_requests;
 static char report_log[2048];
 static char screen[24][87];static u8 active=1,fast=1,answer;static u8 workspace[1024];static unsigned leases;
 static void loading_normal(void){fast=0;}
 static void loading_fast(void){fast=1;}
 void UiProgressEnd(void){assert(active&&!fast);active=0;memset(workspace,0x5a,sizeof(workspace));}
 void UiProgressBegin(void){assert(!active&&!fast);active=1;leases++;}
-u8* UiProgressWorkspace(void){assert(active&&fast&&leases);return workspace;}
+u8* UiProgressWorkspace(void){assert(active&&fast&&leases);workspace_requests++;return workspace;}
 void UiClear(void){assert(!active&&!fast);memset(screen,' ',sizeof(screen));for(unsigned i=0;i<24;i++)screen[i][86]=0;}
 void UiPrint(u8 x,u8 y,const char* s){assert(!active);while(*s&&x<86)screen[y][x++]=*s++;}
 void UiPrint_P(u8 x,u8 y,PGM_P s){UiPrint(x,y,s);}
@@ -45,7 +47,8 @@ void UiLogAdd_P(PGM_P s){strcat(report_log,s);strcat(report_log,"\n");}
 void UiLogAdd(const char* s){UiLogAdd_P(s);}
 void UiLogClear_P(PGM_P s){snprintf(report_log,sizeof(report_log),"%s\n",s);}
 void UiLogWait(void){waits++;}
-u8 EspBootFlash(void){return 1;}
+void WaitVsync(int frames){assert(frames==1&&!active&&!fast);}
+u8 EspBootFlash(void){assert(!active&&!fast);rom_boots++;return !(retry_mode==3&&rom_boots==2);}
 u8 EspBootNormal(void){assert(!"cancel must not probe or verify runtime firmware");return 0;}
 void EspHwResetNormal(void){assert(!active&&!fast);resets++;}
 u32 EspUartRxCount(void){return 7;}
@@ -56,11 +59,21 @@ static u8 rom_status,rom_error;
 u8 EspRomLastStatus(void){return rom_status;}
 u8 EspRomLastError(void){return rom_error;}
 PGM_P EspRomFlashIdStepName(void){return "Attach SPI";}
+u8 EspRomFlashIdStep(void){return 1;}
+u8 EspRomReadReg(u32 addr,u32* value){assert(!active&&!fast&&addr==0x60000078UL);uart_reads++;*value=0x62000;return retry_mode!=4;}
+u8 EspRomFlashId(u32* value){assert(!active&&!fast);id_reads++;*value=0x1640ef;return retry_mode!=2;}
 static void progress_log(const char* s,u16 a,u16 b){(void)s;(void)a;(void)b;}
 PGM_P FlashText(PGM_P p,u8 n,u8 max){(void)n;(void)max;return p;}
 static PGM_P rec_text_P(EspRecoveryResult r){(void)r;return "specific reason";}
-EspRecoveryResult EspFlashFirmwareConfirmed(EspProgressFn progress,u8* old,EspFlashConfirmFn confirm){
- (void)progress;assert(old==workspace);EspFlashLayout layout={ESP_FLASH_4M,4194304,0,0};assert(!confirm(&layout,2097152));return ESP_REC_CANCELLED;
+EspRecoveryResult EspFlashFirmwareConfirmedWithRetry(EspProgressFn progress,u8* old,EspFlashConfirmFn confirm,EspFlashIdRetryFn retry){
+ (void)progress;assert(old==workspace);esp_recovery_report.stage=ESP_REC_STAGE_ID;
+ if(retry_mode){
+  unsigned before=leases,requests=workspace_requests;u32 id;
+  u8* fresh=retry(&id);assert(leases==before+1&&active&&fast);
+  if(!fresh){assert(workspace_requests==requests);return esp_recovery_report.stage==ESP_REC_STAGE_SYNC?ESP_REC_SYNC_FAIL:ESP_REC_FLASH_ID_FAIL;}
+  assert(fresh==workspace&&workspace_requests==requests+1&&id==0x1640ef);
+ }
+ EspFlashLayout layout={ESP_FLASH_4M,4194304,0,0};assert(!confirm(&layout,2097152));return ESP_REC_CANCELLED;
 }
 #include "flash_confirmation.inc"
 int main(void){
@@ -85,5 +98,14 @@ int main(void){
  esp_recovery_report.erase_acked=esp_recovery_report.data_sent=1;esp_recovery_report.blocks_acked=3;esp_recovery_report.stage=ESP_REC_STAGE_DATA;
  install_report(ESP_REC_FLASH_DATA_FAIL);assert(strstr(report_log,"acknowledged by ROM: 3")&&strstr(report_log,"PARTIAL / UNCERTAIN"));
  esp_recovery_report.stage=ESP_REC_STAGE_DONE;install_report(ESP_REC_AT_FAIL);assert(strstr(report_log,"runtime firmware verification")&&strstr(report_log,"flash may have changed"));
+ /* A retry leaves the one-row display for both the reconnect and ID query,
+  * then returns a newly leased workspace even when the query fails. */
+ for(retry_mode=1;retry_mode<=4;retry_mode++){
+  active=fast=0;rom_boots=id_reads=uart_reads=0;
+  assert(!do_flash_only()&&!active&&!fast);
+  assert(rom_boots==2&&id_retry_step==1);
+  assert(strstr(report_log,"ID retry normal display")&&strstr(report_log,"NO FLASH CHANGES"));
+  assert(id_reads==(retry_mode==3?0:1)&&uart_reads==(retry_mode==3?0:1));
+ }
  puts("PASS: actual verified-flash prompt, explicit cancel/approval and fresh hidden-VRAM workspace lease");
 }

@@ -34,14 +34,21 @@ static void progress_P(EspProgressFn progress,PGM_P text,u16 cur,u16 total){
 
 EspFwCheckResult EspRecoveryLastFwCheck(void){ return g_lastFwCheck; }
 
-EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmed(EspProgressFn progress,u8* block,EspFlashConfirmFn confirm){
+EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmedWithRetry(EspProgressFn progress,u8* block,EspFlashConfirmFn confirm,EspFlashIdRetryFn retry_id){
     EspRecoveryResetReport();
     esp_recovery_report.stage=ESP_REC_STAGE_BUFFER;
     if(!block) return ESP_REC_BUFFER_FAIL; /* Fail before erase or writes. */
     const EspFlashLayout* layout;
     u32 flash_id;
     esp_recovery_report.stage=ESP_REC_STAGE_ID;
-    if(!EspRomFlashId(&flash_id))return ESP_REC_FLASH_ID_FAIL;
+    if(!EspRomFlashId(&flash_id)){
+        /* Never reconnect/retry after a potentially mutating command. Display
+         * transitions invalidate the old hidden-VRAM workspace lease. */
+        if(!retry_id || esp_recovery_report.erase_sent || esp_recovery_report.data_sent)return ESP_REC_FLASH_ID_FAIL;
+        block=0;
+        block=retry_id(&flash_id);
+        if(!block)return esp_recovery_report.stage==ESP_REC_STAGE_SYNC?ESP_REC_SYNC_FAIL:ESP_REC_FLASH_ID_FAIL;
+    }
     esp_recovery_report.id_read=1;esp_recovery_report.flash_id=flash_id;
     if(!(layout=EspDetectLayoutFromFlashId(flash_id)))return ESP_REC_FLASH_ID_FAIL;
     g_cfg.flash_size=layout->id;
@@ -109,6 +116,10 @@ EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmed(EspProgres
      * Both callers reset through EspBootNormal(), then require the Uzenet
      * firmware identity before reporting installation success. */
     return ESP_REC_OK;
+}
+
+EspRecoveryResult EspFlashFirmwareConfirmed(EspProgressFn progress,u8* block,EspFlashConfirmFn confirm){
+    return EspFlashFirmwareConfirmedWithRetry(progress,block,confirm,0);
 }
 
 EspRecoveryResult EspFlashFirmwareFromSd(EspProgressFn progress,u8* block){

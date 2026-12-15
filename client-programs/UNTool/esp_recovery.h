@@ -21,6 +21,9 @@ typedef enum{
 } EspRecoveryResult;
 
 typedef u8* (*EspFlashConfirmFn)(const EspFlashLayout* layout,u32 image_bytes);
+/* One read-only reconnect/probe, before validation/confirmation/mutation.
+ * Returns a fresh exclusive workspace plus measured ID, or NULL to stop. */
+typedef u8* (*EspFlashIdRetryFn)(u32* flash_id);
 
 typedef void (*EspProgressFn)(const char* msg,u16 cur,u16 total);
 
@@ -33,6 +36,7 @@ EspRecoveryResult EspFlashFirmwareFromSd(EspProgressFn progress,u8* block);
  * on approval, or NULL to cancel. The old workspace may be invalidated while
  * the confirmation screen changes rendering modes. */
 EspRecoveryResult EspFlashFirmwareConfirmed(EspProgressFn progress,u8* block,EspFlashConfirmFn confirm);
+EspRecoveryResult EspFlashFirmwareConfirmedWithRetry(EspProgressFn progress,u8* block,EspFlashConfirmFn confirm,EspFlashIdRetryFn retry_id);
 EspRecoveryResult EspFullRecovery(EspProgressFn progress,u8* block);
 EspFwCheckResult EspRecoveryLastFwCheck(void);
 enum {ESP_REC_STAGE_SYNC,ESP_REC_STAGE_ID,ESP_REC_STAGE_VALIDATE,ESP_REC_STAGE_CONFIRM,ESP_REC_STAGE_OPEN,ESP_REC_STAGE_ERASE,ESP_REC_STAGE_DATA,ESP_REC_STAGE_DONE,ESP_REC_STAGE_BUFFER};

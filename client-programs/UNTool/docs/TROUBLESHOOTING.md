@@ -79,6 +79,15 @@ erase, the count of ROM-acknowledged data blocks, and partial/uncertain writes.
 An SD seek/read failure during transfer is reported separately from ROM replies.
 A completed transfer with failed runtime verification is not called success.
 
+If the initial flash-ID exchange fails, the installer makes one read-only retry
+with a fresh ROM connection and the normal full display, matching ROM Info's
+UART-register/JEDEC sequence. It records the first failed step and ROM status,
+then obtains a fresh hidden-VRAM workspace before continuing. The retry is
+allowed only before any erase/data command; it does not repeat a failed erase
+or transfer. A successful ID still requires supported capacity, image CRC and
+fit checks, and explicit **Erase and install** confirmation. This is a timing
+workaround under hardware test, not proof of the Omega failure's cause.
+
 The startup line **ESP ROM recovery supported** describes
 a supported recovery method, not a completed probe. ROM connection and flash
 identity are checked by the installer/ROM Info. A stock AT response alone proves

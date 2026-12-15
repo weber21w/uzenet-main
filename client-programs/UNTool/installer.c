@@ -34,6 +34,9 @@ static void progress_log(const char* msg,u16 cur,u16 total){
 
 static void loading_fast(void){EmulatorHint(EMU_HINT_SPEED,1);}
 static void loading_normal(void){EmulatorHint(EMU_HINT_SPEED,0);}
+static u8 id_retry_step,id_retry_status,id_retry_error;
+/* Reuse alignment space before Mode 80's tile tables. */
+static void install_report(EspRecoveryResult result) __attribute__((noinline,section(".text")));
 static void install_report(EspRecoveryResult result){
     const EspRecoveryReport* report=&esp_recovery_report;
     UI_LOG_CLEAR("Firmware installation result");
@@ -48,6 +51,9 @@ static void install_report(EspRecoveryResult result){
     }else if(report->id_read){
         char line[48];snprintf_P(line,sizeof(line),PSTR("Flash ID %06lx: unsupported capacity"),(unsigned long)(report->flash_id&0xffffffUL));UiLogAdd(line);
     }else UI_LOG_ADD("Flash ID/capacity not verified");
+    if(id_retry_step){
+        char line[56];snprintf_P(line,sizeof(line),PSTR("ID retry normal display; first %u %02X/%02X"),id_retry_step,id_retry_status,id_retry_error);UiLogAdd(line);
+    }
     if(!report->erase_sent && !report->data_sent){
         UI_LOG_ADD("NO FLASH CHANGES: no erase/write commands sent");
     }else{
@@ -98,9 +104,31 @@ static u8* confirm_verified_flash(const EspFlashLayout* layout,u32 image_bytes){
     return accepted?UiProgressWorkspace():0;
 }
 
+static u8* __attribute__((noinline,section(".text"))) retry_flash_id(u32* flash_id){
+    id_retry_step=EspRomFlashIdStep();
+    id_retry_status=EspRomLastStatus();id_retry_error=EspRomLastError();
+    loading_normal();UiProgressEnd();
+    u8 ok=EspBootFlash();
+    if(ok){
+        /* Match ROM Info's known-working sequence, including its benign
+         * UART-register read and frame-paced log updates. */
+        UI_LOG_ADD("Read-only ID retry");
+#ifndef UNTOOL_ESP32C3
+        u32 reg;
+        (void)EspRomReadReg(0x60000078UL,&reg);
+#endif
+        WaitVsync(1);
+        ok=EspRomFlashId(flash_id);
+    }else esp_recovery_report.stage=ESP_REC_STAGE_SYNC;
+    /* The caller always ends this new lease, including the failure path. */
+    UiProgressBegin();loading_fast();
+    return ok?UiProgressWorkspace():0;
+}
+
 static u8 do_flash_only(void){
 	EspRecoveryResult r;
     u8 runtime_version=0;
+    id_retry_step=0;
     EspRecoveryResetReport();
 	if(!EspBootFlash()){
         install_report(ESP_REC_SYNC_FAIL);
@@ -112,7 +140,7 @@ static u8 do_flash_only(void){
 		UI_LOG_ADD("ROM baud fixed 115200");
 	UiProgressBegin();
 	loading_fast();
-	r=EspFlashFirmwareConfirmed(progress_log,UiProgressWorkspace(),confirm_verified_flash);
+	r=EspFlashFirmwareConfirmedWithRetry(progress_log,UiProgressWorkspace(),confirm_verified_flash,retry_flash_id);
 	loading_normal();
 	UiProgressEnd();
     if(r==ESP_REC_CANCELLED){
