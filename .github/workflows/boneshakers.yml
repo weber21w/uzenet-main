@@ -1,0 +1,67 @@
+name: BoneShakers UZE
+
+on:
+  push:
+    branches: [main]
+    paths: ['client-programs/BoneShakers/**', '.github/workflows/boneshakers.yml']
+  pull_request:
+    paths: ['client-programs/BoneShakers/**', '.github/workflows/boneshakers.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: boneshakers-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client-programs/BoneShakers
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends make g++ gcc-avr binutils-avr avr-libc python3
+      - name: Build and validate the single UZE
+        run: python3 tools/build_release.py
+      - name: Publish stable BoneShakers download
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "A newer push superseded this build."
+            exit 0
+          fi
+          digest=$(sha256sum dist/BONESHKR.UZE | cut -d ' ' -f 1)
+          cat > dist/release-notes.md <<EOF
+          Built and tested from commit $GITHUB_SHA.
+
+          Download only BONESHKR.UZE. The padded program includes its appended data; no separate SD files are required.
+
+          SHA-256: $digest
+
+          Four-player public testing found an intermittent host-departure failure; see client-programs/BoneShakers/README.md.
+          EOF
+          tag=boneshakers-latest
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/BONESHKR.UZE --clobber
+            gh release edit "$tag" --title 'BoneShakers latest build' --notes-file dist/release-notes.md --latest=false
+          else
+            gh release create "$tag" dist/BONESHKR.UZE --verify-tag --title 'BoneShakers latest build' --notes-file dist/release-notes.md --latest=false
+          fi

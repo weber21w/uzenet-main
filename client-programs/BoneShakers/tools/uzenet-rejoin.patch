@@ -1,0 +1,682 @@
+--- a/custom-firmware/include/un_relay.h
++++ b/custom-firmware/include/un_relay.h
+@@ -14,6 +14,10 @@
+  * additionally opt into repeated admissions; the original wire format stays. */
+ #define UR_DROPIN_CONFIG(c) ((c)[16]==1 && ((c)[17]==2 || (c)[17]==4) && \
+     ((c)[18]&UR_WIDTH_FLAGS)==UR_DROPIN && ((c)[18]&15)>=1 && ((c)[18]&15)<=4)
++/* Explicit room-key opt-in; ordinary profile 9 retains its original contract.
++ * RJ01 enables departure fences, host election and 60-second seat reservations. */
++#define UR_REJOIN_CONFIG(c) (UR_DROPIN_CONFIG(c) && (c)[17]==4 && \
++    (c)[12]=='R' && (c)[13]=='J' && (c)[14]=='0' && (c)[15]=='1')
+ #define UR_READYSTART (UR_LOBBY|UR_DROPIN) /* Initial ready lobby, then frozen lockstep. */
+ #define UR_PROFILE_READYSTART 10
+ #define UR_PROFILE_LIVE 11
+--- a/custom-firmware/include/un_client.h
++++ b/custom-firmware/include/un_client.h
+@@ -56,7 +56,7 @@
+         uint64_t link_seen[4];
+     } snapshots;
+     struct {
+-        uint8_t active,pending,phase,ready,action,waiting,error,host;
++        uint8_t active,pending,phase,ready,action,waiting,error,host,fence;
+         uint16_t epoch,expected;
+         uint32_t request,ack,sent,roster_seq;
+     } lobby;
+@@ -78,6 +78,9 @@
+     UrLink relay;
+     uint16_t tx_errors,retries;
+ } UrClient;
++static inline uint8_t uc_join_host(const UrClient *c){
++    return UR_REJOIN_CONFIG(c->config)?(uint8_t)(1u<<c->lobby.host):1u;
++}
+ void uc_reset(UrClient *c); /* cold initialization: clears diagnostics too */
+ void uc_restart(UrClient *c); /* initialized clients only: retain failure */
+ void uc_note_failure(UrClient *c,uint8_t source,uint8_t reason,uint8_t peers);
+--- a/custom-firmware/include/un_endpoint.h
++++ b/custom-firmware/include/un_endpoint.h
+@@ -38,7 +38,7 @@
+     uint8_t input_stream,burst_count,cancelling;
+     uint8_t snapshot_stream,snapshot_error;
+     uint16_t snapshot_epoch;
+-    uint16_t recovery_reported;
++    uint16_t recovery_reported,join_epoch;
+     uint32_t snapshot_at;
+     uint32_t snapshot_roster_at,snapshot_roster;
+     uint8_t input_duplex,input_error,input_dirty;
+--- a/custom-firmware/src/un_client.c
++++ b/custom-firmware/src/un_client.c
+@@ -145,12 +145,30 @@
+             uint8_t capacity=c->config[17]==4?15:3;
+             uint16_t epoch=(uint16_t)p[28]|((uint16_t)p[29]<<8);
+             if((p[24]|p[25])&~capacity)return 0;
+-            if(p[31]&~capacity)return 0;
++            uint8_t replaced=p[31];
++            if(UR_REJOIN_CONFIG(c->config)){
++                unsigned host=p[31]>>4;
++                if(!host || host>4 || !(p[24]&(1u<<(host-1))) || (p[30]&0x7fu))return 0;
++                c->lobby.host=host-1;c->lobby.fence=!!(p[30]&0x80u);replaced&=15;
++            }
++            if(replaced&~capacity)return 0;
+             if(p[26] && (!c->join.reset || (capacity==15 && epoch!=c->lobby.epoch))){
+                 uint8_t local=c->history.local,width=c->history.width;
+                 if(!(p[24]&local))break; /* An arrival after the cutoff waits. */
+                 if(capacity==15)for(unsigned peer=0;peer<4;peer++)
+-                    if(p[31]&(1u<<peer))ud_reset_peer(c,peer);
++                    if(replaced&(1u<<peer))ud_reset_peer(c,peer);
++                if(UR_REJOIN_CONFIG(c->config)){
++                    UrReplay replay=c->oob.replay,peer_replay[4];uint32_t seq=c->oob.seq,peer_seq[4];
++                    for(unsigned peer=0;peer<4;peer++){peer_replay[peer]=c->oob.peer[peer].replay;peer_seq[peer]=c->oob.peer[peer].seq;}
++                    /* Fence each fragment as well as the completed image.
++                     * Old epoch fragments must not consume fresh message IDs. */
++                    memset(&c->oob,0,sizeof c->oob);memset(&c->service,0,sizeof c->service);
++                    c->oob.replay=replay;c->oob.seq=seq;
++                    for(unsigned peer=0;peer<4;peer++){
++                        c->oob.peer[peer].mask=c->service.peer[peer].mask=1u<<peer;
++                        c->oob.peer[peer].replay=peer_replay[peer];c->oob.peer[peer].seq=peer_seq[peer];
++                    }
++                }
+                 if(!ur_history_init(&c->history,p[24],local,width))return 0;
+                 c->history.floor=c->released=c->acked=c->next=frame;
+                 memset(&c->join,0,sizeof c->join);
+--- a/custom-firmware/src/un_endpoint.c
++++ b/custom-firmware/src/un_endpoint.c
+@@ -339,6 +339,12 @@
+     if(n>count)n=count;
+     memcpy(c->join.data+at,src,n);memcpy(c->join.data,src+n,count-n);
+ }
++static void join_notice(UnEndpoint *e,const UrClient *c){
++    e->reply[1]=UE_JOINING;e->reply[2]=c->history.local==uc_join_host(c)?1:2;e->reply_n=3;
++    if(c->config[17]==4)e->reply[e->reply_n++]=c->lobby.active;
++    if(UR_REJOIN_CONFIG(c->config))e->reply[e->reply_n++]=uc_join_host(c);
++    e->join_epoch=c->lobby.epoch;
++}
+ static void join_tick(UnEndpoint *e,UrClient *c,uint32_t now){
+     if(c->join.reset && !c->join.primed){
+         e->frame=c->join.base;e->granted=e->sampled=0;
+@@ -346,7 +352,7 @@
+     }
+     for(unsigned peer=0;peer<4;peer++)if(uo_pending(c)&(1u<<peer)){
+         UoPeer *v=c->oob.peer+peer;
+-        if(c->history.local!=1 && v->mask==1 &&
++        if(c->history.local!=uc_join_host(c) && v->mask==uc_join_host(c) &&
+            v->rx_channel==0xcf && v->rx_total>6){
+             unsigned offset=v->data[0]|((unsigned)v->data[1]<<8);
+             unsigned total=v->data[2]|((unsigned)v->data[3]<<8);
+@@ -366,14 +372,15 @@
+         }
+         (void)uo_ack(c,peer,v->rx_id);
+     }
+-    if(c->history.local==1 && c->join.total && c->join.sent<c->join.total && c->join.sent<c->join.used &&
++    if(c->history.local==uc_join_host(c) && !(c->lobby.active&~uc_join_host(c)))c->join.sent=c->join.used;
++    if(c->history.local==uc_join_host(c) && (c->lobby.active&~uc_join_host(c)) && c->join.total && c->join.sent<c->join.total && c->join.sent<c->join.used &&
+        !c->oob.pending && c->oob.uploaded==c->oob.total){
+         unsigned offset=c->join.sent,n=c->join.used-offset;if(n>122)n=122;
+         uint16_t id=c->oob.id+1;
+         if(!id){uc_fail(c,9);return;}
+         uint8_t message[128]={offset,offset>>8,c->join.total,c->join.total>>8,c->lobby.epoch,c->lobby.epoch>>8};
+         join_ring_read(c,offset,message+6,n);
+-        uint8_t request[24]={id,id>>8,c->lobby.active&~1u,0xcf,n+6,0};
++        uint8_t request[24]={id,id>>8,c->lobby.active&~uc_join_host(c),0xcf,n+6,0};
+         for(unsigned pos=0;pos<n+6;){
+             unsigned count=n+6-pos;if(count>18)count=18;
+             request[5]=pos;memcpy(request+6,message+pos,count);
+@@ -395,12 +402,15 @@
+         e->reply[4]=(uint8_t)UE_JOIN_STREAM_MAX;e->reply[5]=UE_JOIN_STREAM_MAX>>8;e->reply_n=6;return;
+     }
+     if(c->protocol!=UR_PROFILE_DROPIN || !c->join.reset || n<2){error(e,UE_BAD_REQUEST);return;}
++    if(UR_REJOIN_CONFIG(c->config) && e->join_epoch!=c->lobby.epoch){
++        join_notice(e,c);return;
++    }
+     unsigned offset=p[0]|((unsigned)p[1]<<8);
+     if(offset==65534u && n==4){
+         unsigned total=p[2]|((unsigned)p[3]<<8);
+         /* v2: receivers can opt into a bounded stream before its length is
+          * known. The first authenticated host record fixes that length. */
+-        if(total==65535u && c->history.local!=1){
++        if(total==65535u && c->history.local!=uc_join_host(c)){
+             if(!c->join.total)c->join.total=65535u;
+         }else{
+             if(!total || total>UE_JOIN_STREAM_MAX || (total&15) ||
+@@ -410,15 +420,15 @@
+         e->reply[1]=UE_OK;
+     }else if(offset==65535u && n==4){
+         unsigned total=p[2]|((unsigned)p[3]<<8);
+-        unsigned used=c->history.local==1?c->join.used:c->join.received;
++        unsigned used=c->history.local==uc_join_host(c)?c->join.used:c->join.received;
+         if(!total || total>UE_JOIN_STREAM_MAX || used!=total ||
+            (c->join.total && c->join.total!=total) ||
+-           (total>sizeof c->join.data && c->history.local!=1 && c->join.read!=total)){error(e,UE_BAD_REQUEST);return;}
++           (total>sizeof c->join.data && c->history.local!=uc_join_host(c) && c->join.read!=total)){error(e,UE_BAD_REQUEST);return;}
+         c->join.total=total;
+         if(c->lobby.phase==2 && c->join.primed==2)e->reply[1]=UE_OK;
+         else c->join.ready=1;
+     }else if(c->lobby.phase!=1)error(e,UE_BAD_REQUEST);
+-    else if(c->history.local==1 && n>2 && n<=18){
++    else if(c->history.local==uc_join_host(c) && n>2 && n<=18){
+         unsigned count=n-2,stream=c->join.total>sizeof c->join.data;
+         if(offset+count>(stream?c->join.total:sizeof c->join.data) || offset>c->join.used ||
+            (offset<c->join.used && ((stream && offset<c->join.sent) || offset+count>c->join.used)))error(e,UE_BAD_REQUEST);
+@@ -427,7 +437,7 @@
+             uint8_t previous[16];join_ring_read(c,offset,previous,count);
+             if(memcmp(previous,p+2,count))error(e,UE_BAD_REQUEST);else e->reply[1]=UE_OK;
+         }else{join_ring_write(c,offset,p+2,count);c->join.used+=count;e->reply[1]=UE_OK;}
+-    }else if(c->history.local!=1 && n==2){
++    }else if(c->history.local!=uc_join_host(c) && n==2){
+         unsigned stream=c->join.total>sizeof c->join.data;
+         if(offset>(stream?c->join.total:sizeof c->join.data)-16 || (stream && offset!=c->join.read))error(e,UE_BAD_REQUEST);
+         else if(c->join.received>=offset+16){
+@@ -475,6 +485,7 @@
+ ready_reply:
+     e->reply[1]=UE_OK;e->reply[2]=c->history.local;e->reply[3]=c->protocol>=UR_PROFILE_LOBBY?c->lobby.active:c->history.all;
+     e->reply[4]=c->history.width;memcpy(e->reply+5,c->seed,4);e->reply_n=9;
++    if(UR_REJOIN_CONFIG(c->config))e->reply[e->reply_n++]=uc_join_host(c);
+ }
+ /* Display formatting never modifies the stored profile or session name. */
+ static uint8_t display_char(const UnEndpoint *e,uint8_t ch){
+@@ -583,14 +594,13 @@
+         e->frame++;up_advance(c,e->frame,now);e->granted=e->sampled=0;
+     }
+     if(c->protocol==UR_PROFILE_DROPIN){
+-        if(c->history.local==1 && c->lobby.pending && (!c->join.reset || (c->config[17]==4 && c->join.primed==2))){
++        if(c->history.local==uc_join_host(c) && (c->lobby.pending || c->lobby.fence) && (!c->join.reset || (c->config[17]==4 && c->join.primed==2))){
+             if(e->frame>=0xffffff80UL){error(e,UE_EXHAUSTED);return;}
+             c->join.want=1;c->join.base=e->frame+64;
+         }
+         if(c->join.want || (c->join.reset && c->join.primed!=2)){
+             if(c->join.reset && c->lobby.phase==1){
+-                e->reply[1]=UE_JOINING;e->reply[2]=c->history.local==1?1:2;e->reply_n=3;
+-                if(c->config[17]==4)e->reply[e->reply_n++]=c->lobby.active;
++                join_notice(e,c);
+             }
+             return;
+         }
+--- a/custom-firmware/src/un_oob.c
++++ b/custom-firmware/src/un_oob.c
+@@ -171,7 +171,8 @@
+     if(c->state!=UC_READY || peer>=4 || peer==c->peer || !id || !mask ||
+        (mask&~c->history.all) || (mask&c->history.local) ||
+        !p[1] || p[1]>UO_MESSAGE_MAX || p[5]>2 ||
+-       (un_recovery_enabled(c->config)?((uint16_t)p[6]|((uint16_t)p[7]<<8))!=c->recovery.generation:(p[6] || p[7])))return 0;
++       ((un_recovery_enabled(c->config) || UR_REJOIN_CONFIG(c->config))?
++        ((uint16_t)p[6]|((uint16_t)p[7]<<8))!=(UR_REJOIN_CONFIG(c->config)?c->lobby.epoch:c->recovery.generation):(p[6] || p[7])))return 0;
+     UoPeer *v=&o->peer[peer];uint8_t known=seat_mask(c,peer);
+     if((known && known!=mask) || (v->mask && v->mask!=mask))return 0;
+     for(unsigned i=0;i<4;i++)if(i!=peer && (seat_mask(c,i)&mask))return 0;
+@@ -234,7 +235,10 @@
+             v->tx_sent=v->tx_offset+n;v->send_at=now;
+         }
+         c->oob.last_tx=now;o->scan=(peer+1)&3;
+-        if(un_recovery_enabled(c->config)){payload[6]=c->recovery.generation;payload[7]=c->recovery.generation>>8;}
++        if(un_recovery_enabled(c->config) || UR_REJOIN_CONFIG(c->config)){
++            unsigned epoch=UR_REJOIN_CONFIG(c->config)?c->lobby.epoch:c->recovery.generation;
++            payload[6]=epoch;payload[7]=epoch>>8;
++        }
+         if(ud_mask(c,now)&(1u<<peer)){
+             UoPeer *wire=&c->oob.peer[peer];
+             if(wire->seq==UINT32_MAX){uc_fail(c,9);return 0;}
+--- a/custom-firmware/server/un_room.inc
++++ b/custom-firmware/server/un_room.inc
+@@ -14,7 +14,7 @@
+ typedef struct {
+     uint8_t used,mask,key[32],identity[32],nonce[4],bound,challenge[8],protocol;
+     struct sockaddr_in addr,candidate;
+-    uint64_t challenge_until,last_seen,bucket_time;
++    uint64_t challenge_until,last_seen,bucket_time,reserved_until;
+     unsigned tokens;
+     uint32_t seq,released,generation;
+     UrReplay replay;
+@@ -24,13 +24,13 @@
+     uint32_t lobby_nonce;
+     uint16_t lobby_epoch;
+     uint8_t lobby_action,lobby_error;
+-    client_t *bot_control;
++    client_t *bot_control,*control;
+ } UrRoomPeer;
+ typedef struct {
+     uint8_t used,started,ended,config[19],match[8],seed[4],claimed,secret[32];
+     uint8_t browser_pool;
+     uint8_t active,phase,ready,host;
+-    uint8_t replaced,next_replaced;
++    uint8_t replaced,next_replaced,departed;
+     uint16_t epoch;
+     uint32_t join_base;
+     uint64_t born,ended_at;
+@@ -115,6 +115,10 @@
+ static void ur_recovery_status(UrRoom *r,unsigned peer,uint64_t now);
+ static void ur_room_roster(UrRoom *r,unsigned peer,uint32_t nonce,uint8_t error){
+     uint8_t data[8]={r->active,(uint8_t)(ur_room_bound(r)&~r->active),r->phase,r->ready,r->epoch,r->epoch>>8,error,UR_IS_LIVE(r->config[18])?r->host:r->peer[peer].protocol==UR_PROFILE_DROPIN?r->replaced:0};
++    if(UR_REJOIN_CONFIG(r->config)){
++        data[6]|=r->departed?0x80u:0;
++        data[7]=(r->replaced&15u)|((r->host+1u)<<4);
++    }
+     ur_room_send(r,peer,UR_ROSTER,r->peer[peer].protocol==UR_PROFILE_DROPIN?r->join_base:nonce,0,data,&r->peer[peer].addr);
+     if(un_recovery_enabled(r->config))ur_recovery_status(r,peer,ur_now_us());
+ }
+@@ -137,6 +141,7 @@
+     if(!r->claimed)ur_room_end(r,now);
+ }
+ #include "un_room_recovery.inc"
++#include "un_room_rejoin.inc"
+ static void ur_room_lobby(UrRoom *r,unsigned seat,const uint8_t *packet){
+     UrRoomPeer *p=&r->peer[seat];uint8_t action=packet[24],error=0;
+     uint16_t epoch=(uint16_t)packet[25]|((uint16_t)packet[26]<<8);uint32_t nonce=ur_get32(packet+18);
+@@ -183,6 +188,7 @@
+             ur_room_end(r,now);continue;
+         }
+         if(un_recovery_enabled(r->config)){ur_recovery_expire(r,now);continue;}
++        if(UR_REJOIN_CONFIG(r->config)){ur_rejoin_expire(r,now);continue;}
+         for(j=0;j<4;j++)if(r->started && r->peer[j].used && now-r->peer[j].last_seen>15000000){
+             if(r->peer[j].protocol==UR_PROFILE_LIVE){ur_room_live_leave(r,j,now);continue;}
+             if(r->peer[j].protocol>=UR_PROFILE_LOBBY && !(r->active&r->peer[j].mask)){
+@@ -198,9 +204,11 @@
+     pthread_mutex_lock(&ur_lock);
+     for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended)
+         for(j=0;j<4;j++)if(ur_rooms[i].peer[j].used && !memcmp(ur_rooms[i].peer[j].identity,c->client_pubkey_sha256,32)){
++            if(UR_REJOIN_CONFIG(ur_rooms[i].config) && ur_rooms[i].peer[j].control!=c)continue;
+             if(ur_rooms[i].peer[j].bot_control && ur_rooms[i].peer[j].bot_control!=c)continue;
+             if(ur_rooms[i].peer[j].bot_control && (memcmp(c->un_bot_match,ur_rooms[i].match,8) || c->un_bot_peer!=j))continue;
+-            if(ur_rooms[i].arena)ur_arena_leave(&ur_rooms[i],j);
++            if(UR_REJOIN_CONFIG(ur_rooms[i].config))ur_rejoin_leave(&ur_rooms[i],j,ur_now_us());
++            else if(ur_rooms[i].arena)ur_arena_leave(&ur_rooms[i],j);
+             else if(un_recovery_enabled(ur_rooms[i].config))ur_recovery_leave(&ur_rooms[i],j,ur_now_us(),0);
+             else if(UR_IS_LIVE(ur_rooms[i].config[18]))ur_room_live_leave(&ur_rooms[i],j,ur_now_us());
+             else ur_room_end(&ur_rooms[i],ur_now_us());
+@@ -255,6 +263,18 @@
+             room=&ur_rooms[i];peer=&room->peer[j];
+             if(target && memcmp(target,room->match,8)){room=NULL;peer=NULL;continue;}
+             if(choice && memcmp(choice->match,room->match,8)){reply[5]=3;goto done;}
++            if(UR_REJOIN_CONFIG(cfg) && peer->reserved_until && room->browser_pool==pool &&
++               peer->protocol==request[1] && !memcmp(room->config,cfg,19)){
++                if(peer->generation==UINT32_MAX || RAND_bytes(peer->key,32)!=1){ur_room_end(room,now);goto done;}
++                uint32_t generation=peer->generation+1;uint8_t identity[32],key[32],seat=peer->mask;
++                memcpy(identity,peer->identity,32);memcpy(key,peer->key,32);
++                OPENSSL_cleanse(peer,sizeof *peer);
++                peer->used=1;peer->mask=seat;peer->protocol=request[1];peer->generation=generation;
++                memcpy(peer->identity,identity,32);memcpy(peer->key,key,32);OPENSSL_cleanse(key,32);
++                memcpy(peer->nonce,request+21,4);peer->control=c;
++                peer->last_seen=peer->bucket_time=now;peer->tokens=32;
++                room->next_replaced|=seat;pi=(int)j;goto ticket;
++            }
+             if((!target && room->browser_pool!=pool) || peer->protocol!=request[1] || memcmp(peer->nonce,request+21,4) || memcmp(room->config,cfg,16) ||
+                room->config[17]!=cfg[17] || room->config[18]!=cfg[18] ||
+                __builtin_popcount(peer->mask)!=cfg[16]){reply[5]=3;goto done;}
+@@ -310,7 +330,12 @@
+     for(i=0;i<4;i++)if(!room->peer[i].used){pi=(int)i;break;}
+     if(pi<0){reply[5]=4;goto done;}
+     for(i=0,j=0;i<cfg[17] && j<cfg[16];i++)if(!(room->claimed&(1u<<i))){mask|=1u<<i;j++;}
+-    peer=&room->peer[pi];memset(peer,0,sizeof(*peer));
++    peer=&room->peer[pi];
++    if(UR_REJOIN_CONFIG(cfg)){
++        if(peer->generation==UINT32_MAX){ur_room_end(room,now);goto done;}
++        next_generation=peer->generation+1;room->next_replaced|=mask;
++    }
++    memset(peer,0,sizeof(*peer));peer->control=c;
+     memcpy(peer->key,new_key,sizeof(new_key));OPENSSL_cleanse(new_key,sizeof(new_key));
+     peer->used=1;peer->mask=mask;peer->protocol=request[1];peer->last_seen=peer->bucket_time=now;peer->tokens=32;
+     peer->bot_control=target?c:NULL;
+@@ -355,6 +380,8 @@
+        (target&(1u<<source)) || !ur_get32(packet+18) ||
+        !ur_open(packet,n,p->key,6,r->match,&p->oob_replay))return;
+     if(un_recovery_enabled(r->config) && ((uint16_t)packet[30]|((uint16_t)packet[31]<<8))!=r->recovery.generation)return;
++    if(UR_REJOIN_CONFIG(r->config) &&
++       (((uint16_t)packet[30]|((uint16_t)packet[31]<<8))!=r->epoch || !(r->active&p->mask)))return;
+     if(p->protocol==UR_PROFILE_LOBBY && !(r->active&p->mask))return;
+     for(unsigned i=0;i<4;i++)if(target==(1u<<i) && r->peer[i].used && r->peer[i].bound &&
+         (p->protocol!=UR_PROFILE_LOBBY || (r->active&r->peer[i].mask))){
+@@ -378,6 +405,7 @@
+     for(i=0;i<UR_ROOMS;i++){
+         UrRoom *r=&ur_rooms[i];UrRoomPeer *p=&r->peer[packet[5]];uint32_t frame=ur_get32(packet+18),old_high=p->replay.high;
+         if(!r->used || memcmp(r->match,packet+6,8) || !p->used)continue;
++        if(p->reserved_until)break; /* Revoked leases cannot authenticate again. */
+         if(packet[4]!=UR_HELLO && packet[4]!=UR_CONFIRM && (!p->bound || !ur_same_addr(src,&p->addr)))break;
+         if(UR_IS_OOB(packet[4])){ur_room_oob(r,packet[5],packet,n,now);break;}
+         if(packet[4]==UR_CONFIRM && (!p->challenge_until || !ur_same_addr(src,&p->candidate)))break;
+@@ -455,13 +483,17 @@
+                 ur_room_send(r,packet[5],UR_READY,0,0,NULL,src);
+                 ur_room_roster(r,packet[5],0,0);break;
+             }
++            if(UR_REJOIN_CONFIG(r->config) && packet[4]==UR_LEAVE && !packet[22] && !frame){
++                ur_rejoin_leave(r,packet[5],now);break;
++            }
+             if(packet[4]==UR_ADMIT){
+                 uint8_t bound=ur_room_bound(r);
+-                if((!r->phase || (r->config[17]==4 && r->phase==2)) && p->mask==1 &&
+-                   (bound&~r->active) && !packet[22] && frame>r->join_base &&
++                if((!r->phase || (r->config[17]==4 && r->phase==2)) &&
++                   p->mask==(UR_REJOIN_CONFIG(r->config)?(1u<<r->host):1u) &&
++                   ((bound&~r->active) || (UR_REJOIN_CONFIG(r->config) && r->departed)) && !packet[22] && frame>r->join_base &&
+                    frame>=r->history.floor && frame-r->history.floor>=64 && frame-r->history.floor<=128){
+                     if(r->epoch==65535u){ur_room_end(r,now);break;}
+-                    r->join_base=frame;r->active=bound;r->phase=1;r->ready=0;r->epoch++;
++                    r->join_base=frame;r->active=bound;r->phase=1;r->ready=0;r->epoch++;r->departed=0;
+                     r->replaced=r->next_replaced;r->next_replaced=0;
+                     (void)ur_history_init(&r->history,bound,0,r->config[18]&~UR_WIDTH_FLAGS);r->history.floor=frame;
+                     for(j=0;j<4;j++)if(r->peer[j].used)r->peer[j].released=frame;
+@@ -529,7 +561,7 @@
+             if(frame-r->history.floor>UR_WINDOW)goto failed;
+             for(uint32_t f=p->released;f<frame;f++){UrFrame *v=ur_frame(&r->history,f,0);if(!v || v->mask!=r->history.all)goto failed;}
+             p->released=frame;uint32_t floor=frame;
+-            for(j=0;j<4;j++)if(r->peer[j].used && r->peer[j].released<floor)floor=r->peer[j].released;
++            for(j=0;j<4;j++)if(r->peer[j].used && (!UR_REJOIN_CONFIG(r->config) || (r->peer[j].bound && (r->active&r->peer[j].mask))) && r->peer[j].released<floor)floor=r->peer[j].released;
+             if(!ur_release(&r->history,floor))goto failed;
+             ur_room_send(r,packet[5],UR_RELEASED,frame,0,NULL,src);
+         }
+@@ -551,6 +583,7 @@
+         for(j=0;j<4;j++)if(r->peer[j].used && !memcmp(r->peer[j].identity,c->client_pubkey_sha256,32)){
+             if(r->peer[j].bot_control && r->peer[j].bot_control!=c)continue;
+             if(r->peer[j].bot_control && (memcmp(c->un_bot_match,r->match,8) || c->un_bot_peer!=j))continue;
++            if(UR_REJOIN_CONFIG(r->config) && r->peer[j].control!=c)goto done;
+             UrRoomPeer *p=&r->peer[target];
+             if(un_recovery_enabled(r->config))goto done; /* Room fences every state. */
+             if(r->arena || r->peer[j].protocol==UR_PROFILE_LIVE)goto done;
+--- /dev/null
++++ b/custom-firmware/server/un_room_rejoin.inc
+@@ -0,0 +1,50 @@
++/* RJ01 opt-in only. A departure is a frozen-world membership change, never
++ * fabricated input. A physical certificate reserves its seat for 60 seconds. */
++#define UR_REJOIN_DETECT_US 3000000ULL
++#define UR_REJOIN_RESERVE_US 60000000ULL
++static void ur_rejoin_broadcast(UrRoom *r){
++    for(unsigned j=0;j<4;j++)if(r->peer[j].used && r->peer[j].bound)ur_room_roster(r,j,0,0);
++}
++static void ur_rejoin_begin(UrRoom *r,uint32_t base,uint64_t now){
++    uint8_t bound=ur_room_bound(r);
++    if(!bound || r->epoch==65535u){ur_room_end(r,now);return;}
++    r->join_base=base;r->active=bound;r->phase=1;r->ready=0;r->epoch++;r->departed=0;
++    r->replaced=r->next_replaced;r->next_replaced=0;
++    (void)ur_history_init(&r->history,bound,0,r->config[18]&~UR_WIDTH_FLAGS);r->history.floor=base;
++    for(unsigned j=0;j<4;j++)if(r->peer[j].used)r->peer[j].released=base;
++    ur_rejoin_broadcast(r);
++}
++static void ur_rejoin_leave(UrRoom *r,unsigned seat,uint64_t now){
++    UrRoomPeer *p=&r->peer[seat];uint8_t bit=p->mask;
++    if(p->reserved_until)return;
++    /* An interrupted host upload has no guaranteed complete surviving image.
++     * Never elect a receiver whose AVR may contain a partial snapshot. */
++    if(r->phase==1 && bit==(1u<<r->host)){ur_room_end(r,now);return;}
++    if(p->bound)ur_room_send(r,seat,UR_END,0,0,NULL,&p->addr);
++    p->bound=0;p->reserved_until=now+UR_REJOIN_RESERVE_US;p->control=NULL;
++    OPENSSL_cleanse(p->key,sizeof p->key);
++    uint8_t survivors=ur_room_bound(r)&r->active;
++    if(!survivors){ur_room_end(r,now);return;}
++    if(!(survivors&(1u<<r->host))){r->host=0;while(!(survivors&(1u<<r->host)))r->host++;}
++    if(!(r->active&bit))return; /* A cancelled pending arrival owns no input. */
++    r->next_replaced|=bit;
++    if(r->phase==1){
++        if(r->join_base>UINT32_MAX-64u){ur_room_end(r,now);return;}
++        ur_rejoin_begin(r,r->join_base+64u,now);
++    }else{
++        /* Preserve old history until the surviving host reaches EXCHANGE.
++         * It chooses a new base and uploads a complete canonical world. */
++        r->departed|=bit;ur_rejoin_broadcast(r);
++    }
++}
++static void ur_rejoin_expire(UrRoom *r,uint64_t now){
++    for(unsigned j=0;j<4 && !r->ended;j++){
++        UrRoomPeer *p=&r->peer[j];if(!p->used)continue;
++        if(p->reserved_until){
++            if(now>=p->reserved_until){
++                uint32_t generation=p->generation;r->claimed&=(uint8_t)~p->mask;
++                OPENSSL_cleanse(p,sizeof *p);p->generation=generation;
++            }
++        }else if(now-p->last_seen>=UR_REJOIN_DETECT_US)ur_rejoin_leave(r,j,now);
++    }
++}
+--- a/uzenet-room/Makefile
++++ b/uzenet-room/Makefile
+@@ -43,6 +43,7 @@
+ $(TARGET): uzenet-room-server.c uzenet-room-server.h ../uzenet-audit/native.c ../uzenet-audit/native.h
+ $(TARGET): ../custom-firmware/include/un_snapshot.h ../custom-firmware/include/un_relay.h ../custom-firmware/src/un_relay.c
+ $(TARGET): ../custom-firmware/server/un_browser.inc
++$(TARGET): ../custom-firmware/server/un_room_rejoin.inc
+ $(TARGET): ../custom-firmware/server/un_room.inc ../custom-firmware/server/un_room_arena.inc ../custom-firmware/include/un_jnb_arena.h
+ $(TARGET): uzenet_compact_protocol.h $(IDENTITY)
+ $(TARGET): boot_service.inc boot_install.inc boot_request.inc boot_stream.c boot_stream.h
+--- a/uzenet-browser/bridge.py
++++ b/uzenet-browser/bridge.py
+@@ -2,7 +2,8 @@
+ 
+ No arbitrary destinations, filesystem access, or private keys cross WebSocket.
+ One browser connection/account, eight total; ephemeral credentials live only
+-for the session and are removed on disconnect or service restart.
++for the session, with an explicit 60-second reconnect lease for opted-in
++packet clients; service restart still revokes temporary credentials.
+ """
+ import asyncio
+ import ctypes as C
+@@ -103,6 +104,9 @@
+ LOBBY_LIMIT = 32  # Web UzeSpy chat tabs; separate from the eight gameplay seats.
+ 
+ 
++from browser_rejoin import BrowserRejoin
++
++
+ class Bridge:
+     def __init__(self, app, lib, origin, room_host="127.0.0.1", room_port=34567, ca="/etc/uzenet/runtime/runtime-ca.crt"):
+         self.app, self.lib, self.origin = app, lib, origin
+@@ -111,9 +115,15 @@
+         self.lobby = set()
+         self.guests = Guests(app.store)
+         self.pending = 0
++        self.rejoins = BrowserRejoin(self.rejoin_cleanup)
+         with app.store.connect() as db:
+             db.execute("CREATE TABLE IF NOT EXISTS browser_devices (device_id INTEGER PRIMARY KEY REFERENCES device_codes(id) ON DELETE CASCADE)")
+             db.execute("DELETE FROM device_codes WHERE id IN (SELECT device_id FROM browser_devices)")
++
++    def rejoin_cleanup(self, record):
++        with self.app.store.connect() as db:
++            db.execute("DELETE FROM device_codes WHERE id=?", (record['device'],))
++        if record['guest']: self.guests.close(record['uid'])
+ 
+     def authenticate(self, cookie, csrf, radio=False, unos=False, lobby=False, uzeweb=False, lichess=False):
+         session, user = self.app._require_active_user({"HTTP_COOKIE": cookie, "HTTP_X_CSRF_TOKEN": csrf}, csrf=True)
+@@ -149,6 +159,7 @@
+         guest = False
+         lobby = False
+         reserved = False
++        rejoin = None
+         try:
+             if path != "/browser/ws" or ws.request_headers.get("Origin") != self.origin:
+                 await ws.close(1008, "Use the UzeNet website"); return
+@@ -172,12 +183,29 @@
+             if guest and lobby:
+                 await ws.close(1008,"Sign in to use the UzeSpy lobby");return
+             audit.bind(guest=guest)
+-            if guest:
++            # Only explicit packet clients retain credentials across a close.
++            rejoin_opt = protocol == 'packets-v1' and data.get('rejoin') is True
++            prior = None
++            if rejoin_opt and guest:
++                prior = self.rejoins.lookup(data.get('resume_token', ''), True)
++                if prior:
++                    current = self.app.store.browser_guest_settings()
++                    if not current['browser_guests'] or current != prior['session']['guest_settings']:
++                        raise GuestError('Guest settings changed; reconnect as a new guest')
++            if prior:
++                session = prior['session'];user = self.app.store.get_user(prior['uid'])
++                if not user or user['status'] != 'active' or time.time() >= session['exp']:
++                    raise GuestError('Browser reconnect expired')
++                if not {'room.use', 'gameplay.use'}.issubset(user['permissions']):
++                    raise GuestError('Gameplay permission required')
++            elif guest:
+                 # Caddy appends the real peer to X-Forwarded-For. Only loopback can reach this service.
+                 session, user = self.guests.create(peer, lichess=protocol == "lichess-v1")
+                 uid = int(session["uid"])
+             else:
+                 session, user = self.authenticate(ws.request_headers.get("Cookie", ""), str(data.get("csrf", "")), protocol == "radio-v1", protocol == "unos-v1", lobby, uzeweb=protocol == "uzeweb-v1", lichess=protocol == "lichess-v1")
++            if rejoin_opt and not guest:
++                prior = self.rejoins.lookup(data.get('resume_token', ''), False, int(session['uid']))
+             candidate = int(session["uid"])
+             audit.bind(user_id=candidate,guest_name=user['display_name'] if guest else None)
+             audit.emit('browser.authenticated')
+@@ -191,11 +219,20 @@
+                 await ws.close(1008, "Try again later"); return
+             uid = candidate
+             seats.add(uid)
+-            # Generation is slow; it must not stall other players' network ticks.
+-            blob = await asyncio.to_thread(generate_esp_certificate, valid_days=1, common_name="UzeNet Browser")
+-            meta = await asyncio.to_thread(esp_certificate_metadata, blob)
+-            device = self.credential(uid, meta)
+-            audit.bind(device_id=device,certificate_sha256=bytes(meta['public_key_sha256']).hex())
++            if prior:
++                self.rejoins.claim(prior);rejoin = prior
++                blob, device = prior['blob'], prior['device']
++                with self.app.store.connect() as db:
++                    valid = db.execute("SELECT 1 FROM device_codes WHERE id=? AND revoked_at IS NULL", (device,)).fetchone()
++                if not valid: raise GuestError('Browser device access was revoked')
++                audit.bind(device_id=device)
++            else:
++                # Generation is slow; it must not stall other players' network ticks.
++                blob = await asyncio.to_thread(generate_esp_certificate, valid_days=1, common_name="UzeNet Browser")
++                meta = await asyncio.to_thread(esp_certificate_metadata, blob)
++                device = self.credential(uid, meta)
++                audit.bind(device_id=device,certificate_sha256=bytes(meta['public_key_sha256']).hex())
++                if rejoin_opt: rejoin = self.rejoins.remember(uid, device, session, guest, blob)
+             audit.emit('browser.credential_bound')
+             endpoint = Endpoint(self.lib) if protocol == "uart-v4" else None
+             with tempfile.TemporaryDirectory(prefix="uzenet-browser-") as tmp:
+@@ -215,7 +252,9 @@
+                 if lobby:
+                     await self.run_uzespy(ws, reader, writer, session, user, uid, device)
+                     return
+-                await ws.send(json.dumps({"status":"connected", "transport":"relay", "protocol":protocol, "reset":protocol == "packets-v1", "player":user["display_name"]}))
++                info = {"status":"connected", "transport":"relay", "protocol":protocol, "reset":protocol == "packets-v1", "player":user["display_name"]}
++                if rejoin: info['rejoin_token'] = rejoin['token']
++                await ws.send(json.dumps(info))
+                 if getattr(ws, "native", False):
+                     from native_control import run_native
+                     await run_native(self, ws, reader, writer, session, uid, device)
+@@ -251,10 +290,12 @@
+                     writer.close()
+                 if udp: udp.close()
+                 if endpoint: endpoint.close()
+-                if device:
++                if rejoin:
++                    self.rejoins.release(rejoin)
++                elif device:
+                     with self.app.store.connect() as db: db.execute("DELETE FROM device_codes WHERE id=?", (device,))
+                 if uid: (self.lobby if lobby else self.active).discard(uid)
+-                if guest and uid: self.guests.close(uid)
++                if guest and uid and not rejoin: self.guests.close(uid)
+                 if reserved: self.pending -= 1
+             finally:
+                 audit.emit('browser.disconnected',status=ws.close_code or 0,
+--- /dev/null
++++ b/uzenet-browser/browser_rejoin.py
+@@ -0,0 +1,64 @@
++"""Bounded, short-lived browser credential leases for explicit reconnect clients.
++
++Tokens travel only over the same-origin TLS WebSocket, never in URLs or logs.
++Private certificate bytes stay server-side. Existing clients opt out by default.
++"""
++import asyncio
++import secrets
++import time
++
++
++class BrowserRejoin:
++    def __init__(self, cleanup, clock=time.monotonic, seconds=60, limit=64):
++        self.records = {}
++        self.cleanup, self.clock, self.seconds, self.limit = cleanup, clock, seconds, limit
++
++    def expire(self, token, deadline=None):
++        record = self.records.get(token)
++        if not record or record['active'] or (deadline is not None and record['until'] != deadline):
++            return
++        if self.clock() < record['until']:
++            return
++        self.records.pop(token)
++        if record.get('timer'): record['timer'].cancel()
++        self.cleanup(record)
++        record['blob'] = b''
++
++    def lookup(self, token, guest, uid=None):
++        if not isinstance(token, str) or len(token) > 128:
++            return None
++        self.expire(token)
++        record = self.records.get(token)
++        if not record or record['guest'] != guest or (not guest and record['uid'] != uid):
++            return None
++        if record['active']:
++            raise ValueError('Previous browser connection is still active')
++        return record
++
++    def claim(self, record):
++        # Event-loop-only: claim before the next await, preventing duplicate use.
++        if record['active']:
++            raise ValueError('Browser reconnect token is already in use')
++        record['active'] = True
++        if record.get('timer'): record['timer'].cancel()
++
++    def remember(self, uid, device, session, guest, blob):
++        for token in list(self.records): self.expire(token)
++        if len(self.records) >= self.limit:
++            inactive = [(r['until'], t) for t, r in self.records.items() if not r['active']]
++            if not inactive:
++                return None
++            _, token = min(inactive)
++            old = self.records[token];old['until'] = self.clock();self.expire(token)
++        token = secrets.token_urlsafe(32)
++        record = dict(token=token, uid=uid, device=device, session=session, guest=guest,
++                      blob=blob, active=True, until=0, timer=None)
++        self.records[token] = record
++        return record
++
++    def release(self, record):
++        record['active'] = False
++        record['until'] = self.clock() + self.seconds
++        if record.get('timer'): record['timer'].cancel()
++        record['timer'] = asyncio.get_running_loop().call_later(
++            self.seconds, self.expire, record['token'], record['until'])
+--- a/uzenet-site/try/uzenet-options-20261214.js
++++ b/uzenet-site/try/uzenet-options-20261214.js
+@@ -5,6 +5,8 @@
+   fetch('/api/config', {cache:'no-store'}).then(r=>r.json()).then(c=>{guest.hidden=!c.browser_guests;}).catch(()=>{});
+   const status = document.getElementById('networkStatus');
+   let socket = null, pending = [], connected = false;
++  let boneRejoin = false, savedRejoin = null;
++  try { savedRejoin = JSON.parse(sessionStorage.getItem('uzenet-boneshakers-rejoin') || 'null'); } catch (_) {}
+   let radioRetryTimer = null, radioRetries = 0, lastGuest = false;
+   let localFirmware = false;
+   let radio = false, stud = false, farkle = false, holdem = false, connectFour = false, reversi = false, fujinet = false, lichess = false;
+@@ -195,6 +197,7 @@
+       if (radio && !Module._web_uart_radio) throw new Error('Reload this page to update Radio support.');
+       if (Module._web_uart_radio) Module._web_uart_radio(radio ? 1 : 0);
+       ws.onopen = () => ws.send(JSON.stringify({...asGuest ? {guest:true} : {csrf: user.csrf_token},
++        ...(boneRejoin ? {rejoin:true, resume_token:savedRejoin?.guest === asGuest ? savedRejoin.token : ''} : {}),
+         protocol: radio ? (lichess ? 'lichess-v1' : fujinet ? 'fujinet-v1' : reversi ? 'reversi-v1' : connectFour ? 'connect-four-v1' : holdem ? 'holdem-v1' : farkle ? 'farkle-v1' : stud ? 'stud-v1' : 'radio-v1') : localFirmware ? 'packets-v1' : 'uart-v4'}));
+       ws.onmessage = event => {
+         if (socket !== ws) return;
+@@ -206,6 +209,10 @@
+             return;
+           }
+           if (info.status === 'connected') {
++            if (boneRejoin && info.rejoin_token) {
++              savedRejoin = {guest:asGuest, token:info.rejoin_token};
++              try { sessionStorage.setItem('uzenet-boneshakers-rejoin', JSON.stringify(savedRejoin)); } catch (_) {}
++            }
+             Module.uzenetPlayerName = String(info.player || '');
+             if (info.protocol !== (radio ? (lichess ? 'lichess-v1' : fujinet ? 'fujinet-v1' : reversi ? 'reversi-v1' : connectFour ? 'connect-four-v1' : holdem ? 'holdem-v1' : farkle ? 'farkle-v1' : stud ? 'stud-v1' : 'radio-v1') : localFirmware ? 'packets-v1' : 'uart-v4')) { disconnect('Browser update required. Reload this page.'); return; }
+             canReset = info.reset === true;
+@@ -260,6 +267,7 @@
+   button.addEventListener('click', () => connectOnline());
+   guest.addEventListener('click', () => connectOnline(true));
+   document.addEventListener('uzenet-rom-change', event => {
++    boneRejoin = event?.detail?.roomRomId === 'BONESHK1';
+     disconnect('ROM changed. Connect online or as a guest.');
+     gauntlet = event?.detail?.roomRomId === 'GAUNTLET';
+     stud = event?.detail?.roomRomId === 'FN5STUD1';
+@@ -272,11 +280,13 @@
+     radio = lichess || stud || farkle || holdem || connectFour || reversi || fujinet || event?.detail?.roomRomId === 'UZRADIO1';
+   });
+   document.getElementById('rom').addEventListener('change', async event => {
++    boneRejoin = false;
+     disconnect('ROM changed. Connect online or as a guest.'); gauntlet = false; radio = false; stud = false; farkle = false; holdem = false; connectFour = false; reversi = false; fujinet = false; lichess = false;
+     const file = event.target.files[0];
+     if(file){
+       const bytes = new Uint8Array(await file.slice(0,65536).arrayBuffer());
+       const identity = new TextDecoder('latin1').decode(bytes);
++      boneRejoin = identity.includes('UZROMID1BONESHK1');
+       gauntlet = identity.includes('UZROMID1GAUNTLET') || identity.slice(14,46).split('\0')[0] === 'Gauntlet';
+       stud = identity.includes('UZROMID1FN5STUD1');
+       fujinet = ['FUJITZEE','FNBATTLE','FNCHECK1','FNBACKGM','FNCHNCK1'].some(id => identity.includes('UZROMID1'+id));

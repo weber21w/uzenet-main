@@ -1,0 +1,9 @@
+/default/*
+!/default/Makefile
+/bin/
+/dist/
+__pycache__/
+*.pyc
+/.agents/
+/.aws/
+/.codex/
