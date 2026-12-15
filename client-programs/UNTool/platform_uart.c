@@ -1,5 +1,6 @@
 #include "platform_uart.h"
 #include "esp_mode.h"
+#include "serial_dump.h"
 #include <avr/io.h>
 
 #ifndef F_CPU
@@ -12,6 +13,9 @@ void EspUartResetRxCount(void){ rx_count=0; }
 u32 EspUartRxCount(void){ return rx_count; }
 
 void EspUartInit(void){
+#if defined(__AVR__) || defined(UNTOOL_SERIAL_DUMP_TEST)
+    SerialDumpFault(uart_rx_faults);
+#endif
 	InitUartRxBuffer();
 	InitUartTxBuffer();
 }
@@ -34,6 +38,7 @@ void EspUartReopen(u32 baud){
 	UCSR0B=_BV(RXEN0)|_BV(TXEN0);
 
 	EspUartInit();
+	SerialDumpBaud(baud);
 	EspUartFlushRx();
 }
 
@@ -42,6 +47,7 @@ void EspUartPut(u8 c){
 	 * HSYNC. Refill as soon as a slot opens instead of idling for a frame. */
 	while(IsUartTxBufferFull()){}
 	UartSendChar(c);
+	SerialDumpByte(DUMP_TX,c);
 }
 
 void EspUartWrite(const char* s){
@@ -67,11 +73,23 @@ u8 EspUartDrain(u16 frames){
 }
 
 s16 EspUartGet(void){
-	if(IsUartRxBufferEmpty())
+#if defined(__AVR__) || defined(UNTOOL_SERIAL_DUMP_TEST)
+    SerialDumpFault(uart_rx_faults);
+#endif
+	if(IsUartRxBufferEmpty()){
+        /* SPI-RAM capture only on byte paths; service complete SD sectors
+         * when neither UART queue is busy, with interrupts enabled. */
+        SerialDumpPoll();
 		return -1;
+	}
 	s16 c=UartReadChar();
 	if(c>=0 && rx_count!=0xFFFFFFFFUL) rx_count++;
+	if(c>=0)SerialDumpByte(DUMP_RX,(u8)c);
 	return c;
+}
+
+u8 SerialDumpUartIdle(void){
+    return IsUartRxBufferEmpty()&&IsUartTxBufferEmpty()&&(UCSR0A&_BV(TXC0));
 }
 
 void EspUartFlushRx(void){

@@ -1,3 +1,4 @@
+#include "serial_dump.h"
 #include "flash_text.h"
 #include "uzenet_enroll.h"
 #include "platform_uart.h"
@@ -141,7 +142,7 @@ static UzenetEnrollResult result_from_server(u8 status){
 static UzenetEnrollResult download(const char* host,const char* invite,UzenetEnrollInfo* info,u8 pairing,PGM_P action,const char* second,const char* third,const char* fourth){
 	EspAtResult r; char cmd[96]; UzenetEnrollParser parser; u16 request_len;
 	STATUS("Check SPI RAM");
-	if(!SpiRamInit()) return UZENROLL_NO_SPIRAM;
+	if(!SerialDumpRamInit()) return UZENROLL_NO_SPIRAM;
 	if(!host || !host[0] || !invite || !invite[0]) return UZENROLL_BAD_REPLY;
 	STATUS("Enter AT mode");
 	if(!EspAtEnsureCommandMode()) return UZENROLL_AT_FAIL;

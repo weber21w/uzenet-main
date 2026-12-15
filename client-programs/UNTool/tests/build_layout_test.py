@@ -64,7 +64,7 @@ def main() -> None:
 
     scan_source = (ROOT / "esp_wifi_scan.c").read_text(encoding="utf-8")
     for spi_call in (
-        "SpiRamInit",
+        "SerialDumpRamInit",
         "SpiRamSeqWriteStart",
         "SpiRamSeqWriteU8",
         "SpiRamReadInto",

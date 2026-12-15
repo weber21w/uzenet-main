@@ -10,7 +10,7 @@ static u8 ram[65536];
 static u8 loader,boots;
 static char screen[128];
 u8 EspToolLoaderAvailable(void){return loader;}
-u8 EspSdBootAt(u32 offset,u8 action){assert((offset==ESP_ENROLL_OFFSET && (action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE))||(offset==ESP_TERMINAL_OFFSET && action==ESP_TOOL_CONSOLE)||(offset==ESP_WIFI_OFFSET&&(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY))||(!offset&&(action==ESP_TOOL_HOME||action==ESP_TOOL_RETURN))||(offset==ESP_INSTALL_OFFSET&&action==ESP_TOOL_INSTALL)||(offset==ESP_DIAG_OFFSET&&(action==ESP_TOOL_DIAG||action==ESP_TOOL_LAN||(action>=ESP_TOOL_REPAIR&&action<=ESP_TOOL_RAM_TEST))));boots++;return 0;}
+u8 EspSdBootAt(u32 offset,u8 action){assert((offset==ESP_DUMP_OFFSET&&action==ESP_TOOL_DUMP)||(offset==ESP_ENROLL_OFFSET && (action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE))||(offset==ESP_TERMINAL_OFFSET && action==ESP_TOOL_CONSOLE)||(offset==ESP_WIFI_OFFSET&&(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY))||(!offset&&(action==ESP_TOOL_HOME||action==ESP_TOOL_RETURN))||(offset==ESP_INSTALL_OFFSET&&(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE))||(offset==ESP_DIAG_OFFSET&&(action==ESP_TOOL_DIAG||action==ESP_TOOL_LAN||(action>=ESP_TOOL_REPAIR&&action<=ESP_TOOL_RAM_TEST))));boots++;return 0;}
 void UiLogClear_P(PGM_P text){strcpy(screen,text);}
 void UiLogAdd_P(PGM_P text){strcat(screen," ");strcat(screen,text);}
 void UiLogWait(void){}
@@ -32,7 +32,7 @@ int main(void){
  loader=0;EspToolLaunch(ESP_TOOL_ACCOUNT);
  assert(!boots && strstr(screen,"Bootloader 5 required") && strstr(screen,"bundled tools"));
  loader=1;EspToolLaunch(ESP_TOOL_ACCOUNT);assert(boots==1);EspToolLaunch(ESP_TOOL_CONSOLE);assert(boots==2);EspToolSave(ESP_TOOL_WIFI);assert(EspToolResume()==ESP_TOOL_WIFI);EspToolLaunch(ESP_TOOL_WIFI);assert(boots==3);EspToolSave(ESP_TOOL_DIAG);assert(EspToolResume()==ESP_TOOL_DIAG);EspToolLaunch(ESP_TOOL_DIAG);assert(boots==4);
- for(u8 action=ESP_TOOL_INSTALL;action<=ESP_TOOL_RAM_TEST;action++){EspToolSave(action);assert(EspToolResume()==action);EspToolLaunch(action);}
+ for(u8 action=ESP_TOOL_INSTALL;action<=ESP_TOOL_DUMP;action++){EspToolSave(action);assert(EspToolResume()==action);EspToolLaunch(action);}
  boots=4;
  g_cfg=saved;EspToolSave(ESP_TOOL_LAN);
 #if UNTOOL_LAN_TERMINAL

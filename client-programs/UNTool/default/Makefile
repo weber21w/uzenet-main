@@ -35,7 +35,7 @@ KERNEL_OPTIONS += -DAUDIO_OUT_HSYNC_CYCLES=208 -DNULL_MIXER_SYNC0_WAIT=56 -DNULL
 KERNEL_OPTIONS += -DINTRO_LOGO=0 -DSOUND_MIXER=MIXER_TYPE_NULL -DMUSIC_VSYNC_PROCESS=0
 KERNEL_OPTIONS += -DUART=3 -DSOUND_CHANNEL_5_ENABLE=0 -DUART_RX_BUFFER_SIZE=256 -DUART_TX_BUFFER_SIZE=32
 KERNEL_OPTIONS += -DCONTROLLERS_VSYNC_READ=1
-KERNEL_OPTIONS += -DPF_USE_LSEEK=1 -DPF_USE_WRITE=0
+KERNEL_OPTIONS += -DPF_USE_LSEEK=1 -DPF_USE_WRITE=1
 ifeq ($(ESP_TARGET),esp32c3)
 KERNEL_OPTIONS += -DUNTOOL_ESP32C3
 INFO = ../gameinfo-c3.properties
@@ -86,6 +86,7 @@ OBJECTS = \
 	UNTool.o \
 	esp_tools.o \
 	platform_uart.o \
+	serial_dump.o \
 	platform_sd.o \
 	ram_probe.o \
 	ram_tools.o \
@@ -317,8 +318,8 @@ $(UZCA):
 	@echo "ERROR: missing $@; supply trusted roots with UZCA=/path/to/UZCA.BIN"
 	@exit 1
 
-$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --packrom "$(PACKROM)" --output . --update-output
+$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze SDLOG.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --packrom "$(PACKROM)" --output . --update-output
 
 .PHONY: firmware-dependency
 firmware-dependency:
@@ -329,11 +330,11 @@ else
 endif
 
 .PHONY: sd-release
-sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze
+sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze SDLOG.uze
 	@test -f "$(BOOTJACKER)" || { echo "ERROR: build tools/bootjacker or set BOOTJACKER to BJTOV5.UZE"; exit 1; }
 	@test -n "$(UZCA)" || { echo "ERROR: set UZCA=/etc/uzenet/enrollment/UZCA.BIN"; exit 1; }
 	@test -f "$(UZENET_DEP)" || { echo "ERROR: missing $(UZENET_DEP); run make firmware-dependency"; exit 1; }
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --packrom "$(PACKROM)" --output UNTool-SD
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --packrom "$(PACKROM)" --output UNTool-SD
 
 .PHONY: host-test
 host-test:
@@ -343,7 +344,7 @@ host-test:
 clean:
 	-rm -f INSTALL.elf INSTALL.hex INSTALL.uze INSTALL.map installer_main.o installer.o
 	-rm -f $(PROJECT)-base.uze
-	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map
+	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o SDLOG.elf SDLOG.hex SDLOG.uze SDLOG.map
 
 -include $(shell mkdir dep 2>/dev/null) $(wildcard dep/*)
 
@@ -481,3 +482,25 @@ ENROLL.uze: ENROLL.hex ../console.properties ../icon.raw
 	$(PYTHON) ../tools/verify_video_timing.py ENROLL.elf
 	$(PYTHON) ../tools/verify_spiram_timing.py ENROLL.elf
 	$(PACKROM) $< $@ ../console.properties
+
+serial_dump.o: ../serial_dump.c ../serial_dump.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+serial_dump_main.o: ../serial_dump_main.c ../serial_dump.h ../esp_tools.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+serial_dump_files.o: ../serial_dump_files.c ../serial_dump.h ../third_party/fatfs/ff.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+FATFS_NAMES = -Ddisk_initialize=ff_disk_initialize -Ddisk_status=ff_disk_status -Ddisk_read=ff_disk_read -Ddisk_write=ff_disk_write -Ddisk_ioctl=ff_disk_ioctl
+serial_dump_disk.o: ../serial_dump_disk.c ../third_party/fatfs/diskio.h
+	$(CC) $(INCLUDES) $(CFLAGS) $(FATFS_NAMES) -c $< -o $@
+serial_dump_fatfs.o: ../third_party/fatfs/ff.c ../third_party/fatfs/ff.h ../third_party/fatfs/ffconf.h
+	$(CC) $(INCLUDES) $(CFLAGS) $(FATFS_NAMES) -c $< -o $@
+SDLOG.elf: $(filter-out UNTool.o,$(OBJECTS)) serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o
+	$(CC) $(LDFLAGS) -Werror=lto-type-mismatch $^ -o $@
+	$(PYTHON) ../tools/verify_flash.py $@
+	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+SDLOG.hex: SDLOG.elf
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+SDLOG.uze: SDLOG.hex ../serial_dump.properties ../icon.raw
+	$(PYTHON) ../tools/verify_video_timing.py SDLOG.elf
+	$(PYTHON) ../tools/verify_spiram_timing.py SDLOG.elf
+	$(PACKROM) $< $@ ../serial_dump.properties

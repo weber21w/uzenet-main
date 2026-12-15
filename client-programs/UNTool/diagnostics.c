@@ -1,3 +1,4 @@
+#include "serial_dump.h"
 #include "diagnostics.h"
 #include "spiram.h"
 #include <string.h>
@@ -11,7 +12,7 @@ static void save(void){
 }
 void DiagInit(u8 fresh){
     u8 h[12];enabled=0;head=count=0;
-    if(fresh){if(!SpiRamInit())return;enabled=1;save();return;}
+    if(fresh){if(!SerialDumpRamInit())return;enabled=1;save();return;}
     SpiRamReadInto(1,DIAG_BASE,h,sizeof(h));
     if(memcmp_P(h,PSTR("UZDG\2"),5)||h[10]!=(u8)(h[6]^h[7]^h[8]^h[9])||(u8)(h[10]^h[11])!=255)return;
     memcpy(&head,h+6,2);memcpy(&count,h+8,2);

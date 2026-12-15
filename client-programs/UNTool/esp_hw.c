@@ -1,6 +1,7 @@
 #include "esp_target.h"
 #include "input_keyboard.h"
 #include "esp_hw.h"
+#include "serial_dump.h"
 #include "ui_log.h"
 #include "esp_rom.h"
 #include "platform_uart.h"
@@ -20,6 +21,7 @@ static void reset_wait(u8 frames){
     while(frames--){if(EspAtForegroundIdle)EspAtForegroundIdle();WaitVsync(1);}
 }
 static void reset(u8 flash){
+    SerialDumpEvent(DUMP_RESET,&flash,1);
     ESP_MODE(ESP_MODE_UNKNOWN);
     EspHwInit();
     DDRD|=_BV(PD3); /* Assert reset before changing GPIO0 (also game-mode input). */

@@ -87,6 +87,7 @@ int main(void){
     pending[0]='1'; assert(InputMenu()==BTN_A); assert(InputMenu()==0);
     pending[1]='2'; assert(InputMenu()==BTN_B);
     pending[0]='3'; pending[1]='4'; assert(InputMenu()==(BTN_X|BTN_Y));
+    pending[0]='5'; assert(InputMenu()==BTN_SELECT);
     pending[0]=128; pads[1]=BTN_B; assert(InputMenu()==(BTN_UP|BTN_B));
     pads[1]=0; pending[0]=13; assert(InputMenu()==BTN_A);
     pending[0]=27; assert(InputMenu()==BTN_B);

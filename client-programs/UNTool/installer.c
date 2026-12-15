@@ -10,6 +10,7 @@
 #include "platform_uart.h"
 #include "untool_version.h"
 #include "esp_target.h"
+#include "esp_app_update.h"
 #include "flash_text.h"
 #include <stdio.h>
 static PGM_P rec_text_P(EspRecoveryResult r){
@@ -205,3 +206,30 @@ static u8 do_flash_only(void){
 }
 
 void InstallerRun(void){if(do_flash_only())EspToolLaunch(ESP_TOOL_WIFI);}
+
+void InstallerUpdateAppRun(void){
+    UiClear();
+    UI_PRINT(2,2,"Update ESP application");
+    UI_PRINT(2,5,"Keeps WiFi and certificate");
+    UI_PRINT(2,7,"Requires matching device layout");
+    UI_PRINT(2,10,"(A)[1] Update  (B)[2] Cancel");
+    if(InputChooseAB()&BTN_B)return;
+    esp_time_enabled=0;esp_time_utc[0]=0;
+    if(!EspBootFlash()){UiLogWait();return;}
+    UiProgressBegin();
+    u8 result=EspAppUpdateFromSd(progress_log,UiProgressWorkspace());
+    UiProgressEnd();
+    if(!result){
+        u8 verified=EspBootNormal() && EspAtFirmwareCurrent() && EspAppUpdateVerifyBuild();
+        UI_LOG_CLEAR("ESP application update");
+        UiLogAdd_P(EspAppUpdateText(result));
+        if(verified) UI_LOG_ADD("New firmware build verified");
+        else UI_LOG_ADD("Build verification failed");
+        UI_LOG_ADD("Next: MAIN SCREEN / diagnostics");
+    }else{
+        UI_LOG_CLEAR("ESP application update");UiLogAdd_P(EspAppUpdateText(result));
+        UI_LOG_ADD("Boot Normal to leave ROM mode");
+    }
+    esp_time_enabled=0;
+    UiLogWait();
+}

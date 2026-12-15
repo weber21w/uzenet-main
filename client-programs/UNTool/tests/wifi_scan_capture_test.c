@@ -94,6 +94,7 @@ void UiSelection(u8 row,u8 selected){
 void SpiRamSeqWriteStart(u8 bank,u16 addr){(void)bank;(void)addr;}
 void SpiRamSeqWriteU8(u8 value){(void)value;}
 void SpiRamSeqWriteEnd(void){}
+void SpiRamWriteFrom(u8 bank,u16 address,void* p,u16 n){(void)p;assert(bank==0&&n<=24&&(u32)address+n<=AP_RAW_LIMIT);}
 void SpiRamReadInto(u8 bank,u16 addr,void* dst,u16 count){
     (void)bank;
     assert(count==AP_RECORD_BYTES);

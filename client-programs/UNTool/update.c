@@ -1,3 +1,4 @@
+#include "serial_dump.h"
 #include "esp_target.h"
 #include "update.h"
 #include "platform_sd.h"
@@ -249,11 +250,11 @@ retry:;
  update_stage("Check update journal");
  u8 pending=journal_read();
  if(pending==2){active=recovery;goto finish;}
- if(pending==1){active=1;if(SpiRamInit())done=commit();goto finish;}
+ if(pending==1){active=1;if(SerialDumpRamInit())done=commit();goto finish;}
  if(recovery){done=3;goto finish;}
  update_stage("Check update storage");
  if(!open_size(TARGET,TOTAL))goto finish;
- if(!SpiRamInit())goto finish;
+ if(!SerialDumpRamInit())goto finish;
  update_stage("Connect to UzeNet");
  if(!connect())goto finish;
  update_stage("Read official catalog");

@@ -38,6 +38,12 @@ with tempfile.TemporaryDirectory(prefix='UNTool-sd-release-') as td:
     assert installbundle[BASE+400:BASE+408]==b'UZINST01'
     assert installbundle[BASE+512+3*1024*1024+393216:BASE+512+3*1024*1024+393216+len(h+prog)]==console.read_bytes()
     assert not (t/'install/INSTALL.UZE').exists()
+    dumpcmd=installcmd.copy();dumpcmd[dumpcmd.index('--output')+1]=str(t/'dump');dumpcmd+=['--serial-dump',str(console)]
+    subprocess.run(dumpcmd,check=True,capture_output=True,text=True)
+    dumpbundle=(t/'dump/UN_TOOL.UZE').read_bytes()
+    assert dumpbundle[BASE+432:BASE+440]==b'UZSDMP01'
+    assert dumpbundle[BASE+512+3*1024*1024+458752:BASE+512+3*1024*1024+458752+len(h+prog)]==console.read_bytes()
+    assert not (t/'dump/SDLOG.UZE').exists()
     tooloffset=BASE+512+3*1024*1024
     assert toolbundle[tooloffset:tooloffset+len(h+prog)]==console.read_bytes()
     assert toolbundle[BASE+176:BASE+184]==b'UZTOOL01'
@@ -70,6 +76,15 @@ with tempfile.TemporaryDirectory(prefix='UNTool-sd-release-') as td:
     import sys
     sys.path.insert(0,str(ROOT/'tools'))
     from build_firmware_dependency import validate
+    validate(dumpbundle[BASE:ACTIVE])
+    corrupt=bytearray(dumpbundle[BASE:ACTIVE]);corrupt[512+3*1024*1024+458752+512]^=1
+    try:validate(corrupt)
+    except SystemExit as e:assert 'serial dump helper checksum' in str(e)
+    else:raise AssertionError('corrupt serial dump helper accepted')
+    corrupt=bytearray(dumpbundle[BASE:ACTIVE]);struct.pack_into('<I',corrupt,440,512+3*1024*1024+393216)
+    try:validate(corrupt)
+    except SystemExit as e:assert 'serial dump helper geometry' in str(e)
+    else:raise AssertionError('overlapping serial dump helper accepted')
     validate(installbundle[BASE:ACTIVE])
     corrupt=bytearray(installbundle[BASE:ACTIVE]);corrupt[512+3*1024*1024+393216+512]^=1
     try:validate(corrupt)

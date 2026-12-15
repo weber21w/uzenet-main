@@ -18,3 +18,11 @@ void InputWaitA(void){
     while(!(InputMenu()&BTN_A)) WaitVsync(1);
     while(InputPad()&BTN_A) WaitVsync(1);
 }
+
+u16 InputChooseABSelect(void){
+    const u16 mask=BTN_A|BTN_B|BTN_SELECT;
+    while(InputPad()&mask)WaitVsync(1);
+    u16 buttons;do{WaitVsync(1);buttons=InputMenu();}while(!(buttons&mask));
+    while(InputPad()&mask)WaitVsync(1);
+    return buttons;
+}

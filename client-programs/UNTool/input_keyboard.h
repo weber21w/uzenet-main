@@ -9,5 +9,6 @@ u8 InputKeyboardDecode(u8 port,u8 scan);
 u16 InputPad(void);
 u16 InputMenu(void);
 u16 InputChooseAB(void);
+u16 InputChooseABSelect(void);
 void InputWaitA(void);
 #endif

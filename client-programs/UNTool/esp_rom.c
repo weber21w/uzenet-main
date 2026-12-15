@@ -474,9 +474,17 @@ u8 EspFlashBlockFromSpi(u8 bank,u16 address,u16 valid_len,u16 seq){
 	slip_byte(chk);
 	slip_byte(0x00); slip_byte(0x00); slip_byte(0x00);
 	for(u8 i=0;i<sizeof(header);i++) slip_byte(header[i]);
-	SpiRamSeqReadStart(bank,address);
-	for(u16 i=0;i<valid_len;i++) slip_byte(SpiRamSeqReadU8());
-	SpiRamSeqReadEnd();
+    /* Close each SPI transaction before UART hooks can append to the dump's
+     * SPI-RAM ring. A capture write must never interrupt a sequential read. */
+    u8 chunk[24];
+    for(u16 done=0;done<valid_len;){
+        u32 pos=(u32)address+done;
+        u16 n=valid_len-done;if(n>sizeof(chunk))n=sizeof(chunk);
+        u16 until_wrap=(u16)(0-(u16)pos);if(until_wrap&&n>until_wrap)n=until_wrap;
+        SpiRamReadInto(bank+(pos>>16),(u16)pos,chunk,n);
+        for(u8 i=0;i<n;i++)slip_byte(chunk[i]);
+        done+=n;
+    }
 	for(u16 i=valid_len;i<ESP_BLOCK_SIZE;i++) slip_byte(0xFF);
 	EspUartPut(SLIP_END);
 	return wait_reply(ESP_FLASH_DATA,120,0);

@@ -27,6 +27,7 @@
 #include "esp_app_update.h"
 #include "untool_version.h"
 #include "ram_probe.h"
+#include "serial_dump.h"
 #ifdef UNTOOL_NETWORK_OTA_TEST
 #include "network_ota.h"
 #include "network_ota_test_config.h"
@@ -450,32 +451,8 @@ static void do_network_ota(void){
 }
 #endif
 
-static void do_update_app(void){
-    UiClear();
-    UI_PRINT(2,2,"Update ESP application");
-    UI_PRINT(2,5,"Keeps WiFi and certificate");
-    UI_PRINT(2,7,"Requires matching device layout");
-    UI_PRINT(2,10,"(A)[1] Update  (B)[2] Cancel");
-    if(InputChooseAB()&BTN_B)return;
-    esp_time_enabled=0;esp_time_utc[0]=0;
-    if(!EspBootFlash()){UiLogWait();return;}
-    UiProgressBegin();
-    u8 result=EspAppUpdateFromSd(progress_log,UiProgressWorkspace());
-    UiProgressEnd();
-    if(!result){
-        u8 verified=EspBootNormal() && EspAtFirmwareCurrent() && EspAppUpdateVerifyBuild();
-        UI_LOG_CLEAR("ESP application update");
-        UiLogAdd_P(EspAppUpdateText(result));
-        if(verified) UI_LOG_ADD("New firmware build verified");
-        else UI_LOG_ADD("Build verification failed");
-        UI_LOG_ADD("Next: MAIN SCREEN / diagnostics");
-    }else{
-        UI_LOG_CLEAR("ESP application update");UiLogAdd_P(EspAppUpdateText(result));
-        UI_LOG_ADD("Boot Normal to leave ROM mode");
-    }
-    esp_time_enabled=0;
-    UiLogWait();
-}
+static void do_update_app(void){EspToolLaunch(ESP_TOOL_APP_UPDATE);}
+
 #endif
 
 /* Volatile writes keep entered passwords out of reusable stack memory. */
@@ -854,6 +831,10 @@ enter_password:
 #endif
 
 static u16 startup_tick,stage_tick,last_tick;
+static void dump_status(void){
+    UiClearRow(19);
+    UiPrint_P(2,19,SerialDumpEnabled()?PSTR("Select / [5] SD Serial Dump: ON"):SerialDumpError()?PSTR("Select / [5] SD Serial Dump: ERROR (stopped)"):PSTR("Select / [5] SD Serial Dump: OFF"));
+}
 static u8 startup_stage;
 static u16 startup_ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
 static void __attribute__((noinline)) live_mode(void){
@@ -913,6 +894,7 @@ other_firmware:
     UiClear();
     UI_PRINT(2,1,UNTOOL_TITLE);
     RamStatus(20);
+    dump_status();
     UI_PRINT(4,3,"Setup 1/5: Identify ESP firmware");
     UiPrint_P(4,2,at_ok?PSTR("ESP AT firmware detected"):PSTR("No working AT firmware detected"));
     sprintf_P(diagnostic,PSTR("RX bytes: %lu"),(unsigned long)EspUartRxCount());
@@ -939,12 +921,15 @@ other_firmware:
     UI_PRINT(4,13,"Bundled ESP firmware is included in UN_TOOL.UZE");
     UI_PRINT(4,14,"Install first; no network required");
     UI_PRINT(4,UI_FOOTER_Y,"(A)[1] Install UzeNet firmware  (B)[2] Tools / WiFi");
-    if((InputChooseAB()&BTN_A) && do_flash_only()) setup_wifi();
+    u16 stock_choice=InputChooseABSelect();
+    if(stock_choice&BTN_SELECT){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_DUMP);return;}
+    if((stock_choice&BTN_A) && do_flash_only()) setup_wifi();
     return;
 current:
     g_cfg.at_baud=baud;
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Firmware compatible");
     RamStatus(20);
+    dump_status();
     /* Local identity must stay visible while device/network checks wait. */
     sprintf_P(diagnostic,PSTR("Tool build: %lu"),(unsigned long)ToolInstalledBuild());UiPrint(2,6,diagnostic);
     EspBootloaderStatus(diagnostic,sizeof(diagnostic));UiPrint(2,10,diagnostic);
@@ -1029,7 +1014,7 @@ render_status:
     if(probe || !wifi_ready || EspModeGet()!=ESP_MODE_AT)esp_time_enabled=0;
     else if(!esp_time_enabled)esp_time_enabled=1;
     live_mode();
-    u16 actions=BTN_A|BTN_B|BTN_X;
+    u16 actions=BTN_A|BTN_B|BTN_X|BTN_SELECT;
     if(probe==2 || (wifi_ready && probe!=1)){
         actions|=BTN_Y;
         UiPrint_P(2,17,probe==2?PSTR("(Y)[4] Retry saved SSL - keeps credentials"):PSTR("(Y)[4] Register / replace credentials"));
@@ -1044,6 +1029,7 @@ render_status:
             if(clock.valid&2)snprintf_P(diagnostic,sizeof(diagnostic),PSTR("WiFi checked %us ago; SSL checked %us ago"),clock.wifi,clock.ssl);
             else snprintf_P(diagnostic,sizeof(diagnostic),PSTR("WiFi checked %us ago; SSL not checked"),clock.wifi);
             UiPrint(2,18,diagnostic);draw_tick=now;live_mode();
+            dump_status();
         }
         if((u16)(now-poll_tick)>=300){
             poll_tick=now;
@@ -1059,6 +1045,7 @@ render_status:
         WaitVsync(1);
     }
     while(InputPad()&actions) WaitVsync(1);
+    if(choice&BTN_SELECT){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_DUMP);return;}
     if(probe==1 && !(choice&BTN_X)){
         if(EspAtEnsureCommandMode()) esp_time_enabled=1;
     }

@@ -2,6 +2,7 @@
  * Uzebox project GPL-3.0-or-later. Bus timing follows its Uzebus driver.
  */
 #include "input_keyboard.h"
+#include "serial_dump.h"
 #include <avr/pgmspace.h>
 #include <string.h>
 #ifdef __AVR__
@@ -242,6 +243,7 @@ u8 InputKeyboardGet(u8 port){
 
 /* Number keys are shortcuts only outside text entry and the raw console. */
 u16 InputMenu(void){
+    SerialDumpPoll();
     if(!enabled) InputKeyboardBegin();
     u16 buttons=InputPad();
     for(u8 p=0;p<2;p++){
@@ -250,6 +252,7 @@ u16 InputMenu(void){
         if(key=='2' || key==27) buttons|=BTN_B;
         if(key=='3') buttons|=BTN_X;
         if(key=='4') buttons|=BTN_Y;
+        if(key=='5') buttons|=BTN_SELECT;
         if(key==128) buttons|=BTN_UP;
         if(key==129) buttons|=BTN_DOWN;
         if(key==130) buttons|=BTN_LEFT;

@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install FAT image test tool
+        run: sudo apt-get update && sudo apt-get install -y dosfstools
       - name: Host and packaging regressions
         working-directory: client-programs/UNTool
         run: sh tests/run_host_tests.sh

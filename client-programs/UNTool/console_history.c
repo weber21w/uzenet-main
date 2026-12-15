@@ -1,3 +1,4 @@
+#include "serial_dump.h"
 #include "console_history.h"
 #include "spiram.h"
 #include "ui_layout.h"
@@ -16,7 +17,7 @@ static void clear_line(void){
 }
 u8 ConsoleHistoryInit(void){
     head=back=column=row=0;count=1;
-    if(!SpiRamInit())return 0;
+    if(!SerialDumpRamInit())return 0;
     clear_line();return 1;
 }
 void ConsoleHistoryLive(void){back=0;}

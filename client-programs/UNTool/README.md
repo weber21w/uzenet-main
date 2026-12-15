@@ -67,3 +67,6 @@ character count, and blink the insertion cursor rather than the selected key.
 Frames stay in place while the field and selection cells change. Enrollment now
 runs in a separate embedded helper to leave room for the UI; the SD card still
 needs only UN_TOOL.UZE.
+
+Raw serial capture is off on fresh starts. Use Select / 5 on the main screen;
+see [SD Serial Dump](docs/SD_SERIAL_DUMP.md) for capture, stop and decoding steps.

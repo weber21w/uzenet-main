@@ -20,6 +20,7 @@
 #include "esp_mode.h"
 #include "connection_status.h"
 #include "ram_probe.h"
+#include "serial_dump.h"
 
 Config g_cfg;
 u8 esp_time_enabled;
@@ -31,6 +32,9 @@ static char screen[24][87];
 static u8 wifi,ssl,checks,resets,launched,raw,failed_restore;
 static u8 enrolled,wifi_setup,last_tool;
 static u16 choice;static u8 help_enabled,stock,versions;
+static u8 dump_on,dump_error;
+u8 SerialDumpEnabled(void){return dump_on;}
+u8 SerialDumpError(void){return dump_error;}
 char esp_at_version[32];
 u8 EspAtReadVersion(void){versions++;strcpy(esp_at_version,"1.7.4.0 (stock)");return 1;}
 u8 HelpStateEnabled(void){return help_enabled;}
@@ -77,10 +81,11 @@ u8 EspProbeWasCancelled(void){return 0;}
 u32 ToolInstalledBuild(void){return UNTOOL_BUILD;}
 u8 UzenetResumeBootSsl(void){assert(resets==1+2*checks);checks++;raw=ssl==1&&!failed_restore;return raw;}
 u8 UzenetCheckSslAutoconnect(void){assert(resets==2*checks);assert(uzenet_ssl_progress&&esp_apply_progress);uzenet_ssl_progress(UZSSL_WAIT,1);WaitVsync(120);esp_apply_progress(0);return failed_restore?2:ssl;}
-void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG)&&!esp_time_enabled);launched++;last_tool=action;}
+void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG||action==ESP_TOOL_DUMP)&&!esp_time_enabled);launched++;last_tool=action;}
 u16 InputPad(void){return cancel_wifi?BTN_B:0;}
 u16 InputMenu(void){if(live_test){assert(++inputs<1500);if(live_test==1){wifi=1;return checks?BTN_B:0;}if(live_test==2)return live_pings>=3?BTN_B:0;unknown_mode=1;return inputs>400?BTN_B:0;}if(!inputs++)return choice;assert(inputs<3);return BTN_B;}
 u16 InputChooseAB(void){assert(stock);return BTN_B;}
+u16 InputChooseABSelect(void){assert(stock);return choice==BTN_SELECT?BTN_SELECT:BTN_B;}
 void EspTimeIdle(void){assert(!raw||!esp_time_enabled);}
 static void show_time(void){}
 static u8 probe_with_screen(u32* baud){(void)baud;assert(0);return 0;}
@@ -116,6 +121,9 @@ int main(void){
     run(1,0,BTN_A,1);assert(last_tool==ESP_TOOL_DIAG&&!enrolled&&!wifi_setup);
     run(1,1,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Setup 5/5 verified"));
     run(1,1,BTN_X,0);assert(launched==1&&raw);
+    run(1,1,BTN_SELECT,0);assert(last_tool==ESP_TOOL_DUMP&&raw&&strstr(screen[19],"SD Serial Dump: OFF"));
+    dump_on=1;run(1,1,BTN_SELECT,0);assert(last_tool==ESP_TOOL_DUMP&&strstr(screen[19],"SD Serial Dump: ON"));dump_on=0;
+    dump_error=1;run(1,1,BTN_SELECT,0);assert(last_tool==ESP_TOOL_DUMP&&strstr(screen[19],"ERROR (stopped)"));dump_error=0;
     run(1,1,BTN_B,0);assert(!launched&&!raw);
     run(1,0,BTN_X,0);assert(launched==1);
     run(0,0,BTN_X,0);assert(wifi_setup==1&&!launched&&!enrolled);

@@ -4,9 +4,11 @@
 #include "esp_hw.h"
 #include "video_sync.h"
 void InstallerRun(void);
+void InstallerUpdateAppRun(void);
 int main(void){
     EspUartInit();EspHwInit();u8 action=EspToolResume();DiagInit(0);
     VideoSyncSetRendering(20,192);
     if(action==ESP_TOOL_INSTALL)InstallerRun();
+    else if(action==ESP_TOOL_APP_UPDATE)InstallerUpdateAppRun();
     for(;;)EspToolLaunch(ESP_TOOL_RETURN);
 }

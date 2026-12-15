@@ -31,6 +31,7 @@ void SetRenderingParameters(u8 first,u8 lines);
 void Print(u8 x,u8 y,const char* s);
 u16 ReadJoypad(u8 pad);
 void InitUartRxBuffer(void);
+extern volatile u8 uart_rx_faults;
 void InitUartTxBuffer(void);
 bool IsUartRxBufferEmpty(void);
 bool IsUartTxBufferFull(void);

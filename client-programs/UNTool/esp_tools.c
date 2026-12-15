@@ -1,3 +1,4 @@
+#include "serial_dump.h"
 #include "esp_tools.h"
 #include "esp_cfg.h"
 #include "diagnostics.h"
@@ -21,12 +22,13 @@ static u8 checksum(u8 action){
     return action;
 }
 void EspToolSave(u8 action){
+    SerialDumpSave(action);
     u8 h[8]={'E','S','P','T',2|((g_cfg_dirty&3)<<4),action,checksum(action),0};
     h[7]=~h[6]; ram_bus();
     SpiRamWriteFrom(MARKER_BANK,MARKER_ADDR+8,&g_cfg,sizeof(g_cfg));
     SpiRamWriteFrom(MARKER_BANK,MARKER_ADDR,h,sizeof(h));
 }
-u8 EspToolResume(void){
+static u8 resume_action(void){
     u8 h[8]; ram_bus();
     SpiRamReadInto(MARKER_BANK,MARKER_ADDR,h,sizeof(h));
     SpiRamWriteU8(MARKER_BANK,MARKER_ADDR,0); /* consume before any startup work */
@@ -34,12 +36,13 @@ u8 EspToolResume(void){
 #if UNTOOL_LAN_TERMINAL
         && h[5]!=ESP_TOOL_LAN
 #endif
-        && h[5]!=ESP_TOOL_RAM_TEST) || (u8)(h[6]^h[7])!=255) return 0;
+        && h[5]!=ESP_TOOL_RAM_TEST && h[5]!=ESP_TOOL_APP_UPDATE && h[5]!=ESP_TOOL_DUMP) || (u8)(h[6]^h[7])!=255) return 0;
     SpiRamReadInto(MARKER_BANK,MARKER_ADDR+8,&g_cfg,sizeof(g_cfg));
     if(checksum(h[5])!=h[6]) return 0;
     g_cfg_dirty=(h[4]>>4)&3;
     return h[5];
 }
+u8 EspToolResume(void){u8 action=resume_action();SerialDumpResume(action!=0);return action;}
 void __attribute__((noinline)) EspToolLaunch(u8 action){
     if(!EspToolLoaderAvailable()){
         UI_LOG_CLEAR("Bootloader 5 required");
@@ -47,7 +50,7 @@ void __attribute__((noinline)) EspToolLaunch(u8 action){
         UiLogWait(); return;
     }
     UI_LOG_CLEAR("Loading tool...");
-    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:action==ESP_TOOL_INSTALL?ESP_INSTALL_OFFSET:action==ESP_TOOL_CONSOLE?ESP_TERMINAL_OFFSET:(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY)?ESP_WIFI_OFFSET:(action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE)?ESP_ENROLL_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP||action==ESP_TOOL_REPAIR||action==ESP_TOOL_DISPLAY||action==ESP_TOOL_SUMMARY||action==ESP_TOOL_RAM_TEST
+    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE)?ESP_INSTALL_OFFSET:action==ESP_TOOL_DUMP?ESP_DUMP_OFFSET:action==ESP_TOOL_CONSOLE?ESP_TERMINAL_OFFSET:(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY)?ESP_WIFI_OFFSET:(action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE)?ESP_ENROLL_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP||action==ESP_TOOL_REPAIR||action==ESP_TOOL_DISPLAY||action==ESP_TOOL_SUMMARY||action==ESP_TOOL_RAM_TEST
 #if UNTOOL_LAN_TERMINAL
         ||action==ESP_TOOL_LAN
 #endif

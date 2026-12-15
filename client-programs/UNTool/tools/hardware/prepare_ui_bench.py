@@ -24,8 +24,8 @@ def main():
     original=(a.source/'UNTool.c').read_text()
     text='#include "ui_snapshot.h"\n#define HelpStateEnabled BenchHelpDisabled\n'+original
     text=text.replace('main(void)','UnusedOriginalMain(void)')
-    text=replace_once(text,'    if((InputChooseAB()&BTN_A) && do_flash_only()) setup_wifi();','    BenchSnapshot();')
-    text=replace_once(text,'    u16 actions=BTN_A|BTN_B|BTN_X;','    BenchSnapshot();\n    u16 actions=BTN_A|BTN_B|BTN_X;')
+    text=replace_once(text,'    u16 stock_choice=InputChooseABSelect();','    BenchSnapshot();\n    u16 stock_choice=BTN_B;')
+    text=replace_once(text,'    u16 actions=BTN_A|BTN_B|BTN_X|BTN_SELECT;','    BenchSnapshot();\n    u16 actions=BTN_A|BTN_B|BTN_X|BTN_SELECT;')
     text+='''
 int __attribute__((section(".text"))) main(void){
     BenchStart();EspUartInit();EspHwInit();EspSpiDeselect();

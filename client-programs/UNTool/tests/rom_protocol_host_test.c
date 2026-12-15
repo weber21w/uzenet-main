@@ -43,6 +43,7 @@ static unsigned sd_reads,sd_seeks;
 static const u8* spi_data;
 static u16 spi_pos;
 static u16 spi_limit;
+static u8 spi_open;
 
 u8 SpiRamInitGetSize(void){ return 2u; }
 u8 SpiRamReadU8(u8 bank,u16 addr){ (void)bank; return spi_data ? spi_data[addr] : 0u; }
@@ -51,9 +52,9 @@ void SpiRamReadInto(u8 bank,u16 addr,void* dst,u16 len){
 	(void)bank; if(spi_data) memcpy(dst,spi_data+addr,len); else memset(dst,0,len);
 }
 void SpiRamWriteFrom(u8 bank,u16 addr,void* src,u16 len){ (void)bank; (void)addr; (void)src; (void)len; }
-void SpiRamSeqReadStart(u8 bank,u16 addr){ (void)bank; spi_pos=addr; }
+void SpiRamSeqReadStart(u8 bank,u16 addr){ (void)bank;assert(!spi_open);spi_open=1;spi_pos=addr; }
 u8 SpiRamSeqReadU8(void){ assert(spi_data && spi_pos<spi_limit); return spi_data[spi_pos++]; }
-void SpiRamSeqReadEnd(void){}
+void SpiRamSeqReadEnd(void){assert(spi_open);spi_open=0;}
 void SpiRamSeqWriteStart(u8 bank,u16 addr){ (void)bank; (void)addr; }
 void SpiRamSeqWriteU8(u8 value){ (void)value; }
 void SpiRamSeqWriteEnd(void){}
@@ -157,6 +158,7 @@ void EspUartFlushRx(void){ rx_pos=rx_len; }
 u8 EspUartReadLine(char* line,u8 max,u16 frames){ (void)line; (void)max; (void)frames; return 0; }
 
 void EspUartPut(u8 c){
+    assert(!spi_open); /* Serial capture may use SPI RAM from UART hooks. */
 	assert(wire_len<MAX_WIRE);
 	wire[wire_len++]=c;
 	if(c==0xC0 && wire_len>1) finish_command();

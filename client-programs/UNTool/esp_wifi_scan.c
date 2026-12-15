@@ -1,3 +1,4 @@
+#include "serial_dump.h"
 #include "input_keyboard.h"
 #include "esp_wifi_scan.h"
 #include "esp_at_cmd.h"
@@ -250,22 +251,23 @@ static u8 __attribute__((noinline)) capture_scan_to_spi(void){
 	while((u16)(GetVsyncCounter()-start)<600 && !done && !error){
 		s16 rr=EspUartGet();
 		if(rr>=0){
-			u8 writing=(raw_bytes<AP_RAW_LIMIT);
-			if(writing)
-				SpiRamSeqWriteStart(AP_SPI_BANK,
-					(u16)(AP_RAW_BASE+raw_bytes));
+            u8 chunk[24],used=0;u16 base=raw_bytes;
 			do{
 				u8 c=(u8)rr;
 				if(raw_bytes<AP_RAW_LIMIT){
-					SpiRamSeqWriteU8(c);
+					chunk[used++]=c;
 					raw_bytes++;
+                    if(used==sizeof(chunk)){
+                        SpiRamWriteFrom(AP_SPI_BANK,AP_RAW_BASE+base,chunk,used);
+                        used=0;base=raw_bytes;
+                    }
 				}else{
 					ap_truncated=1;
 				}
 				feed_terminal(c,token,&token_len,&done,&error);
 				rr=EspUartGet();
 			}while(rr>=0);
-			if(writing) SpiRamSeqWriteEnd();
+            if(used)SpiRamWriteFrom(AP_SPI_BANK,AP_RAW_BASE+base,chunk,used);
 		}else{
 			WaitVsync(1);
 		}
@@ -501,7 +503,7 @@ rescan:
 	ap_count=0;
 	ap_truncated=0;
 	/* Retry on each scan: a failed probe is not a capacity measurement. */
-	use_spiram=SpiRamInit();
+	use_spiram=SerialDumpRamInit();
 	UiClear();
 	UI_PRINT(2,0,"WiFi scan");
 	if(use_spiram){
