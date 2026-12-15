@@ -1,0 +1,99 @@
+{
+  "passed": true,
+  "before_published_build": 2,
+  "before": {
+    "saves": 2880,
+    "approaches": 3040,
+    "save_percent": 94.7,
+    "per_side": [
+      {
+        "side": "left",
+        "saves": 690,
+        "approaches": 730
+      },
+      {
+        "side": "right",
+        "saves": 690,
+        "approaches": 730
+      },
+      {
+        "side": "top",
+        "saves": 750,
+        "approaches": 790
+      },
+      {
+        "side": "bottom",
+        "saves": 750,
+        "approaches": 790
+      }
+    ]
+  },
+  "after": {
+    "saves": 1714,
+    "approaches": 3040,
+    "save_percent": 56.4,
+    "per_side": [
+      {
+        "side": "left",
+        "saves": 410,
+        "approaches": 730
+      },
+      {
+        "side": "right",
+        "saves": 413,
+        "approaches": 730
+      },
+      {
+        "side": "top",
+        "saves": 444,
+        "approaches": 790
+      },
+      {
+        "side": "bottom",
+        "saves": 447,
+        "approaches": 790
+      }
+    ]
+  },
+  "human_speed_pixels_per_field": 4,
+  "bot_speed_pixels_per_field": 4,
+  "observation_interval_fields": [
+    13,
+    24
+  ],
+  "aim_error_pixels": 10,
+  "scope": "Deterministic incoming-flight fixtures across all four sides, three distances, two speeds, three tangential velocities, nine impact positions and five initial paddle positions. Synthetic return rate, not a predicted human win rate.",
+  "local_candidate_rom_sha256": "34fa037738e6ff1fc0c80a4f1d719bbc0cd845c28973ada37cdd660d34d5fed7",
+  "uses_standard_joypad_movement": true,
+  "previous_joypad_tuning": {
+    "saves": 1996,
+    "approaches": 3040,
+    "save_percent": 65.7,
+    "per_side": [
+      {
+        "side": "left",
+        "saves": 477,
+        "approaches": 730
+      },
+      {
+        "side": "right",
+        "saves": 481,
+        "approaches": 730
+      },
+      {
+        "side": "top",
+        "saves": 517,
+        "approaches": 790
+      },
+      {
+        "side": "bottom",
+        "saves": 521,
+        "approaches": 790
+      }
+    ]
+  },
+  "settle_and_reverse_pause_fields": 24,
+  "retarget_threshold_pixels": 8,
+  "aim_error_policy": "One consistent error while incoming balls occupy the bot; no new random offset on each observation.",
+  "pause_can_extend_observation_interval": true
+}

@@ -1,0 +1,36 @@
+{
+  "verified_on": "2026-12-15",
+  "rom": "default/QuadraPong.uze",
+  "rom_bytes": 79580,
+  "rom_sha256": "1501e8fee072ff3bd0cc522be531670fe3d57a733544148e31924086f0d5430e",
+  "opening_serve_seconds": 1,
+  "extra_ball_seconds_after_opening_serve": [
+    45,
+    90,
+    150
+  ],
+  "scored_ball_respawn_seconds": 1,
+  "pacing_checks": [
+    "No ball enters before its stage",
+    "Scoring preserves the ramp countdown",
+    "Snapshot replay reproduces a stage transition across tick wrap",
+    "A decided winner stops further spawns"
+  ],
+  "single_padded_uze_with_embedded_payload": true,
+  "fresh_checkout_rom_matches_emulator_tested_rom": true,
+  "main_repo_base_commit": "9d2a18defac1cfc9ec808371c1d15beb18bf4bf1",
+  "host_checks": {
+    "passed": true,
+    "command": "ASAN_OPTIONS=detect_leaks=0 make check UZEBOX_ROOT=/absolute/path/to/uzebox-master",
+    "address_sanitizer": true,
+    "undefined_behavior_sanitizer": true,
+    "leak_sanitizer": false,
+    "leak_sanitizer_note": "Unsupported under the execution sandbox ptrace environment"
+  },
+  "emulator_smoke": {
+    "passed": true,
+    "audio_underruns": 0,
+    "stack_gap_bytes": 689
+  },
+  "publication_note": "This checkout is newer than the website build-3 ROM documented in tests/publication.json. Historical validation reports retain their original ROM hashes."
+}

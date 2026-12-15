@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "rom_sha256": "34fa037738e6ff1fc0c80a4f1d719bbc0cd845c28973ada37cdd660d34d5fed7",
+  "scenarios": {
+    "sides": 4,
+    "fields_each": 300,
+    "stationary_warmup_fields": 60
+  },
+  "before": {
+    "stationary_moves_after_settling": 64,
+    "stationary_reversals": 32,
+    "monotonic_drift_reversals": 20
+  },
+  "after": {
+    "stationary_moves_after_settling": 0,
+    "stationary_reversals": 0,
+    "monotonic_drift_reversals": 4
+  },
+  "minimum_idle_fields_before_reversal": 24,
+  "joypad_speed_pixels_per_field": 4,
+  "scope": "Actual bot decision and paddle movement functions with fixed approach distance: constant observed ball axis, then a slowly moving observed axis. Physics-independent observation fixtures isolate target chatter; separate gameplay/restore tests cover contacts and deterministic AI state."
+}

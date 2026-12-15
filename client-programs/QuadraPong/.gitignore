@@ -1,0 +1,11 @@
+/default/*
+!/default/Makefile
+!/default/QuadraPong.uze
+/data/graphics.inc
+/data/network_compat.h
+/data/payload.bin
+/data/build.json
+/data/audio.inc
+/data/audio.bin
+__pycache__/
+core

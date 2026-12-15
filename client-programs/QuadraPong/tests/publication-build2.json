@@ -1,0 +1,79 @@
+{
+  "published": true,
+  "verified": true,
+  "room_rom_id": "QPONG002",
+  "id": 38,
+  "build": 2,
+  "version": "0.2",
+  "rom_sha256": "801e89c89362b506a9b2ba15c3f626ec364eee5a1327a668394ee786c1b03c47",
+  "rom_bytes": 79580,
+  "download": "https://uzenet.us/api/roms/38/download",
+  "page": "https://uzenet.us/roms.html#quadrapong",
+  "public_assets": [
+    {
+      "name": "QUADPONG.UZE",
+      "status": 200,
+      "bytes": 79580,
+      "sha256": "801e89c89362b506a9b2ba15c3f626ec364eee5a1327a668394ee786c1b03c47"
+    },
+    {
+      "name": "README.txt",
+      "status": 200,
+      "bytes": 2263,
+      "sha256": "c829d27a5276a180136761ccdfe2839cd86e4940302de7587b21fe8ccd06b4a1"
+    },
+    {
+      "name": "audio-results.json",
+      "status": 200,
+      "bytes": 2526,
+      "sha256": "c178861a8fc2c426c0dc54d898d16a692c3bdb65de166411a4fb538364b025db"
+    },
+    {
+      "name": "four-emulator-results.json",
+      "status": 200,
+      "bytes": 63751,
+      "sha256": "9e3c31344f8f5bd5dbd94b992c9dda4b39d21824f7c28c1f7e0523da040cf25d"
+    },
+    {
+      "name": "gameplay.png",
+      "status": 200,
+      "bytes": 1716,
+      "sha256": "b74ad458ddd186c5b437da79938840e4cf0d5f11ee1e8202042d3f45656acabf"
+    },
+    {
+      "name": "sound-effects.wav",
+      "status": 200,
+      "bytes": 21574,
+      "sha256": "1e548eb9bf8c0e91b7080c853d959a27ad79f15429f647b4ffa4aac43ae16e9b"
+    },
+    {
+      "name": "source-reproduction.json",
+      "status": 200,
+      "bytes": 205,
+      "sha256": "5634b266912ebca425f68fee7160c7a98acb33c55306d4ec804ea7b25ee34938"
+    },
+    {
+      "name": "source.tar.gz",
+      "status": 200,
+      "bytes": 798945,
+      "sha256": "ff0abd28b2aee10150fc4bc55d969e8592c28810d48302d662c04cdb8bb22a64"
+    },
+    {
+      "name": "validation.json",
+      "status": 200,
+      "bytes": 82012,
+      "sha256": "ff62e6de91cd8d2c7f76546fd8086b6133ef563088f49f3558635c705350f85e"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "status": 200,
+      "bytes": 750,
+      "sha256": "c3e5828747b3937601ec185d9506fd90af534083b24ad77ab9a75839bed06187"
+    }
+  ],
+  "source_reproduced_exact_rom": true,
+  "catalog_verified": true,
+  "room_id_lookup_verified": true,
+  "all_card_assets_verified": true,
+  "previous_release_retained": true
+}

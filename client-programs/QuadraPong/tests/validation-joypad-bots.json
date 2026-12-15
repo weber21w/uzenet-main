@@ -1,0 +1,280 @@
+{
+  "game_id": "QPONG002",
+  "rom_sha256": "c61c1d4c66e48dd577959d1673228eeb0c32af8f5bda49e6e597e5c523ac8959",
+  "rom_bytes": 79580,
+  "flash_bytes": 42932,
+  "static_sram_bytes": 3234,
+  "host_checks_passed": true,
+  "authority_soak_batches_offered": 9600,
+  "authority_soak_batches_delivered": 8852,
+  "firmware_transport_layouts": [
+    [
+      1,
+      2,
+      4,
+      8
+    ],
+    [
+      5,
+      10
+    ]
+  ],
+  "local_emulator": {
+    "passed": true,
+    "stack": {
+      "ok": 1,
+      "minimum_sp": 4194,
+      "word_pc": 10131,
+      "cycle": 316669768,
+      "instructions": 361968935,
+      "sph_pairs": 24270,
+      "raw_minimum_sp": 4194
+    },
+    "static_end": 3490,
+    "gap_bytes": 705,
+    "game_state": [
+      205,
+      4,
+      0,
+      0,
+      229,
+      173,
+      148,
+      252
+    ],
+    "audio": null,
+    "audio_underruns": 0,
+    "fixture": null
+  },
+  "avr_authority_fixture": {
+    "passed": null,
+    "status": "not_rerun_for_this_ROM",
+    "previous_validation_record": "tests/validation-bots-half-speed.json",
+    "previous_rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d"
+  },
+  "hardware_verified": false,
+  "authority_protocol": 4,
+  "four_emulators": {
+    "passed": null,
+    "status": "not_rerun_for_this_ROM",
+    "previous_validation_record": "tests/validation-bots-half-speed.json",
+    "previous_rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d"
+  },
+  "paddles": {
+    "left_right_hitbox_pixels": [
+      8,
+      16
+    ],
+    "top_bottom_hitbox_pixels": [
+      16,
+      8
+    ],
+    "vertical_axis_range": [
+      48,
+      128
+    ],
+    "horizontal_axis_range": [
+      80,
+      160
+    ],
+    "render_reserved_ram_tiles": 8
+  },
+  "goals": {
+    "opening_pixels_per_side": 96,
+    "paddle_coverage_fraction": "1/6",
+    "paddle_travel_pixels_per_side": 80,
+    "vertical_opening": [
+      48,
+      144
+    ],
+    "horizontal_opening": [
+      80,
+      176
+    ]
+  },
+  "scores": {
+    "red_tiles": [
+      2,
+      0
+    ],
+    "green_tiles": [
+      28,
+      22
+    ],
+    "blue_tiles": [
+      28,
+      0
+    ],
+    "yellow_tiles": [
+      2,
+      22
+    ],
+    "background": "wall grid baked into existing colored digit tiles",
+    "extra_tiles": 0
+  },
+  "preview": {
+    "native_pixels": [
+      256,
+      192
+    ],
+    "export_pixels": [
+      512,
+      384
+    ],
+    "source": "emulator composed VRAM and RAM tiles after ProcessSprites",
+    "file": "default/emulator-test/game.png"
+  },
+  "gameplay": {
+    "mode": "classic Pong",
+    "shots": false,
+    "stuns": false,
+    "opening_and_respawn_countdown_fields": 60,
+    "maximum_balls": 4
+  },
+  "audio": {
+    "codec": {
+      "codec": "adaptive 4-bit PCM, sixteen step sizes",
+      "sample_rate": 15734,
+      "effects": [
+        {
+          "name": "paddle",
+          "compressed_bytes": 256,
+          "samples": 512,
+          "duration_ms": 32.5,
+          "mean_error": 0.654
+        },
+        {
+          "name": "wall",
+          "compressed_bytes": 256,
+          "samples": 512,
+          "duration_ms": 32.5,
+          "mean_error": 0.283
+        },
+        {
+          "name": "serve",
+          "compressed_bytes": 512,
+          "samples": 1024,
+          "duration_ms": 65.1,
+          "mean_error": 1.395
+        },
+        {
+          "name": "goal",
+          "compressed_bytes": 768,
+          "samples": 1536,
+          "duration_ms": 97.6,
+          "mean_error": 1.294
+        },
+        {
+          "name": "elimination",
+          "compressed_bytes": 1024,
+          "samples": 2048,
+          "duration_ms": 130.2,
+          "mean_error": 1.319
+        },
+        {
+          "name": "winner",
+          "compressed_bytes": 2048,
+          "samples": 4096,
+          "duration_ms": 260.3,
+          "mean_error": 1.274
+        }
+      ]
+    },
+    "compressed_sample_bytes": 4864,
+    "ring_bytes": 512,
+    "foreground_decode": true,
+    "network_refill_chunk_samples": 32,
+    "packed_in_single_uze": true,
+    "emulator": {
+      "passed": null,
+      "status": "waveform_and_sync_checks_not_rerun_for_this_ROM",
+      "previous_validation_record": "tests/validation-bots-half-speed.json",
+      "previous_rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d"
+    },
+    "preview": "default/audio/emulator-preview.wav",
+    "host_checks_passed": true,
+    "local_emulator_playback_checked": true
+  },
+  "packaging": {
+    "single_file": "default/QuadraPong.uze",
+    "packrom_dependency": true,
+    "padded_application_bytes": 61440,
+    "payload_bytes": 17628,
+    "separate_runtime_files": false
+  },
+  "publication": {
+    "current_candidate_published": false,
+    "previous_published_build": 2,
+    "previous_publication_record": "tests/publication.json",
+    "previous_validation_record": "tests/validation-build2.json"
+  },
+  "bot_tuning": {
+    "passed": true,
+    "before_published_build": 2,
+    "before": {
+      "saves": 2880,
+      "approaches": 3040,
+      "save_percent": 94.7,
+      "per_side": [
+        {
+          "side": "left",
+          "saves": 690,
+          "approaches": 730
+        },
+        {
+          "side": "right",
+          "saves": 690,
+          "approaches": 730
+        },
+        {
+          "side": "top",
+          "saves": 750,
+          "approaches": 790
+        },
+        {
+          "side": "bottom",
+          "saves": 750,
+          "approaches": 790
+        }
+      ]
+    },
+    "after": {
+      "saves": 1996,
+      "approaches": 3040,
+      "save_percent": 65.7,
+      "per_side": [
+        {
+          "side": "left",
+          "saves": 477,
+          "approaches": 730
+        },
+        {
+          "side": "right",
+          "saves": 481,
+          "approaches": 730
+        },
+        {
+          "side": "top",
+          "saves": 517,
+          "approaches": 790
+        },
+        {
+          "side": "bottom",
+          "saves": 521,
+          "approaches": 790
+        }
+      ]
+    },
+    "human_speed_pixels_per_field": 4,
+    "bot_speed_pixels_per_field": 4,
+    "observation_interval_fields": [
+      13,
+      24
+    ],
+    "aim_error_pixels": 10,
+    "scope": "Deterministic incoming-flight fixtures across all four sides, three distances, two speeds, three tangential velocities, nine impact positions and five initial paddle positions. Synthetic return rate, not a predicted human win rate.",
+    "local_candidate_rom_sha256": "c61c1d4c66e48dd577959d1673228eeb0c32af8f5bda49e6e597e5c523ac8959",
+    "uses_standard_joypad_movement": true
+  },
+  "verification_scope": "Joypad-speed correction: sanitized host gameplay, bot behavior, controls, sound, ownership/transport regressions, and full-ROM local emulator check. Earlier four-emulator and AVR waveform results are retained separately, not claimed for this ROM."
+}

@@ -1,0 +1,4122 @@
+{
+  "game_id": "QPONG002",
+  "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+  "rom_bytes": 79580,
+  "flash_bytes": 42942,
+  "static_sram_bytes": 3234,
+  "host_checks_passed": true,
+  "authority_soak_batches_offered": 9600,
+  "authority_soak_batches_delivered": 8852,
+  "firmware_transport_layouts": [
+    [
+      1,
+      2,
+      4,
+      8
+    ],
+    [
+      5,
+      10
+    ]
+  ],
+  "local_emulator": {
+    "passed": true,
+    "stack": {
+      "ok": 1,
+      "minimum_sp": 4194,
+      "word_pc": 10131,
+      "cycle": 224160988,
+      "instructions": 362645831,
+      "sph_pairs": 24574,
+      "raw_minimum_sp": 4194
+    },
+    "static_end": 3490,
+    "gap_bytes": 705,
+    "game_state": [
+      205,
+      4,
+      0,
+      0,
+      33,
+      241,
+      21,
+      103
+    ],
+    "audio": null,
+    "audio_underruns": 0,
+    "fixture": null
+  },
+  "avr_authority_fixture": {
+    "passed": true,
+    "stack": {
+      "ok": 1,
+      "minimum_sp": 4131,
+      "word_pc": 9885,
+      "cycle": 33486950,
+      "instructions": 669266176,
+      "sph_pairs": 55409,
+      "raw_minimum_sp": 4131
+    },
+    "static_end": 3497,
+    "gap_bytes": 635,
+    "game_state": [
+      240,
+      3,
+      0,
+      0,
+      17,
+      0,
+      0,
+      0
+    ],
+    "audio": {
+      "passed": true,
+      "effects": [
+        {
+          "name": "paddle",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 512,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6071,
+            "910": 432
+          }
+        },
+        {
+          "name": "wall",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 512,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6071,
+            "910": 432
+          }
+        },
+        {
+          "name": "serve",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 1024,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6071,
+            "910": 432
+          }
+        },
+        {
+          "name": "goal",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 1536,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6069,
+            "910": 432,
+            "1822": 1,
+            "1818": 1
+          }
+        },
+        {
+          "name": "elimination",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 2048,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6071,
+            "910": 432
+          }
+        },
+        {
+          "name": "winner",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 4096,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6071,
+            "910": 432
+          }
+        }
+      ],
+      "consumer_paths": [
+        {
+          "name": "sample",
+          "body_plus_return_cycles": 55
+        },
+        {
+          "name": "idle",
+          "body_plus_return_cycles": 55
+        },
+        {
+          "name": "underrun",
+          "body_plus_return_cycles": 55
+        },
+        {
+          "name": "saturated",
+          "body_plus_return_cycles": 55
+        }
+      ],
+      "underruns": 0,
+      "reference": "Decoded synthesized WAVs compared byte-for-byte with actual AVR OCR2A writes"
+    },
+    "audio_underruns": 0,
+    "fixture": {
+      "fixture_steps": 2048,
+      "fixture_handoffs": 64,
+      "fixture_messages": 1536,
+      "fixture_overruns": 0
+    }
+  },
+  "hardware_verified": false,
+  "authority_protocol": 4,
+  "four_emulators": {
+    "passed": true,
+    "matches": 11,
+    "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+    "packets": {
+      "offered": 19692,
+      "dropped": 1437,
+      "delivered": 19060,
+      "duplicates": 978,
+      "reordered": 4333,
+      "late_offers_consumed_after_save": 11
+    },
+    "minimum_stack_gap_bytes": 650,
+    "local_response_checks": 12684,
+    "uart_overruns": 0,
+    "all_scores_and_owners_converged": true,
+    "cases": [
+      {
+        "passed": true,
+        "case": "close",
+        "target": 0,
+        "react": "arrival",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 500,
+        "one_way_delay_ms": 60,
+        "jitter_ms": 80,
+        "loss_percent": 5,
+        "packets": {
+          "offered": 1214,
+          "dropped": 67,
+          "delivered": 1192,
+          "duplicates": 60,
+          "reordered": 278,
+          "late_offers_consumed_after_save": 5
+        },
+        "saves": [
+          {
+            "field": 77,
+            "tick": 78,
+            "axis": 84,
+            "epoch": 1
+          }
+        ],
+        "states": [
+          {
+            "tick": 501,
+            "axes": [
+              84,
+              88,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              25600,
+              7808,
+              1024,
+              -640,
+              1
+            ],
+            "meta": [
+              1,
+              0,
+              108,
+              0,
+              2,
+              0,
+              15,
+              0,
+              1024,
+              -640,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              84,
+              88,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              25600,
+              7808,
+              1024,
+              -640,
+              1
+            ],
+            "meta": [
+              1,
+              108,
+              296,
+              0,
+              2,
+              0,
+              15,
+              0,
+              -1024,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              84,
+              88,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              25600,
+              7808,
+              1024,
+              -640,
+              1
+            ],
+            "meta": [
+              1,
+              108,
+              316,
+              0,
+              2,
+              0,
+              15,
+              0,
+              -1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              84,
+              88,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              25600,
+              7808,
+              1024,
+              -640,
+              1
+            ],
+            "meta": [
+              1,
+              108,
+              304,
+              0,
+              2,
+              0,
+              15,
+              0,
+              -1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          4,
+          0,
+          0,
+          0
+        ],
+        "input_checks": 1,
+        "local_response_checks": 0,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 0,
+        "stack_gap_bytes": [
+          658,
+          693,
+          730,
+          730
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      },
+      {
+        "passed": true,
+        "case": "close",
+        "target": 1,
+        "react": "arrival",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 500,
+        "one_way_delay_ms": 60,
+        "jitter_ms": 80,
+        "loss_percent": 5,
+        "packets": {
+          "offered": 1181,
+          "dropped": 63,
+          "delivered": 1164,
+          "duplicates": 59,
+          "reordered": 273,
+          "late_offers_consumed_after_save": 2
+        },
+        "saves": [
+          {
+            "field": 176,
+            "tick": 177,
+            "axis": 87,
+            "epoch": 1
+          }
+        ],
+        "states": [
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              87,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              43008,
+              8320,
+              -1024,
+              -832,
+              1
+            ],
+            "meta": [
+              1,
+              207,
+              187,
+              1,
+              2,
+              0,
+              15,
+              0,
+              1024,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              87,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              43008,
+              8320,
+              -1024,
+              -832,
+              1
+            ],
+            "meta": [
+              1,
+              0,
+              207,
+              1,
+              2,
+              0,
+              15,
+              0,
+              -1024,
+              -832,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              87,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              43008,
+              8320,
+              -1024,
+              -832,
+              1
+            ],
+            "meta": [
+              1,
+              207,
+              235,
+              1,
+              2,
+              0,
+              15,
+              0,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              87,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              43008,
+              8320,
+              -1024,
+              -832,
+              1
+            ],
+            "meta": [
+              1,
+              207,
+              205,
+              1,
+              2,
+              0,
+              15,
+              0,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "input_checks": 1,
+        "local_response_checks": 0,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 0,
+        "stack_gap_bytes": [
+          693,
+          658,
+          730,
+          730
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      },
+      {
+        "passed": true,
+        "case": "close",
+        "target": 2,
+        "react": "arrival",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 500,
+        "one_way_delay_ms": 60,
+        "jitter_ms": 80,
+        "loss_percent": 5,
+        "packets": {
+          "offered": 1181,
+          "dropped": 63,
+          "delivered": 1160,
+          "duplicates": 59,
+          "reordered": 287,
+          "late_offers_consumed_after_save": 2
+        },
+        "saves": [
+          {
+            "field": 173,
+            "tick": 174,
+            "axis": 116,
+            "epoch": 1
+          }
+        ],
+        "states": [
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              88,
+              112,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              8960,
+              36864,
+              -640,
+              1024,
+              1
+            ],
+            "meta": [
+              1,
+              204,
+              185,
+              2,
+              255,
+              0,
+              15,
+              0,
+              0,
+              -1024,
+              1,
+              0,
+              0,
+              0,
+              2,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              88,
+              112,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              8960,
+              36864,
+              -640,
+              1024,
+              1
+            ],
+            "meta": [
+              1,
+              204,
+              206,
+              2,
+              255,
+              0,
+              15,
+              0,
+              0,
+              -1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              88,
+              112,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              8960,
+              36864,
+              -640,
+              1024,
+              1
+            ],
+            "meta": [
+              1,
+              0,
+              204,
+              2,
+              255,
+              0,
+              15,
+              0,
+              -640,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              88,
+              112,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              8960,
+              36864,
+              -640,
+              1024,
+              1
+            ],
+            "meta": [
+              1,
+              204,
+              216,
+              2,
+              255,
+              0,
+              15,
+              0,
+              0,
+              -1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          0,
+          0,
+          8,
+          0
+        ],
+        "input_checks": 1,
+        "local_response_checks": 0,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 0,
+        "stack_gap_bytes": [
+          693,
+          730,
+          658,
+          730
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      },
+      {
+        "passed": true,
+        "case": "close",
+        "target": 3,
+        "react": "arrival",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 500,
+        "one_way_delay_ms": 60,
+        "jitter_ms": 80,
+        "loss_percent": 5,
+        "packets": {
+          "offered": 1174,
+          "dropped": 63,
+          "delivered": 1161,
+          "duplicates": 58,
+          "reordered": 272,
+          "late_offers_consumed_after_save": 2
+        },
+        "saves": [
+          {
+            "field": 174,
+            "tick": 175,
+            "axis": 119,
+            "epoch": 1
+          }
+        ],
+        "states": [
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              88,
+              120,
+              119
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              8192,
+              16384,
+              -832,
+              -1024,
+              1
+            ],
+            "meta": [
+              1,
+              205,
+              273,
+              3,
+              0,
+              0,
+              15,
+              0,
+              0,
+              1024,
+              1,
+              0,
+              0,
+              0,
+              3,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              3,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              88,
+              120,
+              119
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              8192,
+              16384,
+              -832,
+              -1024,
+              1
+            ],
+            "meta": [
+              1,
+              205,
+              204,
+              3,
+              0,
+              0,
+              15,
+              0,
+              0,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              3,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              88,
+              120,
+              119
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              8192,
+              16384,
+              -832,
+              -1024,
+              1
+            ],
+            "meta": [
+              1,
+              205,
+              204,
+              3,
+              0,
+              0,
+              15,
+              0,
+              0,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              3,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          },
+          {
+            "tick": 501,
+            "axes": [
+              88,
+              88,
+              120,
+              119
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              8192,
+              16384,
+              -832,
+              -1024,
+              1
+            ],
+            "meta": [
+              1,
+              0,
+              205,
+              3,
+              0,
+              0,
+              15,
+              0,
+              -832,
+              -1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              3,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 9724,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "input_checks": 1,
+        "local_response_checks": 0,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 0,
+        "stack_gap_bytes": [
+          693,
+          730,
+          730,
+          658
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      },
+      {
+        "passed": true,
+        "case": "far",
+        "target": 0,
+        "react": "early",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 700,
+        "one_way_delay_ms": 120,
+        "jitter_ms": 120,
+        "loss_percent": 10,
+        "packets": {
+          "offered": 1476,
+          "dropped": 160,
+          "delivered": 1370,
+          "duplicates": 74,
+          "reordered": 394,
+          "late_offers_consumed_after_save": 0
+        },
+        "saves": [],
+        "states": [
+          {
+            "tick": 701,
+            "axes": [
+              48,
+              88,
+              120,
+              120
+            ],
+            "lives": [
+              10,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              0,
+              111,
+              0,
+              0,
+              0,
+              15,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              48,
+              88,
+              120,
+              120
+            ],
+            "lives": [
+              10,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              111,
+              334,
+              0,
+              0,
+              0,
+              15,
+              0,
+              -1024,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              48,
+              88,
+              120,
+              120
+            ],
+            "lives": [
+              10,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              111,
+              327,
+              0,
+              0,
+              0,
+              15,
+              0,
+              -1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              48,
+              88,
+              120,
+              120
+            ],
+            "lives": [
+              10,
+              11,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              111,
+              341,
+              0,
+              0,
+              0,
+              15,
+              0,
+              -1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          76,
+          0,
+          0,
+          0
+        ],
+        "input_checks": 19,
+        "local_response_checks": 699,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 0,
+        "stack_gap_bytes": [
+          719,
+          693,
+          730,
+          730
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      },
+      {
+        "passed": true,
+        "case": "far",
+        "target": 1,
+        "react": "early",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 700,
+        "one_way_delay_ms": 120,
+        "jitter_ms": 120,
+        "loss_percent": 10,
+        "packets": {
+          "offered": 1355,
+          "dropped": 147,
+          "delivered": 1248,
+          "duplicates": 69,
+          "reordered": 336,
+          "late_offers_consumed_after_save": 0
+        },
+        "saves": [],
+        "states": [
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              48,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              10,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              233,
+              323,
+              1,
+              0,
+              0,
+              15,
+              0,
+              1024,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              48,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              10,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              0,
+              233,
+              1,
+              0,
+              0,
+              15,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              48,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              10,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              233,
+              231,
+              1,
+              0,
+              0,
+              15,
+              0,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              48,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              10,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              233,
+              287,
+              1,
+              0,
+              0,
+              15,
+              0,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          0,
+          76,
+          0,
+          0
+        ],
+        "input_checks": 19,
+        "local_response_checks": 16,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 0,
+        "stack_gap_bytes": [
+          693,
+          721,
+          730,
+          730
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      },
+      {
+        "passed": true,
+        "case": "far",
+        "target": 2,
+        "react": "early",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 700,
+        "one_way_delay_ms": 120,
+        "jitter_ms": 120,
+        "loss_percent": 10,
+        "packets": {
+          "offered": 1500,
+          "dropped": 164,
+          "delivered": 1392,
+          "duplicates": 75,
+          "reordered": 395,
+          "late_offers_consumed_after_save": 0
+        },
+        "saves": [],
+        "states": [
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              88,
+              80,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              10,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              237,
+              378,
+              2,
+              0,
+              0,
+              15,
+              0,
+              0,
+              -1024,
+              1,
+              0,
+              0,
+              0,
+              2,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              88,
+              80,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              10,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              237,
+              254,
+              2,
+              0,
+              0,
+              15,
+              0,
+              0,
+              -1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              88,
+              80,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              10,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              0,
+              237,
+              2,
+              0,
+              0,
+              15,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              88,
+              80,
+              120
+            ],
+            "lives": [
+              11,
+              11,
+              10,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              237,
+              262,
+              2,
+              0,
+              0,
+              15,
+              0,
+              0,
+              -1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          0,
+          0,
+          76,
+          0
+        ],
+        "input_checks": 19,
+        "local_response_checks": 699,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 0,
+        "stack_gap_bytes": [
+          693,
+          730,
+          721,
+          730
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      },
+      {
+        "passed": true,
+        "case": "far",
+        "target": 3,
+        "react": "early",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 700,
+        "one_way_delay_ms": 120,
+        "jitter_ms": 120,
+        "loss_percent": 10,
+        "packets": {
+          "offered": 1458,
+          "dropped": 158,
+          "delivered": 1350,
+          "duplicates": 73,
+          "reordered": 380,
+          "late_offers_consumed_after_save": 0
+        },
+        "saves": [],
+        "states": [
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              88,
+              120,
+              80
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              10
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              231,
+              322,
+              3,
+              0,
+              0,
+              15,
+              0,
+              0,
+              1024,
+              1,
+              0,
+              0,
+              0,
+              3,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              3,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              88,
+              120,
+              80
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              10
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              231,
+              233,
+              3,
+              0,
+              0,
+              15,
+              0,
+              0,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              3,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              88,
+              120,
+              80
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              10
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              231,
+              234,
+              3,
+              0,
+              0,
+              15,
+              0,
+              0,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              3,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          },
+          {
+            "tick": 701,
+            "axes": [
+              88,
+              88,
+              120,
+              80
+            ],
+            "lives": [
+              11,
+              11,
+              11,
+              10
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              0,
+              231,
+              3,
+              0,
+              0,
+              15,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              3,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 13124,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          0,
+          0,
+          0,
+          76
+        ],
+        "input_checks": 19,
+        "local_response_checks": 16,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 0,
+        "stack_gap_bytes": [
+          693,
+          730,
+          730,
+          721
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      },
+      {
+        "passed": true,
+        "case": "far",
+        "target": 1,
+        "react": "arrival",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 650,
+        "one_way_delay_ms": 120,
+        "jitter_ms": 120,
+        "loss_percent": 10,
+        "packets": {
+          "offered": 1262,
+          "dropped": 141,
+          "delivered": 1173,
+          "duplicates": 64,
+          "reordered": 324,
+          "late_offers_consumed_after_save": 0
+        },
+        "saves": [],
+        "states": [
+          {
+            "tick": 651,
+            "axes": [
+              88,
+              48,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              10,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              233,
+              323,
+              1,
+              0,
+              0,
+              15,
+              0,
+              1024,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 12274,
+            "over": 1
+          },
+          {
+            "tick": 651,
+            "axes": [
+              88,
+              48,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              10,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              0,
+              233,
+              1,
+              0,
+              0,
+              15,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 12274,
+            "over": 1
+          },
+          {
+            "tick": 651,
+            "axes": [
+              88,
+              48,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              10,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              233,
+              231,
+              1,
+              0,
+              0,
+              15,
+              0,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 12274,
+            "over": 1
+          },
+          {
+            "tick": 651,
+            "axes": [
+              88,
+              48,
+              120,
+              120
+            ],
+            "lives": [
+              11,
+              10,
+              11,
+              11
+            ],
+            "ball": [
+              31744,
+              23552,
+              0,
+              0,
+              61
+            ],
+            "meta": [
+              1,
+              233,
+              287,
+              1,
+              0,
+              0,
+              15,
+              0,
+              1024,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "owners": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 12274,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          0,
+          80,
+          0,
+          0
+        ],
+        "input_checks": 20,
+        "local_response_checks": 16,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 0,
+        "stack_gap_bytes": [
+          693,
+          719,
+          730,
+          730
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      },
+      {
+        "passed": true,
+        "case": "soak",
+        "target": 1,
+        "react": "arrival",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 2400,
+        "one_way_delay_ms": 60,
+        "jitter_ms": 80,
+        "loss_percent": 5,
+        "packets": {
+          "offered": 5762,
+          "dropped": 351,
+          "delivered": 5673,
+          "duplicates": 278,
+          "reordered": 1246,
+          "late_offers_consumed_after_save": 0
+        },
+        "saves": [],
+        "states": [
+          {
+            "tick": 2581,
+            "axes": [
+              76,
+              100,
+              104,
+              132
+            ],
+            "lives": [
+              8,
+              6,
+              7,
+              9
+            ],
+            "ball": [
+              18704,
+              6144,
+              256,
+              -618,
+              1
+            ],
+            "meta": [
+              7,
+              2400,
+              2405,
+              2,
+              2,
+              0,
+              15,
+              1997,
+              512,
+              -618,
+              7,
+              1997,
+              0,
+              0,
+              2,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              7,
+              9,
+              8,
+              9
+            ],
+            "owners": [
+              2,
+              3,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 45084,
+            "over": 1
+          },
+          {
+            "tick": 2581,
+            "axes": [
+              76,
+              100,
+              104,
+              132
+            ],
+            "lives": [
+              8,
+              6,
+              7,
+              9
+            ],
+            "ball": [
+              18704,
+              6144,
+              256,
+              -618,
+              1
+            ],
+            "meta": [
+              7,
+              2400,
+              2419,
+              2,
+              2,
+              0,
+              15,
+              956,
+              512,
+              -618,
+              3,
+              956,
+              0,
+              1,
+              2,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              7,
+              9,
+              8,
+              9
+            ],
+            "owners": [
+              2,
+              3,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 45084,
+            "over": 1
+          },
+          {
+            "tick": 2581,
+            "axes": [
+              76,
+              100,
+              104,
+              132
+            ],
+            "lives": [
+              8,
+              6,
+              7,
+              9
+            ],
+            "ball": [
+              18704,
+              6144,
+              256,
+              -618,
+              1
+            ],
+            "meta": [
+              7,
+              1997,
+              2400,
+              2,
+              2,
+              0,
+              15,
+              1187,
+              256,
+              -618,
+              4,
+              1187,
+              0,
+              2,
+              0,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              7,
+              9,
+              8,
+              9
+            ],
+            "owners": [
+              2,
+              3,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 45084,
+            "over": 1
+          },
+          {
+            "tick": 2581,
+            "axes": [
+              76,
+              100,
+              104,
+              132
+            ],
+            "lives": [
+              8,
+              6,
+              7,
+              9
+            ],
+            "ball": [
+              18704,
+              6144,
+              256,
+              -618,
+              1
+            ],
+            "meta": [
+              7,
+              2400,
+              2408,
+              2,
+              2,
+              0,
+              15,
+              1807,
+              512,
+              -618,
+              6,
+              1807,
+              0,
+              3,
+              0,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              7,
+              9,
+              8,
+              9
+            ],
+            "owners": [
+              2,
+              3,
+              0,
+              0
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 45084,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          9560,
+          9560,
+          9556,
+          9560
+        ],
+        "input_checks": 9559,
+        "local_response_checks": 8440,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 180,
+        "stack_gap_bytes": [
+          658,
+          650,
+          650,
+          658
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      },
+      {
+        "passed": true,
+        "case": "soak",
+        "target": 1,
+        "react": "arrival",
+        "players": 4,
+        "devices": [
+          "joypad",
+          "mouse",
+          "joypad",
+          "mouse"
+        ],
+        "frames": 800,
+        "one_way_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss_percent": 0,
+        "packets": {
+          "offered": 2129,
+          "dropped": 60,
+          "delivered": 2177,
+          "duplicates": 109,
+          "reordered": 148,
+          "late_offers_consumed_after_save": 0
+        },
+        "saves": [],
+        "states": [
+          {
+            "tick": 901,
+            "axes": [
+              60,
+              116,
+              92,
+              148
+            ],
+            "lives": [
+              9,
+              11,
+              8,
+              10
+            ],
+            "ball": [
+              50927,
+              19168,
+              -830,
+              -896,
+              1
+            ],
+            "meta": [
+              6,
+              800,
+              788,
+              1,
+              2,
+              0,
+              15,
+              647,
+              830,
+              -512,
+              5,
+              647,
+              0,
+              0,
+              3,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              6,
+              8,
+              6,
+              5
+            ],
+            "owners": [
+              1,
+              3,
+              0,
+              1
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 16524,
+            "over": 1
+          },
+          {
+            "tick": 901,
+            "axes": [
+              60,
+              116,
+              92,
+              148
+            ],
+            "lives": [
+              9,
+              11,
+              8,
+              10
+            ],
+            "ball": [
+              50927,
+              19168,
+              -830,
+              -896,
+              1
+            ],
+            "meta": [
+              6,
+              729,
+              800,
+              1,
+              2,
+              0,
+              15,
+              0,
+              -830,
+              -896,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              6,
+              8,
+              6,
+              5
+            ],
+            "owners": [
+              1,
+              3,
+              0,
+              1
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 16524,
+            "over": 1
+          },
+          {
+            "tick": 901,
+            "axes": [
+              60,
+              116,
+              92,
+              148
+            ],
+            "lives": [
+              9,
+              11,
+              8,
+              10
+            ],
+            "ball": [
+              50927,
+              19168,
+              -830,
+              -896,
+              1
+            ],
+            "meta": [
+              6,
+              800,
+              810,
+              1,
+              2,
+              0,
+              15,
+              211,
+              830,
+              -512,
+              2,
+              211,
+              0,
+              2,
+              0,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              6,
+              8,
+              6,
+              5
+            ],
+            "owners": [
+              1,
+              3,
+              0,
+              1
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 16524,
+            "over": 1
+          },
+          {
+            "tick": 901,
+            "axes": [
+              60,
+              116,
+              92,
+              148
+            ],
+            "lives": [
+              9,
+              11,
+              8,
+              10
+            ],
+            "ball": [
+              50927,
+              19168,
+              -830,
+              -896,
+              1
+            ],
+            "meta": [
+              6,
+              800,
+              801,
+              1,
+              2,
+              0,
+              15,
+              729,
+              830,
+              -512,
+              6,
+              729,
+              0,
+              3,
+              1,
+              15
+            ],
+            "bad": 0,
+            "phase": 4,
+            "error": 0,
+            "epochs": [
+              6,
+              8,
+              6,
+              5
+            ],
+            "owners": [
+              1,
+              3,
+              0,
+              1
+            ],
+            "retained_offers": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "audio_underruns": 0,
+            "missed_fields": 0,
+            "sent": 16524,
+            "over": 1
+          }
+        ],
+        "movement_pixels": [
+          3160,
+          3160,
+          3160,
+          3160
+        ],
+        "input_checks": 3160,
+        "local_response_checks": 2798,
+        "max_added_network_input_delay_fields": 0,
+        "converged": true,
+        "drain_fields": 100,
+        "stack_gap_bytes": [
+          650,
+          650,
+          658,
+          650
+        ],
+        "uart_overruns": 0,
+        "boundary_snapshot_gaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "missed_simulation_fields": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d",
+        "boundaries": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning"
+      }
+    ],
+    "missed_simulation_fields": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "audio_underruns": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "devices": [
+      "joypad",
+      "mouse",
+      "joypad",
+      "mouse"
+    ],
+    "scope": "Local authenticated carrier and established UART session; no public Room, physical ESP or cold provisioning",
+    "input_observation": "Samples after completed DrawGame; field-counter telemetry independently verifies no skipped update"
+  },
+  "paddles": {
+    "left_right_hitbox_pixels": [
+      8,
+      16
+    ],
+    "top_bottom_hitbox_pixels": [
+      16,
+      8
+    ],
+    "vertical_axis_range": [
+      48,
+      128
+    ],
+    "horizontal_axis_range": [
+      80,
+      160
+    ],
+    "render_reserved_ram_tiles": 8
+  },
+  "goals": {
+    "opening_pixels_per_side": 96,
+    "paddle_coverage_fraction": "1/6",
+    "paddle_travel_pixels_per_side": 80,
+    "vertical_opening": [
+      48,
+      144
+    ],
+    "horizontal_opening": [
+      80,
+      176
+    ]
+  },
+  "scores": {
+    "red_tiles": [
+      2,
+      0
+    ],
+    "green_tiles": [
+      28,
+      22
+    ],
+    "blue_tiles": [
+      28,
+      0
+    ],
+    "yellow_tiles": [
+      2,
+      22
+    ],
+    "background": "wall grid baked into existing colored digit tiles",
+    "extra_tiles": 0
+  },
+  "preview": {
+    "native_pixels": [
+      256,
+      192
+    ],
+    "export_pixels": [
+      512,
+      384
+    ],
+    "source": "emulator composed VRAM and RAM tiles after ProcessSprites",
+    "file": "default/emulator-test/game.png"
+  },
+  "gameplay": {
+    "mode": "classic Pong",
+    "shots": false,
+    "stuns": false,
+    "opening_and_respawn_countdown_fields": 60,
+    "maximum_balls": 4
+  },
+  "audio": {
+    "codec": {
+      "codec": "adaptive 4-bit PCM, sixteen step sizes",
+      "sample_rate": 15734,
+      "effects": [
+        {
+          "name": "paddle",
+          "compressed_bytes": 256,
+          "samples": 512,
+          "duration_ms": 32.5,
+          "mean_error": 0.654
+        },
+        {
+          "name": "wall",
+          "compressed_bytes": 256,
+          "samples": 512,
+          "duration_ms": 32.5,
+          "mean_error": 0.283
+        },
+        {
+          "name": "serve",
+          "compressed_bytes": 512,
+          "samples": 1024,
+          "duration_ms": 65.1,
+          "mean_error": 1.395
+        },
+        {
+          "name": "goal",
+          "compressed_bytes": 768,
+          "samples": 1536,
+          "duration_ms": 97.6,
+          "mean_error": 1.294
+        },
+        {
+          "name": "elimination",
+          "compressed_bytes": 1024,
+          "samples": 2048,
+          "duration_ms": 130.2,
+          "mean_error": 1.319
+        },
+        {
+          "name": "winner",
+          "compressed_bytes": 2048,
+          "samples": 4096,
+          "duration_ms": 260.3,
+          "mean_error": 1.274
+        }
+      ]
+    },
+    "compressed_sample_bytes": 4864,
+    "ring_bytes": 512,
+    "foreground_decode": true,
+    "network_refill_chunk_samples": 32,
+    "packed_in_single_uze": true,
+    "emulator": {
+      "passed": true,
+      "effects": [
+        {
+          "name": "paddle",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 512,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6071,
+            "910": 432
+          }
+        },
+        {
+          "name": "wall",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 512,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6071,
+            "910": 432
+          }
+        },
+        {
+          "name": "serve",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 1024,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6071,
+            "910": 432
+          }
+        },
+        {
+          "name": "goal",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 1536,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6069,
+            "910": 432,
+            "1822": 1,
+            "1818": 1
+          }
+        },
+        {
+          "name": "elimination",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 2048,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6071,
+            "910": 432
+          }
+        },
+        {
+          "name": "winner",
+          "effective_pcm_rate_hz": 15374,
+          "matched_samples": 4096,
+          "pwm_writes": 6144,
+          "neutral_tail": true,
+          "sync_width_cycles": {
+            "136": 6071,
+            "68": 288,
+            "774": 144
+          },
+          "sync_period_cycles": {
+            "1820": 6071,
+            "910": 432
+          }
+        }
+      ],
+      "consumer_paths": [
+        {
+          "name": "sample",
+          "body_plus_return_cycles": 55
+        },
+        {
+          "name": "idle",
+          "body_plus_return_cycles": 55
+        },
+        {
+          "name": "underrun",
+          "body_plus_return_cycles": 55
+        },
+        {
+          "name": "saturated",
+          "body_plus_return_cycles": 55
+        }
+      ],
+      "underruns": 0,
+      "reference": "Decoded synthesized WAVs compared byte-for-byte with actual AVR OCR2A writes"
+    },
+    "preview": "default/audio/emulator-preview.wav"
+  },
+  "packaging": {
+    "single_file": "default/QuadraPong.uze",
+    "packrom_dependency": true,
+    "padded_application_bytes": 61440,
+    "payload_bytes": 17628,
+    "separate_runtime_files": false
+  },
+  "publication": {
+    "current_candidate_published": false,
+    "previous_published_build": 2,
+    "previous_publication_record": "tests/publication.json",
+    "previous_validation_record": "tests/validation-build2.json"
+  },
+  "bot_tuning": {
+    "passed": true,
+    "before_published_build": 2,
+    "before": {
+      "saves": 2880,
+      "approaches": 3040,
+      "save_percent": 94.7,
+      "per_side": [
+        {
+          "side": "left",
+          "saves": 690,
+          "approaches": 730
+        },
+        {
+          "side": "right",
+          "saves": 690,
+          "approaches": 730
+        },
+        {
+          "side": "top",
+          "saves": 750,
+          "approaches": 790
+        },
+        {
+          "side": "bottom",
+          "saves": 750,
+          "approaches": 790
+        }
+      ]
+    },
+    "after": {
+      "saves": 1702,
+      "approaches": 3040,
+      "save_percent": 56.0,
+      "per_side": [
+        {
+          "side": "left",
+          "saves": 413,
+          "approaches": 730
+        },
+        {
+          "side": "right",
+          "saves": 412,
+          "approaches": 730
+        },
+        {
+          "side": "top",
+          "saves": 441,
+          "approaches": 790
+        },
+        {
+          "side": "bottom",
+          "saves": 436,
+          "approaches": 790
+        }
+      ]
+    },
+    "human_speed_pixels_per_field": 4,
+    "bot_speed_pixels_per_field": 2,
+    "observation_interval_fields": [
+      13,
+      24
+    ],
+    "aim_error_pixels": 10,
+    "scope": "Deterministic incoming-flight fixtures across all four sides, three distances, two speeds, three tangential velocities, nine impact positions and five initial paddle positions. Synthetic return rate, not a predicted human win rate.",
+    "local_candidate_rom_sha256": "8ba9ce0b0ad3cf58ee89c4aeaa48a2bd0f7694d817fbe21afbe3c02f3641cc1d"
+  }
+}

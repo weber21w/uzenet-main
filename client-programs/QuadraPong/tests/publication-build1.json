@@ -1,0 +1,62 @@
+{
+  "published": true,
+  "verified": true,
+  "room_rom_id": "QPONG002",
+  "id": 38,
+  "build": 1,
+  "rom_sha256": "7dc7f24d94361f8c962913dd994b50253e21b0cbedfe769b59df56635f9637b9",
+  "rom_bytes": 74196,
+  "download": "https://uzenet.us/api/roms/38/download",
+  "page": "https://uzenet.us/roms.html#quadrapong",
+  "public_assets": [
+    {
+      "name": "QUADPONG.UZE",
+      "status": 200,
+      "bytes": 74196,
+      "sha256": "7dc7f24d94361f8c962913dd994b50253e21b0cbedfe769b59df56635f9637b9"
+    },
+    {
+      "name": "README.txt",
+      "status": 200,
+      "bytes": 2231,
+      "sha256": "a29d93eb977b4d833dcd56448d96d7b78036b90f3b44114063f60ff5d8e43010"
+    },
+    {
+      "name": "four-emulator-results.json",
+      "status": 200,
+      "bytes": 66569,
+      "sha256": "0cedd91bbf78ea60720901b9f22c29b3594e2442b5f0deecf0a820241eab38e8"
+    },
+    {
+      "name": "gameplay.png",
+      "status": 200,
+      "bytes": 1804,
+      "sha256": "789a1175c46e8eac030980741c50934f982be3e25cff812db45c14b6c7e5c816"
+    },
+    {
+      "name": "source-reproduction.json",
+      "status": 200,
+      "bytes": 99,
+      "sha256": "eae60440f726b0b1f8ea833a969ff7dbb4b01754e6e6e553678006c86c262e6f"
+    },
+    {
+      "name": "source.tar.gz",
+      "status": 200,
+      "bytes": 791391,
+      "sha256": "bf3e7cec660cd19eba2dd7c4377e6a60fdd5cb03fdec3d292651138ab87a166c"
+    },
+    {
+      "name": "validation.json",
+      "status": 200,
+      "bytes": 12180,
+      "sha256": "f1c5f5701edcd67ec0fde1c979f35b81ddd0f761f55b63cc5f041715be1e24cd"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "status": 200,
+      "bytes": 581,
+      "sha256": "07785f6c5a9332a43d7b3beb4317624f75fafb999840453751814dbcc712f50f"
+    }
+  ],
+  "source_reproduced_exact_rom": true
+}

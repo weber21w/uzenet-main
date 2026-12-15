@@ -1,0 +1,91 @@
+{
+  "published": true,
+  "verified": true,
+  "room_rom_id": "QPONG002",
+  "id": 38,
+  "build": 3,
+  "version": "0.3",
+  "rom_sha256": "34fa037738e6ff1fc0c80a4f1d719bbc0cd845c28973ada37cdd660d34d5fed7",
+  "rom_bytes": 79580,
+  "download": "https://uzenet.us/api/roms/38/download",
+  "page": "https://uzenet.us/roms.html#quadrapong",
+  "public_assets": [
+    {
+      "name": "QUADPONG.UZE",
+      "status": 200,
+      "bytes": 79580,
+      "sha256": "34fa037738e6ff1fc0c80a4f1d719bbc0cd845c28973ada37cdd660d34d5fed7"
+    },
+    {
+      "name": "README.txt",
+      "status": 200,
+      "bytes": 2932,
+      "sha256": "a171a4746beb12149d902fcb72cc221c07692ebfdd5a4b06da0c04cab56d2412"
+    },
+    {
+      "name": "audio-results.json",
+      "status": 200,
+      "bytes": 2526,
+      "sha256": "c178861a8fc2c426c0dc54d898d16a692c3bdb65de166411a4fb538364b025db"
+    },
+    {
+      "name": "bot-motion.json",
+      "status": 200,
+      "bytes": 840,
+      "sha256": "9db0971e76181ff671800cfac2af759ec6684fb39bcfc0ac141109611a95f70d"
+    },
+    {
+      "name": "bot-tuning.json",
+      "status": 200,
+      "bytes": 2263,
+      "sha256": "aa277eecfa43187ea367cbc24ba9f7a435865f79d4c8ab8b8d43269a24ebde88"
+    },
+    {
+      "name": "four-emulator-results.json",
+      "status": 200,
+      "bytes": 63697,
+      "sha256": "11457d4e71390d57f69a7eb0624ebd8dfa8a3481f27bd1fd8df927cc300aa347"
+    },
+    {
+      "name": "gameplay.png",
+      "status": 200,
+      "bytes": 1716,
+      "sha256": "b74ad458ddd186c5b437da79938840e4cf0d5f11ee1e8202042d3f45656acabf"
+    },
+    {
+      "name": "sound-effects.wav",
+      "status": 200,
+      "bytes": 21574,
+      "sha256": "1e548eb9bf8c0e91b7080c853d959a27ad79f15429f647b4ffa4aac43ae16e9b"
+    },
+    {
+      "name": "source-reproduction.json",
+      "status": 200,
+      "bytes": 221,
+      "sha256": "a025035aecf09bfddfc6b43889803bbd108aed525085b71a4222f55de4a9befd"
+    },
+    {
+      "name": "source.tar.gz",
+      "status": 200,
+      "bytes": 814057,
+      "sha256": "75e6fab39863f18090bbfffe81c29e444e06d716f1b783c708baac37d388362b"
+    },
+    {
+      "name": "validation.json",
+      "status": 200,
+      "bytes": 85643,
+      "sha256": "7b1c002974ec0c7a7a6594391676180ad0b03433dede057048ad568d8e7ae215"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "status": 200,
+      "bytes": 914,
+      "sha256": "4a1bc5c3bb91c3f1ce0e747411824c2be6936533619608e96805d98b7a7e00af"
+    }
+  ],
+  "source_reproduced_exact_rom": true,
+  "catalog_verified": true,
+  "room_id_lookup_verified": true,
+  "all_card_assets_verified": true,
+  "previous_releases_retained": true
+}
