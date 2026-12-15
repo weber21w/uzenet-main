@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Two real AVR ROMs through local mutual-TLS Room/Identity and authenticated UDP.
+
+The first shots use normal controls. Short-putt fixtures then place both balls
+near each real cup to exercise all nine holes and final results quickly.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import time
+
+ROOT=Path(__file__).resolve().parents[1]
+def layout():
+    fields=['state','activePlayer','localSeat','online','shotSequence','mapIndex','strokes','balls','finishedMask','outgoingLength','incomingLength','syncStage']
+    extra=['sizeof(MgBall)','offsetof(MgBall,power)','offsetof(MgBall,direction)','offsetof(MgGame,map)+offsetof(MgMap,end)']
+    source=ROOT/'build/layout.c'
+    source.write_text('#include "MiniGolf.h"\n#include <stddef.h>\nconst u16 layout[] PROGMEM={'+','.join('offsetof(MgGame,'+f+')' for f in fields)+','+','.join(extra)+'};\n')
+    subprocess.run(['avr-gcc','-mmcu=atmega644','-DVIDEO_MODE=22','-I'+str(ROOT/'kernel'),'-I'+str(ROOT),'-c',str(source),'-o',str(ROOT/'build/layout.o')],check=True)
+    subprocess.run(['avr-objcopy','-j','.progmem.data','-O','binary',str(ROOT/'build/layout.o'),str(ROOT/'build/layout.bin')],check=True)
+    data=struct.unpack('<'+'H'*(len(fields)+len(extra)),(ROOT/'build/layout.bin').read_bytes())
+    return dict(zip(fields+['ballSize','power','direction','cup'],data))
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--emulator-root',required=True,type=Path)
+    p.add_argument('--server-root',required=True,type=Path)
+    p.add_argument('--work',required=True,type=Path)
+    p.add_argument('--ordinary-shots',type=int,default=4,help='Use 0 for the separate nine-hole progression check')
+    p.add_argument('--shots-only',action='store_true',help='Test ordinary shots and explicit disconnect instead of fixture holes')
+    args=p.parse_args();sys.path.insert(0,str(args.emulator_root/'tools'))
+    from uzenet_local import LocalNetwork,port
+    from cuzebox_api import CUzeBoxApi
+    offsets=layout();network=LocalNetwork(args.server_root,args.work)
+    apis=[];bases=[];trace=[]
+    def cmd(i,text):
+        r=apis[i].command(text);assert r.get('ok'),(text,r);return r
+    def read(i,field,n=1):return cmd(i,f'READ_MEM SRAM {bases[i]+offsets[field]} {n}')['values']
+    def value(i,field):return read(i,field)[0]
+    def write(i,addr,data):cmd(i,'WRITE_MEM SRAM '+str(addr)+' '+' '.join(map(str,data)))
+    def button(i,mask,player=0):
+        cmd(i,f'SET_INPUT {player} {mask} 6');time.sleep(.16);cmd(i,f'CLEAR_INPUT {player}');time.sleep(.16)
+    def wait(predicate,description,seconds=35):
+        until=time.monotonic()+seconds
+        while time.monotonic()<until:
+            if predicate():return
+            if any(value(i,'state')==14 for i in range(len(apis))):
+                raise AssertionError(('Network error',description,[read(i,'state',32) for i in range(2)]))
+            time.sleep(.05)
+        raise AssertionError(('Timeout',description,[read(i,'state',32) for i in range(2)]))
+    def agree():
+        assert read(0,'strokes',18)==read(1,'strokes',18)
+        assert read(0,'shotSequence',2)==read(1,'shotSequence',2)
+        assert value(0,'activePlayer')==value(1,'activePlayer')
+        for player in range(2):
+            positions=[cmd(i,f'READ_MEM SRAM {bases[i]+offsets["balls"]+player*offsets["ballSize"]} 8')['values'] for i in range(2)]
+            assert positions[0]==positions[1],positions
+    try:
+        network.start()
+        for i,identity in enumerate(network.identities):
+            config=identity['config'];config.write_text(config.read_text().replace('ResidentBootloader=1','ResidentBootloader=0'))
+            apiport=port()
+            network.launch([args.emulator_root/'cuzebox','--headless','--config',config,'--api-port',apiport,ROOT/'build/MINIGOLF.UZE'],cwd=config.parent,
+                           env={**os.environ,'SDL_AUDIODRIVER':'dummy','SDL_VIDEODRIVER':'dummy'},name=f'emulator-{i}')
+            api=CUzeBoxApi(port=apiport);apis.append(api);api.wait_ready(20)
+            cmd(i,'LOAD_SYMBOLS '+str(ROOT/'build/MiniGolf.elf'))
+            bases.append(cmd(i,'READ_SYMBOL mg_game')['addr'])
+        time.sleep(1)
+        for i in range(2):
+            button(i,32);button(i,32);button(i,256);assert value(i,'state')==11
+            button(i,32);button(i,256)
+        wait(lambda:all(value(i,'state')==4 for i in range(2)),'matchmaking',65)
+        seats={value(i,'localSeat'):i for i in range(2)};assert len(seats)==2
+        print('Matched two authenticated AVR clients:',seats,flush=True)
+        for shot in range(args.ordinary_shots):
+            owner=seats[value(0,'activePlayer')]
+            button(owner,256)
+            wait(lambda:all(value(i,'state')==4 for i in range(2)) and read(0,'shotSequence',2)[0]==shot+1,'shot reconciliation')
+            agree();trace.append({'shot':shot+1,'scores':read(0,'strokes',18)})
+            print('Confirmed ordinary shot',shot+1,flush=True)
+        if args.shots_only:
+            button(0,12)
+            until=time.monotonic()+15
+            while value(0,'state')!=0 or value(1,'state')!=14:
+                assert time.monotonic()<until,'explicit disconnect did not propagate';time.sleep(.05)
+            button(1,256)
+            assert value(1,'state')==0
+            result={'passed':True,'identity_service':'real','ordinary_shots':args.ordinary_shots,'explicit_disconnect':True,'trace':trace}
+            (args.work/'result.json').write_text(json.dumps(result,indent=2)+'\n')
+            print('PASS: ordinary paired AVR shots, canonical positions/scores, explicit leave, peer notification and return to menu',flush=True)
+            return
+        for hole in range(9):
+            wait(lambda:all(value(i,'state')==4 for i in range(2)),'hole aiming')
+            assert value(0,'mapIndex')==hole and value(1,'mapIndex')==hole
+            for putt in range(2):
+                active=value(0,'activePlayer');owner=seats[active]
+                # Put each active ball three pixels left of the real cup.
+                for i in range(2):
+                    cmd(i,'PAUSE');cup=read(i,'cup',2)
+                    ball=bases[i]+offsets['balls']+active*offsets['ballSize']
+                    write(i,ball,struct.pack('<ff',cup[0]-3,cup[1]))
+                    write(i,ball+offsets['direction'],[0]);cmd(i,'RESUME')
+                button(owner,256)
+                expected=9 if putt==1 else 4
+                wait(lambda:all(value(i,'state')==expected for i in range(2)),f'hole {hole+1} putt {putt+1}')
+                agree()
+            cmd(0,'SCREENSHOT '+str(args.work.resolve()/f'hole-{hole+1}.bmp'))
+            button(seats[0],256)
+            print('Confirmed fixture hole',hole+1,flush=True)
+        wait(lambda:all(value(i,'state')==10 for i in range(2)),'final scores')
+        button(seats[0],256)
+        wait(lambda:all(value(i,'state')==0 for i in range(2)),'agreed return to title')
+        result={'passed':True,'identity_service':'real','ordinary_shots':args.ordinary_shots,'short_putt_fixture_holes':9,'trace':trace}
+        (args.work/'result.json').write_text(json.dumps(result,indent=2)+'\n')
+        print('PASS: UART-v4 entry, real TLS/Identity, matchmaking, canonical positions, nine short-putt fixture holes, final results and agreed exit',flush=True)
+    finally:
+        for api in apis:api.close()
+        network.stop()
+if __name__=='__main__':main()

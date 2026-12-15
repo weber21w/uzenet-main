@@ -1,0 +1,5 @@
+build/
+default/*
+!default/Makefile
+__pycache__/
+*.pyc
