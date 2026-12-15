@@ -2,6 +2,8 @@
 #include <stdio.h>
 #define __AVR__ 1
 #include "../MgControls.c"
+void MgKeyboardInit(void){}
+void MgKeyboardPoll(u8 mask){assert(mask==0);}
 uint8_t wire_out;
 static u16 lows[2],motions[2];
 static u8 samples,waits;

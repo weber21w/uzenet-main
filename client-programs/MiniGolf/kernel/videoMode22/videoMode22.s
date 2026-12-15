@@ -37,6 +37,7 @@
 
 .global sBuffer
 .global font6x8_h
+.global vm22_text
 
 .global Display
 .global ArduboyDisplay
@@ -102,6 +103,8 @@
 #endif
 
 .section .bss
+vm22_text:
+	.space 235 /* 39 x 6 character cells + prefetch pad */
 sBuffer:
 	.space 1024
 
@@ -138,7 +141,9 @@ sub_video_mode_22:
 	ldi YL,lo8(front_buffer)
 	ldi YH,hi8(front_buffer)
 
-	WAIT r16, 1345   ;1350 - 15 - 0
+	lds r25,render_lines_count
+	subi r25,128
+	WAIT r16, 1342   ;1350 - 15 - 0
 
 	clr r20				; rendered scanlines counter
 
@@ -156,7 +161,7 @@ vm22_next_scan_line:
 
 	rcall render_row
 
-	WAIT r19,68 - CENTER_ADJUSTMENT + 0
+	WAIT r19,63 - CENTER_ADJUSTMENT + 0
 
 	; repeat each row VM22_LINE_REPEAT times
 	clt
@@ -174,9 +179,33 @@ vm22_next_scan_line:
 
 	inc r20
 	cp r20,r23
-	brne vm22_next_scan_line
-
+	breq vm22_bitmap_finished
+	WAIT r19,4
+	rjmp vm22_next_scan_line
+vm22_bitmap_finished:
+	tst r25
+	breq vm22_empty_panel
+	ldi YL,lo8(vm22_text)
+	ldi YH,hi8(vm22_text)
+	clr r21
+vm22_text_scan_line:
+	rcall hsync_pulse
+	clr r1
+	WAIT r19,282 - AUDIO_OUT_HSYNC_CYCLES + CENTER_ADJUSTMENT - 3 + 3 - 1 - 6
+	rcall render_text_row
+	WAIT r19,80 - CENTER_ADJUSTMENT
+	inc r21
+	andi r21,7
+	brne 1f
+	adiw YL,39
+	rjmp 2f
+1:	nop
 	nop
+	nop
+2:	dec r25
+	brne vm22_text_scan_line
+	nop
+vm22_finish:
 	rcall hsync_pulse
 
 	; set vsync flag & flip field
@@ -193,6 +222,69 @@ vm22_next_scan_line:
 	clr r1
 	ret
 
+
+/* Empty trailing panel rows return to the normal interrupt-driven black
+ * lines. They do not run the pixel renderer or occupy the foreground CPU. */
+vm22_empty_panel:
+	rjmp vm22_finish
+
+/* 39 columns, 6x8 cells, one physical scanline per glyph row. Bitmap pixels
+ * use 11 clocks; text pixels use 6 clocks: 1404 vs 1408 clocks across.
+ * Fetch the NEXT glyph in the spare pixel clocks. Font is page aligned.
+ * Every cell is exactly 36 cycles; every pixel edge exactly 6 cycles.
+ * Y is restored. r21 = glyph row 0..7. Final lookahead reads the pad byte. */
+render_text_row:
+	movw r2,YL
+	ldi r17,8
+	clr r13
+	ldi r18,hi8(font6x8_h)
+	mov r12,r18
+	lds r14,fg_color
+	lds r15,bg_color
+	ld r18,Y+
+	mul r18,r17
+	movw ZL,r0
+	add ZL,r21
+	adc ZH,r13
+	add ZH,r12
+	lpm r16,Z
+.rept 39
+	mov r6,r14
+	sbrs r16,7
+	mov r6,r15
+	out _SFR_IO_ADDR(DATA_PORT),r6
+	ld r18,Y+
+	mov r6,r14
+	sbrs r16,6
+	mov r6,r15
+	out _SFR_IO_ADDR(DATA_PORT),r6
+	mul r18,r17
+	mov r6,r14
+	sbrs r16,5
+	mov r6,r15
+	out _SFR_IO_ADDR(DATA_PORT),r6
+	movw ZL,r0
+	add ZL,r21
+	mov r6,r14
+	sbrs r16,4
+	mov r6,r15
+	out _SFR_IO_ADDR(DATA_PORT),r6
+	adc ZH,r13
+	add ZH,r12
+	mov r6,r14
+	sbrs r16,3
+	mov r6,r15
+	out _SFR_IO_ADDR(DATA_PORT),r6
+	lpm r16,Z
+	nop
+	nop
+	out _SFR_IO_ADDR(DATA_PORT),r15
+	nop
+	nop
+.endr
+	clr r1
+	movw YL,r2
+	ret
 
 ; ---------------------------------------------------------
 ; render_row
@@ -2204,6 +2296,7 @@ vm22_fillcircle_spans:
 ; gfx.inc must define: font6x8_h:
 ; ---------------------------------------------------------
 .section .progmem.data
+.balign 256
 #include "gfx.inc"
 
 

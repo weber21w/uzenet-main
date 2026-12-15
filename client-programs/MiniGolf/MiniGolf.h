@@ -144,7 +144,9 @@ typedef struct
 	u8 strokes[2][MG_MAX_MAPS];
 	u8 playerCount, activePlayer, finishedMask, online, localSeat;
 	u8 setupOption, syncStage, outgoingLength, incomingLength;
-	u8 outgoing[24], incoming[24];
+	u8 outgoing[37], incoming[37];
+    char chatDraft[36];
+    u8 chatLength,chatEditing,chatGuard;
 	u16 shotSequence, syncStarted, motionFrames;
     u8 cursorX[2],cursorY[2],cursorVisible[2],cursorPort,cursorState,pointerAction;
     u8 readyMask,turnTimer,remoteValid,remoteMode,remoteCursorX,remoteCursorY,remoteCursorVisible;

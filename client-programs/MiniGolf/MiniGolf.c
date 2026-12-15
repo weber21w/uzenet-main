@@ -1,6 +1,8 @@
 #include "MiniGolf.h"
 #include "MgNet.h"
 #include "MgControls.h"
+#include "MgText.h"
+#include "MgKeyboard.h"
 #include "network/uzenet_rom_identity.h"
 #include "network/build.h"
 UZENET_ROM_IDENTITY_DEFINE(mg_identity,"MINIGLF1",MG_BUILD);
@@ -123,7 +125,6 @@ static void MgDrawNumber4x6(s16 x,s16 y,s16 value,u8 color)
 	while(mag && len < sizeof(buf)){ buf[len++] = (char)('0' + (mag % 10u)); mag /= 10u; }
 	for(i=0;i<len;i++){ MgDrawChar4x6(x,y,buf[len-1u-i],color); x += 5; }
 }
-static u8 MgMeasureText4x6(const char *text){ u8 n=0; while(*text)n+=MgCharAdvance(*text++);return n; }
 /* Complete 6x8 cells, using the font already resident in the video kernel. */
 static void MgDrawName(s16 x,s16 y,const char *text,u8 limit){
     for(u8 i=0;i<limit && text[i];i++){
@@ -137,6 +138,36 @@ static void MgDrawName(s16 x,s16 y,const char *text,u8 limit){
 static const char *MgPlayerName(const MgGame *g,u8 p){
     static const char local[2][9]={"Player 1","Player 2"};
     return g->online?MgNetName(p):local[p&1u];
+}
+
+static void MgChatReset(MgGame *g){
+    g->chatLength=g->chatEditing=g->chatGuard=0;g->chatDraft[0]=0;
+    MgTextClear(0,MG_TEXT_ROWS);
+}
+static void MgChatLog(const MgGame *g,u8 seat,const char *text,u8 length){
+    /* Names are their own line, preserving the full configured profile name.
+     * Three rolling lines retain the latest message and preceding context. */
+    memmove(vm22_text+2*MG_TEXT_COLS,vm22_text+4*MG_TEXT_COLS,MG_TEXT_COLS);
+    MgTextClear(3,2);
+    u8 col=MgTextPut(3,0,MgPlayerName(g,seat));
+    MgTextPutP(3,col,seat==g->localSeat?PSTR(" (you):"):PSTR(":"));
+    for(u8 i=0;i<length;i++)vm22_text[4*MG_TEXT_COLS+i]=text[i];
+}
+static void MgChatKey(MgGame *g,u8 key){
+    if(!g->online || g->state==MG_STATE_NET_CONNECT || g->state==MG_STATE_NET_ERROR)return;
+    if(key==27){g->chatEditing=0;g->chatLength=0;g->chatDraft[0]=0;return;}
+    if(key==13){
+        if(!g->chatEditing){g->chatEditing=g->chatGuard=1;return;}
+        if(!g->chatLength){g->chatEditing=0;return;}
+        if(MgNetChat(g->chatDraft,g->chatLength)){
+            MgChatLog(g,g->localSeat,g->chatDraft,g->chatLength);
+            g->chatEditing=0;g->chatLength=0;g->chatDraft[0]=0;
+        }
+    }else if(g->chatEditing){
+        if(key==8){if(g->chatLength)g->chatLength--;}
+        else if(key>=32 && key<=126 && g->chatLength<35)g->chatDraft[g->chatLength++]=key;
+        g->chatDraft[g->chatLength]=0;
+    }
 }
 
 static void MgDrawBox(s16 x,s16 y,u8 w,u8 h){ ArduboyFillRect(x,y,w,h,MG_BLACK); ArduboyDrawRect(x,y,w,h,MG_WHITE); }
@@ -297,7 +328,7 @@ static void MgAdvanceAfterHole(MgGame *g)
 	g->state = g->online?MG_STATE_AIMING:MG_STATE_MAP_SUMMARY;
 }
 static void MgRestartCurrentHole(MgGame *g){ for(u8 p=0;p<g->playerCount;p++)g->strokes[p][g->mapIndex]=0;MgLoadCurrentMap(g); g->state = MG_STATE_AIMING; }
-static void MgQuitToMenu(MgGame *g){ if(g->online)MgNetClose();g->online=0;g->playerCount=1;g->state = MG_STATE_START_SCREEN; g->startScreenOptionIdx = 0; }
+static void MgQuitToMenu(MgGame *g){ if(g->online)MgNetClose();MgChatReset(g);g->online=0;g->playerCount=1;g->state = MG_STATE_START_SCREEN; g->startScreenOptionIdx = 0; }
 
 static u8 MgRectIntersects(const MgRect *a,const MgRect *b)
 {
@@ -448,7 +479,7 @@ static void MgNextTurn(MgGame *g)
     g->holeNameTimer=90;
     MgFocusCamera(&g->cam,(s16)g->balls[g->activePlayer].x,(s16)g->balls[g->activePlayer].y,g->map.width,g->map.height);
 }
-static void MgNetError(MgGame *g){g->state=MG_STATE_NET_ERROR;}
+static void MgNetError(MgGame *g){g->chatEditing=g->chatGuard=0;g->state=MG_STATE_NET_ERROR;}
 static void MgPacket(MgGame *g,u8 type)
 {
     g->outgoing[0]=type;g->outgoing[1]=(u8)g->shotSequence;g->outgoing[2]=g->shotSequence>>8;
@@ -515,6 +546,12 @@ static void MgStepBalls(MgGame *g)
 static void MgAcceptPacket(MgGame *g)
 {
     u8 *v=g->incoming,n=g->incomingLength;
+    /* Chat is match-scoped, so shots and hole changes do not invalidate it. */
+    if(n && v[0]==9){
+        if(n<3 || v[1]>35 || n!=v[1]+2)goto bad;
+        for(u8 i=2;i<n;i++)if(v[i]<32 || v[i]>126)goto bad;
+        MgChatLog(g,g->localSeat^1u,(const char*)v+2,v[1]);goto ignored;
+    }
     /* Presentation can outlive its turn in the reliable carrier. Discard it
      * after a shot/turn boundary instead of applying or faulting gameplay. */
     if(n && v[0]==7){
@@ -746,30 +783,6 @@ static void MgDrawGameSummary(const MgGame *g)
 	MgDrawText4x6P(16,50,PSTR("A/B Menu"),MG_WHITE);
 }
 
-static void MgDrawStrokeHud(const MgGame *g)
-{
-	MgDrawBox(0,56,56,8);
-	MgDrawText4x6P(2,57,PSTR("STR"),MG_WHITE);
-	MgDrawNumber4x6(18,57,g->strokes[g->activePlayer][g->mapIndex],MG_WHITE);
-	MgDrawText4x6P(30,57,PSTR("PAR"),MG_WHITE);
-	MgDrawNumber4x6(46,57,g->map.par,MG_WHITE);
-    if(g->playerCount==2){
-        MgDrawBox(58,56,70,8);
-        MgDrawText4x6P(60,57,g->activePlayer?PSTR("P2"):PSTR("P1"),MG_WHITE);
-        MgDrawText4x6P(75,57,g->state==MG_STATE_NET_SYNC?PSTR("Sync..."):(g->online && g->activePlayer!=g->localSeat?PSTR("Watching"):PSTR("Your Turn")),MG_WHITE);
-    }
-}
-
-static void MgDrawHoleNameHud(const MgGame *g)
-{
-	char nameBuf[20], ch; const char *p=g->map.name; u8 i=0,w; s16 x;
-	while((ch = pgm_read_byte(p++)) != 0 && i < sizeof(nameBuf)-1) nameBuf[i++] = ch;
-	nameBuf[i]=0;
-	w = MgMeasureText4x6(nameBuf) + 4; if(w > 80) w = 80;
-	x = (MG_SCREEN_W - w) >> 1;
-	MgDrawBox(x,9,w,8); MgDrawText4x6(x+2,10,nameBuf,MG_WHITE);
-}
-
 static void MgDrawMap(MgGame *g)
 {
 	u8 i,x,y;
@@ -869,13 +882,13 @@ static void MgDrawAimHud(const MgBall *ball,const MgCameraState *cam)
 	s16 ex = sx + (((s16)cx * 24) / 127);
 	s16 ey = sy - (((s16)syv * 24) / 127);
 	ArduboyDrawLine(sx,sy,ex,ey,MG_WHITE);
-	MgDrawBox(0,0,44,8); MgDrawText4x6P(2,1,PSTR("PWR"),MG_WHITE); MgDrawPowerBar(18,1,24,6,ball->power);
-	MgDrawBox(84,0,44,8); MgDrawText4x6P(86,1,PSTR("ANG"),MG_WHITE); MgDrawNumber4x6(104,1,MgAngleDeg(ball->direction),MG_WHITE);
+	MgDrawBox(0,0,26,8); MgDrawPowerBar(1,1,24,6,ball->power);
+
 }
 
 void MgInit(MgGame *g,u8 mapIndex)
 {
-	memset(g,0,sizeof(MgGame));
+	memset(g,0,sizeof(MgGame));MgChatReset(g);
 	(void)mapIndex;
 	g->playerCount=1;g->cursorX[0]=g->cursorX[1]=64;g->cursorY[0]=g->cursorY[1]=32;g->cursorState=255;
 	g->totalPar = MgGetTotalPar();
@@ -890,12 +903,19 @@ void MgTick(MgGame *g)
 {
 	static u8 frame5=0, frame8=0, frame15=0, flash30=0;
 	MgPollInput(g);
+    for(u8 port=0;port<2;port++)MgChatKey(g,MgKeyboardGet(port));
     if(g->online && g->state!=MG_STATE_NET_CONNECT && g->state!=MG_STATE_NET_ERROR){
         MgOnlineTick(g);
         if((g->input.current&(MG_BTN_START|MG_BTN_SELECT))==(MG_BTN_START|MG_BTN_SELECT)){MgQuitToMenu(g);return;}
         if(g->activePlayer!=g->localSeat && (g->state==MG_STATE_AIMING || g->state==MG_STATE_CHOOSING_POWER)){
             g->input.current=g->input.previous=0;g->input.mouseDx=g->input.mouseDy=0;
         }
+    }
+    if(g->chatGuard && !g->chatEditing && !g->input.current)g->chatGuard=0;
+    if(g->chatEditing || g->chatGuard){
+        g->input.current=g->input.previous=0;g->input.mouseDx=g->input.mouseDy=0;
+        /* A held mouse putt must not become a release-shot during typing. */
+        if(g->state==MG_STATE_CHOOSING_POWER){g->state=MG_STATE_AIMING;g->pointerAction=0;}
     }
     MgUpdatePointer(g);
 	g->secondsDelta = 1.0f / 60.0f;
@@ -929,7 +949,7 @@ void MgTick(MgGame *g)
                 memset(g->strokes,0,sizeof g->strokes);g->playerCount=2;g->shotSequence=0;
                 g->outgoingLength=g->incomingLength=g->syncStage=0;
                 g->online=g->setupOption==1;
-                if(g->online){MgNetBegin();g->state=MG_STATE_NET_CONNECT;}
+                if(g->online){MgChatReset(g);MgNetBegin();g->state=MG_STATE_NET_CONNECT;}
                 else MgStartGameAtMap(g,0,0);
             }
         }
@@ -940,6 +960,7 @@ void MgTick(MgGame *g)
         else if(MgNetPhase()==MG_NET_PLAY){
             g->localSeat=MgNetSeat();MgStartGameAtMap(g,0,0);
             g->state=MG_STATE_NET_MATCHUP;g->readyMask=0;g->turnTimer=0;
+            MgTextPutP(2,0,PSTR("Enter: chat  Esc: cancel  35 chars max"));
         }
     }
     else if(g->state==MG_STATE_NET_MATCHUP){
@@ -1064,6 +1085,37 @@ void MgTick(MgGame *g)
 	if(flash30 >= 30){ flash30 = 0; g->cam.textFlashToggle ^= 1; }
 }
 
+static void MgDrawTextPanel(const MgGame *g){
+    u8 playing=(g->state>=MG_STATE_MAP_SUMMARY && g->state<=MG_STATE_GAME_SUMMARY) || g->state==MG_STATE_NET_SYNC;
+    if(!playing && !(g->online && g->state==MG_STATE_NET_MATCHUP)){
+        MgTextClear(0,MG_TEXT_ROWS);MgTextCommit();return;
+    }
+    MgTextClear(0,2);
+    u8 col=MgTextPutP(0,0,PSTR("H"));col=MgTextNumber(0,col,g->mapIndex+1);
+    col=MgTextPutP(0,col,PSTR("/9 PAR"));col=MgTextNumber(0,col,g->map.par);
+    for(u8 p=0;p<g->playerCount;p++){
+        col=MgTextPutP(0,col,p?PSTR(" P2:"):PSTR(" P1:"));col=MgTextNumber(0,col,g->strokes[p][g->mapIndex]);
+    }
+    const MgBall *ball=&g->balls[g->activePlayer];
+    col=MgTextPutP(0,col,PSTR(" ANG"));col=MgTextNumber(0,col,MgAngleDeg(ball->direction));
+    col=MgTextPutP(0,col,PSTR(" PWR"));MgTextNumber(0,col,(u8)ball->power);
+    col=MgTextPut(1,0,MgPlayerName(g,g->activePlayer));
+    col=MgTextPutP(1,col,g->state==MG_STATE_NET_MATCHUP?PSTR(" - Ready?"):
+        g->state==MG_STATE_BALL_IN_MOTION?PSTR(" is putting"):
+        g->state==MG_STATE_NET_SYNC?PSTR(" - syncing"):
+        g->state==MG_STATE_MAP_COMPLETE?PSTR(" - hole complete"):PSTR("'s turn"));
+    if(g->online && g->state!=MG_STATE_NET_MATCHUP && g->activePlayer==g->localSeat)MgTextPutP(1,col,PSTR(" (you)"));
+    if(g->online){
+        MgTextClear(5,1);
+        if(g->chatEditing){
+            MgTextPutP(5,0,PSTR("> "));MgTextPut(5,2,g->chatDraft);
+            vm22_text[5*MG_TEXT_COLS+2+g->chatLength]='_';
+            if(MgNetChatBusy())MgTextPutP(5,37,PSTR(".."));
+        }
+    }else MgTextClear(2,4);
+    MgTextCommit();
+}
+
 void MgDisplay(const MgGame *g)
 {
 	ArduboyClear();
@@ -1076,7 +1128,7 @@ void MgDisplay(const MgGame *g)
         MgDrawText4x6P(10,39,PSTR("Ghost Balls"),MG_WHITE);
         MgDrawChar4x6(2,17+10*g->setupOption,'>',MG_WHITE);
         MgDrawText4x6P(2,49,PSTR("A: Choose   B: Back"),MG_WHITE);
-        
+
     }
     else if(g->state==MG_STATE_NET_CONNECT || g->state==MG_STATE_NET_ERROR){
         MgDrawText4x6P(5,5,PSTR("Uzenet MiniGolf"),MG_WHITE);
@@ -1109,8 +1161,6 @@ void MgDisplay(const MgGame *g)
            !(g->online && g->activePlayer!=g->localSeat && g->remoteValid && g->remoteMode==2))MgDrawAimHud(&g->balls[g->activePlayer],&g->cam);
 		if(g->state == MG_STATE_MAP_EXPLORER) MgDrawMapExplorerIndicator((MgGame*)g);
 		if(g->state == MG_STATE_PAUSE_MENU) MgDrawPauseMenu(g);
-		if(g->state == MG_STATE_BALL_IN_MOTION || g->state == MG_STATE_AIMING || g->state == MG_STATE_CHOOSING_POWER || g->state==MG_STATE_NET_SYNC) MgDrawStrokeHud(g);
-		if(g->holeNameTimer || g->state == MG_STATE_AIMING || g->state == MG_STATE_CHOOSING_POWER) MgDrawHoleNameHud(g);
 		if(g->state == MG_STATE_MAP_COMPLETE) MgDrawMapCompleteSummary(g);
 	}
     u8 p=g->input.port;
@@ -1125,6 +1175,7 @@ void MgDisplay(const MgGame *g)
     }
     if(g->playerCount==2 && g->turnTimer && g->state==MG_STATE_AIMING &&
        !(g->online && g->activePlayer!=g->localSeat && g->remoteValid && g->remoteMode!=0))MgDrawTurnBanner(g);
+	MgDrawTextPanel(g);
 	ArduboyDisplay();
 }
 
@@ -1134,6 +1185,16 @@ int main(void)
 	MgGame *game=&mg_game;
 	MgControls_Init();MgInit(game,0);
 	UZENET_ROM_IDENTITY_KEEP(mg_identity);
-	while(1){ MgNetWaitVsync();MgNetPoll(); MgControls_Poll();MgTick(game); MgDisplay(game); }
+    u16 tick=GetVsyncCounter();
+    while(1){
+        MgNetWaitVsync();MgNetPoll();MgControls_Poll();
+        u16 frame=GetVsyncCounter(),elapsed=(u16)(frame-tick);
+        /* Full text scanout can make one course redraw span two fields.
+         * Preserve 60 Hz physics/input steps without repeating mouse motion.
+         * Bound recovery after a blocking reconnect/cancel or long stall. */
+        if(elapsed>4){elapsed=4;tick=frame-4;}
+        while(elapsed--){MgTick(game);tick++;MgNetPoll();}
+        MgDisplay(game);
+    }
 	return 0;
 }

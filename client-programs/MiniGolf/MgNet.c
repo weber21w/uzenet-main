@@ -14,6 +14,7 @@ static struct {
     u8 phase,seat,op,txLength,txOffset,chunk,txStage;
     u8 rxLength,rxOffset,rxReady,reading,ready;
     u8 control[MG_NET_MAX],controlLength,preview[16],previewLength;
+    u8 chat[MG_NET_MAX],chatLength;
     char names[2][21];
     u8 namesKnown,nameSeat;
     u16 sentAt,started,lastPoll,previewAt;
@@ -67,6 +68,11 @@ u8 MgNetSend(const u8 *p,u8 n){
     if(net.phase!=MG_NET_PLAY || net.controlLength || !n || n>MG_NET_MAX)return 0;
     memcpy(net.control,p,n);net.controlLength=n;return 1;
 }
+u8 MgNetChat(const char *text,u8 length){
+    if(net.phase!=MG_NET_PLAY || net.chatLength || !length || length>35)return 0;
+    net.chat[0]=9;net.chat[1]=length;memcpy(net.chat+2,text,length);net.chatLength=length+2;return 1;
+}
+u8 MgNetChatBusy(void){return net.chatLength || (net.txLength && net.tx[0]==9);}
 void MgNetPreview(const u8 *p,u8 n){
     if(net.phase==MG_NET_PLAY && n==16){memcpy(net.preview,p,n);net.previewLength=n;}
 }
@@ -75,6 +81,7 @@ static void load_next(u16 time){
     if(net.txLength)return;
     u8 n=net.controlLength;
     if(n){memcpy(net.tx,net.control,n);net.controlLength=0;}
+    else if(net.chatLength){n=net.chatLength;memcpy(net.tx,net.chat,n);net.chatLength=0;}
     else if(net.previewLength && (u16)(time-net.previewAt)>=100u){
         n=net.previewLength;memcpy(net.tx,net.preview,n);net.previewLength=0;net.previewAt=time;
     }

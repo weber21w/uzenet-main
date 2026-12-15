@@ -34,7 +34,8 @@ controller 2 for P2.
 
 Start+Select is only an in-game exit shortcut; it is not required on the waiting
 screen. The spectator sees the active player's aiming line, mouse cursor, angle,
-camera view and changing power bar before the shot. A brief named turn banner
+camera view and changing power bar before the shot. Hole, score, angle, power
+and active-player information use the native text panel below the course. A brief named turn banner
 appears whenever control changes, without delaying input.
 
 Nintendo/Hyperkin SNES-port mice and combined SuperMouse reports are supported
@@ -53,6 +54,43 @@ two-player and Uzenet play.
 Outlined balls and nearby 1/2 labels distinguish the waiting ball from the active
 ball. Balls that have not teed off are hidden until their first turn. Online
 pause/restart is disabled; leaving ends the session for both players.
+
+## Keyboard chat and text panel
+
+Online matches accept a standard Uzebox PS/2 keyboard adapter on the second
+controller port, with the pad, Hyperkin mouse or SuperMouse on the first port.
+The reader also samples adapters on either data line; an adapter occupies its
+physical controller port. It does not add USB-keyboard support.
+
+- Enter: open chat, then Enter again to send.
+- Backspace: delete the last character.
+- Escape: discard the draft.
+- Messages contain up to 35 printable ASCII characters. Shift and Caps Lock
+  work independently per adapter. A full outgoing queue preserves your draft;
+  press Enter again when it clears.
+
+Chat works on the matchup screen and during play, including while a ball moves.
+Typing suppresses your shot/menu controls until you finish and release held
+buttons. Incoming shots and physics continue. Recent text identifies the sender
+by their full configured player-profile name. Leaving the match clears chat.
+
+The renderer combines the unchanged 128x64 bitmap (each row doubled vertically)
+with a **39-column, six-row 6x8 character panel** underneath. Each text cell uses
+one character byte and the existing flash font, rather than another bitmap.
+The panel costs 235 bytes of SRAM including the lookahead pad. Persistent hole,
+score, angle, power and player text moved out of the course; the aiming line,
+graphical power gauge and brief turn banner remain on it.
+
+The renderer stops after the last occupied text row: menus use 128 active
+scanlines, the two HUD rows use 144, a closed chat log uses at most 168, and an
+open input line uses 176. Completely unused trailing rows return their CPU time
+to game/network code. Blank rows inside an occupied panel retain their spacing.
+Text scanout uses six clocks per pixel, versus eleven for each bitmap pixel;
+234 text pixels span essentially the same width as 128 bitmap pixels. Both
+scanline loops keep the 1,820-clock line cadence and service audio/UART. Full
+text scanout can reduce course redraw frequency; the game catches up fixed
+1/60-second input/physics steps so shots and power keep their normal speed.
+Relative mouse movement is consumed once, even during catch-up.
 
 ## Build
 
@@ -80,13 +118,15 @@ transport, build options, and the video kernel. Room automatching uses the
 existing generic two-player protocol; no new server service is required.
 
 The AVR uses reliable game-owned OOB channel `0x47` through UART-v4
-CHAT_BEGIN/WRITE/READ/NEXT/STATUS. These are protocol operations, not player chat.
+CHAT_BEGIN/WRITE/READ/NEXT/STATUS. This reliable carrier transports gameplay,
+presentation and player chat as distinct game message types.
 Shots carry hole, turn number, owner, angle and integer power. Both consoles
 animate the shot. The shooting console quantizes the final positions to 1/64
 pixel, sends the scores/completion mask, and waits for the other console's
 acknowledgment before handing over the turn. The receiver stores a settlement
-that arrives before its animation has stopped. Every message is checked against
-the current hole, turn and sender. UART retries retain the transaction tag;
+that arrives before its animation has stopped. Gameplay messages are checked against
+the current hole, turn and sender. Chat is match-scoped, checked for length and
+printable text, and remains valid across shot/hole transitions. UART retries retain the transaction tag;
 busy/WAIT responses use a fresh transaction. No speculative rollback is used.
 
 The title-return handshake keeps the second console connected until P1 has
@@ -105,8 +145,9 @@ Each player explicitly readies with an ordered control message before gameplay.
 Shot previews contain the turn/hole/owner, aim, power/direction, cursor and camera.
 The transport keeps only the newest unsent preview and sends at most ten per
 second. One already-uploading preview remains immutable. A separate control queue
-always takes priority over the next preview, preserving shot, settlement and ready
-ordering. The receiver animates the power gauge between updates. Previews are
+always takes priority over chat and the next preview, preserving shot, settlement
+and ready ordering. Chat has its own bounded queue and never overwrites controls.
+The receiver animates the power gauge between updates. Previews are
 presentation only, never grant a shot, and are ignored after their shot/turn ends.
 
 ## Controller reports
@@ -128,7 +169,11 @@ consumed once, and inactive players' movement is discarded.
 The reader uses a 12 us latch, 6 us settling/clock-low, 12 us clock-high and
 16 us byte gaps. It sends no software sensitivity commands. Stock kernel
 controller/mouse polling is disabled because this reader owns the bus; that
-does not disable the game-owned mouse support.
+does not disable the game-owned mouse support. After the pad/mouse report, idle-low
+adapters are polled once per frame in one shared Uzebus SEND_END transaction.
+Clock/latch have a single foreground owner; interrupts remain enabled and each
+keyboard bit remains stable until the next clock edge. The PS/2 set-2 decoder
+was adapted from the repository's GPL Uzebox/UNTool keyboard implementation.
 
 ## Verification
 
@@ -161,8 +206,23 @@ host input/gameplay cases run under the same sanitizers as the other tests.
 Add `--presentation-check --cancel-check --mixed-input --shots-only` to the paired
 test to check both names from separate ESP profile files, the ready gate, complete
 name/banner font pixels, B cancellation/rejoin, live aim/HUD/cursor and power, plus
-shot agreement and disconnect. Keyboard chat and a new text-area renderer are
-deferred; this release keeps the existing course display.
+shot agreement and disconnect. To check actual adapter-wire chat, build an
+isolated test emulator (the original emulator sources remain unchanged):
+
+```sh
+python3 tools/build_chat_emulator.py /path/to/cuzebox-ex /tmp/new-chat-emulator
+python3 tests/test_pair_rom.py \
+  --emulator-root /tmp/new-chat-emulator \
+  --server-root /path/to/uzenet-main --work /tmp/new-chat-test \
+  --presentation-check --cancel-check --mixed-input --shots-only --chat-check
+```
+
+The fixture's MG_KEY command only queues raw scan codes inside the emulated
+keyboard adapter. The ROM must discover it and clock real GPIO to receive them.
+This test checks bounded messages, backspace, Shift, Escape, bidirectional chat
+during a shot, scanline cadence and a 128-byte guard above static SRAM.
+`tests/test_text_rom.py` profiles the native text renderer to verify zero calls
+with a hidden panel and line cadence when showing the HUD/input line.
 
 ## Provenance and licenses
 

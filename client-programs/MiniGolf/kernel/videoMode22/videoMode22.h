@@ -56,6 +56,10 @@
 
 /* C-side draw buffer. Display() copies this into the internal front buffer. */
 extern u8 sBuffer[VM22_BUFFER_SIZE];
+#define VM22_TEXT_COLS 39
+#define VM22_TEXT_ROWS 6
+extern u8 vm22_text[VM22_TEXT_COLS * VM22_TEXT_ROWS + 1];
+/* MgTextCommit() adds occupied character rows to active scanout. */
 
 /* ------------------------------------------------------------------------- */
 /* Core display control */

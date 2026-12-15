@@ -1,4 +1,5 @@
 #include "MgControls.h"
+#include "MgKeyboard.h"
 #include <string.h>
 #ifdef __AVR__
 #include <avr/io.h>
@@ -6,7 +7,7 @@
 #endif
 static MgControlReport reports[2];
 static s8 axis(u8 v){return (v&128u)?-(s8)(v&127u):(s8)(v&127u);}
-void MgControls_Init(void){memset(reports,0,sizeof reports);}
+void MgControls_Init(void){memset(reports,0,sizeof reports);MgKeyboardInit();}
 void MgControls_Decode(u8 port,u16 buttons,u16 motion)
 {
     if(port>1)return;
@@ -64,5 +65,6 @@ void MgControls_Poll(void)
         if((bit&7u)==7u)_delay_us(16);
     }
     MgControls_Decode(0,low[0],high[0]);MgControls_Decode(1,low[1],high[1]);
+    MgKeyboardPoll((low[0]==0xffffu?1:0)|(low[1]==0xffffu?2:0));
 #endif
 }

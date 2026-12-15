@@ -20,7 +20,7 @@ def main():
     p.add_argument('--backup',type=Path,required=True)
     p.add_argument('--actor',type=int,required=True)
     p.add_argument('--build',type=int,required=True)
-    p.add_argument('--version',default='1.2')
+    p.add_argument('--version',default='1.3')
     args=p.parse_args();sys.path.insert(0,str(args.api_dir))
     from account_store import AccountStore
     from rom_identity import validate_uze_identity
@@ -40,8 +40,8 @@ def main():
         out.write(data);out.flush();os.fsync(out.fileno())
     os.chmod(path,0o640)
     values=('MINIGLF1',args.build,'MiniGolf',args.version,
-        'Nine-hole ghost-ball multiplayer with named matchup/ready screens, turn banners, live opponent aiming, mouse and joypad controls.',
-        'Configured Uzenet player-profile names, both-player ready check, named turn banners, live aim/cursor/angle/power/camera, and wide-font repairs. B cancels while waiting; Start+Select only leaves active play. Verified two-AVR local TLS/UDP tests; physical hardware and public Internet gameplay unqualified.',
+        'Nine-hole ghost-ball multiplayer with keyboard chat, a native 6x8 text HUD, named matchups and live opponent aiming.',
+        'Native 39-column 6x8 text panel below the full course bitmap; unused trailing rows return CPU time to gameplay. Enter to chat, Backspace to edit, Escape to cancel; up to 35 printable characters using a Uzebox PS/2 keyboard adapter on port 2. Fixed 60 Hz game updates, live opponent aiming, player-profile names and mixed mouse/joypad input. Verified keyboard-wire chat during shots and paired AVR TLS/UDP tests; physical hardware unqualified.',
         'MINIGOLF.UZE',name,len(data),sha,'maintenance')
     try:
         if old:row=store.update_official_rom(args.actor,old['id'],*values)

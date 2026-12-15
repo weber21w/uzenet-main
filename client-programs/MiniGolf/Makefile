@@ -5,13 +5,13 @@ KERNEL_DIR ?= kernel
 BUILD = build
 OPTS = -DCONTROLLERS_VSYNC_READ=0 -DSNES_MOUSE=0 -DVIDEO_MODE=22 -DINTRO_LOGO=0 -DSOUND_MIXER=MIXER_TYPE_INLINE -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=32
 CFLAGS = -mmcu=$(MCU) -DF_CPU=28636360UL -Os -gdwarf-2 -std=gnu99 -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -Wall $(OPTS) -I$(KERNEL_DIR) -I.
-GAME_OBJ = $(addprefix $(BUILD)/,MiniGolf.o MgNet.o MgControls.o un_minimal.o un_wire.o)
+GAME_OBJ = $(addprefix $(BUILD)/,MiniGolf.o MgNet.o MgControls.o MgKeyboard.o MgText.o un_minimal.o un_wire.o)
 KERNEL_OBJ = $(addprefix $(BUILD)/,uzeboxCore.o uzeboxVideoEngine.o uzeboxSoundEngine.o uzeboxVideoEngineCore.o uzeboxSoundEngineCore.o spiram.o)
 all: $(BUILD)/MINIGOLF.UZE
 $(GAME_OBJ) $(KERNEL_OBJ): Makefile
 $(BUILD):
 	mkdir -p $@
-network/compat.h: MiniGolf.c MiniGolf.h MgNet.c MgNet.h MgControls.c MgControls.h data.inc official-rom.json tools/configure.py Makefile $(wildcard network/un_*.c network/un_*.h) kernel/videoMode22/videoMode22.s
+network/compat.h: MiniGolf.c MiniGolf.h MgNet.c MgNet.h MgControls.c MgControls.h MgKeyboard.c MgKeyboard.h MgText.c MgText.h data.inc official-rom.json tools/configure.py Makefile $(wildcard network/un_*.c network/un_*.h) kernel/videoMode22/videoMode22.s
 	python3 tools/configure.py
 network/build.h: network/compat.h
 	@test -f $@ || python3 tools/configure.py

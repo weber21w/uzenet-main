@@ -32,17 +32,23 @@ int main(void){
     load_next(1001);assert(net.tx[0]==7 && net.tx[6]==42); /* in-flight view is immutable */
     net.txLength=0;load_next(1001);assert(net.txLength==5 && net.tx[0]==packet[0]);
     MgNetDiscardPreview();assert(!net.previewLength);
+    playable();assert(MgNetChat("hello",5));assert(!MgNetChat("busy",4));
+    assert(MgNetSend(packet,5));MgNetPreview(preview,16);
+    load_next(1000);assert(net.tx[0]==packet[0] && net.chatLength);
+    net.txLength=0;load_next(1000);assert(net.tx[0]==9 && net.txLength==7 && !net.chatLength);
+    assert(MgNetChatBusy());assert(MgNetSend(packet,5));
+    net.txLength=0;load_next(1001);assert(net.tx[0]==packet[0]);
     playable();
     u8 first[22]={UM_REPLY,1,UM_OK,2,1,0x47,16,0};memcpy(first+8,packet,14);
     response(UM_CHAT_READ,first,22);assert(net.reading && !net.rxReady && net.rxOffset==14);
     u8 last[]={UM_REPLY,1,UM_OK,2,1,0x47,16,14,14,15};
     response(UM_CHAT_NEXT,last,10);assert(net.reading && !net.rxReady && net.rxOffset==16);
     response(UM_CHAT_NEXT,ok,3);assert(net.rxReady && !net.reading);
-    u8 out[24];assert(MgNetReceive(out)==16 && !memcmp(packet,out,16));assert(!MgNetReceive(out));
+    u8 out[MG_NET_MAX];assert(MgNetReceive(out)==16 && !memcmp(packet,out,16));assert(!MgNetReceive(out));
     /* Reject another seat, wrong channel, changed total, skipped chunk or oversized message. */
     for(u8 field=3;field<=7;field++){
         playable();u8 bad[22];memcpy(bad,first,22);bad[field]^=1;
-        if(field==6)bad[field]=25;
+        if(field==6)bad[field]=MG_NET_MAX+1;
         response(UM_CHAT_READ,bad,22);assert(MgNetPhase()==MG_NET_ERROR);
     }
     playable();response(UM_CHAT_READ,first,22);last[7]=13;

@@ -43,8 +43,9 @@
  * For 2x vertical repeat:
  *	64 logical rows * 2 = 128 rendered scanlines
  *
- * This mode intentionally returns after 128 lines to give more CPU time back
- * to user code.
+ * MiniGolf may extend render_lines_count with up to six native 6x8 text rows.
+ * With no text it returns after 128 lines, giving the black area back to user
+ * code; occupied text adds eight scanlines per row.
  */
 #ifndef FIRST_RENDER_LINE
 	#define FIRST_RENDER_LINE 52

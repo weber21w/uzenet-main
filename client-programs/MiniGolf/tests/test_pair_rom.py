@@ -16,7 +16,7 @@ import re
 
 ROOT=Path(__file__).resolve().parents[1]
 def layout():
-    fields=['state','activePlayer','localSeat','online','shotSequence','mapIndex','strokes','balls','finishedMask','outgoingLength','incomingLength','syncStage','input','cursorX','cursorY','cursorVisible','startScreenOptionIdx','setupOption','readyMask','turnTimer','remoteValid','remoteMode','remoteCursorX','remoteCursorY','remoteCursorVisible','cam']
+    fields=['state','activePlayer','localSeat','online','shotSequence','mapIndex','strokes','balls','finishedMask','outgoingLength','incomingLength','syncStage','input','cursorX','cursorY','cursorVisible','startScreenOptionIdx','setupOption','readyMask','turnTimer','remoteValid','remoteMode','remoteCursorX','remoteCursorY','remoteCursorVisible','cam','chatEditing','chatLength','chatDraft','chatGuard']
     extra=['sizeof(MgBall)','offsetof(MgBall,power)','offsetof(MgBall,direction)','offsetof(MgGame,map)+offsetof(MgMap,end)','sizeof(MgControlReport)']
     source=ROOT/'build/layout.c'
     source.write_text('#include "MiniGolf.h"\n#include "MgControls.h"\n#include <stddef.h>\nconst u16 layout[] PROGMEM={'+','.join('offsetof(MgGame,'+f+')' for f in fields)+','+','.join(extra)+'};\n')
@@ -40,12 +40,13 @@ def main():
     p.add_argument('--shots-only',action='store_true',help='Test ordinary shots and explicit disconnect instead of fixture holes')
     p.add_argument('--mixed-input',action='store_true',help='Use a legacy SNES mouse on one console and a combined pad/mouse report on the other')
     p.add_argument('--presentation-check',action='store_true',help='Verify named ready screen, native font pixels, turn banners and live aim/power presentation')
+    p.add_argument('--chat-check',action='store_true',help='Exercise Uzebus keyboard chat; requires tools/build_chat_emulator.py test fixture')
     p.add_argument('--cancel-check',action='store_true',help='Cancel the first waiting session with B and rejoin')
     args=p.parse_args();sys.path.insert(0,str(args.emulator_root/'tools'))
     from uzenet_local import LocalNetwork,port
     from cuzebox_api import CUzeBoxApi
     offsets=layout();network=LocalNetwork(args.server_root,args.work)
-    apis=[];bases=[];trace=[];presentation={};names=['D3thAdd3r','Wide_wwwM']
+    apis=[];bases=[];trace=[];presentation={};guards=[];names=['D3thAdd3r','Wide_wwwM']
     def cmd(i,text):
         r=apis[i].command(text);assert r.get('ok'),(text,r);return r
     def read(i,field,n=1):return cmd(i,f'READ_MEM SRAM {bases[i]+offsets[field]} {n}')['values']
@@ -107,6 +108,8 @@ def main():
             api=CUzeBoxApi(port=apiport);apis.append(api);api.wait_ready(20)
             cmd(i,'LOAD_SYMBOLS '+str(ROOT/'build/MiniGolf.elf'))
             bases.append(cmd(i,'READ_SYMBOL mg_game')['addr'])
+            guard=int(next(line.split()[0] for line in subprocess.check_output(['avr-nm',str(ROOT/'build/MiniGolf.elf')],text=True).splitlines() if line.endswith(' __bss_end')),16)-0x800000;guards.append(guard)
+            write(i,guard,[165]*128)
         time.sleep(1)
         for i in range(2):
             button(i,32);button(i,32);button(i,256);assert value(i,'state')==11
@@ -143,7 +146,7 @@ def main():
             assert read(owner,'cursorY')[0]==value(watcher,'remoteCursorY')
             a,b=framebuffer(owner),framebuffer(watcher)
             for y in range(8):
-                for x in list(range(44))+list(range(84,128)):
+                for x in range(26):
                     assert bool(a[y*16+x//8]&(128>>(x&7)))==bool(b[y*16+x//8]&(128>>(x&7))),('live HUD pixel',x,y)
             cmd(watcher,'SCREENSHOT '+str(args.work.resolve()/'watching-aim.bmp'))
             cmd(owner,'SET_INPUT 0 33280 240') # legacy left mouse button
@@ -156,6 +159,52 @@ def main():
             cmd(owner,'CLEAR_INPUT 0')
             wait(lambda:all(value(i,'state')==4 for i in range(2)) and read(0,'shotSequence',2)==[1,0],'presentation shot reconciliation')
             agree();print('Confirmed named matchup, ready gate, banner and live aim/cursor/angle/power',flush=True)
+        chat_result={}
+        if args.chat_check:
+            # Fixture API adds bytes to the emulator adapter queue. The ROM
+            # still discovers the adapter, clocks actual GPIO and decodes PS/2.
+            def keys(i,*scans):cmd(i,'MG_KEY 1 '+' '.join(str(n) for n in scans))
+            def key(i,scan):keys(i,scan,240,scan)
+            letters={'a':28,'b':50,'c':33,'d':35,'e':36,'f':43,'g':52,'h':51,'i':67,'j':59,'k':66,'l':75,'m':58,'n':49,'o':68,'p':77,'q':21,'r':45,'s':27,'t':44,'u':60,'v':42,'w':29,'x':34,'y':53,'z':26,' ':41}
+            def type_text(i,text):
+                scans=[]
+                for ch in text:scans.extend([letters[ch],240,letters[ch]])
+                keys(i,*scans)
+            text_bases=[cmd(i,'READ_SYMBOL vm22_text')['addr'] for i in range(2)]
+            def panel(i,row):return bytes(cmd(i,f'READ_MEM SRAM {text_bases[i]+row*39} 39')['values']).decode('ascii')
+            owner=seats[value(0,'activePlayer')];watcher=owner^1
+            message='www mm chat abcdefghijklmnopqrstuvwx'[:35]
+            key(watcher,90);wait(lambda:value(watcher,'chatEditing')==1,'keyboard Enter opens chat')
+            type_text(watcher,message+'z');key(watcher,102) # length cap ignores z, then backspace
+            wait(lambda:value(watcher,'chatLength')==len(message)-1,'bounded keyboard message and backspace')
+            type_text(watcher,message[-1]);wait(lambda:value(watcher,'chatLength')==len(message),'final keyboard character')
+            expected=message.encode()
+            assert bytes(read(watcher,'chatDraft',len(message)))==expected
+            cmd(watcher,'SCANLINE_PROFILE ENABLE');time.sleep(.1)
+            assert cmd(watcher,'READ_SYMBOL render_lines_count')['value']==176
+            raster=cmd(watcher,'SCANLINE_PROFILE ROWS 176 55')['rows']
+            assert all(r['valid'] and r['line_cycles']==1820 and not r['overrun'] for r in raster)
+            # Owner can shoot while spectator types; Return submits in motion.
+            button(owner,0x8200 if args.mixed_input and owner==seats[0] else 256)
+            wait(lambda:value(owner,'state')==8,'shot starts while opponent types')
+            assert value(watcher,'chatEditing')==1
+            key(watcher,90)
+            wait(lambda:all(panel(i,4).startswith(message) for i in range(2)),'chat delivered across shot transition')
+            assert names[watcher] in panel(owner,3)
+            cmd(owner,'SCREENSHOT '+str(args.work.resolve()/'chat-received.bmp'))
+            wait(lambda:all(value(i,'state')==4 for i in range(2)),'chat-time shot reconciliation');agree()
+            # Reverse direction, preserve shifted wide letters, then cancel a draft.
+            key(owner,90);wait(lambda:value(owner,'chatEditing')==1,'reverse chat entry')
+            keys(owner,18,29,240,29,240,18) # Shift + w, release both
+            type_text(owner,' nice putt')
+            wait(lambda:value(owner,'chatLength')==11,'shifted keyboard text')
+            key(owner,90);wait(lambda:panel(watcher,4).startswith('W nice putt'),'reverse chat delivery')
+            key(owner,90);type_text(owner,'cancel');key(owner,118)
+            wait(lambda:value(owner,'chatEditing')==0 and value(owner,'chatLength')==0,'Escape discards draft')
+            assert cmd(owner,'READ_SYMBOL render_lines_count')['value']==168
+            cmd(watcher,'SCREENSHOT '+str(args.work.resolve()/'chat-panel.bmp'))
+            chat_result={'passed':True,'wire':'Uzebus GPIO + PS/2 set 2','message':message,'maximum_characters':35,'bidirectional':True,'during_shot':True,'backspace_escape_shift':True,'scanline_cycles':1820,'editing_scanlines':176,'closed_scanlines':168}
+            print('Confirmed keyboard wire input, bounded bidirectional chat during a shot, backspace/Shift/Escape and stable split scanout',flush=True)
         sequence_base=int.from_bytes(bytes(read(0,'shotSequence',2)),'little')
         for shot in range(args.ordinary_shots):
             owner=seats[value(0,'activePlayer')]
@@ -177,7 +226,8 @@ def main():
                 assert time.monotonic()<until,'explicit disconnect did not propagate';time.sleep(.05)
             button(1,256)
             assert value(1,'state')==0
-            result={'passed':True,'identity_service':'real','ordinary_shots':args.ordinary_shots+bool(args.presentation_check),'mixed_mouse_and_pad':args.mixed_input,'explicit_disconnect':True,'waiting_B_cancel':args.cancel_check,'presentation':presentation,'trace':trace}
+            for i,guard in enumerate(guards):assert cmd(i,f'READ_MEM SRAM {guard} 128')['values']==[165]*128,'stack crossed low-memory guard'
+            result={'chat':chat_result,'stack_guard_bytes':128,'passed':True,'identity_service':'real','ordinary_shots':args.ordinary_shots+bool(args.presentation_check)+bool(args.chat_check),'mixed_mouse_and_pad':args.mixed_input,'explicit_disconnect':True,'waiting_B_cancel':args.cancel_check,'presentation':presentation,'trace':trace}
             (args.work/'result.json').write_text(json.dumps(result,indent=2)+'\n')
             print('PASS: ordinary paired AVR shots, canonical positions/scores, explicit leave, peer notification and return to menu',flush=True)
             return

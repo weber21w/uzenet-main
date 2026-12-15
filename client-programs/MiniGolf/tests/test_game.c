@@ -1,5 +1,9 @@
 #include <assert.h>
 #include <stdio.h>
+#include "../MgKeyboard.c"
+#include "../MgText.c"
+u8 vm22_text[MG_TEXT_COLS*MG_TEXT_ROWS+1];
+volatile u8 render_lines_count;
 #include "../MgControls.c"
 #define main cartridge_main
 #include "../MiniGolf.c"
@@ -11,6 +15,9 @@ void MgNetWaitVsync(void){}void MgNetPoll(void){}void MgNetBegin(void){}
 void MgNetClose(void){}u8 MgNetPhase(void){return MG_NET_PLAY;}u8 MgNetSeat(void){return 0;}
 u8 MgNetSend(const u8 *p,u8 n){(void)p;(void)n;return 0;}u8 MgNetReceive(u8 *p){(void)p;return 0;}
 u8 MgNetBusy(void){return 0;}
+static u8 chatBusy,chatSent;
+u8 MgNetChat(const char *p,u8 n){assert(n<=35);if(chatBusy)return 0;chatSent++;return 1;}
+u8 MgNetChatBusy(void){return chatBusy;}
 const char *MgNetName(u8 seat){return seat?"D3thAdd3r":"Wide_www";}
 static u8 lastPreview[16],previewCount;
 void MgNetPreview(const u8 *p,u8 n){assert(n==16);memcpy(lastPreview,p,n);previewCount++;}
@@ -109,7 +116,7 @@ int main(void){
     /* Names use the complete kernel font, while compact wide glyphs retain
      * their fifth column and reserve enough space before the next letter. */
     memset(pixels,0,sizeof pixels);MgDrawChar4x6(0,0,'w',MG_WHITE);
-    assert(pixels[2][4] && pixels[3][4] && pixels[4][4]);assert(MgMeasureText4x6("wow")==17);
+    assert(pixels[2][4] && pixels[3][4] && pixels[4][4]);assert(MgCharAdvance('w')==6 && MgCharAdvance('o')==5);
     memset(pixels,0,sizeof pixels);MgDrawName(0,0,"WwMm_'",6);
     for(u8 letter=0;letter<6;letter++){
         u8 ink=0;for(u8 y=0;y<8;y++)for(u8 x=0;x<5;x++)ink+=pixels[y][letter*6+x];assert(ink);
@@ -132,6 +139,34 @@ int main(void){
     stop(&a);stop(&b);deliver(&a,&b);deliver(&b,&a);assert(!a.remoteValid && a.turnTimer==75);
     memcpy(b.incoming,lastPreview,16);b.incomingLength=16;MgAcceptPacket(&b);
     assert(b.state==MG_STATE_AIMING && !b.remoteValid); /* previous-turn view ignored */
+    /* Character panel uses only occupied rows; no trailing black scanout. */
+    MgTextClear(0,6);MgTextCommit();assert(render_lines_count==128);
+    MgTextPut(1,0,"Wide_wwwM");MgTextCommit();assert(render_lines_count==144);
+    MgTextPut(5,0,"> chat");MgTextCommit();assert(render_lines_count==176);
+    MgTextClear(5,1);MgTextCommit();assert(render_lines_count==144);
+    /* Per-port set-2 decoding, dual shifts, caps, key-up and extended keys. */
+    MgKeyboardInit();assert(MgKeyboardDecode(0,0x1c)=='a');
+    MgKeyboardDecode(0,0x12);MgKeyboardDecode(0,0x59);
+    MgKeyboardDecode(0,0xf0);MgKeyboardDecode(0,0x12);
+    assert(MgKeyboardDecode(0,0x1c)=='A' && MgKeyboardDecode(1,0x1c)=='a');
+    MgKeyboardDecode(0,0xf0);MgKeyboardDecode(0,0x59);MgKeyboardDecode(0,0x58);
+    assert(MgKeyboardDecode(0,0x1c)=='A');MgKeyboardDecode(0,0xe0);
+    assert(MgKeyboardDecode(0,0x75)==128 && MgKeyboardDecode(3,0x1c)==0);
+    fresh(&a,2);a.online=1;a.localSeat=0;
+    MgChatKey(&a,13);assert(a.chatEditing);
+    for(u8 i=0;i<40;i++)MgChatKey(&a,'w');assert(a.chatLength==35);
+    MgChatKey(&a,8);assert(a.chatLength==34);chatBusy=1;
+    MgChatKey(&a,13);assert(a.chatEditing && a.chatLength==34 && !chatSent);
+    chatBusy=0;MgChatKey(&a,13);assert(!a.chatEditing && !a.chatLength && chatSent==1);
+    MgChatKey(&a,13);MgChatKey(&a,'x');MgChatKey(&a,27);assert(!a.chatLength && !a.chatEditing);
+    /* Chat spans shot epochs without touching any gameplay values. */
+    a.incoming[0]=9;a.incoming[1]=3;memcpy(a.incoming+2,"Hi!",3);a.incomingLength=5;
+    a.state=MG_STATE_BALL_IN_MOTION;a.shotSequence=123;MgAcceptPacket(&a);
+    assert(a.state==MG_STATE_BALL_IN_MOTION && a.shotSequence==123 && !a.incomingLength);
+    assert(!memcmp(vm22_text+4*MG_TEXT_COLS,"Hi!",3));
+    a.incoming[0]=9;a.incoming[1]=1;a.incoming[2]=1;a.incomingLength=3;MgAcceptPacket(&a);
+    assert(a.state==MG_STATE_NET_ERROR);
+    puts("PASS: native text row trimming, bounded chat editing/backspace/cancel/backpressure, match-scoped chat validation, independent keyboard modifiers");
     puts("PASS: alternating/skip turns, starter rotation, restart scores, ghost balls, stroke cap, delayed online reconciliation, ownership and single-player");
     puts("PASS: combined digital/mouse reports, legacy mouse buttons, signed X/Y, one-time motion consumption, mixed menu/aim input, mouse putting and per-turn ownership");
     puts("PASS: complete wide glyphs/names, two-player ready screen, turn banner lifetime, live presentation/power, and stale-preview rejection across shots/turns");
