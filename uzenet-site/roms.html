@@ -39,12 +39,12 @@
 
   <section class="card pageCard" id="uzenet-tool">
     <h2>UzeNet Tool</h2>
-    <p>Uzebox / ESP8266 &middot; v1.2 &middot; 2026-12-14 build 2026121401 &middot; 8.12 MiB</p>
-    <p>Flash-ID failures now name the exact read-only probe step and tool build. A zero-size SPI attachment is no longer reported as an erase. Includes live WiFi/IP and saved-SSL status, saved-WiFi reconnect, in-tool WiFi rescan/Back navigation, earlier build display and an offline update hint. The Omega flash-ID failure is still under investigation; this release improves diagnosis and does not claim that hardware installation is fixed.</p>
+    <p>Uzebox / ESP8266 &middot; v1.2 &middot; 2026-12-14 build 2026121402 &middot; 8.12 MiB</p>
+    <p>Experimental workaround for Omega adapters where ROM Info reads a 4 MiB flash ID but installation preflight fails. A failed read-only ID probe gets one fresh ROM connection and a full-display retry matching the ROM Info sequence. The installer retains the initial failure and obtains a fresh transfer workspace after changing display modes. Capacity, image CRC/fit checks and explicit erase confirmation remain required. No automatic retry follows an erase or data command. The hardware cause is not yet confirmed.</p>
     <div class="downloadActions"><a class="btn primary" href="/api/roms/37/download" download="UN_TOOL.UZE">Download UN_TOOL.UZE</a></div>
     <p>Copy only <code>UN_TOOL.UZE</code> to your SD card root and keep its filename. All required data is embedded.</p>
-    <p>SHA-256: <code>7a009ab03f3c516250d5a7792f106d35c75731b00f3b6005da9d1bbd20b559cf</code></p>
-    <p><a href="/downloads/untool-2026121401/README.txt">Release notes</a> &middot; <a href="/downloads/untool-2026121401/SHA256SUMS.txt">Checksums</a> &middot; <a href="/downloads/untool-2026121401/source.tar.gz">Source and verification</a></p>
+    <p>SHA-256: <code>cb7dbe5183a80eabb76839a028d494bd16efbcfa43dd109e3bb71f93c8c9f55d</code></p>
+    <p><a href="/downloads/untool-2026121402/README.txt">Release notes</a> &middot; <a href="/downloads/untool-2026121402/SHA256SUMS.txt">Checksums</a> &middot; <a href="/downloads/untool-2026121402/source.tar.gz">Source and verification</a></p>
   </section>
   <section class="card pageCard" id="sfa2">
    <h2>Street Fighter Alpha 2</h2>
