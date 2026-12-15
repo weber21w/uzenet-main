@@ -1,9 +1,9 @@
 {
   "passed": true,
-  "build": 2026121404,
-  "version": "1.3",
-  "rom_sha256": "8faad3660a7053735d2a759d2123821c078d428861f14256a0d9ededc9d48164",
-  "flash_bytes": 52308,
+  "build": 2026121405,
+  "version": "1.4",
+  "rom_sha256": "906fc0e61892022d27853e0dfd7ed1f7fec4091360ad75954fb9841d92053f17",
+  "flash_bytes": 52052,
   "static_sram_bytes": 3400,
   "host_sanitizers": [
     "address",
@@ -41,8 +41,8 @@
       "turn_banner": "D3thAdd3r's Turn",
       "live_direction": 15,
       "power_samples": [
-        100.33332061767578,
-        134.6666717529297
+        101.99998474121094,
+        130.33334350585938
       ],
       "live_cursor": true,
       "hud_pixels_agree": true
@@ -150,5 +150,42 @@
     ],
     "hardware": "emulated serial reports; physical devices untested"
   },
-  "reproducible_source_build": "byte-identical ROM from client-programs/MiniGolf and default wrapper"
+  "reproducible_source_build": "byte-identical ROM from client-programs/MiniGolf and default wrapper",
+  "host_raster": "passed: 88,704 clipped/aligned/partial-byte masked and transparent blits; all 8-bit span lengths/colors; pixel-reference comparison; all font lookups; background mask invariant",
+  "rendering_performance": {
+    "baseline": "v1.3 build 2026121404",
+    "current": "v1.4 build 2026121405",
+    "baseline_sha256": "8faad3660a7053735d2a759d2123821c078d428861f14256a0d9ededc9d48164",
+    "current_sha256": "906fc0e61892022d27853e0dfd7ed1f7fec4091360ad75954fb9841d92053f17",
+    "scope": "CUzeboxEX stationary first-hole aiming fixtures, transport idle; 120 frames per scene",
+    "metrics": {
+      "title": {
+        "before_fps": 15.0,
+        "after_fps": 60.0,
+        "before_graphics_cycles_per_redraw": 583338,
+        "after_graphics_cycles_per_redraw": 84243,
+        "graphics_work_reduction_percent": 85.6,
+        "before_ticks_per_120_frames": 120,
+        "after_ticks_per_120_frames": 120
+      },
+      "hud": {
+        "before_fps": 60.0,
+        "after_fps": 60.0,
+        "before_graphics_cycles_per_redraw": 93314,
+        "after_graphics_cycles_per_redraw": 27424,
+        "graphics_work_reduction_percent": 70.6,
+        "before_ticks_per_120_frames": 120,
+        "after_ticks_per_120_frames": 120
+      },
+      "chat": {
+        "before_fps": 30.0,
+        "after_fps": 60.0,
+        "before_graphics_cycles_per_redraw": 93387,
+        "after_graphics_cycles_per_redraw": 27492,
+        "graphics_work_reduction_percent": 70.6,
+        "before_ticks_per_120_frames": 120,
+        "after_ticks_per_120_frames": 120
+      }
+    }
+  }
 }

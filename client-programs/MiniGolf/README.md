@@ -92,6 +92,37 @@ text scanout can reduce course redraw frequency; the game catches up fixed
 1/60-second input/physics steps so shots and power keep their normal speed.
 Relative mouse movement is consumed once, even during catch-up.
 
+## Rendering efficiency (v1.4)
+
+The drawing path operates on framebuffer bytes for clipped transparent/masked
+sprites, horizontal spans and vertical lines. Axis-aligned walls use those
+paths; diagonal walls keep the original pixel rasterization. Off-screen walls
+and grid points are skipped. Compact font lookup uses character ranges and a
+small flash table. The title background is copied directly after clearing the
+buffer; its mask is redundant in that specific draw order.
+
+Measured in CUzeboxEX over 120 frames per stationary scene, compared with v1.3:
+
+| Scene | v1.3 redraws/sec | v1.4 redraws/sec | Drawing clocks/redraw, before → after |
+| --- | ---: | ---: | ---: |
+| Title | 15 | 60 | 583,338 → 84,243 |
+| First-hole aiming, HUD | 60 | 60 | 93,314 → 27,424 |
+| First-hole aiming, full chat input | 30 | 60 | 93,387 → 27,492 |
+
+These are deterministic emulator drawing fixtures with the transport idle,
+not a guarantee of 60 redraws/sec on every hole or during all network activity.
+Both versions ran 120 game updates over the 120 measured frames. The video
+scanline path is unchanged. Static SRAM remains 3,400 bytes; program flash is
+52,052 bytes (256 bytes less than v1.3). The padded single-file UZE size is
+unchanged. Free foreground time can service the UART while waiting for video.
+
+The pixel-reference test covers 88,704 clipped/aligned/partial-byte blits plus
+all 8-bit horizontal/vertical line lengths and all three color operations.
+It also checks every font lookup against the original linear search and the
+background-image/mask invariant. Run `tests/benchmark_rom.py --emulator-root
+/path/to/cuzebox-ex --output /tmp/perf.json` to reproduce the current scenes;
+its `--rom` and `--elf` options can measure an earlier release.
+
 ## Build
 
 Requires GNU Make, Python 3, a native C++ compiler, AVR GCC, AVR libc, and AVR

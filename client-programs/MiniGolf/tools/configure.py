@@ -4,7 +4,7 @@ from pathlib import Path
 import hashlib
 import json
 root = Path(__file__).resolve().parents[1]
-sources = [root/p for p in ('MiniGolf.c','MiniGolf.h','MgNet.c','MgNet.h','MgControls.c','MgControls.h','MgKeyboard.c','MgKeyboard.h','MgText.c','MgText.h','data.inc')]
+sources = [root/p for p in ('MiniGolf.c','MiniGolf.h','MgNet.c','MgNet.h','MgControls.c','MgControls.h','MgKeyboard.c','MgKeyboard.h','MgText.c','MgText.h','MgRaster.c','MgRaster.h','data.inc')]
 sources += [root/'Makefile']
 sources += sorted((root/'network').glob('un_*.c'))
 sources += sorted((root/'network').glob('un_*.h'))

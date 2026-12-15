@@ -3,6 +3,7 @@
 #include "MgControls.h"
 #include "MgText.h"
 #include "MgKeyboard.h"
+#include "MgRaster.h"
 #include "network/uzenet_rom_identity.h"
 #include "network/build.h"
 UZENET_ROM_IDENTITY_DEFINE(mg_identity,"MINIGLF1",MG_BUILD);
@@ -44,23 +45,7 @@ static s16 MgAngleDeg(u8 angle){ return (s16)(((u16)angle * 360u + 128u) >> 8); 
 
 static void MgDrawPackedBitmap(s16 x,s16 y,const u8 *bmp,u8 w,u8 h,u8 color)
 {
-	u8 rb = (w + 7u) >> 3;
-	u8 yy, bi, bit;
-	for(yy=0; yy<h; yy++)
-	{
-		for(bi=0; bi<rb; bi++)
-		{
-			u8 byte = pgm_read_byte(bmp + (u16)yy * rb + bi);
-			if(!byte) continue;
-			for(bit=0; bit<8; bit++)
-			{
-				u8 px = (bi << 3) + bit;
-				if(px >= w) break;
-				if(byte & (0x80 >> bit))
-					ArduboyDrawPixel(x + px, y + yy, color);
-			}
-		}
-	}
+    MgRasterBlit(x,y,bmp,0,w,h,color);
 }
 
 static void MgDrawPackedBitmapFrame(s16 x,s16 y,const u8 *bmp,u8 w,u8 h,u8 frame,u8 color)
@@ -71,35 +56,23 @@ static void MgDrawPackedBitmapFrame(s16 x,s16 y,const u8 *bmp,u8 w,u8 h,u8 frame
 
 static void MgDrawPackedMaskedFrame(s16 x,s16 y,const u8 *img,const u8 *mask,u8 w,u8 h,u8 frame)
 {
-	u8 rb = (w + 7u) >> 3;
-	u16 frameSize = (u16)rb * h;
-	const u8 *im = img + frameSize * frame;
-	const u8 *ms = mask + frameSize * frame;
-	u8 yy, bi, bit;
-	for(yy=0; yy<h; yy++)
-	{
-		for(bi=0; bi<rb; bi++)
-		{
-			u8 ibyte = pgm_read_byte(im + (u16)yy * rb + bi);
-			u8 mbyte = pgm_read_byte(ms + (u16)yy * rb + bi);
-			if(!mbyte) continue;
-			for(bit=0; bit<8; bit++)
-			{
-				u8 px = (bi << 3) + bit;
-				if(px >= w) break;
-				if(mbyte & (0x80 >> bit))
-					ArduboyDrawPixel(x + px, y + yy, (ibyte & (0x80 >> bit)) ? MG_WHITE : MG_BLACK);
-			}
-		}
-	}
+    u16 frameSize=(u16)(((u16)w+7)>>3)*h;
+    MgRasterBlit(x,y,img+frameSize*frame,mask+frameSize*frame,w,h,MG_WHITE);
 }
 
 static const u8 *MgFindGlyph4x6(char ch)
 {
-	u8 i;
-	for(i=0;i<mg_font4x6_count;i++) if((char)pgm_read_byte(&mg_font4x6[i].c) == ch) return mg_font4x6[i].data;
-	for(i=0;i<mg_font4x6_count;i++) if((char)pgm_read_byte(&mg_font4x6[i].c) == ' ') return mg_font4x6[i].data;
-	return 0;
+    /* Asset groups are contiguous: punctuation, digits, capitals, lowercase.
+     * Direct indexing avoids scanning the font for every displayed letter. */
+    static const u8 punctuation[26] PROGMEM={
+        ['!'-'!']=1,['-'-'!']=2,['+'-'!']=3,['.'-'!']=4,[':'-'!']=5,['/'-'!']=6
+    };
+    u8 c=(u8)ch,index=0;
+    if(c>='a' && c<='z')index=43+c-'a';
+    else if(c>='A' && c<='Z')index=17+c-'A';
+    else if(c>='0' && c<='9')index=7+c-'0';
+    else if(c>='!' && c<=':')index=pgm_read_byte(punctuation+c-'!');
+    return mg_font4x6[index].data;
 }
 
 static void MgDrawChar4x6(s16 x,s16 y,char ch,u8 color)
@@ -628,7 +601,9 @@ static void MgOnlineTick(MgGame *g)
 
 static void MgDrawMenuBackground(MgGame *g)
 {
-	MgDrawPackedMaskedFrame(0,0,mg_start_ground_img,mg_start_ground_mask,128,64,0);
+	/* Display cleared the framebuffer; the background has no image bits
+     * outside its mask. Copying the complete image is exactly equivalent. */
+    memcpy_P(sBuffer,mg_start_ground_img,1024);
 	MgDrawPackedMaskedFrame(100,11,mg_start_flag_wave_img,mg_start_flag_wave_mask,18,12,g->cam.startFlagFrame);
 }
 
@@ -790,9 +765,13 @@ static void MgDrawMap(MgGame *g)
 	const MgMap *map=&g->map;
 	const MgCameraState *cam=&g->cam;
 
-	for(x=8; x<map->width; x+=16)
-		for(y=8; y<map->height; y+=16)
-			ArduboyDrawPixel((s16)x - cam->cameraX,(s16)y - cam->cameraY,MG_WHITE);
+    /* Iterate only visible grid points; use signed coordinates so wide maps
+     * cannot wrap an 8-bit loop counter at the right or bottom edge. */
+    s16 firstX=cam->cameraX>8?8+((cam->cameraX+7)/16)*16:8;
+    s16 firstY=cam->cameraY>8?8+((cam->cameraY+7)/16)*16:8;
+    for(s16 gx=firstX;gx<map->width && gx<cam->cameraX+MG_SCREEN_W;gx+=16)
+        for(s16 gy=firstY;gy<map->height && gy<cam->cameraY+MG_SCREEN_H;gy+=16)
+            ArduboyDrawPixel(gx-cam->cameraX,gy-cam->cameraY,MG_WHITE);
 
 	for(i=0;i<MG_MAX_TREADMILLS;i++)
 	{
@@ -838,7 +817,7 @@ static void MgDrawMap(MgGame *g)
 			{
 				drawY = (s16)s->y + y - cam->cameraY;
 				if(drawY < -8 || drawY >= MG_SCREEN_H) continue;
-				ArduboyDrawBitmap(drawX,drawY,mg_sandtrap,8,8,MG_WHITE);
+				MgDrawPackedBitmap(drawX,drawY,mg_sandtrap,8,8,MG_WHITE);
 			}
 		}
 	}
@@ -847,7 +826,7 @@ static void MgDrawMap(MgGame *g)
 	{
 		const MgWall *w=&map->walls[i];
 		if((w->p1.x|w->p1.y|w->p2.x|w->p2.y) == 0) continue;
-		ArduboyDrawLine((s16)w->p1.x - cam->cameraX, (s16)w->p1.y - cam->cameraY, (s16)w->p2.x - cam->cameraX, (s16)w->p2.y - cam->cameraY, MG_WHITE);
+		MgRasterLine((s16)w->p1.x - cam->cameraX, (s16)w->p1.y - cam->cameraY, (s16)w->p2.x - cam->cameraX, (s16)w->p2.y - cam->cameraY, MG_WHITE);
 	}
 }
 

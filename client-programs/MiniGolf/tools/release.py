@@ -31,7 +31,7 @@ prefix='/downloads/minigolf-'+str(meta['build'])+'/'
 card=f'''  <section class="card pageCard" id="minigolf">
     <h2>MiniGolf</h2>
     <p>Uzebox &middot; v{meta['version']} &middot; 2026-12-14 build {meta['build']} &middot; Solo, local two-player and Uzenet</p>
-    <p>Nine holes with ghost-ball multiplayer, named matchups, turn banners and live opponent aiming. A native 6&times;8 character panel below the course shows scores, shot values and keyboard chat. Empty trailing text rows return CPU time to the game. Supports simultaneous joypad/SuperMouse input.</p>
+    <p>Nine holes with ghost-ball multiplayer, named matchups, turn banners and live opponent aiming. A native 6&times;8 character panel below the course shows scores, shot values and keyboard chat. Empty trailing text rows return CPU time to the game. Supports simultaneous joypad/SuperMouse input. Optimized byte-based drawing raises the emulator title benchmark from 15 to 60 redraws/sec and full-chat aiming from 30 to 60, with no added SRAM.</p>
     <div class="downloadActions"><a class="btn primary" href="{prefix}MINIGOLF.UZE" download="MINIGOLF.UZE">Download MINIGOLF.UZE</a></div>
     <p>Copy only <code>MINIGOLF.UZE</code> to your SD card. All runtime data is embedded. No external SPI RAM is required. Online play requires provisioned custom UART-v4 Uzenet firmware and the same game build on both consoles.</p>
     <p>Two actual AVR emulators passed player-profile names, native font/banner pixels, the ready gate, B cancellation/rejoin, live aiming/power, keyboard-wire chat during shots, shot/score agreement and nine fixture holes. Raster profiling checks line cadence and zero text-renderer calls with a hidden panel. Physical hardware and public Internet gameplay remain unqualified.</p>

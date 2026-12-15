@@ -14,4 +14,6 @@ subprocess.run(['cc','-std=gnu99','-O1','-g','-fsanitize=address,undefined','-I'
 subprocess.run([str(root/'build/test_network')],check=True,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'})
 subprocess.run(['cc','-std=gnu99','-O1','-g','-fsanitize=address,undefined','-I'+str(root/'tests/wire_include'),'-I'+str(root/'tests/include'),str(root/'tests/test_controls_wire.c'),'-o',str(root/'build/test_controls_wire')],check=True)
 subprocess.run([str(root/'build/test_controls_wire')],check=True,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'})
+subprocess.run(['cc','-std=gnu99','-O1','-g','-fsanitize=address,undefined','-I'+str(root/'tests/include'),str(root/'tests/test_raster.c'),'-o',str(root/'build/test_raster')],check=True)
+subprocess.run([str(root/'build/test_raster')],check=True,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'})
 subprocess.run(['python3',str(root/'tools/package.py'),'verify'],check=True)

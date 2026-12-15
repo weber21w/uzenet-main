@@ -666,42 +666,7 @@ vm22_drawpixel_ret:
 .section .text.DrawFastHLine
 DrawFastHLine:
 ArduboyDrawFastHLine:
-	push r10
-	push r11
-	push r12
-	push r13
-	push r14
-	push r15
-
-	movw r12,r24
-	movw r10,r22
-	mov r14,r20
-	mov r15,r18
-
-	tst r14
-	breq vm22_hline_done
-
-vm22_hline_loop:
-	movw r24,r12
-	movw r22,r10
-	mov r20,r15
-	call DrawPixel
-
-	inc r12
-	brne vm22_hline_no_carry
-	inc r13
-vm22_hline_no_carry:
-	dec r14
-	brne vm22_hline_loop
-
-vm22_hline_done:
-	pop r15
-	pop r14
-	pop r13
-	pop r12
-	pop r11
-	pop r10
-	ret
+	jmp MgRasterHLine
 
 
 ; ---------------------------------------------------------
@@ -711,42 +676,7 @@ vm22_hline_done:
 .section .text.DrawFastVLine
 DrawFastVLine:
 ArduboyDrawFastVLine:
-	push r10
-	push r11
-	push r12
-	push r13
-	push r14
-	push r15
-
-	movw r12,r24
-	movw r10,r22
-	mov r14,r20
-	mov r15,r18
-
-	tst r14
-	breq vm22_vline_done
-
-vm22_vline_loop:
-	movw r24,r12
-	movw r22,r10
-	mov r20,r15
-	call DrawPixel
-
-	inc r10
-	brne vm22_vline_no_y_carry
-	inc r11
-vm22_vline_no_y_carry:
-	dec r14
-	brne vm22_vline_loop
-
-vm22_vline_done:
-	pop r15
-	pop r14
-	pop r13
-	pop r12
-	pop r11
-	pop r10
-	ret
+	jmp MgRasterVLine
 
 
 ; ---------------------------------------------------------

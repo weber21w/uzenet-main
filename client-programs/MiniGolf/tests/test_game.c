@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include "../MgKeyboard.c"
 #include "../MgText.c"
+#include "../MgRaster.c"
+u8 sBuffer[1024];
 u8 vm22_text[MG_TEXT_COLS*MG_TEXT_ROWS+1];
 volatile u8 render_lines_count;
 #include "../MgControls.c"
@@ -113,6 +115,13 @@ int main(void){
     fresh(&a,2);a.online=1;a.localSeat=1;oldDirection=a.balls[0].direction;
     MgControls_Decode(0,MG_BTN_LEFT|MG_BTN_A,0x4030);MgTick(&a);
     assert(a.state==MG_STATE_AIMING && a.balls[0].direction==oldDirection);
+    /* Direct font indexing must retain the old lookup result for every byte. */
+    for(u16 ch=0;ch<256;ch++){
+        const u8 *expected=mg_font4x6[0].data;
+        for(u8 i=0;i<mg_font4x6_count;i++)if((u8)pgm_read_byte(&mg_font4x6[i].c)==ch){expected=mg_font4x6[i].data;break;}
+        assert(MgFindGlyph4x6((char)ch)==expected);
+    }
+    for(u16 i=0;i<1024;i++)assert(!(pgm_read_byte(mg_start_ground_img+i)&~pgm_read_byte(mg_start_ground_mask+i)));
     /* Names use the complete kernel font, while compact wide glyphs retain
      * their fifth column and reserve enough space before the next letter. */
     memset(pixels,0,sizeof pixels);MgDrawChar4x6(0,0,'w',MG_WHITE);
