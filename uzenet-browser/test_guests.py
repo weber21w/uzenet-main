@@ -31,6 +31,11 @@ with tempfile.TemporaryDirectory() as tmp:
     a, u = guests.create('test'); b, v = guests.create('test')
     assert a['uid'] != b['uid'] and u['display_name'] != v['display_name']
     assert set(u['permissions']) == {'room.use','gameplay.use','matchmaking.use','radio.use','browser.guest','browser.guest.isolated'}
+    chess_session, chess_user = guests.create('lichess-test', lichess=True)
+    assert 'lichess.use' in chess_user['permissions']
+    assert 'lichess.use' not in u['permissions']
+    guests.close(chess_session['uid'])
+    assert not app.store.get_user(chess_session['uid'])['permissions']
     assert request(app,'PUT',path,{'browser_guests_registered':True},cookie,csrf)[0] == 200
     c, w = guests.create('test')
     assert 'browser.guest.isolated' not in w['permissions']

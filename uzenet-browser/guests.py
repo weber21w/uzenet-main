@@ -20,7 +20,7 @@ class Guests:
         with self.store.connect() as db:
             db.execute("DELETE FROM users WHERE id IN (SELECT user_id FROM browser_guests WHERE expires < ?)", (int(time.time()),))
 
-    def create(self, peer):
+    def create(self, peer, lichess=False):
         settings = self.store.browser_guest_settings()
         if not settings['browser_guests']:
             raise GuestError('Guest play is disabled by this server.')
@@ -41,6 +41,8 @@ class Guests:
             db.execute("INSERT INTO users(id,display_name,display_name_10,display_name_7,display_name_4,password_hash,status,created_at,updated_at) VALUES(?,?,?,?,?,?,'active',?,?)",
                        (uid, name, name[:10], name[-7:], name[-4:], '!', now, now))
             permissions = ['room.use', 'gameplay.use', 'matchmaking.use', 'radio.use', 'browser.guest']
+            if lichess:
+                permissions.append('lichess.use')
             if not settings['browser_guests_registered']:
                 permissions.append('browser.guest.isolated')
             db.executemany('INSERT INTO user_permissions(user_id,permission,granted_at) VALUES(?,?,?)',
