@@ -1,0 +1,358 @@
+{
+  "build": 40,
+  "variant": "assembly pad sampling with unchanged wait policy",
+  "rom_sha256": "c059fd067a18cc2946d45d8f49e29a04f66c5d059d4546db5342059c8e1aef49",
+  "flash_bytes": 61222,
+  "static_sram_bytes": 3871,
+  "scope": "Same scene inputs and 36 RAM tiles; full guard still includes network service through final audio fill. UART peer supplies the same per-attempt records with unchanged baud and PA7 rules. Scheduling changes physical time between attempts, so offered traffic per second can change. Guard cadence is measured separately; no 60-Hz claim.",
+  "sampler_contract": "Same physical controller mapping, compact output, remote age updates and stale-input release as extracted C reference. No private stack, SRAM or interrupt masking added.",
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/pack39-local",
+      "after_path": "tests/build/sample40-local",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 12924,
+        "after": 12924
+      },
+      "worst_attempt": {
+        "before": 14831,
+        "after": 14831
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 142665.95045,
+        "after": 142665.95045
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840,
+          "guard_attempts_per_second": 60.05444174146464,
+          "on_time_guard_completions_per_second": 60.05444174146465,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840,
+          "guard_attempts_per_second": 60.05444174146464,
+          "on_time_guard_completions_per_second": 60.05444174146465,
+          "periods_over_700000_cycles": 0
+        }
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/pack39-seed7",
+      "after_path": "tests/build/sample40-seed7",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 13335,
+        "after": 13335
+      },
+      "worst_attempt": {
+        "before": 6967,
+        "after": 6967
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 142661.9705,
+        "after": 142661.9705
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840,
+          "guard_attempts_per_second": 60.05444174146464,
+          "on_time_guard_completions_per_second": 60.05444174146465,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840,
+          "guard_attempts_per_second": 60.05444174146464,
+          "on_time_guard_completions_per_second": 60.05444174146465,
+          "periods_over_700000_cycles": 0
+        }
+      }
+    },
+    {
+      "mode": "capacity",
+      "attempts": 4000,
+      "before_path": "tests/build/pack39-capacity",
+      "after_path": "tests/build/sample40-capacity",
+      "on_time": {
+        "before": 4000,
+        "after": 4000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 18329,
+        "after": 18329
+      },
+      "worst_attempt": {
+        "before": 951,
+        "after": 951
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 139271.2475,
+        "after": 139271.2475
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476839.98424606153,
+          "guard_attempts_per_second": 60.054443725555764,
+          "on_time_guard_completions_per_second": 60.054443725555764,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476839.98424606153,
+          "guard_attempts_per_second": 60.054443725555764,
+          "on_time_guard_completions_per_second": 60.054443725555764,
+          "periods_over_700000_cycles": 0
+        }
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/pack39-host",
+      "after_path": "tests/build/sample40-host",
+      "on_time": {
+        "before": 366,
+        "after": 359
+      },
+      "late": {
+        "before": 1634,
+        "after": 1641
+      },
+      "minimum_margin_cycles": {
+        "before": -394996,
+        "after": -395712
+      },
+      "worst_attempt": {
+        "before": 1319,
+        "after": 555
+      },
+      "profiled_stack_bytes": {
+        "before": 203,
+        "after": 203
+      },
+      "profiled_stack_headroom": {
+        "before": 21,
+        "after": 21
+      },
+      "mean_elapsed_cycles": {
+        "before": 416182.4305,
+        "after": 416875.106
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 89739,
+          "budget_median": 127284.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 520229.2016008004,
+          "guard_attempts_per_second": 55.04566047404276,
+          "on_time_guard_completions_per_second": 10.073355866749825,
+          "periods_over_700000_cycles": 182
+        },
+        "after": {
+          "budget_minimum": 89853,
+          "budget_median": 128397.5,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 516710.1155577789,
+          "guard_attempts_per_second": 55.420552332496115,
+          "on_time_guard_completions_per_second": 9.947989143683053,
+          "periods_over_700000_cycles": 167
+        }
+      },
+      "average_network_service_cycles": {
+        "before": 19637.879,
+        "after": 19335.746
+      },
+      "maximum_network_service_cycles": {
+        "before": 21945,
+        "after": 21431
+      },
+      "network_rx_bytes": {
+        "before": 92866,
+        "after": 92880
+      },
+      "network_tx_bytes": {
+        "before": 115692,
+        "after": 115697
+      },
+      "network_accepted_state_updates": {
+        "before": 2063,
+        "after": 2063
+      },
+      "network_pump_calls": {
+        "before": 49417,
+        "after": 46062
+      },
+      "network_pump_restore_checks": {
+        "before": 49417,
+        "after": 46062
+      },
+      "network_pump_blocked_rasters": {
+        "before": 0,
+        "after": 0
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/pack39-client",
+      "after_path": "tests/build/sample40-client",
+      "on_time": {
+        "before": 944,
+        "after": 1033
+      },
+      "late": {
+        "before": 1056,
+        "after": 967
+      },
+      "minimum_margin_cycles": {
+        "before": -344967,
+        "after": -343237
+      },
+      "worst_attempt": {
+        "before": 851,
+        "after": 95
+      },
+      "profiled_stack_bytes": {
+        "before": 203,
+        "after": 203
+      },
+      "profiled_stack_headroom": {
+        "before": 21,
+        "after": 21
+      },
+      "mean_elapsed_cycles": {
+        "before": 322498.332,
+        "after": 308121.0255
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 128660,
+          "budget_median": 153670.5,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476832.30015007505,
+          "guard_attempts_per_second": 60.0554114957967,
+          "on_time_guard_completions_per_second": 28.346154226016044,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 128989,
+          "budget_median": 154210.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476847.7603801901,
+          "guard_attempts_per_second": 60.0534643953623,
+          "on_time_guard_completions_per_second": 31.017614360204625,
+          "periods_over_700000_cycles": 0
+        }
+      },
+      "average_network_service_cycles": {
+        "before": 18490.311,
+        "after": 18118.357
+      },
+      "maximum_network_service_cycles": {
+        "before": 20464,
+        "after": 19889
+      },
+      "network_rx_bytes": {
+        "before": 115747,
+        "after": 115726
+      },
+      "network_tx_bytes": {
+        "before": 35071,
+        "after": 35071
+      },
+      "network_accepted_state_updates": {
+        "before": 8252,
+        "after": 8250
+      },
+      "network_pump_calls": {
+        "before": 279,
+        "after": 289
+      },
+      "network_pump_restore_checks": {
+        "before": 279,
+        "after": 289
+      },
+      "network_pump_blocked_rasters": {
+        "before": 0,
+        "after": 0
+      }
+    }
+  ],
+  "validation": {
+    "avr_sampler_cases": 369696,
+    "sampler_benchmark": {
+      "timed_records": 4096,
+      "assembly_mean_cycles_with_wrapper": 74.3037109375,
+      "reference_mean_cycles_with_wrapper": 283.23046875
+    },
+    "local_scene_checks": 44000,
+    "network_scene_checks": 4000,
+    "browser_controls_and_respawn": true,
+    "network_deadline_gate_passed": false,
+    "live_room_smoke": true
+  }
+}

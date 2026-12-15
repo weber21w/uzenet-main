@@ -1,0 +1,32 @@
+{
+  "build": 30,
+  "rom_sha256": "304b5dd6a0ac226a077f99d0dfaa6a640486fd3e192765902de9c371b3ba961c",
+  "description": "Synthetic established sessions exercise real AVR service, framed UART polling, snapshot handling and idle pump alongside 36-tile rendering. Network timing gate still fails.",
+  "suite": "search",
+  "seed": 1,
+  "attempts": 2000,
+  "uart_byte_cycles": 4960,
+  "warmup_attempts": 64,
+  "host": {
+    "on_time": 182,
+    "late": 1818,
+    "worst_attempt": 1211,
+    "camera": [94, 2],
+    "sprites": [[221,111,6,0],[126,10,6,1],[94,13,6,1],[64,69,6,1]],
+    "maximum_service_cycles": 27429,
+    "report": "tests/build/network30-host/results.json"
+  },
+  "client": {
+    "on_time": 211,
+    "late": 1789,
+    "worst_attempt": 959,
+    "camera": [4, 26],
+    "sprites": [[144,41,6,0],[39,140,6,1],[109,41,6,0],[11,121,6,1]],
+    "maximum_service_cycles": 25181,
+    "report": "tests/build/network30-client/results.json"
+  },
+  "sprite_tuple": ["screen_x","screen_y","production_image","flip_x"],
+  "replay_arguments": ["--suite","search","--seed","1","--network","host or client","--attempts","2000","--output","separate output directory"],
+  "scope": "Established transport state is synthesized. Real server latency, handshake, admission/late join, packet loss, and end-to-end game throughput are not tested. Full seeded prefixes preserve audio and traffic phase. Timing margins include any blocked fallback raster and refill work.",
+  "fixed_cache_overlap": {"old_backup": "0xd200", "new_backup": "0xd140", "bytes": 135, "edge_cache_start": "0xd200"}
+}

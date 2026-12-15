@@ -1,0 +1,418 @@
+{
+  "build": 71,
+  "published": false,
+  "public_build": 62,
+  "rom_sha256": "481c8650c458c809417004d8168078ea0940a62a6adf9dcbd2d8f7689947eb06",
+  "change": "Use sequential scratch-X pointers instead of saving Y in JnbBotHold, retain its initial state byte, and simplify player pointer setup in the driver/helper using valid-slot multiplication bounds.",
+  "hold_comparison_cases": 524288,
+  "hold_variants": {
+    "bot-nav71-hold": {
+      "audio_layout": 1,
+      "navigation": 1,
+      "cases": 131072,
+      "before": {
+        "mean_cycles": 30.190826416015625,
+        "minimum_cycles": 21,
+        "maximum_cycles": 59
+      },
+      "after": {
+        "mean_cycles": 28.192779541015625,
+        "minimum_cycles": 21,
+        "maximum_cycles": 50
+      },
+      "savings": {
+        "mean_cycles": 1.998046875,
+        "minimum_cycles": 0,
+        "maximum_cycles": 9,
+        "histogram": {
+          "0": 98304,
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0,
+          "6": 0,
+          "7": 16512,
+          "8": 0,
+          "9": 16256
+        }
+      }
+    },
+    "bot-nav71-hold-audio0-nav1": {
+      "audio_layout": 0,
+      "navigation": 1,
+      "cases": 131072,
+      "before": {
+        "mean_cycles": 30.190826416015625,
+        "minimum_cycles": 21,
+        "maximum_cycles": 59
+      },
+      "after": {
+        "mean_cycles": 28.192779541015625,
+        "minimum_cycles": 21,
+        "maximum_cycles": 50
+      },
+      "savings": {
+        "mean_cycles": 1.998046875,
+        "minimum_cycles": 0,
+        "maximum_cycles": 9,
+        "histogram": {
+          "0": 98304,
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0,
+          "6": 0,
+          "7": 16512,
+          "8": 0,
+          "9": 16256
+        }
+      }
+    },
+    "bot-nav71-hold-audio1-nav0": {
+      "audio_layout": 1,
+      "navigation": 0,
+      "cases": 131072,
+      "before": {
+        "mean_cycles": 30.159576416015625,
+        "minimum_cycles": 21,
+        "maximum_cycles": 59
+      },
+      "after": {
+        "mean_cycles": 28.161529541015625,
+        "minimum_cycles": 21,
+        "maximum_cycles": 50
+      },
+      "savings": {
+        "mean_cycles": 1.998046875,
+        "minimum_cycles": 0,
+        "maximum_cycles": 9,
+        "histogram": {
+          "0": 98304,
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0,
+          "6": 0,
+          "7": 16512,
+          "8": 0,
+          "9": 16256
+        }
+      }
+    },
+    "bot-nav71-hold-audio0-nav0": {
+      "audio_layout": 0,
+      "navigation": 0,
+      "cases": 131072,
+      "before": {
+        "mean_cycles": 30.159576416015625,
+        "minimum_cycles": 21,
+        "maximum_cycles": 59
+      },
+      "after": {
+        "mean_cycles": 28.161529541015625,
+        "minimum_cycles": 21,
+        "maximum_cycles": 50
+      },
+      "savings": {
+        "mean_cycles": 1.998046875,
+        "minimum_cycles": 0,
+        "maximum_cycles": 9,
+        "histogram": {
+          "0": 98304,
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0,
+          "6": 0,
+          "7": 16512,
+          "8": 0,
+          "9": 16256
+        }
+      }
+    }
+  },
+  "hold_timing_scope": "All pad/state bytes with each enable flag, deterministic hold/roam timer bytes. Actual AVR without interrupts, identical absolute CALL/Timer1/result-store wrappers included. Exact before/after player/timer/result and array-guard comparisons; independent scalar/ABI coverage is separate.",
+  "hold_saved_cycles_live_enabled": {
+    "minimum": 7,
+    "maximum": 9
+  },
+  "hold_disabled_cost_unchanged": true,
+  "hold_saved_stack_bytes_per_call": 2,
+  "measured_hold_instructions_match_production": true,
+  "unit_cases": 330816,
+  "navigation_trials": 23520,
+  "navigation_seeds": [
+    17,
+    93,
+    7,
+    41,
+    173,
+    251,
+    23,
+    107,
+    197,
+    239,
+    29,
+    61,
+    149,
+    211,
+    11,
+    53,
+    137,
+    227,
+    5,
+    79,
+    163,
+    233,
+    19,
+    83,
+    157,
+    241,
+    31,
+    89,
+    167,
+    229
+  ],
+  "navigation_behavior_and_trace_hashes_identical": true,
+  "navigation_reached": 23432,
+  "navigation_timeouts": 88,
+  "navigation_scope": "All fixed 28x28 physical platform pairs for 30 retained seeds, 1800 ticks per trial. Compare success, ticks, decision count, trace hash, final state and physics timing; only AI timing changes.",
+  "simultaneous_decision_timing": {
+    "scenes_per_build": 49152,
+    "before": {
+      "cold": {
+        "scenes": 16384,
+        "input_peak_cycles": 5526,
+        "physics_peak_cycles": 7602,
+        "combined_peak_cycles": 13026
+      },
+      "wet_walking": {
+        "scenes": 16384,
+        "input_peak_cycles": 5776,
+        "physics_peak_cycles": 7775,
+        "combined_peak_cycles": 13357
+      },
+      "wet_jumping": {
+        "scenes": 16384,
+        "input_peak_cycles": 901,
+        "physics_peak_cycles": 7780,
+        "combined_peak_cycles": 8681
+      }
+    },
+    "after": {
+      "cold": {
+        "scenes": 16384,
+        "input_peak_cycles": 5493,
+        "physics_peak_cycles": 7602,
+        "combined_peak_cycles": 12993
+      },
+      "wet_walking": {
+        "scenes": 16384,
+        "input_peak_cycles": 5743,
+        "physics_peak_cycles": 7775,
+        "combined_peak_cycles": 13323
+      },
+      "wet_jumping": {
+        "scenes": 16384,
+        "input_peak_cycles": 871,
+        "physics_peak_cycles": 7780,
+        "combined_peak_cycles": 8651
+      }
+    },
+    "worst_saved_cycles": 34,
+    "worst_percent_fewer_cycles": 0.25454817698585014,
+    "worst_after_ms": 0.46524767812668927,
+    "scope": "Headless AVR cycles, no interrupts; one human and three bots. Every 8-bit team assignment, 64 seeds, cold decisions or active walking/jumping intentions below the water ledge. Peak combined cost is measured per scene, not summed from unrelated maxima."
+  },
+  "standard_headless_simulation_after": {
+    "scenes": 1568,
+    "input_peak_cycles": 5330,
+    "physics_peak_cycles": 7700,
+    "combined_peak_cycles": 12886
+  },
+  "render_updates": 24000,
+  "render_misses": 0,
+  "render_checks": {
+    "host": {
+      "attempts": 20000,
+      "minimum_margin_cycles": 6209,
+      "profiled_stack_bytes": 138,
+      "profiled_stack_headroom": 86,
+      "simulation_budget": {
+        "input_calls": 20000,
+        "physics_calls": 20000,
+        "maximum_input_cycles": 324,
+        "maximum_physics_cycles": 316200,
+        "maximum_bot_slots": 0,
+        "scope": "Production input traversal/bots and player-step traversal, timed separately from the renderer with actual emulated interrupts. Fixture-supplied geometry and established network traffic; not an end-to-end displayed-FPS measurement."
+      },
+      "butterfly_drawn_updates": 0
+    },
+    "local": {
+      "attempts": 2000,
+      "minimum_margin_cycles": 27370,
+      "profiled_stack_bytes": 138,
+      "profiled_stack_headroom": 86,
+      "simulation_budget": {
+        "input_calls": 2000,
+        "physics_calls": 2000,
+        "maximum_input_cycles": 2125,
+        "maximum_physics_cycles": 8414,
+        "maximum_bot_slots": 3,
+        "scope": "Production input traversal/bots and player-step traversal, timed separately from the renderer with actual emulated interrupts. Fixture-supplied geometry and established network traffic; not an end-to-end displayed-FPS measurement."
+      },
+      "butterfly_drawn_updates": 0
+    },
+    "client": {
+      "attempts": 2000,
+      "minimum_margin_cycles": 4233,
+      "profiled_stack_bytes": 146,
+      "profiled_stack_headroom": 78,
+      "simulation_budget": {
+        "input_calls": 0,
+        "physics_calls": 0,
+        "maximum_input_cycles": 0,
+        "maximum_physics_cycles": 0,
+        "maximum_bot_slots": 0,
+        "scope": "Production input traversal/bots and player-step traversal, timed separately from the renderer with actual emulated interrupts. Fixture-supplied geometry and established network traffic; not an end-to-end displayed-FPS measurement."
+      },
+      "butterfly_drawn_updates": 1086
+    }
+  },
+  "render_scope": "Maximum 36-tile host/local load and mixed client. Local executes three bots; host peer occupies four human slots; client receives authoritative worlds without local physics. Emulated deadlines, not displayed FPS or hardware certification.",
+  "client_delivery": {
+    "offered_records": 8256,
+    "accepted_at_cutoff": 8252,
+    "accepted_after_drain": 8256,
+    "peer_queue_bytes_at_cutoff": 26,
+    "peer_queue_bytes_after_drain": 0,
+    "drain_core_calls": 177
+  },
+  "browser_motion_and_respawn_passed": true,
+  "flash_bytes": 61422,
+  "flash_saved_bytes": 14,
+  "flash_free_bytes": 18,
+  "static_sram_bytes": 3871,
+  "flash_savings_by_routine": {
+    "JnbBotHold": 8,
+    "JnbBotInput": 4,
+    "nav_player_helper": 2
+  },
+  "new_persistent_sram_bytes": 0,
+  "native_link_objects": 43,
+  "routing_and_prng_unchanged": true,
+  "sd_audio_bundle_unchanged": true,
+  "hardware_safe_spi_bulk_source_unchanged": true,
+  "limitations": [
+    "Worst measured input/physics reduction is small: 34 cycles, about 0.25%.",
+    "88 of 23520 navigation trials still time out; behavior is intentionally unchanged.",
+    "Headless input/physics timing excludes interrupts and rendering; no displayed FPS or real-hardware speed claim.",
+    "Two fewer stack bytes in Hold do not imply a lower whole-game stack peak.",
+    "Player-pointer multiplication assumes the documented valid slots 0..3.",
+    "No real internet startup/late-join validation; existing E1 startup issue remains outside this change."
+  ],
+  "source_sha256": {
+    "gameplay/jnb_bot_nav.S": "d8592c7bf2d72c8180f27ef2fe1337d64ad3bc538933e7b64b6c6db116cfb0e8",
+    "gameplay/jnb_bot.S": "5f63c180e2ca6f95c11ec44f115e67a2c92a97d41df29185bc276b84e957e6c9",
+    "gameplay/jnb_bot_routes.inc": "67e4ce81e751263ad629a2e3a502654ea4d759826df2c65fbbee5d8a5e874101",
+    "gameplay/jnb_bot_nav_ref.inc": "2928f69d3ea86eee6096834eacbdf6737af796e67bf5a383f3e0097e0fdba6b9",
+    "gameplay/jnb_core_abi.h": "ca6a98835224a85ded40c7e4457aff038a4ed9fc395b63b690d7232283221a08",
+    "tests/avr_bot_hold_budget.c": "920a30df6b5c4cda94664ef112c233284db5a840baa6ac96037c129b768959fa",
+    "tests/run_avr_bot_hold_budget.py": "f9bfaf95f81258b1dff6f3659b28d9383a3e854dd8687187c3cfa29626f6416b",
+    "tools/summarize_bot_hold.py": "8cd4db9177a5b50197c72db9648c62bf81b858c3be3acd43db6c912c7a347f44",
+    "tests/run_avr_bot_routes.py": "b0bbf745feb1ff2f7af7935f7cf2c29e488d39a6d249b635b5cd6f52bcb59b72",
+    "tests/run_avr_bot_water_budget.py": "da248f5e67b10af890dc92a4a77a3971e421aaf70f64b7810cef43742d327129",
+    "tests/bot_nav_fixture_points.h": "0b8c51c631e13ea7ee6e60f586d65df5ea4b2399c9d0f126b9fd0f9b0225c297",
+    "assembly/BASELINE.json": "5428a81b61c2c09cd9d79118a2935dfb123713282c9b108bdcf9b0f455c2b447",
+    "official-rom.json": "585193fbd813c97043dfba0e2fb9a9c3d8269537b1ac2a9a73f3d88b7042bfd1"
+  },
+  "cuex": {
+    "source_path": "/mnt/c/cuzebox-dev-green-led/cuzebox-ex-main",
+    "current_checkout": "/mnt/c/cuzebox-dev-green-led/cuzebox-ex-main",
+    "uses_current_checkout": true,
+    "source_sha256": {
+      "api_server.h": "20b0f7e8e5e978a905ed6c6cec8e6ebb1fa7e447bfeda80b5d7f6286100d5a5c",
+      "audio.h": "917387596a9c87b4232e83febb6c4fae6ed20b4ebc5cff0613372b7129892a2d",
+      "avconv.h": "a3fb7d87adfdae920a7267527a0b133834c9adc798abbf030e03bace89145839",
+      "bootloader_builtin.h": "dea1f7fa25cbef637cc716a065f6725fcf53d0245687d297984b4f9d51226341",
+      "capture.h": "4e6be54bf25b19de091d3bd554dfbe27221620e8f52950c8fa1532afd900c01e",
+      "chars.h": "b23fbd4ca503b31da948ec4d089d6ab00b729699df6e40d869926f6867e09f1c",
+      "cheats.h": "6f810e237a4c7fb3efb3045aa9e43179c2db43ee297262464479b8e52e59bcca",
+      "configcfg.h": "5f8e694cbadef99e1ed9235d57036e504aadc837206632b8208addea23bd340b",
+      "configfile.h": "17b6e72c105fb1723c0a0290965705a4ffbf372e668490b243f0912a9311e58f",
+      "conout.h": "e115ecbea4515ea76c556be433039d7e4be0521c61b27d6e182f06c247776f9d",
+      "cu_avr.c": "18347fdd55f5ca8a43d2f64f84c4ce7080b47b6ba9bd75ce56629e9e911d771f",
+      "cu_avr.h": "93c0e228c01c5dbae8b4b256dcdafccce04a620ea32311d777f7faaa50bb51a9",
+      "cu_avr_e.h": "7118f7816f52082de089dda7aa891c3b0c0a85d73c5abb13b8e2abef075c071b",
+      "cu_avr_n.h": "ebd3df9f4e44533bfab754d0a9e1dd29ffa790175bf837b036cda4e30a9d2464",
+      "cu_avr_spi.h": "15deb861a8712ed0e8ec871af5da893f49a31f374bb87814e18bc42a34126d07",
+      "cu_avrc.c": "d2910b734aacf0eec2574ad5949907c0e4f0f29016b68e9c807d04da3fa0173a",
+      "cu_avrc.h": "2741e22abb711fa077b6ada1e0530a60092a845b62913a14da32762b32199302",
+      "cu_avrfg.c": "777b3e702ab042bcb67f751fd155613a7e34157843a847d1f65a3195c54578e5",
+      "cu_avrfg.h": "fab23621cf4047b0280a0203c79afcab93033239994635622638912f8a8faf23",
+      "cu_ctr.c": "d3069683299825428683a632282c1f0e8aea2049843eb603a60e07cb29dfc855",
+      "cu_ctr.h": "ca71933b8f4c85094a4a9749f51d1685560a7523e068cd0a2e8eb51bcdcdd9c6",
+      "cu_esp.h": "1bb71bd550a6cd129e27be59f855d779924639fc35222bebf06cf2dc540eba84",
+      "cu_esp_rom.h": "17ccd11e93f26deadc371309cb94fcefa7a3c0f6f6f667d7dbb378e6af6ec16f",
+      "cu_esp_uzenet.h": "599cc880f8a229fc63c0bff35e5997b3f32e9612233b82afb71930538b99d368",
+      "cu_gun.h": "463cda7bb91cd207636e4f991e92246c5ec6c7a3b496c71e1faa4b61d5ce2c97",
+      "cu_haptic.h": "6a3992b4894a6afb1093d2c94daf8fba66efe4c38b95e62f78a646f555615cf3",
+      "cu_hfile.c": "97e27570ea9a9f805cde51f9c4c2c25606ddc7517b831c261c16909621968f63",
+      "cu_hfile.h": "3c1f53dd0dcf3fe175b900ae2d8dcb4754f32768804ece8d7d8cbd43bcd0b74f",
+      "cu_hw_features.h": "c878a4134733cea2c14c3a9e04009da3ad9d2c751a6af6e63306c2cb81553419",
+      "cu_kbd.h": "e7f59e708330788f142e8cc2d870b9b68e86e145944701c10ab4f22007b0c9cf",
+      "cu_master.h": "c4f7f579c750f103b8da1af7ccf92de8dd694455638f0a9a19b37dd4536878e5",
+      "cu_mouse.h": "06b641ac9d55eb4198e174ac0b4b8f59d895ad10df90ca887f76f082cd1749c2",
+      "cu_multitap.h": "33474d676edbec95cab4fc539dae9031dd33e20bff80347ca314612548e042f5",
+      "cu_spi.c": "c0121aa89bf7207c6cd99bf3c20d369c32aff88c31cff21bd8c965e52f8ada38",
+      "cu_spi.h": "6f006c12d9a5b17c47a0db5c311e7d464022501978598bee064ae83a7b31c480",
+      "cu_spir.c": "9303689958d8b3d0a3925e3146f90ddc2395c0ae52a80beddddd8e254a51d331",
+      "cu_spir.h": "f65a1aa348968e36afa8d2f7ceb7229dc2899bcae0536ba8017f6f0a5ee78e9f",
+      "cu_spisd.c": "87ad604b36272a1d8dd0be7d9de269b418c88ce8415e9189733e57119570f8f3",
+      "cu_spisd.h": "5606c7a0316bc2639b2982c8ea4cdba11fc290c7acf8b7086cf2fda8397478e7",
+      "cu_timer1_clock.h": "60216ff9d15e316671f2acba053729c41277f6b4103d0241b74d4bc1ced2d66a",
+      "cu_types.h": "caf29e52373487a983489ae1f96672f5e2da585146c95097054b64666deb017a",
+      "cu_uart.h": "e1dd1a915870a1b4994a72ff25a2cf9cf3b07a1a4043a7137d9db63a432f9022",
+      "cu_ufile.h": "ed17266b30bdbd0da9e0f9b73a3b36ba872be9663cfadb4999cd90c0a47d5b73",
+      "cu_vdev.h": "c3e24aa1878c78a7c03039f4f0d1f6b533b1867dbbc1fe68a246130cc30cb909",
+      "cu_vfat.c": "1057b062c2bb0b37c0898f7e2d3e7dbce9a135c8503dde45aabd44d2b7a6ab08",
+      "cu_vfat.h": "bfc12709a5608a3084adfccb11fd084067f2210b459a0653696777c93062c23d",
+      "debug_dwarf.h": "dbf73015e666c20b72ff247276d3eda30be1d368d4c82d9aa1762d0255ec6e61",
+      "debug_sd_fs_history.h": "e55ac0886bda596dc6205f427564154c057e388aaa0996eef49f4bb78e41e0c5",
+      "debug_sd_timing_analysis.h": "c19edd71a023a3601c566fea63ac19dfe6e3ee379e9c2d0202ada04632955a57",
+      "debug_source.h": "0d19743ae110d52933f192f7ce5d46b36ce71ab0b621aedfcc1e3b840310e362",
+      "debug_timing.h": "56427602204c1ac8afe7fc0de644723e2eb2e1a1136d76c954997e7c3b2e88b4",
+      "diagnostics.h": "27494476e8cc72affd531e240ab01c770f6f0556cb84113e45cfc289c3869ca7",
+      "eepdump.h": "6e10ab5459c4d7a6ef66368c4d0608065d54eea0d4c1bb7516f3cb28e5665b77",
+      "filesys.c": "a5b0a51f42ceeb0c048f26e570f2805519a5eeda9d7eadc79897f820ff60f1ed",
+      "filesys.h": "ca96b9147f25169cf1d81144104dc93e3cc96095c7fcbc3ff0439e1e2a098340",
+      "filters.h": "f05de90211de72a72e098741d8760e110a740676fb153313ac70246738e1014b",
+      "frame.h": "ab355aa1910cab982d43563c82bff5ddc5d37869f5d737fa60f5eb04d081b0ce",
+      "gamefile.h": "6587e85eec8107c5d747a137ebaf817b13c63e46f2318d11424bdc051b487656",
+      "ginput.h": "43d6d396245b27ec696f3b05633f1ab031559d8623f01967c7eed4892e5503a2",
+      "guicore.h": "657d89c731830f97dee8ccfff37ac32dcfc83e6f774b001de71f76de61785de9",
+      "logical_test.h": "1a4038177b3448103170526852815e5491d4e6cd38b4cdb6206c480b73bfe517",
+      "mainui.h": "0d7e4e06628248ac594296c4474512c02ffa86b3bd5a70a69c0ef4a965f2bdd0",
+      "midi.h": "74b6659faec9f73b216b2bbeb341683929f72eb78db8c031bb966d8c376f577e",
+      "netplay.h": "32a4e90b43ffce5ad1a75ce51c31326b989d0c35393e208981a2b2508de54bde",
+      "netplay_host.h": "c47abdd0505beb1ab46eccabb0d2749dcb4a7a5f3a4a56ab5e233b6fdc3f4d73",
+      "remote_roms.h": "260ef8c9c26b02970374be7f7aa2e014359207135b121615377138442562e991",
+      "renderpath.h": "c9b2cb6ca7cc9869654e3f3045c553507800df52c06b46f30b65b07d0e409922",
+      "rollback.h": "b842df1c9f36eade0c42cfdb7be99fe9a0799fcb07fc3652020cdc834e891d4d",
+      "romdump.h": "37425b0805d360abe6d5a96614ba66f763c0f5eca5d1baccf56dc0955df3b0bb",
+      "savestate.h": "1da65ed7f25c69028a4094908e6a2ea2d3e696070ce8d02474abfef04e9b34b2",
+      "shortcuts.h": "0998af05b6737743bec193eb19c3d103c98d0f6368af5299b4537492f86ea112",
+      "textgui.h": "2b1d6c32af8cc2c1ec6c6f6d8e64ab15d32793a51182ad07c11364117182717f",
+      "tv_sync.h": "4017d09c9446399fbf09b5b7150c9405998d6d1501229ea6444f212d6f7cf8ab",
+      "types.h": "2c719d4795977fd792e74ec999133492d799e7673e3d552f97284b10bc5f9a4b",
+      "uzenet_relay_protocol.h": "462b1d323ee0be57044b0723d31d1e2cd57ffd4c0978713b66dd23de821b9134",
+      "video_interlace.h": "d068d4f4ffc7e747ac6ae2a1b62d4cb29e59f8acf7e1714ea4e78b9d0a440c36",
+      "web_assets.h": "903c6d5030f05e4649e8748bb26e3629b27f822e303c7a31a3f7702f71c0aae8",
+      "web_server.h": "59d0d0c5a9b2565f991046b7af875e5e85e46238403fb20cc6d4fef278c9003f"
+    }
+  }
+}

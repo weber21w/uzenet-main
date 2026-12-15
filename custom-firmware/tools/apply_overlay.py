@@ -119,6 +119,7 @@ copies={
  'include/un_scores.h':'main/un/un_scores.h',
  'include/un_oob.h':'main/un/un_oob.h',
  'include/un_snapshot.h':'main/un/un_snapshot.h',
+ 'include/un_jnb_arena.h':'main/un/un_jnb_arena.h',
  'include/un_recovery.h':'main/un/un_recovery.h',
  'include/un_pace.h':'main/un/un_pace.h',
  'src/un_wire.c':'main/un/un_wire.c',

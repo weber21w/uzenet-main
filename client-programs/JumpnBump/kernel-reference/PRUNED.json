@@ -1,0 +1,1269 @@
+{
+  "original_upstream_files": 316,
+  "removed_files": {
+    "bootlib.h": {
+      "sha256": "4b8613383021888bffabb953b9e935f12b14b5e848579051b9c0f10a75d48121",
+      "bytes": 7463
+    },
+    "bootlib.s": {
+      "sha256": "56c47bcc1aae6577aa388c6ef32888a53b9097dc0826ac0d38baabb21e68a8b3",
+      "bytes": 40907
+    },
+    "data/logovoice.inc": {
+      "sha256": "d9290427635a5f81d6bc68ebe82d74b001ee0988567720cec8729f1933130812",
+      "bytes": 20424
+    },
+    "data/scrolltable.inc": {
+      "sha256": "00f89d8472160ccbf5d307eff3340608f2f609ab10016a124ba8aca5bd55d91f",
+      "bytes": 1742
+    },
+    "data/sounds.inc": {
+      "sha256": "46808fdea5a1fef70985ca4fb125c53827495fe16c327e3ff0ef9a2d8d45c3d6",
+      "bytes": 16936
+    },
+    "data/steptable.inc": {
+      "sha256": "4bd5ee663d52dd68b27fc95e5d957af645142cf956fe4fdac0b25d33662781a5",
+      "bytes": 13009
+    },
+    "emulator-speed.md": {
+      "sha256": "e34c073bfd95655536209ee24cce392cedab669d6694405936d093bbb9421a4f",
+      "bytes": 3571
+    },
+    "fat.c": {
+      "sha256": "e6ef73bd5a0ec02b9a428c38fdf395f4645fdf35018ef72fd35343b448d5392f",
+      "bytes": 3125
+    },
+    "fat.h": {
+      "sha256": "7056a35a915692265bf1626f48510d461abd70d1f1d4c523497ef6cf96fc53f5",
+      "bytes": 3299
+    },
+    "fatfs/diskio.c": {
+      "sha256": "8bcad9fde6106ddce77a2078df0459a2e6e360458e18d1b247fcb61ab6a969b0",
+      "bytes": 9454
+    },
+    "fatfs/diskio.h": {
+      "sha256": "55f44d41149fb48bd337d33f9ad7e64980c26528f53cd792678178a8fffdf4a5",
+      "bytes": 2890
+    },
+    "fatfs/ff.c": {
+      "sha256": "1e9de2261ead26fc87a3d24c63d88e79ffd3aa5e5d70ea6bfbfc4d724dca55d7",
+      "bytes": 148137
+    },
+    "fatfs/ff.h": {
+      "sha256": "425d1709da0d4e65a8842932a2b0d66d9839487df7975a9b4a500e665855b4bd",
+      "bytes": 13063
+    },
+    "fatfs/ffconf.h": {
+      "sha256": "eb67a7799e4d11a1c4c341660738567a57d1c7c8e546f52080e2893bb313937e",
+      "bytes": 7883
+    },
+    "fatfs/integer.h": {
+      "sha256": "93a9e42e378c065a5dfb5eb34b7fa1a1c3c3191c5ed6a77296a6a1a0df376e97",
+      "bytes": 856
+    },
+    "fatfs/mmc.c": {
+      "sha256": "b9fa7bbfffed1d4ee874836da9c34d83c8515891492357fa7963b32bf75c6677",
+      "bytes": 17227
+    },
+    "gui.c": {
+      "sha256": "443e711dfa491867663721b88e472726dff2942a9270b51aed6985873755266f",
+      "bytes": 4467
+    },
+    "gui.h": {
+      "sha256": "172c4bc822ef932c7f11080a64d358017711fe4b39c317784fda5ed0aef46715",
+      "bytes": 1586
+    },
+    "intro.h": {
+      "sha256": "f29de12ebfd118de6ba489577ef0bec8705bb38b4d7062ccb170a55da333f0e4",
+      "bytes": 1374
+    },
+    "keyboard.c": {
+      "sha256": "64712b4924a587bac952c01ec33cef02dc5db441d9116c9c0028797fd40ecaa7",
+      "bytes": 10970
+    },
+    "keyboard.h": {
+      "sha256": "8696666233e22bdba166fca452d7a787fea5da2d892c5d1e3b26a3b68c91fb7c",
+      "bytes": 2616
+    },
+    "mmc.h": {
+      "sha256": "f794ae19a1f338c19b0a6ed1721ede0dae8ba2716c986fd00488329baabeff1c",
+      "bytes": 1362
+    },
+    "mmc.s": {
+      "sha256": "b8f6f9f25ccf8d22cc4830f10d63befb891b0f457c7cb06da9f878730c49dc4f",
+      "bytes": 6823
+    },
+    "petitfatfs/00readme.txt": {
+      "sha256": "bd9b6bbca3f2c1cc9103133cdd704563f609be4b6e93a2e38a94aea814caecba",
+      "bytes": 2025
+    },
+    "petitfatfs/diskio.c": {
+      "sha256": "10d8345dcddb01f504c1532869a6e9deebe3ae52bebc35b4875fe4fa83314851",
+      "bytes": 9536
+    },
+    "petitfatfs/pff.c": {
+      "sha256": "f7f6ab16acad17bff9ad2a93763fc8cb3459b7030096ee6ae79f12a746d88145",
+      "bytes": 42880
+    },
+    "sdBase.S": {
+      "sha256": "f1afe08fc019de37287186b03c95bda889a87401bee3dc2bc3fd08c5afefbc5a",
+      "bytes": 36919
+    },
+    "sdBase.h": {
+      "sha256": "e9b03d05fe01f4df2fb78828686603b5cef342d096df72188d76353955abfbe3",
+      "bytes": 2226
+    },
+    "soundMixerInline.s": {
+      "sha256": "81a6f96ad892d90d2e9d0a646fb066307e839dc9ad314f7607cec3d2916cf900",
+      "bytes": 12305
+    },
+    "soundMixerNull.s": {
+      "sha256": "bdd6b2a2c2396de2aee3edec9babb3a92c135c756ad1929d7ce6c2c8dc6df908",
+      "bytes": 2869
+    },
+    "soundMixerVsync.s": {
+      "sha256": "ed11c6073682749402fe9edfe0ec25f9ecc42f774247102435bcd0e97333ec95",
+      "bytes": 11869
+    },
+    "uart.c": {
+      "sha256": "3aae16dedf953f1b4dcb10082cbfdf4b4345987bcab005b4aaae0c033d03fdfb",
+      "bytes": 5699
+    },
+    "uart.h": {
+      "sha256": "9e5495cb8dfa3c973641eb4c96e8a6a284773852ac0502d31e1025de18a680fe",
+      "bytes": 2356
+    },
+    "uartFast.s": {
+      "sha256": "52c218a57d8e049fa611a43b0478211ec275653b3de7b2c3e668c01d207ef2b9",
+      "bytes": 1781
+    },
+    "uzeboxSoundEngine.c": {
+      "sha256": "4de68ea954153beb7da278e17c0da800e3a123e3ce00ca73bd5019f59dd7469d",
+      "bytes": 34724
+    },
+    "uzeboxSoundEngineCore.s": {
+      "sha256": "651837468f87db98ff8e827078e337da337dc6c2d0f2268cf09d7344330739f2",
+      "bytes": 5424
+    },
+    "uzeboxVideoEngine.c": {
+      "sha256": "8f7309437d9fa9d7cb8543a0f26ad43e4ee921443ddf33206996a8fd063fdda3",
+      "bytes": 9921
+    },
+    "uzebox_linkscript.x": {
+      "sha256": "5bfc689837a3058c879e4a651f8b3053d4dc7bac5f990e2687045d7824c3037c",
+      "bytes": 8341
+    },
+    "uzefs/uzefs.c": {
+      "sha256": "bccdb4729257bf10e36df6af9628f7f9ecd4684314199d447fe4e48ff9786333",
+      "bytes": 40325
+    },
+    "uzefs/uzefs.h": {
+      "sha256": "b83f515990c0aff40fbf5a552bae71662734cbc7428b15c77c1bd94ae4d19bff",
+      "bytes": 9546
+    },
+    "uzefs/uzefs_conf.h": {
+      "sha256": "2eaa56af59e5a15084354341366fcffca6df3a4a6a782c23e9d6d6244ed9dfa3",
+      "bytes": 5131
+    },
+    "uzefs/uzefs_sd.c": {
+      "sha256": "1fe63a972db641e6d9ab3ff2355050fb0457aebb780f79deba3d5214edbfa344",
+      "bytes": 5922
+    },
+    "uzefs/uzefs_sd.h": {
+      "sha256": "c377331f415cb039ffac67c8a275c708b5eba6a58305766bed83c4c53b7f342f",
+      "bytes": 772
+    },
+    "videoMode1/uzeboxlogo_6x8.map.inc": {
+      "sha256": "fb3a7879cf8c4da0d85561c464b9d85fe526ed2301405e9c44c118ae2774f047",
+      "bytes": 351
+    },
+    "videoMode1/uzeboxlogo_6x8.pic.inc": {
+      "sha256": "52352f294b450c31ec748f16a2345fadd99c6799bcab7798e568554321589ca1",
+      "bytes": 11948
+    },
+    "videoMode1/uzeboxlogo_8x8.map.inc": {
+      "sha256": "eec2d0d4c1f7758067666edf96d243e2ed645e008294e3f8b22b708bf8a3565c",
+      "bytes": 272
+    },
+    "videoMode1/uzeboxlogo_8x8.pic.inc": {
+      "sha256": "28df67609e09d3a8b6cd62ba04fcd97ee0938a90a4f15baad6f2c3b76ece29a2",
+      "bytes": 12935
+    },
+    "videoMode1/videoMode1.c": {
+      "sha256": "d39b78595a60bd0d4f76f1300966af031a46e30ab4563d46d88f1f39b9f35012",
+      "bytes": 2168
+    },
+    "videoMode1/videoMode1.def.h": {
+      "sha256": "098c1e4fac24f5fa2d9e0b91c38d6a38294ec6dec6d7fcabfd4c259449746128",
+      "bytes": 2311
+    },
+    "videoMode1/videoMode1.h": {
+      "sha256": "8d05ba43ccf6e40364b52995fe2b31c2048ee332548cae2ea5fba9a6e0c53c4b",
+      "bytes": 1106
+    },
+    "videoMode1/videoMode1.s": {
+      "sha256": "5d8a5af6affa7c8767a09765829503ae80e960989ee69f07aea9759659deb0b2",
+      "bytes": 8375
+    },
+    "videoMode10/uzeboxlogo_12x16.map.inc": {
+      "sha256": "bccffa541b90fa6ca7c3a8bfcebcdc00e7f3d0895db62c68e0bbcfc9211d89a7",
+      "bytes": 72
+    },
+    "videoMode10/uzeboxlogo_12x16.pic.inc": {
+      "sha256": "1584d1f173dfcb56de437089763a623c431186633d421fa7a611f7dec11e6589",
+      "bytes": 8362
+    },
+    "videoMode10/videoMode10.c": {
+      "sha256": "d52e8e49c89f5629768baabe5a1984ce451a93684cd86f596ff83e2ba92d97cd",
+      "bytes": 1748
+    },
+    "videoMode10/videoMode10.def.h": {
+      "sha256": "5fc9ffc51e48f6c7f49b5f4291e780c682a050e162fb5c14ae4ea57d770abf54",
+      "bytes": 1846
+    },
+    "videoMode10/videoMode10.h": {
+      "sha256": "782002a2594eebd68bc031555ae5eec4adfe50530089f9b87914a459cb3938a6",
+      "bytes": 1124
+    },
+    "videoMode10/videoMode10.s": {
+      "sha256": "b7cfaecda75182982c11fc0f8da04aed3965aaa03efe062853775ca4e58697b8",
+      "bytes": 8093
+    },
+    "videoMode12/videoMode12.def.h": {
+      "sha256": "7ed912380b2e9df9dc51cb6fd4c79e111460dfa6e6e0f8cc704dd4219f7d3ec6",
+      "bytes": 1337
+    },
+    "videoMode12/videoMode12.h": {
+      "sha256": "c569e55693300e22fc3d1f360c7990ea380435697bc2145873eeec400df2e21a",
+      "bytes": 1303
+    },
+    "videoMode12/videoMode12.s": {
+      "sha256": "afdb7e75bea210648f6028b6430dee1c8cebb329f0eee55d9aa9b246c77b653b",
+      "bytes": 9150
+    },
+    "videoMode13 (2).zip": {
+      "sha256": "66b617f144d05405dfdccb2f364a53160a5426878dcca5c4f12708fa0455e314",
+      "bytes": 32161
+    },
+    "videoMode13.before-oldtowers-pass21-20260717-012351-2747/palette.ods": {
+      "sha256": "769a5262c76afd05a2a7fcb45f7a658d26ed78443f9e5cdff402fdf600c64580",
+      "bytes": 9832
+    },
+    "videoMode13.before-oldtowers-pass21-20260717-012351-2747/paletteTable.h": {
+      "sha256": "4fd72f7ae8799beecb7fa81b5d0b4747525ec0d8d136b7932a65e8169b772def",
+      "bytes": 4034
+    },
+    "videoMode13.before-oldtowers-pass21-20260717-012351-2747/uzeboxlogo_8x8.map.inc": {
+      "sha256": "c360c479eb8058246cba2bb8db1ae75dccad64bb1686b9ec76713dd373628346",
+      "bytes": 268
+    },
+    "videoMode13.before-oldtowers-pass21-20260717-012351-2747/uzeboxlogo_8x8.pic.inc": {
+      "sha256": "8e3ebfaa6b56f95712a1701ac7af60d0834e5922e60c5399f2aca6c865e52c72",
+      "bytes": 12896
+    },
+    "videoMode13.before-oldtowers-pass21-20260717-012351-2747/videoMode13.c": {
+      "sha256": "7489e0b1a3ebb0e404f3124107d058e9095d2780615e550dee942f1471341782",
+      "bytes": 13741
+    },
+    "videoMode13.before-oldtowers-pass21-20260717-012351-2747/videoMode13.def.h": {
+      "sha256": "4503ddb501b6c2a4d67d1ccb559453af740c589ee07cef88e7452b91c357d19d",
+      "bytes": 3785
+    },
+    "videoMode13.before-oldtowers-pass21-20260717-012351-2747/videoMode13.h": {
+      "sha256": "9812ab2f4d1ab80fb5ff1dbab651d9e4bfd2b61c7bd1106235f4e3f7f4cabd8e",
+      "bytes": 1645
+    },
+    "videoMode13.before-oldtowers-pass21-20260717-012351-2747/videoMode13core.s": {
+      "sha256": "1252cb9fd8f7c34a3dbea0aa7ea2f1d7054ccd09cab24d3d6416b48b94a1acf4",
+      "bytes": 36603
+    },
+    "videoMode13.zip": {
+      "sha256": "5fc6c7e86d7b1fdb628009d503b8cdfc2921c08e6e4e86ad8ad8e9016e9f0925",
+      "bytes": 29125
+    },
+    "videoMode13/SCROLLING_FIX_NOTES.md": {
+      "sha256": "a16385100ebc9f23191a2a1781c4a1f6de710ce92ae42f779a9fa939f80b9af6",
+      "bytes": 3362
+    },
+    "videoMode13/palette.ods": {
+      "sha256": "769a5262c76afd05a2a7fcb45f7a658d26ed78443f9e5cdff402fdf600c64580",
+      "bytes": 9832
+    },
+    "videoMode13/paletteTable.h": {
+      "sha256": "4fd72f7ae8799beecb7fa81b5d0b4747525ec0d8d136b7932a65e8169b772def",
+      "bytes": 4034
+    },
+    "videoMode13/uzeboxlogo_8x8.map.inc": {
+      "sha256": "c360c479eb8058246cba2bb8db1ae75dccad64bb1686b9ec76713dd373628346",
+      "bytes": 268
+    },
+    "videoMode13/uzeboxlogo_8x8.pic.inc": {
+      "sha256": "8e3ebfaa6b56f95712a1701ac7af60d0834e5922e60c5399f2aca6c865e52c72",
+      "bytes": 12896
+    },
+    "videoMode13/videoMode13.c": {
+      "sha256": "7489e0b1a3ebb0e404f3124107d058e9095d2780615e550dee942f1471341782",
+      "bytes": 13741
+    },
+    "videoMode13/videoMode13.def.h": {
+      "sha256": "be4b73325043ba4066e61e8eb15cb79537dc6a68d6545a94d9fc758fe88a7c1a",
+      "bytes": 4004
+    },
+    "videoMode13/videoMode13.h": {
+      "sha256": "9812ab2f4d1ab80fb5ff1dbab651d9e4bfd2b61c7bd1106235f4e3f7f4cabd8e",
+      "bytes": 1645
+    },
+    "videoMode13/videoMode13core.s": {
+      "sha256": "dd4d50fb474d442b19a3e1a0a4def79166a4eea7770d0eabde467cc6be95698e",
+      "bytes": 39261
+    },
+    "videoMode14/uzeboxlogo_8x8.map.inc": {
+      "sha256": "1c017f37979511953e3c358761dfde8fa947e3e3c56651fc6aa4a601597ee5f8",
+      "bytes": 274
+    },
+    "videoMode14/uzeboxlogo_8x8.pic.inc": {
+      "sha256": "60bdb07a72cc77bd3bd26f2c61a3de14db50c057089967bb19264854b9d0d501",
+      "bytes": 12937
+    },
+    "videoMode14/videoMode14.c": {
+      "sha256": "d7c8486150762800137044a544a148ba49562e03d9e70babd764294d6ae84edd",
+      "bytes": 9401
+    },
+    "videoMode14/videoMode14.def.h": {
+      "sha256": "d2b453261996e62997bfefb697af5ba5b93a29357a9dba7b5d15f8f2d5e471db",
+      "bytes": 5774
+    },
+    "videoMode14/videoMode14.h": {
+      "sha256": "5e8fd8acb5617f65ec156373b37f926f4992484ea875fa97ad0bd09dfa26a402",
+      "bytes": 3121
+    },
+    "videoMode14/videoMode14core.s": {
+      "sha256": "cbf0fa79e11a34ba003ca3556531eb4d97a6b5a1795ba1baa207bed7dc02e276",
+      "bytes": 36401
+    },
+    "videoMode2/uzeboxlogo_6x8.map.inc": {
+      "sha256": "b64ccd9fb626f90e278881ad78acd413bc9d0260232d1f7ee5889874bcf5c7ca",
+      "bytes": 353
+    },
+    "videoMode2/uzeboxlogo_6x8.pic.inc": {
+      "sha256": "52352f294b450c31ec748f16a2345fadd99c6799bcab7798e568554321589ca1",
+      "bytes": 11948
+    },
+    "videoMode2/videoMode2.c": {
+      "sha256": "228879905de255d76906952d77797911d09851e8b8789ead231769dacd9f4213",
+      "bytes": 5061
+    },
+    "videoMode2/videoMode2.def.h": {
+      "sha256": "f5b67b0f05b76066dc7c796a34f86463e9392dcb669a9686ae64b2f3e92f081d",
+      "bytes": 2085
+    },
+    "videoMode2/videoMode2.h": {
+      "sha256": "4d96ab4e77f2672ab95e6b2fe41e0aff0209fa41d137b061f5c734935c489de9",
+      "bytes": 2500
+    },
+    "videoMode2/videoMode2.s": {
+      "sha256": "404bda496fd090c0a9858acf6a7766dc4295b17da92ce365202ee795e95fed47",
+      "bytes": 27921
+    },
+    "videoMode22/arduboy_font5x7.inc": {
+      "sha256": "583f3792c5003f83373415a060058c4e7e7f1f6e6bff4342c62151016d4b7af4",
+      "bytes": 8522
+    },
+    "videoMode22/font_convert.py": {
+      "sha256": "e41d7dff5d436adacfd41e887f7ee702d4d69b5f7e2a357a77e897a32406b231",
+      "bytes": 1629
+    },
+    "videoMode22/gfx.inc": {
+      "sha256": "750e359b10b30d9b18923e599640c6cf2ea727bd2875f30f41f2a1d7f6433e3d",
+      "bytes": 13968
+    },
+    "videoMode22/videoMode22.def.h": {
+      "sha256": "e70fa29fc6fca5f16c868611321cd1f934898c3c0f3acbde63546ee1fce1eb7b",
+      "bytes": 1908
+    },
+    "videoMode22/videoMode22.h": {
+      "sha256": "dee649f9d309649b18e68227c00c1b2d07d63676dffa14c9573a2bfd308f73f7",
+      "bytes": 4602
+    },
+    "videoMode22/videoMode22.s": {
+      "sha256": "ceedaedddb349491dcf00a160875f14a930bba573f43244f9e445c9b1f0b3bc2",
+      "bytes": 37527
+    },
+    "videoMode23.zip": {
+      "sha256": "0438d01e6c624eaddc1c61f380fe3791cb70dda5c9dac3aa1b3a8b4b009d3322",
+      "bytes": 17041
+    },
+    "videoMode23/arduboy_font5x7.inc": {
+      "sha256": "583f3792c5003f83373415a060058c4e7e7f1f6e6bff4342c62151016d4b7af4",
+      "bytes": 8522
+    },
+    "videoMode23/font_convert.py": {
+      "sha256": "e41d7dff5d436adacfd41e887f7ee702d4d69b5f7e2a357a77e897a32406b231",
+      "bytes": 1629
+    },
+    "videoMode23/gfx.inc": {
+      "sha256": "750e359b10b30d9b18923e599640c6cf2ea727bd2875f30f41f2a1d7f6433e3d",
+      "bytes": 13968
+    },
+    "videoMode23/videoMode23.def.h": {
+      "sha256": "d0e9f726d674ae088ad50c7adb5048d40c41feeb7a635319ba297776618c29aa",
+      "bytes": 1798
+    },
+    "videoMode23/videoMode23.h": {
+      "sha256": "b8dd006b3a30425f6c94735f2e23b7c3429b29ecfce1921b77b58dd1f09d9e4f",
+      "bytes": 4979
+    },
+    "videoMode23/videoMode23.s": {
+      "sha256": "7a224afde9cf019f0de71334ed48fada20778b76015e6fc13cc8ce34164d9d58",
+      "bytes": 51978
+    },
+    "videoMode3.zip": {
+      "sha256": "0ee7cb4d99acc3afeb96dd60ee357b2a17894ca025909a71bb3c0272d584def1",
+      "bytes": 19444
+    },
+    "videoMode3/uzeboxlogo_8x8.map.inc": {
+      "sha256": "1c017f37979511953e3c358761dfde8fa947e3e3c56651fc6aa4a601597ee5f8",
+      "bytes": 274
+    },
+    "videoMode3/uzeboxlogo_8x8.pic.inc": {
+      "sha256": "60bdb07a72cc77bd3bd26f2c61a3de14db50c057089967bb19264854b9d0d501",
+      "bytes": 12937
+    },
+    "videoMode3/videoMode3.c": {
+      "sha256": "df95f3d97bd2143910985486dfd10573dd3f12a8834cd890104f5579026b2551",
+      "bytes": 9342
+    },
+    "videoMode3/videoMode3.def.h": {
+      "sha256": "0dd3909b2054fa2bb8d0aa97dfa54a68cd63ab8533c11770cd2230846979ae44",
+      "bytes": 6303
+    },
+    "videoMode3/videoMode3.h": {
+      "sha256": "0d65d6a3ba18e7dd125886ebc24d87780dac23098ad3adde007b16087e8fa227",
+      "bytes": 3119
+    },
+    "videoMode3/videoMode3core.s": {
+      "sha256": "8d4434b40a4f314570d10c5ce9bb379734c2e1965c656a3ed13b351da5ce5b79",
+      "bytes": 37067
+    },
+    "videoMode4/videoMode4.def.h": {
+      "sha256": "9001748f5697a9d06324d69838bbc95090575c02c2475e7dacc08741a22c5733",
+      "bytes": 1635
+    },
+    "videoMode4/videoMode4.h": {
+      "sha256": "1599b3f63a90827fb85a95a93c766f3b4a566c1110c195670b0ba406fa0537cf",
+      "bytes": 1178
+    },
+    "videoMode4/videomode4.s": {
+      "sha256": "1608f35c0560cf112efc1b4bbb3fa7bd8a96a9053ca55a522250f36ad1848e32",
+      "bytes": 9399
+    },
+    "videoMode40/data/c64_alpha.inc": {
+      "sha256": "4fade9af0d1cf9b7bc1c11bc5517272c318c9c2a6d4744e7cbac582f7c35cd1c",
+      "bytes": 14470
+    },
+    "videoMode40/data/c64_alpha.png": {
+      "sha256": "2fcf28fdddb169a1f1a4feb17711aafa4f1720f974dd003ce209ef6ea783ad7e",
+      "bytes": 1205
+    },
+    "videoMode40/data/c64_graphics.inc": {
+      "sha256": "fcb3cb0e1a4ed023047a8f825597790b8ce23db16d3182bc87b6e2f88e5f6bd6",
+      "bytes": 14469
+    },
+    "videoMode40/data/c64_graphics.png": {
+      "sha256": "85f1eab870b9c65936df0ef842d49c8bd3c136376bbc96be1973c4627fc8882d",
+      "bytes": 1247
+    },
+    "videoMode40/data/c64_mixed.inc": {
+      "sha256": "2b917d056252dd41a2a97bcc545a8f16e197df1f5fff1a1842ca5e93c8a02d71",
+      "bytes": 14499
+    },
+    "videoMode40/data/c64_mixed.png": {
+      "sha256": "92525ceea05babd746048f7c30eaac3869a859e833dbf5fa516b1b25391bf1a2",
+      "bytes": 868
+    },
+    "videoMode40/data/ibm_ascii.inc": {
+      "sha256": "b10a1fce4bdf207e9bbc66a28c503db1505479279bdfa0777b1bebe6ce60e66b",
+      "bytes": 14446
+    },
+    "videoMode40/data/ibm_ascii.png": {
+      "sha256": "6c9325950ec1dfce9de9d8b2a75980d20b74c8b2120ed68974c44f67def4881c",
+      "bytes": 1262
+    },
+    "videoMode40/data/mattel.inc": {
+      "sha256": "94c55e8e46091bd967695686e1d3503c3c32e0395a13d4362972e46c18e884b2",
+      "bytes": 14458
+    },
+    "videoMode40/data/mattel.png": {
+      "sha256": "d5ddfa7214160905d536bdbe8cf182798a734a02a92d5c1e18e9bb18d468ae14",
+      "bytes": 1119
+    },
+    "videoMode40/examples/m40demo/Makefile": {
+      "sha256": "0cda401846232bbf55fba8c61c8fbba93394ac874897b7a47ed0014b3e670400",
+      "bytes": 3493
+    },
+    "videoMode40/examples/m40demo/gameinfo.properties": {
+      "sha256": "d6c3116a893cab800762ebdcb48bce9862cfd0f60bd12fe3f537d4a5cded99b0",
+      "bytes": 112
+    },
+    "videoMode40/examples/m40demo/main.c": {
+      "sha256": "d22c217d29431345123463cc2e4b8df39eebb31862a5f4aa759fd87107551a41",
+      "bytes": 1842
+    },
+    "videoMode40/generators/tilegen.c": {
+      "sha256": "de495de89e538ed1b62651b52925ce55309ef786d4216537e50013888e048c98",
+      "bytes": 2436
+    },
+    "videoMode40/videoMode40.c": {
+      "sha256": "54063bda9029a5cd05d03d9ebce571742a6985716481f3b16b3599bd86061eb4",
+      "bytes": 1926
+    },
+    "videoMode40/videoMode40.def.h": {
+      "sha256": "ced1ba20dbe0636e9a00a4d6a287fe76cc0cc43b4772668d81594d77eaf04d2c",
+      "bytes": 2799
+    },
+    "videoMode40/videoMode40.h": {
+      "sha256": "598c3d59fae7204fba29b009616eaf89ec6222f5185086ce945e3156b64a06a1",
+      "bytes": 2062
+    },
+    "videoMode40/videoMode40core.s": {
+      "sha256": "6503921f99384e766f812551ca71bae5eeab1a3e37d8c0bfbf941b591d4f96c8",
+      "bytes": 33270
+    },
+    "videoMode41/README.rst": {
+      "sha256": "b9fe809c6c2611b2acf2b15e1ebd943308be368eb78095ded094a6e0e490c866",
+      "bytes": 283
+    },
+    "videoMode41/examples/m41demo/Makefile": {
+      "sha256": "360c6631a410539190dc32511ff298c17f85b49446177e5a221e608608698eac",
+      "bytes": 3493
+    },
+    "videoMode41/examples/m41demo/gameinfo.properties": {
+      "sha256": "38b1927e2e06df2dba40409c4a1c33e0987ea62dd4f4e1833ccc31d214456166",
+      "bytes": 112
+    },
+    "videoMode41/examples/m41demo/main.c": {
+      "sha256": "f55a4a54c2de9d6f12819d0cbe8d671250a6e6f92d055479bc32b81a83533da4",
+      "bytes": 1824
+    },
+    "videoMode41/videoMode41.c": {
+      "sha256": "87dcd598dc65c051481639ceed4979515f06f4dd1d50e518a5e54f9f3941a65c",
+      "bytes": 2012
+    },
+    "videoMode41/videoMode41.def.h": {
+      "sha256": "5ae75fccf146011a40768e1a28c919654f7bf8ed136640308bfb1e84c853ee47",
+      "bytes": 2799
+    },
+    "videoMode41/videoMode41.h": {
+      "sha256": "61baca623707fc5a7fdb649b8c9c16dfffc3281b6acdd5da641f9bef5dd45312",
+      "bytes": 2141
+    },
+    "videoMode41/videoMode41core.s": {
+      "sha256": "aa54358f7d1bf0928b7cf85dffe891bfd69659cf87edf5e1a248ab75e134e7aa",
+      "bytes": 33439
+    },
+    "videoMode42/README.rst": {
+      "sha256": "20a2ddc1f26d4e8ac39bb7b48ef7559f4ef43073d9807ae4f67f22a604195fde",
+      "bytes": 279
+    },
+    "videoMode42/examples/m42demo/Makefile": {
+      "sha256": "9f9b9c001d6afcc935ae3e1f81e6f9b37c30f049818a26dad8d384dbc489494d",
+      "bytes": 3493
+    },
+    "videoMode42/examples/m42demo/gameinfo.properties": {
+      "sha256": "a583a92e359db1bc12256028b00fdd14dd4f114af563739030d37b8520b6c37b",
+      "bytes": 112
+    },
+    "videoMode42/examples/m42demo/main.c": {
+      "sha256": "5139e35a33be75ccc8709b2bc263cff5360c1022249bba9e9658e01b1ad79e2b",
+      "bytes": 1623
+    },
+    "videoMode42/videoMode42.c": {
+      "sha256": "686d163f93d681f43dc782fe0805675cd304064e9fb464227f7f608ed6cff3e6",
+      "bytes": 2212
+    },
+    "videoMode42/videoMode42.def.h": {
+      "sha256": "37edcc326d33745924820e387ab44d4f20ab7d32bc8c0a0a004adb97ef58698e",
+      "bytes": 2952
+    },
+    "videoMode42/videoMode42.h": {
+      "sha256": "a3c218eebd0ed6194f9073fa4f08cc17cef2dbf9fb4e7e9d7da65750ebaf515a",
+      "bytes": 2062
+    },
+    "videoMode42/videoMode42core.s": {
+      "sha256": "274b117abc5066cddff21d4ca1df6e9f4d195fd5f5f1f0735e8be80fc52df944",
+      "bytes": 34922
+    },
+    "videoMode5/uzeboxlogo_6x8.map.inc": {
+      "sha256": "b64ccd9fb626f90e278881ad78acd413bc9d0260232d1f7ee5889874bcf5c7ca",
+      "bytes": 353
+    },
+    "videoMode5/uzeboxlogo_6x8.pic.inc": {
+      "sha256": "52352f294b450c31ec748f16a2345fadd99c6799bcab7798e568554321589ca1",
+      "bytes": 11948
+    },
+    "videoMode5/videoMode5.c": {
+      "sha256": "d79a98c74e9cbaa9e1ed60bfd9891d5d0feacc890d2f4a3ace53264a7f2534aa",
+      "bytes": 1898
+    },
+    "videoMode5/videoMode5.def.h": {
+      "sha256": "f2430c53f26aefd15f1f2136f1fb0380643b6de8cfc223b6193108987c2db6e5",
+      "bytes": 1932
+    },
+    "videoMode5/videoMode5.h": {
+      "sha256": "128c41bf5d9429f5e980f57b887678883d7f4aa66daa0c75c5c6e74251fdec88",
+      "bytes": 1102
+    },
+    "videoMode5/videoMode5.s": {
+      "sha256": "9ef17835f3451d7caee69b3dee0af723d5e8529d1a80b4597d5d25d74ef17c65",
+      "bytes": 7302
+    },
+    "videoMode6/videoMode6.def.h": {
+      "sha256": "7b287774c4460d969f68b06cd9db17ca8ae80f6e4da6d186481e4ce4d250897b",
+      "bytes": 1610
+    },
+    "videoMode6/videoMode6.h": {
+      "sha256": "2a68eb640c50c1d515067c1060cff3e8756d238e5d9519217b04d16260b7addd",
+      "bytes": 1411
+    },
+    "videoMode6/videoMode6.s": {
+      "sha256": "782b3db499e9a9653f235199d2484a706c73cea7d4a1faa719cad51f34c84169",
+      "bytes": 17316
+    },
+    "videoMode7/videoMode7.def.h": {
+      "sha256": "11b193302e543a83266ec217ad94f7b55b7ad904c68879da479c9eef7ebabbe4",
+      "bytes": 1690
+    },
+    "videoMode7/videoMode7.h": {
+      "sha256": "fa3c9d93debde07fdfda9872086bc8564fa42ac180aaa83b3b95d9dbcc60df41",
+      "bytes": 1274
+    },
+    "videoMode7/videoMode7.s": {
+      "sha256": "00a85d4322c51fbf37ce3ec0d47d7cbc68686c2c061931fc9eefcd30196689ff",
+      "bytes": 5165
+    },
+    "videoMode74/M74_Manual.rst": {
+      "sha256": "522262bd4614b7501985f27fecab1cba7d430ae3577055a0038dfed5eaeb84a9",
+      "bytes": 21155
+    },
+    "videoMode74/examples/outcasts_title/Makefile": {
+      "sha256": "29dc88129f3fe01a3411c6e02b32cc95f495eb487e44a766272756efea446721",
+      "bytes": 3444
+    },
+    "videoMode74/examples/outcasts_title/gameinfo.properties": {
+      "sha256": "eb2ac163a1ffc06352a004458f45df2bae33aedf05544c8ae6b13ae227051aa2",
+      "bytes": 135
+    },
+    "videoMode74/examples/outcasts_title/kconf.h": {
+      "sha256": "8cfc7ff6989861ee664692f5e96d75d6065cd8007beef3ee4062b283d7ce29a6",
+      "bytes": 1427
+    },
+    "videoMode74/examples/outcasts_title/main.c": {
+      "sha256": "c4236eea4fcd75479cd6022c9543b824049573496da8f93b3530ab718e568782",
+      "bytes": 7737
+    },
+    "videoMode74/examples/outcasts_title/tiles.c": {
+      "sha256": "df4280d7109abf2dfeb6a0b9227d0d74573b88a51329e17a35805f410cc51cd7",
+      "bytes": 30643
+    },
+    "videoMode74/examples/outcasts_title/tiles.h": {
+      "sha256": "dfd9b333272c050c1d32b9ee2999a0cf2dc48cdde0fd74dab67425addbf579d3",
+      "bytes": 1150
+    },
+    "videoMode74/examples/sprite_demo/Makefile": {
+      "sha256": "323357a000c9097f0bbd4c03d2bb3aec7abb1779005be83aa021c6377c8e5b4c",
+      "bytes": 3444
+    },
+    "videoMode74/examples/sprite_demo/gameinfo.properties": {
+      "sha256": "c7deb3414dea8da52efa95ce21f560b827907d971425ef7d461e00824748d15b",
+      "bytes": 101
+    },
+    "videoMode74/examples/sprite_demo/kconf.h": {
+      "sha256": "f323a26aa37d9ae4747a7db1b3ca466c1a8cba956e1b6a5b87d294b0ad187222",
+      "bytes": 1812
+    },
+    "videoMode74/examples/sprite_demo/main.c": {
+      "sha256": "07adb27e96c88c15d9663649296a3c52601b97f254136d0b217330f5cde542c1",
+      "bytes": 7088
+    },
+    "videoMode74/examples/sprite_demo/tiles.c": {
+      "sha256": "a21ff94a5672136e8e55690465942d0f1b1090e91e57d1900d9e088635e00080",
+      "bytes": 70881
+    },
+    "videoMode74/examples/sprite_demo/tiles.h": {
+      "sha256": "39aa28b8f894a7ee766e4d798dd4bbcd6eb5b56084eab5548b2e1c2a41c1fe5d",
+      "bytes": 1122
+    },
+    "videoMode74/examples/sprite_demo_reset/Makefile": {
+      "sha256": "b0036d25654551383b3ad304ce8bccf97ed80cba83a50751d945ddb79e38d621",
+      "bytes": 3444
+    },
+    "videoMode74/examples/sprite_demo_reset/gameinfo.properties": {
+      "sha256": "83f82cb5c2fdaf561e6201665c08c2bcc75e44be2a1709c424ecd5e005c1bd56",
+      "bytes": 107
+    },
+    "videoMode74/examples/sprite_demo_reset/kconf.h": {
+      "sha256": "8afa5f9ca9f8441d595212c7359e03d7ef1e867d921afbb5d4b7f4fa4b1fa27a",
+      "bytes": 1841
+    },
+    "videoMode74/examples/sprite_demo_reset/main.c": {
+      "sha256": "4e06ad1aadc252bebfa226d6445856afc5aea69c9d1bce0ae4deb22988d2424c",
+      "bytes": 7324
+    },
+    "videoMode74/examples/sprite_demo_reset/tiles.c": {
+      "sha256": "a21ff94a5672136e8e55690465942d0f1b1090e91e57d1900d9e088635e00080",
+      "bytes": 70881
+    },
+    "videoMode74/examples/sprite_demo_reset/tiles.h": {
+      "sha256": "39aa28b8f894a7ee766e4d798dd4bbcd6eb5b56084eab5548b2e1c2a41c1fe5d",
+      "bytes": 1122
+    },
+    "videoMode74/generators/M74_Generators.rst": {
+      "sha256": "980f5fdca74eaf76b075107144f9222b54b0441f49cd98c1479d99211da125d4",
+      "bytes": 1080
+    },
+    "videoMode74/generators/c1bpph.c": {
+      "sha256": "fbe885d05a716782c2cc4dac524a6d059a29ffc95b314f436de041609dbfa7e6",
+      "bytes": 2452
+    },
+    "videoMode74/generators/c1bppmh.c": {
+      "sha256": "50f035d70c3343e573c0eefcc1d546443c7d752260488b029dec8938f0fed868",
+      "bytes": 2566
+    },
+    "videoMode74/generators/c4bpph.c": {
+      "sha256": "124d4066a5ad93da571777763f4e7ee05700d3900fd60ae8e8524f14a9c1d057",
+      "bytes": 2933
+    },
+    "videoMode74/generators/c4bppsh.c": {
+      "sha256": "37c6e32463a8c99f3aab610499858294be9d6c9ec957a00a868afe6330fecceb",
+      "bytes": 2928
+    },
+    "videoMode74/generators/cmcolh.c": {
+      "sha256": "fa93931d81bcd1b1dcf9dac0ca0f17bfd7c9fa8b5481286263b8f7411e7c2e71",
+      "bytes": 7211
+    },
+    "videoMode74/generators/cremaph.c": {
+      "sha256": "a19644b32a4dc500416caa6463ace00032435a64c97c95dd50d35925a52983c4",
+      "bytes": 1908
+    },
+    "videoMode74/uzeboxlogo.h": {
+      "sha256": "a06117a3245e6eb8daa09a13fe9af68220b98c512a3e665fc043651a40aaeb37",
+      "bytes": 8857
+    },
+    "videoMode74/videoMode74.c": {
+      "sha256": "e2bf3d5835570cfd53480415ebe3222d73582b7eb501541f9da4209f74e02dca",
+      "bytes": 5229
+    },
+    "videoMode74/videoMode74.def.h": {
+      "sha256": "023ed62a7cb94b644616871df3ec421b0f1c4816ef82b729dbe66a4da6c0223d",
+      "bytes": 15133
+    },
+    "videoMode74/videoMode74.h": {
+      "sha256": "99e4472eb3400e1819d649eb495fc62a5f506d64eebfb46f91d34953f4de5fd4",
+      "bytes": 3912
+    },
+    "videoMode74/videoMode74.s": {
+      "sha256": "178f1a89e854a526ca2411eb1ce74a764a81b058d16cac57ad6afb57da4ef3f6",
+      "bytes": 18597
+    },
+    "videoMode74/videoMode74_m2.s": {
+      "sha256": "cddef31c38f8a1f7f9414bd453cc1b7f4156daf7a5f804e02d9df3bec163a0cf",
+      "bytes": 11433
+    },
+    "videoMode74/videoMode74_m3.s": {
+      "sha256": "f146d7180ec5341e9a247ea5be9d49e074dc8a9a6176c5e5e98ffd797199e772",
+      "bytes": 21320
+    },
+    "videoMode74/videoMode74_scloop.s": {
+      "sha256": "89c8c67008d055c012b5a18b8c6f848828f93eb4762e653ae39f8013b4577f2f",
+      "bytes": 32748
+    },
+    "videoMode74/videoMode74_sprb_sr.s": {
+      "sha256": "13169e121d63e5c1360bf2214164ae8a997a8259c7dcfbd315fd709b16f3d57c",
+      "bytes": 31670
+    },
+    "videoMode74/videoMode74_sprblit.s": {
+      "sha256": "079f4453af7b47c7b7fea62465e7702bca255ea98636e4b972b23e2e8993604e",
+      "bytes": 28895
+    },
+    "videoMode74/videoMode74_sprite.s": {
+      "sha256": "e74a9e32e00c95180dfa603d0c40089f681b904d169983190dc4be14bb758f99",
+      "bytes": 37188
+    },
+    "videoMode74/videoMode74_sprsrec.s": {
+      "sha256": "49a01294f2270f89dbdc1216959735bd57ee0ae416bd3d5ef108592a2537b388",
+      "bytes": 19786
+    },
+    "videoMode74/videoMode74_sub.s": {
+      "sha256": "89657604592432bcff83d6484904bb1437e0aa7914d99c27fcb4189ca2cd4c21",
+      "bytes": 18701
+    },
+    "videoMode74/videoMode74_vram.s": {
+      "sha256": "9e55cbf7cec5cd415ad1070c5d99db2b7f7beefe6aa0965c5d47dfadf1c072c1",
+      "bytes": 12850
+    },
+    "videoMode748/M748_Manual.rst": {
+      "sha256": "b50bf98770330f03bd7a038cd66133bbb22b145ff80e39f79598b44f32798e5b",
+      "bytes": 13117
+    },
+    "videoMode748/examples/mode4/Makefile": {
+      "sha256": "34653a2942ceacc85329e830cd9b7bfc1586ff40a5b3cae6971cd86a33133223",
+      "bytes": 3620
+    },
+    "videoMode748/examples/mode4/gameinfo.properties": {
+      "sha256": "f1c5fc7ed4125bf31e6b4f64f9fdafda878304a23dae7905b08f0d06927c0d11",
+      "bytes": 109
+    },
+    "videoMode748/examples/mode4/m74cfg.h": {
+      "sha256": "d2f3dbff3ba7e39d8a2978d27a89302374eeb0c190046cacf574488f0ee35b26",
+      "bytes": 897
+    },
+    "videoMode748/examples/mode4/main.c": {
+      "sha256": "dddececb112e6a24ac10cff08df37f68a2e9558ccf1d6e633b3a16623c46e064",
+      "bytes": 3204
+    },
+    "videoMode748/examples/mode4/tiles.c": {
+      "sha256": "b1e057d70f6ffb2c2e0965fc45f88b3a3ba388ba25cad7a3b0ac4ac7f031b55d",
+      "bytes": 126771
+    },
+    "videoMode748/examples/mode4/tiles.h": {
+      "sha256": "6d08952602af3cd79c60d2a0f78445ef0fa20a57c57da04d67522d428f44c03f",
+      "bytes": 912
+    },
+    "videoMode748/examples/mode4_scroll/Makefile": {
+      "sha256": "a67ef69b0ed66d1067d89dca641e9ee2d7d6eede83bb84c8fb726cfbc1157e97",
+      "bytes": 3708
+    },
+    "videoMode748/examples/mode4_scroll/gameinfo.properties": {
+      "sha256": "baa38274e17ea659ccfefc533fe1128f00f02922e61425b8686560b170dc7c7d",
+      "bytes": 123
+    },
+    "videoMode748/examples/mode4_scroll/m74cfg.h": {
+      "sha256": "d2f3dbff3ba7e39d8a2978d27a89302374eeb0c190046cacf574488f0ee35b26",
+      "bytes": 897
+    },
+    "videoMode748/examples/mode4_scroll/main.c": {
+      "sha256": "f1a3cfe73211bc3fcad394f233a937b059d6883d9d6a7ec2c4f943b8fdb3eae1",
+      "bytes": 6170
+    },
+    "videoMode748/examples/mode4_scroll/shiriat.dat": {
+      "sha256": "c155b478036fbe5aba9bc84273a8cf0dc2a9d41d5cbcce35be393c30daca554e",
+      "bytes": 61940
+    },
+    "videoMode748/examples/mode5/Makefile": {
+      "sha256": "ee79aa288372219e307c0a034ad7156e9aa640c7104efb0fd120ded0b694b8f9",
+      "bytes": 3620
+    },
+    "videoMode748/examples/mode5/gameinfo.properties": {
+      "sha256": "91ae96a70c2a1d6c1a2efc75e1f8529b812a745f1b8e7343ef3b2fe7bbb15ffc",
+      "bytes": 109
+    },
+    "videoMode748/examples/mode5/m74cfg.h": {
+      "sha256": "74eaa8b0301ba89d785e19ffc0a4abd815e5ea6d5c9901ca16c3064a18d5226a",
+      "bytes": 868
+    },
+    "videoMode748/examples/mode5/main.c": {
+      "sha256": "0050a14732ddf36ab23e0114e2bc841c643646f26bec52f1b87965b01bfd4a44",
+      "bytes": 3066
+    },
+    "videoMode748/examples/mode5/tiles.c": {
+      "sha256": "829d3737895ae9f2cca456f4fc347b6100d829a56495c57b7d3801ba2798deaa",
+      "bytes": 95344
+    },
+    "videoMode748/examples/mode5/tiles.h": {
+      "sha256": "9b7bbf64b35be438d8b0e4843cb3de718e9ef921d5bafde9cb5c6cc966e60891",
+      "bytes": 912
+    },
+    "videoMode748/examples/mode6/Makefile": {
+      "sha256": "def2b37d385ee63496b956c614ea4947fdcd55559f9c678db46394ce02f7311c",
+      "bytes": 3620
+    },
+    "videoMode748/examples/mode6/gameinfo.properties": {
+      "sha256": "9b41ea0eab65ba8f114874107d5d6a5ed1ccfcbb9232c92c63abb477c834b31b",
+      "bytes": 109
+    },
+    "videoMode748/examples/mode6/m74cfg.h": {
+      "sha256": "ffa247fcc0e2114c652d5a06ed03b96a29810343be51835500ba9d551ca80cb3",
+      "bytes": 896
+    },
+    "videoMode748/examples/mode6/main.c": {
+      "sha256": "2e6030d610db3f0f0f1e4a357e35ae39e0b32c572bb4339179d68b5c17fc8384",
+      "bytes": 3405
+    },
+    "videoMode748/examples/mode6/tiles.c": {
+      "sha256": "bbe95b51977c0c71839ff5f364893544d3f7c425e0ab63ccbead75f24f8c13e9",
+      "bytes": 63485
+    },
+    "videoMode748/examples/mode6/tiles.h": {
+      "sha256": "8ef22e398520615901c4790e11749091cc948510d9d64270c777f4fe4c63e44c",
+      "bytes": 914
+    },
+    "videoMode748/examples/mode7_text/Makefile": {
+      "sha256": "79b6548bde56f38712e3188b749c0a9841c1514293596cf8d8bf37a47428b146",
+      "bytes": 3620
+    },
+    "videoMode748/examples/mode7_text/gameinfo.properties": {
+      "sha256": "3dd7f0cb5a8b4848084fb410762fdc45ee07fffd6dcc2ab2295c9e08f6a3b3af",
+      "bytes": 109
+    },
+    "videoMode748/examples/mode7_text/m74cfg.h": {
+      "sha256": "ffa247fcc0e2114c652d5a06ed03b96a29810343be51835500ba9d551ca80cb3",
+      "bytes": 896
+    },
+    "videoMode748/examples/mode7_text/main.c": {
+      "sha256": "21ee4c8a9b8faea752144620a9ebb912ce2422777632b174d356386ea8959ca2",
+      "bytes": 3694
+    },
+    "videoMode748/examples/mode7_text/tiles.c": {
+      "sha256": "22d585d639fc78cc04250f206f7567a94cd02c37d8fcec82b731735675b08d2f",
+      "bytes": 78151
+    },
+    "videoMode748/examples/mode7_text/tiles.h": {
+      "sha256": "f010e06f200de415eff7cc45c4c4af2a5139b34d94d88ed8238b9428bff79b4d",
+      "bytes": 953
+    },
+    "videoMode748/examples/sprite_demo/Makefile": {
+      "sha256": "35228d65da231f10e3620535cda4da8cde0ab22351e5de028cc168e9656c8c15",
+      "bytes": 3606
+    },
+    "videoMode748/examples/sprite_demo/gameinfo.properties": {
+      "sha256": "3dfe882c61bf6e8c458ae3455c78a81e829dc06b15707bd9ae8076c2df66196f",
+      "bytes": 99
+    },
+    "videoMode748/examples/sprite_demo/m74cfg.h": {
+      "sha256": "0df6caccbd92d3fe030142bc25f00a4e8169aa8a2dc176c2e3ac48ae19921b07",
+      "bytes": 1407
+    },
+    "videoMode748/examples/sprite_demo/main.c": {
+      "sha256": "5afb4328c399ad154eaac30f51f29d2aa5b411c49a3f9f6ad7d87914454b28c9",
+      "bytes": 8077
+    },
+    "videoMode748/examples/sprite_demo/tiles.c": {
+      "sha256": "ac4be5cffc478b728c1f25267322f88b6b058d1c7233a124c6f1965f2ceb88d5",
+      "bytes": 68350
+    },
+    "videoMode748/examples/sprite_demo/tiles.h": {
+      "sha256": "fb00bdfc3f83a044646db17c355ab9f9e724537ea9a9ffc9125e078bda09b322",
+      "bytes": 1014
+    },
+    "videoMode748/examples/sprite_scroll/Makefile": {
+      "sha256": "c18523bac35d7772ab3d8ec4c9c8d9aab77d152039cb5ff887b454d533e35244",
+      "bytes": 3606
+    },
+    "videoMode748/examples/sprite_scroll/gameinfo.properties": {
+      "sha256": "c77eb35c6404de0102d2fbce3c9f5b73dc907b0dd2231e581d1ae9695d38cf68",
+      "bytes": 107
+    },
+    "videoMode748/examples/sprite_scroll/m74cfg.h": {
+      "sha256": "0df6caccbd92d3fe030142bc25f00a4e8169aa8a2dc176c2e3ac48ae19921b07",
+      "bytes": 1407
+    },
+    "videoMode748/examples/sprite_scroll/main.c": {
+      "sha256": "834d276874fc6a3e832601b1baee038fb728bda98d10468e96fcec36a0f45b0c",
+      "bytes": 9345
+    },
+    "videoMode748/examples/sprite_scroll/tiles.c": {
+      "sha256": "ac4be5cffc478b728c1f25267322f88b6b058d1c7233a124c6f1965f2ceb88d5",
+      "bytes": 68350
+    },
+    "videoMode748/examples/sprite_scroll/tiles.h": {
+      "sha256": "fb00bdfc3f83a044646db17c355ab9f9e724537ea9a9ffc9125e078bda09b322",
+      "bytes": 1014
+    },
+    "videoMode748/generators/M74_Generators.rst": {
+      "sha256": "647bab5f927e87b533a8a6a0b8aa6a97997ae81d62e393b3878d48833db0a83b",
+      "bytes": 923
+    },
+    "videoMode748/generators/c1bppmh.c": {
+      "sha256": "de0c2acd57cc4e80d69872e8bd6a43f2c6156e0ce298788a24f57fd1e36caf8e",
+      "bytes": 2559
+    },
+    "videoMode748/generators/c4bpph.c": {
+      "sha256": "c14b78de154f41731eb83204b3fcf9822df3f752eebc68cfeae417e74db897bd",
+      "bytes": 2931
+    },
+    "videoMode748/videoMode74.c": {
+      "sha256": "bbe2332549b14b4af3ec1c6649be87f7b73e27af16dab044b8794ab2e8405042",
+      "bytes": 1788
+    },
+    "videoMode748/videoMode74.def.h": {
+      "sha256": "d8280c227d26564538d830062426979081897815f27e01951209876c578cd1c1",
+      "bytes": 9170
+    },
+    "videoMode748/videoMode74.h": {
+      "sha256": "9d6683241db99fea2230f425403893a7f2a20df26e5fc1aab30a68674aa3f261",
+      "bytes": 5040
+    },
+    "videoMode748/videoMode74.s": {
+      "sha256": "79c4fa2bffe3f4381751c6001cf58b1ae5947fa0ec18d1857cef03e797246ca2",
+      "bytes": 21436
+    },
+    "videoMode748/videoMode74_m2.s": {
+      "sha256": "bd6611e61c0aec8235a79f7fcb02d55f5d965f28b735c508f391705216589d50",
+      "bytes": 4368
+    },
+    "videoMode748/videoMode74_m4.s": {
+      "sha256": "f4bd946ca95011d17c70fb5324d56e99ef6243887d08f45a8ecfbad1997ebecd",
+      "bytes": 7489
+    },
+    "videoMode748/videoMode74_m5.s": {
+      "sha256": "286936e7a297c0e2c1c3742127d2d1daa1b438536a65572d66854116559fd01e",
+      "bytes": 5055
+    },
+    "videoMode748/videoMode74_m67.s": {
+      "sha256": "6481ffc4a7c1df8c318cd7a316cbd912ba0508a156b53402b69253b1d2c93635",
+      "bytes": 23598
+    },
+    "videoMode748/videoMode74_scloop.s": {
+      "sha256": "1e5a9ed014b3a68b527624ac07e0e9901c0f09e61ade9136386ac13a89db5de8",
+      "bytes": 17999
+    },
+    "videoMode748/videoMode74_sprb_sr.s": {
+      "sha256": "63e0b53e21f065a2a3ee03416f35b5b3f6362e1def077551c52bda2dc52700c0",
+      "bytes": 31574
+    },
+    "videoMode748/videoMode74_sprite.s": {
+      "sha256": "b47f32e5f733aa2c88784217d949c21ed01bf44087472226f15345f24797ca6f",
+      "bytes": 28351
+    },
+    "videoMode748/videoMode74_sub.s": {
+      "sha256": "70c4d796bc2bb7e855f3ac68d2e6b30ba1257f2670bdf5e1162f37b89d2c854d",
+      "bytes": 10368
+    },
+    "videoMode8/videoMode8.def.h": {
+      "sha256": "e64ae58131150d7ad37d1ffde49dc01e2443c78337bf4907b7775c4426b26ef1",
+      "bytes": 1459
+    },
+    "videoMode8/videoMode8.h": {
+      "sha256": "fa3c9d93debde07fdfda9872086bc8564fa42ac180aaa83b3b95d9dbcc60df41",
+      "bytes": 1274
+    },
+    "videoMode8/videoMode8.s": {
+      "sha256": "b0cf26560c708869cdd783d79b9440d880c6fda4d1b9e1720e6474caa7e58330",
+      "bytes": 6166
+    },
+    "videoMode80/charset.png": {
+      "sha256": "6c80d100fd7890a1f886cf4813ec30c36808dbbee39cc0e815d723ffb693ee4a",
+      "bytes": 2130
+    },
+    "videoMode80/charset.xcf": {
+      "sha256": "08f91904b4319b41eed2cf71620fa7816040f736a60ee787ec6c7b03bf4a0302",
+      "bytes": 9728
+    },
+    "videoMode80/examples/m80demo/Makefile": {
+      "sha256": "877a1e430898519335ba4299b69cb34906b575322ebc09a4aac8409d3388c5f2",
+      "bytes": 3470
+    },
+    "videoMode80/examples/m80demo/gameinfo.properties": {
+      "sha256": "f1a99f840791bafcf5725e59eedae4166fa7aeaa0307bdf27721496e715cab53",
+      "bytes": 112
+    },
+    "videoMode80/examples/m80demo/main.c": {
+      "sha256": "684ccca649fe9a1f640aa60824a4b2be99ee0b9572298c6fd4a8a8d32b42f836",
+      "bytes": 2013
+    },
+    "videoMode80/generators/tilegen.c": {
+      "sha256": "5d790973eb55413fa064bca78eedb789827ae4fc07d6a6e1a831d53b95a26881",
+      "bytes": 20863
+    },
+    "videoMode80/generators/tilegen_3cy.c": {
+      "sha256": "70c8deb0a71538426d307959ab06cc474dd7c3a921e79708102e8842a797785c",
+      "bytes": 19154
+    },
+    "videoMode80/generators/tileset.h": {
+      "sha256": "1c52e0d0576c9d172dea9d9469a22507a6f2d3ec973d8107f7a66b454a0621aa",
+      "bytes": 78923
+    },
+    "videoMode80/generators/tileset_3cy.h": {
+      "sha256": "02c663d008609b04588ceb215dcd0703b5a5ebba10f8d469c742f77bd04295d4",
+      "bytes": 33150
+    },
+    "videoMode80/m80_cp437.s": {
+      "sha256": "8ba2dced52455e40657df0cf92eb0f6d5d8991ad92ae2c4b9dd808152efe9b00",
+      "bytes": 173015
+    },
+    "videoMode80/m80_mode9.s": {
+      "sha256": "d88b324714e9cc6dff97cc54d9dfa2ceead4d58aa781904fcada2d8b195a763a",
+      "bytes": 76173
+    },
+    "videoMode80/readme.rst": {
+      "sha256": "a44c81149ae8104ebc2055446880f8f88658647b71e38cf2d1887bd9fa6e9e3d",
+      "bytes": 6418
+    },
+    "videoMode80/videoMode80.c": {
+      "sha256": "01b61433d15535f3bceb3ab5ad4e10e56358266d4e235b2457d2fef63a154f03",
+      "bytes": 1355
+    },
+    "videoMode80/videoMode80.def.h": {
+      "sha256": "814543b69757c0cf9ebd874c837f41d59e41044e7927b1e661a92c442a35dc4d",
+      "bytes": 2018
+    },
+    "videoMode80/videoMode80.h": {
+      "sha256": "7a28119fa08274bd4b33f60d089c15dadc240c6d62c6cff6d37bef336c36680c",
+      "bytes": 1781
+    },
+    "videoMode80/videoMode80core.s": {
+      "sha256": "ff2a2b34944d2d54e41221ed408637f826348210c2b587d25d4a3218d9ca31f6",
+      "bytes": 13504
+    },
+    "videoMode9/videoMode9.c": {
+      "sha256": "eb96cd7d78a0e6676f42232c3171de6f0b56dbd25b3974e9a2707260733a8128",
+      "bytes": 1309
+    },
+    "videoMode9/videoMode9.def.h": {
+      "sha256": "64c0dd5d2b965beebdd6c73706796c932d250b90552b6b7c424ec3f633cb5760",
+      "bytes": 2356
+    },
+    "videoMode9/videoMode9.h": {
+      "sha256": "3a9d5447cf1b8385e201e020fe6e8f85380a4560e8c02d7ce35d19dd624cc473",
+      "bytes": 1631
+    },
+    "videoMode9/videoMode9core.s": {
+      "sha256": "bf340076d819c29235e7bda9e2ccf4bb025b1ff716220e02552b8882422b2674",
+      "bytes": 13421
+    },
+    "videoMode90/examples/m90demo/Makefile": {
+      "sha256": "1eb1c584b9054e36b835b622451f7b943ae2dc3c9d0b20d0414e26d4dd408f10",
+      "bytes": 3595
+    },
+    "videoMode90/examples/m90demo/assets/font6x8-full.png": {
+      "sha256": "a1dabfac15ef24801c59a9a77f32eae18ea6b25e68e9f6a415c5b339dde78da3",
+      "bytes": 587
+    },
+    "videoMode90/examples/m90demo/assets/tileset.h": {
+      "sha256": "67206d445ef24a7e4a546e17675270f0d1bf9e9925fb11ad0854155480c026a2",
+      "bytes": 14156
+    },
+    "videoMode90/examples/m90demo/gameinfo.properties": {
+      "sha256": "1a552f70555227dfdb827f3dfa2e7717d4b0257bc0e60bf07a9dc794606d79ae",
+      "bytes": 112
+    },
+    "videoMode90/examples/m90demo/main.c": {
+      "sha256": "daeb6e5e2cb2944db4027140286c9ac13cf80a88e3f40612dae514dd0bc59278",
+      "bytes": 1380
+    },
+    "videoMode90/examples/m90demo/tileset.s": {
+      "sha256": "07e375e1a33428cff66556273569be951a38d9496384127a936e043db1c55666",
+      "bytes": 107556
+    },
+    "videoMode90/generators/tilegen.c": {
+      "sha256": "1665820bcb50930a30390ae7bb62d4d546465ce4aa8eab291f5ebb36807995df",
+      "bytes": 6036
+    },
+    "videoMode90/videoMode90.c": {
+      "sha256": "ab0aebc9235b878549054e464a82b03d03236d0a8171f3535836477c8619dc5e",
+      "bytes": 1429
+    },
+    "videoMode90/videoMode90.def.h": {
+      "sha256": "55356fad35bf5ff79cc3b39f13e750943df6674d8dbbcf7fc0cdbf715d61238e",
+      "bytes": 1993
+    },
+    "videoMode90/videoMode90.h": {
+      "sha256": "c2fb2030054f66d7db7bb35bed864b1d19a76c647a5c287c36ff7fa51a75abe0",
+      "bytes": 1603
+    },
+    "videoMode90/videoMode90core.s": {
+      "sha256": "9dd025462471f33e6a531c785c6d4bb089ca1d4dcbac5a0f4ef850e0d0b80332",
+      "bytes": 13649
+    },
+    "videoMode92/README.rst": {
+      "sha256": "3658b0da5f5b7efb851e0e55aa18427070dbd5cca893413f896346bcc6dd5e0b",
+      "bytes": 330
+    },
+    "videoMode92/videoMode92.c": {
+      "sha256": "0fe16849adb10695d6b1b3195f808b2fbaa581b3ae9d8d69d66c313a6967bec3",
+      "bytes": 1475
+    },
+    "videoMode92/videoMode92.def.h": {
+      "sha256": "e82c66cacc1fdf652c044c10efbb891ceb4c812503549c6fe62e882721d1e5b6",
+      "bytes": 1965
+    },
+    "videoMode92/videoMode92.h": {
+      "sha256": "3b8259aca766032720e73ef38a636fb9a0c029a2c1f0ca81eb4f0f72f44fa4ce",
+      "bytes": 1677
+    },
+    "videoMode92/videoMode92core.s": {
+      "sha256": "7050951f61f90f2f6779845f131c27489f23f1760d963284fe9179ae503039f2",
+      "bytes": 16626
+    },
+    "waves/sample-0.raw": {
+      "sha256": "fec3247a063767c499a18d6efdb1e5f86f96f859e2e98a859d621e93af013259",
+      "bytes": 256
+    },
+    "waves/sample-1.raw": {
+      "sha256": "2bae3a9530e35152c19d73f13f6c0e22cb92f22ce8aa895796711f52b8f7f516",
+      "bytes": 256
+    },
+    "waves/sample-2.raw": {
+      "sha256": "22a6be34d217173efbde3b3b35007bb93ac33197be3d15025863b574216525bc",
+      "bytes": 256
+    },
+    "waves/sample-3.raw": {
+      "sha256": "3322eb11def5409bbaf6537a1361734c48c42fdebb13bb01e888d927d31a134b",
+      "bytes": 256
+    },
+    "waves/sample-4.raw": {
+      "sha256": "ab902d25692920289e48ac2b34d4701e1c0122780682addc3ce34e35e8e6ec32",
+      "bytes": 256
+    },
+    "waves/sample-5.raw": {
+      "sha256": "a8ec1793e1a54a0810c9116d6428fd34f5d605a7c257d20c4df6f6ff40be82bb",
+      "bytes": 256
+    },
+    "waves/sample-6.raw": {
+      "sha256": "04149c3176a6d1efd4aef94a2a61a8f77f0b7a1dc2b30856dc7c07eb82c35fca",
+      "bytes": 256
+    },
+    "waves/sample-7.raw": {
+      "sha256": "89bc5c3e4b104236f72f3b1168f1ce3ac778d62036b811d111b96ef60c8e7e66",
+      "bytes": 256
+    },
+    "waves/sample-8.raw": {
+      "sha256": "ce1fd0f73bacfd01ae7f84b7d8271699d0c4bcd2b43d3b69dcf4d958a4eaeae9",
+      "bytes": 256
+    },
+    "waves/sample-9.raw": {
+      "sha256": "d75542c752bf432d6161cda130feda5d02cb2c4d409a9c761ef79e0e9a02b43c",
+      "bytes": 256
+    }
+  },
+  "retained_files": [
+    "README-JUMPNBUMP.md",
+    "UPSTREAM_MANIFEST.json",
+    "controllers8.S",
+    "defines.h",
+    "io_table.inc",
+    "kernel.h",
+    "petitfatfs/diskio.h",
+    "petitfatfs/pff.h",
+    "petitfatfs/pffconf.h",
+    "spiram.h",
+    "spiram.s",
+    "startup.s",
+    "uart_tx.s",
+    "uzebox.h",
+    "uzeboxCore.c",
+    "uzeboxVideoEngineCore.s"
+  ],
+  "dependency_profiles": {
+    "native": [
+      "controllers8.S",
+      "defines.h",
+      "uzeboxVideoEngineCore.s"
+    ],
+    "reference": [
+      "controllers8.S",
+      "defines.h",
+      "kernel.h",
+      "petitfatfs/diskio.h",
+      "petitfatfs/pff.h",
+      "petitfatfs/pffconf.h",
+      "spiram.h",
+      "uzebox.h",
+      "uzeboxCore.c",
+      "uzeboxVideoEngineCore.s"
+    ]
+  },
+  "removed_bytes": 3549353,
+  "scope": "Mode-18 native production and scalar reference; other upstream video modes archived.",
+  "archive_sha256": "2a124a0daad621c98290a04273e37c52cd28bc2111a4aed1a23c57971f6d4f3c"
+}

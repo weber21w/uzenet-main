@@ -8,7 +8,7 @@ static uint8_t ur_browser_profile(const UrRoom *r){
 }
 static uint8_t ur_browser_status(const UrRoom *r,uint8_t pool){
     if(!r->used || r->ended)return UB_CLOSED;
-    if(r->browser_pool!=pool || ur_get32(r->config+12))return UB_DENIED;
+    if(r->browser_pool!=pool || (!r->arena && ur_get32(r->config+12)))return UB_DENIED;
     uint8_t profile=ur_browser_profile(r);
     if((r->started && profile<UR_PROFILE_LOBBY) ||
        (profile==UR_PROFILE_READYSTART && r->phase==2))return UB_RUNNING;

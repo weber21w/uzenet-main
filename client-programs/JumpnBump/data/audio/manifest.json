@@ -1,0 +1,94 @@
+{
+  "rate": 15180,
+  "codec": "MegaBomber fast16 ADPCM4",
+  "sfx_base": 28672,
+  "music_base": 90112,
+  "map_bytes": 23232,
+  "sfx_bytes": 11264,
+  "music_bytes": 995328,
+  "sfx_cache_bytes": 22528,
+  "music_cache_bytes": 1990656,
+  "music_banks": 32,
+  "clips": [
+    {
+      "name": "jump",
+      "group": "sfx",
+      "offset": 0,
+      "bytes": 1280,
+      "samples": 2559,
+      "seconds": 0.169,
+      "decoded_crc32": 858809485,
+      "source_sha256": "48c15996478d9ce4b88a1e034eb48f2b96c65f9dedd94b3704fe22e85f7b8910"
+    },
+    {
+      "name": "fly",
+      "group": "sfx",
+      "offset": 1280,
+      "bytes": 5724,
+      "samples": 11448,
+      "seconds": 0.754,
+      "decoded_crc32": 502544244,
+      "source_sha256": "cd7cc69543bd37adbd1c80152d74d6821af81e19e243d090599c6ef7fe1bea55"
+    },
+    {
+      "name": "death",
+      "group": "sfx",
+      "offset": 7004,
+      "bytes": 1031,
+      "samples": 2062,
+      "seconds": 0.136,
+      "decoded_crc32": 2786473079,
+      "source_sha256": "de677a6bd9e9a366f0a203a351453846db38cd1b5b47792de95d74424756fe61"
+    },
+    {
+      "name": "spring",
+      "group": "sfx",
+      "offset": 8035,
+      "bytes": 1490,
+      "samples": 2979,
+      "seconds": 0.196,
+      "decoded_crc32": 2627524777,
+      "source_sha256": "0ee18898d20e9860bba53aa6ec916c80dd603194079a0a6fb24e4a912b17926a"
+    },
+    {
+      "name": "splash",
+      "group": "sfx",
+      "offset": 9525,
+      "bytes": 1598,
+      "samples": 3196,
+      "seconds": 0.211,
+      "decoded_crc32": 1671448736,
+      "source_sha256": "6123ab8708a182864c8cfbff457c0a3db579d54c942c7661ea1fd58b1eb62c8b"
+    },
+    {
+      "name": "jump",
+      "group": "music",
+      "offset": 0,
+      "bytes": 107627,
+      "samples": 215253,
+      "seconds": 14.18,
+      "decoded_crc32": 1794235343,
+      "source_sha256": "0c62dbb04ed921cce3c624386fea479244c3e73c0af80637c0eeddfd4c6846ec"
+    },
+    {
+      "name": "bump",
+      "group": "music",
+      "offset": 107627,
+      "bytes": 417056,
+      "samples": 834111,
+      "seconds": 54.948,
+      "decoded_crc32": 2322093848,
+      "source_sha256": "0ff66becb989bfbace2f278803f420ef7ae2c9acdfd944339cd9f5eb530e8b3e"
+    },
+    {
+      "name": "scores",
+      "group": "music",
+      "offset": 524683,
+      "bytes": 470429,
+      "samples": 940857,
+      "seconds": 61.98,
+      "decoded_crc32": 3885881775,
+      "source_sha256": "934ad077fee739d64bf75c4fb3d4627c520b4eee18b370ca8b084158c01893a1"
+    }
+  ]
+}

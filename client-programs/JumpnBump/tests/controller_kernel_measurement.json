@@ -1,0 +1,603 @@
+{
+  "build": 54,
+  "rom_sha256": "aecc859130508de83985a4e3e4b6d164a6f56484eb01707e5bb0b1ac0a1545a3",
+  "baseline_rom_sha256": "c0c93414a830907efcb3841305c4b1cc8a7aa935be59f858ceb13cf063354446",
+  "flash_bytes": 61124,
+  "flash_free_bytes": 316,
+  "static_sram_bytes": 3871,
+  "published": false,
+  "public_build": 32,
+  "change": "Complete game-local kernel snapshot; eight-clock parallel SNES reader and zero-extending cached getter in AVR assembly. Default JNB_CONTROLLERS_8BIT=1; the retained full-word C reader is selectable with 0.",
+  "scope": "Same scene geometry, assets, 36 distinct tiles, forced spring/HUD/cache changes, music/SFX, UART baud and per-attempt peer offers. Full service through final audio stays inside the render guard. Controller polling precedes that guard: its CPU reduction is not a uniform render-headroom gain.",
+  "limits": "Established-session synthetic UART peer, not real server latency/loss/startup or physics throughput. Preparation-attempt cadence is not displayed FPS. Seeded sweeps are not exhaustive. Ordinary SNES pads only; no device probing, mice, multitaps or A/X/L/R. Physical hardware untested.",
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/frame53-local",
+      "after_path": "tests/build/controller54-local",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 22507,
+        "after": 22507
+      },
+      "maximum_elapsed_cycles": {
+        "before": 146755,
+        "after": 146751
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 0.0,
+        "after": 0.0
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "mean_elapsed_cycles": {
+        "before": 132781.1528,
+        "after": 132782.35605
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.054441584028595,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        },
+        "after": {
+          "guard_attempts_per_second": 60.054441584028595,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        }
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/frame53-seed7",
+      "after_path": "tests/build/controller54-seed7",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 22068,
+        "after": 22068
+      },
+      "maximum_elapsed_cycles": {
+        "before": 147186,
+        "after": 147186
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 0.0,
+        "after": 0.0
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "mean_elapsed_cycles": {
+        "before": 132778.5171,
+        "after": 132781.29025
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.05444174146464,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        },
+        "after": {
+          "guard_attempts_per_second": 60.05444189890069,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        }
+      }
+    },
+    {
+      "mode": "capacity",
+      "attempts": 4000,
+      "before_path": "tests/build/frame53-capacity",
+      "after_path": "tests/build/controller54-capacity",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 26367,
+        "after": 26367
+      },
+      "maximum_elapsed_cycles": {
+        "before": 142891,
+        "after": 142887
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 0.0,
+        "after": 0.0
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "mean_elapsed_cycles": {
+        "before": 129866.42425,
+        "after": 129869.035
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.054441300555524,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        },
+        "after": {
+          "guard_attempts_per_second": 60.054441300555524,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        }
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/frame53-host",
+      "after_path": "tests/build/controller54-host",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 3445,
+        "after": 3423
+      },
+      "maximum_elapsed_cycles": {
+        "before": 165830,
+        "after": 165835
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 20219.033,
+        "after": 20220.151
+      },
+      "network_pump_calls": {
+        "before": 1265,
+        "after": 1283
+      },
+      "network_rx_bytes": {
+        "before": 92865,
+        "after": 92865
+      },
+      "network_tx_bytes": {
+        "before": 115671,
+        "after": 115671
+      },
+      "network_accepted_state_updates": {
+        "before": 2063,
+        "after": 2063
+      },
+      "mean_elapsed_cycles": {
+        "before": 153079.27,
+        "after": 153110.233
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.05407859568046,
+          "minimum_period_cycles": 470288,
+          "maximum_period_cycles": 483399
+        },
+        "after": {
+          "guard_attempts_per_second": 60.054098063308004,
+          "minimum_period_cycles": 470640,
+          "maximum_period_cycles": 483061
+        }
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/frame53-client",
+      "after_path": "tests/build/controller54-client",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 7984,
+        "after": 7952
+      },
+      "maximum_elapsed_cycles": {
+        "before": 161284,
+        "after": 161291
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 15748.808,
+        "after": 15748.555
+      },
+      "network_pump_calls": {
+        "before": 648,
+        "after": 654
+      },
+      "network_rx_bytes": {
+        "before": 115489,
+        "after": 115489
+      },
+      "network_tx_bytes": {
+        "before": 35076,
+        "after": 35076
+      },
+      "network_accepted_state_updates": {
+        "before": 8234,
+        "after": 8234
+      },
+      "mean_elapsed_cycles": {
+        "before": 148404.99,
+        "after": 148403.89
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.054441993475734,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        },
+        "after": {
+          "guard_attempts_per_second": 60.05444148945355,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        }
+      },
+      "delivery_audit": {
+        "before": {
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8234,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 263,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 1224
+        },
+        "after": {
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8234,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 263,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 1224
+        }
+      }
+    },
+    {
+      "mode": "host_extended",
+      "attempts": 20000,
+      "before_path": "tests/build/frame53-host-search",
+      "after_path": "tests/build/controller54-host-search",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 837,
+        "after": 750
+      },
+      "maximum_elapsed_cycles": {
+        "before": 166829,
+        "after": 166808
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 20193.36,
+        "after": 20177.271
+      },
+      "network_pump_calls": {
+        "before": 24283,
+        "after": 39776
+      },
+      "network_rx_bytes": {
+        "before": 902866,
+        "after": 902866
+      },
+      "network_tx_bytes": {
+        "before": 1125175,
+        "after": 1125175
+      },
+      "network_accepted_state_updates": {
+        "before": 20063,
+        "after": 20063
+      },
+      "mean_elapsed_cycles": {
+        "before": 153068.89625,
+        "after": 153080.7606
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 59.93754262983377,
+          "minimum_period_cycles": 470165,
+          "maximum_period_cycles": 953718
+        },
+        "after": {
+          "guard_attempts_per_second": 59.86584206551411,
+          "minimum_period_cycles": 469796,
+          "maximum_period_cycles": 953718
+        }
+      }
+    },
+    {
+      "mode": "host_seed7",
+      "attempts": 2000,
+      "before_path": "tests/build/frame53-host-seed7",
+      "after_path": "tests/build/controller54-host-seed7",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 2727,
+        "after": 2750
+      },
+      "maximum_elapsed_cycles": {
+        "before": 166527,
+        "after": 166525
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 20200.334,
+        "after": 20207.284
+      },
+      "network_pump_calls": {
+        "before": 2340,
+        "after": 1799
+      },
+      "network_rx_bytes": {
+        "before": 92866,
+        "after": 92866
+      },
+      "network_tx_bytes": {
+        "before": 115698,
+        "after": 115698
+      },
+      "network_accepted_state_updates": {
+        "before": 2063,
+        "after": 2063
+      },
+      "mean_elapsed_cycles": {
+        "before": 153058.363,
+        "after": 153089.672
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 59.96440497003755,
+          "minimum_period_cycles": 470622,
+          "maximum_period_cycles": 953701
+        },
+        "after": {
+          "guard_attempts_per_second": 59.99439373311242,
+          "minimum_period_cycles": 469826,
+          "maximum_period_cycles": 953718
+        }
+      }
+    }
+  ],
+  "avr_controller_test": {
+    "passed": true,
+    "cases": 327680,
+    "status": 165,
+    "timer_interrupts": 19200,
+    "minimum_latch_cycles": 14,
+    "minimum_first_setup_cycles": 16,
+    "minimum_clock_high_cycles": 31,
+    "minimum_clock_low_cycles": 6,
+    "timing": [
+      {
+        "operation": 0,
+        "calls": 130305,
+        "minimum_cycles": 338,
+        "mean_cycles": 338.337255,
+        "maximum_cycles": 381
+      },
+      {
+        "operation": 1,
+        "calls": 65025,
+        "minimum_cycles": 338,
+        "mean_cycles": 338.337255,
+        "maximum_cycles": 381
+      },
+      {
+        "operation": 2,
+        "calls": 65025,
+        "minimum_cycles": 685,
+        "mean_cycles": 685.505882,
+        "maximum_cycles": 728
+      },
+      {
+        "operation": 3,
+        "calls": 65536,
+        "minimum_cycles": 9,
+        "mean_cycles": 10.096481,
+        "maximum_cycles": 53
+      }
+    ],
+    "static_sram_bytes": 37,
+    "reference_matches_linked_build53": true,
+    "reference_normalized_sha256": "5df487b281aa48d133cc0b81cfdc8dc8eb02f28a02a3eb8cb9ad5027292ec380",
+    "physical_samples_per_read": 8,
+    "clock_pulses_per_read": 8,
+    "shared_gpio_bits_preserved": true
+  },
+  "controller_cycle_reduction_percent": 50.65693430656934,
+  "avr_test_scope": "All 65536 low-byte pairs for each new API and the linked C reference; all 65536 full-word inputs with permuted second port and connection masks; 65536 selector/getter cases. Independent serial GPIO model checks eight versus sixteen clocks, 8 versus 34 physical PINA reads, latch/settling, active-low bit order, upper-bit omission, reset dispatch, cache guards, unchanged mouse-hi words, shared GPIO bits, callee registers/r1 and interrupt state. A real Timer1 ISR runs; maxima include interrupts. Reference fixture matches build 53 linked instructions after symbolic relocation normalization.",
+  "private_kernel_audit": {
+    "copied_files": 316,
+    "copied_bytes": 3669891,
+    "shared_kernel_unchanged": true,
+    "private_kernel_modified_sources": [
+      "defines.h",
+      "uzebox.h",
+      "uzeboxCore.c",
+      "uzeboxVideoEngineCore.s"
+    ],
+    "all_linked_objects_use_private_kernel_dependencies": true,
+    "linked_objects_checked": 43,
+    "private_controller_source_sha256": "3c91a4bd6c03f5b734f00cca7683b1893f7d31d2e0febfdfbc540f5517cb15e6",
+    "private_manifest_sha256": "effd25baf6ef534c968d1463e7a9443efb07f577221b6c0fb5f926a581d7c752",
+    "copy_only_build53_rom_sha256": "c0c93414a830907efcb3841305c4b1cc8a7aa935be59f858ceb13cf063354446",
+    "copy_only_build53_byte_identical": true,
+    "copy_only_build_evidence": "tests/build/controller54-copy-build.log and the observed sha256sum from that build"
+  },
+  "input_latency": {
+    "before": {
+      "events": 123,
+      "endpoints": {
+        "complete_queued_cycles": {
+          "mean_ms": 0.025639130885134188,
+          "maximum_ms": 0.03104444838659662
+        },
+        "first_uart_cycles": {
+          "mean_ms": 0.07549700274732878,
+          "maximum_ms": 0.153127003571683
+        },
+        "pad_uart_complete_cycles": {
+          "mean_ms": 2.346036973609547,
+          "maximum_ms": 2.4236669744339014
+        },
+        "frame_uart_complete_cycles": {
+          "mean_ms": 3.299370428001097,
+          "maximum_ms": 3.3770004288254514
+        }
+      }
+    },
+    "after": {
+      "events": 123,
+      "endpoints": {
+        "complete_queued_cycles": {
+          "mean_ms": 0.024953777849337645,
+          "maximum_ms": 0.03104444838659662
+        },
+        "first_uart_cycles": {
+          "mean_ms": 0.06683015431163658,
+          "maximum_ms": 0.1362603347632171
+        },
+        "pad_uart_complete_cycles": {
+          "mean_ms": 2.337370125173855,
+          "maximum_ms": 2.4068003056254357
+        },
+        "frame_uart_complete_cycles": {
+          "mean_ms": 3.2907035795654047,
+          "maximum_ms": 3.3601337600169856
+        }
+      }
+    },
+    "scope": "Same 123 transitions every 16 Field calls through actual UART bytes/CRC/escaping; excludes physical polling interval and internet/host processing, not every arrival phase."
+  },
+  "validation": {
+    "scene_checks": 70000,
+    "render_deadline_misses": 0,
+    "controller_avr_cases": 327680,
+    "host_controls_respawn_passed": true,
+    "respawn_blink_transitions": 58,
+    "live_room_passed": false
+  },
+  "browser_fixture_repair": "A silent audio ring made the old partial SRAM locator ambiguous (four candidates). The respawn fixture now requires a unique complete SRAM match before writing. Recheck passes; no game change.",
+  "live_room_limitation": "Real-room solo startup still reports E1/invalid request (error 248, first host frame). Same failure independently reproduced on unchanged build 51 during build 52 validation. No successful live startup or late join claimed; this build is not published.",
+  "remaining_c": "Network service/lobby/reply handling, audio assets/refill orchestration, UI/HUD/descriptor commit orchestration, accessors/generic fallbacks and kernel utilities still contain C. Only controller input is newly migrated here.",
+  "source_sha256": {
+    "kernel/controllers8.S": "3c91a4bd6c03f5b734f00cca7683b1893f7d31d2e0febfdfbc540f5517cb15e6",
+    "kernel/defines.h": "7d768742b4c47e65f2fa99007350eeef56dff1e0dcbad0ac1f563fccb301335c",
+    "kernel/uzebox.h": "ef68a7bd7e8ee3f1e36a7b087f9fab3b93d755d93b405b2df0e1493e52f8bc46",
+    "kernel/uzeboxCore.c": "5befb2102aa53206000ea79f586522c412994a0b2599612f00ac59b84201547e",
+    "kernel/uzeboxVideoEngineCore.s": "2a4d6ac9fdb6a695d8a99c0ff534136a151f334019dd693969899f04a019e74b",
+    "kernel/UPSTREAM_MANIFEST.json": "effd25baf6ef534c968d1463e7a9443efb07f577221b6c0fb5f926a581d7c752",
+    "default/Makefile": "5ee3f14891fc5e3519a00da660cdf738a8a25079fc1459d0cd8a8e71a9acc70e",
+    "tests/avr_controller8_test.c": "b65847fea6bed4c0824947baa241eba36603659a19df1d13fbf82388cad88835",
+    "tests/avr_controller8_storage.S": "03e908873cecdce815406e97b34c3293c0f9a1b2ebfd6afe9d564c3cb56f33cc",
+    "tests/stock_controller53.S": "7a34b3352a88ac270acda277a3c3c62dcf43384c59830d709ff6b1de6a545850",
+    "tests/run_avr_controller8.py": "f5b305c4bf9e797eb9d353703d7985ef5a6ee1c2b34f9ccc6e758b8c52095cf5",
+    "tools/check_respawn.js": "5810f465195152ddcefef3c053b7f24414398e2ef7163415e9c437f04b427f0f"
+  }
+}

@@ -40,6 +40,10 @@ typedef struct {
         uint64_t grace[4],catchup[4],countdown[4];
         uint32_t sequence,received[4];
     } recovery;
+    void *arena;
+    uint64_t arena_next,arena_input_at[4];
+    uint32_t arena_tick,arena_input_seq[4];
+    uint8_t arena_pads[4],arena_world[44];
     UrHistory history;
     UrRoomPeer peer[4];
 } UrRoom;
@@ -75,6 +79,7 @@ static int ur_room_bot_allowed(const client_t *c){
     fclose(f);return allowed;
 }
 static uint8_t ur_room_bots(const UrRoom *r){
+    if(r->arena)return 15u&~r->claimed;
     uint8_t mask=0;for(unsigned i=0;i<4;i++)if(r->peer[i].used && r->peer[i].bot_control)mask|=r->peer[i].mask;
     return mask;
 }
@@ -113,6 +118,7 @@ static void ur_room_roster(UrRoom *r,unsigned peer,uint32_t nonce,uint8_t error)
     ur_room_send(r,peer,UR_ROSTER,r->peer[peer].protocol==UR_PROFILE_DROPIN?r->join_base:nonce,0,data,&r->peer[peer].addr);
     if(un_recovery_enabled(r->config))ur_recovery_status(r,peer,ur_now_us());
 }
+#include "un_room_arena.inc"
 /* A live room owns no shared timeline. Membership changes invalidate old
  * datagrams but never reset the remaining players' simulation. */
 static void ur_room_live_roster(UrRoom *r,uint64_t now){
@@ -168,7 +174,11 @@ static void ur_room_expire(uint64_t now) {
     unsigned i,j;
     for(i=0;i<UR_ROOMS;i++){
         UrRoom *r=&ur_rooms[i];if(!r->used)continue;
-        if(r->ended){if(now-r->ended_at>2000000)OPENSSL_cleanse(r,sizeof(*r));continue;}
+        if(r->ended){if(now-r->ended_at>2000000){free(r->arena);OPENSSL_cleanse(r,sizeof(*r));}continue;}
+        if(r->arena){
+            for(j=0;j<4;j++)if(r->peer[j].used && now-r->peer[j].last_seen>3000000)ur_arena_leave(r,j);
+            ur_arena_tick(r,now);continue;
+        }
         if((!UR_IS_LIVE(r->config[18]) && now-r->born>UR_LIFETIME_US) || (!r->started && now-r->born>120000000)){
             ur_room_end(r,now);continue;
         }
@@ -180,6 +190,7 @@ static void ur_room_expire(uint64_t now) {
             }else{ur_room_end(r,now);break;}
         }
     }
+    ur_arena_ensure(now);
 }
 static void ur_room_close(client_t *c) {
     unsigned i,j;
@@ -189,7 +200,8 @@ static void ur_room_close(client_t *c) {
         for(j=0;j<4;j++)if(ur_rooms[i].peer[j].used && !memcmp(ur_rooms[i].peer[j].identity,c->client_pubkey_sha256,32)){
             if(ur_rooms[i].peer[j].bot_control && ur_rooms[i].peer[j].bot_control!=c)continue;
             if(ur_rooms[i].peer[j].bot_control && (memcmp(c->un_bot_match,ur_rooms[i].match,8) || c->un_bot_peer!=j))continue;
-            if(un_recovery_enabled(ur_rooms[i].config))ur_recovery_leave(&ur_rooms[i],j,ur_now_us(),0);
+            if(ur_rooms[i].arena)ur_arena_leave(&ur_rooms[i],j);
+            else if(un_recovery_enabled(ur_rooms[i].config))ur_recovery_leave(&ur_rooms[i],j,ur_now_us(),0);
             else if(UR_IS_LIVE(ur_rooms[i].config[18]))ur_room_live_leave(&ur_rooms[i],j,ur_now_us());
             else ur_room_end(&ur_rooms[i],ur_now_us());
             break;
@@ -235,6 +247,7 @@ static void ur_room_issue_ticket(client_t *c,const uint8_t request[UR_REQUEST],u
            v->config[17]!=cfg[17] || v->config[18]!=cfg[18]){reply[5]=3;goto done;}
         break;
     }
+    if(un_snapshot_arena(cfg) && !ur_arena_engine())goto done;
     /* One live lease per physical certificate, with idempotent setup retries. */
     for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended)
         for(j=0;j<4;j++)if(ur_rooms[i].peer[j].used && !memcmp(ur_rooms[i].peer[j].identity,c->client_pubkey_sha256,32)){
@@ -276,6 +289,7 @@ find_room:
         memcpy(room->config,cfg,19);room->born=now;room->used=1;
         if(un_recovery_enabled(cfg))room->recovery.generation=1;
         (void)ur_history_init(&room->history,(uint8_t)((1u<<cfg[17])-1),0,cfg[18]&~UR_WIDTH_FLAGS);
+        if(un_snapshot_arena(cfg) && !ur_arena_init(room,now)){OPENSSL_cleanse(room,sizeof *room);reply[5]=4;goto done;}
     }
     room=&ur_rooms[ri];
     uint8_t new_key[32];
@@ -308,7 +322,7 @@ ticket:
     reply[5]=0;memcpy(reply+10,room->match,8);memcpy(reply+18,room->seed,4);
     reply[22]=(uint8_t)pi;reply[23]=peer->mask;reply[24]=peer->protocol==UR_PROFILE_DROPIN?((1u<<room->config[17])-1):peer->protocol==UR_PROFILE_READYSTART?15:room->history.all;reply[25]=room->history.width;
     memcpy(reply+26,&endpoint.sin_addr.s_addr,4);reply[30]=(uint8_t)UDP_PORT;reply[31]=(uint8_t)(UDP_PORT>>8);
-    memcpy(reply+32,peer->key,32);ur_put32(reply+64,(uint32_t)(UR_IS_LIVE(cfg[18])?3600:(UR_LIFETIME_US-(now-room->born))/1000000));
+    memcpy(reply+32,peer->key,32);ur_put32(reply+64,(uint32_t)((UR_IS_LIVE(cfg[18]) || room->arena)?3600:(UR_LIFETIME_US-(now-room->born))/1000000));
 done:
     pthread_mutex_unlock(&ur_lock);
 }
@@ -405,6 +419,20 @@ static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in
             if(un_recovery_enabled(r->config))ur_recovery_bound(r,packet[5],now);
         }else if(!p->bound || !ur_same_addr(src,&p->addr))break;
         p->last_seen=now;
+        if(r->arena){
+            if(packet[4]==UR_CONFIRM || packet[4]==UR_PING){
+                ur_room_send(r,packet[5],UR_READY,0,0,NULL,src);ur_arena_roster(r);break;
+            }
+            if(packet[4]==UR_LEAVE && !packet[22] && !frame){ur_arena_leave(r,packet[5]);break;}
+            if(packet[4]==UR_INPUT && packet[22]==p->mask && frame &&
+               frame>r->arena_input_seq[packet[5]] && packet[26]<=7 &&
+               !(packet[27]|packet[28]|packet[29]|packet[30]|packet[31]) &&
+               ((uint16_t)packet[24]|((uint16_t)packet[25]<<8))==r->epoch){
+                r->arena_input_seq[packet[5]]=frame;r->arena_pads[packet[5]]=packet[26];
+                r->arena_input_at[packet[5]]=now;
+            }
+            break; /* Players never submit world states or govern the arena. */
+        }
         if(p->protocol==UR_PROFILE_LIVE){
             r->started=1;ur_room_live_roster(r,now);
             if(packet[4]==UR_CONFIRM || packet[4]==UR_PING){ur_room_send(r,packet[5],UR_READY,0,0,NULL,src);ur_room_roster(r,packet[5],0,0);break;}
@@ -541,7 +569,7 @@ static void ur_room_peer_info(client_t *c,uint8_t target,uint8_t reply[68]) {
             if(r->peer[j].bot_control && (memcmp(c->un_bot_match,r->match,8) || c->un_bot_peer!=j))continue;
             UrRoomPeer *p=&r->peer[target];
             if(un_recovery_enabled(r->config))goto done; /* Room fences every state. */
-            if(r->peer[j].protocol==UR_PROFILE_LIVE)goto done;
+            if(r->arena || r->peer[j].protocol==UR_PROFILE_LIVE)goto done;
             if(j==target || !r->peer[j].bound || !p->used || !p->bound)goto done;
             if(p->protocol==UR_PROFILE_LOBBY &&
                (!(r->active&p->mask) || !(r->active&r->peer[j].mask)))goto done;

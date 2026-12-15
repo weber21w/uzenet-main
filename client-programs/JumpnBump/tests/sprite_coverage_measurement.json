@@ -1,0 +1,33 @@
+{
+  "baseline_build": 30,
+  "baseline_sha256": "304b5dd6a0ac226a077f99d0dfaa6a640486fd3e192765902de9c371b3ba961c",
+  "candidate_build": 31,
+  "candidate_sha256": "412bb1df8a936bf160c05ca14f1f0494b748c3bbbb20e7caaf8cc15d2707155d",
+  "method": "Runtime assembly mask-row union and destination-column projection; pixels and assets remain unchanged. This measures the direct mask-aware alternative, not offline repacked artwork.",
+  "disposition": "Opt-in experiment, disabled by default. Restored production build 30 byte-for-byte.",
+  "flag": "M18_OPAQUE_CELLS=1",
+  "local": {
+    "attempts": 20000,
+    "baseline_late": 0,
+    "candidate_late": 0,
+    "baseline_mean_tiles": 36,
+    "candidate_mean_tiles": 28.193,
+    "baseline_mean_elapsed_cycles": 154117.01885,
+    "candidate_mean_elapsed_cycles": 152076.5424,
+    "baseline_minimum_margin_cycles": 1617,
+    "candidate_minimum_margin_cycles": 1079
+  },
+  "host": {"attempts": 2000, "baseline_late": 1818, "candidate_late": 1827},
+  "client": {"attempts": 2000, "baseline_late": 1789, "candidate_late": 1782},
+  "validation": {
+    "avr_collector_cases": 578441,
+    "candidate_pixel_oracle_scenes": 28000,
+    "candidate_capacity_attempts": 4000,
+    "maximum_allocated_tiles_in_capacity_sweep": 36,
+    "candidate_application_bytes": 61432,
+    "remaining_application_flash_bytes": 8
+  },
+  "reports": ["tests/build/coverage31-local/results.json", "tests/build/coverage31-host/results.json", "tests/build/coverage31-client/results.json", "tests/build/coverage31-capacity/results.json", "tests/build/coverage31-comparison.json"],
+  "candidate_rom": "tests/build/coverage31-candidate/JUMPNBMP.UZE",
+  "candidate_elf": "tests/build/coverage31-candidate/JumpnBump.elf"
+}

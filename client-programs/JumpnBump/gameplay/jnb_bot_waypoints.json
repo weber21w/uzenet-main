@@ -1,0 +1,14 @@
+{
+  "13": {
+    "x": 4,
+    "reason": "Land toward the right side of the left shelf instead of continuing underneath the overhead ledge."
+  },
+  "16": {
+    "x": 26,
+    "reason": "Use the right-hand landing edge of the icy platform, closer to the upper-right departure."
+  },
+  "24": {
+    "x": 15,
+    "reason": "Approach the single-tile bank from the water side, leaving room before the adjacent spring."
+  }
+}

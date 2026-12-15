@@ -74,7 +74,7 @@ uint8_t um_byte(UnMinimal *s,uint8_t b){
         if(p[1]==1){s->pending=0;s->tag=0;}return n;
     }else if(s->phase==UM_READY && p[0]==UN_FRAME && n>=5)return n;
     else if(s->phase==UM_READY && p[0]==UN_SNAPSHOT_FRAME &&
-            (n==3 || n==4 || n==14 || n==25))return n;
+            (n==3 || n==4 || n==14 || n==17 || n==25))return n;
 #if UN_MINIMAL_STREAM_EXTENSIONS
     else if(s->phase==UM_READY && p[0]==UN_INPUT_FRAME && (n==3 || n>=11))return n;
     else if(s->phase==UM_READY && p[0]==UN_TIMED_FRAME && (n==3 || n==4 || n==20))return n;

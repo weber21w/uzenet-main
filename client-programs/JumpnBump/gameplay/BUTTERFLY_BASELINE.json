@@ -1,0 +1,15 @@
+{
+  "build": 59,
+  "compiler": "AVR GCC 7.3.0",
+  "flags": "-mmcu=atmega644 -Os -mcall-prologues -fno-common -fno-move-loop-invariants -fno-tree-dominator-opts -ffunction-sections -fdata-sections -S",
+  "scope": "Compiler-derived maintained native assembly. Production builds do not compile C or regenerate these sources. HUD emission is embedded in assembly/game.s with local labels prefixed Lhud59_. C files remain references. No claim that the new decoration body is hand optimized.",
+  "inputs": {
+    "gameplay/jnb_butterfly_ref.c": "9b847a336c879b6468f8e0b30d87e3312d547ea07c659e557308a4c04cece52a",
+    "gameplay/jnb_hud_score_ref.c": "0f6e18cfdc4c40d7426d77b39e1444f2d019f03962d3dfa320917311cff0634c",
+    "data/butterflies.inc": "353edbc9f076b6f3107b8270c6c0a09611a3930ca23127c633c915818d13de2a"
+  },
+  "assembly": {
+    "gameplay/jnb_butterfly.s": "2d303a3f59c02c05630677b1f37d4b8ddaf43d32b03c52f5afa9d968125b3574",
+    "gameplay/jnb_butterfly_heads.s": "2e20cd2655a94410a6d546781a5647a1fa6cf3e3843d7721e5ea278fd1a7fc47"
+  }
+}

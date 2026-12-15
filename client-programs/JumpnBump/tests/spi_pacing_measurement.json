@@ -1,0 +1,708 @@
+{
+  "build": 56,
+  "rom_sha256": "7bc9a87bf45f789bfa5e81e049bac137982b4c787f0818347144b69f166ba6c0",
+  "baseline_build": 55,
+  "baseline_rom_sha256": "f902eb7b372e99d5080d58335708262286b1d84160d894b61e5f53dbf49d36e9",
+  "published": false,
+  "public_build": 32,
+  "flash_bytes": 61100,
+  "flash_free_bytes": 340,
+  "static_sram_bytes": 3871,
+  "change": "Remove one padding NOP from the private bulk SPI write loop. Consecutive writes and final CS hold now reach 16 clocks; interrupts remain enabled and only lengthen transfers. Existing bulk read instruction bytes are unchanged. No new state, stack or SPI transactions.",
+  "scope": "Canonical native-assembly production profile. Same assets/scene geometry, 36 distinct tiles, forced spring/HUD/cache changes, music/SFX, UART baud and per-attempt peer offers. Full service through final audio remains within the render guard.",
+  "limits": "Emulated AVR/SPI with real timer ISRs and synthetic established UART sessions. Physical hardware, internet latency/loss, real setup/late join and end-to-end physics throughput remain unvalidated. Preparation cadence is not display FPS, and seeded sweeps are not exhaustive.",
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/assembly55-local",
+      "after_path": "tests/build/spi56-local",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 22524,
+        "after": 22568
+      },
+      "maximum_elapsed_cycles": {
+        "before": 146738,
+        "after": 146686
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "preparation_attempts_per_second": {
+        "before": 60.05444176665441,
+        "after": 60.05444171627487
+      },
+      "mean_elapsed_cycles": {
+        "before": 132704.98705,
+        "after": 132660.20285
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/assembly55-seed7",
+      "after_path": "tests/build/spi56-seed7",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 22398,
+        "after": 22431
+      },
+      "maximum_elapsed_cycles": {
+        "before": 146860,
+        "after": 146827
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "preparation_attempts_per_second": {
+        "before": 60.05444187371093,
+        "after": 60.054441785546736
+      },
+      "mean_elapsed_cycles": {
+        "before": 132701.4295,
+        "after": 132658.1094
+      }
+    },
+    {
+      "mode": "capacity",
+      "attempts": 4000,
+      "before_path": "tests/build/assembly55-capacity",
+      "after_path": "tests/build/spi56-capacity",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 26479,
+        "after": 26519
+      },
+      "maximum_elapsed_cycles": {
+        "before": 142789,
+        "after": 142749
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "preparation_attempts_per_second": {
+        "before": 60.054440765165886,
+        "after": 60.05444174146464
+      },
+      "mean_elapsed_cycles": {
+        "before": 129831.28875,
+        "after": 129789.463
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/assembly55-host",
+      "after_path": "tests/build/spi56-host",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 3497,
+        "after": 3669
+      },
+      "maximum_elapsed_cycles": {
+        "before": 165740,
+        "after": 165568
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 2525,
+        "after": 1911
+      },
+      "network_rx_bytes": {
+        "before": 92865,
+        "after": 92866
+      },
+      "network_tx_bytes": {
+        "before": 115672,
+        "after": 115670
+      },
+      "network_accepted_state_updates": {
+        "before": 2063,
+        "after": 2063
+      },
+      "preparation_attempts_per_second": {
+        "before": 59.99408431776211,
+        "after": 60.02410366260382
+      },
+      "mean_elapsed_cycles": {
+        "before": 153025.5895,
+        "after": 152866.318
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/assembly55-client",
+      "after_path": "tests/build/spi56-client",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 8049,
+        "after": 8093
+      },
+      "maximum_elapsed_cycles": {
+        "before": 161188,
+        "after": 161175
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 655,
+        "after": 656
+      },
+      "network_rx_bytes": {
+        "before": 115489,
+        "after": 115489
+      },
+      "network_tx_bytes": {
+        "before": 35076,
+        "after": 35076
+      },
+      "network_accepted_state_updates": {
+        "before": 8234,
+        "after": 8234
+      },
+      "preparation_attempts_per_second": {
+        "before": 60.05444306452289,
+        "after": 60.05444148945355
+      },
+      "mean_elapsed_cycles": {
+        "before": 148299.996,
+        "after": 148090.122
+      },
+      "delivery_audit": {
+        "before": {
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8234,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 263,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 1224
+        },
+        "after": {
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8234,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 263,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 1224
+        }
+      }
+    },
+    {
+      "mode": "host_extended",
+      "attempts": 20000,
+      "before_path": "tests/build/assembly55-host-search",
+      "after_path": "tests/build/spi56-host-search",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 1839,
+        "after": 2391
+      },
+      "maximum_elapsed_cycles": {
+        "before": 166709,
+        "after": 166748
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 26141,
+        "after": 26339
+      },
+      "network_rx_bytes": {
+        "before": 902866,
+        "after": 902866
+      },
+      "network_tx_bytes": {
+        "before": 1125179,
+        "after": 1125176
+      },
+      "network_accepted_state_updates": {
+        "before": 20063,
+        "after": 20063
+      },
+      "preparation_attempts_per_second": {
+        "before": 59.93156363155738,
+        "after": 59.93156454095358
+      },
+      "mean_elapsed_cycles": {
+        "before": 153023.13615,
+        "after": 152861.1154
+      }
+    },
+    {
+      "mode": "host_seed7",
+      "attempts": 2000,
+      "before_path": "tests/build/assembly55-host-seed7",
+      "after_path": "tests/build/spi56-host-seed7",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 2790,
+        "after": 2557
+      },
+      "maximum_elapsed_cycles": {
+        "before": 166472,
+        "after": 166711
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 580,
+        "after": 3134
+      },
+      "network_rx_bytes": {
+        "before": 92866,
+        "after": 92866
+      },
+      "network_tx_bytes": {
+        "before": 115698,
+        "after": 115698
+      },
+      "network_accepted_state_updates": {
+        "before": 2063,
+        "after": 2063
+      },
+      "preparation_attempts_per_second": {
+        "before": 60.054423281658,
+        "after": 59.96444360067237
+      },
+      "mean_elapsed_cycles": {
+        "before": 153032.861,
+        "after": 152852.34
+      }
+    }
+  ],
+  "spi_units": [
+    {
+      "baseline": {
+        "passed": true,
+        "cases": 7304,
+        "status": 165,
+        "case_signature": 900638009,
+        "read_bytes": 1254664,
+        "write_bytes": 1254664,
+        "wire_writes": 2538544,
+        "wire_reads": 1254664,
+        "minimum_read_delay": 17,
+        "minimum_read_dummy_period": 18,
+        "minimum_data_write_period": 17,
+        "minimum_final_hold": 17,
+        "read_cs_cycles": 22865156,
+        "write_cs_cycles": 21599536,
+        "reference": false,
+        "baseline55": true,
+        "banks": 2,
+        "private_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+        "static_sram_bytes": 2424
+      },
+      "candidate": {
+        "passed": true,
+        "cases": 7304,
+        "status": 165,
+        "case_signature": 900638009,
+        "read_bytes": 1254664,
+        "write_bytes": 1254664,
+        "wire_writes": 2538544,
+        "wire_reads": 1254664,
+        "minimum_read_delay": 17,
+        "minimum_read_dummy_period": 18,
+        "minimum_data_write_period": 16,
+        "minimum_final_hold": 16,
+        "read_cs_cycles": 22865156,
+        "write_cs_cycles": 20344872,
+        "reference": false,
+        "baseline55": false,
+        "interrupts": false,
+        "banks": 2,
+        "private_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+        "static_sram_bytes": 2424
+      },
+      "candidate_native_model_sha256": "b44ead3cd4a7f2078753064608d88c4de66c8f0ca7f97792807516e3508075be",
+      "candidate_test_elf_sha256": "5d35e99b3494fe5f7669fc8109879b7e5918f46a8d47adf09c66adbd3d66a00a",
+      "candidate_generated_spi_source_sha256": "41316487759bcf5115105351ab4854b79d06dbb241c03680de67e3d9a1f52eb9"
+    },
+    {
+      "baseline": {
+        "passed": true,
+        "cases": 7304,
+        "status": 165,
+        "case_signature": 900638009,
+        "read_bytes": 1254664,
+        "write_bytes": 1254664,
+        "wire_writes": 2538544,
+        "wire_reads": 1254664,
+        "minimum_read_delay": 17,
+        "minimum_read_dummy_period": 18,
+        "minimum_data_write_period": 17,
+        "minimum_final_hold": 17,
+        "read_cs_cycles": 22865156,
+        "write_cs_cycles": 21599536,
+        "reference": false,
+        "baseline55": true,
+        "banks": 2,
+        "private_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+        "static_sram_bytes": 2424
+      },
+      "candidate": {
+        "passed": true,
+        "cases": 7304,
+        "status": 165,
+        "case_signature": 900638009,
+        "read_bytes": 1254664,
+        "write_bytes": 1254664,
+        "wire_writes": 2538544,
+        "wire_reads": 1254664,
+        "minimum_read_delay": 17,
+        "minimum_read_dummy_period": 18,
+        "minimum_data_write_period": 16,
+        "minimum_final_hold": 16,
+        "read_cs_cycles": 22879862,
+        "write_cs_cycles": 20358116,
+        "reference": false,
+        "baseline55": false,
+        "interrupts": true,
+        "banks": 2,
+        "private_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+        "static_sram_bytes": 2426
+      },
+      "candidate_native_model_sha256": "b44ead3cd4a7f2078753064608d88c4de66c8f0ca7f97792807516e3508075be",
+      "candidate_test_elf_sha256": "30aa064b5e1570c0b1badcc19db571fb186d1d08043662a5a0e789b13a9dd142",
+      "candidate_generated_spi_source_sha256": "41316487759bcf5115105351ab4854b79d06dbb241c03680de67e3d9a1f52eb9"
+    },
+    {
+      "baseline": {
+        "passed": true,
+        "cases": 7304,
+        "status": 165,
+        "case_signature": 900638009,
+        "read_bytes": 1254664,
+        "write_bytes": 1254664,
+        "wire_writes": 2538544,
+        "wire_reads": 1254664,
+        "minimum_read_delay": 17,
+        "minimum_read_dummy_period": 18,
+        "minimum_data_write_period": 17,
+        "minimum_final_hold": 17,
+        "read_cs_cycles": 22865156,
+        "write_cs_cycles": 21599536,
+        "reference": false,
+        "baseline55": true,
+        "banks": 64,
+        "private_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+        "static_sram_bytes": 2424
+      },
+      "candidate": {
+        "passed": true,
+        "cases": 7304,
+        "status": 165,
+        "case_signature": 900638009,
+        "read_bytes": 1254664,
+        "write_bytes": 1254664,
+        "wire_writes": 2538544,
+        "wire_reads": 1254664,
+        "minimum_read_delay": 17,
+        "minimum_read_dummy_period": 18,
+        "minimum_data_write_period": 16,
+        "minimum_final_hold": 16,
+        "read_cs_cycles": 22865156,
+        "write_cs_cycles": 20344872,
+        "reference": false,
+        "baseline55": false,
+        "interrupts": false,
+        "banks": 64,
+        "private_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+        "static_sram_bytes": 2424
+      },
+      "candidate_native_model_sha256": "987c72ca85373870e433a3b4cfe2b71ea9ecd2a180b19af3c9fd7740deccade3",
+      "candidate_test_elf_sha256": "f9412f9d3964dd5d0c1ff190040a4a5ff0f3a9859f4105e8d2c72cff44351ec9",
+      "candidate_generated_spi_source_sha256": "41316487759bcf5115105351ab4854b79d06dbb241c03680de67e3d9a1f52eb9"
+    },
+    {
+      "baseline": {
+        "passed": true,
+        "cases": 7304,
+        "status": 165,
+        "case_signature": 900638009,
+        "read_bytes": 1254664,
+        "write_bytes": 1254664,
+        "wire_writes": 2538544,
+        "wire_reads": 1254664,
+        "minimum_read_delay": 17,
+        "minimum_read_dummy_period": 18,
+        "minimum_data_write_period": 17,
+        "minimum_final_hold": 17,
+        "read_cs_cycles": 22865156,
+        "write_cs_cycles": 21599536,
+        "reference": false,
+        "baseline55": true,
+        "banks": 64,
+        "private_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+        "static_sram_bytes": 2424
+      },
+      "candidate": {
+        "passed": true,
+        "cases": 7304,
+        "status": 165,
+        "case_signature": 900638009,
+        "read_bytes": 1254664,
+        "write_bytes": 1254664,
+        "wire_writes": 2538544,
+        "wire_reads": 1254664,
+        "minimum_read_delay": 17,
+        "minimum_read_dummy_period": 18,
+        "minimum_data_write_period": 16,
+        "minimum_final_hold": 16,
+        "read_cs_cycles": 22879862,
+        "write_cs_cycles": 20358116,
+        "reference": false,
+        "baseline55": false,
+        "interrupts": true,
+        "banks": 64,
+        "private_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+        "static_sram_bytes": 2426
+      },
+      "candidate_native_model_sha256": "987c72ca85373870e433a3b4cfe2b71ea9ecd2a180b19af3c9fd7740deccade3",
+      "candidate_test_elf_sha256": "925506918503c953575eb2df21faaab167aa05d38d86d7eea57ca6468656ce82",
+      "candidate_generated_spi_source_sha256": "41316487759bcf5115105351ab4854b79d06dbb241c03680de67e3d9a1f52eb9"
+    }
+  ],
+  "candidate_spi_cases": 29216,
+  "baseline_spi_cases": 14608,
+  "write_cs_cycle_reduction_percent": 5.808754410279926,
+  "spi_unit_scope": "All lengths 1..512 at four bank-boundary addresses, representative lengths through 2304 at every destination alignment, all 64 bank values and register/guard checks. 128 KiB and 4 MiB chips, IRQ-off and real Timer1-overflow IRQ variants. Checks actual wire bytes/counts, CS timing, WCOL, surrounding RAM/AVR memory and strict preserved registers including Z and argument pairs. Nonzero-length API unchanged. Minima are observed, not exhaustive interrupt-arrival proof.",
+  "read_object_section_byte_identical": true,
+  "unchanged_reader_object_section_sha256": "3a409d4c707dd152f1142a6a49e2818c8b076313d73b55bfa6a650426b749446",
+  "rejected_experiment": "Read-ahead pipelining passed the IRQ-off byte test but failed the actual game edge-pointer oracle at attempt 4 and the IRQ unit at case 830. An ISR between OUT-next and IN-previous can overwrite the receive latch. That candidate (ROM ab49d581ac6a1d0143dca6484dc968156e0daae176988b828ac66a3fd9f4cd79) was discarded; its read code is absent from the retained ROM. Original read-before-write order remains. An earlier attempt to read at 16 clocks also returned stale data and was rejected.",
+  "production_link_audit": {
+    "passed": true,
+    "production_c_compile_commands": 0,
+    "production_link_lto": false,
+    "linked_native_assembly_objects": [
+      "uzeboxVideoEngineCore.o",
+      "asm_support.o",
+      "spiram.o",
+      "asm_game.o",
+      "asm_mode.o",
+      "asm_video.o",
+      "m18_blit.o",
+      "m18_background.o",
+      "m18_collect.o",
+      "m18_material_rows.o",
+      "m18_allocate.o",
+      "m18_frame.o",
+      "m18_foreground.o",
+      "m18_hot.o",
+      "m18_background_setup.o",
+      "m18_clip.o",
+      "m18_restore.o",
+      "m18_dispatch.o",
+      "jnb_mix.o",
+      "soundMixerM18Sync.o",
+      "controllers8.o",
+      "un_minimal_avr.o",
+      "jnb_stream.o",
+      "jnb_apply.o",
+      "jnb_sample.o",
+      "jnb_prep.o",
+      "jnb_queue_input.o",
+      "asm_audio.o",
+      "jnb_core.o",
+      "jnb_motion.o",
+      "jnb_physics.o",
+      "jnb_collision.o",
+      "jnb_step.o",
+      "jnb_bot.o",
+      "jnb_input.o",
+      "jnb_dispatch.o",
+      "jnb_spring_vram.o",
+      "jnb_hud_vram.o",
+      "jnb_camera.o",
+      "jnb_spawn.o"
+    ],
+    "linked_objects": 40,
+    "lto_bytecode_objects": 0,
+    "untuned_import_flash_byte_identical_to_build54": true,
+    "baseline_flash_sha256": "936145a530288319914a0ddd5b9f0d8dbe21c845091f94656c0959511357e825",
+    "baseline_rom_sha256": "aecc859130508de83985a4e3e4b6d164a6f56484eb01707e5bb0b1ac0a1545a3",
+    "candidate_rom_sha256": "7bc9a87bf45f789bfa5e81e049bac137982b4c787f0818347144b69f166ba6c0",
+    "unsupported_profile_rejected": true,
+    "scope": "All project code is assembled from native assembly. Existing AVR startup/arithmetic/memory runtime archives remain. Imported routines are compiler-derived; only documented hand edits add optimizations."
+  },
+  "input_latency": {
+    "before": {
+      "events": 123,
+      "endpoints": {
+        "complete_queued_cycles": {
+          "mean_ms": 0.025391563425641812,
+          "maximum_ms": 0.03104444838659662
+        },
+        "first_uart_cycles": {
+          "mean_ms": 0.06907330855183064,
+          "maximum_ms": 0.13716827138644716
+        },
+        "pad_uart_complete_cycles": {
+          "mean_ms": 2.339613279414049,
+          "maximum_ms": 2.4077082422486655
+        },
+        "frame_uart_complete_cycles": {
+          "mean_ms": 3.292946733805599,
+          "maximum_ms": 3.3610416966402155
+        }
+      }
+    },
+    "after": {
+      "events": 123,
+      "endpoints": {
+        "complete_queued_cycles": {
+          "mean_ms": 0.02489472506083488,
+          "maximum_ms": 0.03104444838659662
+        },
+        "first_uart_cycles": {
+          "mean_ms": 0.06963431004260692,
+          "maximum_ms": 0.13748255714064217
+        },
+        "pad_uart_complete_cycles": {
+          "mean_ms": 2.3401742809048254,
+          "maximum_ms": 2.408022528002861
+        },
+        "frame_uart_complete_cycles": {
+          "mean_ms": 3.2935077352963753,
+          "maximum_ms": 3.3613559823944104
+        }
+      }
+    }
+  },
+  "live_room_limitation": "Pre-existing E1/invalid request at real solo startup persists. No live startup or late-join success claimed; public remains build 32.",
+  "validation": {
+    "scene_checks": 70000,
+    "deadline_misses": 0,
+    "candidate_spi_cases": 29216,
+    "baseline_spi_cases": 14608,
+    "controls_respawn_passed": true,
+    "respawn_transitions": 32,
+    "live_room_passed": false
+  },
+  "source_sha256": {
+    "tools/build_spi_bulk.py": "eb8e78fd701bc5ce07020ddc35c49a46c2234bf92616e79a850a741bde9ebd5d",
+    "tools/audit_assembly_link.py": "815b58c627c90f85a59df02f05b212ab42e29fc79872c50c0bc6e7633ac6381f",
+    "tests/run_avr_spi_bulk.py": "7ac7da8a0f84dc8c6b7ff28f7950955a64e68983f8387bbff906f94578fd8b39",
+    "tests/avr_spi_bulk_test.c": "aeba3e3e7f074081307bf0d8957b3b9ed4ce11319f26bd403c222148a61ed6a2",
+    "tests/avr_spi_bulk_abi.S": "0b4d0b6c0de350f056a5d67f99d4a6288ab600ff2f3bf3af9c4d72021e7700bf",
+    "kernel/spiram.s": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+    "default/Makefile": "0181ddd08d84f1c7231aa64303de6394d892beadfcb6204184d0e8500fb3bbc9",
+    "official-rom.json": "47ef1468ac57c7b8cddb17f820907abde79b9eefe6c61352ef91e67c6700cbcc"
+  },
+  "shared_and_private_spi_source_unchanged_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+  "withdrawn": true,
+  "hardware_suitable": false,
+  "withdrawal_reason": "User confirmed 16-clock pacing does not work on hardware. Historical emulator results do not establish hardware suitability. Build 57 restores the previous 17-clock write spacing and final hold."
+}

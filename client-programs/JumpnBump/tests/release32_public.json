@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "build": 32,
+  "rom_sha256": "25d2b00bfe0da99a98f60ac0e6803c5297fbd6af40044d9fac036a68f5d87e44",
+  "catalog": true,
+  "download": true,
+  "sources": true,
+  "browser": "cuzebox-jnb10.js",
+  "title": true,
+  "local": true,
+  "errors": []
+}

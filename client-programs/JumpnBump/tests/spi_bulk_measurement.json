@@ -1,0 +1,472 @@
+{
+  "build": 50,
+  "variant": "17-cycle bulk SPI writes with original read timing",
+  "rom_sha256": "eb7ead5e196342da96212ec0d70a35e7cd91ef777239700e3a3d50cf5dafb934",
+  "flash_bytes": 61168,
+  "static_sram_bytes": 3871,
+  "scope": "Same scene inputs and 36 RAM tiles; full guard still includes network service through final audio fill. UART peer supplies the same per-attempt records with unchanged baud and PA7 rules. Scheduling changes physical time between attempts, so offered traffic per second can change. Guard cadence is measured separately; no 60-Hz claim.",
+  "assembly_contract": "Remove one bulk-write padding NOP; data writes are 17 rather than 18 cycles apart. Read code and final write hold remain original. Same command/address/data counts, memory guards and documented register preservation. No added SRAM, stack or interrupt masking; shared kernel source unchanged.",
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/row49-local",
+      "after_path": "tests/build/spi50-local",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 20690,
+        "after": 20683
+      },
+      "maximum_elapsed_cycles": {
+        "before": 148534,
+        "after": 148613
+      },
+      "worst_attempt": {
+        "before": 17155,
+        "after": 8647
+      },
+      "profiled_stack_bytes": {
+        "before": 149,
+        "after": 149
+      },
+      "profiled_stack_headroom": {
+        "before": 75,
+        "after": 75
+      },
+      "mean_elapsed_cycles": {
+        "before": 134237.93455,
+        "after": 134189.9218
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840,
+          "guard_attempts_per_second": 60.05444174146464,
+          "on_time_guard_completions_per_second": 60.05444174146465,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840.000700035,
+          "guard_attempts_per_second": 60.05444165330045,
+          "on_time_guard_completions_per_second": 60.05444165330045,
+          "periods_over_700000_cycles": 0
+        }
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/row49-seed7",
+      "after_path": "tests/build/spi50-seed7",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 20690,
+        "after": 20715
+      },
+      "maximum_elapsed_cycles": {
+        "before": 148545,
+        "after": 148507
+      },
+      "worst_attempt": {
+        "before": 15091,
+        "after": 15287
+      },
+      "profiled_stack_bytes": {
+        "before": 149,
+        "after": 149
+      },
+      "profiled_stack_headroom": {
+        "before": 75,
+        "after": 75
+      },
+      "mean_elapsed_cycles": {
+        "before": 134240.19645,
+        "after": 134193.8723
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840.0037501875,
+          "guard_attempts_per_second": 60.0544412691565,
+          "on_time_guard_completions_per_second": 60.0544412691565,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840.00300015,
+          "guard_attempts_per_second": 60.054441363618125,
+          "on_time_guard_completions_per_second": 60.054441363618125,
+          "periods_over_700000_cycles": 0
+        }
+      }
+    },
+    {
+      "mode": "capacity",
+      "attempts": 4000,
+      "before_path": "tests/build/row49-capacity",
+      "after_path": "tests/build/spi50-capacity",
+      "on_time": {
+        "before": 4000,
+        "after": 4000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 24397,
+        "after": 25412
+      },
+      "maximum_elapsed_cycles": {
+        "before": 144831,
+        "after": 143891
+      },
+      "worst_attempt": {
+        "before": 951,
+        "after": 951
+      },
+      "profiled_stack_bytes": {
+        "before": 149,
+        "after": 149
+      },
+      "profiled_stack_headroom": {
+        "before": 75,
+        "after": 75
+      },
+      "mean_elapsed_cycles": {
+        "before": 131318.2345,
+        "after": 131262.768
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476839.9814953738,
+          "guard_attempts_per_second": 60.05444407198439,
+          "on_time_guard_completions_per_second": 60.05444407198439,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840.0052513128,
+          "guard_attempts_per_second": 60.054441080100965,
+          "on_time_guard_completions_per_second": 60.054441080100965,
+          "periods_over_700000_cycles": 0
+        }
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/row49-host",
+      "after_path": "tests/build/spi50-host",
+      "on_time": {
+        "before": 1660,
+        "after": 1681
+      },
+      "late": {
+        "before": 340,
+        "after": 319
+      },
+      "minimum_margin_cycles": {
+        "before": -334065,
+        "after": -333283
+      },
+      "maximum_elapsed_cycles": {
+        "before": 486635,
+        "after": 485486
+      },
+      "worst_attempt": {
+        "before": 1271,
+        "after": 1943
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 203958.404,
+        "after": 200324.047
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 128426,
+          "budget_median": 164919.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476843.79589794896,
+          "guard_attempts_per_second": 60.05396368023328,
+          "on_time_guard_completions_per_second": 49.84478985459363,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 128794,
+          "budget_median": 164937.5,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476843.3791895948,
+          "guard_attempts_per_second": 60.054016160753,
+          "on_time_guard_completions_per_second": 50.475400583112894,
+          "periods_over_700000_cycles": 0
+        }
+      },
+      "average_network_service_cycles": {
+        "before": 18789.771,
+        "after": 18486.363
+      },
+      "maximum_network_service_cycles": {
+        "before": 21033,
+        "after": 20733
+      },
+      "network_rx_bytes": {
+        "before": 92865,
+        "after": 92865
+      },
+      "network_tx_bytes": {
+        "before": 115661,
+        "after": 115668
+      },
+      "network_accepted_state_updates": {
+        "before": 2063,
+        "after": 2063
+      },
+      "network_pump_calls": {
+        "before": 249,
+        "after": 266
+      },
+      "network_pump_restore_checks": {
+        "before": 249,
+        "after": 266
+      },
+      "network_pump_blocked_rasters": {
+        "before": 0,
+        "after": 0
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/row49-client",
+      "after_path": "tests/build/spi50-client",
+      "on_time": {
+        "before": 1812,
+        "after": 1823
+      },
+      "late": {
+        "before": 188,
+        "after": 177
+      },
+      "minimum_margin_cycles": {
+        "before": -332252,
+        "after": -332050
+      },
+      "maximum_elapsed_cycles": {
+        "before": 463995,
+        "after": 462866
+      },
+      "worst_attempt": {
+        "before": 1663,
+        "after": 1751
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 175592.071,
+        "after": 173162.7735
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 130458,
+          "budget_median": 169282.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476839.9979989995,
+          "guard_attempts_per_second": 60.054441993475734,
+          "on_time_guard_completions_per_second": 54.409324446089016,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 130620,
+          "budget_median": 169286.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840.0045022511,
+          "guard_attempts_per_second": 60.054441174439695,
+          "on_time_guard_completions_per_second": 54.739623130501776,
+          "periods_over_700000_cycles": 0
+        }
+      },
+      "delivery_audit": {
+        "before": {
+          "path": "tests/build/row49-client",
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8250,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 29,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 435
+        },
+        "after": {
+          "path": "tests/build/spi50-client",
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8250,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 29,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 435
+        }
+      },
+      "average_network_service_cycles": {
+        "before": 15443.223,
+        "after": 15062.185
+      },
+      "maximum_network_service_cycles": {
+        "before": 18347,
+        "after": 18212
+      },
+      "network_rx_bytes": {
+        "before": 115722,
+        "after": 115719
+      },
+      "network_tx_bytes": {
+        "before": 35071,
+        "after": 35071
+      },
+      "network_accepted_state_updates": {
+        "before": 8250,
+        "after": 8250
+      },
+      "network_pump_calls": {
+        "before": 523,
+        "after": 568
+      },
+      "network_pump_restore_checks": {
+        "before": 523,
+        "after": 568
+      },
+      "network_pump_blocked_rasters": {
+        "before": 0,
+        "after": 0
+      }
+    }
+  ],
+  "validation": {
+    "spi_suites": [
+      {
+        "banks": 2,
+        "reference": {
+          "passed": true,
+          "cases": 7304,
+          "status": 165,
+          "case_signature": 900638009,
+          "read_bytes": 1254664,
+          "write_bytes": 1254664,
+          "wire_writes": 2538544,
+          "wire_reads": 1254664,
+          "minimum_read_delay": 17,
+          "minimum_data_write_period": 18,
+          "minimum_final_hold": 17,
+          "reference": true,
+          "banks": 2,
+          "shared_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b"
+        },
+        "candidate": {
+          "passed": true,
+          "cases": 7304,
+          "status": 165,
+          "case_signature": 900638009,
+          "read_bytes": 1254664,
+          "write_bytes": 1254664,
+          "wire_writes": 2538544,
+          "wire_reads": 1254664,
+          "minimum_read_delay": 17,
+          "minimum_data_write_period": 17,
+          "minimum_final_hold": 17,
+          "reference": false,
+          "banks": 2,
+          "shared_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b"
+        }
+      },
+      {
+        "banks": 64,
+        "reference": {
+          "passed": true,
+          "cases": 7304,
+          "status": 165,
+          "case_signature": 900638009,
+          "read_bytes": 1254664,
+          "write_bytes": 1254664,
+          "wire_writes": 2538544,
+          "wire_reads": 1254664,
+          "minimum_read_delay": 17,
+          "minimum_data_write_period": 18,
+          "minimum_final_hold": 17,
+          "reference": true,
+          "banks": 64,
+          "shared_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b"
+        },
+        "candidate": {
+          "passed": true,
+          "cases": 7304,
+          "status": 165,
+          "case_signature": 900638009,
+          "read_bytes": 1254664,
+          "write_bytes": 1254664,
+          "wire_writes": 2538544,
+          "wire_reads": 1254664,
+          "minimum_read_delay": 17,
+          "minimum_data_write_period": 17,
+          "minimum_final_hold": 17,
+          "reference": false,
+          "banks": 64,
+          "shared_spi_sha256": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b"
+        }
+      }
+    ],
+    "total_avr_spi_abi_cases": 29216,
+    "shared_spi_source_unchanged": true,
+    "local_scene_checks": 44000,
+    "network_scene_checks": 4000,
+    "browser_controls_and_respawn": true,
+    "network_deadline_gate_passed": false,
+    "live_room_smoke": true,
+    "client_delivery_audit_passed": true
+  },
+  "rejected_candidate": {
+    "path": "tests/build/spi50-rejected-early-read",
+    "rom_sha256": "8d5b40d6a587546537a5b2e8fedac71b16137cc9dcc5cd30451319b426062e5b",
+    "reason": "A 16-cycle read consumed stale data in unit case 8 (length 2); the full scene edge oracle also rejected it. Original read timing restored before retained measurements."
+  }
+}

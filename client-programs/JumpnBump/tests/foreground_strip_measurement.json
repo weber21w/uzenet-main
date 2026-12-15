@@ -1,0 +1,241 @@
+{
+  "build": 33,
+  "rom_sha256": "b2416b6826cda87a3d31c69b1912f5615da47141a6109a876247c0eac69031b6",
+  "flash_bytes": 61188,
+  "static_sram_bytes": 3871,
+  "scope": "Same complete guarded preparation metric, source sprites, camera, 36 RAM tiles, music/SFX, spring/HUD changes and network peer rules. UART phases can change with CPU timing. No screenshot-based performance acceptance.",
+  "profile_note": "Exclusive costs use the report top 30 symbols; null means not listed, not zero cycles.",
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/collect32-final2-local",
+      "after_path": "tests/build/strip33-local",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 2511,
+        "after": 5230
+      },
+      "worst_attempt": {
+        "before": 4463,
+        "after": 4463
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 153637.2474,
+        "after": 150460.304
+      },
+      "profile": {
+        "M18CompositeMaterialRows": {
+          "before": 7054.2731,
+          "after": 5907.50035
+        },
+        "JnbForegroundVisible": {
+          "before": 8450.661,
+          "after": 5965.184
+        },
+        "JnbForegroundVisibleKnown": {
+          "before": null,
+          "after": null
+        },
+        "JnbForegroundStripPresent": {
+          "before": null,
+          "after": 565.377
+        }
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/collect32-final2-seed7",
+      "after_path": "tests/build/strip33-seed7",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 2413,
+        "after": 4474
+      },
+      "worst_attempt": {
+        "before": 15091,
+        "after": 19771
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 153637.2397,
+        "after": 150462.2814
+      }
+    },
+    {
+      "mode": "capacity",
+      "attempts": 4000,
+      "before_path": "tests/build/collect32-final2-capacity",
+      "after_path": "tests/build/strip33-capacity",
+      "on_time": {
+        "before": 4000,
+        "after": 4000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 7351,
+        "after": 9740
+      },
+      "worst_attempt": {
+        "before": 951,
+        "after": 951
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 150477.66,
+        "after": 147205.613
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/collect32-final2-host",
+      "after_path": "tests/build/strip33-host",
+      "on_time": {
+        "before": 214,
+        "after": 192
+      },
+      "late": {
+        "before": 1786,
+        "after": 1808
+      },
+      "minimum_margin_cycles": {
+        "before": -410502,
+        "after": -406117
+      },
+      "worst_attempt": {
+        "before": 1583,
+        "after": 1723
+      },
+      "profiled_stack_bytes": {
+        "before": 203,
+        "after": 203
+      },
+      "profiled_stack_headroom": {
+        "before": 21,
+        "after": 21
+      },
+      "mean_elapsed_cycles": {
+        "before": 456875.635,
+        "after": 456822.2195
+      },
+      "profile": {
+        "M18CompositeMaterialRows": {
+          "before": 7053.0925,
+          "after": 5906.335
+        },
+        "JnbForegroundVisible": {
+          "before": 8449.3095,
+          "after": 5963.9175
+        },
+        "JnbForegroundVisibleKnown": {
+          "before": null,
+          "after": null
+        },
+        "JnbForegroundStripPresent": {
+          "before": null,
+          "after": null
+        }
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/collect32-final2-client",
+      "after_path": "tests/build/strip33-client",
+      "on_time": {
+        "before": 202,
+        "after": 219
+      },
+      "late": {
+        "before": 1798,
+        "after": 1781
+      },
+      "minimum_margin_cycles": {
+        "before": -407446,
+        "after": -406080
+      },
+      "worst_attempt": {
+        "before": 1451,
+        "after": 1039
+      },
+      "profiled_stack_bytes": {
+        "before": 203,
+        "after": 203
+      },
+      "profiled_stack_headroom": {
+        "before": 21,
+        "after": 21
+      },
+      "mean_elapsed_cycles": {
+        "before": 455767.668,
+        "after": 449722.1725
+      },
+      "profile": {
+        "M18CompositeMaterialRows": {
+          "before": 7053.1315,
+          "after": 5906.2615
+        },
+        "JnbForegroundVisible": {
+          "before": 8449.389,
+          "after": 5964.1005
+        },
+        "JnbForegroundVisibleKnown": {
+          "before": null,
+          "after": null
+        },
+        "JnbForegroundStripPresent": {
+          "before": null,
+          "after": null
+        }
+      }
+    }
+  ],
+  "validation": {
+    "avr_strip_cases": 333185,
+    "local_scene_checks": 44000,
+    "network_scene_checks": 4000,
+    "browser_controls_and_respawn": true,
+    "network_deadline_gate_passed": false
+  }
+}

@@ -46,8 +46,11 @@ class PacketGateway:
         dropin = self.ticket[4] == 9
         recovery = (self.ticket[4] == 8 and self.request[2:10] == b'RCF1SNP2'
                     and self.request[14:18] == b'RC\x01\x00')
+        arena_state = (not outgoing and kind == 0x90 and self.ticket[4] == 8
+                       and self.request[2:21] == b'JNBBOT01' + bytes([76,0,0,0])
+                       + b'JB\x02\x00' + bytes([1,4,33]))
         allowed = range(1, 15 if dropin else 14 if lobby else 13) if outgoing else range(0x81, 0x8d if lobby else 0x8c)
-        if not (recovery and kind == (15 if outgoing else 0x8d)) and (kind not in allowed or (outgoing and (kind == 8 or (dropin and kind == 13)))):
+        if not arena_state and not (recovery and kind == (15 if outgoing else 0x8d)) and (kind not in allowed or (outgoing and (kind == 8 or (dropin and kind == 13)))):
             return False
         wide = kind in (3, 0x84) and (packet[23] & 63) > 2
         payload = 16 if wide else 8
@@ -58,6 +61,8 @@ class PacketGateway:
             return len(packet) == 72
         if kind in (12, 0x8b):
             return len(packet) == 48
+        if arena_state:
+            return len(packet) == 56 and packet[23] == 65 and packet[22] == 0
         if len(packet) > 48:
             return kind in (3, 0x84) and (self.ticket[4] == 7 or
                 (self.ticket[4] in (6, 9, 10) and wide and packet[23] >> 6 == 0))

@@ -3981,6 +3981,7 @@ static void *udp_thread(void *arg){
 	struct sockaddr_in src;
 
 	while(!quitting){
+        pthread_mutex_lock(&ur_lock);ur_room_expire(ur_now_us());pthread_mutex_unlock(&ur_lock);
 		socklen_t slen = sizeof(src);
 		int n = (int)recvfrom(udp_fd, pkt, sizeof(pkt), 0, (struct sockaddr*)&src, &slen);
 		if(n < 0){

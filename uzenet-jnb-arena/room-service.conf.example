@@ -1,0 +1,3 @@
+# Optional drop-in for the existing uzenet-room service, after coordinated deployment.
+[Service]
+Environment=UZENET_JNB_ENGINE=/opt/uzenet/jnb-arena/jnb-engine.so

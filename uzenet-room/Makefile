@@ -1,6 +1,6 @@
 CC := gcc
 CFLAGS := -O2 -Wall -Wextra -pthread -DUZENET_UNFS_ENABLED=1 -DUZENET_SUPPORT_ENABLED=1
-LDLIBS := -lssl -lcrypto -lsqlite3 ../uzenet-audit/native.c
+LDLIBS := -ldl -lssl -lcrypto -lsqlite3 ../uzenet-audit/native.c
 
 TARGET := uzenet-room-server
 IDENTITY := ../uzenet-identity/uzenet-identity-client.c
@@ -171,3 +171,15 @@ test-remote-help:
 	python3 tests/test_remote_help.py
 
 $(TARGET): ../uzenet-unfs/external_client.inc ../uzenet-unfs/unfs_service.c ../uzenet-unfs/unfs_service.h ../uzenet-common/unfs_protocol.h
+
+# Jump'n Bump's native arena module is loaded at startup when enabled.
+$(TARGET): ../custom-firmware/server/un_room_arena.inc ../custom-firmware/server/un_browser.inc ../custom-firmware/include/un_jnb_arena.h ../custom-firmware/include/un_snapshot.h
+
+.PHONY: test-jnb-arena
+test-jnb-arena:
+	$(MAKE) -C ../uzenet-jnb-arena all
+	$(CC) $(CFLAGS) -Werror test_jnb_arena.c $(IDENTITY) $(LDLIBS) -o /tmp/uzenet-jnb-arena-test
+	/tmp/uzenet-jnb-arena-test $(abspath ../uzenet-jnb-arena/build/jnb-engine.so)
+	/tmp/uzenet-jnb-arena-test $(abspath ../uzenet-jnb-arena/build/jnb-engine.so) unavailable
+
+test: test-jnb-arena

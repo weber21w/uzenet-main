@@ -1,0 +1,16 @@
+<?xml version="1.0" ?>
+<gfx-xform version="1">
+	<input file="../data/resources/png/sprites.png" type="png" tile-width="8" tile-height="8" />
+
+	<output file="../data/sprites.inc">
+
+		<tiles var-name="sprite_data"/>
+
+		<maps pointers-size="8"> 
+			<map var-name="player_map" left="0" top="0" width="3" height="18"/>
+			<map var-name="ball_map" left="0" top="18" width="2" height="8"/>
+		</maps>
+
+	</output>
+
+</gfx-xform>

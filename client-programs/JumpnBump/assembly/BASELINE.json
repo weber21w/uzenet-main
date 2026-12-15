@@ -1,0 +1,82 @@
+{
+  "origin_build": 54,
+  "origin_rom_sha256": "aecc859130508de83985a4e3e4b6d164a6f56484eb01707e5bb0b1ac0a1545a3",
+  "compiler": "AVR GCC 7.3.0; original optimization and LTO decisions retained",
+  "provenance": "Compiler-derived native assembly baseline, not a hand-optimized rewrite.",
+  "configuration": "-DVIDEO_MODE=0 -DVIDEO_MODE_PATH=videoModeRcProAm -DINTRO_LOGO=0 -DSCROLLING=0 -DCENTER_ADJUSTMENT=0 -DSOUND_MIXER=MIXER_TYPE_CUSTOM -DNO_CHANNELS=1 -DENABLE_MIXER=0 -DSOUND_CHANNEL_5_ENABLE=0 -DAUDIO_OUT_HSYNC_CYCLES=135 -DAUDIO_OUT_VSYNC_CYCLES=68 -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DSPRITES_AUTO_PROCESS=0 -DM18_RAM_TILES=36 -DM18_MAX_SPRITES=4 -DM18_MAX_SPRITE_WIDTH=16 -DM18_MAX_SPRITE_HEIGHT=16 -DM18_DIRECT_ROW_STREAM=1 -DM18_KEEP_RAM_TILES_LIST=0 -DM18_SPRITE_MASKS=1 -DM18_MASK16_ROW_CACHE=1 -DM18_SPRITE_FLIPS=1 -DM18_SPRITE_MATERIALS=1 -DM18_FAST_ROW_COMPOSITE=1 -DM18_ASM_BLIT=1 -DM18_ASM_FRAME=1 -DM18_ALIGNED_MATERIAL_PALETTES=1 -DM18_BYTE_STEP_RAM_ROWS=1 -DM18_BYTE_STEP_SOURCE_ROWS=1 -DM18_OPAQUE_CELLS=0 -DJNB_STRICT_PREP=1 -DJNB_PREP_ADMIT_LINES=90 -DM18_DISPLAY_LIST=1 -DM18_SPRITE_VIEW_MASKS=1 -DM18_MAX_SPLITS=1 -DM18_SPARSE_COLUMN_LIST=1 -DM18_ROW_VRAM16=1 -DRCPROAM_DIAG_240=1 -DRCPROAM_SPI_TILE_DIAG=0 -DRCPROAM_SPI_FLASH_TILES=1 -DRCPROAM_ADPCM4=0 -DM18_ADPCM4=0 -DM18_AUDIO_PLAYBACK=0 -DM18_VISIBLE_LINES=168 -DM18_LOADING_RASTER=1 -DM18_LOADING_LINES=168 -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=0 -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=64 -DM18_DISPLAY_LIST_PGM=1 -DJNB_CONTROLLERS_8BIT=1 -DJNB_BUTTERFLIES=1 -DJNB_GAME_SPRITES_ONLY=1 -DJNB_BOT_NAV=1 -DJNB_MODE18=1 -DJNB_LINK_CABLE=0 -DJNB_LINK_ROLE=0 -DJNB_UZENET=1 -DJNB_MODE18_STATIC_TEST=0 -DJNB_AUDIO=1 -DM18_FLASH_BG_FETCH=1 -DJNB_ASM_GAME=1 -DJNB_EARLY_INPUT=1 -fno-move-loop-invariants -fno-tree-dominator-opts",
+  "units": {
+    "game": {
+      "raw_emission_sha256": "a50a4485257a5a38cbb5c70a5de691d133620f0c4017bb3139e4eb0eebc59672",
+      "imported_assembly_sha256": "ee72352beff835b5943caf1f24215572b98264151c228cc51e54c7d46c83272b"
+    },
+    "mode": {
+      "raw_emission_sha256": "9663c710664526eddb1507be3006ad47d61d17faa5834a5857a4e23f6be3488d",
+      "imported_assembly_sha256": "bb2990193dc5c93541d7c3d284c2d96037e475128742677b695fa3c441323ba2"
+    },
+    "video": {
+      "raw_emission_sha256": "c26130a2d1a1f7e5fc3174be0520c3457678213f7094570c5ba8e550946b926e",
+      "imported_assembly_sha256": "3d967919392f199a2f2d43731fd080cc836e3353496cb6fd17a11da8752ae94d"
+    },
+    "audio": {
+      "raw_emission_sha256": "44f565066e4ea1a603915e15a872949ba1ead9b1ca7158e33b119e5eee559dde",
+      "imported_assembly_sha256": "b81505a57c1951a60628e44a121a541e018f872c76e3b33f4e2396d33e201342"
+    },
+    "support": {
+      "raw_emission_sha256": "d9e99f97e13884127f29ad72ac25af859c6f0a96b4900fda1a9c002ff4c04ec2",
+      "imported_assembly_sha256": "7d51492e16287321114163c0f4d7a99ea6d06bfa8adb64df9ddb9a09bf220e37"
+    }
+  },
+  "resource_inputs": {
+    "kernel/defines.h": "7d768742b4c47e65f2fa99007350eeef56dff1e0dcbad0ac1f563fccb301335c",
+    "videoModeRcProAm/videoMode.def.h": "e5f6fa9d9de1d755878ef39dc5163ac3e4e23217ef8524a039170674bdf1644d",
+    "kernel/spiram.h": "416f0b61bee8ee4b18099c479165e35d222260bdc8966871cd3a50d845bfbfd6",
+    "kernel/uzebox.h": "ef68a7bd7e8ee3f1e36a7b087f9fab3b93d755d93b405b2df0e1493e52f8bc46",
+    "kernel/kernel.h": "0aafdfb264de045a91cdd1947d3a2a2e2c8d76f6eed3b3f96246841c1fc58d45",
+    "videoModeRcProAm/videoMode.h": "55be1ad4c2d7ae977a0c4ba334844d38b975a7d0a34dd39b2f08bfc5e181ac02",
+    "rcproam_spivram_mode.h": "f16a5e69575059ced6000389ae0fda80b006bd20c6cfe9ed6a7796864cef1469",
+    "audio/m18_bootfs.h": "ee48c2559ac956afca230aabb4e02b24ad2bd2d7688fcda3f484e38e4d39cb05",
+    "audio/JnbAudio.h": "9a97b43f362af67e0909eab95a27028ca21c9d34e5ef1a9936777f7caa766b64",
+    "audio/jnb_edge_cache.h": "22ab05438e5db48305b61e37dfc7eb01a19ee6d225a9ff4de4637400d40d0118",
+    "network/jnb_net_memory.h": "cd2fb23b715415e0f9bceabec4c94b49c898111f269a888ff494707c362854e8",
+    "data/mode18_foreground_presence.inc": "355accdc019e4f0f4bf177cdaae15b3c54e87e554b4c021bc24aeaafc2b41ed1",
+    "data/audio/layout.h": "1af0260f26b838f326bed266b89404ab155632a34cc67fb1a7f5894fbbbf445e",
+    "JnbUzeNet.h": "e8482aab6a8c415f29d79ac5aec7d591e1d9c1b1d52b3241460f2184c0839e06",
+    "JumpnBump.h": "45d427ef8c5a0ca1672538031ba086978103260beab641136cd144390b469912",
+    "gameplay/jnb_core_abi.h": "ca6a98835224a85ded40c7e4457aff038a4ed9fc395b63b690d7232283221a08",
+    "network/jnb_stream.h": "12426087bfb8a8760aaa9279f42487a21788342e0c8afc079c4cf3c73acfb0be",
+    "network/jnb_sample.h": "b815fcf473b4c176b20d20f3ddffb9b4502891b51728a71b2e42bb330c1a0cd2",
+    "kernel/petitfatfs/diskio.h": "5903ae830410aab51f172dff8eb56ab7d90231ec9a060b17fc23b35db4a846b7",
+    "kernel/petitfatfs/pff.h": "b166df465db58f84189775d277201723cb281967916b94ef4df2a496d6daab45",
+    "kernel/petitfatfs/pffconf.h": "c670ff51b058670a002bf8a2fec0672ebe68db3395bb909307c5e1be9782fef1",
+    "gameplay/jnb_camera.h": "e53867e07fa33d40eea0cac3a6512a82cf1b20c5612178ae0f24d569ea76500e",
+    "gameplay/jnb_hud_vram.h": "3f0b92b6abb2e6ac684ac590193e14005ee46fcebedfe581ac5ae1f6d2bc6162",
+    "gameplay/jnb_prep.h": "844ef9bd8d8f1a4faa58241da72a13cd0864ce03dde6c72344eb9f1ce2374ec1",
+    "gameplay/jnb_spring_vram.h": "8dfaf0dbba3e32eb914d4cbaf775c3996dd3377d194c29d86ee17f012313f321",
+    "data/gameplay_bg.inc": "ba447f72c07108dae0fe0061389f6d5c77198af97c0d3d267faea32c95e64afd",
+    "data/mode18_sprites.inc": "40644745a041f202f488c44e2bf419a57e0e1cbf84ead63adc2033cffe59f2fe",
+    "data/mode18_exact_bg.inc": "1e59f68119816ed63cf19b5829a80862567c6ce6b3ce189ef9bcb76ce5c05f88",
+    "data/net_font.inc": "999dbf8d08444adbef7e5469904527a267c3fe7bd4b56b3a9e862b1de1627233",
+    "videoModeRcProAm/m18_material_frame.inc": "40711433e569e3a242668d2769e895d3c890de9913ea1447fee759f9476191bb",
+    "videoModeRcProAm/m18_frame.h": "786daf3280ce2675fe9bac27b1106f80f9a35337820087d54560ce9eab637d01",
+    "videoModeRcProAm/m18_collect.h": "80821f67774d8b73574c45e4a452eb90973c7587e7d3fd1466565489a2d3b27b",
+    "scanlineMixer/jnbAudioTick.inc": "8e4550be41b0a4eaec2bc836d9a62cdfcccc387ce487754e01052648a59444dc",
+    "gameplay/jnb_butterfly_ref.c": "23e4d8287adafae9c689891882877202bca12a479f8a1ebc3841242801e98a51",
+    "gameplay/jnb_hud_score_ref.c": "0f6e18cfdc4c40d7426d77b39e1444f2d019f03962d3dfa320917311cff0634c",
+    "data/butterflies.inc": "353edbc9f076b6f3107b8270c6c0a09611a3930ca23127c633c915818d13de2a",
+    "gameplay/jnb_bot_routes.inc": "67e4ce81e751263ad629a2e3a502654ea4d759826df2c65fbbee5d8a5e874101",
+    "gameplay/jnb_bot_routes.h": "5c3f782fb3e3ce6bcf75bf31cccc11b5e2b8be8872c0223f05657a7249fa0a45",
+    "gameplay/BOT_ROUTES_BASELINE.json": "a8fbd608f8dd37dcc182fbe373659fc60e60febb54032cd2a93357fb663d47e5",
+    "gameplay/jnb_bot_waypoints.json": "4801e4e6a528c83b699782e25a1947ce783a81c7d5bb89df50a81d3437baa8b8",
+    "gameplay/jnb_bot_route_policy.json": "831e3438d8d1a7285eaf97b44da12308055d37209e1a3e27678abbc28768ea05"
+  },
+  "reference_c_sources": {
+    "videoModeRcProAm/videoMode.c": "a13c902018784d793195f1fb559c6722d68610e037a01f0c5bb33fd8041bb024",
+    "JumpnBump.c": "2300c71704f22596878d3e2746041f5f6e6cb580c741385954f8db6c40b4e727",
+    "kernel/uzeboxCore.c": "5befb2102aa53206000ea79f586522c412994a0b2599612f00ac59b84201547e",
+    "audio/jnb_bootfs.c": "52f2e3a762639ea447b511882f8be22b1c1ed4ad286e279ea7e3e5aa9eaad4dd",
+    "JnbUzeNet.c": "39a4b69aa11659c3aaa7e41841e039179ae03dc50e624c94fabe18b6f07e18bf",
+    "audio/JnbAudio.c": "9d645f61a2253cc7563da231f284faf45cbd1affce5f0e052e4b6b4de3d6445c",
+    "rcproam_spivram_mode.c": "1eac09ceafb289c748734ff80d191868ecbd977f2fdbf9e5ecfdf22d36b7ab99",
+    "audio/jnb_diskio.c": "9ed1d64c76bf2e2829877bcd5dd46e5b8a2b1706389292de2456c3569998b6c6"
+  }
+}

@@ -1,0 +1,47 @@
+--- a/cu_avr.c	2026-10-02 03:36:39.250477747 -0500
++++ b/cu_avr.c	2026-10-05 01:40:41.289055857 -0500
+@@ -32,6 +32,7 @@
+ #include "cu_avrfg.h"
+ #include "cu_ctr.h"
+ #include "cu_spi.h"
++unsigned *jnb_prof_hist = 0; unsigned jnb_prof_mask = 0; unsigned jnb_min_sp = 0xFFFFU; unsigned jnb_pc_watch = 0; unsigned jnb_pc_n = 0; unsigned jnb_pc_cyc[4096]; unsigned jnb_pc_id[4096]; unsigned jnb_pc_list[16]; unsigned jnb_pc_nw = 0; unsigned jnb_tr_on = 0, jnb_tr_n = 0, jnb_tr_pc[200000], jnb_tr_cy[200000]; unsigned char jnb_tr_sr[200000]; unsigned jnb_spi_log = 0, jnb_spi_logn = 0, jnb_spi_logc[512], jnb_spi_logv[512], jnb_spi_logp[512]; unsigned jnb_spi_wcol = 0, jnb_spi_wcol_last = 0, jnb_spi_early = 0;
+ 
+ 
+ 
+@@ -806,6 +807,7 @@
+    ** but that's a very unusual use case, so ignored */
+    if ((cpu_state.iors[CU_IO_SPCR] & 0x40U) != 0U){ /* SPI enabled */
+     if (cpu_state.spi_tran){                /* Already sending */
++     jnb_spi_wcol++; jnb_spi_wcol_last = cpu_state.spi_end - cpu_state.cycle;
+      cpu_state.iors[CU_IO_SPSR] |= 0x40U;   /* Signal write collision */
+     }else{
+      cpu_state.spi_tran = TRUE;
+@@ -818,6 +820,7 @@
+      }
+      cpu_state.spi_rx = cu_spi_recv(cpu_state.cycle);
+      cpu_state.spi_tx = cval;
++     if (jnb_spi_log && jnb_spi_logn < 512U){ jnb_spi_logc[jnb_spi_logn] = cpu_state.cycle; jnb_spi_logv[jnb_spi_logn] = (cval << 8) | (cpu_state.spi_rx & 0xFFU); jnb_spi_logp[jnb_spi_logn++] = cpu_state.pc; }
+     }
+    }
+    break;
+@@ -961,6 +964,7 @@
+ 
+   default:
+    ret = cpu_state.iors[port];
++   if (port == CU_IO_SPDR && cpu_state.spi_tran){ jnb_spi_early++; }
+    break;
+  }
+ 
+--- a/cu_avr_n.h	2026-10-02 03:36:39.250477747 -0500
++++ b/cu_avr_n.h	2026-10-05 01:40:41.288445517 -0500
+@@ -50,6 +50,10 @@
+  auint tmp;
+ 
+  /* GDB stuff should be added here later */
++ { auint sp = cpu_state.iors[0x5DU] | ((auint)cpu_state.iors[0x5EU] << 8); if (sp >= 0x100U && sp < jnb_min_sp) jnb_min_sp = sp; }
++ if (jnb_tr_on && jnb_tr_n < 200000U){ jnb_tr_pc[jnb_tr_n] = cpu_state.pc; jnb_tr_sr[jnb_tr_n] = cpu_state.iors[0x5FU]; jnb_tr_cy[jnb_tr_n++] = cpu_state.cycle; }
++ if (jnb_pc_watch && jnb_pc_n < 4096U){ auint wp = cpu_state.pc & 0x7FFFU; unsigned k; for (k = 0U; k < jnb_pc_nw; k++){ if (jnb_pc_list[k] == wp){ jnb_pc_cyc[jnb_pc_n] = cpu_state.cycle; jnb_pc_id[jnb_pc_n++] = k; break; } } }
++ if (jnb_prof_hist && ((jnb_prof_mask >> (cpu_state.iors[0x3EU] & 31U)) & 1U)){ jnb_prof_hist[cpu_state.pc & 0x7FFFU]++; }
+ 
+  cpu_state.pc ++;
+ 

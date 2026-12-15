@@ -1,0 +1,198 @@
+{
+  "build": 35,
+  "rom_sha256": "b998bc8b660bd313f3fd8259ea279b644de3a62f6978b58dc5e0b7300f800b9c",
+  "flash_bytes": 61094,
+  "static_sram_bytes": 3871,
+  "scope": "Same full guarded preparation metric, source sprites, camera, 36 RAM tiles, audio, spring/HUD changes and established-session network traffic rules. UART/interrupt phases can change with faster preparation. Network service remains inside the measured interval.",
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/span34-local",
+      "after_path": "tests/build/hot35-local",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 8156,
+        "after": 12924
+      },
+      "worst_attempt": {
+        "before": 8647,
+        "after": 14831
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 146938.6182,
+        "after": 142665.95045
+      },
+      "builder_cycles": {
+        "before": 4520.79275,
+        "after": 2761.3199
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/span34-seed7",
+      "after_path": "tests/build/hot35-seed7",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 8214,
+        "after": 13335
+      },
+      "worst_attempt": {
+        "before": 19771,
+        "after": 6967
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 146937.9673,
+        "after": 142661.9705
+      }
+    },
+    {
+      "mode": "capacity",
+      "attempts": 4000,
+      "before_path": "tests/build/span34-capacity",
+      "after_path": "tests/build/hot35-capacity",
+      "on_time": {
+        "before": 4000,
+        "after": 4000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 13428,
+        "after": 18329
+      },
+      "worst_attempt": {
+        "before": 951,
+        "after": 951
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 143642.38075,
+        "after": 139271.2475
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/span34-host",
+      "after_path": "tests/build/hot35-host",
+      "on_time": {
+        "before": 315,
+        "after": 322
+      },
+      "late": {
+        "before": 1685,
+        "after": 1678
+      },
+      "minimum_margin_cycles": {
+        "before": -403930,
+        "after": -398281
+      },
+      "worst_attempt": {
+        "before": 455,
+        "after": 1703
+      },
+      "profiled_stack_bytes": {
+        "before": 203,
+        "after": 203
+      },
+      "profiled_stack_headroom": {
+        "before": 21,
+        "after": 21
+      },
+      "mean_elapsed_cycles": {
+        "before": 433139.308,
+        "after": 427765.5305
+      },
+      "builder_cycles": {
+        "before": 4515.8645,
+        "after": 2758.733
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/span34-client",
+      "after_path": "tests/build/hot35-client",
+      "on_time": {
+        "before": 206,
+        "after": 102
+      },
+      "late": {
+        "before": 1794,
+        "after": 1898
+      },
+      "minimum_margin_cycles": {
+        "before": -400424,
+        "after": -396466
+      },
+      "worst_attempt": {
+        "before": 1175,
+        "after": 991
+      },
+      "profiled_stack_bytes": {
+        "before": 203,
+        "after": 203
+      },
+      "profiled_stack_headroom": {
+        "before": 21,
+        "after": 21
+      },
+      "mean_elapsed_cycles": {
+        "before": 448091.6695,
+        "after": 460186.4595
+      },
+      "builder_cycles": {
+        "before": 4515.2435,
+        "after": 2758.487
+      }
+    }
+  ],
+  "validation": {
+    "avr_record_edge_cases": 150001,
+    "local_scene_checks": 44000,
+    "network_scene_checks": 4000,
+    "browser_controls_and_respawn": true,
+    "network_deadline_gate_passed": false
+  }
+}

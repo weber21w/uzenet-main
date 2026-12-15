@@ -48,13 +48,20 @@ int gateway_packet(const struct packet_gateway *g, uint8_t *p, size_t n, int out
     kind = p[4]; dropin = g->ticket[4] == 9;
     lobby = g->ticket[4] >= 8;
     unsigned recovery=gateway_recovery(g);
+    unsigned arena_state=!outgoing && kind==0x90 && g->ticket[4]==8 &&
+        !memcmp(g->request+2,"JNBBOT01",8) && g->request[10]==76 &&
+        !(g->request[11]|g->request[12]|g->request[13]) && g->request[14]=='J' &&
+        g->request[15]=='B' && g->request[16]==2 && !g->request[17] &&
+        g->request[18]==1 && g->request[19]==4 && g->request[20]==33;
     wide = (kind == 3 || kind == 0x84) && (p[23] & 63) > 2;
-    if (!(recovery && kind==(outgoing?15:0x8d)) &&
+    if (!arena_state && !(recovery && kind==(outgoing?15:0x8d)) &&
         (outgoing ? (kind < 1 || kind > (dropin ? 14 : lobby ? 13 : 12) || kind == 8 || (dropin && kind == 13))
                   : (kind < 0x81 || kind > (lobby ? 0x8c : 0x8b)))) return 0;
     if (n != 40U + (wide ? 16U : 8U) * (1U + (p[23] >> 6)) || p[5] != g->ticket[22] ||
         memcmp(p + 6, g->ticket + 10, 8) || (p[23] & 63) != g->ticket[25]) return 0;
-    if (kind == 11 || kind == 0x8a) {
+    if (arena_state) {
+        if(n!=56 || p[23]!=65 || p[22])return 0;
+    } else if (kind == 11 || kind == 0x8a) {
         if (n != 72) return 0;
     } else if (kind == 12 || kind == 0x8b) {
         if (n != 48) return 0;

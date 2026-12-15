@@ -1,0 +1,891 @@
+{
+  "build": 53,
+  "rom_sha256": "c0c93414a830907efcb3841305c4b1cc8a7aa935be59f858ceb13cf063354446",
+  "baseline_rom_sha256": "b3178ffb2c85db89c3a6d558319eee75dff81cf44e332d950104b6ee8a66d4d8",
+  "flash_bytes": 61178,
+  "flash_free_bytes": 262,
+  "static_sram_bytes": 3871,
+  "published": false,
+  "public_build": 32,
+  "change": "The full production M18ProcessSprites display-list parser/run coordinator and the VSync wait/blanking-line estimator are AVR assembly. Rechecked admission defaults to 90 lines; idle pumping is bounded to 24..91 estimated lines with a fresh-flag check. The existing C coordinator and wait remain selectable reference/configuration paths.",
+  "scope": "Same scene geometry, assets, 36 distinct tiles, spring/HUD/cache invalidation, music/SFX, UART baud and per-attempt peer offers. Full ordinary service through descriptor preparation, commit and final audio remains inside the guard. No raster/color proxy, no omitted rendering or network work. The admission change moves starts to a sufficiently early boundary; reductions in blocked-raster time are not primitive CPU savings.",
+  "limits": "Established-session synthetic UART peer, not real server/network latency or loss. Physics/input throughput is outside the guarded metric. Cadence is preparation attempts per second, not displayed FPS or end-to-end physics frequency. Seeded sweeps are not an exhaustive proof over every state. Live Room startup still fails independently of the render deadline gate.",
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/queue52-local",
+      "after_path": "tests/build/frame53-local",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 20683,
+        "after": 22507
+      },
+      "maximum_elapsed_cycles": {
+        "before": 148613,
+        "after": 146755
+      },
+      "profiled_stack_bytes": {
+        "before": 149,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 75,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 0.0,
+        "after": 0.0
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "mean_elapsed_cycles": {
+        "before": 134189.9218,
+        "after": 132781.1528
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.05444165330045,
+          "minimum_period_cycles": 476759,
+          "maximum_period_cycles": 476921,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "guard_attempts_per_second": 60.054441584028595,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878,
+          "periods_over_700000_cycles": 0
+        }
+      },
+      "coordinator_exclusive_cycles_per_attempt": {
+        "before": 5841.5285,
+        "after": 4640.2129
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/queue52-seed7",
+      "after_path": "tests/build/frame53-seed7",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 20715,
+        "after": 22068
+      },
+      "maximum_elapsed_cycles": {
+        "before": 148507,
+        "after": 147186
+      },
+      "profiled_stack_bytes": {
+        "before": 149,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 75,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 0.0,
+        "after": 0.0
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "mean_elapsed_cycles": {
+        "before": 134193.8723,
+        "after": 132778.5171
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.054441363618125,
+          "minimum_period_cycles": 476759,
+          "maximum_period_cycles": 476921,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "guard_attempts_per_second": 60.05444174146464,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878,
+          "periods_over_700000_cycles": 0
+        }
+      },
+      "coordinator_exclusive_cycles_per_attempt": {
+        "before": 5841.4436,
+        "after": 4640.15875
+      }
+    },
+    {
+      "mode": "capacity",
+      "attempts": 4000,
+      "before_path": "tests/build/queue52-capacity",
+      "after_path": "tests/build/frame53-capacity",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 25412,
+        "after": 26367
+      },
+      "maximum_elapsed_cycles": {
+        "before": 143891,
+        "after": 142891
+      },
+      "profiled_stack_bytes": {
+        "before": 149,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 75,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 0.0,
+        "after": 0.0
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "mean_elapsed_cycles": {
+        "before": 131262.768,
+        "after": 129866.42425
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.054441080100965,
+          "minimum_period_cycles": 476759,
+          "maximum_period_cycles": 476921,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "guard_attempts_per_second": 60.054441300555524,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878,
+          "periods_over_700000_cycles": 0
+        }
+      },
+      "coordinator_exclusive_cycles_per_attempt": {
+        "before": 5746.488,
+        "after": 4562.13625
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/queue52-host",
+      "after_path": "tests/build/frame53-host",
+      "late": {
+        "before": 305,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": -332310,
+        "after": 3445
+      },
+      "maximum_elapsed_cycles": {
+        "before": 486288,
+        "after": 165830
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 18412.019,
+        "after": 20219.033
+      },
+      "network_pump_calls": {
+        "before": 1152,
+        "after": 1265
+      },
+      "network_rx_bytes": {
+        "before": 92862,
+        "after": 92865
+      },
+      "network_tx_bytes": {
+        "before": 115666,
+        "after": 115671
+      },
+      "network_accepted_state_updates": {
+        "before": 2063,
+        "after": 2063
+      },
+      "mean_elapsed_cycles": {
+        "before": 198060.0715,
+        "after": 153079.27
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.02275220102012,
+          "minimum_period_cycles": 436627,
+          "maximum_period_cycles": 929676,
+          "periods_over_700000_cycles": 1
+        },
+        "after": {
+          "guard_attempts_per_second": 60.05407859568046,
+          "minimum_period_cycles": 470288,
+          "maximum_period_cycles": 483399,
+          "periods_over_700000_cycles": 0
+        }
+      },
+      "coordinator_exclusive_cycles_per_attempt": {
+        "before": 5842.3085,
+        "after": 4640.4955
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/queue52-client",
+      "after_path": "tests/build/frame53-client",
+      "late": {
+        "before": 144,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": -330428,
+        "after": 7984
+      },
+      "maximum_elapsed_cycles": {
+        "before": 464170,
+        "after": 161284
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 86
+      },
+      "average_network_service_cycles": {
+        "before": 13460.419,
+        "after": 15748.808
+      },
+      "network_pump_calls": {
+        "before": 554,
+        "after": 648
+      },
+      "network_rx_bytes": {
+        "before": 115721,
+        "after": 115489
+      },
+      "network_tx_bytes": {
+        "before": 35074,
+        "after": 35076
+      },
+      "network_accepted_state_updates": {
+        "before": 8252,
+        "after": 8234
+      },
+      "mean_elapsed_cycles": {
+        "before": 166646.119,
+        "after": 148404.99
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.05311165639307,
+          "minimum_period_cycles": 440294,
+          "maximum_period_cycles": 513393,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "guard_attempts_per_second": 60.054441993475734,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878,
+          "periods_over_700000_cycles": 0
+        }
+      },
+      "coordinator_exclusive_cycles_per_attempt": {
+        "before": 5841.596,
+        "after": 4639.867
+      },
+      "delivery_audit": {
+        "before": {
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8252,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 30,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 179
+        },
+        "after": {
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8234,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 263,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 1224
+        }
+      }
+    }
+  ],
+  "extended_host_sweeps": [
+    {
+      "path": "tests/build/frame53-host-search",
+      "attempts": 20000,
+      "seed": 1,
+      "late": 0,
+      "minimum_margin_cycles": 837,
+      "minimum_margin_us": 29.228575140136527,
+      "maximum_elapsed_cycles": 166829,
+      "profiled_stack_bytes": 138,
+      "cadence": {
+        "guard_attempts_per_second": 59.93754262983377,
+        "minimum_period_cycles": 470165,
+        "maximum_period_cycles": 953718,
+        "periods_over_700000_cycles": 39
+      },
+      "worst_case": {
+        "attempt": 15455,
+        "layout": 2,
+        "camera_x": 61,
+        "camera_y": 77,
+        "world_align_x": 1,
+        "world_align_y": 1,
+        "image": 6,
+        "ram_tiles": 36,
+        "overflow": 0,
+        "start_cycle": 3392579567,
+        "deadline_cycle": 3392743146,
+        "finish_cycle": 3392742309,
+        "elapsed_cycles": 162742,
+        "margin_cycles": 837,
+        "on_time": 1,
+        "blocked_rasters": 0,
+        "x0": 84,
+        "y0": 132,
+        "image0": 6,
+        "flip0": 1,
+        "x1": 0,
+        "y1": 135,
+        "image1": 6,
+        "flip1": 0,
+        "x2": 120,
+        "y2": 134,
+        "image2": 6,
+        "flip2": 0,
+        "x3": 158,
+        "y3": 60,
+        "image3": 6,
+        "flip3": 0,
+        "case_index": 15518,
+        "network_service_cycles": 20215
+      },
+      "accepted_state_updates": 20063
+    },
+    {
+      "path": "tests/build/frame53-host-seed7",
+      "attempts": 2000,
+      "seed": 7,
+      "late": 0,
+      "minimum_margin_cycles": 2727,
+      "minimum_margin_us": 95.22858352108997,
+      "maximum_elapsed_cycles": 166527,
+      "profiled_stack_bytes": 138,
+      "cadence": {
+        "guard_attempts_per_second": 59.96440497003755,
+        "minimum_period_cycles": 470622,
+        "maximum_period_cycles": 953701,
+        "periods_over_700000_cycles": 3
+      },
+      "worst_case": {
+        "attempt": 1367,
+        "layout": 2,
+        "camera_x": 46,
+        "camera_y": 65,
+        "world_align_x": 1,
+        "world_align_y": 6,
+        "image": 6,
+        "ram_tiles": 36,
+        "overflow": 0,
+        "start_cycle": 956467748,
+        "deadline_cycle": 956637002,
+        "finish_cycle": 956634275,
+        "elapsed_cycles": 166527,
+        "margin_cycles": 2727,
+        "on_time": 1,
+        "blocked_rasters": 0,
+        "x0": 163,
+        "y0": 85,
+        "image0": 6,
+        "flip0": 1,
+        "x1": 5,
+        "y1": 137,
+        "image1": 6,
+        "flip1": 1,
+        "x2": 207,
+        "y2": 90,
+        "image2": 6,
+        "flip2": 1,
+        "x3": 8,
+        "y3": 88,
+        "image3": 6,
+        "flip3": 1,
+        "case_index": 1430,
+        "network_service_cycles": 20287
+      },
+      "accepted_state_updates": 2063
+    }
+  ],
+  "ablation_previews": [
+    {
+      "path": "tests/build/frame53-preview-host",
+      "rom_sha256": "1219401f3417b99433ba1266cad399c1d4122509febc8e0856a36913104dda61",
+      "attempts": 512,
+      "late": 56,
+      "minimum_margin_cycles": -331368,
+      "cadence": {
+        "guard_attempts_per_second": 60.05332553173636,
+        "minimum_period_cycles": 436639,
+        "maximum_period_cycles": 517325,
+        "periods_over_700000_cycles": 0
+      }
+    },
+    {
+      "path": "tests/build/frame53-strict-host",
+      "rom_sha256": "c5fc7777c7056859ef477ff065d24119d480a566f01f57a1d815a69b24135b67",
+      "attempts": 512,
+      "late": 0,
+      "minimum_margin_cycles": 2904,
+      "cadence": {
+        "guard_attempts_per_second": 51.837395603379974,
+        "minimum_period_cycles": 475703,
+        "maximum_period_cycles": 953738,
+        "periods_over_700000_cycles": 81
+      }
+    },
+    {
+      "path": "tests/build/frame53-boundary-host",
+      "rom_sha256": "21576fae38383d84c053f440b2fc509cad173accc50e09752dc7fcbb5ffc2a73",
+      "attempts": 512,
+      "late": 0,
+      "minimum_margin_cycles": 2904,
+      "cadence": {
+        "guard_attempts_per_second": 51.837395603379974,
+        "minimum_period_cycles": 475703,
+        "maximum_period_cycles": 953733,
+        "periods_over_700000_cycles": 81
+      }
+    },
+    {
+      "path": "tests/build/frame53-admit90-host",
+      "rom_sha256": "05db6ce4f58d44fa335c668cd8b59d68132c818e2c09c1814f78296d7d35ac19",
+      "attempts": 512,
+      "late": 0,
+      "minimum_margin_cycles": 2904,
+      "cadence": {
+        "guard_attempts_per_second": 59.93696255718502,
+        "minimum_period_cycles": 470820,
+        "maximum_period_cycles": 953681,
+        "periods_over_700000_cycles": 1
+      }
+    }
+  ],
+  "ablation_interpretation": "Assembly coordinator with old admission still misses 56/512. Reserving all 93 estimated lines reaches 0/512 but only 51.84 attempts/sec; adding the upper pump bound alone does not improve that. The C 90-line policy reaches 0/512 near 59.94/sec. The retained assembly wait and 90-line policy then pass the longer sweeps. Do not attribute all zero-miss gains to language conversion alone.",
+  "avr_units": [
+    {
+      "path": "tests/build/frame53-unit",
+      "verified_static_sram_bytes": 2288,
+      "result": 165,
+      "cases": 33024,
+      "clocks": [
+        10613072,
+        10849950,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "compact_trace": false,
+      "static_sram_bytes": 2288,
+      "display_lists": 512,
+      "full_differential_frames": 32768,
+      "timed_frames": 256,
+      "assembly_mean_cycles_with_callbacks": 41457.3125,
+      "reference_mean_cycles_with_callbacks": 42382.6171875
+    },
+    {
+      "path": "tests/build/frame53-unit-compact",
+      "verified_static_sram_bytes": 1260,
+      "result": 165,
+      "cases": 33024,
+      "clocks": [
+        9163472,
+        9400307,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "compact_trace": true,
+      "static_sram_bytes": 1260,
+      "display_lists": 512,
+      "full_differential_frames": 32768,
+      "timed_frames": 256,
+      "assembly_mean_cycles_with_callbacks": 35794.8125,
+      "reference_mean_cycles_with_callbacks": 36719.94921875
+    },
+    {
+      "path": "tests/build/frame53-prep",
+      "verified_static_sram_bytes": 261,
+      "result": 165,
+      "cases": 270336,
+      "clocks": [
+        108032,
+        109222,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "legacy": false,
+      "line_estimator_cases": 262144,
+      "wait_cases": 4096,
+      "timed_calls": 4096,
+      "assembly_mean_cycles_with_wrapper": 26.375,
+      "reference_mean_cycles_with_wrapper": 26.66552734375
+    },
+    {
+      "path": "tests/build/frame53-prep-legacy",
+      "verified_static_sram_bytes": 261,
+      "result": 165,
+      "cases": 270336,
+      "clocks": [
+        108032,
+        109222,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "legacy": true,
+      "line_estimator_cases": 262144,
+      "wait_cases": 4096,
+      "timed_calls": 4096,
+      "assembly_mean_cycles_with_wrapper": 26.375,
+      "reference_mean_cycles_with_wrapper": 26.66552734375
+    }
+  ],
+  "total_avr_cases": 606720,
+  "unit_scope": "Two memory/trace layouts, each 32768 full frames against the retained C reference over 512 flash display lists, including null/invalid descriptors, caps, malformed/duplicate events, split limits, wide camera/map arithmetic and wrapping. All output metadata, ordered callback hash and a byte prefix are checked; callback shims clobber every caller-scratch register. A real Timer1-overflow ISR runs during conformance and extends benchmark time to 32 bits. Two estimator/policy variants each check all 256x256 counter/first-line pairs over four phase values, plus 4096 modeled wait/pump cases and ABI checks.",
+  "harness_repairs": "The initial miniature frame harness kept unused COMMON globals, exhausting or exceeding AVR SRAM. It was rejected; -fno-common and an explicit linked SRAM bound now leave 1808/2836 bytes free in the two valid fixtures. The callback-heavy benchmark also outgrew the old 16-bit timer; it now uses an IRQ-extended 32-bit timer. No invalid-fixture or wrapped-timer results are included.",
+  "input_latency": {
+    "before": {
+      "events": 123,
+      "endpoints": {
+        "complete_queued_cycles": {
+          "mean_ms": 0.19991384652409666,
+          "maximum_ms": 10.779547400577448,
+          "samples_under_1ms": 121
+        },
+        "first_uart_cycles": {
+          "mean_ms": 0.24299257182922834,
+          "maximum_ms": 10.8301823276422,
+          "samples_under_1ms": 121
+        },
+        "pad_uart_complete_cycles": {
+          "mean_ms": 2.5161161021884433,
+          "maximum_ms": 13.159668337735662,
+          "samples_under_1ms": 0
+        },
+        "frame_uart_complete_cycles": {
+          "mean_ms": 3.469447853134171,
+          "maximum_ms": 14.112966871487856,
+          "samples_under_1ms": 0
+        }
+      }
+    },
+    "after": {
+      "events": 123,
+      "endpoints": {
+        "complete_queued_cycles": {
+          "mean_ms": 0.025639130885134188,
+          "maximum_ms": 0.03104444838659662,
+          "samples_under_1ms": 123
+        },
+        "first_uart_cycles": {
+          "mean_ms": 0.07549700274732878,
+          "maximum_ms": 0.153127003571683,
+          "samples_under_1ms": 123
+        },
+        "pad_uart_complete_cycles": {
+          "mean_ms": 2.346036973609547,
+          "maximum_ms": 2.4236669744339014,
+          "samples_under_1ms": 0
+        },
+        "frame_uart_complete_cycles": {
+          "mean_ms": 3.299370428001097,
+          "maximum_ms": 3.3770004288254514,
+          "samples_under_1ms": 0
+        }
+      }
+    },
+    "scope": "The same 123 input transitions every 16 Field calls; sample available at Field through actual FIFO/device UART bytes validated for CRC, escaping and payload. Excludes physical polling interval and network/host processing; not all possible arrival phases."
+  },
+  "validation": {
+    "primary_local_scene_checks": 44000,
+    "primary_network_scene_checks": 4000,
+    "extended_host_scene_checks": 22000,
+    "total_scene_checks": 70000,
+    "all_scene_checks_passed": true,
+    "render_deadline_gate_passed": true,
+    "client_all_offered_records_after_drain": true,
+    "host_regressions_controls_respawn_passed": true,
+    "live_room_passed": false
+  },
+  "live_room_limitation": "Build 53 still reports E1/invalid request at solo startup. The same failure was reproduced with unchanged build 51 during build 52 validation (tests/build/queue52-live-baseline51.log, retained exact baseline ROM identity). This established-session render improvement does not fix or validate live startup/late join.",
+  "client_delivery_tradeoff": "At the timed cutoff the client has applied 8234 rather than 8252 records; peer queued bytes are 263 rather than 30. Both drain all 8256 offered records with an empty final peer queue. Drain time is excluded from deadline timing. Do not infer unchanged world-state latency from the zero-miss result.",
+  "remaining_c": "The game is not fully assembly: network service/lobby/reply routing, audio asset loading and refill orchestration, title/menu/HUD orchestration, sprite descriptor/commit setup, camera/map accessors, generic compositor fallback and some kernel C utilities remain.",
+  "source_sha256": {
+    "JumpnBump.c": "2300c71704f22596878d3e2746041f5f6e6cb580c741385954f8db6c40b4e727",
+    "rcproam_spivram_mode.c": "1eac09ceafb289c748734ff80d191868ecbd977f2fdbf9e5ecfdf22d36b7ab99",
+    "videoModeRcProAm/m18_frame.S": "7bc21e3d75457a85fef36aec7cfd893e22e80a24c9b7bda0ca65dfe62e3acc63",
+    "videoModeRcProAm/m18_frame.h": "786daf3280ce2675fe9bac27b1106f80f9a35337820087d54560ce9eab637d01",
+    "gameplay/jnb_prep.S": "18ad194000f51796982db1d802d44a6d7a115befb1214b72d7806bf99cbf7d45",
+    "gameplay/jnb_prep.h": "844ef9bd8d8f1a4faa58241da72a13cd0864ce03dde6c72344eb9f1ce2374ec1",
+    "default/Makefile": "16a6b5c9ca5ad35ab3aa9659856f4ca9d1264c2905304b570797d01ff5e35d25"
+  }
+}

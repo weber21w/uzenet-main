@@ -555,6 +555,8 @@ um_byte:
     breq .Lrx_result
     cpi r18,4
     breq .Lrx_result
+    cpi r18,17
+    breq .Lrx_result
     cpi r18,14
     breq .Lrx_result
     cpi r18,25

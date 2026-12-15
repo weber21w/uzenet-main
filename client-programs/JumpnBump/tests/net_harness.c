@@ -1,0 +1,124 @@
+#define JNB_HOST_TEST 1
+#define JNB_UZENET 1
+#define JNB_NET_TEST 1
+#include "../JumpnBump.c"
+#include "../JnbUzeNet.c"
+#include <assert.h>
+#include <string.h>
+#include <stdio.h>
+SpriteStruct sprites[MAX_SPRITES];
+static u8 vram[SCREEN_TILES_V][SCREEN_TILES_H];
+static u8 oob_write;
+static u8 bad_tile;
+static u16 joypads[MAX_PLAYERS];
+
+void SetTile(u8 x,u8 y,unsigned int tile){
+    if(x >= SCREEN_TILES_H || y >= SCREEN_TILES_V){ oob_write = 1u; return; }
+    if(tile >= JNB_BG_TILE_COUNT) bad_tile = 1u;
+    vram[y][x] = (u8)tile;
+}
+void ClearVram(void){ memset(vram,0,sizeof(vram)); }
+void SetTileTable(const char *table){ (void)table; }
+void SetSpritesTileBank(u8 bank,const char *table){ (void)bank; (void)table; }
+void InitMusicPlayer(const void *patches){ (void)patches; }
+void SetMasterVolume(u8 volume){ (void)volume; }
+void TriggerFx(u8 patch,u8 volume,bool retrig){ (void)patch; (void)volume; (void)retrig; }
+u16 ReadJoypad(u8 port){ return port < MAX_PLAYERS ? joypads[port] : 0u; }
+void WaitVsync(u8 frames){ (void)frames; }
+
+
+static u16 clock_ms;
+static unsigned transmitted;
+static UnRx transmitted_rx;
+static u8 written[4][UN_BODY_MAX], written_length[4], written_count, written_read;
+u16 JnbNetTime(void){return clock_ms;}
+s16 JnbNetRead(void){return -1;}
+u8 JnbNetFree(void){return 31;}
+void JnbNetBegin(void){}
+void um_drive(u8 v){(void)v;}
+u8 um_pin(void){return 1;}
+u8 um_write(u8 v){
+    transmitted++;
+    u8 n=un_receive(&transmitted_rx,v);
+    if(n){
+        assert(written_count<4);
+        memcpy(written[written_count],transmitted_rx.data,n);
+        written_length[written_count++]=n;
+    }
+    return 1;
+}
+void un_put(u8 v){(void)v;}
+/* The TLS harness forwards CRC-decoded UART records from the game scheduler
+ * to the real ESP endpoint, including full-duplex snapshot traffic. */
+void game_begin(void){
+    memset(&transmitted_rx,0,sizeof transmitted_rx);written_count=written_read=0;
+    JnbInitGame();JnbUzeNet_Init();net.serial.phase=UM_READY;
+    net.configured=1; /* TLS harness has already delivered START's config. */
+}
+void game_service(unsigned now,unsigned pad){
+    clock_ms=now;joypads[0]=pad;
+    assert(written_count==written_read);written_count=written_read=0;
+    JnbUzeNet_Service(pad);
+}
+unsigned game_request(u8 *out){
+    if(written_read==written_count)return 0;
+    unsigned n=written_length[written_read];
+    memcpy(out,written[written_read++],n);
+    return n;
+}
+void game_reply(const u8 *v,unsigned n){
+    assert(n<=sizeof net.serial.rx.data);memcpy(net.serial.rx.data,v,n);
+    if(v[0]==UM_REPLY)net.serial.pending=net.serial.length=0;
+    accept(n);
+    sample((u8)joypads[0]);
+}
+void game_step(void){(void)JnbStepGame();}
+unsigned game_stage(void){return jnb_un_stage;}
+unsigned game_error(void){return jnb_un_error;}
+void game_stats(unsigned slot,u8 out[12]){memcpy(out,stats_text+12*slot,12);}
+unsigned game_mask(void){return jnb_un_network_mask;}
+unsigned game_local(void){return jnb_un_local_mask;}
+unsigned game_epoch(void){return net.epoch;}
+unsigned game_score(unsigned i){return player[i].bumps;}
+void game_set_score(unsigned i,unsigned v){player[i].bumps=v;}
+unsigned game_bot_mask(void){return bot_enabled;}
+unsigned game_x(unsigned i){return player[i].x;}
+unsigned game_pad(unsigned i){return player[i].pad;}
+#ifndef JNB_NET_LIBRARY
+static void reset(u8 local,u8 mask){
+    game_begin();jnb_un_local_mask=local;roster(mask,2,7);net.started=1;
+}
+int main(void){
+    u8 out[4],record[11],state[8];
+    for(u8 local=1;local<=8;local<<=1){
+        reset(local,local);net.stream=1;
+        for(u8 i=0;i<4;i++){
+            player[i].x=(32+64*i)*64;player[i].y=32*64;
+        }
+        /* All four human seats, including the first, only display authority. */
+        net.changed=1;sample(BTN_RIGHT);player_t before[4];memcpy(before,player,sizeof before);
+        assert(JnbStepGame() && !memcmp(before,player,sizeof before));
+        assert(!JnbUzeNet_Field(0,out));
+        s16 xy[2]={100*64+17,-65};memcpy(state,xy,4);
+        state[4]=42;state[5]=STATE_INVINCIBLE;state[6]=ANIM_JUMP;state[7]=1;
+        jnb_stream_pack(record,0,state,2,19);
+        net.serial.rx.data[0]=UN_SNAPSHOT_FRAME;net.serial.rx.data[1]=7;net.serial.rx.data[2]=0;
+        memcpy(net.serial.rx.data+3,record,11);stream_frame(14);
+        assert(player[0].x==xy[0] && player[0].y==xy[1] && player[0].bumps==42);
+        sample(0);assert(JnbUzeNet_Field(0,out));
+        player_t current=player[0];net.serial.rx.data[1]=6;stream_frame(14);
+        assert(!memcmp(&current,player,sizeof current));
+    }
+    reset(1,1);net.stream=1;
+    net.serial.rx.data[0]=UN_SNAPSHOT_FRAME;net.serial.rx.data[1]=7;net.serial.rx.data[2]=0;
+    net.serial.rx.data[3]=254;net.serial.rx.data[4]=3;
+    memcpy(net.serial.rx.data+5,"025 KPH00180",12);stream_frame(17);
+    assert(!memcmp(stats_text+36,"025 KPH00180",12));
+    /* Local play keeps bot physics; title selection never starts UART. */
+    JnbUzeNet_Title();JnbUzeNet_Service(BTN_START);
+    assert(!jnb_un_active && jnb_un_stage==JNB_NET_PLAY && JnbStepGame());
+    assert(bot_enabled==14);
+    puts("PASS equal authority for four online seats, immediate snapshots, stale epochs, local bot fallback");
+    return 0;
+}
+#endif

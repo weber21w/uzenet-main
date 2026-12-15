@@ -1,0 +1,199 @@
+{
+  "build": 34,
+  "rom_sha256": "aae5410f33bef668a11717aaa60234189cfc6890e7ecff3952ae3f021b52e26a",
+  "flash_bytes": 61228,
+  "static_sram_bytes": 3871,
+  "scope": "Identical sprite/camera inputs and 36 RAM tiles, music/SFX and spring/HUD changes. Complete loading guard including real interrupts and active network service. Same synthetic established UART peer rules; byte phases can change with CPU timing.",
+  "spi_wait_contract": "16 clocks of useful work plus delay after low address; 20 clocks of LPM/ST after each overlapped command/bank byte. No extra reads, writes, interrupt masking or saved registers.",
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/strip33-local",
+      "after_path": "tests/build/span34-local",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 5230,
+        "after": 8156
+      },
+      "worst_attempt": {
+        "before": 4463,
+        "after": 8647
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 150460.304,
+        "after": 146938.6182
+      },
+      "background_span_cycles": {
+        "before": 25700.70115,
+        "after": 22551.61405
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/strip33-seed7",
+      "after_path": "tests/build/span34-seed7",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 4474,
+        "after": 8214
+      },
+      "worst_attempt": {
+        "before": 19771,
+        "after": 19771
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 150462.2814,
+        "after": 146937.9673
+      }
+    },
+    {
+      "mode": "capacity",
+      "attempts": 4000,
+      "before_path": "tests/build/strip33-capacity",
+      "after_path": "tests/build/span34-capacity",
+      "on_time": {
+        "before": 4000,
+        "after": 4000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 9740,
+        "after": 13428
+      },
+      "worst_attempt": {
+        "before": 951,
+        "after": 951
+      },
+      "profiled_stack_bytes": {
+        "before": 176,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 48,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 147205.613,
+        "after": 143642.38075
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/strip33-host",
+      "after_path": "tests/build/span34-host",
+      "on_time": {
+        "before": 192,
+        "after": 315
+      },
+      "late": {
+        "before": 1808,
+        "after": 1685
+      },
+      "minimum_margin_cycles": {
+        "before": -406117,
+        "after": -403930
+      },
+      "worst_attempt": {
+        "before": 1723,
+        "after": 455
+      },
+      "profiled_stack_bytes": {
+        "before": 203,
+        "after": 203
+      },
+      "profiled_stack_headroom": {
+        "before": 21,
+        "after": 21
+      },
+      "mean_elapsed_cycles": {
+        "before": 456822.2195,
+        "after": 433139.308
+      },
+      "background_span_cycles": {
+        "before": 25705.1145,
+        "after": 22555.173
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/strip33-client",
+      "after_path": "tests/build/span34-client",
+      "on_time": {
+        "before": 219,
+        "after": 206
+      },
+      "late": {
+        "before": 1781,
+        "after": 1794
+      },
+      "minimum_margin_cycles": {
+        "before": -406080,
+        "after": -400424
+      },
+      "worst_attempt": {
+        "before": 1039,
+        "after": 1175
+      },
+      "profiled_stack_bytes": {
+        "before": 203,
+        "after": 203
+      },
+      "profiled_stack_headroom": {
+        "before": 21,
+        "after": 21
+      },
+      "mean_elapsed_cycles": {
+        "before": 449722.1725,
+        "after": 448091.6695
+      },
+      "background_span_cycles": {
+        "before": 25704.5595,
+        "after": 22554.8565
+      }
+    }
+  ],
+  "validation": {
+    "avr_spi_span_cases": 8929,
+    "local_scene_checks": 44000,
+    "network_scene_checks": 4000,
+    "browser_controls_and_respawn": true,
+    "network_deadline_gate_passed": false
+  }
+}

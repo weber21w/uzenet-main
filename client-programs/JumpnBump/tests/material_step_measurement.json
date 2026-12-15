@@ -1,0 +1,458 @@
+{
+  "build": 49,
+  "variant": "byte-stepped RAM rows and private scratch-mask row entry",
+  "rom_sha256": "c079c22a9852d9193ff87bb083e457b3b99a4c3ce8bdf0a138a005ad76ae0e62",
+  "flash_bytes": 61170,
+  "static_sram_bytes": 3871,
+  "scope": "Same scene inputs and 36 RAM tiles; full guard still includes network service through final audio fill. UART peer supplies the same per-attempt records with unchanged baud and PA7 rules. Scheduling changes physical time between attempts, so offered traffic per second can change. Guard cadence is measured separately; no 60-Hz claim.",
+  "assembly_contract": "Eight-byte-aligned RAM rows permit INC XL within destination segments; page wrap can occur only after the final pixel and X is reconstructed before the next access. The private strip entry may clobber dead count/flip registers r14:r15 and saves four registers. Public entry preserves the complete AVR ABI. No SRAM, SPI or interrupt masking changes.",
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/apply48-local",
+      "after_path": "tests/build/row49-local",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 18900,
+        "after": 20690
+      },
+      "maximum_elapsed_cycles": {
+        "before": 150387,
+        "after": 148534
+      },
+      "worst_attempt": {
+        "before": 8647,
+        "after": 17155
+      },
+      "profiled_stack_bytes": {
+        "before": 151,
+        "after": 149
+      },
+      "profiled_stack_headroom": {
+        "before": 73,
+        "after": 75
+      },
+      "mean_elapsed_cycles": {
+        "before": 135902.98915,
+        "after": 134237.93455
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840,
+          "guard_attempts_per_second": 60.05444174146464,
+          "on_time_guard_completions_per_second": 60.05444174146465,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840,
+          "guard_attempts_per_second": 60.05444174146464,
+          "on_time_guard_completions_per_second": 60.05444174146465,
+          "periods_over_700000_cycles": 0
+        }
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/apply48-seed7",
+      "after_path": "tests/build/row49-seed7",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 18997,
+        "after": 20690
+      },
+      "maximum_elapsed_cycles": {
+        "before": 150285,
+        "after": 148545
+      },
+      "worst_attempt": {
+        "before": 6967,
+        "after": 15091
+      },
+      "profiled_stack_bytes": {
+        "before": 151,
+        "after": 149
+      },
+      "profiled_stack_headroom": {
+        "before": 73,
+        "after": 75
+      },
+      "mean_elapsed_cycles": {
+        "before": 135910.1608,
+        "after": 134240.19645
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476839.999299965,
+          "guard_attempts_per_second": 60.05444182962883,
+          "on_time_guard_completions_per_second": 60.05444182962882,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840.0037501875,
+          "guard_attempts_per_second": 60.0544412691565,
+          "on_time_guard_completions_per_second": 60.0544412691565,
+          "periods_over_700000_cycles": 0
+        }
+      }
+    },
+    {
+      "mode": "capacity",
+      "attempts": 4000,
+      "before_path": "tests/build/apply48-capacity",
+      "after_path": "tests/build/row49-capacity",
+      "on_time": {
+        "before": 4000,
+        "after": 4000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 23624,
+        "after": 24397
+      },
+      "maximum_elapsed_cycles": {
+        "before": 145658,
+        "after": 144831
+      },
+      "worst_attempt": {
+        "before": 951,
+        "after": 951
+      },
+      "profiled_stack_bytes": {
+        "before": 151,
+        "after": 149
+      },
+      "profiled_stack_headroom": {
+        "before": 73,
+        "after": 75
+      },
+      "mean_elapsed_cycles": {
+        "before": 132920.062,
+        "after": 131318.2345
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476839.98649662413,
+          "guard_attempts_per_second": 60.05444344211417,
+          "on_time_guard_completions_per_second": 60.05444344211417,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 169222,
+          "budget_median": 169287.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476839.9814953738,
+          "guard_attempts_per_second": 60.05444407198439,
+          "on_time_guard_completions_per_second": 60.05444407198439,
+          "periods_over_700000_cycles": 0
+        }
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/apply48-host",
+      "after_path": "tests/build/row49-host",
+      "on_time": {
+        "before": 1361,
+        "after": 1660
+      },
+      "late": {
+        "before": 639,
+        "after": 340
+      },
+      "minimum_margin_cycles": {
+        "before": -350256,
+        "after": -334065
+      },
+      "maximum_elapsed_cycles": {
+        "before": 490097,
+        "after": 486635
+      },
+      "worst_attempt": {
+        "before": 1587,
+        "after": 1271
+      },
+      "profiled_stack_bytes": {
+        "before": 178,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 46,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 252807.33,
+        "after": 203958.404
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 116355,
+          "budget_median": 161562.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476842.54027013504,
+          "guard_attempts_per_second": 60.05412181509074,
+          "on_time_guard_completions_per_second": 40.866829895169246,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 128426,
+          "budget_median": 164919.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476843.79589794896,
+          "guard_attempts_per_second": 60.05396368023328,
+          "on_time_guard_completions_per_second": 49.84478985459363,
+          "periods_over_700000_cycles": 0
+        }
+      },
+      "average_network_service_cycles": {
+        "before": 19280.932,
+        "after": 18789.771
+      },
+      "maximum_network_service_cycles": {
+        "before": 20868,
+        "after": 21033
+      },
+      "network_rx_bytes": {
+        "before": 92865,
+        "after": 92865
+      },
+      "network_tx_bytes": {
+        "before": 115664,
+        "after": 115661
+      },
+      "network_accepted_state_updates": {
+        "before": 2063,
+        "after": 2063
+      },
+      "network_pump_calls": {
+        "before": 171,
+        "after": 249
+      },
+      "network_pump_restore_checks": {
+        "before": 171,
+        "after": 249
+      },
+      "network_pump_blocked_rasters": {
+        "before": 0,
+        "after": 0
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/apply48-client",
+      "after_path": "tests/build/row49-client",
+      "on_time": {
+        "before": 1754,
+        "after": 1812
+      },
+      "late": {
+        "before": 246,
+        "after": 188
+      },
+      "minimum_margin_cycles": {
+        "before": -334036,
+        "after": -332252
+      },
+      "maximum_elapsed_cycles": {
+        "before": 472015,
+        "after": 463995
+      },
+      "worst_attempt": {
+        "before": 47,
+        "after": 1663
+      },
+      "profiled_stack_bytes": {
+        "before": 178,
+        "after": 176
+      },
+      "profiled_stack_headroom": {
+        "before": 46,
+        "after": 48
+      },
+      "mean_elapsed_cycles": {
+        "before": 185846.246,
+        "after": 175592.071
+      },
+      "windows_and_cadence": {
+        "before": {
+          "budget_minimum": 130416,
+          "budget_median": 169282.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476840,
+          "guard_attempts_per_second": 60.05444174146464,
+          "on_time_guard_completions_per_second": 52.66774540726449,
+          "periods_over_700000_cycles": 0
+        },
+        "after": {
+          "budget_minimum": 130458,
+          "budget_median": 169282.0,
+          "budget_maximum": 169303,
+          "mean_start_period_cycles": 476839.9979989995,
+          "guard_attempts_per_second": 60.054441993475734,
+          "on_time_guard_completions_per_second": 54.409324446089016,
+          "periods_over_700000_cycles": 0
+        }
+      },
+      "delivery_audit": {
+        "before": {
+          "path": "tests/build/apply48-drain-after",
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8250,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 27,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 435
+        },
+        "after": {
+          "path": "tests/build/row49-client",
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8250,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 29,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 435
+        }
+      },
+      "average_network_service_cycles": {
+        "before": 15255.165,
+        "after": 15443.223
+      },
+      "maximum_network_service_cycles": {
+        "before": 18557,
+        "after": 18347
+      },
+      "network_rx_bytes": {
+        "before": 115726,
+        "after": 115722
+      },
+      "network_tx_bytes": {
+        "before": 35071,
+        "after": 35071
+      },
+      "network_accepted_state_updates": {
+        "before": 8250,
+        "after": 8250
+      },
+      "network_pump_calls": {
+        "before": 560,
+        "after": 523
+      },
+      "network_pump_restore_checks": {
+        "before": 560,
+        "after": 523
+      },
+      "network_pump_blocked_rasters": {
+        "before": 0,
+        "after": 0
+      }
+    }
+  ],
+  "validation": {
+    "row_suites": [
+      {
+        "name": "generic-public",
+        "passed": true,
+        "cases": 221185,
+        "status": 165,
+        "page_end_pixels": 2448,
+        "page_end_opaque": 1458,
+        "aligned_palette": false,
+        "byte_step": false,
+        "scratch_mask": false
+      },
+      {
+        "name": "generic-private",
+        "passed": true,
+        "cases": 221185,
+        "status": 165,
+        "page_end_pixels": 2448,
+        "page_end_opaque": 1458,
+        "aligned_palette": false,
+        "byte_step": true,
+        "scratch_mask": true
+      },
+      {
+        "name": "aligned-public",
+        "passed": true,
+        "cases": 221185,
+        "status": 165,
+        "page_end_pixels": 2448,
+        "page_end_opaque": 1458,
+        "aligned_palette": true,
+        "byte_step": true,
+        "scratch_mask": false
+      },
+      {
+        "name": "aligned-private",
+        "passed": true,
+        "cases": 221185,
+        "status": 165,
+        "page_end_pixels": 2448,
+        "page_end_opaque": 1458,
+        "aligned_palette": true,
+        "byte_step": true,
+        "scratch_mask": true
+      }
+    ],
+    "strip_suites": [
+      {
+        "name": "generic-strip",
+        "passed": true,
+        "cases": 333185,
+        "status": 165,
+        "aligned_palette": false,
+        "byte_step": true
+      },
+      {
+        "name": "aligned-strip",
+        "passed": true,
+        "cases": 333185,
+        "status": 165,
+        "aligned_palette": true,
+        "byte_step": true
+      }
+    ],
+    "total_avr_pixel_abi_cases": 1551110,
+    "local_scene_checks": 44000,
+    "network_scene_checks": 4000,
+    "browser_controls_and_respawn": true,
+    "network_deadline_gate_passed": false,
+    "live_room_smoke": true,
+    "client_delivery_audit_passed": true
+  }
+}

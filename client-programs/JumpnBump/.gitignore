@@ -1,0 +1,16 @@
+# Build products, scratch archives and local emulator configuration.
+/default/*
+!/default/Makefile
+!/default/JUMPNBMP.UZE
+/tests/build/
+/tools/tmp/
+__pycache__/
+*.pyc
+*.log
+*.bak
+*.orig
+*.rej
+# Reviewed build inputs, not separate runtime downloads.
+!data/**/*.bin
+!data/resources/*.map
+!kernel-reference/unused-upstream.tar.gz

@@ -1,0 +1,56 @@
+--- a/uzenet-room/uzenet-room-server.c
++++ b/uzenet-room/uzenet-room-server.c
+@@ -708,20 +708,23 @@
+ 	uint8_t max_players;
+ 	uint8_t frame_mode;
+ 	uint8_t seat_beacon;
++	uint8_t allow_late_join;
+ } room_game_profile_t;
+ 
+ /* Add game-specific host policy here instead of growing the AVR protocol.
+  * ROM ID is already authenticated/owned by Room's probe and RSVP machinery. */
+ static const room_game_profile_t room_game_profiles[] = {
+ 	{ {'M','E','G','A','B','M','B','R'}, ROOM_GAME_PROFILE_PAIR8,
+-	  ROOM_PAIR_FIFO_MEGABOMBER_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1 },
++	  ROOM_PAIR_FIFO_MEGABOMBER_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1, 1 },
++	{ {'J','U','M','P','N','B','M','P'}, ROOM_GAME_PROFILE_PAIR8,
++	  ROOM_PAIR_FIFO_MEGABOMBER_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1, 0 },
+ };
+ 
+ static room_game_profile_t room_game_profile_for_rom(const uint8_t rom8[8]){
+ 	for(size_t i=0; i<sizeof(room_game_profiles)/sizeof(room_game_profiles[0]); i++)
+ 		if(!memcmp(rom8, room_game_profiles[i].rom8, 8))
+ 			return room_game_profiles[i];
+-	room_game_profile_t p = { {0}, ROOM_GAME_PROFILE_GENERIC, 0, 0, 0, 0, 0 };
++	room_game_profile_t p = { {0}, ROOM_GAME_PROFILE_GENERIC, 0, 0, 0, 0, 0, 0 };
+ 	return p;
+ }
+ 
+@@ -2269,6 +2272,7 @@
+ 	if(req_slots < 1) req_slots = 1;
+ 	if(req_slots > 4) req_slots = 4;
+ 	client_t *pc = &clients[client_index];
++	room_game_profile_t probe_gp = room_game_profile_for_rom(rom8);
+ 	uint8_t want = (pc->game_profile == ROOM_GAME_PROFILE_PAIR8) ? pc->requested_local_players : 1;
+ 	if(want < 1) want = 1;
+ 	if(want > (uint8_t)req_slots) want = (uint8_t)req_slots;
+@@ -2372,11 +2376,14 @@
+ 			r->slot_count = (uint8_t)req_slots;
+ 			r->min_players = (uint8_t)(req_min > req_slots ? req_slots : req_min);
+ 
+-			/* Random MegaBomber games remain public while running. Unused fixed
+-			 * slots are client-side bots and may be claimed by waiting humans, but
+-			 * ownership activates only at an ALLOW_JOIN barrier. */
+-			r->flags = RSVP_F_START_ON_MIN | (arm ? 0 :
+-				(RSVP_F_PUBLIC | RSVP_F_ALLOW_CPU_REPLACE | RSVP_F_ALLOW_LATE_JOIN));
++			/* Fixed-slot games are public and allow humans to replace CPU seats.
++			 * Late join is per-ROM policy because it requires a game-level sync
++			 * barrier before a pending seat may enter the running simulation. */
++			{
++				uint8_t public_flags = RSVP_F_PUBLIC | RSVP_F_ALLOW_CPU_REPLACE;
++				if(probe_gp.allow_late_join) public_flags |= RSVP_F_ALLOW_LATE_JOIN;
++				r->flags = RSVP_F_START_ON_MIN | (arm ? 0 : public_flags);
++			}
+ 
+ 			/* slots already reset by alloc; keep them OPEN */
+ 			if(arm){

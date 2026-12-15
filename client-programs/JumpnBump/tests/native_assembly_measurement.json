@@ -1,0 +1,632 @@
+{
+  "build": 55,
+  "rom_sha256": "f902eb7b372e99d5080d58335708262286b1d84160d894b61e5f53dbf49d36e9",
+  "baseline_build": 54,
+  "baseline_rom_sha256": "aecc859130508de83985a4e3e4b6d164a6f56484eb01707e5bb0b1ac0a1545a3",
+  "flash_bytes": 61102,
+  "flash_free_bytes": 338,
+  "static_sram_bytes": 3871,
+  "published": false,
+  "public_build": 32,
+  "change": "The eight remaining C-derived project objects are replaced by five checked-in native AVR assembly units. No production C compilation or LTO bytecode remains. Existing hand-written assembly stays in place. C files remain references and explicit configuration variants.",
+  "provenance": "The broad final migration preserves GCC 7.3 native output and LTO decisions. Before hand edits, its entire ROM was byte-identical to build 54; the audit replays equality of the entire linked flash. This is not a claim that all routines were hand rewritten or optimized.",
+  "hand_changes": "Audio refill: use the <=64 block bound for two unsigned 32-bit remainder comparisons; advance the silence-fill destination instead of recomputing base+index. Preserve zero length, wrap, request handling, SPI calls and published ring state. No new stack/SRAM. 22 fewer flash bytes.",
+  "limits": "Canonical ATmega644/private-kernel/Mode18/Uzenet/audio/36-tile/eight-bit-controller profile only; unsupported flags or stale embedded assets/layouts are rejected. Other configurations explicitly select JNB_ALL_ASM=0. Existing AVR startup/arithmetic/memory runtime archives remain. Physical hardware untested. Render sweeps model established paced UART sessions, not real setup, internet latency/loss or physics throughput; preparation cadence is not displayed FPS.",
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/controller54-local",
+      "after_path": "tests/build/assembly55-local",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 22507,
+        "after": 22524
+      },
+      "maximum_elapsed_cycles": {
+        "before": 146751,
+        "after": 146738
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.054441584028595,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        },
+        "after": {
+          "guard_attempts_per_second": 60.05444176665441,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        }
+      },
+      "mean_elapsed_cycles": {
+        "before": 132782.35605,
+        "after": 132704.98705
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/controller54-seed7",
+      "after_path": "tests/build/assembly55-seed7",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 22068,
+        "after": 22398
+      },
+      "maximum_elapsed_cycles": {
+        "before": 147186,
+        "after": 146860
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.05444189890069,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        },
+        "after": {
+          "guard_attempts_per_second": 60.05444187371093,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        }
+      },
+      "mean_elapsed_cycles": {
+        "before": 132781.29025,
+        "after": 132701.4295
+      }
+    },
+    {
+      "mode": "capacity",
+      "attempts": 4000,
+      "before_path": "tests/build/controller54-capacity",
+      "after_path": "tests/build/assembly55-capacity",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 26367,
+        "after": 26479
+      },
+      "maximum_elapsed_cycles": {
+        "before": 142887,
+        "after": 142789
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 0,
+        "after": 0
+      },
+      "network_rx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_tx_bytes": {
+        "before": 0,
+        "after": 0
+      },
+      "network_accepted_state_updates": {
+        "before": 0,
+        "after": 0
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.054441300555524,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        },
+        "after": {
+          "guard_attempts_per_second": 60.054440765165886,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        }
+      },
+      "mean_elapsed_cycles": {
+        "before": 129869.035,
+        "after": 129831.28875
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/controller54-host",
+      "after_path": "tests/build/assembly55-host",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 3423,
+        "after": 3497
+      },
+      "maximum_elapsed_cycles": {
+        "before": 165835,
+        "after": 165740
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 1283,
+        "after": 2525
+      },
+      "network_rx_bytes": {
+        "before": 92865,
+        "after": 92865
+      },
+      "network_tx_bytes": {
+        "before": 115671,
+        "after": 115672
+      },
+      "network_accepted_state_updates": {
+        "before": 2063,
+        "after": 2063
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.054098063308004,
+          "minimum_period_cycles": 470640,
+          "maximum_period_cycles": 483061
+        },
+        "after": {
+          "guard_attempts_per_second": 59.99408431776211,
+          "minimum_period_cycles": 470640,
+          "maximum_period_cycles": 953705
+        }
+      },
+      "mean_elapsed_cycles": {
+        "before": 153110.233,
+        "after": 153025.5895
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/controller54-client",
+      "after_path": "tests/build/assembly55-client",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 7952,
+        "after": 8049
+      },
+      "maximum_elapsed_cycles": {
+        "before": 161291,
+        "after": 161188
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 654,
+        "after": 655
+      },
+      "network_rx_bytes": {
+        "before": 115489,
+        "after": 115489
+      },
+      "network_tx_bytes": {
+        "before": 35076,
+        "after": 35076
+      },
+      "network_accepted_state_updates": {
+        "before": 8234,
+        "after": 8234
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 60.05444148945355,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        },
+        "after": {
+          "guard_attempts_per_second": 60.05444306452289,
+          "minimum_period_cycles": 476802,
+          "maximum_period_cycles": 476878
+        }
+      },
+      "mean_elapsed_cycles": {
+        "before": 148403.89,
+        "after": 148299.996
+      },
+      "delivery_audit": {
+        "before": {
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8234,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 263,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 1224
+        },
+        "after": {
+          "offered_records": 8256,
+          "accepted_at_cutoff": 8234,
+          "accepted_after_drain": 8256,
+          "peer_queue_bytes_at_cutoff": 263,
+          "peer_queue_bytes_after_drain": 0,
+          "drain_core_calls": 1224
+        }
+      }
+    },
+    {
+      "mode": "host_extended",
+      "attempts": 20000,
+      "before_path": "tests/build/controller54-host-search",
+      "after_path": "tests/build/assembly55-host-search",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 750,
+        "after": 1839
+      },
+      "maximum_elapsed_cycles": {
+        "before": 166808,
+        "after": 166709
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 39776,
+        "after": 26141
+      },
+      "network_rx_bytes": {
+        "before": 902866,
+        "after": 902866
+      },
+      "network_tx_bytes": {
+        "before": 1125175,
+        "after": 1125179
+      },
+      "network_accepted_state_updates": {
+        "before": 20063,
+        "after": 20063
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 59.86584206551411,
+          "minimum_period_cycles": 469796,
+          "maximum_period_cycles": 953718
+        },
+        "after": {
+          "guard_attempts_per_second": 59.93156363155738,
+          "minimum_period_cycles": 469811,
+          "maximum_period_cycles": 953718
+        }
+      },
+      "mean_elapsed_cycles": {
+        "before": 153080.7606,
+        "after": 153023.13615
+      }
+    },
+    {
+      "mode": "host_seed7",
+      "attempts": 2000,
+      "before_path": "tests/build/controller54-host-seed7",
+      "after_path": "tests/build/assembly55-host-seed7",
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 2750,
+        "after": 2790
+      },
+      "maximum_elapsed_cycles": {
+        "before": 166525,
+        "after": 166472
+      },
+      "profiled_stack_bytes": {
+        "before": 138,
+        "after": 138
+      },
+      "profiled_stack_headroom": {
+        "before": 86,
+        "after": 86
+      },
+      "network_pump_calls": {
+        "before": 1799,
+        "after": 580
+      },
+      "network_rx_bytes": {
+        "before": 92866,
+        "after": 92866
+      },
+      "network_tx_bytes": {
+        "before": 115698,
+        "after": 115698
+      },
+      "network_accepted_state_updates": {
+        "before": 2063,
+        "after": 2063
+      },
+      "cadence": {
+        "before": {
+          "guard_attempts_per_second": 59.99439373311242,
+          "minimum_period_cycles": 469826,
+          "maximum_period_cycles": 953718
+        },
+        "after": {
+          "guard_attempts_per_second": 60.054423281658,
+          "minimum_period_cycles": 469826,
+          "maximum_period_cycles": 483854
+        }
+      },
+      "mean_elapsed_cycles": {
+        "before": 153089.672,
+        "after": 153032.861
+      }
+    }
+  ],
+  "production_link_audit": {
+    "passed": true,
+    "production_c_compile_commands": 0,
+    "production_link_lto": false,
+    "linked_native_assembly_objects": [
+      "uzeboxVideoEngineCore.o",
+      "asm_support.o",
+      "spiram.o",
+      "asm_game.o",
+      "asm_mode.o",
+      "asm_video.o",
+      "m18_blit.o",
+      "m18_background.o",
+      "m18_collect.o",
+      "m18_material_rows.o",
+      "m18_allocate.o",
+      "m18_frame.o",
+      "m18_foreground.o",
+      "m18_hot.o",
+      "m18_background_setup.o",
+      "m18_clip.o",
+      "m18_restore.o",
+      "m18_dispatch.o",
+      "jnb_mix.o",
+      "soundMixerM18Sync.o",
+      "controllers8.o",
+      "un_minimal_avr.o",
+      "jnb_stream.o",
+      "jnb_apply.o",
+      "jnb_sample.o",
+      "jnb_prep.o",
+      "jnb_queue_input.o",
+      "asm_audio.o",
+      "jnb_core.o",
+      "jnb_motion.o",
+      "jnb_physics.o",
+      "jnb_collision.o",
+      "jnb_step.o",
+      "jnb_bot.o",
+      "jnb_input.o",
+      "jnb_dispatch.o",
+      "jnb_spring_vram.o",
+      "jnb_hud_vram.o",
+      "jnb_camera.o",
+      "jnb_spawn.o"
+    ],
+    "linked_objects": 40,
+    "lto_bytecode_objects": 0,
+    "untuned_import_flash_byte_identical_to_build54": true,
+    "baseline_flash_sha256": "936145a530288319914a0ddd5b9f0d8dbe21c845091f94656c0959511357e825",
+    "baseline_rom_sha256": "aecc859130508de83985a4e3e4b6d164a6f56484eb01707e5bb0b1ac0a1545a3",
+    "candidate_rom_sha256": "f902eb7b372e99d5080d58335708262286b1d84160d894b61e5f53dbf49d36e9",
+    "unsupported_profile_rejected": true,
+    "scope": "All project code is assembled from native assembly. Existing AVR startup/arithmetic/memory runtime archives remain. Imported routines are compiler-derived; only documented hand edits add optimizations."
+  },
+  "audio_unit": {
+    "result": 165,
+    "cases": 4096,
+    "clocks": [
+      54628755,
+      55448973,
+      2728,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "static_sram_bytes": 907,
+    "assembly_mean_cycles_with_callbacks": 13337.098388671875,
+    "reference_mean_cycles_with_callbacks": 13537.346923828125,
+    "reference_assembly_sha256": "b81505a57c1951a60628e44a121a541e018f872c76e3b33f4e2396d33e201342",
+    "timer_bits": 32
+  },
+  "audio_routine_mean_cycle_reduction_percent": 1.4792302825879178,
+  "audio_unit_scope": "Complete ring/workspace/SPI-state/request comparison with ordered callback arguments and ABI preservation, all ring positions, music/no music, early exits, ring wrap, short looping clips, effect/song requests, high 32-bit remainders and cursor wrapping. Real Timer1 overflow ISR and extended 32-bit timing. Callbacks model SPI memory, so timing includes mock callback cost and is not a real SPI benchmark. The reference is the immutable pre-edit native routine whose imported hash is recorded in BASELINE.json.",
+  "fixture_repair": "An initial callback watchdog of 256 calls rejected legitimate three-byte looping music clips. The completed fixture allows 2048 calls, sufficient for a bounded 320-sample refill; no failed/incomplete fixture result is counted.",
+  "input_latency": {
+    "before": {
+      "events": 123,
+      "endpoints": {
+        "complete_queued_cycles": {
+          "mean_ms": 0.024953777849337645,
+          "maximum_ms": 0.03104444838659662
+        },
+        "first_uart_cycles": {
+          "mean_ms": 0.06683015431163658,
+          "maximum_ms": 0.1362603347632171
+        },
+        "pad_uart_complete_cycles": {
+          "mean_ms": 2.337370125173855,
+          "maximum_ms": 2.4068003056254357
+        },
+        "frame_uart_complete_cycles": {
+          "mean_ms": 3.2907035795654047,
+          "maximum_ms": 3.3601337600169856
+        }
+      }
+    },
+    "after": {
+      "events": 123,
+      "endpoints": {
+        "complete_queued_cycles": {
+          "mean_ms": 0.025391563425641812,
+          "maximum_ms": 0.03104444838659662
+        },
+        "first_uart_cycles": {
+          "mean_ms": 0.06907330855183064,
+          "maximum_ms": 0.13716827138644716
+        },
+        "pad_uart_complete_cycles": {
+          "mean_ms": 2.339613279414049,
+          "maximum_ms": 2.4077082422486655
+        },
+        "frame_uart_complete_cycles": {
+          "mean_ms": 3.292946733805599,
+          "maximum_ms": 3.3610416966402155
+        }
+      }
+    },
+    "scope": "Same sampled transitions every 16 Field calls through actual UART CRC/escaping/payload; not physical polling interval, internet/host delay or every possible arrival phase."
+  },
+  "validation": {
+    "scene_checks": 70000,
+    "render_deadline_misses": 0,
+    "avr_audio_cases": 4096,
+    "host_regressions_controls_respawn_passed": true,
+    "respawn_blink_transitions": 49,
+    "live_room_passed": false
+  },
+  "live_room_limitation": "Real solo-room startup still reports E1/invalid request, error 248, first host frame. Same pre-existing failure reproduced on unchanged build 51 in prior validation. No successful startup or late-join claim. Not published.",
+  "source_sha256": {
+    "default/Makefile": "0181ddd08d84f1c7231aa64303de6394d892beadfcb6204184d0e8500fb3bbc9",
+    "assembly/production.mk": "f7566f5de1355e1dda00bfc51568373d3325b11902fb2a6e0ef7c674131b63af",
+    "assembly/BASELINE.json": "c075c7dc545b6b042519c0b9b199e376f6cb5fba66e8bd5aac0877bacf4c98e8",
+    "assembly/game.s": "ee72352beff835b5943caf1f24215572b98264151c228cc51e54c7d46c83272b",
+    "assembly/mode.s": "bb2990193dc5c93541d7c3d284c2d96037e475128742677b695fa3c441323ba2",
+    "assembly/video.s": "3d967919392f199a2f2d43731fd080cc836e3353496cb6fd17a11da8752ae94d",
+    "assembly/audio.s": "3e13f3f7da1816b281dd759c04329c81ad011ea4feb2adde110f9988d3c929b4",
+    "assembly/support.s": "1101b3fc93c273cf66175953288428ceffb5638a178f0ea156434756a7954ca5",
+    "tools/check_assembly_profile.py": "db6e49c6541d99ff3aa61acc8220ef407253503e1776752cca52862af1edd210",
+    "tools/audit_assembly_link.py": "cc9ed4a9c1cf7d3e7e4e46045ac87fc614bf7d367f4454a412d2b3b3427baff8",
+    "tests/avr_audio_fill_test.c": "0c89cce4ab9d2436faa3a4e3dc3cd33b5e6143719b3b5ea4842a30014fc9bad7",
+    "tests/run_avr_audio_fill.py": "509000d51104b359ef9679b57e335ece8106ed8b677232dca9151c96531d8a7e"
+  }
+}

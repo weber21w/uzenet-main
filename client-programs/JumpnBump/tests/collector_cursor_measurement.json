@@ -1,0 +1,140 @@
+{
+  "build": 32,
+  "rom_sha256": "25d2b00bfe0da99a98f60ac0e6803c5297fbd6af40044d9fac036a68f5d87e44",
+  "scope": "Same sprite/camera inputs and 36 unique RAM tiles. Entire loading guard, including interrupts and network service. Synthetic established UART peer rules unchanged; byte phases can change.",
+  "flash_bytes": 61054,
+  "static_sram_bytes": 3871,
+  "precomputed_full_strip_experiment": {
+    "flash_bytes": 61654,
+    "limit": 61440,
+    "timed": false,
+    "status": "Rejected by memory gate before timing; exceeds application flash by 214 bytes. Archived under tests/build/coverage32-candidate. Not a release ROM."
+  },
+  "comparisons": [
+    {
+      "mode": "local_seed1",
+      "attempts": 20000,
+      "before_path": "tests/build/coverage30-local",
+      "after_path": "tests/build/collect32-final2-local",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 1617,
+        "after": 2511
+      },
+      "worst_attempt": {
+        "before": 15455,
+        "after": 4463
+      },
+      "mean_elapsed_cycles": {
+        "before": 154117.01885,
+        "after": 153637.2474
+      },
+      "collector_cycles": {
+        "before": 7126.63045,
+        "after": 6707.20345
+      }
+    },
+    {
+      "mode": "local_seed7",
+      "attempts": 20000,
+      "before_path": "tests/build/deadline-search30-seed7-20000",
+      "after_path": "tests/build/collect32-final2-seed7",
+      "on_time": {
+        "before": 20000,
+        "after": 20000
+      },
+      "late": {
+        "before": 0,
+        "after": 0
+      },
+      "minimum_margin_cycles": {
+        "before": 863,
+        "after": 2413
+      },
+      "worst_attempt": {
+        "before": 15091,
+        "after": 15091
+      },
+      "mean_elapsed_cycles": {
+        "before": 154118.1519,
+        "after": 153637.2397
+      }
+    },
+    {
+      "mode": "host",
+      "attempts": 2000,
+      "before_path": "tests/build/network30-host",
+      "after_path": "tests/build/collect32-final2-host",
+      "on_time": {
+        "before": 182,
+        "after": 214
+      },
+      "late": {
+        "before": 1818,
+        "after": 1786
+      },
+      "minimum_margin_cycles": {
+        "before": -410068,
+        "after": -410502
+      },
+      "worst_attempt": {
+        "before": 1211,
+        "after": 1583
+      },
+      "mean_elapsed_cycles": {
+        "before": 462471.086,
+        "after": 456875.635
+      },
+      "collector_cycles": {
+        "before": 7125.558,
+        "after": 6707.2455
+      }
+    },
+    {
+      "mode": "client",
+      "attempts": 2000,
+      "before_path": "tests/build/network30-client",
+      "after_path": "tests/build/collect32-final2-client",
+      "on_time": {
+        "before": 211,
+        "after": 202
+      },
+      "late": {
+        "before": 1789,
+        "after": 1798
+      },
+      "minimum_margin_cycles": {
+        "before": -408607,
+        "after": -407446
+      },
+      "worst_attempt": {
+        "before": 959,
+        "after": 1451
+      },
+      "mean_elapsed_cycles": {
+        "before": 454820.3515,
+        "after": 455767.668
+      },
+      "collector_cycles": {
+        "before": 7125.423,
+        "after": 6707.4315
+      }
+    }
+  ],
+  "validation": {
+    "avr_collector_cases": 848554,
+    "local_on_time_scene_checks": 44000,
+    "network_pixel_scene_checks": 4000,
+    "capacity_margin_cycles": 7351,
+    "capacity_tiles": 36,
+    "browser_controls_and_respawn": true,
+    "network_deadline_gate_passed": false
+  }
+}
