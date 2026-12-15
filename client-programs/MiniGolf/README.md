@@ -23,11 +23,25 @@ controller 2 for P2.
 - Left/Right: aim.
 - Hold A: choose power; release A: putt.
 - Hold B: pan around the course with the D-pad; release B: return.
+- Joypad B while choosing power: cancel the putt.
 - Start: pause in solo/local play. Restart clears both current-hole scores.
 - Start+Select: leave an online game. The other player receives a connection
   notice and can return to the menu with A/B.
 - At online hole results, P1 presses A to advance both players. P1 also closes
   the final results with A.
+
+Nintendo/Hyperkin SNES-port mice and combined SuperMouse reports are supported
+on either controller port. Use the physical sensitivity button on Hyperkin
+mice. There is no exclusive mouse/joypad selection: D-pad navigation, button
+presses and mouse positioning remain available together, including in local
+two-player and Uzenet play.
+
+- Move the mouse: point at menu choices or position the aim crosshair.
+- Hold the left mouse button: choose power; release it: putt.
+- Right click: back in menus. Hold and move it during aiming to pan the course.
+- Both legacy mouse buttons together: pause locally or leave an online game.
+- The hole selector has clickable Prev/Next controls. On instruction pages,
+  click the left/right edge to change pages or the center to return.
 
 Outlined balls and nearby 1/2 labels distinguish the waiting ball from the active
 ball. Balls that have not teed off are hidden until their first turn. Online
@@ -72,6 +86,27 @@ The title-return handshake keeps the second console connected until P1 has
 actually consumed its acknowledgment. Cancellation uses the shared firmware
 helper, with module reset recovery if cancellation fails.
 
+## Controller reports
+
+`MgControls.c` reads both ports in a single 32-clock transaction, with interrupts
+enabled. The first 16 bits carry digital buttons; the extension carries standard
+SNES signed-magnitude Y/X movement. A combined report retains the standard
+12-button joypad word and consumes the extension in the same update. Legacy
+mouse headers translate their left/right buttons to A/B while retaining any
+D-pad/Start/Select/B/Y bits. These header slots are inherently shared with
+ordinary A/X/sensitivity bits, so combined devices should retain the plain
+joypad word rather than advertise a legacy mouse header.
+
+Unmarked all-one extensions are treated as 16-bit-pad trailing data. A marked
+legacy mouse can use the full signed range, including `FFFF` (-127 on both
+axes). Disconnect/invalid headers clear both buttons and motion; motion is
+consumed once, and inactive players' movement is discarded.
+
+The reader uses a 12 us latch, 6 us settling/clock-low, 12 us clock-high and
+16 us byte gaps. It sends no software sensitivity commands. Stock kernel
+controller/mouse polling is disabled because this reader owns the bus; that
+does not disable the game-owned mouse support.
+
 ## Verification
 
 `make test` runs host gameplay and transport regressions under AddressSanitizer
@@ -92,6 +127,13 @@ normal game controls; short-putt fixtures then position balls near each real
 cup to check nine-hole progression, score agreement, final results and exit.
 This is not a claim that a complete nine-hole course was played without fixtures.
 Physical boards and public Internet gameplay have not been qualified.
+
+`tests/test_mouse_rom.py --emulator-root /path/to/cuzebox-ex --work /tmp/new-mouse-test`
+checks actual serial pin reports, mixed D-pad/mouse aiming, one-time motion,
+mouse GUI navigation and both local seats. `--mixed-input --shots-only` on
+`test_pair_rom.py` tests a legacy mouse and a combined report across Uzenet.
+`test_controls_wire.c` checks the shared transaction and conservative timing;
+host input/gameplay cases run under the same sanitizers as the other tests.
 
 ## Provenance and licenses
 

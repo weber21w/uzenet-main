@@ -28,11 +28,11 @@ with tarfile.open(out/'source.tar.gz','w:gz') as archive:
 prefix='/downloads/minigolf-'+str(meta['build'])+'/'
 card=f'''  <section class="card pageCard" id="minigolf">
     <h2>MiniGolf</h2>
-    <p>Uzebox &middot; v1.0 &middot; 2026-12-14 build {meta['build']} &middot; Solo, local two-player and Uzenet</p>
-    <p>Nine holes with alternating shots, separate scores and ghost balls. Other players' balls stay visible and shots pass through them.</p>
+    <p>Uzebox &middot; v{meta['version']} &middot; 2026-12-14 build {meta['build']} &middot; Solo, local two-player and Uzenet</p>
+    <p>Nine holes with alternating shots, separate scores and ghost balls. Supports SNES/Hyperkin mice and combined SuperMouse reports with simultaneous joypad buttons and mouse positioning.</p>
     <div class="downloadActions"><a class="btn primary" href="{prefix}MINIGOLF.UZE" download="MINIGOLF.UZE">Download MINIGOLF.UZE</a></div>
     <p>Copy only <code>MINIGOLF.UZE</code> to your SD card. All runtime data is embedded. No external SPI RAM is required. Online play requires provisioned custom UART-v4 Uzenet firmware and the same game build on both consoles.</p>
-    <p>Two actual AVR emulators passed local mutual-TLS Room/Identity matchmaking, shot/score agreement, nine-hole progression using short-putt fixtures, and return to title. Physical hardware and public Internet gameplay remain unqualified.</p>
+    <p>Actual AVR emulator tests passed mouse and mixed-input controls, both local seats, local mutual-TLS Room/Identity matchmaking, shot/score agreement and disconnect handling. Physical hardware and public Internet gameplay remain unqualified.</p>
     <p class="hint releaseHash">SHA-256: <code>{sha}</code></p>
     <div class="downloadLinks"><a class="textLink" href="{prefix}README.txt">Controls and release notes</a><a class="textLink" href="{prefix}SHA256SUMS.txt">Checksums</a><a class="textLink" href="{prefix}source.tar.gz">Build sources</a><a class="textLink" href="{prefix}validation.json">Test results</a></div>
   </section>

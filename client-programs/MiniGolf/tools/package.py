@@ -21,4 +21,6 @@ else:
     assert struct.unpack_from('<I',rom,405)[0]==len(payload)
     assert zlib.crc32(rom[512:512+size])==struct.unpack_from('<I',rom,334)[0]
     assert rom[512:61952].count(b'UZROMID1MINIGLF1')==1
+    marker=rom.index(b'UZROMID1MINIGLF1',512,61952)
+    assert struct.unpack_from('<I',rom,marker+16)[0]==json.loads((root/'official-rom.json').read_text())['build']
     print('Verified padded, self-contained MINIGOLF.UZE:',len(rom),'bytes; SHA-256',hashlib.sha256(rom).hexdigest())

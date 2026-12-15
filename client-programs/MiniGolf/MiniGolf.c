@@ -1,5 +1,6 @@
 #include "MiniGolf.h"
 #include "MgNet.h"
+#include "MgControls.h"
 #include "network/uzenet_rom_identity.h"
 #include "network/build.h"
 UZENET_ROM_IDENTITY_DEFINE(mg_identity,"MINIGLF1",MG_BUILD);
@@ -143,7 +144,12 @@ static u8 MgJustPressed(const MgInputState *in,u16 mask){ return (((in->current 
 static u8 MgJustReleased(const MgInputState *in,u16 mask){ return (((in->current & mask)==0u)&&((in->previous & mask)!=0u)) ? 1u:0u; }
 static void MgPollInput(MgGame *g){
 	g->input.previous=g->input.current;
-	g->input.current=ReadJoypad((g->playerCount==2 && !g->online && g->state>=MG_STATE_MAP_SUMMARY && g->state<=MG_STATE_GAME_SUMMARY)?g->activePlayer:0);
+    u8 port=(g->playerCount==2 && !g->online && g->state>=MG_STATE_MAP_SUMMARY && g->state<=MG_STATE_GAME_SUMMARY)?g->activePlayer:0;
+    MgControlReport report=MgControls_Take(port);
+    /* Consume the inactive port too, so its motion cannot leak into a turn. */
+    (void)MgControls_Take(port^1u);
+    g->input.current=report.buttons;g->input.port=port;g->input.mouse=report.mouse;
+    g->input.mouseDx=report.dx;g->input.mouseDy=report.dy;
 }
 
 static void MgLoadMap(u8 index,MgMap *dst){ memcpy_P(dst,&mg_maps[index],sizeof(MgMap)); dst->name=(const char*)pgm_read_word(&mg_map_names[index]); }
@@ -167,6 +173,54 @@ static void MgMoveCamera(MgGame *g,s8 dx,s8 dy)
 	g->cam.cameraX += dx;
 	g->cam.cameraY += dy;
 	MgFocusCamera(&g->cam, g->cam.cameraX + MG_HALF_SCREEN_W, g->cam.cameraY + MG_HALF_SCREEN_H, g->map.width, g->map.height);
+}
+
+static u8 MgCursorClamp(s16 value,u8 maximum){return value<0?0:value>maximum?maximum:(u8)value;}
+static void MgAimCursorFromDirection(MgGame *g)
+{
+    u8 p=g->input.port;const MgBall *b=&g->balls[g->activePlayer];
+    g->cursorX[p]=MgCursorClamp((s16)b->x-g->cam.cameraX+(s16)MgCos8(b->direction)*22/127,MG_SCREEN_W-1);
+    g->cursorY[p]=MgCursorClamp((s16)b->y-g->cam.cameraY-(s16)MgSin8(b->direction)*22/127,MG_SCREEN_H-1);
+}
+static void MgUpdatePointer(MgGame *g)
+{
+    u8 p=g->input.port,moved=g->input.mouseDx || g->input.mouseDy;
+    if(g->cursorState!=g->state || g->cursorPort!=p){
+        g->pointerAction=0;
+        if(g->state==MG_STATE_AIMING)MgAimCursorFromDirection(g);
+        g->cursorState=g->state;g->cursorPort=p;
+    }
+    if(g->input.mouse)g->cursorVisible[p]=1;
+    if(moved){
+        g->cursorVisible[p]=1;
+        g->cursorX[p]=MgCursorClamp((s16)g->cursorX[p]+g->input.mouseDx,MG_SCREEN_W-1);
+        g->cursorY[p]=MgCursorClamp((s16)g->cursorY[p]+g->input.mouseDy,MG_SCREEN_H-1);
+        u8 x=g->cursorX[p],y=g->cursorY[p];
+        if(g->state==MG_STATE_START_SCREEN && x>=8 && x<98 && y>=4 && y<36)g->startScreenOptionIdx=(y-4)/8;
+        else if(g->state==MG_STATE_MULTIPLAYER_SETUP && x>=8 && x<110 && y>=17 && y<37)g->setupOption=(y-17)/10;
+        else if(g->state==MG_STATE_PAUSE_MENU){
+            if(y>=46 && y<55 && x<62)g->pauseOptionIdx=0;
+            else if(y>=55)g->pauseOptionIdx=x<64?1:2;
+        }
+        else if(g->state==MG_STATE_AIMING && !MgPressed(&g->input,MG_BTN_B) && (!g->online || g->activePlayer==g->localSeat)){
+            const MgBall *b=&g->balls[g->activePlayer];
+            float dx=(float)x+g->cam.cameraX-b->x,dy=b->y-(float)y-g->cam.cameraY;
+            if(dx*dx+dy*dy>=1.0f){
+                float angle=atan2f(dy,dx)*(256.0f/6.28318530718f);
+                g->balls[g->activePlayer].direction=(u8)((s16)(angle+(angle<0?-0.5f:0.5f))&255);
+            }
+        }
+    }
+    if(g->input.current&(MG_BTN_UP|MG_BTN_DOWN|MG_BTN_LEFT|MG_BTN_RIGHT))g->pointerAction=0;
+    if(moved && g->state==MG_STATE_HOLE_SELECTION)
+        g->pointerAction=(g->cursorY[p]>=30 && g->cursorY[p]<39)?(g->cursorX[p]<64?1:2):0;
+    if(moved && g->state==MG_STATE_INSTRUCTIONS)
+        g->pointerAction=g->cursorX[p]<32?1:g->cursorX[p]>95?2:0;
+    if(g->pointerAction && MgPressed(&g->input,MG_BTN_A)){
+        g->input.current&=(u16)~MG_BTN_A;
+        if(g->state==MG_STATE_HOLE_SELECTION)g->input.current|=g->pointerAction==1?MG_BTN_UP:MG_BTN_DOWN;
+        else if(g->state==MG_STATE_INSTRUCTIONS)g->input.current|=g->pointerAction==1?MG_BTN_LEFT:MG_BTN_RIGHT;
+    }
 }
 
 static void MgBallResetPower(MgBall *b){ b->power = MG_BALL_DEFAULT_POWER; b->powerIncreasing = 1; }
@@ -215,7 +269,7 @@ static void MgLoadCurrentMap(MgGame *g){
     MgLoadMap(g->mapIndex,&g->map);g->finishedMask=0;
     for(u8 p=0;p<g->playerCount;p++){g->activePlayer=p;MgResetBallForCurrentMap(g);}
     g->activePlayer=g->mapIndex%g->playerCount;
-    g->input.current=g->input.previous=ReadJoypad(g->online?0:g->activePlayer);
+    g->input.current=g->input.previous=MgControls_Buttons(g->online?0:g->activePlayer);
 }
 static void MgStartGameAtMap(MgGame *g,u8 mapIndex,u8 singleHoleMode){ g->mapIndex = mapIndex; g->singleHoleMode = singleHoleMode; MgLoadCurrentMap(g); g->state = g->online?MG_STATE_AIMING:MG_STATE_MAP_SUMMARY; }
 static void MgAdvanceAfterHole(MgGame *g)
@@ -373,7 +427,7 @@ static void MgNextTurn(MgGame *g)
     }
     do {g->activePlayer=(g->activePlayer+1)%g->playerCount;}while(g->finishedMask&(1u<<g->activePlayer));
     g->state=MG_STATE_AIMING;
-    g->input.current=g->input.previous=ReadJoypad(g->online?0:g->activePlayer);
+    g->input.current=g->input.previous=MgControls_Buttons(g->online?0:g->activePlayer);
     g->holeNameTimer=90;
     MgFocusCamera(&g->cam,(s16)g->balls[g->activePlayer].x,(s16)g->balls[g->activePlayer].y,g->map.width,g->map.height);
 }
@@ -529,6 +583,7 @@ static void MgDrawHoleSelection(const MgGame *g)
 	nameBuf[i] = 0;
 
 	MgDrawText4x6(10,24,nameBuf,MG_WHITE);
+	MgDrawText4x6P(10,32,PSTR("< Prev"),MG_WHITE);MgDrawText4x6P(72,32,PSTR("Next >"),MG_WHITE);
 	MgDrawText4x6P(10,40,PSTR("A=Start"),MG_WHITE);
 	MgDrawText4x6P(10,48,PSTR("B=Back"),MG_WHITE);
 
@@ -754,7 +809,7 @@ void MgInit(MgGame *g,u8 mapIndex)
 {
 	memset(g,0,sizeof(MgGame));
 	(void)mapIndex;
-	g->playerCount=1;
+	g->playerCount=1;g->cursorX[0]=g->cursorX[1]=64;g->cursorY[0]=g->cursorY[1]=32;g->cursorState=255;
 	g->totalPar = MgGetTotalPar();
 	g->secondsDelta = 1.0f / 60.0f;
 	g->cam.startFlagDir = 1;
@@ -770,8 +825,11 @@ void MgTick(MgGame *g)
     if(g->online && g->state!=MG_STATE_NET_CONNECT && g->state!=MG_STATE_NET_ERROR){
         MgOnlineTick(g);
         if((g->input.current&(MG_BTN_START|MG_BTN_SELECT))==(MG_BTN_START|MG_BTN_SELECT)){MgQuitToMenu(g);return;}
-        if(g->activePlayer!=g->localSeat && (g->state==MG_STATE_AIMING || g->state==MG_STATE_CHOOSING_POWER))g->input.current=g->input.previous=0;
+        if(g->activePlayer!=g->localSeat && (g->state==MG_STATE_AIMING || g->state==MG_STATE_CHOOSING_POWER)){
+            g->input.current=g->input.previous=0;g->input.mouseDx=g->input.mouseDy=0;
+        }
     }
+    MgUpdatePointer(g);
 	g->secondsDelta = 1.0f / 60.0f;
 	if(g->holeNameTimer) g->holeNameTimer--;
 
@@ -835,12 +893,14 @@ void MgTick(MgGame *g)
 		{
 			if(MgPressed(&g->input,MG_BTN_LEFT)) g->balls[g->activePlayer].direction += MG_AIM_STEP;
 			if(MgPressed(&g->input,MG_BTN_RIGHT)) g->balls[g->activePlayer].direction -= MG_AIM_STEP;
+			if(MgPressed(&g->input,MG_BTN_LEFT|MG_BTN_RIGHT))MgAimCursorFromDirection(g);
 			if(MgJustPressed(&g->input,MG_BTN_A)){ g->state = MG_STATE_CHOOSING_POWER; MgBallResetPower(&g->balls[g->activePlayer]); }
 		}
 	}
 	else if(g->state == MG_STATE_CHOOSING_POWER)
 	{
 		if(!g->online && MgJustPressed(&g->input,MG_BTN_START)){ g->stateBeforePause = g->state; g->pauseOptionIdx = 0; g->state = MG_STATE_PAUSE_MENU; }
+		else if(MgJustPressed(&g->input,MG_BTN_B))g->state=MG_STATE_AIMING;
 		else
 		{
 			if(g->balls[g->activePlayer].powerIncreasing)
@@ -862,6 +922,7 @@ void MgTick(MgGame *g)
 		if(MgPressed(&g->input,MG_BTN_RIGHT)) MgMoveCamera(g,2,0);
 		if(MgPressed(&g->input,MG_BTN_UP)) MgMoveCamera(g,0,-2);
 		if(MgPressed(&g->input,MG_BTN_DOWN)) MgMoveCamera(g,0,2);
+        if(g->input.mouseDx || g->input.mouseDy)MgMoveCamera(g,g->input.mouseDx,g->input.mouseDy);
 		if(!g->online && MgJustPressed(&g->input,MG_BTN_START)){ g->stateBeforePause = MG_STATE_AIMING; g->pauseOptionIdx = 0; g->state = MG_STATE_PAUSE_MENU; }
 		else if(!MgPressed(&g->input,MG_BTN_B)) g->state = MG_STATE_AIMING;
 	}
@@ -959,6 +1020,12 @@ void MgDisplay(const MgGame *g)
 		if(g->holeNameTimer || g->state == MG_STATE_AIMING || g->state == MG_STATE_CHOOSING_POWER) MgDrawHoleNameHud(g);
 		if(g->state == MG_STATE_MAP_COMPLETE) MgDrawMapCompleteSummary(g);
 	}
+    u8 p=g->input.port;
+    if(g->cursorVisible[p] && g->state!=MG_STATE_BALL_IN_MOTION && g->state!=MG_STATE_NET_SYNC &&
+       (!g->online || g->state!=MG_STATE_AIMING || g->activePlayer==g->localSeat)){
+        s16 x=g->cursorX[p],y=g->cursorY[p];
+        ArduboyDrawLine(x-3,y,x+3,y,MG_INVERT);ArduboyDrawLine(x,y-3,x,y+3,MG_INVERT);
+    }
 	ArduboyDisplay();
 }
 
@@ -966,8 +1033,8 @@ MgGame mg_game;
 int main(void)
 {
 	MgGame *game=&mg_game;
-	MgInit(game,0);
+	MgControls_Init();MgInit(game,0);
 	UZENET_ROM_IDENTITY_KEEP(mg_identity);
-	while(1){ MgNetWaitVsync();MgNetPoll(); MgTick(game); MgDisplay(game); }
+	while(1){ MgNetWaitVsync();MgNetPoll(); MgControls_Poll();MgTick(game); MgDisplay(game); }
 	return 0;
 }

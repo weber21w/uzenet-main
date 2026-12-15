@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include "../MgControls.c"
 #define main cartridge_main
 #include "../MiniGolf.c"
 #undef main
@@ -19,7 +20,7 @@ DRAW(ArduboyFillRect,(s16 x,s16 y,u8 w,u8 h,u8 c))
 DRAW(ArduboyDrawCircle,(s16 x,s16 y,u8 r,u8 c))
 DRAW(ArduboyFillCircle,(s16 x,s16 y,u8 r,u8 c))
 DRAW(ArduboyDrawBitmap,(s16 x,s16 y,const u8 *b,u8 w,u8 h,u8 c))
-static void fresh(MgGame *g,u8 count){MgInit(g,0);g->playerCount=count;MgStartGameAtMap(g,0,0);g->state=MG_STATE_AIMING;}
+static void fresh(MgGame *g,u8 count){MgControls_Init();MgInit(g,0);g->playerCount=count;MgStartGameAtMap(g,0,0);g->state=MG_STATE_AIMING;}
 static void stop(MgGame *g){for(u16 n=0;g->state==MG_STATE_BALL_IN_MOTION && n<1810;n++)MgStepBalls(g);assert(g->state!=MG_STATE_BALL_IN_MOTION);}
 static void deliver(MgGame *from,MgGame *to){
     assert(from->outgoingLength);memcpy(to->incoming,from->outgoing,from->outgoingLength);
@@ -60,5 +61,46 @@ int main(void){
     MgPacket(&b,1);b.outgoing[5]=0;b.outgoing[6]=20;b.outgoingLength=7;
     memcpy(a.incoming,b.outgoing,7);a.incomingLength=7;MgAcceptPacket(&a);assert(a.state==MG_STATE_NET_ERROR);
     fresh(&a,1);a.balls[0].power=20;MgLaunchShot(&a);stop(&a);assert(a.activePlayer==0);
+    /* Combined reports retain every digital button and BOTH signed axes. */
+    MgControls_Decode(0,MG_BTN_UP|MG_BTN_LEFT|MG_BTN_A,0x8507);
+    MgControlReport input=MgControls_Take(0);
+    assert(input.buttons==(MG_BTN_UP|MG_BTN_LEFT|MG_BTN_A) && input.dx==7 && input.dy==-5);
+    input=MgControls_Take(0);assert(input.buttons&MG_BTN_A);assert(!input.dx && !input.dy);
+    MgControls_Decode(0,MG_BTN_RIGHT,0xffff);input=MgControls_Take(0);
+    assert(input.buttons==MG_BTN_RIGHT && !input.dx && !input.dy);
+    MgControls_Decode(0,0x8000|0x200,0x087f);input=MgControls_Take(0);
+    assert(input.buttons==MG_BTN_A && input.dx==127 && input.dy==8);
+    MgControls_Decode(0,0x8000|0x100,0xffff);input=MgControls_Take(0);
+    assert(input.buttons==MG_BTN_B && input.dx==-127 && input.dy==-127);
+    MgControls_Decode(0,0x8000|MG_BTN_UP|0x200,0x0102);input=MgControls_Take(0);
+    assert(input.buttons==(MG_BTN_UP|MG_BTN_A) && input.dx==2 && input.dy==1);
+    MgControls_Decode(0,0xffff,0x0123);input=MgControls_Take(0);assert(!input.buttons && !input.dx && !input.dy);
+    /* D-pad menus still work after the mouse hovered a different row. */
+    fresh(&a,1);a.state=MG_STATE_START_SCREEN;a.cursorX[0]=20;a.cursorY[0]=8;
+    MgControls_Decode(0,MG_BTN_DOWN,0x0001);MgTick(&a);assert(a.startScreenOptionIdx==1);
+    MgControls_Decode(0,0,0);MgTick(&a);MgControls_Decode(0,MG_BTN_A,0);MgTick(&a);
+    assert(a.state==MG_STATE_HOLE_SELECTION);
+    /* Mouse and D-pad aiming contribute during the same update. */
+    fresh(&a,1);a.cursorState=MG_STATE_AIMING;a.cursorPort=0;
+    a.cursorX[0]=80;a.cursorY[0]=32;
+    MgGame reference=a;
+    MgControls_Decode(0,0,0x8507);MgTick(&reference);
+    MgControls_Decode(0,MG_BTN_LEFT,0x8507);MgTick(&a);
+    assert(a.balls[0].direction==(u8)(reference.balls[0].direction+MG_AIM_STEP));
+    u8 oldDirection=a.balls[0].direction;
+    MgControls_Decode(0,0,0);MgTick(&a);assert(a.balls[0].direction==oldDirection);
+    /* Stock mouse buttons select power and putt, and the inactive local
+     * port cannot move the active player's aim. */
+    MgControls_Decode(0,0x8200,0);MgTick(&a);assert(a.state==MG_STATE_CHOOSING_POWER);
+    MgControls_Decode(0,0x8000,0);MgTick(&a);assert(a.state==MG_STATE_BALL_IN_MOTION && a.strokes[0][0]==1);
+    fresh(&a,2);a.activePlayer=1;oldDirection=a.balls[1].direction;
+    MgControls_Decode(0,MG_BTN_LEFT|MG_BTN_A,0x1020);MgControls_Decode(1,0,0);MgTick(&a);
+    assert(a.state==MG_STATE_AIMING && a.balls[1].direction==oldDirection);
+    MgControls_Decode(1,MG_BTN_A,0x0102);MgTick(&a);assert(a.state==MG_STATE_CHOOSING_POWER);
+    /* A network spectator's local pointer does not alter the remote shot. */
+    fresh(&a,2);a.online=1;a.localSeat=1;oldDirection=a.balls[0].direction;
+    MgControls_Decode(0,MG_BTN_LEFT|MG_BTN_A,0x4030);MgTick(&a);
+    assert(a.state==MG_STATE_AIMING && a.balls[0].direction==oldDirection);
     puts("PASS: alternating/skip turns, starter rotation, restart scores, ghost balls, stroke cap, delayed online reconciliation, ownership and single-player");
+    puts("PASS: combined digital/mouse reports, legacy mouse buttons, signed X/Y, one-time motion consumption, mixed menu/aim input, mouse putting and per-turn ownership");
 }

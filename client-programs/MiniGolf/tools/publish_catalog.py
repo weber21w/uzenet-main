@@ -20,6 +20,7 @@ def main():
     p.add_argument('--backup',type=Path,required=True)
     p.add_argument('--actor',type=int,required=True)
     p.add_argument('--build',type=int,required=True)
+    p.add_argument('--version',default='1.1')
     args=p.parse_args();sys.path.insert(0,str(args.api_dir))
     from account_store import AccountStore
     from rom_identity import validate_uze_identity
@@ -38,9 +39,9 @@ def main():
     with path.open('xb') as out:
         out.write(data);out.flush();os.fsync(out.fileno())
     os.chmod(path,0o640)
-    values=('MINIGLF1',args.build,'MiniGolf','1.0',
-        'Nine holes, solo, local two-player and Uzenet alternating shots with ghost balls.',
-        'Ghost-ball multiplayer. Shot settlement and scores confirmed between turns. Two-emulator local TLS/UDP tests; physical hardware and public Internet gameplay unqualified.',
+    values=('MINIGLF1',args.build,'MiniGolf',args.version,
+        'Nine holes, solo, local two-player and Uzenet ghost-ball play. Joypads, SNES/Hyperkin mice and combined SuperMouse reports.',
+        'Simultaneous joypad buttons and mouse positioning, mouse menus/aim/power/putt, both local ports and Uzenet mixed controls. Verified serial reports and local TLS/UDP emulators; physical hardware and public Internet gameplay unqualified.',
         'MINIGOLF.UZE',name,len(data),sha,'maintenance')
     try:
         if old:row=store.update_official_rom(args.actor,old['id'],*values)

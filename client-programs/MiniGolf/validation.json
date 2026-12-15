@@ -1,120 +1,94 @@
 {
   "passed": true,
-  "identity_service": "real",
-  "ordinary_shots": 4,
-  "short_putt_fixture_holes": 9,
-  "trace": [
-    {
-      "shot": 1,
-      "scores": [
-        1,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "shot": 2,
-      "scores": [
-        1,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "shot": 3,
-      "scores": [
-        2,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "shot": 4,
-      "scores": [
-        2,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        2,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ]
-    }
-  ],
-  "rom_sha256": "1222d7a78cce34617b00b89566ddd0c275596eaa436ef9a0dbb2cb45ad08d540",
-  "build": 2026121401,
-  "flash_bytes": 41948,
-  "static_sram_bytes": 2844,
+  "build": 2026121402,
+  "version": "1.1",
+  "rom_sha256": "c8a7aea98bb77aef0494305d6028fa4c58baf06504298a3c18ea1c38b3071071",
+  "flash_bytes": 44326,
+  "static_sram_bytes": 2867,
   "host_sanitizers": [
     "address",
     "undefined"
   ],
   "host_gameplay": "passed",
   "host_transport": "passed",
+  "host_controller_wire": "passed: 32 shared clocks, both ports, signed X/Y, latch/low/high/byte-gap timings",
   "packaged_solo_and_both_local_controllers": "passed",
-  "packaging": "padded UZE with packrom dependency payload; CRC, identity, payload verified",
+  "mouse_rom": {
+    "passed": true,
+    "checks": [
+      "both ports: simultaneous button word and signed X/Y through GPIO",
+      "combined mouse aiming plus D-pad in one update; no replayed motion",
+      "legacy SNES/Hyperkin report: left-button power and release-to-putt",
+      "mouse hover, then D-pad menu navigation, then mouse click",
+      "local P2 mouse aim/putt with inactive P1 pad/mouse ignored"
+    ],
+    "hardware": "emulated serial reports; physical devices untested"
+  },
+  "network_shots": {
+    "passed": true,
+    "identity_service": "real",
+    "ordinary_shots": 2,
+    "mixed_mouse_and_pad": true,
+    "explicit_disconnect": true,
+    "trace": [
+      {
+        "shot": 1,
+        "scores": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "shot": 2,
+        "scores": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "network_progression": {
+    "passed": true,
+    "identity_service": "real",
+    "ordinary_shots": 0,
+    "mixed_mouse_and_pad": true,
+    "short_putt_fixture_holes": 9,
+    "trace": []
+  },
+  "packaging": "single padded UZE with packrom dependency payload; CRC, identity/build and payload verified",
+  "clean_build": "byte-identical from client-programs/MiniGolf; default wrapper also verified",
   "physical_hardware": "not tested",
-  "public_internet_gameplay": "not tested",
-  "clean_build": "byte-identical from client-programs/MiniGolf",
-  "explicit_disconnect": true,
-  "network_scenarios": [
-    "Four ordinary shots, explicit leave, peer notification and return to menu",
-    "Nine short-putt fixture holes, final scores and agreed exit"
-  ]
+  "public_internet_gameplay": "not tested"
 }

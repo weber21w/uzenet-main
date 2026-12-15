@@ -15,14 +15,20 @@ import time
 
 ROOT=Path(__file__).resolve().parents[1]
 def layout():
-    fields=['state','activePlayer','localSeat','online','shotSequence','mapIndex','strokes','balls','finishedMask','outgoingLength','incomingLength','syncStage']
-    extra=['sizeof(MgBall)','offsetof(MgBall,power)','offsetof(MgBall,direction)','offsetof(MgGame,map)+offsetof(MgMap,end)']
+    fields=['state','activePlayer','localSeat','online','shotSequence','mapIndex','strokes','balls','finishedMask','outgoingLength','incomingLength','syncStage','input','cursorX','cursorY','cursorVisible','startScreenOptionIdx','setupOption']
+    extra=['sizeof(MgBall)','offsetof(MgBall,power)','offsetof(MgBall,direction)','offsetof(MgGame,map)+offsetof(MgMap,end)','sizeof(MgControlReport)']
     source=ROOT/'build/layout.c'
-    source.write_text('#include "MiniGolf.h"\n#include <stddef.h>\nconst u16 layout[] PROGMEM={'+','.join('offsetof(MgGame,'+f+')' for f in fields)+','+','.join(extra)+'};\n')
+    source.write_text('#include "MiniGolf.h"\n#include "MgControls.h"\n#include <stddef.h>\nconst u16 layout[] PROGMEM={'+','.join('offsetof(MgGame,'+f+')' for f in fields)+','+','.join(extra)+'};\n')
     subprocess.run(['avr-gcc','-mmcu=atmega644','-DVIDEO_MODE=22','-I'+str(ROOT/'kernel'),'-I'+str(ROOT),'-c',str(source),'-o',str(ROOT/'build/layout.o')],check=True)
     subprocess.run(['avr-objcopy','-j','.progmem.data','-O','binary',str(ROOT/'build/layout.o'),str(ROOT/'build/layout.bin')],check=True)
     data=struct.unpack('<'+'H'*(len(fields)+len(extra)),(ROOT/'build/layout.bin').read_bytes())
-    return dict(zip(fields+['ballSize','power','direction','cup'],data))
+    return dict(zip(fields+['ballSize','power','direction','cup','reportSize'],data))
+
+def wire_packet(buttons,dx=0,dy=0):
+    def axis(n):return (128 if n<0 else 0)|min(127,abs(n))
+    extension=(axis(dy)<<8)|axis(dx)
+    reversed_bits=int(f'{extension:016b}'[::-1],2)
+    return buttons|(reversed_bits<<16)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -31,6 +37,7 @@ def main():
     p.add_argument('--work',required=True,type=Path)
     p.add_argument('--ordinary-shots',type=int,default=4,help='Use 0 for the separate nine-hole progression check')
     p.add_argument('--shots-only',action='store_true',help='Test ordinary shots and explicit disconnect instead of fixture holes')
+    p.add_argument('--mixed-input',action='store_true',help='Use a legacy SNES mouse on one console and a combined pad/mouse report on the other')
     args=p.parse_args();sys.path.insert(0,str(args.emulator_root/'tools'))
     from uzenet_local import LocalNetwork,port
     from cuzebox_api import CUzeBoxApi
@@ -77,7 +84,13 @@ def main():
         print('Matched two authenticated AVR clients:',seats,flush=True)
         for shot in range(args.ordinary_shots):
             owner=seats[value(0,'activePlayer')]
-            button(owner,256)
+            if args.mixed_input:
+                cmd(owner,f'SET_INPUT 0 {wire_packet(0x8000 if owner==seats[0] else 64,7,-5)} 6')
+                cmd(owner^1,f'SET_INPUT 0 {wire_packet(64,12,3)} 6')
+                time.sleep(.2)
+                cmd(owner,'CLEAR_INPUT 0');cmd(owner^1,'CLEAR_INPUT 0');time.sleep(.1)
+                button(owner,0x8200 if owner==seats[0] else 256)
+            else:button(owner,256)
             wait(lambda:all(value(i,'state')==4 for i in range(2)) and read(0,'shotSequence',2)[0]==shot+1,'shot reconciliation')
             agree();trace.append({'shot':shot+1,'scores':read(0,'strokes',18)})
             print('Confirmed ordinary shot',shot+1,flush=True)
@@ -88,7 +101,7 @@ def main():
                 assert time.monotonic()<until,'explicit disconnect did not propagate';time.sleep(.05)
             button(1,256)
             assert value(1,'state')==0
-            result={'passed':True,'identity_service':'real','ordinary_shots':args.ordinary_shots,'explicit_disconnect':True,'trace':trace}
+            result={'passed':True,'identity_service':'real','ordinary_shots':args.ordinary_shots,'mixed_mouse_and_pad':args.mixed_input,'explicit_disconnect':True,'trace':trace}
             (args.work/'result.json').write_text(json.dumps(result,indent=2)+'\n')
             print('PASS: ordinary paired AVR shots, canonical positions/scores, explicit leave, peer notification and return to menu',flush=True)
             return
@@ -103,17 +116,17 @@ def main():
                     ball=bases[i]+offsets['balls']+active*offsets['ballSize']
                     write(i,ball,struct.pack('<ff',cup[0]-3,cup[1]))
                     write(i,ball+offsets['direction'],[0]);cmd(i,'RESUME')
-                button(owner,256)
+                button(owner,0x8200 if args.mixed_input and owner==seats[0] else 256)
                 expected=9 if putt==1 else 4
                 wait(lambda:all(value(i,'state')==expected for i in range(2)),f'hole {hole+1} putt {putt+1}')
                 agree()
             cmd(0,'SCREENSHOT '+str(args.work.resolve()/f'hole-{hole+1}.bmp'))
-            button(seats[0],256)
+            button(seats[0],0x8200 if args.mixed_input else 256)
             print('Confirmed fixture hole',hole+1,flush=True)
         wait(lambda:all(value(i,'state')==10 for i in range(2)),'final scores')
-        button(seats[0],256)
+        button(seats[0],0x8200 if args.mixed_input else 256)
         wait(lambda:all(value(i,'state')==0 for i in range(2)),'agreed return to title')
-        result={'passed':True,'identity_service':'real','ordinary_shots':args.ordinary_shots,'short_putt_fixture_holes':9,'trace':trace}
+        result={'passed':True,'identity_service':'real','ordinary_shots':args.ordinary_shots,'mixed_mouse_and_pad':args.mixed_input,'short_putt_fixture_holes':9,'trace':trace}
         (args.work/'result.json').write_text(json.dumps(result,indent=2)+'\n')
         print('PASS: UART-v4 entry, real TLS/Identity, matchmaking, canonical positions, nine short-putt fixture holes, final results and agreed exit',flush=True)
     finally:

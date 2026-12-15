@@ -108,7 +108,11 @@ typedef enum
 	MG_STATE_NET_ERROR
 } MgGameState;
 
-typedef struct { u16 current; u16 previous; } MgInputState;
+typedef struct {
+    u16 current,previous;
+    s8 mouseDx,mouseDy;
+    u8 port,mouse;
+} MgInputState;
 
 typedef struct
 {
@@ -140,6 +144,7 @@ typedef struct
 	u8 setupOption, syncStage, outgoingLength, incomingLength;
 	u8 outgoing[24], incoming[24];
 	u16 shotSequence, syncStarted, motionFrames;
+    u8 cursorX[2],cursorY[2],cursorVisible[2],cursorPort,cursorState,pointerAction;
 	u8 totalPar;
 
 	u8 startScreenOptionIdx;
