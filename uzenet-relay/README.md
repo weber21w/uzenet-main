@@ -86,7 +86,13 @@ most once a minute per host. `--no-chat` turns chat and announcements off.
   sudo uzenet-relay-admin hide 42           # stop showing message 42
   sudo uzenet-relay-admin block 42 [60]     # refuse its sender for 60 minutes; hides all they said
   sudo uzenet-relay-admin unblock           # lift every block
+  sudo uzenet-relay-admin stats             # how matches connected: direct or relayed
   ```
+
+  `stats` counts, today and over 7 and 30 days, the pairings that connected
+  directly and those that stayed on the relay, by address family, with
+  browser (relay-only) pairings apart. They are kept in
+  `state_dir/stats.tsv`; the lobby page shows the last 7 days.
 
   Players who already have a hidden message on screen keep it until they
   reload. Blocks are by address (for browsers, the browser's own address,
