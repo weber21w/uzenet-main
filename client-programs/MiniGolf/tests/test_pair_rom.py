@@ -177,7 +177,13 @@ def main():
             owner=seats[value(0,'activePlayer')];watcher=owner^1
             message='www mm chat abcdefghijklmnopqrstuvwx'[:35]
             key(watcher,90);wait(lambda:value(watcher,'chatEditing')==1,'keyboard Enter opens chat')
-            type_text(watcher,message+'z');key(watcher,102) # length cap ignores z, then backspace
+            type_text(watcher,message+'z')
+            wait(lambda:value(watcher,'chatLength')==len(message),'keyboard reaches message cap')
+            # Drain the final break bytes and ignored over-limit key before
+            # testing Backspace. Length 34 also occurs while initially typing.
+            target=cmd(watcher,'GET_STATE')['frame']+12
+            cmd(watcher,f'WAIT_FRAME {target} 120')
+            key(watcher,102)
             wait(lambda:value(watcher,'chatLength')==len(message)-1,'bounded keyboard message and backspace')
             type_text(watcher,message[-1]);wait(lambda:value(watcher,'chatLength')==len(message),'final keyboard character')
             expected=message.encode()

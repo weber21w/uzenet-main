@@ -10,6 +10,7 @@ volatile u8 render_lines_count;
 #define main cartridge_main
 #include "../MiniGolf.c"
 #undef main
+#include "legacy_collisions.h"
 static u16 pads[2],frames;
 u16 ReadJoypad(u8 p){return pads[p];}u16 GetVsyncCounter(void){return frames;}
 void WaitVsync(u8 n){frames+=n;}
@@ -41,7 +42,34 @@ static void deliver(MgGame *from,MgGame *to){
     to->incomingLength=from->outgoingLength;from->outgoingLength=0;MgAcceptPacket(to);
     assert(to->state!=MG_STATE_NET_ERROR);
 }
+static unsigned physicsSeed=0x1526;
+static u16 physicsRandom(void){physicsSeed=physicsSeed*1664525u+1013904223u;return physicsSeed>>16;}
+static void physicsDifferential(void){
+    for(u8 hole=0;hole<MG_MAX_MAPS;hole++){
+        MgMap map;MgLoadMap(hole,&map);
+        for(u16 sample=0;sample<2000;sample++){
+            MgBall a={0},b;
+            a.x=(s16)(physicsRandom()%(map.width*64u+1024u))/64.0f-8;
+            a.y=(s16)(physicsRandom()%(map.height*64u+1024u))/64.0f-8;
+            a.velocity.x=((s16)(physicsRandom()%19201)-9600)/64.0f;
+            a.velocity.y=((s16)(physicsRandom()%19201)-9600)/64.0f;
+            b=a;MgHandleAllCollisions(&a,&map,1.0f/120.0f);LegacyMgHandleAllCollisions(&b,&map,1.0f/120.0f);
+            assert(!memcmp(&a,&b,sizeof a));
+        }
+        for(u8 direction=0;direction<8;direction++){
+            MgBall a={0},b;a.x=map.start.x;a.y=map.start.y;a.power=150;a.direction=direction*32;MgBallStartHit(&a);b=a;
+            for(u16 frame=0;frame<600;frame++)for(u8 sub=0;sub<2;sub++){
+                a.x+=a.velocity.x/120.0f;a.y+=a.velocity.y/120.0f;b.x+=b.velocity.x/120.0f;b.y+=b.velocity.y/120.0f;
+                MgHandleAllCollisions(&a,&map,1.0f/120.0f);LegacyMgHandleAllCollisions(&b,&map,1.0f/120.0f);
+                MgBallApplyFriction(&a,1.0f/120.0f);MgBallApplyFriction(&b,1.0f/120.0f);
+                assert(!memcmp(&a,&b,sizeof a));
+            }
+        }
+    }
+    puts("PASS: conservative collision bounds match v1.4 bit-for-bit: 18,000 random states and 72 ten-second trajectories across all holes");
+}
 int main(void){
+    physicsDifferential();
     MgGame a,b;fresh(&a,2);
     a.balls[0].power=20;MgLaunchShot(&a);stop(&a);
     assert(a.activePlayer==1 && a.strokes[0][0]==1 && a.strokes[1][0]==0);
@@ -126,9 +154,9 @@ int main(void){
      * their fifth column and reserve enough space before the next letter. */
     memset(pixels,0,sizeof pixels);MgDrawChar4x6(0,0,'w',MG_WHITE);
     assert(pixels[2][4] && pixels[3][4] && pixels[4][4]);assert(MgCharAdvance('w')==6 && MgCharAdvance('o')==5);
-    memset(pixels,0,sizeof pixels);MgDrawName(0,0,"WwMm_'",6);
+    memset(sBuffer,0,sizeof sBuffer);MgDrawName(0,0,"WwMm_'",6);
     for(u8 letter=0;letter<6;letter++){
-        u8 ink=0;for(u8 y=0;y<8;y++)for(u8 x=0;x<5;x++)ink+=pixels[y][letter*6+x];assert(ink);
+        u8 ink=0;for(u8 y=0;y<8;y++)for(u8 x=0;x<5;x++)ink+=!!(sBuffer[y*16+((letter*6+x)>>3)]&(128u>>((letter*6+x)&7)));assert(ink);
     }
     fresh(&a,2);fresh(&b,2);a.online=b.online=1;a.localSeat=0;b.localSeat=1;
     a.state=MG_STATE_NET_MATCHUP;b.state=MG_STATE_NET_MATCHUP;

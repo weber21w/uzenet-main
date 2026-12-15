@@ -1,15 +1,15 @@
 {
   "passed": true,
-  "build": 2026121405,
-  "version": "1.4",
-  "rom_sha256": "906fc0e61892022d27853e0dfd7ed1f7fec4091360ad75954fb9841d92053f17",
-  "flash_bytes": 52052,
+  "build": 2026121501,
+  "version": "1.5",
+  "rom_sha256": "b8c43d6da70f3a2aafa8058396e6fdb7f0ee45b851f56449fbc9f9d1cbb9a6b1",
+  "flash_bytes": 54868,
   "static_sram_bytes": 3400,
   "host_sanitizers": [
     "address",
     "undefined"
   ],
-  "host_gameplay": "passed",
+  "host_gameplay": "passed: 18,000 random collision states and 72 ten-second trajectories match v1.4 bit-for-bit, plus gameplay/state tests",
   "host_transport": "passed",
   "host_controller_wire": "passed: shared 32 clocks, signed X/Y, button preservation and conservative timing",
   "host_text_keyboard_chat": "passed: trimmed rows, independent keyboard modifiers, bounded editing/backspace/cancel/backpressure and malformed chat validation",
@@ -41,8 +41,8 @@
       "turn_banner": "D3thAdd3r's Turn",
       "live_direction": 15,
       "power_samples": [
-        101.99998474121094,
-        130.33334350585938
+        106.99998474121094,
+        123.33332824707031
       ],
       "live_cursor": true,
       "hud_pixels_agree": true
@@ -100,7 +100,7 @@
     "passed": true,
     "identity_service": "real",
     "ordinary_shots": 0,
-    "mixed_mouse_and_pad": true,
+    "mixed_mouse_and_pad": false,
     "short_putt_fixture_holes": 9,
     "trace": []
   },
@@ -151,8 +151,8 @@
     "hardware": "emulated serial reports; physical devices untested"
   },
   "reproducible_source_build": "byte-identical ROM from client-programs/MiniGolf and default wrapper",
-  "host_raster": "passed: 88,704 clipped/aligned/partial-byte masked and transparent blits; all 8-bit span lengths/colors; pixel-reference comparison; all font lookups; background mask invariant",
-  "rendering_performance": {
+  "host_raster": "passed: 88,704 blit cases, all span lengths/colors, original circle pixels for radii 0..30, repeated textures, 20,000 clipped/reversed diagonal lines, clipped full-font glyphs and font/background invariants",
+  "historical_rendering_performance_v1_4": {
     "baseline": "v1.3 build 2026121404",
     "current": "v1.4 build 2026121405",
     "baseline_sha256": "8faad3660a7053735d2a759d2123821c078d428861f14256a0d9ededc9d48164",
@@ -187,5 +187,24 @@
         "after_ticks_per_120_frames": 120
       }
     }
+  },
+  "all_holes_chat": {
+    "passed": true,
+    "coverage": {
+      "camera_views": 81,
+      "maximum_power_fixture_shots": 27,
+      "live_network_holes": 9,
+      "live_clients": 2,
+      "chat_draft_characters": 35,
+      "text_scanlines": 48,
+      "native_profile_name_characters": 20,
+      "camera_view_frames_each": 120,
+      "fixture_shot_frames_each": 240
+    },
+    "minimum_aiming_fps": 60,
+    "minimum_moving_fps": 60,
+    "minimum_game_updates_per_second": 60,
+    "report": "tests/results/chat-all-holes-2026121501.json",
+    "limitations": "Nominal 60 Hz AVR emulation with RAM camera/shot fixtures and a separate local TLS/UDP pair. Short-putt fixtures advance the live round. Physical hardware, public Internet gameplay, continuous typing and chat flooding are not measured."
   }
 }

@@ -11,8 +11,10 @@ all: $(BUILD)/MINIGOLF.UZE
 $(GAME_OBJ) $(KERNEL_OBJ): Makefile
 $(BUILD):
 	mkdir -p $@
-network/compat.h: MiniGolf.c MiniGolf.h MgNet.c MgNet.h MgControls.c MgControls.h MgKeyboard.c MgKeyboard.h MgText.c MgText.h MgRaster.c MgRaster.h data.inc official-rom.json tools/configure.py Makefile $(wildcard network/un_*.c network/un_*.h) kernel/videoMode22/videoMode22.s
+network/compat.h: MiniGolf.c MiniGolf.h MgNet.c MgNet.h MgControls.c MgControls.h MgKeyboard.c MgKeyboard.h MgText.c MgText.h MgRaster.c MgRaster.h circle_rows.inc data.inc official-rom.json tools/configure.py Makefile $(wildcard network/un_*.c network/un_*.h) kernel/videoMode22/videoMode22.s
 	python3 tools/configure.py
+circle_rows.inc: tools/build_circle_rows.py
+	python3 tools/build_circle_rows.py
 network/build.h: network/compat.h
 	@test -f $@ || python3 tools/configure.py
 $(BUILD)/MiniGolf.o $(BUILD)/MgNet.o: network/compat.h network/build.h

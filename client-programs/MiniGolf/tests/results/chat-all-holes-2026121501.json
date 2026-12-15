@@ -1,0 +1,3941 @@
+{
+  "rom_sha256": "b8c43d6da70f3a2aafa8058396e6fdb7f0ee45b851f56449fbc9f9d1cbb9a6b1",
+  "build": 2026121501,
+  "scope": "Unmodified packaged AVR ROM; RAM map/camera/shot fixtures; idle transport; real emulated P2 keyboard GPIO polling; 2 players; 35-character draft and all 6 text rows occupied",
+  "method": "Native execution trace at completed framebuffer-copy returns, with video counter/state/camera snapshots; 9 camera views and 3 maximum-power shot directions per hole; full interior video fields measured; warmup excluded for aiming",
+  "view_frames": 120,
+  "shot_frames": 240,
+  "holes": [
+    {
+      "hole": 1,
+      "name": "Squiggly Lane",
+      "map_size": [
+        127,
+        127
+      ],
+      "views": [
+        {
+          "camera": [
+            -5,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-001.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -3,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-002.jsonl"
+          }
+        },
+        {
+          "camera": [
+            0,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-003.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            31
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-004.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -3,
+            31
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-005.jsonl"
+          }
+        },
+        {
+          "camera": [
+            0,
+            31
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-006.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            68
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-007.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -3,
+            68
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-008.jsonl"
+          }
+        },
+        {
+          "camera": [
+            0,
+            68
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-009.jsonl"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "angle": 224,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-010.jsonl"
+          }
+        },
+        {
+          "angle": 0,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-011.jsonl"
+          }
+        },
+        {
+          "angle": 192,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-012.jsonl"
+          }
+        }
+      ],
+      "minimum_aim_fps": 60.0,
+      "minimum_motion_fps": 60.0,
+      "live": {
+        "aiming": [
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-1-aiming-client-0.jsonl",
+            "moving": null
+          },
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-1-aiming-client-1.jsonl",
+            "moving": null
+          }
+        ],
+        "shot": [
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-1-moving-client-0.jsonl",
+            "moving": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            }
+          },
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-1-moving-client-1.jsonl",
+            "moving": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            }
+          }
+        ]
+      },
+      "worst_overall_aiming_fps": 60.0,
+      "worst_overall_motion_fps": 60.0,
+      "lowest_overall_game_updates_per_second": 60.0,
+      "v1_4_baseline": {
+        "worst_overall_aiming_fps": 60.0,
+        "worst_overall_motion_fps": 15.064,
+        "lowest_overall_game_updates_per_second": 59.25
+      }
+    },
+    {
+      "hole": 2,
+      "name": "Solar System",
+      "map_size": [
+        150,
+        150
+      ],
+      "views": [
+        {
+          "camera": [
+            -5,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-013.jsonl"
+          }
+        },
+        {
+          "camera": [
+            11,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-014.jsonl"
+          }
+        },
+        {
+          "camera": [
+            27,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-015.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            43
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-016.jsonl"
+          }
+        },
+        {
+          "camera": [
+            11,
+            43
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-017.jsonl"
+          }
+        },
+        {
+          "camera": [
+            27,
+            43
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-018.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            91
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-019.jsonl"
+          }
+        },
+        {
+          "camera": [
+            11,
+            91
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-020.jsonl"
+          }
+        },
+        {
+          "camera": [
+            27,
+            91
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-021.jsonl"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "angle": 224,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-022.jsonl"
+          }
+        },
+        {
+          "angle": 0,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-023.jsonl"
+          }
+        },
+        {
+          "angle": 192,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-024.jsonl"
+          }
+        }
+      ],
+      "minimum_aim_fps": 60.0,
+      "minimum_motion_fps": 60.0,
+      "live": {
+        "aiming": [
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-2-aiming-client-0.jsonl",
+            "moving": null
+          },
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-2-aiming-client-1.jsonl",
+            "moving": null
+          }
+        ],
+        "shot": [
+          {
+            "all": {
+              "sampled_video_frames": 180,
+              "completed_redraws": 180,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 179
+              }
+            },
+            "video_frames": 181,
+            "game_updates": 181,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-2-moving-client-0.jsonl",
+            "moving": {
+              "sampled_video_frames": 172,
+              "completed_redraws": 172,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 171
+              }
+            }
+          },
+          {
+            "all": {
+              "sampled_video_frames": 179,
+              "completed_redraws": 179,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 178
+              }
+            },
+            "video_frames": 180,
+            "game_updates": 180,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-2-moving-client-1.jsonl",
+            "moving": {
+              "sampled_video_frames": 180,
+              "completed_redraws": 180,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 179
+              }
+            }
+          }
+        ]
+      },
+      "worst_overall_aiming_fps": 60.0,
+      "worst_overall_motion_fps": 60.0,
+      "lowest_overall_game_updates_per_second": 60.0,
+      "v1_4_baseline": {
+        "worst_overall_aiming_fps": 30.0,
+        "worst_overall_motion_fps": 30.0,
+        "lowest_overall_game_updates_per_second": 59.672
+      }
+    },
+    {
+      "hole": 3,
+      "name": "The Diamond",
+      "map_size": [
+        128,
+        128
+      ],
+      "views": [
+        {
+          "camera": [
+            -5,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-025.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -3,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-026.jsonl"
+          }
+        },
+        {
+          "camera": [
+            0,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-027.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            32
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-028.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -3,
+            32
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-029.jsonl"
+          }
+        },
+        {
+          "camera": [
+            0,
+            32
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-030.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            69
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-031.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -3,
+            69
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-032.jsonl"
+          }
+        },
+        {
+          "camera": [
+            0,
+            69
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-033.jsonl"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "angle": 32,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 56,
+            "completed_redraws": 56,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": null,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 55
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-034.jsonl"
+          }
+        },
+        {
+          "angle": 64,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 96,
+            "completed_redraws": 96,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 95
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-035.jsonl"
+          }
+        },
+        {
+          "angle": 0,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 95,
+            "completed_redraws": 95,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 94
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-036.jsonl"
+          }
+        }
+      ],
+      "minimum_aim_fps": 60.0,
+      "minimum_motion_fps": 60.0,
+      "live": {
+        "aiming": [
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-3-aiming-client-0.jsonl",
+            "moving": null
+          },
+          {
+            "all": {
+              "sampled_video_frames": 180,
+              "completed_redraws": 180,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 179
+              }
+            },
+            "video_frames": 181,
+            "game_updates": 181,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-3-aiming-client-1.jsonl",
+            "moving": null
+          }
+        ],
+        "shot": [
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-3-moving-client-0.jsonl",
+            "moving": {
+              "sampled_video_frames": 55,
+              "completed_redraws": 55,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": null,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 54
+              }
+            }
+          },
+          {
+            "all": {
+              "sampled_video_frames": 183,
+              "completed_redraws": 183,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 182
+              }
+            },
+            "video_frames": 184,
+            "game_updates": 184,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-3-moving-client-1.jsonl",
+            "moving": {
+              "sampled_video_frames": 61,
+              "completed_redraws": 61,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 60
+              }
+            }
+          }
+        ]
+      },
+      "worst_overall_aiming_fps": 60.0,
+      "worst_overall_motion_fps": 60.0,
+      "lowest_overall_game_updates_per_second": 60.0,
+      "v1_4_baseline": {
+        "worst_overall_aiming_fps": 30.0,
+        "worst_overall_motion_fps": 12.581,
+        "lowest_overall_game_updates_per_second": 56.685
+      }
+    },
+    {
+      "hole": 4,
+      "name": "Treadmill Twist",
+      "map_size": [
+        128,
+        96
+      ],
+      "views": [
+        {
+          "camera": [
+            -5,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-037.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -3,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-038.jsonl"
+          }
+        },
+        {
+          "camera": [
+            0,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-039.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            16
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-040.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -3,
+            16
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-041.jsonl"
+          }
+        },
+        {
+          "camera": [
+            0,
+            16
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-042.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            37
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-043.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -3,
+            37
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-044.jsonl"
+          }
+        },
+        {
+          "camera": [
+            0,
+            37
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-045.jsonl"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "angle": 235,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-046.jsonl"
+          }
+        },
+        {
+          "angle": 11,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-047.jsonl"
+          }
+        },
+        {
+          "angle": 203,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-048.jsonl"
+          }
+        }
+      ],
+      "minimum_aim_fps": 60.0,
+      "minimum_motion_fps": 60.0,
+      "live": {
+        "aiming": [
+          {
+            "all": {
+              "sampled_video_frames": 180,
+              "completed_redraws": 180,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 179
+              }
+            },
+            "video_frames": 181,
+            "game_updates": 181,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-4-aiming-client-0.jsonl",
+            "moving": null
+          },
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-4-aiming-client-1.jsonl",
+            "moving": null
+          }
+        ],
+        "shot": [
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-4-moving-client-0.jsonl",
+            "moving": {
+              "sampled_video_frames": 176,
+              "completed_redraws": 176,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 175
+              }
+            }
+          },
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-4-moving-client-1.jsonl",
+            "moving": {
+              "sampled_video_frames": 183,
+              "completed_redraws": 183,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 182
+              }
+            }
+          }
+        ]
+      },
+      "worst_overall_aiming_fps": 60.0,
+      "worst_overall_motion_fps": 60.0,
+      "lowest_overall_game_updates_per_second": 60.0,
+      "v1_4_baseline": {
+        "worst_overall_aiming_fps": 20.0,
+        "worst_overall_motion_fps": 14.237,
+        "lowest_overall_game_updates_per_second": 56.75
+      }
+    },
+    {
+      "hole": 5,
+      "name": "Haunted Hallway",
+      "map_size": [
+        208,
+        192
+      ],
+      "views": [
+        {
+          "camera": [
+            -5,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-049.jsonl"
+          }
+        },
+        {
+          "camera": [
+            40,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-050.jsonl"
+          }
+        },
+        {
+          "camera": [
+            85,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-051.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            64
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-052.jsonl"
+          }
+        },
+        {
+          "camera": [
+            40,
+            64
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-053.jsonl"
+          }
+        },
+        {
+          "camera": [
+            85,
+            64
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-054.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            133
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-055.jsonl"
+          }
+        },
+        {
+          "camera": [
+            40,
+            133
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-056.jsonl"
+          }
+        },
+        {
+          "camera": [
+            85,
+            133
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-057.jsonl"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "angle": 199,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-058.jsonl"
+          }
+        },
+        {
+          "angle": 231,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-059.jsonl"
+          }
+        },
+        {
+          "angle": 167,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-060.jsonl"
+          }
+        }
+      ],
+      "minimum_aim_fps": 60.0,
+      "minimum_motion_fps": 60.0,
+      "live": {
+        "aiming": [
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-5-aiming-client-0.jsonl",
+            "moving": null
+          },
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-5-aiming-client-1.jsonl",
+            "moving": null
+          }
+        ],
+        "shot": [
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-5-moving-client-0.jsonl",
+            "moving": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            }
+          },
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-5-moving-client-1.jsonl",
+            "moving": {
+              "sampled_video_frames": 174,
+              "completed_redraws": 174,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 173
+              }
+            }
+          }
+        ]
+      },
+      "worst_overall_aiming_fps": 60.0,
+      "worst_overall_motion_fps": 60.0,
+      "lowest_overall_game_updates_per_second": 60.0,
+      "v1_4_baseline": {
+        "worst_overall_aiming_fps": 30.0,
+        "worst_overall_motion_fps": 11.234,
+        "lowest_overall_game_updates_per_second": 44.25
+      }
+    },
+    {
+      "hole": 6,
+      "name": "Options",
+      "map_size": [
+        224,
+        160
+      ],
+      "views": [
+        {
+          "camera": [
+            -5,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-061.jsonl"
+          }
+        },
+        {
+          "camera": [
+            48,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-062.jsonl"
+          }
+        },
+        {
+          "camera": [
+            101,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-063.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            48
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-064.jsonl"
+          }
+        },
+        {
+          "camera": [
+            48,
+            48
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-065.jsonl"
+          }
+        },
+        {
+          "camera": [
+            101,
+            48
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-066.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            101
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-067.jsonl"
+          }
+        },
+        {
+          "camera": [
+            48,
+            101
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-068.jsonl"
+          }
+        },
+        {
+          "camera": [
+            101,
+            101
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-069.jsonl"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "angle": 0,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-070.jsonl"
+          }
+        },
+        {
+          "angle": 32,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-071.jsonl"
+          }
+        },
+        {
+          "angle": 224,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-072.jsonl"
+          }
+        }
+      ],
+      "minimum_aim_fps": 60.0,
+      "minimum_motion_fps": 60.0,
+      "live": {
+        "aiming": [
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-6-aiming-client-0.jsonl",
+            "moving": null
+          },
+          {
+            "all": {
+              "sampled_video_frames": 180,
+              "completed_redraws": 180,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 179
+              }
+            },
+            "video_frames": 181,
+            "game_updates": 181,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-6-aiming-client-1.jsonl",
+            "moving": null
+          }
+        ],
+        "shot": [
+          {
+            "all": {
+              "sampled_video_frames": 180,
+              "completed_redraws": 180,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 179
+              }
+            },
+            "video_frames": 181,
+            "game_updates": 181,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-6-moving-client-0.jsonl",
+            "moving": {
+              "sampled_video_frames": 172,
+              "completed_redraws": 172,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 171
+              }
+            }
+          },
+          {
+            "all": {
+              "sampled_video_frames": 179,
+              "completed_redraws": 179,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 178
+              }
+            },
+            "video_frames": 180,
+            "game_updates": 180,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-6-moving-client-1.jsonl",
+            "moving": {
+              "sampled_video_frames": 180,
+              "completed_redraws": 180,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 179
+              }
+            }
+          }
+        ]
+      },
+      "worst_overall_aiming_fps": 60.0,
+      "worst_overall_motion_fps": 60.0,
+      "lowest_overall_game_updates_per_second": 60.0,
+      "v1_4_baseline": {
+        "worst_overall_aiming_fps": 28.156,
+        "worst_overall_motion_fps": 10.0,
+        "lowest_overall_game_updates_per_second": 39.56
+      }
+    },
+    {
+      "hole": 7,
+      "name": "Plinko",
+      "map_size": [
+        224,
+        216
+      ],
+      "views": [
+        {
+          "camera": [
+            -5,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-073.jsonl"
+          }
+        },
+        {
+          "camera": [
+            48,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-074.jsonl"
+          }
+        },
+        {
+          "camera": [
+            101,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-075.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            76
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-076.jsonl"
+          }
+        },
+        {
+          "camera": [
+            48,
+            76
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-077.jsonl"
+          }
+        },
+        {
+          "camera": [
+            101,
+            76
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-078.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            157
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-079.jsonl"
+          }
+        },
+        {
+          "camera": [
+            48,
+            157
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-080.jsonl"
+          }
+        },
+        {
+          "camera": [
+            101,
+            157
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-081.jsonl"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "angle": 192,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-082.jsonl"
+          }
+        },
+        {
+          "angle": 224,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-083.jsonl"
+          }
+        },
+        {
+          "angle": 160,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-084.jsonl"
+          }
+        }
+      ],
+      "minimum_aim_fps": 60.0,
+      "minimum_motion_fps": 60.0,
+      "live": {
+        "aiming": [
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-7-aiming-client-0.jsonl",
+            "moving": null
+          },
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-7-aiming-client-1.jsonl",
+            "moving": null
+          }
+        ],
+        "shot": [
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-7-moving-client-0.jsonl",
+            "moving": {
+              "sampled_video_frames": 183,
+              "completed_redraws": 183,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 182
+              }
+            }
+          },
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-7-moving-client-1.jsonl",
+            "moving": {
+              "sampled_video_frames": 172,
+              "completed_redraws": 172,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 171
+              }
+            }
+          }
+        ]
+      },
+      "worst_overall_aiming_fps": 60.0,
+      "worst_overall_motion_fps": 60.0,
+      "lowest_overall_game_updates_per_second": 60.0,
+      "v1_4_baseline": {
+        "worst_overall_aiming_fps": 20.0,
+        "worst_overall_motion_fps": 8.718,
+        "lowest_overall_game_updates_per_second": 35.25
+      }
+    },
+    {
+      "hole": 8,
+      "name": "Ricochet",
+      "map_size": [
+        176,
+        96
+      ],
+      "views": [
+        {
+          "camera": [
+            -5,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-085.jsonl"
+          }
+        },
+        {
+          "camera": [
+            24,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-086.jsonl"
+          }
+        },
+        {
+          "camera": [
+            53,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-087.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            16
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-088.jsonl"
+          }
+        },
+        {
+          "camera": [
+            24,
+            16
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-089.jsonl"
+          }
+        },
+        {
+          "camera": [
+            53,
+            16
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-090.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            37
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-091.jsonl"
+          }
+        },
+        {
+          "camera": [
+            24,
+            37
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-092.jsonl"
+          }
+        },
+        {
+          "camera": [
+            53,
+            37
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-093.jsonl"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "angle": 192,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-094.jsonl"
+          }
+        },
+        {
+          "angle": 224,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-095.jsonl"
+          }
+        },
+        {
+          "angle": 160,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-096.jsonl"
+          }
+        }
+      ],
+      "minimum_aim_fps": 60.0,
+      "minimum_motion_fps": 60.0,
+      "live": {
+        "aiming": [
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-8-aiming-client-0.jsonl",
+            "moving": null
+          },
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-8-aiming-client-1.jsonl",
+            "moving": null
+          }
+        ],
+        "shot": [
+          {
+            "all": {
+              "sampled_video_frames": 183,
+              "completed_redraws": 183,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 182
+              }
+            },
+            "video_frames": 184,
+            "game_updates": 184,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-8-moving-client-0.jsonl",
+            "moving": {
+              "sampled_video_frames": 177,
+              "completed_redraws": 177,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 176
+              }
+            }
+          },
+          {
+            "all": {
+              "sampled_video_frames": 183,
+              "completed_redraws": 183,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 182
+              }
+            },
+            "video_frames": 184,
+            "game_updates": 184,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-8-moving-client-1.jsonl",
+            "moving": {
+              "sampled_video_frames": 184,
+              "completed_redraws": 184,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 183
+              }
+            }
+          }
+        ]
+      },
+      "worst_overall_aiming_fps": 60.0,
+      "worst_overall_motion_fps": 60.0,
+      "lowest_overall_game_updates_per_second": 60.0,
+      "v1_4_baseline": {
+        "worst_overall_aiming_fps": 30.0,
+        "worst_overall_motion_fps": 10.0,
+        "lowest_overall_game_updates_per_second": 39.672
+      }
+    },
+    {
+      "hole": 9,
+      "name": "Quadrants",
+      "map_size": [
+        160,
+        160
+      ],
+      "views": [
+        {
+          "camera": [
+            -5,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-097.jsonl"
+          }
+        },
+        {
+          "camera": [
+            16,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-098.jsonl"
+          }
+        },
+        {
+          "camera": [
+            37,
+            -5
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-099.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            48
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-100.jsonl"
+          }
+        },
+        {
+          "camera": [
+            16,
+            48
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-101.jsonl"
+          }
+        },
+        {
+          "camera": [
+            37,
+            48
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-102.jsonl"
+          }
+        },
+        {
+          "camera": [
+            -5,
+            101
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-103.jsonl"
+          }
+        },
+        {
+          "camera": [
+            16,
+            101
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-104.jsonl"
+          }
+        },
+        {
+          "camera": [
+            37,
+            101
+          ],
+          "stats": {
+            "sampled_video_frames": 119,
+            "completed_redraws": 119,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 118
+            }
+          },
+          "counters": {
+            "video_frames": 120,
+            "game_updates": 120,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 120,
+            "trace": "trace-105.jsonl"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "angle": 192,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 171,
+            "completed_redraws": 171,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 170
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-106.jsonl"
+          }
+        },
+        {
+          "angle": 224,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-107.jsonl"
+          }
+        },
+        {
+          "angle": 160,
+          "power": 150,
+          "stats": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "whole_window": {
+            "sampled_video_frames": 239,
+            "completed_redraws": 239,
+            "redraws_per_second": 60.0,
+            "minimum_one_second_fps": 60,
+            "frames_without_redraw": 0,
+            "longest_redraw_gap_frames": 1,
+            "gap_histogram": {
+              "1": 238
+            }
+          },
+          "counters": {
+            "video_frames": 240,
+            "game_updates": 240,
+            "game_updates_per_second": 60.0,
+            "completed_redraws": 240,
+            "trace": "trace-108.jsonl"
+          }
+        }
+      ],
+      "minimum_aim_fps": 60.0,
+      "minimum_motion_fps": 60.0,
+      "live": {
+        "aiming": [
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-9-aiming-client-0.jsonl",
+            "moving": null
+          },
+          {
+            "all": {
+              "sampled_video_frames": 182,
+              "completed_redraws": 182,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 181
+              }
+            },
+            "video_frames": 183,
+            "game_updates": 183,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-9-aiming-client-1.jsonl",
+            "moving": null
+          }
+        ],
+        "shot": [
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-9-moving-client-0.jsonl",
+            "moving": {
+              "sampled_video_frames": 168,
+              "completed_redraws": 168,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 167
+              }
+            }
+          },
+          {
+            "all": {
+              "sampled_video_frames": 181,
+              "completed_redraws": 181,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 180
+              }
+            },
+            "video_frames": 182,
+            "game_updates": 182,
+            "game_updates_per_second": 60.0,
+            "trace": "hole-9-moving-client-1.jsonl",
+            "moving": {
+              "sampled_video_frames": 174,
+              "completed_redraws": 174,
+              "redraws_per_second": 60.0,
+              "minimum_one_second_fps": 60,
+              "frames_without_redraw": 0,
+              "longest_redraw_gap_frames": 1,
+              "gap_histogram": {
+                "1": 173
+              }
+            }
+          }
+        ]
+      },
+      "worst_overall_aiming_fps": 60.0,
+      "worst_overall_motion_fps": 60.0,
+      "lowest_overall_game_updates_per_second": 60.0,
+      "v1_4_baseline": {
+        "worst_overall_aiming_fps": 30.0,
+        "worst_overall_motion_fps": 14.746,
+        "lowest_overall_game_updates_per_second": 58.25
+      }
+    }
+  ],
+  "completed": true,
+  "version": "1.5",
+  "live_scope": "Real paired AVR ROMs, TLS/UDP Uzenet, full 35-character chat input on both clients, 20-character profile names, emulated P2 keyboard adapters",
+  "coverage": {
+    "camera_views": 81,
+    "maximum_power_fixture_shots": 27,
+    "live_network_holes": 9,
+    "live_clients": 2,
+    "chat_draft_characters": 35,
+    "text_scanlines": 48,
+    "native_profile_name_characters": 20,
+    "camera_view_frames_each": 120,
+    "fixture_shot_frames_each": 240
+  },
+  "baseline_build": 2026121405,
+  "limitations": "Nominal 60 Hz AVR emulation with RAM camera/shot fixtures and a separate local TLS/UDP pair. Short-putt fixtures advance the live round. Physical hardware, public Internet gameplay, continuous typing and chat flooding are not measured."
+}

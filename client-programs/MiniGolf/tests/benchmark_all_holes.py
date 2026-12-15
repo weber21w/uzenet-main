@@ -5,7 +5,7 @@ Uses RAM fixtures for maps, camera positions and legal maximum-power velocities.
 The real video, rendering, input and physics code runs unchanged. Transport is
 idle; the isolated MG_KEY emulator fixture enables the actual keyboard GPIO poll.
 """
-import argparse,hashlib,json,math,os,re,struct,subprocess,sys,tempfile,time
+import argparse,bisect,hashlib,json,math,os,re,struct,subprocess,sys,tempfile,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def layout():
@@ -32,6 +32,10 @@ def main():
     p.add_argument('--work',required=True,type=Path)
     p.add_argument('--view-frames',type=int,default=120)
     p.add_argument('--shot-frames',type=int,default=240)
+    p.add_argument('--view-index',type=int,default=None,help='Debug: sample one 0-based 3x3 view')
+    p.add_argument('--skip-views',action='store_true')
+    p.add_argument('--shot-directions',type=int,default=3)
+    p.add_argument('--profile',action='store_true',help='Collect per-function CPU cycles for each window')
     p.add_argument('--holes',type=int,nargs='*',default=list(range(1,10)))
     a=p.parse_args();a.work.mkdir(parents=True,exist_ok=False);sys.path.insert(0,str(a.emulator_root/'tools'))
     from cuzebox_api import CUzeBoxApi
@@ -40,6 +44,15 @@ def main():
     for line in subprocess.check_output(['avr-nm','-n',str(ROOT/'build/MiniGolf.elf')],text=True).splitlines():
         parts=line.split()
         if len(parts)==3:symbols[parts[2]]=int(parts[0],16)
+    functions={}
+    if a.profile:
+        for line in subprocess.check_output(['avr-nm','-S','-n',str(ROOT/'build/MiniGolf.elf')],text=True).splitlines():
+            parts=line.split()
+            if len(parts)==4:addr,size,kind,name=parts;has_size=int(size,16)>0
+            elif len(parts)==3:addr,kind,name=parts;has_size=False
+            else:continue
+            if kind=='T' or (kind=='t' and has_size):functions[int(addr,16)//2]=name
+    function_starts=sorted(functions)
     rom=(ROOT/'build/MINIGOLF.UZE').read_bytes();flash=rom[512:61952]
     start=symbols['Display'];disasm=subprocess.check_output(['avr-objdump','-d','--start-address='+str(start),'--stop-address='+str(start+128),str(ROOT/'build/MiniGolf.elf')],text=True)
     complete=int(re.search(r'^\s*([0-9a-f]+):.*\bret\b',disasm,re.M).group(1),16)//2;tick=symbols['MgTick']//2
@@ -81,6 +94,7 @@ def main():
             ranges=[(symbols['vsync_counter']-0x800000,2),(base+offsets['state'],2),(base+offsets['cam'],4),(base+offsets['chatEditing'],1)]
             for address,size in ranges:cmd(f'LOGICAL RANGE SRAM {address} {size}')
             cmd('LOGICAL INPUT 0 1000000')
+            if a.profile:cmd('PROFILE CLEAR')
             start_frame=int.from_bytes(bytes(cmd(f"READ_MEM SRAM {symbols['vsync_counter']-0x800000} 2")['values']),'little')
             prev_draw=count(complete);prev_tick=count(tick)
             cmd('LOGICAL START 0');run(n);cmd('LOGICAL STOP')
@@ -108,6 +122,17 @@ def main():
             capture_counters={'video_frames':span,'game_updates':last_tick-prev_tick,
                 'game_updates_per_second':round((last_tick-prev_tick)*60/span,3),
                 'completed_redraws':last_draw-prev_draw,'trace':path.name}
+            if a.profile:
+                address=0;totals={}
+                while address<32768:
+                    batch=cmd(f'READ_PROFILE {address} 128')['samples']
+                    for item in batch:
+                        if item['cycles']:
+                            index=bisect.bisect_right(function_starts,item['pc'])-1
+                            if index>=0:
+                                name=functions[function_starts[index]];totals[name]=totals.get(name,0)+item['cycles']
+                    address+=len(batch)
+                capture_counters['top_functions']=sorted(totals.items(),key=lambda item:-item[1])[:25]
             return samples
         def setup(hole,record,position):
             at_tick();data=bytearray(record)
@@ -129,21 +154,24 @@ def main():
             ptr=int.from_bytes(flash[name_addr+hole*2:name_addr+hole*2+2],'little');name=flash[ptr:flash.index(0,ptr)].decode('ascii')
             w,h=record[1:3];mx=w-128+5 if w>128 else 0;my=h-64+5 if h>64 else 0
             result={'hole':number,'name':name,'map_size':[w,h],'views':[],'shots':[]}
-            for cy in [-5,(my-5)//2,my]:
+            view_index=0
+            for cy in ([] if a.skip_views else [-5,(my-5)//2,my]):
                 for cx in [-5,(mx-5)//2,mx]:
+                    current_index=view_index;view_index+=1
+                    if a.view_index is not None and current_index!=a.view_index:continue
                     setup(hole,record,(cx+64,cy+32));run(12)
                     assert cmd('READ_SYMBOL render_lines_count')['value']==176
                     samples=measure(a.view_frames);view={'camera':list(struct.unpack('<hh',bytes(read('cam',4)))),'stats':stats(samples),'counters':dict(capture_counters),'samples':samples};result['views'].append(view);print(f'  Hole {number} view {len(result["views"])}/9: {view["stats"]["redraws_per_second"]:.1f} fps',flush=True)
             tee=tuple(record[3:5]);cup=tuple(record[5:7]);direction=round(math.atan2(tee[1]-cup[1],cup[0]-tee[0])*256/(2*math.pi))&255
-            for angle in [direction,(direction+32)&255,(direction-32)&255]:
+            for angle in [direction,(direction+32)&255,(direction-32)&255][:a.shot_directions]:
                 setup(hole,record,tee);run(12);at_tick();write('state',struct.pack('<H',8))
                 ball=base+offsets['balls'];patch(ball+offsets['velocity'],struct.pack('<ff',sin8(angle+64)*150/127,-sin8(angle)*150/127));patch(ball+offsets['direction'],[angle]);patch(ball+offsets['minVelocitySeconds'],bytes(4))
                 samples=measure(a.shot_frames,True);moving=[s for s in samples if s['state_before']==8 and s['state_after']==8]
                 result['shots'].append({'angle':angle,'power':150,'stats':stats(moving),'whole_window':stats(samples),'counters':dict(capture_counters),'samples':samples})
-            result['minimum_aim_fps']=min(v['stats']['redraws_per_second'] for v in result['views'])
-            result['minimum_motion_fps']=min(s['stats']['redraws_per_second'] for s in result['shots'] if s['stats']['sampled_video_frames'])
+            result['minimum_aim_fps']=min((v['stats']['redraws_per_second'] for v in result['views']),default=None)
+            result['minimum_motion_fps']=min((s['stats']['redraws_per_second'] for s in result['shots'] if s['stats']['sampled_video_frames']),default=None)
             report['holes'].append(result);(a.work/'results.json').write_text(json.dumps(report,indent=2)+'\n')
-            print(f"Hole {number}: {name}: aiming min {result['minimum_aim_fps']:.1f} fps, motion min {result['minimum_motion_fps']:.1f} fps",flush=True)
+            print(f"Hole {number}: {name}: aiming min {result['minimum_aim_fps']} fps, motion min {result['minimum_motion_fps']} fps",flush=True)
         report['completed']=True;(a.work/'results.json').write_text(json.dumps(report,indent=2)+'\n')
     finally:
         api.close();process.terminate();process.wait(5);log.close()

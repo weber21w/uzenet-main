@@ -8,6 +8,7 @@ import tarfile
 
 root=Path(__file__).resolve().parents[1]
 meta=json.loads((root/'official-rom.json').read_text())
+stamp=str(meta['build']);release_date=f'{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}'
 out=root/'build'/('minigolf-'+str(meta['build']))
 out.mkdir(exist_ok=False)
 rom=root/'build/MINIGOLF.UZE';sha=hashlib.sha256(rom.read_bytes()).hexdigest()
@@ -16,6 +17,9 @@ assert validation['rom_sha256']==sha and validation['passed']
 shutil.copy2(rom,out/rom.name)
 shutil.copy2(root/'README.md',out/'README.txt')
 shutil.copy2(root/'validation.json',out/'validation.json')
+report_stem='chat-all-holes-'+str(meta['build'])
+shutil.copy2(root/'tests/results'/(report_stem+'.json'),out/'all-holes-chat.json')
+shutil.copy2(root/'tests/results'/(report_stem+'.md'),out/'all-holes-chat.txt')
 if (root/'build/local-play.bmp').exists():
     from PIL import Image
     Image.open(root/'build/local-play.bmp').save(out/'gameplay.png')
@@ -30,13 +34,13 @@ with tarfile.open(out/'source.tar.gz','w:gz') as archive:
 prefix='/downloads/minigolf-'+str(meta['build'])+'/'
 card=f'''  <section class="card pageCard" id="minigolf">
     <h2>MiniGolf</h2>
-    <p>Uzebox &middot; v{meta['version']} &middot; 2026-12-14 build {meta['build']} &middot; Solo, local two-player and Uzenet</p>
-    <p>Nine holes with ghost-ball multiplayer, named matchups, turn banners and live opponent aiming. A native 6&times;8 character panel below the course shows scores, shot values and keyboard chat. Empty trailing text rows return CPU time to the game. Supports simultaneous joypad/SuperMouse input. Optimized byte-based drawing raises the emulator title benchmark from 15 to 60 redraws/sec and full-chat aiming from 30 to 60, with no added SRAM.</p>
+    <p>Uzebox &middot; v{meta['version']} &middot; {release_date} build {meta['build']} &middot; Solo, local two-player and Uzenet</p>
+    <p>Nine holes with ghost-ball multiplayer, named matchups, turn banners and live opponent aiming. A native 6&times;8 character panel below the course shows scores, shot values and keyboard chat. Empty trailing text rows return CPU time to the game. Supports simultaneous joypad/SuperMouse input. v1.5 speeds up course drawing, collision checks and turn banners without adding SRAM. All nine holes held 60 redraws and 60 game updates per second in the measured chat-open emulator scenarios; see the test report.</p>
     <div class="downloadActions"><a class="btn primary" href="{prefix}MINIGOLF.UZE" download="MINIGOLF.UZE">Download MINIGOLF.UZE</a></div>
     <p>Copy only <code>MINIGOLF.UZE</code> to your SD card. All runtime data is embedded. No external SPI RAM is required. Online play requires provisioned custom UART-v4 Uzenet firmware and the same game build on both consoles.</p>
     <p>Two actual AVR emulators passed player-profile names, native font/banner pixels, the ready gate, B cancellation/rejoin, live aiming/power, keyboard-wire chat during shots, shot/score agreement and nine fixture holes. Raster profiling checks line cadence and zero text-renderer calls with a hidden panel. Physical hardware and public Internet gameplay remain unqualified.</p>
     <p class="hint releaseHash">SHA-256: <code>{sha}</code></p>
-    <div class="downloadLinks"><a class="textLink" href="{prefix}README.txt">Controls and release notes</a><a class="textLink" href="{prefix}SHA256SUMS.txt">Checksums</a><a class="textLink" href="{prefix}source.tar.gz">Build sources</a><a class="textLink" href="{prefix}validation.json">Test results</a></div>
+    <div class="downloadLinks"><a class="textLink" href="{prefix}README.txt">Controls and release notes</a><a class="textLink" href="{prefix}SHA256SUMS.txt">Checksums</a><a class="textLink" href="{prefix}source.tar.gz">Build sources</a><a class="textLink" href="{prefix}validation.json">Test results</a><a class="textLink" href="{prefix}all-holes-chat.txt">All-hole chat performance</a><a class="textLink" href="{prefix}all-holes-chat.json">Performance JSON</a></div>
   </section>
 '''
 (out/'rom-card.html').write_text(card)

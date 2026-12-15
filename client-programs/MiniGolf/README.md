@@ -90,10 +90,44 @@ Text scanout uses six clocks per pixel, versus eleven for each bitmap pixel;
 scanline loops keep the 1,820-clock line cadence and service audio/UART. Full
 text scanout can reduce course redraw frequency. The game uses fixed
 1/60-second input/physics steps with bounded catch-up; expanded testing below
-shows that heavy holes can exceed this catch-up budget.
+documents the measured all-hole limits and the v1.5 optimizations.
 Relative mouse movement is consumed once, even during catch-up.
 
-## Rendering efficiency (v1.4)
+## v1.5 performance changes
+
+Build 2026121501 keeps the full bitmap and native text panel. Collision handling
+first rejects distant walls/circles with conservative integer bounds, then uses
+the existing floating-point contact and response calculations for nearby
+objects. Bounds are refreshed after each response. Sand/treadmill tests share
+the same ball rectangle, avoiding repeated float conversions.
+
+Repeated 8x8 sand and treadmill patterns are painted one visible row at a time.
+Circles use 992 bytes of generated flash row data plus a small mask table to
+paint their interior and outline together. Diagonal lines advance a framebuffer
+byte/mask instead of calling the generic pixel helper at every point. Full-font
+names and turn banners use a dedicated clipped 6x8 glyph path.
+
+Static SRAM remains 3,400 bytes; program flash is 54,868 bytes, within the 60 KiB
+program area. `MINIGOLF.UZE` still contains all runtime assets, including the
+circle tables. It is the only file required on SD.
+
+Differential tests compare the new collision path with v1.4 for 18,000 random
+states and 72 ten-second trajectories across all courses, with bit-for-bit
+agreement. Pixel tests cover original circle rasterization, repeated textures,
+20,000 clipped/reversed diagonal lines and the clipped full-font glyph path.
+The circle generator is bundled as `tools/build_circle_rows.py`; its generated
+`circle_rows.inc` is included in the compatibility digest.
+
+All 81 camera views, 27 maximum-power shot fixtures and both clients in the
+separate nine-hole live round held 60 redraws and 60 game updates per second
+with chat open in nominal 60 Hz AVR emulation. The slowest v1.4 moving case,
+Plinko, improved from 8.7 to 60 redraws/sec. These measurements cover the listed
+fixtures; physical hardware and public Internet play remain untested.
+
+See [v1.5 all-hole chat results](tests/results/chat-all-holes-2026121501.md)
+and [per-view/per-client measurements](tests/results/chat-all-holes-2026121501.json).
+
+## Earlier rendering efficiency (v1.4)
 
 The drawing path operates on framebuffer bytes for clipped transparent/masked
 sprites, horizontal spans and vertical lines. Axis-aligned walls use those
@@ -124,19 +158,19 @@ background-image/mask invariant. Run `tests/benchmark_rom.py --emulator-root
 /path/to/cuzebox-ex --output /tmp/perf.json` to reproduce the current scenes;
 its `--rom` and `--elf` options can measure an earlier release.
 
-## Expanded all-hole chat testing
+## Earlier all-hole chat testing (v1.4)
 
 The full v1.4 sweep found drops on every hole during moving-ball play, with
 stationary drops on most courses too. Worst measured cases range down to
 about 9 redraws/sec on Plinko. Heavy holes also fall to roughly 35–45 game
-updates/sec, so fixed-step catch-up currently cannot preserve real-time
-simulation everywhere. The earlier 60-fps measurements above cover only their
+updates/sec, so fixed-step catch-up could not preserve real-time
+simulation everywhere in that version. The earlier 60-fps measurements above cover only their
 listed stationary first-hole scenes.
 
 See [all nine-hole results and reproduction steps](tests/results/chat-all-holes-2026121405.md)
 and [per-view/per-client JSON](tests/results/chat-all-holes-2026121405.json).
 The sweep uses 81 views and 27 shot fixtures with full chat, plus a separate
-live TLS/UDP two-console round. The ROM remains build 2026121405.
+live TLS/UDP two-console round. Those historical results describe build 2026121405.
 
 ## Build
 

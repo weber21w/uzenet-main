@@ -102,10 +102,7 @@ static void MgDrawNumber4x6(s16 x,s16 y,s16 value,u8 color)
 static void MgDrawName(s16 x,s16 y,const char *text,u8 limit){
     for(u8 i=0;i<limit && text[i];i++){
         u8 ch=(u8)text[i];if(ch<32 || ch>126)ch='?';
-        for(u8 row=0;row<8;row++){
-            u8 bits=pgm_read_byte(font6x8_h+(u16)ch*8+row);
-            for(u8 col=0;col<5;col++)if(bits&(0x80u>>col))ArduboyDrawPixel(x+i*6+col,y+row,MG_WHITE);
-        }
+        MgRasterGlyph6x8(x+i*6,y,font6x8_h+(u16)ch*8);
     }
 }
 static const char *MgPlayerName(const MgGame *g,u8 p){
@@ -311,7 +308,6 @@ static u8 MgRectIntersects(const MgRect *a,const MgRect *b)
 	if((b->y + b->h) <= a->y) return 0;
 	return 1;
 }
-static MgRect MgGetBallHitbox(const MgBall *ball){ MgRect r; r.x=(s16)ball->x - 1; r.y=(s16)ball->y - 1; r.w=2; r.h=2; return r; }
 static u8 MgBallInHole(const MgBall *ball,const MgMap *map)
 {
 	float r = (float)MG_HOLE_RADIUS - 0.5f;
@@ -384,19 +380,19 @@ static void MgHandleCollisionCircle(MgBall *ball,const MgCircle *circle)
 	ball->velocity.x *= 0.96f; ball->velocity.y *= 0.96f;
 }
 
-static u8 MgIsCollidingSandTrap(const MgBall *ball,const MgSandTrap *sand)
+static u8 MgIsCollidingSandTrap(const MgRect *ballRect,const MgSandTrap *sand)
 {
-	MgRect ballRect=MgGetBallHitbox(ball), sandRect;
+	MgRect sandRect;
 	sandRect.x=sand->x; sandRect.y=sand->y; sandRect.w=sand->width; sandRect.h=sand->height;
-	return MgRectIntersects(&ballRect,&sandRect);
+	return MgRectIntersects(ballRect,&sandRect);
 }
 static void MgHandleCollisionSandTrap(MgBall *ball,float dt){ u8 i; for(i=0;i<6;i++) MgBallApplyFriction(ball,dt); }
 
-static u8 MgIsCollidingTreadmill(const MgBall *ball,const MgTreadmill *treadmill)
+static u8 MgIsCollidingTreadmill(const MgRect *ballRect,const MgTreadmill *treadmill)
 {
-	MgRect ballRect=MgGetBallHitbox(ball), treadRect;
+	MgRect treadRect;
 	treadRect.x=treadmill->x; treadRect.y=treadmill->y; treadRect.w=treadmill->width; treadRect.h=treadmill->height;
-	return MgRectIntersects(&ballRect,&treadRect);
+	return MgRectIntersects(ballRect,&treadRect);
 }
 static void MgHandleCollisionTreadmill(MgBall *ball,const MgTreadmill *t,float dt)
 {
@@ -410,16 +406,30 @@ static void MgHandleCollisionTreadmill(MgBall *ball,const MgTreadmill *t,float d
 	}
 }
 
+/* A three-pixel integer margin conservatively contains the radius-two float
+ * contact region, including truncation toward zero. Refresh after responses. */
+static u8 MgNearWall(s16 x,s16 y,const MgWall *w){
+    s16 lo=w->p1.x<w->p2.x?w->p1.x:w->p2.x,hi=w->p1.x>w->p2.x?w->p1.x:w->p2.x;
+    if(x<lo-3 || x>hi+3)return 0;
+    lo=w->p1.y<w->p2.y?w->p1.y:w->p2.y;hi=w->p1.y>w->p2.y?w->p1.y:w->p2.y;
+    return y>=lo-3 && y<=hi+3;
+}
+static u8 MgNearCircle(s16 x,s16 y,const MgCircle *c){
+    s16 r=(s16)c->radius+3;
+    return x>=(s16)c->location.x-r && x<=(s16)c->location.x+r &&
+           y>=(s16)c->location.y-r && y<=(s16)c->location.y+r;
+}
 static void MgHandleAllCollisions(MgBall *ball,const MgMap *map,float secondsDelta)
 {
 	u8 i;
 	if(MgLengthSq(ball->velocity.x,ball->velocity.y) < 0.25f) return;
+    s16 bx=(s16)ball->x,by=(s16)ball->y;
 
 	for(i=0;i<MG_MAX_WALLS;i++)
 	{
 		const MgWall *wall=&map->walls[i];
 		if((wall->p1.x==0)&&(wall->p1.y==0)&&(wall->p2.x==0)&&(wall->p2.y==0)) continue;
-		if(MgIsCollidingWall(ball,wall))
+		if(MgNearWall(bx,by,wall) && MgIsCollidingWall(ball,wall))
 		{
 			float wallDir1X=(float)wall->p2.x-(float)wall->p1.x;
 			float wallDir1Y=(float)wall->p2.y-(float)wall->p1.y;
@@ -430,11 +440,18 @@ static void MgHandleAllCollisions(MgBall *ball,const MgMap *map,float secondsDel
 			if(dp1 > 0.0f){ MgCircle c; c.location.x=wall->p1.x; c.location.y=wall->p1.y; c.radius=1; if(MgIsCollidingCircle(ball,&c)) MgHandleCollisionCircle(ball,&c); else MgHandleCollisionWall(ball,wall); }
 			else if(dp2 > 0.0f){ MgCircle c; c.location.x=wall->p2.x; c.location.y=wall->p2.y; c.radius=1; if(MgIsCollidingCircle(ball,&c)) MgHandleCollisionCircle(ball,&c); else MgHandleCollisionWall(ball,wall); }
 			else MgHandleCollisionWall(ball,wall);
+            bx=(s16)ball->x;by=(s16)ball->y;
 		}
 	}
-	for(i=0;i<MG_MAX_CIRCLES;i++){ const MgCircle *circle=&map->circles[i]; if(circle->radius && MgIsCollidingCircle(ball,circle)) MgHandleCollisionCircle(ball,circle); }
-	for(i=0;i<MG_MAX_SANDTRAPS;i++){ const MgSandTrap *sand=&map->sandTraps[i]; if((sand->width||sand->height) && MgIsCollidingSandTrap(ball,sand)) MgHandleCollisionSandTrap(ball,secondsDelta); }
-	for(i=0;i<MG_MAX_TREADMILLS;i++){ const MgTreadmill *t=&map->treadmills[i]; if((t->width||t->height) && MgIsCollidingTreadmill(ball,t)) MgHandleCollisionTreadmill(ball,t,secondsDelta); }
+	for(i=0;i<MG_MAX_CIRCLES;i++){
+        const MgCircle *circle=&map->circles[i];
+        if(circle->radius && MgNearCircle(bx,by,circle) && MgIsCollidingCircle(ball,circle)){
+            MgHandleCollisionCircle(ball,circle);bx=(s16)ball->x;by=(s16)ball->y;
+        }
+    }
+    MgRect hitbox={bx-1,by-1,2,2};
+	for(i=0;i<MG_MAX_SANDTRAPS;i++){ const MgSandTrap *sand=&map->sandTraps[i]; if((sand->width||sand->height) && MgIsCollidingSandTrap(&hitbox,sand)) MgHandleCollisionSandTrap(ball,secondsDelta); }
+	for(i=0;i<MG_MAX_TREADMILLS;i++){ const MgTreadmill *t=&map->treadmills[i]; if((t->width||t->height) && MgIsCollidingTreadmill(&hitbox,t)) MgHandleCollisionTreadmill(ball,t,secondsDelta); }
 }
 
 
@@ -619,9 +636,9 @@ static void MgDrawStartScreen(MgGame *g)
 	MgDrawText4x6P(10,28,PSTR("Instructions"),MG_WHITE);
 
 	cursorY = 4 + ((s16)g->startScreenOptionIdx * 8);
-	ArduboyDrawLine(2,cursorY + 2,6,cursorY + 2,MG_WHITE);
-	ArduboyDrawLine(6,cursorY + 2,4,cursorY + 0,MG_WHITE);
-	ArduboyDrawLine(6,cursorY + 2,4,cursorY + 4,MG_WHITE);
+	MgRasterLine(2,cursorY + 2,6,cursorY + 2,MG_WHITE);
+	MgRasterLine(6,cursorY + 2,4,cursorY + 0,MG_WHITE);
+	MgRasterLine(6,cursorY + 2,4,cursorY + 4,MG_WHITE);
 }
 
 static void MgDrawHoleSelection(const MgGame *g)
@@ -649,9 +666,9 @@ static void MgDrawHoleSelection(const MgGame *g)
 	MgDrawText4x6P(10,48,PSTR("B=Back"),MG_WHITE);
 
 	/* cursor */
-	ArduboyDrawLine(2,14 + 2,6,14 + 2,MG_WHITE);
-	ArduboyDrawLine(6,14 + 2,4,14 + 0,MG_WHITE);
-	ArduboyDrawLine(6,14 + 2,4,14 + 4,MG_WHITE);
+	MgRasterLine(2,14 + 2,6,14 + 2,MG_WHITE);
+	MgRasterLine(6,14 + 2,4,14 + 0,MG_WHITE);
+	MgRasterLine(6,14 + 2,4,14 + 4,MG_WHITE);
 }
 
 static void MgDrawInstructions(const MgGame *g)
@@ -760,7 +777,7 @@ static void MgDrawGameSummary(const MgGame *g)
 
 static void MgDrawMap(MgGame *g)
 {
-	u8 i,x,y;
+	u8 i;
 	s16 drawX,drawY;
 	const MgMap *map=&g->map;
 	const MgCameraState *cam=&g->cam;
@@ -781,17 +798,7 @@ static void MgDrawMap(MgGame *g)
 		if(t->direction == MG_DIR_UP) sprite = mg_treadmill_up;
 		else if(t->direction == MG_DIR_DOWN) sprite = mg_treadmill_down;
 		else if(t->direction == MG_DIR_LEFT) sprite = mg_treadmill_left;
-		for(x=0;x<t->width;x+=8)
-		{
-			drawX = (s16)t->x + x - cam->cameraX;
-			if(drawX < -8 || drawX >= MG_SCREEN_W) continue;
-			for(y=0;y<t->height;y+=8)
-			{
-				drawY = (s16)t->y + y - cam->cameraY;
-				if(drawY < -8 || drawY >= MG_SCREEN_H) continue;
-				MgDrawPackedBitmapFrame(drawX,drawY,sprite,8,8,cam->treadmillFrame,MG_WHITE);
-			}
-		}
+        MgRasterTileRect((s16)t->x-cam->cameraX,(s16)t->y-cam->cameraY,t->width,t->height,sprite+(u16)cam->treadmillFrame*8);
 	}
 
 	for(i=0;i<MG_MAX_CIRCLES;i++)
@@ -801,25 +808,14 @@ static void MgDrawMap(MgGame *g)
 		drawX = (s16)c->location.x - cam->cameraX;
 		drawY = (s16)c->location.y - cam->cameraY;
 		if(drawX + c->radius < 0 || drawX - c->radius >= MG_SCREEN_W || drawY + c->radius < 0 || drawY - c->radius >= MG_SCREEN_H) continue;
-		ArduboyFillCircle(drawX,drawY,c->radius,MG_BLACK);
-		ArduboyDrawCircle(drawX,drawY,c->radius,MG_WHITE);
+		MgRasterCircle(drawX,drawY,c->radius);
 	}
 
 	for(i=0;i<MG_MAX_SANDTRAPS;i++)
 	{
 		const MgSandTrap *s=&map->sandTraps[i];
 		if(!s->width && !s->height) continue;
-		for(x=0;x<s->width;x+=8)
-		{
-			drawX = (s16)s->x + x - cam->cameraX;
-			if(drawX < -8 || drawX >= MG_SCREEN_W) continue;
-			for(y=0;y<s->height;y+=8)
-			{
-				drawY = (s16)s->y + y - cam->cameraY;
-				if(drawY < -8 || drawY >= MG_SCREEN_H) continue;
-				MgDrawPackedBitmap(drawX,drawY,mg_sandtrap,8,8,MG_WHITE);
-			}
-		}
+        MgRasterTileRect((s16)s->x-cam->cameraX,(s16)s->y-cam->cameraY,s->width,s->height,mg_sandtrap);
 	}
 
 	for(i=0;i<MG_MAX_WALLS;i++)
@@ -860,7 +856,7 @@ static void MgDrawAimHud(const MgBall *ball,const MgCameraState *cam)
 	s8 cx=MgCos8(ball->direction), syv=MgSin8(ball->direction);
 	s16 ex = sx + (((s16)cx * 24) / 127);
 	s16 ey = sy - (((s16)syv * 24) / 127);
-	ArduboyDrawLine(sx,sy,ex,ey,MG_WHITE);
+	MgRasterLine(sx,sy,ex,ey,MG_WHITE);
 	MgDrawBox(0,0,26,8); MgDrawPowerBar(1,1,24,6,ball->power);
 
 }
@@ -1146,11 +1142,11 @@ void MgDisplay(const MgGame *g)
     if(g->cursorVisible[p] && g->state!=MG_STATE_BALL_IN_MOTION && g->state!=MG_STATE_NET_SYNC &&
        (!g->online || g->state!=MG_STATE_AIMING || g->activePlayer==g->localSeat)){
         s16 x=g->cursorX[p],y=g->cursorY[p];
-        ArduboyDrawLine(x-3,y,x+3,y,MG_INVERT);ArduboyDrawLine(x,y-3,x,y+3,MG_INVERT);
+        MgRasterLine(x-3,y,x+3,y,MG_INVERT);MgRasterLine(x,y-3,x,y+3,MG_INVERT);
     }
     if(g->online && g->activePlayer!=g->localSeat && g->state==MG_STATE_AIMING && g->remoteValid && g->remoteCursorVisible){
         s16 x=g->remoteCursorX,y=g->remoteCursorY;
-        ArduboyDrawLine(x-3,y,x+3,y,MG_INVERT);ArduboyDrawLine(x,y-3,x,y+3,MG_INVERT);
+        MgRasterLine(x-3,y,x+3,y,MG_INVERT);MgRasterLine(x,y-3,x,y+3,MG_INVERT);
     }
     if(g->playerCount==2 && g->turnTimer && g->state==MG_STATE_AIMING &&
        !(g->online && g->activePlayer!=g->localSeat && g->remoteValid && g->remoteMode!=0))MgDrawTurnBanner(g);
