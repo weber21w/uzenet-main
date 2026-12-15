@@ -15,7 +15,8 @@ with tempfile.TemporaryDirectory() as folder:
     return ''.join(ast.literal_eval(s) for s in re.findall(r'"(?:\\.|[^"\\])*"',block)).rstrip('\0').split('\0')
    labels=strings('labels');descriptions=strings('descriptions')
    actions=[int(n) for n in re.search(r'actions\[\]\s*=\s*\{([^}]+)\}',output,re.S).group(1).split(',') if n.strip()]
-   assert len(labels)==len(descriptions)==len(actions)==26+lan+ota
+   assert len(labels)==len(descriptions)==len(actions)==27+lan+ota
+   assert actions[labels.index('Test SPI RAM')]==31
    assert ('LAN UART terminal' in labels)==bool(lan)
    assert (27 in actions)==bool(lan)
    assert labels.index('Request Remote Help')==22 and actions[22]==26

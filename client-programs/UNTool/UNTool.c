@@ -26,12 +26,13 @@
 #include "spiram.h"
 #include "esp_app_update.h"
 #include "untool_version.h"
+#include "ram_probe.h"
 #ifdef UNTOOL_NETWORK_OTA_TEST
 #include "network_ota.h"
 #include "network_ota_test_config.h"
-#define TOOL_COUNT (27+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (28+UNTOOL_LAN_TERMINAL)
 #else
-#define TOOL_COUNT (26+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (27+UNTOOL_LAN_TERMINAL)
 #endif
 #include "tool_update_check.h"
 #include "bootloader.h"
@@ -156,6 +157,7 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Repair saved SSL\0"
         "Display calibration\0"
         "Device summary\0"
+        "Test SPI RAM\0"
 #if UNTOOL_LAN_TERMINAL
         "LAN UART terminal\0"
 #endif
@@ -190,6 +192,7 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Keep cert; repair saved link.\0"
         "Adjust and save TV inset.\0"
         "Review safe startup snapshot.\0"
+        "Detect size; test saved samples.\0"
 #if UNTOOL_LAN_TERMINAL
         "Browser through real UART.\0"
 #endif
@@ -909,6 +912,7 @@ restart:
 other_firmware:
     UiClear();
     UI_PRINT(2,1,UNTOOL_TITLE);
+    RamStatus(20);
     UI_PRINT(4,3,"Setup 1/5: Identify ESP firmware");
     UiPrint_P(4,2,at_ok?PSTR("ESP AT firmware detected"):PSTR("No working AT firmware detected"));
     sprintf_P(diagnostic,PSTR("RX bytes: %lu"),(unsigned long)EspUartRxCount());
@@ -940,6 +944,7 @@ other_firmware:
 current:
     g_cfg.at_baud=baud;
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Firmware compatible");
+    RamStatus(20);
     /* Local identity must stay visible while device/network checks wait. */
     sprintf_P(diagnostic,PSTR("Tool build: %lu"),(unsigned long)ToolInstalledBuild());UiPrint(2,6,diagnostic);
     EspBootloaderStatus(diagnostic,sizeof(diagnostic));UiPrint(2,10,diagnostic);
@@ -1156,7 +1161,7 @@ int __attribute__((section(".text"))) main(void){
 			menu_dirty=1;
 			while(InputPad()&BTN_A) WaitVsync(1);
             /* MAIN SCREEN is first; retain the existing action IDs. */
-            static const u8 actions[] PROGMEM={21,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,22,23,24,26,28,29,30
+            static const u8 actions[] PROGMEM={21,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,22,23,24,26,28,29,30,31
 #if UNTOOL_LAN_TERMINAL
                 ,27
 #endif
@@ -1199,6 +1204,7 @@ int __attribute__((section(".text"))) main(void){
                 case 28: EspToolLaunch(ESP_TOOL_REPAIR); break;
                 case 29: EspToolLaunch(ESP_TOOL_DISPLAY); break;
                 case 30: EspToolLaunch(ESP_TOOL_SUMMARY); break;
+                case 31: EspToolLaunch(ESP_TOOL_RAM_TEST); break;
 #if UNTOOL_LAN_TERMINAL
                 case 27: EspToolLaunch(ESP_TOOL_LAN); break;
 #endif

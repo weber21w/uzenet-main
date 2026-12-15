@@ -19,6 +19,7 @@
 #include "uzenet_config.h"
 #include "esp_mode.h"
 #include "connection_status.h"
+#include "ram_probe.h"
 
 Config g_cfg;
 u8 esp_time_enabled;
@@ -49,6 +50,7 @@ void UiClear(void){memset(screen,' ',sizeof(screen));for(u8 i=0;i<24;i++)screen[
 void UiPrint(u8 x,u8 y,const char* text){while(*text&&x<86)screen[y][x++]=*text++;}
 void UiCopy_P(char* out,u8 n,PGM_P text){snprintf(out,n,"%s",text);}
 void UiPrint_P(u8 x,u8 y,PGM_P text){UiPrint(x,y,text);}
+u16 RamStatus(u8 row){assert(row==20);UiPrint(2,row,"SPI RAM: 128 KiB detected");return 128;}
 void UiClearRow(u8 y){memset(screen[y],' ',86);screen[y][86]=0;}
 u8 EspModeGet(void){if(unknown_mode)return ESP_MODE_UNKNOWN;return raw?ESP_MODE_TUNNEL:ESP_MODE_AT;}
 u8 UzenetPollSavedLink(void){assert(raw);live_pings++;uzenet_ssl_failure=live_pings<=2?UZSSL_NO_REPLY:UZSSL_OK;return live_pings>2;}
@@ -96,6 +98,7 @@ static void run(u8 network,u8 link,u16 button,u8 restore_failure){
     setup_start();
     if(network){assert(strstr(screen[4],esp_wifi_ip[0]?"192.168.1.42":"none"));assert(strstr(screen[9],esp_wifi_ip6[0]?"2001:db8::42":"none"));}
     assert(strstr(screen[10],"Bootloader: BL API 5.0.06 [B00710AD]"));
+    assert(strstr(screen[20],"SPI RAM: 128 KiB detected"));
     assert(strstr(screen[7],firmware_build?"Firmware ID: 431eb04d":"Firmware ID: unavailable"));
     u8 cycles=(network&&((button==BTN_A&&!link&&!restore_failure)||(button==BTN_Y&&restore_failure)))?2:1;
     assert(resets==cycles*(network&&(!link||restore_failure)?2:1)&&checks==cycles*network);

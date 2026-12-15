@@ -112,3 +112,17 @@ The startup line **ESP ROM recovery supported** describes
 a supported recovery method, not a completed probe. ROM connection and flash
 identity are checked by the installer/ROM Info. A stock AT response alone proves
 neither of those. Flash capacity is measured, not inferred from AT version.
+# SPI RAM
+
+The main status screen reports the capacity detected by a saved-byte address
+alias check. `SPI RAM: not detected / probe failed` means the read/write/address
+check did not pass; it does not distinguish an absent chip from a bus fault.
+Capacities above the probe range are reported as `>=256 KiB`, rather than an
+unverified exact size. UzeNet tools expect at least 128 KiB.
+
+**Tools → Test SPI RAM** checks 32 bytes in each KiB region with 55, AA and
+address patterns. Every sampled block is saved, restored and checked before
+moving on or accepting Cancel. A failure reports the address and expected/read
+bytes; a failed restoration is explicitly identified. This is a quick sample
+test, not a full memory stress test. It sends no ESP commands and writes no
+SD or EEPROM data. Interrupts remain enabled throughout.

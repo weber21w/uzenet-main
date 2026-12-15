@@ -87,6 +87,8 @@ OBJECTS = \
 	esp_tools.o \
 	platform_uart.o \
 	platform_sd.o \
+	ram_probe.o \
+	ram_tools.o \
 	bootloader.o \
 	esp_cfg.o \
 	esp_hw.o \
@@ -196,6 +198,11 @@ bootloader.o: ../bootloader.c ../bootloader.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 platform_sd.o: ../platform_sd.c ../platform_sd.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+ram_probe.o: ../ram_probe.c ../ram_probe.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+ram_tools.o: ../ram_tools.c ../ram_probe.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 esp_cfg.o: ../esp_cfg.c ../esp_cfg.h

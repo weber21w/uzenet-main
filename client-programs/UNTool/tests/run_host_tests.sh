@@ -10,6 +10,8 @@ python3 tests/test_prepare_release.py
 python3 tests/test_firmware_profile_parity.py
 python3 tests/test_flash_confirmation.py
 python3 tests/test_provisioning_contract.py
+cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_V=24 -fsanitize=address,undefined -Itests/fake -I. tests/ram_probe_test.c ram_probe.c ram_tools.c -o /tmp/untool-ram-probe-test
+/tmp/untool-ram-probe-test
 cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fsanitize=address,undefined \
     -Itests/fake -I. tests/tool_update_check_test.c tool_update_check.c \
     -Wl,--gc-sections -o /tmp/untool-version-check-test

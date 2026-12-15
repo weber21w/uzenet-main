@@ -5,6 +5,7 @@
 #include "platform_uart.h"
 #include "esp_hw.h"
 #include "video_sync.h"
+#include "ram_probe.h"
 void RepairRun(void);
 void DisplayRun(void);
 void SummaryRun(void);
@@ -18,6 +19,7 @@ int main(void){
     else if(action==ESP_TOOL_REPAIR)RepairRun();
     else if(action==ESP_TOOL_DISPLAY)DisplayRun();
     else if(action==ESP_TOOL_SUMMARY)SummaryRun();
+    else if(action==ESP_TOOL_RAM_TEST)RamTestRun();
     else DiagRun();
     for(;;)EspToolLaunch(ESP_TOOL_RETURN);
 }
