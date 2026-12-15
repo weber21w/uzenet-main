@@ -49,7 +49,7 @@ fi
 
 echo "Preparing private certificate and official ROM directories..."
 install -d -m 0700 -o "$SERVICE_USER" -g "$SERVICE_GROUP" /var/lib/uzenet/cert-downloads
-install -d -m 0750 -o "$SERVICE_USER" -g "$SERVICE_GROUP" /var/lib/uzenet/roms /var/lib/uzenet/rom-updater
+install -d -m 0750 -o "$SERVICE_USER" -g "$SERVICE_GROUP" /var/lib/uzenet/roms /var/lib/uzenet/rom-updater /var/lib/uzenet/replays
 
 echo "Deploying API to $DEPLOY_API ..."
 mkdir -p "$DEPLOY_API"

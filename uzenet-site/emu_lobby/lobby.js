@@ -884,6 +884,96 @@
     emuStatus('Loaded ' + name + ' (CRC ' + hex8(emu.crc) + '). Host a match or join one.');
     updateButtons(st);
     Module.canvas.focus({ preventScroll: true });
+    if (replay.meta && !replay.started && emu.crc === replay.crc && Module._mainui_match_replay_play) playReplay();
+  }
+
+  // ---- a shared match replay (?replay=<id>) ------------------------------
+  // CUzeboxEX uploads a match replay to /api/replays and gets a link here.
+  // The page loads the replay's game (from the library by its CRC, or the
+  // player's own copy) and plays the replay in the browser emulator.
+
+  var replayId = (params.get('replay') || '').trim().toLowerCase();
+  if (!/^[a-z0-9]{10}$/.test(replayId)) replayId = '';
+  var replay = { meta: null, crc: 0, started: false, poll: null, bytes: null };
+
+  async function fetchReplayMeta() {
+    $('replayRow').hidden = false;
+    $('replayDownload').hidden = true;
+    try {
+      var r = await fetch('/api/replays/' + replayId, { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status === 404 ? 'This shared replay is not here any more (replays expire after 90 days).' : 'Could not fetch the shared replay.');
+      replay.meta = await r.json();
+    } catch (e) {
+      $('replayInfo').textContent = e.message;
+      return;
+    }
+    var m = replay.meta;
+    replay.crc = parseInt(m.rom_crc, 16) >>> 0;
+    var when = m.started_at ? ' · ' + new Date(m.started_at * 1000).toLocaleDateString() : '';
+    $('replayInfo').textContent = 'Shared replay: ' + (m.players || []).join(' vs ') + ' · ' +
+      (m.rom_name || 'game ' + m.rom_crc).replace(/\.(uze|hex)$/i, '') + ' · CUzeboxEX ' + verRelease(m.emu_version) + when;
+    $('replayDownload').href = '/api/replays/' + replayId + '/file';
+    $('replayDownload').hidden = false;
+  }
+
+  // Once the emulator runs and the library is listed: load the game, then play.
+  async function prepareReplay() {
+    var m = replay.meta;
+    if (!m) return;
+    if (!Module._mainui_match_replay_play) {
+      replay.meta = null;
+      emuStatus('This browser emulator is too old to play replays. Download the replay and watch it in CUzeboxEX.');
+      updateReplayButtons();
+      return;
+    }
+    if (!verCompatible(m.emu_version, emu.netVersion)) {
+      emuStatus('This replay was recorded with CUzeboxEX ' + verRelease(m.emu_version) + ', which this browser emulator (' +
+        verRelease(emu.netVersion) + ') cannot play. Download it and watch it in that CUzeboxEX version.');
+      return;
+    }
+    if (emu.romLoaded && emu.crc === replay.crc) { if (!replay.started) playReplay(); return; }
+    var game = library.filter(function (g) { return (g.rom_crc || '').toUpperCase() === m.rom_crc; })[0];
+    if (game && await loadLibraryGame(game)) return;   // loadRom starts the replay
+    emuStatus('Load your copy of ' + (m.rom_name || 'the game') + ' (CRC ' + m.rom_crc + ') to watch the replay.');
+  }
+
+  async function playReplay() {
+    if (!replay.meta || emu.role || replay.busy) return;
+    replay.busy = true;
+    try {
+      if (!replay.bytes) {
+        emuStatus('Downloading the replay…');
+        var r = await fetch('/api/replays/' + replayId + '/file');
+        if (!r.ok) throw new Error('Could not download the replay.');
+        replay.bytes = new Uint8Array(await r.arrayBuffer());
+      }
+      try { Module.FS.mkdir('/user/replays'); } catch (e) { /* already there */ }
+      var path = '/user/replays/' + replayId + '.cmr';
+      Module.FS.writeFile(path, replay.bytes);
+      var ok = call('mainui_match_replay_play', 'number', ['string'], [path]);
+      emuStatus(call('mainui_match_replay_status', 'string') || (ok ? 'Playing the replay.' : 'Could not play the replay.'));
+      if (!ok) return;
+      replay.started = true;
+      $('replayPlay').textContent = 'Watch again';
+      clearInterval(replay.poll);
+      replay.poll = setInterval(function () {
+        emuStatus(call('mainui_match_replay_status', 'string') || '');
+        if (!call('mainui_match_replay_active', 'number')) { clearInterval(replay.poll); replay.poll = null; }
+        updateReplayButtons();
+      }, 500);
+      Module.canvas.focus({ preventScroll: true });
+    } catch (e) {
+      emuStatus(e.message);
+    } finally {
+      replay.busy = false;
+    }
+    updateReplayButtons();
+  }
+
+  function updateReplayButtons() {
+    var active = emu.ready && replay.started && !!Module._mainui_match_replay_active && !!call('mainui_match_replay_active', 'number');
+    $('replayPlay').disabled = !emu.ready || !replay.meta || !!emu.role || !emu.romLoaded || emu.crc !== replay.crc;
+    $('replayStop').disabled = !active;
   }
 
   function romTitle() {
@@ -999,6 +1089,7 @@
   }
 
   function updateButtons(st) {
+    if (replayId) updateReplayButtons();
     var inMatch = !!emu.role;
     var busy = !emu.ready || inMatch || emu.loading;
     $('romFile').disabled = busy;
@@ -1062,6 +1153,8 @@
 
   async function setupEmulator() {
     var manifest;
+    var replayMeta = replayId ? fetchReplayMeta() : null;
+    if (replayId) $('browserPlay').scrollIntoView();
     try {
       var r = await fetch('emulator.json', { cache: 'no-cache' });
       if (!r.ok) throw new Error(r.status);
@@ -1080,7 +1173,7 @@
     try { $('playerName').value = localStorage.getItem('emuLobbyName') || ''; } catch (e) { /* storage blocked */ }
     if (inviteCode) $('joinCode').value = inviteCode;
     buttons.forEach(function (id) { $(id).disabled = true; });
-    loadLibraryList();
+    var libraryListed = loadLibraryList();
 
     // SDL renames the document after its window; keep this page's title.
     var pageTitle = document.title;
@@ -1113,6 +1206,7 @@
               .catch(function (e) { emuStatus('Could not fetch ' + rom + ': ' + e); });
           }
         }
+        if (replayMeta) Promise.all([replayMeta, libraryListed]).then(prepareReplay);
       }
     };
     var s = document.createElement('script');
@@ -1155,6 +1249,12 @@
     updateButtons(status());
   };
   $('leaveMatch').onclick = leaveMatch;
+  $('replayPlay').onclick = playReplay;
+  $('replayStop').onclick = function () {
+    call('mainui_match_replay_stop', null);
+    emuStatus(call('mainui_match_replay_status', 'string') || 'Stopped the replay.');
+    updateReplayButtons();
+  };
   $('canvas').addEventListener('pointerdown', function () { Module.canvas.focus({ preventScroll: true }); });
   window.addEventListener('pagehide', function () { if (emu.role) call('netplay_web_leave', null); });
 
