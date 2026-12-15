@@ -30,6 +30,7 @@ CHAT_FLAG_MATCH, CHAT_FLAG_WANTED = 0x01, 0x02
 STREAM_DATA, SPECTATE_REQ, STREAM_ACK, SPECTATE_DATA = 0x1A, 0x1B, 0x3B, 0x3C
 SPECTATE, STREAM_CHUNK = 0x80, 1024
 HEARTBEAT_ACK, LIST_WATCHERS = 0x36, 0x04
+PUNCH_OK, STATS_REQ, STATS, CHAT_ADMIN_REQ, CHAT_ADMIN = 0x14, 0x1E, 0x3E, 0x19, 0x3A
 RANKINGS_REQ, RESULT_REPORT, RANKINGS = 0x1C, 0x1D, 0x3D
 RANK_ENTRY = struct.Struct("!16sIIII")
 
@@ -654,6 +655,80 @@ class LobbyTest(unittest.TestCase):
             c.close()
             relay.terminate()
             relay.wait()
+
+    def stats(self, client, days=7):
+        client.send(STATS_REQ, struct.pack("!B3x", days))
+        t, _, _, _, p = client.recv({STATS})
+        self.assertEqual(t, STATS)
+        n, kinds = p[0], p[1]
+        counts = struct.unpack_from("!%dI" % (2 * kinds), p, 4)
+        return n, [(counts[k], counts[kinds + k]) for k in range(kinds)]  # (direct, relayed) per kind
+
+    def test_punch_stats(self):
+        port = free_port()
+        state = tempfile.mkdtemp()
+        token_file = os.path.join(state, "token")
+        with open(token_file, "w") as f:
+            f.write("0123456789abcdefTOKEN\n")
+        cmd = [os.path.join(RELAY_DIR, "uzenet-relay"), "--bind", "127.0.0.1", "--port", str(port), "--state-dir", state,
+               "--gateway", "127.0.0.1", "--pair-seconds", "1", "--admin-token-file", token_file]
+        relay = subprocess.Popen(cmd, stdout=subprocess.DEVNULL)
+        c = UdpClient(port)
+        try:
+            time.sleep(0.3)
+            self.assertEqual(self.stats(c), (7, [(0, 0), (0, 0), (0, 0)]))
+
+            def pair(direct_ok=False, guest_direct=1, stay=1.2):
+                host, guest = UdpClient(port), UdpClient(port)
+                _, code = host.enter(CREATE, room_req(crc=0x5A, name="H", version="v1.0"))
+                guest.enter(JOIN, room_req(code=code, crc=0x5A, name="G", version="v1.0", direct=guest_direct))
+                if direct_ok:
+                    host.send(PUNCH_OK)
+                    guest.send(PUNCH_OK)
+                time.sleep(stay)
+                guest.close()
+                host.close()
+
+            pair(direct_ok=True)                 # both reached each other: direct
+            pair(direct_ok=True)
+            pair()                               # never did: relayed
+            pair(guest_direct=0)                 # a browser (relay only)
+            pair(direct_ok=True, stay=0.1)       # too short to count
+            time.sleep(0.2)
+            self.assertEqual(self.stats(c), (7, [(2, 1), (0, 0), (0, 1)]))
+            self.assertEqual(self.stats(c, days=200)[0], 30)
+
+            # Only gateways get an answer: nothing to bounce at anyone else.
+            other = UdpClient(port)
+            other.s.bind(("127.0.0.2", 0))
+            other.s.settimeout(0.5)
+            other.send(STATS_REQ, b"\x07\x00\x00\x00")
+            self.assertRaises(socket.timeout, other.s.recv, 2048)
+            other.s.close()
+
+            # The admin report, with the token.
+            c.send(CHAT_ADMIN_REQ, struct.pack("!64sB3xII", b"0123456789abcdefTOKEN", 5, 0, 0))
+            t, _, _, _, p = c.recv({CHAT_ADMIN})
+            self.assertEqual(t, CHAT_ADMIN)
+            self.assertIn("7 days:  ipv4 2/1  ipv6 0/0  relay-only 0/1  (67% direct where tried)", p.decode())
+
+            # Kept across a restart.
+            relay.terminate(); relay.wait()
+            self.assertTrue(os.path.exists(os.path.join(state, "stats.tsv")))
+            relay = subprocess.Popen(cmd, stdout=subprocess.DEVNULL)
+            time.sleep(0.3)
+            self.assertEqual(self.stats(c), (7, [(2, 1), (0, 0), (0, 1)]))
+        finally:
+            c.close()
+            relay.terminate()
+            relay.wait()
+
+    def test_stats_through_gateway(self):
+        ws = WsClient(self.ws_port, host="lobby.example")
+        try:
+            self.assertEqual(self.stats(ws)[0], 7)
+        finally:
+            ws.close()
 
     def test_compatible_versions(self):
         # Versions carrying the same key ("+" and 8 hex digits) list and join

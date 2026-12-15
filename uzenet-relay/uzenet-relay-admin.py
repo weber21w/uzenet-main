@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Moderate the emulator lobby chat of a uzenet-relay.
+"""Moderate the emulator lobby chat of a uzenet-relay, and see how matches connect.
 
     uzenet-relay-admin list                 newest messages, with ids and senders
     uzenet-relay-admin hide ID              stop showing message ID
     uzenet-relay-admin block ID [MINUTES]   refuse posts from ID's sender (default 60
                                             minutes) and hide everything they said
     uzenet-relay-admin unblock              lift every block
+    uzenet-relay-admin stats                how matches connected (direct or
+                                            relayed) today, in 7 and in 30 days
 
 The relay must run with --admin-token-file; this reads the same file (default
 /etc/uzenet-relay/admin-token, so run it with sudo on the server). Players
@@ -19,7 +21,7 @@ import sys
 
 MAGIC = 0x555A524C
 CHAT_ADMIN_REQ, CHAT_ADMIN, ERROR = 0x19, 0x3A, 0x3F
-OPS = {"list": 1, "hide": 2, "block": 3, "unblock": 4}
+OPS = {"list": 1, "hide": 2, "block": 3, "unblock": 4, "stats": 5}
 
 
 def main():

@@ -45,6 +45,10 @@
   var RANK_ENTRY = 32;
   var RANK_PAGE = 8;
   var RANK_REFRESH_MS = 30000;
+  var STATS_REQ = 0x1E;
+  var STATS = 0x3E;
+  var STATS_DAYS = 7;
+  var STATS_REFRESH_MS = 300000;
 
   var params = new URLSearchParams(location.search);
   var wsUrl = params.get('ws') ||
@@ -107,13 +111,14 @@
       return;
     }
     ws.binaryType = 'arraybuffer';
-    ws.onopen = function () { wsBackoff = 1000; refresh(); chatPoll(); rankRefresh(); };
+    ws.onopen = function () { wsBackoff = 1000; refresh(); chatPoll(); rankRefresh(); statsRefresh(); };
     ws.onmessage = function (ev) { if (ev.data instanceof ArrayBuffer) onPacket(new Uint8Array(ev.data)); };
     ws.onclose = function () {
       ws = null;
       pending = null;
       chat.pending = null;
       rank.pending = null;
+      stats.pending = 0;
       setMessage('Lost the lobby connection; retrying…');
       setTimeout(connect, wsBackoff);
       wsBackoff = Math.min(wsBackoff * 2, 30000);
@@ -125,7 +130,7 @@
     clearTimeout(refreshTimer);
     // One request at a time: relay errors do not say which request they
     // answer, so a chat error must not be taken for a list error.
-    if (chatBusy() || rankBusy()) { refreshTimer = setTimeout(refresh, 250); return; }
+    if (chatBusy() || rankBusy() || statsBusy()) { refreshTimer = setTimeout(refresh, 250); return; }
     refreshTimer = setTimeout(refresh, REFRESH_MS);
     if (pending && Date.now() - pending.started < 4000) return;
     // Always fetch matches being played too: they count towards the players
@@ -146,7 +151,11 @@
     var pv = new DataView(p.buffer, p.byteOffset, p.byteLength);
     if (type === LOBBY_CHAT) { onChat(p, pv); return; }
     if (type === RANKINGS) { onRankings(p, pv); return; }
+    if (type === STATS) { onStats(p, pv); return; }
     if (type === ERROR) {
+      // Relays from before the statistics answer STATS_REQ with an error;
+      // it is sent only when nothing else is waiting, so this is its answer.
+      if (stats.pending && !chat.pending && !rank.pending && !pending) { stats.pending = 0; stats.unsupported = true; return; }
       if (chat.pending) { onChatError(p.length >= 2 ? pv.getUint16(0) : 0); return; }
       if (rank.pending) { onRankingsError(); return; }
       // Relays from before the emulator lobby answer LOBBY_LIST_REQ this way.
@@ -194,6 +203,49 @@
   function statusText(m) {
     if (!m.playing) return 'Waiting ' + ageText(m.age);
     return 'Being played' + (m.watchers ? ' · ' + m.watchers + ' watching' : '');
+  }
+
+  // ---- how matches connect (punch statistics) ------------------------------
+
+  var stats = { pending: 0, timer: null, unsupported: false };
+
+  // A new relay never answers a STATS_REQ it refuses, so stop waiting soon.
+  function statsBusy() { return !!(stats.pending && Date.now() - stats.pending < 1500); }
+
+  function statsRefresh() {
+    clearTimeout(stats.timer);
+    if (!ws || ws.readyState !== WebSocket.OPEN || stats.unsupported) return;
+    // Alone on the wire, like the other requests, so an old relay's error is not mistaken.
+    if (pending || chatBusy() || rankBusy() || statsBusy()) {
+      stats.timer = setTimeout(statsRefresh, 1000);
+      return;
+    }
+    stats.timer = setTimeout(statsRefresh, STATS_REFRESH_MS);
+    stats.pending = Date.now();
+    ws.send(packet(STATS_REQ, new Uint8Array([STATS_DAYS, 0, 0, 0])));
+  }
+
+  // "Last 7 days: 12 of 15 matches connected directly (80%)." Pairs that asked for the
+  // relay only (browsers) are left out: they never try a direct path.
+  function onStats(p, pv) {
+    stats.pending = 0;
+    if (p.length < 4 || p[1] < 2 || p.length < 4 + p[1] * 8) return;
+    var kinds = p[1], direct = 0, relayed = 0, relayOnly = 0;
+    for (var k = 0; k < kinds; k++) {
+      var d = pv.getUint32(4 + k * 4), r = pv.getUint32(4 + (kinds + k) * 4);
+      if (k < 2) { direct += d; relayed += r; } else { relayOnly += d + r; }
+    }
+    var box = $('punchStats');
+    var tried = direct + relayed;
+    box.hidden = tried + relayOnly === 0;
+    if (box.hidden) return;
+    var text = 'Last ' + p[0] + ' days: ';
+    if (tried) {
+      text += direct + ' of ' + tried + (tried === 1 ? ' match' : ' matches') + ' between emulators connected directly (' +
+        Math.round(direct * 100 / tried) + '%); the rest went through the lobby server.';
+    }
+    if (relayOnly) text += (tried ? ' ' : '') + relayOnly + (relayOnly === 1 ? ' match' : ' matches') + ' with a browser player went through the lobby server.';
+    box.textContent = text;
   }
 
   function ageText(s) {
@@ -400,7 +452,7 @@
   function rankRefresh() {
     clearTimeout(rank.timer);
     if (rank.off || !ws || ws.readyState !== WebSocket.OPEN) return;
-    if (chatBusy() || rankBusy() || (pending && Date.now() - pending.started < 4000)) {
+    if (chatBusy() || rankBusy() || statsBusy() || (pending && Date.now() - pending.started < 4000)) {
       rank.timer = setTimeout(rankRefresh, 300);
       return;
     }
@@ -502,7 +554,7 @@
     clearTimeout(chat.timer);
     chat.timer = setTimeout(chatPoll, document.hidden ? CHAT_POLL_HIDDEN_MS : CHAT_POLL_MS);
     if (chat.off || !ws || ws.readyState !== WebSocket.OPEN || chatBusy()) return;
-    if ((pending && Date.now() - pending.started < 4000) || rankBusy()) { clearTimeout(chat.timer); chat.timer = setTimeout(chatPoll, 250); return; }
+    if ((pending && Date.now() - pending.started < 4000) || rankBusy() || statsBusy()) { clearTimeout(chat.timer); chat.timer = setTimeout(chatPoll, 250); return; }
     var post = chat.queue.length ? chat.queue[0] : null;
     chat.pending = { started: Date.now(), post: post };
     ws.send(chatReq(chat.after, chatName(), post ? post.text : '', post && post.wanted ? CHAT_FLAG_WANTED : 0));

@@ -382,9 +382,28 @@ Moderation, for `uzenet-relay-admin`. Payload `uzrl_chat_admin_req_t`:
 reserved bytes, `id_be`, `minutes_be`. `op` is `LIST (1)` (the newest
 messages with ids, senders and names), `HIDE (2)` message `id`, `BLOCK (3)`
 the sender of message `id` for `minutes` (default 60; also hides everything
-they said), or `UNBLOCK (4)` everyone. The reply is a short text report. A
+they said), `UNBLOCK (4)` everyone, or `STATS (5)`, the punch statistics
+below for today, 7 and 30 days. The reply is a short text report. A
 wrong token, or a relay without `--admin-token-file`, gets `ERROR`
 `CHAT_REFUSED`.
+
+### Punch statistics: `STATS_REQ (0x1E)` -> `STATS (0x3E)`
+
+The relay counts how each pairing in a room connected: `direct` when both
+players sent `PUNCH_OK`, else `relayed`. A pairing counts when its guest
+leaves (or another takes the seat) after staying `--pair-seconds` (default
+10). Counts are kept per day (UTC) for 30 days in `state_dir/stats.tsv`.
+Three kinds: `IPV4 (0)` and `IPV6 (1)`, pairings that could try a direct path
+(IPv6 when both players reached the relay over IPv6), and `RELAY_ONLY (2)`,
+pairings where a player asked for the relay only (browsers, or direct turned
+off).
+
+Request `uzrl_stats_req_t`: `days` (1..30, 0 = 7), 3 reserved bytes. Reply
+`uzrl_stats_resp_t`: `days`, `kinds` (3), 2 reserved bytes, then `kinds`
+`direct_be` counts and `kinds` `relayed_be` counts. Only `--gateway`
+addresses (the lobby page) get a reply; anyone else gets none, so the request
+can't be used to bounce packets at someone. Relays from before this answer
+`ERROR` `UNSUPPORTED`.
 
 ### Browser clients
 

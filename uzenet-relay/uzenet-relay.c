@@ -70,7 +70,20 @@ typedef struct {
 	uint32_t last_result_frame;           /* results reported, counted once */
 	uint64_t last_result_ms;
 	int results;
+	uint64_t pair_started_ms;             /* punch statistics: this guest's pairing */
+	uint8_t pair_kind;                    /* UZRL_STATS_* */
+	uint8_t pair_direct;                  /* both sides reached each other directly */
 } uzrl_room_t;
+
+/* Punch statistics: per day, in state_dir/stats.tsv. */
+#define UZRL_STATS_DAYS (UZRL_STATS_MAX_DAYS + 1)
+#define UZRL_STATS_PAIR_MS 10000ULL       /* a guest this long counts as a pairing */
+typedef struct {
+	uint32_t day;                         /* days since 1970 (UTC); 0 = unused */
+	uint32_t direct[UZRL_STATS_KINDS];
+	uint32_t relayed[UZRL_STATS_KINDS];
+} uzrl_stats_day_t;
+static const char *const uzrl_stats_kind_names[UZRL_STATS_KINDS] = { "ipv4", "ipv6", "relay-only" };
 
 /* Rankings: per game (app_id) and player name, kept in state_dir/rankings.tsv. */
 #define UZRL_RANKS 4096
@@ -214,6 +227,10 @@ typedef struct {
 	uint64_t rank_played_ms;              /* --played-seconds, default UZRL_RANK_PLAYED_MS */
 	uint64_t rank_saved_ms;
 	uzrl_rank_t ranks[UZRL_RANKS];
+	uint64_t pair_ms;                     /* --pair-seconds, default UZRL_STATS_PAIR_MS */
+	int stats_dirty;
+	uint64_t stats_saved_ms;
+	uzrl_stats_day_t stats[UZRL_STATS_DAYS];
 } uzrl_server_t;
 
 static volatile sig_atomic_t g_running = 1;
@@ -701,6 +718,97 @@ static void rank_load(uzrl_server_t *srv)
 	fclose(f);
 }
 
+static uint32_t stats_today(void)
+{
+	return (uint32_t)(time(NULL) / 86400);
+}
+
+static uzrl_stats_day_t *stats_day(uzrl_server_t *srv, uint32_t day)
+{
+	uzrl_stats_day_t *d = &srv->stats[day % UZRL_STATS_DAYS];
+	if (d->day != day) {
+		memset(d, 0, sizeof(*d));
+		d->day = day;
+	}
+	return d;
+}
+
+/* Totals over the last `days` days, today included. */
+static void stats_sum(const uzrl_server_t *srv, unsigned days, uint32_t *direct, uint32_t *relayed)
+{
+	uint32_t today = stats_today();
+	memset(direct, 0, sizeof(uint32_t) * UZRL_STATS_KINDS);
+	memset(relayed, 0, sizeof(uint32_t) * UZRL_STATS_KINDS);
+	for (int i = 0; i < UZRL_STATS_DAYS; ++i) {
+		const uzrl_stats_day_t *d = &srv->stats[i];
+		if (!d->day || d->day > today || d->day + days <= today) continue;
+		for (int k = 0; k < UZRL_STATS_KINDS; ++k) {
+			direct[k] += d->direct[k];
+			relayed[k] += d->relayed[k];
+		}
+	}
+}
+
+/* The guest's pairing ends (it left, or another took its seat): count how it connected. */
+static void stats_pair_end(uzrl_server_t *srv, uzrl_room_t *room)
+{
+	uint64_t started = room->pair_started_ms;
+	uzrl_stats_day_t *d;
+	room->pair_started_ms = 0;
+	if (!started || now_ms() < started + srv->pair_ms || room->pair_kind >= UZRL_STATS_KINDS) return;
+	d = stats_day(srv, stats_today());
+	if (room->pair_direct) d->direct[room->pair_kind]++;
+	else d->relayed[room->pair_kind]++;
+	srv->stats_dirty = 1;
+}
+
+static void stats_save(uzrl_server_t *srv)
+{
+	char path[300], tmp[310];
+	FILE *f;
+	srv->stats_dirty = 0;
+	srv->stats_saved_ms = now_ms();
+	if (!srv->state_dir[0]) return;
+	snprintf(path, sizeof(path), "%s/stats.tsv", srv->state_dir);
+	snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+	f = fopen(tmp, "w");
+	if (!f) return;
+	fprintf(f, "# day\tkind\tdirect\trelayed\n");
+	for (int i = 0; i < UZRL_STATS_DAYS; ++i) {
+		const uzrl_stats_day_t *d = &srv->stats[i];
+		if (!d->day) continue;
+		for (int k = 0; k < UZRL_STATS_KINDS; ++k) {
+			if (d->direct[k] || d->relayed[k]) fprintf(f, "%u\t%s\t%u\t%u\n", d->day, uzrl_stats_kind_names[k], d->direct[k], d->relayed[k]);
+		}
+	}
+	if (fclose(f) == 0) rename(tmp, path);
+}
+
+static void stats_load(uzrl_server_t *srv)
+{
+	char path[300], line[128];
+	uint32_t today = stats_today();
+	FILE *f;
+	if (!srv->state_dir[0]) return;
+	snprintf(path, sizeof(path), "%s/stats.tsv", srv->state_dir);
+	f = fopen(path, "r");
+	if (!f) return;
+	while (fgets(line, sizeof(line), f)) {
+		unsigned day, direct, relayed;
+		char kind[16];
+		if (line[0] == '#') continue;
+		if (sscanf(line, "%u\t%15s\t%u\t%u", &day, kind, &direct, &relayed) != 4) continue;
+		if (!day || day > today || day + UZRL_STATS_DAYS <= today) continue;
+		for (int k = 0; k < UZRL_STATS_KINDS; ++k) {
+			if (strcmp(kind, uzrl_stats_kind_names[k])) continue;
+			uzrl_stats_day_t *d = stats_day(srv, day);
+			d->direct[k] = direct;
+			d->relayed[k] = relayed;
+		}
+	}
+	fclose(f);
+}
+
 static void free_room(uzrl_server_t *srv, uzrl_room_t *room)
 {
 	/* Its stream stays a while, so spectators can watch to the end. */
@@ -857,7 +965,10 @@ static void detach_client_from_room(uzrl_server_t *srv, uzrl_client_t *client, c
 		client->seat_index = 0xFF;
 		return;
 	}
-	if (client->session_id == room->host_session_id || client->session_id == room->guest_session_id) rank_played(srv, room);
+	if (client->session_id == room->host_session_id || client->session_id == room->guest_session_id) {
+		stats_pair_end(srv, room);
+		rank_played(srv, room);
+	}
 	if (client->session_id == room->host_session_id) {
 		if (room->guest_session_id) {
 			uzrl_client_t *peer = find_client_by_session(srv, room->guest_session_id);
@@ -1108,10 +1219,22 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 		send_error(srv, src, src_len, client->session_id, room->room_id, UZRL_ERR_APP_MISMATCH, "app mismatch");
 		return;
 	}
-	if (room->guest_session_id && room->guest_session_id != client->session_id) rank_played(srv, room);
+	if (room->guest_session_id && room->guest_session_id != client->session_id) {
+		stats_pair_end(srv, room);
+		rank_played(srv, room);
+	}
 	room->guest_session_id = client->session_id;
 	room->direct_ok_mask = 0;
 	room->guest_joined_ms = now_ms();
+	{
+		/* How this pairing can connect, for the punch statistics. */
+		uzrl_client_t *host = find_client_by_session(srv, room->host_session_id);
+		room->pair_started_ms = now_ms();
+		room->pair_direct = 0;
+		if (!host || !host->want_direct || !client->want_direct) room->pair_kind = UZRL_STATS_RELAY_ONLY;
+		else if (sockaddr_family_code(&host->addr) == UZRL_AF_IPV6 && sockaddr_family_code(src) == UZRL_AF_IPV6) room->pair_kind = UZRL_STATS_IPV6;
+		else room->pair_kind = UZRL_STATS_IPV4;
+	}
 	room->results = 0;
 	snprintf(room->guest_name, sizeof(room->guest_name), "%s", client->name);
 	client->room_id = room->room_id;
@@ -1178,6 +1301,7 @@ static void handle_punch_ok(uzrl_server_t *srv, const struct sockaddr_storage *s
 	if (!room) return;
 	if (client->seat_index == UZRL_ROOM_HOST_SEAT) room->direct_ok_mask |= 0x01;
 	else if (client->seat_index == UZRL_ROOM_GUEST_SEAT) room->direct_ok_mask |= 0x02;
+	if (room->direct_ok_mask == 0x03 && room->pair_started_ms) room->pair_direct = 1;
 	send_punch_status_to(srv, client, room);
 	if (room->host_session_id) {
 		uzrl_client_t *host = find_client_by_session(srv, room->host_session_id);
@@ -2069,6 +2193,23 @@ static void handle_chat_admin_req(uzrl_server_t *srv, const struct sockaddr_stor
 			memset(srv->chat_blocks, 0, sizeof(srv->chat_blocks));
 			pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "unblocked everyone\n");
 			break;
+		case UZRL_CHAT_ADMIN_STATS: {
+			static const unsigned spans[] = { 1U, 7U, 30U };
+			pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "matches by how they connected (direct / relayed)\n");
+			for (size_t s = 0; s < sizeof(spans) / sizeof(spans[0]); ++s) {
+				uint32_t direct[UZRL_STATS_KINDS], relayed[UZRL_STATS_KINDS];
+				uint32_t td = 0, tr = 0;
+				stats_sum(srv, spans[s], direct, relayed);
+				pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "%s:", spans[s] == 1U ? "today" : (spans[s] == 7U ? "7 days" : "30 days"));
+				for (int k = 0; k < UZRL_STATS_KINDS; ++k) {
+					pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "  %s %u/%u", uzrl_stats_kind_names[k], (unsigned)direct[k], (unsigned)relayed[k]);
+					if (k != UZRL_STATS_RELAY_ONLY) { td += direct[k]; tr += relayed[k]; }
+				}
+				if (td + tr) pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "  (%u%% direct where tried)", (unsigned)((td * 100U + (td + tr) / 2U) / (td + tr)));
+				pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "\n");
+			}
+			break;
+		}
 		default:
 			pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "unknown op %u\n", (unsigned)req.op);
 			break;
@@ -2076,6 +2217,35 @@ static void handle_chat_admin_req(uzrl_server_t *srv, const struct sockaddr_stor
 	if (pos >= sizeof(out)) pos = sizeof(out) - 1U;
 	srv_log(srv, "Chat admin op %u id %u from %s", (unsigned)req.op, (unsigned)id, ab);
 	send_packet_raw(srv, src, src_len, UZRLT_CHAT_ADMIN, 0U, hdr_session_id, 0U, 0U, out, (uint16_t)pos);
+}
+
+/*
+ * STATS_REQ: the punch statistics, for the lobby page. Answered only to
+ * gateways, so it can't be used to bounce packets at anyone.
+ */
+static void handle_stats_req(uzrl_server_t *srv, const struct sockaddr_storage *src, socklen_t src_len,
+	uint32_t hdr_session_id, const uint8_t *payload, size_t payload_len)
+{
+	uzrl_stats_req_t req;
+	uzrl_stats_resp_t resp;
+	uint32_t direct[UZRL_STATS_KINDS], relayed[UZRL_STATS_KINDS];
+	unsigned days;
+	char ip[64];
+	addr_ip_string(src, ip, sizeof(ip));
+	if (!is_gateway(srv, ip)) return;
+	memset(&req, 0, sizeof(req));
+	memcpy(&req, payload, payload_len < sizeof(req) ? payload_len : sizeof(req));
+	days = req.days ? req.days : 7U;
+	if (days > UZRL_STATS_MAX_DAYS) days = UZRL_STATS_MAX_DAYS;
+	stats_sum(srv, days, direct, relayed);
+	memset(&resp, 0, sizeof(resp));
+	resp.days = (uint8_t)days;
+	resp.kinds = UZRL_STATS_KINDS;
+	for (int k = 0; k < UZRL_STATS_KINDS; ++k) {
+		resp.direct_be[k] = htonl(direct[k]);
+		resp.relayed_be[k] = htonl(relayed[k]);
+	}
+	send_packet_raw(srv, src, src_len, UZRLT_STATS, 0U, hdr_session_id, 0U, 0U, &resp, sizeof(resp));
 }
 
 static int load_admin_token(uzrl_server_t *srv)
@@ -2137,6 +2307,7 @@ static void handle_packet(uzrl_server_t *srv, const uint8_t *packet, size_t pack
 		case UZRLT_SPECTATE_REQ: handle_spectate_req(srv, src, src_len, sid, payload, plen); break;
 		case UZRLT_RESULT_REPORT: handle_result_report(srv, src, src_len, sid, payload, plen); break;
 		case UZRLT_RANKINGS_REQ: handle_rankings_req(srv, src, src_len, sid, payload, plen); break;
+		case UZRLT_STATS_REQ: handle_stats_req(srv, src, src_len, sid, payload, plen); break;
 		default: send_error(srv, src, src_len, sid, rid, UZRL_ERR_UNSUPPORTED, "unsupported packet type"); break;
 	}
 }
@@ -2165,6 +2336,7 @@ static void tick_timeouts(uzrl_server_t *srv)
 		if (srv->streams[i].used && srv->streams[i].ended_ms && now > srv->streams[i].ended_ms + UZRL_STREAM_KEEP_MS) free_stream(srv, &srv->streams[i]);
 	}
 	if (srv->rank_dirty && now >= srv->rank_saved_ms + UZRL_RANK_SAVE_MS) rank_save(srv);
+	if (srv->stats_dirty && now >= srv->stats_saved_ms + UZRL_RANK_SAVE_MS) stats_save(srv);
 }
 
 static int ensure_state_dir(const char *path)
@@ -2180,9 +2352,10 @@ static void usage(const char *argv0)
 {
 	fprintf(stderr, "Usage: %s [--bind ADDR] [--port PORT] [--state-dir DIR] [--max-rooms-per-ip N]\n"
 		"          [--gateway ADDR]... [--no-chat] [--chat-blocklist FILE] [--admin-token-file FILE]\n"
-		"          [--stream-budget MB] [--played-seconds N] [--verbose]\n"
+		"          [--stream-budget MB] [--played-seconds N] [--pair-seconds N] [--verbose]\n"
 		"  --stream-budget MB      memory for match streams that spectators watch (default %u, 0 = off)\n"
 		"  --played-seconds N      a guest this long in a lobby match counts as a match played (default 60)\n"
+		"  --pair-seconds N        a guest this long in a room counts in the punch statistics (default 10)\n"
 		"  --max-rooms-per-ip N    rooms one address may host at once (default %d, 0 = no limit)\n"
 		"  --gateway ADDR          address of a WebSocket gateway, exempt from that limit\n"
 		"  --no-chat               turn off the emulator lobby's chat\n"
@@ -2204,7 +2377,13 @@ static int parse_args(uzrl_server_t *srv, int argc, char **argv)
 	srv->chat_next_id = 1U;
 	srv->stream_budget = UZRL_DEFAULT_STREAM_BUDGET;
 	srv->rank_played_ms = UZRL_RANK_PLAYED_MS;
+	srv->pair_ms = UZRL_STATS_PAIR_MS;
 	for (int i = 1; i < argc; ++i) {
+		if (!strcmp(argv[i], "--pair-seconds") && i + 1 < argc) {
+			long s = atol(argv[++i]);
+			srv->pair_ms = (uint64_t)(s < 0 ? 0 : s) * 1000ULL;
+			continue;
+		}
 		if (!strcmp(argv[i], "--played-seconds") && i + 1 < argc) {
 			long s = atol(argv[++i]);
 			srv->rank_played_ms = (uint64_t)(s < 0 ? 0 : s) * 1000ULL;
@@ -2298,6 +2477,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	rank_load(&srv);
+	stats_load(&srv);
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
 	signal(SIGPIPE, SIG_IGN);
@@ -2334,6 +2514,7 @@ int main(int argc, char **argv)
 		tick_timeouts(&srv);
 	}
 	if (srv.rank_dirty) rank_save(&srv);
+	if (srv.stats_dirty) stats_save(&srv);
 	srv_log(&srv, "uzenet-relay shutting down");
 	close(srv.sockfd);
 	return 0;
