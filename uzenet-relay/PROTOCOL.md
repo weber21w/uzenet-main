@@ -146,7 +146,11 @@ For v1, relay forwarding is deliberately dumb:
 ## Heartbeat / timeout
 
 Clients should periodically send `HEARTBEAT`.
-The server replies with `HEARTBEAT_ACK` echoing the caller's tag.
+The server replies with `HEARTBEAT_ACK` echoing the caller's tag:
+`echo_tag(4) server_time_ms(4) watchers(2) reserved(2)`. `watchers` is how
+many are watching the room's match stream (spectators heard from in the last
+10 seconds), so both players can show it. Older relays send only the first
+8 bytes.
 
 Current server timeout:
 
@@ -330,7 +334,10 @@ starts at offset 0 of the current one. Without a stream the answer is
 
 The lobby list marks a match whose host streams with `SPECTATE (0x80)`.
 `LOBBY_LIST_REQ` with `flags` `WATCHABLE (0x02)` lists only matches being
-played that stream.
+played that stream. With `flags` `WATCHERS (0x04)` the reply carries, after
+the entries, one byte per entry: how many are watching it (0..255). Relays
+from before this flag send the entries only, so read the bytes only when the
+payload is long enough.
 
 ### Rankings: `RESULT_REPORT (0x1D)`, `RANKINGS_REQ (0x1C)` -> `RANKINGS (0x3D)`
 

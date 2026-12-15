@@ -19,6 +19,7 @@
   var ERROR = 0x3F;
   var FLAG_IN_PROGRESS = 0x40;
   var INCLUDE_FULL = 0x01;
+  var LIST_WATCHERS = 0x04;
   var ENTRY = 144;
   var PAGE = 8;
   var NOTE_LEN = 32;
@@ -73,7 +74,7 @@
     dv.setUint32(0, crcFilter);
     dv.setUint16(4, offset);
     dv.setUint8(6, PAGE);
-    dv.setUint8(7, includeFull ? INCLUDE_FULL : 0);
+    dv.setUint8(7, (includeFull ? INCLUDE_FULL : 0) | LIST_WATCHERS);
     return packet(LOBBY_LIST_REQ, p);
   }
 
@@ -160,6 +161,9 @@
     var total = pv.getUint16(0);
     var offset = pv.getUint16(2);
     var count = p[4];
+    // Watcher counts follow the entries (relays from before them send none).
+    var wat = 8 + count * ENTRY;
+    var hasWatchers = p.length >= wat + count;
     for (var i = 0; i < count && 8 + (i + 1) * ENTRY <= p.length; i++) {
       var o = 8 + i * ENTRY;
       pending.rows.push({
@@ -171,7 +175,8 @@
         age: pv.getUint16(o + 108),
         members: p[o + 110],
         playing: (p[o + 111] & FLAG_IN_PROGRESS) !== 0,
-        note: cstr(p, o + 112, NOTE_LEN)
+        note: cstr(p, o + 112, NOTE_LEN),
+        watchers: hasWatchers ? p[wat + i] : 0
       });
     }
     var next = offset + count;
@@ -184,6 +189,11 @@
     lobbyUnsupported = false;
     listedAt = Date.now();
     render();
+  }
+
+  function statusText(m) {
+    if (!m.playing) return 'Waiting ' + ageText(m.age);
+    return 'Being played' + (m.watchers ? ' · ' + m.watchers + ' watching' : '');
   }
 
   function ageText(s) {
@@ -252,7 +262,7 @@
     })]);
     if (key === renderedKey) {
       shown.forEach(function (m, i) {
-        if (statusCells[i]) statusCells[i].textContent = m.playing ? 'Being played' : 'Waiting ' + ageText(m.age);
+        if (statusCells[i]) statusCells[i].textContent = statusText(m);
       });
     } else {
       renderedKey = key;
@@ -347,7 +357,7 @@
       cell(m.host || '—');
       var ver = cell(verRelease(m.version) || 'unknown');
       if (verKey(m.version)) ver.title = 'Plays with every version whose key is ' + verKey(m.version);
-      statusCells.push(cell(m.playing ? 'Being played' : 'Waiting ' + ageText(m.age)));
+      statusCells.push(cell(statusText(m)));
       cell(m.code, 'code');
       var actions = cell('', 'actions');
       if (!m.playing) {
