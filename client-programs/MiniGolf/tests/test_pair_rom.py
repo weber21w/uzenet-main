@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import re
+import math
 
 ROOT=Path(__file__).resolve().parents[1]
 def layout():
@@ -40,13 +41,14 @@ def main():
     p.add_argument('--shots-only',action='store_true',help='Test ordinary shots and explicit disconnect instead of fixture holes')
     p.add_argument('--mixed-input',action='store_true',help='Use a legacy SNES mouse on one console and a combined pad/mouse report on the other')
     p.add_argument('--presentation-check',action='store_true',help='Verify named ready screen, native font pixels, turn banners and live aim/power presentation')
+    p.add_argument('--fps-check',action='store_true',help='Trace live two-console redraw cadence on all holes with full chat; requires the keyboard emulator fixture')
     p.add_argument('--chat-check',action='store_true',help='Exercise Uzebus keyboard chat; requires tools/build_chat_emulator.py test fixture')
     p.add_argument('--cancel-check',action='store_true',help='Cancel the first waiting session with B and rejoin')
     args=p.parse_args();sys.path.insert(0,str(args.emulator_root/'tools'))
     from uzenet_local import LocalNetwork,port
     from cuzebox_api import CUzeBoxApi
     offsets=layout();network=LocalNetwork(args.server_root,args.work)
-    apis=[];bases=[];trace=[];presentation={};guards=[];names=['D3thAdd3r','Wide_wwwM']
+    apis=[];bases=[];trace=[];presentation={};guards=[];names=['Performance_Player_1','Performance_Player_2'] if args.fps_check else ['D3thAdd3r','Wide_wwwM']
     def cmd(i,text):
         r=apis[i].command(text);assert r.get('ok'),(text,r);return r
     def read(i,field,n=1):return cmd(i,f'READ_MEM SRAM {bases[i]+offsets[field]} {n}')['values']
@@ -231,10 +233,55 @@ def main():
             (args.work/'result.json').write_text(json.dumps(result,indent=2)+'\n')
             print('PASS: ordinary paired AVR shots, canonical positions/scores, explicit leave, peer notification and return to menu',flush=True)
             return
+        fps_results=[]
+        if args.fps_check:
+            from perf_capture import PerfCapture
+            captures=[PerfCapture(apis[i],ROOT,bases[i],offsets) for i in range(2)]
+            for i in range(2):cmd(i,'MG_KEY 1')
+            def full_chat(i,enabled):
+                write(i,bases[i]+offsets['chatEditing'],[int(enabled)])
+                write(i,bases[i]+offsets['chatGuard'],[int(enabled)])
+                write(i,bases[i]+offsets['chatLength'],[35 if enabled else 0])
+                write(i,bases[i]+offsets['chatDraft'],b'www WWW maximum length chat message!'[:35]+b'\0')
+            def capture_pair(label,frames=180):
+                for i in range(2):cmd(i,'PAUSE')
+                for i in range(2):captures[i].start(args.work/(label+f'-client-{i}.jsonl'))
+                for i in range(2):cmd(i,'RESUME')
+                deadline=time.monotonic()+60
+                while ((captures[0].frame()-captures[0].begin)&65535)<frames:
+                    assert time.monotonic()<deadline,'performance capture timed out';time.sleep(.05)
+                for i in range(2):cmd(i,'PAUSE')
+                result=[c.stop() for c in captures]
+                for i in range(2):cmd(i,'RESUME')
+                return result
         for hole in range(9):
             wait(lambda:all(value(i,'state')==4 for i in range(2)),'hole aiming')
             assert value(0,'mapIndex')==hole and value(1,'mapIndex')==hole
+            if args.fps_check:
+                for i in range(2):
+                    cmd(i,'PAUSE');full_chat(i,True);cmd(i,'RESUME')
+                time.sleep(.3)
+                aiming=capture_pair(f'hole-{hole+1}-aiming')
+                owner=seats[value(0,'activePlayer')]
+                cmd(owner,'PAUSE');full_chat(owner,False);cmd(owner,'RESUME')
+                cmd(owner,'SET_INPUT 0 256 600')
+                wait(lambda:value(owner,'state')==5,'power selection before performance shot')
+                cmd(owner,'PAUSE')
+                ball=bases[owner]+offsets['balls']+value(owner,'activePlayer')*offsets['ballSize']
+                xy=struct.unpack('<ff',bytes(cmd(owner,f'READ_MEM SRAM {ball} 8')['values']));cup=read(owner,'cup',2)
+                angle=round(math.atan2(xy[1]-cup[1],cup[0]-xy[0])*256/(2*math.pi))&255
+                write(owner,ball+offsets['direction'],[angle]);write(owner,ball+offsets['power'],struct.pack('<f',150))
+                cmd(owner,'CLEAR_INPUT 0');cmd(owner,'RESUME')
+                wait(lambda:value(owner,'state')==8,'maximum-power performance shot')
+                cmd(owner,'PAUSE');full_chat(owner,True);cmd(owner,'RESUME')
+                moving=capture_pair(f'hole-{hole+1}-moving')
+                wait(lambda:all(value(i,'state') in (4,9) for i in range(2)),'performance shot settlement')
+                for i in range(2):cmd(i,'PAUSE');full_chat(i,False);cmd(i,'RESUME')
+                fps_results.append({'hole':hole+1,'aiming':aiming,'shot':moving})
+                (args.work/'fps-results.json').write_text(json.dumps({'rom_build':json.loads((ROOT/'official-rom.json').read_text())['build'],'scope':'Real paired AVR ROMs, TLS/UDP Uzenet, full 35-character chat input on both clients, 20-character profile names, emulated P2 keyboard adapters','holes':fps_results},indent=2)+'\n')
+                print('Performance hole',hole+1,'aim',[r['all']['redraws_per_second'] for r in aiming],'moving',[r['moving']['redraws_per_second'] if r['moving'] else None for r in moving],flush=True)
             for putt in range(2):
+                if all(value(i,'state')==9 for i in range(2)):break
                 active=value(0,'activePlayer');owner=seats[active]
                 # Put each active ball three pixels left of the real cup.
                 for i in range(2):
@@ -243,7 +290,7 @@ def main():
                     write(i,ball,struct.pack('<ff',cup[0]-3,cup[1]))
                     write(i,ball+offsets['direction'],[0]);cmd(i,'RESUME')
                 button(owner,0x8200 if args.mixed_input and owner==seats[0] else 256)
-                expected=9 if putt==1 else 4
+                expected=9 if (value(0,'finishedMask') | (1<<active))==3 else 4
                 wait(lambda:all(value(i,'state')==expected for i in range(2)),f'hole {hole+1} putt {putt+1}')
                 agree()
             cmd(0,'SCREENSHOT '+str(args.work.resolve()/f'hole-{hole+1}.bmp'))

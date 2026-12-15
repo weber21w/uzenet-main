@@ -88,8 +88,9 @@ to game/network code. Blank rows inside an occupied panel retain their spacing.
 Text scanout uses six clocks per pixel, versus eleven for each bitmap pixel;
 234 text pixels span essentially the same width as 128 bitmap pixels. Both
 scanline loops keep the 1,820-clock line cadence and service audio/UART. Full
-text scanout can reduce course redraw frequency; the game catches up fixed
-1/60-second input/physics steps so shots and power keep their normal speed.
+text scanout can reduce course redraw frequency. The game uses fixed
+1/60-second input/physics steps with bounded catch-up; expanded testing below
+shows that heavy holes can exceed this catch-up budget.
 Relative mouse movement is consumed once, even during catch-up.
 
 ## Rendering efficiency (v1.4)
@@ -122,6 +123,20 @@ It also checks every font lookup against the original linear search and the
 background-image/mask invariant. Run `tests/benchmark_rom.py --emulator-root
 /path/to/cuzebox-ex --output /tmp/perf.json` to reproduce the current scenes;
 its `--rom` and `--elf` options can measure an earlier release.
+
+## Expanded all-hole chat testing
+
+The full v1.4 sweep found drops on every hole during moving-ball play, with
+stationary drops on most courses too. Worst measured cases range down to
+about 9 redraws/sec on Plinko. Heavy holes also fall to roughly 35–45 game
+updates/sec, so fixed-step catch-up currently cannot preserve real-time
+simulation everywhere. The earlier 60-fps measurements above cover only their
+listed stationary first-hole scenes.
+
+See [all nine-hole results and reproduction steps](tests/results/chat-all-holes-2026121405.md)
+and [per-view/per-client JSON](tests/results/chat-all-holes-2026121405.json).
+The sweep uses 81 views and 27 shot fixtures with full chat, plus a separate
+live TLS/UDP two-console round. The ROM remains build 2026121405.
 
 ## Build
 
