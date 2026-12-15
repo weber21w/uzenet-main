@@ -39,12 +39,12 @@
 
   <section class="card pageCard" id="uzenet-tool">
     <h2>UzeNet Tool</h2>
-    <p>Uzebox / ESP8266 &middot; v1.2 &middot; 2026-12-14 build 2026121402 &middot; 8.12 MiB</p>
-    <p>Experimental workaround for Omega adapters where ROM Info reads a 4 MiB flash ID but installation preflight fails. A failed read-only ID probe gets one fresh ROM connection and a full-display retry matching the ROM Info sequence. The installer retains the initial failure and obtains a fresh transfer workspace after changing display modes. Capacity, image CRC/fit checks and explicit erase confirmation remain required. No automatic retry follows an erase or data command. The hardware cause is not yet confirmed.</p>
+    <p>Uzebox / ESP8266 &middot; v1.2 &middot; 2026-12-14 build 2026121403 &middot; 8.12 MiB</p>
+    <p>Expanded installer diagnostics: X / ROM details shows the first failed ID exchange and the final/retry exchange separately, including ROM opcode, argument/register address, reply value, byte/frame counts, status/error and parser fault. Timeout, partial/invalid SLIP, oversized replies, invalid headers and unexpected packets are distinguished. ROM chip verification is explicit; a mismatched or unverified chip is blocked before flashing. The installer has its own embedded helper; the download remains one 8.12 MiB UN_TOOL.UZE with all features retained. Includes the experimental full-display ID retry. The Omega failure is still under hardware investigation.</p>
     <div class="downloadActions"><a class="btn primary" href="/api/roms/37/download" download="UN_TOOL.UZE">Download UN_TOOL.UZE</a></div>
     <p>Copy only <code>UN_TOOL.UZE</code> to your SD card root and keep its filename. All required data is embedded.</p>
-    <p>SHA-256: <code>cb7dbe5183a80eabb76839a028d494bd16efbcfa43dd109e3bb71f93c8c9f55d</code></p>
-    <p><a href="/downloads/untool-2026121402/README.txt">Release notes</a> &middot; <a href="/downloads/untool-2026121402/SHA256SUMS.txt">Checksums</a> &middot; <a href="/downloads/untool-2026121402/source.tar.gz">Source and verification</a></p>
+    <p>SHA-256: <code>c88f5c5ca164c42b6f271df245dbd947df721d148aabf84b00630d29a8249dd3</code></p>
+    <p><a href="/downloads/untool-2026121403/README.txt">Release notes</a> &middot; <a href="/downloads/untool-2026121403/SHA256SUMS.txt">Checksums</a> &middot; <a href="/downloads/untool-2026121403/source.tar.gz">Source and verification</a></p>
   </section>
   <section class="card pageCard" id="sfa2">
    <h2>Street Fighter Alpha 2</h2>
