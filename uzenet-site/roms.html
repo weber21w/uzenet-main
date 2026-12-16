@@ -15,14 +15,15 @@
  <main class="narrow wide">
   <section class="card pageCard" id="ardugolf">
     <h2>ArduGolf</h2>
-    <p>Uzebox &middot; Patch 22 · 30 FPS &middot; 2026-12-16 build 2026121602 &middot; 81.03 KiB &middot; Requires 128 KiB SPI RAM</p>
+    <p>Uzebox &middot; Patch 23 · 30 FPS &middot; 2026-12-16 build 2026121603 &middot; 81.03 KiB &middot; Requires 128 KiB SPI RAM</p>
     <p>3D minigolf with the original 18-hole Classic course and the original author's two-hole Serene course. Left/Right on the title selects a course, with separate scores and Continue saves for each.</p>
     <p>Two-console Uzenet play alternates shots with live spectator aiming and shot animation, confirmed results and turn handoff. Requires configured custom Uzenet UART-v4 ESP firmware. Both players must use this release.</p>
-    <div class="downloadActions"><a class="btn primary" href="/downloads/ardugolf-patch22/ARDUGOLF.UZE" download="ARDUGOLF.UZE">Download ARDUGOLF.UZE</a></div>
+    <div class="downloadActions"><a class="btn primary" href="/downloads/ardugolf-patch23/ARDUGOLF.UZE" download="ARDUGOLF.UZE">Download ARDUGOLF.UZE</a></div>
     <p>Copy only <code>ARDUGOLF.UZE</code> to your SD card root and keep its filename. Both courses and all runtime data are embedded in this one padded file.</p>
-    <p>CUzeBox validation held 30 FPS across 160 aiming views, 160 shot traces and both Uzenet clients, with zero missed deadlines and 26,112 identical frame comparisons. Host save/power-cut and protocol tests passed. Paired AVR tests cover all 20 holes with short-putt fixtures, an ordinary shot on each course, spectator previews, cancellation/rejoin and disconnect recovery. Physical hardware and public Internet play remain untested.</p>
-    <p class="hint releaseHash">SHA-256: <code>8caacae58bd147f281222fa212ee0e0618d363229be4c6b8075770222908edd2</code></p>
-    <div class="downloadLinks"><a class="textLink" href="/downloads/ardugolf-patch22/README.txt">Controls and release notes</a><a class="textLink" href="/downloads/ardugolf-patch22/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/ardugolf-patch22/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/ardugolf-patch22/validation.json">Test results</a><a class="textLink" href="https://github.com/weber21w/uzenet-main/tree/130878dc8693d240b77b6ca115d4ddfab606d508/client-programs/ArduGolf">GitHub source</a></div>
+    <p>A dotted shot guide predicts the selected power and direction, including wall rebounds. Press Y to toggle it locally, including while spectating. The preview builds in spare time and covers up to about 2.1 seconds of motion.</p>
+    <p>CUzeBox validation checks predicted points against actual AVR shots, 30 FPS publication timing across both courses, unchanged shot physics, and paired Uzenet play. Physical hardware and public Internet play remain untested.</p>
+    <p class="hint releaseHash">SHA-256: <code>9058169fb2e135bbe1dcb3f124e16e0bdf45bfac14ee7170f2351737ae58eb86</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/ardugolf-patch23/README.txt">Controls and release notes</a><a class="textLink" href="/downloads/ardugolf-patch23/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/ardugolf-patch23/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/ardugolf-patch23/validation.json">Test results</a><a class="textLink" href="https://github.com/weber21w/uzenet-main/tree/c0d4fbf1897fc32fcdd179530191f36ce14ded52/client-programs/ArduGolf">GitHub source</a></div>
   </section>
   <section class="card pageCard">
    <h1>Downloads</h1>
