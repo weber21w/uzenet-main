@@ -87,7 +87,8 @@ font_source=(ROOT/'assets/font_small.inc').read_text()
 charset=re.search(r'font_chars\[\].*?="([^"]+)"',font_source)[1]
 rows = [''.join(charset[c] if c<len(charset) else '?' for c in sram[vram-256+y*30:vram-256+(y+1)*30]) for y in range(10)]
 assert 'UZEWORMHOLE' in rows[0] and 'SEND FILE' in rows[2] and 'RECEIVE FILE' in rows[4], rows
-print('PASS: production AVR ROM booted and rendered the send/receive menu', flush=True)
+assert 'X: CONTIGUOUS ON' in rows[6], rows
+print('PASS: production AVR ROM booted with contiguous receive ON', flush=True)
 
 cases = {
     'handshake': ['tests/avr_handshake.c', 'uw_ed25519.c', 'uw_spake2.c', 'uw_wormhole_crypto.c',
@@ -96,7 +97,7 @@ cases = {
 }
 for name, sources in cases.items():
     test_elf, test_bin = BUILD/(name+'.elf'), BUILD/(name+'.bin')
-    run(['avr-gcc', '-mmcu=atmega644', '-Os', '-std=gnu99', '-flto', '-mcall-prologues',
+    run(['avr-gcc', '-mmcu=atmega644', '-Os', '-std=gnu99', '-flto', '-mcall-prologues', '-fno-move-loop-invariants',
          '-DUW_CRYPTO_WORKSPACE', '-fsigned-char', '-ffreestanding', '-fomit-frame-pointer',
          '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-I'+str(ROOT),
          *(ROOT/x for x in sources), '-o', test_elf])
@@ -124,7 +125,7 @@ from nacl.secret import SecretBox
 packet=bytes(SecretBox(bytes(range(32))).encrypt(bytes((i*17)&255 for i in range(131032)),bytes(range(24))))
 assert len(packet)==131072
 (BUILD/'store.fixture').write_bytes(packet)
-run(['avr-gcc','-mmcu=atmega644','-Os','-std=gnu99','-flto','-mcall-prologues',
+run(['avr-gcc','-mmcu=atmega644','-Os','-std=gnu99','-flto','-mcall-prologues','-fno-move-loop-invariants',
      '-fsigned-char','-ffreestanding','-fomit-frame-pointer','-ffunction-sections','-fdata-sections','-Wl,--gc-sections',
      '-DUW_EXTERNAL_STORE','-DVIDEO_MODE=5','-DTILE_WIDTH=8','-I'+str(ROOT),'-I'+str(UZEBOX/'kernel'),
      '-DFIXTURE_BANK_BYTE='+str(packet[65536]),ROOT/'tests/avr_store.c',ROOT/'uw_secretbox.c',ROOT/'uw_store_avr.c',

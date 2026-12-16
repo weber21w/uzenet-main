@@ -5,8 +5,12 @@
 all rom:
 	$(MAKE) -C default all
 
-test:
+test: sd-test
 	$(MAKE) -C tests test
+
+.PHONY: sd-test
+sd-test:
+	python3 tests/test_sd_reserve.py
 
 vector:
 	python3 tools/reference_spake2.py

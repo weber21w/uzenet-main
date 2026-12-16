@@ -28,13 +28,14 @@ COMMON = -mmcu=$(MCU)
 CFLAGS = $(COMMON)
 CFLAGS += -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char
 CFLAGS += -ffunction-sections -fdata-sections -ffreestanding -fomit-frame-pointer
-CFLAGS += -mcall-prologues -fstack-usage -flto
+# Keeping loop invariants local reduces AVR register pressure and flash size.
+CFLAGS += -mcall-prologues -fstack-usage -flto -fno-move-loop-invariants
 CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
 CFLAGS += $(KERNEL_OPTIONS) $(DEMO_OPTIONS)
 
 ASMFLAGS = $(COMMON) $(CFLAGS) -x assembler-with-cpp -Wa,-gdwarf2
 
-LDFLAGS = $(COMMON) -Os -flto -mcall-prologues
+LDFLAGS = $(COMMON) -Os -flto -mcall-prologues -fno-move-loop-invariants
 LDFLAGS += -Wl,-Map=$(PROJECT).map
 LDFLAGS += -Wl,--gc-sections
 
@@ -78,8 +79,12 @@ soundMixerNull.o: $(KERNEL_DIR)/soundMixerNull.s
 spiram.o: $(KERNEL_DIR)/spiram.s
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
 
-ff.o: $(KERNEL_DIR)/fatfs/ff.c
-	$(CC) $(INCLUDES) $(CFLAGS) -fno-strict-aliasing -c $< -o $@
+build/ff.c: $(KERNEL_DIR)/fatfs/ff.c ../tools/prepare_fatfs.py ../tools/fatfs_reserve.inc
+	@mkdir -p build
+	python3 ../tools/prepare_fatfs.py $< $@
+
+ff.o: build/ff.c
+	$(CC) $(INCLUDES) -I$(KERNEL_DIR)/fatfs $(CFLAGS) -fno-strict-aliasing -c $< -o $@
 
 build/mmc.c: $(KERNEL_DIR)/fatfs/mmc.c ../tools/prepare_sd.py
 	@mkdir -p build

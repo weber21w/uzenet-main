@@ -4,6 +4,7 @@
 #include <string.h>
 #include "fatfs/ff.h"
 #include "fatfs/diskio.h"
+#include "uw_sd.h"
 #include "uw_store.h"
 #include "uzenet_wormhole_file_session.h"
 #include "uw_entropy.h"
@@ -27,6 +28,7 @@ static union {
 uint8_t *const uw_crypto_workspace=work;
 static char local_name[13];
 static uint8_t file_open;
+static uint8_t contiguous_receive=1;
 static uint32_t remaining;
 static uint16_t previous_buttons;
 
@@ -148,8 +150,7 @@ static int write_file(void *ctx,const uint8_t *src,size_t n)
     remaining-=n;
     /* Commit directory metadata and data before a successful SHA-256 ACK. */
     if(!remaining){
-        if(f_close(&workspace.sd.file)!=FR_OK) return 0;
-        file_open=0;
+        if(f_sync(&workspace.sd.file)!=FR_OK) return 0;
     }
     return 1;
 }
@@ -164,7 +165,7 @@ static void transfer(uint8_t receive)
 {
     UzeWormholeClientResult cr;
     UzeWormholeTransitResult tr=UZE_WORM_TRANSIT_IO_FAILED;
-    uint8_t transit=0,success=0;
+    uint8_t transit=0,success=0,created=0,no_space=0;
     uint16_t idle=0;
     /* No file remains open across this unmount/cache overlay. */
     f_mount(0,0);
@@ -222,9 +223,17 @@ static void transfer(uint8_t receive)
         if(i==1000u)goto transit_done;
     }else if(f_open(&workspace.sd.file,local_name,FA_READ)!=FR_OK)goto transit_done;
     file_open=1;
+    if(receive){
+        created=1;
+        if(contiguous_receive){
+            FRESULT r;
+            screen(PSTR("RESERVING SD SPACE"));
+            r=uw_f_reserve(&workspace.sd.file,remaining);
+            if(r!=FR_OK){ no_space=r==FR_DENIED; goto transit_done; }
+        }
+    }
     if(receive&&!remaining){
-        if(f_close(&workspace.sd.file)!=FR_OK)goto transit_done;
-        file_open=0;
+        if(f_sync(&workspace.sd.file)!=FR_OK)goto transit_done;
     }
     screen(PSTR("TRANSFERRING")); text(1,4,local_name);
     if(receive) tr=UzeWormholeReceiveFile(&workspace.sd.link,remaining,write_file,0,
@@ -233,7 +242,18 @@ static void transfer(uint8_t receive)
         progress,0,workspace.sd.frame,1800);
     success=tr==UZE_WORM_TRANSIT_OK;
 transit_done:
-    if(file_open){ if(f_close(&workspace.sd.file)!=FR_OK)success=0; file_open=0; }
+    /* Only this transfer's FA_CREATE_NEW destination may be removed. This
+     * also frees reserved clusters after an authentication/transport failure. */
+    if(file_open){
+        if(created&&!success){
+            if(uw_f_discard_receive(&workspace.sd.file)!=FR_OK)no_space=0;
+        }
+        else if(f_close(&workspace.sd.file)!=FR_OK){
+            success=0;
+            if(created) (void)uw_f_discard_receive(&workspace.sd.file);
+        }
+        file_open=0;
+    }
     f_mount(0,0);
     if(UzeWormholeTransitClose(&workspace.sd.link,120,120)!=UZE_WORM_TRANSIT_OK)success=0;
     goto done;
@@ -247,6 +267,7 @@ mailbox_done:
 done:
     memset(&workspace,0,sizeof(workspace));
     if(success)acknowledge(PSTR("TRANSFER COMPLETE"));
+    else if(no_space)acknowledge(PSTR("NO CONTIGUOUS SPACE"));
     else acknowledge(PSTR("TRANSFER FAILED / CANCELLED"));
 }
 
@@ -267,10 +288,12 @@ int main(void)
         local_name[0]=0;
         screen(PSTR("A: SEND FILE FROM SD"));
         LABEL(1,4,"B: RECEIVE FILE TO SD");
-        LABEL(1,6,"STANDARD WORMHOLE CLIENT");
+        LABEL(1,6,"X: CONTIGUOUS");
+        text_p(15,6,contiguous_receive?PSTR("ON"):PSTR("OFF"));
         LABEL(1,7,"ESPSETUP WIFI REQUIRED");
         LABEL(1,9,"RECEIVE: NEW RECVnnn.UZE");
-        do{ b=buttons(); }while(!(b&(BTN_A|BTN_B)));
+        do{ b=buttons(); }while(!(b&(BTN_A|BTN_B|BTN_X)));
+        if(b&BTN_X){ contiguous_receive^=1; continue; }
         memset(&workspace,0,sizeof(workspace));
         if(f_mount(0,&workspace.sd.fs)!=FR_OK){ acknowledge(PSTR("SD MOUNT FAILED")); continue; }
         if(b&BTN_A){

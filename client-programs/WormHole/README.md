@@ -33,8 +33,8 @@ on the shared SPI bus, probes the RAM, selects sequential mode and checks its
 mode register. A missing card or RAM produces a visible error and retry screen.
 The normal PA4 RAM chip select and PD6 SD chip select are used.
 
-The build generates private copies of the kernel entropy assembly and SD
-driver. It adds the 32-byte startup entropy pool and SD timeout hook, sets a
+The build generates private copies of the kernel entropy assembly, SD driver
+and FatFs allocator. It adds the 32-byte startup entropy pool and SD timeout hook, sets a
 224 kHz SD initialization clock, and corrects the stock SD shutdown masks.
 Shared kernel and emulator sources are not modified.
 
@@ -70,12 +70,20 @@ including long and Unicode names, are not used as local paths. All received
 files use the generated `.UZE` extension. Sending uses existing FAT 8.3 root
 filenames. Directory and text-message transfers are not supported.
 
-Files grow as data arrives and may be fragmented; contiguous allocation is not
-guaranteed.
+Contiguous receive is **ON by default**. Press **X** on the main menu to toggle
+it for subsequent receives; restarting the ROM restores ON. Before reading
+file data, the receiver reserves one contiguous FAT cluster chain large enough
+for the advertised file size, rounded up to whole clusters. Empty files need
+no clusters. If no single free run fits, it shows **NO CONTIGUOUS SPACE** and
+ends the transfer, even if the card has enough total free space. There is no
+automatic fallback. Turn the option OFF to allow ordinary incremental,
+potentially fragmented allocation. Sending existing files is unaffected.
 
-The completion screen shows the local filename. A failed transfer can leave
-a partial receive file; the completion screen and desktop SHA-256 acknowledgement
-indicate success. There is no automatic execution of received ROMs. Files have
+The completion screen shows the local filename. Failed receives delete their
+new destination and release its reserved clusters. Card errors or power loss
+can prevent cleanup. Only the completion screen and desktop SHA-256 acknowledgement
+indicate success. Contiguous allocation concerns FAT clusters; the SD card
+controls its own physical flash placement. There is no automatic execution of received ROMs. Files have
 a fixed 1980-01-01 FAT timestamp because there is no RTC.
 
 ## How the RAM is used
@@ -127,13 +135,17 @@ register is configured as described in Microchip's
 ## Validation
 
 ```sh
-make test             # host crypto/protocol, passive transport and SPI-backed records
+make test             # FAT allocation, host crypto/protocol and SPI-backed records
+make sd-test          # only FAT12/16/32 reservation and cleanup checks
 make desktop-test     # installed ordinary desktop hint/record code, both directions
 make avr-test         # production startup, PAKE, file boundaries and actual SPI instructions
 make interop          # 50 C/Python SPAKE2 cases
 make interop-secretbox
 make interop-transit
 ```
+
+`sd-test` requires a host C compiler with Address/UndefinedBehaviorSanitizer
+support and `mkfs.fat`/`fsck.fat` from dosfstools. It uses temporary card images.
 
 `desktop-test` requires the Python Magic Wormhole package. It uses its normal
 16 KiB FileSender and record encryption/decryption code without importing or
