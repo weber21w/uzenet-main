@@ -1,0 +1,17 @@
+[Unit]
+Description=Daily compressed backup of the UzeNet accounts database
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/uzenet-db-backup --keep 7
+TimeoutStartSec=3600
+UMask=0077
+Nice=19
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/uzenet /var/backups/uzenet
+RestrictSUIDSGID=true

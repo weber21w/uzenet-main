@@ -95,6 +95,10 @@ test:
 		echo "[root] maintenance: backup/restore/integrity test"; \
 		python3 tests/test_maintenance.py; \
 	fi; \
+	if [ -f tests/test_db_backup.py ]; then \
+		echo "[root] daily accounts database backup"; \
+		python3 tests/test_db_backup.py; \
+	fi; \
 	if [ -f tests/test_enrollment_lifecycle_install.py ]; then \
 		echo "[root] installer: enrollment certificate lifecycle contract"; \
 		python3 tests/test_enrollment_lifecycle_install.py; \
