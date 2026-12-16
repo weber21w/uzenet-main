@@ -16,3 +16,6 @@
 __pycache__/
 *.pyc
 !tools/upstream/*.bin
+
+/default/videoMode23.local.s
+/default/uzeboxVideoEngineCore.local.S

@@ -64,15 +64,21 @@ HEX_EEPROM_FLAGS += --set-section-flags=.eeprom="alloc,load"
 HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
 
 OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
-          uzeboxSoundEngineCore.o uzeboxVideoEngine.o spiram.o sdBase.o ArduGolfNet.o un_minimal.o un_wire.o $(GAME).o
+          uzeboxSoundEngineCore.o uzeboxVideoEngine.o spiram.o sdBase.o ArduGolfRaster.o ArduGolfNet.o un_minimal.o un_wire.o $(GAME).o
 
 LINKONLYOBJECTS =
 INCLUDES = -I../network -I"$(KERNEL_DIR)" -I"../data" -I".."
 
-all: verify-multicourse verify-network $(COURSE_PACK) verify-course-pack verify-sfx verify-save verify-resume verify-controls verify-physics verify-title $(TARGET) verify-sram $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
+all: verify-renderer verify-multicourse verify-network $(COURSE_PACK) verify-course-pack verify-sfx verify-save verify-resume verify-controls verify-physics verify-title $(TARGET) verify-sram $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
 
-uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s
-	$(CC) $(INCLUDES) $(ASMFLAGS) -c $<
+videoMode23.local.s: $(KERNEL_DIR)/videoMode23/videoMode23.s $(KERNEL_DIR)/uzeboxVideoEngineCore.s ../tools/prepare_video_mode23.py
+	$(PYTHON) ../tools/prepare_video_mode23.py $(KERNEL_DIR) .
+
+uzeboxVideoEngineCore.local.S: videoMode23.local.s
+	@test -f $@ || $(PYTHON) ../tools/prepare_video_mode23.py $(KERNEL_DIR) .
+
+uzeboxVideoEngineCore.o: videoMode23.local.s uzeboxVideoEngineCore.local.S
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c uzeboxVideoEngineCore.local.S -o $@
 
 uzeboxSoundEngineCore.o: $(KERNEL_DIR)/uzeboxSoundEngineCore.s
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $<
@@ -88,6 +94,9 @@ uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c
 
 spiram.o: $(KERNEL_DIR)/spiram.s
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $<
+
+ArduGolfRaster.o: ../data/ArduGolfRaster.S ../data/ArduGolfRaster.h
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
 
 sdBase.local.S: $(KERNEL_DIR)/sdBase.S ../tools/prepare_sd_base.py
 	$(PYTHON) ../tools/prepare_sd_base.py $< $@
@@ -139,6 +148,9 @@ verify-title: ../tools/verify_title_menu.c ../data/ArduGolfTitleMenu.h
 verify-multicourse:
 	ASAN_OPTIONS=detect_leaks=0 $(PYTHON) ../tools/verify_multicourse.py
 
+verify-renderer:
+	$(PYTHON) ../tools/verify_renderer.py
+
 verify-network: ../tools/verify_network.c ../network/ArduGolfNet.c ../data/ArduGolfMatch.h
 	$(HOSTCC) -std=gnu11 -Wall -Wextra -Werror -fsanitize=address,undefined -I../tools/host_include \
 		../tools/verify_network.c ../network/un_minimal.c ../network/un_wire.c -o ../tools/verify_network.host
@@ -148,7 +160,7 @@ $(GAME).o: ../ArduGolf.c ../ArduGolf.h ../data/ArduGolf.inc ../data/ArduGolfSoun
            ../data/ArduGolfSaveFormat.h ../data/ArduGolfResumeFormat.h ../data/ArduGolfControl.h ../data/ArduGolfPhysics.h ../data/ArduGolfTitleMenu.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c ../ArduGolf.c -o $@
 
-../network/compat.h: ../tools/build_compat.py ../ArduGolf.c ../ArduGolf.h $(COURSE_PACK) Makefile $(wildcard ../data/*.h ../data/*.inc ../network/*.c ../network/un_*.h) ../network/ArduGolfNet.h ../tools/prepare_sd_base.py $(KERNEL_DIR)/spiram.s $(KERNEL_DIR)/sdBase.S $(KERNEL_DIR)/defines.h $(KERNEL_DIR)/uartFast.s $(KERNEL_DIR)/soundMixerInline.s $(KERNEL_DIR)/uzeboxCore.c $(KERNEL_DIR)/uzeboxVideoEngineCore.s $(KERNEL_DIR)/videoMode23/videoMode23.s
+../network/compat.h: ../tools/build_compat.py ../ArduGolf.c ../ArduGolf.h $(COURSE_PACK) Makefile $(wildcard ../data/*.h ../data/*.inc ../data/*.S ../network/*.c ../network/un_*.h) ../network/ArduGolfNet.h ../tools/prepare_sd_base.py ../tools/prepare_video_mode23.py $(KERNEL_DIR)/spiram.s $(KERNEL_DIR)/sdBase.S $(KERNEL_DIR)/defines.h $(KERNEL_DIR)/uartFast.s $(KERNEL_DIR)/soundMixerInline.s $(KERNEL_DIR)/uzeboxCore.c $(KERNEL_DIR)/uzeboxVideoEngineCore.s $(KERNEL_DIR)/videoMode23/videoMode23.s
 	$(PYTHON) ../tools/build_compat.py
 
 ArduGolfNet.o: ../network/ArduGolfNet.c ../network/ArduGolfNet.h
@@ -191,10 +203,10 @@ size: $(TARGET)
 	@echo
 	@avr-size $(AVRSIZEFLAGS)
 
-.PHONY: all clean verify-multicourse verify-network verify-sram verify-course-pack verify-sfx verify-save verify-resume verify-controls verify-physics verify-title size
+.PHONY: all clean verify-renderer verify-multicourse verify-network verify-sram verify-course-pack verify-sfx verify-save verify-resume verify-controls verify-physics verify-title size
 clean:
 	-rm -rf $(OBJECTS) $(GAME).elf $(GAME).hex $(GAME).eep \
-		$(GAME).lss $(GAME).map $(GAME).uze ArduGolfClassic.dat sdBase.local.S dep $(COURSE_BUILDER) $(SFX_VERIFIER) \
+		$(GAME).lss $(GAME).map $(GAME).uze ArduGolfClassic.dat sdBase.local.S videoMode23.local.s uzeboxVideoEngineCore.local.S dep $(COURSE_BUILDER) $(SFX_VERIFIER) \
 		$(SAVE_VERIFIER) $(RESUME_VERIFIER) $(CONTROL_VERIFIER) $(PHYSICS_VERIFIER) $(TITLE_VERIFIER) ../tools/verify_network.host
 
 -include $(shell mkdir -p dep 2>/dev/null) $(wildcard dep/*)

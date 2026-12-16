@@ -1,0 +1,267 @@
+{
+  "version": "Patch 22",
+  "rom": "default/ArduGolf.uze",
+  "sha256": "8caacae58bd147f281222fa212ee0e0618d363229be4c6b8075770222908edd2",
+  "size_bytes": 82976,
+  "program_bytes": 43134,
+  "static_sram_bytes": 3538,
+  "remaining_sram_bytes": 558,
+  "required_stack_reserve_bytes": 512,
+  "payload_bytes": 21024,
+  "payload_sha256": "c2ecf00ee701f56c87688d4ce37dbcb50fa54eeb7919e986f9960e8429c3a3b5",
+  "required_spiram_banks": 2,
+  "single_padded_uze": true,
+  "dependency_offset_bytes": 61952,
+  "courses": [
+    {
+      "id": 0,
+      "name": "ArduGolf Classic",
+      "holes": 18
+    },
+    {
+      "id": 1,
+      "name": "Serene",
+      "holes": 2
+    }
+  ],
+  "validation": {
+    "clean_build": "pass",
+    "host_sanitizers": "pass",
+    "actual_eeprom_power_cut_cases": 510,
+    "stable_sort_cases": 8192,
+    "clipped_glyph_cases": 16384,
+    "culling_cases": 200000,
+    "vertical_distance_cache_cases": 200000,
+    "exact_box_rejection_cases": 200000,
+    "exact_inverse_sqrt_inputs": 763,
+    "avr_raster_cases": 8192,
+    "stock_native_cycle_capture_cases": 16,
+    "catalog_corruption_checks": "pass",
+    "uze_dependency": "pass",
+    "unchanged_bundled_payload": true,
+    "timing_and_frame_comparison": {
+      "aiming_views": 160,
+      "shot_traces": 160,
+      "long_serene_observations": 512,
+      "matched_framebuffer_observations": 26112,
+      "new_game_updates_compared": 25791,
+      "offline_publish_intervals": 25791,
+      "online_publish_intervals": 2044,
+      "missed_deadlines": 0,
+      "unsafe_publish_completions": 0,
+      "publish_fps": 30.027
+    },
+    "paired_avr": [
+      {
+        "passed": true,
+        "course_id": 0,
+        "holes": [
+          {
+            "hole": 1,
+            "scores": [
+              2,
+              1
+            ]
+          },
+          {
+            "hole": 2,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 3,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 4,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 5,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 6,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 7,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 8,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 9,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 10,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 11,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 12,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 13,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 14,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 15,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 16,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 17,
+            "scores": [
+              1,
+              1
+            ]
+          },
+          {
+            "hole": 18,
+            "scores": [
+              1,
+              1
+            ]
+          }
+        ],
+        "ordinary_shots": 1,
+        "short_putt_fixtures": true,
+        "tls_identity_room_udp": true,
+        "alternating_spectator": true,
+        "cancel_rejoin": true,
+        "disconnect": true,
+        "stack_guard_bytes": 64,
+        "aim_preview": true,
+        "retained_shot_press": true,
+        "physical_hardware_tested": false,
+        "online_cadence": [
+          {
+            "client": 0,
+            "intervals": 511,
+            "missed_deadlines": 0,
+            "unsafe_publish_completions": 0,
+            "longest_interval_vsyncs": 2
+          },
+          {
+            "client": 1,
+            "intervals": 511,
+            "missed_deadlines": 0,
+            "unsafe_publish_completions": 0,
+            "longest_interval_vsyncs": 2
+          }
+        ],
+        "loaded_program_crc32": 2162417066
+      },
+      {
+        "passed": true,
+        "course_id": 1,
+        "holes": [
+          {
+            "hole": 1,
+            "scores": [
+              2,
+              1
+            ]
+          },
+          {
+            "hole": 2,
+            "scores": [
+              1,
+              1
+            ]
+          }
+        ],
+        "ordinary_shots": 1,
+        "short_putt_fixtures": true,
+        "tls_identity_room_udp": true,
+        "alternating_spectator": true,
+        "cancel_rejoin": true,
+        "disconnect": true,
+        "stack_guard_bytes": 64,
+        "aim_preview": true,
+        "retained_shot_press": true,
+        "physical_hardware_tested": false,
+        "online_cadence": [
+          {
+            "client": 0,
+            "intervals": 511,
+            "missed_deadlines": 0,
+            "unsafe_publish_completions": 0,
+            "longest_interval_vsyncs": 2
+          },
+          {
+            "client": 1,
+            "intervals": 511,
+            "missed_deadlines": 0,
+            "unsafe_publish_completions": 0,
+            "longest_interval_vsyncs": 2
+          }
+        ],
+        "loaded_program_crc32": 2162417066
+      }
+    ],
+    "physical_boards_tested": false,
+    "public_internet_tested": false
+  },
+  "performance_report": "PERFORMANCE_PATCH22.json",
+  "published": false
+}

@@ -7,6 +7,8 @@
 #include "data/ArduGolfMatch.h"
 #include "network/ArduGolfNet.h"
 #include "network/compat.h"
+#include "data/ArduGolfRaster.h"
+#include "data/ArduGolfInvSqrt.inc"
 #ifdef __AVR__
 #include <avr/eeprom.h>
 #endif
@@ -135,7 +137,7 @@ void ag_play_sfx(ag_sfx_id effect)
 
 /* --- mul.cpp --- */
 
-s16 mul_f8_s16_u8(s16 a, u8 b)
+FORCEINLINE s16 mul_f8_s16_u8(s16 a, u8 b)
 {
 #if USE_AVR_INLINE_ASM
     /*
@@ -158,7 +160,7 @@ s16 mul_f8_s16_u8(s16 a, u8 b)
         : [r] "=&r" (r)
         : [a] "a"   (a),
           [b] "a"   (b)
-        :
+        : "r0", "r1", "cc"
     );
     return r;
 #else
@@ -166,7 +168,7 @@ s16 mul_f8_s16_u8(s16 a, u8 b)
 #endif
 }
 
-s16 mul_f8_s16_u16(s16 a, u16 b)
+FORCEINLINE s16 mul_f8_s16_u16(s16 a, u16 b)
 {
 #if USE_AVR_INLINE_ASM
     /*
@@ -196,7 +198,7 @@ s16 mul_f8_s16_u16(s16 a, u16 b)
         : [r] "=&r" (r)
         : [a] "a"   (a),
           [b] "a"   (b)
-        :
+        : "r0", "r1", "cc"
     );
     return r;
 #else
@@ -204,7 +206,7 @@ s16 mul_f8_s16_u16(s16 a, u16 b)
 #endif
 }
 
-s16 mul_f8_s16_s16(s16 a, s16 b)
+FORCEINLINE s16 mul_f8_s16_s16(s16 a, s16 b)
 {
 #if USE_AVR_INLINE_ASM
     /*
@@ -234,7 +236,7 @@ s16 mul_f8_s16_s16(s16 a, s16 b)
         : [r] "=&r" (r)
         : [a] "a"   (a),
           [b] "a"   (b)
-        :
+        : "r0", "r1", "cc"
     );
     return r;
 #else
@@ -247,7 +249,7 @@ s16 mul_f16_s16(s16 a, s16 b)
     return (int16_t)((uint32_t)((int32_t)(a) * b) >> 16);
 }
 
-u16 mul_f8_u16_u8(u16 a, u8 b)
+FORCEINLINE u16 mul_f8_u16_u8(u16 a, u8 b)
 {
 #if USE_AVR_INLINE_ASM
     /*
@@ -270,7 +272,7 @@ u16 mul_f8_u16_u8(u16 a, u8 b)
         : [r] "=&r" (r)
         : [a] "r"   (a),
           [b] "r"   (b)
-        :
+        : "r0", "r1", "cc"
     );
     return r;
 #else
@@ -308,7 +310,7 @@ u16 mul_f8_u16_u16(u16 a, u16 b)
         : [r] "=&r" (r)
         : [a] "r"   (a),
           [b] "r"   (b)
-        :
+        : "r0", "r1", "cc"
     );
     return r;
 #else
@@ -316,7 +318,7 @@ u16 mul_f8_u16_u16(u16 a, u16 b)
 #endif
 }
 
-s16 mul_f7_s16(s16 a, s8 b)
+FORCEINLINE s16 mul_f7_s16(s16 a, s8 b)
 {
 #if USE_AVR_INLINE_ASM
     /*
@@ -347,7 +349,7 @@ s16 mul_f7_s16(s16 a, s8 b)
         : [r] "=&r" (r)
         : [a] "a"   (a),
           [b] "a"   (b)
-        :
+        : "r0", "r1", "cc"
     );
     return r;
 #else
@@ -355,7 +357,7 @@ s16 mul_f7_s16(s16 a, s8 b)
 #endif
 }
 
-s16 mul_f15_s16(s16 a, s16 b)
+FORCEINLINE s16 mul_f15_s16(s16 a, s16 b)
 {
 #if USE_AVR_INLINE_ASM
     /*
@@ -406,7 +408,7 @@ s16 mul_f15_s16(s16 a, s16 b)
         : [a] "a"   (a),
           [b] "a"   (b),
           [z] "r"   (z)
-        :
+        : "r0", "r1", "cc"
     );
     return r;
 #else
@@ -675,6 +677,13 @@ dvec3 matvec_dm3_dv3(const dmat3 m, dvec3 v)
 // find x such that (a*x*x) == (1<<24)
 static uint16_t inv_sqrt(uint16_t a)
 {
+#ifdef __AVR__
+    /* normalized() scales each component below 256, so its three squared
+     * terms sum to at most 3 * ((255 * 255) >> 8) == 762. The table contains
+     * the exact original eight integer iterations, including a == 0. */
+    myassert(a < 763u);
+    return pgm_read_word(&ag_inv_sqrt[a]);
+#else
     uint16_t x = 0x100; // 1
 
     for(uint8_t i = 0; i < 8; ++i)
@@ -688,6 +697,7 @@ static uint16_t inv_sqrt(uint16_t a)
     }
 
     return x;
+#endif
 }
 
 dvec3 normalized(dvec3 v)
@@ -851,6 +861,13 @@ static void physics_collision(phys_box b)
     bsize.x = b.size.x * BOX_SIZE_FACTOR;
     bsize.y = b.size.y * BOX_SIZE_FACTOR;
     bsize.z = b.size.z * BOX_SIZE_FACTOR;
+
+    /* A separating axis is sufficient to reject a distant box; preserve the
+     * exact squared-distance test for rounded edges and corners nearby. */
+    if(pt.x < -bsize.x - BALL_RADIUS || pt.x > bsize.x + BALL_RADIUS ||
+       pt.y < -bsize.y - BALL_RADIUS || pt.y > bsize.y + BALL_RADIUS ||
+       pt.z < -bsize.z - BALL_RADIUS || pt.z > bsize.z + BALL_RADIUS)
+        return;
 
     // early exit if no collision
     if(sqdist_point_aabb(bsize, pt) > BALL_RADIUS_SQ)
@@ -1101,6 +1118,12 @@ static void draw_tri_segment(
     int16_t py0 = div_frac_s(ay0);
     int16_t py1 = div_frac_s(ay1);
 
+#ifdef __AVR__
+    const ag_raster_run run = { dx, dy0, dy1, e0, e1, py0, py1,
+        (uint8_t)pxa, (uint8_t)pxb, sy0, sy1,
+        (uint8_t)(pat >> 8), (uint8_t)pat };
+    ag_draw_columns(&run);
+#else
     while(pxa != pxb)
     {
         while(e0 > 0)
@@ -1120,6 +1143,7 @@ static void draw_tri_segment(
         e0 += dy0;
         e1 += dy1;
     }
+#endif
 }
 
 static void draw_circle_bresenham_segment_filled(
@@ -1429,9 +1453,22 @@ static dvec2 interpz(dvec2 a, int16_t az, dvec2 b, int16_t bz)
 
 void clear_buf()
 {
+#ifdef __AVR__
+    uint8_t *p = buf;
+    uint8_t blocks = 128;
+    asm volatile(
+        "1:\n\t"
+        "st %a0+, __zero_reg__\n\tst %a0+, __zero_reg__\n\t"
+        "st %a0+, __zero_reg__\n\tst %a0+, __zero_reg__\n\t"
+        "st %a0+, __zero_reg__\n\tst %a0+, __zero_reg__\n\t"
+        "st %a0+, __zero_reg__\n\tst %a0+, __zero_reg__\n\t"
+        "dec %1\n\tbrne 1b"
+        : "+&x" (p), "+r" (blocks) : : "memory", "cc");
+#else
     uint8_t* pa = &buf[0];
     uint8_t* pb = pa + 1024;
     while(pa < pb) *pa++ = 0;
+#endif
 }
 
 // Renderer rotation matrices always have m[1] == 0.  Keep this separate from
@@ -1456,9 +1493,11 @@ static u8 add_vertex(const dmat3 m, dvec3 dv, u8 nv)
     dv.z -= cam.z;
 
     // vertex distance
+    const int32_t y2 = (int32_t)dv.y * dv.y;
+    buf_vy2[nv] = (uint16_t)((uint32_t)y2 >> 16);
     buf_vdist[nv] = (uint16_t)((uint32_t)(
         (int32_t)(dv.x) * dv.x +
-        (int32_t)(dv.y) * dv.y +
+        y2 +
         (int32_t)(dv.z) * dv.z) >> 16);
 
     // rotate
@@ -1488,6 +1527,20 @@ static u16 calc_fdist(
     return fdist;
 }
 
+static FORCEINLINE uint16_t calc_geometry_fdist(face f)
+{
+    uint16_t distance = buf_vdist[f.i0] + buf_vdist[f.i1] + buf_vdist[f.i2];
+#if FDIST_CAMY_MOD
+    /* min(abs(y)) squared has the same high word as min of the squared high
+     * words. Vertex transformation already computed these products. Retain
+     * the original signed-absolute behavior at the INT16_MIN boundary too. */
+    uint16_t a = buf_vy2[f.i0], b = buf_vy2[f.i1], c = buf_vy2[f.i2];
+    uint16_t nearest = ((a | b | c) & 0x4000u) ? 0x4000u : tmin3(a,b,c);
+    distance += nearest * 16u;
+#endif
+    return distance;
+}
+
 static bool projected_face_visible(face f)
 {
     if(f.pt == FACE_SKIP_PT)
@@ -1499,38 +1552,37 @@ static bool projected_face_visible(face f)
     dvec2 v1 = vs[f.i1];
     dvec2 v2 = vs[f.i2];
 
-    int16_t minx = tmin3(v0.x, v1.x, v2.x);
-    int16_t maxx = tmax3(v0.x, v1.x, v2.x);
-    if(maxx < 0) return false;
-    if(minx >= FBW * FB_FRAC_COEF) return false;
-    if(minx == maxx) return false;
-
-    int16_t miny = tmin3(v0.y, v1.y, v2.y);
-    int16_t maxy = tmax3(v0.y, v1.y, v2.y);
-    if(maxy < 0) return false;
-    if(miny >= FBH * FB_FRAC_COEF) return false;
-    if(miny == maxy) return false;
+    if(v0.x < 0 && v1.x < 0 && v2.x < 0) return false;
+    if(v0.x >= FBW * FB_FRAC_COEF && v1.x >= FBW * FB_FRAC_COEF && v2.x >= FBW * FB_FRAC_COEF) return false;
+    if(v0.x == v1.x && v1.x == v2.x) return false;
+    if(v0.y < 0 && v1.y < 0 && v2.y < 0) return false;
+    if(v0.y >= FBH * FB_FRAC_COEF && v1.y >= FBH * FB_FRAC_COEF && v2.y >= FBH * FB_FRAC_COEF) return false;
+    if(v0.y == v1.y && v1.y == v2.y) return false;
 
     return true;
 }
 
-static bool transformed_face_maybe_visible(face f)
+static uint8_t transformed_vertex_clipcode(uint8_t i)
+{
+    const int16_t x = vs[i].x, y = vs[i].y, z = buf_tvz[i];
+    uint8_t code = 0;
+    if(x < -z) code |= 1;
+    if(x > z) code |= 2;
+    if(y > (z >> 1)) code |= 4;
+    if(y < -(z >> 1)) code |= 8;
+    return code;
+}
+
+static FORCEINLINE bool transformed_face_maybe_visible(face f)
 {
     if(f.pt == FACE_SKIP_PT)
         return false;
     if(f.pt == FACE_BALL_PT)
         return true;
 
-    int16_t x0 = vs[f.i0].x, y0 = vs[f.i0].y, z0 = buf_tvz[f.i0];
-    int16_t x1 = vs[f.i1].x, y1 = vs[f.i1].y, z1 = buf_tvz[f.i1];
-    int16_t x2 = vs[f.i2].x, y2 = vs[f.i2].y, z2 = buf_tvz[f.i2];
-
-    if(x0 < -z0 && x1 < -z1 && x2 < -z2) return false;
-    if(x0 >  z0 && x1 >  z1 && x2 >  z2) return false;
-    if(y0 > (z0 >> 1) && y1 > (z1 >> 1) && y2 > (z2 >> 1)) return false;
-    if(y0 < -(z0 >> 1) && y1 < -(z1 >> 1) && y2 < -(z2 >> 1)) return false;
-
-    return true;
+    /* The source face bytes are dead after assembly. Keep clip/used flags
+     * there, preserving the preceding frame's sorted index permutation. */
+    return (buf_clip[f.i0] & buf_clip[f.i1] & buf_clip[f.i2]) == 0;
 }
 
 static void cull_transformed_faces(uint8_t nf)
@@ -1544,15 +1596,15 @@ static void cull_transformed_faces(uint8_t nf)
 
 static void mark_face_vertices_used(uint8_t nv, uint8_t nf)
 {
-    memset(forder, 0, nv);
+    memset(buf_clip, 0, nv);
     for(uint8_t i = 0; i < nf; ++i)
     {
         face f = fs[i];
         if(f.pt == FACE_SKIP_PT)
             continue;
-        forder[f.i0] = 1;
-        forder[f.i1] = 1;
-        forder[f.i2] = 1;
+        buf_clip[f.i0] = 1;
+        buf_clip[f.i1] = 1;
+        buf_clip[f.i2] = 1;
     }
 }
 
@@ -1573,6 +1625,73 @@ static uint8_t compact_projected_faces(uint8_t nf)
         ++nout;
     }
     return nout;
+}
+
+static uint8_t ag_sorted_count;
+
+static NOINLINE void sort_projected_faces(uint8_t nf)
+{
+    /* Reuse the last permutation: adjacent views usually need few changes.
+     * A bounded insertion pass avoids quadratic work on a large camera cut.
+     * Index order breaks ties explicitly, preserving the original pixels. */
+    if(nf != ag_sorted_count) {
+        /* Compaction renumbers faces when visibility changes. Rebuild
+         * directly instead of first spending the insertion budget on a
+         * permutation whose indices now refer to different triangles. */
+        ag_sorted_count = nf;
+        goto radix_fallback;
+    }
+    uint8_t moves = 0;
+    for(uint8_t i = 1; i < nf; ++i) {
+        uint8_t index = forder[i], j = i;
+        const uint16_t distance = buf_fdist[index];
+        while(j) {
+            const uint8_t prev = forder[j - 1];
+            const uint16_t previous_distance = buf_fdist[prev];
+            if(previous_distance > distance ||
+               (previous_distance == distance && prev < index)) break;
+            if(++moves == 0u) goto radix_fallback; /* bounded at 256 shifts */
+            forder[j] = prev;
+            --j;
+        }
+        forder[j] = index;
+    }
+    return;
+
+radix_fallback: ;
+    /* After projection, distances are the only live framebuffer scratch.
+     * Reuse dead vertex data for counts and transformed depths for a run. */
+    uint8_t *counts = buf;
+    uint8_t *src = forder;
+    uint8_t *dst = (uint8_t *)buf_tvz;
+    uint8_t hi_max = 0;
+    for(uint8_t i = 0; i < nf; ++i) {
+        forder[i] = i;
+        uint8_t high = (uint8_t)(buf_fdist[i] >> 8);
+        if(high > hi_max) hi_max = high;
+    }
+    for(uint8_t byte = 0; byte < 2; ++byte)
+    {
+        const uint16_t bins = byte ? (uint16_t)hi_max + 1u : 256u;
+        memset(counts, 0, bins);
+        const uint8_t *keys = (const uint8_t *)buf_fdist + byte;
+        for(uint8_t i = 0; i < nf; ++i)
+            ++counts[keys[(uint8_t)(src[i] * 2)]];
+        uint8_t total = 0, key = (uint8_t)bins;
+        do {
+            --key;
+            uint8_t count = counts[key];
+            counts[key] = total;
+            total += count;
+        } while(key != 0);
+        for(uint8_t i = 0; i < nf; ++i)
+        {
+            uint8_t facei = src[i];
+            key = keys[(uint8_t)(facei * 2)];
+            dst[counts[key]++] = facei;
+        }
+        uint8_t *swap = src; src = dst; dst = swap;
+    }
 }
 
 #ifndef ARDUINO
@@ -1753,6 +1872,8 @@ static u8 render_scene_impl(bool ortho)
 
     // compute fdist and clip faces to near plane
     uint8_t end_nf = nf;
+    for(uint8_t i = 0; i < nv; ++i)
+        buf_clip[i] = transformed_vertex_clipcode(i);
     for(uint8_t i = begin_nf; i < end_nf; ++i)
     {
         face f = fs[i];
@@ -1784,13 +1905,7 @@ static u8 render_scene_impl(bool ortho)
 #endif
 
         // face distance
-        uint16_t fdist;
-        {
-            int16_t y0 = buf_vy[f.i0 - voff] * 64;
-            int16_t y1 = buf_vy[f.i1 - voff] * 64;
-            int16_t y2 = buf_vy[f.i2 - voff] * 64;
-            fdist = calc_fdist(f.i0, f.i1, f.i2, y0, y1, y2);
-        }
+        uint16_t fdist = calc_geometry_fdist(f);
         buf_fdist[i] = fdist;
 
         // clip: exactly two vertices behind near plane
@@ -1828,9 +1943,11 @@ static u8 render_scene_impl(bool ortho)
             // add vertices
             vs[nv] = newv0;
             buf_tvz[nv] = ZNEAR;
+            buf_clip[nv] = transformed_vertex_clipcode(nv);
             ++nv;
             vs[nv] = newv1;
             buf_tvz[nv] = ZNEAR;
+            buf_clip[nv] = transformed_vertex_clipcode(nv);
             ++nv;
 
             // add clip face
@@ -1872,9 +1989,11 @@ static u8 render_scene_impl(bool ortho)
             // add new vertices
             vs[nv] = newv0;
             buf_tvz[nv] = ZNEAR;
+            buf_clip[nv] = transformed_vertex_clipcode(nv);
             ++nv;
             vs[nv] = newv1;
             buf_tvz[nv] = ZNEAR;
+            buf_clip[nv] = transformed_vertex_clipcode(nv);
             ++nv;
 
             // add first clip face
@@ -1902,7 +2021,7 @@ static u8 render_scene_impl(bool ortho)
     uint16_t cached_invz = 0;
     for(uint8_t i = 0; i < nv; ++i)
     {
-        if(!forder[i])
+        if(!buf_clip[i])
             continue;
 
         dvec3 dv = (dvec3){ vs[i].x, vs[i].y, buf_tvz[i] };
@@ -1948,45 +2067,7 @@ static u8 render_scene_impl(bool ortho)
 
     nf = compact_projected_faces(nf);
 
-    // order faces
-#if 1
-    reset_forder(nf);
-    {
-        uint8_t i = 1;
-        while(i < nf)
-        {
-            uint8_t x = forder[i];
-            uint16_t d = buf_fdist[x];
-            uint8_t j = i;
-            while(j > 0 && buf_fdist[forder[j - 1]] < d)
-            {
-                forder[j] = forder[j - 1];
-                j -= 1;
-            }
-            forder[j] = x;
-            i += 1;
-        }
-    }
-#else
-    {
-        uint8_t i = 1;
-        while(i < nf)
-        {
-            uint16_t d = buf_fdist[i];
-            face f = fs[i];
-            uint8_t j = i;
-            while(j > 0 && buf_fdist[j - 1] < d)
-            {
-                buf_fdist[j] = buf_fdist[j - 1];
-                fs[j] = fs[j - 1];
-                j -= 1;
-            }
-            buf_fdist[j] = d;
-            fs[j] = f;
-            i += 1;
-        }
-    }
-#endif
+    sort_projected_faces(nf);
 
     // finally, render
     clear_buf(); // buf mem was used during setup
@@ -2275,18 +2356,21 @@ u8 draw_char(u8 x, u8 y, char c)
     const u8 width = char_width(c);
     if(c == ' ')
         return width;
+    if(x >= FBW || y >= FBH)
+        return width;
 
     u16 columns = font_columns(c);
-    for(u8 cx = 0u; cx < width; ++cx, columns >>= 5)
+    const u8 visible = tmin(width, (u8)(FBW - x));
+    const u8 scale = pgm_read_byte(&SET_MASK[y & 7u]);
+    u8 *dst = &buf[(u16)(y & 0x38u) * 16u + x];
+    const bool next_page = y < 56u && (y & 7u) > 3u;
+    for(u8 cx = 0u; cx < visible; ++cx, columns >>= 5)
     {
-        const u8 bits = (u8)(columns & 0x1fu);
-        if((u16)x + cx >= FBW)
-            continue;
-        for(u8 cy = 0u; cy < 5u; ++cy)
-        {
-            if((bits & (u8)(1u << cy)) != 0u && (u16)y + cy < FBH)
-                set_pixel((u8)(x + cx), (u8)(y + cy));
-        }
+        /* Font columns are already five vertical bits. Place the whole
+         * column at once instead of calling set_pixel for each lit bit. */
+        const u16 placed = (u8)(columns & 0x1fu) * (u16)scale;
+        dst[cx] |= (u8)placed;
+        if(next_page) dst[(u16)cx + FBW] |= (u8)(placed >> 8);
     }
     return width;
 }
@@ -4165,7 +4249,21 @@ void reset_forder(uint8_t nf)
         forder[i] = i;
 }
 
-static u8 ag_frame_phase;
+static u8 ag_frame_vsync;
+extern volatile u8 sync_phase, sync_pulse, first_render_line;
+
+static bool ag_frame_ready(void)
+{
+    if((u8)((u8)GetVsyncCounter() - ag_frame_vsync) < 2u)
+        return false;
+    /* Mode 23 owns the CPU throughout active scanout. Conversion may start
+     * in vertical blank or early horizontal blank, with at least 6 lines
+     * left before scanout. A render finishing just after VSync can therefore
+     * meet this field's deadline without idling an entire additional field. */
+    if(sync_phase == 0u)
+        return true;
+    return sync_pulse >= SYNC_HSYNC_PULSES - first_render_line + 6u;
+}
 
 void AGInit(void)
 {
@@ -4181,7 +4279,7 @@ void AGInit(void)
 	ag_round_sequence = 0u;
 	ag_round_active_slot = 0xffu;
 	ag_round_available = false;
-	ag_frame_phase = 0;
+	ag_frame_vsync = GetVsyncCounter();
 	InitMusicPlayer(ag_sound_patches);
 	ag_load_audio_on_off();
 #if ARDUGOLF_SPIRAM_COURSES
@@ -4199,23 +4297,25 @@ void AGInit(void)
 
 void AGFrame(void)
 {
-	if(ag_impact_sfx_cooldown != 0u)
-		--ag_impact_sfx_cooldown;
-
-	if((ag_frame_phase++ & 1) != 0)
-	{
-		ag_time_ms += 17;
+	/* Only a two-frame interval is needed. Use the counter's low byte so an
+	 * interrupt between its two byte loads cannot produce a torn timestamp. */
+	const u8 now = (u8)GetVsyncCounter();
+	if((u8)(now - ag_frame_vsync) < 2u)
 		return;
-	}
+	const u8 elapsed = (u8)(now - ag_frame_vsync);
+	ag_impact_sfx_cooldown = ag_impact_sfx_cooldown > elapsed ?
+		(u8)(ag_impact_sfx_cooldown - elapsed) : 0u;
+	ag_frame_vsync = now;
 
 	/*
 	 * Mode 23 converts sBuffer into the scanout front buffer. Publish the
-	 * already-prepared image immediately after VSync, before the renderer
+	 * already-prepared image during the safe blank window, before the renderer
 	 * reuses sBuffer as geometry scratch for the next 30 Hz frame.
+	 * Pace by elapsed video frames: slow renders already consume their slot.
 	 */
 	ArduboyDisplay();
 	game_loop();
-	ag_time_ms += 16;
+	ag_time_ms += 33;
 }
 
 int main(void)
@@ -4223,9 +4323,8 @@ int main(void)
 	AGInit();
 	while(1)
 	{
-		u16 frame = GetVsyncCounter();
-		while(GetVsyncCounter() == frame) ag_net_poll();
 		ag_net_poll();
+		while(!ag_frame_ready()) ag_net_poll();
 		AGSetButtons(ReadJoypad(0));
 		AGFrame();
 	}

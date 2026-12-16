@@ -1,0 +1,70 @@
+{
+  "version": "Patch 21",
+  "rom": "default/ArduGolf.uze",
+  "sha256": "81a60ed510e561604b987602d47538d3493ffd68c8410645a81ef97f26caa736",
+  "size_bytes": 82976,
+  "program_bytes": 39482,
+  "static_sram_bytes": 3537,
+  "remaining_sram_bytes": 559,
+  "required_stack_reserve_bytes": 512,
+  "payload_bytes": 21024,
+  "required_spiram_banks": 2,
+  "courses": [
+    {
+      "id": 0,
+      "name": "ArduGolf Classic",
+      "holes": 18
+    },
+    {
+      "id": 1,
+      "name": "Serene",
+      "holes": 2
+    }
+  ],
+  "validation": {
+    "build": "pass",
+    "host_sanitizers": "pass",
+    "actual_eeprom_power_cut_cases": 510,
+    "catalog_corruption_checks": "pass",
+    "uze_dependency": "pass",
+    "unchanged_bundled_payload": true,
+    "identical_aim_framebuffers": 2560,
+    "identical_motion_framebuffers": 960,
+    "identical_motion_final_states": 10,
+    "per_fixture_fps_regressions": 0,
+    "paired_avr": {
+      "passed": true,
+      "course_id": 1,
+      "holes": [
+        {
+          "hole": 1,
+          "scores": [
+            2,
+            1
+          ]
+        },
+        {
+          "hole": 2,
+          "scores": [
+            1,
+            1
+          ]
+        }
+      ],
+      "ordinary_shots": 1,
+      "short_putt_fixtures": true,
+      "tls_identity_room_udp": true,
+      "alternating_spectator": true,
+      "cancel_rejoin": true,
+      "disconnect": true,
+      "stack_guard_bytes": 32,
+      "aim_preview": true,
+      "retained_shot_press": true,
+      "physical_hardware_tested": false
+    },
+    "physical_boards_tested": false,
+    "public_internet_tested": false
+  },
+  "performance_report": "PERFORMANCE_PATCH21.json",
+  "published": false
+}
