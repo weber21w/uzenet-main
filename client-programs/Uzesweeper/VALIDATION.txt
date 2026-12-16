@@ -433,3 +433,7 @@ Delayed syncing HUD r3 (2026-12-16)
   avoiding controls sent to the live build's resident bootloader. An earlier
   startup trial is not counted as a passing game test. No emulator/site change
   was needed. Published-files rerun is recorded separately in release evidence.
+- Published-files r3 browser rerun PASS: 22 local actions, all 57 compared
+  committed states equal; rendered SYNC 4 matches four pending actions and all
+  six tiles clear after confirmation. No event appeared before the threshold.
+  No candidate overrides were used. See build/public-browser-r3-validation.json.

@@ -9,19 +9,23 @@ server, forged grant, clock change or game-state write is used.
 R3 ROM SHA-256:
 8f54c647aa1c8f0b99806c4f436a70dfd0faeace4ad4255992ace4a11b1216d4
 
-The candidate r3 cartridge passed two real browsers against uzenet.us:
-22 local actions, all 50 compared committed states equal, matching predicted
-openings, conflicting marks, 250 ms added delay, queued outage input, cursor
-movement, restart and clean quit. Local feedback took 1..2 fields, with
-5.3..28 ms observed wall time (median 8.3 ms) on that run.
+The published r3 cartridge passed two fresh live browser clients with no ROM or
+script overrides: 22 local actions, all 57 compared committed states equal,
+matching predicted openings, conflicting marks, 250 ms added delay, queued
+outage input, cursor movement, restart and clean quit. Local feedback took
+1..2 video fields; observed wall-time samples are retained in the report.
 
 The actual six HUD tiles showed SYNC 4 for four unconfirmed actions. No sampled
-visible event preceded the 12-field delay (earliest observation: 13 fields).
-The label and internal state cleared after the pending actions drained. Native
-sanitizer tests independently verify acknowledgments before 12 fields never
-paint text, exact delay boundaries, FIFO/in-flight handoff, live counts up to
-nine, non-action exclusion, clock wrap, immediate clearing and lifecycle reset.
-Published-file verification is recorded separately in the r3 release report.
+visible event preceded the 12-field delay (earliest observation:
+12 fields). The label and internal state cleared after confirmation.
+Native sanitizer tests independently verify acknowledgments before 12 fields
+never paint text, exact delay boundaries, FIFO/in-flight handoff, live counts
+up to nine, non-action exclusion, clock wrap, immediate clearing and reset.
+
+Current evidence: verification/public-browser-r3-validation.json and the raw
+verification/public-browser-r3/ captures. Historical candidate runs retain their
+original labels and hashes. Browser wall-time observations include scheduling
+and are not physical-display latency guarantees.
 
 Opening reuse
 -------------

@@ -30,9 +30,9 @@ threshold, queue/in-flight handoff, maximum count, timer wrap and immediate
 clearing, with unchanged protocol state. Independent board/preview/cache/input
 and package checks pass. Two actual AVR consoles pass preview conflicts,
 queued inputs, restart, quit/rejoin and disconnected-peer cleanup.
-Two browser candidates against uzenet.us passed all 50 compared states, real
-SYNC 4 rendering for four pending actions, no early display, and clearing after
-confirmation. See validation.json and PUBLIC_BROWSER_TEST.txt. Physical consoles
+Two live browsers loading the published r3 ROM passed all 57 compared states,
+real SYNC 4 rendering for four pending actions, no early display, and clearing
+after confirmation. See validation.json and PUBLIC_BROWSER_TEST.txt. Physical consoles
 remain unqualified.
 
 ROM SHA-256: 8f54c647aa1c8f0b99806c4f436a70dfd0faeace4ad4255992ace4a11b1216d4

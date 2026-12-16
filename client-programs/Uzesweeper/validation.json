@@ -21,6 +21,10 @@
     "browser_status": "passed",
     "package_integrity": "passed"
   },
-  "scope": "Two real AVR emulators on private authenticated services; candidate browser clients against the real public Room service. Published-file check follows release. Physical console timing remains unqualified.",
-  "detailed_report": "verification/sync-validation.json"
+  "scope": "Native sanitizer/oracle suites, two real AVR emulators on private services, and two fresh browser clients loading the published r3 cartridge against uzenet.us; physical-console timing remains unqualified.",
+  "detailed_report": "verification/sync-validation.json",
+  "public_browser_report": "verification/public-browser-r3-validation.json",
+  "public_browser": "passed",
+  "confirmed_public_checkpoints": 57,
+  "sync_indicator": "delay/count/render/clear passed"
 }

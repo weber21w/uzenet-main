@@ -21,8 +21,8 @@ async function install(page){await page.evaluate(s=>{
  window.swSync=()=>{const tiles=bytes(s.vram+6*32+25,6),expected=[180,186,175,164,148],number=tiles[5]-152;
   const visible=number>=1&&number<=9&&expected.every((v,i)=>tiles[i]===v);
   return {state:b(s.net+104),since:w(s.net+102),age:(video()-w(s.net+102))&65535,visible,count:visible?number:0,tiles};};
- window.swSyncHistory=[];let previousSync='';
- function observeSync(){const a=swSync(),key=[a.state,a.count].join(':');if(key!==previousSync){swSyncHistory.push({...a,video:video(),frame:Module._web_net_frame()});previousSync=key;}requestAnimationFrame(observeSync);}requestAnimationFrame(observeSync);
+ window.swSyncHistory=[];let previousSync='',wasSyncActive=false;
+ function observeSync(){const active=b(s.net+87)===1&&b(s.onlineActive)===1&&(b(s.tile_table_lo)|(b(s.tile_table_hi)<<8))===s.GameTiles;if(active||wasSyncActive){const a=swSync(),key=[a.state,a.count].join(':');if(key!==previousSync){swSyncHistory.push({...a,video:video(),frame:Module._web_net_frame()});previousSync=key;}}wasSyncActive=active;requestAnimationFrame(observeSync);}requestAnimationFrame(observeSync);
  window.swCell=(x,y)=>cell(bytes(s.viewfield,300),x,y);
  window.swTile=(x,y)=>{const scale=b(s.flags)&64?1:2,offset=(7+(y+b(s.yoff))*scale)*32+1+(x+b(s.xoff))*scale;let v=b(s.vram+offset);if(v<17){const a=s.ram_tiles_restore+v*3;if(w(a)!==s.vram+offset)throw Error('RAM-tile restoration mismatch');v=b(a+2);}return v;};
  window.swExpected=value=>47+(b(s.flags)&64?60+value:value*4);
