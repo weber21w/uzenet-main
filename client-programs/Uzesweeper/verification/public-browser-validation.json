@@ -1,0 +1,853 @@
+{
+  "passed": true,
+  "public_url": "https://uzenet.us/try/",
+  "rom_url": "https://uzenet.us/downloads/uzesweeper-20261216/uzesweeper.uze",
+  "rom_sha256": "38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57",
+  "input_method": "ordinary browser keyboard events; read-only AVR SRAM diagnostics",
+  "game_state_modified": false,
+  "actions": [
+    {
+      "scenario": "first-opening",
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "value": 1,
+      "local_video_fields": 2,
+      "local_feedback_ms": 23.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 3,
+      "endpoint_frame_at_feedback": 4,
+      "queued_actions": 1,
+      "preview_busy": true
+    },
+    {
+      "scenario": "public-flag",
+      "console": 0,
+      "target": [
+        15,
+        8
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 5.9,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 7,
+      "endpoint_frame_at_feedback": 7,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-question",
+      "console": 0,
+      "target": [
+        15,
+        8
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 8.9,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 9,
+      "endpoint_frame_at_feedback": 9,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-unmark",
+      "console": 0,
+      "target": [
+        15,
+        8
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 6.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 11,
+      "endpoint_frame_at_feedback": 11,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-reveal",
+      "console": 0,
+      "target": [
+        15,
+        7
+      ],
+      "value": 4,
+      "local_video_fields": 1,
+      "local_feedback_ms": 6.2,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 14,
+      "endpoint_frame_at_feedback": 14,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-flag",
+      "console": 1,
+      "target": [
+        15,
+        8
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 16.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 17,
+      "endpoint_frame_at_feedback": 17,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-question",
+      "console": 1,
+      "target": [
+        15,
+        8
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 11.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 19,
+      "endpoint_frame_at_feedback": 19,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-unmark",
+      "console": 1,
+      "target": [
+        15,
+        8
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 10,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 21,
+      "endpoint_frame_at_feedback": 21,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-reveal",
+      "console": 1,
+      "target": [
+        16,
+        8
+      ],
+      "value": 2,
+      "local_video_fields": 1,
+      "local_feedback_ms": 12.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 23,
+      "endpoint_frame_at_feedback": 23,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-flag",
+      "console": 0,
+      "target": [
+        14,
+        7
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 10.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 26,
+      "endpoint_frame_at_feedback": 26,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-question",
+      "console": 0,
+      "target": [
+        14,
+        7
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 6,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 28,
+      "endpoint_frame_at_feedback": 28,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-unmark",
+      "console": 0,
+      "target": [
+        14,
+        7
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 30,
+      "endpoint_frame_at_feedback": 30,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-reveal",
+      "console": 0,
+      "target": [
+        14,
+        6
+      ],
+      "value": 4,
+      "local_video_fields": 1,
+      "local_feedback_ms": 6.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 32,
+      "endpoint_frame_at_feedback": 32,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-flag",
+      "console": 1,
+      "target": [
+        15,
+        8
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 6.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 34,
+      "endpoint_frame_at_feedback": 34,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-question",
+      "console": 1,
+      "target": [
+        15,
+        8
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 9.5,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 36,
+      "endpoint_frame_at_feedback": 36,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-unmark",
+      "console": 1,
+      "target": [
+        15,
+        8
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 19.9,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 38,
+      "endpoint_frame_at_feedback": 38,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-reveal",
+      "console": 1,
+      "target": [
+        13,
+        8
+      ],
+      "value": 6,
+      "local_video_fields": 1,
+      "local_feedback_ms": 21.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 40,
+      "endpoint_frame_at_feedback": 40,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "outage-flag",
+      "console": 1,
+      "target": [
+        12,
+        6
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 13.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 44,
+      "endpoint_frame_at_feedback": 44,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "outage-question",
+      "console": 1,
+      "target": [
+        12,
+        6
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 6.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 44,
+      "endpoint_frame_at_feedback": 44,
+      "queued_actions": 2,
+      "preview_busy": false
+    },
+    {
+      "scenario": "outage-unmark",
+      "console": 1,
+      "target": [
+        12,
+        6
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 5.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 44,
+      "endpoint_frame_at_feedback": 44,
+      "queued_actions": 3,
+      "preview_busy": false
+    },
+    {
+      "scenario": "outage-reveal",
+      "console": 1,
+      "target": [
+        12,
+        6
+      ],
+      "value": 2,
+      "local_video_fields": 1,
+      "local_feedback_ms": 20.5,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 45,
+      "endpoint_frame_at_feedback": 45,
+      "queued_actions": 3,
+      "preview_busy": false
+    },
+    {
+      "scenario": "blue-first-opening",
+      "console": 1,
+      "target": [
+        15,
+        10
+      ],
+      "value": 1,
+      "local_video_fields": 1,
+      "local_feedback_ms": 11.4,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 51,
+      "endpoint_frame_at_feedback": 51,
+      "queued_actions": 1,
+      "preview_busy": true
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "first-opening",
+      "passed": true,
+      "states": [
+        {
+          "video": 983,
+          "presented": 1145,
+          "frame": 6,
+          "backend": 4,
+          "uart": 16777992,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "56ecf9a3",
+          "flags": 92,
+          "seed": [
+            11,
+            249,
+            152,
+            58
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 429,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 0,
+          "status": "Online \u00e2\u20ac\u201d match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 474,
+          "presented": 636,
+          "frame": 6,
+          "backend": 4,
+          "uart": 16777992,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "56ecf9a3",
+          "flags": 92,
+          "seed": [
+            11,
+            249,
+            152,
+            58
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 429,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 0,
+          "status": "Online \u00e2\u20ac\u201d match connected. Keep this tab visible during play."
+        }
+      ]
+    },
+    {
+      "name": "public",
+      "packet_delay_ms": 0,
+      "matching_checkpoints": 23,
+      "passed": true
+    },
+    {
+      "name": "delayed-public",
+      "packet_delay_ms": 250,
+      "matching_checkpoints": 39,
+      "passed": true
+    },
+    {
+      "name": "competing-marks",
+      "passed": true
+    },
+    {
+      "name": "queued-outage",
+      "passed": true,
+      "held_ms": 1500,
+      "held_packets": [
+        111,
+        102
+      ],
+      "peak_queued_actions": 3,
+      "cursor_before": [
+        108,
+        108,
+        12,
+        6
+      ],
+      "cursor_after": [
+        116,
+        108,
+        13,
+        6
+      ],
+      "states": [
+        {
+          "video": 2228,
+          "presented": 2390,
+          "frame": 49,
+          "backend": 4,
+          "uart": 16778040,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "d54b0162",
+          "flags": 92,
+          "seed": [
+            11,
+            249,
+            152,
+            58
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 424,
+          "cursor": [
+            116,
+            108,
+            13,
+            6
+          ],
+          "pad": 0,
+          "seconds": 20,
+          "rebinds": 5,
+          "status": "UzeNet E3: The match is unavailable or has ended. Reconnect and select UzeNet again. Reconnect before trying another match."
+        },
+        {
+          "video": 1719,
+          "presented": 1881,
+          "frame": 49,
+          "backend": 4,
+          "uart": 16778040,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "d54b0162",
+          "flags": 92,
+          "seed": [
+            11,
+            249,
+            152,
+            58
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 424,
+          "cursor": [
+            116,
+            108,
+            13,
+            6
+          ],
+          "pad": 0,
+          "seconds": 20,
+          "rebinds": 5,
+          "status": "UzeNet E3: The match is unavailable or has ended. Reconnect and select UzeNet again. Reconnect before trying another match."
+        }
+      ]
+    },
+    {
+      "name": "shared-restart",
+      "passed": true,
+      "states": [
+        {
+          "video": 2265,
+          "presented": 2427,
+          "frame": 50,
+          "backend": 4,
+          "uart": 8389433,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 4,
+          "submitted": 0,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "7fa17e05",
+          "flags": 88,
+          "seed": [
+            55,
+            241,
+            136,
+            146
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 501,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 5,
+          "status": "UzeNet E3: The match is unavailable or has ended. Reconnect and select UzeNet again. Reconnect before trying another match."
+        },
+        {
+          "video": 1756,
+          "presented": 1918,
+          "frame": 50,
+          "backend": 4,
+          "uart": 8389433,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 0,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "7fa17e05",
+          "flags": 88,
+          "seed": [
+            55,
+            241,
+            136,
+            146
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 501,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 5,
+          "status": "UzeNet E3: The match is unavailable or has ended. Reconnect and select UzeNet again. Reconnect before trying another match."
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "browser": "156.0.8078.4",
+  "joined": [
+    {
+      "video": 925,
+      "presented": 1087,
+      "frame": 3,
+      "backend": 4,
+      "uart": 8389381,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 0,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "45c96071",
+      "flags": 88,
+      "seed": [
+        11,
+        249,
+        152,
+        58
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 501,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 0,
+      "status": "Online \u00e2\u20ac\u201d match connected. Keep this tab visible during play."
+    },
+    {
+      "video": 416,
+      "presented": 578,
+      "frame": 3,
+      "backend": 4,
+      "uart": 16777989,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 1,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "45c96071",
+      "flags": 88,
+      "seed": [
+        11,
+        249,
+        152,
+        58
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 501,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 0,
+      "status": "Online \u00e2\u20ac\u201d match connected. Keep this tab visible during play."
+    }
+  ],
+  "matching_committed_checkpoints": 51,
+  "final_states": [
+    {
+      "video": 2320,
+      "presented": 2482,
+      "frame": 53,
+      "backend": 4,
+      "uart": 8389436,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 0,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "ff09cf44",
+      "flags": 92,
+      "seed": [
+        55,
+        241,
+        136,
+        146
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 437,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 5,
+      "status": "UzeNet E3: The match is unavailable or has ended. Reconnect and select UzeNet again. Reconnect before trying another match."
+    },
+    {
+      "video": 1811,
+      "presented": 1973,
+      "frame": 53,
+      "backend": 4,
+      "uart": 8389436,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 1,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "ff09cf44",
+      "flags": 92,
+      "seed": [
+        55,
+        241,
+        136,
+        146
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 437,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 5,
+      "status": "UzeNet E3: The match is unavailable or has ended. Reconnect and select UzeNet again. Reconnect before trying another match."
+    }
+  ],
+  "browser_status_warning": true,
+  "packet_delays": [
+    {
+      "delayed": 839,
+      "sent": 1281
+    },
+    {
+      "delayed": 831,
+      "sent": 1206
+    }
+  ],
+  "clean_leave": true,
+  "exact_matching_checkpoints": 52,
+  "feedback_summary": {
+    "actions": 22,
+    "video_fields": [
+      1,
+      2
+    ],
+    "wall_ms": {
+      "min": 5.8,
+      "median": 9.75,
+      "max": 23.3
+    },
+    "all_before_confirmation": true
+  },
+  "measurement": "Keyboard event to first requestAnimationFrame observing changed VRAM tile, with AVR video counters. Screenshots show the rendered game. Not physical-display photon latency.",
+  "checkpoint_method": "Actual successful input RUN replies counted once per UART transaction; snapshot at the next fresh EXCHANGE after application, rather than ahead-of-AVR endpoint.frame. Exact byte comparisons after normal quit.",
+  "known_issue": "Live browser status overlay retains E3 after transient NOT_READY recovery; endpoint/game recover, remain synchronized and accept restart/reveal/quit.",
+  "evidence_directory": "public-browser-final"
+}

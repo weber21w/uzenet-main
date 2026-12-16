@@ -31,7 +31,14 @@ checks require a host C compiler with AddressSanitizer/UndefinedBehaviorSanitize
 contains the latency/loss matrix; raw run results are beside it. Full AVR
 integration requires CUzeBox and temporary local Uzenet services; commands are
 in [UZENET.txt](UZENET.txt). No service credentials or databases are included.
-Physical-console timing and live WAN gameplay remain unqualified.
+Two live browser clients also passed on uzenet.us, including packet delay, a
+queued outage burst and restart. See [PUBLIC_BROWSER_TEST.txt](PUBLIC_BROWSER_TEST.txt).
+The browser overlay can retain a stale E3 banner after recovery, although the
+game continues correctly. Physical-console timing and native WAN play remain
+unqualified.
 
 The original source and kernel license notices are retained; see LICENSE.txt,
 kernel/COPYING and network/vendor/LICENSE. main.c is the compiled game.
+
+Run `node tests/test_public_browser.js` with Playwright and Chromium for the public
+two-client check. It uses ordinary controls and read-only AVR diagnostics.

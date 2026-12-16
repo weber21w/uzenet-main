@@ -229,3 +229,11 @@ individual profile or blackout. Use a fresh output directory for every run.
 Debugger reads are chunked and their returned lengths checked because READ_MEM
 caps a single response at 256 bytes. Current tests compare all 300 bytes of
 each packed layer, including unused nibbles, plus canonical counters and flags.
+
+Public browser check
+--------------------
+node tests/test_public_browser.js drives two independent published AVR cartridges
+through the real uzenet.us browser/Room service. It checks local presentation,
+full agreed state, added packet delay, queued outage actions, cursor motion,
+restart and quit. See PUBLIC_BROWSER_TEST.txt for setup, observed timings and
+the known stale-E3 browser-status warning. No ROM change was needed.

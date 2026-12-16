@@ -108,5 +108,8 @@
     "static_ram_bytes": 3512,
     "rom_sha256": "38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57",
     "note": "Vendored kernel and packrom; game/network code unchanged; byte-identical to latency/loss-tested ROM."
-  }
+  },
+  "public_browser_report": "verification/public-browser-validation.json",
+  "public_browser_gameplay": "passed",
+  "public_browser_known_ui_warning": "E3 status banner remains after successful transient NOT_READY recovery; game stays synchronized and continues."
 }

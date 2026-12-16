@@ -357,3 +357,20 @@ Completed packet-loss validation (2026-12-16)
   private service credentials/databases were removed; reports/logs remain.
 - These are emulator and private-service tests, not physical-console or live
   WAN measurements. Deploy only default/uzesweeper.uze.
+
+Public two-browser validation (2026-12-16)
+------------------------------------------
+- Same ROM 38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57.
+- Two real browser AVR clients using public uzenet.us guest/Room connections.
+- PASS: 22 local actions; feedback in 1..2 video fields / 5.8..23.3 ms observed
+  wall time (median 9.75 ms), each before agreement changed logical state.
+- PASS: baseline, additional 250 ms outbound delay, conflicting marks, 1.5 s
+  packet hold with queued click burst and responsive cursor, NOT_READY recovery,
+  shared restart, both first openings and normal quit/CANCEL.
+- 52 exact matched committed checkpoints, complete packed board layers, counters,
+  flags, PRNG, contribution mask, dimensions and agreed seconds; no page errors.
+- Known UI issue: browser E3 banner remains after successful game/endpoint
+  recovery. The game and board synchronization continued correctly.
+- Read-only diagnostics and ordinary key input; genuine public packets preserved.
+  Timing is the first painted-tile observation, not physical display latency.
+- See PUBLIC_BROWSER_TEST.txt and build/public-browser-validation.json.
