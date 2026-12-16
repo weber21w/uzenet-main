@@ -6,6 +6,14 @@ protocol sources, tests, and deployment tools. The emulator is maintained in
 [weber21w/cuzebox-ex](https://github.com/weber21w/cuzebox-ex).
 See [repository layout and import notes](REPOSITORY.md) before building or deploying.
 
+## Uze8Ball source and latest ROM
+
+[Uze8Ball sources and build instructions](client-programs/Uze8Ball/) include
+all production build inputs. Source pushes automatically build and check a
+single padded cartridge. The stable download is
+[UZE8BALL.UZE](https://github.com/weber21w/uzenet-main/releases/download/uze8ball-latest/UZE8BALL.UZE).
+Copy only that file to SD; 128 KiB SPI RAM is required.
+
 # Uzenet Service Suite Overview
 
 For a separate AWS test environment, follow [UzeNet on AWS Lightsail](AWS_TEST_SERVER.md),

@@ -1,0 +1,49 @@
+[
+  {
+    "video": "default/instructions-title-final/instructions.MP4",
+    "sha256": "3a6998656ea52fda71d12c9e55f5ba63588b05a0ad7c13693755e5cb44ed9a2f",
+    "frames_checked": 124,
+    "video_info": {
+      "width": 960,
+      "height": 720,
+      "r_frame_rate": "2997/50",
+      "duration": "2.068735",
+      "nb_frames": "124"
+    },
+    "palette_bbgggrrr": [
+      0,
+      73,
+      88,
+      96,
+      243,
+      10,
+      19,
+      92,
+      255,
+      55,
+      209,
+      15,
+      141,
+      31,
+      42,
+      0
+    ],
+    "game_crop": [
+      44,
+      140,
+      884,
+      406
+    ],
+    "pocket_core_change_frames": [],
+    "isolated_mass_ball_dropout_frames": [],
+    "ball_area_range": [
+      13563,
+      13572
+    ],
+    "passed": true,
+    "rolling_sequences": [],
+    "scope": "Every recorded field; stable six pocket cores and no isolated mass ball dropout. Independent host pixel oracle checks complete object rendering.",
+    "instructions_panel_blackout_frames": [],
+    "instructions_panel_fields_checked": 124
+  }
+]

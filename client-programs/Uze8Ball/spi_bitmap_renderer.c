@@ -1,0 +1,495 @@
+#include "billiards_config.h"
+#if POOL_SPI_BITMAP
+/* 16-colour SPI-RAM framebuffer renderer. All draw work targets the hidden
+ * buffer; the video callback publishes it only after a complete render. */
+#include <uzebox.h>
+#include <avr/pgmspace.h>
+#ifdef POOL_HOST_BITMAP
+#include "tools/host_stub/bitmap.h"
+#else
+#include <spiram.h>
+#include <avr/io.h>
+#endif
+#include <string.h>
+#include "uze_billiards.h"
+#include "pool_render_hooks.h"
+#include "pool_clock.h"
+#include "pool_table.h"
+#include "pool_math_tables.h"
+#include "mode13_ball_assets.h"
+#include "mode13_palette.h"
+
+#ifndef POOL_HOST_BITMAP
+#define SPRITE_BANK0 0
+#define SPRITE_BANK1 64
+#define SPRITE_BANK2 128
+#define SPRITE_BANK3 192
+#endif
+#define BALL_TILE_ALIGNED_FLAG 0x10
+#define OVERLAY_CRITICAL_FLAG 0x20
+#ifndef OFF_SCREEN
+#define OFF_SCREEN 192
+#endif
+#define OVERLAY_STAGE_COUNT 8
+#define FRAME_BYTES 13056U
+#define RIGHT_BYTES 11424U
+#define FRAME_STRIDE 16384U
+#define MAP_OFFSET 13200U
+#define COVER_OFFSET 13616U
+#define OBJECT_BYTES (16*3+OVERLAY_STAGE_COUNT*4+1)
+#define FIELD_MASK 2
+
+#ifndef POOL_HOST_BITMAP
+struct SpriteStruct {u8 x,y,tileIndex,flags;};
+#endif
+u8 vram[24*17];
+static m74_mode4_vram_t bitmap_rows[13];
+#ifndef POOL_HOST_BITMAP
+static const u16 bitmap_row_ptrs[32] PROGMEM={
+#ifdef POOL_HOST_BITMAP
+#define ROW(n) 0
+#else
+#define ROW(n) (u16)&bitmap_rows[(n)<4 || (n)>=16?0:(n)-3]
+#endif
+ ROW(0),ROW(1),ROW(2),ROW(3),ROW(4),ROW(5),ROW(6),ROW(7),ROW(8),ROW(9),
+ ROW(10),ROW(11),ROW(12),ROW(13),ROW(14),ROW(15),ROW(16),ROW(16),ROW(16),
+ ROW(16),ROW(16),ROW(16),ROW(16),ROW(16),ROW(16),ROW(16),ROW(16),ROW(16),
+ ROW(16),ROW(16),ROW(16),ROW(16)
+#undef ROW
+};
+static u8 row_selector[2]={0,255};
+#endif
+static const u8 bitmap_palette[16] PROGMEM={POOL_SPI_PALETTE_VALUES,0};
+struct BitmapBall {u8 x,y,code;};
+static struct BitmapBall bitmap_balls[16];
+static struct SpriteStruct overlay_stage[OVERLAY_STAGE_COUNT];
+static u8 overlay_count,dirty[34],bitmap_pixels[96];
+static volatile u8 bitmap_front,bitmap_pending,bitmap_ready,bitmap_left_dirty;
+static u8 bitmap_previous_left_dirty;
+static u8 bitmap_physics,bitmap_physics_cached[2];
+static volatile u16 gBitmapFrames,gBitmapSpiRetries,gBitmapRenderFields;
+extern volatile u8 sync_flags;
+
+/* Scanout can interrupt a short SPI transaction. Its end-of-field flag is
+ * independent of the VSync counter. Repeat that transaction with a fresh
+ * command/address if scanout cancelled it; never mask video/UART interrupts. */
+static void spi_read(u16 address,void* dst,u16 count){
+ u8 field;do{field=sync_flags&FIELD_MASK;SpiRamReadInto(0,address,dst,count);
+ if(field!=(sync_flags&FIELD_MASK))gBitmapSpiRetries++;
+ }while(field!=(sync_flags&FIELD_MASK));
+}
+static void spi_write(u16 address,void* src,u16 count){
+ u8 field;do{field=sync_flags&FIELD_MASK;SpiRamWriteFrom(0,address,src,count);
+ if(field!=(sync_flags&FIELD_MASK))gBitmapSpiRetries++;
+ }while(field!=(sync_flags&FIELD_MASK));
+}
+static void bitmap_commit(void){
+ if(!bitmap_pending)return;
+ u8 next=bitmap_front^1;
+ u16 base=(u16)next*FRAME_STRIDE;
+ if(bitmap_left_dirty || bitmap_previous_left_dirty)
+  for(u8 row=4;row<16;row++)SpiRamReadInto(0,base+RIGHT_BYTES+(u16)row*96,bitmap_rows[row-3].data,96);
+ bitmap_previous_left_dirty=bitmap_left_dirty;
+ m74_m4_bank=0;m74_m4_addr=base;
+ bitmap_front=next;bitmap_pending=0;gBitmapFrames++;
+ m74_config=M74_CFG_ENABLE|M74_CFG_PAL_SRC_ROM;
+}
+static void clear_dirty(void){for(u8 row=0;row<17;row++){dirty[row*2]=255;dirty[row*2+1]=0;}}
+static void mark_range(u8 first,u8 last,u8 row){
+ u8* span=dirty+(u16)row*2;
+ if(first<span[0])span[0]=first;
+ if(last>span[1])span[1]=last;
+}
+static void mark_object(u8 x,u8 y){
+ if(x>=192 || y>=136)return;
+ u8 right=(x+7)>>3,bottom=(y+7)>>3;
+ if(right>23)right=23;
+ if(bottom>16)bottom=16;
+ for(u8 row=y>>3;row<=bottom;row++)mark_range(x>>3,right,row);
+}
+static const u8* ball_source(u8 code){
+ if(code<56)return PoolBallBank0+(u16)(code&7)*32;
+ if(code<89)return PoolBallBank2+(u16)(code<61?code-56:5)*32;
+ return PoolBallBank3+(u16)(code-89)*32;
+}
+static u8 ball_tint(u8 code){
+ u8 n;
+ if(code<56)n=code>>3;
+ else if(code>=61 && code<89)n=(code-61)>>2;
+ else return 0;
+ return n?(n==6?11:n+9):0;
+}
+static inline u8 tinted(u8 pair,u8 tint){
+ if(tint){
+  if((pair&15)==9)pair=(pair&240)|tint;
+  if((pair&240)==144)pair=(pair&15)|(tint<<4);
+ }
+ return pair;
+}
+static const u8* bank_source(u8 flags){
+ switch(flags>>6){case 0:return PoolBallBank0;case 1:return PoolBallBank1;case 2:return PoolBallBank2;default:return PoolBallBank3;}
+}
+static void blit_row(u8 first,u8 last,u8 y,u8 x,u8 top,const u8* source,u8 tint){
+ if(x>=192 || y<top || y>=top+8 || x>=last || x+8<=first)return;
+ source+=(u16)(y-top)*4;
+ u8 begin=x<first?first:x,end=x+8>last?last:x+8;
+ u8* dst=bitmap_pixels+((begin-first)>>1);
+ u8 xx=begin;
+ if(xx&1){
+  u8 sx=xx-x,pair=tinted(pgm_read_byte(source+(sx>>1)),tint);
+  u8 color=sx&1?pair>>4:pair&15;
+  if(color!=15)*dst=(*dst&240)|color;
+  dst++;xx++;
+ }
+ while(xx+1<end){
+  u8 sx=xx-x,pair;
+  const u8* src=source+(sx>>1);
+  u8 left=tinted(pgm_read_byte(src),tint);
+  if(sx&1)pair=(left&240)|(tinted(pgm_read_byte(src+1),tint)&15);
+  else pair=(left<<4)|(left>>4);
+  if(pair!=255){
+   if((pair&15)==15)*dst=(*dst&15)|(pair&240);
+   else if((pair&240)==240)*dst=(*dst&240)|(pair&15);
+   else *dst=pair;
+  }
+  dst++;xx+=2;
+ }
+ if(xx<end){
+  u8 sx=xx-x,pair=tinted(pgm_read_byte(source+(sx>>1)),tint);
+  u8 color=sx&1?pair>>4:pair&15;
+  if(color!=15)*dst=(*dst&15)|(color<<4);
+ }
+
+}
+static void render_span(u16 base,u8 ty,u8 first_tile,u8 last_tile){
+ u8 first=first_tile*8,last=(last_tile+1)*8;
+ for(u8 row=0;row<8;row++){
+  u8 y=ty*8+row;
+  u8* dst=bitmap_pixels;
+  const u8* map=vram+(u16)ty*24+first_tile;
+  u8 tiles=last_tile-first_tile+1;
+  do{
+   u8 index=*map++-POOL_TILE_BASE;
+   if(index==POOL_TILE_FELT || index==POOL_TILE_HUD){
+    u8 fill=index==POOL_TILE_FELT?0x22:0x11;
+    *dst++=fill;*dst++=fill;*dst++=fill;*dst++=fill;
+   }else{
+    const u8* src=PoolTableTiles+((u16)index<<5)+((u16)row<<2);
+    u8 bytes=4;
+    do{u8 pair=pgm_read_byte(src++);*dst++=(pair<<4)|(pair>>4);}while(--bytes);
+   }
+  }while(--tiles);
+  for(u8 i=0;i<16;i++){
+   if(bitmap_balls[i].x<192 && (u8)(y-bitmap_balls[i].y)<8)
+    blit_row(first,last,y,bitmap_balls[i].x,bitmap_balls[i].y,ball_source(bitmap_balls[i].code),ball_tint(bitmap_balls[i].code));
+  }
+  for(u8 i=0;i<overlay_count;i++){
+   struct SpriteStruct* obj=&overlay_stage[i];
+   if((u8)(y-obj->y)<8)blit_row(first,last,y,obj->x,obj->y,bank_source(obj->flags)+(u16)obj->tileIndex*32,0);
+  }
+  u8 start=first>>1,count=(last-first)>>1;
+  if(start<12){
+   u8 left=count>12-start?12-start:count;
+   spi_write(base+RIGHT_BYTES+(u16)y*12+start,bitmap_pixels,left);
+   if(left<count)spi_write(base+(u16)y*84,bitmap_pixels+left,count-left);
+  }else spi_write(base+(u16)y*84+start-12,bitmap_pixels,count);
+ }
+}
+/* Put the SD card into SPI idle mode, then leave it deselected. No filesystem
+ * or bootloader API is needed: all runtime art is embedded in the cartridge. */
+#ifndef POOL_HOST_BITMAP
+static u8 sd_clock(u8 value){SPDR=value;while(!(SPSR&(1<<SPIF))){}return SPDR;}
+static void release_sd_bus(void){
+ PORTA|=1<<PA4;DDRA|=1<<PA4;
+ PORTD|=1<<PD6;DDRD|=1<<PD6;
+ PORTB|=1<<PB4;DDRB|=(1<<PB4)|(1<<PB5)|(1<<PB7);
+ SPCR=(1<<SPE)|(1<<MSTR)|(1<<SPR1)|(1<<SPR0);SPSR=0;
+ for(u8 i=0;i<10;i++)sd_clock(255);
+ PORTD&=~(1<<PD6);sd_clock(0x40);
+ for(u8 i=0;i<4;i++)sd_clock(0);
+ sd_clock(0x95);
+ for(u8 i=0;i<16;i++)if(!(sd_clock(255)&128))break;
+ PORTD|=1<<PD6;sd_clock(255);
+}
+#else
+static void release_sd_bus(void){}
+#endif
+void Pool_RenderInit(void){
+ m74_config=0;
+ release_sd_bus();
+ bitmap_ready=SpiRamInit();
+ memset(bitmap_rows,0,sizeof bitmap_rows);
+ for(u8 row=0;row<13;row++)bitmap_rows[row].config=4;
+ memset(bitmap_rows[0].data,0x11,96);
+ for(u8 i=0;i<16;i++)bitmap_balls[i].x=OFF_SCREEN;
+ #ifndef POOL_HOST_BITMAP
+ m74_rows=(u16)row_selector;m74_vaddr=(u16)bitmap_row_ptrs;
+#endif
+ #ifndef POOL_HOST_BITMAP
+ m74_paddr=(u16)bitmap_palette;
+#endif
+ /* Both caches start invalid; the first render of each bank fills all cells. */
+ memset(bitmap_pixels,255,24);
+ for(u8 buffer=0;buffer<2;buffer++){
+  u16 base=(u16)buffer*FRAME_STRIDE;
+  for(u8 row=0;row<17;row++)spi_write(base+MAP_OFFSET+(u16)row*24,bitmap_pixels,24);
+  memset(bitmap_pixels,OFF_SCREEN,OBJECT_BYTES);bitmap_pixels[OBJECT_BYTES-1]=0;
+  spi_write(base+COVER_OFFSET,bitmap_pixels,OBJECT_BYTES);
+ }
+ bitmap_front=0;bitmap_pending=0;
+ SetUserPreVsyncCallback(bitmap_commit);
+}
+void Pool_RenderBegin(void){overlay_count=0;}
+void Pool_RenderEnd(void){
+ if(!bitmap_ready)return;
+ /* Commit runs at the start of VSync; waiting for scanout to finish here
+  * would throw away the CPU window immediately after that commit. */
+ while(bitmap_pending){}
+ u16 started=Pool_VideoClock();
+ u8 map_row[24];
+ u8 back=bitmap_front^1;
+ u16 base=(u16)back*FRAME_STRIDE;
+ if(!bitmap_physics)bitmap_physics_cached[0]=bitmap_physics_cached[1]=0;
+ u8 table_cached=bitmap_physics && bitmap_physics_cached[back];
+ clear_dirty();
+ spi_read(base+COVER_OFFSET,bitmap_pixels,OBJECT_BYTES);
+ for(u8 i=0;i<16;i++){
+  const u8* old=bitmap_pixels+(u16)i*3;
+  struct BitmapBall* ball=&bitmap_balls[i];
+  if(old[0]!=ball->x || old[1]!=ball->y || old[2]!=ball->code){
+   mark_object(old[0],old[1]);mark_object(ball->x,ball->y);
+  }
+ }
+ u8 old_count=bitmap_pixels[OBJECT_BYTES-1];
+ if(old_count>OVERLAY_STAGE_COUNT)old_count=0;
+ for(u8 i=0;i<OVERLAY_STAGE_COUNT;i++){
+  const u8* old=bitmap_pixels+16*3+(u16)i*4;
+  struct SpriteStruct* obj=&overlay_stage[i];
+  u8 was=i<old_count,now=i<overlay_count;
+  if(was!=now || (now && (old[0]!=obj->x || old[1]!=obj->y || old[2]!=obj->tileIndex || old[3]!=obj->flags))){
+   if(was)mark_object(old[0],old[1]);
+   if(now)mark_object(obj->x,obj->y);
+  }
+ }
+ u8 left_dirty=0,changed_frame=0;
+ for(u8 ty=0;ty<17;ty++){
+  u8 changed=0;
+  /* The caller guarantees the ROM table map is unchanged during physics.
+   * HUD/footer rows are still compared every frame; pause/setup invalidate
+   * both banks before placement guides or a static rack can alter the map. */
+  if(!table_cached || ty<4 || ty==16){
+   spi_read(base+MAP_OFFSET+(u16)ty*24,map_row,24);
+   for(u8 tx=0;tx<24;tx++){
+    u16 cell=(u16)ty*24+tx;
+    if(vram[cell]!=map_row[tx]){mark_range(tx,tx,ty);map_row[tx]=vram[cell];changed=1;}
+   }
+  }
+  u8 first=dirty[ty*2],last=dirty[ty*2+1];
+  if(first<24){
+   changed_frame=1;
+   if(first<3 && ty>=4 && ty<16)left_dirty=1;
+   render_span(base,ty,first,last);
+  }
+  if(changed)spi_write(base+MAP_OFFSET+(u16)ty*24,map_row,24);
+ }
+ bitmap_left_dirty=left_dirty;
+ if(bitmap_physics)bitmap_physics_cached[back]=1;
+ if(!changed_frame){gBitmapRenderFields=Pool_VideoClock()-started;return;}
+ spi_write(base+COVER_OFFSET,bitmap_balls,sizeof bitmap_balls);
+ spi_write(base+COVER_OFFSET+sizeof bitmap_balls,overlay_stage,sizeof overlay_stage);
+ spi_write(base+COVER_OFFSET+OBJECT_BYTES-1,&overlay_count,1);
+ gBitmapRenderFields=Pool_VideoClock()-started;
+ __asm__ __volatile__("" ::: "memory");bitmap_pending=1;
+}
+void Pool_RenderProcess(void){}
+void Pool_BitmapPhysicsBackground(u8 active){bitmap_physics=active;}
+void Pool_PracticeTransfer(void* data,u16 size,u16 offset,u8 load){
+ u8* p=data;
+ while(size){
+  u8 n=size>32?32:(u8)size;
+  if(load)spi_read(0x8000U+offset,p,n);
+  else spi_write(0x8000U+offset,p,n);
+  p+=n;offset+=n;size-=n;
+ }
+}
+u8 Pool_RenderLastRamTiles(void){return 0;}
+u8 Pool_RenderPeakRamTiles(void){return 0;}
+u8 Pool_RenderRejectedSprites(void){return 0;}
+void Pool_HideBall(u8 i){if(i<16)bitmap_balls[i].x=OFF_SCREEN;}
+void Pool_SetBallMotionPriority(u8 i,u8 moving){(void)i;(void)moving;}
+void Pool_LoadBallRamTiles4bpp(u8 i,const u8* p,u8 frame){(void)i;(void)p;(void)frame;}
+void Pool_StampBallBlock(u8 i,s16 x,s16 y,u8 frame){
+ (void)frame;if(i>=16)return;
+ if(x<0 || y<0 || x>183 || y>127){bitmap_balls[i].x=OFF_SCREEN;return;}
+ bitmap_balls[i].x=(u8)x+1;bitmap_balls[i].y=(u8)y+1;
+}
+void Pool_DrawBallShadow(s16 x,s16 y,u8 size){(void)x;(void)y;(void)size;}
+static struct SpriteStruct* alloc_overlay(void){
+ if(overlay_count>=OVERLAY_STAGE_COUNT)return 0;
+ return &overlay_stage[overlay_count++];
+}
+static u8 font_index(char c){if(c>='A'&&c<='Z')return c-'A';if(c>='0'&&c<='9')return c-'0'+26;if(c=='.')return 36;if(c=='-')return 37;return 255;}
+u8 Pool_LoadBallFrame4bpp(u8 ball_id, u8 ball_kind, u8 ball_number,
+	u8 frame_key, u8 frame_px, u8 visible_px){
+	u8 tile;
+	u8 flags;
+	if(ball_id>=MAX_BALLS || frame_px!=8) return 0;
+
+	if(visible_px<8){
+		u8 slot=(visible_px>=6)?0:((visible_px>=4)?1:2);
+		tile=(u8)(POOL_M13_SHRINK_BASE+(ball_number&15)*3+slot);
+		flags=SPRITE_BANK3;
+#if POOL_LOW_FLICKER_BALLS
+	}else if(ball_kind==BALL_STRIPE && ball_number>=9 && ball_number<=12){
+		u8 rot=(u8)((frame_key>>2)&(POOL_M13_STRIPE_FRAMES-1));
+		tile=(u8)((ball_number-9)*(POOL_M13_STRIPE_FRAMES*POOL_M13_POSITION_FRAMES)+
+			rot*POOL_M13_POSITION_FRAMES);
+		flags=(u8)(SPRITE_BANK0|BALL_TILE_ALIGNED_FLAG);
+	}else if(ball_kind==BALL_STRIPE && ball_number>=13 && ball_number<=15){
+		u8 rot=(u8)((frame_key>>2)&(POOL_M13_STRIPE_FRAMES-1));
+		tile=(u8)((ball_number-13)*(POOL_M13_STRIPE_FRAMES*POOL_M13_POSITION_FRAMES)+
+			rot*POOL_M13_POSITION_FRAMES);
+		flags=(u8)(SPRITE_BANK1|BALL_TILE_ALIGNED_FLAG);
+	}else{
+		u8 az=(u8)(frame_key%POOL_BALL_AZ_FRAMES);
+		u8 tilt=(u8)(frame_key/POOL_BALL_AZ_FRAMES);
+		u8 hi_slot=(u8)(tilt*4+(az>>1));
+		u8 rot=(u8)(hi_slot>>2);
+		if(rot>=POOL_M13_SPOT_FRAMES) rot=POOL_M13_SPOT_FRAMES-1;
+		if(ball_kind==BALL_CUE || ball_number==0) tile=0;
+		else if(ball_kind==BALL_EIGHT || ball_number==8)
+			tile=(u8)((1+rot)*POOL_M13_POSITION_FRAMES);
+		else
+			tile=(u8)((1+POOL_M13_SPOT_FRAMES)*POOL_M13_POSITION_FRAMES+((ball_number-1)&7)*
+				(POOL_M13_SPOT_FRAMES*POOL_M13_POSITION_FRAMES)+
+				rot*POOL_M13_POSITION_FRAMES);
+		flags=(u8)(SPRITE_BANK2|BALL_TILE_ALIGNED_FLAG);
+#else
+	}else if(ball_kind==BALL_STRIPE && ball_number>=9 && ball_number<=12){
+		tile=(u8)((ball_number-9)*POOL_M13_STRIPE_FRAMES+
+			(frame_key&(POOL_M13_STRIPE_FRAMES-1)));
+		flags=SPRITE_BANK0;
+	}else if(ball_kind==BALL_STRIPE && ball_number>=13 && ball_number<=15){
+		tile=(u8)((ball_number-13)*POOL_M13_STRIPE_FRAMES+
+			(frame_key&(POOL_M13_STRIPE_FRAMES-1)));
+		flags=SPRITE_BANK1;
+	}else{
+		u8 az=(u8)(frame_key%POOL_BALL_AZ_FRAMES);
+		u8 tilt=(u8)(frame_key/POOL_BALL_AZ_FRAMES);
+		u8 slot=(u8)(tilt*4+(az>>1));
+		if(slot>=POOL_M13_SPOT_FRAMES) slot=POOL_M13_SPOT_FRAMES-1;
+		if(ball_kind==BALL_CUE || ball_number==0) tile=0;
+		else if(ball_kind==BALL_EIGHT || ball_number==8) tile=(u8)(1+slot);
+		else tile=(u8)(17+((ball_number-1)&7)*POOL_M13_SPOT_FRAMES+slot);
+		flags=SPRITE_BANK2;
+#endif
+	}
+	bitmap_balls[ball_id].code=tile+((flags>>6)==0?0:((flags>>6)==1?32:((flags>>6)==2?56:89)));
+	return 1;
+}
+
+void Pool_DrawAimDot(s16 x, s16 y, u8 color_idx){
+	struct SpriteStruct* s;
+	u8 dx,dy;
+	(void)color_idx;
+	if(x<0 || y<0 || x>=SCR_W_PX || y>=SCR_H_PX) return;
+	s=alloc_overlay();
+	if(!s) return;
+	dx=(u8)x&7;
+	dy=(u8)y&7;
+	s->x=x-(dx==7);
+	s->y=y-(dy==7);
+	s->tileIndex=POOL_M13_AIM_DOT_BASE;
+	s->flags=SPRITE_BANK3;
+}
+
+void Pool_DrawGhostCue(const u8* pixels_4bpp, s16 sx, s16 sy, u8 size_px){
+	struct SpriteStruct* s;
+	(void)pixels_4bpp; (void)size_px;
+	if(sx<=-8 || sy<=-8 || sx>=SCR_W_PX || sy>=SCR_H_PX) return;
+	s=alloc_overlay();
+	if(!s) return;
+	if(sx<0) sx=0;
+	if(sy<0) sy=0;
+	if(sx>SCR_W_PX-8) sx=SCR_W_PX-8;
+	if(sy>SCR_H_PX-8) sy=SCR_H_PX-8;
+	s->x=(u8)sx;
+	s->y=(u8)sy;
+	s->tileIndex=POOL_M13_GHOST_TILE;
+	s->flags=(u8)(SPRITE_BANK3|OVERLAY_CRITICAL_FLAG);
+}
+
+
+#if POOL_DRAW_CUE_STICK
+static void stage_cue_segment(s16 center_x, s16 center_y, u8 tile, u8 critical){
+	struct SpriteStruct* s;
+	s16 x=(s16)(center_x-4);
+	s16 y=(s16)(center_y-4);
+	if(x<0 || y<0 || x>SCR_W_PX-8 || y>SCR_H_PX-8) return;
+	s=alloc_overlay();
+	if(!s) return;
+	s->x=(u8)x;
+	s->y=(u8)y;
+	s->tileIndex=tile;
+	s->flags=(u8)(SPRITE_BANK3|(critical?OVERLAY_CRITICAL_FLAG:0));
+}
+#endif
+
+void Pool_DrawCueStick(s16 cue_x, s16 cue_y, u16 angle_deg,
+	u8 pullback_px, u8 critical){
+#if POOL_DRAW_CUE_STICK
+	u8 bin;
+	u8 shaft_bin;
+	s16 c,st;
+	s16 d1,d2;
+	s16 x1,y1,x2,y2;
+	angle_deg%=360U;
+	bin=(u8)(((u32)angle_deg*16UL+180UL)/360UL);
+	if(bin>=POOL_M13_CUE_TIP_FRAMES) bin=0;
+	shaft_bin=(u8)(bin&(POOL_M13_CUE_SHAFT_FRAMES-1));
+	c=(s16)pgm_read_word(&pool_cos360_q15[angle_deg]);
+	st=(s16)pgm_read_word(&pool_cos360_q15[(angle_deg+90U)%360U]);
+
+	/* Segment one carries the chalked tip and stops just short of the cue ball.
+	 * Segment two extends the butt without requiring a 16x8 metasprite format.
+	 */
+	d1=(s16)(BALL_RADIUS+4U+pullback_px);
+	d2=(s16)(d1+7);
+	x1=(s16)(cue_x-(((s32)c*d1)>>15));
+	y1=(s16)(cue_y-(((s32)st*d1)>>15));
+	x2=(s16)(cue_x-(((s32)c*d2)>>15));
+	y2=(s16)(cue_y-(((s32)st*d2)>>15));
+	stage_cue_segment(x1,y1,(u8)(POOL_M13_CUE_TIP_BASE+bin),critical);
+#if OVERLAY_STAGE_COUNT >= 6
+	stage_cue_segment(x2,y2,(u8)(POOL_M13_CUE_SHAFT_BASE+shaft_bin),critical);
+#else
+	(void)x2; (void)y2; (void)shaft_bin;
+#endif
+#else
+	(void)cue_x; (void)cue_y; (void)angle_deg; (void)pullback_px; (void)critical;
+#endif
+}
+
+void Pool_DrawHudText(u8 x_tile, u8 y_tile, const char* text){
+ if(y_tile<4 || y_tile==16)x_tile+=3;
+	while(*text && x_tile<MODE84_VRAM_W){
+		u8 gi=font_index(*text++);
+		if(gi==0xff) vram[PoolVramIndex(x_tile,y_tile)]=
+			(u8)(POOL_TILE_BASE+POOL_TILE_HUD);
+		else vram[PoolVramIndex(x_tile,y_tile)]=
+			(u8)(POOL_TILE_BASE+POOL_FONT_TILE_BASE+gi);
+		x_tile++;
+	}
+}
+
+void Pool_DrawHudText_P(u8 x_tile, u8 y_tile, const char* text){
+ if(y_tile<4 || y_tile==16)x_tile+=3;
+	u8 ch;
+	while(x_tile<MODE84_VRAM_W && (ch=pgm_read_byte(text++))){
+		u8 gi=font_index(ch);
+		vram[PoolVramIndex(x_tile++,y_tile)]=(u8)(POOL_TILE_BASE+
+			(gi==0xff?POOL_TILE_HUD:POOL_FONT_TILE_BASE+gi));
+	}
+}
+
+#endif /* POOL_SPI_BITMAP */

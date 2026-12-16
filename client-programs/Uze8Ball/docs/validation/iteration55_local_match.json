@@ -1,0 +1,301 @@
+{
+  "rom_sha256": "4830782f650be8837711522de3e98d27a7cdca5f08163b0648b753b37c382279",
+  "controller_only": true,
+  "state_writes": 0,
+  "online": false,
+  "hardware_tested": false,
+  "shots": [
+    {
+      "number": 1,
+      "player": 0,
+      "plan": [
+        50,
+        40,
+        0,
+        220,
+        255,
+        390,
+        210,
+        1
+      ],
+      "actual_power": 222,
+      "actual_angle": 1,
+      "actual_setting_score": 432
+    },
+    {
+      "number": 2,
+      "player": 1,
+      "plan": [
+        122,
+        5,
+        290,
+        236,
+        255,
+        6323,
+        199,
+        851
+      ],
+      "actual_power": 238,
+      "actual_angle": 290,
+      "actual_setting_score": 6335
+    },
+    {
+      "number": 3,
+      "player": 1,
+      "plan": [
+        161,
+        61,
+        206,
+        250,
+        255,
+        6301,
+        177,
+        401
+      ],
+      "actual_power": 250,
+      "actual_angle": 206,
+      "actual_setting_score": 6322
+    },
+    {
+      "number": 4,
+      "player": 1,
+      "plan": [
+        92,
+        74,
+        33,
+        236,
+        255,
+        6427,
+        151,
+        651
+      ],
+      "actual_power": 234,
+      "actual_angle": 34,
+      "actual_setting_score": 3260
+    },
+    {
+      "number": 5,
+      "player": 1,
+      "plan": [
+        171,
+        10,
+        166,
+        236,
+        255,
+        3293,
+        151,
+        3851
+      ],
+      "actual_power": 234,
+      "actual_angle": 166,
+      "actual_setting_score": 102
+    },
+    {
+      "number": 6,
+      "player": 0,
+      "plan": [
+        17,
+        28,
+        350,
+        212,
+        255,
+        3382,
+        183,
+        1251
+      ],
+      "actual_power": 210,
+      "actual_angle": 352,
+      "actual_setting_score": 156
+    },
+    {
+      "number": 7,
+      "player": 1,
+      "plan": [
+        150,
+        42,
+        259,
+        250,
+        255,
+        6362,
+        189,
+        551
+      ],
+      "actual_power": 250,
+      "actual_angle": 259,
+      "actual_setting_score": 6385
+    },
+    {
+      "number": 8,
+      "player": 1,
+      "plan": [
+        132,
+        5,
+        193,
+        116,
+        255,
+        2969,
+        157,
+        3901
+      ],
+      "actual_power": 116,
+      "actual_angle": 193,
+      "actual_setting_score": 2985
+    },
+    {
+      "number": 9,
+      "player": 1,
+      "plan": [
+        80,
+        64,
+        195,
+        164,
+        2,
+        99876,
+        125,
+        201
+      ],
+      "actual_power": 166,
+      "actual_angle": 196,
+      "actual_setting_score": 23
+    },
+    {
+      "number": 10,
+      "player": 0,
+      "plan": [
+        89,
+        21,
+        317,
+        212,
+        255,
+        6345,
+        176,
+        701
+      ],
+      "actual_power": 214,
+      "actual_angle": 316,
+      "actual_setting_score": 119
+    },
+    {
+      "number": 11,
+      "player": 1,
+      "plan": [
+        81,
+        32,
+        237,
+        92,
+        3,
+        99828,
+        154,
+        201
+      ],
+      "actual_power": 90,
+      "actual_angle": 235,
+      "actual_setting_score": 85
+    },
+    {
+      "number": 12,
+      "player": 0,
+      "plan": [
+        31,
+        32,
+        12,
+        250,
+        255,
+        6249,
+        138,
+        1051
+      ],
+      "actual_power": 250,
+      "actual_angle": 12,
+      "actual_setting_score": 6283
+    },
+    {
+      "number": 13,
+      "player": 0,
+      "plan": [
+        174,
+        2,
+        252,
+        92,
+        255,
+        3240,
+        152,
+        851
+      ],
+      "actual_power": 90,
+      "actual_angle": 252,
+      "actual_setting_score": 3270
+    },
+    {
+      "number": 14,
+      "player": 0,
+      "plan": [
+        24,
+        68,
+        103,
+        72,
+        255,
+        3174,
+        88,
+        601
+      ],
+      "actual_power": 70,
+      "actual_angle": 103,
+      "actual_setting_score": 3174
+    },
+    {
+      "number": 15,
+      "player": 0,
+      "plan": [
+        18,
+        7,
+        335,
+        236,
+        255,
+        3121,
+        96,
+        301
+      ],
+      "actual_power": 238,
+      "actual_angle": 334,
+      "actual_setting_score": 3148
+    },
+    {
+      "number": 16,
+      "player": 0,
+      "plan": [
+        146,
+        52,
+        205,
+        72,
+        3,
+        99835,
+        166,
+        301
+      ],
+      "actual_power": 70,
+      "actual_angle": 204,
+      "actual_setting_score": 99918
+    }
+  ],
+  "checks": {
+    "practice_editor": true,
+    "quarter_degree_aim": true,
+    "practice_shot_settled": true,
+    "exact_spi_retry": true,
+    "practice_does_not_score": true,
+    "paused_retry": true,
+    "full_local_match": true,
+    "one_button_rematch": true
+  },
+  "passed": true,
+  "elapsed_seconds": 134.33,
+  "score": [
+    1,
+    0
+  ],
+  "final_foul": 0,
+  "watch_hits": 0,
+  "static_guard_bytes": 64,
+  "main_stack_margin_watch_bytes": 16
+}

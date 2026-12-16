@@ -1,0 +1,31 @@
+{
+  "passed": true,
+  "rom_sha256": "57928313b3e57fc5d880f8eb51ff3a8912ac9125bc64408494c738dd8e158afb",
+  "controller_only": true,
+  "state_writes": 0,
+  "hardware_tested": false,
+  "online": false,
+  "independent_one_degree_taps": 5,
+  "sweep_video_fields": 120,
+  "slow_sweep_degrees": 28,
+  "fast_sweep_degrees": 119,
+  "stack_guard_bytes": 64,
+  "main_stack_margin_watch_bytes": 16,
+  "watch_hits": 0,
+  "final_state": 12,
+  "samples": [
+    {
+      "action": "right tap",
+      "angle": 1
+    },
+    {
+      "action": "right tap",
+      "angle": 2
+    },
+    {
+      "action": "right tap",
+      "angle": 3
+    }
+  ],
+  "shot_settled": true
+}

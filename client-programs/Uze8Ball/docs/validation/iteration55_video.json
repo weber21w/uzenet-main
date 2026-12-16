@@ -1,0 +1,47 @@
+[
+  {
+    "video": "default/mouse-break-final/break.mp4",
+    "sha256": "0d27558be30ada8d064a69adab2fc70dd84773d8fb2a708cd79e2049be28c313",
+    "frames_checked": 653,
+    "video_info": {
+      "width": 1440,
+      "height": 1126,
+      "r_frame_rate": "60000/1001",
+      "duration": "10.894217",
+      "nb_frames": "653"
+    },
+    "palette_bbgggrrr": [
+      0,
+      73,
+      88,
+      96,
+      243,
+      10,
+      19,
+      92,
+      255,
+      55,
+      209,
+      15,
+      141,
+      31,
+      42,
+      0
+    ],
+    "game_crop": [
+      48,
+      205,
+      1344,
+      675
+    ],
+    "pocket_core_change_frames": [],
+    "isolated_mass_ball_dropout_frames": [],
+    "ball_area_range": [
+      496,
+      527
+    ],
+    "passed": true,
+    "rolling_sequences": [],
+    "scope": "Every recorded field; stable six pocket cores and no isolated mass ball dropout. Independent host pixel oracle checks complete object rendering."
+  }
+]

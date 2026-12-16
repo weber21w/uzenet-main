@@ -1,0 +1,12 @@
+{
+  "rom_sha256": "d69bfedc557688cbe00fb5bf250c93b2c7f1b9334d0152bb1c2b553e57bae961",
+  "command": "sh tools/run_geometry_tests.sh",
+  "exit_code": 0,
+  "log_sha256": "355a5eea4d8e4be93cbb17a35b4b71e43413dc6d32bf36dad31f380f5a4f1ae1",
+  "glancing_ball_pair_cases": 6804,
+  "jaw_approach_direction_cases": 1512,
+  "rail_approach_direction_cases": 504,
+  "linear_momentum_checks_passed": true,
+  "kinetic_energy_bound_checks_passed": true,
+  "geometry_regressions_passed": true
+}

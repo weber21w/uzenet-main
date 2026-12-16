@@ -1,0 +1,132 @@
+{
+  "README.txt": {
+    "status": 200,
+    "bytes": 8190,
+    "sha256": "d423694244d01ea9c54ef479c0774abdf1092162db2add13edcbafb7c08b8cf3"
+  },
+  "UZE8BALL.UZE": {
+    "status": 200,
+    "bytes": 61992,
+    "sha256": "4830782f650be8837711522de3e98d27a7cdca5f08163b0648b753b37c382279"
+  },
+  "controls.png": {
+    "status": 200,
+    "bytes": 43979,
+    "sha256": "5bdfc1d62da3e95608f2a43b0e18857ef4adc01378ae464b71e41ec4ee960313"
+  },
+  "full-match-player-1-pocket-review.png": {
+    "status": 200,
+    "bytes": 22418,
+    "sha256": "9e2b7080bec4cd8eaf8c09f65d5fab7e56ff6f917612c5ed5392352c25fdb881"
+  },
+  "full-match-player-2-pocket-review.png": {
+    "status": 200,
+    "bytes": 22156,
+    "sha256": "2b05586790eaca14c5ba76681a769b1e7fabefc28d7aab713b664ebe011bdfd8"
+  },
+  "gameplay.png": {
+    "status": 200,
+    "bytes": 43000,
+    "sha256": "701ffab94dcee5384d0806218fd4e15e87f67ee642384f3a08f05f94a689fc90"
+  },
+  "local-break-validation.json": {
+    "status": 200,
+    "bytes": 104368,
+    "sha256": "946abfc80edad02df4714c4cdaf0d0c8189254646030a5dbfcdcc1dc818b0a23"
+  },
+  "local-break.mp4": {
+    "status": 200,
+    "bytes": 280195,
+    "sha256": "0d27558be30ada8d064a69adab2fc70dd84773d8fb2a708cd79e2049be28c313"
+  },
+  "local-match-validation.json": {
+    "status": 200,
+    "bytes": 4905,
+    "sha256": "9d0756d4895ce1861bd627c9d8b8d80ce8253773adf76b5d5d2c0a5eebb5cfee"
+  },
+  "local-video-analysis.json": {
+    "status": 200,
+    "bytes": 922,
+    "sha256": "37a3ca4546312cd5a2f9d9135365b1ee89353b74267a645b7ce94bef3a8605a4"
+  },
+  "motion.mp4": {
+    "status": 200,
+    "bytes": 235393,
+    "sha256": "16aed0247e978d6c8d93326c5cad7a5975b3b6692daa3caecc23d7899bd5d097"
+  },
+  "mouse-validation.json": {
+    "status": 200,
+    "bytes": 798,
+    "sha256": "938218b0b6db194175c468d77972f87415bba9ff9f7f7cbfde6b63a6348619cd"
+  },
+  "performance.json": {
+    "status": 200,
+    "bytes": 856,
+    "sha256": "facf76d4e8b7c5287baca613d9ab0208e1f669e763e6e79d31401c3998641a71"
+  },
+  "player-1-result.png": {
+    "status": 200,
+    "bytes": 42202,
+    "sha256": "f18ebc0c09e7120bb7665deb45cce74bf4327009c5a82422a2c36dca57036f79"
+  },
+  "player-2-result.png": {
+    "status": 200,
+    "bytes": 42188,
+    "sha256": "b2a128ce9eb03adb4bf56734bff86b8f5bccd67612a9f15f1108d9cf87b9306d"
+  },
+  "player1-field16492.png": {
+    "status": 200,
+    "bytes": 89918,
+    "sha256": "9c8ab064201f224864a9b2aea8503693ea94f3f5610b6dd7d99bbb13c59a655b"
+  },
+  "practice-options.png": {
+    "status": 200,
+    "bytes": 39936,
+    "sha256": "b2ba89176fb16c69c5d55f0840e2e66b761d72ba367622288128b742b03cf0c6"
+  },
+  "title-validation.json": {
+    "status": 200,
+    "bytes": 565,
+    "sha256": "4ce6aae4bbe75a6a1de386281058aebee1ca886552c47cac28d89a10f750530d"
+  },
+  "title.png": {
+    "status": 200,
+    "bytes": 41938,
+    "sha256": "569a759a4470b955775888688dff09f7e10dd9c01e183324bb2df673049316cb"
+  },
+  "unit-validation.json": {
+    "status": 200,
+    "bytes": 1072,
+    "sha256": "1983b2e58619e08115edc6ab752224ead0bdb554166596a72f210bf453ecc9e4"
+  },
+  "validation.json": {
+    "status": 200,
+    "bytes": 487057,
+    "sha256": "ae0fc2fc0857a9175ddb04c7ed6dfa544b6e2530367294f1756d7353e05b111d"
+  },
+  "video-analysis.json": {
+    "status": 200,
+    "bytes": 43235,
+    "sha256": "344539cb8e8a40dc0cc24758df8f0b5ee530073217a6e81ce6f34f7f2160a3bc"
+  },
+  "SHA256SUMS.txt": {
+    "status": 200,
+    "bytes": 1899,
+    "sha256": "50abe3093f52c459051d8252dcc46d3867d523b951e250101e5feee32d6a7776"
+  },
+  "catalog_download": {
+    "status": 200,
+    "bytes": 61992,
+    "sha256": "4830782f650be8837711522de3e98d27a7cdca5f08163b0648b753b37c382279"
+  },
+  "catalog_lookup": {
+    "status": 200,
+    "build": 6,
+    "room_rom_id": "UZE8BALL"
+  },
+  "download_page": {
+    "status": 200,
+    "card_present": true,
+    "spi_ram_requirement_present": true
+  }
+}

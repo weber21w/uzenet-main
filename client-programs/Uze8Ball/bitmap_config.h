@@ -1,0 +1,11 @@
+#ifndef POOL_BITMAP_CONFIG_H
+#define POOL_BITMAP_CONFIG_H
+#define M74_SPR_ENABLE 0
+#define M74_MSK_ENABLE 0
+#define M74_RESET_ENABLE 0
+#define M74_M4_BASE 0
+#define M74_VIDEO_STACK 0x0F60
+#define M74_M4_BUFFER 0x0F00
+#define M74_PALBUF 0x0E00
+#define M74_PAL_OFF 0x1000
+#endif

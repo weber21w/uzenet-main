@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "rom_sha256": "4830782f650be8837711522de3e98d27a7cdca5f08163b0648b753b37c382279",
+  "program_bytes": 61176,
+  "static_sram_bytes": 3258,
+  "static_end_hex": "0x0dba",
+  "main_stack_bytes": 400,
+  "guard_bytes": 64,
+  "cartridge_bytes": 61992,
+  "embedded_manifest_bytes": 40,
+  "single_padded_uze": true,
+  "spi_ram_kib": 128,
+  "checks": [
+    {
+      "command": "make -C default uzenet",
+      "passed": true,
+      "log_sha256": "f25cdbe3565ea294fb74b99796c22ffca81a2bd1b81076c30fe00708d7e55860"
+    },
+    {
+      "command": "sh tools/run_host_tests.sh",
+      "passed": true,
+      "log_sha256": "ccc8c87b7ff9d9aba695b9da90aedc32b08f3ec0583fd2e6134a6df91c535f20"
+    },
+    {
+      "command": "sh tools/run_uzenet_tests.sh",
+      "passed": true,
+      "log_sha256": "ee137cdc752f70c3f5b91b44512083d380fb1c69d7fdfc8b3da8d4ff46a0a513"
+    },
+    {
+      "command": "sh tools/run_bitmap_tests.sh",
+      "passed": true,
+      "log_sha256": "6218bff5bf759edf6d0f7c8ccf58a3e34f4fff0301f0157d7feb311f427c6acc"
+    }
+  ],
+  "hardware_tested": false
+}

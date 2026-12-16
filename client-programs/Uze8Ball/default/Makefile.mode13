@@ -1,0 +1,401 @@
+###############################################################################
+# Uze8Ball - standard Uzebox demo layout
+# Source files are stored in ../ and this Makefile is in Uze8Ball/default/.
+###############################################################################
+
+PROJECT = Uze8Ball
+GAME = Uze8Ball
+MCU = atmega644
+TARGET = $(GAME).elf
+CC = avr-gcc
+INFO = ../gameinfo.properties
+KERNEL_DIR ?= ../kernel
+UZEBIN_DIR ?= ../build/bin/
+
+KERNEL_OPTIONS = -DVIDEO_MODE=13 -DINTRO_LOGO=0 -DSCROLLING=0
+KERNEL_OPTIONS += -DVRAM_TILES_H=24 -DSCREEN_TILES_V=17 -DFIRST_RENDER_LINE=60
+KERNEL_OPTIONS += -DEXTENDED_PALETTE=1
+RAM_TILES ?= 32
+MAX_SPRITES ?= 24
+PHYSICS_MAX_SUBSTEPS ?= 2
+POOL_SHOW_RENDER_STATS ?= 0
+AUDIO ?= 1
+CPU_PLAYER ?= 0
+CPU_BANKS ?= 1
+CPU_COMBOS ?= 0
+CUE_STICK ?= 1
+SPRITE_HOLD ?= 2
+LOW_FLICKER_BALLS ?= 1
+UZENET ?= 0
+KERNEL_OPTIONS += -DPOOL_UZENET=$(UZENET)
+ifeq ($(UZENET),1)
+# Two-byte UART service fits Mode 13's 225-cycle allowance (210 with SFX,
+# 208 without audio). No extra ISR or changes to the global kernel.
+KERNEL_OPTIONS += -DUART=3 -DUART_RX_BUFFER_SIZE=128 -DUART_TX_BUFFER_SIZE=16
+endif
+ifeq ($(LOW_FLICKER_BALLS),1)
+ifneq ($(filter 32,$(RAM_TILES))$(filter 1,$(UZENET)),)
+KERNEL_OPTIONS += -DPOOL_SMALL_BALL_ASSETS=1
+KERNEL_OPTIONS += -DPOOL_FAST_VISUALS=1
+endif
+endif
+KERNEL_OPTIONS += -DRAM_TILES_COUNT=$(RAM_TILES) -DMAX_SPRITES=$(MAX_SPRITES)
+KERNEL_OPTIONS += -DPHYSICS_MAX_SUBSTEPS=$(PHYSICS_MAX_SUBSTEPS)
+KERNEL_OPTIONS += -DPOOL_SHOW_RENDER_STATS=$(POOL_SHOW_RENDER_STATS)
+KERNEL_OPTIONS += -DPOOL_CPU_PLAYER=$(CPU_PLAYER)
+KERNEL_OPTIONS += -DPOOL_CPU_BANK_SHOTS=$(CPU_BANKS)
+KERNEL_OPTIONS += -DPOOL_CPU_COMBO_SHOTS=$(CPU_COMBOS)
+KERNEL_OPTIONS += -DPOOL_DRAW_CUE_STICK=$(CUE_STICK)
+KERNEL_OPTIONS += -DPOOL_SPRITE_PRIORITY_HOLD=$(SPRITE_HOLD)
+KERNEL_OPTIONS += -DPOOL_LOW_FLICKER_BALLS=$(LOW_FLICKER_BALLS)
+KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1
+KERNEL_OPTIONS += -DPOOL_COMPACT_MODE13=1 -DPOOL_ROM_ONLY_BALL_RENDERER=1
+KERNEL_OPTIONS += -DPOOL_USE_INTERNAL_STRIPE_ATLAS=0
+KERNEL_OPTIONS += -DPOOL_BALL_AZ_FRAMES=8 -DPOOL_BALL_TILT_FRAMES=4
+KERNEL_OPTIONS += -DPOOL_MODE13_NATIVE_PACKING=1 -DPOOL_TILE_BASE=128
+ifeq ($(AUDIO),1)
+# Mode 13 exposes 225 HSync cycles. The four-channel inline mixer uses no
+# 524-byte VSync mix buffer; PCM/channel 5 is disabled because this game uses
+# only compact wavetable and noise patches.
+KERNEL_OPTIONS += -DPOOL_NO_AUDIO=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0
+KERNEL_OPTIONS += -DMIXER_WAVES=\"pool_waves.inc\"
+KERNEL_OPTIONS += -DNO_PC_TREMOLO=1 -DNO_PC_SLIDE=1 -DNO_PC_LOOP=1
+KERNEL_OPTIONS += -DNO_CHAN_EXPRESSION=1
+else
+KERNEL_OPTIONS += -DPOOL_NO_AUDIO=1 -DENABLE_MIXER=0 -DSOUND_MIXER=2 -DSOUND_CHANNEL_5_ENABLE=0
+endif
+KERNEL_OPTIONS += -DPOOL_RAM_TILE_BUDGET=$(RAM_TILES) -DPOOL_AIM_TILE_RESERVE=2
+
+COMMON = -mmcu=$(MCU)
+OPTIMIZATION ?= -Os -mcall-prologues -fno-inline-small-functions -fno-inline-functions-called-once
+ifeq ($(UZENET),0)
+# The larger local sprite bank needs this AVR-GCC size optimization to retain
+# the full renderer and finite-settling physics below the 60 KiB limit.
+OPTIMIZATION += -fno-tree-ter
+endif
+CFLAGS = $(COMMON) -Wall -Wextra -gdwarf-2 -std=gnu99
+CFLAGS += -DF_CPU=28636360UL $(OPTIMIZATION) -fsigned-char
+CFLAGS += -ffunction-sections -fdata-sections -fno-toplevel-reorder
+CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d $(KERNEL_OPTIONS)
+ASMFLAGS = $(COMMON) $(CFLAGS) -x assembler-with-cpp -Wa,-gdwarf2
+LDFLAGS = $(COMMON) -Wl,-Map=$(GAME).map -Wl,-gc-sections
+# Use the stock Uzebox linker script. A zero-sized assembly alignment anchor
+# places PoolTableTiles at the non-scrolling Mode 13 shared page 0x0100.
+LDFLAGS += -T $(KERNEL_DIR)/uzebox_linkscript.x
+LDFLAGS += -flto -Wl,--relax
+INCLUDES = -I"$(KERNEL_DIR)" -I".." -Idep
+MODE13_FILES = $(KERNEL_DIR)/videoMode13/videoMode13.def.h \
+               $(KERNEL_DIR)/videoMode13/videoMode13core.s \
+               $(KERNEL_DIR)/videoMode13/videoMode13.c \
+               $(KERNEL_DIR)/videoMode13/videoMode13.h \
+               $(KERNEL_DIR)/videoMode13/paletteTable.h
+PAIR_ENCODING = ../mode13_pair_encoding.h
+PAIR_GENERATOR = ../tools/gen_mode13_pair_encoding.py
+
+HEX_FLASH_FLAGS = -R .eeprom
+HEX_EEPROM_FLAGS = -j .eeprom --set-section-flags=.eeprom="alloc,load"
+HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
+
+# Stock Uzebox kernel object set. uzeboxVideoEngine.o is required because it
+# compiles the selected video mode's C implementation (videoMode13.c), which
+# provides InitializeVideoMode, VideoModeVsync, RestoreBackground, SetPalette,
+# free_tile_index, and the standard WaitVsync integration.
+KERNEL_OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o \
+                 uzeboxSoundEngineCore.o uzeboxVideoEngine.o
+ifeq ($(AUDIO),1)
+KERNEL_OBJECTS += uzeboxSoundEngine.o
+endif
+C_GAME_OBJECTS = billiards_game.o uze_billiards.o pool_table.o \
+                 pool_math_tables.o pool_ball_frames.o pool_ball_palette.o \
+                 mode13_renderer.o mode13_ball_assets.o mode13_palette.o \
+                 pool_audio.o pool_net.o pool_net_avr.o
+ifeq ($(UZENET),1)
+C_GAME_OBJECTS += un_minimal.o un_wire.o
+endif
+# Keep the zero-sized alignment anchor before pool_table.o in link order.
+GAME_OBJECTS = mode13_page_anchor.o $(C_GAME_OBJECTS)
+OBJECTS = $(KERNEL_OBJECTS) $(GAME_OBJECTS)
+
+all: verify-profile verify-tree $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
+
+elf: verify-profile verify-tree $(TARGET) size
+
+hex: verify-profile verify-tree $(GAME).hex size
+
+safe:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=8 MAX_SPRITES=20 all
+
+balanced:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=32 MAX_SPRITES=24 all
+
+uzenet:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=32 MAX_SPRITES=24 CPU_PLAYER=0 UZENET=1 all
+
+uzenet-safe:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=8 MAX_SPRITES=20 CPU_PLAYER=0 UZENET=1 AUDIO=0 all
+
+fidelity:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=16 MAX_SPRITES=24 LOW_FLICKER_BALLS=0 all
+
+silent:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=16 MAX_SPRITES=24 AUDIO=0 all
+
+nocue:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=16 MAX_SPRITES=24 CUE_STICK=0 all
+
+cpu:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=16 MAX_SPRITES=24 CPU_PLAYER=1 all
+
+cpu-safe:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=8 MAX_SPRITES=20 CPU_PLAYER=1 CPU_BANKS=1 CPU_COMBOS=0 AUDIO=0 all
+
+cpu-combo:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=16 MAX_SPRITES=24 CPU_PLAYER=1 CPU_BANKS=0 CPU_COMBOS=1 all
+
+cpu-combo-safe:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=8 MAX_SPRITES=20 CPU_PLAYER=1 CPU_BANKS=0 CPU_COMBOS=1 AUDIO=0 all
+
+cpu-full-safe:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=8 MAX_SPRITES=20 CPU_PLAYER=1 CPU_BANKS=1 CPU_COMBOS=1 AUDIO=0 all
+
+cpu-basic:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=16 MAX_SPRITES=24 CPU_PLAYER=1 CPU_BANKS=0 CPU_COMBOS=0 all
+
+cpu-basic-safe:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=8 MAX_SPRITES=20 CPU_PLAYER=1 CPU_BANKS=0 CPU_COMBOS=0 AUDIO=0 all
+
+debughud:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=16 MAX_SPRITES=24 POOL_SHOW_RENDER_STATS=1 all
+
+hold1:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=16 MAX_SPRITES=24 SPRITE_HOLD=1 all
+
+hold2:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=16 MAX_SPRITES=24 SPRITE_HOLD=2 all
+
+dense:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=24 MAX_SPRITES=24 all
+
+# Kept as an explicit diagnostic profile: it may not leave enough stack on
+# ATmega644 and is not the default hardware target.
+playtest:
+	$(MAKE) clean
+	$(MAKE) RAM_TILES=24 MAX_SPRITES=24 all
+
+aggressive: playtest
+
+# The configuration stamp makes changes to VIDEO_MODE, RAM_TILES, palette,
+# screen dimensions, or physics options invalidate every object. Make does not
+# otherwise know that a command-line -D change requires recompilation.
+CONFIG_TEXT = $(KERNEL_OPTIONS)|$(COMMON)|$(OPTIMIZATION)|$(CC)
+CONFIG_ID := $(shell printf '%s' '$(CONFIG_TEXT)' | cksum | awk '{print $$1}')
+CONFIG_STAMP = dep/build-config-$(CONFIG_ID)
+
+$(CONFIG_STAMP):
+	@mkdir -p dep
+	@rm -f dep/build-config-*
+	@printf '%s\n' '$(CONFIG_TEXT)' > $@
+
+$(OBJECTS): $(CONFIG_STAMP)
+
+PACKAGE_SOURCES = $(wildcard ../*.c ../*.h ../*.inc ../*.S ../network/vendor/*.[ch])
+dep/package.stamp: $(PACKAGE_SOURCES) ../tools/package_uze.py ../gameinfo.properties Makefile $(CONFIG_STAMP)
+	python3 ../tools/package_uze.py --generate dep --profile '$(CONFIG_TEXT)'
+	@touch $@
+
+dep/pool_net_compat.h dep/uze8ball-data.bin dep/gameinfo.properties: dep/package.stamp
+	@test -f $@
+
+pool_net.o: dep/pool_net_compat.h
+
+uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s $(MODE13_FILES)
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+uzeboxSoundEngineCore.o: $(KERNEL_DIR)/uzeboxSoundEngineCore.s ../pool_waves.inc
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c $(MODE13_FILES)
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+uzeboxSoundEngine.o: $(KERNEL_DIR)/uzeboxSoundEngine.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c $(MODE13_FILES)
+	$(CC) $(INCLUDES) $(CFLAGS) -DVideoModeVsync=Pool_KernelVideoModeVsync -c $< -o $@
+$(PAIR_ENCODING): $(KERNEL_DIR)/videoMode13/paletteTable.h $(PAIR_GENERATOR)
+	python3 $(PAIR_GENERATOR) --palette-table $(KERNEL_DIR)/videoMode13/paletteTable.h --output $(PAIR_ENCODING)
+
+pool_table.o: $(PAIR_ENCODING)
+
+# LTO on game code recovers the flash needed for networking. Keep the kernel
+# callbacks and the shared-page table in ordinary objects for assembly linkage.
+$(filter-out un_minimal.o un_wire.o,$(C_GAME_OBJECTS)): %.o: ../%.c
+	$(CC) $(INCLUDES) $(CFLAGS) $(if $(filter pool_table.o,$@),-fno-lto,-flto -ftoplevel-reorder) -c $< -o $@
+un_minimal.o un_wire.o: %.o: ../network/vendor/%.c
+	$(CC) $(INCLUDES) $(CFLAGS) -fno-lto -c $< -o $@
+mode13_page_anchor.o: ../mode13_page_anchor.S
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+verify-kernel-mode: uzeboxVideoEngineCore.o uzeboxVideoEngine.o
+	@avr-nm uzeboxVideoEngineCore.o | grep -q 'sub_video_mode13' || \
+	{ echo "ERROR: video core was not compiled as VIDEO_MODE=13"; \
+	  echo "Run make clean and confirm VIDEO_MODE=13."; exit 1; }
+	@avr-nm uzeboxVideoEngine.o | grep -q 'InitializeVideoMode' || \
+	{ echo "ERROR: stock uzeboxVideoEngine.o does not contain Mode 13 callbacks"; exit 1; }
+	@avr-nm uzeboxVideoEngine.o | grep -q 'RestoreBackground' || \
+	{ echo "ERROR: Mode 13 C implementation was not compiled into uzeboxVideoEngine.o"; exit 1; }
+
+$(TARGET): verify-kernel-mode $(OBJECTS)
+	$(CC) $(LDFLAGS) $(OBJECTS) -o $(TARGET)
+	@address=`avr-nm -n $(TARGET) | awk '$$3=="PoolTableTiles" {print $$1; exit}'`; \
+	 test -n "$$address" || { echo "ERROR: PoolTableTiles not found"; exit 1; }; \
+	 test $$((0x$$address)) -eq 256 || \
+	 { echo "ERROR: non-scrolling Mode 13 requires PoolTableTiles at flash 0x0100"; \
+	   echo "       linked address was 0x$$address"; \
+	   echo "       check that mode13_page_anchor.o precedes pool_table.o"; exit 1; }; \
+	 size=`avr-nm -S $(TARGET) | awk '$$4=="PoolTableTiles" {print $$2; exit}'`; \
+	 test -n "$$size" || { echo "ERROR: PoolTableTiles size not found"; exit 1; }; \
+	 test $$((0x$$size)) -le 4096 || \
+	 { echo "ERROR: Mode 13 background table exceeds 128 8x8 tiles"; exit 1; }; \
+	 echo "Mode 13 shared ROM/RAM page: PoolTableTiles @ 0x$$address, size 0x$$size"
+
+%.hex: $(TARGET)
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+
+%.eep: $(TARGET)
+	-avr-objcopy $(HEX_EEPROM_FLAGS) -O ihex $< $@ || exit 0
+
+%.lss: $(TARGET)
+	avr-objdump -h -S $< > $@
+
+%.uze: %.hex dep/gameinfo.properties dep/uze8ball-data.bin
+	@echo
+	python3 ../tools/package_uze.py --hex $<
+	$(UZEBIN_DIR)packrom $< $@ dep/gameinfo.properties
+	python3 ../tools/package_uze.py --uze $@ --payload dep/uze8ball-data.bin
+
+
+verify-tree:
+	@test -f "$(KERNEL_DIR)/uzebox_linkscript.x" || \
+	{ echo "ERROR: run this Makefile from uzebox/demos/Uze8Ball/default"; \
+	  echo "Missing $(KERNEL_DIR)/uzebox_linkscript.x"; exit 1; }
+	@test -f "$(KERNEL_DIR)/uzeboxVideoEngineCore.s" || \
+	{ echo "ERROR: Uzebox kernel sources were not found at $(KERNEL_DIR)"; exit 1; }
+	@test -f "../billiards_game.c" -a -f "../mode13_renderer.c" -a -f "../mode13_page_anchor.S" || \
+	{ echo "ERROR: Uze8Ball source files must be directly above default/"; exit 1; }
+	@test -f "$(KERNEL_DIR)/videoMode13/videoMode13core.s" -a -f "$(KERNEL_DIR)/videoMode13/videoMode13.c" || \
+	{ echo "ERROR: updated global Mode 13 sources are missing"; exit 1; }
+	@grep -Eq 'adiw[[:space:]]+YL,[[:space:]]*VRAM_TILES_H' "$(KERNEL_DIR)/videoMode13/videoMode13core.s" || \
+	{ echo "ERROR: global Mode 13 lacks the fixed linear non-scrolling VRAM row step"; exit 1; }
+	@grep -Eq 'lds[[:space:]]+r18,[[:space:]]*tile_table_hi' "$(KERNEL_DIR)/videoMode13/videoMode13core.s" && \
+	 grep -Eq 'ori[[:space:]]+r18,[[:space:]]*1' "$(KERNEL_DIR)/videoMode13/videoMode13core.s" || \
+	{ echo "ERROR: unexpected non-scrolling Mode 13 ROM/RAM page contract"; exit 1; }
+
+verify-profile: $(PAIR_ENCODING)
+	@python3 $(PAIR_GENERATOR) --palette-table $(KERNEL_DIR)/videoMode13/paletteTable.h --output $(PAIR_ENCODING) --check
+	@test $$(( $(RAM_TILES) % 8 )) -eq 0 || \
+	{ echo "ERROR: Mode 13 RAM_TILES must be a multiple of eight"; exit 1; }
+	@test $(RAM_TILES) -ge 8 -a $(RAM_TILES) -le 32 || \
+	{ echo "ERROR: choose RAM_TILES between 8 and 32 for this 4K SRAM target"; exit 1; }
+	@test $(MAX_SPRITES) -ge 20 -a $(MAX_SPRITES) -le 24 || \
+	{ echo "ERROR: choose MAX_SPRITES between 20 and 24"; exit 1; }
+	@test $(PHYSICS_MAX_SUBSTEPS) -ge 1 -a $(PHYSICS_MAX_SUBSTEPS) -le 2 || \
+	{ echo "ERROR: PHYSICS_MAX_SUBSTEPS must be 1 or 2"; exit 1; }
+	@test $(AUDIO) -eq 0 -o $(AUDIO) -eq 1 || \
+	{ echo "ERROR: AUDIO must be 0 or 1"; exit 1; }
+	@test $(CPU_PLAYER) -eq 0 -o $(CPU_PLAYER) -eq 1 || \
+	{ echo "ERROR: CPU_PLAYER must be 0 or 1"; exit 1; }
+	@test $(CPU_BANKS) -eq 0 -o $(CPU_BANKS) -eq 1 || \
+	{ echo "ERROR: CPU_BANKS must be 0 or 1"; exit 1; }
+	@test $(CPU_COMBOS) -eq 0 -o $(CPU_COMBOS) -eq 1 || \
+	{ echo "ERROR: CPU_COMBOS must be 0 or 1"; exit 1; }
+	@test $(CUE_STICK) -eq 0 -o $(CUE_STICK) -eq 1 || \
+	{ echo "ERROR: CUE_STICK must be 0 or 1"; exit 1; }
+	@test $(SPRITE_HOLD) -ge 1 -a $(SPRITE_HOLD) -le 4 || \
+	{ echo "ERROR: SPRITE_HOLD must be between 1 and 4"; exit 1; }
+	@test $(LOW_FLICKER_BALLS) -eq 0 -o $(LOW_FLICKER_BALLS) -eq 1 || \
+	{ echo "ERROR: LOW_FLICKER_BALLS must be 0 or 1"; exit 1; }
+	@test $(UZENET) -eq 0 -o $(UZENET) -eq 1 || \
+	{ echo "ERROR: UZENET must be 0 or 1"; exit 1; }
+	@test $(UZENET) -eq 0 -o $(CPU_PLAYER) -eq 0 || \
+	{ echo "ERROR: Uzenet and CPU_PLAYER are separate profiles"; exit 1; }
+
+size: $(TARGET)
+	@echo
+	@-avr-size -C --mcu=$(MCU) $(TARGET)
+	@used=`avr-size -A $(TARGET) | awk '$$1==".data" || $$1==".bss" || $$1==".noinit" || $$1==".uze_data_origin" {n+=$$2} END{print n+0}'`; \
+	 free=$$((4096-used)); \
+	 echo "Static SRAM: $$used bytes; stack/headroom ceiling: $$free bytes"; \
+	 if test $$free -lt 320; then echo "WARNING: less than 320 bytes remain for stack."; fi
+
+ram-report: $(TARGET)
+	@echo "Largest SRAM symbols:"
+	@avr-nm -S --size-sort -r $(TARGET) | awk '$$3 ~ /^[bBdD]$$/ {print}' | head -30
+
+
+verify-rom-table: $(TARGET)
+	@avr-nm -n -S $(TARGET) | awk '$$4=="PoolTableTiles" {print "PoolTableTiles address=0x" $$1 ", size=0x" $$2}'
+
+verify-rom-page: verify-rom-table
+	@address=`avr-nm -n $(TARGET) | awk '$$3=="PoolTableTiles" {print $$1; exit}'`; \
+	 test $$((0x$$address)) -eq 256 || exit 1; \
+	 echo "Mode 13 shared ROM/RAM page verified at flash 0x0100."
+
+previews:
+	python3 $(PAIR_GENERATOR) --palette-table $(KERNEL_DIR)/videoMode13/paletteTable.h --output $(PAIR_ENCODING) --check
+	python3 ../tools/verify_mode13_background_packing.py
+	python3 ../tools/gen_low_flicker_ball_tiles.py --check
+	python3 ../tools/verify_ball_art.py
+	python3 ../tools/gen_cue_stick_tiles.py --check
+	python3 ../tools/gen_static_rack_tiles.py --check
+	python3 ../tools/render_mode13_previews.py
+	python3 ../tools/verify_pocket_art.py
+
+regen-static-rack:
+	python3 ../tools/gen_static_rack_tiles.py
+
+verify-ball-art:
+	python3 ../tools/gen_low_flicker_ball_tiles.py --check
+	python3 ../tools/verify_ball_art.py
+
+verify-cue-art:
+	python3 ../tools/gen_cue_stick_tiles.py --check
+
+verify-static-rack:
+	python3 ../tools/gen_static_rack_tiles.py --check
+
+verify-pocket-art:
+	python3 ../tools/verify_pocket_art.py
+
+verify-make-deps:
+	python3 ../tools/verify_make_dependency_filter.py
+
+verify-mode13-packing: $(PAIR_ENCODING)
+	python3 $(PAIR_GENERATOR) --palette-table $(KERNEL_DIR)/videoMode13/paletteTable.h --output $(PAIR_ENCODING) --check
+	python3 ../tools/verify_mode13_background_packing.py
+
+.PHONY: all elf hex safe balanced uzenet uzenet-safe fidelity silent nocue cpu cpu-safe cpu-combo cpu-combo-safe cpu-full-safe cpu-basic cpu-basic-safe debughud dense playtest aggressive verify-tree verify-profile verify-kernel-mode verify-rom-table verify-rom-page size ram-report previews regen-static-rack verify-ball-art verify-cue-art verify-static-rack verify-pocket-art verify-make-deps verify-mode13-packing clean
+clean:
+	-rm -rf $(OBJECTS) *.elf *.hex *.eep *.lss *.map *.uze dep/* eeprom.bin
+	-rm -f uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
+	       uzeboxSoundEngineCore.o uzeboxVideoEngine.o \
+	       vm13VideoEngineCore.o vm13UzeboxCore.o vm13SoundEngine.o \
+	       vm13SoundEngineCore.o vm13VideoEngine.o
+
+$(shell mkdir -p dep 2>/dev/null)
+DEP_FILES := $(wildcard dep/*.d)
+-include $(DEP_FILES)

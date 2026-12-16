@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "rom_sha256": "c2fb19be293d0c82d66b517da43c3e8db8c3a44a949c297340d863cf863b9bac",
+  "controller_only": true,
+  "state_writes": 0,
+  "checks": {
+    "cursor_wrap": true,
+    "instructions_pages_and_return": true,
+    "online_entry_and_cancel": true,
+    "practice_entry_and_return": true,
+    "race_one_three_five_wrap": true,
+    "local_entry_and_return": true,
+    "race_setting_retained": true
+  },
+  "watch_hits": 0,
+  "static_guard_bytes": 64,
+  "main_stack_margin_watch_bytes": 16,
+  "online_session_connected": false,
+  "hardware_tested": false
+}

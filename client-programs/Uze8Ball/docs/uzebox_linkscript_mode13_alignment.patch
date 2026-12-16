@@ -1,0 +1,8 @@
+--- a/kernel/uzebox_linkscript.x
++++ b/kernel/uzebox_linkscript.x
+@@
+ 		*(.vectors)
+ 		KEEP(*(.vectors))
++		. = ALIGN(0x100); /* Mode 13 ROM/RAM shared page */
+ 
+ 		/* UZEBOX Extension: Game data that needs to be located at the

@@ -1,0 +1,518 @@
+[
+  {
+    "video": "full-match-player-1.MP4",
+    "sha256": "d120059dda40d47dfb41bd2f5ed329f508d45e0b300acc36af4008aea49a99a8",
+    "frames_checked": 23794,
+    "video_info": {
+      "width": 960,
+      "height": 720,
+      "r_frame_rate": "2997/50",
+      "duration": "396.963630",
+      "nb_frames": "23794"
+    },
+    "game_crop": [
+      44,
+      140,
+      884,
+      406
+    ],
+    "pocket_core_change_frames": [
+      3566,
+      3567,
+      3568,
+      3569,
+      3570,
+      3571,
+      3572,
+      3573,
+      3574,
+      3575
+    ],
+    "isolated_mass_ball_dropout_frames": [],
+    "ball_area_range": [
+      69,
+      665
+    ],
+    "passed": true,
+    "rolling_sequences": [
+      {
+        "start_frame": 522,
+        "end_frame": 555,
+        "frames": 33,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 558,
+        "end_frame": 831,
+        "frames": 273,
+        "early_motion_max_identical_fields": 4
+      },
+      {
+        "start_frame": 1686,
+        "end_frame": 1698,
+        "frames": 12,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 1701,
+        "end_frame": 1971,
+        "frames": 270,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 2575,
+        "end_frame": 2836,
+        "frames": 261,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 3932,
+        "end_frame": 4112,
+        "frames": 180,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 4926,
+        "end_frame": 5285,
+        "frames": 359,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 5915,
+        "end_frame": 6239,
+        "frames": 324,
+        "early_motion_max_identical_fields": 4
+      },
+      {
+        "start_frame": 6624,
+        "end_frame": 6632,
+        "frames": 8,
+        "early_motion_max_identical_fields": 2
+      },
+      {
+        "start_frame": 6634,
+        "end_frame": 6872,
+        "frames": 238,
+        "early_motion_max_identical_fields": 5
+      },
+      {
+        "start_frame": 7739,
+        "end_frame": 8066,
+        "frames": 327,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 8285,
+        "end_frame": 8590,
+        "frames": 305,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 9698,
+        "end_frame": 10001,
+        "frames": 303,
+        "early_motion_max_identical_fields": 4
+      },
+      {
+        "start_frame": 10473,
+        "end_frame": 10483,
+        "frames": 10,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 10486,
+        "end_frame": 10732,
+        "frames": 246,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 11378,
+        "end_frame": 11645,
+        "frames": 267,
+        "early_motion_max_identical_fields": 9
+      },
+      {
+        "start_frame": 11972,
+        "end_frame": 12348,
+        "frames": 376,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 12824,
+        "end_frame": 13006,
+        "frames": 182,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 13507,
+        "end_frame": 13743,
+        "frames": 236,
+        "early_motion_max_identical_fields": 4
+      },
+      {
+        "start_frame": 13893,
+        "end_frame": 14182,
+        "frames": 289,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 14816,
+        "end_frame": 15016,
+        "frames": 200,
+        "early_motion_max_identical_fields": 8
+      },
+      {
+        "start_frame": 15260,
+        "end_frame": 15456,
+        "frames": 196,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 16053,
+        "end_frame": 16249,
+        "frames": 196,
+        "early_motion_max_identical_fields": 5
+      },
+      {
+        "start_frame": 16740,
+        "end_frame": 16756,
+        "frames": 16,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 16759,
+        "end_frame": 16977,
+        "frames": 218,
+        "early_motion_max_identical_fields": 9
+      },
+      {
+        "start_frame": 17073,
+        "end_frame": 17083,
+        "frames": 10,
+        "early_motion_max_identical_fields": 2
+      },
+      {
+        "start_frame": 17086,
+        "end_frame": 17231,
+        "frames": 145,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 18215,
+        "end_frame": 18594,
+        "frames": 379,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 19486,
+        "end_frame": 19657,
+        "frames": 171,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 20157,
+        "end_frame": 20439,
+        "frames": 282,
+        "early_motion_max_identical_fields": 5
+      },
+      {
+        "start_frame": 21000,
+        "end_frame": 21024,
+        "frames": 24,
+        "early_motion_max_identical_fields": 11
+      },
+      {
+        "start_frame": 21832,
+        "end_frame": 22121,
+        "frames": 289,
+        "early_motion_max_identical_fields": 4
+      },
+      {
+        "start_frame": 22640,
+        "end_frame": 22922,
+        "frames": 282,
+        "early_motion_max_identical_fields": 5
+      }
+    ],
+    "scope": "Every native field checked. Raw pocket-core changes retained; explicitly reviewed frames show intentional cue-stick occlusion, not background flicker. No isolated mass ball dropout. Independent host pixel oracle checks complete object rendering.",
+    "automatic_check_passed": false,
+    "reviewed_pocket_occlusion_frames": [
+      3566,
+      3567,
+      3568,
+      3569,
+      3570,
+      3571,
+      3572,
+      3573,
+      3574,
+      3575
+    ],
+    "unexplained_pocket_core_change_frames": [],
+    "pocket_review": {
+      "reason": "Gold cue stick intentionally crosses the bottom-middle pocket during aiming; every flagged field and adjacent fields reviewed",
+      "evidence": "cue-occlusion-player-1.png",
+      "evidence_sha256": "08cd896d7a20ad33c4b276249d96e0bb39a6376cd3fd6b0e1a912b495de2f3bd"
+    }
+  },
+  {
+    "video": "full-match-player-2.MP4",
+    "sha256": "c31d9c4849dfdee87ff4b147b88e7f191b210ff196fc8d454154041b2202cda7",
+    "frames_checked": 23792,
+    "video_info": {
+      "width": 960,
+      "height": 720,
+      "r_frame_rate": "2997/50",
+      "duration": "396.930264",
+      "nb_frames": "23792"
+    },
+    "game_crop": [
+      44,
+      140,
+      884,
+      406
+    ],
+    "pocket_core_change_frames": [
+      3566,
+      3567,
+      3568,
+      3569,
+      3570,
+      3571,
+      3572,
+      3573,
+      3574,
+      3575,
+      3576,
+      3577
+    ],
+    "isolated_mass_ball_dropout_frames": [],
+    "ball_area_range": [
+      67,
+      666
+    ],
+    "passed": true,
+    "rolling_sequences": [
+      {
+        "start_frame": 522,
+        "end_frame": 555,
+        "frames": 33,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 558,
+        "end_frame": 831,
+        "frames": 273,
+        "early_motion_max_identical_fields": 4
+      },
+      {
+        "start_frame": 1685,
+        "end_frame": 1697,
+        "frames": 12,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 1700,
+        "end_frame": 1970,
+        "frames": 270,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 2573,
+        "end_frame": 2834,
+        "frames": 261,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 3930,
+        "end_frame": 4110,
+        "frames": 180,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 4927,
+        "end_frame": 5286,
+        "frames": 359,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 5914,
+        "end_frame": 6238,
+        "frames": 324,
+        "early_motion_max_identical_fields": 4
+      },
+      {
+        "start_frame": 6617,
+        "end_frame": 6625,
+        "frames": 8,
+        "early_motion_max_identical_fields": 2
+      },
+      {
+        "start_frame": 6627,
+        "end_frame": 6865,
+        "frames": 238,
+        "early_motion_max_identical_fields": 5
+      },
+      {
+        "start_frame": 7734,
+        "end_frame": 8061,
+        "frames": 327,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 8278,
+        "end_frame": 8583,
+        "frames": 305,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 9691,
+        "end_frame": 9998,
+        "frames": 307,
+        "early_motion_max_identical_fields": 4
+      },
+      {
+        "start_frame": 10466,
+        "end_frame": 10476,
+        "frames": 10,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 10479,
+        "end_frame": 10725,
+        "frames": 246,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 11370,
+        "end_frame": 11640,
+        "frames": 270,
+        "early_motion_max_identical_fields": 9
+      },
+      {
+        "start_frame": 11969,
+        "end_frame": 12340,
+        "frames": 371,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 12819,
+        "end_frame": 13001,
+        "frames": 182,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 13503,
+        "end_frame": 13737,
+        "frames": 234,
+        "early_motion_max_identical_fields": 4
+      },
+      {
+        "start_frame": 13888,
+        "end_frame": 14177,
+        "frames": 289,
+        "early_motion_max_identical_fields": 5
+      },
+      {
+        "start_frame": 14808,
+        "end_frame": 15013,
+        "frames": 205,
+        "early_motion_max_identical_fields": 8
+      },
+      {
+        "start_frame": 15255,
+        "end_frame": 15451,
+        "frames": 196,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 16045,
+        "end_frame": 16241,
+        "frames": 196,
+        "early_motion_max_identical_fields": 5
+      },
+      {
+        "start_frame": 16728,
+        "end_frame": 16744,
+        "frames": 16,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 16747,
+        "end_frame": 16971,
+        "frames": 224,
+        "early_motion_max_identical_fields": 10
+      },
+      {
+        "start_frame": 17072,
+        "end_frame": 17082,
+        "frames": 10,
+        "early_motion_max_identical_fields": 2
+      },
+      {
+        "start_frame": 17085,
+        "end_frame": 17230,
+        "frames": 145,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 18207,
+        "end_frame": 18586,
+        "frames": 379,
+        "early_motion_max_identical_fields": 3
+      },
+      {
+        "start_frame": 19478,
+        "end_frame": 19649,
+        "frames": 171,
+        "early_motion_max_identical_fields": 6
+      },
+      {
+        "start_frame": 20152,
+        "end_frame": 20434,
+        "frames": 282,
+        "early_motion_max_identical_fields": 5
+      },
+      {
+        "start_frame": 20998,
+        "end_frame": 21022,
+        "frames": 24,
+        "early_motion_max_identical_fields": 9
+      },
+      {
+        "start_frame": 21832,
+        "end_frame": 22121,
+        "frames": 289,
+        "early_motion_max_identical_fields": 4
+      },
+      {
+        "start_frame": 22634,
+        "end_frame": 22916,
+        "frames": 282,
+        "early_motion_max_identical_fields": 5
+      }
+    ],
+    "scope": "Every native field checked. Raw pocket-core changes retained; explicitly reviewed frames show intentional cue-stick occlusion, not background flicker. No isolated mass ball dropout. Independent host pixel oracle checks complete object rendering.",
+    "automatic_check_passed": false,
+    "reviewed_pocket_occlusion_frames": [
+      3566,
+      3567,
+      3568,
+      3569,
+      3570,
+      3571,
+      3572,
+      3573,
+      3574,
+      3575,
+      3576,
+      3577
+    ],
+    "unexplained_pocket_core_change_frames": [],
+    "pocket_review": {
+      "reason": "Gold cue stick intentionally crosses the bottom-middle pocket during aiming; every flagged field and adjacent fields reviewed",
+      "evidence": "cue-occlusion-player-2.png",
+      "evidence_sha256": "794a43320489698d77cf90029b5cbff609a3833fdbda96a56c4c711e0be28243"
+    }
+  }
+]

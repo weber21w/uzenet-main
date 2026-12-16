@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Exercise title options with joypads and read-only AVR observations."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import time
+from test_uzenet_live_match import Api,ROOT
+from capture_spi_frame import capture_spi
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--emulator',type=Path,required=True);p.add_argument('--work-dir',type=Path,required=True)
+    args=p.parse_args();work=args.work_dir.resolve();work.mkdir(exist_ok=True,parents=True)
+    for name in ('Uze8Ball.uze','Uze8Ball.elf'):shutil.copy2(ROOT/'default'/name,work/name)
+    symbols={}
+    for line in subprocess.check_output(['avr-nm','-S',str(work/'Uze8Ball.elf')],text=True).splitlines():
+        f=line.split()
+        if len(f)==4 and f[0].startswith('0080'):symbols[f[3].split('.lto_priv')[0]]=(int(f[0],16)-0x800000,int(f[1],16))
+        elif len(f)==3 and f[2]=='__bss_end':symbols[f[2]]=(int(f[0],16)-0x800000,0)
+    cfg=work/'config.cfg';cfg.write_text('ResidentBootloader="0"\nSerialEnabled="0"\nFrameRateLimiter="0"\nFrameMerge="0"\nRenderPath="3"\n')
+    with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
+    log=(work/'emulator.log').open('w');api=None
+    proc=subprocess.Popen([str(args.emulator.resolve()),'--headless','--paused','--unthrottled',
+        '--config',str(cfg),'--api-port',str(port),str(work/'Uze8Ball.uze')],cwd=work,
+        env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy'),stdout=log,stderr=log)
+    checks={}
+    try:
+        for _ in range(100):
+            try:api=Api(port);break
+            except OSError:time.sleep(.1)
+        assert api;api.sock.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
+        def value(name):
+            address,size=symbols[name];return int.from_bytes(api.memory('SRAM',address,size),'little')
+        def capture(path):
+            run(8);capture_spi(api,symbols['bitmap_front'][0],path,ROOT/'docs/validation/iteration53_palette.json')
+        def run(n):
+            api.frames(n);assert not api.command('WATCH HIT')['hit']
+        def press(mask,target=None):
+            api.command(f'SET_INPUT 0 {mask} 10000');run(4)
+            if target is not None:
+                for _ in range(60):
+                    if value('gState')==target:break
+                    run(2)
+                else:raise AssertionError((mask,target,value('gState')))
+            api.command('SET_INPUT 0 0 0');run(8)
+        run(240);assert value('gState')==0 and value('gPlaceX')==0
+        end=symbols['__bss_end'][0];api.command(f'WATCH SET 0 SRAM W {end} {end+63}')
+        api.command('WATCH SET 1 SRAM W 3952 3967')
+        capture(work/'title-local.png')
+        press(16);assert value('gPlaceX')==4
+        capture(work/'title-instructions.png')
+        press(2,1);assert value('gPlaceX')==0;capture(work/'instructions-rules.png')
+        api.command(f'EMU_SET video_dump_file {work/"instructions.MP4"}');api.command('EMU_SET video_dump_autoinc 0')
+        api.command('EMU_SET video_dump_omit_messages 1');api.command('EMU_SET video_dump_active 1')
+        for page in range(1,6):
+            press(128);assert value('gPlaceX')==page
+            capture(work/f'instructions-{page}.png')
+        press(2);assert value('gPlaceX')==0
+        press(64);assert value('gPlaceX')==5
+        api.command('EMU_SET video_dump_active 0')
+        press(1,0);assert value('gPlaceX')==4
+        press(32);assert value('gPlaceX')==0
+        checks.update(cursor_wrap=True,instructions_pages_and_return=True)
+        press(32);assert value('gPlaceX')==1 and value('gNetSelected')==1
+        capture(work/'title-online.png')
+        press(2,14);capture(work/'online-entry.png')
+        press(1,0);assert value('gPlaceX')==1
+        checks['online_entry_and_cancel']=True
+        press(32);assert value('gPlaceX')==2
+        capture(work/'title-practice.png')
+        press(2,15);assert value('gPractice')&1
+        capture(work/'practice-entry.png')
+        press(8,2);press(4,0);assert value('gPlaceX')==2
+        checks['practice_entry_and_return']=True
+        press(32);assert value('gPlaceX')==3
+        press(64);assert value('gRaceIndex')==0
+        press(64);assert value('gRaceIndex')==2
+        capture(work/'title-race-five.png')
+        press(128);assert value('gRaceIndex')==0
+        press(2);assert value('gRaceIndex')==1 and value('gState')==0
+        checks['race_one_three_five_wrap']=True
+        for _ in range(3):press(16)
+        assert value('gPlaceX')==0
+        press(8,3);assert value('gRaceIndex')==1
+        capture(work/'local-entry.png')
+        press(8,2);press(4,0);assert value('gPlaceX')==0 and value('gRaceIndex')==1
+        checks.update(local_entry_and_return=True,race_setting_retained=True)
+        report=dict(passed=True,rom_sha256=hashlib.sha256((work/'Uze8Ball.uze').read_bytes()).hexdigest(),
+            controller_only=True,state_writes=0,checks=checks,watch_hits=0,static_guard_bytes=64,
+            main_stack_margin_watch_bytes=16,online_session_connected=False,hardware_tested=False)
+        (work/'result.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report))
+    finally:
+        if api:api.close()
+        if proc.poll() is None:proc.terminate()
+        proc.wait(timeout=10);log.close()
+
+
+if __name__=='__main__':main()

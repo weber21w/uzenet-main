@@ -1,0 +1,84 @@
+{
+  "measurement": "controller-driven AVR emulation, local mode; 60 Hz video fields; completion sampled every 16 fields",
+  "cases": {
+    "70": {
+      "before": {
+        "program_sha256": "af44ef16bc51cd3bc34798433da4f247e2dddce5c659d84dc7d2763abafea567",
+        "shot_fields": 628,
+        "physics_ticks": 228
+      },
+      "after": {
+        "program_sha256": "fd69052f1f2e9d34a44741170daf6b739bdc249415dd6251feeaa1a5862fcebe",
+        "shot_fields": 308,
+        "physics_ticks": 124,
+        "stack_guard_bytes": 64
+      },
+      "before_seconds": 10.466666666666667,
+      "after_seconds": 5.133333333333334
+    },
+    "220": {
+      "before": {
+        "program_sha256": "af44ef16bc51cd3bc34798433da4f247e2dddce5c659d84dc7d2763abafea567",
+        "shot_fields": 1460,
+        "physics_ticks": 414
+      },
+      "after": {
+        "program_sha256": "fd69052f1f2e9d34a44741170daf6b739bdc249415dd6251feeaa1a5862fcebe",
+        "shot_fields": 600,
+        "physics_ticks": 214,
+        "stack_guard_bytes": 64
+      },
+      "before_seconds": 24.333333333333332,
+      "after_seconds": 10.0
+    }
+  },
+  "pocket_stability": {
+    "frames": 146,
+    "regions": [
+      [
+        162,
+        385,
+        174,
+        400
+      ],
+      [
+        714,
+        385,
+        726,
+        400
+      ],
+      [
+        1266,
+        385,
+        1278,
+        400
+      ],
+      [
+        162,
+        830,
+        174,
+        845
+      ],
+      [
+        714,
+        830,
+        726,
+        845
+      ],
+      [
+        1266,
+        830,
+        1278,
+        845
+      ]
+    ],
+    "distinct_samples": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  }
+}

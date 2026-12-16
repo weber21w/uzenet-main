@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "rom_sha256": "4830782f650be8837711522de3e98d27a7cdca5f08163b0648b753b37c382279",
+  "controller_only": true,
+  "physical_serial_packets": true,
+  "state_writes": 0,
+  "checks": {
+    "mouse_only_practice_next_hide_clear": true,
+    "single_player_either_port_and_supermouse": true,
+    "separate_joypad_and_mouse_simultaneous": true,
+    "two_local_mice_port_ownership_both_turns": true,
+    "sensitivity_filter_and_click_edges": true,
+    "mouse_spin_elevation_pause_and_title": true
+  },
+  "watch_hits": 0,
+  "static_guard_bytes": 64,
+  "main_stack_margin_watch_bytes": 16,
+  "online_session_connected": false,
+  "hardware_tested": false,
+  "emulator_sha256": "069bdcff36a127d254a4efef4f8c43149c822047c4e798ec6cf481bdd76e822c",
+  "emulator_current_firmware_sources": true
+}
