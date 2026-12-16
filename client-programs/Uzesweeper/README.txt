@@ -29,8 +29,10 @@ Validation: native sanitizer/oracle cases cover matching/competing openings and
 cache keys, generation count, PRNG and fallback. Two AVR consoles passed first
 opening conflict, queued input, restart, quit/rejoin and disconnect recovery.
 First-opening flood/cursor checks passed real UDP delay/jitter and 30% loss.
-Two browser candidates against the public Room service passed delayed/held input,
-matching complete boards, both cached openings and recovered Online status.
+Two browser clients loading the published r2 files passed delayed/held input,
+67 exact matched committed board states, both cached openings and recovered
+Online status. Local updates took 1..2 emulated fields. The report retains all
+wall-time samples, including one 114.6 ms observation; median was 20.95 ms.
 See validation.json and PUBLIC_BROWSER_TEST.txt for current exact-ROM evidence.
 Physical consoles and native Internet play remain unqualified.
 

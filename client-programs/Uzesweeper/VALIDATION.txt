@@ -401,3 +401,9 @@ Opening reuse and recovery-banner r2 (2026-12-16)
   canary bytes untouched; this is not a worst-case stack guarantee.
 - Current-ROM reports are separate from the historical r1 latency/loss matrix.
   See build/opening-cache-expert/results.json and the r2 release validation.
+- Published-files browser rerun PASS: 22 actions, both cached openings consumed,
+  all 67 compared committed states byte-identical, and both recovered banners
+  Online. No candidate ROM or script overrides were used. Updates took 1..2
+  emulated fields. Wall median 20.95 ms; one observation was 114.6 ms (two
+  fields), retained in the raw evidence. No JavaScript page errors occurred.
+  See build/public-browser-r2-validation.json and its full per-action samples.

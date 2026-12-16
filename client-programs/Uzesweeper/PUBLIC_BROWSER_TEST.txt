@@ -9,13 +9,17 @@ server, forged grant, clock change or game-state write is used.
 R2 ROM SHA-256:
 28235deb809db65a0895643f71adf94f446c0a418066fe6e32ff2dc97360d3b1
 
-Before publication, the candidate ROM and browser overlay passed the full test
-against the real public Room service: 22 local actions, 52 exact matched
-committed checkpoints, both cached openings, conflicting marks, added 250 ms
-packet delay, a queued outage burst, cursor movement, restart and clean quit.
-Feedback was observed in 1..2 video fields / 6.7..25.6 ms. Both status banners
-returned to Online after recovery. A rerun of the published files is recorded
-separately in the r2 release validation.
+The published r2 ROM and live browser page passed with no candidate overrides:
+22 local actions, 67 exact matched committed checkpoints, both cached openings,
+conflicting marks, additional 250 ms outbound delay, a 1.5-second queued outage,
+responsive cursor, shared restart and clean quit. Every local feedback
+observation preceded agreed board/counter mutation. Both status banners returned
+to Online after recovery, with no stale E3 warning.
+
+Observed feedback took 1..2 video fields. Median wall time was 20.95 ms, maximum
+114.6 ms. The full data retains that one wall-time outlier (two emulated fields)
+rather than treating the faster candidate run as a universal latency guarantee.
+The candidate run before publication measured 6.7..25.6 ms on the same ROM.
 
 Opening reuse
 -------------

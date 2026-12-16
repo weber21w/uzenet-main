@@ -21,7 +21,12 @@
     "browser_status": "passed",
     "package_integrity": "passed"
   },
-  "scope": "Native sanitizer/oracle suites, two real AVR emulators on private services, and two candidate browser clients against public uzenet.us Room service; published-browser rerun follows publication. Physical timing remains unqualified.",
+  "scope": "Native sanitizer/oracle suites, two real AVR emulators on private services, and two independent browser guests loading the published r2 ROM and live unmodified uzenet.us play page. Physical timing remains unqualified.",
   "detailed_report": "verification/opening-cache-validation.json",
-  "historical_reports_note": "Older reports retain their original ROM hashes; only current-ROM runs in the detailed report qualify this build."
+  "historical_reports_note": "Older reports retain their original ROM hashes; only current-ROM runs in the detailed report qualify this build.",
+  "public_browser_report": "verification/public-browser-r2-validation.json",
+  "public_browser": "passed",
+  "cached_openings_consumed": 2,
+  "exact_matching_public_checkpoints": 67,
+  "browser_recovery_status": "Online on both clients; no stale E3"
 }
