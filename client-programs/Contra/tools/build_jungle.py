@@ -62,7 +62,7 @@ def main():
            '-I'+str(KERNEL),'-I'+str(ROOT/'src'),'-I'+str(ROOT/'src/net/shared'),'-I'+str(OUT)]
     sources=[OUT/'uzeboxVideoEngineCore.s',KERNEL/'uzeboxCore.c',KERNEL/'uzeboxVideoEngine.c',
              KERNEL/'petitfatfs/pff.c',KERNEL/'petitfatfs/diskio.c',
-             ROOT/'src/gameplay.c',ROOT/'src/background.s',ROOT/'src/spiram.s',ROOT/'src/audio/2a03.c',ROOT/'src/audio/2a03_inline.s',ROOT/'src/jungle.c']
+             ROOT/'src/gameplay.c',ROOT/'src/projectiles.c',ROOT/'src/background.s',ROOT/'src/spiram.s',ROOT/'src/audio/2a03.c',ROOT/'src/audio/2a03_inline.s',ROOT/'src/jungle.c']
     sources += [ROOT/'src/net/network.c',ROOT/'src/net/transport_uart.S',ROOT/'src/net/shared/un_minimal_avr.S',ROOT/'src/net/shared/uzenet_boot_client.c']
     sources += [ROOT/'src/background_cache.c']
     objects=[]

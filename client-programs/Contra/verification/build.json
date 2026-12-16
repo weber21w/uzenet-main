@@ -1,7 +1,7 @@
 {
-  "flash_bytes": 61326,
-  "sram_bytes": 3661,
-  "stack_budget": 435,
+  "flash_bytes": 61186,
+  "sram_bytes": 3405,
+  "stack_budget": 691,
   "asset_bytes": 223456,
   "spiram_bytes": 131072,
   "spiram_loaded_bytes": 99600,
@@ -10,7 +10,7 @@
   "levels_in_package": 8,
   "dependency_offset": 61952,
   "uze_bytes": 285408,
-  "uze_sha256": "1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1",
+  "uze_sha256": "64135b46a7aced7e39ea0682324cd9e594d593f67fbdd58b52c58fe9f0b48b4b",
   "source_mixer": "../Zelda3/2a03.c + 2a03_inline.s; fixed-cycle PCM percussion voice added",
   "package_verified": true,
   "hardware_tested": false

@@ -1,9 +1,11 @@
 {
   "passed": true,
+  "build": 2,
   "download": "https://uzenet.us/api/roms/50/download",
   "bytes": 285408,
-  "uze_sha256": "1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1",
+  "uze_sha256": "64135b46a7aced7e39ea0682324cd9e594d593f67fbdd58b52c58fe9f0b48b4b",
   "content_disposition": "attachment; filename=\"CONTRA.UZE\"",
   "public_files": 9,
-  "catalog_card": true
+  "catalog_card": true,
+  "previous_build_download_preserved": true
 }

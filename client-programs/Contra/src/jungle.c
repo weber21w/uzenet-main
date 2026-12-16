@@ -16,6 +16,7 @@
 #include "pcm.h"
 #include "levels.h"
 #include "net/network.h"
+#include "projectiles.h"
 #ifndef CONTRA_RELEASE
 #define CONTRA_RELEASE 0
 #endif
@@ -46,7 +47,7 @@ u8 work[256];
 
 #define MAX_ACTORS 16
 #define BULLETS 16
-#define MAX_OBJECTS (MAX_ACTORS+BULLETS)
+#define MAX_OBJECTS MAX_ACTORS
 static u16 object_offsets[MAX_ACTORS];
 static u8 object_stride[MAX_ACTORS];
 volatile u8 jungle_bullet_count;
@@ -59,8 +60,10 @@ typedef struct {u8 x,y,w,h,id;} Object;
 typedef struct {u8 x,y,w,h;} History;
 static Object objects[MAX_OBJECTS];
 static u8 draw_actor_count,draw_view_byte,draw_opaque_count;
-static u8 bullet_head[112],bullet_next[BULLETS];
-static u8 bullet_rows[BULLETS],bullet_row_count;
+static volatile u8 projectile_due;
+static u16 last_present;
+volatile u16 jungle_projectile_presented;
+static void service_projectiles(void);
 static History history[2][MAX_OBJECTS];
 static u8 previous_opaque[2][MAX_ACTORS];
 static u8 previous_opaque_count[2];
@@ -149,6 +152,9 @@ static void benchmark_tick(u16 pad){
 static void audio_tick(void){
     jungle_fields++;
     network_poll_due=1;
+    projectile_due=1;
+    /* Index zero is transparent in source sprites and unused by scenery. */
+    jungle_palette[0]=(jungle_fields&1)?0x07:0x3f;
     if(!runtime_ready)return;
     audio_due=1;
     /* Bounded gameplay runs once per field, independent of draw progress.
@@ -243,6 +249,7 @@ static void __attribute__((noinline)) refill_audio(void){
 static inline __attribute__((always_inline)) void service_audio(void){
     if(audio_due)refill_audio();
     NetworkPoll();
+    if(projectile_due)service_projectiles();
 }
 void NetworkIdle(void){if(audio_due)refill_audio();}
 
@@ -328,6 +335,7 @@ static void prepare_window(u16 camera){
         write_stage_row(0,(u16)(y+0x80)<<8,256);
         service_audio();
     }
+    ProjectilesReset();
     previous_count[0]=previous_count[1]=0;
     previous_opaque_count[0]=previous_opaque_count[1]=0;
     while(sync_phase && sync_pulse>7)service_audio();
@@ -381,11 +389,6 @@ static u16 make_benchmark_objects(void){
     for(u8 i=0;i<n;i++){
         object_offsets[i]=pgm_read_word(sprite_offsets+objects[i].id);
         object_stride[i]=pgm_read_byte(sprite_width+objects[i].id);
-    }
-    for(u8 i=0;i<BULLETS && i<jungle_bullet_count && (autoplay||(pad&BTN_B));i++){
-        u16 x=camera+((tick*2+i*9)%124);
-        u8 y=34+(i&3)*14;
-        objects[n++]=(Object){viewport+(x-camera)/2,y,1,1,255};
     }
     jungle_object_count=n;
     return camera;
@@ -452,16 +455,7 @@ static u16 make_objects(void){
         if(!e->state || JungleEnemyIsBackground(e))continue;
         add_actor(e->x,e->y,JungleEnemySprite(e),(e->attributes&ENEMY_KIND_MASK)==ENEMY_SUPPLY?0:e->vx<0);
     }
-    for(u8 i=GAME_FRIENDLY_BULLETS;i<GAME_BULLETS;i++)if(jungle_game.bullets[i].active==4)
-        add_actor(jungle_game.bullets[i].x,jungle_game.bullets[i].y,0x21,0);
     draw_actor_count=jungle_object_count;
-    for(u8 i=0;i<GAME_BULLETS;i++){
-        JungleBullet *b=&jungle_game.bullets[i];
-        if(!b->active || b->active==4 || b->y<16 || b->y>=240 || b->x>=3328)continue;
-        u16 camera=jungle_game.camera/4;
-        if(b->x/4<camera||b->x/4>=camera+64)continue;
-        objects[jungle_object_count++]=(Object){(camera%192)+b->x/4-camera,(b->y-16)/2,1,1,255};
-    }
     jungle_actor_count=draw_actor_count;
         asm volatile("" ::: "memory");
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE){after=jungle_logic_ticks;}
@@ -471,8 +465,6 @@ static u16 make_objects(void){
 
 static inline __attribute__((always_inline)) void compose_impl(u8 layered){
     dirty_top=112;dirty_bottom=0;
-    for(u8 i=0;i<bullet_row_count;i++)bullet_head[bullet_rows[i]]=255;
-    bullet_row_count=0;
     u16 restored=0;u8 runs=0;
     for(u8 i=0;i<previous_count[back_buffer];i++){
         History *h=&history[back_buffer][i];
@@ -496,13 +488,6 @@ static inline __attribute__((always_inline)) void compose_impl(u8 layered){
         mark(o->x,o->y,o->w,o->h);
     }
     else for(Object *o=objects,*end=objects+jungle_object_count;o<end;o++)mark(o->x,o->y,o->w,o->h);
-    /* Point projectiles use per-row lists. Build backwards so their original
-     * priority is preserved. This works for arbitrary projectile Y values. */
-    for(u8 i=jungle_object_count;i>draw_actor_count;){
-        Object *o=&objects[--i];u8 bullet=i-draw_actor_count;
-        if(bullet_head[o->y]==255)bullet_rows[bullet_row_count++]=o->y;
-        bullet_next[bullet]=bullet_head[o->y];bullet_head[o->y]=bullet;
-    }
     u8 destination_bank=0;
     u8 destination_high=back_buffer?0x80:0;
     for(u8 y=dirty_top;y<dirty_bottom;y++){
@@ -543,10 +528,6 @@ static inline __attribute__((always_inline)) void compose_impl(u8 layered){
             else JungleBlit(work+x-left,source,count);
         }
         if(layered && !initialized)background_restore(y,left,n);
-        for(u8 bullet=bullet_head[y];bullet!=255;bullet=bullet_next[bullet]){
-            Object *o=&objects[draw_actor_count+bullet];
-            if(o->x>=left&&o->x<=right)work[o->x-left]=0xee;
-        }
         write_stage_row(destination_bank,((u16)(destination_high+y)<<8)|left,n);
         restored+=n;runs++;
         service_audio();
@@ -574,6 +555,27 @@ static u16 field_clock(void){
     u16 value;
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE){value=jungle_fields;}
     return value;
+}
+/* These bursts never borrow work[], so a projectile-only field can interrupt
+ * foreground composition between rows without changing its scratch pixels. */
+u8 JungleProjectileSwap(u16 address){
+    bus_wait(1);video_busy=1;
+    u8 under=SpiRamReadU8(0,address);
+    SpiRamWriteU8(0,address,0);
+    video_busy=0;return under;
+}
+void JungleProjectileRestore(u16 address,u8 value){
+    bus_wait(1);video_busy=1;SpiRamWriteU8(0,address,value);video_busy=0;
+}
+static void service_projectiles(void){
+    projectile_due=0;
+    if(!video_ready || jungle_loading || result_screen || (runtime_mode!=1 && runtime_mode!=2))return;
+    if((u16)(field_clock()-last_present)!=1)return;
+    ProjectilesErase(video_high?1:0,video_xbyte);
+    ProjectilesSnapshot();
+    ProjectilesDraw(video_high?1:0,front_camera_world);
+    jungle_projectile_presented++;
+    asm volatile(".global JungleProjectilesPresented\nJungleProjectilesPresented:" ::: "memory");
 }
 static void wait_runtime_field(void){
     u16 tick=field_clock();
@@ -633,7 +635,6 @@ int main(void){
     JungleGameInit();
     for(u8 i=0;i<24;i++)window_columns[i]=i;
     jungle_stream_column=24;
-    memset(bullet_head,255,sizeof(bullet_head));
     memset(dirty_left,255,sizeof(dirty_left));
     ApuReset();pcm_tail=(u16)pcm_ring;pcm_head=511;pcm_head_address=(u16)pcm_ring+pcm_head;
     jungle_error=load_assets();
@@ -651,7 +652,7 @@ int main(void){
         pcm_underruns=0;video_high=0;video_row_base=0;video_row_limit=112;runtime_ready=1;video_ready=1;
     }
     back_buffer=1;
-    u16 last=0,last_present=0;
+    u16 last=0;
     for(;;){
         service_audio();
         if(runtime_mode==3 && network_phase>=NET_ROOM && network_phase<NET_FAILED){
@@ -695,11 +696,14 @@ int main(void){
         service_audio();
         u16 camera=make_objects();
         prepare_window(camera*2);
+        ProjectilesErase(back_buffer,draw_view_byte);
         stream_update(camera*2);
         asm volatile(".global JungleComposeStart\nJungleComposeStart:" ::: "memory");
         compose();
         service_audio();
         while((u16)(field_clock()-last_present)<jungle_draw_period)service_audio();
+        /* Scene frames reuse the most recent off-frame projectile snapshot. */
+        ProjectilesDraw(back_buffer,camera*2);
         WaitVsync(1);
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
             video_bank=0;video_high=back_buffer?0x80:0;

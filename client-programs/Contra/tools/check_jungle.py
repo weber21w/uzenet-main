@@ -120,13 +120,18 @@ def main():
                 expected=background(a,symbols,(OUT/'LEVEL.4BPP').read_bytes())
                 for i in range(n):
                     x,y,w,h,pose=objs[i*5:i*5+5]
-                    if pose==255:expected[y*256+x]=0xee;continue
                     d=assets[pose];src=payload[d['address']:d['address']+d['bytes']]
                     for row in range(h):
                         for col in range(w):
                             v=src[int.from_bytes(offsets[i*2:i*2+2],'little')-d['offset']+row*(d['width']//2)+col];at=(y+row)*256+x+col
                             if v&240:expected[at]=(expected[at]&15)|(v&240)
                             if v&15:expected[at]=(expected[at]&240)|(v&15)
+                # Off-frame projectile snapshot is retained across scene flips.
+                count=read('projectile_count');points=a.memory('SRAM',symbols['projectile_points'],count*3)
+                view=read('front_camera_world',2)//4
+                for i in range(count):
+                    x=int.from_bytes(points[i*3:i*3+2],'little');y=points[i*3+2]
+                    if 0<=x-view<64:expected[y*256+view%192+x-view]=0
                 base=(read('video_bank')<<16)|(read('video_high')<<8)
                 actual=a.memory('SPIRAM',base,28672)
                 xbyte=read('video_xbyte')

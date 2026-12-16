@@ -30,28 +30,28 @@
       },
       "400": {
         "jungle_fields": 812,
-        "jungle_presented": 210,
-        "jungle_late_draws": 4
+        "jungle_presented": 208,
+        "jungle_late_draws": 8
       },
       "600": {
         "jungle_fields": 1015,
-        "jungle_presented": 302,
-        "jungle_late_draws": 23
+        "jungle_presented": 300,
+        "jungle_late_draws": 27
       },
       "1000": {
         "jungle_fields": 1421,
-        "jungle_presented": 504,
-        "jungle_late_draws": 25
+        "jungle_presented": 501,
+        "jungle_late_draws": 31
       },
       "2000": {
         "jungle_fields": 2437,
-        "jungle_presented": 981,
-        "jungle_late_draws": 84
+        "jungle_presented": 977,
+        "jungle_late_draws": 91
       },
       "3000": {
         "jungle_fields": 3452,
-        "jungle_presented": 1457,
-        "jungle_late_draws": 143
+        "jungle_presented": 1454,
+        "jungle_late_draws": 149
       }
     },
     {
@@ -77,28 +77,28 @@
       },
       "400": {
         "jungle_fields": 809,
-        "jungle_presented": 208,
-        "jungle_late_draws": 5
+        "jungle_presented": 206,
+        "jungle_late_draws": 8
       },
       "600": {
         "jungle_fields": 1012,
-        "jungle_presented": 300,
-        "jungle_late_draws": 24
+        "jungle_presented": 298,
+        "jungle_late_draws": 27
       },
       "1000": {
         "jungle_fields": 1418,
-        "jungle_presented": 502,
-        "jungle_late_draws": 26
+        "jungle_presented": 499,
+        "jungle_late_draws": 31
       },
       "2000": {
         "jungle_fields": 2434,
-        "jungle_presented": 979,
-        "jungle_late_draws": 85
+        "jungle_presented": 975,
+        "jungle_late_draws": 93
       },
       "3000": {
         "jungle_fields": 3449,
-        "jungle_presented": 1454,
-        "jungle_late_draws": 146
+        "jungle_presented": 1452,
+        "jungle_late_draws": 150
       }
     }
   ],
@@ -116,8 +116,8 @@
       "pcm_underruns": 0,
       "video_misses": 0,
       "jungle_fields": 3962,
-      "jungle_presented": 1682,
-      "jungle_late_draws": 152
+      "jungle_presented": 1683,
+      "jungle_late_draws": 151
     }
   ],
   "progress": [
@@ -409,26 +409,26 @@
   "stack": [
     {
       "ok": 1,
-      "minimum_sp": 4182,
+      "minimum_sp": 4191,
       "word_pc": 16075,
-      "cycle": 1447511871,
-      "instructions": 1479639884,
-      "sph_pairs": 13606,
-      "raw_minimum_sp": 4182,
-      "gap_bytes": 266
+      "cycle": 1416514829,
+      "instructions": 1478823790,
+      "sph_pairs": 13604,
+      "raw_minimum_sp": 4191,
+      "gap_bytes": 531
     },
     {
       "ok": 1,
-      "minimum_sp": 4182,
+      "minimum_sp": 4187,
       "word_pc": 16075,
-      "cycle": 1446081351,
-      "instructions": 1479647645,
-      "sph_pairs": 13605,
-      "raw_minimum_sp": 4182,
-      "gap_bytes": 266
+      "cycle": 1415084309,
+      "instructions": 1478851978,
+      "sph_pairs": 13596,
+      "raw_minimum_sp": 4187,
+      "gap_bytes": 527
     }
   ],
-  "uze_sha256": "1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1",
+  "uze_sha256": "64135b46a7aced7e39ea0682324cd9e594d593f67fbdd58b52c58fe9f0b48b4b",
   "hardware_tested": false,
   "backend": "Real ESP endpoint; in-process peer transport; actual AVR game and timed UART/PA7"
 }

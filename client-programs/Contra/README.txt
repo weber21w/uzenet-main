@@ -1,6 +1,8 @@
 Contra Jungle 128x112 - Uzenet prototype
 ======================================
 
+Build 2 (0.1.1): interleaved projectile updates and red/yellow field flicker.
+
 This build makes the first level playable solo, with two local controllers,
 or with two Uzenet consoles. It uses nearest sampling at 128x112, packed 4bpp
 SPI framebuffers, 60 Hz simulation callbacks and a 30 fps drawing target.
@@ -28,7 +30,7 @@ Controls
   Select alone: restart a solo game.
 
 Both network players must use the same build. The eight-byte Room identity is
-CONTRA01, build 1. A compatibility digest covers the simulation, renderer,
+CONTRA01, build 2. A compatibility digest covers the simulation, renderer,
 transport, audio source and packaged assets. The UART switches temporarily
 from UNTool's 9600-baud default to 115200; saved ESP configuration is unchanged.
 The client uses redundant Room input transport, deferred lockstep grants,
@@ -61,6 +63,13 @@ wrap guard. Flash contains the deduplicated full-level tile atlas/map, which
 is the clean source for dirty-span restoration. Columns stream ahead without
 SD reads during gameplay. Opaque nametable patches are cached per buffer and
 composited before mobile actors. Player 2 uses the original second NES palette.
+
+Projectile positions refresh on the field between scene redraws. Scene redraws
+retain that snapshot. A separate point overlay saves the actual byte beneath
+each shot in each framebuffer, so bullets never widen actor restoration spans.
+Reverse restoration handles overlapping shots. Palette entry zero, unused by
+opaque scenery, alternates bright red and bright yellow every field without
+repainting the level or switching to 8bpp. Simulation and collisions stay 60 Hz.
 
 UART RX/TX work is fitted into fixed-cycle SPI scanout waits. Video-disabled
 cache rebuilds have their own UART slot, so black transitions also drain the
@@ -108,6 +117,7 @@ Validation
   python3 tools/check_coop_core.py       # two-seat rules and full Jungle clear
   python3 tools/check_jungle.py          # physical controls, composition, 60/30
   python3 tools/check_raster.py          # all pixels of all 224 scanlines
+  python3 tools/check_projectiles.py     # alternating phases, colors, restoration
   python3 tools/build_network_emulator.py
   CONTRA_NET_STEPS=3500 python3 tools/check_network_game.py
 
