@@ -3,7 +3,7 @@
 Minesweeper for Uzebox by Lee Weber (D3thAdd3r), with two-console Uzenet co-op,
 local cursor movement and provisional reveals/marks during network waits.
 
-Download the tested [single-file ROM](https://uzenet.us/downloads/uzesweeper-20261216-r2/uzesweeper.uze).
+Download the tested [single-file ROM](https://uzenet.us/downloads/uzesweeper-20261216-r3/uzesweeper.uze).
 Copy only `uzesweeper.uze` to SD. Both players must use this release.
 See [README.txt](README.txt) for controls and [UZENET.txt](UZENET.txt) for setup.
 
@@ -31,13 +31,14 @@ checks require a host C compiler with AddressSanitizer/UndefinedBehaviorSanitize
 contains the latency/loss matrix; raw run results are beside it. Full AVR
 integration requires CUzeBox and temporary local Uzenet services; commands are
 in [UZENET.txt](UZENET.txt). No service credentials or databases are included.
-The r2 cartridge reuses matching completed first-opening generation (14 SRAM
-bytes) and the website clears transient recovery warnings after a real RUN.
-Read [PUBLIC_BROWSER_TEST.txt](PUBLIC_BROWSER_TEST.txt) for the two-browser
-check and [verification/opening-cache-validation.json](verification/opening-cache-validation.json)
-for current-ROM cache/fallback, private AVR and packet-loss evidence.
-Historical reports retain their original hashes. Physical-console timing and
-native WAN play remain unqualified.
+The r3 cartridge adds a delayed `SYNC N` next to the online control hint. It
+appears after 12 video fields (about 200 ms) of continuous pending local actions,
+counts the queue plus the action in flight, and clears when they are confirmed.
+Pointer/timer traffic does not count, and local reveal/mark previews stay immediate.
+The HUD needs three extra SRAM bytes. See [PUBLIC_BROWSER_TEST.txt](PUBLIC_BROWSER_TEST.txt)
+and [verification/sync-validation.json](verification/sync-validation.json) for
+current-ROM evidence. Older reports retain their original hashes. Physical
+console timing remains unqualified.
 
 The original source and kernel license notices are retained; see LICENSE.txt,
 kernel/COPYING and network/vendor/LICENSE. main.c is the compiled game.
@@ -47,3 +48,9 @@ two-client check. It uses ordinary controls and read-only AVR diagnostics.
 
 The browser status observer regression requires Node.js and runs in `make test`.
 Reload the public play page to load the new recovery-banner script.
+
+R3 adds `SYNC N` after about 200 ms of continuously pending local clicks; it
+clears when confirmed and never counts cursor/timer traffic. The indicator uses
+three SRAM bytes. Run `python3 tests/test_network_sync.py` for its regression.
+Current-ROM evidence is in `verification/sync-validation.json`; older reports
+retain their original cartridge hashes.

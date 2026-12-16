@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "rom_sha256": "8f54c647aa1c8f0b99806c4f436a70dfd0faeace4ad4255992ace4a11b1216d4",
+  "joined": true,
+  "instant_first_reveal": {
+    "cell": [
+      15,
+      10
+    ],
+    "frames_after_release": 2
+  },
+  "first_preview_work_frames": 10,
+  "first_reveal_remaining": 324,
+  "conflicting_flag_reconciliation": true,
+  "remote_mark": true,
+  "instant_flag": true,
+  "local_movement_while_peer_paused": {
+    "before": [
+      12,
+      60
+    ],
+    "after": [
+      20,
+      60
+    ],
+    "frames": 3
+  },
+  "queued_click_coordinates": [
+    0,
+    0
+  ],
+  "instant_reveal": [
+    0,
+    1
+  ],
+  "restart": true,
+  "leave": true,
+  "cancel_fence": [
+    1,
+    1
+  ],
+  "rejoin": true,
+  "stack_untouched_canary_bytes": [
+    424,
+    414
+  ],
+  "disconnect_recovery": true
+}

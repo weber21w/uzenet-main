@@ -366,3 +366,14 @@ Opening-cache and browser-status release (r2)
   their normal behavior. The website update loads on a page reload.
 - Added generation-count/PRNG/cache-key sanitizer tests and browser status cases.
   Local previews behave as before.
+
+Delayed syncing indicator (r3)
+-----------------------------
+- Added a compact SYNC N beside the online control hint after 12 video fields
+  (about 200 ms) of continuously pending local actions. Short waits never paint
+  the label; cursor samples and timer updates do not count.
+- Count queued actions plus the in-flight action, preserving the delay during
+  FIFO handoff/rebind retries. Update the visible count only when it changes;
+  clear it immediately when the backlog drains or the shared session ends.
+- Keep the control hint and queue-full message clear of the six-character slot.
+  The display adds three SRAM bytes and no board/protocol state or asset files.

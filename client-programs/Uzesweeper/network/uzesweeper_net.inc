@@ -6,6 +6,8 @@
 #define NET_QUEUE 8u
 #define NET_VALID 0x8000u
 #define NET_ACTION(n) ((uint16_t)(n)<<10)
+#define NET_SYNC_DELAY 12u /* 200 ms at 60 video fields per second. */
+#define NET_SYNC_WAIT 0x80u
 enum {NET_MOVE,NET_REVEAL,NET_MARK,NET_CHORD,NET_NEW,NET_QUIT,NET_TIME};
 typedef struct {
 	UnMinimal serial;
@@ -22,6 +24,8 @@ typedef struct {
 	uint16_t recoveryAt;
 	bool retryExchange;
 	uint8_t recoveryCount;
+	uint16_t syncSince;
+	uint8_t syncState;
 } SweeperNetwork;
 static SweeperNetwork net;
 static bool networkResetPending;
@@ -34,6 +38,34 @@ static const uint8_t networkSetup[25] PROGMEM={
 
 uint8_t um_write(uint8_t byte){return UartSendChar(byte)==0;}
 static uint16_t NetworkNow(void){return GetVsyncCounter()*17u;}
+static uint8_t NetworkPendingActions(void){
+	if(!net.playing || net.failed || net.quit) return 0;
+	uint8_t count=0;
+	if(net.submitted){
+		uint8_t action=(net.inFlight>>10)&7u;
+		if(action>=NET_REVEAL && action<=NET_QUIT) count++;
+	}
+	for(uint8_t i=0;i<net.count;i++){
+		uint8_t action=(net.queue[(net.read+i)%NET_QUEUE]>>10)&7u;
+		if(action>=NET_REVEAL && action<=NET_QUIT) count++;
+	}
+	return count;
+}
+
+static void NetworkSyncUpdate(uint16_t frame){
+	uint8_t pending=NetworkPendingActions();
+	if(!pending){
+		if(net.syncState && net.syncState!=NET_SYNC_WAIT) print(25,6,PSTR("      "));
+		net.syncState=0;
+		return;
+	}
+	if(!net.syncState){net.syncSince=frame;net.syncState=NET_SYNC_WAIT;}
+	if(net.syncState==NET_SYNC_WAIT && (uint16_t)(frame-net.syncSince)<NET_SYNC_DELAY) return;
+	if(net.syncState!=pending){
+		print(25,6,PSTR("SYNC "));printnum(30,6,pending,false);
+		net.syncState=pending;
+	}
+}
 static void NetworkEnqueue(uint16_t command){
 	if(net.count==NET_QUEUE){net.overflow=true;return;}
 	net.queue[(net.read+net.count)%NET_QUEUE]=command;net.count++;
@@ -128,6 +160,7 @@ static void NetworkPoll(void){
 		soloPort=lastActivePort;coopActive=false;CopyPlayerToGlobals(soloPort);
 		if(net.playing) NetworkCapture();
 		else if(PadPressed(BTN_B|BTN_SELECT) || (mrb && !mrbwd)) net.quit=true;
+		NetworkSyncUpdate(frame);
 		DrawCursor();
 	}
 	if(net.playing && !net.failed && !net.quit && !net.applying && !net.previewBusy && net.previewDirty)
@@ -187,7 +220,8 @@ static void DrawNetworkCursors(void){
 }
 
 static void NetworkHint(void){
-	print(1,6,inputDevice==INPUT_DEVICE_MOUSE ? PSTR("FACE LEFT NEW RIGHT EXIT") : PSTR("START NEW  SELECT EXIT"));
+	print(1,6,inputDevice==INPUT_DEVICE_MOUSE ? PSTR("FACE L NEW R EXIT") : PSTR("START NEW  SELECT EXIT"));
+	print(25,6,PSTR("      "));
 }
 
 #include "uzesweeper_preview.inc"
@@ -197,6 +231,7 @@ static void NetworkRestart(void){
 	net.seed^=net.seed<<13;net.seed^=net.seed>>17;net.seed^=net.seed<<5;
 	boardRandom=net.seed;
 	net.count=net.read=0;net.guard=2;net.elapsedFrames=net.lastTime=0;
+	net.syncState=0;
 	net.submitted=false;NetworkPreviewReset();
 	net.cursor[0]=net.cursor[1]=0;
 	NewGame();
@@ -230,9 +265,11 @@ static void NetworkApply(const uint16_t inputs[2]){
 	/* Polling during a canonical flood may capture more physical input, but
 	 * must never recursively preview using the flood/menu scratch workspace. */
 	net.applying=true;net.submitted=false;
+	NetworkSyncUpdate(net.lastVsync);
 	NetworkApplyCommands(inputs);
 	net.applying=false;net.previewDirty=true;net.previewRebase=true;
 	NetworkPreviewUpdate();
+	NetworkSyncUpdate(net.lastVsync);
 }
 
 static void NetworkQuitFence(void){
@@ -331,11 +368,12 @@ static void NetworkGame(void){
 			if(!NetworkExchange(sample,inputs)) break;
 			NetworkApply(inputs);
 			Draw();
-			if(net.overflow){print(1,6,PSTR("INPUT QUEUE FULL - RETRY"));net.overflow=false;}
+			if(net.overflow){print(1,6,PSTR("INPUT QUEUE FULL RETRY  "));net.overflow=false;}
 		}
 	}
 	bool agreedQuit=net.playing && net.quit && !net.failed;
 	net.playing=false;
+	NetworkSyncUpdate(net.lastVsync);
 	NetworkPreviewUpdate();
 	if(agreedQuit) NetworkQuitFence();
 	bool failed=net.failed;

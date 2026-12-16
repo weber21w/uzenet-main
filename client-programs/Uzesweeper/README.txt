@@ -1,4 +1,4 @@
-Uzesweeper - Uzenet co-op, 2026-12-16 r2
+Uzesweeper - Uzenet co-op, 2026-12-16 r3
 
 Copy ONLY uzesweeper.uze to SD. All runtime data is embedded in this single
 padded UZE. No SPI RAM or separate SD data file is needed. Both consoles should
@@ -25,16 +25,19 @@ Incoming agreed actions reconcile both boards; conflicting remote actions can
 correct a local preview. Eight actions can wait plus one in flight. The first
 opening protects its surrounding 3x3 cells. Shared games do not write solo scores.
 
-Validation: native sanitizer/oracle cases cover matching/competing openings and
-cache keys, generation count, PRNG and fallback. Two AVR consoles passed first
-opening conflict, queued input, restart, quit/rejoin and disconnect recovery.
-First-opening flood/cursor checks passed real UDP delay/jitter and 30% loss.
-Two browser clients loading the published r2 files passed delayed/held input,
-67 exact matched committed board states, both cached openings and recovered
-Online status. Local updates took 1..2 emulated fields. The report retains all
-wall-time samples, including one 114.6 ms observation; median was 20.95 ms.
-See validation.json and PUBLIC_BROWSER_TEST.txt for current exact-ROM evidence.
-Physical consoles and native Internet play remain unqualified.
+Validation: the native syncing-HUD sanitizer cases cover short waits, exact
+threshold, queue/in-flight handoff, maximum count, timer wrap and immediate
+clearing, with unchanged protocol state. Independent board/preview/cache/input
+and package checks pass. Two actual AVR consoles pass preview conflicts,
+queued inputs, restart, quit/rejoin and disconnected-peer cleanup.
+Two browser candidates against uzenet.us passed all 50 compared states, real
+SYNC 4 rendering for four pending actions, no early display, and clearing after
+confirmation. See validation.json and PUBLIC_BROWSER_TEST.txt. Physical consoles
+remain unqualified.
 
-ROM SHA-256: 28235deb809db65a0895643f71adf94f446c0a418066fe6e32ff2dc97360d3b1
+ROM SHA-256: 8f54c647aa1c8f0b99806c4f436a70dfd0faeace4ad4255992ace4a11b1216d4
 ROM size: 90,453 bytes (512 header + 61,440 padded program + 28,501 payload).
+
+R3 adds SYNC N beside the control hint after roughly 200 ms of pending local
+actions. It counts queued/in-flight clicks, excludes cursor/timer updates, and
+clears when confirmed. Local reveal/flag feedback remains immediate.

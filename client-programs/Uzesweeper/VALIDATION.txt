@@ -407,3 +407,29 @@ Opening reuse and recovery-banner r2 (2026-12-16)
   emulated fields. Wall median 20.95 ms; one observation was 114.6 ms (two
   fields), retained in the raw evidence. No JavaScript page errors occurred.
   See build/public-browser-r2-validation.json and its full per-action samples.
+
+Delayed syncing HUD r3 (2026-12-16)
+----------------------------------
+- ROM 8f54c647aa1c8f0b99806c4f436a70dfd0faeace4ad4255992ace4a11b1216d4.
+  Program 58,802 bytes; static SRAM 3,529 bytes; link margin 567 bytes. The UI
+  adds 304 program bytes and three SRAM bytes. UZE/payload remain 90,453/28,501
+  bytes, with one padded UZE as the only deployed cartridge file.
+- New ASan/UBSan sync-HUD suite PASS: no text for acknowledgments before the
+  12-field delay, exact threshold, FIFO/in-flight handoff, stable/count-only
+  redraws, count nine, cursor/timer exclusion, immediate clearing, clock wrap,
+  restart/session cleanup and unchanged protocol state.
+- Board/chord (18,000 cases), independent preview/cache models, physical input,
+  rebind and single-file package checks PASS on the new ROM.
+- Two-AVR Expert integration PASS: competing openings, local previews, paused
+  peer movement/clicks, conflicts, restart, quit/CANCEL, rejoin and peer-loss
+  cleanup. Exercised paths left 424/414 leading canary bytes untouched; this
+  is not a worst-case stack guarantee.
+- Candidate ROM on two browsers against uzenet.us PASS: all 50 compared
+  committed states match exactly; actual SYNC 4 equals four pending actions,
+  no visible HUD event before 12 fields, and all six tiles clear after drain.
+  The earliest sampled visible event was 13 fields. Local actions still take
+  1..2 fields; candidate feedback 5.3..28 ms (median 8.3 ms) on that run.
+- The browser startup helper now waits for the actual cartridge title/table,
+  avoiding controls sent to the live build's resident bootloader. An earlier
+  startup trial is not counted as a passing game test. No emulator/site change
+  was needed. Published-files rerun is recorded separately in release evidence.

@@ -54,7 +54,7 @@ provisional numbers/regions. No predicted result is copied into shared state.
 
 Up to eight click actions wait in FIFO order, plus one in-flight sample. Each
 cell is captured when the action occurs; moving the pointer cannot redirect a
-queued click. A full queue displays INPUT QUEUE FULL - RETRY; excess actions
+queued click. A full queue displays INPUT QUEUE FULL RETRY; excess actions
 are not silently applied at a different cell.
 
 Both consoles apply the granted red action, then the blue action. The board
@@ -252,3 +252,19 @@ recoverable rebind and restores Online after an actual RUN. Reload the browser
 page to load the updated overlay. Other errors and games retain their existing
 handling. browser/ contains the website-only source snapshot, not SD dependencies.
 Run node tests/test_browser_status.js for its standalone regression cases.
+
+Syncing HUD (r3)
+----------------
+SYNC N appears at the right end of the online control-hint line after 12 video
+fields (about 200 ms) of continuously pending local actions. N includes queued
+clicks and the in-flight click, including new/leave controls; pointer movement
+and timer messages are excluded. Local reveals/flags still draw immediately.
+The count updates without restarting the delay while pending work remains, and
+clears as soon as all those actions are confirmed. Short waits never display it.
+A drained queue gives the next click a fresh delay; restart and exit clear it.
+The mouse hint uses L/R for the face's left/right mouse buttons to leave space.
+
+python3 tests/test_network_sync.py checks delay boundaries, fast acknowledgment,
+queue/in-flight handoff, dynamic counts up to nine, clock wrap, lifecycle clearing
+and unchanged transport state. The public-browser test checks actual HUD tiles,
+no early display, pending count, outage recovery and clearing on both clients.

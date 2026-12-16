@@ -1,4 +1,4 @@
-Two-browser Uzesweeper r2 test
+Two-browser Uzesweeper syncing-HUD test
 =============================
 
 The test opens two isolated Chromium contexts at https://uzenet.us/try/ and
@@ -6,20 +6,22 @@ runs independent AVR cartridges through normal public guest/Room connections.
 Input uses ordinary keyboard events. SRAM diagnostics are read-only; no private
 server, forged grant, clock change or game-state write is used.
 
-R2 ROM SHA-256:
-28235deb809db65a0895643f71adf94f446c0a418066fe6e32ff2dc97360d3b1
+R3 ROM SHA-256:
+8f54c647aa1c8f0b99806c4f436a70dfd0faeace4ad4255992ace4a11b1216d4
 
-The published r2 ROM and live browser page passed with no candidate overrides:
-22 local actions, 67 exact matched committed checkpoints, both cached openings,
-conflicting marks, additional 250 ms outbound delay, a 1.5-second queued outage,
-responsive cursor, shared restart and clean quit. Every local feedback
-observation preceded agreed board/counter mutation. Both status banners returned
-to Online after recovery, with no stale E3 warning.
+The candidate r3 cartridge passed two real browsers against uzenet.us:
+22 local actions, all 50 compared committed states equal, matching predicted
+openings, conflicting marks, 250 ms added delay, queued outage input, cursor
+movement, restart and clean quit. Local feedback took 1..2 fields, with
+5.3..28 ms observed wall time (median 8.3 ms) on that run.
 
-Observed feedback took 1..2 video fields. Median wall time was 20.95 ms, maximum
-114.6 ms. The full data retains that one wall-time outlier (two emulated fields)
-rather than treating the faster candidate run as a universal latency guarantee.
-The candidate run before publication measured 6.7..25.6 ms on the same ROM.
+The actual six HUD tiles showed SYNC 4 for four unconfirmed actions. No sampled
+visible event preceded the 12-field delay (earliest observation: 13 fields).
+The label and internal state cleared after the pending actions drained. Native
+sanitizer tests independently verify acknowledgments before 12 fields never
+paint text, exact delay boundaries, FIFO/in-flight handoff, live counts up to
+nine, non-action exclusion, clock wrap, immediate clearing and lifecycle reset.
+Published-file verification is recorded separately in the r3 release report.
 
 Opening reuse
 -------------
@@ -79,3 +81,8 @@ are sent and no accounts are changed.
 Archived evidence is under verification/ in the client source; fresh local runs
 write to build/. The current summary is validation.json. Physical-console
 timing and native Internet play are not qualified by these browser tests.
+
+Startup waits for the actual cartridge title and tile table, rather than a fixed
+delay that can send controls to the resident bootloader. The HUD observer checks
+the rendered font tiles independently of its state byte. Timing remains a
+browser observation, not a physical display latency guarantee.

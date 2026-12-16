@@ -39,6 +39,7 @@ static void NetworkPreviewUpdate(void);
 static void NetworkPreviewReset(void);
 '''+constants+state+'''
 static SweeperNetwork net;
+static void NetworkSyncUpdate(uint16_t frame){(void)frame;}
 static int seconds;
 static void NetworkRestart(void){net.count=net.read=0;net.submitted=false;NetworkPreviewReset();}
 '''
