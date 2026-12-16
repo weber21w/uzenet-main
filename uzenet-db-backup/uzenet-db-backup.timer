@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up the UzeNet accounts database every day
+
+[Timer]
+OnCalendar=*-*-* 09:20:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+Unit=uzenet-db-backup.service
+
+[Install]
+WantedBy=timers.target

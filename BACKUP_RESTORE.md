@@ -95,6 +95,50 @@ A normal backup aborts if SQLite or any referenced ROM is damaged. For forensic
 capture only, `--allow-damaged` permits an archive to be made, but such an
 archive is not considered a valid restorable snapshot.
 
+## Daily database backup
+
+`uzenet-backup` runs only when someone runs it. `uzenet-db-backup/` adds a daily
+job for the accounts database alone. Each run:
+
+1. takes an online SQLite snapshot, so UzeNet stays up;
+2. runs SQLite's integrity check on it;
+3. compresses it to `/var/backups/uzenet/daily/accounts-<UTC time>.db.gz` and
+   reads it back to compare;
+4. removes the oldest daily backups, keeping 7.
+
+If any step fails, nothing is removed and the service shows as failed. It needs
+free space for twice the database plus 1 GB, and stops before starting if that
+is missing. It only ever removes files it named itself.
+
+Install it, then make the first backup:
+
+```sh
+sudo install -o root -g root -m 0755 uzenet-db-backup/uzenet-db-backup.py /usr/local/sbin/uzenet-db-backup
+sudo install -o root -g root -m 0644 uzenet-db-backup/uzenet-db-backup.service uzenet-db-backup/uzenet-db-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now uzenet-db-backup.timer
+sudo systemctl start uzenet-db-backup.service
+sudo journalctl -u uzenet-db-backup.service -n 5 --no-pager
+```
+
+`uzenet-restore` does not read these files. To look inside one, unpack it to a
+private place and open that copy:
+
+```sh
+sudo sh -c 'umask 077; gunzip -c /var/backups/uzenet/daily/accounts-TIME.db.gz > /var/backups/uzenet/check.db'
+sudo sqlite3 /var/backups/uzenet/check.db 'PRAGMA integrity_check'
+```
+
+To go back to one, stop every service that uses the database (`sudo fuser -v
+/var/lib/uzenet/accounts.db` lists them), move `accounts.db` and any
+`accounts.db-wal` and `accounts.db-shm` aside together, put the unpacked file in
+place as `uzenet:uzenet` with the old file's mode, and start the services.
+Everything written since that backup is lost.
+
+These backups hold account data and sit on the same disk as the database. They
+do not help if the server itself is lost: copy some elsewhere, to encrypted or
+access-controlled storage.
+
 ## Verify without restoring
 
 Verification performs safe extraction into a temporary directory, rejects
