@@ -20,6 +20,9 @@
 // Options: --browser-hosts (the browser hosts and the native emulator joins;
 // by default the native one hosts and the browser joins from the invite link),
 // --version X (default: read from the native build), --seconds 10,
+// --drop (after the speed check, cut the browser's connection for 8 s, twice:
+// once closing it, once leaving it open but dead, as a lost Wi-Fi does; the
+// match must go on both times; local test only),
 // --min-fps 55, --headed (a visible Chrome window), --keep (keep the work folder).
 //
 // --site https://uzenet.us plays over the internet against a deployed site
@@ -62,11 +65,13 @@ function parseArgs() {
     else if (k === '--keep') a.keep = true;
     else if (k === '--site') a.site = new URL(v()).origin;
     else if (k === '--chat') a.chat = true;
+    else if (k === '--drop') a.drop = true;
     else throw new Error('unknown option ' + k);
   }
   for (const k of ['chrome', 'native', 'rom'].concat(a.site ? [] : ['build']))
     if (!a[k]) throw new Error('--' + k + ' is required');
   if (a.chat && !a.site) throw new Error('--chat is for --site (the local test always checks the chat)');
+  if (a.drop && a.site) throw new Error('--drop is for the local test');
   return a;
 }
 
@@ -89,6 +94,36 @@ function freePort() {
     s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });
     s.on('error', reject);
   });
+}
+
+// Stands between the browser and the gateway so its connections can be lost.
+class DropProxy {
+  constructor(target) { this.target = target; this.down = null; this.pairs = new Set(); this.opened = 0; }
+  listen(port) {
+    this.server = net.createServer(client => {
+      // While down, new connections fail, as they do with no network.
+      if (this.down) { client.on('error', () => {}); client.destroy(); return; }
+      this.opened++;
+      const up = net.connect(this.target, '127.0.0.1');
+      const pair = { client, up, dead: false };
+      this.pairs.add(pair);
+      client.on('data', d => { if (!pair.dead) up.write(d); });
+      up.on('data', d => { if (!pair.dead) client.write(d); });
+      const end = () => { if (pair.dead) return; this.pairs.delete(pair); client.destroy(); up.destroy(); };
+      for (const s of [client, up]) { s.on('error', end); s.on('close', end); }
+    });
+    return new Promise(r => this.server.listen(port, '127.0.0.1', r));
+  }
+  // 'close' ends every connection; 'dead' leaves the browser's side open but
+  // carries nothing on it ever again, also after up().
+  drop(how) {
+    this.down = how;
+    for (const p of [...this.pairs]) {
+      if (how === 'close') { p.client.destroy(); p.up.destroy(); } else { p.dead = true; p.up.destroy(); }
+    }
+  }
+  up() { this.down = null; }
+  close() { if (this.server) this.server.close(); for (const p of this.pairs) { p.client.destroy(); p.up.destroy(); } }
 }
 
 function copyDir(src, dst) {
@@ -207,7 +242,7 @@ async function main() {
   const a = parseArgs();
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'emu-lobby-browser-'));
   console.log('work folder', work);
-  let server;
+  let server, proxy;
   try {
     // Site: the repo's pages, plus the browser build and the ROM.
     const site = path.join(work, 'site');
@@ -226,7 +261,9 @@ async function main() {
       for (const f of ['cuzebox.js', 'cuzebox.wasm']) fs.copyFileSync(path.join(a.build, f), path.join(lobbyDir, f));
       origin = 'http://127.0.0.1:' + httpPort;
       lobby = '127.0.0.1:' + relayPort;
-      wsArg = '&ws=' + encodeURIComponent('ws://127.0.0.1:' + wsPort + '/emu_lobby/ws');
+      let browserPort = wsPort;
+      if (a.drop) { proxy = new DropProxy(wsPort); browserPort = await freePort(); await proxy.listen(browserPort); }
+      wsArg = '&ws=' + encodeURIComponent('ws://127.0.0.1:' + browserPort + '/emu_lobby/ws');
       run(path.join(RELAY_DIR, 'uzenet-relay'), ['--bind', '127.0.0.1', '--port', String(relayPort), '--state-dir', work,
         '--gateway', '127.0.0.1'], path.join(work, 'relay.log'));
       run('python3', [path.join(RELAY_DIR, 'uzenet-relay-ws.py'), '--port', String(wsPort), '--relay-port', String(relayPort),
@@ -422,6 +459,34 @@ async function main() {
       await cdp.eval(`document.getElementById('emuStatus').textContent`));
     assert.ok(st.connected && !st.desync, 'the match is still connected and in step');
     assert.ok(nativeFps >= a.minFps, 'the match ran at ' + nativeFps.toFixed(1) + ' fps, below ' + a.minFps);
+    if (a.drop) {
+      const look = async () => { const n = await api.cmd('NETPLAY_STATUS');
+        return { native: n.runtime.frame, browser: await cdp.eval('Module._main_web_frame_count()'), started: n.session_started,
+          quiet: n.peer_quiet_ms, notice: n.notice, page: await cdp.eval(`document.getElementById('emuStatus').textContent`) }; };
+      for (const how of ['close', 'dead']) {
+        const opened = proxy.opened;
+        proxy.drop(how);
+        await sleep(8000);
+        const during = await look();
+        console.log('drop (' + how + ') after 8 s:', JSON.stringify(during));
+        assert.match(during.page, /^Connection lost\. Waiting for /, 'the page says it is waiting');
+        proxy.up();
+        const t0 = Date.now();
+        let now = during;
+        while (Date.now() - t0 < 30000) {
+          now = await look();
+          if (!now.started || (now.native > during.native + 120 && now.browser > during.browser + 120)) break;
+          await sleep(250);
+        }
+        console.log('drop (' + how + ') ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s after the network is back:', JSON.stringify(now),
+          'new connections', proxy.opened - opened);
+        assert.ok(now.started && now.native > during.native + 120 && now.browser > during.browser + 120,
+          'the match did not go on after a drop (' + how + ')');
+        await sleep(3000);
+        assert.ok(!(await api.cmd('NETPLAY_STATUS')).peer_quiet_ms, 'the browser is quiet again after a drop (' + how + ')');
+        assert.match(await cdp.eval(`document.getElementById('emuStatus').textContent`), /^Playing /);
+      }
+    }
     console.log('PASS');
     await cdp.eval(`document.getElementById('leaveMatch').click(); true`).catch(() => {});
   } catch (e) {
@@ -429,6 +494,7 @@ async function main() {
     process.exitCode = 1;
   } finally {
     if (server) server.close();
+    if (proxy) proxy.close();
     for (const c of children) { try { c.kill(); } catch (e) { /* already gone */ } }
     await sleep(300);
     if (!a.keep && process.exitCode !== 1) fs.rmSync(work, { recursive: true, force: true });
