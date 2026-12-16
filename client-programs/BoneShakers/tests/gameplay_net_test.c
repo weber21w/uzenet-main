@@ -191,8 +191,16 @@ static void test_pause_quit_error(void){
     press(INPUT_A);assert(!pauseMenuActive && !(sampled&INPUT_A));
     press(INPUT_START);press(INPUT_DOWN);press(INPUT_A);
     assert(gameState==GAMESTATE_TITLE && !onlineMode && !linkMode && !linkQuitRequested);
-    start_race(4,1,true,0);confirmed[3]=0x100u;tick(0);
-    assert(gameState==GAMESTATE_TITLE && !onlineMode);
+    /* Reproduce the legacy global-abort path, both with four humans and
+     * after slot zero leaves and slot one becomes host. Unused upper input
+     * bits cannot end any survivor's race; actual buttons still apply. */
+    for(u8 mask=14;mask<=15;mask++)for(u8 slot=1;slot<4;slot++){
+        start_race(4,slot,true,0);mock_mask=mask;mock_host=1;
+        confirmed[3]=0x100u|INPUT_B;tick(0);
+        assert(gameState==GAMESTATE_PLAY && onlineMode && linkMode);
+        assert(raceTimer==1 && players[3].acceleration&DRIVE_INPUT_THROTTLE);
+        assert(!(sampled&0xff00u));
+    }
     start_race(3,1,false,0);mock_status=BONE_NET_ERROR;tick(0);
     assert(gameState==GAMESTATE_LINK_LOST && !onlineMode && !linkMode);
     start_race(3,1,false,0);mock_joining=1;mock_status=BONE_NET_ERROR;tick(0);

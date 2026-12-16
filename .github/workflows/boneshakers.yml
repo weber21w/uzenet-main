@@ -51,7 +51,7 @@ jobs:
 
           SHA-256: $digest
 
-          Four-player public testing found an intermittent host-departure failure; see client-programs/BoneShakers/README.md.
+          Disconnect/rejoin validation is recorded in client-programs/BoneShakers/README.md.
           EOF
           tag=boneshakers-latest
           if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then

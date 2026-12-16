@@ -41,8 +41,10 @@ def main():
         assert rom[512 + size:PAYLOAD_OFFSET] == b"\xff" * (61440 - size), "Bad ROM padding"
         crc = struct.unpack_from("<I", rom, 0x14e)[0]
         assert zlib.crc32(rom[512:512 + size]) == crc, "Invalid program CRC"
-        identity = b"UZROMID1BONESHK1" + manifest()[8:12]
-        assert rom[512:512 + size].count(identity) == 1, "ROM and payload build identities differ"
+        header = (ROOT / "BoneNetCompat.h").read_text()
+        build = int(re.search(r"BONE_ROM_BUILD ([0-9]+)", header)[1])
+        identity = b"UZROMID1BONESHK1" + struct.pack("<I", build)
+        assert rom[512:512 + size].count(identity) == 1, "Incorrect ROM release identity"
         print(f"Verified single UZE: {size} program bytes, {length} payload bytes, {len(rom)} total")
     else:
         raise SystemExit(f"Unknown action: {action}")

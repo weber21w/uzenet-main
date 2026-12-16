@@ -245,6 +245,11 @@ class AccountStore:
                 "CREATE INDEX IF NOT EXISTS audit_log_remote_ip "
                 "ON audit_log(remote_ip,geo_status)"
             )
+            # Expiring browser guests cascades through audit history. Without
+            # this lookup, every expired account scans the entire audit table.
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS audit_log_user_id ON audit_log(user_id)"
+            )
             user_columns = {
                 row["name"] for row in db.execute("PRAGMA table_info(users)")
             }

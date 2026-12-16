@@ -188,14 +188,18 @@ make -C default assets         # All three
 There are only three course-ID bits: eight tracks or eight arenas. Adding a
 ninth requires a setup-protocol change. Bit 11 selects battle, bits 12–14 select
 the course, and bit 15 selects race mirror. Online's first confirmed exchange
-carries that setup word; subsequent exchanges carry the controller byte and
-quit flag. Weapons, hazards, AI, and statistics derive from synchronized state.
+carries that setup word; subsequent exchanges carry the controller byte.
+Online departures are carried by Room's roster changes; the obsolete shared
+quit bit is ignored. Weapons, hazards, AI, and statistics derive from synchronized state.
 
 Cable and online transports share a 118-byte workspace. Packed maps/textures,
 eight-direction racer views, and reused battle statistics keep flash/SRAM
 small. Keep simulation independent of camera/UI and local timing. The build
 hashes simulation, asset, protocol, and build inputs into the Room compatibility
-identifier. The generated `BoneNetCompat.h` also supplies the ROM identity.
+identifier. The generated `BoneNetCompat.h` also supplies the ROM release
+identity, using the increasing number in `tools/rom_build.txt`. Increment that
+number when publishing a changed program. Room matching keeps its independent
+content hash, so incompatible development builds still cannot race together.
 
 Mode 22 requires AVR r1 to be zero after the nested inline-mixer HSYNC call.
 `tools/patch_mode22_inline_mixer.py` creates an r1-safe UART=2 mixer shadow with
@@ -273,8 +277,18 @@ all three guests disconnected and rejoined, then the host left and reclaimed
 its car after another player became host. A complete repeat passed all nine
 roster phases with matching world checkpoints across the active browsers.
 The first run returned all three survivors to the title menu after host
-departure, at race tick 633. That intermittent failure remains unexplained;
-the passing repeat does not establish that host departure is consistently reliable.
+departure, at race tick 633. The online gameplay path still honored a legacy
+shared quit bit, which could send every survivor to the title. That handler
+and its outgoing flag were removed; Room's roster fence handles departures.
+The regression test injects the obsolete flag into a four-human roster and
+the three-survivor roster after host election. It fails on the previous code
+and passes on the fix while normal controller buttons continue to work.
+The fixed ROM passed a fresh four-browser run with 150 race ticks of AI
+control during each absence, original-seat reclaims, host migration and
+matching physical-state checkpoints. A second run loaded the fixed ROM from
+the public library and passed six disconnect/rejoin cycles, including a
+replacement host leaving and the original host leaving again. Across both
+runs, ten seat reclaims and four host migrations passed. Hardware remains untested.
 See [the public test record](tests/public-four-player-20261215.json).
 
 The optional `tests/test_online_public.js` uses Playwright and creates two or
@@ -284,7 +298,9 @@ each browser's actual WebSocket, and checks rejoining and matching world state.
 Set `BONE_PUBLIC_LIBRARY=1` to load the published BoneShakers library entry
 instead of uploading the local ROM, and `BONE_PUBLIC_PLAYERS=4` to exercise
 all four seats. `BONE_PUBLIC_HOST_ONLY=1` limits departures to the host for
-diagnosis. `BONE_PUBLIC_OUTPUT` selects the directory for results, transitions,
+diagnosis. `BONE_PUBLIC_DEPARTURES=3,2,1,0,1,0` also exercises replacement-host
+departure and repeated host returns. `BONE_PUBLIC_ABSENT_TICKS=150` keeps each
+departed seat under AI control for a longer interval. `BONE_PUBLIC_OUTPUT` selects the directory for results, transitions,
 packet metadata and screenshots; credentials and reconnect tokens are omitted.
 
 ## Credits and license

@@ -5,7 +5,9 @@ const {chromium}=require('playwright');
 const ROOT=path.resolve(__dirname,'..'),OUT=process.env.BONE_PUBLIC_OUTPUT||'/tmp/bone-public-test';fs.mkdirSync(OUT,{recursive:true});
 const PLAYERS=Number(process.env.BONE_PUBLIC_PLAYERS||2);assert([2,4].includes(PLAYERS),'BONE_PUBLIC_PLAYERS must be 2 or 4');
 const FULL_MASK=(1<<PLAYERS)-1;
-const DEPARTURES=process.env.BONE_PUBLIC_HOST_ONLY?[0]:[...Array.from({length:PLAYERS-1},(_,i)=>PLAYERS-1-i),0];
+const DEPARTURES=process.env.BONE_PUBLIC_DEPARTURES?process.env.BONE_PUBLIC_DEPARTURES.split(',').map(Number):process.env.BONE_PUBLIC_HOST_ONLY?[0]:[...Array.from({length:PLAYERS-1},(_,i)=>PLAYERS-1-i),0];
+assert(DEPARTURES.length&&DEPARTURES.every(n=>Number.isInteger(n)&&n>=0&&n<PLAYERS));
+const ABSENT_TICKS=Number(process.env.BONE_PUBLIC_ABSENT_TICKS||30);
 const syms={};for(const line of cp.execFileSync('avr-nm',['-S',path.join(ROOT,'default/BoneShakers.elf')],{encoding:'utf8'}).split('\n')){const v=line.trim().split(/\s+/);if(v.length>=3)syms[v.at(-1)]=parseInt(v[0],16)&65535;}
 const dis=cp.execFileSync('avr-objdump',['-d',path.join(ROOT,'default/BoneShakers.elf')],{encoding:'utf8'});
 const getters={};for(const name of ['Status','LocalPlayer','HostPlayer','HumanMask','Joining']){const m=dis.match(new RegExp('<BoneNet_'+name+'>:\\n([\\s\\S]*?)(?=\\n\\n)'));const a=m&&m[1].match(/lds\s+r\d+,\s*0x([0-9A-Fa-f]+)/);assert(a,name);getters[name]=parseInt(a[1],16);}
@@ -25,11 +27,11 @@ const rom=fs.readFileSync(path.join(ROOT,'dist/BONESHKR.UZE'));
   p.on('pageerror',e=>errors.push(String(e)));p.on('websocket',ws=>ws.on('close',()=>closes++));
   await p.goto(process.env.BONE_PUBLIC_URL||'https://uzenet.us/try/',{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.Module?.ready,null,{timeout:60000});
   await p.evaluate(({syms,getters,ranges})=>{
-   window.readBoneState=()=>{const b=a=>Module._web_read_sram(a),w=a=>b(a)|(b(a+1)<<8),signed=a=>{let v=w(a);return v>=32768?v-65536:v;};return {state:w(syms.gameState),race:w(syms.raceTimer),frame:w(syms.linkFrame),online:b(syms.onlineMode),slot:b(syms.localPlayerId),net:b(getters.Status),local:b(getters.LocalPlayer),host:b(getters.HostPlayer),humans:b(getters.HumanMask),joining:b(getters.Joining),title:b(syms.titleSelection),menu:b(syms.multiplayerSelection),player:Module.uzenetPlayerName||'',cars:Array.from({length:4},(_,i)=>({x:signed(syms.players+31*i),z:signed(syms.players+31*i+2),speed:b(syms.players+31*i+11)}))};};
+   window.readBoneState=()=>{const b=a=>Module._web_read_sram(a),w=a=>b(a)|(b(a+1)<<8),signed=a=>{let v=w(a);return v>=32768?v-65536:v;};return {state:w(syms.gameState),race:w(syms.raceTimer),frame:w(syms.linkFrame),online:b(syms.onlineMode),slot:b(syms.localPlayerId),net:b(getters.Status),local:b(getters.LocalPlayer),host:b(getters.HostPlayer),humans:b(getters.HumanMask),joining:b(getters.Joining),error:b(getters.Status+7),quit:b(syms.linkQuitRequested),paused:b(syms.pauseMenuActive),request:Array.from({length:5},(_,i)=>b(syms.Network_workspace+42+i)),title:b(syms.titleSelection),menu:b(syms.multiplayerSelection),player:Module.uzenetPlayerName||'',cars:Array.from({length:4},(_,i)=>({x:signed(syms.players+31*i),z:signed(syms.players+31*i+2),speed:b(syms.players+31*i+11)}))};};
    window.boneCheckpoints=[];
    window.bonePackets=[];
    window.boneTransitions=[];window.boneGranted=[];let previousState=-1;
-   const trace=(direction,p)=>{if(!p||p.length<48)return;const n=p[4];if(![3,0x84,11,12,0x8a,0x8b,0x8c].includes(n))return;bonePackets.push({direction,type:n,peer:p[5],sender:p[22],id:(p[18]|p[19]<<8|p[20]<<16|p[21]<<24)>>>0,channel:p[24],total:p[25],offset:p[26],count:p[27],epoch:p[30]|p[31]<<8,...([3,0x84].includes(n)?{inputs:Array.from(p.slice(24,32))}:{})});if(bonePackets.length>4000)bonePackets.shift();};
+   const trace=(direction,p)=>{if(!p||p.length<48)return;const n=p[4];if(![3,0x84,0x85,0x86,11,12,0x8a,0x8b,0x8c].includes(n))return;bonePackets.push({direction,type:n,peer:p[5],sender:p[22],id:(p[18]|p[19]<<8|p[20]<<16|p[21]<<24)>>>0,channel:p[24],total:p[25],offset:p[26],count:p[27],epoch:p[30]|p[31]<<8,...([3,0x84].includes(n)?{inputs:Array.from(p.slice(24,32))}:{})});if(bonePackets.length>4000)bonePackets.shift();};
    const send=Module.uzenetPacket;Module.uzenetPacket=(kind,bytes)=>{if(kind===2)trace('out',bytes);return send(kind,bytes);};
    const receive=Module._web_net_receive;Module._web_net_receive=(kind,n)=>{if(kind===2)trace('in',HEAPU8.slice(Module._web_net_buffer(),Module._web_net_buffer()+n));return receive(kind,n);};
    setInterval(()=>{const s=readBoneState(),b=a=>Module._web_read_sram(a),reply=Array.from({length:11},(_,i)=>b(syms.Network_workspace+i));if(s.state!==previousState){boneTransitions.push({...s,reply,quit:b(syms.linkQuitRequested)});previousState=s.state;}if(b(getters.Status+6)&&[4,6,8,10].some(i=>reply[i]&1)){boneGranted.push({frame:s.frame,reply,quit:b(syms.linkQuitRequested)});if(boneGranted.length>30)boneGranted.shift();}if(s.state!==7||s.joining||!s.online)return;let h=2166136261;const add=v=>{h=Math.imul((h^v)>>>0,16777619)>>>0;};for(let i=0;i<4;i++)for(let j=0;j<31;j++)if(j<13||j>=18)add(b(syms.players+31*i+j));for(const [a,n] of Object.values(ranges))for(let i=0;i<n;i++)add(b(a+i));add(s.race&255);add(s.race>>8);const key=s.frame+':'+s.humans+':'+h.toString(16);if(boneCheckpoints.at(-1)!==key)boneCheckpoints.push(key);if(boneCheckpoints.length>2000)boneCheckpoints.shift();},12);
@@ -52,7 +54,7 @@ const rom=fs.readFileSync(path.join(ROOT,'dist/BONESHKR.UZE'));
   await p.waitForFunction(()=>readBoneState().state===7||readBoneState().state===15,null,{timeout:60000});assert.equal((await state(p)).state,7);
  }
  async function waitRoster(p,humans,host){await p.waitForFunction(({humans,host})=>{const s=readBoneState();return s.state===7&&s.humans===humans&&s.host===host&&!s.joining;},{humans,host},{timeout:20000});}
- async function advance(p,ticks){const before=await state(p);await p.waitForFunction(min=>readBoneState().race>=min,before.race+ticks,{timeout:60000});return await state(p);}
+ async function advance(p,ticks){const before=await state(p);await p.waitForFunction(min=>{const s=readBoneState();return s.race>=min||![7,8].includes(s.state);},before.race+ticks,{timeout:60000});const after=await state(p);assert.equal(after.state,7,'Active survivor left race: '+JSON.stringify(after));return after;}
  function record(label,s){events.push({label,...s});console.log(label,JSON.stringify(s));}
  async function reconnect(p){await p.locator('#guest').click();await p.waitForFunction(()=>document.querySelector('#online').textContent==='Disconnect',null,{timeout:30000});await enter(p);}
  const checkpoints=[];
@@ -78,7 +80,7 @@ const rom=fs.readFileSync(path.join(ROOT,'dist/BONESHKR.UZE'));
    const before=await state(survivors[0]);await departing.locator('#online').click();
    if(slot===currentHost)currentHost=pages.findIndex((_,i)=>i!==slot);
    for(const p of survivors)await waitRoster(p,mask,currentHost);
-   const continuing=await advance(survivors[0],30);assert(continuing.race>before.race);record('player '+slot+' disconnected; AI seat; host '+currentHost,continuing);
+   const continuing=await advance(survivors[0],ABSENT_TICKS);assert(continuing.race>before.race);record('player '+slot+' disconnected; AI seat; host '+currentHost,continuing);
    await synchronized(survivors,mask,'player '+slot+' absent');
    await departing.waitForFunction(()=>readBoneState().state===15,null,{timeout:16000});await reconnect(departing);
    for(const p of pages)await waitRoster(p,FULL_MASK,currentHost);

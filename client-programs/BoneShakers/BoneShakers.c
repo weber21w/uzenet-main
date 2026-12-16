@@ -1915,18 +1915,14 @@ static bool BoneShakersUpdateLinkedInputs(u8 rawInput)
 	{
 		u16 inputs[NUM_PLAYERS];
 		u8 n;
-		if (!BoneNet_Exchange((u16)rawInput | (linkQuitRequested ? 0x0100U : 0U), inputs))
+		if (!BoneNet_Exchange(rawInput, inputs))
 			return false;
 		for (n = 0; n < NUM_PLAYERS; n++)
 		{
 			if (!BoneShakersRacerIsHuman(n)) continue;
-			if (inputs[n] & 0x0100U)
-			{
-				BoneShakersStopLink();
-				gameState = GAMESTATE_TITLE;
-				uiPreviousInput = BoneShakersGetInput();
-				return false;
-			}
+			/* Online departures belong to Room's roster fence. The old
+			 * shared quit bit must never end the surviving consoles' race;
+			 * only the controller byte is meaningful during gameplay. */
 			BoneShakersApplyInput(n, (u8)inputs[n]);
 		}
 		linkFrame++;
@@ -5181,7 +5177,7 @@ void BoneShakersTick(void)
             {
                 u16 queued=pauseMenuActive ? 0U : (u8)(BoneShakersGetInput() & ~INPUT_START);
                 if(menuConsumedAction)queued&=(u16)~INPUT_A;
-                BoneNet_Queue(queued | (linkQuitRequested ? 0x0100U : 0U));
+                BoneNet_Queue(queued);
             }
 			break;
 		}

@@ -10,7 +10,7 @@
 #include <avr/io.h>
 #include <avr/interrupt.h>
 #include "vendor/uzenet/uzenet_rom_identity.h"
-UZENET_ROM_IDENTITY_DEFINE(bone_net_identity,"BONESHK1",BONE_NET_COMPAT);
+UZENET_ROM_IDENTITY_DEFINE(bone_net_identity,"BONESHK1",BONE_ROM_BUILD);
 #endif
 
 /* Kernel hooks also supplied by the host test's simulated UART/video clock. */
