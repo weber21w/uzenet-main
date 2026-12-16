@@ -44,7 +44,10 @@ The original source and kernel license notices are retained; see LICENSE.txt,
 kernel/COPYING and network/vendor/LICENSE. main.c is the compiled game.
 
 Run `node tests/test_public_browser.js` with Playwright and Chromium for the public
-two-client check. It uses ordinary controls and read-only AVR diagnostics.
+two-client check. By default it selects Uzesweeper from the actual browser game
+library and clicks Load selected game. It uses ordinary controls and read-only
+AVR diagnostics. The catalog-load run passed 65 matching committed states; see
+[verification/public-browser-catalog/result.json](verification/public-browser-catalog/result.json).
 
 The browser status observer regression requires Node.js and runs in `make test`.
 Reload the public play page to load the new recovery-banner script.
@@ -54,3 +57,22 @@ clears when confirmed and never counts cursor/timer traffic. The indicator uses
 three SRAM bytes. Run `python3 tests/test_network_sync.py` for its regression.
 Current-ROM evidence is in `verification/sync-validation.json`; older reports
 retain their original cartridge hashes.
+
+## Browser game catalog
+
+Reload [the web emulator](https://uzenet.us/try/) and select
+**Uzesweeper — 2026-12-16 r3** in the game library, then click **Load selected game**.
+The public catalog entry is ID 51 and serves the exact tested single-file ROM.
+
+Publishing a static download does not populate the emulator library.
+`official-rom.json` records this release's catalog metadata and expected ROM hash.
+For initial registration, copy that manifest to the server and run
+`tools/publish_catalog.py RELEASE_DIRECTORY --manifest MANIFEST --actor FOUNDER_ID`
+with the deployed API code available, as its existing service user (`uzenet`).
+The tool verifies the package, release validation, identity, hash and founder
+audit actor before creating the published catalog entry. Repeating the same
+registration is safe. It refuses to replace a different existing release;
+future builds require an explicitly reviewed catalog update.
+
+[verification/catalog-publication.json](verification/catalog-publication.json)
+records the public entry and confirms its download matches the tested ROM.
