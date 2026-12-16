@@ -1,0 +1,21 @@
+ArduGolf for Uzebox -- Patch 23
+
+Dotted trajectory while aiming, including wall rebounds. Y toggles it locally,
+including as a Uzenet spectator. Default on each boot; no EEPROM schema change.
+Prediction uses actual shot launch, collision, spin, friction and stop code in
+idle slices, suppresses sound, and restores all live ball/watchdog state.
+
+Unused SPI RAM bank 1 space stores 32 position/timestamp points and simulation
+state. The current hole's box cache is read into dead renderer scratch. Course
+bank 0 and the bundled course payload are unchanged. The guide is drawn beneath
+the HUD with contrast-inverting dots and a 128-pixel traversal budget.
+
+Prediction extends progressively to at most 256 microsteps (about 2.1 seconds),
+or 32 points. It is not a guarantee of a shot's complete eventual resting place.
+Changing aim, power, course, hole or ball position invalidates the path. The
+physics of actual shots remains unchanged. Shared integration helpers are
+forced inline in the real four-step loop to preserve its timing margin. Online aim/shot messages are unchanged;
+both players need this release because the source compatibility digest changes.
+
+Copy only ARDUGOLF.UZE to the SD root. The single padded UZE contains both courses
+and all runtime data via packrom dependency=. Requires 128 KiB SPI RAM.

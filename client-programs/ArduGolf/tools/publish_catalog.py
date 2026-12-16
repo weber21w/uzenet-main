@@ -23,9 +23,9 @@ def main():
     args=p.parse_args();stage=args.stage.resolve()
     m=json.loads((stage/'manifest.json').read_text())
     assert m['room_rom_id']=='ARDUGLF1' and m['file_name']=='ARDUGOLF.UZE'
-    assert m['build']==2026121602 and m['directory']=='ardugolf-patch22'
+    assert m['build']==2026121603 and m['directory']=='ardugolf-patch23'
     public=stage/'public';blob=(public/m['file_name']).read_bytes()
-    assert len(blob)==82976 and sha(blob)==m['sha256']=='8caacae58bd147f281222fa212ee0e0618d363229be4c6b8075770222908edd2'
+    assert len(blob)==82976 and sha(blob)==m['sha256']=='9058169fb2e135bbe1dcb3f124e16e0bdf45bfac14ee7170f2351737ae58eb86'
     for name,digest in m['files'].items():
         assert Path(name).name==name and sha((public/name).read_bytes())==digest,name
     validation=json.loads((public/'validation.json').read_text())
@@ -48,7 +48,7 @@ def main():
         assert actor,'Existing founder publication account was not found'
     old=store.get_official_rom_by_room_id(m['room_rom_id'],include_unpublished=True)
     already=old is not None and old['build']==m['build'] and old['sha256']==m['sha256']
-    assert already or (old and old['id']==46 and old['build']==2026121601 and old['sha256']=='b547ca22cfd05998433740e42ec1d64b5145f9df91061d12ac8ad0065246290f'),'ArduGolf catalog entry changed; refusing to overwrite it'
+    assert already or (old and old['id']==46 and old['build']==2026121602 and old['sha256']=='8caacae58bd147f281222fa212ee0e0618d363229be4c6b8075770222908edd2'),'ArduGolf catalog entry changed; refusing to overwrite it'
     site=Path('/opt/uzenet/uzenet-site');page=site/'roms.html'
     html=page.read_bytes();text=html.decode()
     card=(stage/'card.html').read_text().rstrip()

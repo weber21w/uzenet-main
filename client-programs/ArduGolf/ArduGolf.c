@@ -49,6 +49,17 @@ static u8 ag_course_index, ag_course_id, ag_course_count;
 static u16 ag_pack_crc;
 static ag_match ag_online;
 static bool ag_online_active;
+static bool ag_predicting, ag_preview_bounce, ag_preview_boxes;
+static bool ag_preview_enabled = true;
+typedef struct __attribute__((packed)) {
+    dvec3 origin;
+    u16 angle;
+    u8 power, course, hole;
+} ag_preview_key;
+static ag_preview_key ag_preview_key_saved;
+static u16 ag_preview_ticks;
+static u8 ag_preview_count;
+static bool ag_preview_valid, ag_preview_done;
 static uint8_t ag_num_levels;
 static char ag_course_name[32];
 
@@ -106,7 +117,7 @@ bool audio_enabled(void)
 
 void ag_play_sfx(ag_sfx_id effect)
 {
-    if(!ag_audio_enabled)
+    if(ag_predicting || !ag_audio_enabled)
         return;
 
     switch(effect)
@@ -841,7 +852,7 @@ static dvec3 cross(dvec3 a, dvec3 b)
     return r;
 }
 
-static void physics_collision(phys_box b)
+static FORCEINLINE void physics_collision(phys_box b)
 {
     mat3 m;
 
@@ -907,6 +918,9 @@ static void physics_collision(phys_box b)
     if(normdot > 0)
         return;
 
+    if(ag_predicting && normdot < 0 && normal.y > -192 && normal.y < 192)
+        ag_preview_bounce = true;
+
     if(normdot < -256 * 4)
         ag_play_sfx(AG_SFX_IMPACT);
 
@@ -962,7 +976,7 @@ static void physics_collision(phys_box b)
     }
 }
 
-static void main_step()
+static FORCEINLINE void main_step(const phys_box *boxes)
 {
     ball_vel.y -= GRAVITY;
 
@@ -977,21 +991,26 @@ static void main_step()
     // check collision and perform restitution
     uint8_t num_boxes = levelext.num_boxes;
     for(uint8_t i = 0; i < num_boxes; ++i)
-        physics_collision(buf_boxes[i]);
+        physics_collision(boxes[i]);
 }
 
-bool physics_step()
+static FORCEINLINE void physics_integrate_micro(const phys_box *boxes)
 {
-    for(uint8_t i = 0; i < 4; ++i)
-    {
-        main_step();
+    main_step(boxes);
+    // angular damping
+    // these lines do not compile to multiplies
+    ball_vel_ang.x = (s16)(((s32)ball_vel_ang.x * 255 + 0x80) >> 8);
+    ball_vel_ang.y = (s16)(((s32)ball_vel_ang.y * 255 + 0x80) >> 8);
+    ball_vel_ang.z = (s16)(((s32)ball_vel_ang.z * 255 + 0x80) >> 8);
+}
 
-        // angular damping
-        // these lines do not compile to multiplies
-        ball_vel_ang.x = (s16)(((s32)ball_vel_ang.x * 255 + 0x80) >> 8);
-        ball_vel_ang.y = (s16)(((s32)ball_vel_ang.y * 255 + 0x80) >> 8);
-        ball_vel_ang.z = (s16)(((s32)ball_vel_ang.z * 255 + 0x80) >> 8);
-    }
+static __attribute__((noinline)) void physics_micro_step(const phys_box *boxes)
+{
+    physics_integrate_micro(boxes);
+}
+
+static FORCEINLINE bool physics_finish_step(void)
+{
     const uint16_t max_abs_velocity = (uint16_t)tmax3(
         tabs(ball_vel.x), tabs(ball_vel.y), tabs(ball_vel.z));
     const bool done = ag_physics_watchdog_step(
@@ -999,6 +1018,18 @@ bool physics_step()
     if(done)
         physics_reset_motion();
     return done;
+}
+
+
+bool physics_step()
+{
+    for(u8 i = 0; i < 4; ++i) {
+        /* Zero-cycle observation points for actual AVR prediction checks. */
+        __asm__ __volatile__(".global ag_physics_micro_begin\nag_physics_micro_begin:" ::: "memory");
+        physics_integrate_micro(buf_boxes);
+        __asm__ __volatile__(".global ag_physics_micro_complete\nag_physics_micro_complete:" ::: "memory");
+    }
+    return physics_finish_step();
 }
 
 
@@ -3360,9 +3391,12 @@ static void draw_hole_in_one_overlay()
     }
 }
 
+static void ag_preview_draw(void);
+
 static void render_in_game_scene_and_graphics()
 {
     render_scene();
+    if(state == ST_AIM) ag_preview_draw();
 
     if(state != ST_MENU && menu_offset < MENU_OFFSET_MAX)
         menu_offset += 3;
@@ -3437,6 +3471,122 @@ static void ag_launch_shot(u16 angle,u8 power)
     ball_vel.x=mul_f8_s16(fsin16(angle),power);
     ball_vel.z=mul_f8_s16(-fcos16(angle),power);
     state=ST_ROLLING;ag_play_sfx(AG_SFX_SHOT);
+}
+
+/* Prediction lives in unused active-bank space, never in the course payload.
+ * fs is dead between renders and holds a read-only box copy for idle work. */
+#define AG_PREVIEW_STATE 1024u
+#define AG_PREVIEW_PATH  1088u
+#define AG_PREVIEW_POINTS 32u
+#define AG_PREVIEW_SUBSTEPS 256u
+typedef struct __attribute__((packed)) {
+    dvec3 position, velocity, spin;
+    u16 frames;
+    u8 slow;
+} ag_preview_motion;
+typedef struct __attribute__((packed)) { dvec3 position; u16 tick; } ag_preview_point;
+static_assert(MAX_VERTS * 3u + MAX_FACES * 3u + MAX_BOXES * sizeof(phys_box) <= AG_PREVIEW_STATE, "preview overlaps active geometry");
+
+static ag_preview_key ag_preview_current_key(void)
+{
+    return (ag_preview_key){ball, yaw_aim, power_aim, ag_course_id, leveli};
+}
+
+static bool ag_preview_matches(void)
+{
+    const ag_preview_key key = ag_preview_current_key();
+    return ag_preview_valid && !memcmp(&key, &ag_preview_key_saved, sizeof(key));
+}
+
+static void ag_preview_work(void)
+{
+    if(state != ST_AIM || !ag_preview_enabled) { ag_preview_valid = false; return; }
+    if(!ag_preview_matches()) {
+        ag_preview_key_saved = ag_preview_current_key();
+        ag_preview_motion initial = {ball, {0,0,0}, {0,0,0}, 0, 0};
+        initial.velocity.x = mul_f8_s16(fsin16(yaw_aim), power_aim);
+        initial.velocity.z = mul_f8_s16(-fcos16(yaw_aim), power_aim);
+        SpiRamWriteFrom(1, AG_PREVIEW_STATE, &initial, sizeof(initial));
+        ag_preview_point first = {ball, 0};
+        SpiRamWriteFrom(1, AG_PREVIEW_PATH, &first, sizeof(first));
+        ag_preview_count = 1; ag_preview_ticks = 0;
+        ag_preview_done = false; ag_preview_valid = true;
+    }
+    if(ag_preview_done) return;
+    if(!ag_preview_boxes) {
+        const u16 offset = (u16)levelext.num_verts * 3u + (u16)levelext.num_faces * 3u;
+        SpiRamReadInto(1, offset, fs, (u16)levelext.num_boxes * sizeof(phys_box));
+        ag_preview_boxes = true;
+    }
+    const ag_preview_motion live = {ball, ball_vel, ball_vel_ang, steps, stop_vel_steps};
+    ag_preview_motion predicted;
+    SpiRamReadInto(1, AG_PREVIEW_STATE, &predicted, sizeof(predicted));
+    ball = predicted.position; ball_vel = predicted.velocity; ball_vel_ang = predicted.spin;
+    steps = predicted.frames; stop_vel_steps = predicted.slow;
+    ag_preview_bounce = false; ag_predicting = true;
+    physics_micro_step((const phys_box *)fs);
+    ++ag_preview_ticks;
+    if((ag_preview_ticks & 3u) == 0u) {
+        const bool stopped = physics_finish_step();
+        ag_preview_done = stopped || ball_in_hole() || ball.y < -256 * 20;
+    }
+    ag_predicting = false;
+    if(ag_preview_bounce || (ag_preview_ticks & 31u) == 0u || ag_preview_done) {
+        if(ag_preview_count < AG_PREVIEW_POINTS) {
+            ag_preview_point point = {ball, ag_preview_ticks};
+            SpiRamWriteFrom(1, AG_PREVIEW_PATH + (u16)ag_preview_count * sizeof(point), &point, sizeof(point));
+            ++ag_preview_count;
+        }
+    }
+    if(ag_preview_ticks >= AG_PREVIEW_SUBSTEPS || ag_preview_count == AG_PREVIEW_POINTS)
+        ag_preview_done = true;
+    predicted = (ag_preview_motion){ball, ball_vel, ball_vel_ang, steps, stop_vel_steps};
+    SpiRamWriteFrom(1, AG_PREVIEW_STATE, &predicted, sizeof(predicted));
+    ball = live.position; ball_vel = live.velocity; ball_vel_ang = live.spin;
+    steps = live.frames; stop_vel_steps = live.slow;
+}
+
+static bool ag_preview_project(const dmat3 matrix, dvec3 p, dvec2 *screen)
+{
+    p.x -= cam.x; p.y -= cam.y; p.z -= cam.z;
+    p = matvec_render_dm3_dv3(matrix, p); p.z = -p.z;
+    if(p.z < ZNEAR) return false;
+    const u16 reciprocal = inv16((u16)p.z);
+    screen->x = 64 + (((s32)reciprocal * p.x) >> 18);
+    screen->y = 32 - (((s32)reciprocal * p.y) >> 18);
+    return true;
+}
+
+static void ag_preview_draw(void)
+{
+    if(!ag_preview_enabled || !ag_preview_matches() || ag_preview_count < 2) return;
+    /* The scene is complete, so face storage can now hold sampled positions.
+     * The next idle slice reloads boxes before running more physics. */
+    SpiRamReadInto(1, AG_PREVIEW_PATH, fs, (u16)ag_preview_count * sizeof(ag_preview_point));
+    ag_preview_boxes = false;
+    dmat3 matrix; rotation16(matrix, yaw, pitch);
+    dvec2 previous = {0,0}; bool previous_valid = false;
+    u16 budget = 128; u8 phase = 4;
+    for(u8 i = 0; i < ag_preview_count && budget; ++i) {
+        dvec2 current = {0,0};
+        const bool valid = ag_preview_project(matrix, ((ag_preview_point *)fs)[i].position, &current);
+        if(valid && previous_valid) {
+            s16 x = previous.x, y = previous.y;
+            const s16 dx = tabs(current.x - x), dy = -tabs(current.y - y);
+            const s8 sx = x < current.x ? 1 : -1, sy = y < current.y ? 1 : -1;
+            s16 error = dx + dy;
+            while(budget) {
+                --budget;
+                if((++phase & 3u) == 0u && x >= 0 && x < FBW && y >= 0 && y < FBH)
+                    inv_pixel((u8)x, (u8)y);
+                if(x == current.x && y == current.y) break;
+                const s32 twice = (s32)error * 2;
+                if(twice >= dy) { error += dy; x += sx; }
+                if(twice <= dx) { error += dx; y += sy; }
+            }
+        }
+        previous = current; previous_valid = valid;
+    }
 }
 
 static void ag_online_begin_hole(void)
@@ -3653,7 +3803,7 @@ static void state_help(uint16_t btns, uint16_t pressed)
     (void)btns;
     clear_buf();
 
-    ag_draw_centered_text(1u, PSTR("CONTROLS"));
+    draw_text(5u, 1u, PSTR("Y: SHOT GUIDE ON/OFF"));
     draw_text(5u, 10u, PSTR("A: SHOOT / SELECT"));
     draw_text(5u, 17u, PSTR("B: MENU / BACK"));
     draw_text(5u, 24u, PSTR("D-PAD: AIM / POWER"));
@@ -4185,6 +4335,10 @@ void game_loop(void)
     uint16_t btns = poll_btns();
     uint16_t pressed = btns & (uint16_t)~prev_btns;
     prev_btns = btns;
+    if(state == ST_AIM && (pressed & BTN_Y)) {
+        ag_preview_enabled = !ag_preview_enabled;
+        ag_preview_valid = false;
+    }
 
     if(ag_online_active) {
         ag_online_tick();
@@ -4324,9 +4478,17 @@ int main(void)
 	while(1)
 	{
 		ag_net_poll();
-		while(!ag_frame_ready()) ag_net_poll();
+		while(!ag_frame_ready()) {
+            ag_net_poll();
+            const u8 elapsed = (u8)((u8)GetVsyncCounter() - ag_frame_vsync);
+            /* A microstep can hit several boxes. Leave the end of the second
+             * field free so it cannot overrun the next publication window. */
+            if(elapsed == 0u || (elapsed == 1u && sync_phase != 0u))
+                ag_preview_work();
+        }
 		AGSetButtons(ReadJoypad(0));
 		AGFrame();
+        ag_preview_boxes = false;
 	}
 	return 0;
 }
