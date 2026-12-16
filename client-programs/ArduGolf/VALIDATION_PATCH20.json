@@ -1,0 +1,49 @@
+{
+  "rom": "default/ArduGolf.uze",
+  "sha256": "b547ca22cfd05998433740e42ec1d64b5145f9df91061d12ac8ad0065246290f",
+  "size_bytes": 82976,
+  "program_bytes": 39486,
+  "static_sram_bytes": 3537,
+  "remaining_sram_bytes": 559,
+  "required_stack_reserve_bytes": 512,
+  "payload_bytes": 21024,
+  "required_spiram_banks": 2,
+  "courses": [
+    {
+      "id": 0,
+      "name": "ArduGolf Classic",
+      "holes": 18
+    },
+    {
+      "id": 1,
+      "name": "Serene",
+      "holes": 2,
+      "upstream_geometry_unchanged": true
+    }
+  ],
+  "validation": {
+    "build": "pass",
+    "host_sanitizers": "pass",
+    "actual_eeprom_power_cut_cases": 510,
+    "catalog_corruption_checks": "pass",
+    "paired_avr": {
+      "classic_holes": 18,
+      "serene_holes": 2,
+      "short_putt_fixtures": true,
+      "ordinary_controller_shot_per_course": true,
+      "private_identity_room_tls_udp": true,
+      "alternating_turns_and_spectating": true,
+      "spectator_controls_suppressed": true,
+      "aim_previews_and_retained_shot_press": true,
+      "confirmed_settlement_and_turn_handoff": true,
+      "rotated_hole_starters": true,
+      "final_results_framebuffer_nonempty": true,
+      "matchmaking_cancel_and_rejoin": true,
+      "peer_disconnect_recovery": true,
+      "solo_resume_journals_untouched": true,
+      "sram_guard_bytes": 32
+    },
+    "physical_boards_tested": false,
+    "public_internet_tested": false
+  }
+}

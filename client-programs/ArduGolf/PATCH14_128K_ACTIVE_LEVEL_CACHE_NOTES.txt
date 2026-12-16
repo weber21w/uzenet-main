@@ -1,0 +1,80 @@
+ArduGolf Mode 23 - Patch 14
+===========================
+
+Purpose
+-------
+Correct the SPI RAM requirement to match the stock Uzebox driver and make the
+second 64K bank improve runtime performance rather than merely existing as a
+hardware requirement.
+
+128K requirement
+----------------
+- gameinfo.properties now declares spiram=2 (two 64K banks).
+- Startup now requires SpiRamInitGetSize() >= 2.
+- The fatal screen now reports 128K MINIMUM.
+- There is no 64K fallback.
+
+The stock Uzebox SPI RAM driver uses a 24-bit address phase and deliberately
+rejects 64K parts. Patch 13's spiram=1 metadata and 64K error text were therefore
+incorrect even though the stock runtime detector would already return failure
+for such a chip.
+
+Bank layout
+-----------
+- Bank 0: immutable AGPK course pack loaded from ARDUGOLF.UZE.
+- Bank 1, address 0: selected-hole geometry cache in renderer consumption order:
+    vy[num_verts]
+    vxz[num_verts * 2]
+    faces[num_faces * 3]
+    boxes[num_boxes * 8]
+- level_info_ext remains cached in internal SRAM for the selected hole.
+
+Runtime improvement
+-------------------
+Patch 13 reloaded each rendered frame with five separately addressed reads:
+- level extension
+- vertex Y
+- vertex X/Z
+- faces
+- collision boxes
+
+Patch 14 prepares bank 1 only when the selected hole changes. Each rendered
+frame then performs one SpiRamSeqReadStart(), several destination copies while
+the same transaction remains open, and one SpiRamSeqReadEnd(). This removes four
+command/address setups per rendered frame and stops retransferring the 21-byte
+level extension.
+
+The actual geometry payload drops from 337..530 bytes per rendered frame to
+316..509 bytes. The Mode 23 framebuffer and raster scratch remain in internal
+SRAM; per-pixel SPI access is still intentionally avoided.
+
+Additional cleanup
+------------------
+- Avoids rebuilding the active cache when set_level() selects the already cached
+  hole.
+- Removed a duplicate level-0 setup during startup.
+- Scorecard and high-score states no longer reload unused 3D geometry.
+- The pack verifier now rejects .uze metadata declaring fewer than two banks.
+
+Validation performed
+--------------------
+- Full host compile and link with mocked Mode 23, SD, EEPROM, and two-bank SPI
+  RAM interfaces.
+- Bank 0 matched the exact 18,720-byte generated course pack.
+- All 18 holes were prepared into bank 1 and compared byte-for-byte against the
+  source pack.
+- Every per-frame reload used exactly one sequential SPI seek and no separately
+  addressed reads.
+- Patch 13 and Patch 14 produced identical 1024-byte framebuffer hashes for 701
+  scripted frames covering title, level introduction, aiming, shot input, menu,
+  and camera movement.
+- Course pack generator and verifier passed.
+- Synthetic .uze verification passed with spiram=2 and failed with spiram=1.
+- Makefile dry run passed through course generation, target compilation, link,
+  SRAM verification, packrom, dependency verification, and size reporting.
+
+Not performed here
+------------------
+The environment does not contain avr-gcc. The first local Uzebox build remains
+the authoritative flash/SRAM/code-generation check, followed by CUzeBox and
+hardware testing.

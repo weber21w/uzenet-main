@@ -1,0 +1,52 @@
+name: ArduGolf build and package
+
+on:
+  push:
+    branches: [main]
+    paths: ['client-programs/ArduGolf/**', '.github/workflows/ardugolf.yml']
+  pull_request:
+    paths: ['client-programs/ArduGolf/**', '.github/workflows/ardugolf.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ardugolf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install AVR and host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc-avr binutils-avr avr-libc
+      - name: Build single-file UZE and run host checks
+        working-directory: client-programs/ArduGolf
+        run: make -j2 test
+      - name: Check exact validated release image
+        working-directory: client-programs/ArduGolf
+        run: |
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          expected=json.loads(Path('VALIDATION_PATCH20.json').read_text())
+          rom=Path('build/ARDUGOLF.UZE').read_bytes()
+          assert hashlib.sha256(rom).hexdigest()==expected['sha256']
+          assert len(rom)==expected['size_bytes']
+          print('Reproduced validated ArduGolf ROM:',expected['sha256'])
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ardugolf-${{ github.sha }}
+          path: |
+            client-programs/ArduGolf/build/ARDUGOLF.UZE
+            client-programs/ArduGolf/VALIDATION_PATCH20.json
+          if-no-files-found: error
+          retention-days: 30

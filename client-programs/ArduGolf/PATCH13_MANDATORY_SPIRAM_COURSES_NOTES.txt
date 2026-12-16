@@ -1,0 +1,134 @@
+ArduGolf Mode 23 - Patch 13
+===========================
+
+SUPERSEDED STORAGE REQUIREMENT
+------------------------------
+Patch 14 corrects the requirement to 128K and reserves bank 1 for an active-hole cache. The 64K statements below describe Patch 13 only and do not apply to the current build.
+
+Purpose
+-------
+Make SPI RAM a real, mandatory part of the game architecture rather than a
+nominal peripheral. Course geometry is no longer linked into AVR program flash.
+It is packaged after the .uze program image, loaded from SD into SPI RAM during
+startup, and streamed into the existing Mode 23 scratch buffer when rendering.
+There is no non-SPI fallback.
+
+Hardware/runtime requirements
+-----------------------------
+- ATmega644 Uzebox/Uzenet-compatible system
+- At least one 64K SPI RAM bank (standard 128K Uzenet hardware exceeds this)
+- SD card support and current Bootloader 5 workflow
+- The built file must be named exactly ARDUGOLF.UZE in the SD root directory
+
+A raw ArduGolf.hex by itself is not sufficient. Even when the program flash is
+written by ISP, ARDUGOLF.UZE must still be present on SD because the course pack
+is stored in its appended dependency area.
+
+SPI RAM design
+--------------
+- gameinfo.properties declares:
+    spiram=1
+    dependency=../data/ArduGolfCourses.dat
+- Current pack size: 18,720 bytes
+- Raw active geometry moved out of AVR flash: 7,848 bytes
+- Current course: 18 holes
+- Per-render SPI transfer: 337..530 bytes, average 436 bytes
+- Renderer scratch (vdist/fdist) is not transferred; it remains generated in
+  the existing 1024-byte Mode 23 sBuffer overlay.
+- Fixed pack layout can hold three current-size 18-hole courses in one 64K bank.
+  Patch 13 includes one course and keeps the format ready for later expansion.
+
+Why framebuffer storage was not moved to SPI RAM
+------------------------------------------------
+The pixel rasterizer is the hottest part of the game. Making each pixel/span
+operation cross SPI would materially reduce frame rate. SPI RAM is instead used
+for bulk course storage, where transfers are sequential and bounded and no new
+internal SRAM buffer is needed.
+
+Startup flow
+------------
+1. Initialize the SD interface first.
+2. Initialize and require at least one SPI RAM bank.
+3. Find ARDUGOLF.UZE in the SD root directory.
+4. Read the appended AGPK course dependency beginning at sector offset 121.
+5. Validate magic, version, size, course directory, limits, and CRC16-CCITT.
+6. Copy the pack to SPI RAM bank 0.
+7. Start the game only after all validation succeeds.
+
+Failure screens
+---------------
+- SD CARD ERROR / CHECK CARD/FORMAT
+- SPI RAM REQUIRED / 64K MINIMUM
+- ARDUGOLF.UZE / NOT FOUND ON SD
+- COURSE DATA BAD / RECOPY UZE TO SD
+
+The loader uses the first-sector SD API and sequential sectors. ARDUGOLF.UZE
+must therefore be contiguous. If COURSE DATA BAD appears, delete the old copy
+and copy the newly built file to a freshly formatted or sufficiently empty SD
+card so the file is allocated contiguously.
+
+Build
+-----
+Copy the ArduGolf directory into uzebox/demos/, then:
+
+  cd uzebox/demos/ArduGolf/default
+  make clean
+  make
+
+The build now:
+- regenerates data/ArduGolfCourses.dat from the retained source geometry;
+- validates the course pack before target compilation;
+- links kernel/spiram.s and kernel/sdBase.S;
+- performs the existing linked-SRAM/stack-reserve check;
+- creates ArduGolf.uze with the appended dependency;
+- verifies dependency length, bytes, and SPI-bank metadata after packrom.
+
+Important packrom requirement
+-----------------------------
+Use a current Uzebox tree whose packrom supports both dependency= and spiram=.
+The current format pads the program area to 60K plus the 512-byte UZE header,
+then appends the dependency at byte offset 61,952.
+
+Additional correctness fix found during Patch 13
+------------------------------------------------
+Patch 12 had declarations and font data for draw_char(), draw_text(),
+char_width(), and text_width(), but no implementations. Object compilation did
+not detect this; the final link would fail. Patch 13 adds the complete compact
+3-column/5-pixel font path and bounds-safe drawing. This also makes all mandatory
+storage failure screens linkable.
+
+Validation performed
+--------------------
+- Warning-free host object compilation with ARDUINO=1.
+- Complete host link with mocked Mode 23, SD, and SPI RAM interfaces.
+- Startup copied the exact 18,720-byte pack into simulated SPI RAM.
+- All 18 holes matched extension, vertex, face, and collision-box wire data.
+- Text/font drawing and width calculation executed successfully.
+- Course generator output reproduced the checked-in binary exactly.
+- Pack verifier accepted the valid CRC and rejected a one-byte corruption.
+- Synthetic current-format UZE verification passed at dependency offset 61,952
+  with one declared SPI RAM bank.
+- Complete Makefile dry run reached compile, link, SRAM check, packrom, appended
+  dependency verification, and size reporting.
+
+Not performed here
+------------------
+The environment does not contain avr-gcc, so Patch 13 has not produced an actual
+AVR .elf/.hex/.uze. The first local `make` remains the authoritative flash/SRAM
+and toolchain test.
+
+First hardware test checklist
+-----------------------------
+1. Build with a current Uzebox tree and inspect avr-size/SRAM guard output.
+2. Copy default/ArduGolf.uze to the SD root as ARDUGOLF.UZE.
+3. Boot it through Bootloader 5.
+4. Confirm no storage failure screen appears.
+5. Verify title text, D-pad, A, B, and the first shot.
+6. Enter/practice every hole, especially holes 12, 17, and 18, which have the
+   largest per-frame geometry transfers.
+7. Watch frame pacing during the most detailed views.
+
+Known remaining limitation
+--------------------------
+Audio is still stubbed. The SPI/flash savings make audio integration a better
+next milestone once the first hardware renderer test passes.

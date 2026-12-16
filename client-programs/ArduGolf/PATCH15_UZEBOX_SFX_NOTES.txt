@@ -1,0 +1,31 @@
+ArduGolf Mode 23 Patch 15 - Uzebox SFX and persistent audio
+============================================================
+
+Implemented
+-----------
+* Replaced the no-op play_tone macro with ag_play_sfx().
+* Added compact, nonblocking Uzebox sound patches for:
+  - golf shot (tonal body + simultaneous noise transient)
+  - hard geometry impact
+  - out of bounds (three descending notes)
+  - ball in hole (three rising notes)
+* Added a four-VSync impact cooldown to prevent repeated collision chatter.
+* Initialized the Uzebox music/SFX player during AGInit().
+* Audio defaults to enabled on erased/legacy EEPROM.
+* The title-screen audio toggle now changes the master volume immediately and
+  saves the preference immediately.
+* Stored the preference outside course_save_data, preserving existing score
+  save layout and checksum compatibility.
+* Disabled unused sound-engine expression, tremolo, pitch-slide, and patch-loop
+  support in the Makefile to reduce track RAM and code size.
+
+Timing
+------
+Patch streams are advanced by the Uzebox kernel at 60 Hz. The game renderer
+continues at 30 Hz, so SFX do not depend on or block renderer updates.
+
+Hardware tuning
+---------------
+The supplied patches are intentionally conservative first-pass sounds. Their
+waveforms, pitches, durations, and volumes can be tuned after listening on an
+actual Uzebox output stage or emulator with representative audio filtering.

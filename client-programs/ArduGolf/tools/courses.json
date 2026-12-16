@@ -1,0 +1,4 @@
+[
+  {"id": 0, "name": "ArduGolf Classic", "source": "classic"},
+  {"id": 1, "name": "Serene (2 holes)", "source": "upstream/levels_serene.bin"}
+]

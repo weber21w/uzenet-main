@@ -13,6 +13,17 @@
   <nav class="nav" aria-label="Main navigation"><a href="/">Home</a><a href="/try/">Try UzeNet</a><a href="/roms.html" aria-current="page">Downloads</a><a href="/account.html">Account</a></nav>
  </header>
  <main class="narrow wide">
+  <section class="card pageCard" id="ardugolf">
+    <h2>ArduGolf</h2>
+    <p>Uzebox &middot; Patch 20 &middot; 2026-12-16 build 2026121601 &middot; 81.03 KiB &middot; Requires 128 KiB SPI RAM</p>
+    <p>3D minigolf with the original 18-hole Classic course and the original author's two-hole Serene course. Left/Right on the title selects a course, with separate scores and Continue saves for each.</p>
+    <p>Two-console Uzenet play alternates shots with live spectator aiming and shot animation, confirmed results and turn handoff. Requires configured custom Uzenet UART-v4 ESP firmware. Both players must use this release.</p>
+    <div class="downloadActions"><a class="btn primary" href="/downloads/ardugolf-patch20/ARDUGOLF.UZE" download="ARDUGOLF.UZE">Download ARDUGOLF.UZE</a></div>
+    <p>Copy only <code>ARDUGOLF.UZE</code> to your SD card root and keep its filename. Both courses and all runtime data are embedded in this one padded file.</p>
+    <p>Host save/power-cut and protocol tests passed. Paired AVR tests cover all 20 holes with short-putt fixtures, an ordinary shot on each course, spectator previews, cancellation/rejoin and disconnect recovery. Physical hardware and public Internet play remain untested.</p>
+    <p class="hint releaseHash">SHA-256: <code>b547ca22cfd05998433740e42ec1d64b5145f9df91061d12ac8ad0065246290f</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/ardugolf-patch20/README.txt">Controls and release notes</a><a class="textLink" href="/downloads/ardugolf-patch20/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/ardugolf-patch20/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/ardugolf-patch20/validation.json">Test results</a><a class="textLink" href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/ArduGolf">GitHub source</a></div>
+  </section>
   <section class="card pageCard">
    <h1>Downloads</h1>
    <h2 id="uzenet-radio">UzeNet Radio</h2>

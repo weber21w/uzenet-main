@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Two actual AVR ROMs through private TLS Room/Identity and authenticated UDP.
+
+An ordinary controller shot tests animation and handoff. Short-putt fixtures
+then exercise each real hole's physics, settlement, ACK, scorecard and final
+results. This is not a full course played without fixtures or a hardware test.
+"""
+import argparse,json,os,struct,subprocess,sys,time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+p=argparse.ArgumentParser(description=__doc__)
+p.add_argument('--emulator-root',required=True,type=Path)
+p.add_argument('--server-root',required=True,type=Path)
+p.add_argument('--work',required=True,type=Path)
+p.add_argument('--course',type=int,choices=[0,1],default=1)
+p.add_argument('--cancel-check',action='store_true')
+a=p.parse_args();sys.path.insert(0,str(a.emulator_root/'tools'))
+from uzenet_local import LocalNetwork,port
+from cuzebox_api import CUzeBoxApi
+network=LocalNetwork(a.server_root,a.work);apis=[];trace=[]
+def cmd(i,text):
+    r=apis[i].command(text);assert r.get('ok'),(i,text,r);return r
+def memory(i,addr,n):return cmd(i,f'READ_MEM SRAM {addr} {n}')['values']
+def read(i,name,n=1):return memory(i,symbols[name],n)
+def val(i,name):return read(i,name)[0]
+def put(i,addr,data):cmd(i,'WRITE_MEM SRAM '+str(addr)+' '+' '.join(map(str,data)))
+def write(i,name,data):put(i,symbols[name],data)
+def match(i,field,n=1):return memory(i,symbols['ag_online']+offsets[field],n)
+def mval(i,field):return match(i,field)[0]
+def phase(i):return read(i,'net',net_offset+1)[net_offset]
+def button(i,mask):
+    cmd(i,f'SET_INPUT 0 {mask} 12');time.sleep(.25);cmd(i,'CLEAR_INPUT 0');time.sleep(.18)
+def wait(predicate,desc,seconds=35):
+    end=time.monotonic()+seconds
+    while time.monotonic()<end:
+        if predicate():return
+        if any(phase(i)==4 for i in range(len(apis))):raise AssertionError(('network error',desc))
+        time.sleep(.04)
+    raise AssertionError(('timeout',desc))
+def online(i):
+    write(i,'title_menu_index',[0])
+    for _ in range(3):button(i,32)
+    button(i,256);wait(lambda:val(i,'state')==11,'online lobby')
+def ready_pair():
+    wait(lambda:all(phase(i)==3 for i in range(2)),'firmware matchmaking',65)
+    button(0,256);time.sleep(.2);assert all(val(i,'state')==11 for i in range(2))
+    button(1,256);wait(lambda:all(val(i,'state')==2 for i in range(2)),'ready fence')
+def agree():
+    for name,n in [('owner',1),('finished',1),('turn',2),('positions',12),('strokes',2)]:
+        assert match(0,name,n)==match(1,name,n),(name,match(0,name,n),match(1,name,n))
+try:
+    network.start()
+    symbols={x.split()[-1]:int(x.split()[0],16)-0x800000 for x in subprocess.check_output(['avr-nm',str(ROOT/'default/ArduGolf.elf')],text=True).splitlines() if len(x.split())==3 and x.split()[1].lower() in ['b','d']}
+    fields=['course','holes','hole','owner','finished','phase','shot_done','turn','positions','strokes','remote_total']
+    layout=a.work/'layout.c';layout.write_text('#include "network/un_minimal.h"\n#include "data/ArduGolfMatch.h"\n#include <stddef.h>\nconst unsigned char layout[]={sizeof(UnMinimal)+26+17+17,'+','.join('offsetof(ag_match,'+k+')' for k in fields)+'};\n')
+    subprocess.run(['avr-gcc','-mmcu=atmega644','-I'+str(ROOT),'-c',str(layout),'-o',str(a.work/'layout.o')],check=True)
+    subprocess.run(['avr-objcopy','-j','.rodata','-O','binary',str(a.work/'layout.o'),str(a.work/'layout.bin')],check=True)
+    raw=(a.work/'layout.bin').read_bytes();net_offset=raw[0];offsets=dict(zip(fields,raw[1:]))
+    apiports=[]
+    for i,record in enumerate(network.identities):
+        cfg=record['config'];cfg.write_text(cfg.read_text().replace('ResidentBootloader=1','ResidentBootloader=0').replace('SpiRamPagesMode=8','SpiRamPagesMode=0'))
+        apiport=port();apiports.append(apiport)
+        network.launch([a.emulator_root/'cuzebox','--headless','--config',cfg,'--api-port',apiport,ROOT/'default/ArduGolf.uze'],cwd=cfg.parent,env={**os.environ,'SDL_AUDIODRIVER':'dummy','SDL_VIDEODRIVER':'dummy'},name=f'emulator-{i}')
+        api=CUzeBoxApi(port=apiport);apis.append(api);api.wait_ready(20);cmd(i,'LOAD_SYMBOLS '+str(ROOT/'default/ArduGolf.elf'))
+    (a.work/'api-ports.json').write_text(json.dumps(apiports))
+    wait(lambda:all(val(i,'ag_course_count')==2 and val(i,'ag_num_levels')==18 for i in range(2)),'course pack boot',30)
+    print('PASS both AVR clients booted the single-UZE Classic/Serene pack',flush=True)
+    for i in range(2):
+        observed=[]
+        for expected in [1,0]:
+            button(i,128);wait(lambda:val(i,'ag_course_id')==expected,'course selection')
+            observed.append(read(i,'levelext',21))
+        assert observed[0]!=observed[1]
+        if a.course:button(i,128)
+        cmd(i,'SCREENSHOT '+str(a.work.resolve()/f'title-{i}.png'))
+        put(i,symbols['__bss_end'],[165]*32)
+    if a.cancel_check:
+        online(0);button(0,1);wait(lambda:val(0,'state')==0,'cancel waiting')
+    online(0);online(1);ready_pair()
+    seats={read(i,'net',net_offset+2)[net_offset+1]:i for i in range(2)};assert len(seats)==2
+    print('PASS course selection, TLS matchmaking, assigned seats and explicit ready fence',seats,flush=True)
+    # Spectator's controller cannot take a turn.
+    spectator=seats[1];button(spectator,256);assert match(0,'turn',2)==[0,0]
+    owner=seats[0]
+    button(owner,128)
+    wait(lambda:read(owner,'yaw_aim',2)==read(spectator,'yaw_aim',2),'spectator aim preview')
+    # Keep one preview undelivered, then press A once. The intent must survive
+    # the occupied carrier and launch after the spectator resumes consuming it.
+    cmd(spectator,'PAUSE');time.sleep(.7)
+    before=read(owner,'ball',6);button(owner,256)
+    assert val(owner,'state')==2 and mval(owner,'shot_done')==1,'shot intent was discarded while preview busy'
+    cmd(spectator,'RESUME')
+    wait(lambda:read(owner,'ball',6)!=before,'normal shot moves active ball')
+    wait(lambda:all(match(i,'turn',2)==[1,0] for i in range(2)),'normal shot settlement/ACK',70)
+    agree();assert all(mval(i,'owner')==1 for i in range(2))
+    print('PASS ordinary shot, spectator control suppression and confirmed turn handoff',flush=True)
+    holes=2 if a.course else 18
+    for h in range(holes):
+        while mval(0,'finished')!=3:
+            wait(lambda:all(mval(i,'phase')==0 and val(i,'state')==2 for i in range(2)),'aiming after handoff')
+            agree();owner=mval(0,'owner');local=seats[owner];turn=match(0,'turn',2)
+            # Position both copies of the active ball at the same real cup, then
+            # shoot normally. Only shot owner publishes the resulting score/ball.
+            cup=read(0,'levelext',21)[14:20]
+            for i in range(2):
+                cmd(i,'PAUSE');write(i,'ball',cup)
+                put(i,symbols['ag_online']+offsets['positions']+owner*6,cup)
+                write(i,'power_aim',[2]);cmd(i,'RESUME')
+            button(local,256)
+            wait(lambda:all(match(i,'turn',2)!=turn for i in range(2)),'short putt settlement/ACK',70)
+            agree()
+        wait(lambda:all(val(i,'state')==5 for i in range(2)),'both golfers completed hole')
+        scores=match(0,'strokes',2)
+        button(0,256);time.sleep(.1);assert val(0,'state')==5,'must wait for peer ready'
+        button(1,256)
+        wait(lambda:all(val(i,'state')==(12 if h==holes-1 else 2) for i in range(2)),'next-hole fence')
+        if h<holes-1:assert all(mval(i,'owner')==((h+1)&1) for i in range(2))
+        trace.append({'hole':h+1,'scores':scores});print(f'PASS paired hole {h+1}/{holes}',flush=True)
+    time.sleep(.5)
+    for i in range(2):
+        cmd(i,'PAUSE')
+        # Read the complete work/front buffers while paused; sparse text may be
+        # outside the first page, so check all pages.
+        totals={}
+        for name in ['sBuffer','front_buffer']:
+            totals[name]=sum(sum(memory(i,symbols[name]+offset,128)) for offset in range(0,1024,128))
+        assert totals['front_buffer']>0,('blank results framebuffer',totals)
+        cmd(i,'SCREENSHOT '+str(a.work.resolve()/f'results-{i}.png'))
+        cmd(i,'RESUME')
+        assert memory(i,symbols['__bss_end'],32)==[165]*32,'stack guard'
+        resume=864 if not a.course else 1032
+        assert cmd(i,f'READ_MEM EEPROM {resume} 56')['values']==[255]*56,'online changed solo checkpoint'
+    button(0,1);button(1,1);wait(lambda:all(val(i,'state')==0 for i in range(2)),'result exit')
+    for i in range(2):online(i)
+    ready_pair();button(0,12)
+    # Disconnect intentionally enters error; do not use the normal error-checking wait.
+    end=time.monotonic()+25
+    while time.monotonic()<end and phase(1)!=4:time.sleep(.05)
+    assert val(0,'state')==0 and phase(1)==4,'peer disconnect detection'
+    button(1,1);assert val(1,'state')==0
+    result={'passed':True,'course_id':a.course,'holes':trace,'ordinary_shots':1,'short_putt_fixtures':True,'tls_identity_room_udp':True,'alternating_spectator':True,'cancel_rejoin':a.cancel_check,'disconnect':True,'stack_guard_bytes':32,'aim_preview':True,'retained_shot_press':True,'physical_hardware_tested':False}
+    (a.work/'results.json').write_text(json.dumps(result,indent=2)+'\n')
+    print('PASS final results, stack guard, solo-resume isolation, rejoin and disconnect',flush=True)
+except Exception:
+    for i in range(len(apis)):
+        try:
+            print('CLIENT',i,'state',read(i,'state',2),'match',read(i,'ag_online',27),'net',read(i,'net',net_offset+19),'serial',cmd(i,'SERIAL_STATUS'),flush=True)
+            cmd(i,'SCREENSHOT '+str(a.work.resolve()/f'failure-{i}.png'))
+        except Exception:pass
+    raise
+finally:
+    for api in apis:api.close()
+    network.stop()
