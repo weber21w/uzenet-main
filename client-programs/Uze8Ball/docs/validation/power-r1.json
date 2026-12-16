@@ -1,0 +1,149 @@
+{
+  "revision": "power-r1",
+  "compat": "0x9f9e1acd",
+  "published": false,
+  "hardware_tested": false,
+  "cartridges": {
+    "2d": {
+      "sha256": "91eae9364c044b90c8ce2c1d91c0f2e3721cf2d0eff66c3406d1fbc6be4d79c3",
+      "size": 61992
+    },
+    "3d": {
+      "sha256": "f8d760c7f27692ec958e0904f46489e4ad6b862a378bc2f8c02d664aafefc896",
+      "size": 61992
+    }
+  },
+  "timing": {
+    "2d": {
+      "elapsed_video_fields": 553,
+      "elapsed_seconds": 9.216666666666667,
+      "simulated_seconds": 9.224456787109375,
+      "time_scale": 1.0008452210245253,
+      "maximum_lag_video_fields": 15
+    },
+    "3d": {
+      "elapsed_video_fields": 553,
+      "elapsed_seconds": 9.216666666666667,
+      "simulated_seconds": 9.224456787109375,
+      "time_scale": 1.0008452210245253,
+      "maximum_lag_video_fields": 21
+    }
+  },
+  "crossplay": {
+    "server": "private-local-tls",
+    "passed": true,
+    "controller_only": true,
+    "state_writes": 0,
+    "verified_server_tls": true,
+    "mixed_renderers": true,
+    "race_to": 1,
+    "rom_sha256": "5454cb06a8d9b1188ba6a6217633075700db7fd4a7d2e058e1506a3f6737cc1d",
+    "peer_rom_sha256": "91eae9364c044b90c8ce2c1d91c0f2e3721cf2d0eff66c3406d1fbc6be4d79c3",
+    "elapsed_seconds": 48.97,
+    "emulated_fields": 4420,
+    "stack_guard_bytes": 64,
+    "final": [
+      {
+        "state": 13,
+        "phase": 4,
+        "error": 0,
+        "seat": 1,
+        "frames": 1,
+        "wins": [
+          1,
+          0
+        ],
+        "over": 1,
+        "winner": 0,
+        "player": 0,
+        "foul": 0,
+        "request_op": 3,
+        "sampled_pad": 0,
+        "angle": 47,
+        "power": 236,
+        "pocket": 2,
+        "match": "000100020001002f00ec000000020101000100",
+        "place_x": 50,
+        "place_y": 40
+      },
+      {
+        "state": 13,
+        "phase": 4,
+        "error": 0,
+        "seat": 0,
+        "frames": 1,
+        "wins": [
+          1,
+          0
+        ],
+        "over": 1,
+        "winner": 0,
+        "player": 0,
+        "foul": 0,
+        "request_op": 3,
+        "sampled_pad": 0,
+        "angle": 47,
+        "power": 236,
+        "pocket": 2,
+        "match": "000100020001002f00ec000000020101000100",
+        "place_x": 50,
+        "place_y": 40
+      }
+    ]
+  },
+  "break_power": 250,
+  "shot_count": 6,
+  "host_suites": {
+    "2d": true,
+    "3d": true
+  },
+  "launch_speed_ratio": 2.636,
+  "six_rack_spread_ratio": 3.233,
+  "mouse": {
+    "passed": true,
+    "rom_sha256": "5454cb06a8d9b1188ba6a6217633075700db7fd4a7d2e058e1506a3f6737cc1d",
+    "controller_only": true,
+    "physical_serial_packets": true,
+    "state_writes": 0,
+    "checks": {
+      "instructions_mouse_pages_and_return": true,
+      "mouse_only_practice_next_hide_clear": true,
+      "single_player_either_port_and_supermouse": true,
+      "separate_joypad_and_mouse_simultaneous": true,
+      "two_local_mice_port_ownership_both_turns": true,
+      "sensitivity_filter_and_click_edges": true,
+      "mouse_spin_elevation_pause_and_title": true
+    },
+    "watch_hits": 0,
+    "static_guard_bytes": 64,
+    "main_stack_margin_watch_bytes": 16,
+    "online_session_connected": false,
+    "hardware_tested": false
+  },
+  "title": {
+    "passed": true,
+    "rom_sha256": "5454cb06a8d9b1188ba6a6217633075700db7fd4a7d2e058e1506a3f6737cc1d",
+    "controller_only": true,
+    "state_writes": 0,
+    "checks": {
+      "cursor_wrap": true,
+      "instructions_pages_and_return": true,
+      "online_entry_and_cancel": true,
+      "practice_entry_and_return": true,
+      "race_one_three_five_wrap": true,
+      "local_entry_and_return": true,
+      "race_setting_retained": true
+    },
+    "watch_hits": 0,
+    "static_guard_bytes": 64,
+    "main_stack_margin_watch_bytes": 16,
+    "online_session_connected": false,
+    "hardware_tested": false
+  },
+  "metadata_only_repackage": {
+    "tested_sha256": "5454cb06a8d9b1188ba6a6217633075700db7fd4a7d2e058e1506a3f6737cc1d",
+    "final_sha256": "f8d760c7f27692ec958e0904f46489e4ad6b862a378bc2f8c02d664aafefc896",
+    "program_padding_and_payload_byte_identical": true,
+    "change": "Correct cartridge description to identify power-r1 crossplay instead of the old build 7 baseline."
+  }
+}

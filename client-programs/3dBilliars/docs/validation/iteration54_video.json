@@ -1,0 +1,47 @@
+[
+  {
+    "video": "default/features-emulator-verified/practice-shot.MP4",
+    "sha256": "ef5dde237fbea5a97c3a9cd669d5ef480f470081dfad2d799ae5719ffa46f98b",
+    "frames_checked": 448,
+    "video_info": {
+      "width": 960,
+      "height": 720,
+      "r_frame_rate": "2997/50",
+      "duration": "7.474141",
+      "nb_frames": "448"
+    },
+    "palette_bbgggrrr": [
+      0,
+      73,
+      88,
+      96,
+      243,
+      10,
+      19,
+      92,
+      255,
+      55,
+      209,
+      15,
+      141,
+      31,
+      42,
+      0
+    ],
+    "game_crop": [
+      44,
+      140,
+      884,
+      406
+    ],
+    "pocket_core_change_frames": [],
+    "isolated_mass_ball_dropout_frames": [],
+    "ball_area_range": [
+      59,
+      98
+    ],
+    "passed": true,
+    "rolling_sequences": [],
+    "scope": "Every recorded field; stable six pocket cores and no isolated mass ball dropout. Independent host pixel oracle checks complete object rendering."
+  }
+]

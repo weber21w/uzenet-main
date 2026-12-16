@@ -288,6 +288,19 @@ static void add_vz_q8(Ball* b, fix dv_q16){
 	b->vz_q8=clamp_s16((s32)b->vz_q8+(s32)(dv_q16>>8));
 }
 
+/* Keep the broad phase at the pair loop: most pairs on a spread table
+ * cannot touch and must not pay the collision solver's register-save cost.
+ * The solver retains its own guard for direct callers and test fixtures. */
+static inline __attribute__((always_inline)) u8 ball_pair_may_touch(const Ball* a,const Ball* b){
+ if(a->pocketed || b->pocketed || (!a->active && !b->active))return 0;
+ s16 dx=(s16)(FX_TO_INT(b->x)-FX_TO_INT(a->x));
+ if(dx>BALL_DIAM+1 || dx<-(BALL_DIAM+1))return 0;
+ s16 dy=(s16)(FX_TO_INT(b->y)-FX_TO_INT(a->y));
+ if(dy>BALL_DIAM+1 || dy<-(BALL_DIAM+1))return 0;
+ s16 dz=(s16)((b->z_q8-a->z_q8)>>8);
+ return dz<=BALL_DIAM+1 && dz>=-(BALL_DIAM+1);
+}
+
 static void collide_ball_ball(Ball* a, Ball* b, const BilliardsParams* P){
 	fix dx,dy,dz,dist2,minD,dist,nx,ny,nz,rvx,rvy,rvz,vrel,J,jx,jy,jz,pen,corr;
 	fix tx,ty,vt,jt,jt_max,spin_delta;
@@ -542,14 +555,18 @@ static u8 handle_table_edges(Ball* a, const BilliardsParams* P,u8 openings){
 
 static void advance_orientation(Ball* a, const BilliardsParams* P){
 #if POOL_FAST_VISUALS
-	/* Texture orientation does not participate in collisions. Q2.13 products
-	 * keep its ordinary rolling range in cheap 16x16 -> 32-bit arithmetic;
-	 * large jump/spin displacements retain the full-precision path below. */
-	if(P->dt<=2979 && FX_ABS(a->wx)+FX_ABS(a->wy)+FX_ABS(a->wz)<=FX_FROM_INT(P->dt>2731?40:(P->dt>2185?44:(P->dt>1093?55:70)))){
+	/* Surface animation is sampled once per game frame. Bound its apparent
+	 * angular step so hard breaks remain readable and never feed huge angles
+	 * into the polynomial rotation. Physical spin/cloth/contact is untouched. */
+	if(P->dt<=2979){
+		fix spin=FX_ABS(a->wx)+FX_ABS(a->wy)+FX_ABS(a->wz);
+		fix limit=FX_FROM_INT(P->dt>2731?40:(P->dt>2185?44:(P->dt>1093?55:70)));
+		u8 shift=8;
+		while(spin>limit){spin>>=1;shift++;}
 #define RMUL(x,y) ((s16)(((s32)(x)*(s32)(y))>>13))
-		s16 dx=(s16)(((s32)(a->wx>>8)*(s16)P->dt)>>11);
-		s16 dy=(s16)(((s32)(a->wy>>8)*(s16)P->dt)>>11);
-		s16 dz=(s16)(((s32)(a->wz>>8)*(s16)P->dt)>>11);
+		s16 dx=(s16)(((s32)(a->wx>>shift)*(s16)P->dt)>>11);
+		s16 dy=(s16)(((s32)(a->wy>>shift)*(s16)P->dt)>>11);
+		s16 dz=(s16)(((s32)(a->wz>>shift)*(s16)P->dt)>>11);
 		s16 x=(s16)(a->nx>>3),y=(s16)(a->ny>>3),z=(s16)(a->nz>>3);
 		s16 t2=RMUL(dx,dx)+RMUL(dy,dy)+RMUL(dz,dz);
 		s32 t4=((s32)t2*t2)>>13;
@@ -582,15 +599,14 @@ static void advance_orientation(Ball* a, const BilliardsParams* P){
 	}
 }
 
+static fix cloth_direction(fix x,fix y,fix* ux,fix* uy);
 static void apply_masse_curve(Ball* a, const BilliardsParams* P){
-	fix v2,v,ux,uy,scale,curve;
+	fix v,ux,uy,scale,curve;
 	if(!a->masse_t || !a->masse_strength || !a->wz) return;
-	v2=FX_MUL(a->vx,a->vx)+FX_MUL(a->vy,a->vy);
-	if(v2<FX_MUL(FX_FROM_INT(3),FX_FROM_INT(3))) return;
-	v=isqrt_fx(v2);
-	if(!v) return;
-	ux=unit_div(a->vx,v);
-	uy=unit_div(a->vy,v);
+	/* Reuse the overflow-safe direction calculation: full-power velocities
+	 * cannot be squared into a signed Q16.16 intermediate. */
+	v=cloth_direction(a->vx,a->vy,&ux,&uy);
+	if(v<FX_FROM_INT(3)) return;
 	scale=FX_DIV(FX_FROM_INT(a->masse_strength),FX_FROM_INT(127));
 	curve=FX_MUL(FX_MUL(P->magnus_k,a->wz),scale);
 	a->vx+=mul_dt(FX_MUL(-uy,curve),P->dt);
@@ -768,8 +784,20 @@ static u8 choose_physics_substeps(const Ball* balls, u8 count, const BilliardsPa
 		if(speed>fastest){second=fastest;fastest=speed;}
 		else if(speed>second)second=speed;
 		vertical=((s32)FX_ABS(b->vz_q8)*(s32)P->dt)>>16;
-		if(planar>trigger || vertical>((BALL_RADIUS<<8)/PHYSICS_SUBSTEP_TRIGGER_DIV))
+		if((planar>trigger || vertical>((BALL_RADIUS<<8)/PHYSICS_SUBSTEP_TRIGGER_DIV)) && steps<2)
 			steps=2;
+		/* A hard shot also needs shorter steps near a rail or pocket jaw,
+		 * even if no other ball is nearby. Keep open-table travel cheap. */
+		if(PHYSICS_MAX_SUBSTEPS>2 && planar>FX_FROM_INT(2*(BALL_DIAM-1))){
+			u16 pixels=(u16)(((u32)planar+65535UL)>>16);
+			s16 margin=(s16)pixels+BALL_RADIUS+1;
+			s16 x=(s16)FX_TO_INT(b->x),y=(s16)FX_TO_INT(b->y);
+			if(x<margin || x>TABLE_W-margin || y<margin || y>TABLE_H-margin){
+				u16 required=(pixels+BALL_DIAM-2)/(BALL_DIAM-1);
+				if(required>PHYSICS_MAX_SUBSTEPS)required=PHYSICS_MAX_SUBSTEPS;
+				if(required>steps)steps=(u8)required;
+			}
+		}
 	}
 	/* Two opposing fast balls can cross within the old two half-steps at
 	 * 22 Hz. Increase only for nearby closing pairs that need the extra work. */
@@ -807,7 +835,8 @@ static void step_no_pockets_once(Ball* balls, u8 count, const BilliardsParams* P
 		b->x+=mul_dt(b->vx,P->dt);
 		b->y+=mul_dt(b->vy,P->dt);
 	}
-	for(i=0;i<count;i++)for(j=i+1;j<count;j++)collide_ball_ball(&balls[i],&balls[j],P);
+	for(i=0;i<count;i++)for(j=i+1;j<count;j++)
+  if(ball_pair_may_touch(&balls[i],&balls[j]))collide_ball_ball(&balls[i],&balls[j],P);
 	for(i=0;i<count;i++){
 		Ball* b=&balls[i];
 		if(!b->active || b->pocketed)continue;
@@ -968,7 +997,8 @@ static void step_with_pockets_once(Ball* balls, u8 count, const BilliardsParams*
 		b->x+=mul_dt(b->vx,P->dt);
 		b->y+=mul_dt(b->vy,P->dt);
 	}
-	for(i=0;i<count;i++)for(j=i+1;j<count;j++)collide_ball_ball(&balls[i],&balls[j],P);
+	for(i=0;i<count;i++)for(j=i+1;j<count;j++)
+  if(ball_pair_may_touch(&balls[i],&balls[j]))collide_ball_ball(&balls[i],&balls[j],P);
 	for(i=0;i<count;i++){
 		Ball* b=&balls[i];
 		if(!b->active || b->pocketed)continue;

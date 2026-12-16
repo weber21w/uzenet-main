@@ -1,0 +1,17 @@
+{
+  "original_source": "https://github.com/weber21w/uzenet-main/tree/86c8756d94a558788f5808fd64f0195743cce481/client-programs/Uze8Ball",
+  "rom_sha256": "ff0869f7102fa303cbad07b1cdf30958263ba1e6c1729b82585c7a44087a6e24",
+  "core_contract_sha256": "effdcfd52cf3ed4194e0c1f11aeaee708a8137bfc47859ca41cfe18afc9830dc",
+  "compatible_id": "0x0a3f1f64",
+  "shared_inputs_verified": 45,
+  "hardware_tested": false,
+  "production_wan_tested": false,
+  "presentation_revision": 2,
+  "camera": {
+    "distance": 400,
+    "horizontal_focal": 288,
+    "vertical_focal": 296,
+    "horizon": 40,
+    "cloth_depth_pixels": 74
+  }
+}

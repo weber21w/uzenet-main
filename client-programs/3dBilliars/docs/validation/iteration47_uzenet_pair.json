@@ -1,0 +1,66 @@
+{
+  "matched": [
+    {
+      "state": 3,
+      "phase": 4,
+      "playing": 1,
+      "frames": 23,
+      "error": 0
+    },
+    {
+      "state": 3,
+      "phase": 3,
+      "playing": 1,
+      "frames": 23,
+      "error": 0
+    }
+  ],
+  "after_break_and_checks": [
+    {
+      "state": 10,
+      "phase": 3,
+      "playing": 1,
+      "frames": 156,
+      "error": 0
+    },
+    {
+      "state": 10,
+      "phase": 3,
+      "playing": 1,
+      "frames": 156,
+      "error": 0
+    }
+  ],
+  "paused": [
+    {
+      "state": 2,
+      "phase": 4,
+      "playing": 1,
+      "frames": 177,
+      "error": 0
+    },
+    {
+      "state": 2,
+      "phase": 4,
+      "playing": 1,
+      "frames": 177,
+      "error": 0
+    }
+  ],
+  "rejoined": [
+    {
+      "state": 3,
+      "phase": 3,
+      "playing": 1,
+      "frames": 27,
+      "error": 0
+    },
+    {
+      "state": 3,
+      "phase": 4,
+      "playing": 1,
+      "frames": 27,
+      "error": 0
+    }
+  ]
+}

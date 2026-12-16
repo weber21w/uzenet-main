@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "host_fixture": true,
+  "well_mask_unchanged": true,
+  "well_mask_sha256": "3faf34f1be6cf8ce9b1bce948d7106dd62087270160e0c3a5125e94a06591a39",
+  "cloth_footprint_unchanged": true,
+  "ball_palette_unchanged": true,
+  "palette_bbgggrrr": [
+    0,
+    73,
+    88,
+    96,
+    243,
+    10,
+    19,
+    92,
+    255,
+    55,
+    209,
+    15,
+    141,
+    31,
+    42,
+    0
+  ],
+  "rendered_table_pixels": 18432
+}

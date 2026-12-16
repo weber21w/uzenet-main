@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Generate high-fidelity and one-tile pre-break rack background patches."""
+from __future__ import annotations
+import argparse
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+ASSETS_HIRES = ROOT / "mode13_ball_banks_hires.inc"
+ASSETS_LOW = ROOT / "mode13_ball_banks_low.inc"
+TILES_HIRES = ROOT / "static_rack_tiles_hires.inc"
+MAP_HIRES = ROOT / "static_rack_map_hires.inc"
+TILES_LOW = ROOT / "static_rack_tiles_low.inc"
+MAP_LOW = ROOT / "static_rack_map_low.inc"
+
+AZ_FRAMES = 8
+TILT_FRAMES = 4
+TRANSPARENT = 15
+FELT = 2
+PATCH_TX = 17
+PATCH_TY = 7
+PATCH_W = 6
+PATCH_H = 6
+TABLE_OFF_X = 8
+TABLE_OFF_Y = 40
+BALL_DIAM = 8
+BALL_RADIUS = 4
+RACK_DX = 7
+RACK_APEX_X = 136
+RACK_CENTER_Y = 40
+STATIC_TILE_SLOTS = 18
+
+
+def parse_bank(text: str, name: str) -> list[int]:
+    match = re.search(rf"const u8 {name}\[\] PROGMEM=\{{(.*?)\n\}};", text, re.S)
+    if not match:
+        raise SystemExit(f"could not find {name}")
+    return [int(value, 16) for value in re.findall(r"0x([0-9a-fA-F]{2})", match.group(1))]
+
+
+def decode_tile(data: list[int], tile: int) -> list[list[int]]:
+    base = tile * 32
+    px = [[TRANSPARENT] * 8 for _ in range(8)]
+    for y in range(8):
+        for pair in range(4):
+            value = data[base + y * 4 + pair]
+            px[y][pair * 2] = value & 0x0F
+            px[y][pair * 2 + 1] = value >> 4
+    return px
+
+
+def stripe_key(number: int) -> int:
+    az = (number * 5 + 3) % AZ_FRAMES
+    tilt = 1 + ((number * 3 + 1) % (TILT_FRAMES - 2))
+    return tilt * AZ_FRAMES + az
+
+
+def spot_key(number: int) -> int:
+    az = (number * 7 + 1) % AZ_FRAMES
+    tilt = 1 + ((number * 5 + 2) % (TILT_FRAMES - 2))
+    return tilt * AZ_FRAMES + az
+
+
+def high_frame(kind: str, number: int) -> tuple[int, int]:
+    if kind == "stripe":
+        key = stripe_key(number) & 31
+        if number <= 12:
+            return 0, (number - 9) * 32 + key
+        return 1, (number - 13) * 32 + key
+    key = spot_key(number)
+    slot = min(15, (key // AZ_FRAMES) * 4 + ((key % AZ_FRAMES) >> 1))
+    if kind == "eight":
+        return 2, 1 + slot
+    return 2, 17 + ((number - 1) & 7) * 16 + slot
+
+
+def quantize_axis(desired: int) -> tuple[int, int]:
+    base = desired & ~7
+    rem = desired & 7
+    if rem == 0:
+        return base, 0
+    if rem <= 4:
+        return base, 1
+    return base + 8, 0
+
+
+def low_frame(kind: str, number: int, cx: int, cy: int) -> tuple[int, int, int, int]:
+    # Match Pool_StampBallBlock(): original 8x8 top-left plus one pixel centers
+    # the 7x7 visual, then quantizes to an aligned descriptor.
+    sx = TABLE_OFF_X + cx - BALL_RADIUS
+    sy = TABLE_OFF_Y + cy - BALL_RADIUS
+    bx, qx = quantize_axis(sx + 1)
+    by, qy = quantize_axis(sy + 1)
+    shift = (qy << 1) | qx
+    if kind == "stripe":
+        rotation = (stripe_key(number) >> 2) & 7
+        if number <= 12:
+            return 0, (number - 9) * 32 + rotation * 4 + shift, bx, by
+        return 1, (number - 13) * 32 + rotation * 4 + shift, bx, by
+    key = spot_key(number)
+    high_slot = (key // AZ_FRAMES) * 4 + ((key % AZ_FRAMES) >> 1)
+    rotation = min(3, high_slot >> 2)
+    if kind == "eight":
+        tile = 4 + rotation * 4 + shift
+    else:
+        tile = 20 + ((number - 1) & 7) * 16 + rotation * 4 + shift
+    return 2, tile, bx, by
+
+
+def rack_balls() -> list[tuple[int, int, str, int]]:
+    ax, oy, d, r, dx = RACK_APEX_X, RACK_CENTER_Y, BALL_DIAM, BALL_RADIUS, RACK_DX
+    return [
+        (ax, oy, "solid", 1),
+        (ax + dx, oy - r, "stripe", 9),
+        (ax + dx, oy + r, "solid", 2),
+        (ax + dx * 2, oy - d, "stripe", 10),
+        (ax + dx * 2, oy, "eight", 8),
+        (ax + dx * 2, oy + d, "solid", 3),
+        (ax + dx * 3, oy - r * 3, "solid", 4),
+        (ax + dx * 3, oy - r, "stripe", 11),
+        (ax + dx * 3, oy + r, "stripe", 12),
+        (ax + dx * 3, oy + r * 3, "solid", 5),
+        (ax + dx * 4, oy - d * 2, "stripe", 13),
+        (ax + dx * 4, oy - d, "solid", 6),
+        (ax + dx * 4, oy, "stripe", 14),
+        (ax + dx * 4, oy + d, "stripe", 15),
+        (ax + dx * 4, oy + d * 2, "solid", 7),
+    ]
+
+
+def encode_patch(canvas: list[list[int]]) -> tuple[str, str, int]:
+    unique: list[tuple[int, ...]] = []
+    tile_map: list[int] = []
+    felt_tile = tuple([FELT] * 64)
+    for ty in range(PATCH_H):
+        for tx in range(PATCH_W):
+            tile = tuple(canvas[ty * 8 + y][tx * 8 + x] for y in range(8) for x in range(8))
+            if tile == felt_tile:
+                tile_map.append(0xFF)
+                continue
+            if tile not in unique:
+                unique.append(tile)
+            tile_map.append(unique.index(tile))
+    if len(unique) > STATIC_TILE_SLOTS:
+        raise SystemExit(f"static rack requires {len(unique)} tiles; only {STATIC_TILE_SLOTS} slots exist")
+    while len(unique) < STATIC_TILE_SLOTS:
+        unique.append(felt_tile)
+
+    tile_lines = [
+        "/* Generated by tools/gen_static_rack_tiles.py.",
+        " * P(left,right) is resolved by pool_table.c for extended encoding. */",
+    ]
+    for index, tile in enumerate(unique):
+        tile_lines.append(f"/* STATIC_RACK_{index} */")
+        for row_index in range(8):
+            row = tile[row_index * 8:(row_index + 1) * 8]
+            pairs = [f"P({row[i]},{row[i + 1]})" for i in range(0, 8, 2)]
+            tile_lines.append("\t" + ",".join(pairs) + ",")
+    map_lines = ["/* Generated by tools/gen_static_rack_tiles.py. */"]
+    for row in range(PATCH_H):
+        chunk = tile_map[row * PATCH_W:(row + 1) * PATCH_W]
+        map_lines.append("\t" + ",".join("0xff" if v == 0xFF else str(v) for v in chunk) + ",")
+    return "\n".join(tile_lines) + "\n", "\n".join(map_lines) + "\n", len(set(tile_map) - {0xFF})
+
+
+def generate(low: bool) -> tuple[str, str, int]:
+    asset_path = ASSETS_LOW if low else ASSETS_HIRES
+    banks = [parse_bank(asset_path.read_text(), f"PoolBallBank{i}") for i in range(3)]
+    canvas = [[FELT] * (PATCH_W * 8) for _ in range(PATCH_H * 8)]
+    origin_x = PATCH_TX * 8
+    origin_y = PATCH_TY * 8
+
+    for cx, cy, kind, number in rack_balls():
+        if low:
+            bank, tile, abs_x, abs_y = low_frame(kind, number, cx, cy)
+            sx, sy = abs_x - origin_x, abs_y - origin_y
+        else:
+            bank, tile = high_frame(kind, number)
+            sx = TABLE_OFF_X + cx - BALL_RADIUS - origin_x
+            sy = TABLE_OFF_Y + cy - BALL_RADIUS - origin_y
+        frame = decode_tile(banks[bank], tile)
+        for y in range(8):
+            for x in range(8):
+                value = frame[y][x]
+                if value != TRANSPARENT:
+                    canvas[sy + y][sx + x] = value
+    return encode_patch(canvas)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    high_tiles, high_map, high_count = generate(False)
+    low_tiles, low_map, low_count = generate(True)
+    outputs = ((TILES_HIRES, high_tiles), (MAP_HIRES, high_map),
+               (TILES_LOW, low_tiles), (MAP_LOW, low_map))
+    if args.check:
+        if any(not path.exists() or path.read_text() != text for path, text in outputs):
+            print("static rack includes are stale", file=sys.stderr)
+            return 1
+        print(f"Static racks verified: {high_count} high-fidelity and {low_count} low-flicker unique tiles")
+        return 0
+    for path, text in outputs:
+        path.write_text(text)
+    print(f"Generated static racks: {high_count} high-fidelity and {low_count} low-flicker unique tiles")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

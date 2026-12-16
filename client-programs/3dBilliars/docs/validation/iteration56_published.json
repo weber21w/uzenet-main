@@ -1,0 +1,13 @@
+{
+  "published": true,
+  "id": 43,
+  "room_rom_id": "UZE8BALL",
+  "build": 7,
+  "sha256": "c2fb19be293d0c82d66b517da43c3e8db8c3a44a949c297340d863cf863b9bac",
+  "bytes": 61992,
+  "history_preserved": true,
+  "other_cards_unchanged": true,
+  "download": "https://uzenet.us/api/roms/43/download",
+  "page": "https://uzenet.us/roms.html#uze8ball",
+  "static_download": "https://uzenet.us/downloads/uze8ball-build7/UZE8BALL.UZE"
+}

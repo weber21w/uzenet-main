@@ -1,0 +1,73 @@
+{
+  "passed": true,
+  "base_url": "https://uzenet.us/downloads/uze8ball-build5-race3/",
+  "files": [
+    {
+      "file": "README.txt",
+      "bytes": 708,
+      "sha256": "7b4400455212a2a3931f520e1b96dd9c919c15e0d3ab88b758064c227a14d921",
+      "passed": true
+    },
+    {
+      "file": "contact-validation.json",
+      "bytes": 478,
+      "sha256": "cdc6c0f19f93846cfd031e1b671b47f76de1452f71f07eeea666248124e45649",
+      "passed": true
+    },
+    {
+      "file": "full-match-player-1-pocket-review.png",
+      "bytes": 87936,
+      "sha256": "a0c7383c5c5cfd8fbe1bd04754eeff3c7ff8147b853fe34d1c23154c9c64faa9",
+      "passed": true
+    },
+    {
+      "file": "full-match-player-1.MP4",
+      "bytes": 10887056,
+      "sha256": "60b5da832142629409930e351618a189e293e823095c34e732a55e95aa064671",
+      "passed": true
+    },
+    {
+      "file": "full-match-player-2-pocket-review.png",
+      "bytes": 87992,
+      "sha256": "74c3d274bbcea849f474621f2703140f1c0d4d3872d5e52f633fd51640cd4afb",
+      "passed": true
+    },
+    {
+      "file": "full-match-player-2.MP4",
+      "bytes": 10889394,
+      "sha256": "2b1676dd7fc2c2c7cf14bbb580e13e0f5f058bfefbfc6815d904998b596a71cd",
+      "passed": true
+    },
+    {
+      "file": "player-1-result.png",
+      "bytes": 40469,
+      "sha256": "660e1f14d00de5522f7c4366dbf08b1a6cfe9302420e6846e5888fe9e1f89989",
+      "passed": true
+    },
+    {
+      "file": "player-2-result.png",
+      "bytes": 40484,
+      "sha256": "7f3bb9a85c206d5f30ff93a3fd14437248549e77226fb15ef7ca7d60af0c5a5f",
+      "passed": true
+    },
+    {
+      "file": "validation.json",
+      "bytes": 1822685,
+      "sha256": "b646dd2615d703261a0a1bd8063d2464a3b32b4b8a91b974fe3860925f30928f",
+      "passed": true
+    },
+    {
+      "file": "video-analysis.json",
+      "bytes": 207968,
+      "sha256": "c73b1f1553cf0ee8650e1ac2cb85a47fc73b7442ec8e9754491c7372fe4b992b",
+      "passed": true
+    },
+    {
+      "file": "SHA256SUMS.txt",
+      "bytes": 895,
+      "sha256": "d4131b26c0d5fc0a428d08f19e6ee43346b62c0c6ffce45a2ce51c04f125bc87",
+      "passed": true
+    }
+  ],
+  "rom_unchanged": true
+}

@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 output=${1:-/tmp/uze8ball-match-planner.so}
 cc -shared -fPIC -O2 -ffunction-sections -fdata-sections \
-  -Itools/host_stub -I. -DVIDEO_MODE=13 -DSCROLLING=0 \
+  -Itools/host_stub -I. -DVIDEO_MODE=13 -DPOOL_FAST_VISUALS=1 -DPHYSICS_MAX_SUBSTEPS=8 -DSCROLLING=0 \
   -DVRAM_TILES_H=24 -DSCREEN_TILES_H=24 -DSCREEN_TILES_V=17 -DVRAM_TILES_V=17 \
   -DMAX_SPRITES=24 -DRAM_TILES_COUNT=16 -DPOOL_RAM_TILE_BUDGET=16 \
   -DPOOL_COMPACT_MODE13=1 -DPOOL_ROM_ONLY_BALL_RENDERER=1 \

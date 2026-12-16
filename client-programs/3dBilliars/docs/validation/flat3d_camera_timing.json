@@ -1,0 +1,351 @@
+{
+  "rom": "/tmp/3dbilliars-camera-lock-timing/TESTED.UZE",
+  "program_sha256": "2ba67074bbc39ce202a5dbda59282175dc585989df378f80c193386e5d24e624",
+  "controller_only": true,
+  "state_writes": 0,
+  "power": 250,
+  "shot_fields": 660,
+  "physics_ticks": 237,
+  "effective_physics_hz": 21.55,
+  "final_state": 4,
+  "stack_guard_bytes": 64,
+  "capture_step_fields": null,
+  "final_ball_bytes": "cd778d00ad7c2c000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000042d4750064c046000000000000000000000000000000000000000000e6ee00005ccbffff744b000000000100000101000000000000009ba9900034ea200000000000000000000000000000000000000000004e11ffff0f090000f0a3ffff0000020000020900000000000000f0a9840044024a000000000000000000000000000000000000000000a6e3000025deffffe88fffff0000010000030200000000000000796f95009694190000000000000000000000000000000000000000008f86ffff76cb00001c9fffff0000020000040a000000000000000bd69800e140280000000000000000000000000000000000000000009c940000a130ffffb7eaffff00000300000508000000000000003e558d00f1bd4b000000000000000000000000000000000000000000949e0000a7c4ffff05c00000000001000006030000000000000016b9a000d298110000000000000000000000000000000000000000006b390000d113ffff9aafffff0000010000070400000000000000e9219f006cad20000000000000000000000000000000000000000000e54effff82a1ffffdb9e00000000020000080b00000000000000d0ea9f00ca712e000000000000000000000000000000000000000000091e0000c19effffe9ea00000000020000090c00000000000000d7a8a100dba940000000000000000000000000000000000000000000d702ffff74e2ffff2be8ffff00000100000a0500000000000000b33c6900b0b7380000000000000000000000000000000000000000006e36ffffe466ffff3e26000000000200000b0d00000000000000a74da7009a9e17000000000000000000000000000000000000000000a37800008126ffffb13c000000000100000c060000000000000048d9a800b5af250000000000000000000000000000000000000000001255ffffe6c6ffffcdb5000000000200000d0e0000000000000021bda800cab43100000000000000000000000000000000000000000079c0ffff1aa9000062b5000000000200000e0f0000000000000019909f00a5854900000000000000000000000000000000000000000056c400004ef9ffff29a4000000000100000f0700000000000000",
+  "observations": [
+    {
+      "field": 20,
+      "state": 10,
+      "physics_ticks": 4,
+      "completed_ticks": 4,
+      "cue_x": 5703770,
+      "cue_y": 2621440
+    },
+    {
+      "field": 36,
+      "state": 10,
+      "physics_ticks": 10,
+      "completed_ticks": 9,
+      "cue_x": 8394354,
+      "cue_y": 2619965
+    },
+    {
+      "field": 52,
+      "state": 10,
+      "physics_ticks": 15,
+      "completed_ticks": 14,
+      "cue_x": 8402973,
+      "cue_y": 2614715
+    },
+    {
+      "field": 68,
+      "state": 10,
+      "physics_ticks": 21,
+      "completed_ticks": 20,
+      "cue_x": 8693340,
+      "cue_y": 2610480
+    },
+    {
+      "field": 84,
+      "state": 10,
+      "physics_ticks": 27,
+      "completed_ticks": 26,
+      "cue_x": 8890658,
+      "cue_y": 2647533
+    },
+    {
+      "field": 100,
+      "state": 10,
+      "physics_ticks": 32,
+      "completed_ticks": 32,
+      "cue_x": 8976637,
+      "cue_y": 2708069
+    },
+    {
+      "field": 116,
+      "state": 10,
+      "physics_ticks": 38,
+      "completed_ticks": 37,
+      "cue_x": 9051544,
+      "cue_y": 2760809
+    },
+    {
+      "field": 132,
+      "state": 10,
+      "physics_ticks": 43,
+      "completed_ticks": 43,
+      "cue_x": 9115559,
+      "cue_y": 2805881
+    },
+    {
+      "field": 148,
+      "state": 10,
+      "physics_ticks": 49,
+      "completed_ticks": 48,
+      "cue_x": 9172817,
+      "cue_y": 2846197
+    },
+    {
+      "field": 164,
+      "state": 10,
+      "physics_ticks": 56,
+      "completed_ticks": 56,
+      "cue_x": 9223101,
+      "cue_y": 2881603
+    },
+    {
+      "field": 180,
+      "state": 10,
+      "physics_ticks": 63,
+      "completed_ticks": 62,
+      "cue_x": 9252045,
+      "cue_y": 2901983
+    },
+    {
+      "field": 196,
+      "state": 10,
+      "physics_ticks": 69,
+      "completed_ticks": 68,
+      "cue_x": 9267921,
+      "cue_y": 2913161
+    },
+    {
+      "field": 212,
+      "state": 10,
+      "physics_ticks": 75,
+      "completed_ticks": 74,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 228,
+      "state": 10,
+      "physics_ticks": 80,
+      "completed_ticks": 80,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 244,
+      "state": 10,
+      "physics_ticks": 86,
+      "completed_ticks": 86,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 260,
+      "state": 10,
+      "physics_ticks": 92,
+      "completed_ticks": 92,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 276,
+      "state": 10,
+      "physics_ticks": 98,
+      "completed_ticks": 98,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 292,
+      "state": 10,
+      "physics_ticks": 104,
+      "completed_ticks": 104,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 308,
+      "state": 10,
+      "physics_ticks": 110,
+      "completed_ticks": 109,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 324,
+      "state": 10,
+      "physics_ticks": 116,
+      "completed_ticks": 115,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 340,
+      "state": 10,
+      "physics_ticks": 121,
+      "completed_ticks": 121,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 356,
+      "state": 10,
+      "physics_ticks": 127,
+      "completed_ticks": 127,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 372,
+      "state": 10,
+      "physics_ticks": 133,
+      "completed_ticks": 133,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 388,
+      "state": 10,
+      "physics_ticks": 139,
+      "completed_ticks": 139,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 404,
+      "state": 10,
+      "physics_ticks": 145,
+      "completed_ticks": 145,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 420,
+      "state": 10,
+      "physics_ticks": 151,
+      "completed_ticks": 150,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 436,
+      "state": 10,
+      "physics_ticks": 157,
+      "completed_ticks": 156,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 452,
+      "state": 10,
+      "physics_ticks": 163,
+      "completed_ticks": 162,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 468,
+      "state": 10,
+      "physics_ticks": 168,
+      "completed_ticks": 168,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 484,
+      "state": 10,
+      "physics_ticks": 174,
+      "completed_ticks": 174,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 500,
+      "state": 10,
+      "physics_ticks": 180,
+      "completed_ticks": 180,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 516,
+      "state": 10,
+      "physics_ticks": 186,
+      "completed_ticks": 186,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 532,
+      "state": 10,
+      "physics_ticks": 192,
+      "completed_ticks": 192,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 548,
+      "state": 10,
+      "physics_ticks": 198,
+      "completed_ticks": 197,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 564,
+      "state": 10,
+      "physics_ticks": 204,
+      "completed_ticks": 203,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 580,
+      "state": 10,
+      "physics_ticks": 209,
+      "completed_ticks": 209,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 596,
+      "state": 10,
+      "physics_ticks": 215,
+      "completed_ticks": 215,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 612,
+      "state": 10,
+      "physics_ticks": 221,
+      "completed_ticks": 221,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 628,
+      "state": 10,
+      "physics_ticks": 227,
+      "completed_ticks": 227,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 644,
+      "state": 10,
+      "physics_ticks": 233,
+      "completed_ticks": 233,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    },
+    {
+      "field": 660,
+      "state": 4,
+      "physics_ticks": 237,
+      "completed_ticks": 237,
+      "cue_x": 9271245,
+      "cue_y": 2915501
+    }
+  ],
+  "completed_step_clock": {
+    "elapsed_video_fields": 643,
+    "elapsed_seconds": 10.716666666666667,
+    "simulated_seconds": 10.7239990234375,
+    "time_scale": 1.000684201253888,
+    "maximum_lag_video_fields": 7
+  }
+}

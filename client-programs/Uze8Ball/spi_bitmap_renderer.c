@@ -94,11 +94,15 @@ static void bitmap_commit(void){
  bitmap_front=next;bitmap_pending=0;gBitmapFrames++;
  m74_config=M74_CFG_ENABLE|M74_CFG_PAL_SRC_ROM;
 }
-static void clear_dirty(void){for(u8 row=0;row<17;row++){dirty[row*2]=255;dirty[row*2+1]=0;}}
+/* Twelve two-tile groups fit in the existing two bytes per tile row.
+ * Keep separated moving balls from forcing a redraw of the empty space
+ * between them; this matters once a hard break spreads across the table. */
+static void clear_dirty(void){memset(dirty,0,sizeof dirty);}
 static void mark_range(u8 first,u8 last,u8 row){
- u8* span=dirty+(u16)row*2;
- if(first<span[0])span[0]=first;
- if(last>span[1])span[1]=last;
+ u8 start=first>>1,end=last>>1;
+ u16 bits=((2U<<end)-1U)^((1U<<start)-1U);
+ u8* mask=dirty+(u16)row*2;
+ mask[0]|=(u8)bits;mask[1]|=(u8)(bits>>8);
 }
 static void mark_object(u8 x,u8 y){
  if(x>=192 || y>=136)return;
@@ -161,10 +165,7 @@ static void blit_row(u8 first,u8 last,u8 y,u8 x,u8 top,const u8* source,u8 tint)
  }
 
 }
-static void render_span(u16 base,u8 ty,u8 first_tile,u8 last_tile){
- u8 first=first_tile*8,last=(last_tile+1)*8;
- for(u8 row=0;row<8;row++){
-  u8 y=ty*8+row;
+static void background_row(u8 ty,u8 row,u8 first_tile,u8 last_tile){
   u8* dst=bitmap_pixels;
   const u8* map=vram+(u16)ty*24+first_tile;
   u8 tiles=last_tile-first_tile+1;
@@ -179,8 +180,22 @@ static void render_span(u16 base,u8 ty,u8 first_tile,u8 last_tile){
     do{u8 pair=pgm_read_byte(src++);*dst++=(pair<<4)|(pair>>4);}while(--bytes);
    }
   }while(--tiles);
-  for(u8 i=0;i<16;i++){
-   if(bitmap_balls[i].x<192 && (u8)(y-bitmap_balls[i].y)<8)
+ }
+static void render_span(u16 base,u8 ty,u8 first_tile,u8 last_tile){
+ u8 first=first_tile*8,last=(last_tile+1)*8;
+ u8 visible[16],count=0,top=ty*8;
+ for(u8 i=0;i<16;i++){
+  const struct BitmapBall* b=&bitmap_balls[i];
+  if(b->x<last && b->x+8>first && b->y<top+8 && b->y+8>top)visible[count++]=i;
+ }
+ for(u8 row=0;row<8;row++){
+  u8 y=ty*8+row;
+  if(bitmap_physics && ty>=4 && ty<16)
+   spi_read(0x9000U+(u16)(y-32)*96+(first>>1),bitmap_pixels,(last-first)>>1);
+  else background_row(ty,row,first_tile,last_tile);
+  for(u8 n=0;n<count;n++){
+   u8 i=visible[n];
+   if((u8)(y-bitmap_balls[i].y)<8)
     blit_row(first,last,y,bitmap_balls[i].x,bitmap_balls[i].y,ball_source(bitmap_balls[i].code),ball_tint(bitmap_balls[i].code));
   }
   for(u8 i=0;i<overlay_count;i++){
@@ -218,6 +233,11 @@ void Pool_RenderInit(void){
  m74_config=0;
  release_sd_bus();
  bitmap_ready=SpiRamInit();
+ Pool_DrawTable();
+ for(u8 y=32;y<128;y++){
+  background_row(y>>3,y&7,0,23);
+  spi_write(0x9000U+(u16)(y-32)*96,bitmap_pixels,96);
+ }
  memset(bitmap_rows,0,sizeof bitmap_rows);
  for(u8 row=0;row<13;row++)bitmap_rows[row].config=4;
  memset(bitmap_rows[0].data,0x11,96);
@@ -284,8 +304,13 @@ void Pool_RenderEnd(void){
     if(vram[cell]!=map_row[tx]){mark_range(tx,tx,ty);map_row[tx]=vram[cell];changed=1;}
    }
   }
-  u8 first=dirty[ty*2],last=dirty[ty*2+1];
-  if(first<24){
+  u16 mask=(u16)dirty[ty*2]|((u16)dirty[ty*2+1]<<8);
+  u8 group=0;
+  while(mask){
+   while(!(mask&1)){mask>>=1;group++;}
+   u8 first=group*2;
+   do{mask>>=1;group++;}while(mask&1);
+   u8 last=group*2-1;
    changed_frame=1;
    if(first<3 && ty>=4 && ty<16)left_dirty=1;
    render_span(base,ty,first,last);

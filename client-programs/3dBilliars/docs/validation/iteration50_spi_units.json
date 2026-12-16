@@ -1,0 +1,27 @@
+{
+  "rom_sha256": "425bc41770c545286f53ea5a0089180d688bdd3d55249f045395ceb6fde601ab",
+  "file_bytes": 61992,
+  "program_bytes": 58560,
+  "spi_ram_banks": 2,
+  "dependency_bytes": 40,
+  "tests": [
+    {
+      "name": "physics_rules_and_math",
+      "command": "sh tools/run_host_tests.sh",
+      "exit_code": 0,
+      "log_sha256": "a581267d5b35b4051e61bfc0fc29af4e0868d3aa3b64d055002ce70c3e7f9adc"
+    },
+    {
+      "name": "uzenet_protocol_input_blocks_and_clock",
+      "command": "sh tools/run_uzenet_tests.sh",
+      "exit_code": 0,
+      "log_sha256": "220281cfd26989fd4dbded2ac3a46f355b21be4e4ee803791a0ecc504fcecc00"
+    },
+    {
+      "name": "bitmap_pixel_oracle",
+      "command": "sh tools/run_bitmap_tests.sh",
+      "exit_code": 0,
+      "log_sha256": "a2e44af3ca222658756c4315be45919c8543c6ec6322bab255c4ad0fecb5386f"
+    }
+  ]
+}

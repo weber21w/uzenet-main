@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "scope": "Early-eight loss rule only",
+  "rom_sha256": "d356a7e330e1fc53c4709fcaef0d2b6f75225141d80e3d39dd126e0949a78748",
+  "controller_only": true,
+  "state_writes": 0,
+  "shooting_player": 0,
+  "score": [
+    0,
+    1
+  ],
+  "foul": "FOUL_EIGHT_EARLY",
+  "opponent_awarded_match": true,
+  "source_receipt": "default/features-emulator-final/result.json"
+}

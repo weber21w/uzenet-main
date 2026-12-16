@@ -1,0 +1,8 @@
+/build/
+/default/*
+!/default/Makefile
+!/default/Makefile.mode13
+/tools/packing_verify_build/
+
+__pycache__/
+*.pyc

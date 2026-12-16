@@ -596,6 +596,12 @@ static u8 ApplyShot(Ball* cue, u16 ang_deg, u8 power, s8 ex, s8 ey, u8 elevation
 	fix upy=vxh;
 	fix p=FX_DIV(FX_FROM_INT(power),FX_FROM_INT(255));
 	fix vmag=FX_MUL(FX_FROM_INT(220),p);
+	/* Retain the established touch-shot range, then reserve the top of the
+	 * meter for a full break. CPU potting powers (<=205) remain unchanged. */
+	if(power>208){
+		u16 extra=(u16)(power-208);
+		vmag+=FX_FROM_INT(extra*extra)/5;
+	}
 	fix exf=fx_from_s8_div128(ex);
 	fix eyf=fx_from_s8_div128(ey);
 	fix side_mag;

@@ -1,0 +1,30 @@
+{
+  "room_rom_id": "UZE8BALL",
+  "catalog_id": 43,
+  "rom_build": 5,
+  "rom_sha256": "d69bfedc557688cbe00fb5bf250c93b2c7f1b9334d0152bb1c2b553e57bae961",
+  "directory": "uze8ball-build5-race3",
+  "files": {
+    "README.txt": "7b4400455212a2a3931f520e1b96dd9c919c15e0d3ab88b758064c227a14d921",
+    "contact-validation.json": "cdc6c0f19f93846cfd031e1b671b47f76de1452f71f07eeea666248124e45649",
+    "full-match-player-1-pocket-review.png": "a0c7383c5c5cfd8fbe1bd04754eeff3c7ff8147b853fe34d1c23154c9c64faa9",
+    "full-match-player-1.MP4": "60b5da832142629409930e351618a189e293e823095c34e732a55e95aa064671",
+    "full-match-player-2-pocket-review.png": "74c3d274bbcea849f474621f2703140f1c0d4d3872d5e52f633fd51640cd4afb",
+    "full-match-player-2.MP4": "2b1676dd7fc2c2c7cf14bbb580e13e0f5f058bfefbfc6815d904998b596a71cd",
+    "player-1-result.png": "660e1f14d00de5522f7c4366dbf08b1a6cfe9302420e6846e5888fe9e1f89989",
+    "player-2-result.png": "7f3bb9a85c206d5f30ff93a3fd14437248549e77226fb15ef7ca7d60af0c5a5f",
+    "validation.json": "b646dd2615d703261a0a1bd8063d2464a3b32b4b8a91b974fe3860925f30928f",
+    "video-analysis.json": "c73b1f1553cf0ee8650e1ac2cb85a47fc73b7442ec8e9754491c7372fe4b992b",
+    "SHA256SUMS.txt": "d4131b26c0d5fc0a428d08f19e6ee43346b62c0c6ffce45a2ce51c04f125bc87"
+  },
+  "score": [
+    3,
+    1
+  ],
+  "shots": 45,
+  "recorded_fields": [
+    49460,
+    49461
+  ],
+  "maximum_phase_lag_fields": 3
+}

@@ -1,0 +1,15 @@
+{
+  "rom_sha256": "2ba67074bbc39ce202a5dbda59282175dc585989df378f80c193386e5d24e624",
+  "shared_contract_sha256": "effdcfd52cf3ed4194e0c1f11aeaee708a8137bfc47859ca41cfe18afc9830dc",
+  "pinned_inputs_unchanged": 45,
+  "compatibility": "0x0a3f1f64",
+  "published": false,
+  "camera_poses": 9,
+  "camera_maximum_redraw_fields": 3,
+  "static_sram_bytes": 3263,
+  "program_bytes": 60380,
+  "one_padded_uze": true,
+  "hardware_tested": false,
+  "production_wan_tested": false,
+  "shot_start_camera_lock": true
+}

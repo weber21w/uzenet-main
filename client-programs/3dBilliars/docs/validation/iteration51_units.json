@@ -1,0 +1,33 @@
+{
+  "rom_sha256": "d69bfedc557688cbe00fb5bf250c93b2c7f1b9334d0152bb1c2b553e57bae961",
+  "file_bytes": 61992,
+  "program_bytes": 59328,
+  "spi_ram_banks": 2,
+  "dependency_bytes": 40,
+  "tests": [
+    {
+      "name": "physics_rules_and_math",
+      "command": "sh tools/run_host_tests.sh",
+      "exit_code": 0,
+      "log_sha256": "ac179ed477848e5994af16caa77946fec21dea898daaf71f8d7de967ce084928"
+    },
+    {
+      "name": "uzenet_protocol_blocks_and_clock",
+      "command": "sh tools/run_uzenet_tests.sh",
+      "exit_code": 0,
+      "log_sha256": "46f8d39b7d5141c2db11c7a2f0b7de7083dd06a7ee5ecd89166d46da6c5721c4"
+    },
+    {
+      "name": "bitmap_pixel_oracle",
+      "command": "sh tools/run_bitmap_tests.sh",
+      "exit_code": 0,
+      "log_sha256": "a2e44af3ca222658756c4315be45919c8543c6ec6322bab255c4ad0fecb5386f"
+    },
+    {
+      "name": "pocket_geometry_and_bounces",
+      "command": "sh tools/run_geometry_tests.sh",
+      "exit_code": 0,
+      "log_sha256": "8c9ee23b90b1048eecf87b78ea0560d839790e31ff91accb9af8c19edbb3c292"
+    }
+  ]
+}

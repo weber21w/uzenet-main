@@ -1,0 +1,10 @@
+{
+  "rom_sha256": "d356a7e330e1fc53c4709fcaef0d2b6f75225141d80e3d39dd126e0949a78748",
+  "native_recording": true,
+  "video": "iteration54_practice.mp4",
+  "video_sha256": "ef5dde237fbea5a97c3a9cd669d5ef480f470081dfad2d799ae5719ffa46f98b",
+  "audio_samples": 359424,
+  "audio_peak": 0.35341283679008484,
+  "audio_rms": 0.023013103753328323,
+  "non_silent_unclipped": true
+}

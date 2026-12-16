@@ -1,0 +1,101 @@
+make: Entering directory '/tmp/3dBilliars'
+sha256sum --check --quiet kernel/SHA256SUMS.txt
+make -C default UZENET=1 KERNEL_DIR="/tmp/3dBilliars/kernel" UZEBIN_DIR="/tmp/3dBilliars/build/bin/" all
+make[1]: Entering directory '/tmp/3dBilliars/default'
+avr-gcc -mmcu=atmega644 -Wall -Wextra -Os -mcall-prologues -fno-inline-small-functions -fno-inline-functions-called-once -std=gnu99 -DF_CPU=28636360UL -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -gdwarf-2 -DVIDEO_MODE=748 -DINTRO_LOGO=0 -DSCROLLING=0 -DVRAM_TILES_H=24 -DSCREEN_TILES_V=17 -DFRAME_LINES=136 -DFIRST_RENDER_LINE=60 -DCONTROLLERS_VSYNC_READ=0 -DSNES_MOUSE=0 -DPOOL_SPI_BITMAP=1 -DPOOL_UZENET=1 -DPOOL_CPU_PLAYER=0 -DPOOL_CPU_BANK_SHOTS=1 -DPOOL_CPU_COMBO_SHOTS=0 -DPOOL_COMPACT_MODE13=1 -DPOOL_ROM_ONLY_BALL_RENDERER=1 -DPOOL_USE_INTERNAL_STRIPE_ATLAS=0 -DPOOL_BALL_AZ_FRAMES=8 -DPOOL_BALL_TILT_FRAMES=4 -DPOOL_MODE13_NATIVE_PACKING=0 -DPOOL_TILE_BASE=128 -DPOOL_LOW_FLICKER_BALLS=1 -DPOOL_SMALL_BALL_ASSETS=1 -DPOOL_FAST_VISUALS=1 -DPOOL_DRAW_CUE_STICK=1 -DPHYSICS_MAX_SUBSTEPS=4 -DNO_EEPROM_FORMAT=1 -include ../bitmap_config.h -DUART=3 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 -DPOOL_NO_AUDIO=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DMIXER_WAVES=\"pool_waves.inc\" -DNO_PC_TREMOLO=1 -DNO_PC_SLIDE=1 -DNO_PC_LOOP=1 -DNO_CHAN_EXPRESSION=1 -I.. -I/tmp/3dBilliars/kernel -Idep -MMD -MP -MF dep/spi_bitmap_renderer.o.d -O2 -flto -ftoplevel-reorder -c ../spi_bitmap_renderer.c -o spi_bitmap_renderer.o
+python3 ../tools/package_uze.py --generate dep --profile '-DVIDEO_MODE=748 -DINTRO_LOGO=0 -DSCROLLING=0 -DVRAM_TILES_H=24 -DSCREEN_TILES_V=17 -DFRAME_LINES=136 -DFIRST_RENDER_LINE=60 -DCONTROLLERS_VSYNC_READ=0 -DSNES_MOUSE=0 -DPOOL_SPI_BITMAP=1 -DPOOL_UZENET=1 -DPOOL_CPU_PLAYER=0 -DPOOL_CPU_BANK_SHOTS=1 -DPOOL_CPU_COMBO_SHOTS=0 -DPOOL_COMPACT_MODE13=1 -DPOOL_ROM_ONLY_BALL_RENDERER=1 -DPOOL_USE_INTERNAL_STRIPE_ATLAS=0 -DPOOL_BALL_AZ_FRAMES=8 -DPOOL_BALL_TILT_FRAMES=4 -DPOOL_MODE13_NATIVE_PACKING=0 -DPOOL_TILE_BASE=128 -DPOOL_LOW_FLICKER_BALLS=1 -DPOOL_SMALL_BALL_ASSETS=1 -DPOOL_FAST_VISUALS=1 -DPOOL_DRAW_CUE_STICK=1 -DPHYSICS_MAX_SUBSTEPS=4 -DNO_EEPROM_FORMAT=1 -include ../bitmap_config.h -DUART=3 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 -DPOOL_NO_AUDIO=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DMIXER_WAVES=\"pool_waves.inc\" -DNO_PC_TREMOLO=1 -DNO_PC_SLIDE=1 -DNO_PC_LOOP=1 -DNO_CHAN_EXPRESSION=1'
+printf 'spiram=2\n' >> dep/gameinfo.properties
+avr-gcc -mmcu=atmega644 -Wall -Wextra -Os -mcall-prologues -fno-inline-small-functions -fno-inline-functions-called-once -std=gnu99 -DF_CPU=28636360UL -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -gdwarf-2 -DVIDEO_MODE=748 -DINTRO_LOGO=0 -DSCROLLING=0 -DVRAM_TILES_H=24 -DSCREEN_TILES_V=17 -DFRAME_LINES=136 -DFIRST_RENDER_LINE=60 -DCONTROLLERS_VSYNC_READ=0 -DSNES_MOUSE=0 -DPOOL_SPI_BITMAP=1 -DPOOL_UZENET=1 -DPOOL_CPU_PLAYER=0 -DPOOL_CPU_BANK_SHOTS=1 -DPOOL_CPU_COMBO_SHOTS=0 -DPOOL_COMPACT_MODE13=1 -DPOOL_ROM_ONLY_BALL_RENDERER=1 -DPOOL_USE_INTERNAL_STRIPE_ATLAS=0 -DPOOL_BALL_AZ_FRAMES=8 -DPOOL_BALL_TILT_FRAMES=4 -DPOOL_MODE13_NATIVE_PACKING=0 -DPOOL_TILE_BASE=128 -DPOOL_LOW_FLICKER_BALLS=1 -DPOOL_SMALL_BALL_ASSETS=1 -DPOOL_FAST_VISUALS=1 -DPOOL_DRAW_CUE_STICK=1 -DPHYSICS_MAX_SUBSTEPS=4 -DNO_EEPROM_FORMAT=1 -include ../bitmap_config.h -DUART=3 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 -DPOOL_NO_AUDIO=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DMIXER_WAVES=\"pool_waves.inc\" -DNO_PC_TREMOLO=1 -DNO_PC_SLIDE=1 -DNO_PC_LOOP=1 -DNO_CHAN_EXPRESSION=1 -I.. -I/tmp/3dBilliars/kernel -Idep -MMD -MP -MF dep/pool_net.o.d  -flto -ftoplevel-reorder -c ../pool_net.c -o pool_net.o
+avr-gcc -mmcu=atmega644 -flto -Wl,--relax,--gc-sections,-Map=3dBilliars.map -T/tmp/3dBilliars/kernel/uzebox_linkscript.x uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o spiram.o uzeboxSoundEngine.o billiards_game.o uze_billiards.o pool_table.o pool_math_tables.o pool_ball_frames.o pool_ball_palette.o spi_bitmap_renderer.o mode13_ball_assets.o mode13_palette.o pool_audio.o pool_net.o pool_net_avr.o un_minimal.o un_wire.o -o 3dBilliars.elf
+python3 ../tools/verify_bitmap_memory.py 3dBilliars.elf
+Bitmap static end 0x0dbb; 69 bytes before reserved palette; 400-byte main stack; 64-byte guard fits
+avr-objcopy -O ihex -R .eeprom 3dBilliars.elf 3dBilliars.hex
+python3 ../tools/package_uze.py --hex 3dBilliars.hex
+/tmp/3dBilliars/build/bin/packrom 3dBilliars.hex 3dBilliars.uze dep/gameinfo.properties
+
+	Packing file: [3dBilliars.hex]->[3dBilliars.uze]
+	Game Name: 3dBilliars
+Warning: author truncated to 31 bytes to preserve zero termination.
+	Author: Lee Weber / OpenAI development
+	Year: 2026
+	Unknown Option [genre=Sports]
+Warning: description truncated to 63 bytes to preserve zero termination.
+	Description: Flat shaded 8-ball. SPI RAM required. Uze8Ball build 7 crosspla
+	SPI RAM banks: 2
+	CRC32: 0xdeb63229
+	Program size: 60636
+	Padding program area to 60K (+512-byte header)
+	Dependency file: dep/uze8ball-data.bin
+	Dependency size: 40
+	Total Size(ROM+Header+Dependency): 61992
+python3 ../tools/package_uze.py --uze 3dBilliars.uze --payload dep/uze8ball-data.bin
+Verified single padded .uze: 61992 bytes, embedded payload 40 bytes
+avr-objdump -h -S 3dBilliars.elf > 3dBilliars.lss
+avr-size -C --mcu=atmega644 3dBilliars.elf
+AVR Memory Usage
+----------------
+Device: atmega644
+
+Program:   60636 bytes (92.5% Full)
+(.text + .data + .bootloader)
+
+Data:       3259 bytes (79.6% Full)
+(.data + .bss + .noinit)
+
+
+rm 3dBilliars.hex
+make[1]: Leaving directory '/tmp/3dBilliars/default'
+sh tools/run_host_tests.sh
+Pocket geometry: rendered wells, six slow/fast approaches, drop endpoints, departing jaws and fast head-on collisions: PASS
+Pocket geometry: rendered wells, six slow/fast approaches, drop endpoints, departing jaws and fast head-on collisions: PASS
+Glancing/spin contacts: 6804 ball pairs conserve momentum; 1512 jaws and 504 rails respect approach direction and kinetic-energy bounds: PASS
+Quarter-degree shot direction, practice editor/overlap rejection, SPI snapshot/retry/pause, result panel and one-button rematch: PASS
+Title options: cursor wrap, no rack/balls, controls return, race selection/wrap and practice launch: PASS
+Mouse merge, sign/magnitude, sensitivity filtering, quarter aim, power/spin/elevation, click edges and context controls: PASS
+iteration17 rail physics: PASS
+iteration17 cue-strike model: PASS
+iteration18 adaptive substeps: PASS
+iteration48 friction cannot reverse slip/rolling speed; moving and spinning balls settle: PASS
+iteration49 32-bit fixed square root matches exact 64-bit reference: PASS
+iteration49 fast texture rotation stays close to full precision; high spins fall back: PASS
+iteration49 atomic sprite commit, pixel motion, stable full rack and RAM budget: PASS
+persistent sprite list, moving-ball priority, and one-tile ball mode: PASS
+iteration46 sixteen one-RAM-tile balls: PASS
+persistent sprite list, moving-ball priority, and one-tile ball mode: PASS
+iteration45 physics broad phase and pocket culling: PASS
+iteration18 push-shot classifier: PASS
+iteration24 called-pocket rules: PASS
+iteration32 game-shell/static-rack states: PASS
+Joypad aim: one-degree taps, delayed slow repeat, fast modifier, reversal, conflicting directions and wrap: PASS
+iteration41 cue-stick animation: PASS
+iteration43 race scoring and alternating breakers: PASS
+iteration28 break options and 8-ball respot: PASS
+iteration36 CPU combinations, banks, and legal safety planning: PASS
+iteration36 CPU combinations, banks, and legal safety planning: PASS
+iteration36 CPU combinations, banks, and legal safety planning: PASS
+iteration36 CPU combinations, banks, and legal safety planning: PASS
+queued audio, strongest-impact coalescing and soft/hard impact timbres: PASS
+Mode 13 background packing verified: 2848 bytes converted exactly
+Low-flicker ball assets verified: 356 tile-aligned 7x7 frames
+Ball art verified: 356 one-tile frames, 353 preserved high-fidelity frames, 48 shrink frames
+Ball identity: 420 poses/offsets retain white stripe caps or coloured solid faces: PASS
+Static racks verified: 18 high-fidelity and 13 low-flicker unique tiles
+Pocket-art verification passed: all six openings match the supplied native reference.
+cue stick tile asset: PASS (24 tiles, 768 bytes)
+Mode 13 page-anchor placement verified: PoolTableTiles @ 0x0100
+Compact SFX waves verified: exact stock waves 2/3/4, 1792 ROM bytes saved
+iteration46 one-RAM-tile live balls, fidelity fallback, persistent sprites, faster break physics, extended packing, gameplay, CPU, audio, and art validation: PASS
+sh tools/run_uzenet_tests.sh
+Prematch names: missing-name polling, casing, 20-byte bounds, empty names, fragmented replies, retained RX, invalid metadata and three-second synchronized intro: PASS
+Uzenet GPIO entry, framing, retries, lockstep physics, controls, checks, cancel and faults: PASS
+Video clock: stable, byte rollover, torn ISR reads and full counter wrap: PASS
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.011s
+
+OK
+Verified single padded .uze: 61960 bytes, embedded payload 8 bytes
+sh tools/run_bitmap_tests.sh
+Flat 3D: camera/pockets, dirty restoration against full redraw, depth ordering, stripe caps, both buffers, atomic publication and interrupted SPI retry: PASS
+Flat polygon table spans: 4506 source bytes
+make: Leaving directory '/tmp/3dBilliars'

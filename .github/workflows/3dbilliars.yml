@@ -1,0 +1,106 @@
+name: 3dBilliars build and latest download
+
+on:
+  push:
+    branches: [main]
+    paths: ['client-programs/3dBilliars/**', '.github/workflows/3dbilliars.yml']
+  pull_request:
+    paths: ['client-programs/3dBilliars/**', '.github/workflows/3dbilliars.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Finish a running publication, then build the latest queued source push.
+concurrency:
+  group: 3dbilliars-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install AVR and host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gcc-avr binutils-avr avr-libc python3-pil
+      - name: Build ROM and run regression, packaging and memory checks
+        working-directory: client-programs/3dBilliars
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+        run: make -j2 ci-release
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: 3dbilliars-${{ github.sha }}
+          path: client-programs/3dBilliars/build/ci-release/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: 3dbilliars-${{ github.sha }}
+          path: release
+      - name: Publish latest successful 3dBilliars build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum --check SHA256SUMS.txt
+          # Unrelated main changes do not suppress this game's download. Skip
+          # only if newer game sources or workflow inputs superseded this build.
+          head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          current_tree=$(gh api "repos/$GH_REPO/contents/client-programs?ref=$head" --jq '.[] | select(.name == "3dBilliars") | .sha')
+          current_workflow=$(gh api "repos/$GH_REPO/contents/.github/workflows/3dbilliars.yml?ref=$head" --jq .sha)
+          export CURRENT_TREE="$current_tree" CURRENT_WORKFLOW="$current_workflow"
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          info=json.loads(Path('build.json').read_text())
+          assert info['source_commit']==os.environ['SOURCE_COMMIT']
+          assert info['rom_sha256']==hashlib.sha256(Path('3DBILLRD.UZE').read_bytes()).hexdigest()
+          fresh=(info['source_tree']==os.environ['CURRENT_TREE'] and info['workflow_blob']==os.environ['CURRENT_WORKFLOW'])
+          Path('fresh').write_text('yes' if fresh else 'no')
+          Path('notes.md').write_text(
+              'Automatically built from main after host regressions, the SPI framebuffer oracle, packaging and memory checks passed.\n\n'
+              'Copy only 3DBILLRD.UZE to SD. Its padded image contains all runtime assets and its dependency manifest. Requires 128 KiB SPI RAM. Crossplay requires the matching power-r1 Uze8Ball build and the same race setting.\n\n'
+              f"Source: {info['source_url']}\n\nSHA-256: {info['rom_sha256']}\n\n"
+              f"Flash: {info['flash_bytes']} / {info['flash_limit_bytes']} bytes; static SRAM: {info['static_sram_bytes']} bytes.\n\n"
+              'This rolling download is the latest successful source build; automatic host checks do not establish a new full WAN or hardware qualification.\n')
+          PY
+          if [[ "$(cat fresh)" != yes ]]; then
+            echo 'A newer 3dBilliars source/workflow push superseded this build; preserving the current download.'
+            exit 0
+          fi
+          tag=3dbilliars-latest
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$SOURCE_COMMIT" -F force=true >/dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SOURCE_COMMIT" >/dev/null
+          fi
+          if gh release view "$tag" --json id >/dev/null 2>&1; then
+            gh release upload "$tag" 3DBILLRD.UZE SHA256SUMS.txt build.json --clobber
+            gh release edit "$tag" --title '3dBilliars latest successful main build' --notes-file notes.md --latest=false
+          else
+            gh release create "$tag" 3DBILLRD.UZE SHA256SUMS.txt build.json --verify-tag \
+              --title '3dBilliars latest successful main build' --notes-file notes.md --prerelease --latest=false
+          fi
+          echo '### 3dBilliars download' >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download 3DBILLRD.UZE](https://github.com/$GH_REPO/releases/download/$tag/3DBILLRD.UZE)" >> "$GITHUB_STEP_SUMMARY"

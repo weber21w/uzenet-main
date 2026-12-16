@@ -1,0 +1,102 @@
+{
+  "README.txt": {
+    "status": 200,
+    "bytes": 6355,
+    "sha256": "44e39405b1e883560965babc1adac2efc3b1bf7d85fa04cfec7c16725b471e98"
+  },
+  "UZE8BALL.UZE": {
+    "status": 200,
+    "bytes": 61992,
+    "sha256": "c2fb19be293d0c82d66b517da43c3e8db8c3a44a949c297340d863cf863b9bac"
+  },
+  "default-names.png": {
+    "status": 200,
+    "bytes": 4949,
+    "sha256": "6998469418f912ee7bd263f6785e27f5cc8d38a9d73d7a72c25b09d5f5d1b02a"
+  },
+  "default-pair-validation.json": {
+    "status": 200,
+    "bytes": 879,
+    "sha256": "b5d25c20cc64a8f7aecb10a4a05669b1ddb091b96082a16ee65bb1a8cf5eedd9"
+  },
+  "instructions-joypad.png": {
+    "status": 200,
+    "bytes": 5470,
+    "sha256": "faa847d2d27d7d62acdd65e89ecd1729ba7c2702ef0eea07122bfaaf551bd4ad"
+  },
+  "instructions-mouse.png": {
+    "status": 200,
+    "bytes": 5550,
+    "sha256": "3cc3112e3d848f60be8d9687d591c7d1e16d80276f91bbb6d1a1a0db4ecbe062"
+  },
+  "instructions-rules.png": {
+    "status": 200,
+    "bytes": 5551,
+    "sha256": "30956e4946d4d086a5edf5cd6282b32ba0547ae004cf8ab342770e96acd8a763"
+  },
+  "instructions.mp4": {
+    "status": 200,
+    "bytes": 88269,
+    "sha256": "3a6998656ea52fda71d12c9e55f5ba63588b05a0ad7c13693755e5cb44ed9a2f"
+  },
+  "mouse-validation.json": {
+    "status": 200,
+    "bytes": 713,
+    "sha256": "d05b9a6fe64541d6b47a6b1c513a4a6139a70c647d6aa18fc28227c70936b148"
+  },
+  "named-pair-validation.json": {
+    "status": 200,
+    "bytes": 833,
+    "sha256": "183f6f6cfc9cd128e2b584d05be16e6306b4081c2e43cc647266c7dabe01c9cf"
+  },
+  "prematch.png": {
+    "status": 200,
+    "bytes": 5024,
+    "sha256": "4ddb12dfdb7966dd1f4697f9958afeb96bf3f358cafaf3a282bfd39c10ecb7fb"
+  },
+  "title-validation.json": {
+    "status": 200,
+    "bytes": 575,
+    "sha256": "0ff67f61f9c4bc3c6eaa57b3c99a6065ef3a42d5ba7fcf2d6e034febc9a48947"
+  },
+  "title.png": {
+    "status": 200,
+    "bytes": 5284,
+    "sha256": "01b945f5505b34f4b8d7e094c4d6f22d8e356cb8863d8e0eea468be1ce1561ba"
+  },
+  "unit-validation.json": {
+    "status": 200,
+    "bytes": 1105,
+    "sha256": "7e7fb53dc8e5d4fd0d475b8e0fc26c1f8f9e64319f0b16bdfeec4755f614c79c"
+  },
+  "validation.json": {
+    "status": 200,
+    "bytes": 451,
+    "sha256": "e5dc50c5177e132d9fd7e4942e24751fdef8a1bd5d609551ff72e15afaf8c95c"
+  },
+  "video-analysis.json": {
+    "status": 200,
+    "bytes": 1012,
+    "sha256": "4a6bcc7dcb43c30031a9767157dc7d82b01f16d6de1da0c35ffa5224f103971a"
+  },
+  "SHA256SUMS.txt": {
+    "status": 200,
+    "bytes": 1365,
+    "sha256": "b3d1330e41789f295f24506b8ca13c2ae68236bc42c37f7472d22480731bacfd"
+  },
+  "catalog_download": {
+    "status": 200,
+    "bytes": 61992,
+    "sha256": "c2fb19be293d0c82d66b517da43c3e8db8c3a44a949c297340d863cf863b9bac"
+  },
+  "catalog_lookup": {
+    "status": 200,
+    "build": 7,
+    "room_rom_id": "UZE8BALL"
+  },
+  "download_page": {
+    "status": 200,
+    "card_present": true,
+    "spi_ram_requirement_present": true
+  }
+}
