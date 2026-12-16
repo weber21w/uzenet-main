@@ -1,0 +1,1156 @@
+{
+  "passed": true,
+  "public_url": "https://uzenet.us/try/",
+  "rom_url": "https://uzenet.us/downloads/uzesweeper-20261216-r2/uzesweeper.uze",
+  "rom_sha256": "28235deb809db65a0895643f71adf94f446c0a418066fe6e32ff2dc97360d3b1",
+  "input_method": "ordinary browser keyboard events; read-only AVR SRAM diagnostics",
+  "game_state_modified": false,
+  "browser_overlay_candidate": true,
+  "local_candidate_rom": true,
+  "cached_openings": [
+    {
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "predicted": {
+        "valid": true,
+        "seed": [
+          28,
+          203,
+          78,
+          5
+        ],
+        "after": [
+          163,
+          236,
+          29,
+          151
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "confirmed": [
+        163,
+        236,
+        29,
+        151
+      ],
+      "consumed": true
+    },
+    {
+      "console": 1,
+      "target": [
+        15,
+        10
+      ],
+      "predicted": {
+        "valid": true,
+        "seed": [
+          74,
+          132,
+          137,
+          89
+        ],
+        "after": [
+          71,
+          227,
+          94,
+          222
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "confirmed": [
+        71,
+        227,
+        94,
+        222
+      ],
+      "consumed": true
+    }
+  ],
+  "actions": [
+    {
+      "scenario": "first-opening",
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "value": 1,
+      "local_video_fields": 1,
+      "local_feedback_ms": 16.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 3,
+      "endpoint_frame_at_feedback": 3,
+      "queued_actions": 1,
+      "preview_busy": true
+    },
+    {
+      "scenario": "public-flag",
+      "console": 0,
+      "target": [
+        13,
+        10
+      ],
+      "value": 13,
+      "local_video_fields": 2,
+      "local_feedback_ms": 25.6,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 6,
+      "endpoint_frame_at_feedback": 7,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-question",
+      "console": 0,
+      "target": [
+        13,
+        10
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 9,
+      "endpoint_frame_at_feedback": 9,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-unmark",
+      "console": 0,
+      "target": [
+        13,
+        10
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 9,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 11,
+      "endpoint_frame_at_feedback": 11,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-reveal",
+      "console": 0,
+      "target": [
+        12,
+        10
+      ],
+      "value": 2,
+      "local_video_fields": 1,
+      "local_feedback_ms": 21.6,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 13,
+      "endpoint_frame_at_feedback": 13,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-flag",
+      "console": 1,
+      "target": [
+        13,
+        10
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 8.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 16,
+      "endpoint_frame_at_feedback": 16,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-question",
+      "console": 1,
+      "target": [
+        13,
+        10
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 7.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 18,
+      "endpoint_frame_at_feedback": 18,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-unmark",
+      "console": 1,
+      "target": [
+        13,
+        10
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 17.6,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 20,
+      "endpoint_frame_at_feedback": 20,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "public-reveal",
+      "console": 1,
+      "target": [
+        13,
+        9
+      ],
+      "value": 3,
+      "local_video_fields": 1,
+      "local_feedback_ms": 19,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 23,
+      "endpoint_frame_at_feedback": 23,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-flag",
+      "console": 0,
+      "target": [
+        11,
+        10
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 12.9,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 25,
+      "endpoint_frame_at_feedback": 25,
+      "queued_actions": 1,
+      "preview_busy": true
+    },
+    {
+      "scenario": "delayed-public-question",
+      "console": 0,
+      "target": [
+        11,
+        10
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 15.6,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 27,
+      "endpoint_frame_at_feedback": 27,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-unmark",
+      "console": 0,
+      "target": [
+        11,
+        10
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 8.4,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 29,
+      "endpoint_frame_at_feedback": 29,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-reveal",
+      "console": 0,
+      "target": [
+        11,
+        11
+      ],
+      "value": 3,
+      "local_video_fields": 1,
+      "local_feedback_ms": 15.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 31,
+      "endpoint_frame_at_feedback": 31,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-flag",
+      "console": 1,
+      "target": [
+        12,
+        9
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 11.5,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 33,
+      "endpoint_frame_at_feedback": 33,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-question",
+      "console": 1,
+      "target": [
+        12,
+        9
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 13.9,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 35,
+      "endpoint_frame_at_feedback": 35,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-unmark",
+      "console": 1,
+      "target": [
+        12,
+        9
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 6.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 37,
+      "endpoint_frame_at_feedback": 37,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "delayed-public-reveal",
+      "console": 1,
+      "target": [
+        12,
+        9
+      ],
+      "value": 3,
+      "local_video_fields": 1,
+      "local_feedback_ms": 13.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 39,
+      "endpoint_frame_at_feedback": 39,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "outage-flag",
+      "console": 1,
+      "target": [
+        9,
+        11
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 19.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 44,
+      "endpoint_frame_at_feedback": 44,
+      "queued_actions": 1,
+      "preview_busy": false
+    },
+    {
+      "scenario": "outage-question",
+      "console": 1,
+      "target": [
+        9,
+        11
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 11,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 44,
+      "endpoint_frame_at_feedback": 44,
+      "queued_actions": 2,
+      "preview_busy": false
+    },
+    {
+      "scenario": "outage-unmark",
+      "console": 1,
+      "target": [
+        9,
+        11
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 7.4,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 44,
+      "endpoint_frame_at_feedback": 44,
+      "queued_actions": 3,
+      "preview_busy": false
+    },
+    {
+      "scenario": "outage-reveal",
+      "console": 1,
+      "target": [
+        9,
+        11
+      ],
+      "value": 4,
+      "local_video_fields": 1,
+      "local_feedback_ms": 17,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 45,
+      "endpoint_frame_at_feedback": 45,
+      "queued_actions": 3,
+      "preview_busy": false
+    },
+    {
+      "scenario": "blue-first-opening",
+      "console": 1,
+      "target": [
+        15,
+        10
+      ],
+      "value": 1,
+      "local_video_fields": 1,
+      "local_feedback_ms": 16.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 51,
+      "endpoint_frame_at_feedback": 51,
+      "queued_actions": 1,
+      "preview_busy": true
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "first-opening",
+      "passed": true,
+      "states": [
+        {
+          "video": 988,
+          "presented": 1151,
+          "frame": 5,
+          "backend": 4,
+          "uart": 16777991,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "52736d69",
+          "flags": 92,
+          "seed": [
+            28,
+            203,
+            78,
+            5
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 333,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 0,
+          "boardRandom": [
+            163,
+            236,
+            29,
+            151
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              28,
+              203,
+              78,
+              5
+            ],
+            "after": [
+              163,
+              236,
+              29,
+              151
+            ],
+            "cell": 335,
+            "width": 30,
+            "height": 20,
+            "mines": 99
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 477,
+          "presented": 640,
+          "frame": 5,
+          "backend": 4,
+          "uart": 16777991,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "52736d69",
+          "flags": 92,
+          "seed": [
+            28,
+            203,
+            78,
+            5
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 333,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 0,
+          "boardRandom": [
+            163,
+            236,
+            29,
+            151
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "after": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "cell": 0,
+            "width": 0,
+            "height": 0,
+            "mines": 0
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        }
+      ]
+    },
+    {
+      "name": "public",
+      "packet_delay_ms": 0,
+      "matching_checkpoints": 23,
+      "passed": true
+    },
+    {
+      "name": "delayed-public",
+      "packet_delay_ms": 250,
+      "matching_checkpoints": 39,
+      "passed": true
+    },
+    {
+      "name": "competing-marks",
+      "passed": true
+    },
+    {
+      "name": "queued-outage",
+      "passed": true,
+      "held_ms": 1501,
+      "held_packets": [
+        107,
+        102
+      ],
+      "peak_queued_actions": 3,
+      "cursor_before": [
+        84,
+        148,
+        9,
+        11
+      ],
+      "cursor_after": [
+        92,
+        148,
+        10,
+        11
+      ],
+      "states": [
+        {
+          "video": 2238,
+          "presented": 2401,
+          "frame": 49,
+          "backend": 4,
+          "uart": 16778040,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 6,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "331f66f8",
+          "flags": 92,
+          "seed": [
+            28,
+            203,
+            78,
+            5
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 328,
+          "cursor": [
+            92,
+            148,
+            10,
+            11
+          ],
+          "pad": 0,
+          "seconds": 20,
+          "rebinds": 5,
+          "boardRandom": [
+            163,
+            236,
+            29,
+            151
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              28,
+              203,
+              78,
+              5
+            ],
+            "after": [
+              163,
+              236,
+              29,
+              151
+            ],
+            "cell": 335,
+            "width": 30,
+            "height": 20,
+            "mines": 99
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 1718,
+          "presented": 1881,
+          "frame": 49,
+          "backend": 4,
+          "uart": 16778039,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "331f66f8",
+          "flags": 92,
+          "seed": [
+            28,
+            203,
+            78,
+            5
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 328,
+          "cursor": [
+            92,
+            148,
+            10,
+            11
+          ],
+          "pad": 0,
+          "seconds": 20,
+          "rebinds": 4,
+          "boardRandom": [
+            163,
+            236,
+            29,
+            151
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "after": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "cell": 0,
+            "width": 0,
+            "height": 0,
+            "mines": 0
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        }
+      ]
+    },
+    {
+      "name": "shared-restart",
+      "passed": true,
+      "states": [
+        {
+          "video": 2280,
+          "presented": 2443,
+          "frame": 51,
+          "backend": 4,
+          "uart": 16778042,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "f42c6d9f",
+          "flags": 88,
+          "seed": [
+            74,
+            132,
+            137,
+            89
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 501,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 5,
+          "boardRandom": [
+            74,
+            132,
+            137,
+            89
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              28,
+              203,
+              78,
+              5
+            ],
+            "after": [
+              163,
+              236,
+              29,
+              151
+            ],
+            "cell": 335,
+            "width": 30,
+            "height": 20,
+            "mines": 99
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 1760,
+          "presented": 1923,
+          "frame": 51,
+          "backend": 4,
+          "uart": 16778041,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "f42c6d9f",
+          "flags": 88,
+          "seed": [
+            74,
+            132,
+            137,
+            89
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 501,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 4,
+          "boardRandom": [
+            74,
+            132,
+            137,
+            89
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "after": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "cell": 0,
+            "width": 0,
+            "height": 0,
+            "mines": 0
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "browser": "156.0.8078.4",
+  "joined": [
+    {
+      "video": 923,
+      "presented": 1086,
+      "frame": 3,
+      "backend": 4,
+      "uart": 16777989,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 0,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "0b67099b",
+      "flags": 88,
+      "seed": [
+        28,
+        203,
+        78,
+        5
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 501,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 0,
+      "boardRandom": [
+        28,
+        203,
+        78,
+        5
+      ],
+      "opening": {
+        "valid": false,
+        "seed": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "cell": 0,
+        "width": 0,
+        "height": 0,
+        "mines": 0
+      },
+      "status": "Online - match connected. Keep this tab visible during play."
+    },
+    {
+      "video": 411,
+      "presented": 574,
+      "frame": 3,
+      "backend": 4,
+      "uart": 16777989,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 1,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "0b67099b",
+      "flags": 88,
+      "seed": [
+        28,
+        203,
+        78,
+        5
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 501,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 0,
+      "boardRandom": [
+        28,
+        203,
+        78,
+        5
+      ],
+      "opening": {
+        "valid": false,
+        "seed": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "cell": 0,
+        "width": 0,
+        "height": 0,
+        "mines": 0
+      },
+      "status": "Online - match connected. Keep this tab visible during play."
+    }
+  ],
+  "matching_committed_checkpoints": 51,
+  "final_states": [
+    {
+      "video": 2341,
+      "presented": 2504,
+      "frame": 53,
+      "backend": 4,
+      "uart": 8389436,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 0,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "f14549ab",
+      "flags": 92,
+      "seed": [
+        74,
+        132,
+        137,
+        89
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 449,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 5,
+      "boardRandom": [
+        71,
+        227,
+        94,
+        222
+      ],
+      "opening": {
+        "valid": false,
+        "seed": [
+          28,
+          203,
+          78,
+          5
+        ],
+        "after": [
+          163,
+          236,
+          29,
+          151
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "status": "Online - match connected. Keep this tab visible during play."
+    },
+    {
+      "video": 1821,
+      "presented": 1984,
+      "frame": 53,
+      "backend": 4,
+      "uart": 8389435,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 1,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "f14549ab",
+      "flags": 92,
+      "seed": [
+        74,
+        132,
+        137,
+        89
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 449,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 4,
+      "boardRandom": [
+        71,
+        227,
+        94,
+        222
+      ],
+      "opening": {
+        "valid": false,
+        "seed": [
+          74,
+          132,
+          137,
+          89
+        ],
+        "after": [
+          71,
+          227,
+          94,
+          222
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "status": "Online - match connected. Keep this tab visible during play."
+    }
+  ],
+  "browser_status_warning": false,
+  "packet_delays": [
+    {
+      "delayed": 931,
+      "sent": 1335
+    },
+    {
+      "delayed": 936,
+      "sent": 1292
+    }
+  ],
+  "clean_leave": true,
+  "exact_matching_checkpoints": 52
+}

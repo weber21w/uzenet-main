@@ -1,31 +1,38 @@
-Uzesweeper - Uzenet co-op release, 2026-12-16
+Uzesweeper - Uzenet co-op, 2026-12-16 r2
 
-Copy ONLY uzesweeper.uze to your SD card. All required runtime data is
-embedded in this single padded UZE. No SPI RAM or separate data file is needed.
-Both consoles must use this release.
+Copy ONLY uzesweeper.uze to SD. All runtime data is embedded in this single
+padded UZE. No SPI RAM or separate SD data file is needed. Both consoles should
+use this release. Reload the browser play page to load its updated status script.
 
-Online play: provision custom Uzenet UART-v4 ESP firmware with an authenticated
-Room connection and saved 115200 UART baud. The normal PA7/GPIO0 connection is
-required. Choose ONLINE in both consoles' game menus. Red supplies board settings;
-blue adopts them. See UZENET.txt for setup and full behavior.
+R2 reuses completed predicted mine generation when the agreed opening has the
+same seed, clicked cell, dimensions and mine count. Other openings regenerate
+normally. It also fixes the browser's stale E3 warning after successful rebind:
+the banner restores Online after a real successful input RUN.
+
+Online play requires provisioned custom Uzenet UART-v4 ESP firmware with a saved
+authenticated Room connection and 115200 UART baud, using the normal PA7/GPIO0
+connection. Choose ONLINE from both game menus. Red supplies board settings;
+blue adopts them. The browser supports public guest connections.
 
 Controls: D-pad/mouse moves the local cursor. A/left-button release reveals or
 chords a number. B/right-button press cycles flag/question/covered. Dual mouse
 buttons chord the original cell. Online START/face-left starts a shared board;
 SELECT/face-right leaves. Either physical controller port can be used locally.
+In the default browser mapping, S is A, A is B, Enter is Start and Tab is Select.
 
 Local movement and provisional reveal/mark feedback proceed during network waits.
-Incoming agreed actions reconcile both boards, so conflicting remote actions can
-correct a local preview. Up to eight actions can wait plus one in flight. The
-first opening protects its surrounding 3x3 cells. Shared games do not write solo
-high scores. UDP rebind now retries the retained input instead of aborting it.
+Incoming agreed actions reconcile both boards; conflicting remote actions can
+correct a local preview. Eight actions can wait plus one in flight. The first
+opening protects its surrounding 3x3 cells. Shared games do not write solo scores.
 
-Validation: two actual AVR emulators passed 80 +/-20, 150 +/-50 and 300 +/-100 ms
-injected UDP delay with 5%, 15% and 30% packet loss. Both boards converged through
-conflicting marks and four-click outage backlogs. Local feedback took 1..2 video
-fields overall, one field for every impaired-network action. A first-opening
-flood/cursor test also passed under the strongest impairment. Physical consoles
-and live Internet gameplay have not been qualified. See validation.json.
+Validation: native sanitizer/oracle cases cover matching/competing openings and
+cache keys, generation count, PRNG and fallback. Two AVR consoles passed first
+opening conflict, queued input, restart, quit/rejoin and disconnect recovery.
+First-opening flood/cursor checks passed real UDP delay/jitter and 30% loss.
+Two browser candidates against the public Room service passed delayed/held input,
+matching complete boards, both cached openings and recovered Online status.
+See validation.json and PUBLIC_BROWSER_TEST.txt for current exact-ROM evidence.
+Physical consoles and native Internet play remain unqualified.
 
-ROM SHA-256: 38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57
+ROM SHA-256: 28235deb809db65a0895643f71adf94f446c0a418066fe6e32ff2dc97360d3b1
 ROM size: 90,453 bytes (512 header + 61,440 padded program + 28,501 payload).

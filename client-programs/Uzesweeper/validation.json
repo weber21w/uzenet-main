@@ -1,115 +1,27 @@
 {
   "passed": true,
-  "rom_sha256": "38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57",
-  "emulator_sha256": "b44c682c84b9ee4ec6db6981f61e25f7b5531771f1ee4b215219eb69e6f672c5",
-  "program_bytes": 58210,
-  "static_ram_bytes": 3512,
-  "stack_link_margin_bytes": 584,
+  "version": "2026-12-16 r2",
+  "rom_sha256": "28235deb809db65a0895643f71adf94f446c0a418066fe6e32ff2dc97360d3b1",
+  "program_bytes": 58498,
+  "static_ram_bytes": 3526,
+  "stack_link_margin_bytes": 570,
   "uze_bytes": 90453,
   "payload_bytes": 28501,
+  "opening_cache_bytes": 14,
+  "added_program_bytes": 288,
   "native_checks": {
     "board_and_chord_oracle_cases": 18000,
     "preview_models": 4000,
     "competing_first_openings": 600,
+    "cached_first_openings": 600,
     "question_chords": 600,
+    "cache_generation_counts_and_key_fallback": "passed",
     "network_input": "passed",
     "rebind_asan_ubsan": "passed",
+    "browser_status": "passed",
     "package_integrity": "passed"
   },
-  "scope": "Two actual AVR emulators, physical controller input, private certificate-authenticated Uzenet services; UDP loss/delay covers relay and direct paths. No physical console or live WAN claim.",
-  "packet_impairment_report": "verification/packet-impairment-validation.json",
-  "integration": [
-    {
-      "directory": "verification/rebind-regression",
-      "result": {
-        "passed": true,
-        "rom_sha256": "38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57",
-        "joined": true,
-        "instant_first_reveal": {
-          "cell": [
-            7,
-            5
-          ],
-          "frames_after_release": 2
-        },
-        "first_preview_work_frames": 3,
-        "first_reveal_remaining": 61,
-        "conflicting_flag_reconciliation": true,
-        "remote_mark": true,
-        "instant_flag": true,
-        "local_movement_while_peer_paused": {
-          "before": [
-            16,
-            64
-          ],
-          "after": [
-            32,
-            64
-          ],
-          "frames": 3
-        },
-        "queued_click_coordinates": [
-          0,
-          0
-        ],
-        "instant_reveal": [
-          0,
-          1
-        ],
-        "restart": true,
-        "leave": true,
-        "cancel_fence": [
-          1,
-          1
-        ],
-        "rejoin": true,
-        "stack_untouched_canary_bytes": [
-          443,
-          441
-        ],
-        "disconnect_recovery": true
-      }
-    }
-  ],
-  "packet_runs": [
-    {
-      "directory": "verification/packet-clocked-expert-final",
-      "passed": true,
-      "board": [
-        30,
-        20
-      ],
-      "local_console": 0
-    },
-    {
-      "directory": "verification/packet-clocked-middle",
-      "passed": true,
-      "board": [
-        15,
-        10
-      ],
-      "local_console": 1
-    },
-    {
-      "directory": "verification/packet-opening-expert-final",
-      "passed": true,
-      "board": [
-        30,
-        20
-      ],
-      "local_console": 1
-    }
-  ],
-  "historical_comparison_note": "Older AVR helpers read only 256/300 bytes per layer. Current helpers chunk reads and compare the complete layers.",
-  "stack_canary_note": "The current ordinary regression left 443 and 441 leading canary bytes untouched on exercised paths; this is not a worst-case stack-pointer proof.",
-  "standalone_rebuild": {
-    "passed": true,
-    "program_bytes": 58210,
-    "static_ram_bytes": 3512,
-    "rom_sha256": "38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57",
-    "note": "Vendored kernel and packrom; game/network code unchanged; byte-identical to latency/loss-tested ROM."
-  },
-  "public_browser_report": "verification/public-browser-validation.json",
-  "public_browser_gameplay": "passed",
-  "public_browser_known_ui_warning": "E3 status banner remains after successful transient NOT_READY recovery; game stays synchronized and continues."
+  "scope": "Native sanitizer/oracle suites, two real AVR emulators on private services, and two candidate browser clients against public uzenet.us Room service; published-browser rerun follows publication. Physical timing remains unqualified.",
+  "detailed_report": "verification/opening-cache-validation.json",
+  "historical_reports_note": "Older reports retain their original ROM hashes; only current-ROM runs in the detailed report qualify this build."
 }

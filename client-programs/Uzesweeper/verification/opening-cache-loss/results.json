@@ -1,0 +1,164 @@
+{
+  "passed": true,
+  "rom_sha256": "28235deb809db65a0895643f71adf94f446c0a418066fe6e32ff2dc97360d3b1",
+  "emulator_sha256": "b44c682c84b9ee4ec6db6981f61e25f7b5531771f1ee4b215219eb69e6f672c5",
+  "scenarios": [
+    {
+      "name": "opening",
+      "one_way_latency_ms": 300,
+      "jitter_ms": 100,
+      "loss_probability": 0.3,
+      "actions": [
+        {
+          "action": "first_reveal",
+          "console": 1,
+          "cell": [
+            15,
+            10
+          ],
+          "local_video_fields": 1,
+          "canonical_unchanged_at_feedback": true
+        }
+      ],
+      "local_movement": {
+        "before": [
+          132,
+          140
+        ],
+        "after": [
+          140,
+          140
+        ],
+        "video_fields": 3
+      },
+      "settle_ms": 6878.1,
+      "revealed_cells": 111,
+      "network": {
+        "profile": "opening",
+        "latency_ms": 300,
+        "jitter_ms": 100,
+        "loss_probability": 0.3,
+        "seed": 9921,
+        "counters": {
+          "received": 802,
+          "relay_tx": 394,
+          "impaired_packets": 768,
+          "dropped": 193,
+          "random_drops": 193,
+          "direct_tx": 55,
+          "delivered": 511,
+          "relay_rx": 319,
+          "direct_rx": 34
+        },
+        "packet_types": {
+          "relay_tx:seen:3": 140,
+          "relay_tx:drop:3": 39,
+          "relay_tx:seen:4": 99,
+          "relay_tx:seen:5": 94,
+          "relay_tx:drop:5": 29,
+          "relay_tx:seen:9": 42,
+          "direct_tx:seen:64": 38,
+          "relay_tx:drop:4": 28,
+          "relay_rx:seen:132": 221,
+          "relay_rx:seen:136": 33,
+          "direct_rx:seen:64": 20,
+          "relay_rx:drop:132": 50,
+          "relay_tx:drop:9": 5,
+          "direct_tx:drop:64": 12,
+          "relay_rx:seen:135": 53,
+          "relay_rx:drop:135": 13,
+          "relay_rx:drop:136": 9,
+          "direct_tx:seen:65": 17,
+          "relay_tx:seen:10": 19,
+          "relay_tx:drop:10": 4,
+          "direct_rx:seen:65": 14,
+          "relay_rx:seen:137": 12,
+          "relay_rx:drop:137": 2,
+          "direct_tx:drop:65": 2
+        },
+        "queued": 98,
+        "observed_delivery_delay_ms": {
+          "min": 216.6666666666668,
+          "max": 416.66666666666697,
+          "samples": 477
+        }
+      },
+      "canonical_sha256": "3a08577608a346aade794791037811f17f70dc01569b1e13e4fbf109b75eaf47",
+      "passed": true
+    }
+  ],
+  "scope": "Real AVR ROMs and authenticated TLS/UDP. Gameplay packet delay, jitter, loss and private Room monotonic deadlines share AVR video time; debugger pauses do not expire the server. TCP bootstrap, certificate time and UART are unchanged.",
+  "board": [
+    30,
+    20
+  ],
+  "local_console": 1,
+  "assigned_seats": [
+    0,
+    1
+  ],
+  "settle_observations": [
+    {
+      "video_fields": 0,
+      "wall_ms": 341.1
+    },
+    {
+      "video_fields": 84,
+      "wall_ms": 6878.1
+    },
+    {
+      "video_fields": 0,
+      "wall_ms": 340.7
+    }
+  ],
+  "final_proxy": {
+    "profile": "opening",
+    "latency_ms": 300,
+    "jitter_ms": 100,
+    "loss_probability": 0.3,
+    "seed": 9921,
+    "counters": {
+      "received": 802,
+      "relay_tx": 394,
+      "impaired_packets": 768,
+      "dropped": 193,
+      "random_drops": 193,
+      "direct_tx": 55,
+      "delivered": 511,
+      "relay_rx": 319,
+      "direct_rx": 34
+    },
+    "packet_types": {
+      "relay_tx:seen:3": 140,
+      "relay_tx:drop:3": 39,
+      "relay_tx:seen:4": 99,
+      "relay_tx:seen:5": 94,
+      "relay_tx:drop:5": 29,
+      "relay_tx:seen:9": 42,
+      "direct_tx:seen:64": 38,
+      "relay_tx:drop:4": 28,
+      "relay_rx:seen:132": 221,
+      "relay_rx:seen:136": 33,
+      "direct_rx:seen:64": 20,
+      "relay_rx:drop:132": 50,
+      "relay_tx:drop:9": 5,
+      "direct_tx:drop:64": 12,
+      "relay_rx:seen:135": 53,
+      "relay_rx:drop:135": 13,
+      "relay_rx:drop:136": 9,
+      "direct_tx:seen:65": 17,
+      "relay_tx:seen:10": 19,
+      "relay_tx:drop:10": 4,
+      "direct_rx:seen:65": 14,
+      "relay_rx:seen:137": 12,
+      "relay_rx:drop:137": 2,
+      "direct_tx:drop:65": 2
+    },
+    "queued": 98,
+    "observed_delivery_delay_ms": {
+      "min": 216.6666666666668,
+      "max": 416.66666666666697,
+      "samples": 477
+    }
+  }
+}

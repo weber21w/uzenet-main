@@ -1,78 +1,77 @@
-Public two-browser gameplay test (2026-12-16)
-============================================
+Two-browser Uzesweeper r2 test
+=============================
 
-Two isolated Chromium contexts loaded the published uzesweeper.uze and ran
-independent AVR emulators at https://uzenet.us/try/. Both used normal public
-guest connections to the real Room service. No private test server, fake
-network responses, injected simulation grants, clock changes or SRAM writes
-were used. Controller input was supplied through ordinary keyboard events.
+The test opens two isolated Chromium contexts at https://uzenet.us/try/ and
+runs independent AVR cartridges through normal public guest/Room connections.
+Input uses ordinary keyboard events. SRAM diagnostics are read-only; no private
+server, forged grant, clock change or game-state write is used.
 
-ROM SHA-256:
-38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57
+R2 ROM SHA-256:
+28235deb809db65a0895643f71adf94f446c0a418066fe6e32ff2dc97360d3b1
 
-Result: GAMEPLAY PASS, with one browser-status UI warning.
-- Expert 30x20 board, both independently assigned seats.
-- 22 measured first-opening/reveal/flag/question/unmark actions.
-- Local tile feedback: 1..2 video fields, 5.8..23.3 ms observed wall time;
-  median 9.75 ms. Every observation preceded the agreed board/counter mutation.
-- Both clients passed ordinary public networking and an additional 250 ms
-  outbound packet delay. Actual packet bytes and server responses were retained.
-- Simultaneous conflicting flags reconciled to QUESTION on both boards.
-- A 1,500 ms complete outbound packet hold retained 111/102 actual packets.
-  Four local actions were captured (three queued plus the in-flight action).
-  Local movement continued; the saved click coordinates remained correct.
-- Both clients recovered through five NOT_READY retries each. Pending actions
-  drained, marks/counters matched, and play continued without reconnecting.
-- Shared restart changed the common seed, cleared both reveal layers and
-  counters, and allowed a new first opening on the blue console.
-- All 52 paired committed checkpoints matched byte for byte, including both
-  complete 300-byte packed layers, counters, canonical flags, PRNG, contribution
-  mask, dimensions and agreed seconds. Pre-STARTED provisional mine storage is
-  excluded because no agreed minefield exists yet.
-- Both clients completed the real quit barrier/CANCEL before guest closure.
-- No JavaScript page errors were observed. Paired screenshots are saved.
+Before publication, the candidate ROM and browser overlay passed the full test
+against the real public Room service: 22 local actions, 52 exact matched
+committed checkpoints, both cached openings, conflicting marks, added 250 ms
+packet delay, a queued outage burst, cursor movement, restart and clean quit.
+Feedback was observed in 1..2 video fields / 6.7..25.6 ms. Both status banners
+returned to Online after recovery. A rerun of the published files is recorded
+separately in the r2 release validation.
 
-Known UI issue
---------------
-The browser overlay latches transient E3/NOT_READY as a permanent error and
-continues showing it after the game and endpoint have recovered. The boards
-remain synchronized and restart/reveal/quit still work. This is a status-banner
-bug, not a failed game recovery. Correcting that banner is the first suggested
-improvement; a small pending-action indicator would also clarify previews.
+Opening reuse
+-------------
+The test observes a valid completed candidate before confirmation on each
+console, then verifies its consumption and the expected post-generation PRNG
+state after the matching grant. Independent native tests count exactly one
+generation across preview, harmless rebase and confirmation, and compare every
+field/reveal byte and counter against fresh canonical generation. Different
+roots/keys regenerate; a two-AVR run also exercises competing first openings.
 
-Method and limitations
-----------------------
-The timing observer starts on the real keydown (mark) or keyup (reveal) event
-and samples the painted VRAM cell on requestAnimationFrame. Video counters,
-actual rendered screenshots and unchanged agreed state establish local feedback.
-These are browser observations, not physical display/photon latency guarantees.
-Host/browser scheduling can add time; the observed range describes this run.
+Recovery status
+---------------
+The website now recognizes established Uzesweeper EXCHANGE NOT_READY as a
+transient rebind. Only that exact response is treated as recoverable; actual RUN
+restores Online. Startup, other-game and terminal errors keep their normal
+handling. Duplicate settings replies do not create false readiness, and stale
+retry replies do not restore the error. Reload the play page to load this fix.
 
-Fresh UART tags can be retries during rebind, so the endpoint frame counter is
-not a sufficient commit index. The observer counts genuine successful input RUN
-replies, ignores repeated responses to the same transaction, and captures state
-when the cartridge begins its next fresh EXCHANGE. This proves the preceding
-RUN has been applied. Failed exploratory harness runs are not counted as passes.
+Method and limits
+-----------------
+Timing starts on the actual keydown for a mark or keyup for a reveal. A
+requestAnimationFrame observer detects the painted VRAM cell and records the
+AVR video counter. Screenshots show the rendered result. These are browser
+observations, not physical-display photon-latency guarantees; host scheduling
+can add time. The observed range describes the tested run.
+
+Commit comparisons count genuine successful input RUN replies once per UART
+transaction and capture state at the next fresh EXCHANGE after application.
+Fresh tags during NOT_READY retries do not count as committed steps. The
+endpoint frame counter alone can be ahead of the AVR. After normal quit, exact
+bytes are compared for both full 300-byte packed layers, counters, canonical
+flags, PRNG, contribution mask, dimensions and agreed seconds. Pre-STARTED
+provisional mine storage is excluded because it is not yet an agreed board.
 
 Run
 ---
-Requires Node.js, Playwright (or playwright-core), Chromium, avr-nm and a matching
-local default/uzesweeper.elf. Build the cartridge first with make -C default.
+Build first with make -C default. Requires Node.js, Playwright (or playwright-core),
+Chromium and avr-nm, with default/uzesweeper.elf matching the tested ROM.
 
   node tests/test_public_browser.js
+  node tests/test_browser_status.js
 
-Environment overrides:
-  UZSW_CHROMIUM       installed Chromium executable (if not using bundled one)
-  UZSW_BROWSER_OUTPUT fresh output directory (default build/public-browser)
-  UZSW_BROWSER_URL    defaults to https://uzenet.us/try/
+Optional environment variables:
+  UZSW_CHROMIUM               installed Chromium executable
+  UZSW_BROWSER_OUTPUT         fresh output folder (default build/public-browser)
+  UZSW_BROWSER_URL            defaults to https://uzenet.us/try/
+  UZSW_BROWSER_ROM_URL        alternate published UZE URL
+  UZSW_BROWSER_ROM            local candidate UZE instead of public download
+  UZSW_BROWSER_STATUS_SCRIPT  candidate overlay for this test's browsers only
 
-The script verifies the downloaded ROM against the local ROM hash before using
-the ELF symbol addresses. It creates two temporary public guest sessions and
-ends the shared game normally. It never sends chat messages or changes accounts.
-The short packet hold/delay is a test-only JavaScript wrapper around the site's
-normal authenticated packet hook, with byte-for-byte payload preservation.
+Candidate overrides are labeled in the results. The normal test verifies the
+public ROM hash against the local build and uses the unmodified live page.
+Its short outbound packet hold/delay preserves actual packet bytes and normal
+authentication. Guests are closed after the real quit barrier. No chat messages
+are sent and no accounts are changed.
 
-Archived evidence: verification/public-browser/result.json, player-1.json,
-player-2.json and board-1.png / board-2.png. Summary:
-verification/public-browser-validation.json. The source helper is
- tests/test_public_browser.js.
+Archived evidence is under verification/ in the client source; fresh local runs
+write to build/. The current summary is validation.json. Physical-console
+timing and native Internet play are not qualified by these browser tests.

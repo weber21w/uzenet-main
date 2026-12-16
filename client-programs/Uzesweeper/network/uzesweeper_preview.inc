@@ -137,7 +137,12 @@ static void PreviewCommand(uint16_t command){
 		 * Paint that known result before spending CPU on mine generation. */
 		PaintGrid(x,y,1u);
 		uint32_t random=boardRandom;
-		InitField(x,y);boardRandom=random;preview.generated=true;
+		InitField(x,y);
+		openingCandidate.seed=random;openingCandidate.after=boardRandom;
+		openingCandidate.cell=((uint16_t)y<<5)|x;
+		openingCandidate.width=fwidth;openingCandidate.height=fheight;
+		openingCandidate.mines=nummines;openingCandidate.valid=true;
+		boardRandom=random;preview.generated=true;
 	}
 	PreviewFlood(x,y,false);
 }
@@ -145,6 +150,7 @@ static void PreviewCommand(uint16_t command){
 static void NetworkPreviewUpdate(void){
 	if(net.previewBusy || net.applying) return;
 	net.previewBusy=true;net.previewDirty=false;
+	if(!net.playing || net.failed || net.quit) openingCandidate.valid=false;
 	bool rebase=net.previewRebase || !net.playing || net.failed || net.quit || (flags&(LOST|WON));
 	net.previewRebase=false;
 	/* Restore only cells touched by the previous presentation, using the

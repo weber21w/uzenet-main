@@ -374,3 +374,30 @@ Public two-browser validation (2026-12-16)
 - Read-only diagnostics and ordinary key input; genuine public packets preserved.
   Timing is the first painted-tile observation, not physical display latency.
 - See PUBLIC_BROWSER_TEST.txt and build/public-browser-validation.json.
+
+Opening reuse and recovery-banner r2 (2026-12-16)
+------------------------------------------------
+- ROM 28235deb809db65a0895643f71adf94f446c0a418066fe6e32ff2dc97360d3b1:
+  58,498 program bytes, 3,526 static SRAM bytes and 570-byte link margin.
+  The optimization adds 288 program bytes and 14 SRAM bytes. The padded UZE
+  remains 90,453 bytes with a 28,501-byte concatenated dependency payload.
+- ASan/UBSan preview suite adds 300 cached-opening cases at each queue capacity
+  (108 and 4): exactly one generation across preview, harmless rebase and agreed
+  matching opening, with identical field/reveal layers, counters and PRNG versus
+  fresh canonical generation. Changed root/seed/dimensions/mines, offline mode,
+  started state and failure/quit boundaries exercise safe fallback/invalidation.
+- Existing independent board/chord oracle (18,000 cases), input, preview models,
+  rebind recovery and package checks still PASS. The website observer tests PASS
+  exact NOT_READY recovery, duplicate/stale replies, startup, other-game and
+  terminal-error handling.
+- Two browser candidates against the real public Room service PASS: both cached
+  openings consumed with the expected ending PRNG state, 52 exact matched
+  committed checkpoints, queued outage input, restart and clean quit. The
+  recovered banners return to Online with no stale E3 warning. Observed local
+  feedback was 1..2 fields / 6.7..25.6 ms on that run.
+- New-ROM two-AVR Expert integration PASS, including different competing first
+  openings, preview correction, queued coordinates, restart, quit/CANCEL,
+  rejoin and disconnected-peer cleanup. Tested paths left 431/429 leading stack
+  canary bytes untouched; this is not a worst-case stack guarantee.
+- Current-ROM reports are separate from the historical r1 latency/loss matrix.
+  See build/opening-cache-expert/results.json and the r2 release validation.

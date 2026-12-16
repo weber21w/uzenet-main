@@ -237,3 +237,18 @@ through the real uzenet.us browser/Room service. It checks local presentation,
 full agreed state, added packet delay, queued outage actions, cursor motion,
 restart and quit. See PUBLIC_BROWSER_TEST.txt for setup, observed timings and
 the known stale-E3 browser-status warning. No ROM change was needed.
+
+Matching first-opening reuse (r2)
+--------------------------------
+A finished provisional minefield can be reused by the agreed first reveal when
+its seed, cell, board dimensions and mine count match exactly. This avoids a
+second generation without allocating another field. Fourteen SRAM bytes retain
+the key and post-generation PRNG state. Canonical counters and flood fill still
+run normally. A different winning click or any changed key regenerates from the
+shared seed; NewGame and session cleanup invalidate abandoned candidates.
+
+The website overlay now treats established Uzesweeper EXCHANGE NOT_READY as a
+recoverable rebind and restores Online after an actual RUN. Reload the browser
+page to load the updated overlay. Other errors and games retain their existing
+handling. browser/ contains the website-only source snapshot, not SD dependencies.
+Run node tests/test_browser_status.js for its standalone regression cases.

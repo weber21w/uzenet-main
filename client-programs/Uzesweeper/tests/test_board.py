@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import os
 import tempfile
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT/'main.c').read_text()
@@ -52,6 +53,7 @@ static void WaitVsync(int frames){waits+=frames;}
 static uint16_t GetPrngNumber(int unused){(void)unused;return 123;}
 static void SetTile(int x,int y,int tile){(void)x;(void)y;(void)tile;tiles++;}
 '''
+prelude += re.search(r'static struct \{[^}]+\} openingCandidate;', source).group()
 body = '\n'.join(function(n) for n in ['SetGrid','GetGrid','SetViewGrid','GetViewGrid','GetVidGrid','PaintGrid','SetVidGrid','BoardRandom','InitField','CheckVictory','FloodFill','ChordCell'])
 tests = r'''
 static void verify(unsigned seed,unsigned w,unsigned h,unsigned mines){

@@ -31,6 +31,7 @@ prelude+='''
 #define MAXWIDTH 30
 #define MAXHEIGHT 20
 static uint8_t painted[30][20];
+static unsigned generations;
 static void PaintGrid(uint8_t x,uint8_t y,uint8_t v){assert(x<fwidth&&y<fheight);painted[x][y]=v;}
 static void DrawMineCount(void){}
 static void DrawFace(uint8_t x,uint8_t y,uint8_t face){(void)x;(void)y;(void)face;}
@@ -42,6 +43,7 @@ static int seconds;
 static void NetworkRestart(void){net.count=net.read=0;net.submitted=false;NetworkPreviewReset();}
 '''
 board='\n'.join(function(n) for n in ['SetGrid','GetGrid','SetViewGrid','GetViewGrid','GetVidGrid','SetVidGrid','BoardRandom','InitField','CheckVictory','FloodFill','ChordCell','RevealCell','MarkCell'])
+board=board.replace('memset(field,0x11,sizeof(field));','generations++;memset(field,0x11,sizeof(field));')
 actual=board+netfunc('NetworkEnqueue')+(ROOT/'network/uzesweeper_preview.inc').read_text()+netfunc('NetworkApplyCommands')+netfunc('NetworkApply')
 tests=r'''
 static bool inject;
@@ -83,6 +85,8 @@ static void model_command(uint16_t c){
     }else if(a==NET_REVEAL&&v==OPEN)model_flood(x,y,false);
 }
 static void reset(unsigned seed,bool started){
+	memset(&openingCandidate,0,sizeof(openingCandidate));generations=0;
+	onlineActive=true;
     memset(&net,0,sizeof(net));NetworkPreviewReset();memset(viewfield,0,sizeof(viewfield));memset(field,0,sizeof(field));
     fwidth=30;fheight=20;nummines=99;numflags=0;safeRemaining=501;flags=BIGFIELD|MARKS|(started?STARTED:0);boardAffectedMask=0;
     net.playing=true;boardRandom=seed;net.seed=seed;dead=false;inject=false;
@@ -137,6 +141,7 @@ static void opening(unsigned seed){
     uint32_t random=boardRandom;NetworkPreviewUpdate();assert(boardRandom==random&&!(flags&STARTED)&&safeRemaining==501);
     assert(PreviewVisible(15,10)==1&&GetViewGrid(15,10)==OPEN);
     uint16_t both[2]={command(NET_REVEAL,0,0),net.inFlight};NetworkApply(both);
+    assert(generations==2&&!openingCandidate.valid); // Different agreed root regenerates.
     uint8_t actualField[300],actualView[300],actualFlags=flags;uint16_t remaining=safeRemaining;
     memcpy(actualField,field,300);memcpy(actualView,viewfield,300);
     reset(seed,false);NetworkApply(both);
@@ -145,6 +150,45 @@ static void opening(unsigned seed){
     // touch its scratch queue or its authoritative state.
     reset(seed,false);inject=true;injected=command(NET_MARK,29,19);both[0]=command(NET_REVEAL,0,0);both[1]=0;
     NetworkApply(both);assert(net.count==1&&GetViewGrid(29,19)!=FLAG);
+}
+static void cached_opening(unsigned seed){
+    reset(seed,false);net.submitted=true;net.inFlight=0;
+    uint16_t reveal=command(NET_REVEAL,15,10),mark=command(NET_MARK,0,0);
+    NetworkEnqueue(reveal);NetworkPreviewUpdate();
+    assert(generations==1&&openingCandidate.valid&&boardRandom==seed);
+    uint32_t after=openingCandidate.after;
+    uint8_t mines[300];memcpy(mines,field,300);
+    // A confirmed mark before the queued opening rebases presentation without
+    // changing the candidate's mine layout or performing generation again.
+    uint16_t both[2]={mark,0};NetworkApply(both);
+    assert(generations==1&&openingCandidate.valid&&boardRandom==seed);
+    assert(!memcmp(mines,field,300)&&GetViewGrid(0,0)==FLAG);
+    net.inFlight=net.queue[net.read++];net.count--;net.submitted=true;
+    both[0]=reveal;NetworkApply(both);
+    assert(generations==1&&!openingCandidate.valid&&boardRandom==after);
+    assert(!memcmp(mines,field,300));
+    uint8_t view[300],f=flags;uint16_t remaining=safeRemaining;memcpy(view,viewfield,300);
+    // Compare against a fresh canonical generation with no local preview.
+    reset(seed,false);both[0]=mark;NetworkApply(both);both[0]=reveal;NetworkApply(both);
+    assert(generations==1&&boardRandom==after&&flags==f&&safeRemaining==remaining);
+    assert(!memcmp(mines,field,300)&&!memcmp(view,viewfield,300));
+}
+static void cache_keys(void){
+    for(unsigned key=0;key<7;key++){
+        reset(123,false);net.submitted=true;net.inFlight=command(NET_REVEAL,15,10);NetworkPreviewUpdate();
+        assert(generations==1&&openingCandidate.valid);
+        unsigned x=15,y=10;
+        switch(key){case 0:x--;break;case 1:boardRandom++;break;case 2:fwidth--;break;
+            case 3:fheight--;break;case 4:nummines--;break;case 5:onlineActive=false;break;case 6:flags|=STARTED;break;}
+        uint32_t seed=boardRandom;InitField(x,y);
+        assert(generations==2&&!openingCandidate.valid);
+        uint8_t expected[300];memcpy(expected,field,300);uint32_t after=boardRandom;
+        boardRandom=seed;InitField(x,y);assert(generations==3&&boardRandom==after&&!memcmp(expected,field,300));
+    }
+    reset(123,false);net.submitted=true;net.inFlight=command(NET_REVEAL,15,10);NetworkPreviewUpdate();
+    net.failed=true;NetworkPreviewUpdate();assert(!openingCandidate.valid);
+    reset(123,false);net.submitted=true;net.inFlight=command(NET_REVEAL,15,10);NetworkPreviewUpdate();
+    net.quit=true;NetworkPreviewUpdate();assert(!openingCandidate.valid);
 }
 static void question_chord(unsigned seed){
     reset(seed,true);
@@ -197,12 +241,13 @@ static void boundaries(void){
 }
 int main(void){
     for(unsigned seed=1;seed<=2000;seed++)random_case(seed);
-    conflicts();boundaries();incremental_fifo();for(unsigned seed=1;seed<=300;seed++){opening(seed);question_chord(seed);}
+    conflicts();boundaries();incremental_fifo();cache_keys();
+    for(unsigned seed=1;seed<=300;seed++){opening(seed);cached_opening(seed);question_chord(seed);}
     reset(1,true);nummines=0;safeRemaining=600;memset(field,0x11,sizeof(field));
     net.submitted=true;net.inFlight=command(NET_REVEAL,0,0);NetworkPreviewUpdate();
     for(unsigned x=0;x<30;x++)for(unsigned y=0;y<20;y++)assert(PreviewVisible(x,y)==1&&GetViewGrid(x,y)==OPEN);
     assert(safeRemaining==600&&flags==(STARTED|BIGFIELD|MARKS));
-    puts("PASS: 2000 preview models, conflict/rebase cases, 300 competing first openings/chords, boundaries, reentrant polling, full-board flood");
+    puts("PASS: 2000 preview models; 300 competing/cached openings and chords; cache keys, PRNG, one generation across rebase/confirmation, boundaries, reentrant polling, full-board flood");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='uzesweeper-preview-') as tmp:

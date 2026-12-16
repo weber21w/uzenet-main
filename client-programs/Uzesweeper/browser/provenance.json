@@ -1,0 +1,6 @@
+{
+  "base_url": "https://uzenet.us/try/uzenet-rejoin-20261215.js",
+  "base_sha256": "a03cdfb9574087e75cef92e2f4c6b6ceee14cf7dd58b04b34eb6567060397186",
+  "current_sha256": "1fa23b8fee27d91166d24807d3856a79bc6d5f5b8fec1069c0d77df3ad86b9fa",
+  "scope": "Only established Uzesweeper recovery status; no game/transport payload changes."
+}

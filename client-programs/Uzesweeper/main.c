@@ -140,6 +140,14 @@ int seconds;
 static bool onlineActive;
 static uint16_t safeRemaining;
 static uint32_t boardRandom;
+/* The provisional minefield already occupies field[]. Keep only its key and
+ * completed PRNG state so a matching first grant need not generate it again. */
+static struct {
+	uint32_t seed,after;
+	uint16_t cell;
+	uint8_t width,height,mines;
+	bool valid;
+} openingCandidate;
 static void NetworkPoll(void);
 static void NetworkGame(void);
 static void DrawNetworkCursors(void);
@@ -1300,6 +1308,7 @@ static void Draw(){
 }
 
 static void NewGame(){
+	openingCandidate.valid=false;
 	if(skill == 0){
 		fwidth = (SCREEN_TILES_V/2)-4;
 		fheight = fwidth;
@@ -1400,6 +1409,14 @@ static uint16_t BoardRandom(void){
 }
 
 static void InitField(uint8_t safeX, uint8_t safeY){
+	bool reuse=onlineActive && !(flags&STARTED) && openingCandidate.valid &&
+		openingCandidate.seed==boardRandom && openingCandidate.width==fwidth &&
+		openingCandidate.height==fheight && openingCandidate.mines==nummines &&
+		openingCandidate.cell==(((uint16_t)safeY<<5)|safeX);
+	/* Any generator call either consumes the exact candidate or replaces its
+	 * storage. Publish a new candidate only after generation has completed. */
+	openingCandidate.valid=false;
+	if(reuse){boardRandom=openingCandidate.after;return;}
 	if(!onlineActive){
 		boardRandom = GetPrngNumber(0);
 		if(!boardRandom) boardRandom=0xace1u;

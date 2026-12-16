@@ -352,3 +352,17 @@ Packet-loss recovery and stress tests
 - The recovery fix adds 214 program bytes and four static SRAM bytes. The
   single padded UZE with concatenated dependency assets remains the only file
   required for deployment.
+
+Opening-cache and browser-status release (r2)
+--------------------------------------------
+- Reuse the completed provisional minefield for a matching first reveal. A
+  14-byte key binds it to the seed, cell, dimensions and mine count; its saved
+  post-generation PRNG state is committed only with the agreed opening.
+- Keep the candidate across harmless preview rebases. Changed openings or keys
+  regenerate normally; new-game, replaced storage and session cleanup invalidate
+  it. Reveals/counters still follow canonical flood-fill and action order.
+- Fix the browser's stale E3 banner for established Uzesweeper NOT_READY recovery.
+  A real RUN restores Online; startup, other games and terminal errors retain
+  their normal behavior. The website update loads on a page reload.
+- Added generation-count/PRNG/cache-key sanitizer tests and browser status cases.
+  Local previews behave as before.

@@ -9,4 +9,5 @@ test: all
 	python3 tests/test_network_input.py
 	python3 tests/test_network_preview.py
 	python3 tests/test_network_rebind.py
+	node tests/test_browser_status.js
 	python3 tests/test_package.py
