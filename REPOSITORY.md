@@ -12,6 +12,9 @@ repositories; this import does not change or remove them.
   Remote Help, the opt-in LAN terminal, tests and single-file ROM packaging. Its
   checksum-pinned downloader retrieves the matching public build inputs/ROM;
   see its README for clean-build and first-time setup instructions.
+- `client-programs/WormHole/`: Magic Wormhole SD file transfers with 128 KiB
+  SPI RAM, normal desktop-client interoperability, host/AVR tests and a single
+  padded `default/WormHole.uze` cartridge. See its README for hardware-test status.
 - `client-programs/Uze8Ball/`: standalone SPI RAM 8-ball source, frozen kernel,
   packrom and host tests. Source pushes build the single-file cartridge and update
   [its stable latest download](https://github.com/weber21w/uzenet-main/releases/download/uze8ball-latest/UZE8BALL.UZE).

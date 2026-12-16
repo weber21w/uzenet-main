@@ -1,0 +1,13 @@
+Stage 3 changes from Stage 2
+============================
+- Added AVR-oriented XSalsa20-Poly1305 / SecretBox.
+- Frozen SecretBox vector matches libsodium byte-for-byte.
+- Added 50-vector C/libsodium SecretBox interoperability cross-check.
+- Added exact Magic-Wormhole per-side/per-phase HKDF key derivation.
+- Added `wormhole:verifier` derivation.
+- Added PAKE JSON body builder/parser matching current Python protocol shape.
+- Added encrypted minimal VERSION record (`{"app_versions": {}}`).
+- Added compact 109-byte Wormhole crypto/key-confirmation state object.
+- Added verified/scared transitions matching current Python receive behavior.
+- Added deterministic master/phase/version/verifier compatibility vector.
+- Extended standalone AVR object-size/stack probe with Stage-3 objects.

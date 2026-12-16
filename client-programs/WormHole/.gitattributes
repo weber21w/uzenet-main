@@ -1,0 +1,2 @@
+# Preserve upstream indentation in historical patch context.
+kernel/*.patch -whitespace

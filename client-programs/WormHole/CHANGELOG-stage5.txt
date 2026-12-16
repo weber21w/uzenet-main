@@ -1,0 +1,16 @@
+Stage 5
+-------
+- Added current-Python-compatible relay-only Transit key/handshake/record layer.
+- Added 512-byte encrypted records and one-buffer 556-byte in-place framing.
+- Added text-or-file-xfer relay hints, file offer/ack and SHA-256 final ack.
+- Added control session robust to unordered mailbox application phases.
+- Added ESP-AT raw TCP Transit transport.
+- Rendezvous and Transit now both run at UART_CUR=115200 after 9600 boot/link proof.
+- UART_DEF is never modified; both paths restore UART_CUR/local UART to 9600 before reset.
+- Consolidated ESP command-mode/TCP setup so WebSocket and Transit do not duplicate it.
+- Added high-level mailbox client and file-session coordinator.
+- Overlaid mailbox and Transit connection objects, reducing AVR high-level session state to ~641 bytes.
+- Added independent current-Python/libsodium Transit cross-checks.
+- Added WebSocket/rendezvous regression tests and high-level file-control orchestration test.
+- Corrected Stage-4 wire assumption: current Python mailbox traffic is WebSocket text frames despite documentation saying binary-mode.
+- Stock Petit FatFs receive limitation documented: it cannot create or enlarge arbitrary received files.

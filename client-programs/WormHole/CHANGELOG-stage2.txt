@@ -1,0 +1,12 @@
+Stage 2 changes from Stage 1
+============================
+- Added AVR-oriented Ed25519 field/point implementation.
+- Added strict point validation and subgroup check.
+- Added scalar reduction modulo L.
+- Added full Magic-Wormhole SPAKE2_Symmetric C start/finish.
+- Frozen vector now passes in production C, not only the Python oracle.
+- Added 50-vector C/Python interoperability cross-check.
+- Reworked point storage from 32-bit to 16-bit limbs to cut point SRAM in half.
+- Reworked field multiply to avoid 64-bit multiplication.
+- Corrected entropy stream reuse: each initialization now mixes a per-boot serial.
+- Added standalone avr-gcc size/stack probe.

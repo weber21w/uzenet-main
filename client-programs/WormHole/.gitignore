@@ -1,0 +1,16 @@
+*.o
+*.su
+*.d
+*.elf
+*.hex
+*.eep
+*.lss
+*.map
+*.log
+__pycache__/
+/default/build/
+/default/dep/
+/tests/test_*
+!/tests/test_*.*
+!/assets/payload.bin
+!/default/WormHole.uze
