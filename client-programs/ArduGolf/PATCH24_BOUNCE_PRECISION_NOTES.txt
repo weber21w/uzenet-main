@@ -1,0 +1,27 @@
+ArduGolf for Uzebox -- Patch 24
+
+Visible predicted wall contacts have small hollow diamond markers. Repeated
+contacts within four screen pixels share a diamond. Up to eight visible markers
+are drawn after the dotted line, below the HUD. The existing 128-pixel traversal
+budget still bounds the line. Contact flags reuse a spare bit in each cached
+point's timestamp; marker coordinates reuse dead face scratch. Static SRAM and
+the immutable course payload are unchanged. Five page-byte XOR columns draw each
+eight-pixel diamond, including when it crosses a framebuffer page boundary.
+
+Hold either L or R for precision aiming. Left/Right advances a steady eight
+angle units per game update, about 0.044 degrees. Up/Down changes power one unit
+instead of two; limits remain 2..128. FINE appears in the upper right. Releasing
+the modifier returns to normal acceleration from its minimum speed. The Help
+screen documents the control. The active player's adjusted aim is synchronized
+to the spectator using existing messages; spectator input cannot steer a shot.
+
+Y toggles the whole guide. Course saves and ball physics are unchanged. Continue
+to distribute only ARDUGOLF.UZE: both courses and all runtime data are bundled
+in the single padded file through packrom dependency=. Requires 128 KiB SPI RAM.
+
+Validation: control wrap/limits/release and FINE indicator, exact AVR forecast
+positions, flag-cleared diamond pixel comparisons, 160 aiming views at 30 FPS,
+and paired Serene precision/spectator gameplay pass. The broader paired timing
+probe records occasional missed deadlines. A matching offline shot reproduces
+a Patch 23 hitch at the same update. See VALIDATION_PATCH24.json for the scope
+and measured limits, including an idle-time-limited prediction prefix.

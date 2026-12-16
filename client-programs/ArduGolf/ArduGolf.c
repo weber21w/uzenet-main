@@ -3479,6 +3479,8 @@ static void ag_launch_shot(u16 angle,u8 power)
 #define AG_PREVIEW_PATH  1088u
 #define AG_PREVIEW_POINTS 32u
 #define AG_PREVIEW_SUBSTEPS 256u
+#define AG_PREVIEW_BOUNCE 0x8000u
+#define AG_PREVIEW_MARKERS 8u
 typedef struct __attribute__((packed)) {
     dvec3 position, velocity, spin;
     u16 frames;
@@ -3533,7 +3535,7 @@ static void ag_preview_work(void)
     ag_predicting = false;
     if(ag_preview_bounce || (ag_preview_ticks & 31u) == 0u || ag_preview_done) {
         if(ag_preview_count < AG_PREVIEW_POINTS) {
-            ag_preview_point point = {ball, ag_preview_ticks};
+            ag_preview_point point = {ball, ag_preview_ticks | (ag_preview_bounce ? AG_PREVIEW_BOUNCE : 0u)};
             SpiRamWriteFrom(1, AG_PREVIEW_PATH + (u16)ag_preview_count * sizeof(point), &point, sizeof(point));
             ++ag_preview_count;
         }
@@ -3567,6 +3569,11 @@ static void ag_preview_draw(void)
     dmat3 matrix; rotation16(matrix, yaw, pitch);
     dvec2 previous = {0,0}; bool previous_valid = false;
     u16 budget = 128; u8 phase = 4;
+    /* Unused tail of face scratch holds marker coordinates until the dotted
+     * line is finished, keeping later segments from erasing their outlines. */
+    u8 *markers = (u8 *)fs + AG_PREVIEW_POINTS * sizeof(ag_preview_point);
+    u8 marker_count = 0;
+    static_assert(AG_PREVIEW_POINTS * sizeof(ag_preview_point) + AG_PREVIEW_MARKERS * 2u <= sizeof(fs), "preview marker scratch overflow");
     for(u8 i = 0; i < ag_preview_count && budget; ++i) {
         dvec2 current = {0,0};
         const bool valid = ag_preview_project(matrix, ((ag_preview_point *)fs)[i].position, &current);
@@ -3585,7 +3592,34 @@ static void ag_preview_draw(void)
                 if(twice <= dx) { error += dx; y += sy; }
             }
         }
+        if(valid && budget && (((ag_preview_point *)fs)[i].tick & AG_PREVIEW_BOUNCE) &&
+           current.x >= 2 && current.x < FBW - 2 && current.y >= 2 && current.y < FBH - 2 &&
+           marker_count < AG_PREVIEW_MARKERS) {
+            /* Repeated contacts at one wall should show one clear diamond. */
+            bool distinct = true;
+            for(u8 j = 0; j < marker_count; ++j)
+                if(tabs(current.x - markers[j * 2u]) <= 4 &&
+                   tabs(current.y - markers[j * 2u + 1u]) <= 4) distinct = false;
+            if(distinct) {
+                markers[marker_count * 2u] = (u8)current.x;
+                markers[marker_count * 2u + 1u] = (u8)current.y;
+                ++marker_count;
+            }
+        }
         previous = current; previous_valid = valid;
+    }
+    for(u8 i = 0; i < marker_count; ++i) {
+        const u8 x = markers[i * 2u], top = markers[i * 2u + 1u] - 2u;
+        const u8 shift = top & 7u;
+        u16 offset = (u16)(top >> 3u) * FBW + x - 2u;
+        /* Five vertical columns outline an eight-pixel diamond. Page-byte
+         * XORs avoid eight separate pixel calls and leave its center intact. */
+        for(u8 column = 0; column < 5u; ++column, ++offset) {
+            const u8 pattern = column == 2u ? 17u : (column & 1u) ? 10u : 4u;
+            const u16 bits = (u16)pattern << shift;
+            buf[offset] ^= (u8)bits;
+            if(bits >> 8u) buf[offset + FBW] ^= (u8)(bits >> 8u);
+        }
     }
 }
 
@@ -3804,9 +3838,9 @@ static void state_help(uint16_t btns, uint16_t pressed)
     clear_buf();
 
     draw_text(5u, 1u, PSTR("Y: SHOT GUIDE ON/OFF"));
-    draw_text(5u, 10u, PSTR("A: SHOOT / SELECT"));
-    draw_text(5u, 17u, PSTR("B: MENU / BACK"));
-    draw_text(5u, 24u, PSTR("D-PAD: AIM / POWER"));
+    draw_text(5u, 10u, PSTR("A: SHOOT B: MENU"));
+    draw_text(5u, 17u, PSTR("D-PAD: AIM / POWER"));
+    draw_text(5u, 24u, PSTR("HOLD L/R: FINE AIM"));
     draw_text(5u, 31u, PSTR("TITLE L/R: COURSE"));
     draw_text(5u, 38u, PSTR("PRACTICE L/R: HOLE"));
 
@@ -3874,14 +3908,17 @@ static void state_aim(uint16_t btns, uint16_t pressed)
     /* An A press remains queued while a reliable preview finishes sending. */
     if(ag_online_active && ag_online.shot_done)btns=0u;
 
-    yaw_speed = ag_step_yaw_speed(
+    const bool precision = (btns & (BTN_SL | BTN_SR)) != 0u;
+    yaw_speed = precision ? AG_YAW_SPEED_MIN : ag_step_yaw_speed(
         yaw_speed, (btns & (BTN_LEFT | BTN_RIGHT)) != 0u);
+    const u8 angle_step = precision ? AG_YAW_SPEED_FINE : yaw_speed;
+    const u8 power_step = precision ? 1u : 2u;
 
-    if(btns & BTN_LEFT) yaw_aim -= yaw_speed;
-    if(btns & BTN_RIGHT) yaw_aim += yaw_speed;
+    if(btns & BTN_LEFT) yaw_aim -= angle_step;
+    if(btns & BTN_RIGHT) yaw_aim += angle_step;
 
-    if(btns & BTN_UP) power_aim += 2;
-    if(btns & BTN_DOWN) power_aim -= 2;
+    if(btns & BTN_UP) power_aim += power_step;
+    if(btns & BTN_DOWN) power_aim -= power_step;
     power_aim = tclamp(power_aim, MIN_POWER, MAX_POWER);
 
     if(info_offset > 0)
@@ -3913,6 +3950,7 @@ static void state_aim(uint16_t btns, uint16_t pressed)
         state = ST_MENU, menui = 0;
 
     render_in_game_scene_and_graphics();
+    if(precision && state == ST_AIM) draw_text(105u, 1u, PSTR("FINE"));
 }
 
 static void state_rolling(uint16_t btns, uint16_t pressed)

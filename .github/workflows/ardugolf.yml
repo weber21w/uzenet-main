@@ -36,7 +36,7 @@ jobs:
           python3 - <<'PY'
           import hashlib,json
           from pathlib import Path
-          expected=json.loads(Path('VALIDATION_PATCH23.json').read_text())
+          expected=json.loads(Path('VALIDATION_PATCH24.json').read_text())
           rom=Path('build/ARDUGOLF.UZE').read_bytes()
           assert hashlib.sha256(rom).hexdigest()==expected['sha256']
           assert len(rom)==expected['size_bytes']
@@ -47,6 +47,6 @@ jobs:
           name: ardugolf-${{ github.sha }}
           path: |
             client-programs/ArduGolf/build/ARDUGOLF.UZE
-            client-programs/ArduGolf/VALIDATION_PATCH23.json
+            client-programs/ArduGolf/VALIDATION_PATCH24.json
           if-no-files-found: error
           retention-days: 30

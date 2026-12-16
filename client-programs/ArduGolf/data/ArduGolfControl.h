@@ -6,6 +6,7 @@
 
 #define AG_YAW_SPEED_MIN 1u
 #define AG_YAW_SPEED_MAX 255u
+#define AG_YAW_SPEED_FINE 8u
 
 static inline uint8_t ag_step_yaw_speed(uint8_t speed, bool turning)
 {

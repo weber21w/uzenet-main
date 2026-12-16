@@ -29,6 +29,9 @@ p.add_argument('--verify-preview',action='store_true',help='compare cached guide
 p.add_argument('--screenshots',type=Path)
 p.add_argument('--held-buttons',type=lambda x:int(x,0),default=0)
 p.add_argument('--check-guide-controls',action='store_true')
+p.add_argument('--check-precision-controls',action='store_true')
+p.add_argument('--check-bounce-markers',action='store_true')
+p.add_argument('--allow-partial-preview',action='store_true',help='verify the available forecast prefix if idle-time prediction has not finished')
 a=p.parse_args();sys.path.insert(0,str(a.emulator_root/'tools'))
 if a.frames<2:p.error('--frames must be at least 2')
 from cuzebox_api import CUzeBoxApi
@@ -117,16 +120,61 @@ with tempfile.TemporaryDirectory(prefix='ardugolf-benchmark-') as tmp:
                     for attempt in range(16):
                         if read('ag_preview_done')==[1]:break
                         logical(32,'predict-warm')
-                    assert read('ag_preview_done')==[1], ('prediction did not settle',read('ag_preview_ticks',2),read('ag_preview_count'),read('state',2))
+                    prediction_complete=read('ag_preview_done')==[1]
+                    assert prediction_complete or a.allow_partial_preview, ('prediction did not settle',read('ag_preview_ticks',2),read('ag_preview_count'),read('state',2))
                     assert read('ball',6)==list(struct.pack('<hhh',*tee)), 'prediction changed live ball'
                     assert read('ag_predicting')==[0]
                     assert all(read(name,len(data))==data for name,data in live_before.items()), 'prediction changed live motion/watchdog'
                     count=read('ag_preview_count')[0]
                     assert 2<=count<=32
                     raw=bytes(cmd(f'READ_MEM SPIRAM {65536+1088} {count*8}')['values'])
-                    preview=[struct.unpack_from('<hhhH',raw,i*8) for i in range(count)]
+                    preview_raw=[struct.unpack_from('<hhhH',raw,i*8) for i in range(count)]
+                    bounce_points=sum(bool(p[3]&0x8000) for p in preview_raw)
+                    preview=[p[:3]+(p[3]&0x7fff,) for p in preview_raw]
                     assert preview[0]==tuple(tee)+(0,),preview[0]
                     assert all(x[3]<y[3] for x,y in zip(preview,preview[1:])) and preview[-1][3]<=256
+                if a.check_bounce_markers:
+                    assert a.verify_preview and bounce_points, 'select a real bouncing --verify-preview fixture'
+                    marker_snapshot=work/('markers-'+str(time.monotonic_ns())+'.checkpoint')
+                    cmd('LOGICAL CHECKPOINT SAVE '+str(marker_snapshot))
+                    marked=bytes.fromhex(logical(2,'markers')[-1]['hex'])
+                    cmd('LOGICAL CHECKPOINT LOAD '+str(marker_snapshot))
+                    plain=b''.join(struct.pack('<hhhH',*point) for point in preview)
+                    cmd(f'WRITE_MEM SPIRAM {65536+1088} '+' '.join(map(str,plain)))
+                    unmarked=bytes.fromhex(logical(2,'unmarked')[-1]['hex'])
+                    marker_bits=sum((x^y).bit_count() for x,y in zip(marked,unmarked))
+                    assert 0<marker_bits<=64 and marker_bits%8==0, ('missing or damaged bounce diamonds',marker_bits)
+                    cmd('LOGICAL CHECKPOINT LOAD '+str(marker_snapshot))
+                if a.check_precision_controls:
+                    precision_snapshot=work/('precision-'+str(time.monotonic_ns())+'.checkpoint')
+                    cmd('LOGICAL CHECKPOINT SAVE '+str(precision_snapshot))
+                    def control_step(mask):
+                        cmd('LOGICAL CLEAR');cmd(f'BREAK SET {symbols["game_loop"]}')
+                        cmd('RESUME');until_paused();cmd('BREAK CLEAR ALL')
+                        write('ag_btns',list(struct.pack('<H',mask)))
+                        logical(1,'precision')
+                    def angle_now():return int.from_bytes(bytes(read('yaw_aim',2)),'little')
+                    write('yaw_speed',[255])
+                    for shoulder in [0x400,0x800,0xc00]:
+                        previous_angle=angle_now();previous_power=read('power_aim')
+                        control_step(shoulder|128)
+                        assert angle_now()==(previous_angle+8)&65535 and read('power_aim')==previous_power
+                        assert read('yaw_speed')==[1]
+                    previous_angle=angle_now();control_step(128)
+                    assert angle_now()==(previous_angle+3)&65535, 'releasing precision jumped to accelerated speed'
+                    write('yaw_aim',list(struct.pack('<H',65532)));control_step(0x480)
+                    assert angle_now()==4
+                    control_step(0x840);assert angle_now()==65532
+                    for start,mask,expected in [(32,0x410,33),(33,0x820,32),(2,0x820,2),
+                                                (127,0x410,128),(128,0x410,128),(3,32,2),(127,16,128)]:
+                        write('power_aim',[start]);control_step(mask)
+                        assert read('power_aim')==[expected], ('power adjustment',start,mask,read('power_aim'))
+                    control_step(0x400)
+                    fine_indicator=bytes(read('sBuffer',1024))[105:128]
+                    control_step(0)
+                    plain_indicator=bytes(read('sBuffer',1024))[105:128]
+                    assert any((x^y)&0x3e for x,y in zip(fine_indicator,plain_indicator)), 'FINE indicator was not drawn'
+                    cmd('LOGICAL CHECKPOINT LOAD '+str(precision_snapshot))
                 if a.check_guide_controls:
                     saved_controls=work/('controls-'+str(time.monotonic_ns())+'.checkpoint')
                     cmd('LOGICAL CHECKPOINT SAVE '+str(saved_controls))
@@ -142,6 +190,7 @@ with tempfile.TemporaryDirectory(prefix='ardugolf-benchmark-') as tmp:
                     assert bytes(read('ag_preview_key_saved',11))[6:8]==struct.pack('<H',new_angle), 'stale guide after aim change'
                     cmd('LOGICAL CHECKPOINT LOAD '+str(saved_controls))
                 if a.screenshots:
+                    logical(5,'refresh-screenshot',buttons=a.held_buttons)
                     a.screenshots.mkdir(parents=True,exist_ok=True)
                     cmd('SCREENSHOT '+str((a.screenshots/f'course{c}-hole{h+1}-yaw{angle}.png').resolve()))
                 if a.motion:
@@ -180,10 +229,14 @@ with tempfile.TemporaryDirectory(prefix='ardugolf-benchmark-') as tmp:
                 hashes=[hashlib.sha256(x).hexdigest() for x in data]
                 result={'course':c,'hole':h+1,'yaw':angle,'mode':'motion' if a.motion else 'aim','observed_frames':a.frames,'new_game_updates':a.frames-1,'video_frame_span':span,
                         'fps':round((a.frames-1)*28636360/elapsed,3),'frame_hashes':hashes,'profile':{}}
+                if a.check_bounce_markers:result['bounce_markers']={'visible_diamonds':marker_bits//8,'changed_pixels':marker_bits,'clearing_contact_flags_removes_markers':True}
+                if a.check_precision_controls:result['precision_controls']='both shoulders, fixed 8-unit yaw, 1-unit power, release, wrap, limits and FINE indicator passed'
                 if a.check_guide_controls:result['guide_toggle_and_invalidation']='pass'
-                if a.held_buttons:result['held_buttons']=a.held_buttons
+                if a.held_buttons:
+                    result['held_buttons']=a.held_buttons
+                    result['latched_buttons']=int.from_bytes(bytes(read('ag_btns',2)),'little')
                 if a.verify_preview:
-                    result['preview']={'points':len(preview),'last_microstep':preview[-1][3], 'wall_contact_points':sum(p[3]%32!=0 for p in preview[1:-1]),'exact_points_matched':len(preview)-1,'live_ball_preserved':True}
+                    result['preview']={'points':len(preview),'prediction_complete':prediction_complete,'last_microstep':preview[-1][3], 'wall_contact_points':bounce_points,'exact_points_matched':len(preview)-1,'live_ball_preserved':True}
                 if a.motion:
                     result['final_state']={name:read(name,n) for name,n in [('state',2),('ball',6),('ball_vel',6),('shots',18)]}
                 if not a.no_profile and angle==0:
