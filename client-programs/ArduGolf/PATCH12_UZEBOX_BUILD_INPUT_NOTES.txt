@@ -1,0 +1,125 @@
+ArduGolf Mode 23 - Patch 12
+===========================
+
+Purpose
+-------
+Turn Patch 11 into a normal, directly buildable Uzebox project and repair the
+controller-width bug that prevented the standard SNES A button from reaching
+game logic.
+
+Source changes
+--------------
+1. The complete input path is now uint16_t:
+   - prev_btns
+   - game_loop() btns/pressed
+   - every state handler
+2. Removed the uint8_t cast around poll_btns().
+3. Host fallback BTN_* values now match the standard Uzebox SNES mapping.
+
+Project layout
+--------------
+ArduGolf/
+  ArduGolf.c
+  ArduGolf.h
+  data/ArduGolf.inc
+  default/Makefile
+  gameinfo.properties
+
+Build
+-----
+Copy ArduGolf into uzebox/demos/, then:
+
+  cd uzebox/demos/ArduGolf/default
+  make clean
+  make
+
+Expected outputs in default/:
+  ArduGolf.elf
+  ArduGolf.map
+  ArduGolf.hex
+  ArduGolf.eep
+  ArduGolf.lss
+  ArduGolf.uze
+
+Build configuration
+-------------------
+- VIDEO_MODE=23
+- INTRO_LOGO=0
+- ARDUINO=1 (omits desktop-only renderer helpers)
+- USE_AVR_INLINE_ASM=1
+- -Os
+- -fno-strict-aliasing (required by the deliberate framebuffer/scratch overlays)
+
+Important test order
+--------------------
+1. Confirm the build and inspect avr-size output.
+2. Start in CUzeBox/Uzem and verify:
+   - title renders
+   - D-pad changes title selection
+   - A selects an item and takes a shot
+   - B toggles audio UI / backs out of menus
+3. Test on hardware and watch for stack/SRAM corruption during the most complex
+   course views.
+
+Known limitations
+-----------------
+- Audio calls are still stubbed; the audio menu flag changes but no tones play.
+- No AVR toolchain was available in the patching environment, so the final
+  .elf/.hex/.uze and authoritative SRAM/flash totals must be produced locally.
+- Mode 23 owns two 1024-byte framebuffers; SRAM margin must be checked from the
+  actual linked ELF before treating the build as stable.
+
+Compiler-safety cleanup
+-----------------------
+- Fixed the generic matrix/vector dispatch so 16-bit dmat3 arrays are detected
+  using the address of the matrix. C array-to-pointer conversion made the old
+  `_Generic((m), dmat3: ...)` association unreachable on conforming compilers.
+- Current game calls were not affected because dmat3 rendering calls were already
+  explicit, but the public helper macro is now correct for both mat3 and dmat3.
+- Added `-fno-strict-aliasing` because the project intentionally overlays Mode 23
+  framebuffer/save-storage byte arrays with structured data in some states.
+- Added a portable multiplication fallback for Clang AVR, whose frontend does
+  not expose GCC's `__builtin_avr_fmuls`; avr-gcc still uses the original builtin.
+- Fixed AVR-only signed/unsigned promotion in ball-circle right/bottom culling.
+  Partially visible circles with a negative X or Y could be rejected on a
+  16-bit-int AVR even though the same code behaved correctly on a desktop host.
+
+Linked SRAM guard
+-----------------
+`make` now runs `tools/check_sram.py` against the final ELF. It includes `.data`,
+`.bss`, and `.noinit`, and fails if fewer than 512 of the ATmega644's 4096 SRAM
+bytes remain for stack/runtime headroom. Override only for diagnosis, for example:
+
+  make STACK_RESERVE=384
+
+Mode 23 publication timing
+--------------------------
+- Removed the per-frame `ClearDisplayBuffer()`. That routine clears the buffer
+  being scanned to the television, not the Arduboy-format `sBuffer` used by the
+  renderer, so calling it during gameplay could blank or tear the visible frame.
+- The first title image is prepared during `AGInit()`.
+- The main loop now waits for VSync first. On each 30 Hz render phase,
+  `ArduboyDisplay()` publishes the previously prepared `sBuffer` immediately
+  after VSync, then game logic renders the next image into `sBuffer`.
+- Removed five unreachable legacy helpers/constants that had no callers and
+  produced target-compile warnings.
+
+Validation performed
+--------------------
+- Host GCC syntax/object compilation passed.
+- Direct input regression passed: standard Uzebox `BTN_A` value 0x0100 reaches
+  the title state and selects an entry.
+- Frame-publication regression passed: the prepared frame is published once on
+  the 30 Hz phase and gameplay no longer clears the scanout front buffer.
+- Clang's AVR target compiled the complete game object with AVR inline assembly
+  enabled and no diagnostics. This checks AVR integer widths, syntax, sections,
+  and inline-assembly constraints, but is not a substitute for the avr-gcc link.
+- AVR-layout game object totals before kernel/link garbage collection:
+    text:      25112 bytes
+    PROGMEM:    9717 bytes
+    BSS:        1013 bytes
+- The Makefile was dry-run through all compile, link, SRAM-check, conversion,
+  packrom, and size targets.
+- The SRAM checker passed and failed controlled fixtures as expected.
+- The project Makefile uses `-std=gnu11`, required for `_Generic` matrix and
+  fixed-point dispatch rather than relying on compiler extensions in gnu99 mode.

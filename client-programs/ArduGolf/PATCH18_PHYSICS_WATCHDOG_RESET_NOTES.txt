@@ -1,0 +1,51 @@
+ArduGolf Mode 23 Patch 18 - Physics watchdog and clean stroke state
+===================================================================
+
+Rolling timeout
+---------------
+* Fixed the existing 60-second rolling watchdog. The frame counter was declared
+  and checked, but was never incremented, so a ball caught in a pathological
+  collision state could remain in ST_ROLLING indefinitely.
+* The watchdog now advances once per rendered 30 Hz gameplay frame, not once per
+  internal physics substep. AG_PHYSICS_MAX_FRAMES therefore remains exactly
+  1800 frames / 60 seconds.
+* The frame and low-speed counters saturate rather than wrapping.
+* Added a standalone verifier for exact timeout, 30-frame low-speed stopping,
+  moving-state recovery, saturation, and reset behavior.
+
+Clean motion reset
+------------------
+* Consolidated linear velocity, angular velocity, timeout, and low-speed state
+  into physics_reset_motion().
+* A new stroke now starts with zero residual spin.
+* Normal stopping, timeout, level reset, and out-of-bounds recovery clear the
+  same complete motion state.
+* This fixes residual angular velocity from a previous stroke affecting the
+  contact impulse of the next stroke.
+
+Degenerate collision safety
+---------------------------
+* normalized({0,0,0}) now returns zero immediately. This is the exact result for
+  a purely normal collision tangent and avoids eight wasted reciprocal-square-
+  root iterations.
+* atan2_i16(0,0) now returns zero without reading the reciprocal table at index
+  zero.
+* A collision whose ball center is exactly inside a box no longer enters
+  assert/abort code on hardware; the undefined contact is ignored for that
+  substep.
+
+Validation
+----------
+* The new physics verifier passes all timeout and slow-stop boundary cases.
+* A linked harness using the actual physics_step(), normalized(), and
+  atan2_i16() implementation passes the 1800-frame timeout, complete velocity
+  reset, and degenerate-vector checks.
+* Patch 17 and Patch 18 produce the same 900-frame physics trace hash before the
+  newly active timeout boundary: DF305FEC.
+* Course-pack, SFX, save-journal, round-resume, and controller verifiers pass.
+* Host target-layout and desktop-helper syntax checks pass with the project
+  warning and aliasing settings.
+
+An AVR-target link was not performed because avr-gcc is unavailable in this
+environment. The local Uzebox build remains the authoritative flash/SRAM and
+hardware test.

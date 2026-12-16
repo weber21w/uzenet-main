@@ -1,0 +1,26 @@
+ArduGolf Mode23 Patch 8 - frustum and vertex projection pass
+
+Changes:
+- Added FACE_BALL_PT/FACE_SKIP_PT symbolic markers instead of using raw 255 for the ball sentinel.
+- Added transformed-space frustum rejection before perspective projection for non-ball faces:
+  * all vertices left of the view cone,
+  * all vertices right of the view cone,
+  * all vertices above or below the vertical view cone.
+- Reused forder[] as a temporary per-vertex usage bitmap before sorting, so the renderer now skips perspective projection for vertices not referenced by surviving faces.
+- Fully initializes the synthetic ball face so the projection mark pass can safely include the ball center/radius vertices.
+- Copies buf_vdist[] for the two synthetic flag-pole width vertices; this avoids using stale distance values when sorting flag faces.
+- Corrected the flag cloth distance calculation to use the actual face vertices {fi+2, fi+4, fi+5}.
+- If near-plane clipping runs out of vertex or face capacity, the face is now marked as skipped instead of leaving an unclipped partially-behind face in the render list.
+- Tightened projected culling by rejecting horizontal-degenerate triangles too.
+- Fixed ball fill/outline vertical bounds checks to use FBH instead of FBW.
+
+Intent:
+- Reduce expensive per-frame inv16()/perspective projection calls.
+- Reduce later projected cull/sort/draw work by discarding clear off-frustum faces earlier.
+- Fix a couple of distance/sentinel correctness issues exposed by vertex-use marking.
+
+Validation:
+- Host syntax-check completed with local Uzebox/pgmspace stubs using gcc -std=gnu11 -DARDUINO=1 -fsyntax-only.
+- Host object compile completed with the same stubs using gcc -std=gnu11 -DARDUINO=1 -c.
+- Also syntax-checked with -DARDUINO=0 to ensure the desktop/ortho helpers still parse.
+- No avr-gcc toolchain was available in this environment, so this was not AVR-built.

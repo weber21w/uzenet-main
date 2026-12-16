@@ -1,0 +1,35 @@
+ArduGolf Mode23 Patch 9 - reciprocal cache and renderer matrix fast path
+
+Changes:
+- Removed an unused inv16(384) call at the start of every render_scene_impl() invocation.
+- Added matvec_render_dm3_dv3(), a renderer-specific camera rotation helper.
+  * rotation16() always produces m[1] == 0.
+  * The specialized helper therefore performs eight signed 16x16 fixed-point
+    multiplies instead of the general helper's nine.
+  * All other terms and fixed-point rounding remain unchanged.
+- Added a one-entry perspective reciprocal cache in the projection loop.
+  * Consecutive vertices at the same camera-space Z reuse the exact inv16()
+    result.
+  * This catches the duplicated ball/flag vertices and near-plane clipping
+    vertex pairs without adding RAM or changing projected coordinates.
+
+Measured host test workload:
+- 18 holes x 35 camera/orientation combinations = 630 rendered scenes.
+- Patch 8 and Patch 9 produced identical active-face counts and identical
+  1,024-byte framebuffer hashes in all 630 cases.
+- Total inv16() calls fell from 30,057 to 27,875:
+  * 2,182 fewer calls across the workload,
+  * 3.46 fewer calls per rendered scene on average,
+  * 7.3% fewer inv16() calls in this test.
+- 33,530 vertices were transformed across the workload, so the matrix fast
+  path avoided the same number of signed 16x16 multiplies, averaging 53.2
+  avoided multiplies per rendered scene.
+
+Validation:
+- Host syntax-check and object compilation passed with local Uzebox/pgmspace
+  stubs using GCC in both ARDUINO-defined and desktop/ortho configurations.
+- Render-equivalence harness passed all 630 cases against Patch 8.
+- The measured call counts came from temporary instrumentation and are not
+  present in the packaged source.
+- No avr-gcc toolchain was available in this environment, so this archive was
+  not built for the AVR target.

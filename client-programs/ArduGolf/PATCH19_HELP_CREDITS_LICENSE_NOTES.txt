@@ -1,0 +1,29 @@
+ArduGolf Mode 23 Patch 19 - Help screen, credits, and licensing
+================================================================
+
+Title and help UI
+-----------------
+* Added HELP to the title menu.
+* Menu order without a checkpoint: PLAY, PRACTICE, SCORES, HELP.
+* Menu order with a checkpoint: PLAY, CONTINUE, PRACTICE, SCORES, HELP.
+* Added a text-only controls screen documenting A, B, D-pad, and practice-hole
+  selection. A, B, or Start returns to the title screen after input debounce.
+* HELP skips the per-frame SPI RAM active-hole reload because it does not render
+  course geometry.
+
+Attribution and licensing
+-------------------------
+* Added the Mozilla Public License 2.0 as LICENSE.txt.
+* Added THIRD_PARTY_NOTICES.txt with upstream and port attribution.
+* Corrected game metadata to credit tiberiusbrown and Lee Weber.
+* Corrected the packed course author field from Lee Weber to tiberiusbrown.
+
+Validation
+----------
+* Added verify_title_menu.c, which checks action order, item count, uniqueness,
+  and invalid-index fallback with and without a Continue checkpoint.
+* Existing course, SFX, score-journal, round-resume, controller, and physics
+  verifiers remain enabled in the normal build.
+* Target-layout host object compilation remains part of package validation.
+
+An AVR-target link still requires the local Uzebox toolchain.

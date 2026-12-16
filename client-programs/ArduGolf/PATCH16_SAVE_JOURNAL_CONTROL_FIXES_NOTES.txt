@@ -1,0 +1,62 @@
+ArduGolf Mode 23 Patch 16 - Save journal and gameplay-state correctness
+=======================================================================
+
+Save reliability
+----------------
+* Added two 56-byte EEPROM journal records at addresses 752 and 808.
+* Each record contains the original 48-byte score structure, a version,
+  sequence number, and an outer CRC16.
+* Saves alternate between the two records. The target magic is invalidated
+  first, all payload bytes are written, and the two-byte magic is committed
+  last. An interrupted save therefore leaves the previous slot usable.
+* The original score record at address 700 is still read for Patch 15-and-
+  earlier compatibility and is updated after a journal commit.
+* The audio preference remains at address 748 and is not touched by score
+  journal writes.
+* Normal repeated score display loads use the already-selected active slot,
+  avoiding a two-slot scan every frame.
+* Removed the unused Arduboy FX-flash save implementation from this Uzebox
+  build.
+
+Control and gameplay fixes
+--------------------------
+* Fixed the initial aim-speed underflow. A zero yaw speed previously performed
+  unsigned deceleration, wrapped to 65535, and clamped to maximum speed.
+* Aim speed now starts and returns at 1, accelerates while Left/Right is held,
+  and decelerates monotonically without wrapping.
+* Centralized transitions back to aiming so stale high turn speed is not kept
+  after overview, menus, camera-pitch adjustment, a stopped shot, or an
+  out-of-bounds reset.
+* Reordered rolling outcomes after each physics update:
+    1. out of bounds
+    2. ball in hole
+    3. ordinary stopped ball
+  This fixes a ball stopping in the cup being returned to the aiming state,
+  and ensures a final-step out-of-bounds position receives its penalty.
+* Removed a redundant per-hole copy immediately before the whole best-game
+  score array was copied.
+
+Validation
+----------
+* Save verifier tested:
+  - erased EEPROM defaults
+  - Patch 15 legacy import
+  - alternating journal slots
+  - CRC rejection and fallback after corruption of every byte in the newest
+    record
+  - every possible power-cut point during a 106-byte logical save sequence
+  - 16-bit sequence wrap from 65535 to 0
+  - preservation of the audio preference byte
+* A linked harness using the actual ArduGolf load/save implementation passed
+  journal save, reload, newest-slot corruption, and old-slot fallback.
+* Control verifier exhaustively checked all 256 yaw-speed inputs and rolling
+  outcome priority combinations.
+* Patch 15 and Patch 16 produced identical state, ball position, and 1024-byte
+  framebuffer hashes in a 900-frame scripted course run that does not invoke
+  the intentionally corrected edge cases.
+* GCC and Clang host object compilation passed with warnings treated as errors.
+* Course-pack and SFX verifiers still pass.
+
+An AVR-target link was not performed because avr-gcc is unavailable in this
+environment. The local Uzebox-tree build remains the authoritative flash/SRAM
+and hardware test.

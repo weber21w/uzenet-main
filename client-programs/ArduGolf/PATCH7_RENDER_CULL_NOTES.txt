@@ -1,0 +1,15 @@
+ArduGolf Mode23 Patch 7 - renderer cull pass
+
+Changes:
+- Added projected_face_visible() to reject non-ball faces that cannot affect the framebuffer after projection.
+- Added compact_projected_faces() so fully off-screen or vertical-degenerate triangles are removed before face sorting and drawing.
+- Changed reset_forder() to reset only the active face count instead of all MAX_FACES entries every frame.
+
+Intent:
+- Reduce per-frame sorting overhead.
+- Avoid calling draw_tri() for triangles that draw_tri() would immediately reject.
+- Preserve existing ball rendering behavior.
+
+Validation:
+- Host syntax-check completed with a local Uzebox/pgmspace stub using gcc -std=gnu11 -DARDUINO=1 -fsyntax-only.
+- No AVR toolchain was available in this environment, so this was not avr-gcc built.

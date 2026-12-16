@@ -1,0 +1,29 @@
+ArduGolf attribution
+====================
+
+Original ArduGolf game and course
+---------------------------------
+Copyright and original authorship: tiberiusbrown (Arduboy community name
+brow1067).
+Upstream project: tiberiusbrown/arduboy_minigolf
+License: Mozilla Public License 2.0. The full license is included as LICENSE.txt.
+
+Uzebox adaptation
+-----------------
+Uzebox port and subsequent adaptation: Lee Weber, 2026.
+Modified files remain available in source form in this package as required by
+the Mozilla Public License 2.0.
+
+Serene course assets
+-------------------
+Original two-hole Serene course by brow1067 / tiberiusbrown, MPL-2.0.
+Source: https://github.com/tiberiusbrown/arduboy_minigolf/tree/master/levels
+The upstream binary and text are retained in tools/upstream. Only its course
+header is normalized for the SPI RAM catalog; hole geometry is unchanged.
+
+Uzenet transport
+----------------
+UART-v4 minimal client and framing sources come from weber21w/uzenet-main,
+custom-firmware/client and custom-firmware/include/src. The adapter follows
+MiniGolf's reliable OOB carrier integration. The transport is distributed under
+GPL-3.0-or-later; see network/COPYING and network/VENDORED.md.

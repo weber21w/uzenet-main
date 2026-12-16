@@ -1,0 +1,57 @@
+ArduGolf Mode 23 Patch 17 - Power-safe round resume
+===================================================
+
+Round continuity
+----------------
+* Added a Continue option for an unfinished normal 18-hole round.
+* A new game records hole 1 as the resume point before play begins.
+* Completing a non-final hole checkpoints the next hole and all completed
+  scores. Quitting or losing power later resumes at that hole's tee.
+* The exact ball position and strokes taken on an unfinished hole are not
+  saved. This intentionally limits EEPROM traffic to game start and hole
+  boundaries rather than every shot or physics frame.
+* Practice mode never replaces or clears an existing normal-round checkpoint.
+* Completing hole 18 commits an inactive tombstone, so Continue disappears.
+
+Power-loss-safe EEPROM layout
+-----------------------------
+* The existing score journal remains at addresses 752..863.
+* The round journal uses two alternating 28-byte slots:
+    slot 0: 864..891
+    slot 1: 892..919
+* Each record contains version/flags, a 16-bit sequence, resume hole,
+  18 completed-hole scores, and CRC16.
+* The target magic is invalidated first and committed last.
+* Round completion is represented by a valid newer inactive record rather
+  than erasing both slots. A reset during any checkpoint therefore resolves
+  to either the previous coherent state or the new coherent state.
+* Score data, the audio preference, and the existing score journal are not
+  modified by round checkpoints.
+
+Title menu
+----------
+* Replaced the fixed three-entry title bitmap with compact font-rendered menu
+  text while retaining the original ArduGolf logo.
+* Without a checkpoint: PLAY / PRACTICE / SCORES.
+* With a valid checkpoint: PLAY / CONTINUE / PRACTICE / SCORES.
+* Selecting PLAY safely supersedes an older checkpoint. Selecting CONTINUE
+  revalidates the journal before applying it.
+
+Validation
+----------
+* Standalone verifier passed start, multi-hole checkpoint, resume, inactive
+  tombstone, sequence wrap, and EEPROM-region-isolation tests.
+* Every possible reset point during both an active checkpoint and final
+  tombstone commit resolves to a coherent old or new record.
+* Corrupting every byte of the newest record individually falls back to the
+  prior checkpoint.
+* A linked harness using the actual ArduGolf functions passed new game,
+  checkpoint, simulated reboot, score restoration, title-menu mapping, and
+  completed-round invalidation.
+* Both three-entry and four-entry title layouts were rasterized and inspected.
+* Host GCC and Clang target-layout syntax checks pass with warnings treated as
+  errors. All previous course, SFX, score-journal, and control verifiers pass.
+
+An AVR-target link was not performed because avr-gcc is unavailable in this
+environment. The local Uzebox build remains the authoritative flash/SRAM and
+hardware test.

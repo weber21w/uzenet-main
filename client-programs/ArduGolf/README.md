@@ -1,0 +1,204 @@
+# ArduGolf for Uzebox — Mode 23 Patch 20
+
+This build requires **128K SPI RAM** and an SD card. There is no 64K or
+internal-flash fallback.
+
+The appended course pack is loaded into SPI RAM bank 0. Bank 1 holds a tightly
+packed cache of the selected hole, allowing each rendered frame to restore
+geometry with one sequential SPI transaction instead of five addressed reads.
+The framebuffer and rasterizer remain in internal SRAM.
+
+## Courses and saves
+
+Use **Left/Right on the title screen** to select a course. PLAY, PRACTICE,
+SCORES and CONTINUE use that selection. The bundle contains:
+
+- **ArduGolf Classic**: the original 18 holes.
+- **Serene (2 holes)**: the original author's two-hole Serene course, imported
+  from the upstream FX assets. It is not an 18-hole course or a reordered Classic.
+
+The v2 course pack protects its directory and payload with CRC16. The loader
+validates every course, stable save ID and hole's geometry before play. Selecting
+a course invalidates the active-hole cache and cached EEPROM journal slots.
+
+Each course has separate best holes, best round, completed-round count and
+power-loss-safe Continue journals. Classic retains the old EEPROM locations and
+imports older scores. Audio remains a global preference. Added courses start at
+EEPROM address 920 with a 168-byte journal allocation each. Serene uses save ID 1;
+ID 2 is reserved for another course. All journals end before address 1256.
+Online rounds update your own course scores but never replace your solo Continue.
+
+`tools/courses.json` defines the bundled courses and permanent save IDs. The
+catalog builder accepts the Classic producer and upstream FX course binaries,
+normalizes their headers, and concatenates the assets. It supports up to three
+courses provided the combined pack fits the 64 KiB immutable bank. The imported
+Serene geometry is checked byte-for-byte against the original binary.
+
+## Uzenet alternating-shot play
+
+Select the same course on both consoles and choose **UZENET**. Each console uses
+controller 1. Both players press A on the ready screen. Players alternate shots;
+the spectator sees the active player's aiming camera/power and watches each shot
+animate. The starting player alternates each hole, and a player who has holed out
+is skipped. Each hole has a 12-stroke limit. Balls do not collide with one another.
+The lowest round total wins; equal totals are a draw.
+
+The shooting console sends the shot, then its final ball position, stroke count
+and completion flag. The other console finishes its animation, applies that
+settlement and acknowledges it before control changes. Aim previews never grant
+a shot. A shot press is retained if a preview is still being delivered. Both
+players confirm the hole's scorecard with A before continuing. B returns from
+final results. **Start+Select** leaves a match; B cancels matchmaking or returns
+from a connection error. In-match B menus are disabled.
+
+This uses the existing generic two-player Room service, ROM ID `ARDUGLF1`, and
+UART-v4 reliable OOB channel `0x47`. A generated source/asset compatibility digest
+and the selected stable course ID prevent incompatible matchmaking. Requests
+retain their bytes and tags through UART retries; malformed or out-of-turn
+messages end the session. No rollback or deterministic network lockstep is used.
+
+Online play requires an ESP with compatible **custom Uzenet UART-v4 firmware**,
+saved 115200-baud Wi-Fi/Room mutual-TLS configuration and device identity. The ROM
+uses normal PA7/GPIO0 flow control and PD3/reset wiring. It resets and allows the
+module to boot before cold binary entry; successful cancellation permits direct
+re-entry. The ROM does not provision accounts or change saved Wi-Fi credentials.
+
+The stock four-channel inline mixer services UART at a fixed 226-cycle budget.
+A 64-byte RX ring pauses PA7 inside the mixer, reserving the ESP tail plus AVR
+hardware bytes while rendering or EEPROM writes occupy the foreground.
+
+## Standalone source release
+
+This folder bundles the kernel subset and packrom source used by the validated
+ROM. Build from this directory with `make -j2 test`. The deployable output is
+`build/ARDUGOLF.UZE`. AVR GCC 5.4.0 reproduces the recorded ROM byte-for-byte.
+Other compiler versions can change its compatibility hash and executable.
+
+Source: https://github.com/weber21w/uzenet-main/tree/main/client-programs/ArduGolf
+
+The instructions below also describe the original Uzebox-tree checkout.
+
+## Requirements
+
+- Current Uzebox source tree and `packrom` with `dependency=` and `spiram=` support
+- At least 128K SPI RAM
+- SD card and Bootloader 5
+- Final SD filename exactly `ARDUGOLF.UZE`
+
+## Build
+
+```sh
+cd uzebox/demos/ArduGolf/default
+make clean
+make
+```
+
+The build regenerates and validates the course pack, links the stock SPI RAM routines and an adapted
+SD initialization loop, checks linked SRAM with a 512-byte stack reserve, appends course
+data to the `.uze`, and verifies that the completed package declares two SPI RAM
+banks. SD initialization allows slow cards to finish CMD1 instead of exhausting
+the stock tight retry loop. The shared kernel files are not modified; the build
+generates `sdBase.local.S` from the kernel source.
+
+Host regressions run automatically with the build, including the actual game's
+save/resume functions under 510 power-cut cases, catalog corruption checks,
+UART request ownership and alternating-shot protocol tests under sanitizers.
+Leak detection is disabled for compatibility with ptrace-based build sandboxes.
+
+For the optional real-AVR paired emulator regression:
+
+```sh
+python3 tools/verify_pair_rom.py --emulator-root /path/to/cuzebox-ex \
+  --server-root /path/to/uzenet-main --work /tmp/ardugolf-pair --course 1 --cancel-check
+```
+
+Use a fresh work directory. `--course 0` exercises all 18 Classic holes;
+`--course 1` exercises both Serene holes. The fixture runs private local
+Identity/Room services and two AVR ROMs over TLS and authenticated UDP. It uses
+an ordinary controller shot followed by short-putt fixtures at the actual cups,
+then checks turn/settlement agreement, scorecards, results, solo-resume isolation,
+a stack guard, cancellation/rejoin and peer disconnect. This does not establish
+complete unassisted rounds, public Internet operation or physical-board timing.
+
+## Hardware test
+
+Copy `default/ArduGolf.uze` to the SD root as `ARDUGOLF.UZE` and boot it from the
+SD card. A raw `.hex` alone cannot run because the course data remains in the
+`.uze` dependency area.
+
+The loader assumes the `.uze` occupies contiguous SD sectors. If the game shows
+`COURSE DATA BAD`, recopy the new file to a freshly formatted or sufficiently
+empty card.
+
+See `PATCH14_128K_ACTIVE_LEVEL_CACHE_NOTES.txt` for the bank layout and
+storage validation.
+
+
+## Patch 15 sound effects
+
+Patch 15 replaces the old no-op `play_tone()` macro with five compact Uzebox
+patches implementing four gameplay effects: shot, hard impact, out of bounds,
+and ball in hole. Effects are nonblocking and advance in the kernel at 60 Hz.
+The shot uses a wave-channel body plus a simultaneous noise transient.
+
+The title-screen audio option now controls the kernel master volume and is
+persisted in a separate EEPROM byte immediately after the existing score save
+record. Invalid or erased preference data defaults to sound enabled, so the
+existing score-save format remains compatible.
+
+
+## Patch 16 save and gameplay reliability
+
+Scores now use two alternating, CRC-protected EEPROM journal records. The old
+48-byte score record remains readable and is updated after a successful journal
+commit, so Patch 15 scores migrate automatically. The journal commits its magic
+last, preventing a reset during saving from replacing a valid score with a
+partial record. The audio preference remains at EEPROM address 748.
+
+Patch 16 also fixes initial aiming acceleration wrapping to maximum speed, resets
+turn acceleration when re-entering aim mode, and gives out-of-bounds and cup
+detection priority over the generic stopped-ball result after a physics update.
+See `PATCH16_SAVE_JOURNAL_CONTROL_FIXES_NOTES.txt` for the EEPROM map and tests.
+
+
+## Patch 17 round resume
+
+Normal 18-hole games now have a power-loss-safe Continue checkpoint. The game
+writes only when a new round starts and when a hole is completed; an unfinished
+hole resumes from its tee rather than saving the live ball state. Practice mode
+does not overwrite an existing round. Finishing hole 18 writes an inactive
+journal tombstone so Continue disappears safely even if power is interrupted.
+
+The title menu is now rendered with the compact font. It shows PLAY, PRACTICE,
+and SCORES normally, and inserts CONTINUE only when a valid checkpoint exists.
+The two 28-byte resume slots occupy EEPROM addresses 864 through 919, after the
+existing score journal. See `PATCH17_ROUND_RESUME_NOTES.txt` for the exact format
+and reset/corruption validation.
+
+## Patch 18 physics reliability
+
+The rolling watchdog now advances correctly and ends a pathological shot after
+60 seconds. Patch 17 declared and checked this counter but never incremented it.
+Motion reset is also unified: linear velocity, angular velocity, the timeout,
+and the low-speed counter are cleared together when a stroke starts or ends, so
+residual spin cannot leak into the next shot.
+
+Zero-vector normalization and `atan2_i16(0,0)` now use safe immediate results,
+and an undefined collision with the ball center exactly inside a box is ignored
+instead of entering assert/abort code. The build runs a new physics watchdog
+verifier. See `PATCH18_PHYSICS_WATCHDOG_RESET_NOTES.txt` for boundary and
+regression-test details.
+
+
+## Patch 19 help, credits, and licensing
+
+The title menu now includes a HELP item, both with and without a Continue
+checkpoint. The text-only help screen documents the shot, menu, aiming, power,
+and practice-hole controls and credits the original game and Uzebox port. A or
+B returns to the title screen; Start is also accepted as a return shortcut.
+
+HELP does not reload active-hole geometry from SPI RAM while displayed. The
+build now validates both title-menu mappings, includes the upstream MPL-2.0
+license, and carries a separate attribution notice. Course and game metadata
+credit original author tiberiusbrown together with Uzebox port author Lee Weber.
+See `PATCH19_HELP_CREDITS_LICENSE_NOTES.txt`.

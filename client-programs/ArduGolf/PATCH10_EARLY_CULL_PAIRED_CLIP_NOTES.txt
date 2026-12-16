@@ -1,0 +1,37 @@
+ArduGolf Mode23 Patch 10 - early transformed cull and paired edge clipping
+
+Changes:
+- Added an early transformed-space frustum rejection in the level-face
+  distance/clipping pass.
+  * Fully near-plane-valid faces that are outside the camera frustum are now
+    marked skipped before calc_fdist().
+  * Faces crossing the near plane are still clipped first and use the existing
+    post-clip cull, preserving the prior clipping behavior.
+- Added interp_pair() for horizontal triangle clipping.
+  * Both active triangle edges use the same horizontal interpolation ratio.
+  * The pair helper calculates that ratio's inv8()/inv16() reciprocal once and
+    applies the same fixed-point operations independently to both Y values.
+  * This replaces two interp() calls in each left/right framebuffer clip.
+  * The helper remains a shared routine rather than being forced inline at all
+    four clip sites, limiting flash growth.
+
+Measured host workload:
+- 18 holes x 35 camera/orientation combinations = 630 rendered scenes.
+- 4,417 fully near-plane-valid off-frustum level faces were rejected before
+  calc_fdist(), avoiding the corresponding face-distance calculations.
+- 6,177 paired horizontal clipping operations occurred. Four were degenerate
+  zero-width segments that required no reciprocal in either version; the other
+  6,173 operations now avoid one reciprocal-table/refinement call each.
+- Reciprocal calls fell by 6,173 total in the measured workload:
+  * inv16(): 45,794 to 41,693 (4,101 fewer),
+  * inv8(): 9,439 to 7,367 (2,072 fewer).
+- calc_fdist() calls fell from 19,340 to 14,923 (4,417 fewer).
+
+Validation:
+- Patch 9 and Patch 10 produced identical active-face counts and identical
+  1,024-byte framebuffer output in all 630 scenes.
+- Host syntax and object compilation passed with local Uzebox/pgmspace stubs.
+- A randomized interp_pair() arithmetic test passed against two independent
+  interp() evaluations over valid sorted segment ranges.
+- No avr-gcc toolchain was available in this environment, so this archive was
+  not built for the AVR target.
