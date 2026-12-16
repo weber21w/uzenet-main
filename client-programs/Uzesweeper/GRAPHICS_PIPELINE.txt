@@ -1,0 +1,130 @@
+Uzesweeper graphics source / stock gconvert pipeline
+===================================================
+
+Historical reference PNGs
+-------------------------
+The archive still retains the original/reference images:
+
+  data/sprites.png
+  data/tiles.png
+  data/title.png
+
+They are useful visual references but are not the canonical stock-gconvert
+sources.  The build uses the indexed *.gconvert.png files below, where each PNG
+palette index is already the exact Uzebox 8bpp byte to emit.
+
+Canonical source PNGs
+---------------------
+  data/sprites.gconvert.png
+  data/tiles.gconvert.png
+  data/title.gconvert.png
+
+All remain PNG-8/paletted.  Palette slot N is the Uzebox 3:3:2 colour for byte N:
+
+  R = (N & 7) * 36
+  G = ((N >> 3) & 7) * 36
+  B = ((N >> 6) & 3) * 85
+
+Checkpoint 18 intentionally reorganizes the face art so the face is no longer a
+9-sprite metasprite.  Gameplay and title screens now draw it as background
+tiles, leaving the sprite system for cursors only.
+
+Current tile layout
+-------------------
+sprites.gconvert.png:
+  3 x 1 tiles = 3 cursor sprites = 192 output bytes
+
+    tile 0  normal white/gray single-player pointer
+    tile 1  P1 red pointer
+    tile 2  P2 blue pointer
+
+  The red/blue variants preserve the original black outline and 0xFE
+  transparent pixels; only the original 0xFF pointer fill is recoloured.
+
+tiles.gconvert.png:
+  64 x 4 source sheet.  Current gconvert emits cells 0..198 using
+  skipAfter="198" (199 tiles = 12736 bytes):
+
+    0..29     graphics.inc local GameTiles head   30 tiles
+    30..104   grid.inc                            75 tiles
+    105..130  number.inc                          26 tiles
+    131..170  font.inc                            40 tiles
+    171..198  five-state face tile bank           28 tiles
+
+  Cells 0..170 are byte-for-byte the checkpoint-17 GameTiles stream.  Cells
+  171..198 are byte-for-byte the former sprite face tiles 0..27.
+
+title.gconvert.png:
+  64 x 3 source sheet.  Current gconvert emits cells 0..140 using
+  skipAfter="140" (141 tiles = 9024 bytes):
+
+    0..112    historical title tile stream
+    113..140  duplicate 28-tile face bank for the title tile table
+
+  Title needs its own copy because Mode 3 uses a single active flash tile table;
+  the title runs with TitleTiles while gameplay runs with GameTiles.
+
+Build flow
+----------
+  *.gconvert.png + *.gconvert.xml
+             |
+             v
+       stock gconvert
+             |
+             v
+       data/.gfx/*.inc
+             |
+             v
+  tools/rebuild_graphics.py
+             |
+             +--> data/graphics.inc
+             +--> data/grid.inc
+             +--> data/number.inc
+             +--> data/font.inc
+             `--> data/title.inc
+
+The Python repacker performs no colour conversion.  It restores Uzesweeper's
+split include layout and validates the exact expected current-gconvert byte
+counts.
+
+Validation
+----------
+Checkpoint-18 asset validation confirms:
+
+* GameTiles cells 0..170 are identical to checkpoint 17.
+* GameTiles cells 171..198 are identical to the old face sprite tiles 0..27.
+* TitleTiles cells 0..112 are identical to checkpoint 17.
+* TitleTiles cells 113..140 are identical to the old face sprite tiles 0..27.
+* GameSprites tile 0 is identical to the old pointer tile 28.
+* Red/blue cursors differ from the old pointer only in 0xFF fill pixels.
+* grid.inc, number.inc and font.inc remain byte-for-byte unchanged.
+* A current-gconvert-compatible PNG-index harness successfully exercised
+  graphics-rebuild with exact output counts 192 / 12736 / 9024 bytes.
+
+Targets
+-------
+  make graphics
+      Regenerate only if graphics sources/configuration changed.
+
+  make graphics-rebuild
+      Force PNG -> gconvert -> include regeneration.
+
+  make graphics-tools
+      Build the Uzebox tools/gconvert release binary into UZEBIN_DIR if absent.
+
+  make clean && make
+      Rebuild both graphics and MIDI assets before the AVR target.
+
+Editing note
+------------
+The *.gconvert.png files are indexed source data.  Preserve PNG-8 mode and
+palette indices.  A graphics editor that reorders/reindexes the palette will
+change the bytes emitted by gconvert even if the visible image still looks the
+same.
+
+Parser formatting note
+----------------------
+rebuild_graphics.py accepts one- or two-digit hexadecimal byte literals and
+does not depend on the exact C byte type used in gconvert's declaration.  It
+still requires current-gconvert skipAfter output counts; obsolete full-sheet
+exports are not accepted.

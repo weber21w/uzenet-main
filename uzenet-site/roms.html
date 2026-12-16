@@ -13,6 +13,17 @@
   <nav class="nav" aria-label="Main navigation"><a href="/">Home</a><a href="/try/">Try UzeNet</a><a href="/roms.html" aria-current="page">Downloads</a><a href="/account.html">Account</a></nav>
  </header>
  <main class="narrow wide">
+  <section class="card pageCard" id="uzesweeper">
+    <h2>Uzesweeper</h2>
+    <p>Uzebox &middot; 2026-12-16 release &middot; Two-console Uzenet co-op</p>
+    <p>Shared-board Minesweeper with immediate local cursor movement, reveals, flags and question marks while network actions are confirmed. Incoming agreed actions reconcile both boards, including conflicting clicks.</p>
+    <div class="downloadActions"><a class="btn primary" href="/downloads/uzesweeper-20261216/uzesweeper.uze" download="uzesweeper.uze">Download uzesweeper.uze</a><a class="btn" href="/downloads/uzesweeper-20261216/">Release details</a></div>
+    <p>Copy only <code>uzesweeper.uze</code> to SD. All required data is embedded; no SPI RAM is needed. Both consoles need this release and provisioned custom Uzenet UART-v4 firmware at 115200 baud.</p>
+    <p>Two AVR emulators passed injected delay, jitter, up to 30% packet loss, conflicting flags, opening flood fill and queued-click outage recovery. Local reveal/mark feedback appeared within 1&ndash;2 video fields. Physical hardware and live Internet gameplay remain unqualified.</p>
+    <p class="hint releaseHash">SHA-256: <code>38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/uzesweeper-20261216/README.txt">Controls and release notes</a><a class="textLink" href="/downloads/uzesweeper-20261216/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/uzesweeper-20261216/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/uzesweeper-20261216/validation.json">Test results</a><a class="textLink" href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/Uzesweeper">GitHub source</a></div>
+  </section>
+
   <section class="card pageCard" id="ardugolf">
     <h2>ArduGolf</h2>
     <p>Uzebox &middot; Patch 23 · 30 FPS &middot; 2026-12-16 build 2026121603 &middot; 81.03 KiB &middot; Requires 128 KiB SPI RAM</p>

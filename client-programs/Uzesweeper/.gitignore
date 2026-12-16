@@ -1,0 +1,7 @@
+build/
+default/*
+!default/Makefile
+data/.music/
+data/.gfx/
+__pycache__/
+*.pyc

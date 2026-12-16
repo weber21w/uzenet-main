@@ -1,0 +1,359 @@
+Checkpoint 15 validation
+------------------------
+- No external Wait200ns references remain in main.c.
+- AVR mouse delay expands to exactly two LPM instructions per 200 ns unit.
+- Existing controller timing loop counts are unchanged: 9 delay units for latch/inter-word gap and 34 after each clock.
+
+Validation performed for checkpoint 7
+=====================================
+
+Source checks
+-------------
+- Host GCC gnu99 syntax check: PASS.
+- Host GCC gnu99 syntax check with MOUSE_DIAGNOSTICS=1: PASS.
+- Host object compilation completed for normal and diagnostic configurations.
+- Makefile still forces SNES_MOUSE=0 and CONTROLLERS_VSYNC_READ=0.
+- No ReadJoypad(), ReadControllers(), EnableSnesMouse(), or kernel mouse state
+  is used by Uzesweeper.
+
+Custom-board layout
+-------------------
+- Exhaustively checked every custom width 9..30 and height 9..20 using the
+  Mode 3 constants present in this source configuration.
+- 2x2 rendering is selected only for widths <= 15 AND heights <= 10.
+- Every larger custom board switches to the 1x1 renderer.
+- Every logical-cell center mapped back to the same logical cell for every
+  tested custom-board size.
+- Maximum 30x20 cell (29,19) center is (244,212), within the 8-bit cursor range.
+
+Super Mouse framing
+-------------------
+- Reader uses bit 15 / 0x8000 as the mouse signature.
+- Ordinary joypads stop after the first 16 clocks.
+- Motion extension is assembled Y then X, MSB first; resulting high byte is Y
+  and low byte is X.
+- Sign/magnitude decoder checked for zero, positive/negative small values and
+  both +/-127 extrema.
+- Mouse buttons use 0x0200 left and 0x0100 right.
+- Reader timing follows the validated custom Super Mouse reader used by Vexed:
+  9 x Wait200ns latch/extension setup and 34 x Wait200ns after each clock.
+
+Joypad cursor
+-------------
+- New games place the joypad cursor on a valid center cell.
+- Gameplay D-pad movement is bounded to 0..fwidth-1 / 0..fheight-1.
+- Initial direction edges move immediately; held directions repeat after a
+  short delay.
+- Menus continue using the prior pixel pointer path.
+
+Chording
+--------
+- Chording is available only on revealed numbered cells.
+- It does nothing until adjacent flag count equals the cell clue.
+- When matched, all adjacent OPEN/QUESTION cells are revealed.
+- A wrongly flagged neighborhood may reveal a mine and correctly invokes Loss.
+- Victory is rechecked after a successful chord.
+
+Static-state impact
+-------------------
+A host object-symbol comparison (not an AVR size report) shows normal-build BSS
+increasing by three bytes versus checkpoint 6: inputDevice + padGridX +
+padGridY + padRepeat replace the old movemag byte.  MOUSE_DIAGNOSTICS adds four
+bytes (two uint16_t raw words) only in the diagnostic build.
+
+Build limitation
+----------------
+An authoritative avr-gcc link/avr-size report was not generated because this
+environment does not contain avr-gcc or the surrounding Uzebox kernel tree.
+The archive is source-only; run make clean && make in the normal Uzebox tree.
+
+Checkpoint 8 music pipeline
+---------------------------
+- Parsed all five old raw midiconv arrays and all five recovered MIDI Type-0
+  files independently.
+- Emulated midiconv's tempo/factor timing conversion with factor 3.75.  Every
+  retained program-change, controller, note-on and S/E marker matched the old
+  raw stream at the same 60-Hz frame for all five songs.
+- Confirmed the old raw streams contain no note-off events; therefore leaving
+  midiconv's -1..-5 note-off switches disabled restores the original event set
+  after inc2midi's DAW-oriented cleanup note-offs are dropped.
+- Applied the documented mconvert encoding with filter 0 and independently
+  decoded the result.  All commands, markers and frame times match the old
+  streams; note velocities have only mconvert's normal 6-bit packing.
+- Per-song payload sizes:
+    Song1 / AmericaSong:   1119 -> 806 bytes
+    Song2 / EgyptSong:     1107 -> 862 bytes
+    Song3 / ChinaSong:     1782 -> 1350 bytes
+    Song4 / SouthPoleSong: 1409 -> 981 bytes
+    Song5 / JapanSong:     1367 -> 1044 bytes
+    Total:                 6784 -> 5043 bytes
+- Makefile dependency graph and generated filenames were checked.  A complete
+  target AVR build still requires the user's normal Uzebox tree/toolchain.
+
+Checkpoint 9 graphics pipeline
+------------------------------
+- Confirmed the historical sprites.png is RGB, while tiles.png/title.png are
+  PNG-8 using compact indices rather than the legacy Uzebox byte values.
+- Recovered three canonical PNG-8 source sheets from the legacy .inc streams.
+  Every used palette slot follows the Uzebox 3:3:2 byte-to-RGB palette and the
+  PNG palette INDEX equals the byte stock gconvert must output.
+- Exact recovered source-stream lengths:
+    GameSprites: 1856 bytes / 29 tiles
+    GameTiles:  10944 bytes / 171 tiles
+    TitleTiles:  7232 bytes / 113 tiles
+- Compared the rendered RGB pixels of every emitted recovered tile to the
+  historical PNGs: zero pixel differences.
+- Exercised the full XML -> gconvert-format arrays -> rebuild_graphics.py path
+  with a stock-gconvert behavior harness that outputs PNG-8 palette indices.
+- Result: graphics.inc, grid.inc, number.inc, font.inc and title.inc all compare
+  byte-for-byte identical to the original checkpoint-8 files, including CRLF.
+- XML files parse successfully and rebuild_graphics.py passes Python syntax.
+- The actual Uzebox gconvert executable was not available in this container;
+  the pipeline is based on stock gconvert's documented/source behavior and the
+  Makefile auto-builds it from tools/gconvert in a normal Uzebox tree.
+
+Checkpoint 10 UI/custom validation
+----------------------------------
+- Host GCC gnu99 syntax check of the complete main.c control flow with Uzebox
+  API/data declarations stubbed: PASS, with -Wall/-Wextra producing no source
+  warnings in the checked game logic.
+- Confirmed the graphics, MIDI, generated .inc files, graphics repacker and
+  Makefile are byte-for-byte unchanged from checkpoint 9.
+- Exhaustively checked all Custom dimensions 9..30 x 9..20. For every possible
+  first-click cell, the configured maximum mine count leaves enough non-mine
+  cells for the clipped/full 3x3 protected opening: PASS.
+- Menu backup footprints remain within the existing 216-byte scratch area:
+    in-game 160 bytes, Custom 209, About 128, Scores 180, Victory 216.
+- Custom renderer selection remains unchanged: any board exceeding 15x10 uses
+  the 1x1 cell renderer; smaller boards use the 2x2 renderer.
+- No EEPROM functions/layouts were modified in this pass.
+- field[] and viewfield[] declarations and nibble accessors were not changed.
+- An authoritative AVR link/size report still requires the normal Uzebox tree
+  with avr-gcc; this container does not provide avr-gcc.
+
+Checkpoint 11 chording/selection validation
+--------------------------------------------
+- Host GCC gnu99 syntax check with -Wall -Wextra -Werror and Uzebox API/data
+  stubs: PASS.
+- Conventional chord state machine checked for: both-button arm, target latch,
+  release-either trigger, consume-until-both-released, pad/device reset, and
+  WON/LOST termination paths.
+- The chord target is accepted only when the arm cell is a revealed clue 1..8
+  (view values 2..9); ChordCell still performs the authoritative adjacent-flag
+  count and reveal/loss/victory behavior.
+- Chord-consumed frames fall through the ordinary UpdateTimer/Draw/WaitVsync
+  tail, so holding left+right does not stop elapsed-time accounting.
+- In-game selection marker column is inside the existing menu interior and one
+  tile left of every label. Custom value markers occupy the previously blank
+  tile immediately left of the - control; the OK marker occupies the blank tile
+  immediately left of OK. Menu backup dimensions are unchanged.
+- The marker uses the existing X glyph; no graphics assets or generated .inc
+  data were modified.
+- No EEPROM or board storage changes were made.
+- Authoritative AVR link/size and physical mouse behavior still require the
+  normal Uzebox toolchain/hardware.
+
+Checkpoint 12 graphics parser validation
+----------------------------------------
+- Repacked synthetic gconvert 1.7 output using unpadded `0x0` zero literals.
+- Verified all five regenerated legacy include files are byte-for-byte identical
+  to the checkpoint 11 checked-in outputs.
+
+Checkpoint 14 graphics parser validation
+----------------------------------------
+PASS: simulated current-gconvert declarations using const unsigned char,
+      const uint8_t, explicit array lengths and differing qualifier spellings
+      are accepted by rebuild_graphics.py.
+PASS: reconstructed graphics.inc, grid.inc, number.inc, font.inc and title.inc
+      remain byte-for-byte identical to the checkpoint-12 canonical outputs.
+PASS: strict expected counts remain 29 GameSprites, 171 GameTiles and 113
+      TitleTiles; old full-sheet 192/128 exports are not accepted.
+
+Checkpoint 16 UI validation:
+- MUSIC 1..5 still uses the existing one-digit value column.
+- MUSIC disabled now uses X in that same column; no wider OFF label is drawn.
+
+Checkpoint 17 dual-port mouse/MSPEED validation
+------------------------------------------------
+- Host Clang gnu99 syntax check of main.c with Uzebox/AVR API stubs: PASS.
+- The 16 low-word clocks sample DATA1 and DATA2 together; if either low word
+  has bit 15 set, the 16 extension clocks likewise sample both data lines.
+- Port-selection policy is deterministic: port 1 mouse first, otherwise port
+  2 mouse, otherwise the normal port-1 joypad path.
+- MSPEED is clamped by construction to 1..4 and multiplies the signed decoded
+  axis delta before the existing screen-boundary clamp. Default 1 is exactly
+  the previous software motion scale.
+- The new MSPEED row is inside the existing in-game menu footprint, so menu
+  backup dimensions and the 216-byte shared scratch requirement are unchanged.
+- No EEPROM, graphics, music, board representation, or difficulty preset was
+  changed in this checkpoint.
+
+Checkpoint 18 co-op/tile-face validation
+-----------------------------------------
+- Host GCC gnu99 syntax check of main.c with -Wall -Wextra -Werror and Uzebox
+  API/data stubs: PASS.
+- Current graphics pipeline harness output counts:
+    GameSprites:  192 bytes / 3 tiles
+    GameTiles:  12736 bytes / 199 tiles
+    TitleTiles:  9024 bytes / 141 tiles
+- make graphics-rebuild with a current-gconvert behavior harness: PASS.
+- GameTiles 0..170 and TitleTiles 0..112 compare exactly with checkpoint 17.
+  Appended face banks compare exactly with former GameSprites face tiles 0..27.
+  grid.inc, number.inc and font.inc remain byte-for-byte unchanged.
+- Solo pointer tile compares exactly with the previous pointer tile. P1/P2
+  pointer validation confirms only 0xFF fill pixels change (to red 0x07 or blue
+  0xC0); black outline and 0xFE transparency remain unchanged.
+- MAX_SPRITES is now 2 and RAM_TILES_COUNT remains 17.
+- Per-port state is independent for device type, pixel/logical cursor position,
+  held/previous buttons, repeat timing, chording and activity timeout.
+- Co-op transition rules checked: other-port movement/reveal/mark activity inside the ten-second
+  window enters co-op; expiration of either player's window returns to a single
+  white/gray pointer; a new board clears both activity windows.
+- coopUsedThisGame is latched when co-op first activates and Win() bypasses
+  LoadHighScore/VictoryMenu when latched, so a co-op board cannot write a high
+  score even after returning to solo control.
+- UpdateTimer now explicitly stops on WON as well as LOST, preserving the old
+  post-victory timer freeze after the MainLoop refactor.
+- Title/menu input guard waits until both reveal/mark controls are released and
+  consumes a released frame before gameplay actions are accepted.
+- No EEPROM representation, board arrays, mine presets, music data or MSPEED
+  persistence behavior changed.
+
+Checkpoint 20 co-op qualification validation
+- COOP_TIMEOUT_FRAMES is 600, which is 10 seconds at the 60 Hz game cadence.
+- High-score eligibility is independent of co-op cursor visibility. The only
+  disqualifier is boardAffectedMask == 0x03 (both physical ports changed state).
+- Cursor motion and button edges still refresh per-port activity windows but do
+  not set boardAffectedMask.
+- Direct reveal records the responsible player before InitField/Loss/Win.
+- Successful chord records the player before any affected neighbor can call
+  Loss()/Win(); a chord with no cell to change leaves the mask untouched.
+- Mark input records a player only when OPEN/FLAG/QUESTION actually transitions.
+- NewGame clears boardAffectedMask and co-op activity state.
+- Checkpoint 19 menu fixes are present on top of checkpoint 18 co-op/tile-face
+  code: MOUSE label, MUSIC redraw ordering, and clean ABOUT UZESWEEPER title.
+- Host syntax check passes with: gcc -std=gnu99 -Wall -Wextra -Werror
+  -fsyntax-only using the existing Uzebox host stub.
+
+Checkpoint 21 metadata validation
+- gameinfo.properties contains desc=Minesweeping action! and mouse=default.
+- No gameplay, EEPROM, graphics, music, input, or score logic changed.
+
+Checkpoint 24 music selection validation
+- MUSIC cycles remain X,1,2,3,4,5.
+- Every numbered selection calls its corresponding SongN directly.
+- MUSIC X calls StopSong().
+- Main-menu startup still applies the selected music through the same function.
+
+Uzenet gameplay validation (2026-12-16)
+--------------------------------------
+- tests/test_board.py: 6,000 board/flood oracle cases and 3,000 chord cases at
+  each of 108-cell and forced 4-cell queue capacities, ASan/UBSan enabled.
+- tests/test_network_input.py: mouse/pad edge capture, input guards, captured
+  click coordinates, off-board chord release, face controls and queue limits.
+- tests/test_package.py: UZE program CRC, bootloader boundary padding, embedded
+  bank directory and payload length/content verified.
+- tests/test_network_room.py uses real AVR instructions, custom controller
+  transactions and private authenticated Uzenet services. Its per-run
+  results.json identifies the exact ROM hash and observed outcomes. Earlier
+  trial results must not be treated as validation of a later ROM revision.
+- Empty 600-cell flood fixture: visible-state reads 24,168 -> 5,704; new fill
+  services transport once for every processed cell. This is an operation-count
+  comparison, not a physical hardware timing claim.
+- Physical console timing and adverse WAN conditions remain unverified.
+- Final ROM bf007454f3823d5f9a993a16222169e1fba6fbd5bd9e54b963a7d46bb6dd007d:
+  55,776 flash bytes, 3,392 static SRAM bytes; 704 bytes remain for stack.
+  This is a link-size margin, not a measured worst-case stack guarantee.
+- Both final-ROM two-console runs PASS: Middle (15x10) and Expert (30x20),
+  remote flags/question cycling, matched mine/reveal layers, queued click
+  targeting while the peer is paused, local movement during deferred waits,
+  new seed after restart, quit barrier/CANCEL, rejoin, and dropped-peer return.
+  See build/validation.json and the referenced per-run results/screenshots.
+- Final output: 90,453-byte UZE = 512-byte header + 61,440-byte padded program
+  area + 28,501-byte concatenated binary asset bank. Only this .uze is deployed.
+
+Immediate local presentation (2026-12-16)
+-----------------------------------------
+- Final ROM cb624cecaca11a3c5eda2c0b8f970d18e9a26197765e4658527c7a8867415c52:
+  57,996 program bytes and 3,508 static SRAM bytes. The preview adds 116 static
+  bytes (109-byte overlay, seven adapter bytes); 588 bytes remain for stack.
+- The updated Middle and Expert two-AVR runs PASS on that exact ROM: local
+  first-reveal/flag/ordinary-reveal VRAM changes while the peer is paused,
+  unchanged agreed cells/counters during prediction, competing flag correction,
+  matched authoritative boards, fixed click targets, restart, quit/CANCEL,
+  rejoin and disconnect clearing of unconfirmed presentation.
+- First-opening VRAM feedback was observed within two advanced video fields
+  after release in these tests. A separate Expert capture retained the peer
+  pause until provisional generation/fill finished, then captured the rendered
+  region while the agreed board was still unopened. Large floods still require
+  local CPU work; these are emulator observations, not physical timing claims.
+- Tested interactions left 439..445 leading stack-canary bytes untouched.
+  The watermark observes written stack memory on those paths and is not a
+  worst-case stack-pointer proof.
+- tests/test_network_preview.py PASS: 2,000 independent incremental preview
+  models, 300 competing-first-opening cases and 300 question-mark chord cases
+  at each of 108-cell and forced 4-cell queue capacities, with ASan/UBSan.
+  Also covers canonical rebase, in-flight/FIFO transitions, nine distinct mark
+  overrides, restart/quit/failure boundaries and attempted preview recursion.
+- Original board/chord oracle and physical-input capture suites still PASS;
+  program CRC, padding and the single concatenated UZE payload still PASS.
+  build/validation.json references the current-ROM reports and display capture.
+
+Packet-impairment harness notes (2026-12-16)
+-------------------------------------------
+- The former AVR helper requested each 300-byte board layer in one READ_MEM
+  call. This emulator caps responses at 256 bytes, so those older comparisons
+  covered only the first 256 bytes. Native C oracle tests used full arrays and
+  were unaffected. Both AVR test helpers now chunk reads and assert lengths;
+  current packet tests compare every byte of both packed layers and counters.
+- UDP impairment is injected in the actual authenticated gameplay path,
+  including direct peer traffic, rather than the emulator's raw-serial link.
+  It does not modify game code, UART framing, credentials or production hosts.
+
+Completed packet-loss validation (2026-12-16)
+---------------------------------------------
+- Current ROM: 38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57.
+  Program 58,210 bytes; static SRAM 3,512 bytes; link margin 584 bytes. The
+  padded, self-contained UZE remains 90,453 bytes, including 28,501 asset bytes.
+- Found and fixed a real established-game failure: module UDP rebind can
+  return NOT_READY for an EXCHANGE. The adapter now retains its exact in-flight
+  input and retries with a fresh UART tag, preserving queued actions and the
+  existing watchdog. Native ASan/UBSan recovery tests pass, including immutable
+  input, encoder-buffer ownership, tag/time wrap and RUN-only simulation grants.
+- Expert/console 0 and Middle/console 1 each PASS baseline plus 80 +/-20 ms/5%,
+  150 +/-50 ms/15%, and 300 +/-100 ms/30% injected UDP delay/loss. Each relay leg
+  is impaired; direct packets are impaired once on egress. Checks include
+  flag/question/unmark, numbered reveals and simultaneous conflicting marks.
+- Local feedback took 1..2 video fields in baseline tests and one video field
+  in every impaired-network/outage action. Reveal timing begins on release.
+  Each feedback observation preceded any agreed cell/counter mutation.
+- Both boards PASS complete-outage recovery with four local actions queued.
+  Expert's outage covered 168 fields (2.8 seconds of video time); Middle
+  advanced at least 150 fields after its local click burst. Recovery counters
+  were [14,14] and [12,14], proving the transient NOT_READY path ran. All queued
+  actions drained and both complete mine/reveal layers and counters converged.
+- Separate Expert/console 1 first-opening test PASS at 300 +/-100 ms and 30%
+  loss: initial tile feedback in one field, unchanged agreed cells/counters,
+  cursor motion observed in three fields, and matched 15-cell opening flood.
+- Current helpers compare all 300 bytes of each packed layer plus canonical
+  counters, flags, PRNG and contribution mask. Success also requires the
+  expected resulting cell state and drained pending mutation queues, avoiding
+  false success from equal old boards.
+- Packet scheduling, private Room monotonic deadlines and AVR video time
+  share a clock; debugger reads cannot artificially expire server challenges.
+  A separate clock probe confirms the injected monotonic value and unchanged
+  realtime certificate clock. Raw settle_ms measures debugger observation wall
+  time, not player latency. Expert outage convergence took 228 advanced fields
+  after connectivity returned. Earlier failed harness trials are not counted.
+- Current-ROM ordinary integration regression PASS: first opening, previews,
+  paused-peer movement, queued targets, conflicts, restart, quit/CANCEL,
+  rejoin and permanent-peer-loss cleanup. Stack canaries left 443/441 leading
+  bytes untouched on those paths; no worst-case stack guarantee is implied.
+- Board/chord oracle (18,000 cases), input, independent preview/reconciliation
+  models and single-file package integrity checks all PASS on this revision.
+- Reports: build/packet-impairment-validation.json and build/validation.json.
+  Raw runs: build/packet-clocked-expert-final, build/packet-clocked-middle,
+  build/packet-opening-expert-final and build/rebind-regression. Temporary
+  private service credentials/databases were removed; reports/logs remain.
+- These are emulator and private-service tests, not physical-console or live
+  WAN measurements. Deploy only default/uzesweeper.uze.

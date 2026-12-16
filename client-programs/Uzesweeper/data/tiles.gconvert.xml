@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<gfx-xform version="1">
+    <!-- Cells 0..170 are the historical GameTiles stream. Cells 171..198 are
+         the 28 face tiles formerly stored in the sprite sheet. -->
+    <input file="../data/tiles.gconvert.png" type="png" tile-width="8" tile-height="8" skipAfter="198" />
+    <output file="../data/.gfx/tiles.gconvert.inc" type="8bpp" remove-duplicate-tiles="false">
+        <tiles var-name="GameTiles"/>
+    </output>
+</gfx-xform>

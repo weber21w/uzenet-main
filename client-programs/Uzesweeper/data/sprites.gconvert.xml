@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<gfx-xform version="1">
+    <!-- Three sprite cursors: solo white/gray, P1 red, P2 blue. -->
+    <input file="../data/sprites.gconvert.png" type="png" tile-width="8" tile-height="8" />
+    <output file="../data/.gfx/sprites.gconvert.inc" type="8bpp" remove-duplicate-tiles="false">
+        <tiles var-name="GameSprites"/>
+    </output>
+</gfx-xform>

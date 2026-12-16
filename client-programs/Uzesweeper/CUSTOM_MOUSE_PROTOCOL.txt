@@ -1,0 +1,91 @@
+Uzesweeper custom dual-port Super Mouse reader
+=============================================
+
+Kernel build settings
+---------------------
+SNES_MOUSE=0
+CONTROLLERS_VSYNC_READ=0
+
+Uzesweeper owns the entire controller transaction.  The kernel mouse path is
+not enabled and the kernel does not issue a separate VSYNC read. LATCH/CLOCK
+are shared by both ports, so every clock samples both DATA1 and DATA2.
+
+Transaction
+-----------
+1. Raise LATCH for 9 x Wait200ns(), then lower it.
+2. Clock the ordinary 16-bit SNES-compatible word.
+3. If bit 15 (0x8000) is clear on both ports, stop: this is an ordinary
+   joypad transaction.
+4. If bit 15 is set on either port, wait another 9 x ~200ns and immediately
+   clock the 16-bit motion extension while sampling both data lines.
+
+The controller clock is left high between samples.  Each clock is followed by
+34 x the local ~200ns delay primitive of settling time.  Interrupts are never disabled while the
+clock is paused, so video/audio service is not intentionally blocked.
+
+Extended word
+-------------
+Clocks 17..24: Y byte, MSB first
+Clocks 25..32: X byte, MSB first
+
+After assembly in Uzesweeper:
+  bits  7..0  = X
+  bits 15..8  = Y
+
+Each axis is SNES sign/magnitude:
+  bit 7 = sign
+  bits 6..0 = magnitude
+
+A clear sign bit moves right/down.  A set sign bit moves left/up.
+
+The in-game MOUSE setting applies a software multiplier of 1..4 to the decoded
+delta. MOUSE 1 is the original 1:1 motion scale and the power-on default.
+
+Buttons
+-------
+Mouse signature: 0x8000
+Left mouse:      0x0200
+Right mouse:     0x0100
+
+Left reveals/chords and right flags/questions.  Other SNES-compatible button
+bits from an adapter-based Super Mouse remain available (for example Start).
+
+Normal joypad behavior
+----------------------
+When neither port reports a mouse, the transaction stops after 16 clocks.  During gameplay its D-pad moves a
+logical-cell cursor rather than a pixel cursor.  A reveals/chords and B marks.
+Menus retain the original free pointer behavior so the existing hit boxes are
+unchanged.
+
+Diagnostic build
+----------------
+Use:
+
+  cd default
+  make clean && make MOUSE_DIAGNOSTICS=1
+
+The diagnostic ROM boots directly to a protocol screen showing the raw first
+16-bit word, motion word, raw X/Y bytes, decoded signed deltas, mouse buttons,
+and accumulated cursor coordinates.  A normal build compiles this screen and
+its four diagnostic state bytes out completely.
+
+Drop-in shared-board co-op
+--------------------------
+Each physical port now retains its own cursor/input state regardless of whether
+that port currently contains a joypad or a mouse. Either port can therefore be
+the sole controller in a normal one-player game.
+
+Each port has a ten-second activity window. While only one port is recently
+active, its cursor is shown with the original white/gray pointer. If the other
+port moves or uses reveal/mark before the first port's window expires,
+shared-board co-op activates immediately:
+
+  port 1 -> red pointer
+  port 2 -> blue pointer
+
+Both players reveal, mark and chord the same board. If one activity window
+expires, the second cursor disappears and the remaining player returns to the
+white/gray solo pointer. Merely entering co-op does not affect score eligibility.
+A board is excluded from high scores only after BOTH physical ports have actually
+changed board state (reveal, successful chord, or mark-state change). Movement
+and ineffectual clicks do not count as board changes.

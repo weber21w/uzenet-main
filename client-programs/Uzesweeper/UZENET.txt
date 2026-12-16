@@ -1,0 +1,231 @@
+Uzesweeper online co-op
+======================
+
+Build and play
+--------------
+Run make -C default. Deploy ONLY default/uzesweeper.uze. It is padded to the
+Uzebox application boundary and includes a concatenated binary asset bank via
+packrom's dependency= support. No separate runtime SD files are needed. The
+current renderer and music engine use the flash-resident assets; the appended
+bank mirrors the linked tiles, cursors, songs and waves.
+
+Online play requires Uzenet UART v4 firmware with the normal PA7/GPIO0
+connection, a provisioned identity and saved Room connection, and a saved
+115200 UART baud. Stock transparent/AT-only firmware does not implement this
+game protocol. In a compatible CUzeBox, select its Uzenet firmware profile and
+a saved authenticated Room connection. These are module/emulator settings, not
+files to deploy on SD.
+
+Choose the board settings locally, then open the game menu with START (or the
+mouse face) and choose ONLINE on both consoles. The first assigned player,
+shown with the red cursor, supplies the difficulty, custom dimensions, mine
+count and question-mark setting. The blue player adopts those settings.
+
+During a game:
+  D-pad / mouse: move your own cursor immediately.
+  A release / left mouse release: reveal, or chord an exposed number.
+  B press / right mouse press: cycle flag / question / covered.
+  Both mouse buttons, then release: chord the original cell.
+  START / left click on the face: start a new shared board.
+  SELECT / right click on the face: leave the shared game.
+
+Either physical controller port can control the local player. Online play uses
+one local player per console. Local two-port co-op is unchanged when offline.
+The join screen can be cancelled with B, SELECT or a right mouse click. Online
+games do not write local solo high scores.
+
+Responsiveness and synchronization
+---------------------------------
+Local cursor movement is sampled/presented each video frame, including while
+waiting for input from the peer and during flood-fill work. It has no added
+network wait. The peer cursor updates as input exchanges arrive.
+
+Local reveals, flags, question-mark changes and chords draw immediately in a
+presentation overlay. This includes queued clicks while the peer is stalled.
+The mine counter reflects pending local marks. A clicked mine can show a local
+red-mine/face preview; sounds, victory/loss state and shared results wait for
+agreement. Reset and quit also wait for the agreed action order.
+
+The shared logical board remains authoritative. When a grant arrives, both
+consoles apply its actual inputs and each redraws any remaining local previews.
+A conflicting remote flag/reveal can correct a local preview. If players choose
+different first openings at once, the winning canonical opening can also change
+provisional numbers/regions. No predicted result is copied into shared state.
+
+Up to eight click actions wait in FIFO order, plus one in-flight sample. Each
+cell is captured when the action occurs; moving the pointer cannot redirect a
+queued click. A full queue displays INPUT QUEUE FULL - RETRY; excess actions
+are not silently applied at a different cell.
+
+Both consoles apply the granted red action, then the blue action. The board
+uses a shared seeded PRNG independent of video, menu and physical input timing.
+The first actual reveal protects its surrounding 3x3 region on both consoles. A
+reset clears old queued actions and advances the shared round seed. The red
+console supplies elapsed seconds through ordered timer commands; waiting and
+flood work count toward elapsed time. Local elapsed clocks do not independently
+modify the shared timer.
+
+NetworkPoll services transport, captures input and updates presentation outside
+a canonical simulation step. Guards prevent preview recursion or scratch reuse
+during canonical generation/flood work or an existing preview pass. A RUN reply
+remains owned by the current simulation step until that step completes. The
+next EXCHANGE is its explicit completion acknowledgement. A shared quit barrier
+ensures both AVRs have received the final RUN before either endpoint closes.
+Shutdown attempts a bounded CANCEL fence; a failed transport releases GPIO0
+before resetting the module and allows its cold boot to finish before another
+join.
+
+A stalled active exchange times out after about 15 seconds. No guessed input
+advances the shared logical board. Unconfirmed presentation is cleared on exit.
+The connection-ended dialog returns to local play. Ordinary matchmaking can
+wait for another player until cancelled.
+
+Implementation
+--------------
+main.c contains the shared board/action helpers. network/uzesweeper_net.inc
+contains the game adapter. network/uzesweeper_preview.inc contains local
+presentation prediction/reconciliation. network/vendor contains the pinned Uzenet minimal
+AVR client and simple lockstep policy; provenance.json records source revision
+and file hashes. There is no dependency on another game or an external client
+checkout at build time.
+
+The game ID is UZSWPR01, compatibility 1: two seats, one console-local seat,
+two opaque bytes per seat, redundancy, deferred replies, zero input delay,
+zero rollback. The first three exchanges transfer the host's settings, custom
+width/height and custom mine count. Normal little-endian command words use:
+  bits 0..4   cell X
+  bits 5..9   cell Y
+  bits 10..12 action: move/reveal/mark/chord/new/quit/seconds (0..6)
+  bits 13..14 reserved, zero
+  bit 15      valid board pointer
+Seconds commands carry 0..999 in bits 0..9 instead of coordinates. A shared
+NEW or QUIT ends processing of that input pair.
+
+The flood frontier uses the existing 216-byte menu scratch as a 108-cell ring.
+Only a full ring triggers a scan to recover overflow cells retained as pending
+nibbles. Flags and question marks block automatic expansion. Transport is
+serviced for every processed cell and bounded recovery scans; video yields
+remain bounded. An empty 30x20 fixture reduced visible-state reads from 24,168
+to 5,704 compared with the former repeated-scan fill. This is an operation
+count, not a measured hardware speedup. Mine placement updates only each new
+mine's neighbours, and victory checks use a remaining-safe-cell counter.
+
+The preview stores a 75-byte reveal bitmap (one bit per possible cell) and nine
+three-byte mark overrides, plus seven bytes of metadata: 109 bytes total. The
+adapter adds seven bytes for in-flight ownership and preview guards. No second
+board snapshot is stored. Newly captured actions extend the pending preview; a
+canonical grant triggers restoration from the current agreed visible cells and
+replay of the remaining pending suffix. Rendering uses PaintGrid, which never
+changes viewfield, safeRemaining, numflags or canonical outcome flags. The
+first-opening generator retains/restores its shared PRNG state. Its known safe
+root is painted before generation completes. Network operations keep zero input
+delay so every returned local sample acknowledges the current in-flight sample.
+The wire protocol and compatibility value remain unchanged.
+
+Online generation/flood work relies on the preemptive video ISR and frequent
+network/input service rather than extra per-batch animation waits. Offline
+animation pacing is preserved.
+
+The local generated UART2 mixer retains all five audio channels and the stock
+28-cycle UART slot. Its RX path replaces a two-cycle delay with a two-cycle
+open-drain PA7 pause. Shared kernel sources are not modified. Foreground
+resumes only with an empty 63-byte RX ring, reserving space for the ESP tail
+and AVR hardware, including a concurrent producer. Parsing/rendering/waits do
+not mask video interrupts. tools/prepare_network_mixer.py fails if its expected
+stock RX timing sequence changes.
+
+Validation
+----------
+  python3 tests/test_board.py
+  python3 tests/test_network_input.py
+  python3 tests/test_network_preview.py
+  python3 tests/test_network_rebind.py
+  python3 tests/test_package.py
+
+The board suite compiles the actual C routines with AddressSanitizer and
+UndefinedBehaviorSanitizer. It compares them against an independent flood and
+neighbour-count oracle: 6,000 board cases plus 3,000 chord cases at each of
+108-cell and deliberately forced 4-cell queue capacities. Input cases exercise
+mouse/pad edges, guard release, chord release outside the board, fixed click
+coordinates, face controls and full-queue behavior. Preview tests run 2,000
+independent board/command models plus 300 competing-first-opening cases and 300
+question-mark chord cases at both queue capacities. They also cover incremental
+queue/in-flight transitions, conflicting flags/reveals, terminal boundaries,
+failure cleanup and attempted recursion during canonical fills. The package
+check verifies program CRC, padding and the appended binary bank.
+
+The actual AVR integration test starts temporary authenticated loopback Room
+and Identity services, drives two emulators with physical pad input, compares
+both boards, pauses one peer while moving/clicking locally, verifies actual
+VRAM previews with unchanged authoritative state, checks queued-cell targets,
+then exercises conflicting flags, reset, leave/rejoin and disconnected-peer
+recovery. A stack watermark covers the tested interaction paths:
+
+  python3 tests/test_network_room.py \
+    --emulator /path/to/cuzebox --uzenet /path/to/uzenet-source \
+    --support /path/to/cuzebox/tools --output build/network-check-001
+
+Add --expert to exercise the 30x20 board. Use a fresh output directory for each
+run. Test configuration and certificates are temporary private loopback data;
+no production service or identity is changed. Emulator evidence does not verify
+physical console UART/electrical timing or live WAN conditions.
+
+UDP rebind recovery
+-------------------
+During an established game the module can temporarily return NOT_READY for
+EXCHANGE while restoring its UDP session. The adapter retains the exact
+in-flight input and queued actions, then retries after 250 ms using a fresh
+UART transaction tag. Reusing the completed tag would replay cached NOT_READY.
+Only an actual RUN grants a simulation step; the existing 15-second exchange
+watchdog still applies. Other errors retain their normal failure behavior.
+This recovery adds four static SRAM bytes. tests/test_network_rebind.py checks
+the actual adapter with the vendor policy, encoder-buffer ownership, immutable
+input, tag/time wraparound, queue retention and error handling under ASan/UBSan.
+
+Packet-level latency and loss tests
+----------------------------------
+tests/test_network_impairment.py drives real AVR ROMs through temporary
+certificate-authenticated Room/Identity services and a loopback UDP proxy.
+It checks local tile updates, unchanged agreed cells during pending previews,
+flag/question/unmark ordering, reveals, conflicting flags, queued click bursts,
+and complete agreed-board/counter convergence after recovery.
+
+The proxy delays/drops actual authenticated UNR2 gameplay packets on both relay
+and direct paths. It preserves payloads and original endpoint addresses through
+a test-only LD_PRELOAD shim. TCP bootstrap and UART bytes are unchanged; the
+emulator's raw-serial impairment controls do not exercise this UDP path.
+
+Profiles use 80 +/-20, 150 +/-50, and 300 +/-100 ms one-way delay, with 5%, 15%,
+and 30% independent packet loss. Packet counts confirm that gameplay/recovery
+traffic is actually lost. A separate complete UDP outage covers a local click
+burst and at least 150 additional video fields before recovery. Local response
+is recorded in emulated video fields; time-to-observe convergence includes
+debugger overhead and is not a hardware/WAN latency benchmark.
+Each client/relay UDP leg receives the configured impairment; direct peer
+datagrams receive it once on egress. Relay end-to-end delay/loss can therefore
+exceed the configured single-leg values.
+
+Packet scheduling and the private Room server's monotonic deadlines use the
+same emulated video clock as the guests. Debugger reads pause the guests, so a
+wall-clock server lease would otherwise expire artificially during inspection.
+The shim changes monotonic time only in the private Room process; certificate
+dates retain real time. Convergence has a 25-second guest-time budget plus a
+180-second host-time safety limit. Reported settle_ms remains observation wall
+time; settle_observations also records the actual advanced video fields.
+
+Run with a fresh output directory:
+
+  python3 tests/test_network_impairment.py \
+    --emulator /path/to/cuzebox --uzenet /path/to/uzenet-source \
+    --support /path/to/cuzebox/tools --output build/packet-check-expert
+
+The default is Expert with local feedback measured on console 0. Add --small
+--actor 1 to test Middle and the other console's local input path. These are
+host-only test tools; deployment still requires only uzesweeper.uze.
+Use --only opening for first-opening generation/flood and local cursor movement
+under 300 +/-100 ms one-way delay and 30% loss. Other --only choices select an
+individual profile or blackout. Use a fresh output directory for every run.
+
+Debugger reads are chunked and their returned lengths checked because READ_MEM
+caps a single response at 256 bytes. Current tests compare all 300 bytes of
+each packed layer, including unused nibbles, plus canonical counters and flags.

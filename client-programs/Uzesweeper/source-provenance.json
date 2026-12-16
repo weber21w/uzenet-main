@@ -1,0 +1,7 @@
+{
+  "rom_sha256": "38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57",
+  "source": "uzebox-master/demos/uzesweeper",
+  "kernel": "uzebox-master/kernel (root sources, data, videoMode3)",
+  "packrom": "uzebox-master/tools/packrom/packrom.cpp",
+  "changes_for_standalone_build": "Local kernel/packrom paths, checked-in converted assets by default, clean preserves assets; game/network/kernel code unchanged."
+}

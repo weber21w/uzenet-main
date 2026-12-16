@@ -1,0 +1,354 @@
+Checkpoint 15
+-------------
+- Custom mouse timing no longer references the kernel Wait200ns symbol.
+- Added the UzeVBP-local 200 ns primitive (two AVR LPM instructions), preserving
+  the hardware-verified Hyperkin/SuperMouse cadence while making the reader
+  self-contained with SNES_MOUSE=0.
+
+Uzesweeper development checkpoint 4
+===================================
+
+2x2 grid correction
+-------------------
+- Fixed the remaining novice, middle, and small-custom grid corruption.
+- The cause was C macro precedence, not Mode 3 drawing or sprite processing:
+
+      #define MAXWIDTH SCREEN_TILES_H-2
+
+  Expressions such as MAXWIDTH/2 therefore expanded as:
+
+      SCREEN_TILES_H - (2/2)
+
+  With a 32-tile-wide Mode 3 screen, this evaluated to 31 instead of the
+  intended 15 logical 2x2 cells.  The board offsets were consequently far
+  off-screen, which produced the wrapped fragments visible at the lower and
+  side edges.
+- Added explicit MAX_LOGICAL_WIDTH and MAX_LOGICAL_HEIGHT constants and now
+  use them for the packed arrays and 2x2-board centering calculations.
+- Correct board locations are now:
+    novice 10x10: tiles x=5..24, y=7..26
+    middle 9x9: tiles x=7..24, y=7..24
+    custom 14x10: tiles x=1..28, y=7..26
+- Correcting the packed-array dimensions also removes an accidental additional
+  640 bytes of static SRAM use from checkpoint 3.
+
+Custom mouse reader retained
+----------------------------
+- Kernel SNES_MOUSE remains disabled.
+- Kernel automatic controller polling remains disabled with
+  CONTROLLERS_VSYNC_READ=0.
+- The existing game-local port-1 reader still reads the first 16 SNES bits and
+  conditionally clocks the following 16-bit mouse/SuperMouse axis extension.
+- No kernel mouse API or kernel mouse state is used.
+
+Previous fixes retained
+-----------------------
+- Logical visible-state array independent of Mode 3 VRAM substitutions.
+- Protected 3x3 first-click opening.
+- Bounded flood fill without signed 8-bit overflow.
+- Standard completion rule and automatic mine flags on victory.
+- Start-button game menu, timer, high-score, and name-entry corrections.
+
+Checkpoint 5 - shared menu/flood workspace
+------------------------------------------
+- Replaced the standalone menuBackup array with a ScratchBuffer union.
+- Menu restoration uses scratch.menu[216].
+- Flood fill uses the same 216 bytes as a 108-entry packed-coordinate queue.
+- The queue is bounded; excess pending cells remain marked in viewfield and are
+  collected on the next pass, so expert-size empty regions cannot overflow it.
+- Static SRAM is unchanged from checkpoint 4 because checkpoint 4 had already
+  removed the old searchgrid.  Relative to keeping separate menu and search
+  buffers, this avoids an additional 216-byte allocation.
+
+Checkpoint 6
+------------
+- Corrected the built-in Middle board from the temporary 9x9 dimensions to
+  the full 15x10 board supported by the 2x2-cell renderer.
+- Middle remains at 28 mines. Novice remains 10x10 with 10 mines, and Expert
+  remains 30x20 with 99 mines.
+
+Checkpoint 7
+------------
+- Corrected the custom-board renderer selector.  Boards use 2x2 graphics only
+  when BOTH dimensions fit MAX_LOGICAL_WIDTH x MAX_LOGICAL_HEIGHT.  A custom
+  board such as 16x9 now correctly switches to the 1x1 renderer instead of
+  overflowing the 2x2 layout.
+- Custom width/height upper bounds now use MAXWIDTH/MAXHEIGHT instead of magic
+  28/20 constants, so they follow the selected Mode 3 geometry.
+- Added logical-cell joypad movement during gameplay.  D-pad movement is one
+  cell at a time with delayed repeat; A reveals/chords and B marks.  Menus keep
+  their existing free pixel pointer.
+- Replaced the earlier 0x8xxx/0xCxxx report-type guess with the actual Super
+  Mouse framing used by the user's adapters: bit 15 (0x8000) is the mouse
+  signature.  The second 16 clocks are read immediately only when it is set.
+- Super Mouse buttons now use the standard mouse bits (left 0x0200, right
+  0x0100), while non-mouse SNES-compatible adapter buttons remain available.
+- The local reader now uses the same conservative 9/34 x Wait200ns timing as
+  the validated custom reader used in the other Uzebox mouse-aware projects.
+- Added Minesweeper chording/quick-clear.  Revealing an already-open numbered
+  cell opens all adjacent non-flagged cells when the adjacent flag count equals
+  its number.  Incorrect flags can therefore expose a mine, as expected.
+- Added an optional MOUSE_DIAGNOSTICS=1 build that boots to a raw protocol
+  display.  It is omitted from normal builds.
+- Replaced the duplicated board hit-test arithmetic with one PointerToGrid()
+  helper used by both mouse and joypad input.
+- Normal-build static state increases by only three bytes versus checkpoint 6:
+  four bytes of logical joypad state replace the old one-byte pixel speed
+  variable.  Diagnostic-only state adds four more bytes when enabled.
+
+Checkpoint 8 - MIDI source and mconvert pipeline
+------------------------------------------------
+- Restored the five original music assets as editable MIDI Type-0 source files
+  in data/: AmericaSong, EgyptSong, ChinaSong, SouthPoleSong, and JapanSong.
+- Added a reproducible two-stage build path:
+      MIDI0 -> midiconv -> data/.music/*.inc -> mconvert -> data/music.inc
+- The Makefile uses midiconv factor 3.75.  These recovered files use the
+  inc2midi 225-BPM / PPQ-960 representation with 60 MIDI ticks per original
+  60-Hz frame, so factor 3.75 maps them back to the original frame timing.
+- Added data/music.mconvert.cfg with controller filter 0 and the original
+  Song1..Song5 array names expected by main.c.
+- Switched the kernel music player from raw MIDI to MUSIC_ENGINE=STREAM with
+  STREAM_MUSIC_RAM=0.  The compressed arrays therefore play directly from
+  flash and existing StartSong(SongN) calls remain valid.
+- Added on-demand host-tool rules: if bin/midiconv or bin/mconvert is absent,
+  the game Makefile builds the tool from the normal Uzebox tools tree.
+- Added make targets `music` and `music-rebuild`; `clean` removes only generated
+  music data/intermediates, not the MIDI source files.
+- Raw payload was 6784 bytes.  The mconvert payload is 5043 bytes, saving
+  1741 bytes (25.66%) before accounting for the different player code size.
+- Checked-in data/music.inc is already compressed so an ordinary incremental
+  build does not need to regenerate it unless a MIDI/config source is newer.
+
+Checkpoint 9 - exact PNG/gconvert graphics source pipeline
+---------------------------------------------------------
+- Audited the three PNGs from the original archive. Their visible pixels match
+  the legacy graphics, but they are not direct stock-gconvert source files:
+  sprites.png is RGB, while tiles.png/title.png use compact palette indices
+  rather than the actual 8-bit Uzebox pixel values stored in the .inc files.
+- Reconstructed lossless PNG-8 sources from the legacy data:
+    data/sprites.gconvert.png
+    data/tiles.gconvert.png
+    data/title.gconvert.png
+  Each PNG palette index is the exact byte gconvert must emit; the palette RGB
+  entries are the corresponding Uzebox hardware colours, so the recovered
+  source art remains visually identical over every emitted cell.
+- Added stock gconvert XML definitions. Duplicate removal is disabled so source
+  tile positions remain stable. tiles.gconvert.xml emits cells 0..170 and
+  title.gconvert.xml emits cells 0..112.
+- Added tools/rebuild_graphics.py plus tiny template includes. gconvert emits
+  the indexed PNG-8 bytes; the Python stage only restores the historical
+  split across graphics.inc/grid.inc/number.inc/font.inc/title.inc and preserves
+  the original map tables and formatting.
+- Added make targets graphics-tools, graphics, and graphics-rebuild. Missing
+  gconvert is built automatically from the normal Uzebox tools/gconvert tree.
+- main.o now depends on the graphics generation stamp and clean removes all
+  generated graphics includes/intermediates. `make clean && make` therefore
+  runs the complete graphics and compressed-MIDI source pipelines.
+- Validated the recovered streams at 1856 GameSprites bytes, 10944 GameTiles
+  bytes, and 7232 TitleTiles bytes. The rebuilt five legacy includes compare
+  byte-for-byte identical to the originals, including CRLF formatting.
+
+Checkpoint 10 - native menus and custom-game polish
+---------------------------------------------------
+- Kept the existing nibble-packed field/viewfield representation unchanged.
+  No further SRAM-oriented board packing was added; the current representation
+  is already compact and avoids adding extra per-cell decoding work without a
+  concrete use for the reclaimed RAM.
+- Kept the existing EEPROM layout unchanged. High-score storage is untouched
+  and no settings/preferences are persisted in this pass.
+- The selected MUSIC value is now authoritative on the title screen. The title
+  no longer hardcodes Song5; MUSIC 1 starts Song1, and MUSIC OFF stays silent.
+- Added native joypad navigation to the title, in-game menu, Custom, Scores,
+  About, and victory/name-entry screens. A/START can enter from the title;
+  menus use directional item navigation instead of converting a pad into a
+  pixel mouse. A normal mouse/SuperMouse retains free pointer control.
+- In-game menu: Up/Down selects real items, A activates, B/START returns, and
+  Left/Right directly adjusts MUSIC or toggles MARKS/SOUND.
+- Reworked Custom into an explicit editor. Width supports 9..30, height 9..20,
+  and mine count is no longer forced into the old 10..20-percent band. The
+  upper mine limit is min(99, cells-9), preserving the guaranteed 3x3-safe
+  first reveal even for very dense boards.
+- Custom now shows explicit -/+ controls for mouse users plus SIZE and integer
+  DENSITY readouts. Joypad Left/Right edits the selected value, Up/Down changes
+  field, A increments/accepts, and B cancels.
+- Scores and About can be dismissed directly with A/B/START on a joypad.
+- Victory name entry now supports direct joypad editing: Left/Right selects a
+  character/OK, Up/Down changes the character, A advances/accepts, B moves back.
+  Existing mouse left/right character cycling remains available.
+- About now stores the credit directly as "LEE WEBER 2011" as requested.
+- Removed the obsolete MouseGridX()/MouseGridY() helpers; all board hit testing
+  continues to use the unified PointerToGrid() path.
+
+Checkpoint 11 - conventional mouse chording and selection markers
+-----------------------------------------------------------------
+- Added conventional Minesweeper left+right mouse chording. Press both mouse
+  buttons over a revealed numbered cell, then release either button to apply
+  the existing ChordCell() logic to that original cell.
+- The chord target is latched when both buttons first become held, so small
+  pointer movement while holding the gesture cannot change which clue is used.
+- Individual reveal/mark actions are suppressed throughout the gesture and
+  until both buttons have been released, preventing a trailing button release
+  from accidentally opening or marking a cell.
+- Chord gestures do not pause the game timer; normal per-frame timer/draw work
+  continues while both buttons are held.
+- Existing single-left-click/A-button quick-clear on revealed clues is retained.
+- Added a persistent X marker to the active row in the in-game menu. The marker
+  follows joypad selection and valid mouse hover.
+- Added the same X marker to Custom HEIGHT/WIDTH/MINES/OK selection. Mouse hover
+  now updates the Custom selection immediately instead of only after a click.
+- EEPROM, field representation, graphics data/pipeline, and music data/pipeline
+  are unchanged.
+
+Checkpoint 12
+-------------
+- Fixed the gconvert repacker for historical gconvert 1.7 binaries that emit
+  zero-valued 8bpp pixels as `0x0` instead of `0x00`.
+- The parser now accepts either one- or two-digit hexadecimal byte literals,
+  while still rejecting anything outside the 8-bit range.
+- No game, graphics source PNG, music, EEPROM, or gameplay behavior changed.
+
+Checkpoint 14 - gconvert 1.8 declaration parsing
+-------------------------------------------------
+- The graphics repacker no longer assumes gconvert declares 8bpp arrays as
+  exactly `const char NAME[] PROGMEM`.  It locates the requested NAME[]
+  initializer independent of the C byte type/qualifier spelling and then
+  validates the exact expected byte count.
+- This is intentionally NOT the checkpoint-13 old-gconvert full-sheet
+  compatibility path.  GameTiles must still contain exactly 171 tiles and
+  TitleTiles exactly 113 tiles, so a gconvert that does not honor skipAfter
+  remains an error.
+- Existing one/two-digit hexadecimal token parsing remains harmless formatting
+  tolerance; the reconstructed graphics bytes and legacy include formatting
+  are unchanged.
+
+Checkpoint 16:
+- The in-game music setting now displays MUSIC X when music is disabled instead
+  of MUSIC OFF, keeping the setting within the menu width.
+
+Checkpoint 17 - dual-port mouse and MSPEED
+------------------------------------------
+- The custom SNES/Super Mouse transaction now samples both controller data
+  lines on the same latch/clock sequence. A mouse is therefore accepted in
+  either physical Uzebox controller port without enabling the kernel mouse
+  reader. If both ports report mice, port 1 is used.
+- Extended motion bits are clocked whenever either port reports the mouse
+  signature; the non-mouse port's extra shifted bits are ignored and the next
+  latch starts a fresh normal transaction.
+- Added MSPEED to the in-game menu using the previously blank row between
+  MUSIC and SCORE. Values 1..4 are software motion multipliers; 1 preserves
+  the previous one-pixel-per-count behavior and is the power-on default.
+- Joypad Left/Right adjusts MSPEED directly and A cycles it. Mouse users can
+  click the MSPEED row to cycle it just like the other menu settings.
+- MSPEED remains runtime-only. EEPROM format and high-score storage are
+  unchanged.
+
+Checkpoint 18 - drop-in shared-board co-op and tile face
+---------------------------------------------------------
+- Moved the five-state 3x3 face out of the sprite renderer. Gameplay now draws
+  the face from 28 background tiles appended to GameTiles; the title carries
+  the same face bank in TitleTiles because it uses a separate active tile table.
+- Reduced MAX_SPRITES from 10 to 2. RAM_TILES_COUNT remains 17; no increase was
+  required for two independent cursors.
+- GameSprites now contains only three pointer tiles: the existing white/gray
+  solo cursor plus fixed physical-port colours, P1 red and P2 blue.
+- Both physical ports are now independent input sources for pads or mice. With
+  only one recently active port, either P1 or P2 can control the game normally
+  and the cursor remains the original white/gray pointer.
+- Added five-second per-port activity windows. If the other port becomes active
+  before the current player's window expires, gameplay drops into shared-board
+  co-op and shows both cursors simultaneously. If either player's activity
+  window expires, the game falls back to single-pointer control by the remaining
+  active port. Activity includes cursor movement and reveal/mark button transitions; START/menu-only input does not join co-op.
+- Co-op uses the same minefield, timer, flags, reveal state, chording and win/loss
+  state; both players can reveal, mark and chord independently on the same board.
+- Once co-op has been entered during a board, that board is permanently excluded
+  from high-score qualification even if the second player later times out.
+  Starting a new board clears the co-op-used qualifier.
+- Fixed title/intro input fall-through. Board actions remain suppressed while
+  reveal/mark controls used to leave the title/menu are held, followed by a
+  fully released guard frame before the minefield accepts input.
+- No EEPROM layout or saved-setting behavior changed.
+
+Checkpoint 19 - menu text cleanup
+- Renamed the visible sensitivity label from MSPEED to MOUSE.
+- MUSIC now redraws its label after the dynamic value field, preventing the
+  trailing C from being overwritten.
+- Removed the stray tab/control character before UZESWEEPER on ABOUT and
+  explicitly centered the title.
+
+Checkpoint 20 - co-op timeout and score qualification
+- Restored checkpoint 18's tile-face/drop-in co-op mainline while retaining the
+  checkpoint 19 menu-text fixes. The checkpoint 19 package had inadvertently
+  regressed main.c/default Makefile to the pre-co-op branch.
+- Increased the per-port co-op activity timeout from 5 seconds to 10 seconds
+  (600 frames at 60 Hz).
+- Co-op cursor appearance no longer disqualifies a score. Movement from the
+  second port may create red/blue cursors without affecting high-score status.
+- Added a two-bit boardAffectedMask. A physical port is recorded only when it
+  actually changes the shared field: revealing an unopened cell, changing a
+  flag/question/open mark state, or a successful chord that changes cells.
+- High scores are suppressed only when both P1 and P2 bits have been recorded.
+  Thus one player may move or click ineffectually without spoiling the other
+  player's otherwise legitimate single-player score.
+- The board-action mask resets on every NewGame and remains latched for that
+  board once each player's state-changing contribution occurs.
+
+Checkpoint 21 - ROM metadata cleanup
+- Added desc=Minesweeping action! to gameinfo.properties.
+- Added mouse=default so packed UZE metadata identifies the mouse as the default peripheral.
+
+Checkpoint 24: live music selection fix
+- MUSIC 1..5 now dispatch directly to StartSong(Song1)..StartSong(Song5).
+- MUSIC X remains the only setting that calls StopSong().
+- Removed the now-unneeded PROGMEM song-pointer table.
+- This avoids StopSong() immediately preceding a replacement STREAM StartSong().
+
+Uzenet shared-board gameplay
+---------------------------
+- Added two-console Uzenet v4 co-op through the ONLINE menu item, shared board
+  settings/seed, canonical action order, reset, leave/rejoin and failure return.
+- Local pointers continue moving every video frame during network waits and
+  board work. Queued clicks keep their original coordinates; board mutations
+  remain strict lockstep. Mouse face controls support new/exit without a pad.
+- Added a shared quit barrier before CANCEL so a fast console cannot close
+  before the other AVR receives the final input grant.
+- Replaced repeated flood scans with a bounded ring and marked overflow
+  recovery, added per-cell transport servicing, incremental mine neighbour
+  counts, and a remaining-safe-cell victory counter.
+- Retained the shared 216-byte scratch area and all five audio channels; UART
+  PA7 pause is generated in a local mixer copy with unchanged cycle timing.
+- packrom now creates one padded .uze with its binary assets concatenated as a
+  dependency payload. Deploy only that .uze. See UZENET.txt for controls/tests.
+
+Immediate local board feedback
+------------------------------
+- Added presentation-only local reveals, flags, question-mark cycling and
+  chords, including the first opening and queued actions while the peer waits.
+- Canonical game state still uses actual inputs in shared order. Incoming
+  grants rebase the pending presentation; conflicting actions can correct a
+  preview without changing authoritative counters, outcomes or PRNG state.
+- Added a 109-byte preview overlay and seven bytes of adapter state instead
+  of allocating another board snapshot. Appended actions extend the current
+  preview; an agreed grant replays only the still-pending sequence.
+- Split tile painting from logical cell mutation, previewed the mine counter
+  and mine-hit face, and retained sounds/win/loss effects for agreed outcomes.
+- Online generation/fills retain frequent network/input service and avoid
+  extra animation waits. Offline fill pacing is preserved.
+- Added independent preview/reconciliation models and actual AVR checks of
+  visible previews while a peer is paused, conflicts and stack headroom.
+
+Packet-loss recovery and stress tests
+------------------------------------
+- Fixed established-game NOT_READY during module UDP rebind: retain the exact
+  pending sample and retry with a fresh UART tag after 250 ms, without consuming
+  another click, granting a simulated step or resetting the exchange watchdog.
+- Added native sanitizer coverage of the recovery path and two-AVR UDP fault
+  injection for latency, jitter, loss, conflicting marks and queued outage input.
+- Added a first-opening generation/flood check under impaired UDP. Full AVR
+  board reads now span all 300 bytes per layer, respecting the debugger's
+  256-byte per-response limit.
+- Synchronized test packet deadlines, private server leases and guest video
+  time so debugger pauses do not fabricate server timeouts.
+- The recovery fix adds 214 program bytes and four static SRAM bytes. The
+  single padded UZE with concatenated dependency assets remains the only file
+  required for deployment.

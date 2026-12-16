@@ -1,0 +1,13 @@
+{
+  "source": "uzenet-main/custom-firmware",
+  "revision": "71736e55d701583889c752a7aa13966d32cc940a",
+  "files": {
+    "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "un_cancel.h": "5c68736463e4e00fd22db73df091d42484958b724a5807b5cfd2802e997c9c75",
+    "un_minimal.h": "cd17aeb8c9dd42a456531bac0850d4a672584f57ec14e5c59fd6cc11779f5a95",
+    "un_minimal_avr.S": "018b9cff74e342e2ed402d3b2bb395a781b6f56aa6c7ee2bccf2c2fbf8dab3cd",
+    "un_pad.c": "4be3fa39302aaa9d84dfec71397a1769048ead79fcd9e5ba132fd2cb00f94214",
+    "un_pad.h": "fdc906dd6e66b8e1ef1d784a1307e8e762c94cdae898ea416342d7c0d551e50e",
+    "un_wire.h": "8b95891842d264ac44ab8fb07ae6d901ec08c1347d5cd99afdaeb20a53e5ac0e"
+  }
+}

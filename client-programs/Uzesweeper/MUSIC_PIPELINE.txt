@@ -1,0 +1,72 @@
+Uzesweeper MIDI source / compression pipeline
+=============================================
+
+Source files
+------------
+data/AmericaSong.mid    -> Song1
+data/EgyptSong.mid      -> Song2
+data/ChinaSong.mid      -> Song3
+data/SouthPoleSong.mid  -> Song4
+data/JapanSong.mid      -> Song5
+
+These MIDI Type-0 files were recovered from the original uncompressed
+midiconv streams with Uzebox inc2midi's exact 60 Hz defaults:
+
+  225 BPM, PPQ 960, 60 MIDI ticks per Uzebox video frame.
+
+Build pipeline
+--------------
+The default/Makefile now performs:
+
+  MIDI0 -> midiconv -> data/.music/*.inc -> mconvert -> data/music.inc
+
+The final data/music.inc contains mconvert compressed arrays and the game is
+built with MUSIC_ENGINE=STREAM and STREAM_MUSIC_RAM=0, so StartSong(SongN)
+continues to play directly from program flash.
+
+midiconv uses -f 3.75 for these recovered MIDI files. With their 225 BPM
+tempo and 60 ticks per original frame, that maps the recovered timing back to
+the original 60 Hz frame deltas. Do not replace it with midiconv's default
+factor 30 unless the MIDI sources are retimed accordingly.
+
+Note-off events are intentionally not requested from midiconv. The original
+Uzesweeper raw streams did not contain note-off events; inc2midi's MIDI export
+adds monophonic cleanup note-offs for DAW correctness, and midiconv's default
+behavior drops them again when reconstructing the Uzebox stream.
+
+mconvert controller filter = 0, preserving all supported controller events.
+Its normal 6-bit note-volume packing is part of the compressed STREAM format.
+
+Targets
+-------
+  make
+      Regenerates music only when a MIDI/config dependency is newer.
+
+  make music
+      Build/regenerate data/music.inc as needed.
+
+  make music-rebuild
+      Force MIDI -> midiconv -> mconvert regeneration.
+
+  make clean
+      Removes normal AVR outputs plus generated music.inc and data/.music.
+      The five .mid files and music.mconvert.cfg remain as source assets.
+
+Host tools
+----------
+If ../../../bin/midiconv or ../../../bin/mconvert is missing, the game
+Makefile builds it from ../../../tools/midiconv or ../../../tools/mconvert
+using the normal Uzebox tool Makefiles and directs their output into UZEBIN_DIR.
+
+Validation performed for this checkpoint
+----------------------------------------
+- The recovered Type-0 files, interpreted with midiconv factor 3.75, reproduce
+  the retained event sequence and 60 Hz event times of all five old raw arrays.
+- Direct mconvert-format compression of those equivalent streams produces the
+  checked-in compressed data/music.inc.
+- Raw music payload:        6784 bytes
+- Compressed music payload: 5043 bytes
+- Payload reduction:        1741 bytes (25.66%)
+
+The final AVR flash difference can vary because MUSIC_ENGINE=STREAM replaces
+the old MIDI player code; measure that with avr-size in the normal Uzebox tree.

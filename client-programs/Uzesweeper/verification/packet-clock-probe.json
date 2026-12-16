@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "configured_monotonic_us": 1234567,
+  "observed_monotonic_seconds": 1,
+  "observed_monotonic_nanoseconds": 234567000,
+  "realtime_certificate_clock_unchanged": true
+}

@@ -1,0 +1,484 @@
+{
+  "passed": true,
+  "rom_sha256": "38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57",
+  "emulator_sha256": "b44c682c84b9ee4ec6db6981f61e25f7b5531771f1ee4b215219eb69e6f672c5",
+  "program_bytes": 58210,
+  "static_ram_bytes": 3512,
+  "stack_link_margin_bytes": 584,
+  "uze_bytes": 90453,
+  "payload_bytes": 28501,
+  "scope": "Two actual AVR emulators, physical controller input, private certificate-authenticated Uzenet services; UDP loss/delay covers relay and direct paths. No physical console or live WAN claim.",
+  "delay_definition": "Configured delay and loss apply to each client-relay and relay-client UDP leg. Direct peer datagrams are impaired once on egress.",
+  "clock": "Packet scheduling and private Room monotonic deadlines share emulated video time. Certificate realtime and TCP/UART are unchanged. Settle_ms in raw reports is observation wall time, not network latency.",
+  "complete_state_comparison": "All 300 bytes of each packed mine/reveal layer (600 cells), safeRemaining, numflags, canonical flags, boardRandom and boardAffectedMask; pending mutation queues must drain before success.",
+  "middle_run_note": "This passing run preceded the guest-time convergence budget change; it used the same synchronized packet/server/video clocks and ROM, and completed within its shorter wall-clock budget.",
+  "native_checks": {
+    "board_and_chord_oracle_cases": 18000,
+    "preview_models": 4000,
+    "competing_first_openings": 600,
+    "question_chords": 600,
+    "network_input": "passed",
+    "rebind_asan_ubsan": "passed",
+    "package_integrity": "passed"
+  },
+  "clock_probe": {
+    "passed": true,
+    "configured_monotonic_us": 1234567,
+    "observed_monotonic_seconds": 1,
+    "observed_monotonic_nanoseconds": 234567000,
+    "realtime_certificate_clock_unchanged": true
+  },
+  "runs": [
+    {
+      "directory": "packet-clocked-expert-final",
+      "board": [
+        30,
+        20
+      ],
+      "local_console": 0,
+      "passed": true,
+      "scenarios": [
+        {
+          "name": "baseline",
+          "one_way_latency_ms": 0,
+          "jitter_ms": 0,
+          "loss_probability": 0,
+          "canonical_sha256": "77ed9c8e82a98e3ca906a942f597d1826b14c138ba16d4e8d3bca83161e8b262",
+          "passed": true,
+          "local_video_fields": [
+            2,
+            1,
+            1,
+            2
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 1356,
+            "relay_tx": 345,
+            "impaired_packets": 1024,
+            "delivered": 1356,
+            "relay_rx": 347,
+            "direct_tx": 332,
+            "direct_rx": 332
+          },
+          "observed_datagram_delay_ms": {
+            "min": 0.0,
+            "max": 0.0,
+            "samples": 1024
+          }
+        },
+        {
+          "name": "moderate",
+          "one_way_latency_ms": 80,
+          "jitter_ms": 20,
+          "loss_probability": 0.05,
+          "dropped_gameplay_or_fetch_packets": 49,
+          "canonical_sha256": "6787a5cf1f2ad08b7fe2004f40f3470cb7e1535e67ed2e5bd9748ebfba429db7",
+          "passed": true,
+          "local_video_fields": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 1813,
+            "direct_tx": 450,
+            "impaired_packets": 1406,
+            "relay_tx": 498,
+            "dropped": 75,
+            "random_drops": 75,
+            "delivered": 1684,
+            "relay_rx": 458,
+            "direct_rx": 407
+          },
+          "observed_datagram_delay_ms": {
+            "min": 66.66666666666643,
+            "max": 116.66666666666714,
+            "samples": 1277
+          }
+        },
+        {
+          "name": "poor",
+          "one_way_latency_ms": 150,
+          "jitter_ms": 50,
+          "loss_probability": 0.15,
+          "dropped_gameplay_or_fetch_packets": 203,
+          "canonical_sha256": "931dfa6fae95b4abcd5df5db93f5b24e5f9476d687faa2f7b356f28b18c60a30",
+          "passed": true,
+          "local_video_fields": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 2245,
+            "direct_rx": 256,
+            "relay_rx": 872,
+            "impaired_packets": 1989,
+            "dropped": 316,
+            "random_drops": 316,
+            "delivered": 1873,
+            "direct_tx": 289,
+            "relay_tx": 828
+          },
+          "observed_datagram_delay_ms": {
+            "min": 116.66666666666536,
+            "max": 216.6666666666668,
+            "samples": 1617
+          }
+        },
+        {
+          "name": "severe",
+          "one_way_latency_ms": 300,
+          "jitter_ms": 100,
+          "loss_probability": 0.3,
+          "dropped_gameplay_or_fetch_packets": 482,
+          "canonical_sha256": "707a539211a64353dcee8a5bc03204c6eccaa4b7fcaed7601de9e5a5cd3edc15",
+          "passed": true,
+          "local_video_fields": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 3005,
+            "direct_rx": 172,
+            "relay_rx": 1253,
+            "impaired_packets": 2833,
+            "delivered": 2088,
+            "direct_tx": 248,
+            "dropped": 809,
+            "random_drops": 809,
+            "relay_tx": 1332
+          },
+          "observed_datagram_delay_ms": {
+            "min": 216.666666666665,
+            "max": 416.6666666666679,
+            "samples": 1916
+          }
+        },
+        {
+          "name": "blackout",
+          "minimum_video_fields": 150,
+          "peak_queued_actions": 4,
+          "outage_video_fields": 168,
+          "rebind_recoveries": [
+            14,
+            14
+          ],
+          "passed": true,
+          "local_video_fields": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 1061,
+            "direct_rx": 69,
+            "relay_rx": 344,
+            "impaired_packets": 992,
+            "delivered": 633,
+            "direct_tx": 123,
+            "relay_tx": 525,
+            "dropped": 363,
+            "random_drops": 112,
+            "blackout_drops": 251
+          },
+          "observed_datagram_delay_ms": {
+            "min": 133.33333333333286,
+            "max": 200.00000000000284,
+            "samples": 564
+          }
+        }
+      ]
+    },
+    {
+      "directory": "packet-clocked-middle",
+      "board": [
+        15,
+        10
+      ],
+      "local_console": 1,
+      "passed": true,
+      "scenarios": [
+        {
+          "name": "baseline",
+          "one_way_latency_ms": 0,
+          "jitter_ms": 0,
+          "loss_probability": 0,
+          "canonical_sha256": "c71dc24f746e2146786a4d50b8a0a2fea5039379e454176a8e9e0ddb18ca130e",
+          "passed": true,
+          "local_video_fields": [
+            1,
+            1,
+            1,
+            2
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 1433,
+            "relay_tx": 389,
+            "impaired_packets": 1117,
+            "delivered": 1433,
+            "relay_rx": 412,
+            "direct_tx": 316,
+            "direct_rx": 316
+          },
+          "observed_datagram_delay_ms": {
+            "min": 0.0,
+            "max": 0.0,
+            "samples": 1117
+          }
+        },
+        {
+          "name": "moderate",
+          "one_way_latency_ms": 80,
+          "jitter_ms": 20,
+          "loss_probability": 0.05,
+          "dropped_gameplay_or_fetch_packets": 52,
+          "canonical_sha256": "9616ae865ee2378e2276ee6f8b6afb18ec8268b323ab2728b3ebbe38d5c9f098",
+          "passed": true,
+          "local_video_fields": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 1666,
+            "direct_tx": 414,
+            "impaired_packets": 1299,
+            "relay_tx": 461,
+            "dropped": 69,
+            "random_drops": 69,
+            "delivered": 1537,
+            "relay_rx": 424,
+            "direct_rx": 367
+          },
+          "observed_datagram_delay_ms": {
+            "min": 66.66666666666643,
+            "max": 116.66666666666714,
+            "samples": 1170
+          }
+        },
+        {
+          "name": "poor",
+          "one_way_latency_ms": 150,
+          "jitter_ms": 50,
+          "loss_probability": 0.15,
+          "dropped_gameplay_or_fetch_packets": 202,
+          "canonical_sha256": "d1f738d24cb0240aad5317066bb3a444ab3af537cdc2de7140a47f962f06f417",
+          "passed": true,
+          "local_video_fields": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 2326,
+            "direct_rx": 270,
+            "relay_rx": 903,
+            "impaired_packets": 2056,
+            "dropped": 325,
+            "random_drops": 325,
+            "delivered": 1940,
+            "direct_tx": 301,
+            "relay_tx": 852
+          },
+          "observed_datagram_delay_ms": {
+            "min": 116.66666666666536,
+            "max": 216.6666666666668,
+            "samples": 1670
+          }
+        },
+        {
+          "name": "severe",
+          "one_way_latency_ms": 300,
+          "jitter_ms": 100,
+          "loss_probability": 0.3,
+          "dropped_gameplay_or_fetch_packets": 534,
+          "canonical_sha256": "919bf402dd59102d4486d92c5e076385dbaf02cee01df510e7091383088e092d",
+          "passed": true,
+          "local_video_fields": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 3401,
+            "direct_rx": 192,
+            "relay_rx": 1405,
+            "impaired_packets": 3209,
+            "dropped": 936,
+            "random_drops": 936,
+            "delivered": 2386,
+            "direct_tx": 273,
+            "relay_tx": 1531
+          },
+          "observed_datagram_delay_ms": {
+            "min": 216.666666666665,
+            "max": 416.6666666666679,
+            "samples": 2194
+          }
+        },
+        {
+          "name": "blackout",
+          "minimum_video_fields": 150,
+          "peak_queued_actions": 4,
+          "rebind_recoveries": [
+            12,
+            14
+          ],
+          "passed": true,
+          "local_video_fields": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 1150,
+            "direct_rx": 79,
+            "delivered": 684,
+            "relay_rx": 358,
+            "impaired_packets": 1071,
+            "direct_tx": 145,
+            "relay_tx": 568,
+            "dropped": 393,
+            "random_drops": 121,
+            "blackout_drops": 272
+          },
+          "observed_datagram_delay_ms": {
+            "min": 133.33333333333286,
+            "max": 200.00000000000284,
+            "samples": 605
+          }
+        }
+      ]
+    },
+    {
+      "directory": "packet-opening-expert-final",
+      "board": [
+        30,
+        20
+      ],
+      "local_console": 1,
+      "passed": true,
+      "scenarios": [
+        {
+          "name": "opening",
+          "one_way_latency_ms": 300,
+          "jitter_ms": 100,
+          "loss_probability": 0.3,
+          "local_movement": {
+            "before": [
+              132,
+              140
+            ],
+            "after": [
+              140,
+              140
+            ],
+            "video_fields": 3
+          },
+          "revealed_cells": 15,
+          "canonical_sha256": "0ce01573e9b68f29752946fe3889e8cf9d92fa1ed24732a8dd4bfff80d15faa1",
+          "passed": true,
+          "local_video_fields": [
+            1
+          ],
+          "pending_canonical_state_unchanged": true,
+          "packet_counts": {
+            "received": 801,
+            "relay_tx": 382,
+            "impaired_packets": 764,
+            "dropped": 193,
+            "random_drops": 193,
+            "direct_tx": 58,
+            "delivered": 511,
+            "relay_rx": 324,
+            "direct_rx": 37
+          },
+          "observed_datagram_delay_ms": {
+            "min": 216.6666666666668,
+            "max": 416.66666666666697,
+            "samples": 474
+          }
+        }
+      ]
+    }
+  ],
+  "ordinary_regression": {
+    "directory": "rebind-regression",
+    "result": {
+      "passed": true,
+      "rom_sha256": "38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57",
+      "joined": true,
+      "instant_first_reveal": {
+        "cell": [
+          7,
+          5
+        ],
+        "frames_after_release": 2
+      },
+      "first_preview_work_frames": 3,
+      "first_reveal_remaining": 61,
+      "conflicting_flag_reconciliation": true,
+      "remote_mark": true,
+      "instant_flag": true,
+      "local_movement_while_peer_paused": {
+        "before": [
+          16,
+          64
+        ],
+        "after": [
+          32,
+          64
+        ],
+        "frames": 3
+      },
+      "queued_click_coordinates": [
+        0,
+        0
+      ],
+      "instant_reveal": [
+        0,
+        1
+      ],
+      "restart": true,
+      "leave": true,
+      "cancel_fence": [
+        1,
+        1
+      ],
+      "rejoin": true,
+      "stack_untouched_canary_bytes": [
+        443,
+        441
+      ],
+      "disconnect_recovery": true
+    }
+  },
+  "rejected_trial_note": "Earlier trial directories include harness assertions and debugger timing failures. Only the passing exact-ROM runs explicitly listed here support this result.",
+  "standalone_rebuild": {
+    "passed": true,
+    "program_bytes": 58210,
+    "static_ram_bytes": 3512,
+    "rom_sha256": "38e60328e705ccc316e70ac5a266edf8aa4a3f5feb5fb3be2f8d562b58733e57",
+    "note": "Vendored kernel and packrom; game/network code unchanged; byte-identical to latency/loss-tested ROM."
+  }
+}
