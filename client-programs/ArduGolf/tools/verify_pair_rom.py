@@ -114,6 +114,12 @@ try:
     print('PASS course selection, TLS matchmaking, assigned seats and explicit ready fence',seats,flush=True)
     # Spectator's controller cannot take a turn.
     spectator=seats[1];button(spectator,256);assert match(0,'turn',2)==[0,0]
+    # A spectator can toggle their guide locally without changing turn state.
+    for i in range(2):
+        turn_owner=match(i,'owner');enabled=val(i,'ag_preview_enabled')
+        button(i,2);assert val(i,'ag_preview_enabled')==(enabled^1)
+        assert match(i,'owner')==turn_owner
+        button(i,2);assert val(i,'ag_preview_enabled')==enabled
     owner=seats[0]
     button(owner,128)
     wait(lambda:read(owner,'yaw_aim',2)==read(spectator,'yaw_aim',2),'spectator aim preview')
@@ -174,6 +180,7 @@ try:
     button(1,1);assert val(1,'state')==0
     result={'passed':True,'course_id':a.course,'holes':trace,'ordinary_shots':1,'short_putt_fixtures':True,'tls_identity_room_udp':True,'alternating_spectator':True,'cancel_rejoin':a.cancel_check,'disconnect':True,'stack_guard_bytes':a.guard_bytes,'aim_preview':True,'retained_shot_press':True,'physical_hardware_tested':False}
     result['online_cadence']=cadence
+    result['shooter_and_spectator_guide_toggle']=True
     (a.work/'results.json').write_text(json.dumps(result,indent=2)+'\n')
     print('PASS final results, stack guard, solo-resume isolation, rejoin and disconnect',flush=True)
 except Exception:

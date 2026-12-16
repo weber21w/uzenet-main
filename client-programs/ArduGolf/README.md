@@ -1,4 +1,4 @@
-# ArduGolf for Uzebox — Mode 23 Patch 22
+# ArduGolf for Uzebox — Mode 23 Patch 23
 
 This build requires **128K SPI RAM** and an SD card. There is no 64K or
 internal-flash fallback.
@@ -7,6 +7,23 @@ The appended course pack is loaded into SPI RAM bank 0. Bank 1 holds a tightly
 packed cache of the selected hole, allowing each rendered frame to restore
 geometry with one sequential SPI transaction instead of five addressed reads.
 The framebuffer and rasterizer remain in internal SRAM.
+
+## Dotted shot guide
+
+While lining up a shot, a dotted path previews the selected direction and power,
+including wall rebounds. It uses the same integer collision physics as a real
+shot. **Y** switches the guide on or off locally, including while spectating.
+The guide starts enabled each boot and does not change your saved preferences.
+
+Prediction runs in spare time between frames and extends as you hold an aim.
+Changing direction, power, ball position or course discards the old path. The
+preview covers up to 256 physics microsteps (about 2.1 seconds) or 32 path points,
+including wall contacts. It is a short forecast, so a longer shot can continue
+beyond its end. The drawing work is bounded to preserve the 30 FPS schedule.
+Both Uzenet clients calculate their own guide from the synchronized aim.
+
+The path and prediction state use unused space in SPI RAM bank 1. Neither course
+payload nor EEPROM saves are changed. No additional SD card file is needed.
 
 ## 30 FPS rendering
 
@@ -45,8 +62,8 @@ followed by `--frames - 1` new game updates. `--compare previous.json` requires
 identical frame hashes and physics and rejects a frame-rate regression. Cadence
 replay uses checkpoints and independently records publication boundaries.
 
-See `PERFORMANCE_PATCH22.json` and `VALIDATION_PATCH22.json` for the final tested
-ROM and comparison with Patch 21. These are emulator fixtures, not an exhaustive
+See `PERFORMANCE_PATCH23.json` and `VALIDATION_PATCH23.json` for the guide build.
+Patch 22 reports retain the earlier renderer comparison with Patch 21. These are emulator fixtures, not an exhaustive
 test of every camera position or physical-board timing.
 
 ## Courses and saves
@@ -118,9 +135,9 @@ hardware bytes while rendering or EEPROM writes occupy the foreground.
 ## Build
 
 ```sh
-cd client-programs/ArduGolf
+cd uzebox/demos/ArduGolf/default
 make clean
-make -j2 test
+make
 ```
 
 The build regenerates and validates the course pack, links the stock SPI RAM routines and an adapted
@@ -171,7 +188,7 @@ image captures from stock and adapted Mode 23, including palette and inversion.
 
 ## Hardware test
 
-Copy `build/ARDUGOLF.UZE` to the SD root as `ARDUGOLF.UZE` and boot it from the
+Copy `default/ArduGolf.uze` to the SD root as `ARDUGOLF.UZE` and boot it from the
 SD card. A raw `.hex` alone cannot run because the course data remains in the
 `.uze` dependency area.
 
@@ -251,3 +268,10 @@ build now validates both title-menu mappings, includes the upstream MPL-2.0
 license, and carries a separate attribution notice. Course and game metadata
 credit original author tiberiusbrown together with Uzebox port author Lee Weber.
 See `PATCH19_HELP_CREDITS_LICENSE_NOTES.txt`.
+
+## Standalone source build
+
+The release archive includes the required kernel files and packrom source.
+Install gcc-avr, binutils-avr, avr-libc, Python 3.10+, a C compiler and a C++
+compiler, then run `make -j2 test` here. The result is `build/ARDUGOLF.UZE`.
+Only that file is needed on the SD card.
