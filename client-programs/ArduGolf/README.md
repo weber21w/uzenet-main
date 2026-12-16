@@ -1,4 +1,4 @@
-# ArduGolf for Uzebox — Mode 23 Patch 20
+# ArduGolf for Uzebox — Mode 23 Patch 22
 
 This build requires **128K SPI RAM** and an SD card. There is no 64K or
 internal-flash fallback.
@@ -7,6 +7,47 @@ The appended course pack is loaded into SPI RAM bank 0. Bank 1 holds a tightly
 packed cache of the selected hole, allowing each rendered frame to restore
 geometry with one sequential SPI transaction instead of five addressed reads.
 The framebuffer and rasterizer remain in internal SRAM.
+
+## 30 FPS rendering
+
+Patch 22 keeps the intended 30 Hz game schedule and four physics steps per update.
+Mode 23 now scans a native vertical-page front buffer, so publishing a frame uses
+a byte copy instead of a bit transpose. The AVR rasterizer keeps triangle edges
+in registers. The renderer caches vertex visibility and vertical-distance work,
+reuses the previous face order, and rebuilds it directly when visibility changes.
+A flash table replaces repeated physics reciprocal-square-root iterations with
+their exact original integer results. Font columns draw with page-byte writes
+instead of per-pixel calls, keeping online turn/spectator labels inexpensive.
+These changes use one additional byte of
+static SRAM. Course data, saves and physics rounding are preserved.
+
+Finished images publish during a safe blanking window with a six-scanline guard
+before visible output. This lets a render finishing just after VSync meet the
+current field without waiting an entire additional field. The shared kernel is
+unchanged; the build generates adapted Mode 23 and video-engine assembly locally.
+
+`tools/benchmark_rom.py` measures actual AVR execution against emulated video time,
+independently of host throttle. `--cadence` checks each publication interval and
+whether the copy completes before visible scanout. Exactly two VSyncs per image
+is 30 FPS. The reported completion-time FPS can vary slightly as frame work moves
+within the blanking window; publication cadence is the deadline check.
+
+`--full` checks all 20 holes, `--diagonal-only` selects the four diagonal views,
+and `--motion` launches shots and records final physics state. For example:
+
+```sh
+python3 tools/benchmark_rom.py --emulator-root /path/to/cuzebox-ex \
+  --output /tmp/ardugolf-frames.json --full --frames 32 --cadence --no-profile
+```
+
+The framebuffer trace includes the prepared image at its initial pause marker,
+followed by `--frames - 1` new game updates. `--compare previous.json` requires
+identical frame hashes and physics and rejects a frame-rate regression. Cadence
+replay uses checkpoints and independently records publication boundaries.
+
+See `PERFORMANCE_PATCH22.json` and `VALIDATION_PATCH22.json` for the final tested
+ROM and comparison with Patch 21. These are emulator fixtures, not an exhaustive
+test of every camera position or physical-board timing.
 
 ## Courses and saves
 
@@ -67,17 +108,6 @@ The stock four-channel inline mixer services UART at a fixed 226-cycle budget.
 A 64-byte RX ring pauses PA7 inside the mixer, reserving the ESP tail plus AVR
 hardware bytes while rendering or EEPROM writes occupy the foreground.
 
-## Standalone source release
-
-This folder bundles the kernel subset and packrom source used by the validated
-ROM. Build from this directory with `make -j2 test`. The deployable output is
-`build/ARDUGOLF.UZE`. AVR GCC 5.4.0 reproduces the recorded ROM byte-for-byte.
-Other compiler versions can change its compatibility hash and executable.
-
-Source: https://github.com/weber21w/uzenet-main/tree/main/client-programs/ArduGolf
-
-The instructions below also describe the original Uzebox-tree checkout.
-
 ## Requirements
 
 - Current Uzebox source tree and `packrom` with `dependency=` and `spiram=` support
@@ -88,9 +118,9 @@ The instructions below also describe the original Uzebox-tree checkout.
 ## Build
 
 ```sh
-cd uzebox/demos/ArduGolf/default
+cd client-programs/ArduGolf
 make clean
-make
+make -j2 test
 ```
 
 The build regenerates and validates the course pack, links the stock SPI RAM routines and an adapted
@@ -102,7 +132,8 @@ generates `sdBase.local.S` from the kernel source.
 
 Host regressions run automatically with the build, including the actual game's
 save/resume functions under 510 power-cut cases, catalog corruption checks,
-UART request ownership and alternating-shot protocol tests under sanitizers.
+renderer equivalence, the exact physics lookup table, UART request ownership and
+alternating-shot protocol tests under sanitizers.
 Leak detection is disabled for compatibility with ptrace-based build sandboxes.
 
 For the optional real-AVR paired emulator regression:
@@ -120,9 +151,27 @@ then checks turn/settlement agreement, scorecards, results, solo-resume isolatio
 a stack guard, cancellation/rejoin and peer disconnect. This does not establish
 complete unassisted rounds, public Internet operation or physical-board timing.
 
+Add `--cadence-updates 512` to measure actual online shot/spectator publication
+cadence as well. The default stack guard is 64 bytes. Both Uzenet players must
+use the same build because the source compatibility digest changes.
+
+Additional optional AVR regressions (fresh work directories; video comparison
+requires Python Pillow):
+
+```sh
+python3 tools/verify_raster_rom.py --emulator-root /path/to/cuzebox-ex \
+  --work /tmp/ardugolf-raster
+python3 tools/verify_video_rom.py --emulator-root /path/to/cuzebox-ex \
+  --work /tmp/ardugolf-video
+```
+
+The raster test compares 8,192 random segments, including flat edges and buffer
+guards, with the original C fallback. The video test compares complete CPU-cycle
+image captures from stock and adapted Mode 23, including palette and inversion.
+
 ## Hardware test
 
-Copy `default/ArduGolf.uze` to the SD root as `ARDUGOLF.UZE` and boot it from the
+Copy `build/ARDUGOLF.UZE` to the SD root as `ARDUGOLF.UZE` and boot it from the
 SD card. A raw `.hex` alone cannot run because the course data remains in the
 `.uze` dependency area.
 

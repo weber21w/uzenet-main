@@ -1,0 +1,81 @@
+ArduGolf for Uzebox -- Patch 22
+
+Target: a new image every two NTSC video fields, approximately 30 FPS. Gameplay
+still executes four physics substeps per game update. No course simplification,
+reduced framebuffer resolution, altered physics rounding or extra runtime files.
+
+Video publication
+-----------------
+The locally generated Mode 23 front buffer uses the same vertical-page layout as
+sBuffer. Scanout gathers one bit from each column. Pixel spacing, first/last
+pixel timing, palette/inversion behavior and the eleven-cycle repeated-row update
+match stock Mode 23. Display becomes a 1024-byte copy, with optional inversion,
+instead of a foreground bit transpose. The shared kernel tree is unchanged.
+
+The scheduler can publish during vertical blank or early horizontal blank. It
+requires six scanlines of margin before visible scanout; its longest copy is
+under 5600 foreground cycles. It checks the safe window after polling Uzenet, so
+packet processing cannot consume that margin. Impact-SFX cooldown uses elapsed
+video fields. The counter's low byte avoids torn 16-bit timestamp reads.
+
+Renderer and physics
+--------------------
+An AVR column kernel holds triangle edges in registers and fills page bytes
+directly. Flat edges reuse their masks. Buffer clearing and fixed-point shifts
+avoid small compiler-generated loops. Frequently used integer multiply helpers
+inline with explicit r0/r1/condition-code clobbers.
+
+Per-vertex frustum codes replace repeated per-face plane tests. The renderer
+reuses the vertical-square products already computed for sorting distances.
+These caches occupy geometry scratch whose earlier contents are dead; linked
+static SRAM grows by only one byte for the preceding face count.
+
+Face order persists between adjacent views. A bounded insertion pass orders by
+descending distance and ascending original index, preserving stable ties. A
+visibility/count change rebuilds immediately with radix sort, avoiding wasted
+insertion work on renumbered faces. Radix sort limits its high-byte buckets to
+the used range and reuses existing scratch.
+
+Normalization's squared-distance input is at most 762. A 763-entry PROGMEM table
+contains exactly the original eight fixed-point reciprocal-square-root iterations
+for every input, including zero. The non-AVR reference implementation remains in
+the source and is exhaustively checked against the generated table. Distant-box
+axis rejection skips expensive distance work while retaining the original exact
+corner/edge collision test.
+
+Font columns use one or two clipped page-byte ORs instead of individual pixel
+calls. Their widths, clipping and transparent-background behavior are unchanged.
+This removes the extra online label cost that otherwise caused isolated drops.
+
+Validation
+----------
+PERFORMANCE_PATCH22.json records the actual tested binary, reference binary,
+per-fixture frame hashes/physics agreement and publication cadence. Publication
+cadence measures deadlines directly. Completion-time FPS can vary slightly with
+work moving inside blanking even when every publication uses exactly two fields.
+
+The trace includes the prepared image at its starting completion marker, followed
+by frames-1 new updates. Cadence replay independently observes Display completion
+and checks the VSync interval and remaining blanking window. Fixtures cover all
+20 holes from cardinal and diagonal directions, plus a longer Serene shot.
+
+Host checks run with the normal build: stable sorting through count changes,
+frustum/vertical-distance equivalence, exact box rejection, clipped glyphs, all
+763 reciprocal-square-root inputs, and existing save/transport/gameplay checks.
+Optional actual-AVR regressions compare 8192 raster segments to the C fallback
+and 16 complete cycle-domain captures to stock Mode 23. The stock-video diagnostic
+wrapper preserves r16 because the original Display clobbers that ABI register.
+
+The paired regression can record online shot and spectator publication cadence
+with --cadence-updates 512, while exercising real private Identity/Room services,
+TLS/UDP, alternating shots, scorecards, cancellation/rejoin, disconnect recovery
+and a 64-byte SRAM guard. These are emulator fixtures and short-putt course tests,
+not exhaustive unassisted rounds, physical-board tests or public-Internet tests.
+
+Distribution
+------------
+Use only the padded ArduGolf.uze, named ARDUGOLF.UZE on an SD card. packrom's
+dependency= payload still contains Classic's 18 holes and the original two-hole
+Serene course. Both Uzenet clients must use this same build. Patch 20/21 validation
+and publication records are historical; this local build is described separately
+in VALIDATION_PATCH22.json.

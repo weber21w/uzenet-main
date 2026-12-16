@@ -23,15 +23,17 @@ def main():
     args=p.parse_args();stage=args.stage.resolve()
     m=json.loads((stage/'manifest.json').read_text())
     assert m['room_rom_id']=='ARDUGLF1' and m['file_name']=='ARDUGOLF.UZE'
-    assert m['build']==2026121601 and m['directory']=='ardugolf-patch20'
+    assert m['build']==2026121602 and m['directory']=='ardugolf-patch22'
     public=stage/'public';blob=(public/m['file_name']).read_bytes()
-    assert len(blob)==82976 and sha(blob)==m['sha256']=='b547ca22cfd05998433740e42ec1d64b5145f9df91061d12ac8ad0065246290f'
+    assert len(blob)==82976 and sha(blob)==m['sha256']=='8caacae58bd147f281222fa212ee0e0618d363229be4c6b8075770222908edd2'
     for name,digest in m['files'].items():
         assert Path(name).name==name and sha((public/name).read_bytes())==digest,name
     validation=json.loads((public/'validation.json').read_text())
-    assert validation['sha256']==m['sha256'] and validation['validation']['build']=='pass'
+    assert validation['sha256']==m['sha256'] and validation['validation']['clean_build']=='pass'
     checks=validation['validation']['paired_avr']
-    assert checks['classic_holes']==18 and checks['serene_holes']==2 and checks['alternating_turns_and_spectating']
+    assert {c['course_id']:len(c['holes']) for c in checks}=={0:18,1:2}
+    assert all(c['passed'] and all(x['missed_deadlines']==x['unsafe_publish_completions']==0 for x in c['online_cadence']) for c in checks)
+    assert validation['validation']['timing_and_frame_comparison']['missed_deadlines']==0
     proof=json.loads((public/'source-reproduction.json').read_text())
     assert proof['passed'] and proof['rom_sha256']==m['sha256']
     sys.path.insert(0,'/opt/uzenet/uzenet-api')
@@ -46,7 +48,7 @@ def main():
         assert actor,'Existing founder publication account was not found'
     old=store.get_official_rom_by_room_id(m['room_rom_id'],include_unpublished=True)
     already=old is not None and old['build']==m['build'] and old['sha256']==m['sha256']
-    assert old is None or already,'ArduGolf catalog entry changed; refusing to overwrite it'
+    assert already or (old and old['id']==46 and old['build']==2026121601 and old['sha256']=='b547ca22cfd05998433740e42ec1d64b5145f9df91061d12ac8ad0065246290f'),'ArduGolf catalog entry changed; refusing to overwrite it'
     site=Path('/opt/uzenet/uzenet-site');page=site/'roms.html'
     html=page.read_bytes();text=html.decode()
     card=(stage/'card.html').read_text().rstrip()
@@ -83,7 +85,7 @@ def main():
     assert page.read_bytes()==html,'Downloads page changed during staging'
     if not already:
         assert not store.find_official_rom_release_by_sha256(m['sha256'])
-        row=store.create_official_rom(actor[0],m['room_rom_id'],m['build'],m['title'],m['version'],m['description'],m['release_notes'],
+        row=store.update_official_rom(actor[0],old['id'],m['room_rom_id'],m['build'],m['title'],m['version'],m['description'],m['release_notes'],
             m['file_name'],rom.name,len(blob),m['sha256'],'ssh-maintenance')
     else:row=old
     assert row['published'] and row['sha256']==m['sha256']

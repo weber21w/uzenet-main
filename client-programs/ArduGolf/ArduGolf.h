@@ -237,15 +237,28 @@ static_assert(SIZEOF_FX_LEVEL_INFO <= BUF_BYTES, "fx_level_info must fit in fram
 #define buf_vdist ((u16 *)(&buf[offsetof(fx_level_info, vdist_start)]))
 #define buf_faces ((u8  *)(&buf[offsetof(fx_level_info, faces)]))
 #define buf_fdist ((u16 *)(&buf[offsetof(fx_level_info, fdist_start)]))
+#define buf_clip  ((u8 *)(&buf[offsetof(fx_level_info, faces) + 2 * MAX_FACES]))
 #define buf_boxes ((phys_box*)(&buf[offsetof(fx_level_info, boxes)]))
 #define buf_tvz   ((s16 *)(buf_boxes))
+#define buf_vy2   ((u16 *)(&buf[BUF_BYTES - sizeof(u16) * MAX_VERTS]))
 
 static_assert(offsetof(fx_level_info, boxes) + sizeof(s16) * MAX_VERTS <= BUF_BYTES,
 	"buf_tvz must fit in framebuffer");
+static_assert(offsetof(fx_level_info, boxes) + sizeof(s16) * MAX_VERTS <=
+    BUF_BYTES - sizeof(u16) * MAX_VERTS, "renderer depth/vertical-distance scratch overlaps");
 
 static FORCEINLINE s16 div_frac_s(s16 x)
 {
+#if defined(__AVR__) && USE_AVR_INLINE_ASM && FB_FRAC_BITS == 3
+    asm volatile(
+        "asr %B0\n\tror %A0\n\t"
+        "asr %B0\n\tror %A0\n\t"
+        "asr %B0\n\tror %A0"
+        : "+r" (x) : : "cc");
+    return x;
+#else
 	return x >> FB_FRAC_BITS;
+#endif
 }
 
 static FORCEINLINE s8 hibyte(s16 x)

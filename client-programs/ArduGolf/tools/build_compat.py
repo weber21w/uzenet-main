@@ -5,6 +5,8 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 paths = [root / 'ArduGolf.c', root / 'ArduGolf.h', root / 'default/Makefile', root / 'data/ArduGolfCourses.dat', root / 'tools/prepare_sd_base.py']
 paths += list((root / 'data').glob('*.h')) + list((root / 'data').glob('*.inc'))
+paths += list((root / 'data').glob('*.S'))
+paths += [root / 'tools/prepare_video_mode23.py']
 paths += list((root / 'network').glob('*.c')) + list((root / 'network').glob('un_*.h')) + [root / 'network/ArduGolfNet.h']
 kernel = root / 'kernel' if (root / 'kernel').is_dir() else root.parent.parent / 'kernel'
 paths += [kernel / n for n in ('spiram.s','sdBase.S','defines.h','uartFast.s','soundMixerInline.s','uzeboxCore.c','uzeboxVideoEngineCore.s','videoMode23/videoMode23.s')]

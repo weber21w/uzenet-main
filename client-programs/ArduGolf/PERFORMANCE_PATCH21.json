@@ -1,0 +1,1364 @@
+{
+  "version": "Patch 21",
+  "baseline": "Patch 20",
+  "candidate_rom_sha256": "81a60ed510e561604b987602d47538d3493ffd68c8410645a81ef97f26caa736",
+  "emulator": "CUzeBox",
+  "emulator_checkout": "55297ed0e79275e026da338b664dffd27b99d55b",
+  "emulator_binary_sha256": "b44c682c84b9ee4ec6db6981f61e25f7b5531771f1ee4b215219eb69e6f672c5",
+  "compiler": "avr-gcc 5.4.0",
+  "measure": "completed AVR game updates per emulated second; host unthrottled",
+  "clock_hz": 28636360,
+  "fixture_description": "All 20 real holes at four cardinal aiming angles; 10 shot fixtures over 96 updates. No unassisted full rounds.",
+  "trace_digest_encoding": "SHA256 of concatenated lowercase SHA256 framebuffer hex strings in update order (ASCII)",
+  "physical_hardware_tested": false,
+  "reports": [
+    {
+      "mode": "aim",
+      "summary": {
+        "baseline_rom_sha256": "b547ca22cfd05998433740e42ec1d64b5145f9df91061d12ac8ad0065246290f",
+        "matched_framebuffers": 2560,
+        "mean_fps_before": 22.8330875,
+        "mean_fps_after": 28.9009875,
+        "mean_fps_increase_percent": 26.58,
+        "fixtures": 80,
+        "views_at_30_fps_before": 27,
+        "views_at_30_fps_after": 71
+      },
+      "cases": [
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 15.014,
+          "fps_after": 20.018,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "9fecf2cc25ed3f03db0afb703d028e9b0492bb14918aea7124a7cde392422570"
+        },
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "6e5200ccb33301d864a603f7bf79edf1f67216cdf906909568e68e8f6b29002b"
+        },
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "b2ae4401a27271f8edbf081cbdf4465edffafabc71a5b7c8ce5388874547a6ae"
+        },
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "e1a41e60c62434b88ea4bcc24ed72b58142e9e03d8421e999581c5198ac85017"
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "9e8268561dac943c060ba9e954db7edc92b05302f4491bba8e05734697256efe"
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "c2617dff3c718b40bed15ffcad4f597d71cdd132513c0b42ffabdd25290cf939"
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "2fcfed4ee1e39cba8f7eb2fba97c335086068f6da7dbc990d0ac361d750799d5"
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "a33e323aed367f99c21f5f12edc216fe8a55b092a8a19d1325f8349775d18320"
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "8433aa4e8b581b14c34b61ec3c7068a767d8677f83772d5053eb1c5c29184a85"
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "6ba7f274b5e749bb0fd297dd200e809accb31477d8f04b535566faa5eb248da8"
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "54443fd03e56b26a631b3b84b09c7eafb9c7f2121424f0e90b7cedf071f50097"
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 15.014,
+          "fps_after": 20.018,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "2099933325b40d0dc1cfb227a38409ffe1748f520e9d4e226a30c862ca4749a7"
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "ef387fbe89354657e5720d13f0e11fb6e4062253c2ec19475faad385e296e393"
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "8ee222cff1fa0f2b16fbcfa4c62b3e35325f913a326e22c415e2c42c40e4712e"
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "1703d4097d8670093f9ed303e8dfe9925cfae153b7484727c2906c995cd02b7a"
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "69ffc58aabd85495714ad7a1543ecc382c22c2051f541e09a4142d5696364273"
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "b55ad874d0acdcb3f57cfe7d07f252d384e946d4a1824e3634e8db99a59386cd"
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "f0d4157110bb8d51f0d2b9c61b3db9b40566cd794042e93ea656464c00f66857"
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "56af67d676206a5b2bc87a418bae0fe593e7918793ccde178b3ddf971c794a4b"
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "018c7101d3c572e5d6ab60c6f752d4f8a3c44d593e05ad0e4123a425941ddf6b"
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "d143ab112e77d49971866eeccc85a0e3ebf12ebffbf92c7a78f16f7be2d47919"
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "4852eb8c9de97247d46e02e937d3af5f1b05dbb5c3a26e6c6320f1c9ab1ddc2b"
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "7f889f8441e19b338f91d1f38c4b7259cc14e351f39fa3300c8fc8ba19b9f308"
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "2ae844a7f0f3a4ab493a9b5c3e6471d4d9d5fb35f22c3ca53e80be1b460e5ef0"
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "6d1749cde25638167acb7b676be34190b630a6da42f1d819bc2427a52de82382"
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "b1e96e7d1168fd0f0f25bca7d37762a702531f9e8d2edcc3d5059a7de29716ff"
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "c48671f2110479e667d542f56a951b30fde191823da549f514ba7225bed412b8"
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "38d4ffd1b2a80d86a8a1e893c807810374c6ba9a7debd333d7cfdfeec49b1832"
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "5d5f43b8fec646d46830adb00ee93986a711b735a926067f40989aa6d33e9294"
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "8a2a145c3e6ea238da42372ea2f2002ccde93e9cc41697507030819ad6b4feab"
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "e8d193db0e26dcfe7ea329adcc8a394bd46bfe8a241da9af24b5295c174bcdc8"
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "124e7c94fa343f3a7da1823211f687ad284cd96371dd5cb9c2e3ae6590850fa9"
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 15.014,
+          "fps_after": 20.018,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "c1d74e33cc1c927963b276f2a7e2af8be77a05094898c29916e1105629b4ad02"
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "afae58806e6f3afe06c19d48dbdeca12b3f3a4389763503b8c9210bf3c778333"
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "713cfcb9a1f180a7acabd431fc22d7a559367e1d73d32b43dc15d304d61d36a6"
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "d52c470d2b5145a2b5424bea75486f3b584164b1e068ceec4b5f8a4b35ed439e"
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "0e4bcbb37bfbe232926a50483d51abd32854cec7dd5ce6b29cd79bc223b59df5"
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "ce947b055795a6ed4dd0440aabc243ed746b7b9bb084a77517370033ad2ef24c"
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "88b61cf9eb2c5a1cf98e96cea27fd7e184d2375c58d60803e59fc5c1e66247f0"
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "d8bd9f2dbeb171d9707cd7334be93c2c3ccfbd9e95fba5628f2fd9d4d6fa30c1"
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "acbece0bdaf5eb8cdf85fbc2fb5d8f28deb620be11e63b14e9eaff2b9af1de7c"
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "53cabcfb3f59fe3a627a74729e082b606953956ca5909c414d7eb6530513bf53"
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "5b03e85932095086738d58851f7a0fad6e7905a93258006da36158c9d23f360e"
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "c30d97162512608f0664712c5c92b02aa02245b9248620ead63a1d08a4cee6b8"
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 15.014,
+          "fps_after": 20.018,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "37917513d8c8cbc54600a9c3eaeb8faf07eb7af84503b598ca9ddeb108e566ad"
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "7fd66dfac0715585225d857199ab8813d3062bf6a312f350469512773df3000a"
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "5e6551fcddaec68ac65f406b66f14c2d306fc302dbb7d0bdfb208bc1267d3e60"
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "56700199e7a56e92cddf1831487fab99e1cd42ee8995dac656aee55dce9a55a8"
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "765ed52330074f3cfd2f320558c917f6653ea8d646b8876524a3e0ea233efb2b"
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "22bf5cbd4e079afef04b2f77208a7ba0befaf6ddbff05bba034e97ff12a4aaa8"
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "c0fe69f0abb7bd4620d328a29d20c1fa6aba4d91c9a13b9c76ae4dbfb48a8a22"
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "e7e387b8cc8ea2cf44262439abbcdf897b1723fed000bbc8fdf601eabea2d6dc"
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "f729c831b44f9d36042758a3ff7ea550d003564bbf4c058329137cc0fa61fd1c"
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "4f60229127e883dadfa7d7a2746bf06d79d973a90c87746a12d8c548246e5de7"
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "93c48f9f7cdff8664be5a7acb9246c7b1284d5d827b1b016e469b211c7e13de4"
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "e01dca78e24cd50e407ebfe83ed51c611c0404e3a79d8c6d5157eb0d82cf566d"
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 15.014,
+          "fps_after": 20.018,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "3ee012a68c263cc8bac0a22c725757d592006bd81293df202e0ff14f7540f825"
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "85e0004a6cb729a5f4dc4efadc97f70fc21adcd5c81e88570a9f061dad3e6128"
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "134f7cc9932591df4014dc3aa8c0ae17caefdc86a61434aca27b7f5d718db23c"
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "5c480e586125a36d6f130c377e91a8e6c89b40a47a7ad8a6395865dbb9b2bfc0"
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "cc14a5d60950f8edb22079933ed19dae588bc13b6a413484f7dc12f3103f5c52"
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "228ec0c31686db853cdd3455e304f3e44121b9c69babacc64ef23b3a12b66328"
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "4bc8f6411fdbd8d7de33ef7c47866b92b19f6c71654ddc17be6d5076378c9d77"
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "d1f408dbcee03469919786b98cc52ac27c9a28c9e26382ced1935ecc43e6705a"
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 15.014,
+          "fps_after": 20.018,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "84ada060a407d079dce457c1fe2e8350cf3c55f0a1a1de82eb2db08308cc1291"
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "5e02cfa567e05a404d8df20a1679163ac3d5460819f200f295cb91cde6a55620"
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "ba3f551328ef57937a86f34f3181905fd17caf3e215f9f377c6fd10ac79a87ab"
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "f95c94dff9390ecd3bac7cc7118f2428bda3e7e19a25cb72c9854ec58c34efdd"
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "75ca5bf0d01c6419496c1ef59ff8d0b61f3341ece01a479fe355c6a33519d4b0"
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "ffafdf378700c06c2d3866a5bfaeb3bb00b74ceb3ce84fac0ab71b13c06adf2b"
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "08c85310e2514e9a72546b1eb0129a97b6818c746c295891dff998ca4626fd86"
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 15.014,
+          "fps_after": 20.018,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "c680d7c31b663affa4c8429be743db03f00c478b06678731008d674b4fbe4acd"
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 15.014,
+          "fps_after": 20.018,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "122210d0382c3c95da2d64581cb2808b2d3aa3fb5483285861949db2b0ea7a60"
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "408da225202798b8cfd84125470151fc7df15d47f95ee93d68ea145b9038a532"
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "da1878ccd2d1dde06195911b19ea2be34e21c10e0f2ef1cfb5dd7e15c15f0b49"
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "5031c2928e409845d4d1a8daa9615bb0662d4a18f9ff61a054f56ba456a0e9f2"
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 0,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "c84729122cc0a31cdd4088895730e8aebeab1bbd11985d5599c9d85b39f4d714"
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 16384,
+          "completed_updates": 32,
+          "fps_before": 15.014,
+          "fps_after": 20.018,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "a361bed496cf4314f4641b905943d630926ac28c0e1e9b6df728dd0301d453b3"
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 32768,
+          "completed_updates": 32,
+          "fps_before": 20.018,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "14457a90d2cac66112d3bd0968bd1d7832dbbd955140a3b6bc9d2eb142254fbb"
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 49152,
+          "completed_updates": 32,
+          "fps_before": 30.027,
+          "fps_after": 30.027,
+          "identical_framebuffers": 32,
+          "framebuffer_sequence_sha256": "ab48b45ca236fcce8c8eb564cd2435de036211aa95e7a547ff6dd9ec39ebd3c3"
+        }
+      ]
+    },
+    {
+      "mode": "motion",
+      "summary": {
+        "baseline_rom_sha256": "b547ca22cfd05998433740e42ec1d64b5145f9df91061d12ac8ad0065246290f",
+        "matched_framebuffers": 960,
+        "mean_fps_before": 17.2055,
+        "mean_fps_after": 23.8602,
+        "mean_fps_increase_percent": 38.68,
+        "fixtures": 10
+      },
+      "cases": [
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 0,
+          "completed_updates": 96,
+          "fps_before": 14.988,
+          "fps_after": 19.972,
+          "identical_framebuffers": 96,
+          "framebuffer_sequence_sha256": "bb9804fe36414421de9173f27ae55754e5ec099aadcac1056cfccbd5eb9bd575",
+          "identical_final_physics_state": {
+            "state": [
+              3,
+              0
+            ],
+            "ball": [
+              255,
+              255,
+              128,
+              0,
+              164,
+              3
+            ],
+            "ball_vel": [
+              219,
+              255,
+              20,
+              0,
+              2,
+              1
+            ],
+            "shots": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 16384,
+          "completed_updates": 96,
+          "fps_before": 17.998,
+          "fps_after": 25.357,
+          "identical_framebuffers": 96,
+          "framebuffer_sequence_sha256": "a9d66470d6330822161f6515b7e0879abe554a7b12a37159086011c1e14d88ea",
+          "identical_final_physics_state": {
+            "state": [
+              3,
+              0
+            ],
+            "ball": [
+              180,
+              252,
+              128,
+              0,
+              128,
+              15
+            ],
+            "ball_vel": [
+              52,
+              250,
+              21,
+              0,
+              0,
+              0
+            ],
+            "shots": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 0,
+          "completed_updates": 96,
+          "fps_before": 14.987,
+          "fps_after": 19.972,
+          "identical_framebuffers": 96,
+          "framebuffer_sequence_sha256": "08c2712f1b17f926d5b580e0c04895797834edcec366687f4bc5a52fd666fb63",
+          "identical_final_physics_state": {
+            "state": [
+              3,
+              0
+            ],
+            "ball": [
+              0,
+              0,
+              223,
+              254,
+              42,
+              2
+            ],
+            "ball_vel": [
+              0,
+              0,
+              121,
+              251,
+              175,
+              248
+            ],
+            "shots": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 16384,
+          "completed_updates": 96,
+          "fps_before": 19.026,
+          "fps_after": 27.85,
+          "identical_framebuffers": 96,
+          "framebuffer_sequence_sha256": "0a32ac3682c6db73e7364f0b97e379f568627ad52867fe9af908dc3881364188",
+          "identical_final_physics_state": {
+            "state": [
+              3,
+              0
+            ],
+            "ball": [
+              144,
+              12,
+              68,
+              253,
+              0,
+              15
+            ],
+            "ball_vel": [
+              90,
+              7,
+              116,
+              238,
+              0,
+              0
+            ],
+            "shots": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 0,
+          "completed_updates": 96,
+          "fps_before": 18.827,
+          "fps_after": 27.425,
+          "identical_framebuffers": 96,
+          "framebuffer_sequence_sha256": "589f757fc8f96ab5bbf68397d01d216cd8ee165a2e8074603c3c8673278ffd64",
+          "identical_final_physics_state": {
+            "state": [
+              3,
+              0
+            ],
+            "ball": [
+              36,
+              14,
+              128,
+              0,
+              180,
+              238
+            ],
+            "ball_vel": [
+              2,
+              253,
+              20,
+              0,
+              3,
+              0
+            ],
+            "shots": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 16384,
+          "completed_updates": 96,
+          "fps_before": 21.965,
+          "fps_after": 30.068,
+          "identical_framebuffers": 96,
+          "framebuffer_sequence_sha256": "9f9b1cb80081fc869aab7d0d0fdd297193be9e0e09ad3fafe50648d0a5ac505d",
+          "identical_final_physics_state": {
+            "state": [
+              2,
+              0
+            ],
+            "ball": [
+              0,
+              16,
+              128,
+              0,
+              0,
+              247
+            ],
+            "ball_vel": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "shots": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          }
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 0,
+          "completed_updates": 96,
+          "fps_before": 14.986,
+          "fps_after": 19.97,
+          "identical_framebuffers": 96,
+          "framebuffer_sequence_sha256": "1990f809420cdb371da9fee379ea19a74fd2161427ca0b7324b3a9919d790850",
+          "identical_final_physics_state": {
+            "state": [
+              3,
+              0
+            ],
+            "ball": [
+              5,
+              255,
+              128,
+              0,
+              181,
+              6
+            ],
+            "ball_vel": [
+              2,
+              253,
+              21,
+              0,
+              3,
+              0
+            ],
+            "shots": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 16384,
+          "completed_updates": 96,
+          "fps_before": 17.682,
+          "fps_after": 25.061,
+          "identical_framebuffers": 96,
+          "framebuffer_sequence_sha256": "71c679838dbf3bfae09594b15cfdaa58c0b6a16c92877f5da63486eb85a167c5",
+          "identical_final_physics_state": {
+            "state": [
+              3,
+              0
+            ],
+            "ball": [
+              18,
+              255,
+              160,
+              0,
+              0,
+              17
+            ],
+            "ball_vel": [
+              186,
+              6,
+              77,
+              255,
+              0,
+              0
+            ],
+            "shots": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 0,
+          "completed_updates": 96,
+          "fps_before": 16.587,
+          "fps_after": 22.917,
+          "identical_framebuffers": 96,
+          "framebuffer_sequence_sha256": "357f9f3deeb0d87619c228e607332823228984b438411d3b019061f016f72ee2",
+          "identical_final_physics_state": {
+            "state": [
+              3,
+              0
+            ],
+            "ball": [
+              0,
+              242,
+              3,
+              247,
+              215,
+              11
+            ],
+            "ball_vel": [
+              0,
+              0,
+              21,
+              220,
+              161,
+              4
+            ],
+            "shots": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 16384,
+          "completed_updates": 96,
+          "fps_before": 15.009,
+          "fps_after": 20.01,
+          "identical_framebuffers": 96,
+          "framebuffer_sequence_sha256": "549118e8e7d92981b246f8c8f82c405084420507f12dc39d54759e52a8f9d383",
+          "identical_final_physics_state": {
+            "state": [
+              3,
+              0
+            ],
+            "ball": [
+              166,
+              253,
+              165,
+              2,
+              237,
+              0
+            ],
+            "ball_vel": [
+              31,
+              4,
+              14,
+              254,
+              197,
+              247
+            ],
+            "shots": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

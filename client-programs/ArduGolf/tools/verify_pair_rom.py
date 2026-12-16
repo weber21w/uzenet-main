@@ -5,7 +5,7 @@ An ordinary controller shot tests animation and handoff. Short-putt fixtures
 then exercise each real hole's physics, settlement, ACK, scorecard and final
 results. This is not a full course played without fixtures or a hardware test.
 """
-import argparse,json,os,struct,subprocess,sys,time
+import argparse,json,os,re,struct,subprocess,sys,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser(description=__doc__)
@@ -14,10 +14,12 @@ p.add_argument('--server-root',required=True,type=Path)
 p.add_argument('--work',required=True,type=Path)
 p.add_argument('--course',type=int,choices=[0,1],default=1)
 p.add_argument('--cancel-check',action='store_true')
+p.add_argument('--guard-bytes',type=int,choices=[32,64],default=64)
+p.add_argument('--cadence-updates',type=int,choices=[0,128,256,512],default=0)
 a=p.parse_args();sys.path.insert(0,str(a.emulator_root/'tools'))
 from uzenet_local import LocalNetwork,port
 from cuzebox_api import CUzeBoxApi
-network=LocalNetwork(a.server_root,a.work);apis=[];trace=[]
+network=LocalNetwork(a.server_root,a.work);apis=[];trace=[];cadence=[]
 def cmd(i,text):
     r=apis[i].command(text);assert r.get('ok'),(i,text,r);return r
 def memory(i,addr,n):return cmd(i,f'READ_MEM SRAM {addr} {n}')['values']
@@ -48,6 +50,37 @@ def ready_pair():
 def agree():
     for name,n in [('owner',1),('finished',1),('turn',2),('positions',12),('strokes',2)]:
         assert match(0,name,n)==match(1,name,n),(name,match(0,name,n),match(1,name,n))
+def check_cadence():
+    if not a.cadence_updates:return
+    for i in range(2):cmd(i,'PAUSE')
+    raw=subprocess.check_output(['avr-nm',str(ROOT/'default/ArduGolf.elf')],text=True)
+    program={row.split()[-1]:int(row.split()[0],16)//2 for row in raw.splitlines() if len(row.split())==3 and row.split()[1].lower()=='t'}
+    start=program['AGFrame']*2
+    asm=subprocess.check_output(['avr-objdump','-d','--start-address='+str(start),'--stop-address='+str(start+256),str(ROOT/'default/ArduGolf.elf')],text=True)
+    call=re.search(r'^\s*([0-9a-f]+):.*\bcall\b[^\n]*<(?:ArduboyDisplay|Display)>',asm,re.M);assert call
+    marker=int(call[1],16)//2+2
+    for i in range(2):
+        cmd(i,'LOGICAL CLEAR');cmd(i,f'LOGICAL CONFIG {program["AGFrame"]} {marker} 1 20000000 0')
+        for name,n in [('ag_frame_vsync',1),('vsync_counter',2),('sync_phase',1),('sync_pulse',1)]:
+            cmd(i,f'LOGICAL RANGE SRAM {symbols[name]} {n}')
+        cmd(i,'LOGICAL INPUT 0 10000');cmd(i,f'LOGICAL START {a.cadence_updates}')
+    for i in range(2):cmd(i,'RESUME')
+    wait(lambda:all(cmd(i,'GET_STATE')['paused'] for i in range(2)),'online frame cadence',a.cadence_updates/15+20)
+    for i in range(2):
+        path=a.work.resolve()/f'cadence-shot-{i}.jsonl';cmd(i,'LOGICAL EXPORT '+str(path))
+        rows=[bytes.fromhex(json.loads(line)['hex']) for line in path.read_text().splitlines()[1:]]
+        assert len(rows)==a.cadence_updates
+        intervals=[(y[0]-x[0])&255 for x,y in zip(rows,rows[1:])]
+        first_line=val(i,'first_render_line')
+        result={'client':i,'intervals':len(intervals),'missed_deadlines':sum(n!=2 for n in intervals),
+                'unsafe_publish_completions':sum(row[0]!=row[1] or (row[3] and row[4]<253-first_line) for row in rows),
+                'longest_interval_vsyncs':max(intervals)}
+        cadence.append(result)
+        cmd(i,'LOGICAL CLEAR')
+    (a.work/'cadence-results.json').write_text(json.dumps(cadence,indent=2)+'\n')
+    assert all(not r['missed_deadlines'] and not r['unsafe_publish_completions'] for r in cadence),cadence
+    for i in range(2):cmd(i,'RESUME')
+    print('PASS online shot/spectator cadence: every update used exactly two VSyncs',flush=True)
 try:
     network.start()
     symbols={x.split()[-1]:int(x.split()[0],16)-0x800000 for x in subprocess.check_output(['avr-nm',str(ROOT/'default/ArduGolf.elf')],text=True).splitlines() if len(x.split())==3 and x.split()[1].lower() in ['b','d']}
@@ -73,7 +106,7 @@ try:
         assert observed[0]!=observed[1]
         if a.course:button(i,128)
         cmd(i,'SCREENSHOT '+str(a.work.resolve()/f'title-{i}.png'))
-        put(i,symbols['__bss_end'],[165]*32)
+        put(i,symbols['__bss_end'],[165]*a.guard_bytes)
     if a.cancel_check:
         online(0);button(0,1);wait(lambda:val(0,'state')==0,'cancel waiting')
     online(0);online(1);ready_pair()
@@ -91,6 +124,7 @@ try:
     assert val(owner,'state')==2 and mval(owner,'shot_done')==1,'shot intent was discarded while preview busy'
     cmd(spectator,'RESUME')
     wait(lambda:read(owner,'ball',6)!=before,'normal shot moves active ball')
+    check_cadence()
     wait(lambda:all(match(i,'turn',2)==[1,0] for i in range(2)),'normal shot settlement/ACK',70)
     agree();assert all(mval(i,'owner')==1 for i in range(2))
     print('PASS ordinary shot, spectator control suppression and confirmed turn handoff',flush=True)
@@ -127,7 +161,7 @@ try:
         assert totals['front_buffer']>0,('blank results framebuffer',totals)
         cmd(i,'SCREENSHOT '+str(a.work.resolve()/f'results-{i}.png'))
         cmd(i,'RESUME')
-        assert memory(i,symbols['__bss_end'],32)==[165]*32,'stack guard'
+        assert memory(i,symbols['__bss_end'],a.guard_bytes)==[165]*a.guard_bytes,'stack guard'
         resume=864 if not a.course else 1032
         assert cmd(i,f'READ_MEM EEPROM {resume} 56')['values']==[255]*56,'online changed solo checkpoint'
     button(0,1);button(1,1);wait(lambda:all(val(i,'state')==0 for i in range(2)),'result exit')
@@ -138,7 +172,8 @@ try:
     while time.monotonic()<end and phase(1)!=4:time.sleep(.05)
     assert val(0,'state')==0 and phase(1)==4,'peer disconnect detection'
     button(1,1);assert val(1,'state')==0
-    result={'passed':True,'course_id':a.course,'holes':trace,'ordinary_shots':1,'short_putt_fixtures':True,'tls_identity_room_udp':True,'alternating_spectator':True,'cancel_rejoin':a.cancel_check,'disconnect':True,'stack_guard_bytes':32,'aim_preview':True,'retained_shot_press':True,'physical_hardware_tested':False}
+    result={'passed':True,'course_id':a.course,'holes':trace,'ordinary_shots':1,'short_putt_fixtures':True,'tls_identity_room_udp':True,'alternating_spectator':True,'cancel_rejoin':a.cancel_check,'disconnect':True,'stack_guard_bytes':a.guard_bytes,'aim_preview':True,'retained_shot_press':True,'physical_hardware_tested':False}
+    result['online_cadence']=cadence
     (a.work/'results.json').write_text(json.dumps(result,indent=2)+'\n')
     print('PASS final results, stack guard, solo-resume isolation, rejoin and disconnect',flush=True)
 except Exception:
