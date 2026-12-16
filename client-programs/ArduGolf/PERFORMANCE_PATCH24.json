@@ -1,0 +1,2927 @@
+{
+  "version": "Patch 24",
+  "rom_sha256": "5256f75927059e5b6afaa8a3b8a326fda231f484923b136d00ce050233b2c395",
+  "reports": [
+    {
+      "name": "cardinal-aim",
+      "cases": [
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "3656b6d984723bcd7e1d710e19eee81e5bc4f32a8c42387121933cbf194e8e5c",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "ac716e978b2179c305b98e7500ebf01e09a051b9df294c062c42066bfa035ccd",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "d5731c015ed9cd98dcf59e3b62cb5ed77e65c55c5d57d43e4eec6924c6000b2c",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "c1a49a97c6bcb6d2a7c2ee659face9057fb679357d9a5ace1d77171478ae261c",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "b516c74051be830e46f3e482a7ea701affa5729a91799ab7a7a59df2276ef1e3",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "a9c6b522f384f2acd60e31175f884ce488370e0992b58b6953198efa8cb26c9f",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "a60bc9c3899c7adcf65c09c37a49a29b928996603f7e11ae1a1617efbb88c0bc",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "a6b10d28dc0006b4b135ed7de45fd12b8a44b68efa4ebd47d9c5c0e0a7979d8c",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "3120b31e2e7a492ddff25aa21764d0aebf21d8bad1dada594ad20a16c18cf471",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "017b77ed9f66bfc7028ec85dc2dd5a220d5153e3fa22b383cf5995720f8f2fe3",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "d59ed47adfe2286f6e2611cb99fd40c313dd32df1403e689e43ffbe40501c622",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "15854cd0ae3149a0ed4341913cf0e5b0f56026ea75c8e7b51e32b4ff7c0aea89",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "164c5454342968bc9aa4eb0923477ce8cb89f8a0c0ee396339899fa8434b315f",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "f952902d353d530952869cb94788fe774902ad8b77b78ed11b93ee02559efdf7",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "e8848cadc3d66a4085a5efe2ea2a12f05ac0b132ce9d075f351c791ed31b91c3",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "93037159132c9cc70015775e0de593c9b72ae41da8cc04515d0c7af18b56efec",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "e81d48290e46bc2da796d5e7eca701d5b77a2dee85be2d3863a8ce35d4eb9e8a",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "8a6ab59ba0dbb072b8d48eaa8273711b93d8dfd4747c9864ce637c2f37a65e37",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "29c4aca2f06c68603842e3360690e822e730f7ef6156dda8e74e871798870321",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "69f1a3ddb7ad88651a3ed296de97829cfabd9b02544e5cf8e23e3965fa3c78b2",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "0e3bdb004da0197ee71955e4e1be1411eb37e9e5d5bbbb807a894d21d933ca92",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "2842c80c2b489db091a164c464c50b698d210cec4864ee427b19db3c416607ef",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "2bf0981fab99c0f0ef1b8b981ac9fcc75ab88bd16939e796a629f129aaf428aa",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "88cadd049dbef258b5a985cc4dc4d277832d08856100187b350a674a12606df4",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "c9ab93e74057d8ac7b0c80541d55809eb155d7f0c78410ace3017c6fd5c3543b",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "6a208ed3329f7ca796ed22526011ecd4b0b72dc1c6d4b5d824585a78bda504b7",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "6c91ae71b54876ae313d5431728a1d1d314197217f90aae313534b9eeb3c3bdc",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "f8ea9fc9117fee9ad7988c50daf0fa40b7ba2cddcf1dee00cda45f1e92303c9a",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "a22e9f3500b4b504cd1e1c772d436598dae008534aa8e4f070569cee0b739f03",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "bb38ea9c678017f7660dbad4897519de5688f9f132a0e60f87e3765d493e5872",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "26a940dbe68b4233aa3ccc2976940d6779fc33fb56a26d86fcc99635765c11e5",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "f54b0519c1f21d9196ea054661ca9544adc8922e1b2604d5a33185fe26f3633e",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "9d919b16ff29fd60f7bcda46a0a60dc9b80484a1fd4e7e403ce2769f384adfb5",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "89c0f71dee7b0c4d37e58716f8294d7cb61f25b22ad3c8ead6dd1071913e280e",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "79f10c76a4408cdf2e86f75b12dcad381826cb94cd774dbff2c904ac01074445",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "dc3a60f6ad44b3722bf5468f68394defbda9bde39bb619c342506d4840591739",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "e9300fba7d23c51dac46c2298f6b718557186ecfa27f8bdbe35eccecabc370ea",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "d02cad576c9a5a27a661759595a4b75246397f110a31b6158b5352e7837fb584",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "1a8bf8ae4794d0c3103bd395c655bbe6c5cb3db11a8feaa284f9f4018a6cf009",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "e1e7d8d839a341b85afe3446cd7a225b63efddb5c3ce50dd009d8dfcf0a53b7f",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "eed76316f065b4add4e4a4444e07e178edaee16ddf00a41db376e5d5a17d1d18",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "8aa61310e6f4cdfb01c4b71b95ac8dddfc11d712037be291dbf0503ef31b9029",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "fae2dbfa794e35478af4199e4e352bbdd9b92526138784c460c5afdb35ebd511",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "4682d9d05a7a2627f557d99862f26aed00e701eabb3319a078aa254b344b5f21",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "a0ee987c76ac13cd7e399599171adc4ad3147ad55ceecc53f33f30b044624627",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": 252
+          }
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "c7a4dff7e71169fcbcae0d2403ef6b62febedca5e8117668e52bb5d409fd2f65",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "7a98b2a4384ea1f18471ff2e545fd4eb9c4f453e6bc97f5b9ff4f370cfc86dcb",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "410fe085c9f4dc8cdd471540d094ced6f89e81d5b04b066690376ce00b1ac513",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "19687f0dc0ae12b6543915c2a44cb4b0fd0c02820dd2c89f0e07205768c089e3",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "773ea3c1b22b8cc9df0144ab0b9894c46ffff2e5d5cb05b0ef1985c008d6f609",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "229544b20ca508b6659da1ceb4eacf0bc775519b6b44f6d228812034328e9c68",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "c2d7cea07661fd98198b23ca6dd247e4fc84e1b6f36d6e32c7601d87558e4287",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "aaa9aa12d300c3a340c2ec298917fcff7a0406c2ff1573789c3fe6e0fb382897",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "6f20c7388230a0025146d4886bedd6519ac7ca26e8b0b3fb723be6ff8a598584",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "c5545f7b8e7608e355b4a71b49d071f6ab0dd0af1f1fdb9061ee48a45fc24cd2",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "5f121e294945f7f383c7a216bbc24587ff3ee05b0992ed41f78306c021479ca9",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "af823539d60f069f24a5f5470b7645b564768aa13c115222c97a71b436a6e002",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "139a198df1dcc5ba4dca56435b31846a8ebd3b6b1deb8288fd879b6a2587c074",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "53be15f77d0ab5184c3e952939495eff7a35f4486e7086a8c4f31fc6e3ac8047",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "fb40884a691b28bfa6bfc2a253e8fd3735bbdf3e7770115c3ef4011c098cdfcd",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "f5a593f38bbbaa857442199cd251cc4cfdf44955cd64cd5d8e209922058cb0f1",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "215aed2e5f1e62ec74e429d141580bb988c5f7b4f2340cb92b2665aec2453e5c",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "77b37373429308cb5533fe711de92b21985cf1fba7492f3d1f4aed897263c202",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "2333a7f8bd2396aff6b30b19c4319fddf2e1fddc98b5a28baac094867a62dc9a",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "0c88a5200810ff8f542934c27236f59dbd5c7fcce7dd93032968c00f990d9ced",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": 250
+          }
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "bb6b12ecb8817c9c55dda0bffd8d07b1af071b4613baa408e3200ac2132ea418",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "1771d9956d904576759893a37f45e63c81ba7410038010cfc3c6cb27ced97482",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "f09b7624f3f403227eb51a6f49180c77c4990b3e332d40f01b9660907ad33d0e",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "86875881587d8f6da2490b10c791cb9b154105a86ddd047ff0102ee40b1845d9",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "2f3e8511df25ba773d4e86970f177985214bb01f7a5bf65225328b9803b74ce5",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "45f04e0fd1d011ab97f79cd96ef92e89a900c3405c66df2413652694b4a74e1c",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "c48f0caf30b55451bfbaa10b44c0933acd4884b169005239485ebd6bee610f28",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "004492e39584632fdcefa9a8505f7dc1cf7e90203f458b0f6b13bd5ab2c61a61",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": 252
+          }
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "5ce8433128782d0bf17e409baef4b03f278b8ac46b8287991c438c99cc70fbcc",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "024f894444e03b4299987e323245c559b4c50eee2377d7f897c79385b5b30ee3",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "85d1a00706ebf382af8bb76c48217d4db8494b99f4da50ee5833f7a16812b0a9",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 0,
+          "framebuffer_sequence_sha256": "4f681181b8310bad4a6376dab13251499701ff9fbb47372fdbc690b3e0d03747",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 16384,
+          "framebuffer_sequence_sha256": "71102ebdbe3af8e7113a47c842b715864449b18c5330fa2ae9a36823058488dd",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 32768,
+          "framebuffer_sequence_sha256": "1ee1bbe2548000fc08beb44ec842dc460b506f542909a8cb4a60b907d3811d05",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 49152,
+          "framebuffer_sequence_sha256": "7f13244e9edb98da60d1adbdd948c5c030a0b883bcd87a309948b4571409009c",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "maximum-power-precision-diagonal",
+      "cases": [
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "c24166689fa2d7936917125967fa698a1dd36b61a2c5f91ce7ac285e09dcf122",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": 253
+          }
+        },
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "cbf06b3a1f1c66ca2f1dbb1c163e889914e38fbd097a9dca903be43e7ddb6faa",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "2909e6515eb64f7f86cd059700f7e02bf741fd6bbe6e619bd4350152e5ce22b8",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 1,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "cabbff9c53c8e017c582a859607c787956aa1fbc0d31a72aa52af5a483ba498d",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "1e3464ce353afc8407c74fd1dbbd2ae871998d65f0f8b1a5466c120d1bd0959f",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "677e325089c9f8db8ac0caf162b569ca255bfcbc27c90290efb553dc42d9e113",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "5d8c1eed0526e84efddcbef9e7232ea8c32fcd92df3b4afeafdff0c7fc7aa2ac",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 2,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "5edd5b5d9a2fd270187c6bcbb697c03a60bec439ac92a152d1daa8881bf13f40",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "91d87e3c3a1e45d830933afa33e94b399865df81c77ff4ec25811329a4580539",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "261443f500222b6955193a240d84b438ca0aec3af0d31c70c8966b85117a1040",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "54597a5fd5cb23f0d580bf7139bd14f98af943f1cb85582e777c09fcd55cd833",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 3,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "45d2913eba77d8b09b2e63b36c797328dee93b17f577430b6008821d5886805a",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "a67570650d15c14a36c304b5c7daa01edf516e187d8af4a6b818a2e6858051fe",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "1de53729047a1e7556401559e812416a3bbde3eef6c05ef50681d82eaba6f4a4",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "be6ecb6682b95c6095399e6109b030209c8f6b79705e0da32a31227c17c3fa7e",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 4,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "2bd7bcef86597014a4a3e6df8c5efbd9e9235f0a8983aa63a8dc99b07672b1c1",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "c9b5ba3bd3a0b8e99a9d8d17f1e64c26a6f3b73672fecf17448395a91aff70d3",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "ea86180e782ec8934ea703efebf4b5a7148171005fa24479d41e1820d786ac12",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "5b94dd0d42a9d6262d4c37f27678cc52c6266806894928cf84a1f095a9dba299",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 5,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "1cba467fe1eafde7d4bdfed83b4a5728839b772d208746298fc511c65b6b249b",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "84a97afe71581204fd02611ace06b9ab8a4b6df867e7022d6bdd0708f560165d",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "7dde46404f45bb58894a280191b3a565f7c730aff571dee046777963c5fe5ac3",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "1fddc899e4669506c18e7309e9498d36f48495652667f84bf3be2fa655722a80",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 6,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "d0b3eb2c5d120a0f2a63f2bb1943d59beadf58d457272c598bde7e8de3e53d43",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "b69c56144bc427442b6cac2f50a9a14d6d0ef9f593dc2dc702e40db2e755564e",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "4bd266a13cad253c37d238637c55b7793f1688a884b6f6a156b0af113d879f17",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "e9f29353182e3d2aee1f81ee8d0832704ba73d3514c121fe949034bf52973f93",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 7,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "c81b683d930ded9b524bc4b2398c7cc11d5a897aa29d86d7b27d2381bbc97b8d",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "488bc277ba4165d658081e75d7182647f91cdcd441884bde75173a8323d2b7b6",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "43a8055225b76ce719d18996e38809175867d1510955f9d69a20cfd0e07e8f04",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "50af2e65413b6737df926e24d06198ac58e753515abafa2ca21aa880cd845bba",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 8,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "e003e5feae483d361bd34f1c4908e27a6fa810caa47c30df4882f0f73d1becc5",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "d22d7c60c7dbd52b7d442edcd47cc3f13815c6f5442a5b67da45aae5631270d9",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "6503fc4377d719bdb08d432a0fea91f9ea2300d3a74dcda8dfeac6b22b57bdfc",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "ddc42957eff764f5a95007e697032db4a9c47a4d0045e7b0bb0498a6b869ebc6",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 9,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "f9d687ae6fc3f1113a8dbef832098a3328faec8cc250b95454dfa8875b890539",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "f789284cbb7bbbdfab83e041331282457edaf8e2ffb83d724f9d8af17168f599",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "1fdea899e6b4e8bf3de858022180ddcfe63786e14d903b0348b30fe97ddc73fe",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "461bc6d73ca066c71ef5839b67571834681208c5e6f0ea3e62c7c1d81f61d8e9",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 10,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "0dfc348d80ac3c3340e1fa9a2bda12aa73eed073a9bd1136a8762c736e93bac1",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "4ad184147ba56e7c94dc5540f9e3b663649118e253457b50d99cb90ecd2a4253",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "0a2a8033b2bc5ccd81f44a68c0c943d42b423d1e6329f9d631ed0ccee0713025",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "fe8c7d5ab7396dba8d23d0a02e468b92c864536bcdc60b6df92d84ac1751cccd",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 11,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "151803a66e65093988519dc4b622ffaafd885a1ab0942b89032cbf0143959121",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "b2f92eacaf6eb04f545d92d963bf5722ad51d23e87dca49d4da1485ad5c59da9",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": 252
+          }
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "5c7c57d886bd6b629cc60ccb9f0d3951d3ca26fb4bef1610bbccaa4f5fb107e7",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "6b3f337d6dee35a12ca1d4bcad3d3d8ff25cd675f4fe150d35cc66b8a7136649",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 12,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "45e8e85afccfcf55874af534288192eb115c9be3081e8715341e4cc98bb3a798",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": 252
+          }
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "ba881224e7c96acd205b1c665ca14ee374fc2fc8678e62689fafc2ab0abbbfd2",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "7fb391e02e6927c406abc126bdddfaba8961951af1c1e632ba69c6bcca0cb2d9",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "e82376b4c5334bf779aa7b604b8166ce0d56824f0ca474724bba6bcd18643bdf",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 13,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "262d948a8515437c0b0d91dc93bb1b7058155139e4bf1fa86668c5ce31f33fa5",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "e5da38723753fc9be2bcb277b4f6a722f2f8af15e47c181419db3ca29fdf4e4d",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "a4ec1c7c91dfddb05da6e002eaae90eb35f932a5e785753a32dd06f80faefc9c",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "a0870a58a7d5446d70c99e07a9710d10db35a6fc76f1aa3f6fd97e89ac9b45fb",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 14,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "6131dabdcc2c623231ea0a26885ac3a5f71aaa6082331aa1864dfa81c1d42e16",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "be2578f261bfe533177c409fe5e1462b89dad0162c2f8cae86cac692afe15f3c",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "8eb69649ea6089ff3cf6b9a557d62a0a8b10d73a9c6aa397e165a33829ef6682",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "6af6e67c5138698c414db9eb3be32c7e7ec03b588e65841f88b545ec4c1b8cca",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 15,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "f1a6175d3dfda5af294abe6b18e84f6dcb035759bd3a37a4072e3ab60b432f02",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "7bef084103f9a4b6f81de2b2c8552233bd4f6cb3d7854329461441a7688d0d3d",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "f8011dc403c25e31567a096b205d14f92c6c6160ea995588c5f14be67fe7240b",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "e0dabbb4f5a86435a4c5410ed1930da624e86d496e90c03163bd096c95df623c",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 16,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "5052d4a56dca899f12955677d7c94d0b8a3f53fd53e08e824e2c691376593267",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "7cbdc24aa8f346ee0fb62d5d6a9c7dbbdeb8c028720343718de968ae34b8a7ee",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "6dfa3ba5d25f9b3f771ad526b7afd8a1eeee4ad3fc001e702dfe07b78f4cfdb4",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "532885bd8502bca30c5708aebb40cd02cda0fa6fc6aff65977632882caaa96ee",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 17,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "5a07c29ce910829bdedea49d61566f6ff09ded8a19ba4d90c186dc6785cd462d",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "14cab5b72219412a58e88820e56df3e803c7a78178ffb2717a0999cd86da619b",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "d72cd3aedf67dea9a5e56fc24692f9102349e606a815c34517bf99ed8a1e81d6",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "258c78c93354e768675a0ab9dda1698235f3a4c6dad62c9069a1060c5019d5b4",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": 251
+          }
+        },
+        {
+          "course": 0,
+          "hole": 18,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "4c012ecea75192d02825d4e8c5705826b922113b4e1512ba568d5dc7797e7fbd",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "5170158b943e1fa5ece503a4a9dd4eccdd69d16d01c3c87e32b052fa998614ad",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": 252
+          }
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "32de94f68d980e2041cb145482ded7b61007d4adfd3cc35fd32677a7a0ad122e",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "76511205162391a1b93db55eb5382112840c8d9bedeacb04567de909953ba568",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 1,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "60952b0d62eb1d2f5f1f6fff1bd9b3ad56bc0bba912256a5a857c7ad33bf0c58",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": 250
+          }
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 8192,
+          "framebuffer_sequence_sha256": "c8b4d615b88ebb5918bb4780bf51e39aace40cadd243c21a4da3b8cc3062d456",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 24576,
+          "framebuffer_sequence_sha256": "54127b2994356b4c9f4dfb69daccfd0f889a78879066d8031dc0c782400aefc7",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 40960,
+          "framebuffer_sequence_sha256": "ce8095e4152b4ca76e7259748b89bc6f5aa44086305042945c20e9f1a5f9d37a",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        },
+        {
+          "course": 1,
+          "hole": 2,
+          "yaw": 57344,
+          "framebuffer_sequence_sha256": "d0155b4d29771b3569e3995bcc8d4961e3bcbffa62bb8db21f055928f7e26c35",
+          "cadence": {
+            "intervals": 31,
+            "two_vsync_intervals": 31,
+            "publish_fps": 30.027,
+            "missed_deadlines": 0,
+            "longest_interval_vsyncs": 2,
+            "missed_update_ids": [],
+            "missed_update_work_cycles": [],
+            "missed_sort_counts": [],
+            "unsafe_publish_completions": 0,
+            "publish_hsync_pulses_remaining_min": null
+          }
+        }
+      ]
+    }
+  ],
+  "paired_timing_probe": [
+    {
+      "client": 0,
+      "intervals": 511,
+      "missed_deadlines": 3,
+      "unsafe_publish_completions": 0,
+      "longest_interval_vsyncs": 3
+    },
+    {
+      "client": 1,
+      "intervals": 511,
+      "missed_deadlines": 4,
+      "unsafe_publish_completions": 0,
+      "longest_interval_vsyncs": 3
+    }
+  ],
+  "matching_shot_baseline_comparison": {
+    "baseline_sha256": "9058169fb2e135bbe1dcb3f124e16e0bdf45bfac14ee7170f2351737ae58eb86",
+    "course": 1,
+    "hole": 1,
+    "yaw": 116,
+    "power": 38,
+    "observations": 256,
+    "matched_initial_framebuffers": 249,
+    "identical_final_physics": true,
+    "baseline_and_candidate_missed_update_ids": [
+      244
+    ],
+    "baseline_publish_fps": 29.968,
+    "candidate_publish_fps": 29.968
+  }
+}

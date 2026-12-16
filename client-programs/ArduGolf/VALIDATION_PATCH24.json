@@ -1,0 +1,139 @@
+{
+  "version": "Patch 24",
+  "rom": "build/ARDUGOLF.UZE",
+  "sha256": "5256f75927059e5b6afaa8a3b8a326fda231f484923b136d00ce050233b2c395",
+  "size_bytes": 82976,
+  "program_bytes": 47676,
+  "static_sram_bytes": 3559,
+  "remaining_sram_bytes": 537,
+  "required_stack_reserve_bytes": 512,
+  "static_sram_change_from_patch23": 0,
+  "required_spiram_banks": 2,
+  "single_padded_uze": true,
+  "dependency_offset_bytes": 61952,
+  "payload_bytes": 21024,
+  "payload_sha256": "c2ecf00ee701f56c87688d4ce37dbcb50fa54eeb7919e986f9960e8429c3a3b5",
+  "unchanged_bundled_payload": true,
+  "validation": {
+    "build_and_host_sanitizers": "pass",
+    "precision_angle_power_wrap_limits_release_and_indicator": "pass",
+    "bounce_marker_pixels_and_actual_avr_forecast": [
+      {
+        "course": 0,
+        "hole": 1,
+        "yaw": 8192,
+        "bounce_markers": {
+          "visible_diamonds": 1,
+          "changed_pixels": 8,
+          "clearing_contact_flags_removes_markers": true
+        },
+        "precision_controls": "both shoulders, fixed 8-unit yaw, 1-unit power, release, wrap and limits passed",
+        "preview": {
+          "points": 10,
+          "prediction_complete": true,
+          "last_microstep": 256,
+          "wall_contact_points": 1,
+          "exact_points_matched": 9,
+          "live_ball_preserved": true
+        }
+      },
+      {
+        "course": 1,
+        "hole": 1,
+        "yaw": 57344,
+        "bounce_markers": {
+          "visible_diamonds": 2,
+          "changed_pixels": 16,
+          "clearing_contact_flags_removes_markers": true
+        },
+        "precision_controls": "both shoulders, fixed 8-unit yaw, 1-unit power, release, wrap and limits passed",
+        "preview": {
+          "points": 11,
+          "prediction_complete": false,
+          "last_microstep": 224,
+          "wall_contact_points": 3,
+          "exact_points_matched": 10,
+          "live_ball_preserved": true
+        }
+      }
+    ],
+    "aiming_timing": {
+      "views": 160,
+      "publish_intervals": 4960,
+      "publish_fps": 30.027,
+      "missed_deadlines": 0,
+      "unsafe_publish_completions": 0,
+      "maximum_power_precision_views": 80
+    },
+    "paired_serene_gameplay": {
+      "passed": true,
+      "course_id": 1,
+      "holes": [
+        {
+          "hole": 1,
+          "scores": [
+            2,
+            1
+          ]
+        },
+        {
+          "hole": 2,
+          "scores": [
+            1,
+            1
+          ]
+        }
+      ],
+      "ordinary_shots": 1,
+      "short_putt_fixtures": true,
+      "tls_identity_room_udp": true,
+      "alternating_spectator": true,
+      "cancel_rejoin": true,
+      "disconnect": true,
+      "stack_guard_bytes": 64,
+      "aim_preview": true,
+      "retained_shot_press": true,
+      "physical_hardware_tested": false,
+      "online_cadence": [],
+      "shooter_and_spectator_guide_toggle": true,
+      "precision_aim_sync_and_spectator_isolation": true
+    },
+    "paired_timing_probe": [
+      {
+        "client": 0,
+        "intervals": 511,
+        "missed_deadlines": 3,
+        "unsafe_publish_completions": 0,
+        "longest_interval_vsyncs": 3
+      },
+      {
+        "client": 1,
+        "intervals": 511,
+        "missed_deadlines": 4,
+        "unsafe_publish_completions": 0,
+        "longest_interval_vsyncs": 3
+      }
+    ],
+    "matching_shot_baseline_comparison": {
+      "baseline_sha256": "9058169fb2e135bbe1dcb3f124e16e0bdf45bfac14ee7170f2351737ae58eb86",
+      "course": 1,
+      "hole": 1,
+      "yaw": 116,
+      "power": 38,
+      "observations": 256,
+      "matched_initial_framebuffers": 249,
+      "identical_final_physics": true,
+      "baseline_and_candidate_missed_update_ids": [
+        244
+      ],
+      "baseline_publish_fps": 29.968,
+      "candidate_publish_fps": 29.968
+    },
+    "known_limitations": [
+      "The paired timing probe is not uniformly 30 FPS: its two clients missed three and four deadlines in 511 intervals each. The offline matching shot reproduces a Patch 23 hitch at the same update.",
+      "Prediction uses available idle time. The heavy Serene feature fixture validated a shorter cached prefix through microstep 224; a complete 256-step forecast is not guaranteed in every view.",
+      "Physical boards and public Internet gameplay were not tested."
+    ]
+  },
+  "published": false
+}

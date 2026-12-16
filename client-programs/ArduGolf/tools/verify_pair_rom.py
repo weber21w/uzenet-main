@@ -121,8 +121,21 @@ try:
         assert match(i,'owner')==turn_owner
         button(i,2);assert val(i,'ag_preview_enabled')==enabled
     owner=seats[0]
+    power_before=val(owner,'power_aim')
+    button(spectator,0x410)
+    assert val(owner,'power_aim')==power_before, 'spectator precision input changed owner power'
+    button(owner,0x410)
+    assert power_before<val(owner,'power_aim')<=power_before+12
+    wait(lambda:read(owner,'power_aim')==read(spectator,'power_aim'),'spectator precision power preview')
+    angle_before=int.from_bytes(bytes(read(owner,'yaw_aim',2)),'little')
+    button(owner,0x880)
+    angle_delta=(int.from_bytes(bytes(read(owner,'yaw_aim',2)),'little')-angle_before)&65535
+    assert 0<angle_delta<512 and angle_delta%8==0, ('precision yaw step',angle_delta)
+    wait(lambda:read(owner,'yaw_aim',2)==read(spectator,'yaw_aim',2),'spectator precision angle preview')
+    print('PASS precision aim/power synchronization and spectator input isolation',flush=True)
     button(owner,128)
     wait(lambda:read(owner,'yaw_aim',2)==read(spectator,'yaw_aim',2),'spectator aim preview')
+    print('ORDINARY_SHOT',{'yaw':int.from_bytes(bytes(read(owner,'yaw_aim',2)),'little'),'power':val(owner,'power_aim')},flush=True)
     # Keep one preview undelivered, then press A once. The intent must survive
     # the occupied carrier and launch after the spectator resumes consuming it.
     cmd(spectator,'PAUSE');time.sleep(.7)
@@ -181,6 +194,7 @@ try:
     result={'passed':True,'course_id':a.course,'holes':trace,'ordinary_shots':1,'short_putt_fixtures':True,'tls_identity_room_udp':True,'alternating_spectator':True,'cancel_rejoin':a.cancel_check,'disconnect':True,'stack_guard_bytes':a.guard_bytes,'aim_preview':True,'retained_shot_press':True,'physical_hardware_tested':False}
     result['online_cadence']=cadence
     result['shooter_and_spectator_guide_toggle']=True
+    result['precision_aim_sync_and_spectator_isolation']=True
     (a.work/'results.json').write_text(json.dumps(result,indent=2)+'\n')
     print('PASS final results, stack guard, solo-resume isolation, rejoin and disconnect',flush=True)
 except Exception:
