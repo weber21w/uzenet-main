@@ -1,0 +1,292 @@
+# ArduSoccer for Uzebox
+
+A port of James Howard's five-a-side ArduSoccer, preserving its original
+sprite shapes, match rules, AI, scrolling pitch, and sound effects. The Uzebox
+version shows a **136 × 80 colour** view, 6.25% wider and 25% taller than the original, with a
+30 FPS gameplay target. A separate **224 × 7** ROM-tile strip above it shows
+the score, timer, and network seat, leaving all 80 bitmap rows for gameplay.
+The strip uses 28 columns of 8×8 ROM tiles and skips the font’s blank eighth
+row. The local renderer uses green striped grass, white
+pitch markings, white and red kits, and black outlines. It needs no SPI RAM.
+
+## Repository build
+
+This directory builds independently of a parent Uzebox checkout. Install GNU
+Make, Python 3, AVR GCC/G++, avr-libc, binutils-avr and a host C++ compiler.
+`make` uses GNUmakefile to select the included exact kernel subset and build
+packrom. The original Makefile is kept unchanged for ROM hash reproduction.
+A verified release is included at `dist/ArduSoccer.uze`; `make clean && make`
+reproduces it. `verification/` retains checks and corresponding-source proof.
+
+## Download and deployment
+
+Download [ArduSoccer build 6](https://uzenet.us/downloads/ardusoccer-build6/ArduSoccer.uze),
+or build with `make`, then copy **only `dist/ArduSoccer.uze`** to the SD card.
+Every console must use that same ROM. The program contains all graphics and
+sounds in flash. `packrom` uses `dependency=` to append the build manifest and
+pad the program area to 60 KiB. The result is one 61,968-byte `.uze`;
+intermediate `.hex`, `.dat`, and properties files are build inputs only.
+No separate runtime data files or SPI RAM are required.
+
+## Controls
+
+- D-pad: move the selected footballer.
+- A: directional pass when in possession; switch footballers otherwise.
+- B: shoot when in possession; tackle otherwise. With charged shots enabled,
+  hold B to build power, then release B to shoot. Quick shots remain the default.
+- Hold L: show **A/B/X/Y** above the four teammates, including the goalkeeper.
+  While holding L, press the shown face button to pass to that exact teammate.
+  Offscreen recipients get their letter at the screen edge. Mapping follows
+  roster order, skipping the current ball holder, and stays stable during possession.
+- R: switch footballers when out of possession.
+- Start: pause/resume the match for every player together.
+- Menu: D-pad to select, B to confirm, A to go back.
+- Start + Select on controller 1: leave a match or cancel connection setup.
+- After a connection error, release the buttons and press A or B to return.
+
+`PLAY MATCH` plays against the computer. `TWO CONTROLLERS` opens a local ready
+lobby for both controllers. White/red assignments are shown in the lobby.
+
+## Match options, lobby, and rematches
+
+`OPTIONS` offers 1/2/3/5-minute halves, normal/hard AI, quick/charged shots,
+directional pass assistance, four preset names for each team, sound, and
+solid/blended radar. Radar style and sound are local preferences.
+Use B or Left/Right to change an item. `BACK AND SAVE` (or A) saves the
+preferences in a standard 32-byte Uzebox EEPROM game block, without formatting
+EEPROM or rewriting other game blocks. A full EEPROM is reported as a save
+error. Saved settings are loaded at boot.
+
+After all consoles connect, the lobby shows seats, team names, local-seat
+identity, and each player's ready state. Player 1 uses Up/Down and Left/Right
+to adjust half length, difficulty, or teams. X cycles balanced team assignments.
+B toggles your ready state. Changing a rule or team assignment clears readiness;
+all players must be ready for the shared three-second kickoff countdown.
+Player 1's saved shot/pass settings and names are also shared with the room.
+Lobby adjustments apply to that session; use Options to change saved defaults.
+
+After full time, the results screen keeps the score and offers a rematch vote.
+All players press B to return to the ready lobby. X swaps white/red sides
+while preserving partnerships, and A returns everyone to the menu. Network
+frame sequencing continues through results, lobby, and rematches.
+
+Start pauses or resumes from any controller using confirmed shared inputs;
+players, ball, and match clock freeze. A leaves a paused match. Start+Select
+remains a local emergency exit/cancel action.
+
+## Player visibility
+
+Directional pass assistance marks the current likely receiver. The camera
+anticipates ball movement and gently includes nearby controlled players while
+keeping its focus around the ball. Charged shots show a small power bar.
+
+
+The bottom-right radar shows the full pitch: white-team footballers use square
+markers, red-team footballers use small red dots, selected footballers pulse,
+and the ball uses a cross. It is available in single-player and multiplayer.
+
+`RADAR:BLEND` is the default. The radar occupies a separate 24×30 two-plane
+layer. Its black paper alternates complementary checkerboards at 60 Hz over
+the untouched match bitmap; coloured markers and the border stay opaque.
+The match and radar positions update at 30 Hz, while the transparency phase
+changes every video field. `RADAR:SOLID` restores the opaque panel. The
+perceived blending/flicker depends on the display; a static phase or averaged
+preview cannot establish how a particular television will look.
+
+Every human-controlled footballer has a numbered badge drawn above the other
+sprites. On a networked console, your badge is highlighted; the HUD also shows
+your seat. When a selected footballer leaves the view, its number and a direction
+arrow move to an edge. All four seats have separate edge lanes, so teammates'
+indicators remain readable even when several players are offscreen together.
+
+## UzeLink cable
+
+Connect two consoles with a UzeLink UART cable. Select `MULTIPLAYER`, then
+`UZELINK HOST` on one and `UZELINK JOIN` on the other. The host controls the
+white team and the joining console controls the red team. Both use their
+first controller. The HUD shows the local player number.
+
+This uses the same 9600-baud UART framing, seed exchange, synchronization,
+READY barrier, buffered inputs, and retries used by the nearby COTD-family
+ports. PD3 holds an installed ESP8266 in reset during cable play. Both
+consoles simulate canonical white/black input slots, so their game state
+stays identical. A cable timeout returns a connection error; a voluntary quit
+uses an acknowledged abort.
+
+## Four-player Uzenet
+
+On four consoles, select `MULTIPLAYER` → `UZENET FOUR PLAYER`.
+Each console contributes its first controller. The room waits for all four
+players before opening the ready lobby. Seats 1 and 3 play white and seats 2
+and 4 play red by default; Player 1 can change assignments before kickoff.
+Each teammate controls a separate footballer and can switch independently;
+numbered selection markers identify them, and the HUD shows your local seat.
+The rest of each five-a-side team remains under AI control. Manual switches
+prioritize nearby visible outfield players and exclude the other human's
+selected footballer. Going offscreen no longer forces a switch; indicators help
+you return. Possession transfers preserve a teammate's existing player selection.
+
+Uzenet uses the UART-v4 full-duplex input stream, with explicit frame numbers,
+independent uploads and confirmed remote input events. An upload does not wait
+for the previous frame's remote inputs. The AVR retains immutable local samples
+until the ESP acknowledges storage, retries missing uploads, and commits only
+fully confirmed four-seat frames. Capture is paced at 30 Hz from the latest
+60 Hz controller latch, with a two-frame horizon and two neutral startup frames.
+There is no prediction. Input uploads precede simulation/rendering and have
+priority over diagnostics. Long network stalls can still pause play.
+
+This requires firmware implementing `INPUT_STREAM` version 1. An incompatible
+endpoint reports a module error; every console must use the same new ROM.
+
+The port uses the shared Uzenet UART-v4 protocol at 57600 baud, with PA7 wired
+to ESP GPIO0 for flow control and PD3 for reset. Use a provisioned ESP8266
+with saved Wi-Fi/server settings and authenticated Room access, or a compatible
+CUzeBox Uzenet endpoint. A cold module at its saved 9600-baud setting falls
+back to COTD's temporary `AT+UART_CUR` bootstrap; saved provisioning is preserved.
+
+This is a fixed four-seat match. Simulation advances only on complete confirmed
+input frames; retries retain the original sampled input. Disconnects end the
+match. A waiting-for-network badge appears if confirmed input stalls; timeout
+and connection errors are reported separately. The default rules are two-minute
+halves at difficulty hard, with quick shots and directional pass assistance.
+A generated
+compatibility hash separates different source builds into different rooms.
+The original Arduboy browser serial relay is not used by this port.
+
+## Building and checking
+
+The build needs GNU Make, Python 3, the AVR GCC/G++ toolchain, the included
+Uzebox kernel subset and packrom with dependency and UzeLink metadata support. There is no Arduino library dependency for the Uzebox build.
+
+```sh
+make -j4
+make test
+```
+
+`KERNEL_DIR` and `PACKROM` can be overridden on the make command line.
+`make SOCCER_UART_BAUD=115200` enables the optional faster UART and adjusts
+flow-control reserves and the temporary AT bootstrap. Its room compatibility
+hash differs from the default 57600 build. Both ESP and AVR must use the same
+rate. The distributed build stays at 57600 pending physical hardware validation.
+The 115200 option has been tested with four emulated consoles.
+
+`make test` checks ROM padding, appended data, CRC, networking metadata, and
+the actual streaming adapter across four seats and 1,280 consumed input frames,
+including dropped uploads/events, immutable duplicate retries, held remote
+inputs, invalid rosters, timeouts, backend errors, and cancellation. It also checks
+63,360 clipped bitmap/rectangle/colour-sprite cases against a per-pixel reference with guarded
+SRAM. The host-side tests need a C and C++ compiler.
+
+Optional integration checks run the actual AVR ROM in a local CUzeBox source
+checkout:
+
+```sh
+CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/emulator_smoke.py
+CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/test_features.py
+CUZEBOX_ROOT=/path/to/cuzebox-ex UZENET_ROOT=/path/to/uzenet-main python3 tests/test_online.py
+# Also force all eleven people into the visible region on every console:
+CUZEBOX_ROOT=/path/to/cuzebox-ex UZENET_ROOT=/path/to/uzenet-main python3 tests/test_online.py --stress
+```
+
+The first checks single-player, match restart, a dense eleven-person rendering
+scene, sprites clipped at display edges, four offscreen indicators, and two
+consoles connected by raw UART pipes.
+It checks emitted colour pixels against both framebuffer planes, compares the
+actual AVR assembly compositors with an independent per-pixel oracle, rejects
+painting that overruns into active scanout, and measures frame pacing, frame
+work time, and the lowest observed stack pointer. It checks both 60 Hz radar
+phases, including consecutive fields using the same 30 Hz bitmap/layer.
+`SOCCER_PROFILE=1` also prints
+foreground rendering costs by function.
+The feature fixture drives the actual AVR code to check all four icon passes,
+charged-shot hold/release, controller editing and EEPROM persistence across a
+reset, and results/rematch/countdown behavior. Synthetic test scenes are written
+to emulator SRAM; the deployed ROM is unchanged.
+The online fixture starts a temporary localhost TLS/UDP Room with temporary test
+certificates and runs four consoles with different controls. A shared video
+clock keeps host process scheduling from creating artificial console-clock
+drift; UART serialization and the localhost TLS/UDP transport still run in
+the integration path. It compares game
+state hashes at the same simulation tick, checks separate player selections,
+and checks bitmap/HUD pixel timing, steady two-field frame cadence, and AVR's
+zero register. It also verifies host settings,
+16-bit button inputs, synchronized pause, and a complete rematch with swapped
+sides. Host-only probes report median, p95, and worst time from the controller
+latch through capture, UART queuing, ESP receipt, UDP submission, confirmation,
+and application. These probes instrument private copies of the emulator/SDK;
+the deployed ROM has only zero-cost code labels. It contacts no public server.
+These checks require a compatible CUzeBox/Uzenet source checkout and a C
+compiler; the online test also needs OpenSSL development libraries and permission
+to bind localhost sockets. Integration results are emulator evidence; physical
+UzeLink/ESP8266 hardware and public-server access still need testing.
+
+Current emulator measurements are approximately 30 FPS in single-player and
+the dense eleven-person rendering scene. The dense scene takes about 33.3 ms
+for the busiest measured update/wait/render cycle; painting fits in about 5.7 ms of
+the 6.0 ms blank interval. At least 266 bytes separate the observed stack from
+static data in those scenarios. Static SRAM use is 3,698 bytes, including one
+2,720-byte two-plane match framebuffer and a 186-byte radar layer (180 pixel
+bytes plus six blank prefetch bytes). Network latency can reduce the rate of
+confirmed gameplay frames; paired cable tests observed roughly 27–30 FPS
+including input waits, and the four-console localhost Uzenet rematch observed
+30.03 FPS, with zero missed simulation and display deadlines in normal and dense eleven-person
+four-console rematches. All
+four consoles reached matching hashes through the first
+match and rematch, with no compositor, raster, zero-register, or tearing errors.
+These are measured scenarios rather than an
+exhaustive hardware performance guarantee.
+
+Instrumented four-console localhost measurements (representative client):
+
+| UART baud | Capture → UDP median | p95 | Worst | Controller latch → application |
+| --- | --- | --- | --- | --- |
+| 57600 (default) | 3.20 ms | 3.65 ms | 3.89 ms | 66.7 ms median |
+| 115200 (optional) | 1.89 ms | 2.34 ms | 2.49 ms | 66.7 ms median |
+
+Capture → UART queue was about 0.06 ms. Both rates retained 30.03 FPS in their
+four-console rematch tests. The default also passed the dense eleven-person
+four-console scene with zero missed deadlines, pixel errors, or tearing.
+These figures start from the sampled controller latch; a physical button press
+can precede that latch by up to a controller polling interval. They are
+localhost emulator measurements, not physical Wi-Fi latency figures.
+
+`python3 tools/radar_preview.py` exports both checkerboard phases and their
+average from the native fixture's last captured state. Its GIF is an approximate
+phase preview (GIF duration is quantized); the TV's actual 60 Hz presentation
+requires hardware inspection.
+
+The original Arduboy/Windows sources and assets remain in `Soccer/`, `Windows/`,
+and `Assets/`. The Uzebox platform, menu, and transports are in `Uzebox/`.
+
+---
+
+# ArduSoccer
+
+![Demo](Assets/demo.gif)
+
+ArduSoccer is a 5-a-side soccer game for the [Arduboy](https://www.arduboy.com). You can play against a computer opponent, or if you have 2 Arduboys you can play multiplayer.
+
+Download the latest package from the [releases page](https://github.com/jhhoward/ArduSoccer/releases). You can also [play in your browser using the Ardens emulator](https://tiberiusbrown.github.io/Ardens/player.html?blah=https://raw.githubusercontent.com/jhhoward/ArduSoccer/refs/heads/master/Package/ArduSoccer.hex)
+
+## Controls
+When your player has the ball:
+* A: Pass to another player
+* B: Shoot in the direction the player is facing
+
+When your player doesn't have the ball:
+* A: Select a different player
+* B: Tackle
+
+## Multiplayer instructions
+To play ArduSoccer in multiplayer mode you will need two Arduboys with the game installed and a computer to connect them to. You can use the computer to act as a bridge to help the two Arduboys communicate.
+
+* Connect the Arduboys to your computer's USB ports and switch them on
+* On your computer's browser go to https://jhhoward.github.io/SerialRelay/
+* In the Arduboy Serial Relay web app, use the 'Connect Player A' and 'Connect Player B' and select your connected Arduboys
+* On both Arduboys choose 'Multiplayer' from the menu
+* If everything is set up correctly, the match will start!
+
+## Build instructions
+To compile from source you will need the [Arduboy2 library](https://github.com/MLXXXp/Arduboy2) and the [ArduboyTones library](https://github.com/MLXXXp/ArduboyTones) as well as the Arduino IDE
+
+

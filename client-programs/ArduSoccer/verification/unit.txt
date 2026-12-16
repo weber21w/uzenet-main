@@ -1,0 +1,38 @@
+python3 tools/generate_colour_assets.py
+Colour assets: 100 pitch tiles, horizontal font/sprite masks
+python3 tools/net_compat.py 57600
+avr-gcc -mmcu=atmega644 -Os -g -Wall -ffunction-sections -fdata-sections -fsigned-char -mcall-prologues -I. -I../../kernel -IUzebox -DSOCCER_UART_BAUD=57600 -DUN_MINIMAL_STREAM_EXTENSIONS=1 -DF_CPU=28636360UL -DUZEBOX=1 -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=Uzebox/videoMode -DINTRO_LOGO=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DMUSIC_VSYNC_PROCESS=0 -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 -DNO_EEPROM_FORMAT=1 -MMD -MP -Wa,-mno-link-relax -x assembler-with-cpp -c ../../kernel/uzeboxVideoEngineCore.s -o build/kernel/uzeboxVideoEngineCore.o
+avr-g++ -mmcu=atmega644 -Wl,--gc-sections,--defsym=__TEXT_REGION_LENGTH__=61440,-Map=build/ArduSoccer.map build/Soccer/Engine.o build/Soccer/Person.o build/Soccer/Team.o build/Soccer/Ball.o build/Soccer/Match.o build/Soccer/MathsFunctions.o build/Soccer/Renderer.o build/Uzebox/UzeboxPlatform.o build/Uzebox/Menu.o build/Uzebox/main.o build/Uzebox/Session.o build/Uzebox/Settings.o build/Uzebox/ColourGraphics.o build/Uzebox/SerialLink.o build/Uzebox/NetworkWorkspace.o build/Uzebox/SoccerNet.o build/kernel/uzeboxCore.o build/kernel/uzeboxSoundEngine.o build/kernel/uzeboxVideoEngine.o build/kernel/uzeboxVideoEngineCore.o build/kernel/uzeboxSoundEngineCore.o build/Uzebox/vendor/uzenet/un_minimal_avr.o build/Uzebox/ColourBlit.o -o build/ArduSoccer.elf
+avr-objcopy -O ihex -R .eeprom build/ArduSoccer.elf build/ArduSoccer.hex
+../../tools/packrom/packrom build/ArduSoccer.hex dist/ArduSoccer.uze build/gameinfo.properties
+
+	Packing file: [build/ArduSoccer.hex]->[dist/ArduSoccer.uze]
+	Game Name: ArduSoccer
+	Author: James Howard; Uzebox port
+	Year: 2026
+	Description: 136x80 colour soccer; icon passes, UzeLink and 4-player Uzenet
+	ESP8266: Supported
+	CRC32: 0x8555c453
+	Program size: 59456 
+	Padding program area to 60K (+512-byte header)
+	Dependency file: build/network-build.dat
+	Dependency size: 16
+	Total Size(ROM+Header+Dependency): 61968
+python3 tools/package_rom.py verify dist/ArduSoccer.uze
+Verified single UZE: 59456 program bytes, 16 payload bytes, 61968 total
+avr-size -C --mcu=atmega644 build/ArduSoccer.elf
+AVR Memory Usage
+----------------
+Device: atmega644
+
+Program:   59456 bytes (90.7% Full)
+(.text + .data + .bootloader)
+
+Data:       3698 bytes (90.3% Full)
+(.data + .bss + .noinit)
+
+
+python3 tests/test_port.py
+Verified single UZE: 59456 program bytes, 16 payload bytes, 61968 total
+PASS full-duplex: four seats, 1280 consumed frames, immutable retries, dropped uploads/events, held remotes, roster/backend/timeout/cancel; 2537 uploads
+PASS colour blitter: 63360 clipped bitmap/rectangle/colour-sprite cases, both planes and SRAM guards

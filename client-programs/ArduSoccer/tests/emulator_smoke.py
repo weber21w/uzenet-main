@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Run the actual AVR ROM in CUzeBox; optionally connect two cores by UART pipes."""
+from pathlib import Path
+import os,re,struct,subprocess,sys
+ROOT=Path(__file__).resolve().parents[1]
+EMU=Path(os.environ.get('CUZEBOX_ROOT','/home/datastream/dev/cuzebox-ex'))
+WORK=ROOT/'build/emulator'
+
+def build(online=False,features=False):
+    WORK.mkdir(parents=True,exist_ok=True)
+    makeflags=subprocess.check_output(['make','-s','SOCCER_UART_BAUD='+os.environ.get('SOCCER_UART_BAUD','57600'),'-f','Makefile','--eval=print:;@echo $(COMMON)','print'],cwd=ROOT,text=True).strip().split()
+    subprocess.run(['avr-g++',*makeflags,'-std=gnu++11','-Wno-invalid-offsetof','-c',str(ROOT/'tests/layout.cpp'),'-o',str(WORK/'layout.o')],cwd=ROOT,check=True)
+    subprocess.run(['avr-objcopy','-O','binary','-j','.rodata.layout',str(WORK/'layout.o'),str(WORK/'layout.bin')],check=True)
+    names='FRAMECOUNT GAMESTATE RENDERER MENU PEOPLE ENG_ADDR_SIZE MODE CONNECTING TEAMS TEAM_SIZE SELECTED SECOND BALL PERSON_SIZE WIDTH HEIGHT BUFFER_SIZE CAMERA CONTROLLER COOPERATIVE PERSON_X PERSON_Y INPUTS SETTINGS CONFIGURED TEAM_MASK READY MATCH MATCH_STATE TIME_STATE MATCH_TIMER OWNER LAST_OWNER VX VY VZ CHARGE MESSAGE_COUNT PERSON_STATE DIRECTION SCORE RADAR_STYLE'.split()
+    data=(WORK/'layout.bin').read_bytes()
+    defines=dict(zip(names,struct.unpack('<'+'H'*len(names),data)))
+    symbols={line.split()[-1]:int(line.split()[0],16) for line in subprocess.check_output(['avr-nm',str(ROOT/'build/ArduSoccer.elf')],text=True).splitlines() if len(line.split())>=3}
+    defines.update(RADAR=symbols['radarPixels']-0x800000,RADAR_MODE=symbols['radarMode']-0x800000,VSYNC=symbols['vsync_counter']-0x800000,HUD=symbols['hudTiles']-0x800000,HUD_FONT=symbols['hudFont'],HUD_PIXEL_PC=symbols['HudRowPixels']//2,HUD_PIXEL_END_PC=symbols['HudRowPixelsEnd']//2,ENG_ADDR=symbols['engine']-0x800000,PLATFORM=symbols['Platform']-0x800000,UPDATE_PC=symbols['_ZN6Engine6updateEv']//2,DISPLAY_PC=symbols['Display']//2,BUFFER=symbols['sBuffer']-0x800000,FRONT=symbols['sBuffer']-0x800000,GRASS=symbols['colourGrass']-0x800000,PALETTE=symbols['colourPalette']-0x800000,PAINT_PC=symbols['ColourPaintBegin']//2,SCAN_PC=symbols['sub_video_mode_23']//2,ROW_PC=symbols['render_row']//2,PIXEL_PC=symbols['ColourRowPixels']//2,PIXEL_END_PC=symbols['ColourRowPixelsEnd']//2,DRAW_PC=symbols['_ZN8Renderer4drawEv']//2,COMPLETE_PC=symbols['SoccerFrameComplete']//2,DATA_END=symbols['__bss_end']-0x800000)
+    subprocess.run(['avr-gcc',*makeflags,'-std=gnu99','-c',str(ROOT/'tests/net_layout.c'),'-o',str(WORK/'net_layout.o')],cwd=ROOT,check=True)
+    subprocess.run(['avr-objcopy','-O','binary','-j','.rodata.netlayout',str(WORK/'net_layout.o'),str(WORK/'net_layout.bin')],check=True)
+    defines.update(zip('NS_PRODUCED NS_ACCEPTED NS_CONSUMED NS_REMOTE NS_CAPTURE NS_ERROR NS_STREAM NS_RX NS_REQUEST NS_SIZE'.split(),struct.unpack('<10H',(WORK/'net_layout.bin').read_bytes())))
+    defines.update(NET=symbols['Network_workspace']-0x800000,NET_FAULT_PC=symbols['SoccerNetFault']//2,NET_CAPTURE_PC=symbols['SoccerInputCaptured']//2,NET_QUEUED_PC=symbols['SoccerInputQueued']//2,NET_APPLIED_PC=symbols['SoccerInputApplied']//2,NET_CONFIRMED_PC=symbols['SoccerInputConfirmed']//2,CONTROLLER_PC=symbols['SoccerControllerLatched']//2)
+    defines['SAMPLE_FIELD']=symbols['SoccerInputSampleField']-0x800000
+    defines['UART_BAUD']=next(int(f.split('=')[1]) for f in makeflags if f.startswith('-DSOCCER_UART_BAUD='))
+    profile=[]
+    for line in subprocess.check_output(['avr-nm','-S',str(ROOT/'build/ArduSoccer.elf')],text=True).splitlines():
+        parts=line.split()
+        if len(parts)==4 and parts[2] in ('t','T'):
+            profile.append((int(parts[0],16)//2,int(parts[1],16)//2,parts[3]))
+    (WORK/'profile.h').write_text('static const struct {unsigned at,size;const char*name;} profile_functions[]={'+','.join('{%d,%d,"%s"}'%p for p in profile)+'};\n')
+    (WORK/'layout.h').write_text(''.join(f'#define {k} {v}u\n' for k,v in defines.items()))
+    # This fixture only needs the emulator's header types, not SDL itself.
+    (WORK/'include/SDL2').mkdir(parents=True,exist_ok=True)
+    (WORK/'include/SDL2/SDL.h').write_text('''#include <stdint.h>
+typedef uint32_t Uint32;typedef uint16_t Uint16;typedef uint8_t Uint8;typedef int32_t Sint32;typedef int32_t SDL_JoystickID;
+static inline Uint32 SDL_GetMouseState(int*x,int*y){if(x)*x=0;if(y)*y=0;return 0;}
+typedef union SDL_Event{Uint32 type;unsigned char pad[64];}SDL_Event;
+#define SDL_QUIT 0x100u
+static inline int SDL_PushEvent(SDL_Event*e){return 1;}
+''')
+    core=(EMU/'cu_avr.c').read_text();old='#else\n  cu_avr_exec();';assert core.count(old)==1
+    (WORK/'cu_avr.c').write_text(core.replace(old,'#else\n  if(execution_hook)execution_hook(cpu_state.pc & 0x7fffU);\n  cu_avr_exec();'))
+    cmd=['cc','-std=gnu17','-O2','-ffunction-sections','-fdata-sections','-DHEADLESS=1','-DFLAG_NOCONSOLE=1','-DFLAG_SELFCONT=1','-DENABLE_ESP=1','-I'+str(WORK/'include'),'-I'+str(WORK),'-I'+str(EMU),str(ROOT/('tests/features_smoke.c' if features else 'tests/online_smoke.c' if online else 'tests/emulator_smoke.c')),str(WORK/'cu_avr.c')]
+    cmd += [str(EMU/n) for n in ['cu_avrc.c','cu_avrfg.c','cu_ctr.c','cu_multitap.c','cu_vdev.c','cu_uart.c']]
+    if online:
+        vendor=EMU/'third_party/uzenet'
+        # Instrument private copies; never edit the shared emulator or SDK.
+        (WORK/'cu_esp_uzenet.c').write_text((EMU/'cu_esp_uzenet.c').read_text())
+        net_source=(EMU/'cu_esp_uzenet_net.inc').read_text().replace('    struct sockaddr_in endpoint={0};endpoint.sin_family=AF_INET;','    fixture_input_udp(packet);\n    struct sockaddr_in endpoint={0};endpoint.sin_family=AF_INET;')
+        (WORK/'cu_esp_uzenet_net.inc').write_text(net_source)
+        endpoint=(vendor/'src/un_endpoint.c').read_text()
+        marker='void ue_input_write(UnEndpoint *e,UrClient *c,const uint8_t *p,uint8_t n,uint32_t now){'
+        assert marker in endpoint
+        endpoint=endpoint.replace(marker,marker+'\n    extern void fixture_input_wire(const uint8_t*,uint8_t);fixture_input_wire(p,n);')
+        (WORK/'un_endpoint.c').write_text(endpoint)
+        cmd+=['-DENABLE_UZENET=1','-DENABLE_OPENSSL=1','-I'+str(vendor/'include')]+[str(WORK/'un_endpoint.c') if p.name=='un_endpoint.c' else str(p) for p in sorted((vendor/'src').glob('*.c'))]+['-lssl','-lcrypto']
+    exe=WORK/('features' if features else 'online' if online else 'smoke');subprocess.run(cmd+['-Wl,--gc-sections','-o',str(exe)],check=True)
+    return exe
+
+def main():
+    exe=build();rom=ROOT/'build/ArduSoccer.hex'
+    subprocess.run([str(exe),str(rom),'single'],cwd=WORK,check=True,timeout=35)
+    subprocess.run([str(exe),str(rom),'restart'],cwd=WORK,check=True,timeout=35)
+    for scenario in ['stress','clipped','visibility']:
+        subprocess.run([str(exe),str(rom),scenario],cwd=WORK,check=True,timeout=35)
+    a,b=os.pipe();c,d=os.pipe();procs=[];logs=[]
+    try:
+        for role,rx,tx in [('server',a,d),('client',c,b)]:
+            log=(WORK/f'{role}.log').open('w');logs.append(log)
+            procs.append(subprocess.Popen([str(exe),str(rom),role,'0'],cwd=WORK,stdout=log,stderr=subprocess.STDOUT,pass_fds=(rx,tx),env=dict(os.environ,BONE_CABLE_RX=str(rx),BONE_CABLE_TX=str(tx))))
+        for fd in [a,b,c,d]:os.close(fd)
+        codes=[p.wait(timeout=50) for p in procs]
+    finally:
+        for p in procs:
+            if p.poll() is None:p.kill();p.wait()
+        for log in logs:log.close()
+    texts=[(WORK/f'{role}.log').read_text() for role in ['server','client']]
+    for t in texts:print(t,end='')
+    hashes=[re.findall(r'PASS .*hash=([0-9a-f]+) bad_r1=0 bad_video=0',t) for t in texts]
+    assert not any(codes) and len(hashes[0])==1 and hashes[0]==hashes[1],hashes
+    print('PASS cable consoles reached matching simulation state')
+if __name__=='__main__':main()

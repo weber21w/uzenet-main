@@ -1,0 +1,3 @@
+PASS controls: L+A/B/X/Y select exact teammates; charged B holds possession and shoots on release
+PASS options: controller edits, EEPROM save, reset and restore
+PASS results: final score, rematch vote, ready countdown and clean kickoff

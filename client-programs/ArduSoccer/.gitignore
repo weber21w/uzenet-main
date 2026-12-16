@@ -1,0 +1,6 @@
+/build/
+__pycache__/
+*.pyc
+/vendor/uzebox/tools/packrom/packrom
+!/dist/
+!/dist/ArduSoccer.uze

@@ -1,0 +1,69 @@
+.DEFAULT_GOAL := all
+KERNEL_DIR ?= ../../kernel
+PACKROM ?= ../../tools/packrom/packrom
+CC := avr-gcc
+CXX := avr-g++
+SOCCER_UART_BAUD ?= 57600
+OPTIONS = -DSOCCER_UART_BAUD=$(SOCCER_UART_BAUD) -DUN_MINIMAL_STREAM_EXTENSIONS=1 -DF_CPU=28636360UL -DUZEBOX=1 -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=Uzebox/videoMode -DINTRO_LOGO=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DMUSIC_VSYNC_PROCESS=0 -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 -DNO_EEPROM_FORMAT=1
+COMMON = -mmcu=atmega644 -Os -g -Wall -ffunction-sections -fdata-sections -fsigned-char -mcall-prologues -I. -I$(KERNEL_DIR) -IUzebox $(OPTIONS) -MMD -MP
+GAME_CPP = Soccer/Engine.cpp Soccer/Person.cpp Soccer/Team.cpp Soccer/Ball.cpp Soccer/Match.cpp Soccer/MathsFunctions.cpp Soccer/Renderer.cpp Uzebox/UzeboxPlatform.cpp Uzebox/Menu.cpp Uzebox/main.cpp Uzebox/Session.cpp Uzebox/Settings.cpp Uzebox/ColourGraphics.cpp
+GAME_C = Uzebox/SerialLink.c Uzebox/NetworkWorkspace.c Uzebox/SoccerNet.c
+KERNEL_C = uzeboxCore uzeboxSoundEngine uzeboxVideoEngine
+KERNEL_S = uzeboxVideoEngineCore
+OBJECTS = $(GAME_CPP:%.cpp=build/%.o) $(GAME_C:%.c=build/%.o) $(KERNEL_C:%=build/kernel/%.o) $(KERNEL_S:%=build/kernel/%.o) build/kernel/uzeboxSoundEngineCore.o build/Uzebox/vendor/uzenet/un_minimal_avr.o build/Uzebox/ColourBlit.o
+.PHONY: all clean test compat size
+all: dist/ArduSoccer.uze size
+compat:
+Uzebox/SoccerNetCompat.h: compat
+	python3 tools/net_compat.py $(SOCCER_UART_BAUD)
+Uzebox/Generated/ColourAssets.inc.h Uzebox/Generated/ColourMenuAssets.inc.h Uzebox/Generated/HudFont.inc &: tools/generate_colour_assets.py Soccer/Generated/Pitch.inc.h Soccer/Generated/MenuAssets.inc.h
+	python3 tools/generate_colour_assets.py
+build/kernel/uzeboxVideoEngineCore.o: Uzebox/Generated/HudFont.inc
+build/Soccer/Renderer.o: Uzebox/Generated/ColourAssets.inc.h
+build/Uzebox/Menu.o: Uzebox/Generated/ColourMenuAssets.inc.h
+build/Uzebox/SoccerNet.o: Uzebox/SoccerNetCompat.h
+# Colour compositing must finish inside the blank interval; optimize its loops.
+build/Soccer/Renderer.o: Soccer/Renderer.cpp Makefile
+	@mkdir -p $(@D)
+	$(CXX) $(COMMON) -O3 -mno-call-prologues -fno-tree-slp-vectorize -std=gnu++11 -fno-exceptions -fno-rtti -c $< -o $@
+build/Uzebox/ColourGraphics.o: Uzebox/ColourGraphics.cpp Makefile
+	@mkdir -p $(@D)
+	$(CXX) $(COMMON) -O3 -mno-call-prologues -fno-tree-slp-vectorize -std=gnu++11 -fno-exceptions -fno-rtti -c $< -o $@
+build/%.o: %.cpp Makefile
+	@mkdir -p $(@D)
+	$(CXX) $(COMMON) -std=gnu++11 -fno-exceptions -fno-rtti -c $< -o $@
+build/%.o: %.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(COMMON) -std=gnu99 -c $< -o $@
+build/%.o: %.S Makefile
+	@mkdir -p $(@D)
+	$(CC) $(COMMON) -Wa,-mno-link-relax -x assembler-with-cpp -c $< -o $@
+build/kernel/%.o: $(KERNEL_DIR)/%.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(COMMON) -std=gnu99 -c $< -o $@
+build/kernel/uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s Makefile
+	@mkdir -p $(@D)
+	$(CC) $(COMMON) -Wa,-mno-link-relax -x assembler-with-cpp -c $< -o $@
+build/kernel/shadow/.ready: tools/patch_inline_mixer.py $(KERNEL_DIR)/soundMixerInline.s $(KERNEL_DIR)/uzeboxSoundEngineCore.s Makefile
+	@mkdir -p $(@D)
+	python3 tools/patch_inline_mixer.py --kernel-dir $(KERNEL_DIR) --output build/kernel/shadow
+	@touch $@
+build/kernel/uzeboxSoundEngineCore.o: build/kernel/shadow/.ready Makefile
+	$(CC) $(COMMON) -Ibuild/kernel/shadow -Wa,-mno-link-relax -x assembler-with-cpp -c build/kernel/shadow/uzeboxSoundEngineCore.s -o $@
+build/ArduSoccer.elf: $(OBJECTS)
+	$(CXX) -mmcu=atmega644 -Wl,--gc-sections,--defsym=__TEXT_REGION_LENGTH__=61440,-Map=build/ArduSoccer.map $(OBJECTS) -o $@
+build/ArduSoccer.hex: build/ArduSoccer.elf
+	avr-objcopy -O ihex -R .eeprom $< $@
+build/network-build.dat build/gameinfo.properties &: Uzebox/SoccerNetCompat.h tools/package_rom.py gameinfo.properties
+	python3 tools/package_rom.py prepare
+dist/ArduSoccer.uze: build/ArduSoccer.hex build/gameinfo.properties build/network-build.dat tools/package_rom.py
+	@mkdir -p dist
+	$(PACKROM) build/ArduSoccer.hex $@ build/gameinfo.properties
+	python3 tools/package_rom.py verify $@
+size: build/ArduSoccer.elf
+	avr-size -C --mcu=atmega644 $<
+test: all
+	python3 tests/test_port.py
+clean:
+	rm -rf build dist/ArduSoccer.uze
+-include $(OBJECTS:.o=.d)
