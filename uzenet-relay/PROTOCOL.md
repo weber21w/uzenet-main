@@ -155,6 +155,18 @@ many are watching the room's match stream (spectators heard from in the last
 Current server timeout:
 
 - 15 seconds of silence -> client dropped
+- 35 seconds for a player in a match being played (both seats taken), so a
+  dropped connection can come back (emulators wait 30 s for each other)
+
+## Coming back after a dropped connection
+
+A client's session id is its seat: the relay takes packets that carry it,
+from any address, as that client's, and from then on sends to the new
+address. When a player in a match being played comes back from a new
+address, the relay sends `PEER_INFO` again to both players with the new
+endpoints, so a direct path can be punched again; until then they play
+through the relay. The other player learns the session id from `PEER_INFO`;
+nobody else is told it.
 
 
 ## Public room browsing

@@ -31,6 +31,11 @@
 #define UZRL_ROOM_HOST_SEAT 0
 #define UZRL_ROOM_GUEST_SEAT 1
 #define UZRL_CLIENT_TIMEOUT_MS 15000ULL
+/* A player in a match being played (both seats taken) keeps the seat this long
+ * without a packet, so a dropped connection can come back: emulators wait 30 s
+ * for each other. The session id is the seat: packets carrying it, from any
+ * address, are that player's. */
+#define UZRL_SEAT_HOLD_MS 35000ULL
 /* Emulators send a heartbeat every 3 s: a lobby match whose host has been
  * silent longer than this is no longer listed (it is dropped at the timeout). */
 #define UZRL_LOBBY_HOST_QUIET_MS 7000ULL
@@ -1068,11 +1073,37 @@ static int parse_room_req(const uint8_t *payload, size_t payload_len, uzrl_room_
 	return 0;
 }
 
-static void update_client_endpoint(uzrl_client_t *client, const struct sockaddr_storage *src, socklen_t src_len)
+/* The other player in client's match being played, or NULL. */
+static uzrl_client_t *match_peer(uzrl_server_t *srv, const uzrl_client_t *client)
 {
+	uzrl_room_t *room;
+	if (!client->room_id) return NULL;
+	room = find_room_by_id(srv, client->room_id);
+	if (!room || !room->host_session_id || !room->guest_session_id) return NULL;
+	if (client->session_id == room->host_session_id) return find_client_by_session(srv, room->guest_session_id);
+	if (client->session_id == room->guest_session_id) return find_client_by_session(srv, room->host_session_id);
+	return NULL;
+}
+
+static void update_client_endpoint(uzrl_server_t *srv, uzrl_client_t *client, const struct sockaddr_storage *src, socklen_t src_len)
+{
+	int moved = client->addr_len && !sockaddr_equal(&client->addr, client->addr_len, src, src_len);
 	client->addr = *src;
 	client->addr_len = src_len;
 	client->last_seen_ms = now_ms();
+	if (moved) {
+		/* A player in a match came back from another address (a dropped
+		 * connection, a new network): both sides learn the new endpoints, so a
+		 * direct path can be punched again. Until then they play through here. */
+		uzrl_client_t *peer = match_peer(srv, client);
+		if (peer) {
+			char ab[128];
+			addr_to_string(src, src_len, ab, sizeof(ab));
+			srv_log(srv, "Session %08X moved to %s; telling its peer", client->session_id, ab);
+			send_peer_info_to(srv, peer, client);
+			send_peer_info_to(srv, client, peer);
+		}
+	}
 }
 
 static void chat_post_match(uzrl_server_t *srv, const struct sockaddr_storage *src, const uzrl_room_t *room);
@@ -1101,7 +1132,7 @@ static void handle_create_req(uzrl_server_t *srv, const struct sockaddr_storage 
 		send_error(srv, src, src_len, 0, 0, UZRL_ERR_INTERNAL, "server full");
 		return;
 	}
-	update_client_endpoint(client, src, src_len);
+	update_client_endpoint(srv, client, src, src_len);
 	client->want_direct = req.want_direct ? 1 : 0;
 	client->want_relay = req.want_relay ? 1 : 0;
 	client->app_id = ntohl(req.app_id_be);
@@ -1206,7 +1237,7 @@ static void handle_join_req(uzrl_server_t *srv, const struct sockaddr_storage *s
 		send_error(srv, src, src_len, 0, room->room_id, UZRL_ERR_INTERNAL, "server full");
 		return;
 	}
-	update_client_endpoint(client, src, src_len);
+	update_client_endpoint(srv, client, src, src_len);
 	client->want_direct = req.want_direct ? 1 : 0;
 	client->want_relay = req.want_relay ? 1 : 0;
 	client->app_id = ntohl(req.app_id_be);
@@ -1279,7 +1310,7 @@ static void handle_heartbeat(uzrl_server_t *srv, const struct sockaddr_storage *
 		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_NO_ROOM, "unknown session");
 		return;
 	}
-	update_client_endpoint(client, src, src_len);
+	update_client_endpoint(srv, client, src, src_len);
 	if (payload_len >= 4) memcpy(&echo, payload, 4);
 	memset(&ack, 0, sizeof(ack));
 	ack.echo_tag_be = echo;
@@ -1296,7 +1327,7 @@ static void handle_punch_ok(uzrl_server_t *srv, const struct sockaddr_storage *s
 
 	if (!client) client = find_client_by_addr(srv, src, src_len);
 	if (!client || !client->room_id) return;
-	update_client_endpoint(client, src, src_len);
+	update_client_endpoint(srv, client, src, src_len);
 	room = find_room_by_id(srv, client->room_id);
 	if (!room) return;
 	if (client->seat_index == UZRL_ROOM_HOST_SEAT) room->direct_ok_mask |= 0x01;
@@ -1336,7 +1367,7 @@ static void handle_relay_data(uzrl_server_t *srv, const struct sockaddr_storage 
 		send_error(srv, src, src_len, hdr_session_id, hdr_room_id, UZRL_ERR_NO_ROOM, "unknown session");
 		return;
 	}
-	update_client_endpoint(client, src, src_len);
+	update_client_endpoint(srv, client, src, src_len);
 	if (payload_len > UZRL_MAX_RELAY_PAYLOAD) {
 		send_error(srv, src, src_len, client->session_id, client->room_id, UZRL_ERR_BAD_PACKET, "relay payload too large");
 		return;
@@ -1537,7 +1568,7 @@ static void handle_stream_data(uzrl_server_t *srv, const struct sockaddr_storage
 		send_error(srv, src, src_len, hdr_session_id, 0, UZRL_ERR_NO_ROOM, "not hosting a match");
 		return;
 	}
-	update_client_endpoint(client, src, src_len);
+	update_client_endpoint(srv, client, src, src_len);
 	if (!srv->stream_budget) {
 		send_error(srv, src, src_len, client->session_id, room->room_id, UZRL_ERR_NO_STREAM, "SPECTATING IS OFF");
 		return;
@@ -1687,7 +1718,7 @@ static void handle_result_report(uzrl_server_t *srv, const struct sockaddr_stora
 	room = client ? find_room_by_id(srv, client->room_id) : NULL;
 	if (!room || room->host_session_id != client->session_id || !room->guest_session_id || !(room->room_flags & UZRL_FLAG_EMU_LOBBY)) return;
 	if (payload_len < sizeof(rep)) return;
-	update_client_endpoint(client, src, src_len);
+	update_client_endpoint(srv, client, src, src_len);
 	memcpy(&rep, payload, sizeof(rep));
 	frame = ntohl(rep.frame_be);
 	if (rep.result < UZRL_RESULT_P1 || rep.result > UZRL_RESULT_DRAW) return;
@@ -2325,7 +2356,10 @@ static void tick_timeouts(uzrl_server_t *srv)
 		srv->last_status_ms = now;
 	}
 	for (int i = 0; i < UZRL_MAX_CLIENTS; ++i) {
-		if (srv->clients[i].used && now > srv->clients[i].last_seen_ms + UZRL_CLIENT_TIMEOUT_MS) {
+		uint64_t keep;
+		if (!srv->clients[i].used) continue;
+		keep = match_peer(srv, &srv->clients[i]) ? UZRL_SEAT_HOLD_MS : UZRL_CLIENT_TIMEOUT_MS;
+		if (now > srv->clients[i].last_seen_ms + keep) {
 			char ab[128];
 			addr_to_string(&srv->clients[i].addr, srv->clients[i].addr_len, ab, sizeof(ab));
 			srv_log(srv, "Client timed out %s session=%08X", ab, srv->clients[i].session_id);

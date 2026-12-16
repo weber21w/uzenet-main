@@ -22,6 +22,7 @@ MAGIC = 0x555A524C
 HDR = struct.Struct("!IBBBBIIIHH")
 CREATE, JOIN, HEARTBEAT, LEAVE, LIST, LOBBY_LIST_REQ, RELAY_DATA = 0x10, 0x11, 0x12, 0x13, 0x15, 0x16, 0x20
 ROOM_CREATED, ROOM_JOINED, PEER_INFO, RELAY_FROM_PEER, LOBBY_LIST, ERROR = 0x30, 0x31, 0x32, 0x35, 0x38, 0x3F
+PEER_LEFT = 0x33
 PUBLIC, EMU_LOBBY, IN_PROGRESS = 0x10, 0x20, 0x40
 ENTRY = struct.Struct("!8s16s48sI32sHBB32s")
 CHAT_REQ, LOBBY_CHAT = 0x17, 0x39
@@ -819,6 +820,48 @@ class LobbyTest(unittest.TestCase):
         self.assertEqual([e["host"] for e in entries], ["Alive"])
         quiet.sid = 0   # it "crashed": no LEAVE
         for c in (quiet, alive, watcher):
+            c.close()
+
+    def test_dropped_player_comes_back(self):
+        # In a match being played a silent player keeps the seat 35 s, not 15;
+        # coming back from another address with its session id, both players
+        # get each other's endpoints again and the match goes on.
+        host = UdpClient(self.port)
+        guest = UdpClient(self.port)
+        _, code = host.enter(CREATE, room_req(crc=0xD20901, name="Host", version="v1"))
+        guest.enter(JOIN, room_req(code=code, crc=0xD20901, name="Guest", version="v1"))
+        host.recv({PEER_INFO})
+        guest.recv({PEER_INFO})
+        for _ in range(7):                  # 21 s: past the 15 s timeout
+            time.sleep(3)
+            host.send(HEARTBEAT, struct.pack("!I", 1))
+            self.assertEqual(host.recv({HEARTBEAT_ACK, PEER_LEFT})[0], HEARTBEAT_ACK)
+
+        moved = UdpClient(self.port)        # the same player, a new socket
+        moved.sid, moved.rid = guest.sid, guest.rid
+        guest.sid = 0
+        guest.close()
+        moved.send(HEARTBEAT, struct.pack("!I", 2))
+        t, _, _, _, info = host.recv({PEER_INFO, PEER_LEFT})
+        self.assertEqual((t, cstr(info[12:28])), (PEER_INFO, "Guest"))
+        self.assertEqual(struct.unpack_from("!H", info, 8)[0], moved.s.getsockname()[1])
+        t, _, _, _, info = moved.recv({PEER_INFO})
+        self.assertEqual((t, cstr(info[12:28])), (PEER_INFO, "Host"))
+        moved.send(RELAY_DATA, b"back")
+        self.assertEqual(host.recv({RELAY_FROM_PEER})[4], b"back")
+        host.send(RELAY_DATA, b"welcome")
+        self.assertEqual(moved.recv({RELAY_FROM_PEER})[4], b"welcome")
+
+        # Silent past 35 s: the seat goes and the host is told.
+        for _ in range(12):
+            time.sleep(3)
+            host.send(HEARTBEAT, struct.pack("!I", 3))
+            if host.recv({HEARTBEAT_ACK, PEER_LEFT})[0] == PEER_LEFT:
+                break
+        else:
+            self.fail("no PEER_LEFT after the seat hold")
+        moved.sid = 0
+        for c in (host, moved):
             c.close()
 
 
