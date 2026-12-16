@@ -1,0 +1,1 @@
+#define BACKGROUND_BLANK_TILE 61

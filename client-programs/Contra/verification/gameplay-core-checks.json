@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "reference": "Unmodified Contra (USA).nes, explicit 60 Hz controller input after menu boot",
+  "frames_compared": 288,
+  "fields_compared": [
+    "x",
+    "y",
+    "vy",
+    "fraction",
+    "jump",
+    "edge"
+  ],
+  "spawn_matches": true,
+  "coverage": [
+    "idle",
+    "40-frame walk",
+    "stationary jump",
+    "moving jump",
+    "leftward walk",
+    "retained jump coefficient",
+    "landing"
+  ],
+  "weapon_checks": [
+    "B edge trigger",
+    "four shot limit"
+  ],
+  "pause_restart": true,
+  "full_game_parity": false
+}

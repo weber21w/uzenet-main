@@ -1,0 +1,10 @@
+{
+  "published": true,
+  "id": 50,
+  "room_rom_id": "CONTRA01",
+  "build": 1,
+  "sha256": "1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1",
+  "bytes": 285408,
+  "download": "https://uzenet.us/api/roms/50/download",
+  "release": "https://uzenet.us/downloads/contra-jungle-build1/"
+}

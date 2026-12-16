@@ -1,0 +1,130 @@
+{
+  "passed": true,
+  "uze_sha256": "1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1",
+  "spiram_bytes": 131072,
+  "nes_reference_frames": 288,
+  "gameplay_composition_scenes": [
+    1,
+    1,
+    0,
+    1,
+    2,
+    10,
+    3,
+    2,
+    1,
+    15,
+    2,
+    2,
+    1,
+    2,
+    16,
+    12,
+    11,
+    11,
+    2,
+    2,
+    1,
+    0,
+    16,
+    12,
+    12
+  ],
+  "controls": [
+    "movement",
+    "jump",
+    "crouch",
+    "directional rifle",
+    "pause/resume",
+    "restart"
+  ],
+  "combat": [
+    "original soldier trigger",
+    "rifle hit",
+    "four-shot cap",
+    "contact death",
+    "respawn invincibility"
+  ],
+  "logic_render_separation": {
+    "fields": 60,
+    "logic_ticks": 60,
+    "draws": 8,
+    "nes_pixels_moved": 60
+  },
+  "eight_actor_gameplay": {
+    "jungle_fields": 120,
+    "jungle_logic_ticks": 120,
+    "jungle_presented": 59,
+    "jungle_late_draws": 0
+  },
+  "seven_sniper_gameplay": {
+    "jungle_fields": 120,
+    "jungle_logic_ticks": 120,
+    "jungle_presented": 60,
+    "jungle_late_draws": 0
+  },
+  "seven_gun_gameplay": {
+    "jungle_fields": 360,
+    "jungle_logic_ticks": 360,
+    "jungle_presented": 180,
+    "jungle_late_draws": 0
+  },
+  "gun_checks": [
+    "scroll trigger",
+    "opening",
+    "closed immunity",
+    "eight rifle hits",
+    "persistent destroyed rock",
+    "mobile sprite priority",
+    "four player plus four hostile bullets",
+    "no SD reads"
+  ],
+  "seven_gun_debug_setup_late_draws": 1,
+  "mixed_turret_gameplay": {
+    "jungle_fields": 360,
+    "jungle_logic_ticks": 360,
+    "jungle_presented": 180,
+    "jungle_late_draws": 0
+  },
+  "mixed_turret_debug_setup_late_draws": 0,
+  "turret_checks": [
+    "scroll trigger and activation order",
+    "emergence",
+    "submerged immunity",
+    "eight rifle hits",
+    "both destruction backgrounds",
+    "left/up-left shots",
+    "right/below firing exclusion",
+    "retraction",
+    "three turrets plus four snipers",
+    "independent projectile pools",
+    "no SD reads"
+  ],
+  "sniper_checks": [
+    "scroll trigger",
+    "aimed enemy fire",
+    "hiding immunity",
+    "rifle kill",
+    "hostile bullet death",
+    "invincibility",
+    "prone dodge",
+    "four player plus four hostile bullets",
+    "no SD reads"
+  ],
+  "soak": {
+    "jungle_fields": 581,
+    "jungle_logic_ticks": 581,
+    "jungle_presented": 291,
+    "jungle_late_draws": 0,
+    "logic_hz": 60.05074736515504,
+    "max_camera_nes": 494,
+    "deaths_observed": 0
+  },
+  "stack_guard_untouched": 179,
+  "total_late_draws": 1,
+  "video_misses": 0,
+  "audio_underruns": 0,
+  "pcm_underruns": 0,
+  "full_game_parity": false,
+  "hardware_tested": false
+}

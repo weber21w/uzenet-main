@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "uze_sha256": "1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1",
+  "physical_lines": 224,
+  "pixels_verified": 28672,
+  "pixel_cycles": 11,
+  "line_cycles": 1820,
+  "first_pixel_cycle": 315,
+  "hardware_tested": false
+}

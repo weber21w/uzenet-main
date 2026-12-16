@@ -1,0 +1,169 @@
+{
+  "passed": true,
+  "reference": "Unmodified US ROM code in controlled FCEUX RAM fixtures; first playthrough, free projectile slots and graphics queue",
+  "fields_compared": 1824,
+  "trace_sha256": "f176a9adccf2f45a393e2f6c6111c3e30339d2770831ffbe7c3e5f9b9c424a28",
+  "types": [
+    {
+      "type": 0,
+      "fields": 912,
+      "shots": [
+        {
+          "field": 55,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 71,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 87,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 167,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 183,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 199,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 279,
+          "vx": -208,
+          "vy": -358
+        },
+        {
+          "field": 295,
+          "vx": -208,
+          "vy": -358
+        },
+        {
+          "field": 311,
+          "vx": -208,
+          "vy": -358
+        },
+        {
+          "field": 391,
+          "vx": -208,
+          "vy": -358
+        },
+        {
+          "field": 407,
+          "vx": -208,
+          "vy": -358
+        },
+        {
+          "field": 423,
+          "vx": -208,
+          "vy": -358
+        }
+      ],
+      "aims": [
+        6,
+        7,
+        8
+      ],
+      "shutdown": true,
+      "firing_range": true
+    },
+    {
+      "type": 1,
+      "fields": 912,
+      "shots": [
+        {
+          "field": 55,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 71,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 87,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 167,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 183,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 199,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 279,
+          "vx": -208,
+          "vy": -358
+        },
+        {
+          "field": 295,
+          "vx": -208,
+          "vy": -358
+        },
+        {
+          "field": 311,
+          "vx": -208,
+          "vy": -358
+        },
+        {
+          "field": 391,
+          "vx": -208,
+          "vy": -358
+        },
+        {
+          "field": 407,
+          "vx": -208,
+          "vy": -358
+        },
+        {
+          "field": 423,
+          "vx": -208,
+          "vy": -358
+        }
+      ],
+      "aims": [
+        6,
+        7,
+        8
+      ],
+      "shutdown": true,
+      "firing_range": true
+    }
+  ],
+  "graphics": {
+    "closed_map_locations": 3,
+    "ppu_frames": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+    ],
+    "palette": "Fixed initial scene palette; damage flashes excluded"
+  },
+  "full_game_parity": false
+}

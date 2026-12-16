@@ -1,0 +1,31 @@
+{
+  "passed": true,
+  "full_jungle_clear": {
+    "ticks": 3453,
+    "deaths": 3,
+    "kills": 37,
+    "lives": [
+      3,
+      1
+    ],
+    "players": [
+      3302,
+      3271
+    ]
+  },
+  "controller_frames": 3456,
+  "route_sha256": "876e5e7c71ad404c5f967023fab828ab1933aa5e47a5f7d34233c93a8be422d2",
+  "coverage": [
+    "separate input",
+    "rifle ownership",
+    "two five-shot spreads",
+    "machine auto-fire",
+    "laser velocity",
+    "separate deaths and lives",
+    "per-player pickups",
+    "delayed bridge collision",
+    "boss slot reservation",
+    "boss exit and retry"
+  ],
+  "full_nes_parity": false
+}

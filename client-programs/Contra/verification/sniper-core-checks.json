@@ -1,0 +1,165 @@
+{
+  "passed": true,
+  "reference": "Unmodified US ROM code in controlled FCEUX RAM fixtures; player/scroll/other actors held at routine boundaries",
+  "trace_sha256": "02924844e8048eee277ad3b5dc01467e657c7022b9ac1babe9eb9d36684fd8d8",
+  "fields_compared": 2700,
+  "types": [
+    {
+      "type": 0,
+      "fields": 900,
+      "shots": [
+        {
+          "field": 66,
+          "vx": -276,
+          "vy": -160
+        },
+        {
+          "field": 90,
+          "vx": -276,
+          "vy": -160
+        },
+        {
+          "field": 114,
+          "vx": -276,
+          "vy": -160
+        },
+        {
+          "field": 266,
+          "vx": -276,
+          "vy": -160
+        },
+        {
+          "field": 290,
+          "vx": -276,
+          "vy": -160
+        },
+        {
+          "field": 314,
+          "vx": 226,
+          "vy": 226
+        },
+        {
+          "field": 466,
+          "vx": 226,
+          "vy": 226
+        },
+        {
+          "field": 490,
+          "vx": 226,
+          "vy": 226
+        },
+        {
+          "field": 514,
+          "vx": 226,
+          "vy": 226
+        },
+        {
+          "field": 666,
+          "vx": 160,
+          "vy": -276
+        },
+        {
+          "field": 690,
+          "vx": 160,
+          "vy": -276
+        },
+        {
+          "field": 714,
+          "vx": 160,
+          "vy": -276
+        },
+        {
+          "field": 866,
+          "vx": 160,
+          "vy": -276
+        },
+        {
+          "field": 890,
+          "vx": 160,
+          "vy": -276
+        }
+      ],
+      "frames": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "type": 1,
+      "fields": 900,
+      "shots": [
+        {
+          "field": 69,
+          "vx": -413,
+          "vy": 0
+        },
+        {
+          "field": 345,
+          "vx": 413,
+          "vy": 0
+        },
+        {
+          "field": 621,
+          "vx": 413,
+          "vy": 0
+        },
+        {
+          "field": 897,
+          "vx": 413,
+          "vy": 0
+        }
+      ],
+      "frames": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": 2,
+      "fields": 900,
+      "shots": [
+        {
+          "field": 161,
+          "vx": -308,
+          "vy": -82
+        },
+        {
+          "field": 185,
+          "vx": -308,
+          "vy": -82
+        },
+        {
+          "field": 209,
+          "vx": -308,
+          "vy": -82
+        },
+        {
+          "field": 537,
+          "vx": 0,
+          "vy": 318
+        },
+        {
+          "field": 561,
+          "vx": 0,
+          "vy": 318
+        },
+        {
+          "field": 585,
+          "vx": 0,
+          "vy": 318
+        }
+      ],
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        5
+      ]
+    }
+  ],
+  "independent_four_shot_pools": true,
+  "full_game_parity": false
+}

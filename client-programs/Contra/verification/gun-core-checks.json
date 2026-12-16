@@ -1,0 +1,283 @@
+{
+  "passed": true,
+  "reference": "Unmodified US ROM code in controlled FCEUX RAM fixtures; standard rifle strength, free projectile slots and graphics queue",
+  "fields_compared": 3608,
+  "trace_sha256": "5530957d6f94b802e38b38a5be6698211a393dce4839c129a262d8f1f6d998de",
+  "types": [
+    {
+      "type": 0,
+      "fields": 902,
+      "shots": [
+        {
+          "field": 42,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 178,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 458,
+          "vx": 192,
+          "vy": 331
+        },
+        {
+          "field": 594,
+          "vx": 192,
+          "vy": 331
+        },
+        {
+          "field": 874,
+          "vx": 192,
+          "vy": -331
+        }
+      ],
+      "aims": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        10,
+        11
+      ],
+      "shutdown": true
+    },
+    {
+      "type": 1,
+      "fields": 902,
+      "shots": [
+        {
+          "field": 42,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 58,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 194,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 210,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 490,
+          "vx": 192,
+          "vy": 331
+        },
+        {
+          "field": 506,
+          "vx": 192,
+          "vy": 331
+        },
+        {
+          "field": 786,
+          "vx": 192,
+          "vy": -331
+        },
+        {
+          "field": 802,
+          "vx": 192,
+          "vy": -331
+        }
+      ],
+      "aims": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        10,
+        11
+      ],
+      "shutdown": true
+    },
+    {
+      "type": 2,
+      "fields": 902,
+      "shots": [
+        {
+          "field": 42,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 58,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 74,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 210,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 226,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 242,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 522,
+          "vx": 192,
+          "vy": 331
+        },
+        {
+          "field": 538,
+          "vx": 192,
+          "vy": 331
+        },
+        {
+          "field": 554,
+          "vx": 192,
+          "vy": 331
+        },
+        {
+          "field": 834,
+          "vx": 192,
+          "vy": -331
+        },
+        {
+          "field": 850,
+          "vx": 192,
+          "vy": -331
+        },
+        {
+          "field": 866,
+          "vx": 192,
+          "vy": -331
+        }
+      ],
+      "aims": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        10,
+        11
+      ],
+      "shutdown": true
+    },
+    {
+      "type": 3,
+      "fields": 902,
+      "shots": [
+        {
+          "field": 42,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 58,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 74,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 210,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 226,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 242,
+          "vx": -382,
+          "vy": 0
+        },
+        {
+          "field": 522,
+          "vx": 192,
+          "vy": 331
+        },
+        {
+          "field": 538,
+          "vx": 192,
+          "vy": 331
+        },
+        {
+          "field": 554,
+          "vx": 192,
+          "vy": 331
+        },
+        {
+          "field": 834,
+          "vx": 192,
+          "vy": -331
+        },
+        {
+          "field": 850,
+          "vx": 192,
+          "vy": -331
+        },
+        {
+          "field": 866,
+          "vx": 192,
+          "vy": -331
+        }
+      ],
+      "aims": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        10,
+        11
+      ],
+      "shutdown": true
+    }
+  ],
+  "graphics": {
+    "closed_map_locations": 5,
+    "ppu_frames": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      3,
+      4,
+      5,
+      9
+    ],
+    "palette": "Fixed initial scene palette; damage flashes excluded"
+  },
+  "full_game_parity": false
+}

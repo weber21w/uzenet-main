@@ -1,0 +1,893 @@
+{
+  "format": 1,
+  "rom_sha256": "26541a5550ee22deeb3d5484e4a96130219b58cff74d068fb1eb6567fa5e5519",
+  "generator_sha256": "dc28645c7eda6c9f12634f9f2fa5077c517845ad98c04555e53aac2b23d020b7",
+  "base_sha256": "ad6b2ad3f08b83ac38894f9182607d99a1f0c2a9cff792a61391a03ad645acb5",
+  "package_bytes": 223456,
+  "base_bytes": 99600,
+  "stages": [
+    {
+      "stage": 0,
+      "name": "Jungle",
+      "kind": 0,
+      "screens": 13,
+      "frames": 13,
+      "width": 1664,
+      "height": 112,
+      "columns": 104,
+      "rows": 7,
+      "tiles": 61,
+      "map_bytes": 1456,
+      "atlas_bytes": 7808,
+      "atlas_offset": 1456,
+      "bank_bytes": 9264,
+      "spiram_start": 94208,
+      "spiram_peak": 103472,
+      "spiram_free": 27600,
+      "palette": [
+        0,
+        0,
+        10,
+        32,
+        216,
+        28,
+        52,
+        111,
+        173,
+        137,
+        255,
+        234,
+        14,
+        0,
+        0,
+        0
+      ],
+      "initial_camera": 0,
+      "frame_labels": [
+        {
+          "screen": 0,
+          "alternate": false
+        },
+        {
+          "screen": 1,
+          "alternate": false
+        },
+        {
+          "screen": 2,
+          "alternate": false
+        },
+        {
+          "screen": 3,
+          "alternate": false
+        },
+        {
+          "screen": 4,
+          "alternate": false
+        },
+        {
+          "screen": 5,
+          "alternate": false
+        },
+        {
+          "screen": 6,
+          "alternate": false
+        },
+        {
+          "screen": 7,
+          "alternate": false
+        },
+        {
+          "screen": 8,
+          "alternate": false
+        },
+        {
+          "screen": 9,
+          "alternate": false
+        },
+        {
+          "screen": 10,
+          "alternate": false
+        },
+        {
+          "screen": 11,
+          "alternate": true
+        },
+        {
+          "screen": 12,
+          "alternate": true
+        }
+      ],
+      "sha256": "27adbaae12154291b53f2c8bb042e8f43c4573d5778becf99b81d2f562863eb1",
+      "file_offset": 161552
+    },
+    {
+      "stage": 1,
+      "name": "Base 1",
+      "kind": 2,
+      "screens": 6,
+      "frames": 21,
+      "width": 2688,
+      "height": 112,
+      "columns": 168,
+      "rows": 7,
+      "tiles": 147,
+      "map_bytes": 2352,
+      "atlas_bytes": 18816,
+      "atlas_offset": 2352,
+      "bank_bytes": 21168,
+      "spiram_start": 94208,
+      "spiram_peak": 115376,
+      "spiram_free": 15696,
+      "palette": [
+        0,
+        0,
+        91,
+        16,
+        81,
+        173,
+        5,
+        10,
+        255,
+        175,
+        128,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "initial_camera": 0,
+      "frame_labels": [
+        {
+          "room": 0,
+          "phase": 0
+        },
+        {
+          "room": 0,
+          "phase": 1
+        },
+        {
+          "room": 0,
+          "phase": 2
+        },
+        {
+          "room": 0,
+          "phase": 3
+        },
+        {
+          "room": 1,
+          "phase": 0
+        },
+        {
+          "room": 1,
+          "phase": 1
+        },
+        {
+          "room": 1,
+          "phase": 2
+        },
+        {
+          "room": 1,
+          "phase": 3
+        },
+        {
+          "room": 2,
+          "phase": 0
+        },
+        {
+          "room": 2,
+          "phase": 1
+        },
+        {
+          "room": 2,
+          "phase": 2
+        },
+        {
+          "room": 2,
+          "phase": 3
+        },
+        {
+          "room": 3,
+          "phase": 0
+        },
+        {
+          "room": 3,
+          "phase": 1
+        },
+        {
+          "room": 3,
+          "phase": 2
+        },
+        {
+          "room": 3,
+          "phase": 3
+        },
+        {
+          "room": 4,
+          "phase": 0
+        },
+        {
+          "room": 4,
+          "phase": 1
+        },
+        {
+          "room": 4,
+          "phase": 2
+        },
+        {
+          "room": 4,
+          "phase": 3
+        },
+        {
+          "room": 5,
+          "phase": 0,
+          "boss": true
+        }
+      ],
+      "sha256": "d9b2758912b7923ae75e25e65ef34ec7e3a39cb643475b26a345bd2d67e8554a",
+      "file_offset": 170816
+    },
+    {
+      "stage": 2,
+      "name": "Waterfall",
+      "kind": 1,
+      "screens": 9,
+      "frames": 9,
+      "width": 128,
+      "height": 1080,
+      "columns": 8,
+      "rows": 68,
+      "tiles": 120,
+      "map_bytes": 1088,
+      "atlas_bytes": 15360,
+      "atlas_offset": 1088,
+      "bank_bytes": 16448,
+      "spiram_start": 94208,
+      "spiram_peak": 110656,
+      "spiram_free": 20416,
+      "palette": [
+        0,
+        0,
+        3,
+        16,
+        240,
+        40,
+        160,
+        81,
+        28,
+        91,
+        111,
+        173,
+        255,
+        10,
+        14,
+        5
+      ],
+      "initial_camera": 964,
+      "frame_labels": [
+        {
+          "screen": 0,
+          "alternate": false
+        },
+        {
+          "screen": 1,
+          "alternate": false
+        },
+        {
+          "screen": 2,
+          "alternate": false
+        },
+        {
+          "screen": 3,
+          "alternate": false
+        },
+        {
+          "screen": 4,
+          "alternate": false
+        },
+        {
+          "screen": 5,
+          "alternate": false
+        },
+        {
+          "screen": 6,
+          "alternate": false
+        },
+        {
+          "screen": 7,
+          "alternate": true
+        },
+        {
+          "screen": 8,
+          "alternate": true
+        }
+      ],
+      "sha256": "26892c55fb359e4ae99410160bd21ffdd7fd41e32d6ccdeae06e0976b2262a1a",
+      "file_offset": 191984
+    },
+    {
+      "stage": 3,
+      "name": "Base 2",
+      "kind": 2,
+      "screens": 9,
+      "frames": 33,
+      "width": 4224,
+      "height": 112,
+      "columns": 264,
+      "rows": 7,
+      "tiles": 148,
+      "map_bytes": 3696,
+      "atlas_bytes": 18944,
+      "atlas_offset": 3696,
+      "bank_bytes": 22640,
+      "spiram_start": 94208,
+      "spiram_peak": 116848,
+      "spiram_free": 14224,
+      "palette": [
+        0,
+        0,
+        91,
+        5,
+        81,
+        16,
+        173,
+        255,
+        28,
+        183,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "initial_camera": 0,
+      "frame_labels": [
+        {
+          "room": 0,
+          "phase": 0
+        },
+        {
+          "room": 0,
+          "phase": 1
+        },
+        {
+          "room": 0,
+          "phase": 2
+        },
+        {
+          "room": 0,
+          "phase": 3
+        },
+        {
+          "room": 1,
+          "phase": 0
+        },
+        {
+          "room": 1,
+          "phase": 1
+        },
+        {
+          "room": 1,
+          "phase": 2
+        },
+        {
+          "room": 1,
+          "phase": 3
+        },
+        {
+          "room": 2,
+          "phase": 0
+        },
+        {
+          "room": 2,
+          "phase": 1
+        },
+        {
+          "room": 2,
+          "phase": 2
+        },
+        {
+          "room": 2,
+          "phase": 3
+        },
+        {
+          "room": 3,
+          "phase": 0
+        },
+        {
+          "room": 3,
+          "phase": 1
+        },
+        {
+          "room": 3,
+          "phase": 2
+        },
+        {
+          "room": 3,
+          "phase": 3
+        },
+        {
+          "room": 4,
+          "phase": 0
+        },
+        {
+          "room": 4,
+          "phase": 1
+        },
+        {
+          "room": 4,
+          "phase": 2
+        },
+        {
+          "room": 4,
+          "phase": 3
+        },
+        {
+          "room": 5,
+          "phase": 0
+        },
+        {
+          "room": 5,
+          "phase": 1
+        },
+        {
+          "room": 5,
+          "phase": 2
+        },
+        {
+          "room": 5,
+          "phase": 3
+        },
+        {
+          "room": 6,
+          "phase": 0
+        },
+        {
+          "room": 6,
+          "phase": 1
+        },
+        {
+          "room": 6,
+          "phase": 2
+        },
+        {
+          "room": 6,
+          "phase": 3
+        },
+        {
+          "room": 7,
+          "phase": 0
+        },
+        {
+          "room": 7,
+          "phase": 1
+        },
+        {
+          "room": 7,
+          "phase": 2
+        },
+        {
+          "room": 7,
+          "phase": 3
+        },
+        {
+          "room": 8,
+          "phase": 0,
+          "boss": true
+        }
+      ],
+      "sha256": "e906c51b35bd738c7f4783631b6afcc0377f7d2b86c5fb144453412db5ab5459",
+      "file_offset": 208432
+    },
+    {
+      "stage": 4,
+      "name": "Snow Field",
+      "kind": 0,
+      "screens": 21,
+      "frames": 21,
+      "width": 2688,
+      "height": 112,
+      "columns": 168,
+      "rows": 7,
+      "tiles": 78,
+      "map_bytes": 2352,
+      "atlas_bytes": 9984,
+      "atlas_offset": 2352,
+      "bank_bytes": 12336,
+      "spiram_start": 94208,
+      "spiram_peak": 106544,
+      "spiram_free": 24528,
+      "palette": [
+        0,
+        0,
+        173,
+        160,
+        255,
+        128,
+        16,
+        255,
+        14,
+        227,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "initial_camera": 0,
+      "frame_labels": [
+        {
+          "screen": 0,
+          "alternate": false
+        },
+        {
+          "screen": 1,
+          "alternate": false
+        },
+        {
+          "screen": 2,
+          "alternate": false
+        },
+        {
+          "screen": 3,
+          "alternate": false
+        },
+        {
+          "screen": 4,
+          "alternate": false
+        },
+        {
+          "screen": 5,
+          "alternate": false
+        },
+        {
+          "screen": 6,
+          "alternate": false
+        },
+        {
+          "screen": 7,
+          "alternate": false
+        },
+        {
+          "screen": 8,
+          "alternate": false
+        },
+        {
+          "screen": 9,
+          "alternate": false
+        },
+        {
+          "screen": 10,
+          "alternate": false
+        },
+        {
+          "screen": 11,
+          "alternate": false
+        },
+        {
+          "screen": 12,
+          "alternate": false
+        },
+        {
+          "screen": 13,
+          "alternate": false
+        },
+        {
+          "screen": 14,
+          "alternate": false
+        },
+        {
+          "screen": 15,
+          "alternate": false
+        },
+        {
+          "screen": 16,
+          "alternate": false
+        },
+        {
+          "screen": 17,
+          "alternate": false
+        },
+        {
+          "screen": 18,
+          "alternate": false
+        },
+        {
+          "screen": 19,
+          "alternate": true
+        },
+        {
+          "screen": 20,
+          "alternate": true
+        }
+      ],
+      "sha256": "5c05ca658b877ed8251357c4410af6bc285947545814b66b619758bc366e53e1",
+      "file_offset": 231072
+    },
+    {
+      "stage": 5,
+      "name": "Energy Zone",
+      "kind": 0,
+      "screens": 13,
+      "frames": 13,
+      "width": 1664,
+      "height": 112,
+      "columns": 104,
+      "rows": 7,
+      "tiles": 105,
+      "map_bytes": 1456,
+      "atlas_bytes": 13440,
+      "atlas_offset": 1456,
+      "bank_bytes": 14896,
+      "spiram_start": 94208,
+      "spiram_peak": 109104,
+      "spiram_free": 21968,
+      "palette": [
+        0,
+        0,
+        91,
+        137,
+        255,
+        173,
+        40,
+        255,
+        196,
+        14,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "initial_camera": 0,
+      "frame_labels": [
+        {
+          "screen": 0,
+          "alternate": false
+        },
+        {
+          "screen": 1,
+          "alternate": false
+        },
+        {
+          "screen": 2,
+          "alternate": false
+        },
+        {
+          "screen": 3,
+          "alternate": false
+        },
+        {
+          "screen": 4,
+          "alternate": false
+        },
+        {
+          "screen": 5,
+          "alternate": false
+        },
+        {
+          "screen": 6,
+          "alternate": false
+        },
+        {
+          "screen": 7,
+          "alternate": false
+        },
+        {
+          "screen": 8,
+          "alternate": false
+        },
+        {
+          "screen": 9,
+          "alternate": false
+        },
+        {
+          "screen": 10,
+          "alternate": false
+        },
+        {
+          "screen": 11,
+          "alternate": true
+        },
+        {
+          "screen": 12,
+          "alternate": true
+        }
+      ],
+      "sha256": "5a925309c9c9e27fb1a81edb2391571b684ca92f09966d88471e24f1254afb36",
+      "file_offset": 243408
+    },
+    {
+      "stage": 6,
+      "name": "Hangar",
+      "kind": 0,
+      "screens": 15,
+      "frames": 15,
+      "width": 1920,
+      "height": 112,
+      "columns": 120,
+      "rows": 7,
+      "tiles": 102,
+      "map_bytes": 1680,
+      "atlas_bytes": 13056,
+      "atlas_offset": 1680,
+      "bank_bytes": 14736,
+      "spiram_start": 94208,
+      "spiram_peak": 108944,
+      "spiram_free": 22128,
+      "palette": [
+        0,
+        0,
+        5,
+        91,
+        173,
+        255,
+        103,
+        21,
+        16,
+        255,
+        14,
+        130,
+        96,
+        196,
+        223,
+        0
+      ],
+      "initial_camera": 0,
+      "frame_labels": [
+        {
+          "screen": 0,
+          "alternate": false
+        },
+        {
+          "screen": 1,
+          "alternate": false
+        },
+        {
+          "screen": 2,
+          "alternate": false
+        },
+        {
+          "screen": 3,
+          "alternate": false
+        },
+        {
+          "screen": 4,
+          "alternate": false
+        },
+        {
+          "screen": 5,
+          "alternate": false
+        },
+        {
+          "screen": 6,
+          "alternate": false
+        },
+        {
+          "screen": 7,
+          "alternate": false
+        },
+        {
+          "screen": 8,
+          "alternate": false
+        },
+        {
+          "screen": 9,
+          "alternate": false
+        },
+        {
+          "screen": 10,
+          "alternate": false
+        },
+        {
+          "screen": 11,
+          "alternate": false
+        },
+        {
+          "screen": 12,
+          "alternate": false
+        },
+        {
+          "screen": 13,
+          "alternate": true
+        },
+        {
+          "screen": 14,
+          "alternate": true
+        }
+      ],
+      "sha256": "2248d748f59dffddf07857256a549ab9a15d39e1159e75b8c364456a0233faac",
+      "file_offset": 258304
+    },
+    {
+      "stage": 7,
+      "name": "Alien Lair",
+      "kind": 0,
+      "screens": 11,
+      "frames": 11,
+      "width": 1408,
+      "height": 112,
+      "columns": 88,
+      "rows": 7,
+      "tiles": 87,
+      "map_bytes": 1232,
+      "atlas_bytes": 11136,
+      "atlas_offset": 1232,
+      "bank_bytes": 12368,
+      "spiram_start": 94208,
+      "spiram_peak": 106576,
+      "spiram_free": 24496,
+      "palette": [
+        0,
+        0,
+        3,
+        130,
+        91,
+        5,
+        70,
+        173,
+        68,
+        196,
+        175,
+        28,
+        239,
+        160,
+        14,
+        0
+      ],
+      "initial_camera": 0,
+      "frame_labels": [
+        {
+          "screen": 0,
+          "alternate": false
+        },
+        {
+          "screen": 1,
+          "alternate": false
+        },
+        {
+          "screen": 2,
+          "alternate": false
+        },
+        {
+          "screen": 3,
+          "alternate": false
+        },
+        {
+          "screen": 4,
+          "alternate": false
+        },
+        {
+          "screen": 5,
+          "alternate": false
+        },
+        {
+          "screen": 6,
+          "alternate": false
+        },
+        {
+          "screen": 7,
+          "alternate": false
+        },
+        {
+          "screen": 8,
+          "alternate": false
+        },
+        {
+          "screen": 9,
+          "alternate": true
+        },
+        {
+          "screen": 10,
+          "alternate": true
+        }
+      ],
+      "sha256": "19017fc293bfed6ae00cd6d4cd82b1b3ab753cc9e3a4ca417552baec9d9e446b",
+      "file_offset": 273040
+    }
+  ],
+  "scope": "All-stage background tour; Jungle gameplay remains separately playable; other level gameplay is not ported"
+}

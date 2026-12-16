@@ -1,0 +1,164 @@
+{
+  "passed": true,
+  "matched_game_steps": 200,
+  "steps": [
+    257,
+    260
+  ],
+  "subframe_slices": 3160,
+  "steady": [
+    {
+      "30": {
+        "jungle_fields": 419,
+        "jungle_presented": 15,
+        "jungle_late_draws": 0
+      },
+      "60": {
+        "jungle_fields": 449,
+        "jungle_presented": 30,
+        "jungle_late_draws": 0
+      },
+      "90": {
+        "jungle_fields": 481,
+        "jungle_presented": 46,
+        "jungle_late_draws": 0
+      },
+      "200": {
+        "jungle_fields": 609,
+        "jungle_presented": 110,
+        "jungle_late_draws": 0
+      }
+    },
+    {
+      "30": {
+        "jungle_fields": 419,
+        "jungle_presented": 15,
+        "jungle_late_draws": 0
+      },
+      "60": {
+        "jungle_fields": 449,
+        "jungle_presented": 30,
+        "jungle_late_draws": 0
+      },
+      "90": {
+        "jungle_fields": 480,
+        "jungle_presented": 46,
+        "jungle_late_draws": 0
+      },
+      "200": {
+        "jungle_fields": 606,
+        "jungle_presented": 109,
+        "jungle_late_draws": 0
+      }
+    }
+  ],
+  "timing": [
+    {
+      "audio_underruns": 0,
+      "pcm_underruns": 0,
+      "video_misses": 0,
+      "jungle_fields": 879,
+      "jungle_presented": 141,
+      "jungle_late_draws": 0
+    },
+    {
+      "audio_underruns": 0,
+      "pcm_underruns": 0,
+      "video_misses": 0,
+      "jungle_fields": 879,
+      "jungle_presented": 141,
+      "jungle_late_draws": 0
+    }
+  ],
+  "progress": [
+    [
+      {
+        "frame": 0,
+        "camera": 0,
+        "players": [
+          48,
+          80
+        ],
+        "deaths": 0,
+        "boss": 0
+      }
+    ],
+    [
+      {
+        "frame": 0,
+        "camera": 0,
+        "players": [
+          48,
+          80
+        ],
+        "deaths": 0,
+        "boss": 0
+      }
+    ]
+  ],
+  "final_game": [
+    {
+      "camera": 90,
+      "boss_phase": 0,
+      "players": [
+        186,
+        218
+      ],
+      "deaths": 0
+    },
+    {
+      "camera": 93,
+      "boss_phase": 0,
+      "players": [
+        189,
+        221
+      ],
+      "deaths": 0
+    }
+  ],
+  "full_jungle_clear": false,
+  "avr_host_steps": 200,
+  "checks": [
+    5,
+    4
+  ],
+  "checksum_wait_recovered": true,
+  "desync_detected": [
+    true,
+    true
+  ],
+  "corruption_injected": true,
+  "returned_to_menu": [
+    true,
+    true
+  ],
+  "uart_pause_tail": 13,
+  "hardware_rx_slots": 2,
+  "lost_reply_recovered": true,
+  "escaped_notification": true,
+  "stack": [
+    {
+      "ok": 1,
+      "minimum_sp": 4198,
+      "word_pc": 16075,
+      "cycle": 414198685,
+      "instructions": 252996422,
+      "sph_pairs": 1000,
+      "raw_minimum_sp": 4198,
+      "gap_bytes": 282
+    },
+    {
+      "ok": 1,
+      "minimum_sp": 4198,
+      "word_pc": 16075,
+      "cycle": 389403005,
+      "instructions": 253007015,
+      "sph_pairs": 1022,
+      "raw_minimum_sp": 4198,
+      "gap_bytes": 282
+    }
+  ],
+  "uze_sha256": "1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1",
+  "hardware_tested": false,
+  "backend": "Real ESP endpoint; in-process peer transport; actual AVR game and timed UART/PA7"
+}

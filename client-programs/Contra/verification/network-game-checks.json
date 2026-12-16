@@ -1,0 +1,434 @@
+{
+  "passed": true,
+  "matched_game_steps": 3500,
+  "steps": [
+    3500,
+    3503
+  ],
+  "subframe_slices": 18624,
+  "steady": [
+    {
+      "30": {
+        "jungle_fields": 419,
+        "jungle_presented": 15,
+        "jungle_late_draws": 0
+      },
+      "60": {
+        "jungle_fields": 449,
+        "jungle_presented": 30,
+        "jungle_late_draws": 0
+      },
+      "90": {
+        "jungle_fields": 481,
+        "jungle_presented": 46,
+        "jungle_late_draws": 0
+      },
+      "200": {
+        "jungle_fields": 609,
+        "jungle_presented": 110,
+        "jungle_late_draws": 0
+      },
+      "400": {
+        "jungle_fields": 812,
+        "jungle_presented": 210,
+        "jungle_late_draws": 4
+      },
+      "600": {
+        "jungle_fields": 1015,
+        "jungle_presented": 302,
+        "jungle_late_draws": 23
+      },
+      "1000": {
+        "jungle_fields": 1421,
+        "jungle_presented": 504,
+        "jungle_late_draws": 25
+      },
+      "2000": {
+        "jungle_fields": 2437,
+        "jungle_presented": 981,
+        "jungle_late_draws": 84
+      },
+      "3000": {
+        "jungle_fields": 3452,
+        "jungle_presented": 1457,
+        "jungle_late_draws": 143
+      }
+    },
+    {
+      "30": {
+        "jungle_fields": 419,
+        "jungle_presented": 15,
+        "jungle_late_draws": 0
+      },
+      "60": {
+        "jungle_fields": 449,
+        "jungle_presented": 30,
+        "jungle_late_draws": 0
+      },
+      "90": {
+        "jungle_fields": 480,
+        "jungle_presented": 46,
+        "jungle_late_draws": 0
+      },
+      "200": {
+        "jungle_fields": 606,
+        "jungle_presented": 109,
+        "jungle_late_draws": 0
+      },
+      "400": {
+        "jungle_fields": 809,
+        "jungle_presented": 208,
+        "jungle_late_draws": 5
+      },
+      "600": {
+        "jungle_fields": 1012,
+        "jungle_presented": 300,
+        "jungle_late_draws": 24
+      },
+      "1000": {
+        "jungle_fields": 1418,
+        "jungle_presented": 502,
+        "jungle_late_draws": 26
+      },
+      "2000": {
+        "jungle_fields": 2434,
+        "jungle_presented": 979,
+        "jungle_late_draws": 85
+      },
+      "3000": {
+        "jungle_fields": 3449,
+        "jungle_presented": 1454,
+        "jungle_late_draws": 146
+      }
+    }
+  ],
+  "timing": [
+    {
+      "audio_underruns": 0,
+      "pcm_underruns": 0,
+      "video_misses": 0,
+      "jungle_fields": 3962,
+      "jungle_presented": 1685,
+      "jungle_late_draws": 150
+    },
+    {
+      "audio_underruns": 0,
+      "pcm_underruns": 0,
+      "video_misses": 0,
+      "jungle_fields": 3962,
+      "jungle_presented": 1682,
+      "jungle_late_draws": 152
+    }
+  ],
+  "progress": [
+    [
+      {
+        "frame": 0,
+        "camera": 0,
+        "players": [
+          48,
+          80
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 300,
+        "camera": 134,
+        "players": [
+          230,
+          262
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 600,
+        "camera": 434,
+        "players": [
+          530,
+          562
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 900,
+        "camera": 734,
+        "players": [
+          829,
+          862
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 1200,
+        "camera": 1034,
+        "players": [
+          1126,
+          1162
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 1500,
+        "camera": 1333,
+        "players": [
+          1426,
+          1461
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 1800,
+        "camera": 1633,
+        "players": [
+          1725,
+          1761
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 2100,
+        "camera": 1932,
+        "players": [
+          2023,
+          2060
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 2400,
+        "camera": 2228,
+        "players": [
+          2320,
+          2356
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 2700,
+        "camera": 2466,
+        "players": [
+          2593,
+          2594
+        ],
+        "deaths": 1,
+        "boss": 0
+      },
+      {
+        "frame": 3000,
+        "camera": 2745,
+        "players": [
+          2873,
+          2827
+        ],
+        "deaths": 2,
+        "boss": 0
+      },
+      {
+        "frame": 3300,
+        "camera": 3024,
+        "players": [
+          3152,
+          3124
+        ],
+        "deaths": 2,
+        "boss": 0
+      }
+    ],
+    [
+      {
+        "frame": 0,
+        "camera": 0,
+        "players": [
+          48,
+          80
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 300,
+        "camera": 134,
+        "players": [
+          230,
+          262
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 600,
+        "camera": 434,
+        "players": [
+          530,
+          562
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 900,
+        "camera": 734,
+        "players": [
+          829,
+          862
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 1200,
+        "camera": 1034,
+        "players": [
+          1126,
+          1162
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 1500,
+        "camera": 1333,
+        "players": [
+          1426,
+          1461
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 1800,
+        "camera": 1633,
+        "players": [
+          1725,
+          1761
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 2100,
+        "camera": 1932,
+        "players": [
+          2023,
+          2060
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 2400,
+        "camera": 2228,
+        "players": [
+          2320,
+          2356
+        ],
+        "deaths": 0,
+        "boss": 0
+      },
+      {
+        "frame": 2700,
+        "camera": 2466,
+        "players": [
+          2593,
+          2594
+        ],
+        "deaths": 1,
+        "boss": 0
+      },
+      {
+        "frame": 3000,
+        "camera": 2745,
+        "players": [
+          2873,
+          2827
+        ],
+        "deaths": 2,
+        "boss": 0
+      },
+      {
+        "frame": 3300,
+        "camera": 3024,
+        "players": [
+          3152,
+          3124
+        ],
+        "deaths": 2,
+        "boss": 0
+      }
+    ]
+  ],
+  "final_game": [
+    {
+      "camera": 3072,
+      "boss_phase": 9,
+      "players": [
+        3302,
+        3271
+      ],
+      "deaths": 3
+    },
+    {
+      "camera": 3072,
+      "boss_phase": 9,
+      "players": [
+        3302,
+        3271
+      ],
+      "deaths": 3
+    }
+  ],
+  "full_jungle_clear": true,
+  "avr_host_steps": 3500,
+  "checks": [
+    55,
+    54
+  ],
+  "checksum_wait_recovered": true,
+  "desync_detected": [
+    false,
+    false
+  ],
+  "corruption_injected": false,
+  "returned_to_menu": [
+    false,
+    false
+  ],
+  "uart_pause_tail": 13,
+  "hardware_rx_slots": 2,
+  "lost_reply_recovered": true,
+  "escaped_notification": true,
+  "stack": [
+    {
+      "ok": 1,
+      "minimum_sp": 4182,
+      "word_pc": 16075,
+      "cycle": 1447511871,
+      "instructions": 1479639884,
+      "sph_pairs": 13606,
+      "raw_minimum_sp": 4182,
+      "gap_bytes": 266
+    },
+    {
+      "ok": 1,
+      "minimum_sp": 4182,
+      "word_pc": 16075,
+      "cycle": 1446081351,
+      "instructions": 1479647645,
+      "sph_pairs": 13605,
+      "raw_minimum_sp": 4182,
+      "gap_bytes": 266
+    }
+  ],
+  "uze_sha256": "1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1",
+  "hardware_tested": false,
+  "backend": "Real ESP endpoint; in-process peer transport; actual AVR game and timed UART/PA7"
+}
