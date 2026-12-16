@@ -1,6 +1,7 @@
 #include "byte_compare.h"
 /* Portable embedded-UZE archive validator/loader; AVR transport is in storage.c. */
 #include "archive.h"
+#include "campaign.h"
 #include "spi_layout.h"
 #ifdef MM_ACTOR_PAIR_ART
 #include "actor_art_pairs.h"
@@ -109,7 +110,7 @@ uint8_t MmArchiveOpen(MmArchive *a,uint32_t file_bytes,uint8_t *b){
     if(MM_BYTES_DIFFER(b,MM_UZE_SIGNATURE,6) || b[6]!=1 || b[7]!=0 || !u32(b+8) || u32(b+8)>61440)return MM_ARCHIVE_UZE;
     if(!MmArchiveRead(0x195,b,4))return MM_ARCHIVE_IO;
     uint32_t bytes=u32(b);
-    if(bytes!=MM_BOUND_BYTES || file_bytes<MM_ARCHIVE_BASE || bytes!=file_bytes-MM_ARCHIVE_BASE)return MM_ARCHIVE_UZE;
+    if(bytes!=MM_CAMPAIGN_PAYLOAD_BYTES || file_bytes<MM_ARCHIVE_BASE || bytes!=file_bytes-MM_ARCHIVE_BASE)return MM_ARCHIVE_UZE;
     if(!read_at(0,b,64))return MM_ARCHIVE_IO;
     /* Exact fixed header preserves the complete source SHA identity and
        disallows a different catalog before source offsets can be selected. */

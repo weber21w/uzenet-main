@@ -278,6 +278,7 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
     MmBlackFrame frame={.course=s->course,.clock=s->world_clock,.slot=slot,.disabled=MmWorldRngDisabled(),
         .terrain_phase=s->terrain_phase,.platform_phase=s->platform_phase,.surface_grip=grip,.goal_eligible=goal};
 #ifdef MM_WORLD_HAZARD40
+#if DIRECT_COURSE == 4
     if(work->state.actor.behavior>=31 && work->state.actor.behavior<=33){
         if(!MmSillyControllerWork(&work->state,work->players,&frame,&work->effects,
              &mm_world_rng_work->state.random,&mm_world_rng_work->frame.entropy))return 0;
@@ -288,7 +289,15 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
         return 1;
     }else if(work->state.actor.behavior==35){
         if(!MmNpc35ControllerWork(&work->state,work->players,&frame,&work->effects))return 0;
-    }else if(!MmActorControllerWork(&work->state,work->players,&frame,&work->effects))return 0;
+    }
+#else
+    if(0){}
+#endif
+#if DIRECT_COURSE == 4
+    else return 0; /* Bound C4 spawn stream contains Silly/NPC35 only. */
+#else
+    else if(!MmActorControllerWork(&work->state,work->players,&frame,&work->effects))return 0;
+#endif
 #else
     if(!MmBlackControllerWork(&work->state,work->players,&frame,&work->effects))return 0;
 #endif

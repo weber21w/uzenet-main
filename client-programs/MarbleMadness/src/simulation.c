@@ -1,5 +1,7 @@
 /* Live simulation using the terrain/world loaded from the embedded UZE. */
 #include "sim.h"
+#include "config.h"
+#include "campaign.h"
 #include "spi_terrain.h"
 #include "terrain.h"
 #include "world_data.h"
@@ -41,7 +43,7 @@ uint8_t MmDirectLiveTick(void){
 uint8_t MmDirectLiveInit(void){
     extern uint8_t vram[];
     MmAssetRange *ranges=(MmAssetRange *)(void *)(vram+256);
-    if(MmTerrainReadyPrepare(ranges,4,vram+320))return 0;
-    if(!MmWorldDataBind(ranges+4,4))return 0;
-    return SimInitCourse(&game,4,2);
+    if(MmTerrainReadyPrepare(ranges,DIRECT_COURSE,vram+320))return 0;
+    if(!MmWorldDataBind(ranges+4,DIRECT_COURSE))return 0;
+    return MmCampaignInit();
 }

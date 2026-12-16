@@ -1,97 +1,60 @@
-# Marble Madness for Uzebox
+# Marble Madness campaign development
 
-A local two-player course-4 development preview. Both marbles start on the
-native spawn platform, race through the course and transport, and reach GOAL.
-Live timers, camera tracking, finish places, final scores and Start retry are
-connected. The display is 224 × 192 with 39 composite RAM tiles.
+[Download the campaign preview](https://uzenet.us/downloads/marble-madness-campaign-preview-20261216/MarbleMadness.uze) or use
+[release/MarbleMadness.uze](release/MarbleMadness.uze). Only that UZE goes on the SD card.
 
-[Download the current preview from uzenet.us](https://uzenet.us/downloads/marble-madness-course4-race-20261216/MarbleMadness.uze),
-or use [the packaged ROM in this repository](release/MarbleMadness.uze).
+Two real emulated controllers completed Practice (3,875 updates) and Silly
+(1,262 updates, no deaths), then advanced naturally into Beginner and Ultimate.
+Neither run missed a frame or overflowed the RAM tiles. All six openings,
+course-transition fixtures, held-chord and damaged-image checks passed.
+Qualification is scoped in [validation.json](validation.json); a complete
+natural six-course race has not been qualified.
 
-Copy **only `MarbleMadness.uze`** to the SD-card root and retain its filename.
-Its complete asset payload is appended using packrom's `dependency=` support.
+![Practice start](screenshots/practice.png)
+
+This development version connects six course starts and results-to-next-course
+progression for two local players. It starts at Practice. It is not a completed
+game: actor types 10, 16 and 41 and their children still require implementation;
+additional Silly NPC/particle presentation, sound and online play are unfinished.
+Physical hardware has not been qualified.
+
+The display remains 224 by 192, with 39 composite RAM tiles. Each course uses
+its own flash artwork and application image. The resident Bootloader 5 changes
+images between races; expect its programming screen during that pause. Image
+checksums are validated before the request. Scores, time, player survival and
+native RNG state cross the load in a checked SPI RAM handoff. Practice keeps static
+rail pixels in flash and reapplies them over marbles behind the railings.
+
+## Build and install
+
+Install Python 3.10+, AVR GCC/binutils, avr-libc, a host C++ compiler and Make.
+The generated course artwork is included: an SDK checkout, original NES ROM,
+Python packages and a network connection are not needed for a build.
+
+```
+make verify
+```
+
+Copy **only `build/MarbleMadness.uze`** to the SD-card root, retaining that
+filename. This padded UZE contains all six application images and the complete
+asset payload through packrom's `dependency=` support. The intermediate DAT
+files and course images are build products, not additional SD installation files.
 Requires Bootloader 5.0.06 or later, 128 KiB SPI RAM and two controllers.
-
-![Native course-4 start](screenshots/course4.png)
 
 ## Controls
 
-- Each D-pad rolls its marble; hold A to boost.
-- Player one's Start pauses/resumes.
-- Start+Select restarts the course through the loading screen.
-- After both players finish or time out, release and press Start to retry.
-- Hold only player one's Select during initial loading for the dense development arena.
+- Each player's D-pad rolls its marble; A boosts.
+- Player one's Start pauses or resumes during a race.
+- On results, release and press Start to continue if someone finished.
+- After Ultimate, or when both players time out, Start begins a fresh Practice
+  campaign. A timed-out player stays out of subsequent courses until that reset.
+- Start+Select begins a fresh campaign.
+- For development, hold Start+Select with Left/Right/Up/Down/A/B to start
+  Practice/Beginner/Intermediate/Aerial/Silly/Ultimate respectively, without carry.
 
-This preview boots directly into two-player course 4. Campaign progression,
-remaining courses and behaviors, active audio and online play are unfinished.
-Physical hardware has not been qualified.
+## Validation scope
 
-## Build
-
-Install Python 3.10 or later, AVR GCC/binutils, avr-libc, a host C++ compiler
-and Make. The recorded release was built with AVR GCC 5.4.0. No external
-Uzebox SDK checkout, original NES ROM, Python packages or network connection
-is required to build this folder.
-
-```sh
-make
-```
-
-The output is `build/MarbleMadness.uze`. The builder compiles the bundled
-packrom and selected game/kernel sources, then packages and pads the UZE with
-its asset dependency. Repeating `make` rebuilds the editable sources.
-
-```sh
-make verify-release
-```
-
-This rebuilds and checks both the output and `release/MarbleMadness.uze` against
-the qualified SHA-256, application CRC/padding and embedded payload. Source
-changes can be built normally; they need fresh gameplay/timing qualification
-before updating the recorded release and its verification claims.
-
-## Source layout
-
-- `src/`: selected renderer, streamed pose adapter, timers, results, loader integration and silent mixer.
-- `simulation/`: motion, terrain, world, actors, RNG and respawn/transport logic.
-- `storage/` and `asm/`: single-UZE Bootloader 5 transport, catalog and SPI helpers.
-- `kernel/`: required Uzebox kernel sources and Mode 3 raster inputs.
-- `assets/`: generated flash artwork, reference binaries, terrain headers and embedded payload.
-- `generated/`: required course rules, checkpoints and shared constants.
-- `tools/`: standalone builder, cycle-preserving branch protection, packaging verifier and packrom source.
-- `release/`: the qualified single UZE, checksum and package manifest.
-
-The builder compiles `assets/assets.c` and `assets/tiles.S`; the `.bin` files
-retain the corresponding generated reference data. Build outputs and caches
-are ignored by Git. Original source notices are retained; see `LICENSE`.
-
-## Recorded verification
-
-These results apply to SHA-256
-`fc8475afc7cee26c8bb8ad4cba04f36177e0f53dc4ad18a6835022db32cd6916`.
-The standalone build in this folder reproduces that exact ROM.
-
-| Check | Result |
-| --- | --- |
-| Complete controller-driven local race | 1,262 updates; blue first, red second; neither player died |
-| Canonical state, native sprite records and pixels | Matched each update; selected actual raster captures passed |
-| Camera coverage | Y=936 down to 0 |
-| Final scores | Blue 7,460; red 2,360 |
-| Results and Start retry | Passed with the final snapshot frozen |
-| Opening / dense scenes | 600 updates each; zero missed deadlines |
-| All 39 RAM tiles | 232-update capacity regression passed |
-| Pose expansion / timer rows | 208 / 700 linked cases passed |
-| ROM/RAM pixel pipeline | 112 linked cases; six cycles per pixel |
-| Minimum measured unused live stack | 128 bytes |
-
-The winning run, opening, timeout and capacity regression used actual emulated
-controllers without canonical, camera, SPI, OAM, GPIO or pad-variable injection.
-The dense benchmark uses its recorded controller-variable overrides after real
-Select-held startup. These checks cover these routes/scenes; they do not
-establish every layout or physical hardware. The qualification summary is in
-`validation.json`; the packaging verifier is independent of that gameplay run.
-
-Program size is 61,368 bytes, leaving 72 application flash bytes. Static SRAM
-is 3,710 bytes. The UZE is 560,640 bytes, including 498,688 embedded asset bytes.
-
-![Controller-driven race results](screenshots/results.png)
+The development workspace retains per-ROM emulator reports. Opening checks,
+terminal-state transition fixtures and naturally completed races are distinct
+claims. See the workspace campaign progress report for the current evidence.
+The earlier course-4 race ROM is preserved in [release/course4-20261216](release/course4-20261216). Its exact standalone source is available at [commit 908b8597](https://github.com/weber21w/uzenet-main/tree/908b8597eb7b4c7276f18b58b529c652e00d5167/client-programs/MarbleMadness).

@@ -172,6 +172,7 @@ packed_ram_to_rom:
     # The ordinary pixel entry remains cycle-identical. The first seven
     # physical lines use four font bytes and no composite RAM tile slots.
     hud = """
+.section .text
 .global direct_hud_scanline
 .global direct_hud_first_pixel
 .global direct_hud_left_bits

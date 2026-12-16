@@ -13,7 +13,7 @@ extern volatile uint16_t direct_view_top;
 extern volatile uint8_t direct_fine_y,direct_view_limited;
 extern volatile uint8_t direct_cell_count,direct_paused;
 extern volatile uint16_t direct_frame;
-extern const uint8_t direct_pose_cells[] PROGMEM,direct_silly_poses[] PROGMEM;
+extern const uint8_t direct_pose_cells[] PROGMEM,direct_actor_poses[] PROGMEM,direct_actor_frames[] PROGMEM;
 extern const uint16_t direct_pose_offsets[] PROGMEM;
 volatile uint8_t direct_scene_error,direct_pad_override;
 typedef struct __attribute__((packed)){uint8_t x,y,pose,owner;} ScenePose;
@@ -29,7 +29,7 @@ extern void MmDirectEmitPose(const uint8_t *,uint8_t *,const ScenePose *,uint8_t
 void MmDirectBuildScene(void){
     uint8_t count=0;direct_cell_count=0;direct_pose_count=0;direct_scene_error=0;
     direct_frame=game.frame;direct_paused=game.paused;
-    if(game.course!=4){direct_scene_error=1;return;}
+    if(game.course!=DIRECT_COURSE){direct_scene_error=1;return;}
     if(mm_world_live>=MM_WORLD_VERSION_BANKS){direct_scene_error=2;return;}
     uint16_t top=game.camera;direct_view_limited=0;
     if(top<DIRECT_WORLD_FIRST){top=DIRECT_WORLD_FIRST;direct_view_limited=1;}
@@ -51,14 +51,14 @@ void MmDirectBuildScene(void){
             uint16_t at=base+(uint8_t)((index-2)*32);
             SpiRamReadInto(0,at+18,&actor->behavior,5);
             uint8_t frame=actor->frame,flags=actor->flags;
-            if(actor->behavior>=31 && actor->behavior<=33 && (flags==1 || flags==65) &&
-                    frame>=69 && frame<=84 && frame!=77 && (frame>=73 || flags==1)){
-                pose=pgm_read_byte(direct_silly_poses+(frame-69)*2+!!(flags&64));
-            }else if((actor->behavior==22 || actor->behavior==23) && flags==1 &&
-                    (frame==66 || frame==67))pose=42+frame-66;
-            else if(actor->behavior==3 && flags>=2 && flags<=3 && frame>=4 && frame<=7)
-                pose=44+(frame-4)*2+flags-2;
-            else continue;
+            if(!actor->behavior)continue;
+            if(frame>=95 || (flags&~67))continue;
+            if(actor->behavior==40){
+                uint8_t counter=SpiRamReadU8(0,at+17);
+                if(!counter || counter>=56)continue;
+            }
+            pose=pgm_read_byte(direct_actor_poses+pgm_read_byte(direct_actor_frames+frame)+(flags&3)+((flags>>4)&4));
+            if(pose==255)continue;
             SpiRamReadInto(0,at,(uint8_t *)actor,9);
         }
         MmActorProjection pos=MmActorProject(actor->u,actor->v,actor->fraction[0],
@@ -74,7 +74,7 @@ void MmDirectBuildScene(void){
         const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
         uint8_t n=pgm_read_byte(data++),limit=pgm_read_byte(data++);
         if(limit && p->y>=limit)continue;
-        if(n>8){direct_scene_error=4;return;}
+        if(n>10){direct_scene_error=4;return;}
         direct_cell_count+=n;direct_poses[direct_pose_count++]=*p;
     }
 }

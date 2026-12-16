@@ -45,7 +45,14 @@ void MmDirectResults(void){
         uint8_t *out=vram+(uint16_t)(y+1)*28+12;out[5]=15;
         for(uint8_t i=5;i;){out[--i]=15+units%10;units/=10;}
     }
-    text(retry,8,17);
+    if(SimNextCourse(&game)!=SIM_COURSE_NONE)text(PSTR("\042\043\031\041\043\016\012\040\037\043\035\037\014\033"),7,17);
+    else{
+        text(retry,8,17);
+        if(game.course==5 && (SimFinished(game.player)||SimFinished(game.player+1)))
+            text(PSTR("\031\036\036\016\012\040\014\041\042\033\042\016\012\036\033\031\041"),5,19);
+        else text(PSTR("\034\031\013\033\016\040\015\033\041"),9,19);
+    }
+    text(PSTR("\012\040\014\041\042\033\016"),10,6);vram[6*28+17]=16+game.course;
 }
 
 /* Four digit offsets; the raster replaces only the top seven physical lines. */

@@ -1,0 +1,53 @@
+{
+  "course": 5,
+  "height": 856,
+  "bank_cut": 55,
+  "bank_tiles": [
+    214,
+    146
+  ],
+  "unique_tiles": 307,
+  "pairs": 29,
+  "pair_lut_bytes": 76,
+  "static_rail_patch_cells": 0,
+  "static_rail_presence_variants": 1,
+  "poses": 27,
+  "glyphs": 74,
+  "glyph_split": 5,
+  "maximum_cells": 8,
+  "background_pixels_checked": 191744,
+  "asset_bytes": 17245,
+  "source_sha256": {
+    "tools/build_marble_campaign_assets_v1.py": "3cddb2d6fb06bd2db49e7bf942f3706fec6b9480a9a9de1294ea634f6be6c663",
+    "tools/check_native_respawn.py": "6042bde07494dc0f9a1eaf1d8528f8d76025d2145ac0cadce0784d1f9b075f74",
+    "tools/check_native_ride_data.py": "a92d25c48df7077be5a983f345c83b7ac47672fe19c901dae6e83a71993e20b0",
+    "assets/Marble Madness (USA).nes": "1cb316770b2127666b412034a508f8209c1f1520a2bf751fea8fb300628cd91d",
+    "assets/extracted/nes-rgb.pal": "bbb0355bcadc4be771efeb81930b09b17d97dcb8c70167a652902a789158c5f8",
+    "assets/extracted/marble.chr": "686176355210389feabbd23b6e297b6ccccff696fdb77cc964bb9594ff2dc843",
+    "build/asset-strategy/course-5.png": "b0f2ee7423d3949b78cea3a014085b1aeca2364a8d239fa620ffbe66c8a2f158",
+    "experiments/campaign_v1/assets/MMASSETS.DAT": "a71c4c0d3852133aa6c46c4d45f139ec4b1507c879bfe24d4979f3a76193f326",
+    "experiments/campaign_v1/assets/direct_boot_font_chars.bin": "0261542098ed6382442fd6fe4484c82c4e2d42a228ae50d20fded47f3d475643",
+    "experiments/campaign_v1/assets/direct_boot_font_masks.bin": "9c14e68b89be5c2bc70e2cd33d5b97cf95cc720babfd51db77c6df33f3a9d594",
+    "build/native-actor-art/capture/course-5.ram": "bfe47569c769db16420d7b743c7bbe525840f07a0c3558547c6cc2e461fd1b13",
+    "build/native-actor-art/capture/course-5.chr": "29d9a5b091cc0b642c5b6fe8ebc75e950fdc43677e97705f8a43fe464617da10",
+    "build/native-actor-art/capture/course-5.control": "4f362f9093bb8e7012f466224ff1237c0746d8c8f660b16699f5036ccba9c64a",
+    "build/native-actor-art/capture/course-5.pal": "74f481efbad498f035cb98533037a28a77038003521d720b7e7491ac23cf50f1"
+  },
+  "artifact_sha256": {
+    "experiments/campaign_v1/assets/course-5/direct_boot_font_chars.bin": "0261542098ed6382442fd6fe4484c82c4e2d42a228ae50d20fded47f3d475643",
+    "experiments/campaign_v1/assets/course-5/assets.c": "81b304409e4a0b3288c8ce075868c9b02d894e1578cc40dfd83d7772aadfc26c",
+    "experiments/campaign_v1/assets/course-5/direct_glyph_rows_a.bin": "d0a71cf076b0daee5e22702e9298678dedc17e3cf9ddc1202b1fe44b3df50436",
+    "experiments/campaign_v1/assets/course-5/direct_glyph_row_map.bin": "61cb8b8561560fb8d32f5e8d8a9932a2fc1cf06ca6f0ccaf59d50f473eafc237",
+    "experiments/campaign_v1/assets/course-5/direct_glyph_masks.bin": "74357b7c574d396a8a9c47628d0a3741e23a3c27fae625b8c404fb2d794e7b85",
+    "experiments/campaign_v1/assets/course-5/direct_pair_colors.bin": "c0e2d64e7f21dea46f54cc7c8b261ba1f8118a3c2bb842d80e3fc47c8a136fbe",
+    "experiments/campaign_v1/assets/course-5/direct_boot_font_masks.bin": "9c14e68b89be5c2bc70e2cd33d5b97cf95cc720babfd51db77c6df33f3a9d594",
+    "experiments/campaign_v1/assets/course-5/direct_actor_frames.bin": "589ee03d99a9a32ac4fab3b5538f159d25c68e094fbc7a15c2c0b7c7d0d73636",
+    "experiments/campaign_v1/assets/course-5/direct_pose_cells.bin": "99c6192c0f89d1e115d27341fb85dd7996c3a7199e6ecdc8d16cf6e99380311f",
+    "experiments/campaign_v1/assets/course-5/direct_world_map.bin": "d609876daa71e74ba6ed26cff2eedf0c11034ed3626f32e9a12e327242894ffb",
+    "experiments/campaign_v1/assets/course-5/direct_pose_offsets.bin": "17e77c6cdd69d4ec0578f68fa025aca830981ce718efc49b0424c4919eac4f43",
+    "experiments/campaign_v1/assets/course-5/direct_glyph_rows_b.bin": "b1c746b059e32cb057e746c91cdd527a2a8a736aaabf41146213166bd209a090",
+    "experiments/campaign_v1/assets/course-5/config.h": "231275ce559e4f5236f7791d8bedb28083c7a9318ae01e5102487b5c073137cf",
+    "experiments/campaign_v1/assets/course-5/direct_actor_poses.bin": "7804134f9f1874320682fc7ea4e8913aa6deba8bab118411581f58ac6e39409f",
+    "experiments/campaign_v1/assets/course-5/tiles.S": "2c59afbc84d7e42cb87025e33fbe7cf4d4eb0c85afe776aec1edf5c6ea7bcc5f"
+  }
+}

@@ -1,4 +1,5 @@
 #include "byte_compare.h"
+#include "campaign.h"
 /* Real SD -> internal scratch -> SPI RAM transport. No external DAT files. */
 #include <uzebox.h>
 #include <avr/io.h>
@@ -133,17 +134,10 @@ static uint8_t spi_exchange(uint8_t value){
     SPDR=value;while(!(SPSR&_BV(SPIF)));return SPDR;
 }
 static uint8_t ram_prepare(void){
-    static uint8_t checked;
-    if(!checked){
-        /* The kernel's prime-address sweep writes throughout both banks.
-           Run it before the first load only: later failed loads must retain
-           the live actor/history workspace. SD initialization still changes
-           the SPI speed, so restore its registers on every subsequent open. */
-        if(!SpiRamInit())return 0;
-    }else{
-        SPCR=_BV(SPE)|_BV(MSTR);SPSR=_BV(SPI2X);
-        DDRB|=_BV(PB7)|_BV(PB5);PORTA|=_BV(PA4);DDRA|=_BV(PA4);
-    }
+    /* Non-destructive bank/address tests below also run on every boot.
+       Do not sweep the RAM: the checked campaign handoff survives Boot5. */
+    SPCR=_BV(SPE)|_BV(MSTR);SPSR=_BV(SPI2X);
+    DDRB|=_BV(PB7)|_BV(PB5);PORTA|=_BV(PA4);DDRA|=_BV(PA4);
     (void)SPSR;(void)SPDR;
     PORTA&=~_BV(PA4);spi_exchange(1);spi_exchange(0x40);PORTA|=_BV(PA4);
     PORTA&=~_BV(PA4);spi_exchange(5);uint8_t mode=spi_exchange(255);PORTA|=_BV(PA4);
@@ -154,7 +148,7 @@ static uint8_t ram_prepare(void){
     SpiRamWriteU8(1,0,0xa5);
     if(SpiRamReadU8(0,0)!=0x5a || SpiRamReadU8(0,1)!=0x3c ||
        SpiRamReadU8(1,0)!=0xa5)return 0;
-    checked=1;return 1;
+    return 1;
 }
 
 #ifdef MM_STORAGE_BOOT5

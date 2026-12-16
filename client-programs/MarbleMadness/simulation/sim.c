@@ -131,9 +131,8 @@ uint8_t SimNextCourse(const Simulation *s){
     for(uint8_t seat=0;seat<s->count;++seat)if(SimFinished(s->player+seat))return s->course+1;
     return SIM_COURSE_NONE;
 }
-static uint8_t AdvanceCore(Simulation *next,const Simulation *s,uint8_t course){
+static uint8_t AdvanceSaved(Simulation *next,const Simulation *s,uint8_t course,uint8_t rng[10]){
     if(course==SIM_COURSE_NONE || course!=SimNextCourse(s))return 0;
-    uint8_t rng[10];if(!MmWorldRngRead(s,rng))return 0;
     if(!INIT_COURSE(next,course,s->count))return 0;
     rng[1]=14;rng[2]=0;rng[8]=1;
     if(!MmWorldRngWrite(next,rng)){MmWorldAbort();return 0;}
@@ -167,6 +166,15 @@ static uint8_t AdvanceCore(Simulation *next,const Simulation *s,uint8_t course){
     }
     next->frame=s->frame;next->random=s->random;SimSetClockPhase(next,SimClockPhase(s));
     return 1;
+}
+static uint8_t AdvanceCore(Simulation *next,const Simulation *s,uint8_t course){
+    uint8_t rng[10];if(!MmWorldRngRead(s,rng))return 0;
+    return AdvanceSaved(next,s,course,rng);
+}
+uint8_t SimAdvanceSaved(Simulation *s,uint8_t course,uint8_t rng[10]){
+    Simulation *next=&mm_frame_work.simulation;
+    if(next==s || !AdvanceSaved(next,s,course,rng))return 0;
+    *s=*next;if(s==&game)MmWorldPublish();return 1;
 }
 uint8_t SimAdvanceCourse(Simulation *s,uint8_t course){
 #ifdef MM_WORLD_SHARED_WORK

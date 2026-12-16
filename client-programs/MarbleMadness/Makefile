@@ -1,14 +1,13 @@
 PYTHON ?= python3
 
-.PHONY: all build verify-release clean
+.PHONY: all build verify clean
 all: build
 
 build:
-	$(PYTHON) -B tools/build.py
+	$(PYTHON) -B tools/campaign.py
 
-verify-release: build
-	$(PYTHON) -B tools/verify_release.py
-	$(PYTHON) -B tools/verify_release.py --rom release/MarbleMadness.uze
+verify: build
+	$(PYTHON) -B tools/verify_campaign.py
 
 clean:
 	rm -rf build

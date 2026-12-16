@@ -13,7 +13,7 @@ extern void MmDirectBlitPart(const uint8_t *,uint8_t *,uint8_t,uint8_t,const uin
 extern const uint8_t direct_glyph_rows_a[],direct_glyph_rows_b[],direct_glyph_row_map[];
 extern void MmDirectCopyTile(uint8_t *,const uint8_t *);
 extern void MmDirectCopyMap(const uint8_t *);
-uint8_t direct_cells[8*3];
+uint8_t direct_cells[10*3];
 typedef struct __attribute__((packed)){uint8_t x,y,pose,owner;} ScenePose;
 extern ScenePose direct_poses[8];
 extern volatile uint8_t direct_pose_count;
@@ -31,18 +31,44 @@ volatile uint8_t direct_hud_enabled,direct_hud_digits[4];
 volatile uint8_t direct_results;
 extern volatile uint8_t direct_arena;
 extern uint8_t MmDirectBoot(uint8_t);
+extern uint8_t MmCampaignLeave(uint8_t);
 extern volatile uint8_t direct_live_enabled,direct_pad_override;
 extern volatile uint16_t direct_live_pads[2];
 
+#if DIRECT_COURSE == 0
+extern const uint8_t direct_rail_patches[] PROGMEM;
+static void rails(uint8_t coarse){
+    uint8_t mask=0;
+    for(uint8_t i=0;i<direct_pose_count;++i){
+        uint8_t pose=direct_poses[i].pose;
+        if(pose==DIRECT_RAIL_FIRST)mask|=1;
+        if(pose==DIRECT_RAIL_FIRST+1)mask|=2;
+    }
+    if(!mask)return;
+    const uint8_t *p=direct_rail_patches;uint8_t count=pgm_read_byte(p++);
+    while(count--){
+        uint8_t row=pgm_read_byte(p++)-coarse,col=pgm_read_byte(p++);
+        if(row<25)vram[(uint16_t)row*28+col]=pgm_read_byte(p+mask);
+        p+=4;
+    }
+}
+#endif
+
 void MmDirectRender(void){
     uint8_t fine=direct_fine_y,clip=192+fine;
-    uint8_t coarse=direct_view_top>>3,edge=coarse<78?78-coarse:0;
+    uint8_t coarse=direct_view_top>>3,edge=coarse<DIRECT_BANK_CUT?DIRECT_BANK_CUT-coarse:0;
     const uint8_t *map=direct_world_map+(uint16_t)coarse*28;
     direct_bank_rows=edge?edge:255;
-    SetTileTable((const char *)(coarse<78?direct_background_upper:direct_background_lower));
+    SetTileTable((const char *)(coarse<DIRECT_BANK_CUT?direct_background_upper:direct_background_lower));
     MmDirectCopyMap(map);direct_used=0;direct_overflow=0;
+#if DIRECT_COURSE == 0
+    rails(coarse);
+#endif
     for(uint8_t pose=direct_pose_count;pose;){
         const ScenePose *p=direct_poses+--pose;
+#if DIRECT_COURSE == 0
+        uint8_t railing=p->pose==DIRECT_RAIL_FIRST || p->pose==DIRECT_RAIL_FIRST+1;
+#endif
         const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
         uint8_t n=pgm_read_byte(data);MmDirectEmitPose(data+2,direct_cells,p,n);
         for(uint8_t i=n;i;){
@@ -50,7 +76,7 @@ void MmDirectRender(void){
         int16_t x=c[0],y=(int16_t)c[1]-7;
         uint16_t row_offset=(uint16_t)c[2]*8;
         const uint8_t *glyph=direct_glyph_row_map+row_offset;
-        const uint8_t *rows=c[2]<63?direct_glyph_rows_a:direct_glyph_rows_b;
+        const uint8_t *rows=c[2]<DIRECT_GLYPH_SPLIT?direct_glyph_rows_a:direct_glyph_rows_b;
         const uint8_t *mask=direct_glyph_masks+row_offset;
         uint8_t sy=y<0?-y:0;y+=fine;
         while(sy<8){
@@ -67,6 +93,12 @@ void MmDirectRender(void){
                 uint8_t keep=(1u<<w)-1;
                 if((bits>>sx)&keep){
                     uint8_t row=line>>3;uint16_t cell=(uint16_t)row*28+(column>>3);uint8_t tile=vram[cell];
+#if DIRECT_COURSE == 0
+                    /* Static rail pixels are already present in ROM. Reapply
+                       them only over sprites drawn behind this rail, preserving
+                       native occlusion without allocating railing RAM tiles. */
+                    if(!railing || tile<DIRECT_TILES){
+#endif
                     if(tile>=DIRECT_TILES){
                         if(direct_used==DIRECT_TILES){direct_overflow=1;return;}
                         uint8_t fresh=direct_used++;
@@ -75,6 +107,9 @@ void MmDirectRender(void){
                         vram[cell]=fresh;tile=fresh;
                     }
                     MmDirectBlitPart(glyph+sy,ram_tiles+(uint16_t)tile*64+(line&7)*8+(column&7),w,h,rows,sx);
+#if DIRECT_COURSE == 0
+                    }
+#endif
                 }
                 sx+=w;
             }
@@ -98,9 +133,12 @@ __attribute__((noinline,noclone)) static void start_game(uint8_t allow_arena){
     direct_run=1; /* Keep completion observable after SetRenderingParameters. */
 }
 int main(void){
-    memcpy_P(direct_pair_lut,direct_pair_colors,72);
+    memcpy_P(direct_pair_lut,direct_pair_colors,DIRECT_PAIR_BYTES);
     SetTileTable((const char *)direct_background_tiles);
-    start_game(1);uint8_t start_held=0,restart_held=0;
+    WaitVsync(1);start_game(1);
+    uint16_t initial_ui=ReadJoypad(0);
+    uint8_t start_held=!!(initial_ui&BTN_START);
+    uint8_t restart_held=(initial_ui&(BTN_START|BTN_SELECT))==(BTN_START|BTN_SELECT);
     for(;;){
         WaitVsync(1);
         __asm__ volatile(".global mm_direct_field_begin\nmm_direct_field_begin:":::"memory");
@@ -108,7 +146,9 @@ int main(void){
         uint8_t start=!!(ui_pad&BTN_START);
         uint8_t restart=(ui_pad&(BTN_START|BTN_SELECT))==(BTN_START|BTN_SELECT);
         if((restart && !restart_held && direct_live_enabled) || (direct_results && start && !start_held)){
-            restart_held=restart;start_game(0);start_held=1;continue;
+            restart_held=restart;
+            if(MmCampaignLeave(!restart)){start_game(restart);}
+            start_held=1;continue;
         }
         restart_held=restart;
         if(!direct_live_enabled){

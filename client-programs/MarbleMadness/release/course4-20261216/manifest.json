@@ -1,0 +1,8 @@
+{
+  "rom": "MarbleMadness.uze",
+  "sha256": "fc8475afc7cee26c8bb8ad4cba04f36177e0f53dc4ad18a6835022db32cd6916",
+  "bytes": 560640,
+  "program_bytes": 61368,
+  "payload_offset": 61952,
+  "payload_bytes": 498688
+}
