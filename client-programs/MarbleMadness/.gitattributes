@@ -1,0 +1,4 @@
+assets/*.bin binary
+assets/MMASSETS.DAT binary
+release/*.uze binary
+screenshots/*.png binary

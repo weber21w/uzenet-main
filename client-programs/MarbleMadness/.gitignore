@@ -1,0 +1,7 @@
+/build/
+__pycache__/
+*.pyc
+
+# Intentional release and generated asset reference inputs.
+!release/MarbleMadness.uze
+!assets/*.bin

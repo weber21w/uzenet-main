@@ -1,0 +1,58 @@
+/* Same adjacent-exchange sort as F04B, including equality. Sort only the
+ * ground/index queue; leave projected poses in place. At most eight entries. */
+.section .text.MmDirectSortPoses,"ax",@progbits
+.global MmDirectSortPoses
+MmDirectSortPoses:
+    cpi r24,2
+    brlo 4f
+1:  mov r19,r24
+    dec r19
+    ldi r26,lo8(vram+80)
+    ldi r27,hi8(vram+80)
+2:  ld r20,X+
+    ld r21,X+
+    ld r18,X+
+    movw r30,r26
+    ld r22,Z
+    ldd r23,Z+1
+    ldd r25,Z+2
+    cp r20,r22
+    cpc r21,r23
+    brlo 3f
+    st -X,r25
+    st -X,r23
+    st -X,r22
+    st Z+,r20
+    st Z+,r21
+    st Z,r18
+    adiw r26,3
+3:  dec r19
+    brne 2b
+    dec r24
+    cpi r24,2
+    brsh 1b
+4:  ret
+
+/* flash:r24, destination:r22, projected pose:r20, count:r18. All cells
+ * retain native byte wrapping. Pose layout is x,y,pose-id,owner. */
+.section .text.MmDirectEmitPose,"ax",@progbits
+.global MmDirectEmitPose
+MmDirectEmitPose:
+    movw r26,r20
+    ld r20,X+
+    ld r21,X+
+    movw r26,r22
+    movw r30,r24
+    tst r18
+    breq 2f
+1:  lpm r22,Z+
+    add r22,r20
+    st X+,r22
+    lpm r22,Z+
+    add r22,r21
+    st X+,r22
+    lpm r22,Z+
+    st X+,r22
+    dec r18
+    brne 1b
+2:  ret
