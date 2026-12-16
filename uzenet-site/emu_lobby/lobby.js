@@ -1124,7 +1124,11 @@
     if (st.peer_name) emu.peerName = st.peer_name;
     var peer = emu.peerName || 'the other player';
     var text;
-    if (started) {
+    if (started && st.peer_quiet_ms) {
+      // Nothing from the other player: either end's connection may be down.
+      text = 'Connection lost. Waiting for ' + peer + ', ' +
+        Math.max(0, Math.ceil((st.rejoin_wait_ms - st.peer_quiet_ms) / 1000)) + ' s left…';
+    } else if (started) {
       text = 'Playing ' + peer + (st.ping_ms ? ' · ping ' + st.ping_ms + ' ms' : '') + '.';
     } else if (connected) {
       text = 'Connected to ' + peer + '. ' + (st.local_ready ? 'You are ready. ' : 'Press Ready. ') +
