@@ -6,6 +6,28 @@ ball stays visible but never blocks or moves another player's ball. A player
 who has finished is skipped. The starting player rotates each hole. The lowest
 total wins; equal totals are a draw. Multiplayer holes have a 12-stroke limit.
 
+## Latest GitHub download
+
+[Download the latest successful main build of MINIGOLF.UZE](https://github.com/weber21w/uzenet-main/releases/download/minigolf-latest/MINIGOLF.UZE).
+This permanent MiniGolf link updates automatically after changes under
+`client-programs/MiniGolf/` pass the GitHub Actions build, host sanitizer tests
+and packaging checks on `main`. A failed build leaves the previous download
+available. Pull requests build and test without publishing. The workflow can
+also be run manually from Actions.
+
+Copy only the `.uze` to SD; all runtime data is embedded through packrom's
+`dependency=` payload. Both online players should download the same build.
+The release also provides `SHA256SUMS.txt` and `build.json` with the exact source
+commit, ROM hash, compiler and memory usage. The `minigolf-latest` tag identifies
+the download channel; use the source commit in `build.json` to reproduce its
+current ROM. The configured game version/build still comes from
+`official-rom.json`; change it there when cutting an official game release.
+
+Automatic builds run host checks. The all-hole emulator sweep and physical
+hardware validation are separate checks; `validation.json` describes the ROM
+hash recorded in that report. This workflow publishes to GitHub; the uzenet.us
+official catalog remains part of the tested release deployment.
+
 ## Play
 
 Copy **only `MINIGOLF.UZE`** to your SD card. The padded UZE contains the complete

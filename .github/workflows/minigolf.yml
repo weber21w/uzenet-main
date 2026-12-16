@@ -1,0 +1,97 @@
+name: MiniGolf build and download
+
+on:
+  push:
+    branches: [main]
+    paths: ['client-programs/MiniGolf/**', '.github/workflows/minigolf.yml']
+  pull_request:
+    paths: ['client-programs/MiniGolf/**', '.github/workflows/minigolf.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minigolf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install AVR and host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc-avr binutils-avr avr-libc
+      - name: Build self-contained UZE and run host regressions
+        working-directory: client-programs/MiniGolf
+        run: make -j2 test
+      - name: Prepare ROM, checksum and source identity
+        working-directory: client-programs/MiniGolf
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+        run: python3 tools/prepare_ci_release.py --commit "$SOURCE_COMMIT" --repository "$SOURCE_REPOSITORY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: minigolf-${{ github.sha }}
+          path: client-programs/MiniGolf/build/ci-release/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: minigolf-${{ github.sha }}
+          path: release
+      - name: Update the stable MiniGolf download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum --check SHA256SUMS.txt
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          info = json.loads(Path('build.json').read_text())
+          assert info['source_commit'] == os.environ['SOURCE_COMMIT']
+          notes = (
+              'Automatically built from main after the MiniGolf host regression and packaging checks passed.\n\n'
+              'Copy only MINIGOLF.UZE to the SD card; its padded image includes all runtime data. '
+              'Both online players should use the same download.\n\n'
+              f"Source: {info['source_commit']}\n\n"
+              f"Game version: {info['version']}; ROM build: {info['build']}\n\n"
+              f"SHA-256: {info['rom_sha256']}\n\n"
+              'build.json records the source commit, compiler and memory usage. '
+              'These automatic builds run host tests; the full emulator/hardware qualification is a separate release check.\n'
+          )
+          Path('notes.md').write_text(notes)
+          PY
+          # This tag identifies the rolling download channel. build.json records
+          # the exact source commit; no game tags or repository-wide latest move.
+          if ! gh release view minigolf-latest --json id >/dev/null 2>&1; then
+            gh release create minigolf-latest MINIGOLF.UZE SHA256SUMS.txt build.json \
+              --target "$SOURCE_COMMIT" --title 'MiniGolf latest successful main build' \
+              --notes-file notes.md --prerelease --latest=false
+          else
+            gh release upload minigolf-latest MINIGOLF.UZE SHA256SUMS.txt build.json --clobber
+            gh release edit minigolf-latest --title 'MiniGolf latest successful main build' --notes-file notes.md
+          fi
+          echo '### MiniGolf download' >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download MINIGOLF.UZE](https://github.com/$GH_REPO/releases/download/minigolf-latest/MINIGOLF.UZE)" >> "$GITHUB_STEP_SUMMARY"
