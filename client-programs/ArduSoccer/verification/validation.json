@@ -1,23 +1,29 @@
 {
+  "build": 7,
+  "sha256": "c42faac2fe4bd1fae2fe80a85093038819868691bf22d26a3e6fdce753fa03cf",
+  "program_bytes": 61120,
+  "application_limit": 61440,
+  "static_sram_bytes": 3690,
+  "previous_static_sram_bytes": 3698,
   "resolution": [
     136,
     80
   ],
+  "four_console_fps": 30.03,
+  "four_console_missed_deadlines": 0,
+  "tests": [
+    "make test",
+    "tests/test_audio.py",
+    "tests/emulator_smoke.py",
+    "tests/test_features.py",
+    "tests/test_online.py",
+    "tests/test_online.py --stress"
+  ],
+  "rom_build": 7,
   "bpp": 2,
-  "rom_build": 6,
   "file": "dist/ArduSoccer.uze",
   "bytes": 61968,
-  "sha256": "33aa1207ac1699ec6fc807115b946eee8802f23faa3e134d00c746c5cdb8d8fb",
   "framebuffer_bytes": 2720,
-  "static_sram_bytes": 3698,
-  "four_console_fps": 30.03,
   "dense_four_console_paint_ms": 5.66,
-  "observed_stack_margin_bytes": 266,
-  "tests": [
-    "make test: 63360 clipped colour compositor cases; full-duplex loss/retry checks",
-    "emulator_smoke: single/restart/dense/clipped/visibility/paired cable",
-    "test_features: icon passes/charged shots/options EEPROM/results/rematch",
-    "test_online: four consoles, pause and rematch",
-    "test_online --stress: dense four-console scene, no missed deadlines or tearing"
-  ]
+  "observed_stack_margin_bytes": 285
 }

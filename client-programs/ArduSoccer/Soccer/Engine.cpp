@@ -3,6 +3,17 @@
 #include "ArduboyTonesPitches.h"
 //#include "Generated/Sounds.inc.h"
 
+#ifdef UZEBOX
+#include "../Uzebox/Audio.h"
+const uint16_t Sounds::kick[] PROGMEM={AudioKick};
+const uint16_t Sounds::largeKick[] PROGMEM={AudioLargeKick};
+const uint16_t Sounds::bounce[] PROGMEM={AudioBounce};
+const uint16_t Sounds::slide[] PROGMEM={AudioSlide};
+const uint16_t Sounds::whistle[] PROGMEM={AudioWhistle};
+const uint16_t Sounds::goal[] PROGMEM={AudioGoal};
+const uint16_t Sounds::win[] PROGMEM={AudioWin};
+const uint16_t Sounds::lose[] PROGMEM={AudioLose};
+#else
 const uint16_t Sounds::kick[] PROGMEM = {
 	0xb4,20,
 	0x8f,20,
@@ -82,6 +93,7 @@ const uint16_t Sounds::lose[] PROGMEM = {
   0x8000
 };
 
+#endif
 
 Engine engine;
 

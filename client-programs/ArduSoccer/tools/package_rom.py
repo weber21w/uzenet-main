@@ -8,7 +8,7 @@ OFFSET=512+61440
 def payload():
     source=(ROOT/'Uzebox/SoccerNetCompat.h').read_text()
     compat=int(re.search(r'SOCCER_NET_COMPAT 0x([0-9a-f]+)',source)[1],16)
-    return b'ARDUSOC1'+struct.pack('<IBBBB',compat,6,2,2,1)
+    return b'ARDUSOC1'+struct.pack('<IBBBB',compat,7,2,2,1)
 
 def main():
     if sys.argv[1]=='prepare':
@@ -26,6 +26,6 @@ def main():
         assert rom[OFFSET:]==payload()
         assert rom[512+size:OFFSET]==b'\xff'*(61440-size)
         assert zlib.crc32(rom[512:512+size])==struct.unpack_from('<I',rom,0x14e)[0]
-        assert rom[512:512+size].count(b'UZROMID1ARDUSOC1'+struct.pack('<I',6))==1
+        assert rom[512:512+size].count(b'UZROMID1ARDUSOC1'+struct.pack('<I',7))==1
         print(f'Verified single UZE: {size} program bytes, {length} payload bytes, {len(rom)} total')
 if __name__=='__main__':main()

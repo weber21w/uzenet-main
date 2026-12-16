@@ -1,7 +1,7 @@
 # ArduSoccer for Uzebox
 
 A port of James Howard's five-a-side ArduSoccer, preserving its original
-sprite shapes, match rules, AI, scrolling pitch, and sound effects. The Uzebox
+sprite shapes, match rules, AI, and scrolling pitch. The Uzebox
 version shows a **136 × 80 colour** view, 6.25% wider and 25% taller than the original, with a
 30 FPS gameplay target. A separate **224 × 7** ROM-tile strip above it shows
 the score, timer, and network seat, leaving all 80 bitmap rows for gameplay.
@@ -13,20 +13,45 @@ pitch markings, white and red kits, and black outlines. It needs no SPI RAM.
 
 This directory builds independently of a parent Uzebox checkout. Install GNU
 Make, Python 3, AVR GCC/G++, avr-libc, binutils-avr and a host C++ compiler.
-`make` uses GNUmakefile to select the included exact kernel subset and build
-packrom. The original Makefile is kept unchanged for ROM hash reproduction.
-A verified release is included at `dist/ArduSoccer.uze`; `make clean && make`
+`make` uses GNUmakefile to select the included kernel subset and build packrom.
+The release is included at `dist/ArduSoccer.uze`; `make clean && make`
 reproduces it. `verification/` retains checks and corresponding-source proof.
 
 ## Download and deployment
 
-Download [ArduSoccer build 6](https://uzenet.us/downloads/ardusoccer-build6/ArduSoccer.uze),
-or build with `make`, then copy **only `dist/ArduSoccer.uze`** to the SD card.
+Build with `make`, then copy **only `dist/ArduSoccer.uze`** to the SD card.
 Every console must use that same ROM. The program contains all graphics and
 sounds in flash. `packrom` uses `dependency=` to append the build manifest and
 pad the program area to 60 KiB. The result is one 61,968-byte `.uze`;
 intermediate `.hex`, `.dat`, and properties files are build inputs only.
 No separate runtime data files or SPI RAM are required.
+
+## Sampled sound
+
+Build 7 replaces all eight synthesizer effects with **2-bit ADPCM**: kick,
+power kick, bounce, slide, whistle, goal, win, and loss. A separate crowd
+channel cheers on goals and wins while the main effect continues. Short
+effects cannot cut off a whistle or goal cue. The sound option mutes both
+channels and discards queued sounds.
+
+The main channel runs at approximately 7,867 samples/second and the crowd at
+3,933. Both stream directly from internal flash; there is no PCM frame buffer,
+SD access, SPI RAM, or runtime synthesizer. The compressed bank occupies
+3,445 bytes and its exact precedent-scaling transition table occupies 720.
+Sound requests are queued atomically; the VSYNC callback captures controllers
+before committing new voices. Playback retains the original 172-cycle HSync
+mixer slot, sync edges, and 28-cycle UART service slot.
+
+The application uses **61,120 of 61,440 flash bytes**, leaving **320 bytes**
+before the bootloader reserve. Static SRAM is **3,690 bytes**, eight fewer than
+build 6. This saving is too small to justify a resolution increase; the default
+remains 136×80. All consoles need the same build 7 ROM.
+
+`python3 tools/generate_audio.py` regenerates the deterministic bank and an
+optional `build/audio/sfx-preview.wav`. Its order is kick, power kick, bounce,
+slide, whistle, goal, win, loss, crowd. Source details are in
+[data/audio/README.md](data/audio/README.md). Preview WAVs are development
+outputs; only the `.uze` goes on the SD card.
 
 ## Controls
 
@@ -183,6 +208,7 @@ checkout:
 ```sh
 CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/emulator_smoke.py
 CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/test_features.py
+CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/test_audio.py
 CUZEBOX_ROOT=/path/to/cuzebox-ex UZENET_ROOT=/path/to/uzenet-main python3 tests/test_online.py
 # Also force all eleven people into the visible region on every console:
 CUZEBOX_ROOT=/path/to/cuzebox-ex UZENET_ROOT=/path/to/uzenet-main python3 tests/test_online.py --stress
@@ -202,6 +228,12 @@ The feature fixture drives the actual AVR code to check all four icon passes,
 charged-shot hold/release, controller editing and EEPROM persistence across a
 reset, and results/rematch/countdown behavior. Synthetic test scenes are written
 to emulator SRAM; the deployed ROM is unchanged.
+The audio fixture exercises the real AVR playback API and every mixer path,
+compares PWM samples and voice state with an independent execution oracle,
+checks exact sync edges and cycle counts, tests priorities and mute, and
+exhaustively checks all 195 reachable precedent states against the minimized
+90-state table. It exports an optional recording of actual AVR PWM output to
+`build/audio/avr-pwm.wav`.
 The online fixture starts a temporary localhost TLS/UDP Room with temporary test
 certificates and runs four consoles with different controls. A shared video
 clock keeps host process scheduling from creating artificial console-clock
@@ -223,8 +255,8 @@ UzeLink/ESP8266 hardware and public-server access still need testing.
 Current emulator measurements are approximately 30 FPS in single-player and
 the dense eleven-person rendering scene. The dense scene takes about 33.3 ms
 for the busiest measured update/wait/render cycle; painting fits in about 5.7 ms of
-the 6.0 ms blank interval. At least 266 bytes separate the observed stack from
-static data in those scenarios. Static SRAM use is 3,698 bytes, including one
+the 6.0 ms blank interval. At least 285 bytes separate the observed stack from
+static data across the current local and four-console scenarios. Static SRAM use is 3,690 bytes, including one
 2,720-byte two-plane match framebuffer and a 186-byte radar layer (180 pixel
 bytes plus six blank prefetch bytes). Network latency can reduce the rate of
 confirmed gameplay frames; paired cable tests observed roughly 27–30 FPS
@@ -235,6 +267,10 @@ four consoles reached matching hashes through the first
 match and rematch, with no compositor, raster, zero-register, or tearing errors.
 These are measured scenarios rather than an
 exhaustive hardware performance guarantee.
+The artificial local clipping, visibility, and dense fixtures can alternate
+one- and three-field frame intervals while averaging about 30 FPS. The normal
+and dense four-console Uzenet rematches retained a steady two-field cadence
+with the ADPCM mixer, with zero missed simulation or display deadlines.
 
 Instrumented four-console localhost measurements (representative client):
 

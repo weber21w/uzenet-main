@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 EMU=Path(os.environ.get('CUZEBOX_ROOT','/home/datastream/dev/cuzebox-ex'))
 WORK=ROOT/'build/emulator'
 
-def build(online=False,features=False):
+def build(online=False,features=False,audio=False):
     WORK.mkdir(parents=True,exist_ok=True)
     makeflags=subprocess.check_output(['make','-s','SOCCER_UART_BAUD='+os.environ.get('SOCCER_UART_BAUD','57600'),'-f','Makefile','--eval=print:;@echo $(COMMON)','print'],cwd=ROOT,text=True).strip().split()
     subprocess.run(['avr-g++',*makeflags,'-std=gnu++11','-Wno-invalid-offsetof','-c',str(ROOT/'tests/layout.cpp'),'-o',str(WORK/'layout.o')],cwd=ROOT,check=True)
@@ -21,6 +21,12 @@ def build(online=False,features=False):
     defines.update(zip('NS_PRODUCED NS_ACCEPTED NS_CONSUMED NS_REMOTE NS_CAPTURE NS_ERROR NS_STREAM NS_RX NS_REQUEST NS_SIZE'.split(),struct.unpack('<10H',(WORK/'net_layout.bin').read_bytes())))
     defines.update(NET=symbols['Network_workspace']-0x800000,NET_FAULT_PC=symbols['SoccerNetFault']//2,NET_CAPTURE_PC=symbols['SoccerInputCaptured']//2,NET_QUEUED_PC=symbols['SoccerInputQueued']//2,NET_APPLIED_PC=symbols['SoccerInputApplied']//2,NET_CONFIRMED_PC=symbols['SoccerInputConfirmed']//2,CONTROLLER_PC=symbols['SoccerControllerLatched']//2)
     defines['SAMPLE_FIELD']=symbols['SoccerInputSampleField']-0x800000
+    if audio:
+        defines.update(AUDIO_VOICES=symbols['soccerAudioVoices']-0x800000,AUDIO_PHASE=symbols['soccerAudioPhase']-0x800000,
+            AUDIO_LUT=symbols['soccerAudioDecode'],AUDIO_CLIPS=symbols['audioClips'],
+            AUDIO_MIX_PC=symbols['update_sound']//2,AUDIO_RETURN_PC=symbols['SoccerAudioMixerReturn']//2,
+            AUDIO_PLAY_PC=symbols['SoccerAudioPlay']//2,AUDIO_STOP_PC=symbols['SoccerAudioStop']//2,
+            AUDIO_PENDING=symbols['soccerAudioPending']-0x800000,AUDIO_SERVICE_PC=symbols['SoccerAudioServiceComplete']//2)
     defines['UART_BAUD']=next(int(f.split('=')[1]) for f in makeflags if f.startswith('-DSOCCER_UART_BAUD='))
     profile=[]
     for line in subprocess.check_output(['avr-nm','-S',str(ROOT/'build/ArduSoccer.elf')],text=True).splitlines():
@@ -40,7 +46,7 @@ static inline int SDL_PushEvent(SDL_Event*e){return 1;}
 ''')
     core=(EMU/'cu_avr.c').read_text();old='#else\n  cu_avr_exec();';assert core.count(old)==1
     (WORK/'cu_avr.c').write_text(core.replace(old,'#else\n  if(execution_hook)execution_hook(cpu_state.pc & 0x7fffU);\n  cu_avr_exec();'))
-    cmd=['cc','-std=gnu17','-O2','-ffunction-sections','-fdata-sections','-DHEADLESS=1','-DFLAG_NOCONSOLE=1','-DFLAG_SELFCONT=1','-DENABLE_ESP=1','-I'+str(WORK/'include'),'-I'+str(WORK),'-I'+str(EMU),str(ROOT/('tests/features_smoke.c' if features else 'tests/online_smoke.c' if online else 'tests/emulator_smoke.c')),str(WORK/'cu_avr.c')]
+    cmd=['cc','-std=gnu17','-O2','-ffunction-sections','-fdata-sections','-DHEADLESS=1','-DFLAG_NOCONSOLE=1','-DFLAG_SELFCONT=1','-DENABLE_ESP=1','-I'+str(WORK/'include'),'-I'+str(WORK),'-I'+str(EMU),str(ROOT/('tests/audio_smoke.c' if audio else 'tests/features_smoke.c' if features else 'tests/online_smoke.c' if online else 'tests/emulator_smoke.c')),str(WORK/'cu_avr.c')]
     cmd += [str(EMU/n) for n in ['cu_avrc.c','cu_avrfg.c','cu_ctr.c','cu_multitap.c','cu_vdev.c','cu_uart.c']]
     if online:
         vendor=EMU/'third_party/uzenet'
@@ -54,7 +60,7 @@ static inline int SDL_PushEvent(SDL_Event*e){return 1;}
         endpoint=endpoint.replace(marker,marker+'\n    extern void fixture_input_wire(const uint8_t*,uint8_t);fixture_input_wire(p,n);')
         (WORK/'un_endpoint.c').write_text(endpoint)
         cmd+=['-DENABLE_UZENET=1','-DENABLE_OPENSSL=1','-I'+str(vendor/'include')]+[str(WORK/'un_endpoint.c') if p.name=='un_endpoint.c' else str(p) for p in sorted((vendor/'src').glob('*.c'))]+['-lssl','-lcrypto']
-    exe=WORK/('features' if features else 'online' if online else 'smoke');subprocess.run(cmd+['-Wl,--gc-sections','-o',str(exe)],check=True)
+    exe=WORK/('audio' if audio else 'features' if features else 'online' if online else 'smoke');subprocess.run(cmd+['-Wl,--gc-sections','-o',str(exe)],check=True)
     return exe
 
 def main():

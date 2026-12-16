@@ -1,4 +1,5 @@
 #include "UzeboxPlatform.h"
+#include "Audio.h"
 #include "../Soccer/Engine.h"
 #include <string.h>
 #include <avr/interrupt.h>
@@ -9,8 +10,6 @@ extern "C" {
 UzeboxPlatform Platform;
 static volatile uint16_t capturedPad,capturedField;
 extern "C" { volatile uint16_t SoccerInputSampleField; }
-static const uint16_t* tone;
-static uint16_t toneFields;
 static void audioCallback() { Platform.captureInputs();Platform.audioTick(); }
 
 void UzeboxPlatform::init() {
@@ -19,23 +18,14 @@ void UzeboxPlatform::init() {
     radarBlend=true;capturedPad=0;
     mode=Solo; connecting=false; errorShown=errorArmed=false; m_isMuted=false;
     setGrassScroll(0);
-    SetMixerWave(0,0);
-    SetMixerVolume(0,0);
+    SoccerAudioStop();
     SetUserPostVsyncCallback(audioCallback);
 }
 void UzeboxPlatform::playSound(const uint16_t* pattern) {
-    // The callback is the sole writer of the mixer and duration counter.
-    uint8_t saved=SREG; cli(); tone=pattern; toneFields=0; SREG=saved;
+    if(!m_isMuted && pattern)SoccerAudioPlay(pgm_read_word(pattern));
 }
 void UzeboxPlatform::audioTick() {
-    if (m_isMuted || !tone) { SetMixerVolume(0,0); return; }
-    if (toneFields) { --toneFields; return; }
-    uint16_t hz=pgm_read_word(tone++);
-    if (hz==0x8000) { tone=nullptr; SetMixerVolume(0,0); return; }
-    uint16_t duration=pgm_read_word(tone++);
-    toneFields=(duration*60UL+999)/1000;
-    mixer.channels.type.wave[0].step=(uint32_t)hz*65536UL/15734UL;
-    SetMixerVolume(0,hz?160:0);
+    SoccerAudioService(m_isMuted);
 }
 void UzeboxPlatform::captureInputs() {
     capturedPad=ReadJoypad(0);capturedField=GetVsyncCounter();
