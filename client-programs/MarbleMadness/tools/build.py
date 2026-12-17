@@ -1,7 +1,7 @@
 """Build one internal course image. Use campaign.py for the deployable UZE."""
 import hashlib,json,re,shutil,subprocess,sys,os
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];COURSE=int(sys.argv[1]) if len(sys.argv)>1 else 0;OUT=ROOT/f'build/course-{COURSE}'
+ROOT=Path(__file__).resolve().parents[1];COURSE=int(sys.argv[1]) if len(sys.argv)>1 else 0;USE_LTO=COURSE==3;OUT=ROOT/f'build/course-{COURSE}'
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
@@ -29,7 +29,7 @@ def main():
     (OUT/'application.x').write_text(link)
     defs=['-DMM_MOTION_COORD24=1','-DVRAM_TILES_V=25','-DVIDEO_MODE=3','-DSCROLLING=0','-DVRAM_TILES_H=28','-DSCREEN_TILES_V=24','-DFIRST_RENDER_LINE=36','-DRAM_TILES_COUNT='+str(slots),'-DMAX_SPRITES=0','-DSPRITES_AUTO_PROCESS=0','-DRTLIST_ENABLE=0','-DRT_ALIGNED=1','-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DMM_WORLD_LOCAL_LIVE=1','-DMM_AUDIO_SPI=1','-DMM_AUDIO_STAGED=1','-DMM_AUDIO_RESIDENT=1','-DMM_AUDIO_GAME_HOOKS=1','-DMM_COMPACT_SURFACE_OPS=1','-DENABLE_MIXER=0','-DAUDIO_OUT_HSYNC_CYCLES=135','-DAUDIO_OUT_VSYNC_CYCLES=66','-DNO_EEPROM_FORMAT=1','-DUART=0','-DCONTROLLERS_VSYNC_READ=1']
     flags=['-mmcu=atmega644','-DF_CPU=28636360UL','-Os','-Werror=implicit-function-declaration','-std=gnu99','-ffunction-sections','-fdata-sections','-mcall-prologues','-fno-strict-aliasing',*defs,'-I'+str(OUT),'-I'+str(kernel),'-I'+str(ROOT/'generated'),'-I'+str(ROOT/'simulation'),'-I'+str(assets),'-I'+str(ROOT/'assets'),'-DDIRECT_COURSE='+str(COURSE)]
-    if os.environ.get('MM_ENEMY_LTO')=='1':flags+=['-flto']
+    if USE_LTO:flags+=['-flto']
     import importlib.util
     mode_source=kernel/'videoMode3/videoMode3core.s'
     spec=importlib.util.spec_from_file_location('packed_kernel',sources/'kernel.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);mode=module.generate(mode_source)
@@ -45,6 +45,7 @@ def main():
     simnames=['motion','player_motion','sim','spi_terrain','campaign_rules','respawn','world','world_history','actor_spawn','actor_spring','springs','actor_black','actor_black_motion','actor_black_defeat','actor_black_control','actor_contact','player_contact','actor_hazard40','actor_player_contact','actor_transition','actor_npc35_controller','native_rng_schedule','actor_silly','silly_commit','actor_enemy','player_enemy']
     units += [('sim_'+n,simdir/(n+'.c'),'c') for n in simnames]
     units += [('presentation',sources/'presentation.c','c')]
+    if COURSE==3:units += [(n,sources/(n+'.c'),'c') for n in ('spring_art','spring_cells','spring_sort')]
     units += [('simulation',sources/'simulation.c','c'),('scene',sources/'scene.c','c'),('scene_fast',sources/'scene_fast.S','assembler-with-cpp'),('spiram',ROOT/'asm/spiram.s','assembler')]
     simflags=['-Os','-include',str(sources/'prototypes.h'),'-DMM_SIM_CAMPAIGN=1','-DMM_TERRAIN_TYPED=1','-DMM_SIM_WORLD=1','-DMM_WORLD_BLACK=1','-DMM_NATIVE_PLAYER_CONTACTS=1','-DMM_MARKER_CACHE=1','-DMM_WORLD_HAZARD40=1','-DMM_TERRAIN_READY=1','-DMM_BACKGROUND_TILES=1','-DMM_NATIVE_RNG=1','-DMM_UNIFIED_BACKGROUND=1','-DMM_WORLD_EXTERNAL=1','-DMM_WORLD_VERSIONED=1','-DMM_WORLD_LOCAL_LIVE=1','-DMM_WORLD_CORE_COPY8=1','-DMM_SPI_HISTORY=1','-DMM_WORLD_SHARED_WORK=1','-DMM_WORLD_BANNERS=1','-I'+str(simdir),'-I'+str(ROOT/'generated/campaign'),'-I'+str(ROOT/'generated'),'-I'+str(ROOT/'assets/terrain')]
     units += [('boot',sources/'boot.c','c'),('boot_ui',sources/'boot_ui.c','c'),('campaign',sources/'campaign.c','c'),('archive',boot_sources/'archive.c','c'),('storage',boot_sources/'storage.c','c'),('boot_world_data',boot_sources/'world_data.c','c'),('spi_verify',ROOT/'asm/spi_verify.s','assembler')]
@@ -53,12 +54,18 @@ def main():
     objects=[]
     with (OUT/'build.log').open('w') as log:
         for name,source,language in units:
-            obj=OUT/(name+'.o');deps=['-MMD','-MF',str(OUT/(name+'.d'))] if language in ('c','assembler-with-cpp') else [];cmd=['avr-gcc',*flags,*deps,'-x',language,'-c',*(['-DMM_CAMPAIGN_LOCAL=1'] if name=='sim_spi_terrain' and COURSE in (1,2,3,4,5) else []),*(simflags+coldflags if name in ('boot','archive','storage','campaign') else simflags if name.startswith('sim_') or name in ('simulation','scene','boot_world_data','boot_ui','audio') else ['-O2'] if name in ('renderer','packed_tiles') else []),str(source),'-o',str(obj)];cmd[-3:-3]=['-Os'] if name in ('sim_actor_black','sim_actor_black_motion','sim_actor_black_control','sim_actor_npc35_controller','sim_actor_spawn','sim_actor_transition','boot_ui','scene') else [];cmd[-3:-3]=['-O2'] if name in ('sim_motion','sim_player_motion','sim_spi_terrain','sim_actor_silly','scene') else [];subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True);objects.append(obj)
+            obj=OUT/(name+'.o');deps=['-MMD','-MF',str(OUT/(name+'.d'))] if language in ('c','assembler-with-cpp') else [];cmd=['avr-gcc',*flags,*deps,'-x',language,'-c',*(['-DMM_CAMPAIGN_LOCAL=1'] if name=='sim_spi_terrain' and COURSE in (1,2,3,4,5) else []),*(simflags+coldflags if name in ('boot','archive','storage','campaign') else simflags if name.startswith('sim_') or name in ('simulation','scene','boot_world_data','boot_ui','audio','spring_cells') else ['-O2'] if name in ('renderer','packed_tiles') else []),str(source),'-o',str(obj)];cmd[-3:-3]=['-Os'] if name in ('sim_actor_black','sim_actor_black_motion','sim_actor_black_control','sim_actor_npc35_controller','sim_actor_spawn','sim_actor_transition','boot_ui','scene') else [];cmd[-3:-3]=['-fno-lto'] if name in ('spring_art','spring_cells','spring_sort') else [];cmd[-3:-3]=['-O2'] if name in ('sim_motion','sim_player_motion','sim_spi_terrain','sim_actor_silly','scene') else [];cmd[-3:-3]=['-frandom-seed='+name] if USE_LTO else [];subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True);objects.append(obj)
             if name in ('video','mixer','spiram','spi_verify'):
                 subprocess.run(['python3',str(ROOT/'tools/protect_calls.py'),str(obj)],stdout=log,stderr=subprocess.STDOUT,check=True)
         elf=OUT/'MarbleMadness.elf';data_start=0xc00
         cmd=['avr-gcc','-Os','-mmcu=atmega644','-Wl,--relax,--gc-sections,-Map='+str(OUT/'MarbleMadness.map'),'--section-start=.data=0x800'+format(data_start,'03x'),'-T'+str(OUT/'application.x'),'-Wl,--defsym=mm_frame_work=vram,--defsym=mm_overlay_work=vram+136',*[str(p) for p in objects],'-o',str(elf)]
-        if os.environ.get('MM_ENEMY_LTO')=='1':cmd+=['-flto','-fuse-linker-plugin']
+        if USE_LTO:
+            cmd+=['-flto','-fuse-linker-plugin']
+            # GCC5 LTO drops file-level .set aliases emitted in C units.
+            # Define the public ISR aliases at link time against the retained hot block.
+            for i,field in enumerate(('PhaseLo','PhaseHi','StepLo','StepHi','Amp','DutyLimit')):
+                for channel in (1,2):
+                    cmd+=['-Wl,--defsym=ApuPulse'+str(channel)+field+'=mm_apu_pulse_hot+'+str((channel-1)*6+i)]
         # --section-start belongs to the linker, not the compiler driver.
         at=next(i for i,arg in enumerate(cmd) if arg.startswith('--section-start='));cmd[at]='-Wl,'+cmd[at]
         subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True)

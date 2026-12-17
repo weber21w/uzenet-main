@@ -1,5 +1,5 @@
 {
-  "sha256": "af9dbc78a4f2ae41e9906408b0a3f2aa12277acd1d79d9ef9365e2a9dabfb7ed",
+  "sha256": "761f9c6db03dbd836ea354e52f678cfc25035399453aac3009ce569d6989bff1",
   "bytes": 1006592,
   "single_uze": true,
   "width": 224,
@@ -17,7 +17,7 @@
     52454,
     60160,
     61396,
-    61390,
+    61336,
     59884,
     59712
   ],
@@ -25,16 +25,24 @@
     3557,
     3646,
     3742,
-    3646,
+    3643,
     3686,
     3642
   ],
-  "source_zip_sha256": "2b96615865226bdfe0050bc20a1c70267893e0a4155dc6fd8cb3a801d94283fc",
+  "source_zip_sha256": "718125b905a925c861980383b7860f63ba3ecd0b47885e7b170b2e69716f996d",
   "npc_artwork_policy": "Centered nearest-sampled 8x8 NPC poses; native behavior and collision geometry retained",
   "hud_bonus_policy": "Brief +3 in timer HUD replaces world-space popup to retain the 39-tile budget",
   "particle_phase_policy": "Original arithmetic, art, parity and order; recovery-counter phase seed; held on pause; not canonical online state",
+  "spring_platform_presentation_qualified": true,
+  "aerial_lto": true,
+  "native_oam_cells": 63,
+  "spring_display_cache": {
+    "bank": 0,
+    "base": 17408,
+    "bytes": 108
+  },
   "remaining_work": [
-    "shared dynamic presentation",
+    "other shared dynamic presentation",
     "online multiplayer",
     "complete legal six-course race qualification",
     "physical hardware and audio listening"

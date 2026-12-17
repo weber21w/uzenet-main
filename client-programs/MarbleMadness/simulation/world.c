@@ -632,6 +632,9 @@ uint8_t MmWorldBegin(Simulation *s){
         uint8_t result=MmSpringActorUpdate(&actor,visual),owner=MmSpringActorOwner(&actor);
         if(result==MM_SPRING_ACTOR_ERROR || owner==MM_SPRING_ACTOR_ERROR)return 0;
         owners|=owner;
+#if DIRECT_COURSE == 3
+        if(result==MM_SPRING_ACTOR_DRAW)mm_world_enemy_draw|=1u<<n;
+#endif
         if(result==MM_SPRING_ACTOR_NONE && actor.behavior)mm_world_unhandled|=1u<<n;
         uint16_t at=(uint16_t)n*MM_WORLD_ACTOR_BYTES;
         if(result==MM_SPRING_ACTOR_INIT){

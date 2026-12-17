@@ -1,4 +1,4 @@
-# Marble Madness Silly presentation campaign preview
+# Marble Madness spring-platform campaign preview
 
 This development port connects six courses and campaign progression for two
 local players, with the original music/effect sequencer and a four-channel
@@ -7,7 +7,10 @@ marble eaters, moving slime hazards and Aerial hammers. Silly's side NPCs,
 emergence/disappearance animations and player-growth particles are connected.
 Silly NPCs use centered 8x8 adaptations of their native poses to fit the
 39-tile budget; their original behavior and collision geometry are retained.
-Online play, some shared dynamic presentation and physical-hardware
+Aerial spring graphics follow the live spring phases and native U/V overlap
+order. All actors share the original 63-cell sprite prefix; spring maps use a
+private SPI display cache and do not change canonical simulation state.
+Online play, other shared dynamic presentation and physical-hardware
 qualification remain unfinished.
 
 The display is 224 by 192, including seven HUD lines, with 39 composite RAM

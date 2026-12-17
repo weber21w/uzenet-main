@@ -5,6 +5,12 @@
 #include "world.h"
 #include "actor_projection.h"
 #include "actor_enemy.h"
+#if DIRECT_COURSE == 3
+#include "spring_cells.h"
+extern uint8_t direct_pair_keys[];
+extern void MmDirectSortSpringPoses(uint8_t);
+#define POSE_LIMIT(i) direct_pair_keys[79+(i)*2]
+#endif
 #include "config.h"
 #include <avr/pgmspace.h>
 #include <spiram.h>
@@ -115,6 +121,14 @@ void MmDirectBuildScene(void){
                 uint8_t counter=SpiRamReadU8(0,at+17);
                 if(!counter || counter>=56)continue;
             }
+#if DIRECT_COURSE == 3
+            if(actor->behavior==39){
+                if(!(mm_world_enemy_draw&(1u<<(index-2))))continue;
+                if(actor->parameter>=3){direct_scene_error=5;return;}
+                pose=frame==95?254:253;owner=actor->parameter;
+                if(!MmSpringPose(&game.springs,owner,vram+172+owner*4)){direct_scene_error=5;return;}
+            }else
+#endif
             pose=pgm_read_byte(direct_actor_poses+pgm_read_byte(direct_actor_frames+frame)+(flags&3)+((flags>>4)&4));
 #ifdef MM_ENEMY_EATERS
             if(actor->behavior>=16 && actor->behavior<=19 || actor->behavior==26){
@@ -132,16 +146,48 @@ void MmDirectBuildScene(void){
         MmActorProjection pos=MmActorProject(actor->u,actor->v,actor->fraction[0],
                 actor->fraction[1],actor->depth,camera);
         if(pos.y_high!=128)continue;
+#if DIRECT_COURSE == 3
+        if(pose==254 && pos.y>=248)pose=253;
+#endif
+#if DIRECT_COURSE == 3
+        uint16_t *coordinates=(uint16_t *)(void *)(vram+104+count*4);
+        coordinates[0]=actor->u;coordinates[1]=actor->v;
+#endif
         sorts[count]=(SortPose){pos.ground,count};
         poses[count++]=(ScenePose){pos.x,pos.y,pose,owner};
     }
     /* Equality exchanges too; a stable sort changes native tie priority. */
+#if DIRECT_COURSE == 3
+    MmDirectSortSpringPoses(count);
+#else
     MmDirectSortPoses(count);
+#endif
+#if DIRECT_COURSE == 3
+    uint8_t remaining=63;
+#endif
     while(count){
+#if DIRECT_COURSE == 3
+        if(!remaining)break;
+#endif
         const ScenePose *p=poses+sorts[--count].index;
         uint8_t n,limit;
 #ifdef MM_ENEMY_HAMMERS
-        if(p->pose>=128){n=(p->pose&7)+1;limit=248;}else
+        if(p->pose==253)continue;
+        if(p->pose==254){
+            uint8_t *tiles=vram+136;
+            if(!MmDirectSpringTiles(p->owner,tiles)){direct_scene_error=5;return;}
+            uint8_t before=remaining,prefix=0;
+            while(prefix<36){
+                if(tiles[prefix]!=255){if(!remaining)break;--remaining;}
+                ++prefix;
+            }
+            n=before-remaining;
+            if(n){
+                direct_cell_count+=n;
+                direct_poses[direct_pose_count++]=(ScenePose){prefix,p->y,254,p->owner};
+            }
+            continue;
+        }else if(p->pose>=128){n=(p->pose&7)+1;limit=248;}else
 #endif
         {
             const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
@@ -149,6 +195,10 @@ void MmDirectBuildScene(void){
         }
         if(limit && p->y>=limit)continue;
         if(n>10){direct_scene_error=4;return;}
+#if DIRECT_COURSE == 3
+        if(n>remaining)n=remaining;
+        POSE_LIMIT(direct_pose_count)=n;remaining-=n;
+#endif
         direct_cell_count+=n;direct_poses[direct_pose_count++]=*p;
 
     }

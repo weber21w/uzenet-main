@@ -7,6 +7,10 @@
 #include "audio.h"
 #include "spi_terrain.h"
 #include "archive.h"
+#if DIRECT_COURSE == 3
+#include "spring_cells.h"
+
+#endif
 #include <spiram.h>
 #if DIRECT_COURSE == 4
 #include "presentation.h"
@@ -148,9 +152,19 @@ void MmDirectRender(void){
 #if DIRECT_COURSE == 0
         uint8_t railing=p->pose==DIRECT_RAIL_FIRST || p->pose==DIRECT_RAIL_FIRST+1;
 #endif
+#if DIRECT_COURSE == 3
+        uint8_t chunks=1;
+        if(p->pose==254){
+            chunks=(p->x+9)/10;
+        }
+        for(uint8_t chunk=chunks;chunk--;){
+#endif
         uint8_t n;
 #if DIRECT_COURSE == 3
-        if(p->pose>=128){n=(p->pose&7)+1;MmDirectEmitFlatPose(direct_cells,p);}else
+        if(p->pose==254){
+            uint8_t last=(chunk+1)*10;if(last>p->x)last=p->x;
+            n=MmDirectSpringCells(direct_cells,chunk*10,last,p->owner,p->y);
+        }else if(p->pose>=128){n=(p->pose&7)+1;MmDirectEmitFlatPose(direct_cells,p);}else
 #endif
 #if DIRECT_COURSE == 4
         if(p->pose==254){n=MmParticlesEmit(direct_cells,p->owner,direct_particles.clock);}else
@@ -159,6 +173,9 @@ void MmDirectRender(void){
             const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
             n=pgm_read_byte(data);MmDirectEmitPose(data+2,direct_cells,p,n);
         }
+#if DIRECT_COURSE == 3
+        if(p->pose!=254 && n>direct_pair_keys[79+pose*2])n=direct_pair_keys[79+pose*2];
+#endif
         for(uint8_t i=n;i;){
         const uint8_t *c=direct_cells+(uint8_t)(--i*3);
         int16_t x=c[0],y=(int16_t)c[1]-7;
@@ -332,7 +349,11 @@ void MmDirectRender(void){
             sy+=h;
         }
     }
+#if DIRECT_COURSE == 3
     }
+#endif
+    }
+
     ++direct_draws;
 }
 extern void MmDirectBootMessage(uint8_t);

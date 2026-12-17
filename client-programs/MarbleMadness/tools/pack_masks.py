@@ -66,7 +66,7 @@ def generate(root,course):
     at=mapping[g*8+r]*4;payload+=raw[at:at+4]
   for name in ('direct_world_map','direct_glyph_rows_a','direct_glyph_rows_b','direct_glyph_row_map'):
    source=re.sub(r'const uint8_t '+name+r'\[\] PROGMEM=\{[\d,]*\};','',source)
-  limit={2:67,3:96,4:96,5:68}.get(course,0)
+  limit={2:67,3:92,4:96,5:68}.get(course,0)
   if limit:
    offsets=list(map(int,re.search(r'const uint16_t direct_pose_offsets\[\] PROGMEM=\{([\d,]+)',source)[1].split(',')))
    def glyphs(pose):
@@ -89,11 +89,9 @@ def generate(root,course):
    selected=priority[:limit];cache_map=bytes(selected.index(g) if g in selected else 255 for g in range(len(masks)//8))
    if course==3:
     flat_ids=sorted(set(arrays['direct_flat_cells'][2::3]))
-    assert flat_ids==list(range(flat_ids[0],flat_ids[-1]+1)) and all(g in selected for g in flat_ids)
-    start=len(arrays['direct_world_map'])
-    raw_flat=b''.join(payload[start+g*32:start+(g+1)*32] for g in flat_ids)
-    source+='\n'+array('direct_flat_raw_glyphs',raw_flat)+'\n'
-    config+=f'#define DIRECT_RAW_FIRST {flat_ids[0]}\n#define DIRECT_RAW_COUNT {len(flat_ids)}\n'
+    assert all(g in selected for g in flat_ids)
+    # Flatten cells share the common cache. Decode odd pixel boundaries
+    # rather than retain a duplicate 768-byte raw copy in application flash.
    # The immutable SPI block retains every glyph; this flash cache only
    # removes transfers for the busiest enemy poses and marble rolls.
    start=len(arrays['direct_world_map']);cached=b''.join(payload[start+g*32:start+(g+1)*32] for g in selected)
