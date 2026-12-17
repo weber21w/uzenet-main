@@ -1,0 +1,32 @@
+[
+  {
+    "name": "food",
+    "index": 1,
+    "x": 150,
+    "y": 140,
+    "byte_x": 21,
+    "width": 9,
+    "height": 36,
+    "sha256": "eaee336009fc341f4cbb0f281d6dd9fb327615eca245dcec9889a230049d63e5"
+  },
+  {
+    "name": "cloth",
+    "index": 4,
+    "x": 146,
+    "y": 140,
+    "byte_x": 20,
+    "width": 14,
+    "height": 23,
+    "sha256": "f0719887acc95579f5521638059850af8b46de59d1e1d0da45e6a2e51fe6e9f0"
+  },
+  {
+    "name": "ammo",
+    "index": 5,
+    "x": 149,
+    "y": 140,
+    "byte_x": 21,
+    "width": 12,
+    "height": 36,
+    "sha256": "177a10a38a9e2fdca248bf64fdca24481a6f2bb6e55e80028dff2baa3c960ef6"
+  }
+]

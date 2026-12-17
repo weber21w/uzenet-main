@@ -1,0 +1,3538 @@
+9902-   44          ???
+9903-   80 01       BRA   $9906
+9905-   A4 AA       LDY   $AA
+9907-   00          BRK
+9908-   00          BRK
+9909-   43          ???
+990A-   C3          ???
+990B-   01 A2       ORA   ($A2,X)
+990D-   AA          TAX
+990E-   00          BRK
+990F-   00          BRK
+9910-   43          ???
+9911-   CC 01 A0    CPY   $A001
+9914-   AA          TAX
+9915-   00          BRK
+9916-   00          BRK
+9917-   43          ???
+9918-   CD 01 9E    CMP   $9E01
+991B-   AA          TAX
+991C-   00          BRK
+991D-   00          BRK
+991E-   43          ???
+991F-   C5 01       CMP   $01
+9921-   9C AA 00    STZ   $00AA
+9924-   00          BRK
+9925-   43          ???
+9926-   C6 01       DEC   $01
+9928-   9A          TXS
+9929-   AA          TAX
+992A-   00          BRK
+992B-   00          BRK
+992C-   50 41       BVC   $996F
+992E-   8E 40 00    STX   $0040
+9931-   00          BRK
+9932-   00          BRK
+9933-   53          ???
+9934-   41 8E       EOR   ($8E,X)
+9936-   78          SEI
+9937-   70 00       BVS   $9939
+9939-   00          BRK
+993A-   53          ???
+993B-   52 81       EOR   ($81)
+993D-   00          BRK
+993E-   00          BRK
+993F-   00          BRK
+9940-   00          BRK
+9941-   44          ???
+9942-   46 81       LSR   $81
+9944-   00          BRK
+9945-   00          BRK
+9946-   00          BRK
+9947-   00          BRK
+9948-   43          ???
+9949-   30 00       BMI   $994B
+994B-   00          BRK
+994C-   00          BRK
+994D-   00          BRK
+994E-   00          BRK
+994F-   43          ???
+9950-   31 81       AND   ($81),Y
+9952-   00          BRK
+9953-   00          BRK
+9954-   00          BRK
+9955-   00          BRK
+9956-   43          ???
+9957-   32 82       AND   ($82)
+9959-   00          BRK
+995A-   00          BRK
+995B-   00          BRK
+995C-   00          BRK
+995D-   43          ???
+995E-   33          ???
+995F-   82          ???
+9960-   40          RTI
+9961-   00          BRK
+9962-   00          BRK
+9963-   00          BRK
+9964-   43          ???
+9965-   34 83       BIT   $83,X
+9967-   00          BRK
+9968-   00          BRK
+9969-   00          BRK
+996A-   00          BRK
+996B-   50 35       BVC   $99A2
+996D-   80 00       BRA   $996F
+996F-   00          BRK
+9970-   00          BRK
+9971-   00          BRK
+9972-   50 51       BVC   $99C5
+9974-   7F          ???
+9975-   00          BRK
+9976-   00          BRK
+9977-   00          BRK
+9978-   00          BRK
+9979-   52 45       EOR   ($45)
+997B-   84 60       STY   $60
+997D-   00          BRK
+997E-   00          BRK
+997F-   00          BRK
+9980-   44          ???
+9981-   49 00       EOR   #$00
+9983-   00          BRK
+9984-   00          BRK
+9985-   00          BRK
+9986-   00          BRK
+9987-   4E 50 83    LSR   $8350
+998A-   20 00 00    JSR   $0000
+998D-   00          BRK
+998E-   41 52       EOR   ($52,X)
+9990-   82          ???
+9991-   40          RTI
+9992-   00          BRK
+9993-   00          BRK
+9994-   00          BRK
+9995-   53          ???
+9996-   00          BRK
+9997-   00          BRK
+9998-   00          BRK
+9999-   00          BRK
+999A-   00          BRK
+999B-   00          BRK
+999C-   50 00       BVC   $999E
+999E-   81 00       STA   ($00,X)
+99A0-   00          BRK
+99A1-   00          BRK
+99A2-   00          BRK
+99A3-   52 00       EOR   ($00)
+99A5-   81 00       STA   ($00,X)
+99A7-   00          BRK
+99A8-   00          BRK
+99A9-   00          BRK
+99AA-   48          PHA
+99AB-   00          BRK
+99AC-   00          BRK
+99AD-   00          BRK
+99AE-   00          BRK
+99AF-   00          BRK
+99B0-   00          BRK
+99B1-   4D 00 00    EOR   $0000
+99B4-   00          BRK
+99B5-   00          BRK
+99B6-   00          BRK
+99B7-   00          BRK
+99B8-   4C 4D 00    JMP   $004D
+99BB-   00          BRK
+99BC-   00          BRK
+99BD-   00          BRK
+99BE-   00          BRK
+99BF-   4C 00 83    JMP   $8300
+99C2-   40          RTI
+99C3-   00          BRK
+99C4-   00          BRK
+99C5-   00          BRK
+99C6-   4C 31 82    JMP   $8231
+99C9-   00          BRK
+99CA-   00          BRK
+99CB-   00          BRK
+99CC-   00          BRK
+99CD-   50 CE       BVC   $999D
+99CF-   0C 38 A6    TSB   $A638
+99D2-   00          BRK
+99D3-   00          BRK
+99D4-   57          ???
+99D5-   D7          ???
+99D6-   15 23       ORA   $23,X
+99D8-   A6 00       LDX   $00
+99DA-   00          BRK
+99DB-   52 45       EOR   ($45)
+99DD-   52 00       EOR   ($00)
+99DF-   01 00       ORA   ($00,X)
+99E1-   0F          ???
+99E2-   00          BRK
+99E3-   00          BRK
+99E4-   00          BRK
+99E5-   00          BRK
+99E6-   00          BRK
+99E7-   00          BRK
+99E8-   00          BRK
+99E9-   00          BRK
+99EA-   00          BRK
+99EB-   00          BRK
+99EC-   00          BRK
+99ED-   00          BRK
+99EE-   00          BRK
+99EF-   00          BRK
+99F0-   00          BRK
+99F1-   00          BRK
+99F2-   00          BRK
+99F3-   00          BRK
+99F4-   00          BRK
+99F5-   00          BRK
+99F6-   00          BRK
+99F7-   00          BRK
+99F8-   00          BRK
+99F9-   00          BRK
+99FA-   00          BRK
+99FB-   00          BRK
+99FC-   00          BRK
+99FD-   00          BRK
+99FE-   00          BRK
+99FF-   00          BRK
+9A00-   00          BRK
+9A01-   00          BRK
+9A02-   00          BRK
+9A03-   00          BRK
+9A04-   00          BRK
+9A05-   00          BRK
+9A06-   00          BRK
+9A07-   00          BRK
+9A08-   00          BRK
+9A09-   00          BRK
+9A0A-   00          BRK
+9A0B-   00          BRK
+9A0C-   00          BRK
+9A0D-   00          BRK
+9A0E-   00          BRK
+9A0F-   00          BRK
+9A10-   00          BRK
+9A11-   00          BRK
+9A12-   00          BRK
+9A13-   00          BRK
+9A14-   00          BRK
+9A15-   00          BRK
+9A16-   00          BRK
+9A17-   00          BRK
+9A18-   00          BRK
+9A19-   00          BRK
+9A1A-   00          BRK
+9A1B-   00          BRK
+9A1C-   00          BRK
+9A1D-   00          BRK
+9A1E-   00          BRK
+9A1F-   00          BRK
+9A20-   00          BRK
+9A21-   00          BRK
+9A22-   00          BRK
+9A23-   00          BRK
+9A24-   00          BRK
+9A25-   00          BRK
+9A26-   00          BRK
+9A27-   00          BRK
+9A28-   00          BRK
+9A29-   00          BRK
+9A2A-   00          BRK
+9A2B-   00          BRK
+9A2C-   00          BRK
+9A2D-   42          ???
+9A2E-   00          BRK
+9A2F-   25 00       AND   $00
+9A31-   01 00       ORA   ($00,X)
+9A33-   06 87       ASL   $87
+9A35-   3E 00 00    ROL   $0000,X
+9A38-   00          BRK
+9A39-   87          ???
+9A3A-   0C 00 00    TSB   $0000
+9A3D-   00          BRK
+9A3E-   87          ???
+9A3F-   22          ???
+9A40-   00          BRK
+9A41-   00          BRK
+9A42-   00          BRK
+9A43-   87          ???
+9A44-   3E 00 00    ROL   $0000,X
+9A47-   00          BRK
+9A48-   85 38       STA   $38
+9A4A-   00          BRK
+9A4B-   00          BRK
+9A4C-   00          BRK
+9A4D-   85 20       STA   $20
+9A4F-   00          BRK
+9A50-   00          BRK
+9A51-   00          BRK
+9A52-   54          ???
+9A53-   80 28       BRA   $9A7D
+9A55-   00          BRK
+9A56-   01 00       ORA   ($00,X)
+9A58-   0B          ???
+9A59-   00          BRK
+9A5A-   00          BRK
+9A5B-   00          BRK
+9A5C-   00          BRK
+9A5D-   00          BRK
+9A5E-   00          BRK
+9A5F-   00          BRK
+9A60-   00          BRK
+9A61-   00          BRK
+9A62-   00          BRK
+9A63-   00          BRK
+9A64-   00          BRK
+9A65-   00          BRK
+9A66-   00          BRK
+9A67-   00          BRK
+9A68-   00          BRK
+9A69-   00          BRK
+9A6A-   00          BRK
+9A6B-   00          BRK
+9A6C-   00          BRK
+9A6D-   00          BRK
+9A6E-   00          BRK
+9A6F-   00          BRK
+9A70-   00          BRK
+9A71-   00          BRK
+9A72-   00          BRK
+9A73-   00          BRK
+9A74-   00          BRK
+9A75-   00          BRK
+9A76-   00          BRK
+9A77-   00          BRK
+9A78-   00          BRK
+9A79-   00          BRK
+9A7A-   4D 80 2B    EOR   $2B80
+9A7D-   00          BRK
+9A7E-   01 00       ORA   ($00,X)
+9A80-   0C 07 93    TSB   $9307
+9A83-   AA          TAX
+9A84-   08          PHP
+9A85-   8B          ???
+9A86-   AA          TAX
+9A87-   05 86       ORA   $86
+9A89-   AA          TAX
+9A8A-   05 81       ORA   $81
+9A8C-   AA          TAX
+9A8D-   03          ???
+9A8E-   7E AA 04    ROR   $04AA,X
+9A91-   7A          PLY
+9A92-   AA          TAX
+9A93-   04 76       TSB   $76
+9A95-   AA          TAX
+9A96-   06 70       ASL   $70
+9A98-   AA          TAX
+9A99-   09 67       ORA   #$67
+9A9B-   AA          TAX
+9A9C-   07          ???
+9A9D-   60          RTS
+9A9E-   AA          TAX
+9A9F-   08          PHP
+9AA0-   58          CLI
+9AA1-   AA          TAX
+9AA2-   08          PHP
+9AA3-   50 AA       BVC   $9A4F
+9AA5-   49 80       EOR   #$80
+9AA7-   22          ???
+9AA8-   00          BRK
+9AA9-   01 00       ORA   ($00,X)
+9AAB-   09 00       ORA   #$00
+9AAD-   00          BRK
+9AAE-   00          BRK
+9AAF-   05 C6       ORA   $C6
+9AB1-   A8          TAY
+9AB2-   04 C2       TSB   $C2
+9AB4-   A8          TAY
+9AB5-   10 B2       BPL   $9A69
+9AB7-   A8          TAY
+9AB8-   07          ???
+9AB9-   AB          ???
+9ABA-   A8          TAY
+9ABB-   0C 9F A8    TSB   $A89F
+9ABE-   0B          ???
+9ABF-   94 A8       STY   $A8,X
+9AC1-   0D 87 A8    ORA   $A887
+9AC4-   0E 79 A8    ASL   $A879
+9AC7-   49 00       EOR   #$00
+9AC9-   34 00       BIT   $00,X
+9ACB-   01 00       ORA   ($00,X)
+9ACD-   09 00       ORA   #$00
+9ACF-   00          BRK
+9AD0-   00          BRK
+9AD1-   00          BRK
+9AD2-   00          BRK
+9AD3-   00          BRK
+9AD4-   00          BRK
+9AD5-   00          BRK
+9AD6-   00          BRK
+9AD7-   00          BRK
+9AD8-   00          BRK
+9AD9-   00          BRK
+9ADA-   00          BRK
+9ADB-   00          BRK
+9ADC-   00          BRK
+9ADD-   00          BRK
+9ADE-   00          BRK
+9ADF-   00          BRK
+9AE0-   00          BRK
+9AE1-   00          BRK
+9AE2-   00          BRK
+9AE3-   00          BRK
+9AE4-   00          BRK
+9AE5-   00          BRK
+9AE6-   00          BRK
+9AE7-   00          BRK
+9AE8-   00          BRK
+9AE9-   00          BRK
+9AEA-   00          BRK
+9AEB-   00          BRK
+9AEC-   00          BRK
+9AED-   00          BRK
+9AEE-   00          BRK
+9AEF-   00          BRK
+9AF0-   00          BRK
+9AF1-   00          BRK
+9AF2-   00          BRK
+9AF3-   00          BRK
+9AF4-   00          BRK
+9AF5-   00          BRK
+9AF6-   00          BRK
+9AF7-   00          BRK
+9AF8-   00          BRK
+9AF9-   00          BRK
+9AFA-   00          BRK
+9AFB-   50 80       BVC   $9A7D
+9AFD-   10 00       BPL   $9AFF
+9AFF-   01 00       ORA   ($00,X)
+9B01-   03          ???
+9B02-   06 4A       ASL   $4A
+9B04-   AA          TAX
+9B05-   09 41       ORA   #$41
+9B07-   AA          TAX
+9B08-   08          PHP
+9B09-   39 AA 52    AND   $52AA,Y
+9B0C-   80 10       BRA   $9B1E
+9B0E-   00          BRK
+9B0F-   01 00       ORA   ($00,X)
+9B11-   03          ???
+9B12-   07          ???
+9B13-   32 AA       AND   ($AA)
+9B15-   06 2C       ASL   $2C
+9B17-   AA          TAX
+9B18-   0A          ASL
+9B19-   22          ???
+9B1A-   AA          TAX
+9B1B-   4C CD E1    JMP   $E1CD
+9B1E-   00          BRK
+9B1F-   02          ???
+9B20-   00          BRK
+9B21-   04 00       TSB   $00
+9B23-   12 0C       ORA   ($0C)
+9B25-   16 AA       ASL   $AA,X
+9B27-   19 FA A9    ORA   $A9FA,Y
+9B2A-   1B          ???
+9B2B-   DC          ???
+9B2C-   A9 0C       LDA   #$0C
+9B2E-   CD A9 0C    CMP   $0CA9
+9B31-   BE A9 0C    LDX   $0CA9,Y
+9B34-   AF          ???
+9B35-   A9 11       LDA   #$11
+9B37-   9B          ???
+9B38-   A9 0A       LDA   #$0A
+9B3A-   8E A9 0C    STX   $0CA9
+9B3D-   7F          ???
+9B3E-   A9 14       LDA   #$14
+9B40-   68          PLA
+9B41-   A9 0C       LDA   #$0C
+9B43-   58          CLI
+9B44-   A9 09       LDA   #$09
+9B46-   4B          ???
+9B47-   A9 18       LDA   #$18
+9B49-   2F          ???
+9B4A-   A9 0A       LDA   #$0A
+9B4C-   21 A9       AND   ($A9,X)
+9B4E-   12 0B       ORA   ($0B)
+9B50-   A9 10       LDA   #$10
+9B52-   F6 A8       INC   $A8,X
+9B54-   0A          ASL
+9B55-   E8          INX
+9B56-   A8          TAY
+9B57-   15 CF       ORA   $CF,X
+9B59-   A8          TAY
+9B5A-   01 15       ORA   ($15,X)
+9B5C-   AA          TAX
+9B5D-   01 F9       ORA   ($F9,X)
+9B5F-   A9 01       LDA   #$01
+9B61-   DB          ???
+9B62-   A9 01       LDA   #$01
+9B64-   CC A9 01    CPY   $01A9
+9B67-   BD A9 01    LDA   $01A9,X
+9B6A-   AE A9 01    LDX   $01A9
+9B6D-   9A          TXS
+9B6E-   A9 01       LDA   #$01
+9B70-   8D A9 01    STA   $01A9
+9B73-   7E A9 01    ROR   $01A9,X
+9B76-   67          ???
+9B77-   A9 01       LDA   #$01
+9B79-   57          ???
+9B7A-   A9 01       LDA   #$01
+9B7C-   4A          LSR
+9B7D-   A9 01       LDA   #$01
+9B7F-   2E A9 01    ROL   $01A9
+9B82-   20 A9 01    JSR   $01A9
+9B85-   0A          ASL
+9B86-   A9 01       LDA   #$01
+9B88-   F5 A8       SBC   $A8,X
+9B8A-   01 E7       ORA   ($E7,X)
+9B8C-   A8          TAY
+9B8D-   01 CE       ORA   ($CE,X)
+9B8F-   A8          TAY
+9B90-   01 14       ORA   ($14,X)
+9B92-   AA          TAX
+9B93-   01 F8       ORA   ($F8,X)
+9B95-   A9 01       LDA   #$01
+9B97-   DA          PHX
+9B98-   A9 01       LDA   #$01
+9B9A-   CB          ???
+9B9B-   A9 01       LDA   #$01
+9B9D-   BC A9 01    LDY   $01A9,X
+9BA0-   AD A9 01    LDA   $01A9
+9BA3-   99 A9 01    STA   $01A9,Y
+9BA6-   8C A9 01    STY   $01A9
+9BA9-   7D A9 02    ADC   $02A9,X
+9BAC-   65 A9       ADC   $A9
+9BAE-   02          ???
+9BAF-   55 A9       EOR   $A9,X
+9BB1-   02          ???
+9BB2-   48          PHA
+9BB3-   A9 02       LDA   #$02
+9BB5-   2C A9 02    BIT   $02A9
+9BB8-   1E A9 02    ASL   $02A9,X
+9BBB-   08          PHP
+9BBC-   A9 02       LDA   #$02
+9BBE-   F3          ???
+9BBF-   A8          TAY
+9BC0-   02          ???
+9BC1-   E5 A8       SBC   $A8
+9BC3-   02          ???
+9BC4-   CC A8 01    CPY   $01A8
+9BC7-   13          ???
+9BC8-   AA          TAX
+9BC9-   01 F7       ORA   ($F7,X)
+9BCB-   A9 01       LDA   #$01
+9BCD-   D9 A9 01    CMP   $01A9,Y
+9BD0-   CA          DEX
+9BD1-   A9 01       LDA   #$01
+9BD3-   BB          ???
+9BD4-   A9 01       LDA   #$01
+9BD6-   AC A9 01    LDY   $01A9
+9BD9-   98          TYA
+9BDA-   A9 01       LDA   #$01
+9BDC-   8B          ???
+9BDD-   A9 01       LDA   #$01
+9BDF-   7C A9 01    JMP   ($01A9,X)
+9BE2-   64 A9       STZ   $A9
+9BE4-   01 54       ORA   ($54,X)
+9BE6-   A9 01       LDA   #$01
+9BE8-   47          ???
+9BE9-   A9 01       LDA   #$01
+9BEB-   2B          ???
+9BEC-   A9 01       LDA   #$01
+9BEE-   1D A9 02    ORA   $02A9,X
+9BF1-   06 A9       ASL   $A9
+9BF3-   01 F2       ORA   ($F2,X)
+9BF5-   A8          TAY
+9BF6-   01 E4       ORA   ($E4,X)
+9BF8-   A8          TAY
+9BF9-   01 CB       ORA   ($CB,X)
+9BFB-   A8          TAY
+9BFC-   4C 4D 26    JMP   $264D
+9BFF-   01 02       ORA   ($02,X)
+9C01-   00          BRK
+9C02-   03          ???
+9C03-   00          BRK
+9C04-   13          ???
+9C05-   87          ???
+9C06-   4C 00 00    JMP   $0000
+9C09-   00          BRK
+9C0A-   87          ???
+9C0B-   26 00       ROL   $00
+9C0D-   00          BRK
+9C0E-   00          BRK
+9C0F-   87          ???
+9C10-   6E 00 00    ROR   $0000
+9C13-   00          BRK
+9C14-   88          DEY
+9C15-   7A          PLY
+9C16-   00          BRK
+9C17-   00          BRK
+9C18-   00          BRK
+9C19-   87          ???
+9C1A-   2C 00 00    BIT   $0000
+9C1D-   00          BRK
+9C1E-   88          DEY
+9C1F-   3E 00 00    ROL   $0000,X
+9C22-   00          BRK
+9C23-   87          ???
+9C24-   4C 00 00    JMP   $0000
+9C27-   00          BRK
+9C28-   86 64       STX   $64
+9C2A-   00          BRK
+9C2B-   00          BRK
+9C2C-   00          BRK
+9C2D-   87          ???
+9C2E-   7A          PLY
+9C2F-   00          BRK
+9C30-   00          BRK
+9C31-   00          BRK
+9C32-   88          DEY
+9C33-   22          ???
+9C34-   00          BRK
+9C35-   00          BRK
+9C36-   00          BRK
+9C37-   88          DEY
+9C38-   10 00       BPL   $9C3A
+9C3A-   00          BRK
+9C3B-   00          BRK
+9C3C-   86 64       STX   $64
+9C3E-   00          BRK
+9C3F-   00          BRK
+9C40-   00          BRK
+9C41-   88          DEY
+9C42-   36 00       ROL   $00,X
+9C44-   00          BRK
+9C45-   00          BRK
+9C46-   87          ???
+9C47-   64 00       STZ   $00
+9C49-   00          BRK
+9C4A-   00          BRK
+9C4B-   88          DEY
+9C4C-   20 00 00    JSR   $0000
+9C4F-   00          BRK
+9C50-   86 5C       STX   $5C
+9C52-   00          BRK
+9C53-   00          BRK
+9C54-   00          BRK
+9C55-   87          ???
+9C56-   7A          PLY
+9C57-   00          BRK
+9C58-   00          BRK
+9C59-   00          BRK
+9C5A-   87          ???
+9C5B-   70 00       BVS   $9C5D
+9C5D-   00          BRK
+9C5E-   00          BRK
+9C5F-   87          ???
+9C60-   48          PHA
+9C61-   00          BRK
+9C62-   00          BRK
+9C63-   00          BRK
+9C64-   85 20       STA   $20
+9C66-   00          BRK
+9C67-   00          BRK
+9C68-   00          BRK
+9C69-   85 20       STA   $20
+9C6B-   00          BRK
+9C6C-   00          BRK
+9C6D-   00          BRK
+9C6E-   85 20       STA   $20
+9C70-   00          BRK
+9C71-   00          BRK
+9C72-   00          BRK
+9C73-   85 20       STA   $20
+9C75-   00          BRK
+9C76-   00          BRK
+9C77-   00          BRK
+9C78-   85 20       STA   $20
+9C7A-   00          BRK
+9C7B-   00          BRK
+9C7C-   00          BRK
+9C7D-   84 40       STY   $40
+9C7F-   00          BRK
+9C80-   00          BRK
+9C81-   00          BRK
+9C82-   84 40       STY   $40
+9C84-   00          BRK
+9C85-   00          BRK
+9C86-   00          BRK
+9C87-   84 40       STY   $40
+9C89-   00          BRK
+9C8A-   00          BRK
+9C8B-   00          BRK
+9C8C-   84 40       STY   $40
+9C8E-   00          BRK
+9C8F-   00          BRK
+9C90-   00          BRK
+9C91-   84 40       STY   $40
+9C93-   00          BRK
+9C94-   00          BRK
+9C95-   00          BRK
+9C96-   84 40       STY   $40
+9C98-   00          BRK
+9C99-   00          BRK
+9C9A-   00          BRK
+9C9B-   84 40       STY   $40
+9C9D-   00          BRK
+9C9E-   00          BRK
+9C9F-   00          BRK
+9CA0-   84 40       STY   $40
+9CA2-   00          BRK
+9CA3-   00          BRK
+9CA4-   00          BRK
+9CA5-   84 40       STY   $40
+9CA7-   00          BRK
+9CA8-   00          BRK
+9CA9-   00          BRK
+9CAA-   84 40       STY   $40
+9CAC-   00          BRK
+9CAD-   00          BRK
+9CAE-   00          BRK
+9CAF-   84 40       STY   $40
+9CB1-   00          BRK
+9CB2-   00          BRK
+9CB3-   00          BRK
+9CB4-   84 40       STY   $40
+9CB6-   00          BRK
+9CB7-   00          BRK
+9CB8-   00          BRK
+9CB9-   84 40       STY   $40
+9CBB-   00          BRK
+9CBC-   00          BRK
+9CBD-   00          BRK
+9CBE-   84 40       STY   $40
+9CC0-   00          BRK
+9CC1-   00          BRK
+9CC2-   00          BRK
+9CC3-   81 00       STA   ($00,X)
+9CC5-   00          BRK
+9CC6-   00          BRK
+9CC7-   00          BRK
+9CC8-   82          ???
+9CC9-   00          BRK
+9CCA-   00          BRK
+9CCB-   00          BRK
+9CCC-   00          BRK
+9CCD-   82          ???
+9CCE-   40          RTI
+9CCF-   00          BRK
+9CD0-   00          BRK
+9CD1-   00          BRK
+9CD2-   83          ???
+9CD3-   00          BRK
+9CD4-   00          BRK
+9CD5-   00          BRK
+9CD6-   00          BRK
+9CD7-   83          ???
+9CD8-   20 00 00    JSR   $0000
+9CDB-   00          BRK
+9CDC-   83          ???
+9CDD-   40          RTI
+9CDE-   00          BRK
+9CDF-   00          BRK
+9CE0-   00          BRK
+9CE1-   83          ???
+9CE2-   60          RTS
+9CE3-   00          BRK
+9CE4-   00          BRK
+9CE5-   00          BRK
+9CE6-   84 10       STY   $10
+9CE8-   00          BRK
+9CE9-   00          BRK
+9CEA-   00          BRK
+9CEB-   84 00       STY   $00
+9CED-   00          BRK
+9CEE-   00          BRK
+9CEF-   00          BRK
+9CF0-   84 20       STY   $20
+9CF2-   00          BRK
+9CF3-   00          BRK
+9CF4-   00          BRK
+9CF5-   84 20       STY   $20
+9CF7-   00          BRK
+9CF8-   00          BRK
+9CF9-   00          BRK
+9CFA-   84 30       STY   $30
+9CFC-   00          BRK
+9CFD-   00          BRK
+9CFE-   00          BRK
+9CFF-   84 40       STY   $40
+9D01-   00          BRK
+9D02-   00          BRK
+9D03-   00          BRK
+9D04-   84 50       STY   $50
+9D06-   00          BRK
+9D07-   00          BRK
+9D08-   00          BRK
+9D09-   84 60       STY   $60
+9D0B-   00          BRK
+9D0C-   00          BRK
+9D0D-   00          BRK
+9D0E-   84 70       STY   $70
+9D10-   00          BRK
+9D11-   00          BRK
+9D12-   00          BRK
+9D13-   85 00       STA   $00
+9D15-   00          BRK
+9D16-   00          BRK
+9D17-   00          BRK
+9D18-   85 00       STA   $00
+9D1A-   00          BRK
+9D1B-   00          BRK
+9D1C-   00          BRK
+9D1D-   85 08       STA   $08
+9D1F-   00          BRK
+9D20-   00          BRK
+9D21-   00          BRK
+9D22-   CD D0 51    CMP   $51D0
+9D25-   00          BRK
+9D26-   02          ???
+9D27-   00          BRK
+9D28-   02          ???
+9D29-   00          BRK
+9D2A-   12 00       ORA   ($00)
+9D2C-   F5 00       SBC   $00,X
+9D2E-   EB          ???
+9D2F-   00          BRK
+9D30-   E2          ???
+9D31-   00          BRK
+9D32-   CF          ???
+9D33-   00          BRK
+9D34-   B9 00 AA    LDA   $AA00,Y
+9D37-   00          BRK
+9D38-   9B          ???
+9D39-   00          BRK
+9D3A-   8F          ???
+9D3B-   00          BRK
+9D3C-   84 00       STY   $00
+9D3E-   86 00       STX   $00
+9D40-   7C 00 6E    JMP   ($6E00,X)
+9D43-   00          BRK
+9D44-   5D 00 50    EOR   $5000,X
+9D47-   00          BRK
+9D48-   46 00       LSR   $00
+9D4A-   45 00       EOR   $00
+9D4C-   37          ???
+9D4D-   00          BRK
+9D4E-   2D 00 8B    AND   $8B00
+9D51-   00          BRK
+9D52-   88          DEY
+9D53-   00          BRK
+9D54-   7E 00 7A    ROR   $7A00,X
+9D57-   00          BRK
+9D58-   78          SEI
+9D59-   00          BRK
+9D5A-   72 00       ADC   ($00)
+9D5C-   64 00       STZ   $00
+9D5E-   6C 00 75    JMP   ($7500)
+9D61-   00          BRK
+9D62-   6C 00 68    JMP   ($6800)
+9D65-   00          BRK
+9D66-   65 00       ADC   $00
+9D68-   66 00       ROR   $00
+9D6A-   57          ???
+9D6B-   00          BRK
+9D6C-   4C 00 42    JMP   $4200
+9D6F-   00          BRK
+9D70-   47          ???
+9D71-   00          BRK
+9D72-   46 53       LSR   $53
+9D74-   80 5D       BRA   $9DD3
+9D76-   00          BRK
+9D77-   02          ???
+9D78-   00          BRK
+9D79-   04 00       TSB   $00
+9D7B-   07          ???
+9D7C-   04 EA       TSB   $EA
+9D7E-   A7          ???
+9D7F-   08          PHP
+9D80-   DC          ???
+9D81-   A7          ???
+9D82-   0A          ASL
+9D83-   CC A7 0C    CPY   $0CA7
+9D86-   B7          ???
+9D87-   A7          ???
+9D88-   0B          ???
+9D89-   A4 A7       LDY   $A7
+9D8B-   0D 90 A7    ORA   $A790
+9D8E-   04 83       TSB   $83
+9D90-   A7          ???
+9D91-   02          ???
+9D92-   E8          INX
+9D93-   A7          ???
+9D94-   02          ???
+9D95-   DA          PHX
+9D96-   A7          ???
+9D97-   04 C8       TSB   $C8
+9D99-   A7          ???
+9D9A-   02          ???
+9D9B-   B5 A7       LDA   $A7,X
+9D9D-   02          ???
+9D9E-   A2 A7       LDX   #$A7
+9DA0-   02          ???
+9DA1-   8E A7 04    STX   $04A7
+9DA4-   7F          ???
+9DA5-   A7          ???
+9DA6-   02          ???
+9DA7-   E6 A7       INC   $A7
+9DA9-   03          ???
+9DAA-   D7          ???
+9DAB-   A7          ???
+9DAC-   03          ???
+9DAD-   C5 A7       CMP   $A7
+9DAF-   05 B0       ORA   $B0
+9DB1-   A7          ???
+9DB2-   04 9E       TSB   $9E
+9DB4-   A7          ???
+9DB5-   06 88       ASL   $88
+9DB7-   A7          ???
+9DB8-   05 7A       ORA   $7A
+9DBA-   A7          ???
+9DBB-   02          ???
+9DBC-   E4 A7       CPX   $A7
+9DBE-   01 D6       ORA   ($D6,X)
+9DC0-   A7          ???
+9DC1-   02          ???
+9DC2-   C3          ???
+9DC3-   A7          ???
+9DC4-   01 AF       ORA   ($AF,X)
+9DC6-   A7          ???
+9DC7-   01 9D       ORA   ($9D,X)
+9DC9-   A7          ???
+9DCA-   01 87       ORA   ($87,X)
+9DCC-   A7          ???
+9DCD-   01 79       ORA   ($79,X)
+9DCF-   A7          ???
+9DD0-   41 D1       EOR   ($D1,X)
+9DD2-   25 00       AND   $00
+9DD4-   01 00       ORA   ($00,X)
+9DD6-   0A          ASL
+9DD7-   11 68       ORA   ($68),Y
+9DD9-   A8          TAY
+9DDA-   0E 5A A8    ASL   $A85A
+9DDD-   0B          ???
+9DDE-   4F          ???
+9DDF-   A8          TAY
+9DE0-   0B          ???
+9DE1-   44          ???
+9DE2-   A8          TAY
+9DE3-   13          ???
+9DE4-   31 A8       AND   ($A8),Y
+9DE6-   0C 25 A8    TSB   $A825
+9DE9-   10 15       BPL   $9E00
+9DEB-   A8          TAY
+9DEC-   0E 07 A8    ASL   $A807
+9DEF-   0C FB A7    TSB   $A7FB
+9DF2-   0D EE A7    ORA   $A7EE
+9DF5-   49 CC       EOR   #$CC
+9DF7-   22          ???
+9DF8-   00          BRK
+9DF9-   01 00       ORA   ($00,X)
+9DFB-   09 0C       ORA   #$0C
+9DFD-   6D A7 0C    ADC   $0CA7
+9E00-   61 A7       ADC   ($A7,X)
+9E02-   0B          ???
+9E03-   56 A7       LSR   $A7,X
+9E05-   0A          ASL
+9E06-   4C A7 07    JMP   $07A7
+9E09-   45 A7       EOR   $A7
+9E0B-   07          ???
+9E0C-   3E A7 07    ROL   $07A7,X
+9E0F-   37          ???
+9E10-   A7          ???
+9E11-   09 2E       ORA   #$2E
+9E13-   A7          ???
+9E14-   07          ???
+9E15-   27          ???
+9E16-   A7          ???
+9E17-   48          PHA
+9E18-   31 20       AND   ($20),Y
+9E1A-   00          BRK
+9E1B-   01 00       ORA   ($00,X)
+9E1D-   05 00       ORA   $00
+9E1F-   00          BRK
+9E20-   00          BRK
+9E21-   00          BRK
+9E22-   00          BRK
+9E23-   00          BRK
+9E24-   00          BRK
+9E25-   00          BRK
+9E26-   00          BRK
+9E27-   00          BRK
+9E28-   00          BRK
+9E29-   00          BRK
+9E2A-   00          BRK
+9E2B-   00          BRK
+9E2C-   00          BRK
+9E2D-   00          BRK
+9E2E-   00          BRK
+9E2F-   00          BRK
+9E30-   00          BRK
+9E31-   00          BRK
+9E32-   00          BRK
+9E33-   00          BRK
+9E34-   00          BRK
+9E35-   00          BRK
+9E36-   00          BRK
+9E37-   48          PHA
+9E38-   32 20       AND   ($20)
+9E3A-   00          BRK
+9E3B-   01 00       ORA   ($00,X)
+9E3D-   05 00       ORA   $00
+9E3F-   00          BRK
+9E40-   00          BRK
+9E41-   00          BRK
+9E42-   00          BRK
+9E43-   00          BRK
+9E44-   00          BRK
+9E45-   00          BRK
+9E46-   00          BRK
+9E47-   00          BRK
+9E48-   00          BRK
+9E49-   00          BRK
+9E4A-   00          BRK
+9E4B-   00          BRK
+9E4C-   00          BRK
+9E4D-   00          BRK
+9E4E-   00          BRK
+9E4F-   00          BRK
+9E50-   00          BRK
+9E51-   00          BRK
+9E52-   00          BRK
+9E53-   00          BRK
+9E54-   00          BRK
+9E55-   00          BRK
+9E56-   00          BRK
+9E57-   4E 80 16    LSR   $1680
+9E5A-   00          BRK
+9E5B-   01 00       ORA   ($00,X)
+9E5D-   05 00       ORA   $00
+9E5F-   00          BRK
+9E60-   00          BRK
+9E61-   00          BRK
+9E62-   00          BRK
+9E63-   00          BRK
+9E64-   00          BRK
+9E65-   00          BRK
+9E66-   00          BRK
+9E67-   00          BRK
+9E68-   00          BRK
+9E69-   00          BRK
+9E6A-   00          BRK
+9E6B-   00          BRK
+9E6C-   00          BRK
+9E6D-   57          ???
+9E6E-   C3          ???
+9E6F-   19 00 01    ORA   $0100,Y
+9E72-   00          BRK
+9E73-   06 18       ASL   $18
+9E75-   0F          ???
+9E76-   A7          ???
+9E77-   18          CLC
+9E78-   F7          ???
+9E79-   A6 18       LDX   $18
+9E7B-   DF          ???
+9E7C-   A6 18       LDX   $18
+9E7E-   C7          ???
+9E7F-   A6 18       LDX   $18
+9E81-   AF          ???
+9E82-   A6 18       LDX   $18
+9E84-   97          ???
+9E85-   A6 57       LDX   $57
+9E87-   80 25       BRA   $9EAE
+9E89-   00          BRK
+9E8A-   01 00       ORA   ($00,X)
+9E8C-   0A          ASL
+9E8D-   09 8E       ORA   #$8E
+9E8F-   A6 04       LDX   $04
+9E91-   8A          TXA
+9E92-   A6 04       LDX   $04
+9E94-   86 A6       STX   $A6
+9E96-   04 82       TSB   $82
+9E98-   A6 03       LDX   $03
+9E9A-   7F          ???
+9E9B-   A6 08       LDX   $08
+9E9D-   77          ???
+9E9E-   A6 05       LDX   $05
+9EA0-   72 A6       ADC   ($A6)
+9EA2-   05 6D       ORA   $6D
+9EA4-   A6 0A       LDX   $0A
+9EA6-   63          ???
+9EA7-   A6 0A       LDX   $0A
+9EA9-   59 A6 48    EOR   $48A6,Y
+9EAC-   80 13       BRA   $9EC1
+9EAE-   00          BRK
+9EAF-   01 00       ORA   ($00,X)
+9EB1-   04 04       TSB   $04
+9EB3-   55 A6       EOR   $A6,X
+9EB5-   04 51       TSB   $51
+9EB7-   A6 04       LDX   $04
+9EB9-   4D A6 09    EOR   $09A6
+9EBC-   44          ???
+9EBD-   A6 52       LDX   $52
+9EBF-   43          ???
+9EC0-   81 00       STA   ($00,X)
+9EC2-   02          ???
+9EC3-   00          BRK
+9EC4-   06 00       ASL   $00
+9EC6-   04 81       TSB   $81
+9EC8-   00          BRK
+9EC9-   00          BRK
+9ECA-   00          BRK
+9ECB-   00          BRK
+9ECC-   81 00       STA   ($00,X)
+9ECE-   00          BRK
+9ECF-   00          BRK
+9ED0-   00          BRK
+9ED1-   85 20       STA   $20
+9ED3-   00          BRK
+9ED4-   00          BRK
+9ED5-   00          BRK
+9ED6-   83          ???
+9ED7-   40          RTI
+9ED8-   00          BRK
+9ED9-   00          BRK
+9EDA-   00          BRK
+9EDB-   8A          TXA
+9EDC-   16 00       ASL   $00,X
+9EDE-   00          BRK
+9EDF-   00          BRK
+9EE0-   88          DEY
+9EE1-   5C          ???
+9EE2-   00          BRK
+9EE3-   00          BRK
+9EE4-   00          BRK
+9EE5-   89 48       BIT   #$48
+9EE7-   00          BRK
+9EE8-   00          BRK
+9EE9-   00          BRK
+9EEA-   8A          TXA
+9EEB-   7A          PLY
+9EEC-   00          BRK
+9EED-   00          BRK
+9EEE-   00          BRK
+9EEF-   82          ???
+9EF0-   40          RTI
+9EF1-   00          BRK
+9EF2-   00          BRK
+9EF3-   00          BRK
+9EF4-   82          ???
+9EF5-   00          BRK
+9EF6-   00          BRK
+9EF7-   00          BRK
+9EF8-   00          BRK
+9EF9-   83          ???
+9EFA-   20 00 00    JSR   $0000
+9EFD-   00          BRK
+9EFE-   83          ???
+9EFF-   60          RTS
+9F00-   00          BRK
+9F01-   00          BRK
+9F02-   00          BRK
+9F03-   00          BRK
+9F04-   00          BRK
+9F05-   00          BRK
+9F06-   00          BRK
+9F07-   00          BRK
+9F08-   81 00       STA   ($00,X)
+9F0A-   00          BRK
+9F0B-   00          BRK
+9F0C-   00          BRK
+9F0D-   82          ???
+9F0E-   00          BRK
+9F0F-   00          BRK
+9F10-   00          BRK
+9F11-   00          BRK
+9F12-   82          ???
+9F13-   00          BRK
+9F14-   00          BRK
+9F15-   00          BRK
+9F16-   00          BRK
+9F17-   82          ???
+9F18-   40          RTI
+9F19-   00          BRK
+9F1A-   00          BRK
+9F1B-   00          BRK
+9F1C-   82          ???
+9F1D-   00          BRK
+9F1E-   00          BRK
+9F1F-   00          BRK
+9F20-   00          BRK
+9F21-   84 40       STY   $40
+9F23-   00          BRK
+9F24-   00          BRK
+9F25-   00          BRK
+9F26-   84 10       STY   $10
+9F28-   00          BRK
+9F29-   00          BRK
+9F2A-   00          BRK
+9F2B-   82          ???
+9F2C-   00          BRK
+9F2D-   00          BRK
+9F2E-   00          BRK
+9F2F-   00          BRK
+9F30-   00          BRK
+9F31-   00          BRK
+9F32-   00          BRK
+9F33-   00          BRK
+9F34-   00          BRK
+9F35-   82          ???
+9F36-   00          BRK
+9F37-   00          BRK
+9F38-   00          BRK
+9F39-   00          BRK
+9F3A-   81 00       STA   ($00,X)
+9F3C-   00          BRK
+9F3D-   00          BRK
+9F3E-   00          BRK
+9F3F-   CC 80 4D    CPY   $4D80
+9F42-   00          BRK
+9F43-   02          ???
+9F44-   00          BRK
+9F45-   02          ???
+9F46-   00          BRK
+9F47-   11 00       ORA   ($00),Y
+9F49-   08          PHP
+9F4A-   00          BRK
+9F4B-   08          PHP
+9F4C-   00          BRK
+9F4D-   05 00       ORA   $00
+9F4F-   06 00       ASL   $00
+9F51-   07          ???
+9F52-   00          BRK
+9F53-   06 00       ASL   $00
+9F55-   07          ???
+9F56-   00          BRK
+9F57-   08          PHP
+9F58-   00          BRK
+9F59-   0E 00 09    ASL   $0900
+9F5C-   00          BRK
+9F5D-   0A          ASL
+9F5E-   00          BRK
+9F5F-   0E 00 0B    ASL   $0B00
+9F62-   00          BRK
+9F63-   0F          ???
+9F64-   00          BRK
+9F65-   0C 00 0D    TSB   $0D00
+9F68-   00          BRK
+9F69-   10 00       BPL   $9F6B
+9F6B-   4E 00 4E    LSR   $4E00
+9F6E-   00          BRK
+9F6F-   32 00       AND   ($00)
+9F71-   24 00       BIT   $00
+9F73-   32 00       AND   ($00)
+9F75-   24 00       BIT   $00
+9F77-   38          SEC
+9F78-   00          BRK
+9F79-   38          SEC
+9F7A-   00          BRK
+9F7B-   4E 00 40    LSR   $4000
+9F7E-   00          BRK
+9F7F-   46 00       LSR   $00
+9F81-   4E 00 38    LSR   $3800
+9F84-   00          BRK
+9F85-   38          SEC
+9F86-   00          BRK
+9F87-   38          SEC
+9F88-   00          BRK
+9F89-   70 00       BVS   $9F8B
+9F8B-   32 00       AND   ($00)
+9F8D-   00          BRK
+9F8E-   00          BRK
+9F8F-   00          BRK
+9F90-   00          BRK
+9F91-   00          BRK
+9F92-   00          BRK
+9F93-   00          BRK
+9F94-   00          BRK
+9F95-   00          BRK
+9F96-   00          BRK
+9F97-   00          BRK
+9F98-   00          BRK
+9F99-   00          BRK
+9F9A-   00          BRK
+9F9B-   00          BRK
+9F9C-   00          BRK
+9F9D-   00          BRK
+9F9E-   00          BRK
+9F9F-   00          BRK
+9FA0-   00          BRK
+9FA1-   00          BRK
+9FA2-   00          BRK
+9FA3-   00          BRK
+9FA4-   00          BRK
+9FA5-   00          BRK
+9FA6-   00          BRK
+9FA7-   00          BRK
+9FA8-   00          BRK
+9FA9-   00          BRK
+9FAA-   00          BRK
+9FAB-   00          BRK
+9FAC-   00          BRK
+9FAD-   00          BRK
+9FAE-   00          BRK
+9FAF-   00          BRK
+9FB0-   00          BRK
+9FB1-   00          BRK
+9FB2-   00          BRK
+9FB3-   00          BRK
+9FB4-   00          BRK
+9FB5-   00          BRK
+9FB6-   00          BRK
+9FB7-   00          BRK
+9FB8-   00          BRK
+9FB9-   00          BRK
+9FBA-   00          BRK
+9FBB-   00          BRK
+9FBC-   00          BRK
+9FBD-   00          BRK
+9FBE-   00          BRK
+9FBF-   00          BRK
+9FC0-   00          BRK
+9FC1-   00          BRK
+9FC2-   00          BRK
+9FC3-   00          BRK
+9FC4-   00          BRK
+9FC5-   00          BRK
+9FC6-   00          BRK
+9FC7-   00          BRK
+9FC8-   00          BRK
+9FC9-   00          BRK
+9FCA-   00          BRK
+9FCB-   00          BRK
+9FCC-   00          BRK
+9FCD-   00          BRK
+9FCE-   00          BRK
+9FCF-   00          BRK
+9FD0-   00          BRK
+9FD1-   00          BRK
+9FD2-   00          BRK
+9FD3-   00          BRK
+9FD4-   00          BRK
+9FD5-   00          BRK
+9FD6-   00          BRK
+9FD7-   00          BRK
+9FD8-   00          BRK
+9FD9-   00          BRK
+9FDA-   00          BRK
+9FDB-   00          BRK
+9FDC-   00          BRK
+9FDD-   00          BRK
+9FDE-   00          BRK
+9FDF-   00          BRK
+9FE0-   00          BRK
+9FE1-   00          BRK
+9FE2-   00          BRK
+9FE3-   00          BRK
+9FE4-   00          BRK
+9FE5-   00          BRK
+9FE6-   00          BRK
+9FE7-   00          BRK
+9FE8-   00          BRK
+9FE9-   00          BRK
+9FEA-   00          BRK
+9FEB-   00          BRK
+9FEC-   00          BRK
+9FED-   00          BRK
+9FEE-   00          BRK
+9FEF-   00          BRK
+9FF0-   00          BRK
+9FF1-   00          BRK
+9FF2-   00          BRK
+9FF3-   00          BRK
+9FF4-   00          BRK
+9FF5-   00          BRK
+9FF6-   00          BRK
+9FF7-   00          BRK
+9FF8-   00          BRK
+9FF9-   00          BRK
+9FFA-   00          BRK
+9FFB-   00          BRK
+9FFC-   00          BRK
+9FFD-   00          BRK
+9FFE-   00          BRK
+9FFF-   00          BRK
+A000-   00          BRK
+A001-   00          BRK
+A002-   00          BRK
+A003-   00          BRK
+A004-   00          BRK
+A005-   00          BRK
+A006-   00          BRK
+A007-   00          BRK
+A008-   00          BRK
+A009-   00          BRK
+A00A-   00          BRK
+A00B-   00          BRK
+A00C-   00          BRK
+A00D-   00          BRK
+A00E-   00          BRK
+A00F-   00          BRK
+A010-   00          BRK
+A011-   00          BRK
+A012-   00          BRK
+A013-   00          BRK
+A014-   00          BRK
+A015-   00          BRK
+A016-   00          BRK
+A017-   00          BRK
+A018-   00          BRK
+A019-   00          BRK
+A01A-   00          BRK
+A01B-   00          BRK
+A01C-   00          BRK
+A01D-   00          BRK
+A01E-   00          BRK
+A01F-   00          BRK
+A020-   00          BRK
+A021-   00          BRK
+A022-   00          BRK
+A023-   00          BRK
+A024-   00          BRK
+A025-   00          BRK
+A026-   00          BRK
+A027-   00          BRK
+A028-   00          BRK
+A029-   00          BRK
+A02A-   00          BRK
+A02B-   00          BRK
+A02C-   00          BRK
+A02D-   00          BRK
+A02E-   00          BRK
+A02F-   00          BRK
+A030-   00          BRK
+A031-   00          BRK
+A032-   00          BRK
+A033-   00          BRK
+A034-   00          BRK
+A035-   00          BRK
+A036-   00          BRK
+A037-   00          BRK
+A038-   00          BRK
+A039-   00          BRK
+A03A-   00          BRK
+A03B-   00          BRK
+A03C-   00          BRK
+A03D-   00          BRK
+A03E-   00          BRK
+A03F-   00          BRK
+A040-   00          BRK
+A041-   00          BRK
+A042-   00          BRK
+A043-   00          BRK
+A044-   00          BRK
+A045-   00          BRK
+A046-   00          BRK
+A047-   00          BRK
+A048-   00          BRK
+A049-   00          BRK
+A04A-   00          BRK
+A04B-   00          BRK
+A04C-   00          BRK
+A04D-   00          BRK
+A04E-   00          BRK
+A04F-   00          BRK
+A050-   00          BRK
+A051-   00          BRK
+A052-   00          BRK
+A053-   00          BRK
+A054-   00          BRK
+A055-   00          BRK
+A056-   00          BRK
+A057-   00          BRK
+A058-   00          BRK
+A059-   00          BRK
+A05A-   00          BRK
+A05B-   00          BRK
+A05C-   00          BRK
+A05D-   00          BRK
+A05E-   00          BRK
+A05F-   00          BRK
+A060-   00          BRK
+A061-   00          BRK
+A062-   00          BRK
+A063-   00          BRK
+A064-   00          BRK
+A065-   00          BRK
+A066-   00          BRK
+A067-   00          BRK
+A068-   00          BRK
+A069-   00          BRK
+A06A-   00          BRK
+A06B-   00          BRK
+A06C-   00          BRK
+A06D-   00          BRK
+A06E-   00          BRK
+A06F-   00          BRK
+A070-   00          BRK
+A071-   00          BRK
+A072-   00          BRK
+A073-   00          BRK
+A074-   00          BRK
+A075-   00          BRK
+A076-   00          BRK
+A077-   00          BRK
+A078-   00          BRK
+A079-   00          BRK
+A07A-   00          BRK
+A07B-   00          BRK
+A07C-   00          BRK
+A07D-   00          BRK
+A07E-   00          BRK
+A07F-   00          BRK
+A080-   00          BRK
+A081-   00          BRK
+A082-   00          BRK
+A083-   00          BRK
+A084-   00          BRK
+A085-   00          BRK
+A086-   00          BRK
+A087-   00          BRK
+A088-   00          BRK
+A089-   00          BRK
+A08A-   00          BRK
+A08B-   00          BRK
+A08C-   00          BRK
+A08D-   00          BRK
+A08E-   00          BRK
+A08F-   00          BRK
+A090-   00          BRK
+A091-   00          BRK
+A092-   00          BRK
+A093-   00          BRK
+A094-   00          BRK
+A095-   00          BRK
+A096-   00          BRK
+A097-   00          BRK
+A098-   00          BRK
+A099-   00          BRK
+A09A-   00          BRK
+A09B-   00          BRK
+A09C-   00          BRK
+A09D-   00          BRK
+A09E-   00          BRK
+A09F-   00          BRK
+A0A0-   00          BRK
+A0A1-   00          BRK
+A0A2-   00          BRK
+A0A3-   00          BRK
+A0A4-   00          BRK
+A0A5-   00          BRK
+A0A6-   00          BRK
+A0A7-   00          BRK
+A0A8-   00          BRK
+A0A9-   00          BRK
+A0AA-   00          BRK
+A0AB-   00          BRK
+A0AC-   00          BRK
+A0AD-   00          BRK
+A0AE-   00          BRK
+A0AF-   00          BRK
+A0B0-   00          BRK
+A0B1-   00          BRK
+A0B2-   00          BRK
+A0B3-   00          BRK
+A0B4-   00          BRK
+A0B5-   00          BRK
+A0B6-   00          BRK
+A0B7-   00          BRK
+A0B8-   00          BRK
+A0B9-   00          BRK
+A0BA-   00          BRK
+A0BB-   00          BRK
+A0BC-   00          BRK
+A0BD-   00          BRK
+A0BE-   00          BRK
+A0BF-   00          BRK
+A0C0-   00          BRK
+A0C1-   00          BRK
+A0C2-   00          BRK
+A0C3-   00          BRK
+A0C4-   00          BRK
+A0C5-   00          BRK
+A0C6-   00          BRK
+A0C7-   00          BRK
+A0C8-   00          BRK
+A0C9-   00          BRK
+A0CA-   00          BRK
+A0CB-   00          BRK
+A0CC-   00          BRK
+A0CD-   00          BRK
+A0CE-   00          BRK
+A0CF-   00          BRK
+A0D0-   00          BRK
+A0D1-   00          BRK
+A0D2-   00          BRK
+A0D3-   00          BRK
+A0D4-   00          BRK
+A0D5-   00          BRK
+A0D6-   00          BRK
+A0D7-   00          BRK
+A0D8-   00          BRK
+A0D9-   00          BRK
+A0DA-   00          BRK
+A0DB-   00          BRK
+A0DC-   00          BRK
+A0DD-   00          BRK
+A0DE-   00          BRK
+A0DF-   00          BRK
+A0E0-   00          BRK
+A0E1-   00          BRK
+A0E2-   00          BRK
+A0E3-   00          BRK
+A0E4-   00          BRK
+A0E5-   00          BRK
+A0E6-   00          BRK
+A0E7-   00          BRK
+A0E8-   00          BRK
+A0E9-   00          BRK
+A0EA-   00          BRK
+A0EB-   00          BRK
+A0EC-   00          BRK
+A0ED-   00          BRK
+A0EE-   00          BRK
+A0EF-   00          BRK
+A0F0-   00          BRK
+A0F1-   00          BRK
+A0F2-   00          BRK
+A0F3-   00          BRK
+A0F4-   00          BRK
+A0F5-   00          BRK
+A0F6-   00          BRK
+A0F7-   00          BRK
+A0F8-   00          BRK
+A0F9-   00          BRK
+A0FA-   00          BRK
+A0FB-   00          BRK
+A0FC-   00          BRK
+A0FD-   00          BRK
+A0FE-   00          BRK
+A0FF-   00          BRK
+A100-   00          BRK
+A101-   00          BRK
+A102-   00          BRK
+A103-   00          BRK
+A104-   00          BRK
+A105-   00          BRK
+A106-   00          BRK
+A107-   00          BRK
+A108-   00          BRK
+A109-   00          BRK
+A10A-   00          BRK
+A10B-   00          BRK
+A10C-   00          BRK
+A10D-   00          BRK
+A10E-   00          BRK
+A10F-   00          BRK
+A110-   00          BRK
+A111-   00          BRK
+A112-   00          BRK
+A113-   00          BRK
+A114-   00          BRK
+A115-   00          BRK
+A116-   00          BRK
+A117-   00          BRK
+A118-   00          BRK
+A119-   00          BRK
+A11A-   00          BRK
+A11B-   00          BRK
+A11C-   00          BRK
+A11D-   00          BRK
+A11E-   00          BRK
+A11F-   00          BRK
+A120-   00          BRK
+A121-   00          BRK
+A122-   00          BRK
+A123-   00          BRK
+A124-   00          BRK
+A125-   00          BRK
+A126-   00          BRK
+A127-   00          BRK
+A128-   00          BRK
+A129-   00          BRK
+A12A-   00          BRK
+A12B-   00          BRK
+A12C-   00          BRK
+A12D-   00          BRK
+A12E-   00          BRK
+A12F-   00          BRK
+A130-   00          BRK
+A131-   00          BRK
+A132-   00          BRK
+A133-   00          BRK
+A134-   00          BRK
+A135-   00          BRK
+A136-   00          BRK
+A137-   00          BRK
+A138-   00          BRK
+A139-   00          BRK
+A13A-   00          BRK
+A13B-   00          BRK
+A13C-   00          BRK
+A13D-   00          BRK
+A13E-   00          BRK
+A13F-   00          BRK
+A140-   00          BRK
+A141-   00          BRK
+A142-   00          BRK
+A143-   00          BRK
+A144-   00          BRK
+A145-   00          BRK
+A146-   00          BRK
+A147-   00          BRK
+A148-   00          BRK
+A149-   00          BRK
+A14A-   00          BRK
+A14B-   00          BRK
+A14C-   00          BRK
+A14D-   00          BRK
+A14E-   00          BRK
+A14F-   00          BRK
+A150-   00          BRK
+A151-   00          BRK
+A152-   00          BRK
+A153-   00          BRK
+A154-   00          BRK
+A155-   00          BRK
+A156-   00          BRK
+A157-   00          BRK
+A158-   00          BRK
+A159-   00          BRK
+A15A-   00          BRK
+A15B-   00          BRK
+A15C-   00          BRK
+A15D-   00          BRK
+A15E-   00          BRK
+A15F-   00          BRK
+A160-   00          BRK
+A161-   00          BRK
+A162-   00          BRK
+A163-   00          BRK
+A164-   00          BRK
+A165-   00          BRK
+A166-   00          BRK
+A167-   00          BRK
+A168-   00          BRK
+A169-   00          BRK
+A16A-   00          BRK
+A16B-   00          BRK
+A16C-   00          BRK
+A16D-   00          BRK
+A16E-   00          BRK
+A16F-   00          BRK
+A170-   00          BRK
+A171-   00          BRK
+A172-   00          BRK
+A173-   00          BRK
+A174-   00          BRK
+A175-   00          BRK
+A176-   00          BRK
+A177-   00          BRK
+A178-   00          BRK
+A179-   00          BRK
+A17A-   00          BRK
+A17B-   00          BRK
+A17C-   00          BRK
+A17D-   00          BRK
+A17E-   00          BRK
+A17F-   00          BRK
+A180-   00          BRK
+A181-   00          BRK
+A182-   00          BRK
+A183-   00          BRK
+A184-   00          BRK
+A185-   00          BRK
+A186-   00          BRK
+A187-   00          BRK
+A188-   00          BRK
+A189-   00          BRK
+A18A-   00          BRK
+A18B-   00          BRK
+A18C-   00          BRK
+A18D-   00          BRK
+A18E-   00          BRK
+A18F-   00          BRK
+A190-   00          BRK
+A191-   00          BRK
+A192-   00          BRK
+A193-   00          BRK
+A194-   00          BRK
+A195-   00          BRK
+A196-   00          BRK
+A197-   00          BRK
+A198-   00          BRK
+A199-   00          BRK
+A19A-   00          BRK
+A19B-   00          BRK
+A19C-   00          BRK
+A19D-   00          BRK
+A19E-   00          BRK
+A19F-   00          BRK
+A1A0-   00          BRK
+A1A1-   00          BRK
+A1A2-   00          BRK
+A1A3-   00          BRK
+A1A4-   00          BRK
+A1A5-   00          BRK
+A1A6-   00          BRK
+A1A7-   00          BRK
+A1A8-   00          BRK
+A1A9-   00          BRK
+A1AA-   00          BRK
+A1AB-   00          BRK
+A1AC-   00          BRK
+A1AD-   00          BRK
+A1AE-   00          BRK
+A1AF-   00          BRK
+A1B0-   00          BRK
+A1B1-   00          BRK
+A1B2-   00          BRK
+A1B3-   00          BRK
+A1B4-   00          BRK
+A1B5-   00          BRK
+A1B6-   00          BRK
+A1B7-   00          BRK
+A1B8-   00          BRK
+A1B9-   00          BRK
+A1BA-   00          BRK
+A1BB-   00          BRK
+A1BC-   00          BRK
+A1BD-   00          BRK
+A1BE-   00          BRK
+A1BF-   00          BRK
+A1C0-   00          BRK
+A1C1-   00          BRK
+A1C2-   00          BRK
+A1C3-   00          BRK
+A1C4-   00          BRK
+A1C5-   00          BRK
+A1C6-   00          BRK
+A1C7-   00          BRK
+A1C8-   00          BRK
+A1C9-   00          BRK
+A1CA-   00          BRK
+A1CB-   00          BRK
+A1CC-   00          BRK
+A1CD-   00          BRK
+A1CE-   00          BRK
+A1CF-   00          BRK
+A1D0-   00          BRK
+A1D1-   00          BRK
+A1D2-   00          BRK
+A1D3-   00          BRK
+A1D4-   00          BRK
+A1D5-   00          BRK
+A1D6-   00          BRK
+A1D7-   00          BRK
+A1D8-   00          BRK
+A1D9-   00          BRK
+A1DA-   00          BRK
+A1DB-   00          BRK
+A1DC-   00          BRK
+A1DD-   00          BRK
+A1DE-   00          BRK
+A1DF-   00          BRK
+A1E0-   00          BRK
+A1E1-   00          BRK
+A1E2-   00          BRK
+A1E3-   00          BRK
+A1E4-   00          BRK
+A1E5-   00          BRK
+A1E6-   00          BRK
+A1E7-   00          BRK
+A1E8-   00          BRK
+A1E9-   00          BRK
+A1EA-   00          BRK
+A1EB-   00          BRK
+A1EC-   00          BRK
+A1ED-   00          BRK
+A1EE-   00          BRK
+A1EF-   00          BRK
+A1F0-   00          BRK
+A1F1-   00          BRK
+A1F2-   00          BRK
+A1F3-   00          BRK
+A1F4-   00          BRK
+A1F5-   00          BRK
+A1F6-   00          BRK
+A1F7-   00          BRK
+A1F8-   00          BRK
+A1F9-   00          BRK
+A1FA-   00          BRK
+A1FB-   00          BRK
+A1FC-   00          BRK
+A1FD-   00          BRK
+A1FE-   00          BRK
+A1FF-   00          BRK
+A200-   00          BRK
+A201-   00          BRK
+A202-   00          BRK
+A203-   00          BRK
+A204-   00          BRK
+A205-   00          BRK
+A206-   00          BRK
+A207-   00          BRK
+A208-   00          BRK
+A209-   00          BRK
+A20A-   00          BRK
+A20B-   00          BRK
+A20C-   00          BRK
+A20D-   00          BRK
+A20E-   00          BRK
+A20F-   00          BRK
+A210-   00          BRK
+A211-   00          BRK
+A212-   00          BRK
+A213-   00          BRK
+A214-   00          BRK
+A215-   00          BRK
+A216-   00          BRK
+A217-   00          BRK
+A218-   00          BRK
+A219-   00          BRK
+A21A-   00          BRK
+A21B-   00          BRK
+A21C-   00          BRK
+A21D-   00          BRK
+A21E-   00          BRK
+A21F-   00          BRK
+A220-   00          BRK
+A221-   00          BRK
+A222-   00          BRK
+A223-   00          BRK
+A224-   00          BRK
+A225-   00          BRK
+A226-   00          BRK
+A227-   00          BRK
+A228-   00          BRK
+A229-   00          BRK
+A22A-   00          BRK
+A22B-   00          BRK
+A22C-   00          BRK
+A22D-   00          BRK
+A22E-   00          BRK
+A22F-   00          BRK
+A230-   00          BRK
+A231-   00          BRK
+A232-   00          BRK
+A233-   00          BRK
+A234-   00          BRK
+A235-   00          BRK
+A236-   00          BRK
+A237-   00          BRK
+A238-   00          BRK
+A239-   00          BRK
+A23A-   00          BRK
+A23B-   00          BRK
+A23C-   00          BRK
+A23D-   00          BRK
+A23E-   00          BRK
+A23F-   00          BRK
+A240-   00          BRK
+A241-   00          BRK
+A242-   00          BRK
+A243-   00          BRK
+A244-   00          BRK
+A245-   00          BRK
+A246-   00          BRK
+A247-   00          BRK
+A248-   00          BRK
+A249-   00          BRK
+A24A-   00          BRK
+A24B-   00          BRK
+A24C-   00          BRK
+A24D-   00          BRK
+A24E-   00          BRK
+A24F-   00          BRK
+A250-   00          BRK
+A251-   00          BRK
+A252-   00          BRK
+A253-   00          BRK
+A254-   00          BRK
+A255-   00          BRK
+A256-   00          BRK
+A257-   00          BRK
+A258-   00          BRK
+A259-   00          BRK
+A25A-   00          BRK
+A25B-   00          BRK
+A25C-   00          BRK
+A25D-   00          BRK
+A25E-   00          BRK
+A25F-   00          BRK
+A260-   00          BRK
+A261-   00          BRK
+A262-   00          BRK
+A263-   00          BRK
+A264-   00          BRK
+A265-   00          BRK
+A266-   00          BRK
+A267-   00          BRK
+A268-   00          BRK
+A269-   00          BRK
+A26A-   00          BRK
+A26B-   00          BRK
+A26C-   00          BRK
+A26D-   00          BRK
+A26E-   00          BRK
+A26F-   00          BRK
+A270-   00          BRK
+A271-   00          BRK
+A272-   00          BRK
+A273-   00          BRK
+A274-   00          BRK
+A275-   00          BRK
+A276-   00          BRK
+A277-   00          BRK
+A278-   00          BRK
+A279-   00          BRK
+A27A-   00          BRK
+A27B-   00          BRK
+A27C-   00          BRK
+A27D-   00          BRK
+A27E-   00          BRK
+A27F-   00          BRK
+A280-   00          BRK
+A281-   00          BRK
+A282-   00          BRK
+A283-   00          BRK
+A284-   00          BRK
+A285-   00          BRK
+A286-   00          BRK
+A287-   00          BRK
+A288-   00          BRK
+A289-   00          BRK
+A28A-   00          BRK
+A28B-   00          BRK
+A28C-   00          BRK
+A28D-   00          BRK
+A28E-   00          BRK
+A28F-   00          BRK
+A290-   00          BRK
+A291-   00          BRK
+A292-   00          BRK
+A293-   00          BRK
+A294-   00          BRK
+A295-   00          BRK
+A296-   00          BRK
+A297-   00          BRK
+A298-   00          BRK
+A299-   00          BRK
+A29A-   00          BRK
+A29B-   00          BRK
+A29C-   00          BRK
+A29D-   00          BRK
+A29E-   00          BRK
+A29F-   00          BRK
+A2A0-   00          BRK
+A2A1-   00          BRK
+A2A2-   00          BRK
+A2A3-   00          BRK
+A2A4-   00          BRK
+A2A5-   00          BRK
+A2A6-   00          BRK
+A2A7-   00          BRK
+A2A8-   00          BRK
+A2A9-   00          BRK
+A2AA-   00          BRK
+A2AB-   00          BRK
+A2AC-   00          BRK
+A2AD-   00          BRK
+A2AE-   00          BRK
+A2AF-   00          BRK
+A2B0-   00          BRK
+A2B1-   00          BRK
+A2B2-   00          BRK
+A2B3-   00          BRK
+A2B4-   00          BRK
+A2B5-   00          BRK
+A2B6-   00          BRK
+A2B7-   00          BRK
+A2B8-   00          BRK
+A2B9-   00          BRK
+A2BA-   00          BRK
+A2BB-   00          BRK
+A2BC-   00          BRK
+A2BD-   00          BRK
+A2BE-   00          BRK
+A2BF-   00          BRK
+A2C0-   00          BRK
+A2C1-   00          BRK
+A2C2-   00          BRK
+A2C3-   00          BRK
+A2C4-   00          BRK
+A2C5-   00          BRK
+A2C6-   00          BRK
+A2C7-   00          BRK
+A2C8-   00          BRK
+A2C9-   00          BRK
+A2CA-   00          BRK
+A2CB-   00          BRK
+A2CC-   00          BRK
+A2CD-   00          BRK
+A2CE-   00          BRK
+A2CF-   00          BRK
+A2D0-   00          BRK
+A2D1-   00          BRK
+A2D2-   00          BRK
+A2D3-   00          BRK
+A2D4-   00          BRK
+A2D5-   00          BRK
+A2D6-   00          BRK
+A2D7-   00          BRK
+A2D8-   00          BRK
+A2D9-   00          BRK
+A2DA-   00          BRK
+A2DB-   00          BRK
+A2DC-   00          BRK
+A2DD-   00          BRK
+A2DE-   00          BRK
+A2DF-   00          BRK
+A2E0-   00          BRK
+A2E1-   00          BRK
+A2E2-   00          BRK
+A2E3-   00          BRK
+A2E4-   00          BRK
+A2E5-   00          BRK
+A2E6-   00          BRK
+A2E7-   00          BRK
+A2E8-   00          BRK
+A2E9-   00          BRK
+A2EA-   00          BRK
+A2EB-   00          BRK
+A2EC-   00          BRK
+A2ED-   00          BRK
+A2EE-   00          BRK
+A2EF-   00          BRK
+A2F0-   00          BRK
+A2F1-   00          BRK
+A2F2-   00          BRK
+A2F3-   00          BRK
+A2F4-   00          BRK
+A2F5-   00          BRK
+A2F6-   00          BRK
+A2F7-   00          BRK
+A2F8-   00          BRK
+A2F9-   00          BRK
+A2FA-   00          BRK
+A2FB-   00          BRK
+A2FC-   00          BRK
+A2FD-   00          BRK
+A2FE-   00          BRK
+A2FF-   00          BRK
+A300-   00          BRK
+A301-   00          BRK
+A302-   00          BRK
+A303-   00          BRK
+A304-   00          BRK
+A305-   00          BRK
+A306-   00          BRK
+A307-   00          BRK
+A308-   00          BRK
+A309-   00          BRK
+A30A-   00          BRK
+A30B-   00          BRK
+A30C-   00          BRK
+A30D-   00          BRK
+A30E-   00          BRK
+A30F-   00          BRK
+A310-   00          BRK
+A311-   00          BRK
+A312-   00          BRK
+A313-   00          BRK
+A314-   00          BRK
+A315-   00          BRK
+A316-   00          BRK
+A317-   00          BRK
+A318-   00          BRK
+A319-   00          BRK
+A31A-   00          BRK
+A31B-   00          BRK
+A31C-   00          BRK
+A31D-   00          BRK
+A31E-   00          BRK
+A31F-   00          BRK
+A320-   00          BRK
+A321-   00          BRK
+A322-   00          BRK
+A323-   00          BRK
+A324-   00          BRK
+A325-   00          BRK
+A326-   00          BRK
+A327-   00          BRK
+A328-   00          BRK
+A329-   00          BRK
+A32A-   00          BRK
+A32B-   00          BRK
+A32C-   00          BRK
+A32D-   00          BRK
+A32E-   00          BRK
+A32F-   00          BRK
+A330-   00          BRK
+A331-   00          BRK
+A332-   00          BRK
+A333-   00          BRK
+A334-   00          BRK
+A335-   00          BRK
+A336-   00          BRK
+A337-   00          BRK
+A338-   00          BRK
+A339-   00          BRK
+A33A-   00          BRK
+A33B-   00          BRK
+A33C-   00          BRK
+A33D-   00          BRK
+A33E-   00          BRK
+A33F-   00          BRK
+A340-   00          BRK
+A341-   00          BRK
+A342-   00          BRK
+A343-   00          BRK
+A344-   00          BRK
+A345-   00          BRK
+A346-   00          BRK
+A347-   00          BRK
+A348-   00          BRK
+A349-   00          BRK
+A34A-   00          BRK
+A34B-   00          BRK
+A34C-   00          BRK
+A34D-   00          BRK
+A34E-   00          BRK
+A34F-   00          BRK
+A350-   00          BRK
+A351-   00          BRK
+A352-   00          BRK
+A353-   00          BRK
+A354-   00          BRK
+A355-   00          BRK
+A356-   00          BRK
+A357-   00          BRK
+A358-   00          BRK
+A359-   00          BRK
+A35A-   00          BRK
+A35B-   00          BRK
+A35C-   00          BRK
+A35D-   00          BRK
+A35E-   00          BRK
+A35F-   00          BRK
+A360-   00          BRK
+A361-   00          BRK
+A362-   00          BRK
+A363-   00          BRK
+A364-   00          BRK
+A365-   00          BRK
+A366-   00          BRK
+A367-   00          BRK
+A368-   00          BRK
+A369-   00          BRK
+A36A-   00          BRK
+A36B-   00          BRK
+A36C-   00          BRK
+A36D-   00          BRK
+A36E-   00          BRK
+A36F-   00          BRK
+A370-   00          BRK
+A371-   00          BRK
+A372-   00          BRK
+A373-   00          BRK
+A374-   00          BRK
+A375-   00          BRK
+A376-   00          BRK
+A377-   00          BRK
+A378-   00          BRK
+A379-   00          BRK
+A37A-   00          BRK
+A37B-   00          BRK
+A37C-   00          BRK
+A37D-   00          BRK
+A37E-   00          BRK
+A37F-   00          BRK
+A380-   00          BRK
+A381-   00          BRK
+A382-   00          BRK
+A383-   00          BRK
+A384-   00          BRK
+A385-   00          BRK
+A386-   00          BRK
+A387-   00          BRK
+A388-   00          BRK
+A389-   00          BRK
+A38A-   00          BRK
+A38B-   00          BRK
+A38C-   00          BRK
+A38D-   00          BRK
+A38E-   00          BRK
+A38F-   00          BRK
+A390-   00          BRK
+A391-   00          BRK
+A392-   00          BRK
+A393-   00          BRK
+A394-   00          BRK
+A395-   00          BRK
+A396-   00          BRK
+A397-   00          BRK
+A398-   00          BRK
+A399-   00          BRK
+A39A-   00          BRK
+A39B-   00          BRK
+A39C-   00          BRK
+A39D-   00          BRK
+A39E-   00          BRK
+A39F-   00          BRK
+A3A0-   00          BRK
+A3A1-   00          BRK
+A3A2-   00          BRK
+A3A3-   00          BRK
+A3A4-   00          BRK
+A3A5-   00          BRK
+A3A6-   00          BRK
+A3A7-   00          BRK
+A3A8-   00          BRK
+A3A9-   00          BRK
+A3AA-   00          BRK
+A3AB-   00          BRK
+A3AC-   00          BRK
+A3AD-   00          BRK
+A3AE-   00          BRK
+A3AF-   00          BRK
+A3B0-   00          BRK
+A3B1-   00          BRK
+A3B2-   00          BRK
+A3B3-   00          BRK
+A3B4-   00          BRK
+A3B5-   00          BRK
+A3B6-   00          BRK
+A3B7-   00          BRK
+A3B8-   00          BRK
+A3B9-   00          BRK
+A3BA-   00          BRK
+A3BB-   00          BRK
+A3BC-   00          BRK
+A3BD-   00          BRK
+A3BE-   00          BRK
+A3BF-   00          BRK
+A3C0-   00          BRK
+A3C1-   00          BRK
+A3C2-   00          BRK
+A3C3-   00          BRK
+A3C4-   00          BRK
+A3C5-   00          BRK
+A3C6-   00          BRK
+A3C7-   00          BRK
+A3C8-   00          BRK
+A3C9-   00          BRK
+A3CA-   00          BRK
+A3CB-   00          BRK
+A3CC-   00          BRK
+A3CD-   00          BRK
+A3CE-   00          BRK
+A3CF-   00          BRK
+A3D0-   00          BRK
+A3D1-   00          BRK
+A3D2-   00          BRK
+A3D3-   00          BRK
+A3D4-   00          BRK
+A3D5-   00          BRK
+A3D6-   00          BRK
+A3D7-   00          BRK
+A3D8-   00          BRK
+A3D9-   00          BRK
+A3DA-   00          BRK
+A3DB-   00          BRK
+A3DC-   00          BRK
+A3DD-   00          BRK
+A3DE-   00          BRK
+A3DF-   00          BRK
+A3E0-   00          BRK
+A3E1-   00          BRK
+A3E2-   00          BRK
+A3E3-   00          BRK
+A3E4-   00          BRK
+A3E5-   00          BRK
+A3E6-   00          BRK
+A3E7-   00          BRK
+A3E8-   00          BRK
+A3E9-   00          BRK
+A3EA-   00          BRK
+A3EB-   00          BRK
+A3EC-   00          BRK
+A3ED-   00          BRK
+A3EE-   00          BRK
+A3EF-   00          BRK
+A3F0-   00          BRK
+A3F1-   00          BRK
+A3F2-   00          BRK
+A3F3-   00          BRK
+A3F4-   00          BRK
+A3F5-   00          BRK
+A3F6-   00          BRK
+A3F7-   00          BRK
+A3F8-   00          BRK
+A3F9-   00          BRK
+A3FA-   00          BRK
+A3FB-   00          BRK
+A3FC-   00          BRK
+A3FD-   00          BRK
+A3FE-   00          BRK
+A3FF-   00          BRK
+A400-   00          BRK
+A401-   00          BRK
+A402-   00          BRK
+A403-   00          BRK
+A404-   00          BRK
+A405-   00          BRK
+A406-   00          BRK
+A407-   00          BRK
+A408-   00          BRK
+A409-   00          BRK
+A40A-   00          BRK
+A40B-   00          BRK
+A40C-   00          BRK
+A40D-   00          BRK
+A40E-   00          BRK
+A40F-   00          BRK
+A410-   00          BRK
+A411-   00          BRK
+A412-   00          BRK
+A413-   00          BRK
+A414-   00          BRK
+A415-   00          BRK
+A416-   00          BRK
+A417-   00          BRK
+A418-   00          BRK
+A419-   00          BRK
+A41A-   00          BRK
+A41B-   00          BRK
+A41C-   00          BRK
+A41D-   00          BRK
+A41E-   00          BRK
+A41F-   00          BRK
+A420-   00          BRK
+A421-   00          BRK
+A422-   00          BRK
+A423-   00          BRK
+A424-   00          BRK
+A425-   00          BRK
+A426-   00          BRK
+A427-   00          BRK
+A428-   00          BRK
+A429-   00          BRK
+A42A-   00          BRK
+A42B-   00          BRK
+A42C-   00          BRK
+A42D-   00          BRK
+A42E-   00          BRK
+A42F-   00          BRK
+A430-   00          BRK
+A431-   00          BRK
+A432-   00          BRK
+A433-   00          BRK
+A434-   00          BRK
+A435-   00          BRK
+A436-   00          BRK
+A437-   00          BRK
+A438-   00          BRK
+A439-   00          BRK
+A43A-   00          BRK
+A43B-   00          BRK
+A43C-   00          BRK
+A43D-   00          BRK
+A43E-   00          BRK
+A43F-   00          BRK
+A440-   00          BRK
+A441-   00          BRK
+A442-   00          BRK
+A443-   00          BRK
+A444-   00          BRK
+A445-   00          BRK
+A446-   00          BRK
+A447-   00          BRK
+A448-   00          BRK
+A449-   00          BRK
+A44A-   00          BRK
+A44B-   00          BRK
+A44C-   00          BRK
+A44D-   00          BRK
+A44E-   00          BRK
+A44F-   00          BRK
+A450-   00          BRK
+A451-   00          BRK
+A452-   00          BRK
+A453-   00          BRK
+A454-   00          BRK
+A455-   00          BRK
+A456-   00          BRK
+A457-   00          BRK
+A458-   00          BRK
+A459-   00          BRK
+A45A-   00          BRK
+A45B-   00          BRK
+A45C-   00          BRK
+A45D-   00          BRK
+A45E-   00          BRK
+A45F-   00          BRK
+A460-   00          BRK
+A461-   00          BRK
+A462-   00          BRK
+A463-   00          BRK
+A464-   00          BRK
+A465-   00          BRK
+A466-   00          BRK
+A467-   00          BRK
+A468-   00          BRK
+A469-   00          BRK
+A46A-   00          BRK
+A46B-   00          BRK
+A46C-   00          BRK
+A46D-   00          BRK
+A46E-   00          BRK
+A46F-   00          BRK
+A470-   00          BRK
+A471-   00          BRK
+A472-   00          BRK
+A473-   00          BRK
+A474-   00          BRK
+A475-   00          BRK
+A476-   00          BRK
+A477-   00          BRK
+A478-   00          BRK
+A479-   00          BRK
+A47A-   00          BRK
+A47B-   00          BRK
+A47C-   00          BRK
+A47D-   00          BRK
+A47E-   00          BRK
+A47F-   00          BRK
+A480-   00          BRK
+A481-   00          BRK
+A482-   00          BRK
+A483-   00          BRK
+A484-   00          BRK
+A485-   00          BRK
+A486-   00          BRK
+A487-   00          BRK
+A488-   00          BRK
+A489-   00          BRK
+A48A-   00          BRK
+A48B-   00          BRK
+A48C-   00          BRK
+A48D-   00          BRK
+A48E-   00          BRK
+A48F-   00          BRK
+A490-   00          BRK
+A491-   00          BRK
+A492-   00          BRK
+A493-   00          BRK
+A494-   00          BRK
+A495-   00          BRK
+A496-   00          BRK
+A497-   00          BRK
+A498-   00          BRK
+A499-   00          BRK
+A49A-   00          BRK
+A49B-   00          BRK
+A49C-   00          BRK
+A49D-   00          BRK
+A49E-   00          BRK
+A49F-   00          BRK
+A4A0-   00          BRK
+A4A1-   00          BRK
+A4A2-   00          BRK
+A4A3-   00          BRK
+A4A4-   00          BRK
+A4A5-   00          BRK
+A4A6-   00          BRK
+A4A7-   00          BRK
+A4A8-   00          BRK
+A4A9-   00          BRK
+A4AA-   00          BRK
+A4AB-   00          BRK
+A4AC-   00          BRK
+A4AD-   00          BRK
+A4AE-   00          BRK
+A4AF-   00          BRK
+A4B0-   00          BRK
+A4B1-   00          BRK
+A4B2-   00          BRK
+A4B3-   00          BRK
+A4B4-   00          BRK
+A4B5-   00          BRK
+A4B6-   00          BRK
+A4B7-   00          BRK
+A4B8-   00          BRK
+A4B9-   00          BRK
+A4BA-   00          BRK
+A4BB-   00          BRK
+A4BC-   00          BRK
+A4BD-   00          BRK
+A4BE-   00          BRK
+A4BF-   00          BRK
+A4C0-   00          BRK
+A4C1-   00          BRK
+A4C2-   00          BRK
+A4C3-   00          BRK
+A4C4-   00          BRK
+A4C5-   00          BRK
+A4C6-   00          BRK
+A4C7-   00          BRK
+A4C8-   00          BRK
+A4C9-   00          BRK
+A4CA-   00          BRK
+A4CB-   00          BRK
+A4CC-   00          BRK
+A4CD-   00          BRK
+A4CE-   00          BRK
+A4CF-   00          BRK
+A4D0-   00          BRK
+A4D1-   00          BRK
+A4D2-   00          BRK
+A4D3-   00          BRK
+A4D4-   00          BRK
+A4D5-   00          BRK
+A4D6-   00          BRK
+A4D7-   00          BRK
+A4D8-   00          BRK
+A4D9-   00          BRK
+A4DA-   00          BRK
+A4DB-   00          BRK
+A4DC-   00          BRK
+A4DD-   00          BRK
+A4DE-   00          BRK
+A4DF-   00          BRK
+A4E0-   00          BRK
+A4E1-   00          BRK
+A4E2-   00          BRK
+A4E3-   00          BRK
+A4E4-   00          BRK
+A4E5-   00          BRK
+A4E6-   00          BRK
+A4E7-   00          BRK
+A4E8-   00          BRK
+A4E9-   00          BRK
+A4EA-   00          BRK
+A4EB-   00          BRK
+A4EC-   00          BRK
+A4ED-   00          BRK
+A4EE-   00          BRK
+A4EF-   00          BRK
+A4F0-   00          BRK
+A4F1-   00          BRK
+A4F2-   00          BRK
+A4F3-   00          BRK
+A4F4-   00          BRK
+A4F5-   00          BRK
+A4F6-   00          BRK
+A4F7-   00          BRK
+A4F8-   00          BRK
+A4F9-   00          BRK
+A4FA-   00          BRK
+A4FB-   00          BRK
+A4FC-   00          BRK
+A4FD-   00          BRK
+A4FE-   00          BRK
+A4FF-   00          BRK
+A500-   00          BRK
+A501-   00          BRK
+A502-   00          BRK
+A503-   00          BRK
+A504-   00          BRK
+A505-   00          BRK
+A506-   00          BRK
+A507-   00          BRK
+A508-   00          BRK
+A509-   00          BRK
+A50A-   00          BRK
+A50B-   00          BRK
+A50C-   00          BRK
+A50D-   00          BRK
+A50E-   00          BRK
+A50F-   00          BRK
+A510-   00          BRK
+A511-   00          BRK
+A512-   00          BRK
+A513-   00          BRK
+A514-   00          BRK
+A515-   00          BRK
+A516-   00          BRK
+A517-   00          BRK
+A518-   00          BRK
+A519-   00          BRK
+A51A-   00          BRK
+A51B-   00          BRK
+A51C-   00          BRK
+A51D-   00          BRK
+A51E-   00          BRK
+A51F-   00          BRK
+A520-   00          BRK
+A521-   00          BRK
+A522-   00          BRK
+A523-   00          BRK
+A524-   00          BRK
+A525-   00          BRK
+A526-   00          BRK
+A527-   00          BRK
+A528-   00          BRK
+A529-   00          BRK
+A52A-   00          BRK
+A52B-   00          BRK
+A52C-   00          BRK
+A52D-   00          BRK
+A52E-   00          BRK
+A52F-   00          BRK
+A530-   00          BRK
+A531-   00          BRK
+A532-   00          BRK
+A533-   00          BRK
+A534-   00          BRK
+A535-   00          BRK
+A536-   00          BRK
+A537-   00          BRK
+A538-   00          BRK
+A539-   00          BRK
+A53A-   00          BRK
+A53B-   00          BRK
+A53C-   00          BRK
+A53D-   00          BRK
+A53E-   00          BRK
+A53F-   00          BRK
+A540-   00          BRK
+A541-   00          BRK
+A542-   00          BRK
+A543-   00          BRK
+A544-   00          BRK
+A545-   00          BRK
+A546-   00          BRK
+A547-   00          BRK
+A548-   00          BRK
+A549-   00          BRK
+A54A-   00          BRK
+A54B-   00          BRK
+A54C-   00          BRK
+A54D-   00          BRK
+A54E-   00          BRK
+A54F-   00          BRK
+A550-   00          BRK
+A551-   00          BRK
+A552-   00          BRK
+A553-   00          BRK
+A554-   00          BRK
+A555-   00          BRK
+A556-   00          BRK
+A557-   00          BRK
+A558-   00          BRK
+A559-   00          BRK
+A55A-   00          BRK
+A55B-   00          BRK
+A55C-   00          BRK
+A55D-   00          BRK
+A55E-   00          BRK
+A55F-   00          BRK
+A560-   00          BRK
+A561-   00          BRK
+A562-   00          BRK
+A563-   00          BRK
+A564-   00          BRK
+A565-   00          BRK
+A566-   00          BRK
+A567-   00          BRK
+A568-   00          BRK
+A569-   00          BRK
+A56A-   00          BRK
+A56B-   00          BRK
+A56C-   00          BRK
+A56D-   00          BRK
+A56E-   00          BRK
+A56F-   00          BRK
+A570-   00          BRK
+A571-   00          BRK
+A572-   00          BRK
+A573-   00          BRK
+A574-   00          BRK
+A575-   00          BRK
+A576-   00          BRK
+A577-   00          BRK
+A578-   00          BRK
+A579-   00          BRK
+A57A-   00          BRK
+A57B-   00          BRK
+A57C-   00          BRK
+A57D-   00          BRK
+A57E-   00          BRK
+A57F-   00          BRK
+A580-   00          BRK
+A581-   00          BRK
+A582-   00          BRK
+A583-   00          BRK
+A584-   00          BRK
+A585-   00          BRK
+A586-   00          BRK
+A587-   00          BRK
+A588-   00          BRK
+A589-   00          BRK
+A58A-   00          BRK
+A58B-   00          BRK
+A58C-   00          BRK
+A58D-   00          BRK
+A58E-   00          BRK
+A58F-   00          BRK
+A590-   00          BRK
+A591-   00          BRK
+A592-   00          BRK
+A593-   00          BRK
+A594-   00          BRK
+A595-   00          BRK
+A596-   00          BRK
+A597-   00          BRK
+A598-   00          BRK
+A599-   00          BRK
+A59A-   00          BRK
+A59B-   00          BRK
+A59C-   00          BRK
+A59D-   00          BRK
+A59E-   00          BRK
+A59F-   00          BRK
+A5A0-   00          BRK
+A5A1-   00          BRK
+A5A2-   00          BRK
+A5A3-   00          BRK
+A5A4-   00          BRK
+A5A5-   00          BRK
+A5A6-   00          BRK
+A5A7-   00          BRK
+A5A8-   00          BRK
+A5A9-   00          BRK
+A5AA-   00          BRK
+A5AB-   00          BRK
+A5AC-   00          BRK
+A5AD-   00          BRK
+A5AE-   00          BRK
+A5AF-   00          BRK
+A5B0-   00          BRK
+A5B1-   00          BRK
+A5B2-   00          BRK
+A5B3-   00          BRK
+A5B4-   00          BRK
+A5B5-   00          BRK
+A5B6-   00          BRK
+A5B7-   00          BRK
+A5B8-   00          BRK
+A5B9-   00          BRK
+A5BA-   00          BRK
+A5BB-   00          BRK
+A5BC-   00          BRK
+A5BD-   00          BRK
+A5BE-   00          BRK
+A5BF-   00          BRK
+A5C0-   00          BRK
+A5C1-   00          BRK
+A5C2-   00          BRK
+A5C3-   00          BRK
+A5C4-   00          BRK
+A5C5-   00          BRK
+A5C6-   00          BRK
+A5C7-   00          BRK
+A5C8-   00          BRK
+A5C9-   00          BRK
+A5CA-   00          BRK
+A5CB-   00          BRK
+A5CC-   00          BRK
+A5CD-   00          BRK
+A5CE-   00          BRK
+A5CF-   00          BRK
+A5D0-   00          BRK
+A5D1-   00          BRK
+A5D2-   00          BRK
+A5D3-   00          BRK
+A5D4-   00          BRK
+A5D5-   00          BRK
+A5D6-   00          BRK
+A5D7-   00          BRK
+A5D8-   00          BRK
+A5D9-   00          BRK
+A5DA-   00          BRK
+A5DB-   00          BRK
+A5DC-   00          BRK
+A5DD-   00          BRK
+A5DE-   00          BRK
+A5DF-   00          BRK
+A5E0-   00          BRK
+A5E1-   00          BRK
+A5E2-   00          BRK
+A5E3-   00          BRK
+A5E4-   00          BRK
+A5E5-   00          BRK
+A5E6-   00          BRK
+A5E7-   00          BRK
+A5E8-   00          BRK
+A5E9-   00          BRK
+A5EA-   00          BRK
+A5EB-   00          BRK
+A5EC-   00          BRK
+A5ED-   00          BRK
+A5EE-   00          BRK
+A5EF-   00          BRK
+A5F0-   00          BRK
+A5F1-   00          BRK
+A5F2-   00          BRK
+A5F3-   00          BRK
+A5F4-   00          BRK
+A5F5-   00          BRK
+A5F6-   00          BRK
+A5F7-   00          BRK
+A5F8-   00          BRK
+A5F9-   00          BRK
+A5FA-   00          BRK
+A5FB-   00          BRK
+A5FC-   00          BRK
+A5FD-   00          BRK
+A5FE-   00          BRK
+A5FF-   00          BRK
+A600-   00          BRK
+A601-   00          BRK
+A602-   00          BRK
+A603-   00          BRK
+A604-   00          BRK
+A605-   00          BRK
+A606-   00          BRK
+A607-   00          BRK
+A608-   00          BRK
+A609-   00          BRK
+A60A-   00          BRK
+A60B-   00          BRK
+A60C-   00          BRK
+A60D-   00          BRK
+A60E-   00          BRK
+A60F-   00          BRK
+A610-   00          BRK
+A611-   00          BRK
+A612-   00          BRK
+A613-   00          BRK
+A614-   00          BRK
+A615-   00          BRK
+A616-   00          BRK
+A617-   00          BRK
+A618-   00          BRK
+A619-   00          BRK
+A61A-   00          BRK
+A61B-   00          BRK
+A61C-   00          BRK
+A61D-   00          BRK
+A61E-   00          BRK
+A61F-   00          BRK
+A620-   00          BRK
+A621-   00          BRK
+A622-   00          BRK
+A623-   57          ???
+A624-   68          PLA
+A625-   61 74       ADC   ($74,X)
+A627-   20 69 73    JSR   $7369
+A62A-   20 79 6F    JSR   $6F79
+A62D-   75 72       ADC   $72,X
+A62F-   20 63 68    JSR   $6863
+A632-   6F          ???
+A633-   69 63       ADC   #$63
+A635-   65 3F       ADC   $3F
+A637-   20 4F 52    JSR   $524F
+A63A-   45 47       EOR   $47
+A63C-   4F          ???
+A63D-   4E 20 54    LSR   $5420
+A640-   52 41       EOR   ($41)
+A642-   49 4C       EOR   #$4C
+A644-   76 65       ROR   $65,X
+A646-   72 79       ADC   ($79)
+A648-   20 70 6F    JSR   $6F70
+A64B-   6F          ???
+A64C-   72 70       ADC   ($70)
+A64E-   6F          ???
+A64F-   6F          ???
+A650-   72 66       ADC   ($66)
+A652-   61 69       ADC   ($69,X)
+A654-   72 67       ADC   ($67)
+A656-   6F          ???
+A657-   6F          ???
+A658-   64 76       STZ   $76
+A65A-   65 72       ADC   $72
+A65C-   79 20 73    ADC   $7320,Y
+A65F-   6E 6F 77    ROR   $776F
+A662-   79 76 65    ADC   $6576,Y
+A665-   72 79       ADC   ($79)
+A667-   20 72 61    JSR   $6172
+A66A-   69 6E       ADC   #$6E
+A66C-   79 73 6E    ADC   $6E73,Y
+A66F-   6F          ???
+A670-   77          ???
+A671-   79 72 61    ADC   $6172,Y
+A674-   69 6E       ADC   #$6E
+A676-   79 76 65    ADC   $6576,Y
+A679-   72 79       ADC   ($79)
+A67B-   20 68 6F    JSR   $6F68
+A67E-   74 68       STZ   $68,X
+A680-   6F          ???
+A681-   74 77       STZ   $77,X
+A683-   61 72       ADC   ($72,X)
+A685-   6D 63 6F    ADC   $6F63
+A688-   6F          ???
+A689-   6C 63 6F    JMP   ($6F63)
+A68C-   6C 64 76    JMP   ($7664)
+A68F-   65 72       ADC   $72
+A691-   79 20 63    ADC   $6320,Y
+A694-   6F          ???
+A695-   6C 64 44    JMP   ($4464)
+A698-   57          ???
+A699-   49 47       EOR   #$47
+A69B-   4C 42 51    JMP   $5142
+A69E-   35 57       AND   $57,X
+A6A0-   33          ???
+A6A1-   5B          ???
+A6A2-   2E 60 23    ROL   $2360
+A6A5-   60          RTS
+A6A6-   28          PLP
+A6A7-   5D 2F 54    EOR   $542F,X
+A6AA-   3F          ???
+A6AB-   4C 54 47    JMP   $4754
+A6AE-   5E 3C 2D    LSR   $2D3C,X
+A6B1-   42          ???
+A6B2-   2B          ???
+A6B3-   48          PHA
+A6B4-   2B          ???
+A6B5-   50 2A       BVC   $A6E1
+A6B7-   58          CLI
+A6B8-   2A          ROL
+A6B9-   5F          ???
+A6BA-   27          ???
+A6BB-   68          PLA
+A6BC-   21 66       AND   ($66,X)
+A6BE-   21 5D       AND   ($5D,X)
+A6C0-   24 52       BIT   $52
+A6C2-   28          PLP
+A6C3-   46 2B       LSR   $2B
+A6C5-   3E 2C 31    ROL   $312C,X
+A6C8-   23          ???
+A6C9-   36 25       ROL   $25,X
+A6CB-   3E 2A 49    ROL   $492A,X
+A6CE-   35 52       AND   $52,X
+A6D0-   37          ???
+A6D1-   5B          ???
+A6D2-   2B          ???
+A6D3-   63          ???
+A6D4-   26 61       ROL   $61
+A6D6-   23          ???
+A6D7-   57          ???
+A6D8-   29 4C       AND   #$4C
+A6DA-   2C 3D 26    BIT   $263D
+A6DD-   33          ???
+A6DE-   24 35       BIT   $35
+A6E0-   23          ???
+A6E1-   39 23 3E    AND   $3E23,Y
+A6E4-   27          ???
+A6E5-   48          PHA
+A6E6-   2E 52 33    ROL   $3352
+A6E9-   5C          ???
+A6EA-   2B          ???
+A6EB-   65 28       ADC   $28
+A6ED-   63          ???
+A6EE-   24 58       BIT   $58
+A6F0-   27          ???
+A6F1-   4D 27 3F    EOR   $3F27
+A6F4-   25 38       AND   $38
+A6F6-   23          ???
+A6F7-   35 23       AND   $23,X
+A6F9-   3A          DEC
+A6FA-   23          ???
+A6FB-   42          ???
+A6FC-   28          PLP
+A6FD-   4F          ???
+A6FE-   33          ???
+A6FF-   59 3C 63    EOR   $633C,Y
+A702-   3F          ???
+A703-   69 39       ADC   #$39
+A705-   67          ???
+A706-   34 5D       BIT   $5D,X
+A708-   2E 51 28    ROL   $2851
+A70B-   43          ???
+A70C-   23          ???
+A70D-   39 23 3B    AND   $3B23,Y
+A710-   2B          ???
+A711-   3F          ???
+A712-   2C 49 38    BIT   $3849
+A715-   56 3F       LSR   $3F,X
+A717-   5F          ???
+A718-   4E 69 4E    LSR   $4E69
+A71B-   6E 45 6C    ROR   $6C45
+A71E-   46 64       LSR   $64
+A720-   48          PHA
+A721-   59 3C 4B    EOR   $4B3C,Y
+A724-   31 40       AND   ($40),Y
+A726-   2D 61 20    AND   $2061
+A729-   66 65       ROR   $65
+A72B-   76 65       ROR   $65,X
+A72D-   72 64       ADC   ($64)
+A72F-   79 73 65    ADC   $6573,Y
+A732-   6E 74 65    ROR   $6574
+A735-   72 79       ADC   ($79)
+A737-   6D 65 61    ADC   $6165
+A73A-   73          ???
+A73B-   6C 65 73    JMP   ($7365)
+A73E-   63          ???
+A73F-   68          PLA
+A740-   6F          ???
+A741-   6C 65 72    JMP   ($7265)
+A744-   61 74       ADC   ($74,X)
+A746-   79 70 68    ADC   $6870,Y
+A749-   6F          ???
+A74A-   69 64       ADC   #$64
+A74C-   65 78       ADC   $78
+A74E-   68          PLA
+A74F-   61 75       ADC   ($75,X)
+A751-   73          ???
+A752-   74 69       STZ   $69,X
+A754-   6F          ???
+A755-   6E 61 20    ROR   $2061
+A758-   73          ???
+A759-   6E 61 6B    ROR   $6B61
+A75C-   65 62       ADC   $62
+A75E-   69 74       ADC   #$74
+A760-   65 61       ADC   $61
+A762-   20 62 72    JSR   $7262
+A765-   6F          ???
+A766-   6B          ???
+A767-   65 6E       ADC   $6E
+A769-   20 6C 65    JSR   $656C
+A76C-   67          ???
+A76D-   61 20       ADC   ($20,X)
+A76F-   62          ???
+A770-   72 6F       ADC   ($6F)
+A772-   6B          ???
+A773-   65 6E       ADC   $6E
+A775-   20 61 72    JSR   $7261
+A778-   6D 73 70    ADC   $7073
+A77B-   6F          ???
+A77C-   75 6E       ADC   $6E,X
+A77E-   64 30       STZ   $30
+A780-   2E 32 30    ROL   $3032
+A783-   46 6F       LSR   $6F
+A785-   6F          ???
+A786-   64 73       STZ   $73
+A788-   74 6F       STZ   $6F,X
+A78A-   6E 67 75    ROR   $7567
+A78D-   65 31       ADC   $31
+A78F-   30 57       BMI   $A7E8
+A791-   61 67       ADC   ($67,X)
+A793-   6F          ???
+A794-   6E 20 74    ROR   $7420
+A797-   6F          ???
+A798-   6E 67 75    ROR   $7567
+A79B-   65 73       ADC   $73
+A79D-   73          ???
+A79E-   61 78       ADC   ($78,X)
+A7A0-   6C 65 31    JMP   ($3165)
+A7A3-   30 57       BMI   $A7FC
+A7A5-   61 67       ADC   ($67,X)
+A7A7-   6F          ???
+A7A8-   6E 20 61    ROR   $6120
+A7AB-   78          SEI
+A7AC-   6C 65 73    JMP   ($7365)
+A7AF-   73          ???
+A7B0-   77          ???
+A7B1-   68          PLA
+A7B2-   65 65       ADC   $65
+A7B4-   6C 31 30    JMP   ($3031)
+A7B7-   57          ???
+A7B8-   61 67       ADC   ($67,X)
+A7BA-   6F          ???
+A7BB-   6E 20 77    ROR   $7720
+A7BE-   68          PLA
+A7BF-   65 65       ADC   $65
+A7C1-   6C 73 65    JMP   ($6573)
+A7C4-   73          ???
+A7C5-   62          ???
+A7C6-   6F          ???
+A7C7-   78          SEI
+A7C8-   32 2E       AND   ($2E)
+A7CA-   30 30       BMI   $A7FC
+A7CC-   41 6D       EOR   ($6D,X)
+A7CE-   6D 75 6E    ADC   $6E75
+A7D1-   69 74       ADC   #$74
+A7D3-   69 6F       ADC   #$6F
+A7D5-   6E 73 73    ROR   $7373
+A7D8-   65 74       ADC   $74
+A7DA-   31 30       AND   ($30),Y
+A7DC-   43          ???
+A7DD-   6C 6F 74    JMP   ($746F)
+A7E0-   68          PLA
+A7E1-   69 6E       ADC   #$6E
+A7E3-   67          ???
+A7E4-   65 6E       ADC   $6E
+A7E6-   6F          ???
+A7E7-   78          SEI
+A7E8-   32 30       AND   ($30)
+A7EA-   4F          ???
+A7EB-   78          SEI
+A7EC-   65 6E       ADC   $6E
+A7EE-   48          PHA
+A7EF-   75 6E       ADC   $6E,X
+A7F1-   74 20       STZ   $20,X
+A7F3-   66 6F       ROR   $6F
+A7F5-   72 20       ADC   ($20)
+A7F7-   66 6F       ROR   $6F
+A7F9-   6F          ???
+A7FA-   64 42       STZ   $42
+A7FC-   75 79       ADC   $79,X
+A7FE-   20 73 75    JSR   $7573
+A801-   70 70       BVS   $A873
+A803-   6C 69 65    JMP   ($6569)
+A806-   73          ???
+A807-   54          ???
+A808-   61 6C       ADC   ($6C,X)
+A80A-   6B          ???
+A80B-   20 74 6F    JSR   $6F74
+A80E-   20 70 65    JSR   $6570
+A811-   6F          ???
+A812-   70 6C       BVS   $A880
+A814-   65 41       ADC   $41
+A816-   74 74       STZ   $74,X
+A818-   65 6D       ADC   $6D
+A81A-   70 74       BVS   $A890
+A81C-   20 74 6F    JSR   $6F74
+A81F-   20 74 72    JSR   $7274
+A822-   61 64       ADC   ($64,X)
+A824-   65 53       ADC   $53
+A826-   74 6F       STZ   $6F,X
+A828-   70 20       BVS   $A84A
+A82A-   74 6F       STZ   $6F,X
+A82C-   20 72 65    JSR   $6572
+A82F-   73          ???
+A830-   74 43       STZ   $43,X
+A832-   68          PLA
+A833-   61 6E       ADC   ($6E,X)
+A835-   67          ???
+A836-   65 20       ADC   $20
+A838-   66 6F       ROR   $6F
+A83A-   6F          ???
+A83B-   64 20       STZ   $20
+A83D-   72 61       ADC   ($61)
+A83F-   74 69       STZ   $69,X
+A841-   6F          ???
+A842-   6E 73 43    ROR   $4373
+A845-   68          PLA
+A846-   61 6E       ADC   ($6E,X)
+A848-   67          ???
+A849-   65 20       ADC   $20
+A84B-   70 61       BVS   $A8AE
+A84D-   63          ???
+A84E-   65 4C       ADC   $4C
+A850-   6F          ???
+A851-   6F          ???
+A852-   6B          ???
+A853-   20 61 74    JSR   $7461
+A856-   20 6D 61    JSR   $616D
+A859-   70 43       BVS   $A89E
+A85B-   68          PLA
+A85C-   65 63       ADC   $63
+A85E-   6B          ???
+A85F-   20 73 75    JSR   $7573
+A862-   70 70       BVS   $A8D4
+A864-   6C 69 65    JMP   ($6569)
+A867-   73          ???
+A868-   43          ???
+A869-   6F          ???
+A86A-   6E 74 69    ROR   $6974
+A86D-   6E 75 65    ROR   $6575
+A870-   20 6F 6E    JSR   $6E6F
+A873-   20 74 72    JSR   $7274
+A876-   61 69       ADC   ($69,X)
+A878-   6C 70 6F    JMP   ($6F70)
+A87B-   75 6E       ADC   $6E,X
+A87D-   64 73       STZ   $73
+A87F-   20 6F 66    JSR   $666F
+A882-   20 66 6F    JSR   $6F66
+A885-   6F          ???
+A886-   64 77       STZ   $77
+A888-   61 67       ADC   ($67,X)
+A88A-   6F          ???
+A88B-   6E 20 74    ROR   $7420
+A88E-   6F          ???
+A88F-   6E 67 75    ROR   $7567
+A892-   65 73       ADC   $73
+A894-   77          ???
+A895-   61 67       ADC   ($67,X)
+A897-   6F          ???
+A898-   6E 20 61    ROR   $6120
+A89B-   78          SEI
+A89C-   6C 65 73    JMP   ($7365)
+A89F-   77          ???
+A8A0-   61 67       ADC   ($67,X)
+A8A2-   6F          ???
+A8A3-   6E 20 77    ROR   $7720
+A8A6-   68          PLA
+A8A7-   65 65       ADC   $65
+A8A9-   6C 73 62    JMP   ($6273)
+A8AC-   75 6C       ADC   $6C,X
+A8AE-   6C 65 74    JMP   ($7465)
+A8B1-   73          ???
+A8B2-   73          ???
+A8B3-   65 74       ADC   $74
+A8B5-   73          ???
+A8B6-   20 6F 66    JSR   $666F
+A8B9-   20 63 6C    JSR   $6C63
+A8BC-   6F          ???
+A8BD-   74 68       STZ   $68,X
+A8BF-   69 6E       ADC   #$6E
+A8C1-   67          ???
+A8C2-   6F          ???
+A8C3-   78          SEI
+A8C4-   65 6E       ADC   $6E
+A8C6-   57          ???
+A8C7-   61 67       ADC   ($67,X)
+A8C9-   6F          ???
+A8CA-   6E 30 39    ROR   $3930
+A8CD-   39 30 74    AND   $7430,Y
+A8D0-   68          PLA
+A8D1-   65 20       ADC   $20
+A8D3-   57          ???
+A8D4-   69 6C       ADC   #$6C
+A8D6-   6C 61 6D    JMP   ($6D61)
+A8D9-   65 74       ADC   $74
+A8DB-   74 65       STZ   $65,X
+A8DD-   20 56 61    JSR   $6156
+A8E0-   6C 6C 65    JMP   ($656C)
+A8E3-   79 30 31    ADC   $3130,Y
+A8E6-   38          SEC
+A8E7-   30 54       BMI   $A93D
+A8E9-   68          PLA
+A8EA-   65 20       ADC   $20
+A8EC-   44          ???
+A8ED-   61 6C       ADC   ($6C,X)
+A8EF-   6C 65 73    JMP   ($7365)
+A8F2-   30 31       BMI   $A925
+A8F4-   37          ???
+A8F5-   31 46       AND   ($46),Y
+A8F7-   6F          ???
+A8F8-   72 74       ADC   ($74)
+A8FA-   20 57 61    JSR   $6157
+A8FD-   6C 6C 61    JMP   ($616C)
+A900-   20 57 61    JSR   $6157
+A903-   6C 6C 61    JMP   ($616C)
+A906-   31 36       AND   ($36),Y
+A908-   31 35       AND   ($35),Y
+A90A-   30 74       BMI   $A980
+A90C-   68          PLA
+A90D-   65 20       ADC   $20
+A90F-   42          ???
+A910-   6C 75 65    JMP   ($6575)
+A913-   20 4D 6F    JSR   $6F4D
+A916-   75 6E       ADC   $6E,X
+A918-   74 61       STZ   $61,X
+A91A-   69 6E       ADC   #$6E
+A91C-   73          ???
+A91D-   30 31       BMI   $A950
+A91F-   34 31       BIT   $31,X
+A921-   46 6F       LSR   $6F
+A923-   72 74       ADC   ($74)
+A925-   20 42 6F    JSR   $6F42
+A928-   69 73       ADC   #$73
+A92A-   65 30       ADC   $30
+A92C-   31 33       AND   ($33),Y
+A92E-   32 74       AND   ($74)
+A930-   68          PLA
+A931-   65 20       ADC   $20
+A933-   53          ???
+A934-   6E 61 6B    ROR   $6B61
+A937-   65 20       ADC   $20
+A939-   52 69       EOR   ($69)
+A93B-   76 65       ROR   $65,X
+A93D-   72 20       ADC   ($20)
+A93F-   63          ???
+A940-   72 6F       ADC   ($6F)
+A942-   73          ???
+A943-   73          ???
+A944-   69 6E       ADC   #$6E
+A946-   67          ???
+A947-   30 31       BMI   $A97A
+A949-   32 31       AND   ($31)
+A94B-   46 6F       LSR   $6F
+A94D-   72 74       ADC   ($74)
+A94F-   20 48 61    JSR   $6148
+A952-   6C 6C 30    JMP   ($306C)
+A955-   31 31       AND   ($31),Y
+A957-   30 53       BMI   $A9AC
+A959-   6F          ???
+A95A-   64 61       STZ   $61
+A95C-   20 53 70    JSR   $7053
+A95F-   72 69       ADC   ($69)
+A961-   6E 67 73    ROR   $7367
+A964-   30 31       BMI   $A997
+A966-   30 32       BMI   $A99A
+A968-   47          ???
+A969-   72 65       ADC   ($65)
+A96B-   65 6E       ADC   $6E
+A96D-   20 52 69    JSR   $6952
+A970-   76 65       ROR   $65,X
+A972-   72 20       ADC   ($20)
+A974-   63          ???
+A975-   72 6F       ADC   ($6F)
+A977-   73          ???
+A978-   73          ???
+A979-   69 6E       ADC   #$6E
+A97B-   67          ???
+A97C-   30 39       BMI   $A9B7
+A97E-   31 46       AND   ($46),Y
+A980-   6F          ???
+A981-   72 74       ADC   ($74)
+A983-   20 42 72    JSR   $7242
+A986-   69 64       ADC   #$64
+A988-   67          ???
+A989-   65 72       ADC   $72
+A98B-   38          SEC
+A98C-   37          ???
+A98D-   30 53       BMI   $A9E2
+A98F-   6F          ???
+A990-   75 74       ADC   $74,X
+A992-   68          PLA
+A993-   20 50 61    JSR   $6150
+A996-   73          ???
+A997-   73          ???
+A998-   30 36       BMI   $A9D0
+A99A-   30 49       BMI   $A9E5
+A99C-   6E 64 65    ROR   $6564
+A99F-   70 65       BVS   $AA06
+A9A1-   6E 64 65    ROR   $6564
+A9A4-   6E 63 65    ROR   $6563
+A9A7-   20 52 6F    JSR   $6F52
+A9AA-   63          ???
+A9AB-   6B          ???
+A9AC-   30 35       BMI   $A9E3
+A9AE-   31 46       AND   ($46),Y
+A9B0-   6F          ???
+A9B1-   72 74       ADC   ($74)
+A9B3-   20 4C 61    JSR   $614C
+A9B6-   72 61       ADC   ($61)
+A9B8-   6D 69 65    ADC   $6569
+A9BB-   30 34       BMI   $A9F1
+A9BD-   30 43       BMI   $AA02
+A9BF-   68          PLA
+A9C0-   69 6D       ADC   #$6D
+A9C2-   6E 65 79    ROR   $7965
+A9C5-   20 52 6F    JSR   $6F52
+A9C8-   63          ???
+A9C9-   6B          ???
+A9CA-   30 33       BMI   $A9FF
+A9CC-   31 46       AND   ($46),Y
+A9CE-   6F          ???
+A9CF-   72 74       ADC   ($74)
+A9D1-   20 4B 65    JSR   $654B
+A9D4-   61 72       ADC   ($72,X)
+A9D6-   6E 65 79    ROR   $7965
+A9D9-   30 32       BMI   $AA0D
+A9DB-   32 74       AND   ($74)
+A9DD-   68          PLA
+A9DE-   65 20       ADC   $20
+A9E0-   42          ???
+A9E1-   69 67       ADC   #$67
+A9E3-   20 42 6C    JSR   $6C42
+A9E6-   75 65       ADC   $65,X
+A9E8-   20 52 69    JSR   $6952
+A9EB-   76 65       ROR   $65,X
+A9ED-   72 20       ADC   ($20)
+A9EF-   63          ???
+A9F0-   72 6F       ADC   ($6F)
+A9F2-   73          ???
+A9F3-   73          ???
+A9F4-   69 6E       ADC   #$6E
+A9F6-   67          ???
+A9F7-   30 31       BMI   $AA2A
+A9F9-   32 74       AND   ($74)
+A9FB-   68          PLA
+A9FC-   65 20       ADC   $20
+A9FE-   4B          ???
+A9FF-   61 6E       ADC   ($6E,X)
+AA01-   73          ???
+AA02-   61 73       ADC   ($73,X)
+AA04-   20 52 69    JSR   $6952
+AA07-   76 65       ROR   $65,X
+AA09-   72 20       ADC   ($20)
+AA0B-   63          ???
+AA0C-   72 6F       ADC   ($6F)
+AA0E-   73          ???
+AA0F-   73          ???
+AA10-   69 6E       ADC   #$6E
+AA12-   67          ???
+AA13-   30 30       BMI   $AA45
+AA15-   31 49       AND   ($49),Y
+AA17-   6E 64 65    ROR   $6564
+AA1A-   70 65       BVS   $AA81
+AA1C-   6E 64 65    ROR   $6564
+AA1F-   6E 63 65    ROR   $6563
+AA22-   62          ???
+AA23-   61 72       ADC   ($72,X)
+AA25-   65 20       ADC   $20
+AA27-   62          ???
+AA28-   6F          ???
+AA29-   6E 65 73    ROR   $7365
+AA2C-   6D 65 61    ADC   $6165
+AA2F-   67          ???
+AA30-   65 72       ADC   $72
+AA32-   66 69       ROR   $69
+AA34-   6C 6C 69    JMP   ($696C)
+AA37-   6E 67 67    ROR   $6767
+AA3A-   72 75       ADC   ($75)
+AA3C-   65 6C       ADC   $6C
+AA3E-   69 6E       ADC   #$6E
+AA40-   67          ???
+AA41-   73          ???
+AA42-   74 72       STZ   $72,X
+AA44-   65 6E       ADC   $6E
+AA46-   75 6F       ADC   $6F,X
+AA48-   75 73       ADC   $73,X
+AA4A-   73          ???
+AA4B-   74 65       STZ   $65,X
+AA4D-   61 64       ADC   ($64,X)
+AA4F-   79 44 65    ADC   $6544,Y
+AA52-   63          ???
+AA53-   65 6D       ADC   $6D
+AA55-   62          ???
+AA56-   65 72       ADC   $72
+AA58-   4E 6F 76    LSR   $766F
+AA5B-   65 6D       ADC   $6D
+AA5D-   62          ???
+AA5E-   65 72       ADC   $72
+AA60-   4F          ???
+AA61-   63          ???
+AA62-   74 6F       STZ   $6F,X
+AA64-   62          ???
+AA65-   65 72       ADC   $72
+AA67-   53          ???
+AA68-   65 70       ADC   $70
+AA6A-   74 65       STZ   $65,X
+AA6C-   6D 62 65    ADC   $6562
+AA6F-   72 41       ADC   ($41)
+AA71-   75 67       ADC   $67,X
+AA73-   75 73       ADC   $73,X
+AA75-   74 4A       STZ   $4A,X
+AA77-   75 6C       ADC   $6C,X
+AA79-   79 4A 75    ADC   $754A,Y
+AA7C-   6E 65 4D    ROR   $4D65
+AA7F-   61 79       ADC   ($79,X)
+AA81-   41 70       EOR   ($70,X)
+AA83-   72 69       ADC   ($69)
+AA85-   6C 4D 61    JMP   ($614D)
+AA88-   72 63       ADC   ($63)
+AA8A-   68          PLA
+AA8B-   46 65       LSR   $65
+AA8D-   62          ???
+AA8E-   72 75       ADC   ($75)
+AA90-   61 72       ADC   ($72,X)
+AA92-   79 4A 61    ADC   $614A,Y
+AA95-   6E 75 61    ROR   $6175
+AA98-   72 79       ADC   ($79)
+AA9A-   06 06       ASL   $06
+AA9C-   05 05       ORA   $05
+AA9E-   0D 0D 0C    ORA   $0C0D
+AAA1-   0C 03 03    TSB   $0303
+AAA4-   04 04       TSB   $04

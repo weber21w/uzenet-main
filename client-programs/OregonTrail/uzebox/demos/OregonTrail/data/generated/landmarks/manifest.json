@@ -1,0 +1,191 @@
+[
+  {
+    "name": "L0.PCK",
+    "source": "reference/extracted/side1/L0.PCK",
+    "packed_bytes": 3846,
+    "decoded_bytes": 7680,
+    "terminator_offset": 3844,
+    "trailing_bytes": 1,
+    "output": "L0.hgr"
+  },
+  {
+    "name": "L1.PCK",
+    "source": "reference/extracted/side1/L1.PCK",
+    "packed_bytes": 5322,
+    "decoded_bytes": 7680,
+    "terminator_offset": 5320,
+    "trailing_bytes": 1,
+    "output": "L1.hgr"
+  },
+  {
+    "name": "L2.PCK",
+    "source": "reference/extracted/side1/L2.PCK",
+    "packed_bytes": 3432,
+    "decoded_bytes": 7680,
+    "terminator_offset": 3430,
+    "trailing_bytes": 1,
+    "output": "L2.hgr"
+  },
+  {
+    "name": "L3.PCK",
+    "source": "reference/extracted/side1/L3.PCK",
+    "packed_bytes": 4301,
+    "decoded_bytes": 7680,
+    "terminator_offset": 4299,
+    "trailing_bytes": 1,
+    "output": "L3.hgr"
+  },
+  {
+    "name": "L4.PCK",
+    "source": "reference/extracted/side1/L4.PCK",
+    "packed_bytes": 3854,
+    "decoded_bytes": 7680,
+    "terminator_offset": 3852,
+    "trailing_bytes": 1,
+    "output": "L4.hgr"
+  },
+  {
+    "name": "L5.PCK",
+    "source": "reference/extracted/side2/L5.PCK",
+    "packed_bytes": 3255,
+    "decoded_bytes": 7680,
+    "terminator_offset": 3253,
+    "trailing_bytes": 1,
+    "output": "L5.hgr"
+  },
+  {
+    "name": "L6.PCK",
+    "source": "reference/extracted/side2/L6.PCK",
+    "packed_bytes": 4379,
+    "decoded_bytes": 7680,
+    "terminator_offset": 4377,
+    "trailing_bytes": 1,
+    "output": "L6.hgr"
+  },
+  {
+    "name": "L7.PCK",
+    "source": "reference/extracted/side2/L7.PCK",
+    "packed_bytes": 4074,
+    "decoded_bytes": 7680,
+    "terminator_offset": 4072,
+    "trailing_bytes": 1,
+    "output": "L7.hgr"
+  },
+  {
+    "name": "L8.PCK",
+    "source": "reference/extracted/side2/L8.PCK",
+    "packed_bytes": 3579,
+    "decoded_bytes": 7680,
+    "terminator_offset": 3577,
+    "trailing_bytes": 1,
+    "output": "L8.hgr"
+  },
+  {
+    "name": "L9.PCK",
+    "source": "reference/extracted/side2/L9.PCK",
+    "packed_bytes": 4135,
+    "decoded_bytes": 7680,
+    "terminator_offset": 4133,
+    "trailing_bytes": 1,
+    "output": "L9.hgr"
+  },
+  {
+    "name": "L10.PCK",
+    "source": "reference/extracted/side2/L10.PCK",
+    "packed_bytes": 4025,
+    "decoded_bytes": 7680,
+    "terminator_offset": 4023,
+    "trailing_bytes": 1,
+    "output": "L10.hgr"
+  },
+  {
+    "name": "L11.PCK",
+    "source": "reference/extracted/side2/L11.PCK",
+    "packed_bytes": 2512,
+    "decoded_bytes": 7680,
+    "terminator_offset": 2510,
+    "trailing_bytes": 1,
+    "output": "L11.hgr"
+  },
+  {
+    "name": "L12.PCK",
+    "source": "reference/extracted/side2/L12.PCK",
+    "packed_bytes": 4171,
+    "decoded_bytes": 7680,
+    "terminator_offset": 4169,
+    "trailing_bytes": 1,
+    "output": "L12.hgr"
+  },
+  {
+    "name": "L13.PCK",
+    "source": "reference/extracted/side2/L13.PCK",
+    "packed_bytes": 3258,
+    "decoded_bytes": 7680,
+    "terminator_offset": 3256,
+    "trailing_bytes": 1,
+    "output": "L13.hgr"
+  },
+  {
+    "name": "L14.PCK",
+    "source": "reference/extracted/side2/L14.PCK",
+    "packed_bytes": 5091,
+    "decoded_bytes": 7680,
+    "terminator_offset": 5089,
+    "trailing_bytes": 1,
+    "output": "L14.hgr"
+  },
+  {
+    "name": "L15.PCK",
+    "source": "reference/extracted/side2/L15.PCK",
+    "packed_bytes": 3909,
+    "decoded_bytes": 7680,
+    "terminator_offset": 3907,
+    "trailing_bytes": 1,
+    "output": "L15.hgr"
+  },
+  {
+    "name": "L16.PCK",
+    "source": "reference/extracted/side2/L16.PCK",
+    "packed_bytes": 4746,
+    "decoded_bytes": 7680,
+    "terminator_offset": 4744,
+    "trailing_bytes": 1,
+    "output": "L16.hgr"
+  },
+  {
+    "name": "L17.PCK",
+    "source": "reference/extracted/side2/L17.PCK",
+    "packed_bytes": 5165,
+    "decoded_bytes": 7680,
+    "terminator_offset": 5163,
+    "trailing_bytes": 1,
+    "output": "L17.hgr"
+  },
+  {
+    "name": "M0.PCK",
+    "source": "reference/extracted/side1/M0.PCK",
+    "packed_bytes": 3140,
+    "decoded_bytes": 7680,
+    "terminator_offset": 3138,
+    "trailing_bytes": 1,
+    "output": "M0.hgr"
+  },
+  {
+    "name": "RIVER.PCK",
+    "source": "reference/extracted/side2/RIVER.PCK",
+    "packed_bytes": 678,
+    "decoded_bytes": 7680,
+    "terminator_offset": 676,
+    "trailing_bytes": 1,
+    "output": "RIVER.hgr"
+  },
+  {
+    "name": "TS.PCK",
+    "source": "reference/extracted/side1/TS.PCK",
+    "packed_bytes": 3544,
+    "decoded_bytes": 7680,
+    "terminator_offset": 3542,
+    "trailing_bytes": 1,
+    "output": "TS.hgr"
+  }
+]

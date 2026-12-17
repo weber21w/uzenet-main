@@ -1,0 +1,20 @@
+{
+  "clock_reference": "Apple master/14; Uzebox audio master*2/1820; 65 CPU cycles/sample",
+  "duration_scope": "Collision: first tone entry through source750, including player gaps; leading FOR/setup counted separately. Arrival: primitive tones only.",
+  "disk_sha256": "eafcda20e184757c2395aaf7d39636bd5f649664631cc37487e55e4b062a22de",
+  "ms17_sha256": "c490613e6d2d1e7da23b0c1f18bdedcad7f2f7033d45c560c982dfe09e7a8083",
+  "collision": {
+    "notes": 84,
+    "events": 168,
+    "cpu_cycles": 541025,
+    "samples": 8323,
+    "seconds": 0.5290022893971161
+  },
+  "arrival": {
+    "notes": 68,
+    "events": 68,
+    "cpu_cycles": 17001524,
+    "samples": 261562,
+    "seconds": 16.623714466503426
+  }
+}

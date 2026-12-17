@@ -1,0 +1,161 @@
+Oregon Trail Uzebox — Pass89: rare river outcome coverage
+
+Release: default/OREGON85.UZE,356864 bytes
+SHA256:71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af
+All production code, executable and asset bytes remain identical to Pass88.
+No gameplay correction was needed. Deploy only the padded UZE; packrom
+ dependency= contains every runtime asset/program. Repeatable crossings, camp,
+rejections, trading, hunting, rest and ordinary menus stay resident.
+Menu45840/61440, journey61344/61440 (96 free), raft61066/61440 (374 free).
+Static SRAM2560/2816/3072. Raft presentation timing is unchanged.
+
+Nine new complete original histories
+------------------------------------
+Each movie boots the verified original disks/firmware in the unmodified
+Virtu1.10 DLL. It retains5556 Kansas,7535 Big Blue or17595 Green River supplied
+TAS input frames, then changes only keyboard choices and acknowledgments.
+Every recorded low-RAM prefix byte matches the hash-verified full original
+replay. There are no guest RAM/code/RNG patches, core changes or savestates.
+
+wet-ford: Kansas after5 camp days, depth2.8; wet supplies cost an additional day.
+dry-ford: Kansas after7 camp days, depth2.4; successful dry ford.
+shallow-float: Kansas after17 camp days, depth1.5; float accepted, rests a day,
+ then consumes the outcome draw even though the depth makes its chance zero.
+mud-safe: Big Blue after4 camp days, depth2.4; mud without getting stuck.
+mud-stuck: Big Blue after5 camp days, depth2.3; mud costs another rest day.
+shallow-rejections: Kansas after18 camp days, depth1.4; float rejected, ferry
+ closed, then ford succeeds. Both rejected options leave date/items/RNG intact.
+ferry-declined: Kansas,$5 offer declined, then float. Asking consumes the offer
+ draw; refusing changes no inventory/money/date. The next crossing uses that RNG.
+ferry-break-loose: Green after20 camp days;4 waiting days, then two oxen, one
+ axle, three tongues and489 food lost. Five survivors,450 food, June10.
+ferry-drowning: Green after38 camp days;4 waiting days, then three oxen, three
+ clothing, three axles, two tongues,538 food and one member lost. Four survivors,
+131 food, June28; original TOMB swaps names/conditions/durations without refreshing
+ the pre-crossing travel factors.
+
+Production C matches126 menu states and every result/bank/completed-animation/
+returned endpoint: full stored health/water/snow/fatigue/miles/distance, weather,
+RNG, inventory/cash, names, conditions/durations and cached factors. It executes
+114 camp days, eight ferry-wait days and the additional wet/mud/float rest days.
+All1808 individual original animation draws match across904 bank strokes.
+Original I(8) is compared during loss/animation; PF is synchronized at3505 and
+compared at actual returned state. These phases are not conflated.
+
+The port starts at a labeled initial river checkpoint, then chooses/camps/
+refuses/crosses continuously without later gameplay-state injection. These are
+nine full crossing histories, not nine new boot-to-Oregon games or frame timing
+comparisons. The original provenance remains a complete input-only boot replay.
+
+Actual resident AVR checks
+---------------------------
+The real packed release runs the same nine histories using keyboard selections
+and joypad acknowledgments. All126 menu states, completed-animation results and
+post-compaction states match the source numeric/RNG/inventory/actor/cache values.
+A disassembly-derived return breakpoint stops before preparing another leg.
+Bootloader programming entry and every bootloader SPM instruction are guarded
+throughout. Every run has zero hits and unchanged65536 FLASH/2048 EEPROM bytes;
+journey stays resident. Only OREGON85.UZE is on the emulator SD card.
+
+Seven cases first ran against the seven-case fixture. The minimum-depth float
+and ferry-drowning cases then used the expanded nine-case fixture. All seven
+original case objects are checked identical in that expansion; individual report
+hashes and their original fixture hashes are preserved. The initial fixture is
+archived as evidence, not silently relabeled as the later fixture.
+
+Unreachable rough/guided fording
+--------------------------------
+A source/data audit checks every original side1 BASIC library for AR assignments,
+the legal starting-month selection and the original RC table. Starting months
+are March..July, so7-month+RND(1) is nonnegative. Daily .9*AR+TR, nonnegative rain
+TR and snow-melt +.5 preserve nonnegative water. A storm adds1; a blizzard then
+subtracts1 from the rounded value, which is at least1. These are all original
+AR assignments; monotone rounding does not make this water negative.
+
+Only Green and Snake have rocky bottom RB2. Their base depths are20 and6 feet,
+respectively; nonnegative water cannot lower them. Rough fording requires
+RD<2.5 and RB2, so rough-safe/overturn-loss/overturn-no-loss cannot occur in normal
+play. The guide is only at Snake and chooses ford only atRD<=2.4, likewise
+unreachable. These paths remain implemented for synthetic/edited geometry.
+Existing composed original-ROM tests retain23 rough-safe,8 rough-loss and4
+rough-no-loss cases; these are not natural playthroughs. The reachability argument
+excludes corrupt/edited water, rather than claiming an input-only rocky ford.
+
+Original no-loss ferry statement execution
+-------------------------------------------
+Ferry trouble with no loss is covered by16 labeled synthetic original inputs.
+The builder loads a hash-bound original RIVER snapshot, retains all BASIC/ROM
+instruction bytes, and enters the actual50120 statement after payment/wait setup.
+It supplies NP1, empty supplies/food, half an ox, stored V=.05 and selected
+positive RNG seeds. These are explicitly synthetic post-wait rule inputs.
+
+The original interpreter executes the entire50120 block, including actual
+GOSUB50205/50175/50185, empty-supply AND rolls, lone-person drowning roll, half-ox
+FOR iteration and the final "nothing lost" message. It stops at50125. All16
+results are identical across three initial CPU status variants each. This is
+48 original statement executions, not16 complete natural crossings. No source
+or ROM instructions are patched; only labeled input variables/RNG/interpreter
+entry state are supplied.
+
+Production C matches every case's primary numeric/RNG/inventory/actor/cache
+state and keeps the half ox. A zero-day helper call isolates exactly that
+post-wait resolution; its initial cash offsets the source's already-paid fare.
+This test does not add a zero-day option to gameplay. Real offers remain2..6 days
+and actual waiting/payment is verified in the full original/AVR ferry histories.
+The previous1536 composed original-ROM matrix separately has49 zero-loss ferry
+cases, with source call ordering now exercised by both new natural ferry losses.
+
+Outcome classification
+-----------------------
+Codes0/1/2/6/8/9/11/13: new original input-only histories and resident AVR menus.
+Codes7/10/12: Pass86 complete original and resident AVR crossings.
+Codes3/4/5: checked original source/data reachability invariant; synthetic
+ composed-ROM tests remain, explicitly not natural crossings.
+Code14: new full original50120→50125 execution on16 synthetic rule inputs.
+
+All15 outcome codes have classified evidence. This closes the named ferry/
+shallow/muddy/rough outcome gaps; it is not exhaustive equivalence for every
+input, seed, control sequence or composed history. Guide/fare rejection input
+combinations beyond observed paths can still gain additional full histories.
+
+Build and preserved evidence
+-----------------------------
+Full build/preflight passes with the new stored fixtures and source/data audit.
+The final release and every embedded executable/asset are byte-identical to
+Pass88. No new flash boundary, instruction, input mapping, timing coefficient,
+rendering path or runtime data file is introduced. Previous Pass88 TAS-route,
+party/audio/hunt/winter results apply to the identical binary and are identified
+as carried evidence; they are not rerun claims in this pass. No paired-online or
+physical-hardware verification is newly claimed.
+
+Hash-bound UZE, ELFs, source, nine original movies/manifests/prefix identities,
+river snapshot subsets, fixtures, native/AVR reports, source audit, logs and
+component identity are in tests/build/parity-rare89/.
+
+Reproduce
+---------
+  make -C default
+  python3 tools/verify_rare_rivers.py
+  python3 tools/verify_ferry_no_loss.py
+  python3 tools/verify_river_reachability.py
+  python3 tools/test_rare_rivers_emulator.py --emulator /path/to/cuzebox
+Optional original regeneration:
+  python3 tools/build_rare_river_movies.py
+  python3 tools/replay_reference_tas.py --movie tests/build/tas-replay/river89-wet-ford.bk2 --output tests/build/tas-replay/river89-wet-ford --tail 0 --river-trace --rng-trace --no-publish
+  (repeat for the other scenario names from build_rare_river_movies.py)
+  python3 tools/build_rare_river_vectors.py
+  python3 tools/build_ferry_no_loss_vectors.py --py65-root /path/to/py65-parent
+--prepared-runtime reuses an already built, source/hash-checked runner and local
+firmware without shared writes; normal replay invocation prepares it first.
+Stored numeric checks need no firmware/py65. The source reachability audit uses
+the original disk already present as a development build input. None of these
+reference files/fixtures are runtime dependencies.
+
+Authenticity limits
+--------------------
+Broader travel/medical/guide/control/seed histories, arbitrary parsed-literal
+expressions, hunting real-time/seed phase, other climate/route combinations,
+artifact color, text/cursor geometry, crossing/travel presentation, analog audio
+and physical Uzebox/Uzenet remain unverified. The source-slice and reachability
+arguments are kept distinct from natural complete crossing evidence. Raft
+timing remains accepted best effort. Full1:1 gameplay remains unproven.

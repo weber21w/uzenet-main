@@ -1,0 +1,101 @@
+2000-   01 00       ORA   ($00,X)
+2002-   04 00       TSB   $00
+2004-   1B          ???
+2005-   87          ???
+2006-   1B          ???
+2007-   87          ???
+2008-   1B          ???
+2009-   2D 18 2D    AND   $2D18
+200C-   20 2D 1B    JSR   $1B2D
+200F-   2D 18 2D    AND   $2D18
+2012-   14 2D       TRB   $2D
+2014-   19 87 19    ORA   $1987,Y
+2017-   87          ???
+2018-   19 2D 16    ORA   $162D,Y
+201B-   2D 18 2D    AND   $2D18
+201E-   19 2D 18    ORA   $182D,Y
+2021-   2D 16 2D    AND   $2D16
+2024-   1B          ???
+2025-   87          ???
+2026-   1B          ???
+2027-   87          ???
+2028-   1B          ???
+2029-   2D 18 2D    AND   $2D18
+202C-   20 2D 1B    JSR   $1B2D
+202F-   2D 18 2D    AND   $2D18
+2032-   14 2D       TRB   $2D
+2034-   19 2D 1B    ORA   $1B2D,Y
+2037-   2D 19 2D    AND   $2D19
+203A-   18          CLC
+203B-   2D 19 2D    AND   $2D19
+203E-   16 2D       ASL   $2D,X
+2040-   14 E1       TRB   $E1
+2042-   1B          ???
+2043-   2D 1B 2D    AND   $2D1B
+2046-   18          CLC
+2047-   2D 19 2D    AND   $2D19
+204A-   1B          ???
+204B-   2D 18 2D    AND   $2D18
+204E-   19 2D 1B    ORA   $1B2D,Y
+2051-   2D 18 2D    AND   $2D18
+2054-   20 2D 1B    JSR   $1B2D
+2057-   2D 18 2D    AND   $2D18
+205A-   14 2D       TRB   $2D
+205C-   19 2D 16    ORA   $162D,Y
+205F-   2D 18 2D    AND   $2D18
+2062-   19 2D 16    ORA   $162D,Y
+2065-   2D 18 2D    AND   $2D18
+2068-   19 2D 16    ORA   $162D,Y
+206B-   2D 18 2D    AND   $2D18
+206E-   19 2D 18    ORA   $182D,Y
+2071-   2D 16 2D    AND   $2D16
+2074-   1B          ???
+2075-   2D 18 2D    AND   $2D18
+2078-   19 2D 1B    ORA   $1B2D,Y
+207B-   2D 18 2D    AND   $2D18
+207E-   19 2D 1B    ORA   $1B2D,Y
+2081-   2D 18 2D    AND   $2D18
+2084-   20 2D 1B    JSR   $1B2D
+2087-   2D 18 2D    AND   $2D18
+208A-   14 2D       TRB   $2D
+208C-   19 2D 1B    ORA   $1B2D,Y
+208F-   2D 19 2D    AND   $2D19
+2092-   18          CLC
+2093-   2D 19 2D    AND   $2D19
+2096-   16 2D       ASL   $2D,X
+2098-   14 87       TRB   $87
+209A-   00          BRK
+209B-   2D 18 2D    AND   $2D18
+209E-   19 2D 1B    ORA   $1B2D,Y
+20A1-   87          ???
+20A2-   1B          ???
+20A3-   87          ???
+20A4-   1B          ???
+20A5-   2D 18 2D    AND   $2D18
+20A8-   20 2D 1B    JSR   $1B2D
+20AB-   2D 18 2D    AND   $2D18
+20AE-   14 2D       TRB   $2D
+20B0-   19 87 19    ORA   $1987,Y
+20B3-   87          ???
+20B4-   19 2D 16    ORA   $162D,Y
+20B7-   2D 18 2D    AND   $2D18
+20BA-   19 2D 18    ORA   $182D,Y
+20BD-   2D 16 2D    AND   $2D16
+20C0-   1B          ???
+20C1-   87          ???
+20C2-   1B          ???
+20C3-   87          ???
+20C4-   1B          ???
+20C5-   2D 18 2D    AND   $2D18
+20C8-   20 2D 1B    JSR   $1B2D
+20CB-   2D 18 2D    AND   $2D18
+20CE-   14 2D       TRB   $2D
+20D0-   19 2D 1B    ORA   $1B2D,Y
+20D3-   2D 19 2D    AND   $2D19
+20D6-   18          CLC
+20D7-   2D 19 2D    AND   $2D19
+20DA-   16 2D       ASL   $2D,X
+20DC-   14 B4       TRB   $B4
+20DE-   00          BRK
+20DF-   5A          PHY
+20E0-   80 00       BRA   $20E2

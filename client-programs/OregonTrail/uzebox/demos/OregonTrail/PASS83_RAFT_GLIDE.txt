@@ -1,0 +1,114 @@
+Oregon Trail Uzebox — Pass 83: live final-glide work and end gate
+
+Release: default/OREGON85.UZE, 356864 bytes
+SHA256: 087b066bac97b4f83e4acf6957a508189c7290e4223e9ced284a004f511b7140
+Deploy only this padded UZE. Its packrom dependency= payload contains every
+runtime asset and embedded program. Repeatable gameplay remains resident;
+no hunt, trade, rest, information or ordinary Back action gains a flash boundary.
+
+Changed behavior
+----------------
+FLOAT 960's fixed 88427-clock per-image wait is replaced with live work.
+The first picture now has its FOR/coordinate/graphics preparation budget;
+subsequent steps add their actual DALLES saved-background/overlap/clip work,
+B-variable creation/array-copy costs and thirty NEXT iterations. A separate
+final pause ends at source line 900 rather than reusing a full movement interval.
+The fractional clock continues through both quiet 950 and dialog restoration.
+Native blank/draw/resume work reserves the two fields preceding a picture's
+nominal deadline, retaining the port's existing blanked full-frame updates.
+
+950 also preserves the actual H1-allocation flag. It creates loss strings but
+does not allocate the collision-only H1 array. The old flag was harmless to the
+terminal party state but would incorrectly charge B's new array-copy timing
+for a fresh party. Both quiet and stocked AVR probes verify the corrected flags.
+No game random draws, party mutations, steering or scenery updates are added
+inside 960. Arrival/loading work after900 is explicitly outside this timing claim.
+
+Source evidence and native checks
+--------------------------------
+The original stationary capture raft-progress-stationary81 supplies960, both
+post-PUTP frames and900. The full-instruction oracle independently matches
+187860 clocks, parsed source state, full 48-byte DPB and HGR. The first source
+picture finishes at 51839 clocks, the second at 146311, and the final pause is
+41549 clocks. The previous constant did not model these three boundaries.
+
+378 labeled source-boundary sequences add all 18 starting positions, nine prior
+scalar/sprite histories and independent H1/T$ allocation states. Array removal
+updates valid BASIC table bounds; control pointers redirect to the existing 960
+statement. Guest opcodes are unchanged. These are not 378 new complete games.
+The source oracle executes actual HGR accesses, FOR/NEXT, floating arithmetic,
+clip/overlap work and array moves, with the existing verified 65C02 timing rules.
+
+Production C matches 3593 numeric call cycle counts, complete DPB endpoints and
+all 3593 final HGR frames, using native saved-background history replayed from
+the original tick states. The source consumes no inventory, RNG or TC during
+these sequences. 3972 BASIC timing phases are checked separately. The compact
+model uses scalar count, first/new-B/final phase, actual H1/T$ allocation and
+signed-coordinate branches. It contains no movie index, position-delay table,
+6502 interpreter or original firmware. 1303 complete held-out phases include
+whole positions and a complete donor history. Maximum BASIC residual is 203
+clocks per phase; maximum accumulated residual is 0.047857 original fields.
+
+On the independently captured path, native picture estimates are 51948 and
+146375 clocks; the final gate is 187957, only 97 source clocks from the original.
+The numeric graphics components are exact on every fixture call; BASIC clocks
+remain calibrated and are not claimed to reproduce arbitrary heap/GC histories.
+
+Actual AVR
+----------
+The release emulator follows the stationary path naturally through collision 209
+and missed landing 226, then compares the natural 16->17 glide. A complete
+emulator snapshot at glide entry additionally tests 17 explicitly labeled HP
+mutations. Every one of 171 post-PUTP frames matches the original oracle. All 18
+start positions 0..17 are covered, including the clipped negative-Y positions.
+Maximum picture error is 0.959542 original fields; maximum final-gate error is
+0.519907. The natural path shows its pictures at 4 and 9 fields after entry.
+Source 900 is reached at 11 fields, compared with 11.031122 in the original.
+Every intermediate party/RNG object is unchanged. Bootloader programming/SPM
+breakpoints have zero hits; all 65536 FLASH and 2048 EEPROM bytes are unchanged.
+Loading, landscape painting and music startup after the900 boundary are excluded.
+
+The final ROM also matches all 340 original collision/missed-landing dialog
+images. All 360 drawing batches pass the active-HGR exclusion guard;
+peak drawing is 61,208/72,800 AVR clocks. Early acknowledgments expire, queued
+steering survives restore, and input probes retain 453 untouched stack bytes.
+Party/audio/mutes/arrival pass. Three resident hunts pass, with zero programming
+or SPM hits and unchanged FLASH/EEPROM. Hash-bound evidence is archived under
+tests/build/parity-glide83/. These remain bounded phase checks, not proof of
+every source scanline or every gameplay branch.
+
+Resident budget
+---------------
+Menu 45632/61440; journey 61432/61440 (8 free); raft 61430/61440 (10 free).
+Static SRAM remains 2560/2816/3072. The UZE remains 356864 bytes, with the entire
+170434-byte asset prefix, menu executable and embedded journey identical to
+Pass82. Prior route/trade evidence carries by component identity; no paired
+online or whole-route run is newly claimed here.
+
+Header, footer, indentation and drowned labels are shared between the drawing
+and timing code to fit the new behavior without changing a single text byte or
+coefficient. The verified assembly glyph writer remains the drawing hot path.
+Linked checks retain 14912 glyph cases, minimum 19-cycle SPI spacing, 3456
+UART/audio ISR cases and 262144 HGR paths at 28 clocks. The normal preflight now
+includes all stored glide fixtures and needs no original emulator or firmware.
+
+Reproduce
+---------
+  make -C default preflight
+  python3 tools/verify_raft_glide.py
+  python3 tools/test_raft_glide_emulator.py --emulator /path/to/cuzebox --all-positions
+  python3 tools/test_raft_missed_emulator.py --emulator /path/to/cuzebox
+Development-only source-vector regeneration uses the local original captures,
+firmware and CPU source. Optional calibration uses NumPy. Neither is required
+by the distributed UZE or the normal stored-fixture tests.
+
+Authenticity exceptions
+-----------------------
+A023 remains open: BASIC clocks are calibrated, full per-scanline and partial
+blit equivalence is unproven, and heap/GC or input histories outside the fixture
+are unverified. This closes the fixed 960 spacing and first/final wait omissions
+with bounded instruction/C/AVR evidence. Normal 900 PUTP/loading/arrival timing,
+score presentation, terminal disk timing and physical hardware remain open.
+A001 display-color adjacency, analog audio and broader hunting/rare branches
+remain open. Full 1:1 gameplay has not been established. Repeatable gameplay
+stays resident and the single-UZE packaging/flash boundaries remain unchanged.

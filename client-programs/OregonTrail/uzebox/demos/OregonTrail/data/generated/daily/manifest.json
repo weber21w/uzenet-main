@@ -1,0 +1,26 @@
+{
+  "climate_rows": [
+    ";+?,I8V?_NiNnElFdHY<K1@-",
+    "5#:#B(O3Y<c?i9g4].Q(C#9#",
+    "5#9#>'H.R3\\+e(c$X'M'?%8#",
+    "1#6%>*I5R7[+c&a#W)L,=&3$",
+    "<-B+H+P*X*_'h!f!]$R(F+>,",
+    "DWIGLBQ5W3[.`#`(]/T?LTG^"
+  ],
+  "sources": {
+    "VAR.BIN": "9499fefa1283f15d59ca99cfbb35305224a5a3486de08e2351e3cc815423908e",
+    "PT.BIN": "a42cb08c2e300401eb25839514fac5eb538408208e4f34d2225a8b3871e8f66f"
+  },
+  "basic_sources": {
+    "OREGON TRAIL": "13ec2ec1d2b1bd3b22988f25c39d01f367cd1a858d782cf66cbd30cb49bf5837",
+    "PART.LIB": "2342bfcda59e95c4e630878b5da46d14dd1078feabd02f3bbd20c19863c7a551",
+    "LF.LIB": "9831b7c5e1508835eab179570dc219c80fb4e260a7595e03acd1df45dfe1b45c",
+    "RIVER.LIB": "95bcf63edada43ca85bd1a678b25ad56ced53f7dd363145646a1f415a4ef3a1e",
+    "CROSS.LIB": "32501805c719ebcf84214b5f0bcdf4d9c651d4f52e8696a7d886a86a7456312b",
+    "TRADE.LIB": "09a7c89086115af81faef25baec999517963d457142d11b4aa9608ca45c0971a",
+    "TOMB.LIB": "c23526d58ac17b6a698cf53454e1700aaa585d9a010ddc0154bc18ed6b2a0cdf",
+    "PACE.LIB": "fe33d2e71b2d20b90ddb71d24321167bf0d62347aedf590439949a895224b794",
+    "RATION.LIB": "6c14765adfb552d66ec75d4dde8263302efc2fea6b6fffbda8877686a325f7ef",
+    "HUNT.LIB": "540fc887f78e0c871b216b9260f89bd4a8d836f5f960edc9fb796d0c64997c50"
+  }
+}

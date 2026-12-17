@@ -1,0 +1,66 @@
+# Embedded executables: diagnostic by default; STAGE_KIND=raft for gameplay.
+CC = avr-gcc
+STAGE_ID ?= 0
+STAGE_DIR ?= stage-diag/$(STAGE_ID)
+STAGE_KIND ?= diagnostic
+ENTRY_TRIM ?= 4
+FIRST_DELAY ?= 0
+FINAL_DELAY ?= 0
+KERNEL_DIR = ../../../kernel
+FLAGS = -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL
+FLAGS += -ffunction-sections -fdata-sections -mcall-prologues -flto
+FLAGS += -I$(KERNEL_DIR) -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0
+FLAGS += -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2
+FLAGS += -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0
+FLAGS += -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0
+FLAGS += -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=$(STAGE_ID)
+FLAGS += -DA2HGR_ENTRY_HSYNC_TRIM=$(ENTRY_TRIM) -DA2HGR_FIRST_LINE_DELAY=$(FIRST_DELAY) -DA2HGR_FINAL_HSYNC_DELAY=$(FINAL_DELAY)
+FLAGS += $(EXTRA_FLAGS)
+SOURCES = $(KERNEL_DIR)/uzeboxCore.c $(KERNEL_DIR)/uzeboxVideoEngine.c
+SOURCES += ../embedded_stage.c ../stage_handoff.c
+ifeq ($(STAGE_KIND),raft)
+FLAGS += -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1
+RAFT_ASM = ../raft_glyph.S ../raft_s24.S
+SOURCES += ../raft_stage.c ../raft_render.c ../raft_dialog_render.c ../raft_game.c ../raft_graphics_work.c ../raft_work.c ../raft_resume.c ../raft_loss_time.c ../raft_dialog_time.c ../raft_progress_time.c ../oregon_float.c ../oregon_random.c ../party_state.c ../resource_cache.c ../ui/oregon_ui.c
+SOURCES += ../online/oregon_online.c ../online/oregon_uart.c $(KERNEL_DIR)/keyboard.c
+else ifeq ($(STAGE_KIND),journey)
+# Avoid register-pressure expansion in the resident exchange/journey code.
+FLAGS += -fno-ipa-sra -fno-move-loop-invariants
+SOURCES += ../online/oregon_online.c ../online/oregon_uart.c
+SOURCES += ../online/oregon_exchange.c ../online/oregon_exchange_journal.c
+SOURCES += ../journey_stage.c ../startup_flow.c ../party_state.c ../resource_cache.c ../ui/oregon_ui.c
+SOURCES += ../daily_sim.c ../oregon_float.c ../river_game.c ../trade_game.c ../journey_events.c ../grave_game.c ../oregon_random.c ../high_scores.c ../hunting_game.c ../hunt_random.c ../hunt_field.c ../hunt_projectile.c ../hunt_hunter.c $(KERNEL_DIR)/keyboard.c
+else
+SOURCES += ../stage_diagnostic.c
+endif
+ASM = $(KERNEL_DIR)/uzeboxVideoEngineCore.s $(KERNEL_DIR)/spiram.s
+ASM += ../bootlite.s ../audio/oregonAudioCore.s ../videoModeApple2/a2hgr_codelets.S
+ASM += $(RAFT_ASM)
+OBJECTS = $(addprefix $(STAGE_DIR)/,$(notdir $(SOURCES:.c=.o)))
+OBJECTS += $(addprefix $(STAGE_DIR)/,$(notdir $(patsubst %.S,%.o,$(ASM:.s=.o))))
+vpath %.c $(sort $(dir $(SOURCES)))
+vpath %.s $(sort $(dir $(ASM)))
+vpath %.S $(sort $(dir $(ASM)))
+
+.PHONY: all
+all: $(STAGE_DIR)/stage.hex
+$(STAGE_DIR):
+	mkdir -p $@
+$(STAGE_DIR)/%.o: %.c Makefile.stage | $(STAGE_DIR)
+	$(CC) $(FLAGS) -MMD -MP -c $< -o $@
+$(STAGE_DIR)/%.o: %.s Makefile.stage | $(STAGE_DIR)
+	$(CC) $(FLAGS) -MMD -MP -x assembler-with-cpp -c $< -o $@
+$(STAGE_DIR)/%.o: %.S Makefile.stage | $(STAGE_DIR)
+	$(CC) $(FLAGS) -MMD -MP -x assembler-with-cpp -c $< -o $@
+$(STAGE_DIR)/stage.elf: $(OBJECTS)
+	$(CC) $(FLAGS) -Wl,--gc-sections -Wl,--relax -Wl,-Map=$(STAGE_DIR)/stage.map $^ -o $@
+	avr-size -C --mcu=atmega644 $@
+	python3 ../tools/verify_program_budget.py $@
+ifeq ($(STAGE_KIND),raft)
+	python3 ../tools/verify_raft_audio.py --elf $@
+	python3 ../tools/verify_raft_glyph_asm.py $@
+	python3 ../tools/verify_raft_s24_asm.py $@
+endif
+$(STAGE_DIR)/stage.hex: $(STAGE_DIR)/stage.elf
+	avr-objcopy -O ihex -R .eeprom $< $@
+-include $(wildcard $(STAGE_DIR)/*.d)

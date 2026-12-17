@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework>
+    <BizHawkDirectory Condition="'$(BizHawkDirectory)' == ''">../../tests/build/tas-replay/BizHawk-1.10.0/dll</BizHawkDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Virtu"><HintPath>$(BizHawkDirectory)/Virtu.dll</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(BizHawkDirectory)/Newtonsoft.Json.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

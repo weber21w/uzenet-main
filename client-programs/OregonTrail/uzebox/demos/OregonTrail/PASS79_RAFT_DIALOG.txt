@@ -1,0 +1,108 @@
+Oregon Trail Uzebox — Pass 79: collision dialog input timing
+
+Release: default/OREGON85.UZE, 352768 bytes
+SHA256: 3f9734bfebc37d95c2519da266771f06723e923777beba619f427112a9157864
+Copy only this UZE to the SD card. Assets and both embedded executables remain
+inside the padded packrom dependency. No new flash-load boundary is introduced.
+
+What changed
+------------
+FLOAT750 calls the original window/text/footer routines before &SPACE polls
+at PC $67F1. The previous port showed its window and accepted acknowledgments
+immediately after the collision speaker returned. Original drift collisions
+require another 714570–977074 source cycles; the stationary collision requires
+1082275 cycles (42–64 original fields at 17,030 cycles/field).
+
+raft_dialog_time.c estimates that work from the live collision header, actual
+names/item losses, source scalar count and glyph horizontal phases. Coefficients
+are raft-only PROGMEM. No tick/movie index or extra RNG calls are used. The
+existing fractional source clock carries across loss rolling, sound and dialog
+construction. The port draws its native window immediately, then discards early
+keyboard/joypad acknowledgment edges until the original first-poll budget ends.
+Fresh SPACE/Return/Start/A still acknowledge normally. View 15 identifies the
+non-interactive construction interval for debugger tests; view 5 means ready.
+Missed-landing950 follows its existing separate path and was not retimed here.
+
+Original evidence
+-----------------
+Two new input-only replays use the verified unmodified Virtu core, original game
+and firmware. The observer records first &SPACE polling without adding emulated
+instructions or patching the guest/core. Captures:
+  tests/build/tas-replay/raft-dialog79
+  tests/build/tas-replay/raft-dialog-stationary79
+
+The full instruction oracle independently reproduces all 14 collision paths:
+exact source750-to-first-poll cycles, all active low RAM and all 16,384 language-
+card RAM bytes. Initial processor flags are absent from snapshot metadata; the
+only low-RAM discrepancy is one inactive PHP stack residue byte, explicitly
+bounded below the final stack pointer. Early source keyboard SPACE and Return
+have their high-bit key latch cleared at C010 before polling, without changing
+the dialog cycle count.
+
+4096 labeled source750 boundary mutations vary names (including apostrophe,
+period and hyphen), record counts, collision headers, singular/plural quantities
+and digit lengths. They retain the original code, reserve valid string heap
+space and preserve RNG. They are not additional complete input-only games.
+1041 cases were held out before fitting. Production C and feature predictions
+agree bit-for-bit. Maximum errors:
+  training: 0.034352 original fields
+  held out: 0.043218 original fields
+  14 original paths: 0.043923 original fields
+
+Fixtures and reports:
+  tests/fixtures/raft_dialog_original.json.gz
+  data/generated/raft/dialog_calibration.json
+  tests/results/raft_dialog_native.json
+  tests/results/raft_work_emulator.json
+  tests/results/raft_stationary_work_emulator.json
+  tests/results/raft_dialog_input_emulator.json
+  tests/results/raft_resume_input_emulator.json
+
+Actual production AVR drift (219 ticks) and stationary (225 ticks) comparisons pass all existing
+motion/RNG/graphics/resume checks with no later state or RNG injections.
+13 surviving dialogs become ready within one original field (maximum 0.944).
+The final fatal collision is covered by original/native fixtures, but the
+continuous AVR test stops before that dialog. There are zero dialog/loss/resume
+or body overruns and 388 bytes of minimum measured untouched stack margin.
+An early simultaneous keyboard SPACE and joypad START cannot acknowledge the
+first collision, including 8 additional waiting fields after readiness. A fresh
+press succeeds. Post-acknowledgment steering remains latched through restoration.
+Keyboard-only, joypad-only and simultaneous one-field steering still pass.
+
+Build and deployment
+--------------------
+Menu 45,632/61,440; journey 61,432/61,440 (8 free); raft 56,910/61,440 (4,530 free).
+Static SRAM remains 2,560/2,816/3,072. Menu/journey executable bytes and the 170,434-
+byte asset prefix match Pass78. Only raft program bytes and the outer dependency
+length metadata change. Existing route and online-trade evidence therefore
+carries forward by unchanged component identity; those paired-player/whole-
+route tests were not rerun as new Pass79 measurements.
+
+Native preflight, all 262,144 linked HGR paths and 3,456 linked UART/audio cases
+pass. The default preflight now includes verify_raft_dialog.py. The full
+party/raft regression also passes audio, mute, arrival, party handoff and three
+resident hunts (80 paused fields and zero bootloader/SPM hits). Its old 20-field
+post-audio dialog timeout was updated to 80 to allow the recovered construction
+budget; the dedicated first-poll comparison retains its one-field bound.
+
+Reproduce without the original emulator/firmware:
+  python3 tools/verify_raft_dialog.py
+  make -C default
+  python3 tools/test_raft_work_emulator.py --emulator /path/to/cuzebox
+  python3 tools/test_raft_work_emulator.py --emulator /path/to/cuzebox --stationary
+  python3 tools/test_raft_work_emulator.py --emulator /path/to/cuzebox --dialog-input-probe
+  python3 tools/test_raft_work_emulator.py --emulator /path/to/cuzebox --resume-input-probe
+
+Rebuild original evidence (requires existing local reference/core/firmware):
+  python3 tools/replay_reference_tas.py --movie tests/build/tas-replay/raft_branch.bk2 --output tests/build/tas-replay/raft-dialog79 --tail 0 --raft-dialog-trace --no-publish
+  python3 tools/replay_reference_tas.py --movie tests/build/tas-replay/raft_stationary.bk2 --output tests/build/tas-replay/raft-dialog-stationary79 --tail 0 --raft-dialog-trace --no-publish
+  python3 tools/build_raft_dialog_vectors.py --cases 4096
+  OPENBLAS_NUM_THREADS=1 python3 tools/calibrate_raft_dialog.py
+
+Limits
+------
+This is a calibrated live-work clock, not exact BASIC/heap emulation. Native
+window geometry and immediate drawing remain adapted; arbitrary heap garbage
+collection, progressive pixels, terminal clocks, full input histories, hunting
+cadence/rare branches, analog audio and physical hardware remain unproven.
+Full 1:1 gameplay is not established. See docs/AUTHENTICITY_BACKLOG.md A023.

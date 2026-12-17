@@ -1,0 +1,111 @@
+2000-   01 00       ORA   ($00,X)
+2002-   04 00       TSB   $00
+2004-   12 1E       ORA   ($1E)
+2006-   16 1E       ASL   $1E,X
+2008-   19 1E 1B    ORA   $1B1E,Y
+200B-   1E 19 1E    ASL   $1E19,X
+200E-   16 1E       ASL   $1E,X
+2010-   12 1E       ORA   ($1E)
+2012-   16 3C       ASL   $3C,X
+2014-   16 1E       ASL   $1E,X
+2016-   16 3C       ASL   $3C,X
+2018-   14 1E       TRB   $1E
+201A-   16 1E       ASL   $1E,X
+201C-   19 1E 1B    ORA   $1B1E,Y
+201F-   1E 19 1E    ASL   $1E19,X
+2022-   16 1E       ASL   $1E,X
+2024-   12 1E       ORA   ($1E)
+2026-   14 3C       TRB   $3C
+2028-   14 1E       TRB   $1E
+202A-   14 3C       TRB   $3C
+202C-   12 1E       ORA   ($1E)
+202E-   16 1E       ASL   $1E,X
+2030-   19 1E 1B    ORA   $1B1E,Y
+2033-   1E 19 1E    ASL   $1E19,X
+2036-   16 1E       ASL   $1E,X
+2038-   12 1E       ORA   ($1E)
+203A-   16 2D       ASL   $2D,X
+203C-   17          ???
+203D-   0F          ???
+203E-   16 1E       ASL   $1E,X
+2040-   1E 1E 20    ASL   $201E,X
+2043-   1E 22 1E    ASL   $1E22,X
+2046-   1E 1E 1B    ASL   $1B1E,X
+2049-   1E 1E 1E    ASL   $1E1E,X
+204C-   19 1E 16    ORA   $161E,Y
+204F-   1E 12 1E    ASL   $1E12,X
+2052-   16 3C       ASL   $3C,X
+2054-   16 1E       ASL   $1E,X
+2056-   16 3C       ASL   $3C,X
+2058-   19 1E 1E    ORA   $1E1E,Y
+205B-   3C 1E 1E    BIT   $1E1E,X
+205E-   1E 2D 20    ASL   $202D,X
+2061-   0F          ???
+2062-   22          ???
+2063-   1E 19 3C    ASL   $3C19,X
+2066-   19 1E 19    ORA   $191E,Y
+2069-   3C 19 1E    BIT   $1E19,X
+206C-   1E 3C 1E    ASL   $1E3C,X
+206F-   1E 1E 2D    ASL   $2D1E,X
+2072-   20 0F 22    JSR   $220F
+2075-   1E 1B 3C    ASL   $3C1B,X
+2078-   1B          ???
+2079-   1E 1B 3C    ASL   $3C1B,X
+207C-   19 1E 19    ORA   $191E,Y
+207F-   2D 1B 0F    AND   $0F1B
+2082-   1D 1E 1E    ORA   $1E1E,X
+2085-   2D 1D 0F    AND   $0F1D
+2088-   1B          ???
+2089-   1E 19 2D    ASL   $2D19,X
+208C-   1B          ???
+208D-   0F          ???
+208E-   1D 1E 1E    ORA   $1E1E,X
+2091-   2D 20 0F    AND   $0F20
+2094-   22          ???
+2095-   1E 1E 1E    ASL   $1E1E,X
+2098-   1B          ???
+2099-   1E 1E 1E    ASL   $1E1E,X
+209C-   19 1E 16    ORA   $161E,Y
+209F-   1E 12 1E    ASL   $1E12,X
+20A2-   16 3C       ASL   $3C,X
+20A4-   16 1E       ASL   $1E,X
+20A6-   16 3C       ASL   $3C,X
+20A8-   12 1E       ORA   ($1E)
+20AA-   16 1E       ASL   $1E,X
+20AC-   19 1E 1B    ORA   $1B1E,Y
+20AF-   1E 19 1E    ASL   $1E19,X
+20B2-   16 1E       ASL   $1E,X
+20B4-   12 1E       ORA   ($1E)
+20B6-   16 3C       ASL   $3C,X
+20B8-   16 1E       ASL   $1E,X
+20BA-   16 3C       ASL   $3C,X
+20BC-   14 1E       TRB   $1E
+20BE-   16 1E       ASL   $1E,X
+20C0-   19 1E 1B    ORA   $1B1E,Y
+20C3-   1E 19 1E    ASL   $1E19,X
+20C6-   16 1E       ASL   $1E,X
+20C8-   12 1E       ORA   ($1E)
+20CA-   14 3C       TRB   $3C
+20CC-   14 1E       TRB   $1E
+20CE-   14 3C       TRB   $3C
+20D0-   12 1E       ORA   ($1E)
+20D2-   16 1E       ASL   $1E,X
+20D4-   19 1E 1B    ORA   $1B1E,Y
+20D7-   1E 19 1E    ASL   $1E19,X
+20DA-   16 1E       ASL   $1E,X
+20DC-   12 1E       ORA   ($1E)
+20DE-   16 2D       ASL   $2D,X
+20E0-   17          ???
+20E1-   0F          ???
+20E2-   16 1E       ASL   $1E,X
+20E4-   1E 1E 20    ASL   $201E,X
+20E7-   1E 22 1E    ASL   $1E22,X
+20EA-   1E 1E 1B    ASL   $1B1E,X
+20ED-   1E 1E 1E    ASL   $1E1E,X
+20F0-   19 1E 16    ORA   $161E,Y
+20F3-   1E 12 1E    ASL   $1E12,X
+20F6-   16 3C       ASL   $3C,X
+20F8-   16 1E       ASL   $1E,X
+20FA-   16 B4       ASL   $B4,X
+20FC-   00          BRK
+20FD-   3C 80 00    BIT   $0080,X

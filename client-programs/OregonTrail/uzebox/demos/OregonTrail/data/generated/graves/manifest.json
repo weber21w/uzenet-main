@@ -1,0 +1,44 @@
+{
+  "record_bytes": 47,
+  "file_bytes": 256,
+  "stored_file_bytes": 512,
+  "records": [
+    {
+      "side": 1,
+      "slot": 0,
+      "route": 302,
+      "remaining": "870a400000",
+      "name": "andy",
+      "epitaph": "peperony and chease",
+      "source_sha256": "c5617c889dc26e9074cc573159ac4c8dcb25d2e722bc24bb98818ad5ae16053b"
+    },
+    {
+      "side": 1,
+      "slot": 1,
+      "route": 0,
+      "remaining": "0000000000",
+      "name": "HENRY",
+      "epitaph": "hhghjhjhgghghhjgg",
+      "source_sha256": "c5617c889dc26e9074cc573159ac4c8dcb25d2e722bc24bb98818ad5ae16053b"
+    },
+    {
+      "side": 2,
+      "slot": 0,
+      "route": 1312,
+      "remaining": "0000000000",
+      "name": "Hilary",
+      "epitaph": "I have been relocated on Mars",
+      "source_sha256": "aafd6c3ae58749ab4fa1e79cd2ba06480856bf13e3989bb63a5b4157d7eafea0"
+    },
+    {
+      "side": 2,
+      "slot": 1,
+      "route": 0,
+      "remaining": "0000000000",
+      "name": "",
+      "epitaph": "111.5",
+      "source_sha256": "aafd6c3ae58749ab4fa1e79cd2ba06480856bf13e3989bb63a5b4157d7eafea0"
+    }
+  ],
+  "source": "TOMB.LIB50100 and OREGON29004/FLIP50030: independent reads from offsets0 and49; VAL numeric prefixes"
+}

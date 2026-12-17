@@ -1,0 +1,3 @@
+<Project><PropertyGroup>
+  <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../../tests/build/tas-replay/obj/</BaseIntermediateOutputPath>
+</PropertyGroup></Project>

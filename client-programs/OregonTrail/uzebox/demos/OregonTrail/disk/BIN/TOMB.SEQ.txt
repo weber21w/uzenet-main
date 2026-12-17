@@ -1,0 +1,215 @@
+3033-   36 39       ROL   $39,X
+3035-   2E 31 32    ROL   $3231
+3038-   35 0D       AND   $0D,X
+303A-   61 6E       ADC   ($6E,X)
+303C-   64 79       STZ   $79
+303E-   0D 70 65    ORA   $6570
+3041-   70 65       BVS   $30A8
+3043-   72 6F       ADC   ($6F)
+3045-   6E 79 20    ROR   $2079
+3048-   61 6E       ADC   ($6E,X)
+304A-   64 20       STZ   $20
+304C-   63          ???
+304D-   68          PLA
+304E-   65 61       ADC   $61
+3050-   73          ???
+3051-   65 0D       ADC   $0D
+3053-   54          ???
+3054-   55 50       EOR   $50,X
+3056-   5A          PHY
+3057-   0D 20 56    ORA   $5620
+305A-   4E 4A 4B    LSR   $4B4A
+305D-   20 46 4A    JSR   $4A46
+3060-   42          ???
+3061-   48          PHA
+3062-   20 4A 0D    JSR   $0D4A
+3065-   CA          DEX
+3066-   CF          ???
+3067-   C8          INY
+3068-   CE A0 D7    DEC   $D7A0
+306B-   C1 D3       CMP   ($D3,X)
+306D-   A0 C8       LDY   #$C8
+306F-   C5 D2       CMP   $D2
+3071-   C5 0D       CMP   $0D
+3073-   48          PHA
+3074-   45 4E       EOR   $4E
+3076-   52 59       EOR   ($59)
+3078-   0D 68 68    ORA   $6868
+307B-   67          ???
+307C-   68          PLA
+307D-   6A          ROR
+307E-   68          PLA
+307F-   6A          ROR
+3080-   68          PLA
+3081-   67          ???
+3082-   67          ???
+3083-   68          PLA
+3084-   67          ???
+3085-   68          PLA
+3086-   68          PLA
+3087-   6A          ROR
+3088-   67          ???
+3089-   67          ???
+308A-   0D 00 00    ORA   $0000
+308D-   00          BRK
+308E-   00          BRK
+308F-   00          BRK
+3090-   00          BRK
+3091-   00          BRK
+3092-   00          BRK
+3093-   00          BRK
+3094-   00          BRK
+3095-   00          BRK
+3096-   00          BRK
+3097-   00          BRK
+3098-   00          BRK
+3099-   00          BRK
+309A-   00          BRK
+309B-   00          BRK
+309C-   00          BRK
+309D-   00          BRK
+309E-   00          BRK
+309F-   00          BRK
+30A0-   00          BRK
+30A1-   00          BRK
+30A2-   00          BRK
+30A3-   00          BRK
+30A4-   00          BRK
+30A5-   00          BRK
+30A6-   00          BRK
+30A7-   00          BRK
+30A8-   00          BRK
+30A9-   00          BRK
+30AA-   00          BRK
+30AB-   00          BRK
+30AC-   00          BRK
+30AD-   00          BRK
+30AE-   00          BRK
+30AF-   00          BRK
+30B0-   00          BRK
+30B1-   00          BRK
+30B2-   00          BRK
+30B3-   00          BRK
+30B4-   00          BRK
+30B5-   00          BRK
+30B6-   00          BRK
+30B7-   00          BRK
+30B8-   00          BRK
+30B9-   00          BRK
+30BA-   00          BRK
+30BB-   00          BRK
+30BC-   00          BRK
+30BD-   00          BRK
+30BE-   00          BRK
+30BF-   00          BRK
+30C0-   00          BRK
+30C1-   00          BRK
+30C2-   00          BRK
+30C3-   00          BRK
+30C4-   00          BRK
+30C5-   00          BRK
+30C6-   00          BRK
+30C7-   00          BRK
+30C8-   00          BRK
+30C9-   00          BRK
+30CA-   00          BRK
+30CB-   00          BRK
+30CC-   00          BRK
+30CD-   00          BRK
+30CE-   00          BRK
+30CF-   00          BRK
+30D0-   00          BRK
+30D1-   00          BRK
+30D2-   00          BRK
+30D3-   00          BRK
+30D4-   00          BRK
+30D5-   00          BRK
+30D6-   00          BRK
+30D7-   00          BRK
+30D8-   00          BRK
+30D9-   00          BRK
+30DA-   00          BRK
+30DB-   00          BRK
+30DC-   00          BRK
+30DD-   00          BRK
+30DE-   00          BRK
+30DF-   00          BRK
+30E0-   00          BRK
+30E1-   00          BRK
+30E2-   00          BRK
+30E3-   00          BRK
+30E4-   00          BRK
+30E5-   00          BRK
+30E6-   00          BRK
+30E7-   00          BRK
+30E8-   00          BRK
+30E9-   00          BRK
+30EA-   00          BRK
+30EB-   00          BRK
+30EC-   00          BRK
+30ED-   00          BRK
+30EE-   00          BRK
+30EF-   00          BRK
+30F0-   00          BRK
+30F1-   00          BRK
+30F2-   00          BRK
+30F3-   00          BRK
+30F4-   00          BRK
+30F5-   00          BRK
+30F6-   00          BRK
+30F7-   00          BRK
+30F8-   00          BRK
+30F9-   00          BRK
+30FA-   00          BRK
+30FB-   00          BRK
+30FC-   00          BRK
+30FD-   00          BRK
+30FE-   00          BRK
+30FF-   00          BRK
+3100-   00          BRK
+3101-   00          BRK
+3102-   00          BRK
+3103-   00          BRK
+3104-   00          BRK
+3105-   00          BRK
+3106-   00          BRK
+3107-   00          BRK
+3108-   00          BRK
+3109-   00          BRK
+310A-   00          BRK
+310B-   00          BRK
+310C-   00          BRK
+310D-   00          BRK
+310E-   00          BRK
+310F-   00          BRK
+3110-   00          BRK
+3111-   00          BRK
+3112-   00          BRK
+3113-   00          BRK
+3114-   00          BRK
+3115-   00          BRK
+3116-   00          BRK
+3117-   00          BRK
+3118-   00          BRK
+3119-   00          BRK
+311A-   00          BRK
+311B-   00          BRK
+311C-   00          BRK
+311D-   00          BRK
+311E-   00          BRK
+311F-   00          BRK
+3120-   00          BRK
+3121-   00          BRK
+3122-   00          BRK
+3123-   00          BRK
+3124-   00          BRK
+3125-   00          BRK
+3126-   00          BRK
+3127-   00          BRK
+3128-   00          BRK
+3129-   00          BRK
+312A-   00          BRK
+312B-   00          BRK
+312C-   00          BRK
+312D-   00          BRK
+312E-   00          BRK

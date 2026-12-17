@@ -1,0 +1,62 @@
+4001-   01 00       ORA   ($00,X)
+4003-   04 00       TSB   $00
+4005-   1B          ???
+4006-   2D 1B 2D    AND   $2D1B
+4009-   1D 2D 1F    ORA   $1F2D,X
+400C-   2D 1B 2D    AND   $2D1B
+400F-   1F          ???
+4010-   2D 1D 2D    AND   $2D1D
+4013-   1A          INC
+4014-   2D 1B 2D    AND   $2D1B
+4017-   1B          ???
+4018-   2D 1D 2D    AND   $2D1D
+401B-   1F          ???
+401C-   2D 1B 5A    AND   $5A1B
+401F-   1A          INC
+4020-   2D 16 2D    AND   $2D16
+4023-   1B          ???
+4024-   2D 1B 2D    AND   $2D1B
+4027-   1D 2D 1F    ORA   $1F2D,X
+402A-   2D 20 2D    AND   $2D20
+402D-   1F          ???
+402E-   2D 1D 2D    AND   $2D1D
+4031-   1B          ???
+4032-   2D 1A 2D    AND   $2D1A
+4035-   16 2D       ASL   $2D,X
+4037-   18          CLC
+4038-   2D 1A 2D    AND   $2D1A
+403B-   1B          ???
+403C-   5A          PHY
+403D-   1B          ???
+403E-   5A          PHY
+403F-   18          CLC
+4040-   3C 1A 16    BIT   $161A,X
+4043-   18          CLC
+4044-   2D 16 2D    AND   $2D16
+4047-   18          CLC
+4048-   2D 1A 2D    AND   $2D1A
+404B-   1B          ???
+404C-   5A          PHY
+404D-   16 3C       ASL   $3C,X
+404F-   18          CLC
+4050-   16 16       ASL   $16,X
+4052-   2D 14 2D    AND   $2D14
+4055-   13          ???
+4056-   5A          PHY
+4057-   16 5A       ASL   $5A,X
+4059-   18          CLC
+405A-   3C 1A 16    BIT   $161A,X
+405D-   18          CLC
+405E-   2D 16 2D    AND   $2D16
+4061-   18          CLC
+4062-   2D 1A 2D    AND   $2D1A
+4065-   1B          ???
+4066-   2D 18 2D    AND   $2D18
+4069-   16 2D       ASL   $2D,X
+406B-   1B          ???
+406C-   2D 1A 2D    AND   $2D1A
+406F-   1D 2D 1B    ORA   $1B2D,X
+4072-   5A          PHY
+4073-   1B          ???
+4074-   5A          PHY
+4075-   80 00       BRA   $4077

@@ -1,0 +1,137 @@
+Oregon Trail Uzebox — Pass 88: original snowbound winter travel
+
+Release: default/OREGON85.UZE, 356864 bytes
+SHA256: 71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af
+Deploy only the padded UZE. packrom dependency= contains every runtime asset
+and both embedded programs. Repeatable gameplay stays resident.
+
+Original input-only winter branch
+--------------------------------
+The new movie boots the verified original disks/firmware in the unmodified
+Virtu1.10 DLL, keeps13096 supplied TAS frames, then uses keyboard inputs only.
+All53641216 low-RAM prefix bytes match the hash-verified original full replay.
+No guest RAM/code/RNG, original core or savestate is patched. The complete
+53096-frame movie finishes at Independence Rock; frame count is source input
+provenance, not a claim about port presentation timing.
+
+At Fort Laramie the player buys431 food and11 clothing, raising supplies to2000
+food and20 clothing, then selects bare-bones rations and steady pace. Twenty-four
+nine-day rests plus one day advance April29→December2,1848. The party then
+travels190 miles to Independence Rock. This source run has33 outer travel days
+and11 nested rest days, including six blizzards and one four-day snowbound delay.
+Snowbound starts December29 with31.255269534885883 snow and63.93689098954201 miles
+remaining. The delay ends January2,1849 with27.670065388083458 snow. The journey
+reaches January15, food724, RNG80294f3585. Illness, one medical death, an ox injury
+leaving half an ox and year rollover also occur in the original path.
+
+The original statement observer only reads registers/RAM. It captures3160/3170
+probabilities, each3190 event-loop return, nested rest starts/ends, delays and
+arrival.3190 runs15 times per outer day; the fixture retains each occurrence
+and uses the last for post-scan comparison. Whole source RAM snapshots and
+hash-bound movie/manifest/trace/prefix evidence are archived.
+
+Corrected rule details
+----------------------
+Original FIN stores .007/.01/.02/.03/.04/.06/.003 at different last mantissa bytes
+from the formerly nearest-host-value constants. Event and weather tables now
+use the actual original FIN bytes. Original3160 also retains the H/1500 FAC
+extension until adding the stored .01 operand; the port previously rounded the
+division too early. The weather/event oracle now executes original CHRGET/FIN
+and DIV→ADD without an intervening store, rather than assuming host constants.
+All480 weather/RNG entries and7200 probability values match. These synthetic
+boundary entries are independent ROM arithmetic cases, not480 new full games.
+
+Original10602 executes AR=AR+1 and then, for a blizzard, AR=AR-1. Both assignments
+round. The old port canceled the pair, retaining water bits that the original
+loses. Both assignments now execute in order before adding eight snow.
+
+During an event delay, original3100 still runs3160 each day before weather.
+This refreshes RE using that day's health/snow/weather and temporary D=0. The
+outer scan resumes with the most recently refreshed matrix. The former local
+matrix stayed fixed for the whole scan. The new shared foreground matrix is
+refreshed during nested rest, without recursively selecting events. The winter
+fixture includes five nested matrices that differ from their outer-entry RE.
+Native remaining distance is temporarily zero only during RE computation and
+is restored before physiology, notice or presentation callbacks.
+
+Resident memory and packaging
+------------------------------
+Moving the75-byte matrix out of the event caller's stack permits the nested
+refresh and frees its stack storage. The static matrix fits existing alignment
+padding before the HGR lookup, so total static SRAM remains2816 in journey.
+Including the corrections, journey shrinks61372→61344 bytes:96 of61440 free.
+Menu45840 (15600 free), raft61066 (374 free); SRAM2560/2816/3072 respectively.
+No new assembly or rendering change is required to fit the resident code.
+
+The170434-byte asset prefix and the entire raft program are byte-identical to
+Pass87. The menu program has one changed byte for the embedded journey length;
+journey code changes. The single padded UZE stays356864 bytes. No runtime file,
+new flash boundary, input mapping, timing coefficient or delay is introduced.
+Raft presentation timing stays at the accepted best effort.
+
+Native and actual AVR checks
+-----------------------------
+Production C independently verifies all25 preparation rest returns,217 days,
+then starts a separately labeled travel checkpoint at original3060. From there
+it executes33 outer scans,11 nested rest days and all44 day endpoints without
+later state replacement. It compares full stored numeric values, weather/RNG,
+inventory/cash, fractional oxen, population, names/conditions/durations and cached
+clothing/speed/food/ration factors. Seventy-seven probability matrices compare:
+33 outer starts,33 post-scans and11 nested starts. Nested source P=0/D=0 is
+normalized to resident rest semantics; all outer fields compare exactly.
+
+The actual packed AVR program starts from the labeled December2 travel state,
+then the resident Continue menu, travel animation, delays, medical updates and
+message acknowledgments run normally. Disassembly-derived breakpoints observe
+post-scan/start-of-nested-day probabilities and actual daily routine returns.
+All44 probability matrices and all44 daily endpoints match the same original
+state, including half oxen. No later party/RNG state is injected. The run stops
+at zero remaining distance before landmark-arrival talk RNG; it does not claim
+whole-wire identity with a later arrival/menu phase.
+
+The bootloader programming entry and every bootloader SPM instruction are guarded
+throughout winter travel. There are zero hits. All65536 FLASH and2048 EEPROM
+bytes remain unchanged; journey remains active throughout. Only OREGON85.UZE is
+present on the emulator SD card. Source provisioning/rest and port travel are
+explicitly separate windows, not a claimed full port boot-to-winter replay.
+
+Regression evidence
+---------------------
+Full build preflight passes, including previous536 native survival endpoints,
+FAC/text arithmetic, daily/river/trade/medical/grave/score/input/journal checks,
+linked raft helpers/audio and single-file packaging/budgets. The changed linked
+journey HGR dispatcher passes262144 paths with identical pixels/SPI timing.
+
+The fresh actual continuous TAS route reaches Oregon on July9,1848, five
+survivors,524 food,$853.20 and1798 points, with12 landmark/music/mixed-control
+checks and no later party/RNG injection. Resident journey programming/SPM guards
+pass. Party/toll/raft/arrival/audio/mute and three resident hunts pass; hunts
+preserve FLASH/EEPROM and hit zero programming/SPM guards. The unchanged raft
+binary does not receive new presentation timing tuning. Paired-online sessions
+and the older536-day AVR survival matrix are not rerun in this pass.
+
+Reproduce
+---------
+  make -C default
+  python3 tools/verify_snowbound.py
+  python3 tools/test_snowbound_emulator.py --emulator /path/to/cuzebox
+Optional original regeneration uses local development inputs:
+  python3 tools/build_snow_reference_movie.py
+  python3 tools/replay_reference_tas.py --movie tests/build/tas-replay/snow88-laramie.bk2 --output tests/build/tas-replay/snow88-laramie --tail 0 --snow-trace --rng-trace --no-publish
+  python3 tools/build_snow_vectors.py
+  python3 tools/build_weather_event_vectors.py --py65-root /path/to/py65-parent
+Routine stored-fixture checks need no original firmware, emulator or py65.
+All original movie/core/oracle files are development inputs, never runtime files.
+Hash-bound release, ELFs, source, original evidence, fixture, results and logs:
+tests/build/parity-snow88/.
+
+Remaining authenticity scope
+-----------------------------
+A014/A015/A020 gain this complete snowbound winter-travel branch and the above
+precision/refresh corrections. This is the Fort Laramie climate region, not all
+mountain winter climates or arbitrary complete routes. Other rare branches,
+ferry break-loose trouble, full shallow/muddy/rough crossings, arbitrary input/
+seed-clock histories and other parsed-literal expressions remain unverified.
+Hunting real-time/seed phase, artifact color, text/cursor geometry, travel/
+crossing presentation, analog audio and physical Uzebox/Uzenet remain open.
+Raft timing is accepted best effort. Full1:1 gameplay remains unproven.

@@ -1,0 +1,109 @@
+{
+  "original": [
+    {
+      "capture": "raft-resume74",
+      "tick": 16,
+      "before_hgr_sha256": "108c046b20f1cbc0185ec13a499b504d6c6139a61f82d8ac5aee7df923fbd60e",
+      "restored_hgr_sha256": "108c046b20f1cbc0185ec13a499b504d6c6139a61f82d8ac5aee7df923fbd60e",
+      "next_hgr_sha256": "108c046b20f1cbc0185ec13a499b504d6c6139a61f82d8ac5aee7df923fbd60e",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 33,
+      "before_hgr_sha256": "83781c7e3d1c239ff7dd92967dd354098624a369571364c12e11590ae4f36a96",
+      "restored_hgr_sha256": "83781c7e3d1c239ff7dd92967dd354098624a369571364c12e11590ae4f36a96",
+      "next_hgr_sha256": "83781c7e3d1c239ff7dd92967dd354098624a369571364c12e11590ae4f36a96",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 50,
+      "before_hgr_sha256": "d46126ac527286c9780cfcad80476abb45c1eafa0a9cc547f355f0e7df6834a8",
+      "restored_hgr_sha256": "d46126ac527286c9780cfcad80476abb45c1eafa0a9cc547f355f0e7df6834a8",
+      "next_hgr_sha256": "d46126ac527286c9780cfcad80476abb45c1eafa0a9cc547f355f0e7df6834a8",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 67,
+      "before_hgr_sha256": "5f82caa648275772f750e49ca9e88a3e1f3e840aa9de3802e405ed428131e733",
+      "restored_hgr_sha256": "5f82caa648275772f750e49ca9e88a3e1f3e840aa9de3802e405ed428131e733",
+      "next_hgr_sha256": "5f82caa648275772f750e49ca9e88a3e1f3e840aa9de3802e405ed428131e733",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 84,
+      "before_hgr_sha256": "d13a2c4086f8c8a63ed6a064a3209507283e270ae5c1c9a3d4dcf400f0db96a2",
+      "restored_hgr_sha256": "d13a2c4086f8c8a63ed6a064a3209507283e270ae5c1c9a3d4dcf400f0db96a2",
+      "next_hgr_sha256": "d13a2c4086f8c8a63ed6a064a3209507283e270ae5c1c9a3d4dcf400f0db96a2",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 101,
+      "before_hgr_sha256": "663db21979bf5aca388a3af4890c6ef9da36fdf0ae93ca92cb9b1d6af95ae3af",
+      "restored_hgr_sha256": "663db21979bf5aca388a3af4890c6ef9da36fdf0ae93ca92cb9b1d6af95ae3af",
+      "next_hgr_sha256": "663db21979bf5aca388a3af4890c6ef9da36fdf0ae93ca92cb9b1d6af95ae3af",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 118,
+      "before_hgr_sha256": "16fdc3c6f205c4ad817f239f4d778bb37de09a886629e0ad84d66b6917d58548",
+      "restored_hgr_sha256": "16fdc3c6f205c4ad817f239f4d778bb37de09a886629e0ad84d66b6917d58548",
+      "next_hgr_sha256": "16fdc3c6f205c4ad817f239f4d778bb37de09a886629e0ad84d66b6917d58548",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 135,
+      "before_hgr_sha256": "6c1cac5f53876504d7f75e2fb3f5b69bb08fd94a57b906ce62bcff511c101f88",
+      "restored_hgr_sha256": "6c1cac5f53876504d7f75e2fb3f5b69bb08fd94a57b906ce62bcff511c101f88",
+      "next_hgr_sha256": "6c1cac5f53876504d7f75e2fb3f5b69bb08fd94a57b906ce62bcff511c101f88",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 152,
+      "before_hgr_sha256": "b7e1db2e39679bccafd8770a203952a0e3d456c143348d911abe61b2b5e96c63",
+      "restored_hgr_sha256": "b7e1db2e39679bccafd8770a203952a0e3d456c143348d911abe61b2b5e96c63",
+      "next_hgr_sha256": "b7e1db2e39679bccafd8770a203952a0e3d456c143348d911abe61b2b5e96c63",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 169,
+      "before_hgr_sha256": "947a8c2fa36581336bab600cce4cbd8d4ae0040bb013420f66a5b88edfcde47a",
+      "restored_hgr_sha256": "947a8c2fa36581336bab600cce4cbd8d4ae0040bb013420f66a5b88edfcde47a",
+      "next_hgr_sha256": "947a8c2fa36581336bab600cce4cbd8d4ae0040bb013420f66a5b88edfcde47a",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 186,
+      "before_hgr_sha256": "53fce27008e937322ce4b34a0d029d032842f8b126c58dd6dc669838ab8b25c8",
+      "restored_hgr_sha256": "53fce27008e937322ce4b34a0d029d032842f8b126c58dd6dc669838ab8b25c8",
+      "next_hgr_sha256": "53fce27008e937322ce4b34a0d029d032842f8b126c58dd6dc669838ab8b25c8",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 203,
+      "before_hgr_sha256": "f47da0514e1768169065666a7c331c2837af3afa8e2f5d2cf9d8c5f8cfae41e6",
+      "restored_hgr_sha256": "f47da0514e1768169065666a7c331c2837af3afa8e2f5d2cf9d8c5f8cfae41e6",
+      "next_hgr_sha256": "f47da0514e1768169065666a7c331c2837af3afa8e2f5d2cf9d8c5f8cfae41e6",
+      "source_snapshots_sha256": "95445f3b24613b801219874105da770839ad8d3e183bd07d42a7321dc998f4d3"
+    },
+    {
+      "capture": "raft-resume-stationary74",
+      "tick": 209,
+      "before_hgr_sha256": "a90fbe99eeeb18e90cd3a8479aba84e02c072e1d5be0e7c2cb557da60d0adef3",
+      "restored_hgr_sha256": "a90fbe99eeeb18e90cd3a8479aba84e02c072e1d5be0e7c2cb557da60d0adef3",
+      "next_hgr_sha256": "e3b51121a52cf44f866be0b9dd3ed840108b8fb800430bcda21f5af979e730fb",
+      "source_snapshots_sha256": "4f939e7fa62334f7ef12895edfafce791b821a234d61bb9c903ad9dcd715674b"
+    }
+  ],
+  "scope": "Full original HGR after loss-dialog restore and after compaction/removal at next1070. Source observer only; no game or firmware patches."
+}

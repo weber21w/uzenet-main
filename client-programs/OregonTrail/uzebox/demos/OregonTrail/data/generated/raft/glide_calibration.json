@@ -1,0 +1,36 @@
+{
+  "status": "CALIBRATED_APPROXIMATION",
+  "fixture_sha256": "f29e3a54011978713e37915ba126bac82a481c7f62b0cf375a28fba1d539f36c",
+  "features": [
+    "base",
+    "vars",
+    "first",
+    "first_vars",
+    "new",
+    "new_text",
+    "new_h1",
+    "tail",
+    "pzero",
+    "pone",
+    "yneg"
+  ],
+  "weights": {
+    "base": 53344,
+    "vars": 35,
+    "first": -28401,
+    "first_vars": -35,
+    "new": 3938,
+    "new_text": 696,
+    "new_h1": 1058,
+    "tail": -14177,
+    "pzero": -1499,
+    "pone": 844,
+    "yneg": -655
+  },
+  "source_work_phases": 3972,
+  "heldout_work_phases": 1303,
+  "max_phase_error_cycles": 203.0,
+  "heldout_max_phase_error_cycles": 172.0,
+  "max_cumulative_error_fields": 0.04785672342924251,
+  "scope": "Live dictionary count, first/new-B/tail phase, allocated H1/T$ arrays and signed coordinate branches. Complete source sequences/positions are held out together. Exact numeric graphics work is added independently; no recorded tick periods or position table."
+}

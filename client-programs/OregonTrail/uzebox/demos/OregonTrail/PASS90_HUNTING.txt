@@ -1,0 +1,120 @@
+Oregon Trail Uzebox — Pass90: resident hunting rules and accepted timing
+
+Release: default/OREGON85.UZE,356864 bytes
+SHA256:71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af
+Runtime bytes remain identical to Pass88/89. No gameplay correction, assembly
+rewrite, timing coefficient or rendering redesign was needed in this pass.
+Menu45840/61440; journey61344/61440 (96 free); raft61066/61440 (374 free).
+Static SRAM2560/2816/3072. Deploy only the single padded UZE; its packrom
+ dependency= contains all runtime assets and both embedded programs.
+
+New actual AVR logical replay
+------------------------------
+The actual linked resident hunting loop now matches all7500 original logical
+ticks from three complete source hunts, rather than only matching a host model:
+ idle:2500 ticks, zero ammo and meat;
+ armed:2500 ticks,180→151 bullets,29 shots, one kill and138 raw meat;
+ moving:2500 ticks,180→149 bullets,31 shots, walking/expert aiming/arrow turns,
+ zero raw meat.
+
+Every pre-tick comparison includes six-byte LC RNG, both actor slots and their
+countdowns/positions/velocities/classes/frames, hunter movement/turns/acceleration/
+polling/Escape history, projectile state/coordinates/direction, ammo, meat and
+kills. The final LC RNG and returned ammo/raw meat also match. All2500 ticks
+expire even when unarmed. The real compiled OregonHuntRun executes throughout.
+
+The test boots the packed UZE, uses the resident menu/instruction path and
+supplies one labeled LC seed at OregonHuntRun entry before field initialization.
+Thereafter it supplies only original accepted logical key events at the input
+boundary. It never corrects actor/hunter/projectile/RNG/result state. CPU register
+R24 supplies the logical key after field-latching, deliberately isolating rules
+from accepted video/input timing. It is not a frame-synchronous physical keyboard
+replay or proof that identical wall-time keys select identical initial seeds.
+Disassembly-derived entry/control markers and AVR argument registers are used;
+SRAM stack pointers are read through the emulator's4KiB memory mirror.
+
+Programming entry and every bootloader SPM opcode are guarded throughout all
+three complete hunts. Zero hits occur. All65536 FLASH and2048 EEPROM bytes are
+unchanged. Only OREGON85.UZE is present on the emulator SD card.
+
+A fresh three-hunt normal-input regression separately passes mixed joypad/
+keyboard, lower/uppercase Control-P pause/resume,80 frozen-pause fields and
+joypad B/keyboard two-Escape exits. Menus/results/rest days return locally.
+It also guards programming/SPM and preserves FLASH/EEPROM. Logical key injection
+in the7500-tick test is kept distinct from this normal input/transport evidence.
+
+Existing independent rules and boundary checks
+-----------------------------------------------
+Full preflight reruns7500 continuous host-model ticks and5000 complete HGR
+states;20480 original control ticks across80 sequences/five regional fields;
+64 LC seed cases,4096 range calls and2233 continuous original gameplay draws;
+regional scenery/spawn/collision/motion;256 muzzle and256 projectile cases;
+original class tables/art and BASIC meat/capacity/day-return contracts.
+Synthetic boundary cases remain labeled, rather than counted as full games.
+Together these and the new actual AVR runs reasonably verify the hunting rule
+implementation; this is not an exhaustive proof over every possible seed/input.
+
+Accepted original timing adaptation
+------------------------------------
+Recovered E0B3 increments the software clock, polls controls, moves hunter/shot/
+animals, decrements the2500-tick timer and loops atE114. E0EF contains a CPU busy
+delay, not a VSync wait. Original drawing goes directly to video memory and its
+cost changes by path. Captured idle/armed/moving durations are1463/1454/1539 video
+fields; tick costs span6667..46201 source cycles in these runs.
+
+The user explicitly accepts approximate hunting timing when the original does
+not synchronize drawing to VSync. The port retains its calibrated1464-field
+budget and can process multiple logical ticks within one display field. Variable
+source instruction cost, partial-raster appearance and field-latched key timing
+remain platform adaptations. The LC seed transformation is exact on equal BASIC
+bytes and timer, but the actual clock phase at key acceptance is not claimed
+identical across platforms. No new initial seed algorithm is introduced.
+Main-game startup RNG/seed-clock equivalence remains separate work, not resolved
+by accepting hunting's renderer timing. Raft timing is untouched.
+
+Fresh original observation and audio scope
+-------------------------------------------
+Two new full original boot replays use the existing armed/moving input movies
+and unmodified hash-verified Virtu1.10 DLL/firmware/disks. Read-only reflection
+observes speaker state before original instructions and emits hunt_audio.json.
+All5000 original tick state/RNG/ammo/meat records, exact cycle/frame numbers and
+HGR hashes remain identical to the frozen captures. Each prefix comparison
+uses2286 frames,9363456 low-RAM bytes; both prefixes match the original full TAS.
+
+No speaker-state edges are observed during either shooting hunt. The headless
+core exposes no PCM samples here, so no analog waveform or acoustic-equivalence
+claim is made. Speaker bookkeeping timestamps update without implying speaker
+port accesses; those update counts are explicitly not an I/O trace. No invented
+gunshot effect is added. Physical audio and hardware remain presentation/platform
+verification work, not evidence of a gameplay-rule discrepancy.
+
+Packaging, evidence and reproduction
+-------------------------------------
+The release, asset prefix and all embedded programs are byte-identical to Pass89.
+All repeatable gameplay remains resident. No hunt handoff, EEPROM checkpoint,
+cooldown or external runtime file is introduced. Build preflight passes.
+Hash-bound release/ELFs/source, original observations and snapshot subsets,
+fixtures, full AVR reports, clock contract, resident regression and logs:
+tests/build/parity-hunt90/.
+
+  make -C default
+  python3 tools/verify_hunt_replay.py
+  python3 tools/verify_hunt_timing_contract.py
+  python3 tools/test_hunt_rules_emulator.py --emulator /path/to/cuzebox --scenario idle
+  python3 tools/test_hunt_rules_emulator.py --emulator /path/to/cuzebox --scenario armed
+  python3 tools/test_hunt_rules_emulator.py --emulator /path/to/cuzebox --scenario moving
+  python3 tools/test_party_raft_emulator.py --resident-hunt-only --emulator /path/to/cuzebox
+Optional read-only original regeneration:
+  python3 tools/replay_reference_tas.py --movie tests/build/tas-replay/hunt_armed.bk2 --output tests/build/tas-replay/hunt90-armed-audio --tail 0 --hunt-trace --no-publish
+  python3 tools/replay_reference_tas.py --prepared-runtime --movie tests/build/tas-replay/hunt_moving.bk2 --output tests/build/tas-replay/hunt90-moving-audio --tail 0 --hunt-trace --no-publish
+  python3 tools/verify_hunt_original_observation.py
+The last observation check uses development captures; normal stored rule checks
+need no new original replay. Reference films, ROMs and fixtures are never runtime
+SD dependencies. Earlier whole-route/raft/online reports are not claimed rerun.
+
+Conclusion and scope
+---------------------
+Hunting's logical core is reasonably verified on the documented original runs
+and boundaries, with accepted raster/clock/input timing kept separate. Main-game
+startup RNG, physical hardware/serial keyboard/audio and arbitrary whole-game
+histories still prevent a blanket full-game1:1 claim.

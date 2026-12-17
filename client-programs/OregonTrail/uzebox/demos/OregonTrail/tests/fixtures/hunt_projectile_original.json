@@ -1,0 +1,7434 @@
+{
+  "source_sha256": "5a2a820c89b3c7d3fa9ef4332504e762811c4d2719123a7b0a1d181bed859eb0",
+  "fires": [
+    {
+      "hunter": [
+        236,
+        72
+      ],
+      "aim": 0,
+      "position": [
+        257,
+        82
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        54,
+        121
+      ],
+      "aim": 1,
+      "position": [
+        73,
+        121
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        94,
+        154
+      ],
+      "aim": 2,
+      "position": [
+        107,
+        154
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        169,
+        13
+      ],
+      "aim": 3,
+      "position": [
+        169,
+        13
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        4,
+        122
+      ],
+      "aim": 4,
+      "position": [
+        2,
+        132
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        244,
+        140
+      ],
+      "aim": 5,
+      "position": [
+        242,
+        155
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        131,
+        91
+      ],
+      "aim": 6,
+      "position": [
+        138,
+        110
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        94,
+        62
+      ],
+      "aim": 7,
+      "position": [
+        115,
+        77
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        123,
+        66
+      ],
+      "aim": 0,
+      "position": [
+        144,
+        76
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        125,
+        24
+      ],
+      "aim": 1,
+      "position": [
+        144,
+        24
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        12,
+        22
+      ],
+      "aim": 2,
+      "position": [
+        25,
+        22
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        23,
+        31
+      ],
+      "aim": 3,
+      "position": [
+        23,
+        31
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        92,
+        117
+      ],
+      "aim": 4,
+      "position": [
+        90,
+        127
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        137,
+        82
+      ],
+      "aim": 5,
+      "position": [
+        135,
+        97
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        254,
+        13
+      ],
+      "aim": 6,
+      "position": [
+        261,
+        32
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        22,
+        113
+      ],
+      "aim": 7,
+      "position": [
+        43,
+        128
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        200,
+        153
+      ],
+      "aim": 0,
+      "position": [
+        221,
+        163
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        91,
+        156
+      ],
+      "aim": 1,
+      "position": [
+        110,
+        156
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        93,
+        57
+      ],
+      "aim": 2,
+      "position": [
+        106,
+        57
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        45,
+        108
+      ],
+      "aim": 3,
+      "position": [
+        45,
+        108
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        227,
+        40
+      ],
+      "aim": 4,
+      "position": [
+        225,
+        50
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        119,
+        18
+      ],
+      "aim": 5,
+      "position": [
+        117,
+        33
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        24,
+        161
+      ],
+      "aim": 6,
+      "position": [
+        31,
+        180
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        27,
+        13
+      ],
+      "aim": 7,
+      "position": [
+        48,
+        28
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        141,
+        52
+      ],
+      "aim": 0,
+      "position": [
+        162,
+        62
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        75,
+        146
+      ],
+      "aim": 1,
+      "position": [
+        94,
+        146
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        198,
+        45
+      ],
+      "aim": 2,
+      "position": [
+        211,
+        45
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        227,
+        72
+      ],
+      "aim": 3,
+      "position": [
+        227,
+        72
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        114,
+        140
+      ],
+      "aim": 4,
+      "position": [
+        112,
+        150
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        214,
+        78
+      ],
+      "aim": 5,
+      "position": [
+        212,
+        93
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        44,
+        119
+      ],
+      "aim": 6,
+      "position": [
+        51,
+        138
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        208,
+        24
+      ],
+      "aim": 7,
+      "position": [
+        229,
+        39
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        8,
+        156
+      ],
+      "aim": 0,
+      "position": [
+        29,
+        166
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        165,
+        66
+      ],
+      "aim": 1,
+      "position": [
+        184,
+        66
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        148,
+        114
+      ],
+      "aim": 2,
+      "position": [
+        161,
+        114
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        84,
+        53
+      ],
+      "aim": 3,
+      "position": [
+        84,
+        53
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        218,
+        127
+      ],
+      "aim": 4,
+      "position": [
+        216,
+        137
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        242,
+        60
+      ],
+      "aim": 5,
+      "position": [
+        240,
+        75
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        233,
+        1
+      ],
+      "aim": 6,
+      "position": [
+        240,
+        20
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        72,
+        132
+      ],
+      "aim": 7,
+      "position": [
+        93,
+        147
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        55,
+        67
+      ],
+      "aim": 0,
+      "position": [
+        76,
+        77
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        120,
+        33
+      ],
+      "aim": 1,
+      "position": [
+        139,
+        33
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        256,
+        19
+      ],
+      "aim": 2,
+      "position": [
+        269,
+        19
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        142,
+        45
+      ],
+      "aim": 3,
+      "position": [
+        142,
+        45
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        107,
+        39
+      ],
+      "aim": 4,
+      "position": [
+        105,
+        49
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        248,
+        98
+      ],
+      "aim": 5,
+      "position": [
+        246,
+        113
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        253,
+        56
+      ],
+      "aim": 6,
+      "position": [
+        260,
+        75
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        94,
+        145
+      ],
+      "aim": 7,
+      "position": [
+        115,
+        160
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        159,
+        30
+      ],
+      "aim": 0,
+      "position": [
+        180,
+        40
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        7,
+        9
+      ],
+      "aim": 1,
+      "position": [
+        26,
+        9
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        143,
+        13
+      ],
+      "aim": 2,
+      "position": [
+        156,
+        13
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        196,
+        144
+      ],
+      "aim": 3,
+      "position": [
+        196,
+        144
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        258,
+        61
+      ],
+      "aim": 4,
+      "position": [
+        256,
+        71
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        3,
+        10
+      ],
+      "aim": 5,
+      "position": [
+        1,
+        25
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        5,
+        107
+      ],
+      "aim": 6,
+      "position": [
+        12,
+        126
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        222,
+        17
+      ],
+      "aim": 7,
+      "position": [
+        243,
+        32
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        96,
+        2
+      ],
+      "aim": 0,
+      "position": [
+        117,
+        12
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        234,
+        32
+      ],
+      "aim": 1,
+      "position": [
+        253,
+        32
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        154,
+        98
+      ],
+      "aim": 2,
+      "position": [
+        167,
+        98
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        207,
+        115
+      ],
+      "aim": 3,
+      "position": [
+        207,
+        115
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        155,
+        97
+      ],
+      "aim": 4,
+      "position": [
+        153,
+        107
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        190,
+        3
+      ],
+      "aim": 5,
+      "position": [
+        188,
+        18
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        157,
+        86
+      ],
+      "aim": 6,
+      "position": [
+        164,
+        105
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        35,
+        14
+      ],
+      "aim": 7,
+      "position": [
+        56,
+        29
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        200,
+        45
+      ],
+      "aim": 0,
+      "position": [
+        221,
+        55
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        232,
+        60
+      ],
+      "aim": 1,
+      "position": [
+        251,
+        60
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        182,
+        55
+      ],
+      "aim": 2,
+      "position": [
+        195,
+        55
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        72,
+        81
+      ],
+      "aim": 3,
+      "position": [
+        72,
+        81
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        224,
+        121
+      ],
+      "aim": 4,
+      "position": [
+        222,
+        131
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        157,
+        138
+      ],
+      "aim": 5,
+      "position": [
+        155,
+        153
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        88,
+        161
+      ],
+      "aim": 6,
+      "position": [
+        95,
+        180
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        190,
+        3
+      ],
+      "aim": 7,
+      "position": [
+        211,
+        18
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        35,
+        28
+      ],
+      "aim": 0,
+      "position": [
+        56,
+        38
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        206,
+        126
+      ],
+      "aim": 1,
+      "position": [
+        225,
+        126
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        258,
+        21
+      ],
+      "aim": 2,
+      "position": [
+        271,
+        21
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        230,
+        163
+      ],
+      "aim": 3,
+      "position": [
+        230,
+        163
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        77,
+        132
+      ],
+      "aim": 4,
+      "position": [
+        75,
+        142
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        78,
+        63
+      ],
+      "aim": 5,
+      "position": [
+        76,
+        78
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        165,
+        53
+      ],
+      "aim": 6,
+      "position": [
+        172,
+        72
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        130,
+        53
+      ],
+      "aim": 7,
+      "position": [
+        151,
+        68
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        199,
+        83
+      ],
+      "aim": 0,
+      "position": [
+        220,
+        93
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        206,
+        110
+      ],
+      "aim": 1,
+      "position": [
+        225,
+        110
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        238,
+        16
+      ],
+      "aim": 2,
+      "position": [
+        251,
+        16
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        197,
+        52
+      ],
+      "aim": 3,
+      "position": [
+        197,
+        52
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        37,
+        95
+      ],
+      "aim": 4,
+      "position": [
+        35,
+        105
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        59,
+        3
+      ],
+      "aim": 5,
+      "position": [
+        57,
+        18
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        161,
+        103
+      ],
+      "aim": 6,
+      "position": [
+        168,
+        122
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        129,
+        95
+      ],
+      "aim": 7,
+      "position": [
+        150,
+        110
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        11,
+        155
+      ],
+      "aim": 0,
+      "position": [
+        32,
+        165
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        73,
+        114
+      ],
+      "aim": 1,
+      "position": [
+        92,
+        114
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        63,
+        112
+      ],
+      "aim": 2,
+      "position": [
+        76,
+        112
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        212,
+        142
+      ],
+      "aim": 3,
+      "position": [
+        212,
+        142
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        254,
+        134
+      ],
+      "aim": 4,
+      "position": [
+        252,
+        144
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        233,
+        83
+      ],
+      "aim": 5,
+      "position": [
+        231,
+        98
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        230,
+        115
+      ],
+      "aim": 6,
+      "position": [
+        237,
+        134
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        70,
+        135
+      ],
+      "aim": 7,
+      "position": [
+        91,
+        150
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        155,
+        104
+      ],
+      "aim": 0,
+      "position": [
+        176,
+        114
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        47,
+        73
+      ],
+      "aim": 1,
+      "position": [
+        66,
+        73
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        120,
+        10
+      ],
+      "aim": 2,
+      "position": [
+        133,
+        10
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        90,
+        134
+      ],
+      "aim": 3,
+      "position": [
+        90,
+        134
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        130,
+        160
+      ],
+      "aim": 4,
+      "position": [
+        128,
+        170
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        70,
+        59
+      ],
+      "aim": 5,
+      "position": [
+        68,
+        74
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        4,
+        140
+      ],
+      "aim": 6,
+      "position": [
+        11,
+        159
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        191,
+        31
+      ],
+      "aim": 7,
+      "position": [
+        212,
+        46
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        258,
+        21
+      ],
+      "aim": 0,
+      "position": [
+        279,
+        31
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        83,
+        38
+      ],
+      "aim": 1,
+      "position": [
+        102,
+        38
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        257,
+        160
+      ],
+      "aim": 2,
+      "position": [
+        270,
+        160
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        73,
+        114
+      ],
+      "aim": 3,
+      "position": [
+        73,
+        114
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        104,
+        58
+      ],
+      "aim": 4,
+      "position": [
+        102,
+        68
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        23,
+        2
+      ],
+      "aim": 5,
+      "position": [
+        21,
+        17
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        9,
+        42
+      ],
+      "aim": 6,
+      "position": [
+        16,
+        61
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        113,
+        106
+      ],
+      "aim": 7,
+      "position": [
+        134,
+        121
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        165,
+        63
+      ],
+      "aim": 0,
+      "position": [
+        186,
+        73
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        192,
+        34
+      ],
+      "aim": 1,
+      "position": [
+        211,
+        34
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        227,
+        59
+      ],
+      "aim": 2,
+      "position": [
+        240,
+        59
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        242,
+        28
+      ],
+      "aim": 3,
+      "position": [
+        242,
+        28
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        47,
+        10
+      ],
+      "aim": 4,
+      "position": [
+        45,
+        20
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        183,
+        53
+      ],
+      "aim": 5,
+      "position": [
+        181,
+        68
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        124,
+        106
+      ],
+      "aim": 6,
+      "position": [
+        131,
+        125
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        244,
+        3
+      ],
+      "aim": 7,
+      "position": [
+        265,
+        18
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        156,
+        133
+      ],
+      "aim": 0,
+      "position": [
+        177,
+        143
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        189,
+        128
+      ],
+      "aim": 1,
+      "position": [
+        208,
+        128
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        74,
+        26
+      ],
+      "aim": 2,
+      "position": [
+        87,
+        26
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        60,
+        150
+      ],
+      "aim": 3,
+      "position": [
+        60,
+        150
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        233,
+        158
+      ],
+      "aim": 4,
+      "position": [
+        231,
+        168
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        107,
+        7
+      ],
+      "aim": 5,
+      "position": [
+        105,
+        22
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        214,
+        70
+      ],
+      "aim": 6,
+      "position": [
+        221,
+        89
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        43,
+        99
+      ],
+      "aim": 7,
+      "position": [
+        64,
+        114
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        210,
+        18
+      ],
+      "aim": 0,
+      "position": [
+        231,
+        28
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        54,
+        9
+      ],
+      "aim": 1,
+      "position": [
+        73,
+        9
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        186,
+        156
+      ],
+      "aim": 2,
+      "position": [
+        199,
+        156
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        171,
+        89
+      ],
+      "aim": 3,
+      "position": [
+        171,
+        89
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        75,
+        9
+      ],
+      "aim": 4,
+      "position": [
+        73,
+        19
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        72,
+        20
+      ],
+      "aim": 5,
+      "position": [
+        70,
+        35
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        161,
+        58
+      ],
+      "aim": 6,
+      "position": [
+        168,
+        77
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        148,
+        89
+      ],
+      "aim": 7,
+      "position": [
+        169,
+        104
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        239,
+        156
+      ],
+      "aim": 0,
+      "position": [
+        260,
+        166
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        77,
+        85
+      ],
+      "aim": 1,
+      "position": [
+        96,
+        85
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        225,
+        92
+      ],
+      "aim": 2,
+      "position": [
+        238,
+        92
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        116,
+        29
+      ],
+      "aim": 3,
+      "position": [
+        116,
+        29
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        31,
+        51
+      ],
+      "aim": 4,
+      "position": [
+        29,
+        61
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        228,
+        132
+      ],
+      "aim": 5,
+      "position": [
+        226,
+        147
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        146,
+        34
+      ],
+      "aim": 6,
+      "position": [
+        153,
+        53
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        155,
+        138
+      ],
+      "aim": 7,
+      "position": [
+        176,
+        153
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        48,
+        88
+      ],
+      "aim": 0,
+      "position": [
+        69,
+        98
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        94,
+        40
+      ],
+      "aim": 1,
+      "position": [
+        113,
+        40
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        235,
+        84
+      ],
+      "aim": 2,
+      "position": [
+        248,
+        84
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        190,
+        114
+      ],
+      "aim": 3,
+      "position": [
+        190,
+        114
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        60,
+        133
+      ],
+      "aim": 4,
+      "position": [
+        58,
+        143
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        73,
+        54
+      ],
+      "aim": 5,
+      "position": [
+        71,
+        69
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        6,
+        95
+      ],
+      "aim": 6,
+      "position": [
+        13,
+        114
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        153,
+        36
+      ],
+      "aim": 7,
+      "position": [
+        174,
+        51
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        191,
+        134
+      ],
+      "aim": 0,
+      "position": [
+        212,
+        144
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        21,
+        118
+      ],
+      "aim": 1,
+      "position": [
+        40,
+        118
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        200,
+        6
+      ],
+      "aim": 2,
+      "position": [
+        213,
+        6
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        216,
+        139
+      ],
+      "aim": 3,
+      "position": [
+        216,
+        139
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        109,
+        45
+      ],
+      "aim": 4,
+      "position": [
+        107,
+        55
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        225,
+        127
+      ],
+      "aim": 5,
+      "position": [
+        223,
+        142
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        32,
+        63
+      ],
+      "aim": 6,
+      "position": [
+        39,
+        82
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        3,
+        82
+      ],
+      "aim": 7,
+      "position": [
+        24,
+        97
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        224,
+        157
+      ],
+      "aim": 0,
+      "position": [
+        245,
+        167
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        140,
+        135
+      ],
+      "aim": 1,
+      "position": [
+        159,
+        135
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        99,
+        24
+      ],
+      "aim": 2,
+      "position": [
+        112,
+        24
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        65,
+        62
+      ],
+      "aim": 3,
+      "position": [
+        65,
+        62
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        218,
+        37
+      ],
+      "aim": 4,
+      "position": [
+        216,
+        47
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        113,
+        52
+      ],
+      "aim": 5,
+      "position": [
+        111,
+        67
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        177,
+        119
+      ],
+      "aim": 6,
+      "position": [
+        184,
+        138
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        240,
+        87
+      ],
+      "aim": 7,
+      "position": [
+        261,
+        102
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        169,
+        60
+      ],
+      "aim": 0,
+      "position": [
+        190,
+        70
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        43,
+        35
+      ],
+      "aim": 1,
+      "position": [
+        62,
+        35
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        87,
+        143
+      ],
+      "aim": 2,
+      "position": [
+        100,
+        143
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        238,
+        104
+      ],
+      "aim": 3,
+      "position": [
+        238,
+        104
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        141,
+        54
+      ],
+      "aim": 4,
+      "position": [
+        139,
+        64
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        3,
+        70
+      ],
+      "aim": 5,
+      "position": [
+        1,
+        85
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        212,
+        116
+      ],
+      "aim": 6,
+      "position": [
+        219,
+        135
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        231,
+        14
+      ],
+      "aim": 7,
+      "position": [
+        252,
+        29
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        29,
+        24
+      ],
+      "aim": 0,
+      "position": [
+        50,
+        34
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        160,
+        126
+      ],
+      "aim": 1,
+      "position": [
+        179,
+        126
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        229,
+        101
+      ],
+      "aim": 2,
+      "position": [
+        242,
+        101
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        116,
+        21
+      ],
+      "aim": 3,
+      "position": [
+        116,
+        21
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        243,
+        20
+      ],
+      "aim": 4,
+      "position": [
+        241,
+        30
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        85,
+        85
+      ],
+      "aim": 5,
+      "position": [
+        83,
+        100
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        200,
+        26
+      ],
+      "aim": 6,
+      "position": [
+        207,
+        45
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        75,
+        118
+      ],
+      "aim": 7,
+      "position": [
+        96,
+        133
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        156,
+        139
+      ],
+      "aim": 0,
+      "position": [
+        177,
+        149
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        258,
+        160
+      ],
+      "aim": 1,
+      "position": [
+        277,
+        160
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        62,
+        123
+      ],
+      "aim": 2,
+      "position": [
+        75,
+        123
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        235,
+        60
+      ],
+      "aim": 3,
+      "position": [
+        235,
+        60
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        0,
+        11
+      ],
+      "aim": 4,
+      "position": [
+        -2,
+        21
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        19,
+        148
+      ],
+      "aim": 5,
+      "position": [
+        17,
+        163
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        203,
+        150
+      ],
+      "aim": 6,
+      "position": [
+        210,
+        169
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        177,
+        24
+      ],
+      "aim": 7,
+      "position": [
+        198,
+        39
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        76,
+        30
+      ],
+      "aim": 0,
+      "position": [
+        97,
+        40
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        22,
+        27
+      ],
+      "aim": 1,
+      "position": [
+        41,
+        27
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        48,
+        125
+      ],
+      "aim": 2,
+      "position": [
+        61,
+        125
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        191,
+        115
+      ],
+      "aim": 3,
+      "position": [
+        191,
+        115
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        98,
+        13
+      ],
+      "aim": 4,
+      "position": [
+        96,
+        23
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        210,
+        63
+      ],
+      "aim": 5,
+      "position": [
+        208,
+        78
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        131,
+        57
+      ],
+      "aim": 6,
+      "position": [
+        138,
+        76
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        86,
+        133
+      ],
+      "aim": 7,
+      "position": [
+        107,
+        148
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        146,
+        30
+      ],
+      "aim": 0,
+      "position": [
+        167,
+        40
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        52,
+        54
+      ],
+      "aim": 1,
+      "position": [
+        71,
+        54
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        141,
+        101
+      ],
+      "aim": 2,
+      "position": [
+        154,
+        101
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        214,
+        18
+      ],
+      "aim": 3,
+      "position": [
+        214,
+        18
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        256,
+        37
+      ],
+      "aim": 4,
+      "position": [
+        254,
+        47
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        136,
+        140
+      ],
+      "aim": 5,
+      "position": [
+        134,
+        155
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        184,
+        97
+      ],
+      "aim": 6,
+      "position": [
+        191,
+        116
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        145,
+        65
+      ],
+      "aim": 7,
+      "position": [
+        166,
+        80
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        179,
+        34
+      ],
+      "aim": 0,
+      "position": [
+        200,
+        44
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        204,
+        100
+      ],
+      "aim": 1,
+      "position": [
+        223,
+        100
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        142,
+        108
+      ],
+      "aim": 2,
+      "position": [
+        155,
+        108
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        251,
+        69
+      ],
+      "aim": 3,
+      "position": [
+        251,
+        69
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        9,
+        72
+      ],
+      "aim": 4,
+      "position": [
+        7,
+        82
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        48,
+        14
+      ],
+      "aim": 5,
+      "position": [
+        46,
+        29
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        96,
+        70
+      ],
+      "aim": 6,
+      "position": [
+        103,
+        89
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        192,
+        110
+      ],
+      "aim": 7,
+      "position": [
+        213,
+        125
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        95,
+        99
+      ],
+      "aim": 0,
+      "position": [
+        116,
+        109
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        195,
+        151
+      ],
+      "aim": 1,
+      "position": [
+        214,
+        151
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        126,
+        40
+      ],
+      "aim": 2,
+      "position": [
+        139,
+        40
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        48,
+        86
+      ],
+      "aim": 3,
+      "position": [
+        48,
+        86
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        177,
+        36
+      ],
+      "aim": 4,
+      "position": [
+        175,
+        46
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        158,
+        111
+      ],
+      "aim": 5,
+      "position": [
+        156,
+        126
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        239,
+        46
+      ],
+      "aim": 6,
+      "position": [
+        246,
+        65
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        150,
+        127
+      ],
+      "aim": 7,
+      "position": [
+        171,
+        142
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        220,
+        5
+      ],
+      "aim": 0,
+      "position": [
+        241,
+        15
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        179,
+        87
+      ],
+      "aim": 1,
+      "position": [
+        198,
+        87
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        31,
+        4
+      ],
+      "aim": 2,
+      "position": [
+        44,
+        4
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        123,
+        149
+      ],
+      "aim": 3,
+      "position": [
+        123,
+        149
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        208,
+        131
+      ],
+      "aim": 4,
+      "position": [
+        206,
+        141
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        136,
+        10
+      ],
+      "aim": 5,
+      "position": [
+        134,
+        25
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        76,
+        80
+      ],
+      "aim": 6,
+      "position": [
+        83,
+        99
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        142,
+        158
+      ],
+      "aim": 7,
+      "position": [
+        163,
+        173
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        89,
+        110
+      ],
+      "aim": 0,
+      "position": [
+        110,
+        120
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        100,
+        110
+      ],
+      "aim": 1,
+      "position": [
+        119,
+        110
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        167,
+        121
+      ],
+      "aim": 2,
+      "position": [
+        180,
+        121
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        57,
+        121
+      ],
+      "aim": 3,
+      "position": [
+        57,
+        121
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        81,
+        97
+      ],
+      "aim": 4,
+      "position": [
+        79,
+        107
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        23,
+        85
+      ],
+      "aim": 5,
+      "position": [
+        21,
+        100
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        73,
+        143
+      ],
+      "aim": 6,
+      "position": [
+        80,
+        162
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        174,
+        117
+      ],
+      "aim": 7,
+      "position": [
+        195,
+        132
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        170,
+        49
+      ],
+      "aim": 0,
+      "position": [
+        191,
+        59
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        52,
+        113
+      ],
+      "aim": 1,
+      "position": [
+        71,
+        113
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        201,
+        162
+      ],
+      "aim": 2,
+      "position": [
+        214,
+        162
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        46,
+        67
+      ],
+      "aim": 3,
+      "position": [
+        46,
+        67
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        24,
+        137
+      ],
+      "aim": 4,
+      "position": [
+        22,
+        147
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        44,
+        14
+      ],
+      "aim": 5,
+      "position": [
+        42,
+        29
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        91,
+        148
+      ],
+      "aim": 6,
+      "position": [
+        98,
+        167
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        46,
+        79
+      ],
+      "aim": 7,
+      "position": [
+        67,
+        94
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        221,
+        106
+      ],
+      "aim": 0,
+      "position": [
+        242,
+        116
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        19,
+        112
+      ],
+      "aim": 1,
+      "position": [
+        38,
+        112
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        113,
+        56
+      ],
+      "aim": 2,
+      "position": [
+        126,
+        56
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        44,
+        0
+      ],
+      "aim": 3,
+      "position": [
+        44,
+        0
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        174,
+        163
+      ],
+      "aim": 4,
+      "position": [
+        172,
+        173
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        108,
+        126
+      ],
+      "aim": 5,
+      "position": [
+        106,
+        141
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        155,
+        111
+      ],
+      "aim": 6,
+      "position": [
+        162,
+        130
+      ],
+      "active": 1,
+      "ammo": 9
+    },
+    {
+      "hunter": [
+        242,
+        123
+      ],
+      "aim": 7,
+      "position": [
+        263,
+        138
+      ],
+      "active": 1,
+      "ammo": 9
+    }
+  ],
+  "steps": [
+    {
+      "before": [
+        173,
+        147,
+        0,
+        1
+      ],
+      "occupied": [
+        174,
+        148
+      ],
+      "after": [
+        173,
+        147,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        228,
+        171,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        232,
+        169,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        184,
+        175,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        184,
+        173,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        166,
+        155,
+        3,
+        1
+      ],
+      "occupied": [
+        166,
+        156
+      ],
+      "after": [
+        166,
+        155,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        137,
+        166,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        133,
+        166,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        196,
+        8,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        192,
+        10,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        257,
+        180,
+        6,
+        1
+      ],
+      "occupied": [
+        258,
+        181
+      ],
+      "after": [
+        257,
+        180,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        181,
+        93,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        185,
+        95,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        53,
+        126,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        57,
+        126,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        226,
+        128,
+        1,
+        1
+      ],
+      "occupied": [
+        227,
+        129
+      ],
+      "after": [
+        226,
+        128,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        204,
+        18,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        204,
+        16,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        254,
+        118,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        250,
+        116,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        172,
+        107,
+        4,
+        1
+      ],
+      "occupied": [
+        173,
+        108
+      ],
+      "after": [
+        172,
+        107,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        214,
+        61,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        210,
+        63,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        86,
+        60,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        86,
+        62,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        40,
+        105,
+        7,
+        1
+      ],
+      "occupied": [
+        41,
+        106
+      ],
+      "after": [
+        40,
+        105,
+        7,
+        0
+      ]
+    },
+    {
+      "before": [
+        188,
+        7,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        192,
+        7,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        24,
+        83,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        28,
+        81,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        195,
+        163,
+        2,
+        1
+      ],
+      "occupied": [
+        195,
+        163
+      ],
+      "after": [
+        195,
+        163,
+        2,
+        0
+      ]
+    },
+    {
+      "before": [
+        251,
+        70,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        247,
+        68,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        223,
+        186,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        219,
+        186,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        160,
+        6,
+        5,
+        1
+      ],
+      "occupied": [
+        161,
+        7
+      ],
+      "after": [
+        160,
+        6,
+        5,
+        0
+      ]
+    },
+    {
+      "before": [
+        130,
+        11,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        130,
+        13,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        201,
+        186,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        205,
+        188,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        45,
+        142,
+        0,
+        1
+      ],
+      "occupied": [
+        46,
+        142
+      ],
+      "after": [
+        45,
+        142,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        188,
+        172,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        192,
+        170,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        72,
+        157,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        72,
+        155,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        124,
+        51,
+        3,
+        1
+      ],
+      "occupied": [
+        124,
+        51
+      ],
+      "after": [
+        124,
+        51,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        57,
+        115,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        53,
+        115,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        263,
+        91,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        259,
+        93,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        157,
+        61,
+        6,
+        1
+      ],
+      "occupied": [
+        157,
+        61
+      ],
+      "after": [
+        157,
+        61,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        55,
+        158,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        59,
+        160,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        253,
+        131,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        257,
+        131,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        4,
+        70,
+        1,
+        1
+      ],
+      "occupied": [
+        4,
+        71
+      ],
+      "after": [
+        4,
+        70,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        81,
+        161,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        81,
+        159,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        32,
+        89,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        28,
+        87,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        46,
+        76,
+        4,
+        1
+      ],
+      "occupied": [
+        47,
+        77
+      ],
+      "after": [
+        46,
+        76,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        267,
+        66,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        263,
+        68,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        149,
+        37,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        149,
+        39,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        262,
+        96,
+        7,
+        1
+      ],
+      "occupied": [
+        263,
+        97
+      ],
+      "after": [
+        262,
+        96,
+        7,
+        0
+      ]
+    },
+    {
+      "before": [
+        202,
+        51,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        206,
+        51,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        10,
+        87,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        14,
+        85,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        263,
+        70,
+        2,
+        1
+      ],
+      "occupied": [
+        263,
+        71
+      ],
+      "after": [
+        263,
+        70,
+        2,
+        0
+      ]
+    },
+    {
+      "before": [
+        251,
+        190,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        247,
+        188,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        57,
+        162,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        53,
+        162,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        196,
+        92,
+        5,
+        1
+      ],
+      "occupied": [
+        196,
+        92
+      ],
+      "after": [
+        196,
+        92,
+        5,
+        0
+      ]
+    },
+    {
+      "before": [
+        108,
+        110,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        108,
+        112,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        0,
+        89,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        4,
+        91,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        269,
+        17,
+        0,
+        1
+      ],
+      "occupied": [
+        269,
+        17
+      ],
+      "after": [
+        269,
+        17,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        42,
+        135,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        46,
+        133,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        155,
+        116,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        155,
+        114,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        211,
+        61,
+        3,
+        1
+      ],
+      "occupied": [
+        211,
+        61
+      ],
+      "after": [
+        211,
+        61,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        254,
+        133,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        250,
+        133,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        54,
+        157,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        50,
+        159,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        20,
+        59,
+        6,
+        1
+      ],
+      "occupied": [
+        21,
+        60
+      ],
+      "after": [
+        20,
+        59,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        25,
+        113,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        29,
+        115,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        169,
+        164,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        173,
+        164,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        33,
+        38,
+        1,
+        1
+      ],
+      "occupied": [
+        34,
+        39
+      ],
+      "after": [
+        33,
+        38,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        77,
+        62,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        77,
+        60,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        195,
+        126,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        191,
+        124,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        3,
+        34,
+        4,
+        1
+      ],
+      "occupied": [
+        4,
+        34
+      ],
+      "after": [
+        3,
+        34,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        143,
+        59,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        139,
+        61,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        82,
+        19,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        82,
+        21,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        105,
+        79,
+        7,
+        1
+      ],
+      "occupied": [
+        106,
+        79
+      ],
+      "after": [
+        105,
+        79,
+        7,
+        0
+      ]
+    },
+    {
+      "before": [
+        80,
+        90,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        84,
+        90,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        50,
+        142,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        54,
+        140,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        157,
+        155,
+        2,
+        1
+      ],
+      "occupied": [
+        157,
+        156
+      ],
+      "after": [
+        157,
+        155,
+        2,
+        0
+      ]
+    },
+    {
+      "before": [
+        247,
+        4,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        243,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        156,
+        137,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        152,
+        137,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        5,
+        116,
+        5,
+        1
+      ],
+      "occupied": [
+        5,
+        116
+      ],
+      "after": [
+        5,
+        116,
+        5,
+        0
+      ]
+    },
+    {
+      "before": [
+        223,
+        40,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        223,
+        42,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        67,
+        148,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        71,
+        150,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        14,
+        27,
+        0,
+        1
+      ],
+      "occupied": [
+        14,
+        27
+      ],
+      "after": [
+        14,
+        27,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        25,
+        79,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        29,
+        77,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        172,
+        146,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        172,
+        144,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        8,
+        148,
+        3,
+        1
+      ],
+      "occupied": [
+        9,
+        148
+      ],
+      "after": [
+        8,
+        148,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        109,
+        122,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        105,
+        122,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        109,
+        58,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        105,
+        60,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        275,
+        189,
+        6,
+        1
+      ],
+      "occupied": [
+        275,
+        189
+      ],
+      "after": [
+        275,
+        189,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        15,
+        67,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        19,
+        69,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        156,
+        163,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        160,
+        163,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        228,
+        18,
+        1,
+        1
+      ],
+      "occupied": [
+        228,
+        18
+      ],
+      "after": [
+        228,
+        18,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        261,
+        90,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        261,
+        88,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        276,
+        36,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        272,
+        34,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        199,
+        10,
+        4,
+        1
+      ],
+      "occupied": [
+        199,
+        10
+      ],
+      "after": [
+        199,
+        10,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        217,
+        80,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        213,
+        82,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        113,
+        157,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        113,
+        159,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        4,
+        160,
+        7,
+        1
+      ],
+      "occupied": [
+        5,
+        161
+      ],
+      "after": [
+        4,
+        160,
+        7,
+        0
+      ]
+    },
+    {
+      "before": [
+        69,
+        5,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        73,
+        5,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        69,
+        171,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        73,
+        169,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        15,
+        120,
+        2,
+        1
+      ],
+      "occupied": [
+        15,
+        121
+      ],
+      "after": [
+        15,
+        120,
+        2,
+        0
+      ]
+    },
+    {
+      "before": [
+        130,
+        108,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        126,
+        106,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        99,
+        151,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        95,
+        151,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        226,
+        6,
+        5,
+        1
+      ],
+      "occupied": [
+        226,
+        7
+      ],
+      "after": [
+        226,
+        6,
+        5,
+        0
+      ]
+    },
+    {
+      "before": [
+        20,
+        125,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        20,
+        127,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        109,
+        163,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        113,
+        165,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        106,
+        153,
+        0,
+        1
+      ],
+      "occupied": [
+        107,
+        154
+      ],
+      "after": [
+        106,
+        153,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        74,
+        101,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        78,
+        99,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        37,
+        74,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        37,
+        72,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        33,
+        148,
+        3,
+        1
+      ],
+      "occupied": [
+        33,
+        148
+      ],
+      "after": [
+        33,
+        148,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        228,
+        96,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        224,
+        96,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        71,
+        12,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        67,
+        14,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        33,
+        136,
+        6,
+        1
+      ],
+      "occupied": [
+        34,
+        136
+      ],
+      "after": [
+        33,
+        136,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        229,
+        128,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        233,
+        130,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        103,
+        103,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        107,
+        103,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        263,
+        24,
+        1,
+        1
+      ],
+      "occupied": [
+        264,
+        24
+      ],
+      "after": [
+        263,
+        24,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        12,
+        117,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        12,
+        115,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        223,
+        38,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        219,
+        36,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        128,
+        95,
+        4,
+        1
+      ],
+      "occupied": [
+        129,
+        96
+      ],
+      "after": [
+        128,
+        95,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        263,
+        171,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        259,
+        173,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        41,
+        60,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        41,
+        62,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        115,
+        118,
+        7,
+        1
+      ],
+      "occupied": [
+        116,
+        118
+      ],
+      "after": [
+        115,
+        118,
+        7,
+        0
+      ]
+    },
+    {
+      "before": [
+        2,
+        12,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        6,
+        12,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        192,
+        110,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        196,
+        108,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        127,
+        105,
+        2,
+        1
+      ],
+      "occupied": [
+        128,
+        106
+      ],
+      "after": [
+        127,
+        105,
+        2,
+        0
+      ]
+    },
+    {
+      "before": [
+        210,
+        106,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        206,
+        104,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        254,
+        156,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        250,
+        156,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        110,
+        186,
+        5,
+        1
+      ],
+      "occupied": [
+        111,
+        187
+      ],
+      "after": [
+        110,
+        186,
+        5,
+        0
+      ]
+    },
+    {
+      "before": [
+        178,
+        27,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        178,
+        29,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        73,
+        135,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        77,
+        137,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        243,
+        184,
+        0,
+        1
+      ],
+      "occupied": [
+        244,
+        184
+      ],
+      "after": [
+        243,
+        184,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        62,
+        178,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        66,
+        176,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        1,
+        28,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        1,
+        26,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        266,
+        159,
+        3,
+        1
+      ],
+      "occupied": [
+        266,
+        159
+      ],
+      "after": [
+        266,
+        159,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        68,
+        183,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        64,
+        183,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        94,
+        116,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        90,
+        118,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        157,
+        182,
+        6,
+        1
+      ],
+      "occupied": [
+        158,
+        183
+      ],
+      "after": [
+        157,
+        182,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        271,
+        56,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        275,
+        58,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        156,
+        154,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        160,
+        154,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        5,
+        103,
+        1,
+        1
+      ],
+      "occupied": [
+        5,
+        104
+      ],
+      "after": [
+        5,
+        103,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        7,
+        145,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        7,
+        143,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        58,
+        67,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        54,
+        65,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        9,
+        171,
+        4,
+        1
+      ],
+      "occupied": [
+        10,
+        172
+      ],
+      "after": [
+        9,
+        171,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        14,
+        105,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        10,
+        107,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        278,
+        26,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        278,
+        28,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        185,
+        86,
+        7,
+        1
+      ],
+      "occupied": [
+        186,
+        87
+      ],
+      "after": [
+        185,
+        86,
+        7,
+        0
+      ]
+    },
+    {
+      "before": [
+        70,
+        34,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        74,
+        34,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        33,
+        57,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        37,
+        55,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        235,
+        9,
+        2,
+        1
+      ],
+      "occupied": [
+        235,
+        9
+      ],
+      "after": [
+        235,
+        9,
+        2,
+        0
+      ]
+    },
+    {
+      "before": [
+        226,
+        11,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        222,
+        9,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        114,
+        139,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        110,
+        139,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        235,
+        106,
+        5,
+        1
+      ],
+      "occupied": [
+        236,
+        106
+      ],
+      "after": [
+        235,
+        106,
+        5,
+        0
+      ]
+    },
+    {
+      "before": [
+        117,
+        164,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        117,
+        166,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        227,
+        77,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        231,
+        79,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        91,
+        9,
+        0,
+        1
+      ],
+      "occupied": [
+        92,
+        9
+      ],
+      "after": [
+        91,
+        9,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        99,
+        44,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        103,
+        42,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        118,
+        91,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        118,
+        89,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        41,
+        150,
+        3,
+        1
+      ],
+      "occupied": [
+        41,
+        150
+      ],
+      "after": [
+        41,
+        150,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        167,
+        62,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        163,
+        62,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        25,
+        159,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        21,
+        161,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        154,
+        186,
+        6,
+        1
+      ],
+      "occupied": [
+        155,
+        187
+      ],
+      "after": [
+        154,
+        186,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        81,
+        137,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        85,
+        139,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        209,
+        150,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        213,
+        150,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        177,
+        180,
+        1,
+        1
+      ],
+      "occupied": [
+        178,
+        180
+      ],
+      "after": [
+        177,
+        180,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        267,
+        64,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        267,
+        62,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        268,
+        47,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        264,
+        45,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        61,
+        39,
+        4,
+        1
+      ],
+      "occupied": [
+        61,
+        40
+      ],
+      "after": [
+        61,
+        39,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        250,
+        171,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        246,
+        173,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        195,
+        134,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        195,
+        136,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        73,
+        130,
+        7,
+        1
+      ],
+      "occupied": [
+        74,
+        130
+      ],
+      "after": [
+        73,
+        130,
+        7,
+        0
+      ]
+    },
+    {
+      "before": [
+        127,
+        167,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        131,
+        167,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        61,
+        126,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        65,
+        124,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        254,
+        91,
+        2,
+        1
+      ],
+      "occupied": [
+        255,
+        92
+      ],
+      "after": [
+        254,
+        91,
+        2,
+        0
+      ]
+    },
+    {
+      "before": [
+        155,
+        107,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        151,
+        105,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        5,
+        158,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        1,
+        158,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        234,
+        156,
+        5,
+        1
+      ],
+      "occupied": [
+        234,
+        156
+      ],
+      "after": [
+        234,
+        156,
+        5,
+        0
+      ]
+    },
+    {
+      "before": [
+        72,
+        21,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        72,
+        23,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        175,
+        20,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        179,
+        22,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        273,
+        18,
+        0,
+        1
+      ],
+      "occupied": [
+        274,
+        18
+      ],
+      "after": [
+        273,
+        18,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        140,
+        11,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        144,
+        9,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        262,
+        163,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        262,
+        161,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        123,
+        138,
+        3,
+        1
+      ],
+      "occupied": [
+        124,
+        139
+      ],
+      "after": [
+        123,
+        138,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        229,
+        131,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        225,
+        131,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        231,
+        1,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        227,
+        3,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        41,
+        66,
+        6,
+        1
+      ],
+      "occupied": [
+        41,
+        66
+      ],
+      "after": [
+        41,
+        66,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        109,
+        30,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        113,
+        32,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        221,
+        187,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        225,
+        187,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        12,
+        58,
+        1,
+        1
+      ],
+      "occupied": [
+        13,
+        59
+      ],
+      "after": [
+        12,
+        58,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        240,
+        72,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        240,
+        70,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        95,
+        2,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        91,
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        102,
+        60,
+        4,
+        1
+      ],
+      "occupied": [
+        103,
+        60
+      ],
+      "after": [
+        102,
+        60,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        18,
+        173,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        14,
+        175,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        241,
+        72,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        241,
+        74,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        227,
+        160,
+        7,
+        1
+      ],
+      "occupied": [
+        227,
+        161
+      ],
+      "after": [
+        227,
+        160,
+        7,
+        0
+      ]
+    },
+    {
+      "before": [
+        168,
+        30,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        172,
+        30,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        129,
+        106,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        133,
+        104,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        198,
+        110,
+        2,
+        1
+      ],
+      "occupied": [
+        198,
+        110
+      ],
+      "after": [
+        198,
+        110,
+        2,
+        0
+      ]
+    },
+    {
+      "before": [
+        249,
+        142,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        245,
+        140,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        259,
+        160,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        255,
+        160,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        26,
+        179,
+        5,
+        1
+      ],
+      "occupied": [
+        26,
+        179
+      ],
+      "after": [
+        26,
+        179,
+        5,
+        0
+      ]
+    },
+    {
+      "before": [
+        186,
+        123,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        186,
+        125,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        50,
+        41,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        54,
+        43,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        219,
+        82,
+        0,
+        1
+      ],
+      "occupied": [
+        220,
+        82
+      ],
+      "after": [
+        219,
+        82,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        276,
+        148,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        280,
+        146,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        169,
+        32,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        169,
+        30,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        71,
+        124,
+        3,
+        1
+      ],
+      "occupied": [
+        71,
+        124
+      ],
+      "after": [
+        71,
+        124,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        53,
+        92,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        49,
+        92,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        158,
+        105,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        154,
+        107,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        23,
+        135,
+        6,
+        1
+      ],
+      "occupied": [
+        24,
+        135
+      ],
+      "after": [
+        23,
+        135,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        58,
+        12,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        62,
+        14,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        17,
+        154,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        21,
+        154,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        204,
+        115,
+        1,
+        1
+      ],
+      "occupied": [
+        204,
+        115
+      ],
+      "after": [
+        204,
+        115,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        219,
+        178,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        219,
+        176,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        226,
+        28,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        222,
+        26,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        157,
+        134,
+        4,
+        1
+      ],
+      "occupied": [
+        158,
+        135
+      ],
+      "after": [
+        157,
+        134,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        127,
+        24,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        123,
+        26,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        35,
+        185,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        35,
+        187,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        248,
+        74,
+        7,
+        1
+      ],
+      "occupied": [
+        248,
+        74
+      ],
+      "after": [
+        248,
+        74,
+        7,
+        0
+      ]
+    },
+    {
+      "before": [
+        222,
+        77,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        226,
+        77,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        273,
+        158,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        277,
+        156,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        146,
+        151,
+        2,
+        1
+      ],
+      "occupied": [
+        147,
+        152
+      ],
+      "after": [
+        146,
+        151,
+        2,
+        0
+      ]
+    },
+    {
+      "before": [
+        186,
+        30,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        182,
+        28,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        180,
+        144,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        176,
+        144,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        244,
+        20,
+        5,
+        1
+      ],
+      "occupied": [
+        245,
+        21
+      ],
+      "after": [
+        244,
+        20,
+        5,
+        0
+      ]
+    },
+    {
+      "before": [
+        35,
+        93,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        35,
+        95,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        70,
+        179,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        74,
+        181,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        126,
+        109,
+        0,
+        1
+      ],
+      "occupied": [
+        127,
+        110
+      ],
+      "after": [
+        126,
+        109,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        86,
+        142,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        90,
+        140,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        162,
+        154,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        162,
+        152,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        161,
+        16,
+        3,
+        1
+      ],
+      "occupied": [
+        162,
+        17
+      ],
+      "after": [
+        161,
+        16,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        163,
+        32,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        159,
+        32,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        22,
+        55,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        18,
+        57,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        185,
+        124,
+        6,
+        1
+      ],
+      "occupied": [
+        186,
+        124
+      ],
+      "after": [
+        185,
+        124,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        226,
+        122,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        230,
+        124,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        182,
+        51,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        186,
+        51,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        240,
+        2,
+        1,
+        1
+      ],
+      "occupied": [
+        240,
+        2
+      ],
+      "after": [
+        240,
+        2,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        57,
+        15,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        57,
+        13,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        89,
+        82,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        85,
+        80,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        274,
+        121,
+        4,
+        1
+      ],
+      "occupied": [
+        275,
+        121
+      ],
+      "after": [
+        274,
+        121,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        122,
+        34,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        118,
+        36,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        117,
+        15,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        117,
+        17,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        156,
+        24,
+        7,
+        1
+      ],
+      "occupied": [
+        156,
+        24
+      ],
+      "after": [
+        156,
+        24,
+        7,
+        0
+      ]
+    },
+    {
+      "before": [
+        154,
+        81,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        158,
+        81,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        76,
+        76,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        80,
+        74,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        160,
+        77,
+        2,
+        1
+      ],
+      "occupied": [
+        161,
+        78
+      ],
+      "after": [
+        160,
+        77,
+        2,
+        0
+      ]
+    },
+    {
+      "before": [
+        123,
+        159,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        119,
+        157,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        65,
+        188,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        61,
+        188,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        102,
+        30,
+        5,
+        1
+      ],
+      "occupied": [
+        102,
+        31
+      ],
+      "after": [
+        102,
+        30,
+        5,
+        0
+      ]
+    },
+    {
+      "before": [
+        251,
+        94,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        251,
+        96,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        13,
+        53,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        17,
+        55,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        51,
+        42,
+        0,
+        1
+      ],
+      "occupied": [
+        51,
+        42
+      ],
+      "after": [
+        51,
+        42,
+        0,
+        0
+      ]
+    },
+    {
+      "before": [
+        266,
+        100,
+        1,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        270,
+        98,
+        1,
+        1
+      ]
+    },
+    {
+      "before": [
+        26,
+        107,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        26,
+        105,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        72,
+        105,
+        3,
+        1
+      ],
+      "occupied": [
+        72,
+        105
+      ],
+      "after": [
+        72,
+        105,
+        3,
+        0
+      ]
+    },
+    {
+      "before": [
+        37,
+        113,
+        4,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        33,
+        113,
+        4,
+        1
+      ]
+    },
+    {
+      "before": [
+        232,
+        49,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        228,
+        51,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        41,
+        102,
+        6,
+        1
+      ],
+      "occupied": [
+        41,
+        102
+      ],
+      "after": [
+        41,
+        102,
+        6,
+        0
+      ]
+    },
+    {
+      "before": [
+        6,
+        47,
+        7,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        10,
+        49,
+        7,
+        1
+      ]
+    },
+    {
+      "before": [
+        223,
+        62,
+        0,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        227,
+        62,
+        0,
+        1
+      ]
+    },
+    {
+      "before": [
+        201,
+        26,
+        1,
+        1
+      ],
+      "occupied": [
+        201,
+        26
+      ],
+      "after": [
+        201,
+        26,
+        1,
+        0
+      ]
+    },
+    {
+      "before": [
+        13,
+        186,
+        2,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        13,
+        184,
+        2,
+        1
+      ]
+    },
+    {
+      "before": [
+        240,
+        111,
+        3,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        236,
+        109,
+        3,
+        1
+      ]
+    },
+    {
+      "before": [
+        275,
+        168,
+        4,
+        1
+      ],
+      "occupied": [
+        276,
+        169
+      ],
+      "after": [
+        275,
+        168,
+        4,
+        0
+      ]
+    },
+    {
+      "before": [
+        56,
+        24,
+        5,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        52,
+        26,
+        5,
+        1
+      ]
+    },
+    {
+      "before": [
+        132,
+        69,
+        6,
+        1
+      ],
+      "occupied": null,
+      "after": [
+        132,
+        71,
+        6,
+        1
+      ]
+    },
+    {
+      "before": [
+        204,
+        119,
+        7,
+        1
+      ],
+      "occupied": [
+        205,
+        120
+      ],
+      "after": [
+        204,
+        119,
+        7,
+        0
+      ]
+    }
+  ],
+  "scope": "Unmodified original muzzle and projectile advance routines; synthetic pixel obstacles, not a complete armed hunting replay"
+}

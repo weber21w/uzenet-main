@@ -1,0 +1,12 @@
+uzebox/bin/
+uzebox/demos/OregonTrail/default/bin/
+uzebox/demos/OregonTrail/default/dep/
+uzebox/demos/OregonTrail/default/obj/
+uzebox/demos/OregonTrail/default/*-stage/
+uzebox/demos/OregonTrail/default/*.hex
+uzebox/demos/OregonTrail/default/*.uze
+uzebox/demos/OregonTrail/default/*.UZE
+uzebox/demos/OregonTrail/tests/build/
+uzebox/demos/OregonTrail/tests/results/
+**/__pycache__/
+**/*.pyc

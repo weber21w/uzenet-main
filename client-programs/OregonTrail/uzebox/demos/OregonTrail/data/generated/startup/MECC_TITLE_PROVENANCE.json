@@ -1,0 +1,28 @@
+{
+  "source": "reference/disks/Oregon_Trail_Disk_1_of_2.dsk",
+  "disk_sha256": "eafcda20e184757c2395aaf7d39636bd5f649664631cc37487e55e4b062a22de",
+  "boot_callsite": "$0A38",
+  "loader": "$0B97",
+  "load_destination": "$7400-$7EFF",
+  "loaded_disk_sectors": [
+    "T1S6",
+    "T1S7",
+    "T1S8",
+    "T1S9",
+    "T1SA",
+    "T1SB",
+    "T1SC",
+    "T1SD",
+    "T1SE",
+    "T1SF",
+    "T2S0"
+  ],
+  "module_entry": "$7400",
+  "packed_stream": "$7623",
+  "module_sha256": "e1bfa427b2545ac8a849ac79d519a10f7507579ff3658769853c36ce13cbcd87",
+  "original_stream_bytes": 1780,
+  "decoded_bytes": 7680,
+  "hgr_row_sha256": "d3b7bedde30922db0abda5504869382e4178b4219c2178a5df27309ac08cb020",
+  "runtime_row_repack_bytes": 2318,
+  "note": "Runtime repack changes storage order/compression only; decoded 280x192 HGR bytes are exact."
+}

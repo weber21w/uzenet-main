@@ -1,0 +1,23 @@
+[Unit]
+Description=Oregon Trail travelers and durable trading for UzeNet
+After=uzenet-room.service
+Wants=uzenet-room.service
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+StateDirectory=uzenet-oregon
+StateDirectoryMode=0700
+WorkingDirectory=/opt/uzenet/oregon-trail
+ExecStart=/usr/bin/python3 /opt/uzenet/oregon-trail/oregon_service.py --room-socket /run/uzenet/room.sock --trade-db /var/lib/uzenet-oregon/trades.sqlite3
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

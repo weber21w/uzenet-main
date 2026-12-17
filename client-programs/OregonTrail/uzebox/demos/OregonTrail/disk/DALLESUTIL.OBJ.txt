@@ -1,0 +1,1603 @@
+3000-   A9 4C       LDA   #$4C
+3002-   CD F5 03    CMP   $03F5
+3005-   8D F5 03    STA   $03F5
+3008-   D0 14       BNE   $301E
+300A-   AC F6 03    LDY   $03F6
+300D-   AD F7 03    LDA   $03F7
+3010-   C0 2B       CPY   #$2B
+3012-   D0 04       BNE   $3018
+3014-   C9 30       CMP   #$30
+3016-   F0 10       BEQ   $3028
+3018-   8C 76 30    STY   $3076
+301B-   8D 77 30    STA   $3077
+301E-   A9 2B       LDA   #$2B
+3020-   8D F6 03    STA   $03F6
+3023-   A9 30       LDA   #$30
+3025-   8D F7 03    STA   $03F7
+3028-   4C F4 3B    JMP   $3BF4
+302B-   C9 AF       CMP   #$AF
+302D-   D0 03       BNE   $3032
+302F-   4C BC 30    JMP   $30BC
+3032-   A9 CF       LDA   #$CF
+3034-   85 9D       STA   $9D
+3036-   A9 3A       LDA   #$3A
+3038-   85 9E       STA   $9E
+303A-   A0 00       LDY   #$00
+303C-   84 0D       STY   $0D
+303E-   88          DEY
+303F-   84 0E       STY   $0E
+3041-   84 0F       STY   $0F
+3043-   E6 0E       INC   $0E
+3045-   D0 02       BNE   $3049
+3047-   E6 9E       INC   $9E
+3049-   E6 0F       INC   $0F
+304B-   A4 0F       LDY   $0F
+304D-   B1 B8       LDA   ($B8),Y
+304F-   A4 0E       LDY   $0E
+3051-   38          SEC
+3052-   F1 9D       SBC   ($9D),Y
+3054-   F0 ED       BEQ   $3043
+3056-   C9 80       CMP   #$80
+3058-   F0 1E       BEQ   $3078
+305A-   A4 0E       LDY   $0E
+305C-   A9 00       LDA   #$00
+305E-   85 0F       STA   $0F
+3060-   E6 0D       INC   $0D
+3062-   B1 9D       LDA   ($9D),Y
+3064-   C8          INY
+3065-   D0 02       BNE   $3069
+3067-   E6 9E       INC   $9E
+3069-   0A          ASL
+306A-   90 F6       BCC   $3062
+306C-   84 0E       STY   $0E
+306E-   B1 9D       LDA   ($9D),Y
+3070-   D0 D9       BNE   $304B
+3072-   20 B7 00    JSR   $00B7
+3075-   4C C9 DE    JMP   $DEC9
+3078-   A4 0F       LDY   $0F
+307A-   C8          INY
+307B-   B1 B8       LDA   ($B8),Y
+307D-   F0 0A       BEQ   $3089
+307F-   30 08       BMI   $3089
+3081-   C9 3A       CMP   #$3A
+3083-   F0 04       BEQ   $3089
+3085-   C9 2C       CMP   #$2C
+3087-   D0 D1       BNE   $305A
+3089-   98          TYA
+308A-   18          CLC
+308B-   65 B8       ADC   $B8
+308D-   85 B8       STA   $B8
+308F-   90 02       BCC   $3093
+3091-   E6 B9       INC   $B9
+3093-   A5 0D       LDA   $0D
+3095-   0A          ASL
+3096-   A8          TAY
+3097-   B9 E8 3B    LDA   $3BE8,Y
+309A-   18          CLC
+309B-   69 01       ADC   #$01
+309D-   8D B6 30    STA   $30B6
+30A0-   B9 E9 3B    LDA   $3BE9,Y
+30A3-   69 00       ADC   #$00
+30A5-   8D B7 30    STA   $30B7
+30A8-   20 B7 00    JSR   $00B7
+30AB-   C9 2C       CMP   #$2C
+30AD-   D0 03       BNE   $30B2
+30AF-   20 B1 00    JSR   $00B1
+30B2-   20 B7 00    JSR   $00B7
+30B5-   20 FF FF    JSR   $FFFF
+30B8-   2C 81 C0    BIT   $C081    rw:ROMIN
+30BB-   60          RTS
+30BC-   AD 76 30    LDA   $3076
+30BF-   8D F6 03    STA   $03F6
+30C2-   AD 77 30    LDA   $3077
+30C5-   8D F7 03    STA   $03F7
+30C8-   4C B1 00    JMP   $00B1
+30CB-   A5 93       LDA   $93
+30CD-   8D 39 31    STA   $3139
+30D0-   A5 94       LDA   $94
+30D2-   8D 3A 31    STA   $313A
+30D5-   A5 95       LDA   $95
+30D7-   8D 4C 31    STA   $314C
+30DA-   A5 96       LDA   $96
+30DC-   8D 4D 31    STA   $314D
+30DF-   A5 97       LDA   $97
+30E1-   8D 6B 31    STA   $316B
+30E4-   A5 98       LDA   $98
+30E6-   8D 6C 31    STA   $316C
+30E9-   A0 7F       LDY   #$7F
+30EB-   B1 D4       LDA   ($D4),Y
+30ED-   8D A8 31    STA   $31A8
+30F0-   49 7F       EOR   #$7F
+30F2-   8D AC 31    STA   $31AC
+30F5-   A2 00       LDX   #$00
+30F7-   8E A9 31    STX   $31A9
+30FA-   A5 88       LDA   $88
+30FC-   85 8C       STA   $8C
+30FE-   A4 8C       LDY   $8C
+3100-   C0 C0       CPY   #$C0
+3102-   90 10       BCC   $3114
+3104-   EE 6B 31    INC   $316B
+3107-   D0 03       BNE   $310C
+3109-   EE 6C 31    INC   $316C
+310C-   8A          TXA
+310D-   18          CLC
+310E-   65 87       ADC   $87
+3110-   AA          TAX
+3111-   4C 9E 31    JMP   $319E
+3114-   B9 FB 34    LDA   $34FB,Y
+3117-   85 99       STA   $99
+3119-   B9 BB 35    LDA   $35BB,Y
+311C-   05 E6       ORA   $E6
+311E-   85 9A       STA   $9A
+3120-   A5 86       LDA   $86
+3122-   85 8A       STA   $8A
+3124-   A5 87       LDA   $87
+3126-   85 8B       STA   $8B
+3128-   AD A8 31    LDA   $31A8
+312B-   8D AA 31    STA   $31AA
+312E-   AD A9 31    LDA   $31A9
+3131-   8D AB 31    STA   $31AB
+3134-   A9 00       LDA   #$00
+3136-   85 3E       STA   $3E
+3138-   BD FA FF    LDA   $FFFA,X
+313B-   29 7F       AND   #$7F
+313D-   A8          TAY
+313E-   B1 D2       LDA   ($D2),Y
+3140-   0D AA 31    ORA   $31AA
+3143-   8D 6E 31    STA   $316E
+3146-   B1 D4       LDA   ($D4),Y
+3148-   8D AA 31    STA   $31AA
+314B-   BD FE FF    LDA   $FFFE,X
+314E-   0A          ASL
+314F-   66 3E       ROR   $3E
+3151-   4A          LSR
+3152-   A8          TAY
+3153-   B1 D2       LDA   ($D2),Y
+3155-   05 3E       ORA   $3E
+3157-   0D AB 31    ORA   $31AB
+315A-   8D 70 31    STA   $3170
+315D-   B1 D4       LDA   ($D4),Y
+315F-   8D AB 31    STA   $31AB
+3162-   A4 8A       LDY   $8A
+3164-   C0 28       CPY   #$28
+3166-   B0 0B       BCS   $3173
+3168-   B1 99       LDA   ($99),Y
+316A-   9D FF FF    STA   $FFFF,X
+316D-   29 FF       AND   #$FF
+316F-   49 FF       EOR   #$FF
+3171-   91 99       STA   ($99),Y
+3173-   E8          INX
+3174-   C8          INY
+3175-   84 8A       STY   $8A
+3177-   C6 8B       DEC   $8B
+3179-   30 23       BMI   $319E
+317B-   D0 B7       BNE   $3134
+317D-   EE 6B 31    INC   $316B
+3180-   D0 03       BNE   $3185
+3182-   EE 6C 31    INC   $316C
+3185-   CA          DEX
+3186-   C0 28       CPY   #$28
+3188-   B0 D8       BCS   $3162
+318A-   AD AA 31    LDA   $31AA
+318D-   0D AC 31    ORA   $31AC
+3190-   8D 6E 31    STA   $316E
+3193-   AD AB 31    LDA   $31AB
+3196-   05 3E       ORA   $3E
+3198-   8D 70 31    STA   $3170
+319B-   4C 62 31    JMP   $3162
+319E-   E6 8C       INC   $8C
+31A0-   C6 89       DEC   $89
+31A2-   F0 03       BEQ   $31A7
+31A4-   4C FE 30    JMP   $30FE
+31A7-   60          RTS
+31A8-   00          BRK
+31A9-   00          BRK
+31AA-   00          BRK
+31AB-   00          BRK
+31AC-   00          BRK
+31AD-   18          CLC
+31AE-   A5 86       LDA   $86
+31B0-   65 87       ADC   $87
+31B2-   85 8B       STA   $8B
+31B4-   18          CLC
+31B5-   A5 88       LDA   $88
+31B7-   65 89       ADC   $89
+31B9-   85 8D       STA   $8D
+31BB-   A5 93       LDA   $93
+31BD-   8D EC 31    STA   $31EC
+31C0-   A5 94       LDA   $94
+31C2-   8D ED 31    STA   $31ED
+31C5-   A5 88       LDA   $88
+31C7-   85 8C       STA   $8C
+31C9-   A2 00       LDX   #$00
+31CB-   A4 8C       LDY   $8C
+31CD-   C0 C0       CPY   #$C0
+31CF-   90 08       BCC   $31D9
+31D1-   8A          TXA
+31D2-   18          CLC
+31D3-   65 87       ADC   $87
+31D5-   AA          TAX
+31D6-   4C F6 31    JMP   $31F6
+31D9-   B9 FB 34    LDA   $34FB,Y
+31DC-   85 97       STA   $97
+31DE-   B9 BB 35    LDA   $35BB,Y
+31E1-   05 E6       ORA   $E6
+31E3-   85 98       STA   $98
+31E5-   A4 86       LDY   $86
+31E7-   C0 28       CPY   #$28
+31E9-   B0 05       BCS   $31F0
+31EB-   BD FF FF    LDA   $FFFF,X
+31EE-   91 97       STA   ($97),Y
+31F0-   E8          INX
+31F1-   C8          INY
+31F2-   C4 8B       CPY   $8B
+31F4-   D0 F1       BNE   $31E7
+31F6-   E6 8C       INC   $8C
+31F8-   A4 8C       LDY   $8C
+31FA-   C4 8D       CPY   $8D
+31FC-   D0 CF       BNE   $31CD
+31FE-   60          RTS
+31FF-   18          CLC
+3200-   A5 86       LDA   $86
+3202-   65 87       ADC   $87
+3204-   85 8B       STA   $8B
+3206-   18          CLC
+3207-   A5 88       LDA   $88
+3209-   65 89       ADC   $89
+320B-   85 8D       STA   $8D
+320D-   A5 93       LDA   $93
+320F-   8D 40 32    STA   $3240
+3212-   A5 94       LDA   $94
+3214-   8D 41 32    STA   $3241
+3217-   A5 88       LDA   $88
+3219-   85 8C       STA   $8C
+321B-   A2 00       LDX   #$00
+321D-   A4 8C       LDY   $8C
+321F-   C0 C0       CPY   #$C0
+3221-   90 08       BCC   $322B
+3223-   8A          TXA
+3224-   18          CLC
+3225-   65 87       ADC   $87
+3227-   AA          TAX
+3228-   4C 48 32    JMP   $3248
+322B-   B9 FB 34    LDA   $34FB,Y
+322E-   85 97       STA   $97
+3230-   B9 BB 35    LDA   $35BB,Y
+3233-   05 E6       ORA   $E6
+3235-   85 98       STA   $98
+3237-   A4 86       LDY   $86
+3239-   C0 28       CPY   #$28
+323B-   B0 05       BCS   $3242
+323D-   B1 97       LDA   ($97),Y
+323F-   9D FF FF    STA   $FFFF,X
+3242-   E8          INX
+3243-   C8          INY
+3244-   C4 8B       CPY   $8B
+3246-   D0 F1       BNE   $3239
+3248-   E6 8C       INC   $8C
+324A-   A4 8C       LDY   $8C
+324C-   C4 8D       CPY   $8D
+324E-   D0 CF       BNE   $321F
+3250-   60          RTS
+3251-   A0 00       LDY   #$00
+3253-   8D 86 32    STA   $3286
+3256-   8E 87 32    STX   $3287
+3259-   A9 00       LDA   #$00
+325B-   8D 89 32    STA   $3289
+325E-   A2 08       LDX   #$08
+3260-   0A          ASL
+3261-   2E 89 32    ROL   $3289
+3264-   0E 87 32    ASL   $3287
+3267-   90 09       BCC   $3272
+3269-   18          CLC
+326A-   6D 86 32    ADC   $3286
+326D-   90 03       BCC   $3272
+326F-   EE 89 32    INC   $3289
+3272-   CA          DEX
+3273-   D0 EB       BNE   $3260
+3275-   8D 88 32    STA   $3288
+3278-   98          TYA
+3279-   18          CLC
+327A-   6D 88 32    ADC   $3288
+327D-   90 03       BCC   $3282
+327F-   EE 89 32    INC   $3289
+3282-   AC 89 32    LDY   $3289
+3285-   60          RTS
+3286-   00          BRK
+3287-   00          BRK
+3288-   00          BRK
+3289-   00          BRK
+328A-   85 8A       STA   $8A
+328C-   84 8B       STY   $8B
+328E-   8E F3 32    STX   $32F3
+3291-   8A          TXA
+3292-   A2 86       LDX   #$86
+3294-   20 2A 33    JSR   $332A
+3297-   A9 00       LDA   #$00
+3299-   8D F5 32    STA   $32F5
+329C-   8D F4 32    STA   $32F4
+329F-   A2 88       LDX   #$88
+32A1-   20 2A 33    JSR   $332A
+32A4-   A9 D7       LDA   #$D7
+32A6-   20 F6 32    JSR   $32F6
+32A9-   AE F4 32    LDX   $32F4
+32AC-   7E 3D 33    ROR   $333D,X
+32AF-   EE F4 32    INC   $32F4
+32B2-   AD F4 32    LDA   $32F4
+32B5-   CD F3 32    CMP   $32F3
+32B8-   90 E5       BCC   $329F
+32BA-   AD F3 32    LDA   $32F3
+32BD-   A2 86       LDX   #$86
+32BF-   20 28 33    JSR   $3328
+32C2-   A9 00       LDA   #$00
+32C4-   8D F4 32    STA   $32F4
+32C7-   A2 88       LDX   #$88
+32C9-   20 28 33    JSR   $3328
+32CC-   A9 3F       LDA   #$3F
+32CE-   20 F6 32    JSR   $32F6
+32D1-   AE F4 32    LDX   $32F4
+32D4-   3D 3D 33    AND   $333D,X
+32D7-   9D 3D 33    STA   $333D,X
+32DA-   0D F5 32    ORA   $32F5
+32DD-   8D F5 32    STA   $32F5
+32E0-   EE F4 32    INC   $32F4
+32E3-   AD F4 32    LDA   $32F4
+32E6-   CD F3 32    CMP   $32F3
+32E9-   90 DC       BCC   $32C7
+32EB-   0E F5 32    ASL   $32F5
+32EE-   A9 3D       LDA   #$3D
+32F0-   A0 33       LDY   #$33
+32F2-   60          RTS
+32F3-   00          BRK
+32F4-   00          BRK
+32F5-   00          BRK
+32F6-   8D 01 33    STA   $3301
+32F9-   A0 FF       LDY   #$FF
+32FB-   A2 03       LDX   #$03
+32FD-   B5 86       LDA   $86,X
+32FF-   18          CLC
+3300-   69 FF       ADC   #$FF
+3302-   95 93       STA   $93,X
+3304-   90 02       BCC   $3308
+3306-   94 93       STY   $93,X
+3308-   CA          DEX
+3309-   10 F2       BPL   $32FD
+330B-   A5 93       LDA   $93
+330D-   C5 96       CMP   $96
+330F-   F0 10       BEQ   $3321
+3311-   B0 10       BCS   $3323
+3313-   C5 95       CMP   $95
+3315-   B0 0A       BCS   $3321
+3317-   A5 94       LDA   $94
+3319-   C5 96       CMP   $96
+331B-   B0 04       BCS   $3321
+331D-   C5 95       CMP   $95
+331F-   90 02       BCC   $3323
+3321-   38          SEC
+3322-   24 18       BIT   $18
+3324-   08          PHP
+3325-   6A          ROR
+3326-   28          PLP
+3327-   60          RTS
+3328-   0A          ASL
+3329-   2C 0A 2C    BIT   $2C0A
+332C-   38          SEC
+332D-   24 18       BIT   $18
+332F-   2A          ROL
+3330-   A8          TAY
+3331-   B1 8A       LDA   ($8A),Y
+3333-   95 00       STA   $00,X
+3335-   C8          INY
+3336-   C8          INY
+3337-   E8          INX
+3338-   B1 8A       LDA   ($8A),Y
+333A-   95 00       STA   $00,X
+333C-   60          RTS
+333D-   00          BRK
+333E-   00          BRK
+333F-   00          BRK
+3340-   00          BRK
+3341-   00          BRK
+3342-   00          BRK
+3343-   00          BRK
+3344-   00          BRK
+3345-   00          BRK
+3346-   20 75 33    JSR   $3375
+3349-   AC 43 33    LDY   $3343
+334C-   AD 42 33    LDA   $3342
+334F-   60          RTS
+3350-   8E 41 33    STX   $3341
+3353-   A9 00       LDA   #$00
+3355-   8D 43 33    STA   $3343
+3358-   20 B1 33    JSR   $33B1
+335B-   AD 44 33    LDA   $3344
+335E-   AC 45 33    LDY   $3345
+3361-   60          RTS
+3362-   8E 41 33    STX   $3341
+3365-   20 75 33    JSR   $3375
+3368-   20 B1 33    JSR   $33B1
+336B-   AD 44 33    LDA   $3344
+336E-   AC 45 33    LDY   $3345
+3371-   AE 42 33    LDX   $3342
+3374-   60          RTS
+3375-   A2 00       LDX   #$00
+3377-   8E AF 33    STX   $33AF
+337A-   8E B0 33    STX   $33B0
+337D-   C0 00       CPY   #$00
+337F-   F0 08       BEQ   $3389
+3381-   A2 10       LDX   #$10
+3383-   8E B0 33    STX   $33B0
+3386-   38          SEC
+3387-   E9 70       SBC   #$70
+3389-   A2 05       LDX   #$05
+338B-   DD A9 33    CMP   $33A9,X
+338E-   08          PHP
+338F-   2E AF 33    ROL   $33AF
+3392-   28          PLP
+3393-   90 03       BCC   $3398
+3395-   FD A9 33    SBC   $33A9,X
+3398-   CA          DEX
+3399-   10 F0       BPL   $338B
+339B-   8D 42 33    STA   $3342
+339E-   AD B0 33    LDA   $33B0
+33A1-   18          CLC
+33A2-   6D AF 33    ADC   $33AF
+33A5-   8D 43 33    STA   $3343
+33A8-   60          RTS
+33A9-   07          ???
+33AA-   0E 1C 38    ASL   $381C
+33AD-   70 E0       BVS   $338F
+33AF-   00          BRK
+33B0-   00          BRK
+33B1-   AE 41 33    LDX   $3341
+33B4-   BD BB 35    LDA   $35BB,X
+33B7-   05 E6       ORA   $E6
+33B9-   8D 45 33    STA   $3345
+33BC-   18          CLC
+33BD-   BD FB 34    LDA   $34FB,X
+33C0-   6D 43 33    ADC   $3343
+33C3-   8D 44 33    STA   $3344
+33C6-   60          RTS
+33C7-   E0 00       CPX   #$00
+33C9-   F0 05       BEQ   $33D0
+33CB-   38          SEC
+33CC-   E9 E0       SBC   #$E0
+33CE-   A2 20       LDX   #$20
+33D0-   8E F1 33    STX   $33F1
+33D3-   A2 00       LDX   #$00
+33D5-   8E F2 33    STX   $33F2
+33D8-   A2 05       LDX   #$05
+33DA-   DD F3 33    CMP   $33F3,X
+33DD-   90 03       BCC   $33E2
+33DF-   FD F3 33    SBC   $33F3,X
+33E2-   2E F2 33    ROL   $33F2
+33E5-   CA          DEX
+33E6-   10 F2       BPL   $33DA
+33E8-   AA          TAX
+33E9-   18          CLC
+33EA-   AD F1 33    LDA   $33F1
+33ED-   6D F2 33    ADC   $33F2
+33F0-   60          RTS
+33F1-   00          BRK
+33F2-   00          BRK
+33F3-   07          ???
+33F4-   0E 1C 38    ASL   $381C
+33F7-   70 E0       BVS   $33D9
+33F9-   8D 7C 34    STA   $347C
+33FC-   8E 7D 34    STX   $347D
+33FF-   A2 1F       LDX   #$1F
+3401-   B5 50       LDA   $50,X
+3403-   9D 7E 34    STA   $347E,X
+3406-   CA          DEX
+3407-   10 F8       BPL   $3401
+3409-   A2 00       LDX   #$00
+340B-   AD 7C 34    LDA   $347C
+340E-   95 50       STA   $50,X
+3410-   AD 7D 34    LDA   $347D
+3413-   95 51       STA   $51,X
+3415-   18          CLC
+3416-   AD 7C 34    LDA   $347C
+3419-   69 80       ADC   #$80
+341B-   95 60       STA   $60,X
+341D-   AD 7D 34    LDA   $347D
+3420-   69 00       ADC   #$00
+3422-   95 61       STA   $61,X
+3424-   EE 7D 34    INC   $347D
+3427-   E8          INX
+3428-   E8          INX
+3429-   E0 0E       CPX   #$0E
+342B-   90 DE       BCC   $340B
+342D-   A9 00       LDA   #$00
+342F-   8D 7B 34    STA   $347B
+3432-   AD 7B 34    LDA   $347B
+3435-   8D 7C 34    STA   $347C
+3438-   A9 00       LDA   #$00
+343A-   8D 7D 34    STA   $347D
+343D-   A2 00       LDX   #$00
+343F-   A0 06       LDY   #$06
+3441-   4C 50 34    JMP   $3450
+3444-   0E 7C 34    ASL   $347C
+3447-   0E 7C 34    ASL   $347C
+344A-   2E 7D 34    ROL   $347D
+344D-   4E 7C 34    LSR   $347C
+3450-   AD 7C 34    LDA   $347C
+3453-   81 50       STA   ($50,X)
+3455-   AD 7D 34    LDA   $347D
+3458-   81 60       STA   ($60,X)
+345A-   F6 50       INC   $50,X
+345C-   D0 02       BNE   $3460
+345E-   F6 51       INC   $51,X
+3460-   F6 60       INC   $60,X
+3462-   D0 02       BNE   $3466
+3464-   F6 61       INC   $61,X
+3466-   E8          INX
+3467-   E8          INX
+3468-   88          DEY
+3469-   10 D9       BPL   $3444
+346B-   EE 7B 34    INC   $347B
+346E-   10 C2       BPL   $3432
+3470-   A2 1F       LDX   #$1F
+3472-   BD 7E 34    LDA   $347E,X
+3475-   95 50       STA   $50,X
+3477-   CA          DEX
+3478-   10 F8       BPL   $3472
+347A-   60          RTS
+347B-   00          BRK
+347C-   00          BRK
+347D-   00          BRK
+347E-   00          BRK
+347F-   00          BRK
+3480-   00          BRK
+3481-   00          BRK
+3482-   00          BRK
+3483-   00          BRK
+3484-   00          BRK
+3485-   00          BRK
+3486-   00          BRK
+3487-   00          BRK
+3488-   00          BRK
+3489-   00          BRK
+348A-   00          BRK
+348B-   00          BRK
+348C-   00          BRK
+348D-   00          BRK
+348E-   00          BRK
+348F-   00          BRK
+3490-   00          BRK
+3491-   00          BRK
+3492-   00          BRK
+3493-   00          BRK
+3494-   00          BRK
+3495-   00          BRK
+3496-   00          BRK
+3497-   00          BRK
+3498-   00          BRK
+3499-   00          BRK
+349A-   00          BRK
+349B-   00          BRK
+349C-   00          BRK
+349D-   00          BRK
+349E-   0A          ASL
+349F-   A8          TAY
+34A0-   C8          INY
+34A1-   AD 1E 03    LDA   $031E
+34A4-   85 FE       STA   $FE
+34A6-   AD 1F 03    LDA   $031F
+34A9-   20 DF 34    JSR   $34DF
+34AC-   85 FF       STA   $FF
+34AE-   B1 FE       LDA   ($FE),Y
+34B0-   8D DE 34    STA   $34DE
+34B3-   29 3F       AND   #$3F
+34B5-   AA          TAX
+34B6-   88          DEY
+34B7-   B1 FE       LDA   ($FE),Y
+34B9-   18          CLC
+34BA-   65 FE       ADC   $FE
+34BC-   85 FE       STA   $FE
+34BE-   8A          TXA
+34BF-   65 FF       ADC   $FF
+34C1-   85 FF       STA   $FF
+34C3-   A0 00       LDY   #$00
+34C5-   B1 FE       LDA   ($FE),Y
+34C7-   AA          TAX
+34C8-   C8          INY
+34C9-   B1 FE       LDA   ($FE),Y
+34CB-   A8          TAY
+34CC-   A5 FE       LDA   $FE
+34CE-   18          CLC
+34CF-   69 02       ADC   #$02
+34D1-   85 FE       STA   $FE
+34D3-   A5 FF       LDA   $FF
+34D5-   69 00       ADC   #$00
+34D7-   85 FF       STA   $FF
+34D9-   8A          TXA
+34DA-   2C DE 34    BIT   $34DE
+34DD-   60          RTS
+34DE-   00          BRK
+34DF-   C9 C0       CMP   #$C0
+34E1-   B0 02       BCS   $34E5
+34E3-   90 15       BCC   $34FA
+34E5-   C9 D0       CMP   #$D0
+34E7-   B0 0B       BCS   $34F4
+34E9-   2C 8B C0    BIT   $C08B    rw:LCBANK1
+34EC-   2C 8B C0    BIT   $C08B    rw:LCBANK1
+34EF-   18          CLC
+34F0-   69 10       ADC   #$10
+34F2-   90 06       BCC   $34FA
+34F4-   2C 83 C0    BIT   $C083    rw:LCBANK2
+34F7-   2C 83 C0    BIT   $C083    rw:LCBANK2
+34FA-   60          RTS
+34FB-   00          BRK
+34FC-   00          BRK
+34FD-   00          BRK
+34FE-   00          BRK
+34FF-   00          BRK
+3500-   00          BRK
+3501-   00          BRK
+3502-   00          BRK
+3503-   80 80       BRA   $3485
+3505-   80 80       BRA   $3487
+3507-   80 80       BRA   $3489
+3509-   80 80       BRA   $348B
+350B-   00          BRK
+350C-   00          BRK
+350D-   00          BRK
+350E-   00          BRK
+350F-   00          BRK
+3510-   00          BRK
+3511-   00          BRK
+3512-   00          BRK
+3513-   80 80       BRA   $3495
+3515-   80 80       BRA   $3497
+3517-   80 80       BRA   $3499
+3519-   80 80       BRA   $349B
+351B-   00          BRK
+351C-   00          BRK
+351D-   00          BRK
+351E-   00          BRK
+351F-   00          BRK
+3520-   00          BRK
+3521-   00          BRK
+3522-   00          BRK
+3523-   80 80       BRA   $34A5
+3525-   80 80       BRA   $34A7
+3527-   80 80       BRA   $34A9
+3529-   80 80       BRA   $34AB
+352B-   00          BRK
+352C-   00          BRK
+352D-   00          BRK
+352E-   00          BRK
+352F-   00          BRK
+3530-   00          BRK
+3531-   00          BRK
+3532-   00          BRK
+3533-   80 80       BRA   $34B5
+3535-   80 80       BRA   $34B7
+3537-   80 80       BRA   $34B9
+3539-   80 80       BRA   $34BB
+353B-   28          PLP
+353C-   28          PLP
+353D-   28          PLP
+353E-   28          PLP
+353F-   28          PLP
+3540-   28          PLP
+3541-   28          PLP
+3542-   28          PLP
+3543-   A8          TAY
+3544-   A8          TAY
+3545-   A8          TAY
+3546-   A8          TAY
+3547-   A8          TAY
+3548-   A8          TAY
+3549-   A8          TAY
+354A-   A8          TAY
+354B-   28          PLP
+354C-   28          PLP
+354D-   28          PLP
+354E-   28          PLP
+354F-   28          PLP
+3550-   28          PLP
+3551-   28          PLP
+3552-   28          PLP
+3553-   A8          TAY
+3554-   A8          TAY
+3555-   A8          TAY
+3556-   A8          TAY
+3557-   A8          TAY
+3558-   A8          TAY
+3559-   A8          TAY
+355A-   A8          TAY
+355B-   28          PLP
+355C-   28          PLP
+355D-   28          PLP
+355E-   28          PLP
+355F-   28          PLP
+3560-   28          PLP
+3561-   28          PLP
+3562-   28          PLP
+3563-   A8          TAY
+3564-   A8          TAY
+3565-   A8          TAY
+3566-   A8          TAY
+3567-   A8          TAY
+3568-   A8          TAY
+3569-   A8          TAY
+356A-   A8          TAY
+356B-   28          PLP
+356C-   28          PLP
+356D-   28          PLP
+356E-   28          PLP
+356F-   28          PLP
+3570-   28          PLP
+3571-   28          PLP
+3572-   28          PLP
+3573-   A8          TAY
+3574-   A8          TAY
+3575-   A8          TAY
+3576-   A8          TAY
+3577-   A8          TAY
+3578-   A8          TAY
+3579-   A8          TAY
+357A-   A8          TAY
+357B-   50 50       BVC   $35CD
+357D-   50 50       BVC   $35CF
+357F-   50 50       BVC   $35D1
+3581-   50 50       BVC   $35D3
+3583-   D0 D0       BNE   $3555
+3585-   D0 D0       BNE   $3557
+3587-   D0 D0       BNE   $3559
+3589-   D0 D0       BNE   $355B
+358B-   50 50       BVC   $35DD
+358D-   50 50       BVC   $35DF
+358F-   50 50       BVC   $35E1
+3591-   50 50       BVC   $35E3
+3593-   D0 D0       BNE   $3565
+3595-   D0 D0       BNE   $3567
+3597-   D0 D0       BNE   $3569
+3599-   D0 D0       BNE   $356B
+359B-   50 50       BVC   $35ED
+359D-   50 50       BVC   $35EF
+359F-   50 50       BVC   $35F1
+35A1-   50 50       BVC   $35F3
+35A3-   D0 D0       BNE   $3575
+35A5-   D0 D0       BNE   $3577
+35A7-   D0 D0       BNE   $3579
+35A9-   D0 D0       BNE   $357B
+35AB-   50 50       BVC   $35FD
+35AD-   50 50       BVC   $35FF
+35AF-   50 50       BVC   $3601
+35B1-   50 50       BVC   $3603
+35B3-   D0 D0       BNE   $3585
+35B5-   D0 D0       BNE   $3587
+35B7-   D0 D0       BNE   $3589
+35B9-   D0 D0       BNE   $358B
+35BB-   00          BRK
+35BC-   04 08       TSB   $08
+35BE-   0C 10 14    TSB   $1410
+35C1-   18          CLC
+35C2-   1C 00 04    TRB   $0400
+35C5-   08          PHP
+35C6-   0C 10 14    TSB   $1410
+35C9-   18          CLC
+35CA-   1C 01 05    TRB   $0501
+35CD-   09 0D       ORA   #$0D
+35CF-   11 15       ORA   ($15),Y
+35D1-   19 1D 01    ORA   $011D,Y
+35D4-   05 09       ORA   $09
+35D6-   0D 11 15    ORA   $1511
+35D9-   19 1D 02    ORA   $021D,Y
+35DC-   06 0A       ASL   $0A
+35DE-   0E 12 16    ASL   $1612
+35E1-   1A          INC
+35E2-   1E 02 06    ASL   $0602,X
+35E5-   0A          ASL
+35E6-   0E 12 16    ASL   $1612
+35E9-   1A          INC
+35EA-   1E 03 07    ASL   $0703,X
+35ED-   0B          ???
+35EE-   0F          ???
+35EF-   13          ???
+35F0-   17          ???
+35F1-   1B          ???
+35F2-   1F          ???
+35F3-   03          ???
+35F4-   07          ???
+35F5-   0B          ???
+35F6-   0F          ???
+35F7-   13          ???
+35F8-   17          ???
+35F9-   1B          ???
+35FA-   1F          ???
+35FB-   00          BRK
+35FC-   04 08       TSB   $08
+35FE-   0C 10 14    TSB   $1410
+3601-   18          CLC
+3602-   1C 00 04    TRB   $0400
+3605-   08          PHP
+3606-   0C 10 14    TSB   $1410
+3609-   18          CLC
+360A-   1C 01 05    TRB   $0501
+360D-   09 0D       ORA   #$0D
+360F-   11 15       ORA   ($15),Y
+3611-   19 1D 01    ORA   $011D,Y
+3614-   05 09       ORA   $09
+3616-   0D 11 15    ORA   $1511
+3619-   19 1D 02    ORA   $021D,Y
+361C-   06 0A       ASL   $0A
+361E-   0E 12 16    ASL   $1612
+3621-   1A          INC
+3622-   1E 02 06    ASL   $0602,X
+3625-   0A          ASL
+3626-   0E 12 16    ASL   $1612
+3629-   1A          INC
+362A-   1E 03 07    ASL   $0703,X
+362D-   0B          ???
+362E-   0F          ???
+362F-   13          ???
+3630-   17          ???
+3631-   1B          ???
+3632-   1F          ???
+3633-   03          ???
+3634-   07          ???
+3635-   0B          ???
+3636-   0F          ???
+3637-   13          ???
+3638-   17          ???
+3639-   1B          ???
+363A-   1F          ???
+363B-   00          BRK
+363C-   04 08       TSB   $08
+363E-   0C 10 14    TSB   $1410
+3641-   18          CLC
+3642-   1C 00 04    TRB   $0400
+3645-   08          PHP
+3646-   0C 10 14    TSB   $1410
+3649-   18          CLC
+364A-   1C 01 05    TRB   $0501
+364D-   09 0D       ORA   #$0D
+364F-   11 15       ORA   ($15),Y
+3651-   19 1D 01    ORA   $011D,Y
+3654-   05 09       ORA   $09
+3656-   0D 11 15    ORA   $1511
+3659-   19 1D 02    ORA   $021D,Y
+365C-   06 0A       ASL   $0A
+365E-   0E 12 16    ASL   $1612
+3661-   1A          INC
+3662-   1E 02 06    ASL   $0602,X
+3665-   0A          ASL
+3666-   0E 12 16    ASL   $1612
+3669-   1A          INC
+366A-   1E 03 07    ASL   $0703,X
+366D-   0B          ???
+366E-   0F          ???
+366F-   13          ???
+3670-   17          ???
+3671-   1B          ???
+3672-   1F          ???
+3673-   03          ???
+3674-   07          ???
+3675-   0B          ???
+3676-   0F          ???
+3677-   13          ???
+3678-   17          ???
+3679-   1B          ???
+367A-   1F          ???
+367B-   A5 FE       LDA   $FE
+367D-   8D A9 36    STA   $36A9
+3680-   A5 FF       LDA   $FF
+3682-   8D AA 36    STA   $36AA
+3685-   A2 00       LDX   #$00
+3687-   86 95       STX   $95
+3689-   A6 EE       LDX   $EE
+368B-   E0 C0       CPX   #$C0
+368D-   B0 28       BCS   $36B7
+368F-   BD FB 34    LDA   $34FB,X
+3692-   85 26       STA   $26
+3694-   BD BB 35    LDA   $35BB,X
+3697-   0D E6 00    ORA   $00E6
+369A-   85 27       STA   $27
+369C-   A6 93       LDX   $93
+369E-   86 96       STX   $96
+36A0-   A2 00       LDX   #$00
+36A2-   A4 EC       LDY   $EC
+36A4-   C0 28       CPY   #$28
+36A6-   B0 09       BCS   $36B1
+36A8-   BD FF FF    LDA   $FFFF,X
+36AB-   51 26       EOR   ($26),Y
+36AD-   51 26       EOR   ($26),Y
+36AF-   91 26       STA   ($26),Y
+36B1-   C8          INY
+36B2-   E8          INX
+36B3-   C6 96       DEC   $96
+36B5-   D0 ED       BNE   $36A4
+36B7-   E6 EE       INC   $EE
+36B9-   18          CLC
+36BA-   A5 93       LDA   $93
+36BC-   6D A9 36    ADC   $36A9
+36BF-   8D A9 36    STA   $36A9
+36C2-   90 03       BCC   $36C7
+36C4-   EE AA 36    INC   $36AA
+36C7-   C6 94       DEC   $94
+36C9-   D0 BE       BNE   $3689
+36CB-   60          RTS
+36CC-   85 93       STA   $93
+36CE-   84 94       STY   $94
+36D0-   A5 FE       LDA   $FE
+36D2-   8D 28 37    STA   $3728
+36D5-   A5 FF       LDA   $FF
+36D7-   8D 29 37    STA   $3729
+36DA-   8A          TXA
+36DB-   4A          LSR
+36DC-   6E 7A 37    ROR   $377A
+36DF-   4A          LSR
+36E0-   6E 7B 37    ROR   $377B
+36E3-   A6 ED       LDX   $ED
+36E5-   F0 94       BEQ   $367B
+36E7-   BD 7C 37    LDA   $377C,X
+36EA-   8D 22 37    STA   $3722
+36ED-   8D 5D 37    STA   $375D
+36F0-   20 C4 3A    JSR   $3AC4
+36F3-   8D 38 37    STA   $3738
+36F6-   8C 39 37    STY   $3739
+36F9-   20 CE 3A    JSR   $3ACE
+36FC-   8D 47 37    STA   $3747
+36FF-   8C 48 37    STY   $3748
+3702-   A6 EE       LDX   $EE
+3704-   E0 C0       CPX   #$C0
+3706-   B0 5A       BCS   $3762
+3708-   BD FB 34    LDA   $34FB,X
+370B-   85 26       STA   $26
+370D-   BD BB 35    LDA   $35BB,X
+3710-   0D E6 00    ORA   $00E6
+3713-   85 27       STA   $27
+3715-   A2 00       LDX   #$00
+3717-   86 96       STX   $96
+3719-   A6 93       LDX   $93
+371B-   86 95       STX   $95
+371D-   A4 EC       LDY   $EC
+371F-   B1 26       LDA   ($26),Y
+3721-   29 FF       AND   #$FF
+3723-   85 5E       STA   $5E
+3725-   A6 96       LDX   $96
+3727-   BD FF FF    LDA   $FFFF,X
+372A-   B8          CLV
+372B-   10 03       BPL   $3730
+372D-   2C 79 37    BIT   $3779
+3730-   29 7F       AND   #$7F
+3732-   AA          TAX
+3733-   C0 28       CPY   #$28
+3735-   B0 0F       BCS   $3746
+3737-   BD FF FF    LDA   $FFFF,X
+373A-   05 5E       ORA   $5E
+373C-   50 02       BVC   $3740
+373E-   09 80       ORA   #$80
+3740-   51 26       EOR   ($26),Y
+3742-   51 26       EOR   ($26),Y
+3744-   91 26       STA   ($26),Y
+3746-   BD FF FF    LDA   $FFFF,X
+3749-   85 5E       STA   $5E
+374B-   C8          INY
+374C-   E6 96       INC   $96
+374E-   C6 95       DEC   $95
+3750-   D0 D3       BNE   $3725
+3752-   C0 28       CPY   #$28
+3754-   B0 0C       BCS   $3762
+3756-   50 02       BVC   $375A
+3758-   09 80       ORA   #$80
+375A-   51 26       EOR   ($26),Y
+375C-   29 FF       AND   #$FF
+375E-   51 26       EOR   ($26),Y
+3760-   91 26       STA   ($26),Y
+3762-   E6 EE       INC   $EE
+3764-   18          CLC
+3765-   A5 93       LDA   $93
+3767-   6D 28 37    ADC   $3728
+376A-   8D 28 37    STA   $3728
+376D-   90 03       BCC   $3772
+376F-   EE 29 37    INC   $3729
+3772-   C6 94       DEC   $94
+3774-   F0 03       BEQ   $3779
+3776-   4C 02 37    JMP   $3702
+3779-   60          RTS
+377A-   00          BRK
+377B-   00          BRK
+377C-   00          BRK
+377D-   01 03       ORA   ($03,X)
+377F-   07          ???
+3780-   0F          ???
+3781-   1F          ???
+3782-   3F          ???
+3783-   E0 00       CPX   #$00
+3785-   18          CLC
+3786-   10 0D       BPL   $3795
+3788-   49 FF       EOR   #$FF
+378A-   A8          TAY
+378B-   8A          TXA
+378C-   49 FF       EOR   #$FF
+378E-   AA          TAX
+378F-   C8          INY
+3790-   D0 01       BNE   $3793
+3792-   E8          INX
+3793-   98          TYA
+3794-   38          SEC
+3795-   08          PHP
+3796-   20 C7 33    JSR   $33C7
+3799-   28          PLP
+379A-   90 0F       BCC   $37AB
+379C-   49 FF       EOR   #$FF
+379E-   A8          TAY
+379F-   8A          TXA
+37A0-   49 07       EOR   #$07
+37A2-   C9 07       CMP   #$07
+37A4-   90 03       BCC   $37A9
+37A6-   A9 00       LDA   #$00
+37A8-   C8          INY
+37A9-   AA          TAX
+37AA-   98          TYA
+37AB-   60          RTS
+37AC-   84 FE       STY   $FE
+37AE-   85 FF       STA   $FF
+37B0-   20 EA 39    JSR   $39EA
+37B3-   85 EC       STA   $EC
+37B5-   84 ED       STY   $ED
+37B7-   20 FF 39    JSR   $39FF
+37BA-   A0 0E       LDY   #$0E
+37BC-   A5 FE       LDA   $FE
+37BE-   91 EC       STA   ($EC),Y
+37C0-   C8          INY
+37C1-   A5 FF       LDA   $FF
+37C3-   91 EC       STA   ($EC),Y
+37C5-   60          RTS
+37C6-   8E F9 37    STX   $37F9
+37C9-   20 EA 39    JSR   $39EA
+37CC-   85 EC       STA   $EC
+37CE-   84 ED       STY   $ED
+37D0-   A2 02       LDX   #$02
+37D2-   20 EA 39    JSR   $39EA
+37D5-   85 EE       STA   $EE
+37D7-   84 EF       STY   $EF
+37D9-   A0 10       LDY   #$10
+37DB-   88          DEY
+37DC-   B1 EC       LDA   ($EC),Y
+37DE-   91 EE       STA   ($EE),Y
+37E0-   88          DEY
+37E1-   10 F9       BPL   $37DC
+37E3-   A2 02       LDX   #$02
+37E5-   20 BA 38    JSR   $38BA
+37E8-   A2 01       LDX   #$01
+37EA-   20 4B 39    JSR   $394B
+37ED-   AE F9 37    LDX   $37F9
+37F0-   20 FF 39    JSR   $39FF
+37F3-   A2 02       LDX   #$02
+37F5-   20 32 39    JSR   $3932
+37F8-   60          RTS
+37F9-   00          BRK
+37FA-   85 EE       STA   $EE
+37FC-   84 EF       STY   $EF
+37FE-   A0 00       LDY   #$00
+3800-   B1 EE       LDA   ($EE),Y
+3802-   AA          TAX
+3803-   8E 93 38    STX   $3893
+3806-   20 EA 39    JSR   $39EA
+3809-   85 EC       STA   $EC
+380B-   84 ED       STY   $ED
+380D-   A0 01       LDY   #$01
+380F-   B1 EE       LDA   ($EE),Y
+3811-   48          PHA
+3812-   20 9E 34    JSR   $349E
+3815-   84 3C       STY   $3C
+3817-   A0 03       LDY   #$03
+3819-   91 EC       STA   ($EC),Y
+381B-   A5 3C       LDA   $3C
+381D-   A0 05       LDY   #$05
+381F-   91 EC       STA   ($EC),Y
+3821-   A0 06       LDY   #$06
+3823-   A5 FE       LDA   $FE
+3825-   91 EC       STA   ($EC),Y
+3827-   A5 FF       LDA   $FF
+3829-   C8          INY
+382A-   91 EC       STA   ($EC),Y
+382C-   68          PLA
+382D-   18          CLC
+382E-   69 01       ADC   #$01
+3830-   20 9E 34    JSR   $349E
+3833-   A0 08       LDY   #$08
+3835-   A5 FE       LDA   $FE
+3837-   91 EC       STA   ($EC),Y
+3839-   C8          INY
+383A-   A5 FF       LDA   $FF
+383C-   91 EC       STA   ($EC),Y
+383E-   A0 03       LDY   #$03
+3840-   B1 EE       LDA   ($EE),Y
+3842-   AA          TAX
+3843-   88          DEY
+3844-   B1 EE       LDA   ($EE),Y
+3846-   20 83 37    JSR   $3783
+3849-   A0 02       LDY   #$02
+384B-   91 EC       STA   ($EC),Y
+384D-   8A          TXA
+384E-   88          DEY
+384F-   91 EC       STA   ($EC),Y
+3851-   A0 04       LDY   #$04
+3853-   B1 EE       LDA   ($EE),Y
+3855-   A0 04       LDY   #$04
+3857-   91 EC       STA   ($EC),Y
+3859-   AE 93 38    LDX   $3893
+385C-   20 BA 38    JSR   $38BA
+385F-   AE 93 38    LDX   $3893
+3862-   20 4B 39    JSR   $394B
+3865-   A0 00       LDY   #$00
+3867-   A9 80       LDA   #$80
+3869-   91 EC       STA   ($EC),Y
+386B-   AE 93 38    LDX   $3893
+386E-   20 32 39    JSR   $3932
+3871-   A2 03       LDX   #$03
+3873-   A0 05       LDY   #$05
+3875-   B1 EC       LDA   ($EC),Y
+3877-   95 86       STA   $86,X
+3879-   88          DEY
+387A-   CA          DEX
+387B-   10 F8       BPL   $3875
+387D-   A2 03       LDX   #$03
+387F-   A0 0D       LDY   #$0D
+3881-   B5 86       LDA   $86,X
+3883-   91 EC       STA   ($EC),Y
+3885-   88          DEY
+3886-   CA          DEX
+3887-   10 F8       BPL   $3881
+3889-   A0 0B       LDY   #$0B
+388B-   B1 EC       LDA   ($EC),Y
+388D-   18          CLC
+388E-   69 01       ADC   #$01
+3890-   91 EC       STA   ($EC),Y
+3892-   60          RTS
+3893-   00          BRK
+3894-   8E B9 38    STX   $38B9
+3897-   20 EA 39    JSR   $39EA
+389A-   85 EC       STA   $EC
+389C-   84 ED       STY   $ED
+389E-   20 BA 38    JSR   $38BA
+38A1-   AE B9 38    LDX   $38B9
+38A4-   20 4B 39    JSR   $394B
+38A7-   AE B9 38    LDX   $38B9
+38AA-   A9 00       LDA   #$00
+38AC-   9D C1 3A    STA   $3AC1,X
+38AF-   20 32 39    JSR   $3932
+38B2-   AE B9 38    LDX   $38B9
+38B5-   20 FF 39    JSR   $39FF
+38B8-   60          RTS
+38B9-   00          BRK
+38BA-   8E 31 39    STX   $3931
+38BD-   A9 00       LDA   #$00
+38BF-   9D C1 3A    STA   $3AC1,X
+38C2-   CA          DEX
+38C3-   10 FA       BPL   $38BF
+38C5-   AE 31 39    LDX   $3931
+38C8-   A9 80       LDA   #$80
+38CA-   9D C1 3A    STA   $3AC1,X
+38CD-   E0 00       CPX   #$00
+38CF-   F0 5C       BEQ   $392D
+38D1-   20 EA 39    JSR   $39EA
+38D4-   85 30       STA   $30
+38D6-   84 31       STY   $31
+38D8-   20 69 39    JSR   $3969
+38DB-   A9 B5       LDA   #$B5
+38DD-   A0 3A       LDY   #$3A
+38DF-   20 8A 32    JSR   $328A
+38E2-   20 C9 39    JSR   $39C9
+38E5-   A0 02       LDY   #$02
+38E7-   AD 31 39    LDA   $3931
+38EA-   0A          ASL
+38EB-   0A          ASL
+38EC-   AA          TAX
+38ED-   B1 30       LDA   ($30),Y
+38EF-   9D B5 3A    STA   $3AB5,X
+38F2-   C8          INY
+38F3-   E8          INX
+38F4-   E8          INX
+38F5-   18          CLC
+38F6-   71 30       ADC   ($30),Y
+38F8-   9D B5 3A    STA   $3AB5,X
+38FB-   C8          INY
+38FC-   CA          DEX
+38FD-   B1 30       LDA   ($30),Y
+38FF-   9D B5 3A    STA   $3AB5,X
+3902-   C8          INY
+3903-   E8          INX
+3904-   E8          INX
+3905-   18          CLC
+3906-   71 30       ADC   ($30),Y
+3908-   38          SEC
+3909-   E9 01       SBC   #$01
+390B-   9D B5 3A    STA   $3AB5,X
+390E-   AE 31 39    LDX   $3931
+3911-   A9 B5       LDA   #$B5
+3913-   A0 3A       LDY   #$3A
+3915-   20 8A 32    JSR   $328A
+3918-   20 C9 39    JSR   $39C9
+391B-   90 10       BCC   $392D
+391D-   CE 31 39    DEC   $3931
+3920-   F0 0B       BEQ   $392D
+3922-   AE 31 39    LDX   $3931
+3925-   BD C1 3A    LDA   $3AC1,X
+3928-   30 E4       BMI   $390E
+392A-   CA          DEX
+392B-   10 F8       BPL   $3925
+392D-   AE 31 39    LDX   $3931
+3930-   60          RTS
+3931-   00          BRK
+3932-   BD C1 3A    LDA   $3AC1,X
+3935-   10 10       BPL   $3947
+3937-   20 EA 39    JSR   $39EA
+393A-   85 30       STA   $30
+393C-   84 31       STY   $31
+393E-   A0 00       LDY   #$00
+3940-   B1 30       LDA   ($30),Y
+3942-   10 03       BPL   $3947
+3944-   20 09 3A    JSR   $3A09
+3947-   CA          DEX
+3948-   10 E8       BPL   $3932
+394A-   60          RTS
+394B-   8E 67 39    STX   $3967
+394E-   A2 00       LDX   #$00
+3950-   8E 68 39    STX   $3968
+3953-   BD C1 3A    LDA   $3AC1,X
+3956-   10 03       BPL   $395B
+3958-   20 56 3A    JSR   $3A56
+395B-   E8          INX
+395C-   8E 68 39    STX   $3968
+395F-   EC 67 39    CPX   $3967
+3962-   90 EF       BCC   $3953
+3964-   F0 ED       BEQ   $3953
+3966-   60          RTS
+3967-   00          BRK
+3968-   00          BRK
+3969-   86 97       STX   $97
+396B-   8E C0 03    STX   $03C0
+396E-   85 93       STA   $93
+3970-   84 94       STY   $94
+3972-   8A          TXA
+3973-   0A          ASL
+3974-   0A          ASL
+3975-   18          CLC
+3976-   69 B5       ADC   #$B5
+3978-   85 95       STA   $95
+397A-   A9 3A       LDA   #$3A
+397C-   69 00       ADC   #$00
+397E-   85 96       STA   $96
+3980-   A2 00       LDX   #$00
+3982-   A0 0A       LDY   #$0A
+3984-   B1 93       LDA   ($93),Y
+3986-   81 95       STA   ($95,X)
+3988-   18          CLC
+3989-   A9 02       LDA   #$02
+398B-   65 95       ADC   $95
+398D-   85 95       STA   $95
+398F-   90 02       BCC   $3993
+3991-   E6 96       INC   $96
+3993-   B1 93       LDA   ($93),Y
+3995-   C8          INY
+3996-   18          CLC
+3997-   71 93       ADC   ($93),Y
+3999-   38          SEC
+399A-   E9 01       SBC   #$01
+399C-   81 95       STA   ($95,X)
+399E-   C8          INY
+399F-   A5 95       LDA   $95
+39A1-   D0 02       BNE   $39A5
+39A3-   C6 96       DEC   $96
+39A5-   C6 95       DEC   $95
+39A7-   C0 0E       CPY   #$0E
+39A9-   90 D9       BCC   $3984
+39AB-   38          SEC
+39AC-   A5 93       LDA   $93
+39AE-   E9 10       SBC   #$10
+39B0-   85 93       STA   $93
+39B2-   B0 02       BCS   $39B6
+39B4-   C6 94       DEC   $94
+39B6-   38          SEC
+39B7-   A5 95       LDA   $95
+39B9-   E9 06       SBC   #$06
+39BB-   85 95       STA   $95
+39BD-   B0 02       BCS   $39C1
+39BF-   C6 96       DEC   $96
+39C1-   C6 97       DEC   $97
+39C3-   10 BD       BPL   $3982
+39C5-   AE C0 03    LDX   $03C0
+39C8-   60          RTS
+39C9-   85 93       STA   $93
+39CB-   84 94       STY   $94
+39CD-   4E E9 39    LSR   $39E9
+39D0-   AC 31 39    LDY   $3931
+39D3-   88          DEY
+39D4-   B1 93       LDA   ($93),Y
+39D6-   19 C1 3A    ORA   $3AC1,Y
+39D9-   99 C1 3A    STA   $3AC1,Y
+39DC-   0D E9 39    ORA   $39E9
+39DF-   8D E9 39    STA   $39E9
+39E2-   88          DEY
+39E3-   10 EF       BPL   $39D4
+39E5-   0E E9 39    ASL   $39E9
+39E8-   60          RTS
+39E9-   00          BRK
+39EA-   8E C0 03    STX   $03C0
+39ED-   A9 10       LDA   #$10
+39EF-   20 51 32    JSR   $3251
+39F2-   18          CLC
+39F3-   69 85       ADC   #$85
+39F5-   48          PHA
+39F6-   98          TYA
+39F7-   69 3A       ADC   #$3A
+39F9-   A8          TAY
+39FA-   68          PLA
+39FB-   AE C0 03    LDX   $03C0
+39FE-   60          RTS
+39FF-   A9 00       LDA   #$00
+3A01-   A0 0F       LDY   #$0F
+3A03-   91 EC       STA   ($EC),Y
+3A05-   88          DEY
+3A06-   10 FB       BPL   $3A03
+3A08-   60          RTS
+3A09-   8E 55 3A    STX   $3A55
+3A0C-   20 EA 39    JSR   $39EA
+3A0F-   85 30       STA   $30
+3A11-   84 31       STY   $31
+3A13-   A0 01       LDY   #$01
+3A15-   B1 30       LDA   ($30),Y
+3A17-   AA          TAX
+3A18-   88          DEY
+3A19-   A9 80       LDA   #$80
+3A1B-   91 30       STA   ($30),Y
+3A1D-   20 C4 3A    JSR   $3AC4
+3A20-   85 D2       STA   $D2
+3A22-   84 D3       STY   $D3
+3A24-   20 CE 3A    JSR   $3ACE
+3A27-   85 D4       STA   $D4
+3A29-   84 D5       STY   $D5
+3A2B-   A2 03       LDX   #$03
+3A2D-   A0 05       LDY   #$05
+3A2F-   B1 30       LDA   ($30),Y
+3A31-   95 86       STA   $86,X
+3A33-   88          DEY
+3A34-   CA          DEX
+3A35-   10 F8       BPL   $3A2F
+3A37-   A2 03       LDX   #$03
+3A39-   A0 09       LDY   #$09
+3A3B-   B1 30       LDA   ($30),Y
+3A3D-   95 93       STA   $93,X
+3A3F-   88          DEY
+3A40-   CA          DEX
+3A41-   10 F8       BPL   $3A3B
+3A43-   A0 0E       LDY   #$0E
+3A45-   B1 30       LDA   ($30),Y
+3A47-   85 97       STA   $97
+3A49-   C8          INY
+3A4A-   B1 30       LDA   ($30),Y
+3A4C-   85 98       STA   $98
+3A4E-   20 CB 30    JSR   $30CB
+3A51-   AE 55 3A    LDX   $3A55
+3A54-   60          RTS
+3A55-   00          BRK
+3A56-   8E 84 3A    STX   $3A84
+3A59-   20 EA 39    JSR   $39EA
+3A5C-   85 30       STA   $30
+3A5E-   84 31       STY   $31
+3A60-   A0 00       LDY   #$00
+3A62-   B1 30       LDA   ($30),Y
+3A64-   10 1A       BPL   $3A80
+3A66-   A0 0D       LDY   #$0D
+3A68-   A2 03       LDX   #$03
+3A6A-   B1 30       LDA   ($30),Y
+3A6C-   95 86       STA   $86,X
+3A6E-   88          DEY
+3A6F-   CA          DEX
+3A70-   10 F8       BPL   $3A6A
+3A72-   A0 0E       LDY   #$0E
+3A74-   B1 30       LDA   ($30),Y
+3A76-   85 93       STA   $93
+3A78-   C8          INY
+3A79-   B1 30       LDA   ($30),Y
+3A7B-   85 94       STA   $94
+3A7D-   20 AD 31    JSR   $31AD
+3A80-   AE 84 3A    LDX   $3A84
+3A83-   60          RTS
+3A84-   00          BRK
+3A85-   00          BRK
+3A86-   00          BRK
+3A87-   00          BRK
+3A88-   00          BRK
+3A89-   00          BRK
+3A8A-   00          BRK
+3A8B-   00          BRK
+3A8C-   00          BRK
+3A8D-   00          BRK
+3A8E-   00          BRK
+3A8F-   00          BRK
+3A90-   00          BRK
+3A91-   00          BRK
+3A92-   00          BRK
+3A93-   00          BRK
+3A94-   00          BRK
+3A95-   00          BRK
+3A96-   00          BRK
+3A97-   00          BRK
+3A98-   00          BRK
+3A99-   00          BRK
+3A9A-   00          BRK
+3A9B-   00          BRK
+3A9C-   00          BRK
+3A9D-   00          BRK
+3A9E-   00          BRK
+3A9F-   00          BRK
+3AA0-   00          BRK
+3AA1-   00          BRK
+3AA2-   00          BRK
+3AA3-   00          BRK
+3AA4-   00          BRK
+3AA5-   00          BRK
+3AA6-   00          BRK
+3AA7-   00          BRK
+3AA8-   00          BRK
+3AA9-   00          BRK
+3AAA-   00          BRK
+3AAB-   00          BRK
+3AAC-   00          BRK
+3AAD-   00          BRK
+3AAE-   00          BRK
+3AAF-   00          BRK
+3AB0-   00          BRK
+3AB1-   00          BRK
+3AB2-   00          BRK
+3AB3-   00          BRK
+3AB4-   00          BRK
+3AB5-   00          BRK
+3AB6-   00          BRK
+3AB7-   00          BRK
+3AB8-   00          BRK
+3AB9-   00          BRK
+3ABA-   00          BRK
+3ABB-   00          BRK
+3ABC-   00          BRK
+3ABD-   00          BRK
+3ABE-   00          BRK
+3ABF-   00          BRK
+3AC0-   00          BRK
+3AC1-   00          BRK
+3AC2-   00          BRK
+3AC3-   00          BRK
+3AC4-   8A          TXA
+3AC5-   18          CLC
+3AC6-   6D 2B 03    ADC   $032B
+3AC9-   A8          TAY
+3ACA-   AD 2A 03    LDA   $032A
+3ACD-   60          RTS
+3ACE-   20 C4 3A    JSR   $3AC4
+3AD1-   18          CLC
+3AD2-   69 80       ADC   #$80
+3AD4-   90 01       BCC   $3AD7
+3AD6-   C8          INY
+3AD7-   60          RTS
+3AD8-   20 67 DD    JSR   $DD67
+3ADB-   20 52 E7    JSR   $E752
+3ADE-   A5 51       LDA   $51
+3AE0-   20 DF 34    JSR   $34DF
+3AE3-   AA          TAX
+3AE4-   A5 50       LDA   $50
+3AE6-   8D 2A 03    STA   $032A
+3AE9-   8E 2B 03    STX   $032B
+3AEC-   4C F9 33    JMP   $33F9
+3AEF-   20 F8 E6    JSR   $E6F8
+3AF2-   8E 4A 3B    STX   $3B4A
+3AF5-   20 BE DE    JSR   $DEBE
+3AF8-   20 67 DD    JSR   $DD67
+3AFB-   20 52 E7    JSR   $E752
+3AFE-   8C 4D 3B    STY   $3B4D
+3B01-   8D 4E 3B    STA   $3B4E
+3B04-   20 BE DE    JSR   $DEBE
+3B07-   20 67 DD    JSR   $DD67
+3B0A-   20 52 E7    JSR   $E752
+3B0D-   8C 50 3B    STY   $3B50
+3B10-   A9 00       LDA   #$00
+3B12-   85 26       STA   $26
+3B14-   85 27       STA   $27
+3B16-   AD 4A 3B    LDA   $3B4A
+3B19-   2C 80 C0    BIT   $C080
+3B1C-   20 9E 34    JSR   $349E
+3B1F-   8D 53 3B    STA   $3B53
+3B22-   8C 54 3B    STY   $3B54
+3B25-   08          PHP
+3B26-   68          PLA
+3B27-   8D 52 3B    STA   $3B52
+3B2A-   AD 4D 3B    LDA   $3B4D
+3B2D-   AE 4E 3B    LDX   $3B4E
+3B30-   20 83 37    JSR   $3783
+3B33-   85 EC       STA   $EC
+3B35-   86 ED       STX   $ED
+3B37-   AD 50 3B    LDA   $3B50
+3B3A-   85 EE       STA   $EE
+3B3C-   AD 53 3B    LDA   $3B53
+3B3F-   AC 54 3B    LDY   $3B54
+3B42-   20 CC 36    JSR   $36CC
+3B45-   4C 48 3B    JMP   $3B48
+3B48-   60          RTS
+3B49-   00          BRK
+3B4A-   00          BRK
+3B4B-   00          BRK
+3B4C-   80 00       BRA   $3B4E
+3B4E-   00          BRK
+3B4F-   80 00       BRA   $3B51
+3B51-   00          BRK
+3B52-   00          BRK
+3B53-   00          BRK
+3B54-   00          BRK
+3B55-   20 F8 E6    JSR   $E6F8
+3B58-   86 EC       STX   $EC
+3B5A-   20 BE DE    JSR   $DEBE
+3B5D-   20 7B DD    JSR   $DD7B
+3B60-   20 52 E7    JSR   $E752
+3B63-   20 DF 34    JSR   $34DF
+3B66-   2C 8B C0    BIT   $C08B    rw:LCBANK1
+3B69-   2C 8B C0    BIT   $C08B    rw:LCBANK1
+3B6C-   A6 EC       LDX   $EC
+3B6E-   20 AC 37    JSR   $37AC
+3B71-   60          RTS
+3B72-   20 F8 E6    JSR   $E6F8
+3B75-   2C 8B C0    BIT   $C08B    rw:LCBANK1
+3B78-   2C 8B C0    BIT   $C08B    rw:LCBANK1
+3B7B-   20 C6 37    JSR   $37C6
+3B7E-   60          RTS
+3B7F-   20 F8 E6    JSR   $E6F8
+3B82-   8E C9 3B    STX   $3BC9
+3B85-   20 BE DE    JSR   $DEBE
+3B88-   20 F8 E6    JSR   $E6F8
+3B8B-   8E CA 3B    STX   $3BCA
+3B8E-   A9 C5       LDA   #$C5
+3B90-   20 C0 DE    JSR   $DEC0
+3B93-   20 7B DD    JSR   $DD7B
+3B96-   20 52 E7    JSR   $E752
+3B99-   8C CB 3B    STY   $3BCB
+3B9C-   8D CC 3B    STA   $3BCC
+3B9F-   20 BE DE    JSR   $DEBE
+3BA2-   20 7B DD    JSR   $DD7B
+3BA5-   20 52 E7    JSR   $E752
+3BA8-   8C CD 3B    STY   $3BCD
+3BAB-   8D CE 3B    STA   $3BCE
+3BAE-   2C 8B C0    BIT   $C08B    rw:LCBANK1
+3BB1-   2C 8B C0    BIT   $C08B    rw:LCBANK1
+3BB4-   A9 C9       LDA   #$C9
+3BB6-   A0 3B       LDY   #$3B
+3BB8-   20 FA 37    JSR   $37FA
+3BBB-   60          RTS
+3BBC-   20 F8 E6    JSR   $E6F8
+3BBF-   2C 8B C0    BIT   $C08B    rw:LCBANK1
+3BC2-   2C 8B C0    BIT   $C08B    rw:LCBANK1
+3BC5-   20 94 38    JSR   $3894
+3BC8-   60          RTS
+3BC9-   00          BRK
+3BCA-   00          BRK
+3BCB-   00          BRK
+3BCC-   00          BRK
+3BCD-   00          BRK
+3BCE-   00          BRK
+3BCF-   43          ???
+3BD0-   53          ???
+3BD1-   D4          ???
+3BD2-   49 4D       EOR   #$4D
+3BD4-   41 47       EOR   ($47,X)
+3BD6-   C5 44       CMP   $44
+3BD8-   50 C2       BVC   $3B9C
+3BDA-   4B          ???
+3BDB-   49 4C       EOR   #$4C
+3BDD-   D0 50       BNE   $3C2F
+3BDF-   55 54       EOR   $54,X
+3BE1-   D0 52       BNE   $3C35
+3BE3-   4D 4F 56    EOR   $564F
+3BE6-   D0 00       BNE   $3BE8
+3BE8-   D7          ???
+3BE9-   3A          DEC
+3BEA-   EE 3A 54    INC   $543A
+3BED-   3B          ???
+3BEE-   71 3B       ADC   ($3B),Y
+3BF0-   7E 3B BB    ROR   $BB3B,X
+3BF3-   3B          ???
+3BF4-   60          RTS

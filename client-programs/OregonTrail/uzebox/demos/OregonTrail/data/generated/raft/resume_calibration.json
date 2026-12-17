@@ -1,0 +1,208 @@
+{
+  "status": "CALIBRATED_APPROXIMATION",
+  "source_fixture_sha256": "9cedda392979970af0163c8b642207fbb0cd705b49aad0dad47ff9f381a9edfd",
+  "features_sha256": "75239a8435230e27cb12d7cf884f79ae9f2be5021230ad90be8ad5ea44f63f18",
+  "training_cases": 2300,
+  "heldout_cases": 772,
+  "phases": [
+    {
+      "phase": 0,
+      "features": [
+        "base",
+        "vars",
+        "height",
+        "source_carries",
+        "height_mod8"
+      ],
+      "weights": [
+        73775,
+        -20,
+        827,
+        6,
+        3
+      ],
+      "training_max_error_fields": 0.25325895478567234,
+      "heldout_max_error_fields": 0.2566059894304169
+    },
+    {
+      "phase": 1,
+      "features": [
+        "base",
+        "vars",
+        "population",
+        "population_bits",
+        "zeros",
+        "negative",
+        "deaths",
+        "death_indices",
+        "copied_chars",
+        "source_indices",
+        "source_bits",
+        "final_bits",
+        "loop_index_bits"
+      ],
+      "weights": [
+        7046,
+        7,
+        7048,
+        2286,
+        -244,
+        -214,
+        7506,
+        254,
+        15,
+        -2149,
+        4189,
+        -2200,
+        -65
+      ],
+      "training_max_error_fields": 0.0455079271873165,
+      "heldout_max_error_fields": 0.04533176746917205
+    },
+    {
+      "phase": 2,
+      "features": [
+        "base",
+        "vars",
+        "hp_bits",
+        "hp0",
+        "hp1",
+        "hp17",
+        "rock",
+        "rock1"
+      ],
+      "weights": [
+        56653,
+        1,
+        89,
+        -2020,
+        384,
+        -1,
+        10261,
+        71
+      ],
+      "training_max_error_fields": 0.011920140927774516,
+      "heldout_max_error_fields": 0.011920140927774516
+    }
+  ],
+  "original": [
+    {
+      "capture": "raft-resume74",
+      "tick": 16,
+      "phase_errors_fields": [
+        0.0037580739870816207,
+        -0.03141514973576042,
+        -0.03282442748091603
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 33,
+      "phase_errors_fields": [
+        0.05466823253082795,
+        0.026130358191426895,
+        0.024603640634174986
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 50,
+      "phase_errors_fields": [
+        0.07251908396946564,
+        0.07621843805049912,
+        0.07480916030534351
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 67,
+      "phase_errors_fields": [
+        0.046741045214327655,
+        0.05091015854374633,
+        0.049500880798590725
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 84,
+      "phase_errors_fields": [
+        0.07246036406341749,
+        0.04779800352319436,
+        0.046506165590135054
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 101,
+      "phase_errors_fields": [
+        0.06371109806224311,
+        0.06142102172636524,
+        0.06001174398120963
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 118,
+      "phase_errors_fields": [
+        0.06981796829125074,
+        0.06752789195537287,
+        0.06623605402231357
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 135,
+      "phase_errors_fields": [
+        0.08567234292425133,
+        0.08338226658837346,
+        0.08197298884321785
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 152,
+      "phase_errors_fields": [
+        0.0904286553141515,
+        0.08813857897827364,
+        0.08684674104521432
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 169,
+      "phase_errors_fields": [
+        0.09577216676453318,
+        0.09348209042865531,
+        0.0920728126834997
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 186,
+      "phase_errors_fields": [
+        0.07310628302994715,
+        0.0717557251908397,
+        0.07058132706987669
+      ]
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 203,
+      "phase_errors_fields": [
+        0.08091603053435115,
+        0.0795654726952437,
+        0.07827363476218438
+      ]
+    },
+    {
+      "capture": "raft-resume-stationary74",
+      "tick": 209,
+      "phase_errors_fields": [
+        -0.005930710510863183,
+        -0.007457428068115091,
+        -0.004286553141514974
+      ]
+    }
+  ],
+  "scope": "Accepted input to restored scene, original population/name loop, rock removal, box reset and next1070; graphics removal clocks excluded from fit and counted natively. Heap/GC and per-field presentation equivalence remain open."
+}

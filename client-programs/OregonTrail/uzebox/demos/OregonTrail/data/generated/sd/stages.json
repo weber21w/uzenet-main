@@ -1,0 +1,20 @@
+{
+  "total_bytes": 294912,
+  "asset_bytes": 170434,
+  "stages": [
+    {
+      "id": 1,
+      "offset": 232448,
+      "length": 61578,
+      "fnv32": 578391279,
+      "sha256": "8f6cf4d4503fadb1e8bcc98d6bb716688f5c1f753a9d4e16b5b3fba965d8e6ba"
+    },
+    {
+      "id": 2,
+      "offset": 294400,
+      "length": 61856,
+      "fnv32": 2187910465,
+      "sha256": "2e475bddcea06a469680cb9c4949cdd75f008c3f544a16ccf1ef107f1b024fbb"
+    }
+  ]
+}

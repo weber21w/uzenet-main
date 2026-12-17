@@ -1,0 +1,111 @@
+Oregon Trail Uzebox — Pass 85: arrival category scoring rules
+
+Release: default/OREGON85.UZE, 356864 bytes
+SHA256: 4cac7a092b5be58cab4ae462ce931a6259bc7d3267086018ad3ffec5079bd624
+Deploy only this padded UZE. packrom dependency= contains the complete asset
+payload and both embedded programs. Repeatable gameplay remains resident;
+no ordinary hunt/rest/trade/info/menu action gains a programming boundary.
+
+Corrected behavior
+------------------
+The arrival page previously displayed unscaled category points beside a total
+that already included the occupation multiplier. It also omitted END's half-ox
+rounding from the displayed oxen row. The total formula itself was already
+correct. WIN625 multiplies each category and the total; END50050 serializes
+I(2)+.5 before WIN reads the rounded oxen count. The corrected page now displays
+those final values, so its eight categories sum to its total.
+
+OregonArrivalPoints implements one category at a time; OregonArrivalScore sums
+that same function. The page and terminal Top Ten processing therefore share
+the arithmetic. Score computation does not modify party/inventory/RNG. Wide
+native 32-bit totals remain supported. Category labels, layout, multiplier
+label and input flow are unchanged. The original base-then-scaled reveal is
+still adapted as one final summary; no presentation/timing parity is claimed.
+
+Independent original evidence
+-------------------------------
+A new read-only score observer runs the supplied complete TAS through the
+unmodified, hash-verified original Virtu DLL. It captures END50050/50060 and
+WIN130/199/305/310/610/625/630 with original RAM/language-card snapshots. Every
+one of 124755968 low-RAM bytes across 30458 frames matches the existing full
+original replay. No guest math/code or firmware is patched. The original banker
+result remains 1798: [1500,50,32,18,8,0,20,170].
+
+A development-only 6502 oracle executes untouched original END50050..50070 and
+WIN130/140/305/625/630 instructions, including Applesoft numeric serialization,
+health classification, half-ox rounding, occupation redistribution and rating.
+Four real captured semantic phases independently match the original replay.
+Additional cases seed labeled numeric inputs and source-line entry pointers;
+they are not claimed as complete reachable games. The original SPACE routine
+receives an actual key latch after clearing it; guest opcodes are unchanged.
+This oracle is not part of the Uzebox runtime or normal stored-fixture tests.
+
+The fixture contains the real TAS result, 288 structured boundaries and 1024
+deterministic random inputs: all occupations, four health classes, population
+and alive-mask variants, 644 half-ox cases, cash thresholds, bullet/food integer
+thresholds, byte/word inventory boundaries and fractional health. Production C
+matches all 10504 final category values, every total and original rating outcome.
+The 165-byte party (including inventory/RNG/half-ox flag) stays unchanged.
+Invalid categories return zero and the existing wider native API is checked.
+The old page would disagree in 1089 fixture cases; its final total was correct.
+
+Actual AVR evidence
+--------------------
+The new debugger test reads the decimal strings passed by number() to the
+actual renderer, rather than merely calling a host copy of the formula. Its
+initial overland-arrival party checkpoints are labeled seeds. All eight
+category values match for banker/carpenter/farmer; the three totals are
+1798/3246/7869 and ratings 2/1/0. Both half-ox cases match rounded oxen points.
+The occupation labels and sums also match. Whole party/RNG, FLASH and EEPROM
+remain unchanged while displaying the page. Breakpoints guard the bootloader
+programming request and every bootloader SPM opcode; zero hits occur.
+
+Each case then takes the existing terminal return to the menu (an allowed
+chapter boundary), enters a name through the keyboard path and declines score
+changes. The real menu recomputes and persists the exact source total/rating
+in its CRC-valid EEPROM Top Ten overlay. The complete returned party matches.
+Joypad advance and keyboard name entry operate in the same run.
+
+The final UZE also passes party/toll/arrival transfer, raft sound/mute and three
+resident-hunt regressions. Hunts execute in the journey program, preserve FLASH
+and EEPROM, and trigger no programming/SPM. Linked HGR dispatch checks pass
+262144 paths in both changed programs; raft glyph, S24 coefficients/reader and
+UART/audio checks pass in the normal build. Normal preflight includes scoring,
+terminal-save fault tests, trade/journal, daily/event/RNG, input and packaging.
+No raft timing model, coefficient, renderer or delay is changed in this pass.
+
+Packaging and budgets
+----------------------
+Menu 45972/61440 (15468 free); journey 61432/61440 (8 free);
+raft 61194/61440 (246 free). Static SRAM 2560/2816/3072.
+The refactor frees 206 bytes in raft; menu grows 340 bytes because it also links
+the shared score calculation. Release remains 356864 bytes. The 170434-byte
+asset prefix and embedded journey UZE are byte-identical to Pass84. Its prior
+continuous route and paired-trade evidence remains applicable to those unchanged
+components; neither full-route nor paired-player play is rerun here. Menu and
+raft change and have the scoring/terminal/regression evidence described above.
+Hash-bound release, ELFs, source snapshot, fixture/results and logs are archived
+under tests/build/parity-score85/.
+
+Reproduce
+---------
+  make -C default
+  python3 tools/verify_score_rules.py
+  python3 tools/test_score_rules_emulator.py --emulator /path/to/cuzebox
+  python3 tools/test_party_raft_emulator.py --emulator /path/to/cuzebox
+Optional original-evidence regeneration uses the local reference setup:
+  python3 tools/replay_reference_tas.py --output tests/build/tas-replay/score85 --tail 180 --score-trace --no-publish
+  python3 tools/build_score_rules_vectors.py
+Only development regeneration needs the original core/firmware and local 6502
+CPU source. The distributed UZE needs no external runtime data files.
+
+Authenticity exceptions
+-----------------------
+This closes the demonstrated numeric score-row gap and adds bounded source-rule
+verification. It does not establish every gameplay branch, every reachable
+inventory/history, or full 1:1 gameplay. WIN layout, two-pass occupation reveal,
+progressive printing and startup/arrival/score clocks remain presentation
+exceptions (A005/A007/A012/A023). Raft timing stays at the user's accepted best
+effort; fractional-field tuning or rendering redesign is out of scope. Existing
+A001 color, analog audio, broader rare/hunting branches and physical hardware
+remain unverified. The TAS total remains 1798 rather than changing game balance.

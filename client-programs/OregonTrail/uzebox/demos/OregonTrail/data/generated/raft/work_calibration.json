@@ -1,0 +1,370 @@
+{
+  "status": "CALIBRATED_APPROXIMATION",
+  "source_fixture_sha256": "0c49628d0074760bd62b3631cd60b109e5ca1453d0b5f45a5b90f2651d523c43",
+  "feature_source_sha256": "276a765e44d42520c1468740811fa950544fd919a34961c2cd89351eb00ce899",
+  "feature_names": [
+    "base",
+    "vars",
+    "TCexp",
+    "firstN",
+    "active0",
+    "spawn0",
+    "bottom0",
+    "xexp0",
+    "yexp0",
+    "active1",
+    "spawn1",
+    "bottom1",
+    "xexp1",
+    "yexp1",
+    "left",
+    "right",
+    "clamp",
+    "hp0",
+    "hp17",
+    "move",
+    "shore",
+    "lowcoord",
+    "hpexp",
+    "firstKE",
+    "late",
+    "test0",
+    "test1",
+    "contact",
+    "firstbox",
+    "cull0",
+    "cull1",
+    "sign_start",
+    "sign_stop",
+    "trail_start",
+    "firstsign",
+    "sign",
+    "trail",
+    "sign_copy",
+    "trail_copy"
+  ],
+  "coefficients": [
+    [
+      60499,
+      93,
+      -30,
+      3981,
+      17386,
+      49423,
+      -2732,
+      20,
+      36,
+      19716,
+      50995,
+      -2711,
+      19,
+      17
+    ],
+    [
+      40028,
+      -2,
+      4090,
+      7925,
+      7547,
+      2358,
+      -10037,
+      -10601,
+      61955,
+      5288,
+      120,
+      259
+    ],
+    [
+      26886,
+      -3,
+      4067,
+      -7759,
+      65816,
+      66966,
+      -5611,
+      15491
+    ],
+    [
+      58690,
+      66,
+      11422,
+      32658,
+      35130,
+      12272,
+      12678,
+      14207,
+      4094,
+      21255,
+      7834,
+      21433,
+      21735,
+      41,
+      47
+    ]
+  ],
+  "phase_reports": [
+    {
+      "phase": 0,
+      "terms": [
+        [
+          "base",
+          60499
+        ],
+        [
+          "TCexp",
+          93
+        ],
+        [
+          "vars",
+          -30
+        ],
+        [
+          "firstN",
+          3981
+        ],
+        [
+          "active0",
+          17386
+        ],
+        [
+          "spawn0",
+          49423
+        ],
+        [
+          "bottom0",
+          -2732
+        ],
+        [
+          "xexp0",
+          20
+        ],
+        [
+          "yexp0",
+          36
+        ],
+        [
+          "active1",
+          19716
+        ],
+        [
+          "spawn1",
+          50995
+        ],
+        [
+          "bottom1",
+          -2711
+        ],
+        [
+          "xexp1",
+          19
+        ],
+        [
+          "yexp1",
+          17
+        ]
+      ],
+      "training_max_error_fields": 0.09412800939518497,
+      "holdout_max_error_fields": 0.08267762771579565
+    },
+    {
+      "phase": 1,
+      "terms": [
+        [
+          "base",
+          40028
+        ],
+        [
+          "vars",
+          -2
+        ],
+        [
+          "firstKE",
+          4090
+        ],
+        [
+          "left",
+          7925
+        ],
+        [
+          "right",
+          7547
+        ],
+        [
+          "clamp",
+          2358
+        ],
+        [
+          "hp0",
+          -10037
+        ],
+        [
+          "hp17",
+          -10601
+        ],
+        [
+          "move",
+          61955
+        ],
+        [
+          "shore",
+          5288
+        ],
+        [
+          "lowcoord",
+          120
+        ],
+        [
+          "hpexp",
+          259
+        ]
+      ],
+      "training_max_error_fields": 0.06834997064004697,
+      "holdout_max_error_fields": 0.06788021139166177
+    },
+    {
+      "phase": 2,
+      "terms": [
+        [
+          "base",
+          26886
+        ],
+        [
+          "vars",
+          -3
+        ],
+        [
+          "late",
+          4067
+        ],
+        [
+          "shore",
+          -7759
+        ],
+        [
+          "test0",
+          65816
+        ],
+        [
+          "test1",
+          66966
+        ],
+        [
+          "contact",
+          -5611
+        ],
+        [
+          "firstbox",
+          15491
+        ]
+      ],
+      "training_max_error_fields": 0.030240751614797418,
+      "holdout_max_error_fields": 0.02413388138578978
+    },
+    {
+      "phase": 3,
+      "terms": [
+        [
+          "base",
+          58690
+        ],
+        [
+          "vars",
+          66
+        ],
+        [
+          "move",
+          11422
+        ],
+        [
+          "active0",
+          32658
+        ],
+        [
+          "active1",
+          35130
+        ],
+        [
+          "cull0",
+          12272
+        ],
+        [
+          "cull1",
+          12678
+        ],
+        [
+          "sign_start",
+          14207
+        ],
+        [
+          "sign_stop",
+          4094
+        ],
+        [
+          "trail_start",
+          21255
+        ],
+        [
+          "firstsign",
+          7834
+        ],
+        [
+          "sign",
+          21433
+        ],
+        [
+          "trail",
+          21735
+        ],
+        [
+          "sign_copy",
+          41
+        ],
+        [
+          "trail_copy",
+          47
+        ]
+      ],
+      "training_max_error_fields": 0.0924251321197886,
+      "holdout_max_error_fields": 0.09336465061655902
+    }
+  ],
+  "training_cases": 3059,
+  "heldout_cases": 1002,
+  "heldout_max_phase_errors_fields": [
+    0.08267762771579565,
+    0.10763358778625955,
+    0.10798590722254844,
+    0.11749853200234879
+  ],
+  "continuous": [
+    {
+      "capture": "raft-work-probe70",
+      "bodies": 225,
+      "max_phase_errors_fields": [
+        0.09518496770405167,
+        0.09759248385202583,
+        0.10041103934233706,
+        0.09823840281855549
+      ],
+      "max_body_error_fields": 0.09823840281855549,
+      "accumulated_body_error_fields": 1.2864944216089251
+    },
+    {
+      "capture": "raft-work-drift70",
+      "bodies": 219,
+      "max_phase_errors_fields": [
+        0.09518496770405167,
+        0.11379917792131533,
+        0.11661773341162654,
+        0.11544333529066353
+      ],
+      "max_body_error_fields": 0.11544333529066353,
+      "accumulated_body_error_fields": 0.08267762771579579
+    }
+  ],
+  "terminal_decision_cycles": {
+    "900": 12162,
+    "950": 17943
+  },
+  "scope": "BASIC overhead estimated from live source work paths; graphics clocks separately exact. Numeric overhead residuals remain. No runtime sequence indexed by replay tick or seed."
+}

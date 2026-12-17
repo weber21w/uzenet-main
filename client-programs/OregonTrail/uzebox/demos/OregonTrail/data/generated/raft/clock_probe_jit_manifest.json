@@ -1,0 +1,9 @@
+{
+  "engineering_only": true,
+  "original_rom_sha256": "aab38a03ca8deabbb2f868733148c2efd6f655a59cd9c5d058ef3e0b7aa86a1a",
+  "profile_snapshots_sha256": "6bd97e34569ca8f86984068bd2d17ebfd42564c9199d215b9994304f212af209",
+  "selected_instruction_pcs": 376,
+  "dispatch_entries": 103,
+  "profile_cycle_fraction": 0.4546728805327174,
+  "cold_targets": "Full original interpreter fallback"
+}

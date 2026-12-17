@@ -1,0 +1,56 @@
+{
+  "rom_sha256": "aab38a03ca8deabbb2f868733148c2efd6f655a59cd9c5d058ef3e0b7aa86a1a",
+  "routines": "RND EFAE -> multiply E97F -> INT EC23 -> store EB2B",
+  "cpu_source": "py65 MPU6502",
+  "cases": [
+    {
+      "seed_before": "5100fe959c",
+      "seed_after": "7e12bc92be",
+      "scale": 65535,
+      "old_projection_result": 9390,
+      "original_result": 9391
+    },
+    {
+      "seed_before": "52688208c7",
+      "seed_after": "7f679ce79d",
+      "scale": 65535,
+      "old_projection_result": 29645,
+      "original_result": 29646
+    },
+    {
+      "seed_before": "7a296d5440",
+      "seed_after": "7e77bcf7be",
+      "scale": 65535,
+      "old_projection_result": 15854,
+      "original_result": 15855
+    },
+    {
+      "seed_before": "4c1dff76a5",
+      "seed_after": "7f095e895f",
+      "scale": 65535,
+      "old_projection_result": 17582,
+      "original_result": 17583
+    },
+    {
+      "seed_before": "4f218724ac",
+      "seed_after": "7e1f849f86",
+      "scale": 65535,
+      "old_projection_result": 10208,
+      "original_result": 10209
+    },
+    {
+      "seed_before": "5d61670af0",
+      "seed_after": "7f573ed73f",
+      "scale": 65535,
+      "old_projection_result": 27550,
+      "original_result": 27551
+    },
+    {
+      "seed_before": "4d62703fbc",
+      "seed_after": "7b1780978d",
+      "scale": 65535,
+      "old_projection_result": 1211,
+      "original_result": 1212
+    }
+  ]
+}

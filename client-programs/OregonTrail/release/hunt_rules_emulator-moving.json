@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "rom_sha256": "71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af",
+  "fixture": "hunt_moving_original.json",
+  "fixture_sha256": "52a5fe3e7304bb7afbe292f4a5b74b0d9cf3554bf814783994379e276f62c05c",
+  "ticks": 2500,
+  "bullets_left": 149,
+  "raw_meat": 0,
+  "programming_or_spm_hits": 0,
+  "flash_bytes_unchanged": 65536,
+  "eeprom_bytes_unchanged": 2048,
+  "scope": "Actual packed AVR run: one initial hunt RNG seed, then only source accepted logical input events at the control boundary. No later gameplay/RNG corrections. Every pre-tick hunter/actor/shot/ammo/meat/kill/RNG state and final result match. Display-field key delivery, seed-clock phase and variable original raster timing are accepted platform approximations; this does not claim wall-clock input equivalence."
+}

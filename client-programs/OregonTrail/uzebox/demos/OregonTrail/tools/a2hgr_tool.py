@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Apple II HGR conversion / preview helpers for the Uzebox Oregon Trail port.
+
+No third-party modules are required.  Preview output is binary PPM (P6).
+The target DAC byte order is Uzebox BBGGGRRR.
+"""
+from __future__ import annotations
+import argparse
+from pathlib import Path
+
+W, H, BPR = 280, 192, 40
+PAGE_BYTES = 8192
+LINEAR_BYTES = BPR * H
+
+# Approximate Apple II colors, then quantized for Uzebox BBGGGRRR.
+RGB = {
+    "black":  (0x00, 0x00, 0x00),
+    "white":  (0xFF, 0xFF, 0xFF),
+    "purple": (0xC7, 0x34, 0xFF),
+    "green":  (0x38, 0xCB, 0x00),
+    "blue":   (0x0D, 0x67, 0xFF),
+    "orange": (0xF2, 0x5E, 0x00),
+}
+
+def bbgggrrr(rgb):
+    r, g, b = rgb
+    rr = round(r * 7 / 255)
+    gg = round(g * 7 / 255)
+    bb = round(b * 3 / 255)
+    return ((bb & 3) << 6) | ((gg & 7) << 3) | (rr & 7)
+
+DAC = {k: bbgggrrr(v) for k, v in RGB.items()}
+
+def hgr_offset(y: int) -> int:
+    if not 0 <= y < H:
+        raise ValueError(y)
+    return ((y & 0x07) << 10) | ((y & 0x38) << 4) | ((y & 0xC0) >> 1)
+
+def raw_to_linear(page: bytes) -> bytes:
+    if len(page) != PAGE_BYTES:
+        raise ValueError(f"raw HGR page must be {PAGE_BYTES} bytes")
+    out = bytearray(LINEAR_BYTES)
+    for y in range(H):
+        src = hgr_offset(y)
+        out[y*BPR:(y+1)*BPR] = page[src:src+BPR]
+    return bytes(out)
+
+def linear_to_raw(linear: bytes) -> bytes:
+    if len(linear) != LINEAR_BYTES:
+        raise ValueError(f"linear HGR must be {LINEAR_BYTES} bytes")
+    out = bytearray(PAGE_BYTES)
+    for y in range(H):
+        dst = hgr_offset(y)
+        out[dst:dst+BPR] = linear[y*BPR:(y+1)*BPR]
+    return bytes(out)
+
+def color_for_bit(line: bytes, x: int, exact_boundary: bool = True) -> str:
+    byte_x, bit = divmod(x, 7)
+    cur = line[byte_x]
+    if not ((cur >> bit) & 1):
+        return "black"
+    left_on = False
+    right_on = False
+    if x > 0:
+        lbx, lb = divmod(x - 1, 7)
+        left_on = bool((line[lbx] >> lb) & 1)
+    if x + 1 < W:
+        rbx, rb = divmod(x + 1, 7)
+        right_on = bool((line[rbx] >> rb) & 1)
+    if not exact_boundary:
+        if bit == 0:
+            left_on = False
+        if bit == 6:
+            right_on = False
+    if left_on or right_on:
+        return "white"
+    phase = (cur >> 7) & 1
+    if x & 1:
+        return "orange" if phase else "green"
+    return "blue" if phase else "purple"
+
+def render_rgb(linear: bytes, exact_boundary: bool = True) -> bytes:
+    if len(linear) != LINEAR_BYTES:
+        raise ValueError(f"linear HGR must be {LINEAR_BYTES} bytes")
+    out = bytearray(W * H * 3)
+    p = 0
+    for y in range(H):
+        line = linear[y*BPR:(y+1)*BPR]
+        for x in range(W):
+            c = RGB[color_for_bit(line, x, exact_boundary)]
+            out[p:p+3] = bytes(c)
+            p += 3
+    return bytes(out)
+
+def write_ppm(path: Path, rgb: bytes, scale: int = 1):
+    if scale == 1:
+        body = rgb
+        ww, hh = W, H
+    else:
+        ww, hh = W * scale, H * scale
+        body = bytearray(ww * hh * 3)
+        src_stride = W * 3
+        dst = 0
+        for y in range(H):
+            row = rgb[y*src_stride:(y+1)*src_stride]
+            expanded = bytearray()
+            for x in range(W):
+                px = row[x*3:x*3+3]
+                expanded.extend(px * scale)
+            for _ in range(scale):
+                body[dst:dst+len(expanded)] = expanded
+                dst += len(expanded)
+        body = bytes(body)
+    path.write_bytes(f"P6\n{ww} {hh}\n255\n".encode() + body)
+
+def lut_entry(raw: int, byte_parity: int, exact_left=0, exact_right=0):
+    # Seven visible bytes + one pad byte.  Byte parity is needed because every
+    # Apple HGR byte spans 7 pixels and therefore flips global x parity.
+    bits = raw & 0x7F
+    phase = (raw >> 7) & 1
+    vals = []
+    for bit in range(7):
+        on = (bits >> bit) & 1
+        if not on:
+            name = "black"
+        else:
+            left = ((bits >> (bit-1)) & 1) if bit > 0 else exact_left
+            right = ((bits >> (bit+1)) & 1) if bit < 6 else exact_right
+            if left or right:
+                name = "white"
+            else:
+                xpar = byte_parity ^ (bit & 1)
+                if xpar:
+                    name = "orange" if phase else "green"
+                else:
+                    name = "blue" if phase else "purple"
+        vals.append(DAC[name])
+    vals.append(0)
+    return vals
+
+def generate_lut(exact_boundary: bool) -> bytes:
+    out = bytearray()
+    if exact_boundary:
+        for variant in range(8):
+            byte_parity = variant & 1
+            left = (variant >> 1) & 1
+            right = (variant >> 2) & 1
+            for raw in range(256):
+                out.extend(lut_entry(raw, byte_parity, left, right))
+    else:
+        for byte_parity in range(2):
+            for raw in range(256):
+                out.extend(lut_entry(raw, byte_parity, 0, 0))
+    return bytes(out)
+
+def write_asm_inc(path: Path, data: bytes, label: str):
+    lines = ["; Generated by tools/a2hgr_tool.py -- do not hand edit",
+             ".section .progmem.data,\"a\",@progbits",
+             ".balign 256",
+             f".global {label}",
+             f"{label}:"]
+    for i in range(0, len(data), 16):
+        chunk = data[i:i+16]
+        lines.append("    .byte " + ",".join(f"0x{x:02X}" for x in chunk))
+    path.write_text("\n".join(lines) + "\n")
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("linearize")
+    p.add_argument("input", type=Path)
+    p.add_argument("output", type=Path)
+    p = sub.add_parser("delinerize")
+    p.add_argument("input", type=Path)
+    p.add_argument("output", type=Path)
+    p = sub.add_parser("preview")
+    p.add_argument("input", type=Path)
+    p.add_argument("output", type=Path)
+    p.add_argument("--linear", action="store_true")
+    p.add_argument("--fast-boundaries", action="store_true")
+    p.add_argument("--scale", type=int, default=2)
+    p = sub.add_parser("lut")
+    p.add_argument("output", type=Path)
+    p.add_argument("--exact-boundary", action="store_true")
+    p.add_argument("--asm", action="store_true")
+    p.add_argument("--label", default="a2hgr_lut")
+    ns = ap.parse_args()
+
+    if ns.cmd == "linearize":
+        ns.output.write_bytes(raw_to_linear(ns.input.read_bytes()))
+    elif ns.cmd == "delinerize":
+        ns.output.write_bytes(linear_to_raw(ns.input.read_bytes()))
+    elif ns.cmd == "preview":
+        src = ns.input.read_bytes()
+        linear = src if ns.linear else raw_to_linear(src)
+        rgb = render_rgb(linear, exact_boundary=not ns.fast_boundaries)
+        write_ppm(ns.output, rgb, max(1, ns.scale))
+    elif ns.cmd == "lut":
+        data = generate_lut(ns.exact_boundary)
+        if ns.asm:
+            write_asm_inc(ns.output, data, ns.label)
+        else:
+            ns.output.write_bytes(data)
+        print(f"wrote {len(data)} bytes; DAC={{{', '.join(f'{k}:0x{v:02X}' for k,v in DAC.items())}}}")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())

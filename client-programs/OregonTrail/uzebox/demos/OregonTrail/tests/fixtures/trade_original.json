@@ -1,0 +1,1117 @@
+{
+  "source": "Original Virtu TAS replay; TRADE.LIB 50010..50040",
+  "rng_tsv_sha256": "6caac3b219876e589510b522fff2fcc30d82489cbe201c72d6601c59f7bc9b2a",
+  "snapshots_sha256": "2526c2b67577e34fd382e46631035bcd17c7fbd166424cdcfa359205f48b6489",
+  "scope": "One observed no-offer trade, four RNG draws, subsequent rest day and arrivals through Oregon via Green River, Snake River guide and Barlow",
+  "offer": {
+    "give_item": 2,
+    "receive_item": 3,
+    "give_count": 205,
+    "receive_count": 1,
+    "status": 0,
+    "female": 0,
+    "capacity_exceeded": true
+  },
+  "calls": [
+    {
+      "frame": "9389",
+      "line": "50010",
+      "argument": "8100000000",
+      "seed_before": "80542C3FC9",
+      "seed_after": "7F1A78152D"
+    },
+    {
+      "frame": "9390",
+      "line": "50010",
+      "argument": "8100000000",
+      "seed_before": "7F1A78152D",
+      "seed_after": "7F6980E3B5"
+    },
+    {
+      "frame": "9395",
+      "line": "50011",
+      "argument": "8100000000",
+      "seed_before": "7F6980E3B5",
+      "seed_after": "80615696A6"
+    },
+    {
+      "frame": "9406",
+      "line": "50027",
+      "argument": "8100000000",
+      "seed_before": "80615696A6",
+      "seed_after": "7F051CFF3F"
+    }
+  ],
+  "guide_offer": {
+    "frame": 23092,
+    "clothing": 2,
+    "seed_before": "803b8513f5",
+    "seed_after": "7d7e3a0425"
+  },
+  "checkpoints": {
+    "departure": {
+      "frame": 3840,
+      "state": {
+        "random_state": "7c1a00ca79",
+        "date": [
+          1848,
+          4,
+          1
+        ],
+        "landmark": 0,
+        "next_landmark": 1,
+        "miles": 0.0,
+        "remaining": 102.0,
+        "health": 0.0,
+        "water": 3.46236967574805,
+        "snow": 0.0,
+        "fatigue": 0,
+        "weather": 2,
+        "temperature": 2,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          9.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1989.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "before_trade": {
+      "frame": 9291,
+      "state": {
+        "random_state": "80542c3fc9",
+        "date": [
+          1848,
+          4,
+          15
+        ],
+        "landmark": 2,
+        "next_landmark": 3,
+        "miles": 221.0,
+        "remaining": 83.0,
+        "health": 41.90722906589508,
+        "water": 0.792079123435542,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 3,
+        "temperature": 3,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          9.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1779.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          4.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          9.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "no_offer": {
+      "frame": 9417,
+      "state": {
+        "random_state": "7f051cff3f",
+        "date": [
+          1848,
+          4,
+          15
+        ],
+        "landmark": 2,
+        "next_landmark": 3,
+        "miles": 221.0,
+        "remaining": 83.0,
+        "health": 41.90722906589508,
+        "water": 0.792079123435542,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 3,
+        "temperature": 3,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          9.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1779.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          4.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          9.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "after_trade_day": {
+      "frame": 9551,
+      "state": {
+        "random_state": "80228237bd",
+        "date": [
+          1848,
+          4,
+          16
+        ],
+        "landmark": 2,
+        "next_landmark": 3,
+        "miles": 221.0,
+        "remaining": 83.0,
+        "health": 38.71650615334511,
+        "water": 0.7128712111152709,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 3,
+        "temperature": 3,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          9.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1764.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          4.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          8.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "fort_kearney": {
+      "frame": 10200,
+      "state": {
+        "random_state": "801e9b93ad",
+        "date": [
+          1848,
+          4,
+          19
+        ],
+        "landmark": 3,
+        "next_landmark": 3,
+        "miles": 304.0,
+        "remaining": 0.0,
+        "health": 48.00433297455311,
+        "water": 0.51968311262317,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 2,
+        "temperature": 2,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          9.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1719.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          4.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          5.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "chimney_rock": {
+      "frame": 11880,
+      "state": {
+        "random_state": "806fb9a890",
+        "date": [
+          1848,
+          4,
+          26
+        ],
+        "landmark": 4,
+        "next_landmark": 4,
+        "miles": 554.0,
+        "remaining": 0.0,
+        "health": 60.37954060733318,
+        "water": 1.1685628215782344,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 6,
+        "temperature": 2,
+        "precip": 1,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          9.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1614.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          0.0,
+          30.0,
+          0.0
+        ]
+      }
+    },
+    "fort_laramie": {
+      "frame": 13200,
+      "state": {
+        "random_state": "7f67182d7d",
+        "date": [
+          1848,
+          4,
+          29
+        ],
+        "landmark": 5,
+        "next_landmark": 5,
+        "miles": 640.0,
+        "remaining": 0.0,
+        "health": 60.27668508887291,
+        "water": 0.8518822966143489,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 3,
+        "temperature": 3,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          9.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1569.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          0.0,
+          30.0,
+          0.0
+        ]
+      }
+    },
+    "independence_rock": {
+      "frame": 15120,
+      "state": {
+        "random_state": "803e3495c7",
+        "date": [
+          1848,
+          5,
+          9
+        ],
+        "landmark": 6,
+        "next_landmark": 6,
+        "miles": 829.9999995231628,
+        "remaining": 0.0,
+        "health": 94.25952181220055,
+        "water": 0.29703299002721906,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 4,
+        "temperature": 4,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          9.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1419.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          6.0,
+          7.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          8.0,
+          3.0,
+          0.0
+        ]
+      }
+    },
+    "south_pass": {
+      "frame": 16320,
+      "state": {
+        "random_state": "7d137d5d5d",
+        "date": [
+          1848,
+          5,
+          14
+        ],
+        "landmark": 7,
+        "next_landmark": 7,
+        "miles": 931.9999995231628,
+        "remaining": 0.0,
+        "health": 86.52010500431061,
+        "water": 0.1753950102138333,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 3,
+        "temperature": 3,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          6.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1344.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          6.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          3.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "green_river_arrival": {
+      "frame": 17280,
+      "state": {
+        "random_state": "8077baa1bf",
+        "date": [
+          1848,
+          5,
+          17
+        ],
+        "landmark": 9,
+        "next_landmark": 9,
+        "miles": 988.9999995231628,
+        "remaining": 0.0,
+        "health": 101.94315654039383,
+        "water": 0.1278629624284804,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 2,
+        "temperature": 2,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          6.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1299.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          7.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          0.0,
+          8.0,
+          0.0
+        ]
+      }
+    },
+    "green_river_crossed": {
+      "frame": 18449,
+      "state": {
+        "random_state": "80548cb292",
+        "date": [
+          1848,
+          5,
+          18
+        ],
+        "landmark": 9,
+        "next_landmark": 9,
+        "miles": 988.9999995231628,
+        "remaining": 0.0,
+        "health": 92.74884086847305,
+        "water": 0.11507666617399082,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 2,
+        "temperature": 2,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          6.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1284.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          7.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          0.0,
+          7.0,
+          0.0
+        ]
+      }
+    },
+    "fort_hall": {
+      "frame": 19920,
+      "state": {
+        "random_state": "7d763e6d95",
+        "date": [
+          1848,
+          5,
+          25
+        ],
+        "landmark": 10,
+        "next_landmark": 10,
+        "miles": 1132.9999985694885,
+        "remaining": 0.0,
+        "health": 122.47069999575615,
+        "water": 0.36284081265330315,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 2,
+        "temperature": 2,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          6.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1179.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          7.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          7.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "soda_springs": {
+      "frame": 20880,
+      "state": {
+        "random_state": "7f040b3509",
+        "date": [
+          1848,
+          5,
+          28
+        ],
+        "landmark": 11,
+        "next_landmark": 11,
+        "miles": 1189.9999985694885,
+        "remaining": 0.0,
+        "health": 108.25114026665688,
+        "water": 0.26451095228549093,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 2,
+        "temperature": 2,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          6.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          1134.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          7.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          4.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "snake_river_arrival": {
+      "frame": 22800,
+      "state": {
+        "random_state": "803b8513f5",
+        "date": [
+          1848,
+          6,
+          13
+        ],
+        "landmark": 12,
+        "next_landmark": 12,
+        "miles": 1371.9999980926514,
+        "remaining": 0.0,
+        "health": 42.23301522433758,
+        "water": 0.04901441338006407,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 3,
+        "temperature": 3,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          6.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          894.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "snake_river_crossed": {
+      "frame": 24120,
+      "state": {
+        "random_state": "80535e3eae",
+        "date": [
+          1848,
+          6,
+          14
+        ],
+        "landmark": 12,
+        "next_landmark": 12,
+        "miles": 1371.9999980926514,
+        "remaining": 0.0,
+        "health": 38.00971369445324,
+        "water": 0.04411297204205766,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 3,
+        "temperature": 3,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          4.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          879.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "fort_boise": {
+      "frame": 25320,
+      "state": {
+        "random_state": "802de012f2",
+        "date": [
+          1848,
+          6,
+          19
+        ],
+        "landmark": 13,
+        "next_landmark": 13,
+        "miles": 1485.9999980926514,
+        "remaining": 0.0,
+        "health": 57.31005580723286,
+        "water": 0.026048268853628542,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 3,
+        "temperature": 3,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          4.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          804.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          30.0,
+          0.0,
+          0.0,
+          30.0
+        ]
+      }
+    },
+    "blue_mountains": {
+      "frame": 27120,
+      "state": {
+        "random_state": "7f6b7ccb65",
+        "date": [
+          1848,
+          6,
+          27
+        ],
+        "landmark": 14,
+        "next_landmark": 14,
+        "miles": 1645.9999980926514,
+        "remaining": 0.0,
+        "health": 63.556914418935776,
+        "water": 0.1293109254911542,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 4,
+        "temperature": 4,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          4.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          704.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          30.0,
+          0.0,
+          0.0,
+          30.0
+        ]
+      }
+    },
+    "the_dalles": {
+      "frame": 28560,
+      "state": {
+        "random_state": "7e344ba652",
+        "date": [
+          1848,
+          7,
+          4
+        ],
+        "landmark": 16,
+        "next_landmark": 16,
+        "miles": 1770.9999980926514,
+        "remaining": 0.0,
+        "health": 71.25972214341164,
+        "water": 0.06184901476080995,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 5,
+        "temperature": 5,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 862.2000000476837,
+        "items": [
+          8.0,
+          4.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          599.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          30.0,
+          0.0,
+          0.0,
+          30.0
+        ]
+      }
+    },
+    "arrival": {
+      "frame": 29760,
+      "state": {
+        "random_state": "8025aadc99",
+        "date": [
+          1848,
+          7,
+          9
+        ],
+        "landmark": 17,
+        "next_landmark": 17,
+        "miles": 1870.9999980926514,
+        "remaining": 0.0,
+        "health": 70.58995333313942,
+        "water": 0.03652122471248731,
+        "snow": 0.0,
+        "fatigue": 0.0,
+        "weather": 4,
+        "temperature": 4,
+        "precip": 0,
+        "pace": 3,
+        "rations": 1,
+        "survivors": 5,
+        "cash_dollars": 853.2000000476837,
+        "items": [
+          8.0,
+          4.0,
+          0.0,
+          3.0,
+          3.0,
+          3.0,
+          524.0
+        ],
+        "names": [
+          "a",
+          "Sara",
+          "Mary",
+          "Beth",
+          "John"
+        ],
+        "conditions": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "durations": [
+          0.0,
+          30.0,
+          0.0,
+          0.0,
+          30.0
+        ]
+      }
+    }
+  }
+}

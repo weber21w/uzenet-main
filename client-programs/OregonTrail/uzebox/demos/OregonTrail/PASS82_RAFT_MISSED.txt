@@ -1,0 +1,108 @@
+Oregon Trail Uzebox — Pass 82: missed-landing preparation, dialog and resume
+
+Release: default/OREGON85.UZE, 356864 bytes
+SHA256: d4f6dde2ceb9c266e012dc172e268d190c489a4c2238da3b224cbf0cded64fed
+Deploy only this padded UZE. packrom dependency= contains all assets and both
+embedded programs. Hunting, rest, trading, information screens and ordinary
+menu/back actions remain resident. No new flash-loading boundary is introduced.
+
+Original source and runtime evidence
+------------------------------------
+FLOAT 950 rolls cargo losses at V=.5, opens 800 only if Z is nonzero, and proceeds
+to 960 without the collision path's sound sweep or population-compaction loop.
+The previous port applied losses and displayed the completed window immediately.
+It now budgets actual loss work, follows the timed drawing stages, discards
+pre-poll acknowledgments and budgets restoration before entering the final glide.
+The quiet branch still consumes its source loss-roll time, without a popup.
+
+The unmodified stationary Virtu capture raft-progress-stationary81 supplies a
+real 950 checkpoint and independently observed ready state. The full-instruction
+oracle matches its 1,389,469 source cycles, active RAM, and language-card RAM.
+It reports 502,175 cycles preparing losses before 800 and 887,294 cycles building
+the dialog. Source accepted-input -> 960 is 129,373 cycles. One original path and
+2,048 labeled source-boundary mutations are stored in raft_missed_original.json.gz.
+The mutations vary inventory, RNG seeds and prior scalar/array histories using
+fresh 1070 donors redirected to the existing 950 statement. They do not modify
+guest opcodes and are not claimed as new complete original games.
+
+Production C matches every inventory/RNG result, including 214 quiet cases,
+without additional game random draws. The loss estimate uses native RND/FAC
+work and live inventory/text features, without a tick/movie lookup.516 complete
+cases, including the original, are held out from fitting. The shared 750 drawing
+model uses a virtual preamble offset; the full-GUI estimator retains a measured
+13,664-cycle correction for the 950 header. This is calibrated timing, not an
+exact BASIC interpreter or a proved derivation of every residual instruction.
+
+Across 65 dialog-source probes, production C matches 1,313 intermediate HGR
+images. Maximum combined drawing-stage residual is 0.249208 original fields;
+input-ready residual is 0.162126 fields. The roll estimator's 2,049-case maximum
+is 0.300881 fields. The existing rectangle-restore model is reused without
+compaction; its maximum missed-landing residual is 0.145508 fields. On the real
+original path, ready and restore estimates differ by 0.095127 and 0.089137 fields.
+Empty cases have no drawing stages. These are operation endpoints, not a claim
+of every intermediate scanline or partial glyph matching the Apple II.
+
+Resident size and performance
+-----------------------------
+The resident numeric graphics art now removes an identical 170-byte sprite and
+maps two-byte words through a shared dictionary. All 1,046 virtual source bytes
+are reconstructed exactly from 684 table bytes; the generator asserts the full
+round trip. This changes no source graphics-cycle charges or DPB semantics.
+All 4,096 numeric boundary cases and 444 continuous source bodies still match,
+including tests that overwrite shared audio scratch between every call.
+
+Timing and drawing share the same plural/singular labels. All existing loss
+weights fit signed 16-bit values and are narrowed with generator range guards;
+their products and sums remain signed 32-bit. No weights or collision estimates
+are changed. These lossless savings fit the new behavior with more raft room
+than Pass 81. The existing AVR glyph assembly remains the drawing hot path;
+linked checks cover 14,912 cases, call-saved registers and >=19-clock SPI gaps.
+The HGR dispatcher retains 262,144 checked 28-clock paths; UART/audio checks
+cover 3,456 linked instruction cases. Static SRAM remains 3,072 bytes for raft.
+
+Actual AVR verification
+------------------------
+See tests/build/parity-missed82/validation.json and matching emulator reports
+for the final ROM's guarded drawing stages, input/restore timing and regressions.
+The stationary run continues naturally through 209 and 226 with only the initial
+The Dalles party seeded; later game, RNG, graphics and timing state are not
+injected. Separate quiet/stocked terminal probes verify full party/RNG results,
+frozen rocks and glide positions 16,17, plus unchanged FLASH and EEPROM.
+The final guarded AVR runs match 340 original intermediate images: all 13 drift
+collision dialogs through fatal 219, stationary 209 and missed 226. The 360 drawing
+batches have zero active-HGR overlap and zero late/overrun counts; peak is
+61,208 AVR clocks against 72,800 reserved. Maximum stage/ready errors are
+1.445332/0.943453 original fields. The missed gate opens within 0.590 fields;
+restoration completes in 7 fields versus the original 7.596771. Early simultaneous
+keyboard/joypad acknowledgments expire, a fresh press works, and restoring the
+scene leaves FLASH/EEPROM unchanged. Collision input probes preserve queued
+steering and observe 453 untouched stack bytes. Party/audio/mute/arrival and
+three resident hunts pass; hunts hit zero flash/SPM guards.
+
+Build and deployment
+---------------------
+Menu 45,632/61,440; journey 61,432/61,440 (8 free); raft 61,222/61,440 (218 free).
+Static SRAM 2,560/2,816/3,072. Release 356,864 bytes. Menu executable, embedded
+journey UZE and 170,434-byte asset prefix are identical to Pass 81. Prior route
+and paired-player trade evidence carries by component identity; those are not
+new Pass 82 measurements. Only the embedded raft program/directory changes.
+
+Normal verification needs stored fixtures, not the original emulator/firmware:
+  make -C default preflight
+  python3 tools/verify_raft_missed.py
+  python3 tools/test_raft_progress_emulator.py --emulator /path/to/cuzebox --missed
+  python3 tools/test_raft_progress_emulator.py --emulator /path/to/cuzebox --all
+  python3 tools/test_raft_missed_emulator.py --emulator /path/to/cuzebox
+The optional vector generator/calibrator use local original reference material
+and NumPy; none of that is needed by the deployed UZE.
+
+Authenticity exceptions
+-----------------------
+A023 remains open for calibrated clocks, arbitrary heap/GC states, transient
+pixels within drawing batches, broader terminal/loading/arrival clocks and
+physical hardware. Missed-landing 950 preparation, progressive presentation and
+input/restore gates now have bounded source/AVR evidence; full terminal scene
+cadence and arbitrary histories remain unproven. A001 cross-byte display color,
+analog audio and broader hunting/rare branches remain open. Full 1:1 gameplay
+has not been established. No original firmware/interpreter or captured period
+sequence is embedded in the runtime release.

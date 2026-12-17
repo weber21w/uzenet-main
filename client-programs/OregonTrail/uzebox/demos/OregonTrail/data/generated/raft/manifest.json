@@ -1,0 +1,26 @@
+{
+  "total_bytes": 24086,
+  "parts": [
+    {
+      "name": "RIVER.PCK",
+      "offset": 0,
+      "length": 7680,
+      "sha256": "2e3fab9090399c473bd12ad8c970abaccfe8322ecd5d91ded3fb86761224683e"
+    },
+    {
+      "name": "L16.PCK",
+      "offset": 7680,
+      "length": 7680,
+      "sha256": "ec7ecfb190550c3a387f8ae0ba2bad2758e7377cf7ed8532a43cb6b931efa641"
+    },
+    {
+      "name": "L17.PCK",
+      "offset": 15360,
+      "length": 7680,
+      "sha256": "b53f52659abd50ea5e04b94c5daf8388854f7b581ded16a7613a141646124fdd"
+    }
+  ],
+  "sprite_source": "reference/extracted/side2/ORSPRITE.IMA",
+  "sprite_offset": 23040,
+  "sha256": "5cc530f1577adee1d979d019bcef45faa29338deb193ab51840fdb8fb02b7571"
+}

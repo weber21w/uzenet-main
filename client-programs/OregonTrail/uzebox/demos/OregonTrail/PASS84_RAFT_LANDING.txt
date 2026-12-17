@@ -1,0 +1,117 @@
+Oregon Trail Uzebox — Pass 84: final river picture and pre-disk gate
+
+Release: default/OREGON85.UZE, 356864 bytes
+SHA256: 44d04639b44c8810eefb4e37278a72d6fdd6db056f08d4520af205a2c9e39d5f
+Deploy only this padded UZE. packrom dependency= contains all assets and both
+embedded programs. Repeatable hunt/rest/trade/info/menu actions remain resident;
+no flash-loading boundary or hunting cooldown is added.
+
+Corrected behavior
+------------------
+FLOAT 900 always executes PUTP0 at RX(17),RY(17) before disk checks and loading.
+Previously a normal landing jumped straight to the arrival landscape, skipping
+this final picture and its preparation/hold time. The missed path also omitted
+the final 900 PUTP/tail after the newly timed 960 glide. Both paths now execute
+that live numeric graphics call, paint the matching saved-background picture,
+and retain the fractional clock through the pre-disk 33000 boundary. The two
+paths share their blank/draw/resume helper with 960. Ordinary overland arrival
+still bypasses river presentation, as it did before.
+
+The setup is 22061 source clocks, the post-draw tail 31324, and graphics cycles
+are counted from the actual prior DPB rather than fitted or fixed. The final
+source picture changes 104 HGR bytes in the natural normal landing; the missed
+path redraws an already visible 17-position image. Party, inventory, RNG and
+trail tick are unchanged through the new gate. Disk reads and WIN startup after
+33000 remain outside this timing implementation and its accuracy claim.
+
+New original-game evidence
+--------------------------
+The supplied TAS's 28693-frame prefix is retained. A controller-only FLOAT
+variant cancels initial drift and presses DOWN after 205, landing at 206. No guest
+RAM, ROM, machine code or original core is patched. The fresh observer captures
+900 entry, numeric draw entry/return, and pre-disk 33000 in the verified original
+Virtu 1.10.0 DLL. Normal path: picture 49069 clocks after 900, gate 80393. The original
+missed path supplies the second independent boundary: picture 55037, gate 86361.
+The oracle independently matches source instruction cycles, HGR, DPB, active
+RAM and language-card RAM at these boundaries. HGR/page2 mode remains active
+through the recorded normal transition. 142114816 low-RAM bytes through frame
+34696 match the prior stationary capture exactly, before the added DOWN input.
+
+Nine additional, explicitly labeled 1170->900/HP17 source-boundary mutations
+exercise prior visible/invisible raft and rock histories. They are not nine
+complete original games. Production C matches all 11 final HGR frames, all 48-byte
+DPB endpoints and all 11 numeric graphics clocks. Setup/tail constants match
+all these measured instruction paths exactly. This is bounded evidence, not
+an assertion about every possible heap or prior-input history.
+
+Resident assembly and lossless storage
+---------------------------------------
+The previous raft program had 10 bytes free. 199 existing clock coefficients
+now occupy signed 24-bit flash values, preserving every integer exactly; products
+and sums remain signed 32-bit. No timing model is refitted. A 16-byte AVR routine
+reads three LPM bytes and sign-extends the result, using only call-clobbered
+registers. It takes 17 clocks, preserves r1 and call-saved registers, and needs
+no SPI, data SRAM, runtime file or interpreter.
+
+The linked-instruction verifier checks 8800 value/pointer cases, including every
+byte value, sign boundaries, random values and four flash-page positions. It
+also decodes the actual linked table bytes and compares all 199 coefficients
+and feature indices with their existing JSON calibration values. Normal native
+preflight rechecks the original work/resume/dialog/progressive/glide models.
+The conversion is range-checked and idempotent; each optional calibrator calls
+the same packer. No NumPy or original firmware is needed for stored-fixture tests.
+Packing alone reduces raft 61430->61236 bytes; the final landing behavior brings
+it to 61400, leaving 40 application bytes. The assembly glyph writer and original
+28-clock HGR dispatcher are retained. Their linked checks, UART/audio timing,
+SPI exclusions and existing resident-gameplay regressions are also run.
+
+Actual AVR evidence
+--------------------
+Both routes run from the initial The Dalles party using controller/keyboard
+input only, without later game, RNG, timing or sprite-state injection. Normal
+landing reaches206; stationary play passes collision 209 and missed landing 226.
+The new final pictures exactly match the original framebuffers, including the
+104 changed normal-landing bytes. The whole party/RNG remains unchanged across
+900 and FLASH/EEPROM comparisons and programming/SPM guards pass.
+
+Native display uses bounded blank/draw/resume batches. The measured final
+picture is 4 fields after entry on both routes, versus source 2.881327/3.231767.
+The pre-disk gate is 5 fields, versus source 4.720669/5.071110. Maximum checkpoint
+error is 1.118673 original fields; it is not a claim of frame/scanline 1:1 parity.
+The final ROM also passes all 171 glide frames and 340 dialog images. All
+360 drawing batches pass active-HGR exclusion, with peak 61,208/72,800 AVR
+clocks. Early acknowledgment and queued-arrow tests pass; input probes retain
+459 untouched stack bytes. Party/audio/mutes/arrival and three resident hunts
+pass. Hunts hit zero flash programming/SPM guards and preserve FLASH/EEPROM.
+Hash-bound evidence is archived in tests/build/parity-landing84/.
+
+Packaging and budgets
+----------------------
+Menu 45632/61440; journey 61432/61440 (8 free); raft 61400/61440 (40 free).
+Static SRAM 2560/2816/3072. The release remains 356864 bytes. The170434-byte asset
+prefix, menu executable and embedded journey are byte-identical to Pass83.
+Previous route and paired-player trade evidence carries by component identity;
+no new full-route or paired-player run is claimed. The dependency directory and
+embedded raft program change; deployment requires only OREGON85.UZE.
+
+Reproduce
+---------
+  make -C default preflight
+  python3 tools/verify_raft_landing.py
+  python3 tools/verify_raft_s24_asm.py default/raft-stage/stage.elf
+  python3 tools/test_raft_landing_emulator.py --emulator /path/to/cuzebox
+Original evidence regeneration is optional and uses local reference inputs:
+  python3 tools/build_raft_reference_movie.py --landing
+  python3 tools/replay_reference_tas.py --movie tests/build/tas-replay/raft_landing.bk2 --output tests/build/tas-replay/raft-landing84 --tail 0 --raft-landing-trace --no-publish
+  python3 tools/build_raft_landing_vectors.py
+
+Authenticity exceptions
+-----------------------
+A023 now has bounded 900 picture/DPB and pre-disk timing evidence, in addition
+to 960. Exact frame-internal drawing, arbitrary input/heap/GC states, 33000 disk
+checks/read timing, WIN startup/arrival/score presentation and hardware remain
+open. New setup/tail constants are measured on 11 paths; actual AVR presentation
+still differs by up to 1.119 fields. A001 display-color adjacency, analog audio
+and broader hunting/rare branches remain open. Full 1:1 gameplay has not been
+established. No repeatable action is chainloaded, and no reference firmware or
+new external runtime data file is included or required.

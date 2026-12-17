@@ -1,0 +1,114 @@
+Oregon Trail Uzebox — Pass 86: complete alternate river branches
+
+Verification update: production gameplay code and release bytes are unchanged
+from Pass85. No divergence was found in the four branches checked here.
+Release: default/OREGON85.UZE, 356864 bytes
+SHA256: 4cac7a092b5be58cab4ae462ce931a6259bc7d3267086018ad3ffec5079bd624
+Deploy only this padded UZE. The appended packrom dependency contains all assets
+and both embedded programs. Repeatable gameplay remains resident.
+
+New original-game evidence
+--------------------------
+Four keyboard-only movies retain the original supplied TAS prefix, then choose
+alternate river actions. Kansas variants retain5556 frames; Green variants
+retain17595. All prefix low-RAM bytes match the hash-verified original full
+replay:22757376 bytes per Kansas variant and72069120 per Green variant. Movies
+boot the verified original disks/firmware in the unmodified Virtu1.10 DLL. No
+guest RAM, code, RNG, firmware, core or savestate is patched.
+
+The read-only observer records initial river entry, each camp-menu return,
+method/accepted-ferry entry, resolved outcome, first bank completion, completed
+animation, individual TOMB calls, and actual return after3505 synchronizes PF.
+The original draws, daily updates and physical input frames remain unchanged.
+Native/AVR comparison begins from a labeled initial river checkpoint, then
+executes each scenario without further game/RNG/state injections. These are
+complete river branches; they are not four new continuous port journeys.
+
+Confirmed outcomes
+------------------
+Kansas ford: April9; one ox, three wheels and833 food lost; five survivors;
+1036 food remain; final RNG80265c88d5. Failed-ford recovery uses75 strokes,
+172 draws rather than the success path's114 strokes/228 draws.
+
+Kansas ferry: the actual offer is six days for$5. Accepting it reaches April15,
+1779 food, $857.20 and five survivors; RNG7e7bc2167e. All six waiting-day updates
+are executed in the original game, not composed using the port as an oracle.
+
+Green ford: May17; all eight oxen, one clothing, three wheels, two axles,
+three tongues and30 food lost. Four members drown; one survivor and1269 food
+remain; RNG8023971ba5. The four original TOMB calls exercise repeated swapped-in
+drowned members, name/condition/duration compaction and retained cached factors.
+
+Green float after nine camp days: May27; two wheels and365 food lost, one member
+drowns, four survivors and784 food remain; RNG800a96a7c6. Nine original camp days
+plus the float's rest day are included. The failed float stops after the first
+53 bank strokes/106 draws, without successful-crossing or ford-recovery work.
+
+Native production checks
+------------------------
+Production river/daily/journey code matches all four outcomes, geometry,
+calendar, inventory/cash, full stored five-byte health/water/snow/fatigue/miles/
+remaining values, weather, RNG, names, conditions/durations, population and
+cached clothing/speed/food/ration factors. All nine camp-menu states match.
+Host linker wrapping observes, without replacing, actual production animation
+RNG calls: all678 individual five-byte results match across317 strokes.
+First-bank and completed-animation state match; drowning compaction matches
+the actual post3505 returned state.
+
+During a loss, the original temporarily holds changed food in I(8) while PF
+still contains the pre-loss value. The fixture explicitly compares I(8) during
+resolution/animation; its separate returned capture compares synchronized PF.
+This bookkeeping distinction is not hidden as a native state discrepancy.
+Normal stored-fixture preflight needs neither original firmware nor an emulator.
+The four new cases supplement, rather than replace,1536 existing isolated river
+expression cases and four original successful TAS float comparisons.
+
+Actual AVR checks
+------------------
+Each scenario boots the one-file release and follows real river menus from a
+labeled initial checkpoint: keyboard method/camp/offer choices, joypad message
+acknowledgments, live animation, result display, acknowledgment and compaction.
+Numeric states match before selection, after each camp, at the ferry offer,
+after animation, and immediately after real compaction before the caller starts
+a new leg and refreshes factors. A disassembly-derived breakpoint observes that
+return boundary without patching the application or injecting gameplay state.
+
+All four remain in the journey executable. Programming-request and every
+bootloader SPM opcode are guarded. There are zero hits, all65536 FLASH bytes and
+all2048 EEPROM bytes remain unchanged. All four actual result screenshots are
+archived. Full project preflight, including score, daily/event/RNG, trade/journal,
+input, assembly/timing source and one-file packaging checks, passes.
+
+Packaging and budgets
+----------------------
+Menu45972/61440 (15468 free); journey61432/61440 (8 free);
+raft61194/61440 (246 free). Static SRAM2560/2816/3072.
+The release, all three executable images and appended assets are byte-identical
+to Pass85. No new runtime data, performance cost, flash boundary or timing
+adjustment is introduced. Hash-bound source, movies, manifests, original river
+snapshots, fixture/results, logs, ELFs and UZE are in tests/build/parity-river86/.
+
+Reproduce
+---------
+  make -C default preflight
+  python3 tools/verify_river_branches.py
+  python3 tools/test_river_branches_emulator.py --emulator /path/to/cuzebox
+Optional original-capture regeneration uses the local reference setup:
+  python3 tools/build_river_reference_movies.py
+  for name in kansas-ford kansas-ferry green-ford green-float-loss; do
+    python3 tools/replay_reference_tas.py --movie tests/build/tas-replay/river86-$name.bk2 --output tests/build/tas-replay/river86-$name --tail 0 --river-trace --rng-trace --daily-trace --no-publish
+  done
+  python3 tools/build_river_branch_vectors.py
+The shell loop is development-only. Deployment still requires only OREGON85.UZE.
+
+Authenticity exceptions
+-----------------------
+A017/A020/A021/A025 now have these complete original loss/rest/death branches,
+instead of relying only on composed expression tests. This is bounded coverage,
+not all possible input/state histories or all rivers. Original ferry break-loose
+trouble, shallow/muddy/rough branches, winter/starvation/medical death, broader
+route forks and initial seed-clock/hunting real-time behavior still need complete
+original coverage. Cross-river geometry/pixels, A001 artifact color, cursor/text,
+travel animation, analog audio and physical Uzebox/Uzenet remain unverified.
+Raft timing remains the accepted best effort; it is unchanged. Full1:1 gameplay
+is not claimed, and no new continuous whole-route or paired-online test is claimed.

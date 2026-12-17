@@ -1,0 +1,212 @@
+3331-   0D 30 0D    ORA   $0D30
+3334-   48          PHA
+3335-   69 6C       ADC   #$6C
+3337-   61 72       ADC   ($72,X)
+3339-   79 0D 49    ADC   $490D,Y
+333C-   20 68 61    JSR   $6168
+333F-   76 65       ROR   $65,X
+3341-   20 62 65    JSR   $6562
+3344-   65 6E       ADC   $6E
+3346-   20 72 65    JSR   $6572
+3349-   6C 6F 63    JMP   ($636F)
+334C-   61 74       ADC   ($74,X)
+334E-   65 64       ADC   $64
+3350-   20 6F 6E    JSR   $6E6F
+3353-   20 4D 61    JSR   $614D
+3356-   72 73       ADC   ($73)
+3358-   0D 65 49    ORA   $4965
+335B-   64 69       STZ   $69
+335D-   65 64       ADC   $64
+335F-   0D 30 0D    ORA   $0D30
+3362-   0D 31 31    ORA   $3131
+3365-   31 2E       AND   ($2E),Y
+3367-   35 0D       AND   $0D,X
+3369-   5A          PHY
+336A-   65 6B       ADC   $6B
+336C-   65 0D       ADC   $0D
+336E-   44          ???
+336F-   46 47       LSR   $47
+3371-   0D 52 20    ORA   $2052
+3374-   5A          PHY
+3375-   45 4B       EOR   $4B
+3377-   45 0D       EOR   $0D
+3379-   00          BRK
+337A-   00          BRK
+337B-   00          BRK
+337C-   00          BRK
+337D-   00          BRK
+337E-   00          BRK
+337F-   00          BRK
+3380-   00          BRK
+3381-   00          BRK
+3382-   00          BRK
+3383-   00          BRK
+3384-   00          BRK
+3385-   00          BRK
+3386-   00          BRK
+3387-   00          BRK
+3388-   00          BRK
+3389-   00          BRK
+338A-   00          BRK
+338B-   00          BRK
+338C-   00          BRK
+338D-   00          BRK
+338E-   00          BRK
+338F-   00          BRK
+3390-   00          BRK
+3391-   00          BRK
+3392-   00          BRK
+3393-   00          BRK
+3394-   00          BRK
+3395-   00          BRK
+3396-   00          BRK
+3397-   00          BRK
+3398-   00          BRK
+3399-   00          BRK
+339A-   00          BRK
+339B-   00          BRK
+339C-   00          BRK
+339D-   00          BRK
+339E-   00          BRK
+339F-   00          BRK
+33A0-   00          BRK
+33A1-   00          BRK
+33A2-   00          BRK
+33A3-   00          BRK
+33A4-   00          BRK
+33A5-   00          BRK
+33A6-   00          BRK
+33A7-   00          BRK
+33A8-   00          BRK
+33A9-   00          BRK
+33AA-   00          BRK
+33AB-   00          BRK
+33AC-   00          BRK
+33AD-   00          BRK
+33AE-   00          BRK
+33AF-   00          BRK
+33B0-   00          BRK
+33B1-   00          BRK
+33B2-   00          BRK
+33B3-   00          BRK
+33B4-   00          BRK
+33B5-   00          BRK
+33B6-   00          BRK
+33B7-   00          BRK
+33B8-   00          BRK
+33B9-   00          BRK
+33BA-   00          BRK
+33BB-   00          BRK
+33BC-   00          BRK
+33BD-   00          BRK
+33BE-   00          BRK
+33BF-   00          BRK
+33C0-   00          BRK
+33C1-   00          BRK
+33C2-   00          BRK
+33C3-   00          BRK
+33C4-   00          BRK
+33C5-   00          BRK
+33C6-   00          BRK
+33C7-   00          BRK
+33C8-   00          BRK
+33C9-   00          BRK
+33CA-   00          BRK
+33CB-   00          BRK
+33CC-   00          BRK
+33CD-   00          BRK
+33CE-   00          BRK
+33CF-   00          BRK
+33D0-   00          BRK
+33D1-   00          BRK
+33D2-   00          BRK
+33D3-   00          BRK
+33D4-   00          BRK
+33D5-   00          BRK
+33D6-   00          BRK
+33D7-   00          BRK
+33D8-   00          BRK
+33D9-   00          BRK
+33DA-   00          BRK
+33DB-   00          BRK
+33DC-   00          BRK
+33DD-   00          BRK
+33DE-   00          BRK
+33DF-   00          BRK
+33E0-   00          BRK
+33E1-   00          BRK
+33E2-   00          BRK
+33E3-   00          BRK
+33E4-   00          BRK
+33E5-   00          BRK
+33E6-   00          BRK
+33E7-   00          BRK
+33E8-   00          BRK
+33E9-   00          BRK
+33EA-   00          BRK
+33EB-   00          BRK
+33EC-   00          BRK
+33ED-   00          BRK
+33EE-   00          BRK
+33EF-   00          BRK
+33F0-   00          BRK
+33F1-   00          BRK
+33F2-   00          BRK
+33F3-   00          BRK
+33F4-   00          BRK
+33F5-   00          BRK
+33F6-   00          BRK
+33F7-   00          BRK
+33F8-   00          BRK
+33F9-   00          BRK
+33FA-   00          BRK
+33FB-   00          BRK
+33FC-   00          BRK
+33FD-   00          BRK
+33FE-   00          BRK
+33FF-   00          BRK
+3400-   00          BRK
+3401-   00          BRK
+3402-   00          BRK
+3403-   00          BRK
+3404-   00          BRK
+3405-   00          BRK
+3406-   00          BRK
+3407-   00          BRK
+3408-   00          BRK
+3409-   00          BRK
+340A-   00          BRK
+340B-   00          BRK
+340C-   00          BRK
+340D-   00          BRK
+340E-   00          BRK
+340F-   00          BRK
+3410-   00          BRK
+3411-   00          BRK
+3412-   00          BRK
+3413-   00          BRK
+3414-   00          BRK
+3415-   00          BRK
+3416-   00          BRK
+3417-   00          BRK
+3418-   00          BRK
+3419-   00          BRK
+341A-   00          BRK
+341B-   00          BRK
+341C-   00          BRK
+341D-   00          BRK
+341E-   00          BRK
+341F-   00          BRK
+3420-   00          BRK
+3421-   00          BRK
+3422-   00          BRK
+3423-   00          BRK
+3424-   00          BRK
+3425-   00          BRK
+3426-   00          BRK
+3427-   00          BRK
+3428-   00          BRK
+3429-   00          BRK
+342A-   00          BRK
+342B-   00          BRK
+342C-   00          BRK

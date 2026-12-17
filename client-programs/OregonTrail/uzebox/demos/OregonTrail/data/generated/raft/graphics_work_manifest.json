@@ -1,0 +1,13 @@
+{
+  "source_sha256": "267f09ddb77a1d471cf31d6e4fca00eed32534e098a9912e5fb431cb3f0d1d66",
+  "opcodes_sha256": "2385d90845dd8e0d054642ce72abb3ab6db930e4abe0976c39e24f970eb96c54",
+  "art_bytes": 1046,
+  "art_packed_bytes": 684,
+  "art_lossless_verified": true,
+  "functions": 23,
+  "unique_instruction_pcs": 779,
+  "mutable_bytes": 117,
+  "opcode_writes": 0,
+  "generated_sha256": "415294c5f183d5102227b7574ceff7c50c8f97ffc0efdcb3bf21eddb168adbf1",
+  "scope": "Exact original DALLES numeric graphics calls; source-clock accounting only, no framebuffer pixels and no BASIC interpreter cost."
+}

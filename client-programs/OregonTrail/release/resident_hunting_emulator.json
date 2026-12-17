@@ -1,0 +1,26 @@
+{
+  "rom_sha256": "71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af",
+  "sd_input_files": [
+    "OREGON85.UZE"
+  ],
+  "hunt_return": "PASS: resident hunt results and rest days preserve inventory, names, distance and conditions",
+  "resident_hunting": {
+    "attempts": 3,
+    "control_p_lower_and_uppercase_pause_resume": true,
+    "pause_fields_verified": 80,
+    "bootloader_or_spm_hits": 0,
+    "flash_bytes_unchanged": 65536,
+    "eeprom_bytes_unchanged": 2048,
+    "background_bytes_verified_each_hunt": 7680,
+    "guards_word_addresses": [
+      30744,
+      32761
+    ],
+    "journey_resident": true,
+    "abort_inputs": [
+      "joypad B",
+      "keyboard Escape twice",
+      "joypad B"
+    ]
+  }
+}

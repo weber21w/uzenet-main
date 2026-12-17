@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "runs": [
+    {
+      "scenario": "armed",
+      "ticks": 2500,
+      "source_tick_state_rng_pixels_cycles_and_fields_unchanged": true,
+      "prefix_identical_lowram_bytes": 9363456,
+      "observed_speaker_state_edges": 0,
+      "pcm_samples_available": 0,
+      "speaker_bookkeeping_updates": 1076836,
+      "scope": "Read-only reflection observes speaker state before each original instruction. No state edges in these complete shooting runs. Headless core exposes no PCM samples here; this is not an acoustic waveform measurement. Bookkeeping updates are not counted as speaker port accesses."
+    },
+    {
+      "scenario": "moving",
+      "ticks": 2500,
+      "source_tick_state_rng_pixels_cycles_and_fields_unchanged": true,
+      "prefix_identical_lowram_bytes": 9363456,
+      "observed_speaker_state_edges": 0,
+      "pcm_samples_available": 0,
+      "speaker_bookkeeping_updates": 1139401,
+      "scope": "Read-only reflection observes speaker state before each original instruction. No state edges in these complete shooting runs. Headless core exposes no PCM samples here; this is not an acoustic waveform measurement. Bookkeeping updates are not counted as speaker port accesses."
+    }
+  ],
+  "scope": "Fresh original unmodified-core armed/moving replays reproduce all5000 frozen tick states, cycles, frame numbers and HGR hashes while adding observational speaker-state logging. This preserves old gameplay evidence; physical analog audio remains separate."
+}

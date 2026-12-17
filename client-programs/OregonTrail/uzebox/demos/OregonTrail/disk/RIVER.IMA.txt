@@ -1,0 +1,660 @@
+4000-   05 00       ORA   $00
+4002-   0E 00 19    ASL   $1900
+4005-   01 E8       ORA   ($E8,X)
+4007-   01 8D       ORA   ($8D,X)
+4009-   02          ???
+400A-   4E 03 FE    LSR   $FE03
+400D-   03          ???
+400E-   0B          ???
+400F-   26 4E       ROL   $4E
+4011-   D5 41       CMP   $41,X
+4013-   B5 01       LDA   $01,X
+4015-   85 95       STA   $95
+4017-   52 D5       EOR   ($D5)
+4019-   4B          ???
+401A-   AA          TAX
+401B-   09 8A       ORA   #$8A
+401D-   98          TYA
+401E-   90 C0       BCC   $3FE0
+4020-   81 95       STA   ($95,X)
+4022-   D4          ???
+4023-   D0 80       BNE   $3FA5
+4025-   82          ???
+4026-   4F          ???
+4027-   AA          TAX
+4028-   49 D5       EOR   #$D5
+402A-   0E F1 83    ASL   $83F1
+402D-   8B          ???
+402E-   A8          TAY
+402F-   A0 82       LDY   #$82
+4031-   8A          TXA
+4032-   88          DEY
+4033-   80 82       BRA   $3FB7
+4035-   AA          TAX
+4036-   A8          TAY
+4037-   A0 81       LDY   #$81
+4039-   95 4C       STA   $4C,X
+403B-   D5 02       CMP   $02,X
+403D-   EA          NOP
+403E-   FA          PLX
+403F-   FA          PLX
+4040-   46 FE       LSR   $FE
+4042-   12 F8       ORA   ($F8)
+4044-   F9 F8 F0    SBC   $F0F8,Y
+4047-   80 FE       BRA   $4047
+4049-   C7          ???
+404A-   93          ???
+404B-   83          ???
+404C-   C6 FC       DEC   $FC
+404E-   81 85       STA   ($85,X)
+4050-   D5 D4       CMP   $D4,X
+4052-   C0 82       CPY   #$82
+4054-   AA          TAX
+4055-   A2 48       LDX   #$48
+4057-   AA          TAX
+4058-   04 D7       TSB   $D7
+405A-   DF          ???
+405B-   FF          ???
+405C-   FF          ???
+405D-   DF          ???
+405E-   44          ???
+405F-   EF          ???
+4060-   44          ???
+4061-   DF          ???
+4062-   0F          ???
+4063-   D0 83       BNE   $3FE8
+4065-   D3          ???
+4066-   D3          ???
+4067-   83          ???
+4068-   C0 C2       CPY   #$C2
+406A-   C8          INY
+406B-   80 8A       BRA   $3FF7
+406D-   AA          TAX
+406E-   A8          TAY
+406F-   80 B1       BRA   $4022
+4071-   C5 95       CMP   $95
+4073-   46 D5       LSR   $D5
+4075-   42          ???
+4076-   AA          TAX
+4077-   02          ???
+4078-   FE BF EF    INC   $EFBF,X
+407B-   43          ???
+407C-   F7          ???
+407D-   45 FB       EOR   $FB
+407F-   10 F8       BPL   $4079
+4081-   82          ???
+4082-   FE C3 81    INC   $81C3,X
+4085-   99 81 C3    STA   $C381,Y
+4088-   FE 80 85    INC   $8580,X
+408B-   D5 D4       CMP   $D4,X
+408D-   C0 82       CPY   #$82
+408F-   8A          TXA
+4090-   A2 44       LDX   #$44
+4092-   AA          TAX
+4093-   42          ???
+4094-   D5 00       CMP   $00,X
+4096-   F5 43       SBC   $43,X
+4098-   FF          ???
+4099-   00          BRK
+409A-   BF          ???
+409B-   44          ???
+409C-   9F          ???
+409D-   43          ???
+409E-   BF          ???
+409F-   00          BRK
+40A0-   C0 42       CPY   #$42
+40A2-   D3          ???
+40A3-   0B          ???
+40A4-   83          ???
+40A5-   C1 80       CMP   ($80,X)
+40A7-   80 A0       BRA   $4049
+40A9-   80 8A       BRA   $4035
+40AB-   B2 F2       LDA   ($F2)
+40AD-   FC          ???
+40AE-   D1 99       CMP   ($99),Y
+40B0-   43          ???
+40B1-   D5 42       CMP   $42,X
+40B3-   AA          TAX
+40B4-   43          ???
+40B5-   FF          ???
+40B6-   1E C1 80    ASL   $80C1,X
+40B9-   C0 E0       CPY   #$E0
+40BB-   E0 F0       CPX   #$F0
+40BD-   F0 F8       BEQ   $40B7
+40BF-   B8          CLV
+40C0-   9E 80 82    STZ   $8280,X
+40C3-   9A          TXS
+40C4-   9A          TXS
+40C5-   98          TYA
+40C6-   8E 83 90    STX   $9083
+40C9-   C0 85       CPY   #$85
+40CB-   F5 FC       SBC   $FC,X
+40CD-   E0 A9       CPX   #$A9
+40CF-   A7          ???
+40D0-   8A          TXA
+40D1-   8A          TXA
+40D2-   A8          TAY
+40D3-   8A          TXA
+40D4-   8C AA 44    STY   $44AA
+40D7-   D5 41       CMP   $41,X
+40D9-   D7          ???
+40DA-   42          ???
+40DB-   DF          ???
+40DC-   41 D7       EOR   ($D7,X)
+40DE-   46 D5       LSR   $D5
+40E0-   12 D0       ORA   ($D0)
+40E2-   80 82       BRA   $4066
+40E4-   AA          TAX
+40E5-   A8          TAY
+40E6-   80 8A       BRA   $4072
+40E8-   FA          PLX
+40E9-   F0 D1       BEQ   $40BC
+40EB-   97          ???
+40EC-   D1 80       CMP   ($80),Y
+40EE-   91 98       STA   ($98),Y
+40F0-   D1 95       CMP   ($95),Y
+40F2-   C5 E5       CMP   $E5
+40F4-   54          ???
+40F5-   AA          TAX
+40F6-   10 A8       BPL   $40A0
+40F8-   A9 BF       LDA   #$BF
+40FA-   FF          ???
+40FB-   AA          TAX
+40FC-   A3          ???
+40FD-   AF          ???
+40FE-   82          ???
+40FF-   A2 A8       LDX   #$A8
+4101-   8C A0 AA    STY   $AAA0
+4104-   A0 AA       LDY   #$AA
+4106-   A8          TAY
+4107-   AA          TAX
+4108-   5A          PHY
+4109-   D5 81       CMP   $81,X
+410B-   D4          ???
+410C-   D5 03       CMP   $03,X
+410E-   D6 D1       DEC   $D1,X
+4110-   D4          ???
+4111-   D5 80       CMP   $80,X
+4113-   D5 D1       CMP   $D1,X
+4115-   00          BRK
+4116-   D5 C0       CMP   $C0,X
+4118-   00          BRK
+4119-   0B          ???
+411A-   21 44       AND   ($44,X)
+411C-   D5 06       CMP   $06,X
+411E-   F5 FD       SBC   $FD,X
+4120-   FF          ???
+4121-   BF          ???
+4122-   85 F5       STA   $F5
+4124-   E5 54       SBC   $54
+4126-   D5 41       CMP   $41,X
+4128-   AA          TAX
+4129-   06 CA       ASL   $CA
+412B-   F2 FA       SBC   ($FA)
+412D-   AA          TAX
+412E-   81 F1       STA   ($F1,X)
+4130-   FC          ???
+4131-   42          ???
+4132-   FF          ???
+4133-   02          ???
+4134-   F9 C1 8A    SBC   $8AC1,Y
+4137-   51 AA       EOR   ($AA),Y
+4139-   41 D5       EOR   ($D5,X)
+413B-   41 D7       EOR   ($D7,X)
+413D-   04 D3       TSB   $D3
+413F-   F0 FC       BEQ   $413D
+4141-   F1 9F       SBC   ($9F),Y
+4143-   44          ???
+4144-   BF          ???
+4145-   03          ???
+4146-   8F          ???
+4147-   C7          ???
+4148-   84 95       STY   $95
+414A-   4E D5 02    LSR   $02D5
+414D-   EA          NOP
+414E-   FA          PLX
+414F-   FA          PLX
+4150-   46 FE       LSR   $FE
+4152-   42          ???
+4153-   F8          SED
+4154-   06 F2       ASL   $F2
+4156-   80 FE       BRA   $4156
+4158-   C7          ???
+4159-   93          ???
+415A-   82          ???
+415B-   C2          ???
+415C-   4C AA 04    JMP   $04AA
+415F-   D7          ???
+4160-   DF          ???
+4161-   FF          ???
+4162-   FF          ???
+4163-   DF          ???
+4164-   44          ???
+4165-   EF          ???
+4166-   44          ???
+4167-   DF          ???
+4168-   07          ???
+4169-   D0 A3       BNE   $410E
+416B-   AB          ???
+416C-   AB          ???
+416D-   A3          ???
+416E-   C0 C6       CPY   #$C6
+4170-   C5 49       CMP   $49
+4172-   D5 42       CMP   $42,X
+4174-   AA          TAX
+4175-   02          ???
+4176-   FE BF EF    INC   $EFBF,X
+4179-   43          ???
+417A-   F7          ???
+417B-   45 FB       EOR   $FB
+417D-   09 F8       ORA   #$F8
+417F-   85 FF       STA   $FF
+4181-   C3          ???
+4182-   81 99       STA   ($99,X)
+4184-   81 C2       STA   ($C2,X)
+4186-   EA          NOP
+4187-   AC 46 AA    LDY   $AA46
+418A-   42          ???
+418B-   D5 00       CMP   $00,X
+418D-   F5 43       SBC   $43,X
+418F-   FF          ???
+4190-   00          BRK
+4191-   BF          ???
+4192-   44          ???
+4193-   9F          ???
+4194-   43          ???
+4195-   BF          ???
+4196-   00          BRK
+4197-   80 42       BRA   $41DB
+4199-   AB          ???
+419A-   04 8B       TSB   $8B
+419C-   C5 95       CMP   $95
+419E-   C5 99       CMP   $99
+41A0-   45 D5       EOR   $D5
+41A2-   42          ???
+41A3-   AA          TAX
+41A4-   43          ???
+41A5-   FF          ???
+41A6-   19 C1 80    ORA   $80C1,Y
+41A9-   C0 E0       CPY   #$E0
+41AB-   E0 F0       CPX   #$F0
+41AD-   F0 F8       BEQ   $41A7
+41AF-   B8          CLV
+41B0-   9E A0 A5    STZ   $A5A0,X
+41B3-   9D 9D 99    STA   $999D,X
+41B6-   8E 80 8A    STX   $8A80
+41B9-   88          DEY
+41BA-   A0 88       LDY   #$88
+41BC-   A2 8A       LDX   #$8A
+41BE-   CA          DEX
+41BF-   AA          TAX
+41C0-   AA          TAX
+41C1-   44          ???
+41C2-   D5 41       CMP   $41,X
+41C4-   D7          ???
+41C5-   42          ???
+41C6-   DF          ???
+41C7-   41 D7       EOR   ($D7,X)
+41C9-   4B          ???
+41CA-   D5 08       CMP   $08,X
+41CC-   D0 81       BNE   $414F
+41CE-   C4 91       CPY   $91
+41D0-   85 91       STA   $91
+41D2-   C5 95       CMP   $95
+41D4-   D5 59       CMP   $59,X
+41D6-   AA          TAX
+41D7-   06 A0       ASL   $A0
+41D9-   A2 82       LDX   #$82
+41DB-   CA          DEX
+41DC-   A8          TAY
+41DD-   A2 8A       LDX   #$8A
+41DF-   5A          PHY
+41E0-   D5 01       CMP   $01,X
+41E2-   D4          ???
+41E3-   D0 43       BNE   $4228
+41E5-   D5 C0       CMP   $C0,X
+41E7-   00          BRK
+41E8-   09 21       ORA   #$21
+41EA-   60          RTS
+41EB-   D5 02       CMP   $02,X
+41ED-   EA          NOP
+41EE-   FA          PLX
+41EF-   FA          PLX
+41F0-   46 FE       LSR   $FE
+41F2-   09 F8       ORA   #$F8
+41F4-   FA          PLX
+41F5-   FA          PLX
+41F6-   F2 82       SBC   ($82)
+41F8-   D2 D2       CMP   ($D2)
+41FA-   D0 C3       BNE   $41BF
+41FC-   C2          ???
+41FD-   4C AA 04    JMP   $04AA
+4200-   D7          ???
+4201-   DF          ???
+4202-   FF          ???
+4203-   FF          ???
+4204-   DF          ???
+4205-   44          ???
+4206-   EF          ???
+4207-   44          ???
+4208-   DF          ???
+4209-   01 D0       ORA   ($D0,X)
+420B-   A2 42       LDX   #$42
+420D-   AA          TAX
+420E-   02          ???
+420F-   A0 85       LDY   #$85
+4211-   B5 49       LDA   $49,X
+4213-   D5 42       CMP   $42,X
+4215-   AA          TAX
+4216-   02          ???
+4217-   FE BF EF    INC   $EFBF,X
+421A-   43          ???
+421B-   F7          ???
+421C-   45 FB       EOR   $FB
+421E-   01 F8       ORA   ($F8,X)
+4220-   85 42       STA   $42
+4222-   D5 03       CMP   $03,X
+4224-   D4          ???
+4225-   C0 82       CPY   #$82
+4227-   8C 47 AA    STY   $AA47
+422A-   42          ???
+422B-   D5 00       CMP   $00,X
+422D-   F5 43       SBC   $43,X
+422F-   FF          ???
+4230-   00          BRK
+4231-   BF          ???
+4232-   44          ???
+4233-   9F          ???
+4234-   43          ???
+4235-   BF          ???
+4236-   00          BRK
+4237-   80 42       BRA   $427B
+4239-   AA          TAX
+423A-   04 8A       TSB   $8A
+423C-   C4 91       CPY   $91
+423E-   C3          ???
+423F-   C5 45       CMP   $45
+4241-   D5 42       CMP   $42,X
+4243-   AA          TAX
+4244-   43          ???
+4245-   FF          ???
+4246-   0A          ASL
+4247-   C1 80       CMP   ($80,X)
+4249-   C0 E0       CPY   #$E0
+424B-   E0 F0       CPX   #$F0
+424D-   F0 F8       BEQ   $4247
+424F-   B8          CLV
+4250-   9E A0 42    STZ   $42A0,X
+4253-   A5 08       LDA   $08
+4255-   C9 80       CMP   #$80
+4257-   80 8A       BRA   $41E3
+4259-   8C A0 88    STY   $88A0
+425C-   A2 8A       LDX   #$8A
+425E-   42          ???
+425F-   AA          TAX
+4260-   44          ???
+4261-   D5 41       CMP   $41,X
+4263-   D7          ???
+4264-   42          ???
+4265-   DF          ???
+4266-   41 D7       EOR   ($D7,X)
+4268-   48          PHA
+4269-   D5 0B       CMP   $0B,X
+426B-   D1 94       CMP   ($94),Y
+426D-   85 90       STA   $90
+426F-   C1 D8       CMP   ($D8,X)
+4271-   91 D9       STA   ($D9),Y
+4273-   91 C5       STA   ($C5),Y
+4275-   95 D5       STA   $D5,X
+4277-   56 AA       LSR   $AA,X
+4279-   09 A8       ORA   #$A8
+427B-   AC A8 A2    LDY   $A2A8
+427E-   A0 8A       LDY   #$8A
+4280-   AA          TAX
+4281-   A8          TAY
+4282-   A2 8A       LDX   #$8A
+4284-   5A          PHY
+4285-   D5 01       CMP   $01,X
+4287-   D4          ???
+4288-   D1 43       CMP   ($43),Y
+428A-   D5 C0       CMP   $C0,X
+428C-   00          BRK
+428D-   0B          ???
+428E-   26 65       ROL   $65
+4290-   D5 53       CMP   $53,X
+4292-   AA          TAX
+4293-   03          ???
+4294-   EA          NOP
+4295-   F2 FA       SBC   ($FA)
+4297-   FA          PLX
+4298-   47          ???
+4299-   AA          TAX
+429A-   00          BRK
+429B-   8A          TXA
+429C-   44          ???
+429D-   AA          TAX
+429E-   50 D5       BVC   $4275
+42A0-   06 C5       ASL   $C5
+42A2-   B9 BE FF    LDA   $FFBE,Y
+42A5-   8F          ???
+42A6-   B3          ???
+42A7-   CC 46 D5    CPY   $D546
+42AA-   06 EA       ASL   $EA
+42AC-   AA          TAX
+42AD-   A8          TAY
+42AE-   81 85       STA   ($85,X)
+42B0-   D5 D5       CMP   $D5,X
+42B2-   44          ???
+42B3-   AA          TAX
+42B4-   08          PHP
+42B5-   CA          DEX
+42B6-   D2 D4       CMP   ($D4)
+42B8-   C4 90       CPY   $90
+42BA-   C4 90       CPY   $90
+42BC-   C3          ???
+42BD-   90 44       BCC   $4303
+42BF-   AA          TAX
+42C0-   03          ???
+42C1-   A8          TAY
+42C2-   A0 A0       LDY   #$A0
+42C4-   A8          TAY
+42C5-   48          PHA
+42C6-   AA          TAX
+42C7-   41 AB       EOR   ($AB,X)
+42C9-   03          ???
+42CA-   A9 A2       LDA   #$A2
+42CC-   AA          TAX
+42CD-   AA          TAX
+42CE-   42          ???
+42CF-   D5 0D       CMP   $0D,X
+42D1-   F5 FF       SBC   $FF,X
+42D3-   FE FA EA    INC   $EAFA,X
+42D6-   AA          TAX
+42D7-   AA          TAX
+42D8-   A8          TAY
+42D9-   A2 88       LDX   #$88
+42DB-   A2 88       LDX   #$88
+42DD-   A5 B5       LDA   $B5
+42DF-   46 D5       LSR   $D5
+42E1-   03          ???
+42E2-   F5 BD       SBC   $BD,X
+42E4-   BD C5 49    LDA   $49C5,X
+42E7-   D5 02       CMP   $02,X
+42E9-   EA          NOP
+42EA-   F2 FE       SBC   ($FE)
+42EC-   43          ???
+42ED-   FF          ???
+42EE-   0C 8F FB    TSB   $FB8F
+42F1-   FD F5 D5    SBC   $D5F5,X
+42F4-   D5 D4       CMP   $D4,X
+42F6-   D1 C4       CMP   ($C4),Y
+42F8-   91 C4       STA   ($C4),Y
+42FA-   88          DEY
+42FB-   CA          DEX
+42FC-   43          ???
+42FD-   AA          TAX
+42FE-   05 BF       ORA   $BF
+4300-   F8          SED
+4301-   E6 E1       INC   $E1
+4303-   FF          ???
+4304-   E6 47       INC   $47
+4306-   AA          TAX
+4307-   00          BRK
+4308-   D7          ???
+4309-   42          ???
+430A-   FF          ???
+430B-   10 8F       BPL   $429C
+430D-   F3          ???
+430E-   FC          ???
+430F-   FF          ???
+4310-   FF          ???
+4311-   BF          ???
+4312-   EF          ???
+4313-   FB          ???
+4314-   FE FA EA    INC   $EAFA,X
+4317-   AA          TAX
+4318-   AA          TAX
+4319-   A8          TAY
+431A-   A2 A8       LDX   #$A8
+431C-   C5 50       CMP   $50
+431E-   D5 41       CMP   $41,X
+4320-   AA          TAX
+4321-   41 AB       EOR   ($AB,X)
+4323-   04 AA       TSB   $AA
+4325-   AF          ???
+4326-   BF          ???
+4327-   E7          ???
+4328-   F8          SED
+4329-   45 FF       EOR   $FF
+432B-   04 BF       TSB   $BF
+432D-   9F          ???
+432E-   87          ???
+432F-   A1 A9       LDA   ($A9,X)
+4331-   51 AA       EOR   ($AA),Y
+4333-   46 D5       LSR   $D5
+4335-   43          ???
+4336-   FF          ???
+4337-   03          ???
+4338-   87          ???
+4339-   83          ???
+433A-   C1 C0       CMP   ($C0,X)
+433C-   42          ???
+433D-   D4          ???
+433E-   53          ???
+433F-   D5 47       CMP   $47,X
+4341-   AA          TAX
+4342-   04 AF       TSB   $AF
+4344-   BF          ???
+4345-   BF          ???
+4346-   B8          CLV
+4347-   B8          CLV
+4348-   58          CLI
+4349-   AA          TAX
+434A-   65 D5       ADC   $D5
+434C-   C0 00       CPY   #$00
+434E-   17          ???
+434F-   71 7F       ADC   ($7F),Y
+4351-   D5 70       CMP   $70,X
+4353-   D5 7F       CMP   $7F,X
+4355-   AA          TAX
+4356-   70 AA       BVS   $4302
+4358-   7F          ???
+4359-   D5 70       CMP   $70,X
+435B-   D5 7F       CMP   $7F,X
+435D-   AA          TAX
+435E-   70 AA       BVS   $430A
+4360-   7F          ???
+4361-   D5 70       CMP   $70,X
+4363-   D5 7F       CMP   $7F,X
+4365-   AA          TAX
+4366-   70 AA       BVS   $4312
+4368-   7F          ???
+4369-   D5 70       CMP   $70,X
+436B-   D5 7F       CMP   $7F,X
+436D-   AA          TAX
+436E-   70 AA       BVS   $431A
+4370-   7F          ???
+4371-   D5 6C       CMP   $6C,X
+4373-   D5 03       CMP   $03,X
+4375-   95 85       STA   $85,X
+4377-   81 80       STA   ($80,X)
+4379-   7F          ???
+437A-   AA          TAX
+437B-   69 AA       ADC   #$AA
+437D-   01 8A       ORA   ($8A,X)
+437F-   82          ???
+4380-   44          ???
+4381-   80 7F       BRA   $4402
+4383-   D5 64       CMP   $64,X
+4385-   D5 03       CMP   $03,X
+4387-   95 85       STA   $85,X
+4389-   85 81       STA   $81
+438B-   47          ???
+438C-   80 7F       BRA   $440D
+438E-   AA          TAX
+438F-   61 AA       ADC   ($AA,X)
+4391-   01 8A       ORA   ($8A,X)
+4393-   82          ???
+4394-   4C 80 7F    JMP   $7F80
+4397-   D5 5D       CMP   $5D,X
+4399-   D5 02       CMP   $02,X
+439B-   95 85       STA   $85,X
+439D-   81 4F       STA   ($4F,X)
+439F-   80 7F       BRA   $4420
+43A1-   AA          TAX
+43A2-   59 AA 01    EOR   $01AA,Y
+43A5-   8A          TXA
+43A6-   82          ???
+43A7-   54          ???
+43A8-   80 7F       BRA   $4429
+43AA-   D5 55       CMP   $55,X
+43AC-   D5 02       CMP   $02,X
+43AE-   95 85       STA   $85,X
+43B0-   81 57       STA   ($57,X)
+43B2-   80 7F       BRA   $4433
+43B4-   AA          TAX
+43B5-   51 AA       EOR   ($AA),Y
+43B7-   41 8A       EOR   ($8A,X)
+43B9-   00          BRK
+43BA-   82          ???
+43BB-   5B          ???
+43BC-   80 7F       BRA   $443D
+43BE-   D5 4D       CMP   $4D,X
+43C0-   D5 02       CMP   $02,X
+43C2-   95 85       STA   $85,X
+43C4-   81 5F       STA   ($5F,X)
+43C6-   80 7F       BRA   $4447
+43C8-   AA          TAX
+43C9-   4A          LSR
+43CA-   AA          TAX
+43CB-   01 8A       ORA   ($8A,X)
+43CD-   82          ???
+43CE-   63          ???
+43CF-   80 7F       BRA   $4450
+43D1-   D5 45       CMP   $45,X
+43D3-   D5 03       CMP   $03,X
+43D5-   95 85       STA   $85,X
+43D7-   81 81       STA   ($81,X)
+43D9-   66 80       ROR   $80
+43DB-   7F          ???
+43DC-   AA          TAX
+43DD-   42          ???
+43DE-   AA          TAX
+43DF-   01 8A       ORA   ($8A,X)
+43E1-   82          ???
+43E2-   6B          ???
+43E3-   80 7D       BRA   $4462
+43E5-   D5 41       CMP   $41,X
+43E7-   95 01       STA   $01,X
+43E9-   85 81       STA   $81
+43EB-   6E 80 7A    ROR   $7A80
+43EE-   AA          TAX
+43EF-   01 8A       ORA   ($8A,X)
+43F1-   82          ???
+43F2-   73          ???
+43F3-   80 76       BRA   $446B
+43F5-   D5 02       CMP   $02,X
+43F7-   95 85       STA   $85,X
+43F9-   81 76       STA   ($76,X)
+43FB-   80 C0       BRA   $43BD
+43FD-   00          BRK

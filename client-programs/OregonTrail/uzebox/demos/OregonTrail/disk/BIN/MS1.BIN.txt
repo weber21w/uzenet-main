@@ -1,0 +1,42 @@
+2000-   01 00       ORA   ($00,X)
+2002-   04 00       TSB   $00
+2004-   14 2D       TRB   $2D
+2006-   14 2D       TRB   $2D
+2008-   14 2D       TRB   $2D
+200A-   14 2D       TRB   $2D
+200C-   14 2D       TRB   $2D
+200E-   16 2D       ASL   $2D,X
+2010-   19 5A 1B    ORA   $1B5A,Y
+2013-   2D 19 5A    AND   $5A19
+2016-   16 5A       ASL   $5A,X
+2018-   14 78       TRB   $78
+201A-   19 2D 1B    ORA   $1B2D,Y
+201D-   2D 1B 2D    AND   $2D1B
+2020-   1B          ???
+2021-   2D 1B 2D    AND   $2D1B
+2024-   1D 2D 20    ORA   $202D,X
+2027-   5A          PHY
+2028-   20 2D 20    JSR   $202D
+202B-   5A          PHY
+202C-   20 2D 1D    JSR   $1D2D
+202F-   2D 1B 78    AND   $781B
+2032-   1B          ???
+2033-   2D 1B 2D    AND   $2D1B
+2036-   1B          ???
+2037-   2D 1B 2D    AND   $2D1B
+203A-   1B          ???
+203B-   2D 1D 2D    AND   $2D1D
+203E-   20 5A 20    JSR   $205A
+2041-   2D 20 5A    AND   $5A20
+2044-   1D 5A 1B    ORA   $1B5A,X
+2047-   78          SEI
+2048-   1D 2D 1B    ORA   $1B2D,X
+204B-   2D 19 2D    AND   $2D19
+204E-   16 2D       ASL   $2D,X
+2050-   14 2D       TRB   $2D
+2052-   16 2D       ASL   $2D,X
+2054-   19 5A 1B    ORA   $1B5A,Y
+2057-   2D 19 5A    AND   $5A19
+205A-   16 5A       ASL   $5A,X
+205C-   14 87       TRB   $87
+205E-   80 3C       BRA   $209C

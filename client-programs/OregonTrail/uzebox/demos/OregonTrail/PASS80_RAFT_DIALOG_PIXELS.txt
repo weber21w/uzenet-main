@@ -1,0 +1,117 @@
+Oregon Trail Uzebox — Pass 80: original raft dialog framebuffers
+
+Release: default/OREGON85.UZE, 353792 bytes
+SHA256: b13d3f27b6e9c61da0b69efd1728d15418e030ed041fcc338817cc642b6876d8
+Copy only this padded UZE to the SD card. Packrom dependency= still contains
+all runtime assets and both embedded programs. No new flash boundary is added.
+
+Recovered behavior
+------------------
+FLOAT800/41000/41005/41100 supply the source geometry:
+  X1=28; X2=FN X(28+203)+6=237; Y1=40; Y2=70+9*records.
+BOX clears the complete 30-byte HGR span, including phase bits. HPLOT draws
+three nested rectangles, with the recovered corner offsets. DFW7 starts text
+at 36,46 with width 193, HSP2 and 9-pixel line spacing. The header and loss suffix
+are one string. Records start with SPC(3), with original singular/plural labels.
+The footer clears 182–191 and centers its proportional text at 33,184.
+
+The old port used a fixed borderless clearing rectangle, fixed-cell text,
+separate numeric/name columns and an adapted footer. raft_dialog_render.c now
+reproduces the source final framebuffer. It reads the existing resident font
+cache and needs no new runtime assets. The source does not scroll on text
+window overflow: it wraps the cursor back to the top and paints only each
+glyph's stored rows and advance-width pixels. Old pixels outside that rectangle
+remain visible. This behavior matters for long quantity/name boundaries.
+All 96 original disk font descriptors match bounds derived from padded cache
+glyphs, including blank SPACE and the two eight-pixel glyphs.
+
+Original and boundary evidence
+------------------------------
+The Pass79 unmodified Virtu captures supply 14 collision before/ready pairs.
+The instruction oracle was independently matched in cycles, active low RAM
+and all language-card RAM. The only allowed discrepancy is inactive PHP stack
+residue because initial P flags are absent from the capture metadata.
+
+An additional original stationary tick 226 missed-landing pair now matches the
+full950-to-first-SPACE oracle in cycles, active RAM and language-card RAM.
+Its item-loss text is reconstructed from verified original inventory differences
+and source pluralization; the whole ready HGR image comes from the independent
+unmodified emulator capture. These 15 captures are original input-only routes.
+
+4096 labeled source750 mutations vary names, punctuation, header/record counts,
+destruction, singular/plural quantities and digit lengths. They are boundary
+executions, not 4096 new complete games. Original source routines produce the
+expected images. Actual production dialog/UI C matches every framebuffer byte:
+  15 original paths + 4096 boundaries = 4111 images
+  4111*7680 = 31,572,480 HGR bytes
+This includes untouched scene pixels and artifact phase bits, not just text.
+
+Stored fixtures:
+  tests/fixtures/raft_dialog_pixels.json.gz
+  tests/fixtures/raft_dialog_pixels_original.json.gz (small original subset)
+Results:
+  tests/results/raft_dialog_pixels.json
+  tests/results/raft_work_emulator.json
+  tests/results/raft_stationary_work_emulator.json
+  tests/results/raft_dialog_input_emulator.json
+  tests/results/raft_resume_input_emulator.json
+  tests/results/raft_missed_emulator.json
+Archive: tests/build/parity-dialog80/
+
+The instruction-clock fixture is unchanged from Pass79, SHA256:
+  d20b4ed9de6c792c8e3818eac5f8c3f7fde38b17b00c6a7d1c465a1ffc7815e4
+No clock recalibration or game RNG changes were needed for this renderer.
+
+Production AVR verification
+---------------------------
+Continuous drift (219 ticks) and stationary (225 ticks) runs pass without later party/RNG/graphics
+injections. All 14 complete ready-dialog HGR images match: 12 drift collisions,
+one stationary collision, and the naturally reached tick226 missed landing.
+The fatal drift collision is covered by the independent/native fixtures; the
+continuous AVR test stops before that final dialog. Collision input gates remain
+within one original video field (maximum 0.943453), with zero loss/dialog/resume
+or body overruns. Minimum measured untouched stack margin is 497 bytes.
+Early simultaneous keyboard SPACE/joypad START expire before polling, a fresh
+press succeeds, and post-acknowledgment steering remains latched. Quiet and
+stocked missed-landing branches, frozen glide and Control-S pass. Full party,
+audio/mutes, arrival and three resident-hunt regressions pass on this release,
+including 80 paused fields and zero ordinary-play flash/SPM hits. The live dialog
+preview is tests/results/raft_collision_dialog.png.
+
+Build/deployment boundaries
+--------------------------
+Menu 45,632/61,440; journey 61,432/61,440 (8 free); raft 57,880/61,440 (3,560 free).
+Static SRAM remains 2,560/2,816/3,072. The menu executable, embedded journey UZE and
+170434-byte asset prefix match Pass79 byte for byte. Existing whole-route and
+paired-player trade evidence carries by unchanged component identity; those
+whole-route/trade tests are not new Pass80 measurements. Only the raft program
+and dependency-directory/size metadata change in the release.
+
+The native preflight includes the framebuffer verifier. The linked HGR and
+UART/audio checks retain their 262,144 paths at 28 cycles and 3,456 ISR cases at
+144/143 cycles. Resident hunts/trades/menu actions keep their flash boundaries.
+
+Reproduce
+---------
+Stored reference checks (no original emulator/firmware needed):
+  python3 tools/verify_raft_dialog_pixels.py
+  python3 tools/verify_raft_dialog.py
+Production build and emulator checks:
+  make -C default
+  python3 tools/test_raft_work_emulator.py --emulator /path/to/cuzebox
+  python3 tools/test_raft_work_emulator.py --emulator /path/to/cuzebox --stationary
+  python3 tools/test_raft_work_emulator.py --emulator /path/to/cuzebox --dialog-input-probe
+  python3 tools/test_raft_work_emulator.py --emulator /path/to/cuzebox --resume-input-probe
+  python3 tools/test_raft_missed_emulator.py --emulator /path/to/cuzebox
+  python3 tools/test_party_raft_emulator.py --emulator /path/to/cuzebox
+Rebuild source fixtures with the existing local original captures/firmware:
+  python3 tools/build_raft_dialog_vectors.py --cases 4096 --pixels-output
+
+Authenticity exceptions
+-----------------------
+This matches final ready-dialog framebuffer bytes on the recorded paths and
+varied boundary cases. Progressive construction, per-field pixel/input histories,
+terminal-transition clocks and arbitrary heap garbage collection remain open
+under A023. Analog audio, physical hardware and the existing A001 display-color
+exception remain open. Other scenes and unobserved gameplay branches are not
+certified by this dialog work. Full 1:1 gameplay is not established.

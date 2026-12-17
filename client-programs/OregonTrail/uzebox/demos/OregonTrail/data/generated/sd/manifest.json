@@ -1,0 +1,377 @@
+{
+  "format": "OTC1",
+  "version": 1,
+  "side": 1,
+  "header_size": 512,
+  "preload_bytes": 62464,
+  "total_bytes": 170434,
+  "sectors": 122,
+  "fnv1a32_zeroed_hash_field": "4f7d63e7",
+  "entries": [
+    {
+      "name": "FIRSTTITLE",
+      "id11": "FIRSTTITLE ",
+      "flags": 1,
+      "offset": 512,
+      "length": 960,
+      "source": "startup/FIRST_TITLE_STRIP.hgr",
+      "sha256": "94ca6fc0208fa2c2c26a25859b35096db5cca4c56961b7ee49b650898358243f"
+    },
+    {
+      "name": "FIRSTFLRSH",
+      "id11": "FIRSTFLRSH ",
+      "flags": 1,
+      "offset": 1472,
+      "length": 560,
+      "source": "startup/FIRST_FLOURISH_STRIP.hgr",
+      "sha256": "d76aea65d4ff1b900cc946bb9b8bef96172584a90d41e5a3aff909db63d4b602"
+    },
+    {
+      "name": "FIRSTTOP10",
+      "id11": "FIRSTTOP10 ",
+      "flags": 1,
+      "offset": 2032,
+      "length": 480,
+      "source": "startup/FIRST_TOP_TEN_STRIP.hgr",
+      "sha256": "6f2492dd730025e292626d799e895a9fe26fae33b14df6b1d571a3e750aa39c5"
+    },
+    {
+      "name": "UZEBLOB",
+      "id11": "UZEBLOB    ",
+      "flags": 1,
+      "offset": 2512,
+      "length": 26568,
+      "source": "runtime/UZEBLOB.BIN",
+      "sha256": "193a1ec7c20add049433a23a50cf0fd16711a6db56771e0115822afd56ff2ac1"
+    },
+    {
+      "name": "EVENTS.IMA",
+      "id11": "EVENTS.IMA ",
+      "flags": 0,
+      "offset": 29080,
+      "length": 1021,
+      "source": "reference/extracted/side1/EVENTS.IMA",
+      "sha256": "30408d05c9eec162b914334db61795e4fdd51e2aae8d60fc28f2ab1f49c61980"
+    },
+    {
+      "name": "FIRST.IMA",
+      "id11": "FIRST.IMA  ",
+      "flags": 0,
+      "offset": 30102,
+      "length": 3597,
+      "source": "reference/extracted/side1/FIRST.IMA",
+      "sha256": "203a5eabbcd13675e772a4289747e8b077d0471e310efb7875cfe2f7f68f35e2"
+    },
+    {
+      "name": "HISCORE.SEQ",
+      "id11": "HISCORE.SEQ",
+      "flags": 0,
+      "offset": 33700,
+      "length": 512,
+      "source": "reference/extracted/side1/HISCORE.SEQ",
+      "sha256": "653f5d52c43f82e3bd96cbdf616abbfcf0897250dc780f34ab2656c3d680bcf7"
+    },
+    {
+      "name": "MECC$$DISK",
+      "id11": "MECC$$DISK ",
+      "flags": 0,
+      "offset": 34212,
+      "length": 40,
+      "source": "reference/extracted/side1/MECC$$DISK",
+      "sha256": "d68ba7e0db09f592e3bfcb2d22a6017c9023a7e2fcec9d902bcd5f65146c83c7"
+    },
+    {
+      "name": "MS0.BIN",
+      "id11": "MS0.BIN    ",
+      "flags": 0,
+      "offset": 34252,
+      "length": 117,
+      "source": "reference/extracted/side1/MS0.BIN",
+      "sha256": "2cda2ec4328c8d43d4f5133b9ac910e812107711382231249f8bddfb1f7ff2b3"
+    },
+    {
+      "name": "MS1.BIN",
+      "id11": "MS1.BIN    ",
+      "flags": 0,
+      "offset": 34370,
+      "length": 96,
+      "source": "reference/extracted/side1/MS1.BIN",
+      "sha256": "f68facd4786e43418f63d54bf79934dfa059e5407b14f953bc0551a0afdfaa2a"
+    },
+    {
+      "name": "MS2.BIN",
+      "id11": "MS2.BIN    ",
+      "flags": 0,
+      "offset": 34466,
+      "length": 226,
+      "source": "reference/extracted/side1/MS2.BIN",
+      "sha256": "26d9b6ea84ef6049f4d5cb46019e9468a5ab3a8991b1b7d2bee5521cf9a7f74d"
+    },
+    {
+      "name": "MS3.BIN",
+      "id11": "MS3.BIN    ",
+      "flags": 0,
+      "offset": 34692,
+      "length": 256,
+      "source": "reference/extracted/side1/MS3.BIN",
+      "sha256": "949bde27f03f6862a75e336f2c508b6037b71f3443749fe4cbc73995a4b9a265"
+    },
+    {
+      "name": "MS4.BIN",
+      "id11": "MS4.BIN    ",
+      "flags": 0,
+      "offset": 34948,
+      "length": 118,
+      "source": "reference/extracted/side1/MS4.BIN",
+      "sha256": "8aa13a0d6d49cb4b5279c5e3f30318ef7e7bc11f9a781e09a2e6e86bd16ee758"
+    },
+    {
+      "name": "OREGON.IMA",
+      "id11": "OREGON.IMA ",
+      "flags": 0,
+      "offset": 35066,
+      "length": 1752,
+      "source": "reference/extracted/side1/OREGON.IMA",
+      "sha256": "5f2cf196d8ab8a0fa16e293d639d6633ef342c79ef4c6c7f86fd6ff1f28f8d36"
+    },
+    {
+      "name": "OREGON1.SEQ",
+      "id11": "OREGON1.SEQ",
+      "flags": 0,
+      "offset": 36818,
+      "length": 3840,
+      "source": "reference/extracted/side1/OREGON1.SEQ",
+      "sha256": "302997ad27e9685fe1377bdd07356d2dd668ad2cf2b1c6acc994caa1ddf5667a"
+    },
+    {
+      "name": "PRAIRIE.IMA",
+      "id11": "PRAIRIE.IMA",
+      "flags": 0,
+      "offset": 40658,
+      "length": 1411,
+      "source": "reference/extracted/side1/PRAIRIE.IMA",
+      "sha256": "997547c293fdf0f4306f59c2d11f8cafd37ac4493c94650cf2e2650b3083eea6"
+    },
+    {
+      "name": "PT.BIN",
+      "id11": "PT.BIN     ",
+      "flags": 0,
+      "offset": 42070,
+      "length": 12,
+      "source": "reference/extracted/side1/PT.BIN",
+      "sha256": "a42cb08c2e300401eb25839514fac5eb538408208e4f34d2225a8b3871e8f66f"
+    },
+    {
+      "name": "RIVER.IMA",
+      "id11": "RIVER.IMA  ",
+      "flags": 0,
+      "offset": 42082,
+      "length": 1022,
+      "source": "reference/extracted/side1/RIVER.IMA",
+      "sha256": "2f9cd4e1f0e33efab8756656901b208710af53e2a9c6f6eb985674c6113012de"
+    },
+    {
+      "name": "TOMB.SEQ",
+      "id11": "TOMB.SEQ   ",
+      "flags": 0,
+      "offset": 43104,
+      "length": 256,
+      "source": "reference/extracted/side1/TOMB.SEQ",
+      "sha256": "c5617c889dc26e9074cc573159ac4c8dcb25d2e722bc24bb98818ad5ae16053b"
+    },
+    {
+      "name": "TS.BIN",
+      "id11": "TS.BIN     ",
+      "flags": 0,
+      "offset": 43360,
+      "length": 58,
+      "source": "reference/extracted/side1/TS.BIN",
+      "sha256": "860b7697ee885bbf314d31a46644eec93baed9348566499877ebec4186f563c5"
+    },
+    {
+      "name": "TS.PCK",
+      "id11": "TS.PCK     ",
+      "flags": 0,
+      "offset": 43418,
+      "length": 3544,
+      "source": "reference/extracted/side1/TS.PCK",
+      "sha256": "0a6064e75d89ab11fb8f5b976b98dc8b2bc3201be4d4bde714df84da442ae1c9"
+    },
+    {
+      "name": "VAR.BIN",
+      "id11": "VAR.BIN    ",
+      "flags": 0,
+      "offset": 46962,
+      "length": 4516,
+      "source": "reference/extracted/side1/VAR.BIN",
+      "sha256": "9499fefa1283f15d59ca99cfbb35305224a5a3486de08e2351e3cc815423908e"
+    },
+    {
+      "name": "OREGON2.SEQ",
+      "id11": "OREGON2.SEQ",
+      "flags": 0,
+      "offset": 51478,
+      "length": 9216,
+      "source": "reference/extracted/side2/OREGON2.SEQ",
+      "sha256": "1fab63e9a8b09d63db13e403df01faed025c0066e366d22586da8fcb06207fce"
+    },
+    {
+      "name": "MSLATE.BIN",
+      "id11": "MSLATE.BIN ",
+      "flags": 1,
+      "offset": 60694,
+      "length": 1600,
+      "source": "sd/MSLATE.BIN",
+      "sha256": "ddbf5286dbbc22f76aea0a801c86dc816d924b74077c39c355946911aa71acd7"
+    }
+  ],
+  "cold_entries": [
+    {
+      "name": "BOOT_TITLE_HGR",
+      "offset": 62464,
+      "length": 7680,
+      "source": "data/generated/startup/MECC_TITLE_EXACT.hgr",
+      "sha256": "d3b7bedde30922db0abda5504869382e4178b4219c2178a5df27309ac08cb020"
+    },
+    {
+      "name": "L0.PCK",
+      "offset": 70144,
+      "length": 3846,
+      "source": "reference/extracted/side1/L0.PCK",
+      "sha256": "d316603b664c75154ad9e0a7073b3217c255567a6f94228f9420092e5dadd90c"
+    },
+    {
+      "name": "L1.PCK",
+      "offset": 73990,
+      "length": 5322,
+      "source": "reference/extracted/side1/L1.PCK",
+      "sha256": "2af6227f9fec3ccbc2bd4f9e13d78c36c70ec9e1f6dca81d401bf32dcf5241a6"
+    },
+    {
+      "name": "L2.PCK",
+      "offset": 79312,
+      "length": 3432,
+      "source": "reference/extracted/side1/L2.PCK",
+      "sha256": "b680e54aec5f1c9933becad7ccf4b5866217cb83fcfb21cc4df78eb257f2c771"
+    },
+    {
+      "name": "L3.PCK",
+      "offset": 82744,
+      "length": 4301,
+      "source": "reference/extracted/side1/L3.PCK",
+      "sha256": "1f9ab09361d9c335d82e09fe1be3dc62f1c632edabaf8a364a1cd5f016893dc7"
+    },
+    {
+      "name": "L4.PCK",
+      "offset": 87046,
+      "length": 3854,
+      "source": "reference/extracted/side1/L4.PCK",
+      "sha256": "7f628d025fffeabfd251604309d57233002a82f919b8f825c76fe0f73bc09591"
+    },
+    {
+      "name": "M0.PCK",
+      "offset": 90900,
+      "length": 3140,
+      "source": "reference/extracted/side1/M0.PCK",
+      "sha256": "3da9f42b10307c2a965d28b1cf4c14e47ab9d54309e7adb85c198abb2ec25c53"
+    },
+    {
+      "name": "L5.PCK",
+      "offset": 94040,
+      "length": 3255,
+      "source": "reference/extracted/side2/L5.PCK",
+      "sha256": "703c865bdc2f6be418d898421c781ef38f95e856445396c20ef9396179e28eaf"
+    },
+    {
+      "name": "L6.PCK",
+      "offset": 97296,
+      "length": 4379,
+      "source": "reference/extracted/side2/L6.PCK",
+      "sha256": "4d08715e5f0e8e22fe8fb049599b2086804458ba9c8afd41a0e9a3098845885c"
+    },
+    {
+      "name": "L7.PCK",
+      "offset": 101676,
+      "length": 4074,
+      "source": "reference/extracted/side2/L7.PCK",
+      "sha256": "d7a4341761d509230dc79a29eea340e6ab426b68a9664ef2cd9e54bc45099c32"
+    },
+    {
+      "name": "L8.PCK",
+      "offset": 105750,
+      "length": 3579,
+      "source": "reference/extracted/side2/L8.PCK",
+      "sha256": "97102aa78bfdb5831c7fb2a5c41381936d72e749a87293a9f2be98a23e13a37d"
+    },
+    {
+      "name": "L9.PCK",
+      "offset": 109330,
+      "length": 4135,
+      "source": "reference/extracted/side2/L9.PCK",
+      "sha256": "15cd733b93e46a218d087e7f77261d94bbfbe81c6c9e312be5a1ebe4a35d6de2"
+    },
+    {
+      "name": "L10.PCK",
+      "offset": 113466,
+      "length": 4025,
+      "source": "reference/extracted/side2/L10.PCK",
+      "sha256": "21bbb87510782a54e8a7725efc843dd6a0a98750274ba8629908eb23a002f150"
+    },
+    {
+      "name": "L11.PCK",
+      "offset": 117492,
+      "length": 2512,
+      "source": "reference/extracted/side2/L11.PCK",
+      "sha256": "912a74a167a15a8806545b4b67b4d64300b612bf2bb6e5ccd630a810f962c552"
+    },
+    {
+      "name": "L12.PCK",
+      "offset": 120004,
+      "length": 4171,
+      "source": "reference/extracted/side2/L12.PCK",
+      "sha256": "0e0ccaa63b05db3920a63535e2b730fb3d9d608e876b8baafa5ac43d1c29aa1c"
+    },
+    {
+      "name": "L13.PCK",
+      "offset": 124176,
+      "length": 3258,
+      "source": "reference/extracted/side2/L13.PCK",
+      "sha256": "84317286acecdcd906f3d04751171a3bdaff4be61757f2699eb7a0d03d1124d0"
+    },
+    {
+      "name": "L14.PCK",
+      "offset": 127434,
+      "length": 5091,
+      "source": "reference/extracted/side2/L14.PCK",
+      "sha256": "508fd55a224c915bc3cb4c44f34b5f72d7511dfecca30e95d9e53e575015c275"
+    },
+    {
+      "name": "L15.PCK",
+      "offset": 132526,
+      "length": 3909,
+      "source": "reference/extracted/side2/L15.PCK",
+      "sha256": "9b4ff75f9e9b8f29c1cf5b23646d80e2795aef4693b518c1dafa9d0a25bbafbb"
+    },
+    {
+      "name": "L16.PCK",
+      "offset": 136436,
+      "length": 4746,
+      "source": "reference/extracted/side2/L16.PCK",
+      "sha256": "8079deaa783426dfab4905018988721f25c84f8a38b87758f30f410c7efa63a0"
+    },
+    {
+      "name": "L17.PCK",
+      "offset": 141182,
+      "length": 5165,
+      "source": "reference/extracted/side2/L17.PCK",
+      "sha256": "3857e0d531d376734f5dc5a5bc9ef410859bcd9d2e476d7cf1307bb55beb1308"
+    },
+    {
+      "name": "RAFT.BIN",
+      "offset": 146348,
+      "length": 24086,
+      "source": "data/generated/raft/RAFT.BIN",
+      "sha256": "5cc530f1577adee1d979d019bcef45faa29338deb193ab51840fdb8fb02b7571"
+    }
+  ]
+}

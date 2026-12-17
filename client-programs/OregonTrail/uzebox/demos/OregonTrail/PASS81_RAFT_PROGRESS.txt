@@ -1,0 +1,133 @@
+Oregon Trail Uzebox — Pass 81: staged raft dialogs and assembly glyph writes
+
+Release: default/OREGON85.UZE, 356864 bytes
+SHA256: bd63aa3da0d4b1a65b7199724088c3797d1c19be2a68f1a91821eb929e8ca8e9
+Deploy only this UZE. It remains padded to 60 KiB with its complete packrom
+concatenated dependency. No repeatable gameplay or trade action reflashes.
+
+Source evidence and presentation
+-------------------------------
+The original MECC output vector buffers text until a complete line or wrap must
+be painted. The new observer captures those flushes, BOX completions, HPLOT
+points and connected edges without changing guest/core instructions or cycles.
+Two input-only replays use the verified original Virtu core/game/firmware:
+  tests/build/tas-replay/raft-progress81
+  tests/build/tas-replay/raft-progress-stationary81
+
+The instruction oracle independently matches all 316 captured intermediate HGR
+images and operation end clocks across 14 original collision dialogs. 4096
+labeled source750 mutations vary live names, punctuation, record counts,
+quantities and destruction. They are source-boundary executions rather than
+new complete games. Actual production C reproduces every intermediate HGR
+hash/byte sequence, including surrounding pixels and artifact phase bits.
+
+A live stage clock uses window height, scalar count, actual text consumption,
+glyph heights/phases, line/record indices and source cursor wrap. No movie/tick
+position enters the model. Complete dialogs are held out together before fitting.
+The 97366 predicted stages have maximum error 0.088902 original fields against
+source instruction counts. Border residuals are below 0.036 fields. The previous
+source750-to-SPACE-ready estimator is retained separately. No extra game RNG
+calls or clock recalibration of the prior input gate is introduced.
+
+The renderer splits clearing into 32-row batches and draws the three frame
+outlines and buffered text lines in source order. Work is admitted only with
+at least 40 blank scanlines remaining before active HGR SPI fetches. Glyph-heavy
+lines reserve their leading field; small edges/lines finish in the current
+blank. The final footer does not authorize input before the preserved ready
+clock. The old save/restore/compaction path is retained. Missed-landing950
+still uses its previous immediate final-image path, with no new timing claim.
+
+Assembly and bounded performance
+--------------------------------
+Profiling found a C footer batch at 78,033 AVR clocks, above its 72,800-clock blank
+reservation, although no overlap occurred in that diagnostic run. raft_glyph.S
+now performs the bank-0 two-byte read/mask/merge/write loop directly, preserving
+AVR call-saved registers. SPI spacing uses explicit local wait calls that remain
+safe after linker relaxation. Font bounds, artifact phase bits and masks retain
+the original semantics. Spaces skip zero-ink work; character placement advances
+a cached byte/bit position rather than dividing by 7 for every character.
+
+The linked opcode verifier executes 14,912 cases: seven shifts, eight glyph widths,
+all 256 one-row bitmap bytes and additional zero/multiple-row/random-destination
+cases. It checks SPI protocol, changed bytes, register/stack preservation and
+minimum 19-clock byte spacing. Stored reference C remains available for host
+framebuffer verification. The previous sparse dialog clock table now maps all
+zero rows to one shared row, preserving every timing coefficient exactly.
+
+Actual AVR results
+------------------
+Both guarded input-only runs pass: 13 drift collisions through the final fatal
+dialog and the stationary collision. All 316 intermediate HGR images match the
+original, with no later game/RNG/graphics injections. Stage error is at most
+1.172343 original fields (stationary: 0.987493). SPACE-ready errors remain below
+one field, including the fatal dialog (maximum 0.943453).
+
+The guard is armed for all 334 drawing batches, and no batch overlaps active
+HGR entry. Peak drawing cost is 61,284 AVR clocks, within the 72,800-clock
+reservation; progress-late and dialog-overrun counters remain zero. The generic
+C footer diagnostic was 78,033 clocks. The assembly/placement optimizations
+reduce that observed peak by about 21 percent. Instruction-level checks retain
+registers, masks, phase bits and SPI spacing.
+
+Early simultaneous keyboard/joypad acknowledgments expire, a fresh press works,
+and post-acknowledgment steering survives restoration. Audio/mutes, arrival,
+full party handoff, quiet/stocked missed landings, glide, Control-S and three
+resident hunts pass on this ROM. Hunts preserve all FLASH/EEPROM bytes and hit
+zero programming/SPM guards; 80 paused fields are also checked. The input probes
+observe 346 untouched stack bytes; broader hardware stack behavior is not certified.
+
+Build and deployment
+--------------------
+Menu 45,632/61,440; journey 61,432/61,440 (8 free); raft 61,276/61,440 (164 free).
+Static SRAM remains 2,560/2,816/3,072. Menu executable, embedded journey UZE and the
+170434-byte asset prefix match Pass80 exactly. Existing whole-route and online
+trade evidence carries by component identity; paired-player/whole-route tests
+are not new Pass81 measurements. Only the raft program and outer dependency
+size/directory change. The cache still loads 122 resident sectors at startup.
+
+The default preflight checks stage models/framebuffers. The raft link checks
+assembly glyph instructions and the 3,456 UART/audio ISR cases. HGR dispatch
+still has 262,144 verified paths at 28 clocks. No 6502 interpreter or reference
+firmware is included in the runtime release.
+
+Reproduce
+---------
+Stored source fixture/production C checks:
+  python3 tools/verify_raft_progress.py
+  python3 tools/verify_raft_dialog_pixels.py
+  python3 tools/verify_raft_dialog.py
+  python3 tools/verify_raft_glyph_asm.py default/raft-stage/stage.elf
+Build:
+  make -C default
+Guarded actual AVR progression:
+  python3 tools/test_raft_progress_emulator.py --emulator /path/to/cuzebox --all
+  python3 tools/test_raft_progress_emulator.py --emulator /path/to/cuzebox --stationary
+Input, audio/party and resident-play regressions:
+  python3 tools/test_raft_work_emulator.py --emulator /path/to/cuzebox --dialog-input-probe
+  python3 tools/test_raft_work_emulator.py --emulator /path/to/cuzebox --resume-input-probe
+  python3 tools/test_party_raft_emulator.py --emulator /path/to/cuzebox
+Rebuild original evidence with existing local reference/core/firmware:
+  python3 tools/replay_reference_tas.py --movie tests/build/tas-replay/raft_branch.bk2 --output tests/build/tas-replay/raft-progress81 --tail 0 --raft-progress-trace --no-publish
+  python3 tools/replay_reference_tas.py --movie tests/build/tas-replay/raft_stationary.bk2 --output tests/build/tas-replay/raft-progress-stationary81 --tail 0 --raft-progress-trace --no-publish
+  python3 tools/build_raft_dialog_vectors.py --cases 4096 --progress-output
+  OPENBLAS_NUM_THREADS=1 python3 tools/calibrate_raft_progress.py
+  python3 tools/verify_raft_progress.py --verify-captures
+
+Fixtures: tests/fixtures/raft_progress_original.json.gz
+Models: data/generated/raft/progress_calibration.json
+Native results: tests/results/raft_progress_native.json
+Capture comparison: tests/results/raft_progress_capture_provenance.json
+AVR results: tests/results/raft_progress_all_emulator.json and
+             tests/results/raft_progress_stationary_emulator.json
+Assembly verification: tests/results/raft_glyph_asm_native.json
+Archive: tests/build/parity-progress81/
+
+Authenticity exceptions
+-----------------------
+This matches source operation-end framebuffer states, with calibrated live
+scheduling and bounded native updates. Source partial edges/glyphs inside an
+operation, exact per-field/scanline pixels and all possible input histories
+remain unproved. The SPI admission and batching are Uzebox-specific. Arbitrary
+heap GC, terminal-transition clocks, missed-landing progression, analog audio,
+A001 display-color adjacency and physical hardware remain open. These checks
+do not certify unobserved routes or full 1:1 gameplay.
