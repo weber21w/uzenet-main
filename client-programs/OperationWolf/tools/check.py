@@ -64,7 +64,7 @@ def main():
         e.write('wolf_test_override',1)
         def put(offset,values):
             a.command('WRITE_MEM SRAM '+str((e.sym['wolf_game']+offset)&4095)+' '+' '.join(map(str,values)))
-        put(0x40,[2]);put(0x1f4,[1]);put(0x200,[192]*64)
+        put(0x40,[1]);put(0x1f4,[1]);put(0x200,[192]*64)
         stage_offset=json.loads((OUT/'assets.json').read_text())['game']['stage_offset']
         sd_before=a.command('SD_STATUS');cases=0
         for cam,x,y,xx,yy in ((0,8,0,240,128),(-4,240,128,8,0),(-8,127,63,128,64),

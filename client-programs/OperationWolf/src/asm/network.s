@@ -499,7 +499,7 @@ WolfNetStep:
 	cpi r24,lo8(-127)
 	brsh .L63
 	mov r20,r18
-	andi r20,lo8(-16)
+	andi r20,lo8(-64)
 	brne .L63
 	cpse r19,__zero_reg__
 	rjmp .L63
@@ -529,7 +529,7 @@ WolfNetStep:
 	cpi r24,lo8(-127)
 	brsh .L63
 	mov r20,r18
-	andi r20,lo8(-16)
+	andi r20,lo8(-64)
 	brne .L63
 	tst r19
 	breq .L65

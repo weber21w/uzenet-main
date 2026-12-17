@@ -1,7 +1,7 @@
 {
   "status": "passed",
   "scope": "Controller and frozen renderer fixtures; active gameplay checked separately",
-  "uze_sha256": "1e39f34a07080a1f5793e1f37f5c154515515a85a8c605d4d99703183f5eb0f9",
+  "uze_sha256": "fe5d924f914fd0615985a77578e3d8f169aef6fa37f92104e7c7a5df6d2f771b",
   "physical_joypad_start_and_join": true,
   "both_physical_pad_ports_and_buttons": true,
   "seam_and_background_restore_cases": 6,

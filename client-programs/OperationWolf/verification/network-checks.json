@@ -3,7 +3,7 @@
   "scope": "Six-mission native combat and confirmed campaign transitions; source accuracy checked separately",
   "actual_avr_instances": 2,
   "identity": "real private test database",
-  "uze_sha256": "1e39f34a07080a1f5793e1f37f5c154515515a85a8c605d4d99703183f5eb0f9",
+  "uze_sha256": "fe5d924f914fd0615985a77578e3d8f169aef6fa37f92104e7c7a5df6d2f771b",
   "emulator_sha256": "c5e8fc837954f2798fddee9eb4cdc0606ab224140df5991d537686b99b8b4a9f",
   "room": "real loopback TLS/authenticated UDP",
   "lossless_aim_and_buttons": [
@@ -16,7 +16,7 @@
     3,
     0
   ],
-  "gameplay_compatibility_checked": "2cbe3f4b",
+  "gameplay_compatibility_checked": "dfe95798",
   "network_frames": [
     640,
     640
@@ -42,7 +42,7 @@
       "wolf_late_draws": 0
     },
     {
-      "wolf_fields": 511,
+      "wolf_fields": 512,
       "wolf_presented": 255,
       "wolf_late_draws": 0
     }
@@ -84,6 +84,7 @@
     }
   ],
   "completed_campaign_replay_state_matches": 30,
+  "confirmed_debug_advance_and_refill": true,
   "missing_remote_input_stalls_simulation": true,
   "leave_discards_pending_exchange": true
 }

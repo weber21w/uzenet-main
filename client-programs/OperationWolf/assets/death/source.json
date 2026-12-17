@@ -1,0 +1,12 @@
+{
+  "reference": "SMS $076d defeat path, original VDP artwork and text",
+  "rom_sha256": "9bd78846ab5a37494ab68fe49a1622df7e8dbf366bc0db68bdb064da0df6fc22",
+  "scene_stride": 7680,
+  "scenes": [
+    "lethal injury",
+    "out of ammunition/grenades"
+  ],
+  "presentation_rows": 72,
+  "text": "Original words reflowed across three native HUD rows",
+  "asset_only": true
+}

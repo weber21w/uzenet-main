@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "uze_sha256": "fe5d924f914fd0615985a77578e3d8f169aef6fa37f92104e7c7a5df6d2f771b",
+  "physical_X_refill": true,
+  "physical_Y_stage_sequence": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    0
+  ],
+  "dead_cursors_hidden_before_fade": true,
+  "source_defeat_asset_exact": true,
+  "X_retries_after_death": true,
+  "individual_coop_dead_cursor_hidden": true,
+  "X_heals_both_players": true,
+  "critical_warning_alternate_requests_suppressed": true
+}

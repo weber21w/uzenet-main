@@ -139,7 +139,7 @@ uint8_t WolfNetStep(const WolfInput *local,WolfInput pair[2],uint16_t now){
         if(!value.x&&!value.y&&!value.buttons&&!value.reserved)
             value=(WolfInput){i?160:120,72,0,0};
         if(value.x<8||value.x>240||value.y>128||
-           (value.buttons&0xf0)||value.reserved){fail(8);return 0;}
+           (value.buttons&0xc0)||value.reserved){fail(8);return 0;}
         accepted[i]=value;
     }
     memcpy(pair,accepted,sizeof accepted);

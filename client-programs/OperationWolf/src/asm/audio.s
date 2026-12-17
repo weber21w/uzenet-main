@@ -39,6 +39,15 @@ WolfAudioCommit:
  subi r30,lo8(-(audio_queue))
  sbci r31,hi8(-(audio_queue))
  lds r25,wolf_audio_request
+ /* SMS critical warning requests occur every eight source ticks. The
+  * longer NES warning uses a 16-field cadence; suppress alternate requests
+  * cosmetically, preserving the original health and warning timer state. */
+ cpi r25,27
+ brne 3f
+ lds r18,wolf_game+0x7c
+ sbrc r18,3
+ clr r25
+3:
  st Z,r25
  sts wolf_audio_request,r1
  inc r24

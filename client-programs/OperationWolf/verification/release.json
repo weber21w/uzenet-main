@@ -2,13 +2,13 @@
   "status": "passed",
   "official_rom": {
     "room_rom_id": "OWSTAGE1",
-    "build": 2026121602,
+    "build": 2026121701,
     "title": "Operation Wolf",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "file_name": "OPWOLF.UZE"
   },
-  "uze_sha256": "1e39f34a07080a1f5793e1f37f5c154515515a85a8c605d4d99703183f5eb0f9",
-  "uze_bytes": 338944,
+  "uze_sha256": "fe5d924f914fd0615985a77578e3d8f169aef6fa37f92104e7c7a5df6d2f771b",
+  "uze_bytes": 354304,
   "constant_30_measured": true,
   "simulation_hz": 30,
   "aim_and_cursor_hz": 60,
@@ -18,7 +18,7 @@
   "physical_mouse_windows": 3,
   "endurance_refills_are_test_fixtures": true,
   "hardware_tested": false,
-  "program_bytes": 61256,
+  "program_bytes": 60780,
   "static_sram_bytes": 3328,
   "audio": "NES-derived cues using Contra DDS synthesis",
   "audio_cues": 35,
@@ -37,6 +37,8 @@
     "audio-timing-checks.json",
     "audio-synthesis-checks.json",
     "audio-combat-checks.json",
+    "death-debug-checks.json",
+    "warning-reference-checks.json",
     "campaign-performance.json",
     "frame-intervals.json"
   ]

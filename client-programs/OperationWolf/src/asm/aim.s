@@ -215,13 +215,13 @@ WolfInputDecode:
 	adc r25,r23
 	cpi r24,8
 	cpc r25,__zero_reg__
-	brlt .L39
+	brlt .L41
 	cpi r24,-15
 	cpc r25,__zero_reg__
 	brlt .L29
 	ldi r24,lo8(-16)
 	rjmp .L29
-.L39:
+.L41:
 	ldi r24,lo8(8)
 .L29:
 	movw r26,r16
@@ -247,13 +247,13 @@ WolfInputDecode:
 	add r24,r20
 	adc r25,r21
 	sbrc r25,7
-	rjmp .L41
+	rjmp .L43
 	cpi r24,-127
 	cpc r25,__zero_reg__
 	brlt .L32
 	ldi r24,lo8(-128)
 	rjmp .L32
-.L41:
+.L43:
 	ldi r24,0
 .L32:
 	movw r30,r16
@@ -274,26 +274,26 @@ WolfInputDecode:
 	brne 1b
 	andi r22,lo8(1)
 	sbrc r28,5
-	rjmp .L43
+	rjmp .L45
 	ldi r24,0
 	rjmp .L34
-.L43:
+.L45:
 	ldi r24,lo8(2)
 .L34:
 	or r22,r24
 	sbrc r28,6
-	rjmp .L44
+	rjmp .L46
 	ldi r24,0
 	rjmp .L35
-.L44:
+.L46:
 	ldi r24,lo8(4)
 .L35:
 	or r22,r24
 	sbrc r28,7
-	rjmp .L45
+	rjmp .L47
 	ldi r24,0
 	rjmp .L36
-.L45:
+.L47:
 	ldi r24,lo8(8)
 .L36:
 	or r22,r24
@@ -312,20 +312,22 @@ WolfInputDecode:
 .L38:
 	sbrc r28,2
 	ori r24,lo8(8)
+.L39:
+	sbrc r29,1
+	ori r24,lo8(16)
+.L40:
+	sbrc r28,1
+	ori r24,lo8(32)
 .L33:
-	movw r30,r16
-	ld r18,Z
-	ldd r25,Z+1
-	movw r26,r14
-	st X,r18
+	movw r26,r16
+	ld r18,X
 	adiw r26,1
-	st X,r25
-	sbiw r26,1
-	adiw r26,2
-	st X,r24
-	sbiw r26,2
-	adiw r26,3
-	st X,__zero_reg__
+	ld r25,X
+	movw r30,r14
+	st Z,r18
+	std Z+1,r25
+	std Z+2,r24
+	std Z+3,__zero_reg__
 /* epilogue start */
 	pop r29
 	pop r28

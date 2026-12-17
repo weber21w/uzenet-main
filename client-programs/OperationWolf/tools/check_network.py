@@ -205,6 +205,23 @@ def main():
         report['scope']='Six-mission native combat and confirmed campaign transitions; source accuracy checked separately'
         report['campaign_transitions']=campaign
         report['completed_campaign_replay_state_matches']=len(matches)
+        # Debug commands travel through the same four-byte confirmed inputs.
+        campaign_input(False);matched_steps(12);align_states()
+        for e in emus:
+            port=e.read('wolf_net_port');values=[120,72,0,0,160,72,0,0]
+            values[port*4+2]=32 if e.read('wolf_net_local')==0 else 0
+            e.write('wolf_test_inputs',values)
+        matches=matched_steps(32,1);assert len(matches)>=8,'Confirmed Y did not advance both peers'
+        campaign_input(False);matched_steps(12);align_states()
+        from check_game import Game
+        for e in emus:
+            e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+Game.damage.offset)&4095} 10 14')
+            port=e.read('wolf_net_port');values=[120,72,0,0,160,72,0,0]
+            values[port*4+2]=16 if e.read('wolf_net_local')==1 else 0
+            e.write('wolf_test_inputs',values)
+        matched_steps(32,1)
+        for e in emus:assert e.api.memory('SRAM',e.sym['wolf_game']+Game.damage.offset,2)==b'\0\0','Confirmed X did not heal both players'
+        report['confirmed_debug_advance_and_refill']=True
         # Leave one console paused: after its delayed input is exhausted the
         # other must keep rendering while its synchronized state stops.
         emus[1].api.frames(20);held=emus[1].read('wolf_net_frame',2)

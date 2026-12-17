@@ -35,7 +35,8 @@ WolfVideo:
     lds r11,video_xbyte
     lds r4,video_row_limit
     lds r5,video_row_base
-    lds r13,wolf_scene
+    /* A nonzero row base selects bitmap + HUD, including defeat portraits. */
+    lds r13,video_row_base
     tst r13
     breq .Ltitle_count
     mov r6,r11

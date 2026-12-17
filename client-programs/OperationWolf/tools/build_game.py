@@ -72,8 +72,8 @@ def extract_stage(stage):
     return initial,b''.join(rows)+bytes(palette)+bytes(atlas),rows,palette
 
 def extract():
-    title,title_palette=convert(Image.open(OUT/'title-source.png'),'title')
-    title=b''.join(title[(8+y*96//84)*64:(9+y*96//84)*64] for y in range(84))+bytes(28*64)
+    from build_title import generate as title_generate
+    title,title_palette=title_generate()
     payload=title+title_palette;payload+=bytes((-len(payload))%512)
     stage_offset=len(payload);records=[];patches=[];info=[]
     for stage in range(6):

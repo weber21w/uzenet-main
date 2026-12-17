@@ -639,8 +639,8 @@ interval_event:
 	rjmp .L95
 .L99:
 	ldi r31,0
-	subi r30,lo8(-(counts.2140))
-	sbci r31,hi8(-(counts.2140))
+	subi r30,lo8(-(counts.2142))
+	sbci r31,hi8(-(counts.2142))
 /* #APP */
  ;  135 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
 	lpm r30, Z
@@ -1537,10 +1537,10 @@ WolfGameSample:
 	pop r28
 	ret
 	.size	WolfGameSample, .-WolfGameSample
-	.section	.progmem.data.counts.2140,"a",@progbits
-	.type	counts.2140, @object
-	.size	counts.2140, 6
-counts.2140:
+	.section	.progmem.data.counts.2142,"a",@progbits
+	.type	counts.2142, @object
+	.size	counts.2142, 6
+counts.2142:
 	.byte	37
 	.byte	36
 	.byte	36

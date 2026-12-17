@@ -7,7 +7,8 @@ Airport. Combat uses the original four actor slots, mission spawn scripts,
 enemy movement/attacks, firing and shot spread, BCD ammunition/score, reloads,
 grenades, supplies, damage, quotas, late jungle/airport phases and prisoner
 rescue/escape events. The original menu flow, pause/options, ending artwork and
-repeat-campaign difficulty loop are not ported. NES-derived music and effects use the adapted Contra DDS mixer.
+repeat-campaign difficulty loop are not ported. The original SMS defeat artwork
+and text now follow defeat, including the out-of-supplies variant. NES-derived music and effects use the adapted Contra DDS mixer.
 The custom result screen reports the airport's rescued count.
 
 The release targets a fixed 30 pictures per second, with aiming and cursors
@@ -92,8 +93,8 @@ an arbitrary emulator frame boundary can split the AVR callback/publication
 window. An average frame rate alone is insufficient: the old publication
 wait produced alternating one/three-field pictures despite a 30-fps average.
 Publication now uses either safe blanking interval and counts missed display
-deadlines. Combat performs no SD access. Current use is 61256 program bytes,
-3328 static SRAM bytes and a 276992-byte embedded payload (338944-byte UZE).
+deadlines. Combat performs no SD access. Current use is 60780 program bytes,
+3328 static SRAM bytes and a 292352-byte embedded payload (354304-byte UZE).
 These are emulator workloads, not exhaustive proof of every possible input
 sequence or physical hardware qualification. See the individual reports for
 scope, source fixtures and the cartridge SHA-256.
@@ -132,6 +133,8 @@ The other player joins with Start or fire. Each port independently accepts
 a SNES joypad or mouse, including mixed controller arrangements.
 
 Joypad: directions aim, B fires, A throws a grenade.
+Testing controls: X fills both life bars; Y starts the next mission fresh.
+After defeat, X retries the current mission. These also work over Uzenet.
 Mouse: movement aims, left fires, right throws a grenade.
 White is player one; yellow is player two. After the result/fade, Start or a
 fresh fire press advances a cleared mission, retries a failed mission, or
@@ -349,3 +352,28 @@ UART-v4 client files derive from ../UfoRace/vendor/uzenet, with hashes in
 vendor/uzenet/snapshot.json. GPL notices are retained in LICENSE and sources.
 Extracted game artwork remains part of the supplied ROM. Legacy Duck Hunt
 files already present in this directory are unused by this build.
+
+Development controls (v0.3.0)
+---------------------------
+SNES X refills both players' health during play. After defeat, X retries the
+current mission with fresh resources. SNES Y starts the next mission fresh,
+wrapping Airport to Communication Center. These testing shortcuts are enabled
+in this build and do not change the original mission rules when unused. They
+work through confirmed Uzenet RUN inputs so both consoles apply the same action.
+Mouse buttons retain fire/grenade; use X/Y on a joypad or emulator mapping for
+debugging. Held X/Y trigger only once per press.
+
+The critical-health sound now uses the NES warning's slower 16-field cadence.
+SMS health, damage, attack and warning-timer state remain unchanged: its
+original 8-tick critical warning requests would restart the NES effect twice
+as fast. Cursors disappear on defeat before the fade and defeat picture.
+
+The supplied SMS ROM remains the combat accuracy baseline. No difficulty or
+aim-assist adjustment is enabled. All six stage kernels remain incorporated.
+Native foreground jumps/calls are shortened only within range; cycle-shaped
+video, sound and UART routines are excluded from this optimization.
+
+Title lettering is drawn afresh at 128-pixel logical resolution using the
+port font, rather than shrinking source letters. The original WOLF and TAITO
+logo artwork is retained. Defeat messages use native HUD tiles beneath the
+original portrait, preserving readable text within the same 167-line mode.

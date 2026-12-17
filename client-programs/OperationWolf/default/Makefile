@@ -23,6 +23,7 @@ check: all
 	python3 ../tools/check_audio_timing.py
 	python3 ../tools/check_audio_synthesis.py
 	python3 ../tools/check_audio_combat.py
+	python3 ../tools/check_death_debug.py
 emulator:
 	python3 ../tools/build_emulator.py
 check-network: all

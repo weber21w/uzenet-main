@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "uze_sha256": "fe5d924f914fd0615985a77578e3d8f169aef6fa37f92104e7c7a5df6d2f771b",
+  "reference": "Supplied NES ROM executing actual game, forced critical health to isolate warning",
+  "nes_rom_sha256": "d9a7069d2caa8687e517683279ab203826e06b6b72a958e2d0ef3c0feb43980e",
+  "cue": 15,
+  "request_frames": [
+    1810,
+    1826,
+    1842
+  ],
+  "interval_fields": [
+    16,
+    16
+  ],
+  "scope": "Audio timing reference fixture, not ported gameplay"
+}

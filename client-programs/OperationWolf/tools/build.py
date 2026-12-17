@@ -25,7 +25,7 @@ def main():
     (OUT/'rom_identity.inc').write_text('#define OW_ROM_ID '+json.dumps(release['room_rom_id'])+'\n#define OW_ROM_BUILD '+str(release['build'])+'\n')
     stamp=OUT/'assets.json';source=ROOT/'assets/Operation Wolf (U) [!].sms'
     import extract_assets
-    generator=hashlib.sha256(b''.join((ROOT/'tools'/p).read_bytes() for p in ('extract_assets.py','sms_reference.py','build_game.py','source_game.py'))).hexdigest()
+    generator=hashlib.sha256(b''.join((ROOT/'tools'/p).read_bytes() for p in ('extract_assets.py','sms_reference.py','build_game.py','build_title.py','build_hud.py','source_game.py'))).hexdigest()
     record=json.loads(stamp.read_text()) if stamp.exists() else {}
     missing=any(not (OUT/name).exists() for name in ('assets.h','WOLF.DAT','game_initial.h','game_sprites.h','game_stages.h'))
     if args.assets or missing or record.get('generator')!=generator or record.get('rom',{}).get('sha256')!=hashlib.sha256(source.read_bytes()).hexdigest():
@@ -42,14 +42,16 @@ def main():
     import build_audio
     audio=build_audio.generate()
     base=record['game']['payload_bytes']
-    payload=(OUT/'WOLF.DAT').read_bytes()[:base]+(OUT/'AUDIO.DAT').read_bytes()
+    death=(ROOT/'assets/death/scenes.bin').read_bytes()
+    payload=(OUT/'WOLF.DAT').read_bytes()[:base]+death+(OUT/'AUDIO.DAT').read_bytes()
     payload+=bytes((-len(payload))%512)
     (OUT/'WOLF.DAT').write_bytes(payload)
     header=(OUT/'assets.h').read_text()
     import re
     header=re.sub(r'#define OW_ASSET_BYTES \d+UL',f'#define OW_ASSET_BYTES {len(payload)}UL',header)
-    (OUT/'assets.h').write_text(header)
-    with (OUT/'audio_assets.h').open('a') as f:f.write(f'#define OW_AUDIO_OFFSET {base}UL\n')
+    header=re.sub(r'^#define OW_DEATH_OFFSET.*\n','',header,flags=re.M)
+    (OUT/'assets.h').write_text(header+f'#define OW_DEATH_OFFSET {base}UL\n')
+    with (OUT/'audio_assets.h').open('a') as f:f.write(f'#define OW_AUDIO_OFFSET {base+len(death)}UL\n')
     assembly=sorted((ROOT/'src/asm').glob('*.s'))
     compatible=['src/game.h','src/input.h','src/net/network.h',
                 'build/port/game_initial.h','build/port/game_stages.h','build/port/WOLF.DAT','build/port/game_native.inc','build/port/game_rom.inc',

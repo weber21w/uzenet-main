@@ -13,7 +13,7 @@ def main():
         entry=next(v for k,v in e.sym.items() if k=='WolfGameSample' or k.startswith('WolfGameSample.'))
         a.command('STEP_INTO');a.command(f'RUN_TO {entry//2}');a.wait();a.command('STEP_OUT');a.wait()
         def put(offset,values):a.command('WRITE_MEM SRAM '+str((e.sym['wolf_game']+offset)&4095)+' '+' '.join(str(int(v)) for v in values))
-        put(0x40,[2]);put(0x1f4,[1])
+        put(0x40,[1]);put(0x1f4,[1])
         atlas=bytes(map(int,(OUT/'game_sprites.h').read_text().split('{',1)[1].split('}',1)[0].split(',')))
         payload=(OUT/'WOLF.DAT').read_bytes();base=json.loads((OUT/'assets.json').read_text())['game']['stage_offset']
         cases=0

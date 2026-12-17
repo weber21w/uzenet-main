@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-enum { OW_FIRE=1, OW_GRENADE=2, OW_START=4, OW_SELECT=8 };
+enum { OW_FIRE=1, OW_GRENADE=2, OW_START=4, OW_SELECT=8, OW_DEBUG_LIFE=16, OW_DEBUG_STAGE=32 };
 /* Full source coordinates, never screen-scaled or device-specific on the wire. */
 typedef struct { uint8_t x,y,buttons,reserved; } WolfInput;
 /* The last six bytes mirror the source's 4.4 speed and fractional-step state. */

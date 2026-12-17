@@ -297,6 +297,21 @@ def generate():
         # Sorted source addresses are also native fall-through addresses.
         i=instructions[pc]
         if not i['stop'] and (index+1==len(ordered) or ordered[index+1]!=i['next']):text.append(f'jmp {label(i["next"])}')
+    # Relax only this foreground module. Video and UART instructions retain
+    # their exact cycle budgets; shortening native calls changes no source ticks.
+    for _ in range(4):
+        offsets={};at=0;positions=[]
+        for line in text:
+            positions.append(at);s=line.strip()
+            if s.endswith(':'):offsets[s[:-1]]=at
+            elif s and not s.startswith(('.', '#','/*','*')):
+                at+=4 if s.split()[0] in ('call','jmp','lds','sts') else 2
+        changed=0
+        for n,line in enumerate(text):
+            p=line.split()
+            if len(p)==2 and p[0] in ('call','jmp') and p[1] in offsets and abs(offsets[p[1]]-positions[n]-2)<3800:
+                text[n]=('rcall 'if p[0]=='call'else 'rjmp ')+p[1];changed+=1
+        if not changed:break
     (OUT/'game_avr.s').write_text('\n'.join(text)+'\n')
     api=['extern void WolfNativeAsm(uint8_t);']+[f'static void n_{pc:04x}(void){{WolfNativeAsm({i});}}' for i,pc in enumerate(PUBLIC)]
     (OUT/'game_api.inc').write_text('\n'.join(api)+'\n')

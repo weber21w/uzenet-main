@@ -58,6 +58,8 @@ void WolfInputDecode(WolfAim *a,uint16_t b,uint16_t motion,WolfInput *out){
         if(b&OW_PAD_A)actions|=OW_GRENADE;
         if(b&OW_PAD_START)actions|=OW_START;
         if(b&OW_PAD_SELECT)actions|=OW_SELECT;
+        if(b&512)actions|=OW_DEBUG_LIFE; /* SNES X */
+        if(b&2)actions|=OW_DEBUG_STAGE; /* SNES Y */
     }
     *out=(WolfInput){a->x,a->y,actions,0};
 }
