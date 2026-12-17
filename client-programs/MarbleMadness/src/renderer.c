@@ -8,6 +8,9 @@
 #include "spi_terrain.h"
 #include "archive.h"
 #include <spiram.h>
+#if DIRECT_COURSE == 4
+#include "presentation.h"
+#endif
 extern const uint8_t direct_background_tiles[] PROGMEM,direct_world_map[] PROGMEM,
  direct_background_upper[] PROGMEM,direct_background_lower[] PROGMEM,direct_pair_colors[] PROGMEM;
 
@@ -21,6 +24,11 @@ static const uint8_t clip_masks[64] PROGMEM={
  4,12,28,60,124,252,0,0,8,24,56,120,248,0,0,0,
  16,48,112,240,0,0,0,0,32,96,224,0,0,0,0,0,
  64,192,0,0,0,0,0,0,128,0,0,0,0,0,0,0};
+#ifdef DIRECT_ODD_GLYPHS
+/* Clip the shifted ten-pixel cell against its original eight opacity bits. */
+static const uint8_t odd_clip_masks[20] PROGMEM={1,7,31,127,6,30,126,254,24,120,248,248,96,224,224,224,128,128,128,128};
+extern const uint8_t direct_odd_glyphs[] PROGMEM;
+#endif
 #endif
 extern const uint8_t direct_glyph_masks_a[],direct_glyph_masks_b[] PROGMEM;
 #ifdef MM_SPRITES_SPI
@@ -99,12 +107,26 @@ void MmDirectRender(void){
     SetTileTable((const char *)(coarse<DIRECT_BANK_CUT?direct_background_upper:direct_background_lower));
 #ifdef MM_SPRITES_SPI
     uint16_t map=DIRECT_WORLD_MAP_SPI+(uint16_t)coarse*28;
+#if DIRECT_COURSE == 4
+    if(direct_map_coarse!=255 && (uint8_t)(coarse-direct_map_coarse+1)<3){
+        for(uint8_t i=0;i<direct_used;++i)vram[direct_dirty_cells[i]]=direct_pair_keys[i*2+1];
+        if(coarse==direct_map_coarse)SpiRamReadInto(0,map,vram,289);
+        else if(coarse>direct_map_coarse){
+            memmove(vram+289,vram+317,383);
+            SpiRamReadInto(0,map,vram,289);SpiRamReadInto(0,map+672,vram+672,28);
+        }else{
+            memmove(vram+317,vram+289,383);
+            SpiRamReadInto(0,map,vram,317);
+        }
+    }else SpiRamReadInto(0,map,vram,700);
+#else
     if(direct_map_coarse==coarse){
         /* Simulation/scene scratch retires VRAM0..288. The remaining map
            bytes are intact except for the previous composite tile cells. */
         for(uint8_t i=0;i<direct_used;++i)vram[direct_dirty_cells[i]]=direct_pair_keys[i*2+1];
         SpiRamReadInto(0,map,vram,289);
     }else SpiRamReadInto(0,map,vram,700);
+#endif
     direct_map_coarse=coarse;
 #else
     MmDirectCopyMap(map);
@@ -114,8 +136,10 @@ void MmDirectRender(void){
     rails(coarse);
 #endif
 #ifdef MM_SPRITES_SPI
+#ifndef DIRECT_RAW_FLASH_CACHE
     uint8_t rowdata[32],last_glyph=255;
-#ifdef DIRECT_ENCODED_GLYPHS
+#endif
+#if defined(DIRECT_ENCODED_GLYPHS) && !defined(DIRECT_ODD_GLYPHS)
     uint8_t last_encoded=0;
 #endif
 #endif
@@ -127,6 +151,9 @@ void MmDirectRender(void){
         uint8_t n;
 #if DIRECT_COURSE == 3
         if(p->pose>=128){n=(p->pose&7)+1;MmDirectEmitFlatPose(direct_cells,p);}else
+#endif
+#if DIRECT_COURSE == 4
+        if(p->pose==254){n=MmParticlesEmit(direct_cells,p->owner,direct_particles.clock);}else
 #endif
         {
             const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
@@ -143,13 +170,33 @@ void MmDirectRender(void){
 #endif
 #ifdef DIRECT_ENCODED_GLYPHS
         uint8_t encoded=cached!=255 && !(x&1);
+#ifdef DIRECT_ODD_GLYPHS
+        uint8_t odd_index=c[2]-DIRECT_ODD_FIRST;
+        if(odd_index>=8){
+            odd_index=c[2]-DIRECT_ODD_SECOND;
+            odd_index=odd_index<8?odd_index+8:255;
+        }
+        uint8_t shifted=(x&1) && odd_index<16;
+        if(odd_index>=16)encoded=0;
+        if(shifted){--x;encoded=2;}
+        if(cached==255){direct_overflow=1;return;}
+        uint8_t span=shifted?10:8;
+#endif
 #ifdef DIRECT_RAW_FIRST
         uint8_t raw_flat=!encoded && (uint8_t)(c[2]-DIRECT_RAW_FIRST)<DIRECT_RAW_COUNT;
 #endif
 #endif
         uint16_t row_offset=(uint16_t)c[2]*8;
 #ifdef MM_SPRITES_SPI
+#ifdef DIRECT_RAW_FLASH_CACHE
+        if(cached==255){direct_overflow=1;return;}
+        const uint8_t *rows=direct_flash_glyphs+(uint16_t)cached*32;
+#else
         const uint8_t *rows=rowdata;
+#endif
+#ifdef DIRECT_ODD_GLYPHS
+        if(cached!=255)rows=shifted?direct_odd_glyphs+(uint16_t)odd_index*40:direct_flash_glyphs+(uint16_t)cached*32;
+#endif
 #ifdef DIRECT_MIRRORED_MASKS
         uint8_t mask_id=pgm_read_byte(direct_glyph_mask_map+c[2]);
         const uint8_t *mask=direct_glyph_masks+(uint16_t)(mask_id&127)*8;
@@ -172,7 +219,8 @@ void MmDirectRender(void){
 #endif
             for(uint8_t r=0;r<h;++r)
 #ifdef MM_SPRITES_SPI
-            {uint8_t m=pgm_read_byte(mask+sy+r);
+            {
+             uint8_t m=pgm_read_byte(mask+sy+r);
 #ifdef DIRECT_MIRRORED_MASKS
              if(mask_id&128)m=(pgm_read_byte(direct_reverse_nibble+(m&15))<<4)|pgm_read_byte(direct_reverse_nibble+(m>>4));
 #endif
@@ -181,18 +229,32 @@ void MmDirectRender(void){
                 bits|=pgm_read_byte(mask+pgm_read_byte(glyph+sy+r));
 #endif
             uint8_t sx=x<0?-x:0;
-            while(sx<8){
+            while(sx<
+#ifdef DIRECT_ODD_GLYPHS
+            span
+#else
+            8
+#endif
+            ){
                 int16_t px=x+sx;if(px>=224)break;
                 uint8_t column=(uint8_t)px;
-                uint8_t w=8-(column&7);if(w>8-sx)w=8-sx;
+                uint8_t w=8-(column&7);
+#ifdef DIRECT_ODD_GLYPHS
+                if(w>span-sx)w=span-sx;
+                uint8_t keep=shifted?pgm_read_byte(odd_clip_masks+(sx>>1)*4+(w>>1)-1):pgm_read_byte(clip_masks+sx*8+w-1);
+#else
+                if(w>8-sx)w=8-sx;
 #ifdef MM_SPRITES_SPI
                 uint8_t keep=pgm_read_byte(clip_masks+sx*8+w-1);
+#endif
+#endif
+#ifdef MM_SPRITES_SPI
                 if(bits&keep){
 #else
                 uint8_t keep=(1u<<w)-1;
                 if((bits>>sx)&keep){
 #endif
-#ifdef MM_SPRITES_SPI
+#if defined(MM_SPRITES_SPI) && !defined(DIRECT_RAW_FLASH_CACHE)
                     if(last_glyph!=c[2]
 #ifdef DIRECT_ENCODED_GLYPHS
                        || last_encoded!=encoded
@@ -239,7 +301,15 @@ void MmDirectRender(void){
                         vram[cell]=fresh;tile=fresh;
                     }
 #ifdef DIRECT_ENCODED_GLYPHS
-                    if(encoded)MmDirectBlitEncodedPart(sy,ram_tiles+(uint16_t)tile*32+(line&7)*4+((column&7)>>1),w|((solid&keep)==keep?64:0),h,rows,sx);
+                    if(encoded)MmDirectBlitEncodedPart(sy,ram_tiles+(uint16_t)tile*32+(line&7)*4+((column&7)>>1),w|((solid&keep)==keep
+#ifdef DIRECT_ODD_GLYPHS
+                        && !shifted
+#endif
+                        ?64:0)
+#ifdef DIRECT_ODD_GLYPHS
+                        |(shifted?32:0)
+#endif
+                        ,h,rows,sx);
                     else
 #endif
                     MmDirectBlitPart(

@@ -1,5 +1,20 @@
 /* RGB-exact packed sprite composition; SRAM encode/reverse maps avoid searches. */
 #include "config.h"
+.macro sprite_load target, increment=0
+#if defined(MM_SPRITES_SPI) && !defined(DIRECT_RAW_FLASH_CACHE)
+ .if \increment
+ ld \target,Z+
+ .else
+ ld \target,Z
+ .endif
+#else
+ .if \increment
+ lpm \target,Z+
+ .else
+ lpm \target,Z
+ .endif
+#endif
+.endm
 .section .text.MmDirectBlitPart,"ax",@progbits
 .global MmDirectBlitPart
 .type MmDirectBlitPart,@function
@@ -57,11 +72,7 @@ MmDirectBlitPart:
  mov r10,r20
  tst r15
  breq .Lprefix_done
-#ifdef MM_SPRITES_SPI
- ld r18,Z
-#else
- lpm r18,Z
-#endif
+ sprite_load r18
  sbrc r11,0
  swap r18
  andi r18,15
@@ -99,12 +110,12 @@ MmDirectBlitPart:
 #ifdef MM_SPRITES_SPI
 /* Every opaque source pair, at both pixel parities, is a fixed palette key. */
 .Lopaque_pair:
- ld r18,Z+
+ sprite_load r18,1
  sbrs r11,0
  rjmp .Lopaque_ready
  swap r18
  andi r18,15
- ld r19,Z
+ sprite_load r19
  swap r19
  andi r19,240
  or r18,r19
@@ -140,20 +151,12 @@ MmDirectBlitPart:
  adiw r26,1
  rjmp .Lpair_next
 .Lpair:
-#ifdef MM_SPRITES_SPI
- ld r18,Z+
-#else
- lpm r18,Z+
-#endif
+ sprite_load r18,1
  sbrs r11,0
  rjmp .Lsource_ready
  swap r18
  andi r18,15
-#ifdef MM_SPRITES_SPI
- ld r19,Z
-#else
- lpm r19,Z
-#endif
+ sprite_load r19
  swap r19
  andi r19,240
  or r18,r19
@@ -183,11 +186,7 @@ MmDirectBlitPart:
 .Lsuffix:
  sbrs r10,0
  rjmp .Lrow_done
-#ifdef MM_SPRITES_SPI
- ld r18,Z
-#else
- lpm r18,Z
-#endif
+ sprite_load r18
  sbrc r11,0
  swap r18
  andi r18,15
@@ -306,15 +305,29 @@ MmDirectBlitEncodedPart:
  push r29
  mov r13,r18
  mov r25,r20
+#ifdef DIRECT_ODD_GLYPHS
+ andi r20,31
+#else
  andi r20,63
+#endif
  mov r12,r20
  lsr r12
  ldi r21,4
  sub r21,r12
  movw r26,r22
+#ifdef DIRECT_ODD_GLYPHS
+ mov r23,r21
+ sbrc r25,5
+ inc r23
+ mov r19,r24
+#endif
  movw r30,r16
  lsl r24
  lsl r24
+#ifdef DIRECT_ODD_GLYPHS
+ sbrc r25,5
+ add r24,r19
+#endif
  add r30,r24
  adc r31,r1
  mov r18,r14
@@ -327,7 +340,11 @@ MmDirectBlitEncodedPart:
 .Lencoded_row:
  mov r20,r12
 .Lencoded_pair:
+#ifdef DIRECT_ODD_GLYPHS
+ lpm r19,Z+
+#else
  ld r19,Z+
+#endif
  sbrs r19,0
  rjmp .Lencoded_store
  cpi r19,63
@@ -361,7 +378,11 @@ MmDirectBlitEncodedPart:
  brne .Lencoded_pair
  add r26,r21
  adc r27,r1
+#ifdef DIRECT_ODD_GLYPHS
+ add r30,r23
+#else
  add r30,r21
+#endif
  adc r31,r1
  dec r13
  brne .Lencoded_row
@@ -377,13 +398,21 @@ MmDirectBlitEncodedPart:
 .Lencoded_opaque_row:
  mov r20,r12
 .Lencoded_opaque_pair:
+#ifdef DIRECT_ODD_GLYPHS
+ lpm r19,Z+
+#else
  ld r19,Z+
+#endif
  st X+,r19
  dec r20
  brne .Lencoded_opaque_pair
  add r26,r21
  adc r27,r1
+#ifdef DIRECT_ODD_GLYPHS
+ add r30,r23
+#else
  add r30,r21
+#endif
  adc r31,r1
  dec r13
  brne .Lencoded_opaque_row

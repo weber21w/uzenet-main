@@ -24,7 +24,7 @@ def verify(path):
     for course in range(6):
         block=rom[932864+course*12288:932864+(course+1)*12288]
         assert block==(ROOT/f'assets/course-{course}/sprite_data.bin').read_bytes()
-        if course in (1,2,3,5):
+        if course in (1,2,3,4,5):
             assert block[:6]==b'MMEG'+bytes((1,course))
             n,crc=struct.unpack_from('<HI',block,6);assert n<=9472
             assert zlib.crc32(block[512:512+n])==crc

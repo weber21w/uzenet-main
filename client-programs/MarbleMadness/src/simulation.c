@@ -12,6 +12,9 @@
 #include <uzebox.h>
 #include <spiram.h>
 #include <avr/pgmspace.h>
+#if DIRECT_COURSE == 4
+#include "presentation.h"
+#endif
 volatile uint8_t direct_live_enabled;
 volatile uint16_t direct_live_pads[2];
 uint8_t mm_overlay_dirty;
@@ -41,6 +44,9 @@ uint8_t MmDirectLiveTick(void){
 /* Keep initialization callable in the linked native proof. Archive ranges
  * occupy retired VRAM while unpublished; no persistent duplicate workspace. */
 uint8_t MmDirectLiveInit(void){
+#if DIRECT_COURSE == 4
+    MmParticlesReset();
+#endif
     extern uint8_t vram[];
     MmAssetRange *ranges=(MmAssetRange *)(void *)(vram+256);
     if(MmTerrainReadyPrepare(ranges,DIRECT_COURSE,vram+320))return 0;

@@ -8,6 +8,9 @@
 #include "config.h"
 #include <avr/pgmspace.h>
 #include <spiram.h>
+#if DIRECT_COURSE == 4
+#include "presentation.h"
+#endif
 
 extern uint8_t vram[],direct_cells[];
 extern uint8_t mm_world_enemy_draw;
@@ -51,6 +54,10 @@ void MmDirectEmitFlatPose(uint8_t *out,const ScenePose *p){
 void MmDirectBuildScene(void){
     uint8_t count=0;direct_cell_count=0;direct_pose_count=0;direct_scene_error=0;
     direct_frame=game.frame;direct_paused=game.paused;
+#if DIRECT_COURSE == 4
+    /* SimStep has advanced the byte clock; draw the field just simulated. */
+    MmParticlesBegin(game.frame,(uint8_t)(game.world_clock-1),game.paused);
+#endif
     if(game.course!=DIRECT_COURSE){direct_scene_error=1;return;}
     if(mm_world_live>=MM_WORLD_VERSION_BANKS){direct_scene_error=2;return;}
     uint16_t top=game.camera;direct_view_limited=0;
@@ -68,6 +75,14 @@ void MmDirectBuildScene(void){
             actor->depth=(uint16_t)p->depth+32760u;
             actor->fraction[0]=(p->u&15)*16+(fractions&15);
             actor->fraction[1]=(p->v&15)*16+(fractions>>4);
+#if DIRECT_COURSE == 4
+            if(game.respawn[index].state==38){
+                MmActorProjection pos=MmActorProject(actor->u,actor->v,actor->fraction[0],actor->fraction[1],actor->depth,camera);
+                MmParticlesPlayer(index,pos.x,pos.y,pos.y_high,game.respawn[index].timer,
+                    game.respawn[index].best_y,game.respawn[index].attempt,direct_particles.clock);
+                continue;
+            }
+#endif
             pose=index*8+(p->roll&7);
 #ifdef MM_ENEMY_HAMMERS
             if(game.respawn[index].state==42 && (game.respawn[index].attempt!=5 || game.respawn[index].timer)){
@@ -87,6 +102,9 @@ void MmDirectBuildScene(void){
             SpiRamReadInto(0,at+18,&actor->behavior,5);
             uint8_t frame=actor->frame,flags=actor->flags;
             if(!actor->behavior)continue;
+#if DIRECT_COURSE == 4
+            if(actor->behavior>=31 && actor->behavior<=37 && !(mm_world_enemy_draw&(1u<<(index-2))))continue;
+#endif
 #ifdef MM_ENEMY_COURSE
             if(frame>=105)continue;
             if(MmEnemyKind(actor->behavior) && !(mm_world_enemy_draw&(1u<<(index-2))))continue;
@@ -132,5 +150,16 @@ void MmDirectBuildScene(void){
         if(limit && p->y>=limit)continue;
         if(n>10){direct_scene_error=4;return;}
         direct_cell_count+=n;direct_poses[direct_pose_count++]=*p;
+
     }
+#if DIRECT_COURSE == 4
+    MmParticlesEnd();
+    /* F911 appends red, then blue, behind ordinary actor OAM. Reverse paint
+       order therefore draws blue particles first, followed by red. */
+    for(uint8_t seat=2;seat--;){
+        if(!(direct_particles.visible&(1u<<seat)))continue;
+        uint8_t n=MmParticlesEmit(direct_cells,seat,direct_particles.clock);
+        if(n){direct_cell_count+=n;direct_poses[direct_pose_count++]=(ScenePose){0,0,254,seat};}
+    }
+#endif
 }

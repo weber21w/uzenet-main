@@ -5,6 +5,9 @@
 #include <avr/pgmspace.h>
 #include "sim.h"
 #include "config.h"
+#if DIRECT_COURSE == 4
+#include "black_presentation.h"
+#endif
 extern uint8_t vram[],ram_tiles[];
 extern const uint8_t direct_boot_font_masks[] PROGMEM;
 extern const char direct_boot_font_chars[] PROGMEM;
@@ -61,6 +64,14 @@ void MmDirectHud(void){
         uint8_t tens=((uint16_t)time*205u)>>11;
         direct_hud_digits[seat*2]=tens*8;
         direct_hud_digits[seat*2+1]=(time-tens*10)*8;
+#if DIRECT_COURSE == 4
+        /* A brief +3 uses the existing timer pixels and no composite tiles.
+           The original popup remains active for the gameplay countdown. */
+        if(!SimTimedOut(game.player+seat) && MmBlackPopupKind(&game.black,seat)==8 && MmBlackPopup(&game.black,seat)>=24){
+            direct_hud_digits[seat*2]=176;
+            direct_hud_digits[seat*2+1]=24;
+        }
+#endif
     }
     direct_hud_enabled=1;
 }

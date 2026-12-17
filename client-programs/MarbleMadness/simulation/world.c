@@ -34,7 +34,7 @@
 #endif
 
 uint8_t mm_world_live,mm_world_pending=255,mm_world_unhandled;
-#ifdef MM_ENEMY_COURSE
+#if defined(MM_ENEMY_COURSE) || DIRECT_COURSE==4
 uint8_t mm_world_enemy_draw;
 #endif
 /* All current actor/scheduler offsets fit one byte. State growth must widen
@@ -296,7 +296,9 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
 #ifdef MM_ENEMY_COURSE
         if(s->respawn[seat].state==42)out->view.grounded=s->respawn[seat].best_checkpoint;
 #endif
+#if DIRECT_COURSE != 4
         out->motion=s->motion[seat].motion;out->grip=s->motion[seat].grip;out->impulse=0;
+#endif
         out->active=seat<SIM_COUNT(s) && !SimTimedOut(p);
     }
     uint8_t slot=n+2;
@@ -341,9 +343,8 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
         if(!MmSillyCommit(s,work->players,&work->effects))return 0;
         if(!Write(s,n*MM_WORLD_ACTOR_BYTES,(const uint8_t *)&work->state,sizeof work->state))return 0;
         projection_slots|=1u<<n;
+        if(work->effects.draw)mm_world_enemy_draw|=1u<<n;
         return 1;
-    }else if(work->state.actor.behavior==35){
-        if(!MmNpc35ControllerWork(&work->state,work->players,&frame,&work->effects))return 0;
     }
 #else
     if(0){}
@@ -363,6 +364,9 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
     if(!MmBlackControllerWork(&work->state,work->players,&frame,&work->effects))return 0;
 #endif
 apply_effects:
+#if DIRECT_COURSE == 4
+    if(work->effects.draw)mm_world_enemy_draw|=1u<<n;
+#endif
     for(uint8_t seat=0;seat<2;++seat){
         if(MM_BYTES_DIFFER(&s->motion[seat].motion,&work->players[seat].motion,sizeof(MmMotion))){
             s->motion[seat].motion=work->players[seat].motion;MmPlayerMotionProject(s,seat);
@@ -391,6 +395,35 @@ apply_effects:
     )projection_slots|=1u<<n;
     return 1;
 }
+#if DIRECT_COURSE == 4
+/* NPC35 reads only the selected player's contact coordinates and behavior;
+   it never changes velocity or grip. Keep the generic bridge for Silly AI. */
+static __attribute__((noinline,noclone)) uint8_t Npc35Step(Simulation *s,uint8_t n){
+#ifdef MM_WORLD_VERSIONED
+    if(!Stage())return 0;
+#endif
+    mm_overlay_dirty=1;BlackWork *work=(BlackWork *)(void *)mm_overlay_work.stage;
+    if(!ActorRead(s,n,0,(uint8_t *)&work->state,32))return 0;
+#ifdef MM_WORLD_LOCAL_LIVE
+    extern uint8_t vram[];memcpy(vram+256,&work->state,32);vram[288]=n*32;
+#endif
+    if(s->world_clock&1){
+        uint8_t seat=(s->world_clock>>1)&1;const Marble *p=s->player+seat;
+        MmBlackPlayer *out=&work->players[seat].view;
+        out->behavior=seat>=SIM_COUNT(s) || SimDone(p)?0:s->respawn[seat].state?s->respawn[seat].state:1;
+        out->u=(uint16_t)p->u>>4;out->v=(uint16_t)p->v>>4;out->depth=(uint16_t)p->depth+32760u;
+    }
+    MmBlackFrame frame={.course=4,.clock=s->world_clock,.slot=n+2,.disabled=MmWorldRngDisabled(),.surface_grip=(uint8_t)s->random};
+    if(!MmNpc35ControllerWork(&work->state,work->players,&frame,&work->effects))return 0;
+    for(uint8_t seat=0;seat<2;++seat)if(work->effects.goal&(1u<<seat)){
+        s->respawn[seat].state=38;s->respawn[seat].timer=13;s->respawn[seat].best_y=21;s->player[seat].falling=1;
+    }
+    if(!Write(s,n*32,(const uint8_t *)&work->state,32))return 0;
+    projection_slots|=1u<<n;
+    if(work->effects.draw)mm_world_enemy_draw|=1u<<n;
+    return 1;
+}
+#endif
 #ifdef MM_ENEMY_SLIMES
 /* Slimes never change player velocity. Avoid the generic force/terrain work
    and initialize only the player bytes the native contact wrapper consumes. */
@@ -471,7 +504,7 @@ void MmWorldPublish(void){
     MmWorldAbort();
 }
 uint8_t MmWorldInit(Simulation *s){
-#ifdef MM_ENEMY_COURSE
+#if defined(MM_ENEMY_COURSE) || DIRECT_COURSE==4
     mm_world_enemy_draw=0;
 #endif
     MmWorldAbort();
@@ -507,7 +540,7 @@ uint8_t MmWorldInit(Simulation *s){
 uint8_t MmWorldBegin(Simulation *s){
     if(!RngBefore(s))return 0;
     owners=mm_world_unhandled=0;
-#ifdef MM_ENEMY_COURSE
+#if defined(MM_ENEMY_COURSE) || DIRECT_COURSE==4
     mm_world_enemy_draw=0;
 #endif
 #ifdef MM_WORLD_LOCAL_LIVE
@@ -536,6 +569,9 @@ uint8_t MmWorldBegin(Simulation *s){
         MmSpawnActor actor;uint8_t old_frame=0;
         if(!ActorRead(s,n,offsetof(MmSpawnActor,behavior),&actor.behavior,1))return 0;
         if(!actor.behavior)continue;
+#if DIRECT_COURSE == 4
+        if(actor.behavior==35){if(!Npc35Step(s,n))return 0;continue;}
+#endif
 #ifdef MM_ENEMY_SLIMES
         if(actor.behavior==10 || actor.behavior==29){if(!SlimeStep(s,n))return 0;continue;}
 #endif
@@ -565,7 +601,11 @@ uint8_t MmWorldBegin(Simulation *s){
                retained parameter/subtype/frame/flags bytes. */
             uint8_t at=n*MM_WORLD_ACTOR_BYTES+offsetof(MmSpawnActor,counter);
 
+#if DIRECT_COURSE == 4
+            if(MmActorTransitionWork(&actor)==MM_ACTOR_TRANSITION_DRAW)mm_world_enemy_draw|=1u<<n;
+#else
             MmActorTransitionWork(&actor);
+#endif
             if(!Write(s,at,&actor.counter,6))return 0;
             continue;
         }

@@ -1,10 +1,14 @@
-# Marble Madness enemy and hazard campaign preview
+# Marble Madness Silly presentation campaign preview
 
 This development port connects six courses and campaign progression for two
 local players, with the original music/effect sequencer and a four-channel
 Uzebox synthesizer. It starts at Practice. The remaining spawn controllers and their capture/recovery states are connected:
-marble eaters, moving slime hazards and Aerial hammers. Some Silly NPC/particle
-presentation, online play and physical-hardware qualification remain unfinished.
+marble eaters, moving slime hazards and Aerial hammers. Silly's side NPCs,
+emergence/disappearance animations and player-growth particles are connected.
+Silly NPCs use centered 8x8 adaptations of their native poses to fit the
+39-tile budget; their original behavior and collision geometry are retained.
+Online play, some shared dynamic presentation and physical-hardware
+qualification remain unfinished.
 
 The display is 224 by 192, including seven HUD lines, with 39 composite RAM
 tiles. Packed pixel pairs free SRAM for resident music and APU state. All six
@@ -63,3 +67,11 @@ Marble eaters retain their scripted paths, pursuit, jump, landing and retreat
 phases. Slime contacts capture and home the player before recovery. Hammers
 retain their timed approach/contact/retract phases, directional forces and
 96-field flattening animation. Both seats retain independent recovery state.
+
+Silly contacts show a brief white `+3` in that player's seven-line timer HUD,
+then restore the updated time. This port cue replaces the world-space bonus
+popup so dense encounters retain the 39-tile gameplay budget. Player-growth
+particles use the original position math, CHR, palette, parity and draw order.
+Their display phase starts from the retained recovery counter on entry; the
+display pool does not change the canonical physics/RNG state. Pause holds the
+particle image and repeated rendering does not advance it.

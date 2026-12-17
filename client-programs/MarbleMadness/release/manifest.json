@@ -1,5 +1,5 @@
 {
-  "sha256": "42fc9406250e79738f9eec4599ec160936fc0c34ff3f412978f2b4d971fa6873",
+  "sha256": "af9dbc78a4f2ae41e9906408b0a3f2aa12277acd1d79d9ef9365e2a9dabfb7ed",
   "bytes": 1006592,
   "single_uze": true,
   "width": 224,
@@ -8,6 +8,7 @@
   "full_game_complete": false,
   "physical_hardware_tested": false,
   "remaining_enemy_controllers_qualified": true,
+  "silly_npc_and_particle_presentation_qualified": true,
   "audio_implementation_qualified": true,
   "physical_audio_tested": false,
   "music_tracks": 10,
@@ -17,7 +18,7 @@
     60160,
     61396,
     61390,
-    61156,
+    59884,
     59712
   ],
   "static_sram_bytes": [
@@ -25,8 +26,17 @@
     3646,
     3742,
     3646,
-    3557,
+    3686,
     3642
   ],
-  "source_zip_sha256": "387ee74a4132fb963c72add4a80740caf446410b564f459d446393213ad0059b"
+  "source_zip_sha256": "2b96615865226bdfe0050bc20a1c70267893e0a4155dc6fd8cb3a801d94283fc",
+  "npc_artwork_policy": "Centered nearest-sampled 8x8 NPC poses; native behavior and collision geometry retained",
+  "hud_bonus_policy": "Brief +3 in timer HUD replaces world-space popup to retain the 39-tile budget",
+  "particle_phase_policy": "Original arithmetic, art, parity and order; recovery-counter phase seed; held on pause; not canonical online state",
+  "remaining_work": [
+    "shared dynamic presentation",
+    "online multiplayer",
+    "complete legal six-course race qualification",
+    "physical hardware and audio listening"
+  ]
 }
