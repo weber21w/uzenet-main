@@ -1,0 +1,19 @@
+{
+  "status": "ACTIVE",
+  "activated_on": "2026-12-17",
+  "rom_sha256": "71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af",
+  "rom_bytes": 356864,
+  "room_rom_id": "OREGON85",
+  "build": 2026121603,
+  "catalog_id": 54,
+  "catalog_download": "https://uzenet.us/api/roms/54/download",
+  "catalog_public_download_verified": true,
+  "online_service": "uzenet-oregon.service",
+  "enabled": true,
+  "room_socket_connected": true,
+  "persistent_trade_database": "/var/lib/uzenet-oregon/trades.sqlite3",
+  "installed_code_isolated_smoke_test": "PASS: hello/nearby, exact dual confirmation, commit recovery and retry/cancel",
+  "production_player_transactions_tested": false,
+  "public_listener_added": false,
+  "game_rom_changed": false
+}

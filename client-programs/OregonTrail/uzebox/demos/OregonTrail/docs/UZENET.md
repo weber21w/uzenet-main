@@ -69,8 +69,10 @@ Run it with access to Room's local socket and a writable, persistent database
 directory. Preserve that database across service updates/restarts: it contains
 authoritative transaction decisions and receipts. It opens no public listener and uses
 the authenticated UID supplied by Room, rather than a client-supplied sender ID.
-A production instance has **not** been deployed by this change. The game remains
-in “waiting for saved connection” if its Oregon sidecar is unavailable.
+The production sidecar is enabled on uzenet.us as `uzenet-oregon.service`
+(activated2026-12-17), using `/var/lib/uzenet-oregon/trades.sqlite3` for durable
+trade decisions. Catalog entry54 publishes build2026121603. The client remains
+playable offline if its configured module or service is unavailable.
 
 ## Protocol and implementation
 

@@ -14,8 +14,8 @@ for direct aiming. Control-P pauses; two Escapes exit. Joypad direction/A/Start/
 provide additional controls. Options controls sound and optional Uzenet (default
 on); without an already configured connected module the game stays playable.
 Online encounters and mutually confirmed trading use the separately installed
-Oregon sidecar in `uzebox/demos/OregonTrail/server/`. The public download does
-not by itself activate that server: it remains a separately approved deployment.
+Oregon sidecar in `uzebox/demos/OregonTrail/server/`. The production Oregon sidecar is active on uzenet.us, with durable trade
+storage. The updater catalog also lists OREGON85 (entry54, build2026121603).
 
 ## Verification
 

@@ -7,5 +7,8 @@
   "file_size": 356864,
   "sha256": "71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af",
   "description": "Apple II Oregon Trail port for Uzebox with resident hunting and single-file assets. Keyboard and joypad controls; optional Uzenet travelers and confirmed trading.",
-  "release_notes": "Pass90 hunting verification:7500 original logical ticks match actual resident AVR,126 rare-river menu states and1808 river animation RNG draws verified in Pass89, full TAS route reaches1798 points. Variable hunting/raft raster timing is an accepted adaptation; physical hardware and exhaustive input/seed equivalence remain unverified. Copy only OREGON85.UZE to SD root and keep the filename. Requires128 KiB SPI RAM. All repeatable gameplay remains resident. Online trading requires both players to confirm exact terms and journals decisions for disconnect recovery. Oregon online sidecar/catalog deployment is separate from this static release; without the sidecar, the client remains offline."
+  "release_notes": "Pass90 hunting verification:7500 original logical ticks match actual resident AVR,126 rare-river menu states and1808 river animation RNG draws verified in Pass89, full TAS route reaches1798 points. Variable hunting/raft raster timing is an accepted adaptation; physical hardware and exhaustive input/seed equivalence remain unverified. Copy only OREGON85.UZE to SD root and keep the filename. Requires128 KiB SPI RAM. All repeatable gameplay remains resident. Online trading requires both players to confirm exact terms and journals decisions for disconnect recovery.",
+  "catalog_id": 54,
+  "catalog_download": "https://uzenet.us/api/roms/54/download",
+  "online_service_active": true
 }
