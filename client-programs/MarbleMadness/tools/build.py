@@ -1,7 +1,7 @@
 """Build one internal course image. Use campaign.py for the deployable UZE."""
 import hashlib,json,re,shutil,subprocess,sys,os
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];COURSE=int(sys.argv[1]) if len(sys.argv)>1 else 0;USE_LTO=COURSE==3;OUT=ROOT/f'build/course-{COURSE}'
+ROOT=Path(__file__).resolve().parents[1];COURSE=int(sys.argv[1]) if len(sys.argv)>1 else 0;USE_LTO=COURSE in (1,2,3,5);OUT=ROOT/f'build/course-{COURSE}'
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
@@ -44,7 +44,10 @@ def main():
     boot_sources=ROOT/'storage'
     simnames=['motion','player_motion','sim','spi_terrain','campaign_rules','respawn','world','world_history','actor_spawn','actor_spring','springs','actor_black','actor_black_motion','actor_black_defeat','actor_black_control','actor_contact','player_contact','actor_hazard40','actor_player_contact','actor_transition','actor_npc35_controller','native_rng_schedule','actor_silly','silly_commit','actor_enemy','player_enemy']
     units += [('sim_'+n,simdir/(n+'.c'),'c') for n in simnames]
-    units += [('presentation',sources/'presentation.c','c')]
+    units += [('presentation',sources/'presentation.c','c'),('shatter_cells',sources/'shatter_cells.c','c')]
+    if COURSE in (3,5):units += [('cache_rows',sources/'cache_rows.S','assembler-with-cpp')]
+    if COURSE in (1,5):units += [('black_effects',sources/'black_effects.c','c')]
+    if COURSE in (3,5):units += [('background_effects',sources/'background_effects.c','c')]
     if COURSE==3:units += [(n,sources/(n+'.c'),'c') for n in ('spring_art','spring_cells','spring_sort')]
     units += [('simulation',sources/'simulation.c','c'),('scene',sources/'scene.c','c'),('scene_fast',sources/'scene_fast.S','assembler-with-cpp'),('spiram',ROOT/'asm/spiram.s','assembler')]
     simflags=['-Os','-include',str(sources/'prototypes.h'),'-DMM_SIM_CAMPAIGN=1','-DMM_TERRAIN_TYPED=1','-DMM_SIM_WORLD=1','-DMM_WORLD_BLACK=1','-DMM_NATIVE_PLAYER_CONTACTS=1','-DMM_MARKER_CACHE=1','-DMM_WORLD_HAZARD40=1','-DMM_TERRAIN_READY=1','-DMM_BACKGROUND_TILES=1','-DMM_NATIVE_RNG=1','-DMM_UNIFIED_BACKGROUND=1','-DMM_WORLD_EXTERNAL=1','-DMM_WORLD_VERSIONED=1','-DMM_WORLD_LOCAL_LIVE=1','-DMM_WORLD_CORE_COPY8=1','-DMM_SPI_HISTORY=1','-DMM_WORLD_SHARED_WORK=1','-DMM_WORLD_BANNERS=1','-I'+str(simdir),'-I'+str(ROOT/'generated/campaign'),'-I'+str(ROOT/'generated'),'-I'+str(ROOT/'assets/terrain')]
@@ -54,7 +57,7 @@ def main():
     objects=[]
     with (OUT/'build.log').open('w') as log:
         for name,source,language in units:
-            obj=OUT/(name+'.o');deps=['-MMD','-MF',str(OUT/(name+'.d'))] if language in ('c','assembler-with-cpp') else [];cmd=['avr-gcc',*flags,*deps,'-x',language,'-c',*(['-DMM_CAMPAIGN_LOCAL=1'] if name=='sim_spi_terrain' and COURSE in (1,2,3,4,5) else []),*(simflags+coldflags if name in ('boot','archive','storage','campaign') else simflags if name.startswith('sim_') or name in ('simulation','scene','boot_world_data','boot_ui','audio','spring_cells') else ['-O2'] if name in ('renderer','packed_tiles') else []),str(source),'-o',str(obj)];cmd[-3:-3]=['-Os'] if name in ('sim_actor_black','sim_actor_black_motion','sim_actor_black_control','sim_actor_npc35_controller','sim_actor_spawn','sim_actor_transition','boot_ui','scene') else [];cmd[-3:-3]=['-fno-lto'] if name in ('spring_art','spring_cells','spring_sort') else [];cmd[-3:-3]=['-O2'] if name in ('sim_motion','sim_player_motion','sim_spi_terrain','sim_actor_silly','scene') else [];cmd[-3:-3]=['-frandom-seed='+name] if USE_LTO else [];subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True);objects.append(obj)
+            obj=OUT/(name+'.o');deps=['-MMD','-MF',str(OUT/(name+'.d'))] if language in ('c','assembler-with-cpp') else [];cmd=['avr-gcc',*flags,*deps,'-x',language,'-c',*(['-DMM_CAMPAIGN_LOCAL=1'] if name=='sim_spi_terrain' and COURSE in (1,2,3,4,5) else []),*(simflags+coldflags if name in ('boot','archive','storage','campaign') else simflags if name.startswith('sim_') or name in ('simulation','scene','boot_world_data','boot_ui','audio','spring_cells','background_effects') else ['-O2'] if name in ('renderer','packed_tiles') else []),str(source),'-o',str(obj)];cmd[-3:-3]=['-Os'] if name in ('sim_actor_black','sim_actor_black_motion','sim_actor_black_control','sim_actor_npc35_controller','sim_actor_spawn','sim_actor_transition','boot_ui','scene') else [];cmd[-3:-3]=['-fno-lto'] if name in ('spring_art','spring_cells','spring_sort','black_effects','shatter_cells') else [];cmd[-3:-3]=['-O2'] if name in ('sim_motion','sim_player_motion','sim_spi_terrain','sim_actor_silly','scene') else [];cmd[-3:-3]=['-frandom-seed='+name] if USE_LTO else [];subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True);objects.append(obj)
             if name in ('video','mixer','spiram','spi_verify'):
                 subprocess.run(['python3',str(ROOT/'tools/protect_calls.py'),str(obj)],stdout=log,stderr=subprocess.STDOUT,check=True)
         elf=OUT/'MarbleMadness.elf';data_start=0xc00

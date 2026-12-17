@@ -105,6 +105,11 @@ void MmRespawnTick(Simulation *s,uint8_t seat,int16_t y,int16_t other_y){
 #if defined(MM_ENEMY_SLIMES) || defined(MM_ENEMY_HAMMERS)
     if(r->state==12 || r->state==42){MmPlayerEnemyTick(s,seat);return;}
 #endif
+    if(r->state==7){
+        ++r->attempt;r->best_y=0;
+        if((uint8_t)(s->world_clock&3)==seat*2 && ++r->timer==27)r->state=MM_RESPAWN_DROP;
+        return;
+    }
     if(r->state==38){
         if(MmRespawnOffscreen(DIRECT_COURSE,y)){MmRespawnBegin(s,seat,0);return;}
         ++r->timer;++r->best_y;
@@ -172,6 +177,6 @@ void MmCameraStep(Simulation *s,uint16_t height){
 }
 
 uint8_t SimVisible(const MmSimulationView *s,uint8_t seat){
-    return !SimTimedOut(s->player+seat) && s->respawn[seat].state!=MM_RESPAWN_SEARCH && s->respawn[seat].state!=MM_RESPAWN_DROP &&
+    return !(s->respawn[seat].state==7 && s->respawn[seat].timer>=20) && !SimTimedOut(s->player+seat) && s->respawn[seat].state!=MM_RESPAWN_SEARCH && s->respawn[seat].state!=MM_RESPAWN_DROP &&
         (s->respawn[seat].state!=MM_RESPAWN_FADE || !(s->respawn[seat].timer&4));
 }

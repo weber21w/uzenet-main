@@ -33,6 +33,12 @@ def generate(root,course):
   new.append(f'const uint8_t direct_glyph_masks_{name}[] PROGMEM={{'+','.join(str(rows[i]) for i in range(max(rows)+1 if rows else 0))+'};')
  def array(name,data):return f'const uint8_t {name}[] PROGMEM={{'+','.join(map(str,data))+'};'
  if course not in (1,2,3,4,5):source=re.sub(r'const uint8_t direct_glyph_masks\[\] PROGMEM=\{[\d,]*\};','\n'.join(new),source)
+ if course==3:
+  shapes=list(dict.fromkeys(masks[i:i+8]for i in range(0,len(masks),8)))
+  assert len(shapes)<128
+  source=re.sub(r'const uint8_t direct_glyph_masks\[\] PROGMEM=\{[\d,]*\};',array('direct_glyph_masks',b''.join(shapes)),source)
+  source+='\n'+array('direct_glyph_mask_map',bytes(shapes.index(masks[i:i+8])for i in range(0,len(masks),8)))+'\n'
+  config+='\n#define DIRECT_SHARED_MASKS 1\n'
  if course in (2,5):
   shapes=[];mask_map=[]
   reverse=bytes(int(f'{v:08b}'[::-1],2) for v in range(256))
@@ -66,7 +72,7 @@ def generate(root,course):
     at=mapping[g*8+r]*4;payload+=raw[at:at+4]
   for name in ('direct_world_map','direct_glyph_rows_a','direct_glyph_rows_b','direct_glyph_row_map'):
    source=re.sub(r'const uint8_t '+name+r'\[\] PROGMEM=\{[\d,]*\};','',source)
-  limit={2:67,3:92,4:96,5:68}.get(course,0)
+  limit={2:67,3:92,4:104,5:76}.get(course,0)
   if limit:
    offsets=list(map(int,re.search(r'const uint16_t direct_pose_offsets\[\] PROGMEM=\{([\d,]+)',source)[1].split(',')))
    def glyphs(pose):
@@ -82,11 +88,36 @@ def generate(root,course):
    if course==4:
     for g in arrays['direct_particle_glyphs']:
      if g not in priority:priority.append(g)
+   if course==4:
+    for frame in range(15,19):
+     for flags in (2,3):
+      for g in glyphs(arrays['direct_actor_poses'][arrays['direct_actor_frames'][frame]+flags]):
+       if g not in priority:priority.append(g)
    for roll in range(8):
     for seat in range(2):
      for g in glyphs(seat*8+roll):
       if g not in priority:priority.append(g)
-   selected=priority[:limit];cache_map=bytes(selected.index(g) if g in selected else 255 for g in range(len(masks)//8))
+   if course==3:
+    flat_priority=list(dict.fromkeys(arrays['direct_flat_cells'][2::3]))
+    priority=flat_priority+[g for g in priority if g not in flat_priority]
+   selected=priority[:limit]
+   if course==3:
+    # High-entropy flat glyphs cost no less as rows. Retain those raw,
+    # then spend at most512 bytes on other expensive-to-compress hot glyphs.
+    raw_selected=flat_priority[:];remaining=[g for g in selected if g not in raw_selected]
+    sprite_at=len(arrays['direct_world_map'])
+    rowsets={g:set(bytes(payload[sprite_at+g*32+i:sprite_at+g*32+i+4])for i in range(0,32,4))for g in remaining}
+    initial=32*len(raw_selected)+8*len(remaining)+4*len(set().union(*(rowsets[g]for g in remaining)))
+    size=initial
+    while remaining:
+     refs=Counter(row for g in remaining for row in rowsets[g]);choices=[]
+     for g in remaining:
+      delta=24-4*sum(refs[row]==1 for row in rowsets[g])
+      if size+delta<=initial+512:choices.append(((100000 if delta<=0 else 0)+(frequent[g]+1)/max(1,delta),-delta,g,delta))
+     if not choices:break
+     _,_,g,delta=max(choices);raw_selected.append(g);remaining.remove(g);size+=delta
+    selected=raw_selected+remaining
+   cache_map=bytes(selected.index(g) if g in selected else 255 for g in range(len(masks)//8))
    if course==3:
     flat_ids=sorted(set(arrays['direct_flat_cells'][2::3]))
     assert all(g in selected for g in flat_ids)
@@ -113,9 +144,37 @@ def generate(root,course):
     for code in cached:
      assert code<128
      decode[code]=keys[code//2] if not code&1 else 255 if code==63 else ((code>>2)|240) if code&2 else ((code>>2)<<4)|15
-    source+='\n'+array('direct_flash_glyph_map',cache_map)+'\n'+array('direct_flash_glyphs',cached)+'\n'+array('direct_glyph_decode',decode)+'\n'
+    if course==3:
+     prefix=len(raw_selected);suffix=cached[prefix*32:]
+     bb=list(dict.fromkeys(suffix[i:i+4]for i in range(0,len(suffix),4)));assert len(bb)<=256
+     rowmap=bytes(bb.index(suffix[i:i+4])for i in range(0,len(suffix),4))
+     source+='\n'+array('direct_flash_glyph_map',cache_map)+'\n'+array('direct_flash_raw_prefix',cached[:prefix*32])+'\n'+array('direct_flash_glyph_row_map',rowmap)+'\n'+array('direct_flash_rows_b',b''.join(bb))+'\n'+array('direct_glyph_decode',decode)+'\n'
+     config+=f'#define DIRECT_FLASH_ROW_CACHE {prefix}\n'
+    elif course==5:
+     choices=[]
+     for cut0 in range(1,len(cached)//32):
+      aa=list(dict.fromkeys(cached[i:i+4]for i in range(0,cut0*32,4)))
+      bb=list(dict.fromkeys(cached[i:i+4]for i in range(cut0*32,len(cached),4)))
+      if len(aa)<=256 and len(bb)<=256:choices.append((4*(len(aa)+len(bb)),cut0,aa,bb))
+     _,cut0,aa,bb=min(choices,key=lambda row:row[0])
+     rowmap=bytes((aa if i<cut0*32 else bb).index(cached[i:i+4])for i in range(0,len(cached),4))
+     source+='\n'+array('direct_flash_glyph_map',cache_map)+'\n'+array('direct_flash_glyph_row_map',rowmap)+'\n'+array('direct_flash_rows_a',b''.join(aa))+'\n'+array('direct_flash_rows_b',b''.join(bb))+'\n'+array('direct_glyph_decode',decode)+'\n'
+     config+=f'#define DIRECT_FLASH_ROW_CACHE {cut0}\n'
+    else:
+     source+='\n'+array('direct_flash_glyph_map',cache_map)+'\n'+array('direct_flash_glyphs',cached)+'\n'+array('direct_glyph_decode',decode)+'\n'
    config+='#define DIRECT_FLASH_GLYPHS 1\n'
    if course!=4:config+='#define DIRECT_ENCODED_GLYPHS 1\n'
+  if course==5:
+   at=len(arrays['direct_world_map']);raw=bytes(payload[at:]);rows=list(dict.fromkeys(raw[i:i+4]for i in range(0,len(raw),4)))
+   assert len(rows)<16384
+   mapping=b''.join(rows.index(raw[i:i+4]).to_bytes(2,'little')for i in range(0,len(raw),4))
+   payload[at:]=mapping
+   config+=f'#define DIRECT_SPI_GLYPH_ROWS {8192+len(payload)}u\n'
+   payload+=b''.join(rows)
+  if course in (3,5):
+   config+=f'#define DIRECT_DYNAMIC_PATCHES_SPI {8192+len(payload)}u\n'
+   payload+=arrays['direct_dynamic_patches']
+   source=re.sub(r'const uint8_t direct_dynamic_patches\[\] PROGMEM=\{[\d,]*\};','',source)
   assert len(payload)<=9472,(course,len(payload))
   crc=zlib.crc32(payload);config+=f'#define DIRECT_SPI_BYTES {len(payload)}u\n#define DIRECT_SPI_CRC 0x{crc:08x}UL\n'
   block[:12]=b'MMEG'+bytes((1,course))+struct.pack('<HI',len(payload),crc)

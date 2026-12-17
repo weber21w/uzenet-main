@@ -1,0 +1,53 @@
+{
+  "sha256": "4757854b0016458a0083edf3cea9ab2a9cdcfd2a2fdf00ec7c16d8f7839bae9c",
+  "bytes": 1006592,
+  "single_uze": true,
+  "width": 224,
+  "height": 192,
+  "local_players": 2,
+  "full_game_complete": false,
+  "physical_hardware_tested": false,
+  "remaining_enemy_controllers_qualified": true,
+  "silly_npc_and_particle_presentation_qualified": true,
+  "spring_platform_presentation_qualified": true,
+  "dynamic_terrain_and_enemy_effects_qualified": true,
+  "player_shatter_sequence_qualified": true,
+  "audio_implementation_qualified": true,
+  "physical_audio_tested": false,
+  "music_tracks": 10,
+  "effect_queue_routes": 40,
+  "program_bytes": [
+    52758,
+    60990,
+    61328,
+    61378,
+    60296,
+    60818
+  ],
+  "static_sram_bytes": [
+    3557,
+    3644,
+    3644,
+    3643,
+    3686,
+    3640
+  ],
+  "source_zip_sha256": "17a71ed40b4bbe77305b9e602dedcb2e1fe41880e88d0e433915d074dee7d398",
+  "npc_artwork_policy": "Centered nearest-sampled 8x8 NPC poses; native behavior and collision geometry retained",
+  "hud_bonus_policy": "Brief +3 in timer HUD replaces world-space popup to retain the 39-tile budget",
+  "particle_phase_policy": "Original arithmetic, art, parity and order; recovery-counter phase seed; held on pause; not canonical online state",
+  "shatter_timing_policy": "Native7/C012 counter before checkpoint drop9, preserving the entry roll and current rolling CHR fragments; no immediate offscreen-style five-second debit",
+  "defeat_score_hud_policy": "Brief1K in the existing timer glyphs; no extra world-space score tiles",
+  "lto_courses": [
+    1,
+    2,
+    3,
+    5
+  ],
+  "native_oam_cells_aerial": 63,
+  "remaining_work": [
+    "online multiplayer",
+    "complete legal six-course race qualification",
+    "physical hardware and audio listening"
+  ]
+}

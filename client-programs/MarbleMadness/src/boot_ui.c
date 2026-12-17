@@ -5,7 +5,7 @@
 #include <avr/pgmspace.h>
 #include "sim.h"
 #include "config.h"
-#if DIRECT_COURSE == 4
+#if DIRECT_COURSE == 1 || DIRECT_COURSE == 4 || DIRECT_COURSE == 5
 #include "black_presentation.h"
 #endif
 extern uint8_t vram[],ram_tiles[];
@@ -64,6 +64,13 @@ void MmDirectHud(void){
         uint8_t tens=((uint16_t)time*205u)>>11;
         direct_hud_digits[seat*2]=tens*8;
         direct_hud_digits[seat*2+1]=(time-tens*10)*8;
+#if DIRECT_COURSE == 1 || DIRECT_COURSE == 5
+        /* The two existing HUD glyphs acknowledge a 1000-point defeat award
+           without allocating composite tiles in a crowded enemy encounter. */
+        if(!SimTimedOut(game.player+seat) && !MmBlackPopupKind(&game.black,seat) && MmBlackPopup(&game.black,seat)>=24){
+            direct_hud_digits[seat*2]=8;direct_hud_digits[seat*2+1]=176;
+        }
+#endif
 #if DIRECT_COURSE == 4
         /* A brief +3 uses the existing timer pixels and no composite tiles.
            The original popup remains active for the gameplay countdown. */

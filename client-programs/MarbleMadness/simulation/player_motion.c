@@ -190,7 +190,13 @@ uint8_t MmPlayerMotionStep(Simulation *s,uint8_t seat,uint16_t pad){
     s->terrain_phase=terrain_phase;s->motion[seat]=k;s->player[seat]=next;AfterMotion(s,seat);
     if(!contact && (grounded || DIRECT_COURSE==5) && (hit_type==0xa8 || hit_type==0xb6 || hit_type==0xb7))MmTransportBegin(s,seat,hit_type);
     if(!grounded && contact && !shatter)MM_SOUND(3,8);
-    if(shatter){MM_SOUND(3,5);MmRespawnBegin(s,seat,1);return 0;}
+    if(shatter){
+        /* Native C3A3 enters7; C012 retains the landing pose until the
+           27-counter animation reaches checkpoint drop9. */
+        MM_SOUND(3,5);MmRespawn *r=s->respawn+seat;
+        r->state=7;r->timer=0;r->attempt=0;r->best_y=255;
+        s->motion[seat].impact=0;return 0;
+    }
     if(type==255){s->respawn[seat].state=MM_RESPAWN_DROP;s->player[seat].falling=1;return 0;}
     return goal;
 }

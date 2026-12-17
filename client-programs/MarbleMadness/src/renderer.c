@@ -38,7 +38,7 @@ extern const uint8_t direct_glyph_masks_a[],direct_glyph_masks_b[] PROGMEM;
 #ifdef MM_SPRITES_SPI
 extern void MmDirectBlitPart(uint8_t,uint8_t *,uint8_t,uint8_t,const uint8_t *,uint8_t);
 extern const uint8_t direct_glyph_masks[] PROGMEM;
-#ifdef DIRECT_MIRRORED_MASKS
+#if defined(DIRECT_MIRRORED_MASKS) || defined(DIRECT_SHARED_MASKS)
 extern const uint8_t direct_glyph_mask_map[],direct_reverse_nibble[] PROGMEM;
 #endif
 #else
@@ -102,6 +102,10 @@ static void rails(uint8_t coarse){
 extern void MmDirectPairsReset(void);
 void MmDirectRender(void){
     MmDirectPairsReset();
+#if DIRECT_COURSE == 3 || DIRECT_COURSE == 5
+    extern void MmDirectBackgroundEffects(void);
+    MmDirectBackgroundEffects();
+#endif
     uint8_t fine=direct_fine_y,clip=192+fine;
     uint8_t coarse=direct_view_top>>3,edge=coarse<DIRECT_BANK_CUT?DIRECT_BANK_CUT-coarse:0;
 #ifndef MM_SPRITES_SPI
@@ -160,6 +164,10 @@ void MmDirectRender(void){
         for(uint8_t chunk=chunks;chunk--;){
 #endif
         uint8_t n;
+        if(p->pose==251){
+            extern uint8_t MmDirectShatterCells(uint8_t *,const ScenePose *);
+            n=MmDirectShatterCells(direct_cells,p);
+        }else
 #if DIRECT_COURSE == 3
         if(p->pose==254){
             uint8_t last=(chunk+1)*10;if(last>p->x)last=p->x;
@@ -170,8 +178,16 @@ void MmDirectRender(void){
         if(p->pose==254){n=MmParticlesEmit(direct_cells,p->owner,direct_particles.clock);}else
 #endif
         {
+#if DIRECT_COURSE == 1 || DIRECT_COURSE == 5
+            if(p->pose==252){
+                extern uint8_t MmDirectBlackCells(uint8_t *,const ScenePose *);
+                n=MmDirectBlackCells(direct_cells,p);
+            }else
+#endif
+            {
             const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
             n=pgm_read_byte(data);MmDirectEmitPose(data+2,direct_cells,p,n);
+            }
         }
 #if DIRECT_COURSE == 3
         if(p->pose!=254 && n>direct_pair_keys[79+pose*2])n=direct_pair_keys[79+pose*2];
@@ -214,7 +230,7 @@ void MmDirectRender(void){
 #ifdef DIRECT_ODD_GLYPHS
         if(cached!=255)rows=shifted?direct_odd_glyphs+(uint16_t)odd_index*40:direct_flash_glyphs+(uint16_t)cached*32;
 #endif
-#ifdef DIRECT_MIRRORED_MASKS
+#if defined(DIRECT_MIRRORED_MASKS) || defined(DIRECT_SHARED_MASKS)
         uint8_t mask_id=pgm_read_byte(direct_glyph_mask_map+c[2]);
         const uint8_t *mask=direct_glyph_masks+(uint16_t)(mask_id&127)*8;
 #else
@@ -282,10 +298,25 @@ void MmDirectRender(void){
                         if(raw_flat)MmDirectCopyTile(rowdata,direct_flat_raw_glyphs+(uint16_t)(c[2]-DIRECT_RAW_FIRST)*32);
                         else
 #endif
-                        if(cached!=255)MmDirectCopyTile(rowdata,direct_flash_glyphs+(uint16_t)cached*32);
+                        if(cached!=255){
+#ifdef DIRECT_FLASH_ROW_CACHE
+                            extern void MmDirectCopyCachedTile(uint8_t *,uint8_t);
+                            MmDirectCopyCachedTile(rowdata,cached);
+#else
+                            MmDirectCopyTile(rowdata,direct_flash_glyphs+(uint16_t)cached*32);
+#endif
+                        }
                         else
 #endif
-                        SpiRamReadInto(0,DIRECT_SPRITE_GLYPHS_SPI+(uint16_t)c[2]*32,rowdata,32);
+                        {
+#ifdef DIRECT_SPI_GLYPH_ROWS
+                            uint16_t at=DIRECT_SPRITE_GLYPHS_SPI+(uint16_t)c[2]*16;
+                            uint16_t ids[8];SpiRamReadInto(0,at,ids,16);
+                            for(uint8_t r=0;r<8;++r)SpiRamReadInto(0,DIRECT_SPI_GLYPH_ROWS+ids[r]*4,rowdata+r*4,4);
+#else
+                            SpiRamReadInto(0,DIRECT_SPRITE_GLYPHS_SPI+(uint16_t)c[2]*32,rowdata,32);
+#endif
+                        }
 #ifdef DIRECT_ENCODED_GLYPHS
                         if(cached!=255 && !encoded
 #ifdef DIRECT_RAW_FIRST

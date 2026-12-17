@@ -90,6 +90,9 @@ void MmDirectBuildScene(void){
             }
 #endif
             pose=index*8+(p->roll&7);
+            if(game.respawn[index].state==7 && game.respawn[index].best_y!=255){
+                owner=pose|((game.respawn[index].timer>=4)<<4);pose=251;
+            }
 #ifdef MM_ENEMY_HAMMERS
             if(game.respawn[index].state==42 && (game.respawn[index].attempt!=5 || game.respawn[index].timer)){
                 uint8_t phase=game.respawn[index].timer,counter=game.respawn[index].attempt;
@@ -112,6 +115,18 @@ void MmDirectBuildScene(void){
             if(actor->behavior>=31 && actor->behavior<=37 && !(mm_world_enemy_draw&(1u<<(index-2))))continue;
 #endif
 #ifdef MM_ENEMY_COURSE
+#if DIRECT_COURSE == 1 || DIRECT_COURSE == 5
+            if(actor->behavior==43 || actor->behavior==44){
+                if(actor->behavior==43 && frame==68)goto ordinary_actor;
+                uint8_t counter=SpiRamReadU8(0,at+17);
+                if(actor->behavior==44){
+                    if(counter>10)counter=10;
+                    owner=(counter-5)*28+(actor->parameter>>2);
+                }else owner=168+counter;
+                pose=252;goto actor_coordinates;
+            }
+ordinary_actor:
+#endif
             if(frame>=105)continue;
             if(MmEnemyKind(actor->behavior) && !(mm_world_enemy_draw&(1u<<(index-2))))continue;
 #else
@@ -138,6 +153,9 @@ void MmDirectBuildScene(void){
             }
 #endif
             if(pose==255)continue;
+#if DIRECT_COURSE == 1 || DIRECT_COURSE == 5
+actor_coordinates:
+#endif
             SpiRamReadInto(0,at,(uint8_t *)actor,9);
         }
 #ifdef MM_ENEMY_COURSE
@@ -171,6 +189,10 @@ void MmDirectBuildScene(void){
 #endif
         const ScenePose *p=poses+sorts[--count].index;
         uint8_t n,limit;
+        if(p->pose==251){
+            extern uint8_t MmDirectShatterCells(uint8_t *,const ScenePose *);
+            n=MmDirectShatterCells(direct_cells,p);limit=0;
+        }else
 #ifdef MM_ENEMY_HAMMERS
         if(p->pose==253)continue;
         if(p->pose==254){
@@ -190,8 +212,16 @@ void MmDirectBuildScene(void){
         }else if(p->pose>=128){n=(p->pose&7)+1;limit=248;}else
 #endif
         {
+#if DIRECT_COURSE == 1 || DIRECT_COURSE == 5
+            if(p->pose==252){
+                extern uint8_t MmDirectBlackCells(uint8_t *,const ScenePose *);
+                n=MmDirectBlackCells(direct_cells,p);limit=0;
+            }else
+#endif
+            {
             const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
             n=pgm_read_byte(data++);limit=pgm_read_byte(data++);
+            }
         }
         if(limit && p->y>=limit)continue;
         if(n>10){direct_scene_error=4;return;}

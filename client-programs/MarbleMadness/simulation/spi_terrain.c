@@ -32,7 +32,8 @@ static uint8_t shape_count;
 #define TERRAIN_ROW_CACHE 4
 #else
 #if defined(MM_CAMPAIGN_LOCAL) && DIRECT_COURSE == 2
-#define TERRAIN_ROW_CACHE 16
+/* Keep recovery's nested terrain lookup above the64-byte stack reserve. */
+#define TERRAIN_ROW_CACHE 8
 #else
 #define TERRAIN_ROW_CACHE TERRAIN_CACHE
 #endif

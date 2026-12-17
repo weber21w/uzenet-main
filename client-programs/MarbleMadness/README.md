@@ -1,4 +1,4 @@
-# Marble Madness spring-platform campaign preview
+# Marble Madness dynamic-effects campaign preview
 
 This development port connects six courses and campaign progression for two
 local players, with the original music/effect sequencer and a four-channel
@@ -10,8 +10,13 @@ Silly NPCs use centered 8x8 adaptations of their native poses to fit the
 Aerial spring graphics follow the live spring phases and native U/V overlap
 order. All actors share the original 63-cell sprite prefix; spring maps use a
 private SPI display cache and do not change canonical simulation state.
-Online play, other shared dynamic presentation and physical-hardware
-qualification remain unfinished.
+Aerial's automatic ride and Ultimate's disappearing floors follow their live
+phases. Black marbles keep their changing defeat CHR and moving face until
+retirement. A brief 1K timer-HUD cue acknowledges a 1000-point defeat award.
+Hard landings now play the native shatter counter sequence before checkpoint
+recovery; fragments retain the marble's current rolling artwork. Blue and red
+have independent animation and pause/resume state. Online play and physical
+hardware qualification remain unfinished.
 
 The display is 224 by 192, including seven HUD lines, with 39 composite RAM
 tiles. Packed pixel pairs free SRAM for resident music and APU state. All six
@@ -78,3 +83,22 @@ particles use the original position math, CHR, palette, parity and draw order.
 Their display phase starts from the retained recovery counter on entry; the
 display pool does not change the canonical physics/RNG state. Pause holds the
 particle image and repeated rendering does not advance it.
+
+## Dynamic effects and recovery
+
+A hard landing enters player state7. The original four-field cadence advances
+each seat's counter to27, then runs the existing checkpoint drop/fade path.
+The landing pose is retained during the break-apart animation; invisible late
+frames remain part of that sequence. This replaces immediate shatter recovery.
+The separate offscreen recovery path retains its existing five-second debit.
+
+Floor animation updates only the derived display tile map. Black defeat bodies
+use their native CHR stages and the independent28-step face. The existing
+compact NPC art and +3 HUD policy are retained. Score feedback uses1K in the
+existing timer pixels rather than additional world-space score sprites.
+
+C3/C5 flash caches and C5 SPI glyph storage share identical packed rows without
+changing their pixels. C1/C2/C3/C5 use reproducible link-time optimization.
+Validation must use this build's exact ROM hash: the changed shatter timing
+requires fresh race evidence. A complete legal six-course race and physical
+hardware/audio listening remain unqualified.
