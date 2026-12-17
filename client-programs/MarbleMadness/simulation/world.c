@@ -1,3 +1,4 @@
+#include "audio_events.h"
 #include "byte_compare.h"
 #include "world_adler.h"
 #include "actor_npc35_controller.h"
@@ -97,7 +98,12 @@ static uint8_t Tag(void){
     ++generation;
     return MmWorldWrite(MmWorldImageAddress(mm_world_pending,MM_WORLD_BYTES),(const uint8_t *)&generation,2);
 }
+/* Local controller play has no speculative/history readers. Update the live
+ * actor image directly; a runtime validation error stops play until reload. */
 static uint8_t Stage(void){
+#ifdef MM_WORLD_LOCAL_LIVE
+    if(mm_world_pending>MM_WORLD_LIVE_LIMIT)mm_world_pending=mm_world_live;return 1;
+#else
     if(mm_world_pending<=MM_WORLD_LIVE_LIMIT)return 1;
     mm_world_pending=MmWorldAllocate();
 #ifdef MM_WORLD_SHARED_WORK
@@ -120,6 +126,7 @@ static uint8_t Stage(void){
     }
     equal_blocks[mm_world_pending]=WORLD_EQUAL_ALL;
     return Tag();
+#endif
 }
 #endif
 static uint8_t Read(const Simulation *s,uint8_t offset,uint8_t *out,uint8_t bytes){
@@ -259,6 +266,10 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
     BlackWork private_work;BlackWork *work=&private_work;
 #endif
     if(!ActorRead(s,n,0,(uint8_t *)&work->state,sizeof work->state))return 0;
+#ifdef MM_WORLD_LOCAL_LIVE
+    extern uint8_t vram[];
+    memcpy(vram+256,&work->state,32);vram[288]=n*32;
+#endif
     for(uint8_t seat=0;seat<2;++seat){
         const Marble *p=s->player+seat;MmBlackControlPlayer *out=work->players+seat;
         out->view.u=(uint16_t)p->u>>4;out->view.v=(uint16_t)p->v>>4;
@@ -275,7 +286,7 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
     if(work->state.actor.behavior==40){grip=(uint8_t)(s->camera+248u);goal=SimHazardPhase(s);}
 #endif
     if(work->state.actor.behavior==35)grip=(uint8_t)s->random;
-    MmBlackFrame frame={.course=s->course,.clock=s->world_clock,.slot=slot,.disabled=MmWorldRngDisabled(),
+    MmBlackFrame frame={.course=DIRECT_COURSE,.clock=s->world_clock,.slot=slot,.disabled=MmWorldRngDisabled(),
         .terrain_phase=s->terrain_phase,.platform_phase=s->platform_phase,.surface_grip=grip,.goal_eligible=goal};
 #ifdef MM_WORLD_HAZARD40
 #if DIRECT_COURSE == 4
@@ -314,6 +325,7 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
         if(work->state.actor.behavior==40 && (work->effects.goal&(1u<<seat)))s->motion[seat].impact=30;
 #endif
     }
+    for(uint8_t ch=0;ch<4;++ch)if(work->effects.sound[ch])MM_SOUND(ch,work->effects.sound[ch]>>1);
     MmBlackPresentationApply(&s->black,&work->effects);
     if(!Write(s,n*MM_WORLD_ACTOR_BYTES,(const uint8_t *)&work->state,sizeof work->state))return 0;
     if(work->effects.retirement){
@@ -396,6 +408,9 @@ uint8_t MmWorldInit(Simulation *s){
 uint8_t MmWorldBegin(Simulation *s){
     if(!RngBefore(s))return 0;
     owners=mm_world_unhandled=0;
+#ifdef MM_WORLD_LOCAL_LIVE
+    extern uint8_t vram[];vram[288]=255;
+#endif
 #ifdef MM_WORLD_BLACK
     projection_slots=0;
 #endif
@@ -444,7 +459,7 @@ uint8_t MmWorldBegin(Simulation *s){
         uint16_t previous=actor.frame|((uint16_t)actor.flags<<8);
         uint8_t draw=MmMarkerActorUpdate(&actor);
 #ifdef MM_WORLD_BANNERS
-        if(!draw)draw=MmBannerActorUpdate(&actor,s->course,s->world_clock,winner);
+        if(!draw)draw=MmBannerActorUpdate(&actor,DIRECT_COURSE,s->world_clock,winner);
 #endif
         if(draw){
 #ifdef MM_WORLD_BANNERS
@@ -499,7 +514,7 @@ uint8_t MmWorldEnd(Simulation *s){
 #ifdef MM_WORLD_BLACK
     if(!BlackProjection(s))return 0;
 #endif
-    if(s->course==3){
+    if(DIRECT_COURSE==3){
         MmSpringPlayer players[2];
         for(uint8_t seat=0;seat<2;++seat){
             const Marble *p=s->player+seat;
@@ -512,7 +527,7 @@ uint8_t MmWorldEnd(Simulation *s){
     if(!(s->world_clock&1)){
         MmActorSpawn scan;MmActorSpawnUpdate update;
         if(!Read(s,offsetof(MmActorWorld,spawn),(uint8_t *)&scan,sizeof scan) ||
-           !MmActorSpawnPlan(&scan,s->course,s->camera+248u,ActorRead,s,&update))return 0;
+           !MmActorSpawnPlan(&scan,DIRECT_COURSE,s->camera+248u,ActorRead,s,&update))return 0;
         if(update.bytes && !Write(s,(uint16_t)update.slot*MM_WORLD_ACTOR_BYTES+update.offset,
                                  (const uint8_t *)&update.actor+update.offset,update.bytes))return 0;
         if(!Write(s,offsetof(MmActorWorld,spawn),(const uint8_t *)&update.scan,sizeof update.scan))return 0;

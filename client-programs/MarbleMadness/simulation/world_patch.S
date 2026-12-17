@@ -28,6 +28,19 @@ Patch:
     ldi r18,32
 .Lpatch_take:
     mov r14,r18
+#ifdef MM_WORLD_LOCAL_LIVE
+    lds r24,vram+288
+    cp r24,r12
+    brne .Lpatch_read_spi
+    cpi r18,32
+    brne .Lpatch_read_spi
+    ldi r24,255
+    sts vram+288,r24
+    ldi r26,lo8(vram+256)
+    ldi r27,hi8(vram+256)
+    rjmp .Lpatch_hash_cached
+.Lpatch_read_spi:
+#endif
     lds r24,mm_world_pending
     mov r22,r12
     call MmWorldImageAddress
@@ -44,6 +57,9 @@ Patch:
     brne .Lpatch_hash
     rjmp .Lpatch_fail
 .Lpatch_hash:
+    movw r26,r28
+    adiw r26,1
+.Lpatch_hash_cached:
     movw r30,r4
     subi r30,lo8(-127)
     sbci r31,hi8(-127)
@@ -51,8 +67,6 @@ Patch:
     ld r9,Z+
     ld r10,Z+
     ld r11,Z
-    movw r26,r28
-    adiw r26,1
     movw r30,r6
     clr r17
     clr r16
@@ -116,6 +130,7 @@ Patch:
     mov r18,r15
     sub r18,r12
     sub r16,r18
+#ifndef MM_WORLD_LOCAL_LIVE
     /* lower = start>=194 ?128:1<<(start>>5). */
     mov r18,r15
     ldi r20,128
@@ -151,6 +166,8 @@ Patch:
     ld r18,Z
     and r18,r22
     st Z,r18
+#endif
+    lds r24,mm_world_pending
     mov r22,r15
     call MmWorldImageAddress
     movw r22,r24

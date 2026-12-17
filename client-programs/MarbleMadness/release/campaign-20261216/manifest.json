@@ -1,0 +1,20 @@
+{
+  "sha256": "3dfdd0842b01bd6ae6f9ecd7e77612898e53935110ce95260ae074d5f1c95c6a",
+  "bytes": 932864,
+  "width": 224,
+  "height": 192,
+  "ram_tile_slots": 39,
+  "local_players": 2,
+  "single_uze": true,
+  "embedded_course_images": 6,
+  "program_bytes": [
+    55740,
+    59468,
+    56972,
+    57954,
+    61026,
+    56080
+  ],
+  "experimental_preview": true,
+  "full_game_complete": false
+}

@@ -1,0 +1,22 @@
+{
+  "sha256": "fb1e5752463ab4ae5846f6cc1ed43293d9e8f82580b3f30fedd6738a5230ab20",
+  "bytes": 932864,
+  "single_uze": true,
+  "width": 224,
+  "height": 192,
+  "local_players": 2,
+  "music_tracks": 10,
+  "effect_queue_routes": 40,
+  "audio_implementation_qualified": true,
+  "physical_audio_tested": false,
+  "full_game_complete": false,
+  "program_bytes": [
+    56556,
+    60948,
+    58202,
+    59730,
+    61420,
+    57396
+  ],
+  "source_zip_sha256": "62da39f19d62610235eaec877324d5d964cdac910b64148d79bb73fdfa060c5e"
+}

@@ -2,6 +2,10 @@
 /* Shared campaign SPI layout. Archive targets and their consumers must agree;
    old archive families are rejected when these addresses change. No external
    runtime data files are introduced by these reservations. */
+#define MM_AUDIO_PULSE_PITCH_BASE 0x0000u
+#define MM_AUDIO_TRI_PITCH_BASE 0x1000u
+#define MM_AUDIO_PITCH_TABLE_BYTES 4096u
+typedef char mm_pitch_before_archive_targets[MM_AUDIO_TRI_PITCH_BASE+MM_AUDIO_PITCH_TABLE_BYTES<=0x4500u?1:-1];
 #define MM_AUDIO_MUSIC_BASE 0xb800u
 #define MM_AUDIO_MUSIC_BYTES 3169u
 #define MM_AUDIO_AUX_BASE 0xa980u

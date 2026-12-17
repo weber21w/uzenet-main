@@ -73,6 +73,7 @@ void MmMotionWall(MmMotion *m,MmCoordinate position[2],const MmCoordinate previo
 }
 
 uint8_t MmMotionRamp(MmMotion *m,uint8_t course,uint16_t u,uint16_t v,uint16_t depth){
+    course=DIRECT_COURSE;
     uint8_t a=u,b=v;
     if(course==3){
         if(u>>8!=2 || v>>8!=2)return 0;
@@ -135,7 +136,7 @@ static void Force(MmMotion *m,const Contact *c,uint8_t axis,uint8_t negative,uin
 }
 static void Slope(MmMotion *m,const Contact *c,uint8_t axis,uint8_t negative,uint8_t amount){
     /* $E1F4/$E204/$E214/$E224: Silly reverses both gradient directions. */
-    negative^=c->course==4;
+    negative^=DIRECT_COURSE==4;
     if(!!(m->negative&(1u<<axis))==!!negative)amount>>=2;
     Force(m,c,axis,negative,amount);
 }
@@ -146,16 +147,16 @@ static void Flat(MmMotion *m,const Contact *c){
 static void BankSlope(MmMotion *m,const Contact *c,uint8_t axis,uint8_t negative,uint8_t amount){
     if(c->grip)MmMotionDrag(m,axis^1,1);
     /* Both native bank strengths (4 and16) have a fourfold Expert boost. */
-    else if(c->course==3)amount<<=2;
+    else if(DIRECT_COURSE==3)amount<<=2;
     Slope(m,c,axis,negative,amount);
 }
 static void Finish(MmMotion *m,Contact *c,uint8_t initial_drag){
     if(initial_drag)MmMotionDrag(m,1,8);
-    uint8_t axis=c->course?0:1;
+    uint8_t axis=DIRECT_COURSE?0:1;
     m->negative&=~(1u<<axis);MmMotionDrag(m,axis,3);
     if(c->eligible){
         c->goal=1;
-        if(c->course)m->speed[0]=0x140;
+        if(DIRECT_COURSE)m->speed[0]=0x140;
         else m->speed[1]=(m->speed[1]&255)|0x100;
     }
 }
@@ -172,7 +173,7 @@ static void Finish(MmMotion *m,Contact *c,uint8_t initial_drag){
 uint8_t MmMotionSurface(MmMotion *motion,uint8_t course,uint8_t actor,uint8_t type,
                         uint8_t fallback_type,uint8_t grip,uint8_t impulse,
                         uint8_t phase,uint8_t moving_height,uint8_t eligible){
-    if(course>=6)return 0;
+    course=DIRECT_COURSE;
     if(type&128)return 1;
     if(type==14 || type==15 || (type>=23 && type<=25)){
         if(fallback_type>=14)return 0;

@@ -3,6 +3,3 @@ __pycache__/
 *.pyc
 !assets/**/*.bin
 !assets/*.bin
-!release/*.uze
-!release/**/*.uze
-!screenshots/*.png

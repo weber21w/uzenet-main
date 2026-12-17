@@ -129,7 +129,7 @@ overlay_vram:
 #if (RT_ALIGNED != 0)
 .balign 64
 ram_tiles:
-	.space RAM_TILES_COUNT * TILE_HEIGHT * TILE_WIDTH
+	.space RAM_TILES_COUNT * 32
 #endif
 
 .section .bss
@@ -141,7 +141,7 @@ sprites:
 #endif
 #if (RT_ALIGNED == 0)
 ram_tiles:
-	.space RAM_TILES_COUNT * TILE_HEIGHT * TILE_WIDTH
+	.space RAM_TILES_COUNT * 32
 #endif
 #if (RTLIST_ENABLE != 0)
 ram_tiles_restore:

@@ -1,6 +1,3 @@
 assets/*.bin binary
 assets/**/*.bin binary
 assets/MMASSETS.DAT binary
-release/*.uze binary
-release/**/*.uze binary
-screenshots/*.png binary

@@ -4,15 +4,19 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];COURSE=int(sys.argv[1]) if len(sys.argv)>1 else 0;OUT=ROOT/f'build/course-{COURSE}'
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
+    OUT.mkdir(parents=True,exist_ok=True)
+    from local_catalog import generate
+    generate(ROOT,COURSE,OUT/'bound_catalog.h')
+    from pack_masks import generate as masks
+    masks(ROOT,COURSE)
     OUT.mkdir(parents=True,exist_ok=True);assets=ROOT/f'assets/course-{COURSE}';slots=39
     pair_bytes=int(re.search(r'^#define DIRECT_PAIR_BYTES (\d+)',(assets/'config.h').read_text(),re.M)[1])
     subprocess.run(['c++','-O3',str(ROOT/'tools/packrom/packrom.cpp'),'-o',str(OUT/'packrom')],check=True)
     kernel=ROOT/'kernel';sources=ROOT/'src'
-    # Constant silence uses the qualified 66/135/54-cycle sync paths.
+    # Four-channel audio retains the 66/135/54-cycle sync paths.
     mixer=sources/'mixer.s'
     aliases='.global mm_frame_work\n.set mm_frame_work,vram+0\n.global mm_overlay_work\n.set mm_overlay_work,vram+136\n'
-    aliases+='.section .text.ApuReset,"ax",@progbits\n.global ApuReset\nApuReset:\nret\n'
-    aliases+='\n.global direct_pair_lut\n.set direct_pair_lut,0x800d80\n'
+    aliases+='\n.global direct_pair_lut\n.set direct_pair_lut,0x800900\n.global direct_pair_encode\n.set direct_pair_encode,0x800a00\n.global direct_pair_keys\n.set direct_pair_keys,0x800b00\n'
     (OUT/'mixer_aliases.S').write_text(aliases)
     link=(kernel/'uzebox_linkscript.x').read_text();link=link.replace('LENGTH = 128K','LENGTH = 60K').replace('ORIGIN = 0x800060, LENGTH = 0xffa0','ORIGIN = 0x800100, LENGTH = 4K')
     assert link.count('    *(.uze_data_origin)')==1;link=link.replace('    *(.uze_data_origin)','')
@@ -22,8 +26,8 @@ def main():
     at=link.index('  /* Global data not cleared after reset.  */');end=link.index('  .eeprom',at);link=link[:at]+'  _end = .;\n  PROVIDE (__heap_start = .);\n'+link[end:]
     link+='\nASSERT(__data_load_end<=61440,"Direct renderer exceeds application flash")\nASSERT(_end<=0x801000,"Direct renderer must retain256 stack bytes")\n'
     (OUT/'application.x').write_text(link)
-    defs=['-DVRAM_TILES_V=25','-DVIDEO_MODE=3','-DSCROLLING=0','-DVRAM_TILES_H=28','-DSCREEN_TILES_V=24','-DFIRST_RENDER_LINE=36','-DRAM_TILES_COUNT='+str(slots),'-DMAX_SPRITES=0','-DSPRITES_AUTO_PROCESS=0','-DRTLIST_ENABLE=0','-DRT_ALIGNED=1','-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DENABLE_MIXER=0','-DAUDIO_OUT_HSYNC_CYCLES=135','-DAUDIO_OUT_VSYNC_CYCLES=66','-DNO_EEPROM_FORMAT=1','-DUART=0','-DCONTROLLERS_VSYNC_READ=1']
-    flags=['-mmcu=atmega644','-DF_CPU=28636360UL','-Os','-Werror=implicit-function-declaration','-std=gnu99','-ffunction-sections','-fdata-sections','-mcall-prologues',*defs,'-I'+str(kernel),'-I'+str(assets),'-I'+str(ROOT/'assets'),'-DDIRECT_COURSE='+str(COURSE)]
+    defs=['-DVRAM_TILES_V=25','-DVIDEO_MODE=3','-DSCROLLING=0','-DVRAM_TILES_H=28','-DSCREEN_TILES_V=24','-DFIRST_RENDER_LINE=36','-DRAM_TILES_COUNT='+str(slots),'-DMAX_SPRITES=0','-DSPRITES_AUTO_PROCESS=0','-DRTLIST_ENABLE=0','-DRT_ALIGNED=1','-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DMM_WORLD_LOCAL_LIVE=1','-DMM_AUDIO_SPI=1','-DMM_AUDIO_STAGED=1','-DMM_AUDIO_RESIDENT=1','-DMM_AUDIO_GAME_HOOKS=1','-DMM_COMPACT_SURFACE_OPS=1','-DENABLE_MIXER=0','-DAUDIO_OUT_HSYNC_CYCLES=135','-DAUDIO_OUT_VSYNC_CYCLES=66','-DNO_EEPROM_FORMAT=1','-DUART=0','-DCONTROLLERS_VSYNC_READ=1']
+    flags=['-mmcu=atmega644','-DF_CPU=28636360UL','-Os','-Werror=implicit-function-declaration','-std=gnu99','-ffunction-sections','-fdata-sections','-mcall-prologues','-fno-strict-aliasing',*defs,'-I'+str(OUT),'-I'+str(kernel),'-I'+str(ROOT/'generated'),'-I'+str(ROOT/'simulation'),'-I'+str(assets),'-I'+str(ROOT/'assets'),'-DDIRECT_COURSE='+str(COURSE)]
     import importlib.util
     mode_source=kernel/'videoMode3/videoMode3core.s'
     spec=importlib.util.spec_from_file_location('packed_kernel',sources/'kernel.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);mode=module.generate(mode_source)
@@ -31,27 +35,28 @@ def main():
     video=(kernel/'uzeboxVideoEngineCore.s').read_text();assert video.count('#include VMODE_ASM_SOURCE')==1
     video=video.replace('#include VMODE_ASM_SOURCE','#include "'+str(custom_mode)+'"')
     custom_video=OUT/'uzeboxVideoEngineCore_scroll.s';custom_video.write_text(video)
-    units=[('renderer' ,sources/'renderer.c','c'),('copy_tile',sources/'copy_tile.S','assembler-with-cpp'),('assets',assets/'assets.c','c'),('tiles',assets/'tiles.S','assembler-with-cpp'),('core',kernel/'uzeboxCore.c','c'),('videoc',kernel/'uzeboxVideoEngine.c','c'),('video',custom_video,'assembler-with-cpp'),('mixer',mixer,'assembler'),('mixer_aliases',OUT/'mixer_aliases.S','assembler')]
+    units=[('renderer' ,sources/'renderer.c','c'),('copy_tile',sources/'copy_tile.S','assembler-with-cpp'),('assets',assets/'assets.c','c'),('tiles',assets/'tiles.S','assembler-with-cpp'),('core',kernel/'uzeboxCore.c','c'),('videoc',kernel/'uzeboxVideoEngine.c','c'),('video',custom_video,'assembler-with-cpp'),('mixer',mixer,'assembler-with-cpp'),('mixer_aliases',OUT/'mixer_aliases.S','assembler')]
+    units += [('packed_tiles',sources/'packed_tiles.c','c'),('packed_reset',sources/'packed_reset.S','assembler-with-cpp'),('packed_blit',sources/'packed_blit.S','assembler-with-cpp'),('audio_native',sources/'audio_native.c','c'),('apu_synth',sources/'apu_synth.c','c'),('audio_assets',ROOT/'generated/audio_assets.c','c'),('audio',sources/'audio.c','c'),('apu_divide',sources/'apu_timer_divide.S','assembler-with-cpp')]
     # Native simulation and the single-UZE cold loader share these headers.
     simdir=ROOT/'simulation'
     boot_sources=ROOT/'storage'
     simnames=['motion','player_motion','sim','spi_terrain','campaign_rules','respawn','world','world_history','actor_spawn','actor_spring','springs','actor_black','actor_black_motion','actor_black_defeat','actor_black_control','actor_contact','player_contact','actor_hazard40','actor_player_contact','actor_transition','actor_npc35_controller','native_rng_schedule','actor_silly','silly_commit']
     units += [('sim_'+n,simdir/(n+'.c'),'c') for n in simnames]
     units += [('simulation',sources/'simulation.c','c'),('scene',sources/'scene.c','c'),('scene_fast',sources/'scene_fast.S','assembler-with-cpp'),('spiram',ROOT/'asm/spiram.s','assembler')]
-    simflags=['-O2','-include',str(sources/'prototypes.h'),'-DMM_SIM_CAMPAIGN=1','-DMM_TERRAIN_TYPED=1','-DMM_SIM_WORLD=1','-DMM_WORLD_BLACK=1','-DMM_NATIVE_PLAYER_CONTACTS=1','-DMM_MARKER_CACHE=1','-DMM_WORLD_HAZARD40=1','-DMM_TERRAIN_READY=1','-DMM_BACKGROUND_TILES=1','-DMM_NATIVE_RNG=1','-DMM_UNIFIED_BACKGROUND=1','-DMM_WORLD_EXTERNAL=1','-DMM_WORLD_VERSIONED=1','-DMM_SPI_HISTORY=1','-DMM_WORLD_SHARED_WORK=1','-DMM_WORLD_BANNERS=1','-I'+str(simdir),'-I'+str(ROOT/'generated/campaign'),'-I'+str(ROOT/'generated'),'-I'+str(ROOT/'assets/terrain')]
+    simflags=['-Os','-include',str(sources/'prototypes.h'),'-DMM_SIM_CAMPAIGN=1','-DMM_TERRAIN_TYPED=1','-DMM_SIM_WORLD=1','-DMM_WORLD_BLACK=1','-DMM_NATIVE_PLAYER_CONTACTS=1','-DMM_MARKER_CACHE=1','-DMM_WORLD_HAZARD40=1','-DMM_TERRAIN_READY=1','-DMM_BACKGROUND_TILES=1','-DMM_NATIVE_RNG=1','-DMM_UNIFIED_BACKGROUND=1','-DMM_WORLD_EXTERNAL=1','-DMM_WORLD_VERSIONED=1','-DMM_WORLD_LOCAL_LIVE=1','-DMM_WORLD_CORE_COPY8=1','-DMM_SPI_HISTORY=1','-DMM_WORLD_SHARED_WORK=1','-DMM_WORLD_BANNERS=1','-I'+str(simdir),'-I'+str(ROOT/'generated/campaign'),'-I'+str(ROOT/'generated'),'-I'+str(ROOT/'assets/terrain')]
     units += [('boot',sources/'boot.c','c'),('boot_ui',sources/'boot_ui.c','c'),('campaign',sources/'campaign.c','c'),('archive',boot_sources/'archive.c','c'),('storage',boot_sources/'storage.c','c'),('boot_world_data',boot_sources/'world_data.c','c'),('spi_verify',ROOT/'asm/spi_verify.s','assembler')]
     coldflags=['-Os','-DMM_STORAGE_BOOT5=1','-DMM_QUAD_OVERLAY=1','-DMM_MARKER_BACKGROUND=1','-DMM_MARKER_STAGE=1','-DMM_WORLD_BANNER_ART=1','-DMM_BANNER_PLANAR_ART=1','-DMM_BOUNDED_QUAD_ROWS=1','-DMM_BANNER_FLAT_ART=1','-DMM_BANNER_COVERAGE=1','-DMM_ACTOR_PAIR_ART=1','-DMM_HAZARD40_ART=1']
-    units += [('world_patch_asm',simdir/'world_patch.S','assembler-with-cpp'),('native_rng_asm',simdir/'native_rng.S','assembler-with-cpp'),('crc_asm',simdir/'archive_crc32.S','assembler-with-cpp')]
+    units += [('core_copy',simdir/'core_copy.S','assembler-with-cpp'),('world_patch_asm',simdir/'world_patch.S','assembler-with-cpp'),('native_rng_asm',simdir/'native_rng.S','assembler-with-cpp'),('crc_asm',simdir/'archive_crc32.S','assembler-with-cpp')]
     objects=[]
     with (OUT/'build.log').open('w') as log:
         for name,source,language in units:
-            obj=OUT/(name+'.o');deps=['-MMD','-MF',str(OUT/(name+'.d'))] if language in ('c','assembler-with-cpp') else [];cmd=['avr-gcc',*flags,*deps,'-x',language,'-c',*(simflags+coldflags if name in ('boot','archive','storage','campaign') else simflags if name.startswith('sim_') or name in ('simulation','scene','boot_world_data','boot_ui') else ['-O2'] if name=='renderer' else []),str(source),'-o',str(obj)];cmd[-3:-3]=['-Os'] if name in ('sim_actor_black','sim_actor_black_motion','sim_actor_black_control','sim_actor_npc35_controller','sim_actor_spawn','sim_actor_transition','boot_ui','scene') else [];subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True);objects.append(obj)
+            obj=OUT/(name+'.o');deps=['-MMD','-MF',str(OUT/(name+'.d'))] if language in ('c','assembler-with-cpp') else [];cmd=['avr-gcc',*flags,*deps,'-x',language,'-c',*(simflags+coldflags if name in ('boot','archive','storage','campaign') else simflags if name.startswith('sim_') or name in ('simulation','scene','boot_world_data','boot_ui','audio') else ['-O2'] if name in ('renderer','packed_tiles') else []),str(source),'-o',str(obj)];cmd[-3:-3]=['-Os'] if name in ('sim_actor_black','sim_actor_black_motion','sim_actor_black_control','sim_actor_npc35_controller','sim_actor_spawn','sim_actor_transition','boot_ui','scene') else [];cmd[-3:-3]=['-O2'] if name in ('sim_motion','sim_player_motion','sim_spi_terrain','sim_actor_silly','scene') else [];subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True);objects.append(obj)
             if name in ('video','mixer','spiram','spi_verify'):
                 subprocess.run(['python3',str(ROOT/'tools/protect_calls.py'),str(obj)],stdout=log,stderr=subprocess.STDOUT,check=True)
-        elf=OUT/'MarbleMadness.elf';data_start=0x100+((700+63)//64)*64+slots*64+pair_bytes
-        cmd=['avr-gcc','-mmcu=atmega644','-Wl,--relax,--gc-sections,-Map='+str(OUT/'MarbleMadness.map'),'--section-start=.data=0x800'+format(data_start,'03x'),'-T'+str(OUT/'application.x'),'-Wl,--defsym=mm_frame_work=vram,--defsym=mm_overlay_work=vram+136',*[str(p) for p in objects],'-o',str(elf)]
+        elf=OUT/'MarbleMadness.elf';data_start=0xc00
+        cmd=['avr-gcc','-Os','-mmcu=atmega644','-Wl,--relax,--gc-sections,-Map='+str(OUT/'MarbleMadness.map'),'--section-start=.data=0x800'+format(data_start,'03x'),'-T'+str(OUT/'application.x'),'-Wl,--defsym=mm_frame_work=vram,--defsym=mm_overlay_work=vram+136',*[str(p) for p in objects],'-o',str(elf)]
         # --section-start belongs to the linker, not the compiler driver.
-        cmd[3]='-Wl,'+cmd[3]
+        at=next(i for i,arg in enumerate(cmd) if arg.startswith('--section-start='));cmd[at]='-Wl,'+cmd[at]
         subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True)
     subprocess.run(['avr-objcopy','-O','ihex','-R','.eeprom',str(elf),str(OUT/'MarbleMadness.hex')],check=True)
     (OUT/'assets').mkdir(exist_ok=True);shutil.copyfile(ROOT/'assets/MMASSETS.DAT',OUT/'assets/MMASSETS.DAT')
@@ -59,7 +64,7 @@ def main():
     (OUT/'gameinfo.properties').write_text(f'name=Marble Madness {course_name}\ndesc=Two-player campaign course {COURSE+1}\nauthor=Marble Madness port\nyear=2026\nspiram=2\ndependency=assets/MMASSETS.DAT\n')
     subprocess.run([str(OUT/'packrom'),str(OUT/'MarbleMadness.hex'),str(OUT/'MarbleMadness.uze'),str(OUT/'gameinfo.properties')],cwd=OUT,check=True,capture_output=True)
     nm=subprocess.check_output(['avr-nm',str(elf)],text=True);syms={p[2]:int(p[0],16)&0xffff for row in nm.splitlines() if len(p:=row.split())==3}
-    paths=[assets/'config.h',*list((ROOT/'generated').rglob('*.h')),*list((ROOT/'generated').rglob('*.inc')),*list((ROOT/'assets/terrain').glob('*.h')),Path(__file__),sources/'renderer.c',sources/'copy_tile.S',*[p for _,p,_ in units],OUT/'application.x',OUT/'gameinfo.properties',OUT/'assets/MMASSETS.DAT',kernel/'defines.h',kernel/'videoMode3/videoMode3.def.h',kernel/'videoMode3/videoMode3core.s',sources/'prototypes.h',sources/'kernel.py',*simdir.glob('*.h'),*simdir.glob('*.inc'),boot_sources/'bound_catalog.h',custom_mode,custom_video,mode_source,kernel/'uzeboxVideoEngineCore.s']
-    result=dict(built=True,scope=__doc__,course=COURSE,elf=str(elf.relative_to(ROOT)),rom=str((OUT/'MarbleMadness.uze').relative_to(ROOT)),program_bytes=syms['__data_load_end'],static_sram_bytes=syms['_end']-256,ram_tile_slots=slots,width=224,height=192,reserved_core_bytes=0,reserved_audio_bytes=0,silent_hsync_mixer_uart_disabled=True,simulation_delay_loop_count=0,live_game_simulation=True,live_simulation_component_linked=True,archive_loader_connected=True,live_pose_adapter_connected=True,camera_min=0,camera_max=(448,1128,896,800,936,664)[COURSE],scrolling_connected=True,fine_scroll_rows=25,online_supported=False,promoted=False,source_sha256={str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p):sha(p) for p in paths},artifact_sha256={str(p.relative_to(ROOT)):sha(p) for p in OUT.glob('MarbleMadness.*')})
+    paths=[assets/'config.h',*list((ROOT/'generated').rglob('*.h')),*list((ROOT/'generated').rglob('*.inc')),*list((ROOT/'assets/terrain').glob('*.h')),Path(__file__),sources/'renderer.c',sources/'copy_tile.S',*[p for _,p,_ in units],OUT/'application.x',OUT/'gameinfo.properties',OUT/'assets/MMASSETS.DAT',kernel/'defines.h',kernel/'videoMode3/videoMode3.def.h',kernel/'videoMode3/videoMode3core.s',sources/'prototypes.h',sources/'kernel.py',*simdir.glob('*.h'),*simdir.glob('*.inc'),OUT/'bound_catalog.h',ROOT/'tools/local_catalog.py',ROOT/'tools/pack_masks.py',assets/'assets_source.c',assets/'config_source.h',custom_mode,custom_video,mode_source,kernel/'uzeboxVideoEngineCore.s']
+    result=dict(built=True,scope=__doc__,course=COURSE,elf=str(elf.relative_to(ROOT)),rom=str((OUT/'MarbleMadness.uze').relative_to(ROOT)),program_bytes=syms['__data_load_end'],static_sram_bytes=syms['_end']-256,ram_tile_slots=slots,width=224,height=192,reserved_core_bytes=0,reserved_audio_bytes=254,ram_tile_bytes=32,audio_resident=True,local_actor_updates_no_history=True,silent_hsync_mixer_uart_disabled=False,simulation_delay_loop_count=0,live_game_simulation=True,live_simulation_component_linked=True,archive_loader_connected=True,live_pose_adapter_connected=True,camera_min=0,camera_max=(448,1128,896,800,936,664)[COURSE],scrolling_connected=True,fine_scroll_rows=25,online_supported=False,promoted=False,source_sha256={str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p):sha(p) for p in paths},artifact_sha256={str(p.relative_to(ROOT)):sha(p) for p in OUT.glob('MarbleMadness.*')})
     (OUT/'results.json').write_text(json.dumps(result,indent=2)+'\n');print('BUILT direct RAM tiles',result['program_bytes'],'flash',result['static_sram_bytes'],'SRAM',slots,'tiles',flush=True)
 if __name__=='__main__':main()

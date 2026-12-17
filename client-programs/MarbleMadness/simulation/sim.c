@@ -1,3 +1,4 @@
+#include "audio_events.h"
 #include "sim.h"
 #include "terrain.h"
 #include "finish.h"
@@ -325,7 +326,7 @@ static void StepCore(Simulation *s,const uint16_t pads[2]){
 void SimStep(Simulation *s,const uint16_t pads[2]){
 #endif
 #ifdef MM_SIM_CAMPAIGN
-    MmCourseRules rules;if(!MmCourseRulesRead(s->course,&rules))return;
+    MmCourseRules rules;if(!MmCourseRulesRead(DIRECT_COURSE,&rules))return;
 #endif
     MmWorldRngPrepare(s,pads);
     uint16_t pressed[2]={0,0};uint8_t pause=0;
@@ -339,7 +340,7 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
         if((pressed[0]|pressed[1])&PAD_A){
             uint16_t frame=s->frame;uint8_t count=s->count;
 #ifdef MM_SIM_CAMPAIGN
-            INIT_COURSE(s,s->course,count);
+            INIT_COURSE(s,DIRECT_COURSE,count);
 #else
             SimInit(s,count);
 #endif
@@ -360,7 +361,7 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
     for(uint8_t i=0;i<SIM_COUNT(s);i++)if((pressed[i]&PAD_A) && !SimDone(s->player+i)){
         RESET(s,i);s->player[i].previous|=pads[i]&PAD_MASK;s->paused=0;
 #ifdef MM_SIM_CAMPAIGN
-        s->checkpoint[i]=MmCheckpointInitial(s->course,i);
+        s->checkpoint[i]=MmCheckpointInitial(DIRECT_COURSE,i);
         memset(s->respawn+i,0,sizeof s->respawn[i]);
         if(s->count==1)MmCameraInit(s,rules.height);
 #endif
@@ -368,7 +369,7 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
 #endif
 #ifdef MM_SIM_CAMPAIGN
     uint8_t finish=0;
-    if(!s->paused && s->course==5)s->platform_phase=MmMotionPhaseTick(s->platform_phase,SimPhaseFrame(s));
+    if(!s->paused && DIRECT_COURSE==5)s->platform_phase=MmMotionPhaseTick(s->platform_phase,SimPhaseFrame(s));
 #endif
     if(!s->paused)for(uint8_t order=0;order<SIM_COUNT(s);order++){
 #ifdef MM_SIM_CAMPAIGN
@@ -387,7 +388,7 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
             continue;
         }
         if(frozen){MmPlayerMotionHold(s,i);continue;}
-        if(MmRespawnOffscreen(s->course,relative_y)){MmRespawnBegin(s,i,1);continue;}
+        if(MmRespawnOffscreen(DIRECT_COURSE,relative_y)){MmRespawnBegin(s,i,1);continue;}
 #endif
 #ifdef MM_SIM_CAMPAIGN
 #ifdef MM_SIM_WORLD
@@ -433,7 +434,7 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
                The counter bounds time over void; a lower floor can finish the
                descent without consuming that remaining void allowance. */
 #ifdef MM_SIM_CAMPAIGN
-            if(!s->course)p->depth=p->depth<253?p->depth+2:255;
+            if(!DIRECT_COURSE)p->depth=p->depth<253?p->depth+2:255;
             else if(p->depth<32767)++p->depth;
 #else
             if(p->depth<65535u)++p->depth;
@@ -445,7 +446,7 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
             else if(
 #if COURSE_WIDE_DEPTH
 #ifdef MM_SIM_CAMPAIGN
-                (s->course==0 || (depth==SURFACE_VOID && !(SimPhaseFrame(s)&1))) &&
+                (DIRECT_COURSE==0 || (depth==SURFACE_VOID && !(SimPhaseFrame(s)&1))) &&
 #else
                 depth==SURFACE_VOID && !(SimPhaseFrame(s)&1) &&
 #endif
@@ -462,7 +463,7 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
                     continue;}
         }else if(depth==SURFACE_VOID || depth-((int16_t)p->depth-8)>4)p->falling=
 #ifdef MM_SIM_CAMPAIGN
-            s->course?63:24;
+            DIRECT_COURSE?63:24;
 #else
             COURSE_FALL_FRAMES;
 #endif
@@ -481,7 +482,7 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
         }
         if(!p->falling && (SimScreenY(p)<0 || SimScreenY(p)>=COURSE_HEIGHT))p->falling=
 #ifdef MM_SIM_CAMPAIGN
-            s->course?63:24;
+            DIRECT_COURSE?63:24;
 #else
             COURSE_FALL_FRAMES;
 #endif
@@ -500,7 +501,7 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
 #ifdef MM_NATIVE_PLAYER_CONTACTS
     uint8_t player_contact=s->paused || frozen?0:MmPlayerContactStep(s);
 #ifdef MM_WORLD_BLACK
-    if(player_contact)MmBlackSequence(&s->black,9,31);
+    if(player_contact){MmBlackSequence(&s->black,9,31);MM_SOUND(3,7);}
 #else
     (void)player_contact;
 #endif
@@ -528,7 +529,7 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
 #if COURSE_ID == 1 && !defined(MM_WORLD_BLACK)
     if(!s->paused
 #ifdef MM_SIM_CAMPAIGN
-       && s->course==1
+       && DIRECT_COURSE==1
 #endif
        )EnemyStep(s);
 #endif
@@ -548,7 +549,9 @@ void SimStep(Simulation *s,const uint16_t pads[2]){
            )finish|=1u<<i;
     }
 #endif
-    for(uint8_t i=0;i<SIM_COUNT(s);i++)if(finish&(1u<<i)){
+    /* Match the native red-before-blue effect queue order for tied goals. */
+    for(uint8_t i=SIM_COUNT(s);i--;)if(finish&(1u<<i)){
+        MM_SOUND(2,4+i);
         s->player[i].falling=MARBLE_FINISHED+(already?2:1);
         s->player[i].vx=s->player[i].vy=0;
 #ifdef MM_SIM_CAMPAIGN

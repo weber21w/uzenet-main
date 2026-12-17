@@ -1,4 +1,5 @@
 #include "respawn.h"
+#include "audio_events.h"
 #include "campaign_rules.h"
 #include "spi_terrain.h"
 #include "terrain.h"
@@ -46,11 +47,11 @@ void MmRespawnBegin(Simulation *s,uint8_t seat,uint8_t debit){
 
 static uint8_t Place(Simulation *s,uint8_t seat,uint8_t mapped){
     uint8_t cp=s->checkpoint[seat];MmCheckpoint point;
-    if(!MmCheckpointRead(s->course,cp,&point))goto malformed;
-    if(mapped){cp=point.fallback;if(!MmCheckpointRead(s->course,cp,&point))goto malformed;}
+    if(!MmCheckpointRead(DIRECT_COURSE,cp,&point))goto malformed;
+    if(mapped){cp=point.fallback;if(!MmCheckpointRead(DIRECT_COURSE,cp,&point))goto malformed;}
     int16_t u=(uint16_t)point.u*8+4,v=(uint16_t)point.v*8+4,depth=SurfaceDepth(u,v);
     if(mm_terrain_status)return 0;
-    if(depth==SURFACE_VOID){depth=MmCheckpointRawDepth(s->course,cp);if(depth==SURFACE_VOID)goto malformed;}
+    if(depth==SURFACE_VOID){depth=MmCheckpointRawDepth(DIRECT_COURSE,cp);if(depth==SURFACE_VOID)goto malformed;}
     s->checkpoint[seat]=cp;s->player[seat].u=u*16;s->player[seat].v=v*16;s->player[seat].depth=depth+8;
     s->motion[seat].fractions=s->motion[seat].depth_fraction=0;
     return 1;
@@ -66,8 +67,9 @@ static void Fade(Simulation *s,uint8_t seat){
 }
 
 void MmTransportBegin(Simulation *s,uint8_t seat,uint8_t type){
-    uint8_t offset=pgm_read_byte(trap_offsets+s->course);
-    offset+=s->course>=4?seat*8:type==0xa8?0:type==0xb6?8:16;
+    MM_SOUND(2,10);
+    uint8_t offset=pgm_read_byte(trap_offsets+DIRECT_COURSE);
+    offset+=DIRECT_COURSE>=4?seat*8:type==0xa8?0:type==0xb6?8:16;
     MmRespawn *r=s->respawn+seat;
     r->state=MM_TRANSPORT_ENTER;r->attempt=offset;r->timer=1;
     s->player[seat].falling=0;
@@ -99,7 +101,7 @@ static __attribute__((noinline)) void TransportTick(Simulation *s,uint8_t seat){
 void MmRespawnTick(Simulation *s,uint8_t seat,int16_t y,int16_t other_y){
     MmRespawn *r=s->respawn+seat;
     if(r->state==38){
-        if(MmRespawnOffscreen(s->course,y)){MmRespawnBegin(s,seat,0);return;}
+        if(MmRespawnOffscreen(DIRECT_COURSE,y)){MmRespawnBegin(s,seat,0);return;}
         ++r->timer;++r->best_y;
         if(r->timer>=48 && (r->timer>=80 || !(s->random&7)))r->state=MM_RESPAWN_DROP;
         return;
@@ -110,7 +112,7 @@ void MmRespawnTick(Simulation *s,uint8_t seat,int16_t y,int16_t other_y){
         return;
     }
     if(r->state==MM_RESPAWN_FADE){
-        if(MmRespawnOffscreen(s->course,y)){MmRespawnBegin(s,seat,0);return;}
+        if(MmRespawnOffscreen(DIRECT_COURSE,y)){MmRespawnBegin(s,seat,0);return;}
         --r->timer;
         if(r->timer<20 && Blocked(s,seat)){MmRespawnBegin(s,seat,0);return;}
         if(r->timer<12){r->state=0;r->timer=0;s->player[seat].falling=0;MmPlayerMotionReset(s,seat);}
@@ -118,13 +120,13 @@ void MmRespawnTick(Simulation *s,uint8_t seat,int16_t y,int16_t other_y){
     }
     if(r->state!=MM_RESPAWN_SEARCH)return;
     uint8_t here=(uint8_t)y,there=(uint8_t)other_y;
-    if(!MmRespawnOffscreen(s->course,y)){
-        if(r->best_checkpoint&128 || (s->course==4?here<r->best_y:here>=r->best_y)){
+    if(!MmRespawnOffscreen(DIRECT_COURSE,y)){
+        if(r->best_checkpoint&128 || (DIRECT_COURSE==4?here<r->best_y:here>=r->best_y)){
             r->best_y=here;r->best_checkpoint=s->checkpoint[seat];
         }
         uint8_t other=seat^1;
         if(other>=s->count || SimDone(s->player+other) || (Random(s)&7)==3){Fade(s,seat);return;}
-        if(s->course==4){if(here<there){Fade(s,seat);return;}}
+        if(DIRECT_COURSE==4){if(here<there){Fade(s,seat);return;}}
         else if(here>there || (here==there && !(Random(s)&3))){Fade(s,seat);return;}
     }
     ++r->attempt;
@@ -148,7 +150,7 @@ int8_t MmCameraDirection(uint8_t course,int16_t a,int16_t b,uint8_t active){
 
 void MmCameraInit(Simulation *s,uint16_t height){
     int16_t focus=SimScreenY(s->player);
-    if(s->count==2){int16_t b=SimScreenY(s->player+1);if(s->course==4?b<focus:b>focus)focus=b;}
+    if(s->count==2){int16_t b=SimScreenY(s->player+1);if(DIRECT_COURSE==4?b<focus:b>focus)focus=b;}
     focus-=96;s->camera=focus<0?0:focus>height-192?height-192:focus;
 }
 
@@ -156,7 +158,7 @@ void MmCameraStep(Simulation *s,uint16_t height){
     uint8_t active=0;
     for(uint8_t seat=0;seat<s->count;++seat)if(!SimDone(s->player+seat) && s->respawn[seat].state!=MM_RESPAWN_DROP &&
         (s->respawn[seat].state || !s->player[seat].falling))active|=1u<<seat;
-    int8_t direction=MmCameraDirection(s->course,SimScreenY(s->player)-s->camera,SimScreenY(s->player+1)-s->camera,active);
+    int8_t direction=MmCameraDirection(DIRECT_COURSE,SimScreenY(s->player)-s->camera,SimScreenY(s->player+1)-s->camera,active);
     /* Approximate Q4 movement in this port needs up to three pixels per tick.
        Retain native focus/dead-zone rules; the 30 Hz renderer streams six
        pixels at most over a two-tick batch. */

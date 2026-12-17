@@ -1,4 +1,5 @@
 #include "sim.h"
+#include "audio_events.h"
 #include "terrain.h"
 #include "spi_terrain.h"
 #include "respawn.h"
@@ -22,7 +23,7 @@ void MmPlayerMotionProject(Simulation *s,uint8_t seat){
 }
 
 void MmPlayerMotionReset(Simulation *s,uint8_t seat){
-    uint8_t course=s->course;
+    uint8_t course=DIRECT_COURSE;
     MmPlayerMotion *m=s->motion+seat;memset(m,0,sizeof *m);
     m->grip=course!=3;m->landing=course;m->control=1;
     s->player[seat].vx=s->player[seat].vy=0;
@@ -144,7 +145,7 @@ uint8_t MmPlayerMotionStep(Simulation *s,uint8_t seat,uint16_t pad){
             }else wall=!(type&128) && difference<((int16_t)probe-256);
             if(!(type&128) && difference<0 && (phase!=255 || difference>=((int16_t)probe-256))){
                 depth=(uint32_t)biased<<8;contact=1;wall=0;
-                uint8_t result=MmMotionSurface(&k.motion,s->course,seat,type,force,k.grip,0,terrain_phase,0,1);
+                uint8_t result=MmMotionSurface(&k.motion,DIRECT_COURSE,seat,type,force,k.grip,0,terrain_phase,0,1);
                 if(!result){mm_terrain_status=MM_TERRAIN_FORMAT;return 0;}
                 goal=result==2;
                 if(grounded && checkpoint<128)s->checkpoint[seat]=checkpoint;
@@ -162,15 +163,17 @@ uint8_t MmPlayerMotionStep(Simulation *s,uint8_t seat,uint16_t pad){
         }
     }
     if(wall){
+        MM_SOUND(1,3);
         MmMotionWall(&k.motion,position,before);
         if(grounded){depth=(depth-4UL*256)&0xffffffUL;contact=1;}
     }
     if(!contact){
         next.falling=1;
         if(grounded){
-            uint8_t ramp=MmMotionRamp(&k.motion,s->course,position[0]>>8,position[1]>>8,depth>>8);
+            MM_SOUND(0,1);MM_SOUND(1,2);
+            uint8_t ramp=MmMotionRamp(&k.motion,DIRECT_COURSE,position[0]>>8,position[1]>>8,depth>>8);
             uint8_t launch=ramp && (pad&PAD_A);
-            if(launch){k.jump=32;k.vertical.negative=1;if(s->course!=5)k.landing=0x83;}
+            if(launch){k.jump=32;k.vertical.negative=1;if(DIRECT_COURSE!=5)k.landing=0x83;}
             depth=(depth-(launch?4UL:3UL)*256)&0xffffffUL;k.vertical.speed=128;k.airborne=0;
         }else if(k.airborne!=255)++k.airborne;
     }
@@ -185,8 +188,9 @@ uint8_t MmPlayerMotionStep(Simulation *s,uint8_t seat,uint16_t pad){
     k.fractions=(position[0]&15)|((position[1]&15)<<4);k.depth_fraction=depth;
     next.depth=(uint16_t)((depth>>8)+32776u);
     s->terrain_phase=terrain_phase;s->motion[seat]=k;s->player[seat]=next;AfterMotion(s,seat);
-    if(!contact && (grounded || s->course==5) && (hit_type==0xa8 || hit_type==0xb6 || hit_type==0xb7))MmTransportBegin(s,seat,hit_type);
-    if(shatter){MmRespawnBegin(s,seat,1);return 0;}
+    if(!contact && (grounded || DIRECT_COURSE==5) && (hit_type==0xa8 || hit_type==0xb6 || hit_type==0xb7))MmTransportBegin(s,seat,hit_type);
+    if(!grounded && contact && !shatter)MM_SOUND(3,8);
+    if(shatter){MM_SOUND(3,5);MmRespawnBegin(s,seat,1);return 0;}
     if(type==255){s->respawn[seat].state=MM_RESPAWN_DROP;s->player[seat].falling=1;return 0;}
     return goal;
 }

@@ -1,60 +1,59 @@
-# Marble Madness campaign development
+# Marble Madness audio campaign preview
 
-[Download the campaign preview](https://uzenet.us/downloads/marble-madness-campaign-preview-20261216/MarbleMadness.uze) or use
-[release/MarbleMadness.uze](release/MarbleMadness.uze). Only that UZE goes on the SD card.
+This development port connects six courses and campaign progression for two
+local players, with the original music/effect sequencer and a four-channel
+Uzebox synthesizer. It starts at Practice. It is not a completed game: actor
+types 10, 16 and 41 and their children, some Silly NPC/particle presentation,
+online play and physical-hardware qualification remain unfinished.
 
-Two real emulated controllers completed Practice (3,875 updates) and Silly
-(1,262 updates, no deaths), then advanced naturally into Beginner and Ultimate.
-Neither run missed a frame or overflowed the RAM tiles. All six openings,
-course-transition fixtures, held-chord and damaged-image checks passed.
-Qualification is scoped in [validation.json](validation.json); a complete
-natural six-course race has not been qualified.
-
-![Practice start](screenshots/practice.png)
-
-This development version connects six course starts and results-to-next-course
-progression for two local players. It starts at Practice. It is not a completed
-game: actor types 10, 16 and 41 and their children still require implementation;
-additional Silly NPC/particle presentation, sound and online play are unfinished.
-Physical hardware has not been qualified.
-
-The display remains 224 by 192, with 39 composite RAM tiles. Each course uses
-its own flash artwork and application image. The resident Bootloader 5 changes
-images between races; expect its programming screen during that pause. Image
-checksums are validated before the request. Scores, time, player survival and
-native RNG state cross the load in a checked SPI RAM handoff. Practice keeps static
-rail pixels in flash and reapplies them over marbles behind the railings.
+The display is 224 by 192, including seven HUD lines, with 39 composite RAM
+tiles. Packed pixel pairs free SRAM for resident music and APU state. All six
+application images and their graphics, terrain, actor and audio data are
+embedded in one padded UZE. Bootloader 5 changes application images between
+courses; expect its programming screen during that pause. A checked SPI RAM
+handoff carries scores, time, survival and native RNG state.
 
 ## Build and install
 
 Install Python 3.10+, AVR GCC/binutils, avr-libc, a host C++ compiler and Make.
-The generated course artwork is included: an SDK checkout, original NES ROM,
-Python packages and a network connection are not needed for a build.
+Artwork and extracted data are included. Building needs no SDK checkout,
+original NES ROM, Python packages or network connection.
 
 ```
 make verify
 ```
 
 Copy **only `build/MarbleMadness.uze`** to the SD-card root, retaining that
-filename. This padded UZE contains all six application images and the complete
-asset payload through packrom's `dependency=` support. The intermediate DAT
-files and course images are build products, not additional SD installation files.
-Requires Bootloader 5.0.06 or later, 128 KiB SPI RAM and two controllers.
+filename. Packrom's `dependency=` support embeds the complete payload.
+Intermediate DAT files and internal course images are build products, not
+additional installation files. Requires Bootloader 5.0.06 or later, 128 KiB
+SPI RAM and two controllers.
+The reference compiler is AVR GCC 5.4.0; every course build enforces the
+60 KiB application limit.
 
-## Controls
+## Controls and sound
 
 - Each player's D-pad rolls its marble; A boosts.
-- Player one's Start pauses or resumes during a race.
-- On results, release and press Start to continue if someone finished.
-- After Ultimate, or when both players time out, Start begins a fresh Practice
-  campaign. A timed-out player stays out of subsequent courses until that reset.
-- Start+Select begins a fresh campaign.
+- Either player's Start pauses or resumes during a race, including audio.
+- On results, release and press player one's Start to continue if someone finished.
+- After Ultimate or a game over, Start begins a fresh Practice campaign.
+  A timed-out player stays out until that reset.
+- Player one's Start+Select starts a fresh campaign.
 - For development, hold Start+Select with Left/Right/Up/Down/A/B to start
-  Practice/Beginner/Intermediate/Aerial/Silly/Ultimate respectively, without carry.
+  Practice/Beginner/Intermediate/Aerial/Silly/Ultimate without carry.
+
+The get-ready cue precedes each course. Course music, player falls, wall and
+landing impacts, shattering, transport, contacts and actor sound intents feed
+the original four effect queues. Blue and red retain their distinct finish
+sounds. Result music waits for the finish effect; game over and the final
+ending use their original tracks. Loading and restart mute the old voices.
+Effect 6 is the original silent stop entry.
 
 ## Validation scope
 
-The development workspace retains per-ROM emulator reports. Opening checks,
-terminal-state transition fixtures and naturally completed races are distinct
-claims. See the workspace campaign progress report for the current evidence.
-The earlier course-4 race ROM is preserved in [release/course4-20261216](release/course4-20261216). Its exact standalone source is available at [commit 908b8597](https://github.com/weber21w/uzenet-main/tree/908b8597eb7b4c7276f18b58b529c652e00d5167/client-programs/MarbleMadness).
+Workspace reports distinguish instruction-level audio/APU and pixel checks,
+controller-driven races, and explicitly injected transition/result fixtures.
+The sequencer is compared with the original 6502 register stream; the Uzebox
+waveform generator is an approximation of the NES APU at the HSYNC sample rate.
+Physical audio has not been tested. This is a development preview, not a claim
+that every course has been completed by a legal controller route.

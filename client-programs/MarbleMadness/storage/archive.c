@@ -56,20 +56,19 @@ typedef struct {
 
 /* Only compiled metadata selects physical writes. Wire metadata cannot
    relocate or enlarge an interval, including between the two CRC passes. */
-#include "bound_catalog.h"
+#include <bound_catalog.h>
 typedef char BoundCatalogIndexFits[MM_BOUND_COUNT>0 && MM_BOUND_COUNT<=255?1:-1];
 static uint16_t bound_word(const uint8_t *p){
     return pgm_read_byte(p)|(uint16_t)pgm_read_byte(p+1)<<8;
 }
 /* Private terrain binder: course<6 and block<4 were checked by its caller. */
 uint16_t MmArchiveTerrainReadyLength(uint8_t course,uint8_t block){
-    return bound_word(bound_catalog+((uint16_t)course*11+block+1)*5+3);
+    return course==DIRECT_COURSE && block<4?bound_word(bound_catalog+(uint16_t)(block+1)*11+3):0;
 }
 static uint8_t entry_read(const MmArchive *a,uint8_t index,Entry *e,uint8_t *b){
-    if(index>=MM_BOUND_COUNT || index>=a->count)return MM_ARCHIVE_CATALOG;
-    const uint8_t *p=bound_catalog;
-    uint16_t sector=7;
-    for(uint8_t n=0;n<index;++n,p+=5)sector+=(uint16_t)(bound_word(p+3)+511u)>>9;
+    if(index>=MM_LOCAL_COUNT || index>=a->count)return MM_ARCHIVE_CATALOG;
+    const uint8_t *p=bound_catalog+(uint16_t)index*11;
+    uint16_t sector=bound_word(p+5);
     uint8_t code=pgm_read_byte(p);
     uint16_t target=bound_word(p+1);
     e->kind=code&31;e->course=code>>5;
@@ -79,7 +78,7 @@ static uint8_t entry_read(const MmArchive *a,uint8_t index,Entry *e,uint8_t *b){
     e->bytes=bound_word(p+3);e->sector=sector;
     /* Retain the same wire CRC and transport error semantics as the general
        loader. Full catalog checks surround every transfer pass. */
-    e->crc=pgm_read_dword(bound_payload_crcs+index);
+    e->crc=pgm_read_dword(p+7);
     return MM_ARCHIVE_OK;
 }
 
@@ -147,7 +146,7 @@ __attribute__((noinline,noclone)) uint8_t MmArchiveLoad(MmArchive *a,uint8_t cou
     if(course>=6)return MM_ARCHIVE_COURSE;
     uint8_t result=catalog_validate(a,b);if(result)return result;
     for(uint8_t commit=0;commit<2;++commit){
-        for(uint8_t n=0;n<MM_BOUND_COUNT;++n){
+        for(uint8_t n=0;n<MM_LOCAL_COUNT;++n){
             Entry e;result=entry_read(a,n,&e,b);if(result)return result;
             if(e.course==course || e.course==255){
                 result=payload(&e,commit,b);if(result)return result;
@@ -163,8 +162,8 @@ uint8_t MmArchiveFind(const MmArchive *a,uint8_t course,uint16_t kind,
     memset(range,0,sizeof *range);
     if(!a->valid || course>=6 || a->loaded_course!=course)return MM_ARCHIVE_COURSE;
     uint8_t result=catalog_crc(a,b);if(result)return result;
-    for(uint8_t n=0;n<MM_BOUND_COUNT && n<a->count;++n){
-        uint8_t code=pgm_read_byte(bound_catalog+(uint16_t)n*5);
+    for(uint8_t n=0;n<MM_LOCAL_COUNT && n<a->count;++n){
+        uint8_t code=pgm_read_byte(bound_catalog+(uint16_t)n*11);
         if((code>>5)==course && (code&31)==kind){
             Entry e;result=entry_read(a,n,&e,b);if(result)return result;
             range->target=e.target;range->bytes=e.bytes;return MM_ARCHIVE_OK;

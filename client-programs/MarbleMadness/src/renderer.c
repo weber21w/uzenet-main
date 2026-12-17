@@ -4,11 +4,14 @@
 #include <avr/pgmspace.h>
 #include <uzebox.h>
 #include "config.h"
+#include "audio.h"
+#include "spi_terrain.h"
+#include "archive.h"
 extern const uint8_t direct_background_tiles[] PROGMEM,direct_world_map[] PROGMEM,
  direct_background_upper[] PROGMEM,direct_background_lower[] PROGMEM,direct_pair_colors[] PROGMEM;
 
 extern uint8_t ram_tiles[],direct_pair_lut[];
-extern const uint8_t direct_glyph_masks[] PROGMEM;
+extern const uint8_t direct_glyph_masks_a[],direct_glyph_masks_b[] PROGMEM;
 extern void MmDirectBlitPart(const uint8_t *,uint8_t *,uint8_t,uint8_t,const uint8_t *,uint8_t);
 extern const uint8_t direct_glyph_rows_a[],direct_glyph_rows_b[],direct_glyph_row_map[];
 extern void MmDirectCopyTile(uint8_t *,const uint8_t *);
@@ -54,7 +57,9 @@ static void rails(uint8_t coarse){
 }
 #endif
 
+extern void MmDirectPairsReset(void);
 void MmDirectRender(void){
+    MmDirectPairsReset();
     uint8_t fine=direct_fine_y,clip=192+fine;
     uint8_t coarse=direct_view_top>>3,edge=coarse<DIRECT_BANK_CUT?DIRECT_BANK_CUT-coarse:0;
     const uint8_t *map=direct_world_map+(uint16_t)coarse*28;
@@ -77,14 +82,14 @@ void MmDirectRender(void){
         uint16_t row_offset=(uint16_t)c[2]*8;
         const uint8_t *glyph=direct_glyph_row_map+row_offset;
         const uint8_t *rows=c[2]<DIRECT_GLYPH_SPLIT?direct_glyph_rows_a:direct_glyph_rows_b;
-        const uint8_t *mask=direct_glyph_masks+row_offset;
+        const uint8_t *mask=c[2]<DIRECT_GLYPH_SPLIT?direct_glyph_masks_a:direct_glyph_masks_b;
         uint8_t sy=y<0?-y:0;y+=fine;
         while(sy<8){
             int16_t py=y+sy;if(py>=clip)break;
             uint8_t line=(uint8_t)py;
             uint8_t h=8-(line&7);if(h>8-sy)h=8-sy;if(h>clip-py)h=clip-py;
             uint8_t bits=0;
-            for(uint8_t r=0;r<h;++r)bits|=pgm_read_byte(mask+sy+r);
+            for(uint8_t r=0;r<h;++r)bits|=pgm_read_byte(mask+pgm_read_byte(glyph+sy+r));
             uint8_t sx=x<0?-x:0;
             while(sx<8){
                 int16_t px=x+sx;if(px>=224)break;
@@ -103,10 +108,10 @@ void MmDirectRender(void){
                         if(direct_used==DIRECT_TILES){direct_overflow=1;return;}
                         uint8_t fresh=direct_used++;
                         const uint8_t *bank=(row<edge)?direct_background_upper:direct_background_lower;
-                        MmDirectCopyTile(ram_tiles+(uint16_t)fresh*64,bank+(uint16_t)(tile-DIRECT_TILES)*32);
+                        MmDirectCopyTile(ram_tiles+(uint16_t)fresh*32,bank+(uint16_t)(tile-DIRECT_TILES)*32);
                         vram[cell]=fresh;tile=fresh;
                     }
-                    MmDirectBlitPart(glyph+sy,ram_tiles+(uint16_t)tile*64+(line&7)*8+(column&7),w,h,rows,sx);
+                    MmDirectBlitPart(glyph+sy,ram_tiles+(uint16_t)tile*32+(line&7)*4+((column&7)>>1),w|((column&1)<<7),h,rows,sx);
 #if DIRECT_COURSE == 0
                     }
 #endif
@@ -121,6 +126,7 @@ void MmDirectRender(void){
 }
 extern void MmDirectBootMessage(uint8_t);
 __attribute__((noinline,noclone)) static void start_game(uint8_t allow_arena){
+    MmAudioStop();
     direct_hud_enabled=0;direct_results=0;direct_cell_count=0;MmDirectBootMessage(0);
     __asm__ volatile(".global mm_direct_boot_begin\nmm_direct_boot_begin:":::"memory");
     uint8_t loaded=MmDirectBoot(allow_arena);
@@ -129,11 +135,18 @@ __attribute__((noinline,noclone)) static void start_game(uint8_t allow_arena){
     uint16_t boundary=GetVsyncCounter();
     while(GetVsyncCounter()==boundary){}
     SetRenderingParameters(36,192);ClearVsyncFlag();
+    if(loaded){
+        extern void MmAudioPreparePitch(void);MmAudioPreparePitch();
+        MmAudioStart(7);
+        for(uint8_t intro=0;intro<113;++intro){WaitVsync(1);MmAudioFrame();MmDirectBuildScene();MmDirectRender();MmDirectHud();}
+        MmAudioStart(DIRECT_COURSE);MmDirectBuildScene();MmDirectRender();MmDirectHud();ClearVsyncFlag();
+    }
     __asm__ volatile(".global mm_direct_boot_end\nmm_direct_boot_end:":::"memory");
     direct_run=1; /* Keep completion observable after SetRenderingParameters. */
 }
 int main(void){
     memcpy_P(direct_pair_lut,direct_pair_colors,DIRECT_PAIR_BYTES);
+    extern void MmDirectPairsInit(void);MmDirectPairsInit();
     SetTileTable((const char *)direct_background_tiles);
     WaitVsync(1);start_game(1);
     uint16_t initial_ui=ReadJoypad(0);
@@ -156,12 +169,21 @@ int main(void){
             if(held && !start_held){start_game(1);start_held=1;continue;}
             start_held=held;
         }else if(direct_results){
+            MmAudioFrame();MmDirectResults();
             start_held=start;
         }else if(direct_run){
             if(!direct_pad_override){direct_live_pads[0]=ReadJoypad(0);direct_live_pads[1]=ReadJoypad(1);}
             uint8_t complete=MmDirectLiveTick();
+            if(mm_terrain_status){
+                extern volatile uint8_t direct_load_status;
+                MmAudioStop();direct_live_enabled=0;direct_hud_enabled=0;
+                direct_load_status=MM_ARCHIVE_SOURCE;MmDirectBootMessage(direct_load_status);
+                continue;
+            }
+            MmAudioFrame();
             if(complete && !direct_arena){
-                direct_hud_enabled=0;MmDirectResults();direct_results=1;start_held=!!(ReadJoypad(0)&BTN_START);
+                extern void MmAudioResult(void);
+                MmAudioResult();direct_hud_enabled=0;MmDirectResults();direct_results=1;start_held=!!(ReadJoypad(0)&BTN_START);
             }else{MmDirectBuildScene();MmDirectRender();MmDirectHud();}
         }
         if(GetVsyncFlag())++direct_missed;

@@ -13,7 +13,7 @@ def generate(source):
     s=s.replace('\tldi   r16,     TILE_WIDTH ; Tile width in pixels','\tldi   r16,     4 ; Packed ROM row width',1)
     s=s.replace('\tmovw  r16,     XL      ; Tile table','\tmovw  r16,     r6      ; Banked ROM tile table',1)
     s=s.replace('lo8(RAM_TILES_COUNT * TILE_HEIGHT * TILE_WIDTH)','lo8(RAM_TILES_COUNT * 32)',1).replace('hi8(RAM_TILES_COUNT * TILE_HEIGHT * TILE_WIDTH)','hi8(RAM_TILES_COUNT * 32)',1)
-    old='\tldi   r16,     lo8(ram_tiles)\n\tldi   r17,     hi8(ram_tiles)';new='\tlsl r0\n\trol r1\n'+old;assert s.count(old)==1;s=s.replace(old,new)
+    old='\tldi   r16,     lo8(ram_tiles)\n\tldi   r17,     hi8(ram_tiles)';new='\tnop\n\tnop\n'+old;assert s.count(old)==1;s=s.replace(old,new)
     s=s.replace('\tldi   r16,     TILE_HEIGHT * TILE_WIDTH\n\tmov   r14,     r16     ; 14 cycles','\tldi r16,32\n\tmov r14,r16',1)
     start=s.index('\t; Prepare first tile\n');end=s.index('\n#endif',start)
     s=s[:start]+'''
@@ -36,8 +36,8 @@ direct_pixel_dispatch:
     mul r21,r14
     cpi r21,RAM_TILES_COUNT
     brcc .Lfirst_rom
-    lsl r0
-    rol r1
+    nop
+    nop
     movw ZL,r4
     ldi r16,1
     nop
@@ -84,6 +84,7 @@ packed_rom_same:
     adc r1,r3
     movw ZL,r0
     ld r16,X
+packed_rom_tail:
 packed_rom_last:
     out PIXOUT,r16 ; Pixel7
 romloop_px0:
@@ -105,8 +106,8 @@ romloop_px0:
     ld r16,X+
     out PIXOUT,r16 ; Pixel4
     brcc packed_rom_same
-    lsl r0
-    rol r1
+    nop
+    nop
     ld r16,X
     out PIXOUT,r16 ; Pixel5
     lpm XL,Z+
@@ -116,57 +117,53 @@ romloop_px0:
     adc r1,r5
     movw ZL,r0
     ld r16,X
+packed_ram_tail:
 packed_ram_last:
     out PIXOUT,r16 ; Pixel7
 ramloop_px0:
-    WAIT r18,3
-    ld r16,Z+
+    ld XL,Z+
+    nop
+    ld r16,X+
     out PIXOUT,r16 ; Pixel0
     ld r20,Y+
     nop
-    ld r16,Z+
+    ld r16,X
     out PIXOUT,r16 ; Pixel1
+    ld XL,Z+
+    nop
+    ld r16,X+
+    out PIXOUT,r16 ; Pixel2
     mul r20,r14
     cpi r20,RAM_TILES_COUNT
-    ld r16,Z+
-    out PIXOUT,r16 ; Pixel2
-    brcc packed_ram_to_rom
-    lsl r0
-    rol r1
-    ld r16,Z+
+    ld r16,X
     out PIXOUT,r16 ; Pixel3
-    add r0,r4
-    adc r1,r5
+    ld XL,Z+
     nop
-    ld r16,Z+
+    ld r16,X+
     out PIXOUT,r16 ; Pixel4
-    WAIT r18,3
-    ld r16,Z+
-    out PIXOUT,r16 ; Pixel5
-    WAIT r18,3
-    ld r16,Z+
-    out PIXOUT,r16 ; Pixel6
-    ld r16,Z+
-    movw ZL,r0
-    rjmp packed_ram_last
-packed_ram_to_rom:
-    nop
-    ld r16,Z+
-    out PIXOUT,r16 ; Pixel3
+    brcs packed_ram_same
     add r0,r2
-    adc r1,r3
     nop
-    ld r16,Z+
-    out PIXOUT,r16 ; Pixel4
-    WAIT r18,3
-    ld r16,Z+
+    ld r16,X
     out PIXOUT,r16 ; Pixel5
-    WAIT r18,3
-    ld r16,Z+
+    ld XL,Z+
+    adc r1,r3
+    ld r16,X+
     out PIXOUT,r16 ; Pixel6
-    ld r16,Z+
     movw ZL,r0
+    ld r16,X
     rjmp packed_rom_last
+packed_ram_same:
+    add r0,r4
+    ld r16,X
+    out PIXOUT,r16 ; Pixel5
+    ld XL,Z+
+    adc r1,r5
+    ld r16,X+
+    out PIXOUT,r16 ; Pixel6
+    movw ZL,r0
+    ld r16,X
+    rjmp packed_ram_last
 
 '''+s[end:]
     # The ordinary pixel entry remains cycle-identical. The first seven
