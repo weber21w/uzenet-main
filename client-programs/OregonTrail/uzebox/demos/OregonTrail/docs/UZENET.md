@@ -62,7 +62,7 @@ host with the authenticated service bus available, run:
 
 ```sh
 python3 oregon_service.py --room-socket /run/uzenet/room.sock \
-  --trade-db /var/lib/uzenet/oregon-trades.sqlite3
+  --trade-db /var/lib/uzenet-oregon/trades.sqlite3
 ```
 
 Run it with access to Room's local socket and a writable, persistent database
