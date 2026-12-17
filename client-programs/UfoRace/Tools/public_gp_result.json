@@ -1,0 +1,323 @@
+{
+  "passed": true,
+  "public_url": "https://uzenet.us/try/",
+  "rom_sha256": "170979dde11300b9e0e4ad78009c92ea57d8a99ba24829aaf3d109e6a4ad8da2",
+  "players": 2,
+  "ai_drivers": 2,
+  "human_mask": 3,
+  "races": [
+    {
+      "state": 13,
+      "transport": 2,
+      "frame": 3863,
+      "slot": 0,
+      "menu": 3,
+      "linkMenu": 1,
+      "net": 7,
+      "error": 0,
+      "mask": 3,
+      "lobbyReady": 3,
+      "op": 3,
+      "held": 0,
+      "pending": 1,
+      "uart": 8389484,
+      "backend": 4,
+      "endpointFrame": 3863,
+      "video": 7221,
+      "active": 1,
+      "humans": 3,
+      "selection": 64,
+      "difficulty": 1,
+      "laps": 3,
+      "round": 0,
+      "phase": 4,
+      "countdown": 0,
+      "track": 0,
+      "clock": 3648,
+      "done": 15,
+      "ready": 12,
+      "request": 0,
+      "timer": 29,
+      "waypoints": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "lap": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "place": [
+        3,
+        4,
+        1,
+        2
+      ],
+      "points": [
+        4,
+        2,
+        10,
+        6
+      ],
+      "total": [
+        3620,
+        3648,
+        2486,
+        2490
+      ],
+      "cars": [
+        {
+          "x": 56.80859375,
+          "y": 78.47265625,
+          "vx": -147,
+          "vy": -298,
+          "angle": 163,
+          "radius": 3
+        },
+        {
+          "x": 56.39453125,
+          "y": 78.59765625,
+          "vx": -45,
+          "vy": -250,
+          "angle": 168,
+          "radius": 3
+        },
+        {
+          "x": 57.421875,
+          "y": 78.48828125,
+          "vx": -5,
+          "vy": -181,
+          "angle": 193,
+          "radius": 3
+        },
+        {
+          "x": 57.4375,
+          "y": 78.83984375,
+          "vx": -5,
+          "vy": -186,
+          "angle": 193,
+          "radius": 3
+        }
+      ]
+    },
+    {
+      "state": 13,
+      "transport": 2,
+      "frame": 8181,
+      "slot": 0,
+      "menu": 3,
+      "linkMenu": 1,
+      "net": 7,
+      "error": 0,
+      "mask": 3,
+      "lobbyReady": 3,
+      "op": 3,
+      "held": 0,
+      "pending": 1,
+      "uart": 8389450,
+      "backend": 4,
+      "endpointFrame": 8181,
+      "video": 14395,
+      "active": 1,
+      "humans": 3,
+      "selection": 64,
+      "difficulty": 1,
+      "laps": 3,
+      "round": 1,
+      "phase": 4,
+      "countdown": 0,
+      "track": 1,
+      "clock": 4080,
+      "done": 15,
+      "ready": 12,
+      "request": 0,
+      "timer": 29,
+      "waypoints": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "lap": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "place": [
+        4,
+        3,
+        2,
+        1
+      ],
+      "points": [
+        6,
+        6,
+        16,
+        16
+      ],
+      "total": [
+        4080,
+        3991,
+        2746,
+        2728
+      ],
+      "cars": [
+        {
+          "x": 48.171875,
+          "y": 78.67578125,
+          "vx": -40,
+          "vy": -275,
+          "angle": 198,
+          "radius": 3
+        },
+        {
+          "x": 62.12109375,
+          "y": 78.671875,
+          "vx": -79,
+          "vy": -142,
+          "angle": 183,
+          "radius": 3
+        },
+        {
+          "x": 57.44921875,
+          "y": 78.2890625,
+          "vx": -5,
+          "vy": -182,
+          "angle": 193,
+          "radius": 3
+        },
+        {
+          "x": 57.4609375,
+          "y": 78.34765625,
+          "vx": -5,
+          "vy": -217,
+          "angle": 193,
+          "radius": 3
+        }
+      ]
+    },
+    {
+      "state": 13,
+      "transport": 2,
+      "frame": 12855,
+      "slot": 0,
+      "menu": 3,
+      "linkMenu": 1,
+      "net": 7,
+      "error": 0,
+      "mask": 3,
+      "lobbyReady": 3,
+      "op": 3,
+      "held": 0,
+      "pending": 1,
+      "uart": 8389516,
+      "backend": 4,
+      "endpointFrame": 12855,
+      "video": 22301,
+      "active": 1,
+      "humans": 3,
+      "selection": 64,
+      "difficulty": 1,
+      "laps": 3,
+      "round": 2,
+      "phase": 4,
+      "countdown": 0,
+      "track": 2,
+      "clock": 4432,
+      "done": 15,
+      "ready": 12,
+      "request": 0,
+      "timer": 29,
+      "waypoints": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "lap": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "place": [
+        3,
+        4,
+        2,
+        1
+      ],
+      "points": [
+        10,
+        8,
+        22,
+        26
+      ],
+      "total": [
+        4397,
+        4432,
+        3109,
+        3104
+      ],
+      "cars": [
+        {
+          "x": 62.0546875,
+          "y": 78.765625,
+          "vx": -40,
+          "vy": -67,
+          "angle": 173,
+          "radius": 3
+        },
+        {
+          "x": 62.96484375,
+          "y": 78.67578125,
+          "vx": 35,
+          "vy": -231,
+          "angle": 203,
+          "radius": 3
+        },
+        {
+          "x": 57.4296875,
+          "y": 78.640625,
+          "vx": -5,
+          "vy": -182,
+          "angle": 193,
+          "radius": 3
+        },
+        {
+          "x": 57.4609375,
+          "y": 78.796875,
+          "vx": -5,
+          "vy": -217,
+          "angle": 193,
+          "radius": 3
+        }
+      ]
+    }
+  ],
+  "matching_committed_checkpoints": 12884,
+  "input_method": "ordinary controller events, read-only SRAM diagnostics",
+  "game_state_modified": false,
+  "build": 2026121601,
+  "version": "1.0.0",
+  "date": "2026-12-16",
+  "race_laps": 3,
+  "game_sync_or_transition_changes_required": false,
+  "test_capture_fix": "Compact hash transfer avoids blocking checkpoint export. Image capture uses read-only scanout-buffer access.",
+  "hardware_esp_tested": false,
+  "diagnostic_browser_gaps_ms": [
+    {
+      "player": 1,
+      "max_gap": 0,
+      "gaps_over_200_ms": 0
+    },
+    {
+      "player": 2,
+      "max_gap": 0,
+      "gaps_over_200_ms": 0
+    }
+  ]
+}

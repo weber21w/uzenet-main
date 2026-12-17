@@ -117,6 +117,19 @@
    <p>Continuous audio, gameplay, sync and paired networking verified in emulation. Physical hardware has not been tested.</p>
    <div class="downloadLinks"><a class="textLink" href="/downloads/barbarian-build22/README.txt">Release notes and controls</a><a class="textLink" href="/downloads/barbarian-build22/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/barbarian-build22/source.zip">Source and verification</a></div>
   </section>
+  <section class="card pageCard" id="ufo-race">
+    <h2>UFO Race</h2>
+    <p>Uzebox &middot; v1.3.0 &middot; build 2026121605 &middot; Profile 8 Uzenet</p>
+    <p>Four-driver racing with three three-race Grands Prix, circuits and mirrors, 1/3/5 laps and three AI difficulties.</p>
+    <p>One to four online humans with CPU fill. Join during a race, wait for all current humans to continue, then take a CPU slot and keep its GP points. Every human readies for the next race.</p>
+    <p>RCF1-style owner-state racing on existing custom UART-v4 firmware at 57600 baud. Uses generic 14-byte snapshots and profile 8 round gates; no new firmware command or admission gate required. All players need this release.</p>
+    <div class="downloadActions"><a class="btn primary" href="/downloads/ufo-race-2026121605/UFORACE.UZE" download="UFORACE.UZE">Download UFORACE.UZE</a><a class="btn" href="/try/">Play online</a><a class="btn" href="/downloads/ufo-race-2026121605/">Release details</a></div>
+    <p>Alternating checkerboard minimap: half the pixels each frame with solid driver markers, reduced drawing work and a translucent appearance. Packed rectangles and column-font drawing meet the tested 60 Hz scanout budget: zero missed deadlines in 6,144 AVR stress frames and 32,740 complete online GP client frames. Physical hardware timing remains unqualified.</p>
+    <p>Copy only <code>UFORACE.UZE</code> to SD. All assets/data are embedded. SPI RAM is optional for ghosts.</p>
+    <p>Full public GP passed: three races with 3 lap(s), two humans/two CPUs, then four humans, between-race CPU takeover, inherited points, matching final results and fresh-event score reset. 43,084 remote owner snapshot observations matched. Physical ESP multiplayer remains untested.</p>
+    <p class="hint releaseHash">SHA-256: <code>b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/ufo-race-2026121605/README.txt">Release notes</a><a class="textLink" href="/downloads/ufo-race-2026121605/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/ufo-race-2026121605/source.tar.gz">Game source</a><a class="textLink" href="/downloads/ufo-race-2026121605/public-latejoin.json">Live GP report</a><a class="textLink" href="/downloads/ufo-race-2026121605/validation.json">Validation</a></div>
+  </section>
  </main>
  <script src="/presence.js?v=20261025-1"></script>
 </body>

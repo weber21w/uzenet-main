@@ -1,0 +1,139 @@
+/* Two independent published AVR cartridges, real public Room, two CPU slots.
+ * Automated human seats send controller events only. SRAM is read-only.
+ * No teleporting, timer/finish patches, fake network replies or account keys. */
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const {chromium}=require('playwright');
+const ROOT=path.resolve(__dirname,'..'),OUT=process.env.UFO_PUBLIC_OUTPUT||path.join(ROOT,'release/public-gp');fs.mkdirSync(OUT,{recursive:true});
+const PUBLIC_URL=process.env.UFO_PUBLIC_URL||'https://uzenet.us/try/';
+const rom=fs.readFileSync(process.env.UFO_PUBLIC_ROM||path.join(ROOT,'default/UfoRace.uze'));
+const syms={},sizes={};for(const line of cp.execFileSync('avr-nm',['-S',path.join(ROOT,'default/UfoRace.elf')],{encoding:'utf8'}).split('\n')){const p=line.trim().split(/\s+/);if(p.length>=3){syms[p.at(-1)]=parseInt(p[0],16)&65535;if(p.length===4)sizes[p.at(-1)]=parseInt(p[1],16);}}
+assert.equal(sizes.g_players,116,'AVR player layout changed');assert.equal(sizes.g_series,52,'AVR series layout changed');
+const sine=fs.readFileSync(path.join(ROOT,'UfoRaceData.inc'),'utf8').match(/uforace_sin256\[256\]\s*=\s*\{([\s\S]*?)\}/)[1].match(/-?\d+/g).map(Number);
+const expected=crypto.createHash('sha256').update(rom).digest('hex');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.UFO_CHROMIUM,headless:true,args:['--no-sandbox','--mute-audio','--disable-dev-shm-usage','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
+ const pages=[],contexts=[],events=[],errors=[];let heartbeat;
+ const state=p=>p.evaluate(()=>ufoState());
+ const log=async label=>{const states=await Promise.all(pages.map(state));events.push({label,states});console.log(label,JSON.stringify(states));return states;};
+ async function tap(p,key){
+  await p.locator('canvas').focus();const mask={s:256,a:1,ArrowDown:32,ArrowUp:16,ArrowLeft:64,ArrowRight:128,Enter:8}[key];
+  await p.keyboard.down(key);await p.waitForFunction(({address,mask})=>(Module._web_read_sram(address)|(Module._web_read_sram(address+1)<<8))&mask,{address:syms.g_btn_cur,mask},{timeout:10000});
+  await p.keyboard.up(key);await p.waitForFunction(({address,mask})=>!((Module._web_read_sram(address)|(Module._web_read_sram(address+1)<<8))&mask),{address:syms.g_btn_cur,mask},{timeout:10000});
+ }
+ async function install(p){await p.evaluate(({syms,sine})=>{
+  window.ufoSymbols=syms;window.ufoSine=sine;
+  const b=a=>Module._web_read_sram(a),w=a=>b(a)|(b(a+1)<<8),signed=a=>{let n=w(a);return n&32768?n-65536:n;},d=a=>(b(a)|b(a+1)<<8|b(a+2)<<16|b(a+3)<<24);
+  window.ufoState=()=>{
+   const a=syms.g_series,n=syms.Network_workspace;
+   return {state:w(syms.g_state),transport:w(syms.g_transport),frame:w(syms.g_network_frame),slot:b(syms.g_local_player_id),menu:b(syms.g_menu_sel),linkMenu:b(syms.g_link_menu_sel),net:b(n+77),error:b(n+78),mask:b(n+80),lobbyReady:b(n+81),op:b(n+83),held:b(n+85),pending:b(n+39),uart:Module._web_net_uart_debug(),backend:Module._web_net_state(),endpointFrame:Module._web_net_frame(),video:Module._main_web_frame_count(),active:b(a+20),humans:b(a+21),selection:b(a+22),difficulty:b(a+23),laps:b(a+24),round:b(a+25),phase:b(a+26),countdown:b(a+27),track:b(a+28),clock:w(a),done:b(a+45),ready:b(a+46),request:b(a+47),timer:b(a+51),waypoints:Array.from({length:4},(_,i)=>b(a+29+i)),lap:Array.from({length:4},(_,i)=>b(a+33+i)),place:Array.from({length:4},(_,i)=>b(a+37+i)),points:Array.from({length:4},(_,i)=>b(a+41+i)),total:Array.from({length:4},(_,i)=>w(a+4+i*2)),cars:Array.from({length:4},(_,i)=>{const p=syms.g_players+i*29;return {x:d(p)/256,y:d(p+4)/256,vx:signed(p+8),vy:signed(p+10),angle:b(p+23),radius:b(p+26)};})};
+  };
+  // Read the actual scanout buffer. WebGL's default framebuffer is cleared
+  // after presentation, so canvas.toDataURL() alone can return a black image.
+  window.ufoImage=()=>{const c=document.createElement('canvas');c.width=128;c.height=64;const ctx=c.getContext('2d'),im=ctx.createImageData(128,64);for(let y=0;y<64;y++)for(let x=0;x<128;x++){const on=b(syms.front_buffer+x+(y>>3)*128)&(1<<(y&7)),at=(y*128+x)*4;im.data[at]=im.data[at+1]=im.data[at+2]=on?255:0;im.data[at+3]=255;}ctx.putImageData(im,0,0);return c.toDataURL('image/png');};
+  window.ufoCheckpoints=[];window.ufoTransitions=[];window.ufoWire=[];window.ufoGaps=[];let previous='',lastTag=-1,wire=[],escape=false,previousWall=performance.now();
+  function snapshot(){
+   const s=ufoState();if(!s.active)return;
+   const data=[];for(let i=0;i<116;i++)data.push(b(syms.g_players+i));
+   for(let i=0;i<=46;i++)data.push(b(syms.g_series+i));data.push(b(syms.g_series+51));
+   let hash=2166136261;for(const v of data)hash=Math.imul((hash^v)>>>0,16777619)>>>0;
+   ufoCheckpoints.push({frame:s.frame,round:s.round,phase:s.phase,clock:s.clock,hash:hash.toString(16),done:s.done,points:s.points,place:s.place,total:s.total,lap:s.lap,data});
+  }
+  const original=Module.uzenetByte;
+  Module.uzenetByte=value=>{
+   if(value===126){
+    if(wire.length>=4 && wire[0]===48){
+     ufoWire.push({tag:wire[1],op:wire[2],args:wire.slice(3,-1),frame:w(syms.g_network_frame)});
+     if(ufoWire.length>500)ufoWire.shift();
+     if(wire[2]===3 && wire[1]!==lastTag){lastTag=wire[1];snapshot();}
+    }
+    wire=[];escape=false;
+   }else if(value===125)escape=true;
+   else {wire.push(escape?value^32:value);escape=false;}
+   if(original)return original(value);
+  };
+  window.ufoAuto=false;window.ufoA='s';window.ufoKeys=new Set();
+  const keyInfo={a:['KeyA',65],s:['KeyS',83],ArrowLeft:['ArrowLeft',37],ArrowRight:['ArrowRight',39]};
+  function key(key,down){const [code,n]=keyInfo[key];Module.canvas.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key,code,keyCode:n,which:n,bubbles:true,cancelable:true}));}
+  window.ufoSetKeys=keys=>{const wanted=new Set(keys);for(const k of ufoKeys)if(!wanted.has(k))key(k,false);for(const k of wanted)if(!ufoKeys.has(k))key(k,true);ufoKeys=wanted;};
+  window.ufoAutoTimer=setInterval(()=>{
+   const now=performance.now();if(now-previousWall>200)ufoGaps.push({gap:now-previousWall,frame:w(syms.g_network_frame)});previousWall=now;
+   const s=ufoState(),transition=[s.state,s.round,s.phase,s.done,s.ready].join(':');
+   if(transition!==previous){ufoTransitions.push(s);previous=transition;}
+   if(!ufoAuto)return;
+   if(!s.active || s.phase!==3 || s.done&(1<<s.slot)){ufoSetKeys([]);return;}
+   const routes=[[[56,56],[440,56],[440,200],[56,200]],[[56,56],[248,56],[248,104],[440,104],[440,200],[56,200]],[[56,56],[440,56],[440,200],[296,200],[296,136],[184,136],[184,200],[56,200]]];
+   const p=s.cars[s.slot],target=routes[s.track&3][s.waypoints[s.slot]];
+   let tx=target[0],ty=target[1];if(s.track&4)tx=511-tx;
+   const dx=tx-Math.floor((p.x*256+p.vx*12)/256),dy=ty-Math.floor((p.y*256+p.vy*12)/256);
+   const c=ufoSine[(p.angle+64)&255],sn=ufoSine[p.angle],cross=c*dy-sn*dx,dot=c*dx+sn*dy;
+   const keys=[];
+   if(cross>768 || (dot<0 && cross>=0))keys.push('ArrowRight');
+   if(cross< -768 || (dot<0 && cross<0))keys.push('ArrowLeft');
+   let limit=320+s.difficulty*96;
+   const distance=Math.abs(tx-Math.floor(p.x))+Math.abs(ty-Math.floor(p.y));
+   if(distance<70 || dot<0 || cross>dot || -cross>dot)limit=210;
+   if(Math.abs(p.vx)+Math.abs(p.vy)>limit)keys.push(ufoA==='s'?'a':'s');else if(dot>0)keys.push(ufoA);
+   ufoSetKeys(keys);
+  },12);
+ },{syms,sine});}
+ async function boot(i){
+  const context=await browser.newContext({viewport:{width:1000,height:850}});contexts.push(context);const p=await context.newPage();pages.push(p);
+  p.on('pageerror',e=>errors.push(e.message));await p.goto(PUBLIC_URL,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.Module?.ready,null,{timeout:60000});
+  if(process.env.UFO_PUBLIC_LIBRARY==='0')await p.locator('#rom').setInputFiles({name:'UFORACE.UZE',mimeType:'application/octet-stream',buffer:rom});
+  else{
+   const response=await fetch(new URL('/api/roms/48/download',PUBLIC_URL));assert(response.ok);
+   assert.equal(crypto.createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'),expected,'Published ROM/ELF mismatch');
+   await p.locator('#gameLibrary option[value="48"]').waitFor({state:'attached'});await p.locator('#gameLibrary').selectOption('48');await p.locator('#loadGame').click();
+  }
+  await p.waitForTimeout(1600);await p.waitForFunction(()=>window.Module?.ready,null,{timeout:60000});await install(p);await p.waitForFunction(()=>ufoState().state===0);
+  if(process.env.UFO_CAPTURE_SMOKE){const png=await p.evaluate(()=>ufoImage());fs.writeFileSync(path.join(OUT,'capture-smoke.png'),Buffer.from(png.split(',')[1],'base64'));return p;}
+  const aKey='s';await p.evaluate(k=>{ufoA=k;},aKey);
+  await p.locator('#guest').click();await p.waitForFunction(()=>document.querySelector('#online').textContent==='Disconnect',null,{timeout:30000});
+  await p.locator('canvas').focus();for(let n=0;n<3;n++)await tap(p,'ArrowDown');
+  assert.equal((await state(p)).menu,3);await tap(p,aKey);assert.equal((await state(p)).state,1);
+  await tap(p,'ArrowDown');assert.equal((await state(p)).linkMenu,1);await tap(p,aKey);
+  await p.waitForFunction(()=>ufoState().state===2&&ufoState().mask!==0||ufoState().error!==0,null,{timeout:45000});
+  assert.equal((await state(p)).error,0,'Lobby connection error');console.log('boot',i,JSON.stringify(await state(p)));return p;
+ }
+ async function checks(label){
+  const all=(await Promise.all(pages.map(p=>p.evaluate(()=>JSON.stringify(ufoCheckpoints.map(s=>({frame:s.frame,round:s.round,phase:s.phase,clock:s.clock,hash:s.hash}))))))).map(JSON.parse);
+  const second=new Map(all[1].map(s=>[s.frame,s]));let matched=0;
+  for(const a of all[0]){const b=second.get(a.frame);if(!b||a.phase===0||b.phase===0)continue;
+   if(a.hash!==b.hash){fs.writeFileSync(path.join(OUT,'mismatch.json'),JSON.stringify({label,a,b},null,2));throw Error('Canonical state mismatch at frame '+a.frame+' ('+label+')');}matched++;
+  }
+  assert(matched>20,label+': too few shared committed checkpoints ('+matched+')');console.log('SYNC',label,matched);return matched;
+ }
+ try{
+  await boot(0);if(process.env.UFO_CAPTURE_SMOKE){console.log('PASS scanout capture smoke');return;}await boot(1);heartbeat=setInterval(()=>log('LIVE').catch(()=>{}),10000);
+  for(const p of pages)await p.waitForFunction(()=>ufoState().mask===3,null,{timeout:20000});await log('two humans, two CPU seats');
+  for(const p of pages)await tap(p,await p.evaluate(()=>ufoA));
+  for(const p of pages)await p.waitForFunction(()=>ufoState().active&&ufoState().humans===3,null,{timeout:45000});
+  const states=await log('event setup');const host=pages[states.findIndex(s=>s.state===8)];assert(host,'Host setup was not offered');
+  await tap(host,await host.evaluate(()=>ufoA));assert.equal((await state(host)).state,9);
+  await tap(host,await host.evaluate(()=>ufoA));
+  for(const p of pages)await p.waitForFunction(()=>ufoState().state===11,null,{timeout:20000});
+  await log('race 1 ready');for(const p of pages)await p.evaluate(()=>{ufoAuto=true;});
+  const results=[];
+  for(let round=0;round<3;round++){
+   for(const p of pages)await tap(p,await p.evaluate(()=>ufoA));
+   for(const p of pages)await p.waitForFunction(r=>ufoState().round===r&&ufoState().phase===3,round,{timeout:30000});
+   await log('race '+(round+1)+' running');
+   for(const p of pages)await p.waitForFunction(r=>ufoState().round===r&&ufoState().state===13,round,{timeout:360000});
+   const rows=await log('race '+(round+1)+' results');assert.deepEqual(rows[0].points,rows[1].points);assert.deepEqual(rows[0].place,rows[1].place);assert.deepEqual(rows[0].total,rows[1].total);assert.equal(rows[0].done,15,'All four drivers must finish normally');
+   assert.equal(rows[0].points.reduce((a,b)=>a+b,0),22*(round+1));results.push(rows[0]);await checks('race '+(round+1));
+   for(let i=0;i<pages.length;i++){const png=await pages[i].evaluate(()=>ufoImage());fs.writeFileSync(path.join(OUT,`race-${round+1}-player-${i+1}.png`),Buffer.from(png.split(',')[1],'base64'));}
+   for(const p of pages)await p.waitForFunction(()=>ufoState().timer===0);
+   for(const p of pages)await tap(p,await p.evaluate(()=>ufoA));
+   if(round<2)for(const p of pages)await p.waitForFunction(r=>ufoState().round===r&&ufoState().state===11,round+1,{timeout:20000});
+  }
+  for(const p of pages)await p.waitForFunction(()=>ufoState().phase===0&&[8,10].includes(ufoState().state),null,{timeout:20000});
+  const matching=await checks('complete GP');await log('new event after GP');assert.equal(errors.length,0,errors.join('\n'));
+  const report={passed:true,public_url:PUBLIC_URL,rom_sha256:expected,players:2,ai_drivers:2,human_mask:3,races:results,matching_committed_checkpoints:matching,input_method:'ordinary controller events, read-only SRAM diagnostics',game_state_modified:false};
+  fs.writeFileSync(path.join(OUT,'result.json'),JSON.stringify(report,null,2));console.log('PASS full public online GP: two actual AVR ROMs, two human seats, two AI, all three races, places, points and transitions');
+ }finally{
+  clearInterval(heartbeat);fs.writeFileSync(path.join(OUT,'events.json'),JSON.stringify(events,null,2));
+  for(let i=0;i<pages.length;i++)try{
+   const dump=await pages[i].evaluate(()=>JSON.stringify({state:ufoState(),transitions:ufoTransitions,wire:ufoWire,checkpoints:ufoCheckpoints,gaps:ufoGaps}));fs.writeFileSync(path.join(OUT,`player-${i+1}.json`),dump);const png=await pages[i].evaluate(()=>ufoImage());fs.writeFileSync(path.join(OUT,`final-${i+1}.png`),Buffer.from(png.split(',')[1],'base64'));
+  }catch(_){}await browser.close();
+ }
+})().catch(e=>{console.error(e);process.exitCode=1;});

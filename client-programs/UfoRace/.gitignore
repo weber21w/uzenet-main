@@ -1,0 +1,5 @@
+Tools/__pycache__/
+default/*
+!default/Makefile
+release/*
+build/

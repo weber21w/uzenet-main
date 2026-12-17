@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "build": 2026121605,
+  "catalog_id": 48,
+  "rom_sha256": "b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7",
+  "https_files": {
+    "UFORACE.UZE": "b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7",
+    "README.txt": "c93769c9fa1c1c725f759fd8b83eb9541d186b850d56dcb4fa8da1ffa254c18b",
+    "source.tar.gz": "af18f9ea80581333b515416464df9d9eeceffedd437bd962d08f71980b9d38ab",
+    "validation.json": "525466aeb71a1931ec9834087b3b81e068809cf2095429674bc0bb790e342db1",
+    "manifest.json": "1430095ec1bda0692e0929ff4b7230207e5ad4cc0c626456c8a35a0d544536fa",
+    "index.html": "ce54f7537e7a92678a8ef56d6f01dc5bb701426f0f8eebc8f632cd35e3acf109",
+    "public-latejoin.json": "99a3bfbb39442ec47a34437fe5fe4ceb3806ed5539062ced24b12250d974a4fa"
+  },
+  "catalog_matches_download": true,
+  "gallery_updated": true,
+  "published_catalog_smoke": {
+    "passed": true,
+    "profile": 8,
+    "rom_sha256": "b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7",
+    "library_id": 48,
+    "public_url": "https://uzenet.us/try/",
+    "game_state_modified": false
+  },
+  "repository_byte_identical": true,
+  "push_branch_byte_identical": true
+}

@@ -1,0 +1,98 @@
+--- a/src/un_endpoint.c
++++ b/src/un_endpoint.c
+@@ -393,6 +393,14 @@
+     if(!n){
+         e->reply[1]=UE_OK;e->reply[2]=2;e->reply[3]=16;
+         e->reply[4]=(uint8_t)UE_JOIN_STREAM_MAX;e->reply[5]=UE_JOIN_STREAM_MAX>>8;e->reply_n=6;return;
++    }
++    /* Opt-in application gate for four-seat admission. Negotiate before the
++     * first EXCHANGE; legacy games retain automatic admission. */
++    if(n==3 && p[0]==253 && p[1]==255 && p[2]<=1 &&
++       c->protocol==UR_PROFILE_DROPIN && c->config[17]==4 &&
++       c->state==UC_READY && c->history.local==1){
++        if(c->join.want || (c->join.reset && c->join.primed!=2))return;
++        e->join_gate=1+p[2];e->reply[1]=UE_OK;return;
+     }
+     if(c->protocol!=UR_PROFILE_DROPIN || !c->join.reset || n<2){error(e,UE_BAD_REQUEST);return;}
+     unsigned offset=p[0]|((unsigned)p[1]<<8);
+@@ -440,6 +448,7 @@
+     if(e->cancelling)return;
+     if(!e->configured || c->state!=UC_READY || (c->protocol==UR_PROFILE_LIVE || un_snapshot_arena(c->config)))return;
+     if(c->protocol==UR_PROFILE_READYSTART && !c->lobby.active)return;
++    if(c->protocol==UR_PROFILE_DROPIN && !(c->lobby.active&c->history.local))return;
+     if(c->protocol==UR_PROFILE_DROPIN)join_tick(e,c,now);
+     if(!c->services.active){
+         us_begin(c,e->policy,e->delay,e->window,now);
+@@ -583,7 +592,7 @@
+         e->frame++;up_advance(c,e->frame,now);e->granted=e->sampled=0;
+     }
+     if(c->protocol==UR_PROFILE_DROPIN){
+-        if(c->history.local==1 && c->lobby.pending && (!c->join.reset || (c->config[17]==4 && c->join.primed==2))){
++        if(c->history.local==1 && c->lobby.pending && e->join_gate!=1 && (!c->join.reset || (c->config[17]==4 && c->join.primed==2))){
+             if(e->frame>=0xffffff80UL){error(e,UE_EXHAUSTED);return;}
+             c->join.want=1;c->join.base=e->frame+64;
+         }
+--- a/include/un_endpoint.h
++++ b/include/un_endpoint.h
+@@ -36,6 +36,7 @@
+     uint8_t request[24],reply[24],request_n,reply_n,tag,valid;
+     uint8_t configured,running,granted,sampled,defer,awaiting;
+     uint8_t input_stream,burst_count,cancelling;
++    uint8_t join_gate; /* 0 automatic, 1 closed, 2 application-open */
+     uint8_t snapshot_stream,snapshot_error;
+     uint16_t snapshot_epoch;
+     uint16_t recovery_reported;
+--- a/server/un_room.inc
++++ b/server/un_room.inc
+@@ -203,7 +203,11 @@
+             if(ur_rooms[i].arena)ur_arena_leave(&ur_rooms[i],j);
+             else if(un_recovery_enabled(ur_rooms[i].config))ur_recovery_leave(&ur_rooms[i],j,ur_now_us(),0);
+             else if(UR_IS_LIVE(ur_rooms[i].config[18]))ur_room_live_leave(&ur_rooms[i],j,ur_now_us());
+-            else ur_room_end(&ur_rooms[i],ur_now_us());
++            else if(ur_rooms[i].peer[j].protocol==UR_PROFILE_DROPIN &&
++                    !(ur_rooms[i].active&ur_rooms[i].peer[j].mask)){
++                ur_rooms[i].claimed&=(uint8_t)~ur_rooms[i].peer[j].mask;
++                OPENSSL_cleanse(&ur_rooms[i].peer[j],sizeof ur_rooms[i].peer[j]);
++            }else ur_room_end(&ur_rooms[i],ur_now_us());
+             break;
+         }
+     pthread_mutex_unlock(&ur_lock);
+@@ -371,9 +375,9 @@
+        (target&(1u<<source)) || !ur_get32(packet+18) ||
+        !ur_open(packet,n,p->key,6,r->match,&p->oob_replay))return;
+     if(un_recovery_enabled(r->config) && ((uint16_t)packet[30]|((uint16_t)packet[31]<<8))!=r->recovery.generation)return;
+-    if(p->protocol==UR_PROFILE_LOBBY && !(r->active&p->mask))return;
++    if((p->protocol==UR_PROFILE_LOBBY || p->protocol==UR_PROFILE_DROPIN) && !(r->active&p->mask))return;
+     for(unsigned i=0;i<4;i++)if(target==(1u<<i) && r->peer[i].used && r->peer[i].bound &&
+-        (p->protocol!=UR_PROFILE_LOBBY || (r->active&r->peer[i].mask))){
++        ((p->protocol!=UR_PROFILE_LOBBY && p->protocol!=UR_PROFILE_DROPIN) || (r->active&r->peer[i].mask))){
+         UrRoomPeer *to=&r->peer[i];uint8_t out[UR_PACKET_MAX];
+         uint8_t seats=type==UR_OOB?to->mask:p->mask;
+         if(!packet[28] || (packet[28]&~seats))return;
+@@ -532,6 +536,7 @@
+             if(!ur_merge_packet(&r->history,packet)){error[0]=2;goto failed;}
+             UrFrame *f=ur_frame(&r->history,frame,0);
+             for(j=0;j<4;j++)if(r->peer[j].used && r->peer[j].bound &&
++                (p->protocol!=UR_PROFILE_DROPIN || (r->active&r->peer[j].mask)) &&
+                 (j==packet[5] || !(routes&(1u<<j))))
+                 /* v3 forwards this sender's mask so incomplete earlier frames
+                  * still travel in the same redundant datagram. FETCH can
+@@ -545,7 +550,8 @@
+             if(frame-r->history.floor>UR_WINDOW)goto failed;
+             for(uint32_t f=p->released;f<frame;f++){UrFrame *v=ur_frame(&r->history,f,0);if(!v || v->mask!=r->history.all)goto failed;}
+             p->released=frame;uint32_t floor=frame;
+-            for(j=0;j<4;j++)if(r->peer[j].used && r->peer[j].released<floor)floor=r->peer[j].released;
++            for(j=0;j<4;j++)if(r->peer[j].used &&
++                (p->protocol!=UR_PROFILE_DROPIN || (r->active&r->peer[j].mask)) && r->peer[j].released<floor)floor=r->peer[j].released;
+             if(!ur_release(&r->history,floor))goto failed;
+             ur_room_send(r,packet[5],UR_RELEASED,frame,0,NULL,src);
+         }
+@@ -571,7 +577,7 @@
+             if(un_recovery_enabled(r->config))goto done; /* Room fences every state. */
+             if(r->arena || r->peer[j].protocol==UR_PROFILE_LIVE)goto done;
+             if(j==target || !r->peer[j].bound || !p->used || !p->bound)goto done;
+-            if(p->protocol==UR_PROFILE_LOBBY &&
++            if((p->protocol==UR_PROFILE_LOBBY || p->protocol==UR_PROFILE_DROPIN) &&
+                (!(r->active&p->mask) || !(r->active&r->peer[j].mask)))goto done;
+             uint8_t input[78]={'U','N','P','2'};unsigned size=0;
+             memcpy(input+4,r->match,8);input[12]=(uint8_t)(j<target?j:target);input[13]=(uint8_t)(j<target?target:j);
