@@ -25,19 +25,23 @@ void Baseball::reset(){
  engine.match.regenerateScoreText();ready();
 }
 void Baseball::ready(){
- phase=Ready;ticks=0;active=forced=0;aim=0;owner=0;throwBase=0;swing=0;selected[0]=0;selected[1]=1;
+ phase=Ready;closeUp=1;ticks=0;active=forced=0;aim=aimY=batX=batY=bend=0;wind=swingTick=0;owner=0;throwBase=0;swing=0;selected[0]=0;selected[1]=1;
  for(uint8_t n=0;n<9;++n){Person& p=engine.people[n];p.x=pgm_read_byte(fx+n);p.y=pgm_read_byte(fy+n);p.team=batting()^1;p.displayFrame=n==8?9:0;}
- engine.people[9].x=118;engine.people[9].y=224;engine.people[9].team=batting();engine.people[9].displayFrame=3;
  engine.ball.x=128;engine.ball.y=188;engine.ball.z=0;
  engine.camera.x=60;engine.camera.y=166;
  message=PSTR("PLAY BALL");messageTicks=30;
 }
+// Throw with the wind-up built so far: longer is faster, too long is wild.
 void Baseball::pitch(uint8_t type){
- phase=Pitch;ticks=0;pitchKind=type;pitchLength=type==2?52:type==1?44:36;
- if(engine.settings.difficulty && seat(batting()^1,0)==255)pitchLength-=4;
- swing=0;owner=255;
- Ball& b=engine.ball;b.fixedX=128*16;b.fixedY=188*16;b.fixedZ=0;b.velocityX=aim*16/pitchLength;b.velocityY=36*16/pitchLength;
- Platform.playSound(Sounds::kick);
+ phase=Pitch;ticks=0;pitchKind=type;pitchLength=type==2?46:type==1?40:32;
+ if(wind<20)pitchLength+=(20-wind)/2;
+ if(wind>=18 && wind<=22)pitchLength-=2;
+ else if(wind>22){
+  uint8_t wild=wind-22;
+  aim=max(-18,min(18,aim+random(2*wild+1)-wild));aimY=max(-18,min(18,aimY+random(2*wild+1)-wild));
+ }
+ if(engine.settings.difficulty && seat(batting()^1,0)==255)pitchLength-=3;
+ owner=255;Platform.playSound(Sounds::kick);
 }
 void Baseball::finish(const char* text){phase=Dead;ticks=0;message=text;messageTicks=60;Platform.playSound(Sounds::whistle);}
 void Baseball::end(){phase=Over;engine.gameState=GameState_Results;engine.readyMask=engine.lobbySelection=0;engine.match.regenerateScoreText();
@@ -70,20 +74,33 @@ void Baseball::award(uint8_t count){
  finish(count==4?PSTR("HOME RUN"):count==2?PSTR("DOUBLE"):PSTR("WALK"));
  if(half/2+1>=3+engine.settings.matchHalfLength*2 && batting()==1 && engine.teams[1].score>engine.teams[0].score)end();
 }
+// Height of contact decides the trajectory, timing the direction, and a ball
+// off the side of the mark is hit more weakly.
 void Baseball::contact(uint8_t type,uint16_t in){
- Ball& b=engine.ball;int8_t timing=int16_t(ticks)-pitchLength;
- phase=Live;ticks=0;kind=type;grounded=type!=1;owner=255;throwBase=0;settle=0;
+ Ball& b=engine.ball;int8_t timing=int16_t(ticks)-pitchLength,side=aim+bend-batX,low=aimY-batY;
+ uint8_t off=mabs(side),height=mabs(low),late=mabs(timing);
+ phase=Live;ticks=0;kind=type;owner=255;throwBase=0;settle=0;
  startBases=bases;startScore=engine.teams[batting()].score;repeat=reached=0;active=1;forced=1;runner[0]=0;target[0]=1;
  for(uint8_t n=1;n<=3;++n){runner[n]=uint16_t(n)*256;target[n]=n;if(bases&(1u<<(n-1)))active|=1u<<n;if((bases&((1u<<n)-1))==((1u<<n)-1)){forced|=1u<<n;target[n]=n+1;}}
  b.fixedX=128*16;b.fixedY=224*16;b.fixedZ=0;b.x=128;b.y=224;b.z=0;
- int8_t pull=(in&Input_Dpad_Left)?-1:(in&Input_Dpad_Right)?1:0;
- b.velocityX=pull*44+timing*10;b.velocityY=type==2?-32:-72;b.velocityZ=type==2?8:24;
- if(type==1){ // Power and lift vary; only a hard, high ball clears the fence.
-  uint8_t miss=mabs(timing);
-  b.velocityY=-int16_t(88+8*random(4)-8*miss);b.velocityZ=60+10*random(4)-10*miss;
+ int16_t lift,speed,pull;bool tip=false;
+ if(type==Bunt){
+  speed=30-off;lift=8-low;
+  pull=((in&Input_Dpad_Left)?-16:(in&Input_Dpad_Right)?16:0)+side;
+ }else if(type==Power){
+  speed=100+8*random(5)-5*off-5*late-3*height;lift=56-7*low+random(9);
+  pull=timing*32+side*2;tip=height>3;
+ }else{
+  speed=74+random(17)-2*off-2*late-height;lift=24-5*low+random(9);
+  pull=timing*20+side*2;tip=height>5;
  }
- if(mabs(b.velocityX)>-b.velocityY){if(type==2 && strikes==2){++outs;engine.teams[batting()].count(3);finish(PSTR("STRIKEOUT"));}else{if(strikes<2)++strikes;repeat=1;finish(PSTR("FOUL"));}return;}
- engine.teams[batting()].count(0);message=PSTR("IN PLAY");messageTicks=20;Platform.playSound(Sounds::largeKick);
+ if(lift<4)lift=4;
+ b.velocityX=pull;b.velocityY=-speed;b.velocityZ=lift;
+ grounded=lift<14;
+ // Where a ball in the air comes down, so fielders can run to meet it.
+ uint8_t air=uint8_t(lift)*2/5;landing().x=128+pull*air/16;landing().y=224-speed*air/16;
+ if(tip || mabs(pull)>speed){if(type==Bunt && strikes==2){++outs;engine.teams[batting()].count(3);finish(PSTR("STRIKEOUT"));}else{if(strikes<2)++strikes;repeat=1;finish(PSTR("FOUL"));}return;}
+ engine.teams[batting()].count(0);message=type==Bunt?PSTR("BUNT"):grounded?PSTR("GROUNDER"):lift<40?PSTR("LINE DRIVE"):PSTR("FLY BALL");messageTicks=20;Platform.playSound(Sounds::largeKick);
 }
 void Baseball::out(uint8_t n,bool force){
  if(!(active&(1u<<n)))return;
@@ -100,29 +117,34 @@ uint8_t Baseball::random(uint8_t limit){
  rng=rng*25173u+13849u;
  return uint16_t((rng>>8)*limit)>>8;
 }
-// Choose the computer's aim and pitch. HARD works the corners; NORMAL throws
-// mostly over the plate. Aims past 9 miss the zone and tempt the batter.
+// Choose the computer's target, pitch and wind-up. HARD works the edges and
+// throws near full effort; NORMAL is mostly over the plate with uneven effort.
+// A target past 8 on either axis misses the zone and tempts the batter.
 uint16_t Baseball::planPitch(){
- uint8_t side=random(2),chance=random(100);
- if(engine.settings.difficulty)aim=chance<25?10+random(5):5+random(5);
- else aim=chance<20?10+random(5):random(6);
- if(side)aim=-aim;
+ bool hard=engine.settings.difficulty;
+ uint8_t chance=random(100);
+ aim=hard?4+random(5):random(7);aimY=hard?random(9):random(7);
+ if(chance<(hard?20:16))aim=10+random(4);
+ else if(chance<(hard?40:32))aimY=10+random(4);
+ uint8_t sides=random(4);if(sides&1)aim=-aim;if(sides&2)aimY=-aimY;
+ cpuWind=hard?16+random(8):8+random(15);
  uint8_t type=random(3);
  return type==2?Input_Btn_Y:type==1?Input_Btn_X:Input_Btn_B;
 }
-// Decide once per pitch whether the computer swings, and how far off it is.
+// Decide once per pitch whether the computer swings, when, and where.
 void Baseball::planSwing(){
  bool hard=engine.settings.difficulty;
- uint8_t corner=mabs(aim);
+ uint8_t corner=max(mabs(aim),mabs(aimY));
  cpuSwing=0;
+ // Off-speed pitches and the edges spread both the timing and the placement.
+ uint8_t place=(hard?6:9)+pitchKind+corner/4,spread=(hard?4:6)+pitchKind;
+ cpuX=aim+int8_t(random(place))-int8_t(random(place));cpuY=aimY+int8_t(random(place))-int8_t(random(place));
  // Takes a few strikes, and chases some pitches that miss the zone.
- if(random(100)<(corner>9?(hard?85:65):(hard?5:15)))return;
- // Off-speed pitches and the corners spread the timing. Contact needs a swing
- // within five ticks (two for power); late pulled contact goes foul.
- uint8_t spread=(hard?6:8)+pitchKind+corner/5;
+ if(random(100)<(corner>8?(hard?85:75):(hard?10:15)))return;
+ if((bases&1) && !outs && !strikes && random(100)<12){swing=Bunt;return;}
  int8_t error=int8_t(random(spread))-int8_t(random(spread));
  if(pitchKind==2)error-=random(3); // Fooled into swinging early.
- cpuSwing=pitchLength+max(-12,min(6,error));
+ cpuSwing=pitchLength-3+error;
 }
 void Baseball::throwTo(uint8_t base){
  if(owner==255)return;
@@ -161,8 +183,9 @@ void Baseball::fielders(){
  Ball& b=engine.ball;uint8_t defense=batting()^1;
  // On NORMAL the computer's fielders react, run and throw more slowly.
  bool slow=!engine.settings.difficulty && seat(defense,0)==255;
- uint8_t closest=0;int16_t best=32767;
- for(uint8_t n=0;n<9;++n){Person& p=engine.people[n];int16_t d=distance(p.x-b.x,p.y-b.y);if(d<best){best=d;closest=n;}}
+ uint8_t closest=0;int16_t best=32767,meetX=b.x,meetY=b.y;
+ if(!grounded){meetX=landing().x;meetY=landing().y;}
+ for(uint8_t n=0;n<9;++n){Person& p=engine.people[n];int16_t d=distance(p.x-meetX,p.y-meetY);if(d<best){best=d;closest=n;}}
  for(uint8_t role=0;role<2;++role){
   uint16_t in=input(defense,role),down=input(defense,role,true);
   if(down&Input_Btn_R){if(closest!=selected[role^1] || seat(defense,role^1)==255)selected[role]=closest;}
@@ -175,7 +198,7 @@ void Baseball::fielders(){
   bool controlled=(selected[0]==n && seat(defense,0)!=255)||(selected[1]==n && seat(defense,1)!=255);
   if(!manual && (!controlled || (engine.settings.flags&Engine::AimAssist)) && ticks>(slow?16:8) && !(slow && !(ticks&3))){
    int16_t x=pgm_read_byte(fx+n),y=pgm_read_byte(fy+n);
-   if(n==closest && owner==255){x=b.x;y=b.y;}
+   if(n==closest && owner==255){x=meetX;y=meetY;}
    if(throwBase && n==uint8_t(throwBase==1?4:throwBase==2?2:throwBase==3?3:8)){x=pgm_read_byte(bx+throwBase);y=pgm_read_byte(by+throwBase);}
    p.x+=p.x<x?2:p.x>x?-2:0;p.y+=p.y<y?2:p.y>y?-2:0;
   }
@@ -204,35 +227,70 @@ void Baseball::fielders(){
   if(base)throwTo(base);
  }
 }
+// One tick of the pitcher against the batter.
+void Baseball::duel(){
+ uint8_t defense=batting()^1;bool computer=seat(defense,0)==255;
+ uint16_t in=input(defense,0),down=input(defense,0,true);
+ if(phase==Ready){
+  if(in&Input_Dpad_Left)aim=max(-14,aim-1);
+  if(in&Input_Dpad_Right)aim=min(14,aim+1);
+  if(in&Input_Dpad_Up)aimY=max(-14,aimY-1);
+  if(in&Input_Dpad_Down)aimY=min(14,aimY+1);
+  if(!wind){
+   if(computer)down=ticks>=45?planPitch():0;
+   if(ticks>=30 && (down&(Input_Btn_B|Input_Btn_X|Input_Btn_Y))){pitchKind=down&Input_Btn_Y?2:down&Input_Btn_X?1:0;wind=1;}
+  }else{
+   ++wind;
+   bool held=computer?wind<cpuWind:in&(pitchKind==2?Input_Btn_Y:pitchKind==1?Input_Btn_X:Input_Btn_B);
+   if(wind>=30 || (wind>=8 && !held)){pitch(pitchKind);return;}
+  }
+ }else if(pitchKind==1 && (ticks&1) && ticks<pitchLength*5u/8){
+  if(in&Input_Dpad_Left)bend=max(-4,bend-1);
+  if(in&Input_Dpad_Right)bend=min(4,bend+1);
+ }
+ uint8_t role=engine.teams[batting()].cooperative?(order[batting()]&1):0;
+ if(seat(batting(),role)!=255)batter(input(batting(),role),input(batting(),role,true));
+ else if(phase==Pitch){
+  if(ticks==1)planSwing();
+  in=0;
+  if(batX!=cpuX)in|=batX<cpuX?Input_Dpad_Right:Input_Dpad_Left;
+  if(batY!=cpuY)in|=batY<cpuY?Input_Dpad_Down:Input_Dpad_Up;
+  batter(in,ticks!=cpuSwing?0:balls>strikes || order[batting()]%3==0?Input_Btn_X:Input_Btn_B);
+ }
+ if(phase==Pitch && ticks>uint16_t(pitchLength+6)){
+  bool strike=(swing && swing!=Checked) || (mabs(aim+bend)<=8 && mabs(aimY)<=8);
+  if(strike){if(++strikes>=3){++outs;engine.teams[batting()].count(3);finish(PSTR("STRIKEOUT"));}else{ready();message=PSTR("STRIKE");messageTicks=40;}}
+  else if(++balls>=4){engine.teams[batting()].count(2);startBases=bases;award(1);}else{ready();message=PSTR("BALL");messageTicks=40;}
+  owner=0;
+ }
+}
+void Baseball::batter(uint16_t in,uint16_t down){
+ if(swing==NoSwing || swing==Bunt){
+  if(in&Input_Dpad_Left)batX=max(-14,batX-1);
+  if(in&Input_Dpad_Right)batX=min(14,batX+1);
+  if(in&Input_Dpad_Up)batY=max(-14,batY-1);
+  if(in&Input_Dpad_Down)batY=min(14,batY+1);
+ }
+ if(phase!=Pitch)return;
+ if(swing==NoSwing){
+  if(down&Input_Btn_Y)swing=Bunt;
+  else if(down&(Input_Btn_B|Input_Btn_X)){swing=(down&Input_Btn_X) && (engine.settings.flags&Engine::ChargedShots)?Power:Normal;swingTick=ticks+3;}
+ }else if(down&Input_Btn_A){
+  if(swing==Bunt)swing=NoSwing;
+  else if(ticks<swingTick)swing=Checked;
+ }
+ if(swing==NoSwing || swing==Checked || ticks!=(swing==Bunt?pitchLength:swingTick))return;
+ uint8_t early=mabs(int16_t(ticks)-pitchLength),side=mabs(aim+bend-batX),height=mabs(aimY-batY);
+ if(early<=(swing==Power?3:5) && side<=(swing==Power?5:swing==Bunt?9:7) && height<=(swing==Power?4:7))contact(swing,in);
+ else Platform.playSound(Sounds::slide);
+}
 void Baseball::update(){
  ++ticks;if(messageTicks)--messageTicks;
  for(uint8_t i=0;i<engine.sessionPlayers;++i)rng=rng*5+Platform.readInput(i)+1;
- uint8_t batRole=engine.teams[batting()].cooperative?(order[batting()]&1):0,batSeat=seat(batting(),batRole);
- if(phase==Ready){
-  uint16_t in=input(batting()^1,0);if(in&8)aim=max(-14,aim-1);if(in&2)aim=min(14,aim+1);
-  uint16_t down=input(batting()^1,0,true);
-  if(ticks>=30 && (down&(Input_Btn_B|Input_Btn_X|Input_Btn_Y) || (seat(batting()^1,0)==255 && ticks>=60))){if(seat(batting()^1,0)==255)down=planPitch();pitch(down&Input_Btn_Y?2:down&Input_Btn_X?1:0);}
- }else if(phase==Pitch){
-  Ball& b=engine.ball;b.fixedY+=b.velocityY;b.fixedX+=b.velocityX;
-  if(pitchKind==1)b.fixedX+=ticks<pitchLength/2?4:-4;
-  b.x=b.fixedX/16;b.y=b.fixedY/16;b.z=0;
-  uint16_t in=input(batting(),batRole),down=input(batting(),batRole,true);
-  if(batSeat==255){
-   if(ticks==1)planSwing();
-   if(ticks==cpuSwing){down|=(order[batting()]%3==0)?Input_Btn_X:Input_Btn_B;in=(order[batting()]%3==1)?Input_Dpad_Left:(order[batting()]%3==2)?Input_Dpad_Right:0;}
-  }
-  if(!swing && (down&(Input_Btn_B|Input_Btn_X|Input_Btn_Y))){
-   swing=1;uint8_t type=down&Input_Btn_Y?2:(down&Input_Btn_X && (engine.settings.flags&Engine::ChargedShots))?1:0;
-   if(mabs(int16_t(ticks)-pitchLength)<=(type==1?2:type==2?8:5) && mabs(b.x-128)<=(type==2?12:9)){contact(type,in);}
-   else Platform.playSound(Sounds::slide);
-  }
-  if(phase==Pitch && ticks>uint16_t(pitchLength+6)){
-   bool strike=swing || mabs(b.x-128)<=8;
-   if(strike){if(++strikes>=3){++outs;engine.teams[batting()].count(3);finish(PSTR("STRIKEOUT"));}else{ready();message=PSTR("STRIKE");messageTicks=40;}}
-   else if(++balls>=4){engine.teams[batting()].count(2);startBases=bases;award(1);}else{ready();message=PSTR("BALL");messageTicks=40;}
-   owner=0;
-  }
- }else if(phase==Live){
+ uint8_t batRole=engine.teams[batting()].cooperative?(order[batting()]&1):0;
+ if(phase==Ready || phase==Pitch)duel();
+ else if(phase==Live){
+  if(ticks>=5)closeUp=0;
   Ball& b=engine.ball;
   if(owner==255){
    b.fixedX+=b.velocityX;b.fixedY+=b.velocityY;
@@ -249,7 +307,7 @@ void Baseball::update(){
   }
   if(phase!=Live)return;
   fielders();if(phase!=Live)return;
-  uint16_t in=input(batting(),engine.teams[batting()].cooperative?(batRole^1):0);if(batSeat==255)in=owner==255 && !throwBase?Input_Btn_A:0;
+  uint16_t in=input(batting(),engine.teams[batting()].cooperative?(batRole^1):0);if(seat(batting(),batRole)==255)in=owner==255 && !throwBase?Input_Btn_A:0;
   if(grounded || (in&Input_Btn_A))runners(in);
   else if(active&1){runner[0]=min(uint16_t(256),uint16_t(runner[0]+6));}
   bool moving=false;for(uint8_t n=0;n<4;++n)if((active&(1u<<n)) && (runner[n]&255))moving=true;
@@ -262,10 +320,14 @@ void Baseball::update(){
   if(half/2+1>=3+engine.settings.matchHalfLength*2 && batting()==1 && engine.teams[1].score>engine.teams[0].score){end();return;}
  }else if(phase==Dead && ticks>=60){if(repeat){repeat=0;ready();}else nextBatter();}
  engine.match.regenerateScoreText();
- int16_t cx=engine.ball.x-68,cy=(phase==Ready||phase==Pitch)?166:engine.ball.y-engine.ball.z/2-40;
+ int16_t cx=engine.ball.x-68,cy=engine.ball.y-engine.ball.z/2-40;
  engine.camera.x=max(0,min(120,cx));engine.camera.y=max(0,min(176,cy));
 }
 void Baseball::draw(){
+ if(closeUp)drawCloseUp();else drawField();
+ drawHud();
+}
+void Baseball::drawField(){
  setGrassScroll(engine.camera.y);
  // The field tile map is baked offline; clipping uses the existing assembler blitter.
  extern const uint8_t* const baseballTiles;extern const uint8_t* const baseballMap;
@@ -276,45 +338,35 @@ void Baseball::draw(){
   if(tile)drawBitmap(x*8-(engine.camera.x&7),y*8-(engine.camera.y&7),baseballTiles+tile*8,8,8,1);
  }
  for(uint8_t n=0;n<9;++n)engine.renderer.drawPerson(n);
- bool showBatter=phase==Ready || phase==Pitch || (phase==Dead && repeat);
- if(showBatter)engine.renderer.drawPerson(9);
  for(uint8_t n=0;n<4;++n)if((phase==Live && (active&(1u<<n))) || (phase!=Live && n && (bases&(1u<<(n-1))))){
   Person& p=engine.people[10];if(phase==Live)point(runner[n],p.x,p.y);else point(uint16_t(n)*256,p.x,p.y);
   p.team=batting();uint8_t leg=phase==Live?(runner[n]>>8):n;p.displayFrame=((leg==1||leg==2)?6:3)+((engine.frameCount&4)?1:0);engine.renderer.drawPerson(10);
  }
  int x=engine.ball.x-engine.camera.x,y=engine.ball.y-engine.camera.y;
  fillRect(x-2,y,5,2,0);fillRect(x-2,y-engine.ball.z-2,5,5,0);fillRect(x-1,y-engine.ball.z-1,3,3,1);
- int batX=engine.people[9].x-engine.camera.x,batY=engine.people[9].y-engine.camera.y;
- if(showBatter)fillRect(batX+5,batY-12,swing?9:2,swing?2:12,1);
  for(uint8_t role=0;role<2;++role){
   Person& p=engine.people[selected[role]];char label[2]={(char)('1'+seat(batting()^1,role)),0};
   if(seat(batting()^1,role)!=255)engine.renderer.drawText(smallFont,label,p.x-engine.camera.x-2,p.y-engine.camera.y-23,1,true);
  }
- if(phase==Ready || phase==Pitch){
-  int sx=120-engine.camera.x,sy=219-engine.camera.y;
-  fillRect(sx,sy,17,1,1);fillRect(sx,sy+10,17,1,1);fillRect(sx,sy,1,11,1);fillRect(sx+16,sy,1,11,1);
- }
  if(messageTicks && message){uint8_t len=strlen_P(message);fillRect(0,68,136,12,0);engine.renderer.drawText(smallFont,message,(136-len*6)/2,70,1);}
- else if(phase==Ready){
-  char label[]="BAT:1 PIT:2";uint8_t a=seat(batting(),engine.teams[batting()].cooperative?(order[batting()]&1):0),p=seat(batting()^1,0);
-  label[4]=a==255?'C':'1'+a;label[10]=p==255?'C':'1'+p;
-  fillRect(0,70,136,10,0);engine.renderer.drawText(smallFont,label,35,72,1,true);
- }
  else if(phase==Live){
   bool localBat=engine.seatTeam(Platform.localSeat)==batting();
   fillRect(0,70,136,10,0);engine.renderer.drawText(smallFont,localBat?PSTR("RUN A:GO B:BACK"):PSTR("A1 X2 Y3 B:HOME"),8,72,1);
  }
 
+ // Independent field overview; the kernel alternates transparency at 60Hz.
+ memset(radarPixels,0,186);
+ for(uint8_t n=0;n<9;++n){Person& p=engine.people[n];uint8_t x=p.x/12,y=p.y/9,at=y*6+(x/8)*2,bit=128u>>(x&7);if(p.team)radarPixels[at]|=bit;radarPixels[at+1]|=bit;}
+ uint8_t rx=max(0,min(23,engine.ball.x/12)),ry=max(0,min(29,engine.ball.y/9));radarPixels[ry*6+(rx/8)*2+1]|=128u>>(rx&7);
+ radarMode=Platform.radarBlend?2:1;
+}
+void Baseball::drawHud(){
  drawHudText(engine.match.scoreText,0);
  hudTiles[6]=half&1?14:32;hudTiles[7]=3+half/2+1;
  hudTiles[8]=14;hudTiles[9]=3+balls;hudTiles[11]=31;hudTiles[12]=3+strikes;hudTiles[14]=27;hudTiles[15]=3+outs;
- hudTiles[17]=pitchKind==1?15:pitchKind==2?31:18;
+ // The pitch stays secret until it has been played.
+ if(phase!=Pitch && !wind)hudTiles[17]=pitchKind==1?15:pitchKind==2?31:18;
  uint8_t shown=bases;if(phase==Live){shown=0;for(uint8_t n=0;n<4;++n)if((active&(1u<<n)) && !(runner[n]&255) && runner[n]>=256 && runner[n]<1024)shown|=1u<<((runner[n]>>8)-1);}
  for(uint8_t n=0;n<3;++n)hudTiles[21+n]=(shown&(1u<<n))?4+n:39;
  if(Platform.mode==UzeboxPlatform::OnlineFour || Platform.mode==UzeboxPlatform::LinkHost || Platform.mode==UzeboxPlatform::LinkJoin){char p[3]={'P',(char)('1'+Platform.localSeat),0};drawHudText(p,25);}
- // Independent field overview; the kernel alternates transparency at 60Hz.
- memset(radarPixels,0,186);
- for(uint8_t n=0;n<10;++n){if(n==9 && !showBatter)continue;Person& p=engine.people[n];uint8_t x=p.x/12,y=p.y/9,at=y*6+(x/8)*2,bit=128u>>(x&7);if(p.team)radarPixels[at]|=bit;radarPixels[at+1]|=bit;}
- uint8_t rx=max(0,min(23,engine.ball.x/12)),ry=max(0,min(29,engine.ball.y/9));radarPixels[ry*6+(rx/8)*2+1]|=128u>>(rx&7);
- radarMode=Platform.radarBlend?2:1;
 }

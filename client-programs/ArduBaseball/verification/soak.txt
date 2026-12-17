@@ -1,8 +1,8 @@
-METRICS 0.00 fps, worst work 20.78 ms, stack margin 211 bytes
+METRICS 0.00 fps, worst work 20.80 ms, stack margin 195 bytes
 CADENCE ticks=8949 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=8948 missed=0 longest=2 fields
-RADAR phases=12915360/12913920 unchanged-layer pairs=8968
-COMPOSITORS calls=526132 errors=0
-COLOUR pixels=419880672 errors=0 torn=0 paint=4.15 ms
-CPU paint 3.51 ms
-PASS soak fields=18000 pitches=39 plays=12 games finished=0 bad_r1=0
+RADAR phases=6429600/6428160 unchanged-layer pairs=4464
+COMPOSITORS calls=357411 errors=0
+COLOUR pixels=419880672 errors=0 torn=0 paint=4.17 ms
+CPU paint 3.53 ms
+PASS soak fields=18000 pitches=41 plays=11 games finished=0 bad_r1=0

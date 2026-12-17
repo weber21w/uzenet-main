@@ -60,10 +60,8 @@ def main():
             if tile not in lookup:lookup[tile]=len(lookup);atlas.extend(tile)
             tilemap.append(lookup[tile])
     arrays={name:(raw[name] if name=='bgTileMap' else horizontal(raw[name],*dims[name])) for name in raw}
-    # The large font is used only for fixed match banners and numeric scores.
-    # Keep every glyph those banners reference, preserving its original pixels.
-    banners=re.findall(r'PSTR\("([^"\n]*)"\)',(ROOT/'Baseball/Support.cpp').read_text()+(ROOT/'Baseball/Baseball.cpp').read_text())
-    used=set('0123456789!-:'+''.join(banners))
+    # The large font only draws the final score.
+    used=set('0123456789-')
     alphabet='!-:0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
     glyphs=bytearray();mapping=bytearray()
     for i,ch in enumerate(alphabet):

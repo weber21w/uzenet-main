@@ -16,14 +16,14 @@ def atomic(path,data,mode=0o644):
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('stage',type=Path);p.add_argument('--publish',action='store_true');a=p.parse_args();stage=a.stage.resolve();m=json.loads((stage/'manifest.json').read_text());public=stage/'public'
- assert (m['room_rom_id'],m['build'],m['directory'],m['file_name'])==('ARDUBAS1',1,'ardubaseball-build1','ArduBaseball.uze')
- assert m['sha256']=='480395c96073e4b590644c21c66bc2f68eee7291c44a5fc1c7a6cb50f4ba55ca' and m['file_size']==61968
+ assert (m['room_rom_id'],m['build'],m['directory'],m['file_name'])==('ARDUBAS1',2,'ardubaseball-build2','ArduBaseball.uze')
+ assert m['sha256']=='3b4c38c7d6b06189976a98cecb98f3b5743f03156077862c86ae1d304b3442d0' and m['file_size']==61968
  for name,digest in m['files'].items():assert Path(name).name==name and sha((public/name).read_bytes())==digest,name
  blob=(public/m['file_name']).read_bytes();assert sha(blob)==m['sha256'] and len(blob)==m['file_size']
  proof=json.loads((public/'source-reproduction.json').read_text());v=json.loads((public/'validation.json').read_text())
  assert proof['passed'] and proof['rom_sha256']==m['sha256'] and not proof['parent_uzebox_checkout_required']
  assert v['sha256']==m['sha256'] and v['resolution']==[136,80] and v['four_console_fps']==30.03
- assert v['build']==1 and v['native_baseball_cases']==56 and v['shared_pause_rematch_and_side_swap_verified']
+ assert v['build']==2 and v['native_baseball_cases']==71 and v['shared_pause_rematch_and_side_swap_verified']
  sys.path.insert(0,'/opt/uzenet/uzenet-api')
  from app import UzeNetApplication
  from account_store import AccountStore
@@ -32,7 +32,7 @@ def main():
  with s.connect() as db:
   actor=db.execute("SELECT u.id FROM users u JOIN account_founders f ON f.user_id=u.id WHERE u.display_name='D3thAdd3r'").fetchone();assert actor
  old=s.get_official_rom_by_room_id(m['room_rom_id'],include_unpublished=True)
- assert old is None or (old['published'] and old['build']==1 and old['sha256']==m['sha256']), 'ArduBaseball catalog changed; refusing overwrite'
+ assert old and old['published'] and (old['build'],old['sha256']) in ((1,'480395c96073e4b590644c21c66bc2f68eee7291c44a5fc1c7a6cb50f4ba55ca'),(2,m['sha256'])), 'ArduBaseball catalog changed; refusing overwrite'
  site=Path('/opt/uzenet/uzenet-site');page=site/'roms.html';html=page.read_bytes();text=html.decode();card=(stage/'card.html').read_text().rstrip()
  match=re.search(r'  <section class="card pageCard" id="ardubaseball">.*?</section>',text,re.S)
  assert text.count('id="ardubaseball"')==int(match is not None)

@@ -184,6 +184,7 @@ static unsigned min_sp=65535,track_stack,stress_mode,clipped_mode,visibility_mod
 static void putword(cu_state_cpu_t*c,unsigned a,unsigned v){c->sram[a]=v;c->sram[a+1]=v>>8;}
 #include "celebration_probe.h"
 static void scene(cu_state_cpu_t*c){
+ c->sram[BASEBALL+BB_CLOSE]=0; /* The crowded field is the dense view. */
  int cx=(int16_t)word(c,ENG_ADDR+CAMERA),cy=(int16_t)word(c,ENG_ADDR+CAMERA+2);
  for(unsigned i=0;i<9;i++){
   putword(c,ENG_ADDR+PEOPLE+i*PERSON_SIZE+PERSON_X,cx+10+(i%5)*24);

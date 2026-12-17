@@ -1,22 +1,22 @@
-CPU v CPU, 9 inn, NORMAL           runs/game  7.74  K  14.2%  BB  0.1%  HR   3.2%  fouls/PA 0.17  longest half  181s  unfinished 0/400
-CPU v CPU, 9 inn, HARD             runs/game  2.58  K   6.1%  BB  1.0%  HR   3.8%  fouls/PA 0.16  longest half  110s  unfinished 0/400
-casual human batting, NORMAL       runs/game  3.58  K   1.4%  BB  0.0%  HR   3.1%  fouls/PA 0.00  longest half   69s  unfinished 0/200
-  CPU batting v that human, NORMAL runs/game  2.56  K  11.7%  BB  0.0%  HR   2.9%  fouls/PA 0.17  longest half  129s  unfinished 0/200
-casual human batting, HARD         runs/game  2.39  K   2.3%  BB  0.0%  HR   2.9%  fouls/PA 0.00  longest half   65s  unfinished 0/200
-  CPU batting v that human, HARD   runs/game  3.31  K   3.7%  BB  0.0%  HR   4.1%  fouls/PA 0.17  longest half  138s  unfinished 0/200
-always-perfect power, 3 inn, NORMAL runs/game 26.61  K   0.2%  BB  0.0%  HR  44.9%  fouls/PA 0.00  longest half  276s  unfinished 0/51
-always-perfect power, 3 inn, HARD  runs/game 14.65  K   1.2%  BB  0.0%  HR  42.4%  fouls/PA 0.00  longest half  149s  unfinished 0/51
-RUNNERS random two-player plays=3145; all plays=58501 shared/overtaken base=0 lost at settle=0
-PITCH NORMAL fastball  middle in play 58.0% foul  8.0% whiff 17.7% looking 15.3% ball  1.1%
-PITCH NORMAL fastball  edge   in play 15.9% foul  4.0% whiff 28.8% looking  1.5% ball 49.9%
-PITCH NORMAL curve     middle in play 48.5% foul 11.4% whiff 22.0% looking 15.3% ball  2.8%
-PITCH NORMAL curve     edge   in play 15.9% foul  3.9% whiff 29.3% looking  6.8% ball 44.1%
-PITCH NORMAL changeup  middle in play 46.1% foul 10.4% whiff 26.6% looking 16.9% ball  0.0%
-PITCH NORMAL changeup  edge   in play 13.7% foul  4.4% whiff 30.9% looking  4.4% ball 46.7%
-PITCH HARD   fastball  middle in play 67.0% foul 12.1% whiff 13.3% looking  7.1% ball  0.4%
-PITCH HARD   fastball  edge   in play 19.1% foul  2.5% whiff 12.6% looking  0.4% ball 65.4%
-PITCH HARD   curve     middle in play 67.5% foul 10.1% whiff 16.5% looking  5.1% ball  0.8%
-PITCH HARD   curve     edge   in play 16.5% foul  2.5% whiff 14.2% looking  8.0% ball 58.8%
-PITCH HARD   changeup  middle in play 54.4% foul 11.3% whiff 27.4% looking  6.9% ball  0.0%
-PITCH HARD   changeup  edge   in play 16.5% foul  3.2% whiff 15.2% looking  1.1% ball 64.1%
+CPU v CPU, 9 inn, NORMAL           runs/game  9.44  K  24.0%  BB  2.4%  HR   5.4%  hits/fair 0.67  fouls/PA 0.38  longest half  235s  unfinished 0/400
+CPU v CPU, 9 inn, HARD             runs/game  6.25  K   6.4%  BB  5.3%  HR   8.3%  hits/fair 0.36  fouls/PA 0.25  longest half  196s  unfinished 0/400
+casual human batting, NORMAL       runs/game  5.45  K   3.0%  BB  0.9%  HR   4.5%  hits/fair 0.62  fouls/PA 0.30  longest half  128s  unfinished 0/200
+  CPU batting v that human, NORMAL runs/game  2.63  K  25.2%  BB  3.5%  HR   4.4%  hits/fair 0.29  fouls/PA 0.39  longest half  240s  unfinished 0/200
+casual human batting, HARD         runs/game  2.47  K   2.2%  BB  1.9%  HR   4.1%  hits/fair 0.21  fouls/PA 0.29  longest half  101s  unfinished 0/200
+  CPU batting v that human, HARD   runs/game  5.26  K   6.1%  BB  3.0%  HR   7.3%  hits/fair 0.33  fouls/PA 0.25  longest half  220s  unfinished 0/200
+always-perfect power, 3 inn, NORMAL runs/game  4.41  K   0.0%  BB  0.1%  HR  19.8%  hits/fair 0.47  fouls/PA 0.00  longest half   72s  unfinished 0/51
+always-perfect power, 3 inn, HARD  runs/game  2.90  K   0.0%  BB  0.5%  HR  11.8%  hits/fair 0.30  fouls/PA 0.00  longest half   74s  unfinished 0/51
+RUNNERS random two-player plays=3575; all plays=55810 shared/overtaken base=0 lost at settle=0
+PITCH NORMAL fastball  strike in play 53.9% foul 18.0% whiff 13.6% looking 14.5% ball  0.0%
+PITCH NORMAL fastball  ball   in play 19.0% foul  1.7% whiff  4.0% looking  0.0% ball 75.3%
+PITCH NORMAL curve     strike in play 45.1% foul 22.2% whiff 19.9% looking 12.8% ball  0.0%
+PITCH NORMAL curve     ball   in play 14.7% foul  4.7% whiff  6.1% looking  0.0% ball 74.5%
+PITCH NORMAL changeup  strike in play 36.4% foul 25.8% whiff 24.0% looking 13.9% ball  0.0%
+PITCH NORMAL changeup  ball   in play 11.7% foul  7.2% whiff  6.0% looking  0.0% ball 75.0%
+PITCH HARD   fastball  strike in play 78.4% foul  8.1% whiff  5.2% looking  8.3% ball  0.0%
+PITCH HARD   fastball  ball   in play 11.9% foul  2.2% whiff  0.9% looking  0.0% ball 85.1%
+PITCH HARD   curve     strike in play 70.0% foul 15.1% whiff  6.1% looking  8.9% ball  0.0%
+PITCH HARD   curve     ball   in play 13.6% foul  1.9% whiff  2.1% looking  0.0% ball 82.3%
+PITCH HARD   changeup  strike in play 59.3% foul 21.9% whiff 10.3% looking  8.6% ball  0.0%
+PITCH HARD   changeup  ball   in play 11.5% foul  4.0% whiff  2.3% looking  0.0% ball 82.2%
 PASS whole-game simulation

@@ -19,11 +19,17 @@ sides. Regulation ties remain draws; no overtime or shootout is borrowed from
 hockey. A leading home side skips an unnecessary final half-inning, and a
 walk-off ends the game.
 
-- Pitching: Left/Right aims; B fastball, X curve, Y changeup. Release and
-  press a pitch button after the initial one-second ready delay.
-- Batting: fresh B is a normal swing, X a power swing, Y a bunt. Left/Right
-  directs contact. Normal swings have a wider timing window than power swings;
-  well-timed power contact usually travels farther, but is not a sure home run. Watch the pitch and strike box.
+The duel between pitcher and batter has its own close view from behind the
+plate; contact cuts to the field. docs/batting-view.md explains the design.
+
+- Pitching: D-pad moves the target. Hold B (fastball), X (curve) or Y
+  (changeup) to wind up and release to throw. The meter's marked band is the
+  fastest; past it the pitch goes wild. Left/Right bends a curve early in flight.
+- Batting: D-pad moves the bat mark over the pitch. B swings, X swings for
+  power, Y squares to bunt. The bat takes a moment to arrive, so swing just
+  before the ball does; A in that moment holds up. Early pulls left, late goes
+  right. Meeting the ball low in the mark hits it along the ground, high in the
+  mark lifts it. Power has a smaller mark and less time.
 - Running: hold A to advance; B returns a non-forced runner still between
   bases. Forced runners advance automatically. Release A to hold at a base.
 - Fielding: D-pad moves the selected defender; R switches to the nearest
@@ -34,7 +40,8 @@ walk-off ends the game.
 
 NORMAL and HARD change the computer opponent in solo play: its swing timing,
 pitch speed and location, and fielding. Matches between people have no computer
-side, so the setting has no effect there.
+side, so the setting has no effect there. NORMAL solo games also show the batter
+where the pitch is heading once it is halfway in.
 
 Solo AI, two local controllers, two UzeLink consoles and four-console Uzenet
 are supported by the inherited confirmed-input transport. In four-player games,
@@ -68,10 +75,10 @@ at 255. A long unresolved play settles after 20 seconds.
 single padded 60KiB application contains every runtime asset and its appended
 16-byte manifest; no separate SD data or SPI RAM is required.
 
-Baseball has independent identity ARDUBAS1, build 1, UzeLink barrier 0x4201,
+Baseball has independent identity ARDUBAS1, build 2, UzeLink barrier 0x4201,
 and EEPROM ID 0x4242. It cannot join hockey/soccer online sessions or overwrite
 their saved preferences. Online requires UART-v4 INPUT_STREAM v1 at 57600 baud.
-Build 1 is published in the uzenet.us game library and web emulator, and under
+Build 2 (the close-up duel) is published in the uzenet.us game library and web emulator, and under
 client-programs/ArduBaseball in https://github.com/weber21w/uzenet-main. That copy
 vendors the exact kernel and packrom sources, so plain `make` there is standalone.
 
@@ -86,13 +93,13 @@ sources and fixtures are historical references, not additional game modes.
 Supported checks: make test; tests/test_baseball.py; tests/test_features.py;
 tests/test_audio.py; tests/test_games.py
 (whole-game simulation on the build machine); tests/test_soak.py (long AVR play);
-tests/emulator_smoke.py; tests/test_online.py, optionally
---stress. Native checks require CUzeBox; online checks need Uzenet sources,
+tests/emulator_smoke.py; tests/play_cuzebox.py (a full solo game in headless
+CUzeBoxEX); tests/test_online.py, optionally --stress. Native checks require CUzeBox; online checks need Uzenet sources,
 OpenSSL and temporary localhost sockets. verification/ contains measured results.
 
-Current validation: 45,444/61,440 application bytes (15,996 free),
-3,779 static SRAM bytes, and 207 bytes minimum observed stack margin.
-All 56 native baseball scenarios, 102 UI layouts, whole-game simulations,
+Current validation: 57,094/61,440 application bytes (4,346 free),
+3,789 static SRAM bytes, and 195 bytes minimum observed stack margin.
+All 71 native baseball scenarios, 102 UI layouts, whole-game simulations,
 audio/raster/cable checks and four-console normal/dense localhost matches
 passed. Five minutes of busy solo play held every update to two display fields.
 Physical hardware and public-WAN play remain to be tested.
