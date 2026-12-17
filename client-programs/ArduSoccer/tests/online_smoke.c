@@ -64,7 +64,7 @@ static void connect_room(void){
  if(connect(fd,(void*)&a,sizeof a)){perror("Room connect");exit(4);}
  tls=SSL_new(tls_ctx);SSL_set_fd(tls,fd);if(SSL_connect(tls)!=1)exit(4);fcntl(fd,F_SETFL,O_NONBLOCK);
 }
-static unsigned round_state,host_rules_prepared,crowd_ticks;
+static unsigned round_state,host_rules_prepared,crowd_ticks,stats_view_shown;
 static boole online_observe(auint pc){
  cu_state_cpu_t*c=cu_avr_get_state();
  latency_pc(c,pc);
@@ -82,6 +82,16 @@ static boole online_observe(auint pc){
  if(round_state==1 && pc==UPDATE_PC && c->sram[ENG_ADDR+GAMESTATE]==1 && word(c,ENG_ADDR+FRAMECOUNT)==260){
   putword(c,ENG_ADDR+MATCH+MATCH_STATE,9);putword(c,ENG_ADDR+MATCH+TIME_STATE,151);
  }
+ if(pc==DISPLAY_PC && c->sram[ENG_ADDR+GAMESTATE]==3 && c->sram[ENG_ADDR+LOBBY_SELECTION] && !stats_view_shown){
+  uint32_t stats_hash=2166136261u;unsigned attempts=0,owned=0;
+  for(unsigned t=0;t<2;t++){
+   unsigned at=ENG_ADDR+TEAMS+t*TEAM_SIZE;
+   stats_hash=hash(stats_hash,c->sram+at+STATS,4);stats_hash=hash(stats_hash,c->sram+at+POSSESSION,2);
+   attempts+=c->sram[at+STATS]+c->sram[at+STATS+2];owned+=word(c,at+POSSESSION);
+  }
+  if(!attempts||!owned){fprintf(stderr,"Statistics failed to accumulate\n");exit(22);}
+  printf("STATS confirmed view=shown hash=%08x attempts=%u controlled_ticks=%u\n",stats_hash,attempts,owned);fflush(stdout);stats_view_shown=1;
+ }
  if(pc==NET_FAULT_PC){
   fprintf(stderr,"NET FAULT %u: produced=%u accepted=%u consumed=%u remote=%u rx=",c->sram[NET+NS_ERROR],word(c,NET+NS_PRODUCED),word(c,NET+NS_ACCEPTED),word(c,NET+NS_CONSUMED),word(c,NET+NS_REMOTE));
   for(unsigned i=0;i<26;i++)fprintf(stderr,"%02x",c->sram[NET+NS_RX+i]);fprintf(stderr,"\n");exit(15);
@@ -89,7 +99,7 @@ static boole online_observe(auint pc){
  return observe(pc);
 }
 int main(int argc,char **argv){
- if(argc!=3)return 2;stress_mode=getenv("SOCCER_ONLINE_STRESS")!=NULL;clock_begin();connect_room();if(!load_hex(argv[1]))return 2;
+ if(argc!=3)return 2;goal_probe_enabled=1;stress_mode=getenv("SOCCER_ONLINE_STRESS")!=NULL;clock_begin();connect_room();if(!load_hex(argv[1]))return 2;
  memset(&headless_esp,0,sizeof headless_esp);
  headless_esp.serial_route=CU_ESP_SERIAL_ESP_MODULE;headless_esp.uart_profile=CU_UART_PROFILE_FAST;
  headless_esp.at_firmware_profile=CU_ESP_AT_FW_UZENET;headless_esp.emulation_model=1;headless_esp.reset_pin=1;
@@ -108,7 +118,8 @@ int main(int argc,char **argv){
    buttons=c->sram[ENG_ADDR+CONFIGURED] && !(c->sram[ENG_ADDR+READY]&un_client.history.local) && f%30<6?CU_CTR_SNES_M_B:0;
   }
   if(state==3){
-   if(un_client.history.local==1 && c->sram[ENG_ADDR+TEAM_MASK]!=5)buttons=f%30<6?CU_CTR_SNES_M_X:0;
+   if(!stats_view_shown)buttons=un_client.history.local==1 && f%30<6?CU_CTR_SNES_M_RSH:0;
+   else if(un_client.history.local==1 && c->sram[ENG_ADDR+TEAM_MASK]!=5)buttons=f%30<6?CU_CTR_SNES_M_X:0;
    else if(!(c->sram[ENG_ADDR+READY]&un_client.history.local))buttons=f%30<6?CU_CTR_SNES_M_B:0;
   }
   if(state==4){pause_fields++;if(un_client.history.local==1 && pause_fields>=20 && pause_fields<24)buttons=CU_CTR_SNES_M_START;}
@@ -121,11 +132,13 @@ int main(int argc,char **argv){
    if(tick>=150 && tick<158 && !pause_fields && seat==1)buttons=CU_CTR_SNES_M_START;
    if(tick>=target-10)buttons=CU_CTR_SNES_M_LSH|CU_CTR_SNES_M_Y|(seat&5?CU_CTR_SNES_M_UP:CU_CTR_SNES_M_DOWN);
   }
+  if(state==1){unsigned local=un_client.history.local;buttons=goal_buttons(c,buttons,local==1?0:local==2?1:local==4?2:3);}
   cu_ctr_setsnes(0,buttons);run_frame(&rows,&cycles);cu_uzenet_tick(cu_avr_getcycle());clock_step(f);
   c=cu_avr_get_state();state=c->sram[ENG_ADDR+GAMESTATE];
   if(state!=last || !(f%180)){printf("%s field=%u state=%u mode=%u tick=%u endpoint=%u error=%u local=%u\n",argv[2],f,state,word(c,PLATFORM+MODE),word(c,ENG_ADDR+FRAMECOUNT),un_client.state,un_client.error,un_client.history.local);fflush(stdout);last=state;}
   if(f>60&&(rows!=262||cycles!=476840u))bad++;
   if(captured){
+   goal_probe_finish(c);
    const uint16_t expected[4]={0x141,0x144,0x141,0x144};
    const uint8_t expected_settings[5]={1,1,3,2,3};
    if(memcmp(c->sram+ENG_ADDR+SETTINGS,expected_settings,5)){fprintf(stderr,"Host rules not shared\n");return 10;}

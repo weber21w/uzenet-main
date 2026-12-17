@@ -40,6 +40,10 @@ void Engine::updateSession() {
         return;
     }
     uint16_t host=Platform.readInputDown(0);
+    if(gameState==GameState_Results){
+        for(uint8_t i=0;i<sessionPlayers;i++)
+            if(Platform.readInputDown(i)&(Input_Btn_L|Input_Btn_R)){lobbySelection^=1;break;}
+    }
     bool changed=false;
     if(gameState==GameState_Lobby) {
         if(host&Input_Dpad_Up)lobbySelection=(lobbySelection+2)%3;
@@ -74,22 +78,39 @@ void Engine::updateSession() {
     else if(!--countdown)startSessionMatch();
 }
 static void text(const char* value,uint8_t x,uint8_t y){engine.renderer.drawText(smallFont,value,x,y,1);}
+static void number(uint8_t value,uint8_t x,uint8_t y){
+    char digits[5],*p=digits+4;*p=0;
+    do{*--p='0'+value%10;value/=10;}while(value);
+    engine.renderer.drawText(smallFont,p,x,y,1,true);
+}
 void Engine::drawSession() {
     if(gameState==GameState_Paused) {
         text(PSTR("MATCH PAUSED"),28,15);text(PSTR("START: RESUME"),22,37);text(PSTR("A: LEAVE MATCH"),22,53);return;
     }
     bool results=gameState==GameState_Results;
-    text(results?PSTR("FULL TIME"):PSTR("MATCH LOBBY"),results?41:35,0);
+    bool stats=results && lobbySelection;
+    text(results?(stats?PSTR("STATS R:RESULTS"):PSTR("FULL TIME R:STATS")):PSTR("MATCH LOBBY"),results?20:35,0);
     if(results) {
         text(teamName(WHITE_TEAM),8,10);text(teamName(BLACK_TEAM),88,10);
-        renderer.drawText(largeFont,match.scoreText,(DISPLAYWIDTH-strlen(match.scoreText)*15)/2,18,1,true);
+        const Font& font=stats?smallFont:largeFont;
+        renderer.drawText(font,match.scoreText,(DISPLAYWIDTH-strlen(match.scoreText)*(stats?6:15))/2,18,1,true);
     } else {
         char half[]="HALF:2 MIN";half[5]='0'+settings.matchHalfLength;
         renderer.drawText(smallFont,half,16,10,1,true);
         text(settings.difficulty?PSTR("HARD"):PSTR("NORMAL"),88,10);
         fillRect(lobbySelection==0?8:lobbySelection==1?80:8,lobbySelection==2?21:12,4,4,1);
     }
-    for(uint8_t i=0;i<sessionPlayers;i++) {
+    if(stats){
+        static const char labels[5][10] PROGMEM={"SHOTS","ON TARGET","PASSES","COMPLETED","POSS PCT"};
+        uint16_t total=teams[0].possession+teams[1].possession;
+        uint8_t white=total?(uint32_t)teams[0].possession*100/total:0;
+        for(uint8_t n=0;n<5;++n){
+            uint8_t y=28+n*9;
+            text(labels[n],41,y);
+            number(n==4?white:teams[0].stats[n],8,y);
+            number(n==4?(total?100-white:0):teams[1].stats[n],104,y);
+        }
+    }else for(uint8_t i=0;i<sessionPlayers;i++) {
         uint8_t y=(results?36:23)+i*9;
         char label[]="P1";label[1]='1'+i;
         const char* colour=seatTeam(i)?PSTR("R:"):PSTR("W:");

@@ -21,7 +21,7 @@ void Team::init(Person* inPlayers, uint8_t inControllerType)
 	shouldCycleSelectedPlayer = cycleSecond = cooperative = false;
 	formationOffsetX = formationOffsetY = 0;
 #ifdef UZEBOX
-    pressingPlayer=coveringPlayer=nullptr;
+    pressingPlayer=coveringPlayer=nullptr;runTicks=runner=0;
 #else
     formation=nullptr;
 #endif
@@ -222,6 +222,11 @@ void Team::calculateFormationPosition(uint8_t index, int16_t& outX, int16_t& out
             outX=(engine.ball.x+CENTER_MARK_X)/2;
             outY=engine.ball.y-32*multiplier;
         }
+        // A recent passer offers a forward return ball. Selected humans keep
+        // their own movement; this target is used only by off-ball AI.
+        if(runTicks && players[index+1].index==runner){
+            outX=players[index+1].x;outY=players[index+1].y+48*multiplier;
+        }
         for(uint8_t n=1;n<PLAYERS_PER_TEAM;++n){
             Person* other=players+n;
             if(other!=&players[index+1] && mabs(outX-other->x)<16 && mabs(outY-other->y)<16)
@@ -361,6 +366,10 @@ void Team::calculateCycleSelectedPlayer()
 
 #ifdef UZEBOX
 void Team::prepareTactics(){
+    if(runTicks){
+        --runTicks;
+        if(engine.match.state!=Match::Playing || (engine.ball.owner && engine.ball.owner->getTeam()!=this))runTicks=0;
+    }
     pressingPlayer=coveringPlayer=nullptr;
     int16_t tx=engine.ball.x,ty=engine.ball.y;
     if(!engine.ball.owner)engine.ball.project(4,tx,ty);
@@ -369,7 +378,7 @@ void Team::prepareTactics(){
         int best=32767;
         for(uint8_t i=1;i<PLAYERS_PER_TEAM;++i){
             Person* p=players+i;
-            if(p->state==Person::Stunned || p->state==Person::Fallen)continue;
+            if(p->state==Person::Stunned || p->state==Person::Fallen || (runTicks && p->index==runner))continue;
             if(role && (p==pressingPlayer || p==engine.ball.owner || p->isSelectedPlayer()))continue;
             int distance=estimateDistance(p->x,p->y,tx,ty);
             if(distance<best){best=distance;choice=p;}

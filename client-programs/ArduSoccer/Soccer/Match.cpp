@@ -8,6 +8,11 @@ void Match::reset()
 {
 #ifdef UZEBOX
     clearQueuedActions();
+    engine.readyMask=0;
+    for(uint8_t t=0;t<2;++t){
+        for(uint8_t n=0;n<4;++n)engine.teams[t].stats[n]=0;
+        engine.teams[t].possession=0;
+    }
 #endif
     engine.renderer = Renderer();
     engine.frameCount = 0;
@@ -36,11 +41,16 @@ void Match::reset()
 
 void Match::onGoalScored(Team* team)
 {
+#ifdef UZEBOX
+    if(engine.ball.flight==(team==&engine.teams[0]?3:4))team->count(Team::OnTarget);
+#endif
 	Platform.playSound(Sounds::goal);
 	team->score++;
 	setState(Match::Scored);
 	electedTeam = team;
-	
+#ifdef UZEBOX
+    engine.readyMask=0;
+#endif
 	if (engine.ball.lastOwner && engine.ball.lastOwner->getTeam() == team)
 	{
 		electedKicker = engine.ball.lastOwner;
@@ -97,6 +107,10 @@ void Match::update()
 	switch(state)
 	{
 	case Match::Playing:
+#ifdef UZEBOX
+        // Controlled live-ball ticks only: no loose ball, stoppages or pause.
+        if(engine.ball.owner && engine.ball.owner->team<2)++engine.ball.owner->getTeam()->possession;
+#endif
 		if (!engine.ball.owner || !engine.ball.owner->isHoldingBall())
 		{
 			if (engine.ball.isInsideTopNet())
@@ -171,9 +185,20 @@ void Match::update()
 
 		break;
 
-	case Match::Scored:
-		if (timeInState > 30 * 5)
+	case Match::Scored: {
+#ifdef UZEBOX
+        uint8_t all=(1u<<engine.sessionPlayers)-1;
+        for(uint8_t i=0;i<engine.sessionPlayers;++i)
+            if(Platform.readInputDown(i)&Input_Btn_B)engine.readyMask|=1u<<i;
+        bool skip=timeInState>=30 && engine.readyMask==all;
+#else
+        bool skip=false;
+#endif
+		if (timeInState > 30 * 5 || skip)
 		{
+#ifdef UZEBOX
+            engine.readyMask=0;
+#endif
 			if (electedTeam == &engine.teams[WHITE_TEAM])
 			{
 				setupKickOff(&engine.teams[BLACK_TEAM]);
@@ -185,6 +210,7 @@ void Match::update()
 			
 			engine.renderer.showLargeMessage(nullptr);
 		}
+        }
 		break;
 
 	case Match::HalfTime:
@@ -200,7 +226,7 @@ void Match::update()
 		if (timeInState > 30 * 5)
 		{
 			#ifdef UZEBOX
-            engine.gameState=GameState_Results;engine.readyMask=0;
+            engine.gameState=GameState_Results;engine.readyMask=engine.lobbySelection=0;
 #else
             engine.returnToMenu();
 #endif
@@ -241,6 +267,9 @@ void Match::update()
 
 void Match::setState(Match::State newState)
 {
+#ifdef UZEBOX
+    engine.ball.flight=0;
+#endif
 	state = newState;
 	timeInState = 0;
 	electedKicker = nullptr;
@@ -426,6 +455,9 @@ char* Match::getMatchTimeString()
 	*ptr++ = ':';
 	ptr = printInt(ptr, seconds, true);
     *ptr = 0;
+#ifdef UZEBOX
+    if(state==Playing && (engine.frameCount&8) && totalSeconds>=engine.settings.matchHalfLength*60*(matchHalf+1)-10)buffer[0]=0;
+#endif
 
 	return buffer;
 }

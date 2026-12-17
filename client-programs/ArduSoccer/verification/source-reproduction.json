@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "rom_sha256": "09b6ccab1e9cc7db3b77f9113c5136ff0ec107e1da04219a911aa5cc4e0434e8",
+  "rom_sha256": "1a7c90e2e0ef5e6287d099191032b76318802cda0e717be964513d0194cc4e73",
   "bytes": 61968,
   "entry_point": "GNUmakefile",
   "parent_uzebox_checkout_required": false,
@@ -9,5 +9,6 @@
   "build_command": "make -j4",
   "host_test_command": "make test",
   "toolchain": "avr-gcc/avr-g++ 5.4.0; host c++",
-  "kernel_inputs": "vendored-inputs.json"
+  "kernel_inputs": "vendored-inputs.json",
+  "parallel_asset_regeneration_verified": true
 }

@@ -1,0 +1,1 @@
+PASS 57 native statistics scenarios: shots/charge, all pass kinds, completion/self-recovery/interception/first-touch, goals/own-goals/keeper saves/rebounds, saturation, controlled possession/live clock, stoppage cancellation, reset/result preservation and four-seat fresh L/R toggles

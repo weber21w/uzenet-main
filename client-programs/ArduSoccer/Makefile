@@ -14,9 +14,10 @@ OBJECTS = $(GAME_CPP:%.cpp=build/%.o) $(GAME_C:%.c=build/%.o) $(KERNEL_C:%=build
 .PHONY: all clean test compat size
 all: dist/ArduSoccer.uze size
 compat:
-Uzebox/SoccerNetCompat.h: compat
+# Hash generated art only after both asset generators have completed.
+Uzebox/SoccerNetCompat.h: compat Uzebox/Generated/ColourAssets.inc.h Uzebox/Generated/ColourMenuAssets.inc.h Uzebox/Generated/HudFont.inc Uzebox/Generated/AudioAssets.inc.h Uzebox/Generated/AudioDecode.inc
 	python3 tools/net_compat.py $(SOCCER_UART_BAUD)
-Uzebox/Generated/ColourAssets.inc.h Uzebox/Generated/ColourMenuAssets.inc.h Uzebox/Generated/HudFont.inc &: tools/generate_colour_assets.py Soccer/Generated/Pitch.inc.h Soccer/Generated/MenuAssets.inc.h Soccer/Match.cpp
+Uzebox/Generated/ColourAssets.inc.h Uzebox/Generated/ColourMenuAssets.inc.h Uzebox/Generated/HudFont.inc &: tools/generate_colour_assets.py tools/ball_frames.py Soccer/Generated/Pitch.inc.h Soccer/Generated/MenuAssets.inc.h Soccer/Match.cpp
 	python3 tools/generate_colour_assets.py
 build/kernel/uzeboxVideoEngineCore.o: Uzebox/Generated/HudFont.inc
 build/Soccer/Renderer.o: Uzebox/Generated/ColourAssets.inc.h

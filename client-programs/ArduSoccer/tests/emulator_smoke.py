@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Run the actual AVR ROM in CUzeBox; optionally connect two cores by UART pipes."""
 from pathlib import Path
-import os,re,struct,subprocess,sys
+import os,re,struct,subprocess,sys,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 EMU=Path(os.environ.get('CUZEBOX_ROOT','/home/datastream/dev/cuzebox-ex'))
 WORK=ROOT/'build/emulator'
 
-def build(online=False,features=False,audio=False,tactics=False):
+def build(online=False,features=False,audio=False,tactics=False,stats=False):
     WORK.mkdir(parents=True,exist_ok=True)
     makeflags=subprocess.check_output(['make','-s','SOCCER_UART_BAUD='+os.environ.get('SOCCER_UART_BAUD','57600'),'-f','Makefile','--eval=print:;@echo $(COMMON)','print'],cwd=ROOT,text=True).strip().split()
     subprocess.run(['avr-g++',*makeflags,'-std=gnu++11','-Wno-invalid-offsetof','-c',str(ROOT/'tests/layout.cpp'),'-o',str(WORK/'layout.o')],cwd=ROOT,check=True)
     subprocess.run(['avr-objcopy','-O','binary','-j','.rodata.layout',str(WORK/'layout.o'),str(WORK/'layout.bin')],check=True)
-    names='FRAMECOUNT GAMESTATE RENDERER MENU PEOPLE ENG_ADDR_SIZE MODE CONNECTING TEAMS TEAM_SIZE SELECTED SECOND BALL PERSON_SIZE WIDTH HEIGHT BUFFER_SIZE CAMERA CONTROLLER COOPERATIVE PERSON_X PERSON_Y INPUTS SETTINGS CONFIGURED TEAM_MASK READY MATCH MATCH_STATE TIME_STATE MATCH_TIMER OWNER LAST_OWNER VX VY VZ CHARGE MESSAGE_COUNT PERSON_STATE DIRECTION SCORE RADAR_STYLE SESSION_PLAYERS PERSON_Z ANIMATION_FRAME PRESSING COVERING'.split()
+    names='FRAMECOUNT GAMESTATE RENDERER MENU PEOPLE ENG_ADDR_SIZE MODE CONNECTING TEAMS TEAM_SIZE SELECTED SECOND BALL PERSON_SIZE WIDTH HEIGHT BUFFER_SIZE CAMERA CONTROLLER COOPERATIVE PERSON_X PERSON_Y INPUTS SETTINGS CONFIGURED TEAM_MASK READY MATCH MATCH_STATE TIME_STATE MATCH_TIMER OWNER LAST_OWNER VX VY VZ CHARGE MESSAGE_COUNT PERSON_STATE DIRECTION SCORE RADAR_STYLE SESSION_PLAYERS PERSON_Z ANIMATION_FRAME PRESSING COVERING RUNNER RUN_TICKS MATCH_HALF ROLL_X ROLL_Y BACKSPIN QUEUED_STATE LAST_PROGRESS WAITING_SHOWN ELECTED_TEAM ELECTED_KICKER STATS POSSESSION FLIGHT LOBBY_SELECTION'.split()
     data=(WORK/'layout.bin').read_bytes()
     defines=dict(zip(names,struct.unpack('<'+'H'*len(names),data)))
     symbols={line.split()[-1]:int(line.split()[0],16) for line in subprocess.check_output(['avr-nm',str(ROOT/'build/ArduSoccer.elf')],text=True).splitlines() if len(line.split())>=3}
@@ -38,16 +38,20 @@ def build(online=False,features=False,audio=False,tactics=False):
             AUDIO_PENDING=symbols['soccerAudioPending']-0x800000,AUDIO_SERVICE_PC=symbols['SoccerAudioServiceComplete']//2,
             AUDIO_GAIN=symbols['soccerCrowdGain']-0x800000,AUDIO_FIELDS=symbols['soccerCrowdFields']-0x800000,
             AUDIO_BOOT_PC=symbols['SoccerAudioBootComplete']//2)
-    if tactics:
+    if tactics or stats:
         calls={'PASS_TO':'_ZN6Person6passToEPS_h','TRY_PASS':'_ZN6Person7tryPassEhh',
           'CONTROL':'_ZN6Person14controlActionsEjRjh','TAKE':'_ZN6Person8takeBallEv',
           'SWITCH':'_ZN4Team28calculateCycleSelectedPlayerEv','TACTICS':'_ZN4Team14prepareTacticsEv',
           'FORMATION':'_ZN4Team26calculateFormationPositionEhRiS0_','DIVE':'_ZN6Person10goalieDiveEv',
           'PERSON_UPDATE':'_ZN6Person6updateEv','LANDING':'_ZN4Ball12landingPointERiS0_',
-          'TICK_QUEUE':'_Z17tickQueuedActionsv'}
+          'TICK_QUEUE':'_Z17tickQueuedActionsv','CLEAR_QUEUE':'_Z18clearQueuedActionsv','BALL_ROLL':'_ZN4Ball4rollEii','PASS_TARGET':'_ZN6Person10passTargetEh','TRY_SHOOT':'_ZN6Person8tryShootEh',
+          'GOAL':'_ZN5Match12onGoalScoredEP4Team','MATCH_UPDATE':'_ZN5Match6updateEv','MATCH_RESET':'_ZN5Match5resetEv','MATCH_SET_STATE':'_ZN5Match8setStateENS_5StateE',
+          'SESSION_UPDATE':'_ZN6Engine13updateSessionEv','SESSION_DRAW':'_ZN6Engine11drawSessionEv','BALL_SET_OWNER':'_ZN4Ball8setOwnerEP6Person',
+          'CLOCK':'_ZN5Match18getMatchTimeStringEv','WAITING':'_ZN14UzeboxPlatform7waitingEj','PLATFORM_UPDATE':'_ZN14UzeboxPlatform6updateEv',
+          'DRAW_TARGETS':'_ZN8Renderer15drawPassTargetsEv','DRAW_INDICATORS':'_ZN8Renderer20drawPlayerIndicatorsEv'}
         defines.update({k+'_PC':symbols[v]//2 for k,v in calls.items()})
         defines['ACTION_QUEUE']=symbols['queuedActions']-0x800000
-        defines.update(BALL_SPRITE=symbols['_ZL10ballSprite'],BALL_MASK=symbols['_ZL14ballSpriteMask'])
+        defines.update(BALL_SPRITE=symbols['_ZL10ballSprite'],BALL_MASK=symbols['_ZL14ballSpriteMask'],BALL_POSES=symbols['_ZL12ballFrameMap'],ENGINE_DRAW_PC=symbols['_ZN6Engine4drawEv']//2,BALL_DELTA_X=symbols['_ZN6Person10ballDeltaXE']-0x800000,BALL_DELTA_Y=symbols['_ZN6Person10ballDeltaYE']-0x800000)
     defines['UART_BAUD']=next(int(f.split('=')[1]) for f in makeflags if f.startswith('-DSOCCER_UART_BAUD='))
     profile=[]
     for line in subprocess.check_output(['avr-nm','-S',str(ROOT/'build/ArduSoccer.elf')],text=True).splitlines():
@@ -67,7 +71,7 @@ static inline int SDL_PushEvent(SDL_Event*e){return 1;}
 ''')
     core=(EMU/'cu_avr.c').read_text();old='#else\n  cu_avr_exec();';assert core.count(old)==1
     (WORK/'cu_avr.c').write_text(core.replace(old,'#else\n  if(execution_hook)execution_hook(cpu_state.pc & 0x7fffU);\n  cu_avr_exec();'))
-    cmd=['cc','-std=gnu17','-O2','-ffunction-sections','-fdata-sections','-DHEADLESS=1','-DFLAG_NOCONSOLE=1','-DFLAG_SELFCONT=1','-DENABLE_ESP=1','-I'+str(WORK/'include'),'-I'+str(WORK),'-I'+str(EMU),str(ROOT/('tests/tactics_smoke.c' if tactics else 'tests/audio_smoke.c' if audio else 'tests/features_smoke.c' if features else 'tests/online_smoke.c' if online else 'tests/emulator_smoke.c')),str(WORK/'cu_avr.c')]
+    cmd=['cc','-std=gnu17','-O2','-ffunction-sections','-fdata-sections','-DHEADLESS=1','-DFLAG_NOCONSOLE=1','-DFLAG_SELFCONT=1','-DENABLE_ESP=1','-I'+str(WORK/'include'),'-I'+str(WORK),'-I'+str(EMU),str(ROOT/('tests/stats_smoke.c' if stats else 'tests/tactics_smoke.c' if tactics else 'tests/audio_smoke.c' if audio else 'tests/features_smoke.c' if features else 'tests/online_smoke.c' if online else 'tests/emulator_smoke.c')),str(WORK/'cu_avr.c')]
     cmd += [str(EMU/n) for n in ['cu_avrc.c','cu_avrfg.c','cu_ctr.c','cu_multitap.c','cu_vdev.c','cu_uart.c']]
     if online:
         vendor=EMU/'third_party/uzenet'
@@ -92,19 +96,24 @@ def main():
         for scenario in ['stress','clipped','visibility']:
             subprocess.run([str(exe),str(rom),scenario],cwd=WORK,check=True,timeout=35)
     a,b=os.pipe();c,d=os.pipe();procs=[];logs=[]
+    clock_work=tempfile.TemporaryDirectory(prefix='soccer-cable-clock-')
+    clock_file=Path(clock_work.name)/'fields';clock_file.write_bytes(bytes(16))
     try:
         for role,rx,tx in [('server',a,d),('client',c,b)]:
             log=(WORK/f'{role}.log').open('w');logs.append(log)
-            procs.append(subprocess.Popen([str(exe),str(rom),role,'0'],cwd=WORK,stdout=log,stderr=subprocess.STDOUT,pass_fds=(rx,tx),env=dict(os.environ,BONE_CABLE_RX=str(rx),BONE_CABLE_TX=str(tx))))
+            procs.append(subprocess.Popen([str(exe),str(rom),role,'0'],cwd=WORK,stdout=log,stderr=subprocess.STDOUT,pass_fds=(rx,tx),env=dict(os.environ,BONE_CABLE_RX=str(rx),BONE_CABLE_TX=str(tx),SOCCER_CABLE_CLOCK=str(clock_file),SOCCER_CABLE_CLOCK_SEAT=str(0 if role=='server' else 1),SOCCER_CABLE_DROP_READY_ACK=str(2 if '--drop-ready-ack='+role in sys.argv else 0))))
         for fd in [a,b,c,d]:os.close(fd)
         codes=[p.wait(timeout=50) for p in procs]
     finally:
         for p in procs:
             if p.poll() is None:p.kill();p.wait()
         for log in logs:log.close()
+        clock_work.cleanup()
     texts=[(WORK/f'{role}.log').read_text() for role in ['server','client']]
-    for t in texts:print(t,end='')
+    for t in texts:
+        print(t,end='')
+        assert 'GOAL SKIP confirmed humans=2 mask=3' in t
     hashes=[re.findall(r'PASS .*hash=([0-9a-f]+) bad_r1=0 bad_video=0',t) for t in texts]
     assert not any(codes) and len(hashes[0])==1 and hashes[0]==hashes[1],hashes
-    print('PASS cable consoles reached matching simulation state')
+    print('PASS cable consoles reached matching simulation state with shared video-field clock')
 if __name__=='__main__':main()

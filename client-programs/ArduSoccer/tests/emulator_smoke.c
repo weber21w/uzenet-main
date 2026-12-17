@@ -11,6 +11,8 @@
 #include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdatomic.h>
+#include <sys/mman.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -27,6 +29,7 @@ auint cu_gun_build_packet(sint32 wx, sint32 wy, auint trigger_down, auint* light
 static int cable_fd=-1,cable_tx_fd=-1; static int cable_closed=0;
 static uint8 cable_rx[4096], cable_tx[4096];
 static unsigned cable_rx_h=0,cable_rx_t=0,cable_rx_n=0,cable_tx_h=0,cable_tx_t=0,cable_tx_n=0;
+static unsigned cable_drop_ready_acks,cable_drop_bytes,cable_dropped_acks;
 static void cable_pump(void){
   if(cable_closed) return;
   while(cable_tx_n){
@@ -52,7 +55,11 @@ auint cu_esp_host_serial_rx_bytes_ready(void){ return 0; }
 sint32 cu_esp_tcp_serial_start(void){ return 0; }
 void cu_esp_tcp_serial_end(void){}
 void cu_esp_tcp_serial_write(uint8 c){
-
+  /* Fault injection is outside the AVR: discard complete READY_ACK packets.
+   * The negotiated 0x5303 handshake has no other 0x60 control/data bytes here.
+   */
+  if(cable_drop_bytes){--cable_drop_bytes;return;}
+  if(cable_drop_ready_acks && c==0x60){--cable_drop_ready_acks;++cable_dropped_acks;cable_drop_bytes=3;return;}
   if(cable_tx_n>=sizeof(cable_tx)){ fprintf(stderr,"tx overflow\n"); exit(3); }
   cable_tx[cable_tx_t]=c; cable_tx_t=(cable_tx_t+1)%sizeof(cable_tx); cable_tx_n++; cable_pump();
 }
@@ -114,6 +121,28 @@ auint ginput_host_get_keyboard_buttons(void){ return 0; }
 void ginput_host_get_mouse_buttons(auint*out){if(out)*out=0;}
 void ginput_host_consume_mouse_delta(sint32 *x, sint32 *y){ if(x)*x=0; if(y)*y=0; }
 
+/* Pair tests share a video-field clock, as the four-console fixture does.
+ * Host scheduling must not let one emulated UART run fields ahead of its peer.
+ * UART byte/frame timing inside each AVR remains fully cycle accurate.
+ */
+static _Atomic unsigned *cable_clock;
+static unsigned cable_clock_seat;
+static void cable_clock_finish(void){if(cable_clock)atomic_store(cable_clock+2+cable_clock_seat,1);}
+static void cable_clock_begin(void){
+ const char*path=getenv("SOCCER_CABLE_CLOCK");if(!path)return;
+ cable_clock_seat=atoi(getenv("SOCCER_CABLE_CLOCK_SEAT"));
+ int fd=open(path,O_RDWR);if(fd<0){perror("cable clock");exit(17);}
+ cable_clock=mmap(NULL,4*sizeof(unsigned),PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);close(fd);
+ if(cable_clock==MAP_FAILED){perror("cable clock mmap");exit(17);}
+ atexit(cable_clock_finish);
+}
+static void cable_clock_step(unsigned field){
+ if(!cable_clock)return;
+ unsigned peer=cable_clock_seat^1;
+ atomic_store(cable_clock+cable_clock_seat,field+1);
+ while(!atomic_load(cable_clock+2+peer) && atomic_load(cable_clock+peer)<field+1){cable_pump();usleep(100);}
+}
+
 static int hexbyte(const char *p){ char b[3]={p[0],p[1],0}; return (int)strtol(b,NULL,16); }
 static int load_hex(const char *path){
   FILE *f=fopen(path,"r"); char line[1024]; uint32_t base=0; cu_state_cpu_t *s=cu_avr_get_state();
@@ -153,6 +182,7 @@ static uint32_t hash(uint32_t h,const uint8_t*p,unsigned n){while(n--)h=(h^*p++)
 static uint32_t pacing_start,pacing_cycles,frame_start,worst_frame;
 static unsigned min_sp=65535,track_stack,stress_mode,clipped_mode,visibility_mode,bad_transpose,lobby_captured;
 static void putword(cu_state_cpu_t*c,unsigned a,unsigned v){c->sram[a]=v;c->sram[a+1]=v>>8;}
+#include "celebration_probe.h"
 static void scene(cu_state_cpu_t*c){
  int cx=(int16_t)word(c,ENG_ADDR+CAMERA),cy=(int16_t)word(c,ENG_ADDR+CAMERA+2);
  for(unsigned i=0;i<11;i++){
@@ -230,6 +260,7 @@ static boole observe(auint pc){
  // CUzeBox cancels an execution hook with a sentinel address during reset.
  if(pc>=32768){oracle_active=0;painting=0;last_i=0;return FALSE;}
  cu_state_cpu_t*c=cu_avr_get_state();
+ goal_probe(c,pc);
  graphics_oracle(c,pc);
  uint32_t cycle=cu_avr_getcycle();
  if(painting && last_i){fore_cycles+=cycle-last_cycle;paint_hits[last_pc]+=cycle-last_cycle;}
@@ -305,7 +336,12 @@ static void snapshot(const char*path){colour_snapshot(path);}
 
 int main(int argc,char**argv){
  if(argc<3)return 2;clipped_mode=!strcmp(argv[2],"clipped");stress_mode=!strcmp(argv[2],"stress")||clipped_mode;visibility_mode=!strcmp(argv[2],"visibility");int pair=argc>3,host=!strcmp(argv[2],"server");
+ goal_probe_enabled=pair;
  if(pair){cable_fd=open_cable(argv[2],0);if(cable_fd<0)return 2;}else cable_closed=1;
+ if(pair){
+  const char*drop=getenv("SOCCER_CABLE_DROP_READY_ACK");cable_drop_ready_acks=drop?atoi(drop):0;
+  cable_clock_begin();
+ }
  if(!load_hex(argv[1]))return 2;
  memset(&headless_esp,0,sizeof headless_esp);headless_esp.serial_route=CU_ESP_SERIAL_TCP_SERIAL;headless_esp.uart_profile=CU_UART_PROFILE_FAST;
  memset(cu_avr_get_state()->eepr,255,2048);
@@ -338,18 +374,25 @@ int main(int argc,char**argv){
    else if(elapsed<14)buttons=0;
    else if(elapsed<20)buttons=CU_CTR_SNES_M_B;
   }
+  if(pair && state==1)buttons=goal_buttons(c,buttons,host?0:1);
   cu_ctr_setsnes(0,buttons);run_frame(&rows,&cycles);if(pair)cable_pump();
   c=cu_avr_get_state();state=c->sram[ENG_ADDR+GAMESTATE];
   if(state!=last || (pair && !(f%240))){printf("state=%u field=%u mode=%u connecting=%u tick=%u\n",state,f,word(c,PLATFORM+MODE),c->sram[PLATFORM+CONNECTING],word(c,ENG_ADDR+FRAMECOUNT));fflush(stdout);last=state;}
   if(f>60&&(rows!=262||cycles!=476840u)){bad++;if(bad<4)printf("timing field=%u rows=%u cycles=%u\n",f,rows,cycles);}
+  if(pair && f>700 && state==0 && !played){
+   fprintf(stderr,"Cable lobby returned to menu before kickoff: dropped_acks=%u\n",cable_dropped_acks);return 18;
+  }
   if(state==1)played=1;
   if(f==50)snapshot("menu.ppm");
   if(captured && restart && !restart_at){
    first_digest=digest;restart_at=f;found=captured=0;continue;
   }
-  if(captured){if(restart && digest!=first_digest){fprintf(stderr,"Restart changed initial state %08x != %08x\n",digest,first_digest);return 8;}
+  if(captured){goal_probe_finish(c);if(restart && digest!=first_digest){fprintf(stderr,"Restart changed initial state %08x != %08x\n",digest,first_digest);return 8;}
+   if(pair && (cable_drop_ready_acks || cable_drop_bytes)){fprintf(stderr,"Cable fault injection was not fully exercised\n");return 19;}
+   if(pair && cable_dropped_acks)printf("CABLE FAULT recovered %u lost READY_ACK packets\n",cable_dropped_acks);
    snapshot(clipped_mode?"clipped.ppm":stress_mode?"stress.ppm":visibility_mode?"visibility.ppm":"match.ppm");report_metrics();printf("PASS %s tick=%u hash=%08x bad_r1=%u bad_video=%u\n",argv[2],target,digest,bad_r1,bad);return !played||bad_r1||bad||bad_transpose||bad_tearing||oracle_errors||min_sp<DATA_END+128;}
   if(pair){
+   cable_clock_step(f);
    deadline.tv_nsec+=16666667;if(deadline.tv_nsec>=1000000000){deadline.tv_sec++;deadline.tv_nsec-=1000000000;}
    clock_nanosleep(CLOCK_MONOTONIC,TIMER_ABSTIME,&deadline,0);
   }

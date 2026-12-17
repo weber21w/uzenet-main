@@ -38,6 +38,11 @@ public:
     Person* pressingPlayer;
     Person* coveringPlayer;
     void prepareTactics();
+    uint8_t runner,runTicks;
+    enum { Shots, OnTarget, Passes, Completed };
+    uint8_t stats[4];
+    uint16_t possession;
+    void count(uint8_t stat);
 #else
     const int16_t* formation;
 #endif

@@ -34,12 +34,16 @@ def main():
                     if p.poll() is None:p.kill()
                     p.wait()
                 for log in logs:log.close()
-        hashes=[];seats=[]
+        hashes=[];seats=[];stats_hashes=[]
         for i in range(4):
             text=(output/f'console{i}.log').read_text();print(text,end='')
             matches=re.findall(r'PASS .*hash=([0-9a-f]+) local=(\d+) bad_r1=0 bad_video=0',text)
             assert len(matches)==1,matches
+            assert 'GOAL SKIP confirmed humans=4 mask=f' in text
             hashes.append(matches[0][0]);seats.append(int(matches[0][1]))
+            stats_hashes.extend(re.findall(r'STATS confirmed view=shown hash=([0-9a-f]+)',text))
         assert not any(codes) and len(set(hashes))==1 and set(seats)=={1,2,4,8},(codes,hashes,seats)
+        assert len(stats_hashes)==4 and len(set(stats_hashes))==1,stats_hashes
+        print('PASS shared statistics view and matching event/possession counters on four consoles')
         print('PASS four AVR consoles: distinct seats, distinct team selections, identical simulation hashes')
 if __name__=='__main__':main()

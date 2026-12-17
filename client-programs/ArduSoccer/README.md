@@ -1,7 +1,7 @@
 # ArduSoccer for Uzebox
 
 A port of James Howard's five-a-side ArduSoccer, preserving its original
-sprite shapes, five-a-side match rules, and scrolling pitch. The Uzebox
+footballer sprites, five-a-side match rules, and scrolling pitch. The Uzebox
 version shows a **136 × 80 colour** view, 6.25% wider and 25% taller than the original, with a
 30 FPS gameplay target. A separate **224 × 7** ROM-tile strip above it shows
 the score, timer, and network seat, leaving all 80 bitmap rows for gameplay.
@@ -51,9 +51,9 @@ the I/O setup then preserves midpoint instead of jumping from zero at the
 first audio interrupt. The shared SDK is unchanged; the build applies this
 startup hook to a local copy of the kernel core.
 
-The application uses **60,920 of 61,440 flash bytes**, leaving **520 bytes**
-before the bootloader reserve. Static SRAM is **3,684 bytes**. The default
-remains 136×80. All consoles need the same build 9 ROM.
+The application uses **61,420 of 61,440 flash bytes**, leaving **20 bytes**
+before the bootloader reserve. Static SRAM is **3,704 bytes**. The default
+remains 136×80. All consoles need the same build 14 ROM.
 Shared sprite masks and kit planes, unused large-font glyph removal, and the
 shared fanfare phrase make room for the gameplay additions without a RAM asset
 cache. The retained artwork is checked pixel-for-pixel against the original.
@@ -82,7 +82,7 @@ multiplayer results, `B:PLAY` starts the rematch vote and `X:SWAP` changes sides
   While holding L, press the shown face button to pass to that exact teammate.
   Offscreen recipients get their letter at the screen edge. Mapping follows
   roster order, skipping the current ball holder, and stays stable during possession.
-- R: switch footballers when out of possession.
+- R: switch footballers when out of possession. On results, L or R toggles statistics.
 - Start: pause/resume the match for every player together.
 - Menu: D-pad to select, B to confirm, A to go back.
 - Start + Select on controller 1: leave a match or cancel connection setup.
@@ -117,6 +117,140 @@ An airborne loose ball gets a hollow landing diamond on the pitch. Its estimate
 updates with the current trajectory; a post or wall bounce can change it. The
 ball is drawn above kits so it remains visible in crowded play, with human
 badges retaining priority.
+
+## Build 10 readability and pass-and-move
+
+The HUD labels both teams with an attacking arrow: `W` for white and `R` for
+red. The arrows reverse at halftime and remain correct after a rematch side
+swap. A small outlined underline at the ball carrier's feet distinguishes
+possession from the numbered human-selection badges. A queued first-touch
+action underlines that seat's badge until the action executes or expires.
+The full shot-power bar blinks when charge reaches its maximum.
+
+At a ready set piece, three dots indicate the direction of the held D-pad,
+or the kicker's facing direction if no direction is held. The cue appears
+after the restart delay, and hides while L's exact-recipient icons are shown.
+Pass assistance still marks its intended recipient separately.
+
+A successful outfield pass starts a one-second forward return run for the
+passer whenever that footballer is AI controlled. Human movement always takes
+priority; once control transfers to the receiver, the passer can offer a
+one-two return. Goalkeepers stay in position. A turnover, stoppage, pause or
+new match cancels the run; another pass from that team replaces it. The two
+teams each retain only a runner byte and a countdown byte, advanced on
+confirmed simulation ticks.
+
+The football has a seven-pixel dark outline, contrasting white panels and a
+compact ground shadow. The ball stays above kits and possession/aim markers;
+human badges retain priority.
+
+Keeping one compact text-rendering path instead of expanded copies makes room
+for these additions. Compared with build 9, the application uses 318 fewer
+flash bytes and four more static RAM bytes, with no extra input traffic.
+
+## Build 11 spherical checker animation
+
+The ball's checker texture is projected onto a sphere offline and rendered at
+an 8×8 grid of X/Y orientations. Sixty-four poses share 32 unique masks.
+Build 12 crops their three always-empty rows: five bytes per mask plus the
+64-byte lookup table, or 224 ROM bytes for all checker poses. Every retained
+pixel matches build 11, saving 96 asset bytes.
+The outline, highlight and shadow keep the same small, readable footprint.
+
+Two angle bytes track actual fixed-point ball travel on each confirmed gameplay
+tick. Horizontal movement rolls around Y, vertical movement rolls around X,
+and diagonal travel advances both. Reversing direction reverses the phase;
+subpixel travel accumulates before selecting the next pose. A full rotation
+corresponds to 32 pitch pixels. The pose is retained at rest or during pause,
+and camera scrolling does not affect it. Both loose-ball flight and dribbling
+contribute travel. Restart teleports are excluded because their repositioning
+happens after the movement sample. This is cosmetic rotation; match physics
+and input traffic use the same rules.
+
+Runtime rendering selects a pre-rendered mask with integer shifts and one ROM
+lookup. Projection, trigonometry and supersampling are confined to the Python
+asset generator. The two angle bytes are included in the static RAM total. `python3 tools/ball_spin_preview.py` writes
+an optional enlarged four-axis GIF; Pillow is needed only for that preview.
+Deploy only the `.uze`, which contains every orientation.
+
+## Build 12 passing, ball feedback and HUD
+
+Assisted passes penalize a receiver who has an active opponent within roughly
+24 pitch pixels, preferring an open teammate within the same aiming sector.
+Fallen or stunned opponents do not count as markers. Exact L+A/B/X/Y icon
+passes keep their explicit recipient, and unassisted human passes keep their
+chosen direction. Computer players also benefit from the receiver scoring.
+
+Fast loose balls get a short outlined white trail. Its placement follows the
+screen-space trajectory, including vertical flight, while the main ball stays
+above it. Slow or held balls have no trail. This uses existing velocity state.
+
+Y lofted passes use reverse spin at half the normal rolling rate while in
+flight and on lively rebounds. One flag byte distinguishes this from ordinary
+rolling. Settling, possession, another kick, or a match reset clears the flag.
+The flight path and pass strength are unchanged.
+
+The ROM HUD shows `CK`, `TI` or `GK` during a corner, throw or goal kick,
+including its pending restart delay. The timer blinks during the final ten
+seconds of each half while the match is playing; stoppage displays stay steady.
+If confirmed multiplayer input stalls for about 200 ms, a small `!` appears
+between the seat and red-team direction indicator. A successful input commit
+clears it. The warning writes one HUD tile without waiting for video or
+redrawing the pitch, so UART servicing continues promptly.
+
+These additions use one more static RAM byte than build 11. All graphics and
+state remain inside the single `.uze`; there are no new runtime SD files.
+
+## Build 13 shared celebration skip and own goals
+
+After a goal, press B once to vote for an early kickoff. Every human seat must
+confirm: one player in solo, both controllers or cable peers in two-player play,
+and all four consoles online. Votes use confirmed inputs and remain set for
+that goal, so pressing B again does not cancel them. A B button held from the
+shot does not count; release and press again. The celebration lasts at least
+one second. Without unanimity, the original five-second automatic restart
+remains available. The match clock stays frozen and the conceding side takes
+the kickoff; the score and network frame sequence are preserved.
+
+The HUD shows `Bn:N` during the celebration: for example, `B2:4` means two of
+four players have confirmed. `OG` appears in the restart-label area when the
+known last ball owner belongs to the conceding side. Normal goals and goals
+with no known last owner do not receive that label. Votes clear at kickoff,
+on each new goal and on a new match. Pause holds the celebration and its votes.
+
+The vote bits reuse the existing ready mask, and own-goal detection reuses
+existing scoring credit, so no additional static RAM is needed. Compact ball
+and shadow drawing helpers make room while retaining the fast radar path.
+Compared with build 12, these additions use 34 net application flash bytes.
+
+## Build 14 match statistics
+
+At full time, press **L or R** to toggle between the ready/rematch results and
+team statistics. Any human seat can change the shared page; the existing B
+rematch vote, X side swap, and A menu controls remain available on both pages.
+The score and selected team names appear above both teams' columns.
+
+- **SHOTS:** successful shoot actions, including charged and first-touch shots.
+- **ON TARGET:** those shots that score for the shooting team or are caught by
+  the opposing goalkeeper in that keeper's penalty box. A blocked shot or a
+  pass into the net is not counted as a shot on target; own goals are excluded.
+- **PASSES:** successful A, X, Y, and exact-icon pass attempts, including AI passes.
+- **COMPLETED:** the next recipient is a different player on the passing team.
+  Interceptions, self-recovery and a stoppage end the attempt. Reception counts
+  before an immediate first-touch kick; a repeated reception cannot count twice.
+- **POSS PCT:** percentage of controlled live-ball ticks. Loose-ball time,
+  stoppages, celebrations, pause and network waits are excluded. Empty matches
+  show 0/0; otherwise both displayed percentages add to 100.
+
+Event counters saturate at 255. Two 16-bit possession counters cover the full
+maximum-length match. Statistics persist through halftime, full time, page
+changes, side-swap votes and the rematch lobby, then clear when the next match
+starts. They use confirmed gameplay state in all four multiplayer modes.
+
+The additional state uses 13 SRAM bytes. Cached ROM minimap pitch markings and
+compact drawing helpers recover flash while preserving every border/dash pixel,
+the 60 Hz checkerboard presentation, artwork, audio and 136×80 framebuffer.
+The application grows by only 30 bytes compared with build 13.
 
 ## Match options, lobby, and rematches
 
@@ -254,6 +388,7 @@ checkout:
 ```sh
 CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/emulator_smoke.py
 CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/test_features.py
+CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/test_stats.py
 CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/test_tactics.py
 CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/test_audio.py
 CUZEBOX_ROOT=/path/to/cuzebox-ex UZENET_ROOT=/path/to/uzenet-main python3 tests/test_online.py
@@ -286,18 +421,48 @@ startup from zero, midpoint, and an inherited PWM value with stale voice RAM. It
 exhaustively checks all 195 reachable precedent states against the minimized
 90-state table. It exports an optional recording of actual AVR PWM output to
 `build/audio/avr-pwm.wav`.
+The statistics fixture checks 57 native AVR scenarios covering attempts,
+completions, interceptions, first-touch attribution, both teams and halves,
+keeper saves and own goals, saturation, controlled possession and stoppages,
+reset and results preservation, and fresh L/R input from all four seats. The
+layout audit also verifies all 48 statistics layouts, numeric values and
+zero/unequal/full possession. The four-console test opens the shared results
+statistics page through actual network inputs and compares all counters.
 The tactics fixture invokes the shipped AVR methods to verify lead/through/loft
 velocities, L-button priority, first-touch execution/expiry and seat isolation,
 predictive switching, teammate exclusion, separate pressing/cover roles,
 support positions, keeper reaction/trajectory/rebound/airborne saves, and the
-landing marker and ball visibility. Simulation hashes also include queued
-actions, which are advanced only by confirmed gameplay ticks.
+landing marker and ball visibility. Its 194 native scenarios and 16 complete-tick spin scenarios also verify both
+HUD attack arrows across halftime, carrier and queued-action cues, charge
+blinking, set-piece input/delay/modifier handling, rolling and stationary ball
+panels, and pass-run start/expiry/turnover/keeper exclusion/human priority and
+actual AI movement on both teams and halves, all 64 sphere orientations,
+eight-direction/reversed rolling, subpixel accumulation, phase wrap, and real
+loose/owned/airborne/paused/camera-only simulation ticks. New cases check marked
+receivers versus explicit/unassisted passes, loft backspin and resets, both
+halves' timer blink thresholds, active/pending restart labels, fast/slow/held/
+clipped flight trails, and bounded HUD-warning/recovery calls that preserve the
+bitmap. Goal cases additionally check fresh versus held B, unanimous and
+repeated votes, minimum/fallback timing, both scoring sides, normal/own/unknown
+last touches, vote counts and reset behavior. Simulation hashes also include
+both teams' run state and queued actions, which are advanced only by confirmed gameplay ticks.
 The dense online test also keeps the crowd looping during gameplay.
+The cable fixture shares a video-field clock between its two emulators, keeping
+host process scheduling from running one UART several fields ahead of its peer;
+AVR instruction timing and serialized UART frame timing are retained.
+The cable loss tests deliberately discard two complete READY acknowledgements
+from either endpoint and require both consoles to reach matching gameplay.
+The runtime keeps acknowledging a peer's READY retries after its own barrier
+completes, so a lost acknowledgement cannot strand the other console in the lobby.
 The online fixture starts a temporary localhost TLS/UDP Room with temporary test
 certificates and runs four consoles with different controls. A shared video
 clock keeps host process scheduling from creating artificial console-clock
 drift; UART serialization and the localhost TLS/UDP transport still run in
-the integration path. It compares game
+the integration path. Both the cable and online fixtures inject a shared
+own-goal celebration and drive staggered fresh votes through actual controller
+sampling and transport. They require a unanimous early restart, a frozen clock,
+the correct conceding-side kickoff, preserved scores, cleared votes and visible
+OG/vote feedback. It compares game
 state hashes at the same simulation tick, checks separate player selections,
 and checks bitmap/HUD pixel timing, steady two-field frame cadence, and AVR's
 zero register. It also verifies host settings,
@@ -314,12 +479,12 @@ UzeLink/ESP8266 hardware and public-server access still need testing.
 Current emulator measurements are approximately 30 FPS in single-player and
 the dense eleven-person rendering scene. The dense scene takes about 33.3 ms
 for the busiest measured update/wait/render cycle; painting fits in about 5.7 ms of
-the 6.0 ms blank interval. At least 281 bytes separate the observed stack from
-static data across the current local and four-console scenarios. Static SRAM use is 3,684 bytes, including one
+the 6.0 ms blank interval. At least 260 bytes separate the observed stack from
+static data across the current local and four-console scenarios. Static SRAM use is 3,704 bytes, including one
 2,720-byte two-plane match framebuffer and a 186-byte radar layer (180 pixel
 bytes plus six blank prefetch bytes). Network latency can reduce the rate of
-confirmed gameplay frames; paired cable tests observed roughly 26.8–30 FPS
-including input waits, and the four-console localhost Uzenet rematch observed
+confirmed gameplay frames; paired cable tests with the shared field clock
+observed 30.03 FPS, and the four-console localhost Uzenet rematch observed
 30.03 FPS, with zero missed simulation and display deadlines in normal and dense eleven-person
 four-console rematches. All
 four consoles reached matching hashes through the first
@@ -332,6 +497,9 @@ and dense four-console Uzenet rematches retained a steady two-field cadence
 with the ADPCM mixer, with zero missed simulation or display deadlines.
 
 Instrumented four-console localhost measurements (representative client):
+
+Historical baud comparison before build 10 (the current release rechecks the
+57600 default; 115200 remains an optional source build):
 
 | UART baud | Capture → UDP median | p95 | Worst | Controller latch → application |
 | --- | --- | --- | --- | --- |

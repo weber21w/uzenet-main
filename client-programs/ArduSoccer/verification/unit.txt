@@ -12,28 +12,30 @@ avr-objcopy -O ihex -R .eeprom build/ArduSoccer.elf build/ArduSoccer.hex
 	Year: 2026
 	Description: 136x80 colour soccer; icon passes, UzeLink and 4-player Uzenet
 	ESP8266: Supported
-	CRC32: 0x2cc330ef
-	Program size: 60920
+	CRC32: 0xc3c08ddd
+	Program size: 61420
 	Padding program area to 60K (+512-byte header)
 	Dependency file: build/network-build.dat
 	Dependency size: 16
 	Total Size(ROM+Header+Dependency): 61968
 python3 tools/package_rom.py verify dist/ArduSoccer.uze
-Verified single UZE: 60920 program bytes, 16 payload bytes, 61968 total
+Verified single UZE: 61420 program bytes, 16 payload bytes, 61968 total
 avr-size -C --mcu=atmega644 build/ArduSoccer.elf
 AVR Memory Usage
 ----------------
 Device: atmega644
 
-Program:   60920 bytes (93.0% Full)
+Program:   61420 bytes (93.7% Full)
 (.text + .data + .bootloader)
 
-Data:       3684 bytes (89.9% Full)
+Data:       3704 bytes (90.4% Full)
 (.data + .bss + .noinit)
 
 
 python3 tests/test_port.py
-Verified single UZE: 60920 program bytes, 16 payload bytes, 61968 total
+Verified single UZE: 61420 program bytes, 16 payload bytes, 61968 total
 PASS full-duplex: four seats, 1280 consumed frames, immutable retries, dropped uploads/events, held remotes, roster/backend/timeout/cancel; 2537 uploads
 PASS colour blitter: 190080 clipped bitmap/rectangle/colour-sprite cases, both planes and SRAM guards
 PASS packed art: 3474 sprite locations, all kits, every used large-font pixel unchanged
+PASS sphere atlas: 64 X/Y orientations, 32 shared masks, fixed rim, visible checker in both axes and diagonals
+PASS cached radar pitch: all border/dash pixels and prefetch padding preserved

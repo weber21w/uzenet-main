@@ -1105,6 +1105,9 @@ bool SerialLink_ExchangeInputs(uint16_t frame, uint8_t rawLocalInput,
 		return false;
 	}
 	SerialLink_PollInputPackets(frame);
+	// A peer can still be waiting for our READY_ACK after we enter gameplay.
+	// Re-acknowledge its retries if that acknowledgement was lost or truncated.
+	(void)SerialLink_ServiceReadyTx();
 	SerialLink_ServiceAbortTx();
 
 	// Frames before the normal input lead have no earlier sampling ticks.

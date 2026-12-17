@@ -25,6 +25,11 @@ public:
 	bool isInsideTopNet();
 	bool isInsideBottomNet();
 #ifdef UZEBOX
+    uint8_t rollX,rollY,backspin;
+    // 0: no attempt; 1/2: White/Red pass; 3/4: White/Red shot.
+    uint8_t flight;
+    void recordKick(bool shot);
+    void roll(int16_t oldX,int16_t oldY);
     void project(uint8_t ticks,int16_t& outX,int16_t& outY);
     void landingPoint(int16_t& outX,int16_t& outY);
     uint8_t goalIntercept(int16_t goalY,int16_t& outX);

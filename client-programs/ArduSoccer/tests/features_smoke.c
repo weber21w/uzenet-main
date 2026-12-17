@@ -4,10 +4,11 @@
 #undef main
 #include <assert.h>
 static unsigned kind,passes_checked,charged_checked,held_checked,failed;
-static unsigned ui_scene,ui_texts,ui_frames;
+static unsigned ui_scene,ui_texts,ui_frames,stats_texts,ui_render_scene;
 static uint8_t ui_ink[WIDTH*HEIGHT];
 static void layout_scene(cu_state_cpu_t*c){
- c->sram[ENG_ADDR+GAMESTATE]=0;
+ ui_render_scene=ui_scene;
+ c->sram[ENG_ADDR+GAMESTATE]=0;c->sram[ENG_ADDR+LOBBY_SELECTION]=0;
  c->sram[ENG_ADDR+CONFIGURED]=1;c->sram[ENG_ADDR+READY]=10;
  c->sram[ENG_ADDR+SESSION_PLAYERS]=4;
  c->sram[ENG_ADDR+SETTINGS+3]=c->sram[ENG_ADDR+SETTINGS+4]=2;
@@ -18,7 +19,14 @@ static void layout_scene(cu_state_cpu_t*c){
   c->sram[ENG_ADDR+SESSION_PLAYERS]=ui_scene==4?2:4;
  }
  if(ui_scene>=6){
-  unsigned n=ui_scene-6;
+  unsigned n=ui_scene>=54?ui_scene-54:ui_scene-6;
+  if(ui_scene>=54){
+   c->sram[ENG_ADDR+LOBBY_SELECTION]=1;
+   const unsigned samples[4]={0,255,127,200};
+   for(unsigned t=0;t<2;t++)for(unsigned i=0;i<4;i++)c->sram[ENG_ADDR+TEAMS+t*TEAM_SIZE+STATS+i]=samples[(i+t)%4];
+   putword(c,ENG_ADDR+TEAMS+POSSESSION,n%3==2?18000:n%3==1?1:0);
+   putword(c,ENG_ADDR+TEAMS+TEAM_SIZE+POSSESSION,n%3==1?2:0);
+  }
   c->sram[ENG_ADDR+GAMESTATE]=3;
   c->sram[ENG_ADDR+SETTINGS+3]=(n/3)/4;c->sram[ENG_ADDR+SETTINGS+4]=(n/3)%4;
   const char* scores[]={"4-2","12-34","255-255"};
@@ -31,6 +39,16 @@ static void audit_text(cu_state_cpu_t*c){
  unsigned data=c->crom[font]|c->crom[font+1]<<8,w=c->crom[font+2],h=c->crom[font+3];
  unsigned spacing=c->crom[font+4],space=c->crom[font+5],stride=(w+7)/8;
  ui_texts++;
+ if(ui_render_scene>=54 && y>=28 && y<=64 && (x==8||x==104)){
+  unsigned row=(y-28)/9,t=x==104,n=ui_render_scene-54;
+  const unsigned samples[4]={0,255,127,200};
+  unsigned expected=row<4?samples[(row+t)%4]:n%3==0?0:n%3==2?(t?0:100):(t?67:33);
+  char expected_text[5],actual[5];snprintf(expected_text,sizeof expected_text,"%u",expected);
+  for(unsigned j=0;j<4;j++)actual[j]=c->sram[(text+j)&4095];actual[4]=0;
+  if(!c->iors[12] || strcmp(actual,expected_text))fprintf(stderr,"Stats UI scene=%u x=%d y=%d actual=%.4s expected=%s\n",ui_render_scene,x,y,actual,expected_text);
+  assert(c->iors[12] && !strcmp(actual,expected_text));stats_texts++;
+ }
+
  for(unsigned guard=0;guard<40;guard++){
   unsigned ch=c->iors[12]?c->sram[(text++)&4095]:c->crom[text++];if(!ch)return;
   if(ch==' '){x+=space;continue;}
@@ -81,6 +99,7 @@ static boole feature_hook(auint pc){
    if(ui_scene==5)snapshot("lobby-safe.ppm");
    if(ui_scene==30)snapshot("results-safe.ppm");
    if(ui_scene==53)snapshot("results-three-digits-safe.ppm");
+   if(ui_scene==101)snapshot("statistics-safe.ppm");
   }
  }
  if(kind==1 && pc==UPDATE_PC && c->sram[ENG_ADDR+GAMESTATE]==1){
@@ -120,7 +139,7 @@ int main(int argc,char**argv){
   cu_state_cpu_t*c=cu_avr_get_state();unsigned state=c->sram[ENG_ADDR+GAMESTATE],tick=word(c,ENG_ADDR+FRAMECOUNT);auint buttons=0;unsigned rows;uint32_t cycles;
   if(kind==4){
    ui_scene=f<60?0:(f-60)/6;
-   if(ui_scene>=54){assert(ui_texts>500 && ui_frames>100);puts("PASS UI: title/network/options/pause/lobbies and all 16 team-name pairs, 1/2/3-digit scores; every ink pixel inside 8px margins with no text overlap");return 0;}
+   if(ui_scene>=102){assert(ui_texts>500 && ui_frames>100 && stats_texts>=480);puts("PASS UI: statistics including zero/unequal/full possession and three-digit counters; title/network/options/pause/lobbies and all 16 team-name pairs, 1/2/3-digit scores; every ink pixel inside 8px margins with no text overlap");return 0;}
   }else if(kind==3){
    if((f>=60&&f<66)||(f>=80&&f<86)||(f>=100&&f<106))buttons=CU_CTR_SNES_M_DOWN;
    if(f>=120&&f<126)buttons=CU_CTR_SNES_M_B;

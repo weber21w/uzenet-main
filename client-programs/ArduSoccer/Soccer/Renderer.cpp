@@ -4,6 +4,9 @@
 #include "Renderer.h"
 #include "MathsFunctions.h"
 #ifdef UZEBOX
+#include "Controls.h"
+#endif
+#ifdef UZEBOX
 #include "../Uzebox/Generated/ColourAssets.inc.h"
 #else
 #include "Generated/Pitch.inc.h"
@@ -102,9 +105,9 @@ void Renderer::draw()
         lx-=engine.camera.x;ly-=engine.camera.y;
         drawBitmap(lx-3,ly-3,edge,7,7,0);drawBitmap(lx-2,ly-2,ink,5,5,1);
     }
+    drawPassTargets();
     drawBall();
     drawPlayerIndicators();
-    drawPassTargets();
 #else
     if (engine.match.shouldAllowKicking()) {
         drawOffScreenArrow(&engine.teams[WHITE_TEAM]);
@@ -157,8 +160,22 @@ void Renderer::draw()
 
 #ifdef UZEBOX
     drawHudText(engine.match.scoreText,0);
+    hudTiles[9]=35;hudTiles[10]=40+engine.match.matchHalf; // W and its attack arrow
+    hudTiles[17]=30;hudTiles[18]=41-engine.match.matchHalf; // R and its attack arrow
     if (Platform.mode == UzeboxPlatform::OnlineFour || Platform.mode == UzeboxPlatform::LinkHost || Platform.mode == UzeboxPlatform::LinkJoin) {
         char seat[3]={'P',(char)('1'+Platform.localSeat),0};drawHudText(seat,13);
+    }
+    static const uint8_t restartTags[] PROGMEM={15,23,32,21,19,23}; // CK, TI, GK
+    uint8_t restart=(engine.match.state==Match::Queued?engine.match.queuedState:engine.match.state)-Match::Corner;
+    if(restart<3){
+        hudTiles[20]=pgm_read_byte(restartTags+restart*2);
+        hudTiles[21]=pgm_read_byte(restartTags+restart*2+1);
+    }
+    if(engine.match.state==Match::Scored){
+        if(engine.ball.lastOwner && !engine.match.electedKicker){hudTiles[20]=27;hudTiles[21]=19;} // OG
+        uint8_t votes=engine.readyMask,count=0;
+        while(votes){count+=votes&1;votes>>=1;}
+        hudTiles[5]=14;hudTiles[6]=3+count;hudTiles[7]=2;hudTiles[8]=3+engine.sessionPlayers; // Bn:N
     }
     const char* timer=engine.match.getMatchTimeString();
     drawHudText(timer,28-strlen(timer));
@@ -260,6 +277,10 @@ void Renderer::drawUpperGoal()
 }
 
 
+
+#ifdef UZEBOX
+__attribute__((optimize("Os"),noinline,noclone))
+#endif
 int Renderer::getSortPosition(uint8_t drawable)
 {
 	switch (drawable)
@@ -277,6 +298,9 @@ int Renderer::getSortPosition(uint8_t drawable)
 	}
 }
 
+#ifdef UZEBOX
+__attribute__((optimize("Os"),noinline,noclone))
+#endif
 void Renderer::drawBall()
 {
 	int outX = engine.ball.x - engine.camera.x - 4;
@@ -291,10 +315,26 @@ void Renderer::drawBall()
 	if (outY <= -8)
 		return;
 
+#ifdef UZEBOX
+    if(!engine.ball.owner && estimateMagnitude(engine.ball.velocityX,engine.ball.velocityY)>=72){
+        int16_t tx=outX+3-(engine.ball.velocityX>>4);
+        int16_t ty=outY+3-((engine.ball.velocityY-engine.ball.velocityZ)>>4);
+        fillRect(tx-1,ty-1,4,3,0);fillRect(tx,ty,2,1,1);
+    }
+#endif
 	drawBitmap(outX, outY, ballSpriteMask, 8, 8, 0);
+#ifdef UZEBOX
+    uint8_t pose=(engine.ball.rollX&0xe0)>>2 | (engine.ball.rollY>>5);
+    uint8_t frame=pgm_read_byte(ballFrameMap+pose);
+    drawBitmap(outX,outY+1,ballSprite+frame*5,8,5,1);
+#else
 	drawBitmap(outX, outY, ballSprite, 8, 8, 1);
+#endif
 }
 
+#ifdef UZEBOX
+__attribute__((optimize("Os"),noinline,noclone))
+#endif
 void Renderer::drawBallShadow()
 {
 	int outX = engine.ball.x - engine.camera.x - 4;
@@ -373,6 +413,10 @@ void Renderer::drawPerson(int index)
 #endif
 }
 
+// Keep one compact text path; pixel compositing still uses the fast blitters.
+#ifdef UZEBOX
+__attribute__((optimize("Os"),noinline,noclone))
+#endif
 void Renderer::drawText(const Font& font, const char* text, int16_t x, int16_t y, uint8_t colour, bool isRAMString)
 {
 	const uint8_t* fontData = (const uint8_t*) pgm_read_ptr(&font.fontData);
@@ -466,6 +510,7 @@ void Renderer::drawOffScreenArrow(Team* team)
 // Indicators are a final pass, so neighbouring sprites cannot cover a badge.
 // Each canonical seat owns a lane on each edge; four offscreen players remain
 // distinguishable even when they are all beyond the same corner.
+__attribute__((optimize("Os"),noinline,noclone))
 void Renderer::drawPlayerIndicators()
 {
     for(uint8_t t=0;t<2;t++) {
@@ -501,6 +546,9 @@ void Renderer::drawPlayerIndicators()
                 drawText(smallFont,label,x+1,y,local?0:1,true);
                 drawBitmap(x-1,y+8,selectionArrowSprite,8,8,1);
             }
+            uint16_t queued=queuedActions[slot];
+            if(queued && ((queued>>7)&15)==person->index)
+                fillRect(x+1,y+7,5,1,local?0:1);
         }
     }
 }
@@ -520,12 +568,44 @@ static void radarPixel(uint8_t x,uint8_t y,uint8_t colour) {
 static void radarRect(uint8_t x,uint8_t y,uint8_t w,uint8_t h,uint8_t colour) {
     for(uint8_t r=0;r<h;r++)for(uint8_t c=0;c<w;c++)radarPixel(x+c,y+r,colour);
 }
+__attribute__((optimize("Os"),noinline,noclone))
 void Renderer::drawRadar()
 {
-    memset(radarPixels,0,186);
-    for(uint8_t y=0;y<30;y++){radarPixel(0,y,2);radarPixel(23,y,2);}
-    for(uint8_t x=0;x<24;x++){radarPixel(x,0,2);radarPixel(x,29,2);}
-    for(uint8_t x=2;x<23;x+=3)radarPixel(x,15,2);
+    // Constant pitch markings avoid rebuilding the same border every tick.
+    static const uint8_t base[186] PROGMEM={
+        0,255,0,255,0,255,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,164,0,146,0,73,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,128,0,0,0,1,
+        0,255,0,255,0,255,
+        0,0,0,0,0,0,
+    };
+    memcpy_P(radarPixels,base,sizeof base);
     for(uint8_t i=0;i<PLAYERS_PER_TEAM*2;i++) {
         Person& person=engine.people[i];
         int16_t px=person.x,py=person.y;
@@ -548,12 +628,24 @@ void Renderer::drawRadar()
 #endif
 
 #ifdef UZEBOX
+__attribute__((optimize("Os"),noinline,noclone))
 void Renderer::drawPassTargets()
 {
     Person* owner=engine.ball.owner;
-    if(!owner || !owner->isSelectedPlayer() || !engine.match.shouldAllowKicking())return;
+    if(!owner)return;
+    int16_t feetX=owner->x-engine.camera.x,feetY=owner->y-engine.camera.y-owner->z;
+    fillRect(feetX-3,feetY+1,7,3,0);fillRect(feetX-2,feetY+2,5,1,1);
+    if(!owner->isSelectedPlayer() || !engine.match.shouldAllowKicking())return;
     uint8_t slot=owner->getTeam()->inputSlot(owner);
-    if(Platform.readInput(slot)&Input_Btn_L) {
+    uint16_t input=Platform.readInput(slot);
+    uint8_t direction=pgm_read_byte(inputToDirection+(input&15));
+    if(direction==NoDirection)direction=owner->direction;
+    if(engine.match.state!=Match::Playing && !(input&Input_Btn_L)){
+        int8_t dx,dy;Person::getDirectionOffset(direction,dx,dy);
+        for(uint8_t n=7;n<14;n+=3)
+            fillRect(engine.ball.x-engine.camera.x+dx*n,engine.ball.y-engine.camera.y+dy*n,2,2,1);
+    }
+    if(input&Input_Btn_L) {
         for(uint8_t icon=0;icon<4;icon++) {
             Person* target=owner->iconTarget(icon);
             if(!target)continue;
@@ -568,13 +660,6 @@ void Renderer::drawPassTargets()
             fillRect(x,y,7,9,1);drawText(smallFont,label,x+1,y,0,true);
         }
     } else if(engine.settings.flags&Engine::AimAssist) {
-        uint16_t input=Platform.readInput(slot);
-        uint8_t direction=owner->direction;
-        if(input&15) {
-            int16_t dx=(input&Input_Dpad_Right?1:0)-(input&Input_Dpad_Left?1:0);
-            int16_t dy=(input&Input_Dpad_Down?1:0)-(input&Input_Dpad_Up?1:0);
-            direction=calculateFacingDirection(0,0,dx,dy);
-        }
         Person* target=owner->passTarget(direction);
         if(target && target->isOnScreen()) {
             int16_t x=target->x-engine.camera.x,y=target->y-engine.camera.y;
@@ -583,7 +668,8 @@ void Renderer::drawPassTargets()
     }
     if(owner->shotCharge) {
         int16_t x=owner->x-engine.camera.x-8,y=owner->y-engine.camera.y+3;
-        fillRect(x,y,17,3,0);fillRect(x,y,owner->shotCharge/2+1,2,1);
+        fillRect(x,y,17,3,0);
+        if(owner->shotCharge<30 || !(engine.frameCount&4))fillRect(x,y,owner->shotCharge/2+1,2,1);
     }
 }
 #endif

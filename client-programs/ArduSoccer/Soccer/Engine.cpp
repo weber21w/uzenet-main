@@ -182,6 +182,9 @@ void Engine::update()
 	{
 	case GameState_Playing:
 		{
+#ifdef UZEBOX
+            int16_t oldBallX=ball.fixedX,oldBallY=ball.fixedY;
+#endif
 			ball.update();
 #ifdef UZEBOX
             tickQueuedActions();
@@ -193,6 +196,12 @@ void Engine::update()
 				people[n].update();
 			}
 
+#ifdef UZEBOX
+            // Include both loose-ball physics and owner/dribble movement.
+            // Restarts teleport the ball later in match.update(), so those
+            // teleports and camera scroll never count as rolling distance.
+            ball.roll(oldBallX,oldBallY);
+#endif
 			match.update();
 			teams[WHITE_TEAM].update();
 			teams[BLACK_TEAM].update();

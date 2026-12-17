@@ -3,6 +3,8 @@
 
 #include "Defines.h"
 
+extern const uint8_t inputToDirection[16] PROGMEM;
+
 class Team;
 
 class Person
@@ -46,6 +48,7 @@ public:
     bool controlActions(uint16_t input,uint16_t& pressed,uint8_t facing);
     bool useQueuedAction();
     void performAction(uint8_t action,uint8_t facing);
+    void startPassRun(uint8_t kind);
 #endif
 	Team* getTeam();
 	void takeBall();

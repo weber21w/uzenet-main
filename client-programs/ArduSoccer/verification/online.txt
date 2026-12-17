@@ -4,122 +4,131 @@ console0 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=4
 console0 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=4
 console0 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=4
 console0 field=540 state=1 mode=4 tick=72 endpoint=4 error=0 local=4
+GOAL SKIP confirmed humans=4 mask=f tick=119 clock=frozen OG=shown
 console0 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=4
 console0 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=4
 console0 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=4
 console0 field=900 state=1 mode=4 tick=239 endpoint=4 error=0 local=4
-ROUND1 console0 hash=ec545171 pause=1 rules=shared
+ROUND1 console0 hash=7fbcc243 pause=1 rules=shared
 console0 field=943 state=3 mode=4 tick=261 endpoint=4 error=0 local=4
-console0 field=994 state=2 mode=4 tick=261 endpoint=4 error=0 local=4
+STATS confirmed view=shown hash=29ab0b72 attempts=2 controlled_ticks=47
+console0 field=1024 state=2 mode=4 tick=261 endpoint=4 error=0 local=4
 console0 field=1080 state=2 mode=4 tick=261 endpoint=4 error=0 local=4
-console0 field=1204 state=1 mode=4 tick=0 endpoint=4 error=0 local=4
-console0 field=1260 state=1 mode=4 tick=27 endpoint=4 error=0 local=4
-console0 field=1440 state=1 mode=4 tick=117 endpoint=4 error=0 local=4
-METRICS 30.03 fps, worst work 17.91 ms, stack margin 281 bytes
-CADENCE ticks=161 missed=0 longest=2 fields
+console0 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=4
+console0 field=1260 state=1 mode=4 tick=12 endpoint=4 error=0 local=4
+console0 field=1440 state=1 mode=4 tick=102 endpoint=4 error=0 local=4
+METRICS 30.03 fps, worst work 17.97 ms, stack margin 264 bytes
+CADENCE ticks=160 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=160 missed=0 longest=2 fields
-RADAR phases=637920/639360 unchanged-layer pairs=443
-COMPOSITORS calls=72771 errors=0
-COLOUR pixels=36578304 errors=0 torn=0 paint=4.96 ms
-CPU paint 4.21 ms
-LATENCY latch_to_capture n=684 median=0.078 p95=0.089 worst=0.099 ms
-LATENCY capture_to_uart_queued n=684 median=0.060 p95=0.060 worst=0.060 ms
-LATENCY capture_to_esp n=684 median=3.196 p95=3.642 worst=3.829 ms
-LATENCY capture_to_udp n=684 median=3.196 p95=3.642 worst=3.829 ms
-LATENCY capture_to_confirmed n=684 median=18.545 p95=29.795 worst=29.822 ms
-LATENCY latch_to_apply n=684 median=66.674 p95=66.685 worst=66.687 ms
-PASS console0 tick=180 hash=13575ee0 local=4 bad_r1=0 bad_video=0
+RADAR phases=637920/637920 unchanged-layer pairs=443
+COMPOSITORS calls=70974 errors=0
+COLOUR pixels=37254816 errors=0 torn=0 paint=5.02 ms
+CPU paint 4.26 ms
+LATENCY latch_to_capture n=698 median=0.078 p95=0.089 worst=0.099 ms
+LATENCY capture_to_uart_queued n=698 median=0.060 p95=0.060 worst=0.060 ms
+LATENCY capture_to_esp n=698 median=3.197 p95=3.646 worst=3.815 ms
+LATENCY capture_to_udp n=698 median=3.197 p95=3.646 worst=3.815 ms
+LATENCY capture_to_confirmed n=698 median=18.550 p95=29.798 worst=29.908 ms
+LATENCY latch_to_apply n=698 median=66.674 p95=66.686 worst=66.687 ms
+PASS console0 tick=180 hash=fdb1feab local=4 bad_r1=0 bad_video=0
 console1 field=0 state=0 mode=0 tick=0 endpoint=0 error=0 local=0
-console1 field=176 state=2 mode=4 tick=80 endpoint=4 error=0 local=2
+console1 field=174 state=2 mode=4 tick=80 endpoint=4 error=0 local=2
 console1 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=2
 console1 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=2
 console1 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=2
 console1 field=540 state=1 mode=4 tick=72 endpoint=4 error=0 local=2
+GOAL SKIP confirmed humans=4 mask=f tick=119 clock=frozen OG=shown
 console1 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=2
 console1 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=2
 console1 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=2
 console1 field=900 state=1 mode=4 tick=239 endpoint=4 error=0 local=2
-ROUND1 console1 hash=ec545171 pause=1 rules=shared
+ROUND1 console1 hash=7fbcc243 pause=1 rules=shared
 console1 field=943 state=3 mode=4 tick=261 endpoint=4 error=0 local=2
-console1 field=994 state=2 mode=4 tick=261 endpoint=4 error=0 local=2
+STATS confirmed view=shown hash=29ab0b72 attempts=2 controlled_ticks=47
+console1 field=1024 state=2 mode=4 tick=261 endpoint=4 error=0 local=2
 console1 field=1080 state=2 mode=4 tick=261 endpoint=4 error=0 local=2
-console1 field=1204 state=1 mode=4 tick=0 endpoint=4 error=0 local=2
-console1 field=1260 state=1 mode=4 tick=27 endpoint=4 error=0 local=2
-console1 field=1440 state=1 mode=4 tick=117 endpoint=4 error=0 local=2
-METRICS 30.03 fps, worst work 17.90 ms, stack margin 281 bytes
-CADENCE ticks=161 missed=0 longest=2 fields
+console1 field=1235 state=1 mode=4 tick=0 endpoint=4 error=0 local=2
+console1 field=1260 state=1 mode=4 tick=12 endpoint=4 error=0 local=2
+console1 field=1440 state=1 mode=4 tick=102 endpoint=4 error=0 local=2
+METRICS 30.03 fps, worst work 17.97 ms, stack margin 266 bytes
+CADENCE ticks=160 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=160 missed=0 longest=2 fields
-RADAR phases=637920/639360 unchanged-layer pairs=443
-COMPOSITORS calls=72886 errors=0
-COLOUR pixels=36578304 errors=0 torn=0 paint=4.96 ms
-CPU paint 4.21 ms
-LATENCY latch_to_capture n=684 median=0.078 p95=0.090 worst=0.100 ms
-LATENCY capture_to_uart_queued n=684 median=0.060 p95=0.060 worst=0.060 ms
-LATENCY capture_to_esp n=684 median=3.197 p95=3.644 worst=3.825 ms
-LATENCY capture_to_udp n=684 median=3.197 p95=3.644 worst=3.825 ms
-LATENCY capture_to_confirmed n=684 median=18.548 p95=29.794 worst=29.838 ms
-LATENCY latch_to_apply n=684 median=66.674 p95=66.686 worst=66.687 ms
-PASS console1 tick=180 hash=13575ee0 local=2 bad_r1=0 bad_video=0
+RADAR phases=637920/637920 unchanged-layer pairs=443
+COMPOSITORS calls=71114 errors=0
+COLOUR pixels=37254816 errors=0 torn=0 paint=5.03 ms
+CPU paint 4.27 ms
+LATENCY latch_to_capture n=698 median=0.078 p95=0.089 worst=0.100 ms
+LATENCY capture_to_uart_queued n=698 median=0.060 p95=0.060 worst=0.060 ms
+LATENCY capture_to_esp n=698 median=3.195 p95=3.646 worst=3.828 ms
+LATENCY capture_to_udp n=698 median=3.195 p95=3.646 worst=3.828 ms
+LATENCY capture_to_confirmed n=698 median=18.551 p95=29.804 worst=29.869 ms
+LATENCY latch_to_apply n=698 median=66.674 p95=66.686 worst=66.687 ms
+PASS console1 tick=180 hash=fdb1feab local=2 bad_r1=0 bad_video=0
 console2 field=0 state=0 mode=0 tick=0 endpoint=0 error=0 local=0
-console2 field=176 state=2 mode=4 tick=80 endpoint=4 error=0 local=1
+console2 field=174 state=2 mode=4 tick=80 endpoint=4 error=0 local=1
 console2 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=1
 console2 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=1
 console2 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=1
 console2 field=540 state=1 mode=4 tick=72 endpoint=4 error=0 local=1
+GOAL SKIP confirmed humans=4 mask=f tick=119 clock=frozen OG=shown
 console2 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=1
 console2 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=1
 console2 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=1
 console2 field=900 state=1 mode=4 tick=239 endpoint=4 error=0 local=1
-ROUND1 console2 hash=ec545171 pause=1 rules=shared
+ROUND1 console2 hash=7fbcc243 pause=1 rules=shared
 console2 field=943 state=3 mode=4 tick=261 endpoint=4 error=0 local=1
-console2 field=994 state=2 mode=4 tick=261 endpoint=4 error=0 local=1
+STATS confirmed view=shown hash=29ab0b72 attempts=2 controlled_ticks=47
+console2 field=1024 state=2 mode=4 tick=261 endpoint=4 error=0 local=1
 console2 field=1080 state=2 mode=4 tick=261 endpoint=4 error=0 local=1
-console2 field=1204 state=1 mode=4 tick=0 endpoint=4 error=0 local=1
-console2 field=1260 state=1 mode=4 tick=27 endpoint=4 error=0 local=1
-console2 field=1440 state=1 mode=4 tick=117 endpoint=4 error=0 local=1
-METRICS 30.03 fps, worst work 17.90 ms, stack margin 281 bytes
-CADENCE ticks=161 missed=0 longest=2 fields
+console2 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=1
+console2 field=1260 state=1 mode=4 tick=12 endpoint=4 error=0 local=1
+console2 field=1440 state=1 mode=4 tick=102 endpoint=4 error=0 local=1
+METRICS 30.03 fps, worst work 17.97 ms, stack margin 266 bytes
+CADENCE ticks=160 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=160 missed=0 longest=2 fields
-RADAR phases=637920/639360 unchanged-layer pairs=443
-COMPOSITORS calls=72802 errors=0
-COLOUR pixels=36578304 errors=0 torn=0 paint=4.96 ms
-CPU paint 4.21 ms
-LATENCY latch_to_capture n=684 median=0.077 p95=0.089 worst=0.099 ms
-LATENCY capture_to_uart_queued n=684 median=0.060 p95=0.060 worst=0.060 ms
-LATENCY capture_to_esp n=684 median=3.197 p95=3.644 worst=3.813 ms
-LATENCY capture_to_udp n=684 median=3.197 p95=3.644 worst=3.813 ms
-LATENCY capture_to_confirmed n=684 median=18.658 p95=29.804 worst=51.154 ms
-LATENCY latch_to_apply n=684 median=66.674 p95=66.685 worst=66.687 ms
-PASS console2 tick=180 hash=13575ee0 local=1 bad_r1=0 bad_video=0
+RADAR phases=637920/637920 unchanged-layer pairs=443
+COMPOSITORS calls=71083 errors=0
+COLOUR pixels=37254816 errors=0 torn=0 paint=5.03 ms
+CPU paint 4.27 ms
+LATENCY latch_to_capture n=698 median=0.078 p95=0.089 worst=0.100 ms
+LATENCY capture_to_uart_queued n=698 median=0.060 p95=0.060 worst=0.060 ms
+LATENCY capture_to_esp n=698 median=3.194 p95=3.645 worst=3.815 ms
+LATENCY capture_to_udp n=698 median=3.194 p95=3.645 worst=3.815 ms
+LATENCY capture_to_confirmed n=698 median=18.554 p95=29.799 worst=51.129 ms
+LATENCY latch_to_apply n=698 median=66.674 p95=66.686 worst=66.687 ms
+PASS console2 tick=180 hash=fdb1feab local=1 bad_r1=0 bad_video=0
 console3 field=0 state=0 mode=0 tick=0 endpoint=0 error=0 local=0
-console3 field=176 state=2 mode=4 tick=80 endpoint=4 error=0 local=8
+console3 field=174 state=2 mode=4 tick=80 endpoint=4 error=0 local=8
 console3 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=8
 console3 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=8
 console3 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=8
 console3 field=540 state=1 mode=4 tick=72 endpoint=4 error=0 local=8
+GOAL SKIP confirmed humans=4 mask=f tick=119 clock=frozen OG=shown
 console3 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=8
 console3 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=8
 console3 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=8
 console3 field=900 state=1 mode=4 tick=239 endpoint=4 error=0 local=8
-ROUND1 console3 hash=ec545171 pause=1 rules=shared
+ROUND1 console3 hash=7fbcc243 pause=1 rules=shared
 console3 field=943 state=3 mode=4 tick=261 endpoint=4 error=0 local=8
-console3 field=994 state=2 mode=4 tick=261 endpoint=4 error=0 local=8
+STATS confirmed view=shown hash=29ab0b72 attempts=2 controlled_ticks=47
+console3 field=1024 state=2 mode=4 tick=261 endpoint=4 error=0 local=8
 console3 field=1080 state=2 mode=4 tick=261 endpoint=4 error=0 local=8
-console3 field=1204 state=1 mode=4 tick=0 endpoint=4 error=0 local=8
-console3 field=1260 state=1 mode=4 tick=27 endpoint=4 error=0 local=8
-console3 field=1440 state=1 mode=4 tick=117 endpoint=4 error=0 local=8
-METRICS 30.03 fps, worst work 17.90 ms, stack margin 281 bytes
-CADENCE ticks=161 missed=0 longest=2 fields
+console3 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=8
+console3 field=1260 state=1 mode=4 tick=12 endpoint=4 error=0 local=8
+console3 field=1440 state=1 mode=4 tick=102 endpoint=4 error=0 local=8
+METRICS 30.03 fps, worst work 17.98 ms, stack margin 266 bytes
+CADENCE ticks=160 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=160 missed=0 longest=2 fields
-RADAR phases=637920/639360 unchanged-layer pairs=443
-COMPOSITORS calls=72821 errors=0
-COLOUR pixels=36578304 errors=0 torn=0 paint=4.96 ms
-CPU paint 4.21 ms
-LATENCY latch_to_capture n=684 median=0.078 p95=0.089 worst=0.099 ms
-LATENCY capture_to_uart_queued n=684 median=0.060 p95=0.060 worst=0.060 ms
-LATENCY capture_to_esp n=684 median=3.197 p95=3.641 worst=3.830 ms
-LATENCY capture_to_udp n=684 median=3.197 p95=3.641 worst=3.830 ms
-LATENCY capture_to_confirmed n=684 median=18.551 p95=29.795 worst=29.874 ms
-LATENCY latch_to_apply n=684 median=66.674 p95=66.686 worst=66.687 ms
-PASS console3 tick=180 hash=13575ee0 local=8 bad_r1=0 bad_video=0
+RADAR phases=637920/637920 unchanged-layer pairs=443
+COMPOSITORS calls=71062 errors=0
+COLOUR pixels=37254816 errors=0 torn=0 paint=5.03 ms
+CPU paint 4.27 ms
+LATENCY latch_to_capture n=698 median=0.078 p95=0.089 worst=0.099 ms
+LATENCY capture_to_uart_queued n=698 median=0.060 p95=0.060 worst=0.060 ms
+LATENCY capture_to_esp n=698 median=3.198 p95=3.647 worst=3.827 ms
+LATENCY capture_to_udp n=698 median=3.198 p95=3.647 worst=3.827 ms
+LATENCY capture_to_confirmed n=698 median=18.541 p95=29.800 worst=29.854 ms
+LATENCY latch_to_apply n=698 median=66.674 p95=66.685 worst=66.687 ms
+PASS console3 tick=180 hash=fdb1feab local=8 bad_r1=0 bad_video=0
+PASS shared statistics view and matching event/possession counters on four consoles
 PASS four AVR consoles: distinct seats, distinct team selections, identical simulation hashes

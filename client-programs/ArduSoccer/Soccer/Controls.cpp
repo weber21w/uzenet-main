@@ -6,7 +6,10 @@
 // Each seat has an action, facing direction, receiver identity and two-tick
 // lifetime. Only confirmed simulation inputs write this state, never VSYNC.
 uint16_t queuedActions[4];
-void clearQueuedActions(){memset(queuedActions,0,sizeof queuedActions);}
+void clearQueuedActions(){
+    memset(queuedActions,0,sizeof queuedActions);
+    engine.teams[0].runTicks=engine.teams[1].runTicks=0;
+}
 void tickQueuedActions(){
     for(uint8_t i=0;i<4;++i){
         uint16_t q=queuedActions[i];

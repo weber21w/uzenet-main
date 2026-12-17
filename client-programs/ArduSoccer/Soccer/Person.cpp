@@ -1057,6 +1057,9 @@ void Person::tryShoot(uint8_t charge)
     int8_t dx,dy;getDirectionOffset(direction,dx,dy);
     uint8_t power=60+charge*2/3;
     kickBall(dx*power,dy*power,75+charge/2);
+#ifdef UZEBOX
+    engine.ball.recordKick(true);
+#endif
 }
 
 Person* Person::passTarget(uint8_t passDirection)
@@ -1068,6 +1071,13 @@ Person* Person::passTarget(uint8_t passDirection)
         int diff=mabs(calculateFacingDirection(x,y,other->x,other->y)-passDirection);
         if(diff>4)diff=8-diff;
         int score=estimateDistance(x,y,other->x,other->y)+(diff==0?0:diff<=2?512:1024);
+#ifdef UZEBOX
+        Person* rivals=engine.teams[team^1].players;
+        for(uint8_t r=0;r<PLAYERS_PER_TEAM;++r){
+            Person& rival=rivals[r];
+            if(rival.state!=Fallen && rival.state!=Stunned && estimateDistance(other->x,other->y,rival.x,rival.y)<24){score+=96;break;}
+        }
+#endif
         if(score<best){best=score;target=other;}
     }
     return target;
@@ -1084,13 +1094,21 @@ Person* Person::iconTarget(uint8_t icon)
     return nullptr;
 }
 
+#ifdef UZEBOX
+void Person::startPassRun(uint8_t kind){
+    engine.ball.recordKick(false);
+    engine.ball.backspin=kind==LoftedPass;
+    Team* own=getTeam();own->runner=index;own->runTicks=isGoalie()?0:30;
+}
+#endif
+
 void Person::tryPass(uint8_t passDirection,uint8_t kind)
 {
 #ifdef UZEBOX
     if(isSelectedPlayer() && !(engine.settings.flags&Engine::AimAssist)) {
         int8_t dx,dy;getDirectionOffset(passDirection,dx,dy);
         uint8_t speed=kind==ThroughPass?80:50;
-        kickBall(dx*speed,dy*speed,kind==LoftedPass?90:kind==ThroughPass?12:35);return;
+        kickBall(dx*speed,dy*speed,kind==LoftedPass?90:kind==ThroughPass?12:35);startPassRun(kind);return;
     }
 #endif
     passTo(passTarget(passDirection),kind);
@@ -1143,6 +1161,9 @@ void Person::passTo(Person* target,uint8_t kind)
 #endif
 
 	kickBall(dirX, dirY, dirZ);
+#ifdef UZEBOX
+    startPassRun(kind);
+#endif
 }
 
 Team* Person::getTeam()

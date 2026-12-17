@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 from collections import deque
+from ball_frames import packed_frames
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'Uzebox/Generated'
 
@@ -72,6 +73,11 @@ def main():
         mapping.append(len(glyphs)//32 if ch in used else 0)
         if ch in used:glyphs.extend(arrays['largeFontData'][i*32:(i+1)*32])
     arrays['largeFontData']=glyphs;arrays['largeFontMap']=mapping
+    # Offline spherical checker projection: 8x8 X/Y orientations, with
+    # duplicate masks shared. Runtime rotates via two sub-frame phase bytes.
+    arrays['ballSprite'],arrays['ballFrameMap']=packed_frames()
+    arrays['ballSpriteMask']=bytes([0x38,0x7c,0xfe,0xfe,0xfe,0x7c,0x38,0,
+                                   0,0,0,0,0,0,0x38,0x7c])
     arrays['bgTiles']=atlas;arrays['bgTileMap']=tilemap
     kit=bytes(a&~b&m for a,b,m in zip(raw['whitePlayerSprite'],raw['blackPlayerSprite'],raw['playerSpriteMask']))
     arrays['redKitSprite']=horizontal(kit,16,16)
@@ -111,6 +117,9 @@ def main():
     font=arrays['smallFontData']
     assert all(font[i]==0 for i in range(7,len(font),8)), 'HUD font needs seven visible rows'
     hud=bytearray(value>>1 for value in font)+bytes(8)
+    # Tiles 40 and 41: attack up/down, leaving tile 39 as the blank sentinel.
+    hud.extend([0x10,0x38,0x7c,0x10,0x10,0x10,0x10,0,
+                0x10,0x10,0x10,0x10,0x7c,0x38,0x10,0])
     (OUT/'HudFont.inc').write_text('/* Generated 8x8 ROM HUD tiles; row seven is blank. */\n'+''.join('.byte '+','.join(str(v) for v in hud[i:i+16])+'\n' for i in range(0,len(hud),16)))
     emit(OUT/'ColourAssets.inc.h',arrays)
     menu=parse(ROOT/'Soccer/Generated/MenuAssets.inc.h')

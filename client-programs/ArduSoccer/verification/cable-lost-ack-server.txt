@@ -1,0 +1,32 @@
+state=0 field=0 mode=0 connecting=0 tick=0
+state=2 field=181 mode=2 connecting=0 tick=70
+state=2 field=240 mode=2 connecting=0 tick=70
+state=1 field=423 mode=2 connecting=0 tick=0
+state=1 field=480 mode=2 connecting=0 tick=28
+GOAL SKIP confirmed humans=2 mask=3 tick=111 clock=frozen OG=shown
+state=1 field=720 mode=2 connecting=0 tick=148
+CABLE FAULT recovered 2 lost READY_ACK packets
+METRICS 30.03 fps, worst work 19.97 ms, stack margin 277 bytes
+CADENCE ticks=220 missed=0 longest=2 fields
+DISPLAY CADENCE ticks=220 missed=0 longest=2 fields
+RADAR phases=347040/347040 unchanged-layer pairs=241
+COMPOSITORS calls=31639 errors=0
+COLOUR pixels=21135168 errors=0 torn=0 paint=3.45 ms
+CPU paint 2.95 ms
+PASS server tick=240 hash=ed0ba4ae bad_r1=0 bad_video=0
+state=0 field=0 mode=0 connecting=0 tick=0
+state=2 field=181 mode=3 connecting=0 tick=70
+state=2 field=240 mode=3 connecting=0 tick=70
+state=1 field=423 mode=3 connecting=0 tick=0
+state=1 field=480 mode=3 connecting=0 tick=28
+GOAL SKIP confirmed humans=2 mask=3 tick=111 clock=frozen OG=shown
+state=1 field=720 mode=3 connecting=0 tick=148
+METRICS 30.03 fps, worst work 19.98 ms, stack margin 277 bytes
+CADENCE ticks=220 missed=0 longest=2 fields
+DISPLAY CADENCE ticks=220 missed=0 longest=2 fields
+RADAR phases=347040/347040 unchanged-layer pairs=241
+COMPOSITORS calls=31639 errors=0
+COLOUR pixels=21135168 errors=0 torn=0 paint=3.45 ms
+CPU paint 2.95 ms
+PASS client tick=240 hash=ed0ba4ae bad_r1=0 bad_video=0
+PASS cable consoles reached matching simulation state with shared video-field clock

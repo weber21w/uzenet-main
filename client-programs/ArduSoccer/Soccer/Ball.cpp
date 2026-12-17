@@ -4,6 +4,28 @@
 #define ITOFIX(x) ((x) << FIXED_SHIFT)
 
 #ifdef UZEBOX
+// Match counters saturate instead of wrapping in exceptionally busy matches.
+void Team::count(uint8_t stat){
+    if(stats[stat]!=255)++stats[stat];
+}
+void Ball::recordKick(bool shot){
+    if(!lastOwner || lastOwner->team>1)return;
+    flight=lastOwner->team+(shot?3:1);
+    lastOwner->getTeam()->count(shot?Team::Shots:Team::Passes);
+}
+void Ball::roll(int16_t oldX,int16_t oldY){
+    // Half-unit coordinate differences retain even the lowest subpixel bit
+    // across ticks, without a separate remainder byte. 32 pixels per turn;
+    // unsigned phases wrap naturally. Drawing never changes orientation.
+    if(backspin){
+        if(fixedZ || velocityZ>0){
+            rollX+=(fixedY>>2)-(oldY>>2);rollY+=(oldX>>2)-(fixedX>>2);
+            return;
+        }
+        backspin=0;
+    }
+    rollX+=(oldY>>1)-(fixedY>>1);rollY+=(fixedX>>1)-(oldX>>1);
+}
 void Ball::project(uint8_t ticks,int16_t& outX,int16_t& outY){
     outX=max(0,min(BACKGROUND_WIDTH-1,x+((velocityX*ticks)>>FIXED_SHIFT)));
     outY=max(0,min(BACKGROUND_HEIGHT-1,y+((velocityY*ticks)>>FIXED_SHIFT)));
@@ -261,6 +283,21 @@ bool Ball::isInsideBottomNet()
 
 void Ball::setOwner(class Person* newOwner)
 {
+#ifdef UZEBOX
+    // Resolve an attempt before lastOwner changes or a first-touch kick runs.
+    if(newOwner && flight){
+        if(newOwner!=lastOwner){
+            if(flight<3){
+                if(newOwner->team==flight-1)newOwner->getTeam()->count(Team::Completed);
+            // A goalkeeper reception in the defending box is a saved shot.
+            }else if(newOwner->team==((flight-3)^1) && newOwner->isGoalie() && newOwner->isInOwnPenaltyBox()){
+                engine.teams[flight-3].count(Team::OnTarget);
+            }
+        }
+        flight=0;
+    }
+    backspin=0;
+#endif
 	if (newOwner)
 	{
 		owner = newOwner;

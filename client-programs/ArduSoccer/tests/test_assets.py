@@ -34,3 +34,32 @@ for index,char in enumerate(alphabet):
             actual=bool(new['largeFontData'][mapped*32+y*2+x//8]&(128>>(x%8)))
             assert original==actual,(char,x,y)
 print(f'PASS packed art: {pixels} sprite locations, all kits, every used large-font pixel unchanged')
+
+# The sphere uses one fixed silhouette and shared masks for 64 orientations.
+from ball_frames import frames,packed_frames,MASK,INTERIOR
+reference=frames();bank,mapping=packed_frames()
+assert len(mapping)==64 and len(bank)%5==0
+assert new['ballSprite']==bank and new['ballFrameMap']==mapping
+assert new['ballSpriteMask'][:8]==MASK
+for pose,frame in enumerate(mapping):
+    actual=b'\0'+bank[frame*5:frame*5+5]+bytes(2)
+    assert actual==reference[pose*8:pose*8+8]
+    assert all(not (ink&~inside) for ink,inside in zip(actual,INTERIOR))
+    assert 6<=sum(bin(row).count('1') for row in actual)<=20
+for poses in (range(8),range(0,64,8),[i*8+i for i in range(8)],[((-i)%8)*8+i for i in range(8)]):
+    assert len({reference[p*8:p*8+8] for p in poses})>=4
+print(f'PASS sphere atlas: 64 X/Y orientations, {len(bank)//5} shared masks, fixed rim, visible checker in both axes and diagonals')
+
+# The cached radar pitch must preserve every old border/dash pixel, including
+# the six blank prefetch bytes after its 30 visible rows.
+import re
+radar_source=(ROOT/'Soccer/Renderer.cpp').read_text()
+radar_data=re.search(r'base\[186\] PROGMEM=\{(.*?)\};',radar_source,re.S)[1]
+actual=bytes(int(v) for v in re.findall(r'\d+',radar_data))
+expected=bytearray(186)
+for y in range(30):
+    for x in range(24):
+        if x in (0,23) or y in (0,29) or (y==15 and x in range(2,23,3)):
+            expected[y*6+(x//8)*2+1]|=128>>(x&7)
+assert actual==expected
+print('PASS cached radar pitch: all border/dash pixels and prefetch padding preserved')

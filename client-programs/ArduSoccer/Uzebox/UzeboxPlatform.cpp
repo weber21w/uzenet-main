@@ -186,6 +186,7 @@ bool UzeboxPlatform::update() {
         values[localSeat^1]=(uint16_t)remote|((uint16_t)(uint8_t)unusedRemote<<8);
         ++networkFrame;lastProgress=now;waitingShown=false;
     } else if(mode==Solo) values[1]=0;
+    hudTiles[16]=39;
     commit(values);
     return true;
 }
@@ -193,9 +194,6 @@ bool UzeboxPlatform::update() {
 void UzeboxPlatform::waiting(uint16_t now) {
     if(waitingShown || (uint16_t)(now-lastProgress)<12)return;
     waitingShown=true;
-    beginColourFrame();
-    fillRect(0,DISPLAYHEIGHT-8,102,8,0);
-    engine.renderer.drawText(smallFont,PSTR("WAITING:NETWORK"),8,DISPLAYHEIGHT-8,1);
-    Display();
+    hudTiles[16]=0; // Atomic single-tile !; keep servicing UART without a redraw.
 }
 
