@@ -1,0 +1,61 @@
+python3 tools/generate_colour_assets.py
+Colour assets: 26 pitch tiles, horizontal font/sprite masks
+python3 tools/net_compat.py 57600
+avr-gcc -mmcu=atmega644 -Os -g -Wall -ffunction-sections -fdata-sections -fsigned-char -mcall-prologues -I. -I./vendor/uzebox/kernel -IUzebox -DSOCCER_UART_BAUD=57600 -DUN_MINIMAL_STREAM_EXTENSIONS=1 -DF_CPU=28636360UL -DUZEBOX=1 -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=Uzebox/videoMode -DINTRO_LOGO=0 -DSOUND_MIXER=3 -DCUSTOM_MIXER_FILE=\"Uzebox/soundMixerAdpcm.s\" -DNO_CHANNELS=1 -DAUDIO_OUT_HSYNC_CYCLES=172 -DAUDIO_OUT_VSYNC_CYCLES=172 -DSOUND_CHANNEL_5_ENABLE=0 -DMUSIC_VSYNC_PROCESS=0 -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 -DNO_EEPROM_FORMAT=1 -MMD -MP -Wa,-mno-link-relax -x assembler-with-cpp -c ./vendor/uzebox/kernel/uzeboxVideoEngineCore.s -o build/kernel/uzeboxVideoEngineCore.o
+avr-g++ -mmcu=atmega644 -Wl,--gc-sections,--defsym=__TEXT_REGION_LENGTH__=61440,-Map=build/ArduBaseball.map build/Soccer/Engine.o build/Soccer/Renderer.o build/Baseball/Baseball.o build/Baseball/Support.o build/Uzebox/UzeboxPlatform.o build/Uzebox/Menu.o build/Uzebox/main.o build/Uzebox/Session.o build/Uzebox/Settings.o build/Uzebox/ColourGraphics.o build/Uzebox/SerialLink.o build/Uzebox/NetworkWorkspace.o build/Uzebox/SoccerNet.o build/Uzebox/Audio.o build/kernel/uzeboxCore.o build/kernel/uzeboxVideoEngine.o build/kernel/uzeboxVideoEngineCore.o build/kernel/uzeboxSoundEngineCore.o build/Uzebox/vendor/uzenet/un_minimal_avr.o build/Uzebox/ColourBlit.o -o build/ArduBaseball.elf
+avr-objcopy -O ihex -R .eeprom build/ArduBaseball.elf build/ArduBaseball.hex
+./vendor/uzebox/tools/packrom/packrom build/ArduBaseball.hex dist/ArduBaseball.uze build/gameinfo.properties
+
+	Packing file: [build/ArduBaseball.hex]->[dist/ArduBaseball.uze]
+	Game Name: ArduBaseball
+	Author: James Howard; Uzebox port
+	Year: 2026
+	Description: 136x80 baseball; UzeLink and four-player Uzenet
+	ESP8266: Supported
+	CRC32: 0x295b842c
+	Program size: 45444 
+	Padding program area to 60K (+512-byte header)
+	Dependency file: build/network-build.dat
+	Dependency size: 16
+	Total Size(ROM+Header+Dependency): 61968
+python3 tools/package_rom.py verify dist/ArduBaseball.uze
+Verified single UZE: 45444 program bytes, 16 payload bytes, 61968 total
+avr-size -C --mcu=atmega644 build/ArduBaseball.elf
+AVR Memory Usage
+----------------
+Device: atmega644
+
+Program:   45444 bytes (69.3% Full)
+(.text + .data + .bootloader)
+
+Data:       3779 bytes (92.3% Full)
+(.data + .bss + .noinit)
+
+
+python3 tests/test_port.py
+Verified single UZE: 45444 program bytes, 16 payload bytes, 61968 total
+PASS full-duplex: four seats, 1280 consumed frames, immutable retries, dropped uploads/events, held remotes, roster/backend/timeout/cancel; 2537 uploads
+PASS colour blitter: 190080 clipped bitmap/rectangle/colour-sprite cases, both planes and SRAM guards
+PASS baseball assets: 256x256 diamond and 12 upright player poses
+CPU v CPU, 9 inn, NORMAL           runs/game  7.74  K  14.2%  BB  0.1%  HR   3.2%  fouls/PA 0.17  longest half  181s  unfinished 0/400
+CPU v CPU, 9 inn, HARD             runs/game  2.58  K   6.1%  BB  1.0%  HR   3.8%  fouls/PA 0.16  longest half  110s  unfinished 0/400
+casual human batting, NORMAL       runs/game  3.58  K   1.4%  BB  0.0%  HR   3.1%  fouls/PA 0.00  longest half   69s  unfinished 0/200
+  CPU batting v that human, NORMAL runs/game  2.56  K  11.7%  BB  0.0%  HR   2.9%  fouls/PA 0.17  longest half  129s  unfinished 0/200
+casual human batting, HARD         runs/game  2.39  K   2.3%  BB  0.0%  HR   2.9%  fouls/PA 0.00  longest half   65s  unfinished 0/200
+  CPU batting v that human, HARD   runs/game  3.31  K   3.7%  BB  0.0%  HR   4.1%  fouls/PA 0.17  longest half  138s  unfinished 0/200
+always-perfect power, 3 inn, NORMAL runs/game 26.61  K   0.2%  BB  0.0%  HR  44.9%  fouls/PA 0.00  longest half  276s  unfinished 0/51
+always-perfect power, 3 inn, HARD  runs/game 14.65  K   1.2%  BB  0.0%  HR  42.4%  fouls/PA 0.00  longest half  149s  unfinished 0/51
+RUNNERS random two-player plays=3145; all plays=58501 shared/overtaken base=0 lost at settle=0
+PITCH NORMAL fastball  middle in play 58.0% foul  8.0% whiff 17.7% looking 15.3% ball  1.1%
+PITCH NORMAL fastball  edge   in play 15.9% foul  4.0% whiff 28.8% looking  1.5% ball 49.9%
+PITCH NORMAL curve     middle in play 48.5% foul 11.4% whiff 22.0% looking 15.3% ball  2.8%
+PITCH NORMAL curve     edge   in play 15.9% foul  3.9% whiff 29.3% looking  6.8% ball 44.1%
+PITCH NORMAL changeup  middle in play 46.1% foul 10.4% whiff 26.6% looking 16.9% ball  0.0%
+PITCH NORMAL changeup  edge   in play 13.7% foul  4.4% whiff 30.9% looking  4.4% ball 46.7%
+PITCH HARD   fastball  middle in play 67.0% foul 12.1% whiff 13.3% looking  7.1% ball  0.4%
+PITCH HARD   fastball  edge   in play 19.1% foul  2.5% whiff 12.6% looking  0.4% ball 65.4%
+PITCH HARD   curve     middle in play 67.5% foul 10.1% whiff 16.5% looking  5.1% ball  0.8%
+PITCH HARD   curve     edge   in play 16.5% foul  2.5% whiff 14.2% looking  8.0% ball 58.8%
+PITCH HARD   changeup  middle in play 54.4% foul 11.3% whiff 27.4% looking  6.9% ball  0.0%
+PITCH HARD   changeup  edge   in play 16.5% foul  3.2% whiff 15.2% looking  1.1% ball 64.1%
+PASS whole-game simulation

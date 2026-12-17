@@ -1,0 +1,37 @@
+{
+  "game": "ArduBaseball",
+  "build": 1,
+  "network_id": "ARDUBAS1",
+  "rom_bytes": 61968,
+  "sha256": "480395c96073e4b590644c21c66bc2f68eee7291c44a5fc1c7a6cb50f4ba55ca",
+  "program_bytes": 45444,
+  "flash_free_bytes": 15996,
+  "static_sram_bytes": 3779,
+  "observed_stack_margin_bytes": 207,
+  "resolution": [
+    136,
+    80
+  ],
+  "bpp": 2,
+  "field": [
+    256,
+    256
+  ],
+  "defenders": 9,
+  "innings_options": [
+    3,
+    5,
+    7,
+    9
+  ],
+  "native_baseball_cases": 56,
+  "ui_scenes": 102,
+  "guarded_compositor_cases": 190080,
+  "four_console_fps": 30.03,
+  "four_console_missed_deadlines": 0,
+  "full_baseball_state_hashed": true,
+  "shared_pause_rematch_and_side_swap_verified": true,
+  "single_uze_with_dependency": true,
+  "publicly_published": true,
+  "soak_missed_deadlines": 0
+}
