@@ -21,7 +21,8 @@ while pending:
 assert len(seen)==195
 exe=build(audio=True)
 raw=ROOT/'build/audio/avr-pwm.u8'
-subprocess.run([str(exe),str(ROOT/'build/ArduSoccer.hex'),str(raw)],cwd=WORK,check=True,timeout=40)
+for initial in (0,128,200):
+    subprocess.run([str(exe),str(ROOT/'build/ArduSoccer.hex'),str(raw),str(initial)],cwd=WORK,check=True,timeout=40)
 with wave.open(str(raw.with_suffix('.wav')),'wb') as f:
     f.setparams((1,1,15734,0,'NONE','not compressed'));f.writeframes(raw.read_bytes())
 print('PASS codec: all 195 reachable states and all four codes match scalar precedent decoder')

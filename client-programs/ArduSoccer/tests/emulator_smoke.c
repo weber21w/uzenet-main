@@ -297,6 +297,7 @@ static boole observe(auint pc){
   digest=hash(2166136261u,c->sram+ENG_ADDR,RENDERER);
   digest=hash(digest,c->sram+ENG_ADDR+RENDERER,MENU-RENDERER);
   digest=hash(digest,c->sram+ENG_ADDR+PEOPLE,ENG_ADDR_SIZE-PEOPLE);found=1;
+  digest=hash(digest,c->sram+QUEUED_ACTIONS,8);
  }
  return FALSE;
 }

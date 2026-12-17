@@ -64,10 +64,16 @@ static void connect_room(void){
  if(connect(fd,(void*)&a,sizeof a)){perror("Room connect");exit(4);}
  tls=SSL_new(tls_ctx);SSL_set_fd(tls,fd);if(SSL_connect(tls)!=1)exit(4);fcntl(fd,F_SETFL,O_NONBLOCK);
 }
-static unsigned round_state,host_rules_prepared;
+static unsigned round_state,host_rules_prepared,crowd_ticks;
 static boole online_observe(auint pc){
  cu_state_cpu_t*c=cu_avr_get_state();
  latency_pc(c,pc);
+ if(stress_mode && pc==UPDATE_PC && c->sram[ENG_ADDR+GAMESTATE]==1){
+  unsigned tick=word(c,ENG_ADDR+FRAMECOUNT);
+  /* Keep the real crowd decoder looping throughout the dense rematch. */
+  if(tick%60==30)c->sram[AUDIO_PENDING]=9;
+  if(c->sram[AUDIO_GAIN])crowd_ticks++;
+ }
  // Model saved host preferences before the receive-ahead queue samples the
  // first lobby record, rather than editing settings after it has been sent.
  if(!host_rules_prepared && un_client.history.local==1 && c->sram[PLATFORM+CONNECTING]) {
@@ -136,6 +142,7 @@ int main(int argc,char **argv){
     if(c->sram[ENG_ADDR+TEAM_MASK]!=5){fprintf(stderr,"Rematch team swap lost\n");return 12;}
    char name[80];snprintf(name,sizeof name,"%s.ppm",argv[2]);snapshot(name);
    if(cadence_total<150 || cadence_missed){report_metrics();fprintf(stderr,"Unsteady Uzenet cadence: %u missed deadlines\n",cadence_missed);return 13;}
+   if(stress_mode){if(crowd_ticks<200)return 16;printf("AUDIO looping crowd during %u gameplay ticks\n",crowd_ticks);}
    report_metrics();report_latency();printf("PASS %s tick=%u hash=%08x local=%u bad_r1=%u bad_video=%u\n",argv[2],target,digest,un_client.history.local,bad_r1,bad);fflush(stdout);
    clock_finish();
    // Keep serving until all peers consume the checkpoint frame.

@@ -1,8 +1,14 @@
 #include "Engine.h"
 #include "Match.h"
+#ifdef UZEBOX
+#include "Controls.h"
+#endif
 
 void Match::reset()
 {
+#ifdef UZEBOX
+    clearQueuedActions();
+#endif
     engine.renderer = Renderer();
     engine.frameCount = 0;
     for (uint8_t n = 0; n < MAX_SCORE_TEXT_SIZE; ++n) scoreText[n] = 0;

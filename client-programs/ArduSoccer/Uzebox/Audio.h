@@ -15,6 +15,8 @@ typedef struct __attribute__((packed)) {
 } SoccerAudioVoice;
 extern volatile SoccerAudioVoice soccerAudioVoices[2];
 extern volatile uint8_t soccerAudioPending;
+extern volatile uint8_t soccerCrowdGain;
+extern uint8_t soccerCrowdFields;
 void SoccerAudioPlay(uint8_t sound);
 void SoccerAudioStop(void);
 /* Sole channel-state writer; called after controller capture inside VSYNC. */

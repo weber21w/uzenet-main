@@ -15,7 +15,7 @@ fixture='''#include <stdint.h>
 #define BUFFER_SIZE (COLOUR_PLANE_SIZE*2)
 #define PROGMEM
 #define pgm_read_byte(p) (*(p))
-static uint8_t guarded[BUFFER_SIZE+32],expected[BUFFER_SIZE],bitmap[72],sprite[216],colourGrass[80],hudTiles[29];
+static uint8_t guarded[BUFFER_SIZE+32],expected[BUFFER_SIZE],bitmap[72],sprite[360],colourGrass[80],hudTiles[29];
 #define sBuffer (guarded+16)
 '''+source+'''
 static void expected_pixel(int x,int y,unsigned colour){
@@ -49,13 +49,16 @@ int main(){
   if(colour==0||colour==2)fillRect(x,y,w,h,colour/2);else fillColourRect(x,y,w,h,colour);
   assert(!memcmp(expected,sBuffer,BUFFER_SIZE));
   memcpy(expected,sBuffer,BUFFER_SIZE);
-  for(unsigned i=0;i<72;i++){sprite[i*3]=bitmap[i];sprite[i*3+1]=bitmap[i]&(i*37);sprite[i*3+2]=bitmap[i]&(i*53);}
+  for(unsigned i=0;i<72;i++){sprite[i*5]=bitmap[i];for(unsigned k=1;k<5;k++)sprite[i*5+k]=bitmap[i]&(i*(37+k*16));}
+  for(unsigned kit=0;kit<3;kit++){
+  memcpy(expected,sBuffer,BUFFER_SIZE);
   for(int sy=0;sy<h;sy++)for(int sx=0;sx<w;sx++){
-   int dx=x+sx,dy=y+sy;unsigned at=(sy*((w+7)/8)+sx/8)*3,mask=128u>>(sx%8);
+   int dx=x+sx,dy=y+sy;unsigned at=(sy*((w+7)/8)+sx/8)*5,mask=128u>>(sx%8);
    if(dx<0||dx>=DISPLAYWIDTH||dy<0||dy>=DISPLAYHEIGHT||!(sprite[at]&mask))continue;
-   expected_pixel(dx,dy,!!(sprite[at+1]&mask)+2*!!(sprite[at+2]&mask));
+   expected_pixel(dx,dy,(kit==1?!!(sprite[at+1]&mask):0)+2*!!(sprite[at+2+kit]&mask));
   }
-  drawColourSprite(x,y,sprite,w,h);assert(!memcmp(expected,sBuffer,BUFFER_SIZE));cases++;
+  drawColourSprite(x,y,sprite,w,h,kit);assert(!memcmp(expected,sBuffer,BUFFER_SIZE));cases++;
+  }
  }
  for(uint8_t colour=0;colour<4;colour++){
   clearColour(colour);

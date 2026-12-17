@@ -1,4 +1,5 @@
 #include "../Soccer/Engine.h"
+#include <string.h>
 
 static const char stars[] PROGMEM="STARS",rovers[] PROGMEM="ROVERS",united[] PROGMEM="UNITED",city[] PROGMEM="CITY";
 static const char* const names[] PROGMEM={stars,rovers,united,city};
@@ -78,29 +79,32 @@ void Engine::drawSession() {
         text(PSTR("MATCH PAUSED"),28,15);text(PSTR("START: RESUME"),22,37);text(PSTR("A: LEAVE MATCH"),22,53);return;
     }
     bool results=gameState==GameState_Results;
-    text(results?PSTR("FULL TIME"):PSTR("MATCH LOBBY"),32,0);
+    text(results?PSTR("FULL TIME"):PSTR("MATCH LOBBY"),results?41:35,0);
     if(results) {
-        renderer.drawText(largeFont,match.scoreText,42,12,1,true);
-        text(teamName(WHITE_TEAM),0,16);text(teamName(BLACK_TEAM),88,16);
+        text(teamName(WHITE_TEAM),8,10);text(teamName(BLACK_TEAM),88,10);
+        renderer.drawText(largeFont,match.scoreText,(DISPLAYWIDTH-strlen(match.scoreText)*15)/2,18,1,true);
     } else {
         char half[]="HALF:2 MIN";half[5]='0'+settings.matchHalfLength;
-        renderer.drawText(smallFont,half,8,10,1,true);
+        renderer.drawText(smallFont,half,16,10,1,true);
         text(settings.difficulty?PSTR("HARD"):PSTR("NORMAL"),88,10);
-        fillRect(lobbySelection==0?0:lobbySelection==1?80:0,lobbySelection==2?21:12,4,4,1);
+        fillRect(lobbySelection==0?8:lobbySelection==1?80:8,lobbySelection==2?21:12,4,4,1);
     }
     for(uint8_t i=0;i<sessionPlayers;i++) {
-        uint8_t y=(results?28:23)+i*9;
-        char label[]="P1 WHITE WAIT";label[1]='1'+i;
+        uint8_t y=(results?36:23)+i*9;
+        char label[]="P1";label[1]='1'+i;
         const char* colour=seatTeam(i)?PSTR("R:"):PSTR("W:");
-        renderer.drawText(smallFont,label,0,y,1,true);
-        fillRect(18,y,110,8,0);text(colour,18,y);text(teamName(seatTeam(i)),30,y);
-        text(readyMask&(1u<<i)?PSTR("READY"):PSTR("WAIT"),72,y);
-        if((Platform.mode==UzeboxPlatform::OnlineFour || Platform.mode==UzeboxPlatform::LinkHost || Platform.mode==UzeboxPlatform::LinkJoin) && i==Platform.localSeat)text(PSTR("YOU"),108,y);
+        renderer.drawText(smallFont,label,8,y,1,true);
+        text(colour,26,y);text(teamName(seatTeam(i)),40,y);
+        text(readyMask&(1u<<i)?PSTR("READY"):PSTR("WAIT"),80,y);
+        if((Platform.mode==UzeboxPlatform::OnlineFour || Platform.mode==UzeboxPlatform::LinkHost || Platform.mode==UzeboxPlatform::LinkJoin) && i==Platform.localSeat)text(PSTR("YOU"),110,y);
+    }
+    if(results) {
+        text(sessionPlayers==1?PSTR("B:REMATCH A:MENU"):PSTR("B:PLAY X:SWAP A:MENU"),8,73);
+        return;
     }
     if(countdown) {
         char line[]="KICKOFF IN 3";line[11]='0'+(countdown+29)/30;
         renderer.drawText(smallFont,line,22,65,1,true);
-    } else text(results?(sessionPlayers==1?PSTR("B:REMATCH"):PSTR("B:REMATCH X:SWAP")):PSTR("B:READY X:TEAMS"),4,65);
-    if(!results)text(PSTR("P1 DPAD:RULES A:EXIT"),4,73);
-    else text(PSTR("A:RETURN TO MENU"),16,73);
+    } else text(PSTR("B:READY X:TEAMS"),8,65);
+    text(PSTR("P1 DPAD:RULES A:EXIT"),8,73);
 }

@@ -38,7 +38,7 @@ void clearDisplay(uint8_t colour);
 void clearColour(uint8_t colour);
 void beginColourFrame();
 void setGrassScroll(int16_t cameraY);
-void drawColourSprite(int16_t x,int16_t y,const uint8_t* data,uint8_t w,uint8_t h);
+void drawColourSprite(int16_t x,int16_t y,const uint8_t* data,uint8_t w,uint8_t h,uint8_t kit=0);
 void drawColourMask(int16_t x,int16_t y,const uint8_t* data,uint8_t w,uint8_t h,uint8_t colour);
 void drawColourPixel(int16_t x,int16_t y,uint8_t colour);
 void fillColourRect(int16_t x,int16_t y,uint8_t w,uint8_t h,uint8_t colour);

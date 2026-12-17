@@ -34,7 +34,13 @@ public:
 	bool shouldCycleSelectedPlayer;
 	Person* selectedPlayer;
 	int16_t formationOffsetX, formationOffsetY;
-	const int16_t* formation;
+#ifdef UZEBOX
+    Person* pressingPlayer;
+    Person* coveringPlayer;
+    void prepareTactics();
+#else
+    const int16_t* formation;
+#endif
 
 	uint8_t score;
 };

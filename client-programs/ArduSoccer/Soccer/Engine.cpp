@@ -1,5 +1,8 @@
 #include "Engine.h"
 #include "MathsFunctions.h"
+#ifdef UZEBOX
+#include "Controls.h"
+#endif
 #include "ArduboyTonesPitches.h"
 //#include "Generated/Sounds.inc.h"
 
@@ -167,6 +170,7 @@ void Engine::update()
         for(uint8_t i=0;i<sessionPlayers;i++)if(Platform.readInputDown(i)&Input_Btn_Start) {
             if(gameState==GameState_Playing)gameState=GameState_Paused;
             else if(gameState==GameState_Paused)gameState=GameState_Playing;
+            clearQueuedActions();
             return;
         }
         if(gameState==GameState_Lobby || gameState==GameState_Results || gameState==GameState_Paused) {
@@ -179,6 +183,10 @@ void Engine::update()
 	case GameState_Playing:
 		{
 			ball.update();
+#ifdef UZEBOX
+            tickQueuedActions();
+            teams[0].prepareTactics();teams[1].prepareTactics();
+#endif
 
 			for (uint8_t n = 0; n < NUM_PEOPLE; n++)
 			{

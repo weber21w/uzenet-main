@@ -58,9 +58,9 @@ void UzeboxPlatform::commit(const uint16_t* inputs) {
 void UzeboxPlatform::message(const char* title,const char* detail) {
     beginColourFrame();
     clearDisplay(0);
-    engine.renderer.drawText(smallFont,title,2,12,1);
-    engine.renderer.drawText(smallFont,detail,2,28,1);
-    engine.renderer.drawText(smallFont,PSTR("START SELECT: EXIT"),2,50,1);
+    engine.renderer.drawText(smallFont,title,8,12,1);
+    engine.renderer.drawText(smallFont,detail,8,28,1);
+    engine.renderer.drawText(smallFont,PSTR("START SELECT: EXIT"),8,50,1);
     Display();
 }
 void UzeboxPlatform::showError(const char* title,const char* detail) {
@@ -80,6 +80,7 @@ void UzeboxPlatform::begin(Mode requested) {
     message(mode==OnlineFour?PSTR("UZENET FOUR PLAYERS"):PSTR("UZELINK CABLE"),PSTR("WAITING FOR PLAYERS"));
 }
 void UzeboxPlatform::disconnectMultiplayer() {
+    SoccerAudioStop();
     if(mode==OnlineFour) SoccerNet_Stop();
     else if(mode==LinkHost || mode==LinkJoin) SerialLink_Stop();
     mode=Solo;connecting=false;errorShown=false;
@@ -194,7 +195,7 @@ void UzeboxPlatform::waiting(uint16_t now) {
     waitingShown=true;
     beginColourFrame();
     fillRect(0,DISPLAYHEIGHT-8,102,8,0);
-    engine.renderer.drawText(smallFont,PSTR("WAITING:NETWORK"),0,DISPLAYHEIGHT-8,1);
+    engine.renderer.drawText(smallFont,PSTR("WAITING:NETWORK"),8,DISPLAYHEIGHT-8,1);
     Display();
 }
 

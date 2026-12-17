@@ -8,3 +8,4 @@ subprocess.run(['cc','-DUN_MINIMAL_STREAM_EXTENSIONS=1','-std=gnu99','-O2','-Wal
 subprocess.run([str(binary)],check=True)
 
 subprocess.run(['python3',str(ROOT/'tests/test_blitter.py')],check=True)
+subprocess.run(['python3',str(ROOT/'tests/test_assets.py')],check=True)

@@ -62,6 +62,16 @@ def main():
             tilemap.append(lookup[tile])
     assert len(lookup)<=256
     arrays={name:(raw[name] if name=='bgTileMap' else horizontal(raw[name],*dims[name])) for name in raw}
+    # The large font is used only for fixed match banners and numeric scores.
+    # Keep every glyph those banners reference, preserving its original pixels.
+    banners=re.findall(r'PSTR\("([^"\n]*)"\)',(ROOT/'Soccer/Match.cpp').read_text())
+    used=set('0123456789!-:'+''.join(banners))
+    alphabet='!-:0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    glyphs=bytearray();mapping=bytearray()
+    for i,ch in enumerate(alphabet):
+        mapping.append(len(glyphs)//32 if ch in used else 0)
+        if ch in used:glyphs.extend(arrays['largeFontData'][i*32:(i+1)*32])
+    arrays['largeFontData']=glyphs;arrays['largeFontMap']=mapping
     arrays['bgTiles']=atlas;arrays['bgTileMap']=tilemap
     kit=bytes(a&~b&m for a,b,m in zip(raw['whitePlayerSprite'],raw['blackPlayerSprite'],raw['playerSpriteMask']))
     arrays['redKitSprite']=horizontal(kit,16,16)
@@ -87,13 +97,15 @@ def main():
                         if x<left+w and data[y*2+x//8]&(128>>(x%8)):value|=128>>bit
                     cropped[dest].append(value)
     arrays.update(cropped);arrays['playerCrop']=descriptors
-    for name,ink,kit in [('whiteSprites','croppedWhitePlayer',False),('redSprites','croppedBlackPlayer',True),('refereeSprites','croppedReferee',False)]:
-        bundle=bytearray()
-        for i,mask in enumerate(cropped['croppedPlayerMask']):
-            low=cropped['croppedRedKit'][i] if kit else 0
-            high=cropped[ink][i]|low
-            bundle.extend((mask,low&mask,high&mask))
-        arrays[name]=bundle
+    # Share the alpha mask between all three kits. Five bytes preserve the
+    # exact original nine-byte white/red/referee bundle, without a RAM cache.
+    bundle=bytearray()
+    for i,mask in enumerate(cropped['croppedPlayerMask']):
+        red=cropped['croppedRedKit'][i]&mask
+        bundle.extend((mask,red,cropped['croppedWhitePlayer'][i]&mask,
+                       (cropped['croppedBlackPlayer'][i]|red)&mask,
+                       cropped['croppedReferee'][i]&mask))
+    arrays['playerSprites']=bundle
     for name in tuple(cropped)+sources:
         arrays.pop(name,None)
     font=arrays['smallFontData']

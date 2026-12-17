@@ -38,36 +38,95 @@ soccerAudioVoices: .space 18
 process_music:
     ret
 
+/* Called before the SDK I/O table and before interrupts are enabled. Keep
+ * the inherited DAC level, then approach neutral by one PWM unit per 64 us.
+ * A bootloader handoff already at 128 stays there; cold boot ramps from zero.
+ * The local SDK shadow subsequently writes 128 rather than resetting to zero.
+ */
+.section .text.SoccerAudioBoot,"ax",@progbits
+.global SoccerAudioBoot,SoccerAudioBootComplete
+SoccerAudioBoot:
+    lds r24,_SFR_MEM_ADDR(OCR2A)
+    ldi r25,(1<<COM2A1)|(1<<WGM21)|(1<<WGM20)
+    sts _SFR_MEM_ADDR(TCCR2A),r25
+    sbi _SFR_IO_ADDR(DDRD),PD7
+    ldi r25,1<<CS20
+    sts _SFR_MEM_ADDR(TCCR2B),r25
+.LbootRamp:
+    cpi r24,128
+    breq SoccerAudioBootComplete
+    brlo .LbootUp
+    dec r24
+    rjmp .LbootWrite
+.LbootUp:
+    inc r24
+    nop
+.LbootWrite:
+    sts _SFR_MEM_ADDR(OCR2A),r24
+    ldi r26,lo8(453)
+    ldi r27,hi8(453)
+.LbootDelay:
+    sbiw r26,1
+    brne .LbootDelay
+    rjmp .LbootRamp
+SoccerAudioBootComplete:
+    ret
+.section .text
+
 /* Each channel path begins at cycle 17. Byte refill, packed-code reuse and
  * stopped paths meet the first sync edge at cycle 59. Code decode/idle then
  * meet at cycle 94; the final sync edge starts at cycle 126. Cycle numbers
  * exclude CALL, as does AUDIO_OUT_HSYNC_CYCLES. Pre/post-EQ has the same total; the no-sync path is one cycle shorter,
  * exactly like the stock inline mixer.
  */
-.macro VOICE base
+.macro VOICE base,crowd=0
     lds r17,\base+5
     tst r17
     breq .Lrefill\@
     dec r17
     sts \base+5,r17
     lds r16,\base+4
+    .if \crowd
+    WAIT ZL,21
+    .else
     WAIT ZL,15
+    .endif
     rjmp .Lready\@
 .Lrefill\@:
     lds ZL,\base
     lds ZH,\base+1
+    .if \crowd
+    mov r16,ZL
+    or r16,ZH
+    breq .Lstopped\@
+    .endif
     lds r16,\base+2
     lds r17,\base+3
     cp ZL,r16
     cpc ZH,r17
+    .if \crowd
+    breq .Lloop\@
+    nop
+    rjmp .Lfetch\@
+.Lloop\@:
+    /* The generated loop ends at the exact initial accumulator/state. */
+    ldi ZL,lo8(audio_crowd)
+    ldi ZH,hi8(audio_crowd)
+.Lfetch\@:
+    .else
     breq .Lstopped\@
+    .endif
     lpm r16,Z+
     sts \base,ZL
     sts \base+1,ZH
     ldi r17,3
     sts \base+5,r17
 .Lready\@:
+    .if \crowd
+    WAIT ZL,10
+    .else
     WAIT ZL,16
+    .endif
     sbrc r18,0
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
     mov r17,r16
@@ -93,10 +152,18 @@ process_music:
     sts \base+6,r16
     rjmp .Lmix
 .Lstopped\@:
+    .if \crowd
+    WAIT ZL,17
+    .else
     WAIT ZL,7
+    .endif
     rjmp .Lidle\@
 .Lidle\@:
+    .if \crowd
+    WAIT ZL,10
+    .else
     WAIT ZL,16
+    .endif
     sbrc r18,0
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
     clr r16
@@ -120,7 +187,7 @@ update_sound:
     rjmp .Lvoice0
     sbrc r16,1
     rjmp .LholdCrowd
-    VOICE soccerAudioVoices+9
+    VOICE soccerAudioVoices+9,1
 .Lvoice0:
     nop
     VOICE soccerAudioVoices
@@ -131,16 +198,19 @@ update_sound:
     WAIT ZL,31
     rjmp .Lmix
 .Lmix:
+    lds r16,soccerCrowdGain
+    lds r17,soccerAudioVoices+15
+    mulsu r17,r16
+    mov r17,r1
+    clr r1
     lds r16,soccerAudioVoices+6
     asr r16
-    lds r17,soccerAudioVoices+15
-    asr r17
     add r16,r17
     subi r16,0x80
     sts _SFR_MEM_ADDR(OCR2A),r16
     pop r16
     pop r17
-    WAIT ZL,18
+    WAIT ZL,13
     sbrc r18,1
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
     WAIT ZL,9

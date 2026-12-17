@@ -10,11 +10,11 @@ int8_t Menu::numMenuItems(){return currentMenu==optionsMenu?9:4;}
 void Menu::switchMenu(const MenuData* menu){currentMenu=menu;currentSelection=0;debounceInput=1;}
 void Menu::draw(){
     if(currentMenu==optionsMenu){
-        engine.renderer.drawText(smallFont,PSTR("MATCH OPTIONS"),25,0,1);
+        engine.renderer.drawText(smallFont,PSTR("MATCH OPTIONS"),29,0,1);
         for(uint8_t i=0;i<9;i++){
             const char* label=PSTR("BACK AND SAVE");
             uint8_t y=8+i*8;
-            if(i==0){char half[]="HALF:2 MIN";half[5]='0'+engine.settings.matchHalfLength;engine.renderer.drawText(smallFont,half,10,y,1,true);}
+            if(i==0){char half[]="HALF:2 MIN";half[5]='0'+engine.settings.matchHalfLength;engine.renderer.drawText(smallFont,half,16,y,1,true);}
             else {
                 switch(i){
                 case 1:label=engine.settings.difficulty?PSTR("DIFFICULTY:HARD"):PSTR("DIFFICULTY:NORMAL");break;
@@ -25,20 +25,21 @@ void Menu::draw(){
                 case 7:label=Platform.radarBlend?PSTR("RADAR:BLEND"):PSTR("RADAR:SOLID");break;
                 case 6:label=Platform.isMuted()?PSTR("SOUND:OFF"):PSTR("SOUND:ON");break;
                 }
-                engine.renderer.drawText(smallFont,label,10,y,1);
-                if(i==4||i==5)engine.renderer.drawText(smallFont,engine.teamName(i-4),48,y,1);
+                engine.renderer.drawText(smallFont,label,16,y,1);
+                if(i==4||i==5)engine.renderer.drawText(smallFont,engine.teamName(i-4),56,y,1);
             }
-            if(i==currentSelection)fillRect(1,y+2,5,4,1);
+            if(i==currentSelection)fillRect(8,y+2,5,4,1);
         }
         return;
     }
-    engine.renderer.drawText(smallFont,PSTR("UZE SOCCER"),34,0,1);
+    engine.renderer.drawText(smallFont,PSTR("UZE SOCCER"),38,0,1);
     for(uint8_t i=0;i<4;i++){
         const char* label=(const char*)pgm_read_ptr((currentMenu==mainMenu?mainLabels:netLabels)+i);
-        if(i==currentSelection)drawBitmap(0,17+i*11,menuBallSprite,8,8,1);
-        engine.renderer.drawText(smallFont,label,10,17+i*11,1);
+        if(i==currentSelection)drawBitmap(8,17+i*11,menuBallSprite,8,8,1);
+        engine.renderer.drawText(smallFont,label,18,17+i*11,1);
     }
-    engine.renderer.drawText(smallFont,PSTR("L:ICON PASS R:SWITCH"),4,70,1);
+    engine.renderer.drawText(smallFont,PSTR("X:THROUGH Y:LOFT"),8,62,1);
+    engine.renderer.drawText(smallFont,PSTR("L:ICON PASS R:SWITCH"),8,73,1);
 }
 void Menu::update(){
     uint16_t input=Platform.readInput();

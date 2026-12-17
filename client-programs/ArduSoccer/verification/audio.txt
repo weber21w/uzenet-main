@@ -1,2 +1,4 @@
-PASS ADPCM: 183410 mixer calls, 24530 decoded samples, 6136 refills, 113028 stopped, 45852 held; exact sync edges, 172-cycle HSync, r1=0, API, priorities, mute and PWM oracle
+PASS ADPCM: startup PWM 0 to 128, silent voices; 13 exact cyclic wraps; 3s/4s lifetimes and fade; 303668 mixer calls; exact sync, 172-cycle HSync, r1=0, API, priorities, mute and PWM oracle
+PASS ADPCM: startup PWM 128 to 128, silent voices; 13 exact cyclic wraps; 3s/4s lifetimes and fade; 303930 mixer calls; exact sync, 172-cycle HSync, r1=0, API, priorities, mute and PWM oracle
+PASS ADPCM: startup PWM 200 to 128, silent voices; 13 exact cyclic wraps; 3s/4s lifetimes and fade; 303930 mixer calls; exact sync, 172-cycle HSync, r1=0, API, priorities, mute and PWM oracle
 PASS codec: all 195 reachable states and all four codes match scalar precedent decoder

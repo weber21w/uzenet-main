@@ -225,31 +225,32 @@ void fillColourRect(int16_t x,int16_t y,uint8_t w,uint8_t h,uint8_t colour) {
 void fillRect(int16_t x,int16_t y,uint8_t w,uint8_t h,uint8_t colour){fillColourRect(x,y,w,h,colour?2:0);}
 
 #ifdef __AVR__
-extern "C" void ColourBlitSpriteRows(const uint8_t*,uint8_t*,uint8_t,uint8_t,uint8_t,uint8_t,uint8_t);
+extern "C" void ColourBlitSpriteRows(const uint8_t*,uint8_t*,uint8_t,uint8_t,uint8_t,uint8_t,uint8_t,uint8_t);
 #endif
 static inline void alphaByte(uint8_t* dest,uint8_t mask,uint8_t low,uint8_t high) {
     *dest=(*dest&~mask)|(low&mask);
     dest+=COLOUR_PLANE_SIZE;
     *dest=(*dest&~mask)|(high&mask);
 }
-void drawColourSprite(int16_t x,int16_t y,const uint8_t* data,uint8_t w,uint8_t h) {
+void drawColourSprite(int16_t x,int16_t y,const uint8_t* data,uint8_t w,uint8_t h,uint8_t kit) {
     if(!w||!h||x>=DISPLAYWIDTH||y>=DISPLAYHEIGHT||x+w<=0||y+h<=0)return;
     uint8_t stride=(w+7)/8,shift=(uint8_t)x&7;
     uint8_t multiplier=pgm_read_byte(alignMultiplier+shift);
     uint8_t lastMask=pgm_read_byte(endMask+(w&7));
 #ifdef __AVR__
     if(x>=0 && x+w<=DISPLAYWIDTH && y>=0 && y+h<=DISPLAYHEIGHT) {
-        ColourBlitSpriteRows(data,sBuffer+y*(DISPLAYWIDTH/8)+x/8,h,stride,multiplier,lastMask,shift+(w&7?w&7:8)>8);
+        ColourBlitSpriteRows(data,sBuffer+y*(DISPLAYWIDTH/8)+x/8,h,stride,multiplier,lastMask,shift+(w&7?w&7:8)>8,kit);
         return;
     }
 #endif
     uint8_t first=y<0?-y:0,last=y+h>DISPLAYHEIGHT?DISPLAYHEIGHT-y:h;
     int16_t firstByte=x>=0?x/8:-((-x+7)/8);
     for(uint8_t row=first;row<last;row++) {
-        const uint8_t* source=data+row*stride*3;
+        const uint8_t* source=data+row*stride*5;
         uint8_t* line=sBuffer+(y+row)*(DISPLAYWIDTH/8);
         for(uint8_t col=0;col<stride;col++) {
-            uint8_t mask=pgm_read_byte(source++),low=pgm_read_byte(source++),high=pgm_read_byte(source++);
+            uint8_t mask=pgm_read_byte(source),low=kit==1?pgm_read_byte(source+1):0,high=pgm_read_byte(source+2+kit);
+            source+=5;
             if(col==stride-1)mask&=lastMask;
             low&=mask;high&=mask;
             if(!mask)continue;

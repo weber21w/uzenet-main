@@ -37,11 +37,16 @@ public:
 	void stun(uint8_t frames, bool shouldFall = false);
 	void kickBall(int velocityX, int velocityY, int velocityZ);
 	void goalieDive();
-	void tryPass(uint8_t direction);
+	void tryPass(uint8_t direction,uint8_t kind=1);
 	void tryShoot(uint8_t charge=0);
     Person* iconTarget(uint8_t icon);
     Person* passTarget(uint8_t direction);
-    void passTo(Person* target);
+    void passTo(Person* target,uint8_t kind=1);
+#ifdef UZEBOX
+    bool controlActions(uint16_t input,uint16_t& pressed,uint8_t facing);
+    bool useQueuedAction();
+    void performAction(uint8_t action,uint8_t facing);
+#endif
 	Team* getTeam();
 	void takeBall();
 

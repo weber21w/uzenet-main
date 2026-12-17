@@ -56,7 +56,7 @@ static void graphics_oracle(cu_state_cpu_t*c,unsigned pc){
  if(kind>=5 && kind<=8){skip=c->iors[10];limit=c->iors[8];}
  for(unsigned y=0;y<rows;y++)for(unsigned x=0;x<cols;x++){
   unsigned mask=c->crom[source++],low=0,high=0;
-  if(kind==13){low=c->crom[source++];high=c->crom[source++];}
+  if(kind==13){unsigned kit=c->iors[10];low=kit==1?c->crom[source]:0;high=c->crom[source+1+kit];source+=4;}
   if(x==cols-1)mask&=c->iors[14];
   for(unsigned bit=0;bit<8;bit++)if(mask&(128u>>bit)){
    unsigned out=x+(bit+shift)/8;if(out<skip||out>=limit)continue;

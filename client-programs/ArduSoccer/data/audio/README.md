@@ -8,12 +8,34 @@ of the uploaded source masters in the neighboring MegaBomber project:
 - `MegaBomber/data/sfx/bounce.wav`, originally uploaded as `bounce.wav`;
   original SHA-256: `4e3e82cb46ddda0ad6a623b7693c6c32da6b52bb6cdc7952cead41caa458ffe7`.
 
-These excerpts are source inputs. All other sounds (sliding boots, whistle,
-three short brass cues, and a group crowd cheer) are deterministically rendered
+`crowd.wav` is an excerpt of **Crowd Cheer**, recorded by **FoolBoyMedia**:
+https://freesound.org/people/FoolBoyMedia/sounds/397434/ . The author released
+it under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+It is a real football/sports crowd recording, replacing build 7's generated
+voices. The public high-quality preview was cropped from 2.8 to 3.6 seconds,
+mixed to mono, filtered at 120–1,300 Hz, and resampled to 7,867 Hz PCM.
+
+- Preview: https://cdn.freesound.org/previews/397/397434_4019029-hq.mp3
+- Preview SHA-256: `b621e391cb850ff79d8c215faf295119e747340803429ffbb383b5eaf4a132d2`
+- Cropped master SHA-256: `41df6d921d6b69f11888e9c04a7a673d2d3272b35160e309279b5985835f459c`
+
+These excerpts are source inputs. Other sounds (sliding boots, whistle,
+and three short brass cues) are deterministically rendered
 by `tools/generate_audio.py`. Rendering happens on the development machine;
 the cartridge has no synth voices. The crowd runs at half the effect sample
-rate to fit the flash budget. No downloaded speech or commercial game audio
-was added.
+rate to fit the flash budget.
+
+The crowd generator crossfades the recorded section into a roughly 0.73-second
+loop, then closes the encoded loop at the exact initial ADPCM predictor state
+and accumulator. The decoder wraps without resetting or pausing. Runtime gain
+holds for most of the cheer and fades over its final 32 video fields. Goal and
+direct crowd requests last 180 fields (about three seconds); wins last 240
+fields (about four). Muting, stopping, or leaving a session cancels the loop.
+
+Build 9 stores the common F/A/C victory phrase once. The goal cue adds a C-note
+pickup whose encoded tail returns to the neutral predictor state, then flows
+directly into that same phrase. This saves 413 flash bytes while retaining all
+eight effects and their distinct event mappings.
 
 `tools/adpcm_codec.py` adapts MegaBomber's dconvert-compatible 2-bit precedent
 encoder and minimized decoder-table generator. This uses the same codec family
@@ -24,5 +46,6 @@ GPLv3 notices and timing contract.
 Regenerate with `python3 tools/generate_audio.py`. Normal builds consume the
 committed generated bank and need only Python's standard library if rebuilding
 it. The generated preview and manifest are optional development outputs under
-`build/audio/`. Deploy only `dist/ArduSoccer.uze`; none of these WAVs is a runtime
+`build/audio/`, including `crowd-3s.wav` and `crowd-4s.wav` with runtime gain and
+fade. Deploy only `dist/ArduSoccer.uze`; none of these WAVs is a runtime
 SD-card dependency.

@@ -24,6 +24,11 @@ public:
 
 	bool isInsideTopNet();
 	bool isInsideBottomNet();
+#ifdef UZEBOX
+    void project(uint8_t ticks,int16_t& outX,int16_t& outY);
+    void landingPoint(int16_t& outX,int16_t& outY);
+    uint8_t goalIntercept(int16_t goalY,int16_t& outX);
+#endif
 
 private:
 	bool isColliding();

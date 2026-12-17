@@ -3,6 +3,28 @@
 
 #define ITOFIX(x) ((x) << FIXED_SHIFT)
 
+#ifdef UZEBOX
+void Ball::project(uint8_t ticks,int16_t& outX,int16_t& outY){
+    outX=max(0,min(BACKGROUND_WIDTH-1,x+((velocityX*ticks)>>FIXED_SHIFT)));
+    outY=max(0,min(BACKGROUND_HEIGHT-1,y+((velocityY*ticks)>>FIXED_SHIFT)));
+}
+void Ball::landingPoint(int16_t& outX,int16_t& outY){
+    int16_t height=fixedZ,vertical=velocityZ;
+    uint8_t ticks=0;
+    while(height>0 && ticks<32){height+=vertical;vertical-=BALL_GRAVITY;++ticks;}
+    project(ticks,outX,outY);
+}
+uint8_t Ball::goalIntercept(int16_t goalY,int16_t& outX){
+    if(owner || !velocityY || ((goalY-y)>0)!=(velocityY>0))return 0;
+    int16_t ticks=((goalY<<FIXED_SHIFT)-fixedY)/velocityY;
+    if(ticks<1 || ticks>20)return 0;
+    int16_t height=fixedZ+velocityZ*ticks-BALL_GRAVITY*ticks*(ticks-1)/2;
+    if(height>((PERSON_HEIGHT+8)<<FIXED_SHIFT))return 0;
+    outX=x+((velocityX*ticks)>>FIXED_SHIFT);
+    return outX<GOAL_NET_X1-4 || outX>GOAL_NET_X2+4?0:ticks;
+}
+#endif
+
 void Ball::update()
 {
 	// If nobody is controlling the ball, let physics control it

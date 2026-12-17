@@ -20,7 +20,11 @@ void Team::init(Person* inPlayers, uint8_t inControllerType)
 	secondSelectedPlayer = nullptr;
 	shouldCycleSelectedPlayer = cycleSecond = cooperative = false;
 	formationOffsetX = formationOffsetY = 0;
-    formation = nullptr;
+#ifdef UZEBOX
+    pressingPlayer=coveringPlayer=nullptr;
+#else
+    formation=nullptr;
+#endif
 	controllerType = inControllerType;
 }
 
@@ -156,6 +160,13 @@ void Team::calculateFormationPosition(uint8_t index, int16_t& outX, int16_t& out
 			// Standing in goal
 			outX = BACKGROUND_WIDTH / 2;
 			outY = CENTER_MARK_Y - 125 * multiplier;
+#ifdef UZEBOX
+            int16_t intercept;
+            outX=max(LEFT_POST_X2+3,min(RIGHT_POST_X1-3,128+(engine.ball.x-128)/3));
+            if(!engine.ball.owner && engine.ball.goalIntercept(isTopHalf()?PITCH_TOP:PITCH_BOTTOM,intercept))
+                outX=max(LEFT_POST_X2,min(RIGHT_POST_X1,intercept));
+            if(engine.frameCount&(engine.settings.difficulty?1:3))outX=players[0].x;
+#endif
 		}
 		return;
 	}
@@ -200,6 +211,24 @@ void Team::calculateFormationPosition(uint8_t index, int16_t& outX, int16_t& out
 
 	outX += CENTER_MARK_X + formationOffsetX;
 	outY += CENTER_MARK_Y + formationOffsetY;
+
+#ifdef UZEBOX
+    if(engine.match.state==Match::Playing){
+        Person* owner=engine.ball.owner;
+        if(owner && owner->getTeam()==this && owner!=&players[index+1]){
+            outX=owner->x+((index&1)?36:-36);
+            outY=owner->y+((&players[index+1]==coveringPlayer)?-40:24+(index/2)*20)*multiplier;
+        }else if(&players[index+1]==coveringPlayer && pressingPlayer!=coveringPlayer){
+            outX=(engine.ball.x+CENTER_MARK_X)/2;
+            outY=engine.ball.y-32*multiplier;
+        }
+        for(uint8_t n=1;n<PLAYERS_PER_TEAM;++n){
+            Person* other=players+n;
+            if(other!=&players[index+1] && mabs(outX-other->x)<16 && mabs(outY-other->y)<16)
+                outX+=outX<128?-24:24;
+        }
+    }
+#endif
 
 	if (outX < PITCH_LEFT + FORMATION_EDGE_SPACING)
 	{
@@ -307,37 +336,45 @@ void Team::cycleSelectedPlayer(Person* person)
 
 void Team::calculateCycleSelectedPlayer()
 {
-    if (cooperative)
-    {
-        for (uint8_t seat = 0; seat < 2; ++seat)
-        {
-            Person*& selected = seat ? secondSelectedPlayer : selectedPlayer;
-            Person* other = seat ? selectedPlayer : secondSelectedPlayer;
-            if (selected && !(seat ? cycleSecond : shouldCycleSelectedPlayer)) continue;
-            Person* closest = nullptr;
-            int closestDistance = 32767;
-            for (uint8_t n = 1; n < PLAYERS_PER_TEAM; ++n)
-            {
-                Person* candidate = &players[n];
-                if (candidate == other || candidate == selected) continue;
-                int distance = estimateDistance(engine.ball.x, engine.ball.y, candidate->x, candidate->y);
-                if(!candidate->isOnScreen())distance+=64;
-                if (distance < closestDistance) { closest = candidate; closestDistance = distance; }
-            }
-            if (closest) selected = closest;
+    for(uint8_t seat=0;seat<(cooperative?2:1);++seat){
+        Person*& selected=seat?secondSelectedPlayer:selectedPlayer;
+        Person* other=cooperative?(seat?selectedPlayer:secondSelectedPlayer):nullptr;
+        if(selected && selected->hasBall())continue;
+        if(selected && !(seat?cycleSecond:shouldCycleSelectedPlayer))continue;
+        Person* best=nullptr;int bestScore=32767;
+        int16_t tx=engine.ball.x,ty=engine.ball.y;
+#ifdef UZEBOX
+        if(!engine.ball.owner)engine.ball.project(6,tx,ty);
+#endif
+        for(uint8_t i=1;i<PLAYERS_PER_TEAM;++i){
+            Person* candidate=players+i;
+            if(candidate==other || candidate==selected || candidate->state==Person::Fallen || candidate->state==Person::Stunned)continue;
+            int score=estimateDistance(candidate->x,candidate->y,tx,ty);
+            if(!candidate->isOnScreen(16))score+=32;
+            if((isTopHalf()?candidate->y>ty+8:candidate->y<ty-8))score+=16;
+            if(score<bestScore){best=candidate;bestScore=score;}
         }
-        shouldCycleSelectedPlayer = cycleSecond = false;
-        return;
+        if(best)selected=best;
     }
-    Person* closest=nullptr;
-    int closestDistance=32767;
-    for(uint8_t n=1;n<PLAYERS_PER_TEAM;n++) {
-        Person* candidate=&players[n];
-        if(candidate==selectedPlayer)continue;
-        int distance=estimateDistance(engine.ball.x,engine.ball.y,candidate->x,candidate->y);
-        if(!candidate->isOnScreen())distance+=64;
-        if(distance<closestDistance){closest=candidate;closestDistance=distance;}
-    }
-    if(closest)selectedPlayer=closest;
-    shouldCycleSelectedPlayer=false;
+    shouldCycleSelectedPlayer=cycleSecond=false;
 }
+
+#ifdef UZEBOX
+void Team::prepareTactics(){
+    pressingPlayer=coveringPlayer=nullptr;
+    int16_t tx=engine.ball.x,ty=engine.ball.y;
+    if(!engine.ball.owner)engine.ball.project(4,tx,ty);
+    for(uint8_t role=0;role<2;++role){
+        Person*& choice=role?coveringPlayer:pressingPlayer;
+        int best=32767;
+        for(uint8_t i=1;i<PLAYERS_PER_TEAM;++i){
+            Person* p=players+i;
+            if(p->state==Person::Stunned || p->state==Person::Fallen)continue;
+            if(role && (p==pressingPlayer || p==engine.ball.owner || p->isSelectedPlayer()))continue;
+            int distance=estimateDistance(p->x,p->y,tx,ty);
+            if(distance<best){best=distance;choice=p;}
+        }
+        tx=CENTER_MARK_X;ty=isTopHalf()?PITCH_TOP:PITCH_BOTTOM;
+    }
+}
+#endif

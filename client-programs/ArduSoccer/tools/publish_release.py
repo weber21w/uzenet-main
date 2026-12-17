@@ -16,8 +16,8 @@ def atomic(path,data,mode=0o644):
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('stage',type=Path);p.add_argument('--publish',action='store_true');a=p.parse_args();stage=a.stage.resolve();m=json.loads((stage/'manifest.json').read_text());public=stage/'public'
- assert (m['room_rom_id'],m['build'],m['directory'],m['file_name'])==('ARDUSOC1',7,'ardusoccer-build7','ArduSoccer.uze')
- assert m['sha256']=='c42faac2fe4bd1fae2fe80a85093038819868691bf22d26a3e6fdce753fa03cf' and m['file_size']==61968
+ assert (m['room_rom_id'],m['build'],m['directory'],m['file_name'])==('ARDUSOC1',9,'ardusoccer-build9','ArduSoccer.uze')
+ assert m['sha256']=='09b6ccab1e9cc7db3b77f9113c5136ff0ec107e1da04219a911aa5cc4e0434e8' and m['file_size']==61968
  for name,digest in m['files'].items():assert Path(name).name==name and sha((public/name).read_bytes())==digest,name
  blob=(public/m['file_name']).read_bytes();assert sha(blob)==m['sha256'] and len(blob)==m['file_size']
  proof=json.loads((public/'source-reproduction.json').read_text());v=json.loads((public/'validation.json').read_text())
@@ -31,7 +31,7 @@ def main():
  with s.connect() as db:
   actor=db.execute("SELECT u.id FROM users u JOIN account_founders f ON f.user_id=u.id WHERE u.display_name='D3thAdd3r'").fetchone();assert actor
  old=s.get_official_rom_by_room_id(m['room_rom_id'],include_unpublished=True)
- assert old and old['id']==49 and old['published'] and ((old['sha256']==m['sha256'] and old['build']==7) or (old['build']==6 and old['sha256']=='33aa1207ac1699ec6fc807115b946eee8802f23faa3e134d00c746c5cdb8d8fb')), 'ArduSoccer catalog changed; refusing overwrite'
+ assert old and old['id']==49 and old['published'] and ((old['sha256']==m['sha256'] and old['build']==9) or (old['build']==7 and old['sha256']=='c42faac2fe4bd1fae2fe80a85093038819868691bf22d26a3e6fdce753fa03cf')), 'ArduSoccer catalog changed; refusing overwrite'
  site=Path('/opt/uzenet/uzenet-site');page=site/'roms.html';html=page.read_bytes();text=html.decode();card=(stage/'card.html').read_text().rstrip()
  match=re.search(r'  <section class="card pageCard" id="ardusoccer">.*?</section>',text,re.S)
  assert text.count('id="ardusoccer"')==int(match is not None)

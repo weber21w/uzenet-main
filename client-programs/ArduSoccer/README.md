@@ -1,7 +1,7 @@
 # ArduSoccer for Uzebox
 
 A port of James Howard's five-a-side ArduSoccer, preserving its original
-sprite shapes, match rules, AI, and scrolling pitch. The Uzebox
+sprite shapes, five-a-side match rules, and scrolling pitch. The Uzebox
 version shows a **136 × 80 colour** view, 6.25% wider and 25% taller than the original, with a
 30 FPS gameplay target. A separate **224 × 7** ROM-tile strip above it shows
 the score, timer, and network seat, leaving all 80 bitmap rows for gameplay.
@@ -13,8 +13,8 @@ pitch markings, white and red kits, and black outlines. It needs no SPI RAM.
 
 This directory builds independently of a parent Uzebox checkout. Install GNU
 Make, Python 3, AVR GCC/G++, avr-libc, binutils-avr and a host C++ compiler.
-`make` uses GNUmakefile to select the included kernel subset and build packrom.
-The release is included at `dist/ArduSoccer.uze`; `make clean && make`
+`make` uses GNUmakefile to select the included exact kernel subset and build
+packrom. The release is included at `dist/ArduSoccer.uze`; `make clean && make`
 reproduces it. `verification/` retains checks and corresponding-source proof.
 
 ## Download and deployment
@@ -30,22 +30,33 @@ No separate runtime data files or SPI RAM are required.
 
 Build 7 replaces all eight synthesizer effects with **2-bit ADPCM**: kick,
 power kick, bounce, slide, whistle, goal, win, and loss. A separate crowd
-channel cheers on goals and wins while the main effect continues. Short
+channel cheers on goals and wins while the main effect continues. Build 8 uses
+a real CC0 football-crowd recording, looped for three seconds after a goal and
+four after a win, with a fade over the final half-second. Short
 effects cannot cut off a whistle or goal cue. The sound option mutes both
 channels and discards queued sounds.
 
 The main channel runs at approximately 7,867 samples/second and the crowd at
 3,933. Both stream directly from internal flash; there is no PCM frame buffer,
 SD access, SPI RAM, or runtime synthesizer. The compressed bank occupies
-3,445 bytes and its exact precedent-scaling transition table occupies 720.
+2,966 stored bytes and its exact precedent-scaling transition table occupies 720.
+Goal and victory share their F/A/C fanfare phrase; the goal adds its C-note
+pickup. Both entry points start at a neutral decoder state.
 Sound requests are queued atomically; the VSYNC callback captures controllers
 before committing new voices. Playback retains the original 172-cycle HSync
 mixer slot, sync edges, and 28-cycle UART service slot.
+The startup code preserves the inherited PWM level and ramps it gently to the
+silent midpoint before enabling video interrupts. Voice state starts empty;
+the I/O setup then preserves midpoint instead of jumping from zero at the
+first audio interrupt. The shared SDK is unchanged; the build applies this
+startup hook to a local copy of the kernel core.
 
-The application uses **61,120 of 61,440 flash bytes**, leaving **320 bytes**
-before the bootloader reserve. Static SRAM is **3,690 bytes**, eight fewer than
-build 6. This saving is too small to justify a resolution increase; the default
-remains 136×80. All consoles need the same build 7 ROM.
+The application uses **60,920 of 61,440 flash bytes**, leaving **520 bytes**
+before the bootloader reserve. Static SRAM is **3,684 bytes**. The default
+remains 136×80. All consoles need the same build 9 ROM.
+Shared sprite masks and kit planes, unused large-font glyph removal, and the
+shared fanfare phrase make room for the gameplay additions without a RAM asset
+cache. The retained artwork is checked pixel-for-pixel against the original.
 
 `python3 tools/generate_audio.py` regenerates the deterministic bank and an
 optional `build/audio/sfx-preview.wav`. Its order is kick, power kick, bounce,
@@ -53,12 +64,20 @@ slide, whistle, goal, win, loss, crowd. Source details are in
 [data/audio/README.md](data/audio/README.md). Preview WAVs are development
 outputs; only the `.uze` goes on the SD card.
 
+Menu and results text stays inside an eight-pixel horizontal margin. Team names
+sit above the centered results score, including two- and three-digit scores;
+player/status rows and the condensed button legend have separate space. For
+multiplayer results, `B:PLAY` starts the rematch vote and `X:SWAP` changes sides.
+
 ## Controls
 
 - D-pad: move the selected footballer.
-- A: directional pass when in possession; switch footballers otherwise.
+- A: directional pass when in possession; switch footballers otherwise,
+  except when preparing a first-touch pass near a loose ball.
 - B: shoot when in possession; tackle otherwise. With charged shots enabled,
   hold B to build power, then release B to shoot. Quick shots remain the default.
+- X: through ball into space ahead of the intended receiver.
+- Y: lofted pass over nearby players.
 - Hold L: show **A/B/X/Y** above the four teammates, including the goalkeeper.
   While holding L, press the shown face button to pass to that exact teammate.
   Offscreen recipients get their letter at the screen edge. Mapping follows
@@ -71,6 +90,33 @@ outputs; only the `.uze` goes on the SD card.
 
 `PLAY MATCH` plays against the computer. `TWO CONTROLLERS` opens a local ready
 lobby for both controllers. White/red assignments are shown in the lobby.
+
+## Build 9 gameplay improvements
+
+Assisted passes lead walking receivers. Through balls extend that lead and
+travel faster along the ground; lofted passes use a higher arc. With pass
+assistance disabled, A/X/Y kick in the chosen direction. L+A/B/X/Y always
+keeps its exact-teammate icon meaning, including the goalkeeper.
+
+Near a loose ball, pressing a face button can queue a first-touch action for
+the next two confirmed gameplay ticks (about 67 ms at 30 FPS). It executes on
+receiving the ball and expires if reception comes too late. Buffered shots
+are quick shots; normal possession still supports charged B shots. Each human
+seat has its own queue, anchored to its selected footballer. R cancels that
+seat's queued action when switching, and pause or a new match clears queues.
+This does not add a wait before ordinary actions or change network input timing.
+
+Switching uses the ball's near-future position and favors goal-side defenders.
+It excludes the other human's footballer and unavailable players. AI teammates
+share one pressing role and a separate covering role; off-ball support runs
+offer diagonal outlets while maintaining space around human teammates.
+Keepers anticipate angled shots, react more quickly on hard difficulty, recover
+nearby loose rebounds, and can reach higher balls during a dive.
+
+An airborne loose ball gets a hollow landing diamond on the pitch. Its estimate
+updates with the current trajectory; a post or wall bounce can change it. The
+ball is drawn above kits so it remains visible in crowded play, with human
+badges retaining priority.
 
 ## Match options, lobby, and rematches
 
@@ -199,7 +245,7 @@ The 115200 option has been tested with four emulated consoles.
 the actual streaming adapter across four seats and 1,280 consumed input frames,
 including dropped uploads/events, immutable duplicate retries, held remote
 inputs, invalid rosters, timeouts, backend errors, and cancellation. It also checks
-63,360 clipped bitmap/rectangle/colour-sprite cases against a per-pixel reference with guarded
+190,080 clipped bitmap/rectangle/colour-sprite cases against a per-pixel reference with guarded
 SRAM. The host-side tests need a C and C++ compiler.
 
 Optional integration checks run the actual AVR ROM in a local CUzeBox source
@@ -208,6 +254,7 @@ checkout:
 ```sh
 CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/emulator_smoke.py
 CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/test_features.py
+CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/test_tactics.py
 CUZEBOX_ROOT=/path/to/cuzebox-ex python3 tests/test_audio.py
 CUZEBOX_ROOT=/path/to/cuzebox-ex UZENET_ROOT=/path/to/uzenet-main python3 tests/test_online.py
 # Also force all eleven people into the visible region on every console:
@@ -226,14 +273,26 @@ phases, including consecutive fields using the same 30 Hz bitmap/layer.
 foreground rendering costs by function.
 The feature fixture drives the actual AVR code to check all four icon passes,
 charged-shot hold/release, controller editing and EEPROM persistence across a
-reset, and results/rematch/countdown behavior. Synthetic test scenes are written
+reset, and results/rematch/countdown behavior. Its layout audit checks every rendered
+text pixel against eight-pixel side margins and checks for overlapping text
+across titles, menus, lobbies, all team-name pairs, and one-, two-, and
+three-digit scores. Synthetic test scenes are written
 to emulator SRAM; the deployed ROM is unchanged.
 The audio fixture exercises the real AVR playback API and every mixer path,
 compares PWM samples and voice state with an independent execution oracle,
-checks exact sync edges and cycle counts, tests priorities and mute, and
+checks exact sync edges and cycle counts, tests priorities and mute, verifies
+exact loop closure and three-/four-second crowd lifetimes with fade, and tests
+startup from zero, midpoint, and an inherited PWM value with stale voice RAM. It
 exhaustively checks all 195 reachable precedent states against the minimized
 90-state table. It exports an optional recording of actual AVR PWM output to
 `build/audio/avr-pwm.wav`.
+The tactics fixture invokes the shipped AVR methods to verify lead/through/loft
+velocities, L-button priority, first-touch execution/expiry and seat isolation,
+predictive switching, teammate exclusion, separate pressing/cover roles,
+support positions, keeper reaction/trajectory/rebound/airborne saves, and the
+landing marker and ball visibility. Simulation hashes also include queued
+actions, which are advanced only by confirmed gameplay ticks.
+The dense online test also keeps the crowd looping during gameplay.
 The online fixture starts a temporary localhost TLS/UDP Room with temporary test
 certificates and runs four consoles with different controls. A shared video
 clock keeps host process scheduling from creating artificial console-clock
@@ -255,11 +314,11 @@ UzeLink/ESP8266 hardware and public-server access still need testing.
 Current emulator measurements are approximately 30 FPS in single-player and
 the dense eleven-person rendering scene. The dense scene takes about 33.3 ms
 for the busiest measured update/wait/render cycle; painting fits in about 5.7 ms of
-the 6.0 ms blank interval. At least 285 bytes separate the observed stack from
-static data across the current local and four-console scenarios. Static SRAM use is 3,690 bytes, including one
+the 6.0 ms blank interval. At least 281 bytes separate the observed stack from
+static data across the current local and four-console scenarios. Static SRAM use is 3,684 bytes, including one
 2,720-byte two-plane match framebuffer and a 186-byte radar layer (180 pixel
 bytes plus six blank prefetch bytes). Network latency can reduce the rate of
-confirmed gameplay frames; paired cable tests observed roughly 27–30 FPS
+confirmed gameplay frames; paired cable tests observed roughly 26.8–30 FPS
 including input waits, and the four-console localhost Uzenet rematch observed
 30.03 FPS, with zero missed simulation and display deadlines in normal and dense eleven-person
 four-console rematches. All

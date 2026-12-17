@@ -1,6 +1,9 @@
 #include "Engine.h"
 #include "Person.h"
 #include "MathsFunctions.h"
+#ifdef UZEBOX
+#include "Controls.h"
+#endif
 
 #define ENABLE_AI_PLAYER 1
 
@@ -273,7 +276,13 @@ void Person::update()
         input = Platform.readInput(slot);
         inputDown = Platform.readInputDown(slot);
 
-        if(!hasBall() && (inputDown & (Input_Btn_A|Input_Btn_R)))getTeam()->cycleSelectedPlayer(this);
+        if(!hasBall() && ((inputDown&Input_Btn_R) || ((inputDown&Input_Btn_A) &&
+            (engine.ball.owner || estimateDistance(x,y,engine.ball.x,engine.ball.y)>=24)))) {
+            getTeam()->cycleSelectedPlayer(this);
+#ifdef UZEBOX
+            queuedActions[slot]=0;
+#endif
+        }
 	}
 
 	bool canControl = state == Person::Standing || state == Person::Walking;
@@ -456,6 +465,24 @@ void Person::update()
 					}
 					else
 					{
+#ifdef UZEBOX
+                        int distance=estimateDistance(x,y,engine.ball.x,engine.ball.y);
+                        bool rival=engine.ball.owner && engine.ball.owner->team!=team;
+                        bool chase=movementAllowed && (!engine.ball.owner || rival) &&
+                            (!engine.ball.owner || !engine.ball.owner->isHoldingBall());
+                        chase &= isGoalie() ? distance<18 && isInOwnPenaltyBox() && engine.ball.z<PERSON_HEIGHT :
+                            getTeam()->pressingPlayer==this;
+                        if(rival && engine.ball.ownerTimer<pgm_read_byte(&difficultySettings[teamDifficulty].chaseBallDelay))chase=false;
+                        if(chase){
+                            if(shouldChangeDirection || isGoalie()){
+                                int16_t tx,ty;engine.ball.project(4,tx,ty);
+                                if(engine.ball.owner){tx=engine.ball.x;ty=engine.ball.y;}
+                                inputDirection=calculateFacingDirection(x,y,tx,ty);
+                            }else inputDirection=direction;
+                            if(rival && distance<10 && engine.ball.ownerTimer>
+                                pgm_read_byte(&difficultySettings[teamDifficulty].tackleDelay))inputDown|=Input_Btn_B;
+                        }
+#else
 						bool shouldChaseBall = engine.match.shouldAllowFreeMovement();
 
 						if (shouldChaseBall && (!engine.ball.owner || !engine.ball.owner->isHoldingBall()))
@@ -514,6 +541,7 @@ void Person::update()
 								}
 							}
 						}
+#endif
 					}
 				}
 			}
@@ -565,32 +593,14 @@ void Person::update()
 				//direction = calculateFacingDirection(x, y, engine.ball.x, engine.ball.y);
 			}
 
-			// Check if the goalie needs to dive
-			if (isGoalie() && engine.ball.owner == nullptr)
-			{
-				goalieDive();
-			}
 		}
+
+        if(isGoalie() && movementAllowed && !engine.ball.owner)goalieDive();
 
 		if (engine.match.shouldAllowKicking())
 		{
 #ifdef UZEBOX
-            if(isSelectedPlayer() && hasBall()) {
-                if(input&Input_Btn_L) {
-                    shotCharge=0;
-                    const uint16_t buttons[4]={Input_Btn_A,Input_Btn_B,Input_Btn_X,Input_Btn_Y};
-                    for(uint8_t icon=0;icon<4;icon++)if(inputDown&buttons[icon]) {
-                        passTo(iconTarget(icon));shotCharge=0;return;
-                    }
-                    inputDown&=~(Input_Btn_A|Input_Btn_B);
-                } else if(engine.settings.flags&Engine::ChargedShots) {
-                    if(input&Input_Btn_B) { if(shotCharge<30)shotCharge++; }
-                    if((Platform.readInputUp(getTeam()->inputSlot(this))&Input_Btn_B) && shotCharge) {
-                        uint8_t charge=shotCharge;shotCharge=0;tryShoot(charge);return;
-                    }
-                    inputDown&=~Input_Btn_B;
-                }
-            }
+            if(isSelectedPlayer() && controlActions(input,inputDown,inputDirection))return;
 #endif
 			if (inputDown & Input_Btn_A)
 			{
@@ -755,7 +765,7 @@ void Person::update()
 	}
 
 	// Check for tackling / gaining control of the ball
-	if (team != REFEREE_TEAM && engine.ball.z < PERSON_HEIGHT && engine.match.shouldAllowFreeMovement())
+	if (team != REFEREE_TEAM && engine.ball.z < PERSON_HEIGHT+z && engine.match.shouldAllowFreeMovement())
 	{
 		int diffX = engine.ball.x - x;
 		int diffY = engine.ball.y - y;
@@ -966,6 +976,19 @@ bool Person::isColliding()
 
 void Person::goalieDive()
 {
+#ifdef UZEBOX
+    uint8_t reaction=engine.settings.difficulty?1:3;
+    if((engine.frameCount&reaction) || state==DiveLeft || state==DiveRight)return;
+    int16_t intercept;
+    uint8_t ticks=engine.ball.goalIntercept(getTeam()->isTopHalf()?PITCH_TOP:PITCH_BOTTOM,intercept);
+    if(!ticks || ticks>(engine.settings.difficulty?7:5))return;
+    direction=getTeam()->isTopHalf()?South:North;
+    if(intercept<x-PERSON_HALF_WIDTH)state=DiveLeft;
+    else if(intercept>x+PERSON_HALF_WIDTH)state=DiveRight;
+    else return;
+    animationFrame=0;
+#else
+
 	int goalLine;
 
 	if (state == Person::DiveLeft || state == Person::DiveRight)
@@ -1026,111 +1049,27 @@ void Person::goalieDive()
 	}
 
 	animationFrame = 0;
+#endif
 }
 
 void Person::tryShoot(uint8_t charge)
 {
-	int goalX = BACKGROUND_WIDTH / 2;
-	int goalY = 0;
-
-	if (getTeam()->isTopHalf())
-	{
-		goalY = PITCH_BOTTOM;
-	}
-	else
-	{
-		goalY = PITCH_TOP;
-	}
-
-	// Check if we are facing the right direction
-	uint8_t goalDirection = calculateFacingDirection(x, y, goalX, goalY);
-
-	if (direction == goalDirection || 1)
-	{
-		// Just kick in the facing direction
-		int8_t deltaX = ((int8_t)pgm_read_byte(&directionToX[direction]));
-		int8_t deltaY = ((int8_t)pgm_read_byte(&directionToY[direction]));
-		kickBall(deltaX * (60+charge*2/3), deltaY * (60+charge*2/3), 75+charge/2);
-	}
-	else
-	{
-		// Aim toward the goal;
-		int dirX = goalX - x;
-		int dirY = goalY - y;
-		int16_t magnitude = estimateMagnitude(dirX, dirY);
-
-		const int MASS_PASS_MAGNITUDE = 128;
-
-		while (magnitude > MASS_PASS_MAGNITUDE)
-		{
-			magnitude >>= 1;
-			dirX /= 2;
-			dirY /= 2;
-		}
-
-		int16_t dirZ = magnitude >> 1;
-
-		if (dirZ < 30)
-		{
-			dirZ = 30;
-		}
-
-		kickBall(dirX, dirY, dirZ);
-	}
+    int8_t dx,dy;getDirectionOffset(direction,dx,dy);
+    uint8_t power=60+charge*2/3;
+    kickBall(dx*power,dy*power,75+charge/2);
 }
 
 Person* Person::passTarget(uint8_t passDirection)
 {
-	Team* team = getTeam();
-	Person* target = nullptr;
-	int targetDistance = -1;
-
-	for (int pass = 0; pass < 3; pass++)
-	{
-		for (int n = 1; n < PLAYERS_PER_TEAM; n++)
-		{
-			Person* other = &team->players[n];
-			if (other != this)
-			{
-				if (pass == 0)
-				{
-					// Check for the correct direction
-					uint8_t targetDirection = calculateFacingDirection(x, y, other->x, other->y);
-					if (passDirection != targetDirection)
-					{
-						continue;
-					}
-				}
-				if (pass == 1)
-				{
-					// Check for the almost the correct direction
-					uint8_t targetDirection = calculateFacingDirection(x, y, other->x, other->y);
-					int diff = targetDirection - passDirection;
-					if (diff < 0)
-						diff = -diff;
-					if (diff > 4)
-						diff = 8 - diff;
-
-					if (diff > 2)
-					{
-						continue;
-					}
-				}
-
-				int distance = estimateDistance(x, y, other->x, other->y);
-
-				if (!target || distance < targetDistance)
-				{
-					target = other;
-					targetDistance = distance;
-				}
-			}
-		}
-
-		if (target)
-			break;
-	}
-
+    Person* target=nullptr;int best=32767;
+    for(uint8_t n=1;n<PLAYERS_PER_TEAM;++n){
+        Person* other=&getTeam()->players[n];
+        if(other==this || other->state==Fallen || other->state==Stunned)continue;
+        int diff=mabs(calculateFacingDirection(x,y,other->x,other->y)-passDirection);
+        if(diff>4)diff=8-diff;
+        int score=estimateDistance(x,y,other->x,other->y)+(diff==0?0:diff<=2?512:1024);
+        if(score<best){best=score;target=other;}
+    }
     return target;
 }
 
@@ -1145,23 +1084,34 @@ Person* Person::iconTarget(uint8_t icon)
     return nullptr;
 }
 
-void Person::tryPass(uint8_t passDirection)
+void Person::tryPass(uint8_t passDirection,uint8_t kind)
 {
 #ifdef UZEBOX
     if(isSelectedPlayer() && !(engine.settings.flags&Engine::AimAssist)) {
         int8_t dx,dy;getDirectionOffset(passDirection,dx,dy);
-        kickBall(dx*50,dy*50,35);return;
+        uint8_t speed=kind==ThroughPass?80:50;
+        kickBall(dx*speed,dy*speed,kind==LoftedPass?90:kind==ThroughPass?12:35);return;
     }
 #endif
-    passTo(passTarget(passDirection));
+    passTo(passTarget(passDirection),kind);
 }
 
-void Person::passTo(Person* target)
+void Person::passTo(Person* target,uint8_t kind)
 {
     if(!target || target==this || target->team!=team)return;
 
 	int16_t dirX = target->x - x;
 	int16_t dirY = target->y - y;
+#ifdef UZEBOX
+    uint8_t lead=min(12,estimateMagnitude(dirX,dirY)/4);
+    if(kind==ThroughPass)lead+=8;
+    if(target->state==Walking || kind==ThroughPass){
+        int8_t dx,dy;getDirectionOffset(target->state==Walking?target->direction:direction,dx,dy);
+        int16_t aimX=max(PITCH_LEFT,min(PITCH_RIGHT,target->x+dx*lead));
+        int16_t aimY=max(PITCH_TOP,min(PITCH_BOTTOM,target->y+dy*lead));
+        dirX=aimX-x;dirY=aimY-y;
+    }
+#endif
 	int16_t magnitude = estimateMagnitude(dirX, dirY);
 
 	const int MIN_PASS_MAGNITUDE = 32;
@@ -1187,8 +1137,10 @@ void Person::passTo(Person* target)
 	{
 		dirZ = 30;
 	}
-	//dirX *= 2;
-	//dirY *= 2;
+#ifdef UZEBOX
+    if(kind==ThroughPass){dirX=dirX*3/2;dirY=dirY*3/2;dirZ=12;}
+    if(kind==LoftedPass)dirZ=max(90,dirZ);
+#endif
 
 	kickBall(dirX, dirY, dirZ);
 }
@@ -1214,6 +1166,9 @@ void Person::takeBall()
     engine.ball.setOwner(this);
 	ballDeltaX = diffX;
 	ballDeltaY = diffY;
+#ifdef UZEBOX
+    if(state==Standing || state==Walking)useQueuedAction();
+#endif
 }
 
 bool Person::isInOwnPenaltyBox()

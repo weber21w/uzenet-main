@@ -588,6 +588,7 @@ ColourFillRows3_next:
 ColourBlitSpriteRows:
     push r2
     push r3
+    push r4
     push r8
     push r9
     push r10
@@ -597,6 +598,7 @@ ColourBlitSpriteRows:
     push r29
     movw ZL,r24
     movw r2,r22
+    mov r4,r10
 ColourBlitSpriteRows_row:
     movw XL,r2
     movw YL,r2
@@ -610,6 +612,22 @@ ColourBlitSpriteRows_byte:
     lpm r23,Z+
     lpm r24,Z+
     lpm r25,Z+
+    tst r4
+    breq ColourBlitSpriteRows_white
+    sbrc r4,1
+    rjmp ColourBlitSpriteRows_referee
+    lpm r25,Z+
+    adiw ZL,1
+    rjmp ColourBlitSpriteRows_loaded
+ColourBlitSpriteRows_referee:
+    adiw ZL,1
+    lpm r25,Z+
+    clr r24
+    rjmp ColourBlitSpriteRows_loaded
+ColourBlitSpriteRows_white:
+    adiw ZL,2
+    clr r24
+ColourBlitSpriteRows_loaded:
     cpi r19,1
     brne ColourBlitSpriteRows_masked
     and r23,r14
@@ -654,7 +672,9 @@ ColourBlitSpriteRows_zero:
     adiw YL,1
 ColourBlitSpriteRows_advance:
     dec r19
-    brne ColourBlitSpriteRows_byte
+    breq ColourBlitSpriteRows_endbytes
+    rjmp ColourBlitSpriteRows_byte
+ColourBlitSpriteRows_endbytes:
     tst r12
     breq ColourBlitSpriteRows_next
     tst r21
@@ -684,6 +704,7 @@ ColourBlitSpriteRows_done:
     pop r10
     pop r9
     pop r8
+    pop r4
     pop r3
     pop r2
     ret

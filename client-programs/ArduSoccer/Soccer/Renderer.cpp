@@ -77,7 +77,9 @@ void Renderer::draw()
 			drawPerson(index);
 			break;
 		case BALL_DRAWABLE:
+#ifndef UZEBOX
 			drawBall();
+#endif
 			break;
 		case BALL_SHADOW_DRAWABLE:
 			drawBallShadow();
@@ -92,6 +94,15 @@ void Renderer::draw()
 	}
 
 #ifdef UZEBOX
+    // The ball and its landing guide stay visible above crowded kits.
+    if(!engine.ball.owner && engine.ball.z>=6){
+        static const uint8_t edge[] PROGMEM={0x10,0x38,0x7c,0xfe,0x7c,0x38,0x10};
+        static const uint8_t ink[] PROGMEM={0x20,0x50,0x88,0x50,0x20};
+        int16_t lx,ly;engine.ball.landingPoint(lx,ly);
+        lx-=engine.camera.x;ly-=engine.camera.y;
+        drawBitmap(lx-3,ly-3,edge,7,7,0);drawBitmap(lx-2,ly-2,ink,5,5,1);
+    }
+    drawBall();
     drawPlayerIndicators();
     drawPassTargets();
 #else
@@ -321,7 +332,7 @@ void Renderer::drawPerson(int index)
     uint16_t offset=pgm_read_word(crop);
     outX+=pgm_read_byte(crop+2);outY+=pgm_read_byte(crop+3);
     uint8_t width=pgm_read_byte(crop+4),height=pgm_read_byte(crop+5);
-    const uint8_t* sprite=person.team==WHITE_TEAM?whiteSprites:person.team==BLACK_TEAM?redSprites:refereeSprites;
+    const uint8_t* sprite=playerSprites;
     // The message panel is opaque and spans the view. Avoid compositing the
     // rows it will cover, especially when both teams crowd the goal mouth.
     if(largeMessageCounter>0) {
@@ -332,12 +343,12 @@ void Renderer::drawPerson(int index)
             int16_t bottom=HALF_DISPLAYHEIGHT+half-outY;
             if(top<0)top=0;if(top>height)top=height;
             if(bottom<0)bottom=0;if(bottom>height)bottom=height;
-            if(top)drawColourSprite(outX,outY,sprite+offset*3,width,top);
-            if(bottom<height)drawColourSprite(outX,outY+bottom,sprite+(offset+bottom*((width+7)/8))*3,width,height-bottom);
+            if(top)drawColourSprite(outX,outY,sprite+offset*5,width,top,person.team);
+            if(bottom<height)drawColourSprite(outX,outY+bottom,sprite+(offset+bottom*((width+7)/8))*5,width,height-bottom,person.team);
             return;
         }
     }
-    drawColourSprite(outX,outY,sprite+offset*3,width,height);
+    drawColourSprite(outX,outY,sprite+offset*5,width,height,person.team);
 #else
     const uint8_t* sprite=person.team==WHITE_TEAM?whitePlayerSprite:person.team==BLACK_TEAM?blackPlayerSprite:refereeSprite;
     drawBitmap(outX,outY,playerSpriteMask+person.displayFrame*32,16,16,0);
@@ -407,6 +418,9 @@ void Renderer::drawText(const Font& font, const char* text, int16_t x, int16_t y
 			else if (c >= 'A' && c <= 'Z')
 				index = 13 + (c - 'A');
 
+#ifdef UZEBOX
+            if(glyphWidth==15)index=pgm_read_byte(largeFontMap+index);
+#endif
 			const uint8_t* data = fontData + (pitch * index);
 			drawBitmap(x, y, data, glyphWidth, glyphHeight, colour);
 			x += spacing;

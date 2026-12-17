@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "rom_sha256": "c42faac2fe4bd1fae2fe80a85093038819868691bf22d26a3e6fdce753fa03cf",
+  "rom_sha256": "09b6ccab1e9cc7db3b77f9113c5136ff0ec107e1da04219a911aa5cc4e0434e8",
   "bytes": 61968,
   "entry_point": "GNUmakefile",
   "parent_uzebox_checkout_required": false,

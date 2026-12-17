@@ -4,6 +4,49 @@
 #undef main
 #include <assert.h>
 static unsigned kind,passes_checked,charged_checked,held_checked,failed;
+static unsigned ui_scene,ui_texts,ui_frames;
+static uint8_t ui_ink[WIDTH*HEIGHT];
+static void layout_scene(cu_state_cpu_t*c){
+ c->sram[ENG_ADDR+GAMESTATE]=0;
+ c->sram[ENG_ADDR+CONFIGURED]=1;c->sram[ENG_ADDR+READY]=10;
+ c->sram[ENG_ADDR+SESSION_PLAYERS]=4;
+ c->sram[ENG_ADDR+SETTINGS+3]=c->sram[ENG_ADDR+SETTINGS+4]=2;
+ putword(c,ENG_ADDR+MENU,ui_scene==1?NET_MENU:ui_scene==2?OPTIONS_MENU:MAIN_MENU);
+ if(ui_scene==3)c->sram[ENG_ADDR+GAMESTATE]=4;
+ if(ui_scene==4||ui_scene==5){
+  c->sram[ENG_ADDR+GAMESTATE]=2;
+  c->sram[ENG_ADDR+SESSION_PLAYERS]=ui_scene==4?2:4;
+ }
+ if(ui_scene>=6){
+  unsigned n=ui_scene-6;
+  c->sram[ENG_ADDR+GAMESTATE]=3;
+  c->sram[ENG_ADDR+SETTINGS+3]=(n/3)/4;c->sram[ENG_ADDR+SETTINGS+4]=(n/3)%4;
+  const char* scores[]={"4-2","12-34","255-255"};
+  memcpy(c->sram+ENG_ADDR+MATCH,scores[n%3],strlen(scores[n%3])+1);
+ }
+}
+static void audit_text(cu_state_cpu_t*c){
+ unsigned font=c->iors[22]|c->iors[23]<<8,text=c->iors[20]|c->iors[21]<<8;
+ int x=(int16_t)(c->iors[18]|c->iors[19]<<8),y=(int16_t)(c->iors[16]|c->iors[17]<<8);
+ unsigned data=c->crom[font]|c->crom[font+1]<<8,w=c->crom[font+2],h=c->crom[font+3];
+ unsigned spacing=c->crom[font+4],space=c->crom[font+5],stride=(w+7)/8;
+ ui_texts++;
+ for(unsigned guard=0;guard<40;guard++){
+  unsigned ch=c->iors[12]?c->sram[(text++)&4095]:c->crom[text++];if(!ch)return;
+  if(ch==' '){x+=space;continue;}
+  unsigned index=ch=='!'?0:ch=='-'?1:ch==':'?2:ch>='0'&&ch<='9'?3+ch-'0':ch>='A'&&ch<='Z'?13+ch-'A':0;
+  if(w==15)index=c->crom[LARGE_FONT_MAP+index];
+  for(unsigned row=0;row<h;row++)for(unsigned col=0;col<w;col++){
+   if(!(c->crom[data+index*stride*h+row*stride+col/8]&(128>>(col&7))))continue;
+   int px=x+col,py=y+row;
+   if(px<8||px>=WIDTH-8||py<0||py>=HEIGHT){fprintf(stderr,"Clipped UI text scene=%u char=%c pixel=%d,%d\n",ui_scene,ch,px,py);abort();}
+   if(ui_ink[py*WIDTH+px]){fprintf(stderr,"Overlapping UI text scene=%u char=%c pixel=%d,%d\n",ui_scene,ch,px,py);abort();}
+   ui_ink[py*WIDTH+px]=1;
+  }
+  x+=spacing;
+ }
+ abort();
+}
 static void give_ball(cu_state_cpu_t*c){
  unsigned owner=ENG_ADDR+PEOPLE+4*PERSON_SIZE;
  for(unsigned i=0;i<11;i++){
@@ -23,6 +66,23 @@ static void give_ball(cu_state_cpu_t*c){
 }
 static boole feature_hook(auint pc){
  cu_state_cpu_t*c=cu_avr_get_state();unsigned tick=word(c,ENG_ADDR+FRAMECOUNT);
+ if(kind==4){
+  if(pc==UPDATE_PC)layout_scene(c);
+  if(pc==ENGINE_DRAW_PC){
+   memset(ui_ink,0,sizeof ui_ink);
+   if(ui_scene>=4)putword(c,PLATFORM+MODE,4); /* Draw the local-seat marker. */
+  }
+  if(pc==TEXT_PC)audit_text(c);
+  if(pc==DISPLAY_PC){
+   putword(c,PLATFORM+MODE,0);ui_frames++;
+   if(ui_scene==0)snapshot("title-safe.ppm");
+   if(ui_scene==1)snapshot("network-menu-safe.ppm");
+   if(ui_scene==2)snapshot("options-safe.ppm");
+   if(ui_scene==5)snapshot("lobby-safe.ppm");
+   if(ui_scene==30)snapshot("results-safe.ppm");
+   if(ui_scene==53)snapshot("results-three-digits-safe.ppm");
+  }
+ }
  if(kind==1 && pc==UPDATE_PC && c->sram[ENG_ADDR+GAMESTATE]==1){
   if(tick==100||tick==120||tick==140||tick==160||tick==180)give_ball(c);
  }
@@ -37,7 +97,9 @@ static boole feature_hook(auint pc){
   if(tick>=101&&tick<=161&&(tick-101)%20==0){
    unsigned icon=(tick-101)/20;int vx=(int16_t)word(c,ENG_ADDR+BALL+VX),vy=(int16_t)word(c,ENG_ADDR+BALL+VY);
    const int xs[4]={0,64,0,-64},ys[4]={-64,0,64,0};
-   if(abs(vx-xs[icon])>2||abs(vy-ys[icon])>2||word(c,ENG_ADDR+BALL+OWNER)){fprintf(stderr,"Icon %u wrong pass %d,%d owner=%u\n",icon,vx,vy,word(c,ENG_ADDR+BALL+OWNER));failed=1;}
+   if((xs[icon] && (vx*xs[icon]<=0||abs(vx)<30||abs(vy)>20)) ||
+      (ys[icon] && (vy*ys[icon]<=0||abs(vy)<30||abs(vx)>20)) || word(c,ENG_ADDR+BALL+OWNER)){
+      fprintf(stderr,"Icon %u wrong pass %d,%d owner=%u\n",icon,vx,vy,word(c,ENG_ADDR+BALL+OWNER));failed=1;}
    passes_checked|=1u<<icon;
   }
   if(tick==195){held_checked=word(c,ENG_ADDR+BALL+OWNER)!=0;}
@@ -50,13 +112,16 @@ static boole feature_hook(auint pc){
  return FALSE;
 }
 int main(int argc,char**argv){
- if(argc!=3)return 2;kind=!strcmp(argv[2],"icons")?1:!strcmp(argv[2],"rematch")?2:3;
+ if(argc!=3)return 2;kind=!strcmp(argv[2],"icons")?1:!strcmp(argv[2],"rematch")?2:!strcmp(argv[2],"layout")?4:3;
  if(!load_hex(argv[1]))return 2;memset(&headless_esp,0,sizeof headless_esp);memset(cu_avr_get_state()->eepr,255,2048);
  cu_avr_autofuse(FALSE);cu_ctr_reset();cu_avr_reset();cu_avr_set_execution_hook(feature_hook);
  unsigned saw_results=0,saw_lobby=0;
  for(unsigned f=0;f<1600;f++){
   cu_state_cpu_t*c=cu_avr_get_state();unsigned state=c->sram[ENG_ADDR+GAMESTATE],tick=word(c,ENG_ADDR+FRAMECOUNT);auint buttons=0;unsigned rows;uint32_t cycles;
-  if(kind==3){
+  if(kind==4){
+   ui_scene=f<60?0:(f-60)/6;
+   if(ui_scene>=54){assert(ui_texts>500 && ui_frames>100);puts("PASS UI: title/network/options/pause/lobbies and all 16 team-name pairs, 1/2/3-digit scores; every ink pixel inside 8px margins with no text overlap");return 0;}
+  }else if(kind==3){
    if((f>=60&&f<66)||(f>=80&&f<86)||(f>=100&&f<106))buttons=CU_CTR_SNES_M_DOWN;
    if(f>=120&&f<126)buttons=CU_CTR_SNES_M_B;
    for(unsigned row=0;row<7;row++){
