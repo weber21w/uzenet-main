@@ -3,6 +3,8 @@
 #include "campaign_rules.h"
 #include "spi_terrain.h"
 #include "terrain.h"
+#include "actor_enemy.h"
+#include "player_enemy.h"
 #include <string.h>
 #ifdef __AVR__
 #include <avr/pgmspace.h>
@@ -100,6 +102,9 @@ static __attribute__((noinline)) void TransportTick(Simulation *s,uint8_t seat){
 
 void MmRespawnTick(Simulation *s,uint8_t seat,int16_t y,int16_t other_y){
     MmRespawn *r=s->respawn+seat;
+#if defined(MM_ENEMY_SLIMES) || defined(MM_ENEMY_HAMMERS)
+    if(r->state==12 || r->state==42){MmPlayerEnemyTick(s,seat);return;}
+#endif
     if(r->state==38){
         if(MmRespawnOffscreen(DIRECT_COURSE,y)){MmRespawnBegin(s,seat,0);return;}
         ++r->timer;++r->best_y;

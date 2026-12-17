@@ -11,12 +11,42 @@
 #include "campaign_rules.h"
 #include "respawn.h"
 #include "world.h"
+#include <spiram.h>
+#include "spi_layout.h"
+#ifdef MM_SPRITES_SPI
+extern uint32_t MmArchiveCrc32Update(uint32_t,const uint8_t *,uint8_t);
+static uint8_t EnemyAssets(uint8_t *scratch){
+    uint32_t file=MM_ENEMY_ASSETS_FILE_BASE+DIRECT_COURSE*12288UL;
+    if(!MmArchiveRead(file,scratch,12))return MM_ARCHIVE_IO;
+    const uint8_t header[12]={'M','M','E','G',1,DIRECT_COURSE,DIRECT_SPI_BYTES&255,DIRECT_SPI_BYTES>>8,
+        DIRECT_SPI_CRC&255,(DIRECT_SPI_CRC>>8)&255,(DIRECT_SPI_CRC>>16)&255,DIRECT_SPI_CRC>>24};
+    if(memcmp(header,scratch,12))return MM_ARCHIVE_SOURCE;
+    uint32_t crc=0xffffffffUL;
+    for(uint16_t at=0;at<DIRECT_SPI_BYTES;){
+        uint8_t take=DIRECT_SPI_BYTES-at<64?DIRECT_SPI_BYTES-at:64;
+        if(!MmArchiveRead(file+512+at,scratch,take))return MM_ARCHIVE_IO;
+        crc=MmArchiveCrc32Update(crc,scratch,take);
+        SpiRamWriteFrom(0,MM_ENEMY_ASSETS_SPI_BASE+at,scratch,take);at+=take;
+    }
+    if((crc^0xffffffffUL)!=DIRECT_SPI_CRC)return MM_ARCHIVE_SOURCE;
+    crc=0xffffffffUL;
+    for(uint16_t at=0;at<DIRECT_SPI_BYTES;){
+        uint8_t take=DIRECT_SPI_BYTES-at<64?DIRECT_SPI_BYTES-at:64;
+        SpiRamReadInto(0,MM_ENEMY_ASSETS_SPI_BASE+at,scratch,take);
+        crc=MmArchiveCrc32Update(crc,scratch,take);at+=take;
+    }
+    return (crc^0xffffffffUL)==DIRECT_SPI_CRC?0:MM_ARCHIVE_SOURCE;
+}
+#endif
 extern uint8_t vram[],ram_tiles[];
 extern uint8_t MmDirectLiveInit(void);
 extern volatile uint8_t direct_live_enabled;
 volatile uint8_t direct_load_status,direct_load_stage,direct_arena;
 volatile uint16_t direct_load_attempts;
 uint8_t MmDirectBoot(uint8_t allow_arena){
+#ifdef MM_SPRITES_SPI
+    extern uint8_t direct_map_coarse;direct_map_coarse=255;
+#endif
     MmAssetRange *ranges=(MmAssetRange *)(void *)(ram_tiles+768);
     direct_live_enabled=0;direct_load_stage=1;++direct_load_attempts;
     MmCampaignRead();
@@ -24,6 +54,9 @@ uint8_t MmDirectBoot(uint8_t allow_arena){
     direct_load_status=MmStorageOpen(ram_tiles);
     if(!direct_load_status && direct_campaign_target!=DIRECT_COURSE)direct_load_status=MmStorageSwitchCourse(direct_campaign_target,ram_tiles);
     if(!direct_load_status){direct_load_stage=2;direct_load_status=MmStorageLoad(DIRECT_COURSE,ram_tiles);}
+#ifdef MM_SPRITES_SPI
+    if(!direct_load_status)direct_load_status=EnemyAssets(ram_tiles);
+#endif
     for(uint8_t n=0;n<5 && !direct_load_status;++n){
         uint8_t kind=n==0?5:n==1?13:n==2?16:n==3?17:14;
         direct_load_stage=3;direct_load_status=MmArchiveFind(&mm_archive,DIRECT_COURSE,kind,ranges+n,ram_tiles);

@@ -7,13 +7,42 @@
 #include "audio.h"
 #include "spi_terrain.h"
 #include "archive.h"
+#include <spiram.h>
 extern const uint8_t direct_background_tiles[] PROGMEM,direct_world_map[] PROGMEM,
  direct_background_upper[] PROGMEM,direct_background_lower[] PROGMEM,direct_pair_colors[] PROGMEM;
 
 extern uint8_t ram_tiles[],direct_pair_lut[];
+#ifdef MM_SPRITES_SPI
+extern uint16_t direct_dirty_cells[];
+extern uint8_t direct_pair_keys[];
+uint8_t direct_map_coarse=255;
+static const uint8_t clip_masks[64] PROGMEM={
+ 1,3,7,15,31,63,127,255,2,6,14,30,62,126,254,0,
+ 4,12,28,60,124,252,0,0,8,24,56,120,248,0,0,0,
+ 16,48,112,240,0,0,0,0,32,96,224,0,0,0,0,0,
+ 64,192,0,0,0,0,0,0,128,0,0,0,0,0,0,0};
+#endif
 extern const uint8_t direct_glyph_masks_a[],direct_glyph_masks_b[] PROGMEM;
+#ifdef MM_SPRITES_SPI
+extern void MmDirectBlitPart(uint8_t,uint8_t *,uint8_t,uint8_t,const uint8_t *,uint8_t);
+extern const uint8_t direct_glyph_masks[] PROGMEM;
+#ifdef DIRECT_MIRRORED_MASKS
+extern const uint8_t direct_glyph_mask_map[],direct_reverse_nibble[] PROGMEM;
+#endif
+#else
 extern void MmDirectBlitPart(const uint8_t *,uint8_t *,uint8_t,uint8_t,const uint8_t *,uint8_t);
+#endif
 extern const uint8_t direct_glyph_rows_a[],direct_glyph_rows_b[],direct_glyph_row_map[];
+#ifdef DIRECT_FLASH_GLYPHS
+extern const uint8_t direct_flash_glyph_map[],direct_flash_glyphs[] PROGMEM;
+#endif
+#ifdef DIRECT_ENCODED_GLYPHS
+extern void MmDirectBlitEncodedPart(uint8_t,uint8_t *,uint8_t,uint8_t,const uint8_t *,uint8_t);
+extern void MmDirectDecodeTile(uint8_t *);
+#endif
+#ifdef DIRECT_RAW_FIRST
+extern const uint8_t direct_flat_raw_glyphs[] PROGMEM;
+#endif
 extern void MmDirectCopyTile(uint8_t *,const uint8_t *);
 extern void MmDirectCopyMap(const uint8_t *);
 uint8_t direct_cells[10*3];
@@ -23,6 +52,7 @@ extern volatile uint8_t direct_pose_count;
 extern const uint8_t direct_pose_cells[] PROGMEM;
 extern const uint16_t direct_pose_offsets[] PROGMEM;
 extern void MmDirectEmitPose(const uint8_t *,uint8_t *,const ScenePose *,uint8_t);
+extern void MmDirectEmitFlatPose(uint8_t *,const ScenePose *);
 volatile uint8_t direct_cell_count,direct_used,direct_overflow,direct_run=1,direct_paused;
 volatile uint16_t direct_frame,direct_draws,direct_missed;
 volatile uint16_t direct_view_top=656;
@@ -62,41 +92,132 @@ void MmDirectRender(void){
     MmDirectPairsReset();
     uint8_t fine=direct_fine_y,clip=192+fine;
     uint8_t coarse=direct_view_top>>3,edge=coarse<DIRECT_BANK_CUT?DIRECT_BANK_CUT-coarse:0;
+#ifndef MM_SPRITES_SPI
     const uint8_t *map=direct_world_map+(uint16_t)coarse*28;
+#endif
     direct_bank_rows=edge?edge:255;
     SetTileTable((const char *)(coarse<DIRECT_BANK_CUT?direct_background_upper:direct_background_lower));
-    MmDirectCopyMap(map);direct_used=0;direct_overflow=0;
+#ifdef MM_SPRITES_SPI
+    uint16_t map=DIRECT_WORLD_MAP_SPI+(uint16_t)coarse*28;
+    if(direct_map_coarse==coarse){
+        /* Simulation/scene scratch retires VRAM0..288. The remaining map
+           bytes are intact except for the previous composite tile cells. */
+        for(uint8_t i=0;i<direct_used;++i)vram[direct_dirty_cells[i]]=direct_pair_keys[i*2+1];
+        SpiRamReadInto(0,map,vram,289);
+    }else SpiRamReadInto(0,map,vram,700);
+    direct_map_coarse=coarse;
+#else
+    MmDirectCopyMap(map);
+#endif
+    direct_used=0;direct_overflow=0;
 #if DIRECT_COURSE == 0
     rails(coarse);
+#endif
+#ifdef MM_SPRITES_SPI
+    uint8_t rowdata[32],last_glyph=255;
+#ifdef DIRECT_ENCODED_GLYPHS
+    uint8_t last_encoded=0;
+#endif
 #endif
     for(uint8_t pose=direct_pose_count;pose;){
         const ScenePose *p=direct_poses+--pose;
 #if DIRECT_COURSE == 0
         uint8_t railing=p->pose==DIRECT_RAIL_FIRST || p->pose==DIRECT_RAIL_FIRST+1;
 #endif
-        const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
-        uint8_t n=pgm_read_byte(data);MmDirectEmitPose(data+2,direct_cells,p,n);
+        uint8_t n;
+#if DIRECT_COURSE == 3
+        if(p->pose>=128){n=(p->pose&7)+1;MmDirectEmitFlatPose(direct_cells,p);}else
+#endif
+        {
+            const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
+            n=pgm_read_byte(data);MmDirectEmitPose(data+2,direct_cells,p,n);
+        }
         for(uint8_t i=n;i;){
         const uint8_t *c=direct_cells+(uint8_t)(--i*3);
         int16_t x=c[0],y=(int16_t)c[1]-7;
+#ifdef MM_SPRITES_SPI
+        if(x>=224 || y>=192)continue;
+#endif
+#ifdef DIRECT_FLASH_GLYPHS
+        uint8_t cached=pgm_read_byte(direct_flash_glyph_map+c[2]);
+#endif
+#ifdef DIRECT_ENCODED_GLYPHS
+        uint8_t encoded=cached!=255 && !(x&1);
+#ifdef DIRECT_RAW_FIRST
+        uint8_t raw_flat=!encoded && (uint8_t)(c[2]-DIRECT_RAW_FIRST)<DIRECT_RAW_COUNT;
+#endif
+#endif
         uint16_t row_offset=(uint16_t)c[2]*8;
+#ifdef MM_SPRITES_SPI
+        const uint8_t *rows=rowdata;
+#ifdef DIRECT_MIRRORED_MASKS
+        uint8_t mask_id=pgm_read_byte(direct_glyph_mask_map+c[2]);
+        const uint8_t *mask=direct_glyph_masks+(uint16_t)(mask_id&127)*8;
+#else
+        const uint8_t *mask=direct_glyph_masks+row_offset;
+#endif
+#else
         const uint8_t *glyph=direct_glyph_row_map+row_offset;
         const uint8_t *rows=c[2]<DIRECT_GLYPH_SPLIT?direct_glyph_rows_a:direct_glyph_rows_b;
         const uint8_t *mask=c[2]<DIRECT_GLYPH_SPLIT?direct_glyph_masks_a:direct_glyph_masks_b;
+#endif
         uint8_t sy=y<0?-y:0;y+=fine;
         while(sy<8){
             int16_t py=y+sy;if(py>=clip)break;
             uint8_t line=(uint8_t)py;
             uint8_t h=8-(line&7);if(h>8-sy)h=8-sy;if(h>clip-py)h=clip-py;
             uint8_t bits=0;
-            for(uint8_t r=0;r<h;++r)bits|=pgm_read_byte(mask+pgm_read_byte(glyph+sy+r));
+#ifdef MM_SPRITES_SPI
+            uint8_t solid=255;
+#endif
+            for(uint8_t r=0;r<h;++r)
+#ifdef MM_SPRITES_SPI
+            {uint8_t m=pgm_read_byte(mask+sy+r);
+#ifdef DIRECT_MIRRORED_MASKS
+             if(mask_id&128)m=(pgm_read_byte(direct_reverse_nibble+(m&15))<<4)|pgm_read_byte(direct_reverse_nibble+(m>>4));
+#endif
+             bits|=m;solid&=m;}
+#else
+                bits|=pgm_read_byte(mask+pgm_read_byte(glyph+sy+r));
+#endif
             uint8_t sx=x<0?-x:0;
             while(sx<8){
                 int16_t px=x+sx;if(px>=224)break;
                 uint8_t column=(uint8_t)px;
                 uint8_t w=8-(column&7);if(w>8-sx)w=8-sx;
+#ifdef MM_SPRITES_SPI
+                uint8_t keep=pgm_read_byte(clip_masks+sx*8+w-1);
+                if(bits&keep){
+#else
                 uint8_t keep=(1u<<w)-1;
                 if((bits>>sx)&keep){
+#endif
+#ifdef MM_SPRITES_SPI
+                    if(last_glyph!=c[2]
+#ifdef DIRECT_ENCODED_GLYPHS
+                       || last_encoded!=encoded
+#endif
+                    ){
+#ifdef DIRECT_FLASH_GLYPHS
+#ifdef DIRECT_RAW_FIRST
+                        if(raw_flat)MmDirectCopyTile(rowdata,direct_flat_raw_glyphs+(uint16_t)(c[2]-DIRECT_RAW_FIRST)*32);
+                        else
+#endif
+                        if(cached!=255)MmDirectCopyTile(rowdata,direct_flash_glyphs+(uint16_t)cached*32);
+                        else
+#endif
+                        SpiRamReadInto(0,DIRECT_SPRITE_GLYPHS_SPI+(uint16_t)c[2]*32,rowdata,32);
+#ifdef DIRECT_ENCODED_GLYPHS
+                        if(cached!=255 && !encoded
+#ifdef DIRECT_RAW_FIRST
+                           && !raw_flat
+#endif
+                        )MmDirectDecodeTile(rowdata);
+                        last_encoded=encoded;
+#endif
+                        last_glyph=c[2];
+                    }
+#endif
                     uint8_t row=line>>3;uint16_t cell=(uint16_t)row*28+(column>>3);uint8_t tile=vram[cell];
 #if DIRECT_COURSE == 0
                     /* Static rail pixels are already present in ROM. Reapply
@@ -107,11 +228,31 @@ void MmDirectRender(void){
                     if(tile>=DIRECT_TILES){
                         if(direct_used==DIRECT_TILES){direct_overflow=1;return;}
                         uint8_t fresh=direct_used++;
+#ifdef MM_SPRITES_SPI
+                        /* Pair reverse keys occupy even bytes only. Odd
+                           bytes retain original ROM tile IDs; the unused
+                           RAM-tile alignment gap holds39 cell indices. */
+                        direct_dirty_cells[fresh]=cell;direct_pair_keys[fresh*2+1]=tile;
+#endif
                         const uint8_t *bank=(row<edge)?direct_background_upper:direct_background_lower;
                         MmDirectCopyTile(ram_tiles+(uint16_t)fresh*32,bank+(uint16_t)(tile-DIRECT_TILES)*32);
                         vram[cell]=fresh;tile=fresh;
                     }
-                    MmDirectBlitPart(glyph+sy,ram_tiles+(uint16_t)tile*32+(line&7)*4+((column&7)>>1),w|((column&1)<<7),h,rows,sx);
+#ifdef DIRECT_ENCODED_GLYPHS
+                    if(encoded)MmDirectBlitEncodedPart(sy,ram_tiles+(uint16_t)tile*32+(line&7)*4+((column&7)>>1),w|((solid&keep)==keep?64:0),h,rows,sx);
+                    else
+#endif
+                    MmDirectBlitPart(
+#ifdef MM_SPRITES_SPI
+                        sy,
+#else
+                        glyph+sy,
+#endif
+                        ram_tiles+(uint16_t)tile*32+(line&7)*4+((column&7)>>1),w|((column&1)<<7)
+#ifdef MM_SPRITES_SPI
+                        |((solid&keep)==keep?64:0)
+#endif
+                        ,h,rows,sx);
 #if DIRECT_COURSE == 0
                     }
 #endif

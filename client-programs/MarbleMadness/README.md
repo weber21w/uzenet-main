@@ -1,15 +1,16 @@
-# Marble Madness audio campaign preview
+# Marble Madness enemy and hazard campaign preview
 
 This development port connects six courses and campaign progression for two
 local players, with the original music/effect sequencer and a four-channel
-Uzebox synthesizer. It starts at Practice. It is not a completed game: actor
-types 10, 16 and 41 and their children, some Silly NPC/particle presentation,
-online play and physical-hardware qualification remain unfinished.
+Uzebox synthesizer. It starts at Practice. The remaining spawn controllers and their capture/recovery states are connected:
+marble eaters, moving slime hazards and Aerial hammers. Some Silly NPC/particle
+presentation, online play and physical-hardware qualification remain unfinished.
 
 The display is 224 by 192, including seven HUD lines, with 39 composite RAM
 tiles. Packed pixel pairs free SRAM for resident music and APU state. All six
 application images and their graphics, terrain, actor and audio data are
-embedded in one padded UZE. Bootloader 5 changes application images between
+embedded in one padded UZE. Course maps and sprite glyphs load into reserved
+SPI RAM where needed, keeping application code below 60 KiB. Bootloader 5 changes application images between
 courses; expect its programming screen during that pause. A checked SPI RAM
 handoff carries scores, time, survival and native RNG state.
 
@@ -57,3 +58,8 @@ The sequencer is compared with the original 6502 register stream; the Uzebox
 waveform generator is an approximation of the NES APU at the HSYNC sample rate.
 Physical audio has not been tested. This is a development preview, not a claim
 that every course has been completed by a legal controller route.
+
+Marble eaters retain their scripted paths, pursuit, jump, landing and retreat
+phases. Slime contacts capture and home the player before recovery. Hammers
+retain their timed approach/contact/retract phases, directional forces and
+96-field flattening animation. Both seats retain independent recovery state.

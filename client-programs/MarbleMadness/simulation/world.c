@@ -4,6 +4,9 @@
 #include "actor_npc35_controller.h"
 #include "actor_silly.h"
 #include "actor_transition.h"
+#include "actor_enemy.h"
+#include "actor_hazard40.h"
+#include "player_enemy.h"
 #include "world.h"
 #include "actor_spring.h"
 #include "actor_marker.h"
@@ -31,6 +34,9 @@
 #endif
 
 uint8_t mm_world_live,mm_world_pending=255,mm_world_unhandled;
+#ifdef MM_ENEMY_COURSE
+uint8_t mm_world_enemy_draw;
+#endif
 /* All current actor/scheduler offsets fit one byte. State growth must widen
    these internal adapters rather than silently truncating new actor fields. */
 typedef char MmWorldOffsetsFit[MM_WORLD_BYTES<=255?1:-1];
@@ -248,7 +254,7 @@ static uint8_t ActorRead(void *context,uint8_t slot,uint8_t offset,uint8_t *out,
 typedef struct __attribute__((packed)) {
     MmBlackState state;
     MmBlackControlPlayer players[2];
-    MmBlackEffects effects;
+    union {MmBlackEffects effects;MmEnemyEffects enemy;};
 } BlackWork;
 #ifdef MM_WORLD_SHARED_WORK
 typedef char BlackWorkFits[sizeof(BlackWork)<=sizeof mm_overlay_work.stage?1:-1];
@@ -270,6 +276,16 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
     extern uint8_t vram[];
     memcpy(vram+256,&work->state,32);vram[288]=n*32;
 #endif
+#ifdef MM_ENEMY_HAMMERS
+    /* Native idle visits outside this hammer's quarter-clock do not inspect
+       players or forces. Preserve their coordinate/flag writes directly. */
+    if(work->state.actor.behavior==41 && !work->state.actor.counter &&
+       work->state.actor.parameter<6 && (work->state.actor.parameter&3)!=(s->world_clock&3)){
+        work->state.actor.u|=4;work->state.actor.v|=4;
+        work->state.actor.flags=work->state.actor.parameter<4?1:65;
+        return Write(s,n*32,(const uint8_t *)&work->state,32);
+    }
+#endif
     for(uint8_t seat=0;seat<2;++seat){
         const Marble *p=s->player+seat;MmBlackControlPlayer *out=work->players+seat;
         out->view.u=(uint16_t)p->u>>4;out->view.v=(uint16_t)p->v>>4;
@@ -277,6 +293,9 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
         out->view.behavior=seat>=SIM_COUNT(s) || SimDone(p)?0:
             s->respawn[seat].state?s->respawn[seat].state:1;
         out->view.grounded=!p->falling;
+#ifdef MM_ENEMY_COURSE
+        if(s->respawn[seat].state==42)out->view.grounded=s->respawn[seat].best_checkpoint;
+#endif
         out->motion=s->motion[seat].motion;out->grip=s->motion[seat].grip;out->impulse=0;
         out->active=seat<SIM_COUNT(s) && !SimTimedOut(p);
     }
@@ -288,6 +307,31 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
     if(work->state.actor.behavior==35)grip=(uint8_t)s->random;
     MmBlackFrame frame={.course=DIRECT_COURSE,.clock=s->world_clock,.slot=slot,.disabled=MmWorldRngDisabled(),
         .terrain_phase=s->terrain_phase,.platform_phase=s->platform_phase,.surface_grip=grip,.goal_eligible=goal};
+#ifdef MM_ENEMY_COURSE
+    if(MmEnemyKind(work->state.actor.behavior)){
+        MmEnemyFrame f={.base=frame,.random=s->random,.two_players=s->count==2};
+#ifdef MM_ENEMY_EATERS
+        if(!Read(s,offsetof(MmActorWorld,spawn)+offsetof(MmActorSpawn,projectile_depth),(uint8_t *)&f.projectile_depth,2))return 0;
+#endif
+        for(uint8_t i=0;i<2;++i){
+#ifdef MM_ENEMY_HAMMERS
+            uint8_t parameter=(s->bonus_claimed>>(2+i*2))&3;
+            f.player_parameter[i]=parameter==2?66:parameter?2:0;
+#endif
+#ifdef MM_ENEMY_EATERS
+            f.fractions[i*2]=(s->player[i].u&15)*16+(s->motion[i].fractions&15);
+            f.fractions[i*2+1]=(s->player[i].v&15)*16+(s->motion[i].fractions>>4);
+#endif
+        }
+        if(!MmEnemyControllerWork(&work->state,work->players,&f,&work->enemy))return 0;
+        for(uint8_t i=0;i<2;++i){
+            if(work->enemy.jump&(1u<<i))s->motion[i].jump=120;
+            if(work->enemy.capture&(1u<<i))MmPlayerEnemyCapture(s,i,work->players[i].view.behavior,work->enemy.anchor);
+        }
+        if(work->effects.draw)mm_world_enemy_draw|=1u<<n;
+        goto apply_effects;
+    }
+#endif
 #ifdef MM_WORLD_HAZARD40
 #if DIRECT_COURSE == 4
     if(work->state.actor.behavior>=31 && work->state.actor.behavior<=33){
@@ -306,12 +350,19 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
 #endif
 #if DIRECT_COURSE == 4
     else return 0; /* Bound C4 spawn stream contains Silly/NPC35 only. */
+#elif DIRECT_COURSE == 2
+    else return 0; /* Intermediate's bound stream has eaters/slimes only. */
+#elif DIRECT_COURSE == 3
+    else if(work->state.actor.behavior==40){
+        if(!MmHazard40Work(&work->state.actor,work->players,&frame,&work->effects))return 0;
+    }else return 0;
 #else
     else if(!MmActorControllerWork(&work->state,work->players,&frame,&work->effects))return 0;
 #endif
 #else
     if(!MmBlackControllerWork(&work->state,work->players,&frame,&work->effects))return 0;
 #endif
+apply_effects:
     for(uint8_t seat=0;seat<2;++seat){
         if(MM_BYTES_DIFFER(&s->motion[seat].motion,&work->players[seat].motion,sizeof(MmMotion))){
             s->motion[seat].motion=work->players[seat].motion;MmPlayerMotionProject(s,seat);
@@ -333,9 +384,54 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
         if(!Read(s,at,&record,1))return 0;
         record=(record&7)|(work->effects.retirement==2?128:0);
         if(!Write(s,at,&record,1))return 0;
-    }else if(work->state.actor.behavior!=40)projection_slots|=1u<<n;
+    }else if(work->state.actor.behavior!=40
+#ifdef MM_ENEMY_COURSE
+             && (!MmEnemyKind(work->state.actor.behavior) || work->effects.draw)
+#endif
+    )projection_slots|=1u<<n;
     return 1;
 }
+#ifdef MM_ENEMY_SLIMES
+/* Slimes never change player velocity. Avoid the generic force/terrain work
+   and initialize only the player bytes the native contact wrapper consumes. */
+static __attribute__((noinline,noclone)) uint8_t SlimeStep(Simulation *s,uint8_t n){
+#ifdef MM_WORLD_SHARED_WORK
+#ifdef MM_WORLD_VERSIONED
+    if(!Stage())return 0;
+#endif
+    mm_overlay_dirty=1;BlackWork *work=(BlackWork *)(void *)mm_overlay_work.stage;
+#else
+    BlackWork private_work;BlackWork *work=&private_work;
+#endif
+    if(!ActorRead(s,n,0,(uint8_t *)&work->state,32))return 0;
+#ifdef MM_WORLD_LOCAL_LIVE
+    extern uint8_t vram[];memcpy(vram+256,&work->state,32);vram[288]=n*32;
+#endif
+    for(uint8_t i=0;i<2;++i){
+        const Marble *p=s->player+i;
+        work->players[i].view.behavior=i>=SIM_COUNT(s) || SimDone(p)?0:s->respawn[i].state?s->respawn[i].state:1;
+    }
+    if(s->world_clock&1){
+        uint8_t i=(s->world_clock>>1)&1;const Marble *p=s->player+i;
+        work->players[i].view.u=(uint16_t)p->u>>4;work->players[i].view.v=(uint16_t)p->v>>4;
+        work->players[i].view.depth=(uint16_t)p->depth+32760u;
+    }
+    MmEnemyFrame f;
+    f.base.course=DIRECT_COURSE;f.base.clock=s->world_clock;f.base.slot=n+2;
+    f.base.disabled=MmWorldRngDisabled();f.random=s->random;f.two_players=s->count==2;
+    if(!MmEnemyControllerWork(&work->state,work->players,&f,&work->enemy))return 0;
+    if(work->effects.retirement){
+        uint8_t zero=0,at=offsetof(MmActorWorld,spawn)+offsetof(MmActorSpawn,records)+work->state.actor.source_record,record;
+        if(!Write(s,n*32+offsetof(MmSpawnActor,behavior),&zero,1) || !Read(s,at,&record,1))return 0;
+        record=(record&7)|128;return Write(s,at,&record,1);
+    }
+    for(uint8_t i=0;i<2;++i)if(work->enemy.capture&(1u<<i))MmPlayerEnemyCapture(s,i,12,work->enemy.anchor);
+    if(work->effects.sound[3]){MM_SOUND(3,work->effects.sound[3]>>1);MmBlackPresentationApply(&s->black,&work->effects);}
+    if(!Write(s,n*32,(const uint8_t *)&work->state,32))return 0;
+    mm_world_enemy_draw|=1u<<n;projection_slots|=1u<<n;
+    return 1;
+}
+#endif
 static uint8_t BlackProjection(Simulation *s){
     for(uint8_t n=0,bits=projection_slots;bits;++n,bits>>=1){
         if(!(bits&1))continue;
@@ -375,6 +471,9 @@ void MmWorldPublish(void){
     MmWorldAbort();
 }
 uint8_t MmWorldInit(Simulation *s){
+#ifdef MM_ENEMY_COURSE
+    mm_world_enemy_draw=0;
+#endif
     MmWorldAbort();
 #ifdef MM_WORLD_EXTERNAL
 #ifdef MM_WORLD_VERSIONED
@@ -408,6 +507,9 @@ uint8_t MmWorldInit(Simulation *s){
 uint8_t MmWorldBegin(Simulation *s){
     if(!RngBefore(s))return 0;
     owners=mm_world_unhandled=0;
+#ifdef MM_ENEMY_COURSE
+    mm_world_enemy_draw=0;
+#endif
 #ifdef MM_WORLD_LOCAL_LIVE
     extern uint8_t vram[];vram[288]=255;
 #endif
@@ -434,10 +536,21 @@ uint8_t MmWorldBegin(Simulation *s){
         MmSpawnActor actor;uint8_t old_frame=0;
         if(!ActorRead(s,n,offsetof(MmSpawnActor,behavior),&actor.behavior,1))return 0;
         if(!actor.behavior)continue;
+#ifdef MM_ENEMY_SLIMES
+        if(actor.behavior==10 || actor.behavior==29){if(!SlimeStep(s,n))return 0;continue;}
+#endif
 #ifdef MM_WORLD_BLACK
-        if(actor.behavior==24 || actor.behavior==43 || actor.behavior==44 || actor.behavior==35
-           || (actor.behavior>=31 && actor.behavior<=33)
-#ifdef MM_WORLD_HAZARD40
+        if(0
+#if !defined(__AVR__) || DIRECT_COURSE==1 || DIRECT_COURSE==5
+           || actor.behavior==24 || actor.behavior==43 || actor.behavior==44
+#endif
+#if !defined(__AVR__) || DIRECT_COURSE==4
+           || actor.behavior==35 || (actor.behavior>=31 && actor.behavior<=33)
+#endif
+#ifdef MM_ENEMY_COURSE
+           || MmEnemyKind(actor.behavior)
+#endif
+#if defined(MM_WORLD_HAZARD40) && (!defined(__AVR__) || DIRECT_COURSE==3)
            || actor.behavior==40
 #endif
         ){

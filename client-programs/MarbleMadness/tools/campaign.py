@@ -13,8 +13,8 @@ def build(out=None):
         struct.pack_into('<III',table,16+course*12,561152+course*61952,len(image),zlib.crc32(image))
         variants.append(image)
     struct.pack_into('<I',table,508,zlib.crc32(table[:508]))
-    payload=(ROOT/'assets/MMASSETS.DAT').read_bytes()+table+b''.join(variants)
-    assert len(payload)==870912
+    payload=(ROOT/'assets/MMASSETS.DAT').read_bytes()+table+b''.join(variants)+b''.join((ROOT/f'assets/course-{c}/sprite_data.bin').read_bytes() for c in range(6))
+    assert len(payload)==944640
     (out/'campaign.dat').write_bytes(payload)
     (out/'gameinfo.properties').write_text('name=Marble Madness Campaign\ndesc=Six-course two-player campaign development\nauthor=Marble Madness port\nyear=2026\nspiram=2\ndependency=campaign.dat\n')
     subprocess.run([str(ROOT/'build/course-0/packrom'),str(ROOT/'build/course-0/MarbleMadness.hex'),str(out/'MarbleMadness.uze'),str(out/'gameinfo.properties')],cwd=out,check=True,capture_output=True)

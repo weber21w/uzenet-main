@@ -31,7 +31,11 @@ static uint8_t shape_count;
 #if defined(MM_WORLD_SHARED_WORK) && defined(MM_CAMPAIGN_NET)
 #define TERRAIN_ROW_CACHE 4
 #else
+#if defined(MM_CAMPAIGN_LOCAL) && DIRECT_COURSE == 2
+#define TERRAIN_ROW_CACHE 16
+#else
 #define TERRAIN_ROW_CACHE TERRAIN_CACHE
+#endif
 #endif
 static uint16_t cell_tag[TERRAIN_CACHE],row_tag[TERRAIN_ROW_CACHE];
 static int16_t cell_base[TERRAIN_CACHE];

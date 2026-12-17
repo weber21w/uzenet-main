@@ -1,0 +1,32 @@
+{
+  "sha256": "42fc9406250e79738f9eec4599ec160936fc0c34ff3f412978f2b4d971fa6873",
+  "bytes": 1006592,
+  "single_uze": true,
+  "width": 224,
+  "height": 192,
+  "local_players": 2,
+  "full_game_complete": false,
+  "physical_hardware_tested": false,
+  "remaining_enemy_controllers_qualified": true,
+  "audio_implementation_qualified": true,
+  "physical_audio_tested": false,
+  "music_tracks": 10,
+  "effect_queue_routes": 40,
+  "program_bytes": [
+    52454,
+    60160,
+    61396,
+    61390,
+    61156,
+    59712
+  ],
+  "static_sram_bytes": [
+    3557,
+    3646,
+    3742,
+    3646,
+    3557,
+    3642
+  ],
+  "source_zip_sha256": "387ee74a4132fb963c72add4a80740caf446410b564f459d446393213ad0059b"
+}

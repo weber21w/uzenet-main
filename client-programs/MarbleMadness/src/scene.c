@@ -4,17 +4,26 @@
 #include "respawn.h"
 #include "world.h"
 #include "actor_projection.h"
+#include "actor_enemy.h"
 #include "config.h"
 #include <avr/pgmspace.h>
 #include <spiram.h>
 
 extern uint8_t vram[],direct_cells[];
+extern uint8_t mm_world_enemy_draw;
 extern volatile uint16_t direct_view_top;
 extern volatile uint8_t direct_fine_y,direct_view_limited;
 extern volatile uint8_t direct_cell_count,direct_paused;
 extern volatile uint16_t direct_frame;
 extern const uint8_t direct_pose_cells[] PROGMEM,direct_actor_poses[] PROGMEM,direct_actor_frames[] PROGMEM;
 extern const uint16_t direct_pose_offsets[] PROGMEM;
+#ifdef MM_ENEMY_EATERS
+extern const uint8_t direct_eater_poses[] PROGMEM;
+#endif
+#ifdef MM_ENEMY_HAMMERS
+extern const uint8_t direct_flat_cells[] PROGMEM,direct_flat_positions[] PROGMEM;
+#endif
+extern const uint8_t direct_captured_poses[] PROGMEM;
 volatile uint8_t direct_scene_error,direct_pad_override;
 typedef struct __attribute__((packed)){uint8_t x,y,pose,owner;} ScenePose;
 ScenePose direct_poses[8];
@@ -24,6 +33,19 @@ typedef struct __attribute__((packed)){uint16_t ground;uint8_t index;} SortPose;
 #define sorts ((SortPose *)(void *)(vram+80))
 extern void MmDirectSortPoses(uint8_t);
 extern void MmDirectEmitPose(const uint8_t *,uint8_t *,const ScenePose *,uint8_t);
+#ifdef MM_ENEMY_HAMMERS
+/* Native flatten descriptors share their unchanged prefix. Only the last
+   cell position varies with phase; the extractor checks every reconstruction. */
+void MmDirectEmitFlatPose(uint8_t *out,const ScenePose *p){
+    uint8_t n=(p->pose&7)+1,variant=p->owner&3;
+    const uint8_t *cells=direct_flat_cells+variant*18;
+    for(uint8_t i=0;i<n;++i){
+        *out++=p->x+pgm_read_byte(cells++);*out++=p->y+pgm_read_byte(cells++);*out++=pgm_read_byte(cells++);
+    }
+    const uint8_t *last=direct_flat_positions+((uint16_t)(p->pose&7)*32+(p->owner>>1))*2;
+    out[-3]=p->x+pgm_read_byte(last);out[-2]=p->y+pgm_read_byte(last+1);
+}
+#endif
 #define actor ((MmSpawnActor *)(void *)(vram+48))
 
 void MmDirectBuildScene(void){
@@ -38,7 +60,7 @@ void MmDirectBuildScene(void){
     uint16_t camera=top+248u;
     uint16_t base=MmWorldImageAddress(mm_world_live,0);
     for(uint8_t index=0;index<8;++index){
-        uint8_t pose;
+        uint8_t pose,owner=index;
         if(index<2){
             if(index>=game.count || !SimVisible(&game.view,index))continue;
             const Marble *p=game.player+index;uint8_t fractions=game.motion[index].fractions;
@@ -47,32 +69,66 @@ void MmDirectBuildScene(void){
             actor->fraction[0]=(p->u&15)*16+(fractions&15);
             actor->fraction[1]=(p->v&15)*16+(fractions>>4);
             pose=index*8+(p->roll&7);
+#ifdef MM_ENEMY_HAMMERS
+            if(game.respawn[index].state==42 && (game.respawn[index].attempt!=5 || game.respawn[index].timer)){
+                uint8_t phase=game.respawn[index].timer,counter=game.respawn[index].attempt;
+                if(!phase)++counter;
+                phase=(phase-1)&15;
+                pose=counter<=5?128+counter:255;
+                owner=(phase<<2)|(game.respawn[index].best_y==66?2:0)|index;
+            }
+#endif
+#ifdef MM_ENEMY_SLIMES
+            if(game.respawn[index].state==12 && game.motion[index].impact && game.motion[index].impact<24)
+                pose=pgm_read_byte(direct_captured_poses+index*8+(p->roll&7));
+#endif
         }else{
             uint16_t at=base+(uint8_t)((index-2)*32);
             SpiRamReadInto(0,at+18,&actor->behavior,5);
             uint8_t frame=actor->frame,flags=actor->flags;
             if(!actor->behavior)continue;
+#ifdef MM_ENEMY_COURSE
+            if(frame>=105)continue;
+            if(MmEnemyKind(actor->behavior) && !(mm_world_enemy_draw&(1u<<(index-2))))continue;
+#else
             if(frame>=95 || (flags&~67))continue;
+#endif
             if(actor->behavior==40){
                 uint8_t counter=SpiRamReadU8(0,at+17);
                 if(!counter || counter>=56)continue;
             }
             pose=pgm_read_byte(direct_actor_poses+pgm_read_byte(direct_actor_frames+frame)+(flags&3)+((flags>>4)&4));
+#ifdef MM_ENEMY_EATERS
+            if(actor->behavior>=16 && actor->behavior<=19 || actor->behavior==26){
+                uint8_t counter=frame==38?SpiRamReadU8(0,at+17):0;
+                uint8_t slot=frame==38?57+counter:frame;
+                pose=slot<64 && actor->subtype<3?pgm_read_byte(direct_eater_poses+slot*3+actor->subtype):255;
+            }
+#endif
             if(pose==255)continue;
             SpiRamReadInto(0,at,(uint8_t *)actor,9);
         }
+#ifdef MM_ENEMY_COURSE
+        if(pose==255)continue;
+#endif
         MmActorProjection pos=MmActorProject(actor->u,actor->v,actor->fraction[0],
                 actor->fraction[1],actor->depth,camera);
         if(pos.y_high!=128)continue;
         sorts[count]=(SortPose){pos.ground,count};
-        poses[count++]=(ScenePose){pos.x,pos.y,pose,index};
+        poses[count++]=(ScenePose){pos.x,pos.y,pose,owner};
     }
     /* Equality exchanges too; a stable sort changes native tie priority. */
     MmDirectSortPoses(count);
     while(count){
         const ScenePose *p=poses+sorts[--count].index;
-        const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
-        uint8_t n=pgm_read_byte(data++),limit=pgm_read_byte(data++);
+        uint8_t n,limit;
+#ifdef MM_ENEMY_HAMMERS
+        if(p->pose>=128){n=(p->pose&7)+1;limit=248;}else
+#endif
+        {
+            const uint8_t *data=direct_pose_cells+pgm_read_word(direct_pose_offsets+p->pose);
+            n=pgm_read_byte(data++);limit=pgm_read_byte(data++);
+        }
         if(limit && p->y>=limit)continue;
         if(n>10){direct_scene_error=4;return;}
         direct_cell_count+=n;direct_poses[direct_pose_count++]=*p;
