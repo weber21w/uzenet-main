@@ -1,0 +1,9 @@
+{
+  "rom_sha256": "d9a7069d2caa8687e517683279ab203826e06b6b72a958e2d0ef3c0feb43980e",
+  "driver_entrypoints": {
+    "init": 55808,
+    "tick": 55811,
+    "request": 55814
+  },
+  "format": "26 bytes/frame: APU 4000..4017, active channels, phase resets"
+}

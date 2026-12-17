@@ -9,6 +9,9 @@
 #include "input.h"
 #include "game.h"
 #include "net/network.h"
+#include "audio_assets.h"
+extern void WolfAudioTick(void),WolfAudioPump(void),WolfAudioMusic(uint8_t cue);
+extern uint8_t wolf_audio_loaded,wolf_audio_ready;
 #ifndef WOLF_ASM
 #include "game_sprites.h"
 #endif
@@ -57,6 +60,7 @@ static uint16_t clock_fields(void){
 }
 static uint16_t now_ms(void){return clock_fields()*17u;}
 static void field_tick(void){
+    WolfAudioTick();
     WolfInput values[2];
     if(wolf_test_override)memcpy(values,wolf_test_inputs,sizeof values);else WolfInputPoll(values);
     memcpy((void*)samples[input_write&3],values,sizeof values);
@@ -103,6 +107,15 @@ extern void WolfBackground(uint8_t y,uint8_t camera,uint8_t left,uint8_t n);
 #define background WolfBackgroundReference
 #endif
 static uint8_t read_file(uint16_t n){uint16_t got;return pf_read(work,n,&got)!=FR_OK||got!=n;}
+static uint8_t load_audio(void){
+    wolf_audio_loaded=wolf_audio_ready=0;
+    if(pf_lseek(61952UL+OW_AUDIO_OFFSET)!=FR_OK)return 5;
+    for(uint16_t at=0;at<OW_AUDIO_BYTES;at+=64){
+        if(read_file(64))return 6;
+        SpiRamWriteFrom(1,0xa000+at,work,64);net_poll();
+    }
+    wolf_audio_loaded=1;return 0;
+}
 static uint8_t load_assets(void){
     if(pf_mount(&filesystem)!=FR_OK)return 1;
     if(!SpiRamInit())return 2;
@@ -114,11 +127,14 @@ static uint8_t load_assets(void){
         SpiRamWriteFrom(0,(uint16_t)y<<9,work,64);
     }
     if(read_file(16))return 6;memcpy(wolf_palette,work,16);overlay_palette();
+    uint8_t err=load_audio();if(err)return err;
+    WolfAudioMusic(33);
     video_bank=0;video_high=0;video_row_base=0;video_row_limit=168;video_xbyte=0;video_ready=1;
     return 0;
 }
 static void show_stage(uint8_t players){
     video_ready=0;
+    wolf_audio_loaded=0;WolfAudioMusic(0);
     {
         if(pf_lseek(61952UL+OW_STAGE_OFFSET+(uint32_t)wolf_game.ram[0x102]*OW_STAGE_STRIDE)!=FR_OK){wolf_error=5;return;}
         for(uint8_t y=0;y<112;y++){
@@ -140,6 +156,7 @@ static void show_stage(uint8_t players){
         }
 
     }
+    wolf_error=load_audio();if(wolf_error)return;
     memset(old_dirty,0,sizeof old_dirty);memset(old_camera,0,sizeof old_camera);
     WolfInputReset(players);wolf_ticks=wolf_game.ticks;wolf_players=players;wolf_scene=1;
     wolf_inputs[0]=(WolfInput){players==2?160:120,72,0,0};
@@ -398,6 +415,7 @@ static void sample_step(void){
             WolfGameSample(&wolf_game,wolf_inputs,3);wolf_ticks=wolf_game.ticks;
         }
     }
+    WolfAudioPump();
 }
 int main(void){
     memset(old_dirty,0,sizeof old_dirty);

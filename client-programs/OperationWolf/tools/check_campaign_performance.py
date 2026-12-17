@@ -8,7 +8,7 @@ def main():
         for players in (1,3):
             path=OUT/'performance'/str(stage)/'combat'/str(players)/'measurement.json'
             cached=json.loads(path.read_text()) if path.exists() else {}
-            cases.append(cached if cached.get('uze_sha256')==digest and cached.get('measurement_schema')==2 else measure(players,stage=stage,combat=True))
+            cases.append(cached if cached.get('uze_sha256')==digest and cached.get('measurement_schema')==3 else measure(players,stage=stage,combat=True))
     assert len({c['uze_sha256'] for c in cases})==1
     report={'status':'measured','target_met':all(c['window']['constant_30_met'] for c in cases),'target_pictures_per_second':30,
         'uze_sha256':cases[0]['uze_sha256'],'windows':[c['window'] for c in cases],

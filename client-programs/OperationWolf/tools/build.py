@@ -39,11 +39,22 @@ def main():
     lift_avr.generate()
     import build_hud
     build_hud.generate()
+    import build_audio
+    audio=build_audio.generate()
+    base=record['game']['payload_bytes']
+    payload=(OUT/'WOLF.DAT').read_bytes()[:base]+(OUT/'AUDIO.DAT').read_bytes()
+    payload+=bytes((-len(payload))%512)
+    (OUT/'WOLF.DAT').write_bytes(payload)
+    header=(OUT/'assets.h').read_text()
+    import re
+    header=re.sub(r'#define OW_ASSET_BYTES \d+UL',f'#define OW_ASSET_BYTES {len(payload)}UL',header)
+    (OUT/'assets.h').write_text(header)
+    with (OUT/'audio_assets.h').open('a') as f:f.write(f'#define OW_AUDIO_OFFSET {base}UL\n')
     assembly=sorted((ROOT/'src/asm').glob('*.s'))
     compatible=['src/game.h','src/input.h','src/net/network.h',
                 'build/port/game_initial.h','build/port/game_stages.h','build/port/WOLF.DAT','build/port/game_native.inc','build/port/game_rom.inc',
                 'build/port/game_avr.s','build/port/game_avr_data.s','build/port/hud_data.s','src/video/scanout.s','src/video/hud_scanout.s','src/video/videoMode.def.h']
-    compatible += [str(p.relative_to(ROOT)) for p in assembly]
+    compatible += ['src/video/sync_uart.s','build/port/audio_data.s']+[str(p.relative_to(ROOT)) for p in assembly]
     imported=json.loads((ROOT/'src/asm/reference_import.json').read_text())
     assert imported['api_sha256']==hashlib.sha256((OUT/'game_api.inc').read_bytes()).hexdigest(),'Update assembly world entry indices after changing the core API'
     compatibility=hashlib.sha256(b''.join((ROOT/name).read_bytes() for name in compatible)).digest()[:4]
@@ -71,7 +82,7 @@ def main():
              ROOT/'src/video/sync_uart.s',KERNEL/'petitfatfs/pff.c',KERNEL/'petitfatfs/diskio.c',
              ROOT/'src/spiram.s',
              ROOT/'vendor/uzenet/un_minimal.c',ROOT/'vendor/uzenet/un_wire.c',ROOT/'vendor/uzenet/un_pad.c',
-             *assembly,OUT/'game_avr.s',OUT/'game_avr_data.s',OUT/'hud_data.s']
+             *assembly,OUT/'game_avr.s',OUT/'game_avr_data.s',OUT/'hud_data.s',OUT/'audio_data.s']
     assert not any(s.suffix=='.c' and s.is_relative_to(ROOT/'src') for s in sources),'Game runtime must be assembly'
     objects=[]
     for i,s in enumerate(sources):
@@ -111,11 +122,12 @@ def main():
             'runtime_language':'AVR assembly',
             'game_assembly_modules':[str(s.relative_to(ROOT)) for s in sources if s.suffix.lower()=='.s' and s.is_relative_to(ROOT)],
             'external_c_dependencies':[str(s) for s in sources if s.suffix=='.c'],
-            'status':'Assembly six-mission campaign; 30 fps target (see matching timing reports); sound deferred'}
+            'audio':{'source':'Supplied NES ROM sound driver','embedded_spi_bytes':audio['payload_bytes'],'cue_count':len(audio['cues']),'sequencer_hz':60,'synthesis':'Contra four-voice DDS mixer plus direct DAC bias'},
+            'status':'Assembly six-mission campaign with NES-derived audio; see matching timing reports'}
     (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record,indent=2))
     for name in ('checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
                  'network-checks.json','game-avr-checks.json','assembly-coop-checks.json','assembly-input-checks.json','assembly-clear-checks.json',
-                 'performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json'):
+                 'performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):
         path=OUT/name
         if path.exists() and json.loads(path.read_text()).get('uze_sha256')!=record['uze_sha256']:
             path.unlink()

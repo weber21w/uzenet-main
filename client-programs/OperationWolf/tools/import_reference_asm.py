@@ -7,6 +7,7 @@ hand-written AVR implementations and are never imported here.
 import hashlib,json,os,re,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/port';KERNEL=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))/'kernel'
+FRONTEND_GUARD='/* Most calls occur between raster rows with no new input or sound work.\n * Bypass the imported stack frame only when every producer is caught up.\n * Online polling always takes the full path. Scratch r24/r25 are call-clobbered. */\n\tlds r24,input_read\n\tlds r25,input_write\n\tcp r24,r25\n\tbrne .Lsample_work\n\tlds r24,wolf_net_state\n\ttst r24\n\tbrne .Lsample_work\n\tlds r24,wolf_audio_ready\n\ttst r24\n\tbreq .Lsample_work\n\tret\n.Lsample_work:\n'
 def main():
     headers=OUT/'assembly-import-include';headers.mkdir(exist_ok=True)
     (headers/'game_compat.h').write_text(''.join(f'#define OW_COMPAT_{i} {209+i}\n' for i in range(4)))
@@ -23,6 +24,9 @@ def main():
         subprocess.run(['avr-gcc',*common,'-S',str(ROOT/source),'-o',str(temporary)],check=True)
         text=temporary.read_text()
         text='\n'.join(line for line in text.splitlines() if not line.lstrip().startswith(('.file ','.ident ')))+'\n'
+        if target=='frontend.s':
+            assert text.count('sample_step:\n')==1
+            text=text.replace('sample_step:\n','sample_step:\n'+FRONTEND_GUARD,1)
         if target=='network.s':
             text='#include "game_compat.h"\n'+text
             for i in range(4):

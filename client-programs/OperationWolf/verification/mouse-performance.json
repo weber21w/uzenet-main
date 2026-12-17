@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "b95bd8935f98fce09faa06050cd906973109a29e916143f87be5fb3a091eaff9",
+  "uze_sha256": "1e39f34a07080a1f5793e1f37f5c154515515a85a8c605d4d99703183f5eb0f9",
   "windows": [
     {
       "stage": 3,
@@ -16,6 +16,8 @@
       "late_pictures": 0,
       "nominal_pictures_per_second_at_60_hz": 30.0,
       "constant_30_met": true,
+      "audio_frames_60_hz": 1800,
+      "audio_underruns": 0,
       "resource_refills_fixture": true,
       "active_combat_fields": 1800,
       "physical_mouse_ports": 1
@@ -34,6 +36,8 @@
       "late_pictures": 0,
       "nominal_pictures_per_second_at_60_hz": 30.0,
       "constant_30_met": true,
+      "audio_frames_60_hz": 1800,
+      "audio_underruns": 0,
       "resource_refills_fixture": true,
       "active_combat_fields": 1800,
       "physical_mouse_ports": 2
@@ -52,6 +56,8 @@
       "late_pictures": 0,
       "nominal_pictures_per_second_at_60_hz": 30.0,
       "constant_30_met": true,
+      "audio_frames_60_hz": 1800,
+      "audio_underruns": 0,
       "resource_refills_fixture": true,
       "active_combat_fields": 1800,
       "physical_mouse_ports": 3

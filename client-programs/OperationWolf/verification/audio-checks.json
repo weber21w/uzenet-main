@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "uze_sha256": "1e39f34a07080a1f5793e1f37f5c154515515a85a8c605d4d99703183f5eb0f9",
+  "captured_driver_frames_losslessly_decoded": 4881,
+  "actual_avr_decoder_frames": 5014,
+  "cue_count": 35,
+  "title_playback_fields": 180,
+  "title_underruns": 0,
+  "pwm_sample_range": [
+    88,
+    229
+  ],
+  "playback_wav": "nes-title-avr.wav",
+  "scope": "Isolated NES audio asset/decoder fixtures plus real-time AVR title playback; no claim of full 2A03 waveform accuracy"
+}

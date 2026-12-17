@@ -19,3 +19,9 @@ Keep composition spans large enough to contain complete selected sprite
 footprints: the native fast blend path relies on that invariant. Check actual
 visible two-field intervals when changing presentation timing; an average FPS
 counter alone can hide alternating one/three-field pictures.
+
+Audio is derived from the supplied NES sound driver and uses Contra's DDS
+mixer. Seed its noise LFSR during video-mode initialization. Keep SPI reads
+out of interrupts, publish audio at 60 Hz, and retain the scheduler's no-work
+assembly guard. Recheck the P2-only physical mouse workload after timing
+changes; average 30 fps can conceal missed deadlines in that case.

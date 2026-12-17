@@ -39,7 +39,8 @@ def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,
             count=min(128,fill_end-at)
             a.command('WRITE_MEM SRAM '+str(at&4095)+' '+' '.join(['165']*count))
         sd_before=a.command('SD_STATUS')
-        before={key:e.read(key,2) for key in ('wolf_fields','wolf_ticks','wolf_presented','wolf_late_draws')}
+        before={key:e.read(key,2) for key in ('wolf_fields','wolf_ticks','wolf_presented','wolf_late_draws','wolf_audio_frames')}
+        audio_underruns=e.read('wolf_audio_underruns')
         def updates():return int.from_bytes(a.memory('SRAM',e.sym['wolf_game']+Game.updates.offset,2),'little')
         before_updates=updates()
         active_fields=0
@@ -61,6 +62,8 @@ def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,
         after={key:e.read(key,2) for key in before}
         delta={key:(after[key]-before[key])&65535 for key in before}
         assert abs(delta['wolf_ticks']-delta['wolf_fields'])<=2,delta
+        assert delta['wolf_audio_frames']==delta['wolf_fields'],('Audio missed a field',delta)
+        assert e.read('wolf_audio_underruns')==audio_underruns,'Audio starvation during combat'
         world_updates=(updates()-before_updates)&65535
         assert abs(2*world_updates-delta['wolf_fields'])<=2,(world_updates,delta)
         assert not e.read('video_misses') and not e.read('wolf_lost_inputs')
@@ -69,7 +72,8 @@ def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,
                 'end_source_tick':after['wolf_ticks'],'fields':delta['wolf_fields'],'source_ticks':delta['wolf_ticks'],
                 'pictures':delta['wolf_presented'],'late_pictures':delta['wolf_late_draws'],
                 'nominal_pictures_per_second_at_60_hz':60*delta['wolf_presented']/delta['wolf_fields'],
-                'constant_30_met':delta['wolf_late_draws']==0 and abs(2*delta['wolf_presented']-delta['wolf_fields'])<=1}
+                'constant_30_met':delta['wolf_late_draws']==0 and abs(2*delta['wolf_presented']-delta['wolf_fields'])<=1,
+                'audio_frames_60_hz':delta['wolf_audio_frames'],'audio_underruns':0}
         if stress:window.update(workload='Combat endurance with test-only health/ammo refills',resource_refills_fixture=True,active_combat_fields=active_fields)
         if mouse_ports:window['physical_mouse_ports']=mouse_ports
         print(window,flush=True)
@@ -79,7 +83,7 @@ def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,
         sd_after=a.command('SD_STATUS')
         assert sd_before['card']['cs_change_cycle']==sd_after['card']['cs_change_cycle']
         result={'window':window,
-            'measurement_schema':2,'phase_aligned_scanout':True,
+            'measurement_schema':3,'phase_aligned_scanout':True,
             'uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),
             'raster_misses':e.read('video_misses'),'lost_input_fields':e.read('wolf_lost_inputs'),
             'observed_untouched_stack_margin_bytes':headroom,'sd_access_during_combat':False,

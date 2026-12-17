@@ -1,4 +1,5 @@
 /build/
 /assets/*.sms
+/assets/*.nes
 __pycache__/
 *.pyc

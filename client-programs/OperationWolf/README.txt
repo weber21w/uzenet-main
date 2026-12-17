@@ -7,7 +7,7 @@ Airport. Combat uses the original four actor slots, mission spawn scripts,
 enemy movement/attacks, firing and shot spread, BCD ammunition/score, reloads,
 grenades, supplies, damage, quotas, late jungle/airport phases and prisoner
 rescue/escape events. The original menu flow, pause/options, ending artwork and
-repeat-campaign difficulty loop are not ported. Sound is deferred by request.
+repeat-campaign difficulty loop are not ported. NES-derived music and effects use the adapted Contra DDS mixer.
 The custom result screen reports the airport's rescued count.
 
 The release targets a fixed 30 pictures per second, with aiming and cursors
@@ -15,7 +15,37 @@ at 60 Hz. Hash-matched reports in verification/ record the release's measured
 AVR-emulator budgets; build/port contains fresh local runs. Publication is
 gated on zero late pictures in normal combat, endurance and physical mouse
 packet tests, plus exact two-field visible-picture cadence. Hardware has not
-been tested. Sound remains deferred.
+been tested. See the audio notes below.
+
+Audio uses complete cues extracted by executing the supplied NES ROM's
+sound driver in isolation, including software envelopes, duty, note timing,
+oscillator-reset strobes and direct DAC changes. Thirty-five real cue entries
+are retained (reserved entries are excluded; duplicate cues share storage).
+Title, victory, failure and ending music are connected to the native flow.
+There is no continuous combat background track in this NES sound set. SMS
+combat events select NES gunfire, grenade, pickup, warning, damage and enemy
+sound effects. This event mapping is adapted across the two game versions.
+Two ordered halfstep event queues preserve the 30 Hz simulation schedule;
+VSYNC publishes a prepared 60 Hz sound frame. Both players and Uzenet use
+these same gameplay events. Audio is presentation state, not network state.
+
+The four-voice synthesizer is Contra's small DDS mixer adapted to share
+HSYNC with the fixed-cost UART. Noise runs before the sync edge. Exact
+HSYNC/EQ edge and return budgets are tested across noise branches. Pulse
+and triangle are synthesized at scanline rate; noise above that sample rate
+is clamped. This is not cycle-accurate NES APU emulation. SFX channels take
+priority over music; a new effect replaces the active effect stream, so
+overlapping effects can end earlier than in the NES driver. Original NES
+DPCM streaming is not needed: these cues use only the direct DAC latch.
+
+All audio data (14 KiB) is embedded in OPWOLF.UZE. It loads into unused
+SPI RAM before the title and after each mission load; no SD reads occur
+during combat. The game still requires the 128 KiB SPI RAM expansion.
+check_audio.py compares all captured frames and the actual AVR decoder,
+including the briefing loop, and writes a real AVR title playback WAV.
+check_audio_timing.py verifies sync/return cycles.
+check_audio_synthesis.py verifies sample arithmetic. Gameplay budget
+reports also require one sound frame per field with zero audio underruns.
 
 The hybrid display emits 144 physical bitmap lines (128x72, doubled) followed
 by 23 physical HUD lines (26 columns x three rows of 8x8 ROM tiles, with the
@@ -62,8 +92,8 @@ an arbitrary emulator frame boundary can split the AVR callback/publication
 window. An average frame rate alone is insufficient: the old publication
 wait produced alternating one/three-field pictures despite a 30-fps average.
 Publication now uses either safe blanking interval and counts missed display
-deadlines. Combat performs no SD access. Current use is 59942 program bytes,
-3230 static SRAM bytes and a 262656-byte embedded payload (324608-byte UZE).
+deadlines. Combat performs no SD access. Current use is 61256 program bytes,
+3328 static SRAM bytes and a 276992-byte embedded payload (338944-byte UZE).
 These are emulator workloads, not exhaustive proof of every possible input
 sequence or physical hardware qualification. See the individual reports for
 scope, source fixtures and the cartridge SHA-256.
@@ -93,7 +123,7 @@ Mission assets are loaded from the UZE at stage entry; combat uses no SD reads.
 Mission scripts and sprite descriptors remain in AVR flash for fast reads.
 Three active sprite forms occupy unused SPI row holes beside the HUD/borders.
 This holds the full campaign without putting six atlases in AVR flash. Program size, SRAM use and the embedded payload size are recorded in
-build/port/build.json. Audio storage and its playback budget are undecided.
+build/port/build.json. Audio occupies bank-one rows 80..107, loaded before play.
 
 Controls
 --------
@@ -238,7 +268,7 @@ page-aligned inverse opacity table and a precomputed work-buffer base. Its
 unclipped path relies on composition spans covering complete selected sprite
 footprints; viewport-edge sprites retain clipping. Player two's grenade uses
 a separate yellow overlay. The sync/UART hook and guarded SPI timing remain
-independent of gameplay. Sound is deferred.
+independent of gameplay. NES-derived audio is enabled.
 
 Build
 -----
@@ -278,6 +308,13 @@ Validation
     python3 tools/check_network.py
     python3 tools/check_performance.py
     python3 tools/check_campaign_performance.py
+    python3 tools/check_endurance.py
+    python3 tools/check_mouse_performance.py
+    python3 tools/check_frame_intervals.py --fields 1200
+    python3 tools/check_audio.py
+    python3 tools/check_audio_timing.py
+    python3 tools/check_audio_synthesis.py
+    python3 tools/check_audio_combat.py
 
 The project-local emulator includes OpenSSL for private Uzenet tests.
 check_network.py uses two actual AVR instances and private loopback Identity /
@@ -294,14 +331,13 @@ check_performance.py uses physical joypad polling in fresh runs over the same
 source-tick interval for solo/co-op, with both stationary and firing/grenade/
 moving-aim workloads. It records missed picture deadlines, checks 30 Hz world
 commits and preserved source time, watches SD activity and measures observed
-stack margin. Mouse polling also works but its frame budget is not measured.
+stack margin. Physical mouse packet budgets are measured in the release workloads above.
 Its successful execution alone does not mean the 30 fps target was reached.
 
 Real Uzebox hardware and physical SNES mice have not yet been validated.
-The next major work is the simulation/compositor budget needed for constant
-30 fps. The campaign performance report measures source ticks 300..900 in each
+The campaign performance report measures source ticks 300..900 in each
 mission, solo/co-op, with physical joypad polling and combat inputs. It is not
-an exhaustive late-phase worst-case proof. Sound remains deferred. Original
+an exhaustive late-phase worst-case proof. NES-derived audio is enabled. Original
 menus/options, ending artwork and the repeat-campaign difficulty loop remain
 outside the current port.
 

@@ -154,7 +154,11 @@ class Emitter:
             else:self.cond((op>>3)&3,ins)
         elif op==0xcd or op&0xc7==0xc4:
             addr=self.word()
-            if addr not in g.HOOKS:
+            if addr==0x6006:
+                ins='sts wolf_audio_request,r16'
+                if op==0xcd:self.out(ins)
+                else:self.cond((op>>3)&7,ins)
+            elif addr not in g.HOOKS:
                 ins=f'call {label(addr)}'
                 if op==0xcd:self.out(ins)
                 else:self.cond((op>>3)&7,ins)

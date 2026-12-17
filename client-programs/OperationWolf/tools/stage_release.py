@@ -15,7 +15,7 @@ def main():
  assert b'UZROMID1'+meta['room_rom_id'].encode()+struct.pack('<I',meta['build']) in program
  reports={}
  names=['checks','hybrid-video-checks','raster-checks','cursor-checks','assembly-input-checks',
-        'campaign-sprite-checks','campaign-avr-checks','network-checks','endurance-checks','mouse-performance']
+        'campaign-sprite-checks','campaign-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks']
  for name in names:
   report=json.loads((OUT/(name+'.json')).read_text())
   assert report['uze_sha256']==digest and report['status']=='passed',name
@@ -27,6 +27,7 @@ def main():
   for window in reports[name]['windows']:
    assert window['constant_30_met'] and window['late_pictures']==0,(name,window)
    assert window['fields']==window['source_ticks']==2*window['world_updates_30_hz']
+   assert window['audio_frames_60_hz']==window['fields'] and window['audio_underruns']==0
  assert len(reports['endurance-checks.json']['windows'])==12
  assert all(w['active_combat_fields']==1800 for w in reports['endurance-checks.json']['windows'])
  assert {w['physical_mouse_ports'] for w in reports['mouse-performance.json']['windows']}=={1,2,3}
@@ -34,6 +35,10 @@ def main():
  assert len(reports['campaign-avr-checks.json']['cases'])==12
  assert all(c['input_samples']>=400 for c in reports['campaign-avr-checks.json']['cases'])
  network=reports['network-checks.json']
+ assert reports['audio-checks.json']['cue_count']==35 and reports['audio-checks.json']['actual_avr_decoder_frames']>=5000
+ assert reports['audio-checks.json']['title_underruns']==0
+ assert reports['audio-timing-checks.json']['hsync_total_cycles']==208 and reports['audio-timing-checks.json']['eq_total_cycles']==66
+ assert reports['audio-synthesis-checks.json']['mixed_sample_and_phase_cases']==48
  assert network['completed_gameplay_states_compared']>=500 and len(network['campaign_transitions'])==5
  assert network['online_visible_cadence']['picture_intervals_fields']==2 and network['uart_faults']==[0,0]
  cadence=json.loads((OUT/'frame-intervals/3-3/intervals.json').read_text())
@@ -53,6 +58,7 @@ def main():
   'normal_combat_windows':12,'endurance_windows':12,'physical_mouse_windows':3,
   'endurance_refills_are_test_fixtures':True,'hardware_tested':False,
   'program_bytes':build['flash_bytes'],'static_sram_bytes':build['static_sram_bytes'],
+  'audio':'NES-derived cues using Contra DDS synthesis','audio_cues':build['audio']['cue_count'],
   'checks':list(reports)}
  (release/'verification.json').write_text(json.dumps(summary,indent=2)+'\n')
  (verify/'release.json').write_text(json.dumps(summary,indent=2)+'\n')
@@ -66,13 +72,13 @@ def main():
 <p>Six missions with solo play, local co-op and Uzenet co-op. Either player can use a joypad or mouse, with separate health and ammunition.</p>
 <p><a href="OPWOLF.UZE" download>Download OPWOLF.UZE</a> &middot; <a href="README.txt">Controls and release notes</a> &middot; <a href="source.tar.gz">Source and verification</a></p>
 <p>Copy only <code>OPWOLF.UZE</code> to the SD card root and keep its filename. All runtime assets are embedded. The 128 KiB SPI RAM expansion is required.</p>
-<p>30 fps is verified in the included AVR-emulator combat, endurance and mouse tests, with 60 Hz aiming and cursors. Physical hardware has not been tested. Sound is deferred; the original menus and ending artwork are not ported.</p>
+<p>30 fps is verified in the included AVR-emulator combat, endurance and mouse tests, with 60 Hz aiming, cursors and NES-derived audio using Contra&rsquo;s mixer. Physical hardware has not been tested. The original menus and ending artwork are not ported.</p>
 <img src="gameplay.png" alt="Operation Wolf co-op gameplay with resource icons">
 <p>SHA-256: <code>'''+digest+'''</code></p><p><a href="verification.json">Verification summary</a> &middot; <a href="SHA256SUMS.txt">Checksums</a> &middot; <a href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/OperationWolf">GitHub source</a> &middot; <a href="/roms.html">All downloads</a></p></html>''')
  with tarfile.open(release/'source.tar.gz','w:gz') as archive:
   for path in sorted(args.source_tree.rglob('*')):
    rel=path.relative_to(args.source_tree)
-   if path.is_symlink() or any(x in ('build','__pycache__','.git') for x in rel.parts) or path.suffix in ('.sms','.pyc'):continue
+   if path.is_symlink() or any(x in ('build','__pycache__','.git') for x in rel.parts) or path.suffix.lower() in ('.sms','.nes','.pyc'):continue
    if path.is_file():archive.add(path,arcname=str(Path('OperationWolf')/rel),recursive=False)
  checksums=[]
  for path in sorted(release.rglob('*')):

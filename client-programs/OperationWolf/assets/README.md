@@ -1,3 +1,10 @@
-Builds require your local copy of the supplied Sega Master System reference ROM, named `Operation Wolf (U) [!].sms` in this directory.
+The SMS reference ROM is a private build input, excluded from distribution.
+Supply Operation Wolf (U) [!].sms to rebuild the artwork and native source kernel.
+Its SHA-256 is recorded in README.txt.
 
-Expected SHA-256: `9bd78846ab5a37494ab68fe49a1622df7e8dbf366bc0db68bdb064da0df6fc22`. The original ROM is not included in this repository. The ready-to-run single `default/OPWOLF.UZE` includes its runtime asset payload.
+nes-audio/ contains derived APU traces from the supplied NES ROM, not the NES
+program or CHR ROM. Normal builds use these traces and need no NES emulator.
+To recapture, supply assets/Operation Wolf (USA).nes, install FCEUX and run
+python3 tools/capture_nes_audio.py, then copy its cue-*.bin, cues.csv and
+source.json from build/audio/nes-cues/ into assets/nes-audio/.
+The sound driver is called in isolation; traces are not gameplay recordings.

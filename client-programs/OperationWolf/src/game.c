@@ -363,8 +363,19 @@ static void interval_event(const WolfInput pair[2],uint8_t players){
     game->previous_buttons=buttons;
     M(0xc1a3)=input->x;M(0xc1a2)=input->y;
     weapon_event();grenade_event();
-    n_56fe();n_52f8();n_2cd0();n_15c0();n_08aa();M(0xc10b)=0;game->ticks++;
-    if(players!=3||M(0xc040))return;
+    n_56fe();n_52f8();n_2cd0();n_15c0();n_08aa();
+#ifdef __AVR__
+    extern void WolfAudioRequest(uint8_t cue);
+    extern void WolfAudioCommit(void);
+    if(M(0xc10b))WolfAudioRequest(M(0xc10a));
+#endif
+    M(0xc10b)=0;game->ticks++;
+    if(players!=3||M(0xc040)){
+#ifdef __AVR__
+        WolfAudioCommit();
+#endif
+        return;
+    }
     swap_weapon();swap_grenade();secondary_sprites=1;game->weapon_owner=1;
     uint8_t saved[4]={M(0xc110),M(0xc111),M(0xc112),M(0xc1b4)};
     buttons=game->damage[1]>=27?0:pair[1].buttons;
@@ -381,7 +392,12 @@ static void interval_event(const WolfInput pair[2],uint8_t players){
     if(M(0xc110)||M(0xc127))n_177b();
     swap_grenade();secondary_sprites=0;
     M(0xc110)=saved[0];M(0xc111)=saved[1];M(0xc112)=saved[2];M(0xc1b4)=saved[3];
-    swap_weapon();M(0xc10b)=0;
+    swap_weapon();
+#ifdef __AVR__
+    if(M(0xc10b))WolfAudioRequest(M(0xc10a));
+    WolfAudioCommit();
+#endif
+    M(0xc10b)=0;
 }
 static __attribute__((noinline)) void advance_world_30(const WolfInput pair[2],uint8_t players,uint8_t first_players){
     if(first_players==3&&!game->coop)WolfGameJoin(game,game->last_players==2?2:1);

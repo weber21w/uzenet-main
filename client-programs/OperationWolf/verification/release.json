@@ -2,13 +2,13 @@
   "status": "passed",
   "official_rom": {
     "room_rom_id": "OWSTAGE1",
-    "build": 2026121601,
+    "build": 2026121602,
     "title": "Operation Wolf",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "file_name": "OPWOLF.UZE"
   },
-  "uze_sha256": "b95bd8935f98fce09faa06050cd906973109a29e916143f87be5fb3a091eaff9",
-  "uze_bytes": 324608,
+  "uze_sha256": "1e39f34a07080a1f5793e1f37f5c154515515a85a8c605d4d99703183f5eb0f9",
+  "uze_bytes": 338944,
   "constant_30_measured": true,
   "simulation_hz": 30,
   "aim_and_cursor_hz": 60,
@@ -18,8 +18,10 @@
   "physical_mouse_windows": 3,
   "endurance_refills_are_test_fixtures": true,
   "hardware_tested": false,
-  "program_bytes": 59942,
-  "static_sram_bytes": 3230,
+  "program_bytes": 61256,
+  "static_sram_bytes": 3328,
+  "audio": "NES-derived cues using Contra DDS synthesis",
+  "audio_cues": 35,
   "checks": [
     "checks.json",
     "hybrid-video-checks.json",
@@ -31,6 +33,10 @@
     "network-checks.json",
     "endurance-checks.json",
     "mouse-performance.json",
+    "audio-checks.json",
+    "audio-timing-checks.json",
+    "audio-synthesis-checks.json",
+    "audio-combat-checks.json",
     "campaign-performance.json",
     "frame-intervals.json"
   ]

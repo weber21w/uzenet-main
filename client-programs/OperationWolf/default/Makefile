@@ -19,6 +19,10 @@ check: all
 	python3 ../tools/check_raster.py
 	python3 ../tools/check_cursor.py
 	python3 ../tools/check_sprites.py
+	python3 ../tools/check_audio.py
+	python3 ../tools/check_audio_timing.py
+	python3 ../tools/check_audio_synthesis.py
+	python3 ../tools/check_audio_combat.py
 emulator:
 	python3 ../tools/build_emulator.py
 check-network: all

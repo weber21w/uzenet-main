@@ -502,10 +502,10 @@ interval_event:
 	ldi r20,lo8(1)
 	sts wolf_game+128,r20
 	cpi r18,lo8(3)
-	brlo .L119
+	brlo .L122
 	ldi r20,lo8(-1)
 	rjmp .L83
-.L119:
+.L122:
 	ldi r20,lo8(1)
 .L83:
 	sts wolf_game+130,r20
@@ -515,10 +515,10 @@ interval_event:
 .L84:
 	sts wolf_game+143,r19
 	cpi r18,lo8(3)
-	brlo .L120
+	brlo .L123
 	ldi r19,lo8(62)
 	rjmp .L85
-.L120:
+.L123:
 	ldi r19,lo8(2)
 .L85:
 	sts wolf_game+131,r19
@@ -528,11 +528,11 @@ interval_event:
 	sts wolf_game+140,r19
 	sts wolf_game+141,r25
 	cpi r18,lo8(3)
-	brlo .L121
+	brlo .L124
 	ldi r18,lo8(-18)
 	ldi r19,lo8(8)
 	rjmp .L86
-.L121:
+.L124:
 	ldi r18,0
 	ldi r19,0
 .L86:
@@ -578,11 +578,11 @@ interval_event:
 	lds r25,wolf_game+259+1
 	lds r18,wolf_game+130
 	sbrs r18,7
-	rjmp .L122
+	rjmp .L125
 	ldi r18,lo8(-1)
 	ldi r19,lo8(-1)
 	rjmp .L93
-.L122:
+.L125:
 	ldi r18,lo8(1)
 	ldi r19,0
 .L93:
@@ -625,10 +625,10 @@ interval_event:
 	sts wolf_game+505,__zero_reg__
 	sts wolf_game+506,r24
 	cpi r30,lo8(1)
-	brne .L124
+	brne .L127
 	ldi r24,lo8(42)
 	rjmp .L100
-.L124:
+.L127:
 	ldi r24,lo8(40)
 .L100:
 	sts wolf_game+111,r24
@@ -654,11 +654,11 @@ interval_event:
 	andi r24,lo8(1)
 	sts wolf_game+112,r24
 	cpse r24,__zero_reg__
-	rjmp .L125
+	rjmp .L128
 	lds r25,wolf_game+508
 	lds r24,wolf_game+509
 	rjmp .L101
-.L125:
+.L128:
 	ldi r25,0
 	ldi r24,lo8(-52)
 .L101:
@@ -700,11 +700,11 @@ interval_event:
 	ldi r25,hi8(wolf_game+522)
 	call memset
 	cpi r17,lo8(2)
-	brne .L126
+	brne .L129
 	ldi r30,lo8(4)
 	ldi r31,0
 	rjmp .L103
-.L126:
+.L129:
 	ldi r30,0
 	ldi r31,0
 .L103:
@@ -715,11 +715,11 @@ interval_event:
 	breq .L104
 	lds r24,wolf_game+1426
 	cpi r24,lo8(27)
-	brsh .L127
+	brsh .L130
 .L104:
 	ldd r18,Z+2
 	rjmp .L105
-.L127:
+.L130:
 	ldi r18,0
 .L105:
 	mov r24,r18
@@ -739,10 +739,10 @@ interval_event:
 	and r24,r20
 	and r25,r21
 	or r24,r25
-	brne .L128
+	brne .L131
 	ldi r24,0
 	rjmp .L107
-.L128:
+.L131:
 	ldi r24,lo8(4)
 .L107:
 	sts wolf_game+137,r24
@@ -763,6 +763,12 @@ interval_event:
 	call WolfNativeAsm
 	ldi r24,lo8(6)
 	call WolfNativeAsm
+	lds r24,wolf_game+267
+	tst r24
+	breq .L108
+	lds r24,wolf_game+266
+	call WolfAudioRequest
+.L108:
 	sts wolf_game+267,__zero_reg__
 	lds r24,wolf_game+1408
 	lds r25,wolf_game+1408+1
@@ -770,11 +776,21 @@ interval_event:
 	sts wolf_game+1408+1,r25
 	sts wolf_game+1408,r24
 	cpi r17,lo8(3)
-	breq .+2
-	rjmp .L78
+	brne .L109
 	lds r17,wolf_game+64
-	cpse r17,__zero_reg__
-	rjmp .L78
+	tst r17
+	breq .L110
+.L109:
+/* epilogue start */
+	pop r29
+	pop r28
+	pop r17
+	pop r16
+	pop r15
+	pop r14
+	pop r13
+	jmp WolfAudioCommit
+.L110:
 	call swap_weapon
 	call swap_grenade
 	ldi r24,lo8(1)
@@ -786,19 +802,19 @@ interval_event:
 	lds r16,wolf_game+436
 	lds r24,wolf_game+1427
 	cpi r24,lo8(27)
-	brsh .L129
+	brsh .L132
 	ldd r24,Y+6
-	rjmp .L109
-.L129:
+	rjmp .L111
+.L132:
 	ldi r24,0
-.L109:
+.L111:
 	sts wolf_game+436,__zero_reg__
 	sts wolf_game+272,__zero_reg__
 	mov r25,r24
 	andi r25,lo8(1)
 	sbrc r24,0
 	ldi r25,lo8(32)
-.L110:
+.L112:
 	sts wolf_game+6,r25
 	lds r18,wolf_game+1425
 	ldi r19,0
@@ -811,9 +827,9 @@ interval_event:
 	and r18,r20
 	and r19,r21
 	or r18,r19
-	breq .L111
+	breq .L113
 	ldi r17,lo8(4)
-.L111:
+.L113:
 	sts wolf_game+137,r17
 	sts wolf_game+1425,r24
 	ldd r24,Y+4
@@ -824,53 +840,53 @@ interval_event:
 	call grenade_event
 	lds r24,wolf_game+272
 	tst r24
-	breq .L118
+	breq .L121
 	lds r24,wolf_game+224
 	cpi r24,lo8(1)
-	brne .L113
+	brne .L115
 	ldi r24,lo8(8)
 	call WolfNativeAsm
-.L113:
+.L115:
 	lds r24,wolf_game+272
 	tst r24
-	breq .L118
+	breq .L121
 	ldi r24,lo8(-58)
 	ldi r25,lo8(-63)
 	sts cpu+9+1,r25
 	sts cpu+9,r24
 	lds r24,wolf_game+454
 	cpi r24,lo8(2)
-	brne .L114
+	brne .L116
 	sts wolf_game+326,__zero_reg__
 	ldi r24,lo8(1)
 	call WolfNativeAsm
-.L114:
+.L116:
 	lds r24,wolf_game+272
 	tst r24
-	breq .L118
+	breq .L121
 	ldi r24,lo8(-48)
 	ldi r25,lo8(-63)
 	sts cpu+9+1,r25
 	sts cpu+9,r24
 	lds r24,wolf_game+464
 	cpi r24,lo8(2)
-	breq .L115
-.L117:
+	breq .L117
+.L119:
 	ldi r24,lo8(7)
 	call WolfNativeAsm
-	rjmp .L116
-.L115:
+	rjmp .L118
+.L117:
 	ldi r24,lo8(1)
 	sts wolf_game+326,r24
 	call WolfNativeAsm
 	lds r24,wolf_game+272
 	cpse r24,__zero_reg__
-	rjmp .L117
-.L118:
+	rjmp .L119
+.L121:
 	lds r24,wolf_game+295
 	cpse r24,__zero_reg__
-	rjmp .L117
-.L116:
+	rjmp .L119
+.L118:
 	call swap_grenade
 	sts secondary_sprites,__zero_reg__
 	sts wolf_game+272,r13
@@ -878,6 +894,13 @@ interval_event:
 	sts wolf_game+274,r15
 	sts wolf_game+436,r16
 	call swap_weapon
+	lds r24,wolf_game+267
+	tst r24
+	breq .L120
+	lds r24,wolf_game+266
+	call WolfAudioRequest
+.L120:
+	call WolfAudioCommit
 	sts wolf_game+267,__zero_reg__
 .L78:
 /* epilogue start */
@@ -905,14 +928,14 @@ WolfGameJoin:
 	sbci r27,-6
 	ld r18,X
 	cpse r18,__zero_reg__
-	rjmp .L165
+	rjmp .L171
 	ldi r18,lo8(1)
 	ldi r19,0
 	cpi r22,lo8(2)
-	breq .L167
+	breq .L173
 	ldi r18,0
 	ldi r19,0
-.L167:
+.L173:
 	add r18,r24
 	adc r19,r25
 	movw r30,r18
@@ -923,7 +946,7 @@ WolfGameJoin:
 	ldi r18,lo8(1)
 	st X,r18
 	cpi r22,lo8(2)
-	brne .L168
+	brne .L174
 	movw r28,r24
 	call swap_weapon
 	call swap_grenade
@@ -950,9 +973,9 @@ WolfGameJoin:
 	ld r24,Y
 	st Z,r24
 	st Y,__zero_reg__
-.L168:
+.L174:
 	sts wolf_game+261,__zero_reg__
-.L165:
+.L171:
 /* epilogue start */
 	pop r29
 	pop r28
@@ -973,31 +996,31 @@ advance_world_30:
 	mov r29,r22
 	mov r28,r20
 	cpi r20,lo8(3)
-	brne .L173
+	brne .L179
 	lds r24,wolf_game+1430
 	cpse r24,__zero_reg__
-	rjmp .L173
+	rjmp .L179
 	lds r22,wolf_game+1448
 	cpi r22,lo8(2)
-	breq .L174
+	breq .L180
 	ldi r22,lo8(1)
-.L174:
+.L180:
 	ldi r24,lo8(wolf_game)
 	ldi r25,hi8(wolf_game)
 	call WolfGameJoin
-.L173:
+.L179:
 	lds r24,wolf_game+497
 	cpse r24,__zero_reg__
-	rjmp .L178
+	rjmp .L184
 	ldi r24,lo8(1)
 	lds r25,wolf_game+64
 	cpse r25,__zero_reg__
-	rjmp .L175
+	rjmp .L181
 	ldi r24,0
-	rjmp .L175
-.L178:
+	rjmp .L181
+.L184:
 	ldi r24,lo8(1)
-.L175:
+.L181:
 	sts interval_render,r24
 	mov r22,r28
 	ldi r24,lo8(wolf_game+1438)
@@ -1005,15 +1028,15 @@ advance_world_30:
 	call interval_event
 	sts wolf_game+1448,r28
 	cpi r29,lo8(3)
-	brne .L177
+	brne .L183
 	lds r24,wolf_game+1430
 	cpse r24,__zero_reg__
-	rjmp .L177
+	rjmp .L183
 	mov r22,r28
 	ldi r24,lo8(wolf_game)
 	ldi r25,hi8(wolf_game)
 	call WolfGameJoin
-.L177:
+.L183:
 	ldi r24,lo8(1)
 	sts interval_render,r24
 	mov r22,r29
@@ -1066,7 +1089,7 @@ WolfGameInit:
 	ldi r19,hi8(game_initial)
 	ldi r20,lo8(game_initial+363)
 	ldi r21,hi8(game_initial+363)
-.L183:
+.L189:
 	movw r30,r18
 /* #APP */
  ;  173 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
@@ -1097,7 +1120,7 @@ WolfGameInit:
 	sbci r19,-1
 	cp r20,r18
 	cpc r21,r19
-	brne .L183
+	brne .L189
 	ldi r18,lo8(1)
 	sts wolf_game+416,r18
 	ldi r18,lo8(weapon_address)
@@ -1107,7 +1130,7 @@ WolfGameInit:
 	sbci r27,-6
 	subi r24,111
 	sbci r25,-6
-.L184:
+.L190:
 	movw r30,r18
 /* #APP */
  ;  148 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
@@ -1125,7 +1148,7 @@ WolfGameInit:
 	sbci r19,-1
 	cp r26,r24
 	cpc r27,r25
-	brne .L184
+	brne .L190
 /* epilogue start */
 	ret
 	.size	WolfGameInit, .-WolfGameInit
@@ -1143,9 +1166,9 @@ WolfGameInitStage:
 	movw r16,r24
 	mov r28,r22
 	cpi r22,lo8(6)
-	brlo .L188
+	brlo .L194
 	ldi r28,0
-.L188:
+.L194:
 	movw r24,r16
 	call WolfGameInit
 	mov r22,r28
@@ -1171,9 +1194,9 @@ WolfGameInitStage:
 	
  ;  0 "" 2
 /* #NOAPP */
-.L189:
+.L195:
 	tst r22
-	breq .L191
+	breq .L197
 	movw r30,r24
 /* #APP */
  ;  194 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
@@ -1202,8 +1225,8 @@ WolfGameInitStage:
 	st X,r30
 	subi r22,lo8(-(-1))
 	adiw r24,3
-	rjmp .L189
-.L191:
+	rjmp .L195
+.L197:
 /* epilogue start */
 	pop r28
 	pop r17
@@ -1223,22 +1246,22 @@ WolfGameContinue:
 	lds r18,wolf_game+64
 	cpi r18,lo8(1)
 	breq .+2
-	rjmp .L207
+	rjmp .L213
 	lds r19,wolf_game+500
 	tst r19
 	brne .+2
-	rjmp .L215
+	rjmp .L221
 	lds r18,wolf_game+258
 	cpi r18,lo8(5)
 	brlo .+2
-	rjmp .L207
+	rjmp .L213
 	cpi r18,lo8(4)
-	brne .L194
+	brne .L200
 	lds r19,wolf_game+332
 	tst r19
 	brne .+2
-	rjmp .L215
-.L194:
+	rjmp .L221
+.L200:
 	mov r30,r18
 	ldi r31,0
 	subi r30,lo8(-(wolf_game+768))
@@ -1249,81 +1272,81 @@ WolfGameContinue:
 	subi r30,106
 	sbci r31,-6
 	cpi r18,lo8(3)
-	brne .L195
+	brne .L201
 	ldi r19,lo8(9)
 	sts wolf_game+281,r19
 	sts wolf_game+280,r19
 	ld r20,Z
 	tst r20
 	brne .+2
-	rjmp .L196
+	rjmp .L202
 	movw r26,r24
 	subi r26,119
 	sbci r27,-6
 	st X,r19
 	sbiw r26,1
 	st X,r19
-	rjmp .L196
-.L195:
+	rjmp .L202
+.L201:
 	cpi r18,lo8(2)
 	breq .+2
-	rjmp .L196
+	rjmp .L202
 	ldi r19,lo8(20)
-.L205:
+.L211:
 	lds r20,wolf_game+261
 	cp r20,r19
-	brlo .L208
+	brlo .L214
 	sub r20,r19
-	rjmp .L197
-.L208:
+	rjmp .L203
+.L214:
 	ldi r20,0
-.L197:
+.L203:
 	sts wolf_game+261,r20
 	ld r20,Z
 	tst r20
-	breq .L198
+	breq .L204
 	movw r30,r24
 	subi r30,110
 	sbci r31,-6
 	ld r20,Z
 	cp r20,r19
-	brlo .L209
+	brlo .L215
 	sub r20,r19
-	rjmp .L199
-.L209:
+	rjmp .L205
+.L215:
 	ldi r20,0
-.L199:
+.L205:
 	st Z,r20
 	movw r30,r24
 	subi r30,109
 	sbci r31,-6
 	ld r20,Z
 	cp r20,r19
-	brlo .L210
+	brlo .L216
 	sub r20,r19
 	mov r19,r20
-	rjmp .L200
-.L210:
+	rjmp .L206
+.L216:
 	ldi r19,0
-.L200:
+.L206:
 	st Z,r19
-.L198:
+.L204:
 	sts wolf_game+264,__zero_reg__
 	cpi r18,lo8(4)
-	brne .L201
+	brne .L207
 	lds r19,wolf_game+332
 	sts wolf_game+333,r19
 	sts wolf_game+331,__zero_reg__
 	sts wolf_game+334,__zero_reg__
-.L201:
+.L207:
 	subi r18,lo8(-(1))
 	sts wolf_game+258,r18
 	cpi r18,lo8(4)
-	brne .L202
+	brne .L208
 	sts wolf_game+332,__zero_reg__
 	sts wolf_game+335,__zero_reg__
 	sts wolf_game+331,__zero_reg__
-.L202:
+.L208:
 	ldi r19,lo8(4)
 	sts wolf_game+83,r19
 	ldi r19,lo8(5)
@@ -1343,14 +1366,14 @@ WolfGameContinue:
 	subi r21,-64
 	sts wolf_game+509,r21
 	cpi r18,lo8(5)
-	brne .L203
+	brne .L209
 	ldi r19,lo8(6)
 	sts wolf_game+83,r19
 	ldi r19,lo8(7)
 	sts wolf_game+84,r19
 	ldi r19,lo8(64)
 	sts wolf_game+509,r19
-.L203:
+.L209:
 	ldi r19,lo8(19)
 	mul r19,r22
 	movw r20,r0
@@ -1397,7 +1420,7 @@ WolfGameContinue:
 	ldi r21,0
 	subi r18,-3
 	sbci r19,-1
-.L204:
+.L210:
 	movw r30,r18
 	add r30,r20
 	adc r31,r21
@@ -1414,7 +1437,7 @@ WolfGameContinue:
 	sbci r21,-1
 	cpi r20,16
 	cpc r21,__zero_reg__
-	brne .L204
+	brne .L210
 	movw r28,r24
 	sts wolf_game+417,__zero_reg__
 	sts wolf_game+327,__zero_reg__
@@ -1454,14 +1477,14 @@ WolfGameContinue:
 	sbci r29,-6
 	st Y,__zero_reg__
 	ldi r19,lo8(1)
-	rjmp .L215
-.L207:
+	rjmp .L221
+.L213:
 	ldi r19,0
-	rjmp .L215
-.L196:
+	rjmp .L221
+.L202:
 	ldi r19,lo8(3)
-	rjmp .L205
-.L215:
+	rjmp .L211
+.L221:
 	mov r24,r19
 /* epilogue start */
 	pop r29
@@ -1485,7 +1508,7 @@ WolfGameSample:
 	sbci r29,-6
 	ld r25,Y
 	cpse r25,__zero_reg__
-	rjmp .L226
+	rjmp .L232
 	subi r26,98
 	sbci r27,-6
 	ldi r24,lo8(8)
@@ -1498,8 +1521,8 @@ WolfGameSample:
 	lsl r22
 	ori r22,lo8(1)
 	st Y,r22
-	rjmp .L227
-.L226:
+	rjmp .L233
+.L232:
 	mov r22,r20
 	st Y,__zero_reg__
 	mov r20,r25
@@ -1507,7 +1530,7 @@ WolfGameSample:
 	movw r24,r30
 	call advance_world_30
 	ldi r25,lo8(1)
-.L227:
+.L233:
 	mov r24,r25
 /* epilogue start */
 	pop r29
