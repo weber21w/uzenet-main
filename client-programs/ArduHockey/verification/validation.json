@@ -1,0 +1,46 @@
+{
+  "game": "ArduHockey",
+  "build": 2,
+  "network_id": "ARDUHOC1",
+  "sha256": "ab1f140d04d3cb723f4a211d0644776dec00b7b53d5c1b677186ecbfe3f3c8ec",
+  "rom_bytes": 61968,
+  "program_bytes": 61374,
+  "flash_free_bytes": 66,
+  "static_sram_bytes": 3745,
+  "previous_static_sram_bytes": 3726,
+  "resolution": [
+    136,
+    80
+  ],
+  "bpp": 2,
+  "rink_projection": [
+    320,
+    128
+  ],
+  "periods": 3,
+  "skaters_per_team": 4,
+  "goalies_per_team": 1,
+  "native_hockey_statistics_scenarios": 77,
+  "native_rule_scenarios": 76,
+  "ui_scenes": 102,
+  "guarded_compositor_cases": 190080,
+  "four_console_fps": 30.03,
+  "four_console_missed_deadlines": 0,
+  "observed_stack_margin_bytes": 211,
+  "clean_parallel_assets_reproduced": true,
+  "audio_bank_unchanged": true,
+  "single_uze_with_dependency": true,
+  "original_soccer_unchanged": true,
+  "icing": "no-touch with launch-time short-handed exemption; touches/goals waive; high shots still icing",
+  "offside": "delayed with tag-up, carrier exception, first-touch/goal enforcement and AI support",
+  "minor_penalty_live_ticks": 3600,
+  "maximum_active_minors_per_team": 2,
+  "minimum_skaters": 2,
+  "penalty_triggers": [
+    "off-puck interference",
+    "holding-goalkeeper interference"
+  ],
+  "penalty_expiry_and_power_play_release": true,
+  "shared_penalty_assessment_and_pause_verified": true,
+  "validation_stage": "pre-publication"
+}

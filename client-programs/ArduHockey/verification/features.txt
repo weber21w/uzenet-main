@@ -1,0 +1,4 @@
+PASS controls: L+A/B/X/Y select exact teammates; charged B holds possession and shoots on release
+PASS options: controller edits, EEPROM save, reset and restore
+PASS results: final score, rematch vote, ready countdown and clean kickoff
+PASS UI: statistics including zero/unequal/full possession and three-digit counters; title/network/options/pause/lobbies and all 16 team-name pairs, 1/2/3-digit scores; every ink pixel inside 8px margins with no text overlap

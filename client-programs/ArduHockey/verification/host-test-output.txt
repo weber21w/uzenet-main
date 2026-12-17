@@ -1,0 +1,20 @@
+make: Entering directory '/tmp/arduhockey-publication-proof'
+python3 tools/net_compat.py 57600
+avr-size -C --mcu=atmega644 build/ArduHockey.elf
+AVR Memory Usage
+----------------
+Device: atmega644
+
+Program:   61374 bytes (93.6% Full)
+(.text + .data + .bootloader)
+
+Data:       3745 bytes (91.4% Full)
+(.data + .bss + .noinit)
+
+
+python3 tests/test_port.py
+Verified single UZE: 61374 program bytes, 16 payload bytes, 61968 total
+PASS full-duplex: four seats, 1280 consumed frames, immutable retries, dropped uploads/events, held remotes, roster/backend/timeout/cancel; 2537 uploads
+PASS colour blitter: 190080 clipped bitmap/rectangle/colour-sprite cases, both planes and SRAM guards
+PASS hockey assets: 320x128 horizontal rink, transposed goals, all 25 upright skater frames
+make: Leaving directory '/tmp/arduhockey-publication-proof'

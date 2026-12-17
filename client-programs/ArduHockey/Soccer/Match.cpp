@@ -1,0 +1,425 @@
+#include "Engine.h"
+#include "Match.h"
+#ifdef UZEBOX
+#include "Controls.h"
+#endif
+
+void Match::reset()
+{
+#ifdef UZEBOX
+    icing=offside=rule=entryOwner=touch=0;
+    for(uint8_t n=0;n<4;++n){box[n]=0;penaltyTicks[n]=0;}
+    clearQueuedActions();
+    engine.readyMask=0;
+    for(uint8_t t=0;t<2;++t){
+        for(uint8_t n=0;n<4;++n)engine.teams[t].stats[n]=0;
+        engine.teams[t].possession=0;
+    }
+#endif
+    engine.renderer = Renderer();
+    engine.frameCount = 0;
+    for (uint8_t n = 0; n < MAX_SCORE_TEXT_SIZE; ++n) scoreText[n] = 0;
+    engine.ball = Ball();
+    engine.camera = Camera();
+    Person::ballDeltaX = Person::ballDeltaY = 0;
+    throwInY = 0;
+    queuedState = KickOff;
+	for (uint8_t n = 0; n < NUM_PEOPLE; n++)
+	{
+		engine.people[n].init(n);
+	}
+
+	engine.teams[WHITE_TEAM].score = 0;
+	engine.teams[BLACK_TEAM].score = 0;
+	matchTimer = 0;
+	matchHalf = 0;
+	setupKickOff(&engine.teams[WHITE_TEAM]);
+	//setupCorner(&engine.teams[WHITE_TEAM]);
+
+	engine.renderer.showLargeMessage(PSTR("FACE OFF"));
+	engine.setCameraFocus(CENTER_MARK_X, CENTER_MARK_Y);
+	regenerateScoreText();
+}
+
+void Match::onGoalScored(Team* team)
+{
+#ifdef UZEBOX
+    if(engine.ball.flight==(team==&engine.teams[0]?3:4))team->count(Team::OnTarget);
+#endif
+	// Only a power-play goal releases the earliest opposing minor.
+    uint8_t scoring=team==&engine.teams[1],victim=255;
+    if(strength(scoring)>strength(scoring^1)){
+        for(uint8_t n=0;n<4;++n)if(box[n] && engine.people[box[n]-1].team!=(scoring) && (victim==255 || penaltyTicks[n]<penaltyTicks[victim]))victim=n;
+        if(victim!=255)release(victim);
+    }
+    Platform.playSound(Sounds::goal);
+	team->score++;
+	setState(Match::Scored);
+	electedTeam = team;
+#ifdef UZEBOX
+    engine.readyMask=0;
+#endif
+	if (engine.ball.lastOwner && engine.ball.lastOwner->getTeam() == team)
+	{
+		electedKicker = engine.ball.lastOwner;
+	}
+
+	regenerateScoreText();
+	engine.renderer.showLargeMessage(PSTR("GOAL!"));
+}
+
+void Match::onHalfTime()
+{
+	setState(Match::HalfTime);
+	engine.renderer.showLargeMessage(PSTR("BREAK!"));
+	++matchHalf;
+}
+
+void Match::onMatchEnd()
+{
+	setState(Match::MatchEnd);
+
+	if (engine.teams[0].score == engine.teams[1].score)
+	{
+		engine.renderer.showLargeMessage(PSTR("DRAW!"));
+	}
+	else
+	{
+		int winningTeam = engine.teams[0].score < engine.teams[1].score ? 1 : 0;
+
+		if (engine.teams[BLACK_TEAM].controllerType != Team::ComputerPlayer)
+        {
+            engine.renderer.showLargeMessage(winningTeam == WHITE_TEAM ? PSTR("WHITE WIN") :
+#ifdef UZEBOX
+                PSTR("RED WIN"));
+#else
+                PSTR("BLACK WIN"));
+#endif
+            Platform.playSound(Sounds::win);
+        }
+        else if (engine.teams[winningTeam].controllerType == Team::LocalPlayer)
+		{
+			engine.renderer.showLargeMessage(PSTR("YOU WIN!"));
+			Platform.playSound(Sounds::win);
+		}
+		else
+		{
+			engine.renderer.showLargeMessage(PSTR("YOU LOSE!"));
+			Platform.playSound(Sounds::lose);
+		}
+	}
+}
+
+void Match::update()
+{
+	switch(state)
+	{
+	case Match::Playing:
+        if(rules())break;
+        for(uint8_t n=0;n<4;++n)if(box[n] && !--penaltyTicks[n])release(n);
+#ifdef UZEBOX
+        // Controlled live-ball ticks only: no loose ball, stoppages or pause.
+        if(engine.ball.owner && engine.ball.owner->team<2)++engine.ball.owner->getTeam()->possession;
+#endif
+		if (!engine.ball.owner || !engine.ball.owner->isHoldingBall())
+		{
+			if (engine.ball.isInsideTopNet())
+			{
+				if (engine.teams[WHITE_TEAM].isTopHalf())
+				{
+					onGoalScored(&engine.teams[BLACK_TEAM]);
+				}
+				else
+				{
+					onGoalScored(&engine.teams[WHITE_TEAM]);
+				}
+			}
+			else if (engine.ball.isInsideBottomNet())
+			{
+				if (engine.teams[WHITE_TEAM].isTopHalf())
+				{
+					onGoalScored(&engine.teams[WHITE_TEAM]);
+				}
+				else
+				{
+					onGoalScored(&engine.teams[BLACK_TEAM]);
+				}
+			}
+
+		}
+		matchTimer++;
+
+		if (matchHalf < 2 && matchTimer > engine.settings.matchHalfLength * 60UL * TARGET_FRAMERATE * (matchHalf+1))
+		{
+			Platform.playSound(Sounds::whistle);
+			onHalfTime();
+		}
+		if (matchHalf == 2 && matchTimer > engine.settings.matchHalfLength * 60UL * TARGET_FRAMERATE * 3)
+		{
+			Platform.playSound(Sounds::whistle);
+			onMatchEnd();
+		}
+
+		break;
+
+	case Match::Scored: {
+#ifdef UZEBOX
+        uint8_t all=(1u<<engine.sessionPlayers)-1;
+        for(uint8_t i=0;i<engine.sessionPlayers;++i)
+            if(Platform.readInputDown(i)&Input_Btn_B)engine.readyMask|=1u<<i;
+        bool skip=timeInState>=30 && engine.readyMask==all;
+#else
+        bool skip=false;
+#endif
+		if (timeInState > 30 * 5 || skip)
+		{
+#ifdef UZEBOX
+            engine.readyMask=0;
+#endif
+			if (electedTeam == &engine.teams[WHITE_TEAM])
+			{
+				setupKickOff(&engine.teams[BLACK_TEAM]);
+			}
+			else
+			{
+				setupKickOff(&engine.teams[WHITE_TEAM]);
+			}
+			
+			engine.renderer.showLargeMessage(nullptr);
+		}
+        }
+		break;
+
+	case Match::HalfTime:
+		if (timeInState > 30 * 5)
+		{
+			Platform.playSound(Sounds::whistle);
+			setupKickOff(&engine.teams[BLACK_TEAM]);
+			engine.renderer.showLargeMessage(PSTR("FACE OFF"));
+		}
+		break;
+
+	case Match::MatchEnd:
+		if (timeInState > 30 * 5)
+		{
+			#ifdef UZEBOX
+            engine.gameState=GameState_Results;engine.readyMask=engine.lobbySelection=0;
+#else
+            engine.returnToMenu();
+#endif
+		}
+		break;
+
+	case Match::KickOff:
+		if (timeInState == 60)
+		{
+			Platform.playSound(Sounds::whistle);
+            setState(Playing);rule=0;lastPuckY=engine.ball.y;
+		}
+		break;
+
+
+	}
+
+	timeInState++;
+}
+
+void Match::setState(Match::State newState)
+{
+#ifdef UZEBOX
+    engine.ball.flight=0;icing=offside=0;
+#endif
+	state = newState;
+	timeInState = 0;
+	electedKicker = nullptr;
+	electedTeam = nullptr;
+	engine.ball.setOwner(nullptr);
+}
+
+void Match::queueState(Match::State newState, Team* team, Person* kicker)
+{
+	if (state != Match::Queued)
+	{
+		setState(Match::Queued);
+		queuedState = newState;
+		electedTeam = team;
+		electedKicker = kicker;
+	}
+}
+
+
+bool Match::shouldAllowFreeMovement()
+{
+	return state == Match::Playing;
+}
+
+bool Match::shouldAllowKicking()
+{
+	if (engine.renderer.isShowingLargeMessage())
+	{
+		return false;
+	}
+	switch (state)
+	{
+	case Match::Scored:
+		return false;
+	case Match::Playing:
+		return true;
+	case Match::Queued:
+		return false;
+	default:
+		return timeInState > 60;
+	}
+}
+
+void Match::onKick()
+{
+	switch (state)
+	{
+	default:
+		setState(Match::Playing);
+		break;
+	case Match::Playing:
+		break;
+	}
+}
+
+void Match::teleportPlayersToFormationPositions()
+{
+	for (int n = 0; n < PLAYERS_PER_TEAM * 2; n++)
+	{
+		Person& person = engine.people[n];
+		int16_t formationX, formationY;
+		person.getTeam()->calculateFormationPosition(person.index, formationX, formationY);
+		person.x = formationX;
+		person.y = formationY;
+		person.direction = person.getTeam()->isTopHalf() ? South : North;
+	}
+}
+
+void Match::setupKickOff(Team* team){
+    faceoff(CENTER_MARK_X,CENTER_MARK_Y,NoRule);
+    electedTeam=team;electedKicker=&team->players[PLAYERS_PER_TEAM-1];
+}
+
+void Match::setupCorner(Team* team)
+{
+	engine.renderer.showLargeMessage(PSTR("CORNER"));
+
+	int cornerX = engine.ball.x < BACKGROUND_WIDTH / 2 ? PITCH_LEFT : PITCH_RIGHT;
+
+	if (team->isTopHalf())
+	{
+		engine.ball.setPosition(cornerX, PITCH_BOTTOM);
+	}
+	else
+	{
+		engine.ball.setPosition(cornerX, PITCH_TOP);
+	}
+	setState(Match::Corner);
+
+	electedTeam = team;
+	electedKicker = &team->players[PLAYERS_PER_TEAM - 1];
+	teleportPlayersToFormationPositions();
+
+    if(state!=KickOff)electedKicker->takeBall();
+}
+
+void Match::setupThrowIn(Team* team)
+{
+	engine.renderer.showLargeMessage(PSTR("THROW IN"));
+
+	int throwInX = engine.ball.x < BACKGROUND_WIDTH / 2 ? PITCH_LEFT : PITCH_RIGHT;
+
+	engine.ball.setPosition(throwInX, throwInY);
+	setState(Match::ThrowIn);
+
+	electedTeam = team;
+
+	electedKicker = team->getClosestPlayer(throwInX, throwInY);
+	if (electedKicker->isGoalie())
+	{
+		electedKicker = &team->players[1];
+	}
+	teleportPlayersToFormationPositions();
+
+    if(state!=KickOff)electedKicker->takeBall();
+}
+
+void Match::setupGoalKick(Team* team)
+{
+	engine.renderer.showLargeMessage(PSTR("GOAL KICK"));
+
+	if (team->isTopHalf())
+	{
+		engine.ball.setPosition(CENTER_MARK_X + 32, PITCH_TOP + 16);
+	}
+	else
+	{
+		engine.ball.setPosition(CENTER_MARK_X + 32, PITCH_BOTTOM - 16);
+	}
+	
+	setState(Match::GoalKick);
+
+	electedTeam = team;
+	electedKicker = &team->players[0];
+	teleportPlayersToFormationPositions();
+
+    if(state!=KickOff)electedKicker->takeBall();
+}
+
+void Match::regenerateScoreText()
+{
+	char* ptr = scoreText;
+
+	ptr = printInt(ptr, engine.teams[0].score);
+	*ptr++ = '-';
+	ptr = printInt(ptr, engine.teams[1].score);
+    *ptr = 0;
+}
+
+char* Match::printInt(char* buffer, uint8_t number, bool leadingZeroes)
+{
+	if (number > 99)
+	{
+		number = 99;
+	}
+	if (number >= 10 || leadingZeroes)
+	{
+		int tens = number / 10;
+		*buffer++ = '0' + tens;
+		number -= tens * 10;
+	}
+	*buffer++ = '0' + number;
+
+	return buffer;
+}
+
+char* Match::getMatchTimeString()
+{
+	int totalSeconds = matchTimer / TARGET_FRAMERATE;
+	int minutes = totalSeconds / 60;
+	int seconds = totalSeconds - minutes * 60;
+
+	static char buffer[6];
+	char* ptr = buffer;
+	ptr = printInt(ptr, minutes);
+	*ptr++ = ':';
+	ptr = printInt(ptr, seconds, true);
+    *ptr = 0;
+#ifdef UZEBOX
+    if(state==Playing && (engine.frameCount&8) && totalSeconds>=engine.settings.matchHalfLength*60*(matchHalf+1)-10)buffer[0]=0;
+#endif
+
+	return buffer;
+}
+
+Team* Match::getTeamAtTopHalf()
+{
+	return &engine.teams[!(matchHalf&1)];
+}
+
+Team* Match::getTeamAtBottomHalf()
+{
+	return &engine.teams[matchHalf&1];
+}

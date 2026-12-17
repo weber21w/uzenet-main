@@ -1,0 +1,1 @@
+PASS 76 native rules scenarios: icing/direction/halves/strength/touches/goals; offside/entries/carrier/delayed touch/first-touch/tag-up/goal/box exclusions; minors/two skaters/expiry/stoppage clock/power-play goal/even strength; benched movement/passing/selection; HUD and reset

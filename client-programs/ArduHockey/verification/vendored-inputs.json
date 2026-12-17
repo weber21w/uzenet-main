@@ -1,0 +1,16 @@
+{
+  "vendor/uzebox/kernel/COPYING": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+  "vendor/uzebox/kernel/data/sounds.inc": "46808fdea5a1fef70985ca4fb125c53827495fe16c327e3ff0ef9a2d8d45c3d6",
+  "vendor/uzebox/kernel/data/steptable.inc": "4bd5ee663d52dd68b27fc95e5d957af645142cf956fe4fdac0b25d33662781a5",
+  "vendor/uzebox/kernel/defines.h": "4b39e30371a91e08231df1785dd71dc4369b296d9ad95a4e043f1512e67bc71a",
+  "vendor/uzebox/kernel/kernel.h": "0aafdfb264de045a91cdd1947d3a2a2e2c8d76f6eed3b3f96246841c1fc58d45",
+  "vendor/uzebox/kernel/soundMixerInline.s": "81a6f96ad892d90d2e9d0a646fb066307e839dc9ad314f7607cec3d2916cf900",
+  "vendor/uzebox/kernel/uzebox.h": "43c2ceb8e5f123e30f6c57a58e270f553def2f7f6f0fa95b293dc6d1d72ff609",
+  "vendor/uzebox/kernel/uzeboxCore.c": "01ab2ed100583c2f6d20f43b48a2d4b88d6f9f8ca149decc78a587c94af4dc6d",
+  "vendor/uzebox/kernel/uzeboxSoundEngine.c": "4de68ea954153beb7da278e17c0da800e3a123e3ce00ca73bd5019f59dd7469d",
+  "vendor/uzebox/kernel/uzeboxSoundEngineCore.s": "651837468f87db98ff8e827078e337da337dc6c2d0f2268cf09d7344330739f2",
+  "vendor/uzebox/kernel/uzeboxVideoEngine.c": "8f7309437d9fa9d7cb8543a0f26ad43e4ee921443ddf33206996a8fd063fdda3",
+  "vendor/uzebox/kernel/uzeboxVideoEngineCore.s": "20416a1f161916eade788c0c85cf48ae668348701f8ca505408b665b8c0ce517",
+  "vendor/uzebox/tools/packrom/COPYING": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+  "vendor/uzebox/tools/packrom/packrom.cpp": "75c597e3c99f654243bb28b878ebc84a9950494a7ada5eb50a3d2bd289fc4294"
+}
