@@ -1,0 +1,4 @@
+/build/
+/assets/*.sms
+__pycache__/
+*.pyc

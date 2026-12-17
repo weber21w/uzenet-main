@@ -1,0 +1,92 @@
+"""Check actual AVR rendering and portable input/Uzenet protocol behavior."""
+import json
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import time
+from emulator_api import Api
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'build/port'
+def symbols():
+    return {f[-1]:int(f[0],16) for l in (OUT/'OPWOLF.sym').read_text().splitlines() if len(f:=l.split())==3}
+class Emulator:
+    def __init__(self,folder,extra_config=''):
+        folder.mkdir(parents=True,exist_ok=True);self.folder=folder
+        shutil.copy2(ROOT/'default/OPWOLF.UZE',folder/'OPWOLF.UZE')
+        with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+        (folder/'config.cfg').write_text(extra_config+f'\nApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nSpiRamPagesMode=3\nResidentBootloader=0\n')
+        local=ROOT/'build/emulator/cuzebox'
+        sdk=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))
+        exe=Path(os.environ.get('CUZEBOX',str(local if local.exists() else sdk/'tools/CUzeboxEX/cuzebox')))
+        self.exe=exe
+        self.log=(folder/'emulator.log').open('w')
+        self.proc=subprocess.Popen([str(exe),'--config',str(folder/'config.cfg'),'--headless','--paused','--unthrottled','--api-port',str(port),
+                                   '--data-dir',str(folder/'user-data'),str(folder/'OPWOLF.UZE')],
+             cwd=folder,env={**os.environ,'SDL_VIDEODRIVER':'dummy','SDL_AUDIODRIVER':'dummy'},stdout=self.log,stderr=self.log)
+        for _ in range(100):
+            try:self.api=Api(port);break
+            except OSError:
+                if self.proc.poll() is not None:raise RuntimeError((folder/'emulator.log').read_text())
+                time.sleep(.1)
+        else:raise TimeoutError('CUzeBox startup')
+        self.sym=symbols()
+    def read(self,name,n=1):return int.from_bytes(self.api.memory('SRAM',self.sym[name],n),'little')
+    def write(self,name,data):
+        if isinstance(data,int):data=[data]
+        self.api.command(f'WRITE_MEM SRAM {self.sym[name]&4095} '+' '.join(map(str,data)))
+    def close(self):
+        self.api.close();self.proc.terminate();self.proc.wait(timeout=10);self.log.close()
+def main():
+    e=Emulator(OUT/'emulator');a=e.api
+    try:
+        a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
+        assert e.read('wolf_error')==0 and e.read('video_ready')==1
+        payload=(OUT/'WOLF.DAT').read_bytes()
+        title=b''.join(a.memory('SPIRAM',y*512,64) for y in range(112))
+        assert title==payload[:7168],'Original title pixels differ'
+        a.command('SET_INPUT 0 8 4');a.frames(120)
+        assert e.read('wolf_scene')==1
+        a.command('SET_INPUT 1 8 4');a.frames(12)
+        assert e.read('wolf_players')==3
+        a.command('SET_INPUT 0 129 4');a.command('SET_INPUT 1 272 4');a.frames(2)
+        physical=a.memory('SRAM',e.sym['wolf_inputs'],8)
+        assert physical[0]>120 and physical[2]==1,physical
+        assert physical[5]<72 and physical[6]==2,physical
+        a.frames(8);a.screenshot(e.folder/'combat.png')
+        # Frozen, hidden-actor fixture isolates cache restoration and camera
+        # seams. This fixture is not gameplay or its performance measurement.
+        entry=next(v for k,v in e.sym.items() if k=='WolfGameSample' or k.startswith('WolfGameSample.'))
+        a.command('STEP_INTO');a.command(f'RUN_TO {entry//2}');a.wait()
+        a.command('STEP_OUT');a.wait()
+        e.write('wolf_test_override',1)
+        def put(offset,values):
+            a.command('WRITE_MEM SRAM '+str((e.sym['wolf_game']+offset)&4095)+' '+' '.join(map(str,values)))
+        put(0x40,[2]);put(0x1f4,[1]);put(0x200,[192]*64)
+        stage_offset=json.loads((OUT/'assets.json').read_text())['game']['stage_offset']
+        sd_before=a.command('SD_STATUS');cases=0
+        for cam,x,y,xx,yy in ((0,8,0,240,128),(-4,240,128,8,0),(-8,127,63,128,64),
+                              (-1020,8,128,240,0),(-1024,63,33,187,117),(0,120,72,160,72)):
+            put(0x103,[(cam&65535)&255,((cam&65535)>>8)&255])
+            e.write('wolf_test_inputs',[x,y,0,0,xx,yy,0,0]);a.frames(24)
+            bank=e.read('video_bank');camera=e.read('video_xbyte')
+            expected=bytearray(b''.join(payload[stage_offset+r*320+camera:stage_offset+r*320+camera+64] for r in range(112)))
+            actual=b''.join(a.memory('SPIRAM',(bank<<16)+(r<<9)+camera,64) for r in range(8,80))
+            if actual!=expected[8*64:80*64]:
+                a.screenshot(e.folder/'cache-failure.png')
+                diffs=[(i%64*2,i//64+8,v,w) for i,(v,w) in enumerate(zip(actual,expected[8*64:80*64])) if v!=w]
+                raise AssertionError(('Sprite/cursor background restoration',cam,x,y,xx,yy,diffs[:20]))
+            cases+=1
+        sd_after=a.command('SD_STATUS')
+        assert sd_before['card']['cs_change_cycle']==sd_after['card']['cs_change_cycle']
+        assert e.read('video_misses')==0 and e.read('wolf_lost_inputs')==0
+        report={'status':'passed','scope':'Controller and frozen renderer fixtures; active gameplay checked separately',
+                'uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),
+                'physical_joypad_start_and_join':True,'both_physical_pad_ports_and_buttons':True,
+                'seam_and_background_restore_cases':cases,'source_playfield_pixels_checked_per_case':128*72,
+                'single_embedded_uze':True,'sd_chip_select_unchanged_during_fixtures':True}
+        (OUT/'checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
+    finally:e.close()
+if __name__=='__main__':main()

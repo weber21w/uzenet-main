@@ -1,0 +1,37 @@
+{
+  "status": "passed",
+  "official_rom": {
+    "room_rom_id": "OWSTAGE1",
+    "build": 2026121601,
+    "title": "Operation Wolf",
+    "version": "0.1.0",
+    "file_name": "OPWOLF.UZE"
+  },
+  "uze_sha256": "b95bd8935f98fce09faa06050cd906973109a29e916143f87be5fb3a091eaff9",
+  "uze_bytes": 324608,
+  "constant_30_measured": true,
+  "simulation_hz": 30,
+  "aim_and_cursor_hz": 60,
+  "source_build_byte_identical": true,
+  "normal_combat_windows": 12,
+  "endurance_windows": 12,
+  "physical_mouse_windows": 3,
+  "endurance_refills_are_test_fixtures": true,
+  "hardware_tested": false,
+  "program_bytes": 59942,
+  "static_sram_bytes": 3230,
+  "checks": [
+    "checks.json",
+    "hybrid-video-checks.json",
+    "raster-checks.json",
+    "cursor-checks.json",
+    "assembly-input-checks.json",
+    "campaign-sprite-checks.json",
+    "campaign-avr-checks.json",
+    "network-checks.json",
+    "endurance-checks.json",
+    "mouse-performance.json",
+    "campaign-performance.json",
+    "frame-intervals.json"
+  ]
+}

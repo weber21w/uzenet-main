@@ -1,0 +1,122 @@
+"""Build the native six-mission campaign as one padded UZE with embedded assets."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import zlib
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'build/port'
+UZEBOX=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))
+KERNEL=UZEBOX/'kernel'
+def run(command,**kwargs):
+    p=subprocess.run(list(map(str,command)),text=True,capture_output=True,**kwargs)
+    if p.returncode:raise RuntimeError(p.stdout+p.stderr)
+    if p.stderr:print(p.stderr,end='')
+    return p.stdout
+def main():
+    ap=argparse.ArgumentParser();ap.add_argument('--assets',action='store_true');args=ap.parse_args()
+    OUT.mkdir(parents=True,exist_ok=True)
+    release=json.loads((ROOT/'official-rom.json').read_text())
+    assert len(release['room_rom_id'])==8 and 0<release['build']<=0xffffffff
+    (OUT/'rom_identity.inc').write_text('#define OW_ROM_ID '+json.dumps(release['room_rom_id'])+'\n#define OW_ROM_BUILD '+str(release['build'])+'\n')
+    stamp=OUT/'assets.json';source=ROOT/'assets/Operation Wolf (U) [!].sms'
+    import extract_assets
+    generator=hashlib.sha256(b''.join((ROOT/'tools'/p).read_bytes() for p in ('extract_assets.py','sms_reference.py','build_game.py','source_game.py'))).hexdigest()
+    record=json.loads(stamp.read_text()) if stamp.exists() else {}
+    missing=any(not (OUT/name).exists() for name in ('assets.h','WOLF.DAT','game_initial.h','game_sprites.h','game_stages.h'))
+    if args.assets or missing or record.get('generator')!=generator or record.get('rom',{}).get('sha256')!=hashlib.sha256(source.read_bytes()).hexdigest():
+        record=extract_assets.extract()
+        import build_game
+        record['game']=build_game.extract();record['generator']=generator
+        stamp.write_text(json.dumps(record,indent=2)+'\n')
+    import lift_game
+    lift_game.generate()
+    import lift_avr
+    lift_avr.generate()
+    import build_hud
+    build_hud.generate()
+    assembly=sorted((ROOT/'src/asm').glob('*.s'))
+    compatible=['src/game.h','src/input.h','src/net/network.h',
+                'build/port/game_initial.h','build/port/game_stages.h','build/port/WOLF.DAT','build/port/game_native.inc','build/port/game_rom.inc',
+                'build/port/game_avr.s','build/port/game_avr_data.s','build/port/hud_data.s','src/video/scanout.s','src/video/hud_scanout.s','src/video/videoMode.def.h']
+    compatible += [str(p.relative_to(ROOT)) for p in assembly]
+    imported=json.loads((ROOT/'src/asm/reference_import.json').read_text())
+    assert imported['api_sha256']==hashlib.sha256((OUT/'game_api.inc').read_bytes()).hexdigest(),'Update assembly world entry indices after changing the core API'
+    compatibility=hashlib.sha256(b''.join((ROOT/name).read_bytes() for name in compatible)).digest()[:4]
+    (OUT/'game_compat.h').write_text('#pragma once\n'+''.join(f'#define OW_COMPAT_{i} {value}\n' for i,value in enumerate(compatibility)))
+    pixels=[]
+    for i in range(64):
+        pixels+=['mov ZL,r10','swap ZL','andi ZL,15',
+                 'ld r17,X+','and r17,r12','or ZL,r17','ld r16,Z','out VIDEO_PORT,r16',
+                 'mov ZL,r10','andi ZL,15','in r10,_SFR_IO_ADDR(SPDR)',
+                 'out _SFR_IO_ADDR(SPDR),r2','ld r17,X+','and r17,r12','or ZL,r17',
+                 'ld r16,Z','out VIDEO_PORT,r16','nop']
+    (OUT/'pixels.inc').write_text('\n'.join(pixels)+'\n')
+    flags=['-mmcu=atmega644','-Os','-flto','-g','-fno-common','-ffunction-sections','-fdata-sections',
+           '-DF_CPU=28636360UL','-DWOLF_ASM=1','-DVIDEO_MODE=0','-DVIDEO_MODE_PATH='+str(ROOT/'src/video'),
+           '-DINTRO_LOGO=0','-DNO_EEPROM_FORMAT=1','-DSOUND_MIXER=2','-DNO_CHANNELS=1',
+           '-DAUDIO_OUT_HSYNC_CYCLES=208','-DAUDIO_OUT_VSYNC_CYCLES=66',
+           '-DCUSTOM_SOUND_MIXER=1','-DUART=3','-DUART_RX_BUFFER_SIZE=128','-DUART_TX_BUFFER_SIZE=32',
+           '-DCONTROLLERS_VSYNC_READ=0','-DSNES_MOUSE=0','-DPF_USE_LSEEK=1',
+           '-I'+str(KERNEL),'-I'+str(ROOT/'src'),'-I'+str(ROOT/'vendor/uzenet'),'-I'+str(OUT)]
+    # Keep kernel state out of the palette's 256-byte-aligned BSS section.
+    # Otherwise 25 bytes following the palette consume a second whole page.
+    core=OUT/'uzeboxVideoEngineCore.s'
+    core.write_text((KERNEL/'uzeboxVideoEngineCore.s').read_text().replace('.section .bss','.section .bss.kernel,"aw",@nobits'))
+    sources=[core,KERNEL/'uzeboxCore.c',KERNEL/'uzeboxVideoEngine.c',
+             ROOT/'src/video/sync_uart.s',KERNEL/'petitfatfs/pff.c',KERNEL/'petitfatfs/diskio.c',
+             ROOT/'src/spiram.s',
+             ROOT/'vendor/uzenet/un_minimal.c',ROOT/'vendor/uzenet/un_wire.c',ROOT/'vendor/uzenet/un_pad.c',
+             *assembly,OUT/'game_avr.s',OUT/'game_avr_data.s',OUT/'hud_data.s']
+    assert not any(s.suffix=='.c' and s.is_relative_to(ROOT/'src') for s in sources),'Game runtime must be assembly'
+    objects=[]
+    for i,s in enumerate(sources):
+        obj=OUT/f'{i}-{s.stem}.o';objects.append(obj)
+        extra=['-x','assembler-with-cpp'] if s.suffix.lower()=='.s' else ['-std=gnu99','-Wall','-Wextra']
+        if s.is_relative_to(ROOT/'src'):extra+=['-Werror']
+        run(['avr-gcc',*flags,*extra,'-c',s,'-o',obj])
+    elf=OUT/'OPWOLF.elf'
+    run(['avr-gcc','-mmcu=atmega644','-Os','-flto','-Wl,--gc-sections,--undefined=wolf_rom_identity,-Map='+str(OUT/'OPWOLF.map'),*objects,'-o',elf])
+    (OUT/'OPWOLF.sym').write_text(run(['avr-nm','-n',elf]))
+    for fmt,suffix in [('ihex','hex'),('binary','bin')]:run(['avr-objcopy','-O',fmt,'-R','.eeprom',elf,OUT/f'OPWOLF.{suffix}'])
+    size=run(['avr-size','-A',elf]);print(size)
+    sections={r.split()[0]:int(r.split()[1]) for r in size.splitlines() if r.startswith('.')}
+    flash=sections.get('.text',0)+sections.get('.data',0);sram=sections.get('.data',0)+sections.get('.bss',0)
+    assert flash<=61440,flash
+    assert sram<=3328,('Less than 768 byte stack reserve',sram)
+    metadata=OUT/'gameinfo.properties'
+    metadata.write_text((ROOT/'gameinfo.properties').read_text())
+    packrom=Path(os.environ.get('PACKROM',str(UZEBOX/'tools/packrom/packrom')))
+    log=run([packrom,'OPWOLF.hex','OPWOLF.UZE',metadata.name],cwd=OUT)
+    (OUT/'packrom.log').write_text(log)
+    uze=(OUT/'OPWOLF.UZE').read_bytes();payload=(OUT/'WOLF.DAT').read_bytes();program=(OUT/'OPWOLF.bin').read_bytes()
+    assert uze[:6]==b'UZEBOX' and uze[61952:]==payload
+    assert len(uze)==61952+len(payload)
+    assert uze[512:512+len(program)]==program
+    assert uze[512+len(program):61952]==b'\xff'*(61440-len(program))
+    assert struct.unpack_from('<I',uze,8)[0]==len(program)
+    assert struct.unpack_from('<I',uze,334)[0]==zlib.crc32(program)&0xffffffff
+    assert struct.unpack_from('<I',uze,405)[0]==len(payload)
+    identity=b'UZROMID1'+release['room_rom_id'].encode('ascii')+struct.pack('<I',release['build'])
+    assert program.count(b'UZROMID1')==1 and identity in program
+    shutil.copy2(OUT/'OPWOLF.UZE',ROOT/'default/OPWOLF.UZE')
+    record={'flash_bytes':flash,'static_sram_bytes':sram,'stack_reserve_bytes':4096-sram,
+            'dependency_bytes':len(payload),'dependency_offset':61952,'uze_bytes':len(uze),
+            'gameplay_compatibility':compatibility.hex(),'official_rom':release,
+            'uze_sha256':hashlib.sha256(uze).hexdigest(),'package_verified':True,'hardware_tested':False,
+            'runtime_language':'AVR assembly',
+            'game_assembly_modules':[str(s.relative_to(ROOT)) for s in sources if s.suffix.lower()=='.s' and s.is_relative_to(ROOT)],
+            'external_c_dependencies':[str(s) for s in sources if s.suffix=='.c'],
+            'status':'Assembly six-mission campaign; 30 fps target (see matching timing reports); sound deferred'}
+    (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record,indent=2))
+    for name in ('checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
+                 'network-checks.json','game-avr-checks.json','assembly-coop-checks.json','assembly-input-checks.json','assembly-clear-checks.json',
+                 'performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json'):
+        path=OUT/name
+        if path.exists() and json.loads(path.read_text()).get('uze_sha256')!=record['uze_sha256']:
+            path.unlink()
+if __name__=='__main__':main()

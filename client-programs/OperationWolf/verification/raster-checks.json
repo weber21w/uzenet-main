@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "physical_lines": 167,
+  "logical_rows": 84,
+  "pixels_checked": 21376,
+  "uze_sha256": "b95bd8935f98fce09faa06050cd906973109a29e916143f87be5fb3a091eaff9",
+  "line_cycles": 1820,
+  "pixel_cycles": 11,
+  "first_pixel_cycle": 304
+}

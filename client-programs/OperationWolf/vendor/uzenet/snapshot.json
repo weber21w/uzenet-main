@@ -1,0 +1,14 @@
+{
+  "source": "../UfoRace/vendor/uzenet",
+  "protocol": "UART v4",
+  "license": "GPL-3.0-or-later",
+  "files": {
+    "un_diagnostics.h": "5641a0deea9384a37f1facaa7124a455a342f49acc068bba8435795a35992e86",
+    "un_minimal.c": "50787ac55103e6fba70ff6eb0b2a2e825a8ceee5f80e3315b7e1b4b19f15b6c7",
+    "un_minimal.h": "cd17aeb8c9dd42a456531bac0850d4a672584f57ec14e5c59fd6cc11779f5a95",
+    "un_pad.c": "4be3fa39302aaa9d84dfec71397a1769048ead79fcd9e5ba132fd2cb00f94214",
+    "un_pad.h": "fdc906dd6e66b8e1ef1d784a1307e8e762c94cdae898ea416342d7c0d551e50e",
+    "un_wire.c": "cac634149f5c21102245c8b79e0085ce4acca14e7591a99aff675092437f0201",
+    "un_wire.h": "ea4181d26a67804e3873e5890b95015528fc0c36b717db597d3b2a7efec0b6c8"
+  }
+}

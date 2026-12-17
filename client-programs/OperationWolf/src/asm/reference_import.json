@@ -1,0 +1,26 @@
+{
+  "note": "Initial control-code lineage; hot core, controllers, sprites and scanout are direct AVR implementations.",
+  "imported_controls": [
+    {
+      "reference": "src/game.c",
+      "assembly": "src/asm/world.s",
+      "reference_sha256": "ecbf04e4a7132cd7ed6e300ef78d4e14e6d66d3c2560cd6f9debacac175f9b79"
+    },
+    {
+      "reference": "src/main.c",
+      "assembly": "src/asm/frontend.s",
+      "reference_sha256": "a2e802cb10661cff0a1d70b9c31dfd34092de88505ae23f25c461bc3b99d50c0"
+    },
+    {
+      "reference": "src/input.c",
+      "assembly": "src/asm/aim.s",
+      "reference_sha256": "43317aaf26653b746e0a3b1546b6f6e775a385867c6f9570ed65309237215020"
+    },
+    {
+      "reference": "src/net/network.c",
+      "assembly": "src/asm/network.s",
+      "reference_sha256": "e3cc55014c4e02a9c6a64698f6229bed65672bff95597e83cafc12e5fadc6bfc"
+    }
+  ],
+  "api_sha256": "93323dcf3d42fb01596ff966b327f5b9d02f5eda634195c6c070c0bb7ea2fd58"
+}

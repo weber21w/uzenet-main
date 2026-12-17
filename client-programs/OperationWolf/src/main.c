@@ -1,0 +1,425 @@
+/* Native Communication Center combat with source ticks independent of video. */
+#include <uzebox.h>
+#include <spiram.h>
+#include <petitfatfs/pff.h>
+#include <avr/pgmspace.h>
+#include <util/atomic.h>
+#include <string.h>
+#include "assets.h"
+#include "input.h"
+#include "game.h"
+#include "net/network.h"
+#ifndef WOLF_ASM
+#include "game_sprites.h"
+#endif
+#ifdef WOLF_ASM
+#define DRAW_STATE __attribute__((used,externally_visible))
+#else
+#define DRAW_STATE static
+#endif
+extern volatile uint8_t sync_phase,sync_pulse;
+extern uint8_t wolf_palette[256];
+/* Palette-bank flags: P1 vertical/horizontal, P2 vertical/horizontal. */
+uint8_t wolf_overlay[128],wolf_cursor_y[2];
+volatile uint8_t video_ready,video_busy,video_misses;
+volatile uint8_t video_bank,video_high,video_xbyte,video_row_base,video_row_limit;
+volatile uint16_t wolf_fields,wolf_presented,wolf_ticks,wolf_late_draws;
+volatile uint8_t wolf_error,wolf_scene,wolf_test_override,wolf_players,wolf_lost_inputs;
+uint8_t wolf_net_port;
+WolfInput wolf_test_inputs[2],wolf_inputs[2];
+static volatile WolfInput samples[4][2];
+static volatile uint8_t input_write;
+static uint8_t input_read;
+static FATFS filesystem;
+DRAW_STATE uint8_t work[64];
+static uint8_t old_camera[2];
+static uint16_t old_dirty[2][72];
+extern uint8_t wolf_hud0[85],wolf_hud1[85],wolf_hud_front;
+static void hud(void);
+DRAW_STATE uint8_t span_left,span_right;
+DRAW_STATE struct {uint8_t x,y;uint16_t pattern;} sprites[64];
+static uint8_t sprite_count;
+DRAW_STATE uint8_t row_count,row_sprites[8];
+static uint8_t back_buffer=1,old_buttons[2],mouse_chord,network_started,schedule_reset;
+static uint16_t last_grant;
+static uint8_t net_buttons[2];
+static uint8_t fx_x,fx_y,fx_radius;
+static uint16_t fx_mask;
+static const uint16_t prefix[17] PROGMEM={0,1,3,7,15,31,63,127,255,511,1023,2047,4095,8191,16383,32767,65535};
+static const uint16_t sprite_masks[128] PROGMEM={1,1,1,1,1,3,3,3,2,2,2,2,2,6,6,6,4,4,4,4,4,12,12,12,8,8,8,8,8,24,24,24,16,16,16,16,16,48,48,48,32,32,32,32,32,96,96,96,64,64,64,64,64,192,192,192,128,128,128,128,128,384,384,384,256,256,256,256,256,768,768,768,512,512,512,512,512,1536,1536,1536,1024,1024,1024,1024,1024,3072,3072,3072,2048,2048,2048,2048,2048,6144,6144,6144,4096,4096,4096,4096,4096,12288,12288,12288,8192,8192,8192,8192,8192,24576,24576,24576,16384,16384,16384,16384,16384,49152,49152,49152,32768,32768,32768,32768,32768,32768,32768,32768};
+static uint16_t footprint(uint8_t first,uint8_t last){return pgm_read_word(prefix+last+1)^pgm_read_word(prefix+first);}
+static void sample_step(void);
+static uint16_t clock_fields(void){
+    volatile const uint8_t *bytes=(volatile const uint8_t*)&wolf_fields;
+    uint8_t high,low;
+    do{high=bytes[1];low=bytes[0];}while(high!=bytes[1]);
+    return ((uint16_t)high<<8)|low;
+}
+static uint16_t now_ms(void){return clock_fields()*17u;}
+static void field_tick(void){
+    WolfInput values[2];
+    if(wolf_test_override)memcpy(values,wolf_test_inputs,sizeof values);else WolfInputPoll(values);
+    memcpy((void*)samples[input_write&3],values,sizeof values);
+    input_write++;wolf_fields++;
+    memset(wolf_overlay,0,sizeof wolf_overlay);
+    for(uint8_t p=0;p<2;p++){
+        wolf_cursor_y[p]=255;
+        if(!wolf_scene||!(wolf_players&_BV(p))||(wolf_game.coop&&wolf_game.damage[p]>=27))continue;
+        WolfInput cursor=values[p];
+        if(wolf_net_state!=WNET_OFF){
+            cursor=wolf_inputs[p];
+            /* Local prediction is visual only; the world uses RUN grants. */
+            if(p==wolf_net_local)cursor=values[wolf_net_port];
+        }
+        uint8_t x=(cursor.x+7)/2;wolf_cursor_y[p]=8+(cursor.y+7)/2;
+        wolf_overlay[x]|=(uint8_t)(16u<<(p*2));
+        for(uint8_t at=x-3;at<=x+3;at++)wolf_overlay[at]|=(uint8_t)(32u<<(p*2));
+    }
+}
+static void overlay_palette(void){
+    for(uint16_t i=16;i<256;i++)wolf_palette[i]=wolf_palette[i&0xc0?2:i&0x30?1:i&15];
+}
+static void net_poll(void){if(wolf_net_state!=WNET_OFF)WolfNetPoll(now_ms());}
+static void bus_wait(void){while(video_ready&&sync_phase&&sync_pulse>=37&&sync_pulse<=206){};}
+static void read_spi(uint8_t bank,uint16_t address,uint16_t n){
+    bus_wait();video_busy=1;SpiRamReadInto(bank,address,work,n);video_busy=0;
+}
+static void write_spi(uint8_t bank,uint16_t address,uint16_t n){
+    bus_wait();video_busy=1;SpiRamWriteFrom(bank,address,work,n);video_busy=0;
+}
+DRAW_STATE void WolfBackgroundReference(uint8_t y,uint8_t camera,uint8_t left,uint8_t n){
+    /* Immutable world rows occupy the 192-byte holes after each framebuffer
+     * row: bank zero holds columns 0..191, bank one holds 192..319. */
+    uint16_t x=(uint16_t)camera+left,row=((uint16_t)y<<9)+320;
+    if(x<192&&x+n>192){
+        uint8_t first=192-x;read_spi(0,row+x,first);
+        bus_wait();video_busy=1;SpiRamReadInto(1,row,work+first,n-first);video_busy=0;
+    }else read_spi(x>=192,row+(x>=192?x-192:x),n);
+}
+#ifdef WOLF_ASM
+extern void WolfBackground(uint8_t y,uint8_t camera,uint8_t left,uint8_t n);
+#define background WolfBackground
+#else
+#define background WolfBackgroundReference
+#endif
+static uint8_t read_file(uint16_t n){uint16_t got;return pf_read(work,n,&got)!=FR_OK||got!=n;}
+static uint8_t load_assets(void){
+    if(pf_mount(&filesystem)!=FR_OK)return 1;
+    if(!SpiRamInit())return 2;
+    strcpy_P((char*)work,PSTR("OPWOLF.UZE"));if(pf_open((char*)work)!=FR_OK)return 3;
+    if(filesystem.fsize!=61952UL+OW_ASSET_BYTES)return 4;
+    if(pf_lseek(61952UL)!=FR_OK)return 5;
+    for(uint8_t y=0;y<112;y++){
+        if(read_file(64))return 6;
+        SpiRamWriteFrom(0,(uint16_t)y<<9,work,64);
+    }
+    if(read_file(16))return 6;memcpy(wolf_palette,work,16);overlay_palette();
+    video_bank=0;video_high=0;video_row_base=0;video_row_limit=168;video_xbyte=0;video_ready=1;
+    return 0;
+}
+static void show_stage(uint8_t players){
+    video_ready=0;
+    {
+        if(pf_lseek(61952UL+OW_STAGE_OFFSET+(uint32_t)wolf_game.ram[0x102]*OW_STAGE_STRIDE)!=FR_OK){wolf_error=5;return;}
+        for(uint8_t y=0;y<112;y++){
+            for(uint16_t x=0;x<320;x+=64){
+                if(read_file(64)){wolf_error=6;return;}
+                SpiRamWriteFrom(0,((uint16_t)y<<9)+x,work,64);
+                SpiRamWriteFrom(1,((uint16_t)y<<9)+x,work,64);
+                SpiRamWriteFrom(x>=192,((uint16_t)y<<9)+320+(x>=192?x-192:x),work,64);
+                net_poll();
+            }
+        }
+        if(read_file(16)){wolf_error=6;return;}memcpy(wolf_palette,work,16);overlay_palette();
+        /* Three complete sprite forms use the otherwise unused immutable
+         * background holes beside the HUD/border rows (80..111). */
+        for(uint8_t row=80;row<112;row++)for(uint8_t chunk=0;chunk<3;chunk++){
+            if(read_file(64)){wolf_error=6;return;}
+            SpiRamWriteFrom(0,((uint16_t)row<<9)+320+chunk*64,work,64);
+            net_poll();
+        }
+
+    }
+    memset(old_dirty,0,sizeof old_dirty);memset(old_camera,0,sizeof old_camera);
+    WolfInputReset(players);wolf_ticks=wolf_game.ticks;wolf_players=players;wolf_scene=1;
+    wolf_inputs[0]=(WolfInput){players==2?160:120,72,0,0};
+    wolf_inputs[1]=(WolfInput){players==2?120:160,72,0,0};
+    input_read=input_write;
+    back_buffer=video_bank^1;schedule_reset=1;video_xbyte=0;
+    video_high=video_row_base=16;video_row_limit=160;hud();video_ready=1;
+}
+static void start_stage(uint8_t players){
+    if(!wolf_scene)WolfGameInit(&wolf_game);
+    else if(!WolfGameContinue(&wolf_game)){
+        uint8_t stage=wolf_game.ram[0x102];
+        if(wolf_game.ram[0x40]==1&&stage==5)stage=0;
+        WolfGameInitStage(&wolf_game,stage);
+    }
+    show_stage(players);
+}
+static void pixel(uint8_t x,uint8_t color){
+    if(x/2<span_left||x/2>span_right)return;
+    uint8_t *p=work+x/2-span_left;
+    if(x&1)*p=(*p&240)|color;else *p=(*p&15)|(color<<4);
+}
+static uint8_t ram(uint16_t address){return wolf_game.ram[address-0xc000];}
+static int16_t sprite_y(uint8_t i){uint8_t y=ram(0xc200+i);return 8+((y>=240?(int16_t)y-255:(int16_t)y+1)/2);}
+#ifdef WOLF_ASM
+extern void WolfWorldWrite(uint8_t bank,uint8_t y,uint8_t camera,uint8_t left,uint8_t n);
+#define world_write WolfWorldWrite
+#else
+static void world_write(uint8_t bank,uint8_t y,uint8_t camera,uint8_t left,uint8_t n){
+    /* Sprites live only in the currently visible copy. Restoring that copy
+     * before moving the viewport keeps both background seam copies clean. */
+    write_spi(bank,((uint16_t)y<<9)+(uint16_t)camera+left,n);
+}
+#endif
+static inline __attribute__((always_inline)) void blend(uint8_t at,uint8_t value){
+    if(at<span_left||at>span_right||!value)return;
+    uint8_t mask=(value&240?240:0)|(value&15?15:0);
+    work[at-span_left]=(work[at-span_left]&~mask)|value;
+}
+#ifdef WOLF_ASM
+extern void WolfDrawSprites(uint8_t row);
+#define draw_sprites WolfDrawSprites
+#else
+static __attribute__((noinline,optimize("O2"))) void draw_sprites(uint8_t row){
+    for(int8_t entry=row_count-1;entry>=0;entry--){
+        uint8_t i=row_sprites[(uint8_t)entry],top=sprites[i].y;
+        uint8_t x=sprites[i].x,at=x/2;
+        if(at>span_right||at+2<span_left)continue;
+        uint16_t code=sprites[i].pattern;
+        uint16_t source=(code&127)*16+(code&128?2048:0)+(code&256?4096:0)+(row-top)*2;
+        uint8_t v=pgm_read_byte(game_sprites+source),w=pgm_read_byte(game_sprites+source+1);
+        if(x&1){blend(at,v>>4);blend(at+1,(v<<4)|(w>>4));if(at+2<64)blend(at+2,w<<4);}
+        else{blend(at,v);if(at+1<64)blend(at+1,w);}
+    }
+}
+#endif
+/* One-byte HUD publication is atomic. The video ISR owns a complete frame;
+ * the foreground builds only the opposite 28x3 map. Glyph pixels stay in ROM. */
+static void hud_text(uint8_t *map,uint8_t at,const char *text){
+    uint8_t c;
+    while((c=pgm_read_byte(text++))&&at<84){
+        map[at++]=c>='0'&&c<='9'?1+c-'0':c>='A'&&c<='Z'?11+c-'A':0;
+    }
+}
+static void hud_bcd(uint8_t *map,uint8_t at,uint8_t value){map[at]=1+(value>>4);map[at+1]=1+(value&15);}
+static void hud_bar(uint8_t *map,uint8_t at,uint8_t damage,uint8_t player){
+    uint8_t hp=damage<27?27-damage:0;
+    for(uint8_t i=0;i<9;i++){uint8_t n=hp>3?3:hp;hp-=n;map[at+i]=37+player*4+n;}
+}
+static void hud_weapons(uint8_t *map,uint8_t col,uint8_t ammo,uint8_t clips,uint8_t grenades){
+    map[28+col]=45;map[56+col]=46;hud_bcd(map,57+col,ammo);
+    map[32+col]=47;map[60+col]=48;map[61+col]=1+clips;
+    map[35+col]=49;map[63+col]=50;map[64+col]=1+grenades;
+}
+static void hud(void){
+    uint8_t next=wolf_hud_front^1,*map=next?wolf_hud1:wolf_hud0;
+    memset(map,0,84);
+    hud_text(map,0,PSTR("P1"));map[1]=1+(wolf_players==2?2:1);
+    hud_bar(map,3,wolf_players==3?wolf_game.damage[0]:ram(0xc105),wolf_players==2);
+    hud_weapons(map,0,ram(0xc116),ram(0xc118),ram(0xc119));
+    hud_text(map,52,PSTR("M0"));map[53]=2+ram(0xc102);
+    if(wolf_players==3){
+        hud_text(map,14,PSTR("P2"));hud_bar(map,17,wolf_game.damage[1],1);
+        hud_weapons(map,14,wolf_game.second_weapon[0],wolf_game.second_weapon[1],wolf_game.second_weapon[2]);
+    }
+    if(ram(0xc102)>=4){hud_text(map,66,PSTR("R0"));map[67]=1+ram(ram(0xc102)==4?0xc14c:0xc14e);}
+    if(ram(0xc040)){
+        memset(map+28,0,28);
+        memset(map+56,0,28);
+        hud_text(map,56,ram(0xc040)==1?PSTR("STAGE CLEAR START"):PSTR("GAME OVER RETRY"));
+        if(ram(0xc040)==1&&ram(0xc102)==4&&!ram(0xc14c)){memset(map+56,0,28);hud_text(map,56,PSTR("NO RESCUE RETRY"));}
+        if(ram(0xc040)==1&&ram(0xc102)==5){memset(map+56,0,28);hud_text(map,56,PSTR("RESCUED 0 OF 5"));map[64]=1+ram(0xc14e);}
+    }
+    if(wolf_net_state!=WNET_OFF)hud_text(map,ram(0xc040)?48:38,wolf_net_state==WNET_PLAY?PSTR("NETP"):wolf_net_state==WNET_FAILED?PSTR("NETE"):PSTR("NETW"));
+    if(ram(0xc040)){
+        hud_text(map,28,PSTR("SCORE"));
+        hud_bcd(map,34,ram(0xc192));hud_bcd(map,36,ram(0xc191));hud_bcd(map,38,ram(0xc190));
+    }
+    wolf_hud_front=next;
+}
+static __attribute__((noinline,optimize("O2"))) void compose(void){
+    if(!wolf_scene)return;
+    uint8_t camera=ram(0xc103)>>2;camera|=(ram(0xc104)&3)<<6;
+    fx_radius=0;fx_mask=0;
+    if(wolf_players==3&&!ram(0xc040)&&wolf_game.second_grenade[0]&&wolf_game.second_grenade[1]>=2){
+        fx_x=wolf_game.second_grenade[3]/2;fx_y=8+wolf_game.second_grenade[2]/2;
+        fx_radius=wolf_game.second_grenade[1]==3?6+(wolf_game.second_grenade[4]/8)*2:3+((wolf_game.second_grenade[4]>>2)&1);
+        int16_t lo=(int16_t)fx_x-fx_radius,hi=(int16_t)fx_x+fx_radius;
+        if(lo<0)lo=0;if(hi>127)hi=127;
+        fx_mask=footprint(lo/8,hi/8);
+    }
+    sprite_count=0;
+    uint8_t stage=ram(0xc102),base_flip=ram(0xc070),split=ram(0xc1f6);
+    uint16_t split_tile=(uint16_t)ram(0xc1ff)*4;
+    uint8_t count=stage==0?37:stage<3?36:stage==3?34:16;
+    uint16_t transfer=ram(0xc1f9)|((uint16_t)ram(0xc1fa)<<8);
+    uint8_t special=(stage==1&&transfer>=0x7000&&transfer<=0x8500)||(stage==5&&transfer>=0x8800&&transfer<=0x9c00);
+    for(uint8_t slot=0;slot<64;slot++){
+        int16_t sy=sprite_y(slot);
+        if(sy>=80||sy+8<=8)continue;
+        uint8_t tile=ram(0xc281+slot*2)&254,flip=base_flip;
+        if(split&&tile>=split_tile)flip^=1;
+        if(tile>=count*4)flip=0;
+        if(special&&(!split||tile<split_tile))flip=2;
+        sprites[sprite_count].x=ram(0xc280+slot*2)/2;
+        sprites[sprite_count].y=sy;
+        sprites[sprite_count++].pattern=(tile>>1)|(flip<<7)|((uint16_t)slot<<9);
+    }
+    /* Sort once by top edge. A row then visits only intersecting sprites,
+     * preserving the original SAT priority through the packed slot number. */
+    for(uint8_t i=1;i<sprite_count;i++){
+        uint8_t x=sprites[i].x,y=sprites[i].y,j=i;uint16_t code=sprites[i].pattern;
+        while(j&&sprites[j-1].y>y){sprites[j]=sprites[j-1];j--;}
+        sprites[j].x=x;sprites[j].y=y;sprites[j].pattern=code;
+    }
+    uint16_t *history=old_dirty[back_buffer];
+    int16_t delta=(int16_t)old_camera[back_buffer]-camera,shift=delta>>2;
+    uint8_t first=0,last=0,selected_first=255,selected_last=255;
+    uint16_t sprite_coverage=0;
+    for(uint8_t y=8;y<80;y++){
+        while(first<sprite_count&&sprites[first].y+8<=y)first++;
+        while(last<sprite_count&&sprites[last].y<=y)last++;
+        /* Every tile is eight rows tall. Its active set and priority order
+         * stay constant until either edge of this sorted window changes. */
+        if(first!=selected_first||last!=selected_last){
+        selected_first=first;selected_last=last;
+        sprite_coverage=0;row_count=0;
+        for(uint8_t i=first;i<last;i++){
+            uint8_t at=row_count;
+            if(at==8){
+                if(sprites[i].pattern>=sprites[row_sprites[7]].pattern)continue;
+                at=7;
+            }else row_count++;
+            while(at&&sprites[i].pattern<sprites[row_sprites[at-1]].pattern){row_sprites[at]=row_sprites[at-1];at--;}
+            row_sprites[at]=i;
+        }
+        for(uint8_t i=0;i<row_count;i++){
+            sprite_coverage|=pgm_read_word(sprite_masks+sprites[row_sprites[i]].x);
+        }
+        }
+        uint16_t coverage=sprite_coverage;
+        if(fx_radius&&y>=(int16_t)fx_y-fx_radius&&y<=fx_y+fx_radius)coverage|=fx_mask;
+        if(!coverage&&!history[y-8])continue;
+        /* Skip an old four-byte group only if the upcoming viewport draw
+         * covers the whole group. This replaces per-byte coverage tests. */
+        uint16_t covered=coverage;
+        if(delta&3)covered&=covered>>1;
+        if(shift>=16||shift<=-16)covered=0;
+        else if(shift>0)covered>>=shift;
+        else if(shift<0)covered<<=-shift;
+        uint16_t old=history[y-8]&~covered;
+        uint8_t block=0;
+        while(old){
+            if(!(old&255)){old>>=8;block+=8;}
+            while(!(old&1)){old>>=1;block++;}
+            uint8_t left=block*4,n=0;
+            do{old>>=1;block++;n+=4;}while(old&1);
+            background(y,old_camera[back_buffer],left,n);
+            world_write(back_buffer,y,old_camera[back_buffer],left,n);
+        }
+        uint16_t v=coverage;
+        history[y-8]=coverage;block=0;
+        while(v){
+            if(!(v&255)){v>>=8;block+=8;}
+            while(!(v&1)){v>>=1;block++;}
+            span_left=block*4;uint8_t n=0;
+            do{v>>=1;block++;n+=4;}while(v&1);
+            span_right=span_left+n-1;
+            background(y,camera,span_left,n);
+        draw_sprites(y);
+        if(fx_radius){
+            int16_t dy=(int16_t)y-fx_y;if(dy<0)dy=-dy;
+            if(dy<=fx_radius){
+                int16_t dx=fx_radius-dy,lx=(int16_t)fx_x-dx,rx=(int16_t)fx_x+dx;
+                if(lx>=0&&lx<128)pixel(lx,2);if(rx>=0&&rx<128)pixel(rx,2);
+            }
+        }
+        world_write(back_buffer,y,camera,span_left,n);
+        }
+        sample_step();net_poll();if(schedule_reset)return;
+    }
+    old_camera[back_buffer]=camera;hud();
+}
+static void local_sample(const WolfInput local[2]){
+    uint8_t pressed[2];for(uint8_t p=0;p<2;p++){pressed[p]=local[p].buttons&~old_buttons[p];old_buttons[p]=local[p].buttons;}
+    if((pressed[0]|pressed[1])&OW_SELECT){
+        if(wolf_net_state==WNET_OFF){
+            if(!wolf_scene)start_stage(3);
+            wolf_net_port=(pressed[0]&OW_SELECT)?0:1;network_started=0;WolfNetStart(now_ms());
+        }else{WolfNetStop();wolf_game.first=0;}
+    }
+    uint8_t chord=0;
+    for(uint8_t p=0;p<2;p++)if((wolf_mouse_ports&_BV(p))&&(local[p].buttons&3)==3)chord|=_BV(p);
+    if(chord){
+        if(mouse_chord<60&&++mouse_chord==60){
+            if(wolf_net_state==WNET_OFF){
+                if(!wolf_scene)start_stage(3);
+                wolf_net_port=(chord&1)?0:1;network_started=0;WolfNetStart(now_ms());
+            }else{WolfNetStop();wolf_game.first=0;}
+        }
+    }else mouse_chord=0;
+    if(wolf_net_state==WNET_OFF){
+        memcpy(wolf_inputs,local,sizeof wolf_inputs);
+        if(!wolf_scene&&((pressed[0]|pressed[1])&(OW_START|OW_FIRE)))start_stage((pressed[0]&(OW_START|OW_FIRE))?1:2);
+        else if(wolf_scene){
+            if(ram(0xc040)&&ram(0xc1f4)&&((pressed[0]|pressed[1])&(OW_START|OW_FIRE)))
+                start_stage(wolf_players==3?3:((pressed[0]&(OW_START|OW_FIRE))?1:2));
+            else{
+                if(!ram(0xc040))for(uint8_t p=0;p<2;p++)
+                    if(pressed[p]&(OW_START|OW_FIRE))wolf_players|=_BV(p);
+                WolfGameSample(&wolf_game,local,wolf_players);wolf_ticks=wolf_game.ticks;
+            }
+        }
+    }
+}
+static void sample_step(void){
+    while(input_read!=input_write){
+        if((uint8_t)(input_write-input_read)>4){input_read=input_write-4;wolf_lost_inputs++;}
+        WolfInput local[2];memcpy(local,(const void*)samples[input_read&3],sizeof local);input_read++;
+        local_sample(local);
+    }
+    if(wolf_net_state!=WNET_OFF&&wolf_net_state!=WNET_FAILED){
+        uint16_t frame=clock_fields();
+        WolfInput local[2];memcpy(local,(const void*)samples[(uint8_t)(input_write-1)&3],sizeof local);
+        if(frame!=last_grant&&WolfNetStep(local+wolf_net_port,wolf_inputs,now_ms())){
+            last_grant=frame;
+            if(!network_started){
+                WolfGameInit(&wolf_game);show_stage(3);network_started=1;wolf_players=3;
+                net_buttons[0]=net_buttons[1]=0;
+            }
+            uint8_t pressed=0;
+            for(uint8_t p=0;p<2;p++){
+                pressed|=wolf_inputs[p].buttons&~net_buttons[p];net_buttons[p]=wolf_inputs[p].buttons;
+            }
+            if(ram(0xc040)&&ram(0xc1f4)&&(pressed&(OW_START|OW_FIRE)))start_stage(3);
+            WolfGameSample(&wolf_game,wolf_inputs,3);wolf_ticks=wolf_game.ticks;
+        }
+    }
+}
+int main(void){
+    memset(old_dirty,0,sizeof old_dirty);
+    wolf_error=load_assets();if(wolf_error)for(;;){}
+    wolf_inputs[0]=(WolfInput){96,64,0,0};wolf_inputs[1]=(WolfInput){160,64,0,0};
+    SetUserPostVsyncCallback(field_tick);
+    uint16_t last_present=clock_fields();
+    for(;;){
+        sample_step();net_poll();
+        if(schedule_reset){last_present=clock_fields();schedule_reset=0;}
+        compose();
+        while((uint16_t)(clock_fields()-last_present)<2){sample_step();net_poll();}
+        /* Publish in either blanking interval. Waiting through the safe
+         * pre-display interval caused alternating one/three-field pictures
+         * even when composition met its two-field CPU budget. */
+        while(sync_phase&&sync_pulse>=37&&sync_pulse<=206){sample_step();net_poll();}
+        uint16_t elapsed=clock_fields()-last_present;
+        if(elapsed>2||(elapsed==2&&sync_phase&&sync_pulse<=206))wolf_late_draws++;
+        /* This blanking window is far from the scanout entry. Consecutive
+         * byte writes are safe here without delaying a horizontal sync IRQ. */
+        if(wolf_scene){video_bank=back_buffer;video_xbyte=old_camera[back_buffer];back_buffer^=1;}
+        wolf_presented++;
+        last_present+=2;if(elapsed>2)last_present=clock_fields();
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "uze_sha256": "b95bd8935f98fce09faa06050cd906973109a29e916143f87be5fb3a091eaff9",
+  "scope": "Frozen world cursor fixtures; active gameplay measured separately",
+  "actual_dac_pixels_checked": 55296,
+  "dac_cases": 3,
+  "cursor_updates_in_24_fields": 24,
+  "world_pictures_during_cursor_motion": 12,
+  "pixel_cycles": 11,
+  "first_pixel_cycle": 304
+}

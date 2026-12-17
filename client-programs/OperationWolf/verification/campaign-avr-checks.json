@@ -1,0 +1,129 @@
+{
+  "status": "passed",
+  "uze_sha256": "b95bd8935f98fce09faa06050cd906973109a29e916143f87be5fb3a091eaff9",
+  "cases": [
+    {
+      "stage": 0,
+      "players": 1,
+      "input_samples": 400,
+      "source_rom_compared": true,
+      "fixtures": [],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 0,
+      "players": 3,
+      "input_samples": 400,
+      "source_rom_compared": false,
+      "fixtures": [],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 1,
+      "players": 1,
+      "input_samples": 400,
+      "source_rom_compared": true,
+      "fixtures": [
+        "jungle/airport special phase"
+      ],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 1,
+      "players": 3,
+      "input_samples": 400,
+      "source_rom_compared": false,
+      "fixtures": [
+        "jungle/airport special phase"
+      ],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 2,
+      "players": 1,
+      "input_samples": 400,
+      "source_rom_compared": true,
+      "fixtures": [],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 2,
+      "players": 3,
+      "input_samples": 400,
+      "source_rom_compared": false,
+      "fixtures": [],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 3,
+      "players": 1,
+      "input_samples": 400,
+      "source_rom_compared": true,
+      "fixtures": [],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 3,
+      "players": 3,
+      "input_samples": 400,
+      "source_rom_compared": false,
+      "fixtures": [],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 4,
+      "players": 1,
+      "input_samples": 400,
+      "source_rom_compared": true,
+      "fixtures": [
+        "prisoner exits viewport"
+      ],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 4,
+      "players": 3,
+      "input_samples": 400,
+      "source_rom_compared": false,
+      "fixtures": [
+        "prisoner exits viewport"
+      ],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 5,
+      "players": 1,
+      "input_samples": 400,
+      "source_rom_compared": true,
+      "fixtures": [
+        "jungle/airport special phase",
+        "prisoner exits viewport"
+      ],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    },
+    {
+      "stage": 5,
+      "players": 3,
+      "input_samples": 400,
+      "source_rom_compared": false,
+      "fixtures": [
+        "jungle/airport special phase",
+        "prisoner exits viewport"
+      ],
+      "raster_misses": 0,
+      "lost_input_fields": 0
+    }
+  ],
+  "scope": "Actual AVR mission initializers and live simulation; all logical RAM, visible SAT and extension state; special phases explicitly seeded"
+}

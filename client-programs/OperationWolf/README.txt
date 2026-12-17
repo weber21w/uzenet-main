@@ -1,0 +1,315 @@
+Operation Wolf - Uzebox assembly campaign prototype
+============================================
+
+This build runs all six missions from the supplied Master System ROM:
+Communication Center, Jungle, Village, Ammunition Dump, Concentration Camp and
+Airport. Combat uses the original four actor slots, mission spawn scripts,
+enemy movement/attacks, firing and shot spread, BCD ammunition/score, reloads,
+grenades, supplies, damage, quotas, late jungle/airport phases and prisoner
+rescue/escape events. The original menu flow, pause/options, ending artwork and
+repeat-campaign difficulty loop are not ported. Sound is deferred by request.
+The custom result screen reports the airport's rescued count.
+
+The release targets a fixed 30 pictures per second, with aiming and cursors
+at 60 Hz. Hash-matched reports in verification/ record the release's measured
+AVR-emulator budgets; build/port contains fresh local runs. Publication is
+gated on zero late pictures in normal combat, endurance and physical mouse
+packet tests, plus exact two-field visible-picture cadence. Hardware has not
+been tested. Sound remains deferred.
+
+The hybrid display emits 144 physical bitmap lines (128x72, doubled) followed
+by 23 physical HUD lines (26 columns x three rows of 8x8 ROM tiles, with the
+last black scanline skipped), for 167 active lines total. Both straight
+27-point life bars share the first row. The original 8x16 ammunition, clip and
+grenade icons span the lower two rows, with independent quantities per player.
+Enemy-type counters are hidden; their underlying stage quotas are unchanged.
+Mission number, rescue count and a compact network status remain visible.
+NETP/NETW/NETE mean play/wait/error. The score appears only on results.
+Only the small tilemap is rebuilt in the foreground; the HUD does not read or
+write SPI pixels. Both pages publish through a single-byte front selector.
+The visible HUD is centered within the bitmap width; stored tilemap rows have
+a 28-byte stride. Full-width glyph rows are deduplicated in flash, preserving
+the source icons without downsampling their columns. Text puts its blank scanline last, so the
+same final line can be skipped on combat and result screens.
+
+The bitmap retains source/storage rows 8..79; scanout starts at row 8 so these
+are presentation rows 0..71. Simulation and aim coordinates are unchanged.
+The title fits into an 84-row bitmap within the same 167-scanline window;
+the last title row is shown once.
+The 112-row SPI asset storage layout is retained for compatibility with its
+world/atlas caches; unused stored rows are not scanned as bitmap video.
+
+Release validation workloads:
+
+- All six missions, solo and co-op: 600-field combat windows with firing,
+  grenades and moving aim. Each window must produce 300 pictures and 300 world
+  commits without late pictures, lost input fields or missed rasters.
+- All twelve mission/player combinations: 1800-field endurance windows. These
+  explicitly refill health/ammo in the test harness; refills are not game
+  rules or an unassisted playthrough. Original quotas and scripts remain in
+  use. Each window must stay in active combat and produce 900 pictures.
+- Physical 32-bit mouse packets on P1, P2 and both ports: 1800-field co-op
+  endurance windows in Ammunition Dump. This exercises the actual controller
+  poller and its extra clock phases, not just the decoder ABI.
+- Display-bank changes observed at actual scanout entry for 1200 fields:
+  every visible picture interval must be exactly two fields.
+- Two local AVR consoles with real loopback Uzenet services: 512 matching
+  completed game states, all five confirmed mission transitions, restart,
+  campaign replay, missing-input stalls, and exact two-field online pictures.
+
+Counter-based measurements align both endpoints to the same scanout phase;
+an arbitrary emulator frame boundary can split the AVR callback/publication
+window. An average frame rate alone is insufficient: the old publication
+wait produced alternating one/three-field pictures despite a 30-fps average.
+Publication now uses either safe blanking interval and counts missed display
+deadlines. Combat performs no SD access. Current use is 59942 program bytes,
+3230 static SRAM bytes and a 262656-byte embedded payload (324608-byte UZE).
+These are emulator workloads, not exhaustive proof of every possible input
+sequence or physical hardware qualification. See the individual reports for
+scope, source fixtures and the cartridge SHA-256.
+
+World state now commits at 30 Hz, with aiming and cursor presentation at 60 Hz.
+Each commit consumes two distinct 60 Hz input samples. Native weapon/grenade
+clocks retain source-tick units, including odd cooldowns, emergency-ammo return
+ticks and single-sample grenade presses. Enemy/collision event kernels still
+execute ordered half-interval steps to preserve their timing; this is not yet
+a complete replacement of every enemy state machine with a closed-form 30 Hz
+advance. Intermediate actor sprite emission is omitted when its Y entries are
+cleared before the next step. Terminal/fade steps retain their final emission.
+This saves work without dropping combat events.
+
+Cursors are palette-bank overlays generated during every video scanout, not
+pixels baked into the world buffers. They remain responsive while a world
+picture is held. Online local cursor prediction is visual only; synchronized
+combat and the remote cursor use confirmed inputs. Two grants are required
+before committing the next world interval; an incomplete interval stays held.
+
+Run
+---
+Copy only default/OPWOLF.UZE to the SD card root, retaining the name OPWOLF.UZE.
+The standard 128 KiB SPI RAM expansion is required. PackRom dependency= embeds
+the title, scrolling world and palettes in this single padded cartridge.
+Mission assets are loaded from the UZE at stage entry; combat uses no SD reads.
+Mission scripts and sprite descriptors remain in AVR flash for fast reads.
+Three active sprite forms occupy unused SPI row holes beside the HUD/borders.
+This holds the full campaign without putting six atlases in AVR flash. Program size, SRAM use and the embedded payload size are recorded in
+build/port/build.json. Audio storage and its playback budget are undecided.
+
+Controls
+--------
+Start or fire on either port starts single-player using that controller.
+The other player joins with Start or fire. Each port independently accepts
+a SNES joypad or mouse, including mixed controller arrangements.
+
+Joypad: directions aim, B fires, A throws a grenade.
+Mouse: movement aims, left fires, right throws a grenade.
+White is player one; yellow is player two. After the result/fade, Start or a
+fresh fire press advances a cleared mission, retries a failed mission, or
+starts a new campaign after the airport. Mission numbers identify the current
+stage. The prison camp must rescue at least one prisoner to advance; a clear
+with no rescue offers a retry. This retry flow is a port extension replacing
+the original continue/menu screens.
+
+Select starts Uzenet matchmaking using that port as the online controller.
+A detected mouse can do the same by holding both buttons for one second.
+Repeat Select or the mouse gesture to leave, including after NET ERROR.
+NET WAIT / NET PLAY / NET ERROR show the connection state. Compatible custom
+UART-v4 module firmware, saved Wi-Fi/TLS settings and provisioning are needed.
+UART runs at 115200 baud with open-drain PA7 flow control.
+
+A newly joined online game resets both consoles to the same first-stage state.
+Only confirmed RUN grants advance combat; a missing remote input freezes the
+world. Either player's confirmed Start/fresh fire advances or retries after a
+result. Asset loading occurs between missions while the protocol is serviced;
+the synchronized next mission uses the same logic as local play.
+The gameplay namespace is OWSTAGE1; a hash of the native logic and initial
+state prevents incompatible builds from sharing a room. Four two-byte seats
+are grouped into two human shooters, preserving both complete coordinate pairs
+and their buttons. Online gameplay uses the same simulation as local co-op.
+
+Original rules and co-op
+------------------------
+Single-player uses the supplied Master System ROM's joypad combat path and
+first sensitivity profile. Mouse motion supplies absolute source-coordinate
+aiming to that same combat path; Light Phaser hardware timing is not emulated.
+The first profile starts at source X=120, Y=72 with minimum speed 2.0,
+maximum 5.5 and an acceleration interval of nine ticks.
+
+Original stage-clear rules carry ammunition, score and weapon state forward,
+heal three damage points (twenty after Village), and refill clips/grenades to
+nine after Ammunition Dump. Prison camp survivors carry into the Airport;
+escaping prisoners determine its final result. These are source rules.
+
+The simultaneous two-player extension has separate health, ammunition, clips,
+grenades and weapon powerups. Enemy counts and the stage script are unchanged.
+Enemy damage alternates between living players; shooting penalties affect the
+shooter, and a medkit heals the player who collects it. Eliminated players
+cannot fire. The round fails when both players are eliminated. Stage-clear healing/refills
+apply independently to both players. Score and mission quotas remain team
+values. Each player's grenade has its own timing,
+blast state and visual feedback. Joining preserves the existing player's
+resources, including when single-player began on port two.
+
+Accuracy and implementation
+---------------------------
+ROM: assets/Operation Wolf (U) [!].sms, 262144 bytes.
+SHA256: 9bd78846ab5a37494ab68fe49a1622df7e8dbf366bc0db68bdb064da0df6fc22
+
+The implemented game's AVR runtime is built entirely from assembly modules in
+src/asm, src/video and src/spiram.s. No game C translation unit is compiled into
+the cartridge. The shared Uzebox kernel, Petit FAT loader and vendored Uzenet
+protocol library remain C dependencies; build/port/build.json lists them.
+
+tools/lift_avr.py lowers the ROM's reachable gameplay graph directly into AVR
+instruction templates. AF/BC/DE/HL live in AVR registers, IX/IY use native RAM
+pointers, and source calls use the AVR hardware stack. Source carry, half-carry,
+sign, zero, decimal adjustment and conditional branches are materialized as
+needed. The sprite emitter, clearer, co-op damage, controller poller, packed
+sprite blender and scanout have dedicated AVR implementations. There is no
+runtime opcode decoder or recorded gameplay.
+
+World scheduling, HUD/menu flow, aiming/decode and the network adapter have
+assembly control modules initially imported from the C reference. Their
+lineage is recorded in src/asm/reference_import.json. They are checked-in
+assembly, not regenerated during normal builds. The manual development tool
+tools/import_reference_asm.py can reimport those control modules; it does not
+replace the dedicated assembly kernels. The original C files remain available
+for host comparisons. Changing a C reference alone does not change the game.
+
+The source-addressed state makes source-tick/interval comparison possible.
+Source instructions remain the behavior reference; video waits, VDP transfers
+and the sound driver are platform hooks. The original mission number and
+campaign difficulty reads are preserved; this port currently starts a new
+normal campaign after its custom ending. Assembly paths are checked against
+executed ROM routines and the portable C model.
+
+The reference probe executes the actual Z80 routines in original main-loop
+order. Its coarse console model is used for boot/art extraction; it is not a
+complete cycle-accurate Master System hardware oracle. check_campaign.py
+compares all six original-quota clears, late phases and five source stage
+transitions. Its automated driver refills health/ammo in BOTH test models;
+this is a differential fixture, not an unassisted playthrough. Other checks
+compare the old engine with 30 Hz commits, supply effects and independent co-op
+resources. Actual AVR mission tests compare logical RAM, visible SAT and all
+extension/pending state for solo and co-op; targeted fixtures exercise the
+special graphics phases and prisoner exits. All SAT Y entries must match;
+inactive SAT X/pattern bytes may differ because intermediate emission is
+skipped. check_campaign_sprites.py separately verifies thirty frozen sprite,
+scroll, clipping and form-transition pixel fixtures. They are rendering tests,
+not gameplay. Read each JSON report for its exact scope and cartridge hash.
+
+Aiming is separately checked for 50000 source ticks across all five original
+profiles and every mouse motion-byte pair. The shipped assembly decoder is
+also exercised at its actual AVR ABI entry for both port states, all five
+profiles and signed mouse-motion edge cases. Simulation keeps full source
+coordinates independently of presentation. The 256x144 gameplay artwork is
+sampled at half size to 128x72. The separate
+tile HUD shows both life bars and original ammunition, clip and grenade icons.
+The enemy-type counters are hidden.
+Score is shown on results. Palette conversion is lossy. Background scroll
+currently rounds to packed-byte boundaries, or four source pixels.
+
+Video is derived from Contra's SPI mode: 72 doubled bitmap rows, then a
+23-line tile HUD, at 1820 clocks per scanline. Bitmap pixels take eleven clocks;
+a HUD tile takes 53 clocks, with pixel periods 7,7,6,7,7,6,6,7. All 167 active
+lines, including the bitmap/HUD boundary,
+retain the same horizontal sync cadence. Both SPI banks
+cache the scrolling world at a 512-byte row pitch. An immutable background
+copy uses the unused spaces between rows, split across the two SPI banks.
+Source wave/descriptor pages 8000..A3FF remain in AVR flash. This avoids
+putting SPI transactions on the simulation's table-read path. Three 2048-byte
+sprite forms use bank-zero holes at rows 80..111. Active pixels, immutable
+playfield copies, restoration metadata and atlases do not overlap. The clearer
+retains the source's two-pass write order, including its zero-count/256-entry
+overlap behavior.
+
+Each framebuffer has a fine per-row sprite-coverage history in AVR RAM.
+The renderer restores old footprints and redraws complete current coverage;
+there is no per-sprite SPI shadow metadata. Four-byte sprite records, hoisted
+mission flags and cached priority/coverage selections reduce bookkeeping.
+The active selection is rebuilt only when the sorted eight-row tile window
+changes. The original eight-sprite line limit and SAT priority are retained.
+
+A 128-byte, eight-tile cache occupies the existing RAM alignment gap. Tags
+include the mission and sprite form; repeated scanlines use cached packed
+pixels. Native transfer setup handles the common background/framebuffer
+paths, retaining the general column-192 split path. The fast blender uses a
+page-aligned inverse opacity table and a precomputed work-buffer base. Its
+unclipped path relies on composition spans covering complete selected sprite
+footprints; viewport-edge sprites retain clipping. Player two's grenade uses
+a separate yellow overlay. The sync/UART hook and guarded SPI timing remain
+independent of gameplay. Sound is deferred.
+
+Build
+-----
+Place the supplied reference SMS ROM in assets/Operation Wolf (U) [!].sms.
+Expected SHA-256: 9bd78846ab5a37494ab68fe49a1622df7e8dbf366bc0db68bdb064da0df6fc22.
+The reference ROM is a build input; it is not a separate runtime SD file.
+From this directory:
+
+    python3 -m pip install --target build/python -r tools/requirements.txt
+    UZEBOX_ROOT=/path/to/uzebox-master python3 tools/build.py
+
+Required tools are avr-gcc/avr-libc, Python 3 with Pillow, z80==1.0.0 available
+under build/python, and ../../tools/packrom/packrom. The kernel and extraction
+references are read from UZEBOX_ROOT (defaults to the surrounding Uzebox
+checkout). Use a packrom build supporting dependency= padding/concatenation. Generated files stay
+in build/port; the distributable is default/OPWOLF.UZE. The builder verifies
+the header, CRC, flash padding and exact concatenated dependency payload.
+
+Validation
+----------
+    python3 tools/check_input.py
+    python3 tools/check_assembly_input.py
+    python3 tools/check_assembly_clear.py
+    python3 tools/check_game.py
+    python3 tools/check_game_30.py
+    python3 tools/check_campaign.py
+    python3 tools/build_emulator.py
+    python3 tools/check_game_avr.py
+    python3 tools/check_assembly_coop.py
+    python3 tools/check_campaign_avr.py
+    python3 tools/check_campaign_sprites.py
+    python3 tools/check.py
+    python3 tools/check_hybrid_video.py
+    python3 tools/check_raster.py
+    python3 tools/check_cursor.py
+    python3 tools/check_sprites.py
+    python3 tools/check_network.py
+    python3 tools/check_performance.py
+    python3 tools/check_campaign_performance.py
+
+The project-local emulator includes OpenSSL for private Uzenet tests.
+check_network.py uses two actual AVR instances and private loopback Identity /
+Room services from ../../../uzenet-master. It compares completed native game
+states at matching grants, all five confirmed mission transitions, campaign
+replay, stalled input and leaving a session.
+No production accounts are involved. check.py isolates controller and frozen
+renderer fixtures; those fixtures are not gameplay performance measurements.
+check_cursor.py checks actual DAC pixels and one cursor update per field while
+the world presents at half that rate. check_sprites.py checks sprite priority,
+the eight-sprite limit, clipping, flip transitions and scrolling restoration
+against an independent compositor. These frozen fixtures are not gameplay.
+check_performance.py uses physical joypad polling in fresh runs over the same
+source-tick interval for solo/co-op, with both stationary and firing/grenade/
+moving-aim workloads. It records missed picture deadlines, checks 30 Hz world
+commits and preserved source time, watches SD activity and measures observed
+stack margin. Mouse polling also works but its frame budget is not measured.
+Its successful execution alone does not mean the 30 fps target was reached.
+
+Real Uzebox hardware and physical SNES mice have not yet been validated.
+The next major work is the simulation/compositor budget needed for constant
+30 fps. The campaign performance report measures source ticks 300..900 in each
+mission, solo/co-op, with physical joypad polling and combat inputs. It is not
+an exhaustive late-phase worst-case proof. Sound remains deferred. Original
+menus/options, ending artwork and the repeat-campaign difficulty loop remain
+outside the current port.
+
+Provenance
+----------
+Video mode and SPI access derive from ../Contra/src/video and spiram.s;
+the offline SMS probe derives from ../RType/tools/capture_sms_vram.py.
+UART-v4 client files derive from ../UfoRace/vendor/uzenet, with hashes in
+vendor/uzenet/snapshot.json. GPL notices are retained in LICENSE and sources.
+Extracted game artwork remains part of the supplied ROM. Legacy Duck Hunt
+files already present in this directory are unused by this build.

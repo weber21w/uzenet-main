@@ -1,0 +1,16 @@
+{
+  "uze_sha256": "b95bd8935f98fce09faa06050cd906973109a29e916143f87be5fb3a091eaff9",
+  "stage": 3,
+  "players": 3,
+  "fields": 1200,
+  "pictures": 600,
+  "first_picture_after_fields": 2,
+  "interval_histogram_fields": {
+    "2": 599
+  },
+  "scope": "Bank changes latched at actual scanout entry, rather than foreground presentation counters",
+  "late_pictures": 0,
+  "raster_misses": 0,
+  "lost_input_fields": 0,
+  "status": "passed"
+}
