@@ -2,12 +2,11 @@
 """Draw the original pitching/batting close-up as horizontal MSB-first masks.
 
 Everything here is drawn from shapes in this file; there is no source bitmap.
-Figures store three masks per row: silhouette (black), white and team colour.
+Figures are rows of colour runs, so one copy serves both teams and both sides
+of the plate.
 The backdrop stores its ink (black or white) and its white pixels over a per-row
 ground colour. Runs of empty bytes are a zero followed by their count.
 """
-from pathlib import Path
-import sys
 from generate_colour_assets import OUT,emit
 CLEAR,BLACK,WHITE,TEAM=range(4)
 
@@ -88,18 +87,23 @@ def pitcher(pose):
         L(10,9,1.1,5,6,1,TEAM);c.oval(4,5,1.1,1.1,WHITE);L(15,10,1.1,18,12,1.1,TEAM)
     return c
 
-def pack(poses):
-    """Crop each pose; descriptor = offset word, x, y, byte width, height."""
-    data=bytearray();crop=bytearray()
-    for c in poses:
-        used=[(i%c.w,i//c.w) for i,v in enumerate(c.p) if v]
-        x0,y0=min(x for x,_ in used),min(y for _,y in used)
-        w,h=max(x for x,_ in used)-x0+1,max(y for _,y in used)-y0+1
-        crop.extend((len(data)&255,len(data)>>8,x0,y0,w,h))
-        for colours in ((BLACK,WHITE,TEAM),(WHITE,),(TEAM,)):data.extend(c.mask(colours,x0,y0,w,h))
-    return bytes(data),bytes(crop)
+def pack(figures):
+    """Rows of colour<<6|length runs; zero ends a row, 0x40 repeats the last."""
+    data=bytearray();at=bytearray()
+    for c in figures:
+        rows=[c.p[y*c.w:(y+1)*c.w] for y in range(c.h)]
+        used=[y for y,row in enumerate(rows) if any(row)]
+        at.extend((len(data)&255,len(data)>>8));data.extend((used[0],used[-1]-used[0]+1));last=None
+        for row in rows[used[0]:used[-1]+1]:
+            if row==last:data.append(0x40);continue
+            last=row;x=0;end=max((x+1 for x,v in enumerate(row) if v),default=0)
+            while x<end:
+                n=1
+                while x+n<end and row[x+n]==row[x] and n<63:n+=1
+                data.append(row[x]<<6|n);x+=n
+            data.append(0)
+    return bytes(data),bytes(at)
 
-HORIZON,DIRT=14,50
 def backdrop():
     c=Canvas(136,80);seed=7
     for y in range(8):
@@ -140,14 +144,11 @@ def squeeze(data):
         else:out.append(data[i]);i+=1
     return bytes(out)
 
+def figures():
+    return [batter(i) for i in range(4)]+[pitcher(i) for i in range(3)]+[ball(i) for i in range(5)]+[mark()]
 def arrays():
-    bat,crop=pack([batter(i) for i in range(4)]);pit,pcrop=pack([pitcher(i) for i in range(3)])
-    back=backdrop()
-    balls=b''.join(ball(i).mask(m) for i in range(5) for m in ((BLACK,WHITE),(WHITE,)))
-    m=mark()
-    return {'closeInk':squeeze(back.mask((BLACK,WHITE))),'closeWhite':squeeze(back.mask((WHITE,))),
-            'batterSprite':bat,'batterCrop':crop,'pitcherSprite':pit,'pitcherCrop':pcrop,
-            'closeBall':balls,'batMark':m.mask((BLACK,))+m.mask((WHITE,))}
+    back=backdrop();art,at=pack(figures())
+    return {'closeInk':squeeze(back.mask((BLACK,WHITE))),'closeWhite':squeeze(back.mask((WHITE,))),'closeArt':art,'closeArtAt':at}
 if __name__=='__main__':
     data=arrays();emit(OUT/'BattingAssets.inc.h',data)
     print('Batting assets:',sum(map(len,data.values())),'bytes')

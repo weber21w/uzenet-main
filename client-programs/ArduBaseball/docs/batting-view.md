@@ -31,7 +31,7 @@ Colour 1 is set per row, so the sky, wall, grass and infield dirt cost no pixels
     rows 50-79   dirt, plate and batter's boxes
 
 The pitcher is about 20 pixels tall and the batter about 50, to the left of the
-plate. The strike zone is 25x25 pixels. Rules work in plate units: the zone is
+plate, or mirrored to the right when left-handed. The strike zone is 25x25 pixels. Rules work in plate units: the zone is
 -8..8 both ways and the aim reaches -14..14. One unit is 1.5 pixels. The ball
 grows through five sizes on a perspective path, with a shadow on the ground.
 
@@ -45,6 +45,15 @@ grows through five sizes on a perspective path, with a shadow on the ground.
 4. A curve starts high and outside its target and breaks late. Left/Right
    during the first part of its flight bends it up to four more units.
    A changeup looks like a fastball at release, then arrives late and sinks.
+
+Every pitch tires the arm, harder ones more. Each quarter of strength lost makes
+every pitch one tick slower and lowers the top of the marked band by one, so the
+same wind-up starts to go wild. Strength scales with the length of the game. A
+reliever starts fresh. The computer changes a tired pitcher too.
+
+A runner's lead is drawn on a small diamond. Runners advance two units of 256 a
+tick during the duel and six once the ball is live, so a steal is decided by the
+jump, the pitch and the catcher's throw together.
 
 The target is drawn only for the pitcher: on their own console in solo, cable
 and online games. Two players sharing one screen do not see it. The pitch letter
@@ -63,7 +72,7 @@ Contact uses three errors:
 
 | Error | Effect |
 | --- | --- |
-| Timing | Early pulls to left field, late goes to right; too much is foul |
+| Timing | Early pulls to left field, late goes to right (reversed for left-handers); too much is foul |
 | Ball above or below the mark | Above: fly ball. Level: line drive. Below: grounder. At the limit: foul tip |
 | Ball inside or outside the mark | Weaker contact |
 
@@ -95,11 +104,14 @@ builds cannot join. In four-player games the seats keep their existing roles.
 
 ## Memory budget
 
-| | Before | With the close-up |
-| --- | --- | --- |
-| Flash | 45,444 of 61,440 | 57,094 |
-| Static RAM | 3,779 | 3,789 |
-| Lowest stack margin seen | 207 | 195 (the checks require 128) |
+| | Build 1 | Build 2, the close-up | Build 3 |
+| --- | --- | --- | --- |
+| Flash | 45,444 of 61,440 | 57,094 | 55,506 |
+| Static RAM | 3,779 | 3,789 | 3,800 |
+| Lowest stack margin seen | 207 | 195 | 191 (the checks require 128) |
+
+Build 3 stores the close-up figures as runs of colour and lets the linker shorten
+calls, which paid for its new features.
 
 There is no new buffer: the backdrop unpacks straight into the frame buffer, and
 figures are drawn from flash. The close-up replaces the field tiles and field

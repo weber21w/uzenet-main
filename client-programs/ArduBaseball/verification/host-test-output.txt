@@ -4,38 +4,55 @@ AVR Memory Usage
 ----------------
 Device: atmega644
 
-Program:   57094 bytes (87.1% Full)
+Program:   55506 bytes (84.7% Full)
 (.text + .data + .bootloader)
 
-Data:       3789 bytes (92.5% Full)
+Data:       3800 bytes (92.8% Full)
 (.data + .bss + .noinit)
 
 
 python3 tests/test_port.py
-Verified single UZE: 57094 program bytes, 16 payload bytes, 61968 total
+Verified single UZE: 55506 program bytes, 16 payload bytes, 61968 total
 PASS full-duplex: four seats, 1280 consumed frames, immutable retries, dropped uploads/events, held remotes, roster/backend/timeout/cancel; 2537 uploads
-PASS colour blitter: 190080 clipped bitmap/rectangle/colour-sprite cases, both planes and SRAM guards
+PASS colour blitter: 190080 clipped bitmap/rectangle/colour-sprite cases, both planes and SRAM guards; 20000 run-coded figures
 PASS batting assets: backdrop unpacks to 136x80, four batter and three pitcher poses
-PASS baseball assets: 256x256 diamond and 12 upright player poses
-CPU v CPU, 9 inn, NORMAL           runs/game  9.44  K  24.0%  BB  2.4%  HR   5.4%  hits/fair 0.67  fouls/PA 0.38  longest half  235s  unfinished 0/400
-CPU v CPU, 9 inn, HARD             runs/game  6.25  K   6.4%  BB  5.3%  HR   8.3%  hits/fair 0.36  fouls/PA 0.25  longest half  196s  unfinished 0/400
-casual human batting, NORMAL       runs/game  5.45  K   3.0%  BB  0.9%  HR   4.5%  hits/fair 0.62  fouls/PA 0.30  longest half  128s  unfinished 0/200
-  CPU batting v that human, NORMAL runs/game  2.63  K  25.2%  BB  3.5%  HR   4.4%  hits/fair 0.29  fouls/PA 0.39  longest half  240s  unfinished 0/200
-casual human batting, HARD         runs/game  2.47  K   2.2%  BB  1.9%  HR   4.1%  hits/fair 0.21  fouls/PA 0.29  longest half  101s  unfinished 0/200
-  CPU batting v that human, HARD   runs/game  5.26  K   6.1%  BB  3.0%  HR   7.3%  hits/fair 0.33  fouls/PA 0.25  longest half  220s  unfinished 0/200
-always-perfect power, 3 inn, NORMAL runs/game  4.41  K   0.0%  BB  0.1%  HR  19.8%  hits/fair 0.47  fouls/PA 0.00  longest half   72s  unfinished 0/51
-always-perfect power, 3 inn, HARD  runs/game  2.90  K   0.0%  BB  0.5%  HR  11.8%  hits/fair 0.30  fouls/PA 0.00  longest half   74s  unfinished 0/51
-RUNNERS random two-player plays=3575; all plays=55810 shared/overtaken base=0 lost at settle=0
-PITCH NORMAL fastball  strike in play 53.9% foul 18.0% whiff 13.6% looking 14.5% ball  0.0%
-PITCH NORMAL fastball  ball   in play 19.0% foul  1.7% whiff  4.0% looking  0.0% ball 75.3%
-PITCH NORMAL curve     strike in play 45.1% foul 22.2% whiff 19.9% looking 12.8% ball  0.0%
-PITCH NORMAL curve     ball   in play 14.7% foul  4.7% whiff  6.1% looking  0.0% ball 74.5%
-PITCH NORMAL changeup  strike in play 36.4% foul 25.8% whiff 24.0% looking 13.9% ball  0.0%
-PITCH NORMAL changeup  ball   in play 11.7% foul  7.2% whiff  6.0% looking  0.0% ball 75.0%
-PITCH HARD   fastball  strike in play 78.4% foul  8.1% whiff  5.2% looking  8.3% ball  0.0%
-PITCH HARD   fastball  ball   in play 11.9% foul  2.2% whiff  0.9% looking  0.0% ball 85.1%
-PITCH HARD   curve     strike in play 70.0% foul 15.1% whiff  6.1% looking  8.9% ball  0.0%
-PITCH HARD   curve     ball   in play 13.6% foul  1.9% whiff  2.1% looking  0.0% ball 82.3%
-PITCH HARD   changeup  strike in play 59.3% foul 21.9% whiff 10.3% looking  8.6% ball  0.0%
-PITCH HARD   changeup  ball   in play 11.5% foul  4.0% whiff  2.3% looking  0.0% ball 82.2%
+PASS baseball assets: 256x256 diamond and 10 player poses
+CPU v CPU, 9 inn, NORMAL           runs/game  9.93  K  23.3%  BB  2.0%  HR   4.6%  hits/fair 0.72  fouls/PA 0.37  longest half  228s  unfinished 0/400
+    computer running: 1.49 steals/game, 10% caught; 0.42 pickoff throws/game, 82% out
+CPU v CPU, 9 inn, HARD             runs/game  6.40  K   6.1%  BB  5.0%  HR   7.8%  hits/fair 0.40  fouls/PA 0.25  longest half  182s  unfinished 0/400
+    computer running: 1.16 steals/game, 42% caught; 0.82 pickoff throws/game, 69% out
+casual human batting, NORMAL       runs/game  6.05  K   2.3%  BB  0.7%  HR   4.7%  hits/fair 0.65  fouls/PA 0.29  longest half  111s  unfinished 0/200
+  CPU batting v that human, NORMAL runs/game  3.11  K  25.5%  BB  3.2%  HR   5.1%  hits/fair 0.31  fouls/PA 0.39  longest half  207s  unfinished 0/200
+    computer running: 0.66 steals/game, 54% caught; 0.21 pickoff throws/game, 74% out
+    human running: 0.41 steals/game, 31% caught; 0.35 pickoff throws/game, 37% out
+    white pitching: 99.1 pitches/game, 0.98 relievers, strength 4-0: 43% 31% 25% 1% 0%
+    red pitching: 67.3 pitches/game, 0.01 relievers, strength 4-0: 42% 42% 15% 0% 0%
+    per game: hit batters 0.00 by white, 0.55 by red; errors 0.53 by white, 1.32 by red
+casual human batting, HARD         runs/game  2.67  K   2.3%  BB  1.9%  HR   3.7%  hits/fair 0.24  fouls/PA 0.28  longest half  105s  unfinished 0/200
+  CPU batting v that human, HARD   runs/game  5.50  K   6.2%  BB  3.3%  HR   7.0%  hits/fair 0.34  fouls/PA 0.26  longest half  220s  unfinished 0/200
+    computer running: 0.92 steals/game, 55% caught; 0.32 pickoff throws/game, 53% out
+    human running: 0.48 steals/game, 60% caught; 0.33 pickoff throws/game, 44% out
+    white pitching: 80.3 pitches/game, 0.68 relievers, strength 4-0: 40% 31% 28% 1% 0%
+    red pitching: 65.0 pitches/game, 1.03 relievers, strength 4-0: 59% 40% 2% 0% 0%
+    per game: hit batters 0.00 by white, 0.52 by red; errors 0.56 by white, 0.64 by red
+always-perfect power, 3 inn, NORMAL runs/game  4.08  K   0.0%  BB  0.0%  HR  17.0%  hits/fair 0.47  fouls/PA 0.00  longest half   93s  unfinished 0/51
+    white pitching: 31.9 pitches/game, 0.75 relievers, strength 4-0: 38% 31% 27% 3% 0%
+    red pitching: 17.8 pitches/game, 0.00 relievers, strength 4-0: 51% 43% 6% 0% 0%
+always-perfect power, 3 inn, HARD  runs/game  3.29  K   0.0%  BB  1.1%  HR  10.7%  hits/fair 0.34  fouls/PA 0.00  longest half   75s  unfinished 0/51
+    white pitching: 27.4 pitches/game, 0.57 relievers, strength 4-0: 38% 33% 25% 3% 1%
+    red pitching: 19.1 pitches/game, 0.75 relievers, strength 4-0: 52% 42% 5% 1% 0%
+HOME RUNS 3674, 400 to 485 feet, average 433; solo results saved 902
+RUNNERS random two-player plays=4064; all plays=58616 shared/overtaken base=0 lost at settle=0
+PITCH NORMAL fastball  strike in play 53.7% foul 17.8% whiff 15.1% looking 13.3% ball  0.0%
+PITCH NORMAL fastball  ball   in play 19.4% foul  1.4% whiff  4.0% looking  0.0% ball 75.2%
+PITCH NORMAL curve     strike in play 44.6% foul 19.4% whiff 21.5% looking 14.5% ball  0.0%
+PITCH NORMAL curve     ball   in play 15.6% foul  4.8% whiff  5.8% looking  0.0% ball 73.8%
+PITCH NORMAL changeup  strike in play 35.3% foul 23.7% whiff 25.5% looking 15.5% ball  0.0%
+PITCH NORMAL changeup  ball   in play 11.3% foul  8.2% whiff  5.8% looking  0.0% ball 74.7%
+PITCH HARD   fastball  strike in play 78.9% foul  7.7% whiff  4.1% looking  9.3% ball  0.0%
+PITCH HARD   fastball  ball   in play 13.3% foul  2.2% whiff  0.7% looking  0.0% ball 83.8%
+PITCH HARD   curve     strike in play 70.9% foul 15.2% whiff  6.3% looking  7.5% ball  0.0%
+PITCH HARD   curve     ball   in play 13.1% foul  1.4% whiff  1.5% looking  0.0% ball 84.0%
+PITCH HARD   changeup  strike in play 63.0% foul 16.5% whiff 11.1% looking  9.4% ball  0.0%
+PITCH HARD   changeup  ball   in play 10.4% foul  3.5% whiff  2.2% looking  0.0% ball 83.9%
 PASS whole-game simulation

@@ -3,8 +3,10 @@
 #include "emulator_smoke.c"
 #undef main
 #include <assert.h>
+static uint8_t old_block[32];
 static unsigned kind,passes_checked,charged_checked,held_checked,failed;
 static unsigned ui_scene,ui_texts,ui_frames,stats_texts,ui_render_scene;
+static uint8_t old_settings[5];
 static uint8_t ui_ink[WIDTH*HEIGHT];
 static void layout_scene(cu_state_cpu_t*c){
  ui_render_scene=ui_scene;
@@ -12,13 +14,16 @@ static void layout_scene(cu_state_cpu_t*c){
  c->sram[ENG_ADDR+CONFIGURED]=1;c->sram[ENG_ADDR+READY]=10;
  c->sram[ENG_ADDR+SESSION_PLAYERS]=4;
  c->sram[ENG_ADDR+SETTINGS+3]=c->sram[ENG_ADDR+SETTINGS+4]=2;
- putword(c,ENG_ADDR+MENU,ui_scene==1?NET_MENU:ui_scene==2?OPTIONS_MENU:MAIN_MENU);
+ putword(c,ENG_ADDR+MENU,ui_scene==1?NET_MENU:ui_scene==2?OPTIONS_MENU:ui_scene>=102?RECORDS_MENU:MAIN_MENU);
  if(ui_scene==3)c->sram[ENG_ADDR+GAMESTATE]=4;
  if(ui_scene==4||ui_scene==5){
   c->sram[ENG_ADDR+GAMESTATE]=2;
   c->sram[ENG_ADDR+SESSION_PLAYERS]=ui_scene==4?2:4;
  }
- if(ui_scene>=6){
+ if(ui_scene>=102){ // No records yet, then three-digit ones.
+  uint8_t*e=cu_avr_get_state()->eepr+32;memset(e,0,32);e[0]=e[1]=0x42;
+  if(ui_scene==103){const uint8_t d[]={66,1,0,0,0,2,65,0,255,188,107,99,0x9c,1};memcpy(e+2,d,14);e[2+14]=0x5a;for(int i=8;i<14;i++)e[2+14]^=d[i];}
+ }else if(ui_scene>=6){
   unsigned n=ui_scene>=54?ui_scene-54:ui_scene-6;
   if(ui_scene>=54){
    c->sram[ENG_ADDR+LOBBY_SELECTION]=1;c->sram[ENG_ADDR+TEAMS+SCORE]=3;c->sram[ENG_ADDR+TEAMS+TEAM_SIZE+SCORE]=2;
@@ -39,7 +44,7 @@ static void audit_text(cu_state_cpu_t*c){
  unsigned data=c->crom[font]|c->crom[font+1]<<8,w=c->crom[font+2],h=c->crom[font+3];
  unsigned spacing=c->crom[font+4],space=c->crom[font+5],stride=(w+7)/8;
  ui_texts++;
- if(ui_render_scene>=54 && y>=28 && y<=64 && (x==8||x==104)){
+ if(ui_render_scene>=54 && ui_render_scene<102 && y>=28 && y<=64 && (x==8||x==104)){
   unsigned row=(y-28)/9,t=x==104,n=ui_render_scene-54;
   const unsigned samples[4]={0,255,127,200};
   unsigned expected=row<4?samples[(row+t)%4]:(t?2:3);
@@ -99,6 +104,7 @@ static boole feature_hook(auint pc){
    if(ui_scene==5)snapshot("lobby-safe.ppm");
    if(ui_scene==30)snapshot("results-safe.ppm");
    if(ui_scene==53)snapshot("results-three-digits-safe.ppm");
+   if(ui_scene==103)snapshot("records-safe.ppm");
    if(ui_scene==101)snapshot("statistics-safe.ppm");
   }
  }
@@ -131,15 +137,38 @@ static boole feature_hook(auint pc){
  return FALSE;
 }
 int main(int argc,char**argv){
- if(argc!=3)return 2;kind=!strcmp(argv[2],"icons")?1:!strcmp(argv[2],"rematch")?2:!strcmp(argv[2],"layout")?4:3;
+ if(argc!=3)return 2;kind=!strcmp(argv[2],"icons")?1:!strcmp(argv[2],"rematch")?2:!strcmp(argv[2],"layout")?4:!strcmp(argv[2],"records")?5:3;
  if(!load_hex(argv[1]))return 2;memset(&headless_esp,0,sizeof headless_esp);memset(cu_avr_get_state()->eepr,255,2048);
  cu_avr_autofuse(FALSE);cu_ctr_reset();cu_avr_reset();cu_avr_set_execution_hook(feature_hook);
- unsigned saw_results=0,saw_lobby=0;
+ if(kind==5){ // A save from build 2: HARD, five innings, blended radar, nothing after the settings.
+  uint8_t*e=cu_avr_get_state()->eepr+64;memset(e,0,32);e[0]=e[1]=0x42;const uint8_t d[]={66,1,0x39,0,0,2};memcpy(e+2,d,6);for(int i=0;i<6;i++)e[8]^=d[i];
+  memcpy(old_block,e,32);
+ }
+ unsigned saw_results=0,saw_lobby=0,games=0;
  for(unsigned f=0;f<1600;f++){
   cu_state_cpu_t*c=cu_avr_get_state();unsigned state=c->sram[ENG_ADDR+GAMESTATE],tick=word(c,ENG_ADDR+FRAMECOUNT);auint buttons=0;unsigned rows;uint32_t cycles;
   if(kind==4){
    ui_scene=f<60?0:(f-60)/6;
-   if(ui_scene>=102){assert(ui_texts>500 && ui_frames>100 && stats_texts>=480);puts("PASS UI: baseball statistics including runs and three-digit counters; title/network/options/pause/lobbies and all 16 team-name pairs, 1/2/3-digit scores; every ink pixel inside 8px margins with no text overlap");return 0;}
+   if(ui_scene>=104){assert(ui_texts>500 && ui_frames>100 && stats_texts>=480);puts("PASS UI: baseball statistics including runs and three-digit counters; title/network/options/records/pause/lobbies and all 16 team-name pairs, 1/2/3-digit scores; every ink pixel inside 8px margins with no text overlap");return 0;}
+  }else if(kind==5){
+   uint8_t*e=c->eepr+64;
+   if(f==50)for(int i=0;i<5;i++)old_settings[i]=c->sram[ENG_ADDR+SETTINGS+i];
+   if(state==0&&f>=60&&f%30<6)buttons=games<3?CU_CTR_SNES_M_B:0;
+   if(state==2&&!(c->sram[ENG_ADDR+READY]&1)&&f%30<6)buttons=CU_CTR_SNES_M_B;
+   if(state==1&&tick==20){ // End each game at once: a win, a tie after 18, a loss without a better home run.
+    c->sram[BASEBALL+BB_PHASE]=3;c->sram[BASEBALL+BB_HALF]=35;c->sram[BASEBALL+BB_OUTS]=3;putword(c,BASEBALL+BB_TICKS,60);
+    c->sram[ENG_ADDR+TEAMS+SCORE]=games==0?3:2;c->sram[ENG_ADDR+TEAMS+TEAM_SIZE+SCORE]=games==2?4:2;putword(c,BASEBALL+BB_LONGEST,games==0?412:games==1?455:401);
+   }
+   if(state==3&&!saw_results){saw_results=f;games++;}
+   if(state==3&&saw_results&&f>saw_results+20){if(games==3){
+     const uint8_t want[]={0,0,1,1,455&255,455>>8};uint8_t check=0x5a;for(int i=0;i<6;i++)check^=want[i];
+     assert(!memcmp(e,old_block,10));assert(!memcmp(e+10,want,6));assert(e[16]==check);assert(old_settings[0]==1 && old_settings[1]==1);
+     for(int i=17;i<32;i++)assert(!e[i]);for(int i=0;i<2048;i++)assert((i>=64&&i<96)||c->eepr[i]==255);
+     puts("PASS records: a build 2 save keeps its settings and block; win, tie, loss and longest home run stored");return 0;
+    }
+    if(f%30<6)buttons=CU_CTR_SNES_M_B;
+   }
+   if(state!=3)saw_results=0;
   }else if(kind==3){
    if((f>=60&&f<66)||(f>=80&&f<86)||(f>=100&&f<106))buttons=CU_CTR_SNES_M_DOWN;
    if(f>=120&&f<126)buttons=CU_CTR_SNES_M_B;

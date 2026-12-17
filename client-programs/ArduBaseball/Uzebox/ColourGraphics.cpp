@@ -176,8 +176,9 @@ void drawColourMask(int16_t x,int16_t y,const uint8_t* data,uint8_t w,uint8_t h,
     case 3:maskImpl<3>(x,y,data,w,h);break;
     }
 }
-void drawBitmap(int16_t x,int16_t y,const uint8_t* data,uint8_t w,uint8_t h,uint8_t colour) {
-    drawColourMask(x,y,data,w,h,colour?2:0);
+// Text, menus and field lines are all white, so only that blitter ships.
+void drawBitmap(int16_t x,int16_t y,const uint8_t* data,uint8_t w,uint8_t h) {
+    maskImpl<2>(x,y,data,w,h);
 }
 void drawColourPixel(int16_t x,int16_t y,uint8_t colour) {
     if((uint16_t)x>=DISPLAYWIDTH||(uint16_t)y>=DISPLAYHEIGHT)return;
@@ -223,7 +224,46 @@ template<uint8_t Colour> static void rectImpl(int16_t x,int16_t y,uint8_t w,uint
 void fillColourRect(int16_t x,int16_t y,uint8_t w,uint8_t h,uint8_t colour) {
     switch(colour&3){case 0:rectImpl<0>(x,y,w,h);break;case 1:rectImpl<1>(x,y,w,h);break;case 2:rectImpl<2>(x,y,w,h);break;case 3:rectImpl<3>(x,y,w,h);break;}
 }
-void fillRect(int16_t x,int16_t y,uint8_t w,uint8_t h,uint8_t colour){fillColourRect(x,y,w,h,colour?2:0);}
+__attribute__((noinline)) void fillRect(int16_t x,int16_t y,uint8_t w,uint8_t h,uint8_t colour){fillColourRect(x,y,w,h,colour?2:0);}
+
+// Figures are rows of runs: colour in the top two bits (clear, black, white,
+// team), length below. Zero ends a row and 0x40 repeats the row before it.
+// The white team's kit has pinstripes, and black above row `cap`.
+void drawFigure(int16_t x,int16_t y,const uint8_t* data,uint8_t kit,uint8_t cap,bool mirror) {
+    static const uint8_t stripes[4] PROGMEM={0x77,0xbb,0xdd,0xee};
+    uint8_t row=pgm_read_byte(data++),rows=pgm_read_byte(data++);
+    uint8_t stripe=pgm_read_byte(stripes+(x&3));
+    const uint8_t* previous=data;
+    for(;rows--;++row) {
+        const uint8_t* run=data;bool repeat=pgm_read_byte(data)==0x40;
+        if(repeat){run=previous;++data;}else previous=data;
+        int16_t at=x,top=y+row;
+        bool visible=top>=0 && top<DISPLAYHEIGHT;
+        uint8_t* line=sBuffer+(visible?top*(DISPLAYWIDTH/8):0);
+        while(uint8_t value=pgm_read_byte(run++)) {
+            uint8_t length=value&63,colour=value>>6;
+            int16_t from=mirror?at-length:at,to=from+length;
+            at=mirror?from:to;
+            if(!colour || !visible)continue;
+            if(from<0)from=0;
+            if(to>DISPLAYWIDTH)to=DISPLAYWIDTH;
+            if(from>=to)continue;
+            uint8_t low=0,high=255;
+            if(colour==1)high=0;
+            else if(colour==3){if(kit)low=255;else high=row<cap?0:stripe;}
+            uint8_t first=(uint8_t)from/8,last=(uint8_t)(to-1)/8;
+            uint8_t mask=pgm_read_byte(startMask+(from&7));
+            for(uint8_t col=first;col<=last;++col) {
+                if(col==last)mask&=pgm_read_byte(endMask+(to&7));
+                uint8_t* dest=line+col;
+                *dest=(*dest&~mask)|(low&mask);dest+=COLOUR_PLANE_SIZE;
+                *dest=(*dest&~mask)|(high&mask);
+                mask=255;
+            }
+        }
+        if(!repeat)data=run;
+    }
+}
 
 #ifdef __AVR__
 extern "C" void ColourBlitSpriteRows(const uint8_t*,uint8_t*,uint8_t,uint8_t,uint8_t,uint8_t,uint8_t,uint8_t);

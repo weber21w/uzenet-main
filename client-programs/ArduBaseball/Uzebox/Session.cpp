@@ -76,11 +76,6 @@ void Engine::updateSession() {
     else if(!--countdown)startSessionMatch();
 }
 static void text(const char* value,uint8_t x,uint8_t y){engine.renderer.drawText(smallFont,value,x,y,1);}
-static void number(uint8_t value,uint8_t x,uint8_t y){
-    char digits[5],*p=digits+4;*p=0;
-    do{*--p='0'+value%10;value/=10;}while(value);
-    engine.renderer.drawText(smallFont,p,x,y,1,true);
-}
 void Engine::drawSession() {
     if(gameState==GameState_Paused) {
         text(PSTR("MATCH PAUSED"),28,15);text(PSTR("START: RESUME"),22,37);text(PSTR("A: LEAVE MATCH"),22,53);return;
@@ -103,8 +98,8 @@ void Engine::drawSession() {
         for(uint8_t n=0;n<5;++n){
             uint8_t y=28+n*9;
             text(labels[n],41,y);
-            number(n==4?teams[0].score:teams[0].stats[n],8,y);
-            number(n==4?teams[1].score:teams[1].stats[n],104,y);
+            renderer.drawNumber(n==4?teams[0].score:teams[0].stats[n],8,y);
+            renderer.drawNumber(n==4?teams[1].score:teams[1].stats[n],104,y);
         }
     }else for(uint8_t i=0;i<sessionPlayers;i++) {
         uint8_t y=(results?36:23)+i*9;

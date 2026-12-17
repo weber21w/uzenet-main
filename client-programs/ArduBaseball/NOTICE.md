@@ -1,6 +1,7 @@
 ArduBaseball adapts the shared Uzebox front end of ArduHockey and ArduSoccer.
-The original footballer pixel art and game architecture are by James Howard;
-the upright player art is adapted here for baseball.
+The original game architecture and fonts are by James Howard. The footballer pixel art he
+drew for ArduSoccer is kept in Soccer/Generated/ as reference; the baseball players are drawn
+for this game in tools/player_art.py and tools/generate_batting_assets.py.
 Original project: https://github.com/jhhoward/ArduSoccer
 Preserve all original and vendored source copyright/license notices.
 

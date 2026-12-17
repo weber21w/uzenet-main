@@ -1,8 +1,8 @@
 # ArduBaseball for Uzebox
 
 An arcade baseball game built from the shared Uzebox front end of ArduHockey
-and ArduSoccer. James Howard's original player art is adapted with a baseball
-diamond, bat, ball and new sampled bat/glove effects. ArduHockey is complete
+and ArduSoccer, with its own player art, baseball diamond, bat, ball and new
+sampled bat/glove effects. ArduHockey is complete
 and remains unchanged; all baseball work is isolated in this project.
 
 The display retains the 136x80 four-colour scrolling view, separate 224x7
@@ -15,8 +15,8 @@ The camera follows ground position and fly-ball height.
 Matches default to three innings. Options offer 3/5/7/9 innings, difficulty,
 power swings, fielding assistance, team names, sound and solid/blended radar.
 The visitor/white team bats first; red/home bats second. Three outs switch
-sides. Regulation ties remain draws; no overtime or shootout is borrowed from
-hockey. A leading home side skips an unnecessary final half-inning, and a
+sides. A tied game goes to extra innings, each half starting with a runner on
+second; it is a draw only if still tied after the 18th. A leading home side skips an unnecessary final half-inning, and a
 walk-off ends the game.
 
 The duel between pitcher and batter has its own close view from behind the
@@ -28,10 +28,19 @@ plate; contact cuts to the field. docs/batting-view.md explains the design.
 - Batting: D-pad moves the bat mark over the pitch. B swings, X swings for
   power, Y squares to bunt. The bat takes a moment to arrive, so swing just
   before the ball does; A in that moment holds up. Early pulls left, late goes
-  right. Meeting the ball low in the mark hits it along the ground, high in the
+  right; the other way round for left-handed batters, who bat second, fifth and
+  seventh in each order. Meeting the ball low in the mark hits it along the ground, high in the
   mark lifts it. Power has a smaller mark and less time.
 - Running: hold A to advance; B returns a non-forced runner still between
   bases. Forced runners advance automatically. Release A to hold at a base.
+- Stealing: L sends the runners on first and second, if the next base is free.
+  They start slowly, so go as the wind-up begins. The small diamond in the corner
+  of the close view shows how far they have got.
+- Pickoffs: if a runner leaves before the wind-up, the pitcher's A throws to the
+  base they are heading for.
+- Pitcher's strength: four marks by the batter's name show it. Hard throwing uses
+  it up; a tired arm is slower, and the marked band narrows. R brings on a fresh
+  pitcher, once a game, or twice in games of seven innings or more.
 - Fielding: D-pad moves the selected defender; R switches to the nearest
   available fielder. A throws to first, X second, Y third, B home. Other
   fielders provide automatic support; field-assist controls idle human fielders.
@@ -61,10 +70,16 @@ home runs; ground balls across it award two bases. Awards restore the play's
 starting score before assigning runs, so already-moving runners cannot score
 twice. Inactive plays settle after the ball is held and runners stop.
 
-This first version uses assisted tag-up and base reception: throws arriving at
-a base select its covering receiver. It does not model steals, pickoffs,
-pitcher fatigue, substitutions, hit-by-pitch, errors, appeals, infield-fly calls,
-extra innings or official hit/RBI scoring. Statistics report fair contacts,
+A pitch well inside that is not swung at hits the batter, who takes first base.
+Fielders sometimes fumble a batted ball; NORMAL's computer fielders do it most.
+
+RECORDS in the menu keeps solo wins and losses for each difficulty and the
+longest home run. They share the settings' EEPROM block, in bytes earlier builds
+left at zero, so old settings still load. Games left unfinished do not count.
+
+Tag-up and base reception are assisted: throws arriving at a base select its
+covering receiver. Appeals, infield-fly calls, stealing home and official
+hit/RBI scoring are not modelled. Statistics report fair contacts,
 safe reaches, walks, strikeouts and runs. Scores cap at 99; counters saturate
 at 255. A long unresolved play settles after 20 seconds.
 
@@ -75,10 +90,10 @@ at 255. A long unresolved play settles after 20 seconds.
 single padded 60KiB application contains every runtime asset and its appended
 16-byte manifest; no separate SD data or SPI RAM is required.
 
-Baseball has independent identity ARDUBAS1, build 2, UzeLink barrier 0x4201,
+Baseball has independent identity ARDUBAS1, build 3, UzeLink barrier 0x4201,
 and EEPROM ID 0x4242. It cannot join hockey/soccer online sessions or overwrite
 their saved preferences. Online requires UART-v4 INPUT_STREAM v1 at 57600 baud.
-Build 2 (the close-up duel) is published in the uzenet.us game library and web emulator, and under
+Build 3 is not published yet. Build 2 (the close-up duel) is published in the uzenet.us game library and web emulator, and under
 client-programs/ArduBaseball in https://github.com/weber21w/uzenet-main. That copy
 vendors the exact kernel and packrom sources, so plain `make` there is standalone.
 
@@ -97,9 +112,9 @@ tests/emulator_smoke.py; tests/play_cuzebox.py (a full solo game in headless
 CUzeBoxEX); tests/test_online.py, optionally --stress. Native checks require CUzeBox; online checks need Uzenet sources,
 OpenSSL and temporary localhost sockets. verification/ contains measured results.
 
-Current validation: 57,094/61,440 application bytes (4,346 free),
-3,789 static SRAM bytes, and 195 bytes minimum observed stack margin.
-All 71 native baseball scenarios, 102 UI layouts, whole-game simulations,
-audio/raster/cable checks and four-console normal/dense localhost matches
-passed. Five minutes of busy solo play held every update to two display fields.
-Physical hardware and public-WAN play remain to be tested.
+Current validation: 55,506/61,440 application bytes (5,934 free),
+3,800 static SRAM bytes, and 191 bytes minimum observed stack margin.
+All 93 native baseball scenarios, 104 UI layouts, saved-record checks, whole-game
+simulations, audio/raster/cable checks and four-console normal/dense localhost
+matches passed. Five minutes of busy solo play held every update to two display
+fields. Physical hardware and public-WAN play remain to be tested.

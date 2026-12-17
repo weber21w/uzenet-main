@@ -1,81 +1,81 @@
 state=0 field=0 mode=0 connecting=0 tick=0
 state=1 field=61 mode=0 connecting=0 tick=1
-METRICS 30.03 fps, worst work 20.17 ms, stack margin 195 bytes
-CADENCE ticks=220 missed=0 longest=2 fields
+METRICS 30.03 fps, worst work 21.63 ms, stack margin 194 bytes
+CADENCE ticks=221 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=220 missed=0 longest=2 fields
 RADAR phases=0/0 unchanged-layer pairs=0
-COMPOSITORS calls=6877 errors=0
-COLOUR pixels=12643776 errors=0 torn=0 paint=3.53 ms
-CPU paint 3.03 ms
-PASS single tick=240 hash=1730f33a bad_r1=0 bad_video=0
+COMPOSITORS calls=5047 errors=0
+COLOUR pixels=12667104 errors=0 torn=0 paint=5.00 ms
+CPU paint 4.25 ms
+PASS single tick=240 hash=8ad9f066 bad_r1=0 bad_video=0
 state=0 field=0 mode=0 connecting=0 tick=0
 state=1 field=61 mode=0 connecting=0 tick=1
 state=0 field=545 mode=0 connecting=0 tick=242
-state=1 field=557 mode=0 connecting=0 tick=1
-METRICS 30.03 fps, worst work 20.17 ms, stack margin 195 bytes
-CADENCE ticks=220 missed=0 longest=2 fields
+state=1 field=559 mode=0 connecting=0 tick=1
+METRICS 30.03 fps, worst work 21.63 ms, stack margin 194 bytes
+CADENCE ticks=221 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=220 missed=0 longest=2 fields
 RADAR phases=0/0 unchanged-layer pairs=0
-COMPOSITORS calls=11530 errors=0
-COLOUR pixels=24214464 errors=0 torn=0 paint=3.53 ms
-CPU paint 3.03 ms
-PASS restart tick=240 hash=1a958a05 bad_r1=0 bad_video=0
+COMPOSITORS calls=7664 errors=0
+COLOUR pixels=24284448 errors=0 torn=0 paint=5.00 ms
+CPU paint 4.25 ms
+PASS restart tick=240 hash=a2cf2afc bad_r1=0 bad_video=0
 state=0 field=0 mode=0 connecting=0 tick=0
 state=1 field=61 mode=0 connecting=0 tick=1
-METRICS 30.03 fps, worst work 20.49 ms, stack margin 208 bytes
-CADENCE ticks=220 missed=0 longest=2 fields
+METRICS 30.03 fps, worst work 21.95 ms, stack margin 192 bytes
+CADENCE ticks=221 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=220 missed=0 longest=2 fields
-RADAR phases=345600/345600 unchanged-layer pairs=240
-COMPOSITORS calls=18568 errors=0
-COLOUR pixels=12643776 errors=0 torn=0 paint=3.86 ms
-CPU paint 3.29 ms
-PASS stress tick=240 hash=44f736dc bad_r1=0 bad_video=0
+RADAR phases=347040/345600 unchanged-layer pairs=240
+COMPOSITORS calls=18742 errors=0
+COLOUR pixels=12667104 errors=0 torn=0 paint=5.31 ms
+CPU paint 4.52 ms
+PASS stress tick=240 hash=45c05110 bad_r1=0 bad_video=0
 state=0 field=0 mode=0 connecting=0 tick=0
 state=1 field=61 mode=0 connecting=0 tick=1
-METRICS 30.03 fps, worst work 20.49 ms, stack margin 208 bytes
-CADENCE ticks=220 missed=0 longest=2 fields
+METRICS 30.03 fps, worst work 21.95 ms, stack margin 192 bytes
+CADENCE ticks=221 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=220 missed=0 longest=2 fields
-RADAR phases=345600/345600 unchanged-layer pairs=240
-COMPOSITORS calls=18568 errors=0
-COLOUR pixels=12643776 errors=0 torn=0 paint=3.86 ms
-CPU paint 3.29 ms
-PASS clipped tick=240 hash=44f736dc bad_r1=0 bad_video=0
+RADAR phases=347040/345600 unchanged-layer pairs=240
+COMPOSITORS calls=18742 errors=0
+COLOUR pixels=12667104 errors=0 torn=0 paint=5.31 ms
+CPU paint 4.52 ms
+PASS clipped tick=240 hash=45c05110 bad_r1=0 bad_video=0
 state=0 field=0 mode=0 connecting=0 tick=0
 state=1 field=61 mode=0 connecting=0 tick=1
-METRICS 30.03 fps, worst work 20.17 ms, stack margin 195 bytes
-CADENCE ticks=220 missed=0 longest=2 fields
+METRICS 30.03 fps, worst work 21.63 ms, stack margin 194 bytes
+CADENCE ticks=221 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=220 missed=0 longest=2 fields
 RADAR phases=0/0 unchanged-layer pairs=0
-COMPOSITORS calls=6877 errors=0
-COLOUR pixels=12643776 errors=0 torn=0 paint=3.53 ms
-CPU paint 3.03 ms
-PASS visibility tick=240 hash=1730f33a bad_r1=0 bad_video=0
+COMPOSITORS calls=5047 errors=0
+COLOUR pixels=12667104 errors=0 torn=0 paint=5.00 ms
+CPU paint 4.25 ms
+PASS visibility tick=240 hash=8ad9f066 bad_r1=0 bad_video=0
 state=0 field=0 mode=0 connecting=0 tick=0
-state=2 field=179 mode=2 connecting=0 tick=70
+state=2 field=181 mode=2 connecting=0 tick=70
 state=2 field=240 mode=2 connecting=0 tick=70
 state=1 field=393 mode=2 connecting=0 tick=0
 state=1 field=480 mode=2 connecting=0 tick=43
 state=1 field=720 mode=2 connecting=0 tick=163
-METRICS 30.03 fps, worst work 20.06 ms, stack margin 195 bytes
-CADENCE ticks=220 missed=0 longest=2 fields
+METRICS 30.03 fps, worst work 21.55 ms, stack margin 194 bytes
+CADENCE ticks=221 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=220 missed=0 longest=2 fields
 RADAR phases=0/0 unchanged-layer pairs=0
-COMPOSITORS calls=18792 errors=0
-COLOUR pixels=20435328 errors=0 torn=0 paint=3.54 ms
-CPU paint 3.03 ms
-PASS server tick=240 hash=a85a6762 bad_r1=0 bad_video=0
+COMPOSITORS calls=16892 errors=0
+COLOUR pixels=20458656 errors=0 torn=0 paint=5.02 ms
+CPU paint 4.27 ms
+PASS server tick=240 hash=030cd524 bad_r1=0 bad_video=0
 state=0 field=0 mode=0 connecting=0 tick=0
-state=2 field=177 mode=3 connecting=0 tick=70
+state=2 field=181 mode=3 connecting=0 tick=70
 state=2 field=240 mode=3 connecting=0 tick=70
 state=1 field=393 mode=3 connecting=0 tick=0
 state=1 field=480 mode=3 connecting=0 tick=43
 state=1 field=720 mode=3 connecting=0 tick=163
-METRICS 30.03 fps, worst work 20.14 ms, stack margin 195 bytes
-CADENCE ticks=220 missed=0 longest=2 fields
+METRICS 30.03 fps, worst work 21.62 ms, stack margin 194 bytes
+CADENCE ticks=221 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=220 missed=0 longest=2 fields
 RADAR phases=0/0 unchanged-layer pairs=0
-COMPOSITORS calls=20728 errors=0
-COLOUR pixels=20435328 errors=0 torn=0 paint=3.62 ms
-CPU paint 3.09 ms
-PASS client tick=240 hash=a85a6762 bad_r1=0 bad_video=0
+COMPOSITORS calls=18828 errors=0
+COLOUR pixels=20458656 errors=0 torn=0 paint=5.09 ms
+CPU paint 4.33 ms
+PASS client tick=240 hash=030cd524 bad_r1=0 bad_video=0
 PASS cable consoles reached matching simulation state with shared video-field clock

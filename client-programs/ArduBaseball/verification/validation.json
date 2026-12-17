@@ -1,13 +1,13 @@
 {
   "game": "ArduBaseball",
-  "build": 2,
+  "build": 3,
   "network_id": "ARDUBAS1",
   "rom_bytes": 61968,
-  "sha256": "3b4c38c7d6b06189976a98cecb98f3b5743f03156077862c86ae1d304b3442d0",
-  "program_bytes": 57094,
-  "flash_free_bytes": 4346,
-  "static_sram_bytes": 3789,
-  "observed_stack_margin_bytes": 195,
+  "sha256": "0b3dbbed2887116ec8b6c2d73bd219bda177ab151a2460457250a2f4bc64aa0c",
+  "program_bytes": 55506,
+  "flash_free_bytes": 5934,
+  "static_sram_bytes": 3800,
+  "observed_stack_margin_bytes": 191,
   "resolution": [
     136,
     80
@@ -24,14 +24,14 @@
     7,
     9
   ],
-  "native_baseball_cases": 71,
-  "ui_scenes": 102,
+  "native_baseball_cases": 93,
+  "ui_scenes": 104,
   "guarded_compositor_cases": 190080,
   "four_console_fps": 30.03,
   "four_console_missed_deadlines": 0,
   "full_baseball_state_hashed": true,
   "shared_pause_rematch_and_side_swap_verified": true,
   "single_uze_with_dependency": true,
-  "publicly_published": true,
+  "publicly_published": false,
   "soak_missed_deadlines": 0
 }

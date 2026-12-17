@@ -1,134 +1,134 @@
 console0 field=0 state=0 mode=0 tick=0 endpoint=0 error=0 local=0
-console0 field=174 state=2 mode=4 tick=80 endpoint=4 error=0 local=2
-console0 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=2
-console0 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=2
-console0 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=2
-console0 field=540 state=1 mode=4 tick=73 endpoint=4 error=0 local=2
-console0 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=2
-console0 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=2
-console0 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=2
-console0 field=900 state=1 mode=4 tick=240 endpoint=4 error=0 local=2
-ROUND1 console0 hash=7a47e7d7 pause=1 rules=shared
-console0 field=942 state=3 mode=4 tick=260 endpoint=4 error=0 local=2
+console0 field=176 state=2 mode=4 tick=80 endpoint=4 error=0 local=1
+console0 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=1
+console0 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=1
+console0 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=1
+console0 field=540 state=1 mode=4 tick=73 endpoint=4 error=0 local=1
+console0 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=1
+console0 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=1
+console0 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=1
+console0 field=900 state=1 mode=4 tick=240 endpoint=4 error=0 local=1
+ROUND1 console0 hash=a7dd3905 pause=1 rules=shared
+console0 field=942 state=3 mode=4 tick=260 endpoint=4 error=0 local=1
 STATS confirmed view=shown hash=e23c62b5 attempts=0 controlled_ticks=0
-console0 field=1024 state=2 mode=4 tick=260 endpoint=4 error=0 local=2
-console0 field=1080 state=2 mode=4 tick=260 endpoint=4 error=0 local=2
-console0 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=2
-console0 field=1260 state=1 mode=4 tick=13 endpoint=4 error=0 local=2
-console0 field=1440 state=1 mode=4 tick=103 endpoint=4 error=0 local=2
-AUDIO looping crowd during 381 gameplay ticks
-METRICS 30.03 fps, worst work 16.90 ms, stack margin 199 bytes
-CADENCE ticks=160 missed=0 longest=2 fields
+console0 field=1024 state=2 mode=4 tick=260 endpoint=4 error=0 local=1
+console0 field=1080 state=2 mode=4 tick=260 endpoint=4 error=0 local=1
+console0 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=1
+console0 field=1260 state=1 mode=4 tick=13 endpoint=4 error=0 local=1
+console0 field=1440 state=1 mode=4 tick=103 endpoint=4 error=0 local=1
+AUDIO looping crowd during 382 gameplay ticks
+METRICS 30.03 fps, worst work 18.35 ms, stack margin 191 bytes
+CADENCE ticks=161 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=160 missed=0 longest=2 fields
-RADAR phases=637920/637920 unchanged-layer pairs=443
-COMPOSITORS calls=65377 errors=0
-COLOUR pixels=37254816 errors=0 torn=0 paint=3.95 ms
-CPU paint 3.35 ms
-LATENCY latch_to_capture n=698 median=0.075 p95=0.099 worst=0.099 ms
-LATENCY capture_to_uart_queued n=698 median=0.060 p95=0.060 worst=0.060 ms
-LATENCY capture_to_esp n=698 median=3.200 p95=3.646 worst=3.815 ms
-LATENCY capture_to_udp n=698 median=3.200 p95=3.646 worst=3.815 ms
-LATENCY capture_to_confirmed n=698 median=29.781 p95=29.861 worst=29.895 ms
-LATENCY latch_to_apply n=698 median=66.671 p95=66.686 worst=66.686 ms
-PASS console0 tick=180 hash=d8e585ae local=2 bad_r1=0 bad_video=0
+RADAR phases=637920/639360 unchanged-layer pairs=443
+COMPOSITORS calls=65637 errors=0
+COLOUR pixels=37278144 errors=0 torn=0 paint=5.39 ms
+CPU paint 4.58 ms
+LATENCY latch_to_capture n=699 median=0.078 p95=0.088 worst=0.088 ms
+LATENCY capture_to_uart_queued n=699 median=0.059 p95=0.060 worst=0.060 ms
+LATENCY capture_to_esp n=699 median=3.192 p95=3.645 worst=3.832 ms
+LATENCY capture_to_udp n=699 median=3.192 p95=3.645 worst=3.832 ms
+LATENCY capture_to_confirmed n=699 median=18.673 p95=29.798 worst=51.157 ms
+LATENCY latch_to_apply n=699 median=66.674 p95=66.684 worst=66.685 ms
+PASS console0 tick=180 hash=5aeeeb97 local=1 bad_r1=0 bad_video=0
 console1 field=0 state=0 mode=0 tick=0 endpoint=0 error=0 local=0
-console1 field=174 state=2 mode=4 tick=80 endpoint=4 error=0 local=1
-console1 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=1
-console1 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=1
-console1 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=1
-console1 field=540 state=1 mode=4 tick=73 endpoint=4 error=0 local=1
-console1 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=1
-console1 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=1
-console1 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=1
-console1 field=900 state=1 mode=4 tick=240 endpoint=4 error=0 local=1
-ROUND1 console1 hash=7a47e7d7 pause=1 rules=shared
-console1 field=942 state=3 mode=4 tick=260 endpoint=4 error=0 local=1
+console1 field=176 state=2 mode=4 tick=80 endpoint=4 error=0 local=2
+console1 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=2
+console1 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=2
+console1 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=2
+console1 field=540 state=1 mode=4 tick=73 endpoint=4 error=0 local=2
+console1 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=2
+console1 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=2
+console1 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=2
+console1 field=900 state=1 mode=4 tick=240 endpoint=4 error=0 local=2
+ROUND1 console1 hash=a7dd3905 pause=1 rules=shared
+console1 field=942 state=3 mode=4 tick=260 endpoint=4 error=0 local=2
 STATS confirmed view=shown hash=e23c62b5 attempts=0 controlled_ticks=0
-console1 field=1024 state=2 mode=4 tick=260 endpoint=4 error=0 local=1
-console1 field=1080 state=2 mode=4 tick=260 endpoint=4 error=0 local=1
-console1 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=1
-console1 field=1260 state=1 mode=4 tick=13 endpoint=4 error=0 local=1
-console1 field=1440 state=1 mode=4 tick=103 endpoint=4 error=0 local=1
-AUDIO looping crowd during 381 gameplay ticks
-METRICS 30.03 fps, worst work 16.90 ms, stack margin 199 bytes
-CADENCE ticks=160 missed=0 longest=2 fields
+console1 field=1024 state=2 mode=4 tick=260 endpoint=4 error=0 local=2
+console1 field=1080 state=2 mode=4 tick=260 endpoint=4 error=0 local=2
+console1 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=2
+console1 field=1260 state=1 mode=4 tick=13 endpoint=4 error=0 local=2
+console1 field=1440 state=1 mode=4 tick=103 endpoint=4 error=0 local=2
+AUDIO looping crowd during 382 gameplay ticks
+METRICS 30.03 fps, worst work 18.35 ms, stack margin 191 bytes
+CADENCE ticks=161 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=160 missed=0 longest=2 fields
-RADAR phases=637920/637920 unchanged-layer pairs=443
-COMPOSITORS calls=65373 errors=0
-COLOUR pixels=37254816 errors=0 torn=0 paint=3.95 ms
-CPU paint 3.35 ms
-LATENCY latch_to_capture n=698 median=0.076 p95=0.099 worst=0.099 ms
-LATENCY capture_to_uart_queued n=698 median=0.060 p95=0.060 worst=0.060 ms
-LATENCY capture_to_esp n=698 median=3.199 p95=3.646 worst=3.826 ms
-LATENCY capture_to_udp n=698 median=3.199 p95=3.646 worst=3.826 ms
-LATENCY capture_to_confirmed n=698 median=29.722 p95=29.825 worst=51.405 ms
-LATENCY latch_to_apply n=698 median=66.673 p95=66.686 worst=66.687 ms
-PASS console1 tick=180 hash=d8e585ae local=1 bad_r1=0 bad_video=0
+RADAR phases=637920/639360 unchanged-layer pairs=443
+COMPOSITORS calls=65641 errors=0
+COLOUR pixels=37278144 errors=0 torn=0 paint=5.39 ms
+CPU paint 4.58 ms
+LATENCY latch_to_capture n=699 median=0.079 p95=0.088 worst=0.088 ms
+LATENCY capture_to_uart_queued n=699 median=0.059 p95=0.060 worst=0.060 ms
+LATENCY capture_to_esp n=699 median=3.195 p95=3.647 worst=3.823 ms
+LATENCY capture_to_udp n=699 median=3.195 p95=3.647 worst=3.823 ms
+LATENCY capture_to_confirmed n=699 median=18.678 p95=29.798 worst=29.871 ms
+LATENCY latch_to_apply n=699 median=66.676 p95=66.684 worst=66.685 ms
+PASS console1 tick=180 hash=5aeeeb97 local=2 bad_r1=0 bad_video=0
 console2 field=0 state=0 mode=0 tick=0 endpoint=0 error=0 local=0
-console2 field=176 state=2 mode=4 tick=80 endpoint=4 error=0 local=8
-console2 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=8
-console2 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=8
-console2 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=8
-console2 field=540 state=1 mode=4 tick=73 endpoint=4 error=0 local=8
-console2 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=8
-console2 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=8
-console2 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=8
-console2 field=900 state=1 mode=4 tick=240 endpoint=4 error=0 local=8
-ROUND1 console2 hash=7a47e7d7 pause=1 rules=shared
-console2 field=942 state=3 mode=4 tick=260 endpoint=4 error=0 local=8
+console2 field=176 state=2 mode=4 tick=80 endpoint=4 error=0 local=4
+console2 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=4
+console2 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=4
+console2 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=4
+console2 field=540 state=1 mode=4 tick=73 endpoint=4 error=0 local=4
+console2 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=4
+console2 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=4
+console2 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=4
+console2 field=900 state=1 mode=4 tick=240 endpoint=4 error=0 local=4
+ROUND1 console2 hash=a7dd3905 pause=1 rules=shared
+console2 field=942 state=3 mode=4 tick=260 endpoint=4 error=0 local=4
 STATS confirmed view=shown hash=e23c62b5 attempts=0 controlled_ticks=0
-console2 field=1024 state=2 mode=4 tick=260 endpoint=4 error=0 local=8
-console2 field=1080 state=2 mode=4 tick=260 endpoint=4 error=0 local=8
-console2 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=8
-console2 field=1260 state=1 mode=4 tick=13 endpoint=4 error=0 local=8
-console2 field=1440 state=1 mode=4 tick=103 endpoint=4 error=0 local=8
-AUDIO looping crowd during 381 gameplay ticks
-METRICS 30.03 fps, worst work 16.90 ms, stack margin 199 bytes
-CADENCE ticks=160 missed=0 longest=2 fields
+console2 field=1024 state=2 mode=4 tick=260 endpoint=4 error=0 local=4
+console2 field=1080 state=2 mode=4 tick=260 endpoint=4 error=0 local=4
+console2 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=4
+console2 field=1260 state=1 mode=4 tick=13 endpoint=4 error=0 local=4
+console2 field=1440 state=1 mode=4 tick=103 endpoint=4 error=0 local=4
+AUDIO looping crowd during 382 gameplay ticks
+METRICS 30.03 fps, worst work 18.35 ms, stack margin 191 bytes
+CADENCE ticks=161 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=160 missed=0 longest=2 fields
-RADAR phases=637920/637920 unchanged-layer pairs=443
-COMPOSITORS calls=65377 errors=0
-COLOUR pixels=37254816 errors=0 torn=0 paint=3.95 ms
-CPU paint 3.35 ms
-LATENCY latch_to_capture n=698 median=0.076 p95=0.089 worst=0.099 ms
-LATENCY capture_to_uart_queued n=698 median=0.060 p95=0.060 worst=0.060 ms
-LATENCY capture_to_esp n=698 median=3.198 p95=3.645 worst=3.824 ms
-LATENCY capture_to_udp n=698 median=3.198 p95=3.645 worst=3.824 ms
-LATENCY capture_to_confirmed n=698 median=16.911 p95=29.740 worst=29.820 ms
-LATENCY latch_to_apply n=698 median=66.673 p95=66.685 worst=66.687 ms
-PASS console2 tick=180 hash=d8e585ae local=8 bad_r1=0 bad_video=0
+RADAR phases=637920/639360 unchanged-layer pairs=443
+COMPOSITORS calls=65641 errors=0
+COLOUR pixels=37278144 errors=0 torn=0 paint=5.39 ms
+CPU paint 4.58 ms
+LATENCY latch_to_capture n=699 median=0.079 p95=0.087 worst=0.088 ms
+LATENCY capture_to_uart_queued n=699 median=0.059 p95=0.060 worst=0.060 ms
+LATENCY capture_to_esp n=699 median=3.197 p95=3.646 worst=3.819 ms
+LATENCY capture_to_udp n=699 median=3.197 p95=3.646 worst=3.819 ms
+LATENCY capture_to_confirmed n=699 median=18.667 p95=29.798 worst=29.829 ms
+LATENCY latch_to_apply n=699 median=66.676 p95=66.683 worst=66.685 ms
+PASS console2 tick=180 hash=5aeeeb97 local=4 bad_r1=0 bad_video=0
 console3 field=0 state=0 mode=0 tick=0 endpoint=0 error=0 local=0
-console3 field=174 state=2 mode=4 tick=80 endpoint=4 error=0 local=4
-console3 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=4
-console3 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=4
-console3 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=4
-console3 field=540 state=1 mode=4 tick=73 endpoint=4 error=0 local=4
-console3 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=4
-console3 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=4
-console3 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=4
-console3 field=900 state=1 mode=4 tick=240 endpoint=4 error=0 local=4
-ROUND1 console3 hash=7a47e7d7 pause=1 rules=shared
-console3 field=942 state=3 mode=4 tick=260 endpoint=4 error=0 local=4
+console3 field=176 state=2 mode=4 tick=80 endpoint=4 error=0 local=8
+console3 field=180 state=2 mode=4 tick=80 endpoint=4 error=0 local=8
+console3 field=360 state=2 mode=4 tick=80 endpoint=4 error=0 local=8
+console3 field=394 state=1 mode=4 tick=0 endpoint=4 error=0 local=8
+console3 field=540 state=1 mode=4 tick=73 endpoint=4 error=0 local=8
+console3 field=700 state=4 mode=4 tick=152 endpoint=4 error=0 local=8
+console3 field=720 state=4 mode=4 tick=152 endpoint=4 error=0 local=8
+console3 field=724 state=1 mode=4 tick=152 endpoint=4 error=0 local=8
+console3 field=900 state=1 mode=4 tick=240 endpoint=4 error=0 local=8
+ROUND1 console3 hash=a7dd3905 pause=1 rules=shared
+console3 field=942 state=3 mode=4 tick=260 endpoint=4 error=0 local=8
 STATS confirmed view=shown hash=e23c62b5 attempts=0 controlled_ticks=0
-console3 field=1024 state=2 mode=4 tick=260 endpoint=4 error=0 local=4
-console3 field=1080 state=2 mode=4 tick=260 endpoint=4 error=0 local=4
-console3 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=4
-console3 field=1260 state=1 mode=4 tick=13 endpoint=4 error=0 local=4
-console3 field=1440 state=1 mode=4 tick=103 endpoint=4 error=0 local=4
-AUDIO looping crowd during 381 gameplay ticks
-METRICS 30.03 fps, worst work 16.90 ms, stack margin 199 bytes
-CADENCE ticks=160 missed=0 longest=2 fields
+console3 field=1024 state=2 mode=4 tick=260 endpoint=4 error=0 local=8
+console3 field=1080 state=2 mode=4 tick=260 endpoint=4 error=0 local=8
+console3 field=1234 state=1 mode=4 tick=0 endpoint=4 error=0 local=8
+console3 field=1260 state=1 mode=4 tick=13 endpoint=4 error=0 local=8
+console3 field=1440 state=1 mode=4 tick=103 endpoint=4 error=0 local=8
+AUDIO looping crowd during 382 gameplay ticks
+METRICS 30.03 fps, worst work 18.35 ms, stack margin 191 bytes
+CADENCE ticks=161 missed=0 longest=2 fields
 DISPLAY CADENCE ticks=160 missed=0 longest=2 fields
-RADAR phases=637920/637920 unchanged-layer pairs=443
-COMPOSITORS calls=65377 errors=0
-COLOUR pixels=37254816 errors=0 torn=0 paint=3.95 ms
-CPU paint 3.35 ms
-LATENCY latch_to_capture n=698 median=0.077 p95=0.098 worst=0.099 ms
-LATENCY capture_to_uart_queued n=698 median=0.060 p95=0.060 worst=0.060 ms
-LATENCY capture_to_esp n=698 median=3.200 p95=3.645 worst=3.826 ms
-LATENCY capture_to_udp n=698 median=3.200 p95=3.645 worst=3.826 ms
-LATENCY capture_to_confirmed n=698 median=18.660 p95=29.800 worst=51.036 ms
-LATENCY latch_to_apply n=698 median=66.673 p95=66.686 worst=66.687 ms
-PASS console3 tick=180 hash=d8e585ae local=4 bad_r1=0 bad_video=0
+RADAR phases=637920/639360 unchanged-layer pairs=443
+COMPOSITORS calls=65641 errors=0
+COLOUR pixels=37278144 errors=0 torn=0 paint=5.39 ms
+CPU paint 4.58 ms
+LATENCY latch_to_capture n=699 median=0.078 p95=0.088 worst=0.089 ms
+LATENCY capture_to_uart_queued n=699 median=0.059 p95=0.060 worst=0.060 ms
+LATENCY capture_to_esp n=699 median=3.195 p95=3.647 worst=3.827 ms
+LATENCY capture_to_udp n=699 median=3.195 p95=3.647 worst=3.827 ms
+LATENCY capture_to_confirmed n=699 median=18.660 p95=29.796 worst=29.877 ms
+LATENCY latch_to_apply n=699 median=66.675 p95=66.684 worst=66.685 ms
+PASS console3 tick=180 hash=5aeeeb97 local=8 bad_r1=0 bad_video=0
 PASS shared statistics view and matching event/possession counters on four consoles
 PASS four AVR consoles: distinct seats, distinct team selections, identical simulation hashes

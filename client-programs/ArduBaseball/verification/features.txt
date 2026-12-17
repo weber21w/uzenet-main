@@ -1,2 +1,3 @@
 PASS options: controller edits, EEPROM save, reset and restore
-PASS UI: baseball statistics including runs and three-digit counters; title/network/options/pause/lobbies and all 16 team-name pairs, 1/2/3-digit scores; every ink pixel inside 8px margins with no text overlap
+PASS UI: baseball statistics including runs and three-digit counters; title/network/options/records/pause/lobbies and all 16 team-name pairs, 1/2/3-digit scores; every ink pixel inside 8px margins with no text overlap
+PASS records: a build 2 save keeps its settings and block; win, tie, loss and longest home run stored

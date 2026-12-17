@@ -41,6 +41,7 @@ public:
 	bool isShowingLargeMessage() { return largeMessageCounter > 0; }
 
 	void drawText(const Font& font, const char* text, int16_t x, int16_t y, uint8_t colour, bool isRAMString = false);
+	void drawNumber(uint16_t value, int16_t x, int16_t y);
 
 
 

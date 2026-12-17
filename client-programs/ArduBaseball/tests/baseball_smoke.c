@@ -103,6 +103,39 @@ static void dispatch_baseball(cu_state_cpu_t*c){
   putword(c,B+6,128*16);putword(c,B+8,150*16);putword(c,B+VZ,40);invoke(c,BB_UPDATE_PC,G);return;
  }
  if(item==70){c->sram[G+BB_PHASE]=1;c->sram[G+BB_PITCH_LENGTH]=36;putword(c,G+BB_TICKS,42);c->sram[G+BB_AIM_Y]=13;invoke(c,BB_UPDATE_PC,G);return;}
+ if(item==71){c->sram[G+BB_OUTS]=3;c->sram[G+BB_HALF]=35;invoke(c,BB_NEXT_PC,G);return;} // Still tied after 18.
+ if(item<=79){ // Steals and pickoffs, as the white team's running partner and the red pitcher.
+  c->sram[G+BB_BASES]=item==73?3:1;putword(c,G+BB_TICKS,20);
+  if(item==72||item==73)putword(c,PLATFORM+INPUTS+4,64);
+  if(item==74||item==75)putword(c,PLATFORM+INPUTS+2,16);
+  if(item==74)putword(c,G+BB_RUNNER+2,280);
+  if(item>=76){
+   c->sram[G+BB_PHASE]=1;c->sram[G+BB_PITCH_LENGTH]=36;putword(c,G+BB_TICKS,42);putword(c,G+BB_RUNNER+2,400);
+   if(item>=78)c->sram[G+BB_STRIKES]=2;
+   if(item==79)c->sram[G+BB_OUTS]=2;
+   if(item==77){c->sram[G+BB_BALLS]=3;c->sram[G+BB_AIM]=13;}
+  }
+  invoke(c,BB_UPDATE_PC,G);return;
+ }
+ if(item==80){c->sram[G+BB_PHASE]=3;c->sram[G+BB_REPEAT]=1;c->sram[G+BB_OUTS]=3;c->sram[G+BB_ORDER]=4;putword(c,G+BB_TICKS,60);invoke(c,BB_UPDATE_PC,G);return;}
+ if(item<=85){ // Red pitcher: 81 tired, 82 spent and overthrown, 83 relieved, 84 no relievers left, 85 fresh arm stays.
+  putword(c,G+BB_TICKS,50);c->sram[G+BB_TIRED+1]=item==82?60:item==85?0:45;c->sram[G+BB_RELIEF+1]=item==84;
+  if(item<=82){c->sram[G+BB_WIND]=item==81?17:21;invoke(c,BB_UPDATE_PC,G);return;}
+  putword(c,PLATFORM+INPUTS+2,512);invoke(c,BB_UPDATE_PC,G);return;
+ }
+ if(item<=87){ // The same late swing goes opposite ways for right- and left-handed batters.
+  c->sram[G+BB_ORDER]=item==87;c->sram[G+BB_PITCH_LENGTH]=36;putword(c,G+BB_TICKS,38);invoke(c,BB_CONTACT_PC,G);reg(c,22,1);reg(c,20,0);return;
+ }
+ if(item<=90){ // Inside pitches: 88 hits the batter, 89 is the same pitch to a left-hander, 90 hits a left-hander.
+  c->sram[G+BB_PHASE]=1;c->sram[G+BB_PITCH_LENGTH]=36;putword(c,G+BB_TICKS,42);c->sram[G+BB_BASES]=1;c->sram[G+BB_ORDER]=item!=88;c->sram[G+BB_AIM]=item==90?13:243;c->sram[G+BB_BEND]=item==90?3:253;
+  invoke(c,BB_UPDATE_PC,G);return;
+ }
+ if(item<=92){ // 91 fumbles the ball, 92 may not touch it again yet.
+  c->sram[G+BB_PHASE]=2;c->sram[G+BB_KIND]=1;c->sram[G+BB_ACTIVE]=1;c->sram[G+BB_TARGET]=1;c->sram[G+BB_OWNER]=255;c->sram[G+BB_GROUNDED]=item==92;c->sram[G+BB_BOBBLE]=item==92?9:0;
+  putword(c,G+BB_TICKS,40);putword(c,G+BB_RNG,0);putword(c,B+VZ,-20);putword(c,B+VX,40);putword(c,B+6,128*16);putword(c,B+8,188*16);c->sram[B+0]=128;
+  for(unsigned r=0;r<65536;r++){unsigned n=(uint16_t)(r*25173u+13849u);if(((n>>8)*100>>8)<2){putword(c,G+BB_RNG,r);break;}}
+  invoke(c,BB_FIELD_PC,G);return;
+ }
  complete=1;
 }
 static void check_baseball(cu_state_cpu_t*c){
@@ -129,7 +162,8 @@ static void check_baseball(cu_state_cpu_t*c){
  else if(item==30)assert(word(c,G+BB_RUNNER+2)==306 && c->sram[G+BB_TARGET+1]==2);
  else if(item==31)assert(score==1 && !c->sram[G+BB_ACTIVE]);
  else if(item==32)assert(c->sram[G+BB_HALF]==1 && !c->sram[G+BB_OUTS]);
- else if(item==33||item==34||item==37)assert(c->sram[ENG_ADDR+GAMESTATE]==3 && phase==4);
+ else if(item==34)assert(c->sram[G+BB_HALF]==6 && c->sram[G+BB_BASES]==2 && !phase);
+ else if(item==33||item==37)assert(c->sram[ENG_ADDR+GAMESTATE]==3 && phase==4);
  else if(item==35)assert(!c->sram[G+BB_BALLS]&&!c->sram[G+BB_STRIKES]&&c->sram[G+BB_ORDER]==1);
  else if(item==36)assert(phase==0 && c->sram[G+BB_STRIKES]==2 && !c->sram[G+BB_ORDER]);
  else if(item==38)assert(phase==3 && c->sram[G+BB_OUTS]==1 && c->sram[T(0)+STATS+3]==1);
@@ -163,6 +197,26 @@ static void check_baseball(cu_state_cpu_t*c){
  if(item==67)assert(phase==1 && c->sram[G+BB_PITCH_LENGTH]==35);
  if(item==68)assert(!phase && c->sram[G+BB_WIND]==13);
  if(item==69)assert(phase==2 && !c->sram[G+BB_CLOSE]);
+ if(item==71)assert(phase==4 && c->sram[ENG_ADDR+GAMESTATE]==3);
+ if(item==72)assert(!phase && word(c,G+BB_RUNNER+2)==259);
+ if(item==73)assert(!phase && word(c,G+BB_RUNNER+2)==259 && word(c,G+BB_RUNNER+4)==515);
+ if(item==74)assert(phase==2 && c->sram[G+BB_THROW]==2 && c->sram[G+BB_REPEAT] && c->sram[G+BB_ACTIVE]==2 && c->sram[G+BB_TARGET+1]==2 && !c->sram[G+BB_CLOSE]);
+ if(item==75)assert(!phase && !c->sram[G+BB_WIND]);
+ if(item==76)assert(phase==2 && c->sram[G+BB_OWNER]==8 && c->sram[G+BB_STRIKES]==1 && c->sram[G+BB_REPEAT]);
+ if(item==77)assert(phase==3 && bases==3 && c->sram[T(0)+STATS+2]==1);
+ if(item==78)assert(phase==2 && c->sram[G+BB_OUTS]==1 && !c->sram[G+BB_REPEAT]);
+ if(item==79)assert(phase==3 && c->sram[G+BB_OUTS]==3);
+ if(item==80)assert(c->sram[G+BB_HALF]==1 && c->sram[G+BB_ORDER]==4 && !c->sram[G+BB_REPEAT]);
+ if(item==81)assert(phase==1 && c->sram[G+BB_PITCH_LENGTH]==34 && c->sram[G+BB_TIRED+1]==47 && !c->sram[G+BB_TIRED]);
+ if(item==82)assert(phase==1 && c->sram[G+BB_PITCH_LENGTH]==36 && c->sram[G+BB_TIRED+1]==62);
+ if(item==83)assert(!phase && !c->sram[G+BB_TIRED+1] && c->sram[G+BB_RELIEF+1]==1 && !word(c,G+BB_TICKS));
+ if(item==84)assert(c->sram[G+BB_TIRED+1]==45 && c->sram[G+BB_RELIEF+1]==1);
+ if(item==85)assert(!c->sram[G+BB_RELIEF+1]);
+ if(item==86||item==87)assert(phase==2 && (int16_t)word(c,B+VX)==(item==86?40:-40));
+ if(item==88||item==90)assert(phase==3 && bases==3 && !c->sram[T(0)+STATS+2] && !c->sram[G+BB_REPEAT]);
+ if(item==89)assert(!phase && bases==1 && c->sram[G+BB_BALLS]==1);
+ if(item==91)assert(phase==2 && c->sram[G+BB_OWNER]==255 && c->sram[G+BB_BOBBLE]==18 && c->sram[G+BB_GROUNDED] && !c->sram[G+BB_OUTS] && (int16_t)word(c,B+VX)==-10);
+ if(item==92)assert(c->sram[G+BB_OWNER]==255 && c->sram[G+BB_BOBBLE]==8);
  item++;step=0;
 }
 static boole baseball_hook(auint pc){
@@ -175,6 +229,6 @@ int main(int argc,char**argv){
  assert(argc==2&&load_hex(argv[1]));memset(&headless_esp,0,sizeof headless_esp);memset(cu_avr_get_state()->eepr,255,2048);
  cu_avr_autofuse(FALSE);cu_ctr_reset();cu_avr_reset();cu_avr_set_execution_hook(baseball_hook);
  for(unsigned f=0;f<600;f++){cu_ctr_setsnes(0,f>=60&&f<66?CU_CTR_SNES_M_B:0);unsigned rows;uint32_t cycles;run_frame(&rows,&cycles);
-  if(complete){assert(item==71&&!bad_r1&&!bad_transpose&&!oracle_errors);puts("PASS 71 native baseball scenarios: pitching, wind-up, curve steering, timing, height of contact, check swings, fouls/bunts, walks, home runs/doubles, force/tag/fly outs, runners, inning changes/walkoff, stats/reset and cooperative role ownership");return 0;}}
+  if(complete){assert(item==93&&!bad_r1&&!bad_transpose&&!oracle_errors);puts("PASS 93 native baseball scenarios: pitching, wind-up, curve steering, timing, height of contact, check swings, fouls/bunts, walks, home runs/doubles, force/tag/fly outs, runners, inning changes/walkoff/extra innings, steals/pickoffs, fatigue/relievers, left-handed batters, hit by pitch/errors, stats/reset and cooperative role ownership");return 0;}}
  fprintf(stderr,"Baseball fixture stalled: case=%u step=%u\n",item,step);return 1;
 }

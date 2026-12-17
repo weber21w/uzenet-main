@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 from collections import deque
 from ball_frames import packed_frames
+from player_art import frames as player_frames
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'Uzebox/Generated'
 
@@ -73,42 +74,40 @@ def main():
     arrays['ballSprite'],arrays['ballFrameMap']=packed_frames()
     arrays['ballSpriteMask']=bytes([0x38,0x7c,0xfe,0xfe,0xfe,0x7c,0x38,0,
                                    0,0,0,0,0,0,0x38,0x7c])
+    # Dirt, symmetrical about x=128: for each row from DIRT_TOP, the half width of
+    # the skin, of the grass inside it, and of the mound.
+    def base(x,y):
+        corners=[(128,224),(176,176),(128,128),(80,176)];best=99
+        for i,(ax,ay) in enumerate(corners):
+            bx,by=corners[(i+1)%4];dx,dy=bx-ax,by-ay
+            t=max(0,min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));best=min(best,math.hypot(x-ax-t*dx,y-ay-t*dy))
+        return best
+    dirt=bytearray()
+    for y in range(114,241):
+        skin=[]
+        for x in range(128,256):
+            grass=abs(x-128)+abs(y-176)<48 and base(x,y)>4 and min(math.hypot(x-a,y-b) for a,b in ((128,224),(176,176),(128,128)))>9
+            skin.append(not grass and ((math.hypot(x-128,y-188)<=74 and y<=230-abs(x-128)) or math.hypot(x-128,y-226)<=13))
+        outer=max((i+1 for i,v in enumerate(skin) if v),default=0);inner=max((i+1 for i,v in enumerate(skin[:outer]) if not v),default=0)
+        mound=sum(math.hypot(x-128,y-188)<=8.5 for x in range(128,256))
+        dirt.extend((outer,inner,mound))
+    arrays['infieldDirt']=dirt
     arrays['bgTiles']=atlas;arrays['bgTileMap']=tilemap
-    kit=bytes(a&~b&m for a,b,m in zip(raw['whitePlayerSprite'],raw['blackPlayerSprite'],raw['playerSpriteMask']))
-    arrays['redKitSprite']=horizontal(kit,16,16)
-    # Trim transparent padding per animation frame. Physics remains in the
-    # original 16x16 coordinates; descriptors retain the exact drawing offset.
-    descriptors=bytearray();cropped={name:bytearray() for name in ('croppedPlayerMask','croppedWhitePlayer','croppedBlackPlayer','croppedReferee','croppedRedKit')}
-    sources=('playerSpriteMask','whitePlayerSprite','blackPlayerSprite','refereeSprite','redKitSprite')
-    frames=12
-    for frame in range(frames):
-        mask=arrays['playerSpriteMask'][frame*32:(frame+1)*32]
-        points=[(x,y) for y in range(16) for x in range(16) if mask[y*2+x//8]&(128>>(x%8))]
+    # Trim transparent padding per frame; descriptors keep the drawing offset.
+    # Five bytes per cell: alpha, red bits, then white bits for each kit.
+    descriptors=bytearray();bundle=bytearray()
+    for rows in player_frames():
+        points=[(x,y) for y in range(16) for x in range(16) if rows[y][x]!='.']
         left=min(x for x,y in points);top=min(y for x,y in points)
         w=max(x for x,y in points)-left+1;h=max(y for x,y in points)-top+1
-        offset=len(cropped['croppedPlayerMask']);descriptors.extend((offset&255,offset>>8,left,top,w,h))
-        for dest,source in zip(cropped,sources):
-            data=arrays[source][frame*32:(frame+1)*32]
-            if len(data)<32:data=bytes(32)
-            for y in range(top,top+h):
-                for byte in range((w+7)//8):
-                    value=0
-                    for bit in range(8):
-                        x=left+byte*8+bit
-                        if x<left+w and data[y*2+x//8]&(128>>(x%8)):value|=128>>bit
-                    cropped[dest].append(value)
-    arrays.update(cropped);arrays['playerCrop']=descriptors
-    # Share the alpha mask between all three kits. Five bytes preserve the
-    # exact original nine-byte white/red/referee bundle, without a RAM cache.
-    bundle=bytearray()
-    for i,mask in enumerate(cropped['croppedPlayerMask']):
-        red=cropped['croppedRedKit'][i]&mask
-        bundle.extend((mask,red,cropped['croppedWhitePlayer'][i]&mask,
-                       (cropped['croppedBlackPlayer'][i]|red)&mask,
-                       cropped['croppedReferee'][i]&mask))
-    arrays['playerSprites']=bundle
-    for name in tuple(cropped)+sources:
-        arrays.pop(name,None)
+        offset=len(bundle)//5;descriptors.extend((offset&255,offset>>8,left,top,w,h))
+        for y in range(top,top+h):
+            for byte in range((w+7)//8):
+                cell=rows[y][left+byte*8:min(left+w,left+byte*8+8)]
+                bits=lambda colours:sum(128>>i for i,c in enumerate(cell) if c in colours)
+                bundle.extend((bits('#WTC'),bits('TC'),bits('WT'),bits('WTC'),0))
+    arrays['playerCrop']=descriptors;arrays['playerSprites']=bundle
+    for name in ('playerSpriteMask','whitePlayerSprite','blackPlayerSprite','refereeSprite'):arrays.pop(name)
     font=arrays['smallFontData']
     assert all(font[i]==0 for i in range(7,len(font),8)), 'HUD font needs seven visible rows'
     hud=bytearray(value>>1 for value in font)+bytes(8)
@@ -119,6 +118,8 @@ def main():
     emit(OUT/'ColourAssets.inc.h',arrays)
     menu=parse(ROOT/'Soccer/Generated/MenuAssets.inc.h')
     sizes={'menuBallSprite':(8,8),'relaySprite':(45,24),'urlSprite':(111,8)}
-    emit(OUT/'ColourMenuAssets.inc.h',{name:horizontal(data,*sizes[name]) for name,data in menu.items()})
+    baked={name:horizontal(data,*sizes[name]) for name,data in menu.items()}
+    baked['menuBallSprite']=bytes((0x3c,0x5a,0xbd,0xbd,0xbd,0xbd,0x5a,0x3c)) # A baseball and its seams.
+    emit(OUT/'ColourMenuAssets.inc.h',baked)
     print(f'Colour assets: {len(lookup)} pitch tiles, horizontal font/sprite masks')
 if __name__=='__main__':main()

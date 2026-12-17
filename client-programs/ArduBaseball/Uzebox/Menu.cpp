@@ -1,14 +1,28 @@
 #include "../Soccer/Engine.h"
 #include "Generated/ColourMenuAssets.inc.h"
-static const char play[] PROGMEM="PLAY MATCH",local[] PROGMEM="TWO CONTROLLERS",multi[] PROGMEM="MULTIPLAYER",options[] PROGMEM="OPTIONS";
+static const char play[] PROGMEM="PLAY MATCH",local[] PROGMEM="TWO CONTROLLERS",multi[] PROGMEM="MULTIPLAYER",options[] PROGMEM="OPTIONS",records[] PROGMEM="RECORDS";
 static const char host[] PROGMEM="UZELINK HOST",join[] PROGMEM="UZELINK JOIN",online[] PROGMEM="UZENET FOUR PLAYER",back[] PROGMEM="BACK";
-static const char* const mainLabels[] PROGMEM={play,local,multi,options};
+static const char* const mainLabels[] PROGMEM={play,local,multi,options,records};
 static const char* const netLabels[] PROGMEM={host,join,online,back};
-static const MenuData mainMenu[]={nullptr},netMenu[]={nullptr},optionsMenu[]={nullptr};
+static const MenuData mainMenu[]={nullptr},netMenu[]={nullptr},optionsMenu[]={nullptr},recordsMenu[]={nullptr};
 void Menu::init(){currentMenu=mainMenu;currentSelection=0;debounceInput=1;selectionDelta=0;}
-int8_t Menu::numMenuItems(){return currentMenu==optionsMenu?9:4;}
+int8_t Menu::numMenuItems(){return currentMenu==optionsMenu?9:currentMenu==mainMenu?5:4;}
 void Menu::switchMenu(const MenuData* menu){currentMenu=menu;currentSelection=0;debounceInput=1;}
+static void drawRecords(){
+    Records saved;Platform.loadRecords(saved);
+    engine.renderer.drawText(smallFont,PSTR("SOLO RECORDS"),32,0,1);
+    for(uint8_t hard=0;hard<2;++hard){
+        uint8_t y=14+hard*11;
+        engine.renderer.drawText(smallFont,hard?PSTR("HARD    W    L"):PSTR("NORMAL  W    L"),8,y,1);
+        engine.renderer.drawNumber(saved.games[hard][0],62,y);engine.renderer.drawNumber(saved.games[hard][1],92,y);
+    }
+    engine.renderer.drawText(smallFont,PSTR("LONGEST HOME RUN"),8,40,1);
+    engine.renderer.drawText(smallFont,saved.homer?PSTR("    FEET"):PSTR("NONE YET"),8,51,1);
+    if(saved.homer)engine.renderer.drawNumber(saved.homer,8,51);
+    engine.renderer.drawText(smallFont,PSTR("A:BACK"),8,73,1);
+}
 void Menu::draw(){
+    if(currentMenu==recordsMenu){drawRecords();return;}
     if(currentMenu==optionsMenu){
         engine.renderer.drawText(smallFont,PSTR("MATCH OPTIONS"),29,0,1);
         for(uint8_t i=0;i<9;i++){
@@ -33,13 +47,13 @@ void Menu::draw(){
         return;
     }
     engine.renderer.drawText(smallFont,PSTR("UZE BASEBALL"),32,0,1);
-    for(uint8_t i=0;i<4;i++){
+    for(uint8_t i=0;i<numMenuItems();i++){
         const char* label=(const char*)pgm_read_ptr((currentMenu==mainMenu?mainLabels:netLabels)+i);
-        if(i==currentSelection)drawBitmap(8,17+i*11,menuBallSprite,8,8,1);
-        engine.renderer.drawText(smallFont,label,18,17+i*11,1);
+        if(i==currentSelection)drawBitmap(8,12+i*10,menuBallSprite,8,8);
+        engine.renderer.drawText(smallFont,label,18,12+i*10,1);
     }
     engine.renderer.drawText(smallFont,PSTR("B:SWING X:POWER"),8,62,1);
-    engine.renderer.drawText(smallFont,PSTR("Y:BUNT R:SWITCH"),8,73,1);
+    engine.renderer.drawText(smallFont,PSTR("Y:BUNT L:STEAL"),8,73,1);
 }
 void Menu::update(){
     uint16_t input=Platform.readInput();
@@ -70,8 +84,10 @@ void Menu::update(){
                 case 1:Platform.begin(UzeboxPlatform::LocalTwo);break;
                 case 2:switchMenu(netMenu);break;
                 case 3:switchMenu(optionsMenu);break;
+                case 4:switchMenu(recordsMenu);break;
                 }
-            }else{
+            }else if(currentMenu==recordsMenu)switchMenu(mainMenu);
+            else{
                 switch(currentSelection){
                 case 0:Platform.begin(UzeboxPlatform::LinkHost);break;
                 case 1:Platform.begin(UzeboxPlatform::LinkJoin);break;
