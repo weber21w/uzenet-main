@@ -183,6 +183,12 @@ static void ur_room_expire(uint64_t now) {
             ur_room_end(r,now);continue;
         }
         if(un_recovery_enabled(r->config)){ur_recovery_expire(r,now);continue;}
+        /* A waiting client sends at least every 250 ms. If its connection died
+         * without UR_CLOSE, do not seat the next arrivals beside a ghost. */
+        if(!r->started){
+            for(j=0;j<4;j++)if(r->peer[j].used && now-r->peer[j].last_seen>5000000){ur_room_end(r,now);break;}
+            continue;
+        }
         for(j=0;j<4;j++)if(r->started && r->peer[j].used && now-r->peer[j].last_seen>15000000){
             if(r->peer[j].protocol==UR_PROFILE_LIVE){ur_room_live_leave(r,j,now);continue;}
             if(r->peer[j].protocol>=UR_PROFILE_LOBBY && !(r->active&r->peer[j].mask)){
@@ -407,7 +413,7 @@ static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in
         if(packet[4]==UR_HELLO){
             if(ur_get32(packet+14)<=old_high || packet[22] || frame)break;
             if(RAND_bytes(p->challenge,8)!=1)break;
-            p->candidate=*src;p->challenge_until=now+2000000;
+            p->candidate=*src;p->challenge_until=now+2000000;p->last_seen=now;
             ur_room_send(r,packet[5],UR_CHALLENGE,0,0,p->challenge,src);break;
         }
         if(packet[4]==UR_CONFIRM){
