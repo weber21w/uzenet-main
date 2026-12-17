@@ -9,7 +9,7 @@ IDENTITY := ../uzenet-identity/uzenet-identity-client.c
 
 all: $(TARGET)
 
-test: test-remote-help test-radio-queue test-radio-batch test-tcp-liveness test-slot-reuse test-tls-handshake-deadline test-un-browser test-score-control test-output-rate test-browser-guests test-tls-error-queue test-doom-bots test-boot-stream test-boot-tunnel test-boot-exclusive test-install-request test-page-status
+test: test-remote-help test-radio-queue test-radio-batch test-tcp-liveness test-slot-reuse test-tls-handshake-deadline test-un-browser test-score-control test-output-rate test-browser-guests test-tls-error-queue test-doom-bots test-waiting-seats test-boot-stream test-boot-tunnel test-boot-exclusive test-install-request test-page-status
 	python3 test_compact_protocol.py
 	python3 test_radio_keepalive_contract.py
 	python3 test_radio_tunnel_smoke.py
@@ -94,7 +94,12 @@ test-browser-guests:
 	/tmp/uzenet-room-browser-guests-test
 	rm -f /tmp/uzenet-room-browser-guests-test
 
-.PHONY: test-doom-bots
+.PHONY: test-doom-bots test-waiting-seats
+test-waiting-seats:
+	$(CC) $(CFLAGS) -o /tmp/uzenet-room-waiting-seats-test test_waiting_seats.c $(IDENTITY) $(LDLIBS)
+	/tmp/uzenet-room-waiting-seats-test
+	rm -f /tmp/uzenet-room-waiting-seats-test
+
 test-doom-bots:
 	$(CC) $(CFLAGS) -o /tmp/uzenet-room-doom-bots-test test_doom_bots.c $(IDENTITY) $(LDLIBS)
 	/tmp/uzenet-room-doom-bots-test

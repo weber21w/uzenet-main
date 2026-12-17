@@ -25,6 +25,7 @@ typedef struct {
     uint16_t lobby_epoch;
     uint8_t lobby_action,lobby_error;
     client_t *bot_control;
+    uint8_t orphaned; /* TLS ended without UR_CLOSE; cleared by a resumed OPEN */
 } UrRoomPeer;
 typedef struct {
     uint8_t used,started,ended,config[19],match[8],seed[4],claimed,secret[32];
@@ -170,6 +171,11 @@ static void ur_room_lobby(UrRoom *r,unsigned seat,const uint8_t *packet){
     }
     ur_room_roster(r,seat,nonce,error);
 }
+static void ur_room_free_seat(UrRoom *r,unsigned j){
+    uint8_t mask=r->peer[j].mask;
+    r->claimed&=(uint8_t)~mask;r->active&=(uint8_t)~mask;r->ready&=(uint8_t)~mask;
+    OPENSSL_cleanse(&r->peer[j],sizeof(r->peer[j]));
+}
 static void ur_room_expire(uint64_t now) {
     unsigned i,j;
     for(i=0;i<UR_ROOMS;i++){
@@ -183,10 +189,14 @@ static void ur_room_expire(uint64_t now) {
             ur_room_end(r,now);continue;
         }
         if(un_recovery_enabled(r->config)){ur_recovery_expire(r,now);continue;}
-        /* A waiting client sends at least every 250 ms. If its connection died
-         * without UR_CLOSE, do not seat the next arrivals beside a ghost. */
+        /* A waiting client sends at least every 250 ms and gives up itself
+         * after 15 s without replies. Free a silent seat so the next arrival
+         * is not paired with a ghost: after 15 s, or after 4 s once its TLS
+         * connection has ended without UR_CLOSE. The rest stay seated. */
         if(!r->started){
-            for(j=0;j<4;j++)if(r->peer[j].used && now-r->peer[j].last_seen>5000000){ur_room_end(r,now);break;}
+            for(j=0;j<4;j++)if(r->peer[j].used && !r->peer[j].bot_control &&
+                now-r->peer[j].last_seen>(r->peer[j].orphaned?4000000u:15000000u))ur_room_free_seat(r,j);
+            if(!r->claimed)ur_room_end(r,now);
             continue;
         }
         for(j=0;j<4;j++)if(r->started && r->peer[j].used && now-r->peer[j].last_seen>15000000){
@@ -212,6 +222,25 @@ static void ur_room_close(client_t *c) {
             else ur_room_end(&ur_rooms[i],ur_now_us());
             break;
         }
+    pthread_mutex_unlock(&ur_lock);
+}
+/* The TLS connection ended without UR_CLOSE. Its seats in waiting rooms may
+ * belong to a console that is gone, so they need only a short UDP silence to be
+ * freed. Started rooms keep their own rules, and an OPEN from the same
+ * certificate on a new connection resumes the seat and clears the mark. */
+static void ur_room_orphan(client_t *c) {
+    unsigned i,j;
+    if(!c->using_tls || !c->has_client_certificate)return;
+    pthread_mutex_lock(&g_lock);
+    for(i=0;i<MAX_CLIENTS;i++)if(&clients[i]!=c && clients[i].fd>=0 && clients[i].using_tls &&
+        clients[i].has_client_certificate && !memcmp(clients[i].client_pubkey_sha256,c->client_pubkey_sha256,32)){
+        pthread_mutex_unlock(&g_lock);return; /* already reconnected */
+    }
+    pthread_mutex_unlock(&g_lock);
+    pthread_mutex_lock(&ur_lock);
+    for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended && !ur_rooms[i].started && !ur_rooms[i].arena)
+        for(j=0;j<4;j++)if(ur_rooms[i].peer[j].used && !ur_rooms[i].peer[j].bot_control &&
+            !memcmp(ur_rooms[i].peer[j].identity,c->client_pubkey_sha256,32))ur_rooms[i].peer[j].orphaned=1;
     pthread_mutex_unlock(&ur_lock);
 }
 static void ur_room_issue_ticket(client_t *c,const uint8_t request[UR_REQUEST],uint8_t reply[UR_TICKET],const uint8_t *target) {
@@ -264,7 +293,7 @@ static void ur_room_issue_ticket(client_t *c,const uint8_t request[UR_REQUEST],u
             if((!target && room->browser_pool!=pool) || peer->protocol!=request[1] || memcmp(peer->nonce,request+21,4) || memcmp(room->config,cfg,16) ||
                room->config[17]!=cfg[17] || room->config[18]!=cfg[18] ||
                __builtin_popcount(peer->mask)!=cfg[16]){reply[5]=3;goto done;}
-            pi=(int)j;goto ticket;
+            peer->orphaned=0;peer->last_seen=now;pi=(int)j;goto ticket;
         }
     uint64_t admission_deadline=now+5000000;
 find_room:
