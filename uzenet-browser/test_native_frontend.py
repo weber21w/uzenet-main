@@ -173,7 +173,16 @@ async def test(tmp, tls=False):
         assert json.loads(await ws.recv())["status"] == "connected"
         return ws
     try:
-        await asyncio.sleep(.2)
+        # Wait until the frontend listens; a fixed pause was too short on a busy machine.
+        deadline = time.monotonic() + 10
+        while True:
+            assert process.poll() is None, "packet frontend exited during startup"
+            try:
+                _, writer = await asyncio.open_connection("127.0.0.1", tls_port if tls else port)
+                writer.close(); await writer.wait_closed(); break
+            except OSError:
+                assert time.monotonic() < deadline, "packet frontend did not start listening"
+                await asyncio.sleep(.02)
         try:
             async with connect(url, origin="https://evil.example", **options): pass
         except (InvalidHandshake, ConnectionClosed): pass

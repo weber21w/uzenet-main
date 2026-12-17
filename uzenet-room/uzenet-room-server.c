@@ -4136,6 +4136,7 @@ boot_login:
 			syslog(LOG_WARNING, "room: failed login from %s", c->ip);
 			audit_room_login(0, 0, c->ip);
 		}
+		ur_room_orphan(c);
 		if(c->using_tls && c->ssl) SSL_free(c->ssl);
 		set_linger_rst(c->fd);
 		close(c->fd);
@@ -4209,6 +4210,7 @@ boot_login:
 	ua_event("room.disconnected","ip",c->ip,0);
 	syslog(LOG_INFO, "room: user %s disconnected", c->ident.name13);
 
+	ur_room_orphan(c);
 	rsvp_detach_client(client_index);
 #ifdef UZENET_UNFS_ENABLED
     unfs_session_close(&c->unfs);

@@ -13,7 +13,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from queue_boot import queue
+import queue_boot
 import test_certificate_login as cert
 from test_boot_stream import rom
 from boot_disk import Disk, serve
@@ -21,6 +21,19 @@ from test_install_request import create_catalog
 from unfs_protocol import SERVICE, greeting_reply, flash_request, completion_reply, quote_device
 from unfs_fat import FatVolume
 from boot_install import update_filename
+
+
+def queue(*arguments, **options):
+    # Room writes a job's result just before it releases the device lock, so a
+    # test that has seen the result may still have to wait a moment for it.
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            return queue_boot.queue(*arguments, **options)
+        except BlockingIOError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(.01)
 
 
 def exact(peer, size):
