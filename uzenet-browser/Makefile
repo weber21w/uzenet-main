@@ -20,6 +20,8 @@ test: all
 	python3 test_uart_timing.py
 	python3 test_packet_gateway.py
 	python3 test_guests.py
+	python3 test_uzeweb_gateway.py
+	python3 test_web_guests.py
 	python3 test_bridge.py
 	python3 test_bridge.py --guests
 	python3 test_bridge.py --mixed

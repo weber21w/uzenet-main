@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import UzeNetApplication
 from account_store import AccountError
 from signup_email import token_digest
+import signup_terms
 from test_registration import json_request
 
 
@@ -32,7 +33,7 @@ def main():
         def post(path, data): return json_request(app, "POST", path, data)
         def clear_rates():
             with app.store.connect() as db: db.execute("DELETE FROM rate_limits")
-        signup = {"display_name": "MailPlayer", "password": "long-test-password", "turnstile_token": "human"}
+        signup = {"display_name": "MailPlayer", "password": "long-test-password", "turnstile_token": "human", "terms_accepted": True, "terms_version": signup_terms.VERSION}
         assert post("/api/register", signup)[0] == 400  # Cannot bypass email with a direct request.
         assert post("/api/signup-email", {"email": "a@example.com", "turnstile_token": "bad"})[0] == 400
         assert not sent

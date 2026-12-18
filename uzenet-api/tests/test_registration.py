@@ -20,6 +20,7 @@ sys.path.insert(0, str(PROJECT))
 
 from app import UzeNetApplication  # noqa: E402
 from account_store import AccountStore, decrypt_token  # noqa: E402
+import signup_terms  # noqa: E402
 from geoip_enrich import enrich_pending  # noqa: E402
 from esp_cert import parse_esp_certificate  # noqa: E402
 
@@ -35,6 +36,7 @@ SAFE_DEFAULTS = {
     "lichess.use",
     "roms.download",
     "scores.submit",
+    "browser.use",
 }
 UNSAFE_DEFAULTS = {
     "phone.use",
@@ -227,6 +229,7 @@ def main() -> None:
             "display_name_4": "PONE",
             "password": "a-long-test-password",
             "turnstile_token": "wrong",
+            "terms_accepted": True, "terms_version": signup_terms.VERSION,
         }
         status, _, result = json_request(
             application, "POST", "/api/register", registration
@@ -549,7 +552,8 @@ def main() -> None:
                         raise
                     time.sleep(0.02)
             assert reply[0:2] == me["id"].to_bytes(2, "big")
-            assert int.from_bytes(reply[2:6], "big") == 0x000011FF
+            # Defaults include browser.use (UZ_PERM_BROWSER_USE 0x8000).
+            assert int.from_bytes(reply[2:6], "big") == 0x000091FF
 
             status, _, revoked = json_request(
                 application,

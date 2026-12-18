@@ -13,6 +13,7 @@ from unittest.mock import patch
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 from account_store import AccountStore, AuthenticationError, ValidationError
 from console_accounts import ConsoleAccounts
+import signup_terms
 from enroll_protocol import unpack_response
 from esp_cert import esp_certificate_metadata
 from signup_email import SignupEmail, token_digest
@@ -88,7 +89,10 @@ def run(root):
                     assert code not in str(tuple(row)) and token not in str(tuple(row))
                 wrong = "00000000" if code != "00000000" else "11111111"
                 assert send(request("SIGNUP", token, wrong, "ConsoleUser", "Strong test password!"))[5] == 9
-                approved = send(request("SIGNUP", token, code, "ConsoleUser", "Strong test password!"))
+                # A correct code still needs the service agreement first.
+                refused = send(request("SIGNUP", token, code, "ConsoleUser", "Strong test password!"))
+                assert refused[5] == 9 and b"agree" in refused, refused
+                approved = send(request("SIGNUP", token, code, "ConsoleUser", "Strong test password!") + " AGREE:" + signup_terms.VERSION)
                 pair, recovery = session(approved)
                 assert recovery
                 uid = store.authenticate("ConsoleUser", "Strong test password!", "127.0.0.1")

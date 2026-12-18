@@ -62,7 +62,7 @@ class ConsoleAccounts:
         pairs.approve(code, user_id, remote_ip)
         return session_response(token, recovery=recovery)
 
-    def handle(self, line, remote_ip):
+    def handle(self, line, remote_ip, *, terms_version=None):
         parts = line.split(" ")
         if len(parts)>1 and parts[1] in {"MANAGE", "DEVICES", "STATUS", "RENAME", "REPAIR", "RESUME", "FINGERPRINT"}:
             from console_devices import ConsoleDevices
@@ -119,6 +119,12 @@ class ConsoleAccounts:
                     valid = bool(re.fullmatch(r"[0-9]{8}", code) and
                                  hmac.compare_digest(row["code_hash"], self._code_hash(digest, code)))
                     if valid:
+                        from signup_terms import pending as pending_agreement
+                        if terms_version is not None:
+                            from signup_terms import require_acceptance, remember
+                            require_acceptance(True, terms_version)
+                            remember(db, "console-email", digest, remote_ip, "console", row["expires_at"])
+                        pending_agreement(db, "console-email", digest)
                         db.execute("UPDATE console_signup SET state='claimed' WHERE token_hash=?", (digest,))
             if not valid:
                 raise AuthenticationError("Verification code invalid or expired.")
@@ -130,7 +136,7 @@ class ConsoleAccounts:
                 with self.store.connect() as db:
                     db.execute("INSERT INTO signup_email_tokens VALUES(?,?,?)",
                                (token_digest(verified), row["email"], row["expires_at"]))
-                uid, recovery = self.store.register(name, password, remote_ip, email_token=verified)
+                uid, recovery = self.store.register(name, password, remote_ip, email_token=verified, terms_authorization=("console-email", digest))
             except Exception:
                 with self.store.connect() as db:
                     db.execute("DELETE FROM signup_email_tokens WHERE token_hash=?", (token_digest(verified),))

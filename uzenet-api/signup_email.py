@@ -97,6 +97,10 @@ class SignupEmail:
 
     def send_console_code(self, email: str, code: str) -> None:
         body = (f"Enter this verification code in UNTool: {code}\n\n"
+                "Before requesting a certificate, read and agree to the notice in UNTool. "
+                "If using an older UNTool, accept at "
+                + self.origin + "/console-agreement.html. Choose Console email signup, "
+                "then enter this email address and code. Return to UNTool afterward.\n\n"
                 "It expires in 30 minutes. Do not share it. "
                 "If you did not request it, ignore this email.")
         deliver = self._resend if self.provider == "resend" else self._smtp2go

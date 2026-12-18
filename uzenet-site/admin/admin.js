@@ -24,6 +24,7 @@ const permissionLabels = {
 	"phone.use":"Phone",
 	"external.proxy":"External proxy",
 	"ssh.use":"SSH",
+	"browser.use":"Web browser",
 	"developer.upload":"Developer upload",
 	"admin.access":"Administration"
 };
@@ -322,7 +323,7 @@ function revealInvite(result){
 	byId("inviteSecretCode").textContent=result.invite_code;
 	byId("inviteSecretBox").classList.remove("hidden");
 	const kind=result.invite.replaces_device_code_id ? "Replacement invitation" : (result.invite.purpose === "device" ? "Device invitation" : "Account invitation");
-	byId("inviteMsg").textContent=`${kind} created for ${result.invite.display_name}. Send the displayed code by private message.`;
+	byId("inviteMsg").textContent=`${kind} created for ${result.invite.display_name}. Send the displayed code by private message.` + (result.invite.purpose === "account" ? " The recipient must first review and accept the agreement at https://uzenet.us/console-agreement.html, then enter the invitation on the console." : "");
 	renderInvites();
 	byId("inviteSecretBox").scrollIntoView({behavior:"smooth",block:"center"});
 }

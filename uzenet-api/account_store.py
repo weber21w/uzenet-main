@@ -25,10 +25,11 @@ KNOWN_PERMISSIONS = (
     "phone.use",
     "external.proxy",
     "ssh.use",
+    "browser.use",
     "developer.upload",
     "admin.access",
 )
-DEFAULT_PERMISSIONS = KNOWN_PERMISSIONS[:10]
+DEFAULT_PERMISSIONS = KNOWN_PERMISSIONS[:10] + ("browser.use",)
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,13}$")
 NAME_ALIAS_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -223,6 +224,9 @@ class AccountStore:
         Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.executescript(self.schema_path.read_text(encoding="utf-8"))
+            db.execute("BEGIN IMMEDIATE")
+            from signup_terms import initialize as initialize_agreements
+            initialize_agreements(db)
             audit_columns = {
                 row["name"] for row in db.execute("PRAGMA table_info(audit_log)")
             }
@@ -329,7 +333,7 @@ class AccountStore:
                     (
                         (user_id, permission, now)
                         for user_id in active_users
-                        for permission in DEFAULT_PERMISSIONS
+                        for permission in KNOWN_PERMISSIONS[:10]
                     ),
                 )
                 db.execute(
@@ -349,6 +353,49 @@ class AccountStore:
                 db.execute(
                     "INSERT INTO schema_meta(key,value) VALUES('safe_defaults_v3','1')"
                 )
+
+            self._migrate_browser_defaults(db)
+
+    def _migrate_browser_defaults(
+        self,
+        db: sqlite3.Connection,
+        actor_user_id: int | None = None,
+        remote_ip: str | None = None,
+    ) -> int:
+        # Run once: an administrator may revoke this default after the upgrade.
+        if db.execute(
+            "SELECT 1 FROM schema_meta WHERE key='browser_defaults_v1'"
+        ).fetchone():
+            return 0
+        registered = (
+            "SELECT u.id FROM users u WHERE NOT EXISTS ("
+            "SELECT 1 FROM user_permissions p WHERE p.user_id=u.id "
+            "AND p.permission IN ('browser.guest','browser.guest.isolated'))"
+            " AND NOT EXISTS (SELECT 1 FROM account_invites i WHERE i.user_id=u.id "
+            "AND i.purpose='account' AND i.note='Guest device registration')"
+        )
+        # Guest identities are owned by the bridge. Its table may not exist
+        # when a fresh API database is initialized before the first bridge run.
+        if db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='browser_guests'"
+        ).fetchone():
+            registered += (
+                " AND NOT EXISTS (SELECT 1 FROM browser_guests g WHERE g.user_id=u.id)"
+            )
+        now = int(time.time())
+        granted = db.execute(
+            "INSERT OR IGNORE INTO user_permissions(user_id,permission,granted_at) "
+            "SELECT id,'browser.use',? FROM (" + registered + ")",
+            (now,),
+        ).rowcount
+        self._audit(
+            db, "account.browser_defaults_migrated", actor_user_id, remote_ip,
+            f"permission=browser.use;granted={granted}",
+        )
+        db.execute(
+            "INSERT INTO schema_meta(key,value) VALUES('browser_defaults_v1','1')"
+        )
+        return granted
 
     def get_lichess_account(self, user_id: int, include_token: bool = False) -> dict | None:
         with self.connect() as db:
@@ -866,6 +913,9 @@ class AccountStore:
             raise ValidationError("Enrollment invitation has expired.")
 
         purpose = str(row["purpose"] or "account")
+        if purpose == "account":
+            from signup_terms import invitation_pending
+            with self.connect() as db:invitation_pending(db, row)
         recovery_code = self.new_recovery_code() if purpose == "account" else ""
         # Console-created accounts intentionally have no user-known password.
         password_hash = (
@@ -920,6 +970,7 @@ class AccountStore:
                         "SELECT 1 FROM users WHERE display_name=?", (display_name,)
                     ).fetchone():
                         raise ConflictError("That display name is already in use.")
+                    invitation_pending(db, current)
                     legacy_email = f"invite-{secrets.token_hex(16)}@invalid"
                     cursor = db.execute(
                         "INSERT INTO users(email,display_name,display_name_10,display_name_7,display_name_4,password_hash,status,email_verified_at,created_at,updated_at) "
@@ -927,9 +978,12 @@ class AccountStore:
                         (legacy_email, display_name, display_name[:10], display_name[:7], display_name[:4], password_hash, now, now),
                     )
                     user_id = int(cursor.lastrowid)
+                    from signup_terms import transfer as transfer_agreement
+                    transfer_agreement(db, user_id, "invitation", current["token_hash"])
                     db.executemany(
                         "INSERT INTO user_permissions(user_id,permission,granted_at) VALUES(?,?,?)",
-                        ((user_id, permission, now) for permission in DEFAULT_PERMISSIONS),
+                        ((user_id, permission, now) for permission in DEFAULT_PERMISSIONS
+                         if permission != "browser.use" or current["note"] != "Guest device registration"),
                     )
                     db.execute(
                         "INSERT INTO account_recovery_codes(user_id,code_hash,created_at) VALUES(?,?,?)",
@@ -1203,7 +1257,12 @@ class AccountStore:
         display_name_10: str | None = None, display_name_7: str | None = None,
         display_name_4: str | None = None,
         *, email_token: str | None = None,
+        terms_accepted: bool = False, terms_version: str | None = None,
+        terms_source: str = "website", terms_authorization: tuple | None = None,
     ) -> tuple[int, str]:
+        if terms_version is not None or terms_accepted:
+            from signup_terms import require_acceptance
+            require_acceptance(terms_accepted, terms_version)
         display_name, display_name_10, display_name_7, display_name_4 = self.validate_name_set(
             display_name, display_name_10, display_name_7, display_name_4
         )
@@ -1212,6 +1271,9 @@ class AccountStore:
 
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            if terms_authorization is not None:
+                from signup_terms import pending as pending_agreement
+                pending_agreement(db, *terms_authorization)
             if db.execute(
                 "SELECT 1 FROM users WHERE display_name=?", (display_name,)
             ).fetchone():
@@ -1260,6 +1322,12 @@ class AccountStore:
                     continue
             else:
                 raise AccountError("Unable to allocate an account recovery code.")
+            if terms_authorization is not None:
+                from signup_terms import transfer as transfer_agreement
+                transfer_agreement(db, user_id, *terms_authorization)
+            elif terms_version is not None:
+                from signup_terms import record as record_agreement
+                record_agreement(db, user_id, terms_version, now, remote_ip, terms_source)
             self._audit(db, "account.registered", user_id, remote_ip)
         return user_id, recovery_code
 

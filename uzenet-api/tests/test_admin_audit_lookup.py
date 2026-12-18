@@ -62,7 +62,8 @@ def main():
         # history fails regardless of machine speed or filesystem caching.
         assert steps < 3000, f"Last-login queries scanned audit history: {steps} steps"
         with connect() as db:
-            assert db.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == 20005
+            # The one-time browser.use default migration adds its own audit row.
+            assert db.execute("SELECT COUNT(*) FROM audit_log WHERE event!='account.browser_defaults_migrated'").fetchone()[0] == 20005
         print(f"PASS: existing-schema upgrade; correct last logins; {steps} VM steps")
 
 

@@ -17,6 +17,7 @@ REPO = API.parent
 sys.path.insert(0, str(API))
 
 from account_store import AccountStore
+import signup_terms
 from enroll_protocol import STATUS_CONFLICT, STATUS_INVALID, unpack_response
 from enrollment_ca import create as create_ca, validate_domain
 from runtime_ca import create as create_runtime
@@ -44,12 +45,12 @@ def wait_port(port: int, proc: subprocess.Popen) -> None:
     raise AssertionError("enrollment server did not start")
 
 
-def enroll(port: int, ca: Path, code: str) -> bytes:
+def enroll(port: int, ca: Path, code: str, agree: str | None = None) -> bytes:
     context = ssl.create_default_context(cafile=str(ca))
     context.check_hostname = True
     with socket.create_connection(("127.0.0.1", port), timeout=3) as raw:
         with context.wrap_socket(raw, server_hostname="localhost") as tls:
-            tls.sendall(f"UZENROLL2 {code}\n".encode("ascii"))
+            tls.sendall(f"UZENROLL2 {code}{' AGREE:'+agree if agree else ''}\n".encode("ascii"))
             data = bytearray()
             while True:
                 chunk = tls.recv(8192)
@@ -126,7 +127,10 @@ def main() -> None:
         )
         try:
             wait_port(port, server)
-            first=enroll(port, tls_dir/"enroll-ca.crt", code)
+            # Account invitations need the service agreement before redemption.
+            refused=unpack_response(enroll(port, tls_dir/"enroll-ca.crt", code))
+            assert refused["status"] != 0 and "agree" in refused.get("message", str(refused)).lower(), refused
+            first=enroll(port, tls_dir/"enroll-ca.crt", code, signup_terms.VERSION)
             result=unpack_response(first)
             assert result["status"] == 0
             assert result["display_name"] == "TESTUSER"

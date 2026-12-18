@@ -101,6 +101,7 @@ static uint32_t permission_bit(const char *name){
 	if(!strcmp(name, "external.proxy")) return UZ_PERM_EXTERNAL_PROXY;
 	if(!strcmp(name, "ssh.use")) return UZ_PERM_SSH_USE;
 	if(!strcmp(name, "lichess.use")) return UZ_PERM_LICHESS_USE;
+	if(!strcmp(name, "browser.use")) return UZ_PERM_BROWSER_USE;
 	if(!strcmp(name, "developer.upload")) return UZ_PERM_DEVELOPER_UPLOAD;
 	if(!strcmp(name, "admin.access")) return UZ_PERM_ADMIN_ACCESS;
 	return 0;
