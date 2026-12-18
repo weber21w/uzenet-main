@@ -24,10 +24,10 @@ int main(void)
     assert(radio_recovery_probe_due(30u,0u,1u,1u,1u));
     assert(!radio_recovery_probe_due(29u,0u,1u,1u,1u));
 
-    assert(radio_recovery_pong_frames(0u)==180u);
-    assert(radio_recovery_pong_frames(14303u)==180u);
-    assert(radio_recovery_pong_frames(35540u)==180u);
-    assert(radio_recovery_pong_frames(UINT32_MAX)==180u);
+    assert(radio_recovery_pong_frames(0u)==720u);
+    assert(radio_recovery_pong_frames(14303u)==720u);
+    assert(radio_recovery_pong_frames(35540u)==720u);
+    assert(radio_recovery_pong_frames(UINT32_MAX)==720u);
     assert(!radio_recovery_restart_due(45u,20000u,0u));
     assert(!radio_recovery_restart_due(60u,20000u,0u));
     assert(!radio_recovery_restart_due(240u,47203u,0u));
@@ -39,10 +39,11 @@ int main(void)
     /* Replay the captured failure's 35,540-byte reserve, crossing frame wrap.
      * Probe early, but give TCP retries their complete nonblocking budget. */
     uint16_t last=65520u,ping_at=0u;
-    uint8_t waiting=0u,deadline=0u;
+    uint8_t waiting=0u;
+    uint16_t deadline=0u;
     uint32_t buffer=35540u;
     unsigned frame;
-    for(frame=1u;frame<240u;++frame){
+    for(frame=1u;frame<900u;++frame){
         uint16_t now=(uint16_t)(last+frame),age=(uint16_t)(now-last);
         buffer=buffer>RADIO_STALL_BANK_BYTES?buffer-RADIO_STALL_BANK_BYTES:0u;
         if(!waiting && radio_recovery_probe_due(age,buffer,1u,0u,0u)){
@@ -50,22 +51,22 @@ int main(void)
             assert(buffer>0u);
         }else if(waiting && (uint16_t)(now-ping_at)>=deadline)break;
     }
-    assert(waiting && frame==210u && !buffer);
+    assert(waiting && frame==750u && !buffer);
     /* Buffer size cannot shorten or indefinitely extend the network budget. */
     waiting=0u;buffer=81920u;
-    for(frame=1u;frame<240u;++frame){
+    for(frame=1u;frame<900u;++frame){
         uint16_t now=(uint16_t)(last+frame),age=(uint16_t)(now-last);
         buffer=buffer>RADIO_STALL_BANK_BYTES?buffer-RADIO_STALL_BANK_BYTES:0u;
         if(!waiting && radio_recovery_probe_due(age,buffer,1u,0u,0u)){
             waiting=1u;ping_at=now;deadline=radio_recovery_pong_frames(buffer);
         }else if(waiting && (uint16_t)(now-ping_at)>=deadline)break;
     }
-    assert(waiting && frame==210u && !buffer);
-    /* A temporary two-second delivery gap must not reach reset, including
+    assert(waiting && frame==750u && !buffer);
+    /* A temporary six-second delivery gap must not reach reset, including
      * when the frame counter wraps. Actual new audio cancels the probe. */
-    uint16_t returned=(uint16_t)(last+120u);
+    uint16_t returned=(uint16_t)(last+360u);
     assert((uint16_t)(returned-ping_at)<deadline);
     assert(!radio_recovery_probe_due(0u,UR_RADIO_PREBUFFER_BYTES,1u,0u,0u));
-    puts("PASS: capacity-aware probe, three-second retry budget, startup grace and transient/dead links across frame wrap");
+    puts("PASS: capacity-aware probe, twelve-second retry budget, startup grace and transient/dead links across frame wrap");
     return 0;
 }

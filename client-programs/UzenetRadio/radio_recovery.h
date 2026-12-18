@@ -10,7 +10,7 @@
 #define RADIO_STALL_PONG_GRACE_FRAMES  15u
 #define RADIO_STALL_CONNECT_FRAMES  1200u
 #define RADIO_STALL_NETWORK_FRAMES  1200u
-#define RADIO_STALL_PING_FRAMES      180u
+#define RADIO_STALL_PING_FRAMES      720u
 /* Preserve the early probe with the larger startup reserve. A nearly full
  * ring may still be quiet because of intentional server backpressure. */
 #define RADIO_STALL_BUFFER_LIMIT  (UR_RADIO_PREBUFFER_SAMPLES * 3UL / 4UL)
@@ -26,11 +26,13 @@ static uint8_t radio_recovery_probe_due(uint16_t age,uint32_t buffer,
     return age>=RADIO_STALL_PROBE_FRAMES && (!playing || buffer<RADIO_STALL_BUFFER_LIMIT);
 }
 
-static uint8_t radio_recovery_pong_frames(uint32_t buffer)
+static uint16_t radio_recovery_pong_frames(uint32_t buffer)
 {
     /* A TCP retry needs a network budget independent of audio remaining.
      * The cooperative main loop keeps rendering and consuming PCM while
-     * waiting; new audio cancels the probe without restarting the ESP. */
+     * waiting; new audio cancels the probe without restarting the ESP.
+     * Captured TCP retries back off beyond three seconds. Allow twelve
+     * seconds before resetting a silent link, including with an empty ring. */
     (void)buffer;
     return RADIO_STALL_PING_FRAMES;
 }

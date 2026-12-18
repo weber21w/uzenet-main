@@ -366,7 +366,7 @@ sync_hsync:
 	sub ZH,r0				
 	lds ZL,sync_pulse
 	cp ZL,ZH
-	brsh no_render
+	brsh .Lradio_skip_render
 
 	ldi ZH,SYNC_HSYNC_PULSES
 	lds r0,first_render_line
@@ -374,16 +374,56 @@ sync_hsync:
 	lds r0,render_lines_count
 	sub ZH,r0			
 	cp ZL,ZH
-	brlo no_render
+	brlo .Lradio_skip_render
+    rjmp .Lradio_check_render
+.Lradio_skip_render:
+    rjmp no_render
+.Lradio_check_render:
 
 #if RADIO_FRAME_GUARD
-    ; The one-line fallback makes only the first visible line eligible here.
-    ; Choose the whole field now; foreground never grows this live height.
-    ; Both ready/not-ready paths cost seven cycles, including STS skip.
+    ; The producer is suspended here; either published tail slot is atomic.
+    ; Skip this field at512 queued bytes, before a visible field can fill RX.
+    ; Exactly32 cycles, including both selector/wrap/readiness paths.
+.global radio_frame_rx_guard
+radio_frame_rx_guard:
+    lds ZL,radio_rx_head
+    lds ZH,radio_rx_head+1
+    lds r0,radio_rx_tail_slot
+    sbrc r0,0
+    rjmp .Lradio_guard_tail_second
+    lds r0,radio_rx_tail
+    sub ZL,r0
+    lds r0,radio_rx_tail+1
+    sbc ZH,r0
+    rjmp .Lradio_guard_count
+.Lradio_guard_tail_second:
+    lds r0,radio_rx_tail+2
+    sub ZL,r0
+    lds r0,radio_rx_tail+3
+    sbc ZH,r0
+    nop
+.Lradio_guard_count:
+    brcc .Lradio_guard_no_wrap
+    subi ZL,lo8(-RADIO_RX_BYTES)
+    sbci ZH,hi8(-RADIO_RX_BYTES)
+    rjmp .Lradio_guard_wrapped
+.Lradio_guard_no_wrap:
+    WAIT r0,3
+.Lradio_guard_wrapped:
+    cpi ZH,2
     lds ZH,radio_frame_height
     lds r0,radio_frame_ready
-    sbrc r0,0
+    brlo .Lradio_guard_low
+    ldi ZH,1
+    rjmp .Lradio_guard_height
+.Lradio_guard_low:
+    sbrs r0,0
+    ldi ZH,1
+.Lradio_guard_height:
     sts render_lines_count,ZH
+.global radio_frame_rx_guard_end
+radio_frame_rx_guard_end:
+
 #endif
 
 	;push r1-r29
@@ -398,7 +438,7 @@ push_loop:
 	;timing compensation
 	;to insure we always call the video mode 
 	;routine at the same cycle	
-	WAIT r16,230-(AUDIO_OUT_HSYNC_CYCLES)-(7*RADIO_FRAME_GUARD)
+	WAIT r16,230-(AUDIO_OUT_HSYNC_CYCLES)-2-(32*RADIO_FRAME_GUARD)
 
 	call VMODE_FUNC		;TCNT1=0x234
 

@@ -16,12 +16,16 @@ static uint16_t at_delay,at_due;
 static uint8_t delayed_junk,noise,late_sent,verify_urc,uart_urc;
 static unsigned ssl_queries,diag_queries,diag_bytes;
 void UzenetPlatformDiagnosticByte(uint8_t b){(void)b;++diag_bytes;}
-static uint8_t ssl_query_error;
+static uint8_t ssl_query_error,feature_reject;
+/* Resume diagnosis: STATUS / CIPMODE digits ('\0' = ERROR), echo, silence. */
+static char wifi_status,cip_mode;static uint8_t echo,status_silent;
+static unsigned status_queries,mode_queries;
 static void feed(const char *s){while(*s){assert(rxlen<sizeof(rx));rx[rxlen++]=(uint8_t)*s++;}}
 static void reset(void){rxlen=rxpos=txlen=linepos=rawpos=plus=waits=reopens=0u;
     command_mode=drop=reject=fail_send=drop_verify=reject_escape=0u;ready=1u;baud=9600u;
     send_attempts=send_reject_count=verify_attempts=verify_reject_count=0u;
-    ssl_queries=diag_queries=diag_bytes=ssl_query_error=0u;
+    ssl_queries=diag_queries=diag_bytes=ssl_query_error=feature_reject=0u;
+    wifi_status=cip_mode=0;echo=status_silent=0u;status_queries=mode_queries=0u;
     delayed_junk=noise=late_sent=verify_urc=uart_urc=prompt_urc=prompt_fail=0u;frame_now=reopen_frame=link_delay=drop_prompt=at_pending=at_silent=at_delay=at_due=0u;}
 int16_t UzenetPlatformUartGet(void){return rxpos<rxlen?rx[rxpos++]:-1;}
 void UzenetPlatformUartFlushRx(void){rxpos=rxlen;}
@@ -41,7 +45,24 @@ uint8_t UzenetPlatformUartTryPut(uint8_t b)
     assert(linepos<sizeof(line)-1u);line[linepos++]=(char)b;
     if(linepos>=2u && line[linepos-2u]=='\r' && b=='\n'){
         line[linepos]=0;
-        if(!strcmp(line,"AT\r\n")){
+        if(echo)feed(line);
+        if(!strcmp(line,"AT+CIPSTATUS\r\n")){
+            ++status_queries;
+            if(status_silent){}
+            else if(!wifi_status)feed("ERROR\r\n");
+            else{
+                char reply[96];
+                snprintf(reply,sizeof(reply),"STATUS:%c\r\n%sOK\r\n",wifi_status,
+                    wifi_status=='3'?"+CIPSTATUS:0,\"SSL\",\"203.0.113.7\",34567,50000,0\r\n":"");
+                feed(reply);
+            }
+        }
+        else if(!strcmp(line,"AT+CIPMODE?\r\n")){
+            ++mode_queries;
+            if(!cip_mode)feed("ERROR\r\n");
+            else feed(cip_mode=='1'?"+CIPMODE:1\r\nOK\r\n":"+CIPMODE:0\r\nOK\r\n");
+        }
+        else if(!strcmp(line,"AT\r\n")){
             if(reopens){
                 ++verify_attempts;
                 if(delayed_junk)assert((uint16_t)(frame_now-reopen_frame)>=9u);
@@ -54,6 +75,7 @@ uint8_t UzenetPlatformUartTryPut(uint8_t b)
             else if(at_delay && !reopens){at_pending=1u;at_due=frame_now+at_delay;feed("busy p...\r\n");}
             else feed("OK\r\n");
         }
+        else if(!strcmp(line,"AT+F=3FFE\r\n")){if(feature_reject!=2u)feed(feature_reject?"ERROR\r\n":"OK\r\n");}
         else if(!strcmp(line,"AT+UNSSL?\r\n")){
             ++ssl_queries;
             feed(ssl_query_error?"ERROR\r\n":"+UNSSL:1,2,3,4,5,6,0,4,1\r\n+UNWIFI:1000,3,200\r\nOK\r\n");
@@ -107,6 +129,15 @@ int main(void)
 {
     radio_boot_task_t t;
     static const uint8_t rom[8]={'T','E','S','T','0','0','0','1'};
+    reset();command_mode=1u;feature_reject=1u;
+    RadioBootBegin(&t,RADIO_BOOT_RESUME,0u,0u,0u,0);run(&t,0u,900u);
+    assert(t.result==UZENET_BOOT_BAD_REPLY && RadioBootFailureStage(&t)==RADIO_BOOT_STAGE_FEATURES);
+    assert(send_attempts==0u);
+    reset();command_mode=1u;feature_reject=2u;
+    RadioBootBegin(&t,RADIO_BOOT_RESUME,65500u,0u,0u,0);run(&t,65500u,900u);
+    assert(t.result==UZENET_BOOT_BAD_REPLY && RadioBootFailureStage(&t)==RADIO_BOOT_STAGE_FEATURES);
+    assert(send_attempts==0u);
+
     reset();RadioBootBegin(&t,RADIO_BOOT_LINK,65530u,120u,0u,0);run(&t,65530u,121u);
     assert(t.result==UZENET_BOOT_OK && txlen==1u);
     reset();drop=1u;RadioBootBegin(&t,RADIO_BOOT_LINK,65500u,120u,0u,0);run(&t,65500u,121u);
@@ -195,9 +226,9 @@ int main(void)
     for(unsigned i=0;i<14u;++i)RadioBootPoll(&t,0u);
     rxlen=rxpos=0u;run(&t,0u,11u);assert(t.result==UZENET_BOOT_BAD_REPLY);
     /* Slow TLS, a missing prompt, deadline edges and wrapping frame ticks. */
-    reset();send_reject_count=50u;
+    reset();send_reject_count=25u;
     RadioBootBegin(&t,RADIO_BOOT_RESUME,65500u,0u,0u,0);run(&t,65500u,5401u);
-    assert(t.result==UZENET_BOOT_OK && send_attempts==51u);
+    assert(t.result==UZENET_BOOT_OK && send_attempts==26u);
     reset();drop_prompt=1u;
     RadioBootBegin(&t,RADIO_BOOT_RESUME,65500u,0u,0u,0);run(&t,65500u,2200u);
     assert(t.result==UZENET_BOOT_OK && send_attempts==1u);
@@ -247,5 +278,33 @@ int main(void)
     }
     puts("PASS: firmware diagnostics collected nonblocking before baud handoff; absent/error firmware remains usable");
 #endif
+    /* Why a saved link did not answer, asked in command mode after the escape:
+     * no Wi-Fi IP, no saved link, or both present (resume as before). The
+     * ESP echoes commands; "+CIPSTATUS:0,..." must not overwrite STATUS. */
+    static const struct {char status,mode;uint8_t echo;uint8_t result;unsigned sends;} cases[]={
+        {'5','1',1u,UZENET_BOOT_NO_WIFI,0u},{'0','0',0u,UZENET_BOOT_NO_WIFI,0u},
+        {'1','1',1u,UZENET_BOOT_NO_WIFI,0u},{'2','0',1u,UZENET_BOOT_NOT_SET_UP,0u},
+        {'4','0',0u,UZENET_BOOT_NOT_SET_UP,0u},{'3','1',1u,UZENET_BOOT_OK,1u},
+        {'2','1',1u,UZENET_BOOT_OK,1u},{'2',0,1u,UZENET_BOOT_OK,1u},{0,'0',0u,UZENET_BOOT_NOT_SET_UP,0u},
+        {0,0,1u,UZENET_BOOT_OK,1u}};
+    for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
+        reset();memset(tx,0,sizeof(tx));command_mode=1u;wifi_status=cases[i].status;cip_mode=cases[i].mode;echo=cases[i].echo;
+        RadioBootBegin(&t,RADIO_BOOT_RESUME,65500u,0u,0u,0);run(&t,65500u,2000u);
+        assert(t.result==cases[i].result && send_attempts==cases[i].sends);
+        assert(status_queries==1u && mode_queries==1u);
+        const char *status=strstr((char*)tx,"AT+CIPSTATUS\r\n"),*mode=strstr((char*)tx,"AT+CIPMODE?\r\n");
+        const char *features=strstr((char*)tx,"AT+F=3FFE\r\n");
+        assert(status && mode && status<mode && (!features || mode<features));
+        assert(!!features==(cases[i].result==UZENET_BOOT_OK));
+    }
+    /* A silent status query does not stall the resume. */
+    reset();command_mode=1u;status_silent=1u;
+    RadioBootBegin(&t,RADIO_BOOT_RESUME,0u,0u,0u,0);run(&t,0u,2000u);
+    assert(t.result==UZENET_BOOT_OK && status_queries==1u && !mode_queries && send_attempts==1u);
+    /* Only the resume path asks; the baud path is unchanged. */
+    reset();wifi_status='5';cip_mode='0';
+    RadioBootBegin(&t,RADIO_BOOT_BAUD,0u,0u,115200u,0);run(&t,0u,900u);
+    assert(t.result==UZENET_BOOT_OK && !status_queries && !mode_queries);
+    puts("PASS: resume diagnosis tells no Wi-Fi and no saved link apart, ignores echoes, and resumes when unclear");
     puts("PASS: cooperative bootstrap, frame wrap, delayed saved-TLS resume, bounded rejection retries, baud reject, deadlines and TX backpressure");
 }

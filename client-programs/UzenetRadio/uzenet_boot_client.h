@@ -17,7 +17,10 @@
 #define UZENET_PROBE_MODE_TCP_GAMEPLAY    0x20u
 
 typedef enum { UZENET_BOOT_OK=0,UZENET_BOOT_NO_LINK,UZENET_BOOT_LINK_FAILED,
-    UZENET_BOOT_SEND_FAILED,UZENET_BOOT_BAD_REPLY,UZENET_BOOT_BAUD_FAILED } UzenetBootResult;
+    UZENET_BOOT_SEND_FAILED,UZENET_BOOT_BAD_REPLY,UZENET_BOOT_BAUD_FAILED,
+    /* Resume-path diagnosis (AT+CIPSTATUS / AT+CIPMODE? after the escape):
+     * the ESP has no Wi-Fi IP, or it booted without a saved SSL link. */
+    UZENET_BOOT_NO_WIFI,UZENET_BOOT_NOT_SET_UP } UzenetBootResult;
 typedef struct { uint8_t length; uint8_t bytes[UZENET_BOOT_MAX_RSVP_BYTES]; } UzenetBootReply;
 
 int16_t UzenetPlatformUartGet(void);

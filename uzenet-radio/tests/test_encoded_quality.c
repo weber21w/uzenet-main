@@ -32,10 +32,26 @@ int main(void){
     /* Sustained actual near-full reserve still promotes all the way to4. */
     s=session();for(unsigned n=0;n<240;n++)feedback(215000,230016,0);
     assert(s->quality_bits==4);
-    /* Demote while real reserve still exceeds3s; cooldown cannot postpone
-     * this low-water response to already-queued high-depth audio. */
-    s->quality_cooldown=15;feedback(160000,230016,0);assert(s->quality_bits==3);
-    feedback(110000,230016,0);assert(s->quality_bits==1);
+    /* Over 2s of audio left (160000 = 3.4s) is not a reason to step down. */
+    s->quality_cooldown=0;
+    for(unsigned n=0;n<200;n++)feedback(160000,230016,0);
+    assert(s->quality_bits==4);
+    /* Below 2s (90000 = 1.9s) steps down one depth, then waits 45 reports
+     * (3s at15Hz) to see whether the lower depth catches up. */
+    feedback(90000,230016,0);assert(s->quality_bits==3 && s->quality_cooldown==45);
+    for(unsigned n=0;n<45;n++){feedback(90000,230016,0);assert(s->quality_bits==3);}
+    feedback(90000,230016,0);assert(s->quality_bits==2);
+    /* Under 1s left (40000 = 0.85s) still drops to 1-bit at once, even
+     * during the wait. */
+    feedback(40000,230016,0);assert(s->quality_bits==1);
+    /* Healthy reports during the wait still count toward promotion. */
+    s=session();s->quality_bits=2;s->quality_cooldown=45;
+    for(unsigned n=0;n<46;n++)feedback(215000,230016,0);
+    assert(s->quality_bits==3);
+    /* Per-report jitter in a healthy-but-not-full reserve does not demote. */
+    s=session();s->quality_bits=4;
+    for(unsigned n=0;n<300;n++)feedback(n&1?180000:150000,230016,0);
+    assert(s->quality_bits==4);
     /* Real starvation still overrides a large reported capacity. */
     s=session();s->quality_bits=4;feedback(500000,800000,0);feedback(500000,800000,1);
     assert(s->quality_bits==1);
@@ -43,5 +59,5 @@ int main(void){
     s=session();s->high_depth_link=0;
     for(unsigned n=0;n<100;n++)feedback(48000,800000,0);
     assert(s->quality_bits==4);
-    puts("PASS: actual Native47 feedback uses encoded capacity, preserves slow promotion and early fallback; legacy PCM thresholds unchanged");
+    puts("PASS: actual Native47 feedback uses encoded capacity, preserves slow promotion, demotes by seconds left with a 3s settle; legacy PCM thresholds unchanged");
 }

@@ -212,7 +212,6 @@ static uint16_t server_audio_age_ms = 0xffffu;
 static uint8_t server_endpoint_index;
 static uint8_t server_endpoint_count;
 static uint8_t stall_stage;
-static uint8_t stall_pong_frames;
 static uint8_t server_pong_received;
 static uint16_t recovery_tick;
 static uint8_t auto_failures;
@@ -319,7 +318,8 @@ typedef enum {
     RADIO_NET_ROOM,
     RADIO_NET_LOGIN,
     RADIO_NET_PROTOCOL,
-    RADIO_NET_BAUD
+    RADIO_NET_BAUD,
+    RADIO_NET_SETUP /* Wi-Fi works, but the ESP has no saved UzeNet link */
 } radio_network_result_t;
 
 typedef enum {
@@ -915,7 +915,6 @@ static uint8_t send_ping(void)
     if(!send_tunnel_short_P(PSTR("Ping"))) return 0u;
     server_pong_received = 0u;
     recovery_tick = client_frame_clock;
-    stall_pong_frames = radio_recovery_pong_frames(jitter_count);
     stall_stage = RADIO_STALL_PING;
     set_status_P(PSTR("CHECKING UZENET RADIO SERVICE"));
     return 1u;
@@ -1174,16 +1173,16 @@ static void service_firmware_debug(void)
 static void __attribute__((optimize("O2"))) send_audio_timing_report(void)
 {
     if(!esp_begin_send(31u))return;
-    const uint32_t words[6]={0x31445541UL,
+    const uint32_t words[6]={0x32445541UL,
         (uint16_t)GetVsyncCounter() | ((uint32_t)client_frame_clock<<16),
         audio_missed_banks,audio_overlapped_refills,
         stretches | ((uint32_t)decimates<<16),
-        current_bits | ((uint32_t)current_rate_high<<8) |
-        ((uint32_t)audio_gain<<16) | ((uint32_t)paused<<24)};
+        radio_rx_peak | ((uint32_t)radio_rx_faults<<16)};
     uart_put(RADIO_TUNNEL_TAG);uart_put(29u);
     uart_send_P((radio_text_shared_41+0));uart_put(11u);
-    for(uint8_t i=0u;i<6u;++i)
-        for(uint8_t b=0u;b<4u;++b)uart_put((uint8_t)(words[i]>>(8u*b)));
+    /* AVR stores these words in the protocol's little-endian byte order. */
+    const uint8_t *bytes=(const uint8_t *)words;
+    for(uint8_t i=0u;i<sizeof(words);++i)uart_put(bytes[i]);
 }
 
 /* Modals and the main player share the same credit/keepalive cadence. */
@@ -2148,44 +2147,39 @@ static void silence_for_boot(void)
     fill_silence_bank(2u);
 }
 
+static const char *boot_file_name(radio_boot_target_t target)
+{
+    return target == RADIO_BOOT_TARGET_UZESPY ? PSTR("UZESPY.UZE") : PSTR("UN_TOOL.UZE");
+}
+
 static void show_boot_error(radio_boot_error_t error, radio_boot_target_t target)
 {
     /* Rebuild parser/UI state before resuming normal Radio service. */
     reset_runtime_workspace();
     draw_ui();
+    /* One message per error; the station line names the file. */
     switch(error){
         case RADIO_BOOT_ERROR_SD:
             set_status_P(PSTR("SD CARD OR FAT FILESYSTEM ERROR"));
             set_metadata_text_P(PSTR("CHECK THE SD CARD, THEN PRESS A/B"));
             break;
         case RADIO_BOOT_ERROR_NOT_FOUND:
-            if(target == RADIO_BOOT_TARGET_UZESPY){
-                set_status_P(PSTR("UZESPY.UZE NOT FOUND IN SD ROOT"));
-                set_metadata_text_P(PSTR("COPY UZESPY.UZE TO ROOT; PRESS A/B"));
-            }else{
-                set_status_P(PSTR("UN_TOOL.UZE NOT FOUND IN SD ROOT"));
-                set_metadata_text_P(PSTR("COPY UN_TOOL.UZE TO ROOT; PRESS A/B"));
-            }
+            set_status_P(PSTR("FILE NOT FOUND IN SD ROOT"));
+            set_metadata_text_P(PSTR("COPY IT TO THE SD ROOT; PRESS A/B"));
             break;
         case RADIO_BOOT_ERROR_READ:
-            set_status_P(target == RADIO_BOOT_TARGET_UZESPY
-                         ? PSTR("FAILED TO READ UZESPY.UZE")
-                         : PSTR("FAILED TO READ UN_TOOL.UZE"));
+            set_status_P(PSTR("FAILED TO READ THE FILE"));
             set_metadata_text_P(PSTR("CHECK OR REPLACE THE FILE; PRESS A/B"));
             break;
         case RADIO_BOOT_ERROR_BAD_UZE:
-            set_status_P(target == RADIO_BOOT_TARGET_UZESPY
-                         ? PSTR("UZESPY.UZE HAS AN INVALID HEADER")
-                         : PSTR("UN_TOOL.UZE HAS AN INVALID HEADER"));
+            set_status_P(PSTR("FILE HAS AN INVALID HEADER"));
             set_metadata_text_P(PSTR("EXPECTED A PACKED UZEBOX IMAGE; PRESS A/B"));
             break;
         default:
-            set_status_P(target == RADIO_BOOT_TARGET_UZESPY
-                         ? PSTR("UZESPY BOOT REQUEST FAILED")
-                         : PSTR("UNTOOL BOOT REQUEST FAILED"));
+            set_status_P(PSTR("BOOT REQUEST FAILED"));
             break;
     }
-    set_station_text_P(PSTR("BOOTLIB RECOVERY"));
+    set_station_text_P(boot_file_name(target));
     refresh_ui();
     ui_clear_inside(1u, RADIO_HELP_ROW, 30u);
     Print(2u, RADIO_HELP_ROW, PSTR("PRESS A/B/START/SELECT TO RETURN"));
@@ -2202,12 +2196,9 @@ static void boot_sd_utility(radio_boot_target_t target, uint8_t reason)
     uint32_t cluster;
     radio_boot_error_t error = RADIO_BOOT_ERROR_NONE;
 
-    (void)reason; /* UNTool owns setup; reload Radio after completing it. */
     silence_for_boot();
-    set_status_P(target == RADIO_BOOT_TARGET_UZESPY
-                 ? PSTR("LOADING UZESPY.UZE FROM SD ROOT")
-                 : PSTR("LOADING UN_TOOL.UZE FROM SD ROOT"));
-    set_station_text_P(PSTR("BOOTLIB ROM HANDOFF"));
+    set_status_P(PSTR("LOADING FROM SD ROOT"));
+    set_station_text_P(boot_file_name(target));
     set_metadata_text_P(PSTR("DO NOT REMOVE POWER OR THE SD CARD"));
     refresh_ui();
     ui_clear_inside(1u, RADIO_HELP_ROW, 30u);
@@ -2220,6 +2211,15 @@ static void boot_sd_utility(radio_boot_target_t target, uint8_t reason)
      * RX disabled; the PCM banks and all audio/video interrupts remain live. */
     uint8_t saved_uart_control;
     uint8_t *boot_sector=RadioUartBorrowForSd(&saved_uart_control);
+    if(target != RADIO_BOOT_TARGET_UZESPY){
+        /* Tell UN_TOOL which setup step failed and how to come back. The
+         * sector buffer is free until FS_Init, so no stack is used. */
+        memcpy_P(boot_sector+UZ_BOOT_HANDOFF_SIZE,PSTR("UN_RADIOUZE"),UZ_BOOT_HANDOFF_TARGET_LEN);
+        uz_boot_handoff_build(boot_sector,reason,boot_sector+UZ_BOOT_HANDOFF_SIZE);
+        SpiRamSeqWriteStart(UZ_BOOT_HANDOFF_BANK,UZ_BOOT_HANDOFF_ADDR);
+        for(uint8_t i=0u;i<UZ_BOOT_HANDOFF_SIZE;++i)SpiRamSeqWriteU8(boot_sector[i]);
+        SpiRamSeqWriteEnd();
+    }
     memset(&sd, 0, sizeof(sd));
     sd.bufp = boot_sector;
     if(FS_Init(&sd) != 0u){
@@ -2293,7 +2293,7 @@ static void draw_network_recovery(radio_network_result_t result)
     draw_changed_ui();
     if(result == RADIO_NET_LOGIN){
         set_status_P(PSTR("ROOM LOGIN RESPONSE FAILED"));
-        if(!network_background)set_station_text_P(PSTR("SSL LINK RESPONDED; RETRYING ROOM LOGIN"));
+        if(!network_background)set_station_text_P(PSTR("SSL OK; RETRYING ROOM LOGIN"));
     }else if(result == RADIO_NET_PROTOCOL){
         set_status_P(PSTR("UZENET RADIO PROTOCOL MISMATCH"));
         if(!network_background)set_station_text_P(PSTR("UPDATE RADIO CLIENT AND SERVER TOGETHER"));
@@ -2303,9 +2303,16 @@ static void draw_network_recovery(radio_network_result_t result)
     }else if(result == RADIO_NET_BAUD){
         set_status_P(PSTR("AUDIO BAUD LINK CHECK FAILED"));
         if(!network_background)set_station_text_P(PSTR("INITIAL SSL LOGIN SUCCEEDED; CHECK LIVE UART BAUD"));
+    }else if(result == RADIO_NET_WIFI){
+        set_status_P(PSTR("WI-FI NOT CONNECTED"));
+        if(!network_background)set_station_text_P(PSTR("RETRYING; A: WI-FI SETUP IN UN_TOOL"));
+    }else if(result == RADIO_NET_SETUP){
+        set_status_P(PSTR("UZENET CERTIFICATE NOT SET UP"));
+        if(!network_background)set_station_text_P(PSTR("PRESS A TO SET IT UP IN UN_TOOL"));
     }else{
-        set_status_P(PSTR("SAVED UZENET SSL LINK NOT READY"));
-        if(!network_background)set_station_text_P(PSTR("RUN UNTOOL TO CHECK WIFI/SERVER SETTINGS"));
+        /* Wi-Fi and a saved link exist (or the ESP could not say). */
+        set_status_P(PSTR("UZENET SERVER NOT ANSWERING"));
+        if(!network_background)set_station_text_P(PSTR("RETRYING; A: CHECK LINK IN UN_TOOL"));
     }
     if(network_background){refresh_ui();return;}
     set_metadata_text_P(PSTR("START/A: UNTOOL    B: RETRY ONCE"));
@@ -2784,7 +2791,7 @@ static void service_stream_recovery(void)
             pending_action = RADIO_ACTION_RECONNECT_NETWORK;
             return;
         }
-        if((uint16_t)(client_frame_clock - recovery_tick) >= stall_pong_frames)
+        if((uint16_t)(client_frame_clock - recovery_tick) >= radio_recovery_pong_frames(jitter_count))
             pending_action = RADIO_ACTION_RECONNECT_NETWORK;
         return;
     }

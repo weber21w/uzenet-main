@@ -10,6 +10,16 @@ static radio_boot_task_t network_boot;
 static uint8_t network_state, network_reconnecting, network_utility_target;
 static uint16_t network_since, network_retry_frames;
 static uint8_t network_retry_attempt;
+/* 0: the first link check has not run; 1: running without a reset; 2: done. */
+static uint8_t network_quick;
+/* Last failure, passed to UN_TOOL as the setup step to open. */
+static uint8_t network_last_result;
+static void network_reset_esp(void)
+{
+    /* Normal boot: GPIO0 released, reset asserted until NET_RESET ends. */
+    DDRA&=(uint8_t)~_BV(PA7);PORTA&=(uint8_t)~_BV(PA7);
+    PORTD&=(uint8_t)~_BV(PD3);DDRD|=_BV(PD3);
+}
 static char network_fast_failure[48];
 
 static void network_baud_detail(char *dst,const char *speed_P)
@@ -20,6 +30,7 @@ static void network_baud_detail(char *dst,const char *speed_P)
     case RADIO_BOOT_STAGE_ESCAPE:stage=PSTR("ESCAPE AT");break;
     case RADIO_BOOT_STAGE_UART:stage=PSTR("SET UART");break;
     case RADIO_BOOT_STAGE_VERIFY:stage=PSTR("NEW SPEED AT");break;
+    case RADIO_BOOT_STAGE_FEATURES:stage=PSTR("ESP FEATURE FLAGS");break;
     case RADIO_BOOT_STAGE_SEND:stage=PSTR("CIPSEND");break;
     case RADIO_BOOT_STAGE_LINK:stage=PSTR("SSL RESPONSE");break;
     case RADIO_BOOT_STAGE_ID:stage=PSTR("ROM IDENTIFY");break;
@@ -34,11 +45,17 @@ static void network_baud_detail(char *dst,const char *speed_P)
     dst[p++]='0'+n%10u;dst[p]=0;
 }
 
-static void network_link(void)
+static void network_start_reset(void)
+{
+    network_progress_P(PSTR("RESETTING ESP FOR 500 MS"));
+    network_reset_esp();
+    network_since=client_frame_clock;network_state=NET_RESET;
+}
+static void network_link(uint16_t frames)
 {
     ur_room_parser_reset(&room_parser);
     network_progress_P(PSTR("WAITING FOR SAVED UZENET SSL LINK"));
-    RadioBootBegin(&network_boot,RADIO_BOOT_LINK,client_frame_clock,5400u,0u,NULL);
+    RadioBootBegin(&network_boot,RADIO_BOOT_LINK,client_frame_clock,frames,0u,NULL);
     network_state=NET_LINK;
 }
 static void network_begin(uint8_t reconnecting)
@@ -63,12 +80,14 @@ static void network_begin(uint8_t reconnecting)
     UzenetBootOpenDefault();
     if(!radio_boot_attempted){
         radio_boot_attempted=1u;
-        network_progress_P(PSTR("RESETTING ESP FOR 500 MS"));
-        DDRA&=(uint8_t)~_BV(PA7);PORTA&=(uint8_t)~_BV(PA7);
-        DDRD&=(uint8_t)~_BV(PD3);PORTD&=(uint8_t)~_BV(PD3);
-        DDRD|=_BV(PD3);
-        network_since=client_frame_clock;network_state=NET_RESET;
-    }else network_link();
+        if(!network_quick){
+            /* A Radio started from UN_TOOL may inherit a proven link. Two
+             * pings keep it instead of rejoining Wi-Fi and redoing TLS. */
+            network_quick=1u;network_link(120u);return;
+        }
+        network_quick=2u; /* a retry during the quick check ends it */
+        network_start_reset();
+    }else network_link(1500u);
 }
 static void network_failed(radio_network_result_t result)
 {
@@ -77,7 +96,10 @@ static void network_failed(radio_network_result_t result)
     if(network_reconnecting && auto_failures<255u)++auto_failures;
     /* Transient link/boot/baud failures remain recoverable without input.
      * Only an explicit incompatible capability reply is a terminal error. */
-    uint8_t retry=result!=RADIO_NET_PROTOCOL || !protocol_incompatible;
+    network_last_result=result;
+    /* Retrying cannot create a missing saved link: wait for A or B. */
+    uint8_t retry=(result!=RADIO_NET_PROTOCOL || !protocol_incompatible) &&
+                  result!=RADIO_NET_SETUP;
     network_state=retry?NET_RETRY:NET_ERROR;network_ui=2u;
     network_since=client_frame_clock;
     network_retry_frames=network_retry_attempt<2u?300u*(network_retry_attempt+1u):900u;
@@ -119,8 +141,7 @@ static void network_request_utility(uint8_t target)
     network_progress_P(PSTR("PREPARING SD UTILITY"));
     /* Cancellation can occur halfway through UART_CUR. A normal reset gives
      * the utility a fresh session and the saved baud regardless of that phase. */
-    DDRA&=(uint8_t)~_BV(PA7);PORTA&=(uint8_t)~_BV(PA7);
-    PORTD&=(uint8_t)~_BV(PD3);DDRD|=_BV(PD3);
+    network_reset_esp();
     radio_fast_baud=0u;UzenetBootOpenDefault();
     network_since=client_frame_clock;network_state=NET_UTILITY_RESET;
     draw_changed_ui();
@@ -132,7 +153,7 @@ static void network_connected(uint8_t high_depth)
 #endif
     if(!high_depth){network_failed(RADIO_NET_BAUD);return;}
     radio_fast_baud=1u;bootstrap_owns_uart=0u;
-    network_retry_attempt=0u;
+    network_retry_attempt=0u;network_last_result=RADIO_NET_OK;
     if(!send_tunnel_short_P(high_depth?PSTR("Link " RADIO_LINK_PROFILE_TEXT):PSTR("Link 115200"))){
         network_failed(RADIO_NET_ROOM);return;
     }
@@ -164,7 +185,7 @@ static void network_poll(void)
     }
     if(network_state==NET_RESET){
         if((uint16_t)(now-network_since)>=30u){
-            DDRD&=(uint8_t)~_BV(PD3);RadioUartReset();network_link();
+            DDRD&=(uint8_t)~_BV(PD3);RadioUartReset();network_link(1500u);
         }
         return;
     }
@@ -178,7 +199,10 @@ static void network_poll(void)
     if(network_state==NET_UTILITY_WAIT){
         if((uint16_t)(now-network_since)>=20u){
             network_state=NET_SD_ERROR;
-            boot_sd_utility((radio_boot_target_t)network_utility_target,0u);
+            uint8_t r=network_last_result;
+            boot_sd_utility((radio_boot_target_t)network_utility_target,
+                r==RADIO_NET_WIFI?UZ_BOOT_REASON_NO_WIFI:
+                r==RADIO_NET_SETUP?UZ_BOOT_REASON_NO_LINK:UZ_BOOT_REASON_MANUAL);
         }
         return;
     }
@@ -213,6 +237,13 @@ static void network_poll(void)
         radio_boot_attempted=0u;
         network_begin(network_reconnecting);break;
     case NET_LINK:
+        if(network_quick==1u){
+            network_quick=2u;
+            if(result!=UZENET_BOOT_OK){
+                /* No inherited link: the normal reset path follows. */
+                network_start_reset();break;
+            }
+        }
         if(result!=UZENET_BOOT_OK){
             network_progress_P(PSTR("RESUMING SAVED SSL LINK"));
             RadioBootBegin(&network_boot,RADIO_BOOT_RESUME,now,0u,0u,NULL);
@@ -220,7 +251,11 @@ static void network_poll(void)
         }
         /* fall through */
     case NET_RESUME:
-        if(result!=UZENET_BOOT_OK){network_failed(RADIO_NET_ROOM);break;}
+        if(result!=UZENET_BOOT_OK){
+            network_failed(result==UZENET_BOOT_NO_WIFI?RADIO_NET_WIFI:
+                           result==UZENET_BOOT_NOT_SET_UP?RADIO_NET_SETUP:RADIO_NET_ROOM);
+            break;
+        }
         {
             uint8_t rom[8];memcpy_P(rom,radio_release_metadata.room_rom_id,8u);
             RadioBootBegin(&network_boot,RADIO_BOOT_IDENTIFY,now,900u,0u,rom);

@@ -362,23 +362,28 @@ int main(void)
     s->quality_good_reports=s->quality_cooldown=0;
     s->client_features=UZENET_RADIO_FEATURE_ALL;
     s->audio_sent_total=s->audio_received_total=0;
-    quality_feedback(80000,0,0);assert(s->quality_bits==3);
+    /* 2.5s ring: levels are capped at half (low) and a quarter (critical). */
+    quality_feedback(80000,0,0);assert(s->quality_bits==4);   /* 1.7s left: fine */
+    quality_feedback(55000,0,0);assert(s->quality_bits==3);   /* under half */
     uint8_t selected_bits=0;
     assert(session_stream_settings(7,s->generation,NULL,NULL,&selected_bits,NULL,NULL,NULL));
     assert(selected_bits==3);
-    quality_feedback(50000,0,0);assert(s->quality_bits==1);
-    quality_feedback(110000,0,0);
-    for(unsigned n=0;n<58;++n)quality_feedback(110000,0,0);
+    quality_feedback(25000,0,0);assert(s->quality_bits==1);   /* under a quarter */
+    /* Healthy reports count during the 45-report settle, so each step
+     * up takes 46 reports (about 3s at15Hz). */
+    for(unsigned n=0;n<45;++n)quality_feedback(110000,0,0);
     assert(s->quality_bits==1);
     quality_feedback(110000,0,0);assert(s->quality_bits==2);
     for(unsigned depth=3;depth<=4;++depth){
-        for(unsigned n=0;n<60;++n)quality_feedback(110000,0,0);
+        for(unsigned n=0;n<45;++n)quality_feedback(110000,0,0);
+        assert(s->quality_bits==depth-1);
+        quality_feedback(110000,0,0);
         assert(s->quality_bits==depth);
     }
     quality_feedback_flags(0,1,0,0);assert(s->quality_bits==1); /* Already buffering after an outage. */
     s->quality_auto=0;s->quality_bits=3;
     quality_feedback(1000,1,0);assert(s->quality_bits==3);
-    puts("PASS: native47 reduces4->3->1 before starvation; sustained reserve restores2->3->4; fixed policy preserved");
+    puts("PASS: native47 reduces4->3->1 by reserve left; sustained reserve restores2->3->4; fixed policy preserved");
     /* Audio47 retains the selected wire budget rather than silently
      * reverting the447443 profile to the298295 allowance. */
     handle_command(7,(const uint8_t *)"Hello 5 7FFF",12);

@@ -1,4 +1,22 @@
-## 447443-baud native47 transport (build47)
+# UzeNet Radio Uzebox client
+
+## Universal firmware feature policy (build49)
+
+Radio requests `AT+F=3FFE` in its nonblocking command-mode bootstrap, before
+baud/tunnel setup. This independently selects packet filters and disables IPv6,
+mDNS discovery, gratuitous ARP, SoftAP, WPS/SmartConfig and explicit scans.
+The ESP firmware has no application detection and defaults to mask zero.
+This ROM requires the matching feature-policy firmware; a rejected or timed-out
+request reports the ESP feature-flags stage. `AT+F=0000` restores normal permissions
+before a handoff, or the next application can reset the ESP.
+
+Build49 and its matching firmware are built/host-tested but have not been
+flashed or hardware-tested. Isolated artifacts are under
+`build/feature-policy-20261129/` in the repository root. The previous default
+Radio48 artifacts remain available. Distribution still requires only the padded
+`UN_RADIO.UZE`, with metadata appended through packrom `dependency=`.
+
+## 447443-baud native47 transport (build48)
 
 Build47 restores 447,443 baud (AVR U2X/UBRR=7, actual 447,443.125),
 using `Link 447443/PCM128` followed by `Audio47`. The UI graphics did not
@@ -8,13 +26,18 @@ inline captures. Fixed non-overlay row bookkeeping pays for safe publication
 of both inline bytes without changing the 256-pixel 5/6 cadence, sync edges,
 47,202.79-Hz audio positions or interrupt availability.
 
+Build 48 additionally checks the UART backlog once at the first visible line.
+At 512 queued bytes it keeps that field at one rendered line, freeing foreground
+cycles to drain a clustered network delivery. Normal frames keep their full
+height. This guard costs 32 fixed cycles, compensated before pixel output; it
+never masks interrupts. Live Radio47 testing confirmed 447443 but exposed a
+software-ring overflow after network delivery gaps, motivating this guard.
+
 The server retains the selected link's 40,000-byte/s wire allowance through
 `Audio47`; the older 298295 profile retains 28,000. Decoded refill stays bounded
 at 110% for four bits. The 1152-byte RX ring, 128KiB encoded audio FIFO, four-second
 startup reserve, 112-line player and current graphics are retained. Distribute
 only the padded `UN_RADIO.UZE` with its concatenated `dependency=` payload.
-
-# UzeNet Radio Uzebox client
 
 Internet-radio client for Uzebox using the UzeNet room tunnel, an ESP8266 running the custom Uzenet firmware, Bootlib, and 128 KiB SPI RAM. Larger chips currently use the same checked 128 KiB layout.
 
@@ -145,9 +168,9 @@ reported static and router-specific disconnects.
 Build34 reports buffer/credit every15 frames (about250ms), while metadata and
 firmware reports retain their roughly10-second cadence. Recovery suppresses
 probes above three quarters of the actual PCM ring; the former native47 limit
-exceeded the entire128KiB board's ring. A Ping now has a fixed three-second
+exceeded the entire128KiB board's ring. A Ping now has a fixed twelve-second
 nonblocking reply budget independent of remaining audio. New audio cancels it.
-Private emulator tests cover steady native47 playback, a two-second silent
+Private emulator tests cover steady native47 playback, a six-second silent
 transport delay without reset, source-only restart, and dead-link recovery.
 These tests do not establish uninterrupted physical listening.
 
@@ -488,7 +511,7 @@ used after a hard underrun.
 
 Radio34 checks a stalled stream after 30 frames (about 500 ms) without audio
 when the PCM ring is below three quarters full. It sends a Radio-service `Ping`
-through the active SSL link. The PONG deadline is three seconds after that
+through the active SSL link. The PONG deadline is twelve seconds after that
 probe; a shrinking reserve does not shorten it. New audio cancels the check.
 A prompt `PONG` keeps the link open: only the station worker is restarted if
 audio remains absent for one second or the reserve falls below 250 ms. New
@@ -506,10 +529,30 @@ a failed attempt can retry. PCM and input service continue during recovery. TLS
 startup can exceed the remaining reserve, so this shortens recovery pauses
 without guaranteeing uninterrupted playback or fixing the underlying link stall.
 
-Startup first hardware-resets the ESP using UNTool's PD3 reset / PA7 GPIO0
-wiring, holds reset low for 30 frames (about 500 ms), then probes the saved SSL
-link. The link timeout covers boot and Wi-Fi/TLS startup without a separate
-fixed boot delay. Both pins use low or high impedance;
+Startup first pings the saved SSL link for two seconds without a reset. A
+Radio loaded from UN_TOOL inherits UN_TOOL's verified link this way and skips
+the Wi-Fi rejoin and TLS handshake. If nothing answers, Radio hardware-resets
+the ESP using UNTool's PD3 reset / PA7 GPIO0 wiring, holds reset low for 30
+frames (about 500 ms), then waits up to 25 seconds for the saved link. The
+link timeout covers boot and Wi-Fi/TLS startup without a separate fixed boot
+delay.
+
+If the link still does not answer, Radio escapes to command mode and asks
+`AT+CIPSTATUS` and `AT+CIPMODE?` before resuming:
+
+| ESP reports | Radio shows | Then |
+|---|---|---|
+| `STATUS:0`, `1` or `5` (no IP) | WI-FI NOT CONNECTED | retries; A opens Wi-Fi setup in UN_TOOL |
+| IP, `+CIPMODE:0` (no saved link) | UZENET CERTIFICATE NOT SET UP | waits; A opens certificate setup in UN_TOOL |
+| IP and a saved link, or no clear answer | UZENET SERVER NOT ANSWERING (after up to 30 more seconds) | retries; A opens UN_TOOL |
+
+A saved link (`SAVETRANSLINK`) boots the ESP in passthrough, so `CIPMODE`
+stays 1 after the escape; 0 means there is no saved link. Before loading
+UN_TOOL, Radio writes a 32-byte return record (`uzenet_boot_handoff.h`) to
+SPI RAM bank 1 at 0xD1C0 with that step and the file `UN_RADIO.UZE`. UN_TOOL
+opens the step if its own check agrees, then offers **(A) Back to UzeNet
+Radio** once setup is verified; copy `UN_RADIO.UZE` (the `RETURN_UZE` build
+output) to the SD root for that return. Both pins use low or high impedance;
 Radio never drives the ESP pins high. Audio and interrupts remain active during
 the wait. Automatic playback recovery uses the same reset and saved-link reconnect task.
 The on-screen Restart/Retry action starts a fresh 500 ms reset, including when
@@ -1129,14 +1172,19 @@ custom UART ownership using the existing UART analyzer leads. These hooks
 compile out of the normal ROM. Restore the checked production ROM after testing.
 
 Set `RADIO_TEST_STALLS=1` on `tests/test_playback_emulator.py` for private fault
-tests: a brief gap with PONG, a persistent source-only stall, a two-second
+tests: a brief gap with PONG, a persistent source-only stall, a six-second
 silent transport delay without reset, and a dead Room
 link followed by a deliberately delayed `ResumeLast` response. Only the private fixture gains a source hold gate; production servers are
-unchanged. Tests check the full three-second PONG budget and saved-link
+unchanged. Tests check the full twelve-second PONG budget and saved-link
 recovery resumes playback. Native recovery tests also replay the captured
 35,540-byte reserve across the 16-bit frame-counter wrap.
 
 ### Firmware failure reports
+
+Off in the normal ROM since 2026-12-18: its 772 bytes of flash now hold the
+setup diagnosis and UN_TOOL return above. Build with
+`RADIO_EXTRA_CFLAGS=-DRADIO_FIRMWARE_DEBUG=1` for a diagnostic build only after
+freeing that space; UN_TOOL and the bench tools read `AT+UNDIAG?` directly.
 
 Build21 captures numeric `AT+UNDIAG?` pages during cooperative startup and forwards
 them through the existing Radio tunnel after the saved TLS link is ready. This
@@ -1242,3 +1290,24 @@ three-field foreground stall shortens two fields, preserves the 47.2 kHz PCM
 cadence and sync timing, and restores the full display afterward. These are
 emulator measurements; router disconnects require separate hardware diagnosis.
 `RADIO_FRAME_GUARD=0` disables the guard for comparisons.
+
+### TCP retry grace (2026-11-30)
+
+Physical traces showed TCP retransmission backoff exceeding the former three-second
+PONG deadline. A silent link now gets twelve seconds after its early probe before
+the client resets the ESP. Rendering, mouse input and buffered playback continue
+during this cooperative wait; incoming audio cancels the probe. An answered PONG
+still permits source-only recovery, and a permanently silent link still resets.
+The fixed deadline is compared directly as a 16-bit frame interval, avoiding both
+8-bit truncation and an unnecessary cached SRAM field.
+
+### AUD2 receive-ring diagnostics
+
+Sparse debug page11 now carries AUD2 (`0x32445541`). The first five words retain
+the frame clocks, missed/overlapped audio-bank counts and stretch/decimation
+counts. Word5 contains the foreground sampled UART ring peak in its low16 bits
+and sticky raw UART faults in bits16..23. The peak resets when the UART ring is
+reset. Sampling reuses coherent producer-head snapshots; the receive ISR has no
+new instructions. It is a sampled lower bound on the true instantaneous peak.
+The fixed-size timing packet is serialized from AVR little-endian words to avoid
+variable32-bit shifts and recover enough flash space for these measurements.

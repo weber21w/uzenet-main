@@ -557,12 +557,12 @@ try:
         button(8);wait(lambda:value('playback_started')==1,30,'Refill before silent-link test')
         wait(lambda:value('jitter_count',4)>35000 and age()<5,20,'Reserve before silent-link test')
         room=next(p for p in network.processes if str(network.work/'room') in p.args)
-        # Suspend the whole TLS peer, including PONGs. A two-second transport
+        # Suspend the whole TLS peer, including PONGs. A six-second transport
         # delay must not be mistaken for a dead ESP connection.
         before=value('local_reconnects',2)
         room.send_signal(signal.SIGSTOP)
         try:
-            fast_wait(lambda:age()>=120,3,'Two-second silent transport delay')
+            fast_wait(lambda:age()>=360,8,'Six-second silent transport delay')
             assert value('network_ui')==0 and value('local_reconnects',2)==before
         finally:room.send_signal(signal.SIGCONT)
         fast_wait(lambda:age()<5 and value('stall_stage')==0,5,'Transport resumes without ESP reset')
@@ -571,14 +571,14 @@ try:
         wait(lambda:value('jitter_count',4)>35000 and age()<5,20,'Reserve before dead-link test')
         room.send_signal(signal.SIGSTOP)
         try:
-            fast_wait(lambda:value('network_state')==1 and value('network_reconnecting')==1,6,'Dead link resets after three-second PONG budget')
+            fast_wait(lambda:value('network_state')==1 and value('network_reconnecting')==1,15,'Dead link resets after twelve-second PONG budget')
             state=dict(kind='silent-link',audio_age_frames=age(),buffer=value('jitter_count',4),
                        radio_fast_baud=value('radio_fast_baud'),pending_action=value('pending_action'),
                        reset_asserted=bool(api.command('READ_MEM IO 42 1')['values'][0]&8))
             # DDRD is I/O0x0a / data0x2a. PD3 output-low asserts reset.
             assert state['reset_asserted'] and state['radio_fast_baud']==0,state
             assert state['pending_action']==0,'Watchdog queued a duplicate reconnect after handing off UART'
-            assert 210<=state['audio_age_frames']<=225,state
+            assert 750<=state['audio_age_frames']<=765,state
             assert value('network_background')==1
             # Rendering after a reset still shows presets, transport and the
             # retained now-playing station, rather than a recovery text page.

@@ -313,6 +313,20 @@ One-bit transport does not increase the rate of source audio generation.
 Quality thresholds are fractions of min(reported PCM capacity, 128,256), so
 expanded RAM does not impose minutes of prebuffering or delay quality promotion.
 Clock correction remains smoothed and limited to +/-5000 ppm.
+
+Native47 (2026-12-18): auto depth steps down by audio left, not by fraction
+of capacity, because the decoded capacity grows several-fold at low depth.
+Under one second left (at most a quarter of capacity) or an underrun goes
+straight to 1-bit; under two seconds (at most half) steps down one depth.
+After any change, other step-downs wait 45 reports (about 3 s at 15 Hz) to see
+whether the new depth catches up; healthy reports during that wait still count
+toward the next promotion (45 at 13/16 of capacity). The per-report fall-rate
+rule is off for native47: at 15 Hz it measured packet jitter. The old levels
+were 3/4 and 1/2 of capacity, so a 9.6 s ring stepped down with 7 s left. A
+radio `Restart` of the same station keeps its depth; other stream starts
+begin at 1-bit. Every change is logged to the journal with its cause and
+buffer level, e.g. `journalctl -u uzenet-radio | grep quality`.
+
 After a depth change, two feedback reports allow delivery to settle before
 a further trend-only downgrade. Low reserve, packet drops and underruns bypass
 this delay. This prevents a single delayed recovery from forcing 3 -> 2 -> 1

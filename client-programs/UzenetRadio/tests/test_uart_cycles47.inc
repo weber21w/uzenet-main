@@ -197,8 +197,25 @@ for variant in range(20):
     assert c.mem[base+unread]==before[unread],(variant,unread)
     unread=(unread+1)%RING_BYTES
 print('PASS: linked scanlines; two independent captures, ring wrap/full/empty, unread canaries, exact256 pixels and PCM writes')
-# Continuous 447443-baud wire, every possible phase, across rendered,
-# ordinary and VSYNC lines. Hardware FIFO holds two bytes, not a packet.
+# The frame guard handles either foreground tail slot without waiting for it.
+# Every backlog and boundary case has the same32-cycle timing budget.
+for tail in (0,1,255,256,RING_BYTES-1):
+ for pending in range(RING_BYTES):
+  for ready in (0,1):
+   slot=pending%2;c=AVR(2,[],(tail+pending)%RING_BYTES,tail,tail_slot=slot)
+   c.mem[symbols['radio_frame_height']]=112;c.mem[symbols['radio_frame_ready']]=ready
+   c.mem[symbols['render_lines_count']]=1
+   def finish_guard(c,pc):
+    if pc==symbols['radio_frame_rx_guard_end']:raise ScanlineComplete
+   c.hook=finish_guard
+   try:c.run('radio_frame_rx_guard')
+   except ScanlineComplete:pass
+   assert c.cycles==32,(tail,pending,ready,c.cycles)
+   assert c.mem[symbols['render_lines_count']]==(112 if ready and pending<512 else 1),(tail,pending,ready)
+print('PASS: RX high-water frame guard, every backlog, selector/wrap/readiness paths, constant32 cycles')
+# Continuous 447443-baud wire: nominal 640 CPU cycles per 8N1 byte. Use
+# 637 cycles conservatively to cover a slightly faster ESP divider, every
+# arrival phase, rendered/ordinary/VSYNC lines, and a two-byte hardware FIFO.
 probe=AVR(2,[1],0,0);probe.run('update_sound')
 assert len(set(render_polls))==1,set(render_polls)
 normal=[]

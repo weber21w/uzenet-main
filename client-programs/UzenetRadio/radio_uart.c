@@ -12,6 +12,8 @@ static uint16_t radio_rx_read_head = (uint16_t)radio_rx_buf;
 static uint16_t radio_rx_read_tail = (uint16_t)radio_rx_buf;
 volatile uint8_t radio_rx_faults;
 volatile uint8_t radio_rx_wrap_epoch;
+/* Foreground sampled high-water mark; the ISR gains no instructions. */
+uint16_t radio_rx_peak;
 
 static uint16_t radio_head_snapshot(void)
 {
@@ -23,7 +25,10 @@ static uint16_t radio_head_snapshot(void)
     do{
         epoch=radio_rx_wrap_epoch;high=bytes[1];low=bytes[0];
     }while(high!=bytes[1] || epoch!=radio_rx_wrap_epoch);
-    return ((uint16_t)high<<8)|low;
+    uint16_t head=((uint16_t)high<<8)|low,tail=radio_rx_read_tail;
+    uint16_t pending=head>=tail?head-tail:RADIO_RX_BYTES-(tail-head);
+    if(pending>radio_rx_peak)radio_rx_peak=pending;
+    return head;
 }
 
 static void radio_publish_tail(uint16_t tail)
@@ -47,7 +52,7 @@ void RadioUartReset(void)
     /* Discard existing bytes without writing the producer's live cursor. */
     radio_rx_read_head=radio_rx_read_tail=radio_head_snapshot();
     radio_publish_tail(radio_rx_read_tail);
-    radio_rx_faults=0u;
+    radio_rx_faults=0u;radio_rx_peak=0u;
 }
 
 int16_t RadioUartPeek(void)

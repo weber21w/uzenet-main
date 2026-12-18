@@ -271,9 +271,7 @@ radio_rx_slot:
 	sts radio_rx_wrap_epoch,r16
 	rjmp radio_rx_wrapped
 radio_rx_no_wrap:
-	.rept 8
-	nop
-	.endr
+    WAIT r16,8
 radio_rx_wrapped:
 	; Foreground writes the inactive slot, then flips one selector byte.
 	; Both selector paths cost 12 cycles, six more than the old masked pair.

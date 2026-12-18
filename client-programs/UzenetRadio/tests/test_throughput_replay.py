@@ -17,9 +17,10 @@ p.add_argument('--elf',type=Path,default=root/'default/UzenetRadio.elf')
 p.add_argument('--output',type=Path,required=True)
 p.add_argument('--depths',default='1,4');p.add_argument('--groups',default='1,30')
 p.add_argument('--frames',type=int,default=180);p.add_argument('--ui',default='normal,static')
+p.add_argument('--sample-percent',type=int,default=100,help='Input sample rate relative to native playback; tests encoded reserve refill headroom')
 p.add_argument('--verify-rejections',action='store_true')
 p.add_argument('--verify-frame-guard',action='store_true')
-a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
+a=p.parse_args();assert 50<=a.sample_percent<=200;a.output.mkdir(parents=True,exist_ok=True)
 sys.path.insert(0,str(a.emulator_source.resolve()/'tools'))
 from cuzebox_api import CUzeBoxApi
 symbols={}
@@ -80,7 +81,7 @@ for bits in map(int,a.depths.split(',')):
     start=api.command('GET_STATE')['frame']
     short_start=value('radio_bench_short_fields',2) if 'radio_bench_short_fields' in symbols else 0
     for frame in range(0,a.frames,group):
-     frames=min(group,a.frames-frame);target=(frame+frames)*786;chunks=[]
+     frames=min(group,a.frames-frame);target=(frame+frames)*786*a.sample_percent//100;chunks=[]
      # Packet boundaries and payloads remain identical at every release
      # cadence. Carry sub-packet sample credit to the following video frame.
      while samples<target:
@@ -97,7 +98,7 @@ for bits in map(int,a.depths.split(',')):
     assert transport['tcp_diag']['backend_to_avr']==wire_bytes,('Replay failed to deliver the complete wire stream',transport,wire_bytes)
     assert not transport['tcp_diag']['rx_queue'] and not transport['tcp_diag']['rx_pending']
     raw=read('radio_probe',26);v=struct.unpack('<8HIHHBB',raw)
-    result=dict(bits=bits,group_frames=group,ui=ui,frames=a.frames,sent_samples=samples,sent_packets=packets,wire_bytes=wire_bytes,
+    result=dict(sample_percent=a.sample_percent,bits=bits,group_frames=group,ui=ui,frames=a.frames,sent_samples=samples,sent_packets=packets,wire_bytes=wire_bytes,
       received_samples=value('audio_received_total',4),accepted_packets=v[6],rx_peak=v[5],processing_max_lines=v[7],processing_lines=v[8],
       first_fault_frame=v[9],first_fault_rx=v[10],first_fault_bits=v[11],first_fault_flags=v[12],
       drop_reasons=dict(zip(('format','capacity','crc','wrapper','credit'),v[:5])),

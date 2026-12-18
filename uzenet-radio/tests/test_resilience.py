@@ -143,5 +143,7 @@ def main():
       proc.terminate(); conn.close(); listener.close()
       out,_=proc.communicate(timeout=3)
       if proc.returncode not in (-15,-9,0): raise AssertionError(out)
-  print("PASS: fallback source state, recent/resume, curated list, restart, diagnostics")
+    # A same-station Restart keeps the earned depth; other starts reset it.
+    assert "stream restart (kept)" in out, out
+  print("PASS: fallback source state, recent/resume, curated list, restart keeps depth, diagnostics")
 if __name__=="__main__": main()

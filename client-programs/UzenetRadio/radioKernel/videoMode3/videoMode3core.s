@@ -323,7 +323,7 @@ radio_render_frame_registers_ready:
 
 
     /* This renderer is fixed non-scrolling/non-overlay. Reuse r10:r11
-     * for the scanline VRAM cursor, avoiding four stack cycles at line end.
+     * for the scanline VRAM cursor, replacing the stack restore with one cycle.
      * Preserve the original 37-cycle frame-entry alignment. */
     lds r6,tile_table_lo
     lds r7,tile_table_hi
@@ -593,9 +593,7 @@ radio_render_rx_publish:
     sts radio_rx_wrap_epoch,r16
     rjmp .Lradio_render_rx_wrapped_first
 .Lradio_render_rx_no_wrap_first:
-    .rept 8
-    nop
-    .endr
+    WAIT r16,8
 .Lradio_render_rx_wrapped_first:
     cp XL,r12
     cpc XH,r13
@@ -618,9 +616,7 @@ radio_render_rx_publish:
     sts radio_rx_wrap_epoch,r16
     rjmp .Lradio_render_rx_wrapped_second
 .Lradio_render_rx_no_wrap_second:
-    .rept 8
-    nop
-    .endr
+    WAIT r16,8
 .Lradio_render_rx_wrapped_second:
     cp XL,r12
     cpc XH,r13

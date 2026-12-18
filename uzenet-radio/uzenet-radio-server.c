@@ -236,6 +236,7 @@ static radio_session_t g_sessions[MAX_SESSIONS];
 
 static radio_session_t *find_session_locked(uint16_t uid, int create);
 static void start_session(uint16_t uid, const char *url, const char *station_hint);
+static void start_session_mode(uint16_t uid, const char *url, const char *station_hint, int keep_quality);
 static const char *quality_policy_name(uint8_t policy);
 static int restart_session(uint16_t uid, int notify_error);
 static int load_user_state_locked(uint16_t uid, uzenet_radio_user_state_t *state);
@@ -1039,6 +1040,10 @@ static int feedback_timeout_locked(radio_session_t *s, uint64_t now)
         return 0;
 
     if(s->sample_rate_policy==UZENET_RADIO_RATE_AUTO){s->sample_rate_high=0u;s->rate_good_reports=0u;}
+    if(s->quality_auto && s->quality_bits!=UZENET_RADIO_MIN_BITS)
+        fprintf(stderr,"[radio] uid %u quality %u -> %u-bit: no buffer report for %llu ms\n",
+                (unsigned)s->uid,(unsigned)s->quality_bits,(unsigned)UZENET_RADIO_MIN_BITS,
+                (unsigned long long)(now-s->last_feedback_ms));
     if(s->quality_auto)s->quality_bits = UZENET_RADIO_MIN_BITS;
     s->quality_good_reports = 0u;
     s->quality_cooldown = 0u;
@@ -2643,7 +2648,10 @@ static int restart_session(uint16_t uid, int notify_error)
         if(notify_error) send_status(uid, UZENET_RADIO_STATUS_ERROR, "NO ACTIVE SOURCE");
         return 0;
     }
-    start_session(uid, source, name);
+    /* Same station after a stall: keep the depth the link earned. The
+     * client's reserve usually covered the stall, and the normal buffer
+     * checks still lower it if the link is now slow. */
+    start_session_mode(uid, source, name, 1);
     return 1;
 }
 
@@ -2793,8 +2801,15 @@ static void handle_buffer_report(uint16_t uid, const uint8_t *payload, uint16_t 
          * remains; promotion needs sustained near-full reserve, not a few
          * quick reports. Other profiles retain their original thresholds. */
         if(s->high_depth_link==7u){
-            critical=reserve_capacity/2u;
-            low=reserve_capacity*3u/4u;
+            /* Demotion levels are seconds of audio left, not fractions of a
+             * capacity that grows several-fold at low depth. Playback only
+             * breaks at empty: below 1s go straight to 1-bit, below 2s step
+             * down one depth, at most once per cooldown so the lower depth
+             * can show whether it catches up. Promotion is unchanged. */
+            critical=UZENET_RADIO_SAMPLE_RATE_47;
+            low=UZENET_RADIO_SAMPLE_RATE_47*2u;
+            if(critical>reserve_capacity/4u)critical=reserve_capacity/4u;
+            if(low>reserve_capacity/2u)low=reserve_capacity/2u;
             stable=reserve_capacity*13u/16u;
             fall_tolerance=reserve_capacity/64u;
             good_reports_required=45u;
@@ -2839,25 +2854,39 @@ static void handle_buffer_report(uint16_t uid, const uint8_t *payload, uint16_t 
         if(s->quality_auto && !paused && (playing ||
            (s->high_depth_link==7u && underrun_happened))){
             uint8_t next_bits = s->quality_bits;
+            const char *why = "";
             if(underrun_happened || buffer_samples < critical){
                 next_bits = UZENET_RADIO_MIN_BITS;
                 s->quality_good_reports = 0u;
+                why = underrun_happened ? "underrun" : "reserve critical";
+            }else if(s->high_depth_link==7u && s->quality_cooldown){
+                /* Native47: let a change settle before stepping again; only
+                 * the critical level and underruns act during the wait.
+                 * Healthy reports still count toward promotion. */
+                --s->quality_cooldown;
+                if(buffer_samples >= stable){
+                    if(s->quality_good_reports < 255u) ++s->quality_good_reports;
+                }else s->quality_good_reports = 0u;
             }else if((buffer_samples < low ||
                       (drop_happened && buffer_samples < target)) &&
                      next_bits > UZENET_RADIO_MIN_BITS){
                 next_bits=next_bits==8u ? 4u : next_bits-1u;
                 s->quality_good_reports = 0u;
+                why = buffer_samples < low ? "reserve low" : "packet drop";
             }else if(s->quality_cooldown){
                 /* Old packets may still be arriving after a depth change.
                  * Give it time to settle before another trend-only demotion.
                  * Low reserve, drops and underruns above remain immediate. */
                 --s->quality_cooldown;
                 s->quality_good_reports = 0u;
-            }else if(had_feedback && buffer_samples < stable &&
+            }else if(s->high_depth_link!=7u && had_feedback && buffer_samples < stable &&
                      trend_per_second < -(int32_t)fall_tolerance &&
                      next_bits > UZENET_RADIO_MIN_BITS){
+                /* Not native47: its 15Hz per-report trend is packet jitter,
+                 * and its time-based low level already leaves 2s. */
                 next_bits=next_bits==8u ? 4u : next_bits-1u;
                 s->quality_good_reports = 0u;
+                why = "reserve falling";
             }else if(buffer_samples >= stable){
                 /* The healthy reserve is the hysteresis boundary. Individual
                  * reports fluctuate with UART/TCP packet timing and the clock
@@ -2868,14 +2897,21 @@ static void handle_buffer_report(uint16_t uid, const uint8_t *payload, uint16_t 
                    next_bits < session_max_bits(s)){
                     next_bits=(next_bits==4u && session_max_bits(s)==8u) ? 8u : next_bits+1u;
                     s->quality_good_reports = 0u;
+                    why = "reserve stable";
                 }
             }else{
                 s->quality_good_reports = 0u;
             }
 
             if(next_bits != s->quality_bits){
+                const unsigned rate=s->high_depth_link==7u?UZENET_RADIO_SAMPLE_RATE_47:
+                    s->sample_rate_high?UZENET_RADIO_SAMPLE_RATE_HIGH:UZENET_RADIO_SAMPLE_RATE;
+                fprintf(stderr,"[radio] uid %u quality %u -> %u-bit: %s; buffer %u/%u samples (%u/%u ms)\n",
+                        (unsigned)uid,(unsigned)s->quality_bits,(unsigned)next_bits,why,
+                        (unsigned)buffer_samples,(unsigned)buffer_capacity,
+                        (unsigned)((uint64_t)buffer_samples*1000u/rate),(unsigned)((uint64_t)buffer_capacity*1000u/rate));
                 s->quality_bits = next_bits;
-                s->quality_cooldown = s->high_depth_link==7u?15u:QUALITY_CHANGE_COOLDOWN;
+                s->quality_cooldown = s->high_depth_link==7u?45u:QUALITY_CHANGE_COOLDOWN;
                 changed_bits = next_bits;
             }
         }
@@ -2912,6 +2948,11 @@ static void stop_session(uint16_t uid)
 }
 
 static void start_session(uint16_t uid, const char *url, const char *station_hint)
+{
+    start_session_mode(uid, url, station_hint, 0);
+}
+
+static void start_session_mode(uint16_t uid, const char *url, const char *station_hint, int keep_quality)
 {
     if(!source_spec_allowed(url)){
         send_status(uid, UZENET_RADIO_STATUS_ERROR,
@@ -2956,7 +2997,11 @@ static void start_session(uint16_t uid, const char *url, const char *station_hin
     ++s->stream_workers;
     ++s->generation;
     s->paused = 0;
-    apply_settings_locked(s, &settings, 1);
+    const uint8_t old_bits=s->quality_bits;
+    apply_settings_locked(s, &settings, !keep_quality);
+    if(s->quality_bits!=old_bits || keep_quality)
+        fprintf(stderr,"[radio] uid %u stream %s: quality %u -> %u-bit\n",(unsigned)uid,
+                keep_quality?"restart (kept)":"start",(unsigned)old_bits,(unsigned)s->quality_bits);
     s->feedback_valid = 0u;
     s->last_feedback_ms = 0u;
     if(!s->credit_valid){s->client_buffer_samples=0u;s->client_buffer_capacity=0u;}

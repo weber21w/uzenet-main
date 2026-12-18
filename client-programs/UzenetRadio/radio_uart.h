@@ -15,6 +15,7 @@ uint8_t *RadioUartBorrowForSd(uint8_t *saved_control);
 void RadioUartReleaseFromSd(uint8_t saved_control);
 /* Sticky diagnostics: bit 0 software overflow; FE0/DOR0/UPE0 hardware errors. */
 extern volatile uint8_t radio_rx_faults;
+extern uint16_t radio_rx_peak;
 #if defined(RADIO_THROUGHPUT_BENCH) && RADIO_THROUGHPUT_BENCH
 uint16_t RadioUartPending(void);
 #endif
