@@ -1,0 +1,30 @@
+Megatris AI11 - hard one-field CPU deadline
+===========================================
+
+The old CPU budget counted candidate placements. That was bounded in work units,
+but individual placement cost varies with board shape and NEXT/HOLD look-ahead,
+so a high skill setting could occasionally consume more than one 60 Hz field.
+
+AI11 makes VSync itself the hard scheduler deadline:
+
+- At the start of every gameplay field, cpuFrameToken records GetVsyncCounter().
+- cpuThink(), cpuEvaluateCandidate(), and cpuHasHoleFreeLanding() repeatedly
+  compare the live VSync counter to that token.
+- If the counter changes, AI yields immediately. A candidate interrupted by
+  VSync is discarded and retried on the next field; partial search state is
+  never committed.
+- Checks are placed around the expensive row scans, drop search, height scan,
+  and NEXT/HOLD landing loops. The unguarded inner helpers are fixed-size tiny
+  operations (at most a tetromino's 4x4 cells or one 22-row compaction).
+- processCpuControls() will not begin or execute a planned AI action after the
+  field deadline has expired.
+- The gameplay scheduler no longer blindly calls WaitVsync(1) after a deadline
+  hit. If VSync already occurred while foreground work was running, the next
+  iteration services controls immediately instead of waiting through another
+  complete field.
+- In CPU-vs-CPU attract mode, first service alternates each field so CPU 0
+  cannot consume every field's spare-time budget before CPU 1 gets a chance.
+
+cpuSkill remains a requested candidate-work budget (1..9), but it is now only a
+maximum. The VSync deadline always takes precedence, so no skill setting is
+allowed to extend AI planning into a second video field.

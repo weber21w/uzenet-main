@@ -1,0 +1,29 @@
+Megatris AI16r2 - runtime SRAM headroom
+=======================================
+
+AI16r1 linked at 3998/4096 bytes of static SRAM, leaving only 98 bytes for the
+AVR runtime stack. avr-size does not include stack usage, so that build was not
+safe despite linking successfully.
+
+AI16r2 keeps the same 8-wide two-ply AI but removes duplicate attract-mode
+planner workspaces:
+
+- One 8-entry packed beam is shared by both CPUs.
+- A CPU owns the beam across as many VSync yields as its search requires.
+- The other attract-mode CPU continues gameplay and waits for planner ownership;
+  when the owner completes its plan the beam is released immediately.
+- Plan execution never retains beam ownership.
+- The unpacked 22-row second-ply board and 10-column contour are shared under
+  the same ownership rule.
+- Normal VS CPU behavior is unchanged because only player 2 uses the planner.
+- Search quality, beam width, HOLD branch, 2-ply depth, strategic modes, action
+  cadence, and the hard one-frame CPU deadline are unchanged.
+
+Expected static SRAM reduction versus AI16r1 is about 374 bytes on AVR:
+- one 8-entry beam copy removed: about 320 bytes
+- one 22-word second-ply board removed: 44 bytes
+- one duplicated 10-byte second contour removed: 10 bytes
+- plus one signed-byte owner variable
+
+Using the reported AI16r1 3998-byte Data figure, the expected result is roughly
+3625 bytes static SRAM, leaving about 471 bytes for stack instead of 98 bytes.

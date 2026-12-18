@@ -1,0 +1,15 @@
+Megatris inline-mixer build fix
+===============================
+
+- SOUND_MIXER now explicitly selects MIXER_TYPE_INLINE instead of numeric 0.
+  Numeric 0 is MIXER_TYPE_VSYNC in the current kernel and requires mix_buf,
+  mix_pos, and mix_bank.
+- SOUND_CHANNEL_5_ENABLE=0 disables the inline mixer's optional PCM channel.
+  Active audio is three wavetable voices plus one LFSR noise voice.
+- MUSIC_ENGINE remains STREAM with STREAM_MUSIC_RAM=0 (bufferless flash).
+- SetTileTable() now casts the generated gconvert tile table to const char * so
+  both signed-char and unsigned-char gconvert output compile without a warning.
+- The active MIDI sources were checked: testrisnt uses channels 0-3, korobeiniki
+  uses 0-2, and ending's only channel-4 event was an inert CC7 initialization; the recovered
+  authoritative MIDI now drops it as well. All active source MIDI is channel 0-3.
+  The mconvert filter remains 255.

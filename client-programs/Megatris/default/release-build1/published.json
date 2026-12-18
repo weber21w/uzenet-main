@@ -1,0 +1,19 @@
+{
+  "id": 23,
+  "room_rom_id": "MEGATR01",
+  "build": 1,
+  "title": "Megatris",
+  "version": "2026-10-24 build 1",
+  "description": "Falling-block puzzle game with solo, local two-player, UzeNet versus and full-strength CPU skills 1-9. Includes graphics, music and sound effects. No SPI RAM required.",
+  "release_notes": "Initial UzeNet release. Preserves full eight-wide two-ply CPU search and evaluation through shared CPU/network memory and lossless used-graphics packing. Requires provisioned UART-v4 firmware saved at 115200 baud. Live uzenet.us test passed 475 synchronized simulation ticks, natural game-over, matching final results and menu return with TLS verification enabled. Debugger-stepped emulator correctness test; physical hardware and real-time latency remain untested. Use this build on both consoles.",
+  "file_name": "MEGATRIS.UZE",
+  "file_size": 61332,
+  "sha256": "b914fa55a503772cdc5247290bb568fe6913be42118f6b2b4d53810120e12768",
+  "published": true,
+  "created_at": 1792888831,
+  "updated_at": 1792888831,
+  "room_rom_id_hex": "4D45474154523031",
+  "download_url": "/api/roms/23/download",
+  "lookup_url": "/api/roms/by-id/4D45474154523031",
+  "updater_compatible": true
+}

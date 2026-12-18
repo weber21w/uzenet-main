@@ -1,0 +1,35 @@
+{
+  "player_names_verified": true,
+  "cpu_online_cpu_transition": true,
+  "passed": true,
+  "owner_ticks": [
+    261,
+    205
+  ],
+  "round_ticks": [
+    [
+      221,
+      240
+    ],
+    [
+      261,
+      205
+    ]
+  ],
+  "continue_verified": true,
+  "lost_reply_recovered": true,
+  "uart_overruns": 0,
+  "stack_gap": [
+    222,
+    228
+  ],
+  "baud": 115200,
+  "garbage_attack_tested": true,
+  "final_result_verified": true,
+  "quit_verified": true,
+  "hardware_tested": false,
+  "rom_sha256": "a403f37a2706d56b79c831aab046bd8354b510b9b867833c74e3a6d01b664e90",
+  "flash_bytes": 61332,
+  "static_sram_bytes": 3693,
+  "live_server_tested": false
+}

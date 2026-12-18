@@ -1,0 +1,240 @@
+--- /mnt/data/megatris_pause_ref/Megatris.c	2026-09-03 23:20:41.000000000 +0000
++++ /mnt/data/megatris_pausework/Megatris.c	2026-09-03 23:32:40.517050642 +0000
+@@ -210,8 +210,12 @@
+ #define CURSOR_TILE 11
+ 
+ #define LOCK_DELAY 31
+-#define AUTO_REPEAT_DELAY 7
+-#define INTER_REPEAT_DELAY 3
++#define DAS_DEFAULT 8
++#define DAS_MIN 1
++#define DAS_MAX 20
++#define APR_DEFAULT 4
++#define APR_MIN 1
++#define APR_MAX 10
+ #define SOFT_DROP_DELAY 3
+ 
+ #define CPU_SKILL_MIN 1
+@@ -323,6 +327,8 @@
+ 					unsigned int lastButtons;
+ 					unsigned char autoRepeatDelay;
+ 					unsigned char interRepeatDelay;
++					unsigned char dasDelay;		// horizontal delayed-auto-shift, in 60 Hz ticks
++					unsigned char aprDelay;		// horizontal auto-repeat period, in 60 Hz ticks
+ 					unsigned char softDropDelay;
+ 					bool kickUp;
+ 					bool useGhostBlock;
+@@ -392,6 +398,10 @@
+ 
+ const char strContinue[] PROGMEM ="RESUME";
+ const char strRestart[] PROGMEM ="RESTART";
++const char strDas[] PROGMEM ="DAS:";
++const char strApr[] PROGMEM ="APR:";
++const char strP1Pause[] PROGMEM ="P1 PAUSE";
++const char strP2Pause[] PROGMEM ="P2 PAUSE";
+ 
+ //import compressed tunes (mconvert output, flash STREAM player)
+ #include "data/music/generated/music-compressed.inc"
+@@ -434,6 +444,10 @@
+ 	
+ 	fields[0].useGhostBlock=true;
+ 	fields[1].useGhostBlock=true;
++	fields[0].dasDelay=DAS_DEFAULT;
++	fields[1].dasDelay=DAS_DEFAULT;
++	fields[0].aprDelay=APR_DEFAULT;
++	fields[1].aprDelay=APR_DEFAULT;
+ 
+ 	SetFontTable(fonts);
+ 	SetTileTable(tetrisTiles);
+@@ -1358,32 +1372,62 @@
+ 
+ 
+ void pause(){
+-	unsigned char option=0,cx=fields[0].left+1,cy=15;
++	unsigned char option=0;
++	unsigned char pauser=(unsigned char)f;
++	unsigned char cx=fields[pauser].left+1;
++	unsigned char cy=14;
+ 	unsigned int c;
+ 
+-
+ 	StopSong();
+-
+ 	restoreFields();
+ 
++	Print(cx+1,cy-1,(pauser==0)?strP1Pause:strP2Pause);
+ 	Print(cx+1,cy,strContinue);
+-	Print(cx+1,cy+1,strRestart);
+-	Print(cx+1,cy+2,strMenu);
+-
+-	while((ReadJoypad(0)&BTN_START));
++	Print(cx+1,cy+1,strDas);
++	PrintByte(cx+5,cy+1,fields[pauser].dasDelay,true);
++	Print(cx+1,cy+2,strApr);
++	PrintByte(cx+5,cy+2,fields[pauser].aprDelay,true);
++	Print(cx+1,cy+3,strRestart);
++	Print(cx+1,cy+4,strMenu);
+ 
+-	SetTile(cx,cy+option,CURSOR_TILE); //draw new cursor
++	while(ReadJoypad(pauser)&BTN_START);
++	SetTile(cx,cy+option,CURSOR_TILE);
+ 
+ 	while(1){
+-		c=ReadJoypad(0);
+-	
++		c=ReadJoypad(pauser);
++
++		if(c&BTN_LEFT){
++			if(option==1 && fields[pauser].dasDelay>DAS_MIN){
++				fields[pauser].dasDelay--;
++				PrintByte(cx+5,cy+1,fields[pauser].dasDelay,true);
++				TriggerFx(1,0x90,true);
++			}else if(option==2 && fields[pauser].aprDelay>APR_MIN){
++				fields[pauser].aprDelay--;
++				PrintByte(cx+5,cy+2,fields[pauser].aprDelay,true);
++				TriggerFx(1,0x90,true);
++			}
++			while(ReadJoypad(pauser)!=0);
++		}
++
++		if(c&BTN_RIGHT){
++			if(option==1 && fields[pauser].dasDelay<DAS_MAX){
++				fields[pauser].dasDelay++;
++				PrintByte(cx+5,cy+1,fields[pauser].dasDelay,true);
++				TriggerFx(1,0x90,true);
++			}else if(option==2 && fields[pauser].aprDelay<APR_MAX){
++				fields[pauser].aprDelay++;
++				PrintByte(cx+5,cy+2,fields[pauser].aprDelay,true);
++				TriggerFx(1,0x90,true);
++			}
++			while(ReadJoypad(pauser)!=0);
++		}
++
+ 		if(c&(BTN_START|BTN_A|BTN_B)){
+-		
+-			while(ReadJoypad(0)!=0); //wait for key release
+-		
++			while(ReadJoypad(pauser)!=0);
++
+ 			if(option==0){
+ 				restoreFields();
+-	
++
+ 				for(cy=2;cy<FIELD_HEIGHT;cy++){
+ 					for(cx=0;cx<FIELD_WIDTH;cx++){
+ 						if(fields[0].surface[cy][cx]!=0){
+@@ -1392,75 +1436,51 @@
+ 						if(fields[1].surface[cy][cx]!=0){
+ 							SetTile(fields[1].left+cx,fields[1].top+cy,fields[1].surface[cy][cx]);
+ 						}
+-					}				
++					}
+ 				}
+-				
++
+ 				f=1;
+ 				updateGhostPiece(false);
+ 				f=0;
+ 				updateGhostPiece(false);
++				f=pauser;
++
++				/* Do not inherit held horizontal movement across the pause. */
++				fields[pauser].autoRepeatDelay=0;
++				fields[pauser].interRepeatDelay=0;
++				fields[pauser].lastButtons=0;
+ 
+ 				ResumeSong();
+ 				return;
+-			}else if(option==1){
++			}else if(option==3){
+ 				fields[0].gameOver=true;
+ 				restart=true;
++				f=pauser;
+ 				return;
+-			}else{
++			}else if(option==4){
+ 				fields[0].gameOver=true;
+ 				goMenu=true;
++				f=pauser;
+ 				return;
+-			}		
++			}
+ 		}
+-	
+ 
+ 		if(c&BTN_UP || c&BTN_DOWN || c&BTN_SELECT){
+-			RestoreTile(cx,cy+option); //erase old cursor
++			RestoreTile(cx,cy+option);
+ 			TriggerFx(1,0x90,true);
+ 
+ 			if(c&BTN_UP){
+-				if(option==0){
+-					option=2;
+-				}else{
+-					option--;
+-				}
+-
+-			}else if(c&BTN_DOWN || c&BTN_SELECT){
+-				if(option==2){
+-					option=0;
+-				}else{
+-					option++;
+-				}
++				if(option==0) option=4;
++				else option--;
++			}else{
++				if(option==4) option=0;
++				else option++;
+ 			}
+-		
+-			SetTile(cx,cy+option,CURSOR_TILE); //draw new cursor
+-			while(ReadJoypad(0)!=0); //wait for key release
+-		}	
+-	}
+-
+-
+-
+-
+-
+-	/*
+-	//wait for key release
+-	while((ReadJoypad(0)&BTN_START));
+ 
+-	unsigned int c;
+-	while(1){
+-		c=ReadJoypad(0);
+-
+-		if(c&BTN_START){
+-			//wait for key release
+-			while((ReadJoypad(0)&BTN_START));	
+-			break;	
++			SetTile(cx,cy+option,CURSOR_TILE);
++			while(ReadJoypad(pauser)!=0);
+ 		}
+-		
+ 	}
+-
+-
+-	ResumeSong();
+-	*/
+ }
+ 
+ // ---------------------------------------------------------------------------
+@@ -1833,7 +1853,7 @@
+ 
+ 	//process left-right-down
+ 	if(joy&BTN_RIGHT){
+-		if(!(fields[f].lastButtons&BTN_RIGHT) || (fields[f].autoRepeatDelay>AUTO_REPEAT_DELAY && fields[f].interRepeatDelay>INTER_REPEAT_DELAY)){		
++		if(!(fields[f].lastButtons&BTN_RIGHT) || (fields[f].autoRepeatDelay>=fields[f].dasDelay && fields[f].interRepeatDelay>=fields[f].aprDelay)){		
+ 			dispX=1;
+ 
+ 		}
+@@ -1841,7 +1861,7 @@
+ 	}
+ 	
+ 	if(joy&BTN_LEFT){
+-		if(!(fields[f].lastButtons&BTN_LEFT) || (fields[f].autoRepeatDelay>AUTO_REPEAT_DELAY && fields[f].interRepeatDelay>INTER_REPEAT_DELAY)){		
++		if(!(fields[f].lastButtons&BTN_LEFT) || (fields[f].autoRepeatDelay>=fields[f].dasDelay && fields[f].interRepeatDelay>=fields[f].aprDelay)){		
+ 			dispX=-1;
+ 			
+ 		}

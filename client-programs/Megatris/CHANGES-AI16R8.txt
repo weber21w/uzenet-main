@@ -1,0 +1,17 @@
+Megatris AI16r8 - fixed level-10 CPU-vs-CPU
+============================================
+
+CPU-vs-CPU matches now run at a fixed level 10 so the incremental 2-ply
+planner has enough wall-clock time to finish decisions as stacks get taller.
+
+- Genetic trainer: P1/P2 start at CPU_VS_CPU_LEVEL (10).
+- Attract/demo CPU-vs-CPU: temporarily sets both levels to 10 and restores the
+  user's P1/P2 selections when the demo exits.
+- While demoMode is active (trainer and attract), normal every-10-lines level
+  progression is suppressed, so long matches stay at level 10 instead of
+  eventually accelerating back toward levels 20-30.
+- Human single-player, human VS CPU, and ordinary VS games retain normal level
+  selection and progression.
+
+This changes only CPU-vs-CPU gravity/level pacing; AI skill, 2-ply beam width,
+reachability, action cadence, genes, fitness, garbage, and scoring are unchanged.

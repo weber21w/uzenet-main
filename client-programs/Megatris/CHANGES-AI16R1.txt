@@ -1,0 +1,20 @@
+Megatris AI16r1 - SRAM-safe 8-wide two-ply beam
+================================================
+
+AI16's two-player 8-wide beam stored every retained 22x10 occupancy board as
+22 unsigned ints (44 bytes). Sixteen persistent beam entries therefore used
+704 bytes just for row boards, which pushed the ATmega644 build about 70 bytes
+over its 4096-byte SRAM region.
+
+AI16r1 preserves the full 8-wide beam and multi-frame search behavior but packs
+each 220-bit board into 28 bytes. Five groups of four 10-bit rows are packed
+into five bytes each, plus three bytes for the final two rows.
+
+Because CPU-vs-CPU attract mode can suspend either CPU during second-ply search,
+each CPU keeps one 44-byte persistent unpacked current-beam board. Net SRAM
+recovery is 256 - 88 = 168 bytes versus AI16.
+
+The packing/unpacking is fixed-cost and is verified with 1000 deterministic
+22-row round trips. The hard VSync deadline, 8-wide beam, HOLD branching,
+BUILD/BALANCED/SURVIVE strategy, action cadence, and all gameplay behavior are
+otherwise unchanged.

@@ -1,0 +1,1 @@
+#define MT_NET_COMPAT 0x01473ba7UL

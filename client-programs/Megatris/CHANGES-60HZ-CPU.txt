@@ -1,0 +1,122 @@
+NOTE: The early -f60 reconstruction chain described below was corrected in AI14: authoritative MIDI is now 120 PPQ / 240 BPM / 8 ticks per 60 Hz frame and uses stock midiconv timing.
+
+Megatris 60 Hz + bounded CPU opponent
+=====================================
+
+60 Hz conversion
+----------------
+- Mode 1 now builds with MODE1_FAST_VSYNC=1, so WaitVsync(1) advances at the
+  normal Uzebox 60 Hz field cadence.
+- Gameplay remains one state-machine update per video field.
+- Gravity delays were converted from 30 Hz ticks to 60 Hz ticks, including
+  the level 29/30 minimum-gravity case.
+- Lock delay, DAS/auto-repeat, inter-repeat, soft drop, lock flashing,
+  line-clear animation timing, T-spin/Tetris/back-to-back effects, and
+  game-over waits were rescaled to preserve approximately the original
+  real-time behavior.
+
+VS CPU
+------
+- The existing VS CPU menu entry is now a real CPU-opponent mode rather than
+  another two-controller game.
+- The CPU searches legal rotations/columns incrementally and never performs a
+  full placement search in a single video tick.
+- Options now has CPU WORK, adjustable from 1 to 8.  The value is the maximum
+  number of candidate placements evaluated by the CPU opponent per 60 Hz tick.
+- Default CPU WORK is 4.  Higher values finish planning sooner; lower values
+  reduce per-frame AI work but make the CPU react more slowly.
+- Once a plan is ready, the CPU performs at most one rotate/move action per
+  tick before hard-dropping when aligned.
+
+Validation
+----------
+- Megatris.c passes a host GCC GNU99 syntax check with signed-char semantics.
+- The only warning from that check is the pre-existing unused local variable
+  'x' in updateFields().
+- An AVR link/build was not performed in this isolated package because the
+  Uzebox kernel tree and avr-gcc toolchain are external to the uploaded game.
+
+Pass 2: garbage alignment + stronger bounded CPU evaluation
+------------------------------------------------------------
+- Added GARBAGE_ALIGNMENT_PROBABILITY=72 and per-field lastHole state.
+- Garbage now reuses the previous hole on 72% of alignment decisions.  On the
+  remaining 28%, it chooses a fresh random hole; that random choice may happen
+  to equal the previous hole, matching Alec's original proposed algorithm.
+- Garbage hole selection now uses FIELD_WIDTH (10 columns) instead of %9, which
+  previously made the rightmost field column impossible as a garbage hole.
+- The first garbage line uses a random hole; lastHole is then valid for later
+  lines.
+- CPU placement evaluation now simulates completed-row removal before measuring
+  the resulting board.
+- Covered holes are strongly penalized.  An open single-column Tetris well is
+  treated separately and can be rewarded; it is not misclassified as a hole.
+- CPU still scores aggregate height, maximum height and bumpiness.
+- Added cheap NEXT/HOLD contour look-ahead: the evaluator checks whether either
+  available future piece has at least one landing that creates no covered hole.
+- CPU planning now also searches the HOLD alternative and can actually use HOLD.
+  The alternate search consumes the same CPU WORK candidate budget, so per-tick
+  AI work remains bounded.
+- If HOLD is empty, selecting it promotes NEXT normally; issueNewBlock() resets
+  the search and the CPU replans the newly active piece using the now-known next
+  preview.
+- The new evaluator uses a 22-row bitmask scratch board on the stack rather than
+  adding a second full field to SRAM.
+
+Asset/music pass:
+- Replaced data/graphics.png with the supplied compact 240x368 sheet and made it
+  a lossless PNG-8 source suitable for gconvert.
+- Graphics now deduplicate to 411 6x8 tiles instead of 450; including RLE map
+  changes this removes 1,924 bytes of graphics data.
+- Made gconvert an explicit normal-build dependency and added graphics/music/
+  assets targets.
+- Recovered MIDI Type-0 source files from the surviving raw midiconv .inc data.
+- Added make recover-midi and tools/recover_music_midi0.py.
+- Added MIDI0 -> midiconv -f60 -> mconvert dependency chain.
+- Switched runtime music to MUSIC_ENGINE=STREAM, STREAM_MUSIC_RAM=0 and a single
+  compressed flash include containing both gameplay songs and ending music.
+- Active music payload is 3,427 bytes vs 6,413 raw bytes, saving 2,986 bytes.
+- Fixed the options song upper bound to the two implemented gameplay songs.
+
+CPU SKILL / ADAPTIVE VS CPU PASS
+--------------------------------
+- VS CPU now exposes nine skill levels directly on the title menu as
+  "VS CPU  X" (X = 1..9).
+- While VS CPU is selected, BTN_LEFT / BTN_RIGHT changes the skill level.
+- The displayed skill is also the hard per-60-Hz-tick AI search budget:
+  skill 1 evaluates at most 1 candidate placement per tick; skill 9 at most 9.
+  This preserves the bounded-work CPU design while making the nine levels
+  progressively quicker at completing the same placement search.
+- After a completed VS CPU match, the next match adapts automatically:
+    human win  -> CPU skill +1 (capped at 9)
+    human loss -> CPU skill -1 (floored at 1)
+- Restarting or leaving a match through the pause menu does not change skill.
+- The old separate CPU WORK item was removed from Options because CPU work is
+  now the visible VS CPU skill setting.
+
+Per-player pause controls pass:
+- START now opens an in-game menu owned by the human player who pressed it.
+- P1 uses controller 1; P2 uses controller 2 to navigate its own pause menu.
+- Each player has independent DAS and APR timing, persistent across restarts/matches.
+- Defaults preserve the prior 60 Hz horizontal timing: DAS 8 ticks, APR 4 ticks.
+- Pause menu: RESUME / DAS / APR / RESTART / MENU.
+- DAS range 1..20 ticks; APR range 1..10 ticks. Lower values are faster.
+- Resuming clears horizontal repeat state so held input cannot inherit a pre-pause delay.
+
+30-second attract/demo pass:
+- The title loop is now synchronized to WaitVsync(1), giving it a real 60 Hz
+  clock instead of a CPU-speed-dependent busy loop.
+- After 1,800 inactive title frames (30 seconds), Megatris automatically starts
+  a CPU-vs-CPU attract match.
+- Any input on either controller resets the title idle timer.
+- Any input on either controller while the demo is running immediately returns
+  to the title; the dismissing button is consumed before normal menu input resumes.
+- Demo mode is silent: gameplay music is never started and every TriggerFx call
+  goes through a small demo-aware wrapper that suppresses effects in attract mode.
+- The existing bounded AI was generalized from field 1 to the currently active
+  field and now keeps one compact search state per field, allowing both sides to
+  think independently in CPU-vs-CPU play.
+- Both demo players use the currently selected CPU skill. Each AI remains bounded
+  to that skill's candidate-evaluation budget per 60 Hz tick.
+- Demo wins/losses do not alter the adaptive VS CPU skill.
+- Natural demo game-over skips the normal game-over music/animation/continue menu
+  and returns directly to the title.

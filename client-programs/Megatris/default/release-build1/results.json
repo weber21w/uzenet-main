@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "server": "uzenet.us",
+  "transport": "Room mutual TLS and authenticated UDP",
+  "matched_ticks": 475,
+  "roles": [
+    1,
+    2
+  ],
+  "natural_game_over": true,
+  "final_result_verified": true,
+  "menu_return": true,
+  "rom_sha256": "b914fa55a503772cdc5247290bb568fe6913be42118f6b2b4d53810120e12768",
+  "emulator_sha256": "ba96db47efcd68884f22e143a1776934b7668681138e1daa2f72fd54984741a0",
+  "hardware_tested": false,
+  "certificate_slots": [
+    3,
+    4
+  ],
+  "server_verification": true
+}

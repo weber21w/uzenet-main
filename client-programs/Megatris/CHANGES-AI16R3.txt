@@ -1,0 +1,9 @@
+Megatris AI16r3 - trimmed graphics / flash recovery
+
+- Uses the supplied 240x368 graphics.png without the UZENET EDITION subtitle or DISCONNECT icon.
+- Returns to the compact 411-tile sheet (39 fewer 6x8 tiles than AI16r2).
+- map_main is rows 9..36 and map_title is the subtitle-free rows 37..45.
+- Uses compact 5x2 Tetris, 5x3 B2B, and one-line T-spin result maps.
+- Old four-frame spark maps are intentionally not emitted; the result panels are drawn directly.
+- HOLD returns to the sheet's left/right top boxes; three NEXT previews use the center lane and are restored after animations.
+- AI16r2 8-wide, 2-ply shared-workspace AI and SRAM headroom changes are unchanged.

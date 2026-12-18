@@ -1,0 +1,157 @@
+/* Game client + actual UART-v4 ESP endpoint, with timed UART and a peer.
+ * No sockets or accounts are needed; the reliable radio layer is exercised. */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "un_endpoint.h"
+#include "../mt_network.c"
+static u8 missing_names;
+static char name_tiles[2][13];
+static unsigned name_draws;
+void PrintChar(int x,int y,char c) {
+    assert(y==27 && ((x>=2 && x<14) || (x>=28 && x<40)));
+    name_tiles[x>=28][x-(x>=28?28:2)]=c; ++name_draws;
+}
+static UnEndpoint endpoint;
+static UrClient client;
+static UrGame game;
+static UnRx command;
+static MT_Netplay local,peer;
+static u8 clock_crossed;
+static unsigned millis,rx_head,rx_tail,tx_head,tx_tail,requests,dropped;
+static u8 rx_wire[64],tx_wire[8],discard,drop_done,entered_sent,mute_entry;
+static u8 peer_tx[MT_NET_PACKET],peer_length;
+static unsigned compared,records;
+u16 GetVsyncCounter(void) { return (u16)(millis/17u); }
+void um_drive(u8 low) { (void)low; }
+u8 um_pin(void) { return net.serial.phase!=UM_LOW_ACK; }
+u8 UartUnreadCount(void) { return (u8)((rx_head-rx_tail)&63u); }
+u8 IsUartRxBufferEmpty(void) { return rx_head==rx_tail; }
+s16 UartReadChar(void) {
+    if(rx_head==rx_tail) return -1;
+    u8 v=rx_wire[rx_tail];rx_tail=(rx_tail+1u)&63u;
+    /* Finish an input reply on the next VSync, after Poll sampled time. */
+    if(!clock_crossed && v==UN_DELIM && net.serial.rx.count==12u &&
+       (net.op==UM_INPUT_SEND || net.op==UM_INPUT_READ)) {
+        millis+=17u;clock_crossed=1;
+    }
+    return v;
+}
+s8 UartSendChar(u8 byte) {
+    unsigned next=(tx_head+1u)&7u;if(next==tx_tail)return -1;
+    tx_wire[tx_head]=byte;tx_head=next;return 0;
+}
+void un_put(u8 byte) {
+    if(discard) return;
+    unsigned next=(rx_head+1u)&63u;assert(next!=rx_tail);
+    rx_wire[rx_head]=byte;rx_head=next;
+}
+#include "../../../custom-firmware/tests/input_stream_radio.h"
+u8 ue_start(const u8 config[19],u32 time) {
+    (void)time;assert(!memcmp(config,"MEGATR01",8));assert(config[18]==4);
+    u32 compat;memcpy(&compat,config+8,4);assert(compat==MT_NET_COMPAT);
+    stream_init(4);
+    client.state=UC_READY;client.peer=0;client.services.active=client.services.ready=1;
+    client.peers[1].known=1;client.peers[1].mask=2;
+    client.services.known=missing_names?0:3;
+    client.services.length[0]=5;memcpy(client.services.names[0],"Alice",5);
+    client.services.length[1]=16;memcpy(client.services.names[1],"LongOpponentName",16);
+    u32 seed=0x12345678UL;memcpy(client.seed,&seed,4);return 0;
+}
+static void uart_tick(void) {
+    for(unsigned i=0;i<11u && tx_head!=tx_tail;i++) {
+        u8 byte=tx_wire[tx_tail];tx_tail=(tx_tail+1u)&7u;
+        unsigned n=un_receive(&command,byte);
+        if(n) {
+            assert(command.data[0]==UM_REQUEST);requests++;
+            assert(command.data[2]!=UM_EXCHANGE && command.data[2]!=UM_REPLAY_READ);
+            discard=(u8)(!drop_done && command.data[2]==UM_INPUT_SEND);
+            if(discard) { drop_done=1;dropped++; }
+            ue_command(&endpoint,&game,&client,command.data+1,(u8)(n-1u),millis);
+            discard=0;
+        }
+    }
+    if(net.serial.phase==UM_ENTRY && !entered_sent && !mute_entry) {
+        const u8 entered[10]={'U','N',4,2,0xe5,1,0,7,6,40};
+        un_send(0x80,entered,10);entered_sent=1;
+    }
+    if(client.services.barrier_wait) {
+        client.services.barrier[1]=client.services.barrier[0];
+        client.services.barrier[1].mask=2;client.services.barrier_send=0;
+    }
+}
+static u16 model[2][2];
+static u8 context;
+u8 MT_GameStep(u8 p,u16 buttons,u8 credit) { model[context][p]+=buttons+credit; compared++;return 0; }
+u16 MT_GameHash(u8 p) { return model[context][p]; }
+u8 MT_GameLost(u8 p) { (void)p;return 0; }
+static void radio_tick(void) {
+    context=1;
+    if(!peer_length)peer_length=MT_NetplayFlush(&peer,peer_tx);
+    if(peer_length && stream_submit(peer_tx))peer_length=0;
+    stream_tick();
+    u8 packet[MT_NET_PACKET];
+    if(stream_read(packet)) {
+        assert(MT_NetplayReceive(&peer,packet,sizeof packet));
+        MT_NetplayRemote(&peer,packet);assert(!peer.state);records++;
+    }
+    context=0;
+}
+static void advance(MT_Netplay *play,u8 seat) {
+    context=seat;MT_NetplayCaptureLocalInput(play,play->local_tick%3?BTN_LEFT:BTN_A);
+    context=0;
+}
+int main(int argc,char **argv) {
+    (void)argv;missing_names=argc>1;
+    u8 started=0;
+    MT_NetworkBegin();
+    for(millis=0;millis<30000;millis++) {
+        MT_NetworkPoll(&local);uart_tick();MT_NetworkPoll(&local);
+        if(MT_NetworkPhase()==MT_NET_ROOM && !started) {
+            assert(MT_NetworkSeed()==0x12345678UL && local.role==1);
+            MT_NetplayInit(&peer,2);
+            MT_NetworkLoaded();started=1;
+        }
+        if(MT_NetworkPhase()==MT_NET_PLAY && millis%17u==0) { advance(&local,0);advance(&peer,1); for(u8 i=0;i<4;i++) MT_NetworkRemote(&local); }
+        /* The relay injects delay, reordering and packet loss. */
+        if(started) radio_tick();
+        assert(MT_NetworkPhase()!=MT_NET_ERROR);
+    }
+    if(missing_names) assert(!name_draws);
+    else assert(name_draws==24 && !strcmp(name_tiles[0],"ALICE       ") && !strcmp(name_tiles[1],"LONGOPPONENT"));
+    assert(started && compared>1000 && dropped==1 && records>10);
+    assert(clock_crossed);
+    printf("UART-v4 endpoint: %u requests, %u verified owner/replica steps, %u records; lost reply recovered\n",requests,compared,records);
+    unsigned deadline=millis+6000;
+    for(;millis<deadline && MT_NetworkPhase()!=MT_NET_ERROR;millis++) { MT_NetworkPoll(&local);uart_tick(); }
+    assert(MT_NetworkPhase()==MT_NET_ERROR);
+    net.phase=MT_NET_ROOM;MT_NetworkLoaded();millis+=301u*17u;
+    MT_NetworkPoll(&local);assert(MT_NetworkPhase()==MT_NET_ERROR);
+    MT_NetworkClose();assert(MT_NetworkPhase()==MT_NET_OFF);
+    rx_head=rx_tail=tx_head=tx_tail=0;mute_entry=1;MT_NetworkBegin();
+    deadline=millis+3000;
+    for(;millis<deadline && MT_NetworkPhase()!=MT_NET_ERROR;millis++) { MT_NetworkPoll(&local);uart_tick(); }
+    assert(MT_NetworkPhase()==MT_NET_ERROR);
+    /* Empty names clear the full span, unsafe bytes cannot index past the
+     * font, and malformed replies cannot draw into the tilemap. */
+    net.phase=MT_NET_FENCE;net.ready=0;net.op=UM_NAME_GET;
+    u8 empty[]={UM_REPLY,0,UM_OK,0,0,0};
+    memcpy(net.serial.rx.data,empty,sizeof(empty));accept(&local,sizeof(empty));
+    assert(!strcmp(name_tiles[0],"            ") && net.ready==1);
+    u8 unsafe[]={UM_REPLY,0,UM_OK,1,5,0,'a',0,0xff,'9','z'};
+    net.op=UM_NAME_GET;memcpy(net.serial.rx.data,unsafe,sizeof(unsafe));accept(&local,sizeof(unsafe));
+    assert(!strcmp(name_tiles[1],"A  9Z       ") && net.ready==2);
+    unsigned draws=name_draws;
+    for(unsigned kind=0;kind<4;kind++) {
+        net.phase=MT_NET_FENCE;net.ready=1;net.op=UM_NAME_GET;
+        memcpy(net.serial.rx.data,unsafe,sizeof(unsafe));
+        if(kind==0)net.serial.rx.data[3]=0;
+        if(kind==1)net.serial.rx.data[4]=25;
+        if(kind==2)net.serial.rx.data[5]=1;
+        accept(&local,sizeof(unsafe)-(kind==3));
+        assert(net.phase==MT_NET_ERROR && name_draws==draws);
+    }
+    puts("Names: truncation, uppercase, padding, invalid bytes/replies, optional timeout OK");
+    puts("Entry/barrier/peer timeouts and immediate owner input delivery: OK");
+    return 0;
+}

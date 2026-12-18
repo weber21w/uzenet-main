@@ -1,0 +1,22 @@
+Megatris AI16r4 - corrected trimmed extended graphics
+==================================================
+
+AI16r3 incorrectly treated the supplied art as the older compact layout.
+AI16r4 restores the AI16r2/AI15 extended layout and uses the supplied 240x384
+indexed graphics sheet exactly.
+
+Kept:
+- three simultaneous NEXT previews in the tall center area
+- dedicated center HOLD boxes
+- dedicated garbage/status animation panels
+- all three 6x3 TETRIS animation frames
+- T-SPIN SINGLE, DOUBLE and TRIPLE 6x3 panels
+- all three 6x3 BACK-TO-BACK animation frames
+
+Removed by the supplied source sheet:
+- UZENET EDITION subtitle/font graphics
+- unused DISCONNECT icon
+
+The animation runtime is the AI16r2/AI15 version: B2B uses the HOLD panel,
+Tetris/T-spin use the garbage/status panel, and all three NEXT previews stay
+visible while those animations run.

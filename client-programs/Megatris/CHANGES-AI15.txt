@@ -1,0 +1,12 @@
+Megatris AI15 - Uzenet presentation / game-over cleanup
+=========================================================
+
+- Replaced data/graphics.png with the later 240x384 Uzenet-edition indexed sheet.
+- gconvert now extracts the Uzenet 6x3 Tetris, T-SPIN SINGLE/DOUBLE/TRIPLE, and BACK-TO-BACK panels as RLE maps.
+- map_main uses the Uzenet center layout with three NEXT previews, center HOLD boxes, and dedicated garbage/status panels; the solid source row 35 is included as the 28th screen row for complete RestoreTile coverage.
+- HOLD moved to x=14/22, y=21 as in the Uzenet layout. Three NEXT pieces occupy x=14/22, y=12..19.
+- NEXT redraw clears only its 4x8 piece well, preserving the static NEXT/HOLD/GARBAGE artwork.
+- BACK-TO-BACK now animates in the HOLD panel; the held piece is restored afterward. HOLD changes made during the B2B animation update state without overwriting the animation.
+- Tetris and T-spin use the later dedicated 6x3 Uzenet graphics in the garbage/status panel instead of the earlier spark/text combination.
+- Single-player game-over statistics are cleared and laid out vertically. A new significant-digit renderer avoids PrintInt/PrintLong fixed-width overlap and prevents leading/overflow digits from appearing over labels or outside the field.
+- AI hard-frame deadline, fast row/contour collision, 3-piece queue, matched VS bags, scoring, garbage cancellation, ghost piece, corrected MIDI timing, inline 4-channel mixer, and normal avr-size output are unchanged.
