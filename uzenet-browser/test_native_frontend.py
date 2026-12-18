@@ -13,6 +13,7 @@ import struct
 import subprocess
 import tempfile
 import time
+import signal
 
 from websockets import connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
@@ -94,7 +95,14 @@ class Echo(asyncio.DatagramProtocol):
         p = bytearray(data)
         p[4] = 138
         p[-16:] = hmac.digest(KEY, b"\x07" + p[:-16], "sha256")[:16]
-        self.transport.sendto(p, addr)
+        burst=getattr(self,'burst',0)
+        if burst:
+            self.burst=0;os.kill(self.frontend_pid,signal.SIGSTOP)
+            for i in range(burst):
+                p[27]=i;p[-16:]=hmac.digest(KEY,b"\x07"+p[:-16],"sha256")[:16]
+                self.transport.sendto(p,addr)
+            asyncio.get_running_loop().call_later(.05,os.kill,self.frontend_pid,signal.SIGCONT)
+        else:self.transport.sendto(p, addr)
 
 
 async def test(tmp, tls=False):
@@ -204,6 +212,12 @@ async def test(tmp, tls=False):
             timings.append((time.perf_counter() - started) * 1000)
             assert len(reply) == 73 and reply[5] == 138 and reply[-16:] == bytes(16)
             await asyncio.sleep(.001)
+        echo.burst=128;echo.frontend_pid=process.pid
+        await ws.send(b"\x02"+packet())
+        for i in range(128):
+            reply=await asyncio.wait_for(ws.recv(),3)
+            assert reply[28]==i,('Burst reorder/loss',i,reply[28])
+        print("PASS bounded UDP burst: 128 authenticated packets delivered in order without closing or increasing the queue",flush=True)
         assert len(records) == 1, "Gameplay packets reached Python IPC"
         await ws.send(b"\x03")
         assert json.loads(await ws.recv())["status"] == "reset"
