@@ -1,0 +1,4 @@
+NAME=Espressif AT 1.7
+VERSION=AT 1.7 / NONOS SDK 3.x
+TARGET=ESP8266
+NOTES=Place matching .bin files here
