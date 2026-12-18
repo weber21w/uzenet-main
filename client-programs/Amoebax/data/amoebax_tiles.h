@@ -1,0 +1,27 @@
+#ifndef AMOEBAX_TILES_H
+#define AMOEBAX_TILES_H
+#include <uzebox.h>
+#ifdef __AVR__
+#include <avr/pgmspace.h>
+#endif
+#define AX_TILE_BLANK 0u
+#define AX_TILE_FONT_BASE 1u
+#define AX_TILE_CONN_BASE 43u
+#define AX_TILE_CONN_STRIDE 16u
+#define AX_TILE_ANIM_BASE 123u
+#define AX_TILE_ANIM_STRIDE 12u
+#define AX_TILE_GHOST_BASE 183u
+#define AX_TILE_HARD_BASE 187u
+#define AX_TILE_PREVIEW_BASE 191u
+#define AX_TILE_PREVIEW_STRIDE 4u
+#define AX_TILE_ARROW 211u
+#define AX_TILE_GARBAGE_ICON 212u
+#define AX_TILE_ATTACK_ORB_BASE 213u
+#define AX_TILE_ATTACK_ORB AX_TILE_ATTACK_ORB_BASE
+#define AX_TILE_ATTACK_ORB_TILES_PER_FRAME 4u
+#define AX_TILE_ATTACK_ORB_FRAMES 2u
+#define AX_TILE_WELL_BASE 221u
+#define AX_TILE_COUNT 231u
+#define AX_TILE_PIECE_BASE AX_TILE_CONN_BASE
+extern const char amoebax_tiles[] PROGMEM;
+#endif

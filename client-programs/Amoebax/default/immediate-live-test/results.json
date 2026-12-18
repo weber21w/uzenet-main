@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "advances_per_120_fields": [
+    120,
+    119
+  ],
+  "paused_peer_local_updates": 20,
+  "final": [
+    {
+      "phase": 5,
+      "captured": 526,
+      "played": 502,
+      "failed": 0,
+      "queued": 1,
+      "transmitted": 524
+    },
+    {
+      "phase": 5,
+      "captured": 505,
+      "played": 502,
+      "failed": 0,
+      "queued": 0,
+      "transmitted": 504
+    }
+  ],
+  "hardware_tested": false,
+  "tls_client_certificates_verified": true
+}

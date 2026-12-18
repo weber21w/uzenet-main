@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "local_ticks": [
+    960,
+    958
+  ],
+  "final_verified": true,
+  "lost_reply_recovered": true,
+  "uart_overruns": 0,
+  "stack_gap": [
+    123,
+    123
+  ],
+  "boot_baud": 9600,
+  "baud": 57600,
+  "at_bootstrap": true,
+  "hardware_tested": false,
+  "backend": "two actual AVR ROMs / real ESP endpoint / in-process peer delivery"
+}
