@@ -1,0 +1,63 @@
+UZNETBENCH protocol version1
+Single padded UZE. This text is its concatenated dependency payload; no runtime
+SD files are required. Existing ESP firmware/provisioning is retained.
+All integers little-endian. CRC32 is IEEE/zlib, initial/final XOR0xffffffff.
+HELLO20: UZH1,baud:u32,F_CPU:u32,payload:u16,flags:u16,crc:u32.
+Flags: bit0 TLS,bit1 optional feature policy selected,bit2 UDP. TLS+UDP invalid.
+CMD32: UZC1,phase:u8,mode:u8,reserved:u16,download_blocks:u32,upload_blocks:u32,
+upload_wire_rate:u32,timeout_ms:u32,seed:u32,crc:u32. Mode0 ends,1 downloads,
+2 uploads,3 duplex. READY12: UZA1,phase:u8,mode:u8,zero:u16,crc:u32.
+DATA528: UZD1 or UZU1,phase:u8,zero:u8,sequence:u32,length:u16(512),
+payload512,crc:u32. Payload uses the shared deterministic xorshift pattern.
+AVR reception checks the sequence, high-bit marker and CRC of every byte;
+PC upload reception additionally checks the complete deterministic pattern.
+RESULT60: UZR1,phase:u8,mode:u8,status:u8,uart_faults:u8,12*u32,crc:u32.
+Counters: down_bytes,up_bytes,down_blocks,up_blocks,crc_errors,pattern_errors,
+sequence_errors,malformed,elapsed_ticks,max_rx_gap_ticks,max_poll_gap_ticks,
+rx_fault_count. Timer ticks are F_CPU/64. Positive status is terminal.
+GPIO reports: PB7 at nominal9600 8N1, magic6,payload,CRC32(magic+payload).
+UZNP01 has2bytes(stage,0). UZNR01 and UZNF01 each carry one60-byte RESULT.
+UZND01: after:u8,page:u8,6*u32 numeric ESP diagnostics. Check page magic/build/
+boot: retained stream/failure pages can describe the previous boot.
+UZNE01: after:u8,AT_result:u8,valid_page_bitmap:u16.
+UZNS01: after:u8,truncated:u8,text_length:u16. UZNT01: after:u8,chunk:u8,
+length:u8,61bytes padded text. Chunks start0; require contiguous indices and
+the summary length. UZNI01: AT_responding:u8,terminal_status:u8; now idle.
+UZNB01: phase:u8,mode:u8,expected_sequence:u32,received_header:12bytes.
+UZNU01: 7*u32 UDP planned,unique,duplicates,out_of_order,first_missing,
+highest_sequence_plus_one,active_receive_ticks. first_missing=ffffffff when
+complete. Out_of_order counts CRC-valid arrivals beyond the next missing
+sequence; a single unfilled early hole can make later arrivals out_of_order.
+UDP download supports4096blocks. A bitmap counts unique CRC-valid datagrams,
+allows reordering and excludes duplicates from delivered-byte counts. Missing
+packets remain failures; the final idle timeout is included in RESULT elapsed
+ticks. active_receive_ticks instead ends at the last UART arrival.
+No global configuration save or ESP flash commands are used. Ordinary builds
+do not change WiFi association. Explicit --direct-open-ap tagged builds join
+the fixed open Uzenet-Direct-Test AP at runtime after SYSSTORE=0; they retain
+saved WiFi settings and need only the single padded UZE dependency package.
+Explicit --rejoin-saved-ap uses CWQAP followed by execute-form CWJAP to
+reassociate with the existing AP. It does not read or change credentials.
+Diagnostic text includes GMR, sleep mode and remaining heap on stock ESP-AT.
+FACTORY is the first32 bytes of factory_param, read-only pin/baud metadata;
+NVS and certificate/key partitions are never read by this diagnostic.
+Tagged --wifi-sleep0/1 builds apply only that runtime sleep mode after
+SYSSTORE=0; ordinary builds leave the firmware's policy untouched.
+Setup closes any saved connection before selecting CIPMODE=0, allowing the
+same diagnostic to start with stock ESP-AT's saved SSL link still open.
+Command-mode discovery probes AT before +++, uses1.5s quiet guards and
+terminates a possible partial command. For phase0 with status4(NB_SETUP),
+the mode field identifies the setup return code; mode1 means discovery failed.
+# GPIO diagnostic samples: 0 before transfer, 1 after transfer before close,
+# 2 after AT+CIPCLOSE and a250ms grace period. UZNC01 separately records the
+# mode-change and close-command results (1=OK); query text includes CIPSTATUS.
+# A post-command snapshot alone does not prove close succeeded. Separate numeric
+# pages and text chunks. The old after boolean remains true for samples1/2;
+# consumers must group by sample to avoid mixing pre-close and post-close data.
+# Text also records read-only CWMODE and CWJAP queries for station/AP mode and
+# associated AP channel/RSSI. These queries do not change WiFi configuration.
+
+HELLO flag8: each TCP phase result is followed by a28-byte UZG1 record:
+magic, phase, three zero bytes, four LE16 cumulative counts of UART receive
+gaps over50/150/300/1000ms, LE32 bytes received when the longest gap ended,
+LE32 total received stream bytes, CRC32. The AVR measures these in its RX interrupt.
