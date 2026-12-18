@@ -1,0 +1,14 @@
+build/
+__pycache__/
+tools/vendor/*.dll
+tools/vendor/*.zip
+assets/*.md
+default/*.uze
+default/*.exe
+default/coderom.bin
+default/actors/*.exe
+default/actors/*.uze
+default/actors/coderom.bin
+default/preview/*.exe
+default/preview/*.uze
+default/preview/coderom.bin
