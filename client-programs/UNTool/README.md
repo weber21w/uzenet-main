@@ -1,9 +1,21 @@
 # UzeNet Tool v1.2
 
 Uzebox setup and diagnostics for ESP8266 UzeNet adapters. Source: `client-programs/UNTool`.
-The current public hardware-test release is **v1.2, build 2026121802**, with
+The current public hardware-test release is **v1.2, build 2026121803**, with
 automatic firmware selection for 1, 2 and 4 MiB ESP8266 modules. Earlier
 development version labels have been retired.
+
+Build **2026121803** is build 2026121802 with new bundled ESP8266 firmware
+that keeps streaming connections (such as UzeNet Radio) alive on routers that
+beacon one network on behalf of others (Multiple BSSID). The firmware counts
+data from the router as proof of life, at most every 500 ms, and allows
+10 seconds without beacons before disconnecting; it also acknowledges TCP
+segments that fill a receive gap at once. The 2 MiB build (application
+`12889c5d...`) passed four 35 kB/s bench runs on hardware with no disconnect; the
+1 MiB build uses the same settings and has not been hardware-tested.
+UN_TOOL does not replace UzeNet firmware that is already installed: use
+**Tools > Install Uzenet FW**, then Guided Setup to restore Wi-Fi and the
+certificate (the install erases them).
 
 Build **2026121802** is build 2026121801 without the LAN UART terminal menu
 (`LAN_TERMINAL=0`), the configuration used for certificate setup on a Uzebox;

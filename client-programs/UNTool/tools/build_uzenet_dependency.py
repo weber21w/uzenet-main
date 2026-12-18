@@ -118,6 +118,8 @@ def main():
     parser.add_argument("--lan-terminal", action="store_true", help="Primary image includes the LAN terminal")
     parser.add_argument("--full-at-services", action="store_true", help="Both builds retain the full general-purpose AT comparison profile")
     parser.add_argument("--one-m-checkout", type=Path, help="Include a verified single-slot 1 MiB build")
+    parser.add_argument("--beacon-inactive-seconds", type=int, choices=range(3, 61), default=6,
+                        help="Beacon timeout both builds were configured with")
     args = parser.parse_args()
     root = args.firmware_root.resolve()
     args.output=args.output.resolve()
@@ -131,7 +133,8 @@ def main():
     subprocess.run([sys.executable, str(root / "tools/package_firmware.py"),
                    '--checkout',str(primary),'--output',str(args.output/'primary-app'),
                    '--report',str(primary_report),*(['--lan-terminal'] if args.lan_terminal else []),
-                   *(['--full-at-services'] if args.full_at_services else [])],
+                   *(['--full-at-services'] if args.full_at_services else []),
+                   '--beacon-inactive-seconds',str(args.beacon_inactive_seconds)],
                    cwd=root, env=env, check=True)
     image, dependency, manifest = compose(root,primary,str(primary_report))
     if len(image)!=2*1024*1024:
@@ -141,7 +144,8 @@ def main():
             '--checkout',str(args.one_m_checkout.resolve()),'--output',str(args.output/'one-m-app'),
             '--report',str(args.output/'one-m-report.json'),
             *(['--lan-terminal'] if args.lan_terminal else []),
-            *(['--full-at-services'] if args.full_at_services else [])],cwd=root,env=env,check=True)
+            *(['--full-at-services'] if args.full_at_services else []),
+                   '--beacon-inactive-seconds',str(args.beacon_inactive_seconds)],cwd=root,env=env,check=True)
         small, _, small_manifest=compose(root,args.one_m_checkout,str(args.output/'one-m-report.json'))
         validate_profile_parity(json.loads(primary_report.read_text()),
             json.loads((args.output/'one-m-report.json').read_text()))
