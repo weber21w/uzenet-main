@@ -1,0 +1,52 @@
+--- C:\uzenet-master\fujinet\integration\adapter.py
++++ C:\uzenet-master\fujinet\integration\adapter.py
+@@ -117,6 +117,8 @@
+     parser.add_argument('--checkers',action='store_true',help='Enable UzeNet Checkers tables')
+     parser.add_argument('--backgammon',action='store_true',help='Enable UzeNet Backgammon tables')
+     parser.add_argument('--backgammon-port',type=int,default=8093,help='Shared Backgammon HTTP service loopback port')
++    parser.add_argument('--stratego',action='store_true',help='Enable shared Stratego tables')
++    parser.add_argument('--stratego-port',type=int,default=8101,help='Stratego HTTP service loopback port')
+     args = parser.parse_args()
+     if not 1024 <= args.game_port <= 65535: parser.error('Invalid game port')
+     games = {1: Adapter(args.game_port)}
+@@ -148,6 +150,9 @@
+     if args.backgammon:
+         from backgammon_adapter import BackgammonAdapter
+         games[9] = BackgammonAdapter(args.backgammon_port)
++    if args.stratego:
++        from stratego_adapter import StrategoAdapter
++        games[17] = StrategoAdapter(args.stratego_port)
+     if args.reversi_server:
+         from reversi_tcp import ReversiGateway
+         try:
+--- C:\uzenet-master\uzenet-browser\fujinet_gateway.py
++++ C:\uzenet-master\uzenet-browser\fujinet_gateway.py
+@@ -4,7 +4,7 @@
+ socket-open command, other tunnel, or cross-game payload is accepted.
+ """
+ class FujinetCommands:
+-    GAMES = {b'FUJITZEE': (1, 6), b'FNBATTLE': (2, 10), b'FNCHECK1': (8, 8), b'FNBACKGM': (9, 20)}
++    GAMES = {b'FNSTRAT1': (17, 12), b'FUJITZEE': (1, 6), b'FNBATTLE': (2, 10), b'FNCHECK1': (8, 8), b'FNBACKGM': (9, 20)}
+ 
+     def __init__(self):
+         self.pending = bytearray()
+--- C:\uzenet-master\uzenet-site\try\uzenet.js
++++ C:\uzenet-master\uzenet-site\try\uzenet.js
+@@ -298,7 +298,7 @@
+     disconnect('ROM changed. Connect online or as a guest.');
+     unos = event?.detail?.roomRomId === 'UNOS0001';
+     stud = event?.detail?.roomRomId === 'FN5STUD1';
+-    fujinet = ['FUJITZEE','FNBATTLE','FNCHECK1','FNBACKGM'].includes(event?.detail?.roomRomId);
++    fujinet = ['FUJITZEE','FNBATTLE','FNCHECK1','FNBACKGM','FNSTRAT1'].includes(event?.detail?.roomRomId);
+     reversi = event?.detail?.roomRomId === 'FNREVRS1';
+     connectFour = event?.detail?.roomRomId === 'FNCONN41';
+     holdem = event?.detail?.roomRomId === 'FNHOLDEM';
+@@ -313,7 +313,7 @@
+       const identity = new TextDecoder('latin1').decode(bytes);
+       unos = identity.includes('UZROMID1UNOS0001');
+       stud = identity.includes('UZROMID1FN5STUD1');
+-      fujinet = ['FUJITZEE','FNBATTLE','FNCHECK1','FNBACKGM'].some(id => identity.includes('UZROMID1'+id));
++      fujinet = ['FUJITZEE','FNBATTLE','FNCHECK1','FNBACKGM','FNSTRAT1'].some(id => identity.includes('UZROMID1'+id));
+       reversi = identity.includes('UZROMID1FNREVRS1');
+       connectFour = identity.includes('UZROMID1FNCONN41');
+       holdem = identity.includes('UZROMID1FNHOLDEM');
