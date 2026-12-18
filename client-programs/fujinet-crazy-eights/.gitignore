@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+default/*.o
+default/*.elf
+default/*.hex
+default/*.map
+default/rom-test/config.cfg
+default/rom-test/cheats/
+default/rom-test/*.log
+default/rom-test/*.csv

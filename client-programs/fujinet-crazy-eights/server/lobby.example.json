@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://qalobby.fujinet.online/server",
+  "public_url": "https://YOUR-CRAZY-EIGHTS-HOST",
+  "appkey": null,
+  "name": "Crazy Eights",
+  "region": "us",
+  "clients": []
+}
