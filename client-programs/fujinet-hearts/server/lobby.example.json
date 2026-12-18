@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://qalobby.fujinet.online/server",
+  "public_url": "https://YOUR-HEARTS-HOST",
+  "appkey": null,
+  "name": "Hearts",
+  "region": "us",
+  "clients": []
+}
