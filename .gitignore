@@ -111,3 +111,7 @@ uzenet-*/tests/test_*
 *.sqlite
 *.sqlite3
 *.sqlite3-*
+
+# UNTool build outputs written into default/ by every build
+client-programs/UNTool/default/SHA256SUMS.txt
+client-programs/UNTool/default/network_ota_build.flags
