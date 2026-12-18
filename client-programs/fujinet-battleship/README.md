@@ -2,8 +2,7 @@
 
 An Uzebox client for the original FujiNet Battleships server, using the bounded
 UzeNet FujiNet adapter. The ROM is `default/FNBATTLE.UZE` (8.3 filename).
-No SPI RAM or SD payload is needed. This is a local development port, not yet
-deployed on uzenet.us. Configure the saved UzeNet connection with UNTool.
+No SPI RAM or SD payload is needed. This port is published on uzenet.us. Configure the saved UzeNet connection with UNTool.
 
 ## Controls
 
@@ -74,3 +73,5 @@ public lobby discovery are not implemented.
 Protocol references:
 [original client](https://github.com/FujiNetWIFI/fujinet-battleship),
 [pinned server](https://github.com/FujiNetWIFI/servers/tree/42d1b3344b2ef33a8aa04e9e4a1061501c9d0ecc/fujinet-game-system/battleship).
+
+Public release validation and limits: [release report](../../fujinet/PUBLISHED-20261024.md).

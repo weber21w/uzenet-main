@@ -57,3 +57,7 @@ This client-only publication updates catalog entry 35 and retains build 2 in
 release history. No game service, gateway, browser service or Caddy restart is
 required. The original server deployment and rollback backups remain at the
 build-2 release path above.
+
+Build-3 client publication and database backup: `/home/ubuntu/releases/chinese-checkers-build3-20261028-231029`.
+Public build-3 receipts: `default/deploy-build3/`. Both the new ROM/source hashes
+and ordinary guest Room + direct HTTPS + four-bot shared play passed publicly.

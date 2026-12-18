@@ -1,0 +1,15 @@
+{
+  "catalog_id": 35,
+  "build": 2,
+  "sha256": "2be8ae48943753caa472227d5a0418ea68e85169d0ad8b9f865246182a62ebbb",
+  "download_verified": true,
+  "source_sha256": "eb90c448afcf7d899c69dd5c74dd742b50e90c0777046f5236ccefc709361fc1",
+  "direct_https": true,
+  "normal_guest_room_tls": true,
+  "host_setup": true,
+  "reserved_bot_seat": true,
+  "two_humans_four_bots": true,
+  "four_bot_turns": true,
+  "shared_board": true,
+  "left": true
+}

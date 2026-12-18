@@ -108,8 +108,8 @@ int main(void){
         uint16_t pad=ReadJoypad(0),press=pad&~oldpad;oldpad=pad;
         if(!joined){
             if(!busy && !pending){
-                if(press&BTN_LEFT)table=(table+15)%16;
-                if(press&BTN_RIGHT)table=(table+1)%16;
+                if(press&BTN_LEFT)table=(table+16)%17;
+                if(press&BTN_RIGHT)table=(table+1)%17;
                 if(press&BTN_UP)seat=(seat+1)%4;
                 if(press&BTN_DOWN)seat=(seat+3)%4;
                 if(press&(BTN_A|BTN_START))queue(1,0);
