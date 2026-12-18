@@ -1,0 +1,47 @@
+{
+  "rom": "FN_QUORI.UZE",
+  "room_rom_id": "FNQUORI1",
+  "build": 1,
+  "sha256": "145b806b7a1c9c6bd3f3cb7ca5e3de7a1754278903cf65881c35c6910d0ae2dd",
+  "flash_bytes": 29720,
+  "static_sram_bytes": 2993,
+  "flash_tiles": 199,
+  "native_resolution": [
+    256,
+    224
+  ],
+  "unit_tests": 15,
+  "c_python_rule_cases": 2240,
+  "c_python_bot_decisions": 108,
+  "hard_bot_full_matches": {
+    "two_players": 78,
+    "four_players": 82
+  },
+  "mixed_http_room_full_match": true,
+  "rule_oracle": "independent blocked-edge graph and pawn-jump model",
+  "avr_checks": [
+    "local bot menu and four-player hotseat",
+    "pawn preview and confirmation",
+    "fence preview cancellation and placement",
+    "crossing fence rejected before transmit",
+    "Back preserves selected action",
+    "Quit leaves local/online game",
+    "lost move response without duplicate application",
+    "direct HTTP peer fence/move",
+    "four-player host reservation plus two server bots",
+    "online polling and bot progress through popup"
+  ],
+  "mouse": "direct UzeVBP-style polling with conservative Nintendo/Hyperkin SNES timing; physical hardware unverified",
+  "sound": "silent Radio mixer",
+  "network": {
+    "protocol": 14,
+    "request_bytes": 12,
+    "state_bytes": 80,
+    "port": 8098,
+    "identity_slots": 4,
+    "tables": 8
+  },
+  "deployment": "not deployed; installer dry-run only",
+  "atari": "protocol guide included; no executable or physical N: testing",
+  "verified_utc": "2026-10-29T01:10:10.842879+00:00"
+}
