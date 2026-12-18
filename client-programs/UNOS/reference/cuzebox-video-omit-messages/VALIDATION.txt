@@ -1,0 +1,45 @@
+Video OMIT MESSAGES (#18), local checkpoint November 1, 2026.
+Default on, saved as VideoDumpOmitMessages=1. Native Dump Video, web Controls, EMU_STATUS/EMU_SET video_dump_omit_messages.
+Screen notices retain normal visibility/lifetime. Recording pixels are staged before text composition.
+The choice is latched per rendered frame: GUI/API changes between render and encode affect the next frame, without discarding video/audio.
+Replay-to-video shares the saved option. Existing video geometry/encoding and audio timing are preserved.
+Windows and Linux builds, native checkbox interaction, saved preference/old-config defaults, headless API persistence, recording clips and replay EOF/ownership checks passed.
+Independent FFmpeg decoding verifies clean black guest output, visible notices in opt-in recordings, pixel correspondence, mono 48 kHz audio and equal frame counts between modes.
+The existing -shortest muxing retains 2/3 frames of the tiny fixture on this Windows FFmpeg, versus 3/3 on Linux, equally in both modes. The regression compares against include-messages behavior and checks all three audio-fraction advances in C. No codec/mux timing change was made.
+The AVR core and prior PINC/save-path/screenshot fixes are preserved. No GitHub push, issue closure or deployment.
+Patch baseline: local active CUEX tree after prior UART/PNG/PINC/save-path work, not a verified fresh GitHub checkout.
+Generated web_assets.h is excluded; run python3 tools/web_assets_to_c.py after applying.
+Build: make -j4 -f tests/preferences/Makefile TSYS=linux OBD=_obj_/video-test OUT=_obj_/video-test/cuzebox all video-messages-test screenshot-tool-test preferences-test input-playback-test
+Decode: python3 tools/test_video_messages.py _obj_/video-test
+API: python3 tools/test_headless_api.py _obj_/video-test/cuzebox
+See documentation/api/commands.md and documentation/preference-persistence.md in the active source for full semantics.
+
+linux:
+PASS: all config fields including screenshot GUI preference, GUI save/reload, audio, themes, netplay, serial/MIDI, FAST FLASH, logging, legacy defaults, failed replacement
+Video messages: PASS (default omission, visible on-screen notices, opt-in messages, encoded video/audio and cache lifecycle)
+PASS: screenshot checkbox/persistence, deferred GUI capture, game-only crop, OSD ownership, guest keyboard routing
+PASS: recording/replay round-trip, file validation, GUI picker/play/video controls, reset, exact EOF, video finalization and Stop
+
+native:
+Video messages: PASS (default omission, visible on-screen notices, opt-in messages, encoded video/audio and cache lifecycle)
+PASS: all config fields including screenshot GUI preference, GUI save/reload, audio, themes, netplay, serial/MIDI, FAST FLASH, logging, legacy defaults, failed replacement
+PASS: screenshot checkbox/persistence, deferred GUI capture, game-only crop, OSD ownership, guest keyboard routing
+PASS: recording/replay round-trip, file validation, GUI picker/play/video controls, reset, exact EOF, video finalization and Stop
+
+linux-preferences:
+PASS: all config fields including screenshot GUI preference, GUI save/reload, audio, themes, netplay, serial/MIDI, FAST FLASH, logging, legacy defaults, failed replacement
+
+native-preferences:
+PASS: all config fields including screenshot GUI preference, GUI save/reload, audio, themes, netplay, serial/MIDI, FAST FLASH, logging, legacy defaults, failed replacement
+
+linux-final:
+Video messages: PASS (default omission, visible on-screen notices, opt-in messages, encoded video/audio and cache lifecycle)
+
+native-final:
+Video messages: PASS (default omission, visible on-screen notices, opt-in messages, encoded video/audio and cache lifecycle)
+
+linux-replay:
+PASS: recording/replay round-trip, file validation, GUI picker/play/video controls, reset, exact EOF, video finalization and Stop
+
+native-replay:
+PASS: recording/replay round-trip, file validation, GUI picker/play/video controls, reset, exact EOF, video finalization and Stop

@@ -1,0 +1,70 @@
+[
+  {
+    "path": "api_server.c",
+    "sha256_normalized_utf8": "a1d4f0cee8b4e30b0a69e625a7e482a5eaebf8a4533ab287bed4ea4e6c83a747"
+  },
+  {
+    "path": "avconv.c",
+    "sha256_normalized_utf8": "9f67bd3a11fd739e9e7adc427ec3d2493d98de300ff0db2b680963955eaa074c"
+  },
+  {
+    "path": "avconv.h",
+    "sha256_normalized_utf8": "5175284dacb20185cdca1af8234a2275eb0bffc95404969823cea86664f3144d"
+  },
+  {
+    "path": "configcfg.c",
+    "sha256_normalized_utf8": "b896cb579414adbae06329ea44f9506b7e4394981ee34ebfff59d2b848d1e7c8"
+  },
+  {
+    "path": "configcfg.h",
+    "sha256_normalized_utf8": "fd6368a9c3fb41d8ed81014e9be891b28b08024ac398119d3b301e7014c5fa75"
+  },
+  {
+    "path": "frame.c",
+    "sha256_normalized_utf8": "8e045b1f46833a8457e4442b7c25112ad413c13ef4b08a0e5bbde71104fd1fda"
+  },
+  {
+    "path": "main.c",
+    "sha256_normalized_utf8": "10091e520c5fd2096f1464112092d5a110ea3f7970a37fc27be64b2025266263"
+  },
+  {
+    "path": "mainui.h",
+    "sha256_normalized_utf8": "7538e7f582971412a013f3c4d90df8aad3d01d0bd1b64499b2cb2ae6f84b534c"
+  },
+  {
+    "path": "microui/mui_integration.c",
+    "sha256_normalized_utf8": "4c3df07023c7734e9c709b139714905e9cda1152a49ec2f35a583f4ecce354b1"
+  },
+  {
+    "path": "tests/gui/screenshot_tool_regression.c",
+    "sha256_normalized_utf8": "8c3729d35fabf64b0490960b43d199f2e008f101b9047a13dc737aaf1467f82f"
+  },
+  {
+    "path": "tests/gui/video_messages_regression.c",
+    "sha256_normalized_utf8": "443629627e801168beb4c62e9413d67e68333cc31374beeeba91b0a6cf10a96e"
+  },
+  {
+    "path": "tests/preferences/Makefile",
+    "sha256_normalized_utf8": "09826cb6e89af29b4c29bafc6b215cb350ef1fcaeb0608c043f387b5f59d0221"
+  },
+  {
+    "path": "tests/preferences/preferences_regression.c",
+    "sha256_normalized_utf8": "7c37501bfa5540bad3b9615b26cf38add42563d087126f32ae0c8b87d56fe558"
+  },
+  {
+    "path": "tools/test_api_multiclient.py",
+    "sha256_normalized_utf8": "b8e1bca3d65f0cc0b63011107086fc1e40449e812ad706ccffe61cb83d16746a"
+  },
+  {
+    "path": "tools/test_headless_api.py",
+    "sha256_normalized_utf8": "0bf79efeb596963073173aea69a747e74758e19bbf19eb9ddfbb3fd42c37a2a9"
+  },
+  {
+    "path": "tools/test_video_messages.py",
+    "sha256_normalized_utf8": "43ebc3f5f9b11621d4105b6be6cbc518f228653e2ec89f94753f31995d1e3b8c"
+  },
+  {
+    "path": "tools/web_debugger/controls.html",
+    "sha256_normalized_utf8": "e2ed93bcd622de8d12d0b5a3501c7e73e4b7e9d33e585ef02c8582dd562b9ec1"
+  }
+]

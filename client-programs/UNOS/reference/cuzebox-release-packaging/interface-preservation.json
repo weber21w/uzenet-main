@@ -1,0 +1,54 @@
+{
+  "API command names": {
+    "baseline": 96,
+    "current": 97,
+    "removed": [],
+    "added": [
+      "SCREENSHOT_SETTINGS"
+    ]
+  },
+  "Native UI interface functions": {
+    "baseline": 290,
+    "current": 301,
+    "removed": [],
+    "added": [
+      "mainui_capture_screenshot_png",
+      "mainui_get_screenshot_bypass_filters",
+      "mainui_get_screenshot_sampling",
+      "mainui_get_screenshot_x_width",
+      "mainui_get_screenshot_y_scale",
+      "mainui_get_video_dump_omit_messages",
+      "mainui_screenshot_metadata",
+      "mainui_screenshot_settings",
+      "mainui_set_screenshot_bypass_filters",
+      "mainui_set_screenshot_scale",
+      "mainui_set_video_dump_omit_messages"
+    ]
+  },
+  "Configuration keys": {
+    "baseline": 82,
+    "current": 87,
+    "removed": [],
+    "added": [
+      "ScreenshotBypassFilters",
+      "ScreenshotSampling",
+      "ScreenshotXWidth",
+      "ScreenshotYScale",
+      "VideoDumpOmitMessages"
+    ]
+  },
+  "GUI window names": {
+    "baseline": 38,
+    "current": 38,
+    "removed": [],
+    "added": []
+  },
+  "Build feature flags": {
+    "baseline": 34,
+    "current": 35,
+    "removed": [],
+    "added": [
+      "FLAG_ESP_AT_HARDWARE_TIMING"
+    ]
+  }
+}
