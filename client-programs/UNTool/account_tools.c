@@ -50,7 +50,7 @@ static u8 input(char* text,u8 size,PGM_P title){
     text[0]=0; return InputTextPrompt(text,size,0,title) && text[0];
 }
 
-u8 AccountToolsMenu(const char* host){
+u8 __attribute__((noinline)) AccountToolsMenu(const char* host){
     for(;;){
         UiClear(); UI_PRINT(2,2,"DEVICE TOOLS");
         UI_PRINT(2,5,"(A)[1] Account devices / repair");
@@ -63,7 +63,7 @@ u8 AccountToolsMenu(const char* host){
     }
 }
 
-u8 AccountTools(const char* host,UzenetEnrollInfo* info,UzenetEnrollResult* result){
+u8 __attribute__((noinline)) AccountTools(const char* host,UzenetEnrollInfo* info,UzenetEnrollResult* result){
     struct { char password[129],token[44],name[41],id[11]; } entry;
     UzenetEnrollResult er=UZENROLL_BAD_REPLY;
     u8 credential=0;

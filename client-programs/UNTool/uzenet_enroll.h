@@ -7,6 +7,10 @@
 /* Optional foreground status callback; never receives credentials. */
 extern void (*uzenet_enroll_progress)(PGM_P text);
 
+#define UZENET_AGREEMENT_VERSION "2026-12-14-v1"
+#define UZENET_AGREEMENT_SUFFIX " AGREE:" UZENET_AGREEMENT_VERSION
+void UzenetEnrollSetAgreement(u8 accepted);
+
 #define UZENET_ENROLL_PORT 34568u
 #define UZENET_ENROLL_ROTATION_PORT 34569u
 #define UZENET_ENROLL_STAGE_BANK 1u

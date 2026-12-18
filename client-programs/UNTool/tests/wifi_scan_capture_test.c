@@ -8,10 +8,11 @@ static u16 clock_ticks;
 static u8 gap;
 static unsigned menu_calls, record_reads, row_writes;
 static u16 last_row_frame;
-static u8 selection_test,confirm_test,pad_calls;
+static u8 selection_test,pad_calls;static u16 hold_after_select;
 static u8 snapshot[sizeof(vram)];
 static u16 scripted_buttons[8];
 static u8 scripted,menu_ready,button_pos,button_count,scan_requests,scan_scenario;
+static u8 parse_test,ram[65536];static u16 write_at;
 void EspUartFlushRx(void){}
 void EspUartWrite_P(PGM_P s){
     if(!scripted || strcmp(s,"AT+CWLAP\r\n"))return;
@@ -36,10 +37,9 @@ s16 EspUartGet(void){
 }
 u16 GetVsyncCounter(void){return clock_ticks;}
 void WaitVsync(int n){clock_ticks+=(u16)n;}
-u16 InputPad(void){if(confirm_test)return pad_calls++<3?BTN_A:0;return 0;}
+u16 InputPad(void){if(hold_after_select)return pad_calls++<3?hold_after_select:0;return 0;}
 u16 InputMenu(void){
-    if(scripted && menu_ready){assert(button_pos<button_count);return scripted_buttons[button_pos++];}
-    if(confirm_test){assert(pad_calls>=4);return BTN_X;}
+    if(scripted && menu_ready){assert(button_pos<button_count);u16 key=scripted_buttons[button_pos++];if(key&(BTN_A|BTN_Y)){hold_after_select=key&(BTN_A|BTN_Y);pad_calls=0;}return key;}
     if(!selection_test) return 0;
     menu_calls++;
     if(menu_calls==1){
@@ -91,12 +91,13 @@ void UiSelection(u8 row,u8 selected){
     vram[screen_offset(UI_SELECTION_LEFT,row)]=selected?'>':' ';
     vram[screen_offset(UI_SELECTION_RIGHT,row)]=selected?'<':' ';
 }
-void SpiRamSeqWriteStart(u8 bank,u16 addr){(void)bank;(void)addr;}
-void SpiRamSeqWriteU8(u8 value){(void)value;}
+void SpiRamSeqWriteStart(u8 bank,u16 addr){assert(bank==0);write_at=addr;}
+void SpiRamSeqWriteU8(u8 value){ram[write_at++]=value;}
 void SpiRamSeqWriteEnd(void){}
-void SpiRamWriteFrom(u8 bank,u16 address,void* p,u16 n){(void)p;assert(bank==0&&n<=24&&(u32)address+n<=AP_RAW_LIMIT);}
+void SpiRamWriteFrom(u8 bank,u16 address,void* p,u16 n){assert(bank==0&&n<=24&&(u32)address+n<=AP_RAW_LIMIT);memcpy(ram+address,p,n);}
 void SpiRamReadInto(u8 bank,u16 addr,void* dst,u16 count){
     (void)bank;
+    if(parse_test){assert((u32)addr+count<=sizeof(ram));memcpy(dst,ram+addr,count);return;}
     assert(count==AP_RECORD_BYTES);
     u8* r=dst;
     memset(r,0,count);
@@ -108,7 +109,7 @@ void SpiRamReadInto(u8 bank,u16 addr,void* dst,u16 count){
 }
 static void reset(void){position=polls=gap=0;clock_ticks=65500;}
 static void rescan_test(u8 scenario){
-    selection_test=confirm_test=0;scripted=1;menu_ready=button_pos=scan_requests=0;
+    selection_test=hold_after_select=0;scripted=1;menu_ready=button_pos=scan_requests=0;
     scan_scenario=scenario;button_count=2;
     scripted_buttons[0]=scenario?BTN_A:BTN_X;scripted_buttons[1]=BTN_B;
     char ssid[33]="unchanged",bssid[18]="00:00:00:00:00:00";u8 open=9;
@@ -130,9 +131,26 @@ int main(void){
     assert(row_writes==AP_PAGE_ROWS*2);
     puts("PASS: scan pages draw one row per frame, idle lists remain unchanged, and selection only moves markers");
     puts("PASS: scan deadlines use elapsed frames, tolerate fragmented replies and timer wrap, and reject errors/timeouts");
-    char selected_bssid[18]="00:11:22:33:44:55";confirm_test=1;
-    assert(confirm_bssid(selected_bssid)&&!selected_bssid[0]);
-    puts("PASS: AP Select must be released before the BSSID choice; Auto clears the pin");
+    /* A/Auto or Y/Pin selects an AP in either mode. No second menu choice is
+     * available, and the held selection press must be released on return. */
+    selection_test=0;
+    for(u8 spi=0;spi<2;spi++)for(u8 pin=0;pin<2;pin++){
+        use_spiram=spi;ap_count=1;ap_truncated=0;scripted=menu_ready=1;
+        hold_after_select=pad_calls=button_pos=0;button_count=1;scripted_buttons[0]=pin?BTN_Y:BTN_A;
+        if(!spi)draw_ap_line(AP_FIRST_ROW,0,"Fallback AP","00:11:22:33:44:55",-50,1,3);
+        strcpy(bssid,"old pin");assert(select_ap(ssid,bssid,&open));
+        assert(!strcmp(ssid,spi?"AP0":"Fallback AP")&&!open);
+        assert(pin?!strcmp(bssid,"00:11:22:33:44:55"):!bssid[0]);
+        assert(button_pos==1&&pad_calls>=4&&!InputPad());
+    }
+    puts("PASS: A/Auto and Y/Pin select directly in SPI/paged modes; Auto clears stale pins and held selection is released before password entry");
     rescan_test(0);rescan_test(1);rescan_test(2);
+    parse_test=use_spiram=1;ap_count=0;
+    const char* extended="+CWLAP:(3,\"Extended AP\",-43,\"02:11:22:33:44:55\",6,123456,123456,4,4,7,0,111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111)\r\nOK\r\n";
+    raw_bytes=strlen(extended);memcpy(ram,extended,raw_bytes);parse_spi_capture();
+    s16 rssi;u8 channel,ecn;assert(ap_count==1);
+    load_spi_record(0,ssid,bssid,&rssi,&channel,&ecn);
+    assert(!strcmp(ssid,"Extended AP")&&!strcmp(bssid,"02:11:22:33:44:55")&&rssi==-43&&channel==6&&ecn==3);
+    puts("PASS: extended scan replies retain complete SSID/BSSID/channel instead of dropping APs");
     puts("PASS: full scan retries from populated, empty and failed scans without selecting or leaving the scanner");
 }

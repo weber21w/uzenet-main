@@ -8,6 +8,8 @@
 #include "uzenet_config.h"
 #include "esp_mode.h"
 #include "diag_hook.h"
+#include "ui_log.h"
+#include "flash_text.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -81,6 +83,10 @@ static void parse_ssid(const char* line){
     capture_ssid[n]=0;ssid_state=state;ssid_valid=1;
 }
 
+/* Address text is wanted by EspAtWifiConnected alone. Keeping it out of
+ * EspAtResult saves 56 bytes in every frame that holds an AT result. */
+typedef struct{char ip[16],ip6[40];} AtAddresses;
+static AtAddresses* ip_sink;
 static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
     ESP_MODE(ESP_MODE_UNKNOWN);
 	if(esp_apply_progress) esp_apply_progress(EspWifiStepName());
@@ -132,8 +138,10 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                 if(!strncmp_P(line,PSTR("+CIFSR:STAIP6GL,\""),17)&&EspIp6(line+17)){ip=line+17;family=2;}
                 if(ip){
                     u8 n=strlen(ip)-1;
-                    if(family==1){memcpy(r->wifi_ip,ip,n);r->wifi_ip[n]=0;}
-                    else {memcpy(r->wifi_ip6,ip,n);r->wifi_ip6[n]=0;}
+                    if(ip_sink){
+                        if(family==1){memcpy(ip_sink->ip,ip,n);ip_sink->ip[n]=0;}
+                        else {memcpy(ip_sink->ip6,ip,n);ip_sink->ip6[n]=0;}
+                    }
                     r->wifi_has_ip|=family;
                 }
                 if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"SSL\","),19))r->ssl_link=1;
@@ -206,7 +214,7 @@ u8 EspAtFirmwareCurrent(void){
     return current;
 }
 
-u8 EspAtReadVersion(void){
+u8 __attribute__((noinline)) EspAtReadVersion(void){
     EspAtResult r;esp_at_version[0]=0;capture_version=1;
     u8 ok=EspAtRun_P(PSTR("AT+GMR"),120,&r);
     capture_version=0;
@@ -231,13 +239,14 @@ void EspTimeIdle(void){
 }
 
 u8 __attribute__((noinline,section(".text"))) EspAtWifiConnected(void){
-    EspAtResult r;
-    esp_wifi_mac[0]=0;capture_wifi=1;
+    EspAtResult r;AtAddresses addresses;
+    addresses.ip[0]=addresses.ip6[0]=0;
+    esp_wifi_mac[0]=0;capture_wifi=1;ip_sink=&addresses;
     u8 ok=run_raw(PSTR("AT+CIFSR"),1,60,&r);
-    capture_wifi=0;if(!ok)esp_wifi_mac[0]=0;
+    capture_wifi=0;ip_sink=0;if(!ok)esp_wifi_mac[0]=0;
     u8 ready=ok&&r.wifi_has_ip;
     esp_wifi_families=ready?r.wifi_has_ip:0;
-    if(ready){if(DiagWifiSnapshot)DiagWifiSnapshot(r.wifi_ip);strcpy(esp_wifi_ip,r.wifi_ip);strcpy(esp_wifi_ip6,r.wifi_ip6);}
+    if(ready){if(DiagWifiSnapshot)DiagWifiSnapshot(addresses.ip);strcpy(esp_wifi_ip,addresses.ip);strcpy(esp_wifi_ip6,addresses.ip6);}
     else esp_wifi_ip[0]=esp_wifi_ip6[0]=0;
     return ready;
 }
@@ -443,17 +452,19 @@ static u8 build_join_cmd(char* cmd,u16 cmd_size,u8 legacy){
 u8 esp_wifi_step,esp_wifi_error,esp_wifi_join_error;
 u16 esp_wifi_rx;
 PGM_P EspWifiStepName(void){
-    static const char names[] PROGMEM="done\0settings\0baud probe\0AT\0SYSSTORE\0CWMODE\0CWAUTOCONN\0CWDHCP\0CWJAP join\0UART_CUR\0UART_DEF\0AT at 9600\0CIPMUX\0CIPMODE\0TCP listener\0UART_DEF\0AT check";
-    PGM_P name=names;
-    for(u8 n=0;n<esp_wifi_step;n++){ while(pgm_read_byte(name++)); }
-    return name;
+    static const char names[] PROGMEM="done\0settings\0baud probe\0AT\0SYSSTORE\0CWMODE\0CWAUTOCONN\0CWDHCP\0CWJAP join\0UART_CUR\0UART_DEF\0AT at 9600\0CIPMUX\0CIPMODE\0TCP listener\0UART_DEF\0AT check\0WiFi workspace";
+    return FlashText(names,esp_wifi_step,17);
 }
 
 u8 EspConnectWifi(void){
-	char cmd[224];
+	/* The screen already holds a progress lease. Keep the maximum escaped
+     * SSID/password command out of the AVR stack and below the reply parser. */
+    char* cmd=(char*)UiProgressWorkspace();
+#define WIFI_COMMAND_BYTES 224u
 	EspAtResult r={0};
     u8 legacy=0;
     esp_wifi_step=1; esp_wifi_error=esp_wifi_join_error=0; esp_wifi_rx=0;
+    if(!cmd){esp_wifi_step=17;goto failed;}
 	if(!validate_wifi_cfg()) goto failed;
 	esp_wifi_step=2;
     if(!EspProbeAtBaud(&g_cfg.at_baud)) goto failed;
@@ -484,7 +495,7 @@ u8 EspConnectWifi(void){
 	esp_wifi_step=8;
     /* IPv6 support is optional for WiFi; legacy modules remain IPv4-only. */
     if(!legacy&&!EspAtRun_P(PSTR("AT+CIPV6=1"),90,&r)&&!r.error)goto failed;
-    if(!build_join_cmd(cmd,sizeof(cmd),legacy)) goto failed;
+    if(!build_join_cmd(cmd,WIFI_COMMAND_BYTES,legacy)) goto failed;
 	if(!EspAtRun(cmd,1200,&r)) goto failed;
     esp_wifi_step=9;
     if(g_cfg.at_baud!=9600UL){

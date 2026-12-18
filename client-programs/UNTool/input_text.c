@@ -77,8 +77,7 @@ static void draw_keyboard(u8 cx,u8 cy,u8 upper,u8 blink,u8 top){
 }
 
 static void draw_kbd(u8 cx,u8 cy,u8 upper,u8 blink){
-    UI_PRINT(2,8,"(A)add (B)del (X)space (Y)done (Select)shift");
-    UI_PRINT(2,20,"[Enter] Done   [Esc] Cancel");
+    UI_PRINT(2,8,"(A) Add  (B) Delete  (X) Space  (Select) Shift");
     draw_keyboard(cx,cy,upper,blink,11);
 }
 
@@ -97,7 +96,7 @@ static u8 prompt(char* dst,u8 maxlen,u8 hidden,PGM_P title,const char* ssid){
     UI_PRINT(1,5,"|                                |");
     UI_PRINT(1,6,"+--------------------------------+");
     draw_kbd(cx,cy,upper,0);
-    UI_PRINT(2,UI_FOOTER_Y,"[ (Y) Done ]   [ (B) Delete / Back ]");
+    UI_PRINT(2,UI_FOOTER_Y,"(Y) / [Enter] Done   (B) Delete / Back   [Esc] Cancel");
     u8 shown_len=255,shown_reveal=255,shown_blink=255;
     while(1){
         if(len!=shown_len || reveal!=shown_reveal || blink/10!=shown_blink){

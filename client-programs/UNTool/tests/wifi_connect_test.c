@@ -11,6 +11,8 @@ static unsigned progress_count;
 static unsigned store_enabled,auto_connect,legacy,legacy_queries,mode_saved,ipv6_calls;
 static int drop_store,bad_legacy;
 static char dhcp_command[40];
+static u8 scratch[226],workspace=1;
+u8* UiProgressWorkspace(void){return workspace?scratch+1:0;}
 static void progress(PGM_P text){assert(text && text[0]);assert(!strstr(text,"test-password"));progress_count++;}
 static const char *rx=""; static int reject_join; static const char *reject_command;
 void EspUartFlushRx(void){rx="";}
@@ -51,6 +53,9 @@ void EspUartPut(u8 c){
 void EspUartWrite(const char *s){while(*s)EspUartPut((u8)*s++);}
 void EspUartWrite_P(PGM_P s){EspUartWrite(s);}
 int main(void){
+ scratch[0]=0x5a;scratch[225]=0xa5;workspace=0;
+ assert(!EspConnectWifi()&&esp_wifi_step==17&&!joins&&!saved);
+ workspace=1;
  strcpy(g_cfg.ssid,"Home");strcpy(g_cfg.pass,"test-password");
  g_cfg.wifi_mode=g_cfg.autoconn=g_cfg.dhcp_sta=1;
  g_cfg_dirty=3;module_baud=115200;assert(EspConnectWifi());assert(g_cfg_dirty==2);assert(g_cfg.at_baud==9600&&module_baud==9600&&saved==1&&joins==1);
@@ -72,6 +77,7 @@ int main(void){
  legacy=1;drop_store=1;legacy_queries=joins=0;assert(!EspConnectWifi()&&!legacy_queries&&!joins&&esp_wifi_step==4&&esp_wifi_error==2);drop_store=0;
  bad_legacy=1;joins=0;assert(!EspConnectWifi()&&!joins&&esp_wifi_step==4&&esp_wifi_error==1);bad_legacy=0;
  legacy=0;reject_command="AT+CIPV6=1";joins=0;assert(EspConnectWifi()&&joins==1);reject_command=0;
+ assert(scratch[0]==0x5a&&scratch[225]==0xa5);
  puts("PASS: confirmed legacy AT fallback, persistent _DEF WiFi settings, IPv4-only join, no fallback on timeout/ambiguous reply and correct DHCP argument order");
  puts("PASS: guided WiFi saves credentials/9600 baud, handles join failure and open networks without socket reconfiguration");return 0;
 }

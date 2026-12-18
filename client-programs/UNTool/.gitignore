@@ -8,5 +8,3 @@ default/eeprom.bin
 build/
 default/ESPSETUP-SD/
 __pycache__/
-default/network_ota_build.flags
-default/SHA256SUMS.txt

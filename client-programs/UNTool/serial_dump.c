@@ -12,10 +12,19 @@ typedef struct __attribute__((packed)) {
 static DumpState state;
 static u8 length,kind,faults,busy;
 static u16 packet_tick;
+#if SERIAL_DUMP_RING_ONLY
+/* Ring-only build (ENROLL, whose network chain needs the RAM): records into
+ * the SPI RAM ring exactly as the full build does, but never writes the SD
+ * card, so it needs only the 32-byte record buffer instead of a 512-byte
+ * sector. The next full build to run resumes the saved state and flushes the
+ * ring (96 sectors, about 34 KB of UART data) to the card. */
+static u8 packet[32];
+#else
 static u8 sector[512];
 /* Foreground only: commit the small pending record before reusing its bytes
  * as SD scratch. This saves another permanent 32 bytes of AVR SRAM. */
 #define packet sector
+#endif
 static u16 ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
 static void put32(u8* p,u32 n){for(u8 i=0;i<4;i++){p[i]=n;n>>=8;}}
 static u32 get32(const u8* p){return (u32)p[0]|(u32)p[1]<<8|(u32)p[2]<<16|(u32)p[3]<<24;}
@@ -77,6 +86,9 @@ void SerialDumpFault(u8 flags){
     if(state.active)state.uart_faults|=flags;
     if(added)SerialDumpEvent(DUMP_UART_FAULT,&added,1);
 }
+#if SERIAL_DUMP_RING_ONLY
+static u8 flush_one(void){return 0;}
+#else
 static void frame(u8 records,u8 flags){
     memset(sector,0,32);memcpy_P(sector,PSTR("UZSDMP01"),8);
     put32(sector+8,state.session);put32(sector+12,state.next);put32(sector+16,UNTOOL_BUILD);
@@ -108,6 +120,7 @@ static u8 flush_one(void){
 failed:
     state.error=DUMP_ERROR_IO;state.active=0;checkpoint();return 0;
 }
+#endif
 void SerialDumpPoll(void){
     if(!state.active||busy||!SerialDumpUartIdle())return;
     u8 idle=(length||state.records)&&(u16)(ticks()-packet_tick)>=60;
@@ -126,6 +139,10 @@ void SerialDumpFlush(void){
      * next poll/handoff. They must not generate an endless flush loop. */
     record();seal();busy=0;checkpoint();
 }
+#if SERIAL_DUMP_RING_ONLY
+u8 SerialDumpStart(u32 start,u32 capacity,u16 file,u32 session){(void)start;(void)capacity;(void)file;(void)session;return 0;}
+u8 SerialDumpClearFile(u32 start,u32 capacity,void (*progress)(u16,u16)){(void)start;(void)capacity;(void)progress;return 0;}
+#else
 u8 SerialDumpStart(u32 start,u32 capacity,u16 file,u32 session){
     if(state.active)return 0;
     memset(&state,0,sizeof(state));length=kind=faults=busy=0;
@@ -146,6 +163,7 @@ u8 SerialDumpClearFile(u32 start,u32 capacity,void (*progress)(u16,u16)){
     }
     return 1;
 }
+#endif
 void SerialDumpSave(u8 action){
     if(!state.active){if(state.error)checkpoint();return;}
     EspUartFlushRx();SerialDumpFlush();SerialDumpEvent(DUMP_HANDOFF,&action,1);SerialDumpFlush();checkpoint();
@@ -161,7 +179,9 @@ void SerialDumpResume(u8 valid){
         memset(&state,0,sizeof(state));state.error=DUMP_ERROR_STATE;return;
     }
     if(state.active){
+#if !SERIAL_DUMP_RING_ONLY
         if(!EspSdMount()){state.active=0;state.error=DUMP_ERROR_IO;return;}
+#endif
         u8 enter=0;SerialDumpEvent(DUMP_HANDOFF,&enter,1);
     }
 }

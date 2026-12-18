@@ -19,7 +19,18 @@ LAN_TERMINAL_OBJECTS = lan_terminal.o
 endif
 MCU = atmega644
 TARGET = $(PROJECT).elf
-CC = avr-gcc
+# UNTool is qualified with AVR GCC 7.3 (VALIDATION.md). LTO objects from
+# different GCC versions cannot be linked together, so a stray system avr-gcc
+# fails late and leaves mixed objects. Prefer the project toolchain and refuse
+# any other version unless explicitly allowed (CC=... UNTOOL_ALLOW_GCC=1).
+UNTOOL_AVR_GCC ?= $(firstword $(wildcard $(HOME)/.local/share/joust-dev/avr/bin/avr-gcc $(HOME)/toolchains/avr-gcc-7.3/bin/avr-gcc))
+CC = $(if $(UNTOOL_AVR_GCC),$(UNTOOL_AVR_GCC),avr-gcc)
+UNTOOL_GCC_VERSION := $(shell $(CC) -dumpversion 2>/dev/null)
+ifneq ($(UNTOOL_GCC_VERSION),7.3.0)
+ifeq ($(UNTOOL_ALLOW_GCC),)
+$(error UNTool needs AVR GCC 7.3.0, but $(CC) is "$(UNTOOL_GCC_VERSION)". Install it, set CC=/path/to/avr-gcc-7.3, or set UNTOOL_ALLOW_GCC=1)
+endif
+endif
 INFO = ../gameinfo.properties
 UZEBOX_ROOT ?= $(if $(wildcard ../../../kernel),../../..,../../../../uzebox-master)
 UZEBIN_DIR ?= $(UZEBOX_ROOT)/bin
@@ -67,6 +78,18 @@ LDFLAGS = $(COMMON) -flto -flto-partition=none -Os -mcall-prologues -maccumulate
 LDFLAGS += -Wl,-Map=$(@:.elf=.map)
 LDFLAGS += -Wl,-gc-sections
 LDFLAGS += -Wl,--relax
+# The stack monitor names the program in its reports by this number
+# (stack_guard.c lists the names in the same order).
+STACK_TOOL_ID ?= 0
+LDFLAGS += -Wl,--defsym=StackGuardToolId=$(STACK_TOOL_ID)
+UARTCON.elf: STACK_TOOL_ID = 1
+TERMINAL.elf: STACK_TOOL_ID = 2
+WIFI.elf: STACK_TOOL_ID = 3
+DIAG.elf: STACK_TOOL_ID = 4
+INSTALL.elf: STACK_TOOL_ID = 5
+ENROLL.elf: STACK_TOOL_ID = 6
+SDLOG.elf: STACK_TOOL_ID = 7
+SSLIMP.elf: STACK_TOOL_ID = 8
 
 HEX_FLASH_FLAGS = -R .eeprom
 
@@ -119,11 +142,19 @@ OBJECTS = \
 	esp_device.o \
 	uzenet_cert.o \
 	uzenet_assoc.o \
-	remote_help_state.o
+	remote_help_state.o \
+	stack_guard.o
 
 INCLUDES = -I../assets -I"$(KERNEL_DIR)" -I"$(KERNEL_DIR)/petitfatfs"
 SRAM_RESERVE ?= 512
+# verify_stack.py fails a ROM whose deepest call chain can overrun SRAM.
+# List a tool here only as a temporary exception (its overrun is then a
+# warning). All tools currently pass.
+STACK_WARN_ONLY ?=
 BOOTJACKER ?= $(UZEBOX_ROOT)/tools/bootjacker/default/BJTOV5.UZE
+
+# A failed check (flash, SRAM, stack, timing) must not leave its target behind.
+.DELETE_ON_ERROR:
 
 all: check-tree $(TARGET) $(PROJECT).hex $(PROJECT).eep $(PROJECT).lss $(PROJECT).UZE size check-sram
 
@@ -302,6 +333,7 @@ size: $(TARGET)
 .PHONY: check-sram
 check-sram: $(TARGET)
 	$(PYTHON) ../tools/verify_sram.py $(TARGET) --reserve $(SRAM_RESERVE)
+	$(PYTHON) ../tools/verify_stack.py $(TARGET)
 
 UZENET_FIRMWARE_ROOT ?= ../../../custom-firmware
 UZENET_DEP ?= ../build/firmware/UZENET4.DEP
@@ -318,8 +350,8 @@ $(UZCA):
 	@echo "ERROR: missing $@; supply trusted roots with UZCA=/path/to/UZCA.BIN"
 	@exit 1
 
-$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze SDLOG.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --packrom "$(PACKROM)" --output . --update-output
+$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze SDLOG.uze SSLIMP.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --certificate-import SSLIMP.uze --packrom "$(PACKROM)" --output . --update-output
 
 .PHONY: firmware-dependency
 firmware-dependency:
@@ -330,11 +362,11 @@ else
 endif
 
 .PHONY: sd-release
-sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze SDLOG.uze
+sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze SDLOG.uze SSLIMP.uze
 	@test -f "$(BOOTJACKER)" || { echo "ERROR: build tools/bootjacker or set BOOTJACKER to BJTOV5.UZE"; exit 1; }
 	@test -n "$(UZCA)" || { echo "ERROR: set UZCA=/etc/uzenet/enrollment/UZCA.BIN"; exit 1; }
 	@test -f "$(UZENET_DEP)" || { echo "ERROR: missing $(UZENET_DEP); run make firmware-dependency"; exit 1; }
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --packrom "$(PACKROM)" --output UNTool-SD
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --certificate-import SSLIMP.uze --packrom "$(PACKROM)" --output UNTool-SD
 
 .PHONY: host-test
 host-test:
@@ -342,9 +374,10 @@ host-test:
 
 .PHONY: clean
 clean:
+	-rm -f ssl_import_main.o ssl_import.o ssl_import_ui.o SSLIMP.elf SSLIMP.hex SSLIMP.uze SSLIMP.map
 	-rm -f INSTALL.elf INSTALL.hex INSTALL.uze INSTALL.map installer_main.o installer.o
 	-rm -f $(PROJECT)-base.uze
-	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o SDLOG.elf SDLOG.hex SDLOG.uze SDLOG.map
+	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o serial_dump_ring.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o SDLOG.elf SDLOG.hex SDLOG.uze SDLOG.map diagnostic_export.o
 
 -include $(shell mkdir dep 2>/dev/null) $(wildcard dep/*)
 
@@ -365,6 +398,7 @@ UARTCON.elf: $(filter-out UNTool.o pff.o diskio.o uzenet_enroll.o,$(OBJECTS)) uz
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+	$(PYTHON) ../tools/verify_stack.py $@ $(if $(filter $@,$(STACK_WARN_ONLY)),--warn-only)
 UARTCON.hex: UARTCON.elf
 	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
 UARTCON.uze: UARTCON.hex ../console.properties ../icon.raw ../tools/verify_video_timing.py
@@ -388,6 +422,7 @@ TERMINAL.elf: $(filter-out UNTool.o pff.o diskio.o uzenet_enroll.o,$(OBJECTS)) t
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+	$(PYTHON) ../tools/verify_stack.py $@ $(if $(filter $@,$(STACK_WARN_ONLY)),--warn-only)
 TERMINAL.hex: TERMINAL.elf
 	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
 TERMINAL.uze: TERMINAL.hex ../console.properties ../icon.raw
@@ -406,6 +441,7 @@ WIFI.elf: $(filter-out UNTool.o,$(OBJECTS)) wifi_main.o diagnostics.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+	$(PYTHON) ../tools/verify_stack.py $@ $(if $(filter $@,$(STACK_WARN_ONLY)),--warn-only)
 WIFI.hex: WIFI.elf
 	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
 WIFI.uze: WIFI.hex ../console.properties ../icon.raw
@@ -424,6 +460,7 @@ DIAG.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) diagnostic_main.o dia
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+	$(PYTHON) ../tools/verify_stack.py $@ $(if $(filter $@,$(STACK_WARN_ONLY)),--warn-only)
 DIAG.hex: DIAG.elf
 	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
 DIAG.uze: DIAG.hex ../console.properties ../icon.raw
@@ -437,6 +474,7 @@ INSTALL.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) installer_main.o i
 	$(CC) $(LDFLAGS) -Werror=lto-type-mismatch $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+	$(PYTHON) ../tools/verify_stack.py $@ $(if $(filter $@,$(STACK_WARN_ONLY)),--warn-only)
 INSTALL.hex: INSTALL.elf
 	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
 INSTALL.uze: INSTALL.hex ../installer.properties ../icon.raw
@@ -458,6 +496,8 @@ remote_help.o: ../remote_help.c ../remote_help.h ../../../uzenet-common/remote_h
 
 remote_help_state.o: ../remote_help_state.c ../remote_help_state.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+stack_guard.o: ../stack_guard.c ../stack_guard.h ../video_sync.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 lan_terminal.o: ../lan_terminal.c ../lan_terminal.h ../../../uzenet-common/lan_terminal.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
@@ -472,10 +512,14 @@ ui_settings.o installer.o maintenance.o: network_ota_build.flags
 
 enroll_main.o: ../UNTool.c ../esp_tools.h ../untool_version.h network_ota_build.flags
 	$(CC) $(INCLUDES) $(CFLAGS) -Wno-unused-function -DESP_ENROLL_STANDALONE -c $< -o $@
-ENROLL.elf: $(filter-out UNTool.o uzenet_enroll.o,$(OBJECTS)) enroll_main.o uzenet_enroll_tools.o diagnostics.o
+# ENROLL links ring-only serial capture: it records to SPI RAM without the
+# 512-byte SD sector buffer its network chain cannot spare; the next tool
+# flushes the ring to the card.
+ENROLL.elf: $(filter-out UNTool.o uzenet_enroll.o serial_dump.o,$(OBJECTS)) serial_dump_ring.o enroll_main.o uzenet_enroll_tools.o diagnostics.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+	$(PYTHON) ../tools/verify_stack.py $@ $(if $(filter $@,$(STACK_WARN_ONLY)),--warn-only)
 ENROLL.hex: ENROLL.elf
 	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
 ENROLL.uze: ENROLL.hex ../console.properties ../icon.raw
@@ -483,9 +527,15 @@ ENROLL.uze: ENROLL.hex ../console.properties ../icon.raw
 	$(PYTHON) ../tools/verify_spiram_timing.py ENROLL.elf
 	$(PACKROM) $< $@ ../console.properties
 
+serial_dump_ring.o: ../serial_dump.c ../serial_dump.h
+	$(CC) $(INCLUDES) $(CFLAGS) -DSERIAL_DUMP_RING_ONLY=1 -c $< -o $@
 serial_dump.o: ../serial_dump.c ../serial_dump.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 serial_dump_main.o: ../serial_dump_main.c ../serial_dump.h ../esp_tools.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+ssl_import.o: ../ssl_import.c ../ssl_import.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+ssl_import_ui.o: ../ssl_import_ui.c ../ssl_import.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 serial_dump_files.o: ../serial_dump_files.c ../serial_dump.h ../third_party/fatfs/ff.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
@@ -494,13 +544,30 @@ serial_dump_disk.o: ../serial_dump_disk.c ../third_party/fatfs/diskio.h
 	$(CC) $(INCLUDES) $(CFLAGS) $(FATFS_NAMES) -c $< -o $@
 serial_dump_fatfs.o: ../third_party/fatfs/ff.c ../third_party/fatfs/ff.h ../third_party/fatfs/ffconf.h
 	$(CC) $(INCLUDES) $(CFLAGS) $(FATFS_NAMES) -c $< -o $@
-SDLOG.elf: $(filter-out UNTool.o,$(OBJECTS)) serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o
+diagnostic_export.o: ../diagnostic_export.c ../diagnostics.h ../third_party/fatfs/ff.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+SDLOG.elf: $(filter-out UNTool.o,$(OBJECTS)) serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o diagnostic_export.o diagnostic_ui.o diagnostics.o
 	$(CC) $(LDFLAGS) -Werror=lto-type-mismatch $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+	$(PYTHON) ../tools/verify_stack.py $@ $(if $(filter $@,$(STACK_WARN_ONLY)),--warn-only)
 SDLOG.hex: SDLOG.elf
 	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
 SDLOG.uze: SDLOG.hex ../serial_dump.properties ../icon.raw
 	$(PYTHON) ../tools/verify_video_timing.py SDLOG.elf
 	$(PYTHON) ../tools/verify_spiram_timing.py SDLOG.elf
 	$(PACKROM) $< $@ ../serial_dump.properties
+
+ssl_import_main.o: ../ssl_import_main.c ../ssl_import.h ../esp_tools.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+SSLIMP.elf: $(filter-out UNTool.o,$(OBJECTS)) ssl_import_main.o ssl_import.o ssl_import_ui.o diagnostics.o
+	$(CC) $(LDFLAGS) $^ -o $@
+	$(PYTHON) ../tools/verify_flash.py $@
+	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
+	$(PYTHON) ../tools/verify_stack.py $@ $(if $(filter $@,$(STACK_WARN_ONLY)),--warn-only)
+SSLIMP.hex: SSLIMP.elf
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+SSLIMP.uze: SSLIMP.hex ../ssl_import.properties ../icon.raw
+	$(PYTHON) ../tools/verify_video_timing.py SSLIMP.elf
+	$(PYTHON) ../tools/verify_spiram_timing.py SSLIMP.elf
+	$(PACKROM) $< $@ ../ssl_import.properties

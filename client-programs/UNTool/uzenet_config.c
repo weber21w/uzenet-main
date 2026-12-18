@@ -50,3 +50,4 @@ u8 UzenetConfigSaveHost(const char *host)
 	for(u8 i = 0u; host[i] != '\0'; ++i) block.data[i] = (u8)host[i];
 	return (u8)(EepromWriteBlock(&block) == 0);
 }
+

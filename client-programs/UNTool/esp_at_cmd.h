@@ -11,9 +11,7 @@ typedef struct{
 	u8 timeout;
 	u8 firmware_current;
     u8 legacy_wifi; /* Valid +CWMODE_DEF query response, not merely OK. */
-	u8 wifi_has_ip;
-    char wifi_ip[16];
-    char wifi_ip6[40];
+	u8 wifi_has_ip; /* address text goes to esp_wifi_ip/ip6 via EspAtWifiConnected */
     u8 ssl_link; /* CIPSTATUS reports connection zero using SSL. */
 	u8 join_error;
 	u16 rx_bytes;
@@ -49,6 +47,7 @@ u8 EspAtConnectTls(const char* host,u16 port,u16 frames);
 void EspTimeIdle(void); /* Only call while idle; never during another UART operation. */
 extern void (*esp_apply_progress)(PGM_P text);
 u8 EspApplyDefaults(void);
+/* Caller holds an active UiProgressWorkspace lease for the escaped command. */
 u8 EspConnectWifi(void);
 /* Last connection step and safe numeric diagnostics; never command/password text. */
 extern u8 esp_wifi_step,esp_wifi_error,esp_wifi_join_error;

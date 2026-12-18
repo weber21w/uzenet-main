@@ -27,7 +27,8 @@ typedef enum{
     ESP_FW_BAD_IMAGE_SIZE,
     ESP_FW_FLASH_TOO_SMALL,
     ESP_FW_CRC_MISMATCH,
-    ESP_FW_NOT_UZENET
+    ESP_FW_NOT_UZENET,
+    ESP_FW_NO_WORKSPACE
 } EspFwCheckResult;
 
 typedef struct{
@@ -40,6 +41,8 @@ typedef struct{
 } EspFirmwareInfo;
 
 typedef void (*EspValidateProgressFn)(const char*,u16,u16);
+/* Requires an active UiProgressWorkspace lease (at least 512 writable bytes).
+ * The caller retains ownership and ends the lease after this returns. */
 EspFwCheckResult EspValidateFirmwareEx(EspFirmwareInfo*,const EspFlashLayout*,EspValidateProgressFn);
 EspFwCheckResult EspValidateFirmware(EspFirmwareInfo* info,const EspFlashLayout* layout);
 PGM_P EspFwCheckText_P(EspFwCheckResult r);

@@ -7,23 +7,23 @@
 u16 RamStatus(u8 row){
     char line[48];u16 kib=RamDetectKiB();
     if(kib){
-        snprintf_P(line,sizeof(line),PSTR("SPI RAM: %s%u KiB detected"),kib==256?">=":"",kib);
+        if(kib>=1024)snprintf_P(line,sizeof(line),PSTR("SPI RAM: %u MiB (%u KiB) detected"),kib>>10,kib);
+        else snprintf_P(line,sizeof(line),PSTR("SPI RAM: %u KiB detected"),kib);
         UiPrint(2,row,line);
     }else UI_PRINT(2,row,"SPI RAM: not detected / probe failed");
     return kib;
 }
 static u8 progress(u16 done,u16 total){
-    char line[48];snprintf_P(line,sizeof(line),PSTR("Testing samples: %u of %u KiB regions"),done,total);
+    char line[48];snprintf_P(line,sizeof(line),PSTR("Testing samples: %u of %u KiB regions   "),done,total);
     UiPrint(2,13,line);WaitVsync(1);
     return !(InputMenu()&BTN_B);
 }
-void RamTestRun(void){
+void __attribute__((noinline)) RamTestRun(void){
     UiClear();UI_PRINT(2,1,UNTOOL_TITLE);UI_PRINT(2,3,"Test SPI RAM");
     u16 kib=RamStatus(5);
     UI_PRINT(2,7,"Checks 32 bytes per KiB; restores saved bytes");
     UI_PRINT(2,8,"55 / AA / address patterns; sample test only");
     UI_PRINT(2,9,"Does not send commands to ESP or write SD/EEPROM");
-    if(kib==256)UI_PRINT(2,10,"Larger chip: samples cover first 256 KiB");
     if(kib && kib<128)UI_PRINT(2,11,"UzeNet tools expect at least 128 KiB SPI RAM");
     if(!kib){UI_PRINT(2,13,"Read/write/address probe failed; test unavailable");UiLogWait();return;}
     UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Run test  (B)[2] Cancel");

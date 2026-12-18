@@ -19,35 +19,43 @@ bundled ESP8266 firmware; ESP32-C3 has a separate build.
    write without that runtime check is not a verified installation. Press **A**
    to continue into Wi-Fi setup. If custom firmware was already compatible,
    use **A / Set up WiFi** when no IP is shown. If Wi-Fi is already connected,
-   use **Y / Register / replace credentials** to start first-time enrollment.
+   use **Y / Certificate setup** to start first-time enrollment.
 4. Choose **A / Scan**, or **X / Manual** for a hidden SSID. In the AP list,
    **X / Rescan** refreshes the results. Empty and failed scans also offer
-   **A / Rescan**. Select the AP with arrows and **A**.
-   Release the button; choose **X / Auto** at the BSSID prompt for normal use.
+   **A / Rescan**. Highlight the AP with arrows and press **A / Auto** for
+   normal selection, or **Y / Pin BSSID** to connect only to that specific
+   access point. Both go directly to password entry without a second prompt.
    The selected SSID appears during password entry. Use **A** to add a character,
    **B** to delete, **Select** to change case, and **Y / Done** to finish.
    A physical keyboard can type directly; **Enter** finishes. Canceling password
    entry returns to network selection. **B / Back** in the AP list returns to
    the Wi-Fi choices without leaving the tool.
-5. At **Save WiFi and connect?**, press **A / connect**. Wait for the station
-   IPv4 address and MAC. **B / Back** returns to password entry before any join
-   command is sent. If already configured, **Y / Check saved WiFi** checks the
-   existing configuration with **Y / Reconnect saved WiFi**; no password needs
-   to be entered again. The tool shows the target SSID and whether it is
-   joining, waiting for DHCP, or disconnected. **B / Tools** explicitly leaves
-   Wi-Fi setup.
-6. After Wi-Fi connects, **A / MAIN SCREEN** checks the existing saved SSL
-   setup. For a new device, choose **Y / Register**. The registration screen offers **B / GUEST (LIMITED
+5. Finish the password with **Y / Done** or **Enter**. UNTool saves the
+   settings and immediately tries connecting; there is no extra confirmation.
+   Wait for the station IPv4 address and MAC. To cancel before connecting,
+   use **Esc**, or **B** when the password field is empty, to return to AP
+   selection. Open networks connect immediately after selection. If already
+   configured, **Y / Reconnect saved WiFi** checks the existing configuration;
+   no password needs to be entered again. The tool shows the target SSID and
+   whether it is joining, waiting for DHCP, or disconnected. **B / Tools**
+   explicitly leaves Wi-Fi setup.
+6. After Wi-Fi connects, **A / Check saved SSL** returns to the main screen and checks
+   the existing saved SSL setup. For a new device, choose **Y / Certificate setup**. The registration screen offers **B / GUEST (LIMITED
    ACCESS)**, **A / Phone / PC**, or **X / Account tools**. Select the appropriate
    account path. For guest setup, confirm the intended server, normally
    `uzenet.us`, and complete its enrollment flow. The server can refuse guests
    or rate-limit new registrations; its response is shown on the console.
+   If you already have an issued certificate and matching private key, **Select /
+   keyboard 5 → Import SSL.CRT from SD** installs that identity instead; see
+   [accepted file formats and import steps](SSL_SD_IMPORT.md).
 7. Wait through credential installation and **Setup 5/5: Verify saved TLS link**.
-   Only **SETUP COMPLETE - 5/5 verified / Saved TLS ready** confirms completion.
-   You can now start UzeNet Radio.
+   Only **Setup 5/5 verified - SETUP COMPLETE!** and **Saved TLS ready - SETUP COMPLETE!**
+   confirm completion. Any UzeNet program can now use the saved link.
 
-The main screen offers Wi-Fi setup when no IP is available, a saved-SSL retry when Wi-Fi works but SSL is unverified, and diagnostics
-when AT communication is unavailable. **Y / Register / replace credentials**
+The main screen shows **Setup 3/5** while Wi-Fi needs configuration,
+**Setup 4/5** when Wi-Fi works but SSL is unverified, and **Setup 5/5 verified**
+after successful verification. It offers Wi-Fi setup when no IP is available, a saved-SSL retry when Wi-Fi works but SSL is unverified, and diagnostics
+when AT communication is unavailable. **Y / Certificate setup**
 is the separate enrollment action; retrying a saved link does not create a
 new guest or overwrite credentials. If AT is unavailable, **Y** retries the
 connection and **A** opens diagnostics. A verified saved link shows **Setup 5/5 verified**.

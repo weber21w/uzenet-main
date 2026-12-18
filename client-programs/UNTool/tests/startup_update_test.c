@@ -21,6 +21,7 @@
 #include "connection_status.h"
 #include "ram_probe.h"
 #include "serial_dump.h"
+#include "../UzenetRadio/uzenet_boot_handoff.h"
 
 Config g_cfg;
 u8 esp_time_enabled;
@@ -80,7 +81,13 @@ u8 EspAtWifiConnected(void){
 u8 EspProbeWasCancelled(void){return 0;}
 u32 ToolInstalledBuild(void){return UNTOOL_BUILD;}
 u8 UzenetResumeBootSsl(void){assert(resets==1+2*checks);checks++;raw=ssl==1&&!failed_restore;return raw;}
-u8 UzenetCheckSslAutoconnect(void){assert(resets==2*checks);assert(uzenet_ssl_progress&&esp_apply_progress);uzenet_ssl_progress(UZSSL_WAIT,1);WaitVsync(120);esp_apply_progress(0);return failed_restore?2:ssl;}
+static u8 no_socket;
+u8 UzenetCheckSslAutoconnect(void){assert(resets==2*checks);assert(uzenet_ssl_progress&&esp_apply_progress);uzenet_ssl_progress(UZSSL_WAIT,1);WaitVsync(120);esp_apply_progress(0);
+    if(no_socket && !ssl)uzenet_ssl_failure=UZSSL_NO_SOCKET;
+    return failed_restore?2:ssl;}
+/* Radio return record (production statics sit above the extracted range). */
+static u8 radio_return,radio_step;static unsigned radio_launches;
+void RadioReturnLaunch(void){assert(raw);radio_launches++;} /* tunnel kept for the Radio */
 void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG||action==ESP_TOOL_DUMP)&&!esp_time_enabled);launched++;last_tool=action;}
 u16 InputPad(void){return cancel_wifi?BTN_B:0;}
 u16 InputMenu(void){if(live_test){assert(++inputs<1500);if(live_test==1){wifi=1;return checks?BTN_B:0;}if(live_test==2)return live_pings>=3?BTN_B:0;unknown_mode=1;return inputs>400?BTN_B:0;}if(!inputs++)return choice;assert(inputs<3);return BTN_B;}
@@ -112,13 +119,13 @@ static void run(u8 network,u8 link,u16 button,u8 restore_failure){
     assert(!!strstr(screen[5],"(Connect WiFi first)")==!network);
 }
 int main(void){
-    run(0,0,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Next 3/5: (A)[1]"));
+    run(0,0,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Setup 3/5: (A)[1]"));
     assert(strstr(screen[3],"Waiting for WiFi")&&strstr(screen[12],"waiting for WiFi"));
     assert(!checks&&!strstr(screen[12],"not ready"));
     run(1,0,BTN_A,0);assert(!enrolled&&!wifi_setup&&checks==2&&strstr(screen[8],"Retry saved SSL"));
-    run(1,0,BTN_Y,0);assert(enrolled==1&&!wifi_setup&&strstr(screen[17],"replace credentials"));
+    run(1,0,BTN_Y,0);assert(enrolled==1&&!wifi_setup&&strstr(screen[17],"Certificate setup")&&strstr(screen[16],"Setup 4/5:"));
     run(1,0,BTN_Y,1);assert(!enrolled&&!wifi_setup&&checks==2);
-    run(1,0,BTN_A,1);assert(last_tool==ESP_TOOL_DIAG&&!enrolled&&!wifi_setup);
+    run(1,0,BTN_A,1);assert(last_tool==ESP_TOOL_DIAG&&!enrolled&&!wifi_setup&&strstr(screen[16],"Setup 4/5 paused:"));
     run(1,1,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Setup 5/5 verified"));
     run(1,1,BTN_X,0);assert(launched==1&&raw);
     run(1,1,BTN_SELECT,0);assert(last_tool==ESP_TOOL_DUMP&&raw&&strstr(screen[19],"SD Serial Dump: OFF"));
@@ -127,7 +134,7 @@ int main(void){
     run(1,1,BTN_B,0);assert(!launched&&!raw);
     run(1,0,BTN_X,0);assert(launched==1);
     run(0,0,BTN_X,0);assert(wifi_setup==1&&!launched&&!enrolled);
-    unknown_mode=1;run(0,0,BTN_X,0);assert(last_tool==ESP_TOOL_DIAG&&!wifi_setup);
+    unknown_mode=1;run(0,0,BTN_X,0);assert(last_tool==ESP_TOOL_DIAG&&!wifi_setup&&strstr(screen[16],"Setup 3/5 paused:"));
     unknown_mode=0;
     run(0,0,BTN_B,0);assert(!launched&&strstr(screen[4],"no IP yet"));
     run(1,0,BTN_X,1);assert(launched==1&&strstr(screen[12],"AT mode unavailable"));
@@ -151,6 +158,20 @@ int main(void){
     live_test=3;wifi=ssl=checks=resets=raw=inputs=wifi_calls=0;setup_start();
     assert(resets==1&&!checks&&wifi_calls==20&&strstr(screen[18],"SSL not checked"));
     live_test=unknown_mode=0;
+    /* Started by the Radio. A verified link offers the way back (A) and does
+     * not escape the tunnel; the Radio pings it before resetting the ESP. */
+    radio_return=UZ_BOOT_REASON_MANUAL+1;
+    run(1,1,BTN_A,0);assert(radio_launches==1&&raw&&!wifi_setup&&strstr(screen[8],"(A)[1] Back to UzeNet Radio"));
+    run(1,1,BTN_B,0);assert(radio_launches==1&&!launched);
+    /* The Radio found no saved link and UN_TOOL agrees: certificate setup opens
+     * at once, only once. If UN_TOOL finds the link working, nothing opens. */
+    no_socket=1;uzenet_ssl_failure=UZSSL_OK;
+    radio_return=radio_step=UZ_BOOT_REASON_NO_LINK+1;
+    run(1,0,BTN_B,0);assert(enrolled==1&&!radio_step&&inputs==0&&strstr(screen[16],"Set up certificate"));
+    run(1,0,BTN_B,0);assert(!enrolled&&inputs);
+    radio_step=UZ_BOOT_REASON_NO_LINK+1;run(1,1,BTN_B,0);assert(!enrolled&&!wifi_setup&&!radio_step);
+    radio_step=UZ_BOOT_REASON_NO_WIFI+1;run(0,0,BTN_B,0);assert(wifi_setup==1&&inputs==0);
+    no_socket=0;radio_return=radio_step=0;uzenet_ssl_failure=UZSSL_OK;
     help_enabled=1;checks=resets=launched=inputs=0;esp_time_enabled=1;setup_start();assert(resets==1&&launched==1&&!checks&&!inputs);
     puts("PASS: persistent help startup bypass; one-reset boot socket reuse, explicit update, offline handling and cold fallback");
 }

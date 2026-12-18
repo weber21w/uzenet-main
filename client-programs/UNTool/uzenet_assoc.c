@@ -22,13 +22,17 @@ static const u8 kProbe[CERT_ONLY_LEN] PROGMEM={
 	0x35,0x00
 };
 
-static u8 config_saved_link(const char* host){
-	EspAtResult r; char cmd[96];
-	if(!EspAtEnsureCommandMode()) return 0u;
-    if(!esp_tls_family){
-        if(EspAtRun_P(PSTR("AT+CIPSTATUS"),120,&r)&&r.ssl_link)esp_tls_family=r.ssl_link;
-        else if(EspAtWifiConnected())esp_tls_family=(esp_wifi_families&1)?1:2;
-    }
+/* IPv4 or IPv6 for the saved link, from the current SSL socket or else the
+ * station's addresses. Its own frame, before config_saved_link's buffers. */
+static void __attribute__((noinline)) detect_tls_family(void){
+    EspAtResult r;
+    if(EspAtRun_P(PSTR("AT+CIPSTATUS"),120,&r)&&r.ssl_link)esp_tls_family=r.ssl_link;
+    else if(EspAtWifiConnected())esp_tls_family=(esp_wifi_families&1)?1:2;
+}
+/* The caller has just ensured AT command mode and detected the TLS family.
+ * The longest command is SAVETRANSLINK with a 29-character host: 65 bytes. */
+static u8 __attribute__((noinline)) config_saved_link(const char* host){
+	EspAtResult r; char cmd[72];
 	(void)EspAtRun_P(PSTR("AT+CIPCLOSE"),90,&r);
 	if(!EspAtRun_P(PSTR("AT+SYSSTORE=1"),120,&r) ||
 	   !EspAtRun_P(PSTR("AT+CIPMUX=0"),120,&r) ||
@@ -103,9 +107,12 @@ static u8 verify_raw_link(u8 boot_wait){
     return 0;
 }
 
-static u8 resume_ssl(EspAtResult *r){
+/* AT results belong only to the operation using them. In particular, do
+ * not hold one across the escape parser or its foreground UI callbacks. */
+static u8 __attribute__((noinline)) resume_ssl_transport(void){
+    EspAtResult r;
     ssl_stage(UZSSL_RESUME,0);
-    if(!EspAtRunRaw("AT+CIPSEND",120,r))uzenet_ssl_failure=UZSSL_SEND_FAILED;
+    if(!EspAtRunRaw("AT+CIPSEND",120,&r))uzenet_ssl_failure=UZSSL_SEND_FAILED;
     else if(!wait_raw_byte('>',60))uzenet_ssl_failure=UZSSL_NO_PROMPT;
     else {
         ssl_stage(UZSSL_REPLY,0);
@@ -114,21 +121,30 @@ static u8 resume_ssl(EspAtResult *r){
         else if(!wait_raw_byte(UZENET_LINK_PONG,120))uzenet_ssl_failure=UZSSL_NO_REPLY;
         else {ssl_stage(UZSSL_ACTIVE,0);return 1;}
     }
+    return 0;
+}
+static u8 __attribute__((noinline)) resume_ssl(void){
+    if(resume_ssl_transport())return 1;
     if(!EspAtExitPassthrough()){uzenet_ssl_failure=UZSSL_AT_UNAVAILABLE;return 2;}
     return 0;
 }
-/* Startup has already entered AT mode to identify the ESP. Reuse only
- * the SSL socket opened by its saved boot configuration. */
-u8 UzenetResumeBootSsl(void){
+/* 0=query failed, 1=no SSL socket, 2=SSL socket. */
+static u8 __attribute__((noinline)) saved_ssl_socket(void){
     EspAtResult r;
     ssl_stage(UZSSL_STATUS,0);
     if(!EspAtRun_P(PSTR("AT+CIPSTATUS"),120,&r)){uzenet_ssl_failure=UZSSL_STATUS_FAILED;return 0;}
-    if(!r.ssl_link){uzenet_ssl_failure=UZSSL_NO_SOCKET;return 0;}
-    uzenet_ssl_failure=UZSSL_OK;
-    return resume_ssl(&r);
+    return r.ssl_link?2:1;
 }
-u8 UzenetCheckSslAutoconnect(void){
-    EspAtResult r;
+/* Startup has already entered AT mode to identify the ESP. Reuse only
+ * the SSL socket opened by its saved boot configuration. */
+u8 __attribute__((noinline)) UzenetResumeBootSsl(void){
+    u8 socket=saved_ssl_socket();
+    if(!socket)return 0;
+    if(socket!=2){uzenet_ssl_failure=UZSSL_NO_SOCKET;return 0;}
+    uzenet_ssl_failure=UZSSL_OK;
+    return resume_ssl();
+}
+u8 __attribute__((noinline)) UzenetCheckSslAutoconnect(void){
     /* Caller just completed a normal hardware reset at 9600 baud. Probe its
      * automatic connection directly: another reset discards its handshake.
      * Do not open a socket or enter passthrough before the raw challenge. */
@@ -136,12 +152,12 @@ u8 UzenetCheckSslAutoconnect(void){
     u8 replied=verify_raw_link(0);
     ssl_stage(UZSSL_ESCAPE,0);
     if(!EspAtExitPassthrough()){uzenet_ssl_failure=UZSSL_AT_UNAVAILABLE;return 2;}
-    ssl_stage(UZSSL_STATUS,0);
-    if(!EspAtRun_P(PSTR("AT+CIPSTATUS"),120,&r)){uzenet_ssl_failure=UZSSL_STATUS_FAILED;return 0;}
+    u8 socket=saved_ssl_socket();
+    if(!socket)return 0;
     if(!replied&&uzenet_ssl_failure==UZSSL_TX_FAILED)return 0;
-    if(!r.ssl_link){uzenet_ssl_failure=UZSSL_NO_SOCKET;return 0;}
+    if(socket!=2){uzenet_ssl_failure=UZSSL_NO_SOCKET;return 0;}
     if(!replied){uzenet_ssl_failure=UZSSL_NO_AUTO_REPLY;return 0;}
-    return resume_ssl(&r);
+    return resume_ssl();
 }
 PGM_P UzenetSslFailureText(void){return UzenetSslFailureTextFor(uzenet_ssl_failure);}
 PGM_P UzenetSslFailureTextFor(u8 failure){
@@ -182,15 +198,20 @@ static UzenetAssocResult verify_raw_saved_link(void){
     return wait_room_proof()?UZASSOC_OK:UZASSOC_CERT_LOGIN_FAIL;
 }
 
-UzenetAssocResult UzenetConfigureAndVerifySavedLink(const char* host){
+/* AT+RST with its own result, keeping 77 bytes off the caller's frame. */
+static u8 __attribute__((noinline)) reboot_esp(void){
 	EspAtResult r;
+	return EspAtRun_P(PSTR("AT+RST"),180,&r);
+}
+UzenetAssocResult __attribute__((noinline)) UzenetConfigureAndVerifySavedLink(const char* host){
 	if(!host || !host[0]) return UZASSOC_SSL_CONFIG_FAIL;
 	if(!EspAtEnsureCommandMode()) return UZASSOC_AT_FAIL;
+	if(!esp_tls_family)detect_tls_family();
 	if(!config_saved_link(host)) return UZASSOC_SAVE_LINK_FAIL;
 	/* SAVETRANSLINK takes effect after reboot. AT+RST normally returns OK before
 	 * reset; after reset the persisted UART default is 9600 and the saved SSL
 	 * connection enters passthrough without further AVR AT setup. */
-	if(!EspAtRun_P(PSTR("AT+RST"),180,&r)) return UZASSOC_REBOOT_FAIL;
+	if(!reboot_esp()) return UZASSOC_REBOOT_FAIL;
 	EspUartReopen(9600UL);
     UzenetAssocResult result=verify_raw_saved_link();
     if(result!=UZASSOC_OK) return result;
@@ -199,7 +220,7 @@ UzenetAssocResult UzenetConfigureAndVerifySavedLink(const char* host){
      * Reboot from the saved settings, then prove only the raw link so the
      * next ROM owns the first identification. No enrollment is repeated. */
     if(!EspAtExitPassthrough()) return UZASSOC_AT_FAIL;
-    if(!EspAtRun_P(PSTR("AT+RST"),180,&r)) return UZASSOC_REBOOT_FAIL;
+    if(!reboot_esp()) return UZASSOC_REBOOT_FAIL;
     EspUartReopen(9600UL);
     return verify_raw_link(1)?UZASSOC_OK:UZASSOC_LINK_PING_FAIL;
 }

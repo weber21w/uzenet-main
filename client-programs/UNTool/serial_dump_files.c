@@ -20,7 +20,7 @@ void SerialDumpAllocProgress(void){
 }
 /* This module must not include Petit FatFs headers: FATFS/FIL belong to the
  * full FatFs allocator, which exists only in this embedded helper. */
-void SerialDumpToggleRun(void){
+void __attribute__((noinline)) SerialDumpToggleRun(void){
     char name[16],line[64];
     if(SerialDumpEnabled()){
         SerialDumpStop();UI_LOG_CLEAR("SD Serial Dump stopped");

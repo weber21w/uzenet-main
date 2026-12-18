@@ -27,6 +27,18 @@ the existing console/updater). It needs no additional SD files.
   expires after ten minutes. This flow adds devices; use the existing replacement
   invitation workflow when replacing or repairing a device.
 
+## Certificate request agreement
+
+UNTool shows the service agreement before requesting a certificate. Choose
+**A / Agree and request certificate** or **B / Cancel**. The notice covers the
+project's open source, recreational purpose, prohibited unlawful or harmful use,
+and activity/connection metadata logging with bounded retention. Acceptance is
+scoped to the current enrollment attempt and sent as a versioned TLS request.
+The server records the exact version, text digest, acceptance time and IP with
+new invitation, guest and email accounts. There is no additional website step
+with this UNTool build. Older builds can approve an invitation on
+https://uzenet.us/console-agreement.html and then retry enrollment.
+
 ## Server configuration
 
 Deploy the updated `uzenet-api` sources, including `console_accounts.py` and

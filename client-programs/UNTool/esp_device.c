@@ -32,9 +32,12 @@ static u8 store_query(u8* old){
     return 0;
 }
 
-static u8 close_socket(void){ EspAtResult r; return EspAtRun_P(PSTR("AT+CIPCLOSE"),90,&r); }
+/* Discarded AT replies go in the caller's result: restore() would otherwise
+ * hold a second 77-byte result beneath close_socket(). */
+static u8 close_socket_into(EspAtResult* r){ return EspAtRun_P(PSTR("AT+CIPCLOSE"),90,r); }
+static u8 close_socket(void){ EspAtResult r; return close_socket_into(&r); }
 static u8 restore(u8 old){
-    EspAtResult r; (void)close_socket();
+    EspAtResult r; (void)close_socket_into(&r);
     return EspAtRun_P(old?PSTR("AT+SYSSTORE=1"):PSTR("AT+SYSSTORE=0"),120,&r);
 }
 
@@ -139,46 +142,19 @@ done:
     return result;
 }
 
-void EspDeviceDiagnostics(const char* host){
-    EspAtResult r; u8 old=0; char cmd[72],fingerprint[32];
-    static const u8 nonce[8]={'U','N','D','I','A','G','0','1'};
-    UiClear(); UI_PRINT(2,2,"ESP DIAGNOSTICS");
-    if(!EspAtEnsureCommandMode()){
-        UI_PRINT(2,5,"ESP: no AT reply");
-        UI_PRINT(2,8,"Check power/reset/UART wiring.");
-        UI_PRINT(2,10,"Tools: Probe AT Baud"); goto done;
-    }
-    UI_PRINT(2,4,"ESP: AT responding");
-    if(!EspAtFirmwareCurrent()){
-        UI_PRINT(2,6,"Firmware: unsupported / unreadable");
-        UI_PRINT(2,8,"Use Install Uzenet FW."); goto done;
-    }
-    UI_PRINT(2,5,"Firmware: compatible");
-    if(!EspAtWifiConnected()){
-        UI_PRINT(2,7,"WiFi: no station IP");
-        UI_PRINT(2,9,"Use WiFi setup; check AP and password."); goto done;
-    }
-    UI_PRINT(2,6,"WiFi: station IP acquired");
-    if(!EspAtRun_P(PSTR("AT+CIPSNTPTIME?"),120,&r))
-        UI_PRINT(2,7,"Clock: query failed");
-    else if(!r.ntp_time[0]) UI_PRINT(2,7,"Clock: not synchronized - wait for NTP");
-    else UI_PRINT(2,7,"Clock: plausible UTC");
-    if(!UzenetConfigHostValid(host)){
-        UI_PRINT(2,9,"Invalid host: Preferred server"); goto done;
-    }
-    sprintf_P(cmd,PSTR("AT+CIPDOMAIN=\"%s\""),host);
-    if(!EspAtRunRaw(cmd,600,&r) || !r.dns_valid){
-        UI_PRINT(2,9,"DNS: failed / unsupported");
-        UI_PRINT(2,11,"Check host, DNS and Internet."); goto done;
-    }
-    UI_PRINT(2,8,"DNS: server resolved");
+/* Checks before the TLS identity test, in their own frame so their AT result
+ * and command buffer are released before EspDeviceIdentity() connects.
+ * Returns 1 when the identity test should run. */
+/* Runtime TCP test, after DNS: holds no command buffer while it connects. */
+static u8 __attribute__((noinline)) diagnostics_tcp(const char* host){
+    EspAtResult r; u8 old=0;
     if(!EspDeviceTransientBegin(&old)){
-        UI_PRINT(2,10,"Transient state unavailable; TCP/TLS not tested");goto done;
+        UI_PRINT(2,10,"Transient state unavailable; TCP/TLS not tested");return 0;
     }
     if(!EspAtRun_P(PSTR("AT+CIPMUX=0"),120,&r) || !EspAtRun_P(PSTR("AT+CIPMODE=0"),120,&r)){
         UI_PRINT(2,10,"TCP transport configuration failed");
         if(!restore(old)) UI_PRINT(2,12,"Restore failed - restart ESP.");
-        goto done;
+        return 0;
     }
     UI_PRINT(2,9,"Runtime TCP 34567: testing (30s max)");
     u8 tcp=tcp_connect(host,34567);
@@ -188,12 +164,54 @@ void EspDeviceDiagnostics(const char* host){
         UI_PRINT(2,10,"DNS passed; runtime TCP 34567 not verified");
         UI_PRINT(2,12,"TLS not tested; check network / server port");
         if(!restored) UI_PRINT(2,14,"Restore failed - restart ESP.");
-        goto done;
+        return 0;
     }
     UI_PRINT(2,9,"Runtime TCP 34567: reachable");
     if(!restore(old)){
-        UI_PRINT(2,11,"Restore failed - restart ESP.");goto done;
+        UI_PRINT(2,11,"Restore failed - restart ESP.");return 0;
     }
+    return 1;
+}
+
+static u8 __attribute__((noinline)) diagnostics_checks(const char* host){
+    EspAtResult r; char cmd[72];
+    if(!EspAtEnsureCommandMode()){
+        UI_PRINT(2,5,"ESP: no AT reply");
+        UI_PRINT(2,8,"Check power/reset/UART wiring.");
+        UI_PRINT(2,10,"Tools: Probe AT Baud"); return 0;
+    }
+    UI_PRINT(2,4,"ESP: AT responding");
+    if(!EspAtFirmwareCurrent()){
+        UI_PRINT(2,6,"Firmware: unsupported / unreadable");
+        UI_PRINT(2,8,"Use Install Uzenet FW."); return 0;
+    }
+    UI_PRINT(2,5,"Firmware: compatible");
+    if(!EspAtWifiConnected()){
+        UI_PRINT(2,7,"WiFi: no station IP");
+        UI_PRINT(2,9,"Use WiFi setup; check AP and password."); return 0;
+    }
+    UI_PRINT(2,6,"WiFi: station IP acquired");
+    if(!EspAtRun_P(PSTR("AT+CIPSNTPTIME?"),120,&r))
+        UI_PRINT(2,7,"Clock: query failed");
+    else if(!r.ntp_time[0]) UI_PRINT(2,7,"Clock: not synchronized - wait for NTP");
+    else UI_PRINT(2,7,"Clock: plausible UTC");
+    if(!UzenetConfigHostValid(host)){
+        UI_PRINT(2,9,"Invalid host: Preferred server"); return 0;
+    }
+    sprintf_P(cmd,PSTR("AT+CIPDOMAIN=\"%s\""),host);
+    if(!EspAtRunRaw(cmd,600,&r) || !r.dns_valid){
+        UI_PRINT(2,9,"DNS: failed / unsupported");
+        UI_PRINT(2,11,"Check host, DNS and Internet."); return 0;
+    }
+    UI_PRINT(2,8,"DNS: server resolved");
+    return 1;
+}
+
+void EspDeviceDiagnostics(const char* host){
+    char fingerprint[32];
+    static const u8 nonce[8]={'U','N','D','I','A','G','0','1'};
+    UiClear(); UI_PRINT(2,2,"ESP DIAGNOSTICS");
+    if(!diagnostics_checks(host) || !diagnostics_tcp(host)) goto done;
     UI_PRINT(2,10,"Testing runtime mutual TLS / Room proof");
     EspDeviceResult result=EspDeviceIdentity(host,nonce,(u8*)fingerprint);
     if(result==ESP_DEVICE_OK){

@@ -17,7 +17,7 @@ void UiProgressEnd(void){}
 char esp_wifi_ip[16]="192.168.1.42",esp_wifi_mac[18]="02:11:22:33:44:55";
 static char uzenet_host[30]="uzenet.us",screen[24][87],log_text[512];
 typedef struct {u8 kind;u16 value;} Step;
-enum {MENU,CONFIRM,SCAN,PASSWORD,MANUAL,JOIN,READY,RECONNECT};
+enum {MENU,SCAN,PASSWORD,MANUAL,JOIN,READY,RECONNECT};
 static const Step *script;static unsigned script_count,script_pos;
 static unsigned joins,enrolls,waits,scans,passwords,trace_calls;
 static u8 custom,ip_seen,mac_seen,stock_notice;
@@ -34,7 +34,7 @@ void EspToolLaunch(u8 action){assert(action==ESP_TOOL_HOME);}
 static u8 wait_startup_wifi(void){return (u8)next(READY);}
 u16 InputPad(void){return 0;}
 u16 InputMenu(void){return next(MENU);}
-u16 InputChooseAB(void){return next(CONFIRM);}
+u16 InputChooseAB(void){assert(!"password completion must connect without confirmation");return 0;}
 void WaitVsync(int n){(void)n;}
 static u8 do_wifi_scan(void){scans++;strcpy(g_cfg.ssid,"WPA2 IPv4 AP");g_cfg.open_network=0;return (u8)next(SCAN);}
 u8 InputText(char *dst,u8 n,u8 hidden){(void)n;assert(!hidden);strcpy(dst,"WPA2 IPv4 AP");return (u8)next(MANUAL);}
@@ -63,29 +63,26 @@ static void run(const Step *steps,unsigned count){
 }
 #define RUN(...) do {const Step steps[]={__VA_ARGS__};run(steps,sizeof(steps)/sizeof(steps[0]));}while(0)
 int main(void){
- RUN({MENU,BTN_A},{SCAN,1},{PASSWORD,1},{CONFIRM,BTN_A},{JOIN,1},{READY,1},{MENU,BTN_B});
+ RUN({MENU,BTN_A},{SCAN,1},{PASSWORD,1},{JOIN,1},{READY,1},{MENU,BTN_B});
  assert(joins==1&&!enrolls&&waits==1&&ip_seen&&mac_seen&&stock_notice);
  custom=1;
- RUN({MENU,BTN_A},{SCAN,1},{PASSWORD,1},{CONFIRM,BTN_A},{JOIN,1},{READY,1},{MENU,BTN_B});
+ RUN({MENU,BTN_A},{SCAN,1},{PASSWORD,1},{JOIN,1},{READY,1},{MENU,BTN_B});
  assert(joins==1&&scans==1&&!enrolls&&ip_seen&&mac_seen);
  RUN({MENU,BTN_Y},{RECONNECT,1},{READY,1},{MENU,BTN_B});assert(!joins&&!scans&&!enrolls);
  RUN({MENU,BTN_Y},{RECONNECT,1},{READY,0},{MENU,BTN_B});assert(!joins&&strstr(log_text,"No WiFi IP address"));
  RUN({MENU,BTN_Y},{RECONNECT,1},{READY,2},{MENU,BTN_B});assert(!joins&&!enrolls);
  esp_wifi_step=3;esp_wifi_error=1;esp_wifi_join_error=2;esp_wifi_rx=24;
- RUN({MENU,BTN_A},{SCAN,1},{PASSWORD,1},{CONFIRM,BTN_A},{JOIN,0},{MENU,BTN_B});
+ RUN({MENU,BTN_A},{SCAN,1},{PASSWORD,1},{JOIN,0},{MENU,BTN_B});
  assert(joins==1&&trace_calls==2&&strstr(log_text,"E09 Failed step"));
  /* Back from AP selection stays in the helper and can scan again. */
- RUN({MENU,BTN_A},{SCAN,0},{MENU,BTN_A},{SCAN,1},{PASSWORD,1},{CONFIRM,BTN_A},{JOIN,1},{READY,1},{MENU,BTN_B});
+ RUN({MENU,BTN_A},{SCAN,0},{MENU,BTN_A},{SCAN,1},{PASSWORD,1},{JOIN,1},{READY,1},{MENU,BTN_B});
  assert(scans==2&&joins==1&&!enrolls);
  /* Back from password chooses an AP again, without leaving the helper. */
- RUN({MENU,BTN_A},{SCAN,1},{PASSWORD,0},{SCAN,1},{PASSWORD,1},{CONFIRM,BTN_A},{JOIN,1},{READY,1},{MENU,BTN_B});
+ RUN({MENU,BTN_A},{SCAN,1},{PASSWORD,0},{SCAN,1},{PASSWORD,1},{JOIN,1},{READY,1},{MENU,BTN_B});
  assert(scans==2&&passwords==2&&joins==1);
- /* Back from Connect edits the password; the first Back must not join. */
- RUN({MENU,BTN_A},{SCAN,1},{PASSWORD,1},{CONFIRM,BTN_B},{PASSWORD,1},{CONFIRM,BTN_A},{JOIN,1},{READY,1},{MENU,BTN_B});
- assert(scans==1&&passwords==2&&joins==1);
- RUN({MENU,BTN_X},{MANUAL,0},{MENU,BTN_X},{MANUAL,1},{PASSWORD,1},{CONFIRM,BTN_A},{JOIN,1},{READY,1},{MENU,BTN_B});
+ RUN({MENU,BTN_X},{MANUAL,0},{MENU,BTN_X},{MANUAL,1},{PASSWORD,1},{JOIN,1},{READY,1},{MENU,BTN_B});
  assert(!scans&&joins==1);
  RUN({MENU,BTN_B});assert(!joins&&!scans&&!enrolls);
  RUN({MENU,BTN_Y},{RECONNECT,1},{READY,1},{MENU,BTN_Y});assert(!joins&&enrolls==1);
- puts("PASS: WiFi Back/retry stays inside the helper, Connect and registration require confirmation, saved checks and stock IPv4/IP/MAC work");
+ puts("PASS: WiFi Back/retry stays inside the helper, password completion connects immediately and registration stays explicit, saved checks and stock IPv4/IP/MAC work");
 }

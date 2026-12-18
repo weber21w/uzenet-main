@@ -54,7 +54,7 @@ def validate_dep(path:Path,target='esp8266'):
     if b[104:112] != marker: die("requires custom Uzenet firmware for "+target)
     return b
 
-def pack_uze(uze:Path,dep:bytes,out:Path,ca:bytes,console:bytes|None=None,packrom:Path|None=None,terminal:bytes|None=None,wifi:bytes|None=None,bootjacker:bytes|None=None,diagnostics:bytes|None=None,enrollment:bytes|None=None,installer:bytes|None=None,serial_dump:bytes|None=None):
+def pack_uze(uze:Path,dep:bytes,out:Path,ca:bytes,console:bytes|None=None,packrom:Path|None=None,terminal:bytes|None=None,wifi:bytes|None=None,bootjacker:bytes|None=None,diagnostics:bytes|None=None,enrollment:bytes|None=None,installer:bytes|None=None,serial_dump:bytes|None=None,certificate_import:bytes|None=None):
     b=bytearray(uze.read_bytes())
     if len(b)<HEADER or len(b)>BASE or b[:6]!=b'UZEBOX': die('invalid UN_TOOL.UZE')
     prog=struct.unpack_from('<I',b,8)[0]
@@ -128,6 +128,13 @@ def pack_uze(uze:Path,dep:bytes,out:Path,ca:bytes,console:bytes|None=None,packro
         dep[432:440]=b'UZSDMP01'
         struct.pack_into('<III',dep,440,offset,len(serial_dump),zlib.crc32(serial_dump)&0xffffffff)
         dep[offset:offset+len(serial_dump)]=serial_dump
+    if certificate_import is not None:
+        offset=DEP_HEADER+3*1024*1024+524288
+        if DEP_HEADER+image_size>offset or certificate_import[:6]!=b'UZEBOX' or not 512<len(certificate_import)<=61952:
+            die('invalid certificate import helper or firmware overlaps helper')
+        dep[464:472]=b'UZSSLI01'
+        struct.pack_into('<III',dep,472,offset,len(certificate_import),zlib.crc32(certificate_import)&0xffffffff)
+        dep[offset:offset+len(certificate_import)]=certificate_import
     validate_firmware(dep)
     b.extend(dep)
     if len(b)!=ACTIVE: die('internal fixed-size packaging error')
@@ -152,6 +159,7 @@ def main():
     ap.add_argument("--enrollment",type=Path)
     ap.add_argument("--installer",type=Path)
     ap.add_argument("--serial-dump",type=Path)
+    ap.add_argument("--certificate-import",type=Path)
     ap.add_argument("--wifi",type=Path); ap.add_argument("--terminal",type=Path); ap.add_argument("--console",type=Path); ap.add_argument("--packrom",type=Path)
     ap.add_argument('--target',choices=('esp8266','esp32c3'),default='esp8266')
     ap.add_argument('--update-output',action='store_true',help='Replace the complete ROM in an existing directory unless recovery is pending')
@@ -175,7 +183,7 @@ def main():
     check_pending(stage,ACTIVE)
     with tempfile.TemporaryDirectory(prefix='.untool-package-',dir=out) as temp:
         pending=Path(temp)/'UN_TOOL.UZE'
-        pack_uze(uze,dep_data,pending,ca.read_bytes(),a.console.read_bytes() if a.console else None,a.packrom,a.terminal.read_bytes() if a.terminal else None,a.wifi.read_bytes() if a.wifi else None,a.bootjacker.read_bytes() if a.bootjacker else None,a.diagnostics.read_bytes() if a.diagnostics else None,a.enrollment.read_bytes() if a.enrollment else None,a.installer.read_bytes() if a.installer else None,a.serial_dump.read_bytes() if a.serial_dump else None)
+        pack_uze(uze,dep_data,pending,ca.read_bytes(),a.console.read_bytes() if a.console else None,a.packrom,a.terminal.read_bytes() if a.terminal else None,a.wifi.read_bytes() if a.wifi else None,a.bootjacker.read_bytes() if a.bootjacker else None,a.diagnostics.read_bytes() if a.diagnostics else None,a.enrollment.read_bytes() if a.enrollment else None,a.installer.read_bytes() if a.installer else None,a.serial_dump.read_bytes() if a.serial_dump else None,a.certificate_import.read_bytes() if a.certificate_import else None)
         try:
             pending.replace(packed)
         except PermissionError:

@@ -1,18 +1,43 @@
 # UzeNet Tool v1.2
 
 Uzebox setup and diagnostics for ESP8266 UzeNet adapters. Source: `client-programs/UNTool`.
-The current public hardware-test release is **v1.2, build 2026121005**, with
+The current public hardware-test release is **v1.2, build 2026121801**, with
 automatic firmware selection for 1, 2 and 4 MiB ESP8266 modules. Earlier
-development version labels have been retired. Physical setup testing is pending.
+development version labels have been retired.
 
-The current development build is **2026121201**. It adds live connection check
-ages, raw tunnel liveness checks, target-SSID display and saved-Wi-Fi reconnect,
-explicit DNS/TCP/TLS/Room diagnostics, and Wi-Fi rescan/Back navigation. Host
-checks pass; physical regression coverage remains listed separately below.
+Build **2026121801** adds stack monitoring (painted high-water marks, a guard
+that resets on overrun and reports it on the next start), fixes stack
+overruns in the diagnostics, SSL import, UART console and enrollment helpers,
+reports SPI RAM size up to 16 MiB, and shows Guided Setup steps with
+**SETUP COMPLETE!** at the end. Started from UzeNet Radio, it opens the
+Wi-Fi or certificate step the Radio found missing and offers **(A) Back to
+UzeNet Radio** once setup is verified. ROM Info now runs inside the
+diagnostics helper. Full hardware regression of this build, including the
+Radio return trip, is pending.
+
+Build **2026121510** Full startup now separates firmware/SSL
+query buffers from waiting and escape paths, keeps bootloader-upgrade buffers
+out of main, and renders progress with a smaller timer buffer. Scan probe/configuration/report buffers
+are kept out of capture, parsing and list-drawing call chains to restore
+stack margin during repeated scans. The Wi-Fi completion screen labels
+the selected UzeNet server beside the certificate/SSL next step. AP selection uses A / Auto or
+Y / Pin BSSID directly; finishing the password connects immediately. Enter/Y
+share one Done hint. Diagnostic export creates its own
+32 KiB report on FAT16/32, preserving existing reports with numbered filenames.
+Incomplete setup shows its numbered step and an explicit certificate-setup
+action. It also bounds the installer and
+Wi-Fi call frames, reuses progress workspace for large buffers, and preserves
+the selected SSID when the ESP cannot report its saved network. Wi-Fi joins
+show live progress; extended scan replies retain their AP entries. It also
+includes optional **SSL.CRT**
+device-identity import from SD, supporting combined PEM and binary/Base64 UZP2
+bundles, whitespace normalization and verified saved SSL setup. Physical
+regression coverage remains listed separately below.
 Updating GitHub source does not replace the public download on uzenet.us.
 
 - [First-time setup: buttons at each step](docs/FIRST_SETUP.md)
 - [Troubleshooting and Remote Help](docs/TROUBLESHOOTING.md)
+- [Optional SSL.CRT import from SD](docs/SSL_SD_IMPORT.md)
 - [Build, tests and release preparation](docs/DEVELOPMENT.md)
 - [Historical implementation and validation notes](docs/DEVELOPMENT_NOTES.md)
 

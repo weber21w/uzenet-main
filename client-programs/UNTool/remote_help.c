@@ -80,7 +80,7 @@ static void pause_retry(void){
 static u8 restore_at(u8 uncertain){
     u8 ok=EspAtExitPassthrough();if(ok&&uncertain){EspAtResult r;EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&r);}return ok;
 }
-void RemoteHelpRun(void){
+void __attribute__((noinline)) RemoteHelpRun(void){
     monitor=0;enabled=HelpStateRead(&saved);leave=0;fraction=0;last_tick=ticks();
     if(!enabled){
         memset(&saved,0,sizeof(saved));

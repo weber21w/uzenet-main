@@ -89,9 +89,13 @@ static u8 journal_read(void){
  if(memcmp_P(sector,PSTR("UNUPD002"),8)||rd32(sector+16)!=IMAGE||rd32(sector+20)!=~crc_add(~(u32)0,sector,20)) return 0;
  build=rd32(sector+8);expected=rd32(sector+12);return build!=0;
 }
+/* Reads the journal into the progress workspace (hidden screen rows), as
+ * UpdateRun does, rather than a 512-byte sector on the stack. */
 u8 UpdatePending(void){
- u8 buf[512];sector=buf;
- return journal_read()==1;
+ UiProgressBegin();sector=UiProgressWorkspace();
+ u8 pending=journal_read()==1;
+ UiProgressEnd();
+ return pending;
 }
 static u8 journal_store(void){
  memset(sector,0xff,512);memcpy_P(sector,PSTR("UNUPD002"),8);
@@ -155,24 +159,37 @@ static u8 receive(void){
   if(channel==0xf5)return n<=80?(u8)n:failed(PSTR("UART frame too large"));
  }
 }
-static u8 connect(void){
- linked=0;held=0;
- EspAtResult r;char host[UZENET_HOST_BYTES],cmd[112];
+/* connect() runs in steps with their own frames, so the AT result, the CA
+ * installer and the command buffer are not all on the stack under the TLS
+ * connect (the console's deepest chain). */
+static u8 __attribute__((noinline)) run_two_P(PGM_P a,PGM_P b,PGM_P c){
+ EspAtResult r;
+ if(!EspAtRun_P(a,120,&r))return 0;
+ if(b && !EspAtRun_P(b,120,&r))return 0;
+ return !c || EspAtRun_P(c,120,&r);
+}
+static u8 __attribute__((noinline)) close_socket(void){
+ EspAtResult r;(void)EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&r);return 1;
+}
+static u8 __attribute__((noinline)) connect_setup(void){
  u32 ca_size=0;
- if(!UzenetConfigLoadHost(host))strcpy_P(host,PSTR("uzenet.us"));
- if(!EspAtEnsureCommandMode())return 0;
- touched=1;
- if(!EspAtRun_P(PSTR("AT+SYSSTORE=0"),120,&r))return 0;
- (void)EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&r);
+ if(!run_two_P(PSTR("AT+SYSSTORE=0"),0,0))return 0;
+ close_socket();
  /* Public server trust roots are bundled with UNTool. No client certificate,
   * account, guest registration, or persistent transport change is needed. */
  if(UzenetCaValidate(UZENET_CA_PATH,&ca_size)!=UZCA_OK ||
     UzenetCaInstall(UZENET_CA_PATH,(u16)ca_size,0)!=UZCA_OK)return 0;
- if(!EspAtRun_P(PSTR("AT+CIPMUX=0"),120,&r)||!EspAtRun_P(PSTR("AT+CIPMODE=1"),120,&r)||
-    !EspAtRun_P(PSTR("AT+CIPSSLCCONF=2,0,0"),120,&r))return 0;
+ return run_two_P(PSTR("AT+CIPMUX=0"),PSTR("AT+CIPMODE=1"),PSTR("AT+CIPSSLCCONF=2,0,0"));
+}
+/* Longest: AT+CIPSSLCSNI with a 29-character host, 47 bytes. */
+static u8 __attribute__((noinline)) connect_names(const char* host){
+ EspAtResult r;char cmd[48];
  sprintf_P(cmd,PSTR("AT+CIPSSLCCN=\"%s\""),host);if(!EspAtRun(cmd,120,&r))return 0;
- sprintf_P(cmd,PSTR("AT+CIPSSLCSNI=\"%s\""),host);if(!EspAtRun(cmd,120,&r))return 0;
- if(!EspAtConnectTls(host,34568,1800)&&!EspAtConnectTls(host,34569,1800))return 0;
+ sprintf_P(cmd,PSTR("AT+CIPSSLCSNI=\"%s\""),host);return EspAtRun(cmd,120,&r);
+}
+/* After the TLS connect: raise the UART rate and open the tool channel. */
+static u8 __attribute__((noinline)) connect_finish(void){
+ EspAtResult r;
  EspUartWrite_P(PSTR("AT+UART_CUR=115200,8,1,0,0\r\n"));if(!EspUartDrain(120))return 0;
  WaitVsync(10);EspUartReopen(115200);g_cfg.at_baud=115200;
  if(!EspAtRun_P(PSTR("AT"),120,&r))return 0;
@@ -183,6 +200,19 @@ static u8 connect(void){
  u16 start=update_ticks();
  for(u8 i=0;i<sizeof(ready)-1;i++)if(byte(start,600)!=pgm_read_byte(ready+i))return 0;
  linked=1;keepalive=update_ticks();return 1;
+}
+/* The host name is needed only from here; connect_setup runs without it. */
+static u8 __attribute__((noinline)) connect_tls(void){
+ char host[UZENET_HOST_BYTES];
+ if(!UzenetConfigLoadHost(host))strcpy_P(host,PSTR("uzenet.us"));
+ if(!connect_names(host))return 0;
+ return EspAtConnectTls(host,34568,1800)||EspAtConnectTls(host,34569,1800);
+}
+static u8 connect(void){
+ linked=0;held=0;
+ if(!EspAtEnsureCommandMode())return 0;
+ touched=1;
+ return connect_setup() && connect_tls() && connect_finish();
 }
 static u8 restore_link(void){
  linked=0;
@@ -242,6 +272,14 @@ static u8 download(void){
  }
  return release_crc(crc)==expected?1:failed(PSTR("Download CRC mismatch"));
 }
+/* Message lines have their own frames, keeping 40 bytes off UpdateRun's
+ * frame, which is live under both TLS connects. */
+static void __attribute__((noinline)) log_build(void){
+ char text[40];sprintf_P(text,PSTR("Server build: %lu"),(unsigned long)build);UiLogAdd(text);
+}
+static void __attribute__((noinline)) log_bytes(void){
+ char text[40];sprintf_P(text,PSTR("RX %lu / SD %lu bytes"),(unsigned long)received_bytes,(unsigned long)written_bytes);UiLogAdd(text);
+}
 void UpdateRun(u8 recovery){
 retry:;
  u8 done=0,active=0;u32 crc;
@@ -263,7 +301,7 @@ retry:;
  if(!file_crc(0,&crc))goto finish;
  if(crc==expected){done=2;goto finish;}
  UiProgressEnd();UI_LOG_CLEAR("UNTool update");
- char text[40];sprintf_P(text,PSTR("Server build: %lu"),(unsigned long)build);UiLogAdd(text);
+ log_build();
  UI_LOG_ADD("(A)[1] download/install  (B)[2] cancel");
  if(InputChooseAB()&BTN_B){done=3;goto finish;}
  UiProgressBegin();sector=UiProgressWorkspace();frame=sector+512;
@@ -290,7 +328,7 @@ finish:;
  if(!done&&!active){
   UiLogAdd(last_stage);
   if(failure)UiLogAdd_P(failure);
-  sprintf_P(text,PSTR("RX %lu / SD %lu bytes"),(unsigned long)received_bytes,(unsigned long)written_bytes);UiLogAdd(text);
+  log_bytes();
  }
  UiLogWait();
  /* An active journal owns the target until recovery has verified it. */

@@ -2,6 +2,7 @@
 #include "flash_text.h"
 #include "esp_validate.h"
 #include "platform_sd.h"
+#include "ui_log.h"
 #include <string.h>
 
 static u16 rd16(const u8* p){ return (u16)p[0]|((u16)p[1]<<8); }
@@ -18,8 +19,9 @@ PGM_P EspFwCheckText_P(EspFwCheckResult r){
         "No bundled image fits ESP flash\0"
         "Firmware CRC mismatch\0"
         "Need Uzenet UART v4\0"
+        "Need validation workspace\0"
         "Firmware invalid";
-    return FlashText(texts,(unsigned int)r,9);
+    return FlashText(texts,(unsigned int)r,10);
 }
 
 /* Reflected CRC-32, four bits per lookup: 64 bytes of flash, no RAM table. */
@@ -35,9 +37,12 @@ u32 EspCrc32Byte(u32 crc,u8 b){
     return (crc>>4)^pgm_read_dword(crc_nibbles+(crc&15));
 }
 
-EspFwCheckResult EspValidateFirmwareEx(EspFirmwareInfo* info,const EspFlashLayout* layout,EspValidateProgressFn progress){
-    /* Reuse header storage for sector data; header is consumed first. */
-    u8 buf[512];
+EspFwCheckResult __attribute__((noinline)) EspValidateFirmwareEx(EspFirmwareInfo* info,const EspFlashLayout* layout,EspValidateProgressFn progress){
+    /* All AVR callers hold an active progress-workspace lease. Share its
+     * sector buffer rather than adding 512 bytes beneath the recovery frame.
+     * The header is consumed before this area is reused for CRC data/text. */
+    u8* buf=UiProgressWorkspace();
+    if(!buf)return ESP_FW_NO_WORKSPACE;
 #define REPORT(text,cur,total) do { if(progress){ strcpy_P((char*)buf,PSTR(text)); progress((char*)buf,cur,total); } } while(0)
     u32 crc=0xFFFFFFFFUL;
     u32 left;
@@ -79,7 +84,7 @@ EspFwCheckResult EspValidateFirmwareEx(EspFirmwareInfo* info,const EspFlashLayou
     left=image_size;
     REPORT("CRC KiB",0,(u16)((image_size+1023)>>10));
     while(left){
-        u16 want=left>sizeof(buf)?sizeof(buf):(u16)left;
+        u16 want=left>512u?512u:(u16)left;
         if(EspSdRead(buf,want)!=want) return ESP_FW_BAD_IMAGE_SIZE;
         u8 nonblank=0;
         for(u16 i=0;i<want;i++){

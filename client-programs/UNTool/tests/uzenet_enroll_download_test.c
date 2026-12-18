@@ -117,6 +117,22 @@ int main(void){
         assert(!strcmp(reason,rejected==1?"GUEST REGISTRATION DISABLED":"TOO MANY GUEST REGISTRATIONS."));
         assert(info.server_status && !info.cert_len && !info.recovery_len);
     }
+    rejected=0;UzenetEnrollSetAgreement(1);
+    command_count=0;rx_len=rx_pos=0;tx_len=0;response_queued=0;
+    assert(UzenetEnrollDownload("uzenet.us",code,&info)==UZENROLL_OK);
+    tx[tx_len]=0;assert(tx_len==declared && strstr(tx,UZENET_AGREEMENT_SUFFIX "\n"));
+    command_count=0;rx_len=rx_pos=0;tx_len=0;response_queued=0;
+    assert(UzenetPairRequest("uzenet.us","GUEST",&info)==UZENROLL_OK);
+    tx[tx_len]=0;assert(!strcmp(tx,"UZPAIR2 GUEST" UZENET_AGREEMENT_SUFFIX "\n"));
+    command_count=0;rx_len=rx_pos=0;tx_len=0;response_queued=0;
+    {char email[255];memset(email,'a',254);email[254]=0;
+     assert(UzenetAccountRequest("uzenet.us",PSTR("EMAIL"),email,0,0,0,&info)==UZENROLL_OK);
+     tx[tx_len]=0;assert(tx_len==526+sizeof(UZENET_AGREEMENT_SUFFIX)-1 && tx_len==declared && strstr(tx,UZENET_AGREEMENT_SUFFIX "\n"));}
+    UzenetEnrollSetAgreement(0);
+    command_count=0;rx_len=rx_pos=0;tx_len=0;response_queued=0;
+    assert(UzenetPairRequest("uzenet.us","START",&info)==UZENROLL_OK);
+    tx[tx_len]=0;assert(!strcmp(tx,"UZPAIR2 START\n"));
+    puts("PASS: accepted version reaches invitation, guest and maximum email requests with exact CIPSEND length; cancellation removes it");
     puts("PASS: disabled guest and quota rejections preserve the exact server explanation");
     puts("PASS: UNTool enrollment uses authenticated primary TLS with root-rotation bridge fallback"); return 0;
 }

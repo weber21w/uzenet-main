@@ -774,3 +774,247 @@ Release: one padded UN_TOOL.UZE, 8,514,048 bytes, SHA-256
 `4a89f361b905dd3871e6dec5d7726d50e864b421d27bafb53921d9cdf9fb5e59`. Full power-cycle persistence and arbitrary-ROM remote
 control are outside this powered-SPI, read-only implementation. The current live
 server still needs its v2 patch, and this ROM has not been installed/published.
+
+## 2026-12-15 - build 2026121506 diagnostic export and setup steps
+
+The old diagnostic exporter required a preallocated 32 KiB UN_DIAG.TXT that is
+not supplied by the single-ROM release. Export now uses the existing embedded
+SD helper's full FatFs implementation to create the report with FA_CREATE_NEW.
+Existing filenames are preserved; subsequent exports use UN_D0001.TXT and up.
+No runtime sidecar/template is required. The diagnostics helper retains its
+small formatter; a new handoff action routes file creation through the SD helper
+and returns to the trace view. Filesystem failures report the result/stage and
+retain a partial new report rather than replacing prior files.
+
+Setup now labels the main screen 3/5 (Wi-Fi), 4/5 (certificate/saved SSL) or
+5/5 verified. Y / Certificate setup offers guest/account/SD identity enrollment;
+A / Retry saved SSL remains a separate non-enrollment operation. The connected
+Wi-Fi screen explicitly identifies step 3/5 complete and its step 4/5 choices.
+
+Validation:
+
+- Full host suite passed with AddressSanitizer/UndefinedBehaviorSanitizer
+  (LeakSanitizer disabled in this sandbox). Real FAT16/32 image tests create
+  reports without a template, preserve existing reports/ROM/user files, and
+  reject missing workspace, read/write errors and a full filesystem.
+- Native CUzeboxEX runs the bundled main, diagnostics and SD helpers from an
+  isolated virtual SD directory initially containing only UN_TOOL.UZE. Scroll,
+  first report, numbered second report, readback, trace preservation, return to
+  Tools and main program preservation pass. No physical ESP/server is used.
+- All nine AVR images pass flash, static SRAM reserve, HSYNC/compiler-CLI and
+  SPI timing checks. The SD helper main frame is 13 bytes; result-message
+  buffers are kept out of the active filesystem writer's call chain.
+- Padded release geometry, embedded dependency/CRCs, version/build identity and
+  blank staging/journal validation passed. Artifact:
+  build/diagnostic-save-fix/UN_TOOL.UZE, 8,514,048 bytes, SHA-256
+  530dc9d38ec387437b176d8f089906f5af2c44706a81baf07dbd29940d12408e.
+
+Copied build 2026121506 to the connected UZEBOX SD card as UN_TOOL.UZE,
+readback verified its complete SHA-256, preserved the previous ROM in a local
+backup and safely unmounted /dev/sde1. Other card files were preserved.
+No GitHub push or public download publication was performed by this change.
+
+## 2026-12-15 - build 2026121507 Wi-Fi selection and password flow
+
+The AP list now offers A / Auto and Y / Pin BSSID on the same screen. Both
+select the highlighted AP and proceed directly to password entry. Auto clears
+any earlier pin; Pin retains that scanned AP's BSSID. Selection waits for the
+button release so it cannot type a character or submit the password editor.
+Finishing password entry with Y or Enter immediately attempts the join, without
+an additional Save WiFi and connect confirmation. Cancel still returns to AP
+selection. Shared text/password editors have one combined Enter/Y Done hint,
+with Delete/Back and Esc/Cancel still visible.
+
+- Full sanitized host suite passed. Existing scan regressions cover direct
+  Auto and Pin selection in SPI and paged modes, stale-pin clearing, held-button
+  release, idle redraws, rescan, cancellation and extended replies. Setup-flow
+  tests require a join immediately after password completion and cover failure,
+  retry and explicit enrollment. Keyboard tests retain physical Enter/cancel
+  coverage and verify only one Done hint.
+- Native AVR emulation against an isolated local AT fixture passed twice: Auto
+  with an empty first scan and extended replies, and explicit Pin BSSID. Both
+  reach the empty password editor with one selection, enter a dummy password,
+  submit with Y and reach the expected SSID/IP/MAC with exactly one join. The
+  fixture checks the exact unpinned/pinned join syntax; no live Wi-Fi or server
+  is used. Each run measures 18,940 falling SYNC edges with only the expected
+  1820/910-cycle intervals through submission and joining.
+- All nine AVR images pass flash/SRAM reserve, HSYNC/compiler CLI and SPI timing
+  guards. Release geometry/CRC/build identity validation passed, and the bundle
+  contains the exact emulator-tested WiFi helper. One padded UN_TOOL.UZE remains
+  the only required runtime file: 8,514,048 bytes, SHA-256
+  9c730ae1d6d79cc3a51030d107ade12e191a5ff48afd9d529e7d1ec0ac0e28c9.
+
+Build artifact: build/wifi-input-polish/UN_TOOL.UZE. Copied build 2026121507
+to UZEBOX as UN_TOOL.UZE, verified full SHA-256 readback and safely unmounted
+/dev/sde1. Previous ROM retained in a local backup; other card files preserved.
+This change has not been pushed to GitHub or published online.
+
+## 2026-12-15 - build 2026121508 next-step and server context
+
+Wi-Fi completion now reads "Next 4/5: Certificate setup (or check existing saved
+SSL link)" followed by "UzeNet server: <selected host>". The host is the current
+configuration value, not a fixed/default-only label. Existing setup-flow host
+tests pass. Native AVR Wi-Fi/password/join emulation passes with continuous
+1820/910-cycle SYNC; the completion screenshot was visually checked for the new
+wording, labeled host and footer. The build passes all nine images' flash/SRAM,
+HSYNC/compiler-CLI and SPI guards. Padded bundle validation passes and the
+embedded Wi-Fi helper matches the emulator-tested file exactly.
+
+Copied the single UN_TOOL.UZE build 2026121508 (8,514,048 bytes) to UZEBOX,
+verified SHA-256 readback and safely unmounted /dev/sde1. SHA-256:
+ec9d13112e6a395addd48bb6ebe1860d6106ef45eb13eda6328e00b0225c9bd5.
+Previous ROM backed up locally and other SD files preserved. No GitHub push or
+online publication was performed for this change.
+
+## 2026-12-15 - build 2026121509 scan stack margin
+
+A hardware report described eight scans missing the target SSID followed by
+permanent sync loss. The shipped 1508 helper retained probe/result buffers in
+both do_wifi_scan and EspWifiScanSelect throughout capture, parsing and drawing.
+Separate noinline preparation and scan-status functions now end those buffer
+lifetimes before entering the deeper paths. Join-error formatting is similarly
+kept out of setup_wifi's long-lived scan frame. UART/scan protocol, radio settings
+and interrupt policy are unchanged.
+
+Evidence and limits:
+
+- Native free-SRAM guard starts at linked __bss_end, below the live caller stack.
+  Shipped 1508 leaves 12 guard bytes with one AP; a 100-AP response with realistic
+  RSSI values consumes the entire guard. Both fail a 64-byte scan reserve check.
+  This demonstrates insufficient stack margin, not a capture of the exact
+  reported hardware freeze. An initial old-ROM trace run was stopped after seven
+  progressing scans for inspection; its files named "stalled" do not establish
+  a stalled CPU or permanent video-sync failure.
+- Corrected helper passes a 100-AP fixture with 243 guard bytes remaining. It
+  also completes ten scans of 33 APs, preserving at least 234 guard bytes, then
+  pages to the final AP, enters the password and joins once with correct IP/MAC.
+  Native test navigation waits for the per-row page redraw to complete before
+  sending the next short gamepad pulse.
+- A separate full-scan-through-join trace passes 70,430 falling SYNC edges,
+  with only the expected 1820/910-cycle intervals. The ten-scan stress run checks
+  stack margin after each scan; its continuous timing trace covers the final
+  join, rather than claiming a full timing trace for every crowded scan.
+- Full host suite and all nine AVR build flash/SRAM, HSYNC/compiler-CLI and SPI
+  checks pass. Padded bundle CRC, version/build identity and staging/journal
+  validation pass; its WiFi helper matches the emulator-tested helper.
+- The user confirmed SpectrumSetup-2B broadcasts on 2.4 GHz and the tool used
+  SPI RAM capture (128K), ruling out a 5 GHz-only SSID and the first-screen
+  fallback capacity limit. This Ubuntu computer's NetworkManager cache includes
+  that SSID at 2412 MHz/channel 1 (signal 60) and 5180 MHz/channel 36. No
+  credentials were accessed and no host network settings were changed. The
+  reason the hardware scan omitted it remains unconfirmed; no RF changes are
+  claimed to fix the missing SSID.
+
+Artifact: build/scan-repeat-fix/UN_TOOL.UZE, build 2026121509, 8,514,048 bytes.
+SHA-256: d21d0791409455e8c19b39c64693a8c630b214d85ceb59687ae897c37288b3de.
+Copied build 2026121509 to the reconnected UZEBOX SD as UN_TOOL.UZE, verified
+its full SHA-256 readback and safely unmounted /dev/sde1. Previous ROM retained
+in a local backup; other card files preserved. No GitHub push or online
+publication was performed.
+
+## 2026-12-15 - build 2026121510 unattended startup corruption
+
+The user reported resets before leaving the first screen, without input. A new
+native full-bundle cold-start fixture, with no user presses during startup and
+long/fragmented local AT replies, reproduces a blank unresponsive display in
+1509. Outgoing AT commands become corrupted, and the recorded stack pointer
+reaches 3606, below linked __bss_end 3706. This is separate from the previously
+fixed Wi-Fi helper scan stack path. The initial recorder verified interval
+spacing but missed the eventual absence of pulses; the regression now requires
+at least 240 SYNC falling edges per emulated frame as well as exact cadence.
+
+Changes:
+
+- Keep bootloader-upgrade and host-edit buffers outside main. Keep firmware
+  identity/version query frames out of the long-lived startup function.
+- Render the startup stage directly from flash and format only the timer into
+  32 bytes, instead of retaining a 64-byte result and 29-byte stage copy.
+- Separate saved-socket query, passthrough resume and escape phases. No AT result
+  buffer remains live across a second result buffer in the escape parser.
+  Command order, failure precedence and enrollment/PKI behavior are preserved.
+- Linked local frames shrink main 140 -> 33, setup_start 154 -> 90, and progress
+  callback 107 -> 44 bytes. These figures exclude register saves/nested calls;
+  native guard measurements below check the whole exercised call chain.
+
+Validation:
+
+- Full sanitized host suite passed, including saved-SSL protocol/failure cases.
+- Full native single-file virtual SD startup passed in three conditions: no
+  station IP (148 guard bytes), station IP/no saved socket (140), and station
+  IP with an SSL socket whose resume fails (140). Each reaches a stable status
+  screen without input, survives idle refresh, opens Tools/Home and Wi-Fi setup,
+  and returns to Tools with original main/bootloader bytes preserved. No ESP
+  flash image is created or rewritten. All tests use only a loopback AT fixture.
+- Startup/idle traces cover 439020, 691050 and 715440 falling SYNC edges, with only
+  1820/910-cycle intervals and minimum-pulse checks per traced frame. Menu/helper
+  navigation follows the traced startup portion. An initial four-frame synthetic
+  menu tap expired during idle AT work; the final connected workflow uses a
+  normal twelve-frame held press plus settling time. This is not counted as an
+  additional firmware reset or as proof that every short tap is buffered.
+- All nine AVR images pass flash/SRAM reserve, UART/HSYNC/compiler-CLI and SPI
+  checks. Padded release identity/CRC/staging validation passes, with embedded
+  helper bytes matching the tested build.
+
+Artifact: build/startup-reset-fix/UN_TOOL.UZE, build 2026121510, 8,514,048 bytes.
+SHA-256: a274083819426baedb3cf5f3f7c4272b47ac35bd8bb9d527c4baed5ba0228e7f.
+SD copy awaits reconnection. No GitHub push or online publication was performed.
+
+## 2026-12-17 - stack budget, stack monitor and guided SSL setup
+
+Cause found on hardware: ENROLL lost video sync right after loading because
+its first screen alone overran the stack into static data.
+
+- `tools/verify_stack.py` now runs on every ELF and fails the build on a
+  possible overrun. It sums frames along the deepest static call chain, including
+  pointer calls, callbacks passed as arguments or through wrappers, and the
+  deepest interrupt path. All nine tools pass with at least the 64-byte margin;
+  none is exempt (`STACK_WARN_ONLY` is empty).
+- Fixes split large frames so buffers are live only in the step that uses them.
+  `EspAtResult` no longer carries IP text (56 bytes less in every caller).
+  Setup Config moved from the main program into DIAG for flash.
+- `stack_guard.c` paints free RAM at reset and checks it each frame from the
+  kernel's pre-vsync hook. On an overrun it records the tool in SPI RAM (bank 1,
+  0xD100) and resets before settings are damaged. The tool shows **STACK
+  OVERFLOW - TOOL WAS STOPPED** when it restarts. Device summary (DIAG) lists
+  every tool's measured peak since power-on.
+- ENROLL links ring-only serial capture: it records to the SPI RAM ring without
+  the 512-byte SD sector, and the next tool flushes it
+  (`tests/test_serial_dump_ring.py`).
+- `tools/avr-hsync/as` lengthens any conditional branch that its CLI guards
+  move out of range; previously such a link failed with R_AVR_7_PCREL
+  (`tests/test_hsync_as.py`). Its layout matches the assembler on every code line.
+- The Makefile defaults to AVR GCC 7.3 and refuses other versions; mixed LTO
+  objects from GCC 5.4 caused a broken earlier build.
+- SPI RAM size is reported exactly up to 16 MiB.
+- The start screen offers certificate setup as (A) when no saved link exists.
+
+Host suite: 107 PASS. Flash: UN_TOOL 61,128/61,440; ENROLL 60,530/61,440.
+Stack headroom: UN_TOOL 134, ENROLL 154, WIFI 170, DIAG 213, SSLIMP 199,
+INSTALL 80, SDLOG 89, UARTCON 72, TERMINAL 438 bytes.
+Artifact: client-programs/UNTool/default/UN_TOOL.UZE, 8,514,048 bytes.
+SHA-256: 0da49d790d8f059d833849a4ff5fdf8751251a00cb55bbc127f6d62259b13734.
+Not yet tested on hardware: the overrun reset path and the stack table.
+
+## 2026-12-18 - UzeNet Radio setup diagnosis and return
+
+- The Radio's **A: UN_TOOL** now carries the failed setup step and a way back.
+  A 32-byte record (`UzenetRadio/uzenet_boot_handoff.h`, SPI RAM bank 1,
+  0xD1C0) names the step (no Wi-Fi / no saved link) and `UN_RADIO.UZE`.
+- UN_TOOL opens that step directly only when its own start check agrees, once
+  per start. ENROLL and WIFI return to the start screen (HOME) while a record
+  exists. With a verified link, the start screen's **(A)** loads the Radio
+  without escaping the tunnel. The record is consumed before loading and
+  restored if the load fails (`tests/tool_handoff_test.c`,
+  `tests/startup_update_test.c`).
+- The loader takes a file name (`EspSdBootFile`); `EspSdBootAt` still opens
+  UN_TOOL.UZE.
+- ROM Info moved to DIAG (`ESP_TOOL_ROM_INFO` 141), freeing 1,024 bytes in
+  the main program (now 60,104/61,440). DIAG is 58,186 bytes.
+
+Host suite: 109 PASS. All nine programs pass flash, SRAM, stack, video and
+SPI timing checks; packed tools match their builds.
+Artifact: client-programs/UNTool/default/UN_TOOL.UZE, 8,514,048 bytes,
+SHA-256 c825c5019f88475ec096085607a4db00314877d39541b934fbef72ca1597570d.
+Radio: client-programs/UzenetRadio/default/UN_RADIO.UZE, 61,052/61,440 bytes,
+SHA-256 596a89425bbd4cc980ab842abc765bcd748a00f55f747c98b5ac5b88d0576cb2.
+Not yet tested on hardware.

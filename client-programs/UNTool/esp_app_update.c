@@ -72,7 +72,7 @@ u8 EspAppUpdateFromSd(EspProgressFn progress,u8* block){
     return 0;
 #endif
 }
-u32 EspFirmwareBuild(void){
+u32 __attribute__((noinline)) EspFirmwareBuild(void){
     char line[64];u8 used=0,beacon=0;u32 build=0;
     ESP_MODE(ESP_MODE_UNKNOWN);
     EspUartFlushRx();EspUartWrite_P(PSTR("AT+UNDIAG?\r\n"));

@@ -1,17 +1,150 @@
 #!/usr/bin/env python3
-"""Gate compiler-emitted CLI, including GCC LTO output, before assembly."""
+"""Gate compiler-emitted CLI, including GCC LTO output, before assembly.
+
+Each CLI gets a four-byte "call VideoSyncFence" in front of it. GCC chose its
+conditional branch forms before that, so a branch across a guarded CLI can
+end up out of range (the link then fails with "relocation truncated to fit:
+R_AVR_7_PCREL"). After inserting the guards this wrapper lays out each section
+the way the assembler will and rewrites any conditional branch that no longer
+reaches its label into the long form GCC itself uses: the inverted branch over
+an RJMP (or JMP). Branches that still reach are left untouched.
+
+Set UNTOOL_AS_KEEP to a directory to keep each patched file for inspection.
+"""
 import os, re, subprocess, sys, tempfile
 from pathlib import Path
-args=sys.argv[1:]
-real=os.environ.get('UNTOOL_REAL_AS')
-if not real or Path(real).resolve()==Path(__file__).resolve():
-    sys.exit('UNTOOL_REAL_AS must identify the compiler toolchain assembler')
-# GCC passes a temporary preprocessed assembly file, including for LTO.
-source=Path(args[-1])
-text=source.read_text()
-if '.global VideoSyncFence' not in text and '.macro cli' not in text:
-    text=re.sub(r'(?m)^(\s*)cli\s*$',r'\1call VideoSyncFence\n\1cli',text)
-with tempfile.TemporaryDirectory(prefix='untool-hsync-as-') as tmp:
-    patched=Path(tmp)/'guarded.s';patched.write_text(text)
-    result=subprocess.run([real,*args[:-1],str(patched)])
-sys.exit(result.returncode)
+
+INVERT = {"breq": "brne", "brne": "breq", "brcs": "brcc", "brcc": "brcs",
+          "brlo": "brsh", "brsh": "brlo", "brmi": "brpl", "brpl": "brmi",
+          "brge": "brlt", "brlt": "brge", "brhs": "brhc", "brhc": "brhs",
+          "brts": "brtc", "brtc": "brts", "brvs": "brvc", "brvc": "brvs",
+          "brie": "brid", "brid": "brie"}
+FOUR_BYTE = {"call", "jmp", "lds", "sts"}
+SKIPS = {"sbrc", "sbrs", "sbic", "sbis", "cpse"}
+LABEL = re.compile(r"^\s*([.\w$]+):")
+BRANCH = re.compile(r"^(\s*)(br[a-z]{2})\s+([.\w$]+)\s*$")
+
+
+def code_part(line: str) -> str:
+    """The instruction or directive on a line, without labels or comments."""
+    line = line.split(";", 1)[0]
+    line = re.sub(r"/\*.*?\*/", "", line)
+    while True:
+        m = LABEL.match(line)
+        if not m:
+            return line.strip()
+        line = line[m.end():]
+
+
+def size_of(code: str):
+    """Bytes an instruction or directive emits; None if it cannot be known."""
+    if not code or re.match(r"^[.\w$]+\s*=", code):
+        return 0  # blank, or a symbol assignment such as "__SREG__ = 0x3f"
+    word = code.split()[0].lower()
+    if word.startswith("."):
+        rest = code[len(word):].strip()
+        if word in (".word", ".short", ".2byte"):
+            return 2 * (rest.count(",") + 1)
+        if word in (".byte",):
+            return rest.count(",") + 1
+        if word in (".long", ".4byte"):
+            return 4 * (rest.count(",") + 1)
+        if word in (".balign", ".p2align", ".align", ".skip", ".space", ".fill",
+                    ".ascii", ".asciz", ".string", ".org", ".incbin"):
+            return None
+        return 0  # .section, .type, .size, .global, .loc, .set, ...
+    return 4 if word in FOUR_BYTE else 2
+
+
+def layout(lines):
+    """Byte offset of every label and every line, per section."""
+    offsets, labels = [], {}
+    counters, section, known = {}, ".text", {}
+    for line in lines:
+        code = code_part(line)
+        word = code.split()[0] if code else ""
+        if word in (".text", ".data", ".bss"):
+            section = word
+        elif word in (".section", ".pushsection"):
+            section = code.split()[1].split(",")[0]
+        here = counters.get(section, 0)
+        rest = line.split(";", 1)[0]
+        while True:
+            m = LABEL.match(rest)
+            if not m:
+                break
+            labels[m.group(1)] = (section, here, known.get(section, True))
+            rest = rest[m.end():]
+        offsets.append((section, here, known.get(section, True)))
+        size = size_of(code)
+        if size is None:
+            known[section] = False  # offsets after this point are unreliable
+            size = 0
+        counters[section] = here + size
+    return offsets, labels
+
+
+def fix_branches(lines):
+    """Rewrite out-of-range conditional branches; repeat until none remain."""
+    changed = True
+    while changed:
+        changed = False
+        offsets, labels = layout(lines)
+        out = []
+        for i, line in enumerate(lines):
+            m = BRANCH.match(line)
+            if m and m.group(2) in INVERT and m.group(3) in labels:
+                section, pc, sure = offsets[i]
+                tsection, target, tsure = labels[m.group(3)]
+                if tsection == section and sure and tsure:
+                    distance = target - (pc + 2)
+                    if not -128 <= distance <= 126:
+                        indent, op, label = m.groups()
+                        far = abs(distance) > 4000
+                        out.append(f"{indent}{INVERT[op]} .+{4 if far else 2}"
+                                   "  ; long branch: guarded CLI moved the label")
+                        out.append(f"{indent}{'jmp' if far else 'rjmp'} {label}")
+                        changed = True
+                        continue
+            out.append(line)
+        lines = out
+    return lines
+
+
+def guard(text: str) -> str:
+    lines = text.split("\n")
+    out = []
+    for line in lines:
+        m = re.match(r"^(\s*)cli\s*$", line)
+        if m:
+            previous = code_part(out[-1]).split() if out else []
+            if previous and previous[0] in SKIPS:
+                sys.exit("untool as: a skip instruction precedes CLI; the guard "
+                         "would be skipped instead: " + " ".join(previous))
+            out.append(f"{m.group(1)}call VideoSyncFence")
+        out.append(line)
+    return "\n".join(fix_branches(out))
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    real = os.environ.get("UNTOOL_REAL_AS")
+    if not real or Path(real).resolve() == Path(__file__).resolve():
+        sys.exit("UNTOOL_REAL_AS must identify the compiler toolchain assembler")
+    # GCC passes a temporary preprocessed assembly file, including for LTO.
+    source = Path(args[-1])
+    text = source.read_text()
+    if ".global VideoSyncFence" not in text and ".macro cli" not in text:
+        text = guard(text)
+    with tempfile.TemporaryDirectory(prefix="untool-hsync-as-") as tmp:
+        patched = Path(tmp) / "guarded.s"
+        patched.write_text(text)
+        keep = os.environ.get("UNTOOL_AS_KEEP")
+        if keep:
+            Path(keep).mkdir(parents=True, exist_ok=True)
+            (Path(keep) / f"{source.name}.{os.getpid()}.s").write_text(text)
+        return subprocess.run([real, *args[:-1], str(patched)]).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

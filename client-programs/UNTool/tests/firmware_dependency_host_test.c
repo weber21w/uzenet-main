@@ -13,6 +13,8 @@ static int exists=1;
 static unsigned progress_count,previous;
 static unsigned sector_reads,partial_reads;
 static int short_read;
+static u8 scratch[514],have_workspace=1;
+u8* UiProgressWorkspace(void){return have_workspace?scratch+1:0;}
 static void progress(const char *msg,u16 cur,u16 total){
  (void)msg; if(total){assert(cur>=previous && cur<=total);previous=cur;progress_count++;}
 }
@@ -37,6 +39,12 @@ u8 EspSdHasExactSize(u32 bytes){return file_size==bytes;}
 u32 EspSdFileSizeByRead(const char*path){(void)path;return file_size;}
 
 int main(int argc,char**argv){
+    scratch[0]=0x5a;scratch[513]=0xa5;
+    EspFlashLayout guard_layout={ESP_FLASH_4M,0x400000UL,0,0};
+    have_workspace=0;
+    assert(EspValidateFirmwareEx(0,&guard_layout,progress)==ESP_FW_NO_WORKSPACE);
+    assert(!progress_count&&!file_pos&&!sector_reads);
+    have_workspace=1;
     if(argc==2){
         FILE*f=fopen(argv[1],"rb"); assert(f); file_size=ESP_FW_TOTAL_UZE_BYTES;
         file_data=malloc(file_size); assert(file_data);
@@ -92,5 +100,6 @@ int main(int argc,char**argv){
     memcpy(h+104,"BADCHIP!",8);assert(EspValidateFirmware(&info,&four)==ESP_FW_NOT_UZENET);
     memcpy(h+104,ESP_FW_MARKER,8);
     exists=0;assert(EspValidateFirmware(&info,&four)==ESP_FW_NO_UZE);
+    assert(scratch[0]==0x5a&&scratch[513]==0xa5);
     free(file_data);puts("PASS: UNTool fixed embedded UZFW2 dependency header/size/CRC validation");return 0;
 }

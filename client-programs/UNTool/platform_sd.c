@@ -74,24 +74,48 @@ u32 EspSdFileSizeByRead(const char* path){
 #include <string.h>
 #include "esp_tools.h"
 #include "bootloader.h"
+#include "ui_log.h"
 extern u8 EspSdBlockAddressed(void);
+static u8 boot_error;
+PGM_P EspSdBootErrorText_P(void){
+    switch(boot_error){
+        case 1:return PSTR("Loader: bootloader API unavailable");
+        case 2:return PSTR("Loader: cannot open the file on SD");
+        case 3:return PSTR("Loader: cannot seek bundled tool");
+        case 4:return PSTR("Loader: short SD header read");
+        case 5:return PSTR("Loader: invalid bundled ROM header");
+        case 6:return PSTR("Loader: ROM size / SD layout invalid");
+        case 7:return PSTR("Loader: display workspace unavailable");
+        default:return PSTR("Loader: handoff did not complete");
+    }
+}
 u8 EspToolLoaderAvailable(void){
     return EspBootloaderVersion()>=0x5006;
 }
-u8 __attribute__((noinline)) EspSdBootAt(u32 offset,u8 action){
-    u8 buffer[512]; sdc_struct_t sd;
-    if(!EspToolLoaderAvailable()) return 0;
-    if(!EspSdOpen("/UN_TOOL.UZE") || !EspSdSeek(offset) || EspSdRead(buffer,16)!=16 ||
-       memcmp_P(buffer,PSTR("UZEBOX"),6)) return 0;
-    u32 size; memcpy(&size,buffer+8,4);
-    if(!size || size>61440UL || offset+512UL+size>fs.fsize || fs.fatbase>65535UL || fs.fs_type<2) return 0;
-    memset(&sd,0,sizeof(sd)); sd.bufp=buffer;
+u8 __attribute__((noinline)) EspSdBootFile(const char* path,u32 offset,u8 action){
+    u8 header[16]; sdc_struct_t sd;
+    boot_error=1;if(!EspToolLoaderAvailable()) return 0;
+    boot_error=2;if(!EspSdOpen(path)) return 0;
+    boot_error=3;if(!EspSdSeek(offset)) return 0;
+    boot_error=4;if(EspSdRead(header,sizeof(header))!=sizeof(header)) return 0;
+    boot_error=5;if(memcmp_P(header,PSTR("UZEBOX"),6)) return 0;
+    u32 size; memcpy(&size,header+8,4);
+    boot_error=6;
+    if(!size || size>61440UL || (u32)512+size>fs.fsize || offset>fs.fsize-512UL-size ||
+       fs.fatbase>65535UL || fs.fs_type<2 || !fs.csize) return 0;
+    /* Startup/menu callers already have live frames. A 512-byte sector array
+     * here overflowed the ATmega644 stack. Reuse hidden VRAM instead; success
+     * hands ownership to the loader and never restores/uses this UI again. */
+    UiProgressBegin();UI_PRINT(14,0,"Load bundled tool");
+    memset(&sd,0,sizeof(sd)); sd.bufp=UiProgressWorkspace();
+    boot_error=7;if(!sd.bufp){UiProgressEnd();return 0;}
     sd.flags=SDC_FLAGS_INIT|SDC_FLAGS_CRCOFF|(EspSdBlockAddressed()?SDC_FLAGS_SDHC:0)|(fs.fs_type==3?SDC_FLAGS_FAT32:0);
     sd.csize=fs.csize; sd.fatp=fs.fatbase; sd.datap=fs.database; sd.rootp=fs.dirbase;
     sd.fclus=sd.cclus=fs.curr_clust; sd.csec=(offset/512UL)%fs.csize;
     EspToolSave(action);
     PORTA|=_BV(PA4); PORTD|=_BV(PD6);
     SPCR=_BV(SPE)|_BV(MSTR)|_BV(SPR0); SPSR=_BV(SPI2X);
+    boot_error=0;
     VideoSyncBoot(&sd);
 }
 #endif

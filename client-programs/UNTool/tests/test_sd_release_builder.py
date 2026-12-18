@@ -77,6 +77,21 @@ with tempfile.TemporaryDirectory(prefix='UNTool-sd-release-') as td:
     sys.path.insert(0,str(ROOT/'tools'))
     from build_firmware_dependency import validate
     validate(dumpbundle[BASE:ACTIVE])
+    importcmd=dumpcmd.copy();importcmd[importcmd.index('--output')+1]=str(t/'import');importcmd+=['--certificate-import',str(console)]
+    subprocess.run(importcmd,check=True,capture_output=True,text=True)
+    importbundle=(t/'import/UN_TOOL.UZE').read_bytes()
+    assert len(importbundle)==TOTAL and importbundle[BASE+464:BASE+472]==b'UZSSLI01'
+    assert importbundle[BASE+512+3*1024*1024+524288:BASE+512+3*1024*1024+524288+len(h+prog)]==console.read_bytes()
+    assert not (t/'import/SSLIMP.UZE').exists()
+    validate(importbundle[BASE:ACTIVE])
+    corrupt=bytearray(importbundle[BASE:ACTIVE]);corrupt[512+3*1024*1024+524288+512]^=1
+    try:validate(corrupt)
+    except SystemExit as e:assert 'certificate import helper checksum' in str(e)
+    else:raise AssertionError('corrupt certificate import helper accepted')
+    corrupt=bytearray(importbundle[BASE:ACTIVE]);struct.pack_into('<I',corrupt,472,512+3*1024*1024+458752)
+    try:validate(corrupt)
+    except SystemExit as e:assert 'certificate import helper geometry' in str(e)
+    else:raise AssertionError('overlapping certificate import helper accepted')
     corrupt=bytearray(dumpbundle[BASE:ACTIVE]);corrupt[512+3*1024*1024+458752+512]^=1
     try:validate(corrupt)
     except SystemExit as e:assert 'serial dump helper checksum' in str(e)

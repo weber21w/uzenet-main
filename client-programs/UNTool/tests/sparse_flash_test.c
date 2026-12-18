@@ -8,6 +8,8 @@
 #include "platform_sd.h"
 Config g_cfg;
 static u8 *file,*flash;
+static u8 validation_workspace[512];
+u8* UiProgressWorkspace(void){return validation_workspace;}
 static u32 pos,base,image_size;
 static unsigned begins,packets,fail_begin,fail_data;
 static u16 sequence;

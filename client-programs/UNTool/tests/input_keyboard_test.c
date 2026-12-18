@@ -106,6 +106,13 @@ int main(void){
     assert(!InputWifiPassword(text,sizeof(text),"Omega AP \"2.4G\""));
     assert(!memcmp(screen[3]+4,"AP: Omega AP \"2.4G\"",19));
     for(u8 n=0;n<6;n++)assert(screen[5][2+n]=='*');
+    const char* done="(Y) / [Enter] Done";
+    assert(!memcmp(screen[UI_FOOTER_Y]+2,done,strlen(done)));
+    unsigned done_hints=0;
+    for(u8 row=0;row<24;row++)for(u8 col=0;col+4<=86;col++)
+        if(!memcmp(screen[row]+col,"Done",4))done_hints++;
+    assert(done_hints==1);
+
     UiClear();draw_kbd(0,0,0,0);assert(screen[11][4]=='['&&screen[11][6]==']');
     char code[25]; start(4); assert(InputInviteCode(code));
     assert(!strcmp(code,"UZEN-AAAA-AAAA-AAAA-AAAA"));

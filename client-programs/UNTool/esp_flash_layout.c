@@ -42,3 +42,5 @@ const EspFlashLayout* EspDetectLayoutFromFlashId(u32 flash_id){
 		default: return 0;
 	}
 }
+
+

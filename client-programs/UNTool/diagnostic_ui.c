@@ -1,5 +1,4 @@
 #include "diagnostics.h"
-#include "platform_sd.h"
 #include "ui_log.h"
 #include "input_keyboard.h"
 #include "esp_tools.h"
@@ -31,34 +30,22 @@ static void format_record(char* out,u16 index){
         snprintf_P(out,64,PSTR("%5u %s (%us)"),tick,reason,value/60);
     }else snprintf_P(out,64,PSTR("%5u kind=%u stage=%u result=%u value=%u"),tick,r[2],r[3],r[4],value);
 }
-/* Petit FatFs writes existing allocations only: never touch a missing/wrong file. */
-u8 DiagExport(void){
-    char line[64];u8 prefix[18];UINT written;
-    if(!EspSdOpen("/UN_DIAG.TXT")||!EspSdHasExactSize(DIAG_FILE_BYTES)||EspSdRead(prefix,sizeof(prefix))!=sizeof(prefix)||memcmp_P(prefix,PSTR("UzeNet diagnostics"),18)||!EspSdSeek(0))return 0;
-    UiProgressBegin();u8* sector=UiProgressWorkspace();u8 ok=1;
-    for(u16 base=0;base<DIAG_FILE_BYTES/64;base+=8){
-        memset(sector,' ',512);
-        for(u8 row=0;row<8;row++){
-            u16 index=base+row;line[0]=0;
-            if(!index)strcpy_P(line,PSTR("UzeNet diagnostics"));
-            else if(index==1)snprintf_P(line,sizeof(line),PSTR("Tool %s build %lu; records %u"),UNTOOL_VERSION,(unsigned long)UNTOOL_BUILD,DiagCount());
-            else if(index==2)EspBootloaderStatus(line,sizeof(line));
-            else if(index==3)strcpy_P(line,PSTR("Tick: Vsync modulo 65536 (60 ticks/sec); oldest first"));
-            else if(index==4)strcpy_P(line,PSTR("kind 1=start 2=AT 3=SSL 4=result; stage is numeric ID"));
-            else if(index==5)strcpy_P(line,PSTR("SSL stages: 0=wait 1=escape 2=status 3=resume 4=reply 5=OK"));
-            else if(index==6)strcpy_P(line,PSTR("No command arguments, passwords, certificate or RX text"));
-            else if(index==7)strcpy_P(line,PSTR("Start: 0=reset 1=IP 2/3=FW 4/5=WiFi error/RX 6=mode"));
-            else if(index-8<DiagCount())format_record(line,index-8);
-            u8 n=strlen(line);if(n>63)n=63;memcpy(sector+row*64,line,n);sector[row*64+63]='\n';
-        }
-        written=0;
-        if(pf_write(sector,512,&written)!=FR_OK||written!=512){ok=0;break;}
-        UiProgressStats(base/8,DIAG_FILE_BYTES/512);
-    }
-    written=0;if(pf_write(0,0,&written)!=FR_OK)ok=0;
-    UiProgressEnd();return ok;
+/* Pure, bounded report formatting, shared with the SD file-creation helper.
+ * Only allowlisted metadata is emitted; never UART payloads or arguments. */
+void __attribute__((noinline)) DiagFormatLine(u16 index,char line[64]){
+    line[0]=0;
+    if(!index)strcpy_P(line,PSTR("UzeNet diagnostics"));
+    else if(index==1)snprintf_P(line,64,PSTR("Tool %s build %lu; records %u"),UNTOOL_VERSION,(unsigned long)UNTOOL_BUILD,DiagCount());
+    else if(index==2)EspBootloaderStatus(line,64);
+    else if(index==3)strcpy_P(line,PSTR("Tick: Vsync modulo 65536 (60 ticks/sec); oldest first"));
+    else if(index==4)strcpy_P(line,PSTR("kind 1=start 2=AT 3=SSL 4=result; stage is numeric ID"));
+    else if(index==5)strcpy_P(line,PSTR("SSL stages: 0=wait 1=escape 2=status 3=resume 4=reply 5=OK"));
+    else if(index==6)strcpy_P(line,PSTR("No command arguments, passwords, certificate or RX text"));
+    else if(index==7)strcpy_P(line,PSTR("Start: 0=reset 1=IP 2/3=FW 4/5=WiFi error/RX 6=mode"));
+    else if(index-8<DiagCount())format_record(line,index-8);
 }
-void DiagRun(void){
+
+void __attribute__((noinline)) DiagRun(void){
     u16 top=0,count=DiagCount();u8 dirty=1;
     for(;;){
         if(dirty){
@@ -74,10 +61,8 @@ void DiagRun(void){
         if((key&BTN_UP)&&top){top--;dirty=1;}
         if((key&BTN_DOWN)&&top+16<count){top++;dirty=1;}
         if(key&BTN_X){
-            UI_LOG_CLEAR("Save diagnostics");
-            if(DiagExport())UI_LOG_ADD("Saved UN_DIAG.TXT on SD");
-            else {UI_LOG_ADD("Save failed; need supplied 32 KiB UN_DIAG.TXT");UI_LOG_ADD("Check card and file; retry to replace partial log");}
-            UiLogWait();dirty=1;
+            while(InputPad()&BTN_X)WaitVsync(1);
+            EspToolLaunch(ESP_TOOL_DIAG_EXPORT);dirty=1;
         }
         while(InputPad()&key)WaitVsync(1);
         WaitVsync(1);

@@ -13,5 +13,7 @@ u8 DiagRead(u16 index,u8* record);
 u16 DiagCount(void);
 u8 DiagCommand(const char* command,u8 flash);
 u8 DiagExport(void);
+void DiagExportRun(void);
+void DiagFormatLine(u16 index,char line[64]);
 void DiagRun(void);
 #endif

@@ -5,12 +5,17 @@ python3 ../../custom-firmware/tools/check_nothrow_alloc.py
 python3 ../../custom-firmware/tests/test_nano_profile.py
 python3 ../../custom-firmware/tools/check_feature_policy.py
 python3 tests/build_layout_test.py
+python3 tests/test_ssl_import.py
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -DSCREEN_TILES_V=24 -Itests/fake -I. tests/ssl_import_ui_test.c ssl_import_ui.c -o /tmp/untool-ssl-import-ui-test
+/tmp/untool-ssl-import-ui-test
 python3 tests/test_sd_release_builder.py
 python3 tests/test_prepare_release.py
 python3 tests/test_firmware_profile_parity.py
 python3 tests/test_flash_confirmation.py
 python3 tests/test_provisioning_contract.py
 python3 tests/test_serial_dump.py
+python3 tests/test_serial_dump_ring.py
+python3 tests/test_hsync_as.py
 python3 tests/test_serial_dump_files.py
 cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_V=24 -fsanitize=address,undefined -Itests/fake -I. tests/ram_probe_test.c ram_probe.c ram_tools.c -o /tmp/untool-ram-probe-test
 /tmp/untool-ram-probe-test
@@ -28,8 +33,7 @@ cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I
 /tmp/untool-bootloader-test
 cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/diagnostics_test.c diagnostics.c -o /tmp/untool-diagnostics-test
 /tmp/untool-diagnostics-test
-cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fsanitize=address,undefined -Itests/fake -I. tests/diagnostic_export_test.c diagnostic_ui.c -Wl,--gc-sections -o /tmp/untool-diagnostic-export-test
-/tmp/untool-diagnostic-export-test
+python3 tests/test_diagnostic_export_files.py
 cc -std=gnu99 -Wall -Wextra -Werror -Wno-misleading-indentation -fsanitize=address,undefined -Itests/fake -I. tests/network_ota_test.c network_ota.c -o /tmp/untool-network-ota-test
 /tmp/untool-network-ota-test
 cc -std=gnu99 -Wall -Wextra -Werror -Wno-misleading-indentation -fsanitize=address,undefined -Itests/fake -I. tests/remote_help_test.c remote_help.c remote_help_state.c -o /tmp/untool-remote-help-test
@@ -214,6 +218,12 @@ cc -std=gnu99 -Wall -Wextra -Werror -Wno-unused-function \
     tests/account_ui_test.c -Wl,--gc-sections -o tests/account_ui_test
 ./tests/account_ui_test
 rm -f tests/account_ui_test
+
+cc -std=gnu99 -Wall -Wextra -Werror -Wno-unused-function \
+    -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
+    -ffunction-sections -fdata-sections -Itests/fake -I. \
+    tests/agreement_ui_test.c -Wl,--gc-sections -o /tmp/untool-agreement-ui-test
+/tmp/untool-agreement-ui-test
 
 cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
     -Itests/fake -I. tests/esp_device_test.c -o tests/esp_device_test

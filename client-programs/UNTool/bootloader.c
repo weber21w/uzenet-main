@@ -40,7 +40,7 @@ u8 EspBootjackerValid(void){
     }
     return (crc^0xffffffffUL)==expected;
 }
-void EspBootloaderUpgrade(void){
+void __attribute__((noinline)) EspBootloaderUpgrade(void){
     char text[64];
     UI_LOG_CLEAR("Upgrade Bootloader");EspBootloaderStatus(text,sizeof(text));UiLogAdd(text);
     if(!EspToolLoaderAvailable()){

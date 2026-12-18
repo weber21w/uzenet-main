@@ -1,3 +1,4 @@
+#include "stack_guard.h"
 #include "uzebox.h"
 #include "ui_log.h"
 #include "ui_layout.h"
@@ -10,20 +11,55 @@
 #include "diagnostics.h"
 #include "untool_version.h"
 #include "esp_tools.h"
+#include "esp_flash_layout.h"
+#include "esp_hw.h"
+#include "esp_rom.h"
+#include "diag_hook.h"
 #include <stdio.h>
 #include <string.h>
 extern u8 ui_text_shift;
 void UiSettingsLoad(void);
 u8 UiSettingsSave(u8 shift);
 static u16 repair_tick;
+/* The spinner line has its own frame so its buffer is not on the stack
+ * while the progress screen formats its statistics. */
+static void __attribute__((noinline)) spinner(void){
+ u16 now;do{now=GetVsyncCounter();}while(now!=GetVsyncCounter());char text[32];
+ snprintf_P(text,sizeof(text),PSTR("Checking network %c %us"),"|/-\\"[(now/15)&3],(u16)(now-repair_tick)/60);UiPrint(2,19,text);
+}
 static void progress(PGM_P ignored){
  (void)ignored;
  if(UiInProgress()){UiProgressUpdate("Repair saved SSL");UiProgressStats(0,0);}
- else{u16 now;do{now=GetVsyncCounter();}while(now!=GetVsyncCounter());char text[48];
- snprintf_P(text,sizeof(text),PSTR("Checking network %c %us"),"|/-\\"[(now/15)&3],(u16)(now-repair_tick)/60);UiPrint(2,19,text);}
-
+ else spinner();
 }
-static void repair_inner(void){
+/* DNS and TCP checks before touching saved settings. Kept apart from
+ * repair_inner so the AT result and command buffer are not on the stack
+ * during the firmware checks or the SSL configuration that follow. */
+static u8 __attribute__((noinline)) repair_network(const char* host){
+ EspAtResult reply;char command[72];
+ UI_LOG_CLEAR("Repair: check DNS / TCP first");
+ snprintf_P(command,sizeof(command),PSTR("AT+CIPDOMAIN=\"%s\",2"),host);
+ if(!EspAtRunRaw(command,600,&reply)||!reply.dns_valid){
+  DiagRecord(DIAG_START,10,0,0);
+  UI_LOG_ADD("DNS resolution not verified; saved settings unchanged");UiLogWait();return 0;
+ }
+ DiagRecord(DIAG_START,10,1,0);
+ (void)EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&reply);
+ if(!EspAtRun_P(PSTR("AT+SYSSTORE=0"),120,&reply)||!EspAtRun_P(PSTR("AT+CIPMUX=0"),120,&reply)||!EspAtRun_P(PSTR("AT+CIPMODE=0"),120,&reply)){
+  UI_LOG_ADD("AT transport setup failed; see trace");UiLogWait();return 0;
+ }
+ snprintf_P(command,sizeof(command),PSTR("AT+CIPSTART=\"TCP\",\"%s\",34567"),host);
+ if(!EspAtRunRaw(command,600,&reply)||!(reply.tcp_connected&1)||
+    !EspAtRun_P(PSTR("AT+CIPSTATUS"),120,&reply)||!(reply.tcp_connected&2)){
+  (void)EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&reply);
+  DiagRecord(DIAG_START,11,0,0);
+  UI_LOG_ADD("DNS passed; TCP connection not verified");UI_LOG_ADD("Check server port / network; TLS not tested");UiLogWait();return 0;
+ }
+ DiagRecord(DIAG_START,11,1,0);
+ if(!EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&reply)){UI_LOG_ADD("TCP close failed; reset before repair");UiLogWait();return 0;}
+ return 1;
+}
+static void __attribute__((noinline)) repair_inner(void){
  char host[UZENET_HOST_BYTES];
  if(!UzenetConfigLoadHost(host))strcpy_P(host,PSTR("uzenet.us"));
  UiClear();UI_PRINT(2,1,UNTOOL_TITLE);UI_PRINT(2,3,"Repair saved SSL setup");UiPrint(2,5,host);
@@ -36,27 +72,7 @@ static void repair_inner(void){
  if(!EspAtEnsureCommandMode()){UI_LOG_CLEAR("AT unavailable: use UART diagnostics");UiLogWait();return;}
  if(!EspAtFirmwareCurrent()){UI_LOG_CLEAR("Custom firmware required: Install Uzenet FW");UiLogWait();return;}
  if(!EspAtWifiConnected()){UI_LOG_CLEAR("No station IP: run WiFi setup first");UiLogWait();return;}
- EspAtResult reply;char command[72];
- UI_LOG_CLEAR("Repair: check DNS / TCP first");
- snprintf_P(command,sizeof(command),PSTR("AT+CIPDOMAIN=\"%s\",2"),host);
- if(!EspAtRunRaw(command,600,&reply)||!reply.dns_valid){
-  DiagRecord(DIAG_START,10,0,0);
-  UI_LOG_ADD("DNS resolution not verified; saved settings unchanged");UiLogWait();return;
- }
- DiagRecord(DIAG_START,10,1,0);
- (void)EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&reply);
- if(!EspAtRun_P(PSTR("AT+SYSSTORE=0"),120,&reply)||!EspAtRun_P(PSTR("AT+CIPMUX=0"),120,&reply)||!EspAtRun_P(PSTR("AT+CIPMODE=0"),120,&reply)){
-  UI_LOG_ADD("AT transport setup failed; see trace");UiLogWait();return;
- }
- snprintf_P(command,sizeof(command),PSTR("AT+CIPSTART=\"TCP\",\"%s\",34567"),host);
- if(!EspAtRunRaw(command,600,&reply)||!(reply.tcp_connected&1)||
-    !EspAtRun_P(PSTR("AT+CIPSTATUS"),120,&reply)||!(reply.tcp_connected&2)){
-  (void)EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&reply);
-  DiagRecord(DIAG_START,11,0,0);
-  UI_LOG_ADD("DNS passed; TCP connection not verified");UI_LOG_ADD("Check server port / network; TLS not tested");UiLogWait();return;
- }
- DiagRecord(DIAG_START,11,1,0);
- if(!EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&reply)){UI_LOG_ADD("TCP close failed; reset before repair");UiLogWait();return;}
+ if(!repair_network(host))return;
  UiProgressBegin();esp_apply_progress=progress;
  UzenetAssocResult result=UzenetConfigureAndVerifySavedLink(host);
  esp_apply_progress=0;UiProgressEnd();
@@ -71,7 +87,7 @@ static void repair_inner(void){
  }
  UiLogWait();
 }
-void DisplayRun(void){
+void __attribute__((noinline)) DisplayRun(void){
  UiSettingsLoad();u8 previous=ui_text_shift;
  for(;;){
   UiClear();UI_PRINT(0,1,"< LEFT EDGE                          RIGHT EDGE >");
@@ -90,7 +106,7 @@ void DisplayRun(void){
   if(key&BTN_X)ui_text_shift=UI_TEXT_SHIFT;
  }
 }
-void SummaryRun(void){
+void __attribute__((noinline)) SummaryRun(void){
  u8 r[8],mode=0,ip[4]={0},failure=0,have_result=0,have_ip=0,have_fw=0,flash=255,maintenance_stage=0,maintenance_result=0;u32 firmware=0;
  for(u16 i=0;i<DiagCount();i++)if(DiagRead(i,r)){
   u16 value=(u16)r[5]|(u16)r[6]<<8;
@@ -122,10 +138,94 @@ void SummaryRun(void){
  else if(maintenance_stage==11&&!maintenance_result)UI_PRINT(2,14,"Last repair: TCP connection not verified");
  UI_PRINT(2,15,"TLS/certificate cause not inferred from a timeout");
  UI_PRINT(2,17,"Snapshot is shared through Remote Help trace");
+ StackGuardTable(44,3);
  UI_PRINT(2,UI_FOOTER_Y,"(X)[3] Remote Help  (B)[2] Tools");
  u16 key;do{WaitVsync(1);key=InputMenu();}while(!(key&(BTN_X|BTN_B)));
  while(InputPad()&(BTN_X|BTN_B))WaitVsync(1);
  if(key&BTN_X)EspToolLaunch(ESP_TOOL_HELP);
 }
 
-void RepairRun(void){esp_apply_progress=progress;repair_inner();esp_apply_progress=0;}
+/* Setup Config (moved from UN_TOOL's main program, which is out of flash). */
+void __attribute__((noinline)) ConfigRun(void){
+	char uzenet_host[UZENET_HOST_BYTES];
+	if(!UzenetConfigLoadHost(uzenet_host))strcpy_P(uzenet_host,PSTR("uzenet.us"));
+	char b[32];
+	char flash_name[5];
+	UiClear();
+	UI_PRINT(2,2,"Setup Config");
+	UI_PRINT(2,5,"Unsaved settings");
+    UiPrint_P(2,6,(g_cfg_dirty&1)?PSTR("WiFi: edited"):PSTR("WiFi: unedited"));
+    if(!EspAtEnsureCommandMode()) UI_PRINT(2,3,"ESP: no AT reply");
+    else if(EspAtWifiConnected()) UI_PRINT(2,3,"ESP WiFi: connected");
+    else UI_PRINT(2,3,"ESP WiFi: no IP");
+    UiPrint_P(2,8,g_cfg.open_network?PSTR("Open WiFi: YES"):PSTR("Open WiFi: NO"));
+	if(g_cfg.bssid[0]){
+		sprintf_P(b,PSTR("BSSID: %s"),g_cfg.bssid);
+		UiPrint(2,7,b);
+	}else{
+		UI_PRINT(2,7,"BSSID: automatic");
+	}
+	sprintf_P(b,PSTR("AT baud: %lu"),(unsigned long)g_cfg.at_baud);
+	UiPrint(2,9,b);
+	UI_PRINT(2,11,"ROM: 115200");
+	UiCopy_P(flash_name,sizeof(flash_name),EspLayoutName_P(g_cfg.flash_size));
+	sprintf_P(b,PSTR("Flash: %s"),flash_name);
+	UiPrint(2,12,b);
+	sprintf_P(b,PSTR("UzeNet: %.20s"),uzenet_host);
+	UiPrint(2,14,b);
+	UI_PRINT(2,15,"Client certificate");
+	UI_PRINT(2,17,"WiFi saved in ESP");
+	UI_PRINT(2,18,"Edits are temporary");
+    UiPrint_P(2,19,g_cfg.cipmux?PSTR("Sockets: multiple"):PSTR("Sockets: single"));
+    UiPrint_P(2,20,g_cfg.server_enable?PSTR("TCP listener: enabled"):PSTR("TCP listener: disabled"));
+    UiPrint_P(2,21,(g_cfg_dirty&2)?PSTR("Sockets: edited"):PSTR("Sockets reset on reboot"));
+    UiLogWait();
+}
+
+void __attribute__((noinline)) RepairRun(void){esp_apply_progress=progress;repair_inner();esp_apply_progress=0;}
+
+/* Moved from UNTool.c (menu "ROM Info"); EspBootFlash starts the log. */
+void __attribute__((noinline)) RomInfoRun(void){
+	u32 reg;
+	u32 fid;
+	const EspFlashLayout* detected;
+	char b[32];
+	if(!EspBootFlash()){
+		UI_LOG_ADD("E01 ROM sync failed");
+		UiLogWait();
+		return;
+	}
+	UI_LOG_ADD("ROM sync OK");
+	if(EspRomReadReg(0x60000078UL,&reg)){
+		sprintf_P(b,PSTR("UART reg %08lX"),(unsigned long)reg);
+		UiLogAdd(b);
+	}else{
+		UI_LOG_ADD("Read reg failed");
+	}
+	if(EspRomFlashId(&fid)){
+		sprintf_P(b,PSTR("Flash ID %06lX"),(unsigned long)(fid&0xFFFFFFUL));
+		UiLogAdd(b);
+		detected=EspDetectLayoutFromFlashId(fid);
+		if(detected){
+            if(DiagFlashDetected)DiagFlashDetected(detected->id);
+			if(g_cfg.flash_size!=detected->id){
+				g_cfg.flash_size=detected->id;
+				EspCfgChanged(0);
+			}
+			{
+				char name[5];
+				UiCopy_P(name,sizeof(name),EspLayoutName_P(detected->id));
+				sprintf_P(b,PSTR("Detected %s flash"),name);
+			}
+			UiLogAdd(b);
+		}else{
+			UI_LOG_ADD("Unknown flash size");
+		}
+	}else{
+		UI_LOG_ADD("Flash ID failed");
+		UI_LOG_ADD("Flash ID step:");UiLogAdd_P(EspRomFlashIdStepName());
+		sprintf_P(b,PSTR("ROM %02X/%02X"),EspRomLastStatus(),EspRomLastError());
+		UiLogAdd(b);
+	}
+	UiLogWait();
+}

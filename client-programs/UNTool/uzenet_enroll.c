@@ -18,6 +18,9 @@
 #define ENROLL_STATUS_UNAVAILABLE 4u
 #define ENROLL_STATUS_SERVER 5u
 
+static u8 agreement_accepted;
+void UzenetEnrollSetAgreement(u8 accepted){ agreement_accepted=accepted==1u; }
+
 static const char kIpdPrefix[] PROGMEM="+IPD,";
 
 static void parse_header(UzenetEnrollParser* p){
@@ -139,11 +142,11 @@ static UzenetEnrollResult result_from_server(u8 status){
 	}
 }
 
-static UzenetEnrollResult download(const char* host,const char* invite,UzenetEnrollInfo* info,u8 pairing,PGM_P action,const char* second,const char* third,const char* fourth){
-	EspAtResult r; char cmd[96]; UzenetEnrollParser parser; u16 request_len;
-	STATUS("Check SPI RAM");
-	if(!SerialDumpRamInit()) return UZENROLL_NO_SPIRAM;
-	if(!host || !host[0] || !invite || !invite[0]) return UZENROLL_BAD_REPLY;
+/* TLS socket setup in its own frame: its AT result and command buffer are
+ * released before download() connects and waits for the server reply.
+ * Returns UZENROLL_OK or the failure to report. */
+static UzenetEnrollResult __attribute__((noinline)) prepare_tls(const char* host){
+	EspAtResult r; char cmd[96];
 	STATUS("Enter AT mode");
 	if(!EspAtEnsureCommandMode()) return UZENROLL_AT_FAIL;
 	/* Enrollment temporarily owns the ESP8266's single SSL socket. A module that
@@ -158,6 +161,15 @@ static UzenetEnrollResult download(const char* host,const char* invite,UzenetEnr
 	if(!EspAtRun(cmd,120,&r)) return UZENROLL_TLS_CONFIG_FAIL;
 	sprintf_P(cmd,PSTR("AT+CIPSSLCSNI=\"%s\""),host);
 	if(!EspAtRun(cmd,120,&r)) return UZENROLL_TLS_CONFIG_FAIL;
+	return UZENROLL_OK;
+}
+
+static UzenetEnrollResult download(const char* host,const char* invite,UzenetEnrollInfo* info,u8 pairing,PGM_P action,const char* second,const char* third,const char* fourth){
+	UzenetEnrollParser parser; u16 request_len;
+	STATUS("Check SPI RAM");
+	if(!SerialDumpRamInit()) return UZENROLL_NO_SPIRAM;
+	if(!host || !host[0] || !invite || !invite[0]) return UZENROLL_BAD_REPLY;
+	{ UzenetEnrollResult prepared=prepare_tls(host); if(prepared!=UZENROLL_OK) return prepared; }
 	/* Normal enrollment is 34568. During the rare root-CA overlap the old
 	 * trust anchor deliberately remains on 34568 and the replacement root is
 	 * served on 34569. A release carrying the replacement UZCA.BIN therefore
@@ -174,6 +186,7 @@ static UzenetEnrollResult download(const char* host,const char* invite,UzenetEnr
         if(third) request_len+=(u16)(1u+2u*strlen(third));
         if(fourth) request_len+=(u16)(1u+2u*strlen(fourth));
     }
+    if(agreement_accepted) request_len+=sizeof(UZENET_AGREEMENT_SUFFIX)-1u;
     if(request_len>639u || !wait_send_prompt(request_len)){ close_link(); return UZENROLL_SEND_FAIL; }
 	if(action){
         EspUartWrite_P(PSTR("UZACCOUNT2 ")); EspUartWrite_P(action);
@@ -187,6 +200,7 @@ static UzenetEnrollResult download(const char* host,const char* invite,UzenetEnr
             }
         }
     }else { EspUartWrite_P(pairing?PSTR("UZPAIR2 "):PSTR("UZENROLL2 ")); EspUartWrite(invite); }
+    if(agreement_accepted) EspUartWrite_P(PSTR(UZENET_AGREEMENT_SUFFIX));
     EspUartPut('\n');
 	if(!EspUartDrain(180)){ close_link(); return UZENROLL_SEND_FAIL; }
 	STATUS("Server reply (30s max)");

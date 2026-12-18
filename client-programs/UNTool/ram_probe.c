@@ -13,10 +13,14 @@ static void bus(void){}
 
 u16 RamDetectKiB(void){
     bus();
-    /* Avoid SpiRamInitGetSize: its probe overwrites live scratch/state.
-     * Restore both addresses even on a missing chip or failed comparison. */
-    for(u16 kib=1;kib<=128;kib<<=1){
-        u8 bank=kib>>6;u16 address=(u16)(kib<<10)+23u;
+    /* Avoid SpiRamInitGetSize: it reports the same power-of-two size but
+     * leaves its test bytes at address 0 of banks 0,1,2,4..., which hold live
+     * tool state (bank 1 starts the serial capture ring). This probe writes
+     * address 23 and one address per power of two, restoring both every step,
+     * even on a missing chip or failed comparison. A write at kib KiB that
+     * shows up at address 23 means the chip wraps there: that is its size. */
+    for(u16 kib=1;kib<RAM_PROBE_MAX_KIB;kib<<=1){
+        u8 bank=(u8)(kib>>6);u16 address=(u16)(kib<<10)+23u;
         u8 a=SpiRamReadU8(0,23),b=SpiRamReadU8(bank,address);
         u8 ok=1,alias=0;
         for(u8 pass=0;pass<2;pass++){
@@ -32,13 +36,14 @@ u16 RamDetectKiB(void){
         if(!ok)return 0;
         if(alias)return kib;
     }
-    return 256;
+    return RAM_PROBE_MAX_KIB; /* no wrap below 16 MiB: the whole 24-bit space */
 }
 
 u8 RamSampleTest(u16 kib,RamFailure* f,u8 (*progress)(u16,u16)){
     u8 saved[32],data[32];
     memset(f,0,sizeof(*f));
-    if(!kib || kib>256)return RAM_TEST_FAILED;
+    if(!kib || kib>RAM_PROBE_MAX_KIB)return RAM_TEST_FAILED;
+    u16 step=kib>128?kib/128:1;
     bus();
     for(u16 block=0;block<kib;block++){
         u8 bank=block>>6;u16 address=block<<10;
@@ -62,7 +67,7 @@ u8 RamSampleTest(u16 kib,RamFailure* f,u8 (*progress)(u16,u16)){
             f->expected=saved[i];f->actual=data[i];ok=0;break;
         }
         if(!ok)return RAM_TEST_FAILED;
-        if(progress&&!progress(block+1,kib))return RAM_TEST_CANCELLED;
+        if(progress&&!((block+1)&(step-1))&&!progress(block+1,kib))return RAM_TEST_CANCELLED;
     }
     return RAM_TEST_OK;
 }

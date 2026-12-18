@@ -192,7 +192,7 @@ void __attribute__((noinline)) UiProgressStats(u16 kib,u16 total_kib){
     else elapsed_seconds+=seconds;
     if(total_kib && !kib) stage_start=elapsed_seconds;
     seconds=elapsed_seconds-stage_start;
-    char text[48];
+    char text[32]; /* longest: "65535s 65535 KiB/s ETA 65535s" (29) */
     if(total_kib && seconds && kib>=seconds){
         u16 rate=kib/seconds;
         u16 eta=(total_kib-kib)/rate;

@@ -21,6 +21,15 @@ VideoSyncSetCallback:
     call SetUserPostVsyncCallback
     sei
     ret
+/* The kernel's pre-vsync hook (unused by the kernel itself): the stack
+ * monitor's per-frame check. Same synchronized two-byte update. */
+.section .text.VideoSyncSetPreCallback
+.global VideoSyncSetPreCallback
+VideoSyncSetPreCallback:
+    rcall video_sync_window
+    call SetUserPreVsyncCallback
+    sei
+    ret
 .section .text.video_sync_window
 video_sync_window:
     lds r18, sync_pulse

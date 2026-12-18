@@ -287,8 +287,8 @@ static u8 __attribute__((noinline)) capture_scan_to_spi(void){
 	return (done && !error)?1:0;
 }
 
-static void parse_spi_capture(void){
-	char line[96];
+static void __attribute__((noinline)) parse_spi_capture(void){
+    char line[128];
 	u8 chunk[32];
 	u8 length=0;
 	u8 overflow=0;
@@ -307,12 +307,13 @@ static void parse_spi_capture(void){
 				s16 rssi;
 				u8 channel;
 				u8 ecn;
-				if(!overflow){
-					line[length]=0;
-					if(EspWifiParseAp(line,ssid,bssid,
-							&rssi,&channel,&ecn))
-						accept_ap(ssid,bssid,rssi,channel,ecn);
-				}
+                /* Some firmware returns extra CWLAP fields despite the
+                 * requested mask. Keep a complete first-five-field prefix;
+                 * discarding a long suffix must not hide the AP entirely. */
+                line[length]=0;
+                if(EspWifiParseAp(line,ssid,bssid,&rssi,&channel,&ecn))
+                    accept_ap(ssid,bssid,rssi,channel,ecn);
+                else if(overflow&&starts_P(line,PSTR("+CWLAP:")))ap_truncated=1;
 				length=0;
 				overflow=0;
 				continue;
@@ -368,7 +369,7 @@ static u8 __attribute__((noinline)) scan_lines_direct(void){
 	return cancelled?2:0;
 }
 
-static void draw_spi_page(u8 top,u8 selected){
+static void __attribute__((noinline)) draw_spi_page(u8 top,u8 selected){
 	for(u8 row=0;row<AP_PAGE_ROWS;row++){
         /* Replace one complete row per frame; never blank the whole page. */
         WaitVsync(1);
@@ -388,38 +389,13 @@ static void draw_spi_page(u8 top,u8 selected){
 	}
 }
 
-static u8 confirm_bssid(char bssid[18]){
-    /* The AP-list selection press must not also choose Pin BSSID. */
-    while(InputPad()&(BTN_A|BTN_B|BTN_X))WaitVsync(1);
-	clear_screen_row(UI_FOOTER_Y);
-	UI_PRINT(2,UI_FOOTER_Y,
-		"(A)[1] Pin BSSID (X)[3] Auto (B)[2] Back");
-	while(1){
-		u16 joy=InputMenu();
-		if(joy&BTN_A){
-			while(InputPad()&BTN_A) WaitVsync(1);
-			return 1;
-		}
-		if(joy&BTN_X){
-			bssid[0]=0;
-			while(InputPad()&BTN_X) WaitVsync(1);
-			return 1;
-		}
-		if(joy&BTN_B){
-			while(InputPad()&BTN_B) WaitVsync(1);
-			return 0;
-		}
-		WaitVsync(1);
-	}
-}
-
-static u8 select_ap(char ssid[33],char bssid[18],u8* open_network){
+static u8 __attribute__((noinline)) select_ap(char ssid[33],char bssid[18],u8* open_network){
 	u8 selected=0;
 	u8 top=0;
     u8 drawn_top=255;
     u8 drawn_selected=255;
     u8 footer_dirty=1;
-	while(InputPad()&(BTN_A|BTN_B|BTN_X))WaitVsync(1);
+	while(InputPad()&(BTN_A|BTN_B|BTN_X|BTN_Y))WaitVsync(1);
 	u16 previous=0;
 	if(!ap_count){
 		clear_screen_row(UI_FOOTER_Y);
@@ -449,7 +425,7 @@ static u8 select_ap(char ssid[33],char bssid[18],u8* open_network){
         if(footer_dirty){
             clear_screen_row(UI_FOOTER_Y);
             UI_PRINT(2,UI_FOOTER_Y,
-                "[Arrows] Move/page (A)[1] Select (X)[3] Rescan (B)[2] Back");
+                "[Arrows] Move/page (A)[1] Auto (Y)[4] Pin BSSID (X)[3] Rescan (B)[2] Back");
             footer_dirty=0;
         }
 		u16 joy=InputMenu();
@@ -474,7 +450,7 @@ static u8 select_ap(char ssid[33],char bssid[18],u8* open_network){
 		}
 		if(pressed&BTN_B) return 0;
 		if(pressed&BTN_X) return AP_RESCAN;
-		if(pressed&BTN_A){
+		if(pressed&(BTN_A|BTN_Y)){
 			u8 ecn;
 			if(use_spiram){
 				s16 rssi;
@@ -488,16 +464,33 @@ static u8 select_ap(char ssid[33],char bssid[18],u8* open_network){
 				ecn=(vram[screen_offset(AP_AUTH_COL,row)]=='O')?0:3;
 			}
 			*open_network=(ecn==0);
-			if(confirm_bssid(bssid)) return 1;
-            footer_dirty=1;
+            /* A uses SSID/password; Y selects this same AP with its BSSID
+             * pinned. Neither requires a second confirmation. */
+            if(!(pressed&BTN_Y))bssid[0]=0;
+            while(InputPad()&(BTN_A|BTN_Y))WaitVsync(1);
+            return 1;
 		}
 		WaitVsync(1);
 	}
 }
 
-u8 EspWifiScanSelect(u32 at_baud,char ssid[33],char bssid[18],
+/* Isolate setup/report buffers from capture, parse and draw stack depth. */
+static void __attribute__((noinline)) prepare_scan(void){
+    EspAtResult result;
+    if(!EspAtRun_P(PSTR("AT+CWMODE_CUR=1"),120,&result))
+        (void)EspAtRun_P(PSTR("AT+CWMODE=1"),120,&result);
+    (void)EspAtRun_P(PSTR("AT+CWLAPOPT=1,31"),120,&result);
+}
+static void __attribute__((noinline)) show_scan_status(void){
+    if(use_spiram){
+        char status[48];
+        sprintf_P(status,PSTR("%u bytes; %u APs"),raw_bytes,ap_count);
+        UiPrint(2,1,status);
+    }else UI_PRINT(2,1,"Scan complete");
+}
+
+u8 __attribute__((noinline)) EspWifiScanSelect(u32 at_baud,char ssid[33],char bssid[18],
 		u8* open_network){
-	EspAtResult result;
 	u8 scan_result;
 rescan:
 	ap_count=0;
@@ -518,9 +511,7 @@ rescan:
 		while(!(InputMenu()&(BTN_A|BTN_B))) WaitVsync(1);
 		return 0;
 	}
-	if(!EspAtRun_P(PSTR("AT+CWMODE_CUR=1"),120,&result))
-		(void)EspAtRun_P(PSTR("AT+CWMODE=1"),120,&result);
-	(void)EspAtRun_P(PSTR("AT+CWLAPOPT=1,31"),120,&result);
+    prepare_scan();
 	clear_screen_row(1);
 	UI_PRINT(2,1,"Scanning... (B)[2] abort");
 	UI_PRINT(AP_SSID_COL,2,"SSID");
@@ -548,14 +539,7 @@ rescan:
 		return 0;
 	}
 	clear_screen_row(1);
-	if(use_spiram){
-		char status[48];
-		sprintf_P(status,PSTR("%u bytes; %u APs"),
-			raw_bytes,ap_count);
-		UiPrint(2,1,status);
-	}else{
-		UI_PRINT(2,1,"Scan complete");
-	}
+    show_scan_status();
 	scan_result=select_ap(ssid,bssid,open_network);
 	if(scan_result==AP_RESCAN)goto rescan;
 	return scan_result;

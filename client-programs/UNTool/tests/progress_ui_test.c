@@ -55,3 +55,5 @@ int main(void){
  UiClear(); UiProgressStats(1,2); assert(vram[UI_ORIGIN_X+42]==' ');
  puts("PASS: progress replaces row without scrolling/waits; clears stale text; restores full display and preserves final errors");
 }
+
+

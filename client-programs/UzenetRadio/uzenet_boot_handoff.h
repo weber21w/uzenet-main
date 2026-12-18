@@ -13,8 +13,17 @@
 #define UZ_BOOT_REASON_MANUAL       0u
 #define UZ_BOOT_REASON_NO_ESP       1u
 #define UZ_BOOT_REASON_NO_WIFI      2u
+#define UZ_BOOT_REASON_NO_LINK      3u /* Wi-Fi works; no saved UzeNet link */
 
-static uint16_t uz_boot_handoff_checksum(const uint8_t *bytes)
+/* Where a ROM leaves the record for UN_TOOL: SPI RAM bank 1, just above
+ * UN_TOOL's stack-guard records (0xD100-0xD17B) and below its serial
+ * capture state (0xD200). SPI RAM keeps it across the bootloader's load;
+ * the checksum rejects power-on contents. UN_TOOL offers "Back to" the
+ * 8.3 file named in the record and clears it when it loads that file. */
+#define UZ_BOOT_HANDOFF_BANK        1u
+#define UZ_BOOT_HANDOFF_ADDR        0xD1C0u
+
+static __attribute__((unused)) uint16_t uz_boot_handoff_checksum(const uint8_t *bytes)
 {
     uint16_t value = 0x6d35u;
     for(uint8_t i = 0u; i < UZ_BOOT_HANDOFF_CHECKSUM_AT; ++i)
@@ -22,7 +31,7 @@ static uint16_t uz_boot_handoff_checksum(const uint8_t *bytes)
     return value;
 }
 
-static void uz_boot_handoff_build(uint8_t *bytes, uint8_t reason,
+static __attribute__((unused)) void uz_boot_handoff_build(uint8_t *bytes, uint8_t reason,
                                   const uint8_t target[UZ_BOOT_HANDOFF_TARGET_LEN])
 {
     memset(bytes, 0, UZ_BOOT_HANDOFF_SIZE);
@@ -37,7 +46,7 @@ static void uz_boot_handoff_build(uint8_t *bytes, uint8_t reason,
     bytes[UZ_BOOT_HANDOFF_CHECKSUM_AT + 1u] = (uint8_t)(sum >> 8);
 }
 
-static uint8_t uz_boot_handoff_valid(const uint8_t *bytes)
+static __attribute__((unused)) uint8_t uz_boot_handoff_valid(const uint8_t *bytes)
 {
     if(bytes[0] != 'U' || bytes[1] != 'Z' || bytes[2] != 'B' ||
        bytes[3] != 'O' || bytes[4] != 'O' || bytes[5] != 'T' ||
