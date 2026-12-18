@@ -16,16 +16,21 @@ static void send_frame(uint8_t type,const uint8_t *p,uint8_t n){
  for(uint8_t i=0;i<count;i++)EspUartPut(wire[i]);
 }
 static u16 lan_ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
-void LanTerminalRun(void){
- EspAtResult result;LtDecoder decoder={0};uint8_t peer[4]={0},pending=0,approved=0;u16 prev=InputPad(),start=lan_ticks();u32 received=0,sent=0;
+/* Prompt and Wi-Fi check run before the session buffers exist: the Wi-Fi
+ * check is the deepest call chain and must not sit under them. */
+static u8 __attribute__((noinline)) lan_start(void){
  UiClear();UI_PRINT(4,1,UNTOOL_TITLE);UI_PRINT(4,3,"LAN terminal uses the physical 644 UART");
  UI_PRINT(4,5,"Browser commands can change ESP settings.");
  UI_PRINT(4,6,"Select End or press B to stop and reboot ESP.");
  UI_PRINT(4,8,"(A) Start  (B) Cancel");
- if(!(InputChooseAB()&BTN_A))return;
+ if(!(InputChooseAB()&BTN_A))return 0;
  esp_time_enabled=0;EspUartReopen(g_cfg.at_baud);
  UI_LOG_CLEAR("Start LAN UART terminal");
- if(!EspAtEnsureCommandMode()||!EspAtWifiConnected()){UI_LOG_ADD("WiFi / AT unavailable; run WiFi setup first");UiLogWait();return;}
+ if(!EspAtEnsureCommandMode()||!EspAtWifiConnected()){UI_LOG_ADD("WiFi / AT unavailable; run WiFi setup first");UiLogWait();return 0;}
+ return 1;
+}
+static void __attribute__((noinline)) lan_session(void){
+ EspAtResult result;LtDecoder decoder={0};uint8_t peer[4]={0},pending=0,approved=0;u16 prev=InputPad(),start=lan_ticks();u32 received=0,sent=0;
  /* Runtime socket only. Saved SSL autoconnect and certificate stay untouched. */
  (void)EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&result);
  if(!EspAtRun_P(PSTR("AT+CIPMODE=0"),120,&result))goto failed;
@@ -72,5 +77,9 @@ failed:
  /* A reset exits even if commands changed mode/baud or the browser vanished. */
  EspHwResetNormal();EspUartReopen(9600UL);UI_LOG_ADD("ESP reset; saved setup will reconnect");UiLogWait();
 }
+
+/* Out of line: inlined into DIAG's main, its buffers added 200+ bytes to
+ * every DIAG action's stack (headroom -62 B with LAN_TERMINAL=1). */
+void __attribute__((noinline)) LanTerminalRun(void){if(lan_start())lan_session();}
 
 #endif /* UNTOOL_LAN_TERMINAL */
