@@ -1,0 +1,18 @@
+{
+  "compiler": "avr-gcc (GCC) 7.3.0",
+  "arguments": {
+    "uzebox": "/home/datastream/dev/uzebox-master",
+    "cc": "/home/datastream/.local/share/joust-dev/avr/bin/avr-gcc",
+    "bulk_block": 4096,
+    "fast_baud": true,
+    "fast_crc": true,
+    "timing_fix": false,
+    "timing_guard": true,
+    "build_dir": "bench-inline-aware",
+    "video_control": true,
+    "inline_mixer": true
+  },
+  "program_bytes": 52980,
+  "uze_sha256": "bcfcf30af42fefd3834cdad644440aae26b63a70a2bceab0184615c7a85dc521",
+  "elf_sha256": "a00e6ba06fffaa43667a89b59f64c07d3112bae0471f1349b6102919cf073a70"
+}

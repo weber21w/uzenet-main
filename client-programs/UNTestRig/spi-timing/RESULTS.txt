@@ -1,0 +1,70 @@
+SPI timing experiment — physical console, 2026-10-29
+
+The physical controller needs 18 instruction-start cycles between the tested
+OUT SPDR instructions to avoid WCOL in these isolated-pair experiments. The
+experimental emulator accepts 16 cycles. This is direct evidence that its
+transmit-acceptance model is too permissive for this physical setup.
+
+Initial sweep, one million independent pairs at EACH gap:
+  gaps 12,13,14,15,16,17: 1,000,000 WCOL / 1,000,000 trials each
+  gaps 18,19,20,21,22,23,24: 0 WCOL / 1,000,000 trials each
+
+Separate AVR program reload, boundary repeat:
+  gap 17: 1,000,000 WCOL / 1,000,000; first SPSR C1, SPCR 50, trial 0
+  gap 18: 0 WCOL / 1,000,000
+Total: 15,000,000 physical controller trials. No master-mode losses or
+reference transfer timeouts were recorded. Data/idle preambles varied.
+
+Limits independently established:
+  OUT-to-next-OUT acceptance: smallest sampled no-WCOL gap is 18 cycles.
+  OUT-to-correct-receive-data: NOT ESTABLISHED.
+  Final OUT-to-safe-CS-release: NOT ESTABLISHED.
+No SRAM data correctness conclusion follows from a WCOL-only controller test.
+
+The conservative SRAM reference failed before the full-array passes. Mode
+readback was FF instead of 40. Independent conservative writes AA to address0
+and 55 to address1 both read FF at every tested SCK divider: 2,4,8,16,32,64,128
+(approximately 14.32 MHz down to 223.72 kHz at nominal CPU frequency).
+Slower SCK did not restore RAM access. Its cause remains unresolved; this does
+not establish a RAM chip fault. All RAM timing phases were skipped on hardware.
+128 KiB remains configured capacity, not verified capacity on this console.
+
+Hardware/configuration:
+  MCU signature 1e9609 (ATmega644); nominal CPU 28,636,363 Hz, not measured.
+  Board revision and RAM marking unknown.
+  Interrupts disabled, no video; polling UART only between batches.
+  SPI mode0, master, SPI2X, divider2; RAM CS PA4, SD CS PD6.
+  Hardware SS PB4 high/output; DDRB B9. Normal SD initialization completed.
+  No logic-analyzer capture or cold-boot repeats. Two program reloads were used.
+
+Timing convention:
+  Gaps count from the START of one OUT to the START of the next OUT. Relative
+  to completion of the first OUT's register write, this is one cycle shorter.
+  The generated CS probe separately counts SBI's two cycles. External pin
+  transitions have not been measured. Do not translate the measured 18 into
+  a game's named "17-cycle" schedule without auditing its instruction count.
+  Existing game timing remains unchanged.
+
+Validation and recovery:
+  Both physical runs logged to UART/TCP and SD; records matched exactly.
+  Both verified the normal TestRig27 SD image before restoring it, then
+  returned to its build27 LAN API. ESP flash was not changed.
+  Final ELF disassembly passed TX/RX/CS/32-byte-unrolled-stream cycle audits;
+  no SEI exists in the linked program. Build flags and artifact hashes saved.
+  The native emulator passed a 1,000-trial/gap controller smoke test and a
+  four-trial/full-matrix functional test with independently checked passing
+  and failing cases. These are software checks, not hardware measurements.
+
+Artifacts relative to this directory:
+  build/hardware-controller-million/{raw.csv,sd-results.csv,deployment.json}
+  build/hardware-controller-million/artifacts/ (exact V1 ELF/disassembly/UZE)
+  build/hardware-boundary-repeat/{raw.csv,sd-results.csv,deployment.json}
+  build/hardware-boundary-repeat/artifacts/ (exact V2 ELF/disassembly/UZE)
+  build/emulator/result.json and build/emulator-matrix/result.json
+  build/results.json (machine-readable measured limits)
+
+Next: restore trustworthy SRAM readback before drawing receive/CS conclusions.
+Compare a current known-working MegaBomber run on this same console, then
+repeat the independent RAM experiments and boundary candidates after cold boot.
+Do not globally add two cycles to all SPI emulator effects: transmit acceptance,
+receive availability, and external CS safety have different evidence here.

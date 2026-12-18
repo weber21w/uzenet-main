@@ -1,0 +1,25 @@
+{
+  "compiler": "avr-gcc (GCC) 7.3.0",
+  "arguments": {
+    "uzebox": "/home/datastream/dev/uzebox-master",
+    "cc": "/home/datastream/.local/share/joust-dev/avr/bin/avr-gcc",
+    "bulk_block": 128,
+    "fast_baud": true,
+    "fast_crc": true,
+    "timing_fix": false,
+    "timing_guard": true,
+    "build_dir": "bench-inline-game-profile-lan",
+    "video_control": true,
+    "inline_mixer": true,
+    "cached_reads": true,
+    "read_window": false,
+    "endpoint_client": true,
+    "flow_control": true,
+    "game_client": true,
+    "stage_diagnostics": true,
+    "room_host": "192.168.0.103"
+  },
+  "program_bytes": 58632,
+  "uze_sha256": "542607ade359d6595eeae58c8190e665e7c1751f9f0bf99c9abdd2f2f4f43c79",
+  "elf_sha256": "105a60cc85999867c52bacb1f523fe51414bdbcf01b02c1fd19a12c386e4cbe3"
+}
