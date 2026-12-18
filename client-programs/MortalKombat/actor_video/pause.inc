@@ -31,21 +31,21 @@ static void PauseRows(u8 bank){
     *p++=0;*p++=0;*p=0;
 }
 static void PauseDraw(void){
-    const u8 white=1; /* Fixed combat palette: RGB332 white 255, black 0. */
+    /* Fixed combat palette: colour 1 is white, 15 is black. The selected
+     * row is inverted; frame rate does not matter here, flash does. */
+    u8 top=19+mk_pause_choice*13;
     for(u8 y=0;y<64;y++){
         while(!TimeForRow()){WaitAudioField();}
         u8 mask;AudioRead(MK_PAUSE_CACHE+y,&mask,1);
         AudioRead(MK_PAUSE_CACHE+64+(u16)mask*16,row+64,16);
-        for(u8 x=0;x<128;x+=2){
-            u8 packed=0;
-            for(u8 k=0;k<2;k++){
-                u8 xx=x+k,on=row[64+xx/8]&(128>>(xx&7));
-                u8 selected=y>=19+mk_pause_choice*13&&y<31+mk_pause_choice*13;
-                if(xx>=6&&xx<=10&&y>=22+mk_pause_choice*13&&y<=26+mk_pause_choice*13)on=1;
-                /* Palette 15 is black. Invert the selected row for contrast. */
-                packed=(packed<<4)|((!!on^selected)?white:15);
-            }
-            row[x/2]=packed;
+        u8 selected=(u8)(y-top)<12,cursor=(u8)(y-top-3)<5;
+        const u8 *src=row+64;u8 *dst=row,bits=0,m=128,packed=0;
+        for(u8 x=0;x<128;x++){
+            if(m==128)bits=*src++;
+            u8 on=bits&m;m>>=1;if(!m)m=128;
+            if(cursor&&(u8)(x-6)<5)on=1;
+            packed=(packed<<4)|((!!on^selected)?1:15);
+            if(x&1)*dst++=packed;
         }
         SpiRamWriteFrom(63,(u16)(y+32)*80+8,row,64);
     }

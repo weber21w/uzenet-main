@@ -12,11 +12,25 @@ static u8 DiskClosing(void){return walk_ready&&sync_phase&&sync_pulse>=252-first
 '''+s
  s=s.replace('rc = rcv_spi();','rc = rcv_spi();\n if(DiskClosing()){rc=0xff;break;}')
  s+='''
+/* While loading, partial reads (FAT entries, directory) come from one
+ * cached sector instead of a card transaction each. */
+BYTE *disk_cache;DWORD disk_cache_lba;
 DRESULT disk_readp(BYTE *buffer,DWORD lba,WORD offset,WORD count){
+ BYTE *cache=count<512?disk_cache:0,*to=buffer;WORD from=offset,n=count;
+ if(cache){
+  if(lba==disk_cache_lba)goto copy;
+  disk_cache_lba=~0UL;to=cache;from=0;n=512;
+ }
  for(u8 attempt=0;attempt<8;attempt++){
   AudioRefill();AudioBusWait(2048);walk_busy=1;
-  DRESULT result=ReadRaw(buffer,lba,offset,count);walk_busy=0;
-  if(result==RES_OK)return result;
+  DRESULT result=ReadRaw(to,lba,from,n);walk_busy=0;
+  if(result==RES_OK){
+   if(cache){
+    disk_cache_lba=lba;
+    copy:do *buffer++=cache[offset++];while(--count);
+   }
+   return result;
+  }
   AudioRefill();
  }
  return RES_ERROR;
