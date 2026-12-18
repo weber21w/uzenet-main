@@ -31,6 +31,10 @@ static uint32_t active_size;
 static uint8_t *active_data;
 static const char *active_name;
 static FATFS *mounted_fs;
+static u8 boot_available;
+static unsigned boot_requests;
+u8 RomBoot_Available(void){ return boot_available; }
+u8 RomBoot_Start(u32 cluster,u8 *sector){ assert(cluster==42 && !memcmp(sector,"UZEBOX",6)); boot_requests++; return 0; }
 static int fail_target_write_after = -1;
 static uint32_t target_bytes_written;
 
@@ -80,7 +84,7 @@ FRESULT pf_mount(FATFS *fs){mounted_fs=fs;return FR_OK;}
 FRESULT pf_open(const char *path){
     assert(!write_open);
     if(!select_file(path)) return FR_NO_FILE;
-    sd_pos=0; if(mounted_fs) mounted_fs->fsize=active_size; return FR_OK;
+    sd_pos=0; if(mounted_fs){ mounted_fs->fsize=active_size; mounted_fs->org_clust=42; } return FR_OK;
 }
 FRESULT pf_read(void *buf,UINT n,UINT *br){
     if(!active_data || sd_pos+(uint32_t)n>active_size){*br=0;return 1;}
@@ -108,15 +112,16 @@ static uint32_t get32(const uint8_t*p){return (uint32_t)p[0]|((uint32_t)p[1]<<8)
 static void netframe(uint16_t at,const uint8_t*p,uint8_t n){assert(!write_open);memcpy(&spiram[0][at],p,n);RomUpdater_OnTunnelFrameSpi(at,n);}
 
 static void entry(const uint8_t *image, uint32_t size, uint32_t build, const char *fn){
+    RomUpdater_Refresh();
     uint32_t expected=crc32(image,size);
     const char *label="UzeSpy release";
     uint8_t e[80]={0}; size_t p=0;
-    e[p++]='E'; e[p++]=0; e[p++]=1; memcpy(e+p,"UZESPY00",8); p+=8;
+    e[p++]='E'; e[p++]=0; e[p++]=0; e[p++]=1; memcpy(e+p,"UZESPY00",8); p+=8;
     put32(e+p,build); p+=4; put32(e+p,size); p+=4; put32(e+p,expected); p+=4;
     e[p++]=(uint8_t)strlen(fn); e[p++]=(uint8_t)strlen(label);
     memcpy(e+p,fn,strlen(fn)); p+=strlen(fn); memcpy(e+p,label,strlen(label)); p+=strlen(label);
     netframe(0x1200,e,(uint8_t)p);
-    {uint8_t end[2]={'L',1}; netframe(0x1200,end,2);}
+    {uint8_t end[3]={'L',1,0}; netframe(0x1200,end,3);}
 }
 
 static void feed_entry(const uint8_t *image,uint32_t build){entry(image,IMAGE_BYTES,build,"UZESPY.UZE");}
@@ -126,9 +131,10 @@ static void start_download(uint32_t build){
     assert(RomUpdater_OwnsBank1());
     assert(sound_enabled==0);
 
-    assert(last_tid==US_TUNNEL_ROMS && (last_len==13 || last_len==21) && last_tx[0]==0x03);
+    assert(last_tid==US_TUNNEL_ROMS && last_len==25 && last_tx[0]==0x03);
     assert(memcmp(last_tx+1,"UZESPY00",8)==0);
     assert(get32(last_tx+9)==build);
+    assert(get32(last_tx+13)==0 && get32(last_tx+17)==65536 && get32(last_tx+21)==0);
 }
 
 static void feed_range(const uint8_t *image,uint32_t size,uint32_t begin,uint32_t end,int corrupt_byte){
@@ -141,7 +147,7 @@ static void feed_range(const uint8_t *image,uint32_t size,uint32_t begin,uint32_
         if(size>IMAGE_BYTES && off<size && off%65536u==0u){
             uint8_t w[5]={'W'};put32(w+1,off);netframe(0x1200,w,sizeof(w));
             for(unsigned j=0;j<128u;j++) RomUpdater_Tick();
-            assert(last_len==21 && get32(last_tx+13)==off && get32(last_tx+17)==65536u);
+            assert(last_len==25 && get32(last_tx+13)==off && get32(last_tx+17)==65536u);
         }
     }
 }
@@ -262,6 +268,44 @@ int main(void){
     start_download(21);
     feed_range(large_image,LARGE_BYTES,0,LARGE_BYTES,-1); finish_download(LARGE_BYTES,large_crc);
     assert(!journal_active() && !memcmp(large_target,large_image,LARGE_BYTES));
-    puts("PASS: V2 catalog, ordinary/v1 recovery, 8,514,048-byte streaming, restart, CRC and timeout recovery; SPI/SD exclusion");
+    /* Launch only a completed official catalog target, with full-file CRC. */
+    RomUpdater_Init(2); memcpy(target_image,image,IMAGE_BYTES);
+    entry(image,IMAGE_BYTES,build,"UZESPY.UZE");
+    assert(RomUpdater_CatalogReady() && RomUpdater_FindRom("UZESPY00")==0);
+    assert(RomUpdater_FindRom("UNKNOWN0")==65535u);
+    boot_available=0; RomUpdater_LaunchSelection(); assert(!boot_requests);
+    RomUpdater_CopyStatus(text,sizeof(text)); assert(strstr(text,"BOOTLIB"));
+    boot_available=1; target_image[700]^=1;
+    RomUpdater_LaunchSelection(); assert(!boot_requests && !RomUpdater_OwnsBank1());
+    RomUpdater_CopyStatus(text,sizeof(text)); assert(strstr(text,"DIFFERS"));
+    target_image[700]^=1;
+    RomUpdater_LaunchRom("UZESPY00"); assert(boot_requests==1);
+    assert(!write_open && !journal_active() && !RomUpdater_OwnsBank1());
+    image[0]=0; memcpy(target_image,image,IMAGE_BYTES);
+    entry(image,IMAGE_BYTES,build,"UZESPY.UZE");
+    RomUpdater_LaunchSelection(); assert(boot_requests==1);
+    RomUpdater_CopyStatus(text,sizeof(text)); assert(strstr(text,"HEADER"));
+    image[0]='U'; entry(image,IMAGE_BYTES,build,"MISSING.UZE");
+    RomUpdater_LaunchSelection(); assert(boot_requests==1);
+    RomUpdater_CopyStatus(text,sizeof(text)); assert(strstr(text,"MISSING"));
+
+    /* The current server uses 16-bit indices and up to 512 official ROMs. */
+    RomUpdater_Refresh();
+    for(unsigned i=0;i<512;i++){
+        uint8_t e[42]={0}; char id[9]; snprintf(id,sizeof(id),"G%07u",i);
+        e[0]='E'; e[1]=(uint8_t)i; e[2]=(uint8_t)(i>>8); e[3]=1;
+        memcpy(e+4,id,8); put32(e+12,1); put32(e+16,i==511 ? 33554432u : IMAGE_BYTES);
+        put32(e+20,expected); e[24]=8; e[25]=8;
+        memcpy(e+26,"GAME.UZE",8); memcpy(e+34,id,8); netframe(0x1200,e,sizeof(e));
+    }
+    assert(RomUpdater_Count()==512 && !RomUpdater_CatalogReady());
+    {const uint8_t end[3]={'L',0,2}; netframe(0x1200,end,3);}
+    assert(RomUpdater_CatalogReady() && RomUpdater_FindRom("G0000511")==511);
+    for(unsigned i=0;i<512;i++) RomUpdater_MoveSelection(1);
+    assert(RomUpdater_Selected()==511);
+    RomUpdater_CopyFilename(511,text,sizeof(text)); assert(!strcmp(text,"GAME.UZE"));
+    RomUpdater_Refresh(); {const uint8_t bad_end[3]={'L',2,0}; netframe(0x1200,bad_end,3);}
+    assert(!RomUpdater_CatalogReady());
+    puts("PASS: V2 catalog, ordinary/v1 recovery, 8,514,048-byte streaming, restart, CRC and timeout recovery; SPI/SD exclusion; 512-entry official catalog and boot launch guards");
     return 0;
 }

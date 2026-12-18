@@ -10,6 +10,7 @@
 #include "Network.h"
 #include "Radio.h"
 #include "RomUpdater.h"
+#include "Rooms.h"
 #include "UzeSpy.h"
 #include "uzenet_rom_identity.h"
 
@@ -28,6 +29,7 @@ static void KeepReleaseMarker(void){
     UZENET_ROM_IDENTITY_KEEP(UZESPY_RELEASE_MARKER);
 }
 
+static u8 keyboard_seen; /* Latched only after decoded physical keyboard input. */
 static u8 dirty_tabs = 1;
 static u8 dirty_content = 1;
 static u8 dirty_input = 1;
@@ -87,12 +89,6 @@ static void VramBlitRow(u8 y, const u8 *src){
 		d[x] = src[x];
 }
 
-static void VramFillRow(u8 y, u8 ch){
-	u8 *d = VramRowPtr(y);
-	for(u8 x=0; x<US_VIS_W; x++)
-		d[x] = ch;
-}
-
 static void PutChar(u8 x, u8 y, char c){
 	VramSet(x, y, AsciiTile(c));
 }
@@ -121,16 +117,6 @@ static void BoxClearContent(void){
 		VramClearRow(y);
 }
 
-static char HexNib(u8 v){
-	v &= 0x0F;
-	return (v < 10) ? (char)('0' + v) : (char)('A' + (v - 10));
-}
-
-static void PutHexByte(u8 x, u8 y, u8 v){
-	PutChar(x+0, y, HexNib((u8)(v >> 4)));
-	PutChar(x+1, y, HexNib(v));
-}
-
 static u8 PutU16(u8 x, u8 y, u16 v){
 	char rev[5];
 	u8 n = 0;
@@ -145,9 +131,11 @@ static u8 PutU16(u8 x, u8 y, u16 v){
 
 static u8 last_ready = 0xFF;
 static u8 self_build_reported;
+static u8 last_net_error;
 
 static void NetStatusTick(void){
 	u8 r = Uzenet_IsNetReady();
+	if(last_net_error != uzenet_error){ last_net_error=uzenet_error; dirty_status=dirty_content=1; }
 	if(r != last_ready){
 		last_ready = r;
 		dirty_status = 1;
@@ -155,14 +143,22 @@ static void NetStatusTick(void){
 	}
 	/* One compact CHECK per authenticated connection reports this UzeSpy build
 	 * to the updater/dashboard. Failure is harmless and retries on later frames. */
-	if(r && !self_build_reported && RomUpdater_CheckSelf((u32)UZESPY_BUILD))
-		self_build_reported = 1u;
+	if(r && !(self_build_reported & 1u) && RomUpdater_CheckSelf((u32)UZESPY_BUILD))
+		self_build_reported |= 1u;
+	else if(r && !(self_build_reported & 2u) && RomUpdater_RequestCatalog())
+		self_build_reported |= 2u;
 }
 
 static void OnTunnelPayloadSpi(u8 tid, u16 spi_src, u8 n);
+static void BoxClearContent(void);
 static void Chat_PushStr_P(const char *p);
 
 void Uzenet_OnTunnelFrame(u8 tid, u16 spi_src, u8 len){
+	if(tid == US_TUNNEL_ROOMS){
+		Rooms_OnFrame(spi_src,len);
+		dirty_content = 1;
+		return;
+	}
 	/* Tunnel 5 is the official ROM catalog/updater sidecar.  It is intentionally
 	 * independent of Radio so ordinary games can be catalogued and updated. */
 	if(tid == US_TUNNEL_ROMS){
@@ -189,11 +185,7 @@ void Uzenet_OnTunnelFrame(u8 tid, u16 spi_src, u8 len){
 	 * premium, and the network parser has already closed its sequential SPI
 	 * transaction before invoking this callback. */
 	OnTunnelPayloadSpi(tid, spi_src, len);
-	static u8 rx_once = 0;
-	if(!rx_once){//debug
-		rx_once = 1;
-		Chat_PushStr_P(PSTR("RX: tunnel frame"));
-	}
+
 }
 
 /* ---------------------------
@@ -347,9 +339,7 @@ typedef struct{
 }us_edit_t;
 
 static us_edit_t ed_chat  = { US_SPIR_CHAT_EDIT_BASE,  US_EDIT_MAX,       0, 0, 0 };
-static us_edit_t ed_rooms = { US_SPIR_ROOMS_EDIT_BASE, US_ROOMS_EDIT_MAX, 0, 0, 0 };
 static us_edit_t ed_radio = { US_SPIR_RADIO_EDIT_BASE, US_RADIO_EDIT_MAX, 0, 0, 0 };
-static us_edit_t ed_files = { US_SPIR_FILES_EDIT_BASE, US_FILES_EDIT_MAX, 0, 0, 0 };
 
 static u8 Ed_Get(const us_edit_t *e, u8 i){
 	return SpiRamReadU8(US_SPIRAM_BANK, (u16)(e->base + i));
@@ -408,58 +398,41 @@ static void Ed_Home(us_edit_t *e){ e->cur = 0; dirty_input = 1;}
 static void Ed_End(us_edit_t *e){ e->cur = e->len; dirty_input = 1;}
 
 /* ---------------------------
-	Tabs + demo rooms
+	Tabs + live rooms
 --------------------------- */
 
 static u8 g_tab = US_TAB_ROOMS;
 
 static const char P_TAB0[] PROGMEM = "Chat";
-static const char P_TAB1[] PROGMEM = "Rooms";
+static const char P_TAB1[] PROGMEM = "Games";
 static const char P_TAB2[] PROGMEM = "Radio";
-static const char P_TAB3[] PROGMEM = "Files";
-static const char P_TAB4[] PROGMEM = "Settings";
-static const char* const P_TABS[] PROGMEM = { P_TAB0, P_TAB1, P_TAB2, P_TAB3, P_TAB4 };
+static const char P_TAB3[] PROGMEM = "ROMs";
+static const char* const P_TABS[] PROGMEM = { P_TAB0, P_TAB1, P_TAB2, P_TAB3 };
 
 static void DrawTabs(void){
 	VramClearRow(US_TAB_Y);
-
-	u8 x = 0;
+	PutStr_P(1, US_TAB_Y, PSTR("UZESPY"));
+	u8 x = 14;
 	for(u8 i=0; i<US_TAB_COUNT; i++){
-		if(i) PutChar(x++, US_TAB_Y, ' ');
-
-		if(i == g_tab){
-			PutChar(x++, US_TAB_Y, '[');
-			PutChar(x++, US_TAB_Y, '*');
-			const char *p = (const char*)pgm_read_word(&P_TABS[i]);
-			PutStr_P(x, US_TAB_Y, p);
-			x = (u8)(x + (u8)strlen_P(p));
-			PutChar(x++, US_TAB_Y, '*');
-			PutChar(x++, US_TAB_Y, ']');
-		}else{
-			PutChar(x++, US_TAB_Y, '[');
-			const char *p = (const char*)pgm_read_word(&P_TABS[i]);
-			PutStr_P(x, US_TAB_Y, p);
-			x = (u8)(x + (u8)strlen_P(p));
-			PutChar(x++, US_TAB_Y, ']');
-		}
-
-		if(x >= (u8)(US_VIS_W-1)) break;
+		const char *p = (const char*)pgm_read_word(&P_TABS[i]);
+		PutChar(x++, US_TAB_Y, i == g_tab ? '[' : ' ');
+		PutStr_P(x, US_TAB_Y, p);
+		x = (u8)(x + (u8)strlen_P(p));
+		PutChar(x++, US_TAB_Y, i == g_tab ? ']' : ' ');
+		x += 3;
 	}
-
-	HLine(US_DIV_Y, '=');
+	HLine(US_DIV_Y, '-');
 }
 
-static const char P_STATUS_CHAT[] PROGMEM = "Chat: Start=send  Select=kbd  Up/Down=scroll";
-static const char P_STATUS_ROOMS[] PROGMEM = "Rooms: Up/Down=select  Start=join  Select=kbd";
-static const char P_STATUS_RADIO[] PROGMEM = "Radio: Start=search/play A=pause B=stop X=save/delete Y=lists";
-static const char P_STATUS_FILES[] PROGMEM = "Files: Select=kbd  (file actions todo)";
-static const char P_STATUS_SETTINGS[] PROGMEM = "ROMs: Up/Down=select  Start=check/update  Y=refresh";
+static const char P_STATUS_CHAT[] PROGMEM = "(Start) send  (Select) keyboard  (Up/Down) scroll";
+static const char P_STATUS_ROOMS[] PROGMEM = "(Up/Down) choose  (Start) select/play  (Y) refresh";
+static const char P_STATUS_RADIO[] PROGMEM = "(Start) play/search  (A) pause  (B) stop  (Select) keyboard";
+static const char P_STATUS_SETTINGS[] PROGMEM = "(A) play  (Start) update  (Y) refresh";
 
 static const char *StatusMsgForTab_P(void){
 	if(g_tab == US_TAB_CHAT) return P_STATUS_CHAT;
 	if(g_tab == US_TAB_ROOMS) return P_STATUS_ROOMS;
 	if(g_tab == US_TAB_RADIO) return P_STATUS_RADIO;
-	if(g_tab == US_TAB_FILES) return P_STATUS_FILES;
 	return P_STATUS_SETTINGS;
 }
 
@@ -467,151 +440,44 @@ static void DrawStatus_P(const char *msg){
 	VramClearRow(US_STATUS_Y);
 	PutStr_P(0, US_STATUS_Y, msg);
 
-	if(!Uzenet_IsNetReady())
-		PutStr_P((u8)(US_VIS_W-18), US_STATUS_Y, PSTR("NET: offline"));
-	else
-		PutStr_P((u8)(US_VIS_W-18), US_STATUS_Y, PSTR("NET: online "));
-
-	PutStr_P((u8)(US_VIS_W - 34), US_STATUS_Y, PSTR("st:"));
-	PutHexByte((u8)(US_VIS_W - 31), US_STATUS_Y, uzenet_step);
-	PutStr_P((u8)(US_VIS_W - 28), US_STATUS_Y, PSTR(" er:"));
-	PutHexByte((u8)(US_VIS_W - 24), US_STATUS_Y, uzenet_error);
+	const char *net=PSTR("Connecting");
+	if(Uzenet_IsNetReady()) net=PSTR("Online");
+	else if(uzenet_error) net=PSTR("Run UNTool");
+	else if(uzenet_step==UN_STEP_IDLE_DISABLED) net=PSTR("Retrying");
+	PutStr_P((u8)(US_VIS_W-14),US_STATUS_Y,net);
 }
 
 //debug
-static u8 last_step = 0xFF;
-static void NetStepDebugTick(void){
-	if(uzenet_step != last_step){
-		last_step = uzenet_step;
-		Chat_PushStr_P(PSTR("NET: step changed")); /* keep simple, avoids sprintf */
-		dirty_content = 1;
-	}
-}
-
-
-/* Demo rooms */
-static const char P_ROOM0[] PROGMEM = "Lobby Scrims";
-static const char P_ROOM1[] PROGMEM = "MazeWar CTF";
-static const char P_ROOM2[] PROGMEM = "Whizball 2P";
-static const char P_ROOM3[] PROGMEM = "Warlords 4P";
-static const char P_ROOM4[] PROGMEM = "Slicks Cup";
-static const char P_ROOM5[] PROGMEM = "UzeWrite Duel";
-static const char P_ROOM6[] PROGMEM = "Retro Night";
-static const char P_ROOM7[] PROGMEM = "Test Room A";
-static const char P_ROOM8[] PROGMEM = "Rollback Lab";
-static const char P_ROOM9[] PROGMEM = "Open Queue";
-
-static const char P_ROM0[] PROGMEM = "MAZEWAR0";
-static const char P_ROM1[] PROGMEM = "WZBALL00";
-static const char P_ROM2[] PROGMEM = "WARLORD0";
-static const char P_ROM3[] PROGMEM = "SLICKS00";
-static const char P_ROM4[] PROGMEM = "UZWRITE0";
-static const char P_ROM5[] PROGMEM = "DEMOCHAT";
-
-static const us_room_demo_t g_rooms[] PROGMEM = {
-	{ P_ROOM0, P_ROM5, 18, 32, 0 },
-	{ P_ROOM1, P_ROM0,  3,  4, 1 },
-	{ P_ROOM2, P_ROM1,  1,  2, 0 },
-	{ P_ROOM3, P_ROM2,  4,  4, 2 },
-	{ P_ROOM4, P_ROM3,  6,  8, 0 },
-	{ P_ROOM5, P_ROM4,  2,  2, 2 },
-	{ P_ROOM6, P_ROM5, 12, 32, 0 },
-	{ P_ROOM7, P_ROM5,  1,  4, 0 },
-	{ P_ROOM8, P_ROM5,  2,  4, 1 },
-	{ P_ROOM9, P_ROM5,  0,  4, 0 },
-};
-
-#define US_ROOM_COUNT	((u8)(sizeof(g_rooms)/sizeof(g_rooms[0])))
-
-static const char P_ST_OPEN[] PROGMEM = "OPEN";
-static const char P_ST_ARM[]  PROGMEM = "ARM ";
-static const char P_ST_RUN[]  PROGMEM = "RUN ";
-
-static const char *RoomStateStrP(u8 st){
-	if(st == 1) return P_ST_ARM;
-	if(st == 2) return P_ST_RUN;
-	return P_ST_OPEN;
-}
-
-static void ReadRoomDemo(u8 idx, us_room_demo_t *out){
-	memcpy_P(out, &g_rooms[idx], sizeof(us_room_demo_t));
-}
-
-static u8 rooms_top = 0;
-static u8 rooms_sel = 0;
-
 static void Rooms_MoveSel(s8 delta){
-	s16 n = (s16)rooms_sel + (s16)delta;
-	if(n < 0) n = 0;
-	if(n >= (s16)US_ROOM_COUNT) n = (s16)US_ROOM_COUNT - 1;
-	rooms_sel = (u8)n;
-
-	u8 vis_rows = (u8)(US_CONTENT_ROWS - 3);
-	if(rooms_sel < rooms_top)
-		rooms_top = rooms_sel;
-	else if(rooms_sel >= (u8)(rooms_top + vis_rows))
-		rooms_top = (u8)(rooms_sel - (vis_rows - 1));
+	Rooms_Move(delta);
 	dirty_content = 1;
 }
 
 static void DrawRoomsTab(void){
-	for(u8 y=US_CONTENT_Y0; y<=US_CONTENT_Y1; y++)
-		VramFillRow(y, ' ');
-
-
-	PutStr_P(0, US_CONTENT_Y0, PSTR(" Active Rooms"));
-	PutStr_P(32, US_CONTENT_Y0, PSTR("ROM"));
-	PutStr_P(44, US_CONTENT_Y0, PSTR("Slots"));
-	PutStr_P(54, US_CONTENT_Y0, PSTR("State"));
-	HLine((u8)(US_CONTENT_Y0+1), '-');
-
-	u8 row_y = (u8)(US_CONTENT_Y0 + 2);
-	u8 rows = (u8)(US_CONTENT_ROWS - 2);
-
-	for(u8 r=0; r<rows; r++){
-		u8 y = (u8)(row_y + r);
-		if(y > US_CONTENT_Y1) break;
-
-		VramClearRow(y);
-
-		u8 idx = (u8)(rooms_top + r);
-		if(idx >= US_ROOM_COUNT)
-			continue;
-
-		us_room_demo_t rm;
-		ReadRoomDemo(idx, &rm);
-
-		PutChar(0, y, (idx == rooms_sel) ? '>' : ' ');
-		PutStr_P(2, y, rm.name_p);
-		PutStr_P(32, y, rm.rom_p);
-
-		{
-			char tmp[6];
-			tmp[0] = (char)('0' + (rm.players / 10));
-			tmp[1] = (char)('0' + (rm.players % 10));
-			tmp[2] = '/';
-			tmp[3] = (char)('0' + (rm.max_players / 10));
-			tmp[4] = (char)('0' + (rm.max_players % 10));
-			tmp[5] = 0;
-
-			if(tmp[0] == '0'){
-				tmp[0] = tmp[1];
-				tmp[1] = tmp[2];
-				tmp[2] = tmp[3];
-				tmp[3] = tmp[4];
-				tmp[4] = 0;
-			}
-			if(tmp[2] == '0'){
-				tmp[2] = tmp[3];
-				tmp[3] = 0;
-			}
-
-			PutStr(44, y, tmp);
-		}
-
-		PutStr_P(54, y, RoomStateStrP(rm.st));
+	BoxClearContent();
+	PutStr_P(0, US_CONTENT_Y0, PSTR(" ONLINE GAMES"));
+	PutStr_P(0, (u8)(US_CONTENT_Y0+1), Rooms_Status_P());
+	PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR(" Match   Game                               Players    Status"));
+	HLine((u8)(US_CONTENT_Y0+3), '-');
+	u8 sel=Rooms_Selected(), count=Rooms_Count();
+	u8 rows=(u8)((US_CONTENT_ROWS-6)/2);
+	u8 top=sel>=rows ? (u8)(sel-rows+1) : 0;
+	for(u8 r=0;r<rows && (u8)(top+r)<count;r++){
+		us_room_t room;
+		u8 idx=(u8)(top+r), y=(u8)(US_CONTENT_Y0+4+2*r);
+		Rooms_Read(idx,&room);
+		PutChar(0,y,idx==sel ? '>' : ' ');
+		PutChar(1,y,room.id==Rooms_Chosen() ? '*' : ' ');
+		PutU16(3,y,room.id);
+		u16 catalog=RomUpdater_FindRom(room.rom);
+		if(catalog!=65535u){
+			char label[29]; RomUpdater_CopyLabel(catalog,label,sizeof(label)); PutStr(9,y,label);
+		}else for(u8 i=0;i<8;i++) PutChar((u8)(9+i),y,room.rom[i]);
+		u8 x=PutU16(44,y,room.players);
+		PutChar(x++,y,'/'); PutU16(x,y,room.slots);
+		PutStr_P(55,y,room.state==UB_PLAYING ? PSTR("RUNNING") : room.state==UB_FILLED ? PSTR("FULL") : room.state==UB_SYNCING ? PSTR("SYNCING") : room.state==UB_JOINABLE ? PSTR("JOINABLE") : PSTR("WAITING"));
 	}
-
+	PutStr_P(0, (u8)(US_CONTENT_Y1-1), PSTR("* Selected match: press (Start) again to play."));
 }
 
 /* ---------------------------
@@ -619,9 +485,7 @@ static void DrawRoomsTab(void){
 --------------------------- */
 
 static us_edit_t *ActiveEd(void){
-	if(g_tab == US_TAB_ROOMS) return &ed_rooms;
 	if(g_tab == US_TAB_RADIO) return &ed_radio;
-	if(g_tab == US_TAB_FILES) return &ed_files;
 	return &ed_chat;
 }
 
@@ -679,18 +543,6 @@ static void OnTunnelPayloadSpi(u8 tid, u16 spi_src, u8 n){
 		return;
 	}
 
-	if(tid == TUNNEL_SIDELOAD){
-		if(n < 1) return;
-
-		u8 op = SpiRamReadU8(UN_SPIRAM_BANK, spi_src);
-		if(op == SL_R_LIST){
-			Chat_PushStr_P(PSTR("SIDELOAD: LIST_RESP"));
-		}else if(op == SL_R_STAT){
-			Chat_PushStr_P(PSTR("SIDELOAD: STAT_RESP"));
-		}else if(op == SL_R_GET){
-			Chat_PushStr_P(PSTR("SIDELOAD: GET_RESP"));
-		}
-	}
 }
 
 
@@ -754,7 +606,7 @@ static void DrawChatTab(void){
 static void DrawRadioTab(void){
 	for(u8 y=US_CONTENT_Y0; y<=US_CONTENT_Y1; y++) VramClearRow(y);
 
-	PutStr_P(0, US_CONTENT_Y0, PSTR(" UzeNet Radio"));
+	PutStr_P(0, US_CONTENT_Y0, PSTR(" RADIO"));
 	if(!Radio_Available()){
 		PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR("Radio requires the second 64K SPI RAM bank (128K total)."));
 		return;
@@ -769,20 +621,14 @@ static void DrawRadioTab(void){
 	Radio_CopyStatus(text, sizeof(text));
 	PutStr(8, (u8)(US_CONTENT_Y0+1), text);
 
-	PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR("Station: "));
+	PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR("Playing: "));
 	Radio_CopyCurrent(text, sizeof(text));
 	PutStr(9, (u8)(US_CONTENT_Y0+2), text);
 
-	PutStr_P(0, (u8)(US_CONTENT_Y0+3), PSTR("Title: "));
+	PutStr_P(0, (u8)(US_CONTENT_Y0+3), PSTR("Track: "));
 	Radio_CopyMetadata(text, sizeof(text));
 	PutStr(7, (u8)(US_CONTENT_Y0+3), text);
 
-	PutStr_P(0, (u8)(US_CONTENT_Y0+4), PSTR("Buffer:"));
-	(void)PutU16(8, (u8)(US_CONTENT_Y0+4), Radio_BufferedSamples());
-	PutStr_P(15, (u8)(US_CONTENT_Y0+4), PSTR("samples  Underruns:"));
-	(void)PutU16(35, (u8)(US_CONTENT_Y0+4), Radio_Underruns());
-	PutStr_P(43, (u8)(US_CONTENT_Y0+4), PSTR("Drops:"));
-	(void)PutU16(50, (u8)(US_CONTENT_Y0+4), Radio_Drops());
 
 	HLine((u8)(US_CONTENT_Y0+5), '-');
 	u8 count = Radio_ListCount();
@@ -790,24 +636,24 @@ static void DrawRadioTab(void){
 	u8 list_y = (u8)(US_CONTENT_Y0+6);
 	u8 x;
 	if(Radio_ListMode() == US_RADIO_LIST_FAVORITES){
-		PutStr_P(0, list_y, PSTR(" Favorites "));
-		x = PutU16(11, list_y, count ? (u16)(sel + 1u) : 0u);
-		PutChar(x++, list_y, '/');
-		x = PutU16(x, list_y, count);
-		PutStr_P((u8)(x + 2u), list_y, PSTR("X=delete  Y=search results"));
-	}else{
-		PutStr_P(0, list_y, PSTR(" Search Results "));
+		PutStr_P(0, list_y, PSTR(" YOUR FAVORITES "));
 		x = PutU16(16, list_y, count ? (u16)(sel + 1u) : 0u);
 		PutChar(x++, list_y, '/');
 		x = PutU16(x, list_y, count);
-		PutStr_P((u8)(x + 2u), list_y, PSTR("X=save  Y=favorites"));
+		PutStr_P((u8)(x + 2u), list_y, PSTR("(X) remove  (Y) search results"));
+	}else{
+		PutStr_P(0, list_y, PSTR(" SEARCH RESULTS "));
+		x = PutU16(16, list_y, count ? (u16)(sel + 1u) : 0u);
+		PutChar(x++, list_y, '/');
+		x = PutU16(x, list_y, count);
+		PutStr_P((u8)(x + 2u), list_y, PSTR("(X) save  (Y) favorites"));
 	}
 
-	u8 top = 0;
+	u16 top = 0;
 	if(sel >= US_RADIO_VISIBLE_ROWS) top = (u8)(sel - (US_RADIO_VISIBLE_ROWS - 1));
 
 	for(u8 r=0; r<US_RADIO_VISIBLE_ROWS; r++){
-		u8 idx = (u8)(top + r);
+		u16 idx = (u16)(top + r);
 		u8 y = (u8)(US_CONTENT_Y0 + 7 + r);
 		if(y > US_CONTENT_Y1) break;
 		if(idx >= count) continue;
@@ -816,7 +662,7 @@ static void DrawRadioTab(void){
 		PutStr(2, y, text);
 	}
 
-	PutStr_P(0, US_CONTENT_Y1, PSTR("Start=search/play A=pause B=stop/backspace X=save/delete Y=lists Select=keyboard"));
+	PutStr_P(0, US_CONTENT_Y1, PSTR("Choose a station above, or type a search below."));
 }
 
 
@@ -836,11 +682,11 @@ static char RomStateGlyph(u8 state){
 
 static void DrawSettingsTab(void){
 	BoxClearContent();
-	PutStr_P(0, US_CONTENT_Y0, PSTR(" Global ROM Updater"));
-	PutStr_P(43, US_CONTENT_Y0, PSTR("Network config: UNTool"));
+	PutStr_P(0, US_CONTENT_Y0, PSTR(" GAME LIBRARY"));
+	PutStr_P(43, US_CONTENT_Y0, PSTR("Network setup: UNTool"));
 
 	if(!RomUpdater_Available()){
-		PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR("ROM updates require the second 64K SPI RAM bank (128K total)."));
+		PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR("ROMs require 128K SPI RAM."));
 		return;
 	}
 
@@ -853,19 +699,19 @@ static void DrawSettingsTab(void){
 		PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR("Progress: "));
 		(void)PutU16(10, (u8)(US_CONTENT_Y0+2), RomUpdater_Progress());
 		PutChar(13, (u8)(US_CONTENT_Y0+2), '%');
-		PutStr_P(17, (u8)(US_CONTENT_Y0+2), PSTR("Radio stopped; keep power on until verification completes."));
+		PutStr_P(17, (u8)(US_CONTENT_Y0+2), PSTR("Keep power on until verified."));
 	}else{
-		PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR("Targets must exist at catalog size, including appended payloads."));
+		PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR("    Game                                                SD file"));
 	}
 
 	HLine((u8)(US_CONTENT_Y0+3), '-');
-	u8 count = RomUpdater_Count();
-	u8 sel = RomUpdater_Selected();
-	u8 top = 0;
-	if(sel >= US_ROM_VISIBLE_ROWS) top = (u8)(sel - (US_ROM_VISIBLE_ROWS - 1));
+	u16 count = RomUpdater_Count();
+	u16 sel = RomUpdater_Selected();
+	u16 top = 0;
+	if(sel >= US_ROM_VISIBLE_ROWS) top = (u16)(sel - (US_ROM_VISIBLE_ROWS - 1));
 
 	for(u8 r=0; r<US_ROM_VISIBLE_ROWS; r++){
-		u8 idx = (u8)(top + r);
+		u16 idx = (u16)(top + r);
 		u8 y = (u8)(US_CONTENT_Y0 + 4 + r);
 		if(y >= US_CONTENT_Y1) break;
 		if(idx >= count) continue;
@@ -877,7 +723,7 @@ static void DrawSettingsTab(void){
 		PutStr(56, y, text);
 	}
 
-	PutStr_P(0, US_CONTENT_Y1, PSTR("? unchecked  = current  ! update  - missing  X bad size   Y=refresh"));
+	PutStr_P(0, US_CONTENT_Y1, PSTR("? unchecked  = current  ! update  - missing  X wrong size"));
 }
 
 /* ---------------------------
@@ -887,16 +733,20 @@ static void DrawSettingsTab(void){
 static void DrawInput(void){
 	VramClearRow(US_INPUT_Y);
 	if(g_tab == US_TAB_SETTINGS){
-		PutStr_P(0, US_INPUT_Y, PSTR("ROM catalog has no text input. Start checks selected SD slot; Y reloads catalog."));
+		PutStr_P(0, US_INPUT_Y, PSTR("(L/R) change tab"));
+		if(keyboard_seen) PutStr_P(20, US_INPUT_Y, PSTR("[Enter] update  [P] play  [R] refresh"));
 		return;
 	}
 
+	if(g_tab == US_TAB_ROOMS){
+		PutStr_P(0, US_INPUT_Y, PSTR("(L/R) change tab"));
+		return;
+	}
 	us_edit_t *e = ActiveEd();
 
 	if(g_tab == US_TAB_CHAT) PutStr_P(0, US_INPUT_Y, PSTR("> "));
 	else if(g_tab == US_TAB_ROOMS) PutStr_P(0, US_INPUT_Y, PSTR("F: "));
 	else if(g_tab == US_TAB_RADIO) PutStr_P(0, US_INPUT_Y, PSTR("Q: "));
-	else if(g_tab == US_TAB_FILES) PutStr_P(0, US_INPUT_Y, PSTR("P: "));
 	else PutStr_P(0, US_INPUT_Y, PSTR(": "));
 
 	u8 vis_w = (u8)(US_VIS_W - 3);
@@ -1169,8 +1019,8 @@ static void Kbd_DrawFull(void){
 		PutChar((u8)(kbd_x0 + kbd_w - 1u), (u8)(kbd_y0 + y), '#');
 	}
 
-	PutStr_P((u8)(kbd_x0 + 2u), kbd_y0, PSTR("A:type X:space B:bs"));
-	PutStr_P((u8)(kbd_x0 + 2u), (u8)(kbd_y0 + kbd_h - 1u), PSTR("Y:^ ST:send SEL:x"));
+	PutStr_P((u8)(kbd_x0 + 2u), kbd_y0, PSTR("(A)type (X)sp (B)bs"));
+	PutStr_P((u8)(kbd_x0 + 2u), (u8)(kbd_y0 + kbd_h - 1u), PSTR("(Y)^ (ST)send (SEL)x"));
 
 	/* keys are spaced one column apart for easier cursor tracking */
 	for(u8 ry=0; ry<KBD_ROWS; ry++){
@@ -1231,7 +1081,11 @@ static void Active_Enter(void){
 		return;
 	}
 	if(g_tab == US_TAB_ROOMS){
-		Chat_PushStr_P(PSTR("ROOM: selected (demo)"));
+		us_room_t room; Rooms_Read(Rooms_Selected(),&room);
+		if(room.id && room.id==Rooms_Chosen()){
+			g_tab=US_TAB_SETTINGS; RomUpdater_LaunchRom(room.rom);
+		}else Rooms_Select();
+		dirty_content = dirty_input = 1;
 		return;
 	}
 	if(g_tab == US_TAB_RADIO){
@@ -1242,10 +1096,6 @@ static void Active_Enter(void){
 			Radio_ActivateSelection();
 		}
 		dirty_content = dirty_status = 1;
-		return;
-	}
-	if(g_tab == US_TAB_FILES){
-		Chat_PushStr_P(PSTR("FILES: action (todo)"));
 		return;
 	}
 	if(g_tab == US_TAB_SETTINGS){
@@ -1267,7 +1117,7 @@ static void HandleInput(void){
 	joy_prev = j;
 
 	/* Toggle virtual keyboard */
-	if((pressed & BTN_SELECT) && g_tab != US_TAB_SETTINGS){
+	if((pressed & BTN_SELECT) && g_tab != US_TAB_SETTINGS && g_tab != US_TAB_ROOMS){
 		Kbd_Toggle();
 		return;
 	}
@@ -1376,7 +1226,10 @@ static void HandleInput(void){
 		if(pressed & BTN_UP){ RomUpdater_MoveSelection(-1); dirty_content = 1; }
 		if(pressed & BTN_DOWN){ RomUpdater_MoveSelection(+1); dirty_content = 1; }
 		if(pressed & BTN_START){ RomUpdater_ActivateSelection(); dirty_content = dirty_status = 1; }
+		if(pressed & BTN_A){ RomUpdater_LaunchSelection(); dirty_content = dirty_status = 1; }
 		if(pressed & BTN_Y){ RomUpdater_Refresh(); dirty_content = dirty_status = 1; }
+	}else if(g_tab == US_TAB_ROOMS){
+		if(pressed & BTN_Y){ Rooms_Refresh(); dirty_content = 1; }
 	}else if(g_tab == US_TAB_RADIO){
 		if(pressed & BTN_LEFT) Ed_MoveLeft(&ed_radio);
 		if(pressed & BTN_RIGHT) Ed_MoveRight(&ed_radio);
@@ -1399,8 +1252,6 @@ static void HandleInput(void){
 		if(pressed & BTN_RIGHT) Ed_MoveRight(e);
 		if(pressed & BTN_B) Ed_Backspace(e);
 		if(pressed & BTN_Y) Ed_Delete(e);
-		/* temporary insert retained for the unfinished non-radio tabs */
-		if(pressed & BTN_A) Ed_Insert(e, 'a');
 	}
 
 	if(g_tab == US_TAB_CHAT){
@@ -1433,33 +1284,11 @@ static void HandleInput(void){
 --------------------------- */
 
 static void ShowSpiRamBanner(u8 banks){
+	if(banks >= 2u) return;
 	VramClearAllVisible();
-	DrawTabs();
-	HLine(US_DIV_Y, '=');
-
-	PutStr_P(0, US_CONTENT_Y0, PSTR("SPI RAM banks detected: "));
-	{
-		char tmp[6];
-		tmp[0] = (char)('0' + (banks / 10));
-		tmp[1] = (char)('0' + (banks % 10));
-		tmp[2] = 0;
-		if(tmp[0] == '0'){
-			tmp[0] = tmp[1];
-			tmp[1] = 0;
-		}
-		PutStr(24, US_CONTENT_Y0, tmp);
-	}
-
-	if(banks < 2){
-		PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR("ERROR: <128K SPI RAM not supported for UzeSpy"));
-		PutStr_P(0, (u8)(US_CONTENT_Y0+3), PSTR("Install >= 2 banks (128K+) then retry."));
-		DrawStatus_P(PSTR("HALT"));
-		while(1) WaitVsync(60);
-	}else{
-		PutStr_P(0, (u8)(US_CONTENT_Y0+2), PSTR("OK (>=128K). Starting UzeSpy..."));
-		DrawStatus_P(PSTR("Boot"));
-		WaitVsync(60);
-	}
+	PutStr_P(0, US_CONTENT_Y0, PSTR("128K SPI RAM required."));
+	DrawStatus_P(PSTR("HALT"));
+	while(1) WaitVsync(60);
 }
 
 void VsyncRoutine(){
@@ -1493,9 +1322,19 @@ static void HandleKey(u8 k){
 		if(k == KB_ENTER){ Active_Enter(); Kbd_Close(); return; }
 	}
 
+	if(g_tab == US_TAB_ROOMS && k != KB_TAB){
+		if(k == KB_ENTER) Active_Enter();
+		else if(k == KB_UP) Rooms_MoveSel(-1);
+		else if(k == KB_DOWN) Rooms_MoveSel(1);
+		else if(k == 'r' || k == 'R' || k == KB_F5) Rooms_Refresh();
+		dirty_content = dirty_input = 1;
+		return;
+	}
+
 	/* Settings is a non-text ROM catalog.  Handle it before ActiveEd() can
 	 * accidentally point at the chat editor. */
 	if(g_tab == US_TAB_SETTINGS){
+		if(k == 'p' || k == 'P'){ RomUpdater_LaunchSelection(); dirty_content = dirty_status = 1; return; }
 		if(k == KB_ENTER){ RomUpdater_ActivateSelection(); dirty_content = dirty_status = 1; return; }
 		if(k == KB_UP){ RomUpdater_MoveSelection(-1); dirty_content = 1; return; }
 		if(k == KB_DOWN){ RomUpdater_MoveSelection(+1); dirty_content = 1; return; }
@@ -1632,6 +1471,7 @@ int main(void){
 
 	Radio_Init(bank_count);
 	RomUpdater_Init(bank_count);
+	Rooms_Init();
 	Uzenet_Init();
 	/* Recover ordinary ROMs from the verified SD copy. Large dependency
 	 * transfers retain their journal for an explicit network retry in Settings. */
@@ -1640,15 +1480,13 @@ int main(void){
 
 	Chat_Init();
 	Ed_Clear(&ed_chat);
-	Ed_Clear(&ed_rooms);
 	Ed_Clear(&ed_radio);
-	Ed_Clear(&ed_files);
 
-	/* seed demo chat */
-	Chat_PushStr_P(PSTR("UzeSpy demo build (Mode 80)"));
-	Chat_PushStr_P(PSTR("Tabs: SL/SR. Rooms tab has demo data."));
-	Chat_PushStr_P(PSTR("Chat tab: Up/Down scroll. Start sends."));
-	Chat_PushStr_P(PSTR("Select: keyboard. A type, X space, B backspace, Y shift, Start send."));
+	/* Welcome and controller help */
+	Chat_PushStr_P(PSTR("Welcome to UzeSpy"));
+	Chat_PushStr_P(PSTR("(L/R) tabs. Games: (Start) select/play."));
+	Chat_PushStr_P(PSTR("Chat: (Up/Down) scroll  (Start) send."));
+	Chat_PushStr_P(PSTR("(Select) keyboard  (Start) send."));
 
 	while(1){
 		Uzenet_Update();
@@ -1660,10 +1498,15 @@ int main(void){
 		}
 
 		NetStatusTick();
-		NetStepDebugTick();
+		if(Rooms_Tick(g_tab == US_TAB_ROOMS && !RomUpdater_OwnsBank1()))
+			dirty_content = dirty_input = 1;
 
 		HandleInput();
 
+		if(!keyboard_seen && (KeyboardHasKey() || KeyboardGetModifiers())){
+			keyboard_seen = 1;
+			dirty_input = 1;
+		}
 		if(KeyboardHasKey()){
 			u8 k = KeyboardGetKey(true);
 			HandleKey(k);
