@@ -1,0 +1,20 @@
+<?xml version="1.0" ?>
+<gfx-xform version="1">
+	<input file="../data/png/sprites.png" type="png" tile-width="8" tile-height="8" />
+
+	<output file="../data/sprites.inc">
+
+		<tiles var-name="sprite_data"/>
+
+		<maps pointers-size="8">
+			<map var-name="bird_map" left="0" top="1" width="14" height="10"/>
+			<map var-name="respawn_map" left="0" top="11" width="12" height="6"/>
+			<map var-name="explode_map" left="0" top="17" width="6" height="2"/>
+			<map var-name="egg_map" left="0" top="19" width="10" height="2"/>
+			<map var-name="pterodactyle_map" left="0" top="21" width="12" height="4"/>
+			<map var-name="flame_map" left="0" top="25" width="4" height="2"/>
+			<map var-name="troll_map" left="5" top="25" width="10" height="2"/>
+		</maps>
+	</output>
+
+</gfx-xform>

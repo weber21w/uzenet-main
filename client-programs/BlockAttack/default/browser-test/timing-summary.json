@@ -1,0 +1,73 @@
+[
+  {
+    "player": 0,
+    "outgoing": 125,
+    "forwarded": 117,
+    "unmatched_excluding_final_500ms": 8,
+    "forwarding_delay": {
+      "count": 117,
+      "median_ms": 52.1,
+      "p95_ms": 69.1,
+      "max_ms": 114.6
+    },
+    "transmit_gap": {
+      "count": 124,
+      "median_ms": 55.75,
+      "p95_ms": 117.2,
+      "max_ms": 181.8
+    },
+    "new_batch_interval": {
+      "count": 39,
+      "median_ms": 157.6,
+      "p95_ms": 465.6,
+      "max_ms": 474.6
+    },
+    "missing_preceding_gaps_ms": [
+      19.2,
+      20.2,
+      19.4,
+      20.2,
+      20.4,
+      181.8,
+      19.7,
+      122.4
+    ]
+  },
+  {
+    "player": 1,
+    "outgoing": 127,
+    "forwarded": 114,
+    "unmatched_excluding_final_500ms": 11,
+    "forwarding_delay": {
+      "count": 114,
+      "median_ms": 49.2,
+      "p95_ms": 66.4,
+      "max_ms": 144.9
+    },
+    "transmit_gap": {
+      "count": 126,
+      "median_ms": 51.85,
+      "p95_ms": 117.9,
+      "max_ms": 157.6
+    },
+    "new_batch_interval": {
+      "count": 45,
+      "median_ms": 158.6,
+      "p95_ms": 239.9,
+      "max_ms": 266.6
+    },
+    "missing_preceding_gaps_ms": [
+      20.0,
+      20.2,
+      19.7,
+      19.8,
+      19.9,
+      20.1,
+      19.7,
+      20.5,
+      26.3,
+      20.1,
+      20.0
+    ]
+  }
+]
