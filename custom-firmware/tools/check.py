@@ -19,7 +19,9 @@ run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_boot_pac
     'tests/test_boot_pace.c','-o',OUT/'test_boot_pace')
 print(run(OUT/'test_boot_pace').strip())
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','tests/test_room_rate.c','-o',OUT/'test_room_rate')
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','tests/test_beacon_trace.c','-o',OUT/'test_beacon_trace')
 print(run(OUT/'test_room_rate').strip())
+print(run(OUT/'test_beacon_trace').strip())
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_relay.c',
     'tests/relay_crypto.c','tests/test_relay.c','-lcrypto','-o',OUT/'test_relay')
 print(run(OUT/'test_relay').strip())

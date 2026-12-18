@@ -78,6 +78,8 @@ copies={
  'src/un_feature_policy.c':'main/un/un_feature_policy.c',
  'include/un_network_bench.h':'main/un/un_network_bench.h',
  'firmware/un_network_bench.inc':'main/interface/uart/un_network_bench.inc',
+ 'firmware/un_beacon_trace.inc':'main/interface/uart/un_beacon_trace.inc',
+ 'firmware/un_link_liveness.inc':'main/interface/uart/un_link_liveness.inc',
  'firmware/un_rx_filter.inc':'main/interface/uart/un_rx_filter.inc',
  'include/un_radio_pace.h':'main/un/un_radio_pace.h',
  'firmware/un_radio_pace.inc':'main/interface/uart/un_radio_pace.inc',
@@ -106,6 +108,8 @@ copies={
  'firmware/un_mac_bench.inc':'main/interface/uart/un_mac_bench.inc',
  'include/un_diagnostics.h':'main/un/un_diagnostics.h',
  'include/un_network_policy.h':'main/un/un_network_policy.h',
+ 'include/un_beacon_trace.h':'main/un/un_beacon_trace.h',
+ 'include/un_link_liveness.h':'main/un/un_link_liveness.h',
  'include/un_startup_trace.h':'main/un/un_startup_trace.h',
  'firmware/Kconfig':'main/un/Kconfig',
  'include/un_wire.h':'main/un/un_wire.h',
@@ -181,9 +185,16 @@ if not c3:
         'libesp8266_at_core_silence.a':'390d0c2f8a473892a2f140f8c9b7e0d622663afe79c5e18630655df261714134',
     }.items():
         assert digest((tree/'components/at/lib'/name).read_bytes())==expected, 'Unverified AT parser ABI: '+name
+    # un_beacon_trace.inc re-arms the station beacon timer at fixed offsets.
+    assert digest((tree/'esp-idf/components/esp8266/lib/libnet80211.a').read_bytes())=='e188b3ca0475f71ff8043216b9b169193761d471899a9461d6a86c7a908a5fab', 'Unverified libnet80211 station layout'
     cchanged+='\nif(CONFIG_UN_ENABLE)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=at_cmd_parse" "-Wl,-u,__wrap_at_cmd_parse")\n'
     for name in ('esp_wifi_set_mode','esp_wifi_set_storage','esp_smartconfig_start','esp_smartconfig_stop','esp_wifi_wps_enable','esp_wifi_wps_disable','esp_wifi_wps_start','esp_wifi_scan_start'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
+    cchanged+='if(CONFIG_UN_DATA_LIVENESS)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=ieee80211_deliver_data" "-Wl,-u,__wrap_ieee80211_deliver_data")\nendif()\n'
+    cchanged+='if(CONFIG_UN_BEACON_TRACE)\n'
+    for name in ('esf_rx_buf_alloc','lmacRxDone','ieee80211_parse_beacon','ieee80211_send_probereq'):
+        cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
+    cchanged+='endif()\n'
     cchanged+='if(CONFIG_UN_UART_PATH_TRACE)\n'
     for name in ('at_transparent_transmit','lwip_send'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
@@ -396,8 +407,33 @@ again:''')
 #endif
           pcb->dupacks = 0;
       }''',1)
+    def patch_tcp_gap_ack(source):
+        # Sample before the overlap trimming below can empty the queue.
+        anchor='''#if TCP_QUEUE_OOSEQ
+        /* Received in-sequence data, adjust ooseq data if:'''
+        assert source.count(anchor)==1
+        source=source.replace(anchor,'''#if defined(CONFIG_UN_LOW_LATENCY) && TCP_QUEUE_OOSEQ
+        const u8_t un_fills_gap = pcb->ooseq != NULL;
+#endif
+'''+anchor,1)
+        anchor='''        /* Acknowledge the segment(s). */
+        tcp_ack(pcb);
+'''
+        assert source.count(anchor)==1
+        return source.replace(anchor,'''        /* Acknowledge the segment(s). */
+#if defined(CONFIG_UN_LOW_LATENCY) && TCP_QUEUE_OOSEQ
+        /* RFC5681 4.2: acknowledge at once when a segment fills all or part
+         * of a gap. The sender is in loss recovery and often cannot send a
+         * second segment, so a delayed ACK stalls every lost packet for up
+         * to TCP_TMR_INTERVAL. Ordinary in-order data keeps delayed ACKs. */
+        if (un_fills_gap) {
+          tcp_ack_now(pcb);
+        } else
+#endif
+        tcp_ack(pcb);
+''',1)
     startup_patch(lwip,'src/core/tcp_in.c',
-                  'esp-idf/components/lwip/lwip/src/core/tcp_in.c',lambda s:patch_tcp_input(patch_tcp_dupack(s)))
+                  'esp-idf/components/lwip/lwip/src/core/tcp_in.c',lambda s:patch_tcp_input(patch_tcp_gap_ack(patch_tcp_dupack(s))))
     def patch_mbedtls_tls(source):
         signature='int mbedtls_ssl_handshake_step(mbedtls_ssl_context *ssl)'
         assert source.count(signature)==1

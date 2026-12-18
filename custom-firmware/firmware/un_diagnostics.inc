@@ -93,6 +93,12 @@ static void un_diag_fault(uint32_t code){
 #ifdef CONFIG_UN_NETWORK_BENCH
 #include "un_network_bench.inc"
 #endif
+#if defined(CONFIG_UN_DATA_LIVENESS) || defined(CONFIG_UN_MBSSID_BEACON)
+#include "un_link_liveness.inc"
+#endif
+#ifdef CONFIG_UN_BEACON_TRACE
+#include "un_beacon_trace.inc"
+#endif
 void un_diag_rx_fault(uint8_t reason){
     if(reason==UN_RX_CRC)un_diagnostics.crc++;else un_diagnostics.malformed++;
 }
@@ -100,6 +106,9 @@ static void un_diag_wifi(void *arg,esp_event_base_t base,int32_t event,void *dat
     (void)arg;(void)base;
 #ifdef CONFIG_UN_NETWORK_BENCH
     un_nb_wifi((unsigned)event);
+#endif
+#ifdef CONFIG_UN_BEACON_TRACE
+    un_bt_wifi(event,data);
 #endif
 #ifdef CONFIG_UN_LOW_LATENCY
     if(event==WIFI_EVENT_STA_START)un_network_beacon_ready(1);
@@ -316,6 +325,9 @@ static uint8_t un_diag_page(uint8_t page,uint8_t p[24]){
 #endif
 #ifdef CONFIG_UN_UART_PATH_TRACE
     if(un_uart_trace_page(page,p))return 1;
+#endif
+#ifdef CONFIG_UN_BEACON_TRACE
+    if(un_bt_page(page,p))return 1;
 #endif
 #ifdef UN_STREAM_RECORD_ENABLED
     if(page>=1u && page<=3u && un_stream_previous[0]==UN_STREAM_MAGIC){

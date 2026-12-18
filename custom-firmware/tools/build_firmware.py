@@ -27,6 +27,10 @@ ap.add_argument('--generator-matrix',action='store_true',help='Bench-only PC wri
 ap.add_argument('--uart-handoff-fix',action='store_true',help='Separate producer/consumer ownership guard; requires UART path trace')
 ap.add_argument('--uart-path-trace',action='store_true',help='Separate UART/AT/socket ownership trace; no payload storage')
 ap.add_argument('--rx-path-trace',choices=('hold','copy'),help='Separate live RX ownership diagnostic; hold retains driver ownership, copy releases it early')
+ap.add_argument('--data-liveness',action='store_true',help='Re-arm the station beacon timer from router data (Multiple BSSID routers); requires --output')
+ap.add_argument('--data-liveness-interval-ms',type=int,choices=range(20,2001),default=500,metavar='20-2000',help='Minimum interval between data-liveness re-arms')
+ap.add_argument('--mbssid-beacon',action='store_true',help='Bench-only: re-arm the beacon timer from a router beacon that lists our network; requires --beacon-trace')
+ap.add_argument('--beacon-trace',action='store_true',help='Bench-only router beacon/receive-pool counters in diagnostic pages 5/6; requires --output')
 ap.add_argument('--beacon-inactive-seconds',type=int,choices=range(3,61),default=6,help='Separate station beacon-timeout comparison; SDK default6')
 trace=ap.add_mutually_exclusive_group()
 trace.add_argument('--startup-trace',action='store_true',default=None,help='Wi-Fi event/TLS phase timings (standard2MiB default); explicit comparisons require --output')
@@ -57,6 +61,9 @@ assert 60<=args.network_bench_seconds<=1800
 assert not args.network_bench_iram or args.network_bench=='baseline', 'IRAM comparison needs a fixed baseline trial'
 assert not args.network_bench_sack or (args.network_bench=='baseline' and not args.network_bench_iram), 'SACK comparison needs its own fixed baseline image'
 assert not args.network_bench_sack_ht or args.network_bench_sack,'HT follow-up requires the separate SACK trial'
+assert not args.data_liveness or args.output, 'Data liveness needs a separate --output package'
+assert not args.mbssid_beacon or args.beacon_trace, 'The Multiple BSSID fix needs --beacon-trace'
+assert not args.beacon_trace or args.output, 'Beacon counters need a separate --output package'
 assert args.beacon_inactive_seconds==6 or (args.output and args.network_policy=='awake' and not args.radio_baseline), 'Nondefault beacon timeout needs a separate awake full-feature output'
 assert not args.radio_baseline or (args.output and args.runtime_trace and args.network_policy=='awake' and not args.mac_bench and not args.single_slot_1m and args.boot_grants is not True), 'Radio baseline requires a separate awake standard2MiB trace output without boot grants'
 assert not args.runtime_trace or (args.output and not args.mac_bench and not args.single_slot_1m), 'Runtime trace requires a separate standard2MiB output'
@@ -123,6 +130,8 @@ lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_STARTUP_TR
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_STARTUP_TRACE=y' if args.startup_trace else '# CONFIG_UN_STARTUP_TRACE is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_BEACON_INACTIVE_SECONDS' not in line]
 config.write_text('\n'.join(lines)+'\nCONFIG_UN_BEACON_INACTIVE_SECONDS='+str(args.beacon_inactive_seconds)+'\n')
+lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_BEACON_TRACE' not in line and 'CONFIG_UN_MBSSID_BEACON' not in line and 'CONFIG_UN_DATA_LIVENESS' not in line]
+config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_BEACON_TRACE=y' if args.beacon_trace else '# CONFIG_UN_BEACON_TRACE is not set')+'\n'+('CONFIG_UN_MBSSID_BEACON=y' if args.mbssid_beacon else '# CONFIG_UN_MBSSID_BEACON is not set')+'\n'+('CONFIG_UN_DATA_LIVENESS=y\nCONFIG_UN_DATA_LIVENESS_INTERVAL_MS='+str(args.data_liveness_interval_ms) if args.data_liveness else '# CONFIG_UN_DATA_LIVENESS is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_RUNTIME_TRACE' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_RUNTIME_TRACE=y' if args.runtime_trace else '# CONFIG_UN_RUNTIME_TRACE is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_RADIO_PACING' not in line]

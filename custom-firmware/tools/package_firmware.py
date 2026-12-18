@@ -231,7 +231,7 @@ def main():
     prototypes = {'un_round.h', 'un_round.c', 'un_browser.h'}
     installed = {p: tree/'main/un'/p.name for folder in ('include','src')
                  for p in (ROOT/folder).glob('*') if p.is_file() and p.name not in prototypes}
-    installed.update({ROOT/'firmware'/name: tree/'main/interface/uart'/name for name in ('un_esp.inc','un_lan.inc','un_lan_page.h','un_net.inc','un_boot.inc','un_boot_browser.inc','un_rx_filter.inc','un_network_bench.inc')})
+    installed.update({ROOT/'firmware'/name: tree/'main/interface/uart'/name for name in ('un_esp.inc','un_lan.inc','un_lan_page.h','un_net.inc','un_boot.inc','un_boot_browser.inc','un_rx_filter.inc','un_network_bench.inc','un_beacon_trace.inc','un_link_liveness.inc')})
     installed[ROOT/'firmware/un_uart_handoff.c']=tree/'main/un/un_uart_handoff.c'
     installed[ROOT/'firmware/un_uart_path_trace.c']=tree/'main/un/un_uart_path_trace.c'
     installed[ROOT/'firmware/un_radio_generator.c']=tree/'main/un/un_radio_generator.c'

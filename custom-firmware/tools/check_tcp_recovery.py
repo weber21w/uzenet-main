@@ -26,4 +26,8 @@ with tempfile.TemporaryDirectory(prefix='un-tcp-recovery-') as folder:
   for mode in ('pure','interleave','data-only','window-update','new-ack'):
    print('Policy',exe.name,'case',mode,flush=True)
    subprocess.run([str(exe),mode],check=True)
+  # Same stack and flags, different fixture: ACK timing while a gap is filled.
+  gap=Path(folder)/(exe.name+'-gap-ack')
+  subprocess.run([str(fixture/'test_gap_ack.c') if x==str(fixture/'test.c') else str(gap) if x==str(exe) else x for x in command],check=True)
+  subprocess.run([str(gap)],check=True)
 print('PASS: real lwIP fast recovery under reverse traffic; legacy behavior, data-only, window updates and new ACKs preserved')

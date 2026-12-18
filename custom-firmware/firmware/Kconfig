@@ -139,6 +139,39 @@ config UN_BEACON_INACTIVE_SECONDS
         Six keeps the SDK default. Other values are explicit bench comparisons
         applied through the SDK station API after Wi-Fi starts. This does not
         change AVR data/PONG recovery or write saved Wi-Fi settings.
+config UN_BEACON_TRACE
+    bool "Bench-only router beacon and Wi-Fi receive-pool counters"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266
+    default n
+    help
+        Counts the connected router's beacons and probe replies where the Wi-Fi
+        receive interrupt delivers them and where the station input parses them,
+        plus receive-pool exhaustion and probe requests sent. Replaces the
+        profiling words in diagnostic pages 5/6. Observes frames only.
+config UN_MBSSID_BEACON
+    bool "Accept the router's transmitting-BSSID beacons that list our network"
+    depends on UN_BEACON_TRACE
+    default n
+    help
+        For routers that beacon one network on behalf of others (Multiple
+        BSSID). When such a beacon carries our SSID, re-arm the SDK's station
+        beacon timer as one of our own beacons would. Bench-only for now.
+config UN_DATA_LIVENESS
+    bool "Treat authenticated data from the router as beacon-timer proof of life"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266
+    default n
+    help
+        For routers that never beacon from the network the station joined
+        (Multiple BSSID), where the SDK survives on probe replies that fail
+        under heavy receive load (disconnect reason 200). Re-arm the SDK's
+        station beacon timer when decrypted data from the router arrives,
+        at most once per interval. Idle links keep the SDK's own beacon and
+        probe supervision. Requires the pinned libnet80211.a.
+config UN_DATA_LIVENESS_INTERVAL_MS
+    int "Minimum milliseconds between data-liveness re-arms"
+    depends on UN_DATA_LIVENESS
+    range 20 2000
+    default 500
 config UN_STARTUP_TRACE
     bool "Diagnostic Wi-Fi timeline and TLS step timings"
     depends on UN_ENABLE && IDF_TARGET_ESP8266
