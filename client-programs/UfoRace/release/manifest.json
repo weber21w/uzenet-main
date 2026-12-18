@@ -1,0 +1,11 @@
+{
+  "room_rom_id": "UFORACE2",
+  "title": "UFO Race",
+  "file_name": "UFORACE.UZE",
+  "build": 2026121605,
+  "version": "1.3.0",
+  "file_size": 62588,
+  "sha256": "b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7",
+  "description": "Four-driver UFO racing with three Grands Prix, AI and profile-8 online CPU takeover.",
+  "release_notes": "Profile 8 owner-state racing following RCF1: each human owns their car, the host runs CPUs and commits final results. Existing generic 14-byte UART-v4 snapshots and round lobby; no new firmware command or admission gate required. Late joiners take CPU slots between races and inherit GP points. Packed page-byte rectangle and column-font rendering; alternating checkerboard minimap with solid markers. Zero missed scanout deadlines in the 6,144-frame AVR stress sweep and full public GP. Full public three-race GP passed with two humans/two CPUs, then four humans, 3 lap(s) per race, matched owner snapshots, matching results and fresh-event point reset. Physical ESP multiplayer remains untested."
+}
