@@ -1,0 +1,26 @@
+{
+  "date": "2026-10-28",
+  "room_rom_id": "FNBRIDG1",
+  "build": 1,
+  "rom": "FN_BRIDG.UZE",
+  "sha256": "00785bf1541519f21b9916f695c470ea331fd32939382058b8201ae0836460f3",
+  "program_bytes": 17530,
+  "static_ram_bytes": 3025,
+  "variant": "Four-deal duplicate-style Chicago; vulnerabilities none/NS/EW/both; passed-out deals count; no honors or part-score carry",
+  "passed": [
+    "9 rules/protocol tests: reference scores, all undertrick counts, auction/double ownership, declarer selection, dummy privacy/control, 200 seeded deal simulations, long-auction paging and a full four-deal match",
+    "2 HTTP tests: full mixed UzeNet/direct-client four-deal match and rematch, token/slot isolation",
+    "3 installer tests: idempotence, existing-game preservation and protocol collision rejection",
+    "Actual AVR: auction and history, exposed dummy after opening lead, 13 own and 13 dummy cards, lost-play recovery, score breakdown, next-deal vulnerability and leave",
+    "Requested-directory build byte-identical to emulator-tested ROM; catalog identity validated"
+  ],
+  "limits": [
+    "Four humans required; no bidding or play bots",
+    "Room authentication substituted in AVR test",
+    "No physical Atari/Uzebox validation or Atari executable",
+    "No public deployment, FujiNet lobby listing or AppKey claim",
+    "No alerts, convention enforcement, claims, undo or director/adjudication system",
+    "Gamepad controls and silent shared mixer",
+    "In-memory matches; 180-second inactivity lease maintained by polling"
+  ]
+}
