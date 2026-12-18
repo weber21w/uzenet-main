@@ -1,0 +1,551 @@
+diff -ruN '--exclude=*.zip' /mnt/data/rcp139_base/RCProAm/RcProAm.c /mnt/data/rcp139_work/RCProAm/RcProAm.c
+--- /mnt/data/rcp139_base/RCProAm/RcProAm.c	2026-09-29 03:46:52.000000000 +0000
++++ /mnt/data/rcp139_work/RCProAm/RcProAm.c	2026-09-29 11:50:14.125261025 +0000
+@@ -136,8 +136,8 @@
+     RcProAmVmSetFlashTilesBase((uint16_t)(uintptr_t)test_tiles);
+     RcProAmVmResetRamTiles();
+ 
+-    /* Exercise both fine axes immediately. */
+-    RcProAmVmSetCamera(3,5);
++    /* Pass139 isolates sequential SPI scanout: aligned camera, no fine axes. */
++    RcProAmVmSetCamera(0,0);
+     RcProAmVmCommit();
+     RcProAmVmSetDiagnostic(0);
+     RcProAmVmSetReady(1);
+diff -ruN '--exclude=*.zip' /mnt/data/rcp139_base/RCProAm/default/Makefile /mnt/data/rcp139_work/RCProAm/default/Makefile
+--- /mnt/data/rcp139_base/RCProAm/default/Makefile	2026-09-29 11:40:35.000000000 +0000
++++ /mnt/data/rcp139_work/RCProAm/default/Makefile	2026-09-29 11:50:43.740874888 +0000
+@@ -9,11 +9,11 @@
+ CC = avr-gcc
+ INFO = ../gameinfo.properties
+ 
+-# Pass138 keeps the hardware-proven local VSYNC control mixer and advances the
+-# raster test from Mode23's 128px cadence to the target 240px / 6 clocks-per-pixel
+-# cadence. Set RCPROAM_DIAG_240=0 (or `make control128`) for the pass137 baseline.
++# Pass139 keeps the hardware-proven local VSYNC mixer and 240x6 frame shell,
++# then reconnects only sequential SPI-RAM tile-ID scanout.
+ RCPROAM_ADPCM4 ?= 0
+ RCPROAM_DIAG_240 ?= 1
++RCPROAM_SPI_TILE_DIAG ?= 1
+ 
+ # Standard placement when this directory is copied to uzebox/demos/RcProAm/.
+ KERNEL_DIR = ../../../kernel
+@@ -38,6 +38,7 @@
+ KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=1
+ KERNEL_OPTIONS += -DRCPROAM_VM_RAM_TILES=24
+ KERNEL_OPTIONS += -DRCPROAM_DIAG_240=$(RCPROAM_DIAG_240)
++KERNEL_OPTIONS += -DRCPROAM_SPI_TILE_DIAG=$(RCPROAM_SPI_TILE_DIAG)
+ 
+ COMMON = -mmcu=$(MCU)
+ 
+@@ -151,24 +152,23 @@
+ 
+ control128:
+ 	$(MAKE) clean
+-	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_DIAG_240=0 all
++	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_SPI_TILE_DIAG=0 RCPROAM_DIAG_240=0 all
+ 
+ control240:
+ 	$(MAKE) clean
+-	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_DIAG_240=1 all
++	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_SPI_TILE_DIAG=0 RCPROAM_DIAG_240=1 all
++
++spi-tiles:
++	$(MAKE) clean
++	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_SPI_TILE_DIAG=1 RCPROAM_DIAG_240=1 all
+ 
+ validate:
+ 	python3 ../tools/validate_build_layout.py
+-	python3 ../tools/validate_pass128_startup.py
+-	python3 ../tools/validate_pass131_mode23_shell.py
+-	python3 ../tools/validate_pass133_mixer_split.py
+-	python3 ../tools/validate_pass134_audio_isolation.py
+-	python3 ../tools/validate_pass135_stock_vsync_link.py
+-	python3 ../tools/validate_pass136_raw_vsync.py
+ 	python3 ../tools/validate_pass137_local_vsync_control.py
+ 	python3 ../tools/validate_pass138_240px_control.py
++	python3 ../tools/validate_pass139_spi_tile_diag.py
+ 
+-.PHONY: all clean size validate adpcm4 stock-audio control128 control240
++.PHONY: all clean size validate adpcm4 stock-audio control128 control240 spi-tiles
+ clean:
+ 	-rm -rf *.o $(GAME).elf $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze $(GAME).map dep/*
+ 
+diff -ruN '--exclude=*.zip' /mnt/data/rcp139_base/RCProAm/docs/PASS138_TO_PASS139.patch /mnt/data/rcp139_work/RCProAm/docs/PASS138_TO_PASS139.patch
+--- /mnt/data/rcp139_base/RCProAm/docs/PASS138_TO_PASS139.patch	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/rcp139_work/RCProAm/docs/PASS138_TO_PASS139.patch	2026-09-29 11:53:11.645853665 +0000
+@@ -0,0 +1,73 @@
++diff -ruN '--exclude=*.zip' /mnt/data/rcp139_base/RCProAm/RcProAm.c /mnt/data/rcp139_work/RCProAm/RcProAm.c
++--- /mnt/data/rcp139_base/RCProAm/RcProAm.c	2026-09-29 03:46:52.000000000 +0000
+++++ /mnt/data/rcp139_work/RCProAm/RcProAm.c	2026-09-29 11:50:14.125261025 +0000
++@@ -136,8 +136,8 @@
++     RcProAmVmSetFlashTilesBase((uint16_t)(uintptr_t)test_tiles);
++     RcProAmVmResetRamTiles();
++ 
++-    /* Exercise both fine axes immediately. */
++-    RcProAmVmSetCamera(3,5);
+++    /* Pass139 isolates sequential SPI scanout: aligned camera, no fine axes. */
+++    RcProAmVmSetCamera(0,0);
++     RcProAmVmCommit();
++     RcProAmVmSetDiagnostic(0);
++     RcProAmVmSetReady(1);
++diff -ruN '--exclude=*.zip' /mnt/data/rcp139_base/RCProAm/default/Makefile /mnt/data/rcp139_work/RCProAm/default/Makefile
++--- /mnt/data/rcp139_base/RCProAm/default/Makefile	2026-09-29 11:40:35.000000000 +0000
+++++ /mnt/data/rcp139_work/RCProAm/default/Makefile	2026-09-29 11:50:43.740874888 +0000
++@@ -9,11 +9,11 @@
++ CC = avr-gcc
++ INFO = ../gameinfo.properties
++ 
++-# Pass138 keeps the hardware-proven local VSYNC control mixer and advances the
++-# raster test from Mode23's 128px cadence to the target 240px / 6 clocks-per-pixel
++-# cadence. Set RCPROAM_DIAG_240=0 (or `make control128`) for the pass137 baseline.
+++# Pass139 keeps the hardware-proven local VSYNC mixer and 240x6 frame shell,
+++# then reconnects only sequential SPI-RAM tile-ID scanout.
++ RCPROAM_ADPCM4 ?= 0
++ RCPROAM_DIAG_240 ?= 1
+++RCPROAM_SPI_TILE_DIAG ?= 1
++ 
++ # Standard placement when this directory is copied to uzebox/demos/RcProAm/.
++ KERNEL_DIR = ../../../kernel
++@@ -38,6 +38,7 @@
++ KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=1
++ KERNEL_OPTIONS += -DRCPROAM_VM_RAM_TILES=24
++ KERNEL_OPTIONS += -DRCPROAM_DIAG_240=$(RCPROAM_DIAG_240)
+++KERNEL_OPTIONS += -DRCPROAM_SPI_TILE_DIAG=$(RCPROAM_SPI_TILE_DIAG)
++ 
++ COMMON = -mmcu=$(MCU)
++ 
++@@ -151,24 +152,23 @@
++ 
++ control128:
++ 	$(MAKE) clean
++-	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_DIAG_240=0 all
+++	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_SPI_TILE_DIAG=0 RCPROAM_DIAG_240=0 all
++ 
++ control240:
++ 	$(MAKE) clean
++-	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_DIAG_240=1 all
+++	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_SPI_TILE_DIAG=0 RCPROAM_DIAG_240=1 all
+++
+++spi-tiles:
+++	$(MAKE) clean
+++	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_SPI_TILE_DIAG=1 RCPROAM_DIAG_240=1 all
++ 
++ validate:
++ 	python3 ../tools/validate_build_layout.py
++-	python3 ../tools/validate_pass128_startup.py
++-	python3 ../tools/validate_pass131_mode23_shell.py
++-	python3 ../tools/validate_pass133_mixer_split.py
++-	python3 ../tools/validate_pass134_audio_isolation.py
++-	python3 ../tools/validate_pass135_stock_vsync_link.py
++-	python3 ../tools/validate_pass136_raw_vsync.py
++ 	python3 ../tools/validate_pass137_local_vsync_control.py
++ 	python3 ../tools/validate_pass138_240px_control.py
+++	python3 ../tools/validate_pass139_spi_tile_diag.py
++ 
++-.PHONY: all clean size validate adpcm4 stock-audio control128 control240
+++.PHONY: all clean size validate adpcm4 stock-audio control128 control240 spi-tiles
++ clean:
++ 	-rm -rf *.o $(GAME).elf $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze $(GAME).map dep/*
++ 
+diff -ruN '--exclude=*.zip' /mnt/data/rcp139_base/RCProAm/docs/PASS139_SPI_TILE_DIAG.md /mnt/data/rcp139_work/RCProAm/docs/PASS139_SPI_TILE_DIAG.md
+--- /mnt/data/rcp139_base/RCProAm/docs/PASS139_SPI_TILE_DIAG.md	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/rcp139_work/RCProAm/docs/PASS139_SPI_TILE_DIAG.md	2026-09-29 11:51:38.285489872 +0000
+@@ -0,0 +1,29 @@
++# Pass 139 - sequential SPI tile-ID raster
++
++Hardware results through pass138 established a stable conventional custom-mode
++frame shell, stock VSYNC mixer, and 240-pixel six-clock raster.  This pass keeps
++all three unchanged and reconnects only SPI-RAM map reads.
++
++The default raster reads 30 tile IDs sequentially from the 64x64 test map for
++each group of eight scanlines.  Each tile ID is transformed into a diagnostic
++BBGGGRRR color and held for eight pixels.  There are no flash-tile fetches,
++RAM-tile overrides, fine-X/fine-Y scrolling, or ADPCM4 SPI transactions in this
++pass.
++
++Timing:
++
++- pass138 pre-render wait: 146 clocks after CLR r1
++- pass139 SPI pre-arm: 107 clocks
++- pass139 remaining pad: 39 clocks
++- renderer entry to first pixel: unchanged 17 clocks
++- active raster: 240 * 6 = 1440 clocks
++- SPI renderer blanking epilogue: 8 clocks, two more than pass138
++- post-render wait: 34 clocks, two fewer than pass138
++
++So the first-pixel phase and HSync-to-HSync cadence are unchanged from the
++hardware-stable pass138 control.
++
++`make control240` restores the pass138 solid-white 240-pixel control.
++`make spi-tiles` explicitly selects the pass139 default.
++
++The ready gate grew by one cycle to use an RJMP trampoline; entry WAIT is therefore 1344 instead of 1345 so the first-HSync phase is unchanged.
+diff -ruN '--exclude=*.zip' /mnt/data/rcp139_base/RCProAm/tools/validate_pass139_spi_tile_diag.py /mnt/data/rcp139_work/RCProAm/tools/validate_pass139_spi_tile_diag.py
+--- /mnt/data/rcp139_base/RCProAm/tools/validate_pass139_spi_tile_diag.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/rcp139_work/RCProAm/tools/validate_pass139_spi_tile_diag.py	2026-09-29 11:51:38.285615734 +0000
+@@ -0,0 +1,25 @@
++#!/usr/bin/env python3
++from pathlib import Path
++root=Path(__file__).resolve().parents[1]
++g=(root/'videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s').read_text()
++m=(root/'default/Makefile').read_text()
++c=(root/'RcProAm.c').read_text()
++checks={
++ 'default SPI tile diagnostic': 'RCPROAM_SPI_TILE_DIAG ?= 1' in m,
++ 'stock control remains default audio': 'RCPROAM_ADPCM4 ?= 0' in m,
++ 'aligned test camera': 'RcProAmVmSetCamera(0,0);' in c,
++ 'entry wait compensates ready trampoline': 'WAIT r16,1344' in g,
++ '107-cycle SPI prearm documented': '107 cycles above + 39' in g,
++ '39-cycle remaining prepad': 'WAIT r19,39' in g,
++ '34-cycle compensated postwait': 'WAIT r19,34 - CENTER_ADJUSTMENT' in g,
++ '28 pipelined tiles': '.rept 28\n        RCP_ID_TILE_PIPE' in g,
++ 'penultimate no-extra-launch tile': 'RCP_ID_TILE_PENULT' in g,
++ 'last tile no SPI': 'RCP_ID_TILE_LAST' in g,
++ 'six-clock plain pixel macro': 'out PIXOUT,r16\n    nop\n    nop\n    nop\n    nop\n    nop' in g,
++ 'SPI CS restored high': 'sbi  RCP_SPI_CS_IO,RCP_SPI_CS_BIT' in g,
++ 'control240 disables SPI diag': 'RCPROAM_SPI_TILE_DIAG=0 RCPROAM_DIAG_240=1' in m,
++}
++for k,v in checks.items():
++    print(('PASS' if v else 'FAIL'), k)
++if not all(checks.values()): raise SystemExit(1)
++print('PASS pass139 sequential SPI tile-ID timing/model checks')
+diff -ruN '--exclude=*.zip' /mnt/data/rcp139_base/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s /mnt/data/rcp139_work/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s
+--- /mnt/data/rcp139_base/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-09-29 11:40:34.000000000 +0000
++++ /mnt/data/rcp139_work/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-09-29 11:52:43.220281212 +0000
+@@ -1,16 +1,16 @@
+ /*
+- * R.C. Pro-Am custom video-mode shell, pass 138.
++ * R.C. Pro-Am custom video-mode shell, pass 139.
+  *
+- * Diagnostic purpose:
+- *   - use the established Uzebox Mode-12/Mode-23 full-frame shell;
+- *   - use the kernel's ordinary hsync_pulse entry;
+- *   - retain the pass137 known-good Mode23/stock-VSYNC frame shell;
+- *   - default to a 240-pixel constant-white raster at exactly 6 clocks/pixel;
+- *   - preserve the same first-pixel phase and total scanline length as the
+- *     hardware-proven 128-pixel Mode23 control raster.
++ * Hardware baseline established by pass137/pass138:
++ *   - conventional Mode12/Mode23 full-frame shell is stable;
++ *   - bundled stock VSYNC mixer gives clean HSync/VSYNC;
++ *   - 240 visible pixels at six CPU clocks/pixel are stable.
+  *
+- * This is the final no-SPI width/cadence isolation step before reconnecting the
+- * SPI tile pipeline.  RCPROAM_DIAG_240=0 restores the pass137 128px control.
++ * Pass139 reconnects SPI RAM only.  It does NOT yet use flash tiles, RAM-tile
++ * overrides, fine-X scrolling, or the ADPCM4 mixer.  Each 8-pixel source tile
++ * is drawn as one diagnostic DAC color derived from its SPI-RAM tile ID.  This
++ * makes sequential map fetches directly visible while preserving the proven
++ * 240x6 raster cadence.
+  */
+ #include <avr/io.h>
+ #include <defines.h>
+@@ -24,15 +24,18 @@
+ #ifndef RCPROAM_VM_VISIBLE_LINES
+ #define RCPROAM_VM_VISIBLE_LINES 224
+ #endif
+-
+ #ifndef RCPROAM_DIAG_240
+ #define RCPROAM_DIAG_240 1
+ #endif
++#ifndef RCPROAM_SPI_TILE_DIAG
++#define RCPROAM_SPI_TILE_DIAG 1
++#endif
++
++.equ RCP_SPI_CS_IO,  _SFR_IO_ADDR(PORTA)
++.equ RCP_SPI_CS_BIT, PA4
++.equ RCP_SPDR_IO,    _SFR_IO_ADDR(SPDR)
+ 
+ .section .data
+-/* 16 bytes = one 128-pixel all-white diagnostic row.  Keeping this renderer
+- * byte-for-byte shaped like the known-good Mode 23 row renderer gives us a
+- * trusted scanline timing baseline before reconnecting the 240-pixel path. */
+ .Lrcp_diag_row:
+     .rept 16
+         .byte 0xff
+@@ -43,48 +46,109 @@
+ .section .text
+ 
+ sub_video_mode_rcproam:
+-    /* Before foreground startup has completed, retain the persistent color
+-     * diagnostics from pass128.  Once ready is nonzero, enter the conventional
+-     * full-frame custom-video-mode shell below. */
++#if RCPROAM_SPI_TILE_DIAG
++    /* The SPI pre-arm made the idle label too distant for BRxx.  Use a
++     * trampoline only in this build; its ready path is one clock longer than
++     * pass138, so WAIT 1344 preserves the exact first-HSync phase. */
++    lds  r16,rcproam_vm_ready
++    tst  r16
++    brne .Lrcp_ready
++    rjmp .Lrcp_idle
++.Lrcp_ready:
++    clr  r1
++    ldi  YL,lo8(.Lrcp_diag_row)
++    ldi  YH,hi8(.Lrcp_diag_row)
++    WAIT r16,1344
++#else
++    /* Keep pass137/pass138 controls byte-for-byte on their proven ready gate. */
+     lds  r16,rcproam_vm_ready
+     tst  r16
+     breq .Lrcp_idle
+-
+     clr  r1
+     ldi  YL,lo8(.Lrcp_diag_row)
+     ldi  YH,hi8(.Lrcp_diag_row)
+-
+-    /* Proven Mode-12/Mode-23 custom-mode entry alignment. */
+     WAIT r16,1345
++#endif
+ 
+-    clr  r20                        /* rendered scanline counter */
++    clr  r20                        /* visible scanline 0..223 */
+     ldi  r21,2                      /* preserve Mode23 row-state cadence */
+     mov  r22,r21
+     ldi  r23,RCPROAM_VM_VISIBLE_LINES
+-    clr  r24                        /* stride zero: reuse same white row */
++    clr  r24
+ 
+ .Lrcp_next_scan_line:
+     rcall hsync_pulse
+     clr  r1
+ 
+-    /* Same pre-render alignment used by the known-good Mode23 shell. */
+-    WAIT r19,281 - AUDIO_OUT_HSYNC_CYCLES + CENTER_ADJUSTMENT - 3 + 3
++#if RCPROAM_SPI_TILE_DIAG
++    /*
++     * Replace the pass138 146-cycle pre-render WAIT with a fixed 107-cycle
++     * SPI pre-arm plus 39 cycles of padding.  The first visible DAC write is
++     * therefore at exactly the same phase as the hardware-proven pass138
++     * solid raster.
++     *
++     * Test-map contract for this isolation pass:
++     *   base   = 0
++     *   width  = 64 cells
++     *   x      = 0
++     *   y row  = visible_line >> 3
++     * Thus byte address = (visible_line >> 3) * 64.
++     */
++    mov  r26,r20                    /* 1 */
++    lsr  r26                        /* 2 */
++    lsr  r26                        /* 3 */
++    lsr  r26                        /* 4: source tile row */
++    ldi  r18,64                     /* 5 */
++    mul  r26,r18                    /* 7 */
++    movw r26,r0                     /* 8: r27:r26 = row*64 */
++    clr  r1                         /* 9 */
++
++    cbi  RCP_SPI_CS_IO,RCP_SPI_CS_BIT /* +2 */
++    ldi  r17,0x03                   /* READ command */
++    out  RCP_SPDR_IO,r17
++    WAIT r19,17
++
++    out  RCP_SPDR_IO,r1             /* A23..A16 = bank 0 */
++    WAIT r19,17
++    out  RCP_SPDR_IO,r27            /* A15..A8 */
++    WAIT r19,17
++    out  RCP_SPDR_IO,r26            /* A7..A0 */
++    WAIT r19,17
++
++    ldi  r25,0xff                   /* sequential-read dummy byte */
++    out  RCP_SPDR_IO,r25
++    WAIT r19,17
++    in   r16,RCP_SPDR_IO            /* source tile 0 */
++
++    /* Convert 0..15 test-map IDs into visibly distinct BBGGGRRR colors. */
++    swap r16
++    ori  r16,0x07
++
++    /* Tile 1 transfer is in flight while the renderer reaches its first
++     * receive slot. */
++    out  RCP_SPDR_IO,r25
++
++    /* 107 cycles above + 39 = pass138's 146-cycle pre-render wait. */
++    WAIT r19,39
++
++    rcall .Lrcp_render_spi_ids_240
++
++    /* SPI renderer epilogue is two clocks longer than pass138 because it
++     * raises RAM CS before blanking the DAC. Move exactly two clocks out of
++     * the post-render wait; total HSync-to-HSync cadence stays unchanged. */
++    WAIT r19,34 - CENTER_ADJUSTMENT
+ 
+-#if RCPROAM_DIAG_240
++#elif RCPROAM_DIAG_240
++    WAIT r19,281 - AUDIO_OUT_HSYNC_CYCLES + CENTER_ADJUSTMENT - 3 + 3
+     rcall .Lrcp_render_solid_240
+-
+-    /* The 240x6 renderer is exactly 32 clocks longer call-to-return than the
+-     * trusted Mode23 128px row renderer (1466 versus 1434 clocks).  Move those
+-     * 32 clocks out of the post-render wait so HSync-to-HSync cadence remains
+-     * byte-for-byte equivalent to pass137. */
+     WAIT r19,36 - CENTER_ADJUSTMENT
+ #else
++    WAIT r19,281 - AUDIO_OUT_HSYNC_CYCLES + CENTER_ADJUSTMENT - 3 + 3
+     rcall .Lrcp_render_row_128
+-
+-    /* Pass137 hardware-proven control timing. */
+     WAIT r19,68 - CENTER_ADJUSTMENT
+ #endif
+ 
++    /* Keep the exact pass137/pass138 Mode23 bookkeeping cadence. */
+     clt
+     cpi  r21,1
+     breq .+2
+@@ -105,7 +169,6 @@
+     nop
+     rcall hsync_pulse
+ 
+-    /* Standard full-frame custom-mode handoff. */
+     lds  ZL,sync_flags
+     ldi  r20,SYNC_FLAG_FIELD
+     ori  ZL,SYNC_FLAG_VSYNC
+@@ -126,21 +189,119 @@
+ .Lrcp_idle_return:
+     ret
+ 
+-/*
+- * 240-pixel six-clock diagnostic raster.
+- *
+- * The 17-cycle setup before the first OUT exactly matches the 17 cycles from
+- * entry to the first OUT in .Lrcp_render_row_128.  Including RCALL, both paths
+- * therefore place their first DAC write at the same horizontal phase.
+- *
+- * Continuing pixel: OUT1 + NOP1 + NOP1 + DEC1 + BRNE2 = 6 clocks.
+- * Final pixel:      OUT1 + NOP1 + NOP1 + DEC1 + BRNE1 + NOP1 = 6 clocks.
+- *
+- * Call-to-return totals:
+- *   Mode23 128px control = 1434 clocks
+- *   240x6 solid raster   = 1466 clocks
+- * Difference = 32 clocks, removed from the shell post-render WAIT above.
+- */
++/* --------------------------------------------------------------------- */
++/* Pass139: 30 SPI tile IDs, each held for eight 6-clock pixels.          */
++/* --------------------------------------------------------------------- */
++
++/* Plain six-clock pixel slot. */
++.macro RCP_ID_PIXEL
++    out PIXOUT,r16
++    nop
++    nop
++    nop
++    nop
++    nop
++.endm
++
++/* Tile N for N=0..27.  Tile N+1 was launched earlier.  Read/transform that
++ * byte in p4, launch N+2 in p5, and switch color in p7.  Every slot remains
++ * exactly six clocks. */
++.macro RCP_ID_TILE_PIPE
++    RCP_ID_PIXEL                    /* p0 */
++    RCP_ID_PIXEL                    /* p1 */
++    RCP_ID_PIXEL                    /* p2 */
++    RCP_ID_PIXEL                    /* p3 */
++
++    out  PIXOUT,r16                 /* p4 */
++    in   r17,RCP_SPDR_IO
++    swap r17
++    nop
++    nop
++    nop
++
++    out  PIXOUT,r16                 /* p5 */
++    out  RCP_SPDR_IO,r25            /* launch following tile ID */
++    ori  r17,0x07
++    nop
++    nop
++    nop
++
++    RCP_ID_PIXEL                    /* p6 */
++
++    out  PIXOUT,r16                 /* p7 */
++    mov  r16,r17
++    nop
++    nop
++    nop
++    nop
++.endm
++
++/* Tile 28 receives tile29 but deliberately does not launch tile30. */
++.macro RCP_ID_TILE_PENULT
++    RCP_ID_PIXEL
++    RCP_ID_PIXEL
++    RCP_ID_PIXEL
++    RCP_ID_PIXEL
++
++    out  PIXOUT,r16
++    in   r17,RCP_SPDR_IO
++    swap r17
++    nop
++    nop
++    nop
++
++    out  PIXOUT,r16
++    ori  r17,0x07
++    nop
++    nop
++    nop
++    nop
++
++    RCP_ID_PIXEL
++
++    out  PIXOUT,r16
++    mov  r16,r17
++    nop
++    nop
++    nop
++    nop
++.endm
++
++/* Tile29: final source color; no SPI transaction remains in flight. */
++.macro RCP_ID_TILE_LAST
++    RCP_ID_PIXEL
++    RCP_ID_PIXEL
++    RCP_ID_PIXEL
++    RCP_ID_PIXEL
++    RCP_ID_PIXEL
++    RCP_ID_PIXEL
++    RCP_ID_PIXEL
++    RCP_ID_PIXEL
++.endm
++
++.Lrcp_render_spi_ids_240:
++    /* Match pass138's 17-cycle renderer-entry phase before the first OUT. */
++    .rept 17
++        nop
++    .endr
++
++    /* tiles 0..27 */
++    .rept 28
++        RCP_ID_TILE_PIPE
++    .endr
++    RCP_ID_TILE_PENULT             /* tile28 -> receives tile29 */
++    RCP_ID_TILE_LAST               /* tile29 */
++
++    /* Pass138 blanking epilogue was CLR+OUT+RET = 6 clocks.  Raising CS adds
++     * two clocks, compensated by shell WAIT 34 instead of 36. */
++    sbi  RCP_SPI_CS_IO,RCP_SPI_CS_BIT
++    clr  r16
++    out  PIXOUT,r16
++    ret
++
++/* --------------------------------------------------------------------- */
++/* Pass138 control: 240 white pixels at six clocks/pixel.                 */
++/* --------------------------------------------------------------------- */
+ .Lrcp_render_solid_240:
+     ldi  r16,0xff
+     ldi  r18,240
+@@ -158,11 +319,9 @@
+     out  PIXOUT,r16
+     ret
+ 
+-/*
+- * Known-good Mode23 128-pixel scanline shape.  All source bytes are 0xff, so
+- * every visible pixel is white, but keep the exact balanced bit-test/filler
+- * structure rather than replacing it with a new timing loop.
+- */
++/* --------------------------------------------------------------------- */
++/* Pass137 control: known-good Mode23-shaped 128-pixel white scanline.    */
++/* --------------------------------------------------------------------- */
+ .Lrcp_render_row_128:
+     movw r2,YL
+     ldi  r18,16

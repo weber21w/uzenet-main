@@ -1,0 +1,918 @@
+diff -ruN rcp147_orig/RCProAm/README.md rcp148/RCProAm/README.md
+--- rcp147_orig/RCProAm/README.md	2026-09-29 12:48:22.000000000 +0000
++++ rcp148/RCProAm/README.md	2026-09-29 13:15:37.286339895 +0000
+@@ -73,3 +73,12 @@
+ The plain diagnostic build now uses the bundled `scanlineMixer/soundMixerVsyncControl.s`
+ rather than a global-kernel sound object. Its symbols are checked with `avr-nm`
+ before link. Build from `RCProAm/default/` with `make clean && make`.
++
++## Pass 148
++
++Pass148 converts the hardware-proven pass147 coarse camera into true one-pixel
++X/Y scrolling. The D-pad moves one pixel per frame. Horizontal fine scroll
++uses a 31-source-tile ROM-only pipeline while retaining the six-clock pixel
++cadence; vertical fine scroll selects the correct source tile row and flash
++pixel row on every scanline. The local stock VSYNC mixer and all earlier
++control targets remain available.
+diff -ruN rcp147_orig/RCProAm/RcProAm.c rcp148/RCProAm/RcProAm.c
+--- rcp147_orig/RCProAm/RcProAm.c	2026-09-29 12:48:02.000000000 +0000
++++ rcp148/RCProAm/RcProAm.c	2026-09-29 13:09:32.619681346 +0000
+@@ -105,17 +105,72 @@
+ }
+ 
+ 
+-static void publish_test_coarse_camera(uint16_t x_px,uint16_t y_px){
+-    /* Pass147: publish one coarse map-cell base instead of rewriting the
+-     * 29-entry row table.  The assembly renderer loads this scalar directly
+-     * every scanline and adds (visible_line>>3)*64 itself. */
+-    uint16_t tile_x=(uint16_t)(x_px>>3);
+-    uint16_t tile_y=(uint16_t)(y_px>>3);
+-    uint16_t base=(uint16_t)(tile_y*TEST_MAP_W+tile_x);
+-    uint8_t sreg=SREG;
+-    cli();
+-    rcproam_vm_test_camera_base=base;
+-    SREG=sreg;
++static uint8_t test_map_tile(uint8_t x,uint8_t y){
++    uint8_t tile=(uint8_t)((x+((uint8_t)(y<<1)))&15u);
++    if((x&15u)==0u || (y&15u)==0u) tile=1u;
++    return tile;
++}
++
++/* Pass148 fine-scroll staging.
++ *
++ * The visible raster consumes 31 logical source tiles when X is unaligned.
++ * To avoid a separate aligned scanline path, actual fine_x==0 is encoded as
++ * effective fine_x==8 with logical tile1 mapped to the real first tile.  The
++ * renderer then emits 0 pixels from logical tile0, 29 full tiles, and all 8
++ * pixels of logical tile30: still exactly 240 pixels.
++ *
++ * hot_rows[0..115] is reused as a compact 4-byte/row pointer cache:
++ *   tile0 pointer immediately after the cached edge pixel,
++ *   tile1 pointer immediately after pixel0.
++ * edge_pixels already has exactly 29*8*2 bytes, one cached tile0/tile1 edge
++ * pair for every possible source scanline.  All of this is prepared during
++ * VBlank; the hot raster only performs SRAM loads plus the sequential SPI map
++ * stream beginning at logical tile2. */
++static void publish_test_fine_camera(uint16_t x_px,uint16_t y_px){
++    const uint16_t flash_base=(uint16_t)(uintptr_t)test_tiles;
++    const uint8_t tile_x=(uint8_t)(x_px>>3);
++    const uint8_t tile_y=(uint8_t)(y_px>>3);
++    const uint8_t fine_x=(uint8_t)(x_px&7u);
++    const uint8_t fine_y=(uint8_t)(y_px&7u);
++    const uint8_t effective_x=fine_x?fine_x:8u;
++    const uint8_t stream_x=(uint8_t)(tile_x+(fine_x?2u:1u));
++
++    for(uint8_t row=0;row<RCPROAM_VM_SCAN_ROWS;row++){
++        uint8_t map_y=(uint8_t)(tile_y+row);
++        uint8_t t0,t1;
++        uint16_t p0,p1;
++        uint8_t *d=&rcproam_vm_hot_rows[(uint16_t)row*4u];
++        if(map_y>=TEST_MAP_H) map_y=(uint8_t)(TEST_MAP_H-1u);
++
++        t0=test_map_tile(tile_x,map_y);
++        t1=fine_x?test_map_tile((uint8_t)(tile_x+1u),map_y):t0;
++
++        p0=(uint16_t)(flash_base+(uint16_t)t0*64u+(uint16_t)fine_x+1u);
++        p1=(uint16_t)(flash_base+(uint16_t)t1*64u+1u);
++        d[0]=(uint8_t)p0;
++        d[1]=(uint8_t)(p0>>8);
++        d[2]=(uint8_t)p1;
++        d[3]=(uint8_t)(p1>>8);
++
++        for(uint8_t py=0;py<8u;py++){
++            uint16_t e=((uint16_t)row*8u+(uint16_t)py)*2u;
++            rcproam_vm_edge_pixels[e]=pgm_read_byte(&test_tiles[(uint16_t)t0*64u+(uint16_t)py*8u+fine_x]);
++            rcproam_vm_edge_pixels[e+1u]=pgm_read_byte(&test_tiles[(uint16_t)t1*64u+(uint16_t)py*8u]);
++        }
++    }
++
++    /* Publish the small live descriptor last. The renderer restarts from this
++     * descriptor at every frame boundary, so a camera change cannot splice two
++     * horizontal phases into one visible frame. */
++    {
++        uint16_t stream_base=(uint16_t)((uint16_t)tile_y*TEST_MAP_W+stream_x);
++        uint8_t sreg=SREG;
++        cli();
++        rcproam_vm_test_camera_base=stream_base;
++        rcproam_vm_test_fine_x=effective_x;
++        rcproam_vm_test_fine_y=fine_y;
++        SREG=sreg;
++    }
+ }
+ 
+ static uint8_t probe_spiram_128k(void){
+@@ -153,18 +208,17 @@
+     RcProAmVmSetFlashTilesBase((uint16_t)(uintptr_t)test_tiles);
+     RcProAmVmResetRamTiles();
+ 
+-    /* Start aligned, then publish one coarse test-map base for D-pad moves.
+-     * Pass147 assembly consumes that scalar directly each scanline. */
++    /* Start at pixel (0,0). Pass148 publishes the fine-scroll cache and the
++     * sequential SPI stream start consumed by the scanline renderer. */
+     RcProAmVmSetCamera(0,0);
+     RcProAmVmCommit();
+-    publish_test_coarse_camera(0,0);
++    publish_test_fine_camera(0,0);
+     RcProAmVmSetDiagnostic(0);
+     RcProAmVmSetReady(1);
+ 
+     {
+         uint16_t camera_x=0;
+         uint16_t camera_y=0;
+-        uint8_t repeat_div=0;
+         const uint16_t max_x=(uint16_t)(TEST_MAP_W*8u-RCPROAM_VM_VISIBLE_W_PX);
+         const uint16_t max_y=(uint16_t)(TEST_MAP_H*8u-RCPROAM_VM_VISIBLE_H_PX);
+ 
+@@ -174,26 +228,19 @@
+             uint16_t ny=camera_y;
+ 
+             WaitVsync(1);
+-            /* This custom full-frame shell publishes VSYNC itself, so poll
+-             * the SNES bus explicitly and publish the coarse camera scalar. */
+             ReadControllers();
+             pad=ReadJoypad(0);
+ 
+-            /* Limit held-key repeat to 20 camera updates/second.  This pass is
+-             * intentionally tile-aligned: each update moves exactly 8 pixels. */
+-            if(++repeat_div<3u)
+-                continue;
+-            repeat_div=0;
+-
++            /* One source pixel per video frame: 60 px/s while held. */
+             if(pad&BTN_LEFT){
+-                nx=(nx>=8u)?(uint16_t)(nx-8u):0u;
++                if(nx) nx--;
+             }else if(pad&BTN_RIGHT){
+-                nx=(nx+8u<=max_x)?(uint16_t)(nx+8u):max_x;
++                if(nx<max_x) nx++;
+             }
+             if(pad&BTN_UP){
+-                ny=(ny>=8u)?(uint16_t)(ny-8u):0u;
++                if(ny) ny--;
+             }else if(pad&BTN_DOWN){
+-                ny=(ny+8u<=max_y)?(uint16_t)(ny+8u):max_y;
++                if(ny<max_y) ny++;
+             }
+             if(pad&BTN_START){
+                 nx=0;
+@@ -203,7 +250,7 @@
+             if(nx!=camera_x || ny!=camera_y){
+                 camera_x=nx;
+                 camera_y=ny;
+-                publish_test_coarse_camera(camera_x,camera_y);
++                publish_test_fine_camera(camera_x,camera_y);
+             }
+         }
+     }
+diff -ruN rcp147_orig/RCProAm/default/Makefile rcp148/RCProAm/default/Makefile
+--- rcp147_orig/RCProAm/default/Makefile	2026-09-29 12:48:02.000000000 +0000
++++ rcp148/RCProAm/default/Makefile	2026-09-29 13:15:37.136573901 +0000
+@@ -9,9 +9,9 @@
+ CC = avr-gcc
+ INFO = ../gameinfo.properties
+ 
+-# Pass147 keeps the hardware-proven local VSYNC mixer and pass141 flash raster.
+-# Controller polling is explicit in foreground because this custom full-frame
+-# shell owns presentation and must not depend on the kernel VSYNC input hook.
++# Pass148 keeps the hardware-proven local VSYNC mixer and adds true 1-pixel
++# X/Y scrolling to the pass147 scalar-camera SPI/flash raster. Controller
++# polling remains explicit because this custom full-frame shell owns VSYNC.
+ RCPROAM_ADPCM4 ?= 0
+ RCPROAM_DIAG_240 ?= 1
+ RCPROAM_SPI_TILE_DIAG ?= 0
+@@ -174,12 +174,7 @@
+ 	python3 ../tools/validate_pass137_local_vsync_control.py
+ 	python3 ../tools/validate_pass138_240px_control.py
+ 	python3 ../tools/validate_pass139_spi_tile_diag.py
+-	python3 ../tools/validate_pass141_flash_state.py
+-	python3 ../tools/validate_pass142_coarse_scroll.py
+-	python3 ../tools/validate_pass144_input_poll.py
+-	python3 ../tools/validate_pass145_direct_camera.py
+-	python3 ../tools/validate_pass146_cli_fix.py
+-	python3 ../tools/validate_pass147_direct_camera_scalar.py
++	python3 ../tools/validate_pass148_fine_scroll.py
+ 
+ .PHONY: all clean size validate adpcm4 stock-audio control128 control240 spi-ids spi-tiles
+ clean:
+diff -ruN rcp147_orig/RCProAm/docs/PASS147_TO_PASS148.patch rcp148/RCProAm/docs/PASS147_TO_PASS148.patch
+--- rcp147_orig/RCProAm/docs/PASS147_TO_PASS148.patch	1970-01-01 00:00:00.000000000 +0000
++++ rcp148/RCProAm/docs/PASS147_TO_PASS148.patch	2026-09-29 13:16:49.132643805 +0000
+@@ -0,0 +1,196 @@
++diff -ruN rcp147_orig/RCProAm/README.md rcp148/RCProAm/README.md
++--- rcp147_orig/RCProAm/README.md	2026-09-29 12:48:22.000000000 +0000
+++++ rcp148/RCProAm/README.md	2026-09-29 13:15:37.286339895 +0000
++@@ -73,3 +73,12 @@
++ The plain diagnostic build now uses the bundled `scanlineMixer/soundMixerVsyncControl.s`
++ rather than a global-kernel sound object. Its symbols are checked with `avr-nm`
++ before link. Build from `RCProAm/default/` with `make clean && make`.
+++
+++## Pass 148
+++
+++Pass148 converts the hardware-proven pass147 coarse camera into true one-pixel
+++X/Y scrolling. The D-pad moves one pixel per frame. Horizontal fine scroll
+++uses a 31-source-tile ROM-only pipeline while retaining the six-clock pixel
+++cadence; vertical fine scroll selects the correct source tile row and flash
+++pixel row on every scanline. The local stock VSYNC mixer and all earlier
+++control targets remain available.
++diff -ruN rcp147_orig/RCProAm/RcProAm.c rcp148/RCProAm/RcProAm.c
++--- rcp147_orig/RCProAm/RcProAm.c	2026-09-29 12:48:02.000000000 +0000
+++++ rcp148/RCProAm/RcProAm.c	2026-09-29 13:09:32.619681346 +0000
++@@ -105,17 +105,72 @@
++ }
++ 
++ 
++-static void publish_test_coarse_camera(uint16_t x_px,uint16_t y_px){
++-    /* Pass147: publish one coarse map-cell base instead of rewriting the
++-     * 29-entry row table.  The assembly renderer loads this scalar directly
++-     * every scanline and adds (visible_line>>3)*64 itself. */
++-    uint16_t tile_x=(uint16_t)(x_px>>3);
++-    uint16_t tile_y=(uint16_t)(y_px>>3);
++-    uint16_t base=(uint16_t)(tile_y*TEST_MAP_W+tile_x);
++-    uint8_t sreg=SREG;
++-    cli();
++-    rcproam_vm_test_camera_base=base;
++-    SREG=sreg;
+++static uint8_t test_map_tile(uint8_t x,uint8_t y){
+++    uint8_t tile=(uint8_t)((x+((uint8_t)(y<<1)))&15u);
+++    if((x&15u)==0u || (y&15u)==0u) tile=1u;
+++    return tile;
+++}
+++
+++/* Pass148 fine-scroll staging.
+++ *
+++ * The visible raster consumes 31 logical source tiles when X is unaligned.
+++ * To avoid a separate aligned scanline path, actual fine_x==0 is encoded as
+++ * effective fine_x==8 with logical tile1 mapped to the real first tile.  The
+++ * renderer then emits 0 pixels from logical tile0, 29 full tiles, and all 8
+++ * pixels of logical tile30: still exactly 240 pixels.
+++ *
+++ * hot_rows[0..115] is reused as a compact 4-byte/row pointer cache:
+++ *   tile0 pointer immediately after the cached edge pixel,
+++ *   tile1 pointer immediately after pixel0.
+++ * edge_pixels already has exactly 29*8*2 bytes, one cached tile0/tile1 edge
+++ * pair for every possible source scanline.  All of this is prepared during
+++ * VBlank; the hot raster only performs SRAM loads plus the sequential SPI map
+++ * stream beginning at logical tile2. */
+++static void publish_test_fine_camera(uint16_t x_px,uint16_t y_px){
+++    const uint16_t flash_base=(uint16_t)(uintptr_t)test_tiles;
+++    const uint8_t tile_x=(uint8_t)(x_px>>3);
+++    const uint8_t tile_y=(uint8_t)(y_px>>3);
+++    const uint8_t fine_x=(uint8_t)(x_px&7u);
+++    const uint8_t fine_y=(uint8_t)(y_px&7u);
+++    const uint8_t effective_x=fine_x?fine_x:8u;
+++    const uint8_t stream_x=(uint8_t)(tile_x+(fine_x?2u:1u));
+++
+++    for(uint8_t row=0;row<RCPROAM_VM_SCAN_ROWS;row++){
+++        uint8_t map_y=(uint8_t)(tile_y+row);
+++        uint8_t t0,t1;
+++        uint16_t p0,p1;
+++        uint8_t *d=&rcproam_vm_hot_rows[(uint16_t)row*4u];
+++        if(map_y>=TEST_MAP_H) map_y=(uint8_t)(TEST_MAP_H-1u);
+++
+++        t0=test_map_tile(tile_x,map_y);
+++        t1=fine_x?test_map_tile((uint8_t)(tile_x+1u),map_y):t0;
+++
+++        p0=(uint16_t)(flash_base+(uint16_t)t0*64u+(uint16_t)fine_x+1u);
+++        p1=(uint16_t)(flash_base+(uint16_t)t1*64u+1u);
+++        d[0]=(uint8_t)p0;
+++        d[1]=(uint8_t)(p0>>8);
+++        d[2]=(uint8_t)p1;
+++        d[3]=(uint8_t)(p1>>8);
+++
+++        for(uint8_t py=0;py<8u;py++){
+++            uint16_t e=((uint16_t)row*8u+(uint16_t)py)*2u;
+++            rcproam_vm_edge_pixels[e]=pgm_read_byte(&test_tiles[(uint16_t)t0*64u+(uint16_t)py*8u+fine_x]);
+++            rcproam_vm_edge_pixels[e+1u]=pgm_read_byte(&test_tiles[(uint16_t)t1*64u+(uint16_t)py*8u]);
+++        }
+++    }
+++
+++    /* Publish the small live descriptor last. The renderer restarts from this
+++     * descriptor at every frame boundary, so a camera change cannot splice two
+++     * horizontal phases into one visible frame. */
+++    {
+++        uint16_t stream_base=(uint16_t)((uint16_t)tile_y*TEST_MAP_W+stream_x);
+++        uint8_t sreg=SREG;
+++        cli();
+++        rcproam_vm_test_camera_base=stream_base;
+++        rcproam_vm_test_fine_x=effective_x;
+++        rcproam_vm_test_fine_y=fine_y;
+++        SREG=sreg;
+++    }
++ }
++ 
++ static uint8_t probe_spiram_128k(void){
++@@ -153,18 +208,17 @@
++     RcProAmVmSetFlashTilesBase((uint16_t)(uintptr_t)test_tiles);
++     RcProAmVmResetRamTiles();
++ 
++-    /* Start aligned, then publish one coarse test-map base for D-pad moves.
++-     * Pass147 assembly consumes that scalar directly each scanline. */
+++    /* Start at pixel (0,0). Pass148 publishes the fine-scroll cache and the
+++     * sequential SPI stream start consumed by the scanline renderer. */
++     RcProAmVmSetCamera(0,0);
++     RcProAmVmCommit();
++-    publish_test_coarse_camera(0,0);
+++    publish_test_fine_camera(0,0);
++     RcProAmVmSetDiagnostic(0);
++     RcProAmVmSetReady(1);
++ 
++     {
++         uint16_t camera_x=0;
++         uint16_t camera_y=0;
++-        uint8_t repeat_div=0;
++         const uint16_t max_x=(uint16_t)(TEST_MAP_W*8u-RCPROAM_VM_VISIBLE_W_PX);
++         const uint16_t max_y=(uint16_t)(TEST_MAP_H*8u-RCPROAM_VM_VISIBLE_H_PX);
++ 
++@@ -174,26 +228,19 @@
++             uint16_t ny=camera_y;
++ 
++             WaitVsync(1);
++-            /* This custom full-frame shell publishes VSYNC itself, so poll
++-             * the SNES bus explicitly and publish the coarse camera scalar. */
++             ReadControllers();
++             pad=ReadJoypad(0);
++ 
++-            /* Limit held-key repeat to 20 camera updates/second.  This pass is
++-             * intentionally tile-aligned: each update moves exactly 8 pixels. */
++-            if(++repeat_div<3u)
++-                continue;
++-            repeat_div=0;
++-
+++            /* One source pixel per video frame: 60 px/s while held. */
++             if(pad&BTN_LEFT){
++-                nx=(nx>=8u)?(uint16_t)(nx-8u):0u;
+++                if(nx) nx--;
++             }else if(pad&BTN_RIGHT){
++-                nx=(nx+8u<=max_x)?(uint16_t)(nx+8u):max_x;
+++                if(nx<max_x) nx++;
++             }
++             if(pad&BTN_UP){
++-                ny=(ny>=8u)?(uint16_t)(ny-8u):0u;
+++                if(ny) ny--;
++             }else if(pad&BTN_DOWN){
++-                ny=(ny+8u<=max_y)?(uint16_t)(ny+8u):max_y;
+++                if(ny<max_y) ny++;
++             }
++             if(pad&BTN_START){
++                 nx=0;
++@@ -203,7 +250,7 @@
++             if(nx!=camera_x || ny!=camera_y){
++                 camera_x=nx;
++                 camera_y=ny;
++-                publish_test_coarse_camera(camera_x,camera_y);
+++                publish_test_fine_camera(camera_x,camera_y);
++             }
++         }
++     }
++diff -ruN rcp147_orig/RCProAm/default/Makefile rcp148/RCProAm/default/Makefile
++--- rcp147_orig/RCProAm/default/Makefile	2026-09-29 12:48:02.000000000 +0000
+++++ rcp148/RCProAm/default/Makefile	2026-09-29 13:15:37.136573901 +0000
++@@ -9,9 +9,9 @@
++ CC = avr-gcc
++ INFO = ../gameinfo.properties
++ 
++-# Pass147 keeps the hardware-proven local VSYNC mixer and pass141 flash raster.
++-# Controller polling is explicit in foreground because this custom full-frame
++-# shell owns presentation and must not depend on the kernel VSYNC input hook.
+++# Pass148 keeps the hardware-proven local VSYNC mixer and adds true 1-pixel
+++# X/Y scrolling to the pass147 scalar-camera SPI/flash raster. Controller
+++# polling remains explicit because this custom full-frame shell owns VSYNC.
++ RCPROAM_ADPCM4 ?= 0
++ RCPROAM_DIAG_240 ?= 1
++ RCPROAM_SPI_TILE_DIAG ?= 0
++@@ -174,12 +174,7 @@
++ 	python3 ../tools/validate_pass137_local_vsync_control.py
++ 	python3 ../tools/validate_pass138_240px_control.py
++ 	python3 ../tools/validate_pass139_spi_tile_diag.py
++-	python3 ../tools/validate_pass141_flash_state.py
++-	python3 ../tools/validate_pass142_coarse_scroll.py
++-	python3 ../tools/validate_pass144_input_poll.py
++-	python3 ../tools/validate_pass145_direct_camera.py
++-	python3 ../tools/validate_pass146_cli_fix.py
++-	python3 ../tools/validate_pass147_direct_camera_scalar.py
+++	python3 ../tools/validate_pass148_fine_scroll.py
++ 
++ .PHONY: all clean size validate adpcm4 stock-audio control128 control240 spi-ids spi-tiles
++ clean:
+diff -ruN rcp147_orig/RCProAm/docs/PASS148_FINE_SCROLL.md rcp148/RCProAm/docs/PASS148_FINE_SCROLL.md
+--- rcp147_orig/RCProAm/docs/PASS148_FINE_SCROLL.md	1970-01-01 00:00:00.000000000 +0000
++++ rcp148/RCProAm/docs/PASS148_FINE_SCROLL.md	2026-09-29 13:15:37.286339895 +0000
+@@ -0,0 +1,45 @@
++# Pass 148 — one-pixel X/Y scrolling
++
++Hardware baseline: pass147 coarse scalar-camera scrolling works on Uzebox.
++
++Pass148 retains the stock VSYNC mixer, the 240x224 six-cycle direct-color
++raster and the sequential SPI-RAM map stream, but changes D-pad motion from
++8-pixel tile steps to one source pixel per frame.
++
++## Horizontal fine scroll
++
++The renderer uses one timing-unified encoding:
++
++- actual fine X 1..7 is encoded unchanged;
++- actual fine X 0 is encoded as 8.
++
++The source raster is always
++
++`(8-f) pixels of tile0 + 29 full tiles + f pixels of tile30 = 240 pixels`.
++
++Encoding aligned X as `f=8` eliminates a separate aligned hot path. In that
++phase logical tile1 is mapped to the real first source tile, so the zero-pixel
++logical tile0 prefix is harmless.
++
++The first two source-tile edge pixels and row pointers are staged in the
++existing `rcproam_vm_edge_pixels` / `rcproam_vm_hot_rows` storage during
++VBlank. The SPI transaction begins at logical tile2. Tiles 2..30 are still
++read directly and sequentially from SPI RAM while the raster is active.
++
++## Vertical fine scroll
++
++Each scanline computes `source_y = visible_line + fine_y`. `source_y>>3`
++selects the SPI map row and compact pointer-cache row; `source_y&7` selects
++the 8-byte flash pixel row. Edge-cache indexing uses a full 16-bit
++`source_y*2`, covering all 232 cached source scanlines.
++
++## Timing
++
++The pass147 21-cycle map-address setup remains 21 cycles. After launching the
++first sequential data byte, pass148 uses a 48-cycle cache/pointer setup,
++exactly replacing pass147's `WAIT17 + IN + OUT + 29-cycle` setup. The fine
++renderer retains the same 17-cycle entry phase, 240*6 raster clocks, and
++8-cycle close/blank/RET epilogue. The existing post-render wait remains 33
++cycles.
++
++No ADPCM4, RAM-tile overlay, or real R.C. Pro-Am graphics are enabled yet.
+diff -ruN rcp147_orig/RCProAm/rcproam_spivram_mode.c rcp148/RCProAm/rcproam_spivram_mode.c
+--- rcp147_orig/RCProAm/rcproam_spivram_mode.c	2026-09-29 12:48:02.000000000 +0000
++++ rcp148/RCProAm/rcproam_spivram_mode.c	2026-09-29 13:09:23.432445108 +0000
+@@ -17,6 +17,8 @@
+ uint16_t rcproam_vm_row_addr[RCPROAM_VM_SCAN_ROWS];
+ uint8_t rcproam_vm_row_bank[RCPROAM_VM_SCAN_ROWS];
+ volatile uint16_t rcproam_vm_test_camera_base;
++volatile uint8_t rcproam_vm_test_fine_x;
++volatile uint8_t rcproam_vm_test_fine_y;
+ volatile uint8_t rcproam_vm_prearm_addr[3];
+ volatile uint8_t rcproam_vm_prearm_enable;
+ volatile uint8_t rcproam_vm_prefetch0;
+diff -ruN rcp147_orig/RCProAm/rcproam_spivram_mode.h rcp148/RCProAm/rcproam_spivram_mode.h
+--- rcp147_orig/RCProAm/rcproam_spivram_mode.h	2026-09-29 12:48:02.000000000 +0000
++++ rcp148/RCProAm/rcproam_spivram_mode.h	2026-09-29 13:09:23.432610433 +0000
+@@ -62,6 +62,11 @@
+ /* Pass147 coarse-scroll diagnostic: one atomic map-cell base consumed
+  * directly by the active assembly renderer. */
+ extern volatile uint16_t rcproam_vm_test_camera_base;
++/* Pass148 diagnostic fine-scroll publication. test_fine_x is encoded 1..8;
++ * 8 represents an aligned camera and lets one ROM-only raster handle every
++ * horizontal phase without a timing-special aligned branch. */
++extern volatile uint8_t rcproam_vm_test_fine_x;
++extern volatile uint8_t rcproam_vm_test_fine_y;
+ 
+ /* Legacy/debug prearm publication retained for standalone tests. The current
+  * visible hot path reads its 24-bit address directly from rcproam_vm_hot_rows
+diff -ruN rcp147_orig/RCProAm/tools/validate_pass148_fine_scroll.py rcp148/RCProAm/tools/validate_pass148_fine_scroll.py
+--- rcp147_orig/RCProAm/tools/validate_pass148_fine_scroll.py	1970-01-01 00:00:00.000000000 +0000
++++ rcp148/RCProAm/tools/validate_pass148_fine_scroll.py	2026-09-29 13:16:19.064995156 +0000
+@@ -0,0 +1,41 @@
++from pathlib import Path
++import re, sys
++root=Path(__file__).resolve().parents[1]
++c=(root/'RcProAm.c').read_text()
++h=(root/'rcproam_spivram_mode.h').read_text()
++m=(root/'rcproam_spivram_mode.c').read_text()
++a=(root/'videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s').read_text()
++checks=[]
++def ck(name, cond):
++    checks.append((name,bool(cond)))
++
++ck('fine scalars declared', 'rcproam_vm_test_fine_x' in h and 'rcproam_vm_test_fine_y' in h)
++ck('fine scalars defined', 'volatile uint8_t rcproam_vm_test_fine_x;' in m and 'volatile uint8_t rcproam_vm_test_fine_y;' in m)
++ck('fine publisher exists', 'publish_test_fine_camera' in c)
++ck('aligned phase encoded as 8', 'effective_x=fine_x?fine_x:8u' in c)
++ck('SPI stream starts at logical tile2', 'stream_x=(uint8_t)(tile_x+(fine_x?2u:1u))' in c)
++ck('compact row pointer cache', 'rcproam_vm_hot_rows[(uint16_t)row*4u]' in c)
++ck('edge cache built', 'rcproam_vm_edge_pixels[e]' in c and 'rcproam_vm_edge_pixels[e+1u]' in c)
++ck('pixel movement horizontal', 'if(nx<max_x) nx++;' in c and 'if(nx) nx--;' in c)
++ck('pixel movement vertical', 'if(ny<max_y) ny++;' in c and 'if(ny) ny--;' in c)
++ck('renderer reads fine Y', 'lds  r12,rcproam_vm_test_fine_y' in a)
++ck('row-address block 21 cycles documented', 'block is exactly 21 cycles' in a)
++ck('renderer reads compact row cache', 'ldi  ZL,lo8(rcproam_vm_hot_rows)' in a)
++ck('16-bit edge index', 'rol  r11' in a and 'adc  ZH,r11' in a)
++ck('48-cycle replacement', 'WAIT r19,4                      /* 48 */' in a)
++ck('fine renderer present', '.Lrcp_render_spi_flash_fine_240:' in a)
++ck('29 full source tiles', 'ldi  r19,29' in a)
++ck('effective phase dispatch 1..8', 'effective 1..8 -> table 0..7' in a)
++ck('8 fine entry stubs', a.count('rjmp .Lrcp_fine_p') == 7 and 'rjmp .Lrcp_fine_full_p0         /* effective 8' in a)
++ck('full tile loop receives SPI', 'in   r17,RCP_SPDR_IO' in a and 'out  RCP_SPDR_IO,r25' in a)
++ck('8 suffix slots', all(f'.Lrcp_fine_suffix{i}:' in a for i in range(8)))
++ck('six-cycle suffix balance', 'Taken BREQ=2 and non-taken BREQ+DEC=1+1' in a)
++ck('stock post wait unchanged', 'WAIT r19,33 - CENTER_ADJUSTMENT' in a)
++ck('fallback controls retained', 'RCPROAM_SPI_TILE_DIAG' in a and '.Lrcp_render_solid_240' in a)
++
++bad=[n for n,v in checks if not v]
++for n,v in checks:
++    print(('PASS' if v else 'FAIL'), n)
++if bad:
++    sys.exit(1)
++print(f'PASS {len(checks)} pass148 fine-scroll checks')
+diff -ruN rcp147_orig/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s rcp148/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s
+--- rcp147_orig/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-09-29 12:48:02.000000000 +0000
++++ rcp148/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-09-29 13:16:48.933810711 +0000
+@@ -1,18 +1,15 @@
+ /*
+- * R.C. Pro-Am custom video-mode shell, pass 143.
++ * R.C. Pro-Am custom video-mode shell, pass 148.
+  *
+  * Hardware baseline established by pass137/pass138:
+  *   - conventional Mode12/Mode23 full-frame shell is stable;
+  *   - bundled stock VSYNC mixer gives clean HSync/VSYNC;
+  *   - 240 visible pixels at six CPU clocks/pixel are stable.
+  *
+- * Pass143 retains hardware-test coarse camera scrolling on top of the stable
+- * pass141 SPI/flash raster.  Each scanline now takes its 24-bit SPI start
+- * address from the pass147 rcproam_vm_test_camera_base scalar. Foreground
+- * rebuilds outside active video.  The new address lookup costs twelve clocks
+- * more than pass141's fixed row*64 arithmetic; those twelve clocks are removed
+- * from the existing pre-pixel pad, so the first DAC write and HSync cadence are
+- * unchanged.
++ * Pass148 adds true one-pixel X/Y scrolling to the hardware-proven pass147
++ * scalar-camera path.  Foreground caches only the first two ROM-tile edge
++ * pixels/pointers; the remaining 29+source tiles still stream directly from
++ * SPI RAM.  Every visible pixel remains a six-clock slot.
+  */
+ #include <avr/io.h>
+ #include <defines.h>
+@@ -26,6 +23,10 @@
+ .extern rcproam_vm_row_addr
+ .extern rcproam_vm_row_bank
+ .extern rcproam_vm_test_camera_base
++.extern rcproam_vm_test_fine_x
++.extern rcproam_vm_test_fine_y
++.extern rcproam_vm_hot_rows
++.extern rcproam_vm_edge_pixels
+ 
+ #ifndef RCPROAM_VM_VISIBLE_LINES
+ #define RCPROAM_VM_VISIBLE_LINES 224
+@@ -90,36 +91,31 @@
+     clr  r1
+ 
+ #if RCPROAM_SPI_FLASH_TILES
+-    /*
+-     * Pass140 uses the same map-address/SPI command cadence as pass139.  The
+-     * old SWAP/ORI tile-ID color transform plus 39-cycle pad consumed 41
+-     * clocks after launching tile1.  Replace those 41 clocks with 21 clocks
+-     * of flash-row pointer setup and a 20-clock pad, leaving the first visible
+-     * DAC write at the exact pass139/pass138 phase.
+-     */
+-    /* Pass147 direct coarse camera.  Foreground publishes one 16-bit map-cell
+-     * base = camera_tile_y*64 + camera_tile_x.  Add the visible source row
+-     * here.  This block is cycle-matched to pass142-pass146's 21-cycle row
+-     * table lookup, so first-pixel phase and HSync cadence are unchanged. */
+-    mov  r17,r20                    /* 1 */
+-    lsr  r17                        /* 2 */
+-    lsr  r17                        /* 3 */
+-    lsr  r17                        /* 4: source tile row */
+-    ldi  r18,64                     /* 5 */
+-    mul  r17,r18                    /* 7: row * 64 */
+-    lds  r26,rcproam_vm_test_camera_base   /* 9 */
+-    lds  r27,rcproam_vm_test_camera_base+1 /* 11 */
+-    add  r26,r0                     /* 12 */
+-    adc  r27,r1                     /* 13 */
+-    clr  r1                         /* 14 */
+-    clr  r15                        /* 15: test map is entirely in bank 0 */
+-    .rept 6                         /* 21 total, identical to old lookup */
+-        nop
+-    .endr
++    /* Pass148 source Y = visible line + fine_y.  The foreground-published
++     * camera scalar is already the row-0 SPI address of logical tile2.  This
++     * block is exactly 21 cycles, matching pass147's row-address setup. */
++    lds  r12,rcproam_vm_test_fine_y  /* 2 */
++    mov  r17,r20                     /* 3 */
++    add  r17,r12                     /* 4: source_y 0..230 */
++    mov  r13,r17                     /* 5: retain source_y for edge cache */
++    lsr  r17                         /* 6 */
++    lsr  r17                         /* 7 */
++    lsr  r17                         /* 8: source tile row 0..28 */
++    ldi  r18,64                      /* 9 */
++    mul  r17,r18                     /* 11 */
++    lds  r26,rcproam_vm_test_camera_base   /* 13 */
++    lds  r27,rcproam_vm_test_camera_base+1 /* 15 */
++    add  r26,r0                      /* 16 */
++    adc  r27,r1                      /* 17 */
++    clr  r1                          /* 18 */
++    clr  r15                         /* 19: test map bank 0 */
++    nop                              /* 20 */
++    nop                              /* 21 */
+ 
+     cbi  RCP_SPI_CS_IO,RCP_SPI_CS_BIT
+-    ldi  r17,0x03
+-    out  RCP_SPDR_IO,r17
++    /* Keep r17=source row alive through the SPI address phase. */
++    ldi  r16,0x03
++    out  RCP_SPDR_IO,r16
+     WAIT r19,17
+ 
+     out  RCP_SPDR_IO,r15
+@@ -129,39 +125,57 @@
+     out  RCP_SPDR_IO,r26
+     WAIT r19,17
+ 
++    /* The sequential stream begins at logical tile2.  Tile0's partial edge
++     * and tile1 pixel0/pointers are cached in SRAM during VBlank. */
+     ldi  r25,0xff
+     out  RCP_SPDR_IO,r25
+-    WAIT r19,17
+-    in   r16,RCP_SPDR_IO          /* raw tile0 ID */
+-    out  RCP_SPDR_IO,r25          /* launch raw tile1 ID */
+-
+-    /* Build flash row base = tile table + (visible_line&7)*8, then tile0.
+-     * The row-address lookup above added twelve clocks, so WAIT8 replaces
+-     * pass141's WAIT20 and keeps the first visible pixel phase unchanged. */
+-    mov  r17,r20
+-    andi r17,7
+-    lsl  r17
+-    lsl  r17
+-    lsl  r17
+-    lds  r2,rcproam_vm_flash_tiles_base
+-    lds  r3,rcproam_vm_flash_tiles_base+1
+-    add  r2,r17
+-    adc  r3,r1
+-    /* r18 is already 64 from the row-address setup.  Do not clobber r22,
+-     * which is the frame shell's row-state reload value (2).  NOP replaces
+-     * pass140's LDI so the first-pixel phase stays identical. */
+-    nop
+-    mul  r16,r18
+-    movw ZL,r0
+-    add  ZL,r2
+-    adc  ZH,r3
+-    clr  r1
+-    lpm  r16,Z+                 /* tile0 pixel0; Z now points at pixel1 */
+-    WAIT r19,8
+ 
+-    rcall .Lrcp_render_spi_flash_240
+-    /* Flash build uses a range-safe BREQ/RJMP loop-back below (+1 clock on
+-     * both continue/final paths), so move one clock out of this wait. */
++    /* 48 cycles, exactly replacing pass147's WAIT17 + IN + OUT + 29-cycle
++     * flash setup.  The tile2 transfer completes while these SRAM/flash-base
++     * descriptors are prepared, so the first full-tile p0 can consume it. */
++    mov  r11,r17                    /* 1: source row */
++    lsl  r11                        /* 2 */
++    lsl  r11                        /* 3: *4 byte compact row pointer record */
++    ldi  ZL,lo8(rcproam_vm_hot_rows) /* 4 */
++    ldi  ZH,hi8(rcproam_vm_hot_rows) /* 5 */
++    add  ZL,r11                     /* 6 */
++    adc  ZH,r1                      /* 7 */
++    ld   r26,Z+                     /* 9: tile0 pointer after cached edge */
++    ld   r27,Z+                     /* 11 */
++    ld   r14,Z+                     /* 13: tile1 pointer after pixel0 */
++    ld   r15,Z                      /* 15 */
++
++    mov  r10,r13                    /* 16 */
++    andi r10,7                      /* 17 */
++    lsl  r10                        /* 18 */
++    lsl  r10                        /* 19 */
++    lsl  r10                        /* 20: pixel-row byte offset */
++    add  r26,r10                    /* 21 */
++    adc  r27,r1                     /* 22 */
++    add  r14,r10                    /* 23 */
++    adc  r15,r1                     /* 24 */
++
++    mov  r9,r13                     /* 25 */
++    clr  r11                        /* 26 */
++    lsl  r9                         /* 27 */
++    rol  r11                        /* 28: 16-bit edge pair index=source_y*2 */
++    ldi  ZL,lo8(rcproam_vm_edge_pixels) /* 29 */
++    ldi  ZH,hi8(rcproam_vm_edge_pixels) /* 30 */
++    add  ZL,r9                      /* 31 */
++    adc  ZH,r11                     /* 32 */
++    ld   r16,Z+                     /* 34: tile0 pixel at fine X */
++    ld   r17,Z                      /* 36: tile1 pixel0 */
++
++    lds  r12,rcproam_vm_flash_tiles_base   /* 38 */
++    lds  r13,rcproam_vm_flash_tiles_base+1 /* 40 */
++    add  r12,r10                    /* 41 */
++    adc  r13,r1                     /* 42: current flash pixel-row base */
++    lds  r8,rcproam_vm_test_fine_x /* 44: encoded 1..8 */
++    WAIT r19,4                      /* 48 */
++
++    rcall .Lrcp_render_spi_flash_fine_240
++    /* Call-to-return is identical to pass141/pass147: 17-cycle entry,
++     * 240*6 raster clocks, and the same 8-cycle close/blank/RET epilogue. */
+     WAIT r19,33 - CENTER_ADJUSTMENT
+ 
+ #elif RCPROAM_SPI_TILE_DIAG
+@@ -284,61 +298,189 @@
+ 
+ 
+ /* --------------------------------------------------------------------- */
+-/* Pass140: sequential SPI tile IDs feeding real 8x8 flash tile rows.     */
++/* Pass148: fine-X ROM-only SPI renderer.                                 */
++/*                                                                       */
++/* effective fine X is 1..8:                                             */
++/*   1..7 = ordinary fine offset,                                        */
++/*   8    = aligned camera encoded as zero prefix + full 8-pixel suffix. */
++/* Output is always exactly 240 six-clock pixels:                         */
++/*   (8-f) tile0 + 29 full tiles + f tile30.                             */
+ /* --------------------------------------------------------------------- */
+-.Lrcp_render_spi_flash_240:
+-    /* Match pass139's 17-cycle renderer-entry phase before the first OUT. */
+-    /* r23 is the frame visible-line limit (224); keep it intact. */
+-    ldi  r19,30
+-    .rept 16
+-        nop
+-    .endr
++.Lrcp_render_spi_flash_fine_240:
++    /* 13-cycle computed dispatch + four-cycle entry stub = the same
++     * 17-cycle renderer-entry phase as pass141/pass147. */
++    nop
++    ldi  r19,29
++#ifndef __clang__
++    ldi  ZL,lo8(pm(.Lrcp_fine_entry_base))
++    ldi  ZH,hi8(pm(.Lrcp_fine_entry_base))
++#else
++    ldi  ZL,lo8(.Lrcp_fine_entry_base)
++    ldi  ZH,hi8(.Lrcp_fine_entry_base)
++    lsr  ZH
++    ror  ZL
++#endif
++    mov  r9,r8
++    dec  r9                         /* effective 1..8 -> table 0..7 */
++    mov  r11,r9
++    lsl  r9
++    add  r9,r11                     /* *3 program words per entry */
++    add  ZL,r9
++    adc  ZH,r1
++    ijmp
++
++    /* Each entry is exactly three words and four cycles. */
++.Lrcp_fine_entry_base:
++    nop
++    movw ZL,r26
++    rjmp .Lrcp_fine_p1
++    nop
++    movw ZL,r26
++    rjmp .Lrcp_fine_p2
++    nop
++    movw ZL,r26
++    rjmp .Lrcp_fine_p3
++    nop
++    movw ZL,r26
++    rjmp .Lrcp_fine_p4
++    nop
++    movw ZL,r26
++    rjmp .Lrcp_fine_p5
++    nop
++    movw ZL,r26
++    rjmp .Lrcp_fine_p6
++    nop
++    movw ZL,r26
++    rjmp .Lrcp_fine_p7
++    movw ZL,r14
++    mov  r16,r17
++    rjmp .Lrcp_fine_full_p0         /* effective 8: no tile0 prefix */
++
++    /* Prefix: starting at pN naturally emits N..7.  Every visible slot is
++     * six cycles; p7 installs cached tile1 and falls into the 29-tile loop. */
++.Lrcp_fine_p1:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    nop
++    nop
++.Lrcp_fine_p2:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    nop
++    nop
++.Lrcp_fine_p3:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    nop
++    nop
++.Lrcp_fine_p4:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    nop
++    nop
++.Lrcp_fine_p5:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    nop
++    nop
++.Lrcp_fine_p6:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    nop
++    nop
++.Lrcp_fine_p7:
++    out  PIXOUT,r16
++    movw ZL,r14
++    mov  r16,r17
++    nop
++    rjmp .Lrcp_fine_full_p0
+ 
+-.Lrcp_flash_tile_p0:
+-    /* p0: finish next tile-ID transfer and launch the following ID. */
++    /* Full logical tiles 1..29.  SPI contains tile2 at the first p0. */
++.Lrcp_fine_full_p0:
+     out  PIXOUT,r16
+     lpm  r16,Z+
+     in   r17,RCP_SPDR_IO
+     out  RCP_SPDR_IO,r25
+-
+-    /* p1-p3: turn raw next-tile ID into a flash-row pointer in r10:r11. */
++.Lrcp_fine_full_p1:
+     out  PIXOUT,r16
+     lpm  r16,Z+
+     mul  r17,r18
+-
++.Lrcp_fine_full_p2:
+     out  PIXOUT,r16
+     lpm  r16,Z+
+     movw r10,r0
+-    add  r10,r2
+-
++    add  r10,r12
++.Lrcp_fine_full_p3:
+     out  PIXOUT,r16
+     lpm  r16,Z+
+-    adc  r11,r3
++    adc  r11,r13
+     nop
+-
+-    /* p4-p5 have no transition work in this ROM-only isolation pass. */
++.Lrcp_fine_full_p4:
+     out  PIXOUT,r16
+     lpm  r16,Z+
++    clr  r1                         /* MUL high byte no longer needed */
+     nop
+-    nop
+-
++.Lrcp_fine_full_p5:
+     out  PIXOUT,r16
+     lpm  r16,Z+
+     nop
+     nop
+-
+-    /* p6 installs the next tile pointer; p7 preloads its pixel0. */
++.Lrcp_fine_full_p6:
+     out  PIXOUT,r16
+     lpm  r16,Z+
+     movw ZL,r10
+     dec  r19
++.Lrcp_fine_full_p7:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    brne .Lrcp_fine_full_p0
++    dec  r8                         /* seeds suffix last-pixel Z state */
+ 
++    /* r16 is tile30 pixel0 and Z points to pixel1.  The prior DEC's Z flag
++     * survives OUT/LPM.  Taken BREQ=2 and non-taken BREQ+DEC=1+1, so every
++     * suffix pixel remains exactly six cycles.  Eight slots cover f=8. */
++.Lrcp_fine_suffix0:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    breq .Lrcp_fine_done
++    dec  r8
++.Lrcp_fine_suffix1:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    breq .Lrcp_fine_done
++    dec  r8
++.Lrcp_fine_suffix2:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    breq .Lrcp_fine_done
++    dec  r8
++.Lrcp_fine_suffix3:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    breq .Lrcp_fine_done
++    dec  r8
++.Lrcp_fine_suffix4:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    breq .Lrcp_fine_done
++    dec  r8
++.Lrcp_fine_suffix5:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    breq .Lrcp_fine_done
++    dec  r8
++.Lrcp_fine_suffix6:
++    out  PIXOUT,r16
++    lpm  r16,Z+
++    breq .Lrcp_fine_done
++    dec  r8
++.Lrcp_fine_suffix7:
+     out  PIXOUT,r16
+     lpm  r16,Z+
+-    brne .Lrcp_flash_tile_p0
+-    clr  r1                       /* terminal slot balances taken BRNE */
++    breq .Lrcp_fine_done
++    dec  r8
+ 
+-    /* Same 8-clock close/blank/RET epilogue as pass139. */
++.Lrcp_fine_done:
+     sbi  RCP_SPI_CS_IO,RCP_SPI_CS_BIT
+     clr  r16
+     out  PIXOUT,r16

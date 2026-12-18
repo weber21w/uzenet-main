@@ -1,0 +1,10 @@
+{
+  "source": "audio/title_scanline_source.wav",
+  "source_sha256": "5c23b6e06039d8e5f1863dc7e36c1b551b47183f62c6e33b37bb6fcae0fb58ce",
+  "samples": 1877264,
+  "rate": 15180,
+  "duration": 123.666930171278,
+  "segments": 8,
+  "decoded_peak": 59,
+  "packed_sha256": "86e4e560fac71d1467f2c3608ccdecbb5f824857c37fc71a74094bd4722727ba"
+}

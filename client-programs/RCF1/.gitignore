@@ -1,0 +1,3 @@
+# Local Python wheels for offline track generation.
+/tools/track_deps/
+__pycache__/

@@ -1,0 +1,629 @@
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/README.md rcp134/RCProAm/README.md
+--- rcp133/RCProAm/README.md	2026-09-29 05:42:59.230957199 +0000
++++ rcp134/RCProAm/README.md	2026-09-29 06:06:38.320058572 +0000
+@@ -1,8 +1,8 @@
+ # RCProAm Uzebox port
+ 
+-## Current hardware diagnostic: Pass 133
++## Current hardware diagnostic: Pass 134
+ 
+-Pass 133 restores the stable pass131 Mode23 shell and splits the MegaBomber ADPCM4 mixer into an exact pass240 kernel ABI (`update_sound`) and a private RCProAm SPI-VRAM ABI (`update_sound_rcproam`). See `docs/PASS133_STOCK_CUSTOM_MIXER_SPLIT.md`.
++Pass 134 leaves the stable Mode23 diagnostic shell unchanged and isolates the sound path. Plain `make` now uses the ordinary Uzebox VSYNC mixer. `make adpcm4` selects the MegaBomber-derived ADPCM4 path with explicit GPIOR/split-SPI initialization. See `docs/PASS134_AUDIO_ISOLATION.md`.
+ 
+ Build from the conventional project root:
+ 
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/default/Makefile rcp134/RCProAm/default/Makefile
+--- rcp133/RCProAm/default/Makefile	2026-09-29 05:42:59.230273538 +0000
++++ rcp134/RCProAm/default/Makefile	2026-09-29 06:05:30.637267307 +0000
+@@ -9,6 +9,11 @@
+ CC = avr-gcc
+ INFO = ../gameinfo.properties
+ 
++# Default pass134 diagnostic uses the ordinary Uzebox VSYNC mixer so the
++# video/HSync shell can be verified independently of the ADPCM4 scheduler.
++# Build `make adpcm4` to exercise the MegaBomber-derived mixer path.
++RCPROAM_ADPCM4 ?= 0
++
+ # Standard placement when this directory is copied to uzebox/demos/RcProAm/.
+ KERNEL_DIR = ../../../kernel
+ UZEBIN_DIR ?= ../../../bin/
+@@ -17,7 +22,13 @@
+ # include ../videoModeRcProAm/videoMode.def.h through -I".." below.
+ KERNEL_OPTIONS = -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=videoModeRcProAm
+ KERNEL_OPTIONS += -DINTRO_LOGO=0 -DSCROLLING=0 -DCENTER_ADJUSTMENT=0
++ifeq ($(RCPROAM_ADPCM4),1)
+ KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=0
++KERNEL_OPTIONS += -DRCPROAM_ADPCM4=1
++else
++KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_VSYNC -DSOUND_CHANNEL_5_ENABLE=0
++KERNEL_OPTIONS += -DRCPROAM_ADPCM4=0
++endif
+ KERNEL_OPTIONS += -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DUART=0
+ KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=1
+ KERNEL_OPTIONS += -DRCPROAM_VM_RAM_TILES=24
+@@ -42,14 +53,20 @@
+ HEX_EEPROM_FLAGS += --set-section-flags=.eeprom="alloc,load"
+ HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
+ 
+-# The stock sound-engine objects are intentionally absent.  The exact
+-# MegaBomber ADPCM4 is split into two assembly objects:
+-#   Stock  - exact pass240 update_sound ABI for kernel hsync_pulse.
+-#   Vram   - private update_sound_rcproam ABI for the future 240px SPI raster.
+-# The silent runtime backs both for this video-mode smoke test.
+-OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o spiram.o \
+-          RcProAm.o rcproam_spivram_mode.o videoModeRcProAm.o \
+-          soundMixerSpiRamAdpcm4Stock.o soundMixerSpiRamAdpcm4Vram.o adpcm4_runtime_stub.o soundCompat.o
++BASE_OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o spiram.o \
++               RcProAm.o rcproam_spivram_mode.o videoModeRcProAm.o
++
++ifeq ($(RCPROAM_ADPCM4),1)
++# MegaBomber-derived path. The stock ABI services the ordinary kernel HSyncs;
++# the private ABI is retained for the future 240px SPI-VRAM active raster.
++AUDIO_OBJECTS = soundMixerSpiRamAdpcm4Stock.o soundMixerSpiRamAdpcm4Vram.o \
++                adpcm4_runtime_stub.o soundCompat.o
++else
++# Trusted diagnostic path: use the ordinary Uzebox VSYNC mixer and sound engine.
++AUDIO_OBJECTS = uzeboxSoundEngine.o uzeboxSoundEngineCore.o
++endif
++
++OBJECTS = $(BASE_OBJECTS) $(AUDIO_OBJECTS)
+ 
+ INCLUDES = -I"$(KERNEL_DIR)" -I".." -I"../videoModeRcProAm" -I"../scanlineMixer"
+ 
+@@ -73,6 +90,12 @@
+ videoModeRcProAm.o: ../videoModeRcProAm/videoMode.c ../videoModeRcProAm/videoMode.h ../rcproam_spivram_mode.h
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+ 
++uzeboxSoundEngine.o: $(KERNEL_DIR)/uzeboxSoundEngine.c
++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
++
++uzeboxSoundEngineCore.o: $(KERNEL_DIR)/uzeboxSoundEngineCore.s
++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
++
+ soundMixerSpiRamAdpcm4Stock.o: ../scanlineMixer/soundMixerSpiRamAdpcm4Stock.s ../scanlineMixer/generated/spiram_adpcm4_music_lut.inc ../scanlineMixer/generated/spiram_adpcm4_aux_lut.inc
+ 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+ 
+@@ -106,13 +129,22 @@
+ 	@echo
+ 	@avr-size -C --mcu=$(MCU) $(TARGET)
+ 
++adpcm4:
++	$(MAKE) clean
++	$(MAKE) RCPROAM_ADPCM4=1 all
++
++stock-audio:
++	$(MAKE) clean
++	$(MAKE) RCPROAM_ADPCM4=0 all
++
+ validate:
+ 	python3 ../tools/validate_build_layout.py
+ 	python3 ../tools/validate_pass128_startup.py
+ 	python3 ../tools/validate_pass131_mode23_shell.py
+ 	python3 ../tools/validate_pass133_mixer_split.py
++	python3 ../tools/validate_pass134_audio_isolation.py
+ 
+-.PHONY: all clean size validate
++.PHONY: all clean size validate adpcm4 stock-audio
+ clean:
+ 	-rm -rf $(OBJECTS) $(GAME).elf $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze $(GAME).map dep/*
+ 
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/default/Makefile.pass133 rcp134/RCProAm/default/Makefile.pass133
+--- rcp133/RCProAm/default/Makefile.pass133	1970-01-01 00:00:00.000000000 +0000
++++ rcp134/RCProAm/default/Makefile.pass133	2026-09-29 06:04:27.905450762 +0000
+@@ -0,0 +1,119 @@
++###########################
++# R.C. Pro-Am Uzebox port
++###########################
++
++PROJECT = RcProAm
++GAME = RcProAm
++MCU = atmega644
++TARGET = $(GAME).elf
++CC = avr-gcc
++INFO = ../gameinfo.properties
++
++# Standard placement when this directory is copied to uzebox/demos/RcProAm/.
++KERNEL_DIR = ../../../kernel
++UZEBIN_DIR ?= ../../../bin/
++
++# VIDEO_MODE=0 is Uzebox's normal custom-video-mode mechanism.  defines.h will
++# include ../videoModeRcProAm/videoMode.def.h through -I".." below.
++KERNEL_OPTIONS = -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=videoModeRcProAm
++KERNEL_OPTIONS += -DINTRO_LOGO=0 -DSCROLLING=0 -DCENTER_ADJUSTMENT=0
++KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=0
++KERNEL_OPTIONS += -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DUART=0
++KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=1
++KERNEL_OPTIONS += -DRCPROAM_VM_RAM_TILES=24
++
++COMMON = -mmcu=$(MCU)
++
++CFLAGS = $(COMMON)
++CFLAGS += -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os
++CFLAGS += -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder
++CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
++CFLAGS += $(KERNEL_OPTIONS)
++
++ASMFLAGS = $(COMMON)
++ASMFLAGS += $(CFLAGS)
++ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
++
++LDFLAGS = $(COMMON)
++LDFLAGS += -Wl,-Map=$(GAME).map -Wl,-gc-sections
++
++HEX_FLASH_FLAGS = -R .eeprom
++HEX_EEPROM_FLAGS = -j .eeprom
++HEX_EEPROM_FLAGS += --set-section-flags=.eeprom="alloc,load"
++HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
++
++# The stock sound-engine objects are intentionally absent.  The exact
++# MegaBomber ADPCM4 is split into two assembly objects:
++#   Stock  - exact pass240 update_sound ABI for kernel hsync_pulse.
++#   Vram   - private update_sound_rcproam ABI for the future 240px SPI raster.
++# The silent runtime backs both for this video-mode smoke test.
++OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o spiram.o \
++          RcProAm.o rcproam_spivram_mode.o videoModeRcProAm.o \
++          soundMixerSpiRamAdpcm4Stock.o soundMixerSpiRamAdpcm4Vram.o adpcm4_runtime_stub.o soundCompat.o
++
++INCLUDES = -I"$(KERNEL_DIR)" -I".." -I"../videoModeRcProAm" -I"../scanlineMixer"
++
++all: $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
++
++uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s ../videoModeRcProAm/videoMode.def.h ../videoModeRcProAm/videoModeCore.s ../videoModeRcProAm/videoModeRcProAmSpiVram.s ../videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s
++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
++
++uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c ../videoModeRcProAm/videoMode.def.h ../videoModeRcProAm/videoMode.h
++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
++
++spiram.o: $(KERNEL_DIR)/spiram.s
++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
++
++RcProAm.o: ../RcProAm.c ../rcproam_spivram_mode.h ../videoModeRcProAm/videoMode.h
++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
++
++rcproam_spivram_mode.o: ../rcproam_spivram_mode.c ../rcproam_spivram_mode.h
++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
++
++videoModeRcProAm.o: ../videoModeRcProAm/videoMode.c ../videoModeRcProAm/videoMode.h ../rcproam_spivram_mode.h
++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
++
++soundMixerSpiRamAdpcm4Stock.o: ../scanlineMixer/soundMixerSpiRamAdpcm4Stock.s ../scanlineMixer/generated/spiram_adpcm4_music_lut.inc ../scanlineMixer/generated/spiram_adpcm4_aux_lut.inc
++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
++
++soundMixerSpiRamAdpcm4Vram.o: ../scanlineMixer/soundMixerSpiRamAdpcm4Vram.s
++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
++
++adpcm4_runtime_stub.o: ../audio/adpcm4_runtime_stub.c
++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
++
++soundCompat.o: ../audio/soundCompat.s
++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
++
++$(TARGET): $(OBJECTS)
++	$(CC) $(LDFLAGS) $(OBJECTS) -o $(TARGET)
++
++%.hex: $(TARGET)
++	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
++
++%.eep: $(TARGET)
++	-avr-objcopy $(HEX_EEPROM_FLAGS) -O ihex $< $@ || exit 0
++
++%.lss: $(TARGET)
++	avr-objdump -h -S $< > $@
++
++$(GAME).uze: $(GAME).hex
++	-$(UZEBIN_DIR)packrom $(GAME).hex $@ $(INFO)
++
++# Always use avr-libc's MCU-aware summary so Linux/WSL builds print the
++# traditional Uzebox memory report (Program/Data bytes and percentages).
++size: $(TARGET)
++	@echo
++	@avr-size -C --mcu=$(MCU) $(TARGET)
++
++validate:
++	python3 ../tools/validate_build_layout.py
++	python3 ../tools/validate_pass128_startup.py
++	python3 ../tools/validate_pass131_mode23_shell.py
++	python3 ../tools/validate_pass133_mixer_split.py
++
++.PHONY: all clean size validate
++clean:
++	-rm -rf $(OBJECTS) $(GAME).elf $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze $(GAME).map dep/*
++
++-include $(shell mkdir -p dep 2>/dev/null) $(wildcard dep/*)
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/docs/PASS133_TO_PASS134.patch rcp134/RCProAm/docs/PASS133_TO_PASS134.patch
+--- rcp133/RCProAm/docs/PASS133_TO_PASS134.patch	1970-01-01 00:00:00.000000000 +0000
++++ rcp134/RCProAm/docs/PASS133_TO_PASS134.patch	2026-09-29 06:07:06.414126444 +0000
+@@ -0,0 +1,232 @@
++diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/README.md rcp134/RCProAm/README.md
++--- rcp133/RCProAm/README.md	2026-09-29 05:42:59.230957199 +0000
+++++ rcp134/RCProAm/README.md	2026-09-29 06:06:38.320058572 +0000
++@@ -1,8 +1,8 @@
++ # RCProAm Uzebox port
++ 
++-## Current hardware diagnostic: Pass 133
+++## Current hardware diagnostic: Pass 134
++ 
++-Pass 133 restores the stable pass131 Mode23 shell and splits the MegaBomber ADPCM4 mixer into an exact pass240 kernel ABI (`update_sound`) and a private RCProAm SPI-VRAM ABI (`update_sound_rcproam`). See `docs/PASS133_STOCK_CUSTOM_MIXER_SPLIT.md`.
+++Pass 134 leaves the stable Mode23 diagnostic shell unchanged and isolates the sound path. Plain `make` now uses the ordinary Uzebox VSYNC mixer. `make adpcm4` selects the MegaBomber-derived ADPCM4 path with explicit GPIOR/split-SPI initialization. See `docs/PASS134_AUDIO_ISOLATION.md`.
++ 
++ Build from the conventional project root:
++ 
++diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/default/Makefile rcp134/RCProAm/default/Makefile
++--- rcp133/RCProAm/default/Makefile	2026-09-29 05:42:59.230273538 +0000
+++++ rcp134/RCProAm/default/Makefile	2026-09-29 06:05:30.637267307 +0000
++@@ -9,6 +9,11 @@
++ CC = avr-gcc
++ INFO = ../gameinfo.properties
++ 
+++# Default pass134 diagnostic uses the ordinary Uzebox VSYNC mixer so the
+++# video/HSync shell can be verified independently of the ADPCM4 scheduler.
+++# Build `make adpcm4` to exercise the MegaBomber-derived mixer path.
+++RCPROAM_ADPCM4 ?= 0
+++
++ # Standard placement when this directory is copied to uzebox/demos/RcProAm/.
++ KERNEL_DIR = ../../../kernel
++ UZEBIN_DIR ?= ../../../bin/
++@@ -17,7 +22,13 @@
++ # include ../videoModeRcProAm/videoMode.def.h through -I".." below.
++ KERNEL_OPTIONS = -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=videoModeRcProAm
++ KERNEL_OPTIONS += -DINTRO_LOGO=0 -DSCROLLING=0 -DCENTER_ADJUSTMENT=0
+++ifeq ($(RCPROAM_ADPCM4),1)
++ KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=0
+++KERNEL_OPTIONS += -DRCPROAM_ADPCM4=1
+++else
+++KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_VSYNC -DSOUND_CHANNEL_5_ENABLE=0
+++KERNEL_OPTIONS += -DRCPROAM_ADPCM4=0
+++endif
++ KERNEL_OPTIONS += -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DUART=0
++ KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=1
++ KERNEL_OPTIONS += -DRCPROAM_VM_RAM_TILES=24
++@@ -42,14 +53,20 @@
++ HEX_EEPROM_FLAGS += --set-section-flags=.eeprom="alloc,load"
++ HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
++ 
++-# The stock sound-engine objects are intentionally absent.  The exact
++-# MegaBomber ADPCM4 is split into two assembly objects:
++-#   Stock  - exact pass240 update_sound ABI for kernel hsync_pulse.
++-#   Vram   - private update_sound_rcproam ABI for the future 240px SPI raster.
++-# The silent runtime backs both for this video-mode smoke test.
++-OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o spiram.o \
++-          RcProAm.o rcproam_spivram_mode.o videoModeRcProAm.o \
++-          soundMixerSpiRamAdpcm4Stock.o soundMixerSpiRamAdpcm4Vram.o adpcm4_runtime_stub.o soundCompat.o
+++BASE_OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o spiram.o \
+++               RcProAm.o rcproam_spivram_mode.o videoModeRcProAm.o
+++
+++ifeq ($(RCPROAM_ADPCM4),1)
+++# MegaBomber-derived path. The stock ABI services the ordinary kernel HSyncs;
+++# the private ABI is retained for the future 240px SPI-VRAM active raster.
+++AUDIO_OBJECTS = soundMixerSpiRamAdpcm4Stock.o soundMixerSpiRamAdpcm4Vram.o \
+++                adpcm4_runtime_stub.o soundCompat.o
+++else
+++# Trusted diagnostic path: use the ordinary Uzebox VSYNC mixer and sound engine.
+++AUDIO_OBJECTS = uzeboxSoundEngine.o uzeboxSoundEngineCore.o
+++endif
+++
+++OBJECTS = $(BASE_OBJECTS) $(AUDIO_OBJECTS)
++ 
++ INCLUDES = -I"$(KERNEL_DIR)" -I".." -I"../videoModeRcProAm" -I"../scanlineMixer"
++ 
++@@ -73,6 +90,12 @@
++ videoModeRcProAm.o: ../videoModeRcProAm/videoMode.c ../videoModeRcProAm/videoMode.h ../rcproam_spivram_mode.h
++ 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
++ 
+++uzeboxSoundEngine.o: $(KERNEL_DIR)/uzeboxSoundEngine.c
+++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+++
+++uzeboxSoundEngineCore.o: $(KERNEL_DIR)/uzeboxSoundEngineCore.s
+++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+++
++ soundMixerSpiRamAdpcm4Stock.o: ../scanlineMixer/soundMixerSpiRamAdpcm4Stock.s ../scanlineMixer/generated/spiram_adpcm4_music_lut.inc ../scanlineMixer/generated/spiram_adpcm4_aux_lut.inc
++ 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
++ 
++@@ -106,13 +129,22 @@
++ 	@echo
++ 	@avr-size -C --mcu=$(MCU) $(TARGET)
++ 
+++adpcm4:
+++	$(MAKE) clean
+++	$(MAKE) RCPROAM_ADPCM4=1 all
+++
+++stock-audio:
+++	$(MAKE) clean
+++	$(MAKE) RCPROAM_ADPCM4=0 all
+++
++ validate:
++ 	python3 ../tools/validate_build_layout.py
++ 	python3 ../tools/validate_pass128_startup.py
++ 	python3 ../tools/validate_pass131_mode23_shell.py
++ 	python3 ../tools/validate_pass133_mixer_split.py
+++	python3 ../tools/validate_pass134_audio_isolation.py
++ 
++-.PHONY: all clean size validate
+++.PHONY: all clean size validate adpcm4 stock-audio
++ clean:
++ 	-rm -rf $(OBJECTS) $(GAME).elf $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze $(GAME).map dep/*
++ 
++diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/default/Makefile.pass133 rcp134/RCProAm/default/Makefile.pass133
++--- rcp133/RCProAm/default/Makefile.pass133	1970-01-01 00:00:00.000000000 +0000
+++++ rcp134/RCProAm/default/Makefile.pass133	2026-09-29 06:04:27.905450762 +0000
++@@ -0,0 +1,119 @@
+++###########################
+++# R.C. Pro-Am Uzebox port
+++###########################
+++
+++PROJECT = RcProAm
+++GAME = RcProAm
+++MCU = atmega644
+++TARGET = $(GAME).elf
+++CC = avr-gcc
+++INFO = ../gameinfo.properties
+++
+++# Standard placement when this directory is copied to uzebox/demos/RcProAm/.
+++KERNEL_DIR = ../../../kernel
+++UZEBIN_DIR ?= ../../../bin/
+++
+++# VIDEO_MODE=0 is Uzebox's normal custom-video-mode mechanism.  defines.h will
+++# include ../videoModeRcProAm/videoMode.def.h through -I".." below.
+++KERNEL_OPTIONS = -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=videoModeRcProAm
+++KERNEL_OPTIONS += -DINTRO_LOGO=0 -DSCROLLING=0 -DCENTER_ADJUSTMENT=0
+++KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=0
+++KERNEL_OPTIONS += -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DUART=0
+++KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=1
+++KERNEL_OPTIONS += -DRCPROAM_VM_RAM_TILES=24
+++
+++COMMON = -mmcu=$(MCU)
+++
+++CFLAGS = $(COMMON)
+++CFLAGS += -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os
+++CFLAGS += -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder
+++CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
+++CFLAGS += $(KERNEL_OPTIONS)
+++
+++ASMFLAGS = $(COMMON)
+++ASMFLAGS += $(CFLAGS)
+++ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
+++
+++LDFLAGS = $(COMMON)
+++LDFLAGS += -Wl,-Map=$(GAME).map -Wl,-gc-sections
+++
+++HEX_FLASH_FLAGS = -R .eeprom
+++HEX_EEPROM_FLAGS = -j .eeprom
+++HEX_EEPROM_FLAGS += --set-section-flags=.eeprom="alloc,load"
+++HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
+++
+++# The stock sound-engine objects are intentionally absent.  The exact
+++# MegaBomber ADPCM4 is split into two assembly objects:
+++#   Stock  - exact pass240 update_sound ABI for kernel hsync_pulse.
+++#   Vram   - private update_sound_rcproam ABI for the future 240px SPI raster.
+++# The silent runtime backs both for this video-mode smoke test.
+++OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o spiram.o \
+++          RcProAm.o rcproam_spivram_mode.o videoModeRcProAm.o \
+++          soundMixerSpiRamAdpcm4Stock.o soundMixerSpiRamAdpcm4Vram.o adpcm4_runtime_stub.o soundCompat.o
+++
+++INCLUDES = -I"$(KERNEL_DIR)" -I".." -I"../videoModeRcProAm" -I"../scanlineMixer"
+++
+++all: $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
+++
+++uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s ../videoModeRcProAm/videoMode.def.h ../videoModeRcProAm/videoModeCore.s ../videoModeRcProAm/videoModeRcProAmSpiVram.s ../videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s
+++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+++
+++uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c ../videoModeRcProAm/videoMode.def.h ../videoModeRcProAm/videoMode.h
+++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+++
+++spiram.o: $(KERNEL_DIR)/spiram.s
+++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+++
+++RcProAm.o: ../RcProAm.c ../rcproam_spivram_mode.h ../videoModeRcProAm/videoMode.h
+++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+++
+++rcproam_spivram_mode.o: ../rcproam_spivram_mode.c ../rcproam_spivram_mode.h
+++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+++
+++videoModeRcProAm.o: ../videoModeRcProAm/videoMode.c ../videoModeRcProAm/videoMode.h ../rcproam_spivram_mode.h
+++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+++
+++soundMixerSpiRamAdpcm4Stock.o: ../scanlineMixer/soundMixerSpiRamAdpcm4Stock.s ../scanlineMixer/generated/spiram_adpcm4_music_lut.inc ../scanlineMixer/generated/spiram_adpcm4_aux_lut.inc
+++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+++
+++soundMixerSpiRamAdpcm4Vram.o: ../scanlineMixer/soundMixerSpiRamAdpcm4Vram.s
+++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+++
+++adpcm4_runtime_stub.o: ../audio/adpcm4_runtime_stub.c
+++	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+++
+++soundCompat.o: ../audio/soundCompat.s
+++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+++
+++$(TARGET): $(OBJECTS)
+++	$(CC) $(LDFLAGS) $(OBJECTS) -o $(TARGET)
+++
+++%.hex: $(TARGET)
+++	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+++
+++%.eep: $(TARGET)
+++	-avr-objcopy $(HEX_EEPROM_FLAGS) -O ihex $< $@ || exit 0
+++
+++%.lss: $(TARGET)
+++	avr-objdump -h -S $< > $@
+++
+++$(GAME).uze: $(GAME).hex
+++	-$(UZEBIN_DIR)packrom $(GAME).hex $@ $(INFO)
+++
+++# Always use avr-libc's MCU-aware summary so Linux/WSL builds print the
+++# traditional Uzebox memory report (Program/Data bytes and percentages).
+++size: $(TARGET)
+++	@echo
+++	@avr-size -C --mcu=$(MCU) $(TARGET)
+++
+++validate:
+++	python3 ../tools/validate_build_layout.py
+++	python3 ../tools/validate_pass128_startup.py
+++	python3 ../tools/validate_pass131_mode23_shell.py
+++	python3 ../tools/validate_pass133_mixer_split.py
+++
+++.PHONY: all clean size validate
+++clean:
+++	-rm -rf $(OBJECTS) $(GAME).elf $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze $(GAME).map dep/*
+++
+++-include $(shell mkdir -p dep 2>/dev/null) $(wildcard dep/*)
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/docs/PASS134_AUDIO_ISOLATION.md rcp134/RCProAm/docs/PASS134_AUDIO_ISOLATION.md
+--- rcp133/RCProAm/docs/PASS134_AUDIO_ISOLATION.md	1970-01-01 00:00:00.000000000 +0000
++++ rcp134/RCProAm/docs/PASS134_AUDIO_ISOLATION.md	2026-09-29 06:06:37.473905672 +0000
+@@ -0,0 +1,28 @@
++# Pass 134 - audio-path isolation
++
++Hardware result from pass133:
++
++- SPI startup passed (brief blue diagnostic);
++- the stable pass131 white raster disappeared when the exact MegaBomber pass240 `update_sound` became the kernel mixer;
++- one visibly displaced scanline appeared in the lower half and the following VSYNC interval stayed horizontally displaced.
++
++Pass134 therefore stops changing the video shell and isolates the audio side.
++
++## Default build
++
++Plain `make` uses the ordinary Uzebox VSYNC mixer and the unchanged pass131 128-pixel white diagnostic raster. This is the control build. It should establish whether the stock kernel HSync/VSYNC cadence is clean with this custom video mode.
++
++## ADPCM4 alternate build
++
++`make adpcm4` rebuilds with the MegaBomber-derived mixer split from pass133. Its startup now also matches the production scanline-audio initialization more closely:
++
++- `GPIOR0 = 0`
++- `GPIOR1 = 0`
++- `GPIOR2 = 0` (scheduler phase/epoch)
++- split SPI transaction flag cleared
++- staged fetch flag cleared
++- PA4 forced high before scanline service
++
++The hardware GPIOR registers are not `.bss`; relying on reset/programmer/bootloader state here was incorrect.
++
++No video-shell timing constants were changed in this pass.
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/tools/validate_build_layout.py rcp134/RCProAm/tools/validate_build_layout.py
+--- rcp133/RCProAm/tools/validate_build_layout.py	2026-09-29 04:44:31.630017098 +0000
++++ rcp134/RCProAm/tools/validate_build_layout.py	2026-09-29 06:06:37.258608952 +0000
+@@ -5,8 +5,6 @@
+ mk=(ROOT/'default/Makefile').read_text()
+ defh=(ROOT/'videoModeRcProAm/videoMode.def.h').read_text()
+ glue=(ROOT/'videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s').read_text()
+-obj=re.search(r'OBJECTS\s*=.*?(?:\n\n|\Z)',mk,re.S)
+-objtext=obj.group(0) if obj else ''
+ checks={
+     'traditional default/Makefile exists': (ROOT/'default/Makefile').is_file(),
+     'project root remains RCProAm': ROOT.name=='RCProAm',
+@@ -17,8 +15,8 @@
+     'custom mode def names ASM source': '#define VMODE_ASM_SOURCE "videoModeRcProAm/videoModeCore.s"' in defh,
+     'custom mode function selected': '#define VMODE_FUNC sub_video_mode_rcproam' in defh,
+     'mixer timing overrides are 224/62': '#define AUDIO_OUT_HSYNC_CYCLES 224' in defh and '#define AUDIO_OUT_VSYNC_CYCLES 62' in defh,
+-    'stock sound core is not linked': 'uzeboxSoundEngineCore.o' not in objtext,
+-    'MegaBomber ADPCM4 mixer is linked': 'soundMixerSpiRamAdpcm4Vram.o' in mk,
++    'stock diagnostic sound core is available': 'uzeboxSoundEngineCore.o' in mk,
++    'MegaBomber ADPCM4 alternate build is available': 'soundMixerSpiRamAdpcm4Vram.o' in mk,
+     'SPI RAM assembly is linked': 'spiram.o' in mk,
+     'conventional full-frame hsync shell': 'WAIT r16,1345' in glue and 'rcall hsync_pulse' in glue,
+     'standard full-frame handoff': 'SYNC_FLAG_VSYNC' in glue and '_SFR_MEM_ADDR(TIFR1)' in glue,
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/tools/validate_pass134_audio_isolation.py rcp134/RCProAm/tools/validate_pass134_audio_isolation.py
+--- rcp133/RCProAm/tools/validate_pass134_audio_isolation.py	1970-01-01 00:00:00.000000000 +0000
++++ rcp134/RCProAm/tools/validate_pass134_audio_isolation.py	2026-09-29 06:06:36.497918442 +0000
+@@ -0,0 +1,25 @@
++#!/usr/bin/env python3
++from pathlib import Path
++ROOT=Path(__file__).resolve().parents[1]
++mk=(ROOT/'default/Makefile').read_text()
++defh=(ROOT/'videoModeRcProAm/videoMode.def.h').read_text()
++vm=(ROOT/'videoModeRcProAm/videoMode.c').read_text()
++checks={
++    'default build selects stock-audio diagnostic': 'RCPROAM_ADPCM4 ?= 0' in mk,
++    'default uses Uzebox VSYNC mixer': 'MIXER_TYPE_VSYNC' in mk,
++    'stock Uzebox sound objects available': 'uzeboxSoundEngine.o uzeboxSoundEngineCore.o' in mk,
++    'ADPCM4 remains selectable': 'RCPROAM_ADPCM4=1' in mk and 'adpcm4:' in mk,
++    'ADPCM4 objects isolated to alternate branch': 'soundMixerSpiRamAdpcm4Stock.o soundMixerSpiRamAdpcm4Vram.o' in mk,
++    'stock build keeps kernel audio timings': '#if RCPROAM_ADPCM4' in defh and '#define HSYNC_USABLE_CYCLES 230' in defh,
++    'ADPCM4 build restores 224/62 contract': '#define AUDIO_OUT_HSYNC_CYCLES 224' in defh and '#define AUDIO_OUT_VSYNC_CYCLES 62' in defh,
++    'GPIOR0 explicitly initialized': 'GPIOR0=0;' in vm,
++    'GPIOR1 explicitly initialized': 'GPIOR1=0;' in vm,
++    'GPIOR2 phase explicitly initialized': 'GPIOR2=0;' in vm,
++    'split transaction state explicitly closed': 'spiram_adpcm_spi_transaction_open=0;' in vm,
++    'staged fetch state explicitly cleared': 'spiram_adpcm_spi_fetch_valid=0;' in vm,
++    'SPI RAM CS explicitly deselected': 'PORTA |= _BV(PA4);' in vm,
++}
++failed=[k for k,v in checks.items() if not v]
++for k,v in checks.items(): print(('PASS ' if v else 'FAIL ')+k)
++if failed: raise SystemExit(1)
++print(f'PASS {len(checks)} pass134 audio-isolation checks')
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/videoModeRcProAm/videoMode.c rcp134/RCProAm/videoModeRcProAm/videoMode.c
+--- rcp133/RCProAm/videoModeRcProAm/videoMode.c	2026-09-29 04:42:59.770040549 +0000
++++ rcp134/RCProAm/videoModeRcProAm/videoMode.c	2026-09-29 06:05:32.583619274 +0000
+@@ -10,12 +10,20 @@
+ volatile uint8_t rcproam_vm_diag_color;
+ static uint8_t font_tile_index;
+ 
++#ifndef RCPROAM_ADPCM4
++#define RCPROAM_ADPCM4 0
++#endif
++
++#if RCPROAM_ADPCM4
+ /* ADPCM state supplied by audio/adpcm4_runtime_stub.c. */
+ extern volatile uint8_t spiram_adpcm_music_accumulator;
+ extern volatile uint8_t spiram_adpcm_sfx_accumulator;
+ extern volatile uint8_t spiram_adpcm_music_volume;
+ extern volatile uint8_t spiram_adpcm_sfx_volume;
+ extern volatile uint8_t spiram_adpcm_spi_enabled;
++extern volatile uint8_t spiram_adpcm_spi_transaction_open;
++extern volatile uint8_t spiram_adpcm_spi_fetch_valid;
++#endif
+ 
+ void InitializeVideoMode(void){
+     rcproam_vm_ready=0;
+@@ -38,14 +46,24 @@
+     DDRB |= _BV(DDB7)|_BV(DDB5);
+     RcProAmVmResetRamTiles();
+ 
+-    /* Silent but correctly centered decoder state for the buildable video
+-     * test.  Replacing adpcm4_runtime_stub.c with MegaBomber's real ADPCM4
+-     * runtime activates the exact same mixer without changing the raster. */
++#if RCPROAM_ADPCM4
++    /* MegaBomber's mixer phase is hardware state, not .bss.  Its production
++     * initializer explicitly clears all three GPIOR registers and split-SPI
++     * bookkeeping before scanline service starts.  Do the same here so a HEX
++     * programmer and the UZE bootloader cannot start in different phases. */
++    GPIOR0=0;
++    GPIOR1=0;
++    GPIOR2=0;
++    spiram_adpcm_spi_transaction_open=0;
++    spiram_adpcm_spi_fetch_valid=0;
++    PORTA |= _BV(PA4);
++
+     spiram_adpcm_music_accumulator=128;
+     spiram_adpcm_sfx_accumulator=128;
+     spiram_adpcm_music_volume=0;
+     spiram_adpcm_sfx_volume=0;
+     spiram_adpcm_spi_enabled=0;
++#endif
+ }
+ 
+ void VideoModeVsync(void){
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp133/RCProAm/videoModeRcProAm/videoMode.def.h rcp134/RCProAm/videoModeRcProAm/videoMode.def.h
+--- rcp133/RCProAm/videoModeRcProAm/videoMode.def.h	2026-09-29 02:59:35.000000000 +0000
++++ rcp134/RCProAm/videoModeRcProAm/videoMode.def.h	2026-09-29 06:05:31.654310247 +0000
+@@ -20,11 +20,18 @@
+ #define SPRITES_ENABLED 0
+ #define CYCLES_PER_PIXELS 6
+ 
+-/* The project uses the pass-240 MegaBomber custom ADPCM4 mixer.  The stock
+- * inline-mixer constants are not applicable to this mixer, so override them
+- * after defines.h has selected this custom video mode. */
++/* Pass134 defaults to the normal Uzebox VSYNC mixer for the white-raster
++ * diagnostic.  Only the explicit ADPCM4 build overrides the kernel audio timing
++ * constants with the MegaBomber pass240 contract. */
++#ifndef RCPROAM_ADPCM4
++#define RCPROAM_ADPCM4 0
++#endif
++#if RCPROAM_ADPCM4
+ #undef AUDIO_OUT_HSYNC_CYCLES
+ #undef AUDIO_OUT_VSYNC_CYCLES
+ #define AUDIO_OUT_HSYNC_CYCLES 224
+ #define AUDIO_OUT_VSYNC_CYCLES 62
+ #define HSYNC_USABLE_CYCLES 224
++#else
++#define HSYNC_USABLE_CYCLES 230
++#endif
