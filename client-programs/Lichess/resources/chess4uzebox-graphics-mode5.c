@@ -2,7 +2,7 @@
 // menu
 // TileWidth:6
 // TileHeight:8
-// TileCount:205 
+// TileCount:205
 
 const char menu[] PROGMEM ={
 /* tile 0 */
@@ -2152,7 +2152,7 @@ const char menu_screen[2 + 40 * 28] PROGMEM=
 // thinking
 // TileWidth:6
 // TileHeight:8
-// TileCount:35 
+// TileCount:35
 
 const char thinking[] PROGMEM ={
 /* tile 0 */
@@ -2524,7 +2524,7 @@ const char thinking_map[2 + 40 * 2] PROGMEM=
 // game
 // TileWidth:6
 // TileHeight:8
-// TileCount:201 
+// TileCount:201
 
 const char game[] PROGMEM ={
 /* tile 0 */
@@ -4654,4 +4654,3 @@ const char game_promotion[2 + 14 * 5] PROGMEM=
   158,171,171,171,172,172,172,171,171,171,172,172,172,158,
   169,143,143,143,143,143,143,143,143,143,143,143,143,170
 };
-

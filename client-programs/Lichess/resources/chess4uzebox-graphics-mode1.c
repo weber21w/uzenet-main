@@ -2,7 +2,7 @@
 // game
 // TileWidth:6
 // TileHeight:8
-// TileCount:255 
+// TileCount:255
 
 const char game[] PROGMEM ={
 /* tile 0 */
@@ -2674,7 +2674,7 @@ const char game_characters[2 + 24 * 1] PROGMEM=
 // menu
 // TileWidth:6
 // TileHeight:8
-// TileCount:205 
+// TileCount:205
 
 const char menu[] PROGMEM ={
 /* tile 0 */
@@ -4824,7 +4824,7 @@ const char menu_screen[2 + 40 * 28] PROGMEM=
 // thinking
 // TileWidth:6
 // TileHeight:8
-// TileCount:35 
+// TileCount:35
 
 const char thinking[] PROGMEM ={
 /* tile 0 */
@@ -5191,4 +5191,3 @@ const char thinking_map[2 + 40 * 2] PROGMEM=
    25, 26, 27, 23, 28, 29, 30, 31, 32, 33,  0,  0,  0,  0,  0,  0,  0,  0,  0,
     0,  0
 };
-

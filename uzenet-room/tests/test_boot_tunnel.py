@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Real Room + Identity + TLS regression, using only temporary local state."""
 from pathlib import Path
+import fcntl
 import os
 import json
 import socket
@@ -67,7 +68,15 @@ def result_at(device, expected):
     while time.monotonic() < deadline:
         result = device / 'active/result'
         if result.exists() and result.read_text() == expected:
-            return
+            # Room writes the durable result before releasing the device lock.
+            # A following queue() must wait for both parts of completion.
+            with (device / 'lock').open('rb') as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    pass
+                else:
+                    return
         time.sleep(.01)
     raise AssertionError((expected, result.read_text() if result.exists() else 'missing result'))
 

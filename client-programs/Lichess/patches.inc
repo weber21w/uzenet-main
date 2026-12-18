@@ -36,18 +36,18 @@
 
 
 
-const char bass[] PROGMEM ={	
+const char bass[] PROGMEM ={
 	0,PC_WAVE,6,
-	0,PC_ENV_SPEED,-50, 
+	0,PC_ENV_SPEED,-50,
 	0,PATCH_END
 };
-const char lead[] PROGMEM ={	
+const char lead[] PROGMEM ={
 	0,PC_ENV_SPEED,-20,
 	0,PC_NOISE_PARAMS,2,
 	1,PC_ENV_VOL,0,
 	2,PC_ENV_VOL,0xff,
-	0,PC_NOISE_PARAMS,3, 
-	0,PATCH_END  
+	0,PC_NOISE_PARAMS,3,
+	0,PATCH_END
 };
 
 
@@ -56,7 +56,7 @@ const char lead[] PROGMEM ={
 // SOUND EFFECTS
 
 //FX: Moving around board
-const char fx00[] PROGMEM ={ 
+const char fx00[] PROGMEM ={
 0,PC_WAVE,8,
 0,PC_ENV_VOL,0xE0,
 0,PC_ENV_SPEED,-20,
@@ -68,7 +68,7 @@ const char fx00[] PROGMEM ={
 };
 
 //FX: Can't move to location
-const char fx01[] PROGMEM ={ 
+const char fx01[] PROGMEM ={
 0,PC_WAVE,5,
 0,PC_ENV_VOL,0xa0,
 0,PC_PITCH,35,
@@ -77,12 +77,12 @@ const char fx01[] PROGMEM ={
 };
 
 //FX: Select square
-const char fx02[] PROGMEM ={ 
+const char fx02[] PROGMEM ={
 0,PC_WAVE,4,
 0,PC_ENV_VOL,0xD0,
 0,PC_PITCH,60,
-0,PC_TREMOLO_LEVEL,0x90,     
-0,PC_TREMOLO_RATE,60, 
+0,PC_TREMOLO_LEVEL,0x90,
+0,PC_TREMOLO_RATE,60,
 2,PC_NOTE_UP,6,
 2,PC_NOTE_UP,6,
 1,PC_NOTE_UP,6,
@@ -93,7 +93,7 @@ const char fx02[] PROGMEM ={
 };
 
 //FX: Error move (move not valid)
-const char fx03[] PROGMEM ={ 
+const char fx03[] PROGMEM ={
 0,PC_WAVE,5,
 0,PC_ENV_VOL,0xa0,
 0,PC_PITCH,40,
@@ -104,17 +104,17 @@ const char fx03[] PROGMEM ={
 };
 
 //FX: REMOTE MOVE RECEIVED
-const char fx04[] PROGMEM ={ 
+const char fx04[] PROGMEM ={
 0,PC_ENV_SPEED,-5,
 0,PC_WAVE,8,
-0,PC_TREMOLO_LEVEL,0xa0,     
-0,PC_TREMOLO_RATE,50, 
+0,PC_TREMOLO_LEVEL,0xa0,
+0,PC_TREMOLO_RATE,50,
 0,PC_PITCH,70,
 0,PATCH_END
 };
 
 //FX: CAPTURE OPPONENT
-const char fx05[] PROGMEM ={ 
+const char fx05[] PROGMEM ={
 0,PC_WAVE,4,
 0,PC_ENV_VOL,0xa0,
 0,PC_ENV_SPEED,-10,
@@ -124,20 +124,20 @@ const char fx05[] PROGMEM ={
 1,PC_NOTE_UP,1,
 1,PC_NOTE_UP,1,
 1,PC_NOTE_UP,1,
-//0,PC_TREMOLO_LEVEL,0xa0,     
-//0,PC_TREMOLO_RATE,50, 
+//0,PC_TREMOLO_LEVEL,0xa0,
+//0,PC_TREMOLO_RATE,50,
 5,PC_PITCH,40,
 0,PC_ENV_VOL,0xff,
 0,PC_WAVE,1,
 0,PC_ENV_SPEED,-10,
-0,PC_TREMOLO_LEVEL,0xa0,     
-0,PC_TREMOLO_RATE,50, 
+0,PC_TREMOLO_LEVEL,0xa0,
+0,PC_TREMOLO_RATE,50,
 //5,PC_NOTE_CUT,0,
-0,PATCH_END 
+0,PATCH_END
 };
 
 //FX: PROMOTION OF PAWN
-const char fx06[] PROGMEM ={ 
+const char fx06[] PROGMEM ={
 0,PC_WAVE,8,
 0,PC_ENV_SPEED,10,
 0,PC_ENV_VOL,0x20,
@@ -149,62 +149,62 @@ const char fx06[] PROGMEM ={
 5,PC_PITCH,70,
 5,PC_PITCH,75,
 5,PC_PITCH,77,
-0,PC_TREMOLO_LEVEL,0xa0,     
-0,PC_TREMOLO_RATE,50, 
+0,PC_TREMOLO_LEVEL,0xa0,
+0,PC_TREMOLO_RATE,50,
 0,PC_ENV_SPEED,-10,
 0,PATCH_END
 };
 
 //FX: CHECK
-const char fx07[] PROGMEM ={ 
+const char fx07[] PROGMEM ={
 
 0,PC_WAVE,0,
 0,PC_ENV_SPEED,-5,
 
 0,PC_PITCH,72,
-2,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
+2,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
 
 
 2,PC_NOTE_DOWN,10,
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
 
 
 2,PC_NOTE_DOWN,2,
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
 
 
 2,PC_NOTE_DOWN,10,
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
 
 2,PC_NOTE_DOWN,5,
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
 
 2,PC_NOTE_DOWN,5,
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
-1,PC_NOTE_UP,2, 
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
+1,PC_NOTE_UP,2,
 
 1,PC_NOTE_CUT,0,
 
@@ -212,39 +212,39 @@ const char fx07[] PROGMEM ={
 };
 
 //FX: CHECKMATE
-const char fx08[] PROGMEM ={ 
+const char fx08[] PROGMEM ={
 0,PC_WAVE,3,
 0,PC_PITCH,86,
-2,PC_NOTE_DOWN,10, 
-2,PC_NOTE_DOWN,8, 
-2,PC_NOTE_DOWN,6, 
-2,PC_NOTE_DOWN,4, 
-2,PC_NOTE_DOWN,2, 
- 
-0,PC_PITCH,66, 
-2,PC_NOTE_UP,5, 
-2,PC_NOTE_DOWN,2, 
-2,PC_NOTE_UP,5, 
+2,PC_NOTE_DOWN,10,
+2,PC_NOTE_DOWN,8,
+2,PC_NOTE_DOWN,6,
+2,PC_NOTE_DOWN,4,
+2,PC_NOTE_DOWN,2,
 
-2,PC_NOTE_UP,5, 
-2,PC_NOTE_DOWN,2, 
-2,PC_NOTE_UP,5, 
+0,PC_PITCH,66,
+2,PC_NOTE_UP,5,
+2,PC_NOTE_DOWN,2,
+2,PC_NOTE_UP,5,
 
-0,PC_ENV_SPEED,-8,  
+2,PC_NOTE_UP,5,
+2,PC_NOTE_DOWN,2,
+2,PC_NOTE_UP,5,
 
-4,PC_NOTE_UP,5, 
-4,PC_NOTE_DOWN,5, 
-4,PC_NOTE_UP,5, 
-4,PC_NOTE_DOWN,5, 
+0,PC_ENV_SPEED,-8,
+
 4,PC_NOTE_UP,5,
-4,PC_NOTE_DOWN,5, 
+4,PC_NOTE_DOWN,5,
+4,PC_NOTE_UP,5,
+4,PC_NOTE_DOWN,5,
+4,PC_NOTE_UP,5,
+4,PC_NOTE_DOWN,5,
 4,PC_NOTE_UP,5,
 1,PC_NOTE_CUT,0,
-0,PATCH_END 
+0,PATCH_END
 };
 
 //FX: STALEMATE
-const char fx09[] PROGMEM ={ 
+const char fx09[] PROGMEM ={
 0,PC_WAVE,6,
 0,PC_ENV_SPEED,-5,
 0,PATCH_END
@@ -261,7 +261,7 @@ const struct PatchStruct patches[] PROGMEM = {
 {1,NULL,bass,0,0},
 {0,NULL,bass,0,0},
 {0,NULL,bass,0,0},
-{1,NULL,bass,0,0}, 
+{1,NULL,bass,0,0},
 {0,NULL,bass,0,0},
 {1,NULL,bass,0,0},
 {1,NULL,bass,0,0},
@@ -292,8 +292,7 @@ const struct PatchStruct patches[] PROGMEM = {
 {0,NULL,fx04,0,0},
 {0,NULL,fx05,0,0},
 {0,NULL,fx06,0,0},
-{0,NULL,fx07,0,0}, 
+{0,NULL,fx07,0,0},
 {0,NULL,fx08,0,0},
 {0,NULL,fx09,0,0}
 };
-
