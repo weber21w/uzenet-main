@@ -1,0 +1,14 @@
+default/obj/
+default/obj256*/
+default/*.elf
+default/*.hex
+default/*.map
+default/*.uze
+data/
+__pycache__/
+*.pyc
+default/obj-live-world/
+default/obj-live-fast/
+default/obj-live-hot/
+default/obj-live-owned/
+default/obj-live-mode13/

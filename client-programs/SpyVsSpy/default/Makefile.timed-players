@@ -1,0 +1,25 @@
+# Source-clock-qualified player input/overlap work. Static-room UZE unchanged.
+.DEFAULT_GOAL := test
+.NOTPARALLEL:
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+PY65_PATH ?= $(firstword $(wildcard $(UZEBOX_ROOT)/demos/Gauntlet/build/python))
+REFERENCE_FLAGS = $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+FLAGS = --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+.PHONY: all test assets base players summary
+all: test
+assets:
+	$(MAKE) -f Makefile.source-phase assets
+	$(PYTHON) -B ../tools/generate_timed_players.py $(REFERENCE_FLAGS)
+base: assets
+	$(MAKE) -f Makefile.source-phase test
+players: base
+	$(PYTHON) -B ../tools/check_timed_players.py $(FLAGS)
+# Revalidate existing completed proofs without rerunning emulation.
+summary: assets
+	$(PYTHON) -B ../tools/summarize_timed_players.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+test: players summary

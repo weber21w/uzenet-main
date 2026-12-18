@@ -1,0 +1,41 @@
+# Resident source RAM, ordinary-line timing, and continuous SPI scanout proofs.
+.DEFAULT_GOAL := test
+.NOTPARALLEL:
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+PY65_PATH ?= $(firstword $(wildcard $(UZEBOX_ROOT)/demos/Gauntlet/build/python))
+REFERENCE ?= ../data/reference
+REFERENCE_FLAGS = $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+FLAGS = --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+.PHONY: assets base format phase apu services players actions ai world aliases renderer raster live profile summary test
+assets:
+	$(MAKE) -f Makefile.timed-world assets
+	$(MAKE) -f Makefile.live-owned assets
+base: assets
+	$(MAKE) -f Makefile.timed-world test
+format: assets
+	$(PYTHON) -B ../tools/verify_timed_tail.py
+phase: assets
+	$(PYTHON) -B ../tools/check_source_phase_lines.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+apu: assets
+	$(PYTHON) -B ../tools/check_apu_fast.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+services players actions ai world: format
+	$(PYTHON) -B ../tools/check_timed_tail.py $(FLAGS) --suite $@
+aliases: actions
+	$(PYTHON) -B ../tools/check_timed_tail_aliases.py $(FLAGS)
+renderer: assets
+	$(PYTHON) -B ../tools/check_owned_render.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" --reference "$(REFERENCE)"
+raster: assets
+	$(PYTHON) -B ../tools/check_owned_video.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+live:
+	$(MAKE) -f Makefile.live-owned test
+profile: live
+	$(PYTHON) -B ../tools/profile_owned_work.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+# Revalidate the completed, hash-bound observations without rerunning emulation.
+summary: format
+	$(PYTHON) -B ../tools/summarize_timed_tail.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+test: base phase apu services players actions ai world aliases renderer raster profile summary

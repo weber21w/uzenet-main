@@ -1,0 +1,41 @@
+# Native source-derived NMI timing; separate from the static-room executable.
+.DEFAULT_GOAL := test
+.NOTPARALLEL:
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+PY65_PATH ?= $(firstword $(wildcard $(UZEBOX_ROOT)/demos/Gauntlet/build/python))
+REFERENCE_FLAGS = $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+FLAGS = --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+.PHONY: all test assets nmi edges work summary
+all: test
+assets:
+	$(MAKE) -f Makefile assets
+	$(PYTHON) -B ../tools/generate_source_nmi.py $(REFERENCE_FLAGS)
+nmi: assets
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 0 --stop 250 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 250 --stop 500 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 500 --stop 750 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 750 --stop 1000 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 1000 --stop 1250 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 1250 --stop 1500 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 1500 --stop 1750 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 1750 --stop 2000 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 2000 --stop 2250 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 2250 --stop 2500 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 2500 --stop 2750 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 2750 --stop 3000 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 3000 --stop 3250 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 3250 --stop 3500 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 3500 --stop 3750 --resume
+	$(PYTHON) -B ../tools/check_source_nmi.py $(FLAGS) --start 3750 --resume
+edges: assets
+	$(PYTHON) -B ../tools/check_source_nmi_edges.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+work: assets
+	$(PYTHON) -B ../tools/check_source_work_live.py $(FLAGS)
+summary: assets
+	$(PYTHON) -B ../tools/summarize_source_nmi.py --emulator "$(EMULATOR)" $(REFERENCE_FLAGS)
+test: nmi edges work summary

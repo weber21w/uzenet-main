@@ -1,0 +1,30 @@
+# Seeded NTSC PPU/CPU phase and native work/NMI integration proofs.
+.DEFAULT_GOAL := test
+.NOTPARALLEL:
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+PY65_PATH ?= $(firstword $(wildcard $(UZEBOX_ROOT)/demos/Gauntlet/build/python))
+REFERENCE_FLAGS = $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+FLAGS = --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+.PHONY: all test assets base phase work expiry summary
+all: test
+assets:
+	$(MAKE) -f Makefile.source-nmi assets
+	$(PYTHON) -B ../tools/prepare_source_phase.py
+	$(PYTHON) -B -c 'from pathlib import Path; from hashlib import sha256; from urllib.request import urlopen; p=Path("../data/reference-source-phase/sources/Mesen-LICENSE"); raw=p.read_bytes() if p.exists() else urlopen("https://raw.githubusercontent.com/SourMesen/Mesen2/b9fa69ddc6d0a331fb103fdb5eef6904305703c2/LICENSE",timeout=20).read(); assert sha256(raw).hexdigest()=="8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"; p.write_bytes(raw)'
+base: assets
+	$(MAKE) -f Makefile.source-nmi test
+phase: assets
+	$(PYTHON) -B ../tools/check_source_phase.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+work: base phase
+	$(PYTHON) -B ../tools/check_phase_work.py $(FLAGS)
+expiry: base phase
+	$(PYTHON) -B ../tools/check_phase_work.py $(FLAGS) --expiry-delay
+# Collect existing bound proofs without repeating emulator runs.
+summary: assets
+	$(PYTHON) -B ../tools/summarize_source_phase.py --emulator "$(EMULATOR)" $(REFERENCE_FLAGS)
+test: work expiry summary

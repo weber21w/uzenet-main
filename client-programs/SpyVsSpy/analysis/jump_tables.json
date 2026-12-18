@@ -1,0 +1,10 @@
+[
+  {"dispatch": "8DAA", "table": "8DAE", "count": 4, "evidence": "8D96/8D9B load interleaved words into $5E/$5F; four words precede first target $8DB6"},
+  {"dispatch": "8F59", "table": "8F65", "count": 17, "evidence": "8F47/8F4C load interleaved words into $5E/$5F; 17 words end at first handler $8F87"},
+  {"dispatch": "C9EF", "table": "C9F3", "count": 4, "evidence": "C9DD/C9E2 load interleaved words; four words end at first handler $C9FB"},
+  {"dispatch": "CCAE", "table": "CCB5", "count": 4, "evidence": "CC9C/CCA1 load interleaved words; four words end at first handler $CCBD"},
+  {"dispatch": "D196", "table": "D1B1", "count": 8, "evidence": "D16D-D19D iterate exactly eight bits; D184/D189 load interleaved words"},
+  {"dispatch": "F277", "table": "F27B", "count": 14, "evidence": "F265/F26A load interleaved words; table ends at existing code $F297; runtime index range still requires capture validation"},
+  {"dispatch": "F2C2", "table": "F2C6", "count": 10, "evidence": "F2B0/F2B5 load interleaved words; ten words precede code $F2DA; runtime index range still requires capture validation"},
+  {"dispatch": "91F4", "table": "91F8", "count": 29, "evidence": "91E2/91E7 load interleaved words; 29 words precede helper $9232; source command-byte bounds need capture validation"}
+]

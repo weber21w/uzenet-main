@@ -1,0 +1,46 @@
+# GBC extraction, source-routine verification and native live locomotion slice.
+.DEFAULT_GOAL := all
+PYTHON ?= python3
+M14_ROOT ?= ../../../../uzebox-master/demos/M14Test
+GBC_DEPS ?= ../../../../uzebox-master/demos/Shadowgate/default/gbc-deps
+PACKROM ?= ../../../../uzebox-master/bin/packrom
+EMULATOR ?= ../../../../cuzebox-ex/cuzebox
+.PHONY: all assets reference verify raster-test scene compositor compositor-test logic-assets logic-test collision-assets collision-test rooms-assets rooms-test live-assets live live-test
+all: assets verify
+assets:
+	$(PYTHON) -B ../tools/gbc_port.py extract
+	$(PYTHON) -B ../tools/gbc_port.py engine --engine "$(M14_ROOT)"
+reference: assets
+	$(PYTHON) -B ../tools/gbc_port.py reference --deps "$(GBC_DEPS)"
+verify:
+	$(PYTHON) -B ../tools/gbc_port.py verify
+raster-test: reference
+	$(PYTHON) -B ../tools/check_gbc_mode14.py --engine "$(M14_ROOT)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)"
+scene: reference
+	$(PYTHON) -B ../tools/gbc_scene.py --deps "$(GBC_DEPS)"
+compositor: scene
+	$(PYTHON) -B ../tools/check_gbc_compositor.py --engine "$(M14_ROOT)" --packrom "$(PACKROM)" --build-only
+compositor-test: scene
+	$(PYTHON) -B ../tools/check_gbc_compositor.py --engine "$(M14_ROOT)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --profile
+	$(PYTHON) -B ../tools/check_gbc_compositor.py --engine "$(M14_ROOT)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --cache-stress 3
+logic-assets: reference
+	$(PYTHON) -B ../tools/gbc_logic_assets.py
+logic-test: logic-assets
+	$(PYTHON) -B ../tools/check_gbc_logic.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)"
+collision-assets: logic-assets
+	$(PYTHON) -B ../tools/gbc_collision.py
+collision-test: collision-assets
+	$(PYTHON) -B ../tools/check_gbc_collision.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)"
+rooms-assets: collision-assets
+	$(PYTHON) -B ../tools/gbc_rooms.py
+rooms-test: rooms-assets
+	$(PYTHON) -B ../tools/check_gbc_rooms.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)"
+live-assets: rooms-assets
+	$(PYTHON) -B ../tools/gbc_live_assets.py
+live: live-assets
+	$(PYTHON) -B ../tools/check_gbc_live.py --engine "$(M14_ROOT)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --build-only
+live-test: live-assets
+	$(PYTHON) -B ../tools/check_gbc_rooms.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)"
+	$(PYTHON) -B ../tools/check_gbc_logic.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)"
+	$(PYTHON) -B ../tools/check_gbc_collision.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)"
+	$(PYTHON) -B ../tools/check_gbc_live.py --engine "$(M14_ROOT)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)"

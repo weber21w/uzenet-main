@@ -1,0 +1,15 @@
+#pragma once
+#define SPY_SPARSE_FRAME_HEADER 64
+#define SPY_SPARSE_FRAME_OFFSETS 64
+#define SPY_SPARSE_FRAME_PALETTES (64+241*2)
+#define SPY_SPARSE_FRAME_PIXELS (SPY_SPARSE_FRAME_PALETTES+60)
+/* Stable 64-entry OAM: at most 64*16*2 composite cell-rows, even in
+ * 8x16 mode. 240*(4+32*2) + 2*2048 = 20416 encoded pixel bytes. */
+#define SPY_SPARSE_MAX_PIXEL_BYTES 20416
+#define SPY_SPARSE_FRAME_BYTES (SPY_SPARSE_FRAME_PIXELS+SPY_SPARSE_MAX_PIXEL_BYTES)
+#define SPY_SPARSE_FRAME0 0x15924 /* after native PPU and raw OAM publication */
+#define SPY_SPARSE_FRAME1 (SPY_SPARSE_FRAME0+SPY_SPARSE_FRAME_BYTES)
+#define SPY_SPARSE_FRAME_END (SPY_SPARSE_FRAME1+SPY_SPARSE_FRAME_BYTES)
+#if SPY_SPARSE_FRAME_END > 0x20000
+#error Sparse frame allocation exceeds current 128 KiB SPI RAM
+#endif

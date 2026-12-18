@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Compare controller/graphics source work with autonomous native NMIs.
+
+Original ROM work runs without injected video waits or shortened fade loops.
+Every foreground work and I/O record is checked through counted FNV-1a64
+digests, with complete source/device/video/phase state and register results.
+Input pin streams are explicit fixtures; physical controller latch latency,
+power-on synchronization, raster coexistence and playable gameplay are open.
+"""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import random
+import struct
+import sys
+from apu_live import Primary
+from check_audio_bus import read_regions,write_regions
+from check_fat import build,write_memory
+from check_phase_work import Bus as PhaseBus,Phase
+from check_source_phase import packet
+from generate_timed_services import generate,ENTRIES,TABLES
+from mainloop_oracle import WorkEmulator
+from rom import ROOT,Rom,source_rom,write_if_changed
+from timed_services_vectors import cases
+import check_nmi
+
+
+def h(p):return sha256(Path(p).read_bytes()).hexdigest()
+
+
+class Digest:
+    def __init__(self):self.value=0xcbf29ce484222325;self.count=0
+    def add(self,record):
+        for b in record:self.value=((self.value^b)*0x100000001b3)&0xffffffffffffffff
+        self.count+=1
+    def state(self):return struct.pack('<QI',self.value,self.count)
+
+
+class Pads:
+    def __init__(self,pads,events,start):self.live=bytearray(pads);self.shift=bytearray(4);self.strobe=0;self.index=0;self.events=events;self.start=start
+    def io(self,time,kind,addr,value=0):
+        delta=(time-self.start)&0xffffffff
+        while self.index<len(self.events) and self.events[self.index][0]<=delta:
+            self.live[:]=self.events[self.index][1];self.index+=1
+        if kind:
+            old=self.strobe;self.strobe=value&1
+            if old and not self.strobe:self.shift[:]=self.live
+            return 0
+        if self.strobe:self.shift[:]=self.live
+        p=addr-0x4016;v=0x40|(self.shift[p]>>7)|((self.shift[p+2]>>7)<<1)
+        for i in (p,p+2):self.shift[i]=(self.shift[i]<<1|1)&255
+        return v
+    def state(self):return bytes(self.live+self.shift)+bytes([self.strobe,self.index,len(self.events)])
+
+
+class Bus(PhaseBus):
+    def __init__(self,*args,pads,**kwargs):super().__init__(*args,**kwargs);self.pads=pads
+    def __getitem__(self,address):
+        if isinstance(address,int):
+            if address<0x2000:address&=2047
+            if address in (0x4016,0x4017):
+                time=self.event(0,address,0);return self.pads.io(time,0,address)
+        return super().__getitem__(address)
+    def __setitem__(self,address,value):
+        if isinstance(address,int):
+            if address<0x2000:address&=2047
+            if address>=0x8000:return
+            if address==0x4016:
+                time=self.event(1,address,value);self.pads.io(time,1,address,value);return
+        super().__setitem__(address,value)
+
+
+def original(MPU,rom,primary,exe,index,spec):
+    rng=random.Random(0x80a6e663+index);primary.reset();start=0xfffffff0 if index%7==0 else 0;primary.time=start
+    device=bytes([0x88,0,0,0,0,0,0,0])+primary.state();before=spec['before']
+    scan,dot=(241,0) if index%4==0 else (240,340-(index//4%110)*3)
+    phase_initial=packet(scan=scan,dot=dot,frame=2+(index&1),ctrl=0x88,mask=0x1e,alignment=index%4,time=start,cycles=0)[:27]
+    phase=Phase(exe,phase_initial);pads=Pads(spec['pads'],spec['events'],start)
+    video=rng.randbytes(2048)+bytes(32)+bytes([0x1e,0,0,0])+rng.randbytes(256)
+    bus=Bus(rom,before,video,device,primary,start,phase=phase,pads=pads);cpu=MPU(memory=bus,pc=spec['entry']);bus.cpu=cpu
+    cpu.a=spec['a'];cpu.x=spec['x'];cpu.y=spec['y'];cpu.p=0x20|spec['carry'];cpu.sp=0xfd;bus[0x1fe:0x200]=[255,0x6f]
+    work=Digest();bus_digest=Digest();pcs=set();branches=set();dispatches=set();events=0;handler_steps=0;selected=0;work_cycles=0;wait_steps=0
+    try:
+        while cpu.pc!=0x7000:
+            pc=cpu.pc;prior=cpu.processorCycles;bus.pc=pc;cpu.step();cycles=cpu.processorCycles-prior
+            phase.sync((start+cpu.processorCycles)&0xffffffff)
+            work.add(struct.pack('<HBBI',pc,cycles,cpu.a,(start+cpu.processorCycles)&0xffffffff));pcs.add(pc);work_cycles+=cycles
+            if pc in TABLES:dispatches.add((pc,cpu.pc))
+            opcode=rom.prg[pc-0x8000]
+            if opcode in (0xf0,0xd0,0x30,0x10):branches.add((pc,cpu.pc!=pc+2))
+            if pc in (0x910a,0x8ff2):wait_steps+=1
+            assert work.count<2000000,(spec['name'],'reference observation bound',hex(cpu.pc))
+            while phase.state[22]:
+                selected=next((b for b in check_nmi.PRIORITY if bus[7]&b),0)
+                phase.command(0,4);cpu.nmi();events+=1;assert events<4096
+                saved_pc=bus[0x100+((cpu.sp+2)&255)]|(bus[0x100+((cpu.sp+3)&255)]<<8)
+                while True:
+                    bus.pc=cpu.pc;cpu.step();handler_steps+=1;phase.sync((start+cpu.processorCycles)&0xffffffff)
+                    assert not phase.state[22],('nested source NMI outside qualification',spec['name'])
+                    if cpu.pc==saved_pc:break
+                primary.sync((start+cpu.processorCycles)&0xffffffff)
+        for raw,bus_pc in zip(bus.io,bus.pcs):bus_digest.add(raw+struct.pack('<H',bus_pc))
+        picture=bytes(bus.nametables)+bytes(bus.palette)+bytes([bus.mask])+struct.pack('<H',bus.address)+bytes([selected])+bus.oam
+        return dict(before=before,video=video,device=device,phase_before=phase_initial,after=bytes(bus[:2048]),video_after=picture,
+            device_after=bus.device(),phase_after=phase.state,start=start,end=(start+cpu.processorCycles)&0xffffffff,
+            events=events,handler_steps=handler_steps,work=work.state(),bus=bus_digest.state(),work_cycles=work_cycles,
+            work_count=work.count,bus_count=bus_digest.count,wait_steps=wait_steps,pads_after=pads.state(),
+            registers=(cpu.a,cpu.x,cpu.y,cpu.p&1,bool(cpu.p&2),bool(cpu.p&128)),pcs=pcs,branches=branches,dispatches=dispatches,last_pc=pc)
+    finally:phase.close()
+
+
+def main(args):
+    if args.py65_path:sys.path.insert(0,str(Path(args.py65_path).resolve()))
+    from py65.devices.mpu6502 import MPU
+    generated=generate(MPU);base_dir=ROOT/'data/tests/source-nmi';base=json.loads((base_dir/'fixture.json').read_text())
+    for p,digest in base['inputs'].items():assert h(p)==digest,p
+    phase_path=ROOT/'data/tests/source-phase/report.json';phase_report=json.loads(phase_path.read_text());assert phase_report['passed']
+    for p,digest in phase_report['sources'].items():assert h(ROOT/p)==digest,p
+    sources=tuple(p for p in base['signature']['sources'] if p!='tests/source_nmi_fixture.S')+(
+        'src/source_phase.S','src/source_phase_bridge.S','src/source_phase_work.S','src/timed_service_io.S',str(generated.relative_to(ROOT)),
+        'tests/timed_services_fixture.S')
+    names={pc:f'spy_timed_{name}_{pc:04x}' for pc,name in ENTRIES.items()}
+    flags=('-DSPY_BANKED_STATE=1','-I../src','-I../tests',
+        '-Wl,-Tdata=0x800900,--wrap=spy_source_io_time,--wrap=spy_source_clock_advance,--wrap=spy_timed_nmi_cpu_read,--wrap=spy_timed_nmi_cpu_write,--wrap=spy_timed_nmi_abort,--wrap=spy_timed_nmi_apply_8066,--wrap=spy_timed_service_instruction',
+        '-Wl,'+','.join('--undefined='+n for n in ('test_timed_services',*names.values())))
+    elf,symbols=build(args,'timed-services',sources,flags);d=elf.parent;a=lambda n:symbols[n]&65535
+    inputs=dict(base['inputs'])
+    for p in (*sources,'src/source_phase.h','src/timed_services.h','tools/check_timed_services.py',
+              'tools/timed_services_vectors.py','tools/generate_timed_services.py','tools/check_phase_work.py',
+              'data/native/timed-services/manifest.json','data/reference-source-phase/methods.inc'):
+        inputs[str((ROOT/p).resolve())]=h(ROOT/p)
+    rom=Rom.read(source_rom());rows=list(cases(rom))
+    if args.match:rows=[r for r in rows if args.match in r['name']]
+    if args.limit:rows=rows[:args.limit]
+    results=[];digest=sha256();abi=set();replays=0;pcs=set();branches=set();dispatches=set();edges=[]
+    with Primary(base_dir/'reference-live') as primary,WorkEmulator(args.emulator,elf.with_suffix('.uze'),d/'emulator') as emu:
+        def stop(n):emu.command(f'RUN_TO {symbols[n]//2}');emu.wait()
+        stop('main');emu.command('SD_RESET');stop('call_ready');emu.command('WRITE_MEM IO 110 0 0 0')
+        assert a('__bss_end')<0xd1c and a('spy_oam')==0xd1c and a('spy_line_admission')==0xe34
+        payload=(ROOT/'data/SpyVsSpy.dat').read_bytes();guards=[]
+        for lo,hi in ((len(payload),0x10000),(0x10800,0x15000),(0x15924,0x18000),(0x18800,0x20000)):
+            raw=bytes((i*73+(i>>9)+31)&255 for i in range(lo,hi));write_memory(emu,'SPIRAM',lo,raw);guards.append((lo,raw))
+        internal=[]
+        for lo,hi in ((a('__bss_end'),0xd1c),(0xe1c,0xe34),(0xed4,0x1000)):
+            raw=bytes((i*29+53)&255 for i in range(lo,hi));write_memory(emu,'SRAM',lo,raw);internal.append((lo,raw))
+        for index,spec in enumerate(rows):
+            print('Checking timed service',index+1,len(rows),spec['name'],flush=True)
+            row=original(MPU,rom,primary,ROOT/'data/reference-source-phase/reference',index,spec);target=names[spec['entry']]
+            stream=b''.join(struct.pack('<I',time)+value for time,value in spec['events']);assert len(stream)<=2048
+            def setup(clear_context=True):
+                stop('call_run');regions=[('SPIRAM',0x10000,row['before']),('SPIRAM',0x15000,row['video']),('SPIRAM',0x18000,stream),
+                    ('SRAM',a('spy_device_context'),row['device']),('SRAM',a('spy_source_clock_context'),struct.pack('<IIBBH',row['start'],0,0,0,0)),
+                    ('SRAM',a('spy_timed_nmi_context'),bytes(5)),('SRAM',a('spy_timed_ppu_high'),b'\0'),
+                    ('SRAM',a('spy_source_phase_context'),row['phase_before']+bytes(2)),
+                    ('SRAM',a('service_target'),struct.pack('<H',symbols[target]//2)+bytes([spec['a'],spec['x'],spec['y'],spec['carry']])+bytes(7)),
+                    ('SRAM',a('service_work_hash'),Digest().state()+Digest().state()+bytes(10)),
+                    ('SRAM',a('service_pad_state'),spec['pads']+bytes(6)+bytes([len(spec['events'])])+struct.pack('<I',row['start'])+bytes(8)),
+                    ('SRAM',a('call_target'),struct.pack('<H',symbols['test_timed_services']//2)+bytes(7))]
+                if clear_context:regions.append(('SRAM',a('spy_timed_services_context'),bytes(3)))
+                write_regions(emu,regions)
+            setup()
+            if target not in abi:
+                stop(target);before=emu.command('READ_REGS');emu.command('STEP_OUT');emu.wait();after=emu.command('READ_REGS')
+                for r in (*range(2,18),28,29):assert before['regs'][r]==after['regs'][r],(target,'ABI',r)
+                assert after['regs'][1]==0;abi.add(target)
+            def observe():
+                stop('call_done');vals,regs=read_regions(emu,[('SRAM',a('call_status'),1),('SPIRAM',0x10000,2048),('SPIRAM',0x15000,2340),
+                    ('SRAM',a('spy_device_context'),60),('SRAM',a('spy_source_clock_context'),12),('SRAM',a('spy_source_phase_context'),29),
+                    ('SRAM',a('service_events'),2),('SRAM',a('service_results'),5),('SRAM',a('service_work_hash'),24),
+                    ('SRAM',a('spy_timed_services_context'),3),('SRAM',a('service_pad_state'),11)])
+                assert vals[0]==b'\0',(spec['name'],'status',vals[0])
+                expected=row['after'];assert vals[1][:0x160]+vals[1][0x200:]==expected[:0x160]+expected[0x200:],(spec['name'],'RAM',[(i,x,y) for i,(x,y) in enumerate(zip(vals[1],expected)) if x!=y and (i<0x160 or i>=0x200)][:12])
+                assert vals[2]==row['video_after'],(spec['name'],'video',[(i,x,y) for i,(x,y) in enumerate(zip(vals[2],row['video_after'])) if x!=y][:12])
+                assert vals[3]==row['device_after'],(spec['name'],'devices')
+                assert vals[4]==struct.pack('<IIBBH',row['end'],0,0,0,row['last_pc']),(spec['name'],'clock',vals[4].hex(),row['end'])
+                assert vals[5]==row['phase_after']+bytes(2),(spec['name'],'phase')
+                assert int.from_bytes(vals[6],'little')==row['events'],(spec['name'],'events')
+                ao,xo,yo,co,nz=vals[7];assert (ao,xo,yo,co,nz==0,bool(nz&128))==row['registers'],(spec['name'],'registers',vals[7],row['registers'])
+                assert vals[8]==row['work']+row['bus'],(spec['name'],'work/bus digest',vals[8].hex(),(row['work']+row['bus']).hex())
+                assert vals[9]==bytes(3) and vals[10]==row['pads_after'],(spec['name'],'context/input state',vals[10].hex(),row['pads_after'].hex())
+                assert regs['regs'][1]==0;return b''.join(vals)
+            observed=observe()
+            if index%127==0:setup();assert observe()==observed;replays+=1
+            if index==0:
+                for kind,status in (('phase-error',2),('unsupported-foreground-io',2),('reentry',4)):
+                    setup()
+                    if kind=='phase-error':
+                        stop('spy_work_instruction');write_memory(emu,'SRAM',a('spy_source_phase_context')+23,b'\4')
+                    elif kind=='unsupported-foreground-io':
+                        write_memory(emu,'SRAM',a('service_target'),struct.pack('<H',symbols[names[0x8f37]]//2)+bytes([5,0,0,0]))
+                        write_memory(emu,'SPIRAM',0x1006c,b'\0\x40')
+                    else:write_memory(emu,'SRAM',a('spy_timed_services_context'),b'\x34\x12\1')
+                    stop('call_done');assert emu.memory('SRAM',a('call_status'),1)==bytes([status]),kind
+                    context=emu.memory('SRAM',a('spy_timed_services_context'),3)
+                    assert context==(b'\x34\x12\1' if kind=='reentry' else bytes(3)),(kind,context)
+                    assert emu.memory('SRAM',a('spy_phase_operation'),2)==bytes(2),kind
+                    assert emu.command('READ_REGS')['regs'][1]==0
+                    edges.append(kind)
+                    if kind!='reentry':setup(clear_context=False);assert observe()==observed;edges.append('recovery-after-'+kind)
+            digest.update(observed);pcs.update(row['pcs']);branches.update(row['branches']);dispatches.update(row['dispatches'])
+            results.append(dict(name=spec['name'],entry=spec['entry'],a=spec['a'],source_cycles=(row['end']-row['start'])&0xffffffff,
+                work_instructions=row['work_count'],foreground_cycles=row['work_cycles'],nmi_events=row['events'],
+                handler_instructions=row['handler_steps'],bus_accesses=row['bus_count'],wait_poll_instructions=row['wait_steps']))
+            print('PASS:',spec['name'],row['work_count'],'instructions,',row['events'],'derived NMIs',flush=True)
+        assert emu.memory('SPIRAM',0,len(payload))==payload
+        for lo,raw in guards:assert emu.memory('SPIRAM',lo,len(raw))==raw
+        for lo,raw in internal:assert emu.memory('SRAM',lo,len(raw))==raw,('SRAM guard',hex(lo))
+    for p,wanted in inputs.items():assert h(p)==wanted,p
+    report=dict(passed=True,scope=__doc__,tool_sha256=h(__file__),rom_sha256=rom.digest,sources=inputs,
+        fixture_elf_sha256=h(elf),phase_report_sha256=h(phase_path),native_nmi_fixture_sha256=h(base_dir/'fixture.json'),
+        reference_sha256=h(ROOT/'data/reference-source-phase/reference'),emulator_sha256=h(args.emulator),
+        cases=len(rows),snapshot_replays=replays,abi_checked=sorted(abi),results=results,state_digest=digest.hexdigest(),
+        source_pcs=sorted(pcs),branch_outcomes=sorted(branches),dispatch_targets=sorted(dispatches),edge_cases=edges,
+        foreground_instructions=sum(r['work_instructions'] for r in results),phase_derived_nmi_events=sum(r['nmi_events'] for r in results),
+        input_deadlines=False,input_bus_timing=False,input_nmi_duration=False,shortened_source_waits=False,
+        input_device_scope='explicit logical serial pins with source-clocked change events; physical latch latency not qualified',
+        power_on_sync_qualified=False,nested_source_nmi_qualified=False,whole_game_work_covered=False,
+        live_gameplay_integrated=False,physical_irq_qualified=False)
+    write_if_changed(d/('quick-report.json' if args.limit or args.match else 'report.json'),json.dumps(report,indent=2)+'\n')
+    print('PASS: native timed services',len(rows),'cases;',len(pcs),'source instructions covered',flush=True)
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    for n in ('emulator','kernel','packrom'):p.add_argument('--'+n,required=True)
+    p.add_argument('--py65-path');p.add_argument('--avr-prefix',default='avr-');p.add_argument('--limit',type=int);p.add_argument('--match');main(p.parse_args())
