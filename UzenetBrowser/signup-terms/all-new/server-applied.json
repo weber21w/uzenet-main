@@ -1,0 +1,46 @@
+{
+  "applied": true,
+  "version": "2026-12-14-v1",
+  "restarted": [
+    "uzenet-api.service",
+    "uzenet-enroll.service"
+  ],
+  "files": {
+    "api/app.py": {
+      "before": "4bf1f891c1eedbf522715c3977412bb0f5608c149111845f4e6555f217c98008",
+      "after": "40514108b15369a1a26e3dbe36c43567be9e3d1028747f8c633d1632643107d4"
+    },
+    "api/account_store.py": {
+      "before": "e6e5141255f5a936df2bf9f7c8cbafbb46d031d778497d3e9dcb0e0419e1f7a1",
+      "after": "d4d453596afb5795a9bf5de92fa28b97733cb62c0859a53a984d65673967c185"
+    },
+    "api/signup_terms.py": {
+      "before": "8a78cb5ca0afe66cf9f9db0efb27deaab81688833a1e7457df4ff0277a9aa8da",
+      "after": "46e88c62dc2b91650ec0a5986d94957dced2410bf72e25d5bd5ba77b4ea892bc"
+    },
+    "api/uzenet-enroll-server.py": {
+      "before": "fa06647b1eaa17d172ba1499a68451b327da02c12ed20e62d5f8c4990141e43d",
+      "after": "bc9ada9a206bed772c2d414c9adac4ca2381f39003007ab5dbb592a81605156a"
+    },
+    "site/admin/admin.js": {
+      "before": "2bcb5d493aa54322078343f70ce42ae4b145a7b47057364fe0006e0d904ffdd1",
+      "after": "6bc3ccb7a2ae28156acea83394382648348e446bc79d863a85b29cae11d8232d"
+    },
+    "site/admin/index.html": {
+      "before": "742a9cbc43e38869dd02d00ba44482553a371b009dd4be01bcc55cba27433a67",
+      "after": "8e82e833a75379d5c5ef2f9d63bb8445fa66b48ac6210fe0cffc0ceee7be4a6b"
+    },
+    "site/register.html": {
+      "before": "51b038039588b3a5bbdc33979fc5cc8f789d375412a59b45f8f474c95f97d6b0",
+      "after": "70eb579d7afcf4e7e98803f1ccf46d11115febd26f86d65cb17d3ffae7989dd2"
+    },
+    "site/console-agreement.html": {
+      "before": null,
+      "after": "c233d2368b7b8f10108c3357a95ee03cb78c5401102eddb30d5e253938ff9533"
+    },
+    "site/console-agreement.js": {
+      "before": null,
+      "after": "fa671be0084fe07e2d88683531f960d5a393e5decc6dfc744cc4fca084549164"
+    }
+  }
+}

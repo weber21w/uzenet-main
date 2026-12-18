@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>UzeNet console signup agreement</title><link rel="stylesheet" href="/app.css?v=20261020-accounts"></head>
+<body><header class="topbar"><a class="wordmark" href="/">UzeNet</a><nav class="nav"><a href="/register.html">Website signup</a><a href="/account.html">Account</a></nav></header>
+<main class="narrow"><section class="card pageCard">
+<h1>Console signup agreement</h1>
+<p>Before creating an account on your console, read the agreement and confirm it below. Enter the invitation you received, or the TV code shown during guest setup. Then return to UNTool.</p>
+<div id="agreementText" aria-live="polite">Loading the agreement…</div>
+<p class="small"><a id="agreementLink" class="textLink" href="/service-agreement.html" target="_blank" rel="noopener">Read the agreement on its own page</a></p>
+<form id="agreementForm">
+<label class="lbl" for="signupKind">Signup method</label>
+<select class="in" id="signupKind"><option value="invitation">Console invitation or guest TV code</option><option id="emailOption" value="email" hidden disabled>Console email signup</option></select>
+<div id="invitationFields"><label class="lbl" for="invitationCode">Invitation or TV code</label><input class="in" id="invitationCode" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div>
+<div id="emailFields" class="hidden"><label class="lbl" for="signupEmail">Email address entered in UNTool</label><input class="in" id="signupEmail" type="email" maxlength="254" autocomplete="email"><label class="lbl" for="emailCode">Eight-digit console email code</label><input class="in" id="emailCode" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code"><p class="small">Use this only after UNTool sends a console verification email. For ordinary website signup, follow your emailed signup link.</p></div>
+<label class="presenceCheckbox"><input type="checkbox" id="acceptTerms" required> I have read and agree to the service agreement and activity logging notice above.</label>
+<button class="btn primary full" id="acceptButton" disabled>Agree and continue on console</button>
+</form>
+<div class="notice" id="agreementMsg" role="status"></div>
+<div id="approvedInvite" class="newCode hidden"><p>Enter this approved invitation in UNTool's invitation option:</p><output id="approvedCode"></output><p class="small">Keep this invitation private.</p></div>
+</section></main><script src="/console-agreement.js?v=20261215-1"></script></body></html>

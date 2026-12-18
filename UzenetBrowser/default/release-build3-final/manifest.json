@@ -1,0 +1,28 @@
+{
+  "room_rom_id": "UZWEB001",
+  "title": "Uzenet Browser",
+  "file_name": "UZEBROWS.UZE",
+  "build": 3,
+  "version": "0.2.0",
+  "release_date": "2026-12-14",
+  "description": "Server-assisted Uzebox web browsing with 64-column text and eight-color pictures.",
+  "release_notes": "Adds simultaneous joypad, mouse and UzeBus keyboard input using the shared UzeMOD polling sequence, direct text entry and mouse link selection. Production supports four registered users browsing concurrently with isolated sessions. All SD assets remain embedded in one padded UZE. Physical hardware qualification remains pending.",
+  "directory": "uzenet-browser-build3",
+  "sha256": "bbd45caead372d3ff787d5dcb06efba955ece29cda2f81955f71e09e5486b915",
+  "file_size": 67072,
+  "files": {
+    "README.txt": "2bec789593e7ff797871b2c3414bcb852c564ef6b937f6f86c9952fd1f935ea5",
+    "SHA256SUMS.txt": "d2ea3cdb9ff869301598ec4afbb84b2209bb89bee2f0573e7667f22ab75895b5",
+    "UZEBROWS.UZE": "bbd45caead372d3ff787d5dcb06efba955ece29cda2f81955f71e09e5486b915",
+    "browser-home.png": "d5bbc9a968648a5ccc7794c894d35c010250037269d0d7b8f07996c1739b8507",
+    "browser-picture.png": "28fc28b5d02811de5b29a54f8b69ead7efab5478fb06a07a868e4ff22dc5285a",
+    "browser-website.png": "71e72c78461b30a36390f64abc4ed69506117282492510450bd9d4e663325887",
+    "production-cycles.png": "ff3c478d6d4df8ca6b29354e7483b0b0cff446ea272cff82a38d0ed30fa7b358",
+    "server-home.png": "81f6b90933747598c165228c8e776abb611635559cdd7c2f36ef084ecc2dec51",
+    "server-picture.png": "f2f8d1be22631d619d2566ef81fa04adcfdd80644ae66b7d2a85abae4e9a1b5e",
+    "source-reproduction.json": "a02a2b491382fd9154635be6517630fdb404086b191bd381129c6c7d104b8193",
+    "source.tar.gz": "faa62c7694677a01be92bcafe795d947039d246ba2bc1e7584c02db20618b0f2",
+    "validation.json": "69c5d3eef1332e7cf6da0ec1acdc3dd631f025654c7b4b58cbefd2caa4150c2e",
+    "website-validation.json": "d986bc9e4be7be666e8e170a533ad5e62d436cd29345b0e3b9f9ca163e472ed4"
+  }
+}

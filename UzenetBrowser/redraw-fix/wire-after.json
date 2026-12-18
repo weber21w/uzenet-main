@@ -1,0 +1,20 @@
+{
+  "initial_short_page": {
+    "commands": 3,
+    "command_bytes": 99,
+    "uart_bytes": 168,
+    "uart_floor_seconds": 0.175
+  },
+  "type_example_com": {
+    "commands": 11,
+    "command_bytes": 66,
+    "uart_bytes": 319,
+    "uart_floor_seconds": 0.332
+  },
+  "delete_old_tail": {
+    "commands": 1,
+    "command_bytes": 15,
+    "uart_bytes": 38,
+    "uart_floor_seconds": 0.04
+  }
+}

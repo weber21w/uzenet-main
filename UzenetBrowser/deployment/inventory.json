@@ -1,0 +1,282 @@
+{
+  "host": "ip-172-26-3-228",
+  "architecture": "x86_64",
+  "os": "Ubuntu 24.04.4 LTS",
+  "services": {
+    "uzenet-room": {
+      "MainPID": "271579",
+      "MemoryCurrent": "2850816",
+      "WorkingDirectory": "",
+      "User": "uzenet",
+      "Group": "uzenet",
+      "Id": "uzenet-room.service",
+      "ActiveState": "active",
+      "SubState": "running",
+      "FragmentPath": "/etc/systemd/system/uzenet-room.service",
+      "executable": "/usr/local/bin/uzenet-room-server"
+    },
+    "uzenet-identity": {
+      "MainPID": "184206",
+      "MemoryCurrent": "5509120",
+      "WorkingDirectory": "",
+      "User": "uzenet",
+      "Group": "uzenet",
+      "Id": "uzenet-identity.service",
+      "ActiveState": "active",
+      "SubState": "running",
+      "FragmentPath": "/etc/systemd/system/uzenet-identity.service",
+      "executable": "/usr/local/bin/uzenet-identity-server"
+    },
+    "uzenet-api": {
+      "MainPID": "296923",
+      "MemoryCurrent": "70701056",
+      "WorkingDirectory": "/opt/uzenet/uzenet-api",
+      "User": "uzenet",
+      "Group": "uzenet",
+      "Id": "uzenet-api.service",
+      "ActiveState": "active",
+      "SubState": "running",
+      "FragmentPath": "/etc/systemd/system/uzenet-api.service",
+      "executable": "/usr/bin/python3.12"
+    },
+    "uzenet-radio": {
+      "MainPID": "286778",
+      "MemoryCurrent": "6795264",
+      "WorkingDirectory": "/var/lib/uzenet-radio",
+      "User": "uzenet",
+      "Group": "uzenet",
+      "Id": "uzenet-radio.service",
+      "ActiveState": "active",
+      "SubState": "running",
+      "FragmentPath": "/etc/systemd/system/uzenet-radio.service",
+      "executable": "/usr/local/bin/uzenet-radio-server"
+    },
+    "uzenet-unos": {
+      "MainPID": "184218",
+      "MemoryCurrent": "9396224",
+      "WorkingDirectory": "",
+      "User": "uzenet-unos",
+      "Group": "uzenet",
+      "Id": "uzenet-unos.service",
+      "ActiveState": "active",
+      "SubState": "running",
+      "FragmentPath": "/etc/systemd/system/uzenet-unos.service",
+      "executable": "/usr/bin/python3.12"
+    },
+    "uzenet-browser": {
+      "MainPID": "191069",
+      "MemoryCurrent": "20873216",
+      "WorkingDirectory": "/opt/uzenet/uzenet-browser",
+      "User": "uzenet",
+      "Group": "uzenet",
+      "Id": "uzenet-browser.service",
+      "ActiveState": "active",
+      "SubState": "running",
+      "FragmentPath": "/etc/systemd/system/uzenet-browser.service",
+      "executable": "/usr/bin/python3.12"
+    },
+    "uzenet-web": {
+      "MainPID": "0",
+      "MemoryCurrent": "[not set]",
+      "WorkingDirectory": "",
+      "User": "",
+      "Group": "",
+      "Id": "uzenet-web.service",
+      "ActiveState": "inactive",
+      "SubState": "dead",
+      "FragmentPath": ""
+    },
+    "caddy": {
+      "MainPID": "183955",
+      "MemoryCurrent": "25350144",
+      "WorkingDirectory": "",
+      "User": "caddy",
+      "Group": "caddy",
+      "Id": "caddy.service",
+      "ActiveState": "active",
+      "SubState": "running",
+      "FragmentPath": "/usr/lib/systemd/system/caddy.service",
+      "executable": "/usr/bin/caddy"
+    }
+  },
+  "source_roots": [
+    {
+      "root": "/home/ubuntu/releases/guests-20261021/stage",
+      "room_sha256": "a786254bb5fe42e05e3a1f89f63e98964466f1263eefc2cf4af5d4f9b4514f1b"
+    },
+    {
+      "root": "/home/ubuntu/releases/audit-20261024",
+      "room_sha256": "29ea0842b14c93c1bddc02d011fd67537e38b4a5e93c6f7b1fb4a472ff1a6518"
+    },
+    {
+      "root": "/home/ubuntu/releases/audit-20261024/room-audit",
+      "room_sha256": "6784dad12e4047c0eb9be63b61bce065cabdfa338331e574c561d3a2a2b77255"
+    },
+    {
+      "root": "/home/ubuntu/releases/20261020/uzenet-core",
+      "room_sha256": "d14264654043ed68ce9b70d3fca96a1e2bbaf8ea677cea959b8b001cd8eda9fd"
+    },
+    {
+      "root": "/home/ubuntu/releases/20261020/uzenet-core/uzenet-radio",
+      "room_sha256": "4be5c81deeb0106df34193fd4d62b1f0b0a2e5107e0986756c8f9328ec638c62"
+    },
+    {
+      "root": "/home/ubuntu/releases/wolf-tls-20261024",
+      "room_sha256": "5ab846241c44497a61d7e86c32206ceb3eff1d8d103a847ce1e8f478be8e97dd"
+    },
+    {
+      "root": "/home/ubuntu/releases/web-uzespy-20261210/post",
+      "room_sha256": "021e1ace1be2125064748ed51ae281bd37c64b2a918d465aa3147e21712fe4e3"
+    },
+    {
+      "root": "/home/ubuntu/releases/web-uzespy-20261210/pre",
+      "room_sha256": "9c5940a14a29108e8f4a2483014956d29d2ed4dab77d576414d840a2f4229d51"
+    },
+    {
+      "root": "/home/ubuntu/releases/web-uzespy-20261210/baseline",
+      "room_sha256": "2630ccc1bba8bc13cc622bfcd581ef9e4ce5497a5520534ea0db6db5678e13b8"
+    },
+    {
+      "root": "/home/ubuntu/releases/web-uzespy-20261210/candidate",
+      "room_sha256": "10b72ba13ec373f57b6f3f142503e2e761ea06888b1d4216b7fb58a632771560"
+    },
+    {
+      "root": "/home/ubuntu/releases/doom-enable-20261026/candidate",
+      "room_sha256": "f8f5aca19df18523dfc21a8c62d6c4bf7988b456b1df17ee9dd3a99c0fe16b5c"
+    },
+    {
+      "root": "/home/ubuntu/releases/room-bot-close-20261210/baseline",
+      "room_sha256": "10b72ba13ec373f57b6f3f142503e2e761ea06888b1d4216b7fb58a632771560"
+    },
+    {
+      "root": "/home/ubuntu/releases/room-bot-close-20261210/candidate",
+      "room_sha256": "1b1ae1cad0e0477dd26f31e3a67e2dd5f2523d086a5f45c179d64b2da8408b58"
+    },
+    {
+      "root": "/home/ubuntu/releases/radio-relay-drain-20261130/snapshot",
+      "room_sha256": "a9bc6eeee349e01505412fe2f30c8739199eaa1e7b8f0da063ada6ff1fd19001"
+    },
+    {
+      "root": "/home/ubuntu/releases/stud-20261024/room-source",
+      "room_sha256": "b52b40aeb1237b3f933c5ffe371961ccda11a4ad5dbdb0a2eb0118456a08d58f"
+    },
+    {
+      "root": "/home/ubuntu/releases/shared-players-20261209/source",
+      "room_sha256": "2630ccc1bba8bc13cc622bfcd581ef9e4ce5497a5520534ea0db6db5678e13b8"
+    },
+    {
+      "root": "/home/ubuntu/releases/megabomber-ready-20261024/server-base",
+      "room_sha256": "5ab846241c44497a61d7e86c32206ceb3eff1d8d103a847ce1e8f478be8e97dd"
+    },
+    {
+      "root": "/home/ubuntu/releases/bot-push-20261210/bot-baseline",
+      "room_sha256": "f8f5aca19df18523dfc21a8c62d6c4bf7988b456b1df17ee9dd3a99c0fe16b5c"
+    },
+    {
+      "root": "/home/ubuntu/releases/bot-push-20261210/room-baseline",
+      "room_sha256": "1b1ae1cad0e0477dd26f31e3a67e2dd5f2523d086a5f45c179d64b2da8408b58"
+    },
+    {
+      "root": "/home/ubuntu/releases/bot-push-20261210/room-candidate",
+      "room_sha256": "0f557b842476ce852446a86dba76934b3c30c9ac75dd58d9f589e33c37d4cca6"
+    },
+    {
+      "root": "/home/ubuntu/releases/bot-push-20261210/bot-candidate",
+      "room_sha256": "f8f5aca19df18523dfc21a8c62d6c4bf7988b456b1df17ee9dd3a99c0fe16b5c"
+    },
+    {
+      "root": "/home/ubuntu/releases/uzespy-20261021",
+      "room_sha256": "29c934aae86aa8a401d53ffccde4c0e2ec0d17974a9381d8bd382fcaeb754c88"
+    },
+    {
+      "root": "/home/ubuntu/releases/uzespy-20261021/uzenet-radio",
+      "room_sha256": "4be5c81deeb0106df34193fd4d62b1f0b0a2e5107e0986756c8f9328ec638c62"
+    },
+    {
+      "root": "/home/ubuntu/releases/unfs-external-20261209/live-source",
+      "room_sha256": "2630ccc1bba8bc13cc622bfcd581ef9e4ce5497a5520534ea0db6db5678e13b8"
+    },
+    {
+      "root": "/home/ubuntu/releases/unfs-external-20261209/candidate",
+      "room_sha256": "9c5940a14a29108e8f4a2483014956d29d2ed4dab77d576414d840a2f4229d51"
+    },
+    {
+      "root": "/home/ubuntu/releases/remote-help-resume-20261205/source",
+      "room_sha256": "2630ccc1bba8bc13cc622bfcd581ef9e4ce5497a5520534ea0db6db5678e13b8"
+    },
+    {
+      "root": "/home/ubuntu/releases/resend-20261020/uzenet-core",
+      "room_sha256": "d14264654043ed68ce9b70d3fca96a1e2bbaf8ea677cea959b8b001cd8eda9fd"
+    },
+    {
+      "root": "/home/ubuntu/releases/resend-20261020/uzenet-core/uzenet-radio",
+      "room_sha256": "4be5c81deeb0106df34193fd4d62b1f0b0a2e5107e0986756c8f9328ec638c62"
+    },
+    {
+      "root": "/home/ubuntu/releases/puzzle-latency-20261025/stage",
+      "room_sha256": "3f9beef94d33284d1207b770a9d66521d3715431c6c61cd8a692554dc293e732"
+    },
+    {
+      "root": "/home/ubuntu/releases/puzzle-latency-20261025/candidate",
+      "room_sha256": "3f9beef94d33284d1207b770a9d66521d3715431c6c61cd8a692554dc293e732"
+    },
+    {
+      "root": "/home/ubuntu/releases/wide-input-20261024",
+      "room_sha256": "5ab846241c44497a61d7e86c32206ceb3eff1d8d103a847ce1e8f478be8e97dd"
+    },
+    {
+      "root": "/home/ubuntu/releases/rcf1-opacity-20261027/c-reference/uzenet-master",
+      "room_sha256": "f8f5aca19df18523dfc21a8c62d6c4bf7988b456b1df17ee9dd3a99c0fe16b5c"
+    },
+    {
+      "root": "/home/ubuntu/releases/rcf1-opacity-20261027/source/uzenet-master",
+      "room_sha256": "f8f5aca19df18523dfc21a8c62d6c4bf7988b456b1df17ee9dd3a99c0fe16b5c"
+    }
+  ],
+  "paths": {
+    "/run/uzenet/room.sock": {
+      "uid": 997,
+      "gid": 987,
+      "mode": "0o660",
+      "size": 0
+    },
+    "/var/lib/uzenet/accounts.db": {
+      "uid": 997,
+      "gid": 987,
+      "mode": "0o644",
+      "size": 1359306752
+    },
+    "/opt/uzenet/uzenet-api/account_store.py": {
+      "uid": 0,
+      "gid": 0,
+      "mode": "0o644",
+      "size": 114774,
+      "sha256": "eafd697afe2d096a66d67005549bbb26051e14d5cdbead4d24c9734c32b5381a"
+    },
+    "/usr/local/bin/uzenet-room-server": {
+      "uid": 0,
+      "gid": 0,
+      "mode": "0o755",
+      "size": 126272,
+      "sha256": "09f96e42fb1cb3e44f0cfd6bbdd9b12275f5ad6e61c20f81a21a9082db0be5b1"
+    },
+    "/usr/local/bin/uzenet-identity-server": {
+      "uid": 0,
+      "gid": 0,
+      "mode": "0o755",
+      "size": 34416,
+      "sha256": "73c9f9ef6765005ae1eec9b1e628f3e7b4c8d90f363ba08eea00baba9d4815a1"
+    }
+  },
+  "site_roots": [
+    "/var/www/letsencrypt",
+    "/opt/uzenet/uzenet-site"
+  ],
+  "node": "v18.19.1",
+  "python": "Python 3.12.3",
+  "disk": {
+    "total": 61285326848,
+    "used": 29234245632,
+    "free": 32034304000
+  }
+}

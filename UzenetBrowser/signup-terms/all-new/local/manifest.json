@@ -1,0 +1,46 @@
+{
+  "api/app.py": {
+    "before": "25aab9133081c36be57b068755b4fdc72c2a019bce7fd28da930e465e6d93061",
+    "after": "9438db55da129bab5c6b64a9fd50fd267148c08971ba5994d4986cab45a43d26"
+  },
+  "api/account_store.py": {
+    "before": "1ab4bb592030cebf46b7df358a3b04c37a8f9a3499144c18720e31c3f7806f51",
+    "after": "922eaf3d3ca8d1581031a974e6c0874e10ba885dd1a121424f9abe759b6bb533"
+  },
+  "api/uzenet-enroll-server.py": {
+    "before": "d5d99c38a179c0813bb0b5215f448d4cc16567e03b6949bb97a06766db6f782b",
+    "after": "a81a043a421d0975c32fa440fcb8f977afcc005abcb2a68d659d5668626f2b90"
+  },
+  "api/console_accounts.py": {
+    "before": "e27821c01dff85dde68be7f3a916b768f479d8ad6c003ad7a25ce4d743f8ea1c",
+    "after": "5738cbc978c8a20256aa31b82083fa0cd08e3ddbb3a090e10c1abc9fe9287237"
+  },
+  "api/signup_email.py": {
+    "before": "54e8a66a8a7949262d225c01425e3e1c61be41b3943459d9a2dcfbf9d7dfb8a7",
+    "after": "49e736476688dc3240b523a61cc655fc4cde9f89ad715b377b2af9ff85ee35af"
+  },
+  "site/admin/admin.js": {
+    "before": "2bcb5d493aa54322078343f70ce42ae4b145a7b47057364fe0006e0d904ffdd1",
+    "after": "6bc3ccb7a2ae28156acea83394382648348e446bc79d863a85b29cae11d8232d"
+  },
+  "site/admin/index.html": {
+    "before": "742a9cbc43e38869dd02d00ba44482553a371b009dd4be01bcc55cba27433a67",
+    "after": "8e82e833a75379d5c5ef2f9d63bb8445fa66b48ac6210fe0cffc0ceee7be4a6b"
+  },
+  "site/register.html": {
+    "before": "51b038039588b3a5bbdc33979fc5cc8f789d375412a59b45f8f474c95f97d6b0",
+    "after": "70eb579d7afcf4e7e98803f1ccf46d11115febd26f86d65cb17d3ffae7989dd2"
+  },
+  "api/signup_terms.py": {
+    "before": "8a78cb5ca0afe66cf9f9db0efb27deaab81688833a1e7457df4ff0277a9aa8da",
+    "after": "46e88c62dc2b91650ec0a5986d94957dced2410bf72e25d5bd5ba77b4ea892bc"
+  },
+  "site/console-agreement.html": {
+    "before": null,
+    "after": "c233d2368b7b8f10108c3357a95ee03cb78c5401102eddb30d5e253938ff9533"
+  },
+  "site/console-agreement.js": {
+    "before": null,
+    "after": "fa671be0084fe07e2d88683531f960d5a393e5decc6dfc744cc4fca084549164"
+  }
+}

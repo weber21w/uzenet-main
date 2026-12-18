@@ -1,0 +1,32 @@
+{
+  "host": "uzenet.us",
+  "status": "applied-and-verified",
+  "permission": "browser.use",
+  "default_for_new_registered_accounts": true,
+  "registered_accounts": 4,
+  "retroactive_explicit_grants": 4,
+  "registered_accounts_missing_permission": 0,
+  "guests_excluded": true,
+  "account_statuses_preserved": true,
+  "existing_grants_preserved": true,
+  "later_admin_revocations_preserved": true,
+  "migration": "browser_defaults_v1",
+  "migration_audit_records": 1,
+  "source_before_sha256": "e03023241c8717986945777639691764608424ea9d4d06a367d3e4f0eb509f06",
+  "source_after_sha256": "acbd0efedbbed0908ec7b4ad09210305226b1f8163648d637face8dc4f929b42",
+  "payload_sha256": "0ca47be93da7cce234d0be8e11fd327cfcb08937e0bc7cf55558d73d96c99f40",
+  "maintenance_release": "/opt/uzenet/releases/browser-defaults-20261214",
+  "stage": "/home/ubuntu/releases/browser-defaults-20261214-stage",
+  "restarted": [
+    "uzenet-api"
+  ],
+  "all_eight_services_active": true,
+  "public_api_health": 200,
+  "anonymous_account_access": 401,
+  "validation": {
+    "permission_policy_tests": 6,
+    "deployment_helper_tests": 3,
+    "shared_integration_checks": "passed; all seven local shared files match applied manifest",
+    "legacy_full_registration_test": "Existing strict config assertion fails against both original and updated baselines before permission assertions; no full-suite pass claimed"
+  }
+}

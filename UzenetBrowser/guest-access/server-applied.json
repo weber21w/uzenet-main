@@ -1,0 +1,36 @@
+{
+  "applied": true,
+  "release": "/opt/uzenet/releases/uzebrowser-20261215-guests",
+  "previous_frontend": "/opt/uzenet/releases/uzebrowser-20261214-inline/frontend",
+  "restarted": [
+    "uzenet-browser.service"
+  ],
+  "bridge": {
+    "bridge.py": {
+      "before": "4db25bbf2ba7eac8e995bca8835332a8a57009d8e71126a3c2d50a8a4864dc54",
+      "after": "d657dd46e0481796c5560013389c1789c23d2f1e76fe593d0b32b01f28f9d3e4"
+    },
+    "guests.py": {
+      "before": "ba21eb2c963de8d4ca3055b59c35904f0c32d4561bca9850b8eb631720760808",
+      "after": "558d4bc0277c9e5ea8ca9c16dc3c3ae2d09f42b622372b8cc05cad0663f1412b"
+    }
+  },
+  "frontend_sha256": {
+    "index.html": "d12c4f41fd8701670309bb577b2e53e4a8053a761db855463e5b810521e0cfec",
+    "app.js": "83751d7b92deb93157f799a7264cce1986ceeeea06e98e75b9dcd8e687044cbf",
+    "uzenet.js": "b18a11e5a263110236f68b4ab7342f691874cc8b9edd9abb460203e5aa07759c",
+    "cuzebox.js": "8611fbd84839f8026dfe53568bacbd04cf77f8efa96cecc11302657ea4c9099c",
+    "cuzebox.wasm": "ddd9086b7be3b665f5564dfe0f955f4996c1276c82cf42325f644bfdfa562b73",
+    "build.json": "0118cda867b0a3c00653807dfa6823e52c373788bfc784cd7be5302ff915c760",
+    "source.tar.gz": "663f91cc85937af1a071ff0d17ce6e5c9692435b86baaad41ffba354a104e02e",
+    "frontend-source.tar.gz": "8c11cdbc27f80b93d5b6b86da05467d16a98a0d0010906c0668578ea7b347ce0"
+  },
+  "source": {
+    "release": "uzenet-browser-guests-20261215",
+    "rom_unchanged": true,
+    "sha256": {
+      "source.tar.gz": "589b295941323ad615f4b4923051439c8d9af9dcefe044d7cfac13e6a5994ad9",
+      "README.txt": "f2ffef2818b3da763cf0d245e1563c3979e5dba417a56cb077a5a405a92733bc"
+    }
+  }
+}

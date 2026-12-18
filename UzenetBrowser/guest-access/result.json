@@ -1,0 +1,40 @@
+{
+  "status": "active-and-publicly-verified",
+  "verified_at": "2026-12-15T07:34:15.778Z",
+  "preview": "https://uzenet.us/try/browser/",
+  "frontend_release": "/opt/uzenet/releases/uzebrowser-20261215-guests",
+  "rom_build": 3,
+  "rom_unchanged": true,
+  "guest_access": {
+    "enabled": true,
+    "explicit_action": "Browse as guest",
+    "permissions": [
+      "room.use",
+      "browser.use",
+      "browser.guest"
+    ],
+    "ip_starts_per_hour": 30,
+    "shared_max_browser_sessions": 4,
+    "idle_seconds": 300,
+    "certificate_revoked_on_disconnect": true,
+    "separate_browser_agreement": false
+  },
+  "checks": {
+    "guest_policy_tests": 5,
+    "chromium_server_tests": 17,
+    "inline_unit_tests": 4,
+    "local_guest_wasm_avr_chromium_e2e": true,
+    "public_anonymous_guest_wasm_avr": true,
+    "inline_bytes_compared": 4608,
+    "enlarged_bytes_compared": 13824,
+    "full_64_character_line_verified": true,
+    "public_frontend_hashes": 8,
+    "source_artifacts_verified": 4
+  },
+  "restarted": [
+    "uzenet-browser.service"
+  ],
+  "physical_hardware_tested": false,
+  "rollback_files": "/opt/uzenet/releases/uzebrowser-20261215-guests/rollback",
+  "previous_frontend": "/opt/uzenet/releases/uzebrowser-20261214-inline/frontend"
+}

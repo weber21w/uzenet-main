@@ -1,0 +1,8 @@
+{
+  "release": "uzenet-browser-guests-20261215",
+  "rom_unchanged": true,
+  "sha256": {
+    "source.tar.gz": "589b295941323ad615f4b4923051439c8d9af9dcefe044d7cfac13e6a5994ad9",
+    "README.txt": "f2ffef2818b3da763cf0d245e1563c3979e5dba417a56cb077a5a405a92733bc"
+  }
+}

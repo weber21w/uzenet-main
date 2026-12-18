@@ -1,0 +1,46 @@
+{
+  "host": "uzenet.us",
+  "release_date": "2026-12-14",
+  "status": "active-and-publicly-verified",
+  "release": "/opt/uzenet/releases/uzebrowser-20261214-build1",
+  "upload_stage": "/home/ubuntu/releases/uzebrowser-20261214-build1-stage",
+  "payload_sha256": "237681b8a5054551d56f10b6ec3589deb64ff84c302831cfd7bda775e1ee20b6",
+  "rom": {
+    "id": 40,
+    "room_rom_id": "UZWEB001",
+    "build": 1,
+    "version": "0.1.0",
+    "bytes": 67072,
+    "sha256": "b13c84e0f3c5f8ef614c5bcf972e22e263e5ae23932cf3ca1fc824ab81ef0987",
+    "download": "https://uzenet.us/api/roms/40/download",
+    "downloads_page": "https://uzenet.us/roms.html#uzenet-browser"
+  },
+  "restarted": ["uzenet-identity", "uzenet-room", "uzenet-api", "uzenet-web"],
+  "also_verified_active": ["uzenet-radio", "uzenet-unos", "uzenet-browser", "caddy"],
+  "browser": {
+    "enabled": true,
+    "tunnel": 11,
+    "permission": "browser.use",
+    "room_sidecars": 8,
+    "user": "uzenet-web",
+    "group": "uzenet",
+    "maximum_sessions": 1,
+    "memory_limit_bytes": 536870912,
+    "restarts_at_verification": 0,
+    "chromium_sandbox": true
+  },
+  "checks": [
+    "Production-composed Identity and Room permission/routing contracts passed",
+    "Six installed activation targets match staged file hashes",
+    "JavaScript, image encoding, public HTTPS and Room socket canary passed under production systemd restrictions",
+    "Public API health and official catalog passed",
+    "API download retains all 67072 bytes and matches release SHA256",
+    "All nine public release assets match reviewed manifest hashes",
+    "Downloads card references official ROM 40",
+    "Private online pre-publication SQLite backup quick_check returned ok"
+  ],
+  "database_backup": "/opt/uzenet/releases/uzebrowser-20261214-build1/pre-publication/accounts.db",
+  "rollback": "sudo python3 /home/ubuntu/releases/uzebrowser-20261214-build1-stage/UzenetBrowser/deployment/upgrade.py rollback --release /opt/uzenet/releases/uzebrowser-20261214-build1",
+  "rollback_scope": "Runtime files, units, browser link and targeted AppArmor profile; catalog publication and account database remain separate",
+  "physical_hardware_qualification": "pending"
+}

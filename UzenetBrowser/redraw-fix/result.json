@@ -1,0 +1,87 @@
+{
+  "status": "active-and-publicly-verified",
+  "verified_at": "2026-12-15T08:06:50.268Z",
+  "build": 4,
+  "client_version": "0.3.0",
+  "server_version": "0.4.0",
+  "rom_sha256": "0928c727d22357cd3923dacb5468e5421ea972b835816a11276083fda00164ff",
+  "rom_bytes": 67072,
+  "download": "https://uzenet.us/api/roms/40/download",
+  "runtime_release": "/opt/uzenet/releases/uzebrowser-20261215-redraw",
+  "restarted": [
+    "uzenet-web.service"
+  ],
+  "google_error_reproduced": "page.evaluate: TypeError: Cannot read properties of null (reading nodeType)",
+  "standalone_and_inline_svg_fixed": true,
+  "fresh_google_image_actions_after_fix": 5,
+  "fresh_google_pictures_successfully_captured": 2,
+  "page_content_rows": 26,
+  "permanent_control_rows_removed": 2,
+  "raster_height_preserved": 224,
+  "wire_benchmark_before": {
+    "initial_short_page": {
+      "commands": 3,
+      "command_bytes": 207,
+      "uart_bytes": 276,
+      "uart_floor_seconds": 0.287
+    },
+    "type_example_com": {
+      "commands": 11,
+      "command_bytes": 759,
+      "uart_bytes": 1012,
+      "uart_floor_seconds": 1.054
+    },
+    "delete_old_tail": {
+      "commands": 1,
+      "command_bytes": 69,
+      "uart_bytes": 92,
+      "uart_floor_seconds": 0.096
+    }
+  },
+  "wire_benchmark_after": {
+    "initial_short_page": {
+      "commands": 3,
+      "command_bytes": 99,
+      "uart_bytes": 168,
+      "uart_floor_seconds": 0.175
+    },
+    "type_example_com": {
+      "commands": 11,
+      "command_bytes": 66,
+      "uart_bytes": 319,
+      "uart_floor_seconds": 0.332
+    },
+    "delete_old_tail": {
+      "commands": 1,
+      "command_bytes": 15,
+      "uart_bytes": 38,
+      "uart_floor_seconds": 0.04
+    }
+  },
+  "typing_uart_reduction_percent": 68.5,
+  "glyph_spi_bytes": {
+    "previous": 768,
+    "single_cell": [
+      16,
+      32
+    ],
+    "aligned_full_row": 384
+  },
+  "checks": {
+    "chromium_integration_tests": 19,
+    "redraw_tests": 6,
+    "native_client_integration_tests": 2,
+    "native_display_test": true,
+    "native_production_and_diagnostic_raster": true,
+    "wasm_guest_chromium_png_and_svg": true,
+    "live_guest_wasm": true,
+    "public_frontend_hashes": 8,
+    "public_release_artifact_hashes": 13,
+    "source_reproduction": true
+  },
+  "guest_policy_preserved": true,
+  "logging_policy_preserved": true,
+  "hardware_tested": false,
+  "live_google_logo_opened_and_enlarged_in_website_emulator": true,
+  "open_browser_tab_build": 4
+}

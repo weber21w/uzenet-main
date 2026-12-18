@@ -1,0 +1,18 @@
+{
+  "completed": true,
+  "build": 2026121501,
+  "sha256": "edd410d33fb60ede2c46af64595ead30e203b77815574b30bb46c258bbbda535",
+  "download": "https://uzenet.us/api/roms/37/download",
+  "single_uze": true,
+  "acceptance": "UNTool A / Agree and request certificate; B / Cancel",
+  "no_website_step_for_current_untool": true,
+  "account_tests": 19,
+  "host_suite_passed": true,
+  "avr_guards_passed": true,
+  "tls_tests_passed": true,
+  "public_verification_passed": true,
+  "restarted": [
+    "uzenet-enroll.service"
+  ],
+  "hardware_tested": false
+}

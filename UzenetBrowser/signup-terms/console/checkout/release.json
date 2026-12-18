@@ -1,0 +1,11 @@
+{
+  "id": 37,
+  "room_rom_id": "UNTOOL00",
+  "title": "UzeNet Tool",
+  "version": "1.2",
+  "build": 2026121405,
+  "file_name": "UN_TOOL.UZE",
+  "file_size": 8514048,
+  "sha256": "0143baae1d1534e42f7f9eac8b1a740e4c355ba9688452046d3f5c986e935906",
+  "release_notes": "Adds SD Serial Dump on the main screen: Select / keyboard 5 enables or stops capture. Off on fresh starts; stays enabled between bundled tools. Automatically creates and clears a new numbered 8 MiB UNSnnnn.BIN file, recording binary TX/RX, baud changes, ESP resets, UART faults and helper gaps. Known capture losses and interrupted/full files are identified. Raw dumps can contain passwords/private keys. Includes a Python decoder in the source bundle. The single UN_TOOL.UZE retains all firmware profiles and installer diagnostics. Software checks passed; physical capture validation is pending."
+}

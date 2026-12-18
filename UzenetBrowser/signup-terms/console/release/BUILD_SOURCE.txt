@@ -1,0 +1,7 @@
+Source build from the archive root (AVR GCC 7.3, make, C++ and Python 3):
+mkdir -p uzebox/bin
+make -C uzebox/tools/packrom release DEST_DIR=../../bin
+make -C client-programs/UNTool/default LAN_TERMINAL=1 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../../../uzebox
+Only client-programs/UNTool/default/UN_TOOL.UZE goes on the SD card.
+Frozen firmware inputs are included; firmware overlay source and SDK locks are
+under custom-firmware. No private credentials or SDK build tree is required.

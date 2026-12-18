@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "rom_sha256": "b13c84e0f3c5f8ef614c5bcf972e22e263e5ae23932cf3ca1fc824ab81ef0987",
+  "bytes": 67072,
+  "command": "make -j2 all",
+  "same_program_and_dependency_bytes": true
+}

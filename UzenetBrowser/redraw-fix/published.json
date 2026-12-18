@@ -1,0 +1,10 @@
+{
+  "published": true,
+  "id": 40,
+  "room_rom_id": "UZWEB001",
+  "build": 4,
+  "sha256": "0928c727d22357cd3923dacb5468e5421ea972b835816a11276083fda00164ff",
+  "bytes": 67072,
+  "download": "https://uzenet.us/api/roms/40/download",
+  "release": "https://uzenet.us/downloads/uzenet-browser-build4/"
+}

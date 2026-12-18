@@ -1,0 +1,10 @@
+{
+  "bridge.py": {
+    "before": "4db25bbf2ba7eac8e995bca8835332a8a57009d8e71126a3c2d50a8a4864dc54",
+    "after": "d657dd46e0481796c5560013389c1789c23d2f1e76fe593d0b32b01f28f9d3e4"
+  },
+  "guests.py": {
+    "before": "ba21eb2c963de8d4ca3055b59c35904f0c32d4561bca9850b8eb631720760808",
+    "after": "558d4bc0277c9e5ea8ca9c16dc3c3ae2d09f42b622372b8cc05cad0663f1412b"
+  }
+}

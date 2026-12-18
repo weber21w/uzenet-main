@@ -1,0 +1,49 @@
+{
+  "tunnel": 11,
+  "permission": "browser.use",
+  "permission_bit": "0x00008000",
+  "files": [
+    {
+      "path": "uzenet-room/uzenet-room-server.h",
+      "before_sha256": "9a13658c5d6889116803b5f7e9a0cfb6aa07d8c0bdc64f6ea4d2f45307e6088b",
+      "after_sha256": "5f7ac4ba1b5d6bb8d601957ad07737d9c3a1a3353861f675398a39402119d317",
+      "line_endings": "CRLF"
+    },
+    {
+      "path": "uzenet-room/uzenet-room-server.c",
+      "before_sha256": "9c5940a14a29108e8f4a2483014956d29d2ed4dab77d576414d840a2f4229d51",
+      "after_sha256": "8994c6dc88a8c137854dba6fbee1056299f0a8e8db4a2f8840123017d5f29ccf",
+      "line_endings": "LF"
+    },
+    {
+      "path": "uzenet-identity/uzenet-permissions.h",
+      "before_sha256": "c4c1a34db7477f4f96f6ced240a6bd7d615d3e072e3313675396b213ba476fb1",
+      "after_sha256": "fec1a789b2c3ca25f09c680851066c8548ef3f3e6c1985b06c50d6df86f58d82",
+      "line_endings": "LF"
+    },
+    {
+      "path": "uzenet-identity/uzenet-identity-server.c",
+      "before_sha256": "e44405ee32eacb0b58b2fbb507db1339311c13345f06209b989bbca3cce3c763",
+      "after_sha256": "46f2f0f72ae098ea4d24955470ed7a9ca39a5b30edd3a39eaf0728309e4db9df",
+      "line_endings": "LF"
+    },
+    {
+      "path": "uzenet-api/account_store.py",
+      "before_sha256": "7f89d667976a33e5417aef5ee1a7fcd3d1dfda3ada62841192eace2d6e6a4676",
+      "after_sha256": "95c10f9fe617e3be3edb45b08311291cf583de797eb62a65633a067c1212a410",
+      "line_endings": "LF"
+    },
+    {
+      "path": "uzenet-site/admin/admin.js",
+      "before_sha256": "1fc6df7dca40420f02ad3eac9f6548fbf21af0bcffb905caa6c6ef5a2d3f2408",
+      "after_sha256": "2bcb5d493aa54322078343f70ce42ae4b145a7b47057364fe0006e0d904ffdd1",
+      "line_endings": "LF"
+    },
+    {
+      "path": "uzenet-site/account.js",
+      "before_sha256": "f7a11ae08720fd605e2d0d7038e1230340014b3e382dc13623165d4f2bf23861",
+      "after_sha256": "5458ed880ea13d62d196c05b4b1db41fe2072feebe4acfbd76f229b3ed7cad6d",
+      "line_endings": "LF"
+    }
+  ]
+}

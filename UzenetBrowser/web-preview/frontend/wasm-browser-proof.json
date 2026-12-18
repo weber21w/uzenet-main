@@ -1,0 +1,64 @@
+{
+  "romBytes": 67072,
+  "romSha256": "0928c727d22357cd3923dacb5468e5421ea972b835816a11276083fda00164ff",
+  "boot": {
+    "asset": 1,
+    "rows": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "firstPixel": 148,
+    "baud": 1789772
+  },
+  "simultaneousInputs": true,
+  "emulatorSha256": {
+    "cuzebox.js": "8611fbd84839f8026dfe53568bacbd04cf77f8efa96cecc11302657ea4c9099c",
+    "cuzebox.wasm": "ddd9086b7be3b665f5564dfe0f955f4996c1276c82cf42325f644bfdfa562b73"
+  },
+  "online": {
+    "state": 10,
+    "baud": 9596,
+    "metrics": {
+      "sent": 31,
+      "received": 27
+    }
+  },
+  "errors": [],
+  "checks": [
+    "pinned actual WASM",
+    "private browser storage",
+    "full UZE checksum",
+    "bundled SD asset",
+    "mixed mode rows",
+    "actual AVR AT bootstrap",
+    "uzeweb-v1 handshake",
+    "authenticated permission precheck",
+    "overlapping real GPIO pad + host mouse + UzeBus typing"
+  ]
+}

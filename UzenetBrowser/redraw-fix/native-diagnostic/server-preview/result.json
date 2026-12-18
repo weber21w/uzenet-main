@@ -1,0 +1,121 @@
+{
+  "path": "server application replies -> diagnostic mailbox -> AVR dispatcher -> SPI -> native Mode748 raster",
+  "transport": "mailbox injection; not a UART integration test",
+  "home_commands": 145,
+  "picture_commands": 403,
+  "home_capture": {
+    "ok": 1,
+    "size": 55973,
+    "width": 1440,
+    "height": 1125,
+    "format": "png",
+    "capture": {
+      "schema": "cuex-shot-1",
+      "path": "cycle",
+      "filters_bypassed": 1,
+      "scale_applied": 1,
+      "source_valid": 1,
+      "source_cycle_begin": 299,
+      "source_width_cycles": 1440,
+      "source_row_first": 19,
+      "source_rows": 225,
+      "source_fields": 1,
+      "requested_x_width": 1440,
+      "requested_y_scale": 5,
+      "sampling": "NEAREST",
+      "x_scale_num": 1440,
+      "x_scale_den": 1440,
+      "y_scale_num": 5,
+      "y_scale_den": 1,
+      "pre_rotation_width": 1440,
+      "pre_rotation_height": 1125,
+      "width": 1440,
+      "height": 1125,
+      "jamma_flags": 0,
+      "cycle_exact_x": 1
+    }
+  },
+  "picture_capture": {
+    "ok": 1,
+    "size": 105013,
+    "width": 1440,
+    "height": 1125,
+    "format": "png",
+    "capture": {
+      "schema": "cuex-shot-1",
+      "path": "cycle",
+      "filters_bypassed": 1,
+      "scale_applied": 1,
+      "source_valid": 1,
+      "source_cycle_begin": 299,
+      "source_width_cycles": 1440,
+      "source_row_first": 19,
+      "source_rows": 225,
+      "source_fields": 1,
+      "requested_x_width": 1440,
+      "requested_y_scale": 5,
+      "sampling": "NEAREST",
+      "x_scale_num": 1440,
+      "x_scale_den": 1440,
+      "y_scale_num": 5,
+      "y_scale_den": 1,
+      "pre_rotation_width": 1440,
+      "pre_rotation_height": 1125,
+      "width": 1440,
+      "height": 1125,
+      "jamma_flags": 0,
+      "cycle_exact_x": 1
+    }
+  },
+  "exact_image_lines": 192,
+  "raster": [
+    {
+      "mode": 7,
+      "y": 200,
+      "pulse_offset": 0,
+      "first_pixel_cycle": 348,
+      "pixels": 384,
+      "raster_cycles": 1344
+    },
+    {
+      "mode": 7,
+      "y": 208,
+      "pulse_offset": 0,
+      "first_pixel_cycle": 348,
+      "pixels": 384,
+      "raster_cycles": 1344
+    },
+    {
+      "mode": 7,
+      "y": 215,
+      "pulse_offset": 0,
+      "first_pixel_cycle": 348,
+      "pixels": 384,
+      "raster_cycles": 1344
+    },
+    {
+      "mode": 5,
+      "y": 33,
+      "pulse_offset": 0,
+      "first_pixel_cycle": 348,
+      "pixels": 192,
+      "raster_cycles": 1344
+    },
+    {
+      "mode": 5,
+      "y": 104,
+      "pulse_offset": 0,
+      "first_pixel_cycle": 348,
+      "pixels": 192,
+      "raster_cycles": 1344
+    },
+    {
+      "mode": 5,
+      "y": 175,
+      "pulse_offset": 0,
+      "first_pixel_cycle": 348,
+      "pixels": 192,
+      "raster_cycles": 1344
+    }
+  ]
+}

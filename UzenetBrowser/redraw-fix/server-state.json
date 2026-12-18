@@ -1,0 +1,58 @@
+{
+  "kind": "browser-preview",
+  "phase": "active",
+  "release": "/opt/uzenet/releases/uzebrowser-20261215-redraw",
+  "previous": "/opt/uzenet/releases/uzebrowser-20261214-inline",
+  "services": {
+    "uzenet-web.service": "active",
+    "uzenet-browser.service": "active"
+  },
+  "project_link": {
+    "kind": "symlink",
+    "target": "/opt/uzenet/releases/uzebrowser-20261214-inline/UzenetBrowser"
+  },
+  "frontend_link": {
+    "kind": "symlink",
+    "target": "/opt/uzenet/releases/uzebrowser-20261215-guests/frontend"
+  },
+  "bridge_baseline": {
+    "before_sha256": "d657dd46e0481796c5560013389c1789c23d2f1e76fe593d0b32b01f28f9d3e4",
+    "after_sha256": "d657dd46e0481796c5560013389c1789c23d2f1e76fe593d0b32b01f28f9d3e4",
+    "protocol": "uzeweb-v1",
+    "permission": "browser.use",
+    "tunnel": 11,
+    "gateway_before_sha256": "c9ec42e62730cb6b63c26aa848625ea40eab0bea03d06b7a6dc4f1aba82167a0",
+    "guests_before_sha256": "ba21eb2c963de8d4ca3055b59c35904f0c32d4561bca9850b8eb631720760808",
+    "guests_after_sha256": "558d4bc0277c9e5ea8ca9c16dc3c3ae2d09f42b622372b8cc05cad0663f1412b",
+    "guest_browser_access": true
+  },
+  "frontend_sha256": {
+    "index.html": "cc407ce05a9f6a8b7f31fda523bcbbd3e85a5518bb2aab101f11d9dfd76fb038",
+    "app.js": "83751d7b92deb93157f799a7264cce1986ceeeea06e98e75b9dcd8e687044cbf",
+    "uzenet.js": "b18a11e5a263110236f68b4ab7342f691874cc8b9edd9abb460203e5aa07759c",
+    "cuzebox.js": "8611fbd84839f8026dfe53568bacbd04cf77f8efa96cecc11302657ea4c9099c",
+    "cuzebox.wasm": "ddd9086b7be3b665f5564dfe0f955f4996c1276c82cf42325f644bfdfa562b73",
+    "build.json": "0118cda867b0a3c00653807dfa6823e52c373788bfc784cd7be5302ff915c760",
+    "source.tar.gz": "663f91cc85937af1a071ff0d17ce6e5c9692435b86baaad41ffba354a104e02e",
+    "frontend-source.tar.gz": "de1710055b617a2693c8b6519e89af6b08022fc09073ae419041aad937ebd069"
+  },
+  "changes": [
+    {
+      "target": "/opt/uzenet/uzenet-browser/bridge.py",
+      "new": "/opt/uzenet/releases/uzebrowser-20261215-redraw/bridge/bridge.py",
+      "after": "d657dd46e0481796c5560013389c1789c23d2f1e76fe593d0b32b01f28f9d3e4",
+      "before": "d657dd46e0481796c5560013389c1789c23d2f1e76fe593d0b32b01f28f9d3e4",
+      "backup": "/opt/uzenet/releases/uzebrowser-20261215-redraw/rollback/0"
+    },
+    {
+      "target": "/opt/uzenet/uzenet-browser/uzeweb_gateway.py",
+      "new": "/opt/uzenet/releases/uzebrowser-20261215-redraw/bridge/uzeweb_gateway.py",
+      "after": "c9ec42e62730cb6b63c26aa848625ea40eab0bea03d06b7a6dc4f1aba82167a0",
+      "before": "c9ec42e62730cb6b63c26aa848625ea40eab0bea03d06b7a6dc4f1aba82167a0",
+      "backup": "/opt/uzenet/releases/uzebrowser-20261215-redraw/rollback/1"
+    }
+  ],
+  "restart_units": [
+    "uzenet-web.service"
+  ]
+}

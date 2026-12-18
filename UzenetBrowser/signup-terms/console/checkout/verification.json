@@ -1,0 +1,12 @@
+{
+  "rom_validated": true,
+  "source_build": 2026121405,
+  "hardware_tested": false,
+  "build_flags": [
+    "network-ota-disabled",
+    "lan-terminal=1",
+    "ui-text-shift=3"
+  ],
+  "source_revision": "3147acc182b31f4c162722bd3bdb44133a0832b6",
+  "source_dirty": false
+}
