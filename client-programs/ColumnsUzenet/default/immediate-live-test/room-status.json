@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "service": "room",
+  "generated_at": 1792913656,
+  "uptime_seconds": 48,
+  "counters": {
+    "accepted": 10,
+    "login_ok": 0,
+    "login_failed": 5,
+    "tls_failed": 3,
+    "pair_fifo_overflows": 0
+  },
+  "summary": {
+    "clients": 2,
+    "authenticated": 2,
+    "certificate_clients": 2,
+    "sidecars": 0,
+    "open_matches": 0,
+    "running_matches": 0
+  },
+  "tunnels": [],
+  "clients": [
+    {
+      "index": 0,
+      "uid": 1,
+      "permissions": 96,
+      "idle_ms": 40686,
+      "rsvp_id": 0,
+      "slot": 0,
+      "local_mask": 0,
+      "tls": true,
+      "certificate": true,
+      "udp_ready": false,
+      "tcp_gameplay": false,
+      "tcp_ready": false,
+      "ip": "127.0.0.1",
+      "name": "000001",
+      "rom_id": "........"
+    },
+    {
+      "index": 1,
+      "uid": 1,
+      "permissions": 96,
+      "idle_ms": 27134,
+      "rsvp_id": 0,
+      "slot": 0,
+      "local_mask": 0,
+      "tls": true,
+      "certificate": true,
+      "udp_ready": false,
+      "tcp_gameplay": false,
+      "tcp_ready": false,
+      "ip": "127.0.0.1",
+      "name": "000001",
+      "rom_id": "........"
+    }
+  ],
+  "matches": []
+}
