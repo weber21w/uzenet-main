@@ -1,0 +1,44 @@
+{
+  "deployment": "uzenet.us",
+  "date_utc": "2026-12-15",
+  "build": 76,
+  "abi": 2,
+  "release_directory": "/home/ubuntu/releases/jumpnbump-build76-20261215",
+  "source_baseline": "/opt/uzenet/releases/uzebrowser-20261214-build1/candidate",
+  "source_merge": "Live Room main retained with narrow arena/discovery hooks; production bot notifications and tunnel framing retained; matching shared core added in isolated server release.",
+  "room_sha256": "d3ca23bb872ecb94c2b0fc7f85a0a4e6fcaa33d0195f6735d88579905cca1fbe",
+  "module_sha256": "4cc95116b60d8214ac25e592c358a47ded85b7ffc6945c1750e4d22a848de505",
+  "publication": {
+    "published": true,
+    "rom_id": 25,
+    "room_rom_id": "JNBBOT01",
+    "build": 76,
+    "rom_sha256": "262fb65a5f6004eb0121cf6a2672a5be70515243f5b8b11c0db1a9b32e08fed0",
+    "previous_build": 62,
+    "previous_release_retained": true,
+    "firmware": "/downloads/jumpnbump-build76/firmware/esp-at-un.bin",
+    "firmware_hardware_tested": false,
+    "automatic_firmware_channel_changed": false
+  },
+  "browser": "cuzebox-jnb76-20261215.js",
+  "live_browser_test": {
+    "passed": true,
+    "transport": "public HTTPS/WSS, two separate temporary guest contexts",
+    "seats": [
+      1,
+      2
+    ],
+    "same_arena": true,
+    "continues_after_first_player_leaves": true,
+    "remaining": {
+      "frames": 1396,
+      "state": 4,
+      "delivered": 1139,
+      "status": "Online \u00e2\u20ac\u201d match connected. Keep this tab visible during play."
+    }
+  },
+  "rollback_state": "/home/ubuntu/releases/jumpnbump-build76-20261215/activation-state.json",
+  "firmware_hardware_tested": false,
+  "automatic_firmware_channel_changed": false,
+  "preexisting_unrelated_status": "Legacy uzenet-score.service was inactive since 2026-12-15 01:31 UTC, before this deployment; unchanged."
+}

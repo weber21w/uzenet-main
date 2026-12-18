@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -f /etc/uzenet-install-media.json ]]; then
+    cat /etc/uzenet-install-media.json
+else
+    echo "No UzeNet install-media metadata is present." >&2
+    exit 1
+fi

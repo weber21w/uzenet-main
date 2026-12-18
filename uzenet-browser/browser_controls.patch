@@ -1,0 +1,250 @@
+--- a/configcfg.c
++++ b/configcfg.c
+@@ -97,6 +97,32 @@
+ 		(unsigned)src[2],
+ 		(unsigned)src[3]);
+ }
++
++#ifdef TARGET_EMSCRIPTEN
++static void appcfg_web_input_defaults(app_config_t* cfg)
++{
++	/* Empty browser profiles need connected pads before games can read keys. */
++	for (auint i = 0U; i < CU_VDEV_MAX; ++i){
++		if (cfg->vdev[i].used){ return; }
++	}
++	for (auint port = 0U; port < 2U; ++port){
++		cfg->vdev[port].used = TRUE;
++		cfg->vdev[port].type = CU_VDEV_TYPE_PAD16;
++		appcfg_copy_str(cfg->vdev[port].name, CU_VDEV_NAME_MAX, port ? "PLAYER 2" : "PLAYER 1");
++		cfg->tap_slot_vdev[port][0] = port;
++		for (auint b = 0U; b < (port ? 1U : 2U); ++b){
++			appcfg_vdev_binding_t* bind = &cfg->vdev[port].binding[b];
++			cu_vdev_host_type_t type = (!port && !b) ? CU_VDEV_HOST_KEYBOARD : CU_VDEV_HOST_GAMECONTROLLER;
++			bind->type = type;
++			bind->host_index = port;
++			bind->flags = CU_VDEV_BIND_BUTTONS;
++			for (auint m = 0U; m < CU_VDEV_REMAP_SLOTS; ++m){
++				bind->map_low16[m] = cu_vdev_default_map_for_host_type(type, m);
++			}
++		}
++	}
++}
++#endif
+ 
+ void appcfg_defaults(app_config_t* cfg)
+ {
+@@ -250,6 +276,9 @@
+ 			memset(cfg->vdev[i].binding[b].map_low16, 0, sizeof(cfg->vdev[i].binding[b].map_low16));
+ 		}
+ 	}
++#ifdef TARGET_EMSCRIPTEN
++	appcfg_web_input_defaults(cfg);
++#endif
+ }
+ 
+ boole appcfg_save(app_config_t const* cfg, const char* path)
+@@ -521,7 +550,9 @@
+ 		}else if (strcmp(key, "DisplayGameOnly") == 0){
+ 			cfg->display_gameonly = appcfg_parse_bool(val, cfg->display_gameonly);
+ 		}else if (strcmp(key, "DisplayFullscreen") == 0){
++#ifndef TARGET_EMSCRIPTEN
+ 			cfg->display_fullscreen = appcfg_parse_bool(val, cfg->display_fullscreen);
++#endif
+ 		}else if (strcmp(key, "SystemMessages") == 0){
+ 			cfg->display_system_messages = appcfg_parse_bool(val, cfg->display_system_messages);
+ 		}else if (strcmp(key, "GuiGamepad") == 0){
+@@ -889,5 +920,8 @@
+ 			}
+ 		}
+ 	}
++#ifdef TARGET_EMSCRIPTEN
++	appcfg_web_input_defaults(cfg);
++#endif
+ 	return TRUE;
+ }
+--- a/guicore.c
++++ b/guicore.c
+@@ -1098,6 +1098,10 @@
+   goto palette;
+  }
+ 
++#ifdef TARGET_EMSCRIPTEN
++ SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");
++#endif
++
+  /* Prepare parameters */
+ 
+ #ifdef USE_SDL1
+--- a/packaging/web/shell.html
++++ b/packaging/web/shell.html
+@@ -6,15 +6,18 @@
+ <style>
+ body{margin:0;background:#181818;color:#eee;font:16px system-ui;text-align:center}
+ header{padding:12px}button,label{margin:4px}canvas{display:block;margin:auto;max-width:100%;image-rendering:pixelated}
++#screen:fullscreen{display:flex;align-items:center;justify-content:center;background:#000}
++#screen:fullscreen canvas{width:min(100vw,calc(100vh * var(--canvas-aspect)));height:auto;margin:0}
+ #status{min-height:1.5em}input{max-width:100%}
+ </style>
+ <header>
+ <button id="audio" disabled>Enable audio</button>
++<button id="fullscreen" disabled>Fullscreen</button>
+ <label>Load ROM <input id="rom" type="file" accept=".uze,.hex" disabled></label>
+ <button id="save" disabled>Save preferences and files</button>
+ <div id="status" role="status">Loading emulator…</div>
+ </header>
+-<canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
++<div id="screen"><canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas></div>
+ <script>
+ var Module = {
+   canvas: document.getElementById('canvas'),
+@@ -24,12 +27,13 @@
+   onRuntimeInitialized: function() {
+     document.querySelectorAll('button,input').forEach(function(el) { el.disabled = false; });
+     document.getElementById('status').textContent = 'Ready — load a ROM, or move to the top of the canvas for MicroUI.';
++    document.getElementById('fullscreen').disabled = !document.fullscreenEnabled;
+     Module.ready = true;
+   }
+ };
+ document.getElementById('audio').onclick = async function() {
+   if (Module.SDL2 && Module.SDL2.audioContext) await Module.SDL2.audioContext.resume();
+-  Module.canvas.focus();
++  Module.canvas.focus({preventScroll:true});
+ };
+ document.getElementById('rom').onchange = async function(event) {
+   var file = event.target.files[0];
+@@ -39,7 +43,7 @@
+   var ok = Module.ccall('mainui_load_rom_file', 'number', ['string'], [path]);
+   document.getElementById('status').textContent = ok ? 'Loaded ' + file.name : 'Could not load ' + file.name;
+   await Module.flushStorage();
+-  Module.canvas.focus();
++  Module.canvas.focus({preventScroll:true});
+ };
+ async function saveUserFiles() {
+   if (!Module.ready) return;
+@@ -52,6 +56,37 @@
+ };
+ document.addEventListener('visibilitychange', function() { if (document.hidden) saveUserFiles().catch(console.error); });
+ window.addEventListener('pagehide', function() { saveUserFiles().catch(console.error); });
++
++var screen = document.getElementById('screen');
++var fullscreenButton = document.getElementById('fullscreen');
++var pageScroll = null;
++function focusGame() { Module.canvas.focus({preventScroll:true}); }
++Module.canvas.addEventListener('pointerdown', focusGame);
++function fullscreenAspect() {
++  screen.style.setProperty('--canvas-aspect', Module.canvas.width / Module.canvas.height);
++}
++new MutationObserver(fullscreenAspect).observe(Module.canvas, {attributes:true,attributeFilter:['width','height']});
++fullscreenButton.onclick = async function() {
++  try {
++    if (document.fullscreenElement) await document.exitFullscreen();
++    else {
++      pageScroll = [window.scrollX, window.scrollY];
++      fullscreenAspect();
++      await screen.requestFullscreen();
++    }
++    focusGame();
++  } catch (error) {
++    pageScroll = null;
++    document.getElementById('status').textContent = 'Fullscreen unavailable: ' + error.message;
++  }
++};
++document.addEventListener('fullscreenchange', function() {
++  fullscreenButton.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
++  if (!document.fullscreenElement && pageScroll) {
++    var saved = pageScroll; pageScroll = null;
++    requestAnimationFrame(function() { window.scrollTo(saved[0], saved[1]); focusGame(); });
++  }
++});
+ </script>
+ {{{ SCRIPT }}}
+ </html>
+--- a/shortcuts.c
++++ b/shortcuts.c
+@@ -16,7 +16,7 @@
+ {
+  if (action >= SHORTCUT_COUNT){ return FALSE; }
+ #ifdef TARGET_EMSCRIPTEN
+- if (action == SHORTCUT_SCREENSHOT){ return FALSE; }
++ if (action == SHORTCUT_SCREENSHOT || action == SHORTCUT_FULLSCREEN || action == SHORTCUT_QUIT){ return FALSE; }
+ #endif
+ #ifndef ENABLE_VCAP
+  if (action == SHORTCUT_VIDEO){ return FALSE; }
+--- a/microui/mui_integration.c
++++ b/microui/mui_integration.c
+@@ -4885,10 +4885,14 @@
+ 				mainui_set_display_gameonly(state ? TRUE : FALSE);
+ 			}
+ 			mu_layout_row(ctx, 1, (int[]){ -1 }, 0);
++#ifdef TARGET_EMSCRIPTEN
++			mu_label(ctx, "FULLSCREEN: USE PAGE BUTTON");
++#else
+ 			state = mainui_get_display_fullscreen() ? 1 : 0;
+ 			if (mu_checkbox(ctx, "FULLSCREEN", &state)){
+ 				mainui_set_display_fullscreen(state ? TRUE : FALSE);
+ 			}
++#endif
+ 			mu_layout_row(ctx, 1, (int[]){ -1 }, 0);
+ 			state = mainui_get_system_messages() ? 1 : 0;
+ 			if (mu_checkbox(ctx, "ON-SCREEN MESSAGES", &state)){
+--- a/main.c
++++ b/main.c
+@@ -809,6 +809,13 @@
+ 			cu_multitap_set_slot_vdev(port, slot, main_cfg.tap_slot_vdev[port][slot]);
+ 		}
+ 	}
++}
++
++static void main_avr_reset(void)
++{
++ cu_avr_reset();
++ /* A CPU reset clears bus state; the configured controllers stay connected. */
++ main_cfg_apply_virtual_runtime();
+ }
+ 
+ static void main_cfg_capture_runtime(void)
+@@ -1369,7 +1376,7 @@
+ 	if (main_loaded_rom_path[0] != 0){
+ 		(void)main_load_rom_file_internal(main_loaded_rom_path);
+ 	}else{
+-		cu_avr_reset();
++		main_avr_reset();
+ 		main_netplay_runtime_reset();
+ 		main_t5_cc = cu_avr_getcycle();
+ 		audio_reset();
+@@ -2289,7 +2296,7 @@
+ 		}
+ 		return;
+ 	}
+-	cu_avr_reset();
++	main_avr_reset();
+ 	main_netplay_runtime_reset();
+ 	main_t5_cc = cu_avr_getcycle();
+ 	audio_reset();
+@@ -6285,7 +6292,7 @@
+ 
+ 	ecpu = cu_avr_get_state();
+ 	cu_avr_autofuse(main_resident_bootloader_boot_priority(&(ecpu->crom[0])));
+-	cu_avr_reset();
++	main_avr_reset();
+ 	main_netplay_runtime_reset();
+ 	main_t5_cc = cu_avr_getcycle();
+ 	audio_reset();
+@@ -6786,7 +6793,7 @@
+ 	cu_avr_autofuse(bootpri);
+ 	main_apply_spiram_policy(uzefile ? TRUE : FALSE, uzefile ? ufhead.spiram_banks : 0U);
+ 	cu_spir_reset(0U);
+-	cu_avr_reset();
++	main_avr_reset();
+ 	main_netplay_runtime_reset();
+ 	cu_avr_breakpoints_clear();
+ 	main_t5_cc = cu_avr_getcycle();
+@@ -7610,7 +7617,7 @@
+  guicore_seticon_uze(NULL);
+ 
+  cu_avr_autofuse(bootpri);
+- cu_avr_reset();
++ main_avr_reset();
+  main_netplay_runtime_reset();
+  main_t5_cc = cu_avr_getcycle();
+  audio_reset();

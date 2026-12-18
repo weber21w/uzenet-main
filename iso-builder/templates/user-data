@@ -1,0 +1,9 @@
+#cloud-config
+autoinstall:
+  version: 1
+  interactive-sections:
+    - "*"
+  late-commands:
+    - mkdir -p /target/opt/uzenet-install-media
+    - cp -a /cdrom/uzenet/payload/. /target/opt/uzenet-install-media/
+    - curtin in-target -- /bin/bash /opt/uzenet-install-media/install-stage.sh
