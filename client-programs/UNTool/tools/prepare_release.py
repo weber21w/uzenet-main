@@ -132,9 +132,12 @@ def prepare(output, rom_path, notes):
     frozen = validate_dep(TOOL/'build/firmware/UZENET4.DEP')
     verify_firmware_inputs(dependency,frozen)
     profile_note=('Includes automatic 1 MiB and 2/4 MiB selection. ESP firmware OTA is disabled\n'
-        'on 1 MiB. Both sizes retain all UzeNet features, including LAN terminal and BL6;\n'
+        'on 1 MiB. Both firmware sizes keep all UzeNet services, including the LAN\n'
+        'terminal service and BL6;\n'
         'MQTT, mDNS, WPS and SmartConfig AT services are omitted on both sizes.' if frozen[208:216]==b'UZFW1M01'
         else 'Requires at least 2 MiB flash; there is no 1 MiB image in this release.')
+    if re.search(r'^lan-terminal=0$', flags, re.M):
+        profile_note+='\nThe LAN UART terminal menu is not included in this build.'
     ca = (TOOL/'build/firmware/UZCA.BIN').read_bytes()
     validate_ca(TOOL/'build/firmware/UZCA.BIN')
     offset, size, _ = struct.unpack_from('<III',dependency,152)
@@ -191,7 +194,9 @@ under custom-firmware. No private credentials or SDK build tree is required.
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--build',action='store_true',help='fetch inputs and build the full LAN-enabled ROM first')
+    parser.add_argument('--build',action='store_true',help='fetch inputs and build the release ROM first')
+    parser.add_argument('--lan-terminal',action='store_true',
+        help='include the LAN UART terminal menu (off by default: releases ship the configuration tested on hardware)')
     parser.add_argument('--cc',default='avr-gcc',help='AVR GCC 7.3 compiler for --build')
     parser.add_argument('--rom',type=Path,default=TOOL/'default/UN_TOOL.UZE')
     parser.add_argument('--output',type=Path,required=True)
@@ -205,7 +210,7 @@ def main():
         subprocess.run(['python3',str(TOOL/'tools/fetch_release_inputs.py')],check=True)
         (TOOL/'build/uzebox/bin').mkdir(exist_ok=True)
         subprocess.run(['make','-C',str(TOOL/'build/uzebox/tools/packrom'),'release','DEST_DIR=../../bin'],check=True)
-        subprocess.run(['make','-C',str(TOOL/'default'),'-j2','LAN_TERMINAL=1','UI_TEXT_SHIFT=3',
+        subprocess.run(['make','-C',str(TOOL/'default'),'-j2','LAN_TERMINAL='+('1' if args.lan_terminal else '0'),'UI_TEXT_SHIFT=3',
             'UZEBOX_ROOT=../build/uzebox','CC='+args.cc],check=True)
     try:
         prepare(args.output.resolve(),args.rom.resolve(),args.notes.strip())

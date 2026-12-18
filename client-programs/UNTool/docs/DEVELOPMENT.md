@@ -8,7 +8,7 @@ installs the Arduino toolchain from its official URL with a pinned SHA-256.
 python3 tools/fetch_release_inputs.py
 mkdir -p build/uzebox/bin
 make -C build/uzebox/tools/packrom release DEST_DIR=../../bin
-make -C default -j2 LAN_TERMINAL=1 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox
+make -C default -j2 LAN_TERMINAL=0 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox
 sh tests/run_host_tests.sh
 ```
 
@@ -17,7 +17,8 @@ trust roots, the firmware dependency and a frozen Uzebox kernel/tools snapshot.
 It preserves existing different files. No ESP SDK checkout is needed to rebuild
 the ROM; ESP overlay sources and SDK revision locks live in `custom-firmware`.
 
-`LAN_TERMINAL=0` omits the AVR menu/helper code; enabling it also requires matching
+Releases build with `LAN_TERMINAL=0`, the configuration tested on hardware;
+`prepare_release.py --lan-terminal` builds with it on. `LAN_TERMINAL=0` omits the AVR menu/helper code; enabling it also requires matching
 ESP firmware, which the frozen published dependency includes. The ESP switch is
 independent. `UI_TEXT_SHIFT` supports 0 through 6; both flags trigger rebuilds
 without cleaning. ESP32-C3 uses `default-c3/` and separate firmware inputs.

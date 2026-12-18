@@ -1,21 +1,24 @@
 # UzeNet Tool v1.2
 
 Uzebox setup and diagnostics for ESP8266 UzeNet adapters. Source: `client-programs/UNTool`.
-The current public hardware-test release is **v1.2, build 2026121801**, with
+The current public hardware-test release is **v1.2, build 2026121802**, with
 automatic firmware selection for 1, 2 and 4 MiB ESP8266 modules. Earlier
 development version labels have been retired.
 
-Build **2026121801** adds stack monitoring (painted high-water marks, a guard
+Build **2026121802** is build 2026121801 without the LAN UART terminal menu
+(`LAN_TERMINAL=0`), the configuration used for certificate setup on a Uzebox;
+the code stays available with `LAN_TERMINAL=1`.
+
+Build 2026121801 adds stack monitoring (painted high-water marks, a guard
 that resets on overrun and reports it on the next start), fixes stack
 overruns in the diagnostics, SSL import, UART console and enrollment helpers,
 reports SPI RAM size up to 16 MiB, and shows Guided Setup steps with
 **SETUP COMPLETE!** at the end. Started from UzeNet Radio, it opens the
 Wi-Fi or certificate step the Radio found missing and offers **(A) Back to
 UzeNet Radio** once setup is verified. ROM Info now runs inside the
-diagnostics helper. Full hardware regression of this build, including the
-Radio return trip, is pending.
+diagnostics helper. The UzeNet Radio return trip is not yet hardware-tested.
 
-Build **2026121510** Full startup now separates firmware/SSL
+Build **2026121510**: full startup now separates firmware/SSL
 query buffers from waiting and escape paths, keeps bootloader-upgrade buffers
 out of main, and renders progress with a smaller timer buffer. Scan probe/configuration/report buffers
 are kept out of capture, parsing and list-drawing call chains to restore
