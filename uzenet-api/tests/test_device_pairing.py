@@ -7,6 +7,7 @@ import socket
 import ssl
 import sys
 import tempfile
+import threading
 import time
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 from test_enrollment_ca_overlap_e2e import create, create_runtime, start, wait_port, reserve_port, PEPPER
@@ -44,6 +45,7 @@ def run(out):
     create_runtime(runtime,"localhost",ca_days=30,server_days=30)
     create(enroll,"localhost",days=30,runtime_ca=runtime/"runtime-ca.crt")
     previous=os.environ.get("UZENET_PAIR_URL"); os.environ["UZENET_PAIR_URL"]="https://localhost/pair.html"
+    previous_hold=os.environ.get("UZENET_PAIR_HOLD_SECONDS"); os.environ["UZENET_PAIR_HOLD_SECONDS"]="3"
     port=reserve_port(); proc=start(port,enroll,out/"accounts.db",out/"bundles")
     try:
         wait_port(port,proc)
@@ -52,7 +54,9 @@ def run(out):
         code=response[10:18].decode(); token=response[18:61].decode()
         assert token.encode() not in response[61:]
         (out/"pair-start.bin").write_bytes(response)
+        held=time.monotonic()
         pending=tls_request(port,enroll/"enroll-ca.crt","UZPAIR2 "+token); assert pending[5]==7
+        assert 2.5<=time.monotonic()-held<6, "pending poll was not held open"
         try: pairs.poll(token); raise AssertionError("fast poll accepted")
         except ValidationError: pass
         body={"code":code,"confirm":True}
@@ -73,6 +77,20 @@ def run(out):
         bad=tls_request(port,enroll/"enroll-ca.crt","UZPAIR2 "+"x"*43); assert bad[5]!=0
         with app.store.connect() as db: db.execute("UPDATE device_pairing SET expires_at=0")
         assert tls_request(port,enroll/"enroll-ca.crt","UZPAIR2 "+token)[5]!=0
+        # A held poll answers as soon as the browser approves, not at its end.
+        status,headers2,_=json_request(app,"POST","/api/register",{"display_name":"PAIRHOLD","password":"Strong-test-password-493!","turnstile_token":"human"})
+        assert status==201, status
+        cookie2=headers2["set-cookie"].split(";",1)[0]; me2=json_request(app,"GET","/api/me",cookie=cookie2)[2]
+        started=tls_request(port,enroll/"enroll-ca.crt","UZPAIR2 START")
+        code3=started[10:18].decode(); token3=started[18:61].decode(); reply={}
+        def held_poll():
+            reply["data"]=tls_request(port,enroll/"enroll-ca.crt","UZPAIR2 "+token3); reply["at"]=time.monotonic()
+        waiter=threading.Thread(target=held_poll); waiter.start(); time.sleep(1.0)
+        approved=time.monotonic()
+        assert json_request(app,"POST","/api/device-pairing/approve",{"code":code3,"confirm":True},cookie=cookie2,csrf=me2["csrf_token"])[0]==200
+        waiter.join(10); assert not waiter.is_alive()
+        assert unpack_response(reply["data"])["status"]==0, "held poll did not deliver the credential"
+        assert reply["at"]-approved<1.0, "held poll answered %.2f s after approval" % (reply["at"]-approved)
         tok,code2=pairs.start("192.0.2.9"); pairs.approve(code2,me["id"],"192.0.2.9",deny=True)
         try: pairs.poll(tok); raise AssertionError("denied pairing accepted")
         except ConflictError: pass
@@ -83,7 +101,9 @@ def run(out):
         proc.terminate(); proc.wait(timeout=10)
         if previous is None: os.environ.pop("UZENET_PAIR_URL",None)
         else: os.environ["UZENET_PAIR_URL"]=previous
-    print("PASS: TLS pairing, browser authentication/CSRF/confirmation, expiry, retry, denial and rate limits")
+        if previous_hold is None: os.environ.pop("UZENET_PAIR_HOLD_SECONDS",None)
+        else: os.environ["UZENET_PAIR_HOLD_SECONDS"]=previous_hold
+    print("PASS: TLS pairing, held polls answer on approval, browser authentication/CSRF/confirmation, expiry, retry, denial and rate limits")
 
 if __name__=="__main__":
     if len(sys.argv)>1: run(Path(sys.argv[1]))
