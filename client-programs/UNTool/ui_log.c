@@ -115,7 +115,12 @@ void UiFrame_P(PGM_P title,u8 bottom){
     vram[vram_offset(x,1)]=' ';
 }
 
+/* Set when the user already chose Back: the next UiLogWait returns at once.
+ * A new log clears it, so it can never skip an unrelated screen. */
+static u8 dismissed;
+void UiLogDismiss(void){dismissed=1;}
 void UiLogClear(const char* title){
+	dismissed=0;
 	UiClear();
 	log_frame=1;UiFrame_P(PSTR("Status"),21);
 	UiPrint(2,2,title);
@@ -123,6 +128,7 @@ void UiLogClear(const char* title){
 }
 
 void UiLogClear_P(PGM_P title){
+	dismissed=0;
 	UiClear();
 	log_frame=1;UiFrame_P(PSTR("Status"),21);
 	UiPrint_P(2,2,title);
@@ -219,13 +225,14 @@ u8* UiProgressWorkspace(void){
 }
 
 void UiLogWait(void){
+	if(dismissed){dismissed=0;return;}
 	UI_PRINT(2,UI_FOOTER_Y,"[ (A)[1] Continue ]");
     InputWaitA();
 }
 
 /* Mode 80 CP437 upper/lower blocks: one 8-pixel-wide module per tile,
  * two 4-scanline modules vertically. Include four white modules of quiet zone. */
-static u8 qr_black(u16 address,u8 x,u8 y){
+static u8 AFTER_M80_TABLES qr_black(u16 address,u8 x,u8 y){
     if(x<4 || x>=41 || y<4 || y>=41) return 0;
     u16 bit=(u16)(y-4)*37+(x-4);
     return (SpiRamReadU8(1,(u16)(address+bit/8))>>(7-(bit&7)))&1;

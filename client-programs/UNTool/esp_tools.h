@@ -23,6 +23,9 @@
 #define ESP_TOOL_DIAG_EXPORT 139
 #define ESP_TOOL_CONFIG 140 /* Setup Config screen, in DIAG */
 #define ESP_TOOL_ROM_INFO 141 /* ESP ROM/flash identification, in DIAG */
+#define ESP_TOOL_FLASH_SAVE 142 /* Save ESP flash to SD, in SDLOG */
+#define ESP_TOOL_FLASH_RESTORE 143 /* Restore ESP flash from SD, in SDLOG */
+#define ESP_TOOL_STOCK 144 /* Restore Espressif FW, in INSTALL */
 #define ESP_SSL_IMPORT_OFFSET (61952UL+512UL+3145728UL+524288UL)
 #define ESP_DUMP_OFFSET (61952UL+512UL+3145728UL+458752UL)
 #define ESP_TOOL_WIFI 64

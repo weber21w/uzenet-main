@@ -1,0 +1,8 @@
+Source: https://github.com/Uzebox/uzebox
+Branch: master
+Commit: 2fc770931aebee144b2c2cd0389196a141351a1e
+Path: demos/Bootloader5
+Upstream version: 5012
+Imported without source modifications.
+Original local directory backup: ../BootloaderUzenet-before-upstream-20261101-184649.tar.gz
+Verification: make -C default succeeded; Prog_Sector=0xFF90, Prog_Page=0xFFAA.

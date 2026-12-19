@@ -1,0 +1,18 @@
+{
+  "version": "1.7.5",
+  "description": "Espressif ESP8266 NonOS AT Bin V1.7.5 (ESP8266_NonOS_SDK V3.0.5), released 2021-10-18, the final NonOS AT release",
+  "source_url": "https://www.espressif.com/sites/default/files/ap/ESP8266_NonOS_AT_Bin_V1.7.5_1.zip",
+  "source_sha256": "0dcbe02b9df2b4330ebcbdbc9630f02d789a3cb2a68f19b5b5fa90cb02d9e344",
+  "archive_paths": {
+    "boot_v1.7.bin": "ESP8266_NonOS_AT_Bin_V1.7.5/bin/boot_v1.7.bin",
+    "user1.2048.new.5.bin": "ESP8266_NonOS_AT_Bin_V1.7.5/bin/at/1024+1024/user1.2048.new.5.bin",
+    "user1.1024.new.2.bin": "ESP8266_NonOS_AT_Bin_V1.7.5/bin/at/512+512/user1.1024.new.2.bin",
+    "esp_init_data_default_v08.bin": "ESP8266_NonOS_AT_Bin_V1.7.5/bin/esp_init_data_default_v08.bin"
+  },
+  "files": {
+    "boot_v1.7.bin": "71fca3dd7c9d12dd33dc1979a72829de5f3fe9e1d77ec205cf6517d125f7c8f8",
+    "user1.2048.new.5.bin": "895c6c96c3bd241971da50511f0136438f8ab18d2f7216415ab988ef72aafa03",
+    "user1.1024.new.2.bin": "c7a24db4bc3031de6a2d17809f87046c254510badbd49fc52ca7fdd73b3104be",
+    "esp_init_data_default_v08.bin": "b2218087cf938ce665b26ac049f7d146677c70fe2909205a4d0e6a58aef0e4b3"
+  }
+}

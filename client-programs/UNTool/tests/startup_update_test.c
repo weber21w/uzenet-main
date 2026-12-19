@@ -22,6 +22,7 @@
 #include "ram_probe.h"
 #include "serial_dump.h"
 #include "../UzenetRadio/uzenet_boot_handoff.h"
+#include "esp_extras.h"
 
 Config g_cfg;
 u8 esp_time_enabled;
@@ -80,18 +81,32 @@ u8 EspAtWifiConnected(void){
 }
 u8 EspProbeWasCancelled(void){return 0;}
 u32 ToolInstalledBuild(void){return UNTOOL_BUILD;}
-u8 UzenetResumeBootSsl(void){assert(resets==1+2*checks);checks++;raw=ssl==1&&!failed_restore;return raw;}
-static u8 no_socket;
+static u8 no_socket,resume_no_socket;
+u8 UzenetResumeBootSsl(void){assert(resets==1+2*checks);checks++;raw=ssl==1&&!failed_restore;
+    if(resume_no_socket&&!raw){uzenet_ssl_failure=UZSSL_NO_SOCKET;}
+    return raw;}
+/* AT+CIPMODE? reply digit; 'x' is a query that failed. */
+static char cipmode='1';static unsigned mode_queries;
+u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r){(void)frames;assert(!strcmp(cmd,"AT+CIPMODE?")&&!raw);
+    mode_queries++;memset(r,0,sizeof(*r));if(cipmode=='x')return 0;r->trans_mode=cipmode;return 1;}
 u8 UzenetCheckSslAutoconnect(void){assert(resets==2*checks);assert(uzenet_ssl_progress&&esp_apply_progress);uzenet_ssl_progress(UZSSL_WAIT,1);WaitVsync(120);esp_apply_progress(0);
     if(no_socket && !ssl)uzenet_ssl_failure=UZSSL_NO_SOCKET;
     return failed_restore?2:ssl;}
 /* Radio return record (production statics sit above the extracted range). */
 static u8 radio_return,radio_step;static unsigned radio_launches;
 void RadioReturnLaunch(void){assert(raw);radio_launches++;} /* tunnel kept for the Radio */
-void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG||action==ESP_TOOL_DUMP)&&!esp_time_enabled);launched++;last_tool=action;}
+void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG||action==ESP_TOOL_DUMP||action==ESP_TOOL_APP_UPDATE)&&!esp_time_enabled);launched++;last_tool=action;}
 u16 InputPad(void){return cancel_wifi?BTN_B:0;}
 u16 InputMenu(void){if(live_test){assert(++inputs<1500);if(live_test==1){wifi=1;return checks?BTN_B:0;}if(live_test==2)return live_pings>=3?BTN_B:0;unknown_mode=1;return inputs>400?BTN_B:0;}if(!inputs++)return choice;assert(inputs<3);return BTN_B;}
-u16 InputChooseAB(void){assert(stock);return BTN_B;}
+/* Bundle extras sector as read through Petit FatFs: magic, current builds, older list. */
+static u8 extras[EX_OLD+4*EX_OLD_MAX],sd_extras;static u16 extras_pos;static u16 update_choice;static unsigned prompts;
+u8 EspSdOpen(const char* path){assert(!strcmp(path,ESP_FW_UZE_PATH));return sd_extras;}
+u8 EspSdSeek(u32 pos){assert(pos==ESP_EXTRAS_OFFSET);extras_pos=0;return 1;}
+u16 EspSdRead(void* out,u16 n){assert(extras_pos+n<=sizeof(extras));memcpy(out,extras+extras_pos,n);extras_pos+=n;return n;}
+static void put32(u8* p,u32 v){for(u8 i=0;i<4;i++){p[i]=(u8)v;v>>=8;}}
+u16 InputChooseAB(void){
+    if(!stock){assert(strstr(screen[3],"UzeNet firmware update available")&&strstr(screen[5],"431eb04d"));prompts++;return update_choice;}
+    return BTN_B;}
 u16 InputChooseABSelect(void){assert(stock);return choice==BTN_SELECT?BTN_SELECT:BTN_B;}
 void EspTimeIdle(void){assert(!raw||!esp_time_enabled);}
 static void show_time(void){}
@@ -172,6 +187,31 @@ int main(void){
     radio_step=UZ_BOOT_REASON_NO_LINK+1;run(1,1,BTN_B,0);assert(!enrolled&&!wifi_setup&&!radio_step);
     radio_step=UZ_BOOT_REASON_NO_WIFI+1;run(0,0,BTN_B,0);assert(wifi_setup==1&&inputs==0);
     no_socket=0;radio_return=radio_step=0;uzenet_ssl_failure=UZSSL_OK;
+    /* No socket and CIPMODE 0: nothing is saved to reconnect, so startup
+     * skips the reset and its long reply wait and points at certificate setup. */
+    resume_no_socket=1;wifi=1;ssl=failed_restore=0;choice=BTN_B;
+    cipmode='0';enrolled=checks=resets=launched=raw=inputs=wifi_calls=mode_queries=0;setup_start();
+    assert(resets==1&&checks==1&&mode_queries==1&&strstr(screen[15],"No saved UzeNet link on this ESP"));
+    assert(strstr(screen[16],"Set up certificate")&&strstr(screen[8],"Set up certificate"));
+    /* CIPMODE 1 (a saved link that has not reconnected yet) or no clear
+     * answer keeps the cold-reset retry. */
+    cipmode='1';checks=resets=inputs=wifi_calls=mode_queries=0;setup_start();
+    assert(resets==2&&checks==1&&mode_queries==1&&strstr(screen[15],"Test SSL result"));
+    cipmode='x';checks=resets=inputs=wifi_calls=mode_queries=0;setup_start();
+    assert(resets==2&&checks==1&&mode_queries==1);
+    resume_no_socket=0;cipmode='1';uzenet_ssl_failure=UZSSL_OK;
+    /* Older released UzeNet firmware: offer the keep-setup update once. */
+    firmware_build=0x431eb04dUL;
+    memcpy(extras,"UZXTRA01",8);put32(extras+EX_FW2M_BUILD,0xeb7f0860UL);put32(extras+EX_FW1M_BUILD,0x2db7489eUL);
+    extras[EX_OLD_COUNT]=2;put32(extras+EX_OLD,0x9f448bd3UL);put32(extras+EX_OLD+4,firmware_build);sd_extras=1;
+    update_choice=BTN_A;checks=resets=launched=inputs=0;setup_start();
+    assert(prompts==1&&launched==1&&last_tool==ESP_TOOL_APP_UPDATE&&!checks);
+    update_offered=0;update_choice=BTN_B;run(1,1,BTN_B,0);assert(prompts==2&&!launched&&strstr(screen[16],"Setup 5/5 verified"));
+    run(1,1,BTN_B,0);assert(prompts==2);              /* Later: not asked again this session */
+    update_offered=0;put32(extras+EX_FW2M_BUILD,firmware_build);run(1,1,BTN_B,0);assert(prompts==2); /* current */
+    update_offered=0;put32(extras+EX_FW2M_BUILD,0xeb7f0860UL);extras[EX_OLD_COUNT]=1;run(1,1,BTN_B,0);assert(prompts==2); /* unknown build */
+    update_offered=0;extras[0]='X';extras[EX_OLD_COUNT]=2;run(1,1,BTN_B,0);assert(prompts==2);   /* damaged extras */
+    sd_extras=0;
     help_enabled=1;checks=resets=launched=inputs=0;esp_time_enabled=1;setup_start();assert(resets==1&&launched==1&&!checks&&!inputs);
-    puts("PASS: persistent help startup bypass; one-reset boot socket reuse, explicit update, offline handling and cold fallback");
+    puts("PASS: persistent help startup bypass; one-reset boot socket reuse, explicit update, offline handling, cold fallback, no-saved-link skip of the cold retry and older-UzeNet-firmware update offer");
 }

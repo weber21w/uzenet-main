@@ -13,6 +13,7 @@ typedef struct{
     u8 legacy_wifi; /* Valid +CWMODE_DEF query response, not merely OK. */
 	u8 wifi_has_ip; /* address text goes to esp_wifi_ip/ip6 via EspAtWifiConnected */
     u8 ssl_link; /* CIPSTATUS reports connection zero using SSL. */
+    char trans_mode; /* +CIPMODE: digit, 0 until reported. */
 	u8 join_error;
 	u16 rx_bytes;
 	char ntp_time[6]; /* UTC HH:MM, empty until a plausible dated reply. */

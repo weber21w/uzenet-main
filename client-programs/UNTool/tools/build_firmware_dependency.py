@@ -46,6 +46,9 @@ def validate(data: bytes):
             raise SystemExit('ERROR: embedded CA checksum mismatch')
         if any(b!=0xff for b in data[offset+size:]): raise SystemExit('ERROR: embedded CA padding is not FF')
         end=offset
+    if data[496:504]==b'UZXTRA01':
+        from esp_extras import validate as validate_extras
+        end=validate_extras(data,end)
     if data[464:472]==b'UZSSLI01':
         offset,size,helper_crc=struct.unpack_from('<III',data,472)
         if offset!=HEADER+3*1024*1024+524288 or not 512<size<=61952 or HEADER+n>offset or offset+size>end:

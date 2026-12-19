@@ -7,7 +7,9 @@
 #include "esp_cfg.h"
 #include "ui_log.h"
 #include "esp_mode.h"
+#include <avr/io.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 extern u8 vram[];
 /* Two RX slots per scanline support Radio's live rate; 460800 exceeds that budget. */
@@ -52,9 +54,36 @@ static u8 detect_status(u32 rate,u8 attempt,u8 attempts,const char* sample,u16 r
 static void append(char* line,u8* len,u8 c){
     if(*len<LINE_MAX){ line[(*len)++]=c; line[*len]=0; }
 }
+/* Bench: "!" or "!<ms>" drives ESP GPIO0 (PA7) low locally; nothing is sent.
+ * The default 250 ms is the deferred saved-link start pulse (150..400 ms). */
+static void __attribute__((noinline)) pulse(const char* arg,u8* x,u8* y,u8 bottom){
+    u16 ms=*arg?(u16)strtoul(arg,NULL,10):250;
+    if(!ms || ms>2000) ms=250;
+    u8 frames=(u8)((ms*3+25)/50); /* 60 Hz frames, rounded */
+    if(!frames) frames=1;
+    char text[32];
+    sprintf_P(text,PSTR("\n[PA7 low %u frames ~%u ms]\n"),frames,(unsigned)(frames*50/3));
+    for(char* c=text;*c;c++) receive((u8)*c,x,y,bottom);
+    PORTA&=~_BV(PA7); DDRA|=_BV(PA7);
+    WaitVsync(frames);
+    DDRA&=~_BV(PA7);
+    /* A started link prints ">"; mark tunnel mode when it arrives. */
+    console_mode=ESP_MODE_UNKNOWN; ESP_MODE(console_mode); pending=2; reply_len=0;
+}
 /* Use alignment padding ahead of Mode 80's video tables in the helper. */
+/* "+++" alone leaves passthrough. ESP-AT wants the three bytes with no CR/LF
+ * and at least 20 ms of UART silence before and after; send AT 1 s later. */
+static void __attribute__((noinline)) escape(u8* x,u8* y,u8 bottom){
+    WaitVsync(2);
+    EspUartPut('+');EspUartPut('+');EspUartPut('+');
+    WaitVsync(3);
+    for(PGM_P c=PSTR("\n[+++ sent: wait 1 s, then AT]\n");pgm_read_byte(c);c++)receive(pgm_read_byte(c),x,y,bottom);
+    console_mode=ESP_MODE_UNKNOWN;ESP_MODE(console_mode);pending=0;reply_len=0;
+}
 static void __attribute__((noinline,section(".text"))) submit(char* line,u8* len,u8* x,u8* y,u8 bottom){
     ConsoleHistoryLive();
+    if(line[0]=='!'){pulse(line+1,x,y,bottom);*len=0;line[0]=0;return;}
+    if(!strcmp_P(line,PSTR("+++"))){escape(x,y,bottom);*len=0;line[0]=0;return;}
     pending=console_mode==ESP_MODE_AT && !strncmp_P(line,PSTR("AT"),2) &&
         strncmp_P(line,PSTR("AT+RST"),6) && strncmp_P(line,PSTR("AT+RESTORE"),10) &&
         strncmp_P(line,PSTR("AT+UART"),7);

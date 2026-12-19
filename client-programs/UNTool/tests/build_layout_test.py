@@ -29,7 +29,7 @@ def main() -> None:
         "-DUART=3",
         "-DUART_RX_BUFFER_SIZE=256",
         "esp_wifi_scan.o",
-        '$(KERNEL_DIR)/petitfatfs',
+        "PFF_DIR = ../third_party/petitfatfs",
         "pff.o",
         "diskio.o",
         "uzeboxVideoEngineCore.o",
@@ -48,6 +48,10 @@ def main() -> None:
     )
     for text in required_text:
         require(text in makefile, f"default/Makefile lacks {text!r}")
+
+    for name in ("pff.c", "pff.h", "pffconf.h", "diskio.c", "diskio.h", "UPSTREAM.txt"):
+        require((ROOT / "third_party/petitfatfs" / name).is_file(), f"third_party/petitfatfs/{name} is missing")
+    require("$(KERNEL_DIR)/petitfatfs" not in makefile, "build must use UN_TOOL's own Petit FatFs copy")
 
     uart_source = (ROOT / "platform_uart.c").read_text(encoding="utf-8")
     require(

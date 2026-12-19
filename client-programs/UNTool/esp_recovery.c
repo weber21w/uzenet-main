@@ -1,6 +1,8 @@
 #include "esp_recovery.h"
 #include "diag_hook.h"
 #include "esp_rom.h"
+#include "esp_stub.h"
+#include "esp_extras.h"
 #include "esp_hw.h"
 #include "esp_cfg.h"
 #include "esp_flash_layout.h"
@@ -74,6 +76,9 @@ EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmedWithRetry(E
         block=confirm(layout,info.image_size);
         if(!block) return ESP_REC_CANCELLED;
     }
+    /* Optional: without the stub the ROM loader writes at 115200. */
+    progress_P(progress,PSTR("Load flash reader"),0,0);
+    (void)EspStubFastWrite(block);
     esp_recovery_report.stage=ESP_REC_STAGE_OPEN;
     if(!EspSdOpen(ESP_FW_UZE_PATH)) return ESP_REC_FILE_FAIL;
     left=info.image_size;
@@ -108,6 +113,13 @@ EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmedWithRetry(E
         left-=length;
         file_offset+=length;
         progress_P(progress,PSTR("Write/skip KiB"),(file_offset+1023)>>10,blocks);
+    }
+    if(!EspFlashSync()) return ESP_REC_FLASH_DATA_FAIL;
+    /* The ROM loader has no MD5; the stub checks what was written. */
+    if(EspRomStubActive() &&
+       EspExtrasDigest(info.image_offset==ESP_FW_IMAGE_OFFSET?EX2_IMAGE_2M:EX2_IMAGE_1M,block+1008,block)){
+        progress_P(progress,PSTR("Verify flash MD5"),0,0);
+        if(!EspStubFlashMd5(0,info.image_size,block) || memcmp(block,block+1008,16)) return ESP_REC_VERIFY_FAIL;
     }
     esp_recovery_report.stage=ESP_REC_STAGE_DONE;
     progress_P(progress,PSTR("Finish"),0,0);

@@ -22,7 +22,7 @@ u16 EspSdRead(void* p,u16 n){
 }
 void WaitVsync(int n){assert(n==1);}
 u8 EspToolLoaderAvailable(void){return loader;}
-u8 EspSdBootFile(const char* path,u32 offset,u8 action){assert(!strcmp(path,"/UN_TOOL.UZE"));assert(offset==ESP_BOOTJACKER_OFFSET&&!action);boots++;return 0;}
+u8 EspSdBootFile(const char* path,u32 offset,u8 action){assert(!strcmp(path,"/UN_TOOL.UZE"));assert(offset==ESP_BOOTJACKER_OFFSET&&action==ESP_TOOL_RETURN);boots++;return 0;}
 void UiLogClear_P(PGM_P p){strcpy(screen,p);}
 void UiLogAdd_P(PGM_P p){strcat(screen," ");strcat(screen,p);}
 void UiLogAdd(const char* p){UiLogAdd_P(p);}

@@ -1,0 +1,599 @@
+UNFS boot service: implemented SD installation and flash protocol
+================================================================
+This boot profile keeps filesystem management on the server. The AVR exposes
+a small CRC-checked SD/flash endpoint using BL5's unchanged public services.
+It runs over either USART1 or an ESP's already-authenticated transparent TCP/
+TLS tunnel. It does not define the future game-facing remote filesystem API.
+There are no protocol versions, AT commands, TLS handling, filenames, FAT
+allocation, session IDs or per-sector download acknowledgments in AVR code.
+Normal: 3780/4096 bytes; status-fit: 3972/4096; fast-fit: 4052/4096; grant-fit: 4080/4096.
+All retain version 0x6000 and the fixed bootlib ABI.
+Browser Update & Play is implemented; remote catalog browsing remains unfinished.
+
+Experimental custom-firmware transport: matched grant build
+------------------------------------------------------------
+make -C default fit-grant builds the 4080-byte matched AVR, retaining all BL5
+addresses and browser/status features. custom-firmware/tools/build_firmware.py
+now enables CONFIG_UN_BOOT_STREAM in the standard ESP8266 development package
+(build/dist/uzebox-pa7). --boot-grants still builds a separate package, and
+--no-boot-grants disables the service. The 1 MiB default remains disabled.
+The default AVR profile is unchanged; no automatic negotiation with the older
+paced build is attempted.
+
+The local AVR-to-ESP commands at 9600 are:
+  0x1E: enter/refresh boot browser mode; reply UNFS locally.
+  0x1F: enter/refresh boot browser mode, then accept five raw status bytes;
+        answer ordinary row queries locally and refresh them through server ?.
+  0x1D: release boot mode before starting the game; do not forward this byte.
+These are reserved local command bytes, not new server commands. They are
+recognized at 9600 outside PA7/ticket capture, including before TCP connects.
+Local UNFS confirms the ESP boot service, not server connectivity. Offline
+requests stay out of the AT interpreter; offline update actions are never
+queued or replayed. Ordinary raw applications must reserve these bytes at
+command boundaries; arbitrary binary game traffic uses its existing game mode.
+Inside a five-byte query or a framed transfer response all byte values remain
+data, including those three commands. Each query establishes boot mode, so
+late ESP attachment needs no AVR state. A partial browser query expires after
+100 ms; it cannot leak into the next game as server input.
+
+The ESP caches 32 executable CRCs across the sixteen visible rows and page
+changes. Ordinary requests return =, row/available, CRC in the existing format.
+Discovery L probes and duplicate status requests are coalesced. Backend status
+queries wait for an exact UNFS response. Hints refresh after five seconds;
+positive hints survive a pending refresh for at most fifteen seconds. Unknown,
+offline or expired entries return no positive hint, which does not prove that
+the installed game is current. The AVR must keep requesting browser information;
+there is no autonomous polling after it stops, such as during an SD flash.
+Backend discovery is limited to one probe per second when responsive, five
+seconds while unanswered, without a give-up count. Status replies match both
+CRC and requested row before updating the cache; current rows are retagged by
+CRC, so a late response cannot mark a different game after a page change.
+Any tunnel transition or release invalidates the cache. Explicit F0..FF update
+actions bypass it, are sent once on the current tunnel, and pause background
+work until browsing resumes or a transfer starts. They are never replayed after
+reconnect. Server L/? framing, FAT management and complete-file installation
+are unchanged. This local service adds no AVR bytes or protocol version.
+
+Selecting Update while offline now starts a local return-to-browser exchange.
+The ESP emits UNFS ESC, validates the AVR's greeting, performs the existing
+high-baud handoff, and supplies only a zero-length X frame with BL5 CRC16.
+Header and CRC still require their normal local grants. The ESP verifies the
+completion CRC, then performs the existing 9600 return handshake. All greeting,
+grant and completion bytes stay local. No SD or flash write is requested, no
+update success is implied, and no action is saved for a later connection.
+Incoming tunnel traffic is discarded during this local exchange, including if
+the tunnel connects partway through; it cannot enter the X frame. Local faults
+restore 9600 without waiting for a remote connection to end. Normal network
+transfer failures retain their existing quarantine. There are no AVR changes.
+
+All GRANT_RX AVR output is raw, including greetings and ACK/data/CRC replies.
+The ESP supplies the existing +/zero server escaping and consumes local grants.
+The portable frame gate still operates on quoted replies; the adapter inserts
+that quoting before calling it. Direct PC --grants handles raw responses and
+0x1E discovery. Older quoted/paced AVR builds require their matching transport.
+No version negotiation was added. Game launch sends 0x1D and waits for TXC
+before disabling the UART; this applies to SD, UART, game-first and BL5 requests.
+The eight-byte quoting wrapper is removed, and safe release adds six bytes:
+net two bytes saved. Shared command/SD-length validation saves ten more;
+shared SD setup and shorter branch paths save another eight. Shared required-byte
+failure handling saves ten more; browser ETA labels use six. CMD25 run handling
+and faster RAM sector reads add 52 bytes, leaving 2 free.
+Browsing has no inactivity/give-up timeout.
+Outside boot mode ordinary bytes, including +++, pass through unchanged.
+
+Online browser release uses an ordered ESP/server fence. Local 1D queues the
+existing Room LINK_PING (37 hex) after any pending or partially consumed browser
+queries. The ESP discards subsequent status/discovery bytes and holds up to 512
+raw game bytes in the idle transfer ring. A LINK_PONG (38 hex) at a packet
+boundary, after the ping has left the ESP queue, completes the fence. Counted
+status/beacon bodies cannot fake it. Held game bytes are delivered once, in order,
+then normal passthrough resumes. The AVR starts the game without another wait;
+this is one network handoff round trip, with no per-chunk transfer cost or new
+AVR code. Offline release remains immediate. UART bytes already admitted cannot
+be recalled; locally queued status tails are cancelled rather than completed.
+
+Pair with the updated Room server. LINK_PING before a boot greeting cancels a
+takeover initiated by an earlier L (or an explicit update) before any SD/flash
+command. A claimed job is durably marked rejected, with no automatic replay.
+The pong also restores ordinary ready beacons for games that wait for them.
+No new wire command or protocol version is introduced. A missing pong after 20
+seconds, a full hold buffer with more input, or a tunnel epoch change drops held
+input and uses the existing failure quarantine. It never releases buffered game
+bytes into a replacement connection. A rapid reconnect remains quarantined until
+disconnect is observed with the old AT writer finished. Hardware qualification
+of the UART handoff remains pending.
+
+The server now prefixes every ESC service entry with UNFS. Existing AVR
+receivers ignore that marker; the experimental ESP bridge reserves UNFS ESC
+at 9600 in raw transparent mode, outside PA7 gameplay/ticket capture. It takes
+UART ownership, validates the original greeting and holds later server bytes.
+After draining the greeting at 9600, the AVR switches U2X1=1/UBRR1=0 and waits
+for raw 0x11. The ESP waits 3 ms after the greeting, drains its old UART output,
+requests 3579545 baud and sends 0x11 before releasing the greeting to TCP.
+
+One raw AVR 0x11 then grants exactly the next three-byte header, declared
+nonempty payload, or two-byte CRC. A zero-length command uses two grants.
+Payload is granted after direct SPI is armed; CRC after staging/readback.
+Grants are local and never reach TCP. No version field, per-sector exchange,
+network RTT or fixed inter-portion delay is added. One entire payload is an
+allowance, even when larger than the ESP's 512-byte bounded input ring.
+
+The bridge supports partial UART writes and TCP backpressure. It forwards
+existing quoted ACK/data/CRC responses through a bounded 1024-byte upstream
+ring; 0x11 in a response body remains data. Queued progress waits until W has
+completed and the AVR grants the next header. Existing server/AVR CRC checks
+remain authoritative. No FAT or update policy moved onto the AVR.
+
+F/P/X completion drains the AVR transmitter, restores 9600 and waits for a
+ready byte before proceeding to the game/browser/SD-program path. The ESP
+holds the final completion until it has restored 9600 and queued that byte,
+with a 3 ms local handoff guard. Pending game UART bytes are re-notified to
+ESP-AT after ownership returns. NVS baud defaults are never written.
+
+Timeout, malformed greeting/reply, NAK, UART overflow or connection loss stops
+admission, discards the staged network ring and restores 9600. Failed network
+data stays quarantined until the old transparent connection ends. Recovery
+currently requires reconnect/reset; automatic tunnel reconnection is not added.
+No replay or scanning of a failed ROM for a new entry marker is permitted.
+
+The portable helper, actual bridge with mocked UART/AT/RTOS, linked AVR timing
+and real local Room TLS regressions pass. The ESP8266 application links and is
+packaged separately. These checks do not qualify physical baud tolerance,
+Wi-Fi throughput or hardware reset behavior. tools/send_uze.py --grants supports
+a direct PC UART with the same local handshake; ordinary server framing below
+is unchanged apart from the explicit UNFS entry prefix.
+
+Remote browser direction (not implemented)
+------------------------------------------------------------
+The agreed startup path is 9600 directly to the specialized loading baud,
+with no 115200 intermediate stage and no general baud/version negotiation.
+The current fast target is 3579545 baud (644P U2X1=1, UBRR1=0 at 28636360 Hz).
+Bulk reception and locally paced command framing pass instruction models;
+grant-fit implements the transition, but the rate is not hardware-qualified.
+
+Reuse the existing framed receiver to stage sixteen 512-byte UZE headers in
+SPI RAM, with 16-bit page addressing and total counts. Use the loading renderer
+during bulk reception and the normal browser for the accepted cached page.
+Selection within that page requires no network exchange. A selected remote
+ROM uses the server's complete-file SD installer and then the SD flash path.
+Do not add the old separate 255-header receiver as another production parser.
+
+Proposed mode boundaries keep discovery/browser control at 9600, enter the
+fixed fast rate for bulk service, and restore 9600 before browser/game handoff.
+The fast loading receiver's timing results do not establish continuous fast
+reception while the full browser renderer runs. Any alternative that keeps
+the UART fast in the browser needs explicit modem-side pacing and validation.
+
+Remaining transport work:
+- Qualify the actual ESP UART divisor/sampling tolerance, sustained buffering,
+  hardware reset behavior and Wi-Fi/TLS flow control at the selected rate.
+- Decide whether failed-session quarantine should automatically reconnect the
+  tunnel. It currently requires a connection end/reconnect or reset.
+- Deploy a server ceiling above UART throughput only with a matching verified
+  pair. UZENET_BOOT_BYTES_PER_SECOND=1000000 is supported; the default remains
+  800 and no live server rate/configuration was changed.
+- Integrate remote browser pages within the remaining flash budget.
+
+Sixteen headers take about 23 ms of 8N1 UART airtime at the target rate,
+excluding network, switching, framing, CRC/readback and rendering time.
+The matched grant-fit build has 60 bytes free including both baud handoffs;
+remote browser integration must still be measured before claiming fit.
+
+Older fast-fit UART pacing (reference; unused by grant-fit)
+-----------------------------------------------------------------------
+The wire remains length:u16LE, opcode:u8, payload[length], CRC16:u16LE.
+No version, new opcode, per-sector ACK or network wait was added. At the
+local UART boundary, drain through the final stop bit and leave at least:
+- 80 us idle after each length byte;
+- 1000 us idle after the opcode, before payload (or CRC for length zero);
+- 80 us idle after the last payload byte and after each CRC byte.
+Stream the payload at the chosen UART baud without per-byte pauses. These
+gaps apply independently of TCP segmentation and coalescing. Queued progress
+is another ordinary zero-length command and uses the same framing. Retain
+the existing command/window completion gates; this helper adds no ACKs.
+
+The header guard covers the foreground parser being held by approximately
+0.64 ms of VSYNC before SPI is armed. Control pacing keeps CRC/progress safe
+while the foreground performs checksum readback or SD work. Neither faster
+baud alone nor TCP windowing protects these boundaries. The AVR still checks
+BL5 CRC16 before dispatch; the ESP helper leaves all bytes unchanged.
+
+The linked timing model passes full 61440-byte F and 65394-byte W frames,
+including CRC readback and queued progress, at 80 and 78 cycles/byte. The
+unpaced negative tests still overrun. This validates staged command reception,
+not physical UART sampling, SD/SPM execution time, or whole-file throughput.
+
+Background page status and explicit Update & Play
+--------------------------------------------------------------
+This read-only raw-mode exchange is separate from the ESC SD/flash service:
+  AVR -> server: '?' | visible_row:u8 | executable_crc32:u32LE
+  server -> AVR: '=' | visible_row:u8 | same CRC32:u32LE | font_tiles:u8[5]
+Queries are six bytes before quoting; raw replies are eleven bytes. Row is 0..15.
+Reject reply rows >=16 and rows outside the current page count. Font tiles are
+0..94; five zeros clear the hint. ESP rejects malformed suffixes atomically;
+the AVR stops copying on an invalid tile, keeping earlier copied cells.
+The server sees existing plus/zero quoting (ESP-supplied in grant-fit,
+AVR-supplied in older profiles). Server TX is raw. Both markers are
+raw-loader commands only, not commands inside identified gameplay frames.
+There is no version field and no new data in the .uze header. The checksum is
+its existing executable CRC at 0x14E. The server recognizes retained official
+release headers, resolves their ROM/build, and compares against the currently
+published build. CRCs matching multiple ROM identities, current/newer builds,
+unknown files, unreadable releases or lookup failure produce no positive hint.
+Zero means no badge, not a guarantee that a ROM is current. This is a UI hint,
+not an authorization to install; file validation remains required for loading.
+
+The candidate caches 16 CRCs and their following title-row pointers in the
+unused sector buffer. After validating a reply's row and CRC, it locates the
+five-tile suffix six bytes before that cached pointer. The six-byte records retain their
+sixteen-byte spacing. The reply scratch grows by five bytes, to ten.
+It sends one complete query in each foreground poll, using the shared quoted
+sender and its local UART-ready wait with interrupts enabled. The maximum
+query is ten server-wire bytes when all four CRC bytes are pluses. In
+grant-fit the local UART query is always six raw bytes, starting with 0x1F. There is no server
+round-trip wait, query snapshot or partial-TX state. Foreground page changes
+and service entry occur between packets; a reply must match both the currently
+visible row and CRC before it can change VRAM. A late reply for the
+same CRC on another page remains valid. The server-formatted suffix, e.g. +~25m,
+occupies columns 33..37. Titles occupy columns 1..32, retaining all characters;
+selection within a page retains its titles and suffixes.
+Truncated replies expire with the next idle discovery probe. UART errors
+prevent status application until that reset. Normal entry/count bounds remain
+65,535 games and 16 visible rows. All 32 title characters remain visible.
+
+The server estimates the latest complete replacement UZE, including appended
+assets. UZENET_BOOT_ESTIMATE_BYTES_PER_SECOND is the expected effective SD
+installation rate (default 50000 B/s, provisional), capped by the actual Room
+pacing limit (UZENET_BOOT_BYTES_PER_SECOND, default 800 B/s). The estimate uses
+ceil(file_size/512)*519 record bytes plus one second for final programming,
+provisionally based on the reported BL5 SD-flash time. Setup, FAT/network work
+and card stalls can add time; the allowance is not an inserted delay.
+Labels round upward: +~ 3s, +~25m, +~ 2h, +~ 2d; above 99 days uses +>99d.
+Invalid estimate configuration uses +~? followed by two blanks. Unknown or
+unreadable releases have no positive hint. No AVR time arithmetic or extra
+confirmation state exists. Select starts Update & Play directly. Use matched
+AVR/ESP/Room versions: the old six-byte reply is incompatible. No version field.
+
+Ordinary page_status.py queries are read-only and cannot create jobs. Room checks
+certificate identity and updater.use permission before serving status. No SD scan
+or installation runs on L without an explicit queued job, which uses the existing L /
+ESC service. The old game-callable fixed-address network handoff has been
+removed; F030 Bootld_Request always keeps its original SD-file semantics.
+
+The separate status-fit.hex uses 3972 bytes (124 free). It includes the X/Y counter,
+B/G indicator, B-button toggle and save-on-flash controls. The normal
+Bootloader5.hex excludes status and has the same controls. fast-fit.hex adds
+the direct-SPI loading receiver and 128-step bar, using 4052 bytes. All
+queries finish inside Status_Poll before service entry or game programming.
+Start flashes the selected SD file; Select requests Update & Play as described
+below. Instruction tests include make -C default check-status. Room's
+status helper is installed with the other boot/*.py helpers; checkout tests
+can override UZENET_BOOT_STATUS_HELPER.
+
+Explicit browser update request
+--------------------------------
+  AVR -> server: '?' | (F0 | visible_row):u8 | executable_crc32:u32LE
+The high nibble F distinguishes this action from ordinary 00..0F status
+queries. 10..EF are invalid; flipping one tag bit in a status row cannot
+request installation. AVR TX still uses plus/zero quoting. No version field,
+new ROM metadata or game-callable endpoint is introduced.
+
+Start plays locally; Select sends this packet for the displayed selection.
+Both save B/G first, with Start winning a simultaneous press. Select clears
+the browser to the loading line and waits using upload_wait plus Status_Byte:
+complete/partial older status replies are consumed, including embedded ESC
+bytes, without drawing. Timeout/UART error follows the existing failure path.
+Only a separate ESC enters the ordinary SD/flash service, once.
+
+Room checks certificate permissions and sends ESC immediately. After the
+CRC-valid greeting, it resolves and validates the newest release. During this
+lookup, zero-progress frames keep the AVR alive. No-card, unavailable release,
+busy job or failed lookup receives X and returns to the browser without writes.
+No-RAM NAK leaves the server quiet for the loader's E2 recovery.
+
+The helper claims a device-bound active job durably, never a pending job.
+Room locks the device and checks the returned active-directory inode before
+running it. The installer reuses the existing greeting, finds exactly one SD
+root .uze matching source_crc32, and preserves that file's original 8.3 name.
+No or duplicate matches reject before writes. Full data/FAT/directory windows
+finish before P, so appended assets and files exceeding SPI RAM work normally.
+Interrupted active jobs never replay on reconnect/L; existing manual review
+and --replace rules apply. The server does not automatically retry an update.
+
+Ordinary status hints remain read-only and are cached on the server for at
+most five seconds. Explicit update resolution always bypasses that cache.
+The AVR uses no new update-state RAM, dialog, legend or cancellation handler.
+
+Discovery and service entry
+----------------------------
+While idle the AVR sends L (4C) every 60 eligible foreground polls, indefinitely.
+The normal build normally polls once per frame. Status profiles send a whole
+query each poll and count discovery between complete queries; local UART waits
+can extend a poll across video frames. Discovery uses the same UART-ready wait
+so L cannot overwrite the final query byte or split a quoted pair.
+Room may reply UNFS to indicate availability. The current AVR ignores that
+marker: it needs no readiness flag. Idle !M beacons/noise do not suppress
+future probes. A queued device-bound job follows UNFS with ESC (1B); a direct
+PC sender can send ESC without discovery. That one byte enters the service.
+An outstanding query finishes before the greeting; Room drains any such query
+before interpreting the ACK. The PC sender scans for a CRC-valid greeting,
+including when attached halfway through a query. Old UZEBOX/UZENET entry
+words are ignored. Both ends must use this contract;
+UZEBOX remains the magic inside .uze files, not a service command.
+
+After ESC, the AVR attempts FAT/SD initialization, probes >=128 KiB SPI RAM,
+discards stale UART bytes, then responds:
+  06 | flags:u8 | CRC16(flags):u16LE
+or 15 if RAM is unavailable (E2). Wait for the complete greeting before sending
+any frame. flags=0 means no usable FAT card; F, X and progress still work. Otherwise
+bit 0 means initialized and bit 1 selects SDHC (1) versus SDSC (0). Ignore
+other bits. SD installation needs bit 0. Font loading is not required here.
+
+The server validates source files and claims jobs before service entry.
+Only the certificate-bound account/device can consume a queued job; Room
+requires room.use and updater.use. It excludes other output while transferring.
+An AVR reset can re-enter service on the ESP connection previously used by a
+game. New games can identify themselves after the job completes.
+
+Frame format and integrity
+--------------------------
+Every server request is:
+  payload_length:u16LE | opcode:u8 | payload | CRC16:u16LE
+CRC16 covers the length, opcode and entire payload. Length excludes the
+3-byte header and 2-byte CRC. Maximum representable payload is 65535 bytes;
+individual commands impose the stricter bounds below.
+Transport CRC16 uses BL5's existing SD_CRC16_Byte: polynomial 1021, initial
+0000, nonreflected, no final XOR (CRC16/XMODEM). Python binascii.crc_hqx(data, 0)
+matches. Test ASCII 123456789 gives 31C3. Transport trailers encode that
+value little-endian; the SD data CRC16 inside W records remains big-endian.
+The greeting is four decoded bytes, a read reply 515, and a completion three.
+
+Use matching firmware, PC sender and Room helpers: this replaces the earlier
+four-byte transport CRC32, without a version field or dual-format parser.
+The .uze executable CRC32, server file validation and page-status CRC32 identity
+remain unchanged. Whole-frame CRC16 detects fewer corruption patterns than
+CRC32; requests still pass CRC/UART checks before any SD write or flash erase.
+
+All payloads stage in SPI RAM and pass frame CRC/UART checks before any SD
+write or flash erase. Invalid opcode/length/CRC, UART framing/overflow or
+inactivity fails the session. R reads also finish and validate their SD CRC
+before sending ACK, so an SD error cannot leave a partial success response.
+
+Only AVR-to-server bytes are quoted: encode each '+' (2B) as 2B 00. Every
+other byte is unchanged. The server removes the mandatory zero; the decoder
+must preserve its state across TCP chunks. Lengths and checksums describe
+unquoted bytes. This prevents AVR output from containing the ESP's '+++'
+escape sequence, even when returning arbitrary SD data. Server-to-AVR frames
+are raw binary. The firmware contains no receive-side escape decoder.
+
+Commands
+--------
+R, read physical sector:
+  length=4; payload=card_argument:u32LE. Total request=9 bytes.
+  Success: 06 | sector[512] | CRC16(sector):u16LE, then quote.
+  Failure: 15.
+
+W, write a staged window:
+  length=N*519; 1 <= N <= 126. Total request=5+N*519 bytes.
+  Each record: card_argument:u32LE | run_flags:u8 | data[512] | SD_CRC16:u16BE.
+  Maximum payload=65394 bytes, maximum frame=65399 bytes.
+  Success: 06 | request_CRC16:u16LE, after every sector succeeds, then quote.
+  Failure: 15. An SD error can occur after some records were written.
+  run_flags bit 0 begins a consecutive CMD25 run; bit 1 ends it after this
+  sector. Values are 1=first, 0=middle, 2=last, 3=one-sector run. The server
+  marks every discontinuity and FAT phase/window boundary. Every window
+  starts and ends a run; no run spans a W frame. Addresses remain present in
+  all records, but the AVR uses the address only when bit 0 is set. The server
+  verifies that middle/last records follow consecutive logical sectors.
+  The entire frame validates before the first CMD25. The server computes SD
+  CRC16; the card checks it. The AVR sends FC data tokens, checks acceptance
+  and bounded busy completion, and sends FD at run end with final busy polling.
+  Data rejection invokes CMD12 abort and preserves the original error result.
+  Busy timeouts fail the transfer; abort cannot guarantee a stuck card responds.
+  No sector retry is implicit. SD is deselected between complete blocks while
+  the AVR fetches the next 514-byte packet from SPI RAM at fCPU/2; the SD clock
+  returns to fCPU/8 before SD is selected. The 514-byte internal buffer remains.
+  In grant mode, the ESP stays in reply-wait throughout writes, and then waits
+  for the next header grant. Queued TCP/progress bytes cannot reach UART early.
+  This replaces the old 518-byte CMD24 record. Use matched AVR/server/sender
+  builds; the old/new record lengths reject before SD writes if mismatched.
+  ESP framing and the fixed BL5 bootlib API are unchanged. See
+  default/multiblock-20261107/ for timing, transport and compatibility checks.
+
+F, direct flash of a standalone .uze:
+  length=512..61440, a multiple of 512; payload=executable padded to 512-byte
+  sectors with FF. Maximum complete frame=61445 bytes. The host validates
+  .uze magic, ATmega644 target, declared size, executable CRC and absence of
+  appended dependencies before sending. The frame CRC covers the length,
+  opcode, executable and padding. The AVR checks the frame CRC and bounded,
+  sector-aligned length before programming. The .uze header is not transmitted.
+  After validation the executable uses res_sd_sector. Removing redundant
+  AVR header handling saves 14 bytes in the bar-only loading design.
+  This supersedes the earlier header-bearing F prototype. All sources share a bar-only
+  loading screen, with no icon, title, author or browser list.
+  Success: 06 | request_CRC16:u16LE, quoted, after flash verification;
+  then the AVR boots the game. Failure: 15, existing loader failure path.
+  Bytes beyond the padded executable are not erased. SPI RAM required; SD
+  optional. An unacknowledged completion is ambiguous, never automatic retry.
+
+P, program the just-installed SD file:
+  length=4; payload=first_cluster:u32LE. Total request=9 bytes.
+  Success: 06 | request_CRC16:u16LE, quoted, then the existing SD flash path.
+  This response means ACCEPTED, not verified programming completion. Server
+  result is installed-program-accepted. Existing SD/flash checks and error
+  display handle the programming result. The boot region is never erased.
+  Send only after every data/FAT/directory/cleanup/FSInfo window succeeded.
+
+X, finish without flashing:
+  length=0. Total request=5 bytes.
+  Success: 06 | request_CRC16:u16LE, quoted, then rebuild the SD selector.
+  It bypasses reset-time single-file autoflash. The server remains quiet
+  until another requested job. A font installed by this job can now be loaded.
+
+01..27 hex, progress position (decimal opcode 1..39):
+  length=0; completed six-pixel cells = opcode-1 (0..38). Request=5 bytes.
+  Success: 06 | request_CRC16:u16LE, quoted. Invalid length/CRC is rejected.
+  Draws red from the left over the white track on the final active scanline.
+  No percentage, rate, total file size or ETA is calculated by the AVR.
+  The server appends exactly one progress frame to each W send and consumes
+  both completion replies. The AVR processes it only after W succeeds. This
+  permitted five-byte lookahead fits the UART ring, adding no round trip.
+  Report completed plan bytes, including FAT/directory writes; 38 means the
+  entire SD install plan succeeded. P/F programming resets the line and
+  advances locally after each verified sector. Direct F reception itself
+  keeps the bar empty while staging and CRC-checking the executable.
+
+W/F/P/X/progress responses echo the request's existing CRC, saving checksum code and
+identifying the accepted request. A bare 06 is insufficient. An R response's
+CRC covers returned sector data; the greeting's CRC covers only flags.
+
+Card addressing and SPI ownership
+---------------------------------
+R/W arguments are raw SD command addresses:
+  SDHC: argument=LBA; SDSC: argument=LBA*512.
+SDSC addresses must be aligned and fit u32. Addresses include any partition
+start. Only P uses a FAT cluster. The server performs conversions after
+validating the greeting. Public bootlib callers retain logical-sector APIs;
+reserved BL5 write vectors remain RET. SD_Write_Packet is private firmware.
+
+Normal/status SPI is foreground-only. Those profiles keep SD and RAM at fCPU/8,
+deselecting the previous device before switching. A W record copies from
+SPI RAM into command registers and a 514-byte SD packet starting
+at res_sd_sector-2 and ending at the page-aligned res_sd_sector+512. This uses
+padding before the existing sector buffer, without overwriting the file list.
+Their HSYNC touches only UART/internal RAM. Fast/grant profiles instead use
+interrupt-serviced direct SPI RAM reception at fCPU/2 while a payload is
+admitted, then restore the SD clock after CRC validation. The control receive
+ring has 63 usable bytes; bulk reception bypasses it.
+
+Flow control, timing and failure recovery
+-----------------------------------------
+Stream a whole W and optionally its single five-byte progress frame, then
+stop until all completion replies arrive. No other frame may be pipelined
+during SD writes; one data/flash operation may be outstanding. Files exceeding RAM use more
+large windows. R round trips are for FAT discovery and idle keepalive, not
+per-sector file delivery. Room defaults to 800 bytes/sec on 9600 8N1.
+UZENET_BOOT_BYTES_PER_SECOND accepts decimal 1..4294967295 at startup; unset
+or empty retains the default, and invalid values reject startup. A configured
+1000000-byte/sec ceiling leaves headroom above the planned 3579545-baud loading
+path (about 357955 bulk data bytes/sec with 8N1). The bootloader requests no network
+rate. Bounded ESP buffering must stop TCP consumption when UART output cannot
+advance, allowing TCP's receive window to throttle the server. TCP itself
+does not observe AVR readiness or prevent UART overrun. The pinned ESP8266
+UART driver uses a 2048-byte TX ring with blocking writes; the opaque AT core
+and full TLS-to-UART path still require hardware verification. The coordinated
+AVR/ESP transition is implemented only in the matched experimental grant build;
+physical qualification remains pending. This is an instance-wide server
+ceiling, not UART negotiation; the I/O context also allows a per-transfer ceiling.
+Direct F, worker-driven SD installation, progress and Update & Play share it.
+
+Chunks batch about 4 ms at the selected ceiling, clamped to 32..4096 bytes.
+The default retains 32-byte chunks; 1000000 uses 4000-byte chunks, avoiding
+32-microsecond sleeps and tiny TLS records. Fast batching depends on bounded
+downstream backpressure. There are no catch-up bursts after scheduling delays
+or a blocked send. The exclusive boot sender bypasses Room's normal 40000-byte/sec
+output throttle, while normal game traffic retains it. The final chunk holds
+at least six bytes when the request is long enough: W's final CRC byte and
+the complete five-byte progress frame cannot be split by an abort poll.
+An immediate W ACK remains queued for the normal completion reader. This
+preserves the one-progress-frame pipeline without adding a round trip.
+
+Receive inactivity uses 0x100000 empty foreground polls (roughly seconds
+with video active); it is not a total-frame deadline. Host planning/fsync can
+be slow, so the worker uses serialized R(0) keepalives while otherwise idle.
+Completion waits allow bounded SD busy polling for every record. Physical
+throughput/inactivity timing still require hardware measurement.
+
+After a frame error, send NAK where possible and drain until UART inactivity
+before returning to the loader. Room suppresses idle beacons after NAK
+until a new client request, so they cannot keep this drain timer alive. Never
+scan the failed frame's remaining data for a new prefix. Require a new ESC entry/greeting for another session.
+A failed/lost W completion can leave a partly changed card. Do not continue
+with another window or P, blindly replan, or automatically replay the job.
+Keep its exact ordered plan, original metadata and inflight window for diagnosis.
+Interrupted installations require an explicit complete redownload; resume/repair
+support was removed by project choice. Metadata damage may require a filesystem
+check/repair first. A file checksum cannot repair torn FAT/directory sectors.
+
+Server installation
+--------------------
+The Room C worker retains TLS/device authorization and paces bytes. A Python
+worker handles FAT16/FAT32 through a bounded pipe RPC; it receives a job
+directory fd, never the TLS socket. It validates the filename, source, volume,
+FAT mirrors, chains, free space and replacement attributes before writing.
+Cards must already be formatted. Installations target the root, original
+8.3 name, creating or replacing. Unsupported/corrupt layouts are rejected.
+
+The .uze header is 512 bytes. progSize is executable length (<=61440), with
+CRC32 at 0x14E covering that executable. Assets follow the padded 60 KiB
+slot at file offset 61952. dependencyLen at 0x195 must fit the physical tail.
+Save the complete original file, including padding and all assets. Queueing
+such a ROM automatically chooses SD installation plus P. --install forces
+that path for a standalone ROM; --sd-only installs without programming and
+also accepts nonempty generic files. Deploy the BL6 theme/editor as the
+single padded UZENET.UZE with its concatenated theme; no separate font file.
+
+Replacement requires enough free space for a separate new chain. Ordered
+writes put file data first, new FAT allocation next, then directory publication,
+old-chain freeing and FSInfo. Files may exceed SPI RAM. Windows preserve that
+order and contain <=126 sectors, combining fragmented extents within a phase. All windows must be acknowledged before P/X.
+SD hardware verifies data CRC and acceptance; the worker does not read the
+entire completed file back over UART. Tests independently extract files and
+run fsck on the resulting disk images.
+
+P additionally requires BL5-readable placement: first MBR partition (or an
+unpartitioned volume) and FAT-start address <=65535. Validate before any write.
+The server queue's default file-size limit is 256 MiB, configurable with
+UZENET_BOOT_MAX_BYTES. This is a server resource limit, not a wire field.
+
+Before W, save and fsync plan.json, snapshot.bin and windows/*.bin. Before
+each window, persist progress.json with its inflight index; afterward update
+confirmed counts. plan.json stores each wire trailer as request_crc16; its
+file-level crc32 still identifies the complete original file. Progress includes
+average bytes/sec and estimated seconds
+remaining, updated at window boundaries. An installed result means all SD
+writes completed and X was accepted; installed-program-accepted means P was
+accepted. Direct F reports programmed only after verified-flash completion.
+An active job never replays on reconnect/restart. --replace explicitly archives
+it; that action alone does not repair a partially modified filesystem.
+
+Dependency checksum direction (not implemented)
+-----------------------------------------------
+Retain the existing executable CRC32 at 0x14E and the 512-byte header. A separate
+optional CRC32 could occupy reserved header bytes, with an explicit presence
+flag so legacy files and a valid zero CRC remain distinguishable. Cover exactly
+dependencyLen bytes starting at offset 61952. packrom would generate it through
+dependency=; source validation could run on the server and streaming verification
+on the ESP. BL5 transfer CRC16 and fixed bootlib vectors need no change.
+
+Storing a CRC is not verification: detecting corruption already on SD requires
+reading the covered bytes and comparing their CRC. The current AVR SD flash
+path reads only the executable and compares flashed bytes with source bytes; it
+does not calculate the header's executable CRC32 or inspect the appended tail.
+The self-editing UZENET.UZE theme editor must update any dependency CRC when
+saving its theme, or explicitly omit this optional checksum. No header fields
+have been allocated or packrom behavior changed for this proposal.
+
+Reference code
+--------------
+tools/unfs_protocol.py and tools/unfs_fat.py are the host codec/FAT planner.
+Their identical deployed copies live in uzenet-room/boot/, alongside
+boot_install.py. tools/send_uze.py implements direct standalone PC flashing.
+upload.s and SD_Write_Packet in sdlib.s implement the production AVR endpoint.
+sdwrite.s retains the generic writer used by compatibility tests.
+
+Remote catalog prototype (not enabled)
+--------------------------------------
+Do not send catalog data in response to current discovery. A future explicit
+catalog-ready handshake could receive count:u8 | headers[count*512] | CRC16:u16LE,
+with CRC over count and headers. Up to 255 headers fit in 128 KiB SPI RAM.
+Zero-based position is the ROM ID. The server must bind and persist an immutable
+filename/content mapping to that device across reconnects; reject selection
+if it has lost the snapshot, never resolve an old index against a new listing.
+Local cached header reads would supply title/details/icon without cursor RTTs.
+
+catalog.s contains a 72-byte receiver and 30-byte reader, tested for all
+indices and the 64 KiB boundary. With the normal firmware these total 3870
+bytes, leaving 208 before menu integration. Candidate ELFs are relocated into
+extra application space only for tests and must never be flashed. No catalog
+selection command, readiness ACK or remote menu exists in production.

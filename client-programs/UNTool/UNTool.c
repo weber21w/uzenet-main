@@ -25,6 +25,7 @@
 #include "uzenet_assoc.h"
 #include "spiram.h"
 #include "esp_app_update.h"
+#include "esp_extras.h"
 #include "untool_version.h"
 #include "ram_probe.h"
 #include "serial_dump.h"
@@ -32,9 +33,9 @@
 #ifdef UNTOOL_NETWORK_OTA_TEST
 #include "network_ota.h"
 #include "network_ota_test_config.h"
-#define TOOL_COUNT (29+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (32+UNTOOL_LAN_TERMINAL)
 #else
-#define TOOL_COUNT (28+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (31+UNTOOL_LAN_TERMINAL)
 #endif
 #include "tool_update_check.h"
 #include "bootloader.h"
@@ -107,6 +108,7 @@ static void enrollment_status(PGM_P text){
     UiProgressStats(0,0);
 }
 #ifdef ESP_ENROLL_STANDALONE
+static void AFTER_M80_TABLES crumb(u8 slot,u8 value){SpiRamWriteU8(1,PAIR_CRUMB_BASE+slot,value);}
 static void saved_link_status(PGM_P ignored){
     (void)ignored;
     enrollment_status(PSTR("Verify saved TLS link"));
@@ -155,7 +157,7 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Use invite code\0"
         "Ping Target\0"
         "Update " UNTOOL_TITLE "\0"
-        "Update ESP app (keep setup)\0"
+        "Update UzeNet FW\0"
         "Upgrade Bootloader\0"
         "Startup diagnostics\0"
         "Request Remote Help\0"
@@ -164,6 +166,9 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Device summary\0"
         "Test SPI RAM\0"
         "Import SSL.CRT from SD\0"
+        "Save ESP flash to SD\0"
+        "Restore ESP flash/SD\0"
+        "Restore Espressif FW\0"
 #if UNTOOL_LAN_TERMINAL
         "LAN UART terminal\0"
 #endif
@@ -191,7 +196,7 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Register by invitation.\0"
         "Ping (default 1.1.1.1).\0"
         "Update tool on SD.\0"
-        "Update ESP; keep WiFi/cert.\0"
+        "Bundled FW; keeps WiFi/cert.\0"
         "Open bundled BootJacker.\0"
         "View trace / save SD report.\0"
         "Share safe diagnostics live.\0"
@@ -200,6 +205,9 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Review safe startup snapshot.\0"
         "Detect size; test saved samples.\0"
         "Install device cert/key from SD.\0"
+        "Backup; has WiFi/key.\0"
+        "Write back ESPBKnnn.BIN.\0"
+        "Stock AT 1.7.5; erases ESP.\0"
 #if UNTOOL_LAN_TERMINAL
         "Browser through real UART.\0"
 #endif
@@ -538,10 +546,16 @@ static u8 __attribute__((noinline)) enroll_prepare(u8 pairing,char invite[25]){
 	return 1;
 }
 
+/* B during a held pairing poll: set by pair_cancel, read by enroll_pair. */
+static u8 pair_cancelled;
+static u8 AFTER_M80_TABLES pair_cancel(void){ if(InputMenu()&BTN_B) pair_cancelled=1; return pair_cancelled; }
+static u16 frames_now(void){ u16 t; do t=GetVsyncCounter(); while(t!=GetVsyncCounter()); return t; }
+
 /* Guest (2) or phone/PC browser (1) pairing. Returns 0 if the user cancels. */
 static u8 __attribute__((noinline)) enroll_pair(u8 pairing,UzenetEnrollInfo* info,UzenetEnrollResult* result){
     char token[44],url[65],code[9];
     UzenetEnrollResult er=UzenetPairRequest(uzenet_host,pairing==2?"GUEST":"START",info);
+    crumb(1,er);
     uzenet_enroll_progress=0; UiProgressEnd();
     if(pairing==2){
         if(er==UZENROLL_PAIR_STARTED && info->cert_len==43 && !info->recovery_len){
@@ -559,9 +573,23 @@ static u8 __attribute__((noinline)) enroll_pair(u8 pairing,UzenetEnrollInfo* inf
         for(u8 i=0;i<3;i++){ char line[25]; strncpy(line,url+i*24,24); line[24]=0; UiPrint(48,(u8)(6+i),line); if(strlen(url)<(u16)(i+1)*24) break; }
         UI_PRINT(48,10,"Match this TV code:"); UiPrint(48,12,code);
         UI_PRINT(48,15,"Expires in 10 minutes"); UI_PRINT(48,18,"(B)[2] cancel");
-        for(u8 attempt=0;attempt<110;attempt++){
-            for(u16 frame=0;frame<300;frame++){ if(InputMenu()&BTN_B) return 0; WaitVsync(1); }
+        /* The server accepts polls 5 s apart and may hold a pending poll
+         * open until the browser approves (then the reply is immediate).
+         * Start polls 8 s apart, counting the poll itself: a held poll has
+         * used that time, so the next follows after 1 s. The server ends
+         * the 10-minute window; 600 polls outlast it. */
+        u16 took=480u; /* the first poll follows after 1 s */
+        pair_cancelled=0;
+        for(u16 attempt=0;attempt<600;attempt++){
+            u16 wait=took>=420u?60u:480u-took;
+            for(u16 frame=0;frame<wait;frame++){ if(InputMenu()&BTN_B) return 0; WaitVsync(1); }
+            u16 start=frames_now();
+            uzenet_enroll_cancel=pair_cancel;
             er=UzenetPairRequest(uzenet_host,token,info);
+            uzenet_enroll_cancel=0;
+            crumb(2,(u8)attempt);crumb(3,er);
+            if(pair_cancelled) return 0;
+            took=(u16)(frames_now()-start);
             if(er!=UZENROLL_PAIR_PENDING) break;
         }
         UI_LOG_CLEAR("Browser registration");
@@ -570,7 +598,8 @@ static u8 __attribute__((noinline)) enroll_pair(u8 pairing,UzenetEnrollInfo* inf
     return 1;
 }
 
-static void __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const UzenetEnrollInfo* info){
+/* Returns 1 for Try again (offered when retry is set: browser or guest pairing). */
+static u8 __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const UzenetEnrollInfo* info,u8 retry){
 	char b[48];
     /* Error payloads carry the server's reason in the name field.
      * Keep disabled-guest and quota messages visible, and never interpret
@@ -594,7 +623,9 @@ static void __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const 
         UiLogAdd(b);
     }
 #endif
-    UiLogWait();
+    if(!retry){ UiLogWait(); return 0; }
+    UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Try again"); UI_PRINT(20,UI_FOOTER_Y,"(B)[2] Cancel");
+    return !(InputChooseAB()&BTN_B);
 }
 
 static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo* info,char recovery[33]){
@@ -608,6 +639,7 @@ static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo
 	UzenetEnrollReadName(info,account,sizeof(account));
 	if(pairing<3) UzenetEnrollReadRecovery(info,recovery,33);
 	cr=UzenetCertValidateSpi(UZENET_ENROLL_STAGE_BANK,UzenetEnrollCertAddress(info),info->cert_len,&images);
+	crumb(5,cr);
 	if(cr!=UZCERT_OK){ UI_LOG_ADD("Invalid credential"); UiLogWait(); return; }
 	sprintf_P(b,PSTR("Account %s"),account); UiLogAdd(b);
 
@@ -615,8 +647,10 @@ static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo
 	 * The private key never touches the SD card or AVR SRAM as a whole. */
 	UiProgressBegin();
     enrollment_status(PSTR("Installing credentials"));
+	crumb(6,0);
 	cr=UzenetCertInstallSpi(UZENET_ENROLL_STAGE_BANK,&images,pki_progress);
     UiProgressEnd();
+	crumb(8,cr);
 	if(cr!=UZCERT_OK){ UiLogAdd_P(UzenetCertResultText_P(cr)); UiLogWait(); return; }
 
 	UI_LOG_ADD("Setup 5/5: Verify saved TLS link");
@@ -624,6 +658,7 @@ static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo
     esp_apply_progress=saved_link_status;
 	verify=UzenetConfigureAndVerifySavedLink(uzenet_host);
     esp_apply_progress=0;
+	crumb(9,verify);
     UiProgressEnd();
 	if(verify!=UZASSOC_OK){
 		UiLogAdd_P(UzenetAssocResultText_P(verify));
@@ -631,6 +666,7 @@ static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo
         UI_LOG_ADD("Reset ESP; check MAIN SCREEN"); UiLogWait(); return;
 	}
 	g_cfg.at_baud=9600UL;
+	crumb(10,0);
 
 	UiClear();
 	UI_PRINT(2,1,UNTOOL_TITLE);
@@ -693,6 +729,9 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
 	UzenetEnrollInfo info={0};
 
 	if(!enroll_prepare(pairing,invite)) return;
+again:
+	for(u8 i=1;i<PAIR_CRUMBS;i++)crumb(i,0xff);
+	crumb(0,0xA5);
 	UiProgressBegin();
     uzenet_enroll_progress=enrollment_status;
     if(pairing>=3){
@@ -708,7 +747,8 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
         er=UzenetEnrollDownload(uzenet_host,invite,&info);
         uzenet_enroll_progress=0; UiProgressEnd();
     }
-	if(er!=UZENROLL_OK){ enroll_failed(er,&info); return; }
+	crumb(4,er);
+	if(er!=UZENROLL_OK){ if(enroll_failed(er,&info,(u8)(pairing-1)<2)) goto again; return; }
 	enroll_install(pairing,&info,recovery);
 }
 
@@ -820,6 +860,21 @@ select_network:
 #endif
 
 static u16 startup_tick,stage_tick,last_tick;
+static u8 update_offered;
+/* 1 when the ESP runs an older official UzeNet release than the one bundled
+ * in UN_TOOL.UZE (listed in its extras sector). Unknown builds return 0. */
+static u8 __attribute__((noinline)) firmware_older(u32 build){
+    u8 b[EX_OLD];
+    if(!build || !EspSdOpen(ESP_FW_UZE_PATH) || !EspSdSeek(ESP_EXTRAS_OFFSET) ||
+       EspSdRead(b,EX_OLD)!=EX_OLD || memcmp_P(b,PSTR("UZXTRA01"),8) ||
+       build==ExU32(b+EX_FW2M_BUILD) || build==ExU32(b+EX_FW1M_BUILD))return 0;
+    for(u8 i=0;i<b[EX_OLD_COUNT] && i<EX_OLD_MAX;i++){
+        u32 old;
+        if(EspSdRead(&old,4)!=4)return 0;
+        if(old==build)return 1;
+    }
+    return 0;
+}
 static void dump_status(void){
     UiClearRow(19);
     UiPrint_P(2,19,SerialDumpEnabled()?PSTR("Select / [5] SD Serial Dump: ON"):SerialDumpError()?PSTR("Select / [5] SD Serial Dump: ERROR (stopped)"):PSTR("Select / [5] SD Serial Dump: OFF"));
@@ -930,6 +985,19 @@ current:
     DiagRecord(DIAG_START,2,0,(u16)build);DiagRecord(DIAG_START,3,0,(u16)(build>>16));
     if(build){sprintf_P(diagnostic,PSTR("Firmware ID: %08lx"),(unsigned long)build);UiPrint(2,7,diagnostic);}
     else UI_PRINT(2,7,"Firmware ID: unavailable");
+    /* Offered once per UN_TOOL session; Later keeps the current firmware. */
+    if(!update_offered && firmware_older(build)){
+        update_offered=1;
+        UiClear(); UI_PRINT(2,1,UNTOOL_TITLE);
+        UI_PRINT(2,3,"UzeNet firmware update available");
+        sprintf_P(diagnostic,PSTR("ESP has older UzeNet firmware %08lx"),(unsigned long)build);UiPrint(2,5,diagnostic);
+        UI_PRINT(2,6,"This UN_TOOL includes the current UzeNet firmware");
+        UI_PRINT(2,8,"Update keeps your WiFi settings and certificate");
+        UI_PRINT(2,9,"About 2 minutes; no network needed");
+        UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Update now  (B)[2] Later");
+        if(!(InputChooseAB()&BTN_B)){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_APP_UPDATE);return;}
+        goto current;
+    }
     UI_PRINT(2,3,"SSL Auto-connect Checking...");
     UI_PRINT(2,8,"Checking next setup step...");
     UI_PRINT(2,11,"Saved SSL link");
@@ -957,7 +1025,13 @@ refresh:
         startup_tick=stage_tick=startup_ticks();last_tick=startup_tick-15;startup_stage=UZSSL_STATUS;
         uzenet_ssl_progress=startup_ssl_stage;esp_apply_progress=startup_progress;
         probe=UzenetResumeBootSsl();
-        if(probe!=1 && !live_check){
+        /* SAVETRANSLINK boots in passthrough and leaves CIPMODE 1 after the
+         * escape. CIPMODE 0 with no socket: nothing will reconnect, so the
+         * reset and its long reply wait cannot help. Unclear: retry. */
+        EspAtResult mode;
+        u8 saved=probe==1 || uzenet_ssl_failure!=UZSSL_NO_SOCKET ||
+            !EspAtRun_P(PSTR("AT+CIPMODE?"),120,&mode) || mode.trans_mode!='0';
+        if(probe!=1 && !live_check && saved){
             /* If the original socket was not ready, keep the cold proof path. */
             UI_PRINT(2,5,"Retrying saved SSL from reset...");
             EspHwResetNormal();
@@ -968,7 +1042,7 @@ refresh:
         esp_apply_progress=0;uzenet_ssl_progress=0;
         ConnectionClockChecked(&clock,2,startup_ticks());
         DiagRecord(DIAG_RESULT,probe,uzenet_ssl_failure,(u16)(startup_ticks()-startup_tick));
-        UiPrint_P(2,15,UzenetSslFailureText());
+        UiPrint_P(2,15,saved?UzenetSslFailureText():PSTR("No saved UzeNet link on this ESP"));
     }else{
         UI_PRINT(2,4,"WiFi: no IP yet       ");
         if(EspModeGet()!=ESP_MODE_AT){probe=2;uzenet_ssl_failure=UZSSL_AT_UNAVAILABLE;}
@@ -1162,7 +1236,7 @@ int __attribute__((section(".text"))) main(void){
 			menu_dirty=1;
 			while(InputPad()&BTN_A) WaitVsync(1);
             /* MAIN SCREEN is first; retain the existing action IDs. */
-            static const u8 actions[] PROGMEM={21,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,22,23,24,26,28,29,30,31,32
+            static const u8 actions[] PROGMEM={21,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,22,23,24,26,28,29,30,31,32,33,34,35
 #if UNTOOL_LAN_TERMINAL
                 ,27
 #endif
@@ -1207,6 +1281,8 @@ int __attribute__((section(".text"))) main(void){
                 case 30: EspToolLaunch(ESP_TOOL_SUMMARY); break;
                 case 31: EspToolLaunch(ESP_TOOL_RAM_TEST); break;
                 case 32: EspToolLaunch(ESP_TOOL_SSL_IMPORT); break;
+                /* 142 Save, 143 Restore flash (SDLOG); 144 Espressif FW (INSTALL). */
+                case 33: case 34: case 35: EspToolLaunch(action+(ESP_TOOL_FLASH_SAVE-33)); break;
 #if UNTOOL_LAN_TERMINAL
                 case 27: EspToolLaunch(ESP_TOOL_LAN); break;
 #endif

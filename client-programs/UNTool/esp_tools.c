@@ -37,11 +37,12 @@ static u8 resume_action(void){
     u8 h[8]; ram_bus();
     SpiRamReadInto(MARKER_BANK,MARKER_ADDR,h,sizeof(h));
     SpiRamWriteU8(MARKER_BANK,MARKER_ADDR,0); /* consume before any startup work */
-    if(memcmp_P(h,PSTR("ESPT"),4) || (h[4]&15)!=2 || (h[5]!=ESP_TOOL_CONSOLE && h[5]!=ESP_TOOL_UPDATE && h[5]!=ESP_TOOL_RETURN && h[5]!=ESP_TOOL_HOME && h[5]!=ESP_TOOL_PING && h[5]!=ESP_TOOL_APPLY && h[5]!=ESP_TOOL_ACCOUNT && h[5]!=ESP_TOOL_REGISTER && h[5]!=ESP_TOOL_INVITE && h[5]!=ESP_TOOL_WIFI && h[5]!=ESP_TOOL_DIAG && h[5]!=ESP_TOOL_HELP && h[5]!=ESP_TOOL_INSTALL && h[5]!=ESP_TOOL_REPAIR && h[5]!=ESP_TOOL_DISPLAY && h[5]!=ESP_TOOL_SUMMARY
-#if UNTOOL_LAN_TERMINAL
-        && h[5]!=ESP_TOOL_LAN
-#endif
-        && h[5]!=ESP_TOOL_RAM_TEST && h[5]!=ESP_TOOL_APP_UPDATE && h[5]!=ESP_TOOL_DUMP && h[5]!=ESP_TOOL_SSL_IMPORT && h[5]!=ESP_TOOL_DIAG_EXPORT && h[5]!=ESP_TOOL_CONFIG && h[5]!=ESP_TOOL_ROM_INFO) || (u8)(h[6]^h[7])!=255) return 0;
+    u8 a=h[5];
+    /* Bundled tools: the low single-purpose codes, then 128..144 in DIAG,
+     * INSTALL, SDLOG and SSLIMP (LAN only when built in). */
+    u8 known=a==ESP_TOOL_CONSOLE||a==ESP_TOOL_UPDATE||a==ESP_TOOL_RETURN||a==ESP_TOOL_ACCOUNT||a==ESP_TOOL_REGISTER||
+        a==ESP_TOOL_INVITE||(a>=ESP_TOOL_WIFI&&a<=ESP_TOOL_APPLY)||(a>=ESP_TOOL_DIAG&&a<=ESP_TOOL_STOCK&&(UNTOOL_LAN_TERMINAL||a!=ESP_TOOL_LAN));
+    if(memcmp_P(h,PSTR("ESPT"),4) || (h[4]&15)!=2 || !known || (u8)(h[6]^h[7])!=255) return 0;
     SpiRamReadInto(MARKER_BANK,MARKER_ADDR+8,&g_cfg,sizeof(g_cfg));
     if(checksum(h[5])!=h[6]) return 0;
     g_cfg_dirty=(h[4]>>4)&3;
@@ -82,7 +83,7 @@ void __attribute__((noinline)) EspToolLaunch(u8 action){
         UiLogWait(); return;
     }
     UI_LOG_CLEAR("Loading tool...");
-    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE)?ESP_INSTALL_OFFSET:action==ESP_TOOL_SSL_IMPORT?ESP_SSL_IMPORT_OFFSET:(action==ESP_TOOL_DUMP||action==ESP_TOOL_DIAG_EXPORT)?ESP_DUMP_OFFSET:action==ESP_TOOL_CONSOLE?ESP_TERMINAL_OFFSET:(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY)?ESP_WIFI_OFFSET:(action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE)?ESP_ENROLL_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP||action==ESP_TOOL_REPAIR||action==ESP_TOOL_DISPLAY||action==ESP_TOOL_SUMMARY||action==ESP_TOOL_RAM_TEST||action==ESP_TOOL_CONFIG||action==ESP_TOOL_ROM_INFO
+    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE||action==ESP_TOOL_STOCK)?ESP_INSTALL_OFFSET:action==ESP_TOOL_SSL_IMPORT?ESP_SSL_IMPORT_OFFSET:(action==ESP_TOOL_DUMP||action==ESP_TOOL_DIAG_EXPORT||action==ESP_TOOL_FLASH_SAVE||action==ESP_TOOL_FLASH_RESTORE)?ESP_DUMP_OFFSET:action==ESP_TOOL_CONSOLE?ESP_TERMINAL_OFFSET:(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY)?ESP_WIFI_OFFSET:(action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE)?ESP_ENROLL_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP||action==ESP_TOOL_REPAIR||action==ESP_TOOL_DISPLAY||action==ESP_TOOL_SUMMARY||action==ESP_TOOL_RAM_TEST||action==ESP_TOOL_CONFIG||action==ESP_TOOL_ROM_INFO
 #if UNTOOL_LAN_TERMINAL
         ||action==ESP_TOOL_LAN
 #endif

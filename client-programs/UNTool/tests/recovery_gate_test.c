@@ -95,3 +95,8 @@ int main(void){
  assert(!retries&&!writes&&!checks&&!approvals);id=0x1640ef;
  puts("PASS: invalid images/writes prevent boot; all ACKs lead to hardware reset without FLASH_END; boot and firmware identity are required");return 0;
 }
+
+/* Flash reader unavailable: ROM-loader writes, nothing to sync. */
+u8 EspStubFastWrite(u8* ws){(void)ws;return 0;}
+u8 EspFlashSync(void){return 1;}
+u8 EspRomStubActive(void){return 0;} u8 EspExtrasDigest(u8 f,u8 o[16],u8* b){(void)f;(void)o;(void)b;return 0;} u8 EspStubFlashMd5(u32 a,u32 n,u8 d[16]){(void)a;(void)n;(void)d;return 0;}

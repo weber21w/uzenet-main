@@ -1,3 +1,4 @@
+#include "untool_version.h"
 #include "serial_dump.h"
 #include "esp_target.h"
 #include "update.h"
@@ -277,6 +278,12 @@ static u8 download(void){
 static void __attribute__((noinline)) log_build(void){
  char text[40];sprintf_P(text,PSTR("Server build: %lu"),(unsigned long)build);UiLogAdd(text);
 }
+static void __attribute__((noinline)) log_installed(void){
+ char text[40];sprintf_P(text,PSTR("Installed build: %lu"),(unsigned long)UNTOOL_BUILD);UiLogAdd(text);
+ if(build==UNTOOL_BUILD)UI_LOG_ADD("Same build, different file (test copy?)");
+ else UI_LOG_ADD("Installed build is newer than server");
+ UI_LOG_ADD("(A)[1] replace with server copy  (B)[2] keep installed");
+}
 static void __attribute__((noinline)) log_bytes(void){
  char text[40];sprintf_P(text,PSTR("RX %lu / SD %lu bytes"),(unsigned long)received_bytes,(unsigned long)written_bytes);UiLogAdd(text);
 }
@@ -302,6 +309,10 @@ retry:;
  if(crc==expected){done=2;goto finish;}
  UiProgressEnd();UI_LOG_CLEAR("UNTool update");
  log_build();
+ /* A test or newer build on the card is not replaced by accident. */
+ if(build<=UNTOOL_BUILD){
+  log_installed();
+ }else
  UI_LOG_ADD("(A)[1] download/install  (B)[2] cancel");
  if(InputChooseAB()&BTN_B){done=3;goto finish;}
  UiProgressBegin();sector=UiProgressWorkspace();frame=sector+512;

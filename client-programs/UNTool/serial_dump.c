@@ -81,10 +81,17 @@ void SerialDumpEvent(u8 type,const void* data,u8 n){
     memcpy(packet+8,data,n);length=n;record();
 }
 void SerialDumpBaud(u32 baud){SerialDumpEvent(DUMP_BAUD,&baud,4);faults=0;}
-void SerialDumpFault(u8 flags){
+static void __attribute__((noinline)) fault_changed(u8 flags){
     u8 added=flags&~faults;faults=flags;
     if(state.active)state.uart_faults|=flags;
     if(added)SerialDumpEvent(DUMP_UART_FAULT,&added,1);
+}
+/* EspUartGet calls this for every byte and every empty poll. Keep the
+ * unchanged case frameless: a function using the shared call prologue waits
+ * for an HSYNC window (VideoSyncFence), which capped UART reads near 5 KiB/s. */
+void SerialDumpFault(u8 flags){
+    if(flags==faults && !(state.active && (flags&~state.uart_faults)))return;
+    fault_changed(flags);
 }
 #if SERIAL_DUMP_RING_ONLY
 static u8 flush_one(void){return 0;}

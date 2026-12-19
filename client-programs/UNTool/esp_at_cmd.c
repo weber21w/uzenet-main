@@ -146,6 +146,7 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                 }
                 if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"SSL\","),19))r->ssl_link=1;
                 if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"SSLv6\","),21))r->ssl_link=2;
+                if(!strncmp_P(line,PSTR("+CIPMODE:"),9))r->trans_mode=line[9];
 				len=0;
 				continue;
 			}

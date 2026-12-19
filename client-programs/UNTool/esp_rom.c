@@ -38,11 +38,19 @@
 static u8 g_lastStatus=0xFF;
 static u8 g_lastError=0xFF;
 static u8 g_flashIdStep;
+/* Bit 0: ROM chip verified. ROM_STUB_ON: the esptool flasher stub runs (any ROM
+ * sync clears it). ROM_STUB_OPEN: a stub FLASH_BEGIN awaits FLASH_END. Shared
+ * byte: SDLOG has no SRAM to spare. */
+#define CHIP_VERIFIED 1u
+#define ROM_STUB_ON 2u
+#define ROM_STUB_OPEN 4u
 static u8 g_chipVerified;
+void EspRomStubMode(u8 on){g_chipVerified=(g_chipVerified&CHIP_VERIFIED)|(on?ROM_STUB_ON:0);}
+u8 EspRomStubActive(void){return (g_chipVerified&ROM_STUB_ON)!=0;}
 static EspRomDiagnostic g_diagnostic;
 
 const EspRomDiagnostic* EspRomLastDiagnostic(void){return &g_diagnostic;}
-u8 EspRomChipVerified(void){return g_chipVerified;}
+u8 EspRomChipVerified(void){return g_chipVerified&CHIP_VERIFIED;}
 PGM_P EspRomDiagnosticText(u8 fault){
     static const char names[] PROGMEM="Waiting\0Valid reply\0Timeout / no matching reply\0Incomplete SLIP frame\0Invalid SLIP escape\0Reply exceeds buffer\0Invalid reply length/header\0Unexpected reply packet\0ROM error status\0SPI stayed busy\0Chip not verified";
     return FlashText(names,fault,10);
@@ -247,7 +255,7 @@ u8 __attribute__((noinline)) EspRomSync(u32 baud){
 	for(u8 tries=0;tries<8;tries++){
 		send_cmd(ESP_SYNC,data,36,0x00);
 		if(wait_reply(ESP_SYNC,60,0)){
-            if(matching_chip()){g_chipVerified=1;ESP_MODE(ESP_MODE_ROM);return 1;}
+            if(matching_chip()){g_chipVerified=CHIP_VERIFIED;ESP_MODE(ESP_MODE_ROM);return 1;}
             if(g_diagnostic.fault==ESP_ROM_DIAG_OK)g_diagnostic.fault=ESP_ROM_DIAG_CHIP;
             g_lastStatus=1;g_lastError=0xFC;
             return 0;
@@ -401,7 +409,8 @@ u8 EspRomReadBootWord(u32 address,u32* value){
 #endif
 }
 
-u8 EspFlashBegin(u32 addr,u32 size){
+u8 EspFlashBegin(u32 addr,u32 size){return EspFlashBeginWait(addr,size,600);}
+u8 EspFlashBeginWait(u32 addr,u32 size,u16 frames){
 #ifdef UNTOOL_ESP32C3
     u8 data[20];
     wr32(&data[16],0);
@@ -410,15 +419,33 @@ u8 EspFlashBegin(u32 addr,u32 size){
 #endif
 	u32 blocks=(size+(ESP_BLOCK_SIZE-1UL))/ESP_BLOCK_SIZE;
 	u32 erase_size=EspRomEraseSize(addr,size);
+	u8 cmd=ESP_FLASH_BEGIN,len=sizeof(data);
+	if(!EspFlashSync())return 0;
 	EspUartFlushRx();
-	wr32(&data[0],erase_size);
-	wr32(&data[4],blocks);
-	wr32(&data[8],ESP_BLOCK_SIZE);
-	wr32(&data[12],addr);
+	u8 stub=g_chipVerified&ROM_STUB_ON;
+	if(stub){
+		/* The stub erases lazily as FLASH_DATA arrives, so it gets the plain
+		 * byte count and its fixed 16 KiB block size. Every caller's
+		 * multi-sector begin is an erase with no data: use ERASE_REGION. */
+		erase_size=size;
+		if(size>ESP_FLASH_SECTOR_SIZE){
+			cmd=ESP_STUB_ERASE_REGION;len=8;
+			erase_size=(size+ESP_FLASH_SECTOR_SIZE-1UL)&~(ESP_FLASH_SECTOR_SIZE-1UL);
+		}
+	}
+	if(cmd==ESP_STUB_ERASE_REGION){wr32(&data[0],addr);wr32(&data[4],erase_size);}
+	else{
+		wr32(&data[0],erase_size);
+		wr32(&data[4],blocks);
+		wr32(&data[8],stub?ESP_STUB_WRITE_BLOCK:ESP_BLOCK_SIZE);
+		wr32(&data[12],addr);
+	}
 	/* The zero-size form only attaches SPI for a flash-ID read. */
 	if(size && EspRecoveryMutation)EspRecoveryMutation(1);
-	send_cmd(ESP_FLASH_BEGIN,data,sizeof(data),0x00);
-	return wait_reply(ESP_FLASH_BEGIN,600,0);
+	send_cmd(cmd,data,len,0x00);
+	if(!wait_reply(cmd,frames,0))return 0;
+	if(stub && cmd==ESP_FLASH_BEGIN && size)g_chipVerified|=ROM_STUB_OPEN;
+	return 1;
 }
 
 u8 EspFlashBlock(const u8* data,u16 len,u16 seq){
@@ -490,6 +517,19 @@ u8 EspFlashBlockFromSpi(u8 bank,u16 address,u16 valid_len,u16 seq){
 	return wait_reply(ESP_FLASH_DATA,120,0);
 }
 
+/* The stub acknowledges FLASH_DATA before writing it and BEGIN clears its
+ * write error, so close each stub write with FLASH_END (stay in the stub):
+ * it answers after the last write and reports any SPI write failure. */
+u8 EspFlashSync(void){
+	u8 data[4];
+	if(!(g_chipVerified&ROM_STUB_OPEN))return 1;
+	g_chipVerified&=~ROM_STUB_OPEN;
+	EspUartFlushRx();
+	wr32(data,1);
+	send_cmd(ESP_FLASH_END,data,4,0x00);
+	return wait_reply(ESP_FLASH_END,120,0);
+}
+
 u8 EspFlashEnd(u8 reboot){
 	u8 data[4];
 	EspUartFlushRx();
@@ -497,3 +537,12 @@ u8 EspFlashEnd(u8 reboot){
 	send_cmd(ESP_FLASH_END,data,4,0x00);
 	return wait_reply(ESP_FLASH_END,120,0);
 }
+
+/* Raw protocol access for the RAM flasher stub (esp_stub.c). */
+void EspRomSend(u8 cmd,const u8* prefix,u16 prefix_len,const u8* payload,u16 payload_len,u8 chk){
+    send_cmd_parts(cmd,prefix,prefix_len,payload,payload_len,chk);
+}
+u8 EspRomWait(u8 cmd,u16 frames){return wait_reply(cmd,frames,0);}
+u8 EspRomFrame(u8* dst,u16 max,u16* len,u16 frames){return read_slip(dst,max,len,frames);}
+u8 EspRomChecksum(const u8* data,u16 len){return checksum(data,len);}
+void EspRomSlip(u8 b){slip_byte(b);}
