@@ -80,6 +80,8 @@ copies={
  'firmware/un_network_bench.inc':'main/interface/uart/un_network_bench.inc',
  'firmware/un_beacon_trace.inc':'main/interface/uart/un_beacon_trace.inc',
  'firmware/un_link_liveness.inc':'main/interface/uart/un_link_liveness.inc',
+ 'firmware/un_saved_link.inc':'main/interface/uart/un_saved_link.inc',
+ 'firmware/un_crash.inc':'main/interface/uart/un_crash.inc',
  'firmware/un_rx_filter.inc':'main/interface/uart/un_rx_filter.inc',
  'include/un_radio_pace.h':'main/un/un_radio_pace.h',
  'firmware/un_radio_pace.inc':'main/interface/uart/un_radio_pace.inc',
@@ -110,6 +112,7 @@ copies={
  'include/un_network_policy.h':'main/un/un_network_policy.h',
  'include/un_beacon_trace.h':'main/un/un_beacon_trace.h',
  'include/un_link_liveness.h':'main/un/un_link_liveness.h',
+ 'include/un_saved_link.h':'main/un/un_saved_link.h',
  'include/un_startup_trace.h':'main/un/un_startup_trace.h',
  'firmware/Kconfig':'main/un/Kconfig',
  'include/un_wire.h':'main/un/un_wire.h',
@@ -191,6 +194,16 @@ if not c3:
     for name in ('esp_wifi_set_mode','esp_wifi_set_storage','esp_smartconfig_start','esp_smartconfig_stop','esp_wifi_wps_enable','esp_wifi_wps_disable','esp_wifi_wps_start','esp_wifi_scan_start'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
     cchanged+='if(CONFIG_UN_DATA_LIVENESS)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=ieee80211_deliver_data" "-Wl,-u,__wrap_ieee80211_deliver_data")\nendif()\n'
+    # un_saved_link.inc: the boot start of the saved link and the socket
+    # task's "reconnect" timer, both in the hash-checked AT core above.
+    cchanged+='if(CONFIG_UN_DEFERRED_LINK)\n'
+    for name in ('at_trans_client_init','xTimerCreate'):
+        cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
+    # un_crash.inc (ESP8266 only): the SDK panic handler and esp_restart.
+    cchanged+='if(CONFIG_IDF_TARGET_ESP8266)\n'
+    for name in ('panicHandler','esp_restart'):
+        cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
+    cchanged+='endif()\nendif()\n'
     cchanged+='if(CONFIG_UN_BEACON_TRACE)\n'
     for name in ('esf_rx_buf_alloc','lmacRxDone','ieee80211_parse_beacon','ieee80211_send_probereq'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'

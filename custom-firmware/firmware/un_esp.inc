@@ -58,6 +58,12 @@ static void un_radio_pace_connection_reset(void);
 #include "un_net.inc"
 #include "un_boot.inc"
 #include "un_lan.inc"
+#ifdef CONFIG_UN_DEFERRED_LINK
+#include "un_saved_link.inc"
+#ifdef CONFIG_IDF_TARGET_ESP8266
+#include "un_crash.inc"
+#endif
+#endif
 /* Keep the idle worker/backend linked for a useful callback comparison.
  * Volatile prevents the compiler from pruning their state after seeing the
  * diagnostic entry fence. The package records the extra byte separately. */
@@ -460,6 +466,10 @@ static void un_gpio_sample(TimerHandle_t timer) {
             (uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS)) {
         un_pin_requested=true;xTaskNotifyGive(un_task_handle);
     }
+#ifdef CONFIG_UN_DEFERRED_LINK
+    if(un_ready && !un_session.active)
+        un_link_sample(gpio_get_level(UN_ENTRY_GPIO)!=0,(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS);
+#endif
 }
 static void un_exit_locked(void) {
     uint8_t chunk[32],n;
@@ -478,6 +488,9 @@ static void un_exit_locked(void) {
     un_session.active=0;un_session_rx_reset(&un_session);
     un_exiting=un_ack_low=false;un_tx_pos=un_tx_used=un_rx_pending_n=0;
     un_pin_requested=false;memset(&un_trigger,0,sizeof(un_trigger));
+#ifdef CONFIG_UN_DEFERRED_LINK
+    memset(&un_link_pulse,0,sizeof(un_link_pulse)); /* the session used the pin as flow control */
+#endif
 }
 static void un_service(void) {
         bool exit=false;
@@ -485,6 +498,9 @@ static void un_service(void) {
         if(un_ready) {
             UN_RT_STAGE(UN_RT_WORKER,1);
             if(un_pin_requested) {un_pin_requested=false;un_enter();}
+#ifdef CONFIG_UN_DEFERRED_LINK
+            un_link_service();
+#endif
             uint32_t profile_at=un_profile_start();
             xSemaphoreTake(un_rx_lock,portMAX_DELAY);
             UN_RT_STAGE(UN_RT_WORKER,2);
@@ -684,6 +700,12 @@ static esp_at_cmd_struct un_identity_command[]={
     {"+UNLAN",NULL,NULL,un_setup_lan,NULL},
 #endif
     {"+UNDIAG",NULL,un_query_diagnostics,NULL,NULL}
+#ifdef CONFIG_UN_DEFERRED_LINK
+    ,{"+UNLINK",NULL,un_link_query,un_link_setup,un_link_execute}
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    ,{"+UNCRASH",NULL,un_crash_query,NULL,un_crash_clear}
+#endif
+#endif
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
     ,{"+UNSSL",NULL,un_query_ssl_timing,NULL,NULL}
     ,{"+F",un_test_rx_filter,un_query_rx_filter,un_setup_rx_filter,NULL}
