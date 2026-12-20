@@ -1,5 +1,8 @@
 # Deferred saved link (2026-12-19, bench build, not on hardware yet)
 
+Superseded by UZENET_LINK.md (design, 2026-12-20): a UzeNet-only saved link
+that never starts at power-on, replacing the deferral setting.
+
 Implemented as `CONFIG_UN_DEFERRED_LINK` (`tools/build_firmware.py
 --deferred-link`): `firmware/un_saved_link.inc`, pulse detector
 `include/un_saved_link.h`, host test `tests/test_saved_link.c`.
