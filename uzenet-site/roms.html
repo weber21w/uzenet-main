@@ -13,6 +13,28 @@
   <nav class="nav" aria-label="Main navigation"><a href="/">Home</a><a href="/try/">Try UzeNet</a><a href="/roms.html" aria-current="page">Downloads</a><a href="/account.html">Account</a></nav>
  </header>
  <main class="narrow wide">
+  <section class="card pageCard" id="roaddemo">
+    <h2>RoadDemo</h2>
+    <p>Uzebox &middot; 2026-12-19 &middot; build 8 &middot; 1 player, or 2 online over UzeNet</p>
+    <p>A four-lap pseudo 3D race against three computer cars, with handling built on RCF1&rsquo;s: powerslides, kerbs, grass, barriers and car-to-car contact. Every car is a little open-wheel racer drawn at its real angle to the road, so slides and spins show. Curves, hills and crests, a tunnel, a minimap with every car, a speed, rev and gear readout, and a generated engine sound. It draws without a frame buffer, in a new video mode that shows each row as runs of one colour.</p>
+    <div class="downloadActions"><a class="btn primary" href="/downloads/roaddemo-20261219-build8/RoadDemo.uze" download="RoadDemo.uze">Download RoadDemo.uze</a><a class="btn" href="/downloads/roaddemo-20261219-build8/">Release details</a></div>
+    <p>Copy only <code>RoadDemo.uze</code> to SD. Menu: B races the computer, A looks for another player on UzeNet (two players and two computer cars; UzeNet v4 firmware). In the race B or Up accelerates and Left/Right steer; Start goes back to the menu (online: press it twice to leave).</p>
+    <p>New in build 8: a fixed 30 frames a second, with the race and the controls stepped 60 times a second (each step reads its own frame&rsquo;s buttons). A text strip along the top shows place, lap, km/h, revs with a rev bar, and gear. Signs and bushes are solid: run wide onto the grass into one and the car stops dead. The roadside is sparser, with the trees behind the barrier. The start and finish straight and the back straight through the hairpin are wider, for room to pass, and the steering centres a quarter quicker. The cars now hold their grid places through the countdown, and the minimap no longer shifts when the place text changes. Build 7 brought the F1 cars; build 6 the tunnel; build 5 self-centring steering; build 4 the corner push and the new circuit.</p>
+    <p>Tested in the CUzeBox emulator: a full four-lap race at 30 frames a second, with 4 of 4500 pictures a frame late, and every row checked. The online code is unchanged from build 3, whose race between two copies of the web emulator on uzenet.us/try stayed in step frame by frame; build 8 has not been raced online. Not yet tested between two consoles. Physical hardware remains unqualified.</p>
+    <p class="hint releaseHash">SHA-256: <code>bc08e1c300ab3ea13742f2f0d10b8f54989a68befda214c50e406a61b92fb432</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/roaddemo-20261219-build8/README.txt">How it works</a><a class="textLink" href="/downloads/roaddemo-20261219-build8/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/roaddemo-20261219-build8/source.tar.gz">Source (GPL-3.0)</a><a class="textLink" href="/downloads/roaddemo-20261219-build7/">Build 7</a><a class="textLink" href="/downloads/roaddemo-20261219-build6/">Build 6</a><a class="textLink" href="/downloads/roaddemo-20261218-build5/">Build 5</a><a class="textLink" href="/downloads/roaddemo-20261218-build4/">Build 4</a><a class="textLink" href="/downloads/roaddemo-20261218-build3/">Build 3</a><a class="textLink" href="/downloads/roaddemo-20261218-build2/">Build 2</a><a class="textLink" href="/downloads/roaddemo-20261218/">Build 1</a></div>
+  </section>
+  <section class="card pageCard" id="firefighter">
+    <h2>FireFighter</h2>
+    <p>Uzebox &middot; 2026-12-18 &middot; build 3 &middot; 1&ndash;2 players, one console or UzeNet</p>
+    <p>Twin-stick firefighting: spray out fires, close leaking gas valves, push crates and chop through obstacles to lead trapped workers to the exit across 12 levels. Uzebox port of Bill Kendrick's Atari 8-bit game, from the conversion begun by Lee Weber.</p>
+    <div class="downloadActions"><a class="btn primary" href="/downloads/firefighter-20261218-build3/FireFighter.uze" download="FireFighter.uze">Download FireFighter.uze</a><a class="btn" href="/downloads/firefighter-20261218-build3/">Release details</a></div>
+    <p>Copy only <code>FireFighter.uze</code> to SD. Use a SNES pad: the D-pad moves in 8 directions, Y/X/A/B spray like a second stick, and L/R plus the D-pad sprays while standing still. High scores are saved to EEPROM.</p>
+    <p>New in build 3: 2P GAME now gives each pad its own firefighter (player 2 in blue). UZENET 2P plays the same game online, one firefighter per console, with a UzeNet module on v4 firmware; press Start twice to leave. Fire grows and spreads faster on later levels and with two players, and embers start new fires away from you. Also an extra frame of water animation and reworked fire crackle sounds.</p>
+    <p>Tested in the CUzeBox emulator: scripted and random play on every level, and two emulated consoles online through a private Room server that stayed in step for every compared move. Physical hardware remains unqualified.</p>
+    <p class="hint releaseHash">SHA-256: <code>25b25c9f9ac8a295a284351841c0504152c694eb8f6fbd67a7e33d70144ad9d9</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/firefighter-20261218-build3/README.txt">Controls and release notes</a><a class="textLink" href="/downloads/firefighter-20261218-build3/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/firefighter-20261218-build3/source.tar.gz">Source (GPL-3.0)</a><a class="textLink" href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/FireFighter">GitHub</a><a class="textLink" href="/downloads/firefighter-20261217-build2/">Build 2</a><a class="textLink" href="/downloads/firefighter-20261217/">Build 1</a></div>
+  </section>
   <section class="card pageCard" id="ardubaseball">
     <h2>ArduBaseball</h2>
     <p>Uzebox &middot; build 3 &middot; 136&times;80 colour &middot; Four-player Uzenet and UzeLink</p>
@@ -54,15 +76,15 @@
     <div class="downloadLinks"><a class="textLink" href="/downloads/opwolf-2026121701/README.txt">Controls and release notes</a><a class="textLink" href="/downloads/opwolf-2026121701/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/opwolf-2026121701/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/opwolf-2026121701/verification.json">Test results</a><a class="textLink" href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/OperationWolf">GitHub source</a></div>
   </section>
   <section class="card pageCard" id="contra">
-    <h2>Contra Jungle</h2>
-    <p>Uzebox &middot; v0.1.1 prototype &middot; 2026-12-16 build 2 &middot; Requires 128 KiB SPI RAM</p>
-    <p>Playable Jungle for one player, two local players or two Uzenet consoles, with 128x112 nearest-sampled graphics, 60 Hz logic callbacks and a 30 fps drawing target. Includes interleaved red/yellow projectile rendering, weapon pickups, collapsing bridges, boss cannons and a shared level-clear/retry sequence.</p>
-    <p><img src="/downloads/contra-jungle-build2/gameplay.png" alt="Two-player Contra Jungle" style="max-width:100%;height:auto;image-rendering:pixelated"></p>
-    <div class="downloadActions"><a class="btn primary" href="/api/roms/50/download" download="CONTRA.UZE">Download CONTRA.UZE</a><a class="btn" href="/downloads/contra-jungle-build2/">Release details</a></div>
-    <p>Copy only <code>CONTRA.UZE</code> to SD and keep its filename. All graphics, audio and data are embedded. Network play requires configured custom UART-v4 Uzenet firmware and matching builds.</p>
-    <p>Two AVR emulator clients complete Jungle with matching state; retry, receive backpressure and checksum failure are tested. Physical hardware and public Internet gameplay remain untested. Later-level gameplay and full NES/TAS parity are unfinished.</p>
-    <p class="hint releaseHash">SHA-256: <code>64135b46a7aced7e39ea0682324cd9e594d593f67fbdd58b52c58fe9f0b48b4b</code></p>
-    <div class="downloadLinks"><a class="textLink" href="/downloads/contra-jungle-build2/README.txt">Controls and notes</a><a class="textLink" href="/downloads/contra-jungle-build2/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/contra-jungle-build2/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/contra-jungle-build2/validation.json">Test results</a></div>
+    <h2>Contra</h2>
+    <p>Uzebox &middot; v0.3.1 prototype &middot; 2026-12-17 build 5 &middot; Requires 128 KiB SPI RAM</p>
+    <p>Playable Jungle and Base 1 for one player or two local players, Jungle also for two Uzenet consoles, with 128x112 nearest-sampled graphics, 60 Hz logic and a 30 fps drawing target. New: NES-accurate sound effects in level 2 and a readable GAME OVER.</p>
+    <p><img src="/downloads/contra-build5/gameplay.png" alt="Two-player Contra" style="max-width:100%;height:auto;image-rendering:pixelated"></p>
+    <div class="downloadActions"><a class="btn primary" href="/api/roms/50/download" download="CONTRA.UZE">Download CONTRA.UZE</a><a class="btn" href="/downloads/contra-build5/">Release details</a></div>
+    <p>Needs bootloader 5.0.06 or newer. Copy only <code>CONTRA.UZE</code> to SD and keep its filename. All graphics, audio and data are embedded. Network play requires configured custom UART-v4 Uzenet firmware and matching builds.</p>
+    <p>Two emulated consoles complete Jungle with matching state. Level 2 has no Uzenet play or score yet. Physical hardware and public Internet gameplay are untested.</p>
+    <p class="hint releaseHash">SHA-256: <code>fd758dfd5e24ed62320a5b36facf1c3d82ef728441cee0abac9ca93ef64401c1</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/contra-build5/README.txt">Controls and notes</a><a class="textLink" href="/downloads/contra-build5/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/contra-build5/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/contra-build5/validation.json">Test results</a></div>
   </section>
 
   <section class="card pageCard" id="ardusoccer">
@@ -86,6 +108,41 @@
     <div class="downloadLinks"><a class="textLink" href="/downloads/uzesweeper-20261216-r3/README.txt">Controls and release notes</a><a class="textLink" href="/downloads/uzesweeper-20261216-r3/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/uzesweeper-20261216-r3/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/uzesweeper-20261216-r3/validation.json">Test results</a><a class="textLink" href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/Uzesweeper">GitHub source</a></div>
   </section>
 
+  <section class="card pageCard" id="ufo-race">
+    <h2>UFO Race</h2>
+    <p>Uzebox &middot; v1.3.0 &middot; build 2026121605 &middot; Profile 8 Uzenet</p>
+    <p>Four-driver racing with three three-race Grands Prix, circuits and mirrors, 1/3/5 laps and three AI difficulties.</p>
+    <p>One to four online humans with CPU fill. Join during a race, wait for all current humans to continue, then take a CPU slot and keep its GP points. Every human readies for the next race.</p>
+    <p>RCF1-style owner-state racing on existing custom UART-v4 firmware at 57600 baud. Uses generic 14-byte snapshots and profile 8 round gates; no new firmware command or admission gate required. All players need this release.</p>
+    <div class="downloadActions"><a class="btn primary" href="/downloads/ufo-race-2026121605/UFORACE.UZE" download="UFORACE.UZE">Download UFORACE.UZE</a><a class="btn" href="/try/">Play online</a><a class="btn" href="/downloads/ufo-race-2026121605/">Release details</a></div>
+    <p>Alternating checkerboard minimap: half the pixels each frame with solid driver markers, reduced drawing work and a translucent appearance. Packed rectangles and column-font drawing meet the tested 60 Hz scanout budget: zero missed deadlines in 6,144 AVR stress frames and 32,740 complete online GP client frames. Physical hardware timing remains unqualified.</p>
+    <p>Copy only <code>UFORACE.UZE</code> to SD. All assets/data are embedded. SPI RAM is optional for ghosts.</p>
+    <p>Full public GP passed: three races with 3 lap(s), two humans/two CPUs, then four humans, between-race CPU takeover, inherited points, matching final results and fresh-event score reset. 43,084 remote owner snapshot observations matched. Physical ESP multiplayer remains untested.</p>
+    <p class="hint releaseHash">SHA-256: <code>b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/ufo-race-2026121605/README.txt">Release notes</a><a class="textLink" href="/downloads/ufo-race-2026121605/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/ufo-race-2026121605/source.tar.gz">Game source</a><a class="textLink" href="/downloads/ufo-race-2026121605/public-latejoin.json">Live GP report</a><a class="textLink" href="/downloads/ufo-race-2026121605/validation.json">Validation</a></div>
+  </section>
+<section class="card pageCard" id="spy-vs-spy-preview">
+   <h2>Spy vs Spy - development preview</h2>
+   <p>Uzebox &middot; 2026-12-16 &middot; 122.5 KiB &middot; Requires 128 KiB SPI RAM</p>
+   <p>Unfinished native AVR port with tested two-controller movement and original-ROM artwork at 224x196. Moving pictures currently update every two fields (about 33 ms). Full gameplay, audio and UzeNet rollback remain unfinished; some source palettes are unsupported.</p>
+   <div class="downloadActions"><a class="btn primary" href="/downloads/spy-vs-spy-preview-20261216/SpyVsSpy.uze" download="SpyVsSpy.uze">Download SpyVsSpy.uze</a><a class="btn" href="/downloads/spy-vs-spy-preview-20261216/">Preview details</a></div>
+   <p>Copy only <code>SpyVsSpy.uze</code> to the SD-card root. All required data is embedded. Physical hardware has not been tested.</p>
+   <p>The source snapshot includes newer RGB pixel routines; they are not yet integrated into this executable. This is not a completed game or a 60fps release.</p>
+   <p class="hint releaseHash">SHA-256: <code>fc2f3378b4adcaec7a180831054bfed3ece80a61e29d7aed3d8d7807379c94b1</code></p>
+   <div class="downloadLinks"><a class="textLink" href="/downloads/spy-vs-spy-preview-20261216/README.txt">Release notes</a><a class="textLink" href="/downloads/spy-vs-spy-preview-20261216/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/spy-vs-spy-preview-20261216/source.zip">Source and saved verification</a><a class="textLink" href="/downloads/spy-vs-spy-preview-20261216/validation.json">Test summary</a></div>
+  </section>
+  <section class="card pageCard" id="marble-madness-course4-preview">
+    <h2>Marble Madness: dynamic effects preview</h2>
+    <p>Uzebox &middot; 2026-12-17 development preview &middot; Two local players &middot; Requires 128 KiB SPI RAM</p>
+    <h3>Current preview with completed terrain and enemy effects</h3>
+    <p>Aerial's automatic ride and Ultimate's disappearing floors follow live game phases. Black marbles retain their changing defeat graphics and moving face through retirement. Both players now finish the timed shatter animation before checkpoint recovery, using their current rolling artwork. Defeat awards show a brief 1K in the timer HUD. Animated springs, Silly NPCs and particles, hammers, slime hazards, music, effects and campaign progression remain integrated.</p>
+    <p>Seeded two-player effect and hazard encounters pass native-state, pixel and frame-deadline checks, including pause/resume. Practice and Silly controller-driven races, all course starts and campaign handoffs, audio and a clean source rebuild are checked. A complete legal six-course race, online multiplayer and physical hardware/audio listening remain unqualified or unfinished.</p>
+    <div class="downloadActions"><a class="btn primary" href="/downloads/marble-madness-effects-preview-20261217/MarbleMadness.uze" download="MarbleMadness.uze">Download dynamic effects preview MarbleMadness.uze</a></div>
+    <p>Copy only <code>MarbleMadness.uze</code> to the SD-card root. All course images and asset data are embedded. Requires Bootloader 5.0.06 or later and 128 KiB SPI RAM.</p>
+    <p>D-pad to roll, A to boost, either player's Start to pause/resume. Release and press player one's Start on results to continue. Start+Select restarts at Practice.</p>
+    <p><a href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/MarbleMadness">Source and build instructions</a></p>
+    <p class="hint releaseHash">dynamic effects preview SHA-256: <code>4757854b0016458a0083edf3cea9ab2a9cdcfd2a2fdf00ec7c16d8f7839bae9c</code></p>
+  </section>
   <section class="card pageCard" id="ardugolf">
     <h2>ArduGolf</h2>
     <p>Uzebox &middot; Patch 24 · 30 FPS aiming &middot; 2026-12-16 build 2026121604 &middot; 81.03 KiB &middot; Requires 128 KiB SPI RAM</p>
@@ -97,6 +154,62 @@
     <p>CUzeBox checks held 30 FPS across 160 aiming views and verified precision controls, marker pixels and paired Serene gameplay. Occasional heavy-shot frame hitches remain: the paired timing probe missed three and four deadlines in 511 intervals per client. A matching offline shot reproduced a Patch 23 hitch at the same update. Physical hardware and public Internet play remain untested.</p>
     <p class="hint releaseHash">SHA-256: <code>5256f75927059e5b6afaa8a3b8a326fda231f484923b136d00ce050233b2c395</code></p>
     <div class="downloadLinks"><a class="textLink" href="/downloads/ardugolf-patch24/README.txt">Controls and release notes</a><a class="textLink" href="/downloads/ardugolf-patch24/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/ardugolf-patch24/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/ardugolf-patch24/validation.json">Test results</a><a class="textLink" href="https://github.com/weber21w/uzenet-main/tree/4a8d059b193e6b4b76359e2761e224c22128bffb/client-programs/ArduGolf">GitHub source</a></div>
+  </section>
+  <section class="card pageCard" id="3dbilliards">
+    <h2>3dBilliards</h2>
+    <p>Uzebox &middot; 2026-12-16 build 2 &middot; Local and online two-player</p>
+    <p><strong>Requires 128 KiB SPI RAM.</strong> Perspective table with aiming-camera parallax, round shaded balls and contact shadows. Stronger full-power breaks, practice, English, called pockets, race scoring, joypad, Hyperkin-compatible mouse and SuperMouse input.</p>
+    <p><img src="/downloads/3dbilliards-build2/gameplay.png" width="768" alt="3dBilliards after a full-power break" style="max-width:100%;height:auto;image-rendering:pixelated"></p>
+    <div class="downloadActions"><a class="btn primary" href="/api/roms/45/download" download="3DBILLRD.UZE">Download 3DBILLRD.UZE</a></div>
+    <p>Copy only <code>3DBILLRD.UZE</code> to SD. All runtime assets are embedded. Configure current UART-v4 Uzenet firmware with UNTool; title Instructions explain the controls.</p>
+    <p><strong>Matching power-r1 versions required:</strong> Uze8Ball build 8 and 3dBilliards build 2 can play together with the same race setting. Both players must update from the earlier physics.</p>
+    <p>A complete mixed 2D/3D match passed on private TLS services with matching ball and match state after every shot. Host, renderer, menu, both mouse-port and stack checks passed. Physical hardware and fresh production-WAN qualification remain pending.</p>
+    <p class="hint releaseHash">Build 2 SHA-256: <code>f8d760c7f27692ec958e0904f46489e4ad6b862a378bc2f8c02d664aafefc896</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/3dbilliards-build2/README.txt">Instructions and release notes</a><a class="textLink" href="/downloads/3dbilliards-build2/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/3dbilliards-build2/validation.json">Validation</a><a class="textLink" href="/downloads/3dbilliards-build2/source.tar.gz">Source and built ROM</a></div>
+  </section>
+  <section class="card pageCard" id="uze8ball">
+    <h2>Uze8Ball</h2>
+    <p>Uzebox &middot; 2026-12-16 build 8 &middot; Local and online two-player</p>
+    <p><strong>Requires 128 KiB SPI RAM.</strong> Bitmap table with clear solids and stripes. Stronger full-power breaks, practice, English, called pockets, race scoring, joypad, Hyperkin-compatible mouse and SuperMouse input.</p>
+    <p><img src="/downloads/uze8ball-build8/gameplay.png" width="768" alt="Uze8Ball after a full-power break" style="max-width:100%;height:auto;image-rendering:pixelated"></p>
+    <div class="downloadActions"><a class="btn primary" href="/api/roms/43/download" download="UZE8BALL.UZE">Download UZE8BALL.UZE</a></div>
+    <p>Copy only <code>UZE8BALL.UZE</code> to SD. All runtime assets are embedded. Configure current UART-v4 Uzenet firmware with UNTool; title Instructions explain the controls.</p>
+    <p><strong>Matching power-r1 versions required:</strong> Uze8Ball build 8 and 3dBilliards build 2 can play together with the same race setting. Both players must update from the earlier physics.</p>
+    <p>A complete mixed 2D/3D match passed on private TLS services with matching ball and match state after every shot. Host, renderer, menu, both mouse-port and stack checks passed. Physical hardware and fresh production-WAN qualification remain pending.</p>
+    <p class="hint releaseHash">Build 8 SHA-256: <code>91eae9364c044b90c8ce2c1d91c0f2e3721cf2d0eff66c3406d1fbc6be4d79c3</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/uze8ball-build8/README.txt">Instructions and release notes</a><a class="textLink" href="/downloads/uze8ball-build8/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/uze8ball-build8/validation.json">Validation</a><a class="textLink" href="/downloads/uze8ball-build8/source.tar.gz">Source and built ROM</a></div>
+  </section>
+  <section class="card pageCard" id="minigolf">
+    <h2>MiniGolf</h2>
+    <p>Uzebox &middot; v1.5 &middot; 2026-12-15 build 2026121501 &middot; Solo, local two-player and Uzenet</p>
+    <p>Nine holes with ghost-ball multiplayer, named matchups, turn banners and live opponent aiming. A native 6&times;8 character panel below the course shows scores, shot values and keyboard chat. Empty trailing text rows return CPU time to the game. Supports simultaneous joypad/SuperMouse input. v1.5 speeds up course drawing, collision checks and turn banners without adding SRAM. All nine holes held 60 redraws and 60 game updates per second in the measured chat-open emulator scenarios; see the test report.</p>
+    <div class="downloadActions"><a class="btn primary" href="/downloads/minigolf-2026121501/MINIGOLF.UZE" download="MINIGOLF.UZE">Download MINIGOLF.UZE</a></div>
+    <p>Copy only <code>MINIGOLF.UZE</code> to your SD card. All runtime data is embedded. No external SPI RAM is required. Online play requires provisioned custom UART-v4 Uzenet firmware and the same game build on both consoles.</p>
+    <p>Two actual AVR emulators passed player-profile names, native font/banner pixels, the ready gate, B cancellation/rejoin, live aiming/power, keyboard-wire chat during shots, shot/score agreement and nine fixture holes. Raster profiling checks line cadence and zero text-renderer calls with a hidden panel. Physical hardware and public Internet gameplay remain unqualified.</p>
+    <p class="hint releaseHash">SHA-256: <code>b8c43d6da70f3a2aafa8058396e6fdb7f0ee45b851f56449fbc9f9d1cbb9a6b1</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/minigolf-2026121501/README.txt">Controls and release notes</a><a class="textLink" href="/downloads/minigolf-2026121501/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/minigolf-2026121501/source.tar.gz">Build sources</a><a class="textLink" href="/downloads/minigolf-2026121501/validation.json">Test results</a><a class="textLink" href="/downloads/minigolf-2026121501/all-holes-chat.txt">All-hole chat performance</a><a class="textLink" href="/downloads/minigolf-2026121501/all-holes-chat.json">Performance JSON</a></div>
+  </section>
+  <section class="card pageCard" id="megabomber-resident">
+    <h2>MegaBomber EX: resident-flash candidate</h2>
+    <p>Uzebox &middot; 2026-12-14 &middot; ADPCM4 &middot; All 29 maps &middot; Requires 4 MiB SPI RAM</p>
+    <p>Switch arenas without resetting the MCU or restarting the kernel. Only differing flash pages are programmed. This development candidate also recovers 1 KiB of program space per map compared with the earlier resident prototype.</p>
+    <div class="downloadActions"><a class="btn primary" href="/downloads/megabomber-resident-20261214/MGABMB4X.UZE" download="MGABMB4X.UZE">Download MGABMB4X.UZE</a></div>
+    <p>Copy only <code>MGABMB4X.UZE</code> to your SD-card root and keep its filename. All required SD assets are embedded.</p>
+    <p>All 29 map transitions and recovery after a partial-write failure passed in emulation. Physical hardware remains untested. Requires the exact supported Bootloader 5.0.12 page helper; the game checks it before writing and does not install boot firmware.</p>
+    <p>Use LOCAL play. Resident title return, the reset chord, MIDI and network transitions are not qualified in this candidate. Existing ready-lobby network releases remain separate.</p>
+    <p class="hint releaseHash">SHA-256: <code>0ef863272b0acde6ea72dc443eedfc4d1c1d588138b8786b4b42a47c9a52bd21</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/megabomber-resident-20261214/README.txt">Release notes and controls</a><a class="textLink" href="/downloads/megabomber-resident-20261214/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/megabomber-resident-20261214/validation.json">Test results</a></div>
+  </section>
+  <section class="card pageCard" id="uzenet-browser">
+    <h2>Uzenet Browser</h2>
+    <p>Uzebox &middot; v0.3.0 &middot; 2026-12-15 build 4 &middot; 65.50 KiB &middot; Requires 128 KiB SPI RAM</p>
+    <p>Server-assisted Uzebox web browsing with 64-column text and eight-color pictures. Uses the dedicated Uzenet browser service and compatible provisioned ESP8266 firmware.</p>
+    <p><img src="/downloads/uzenet-browser-build4/server-picture.png" width="512" height="400" alt="Actual Uzebox emulator capture showing high resolution text and an eight-color server picture" style="max-width:100%;height:auto;image-rendering:pixelated"></p>
+    <div class="downloadActions"><a class="btn primary" href="/api/roms/40/download" download="UZEBROWS.UZE">Download UZEBROWS.UZE</a><a class="btn" href="/try/browser/">Try in your browser</a></div>
+    <p>Copy only <code>UZEBROWS.UZE</code> to your SD-card root and keep its filename. All required SD data is embedded in this single file.</p>
+    <p>Native emulator rendering and server protocol checks passed. Physical hardware qualification remains pending.</p>
+    <p class="hint releaseHash">Build 4 SHA-256: <code>0928c727d22357cd3923dacb5468e5421ea972b835816a11276083fda00164ff</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/uzenet-browser-build4/README.txt">Release notes and controls</a><a class="textLink" href="/downloads/uzenet-browser-build4/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/uzenet-browser-build4/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/uzenet-browser-build4/validation.json">Test results</a></div>
   </section>
   <section class="card pageCard">
    <h1>Downloads</h1>
@@ -110,26 +223,26 @@
   </section>
   <section class="card pageCard" id="quadrapong">
     <h2>QuadraPong</h2>
-    <p>Uzebox &middot; v0.2 &middot; 2026-12-10 build 2 &middot; 77.71 KiB &middot; Requires 128 KiB SPI RAM</p>
+    <p>Uzebox &middot; v0.3 &middot; 2026-12-13 build 3 &middot; 77.71 KiB &middot; Requires 128 KiB SPI RAM</p>
     <p>Classic four-player Pong with automatic serves, six ADPCM sound effects, local CPU opponents, joypads and SNES mice. UzeNet play uses the custom UART-v4 ESP8266 firmware.</p>
-    <p>Equal 96-pixel goals, 16-pixel paddles and scores on the corner grid. Defensive ball authority keeps local control responsive and protects saved balls from obsolete updates. Shots and paddle stuns have been removed.</p>
-    <p><img src="/downloads/quadrapong-build2/gameplay.png" width="512" height="384" alt="QuadraPong gameplay with equal goals and colored scores on the corner grid" style="max-width:100%;height:auto;image-rendering:pixelated"></p>
+    <p>Equal 96-pixel goals, 16-pixel paddles and scores on the corner grid. Defensive ball authority keeps local control responsive and protects saved balls from obsolete updates. CPU opponents use normal joypad speed, slower reactions and consistent aiming, with short settling pauses to prevent rapid back-and-forth corrections.</p>
+    <p><img src="/downloads/quadrapong-build3/gameplay.png" width="512" height="384" alt="QuadraPong gameplay with equal goals and colored scores on the corner grid" style="max-width:100%;height:auto;image-rendering:pixelated"></p>
     <div class="downloadActions"><a class="btn primary" href="/api/roms/38/download" download="QUADPONG.UZE">Download QUADPONG.UZE</a></div>
-    <p>Copy only <code>QUADPONG.UZE</code> to your SD card. All required graphics and audio are embedded. All online players must use build 2.</p>
-    <p><audio controls preload="none" aria-label="QuadraPong sound effects preview" src="/downloads/quadrapong-build2/sound-effects.wav"></audio></p>
+    <p>Copy only <code>QUADPONG.UZE</code> to your SD card. All required graphics and audio are embedded. All online players must use build 3.</p>
+    <p><audio controls preload="none" aria-label="QuadraPong sound effects preview" src="/downloads/quadrapong-build3/sound-effects.wav"></audio></p>
     <p>Eleven four-emulator network cases passed with mixed controllers, latency and packet loss, with no skipped fields or audio underruns. Physical hardware and public Internet matchmaking remain untested.</p>
-    <p class="hint releaseHash">Build 2 SHA-256: <code>801e89c89362b506a9b2ba15c3f626ec364eee5a1327a668394ee786c1b03c47</code></p>
-    <div class="downloadLinks"><a class="textLink" href="/downloads/quadrapong-build2/README.txt">Release notes and controls</a><a class="textLink" href="/downloads/quadrapong-build2/sound-effects.wav">Sound preview</a><a class="textLink" href="/downloads/quadrapong-build2/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/quadrapong-build2/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/quadrapong-build2/validation.json">Test results</a></div>
+    <p class="hint releaseHash">Build 3 SHA-256: <code>34fa037738e6ff1fc0c80a4f1d719bbc0cd845c28973ada37cdd660d34d5fed7</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/quadrapong-build3/README.txt">Release notes and controls</a><a class="textLink" href="/downloads/quadrapong-build3/sound-effects.wav">Sound preview</a><a class="textLink" href="/downloads/quadrapong-build3/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/quadrapong-build3/source.tar.gz">Source and verification</a><a class="textLink" href="/downloads/quadrapong-build3/validation.json">Test results</a></div>
   </section>
 
   <section class="card pageCard" id="uzenet-tool">
     <h2>UzeNet Tool</h2>
-    <p>Uzebox / ESP8266 &middot; v1.2 &middot; 2026-12-14 build 2026121405 &middot; 8.12 MiB</p>
-    <p>Adds SD Serial Dump on the main screen: Select / keyboard 5 enables or stops capture. Off on fresh starts; stays enabled between bundled tools. Automatically creates and clears a new numbered 8 MiB UNSnnnn.BIN file, recording binary TX/RX, baud changes, ESP resets, UART faults and helper gaps. Known capture losses and interrupted/full files are identified. Raw dumps can contain passwords/private keys. Includes a Python decoder in the source bundle. The single UN_TOOL.UZE retains all firmware profiles and installer diagnostics. Software checks passed; physical capture validation is pending.</p>
+    <p>Uzebox / ESP8266 &middot; v1.2 &middot; 2026-12-18 build 2026121803 &middot; 8.12 MiB</p>
+    <p>Bundled ESP8266 firmware now keeps streaming connections such as UzeNet Radio alive on routers that beacon for several networks (Multiple BSSID), tested on hardware at 35 kB/s. Existing UzeNet firmware is not replaced automatically: run Tools &gt; Install Uzenet FW, then Guided Setup to restore Wi-Fi and the certificate. Includes build 2026121802: stack guard and overrun fixes, Guided Setup ending in SETUP COMPLETE!, SPI RAM size up to 16 MiB and a return trip to UzeNet Radio.</p>
     <div class="downloadActions"><a class="btn primary" href="/api/roms/37/download" download="UN_TOOL.UZE">Download UN_TOOL.UZE</a></div>
     <p>Copy only <code>UN_TOOL.UZE</code> to your SD card root and keep its filename. All required data is embedded.</p>
-    <p>SHA-256: <code>0143baae1d1534e42f7f9eac8b1a740e4c355ba9688452046d3f5c986e935906</code></p>
-    <p><a href="/downloads/untool-2026121405/README.txt">Release notes</a> &middot; <a href="/downloads/untool-2026121405/SHA256SUMS.txt">Checksums</a> &middot; <a href="/downloads/untool-2026121405/source.tar.gz">Source and verification</a></p>
+    <p>SHA-256: <code>97f02d256050405337e0c3d711e9885ffb00192196698d804ee38c6bd406464f</code></p>
+    <p><a href="/downloads/untool-2026121803/README.txt">Release notes</a> &middot; <a href="/downloads/untool-2026121803/SHA256SUMS.txt">Checksums</a> &middot; <a href="/downloads/untool-2026121803/source.tar.gz">Source and verification</a></p>
   </section>
   <section class="card pageCard" id="sfa2">
    <h2>Street Fighter Alpha 2</h2>
@@ -156,19 +269,6 @@
    <p>Copy the selected <code>.uze</code> to your SD card root and keep its filename. Each edition contains all required assets. Both UzeNet players must use the same edition and release.</p>
    <p>Continuous audio, gameplay, sync and paired networking verified in emulation. Physical hardware has not been tested.</p>
    <div class="downloadLinks"><a class="textLink" href="/downloads/barbarian-build22/README.txt">Release notes and controls</a><a class="textLink" href="/downloads/barbarian-build22/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/barbarian-build22/source.zip">Source and verification</a></div>
-  </section>
-  <section class="card pageCard" id="ufo-race">
-    <h2>UFO Race</h2>
-    <p>Uzebox &middot; v1.3.0 &middot; build 2026121605 &middot; Profile 8 Uzenet</p>
-    <p>Four-driver racing with three three-race Grands Prix, circuits and mirrors, 1/3/5 laps and three AI difficulties.</p>
-    <p>One to four online humans with CPU fill. Join during a race, wait for all current humans to continue, then take a CPU slot and keep its GP points. Every human readies for the next race.</p>
-    <p>RCF1-style owner-state racing on existing custom UART-v4 firmware at 57600 baud. Uses generic 14-byte snapshots and profile 8 round gates; no new firmware command or admission gate required. All players need this release.</p>
-    <div class="downloadActions"><a class="btn primary" href="/downloads/ufo-race-2026121605/UFORACE.UZE" download="UFORACE.UZE">Download UFORACE.UZE</a><a class="btn" href="/try/">Play online</a><a class="btn" href="/downloads/ufo-race-2026121605/">Release details</a></div>
-    <p>Alternating checkerboard minimap: half the pixels each frame with solid driver markers, reduced drawing work and a translucent appearance. Packed rectangles and column-font drawing meet the tested 60 Hz scanout budget: zero missed deadlines in 6,144 AVR stress frames and 32,740 complete online GP client frames. Physical hardware timing remains unqualified.</p>
-    <p>Copy only <code>UFORACE.UZE</code> to SD. All assets/data are embedded. SPI RAM is optional for ghosts.</p>
-    <p>Full public GP passed: three races with 3 lap(s), two humans/two CPUs, then four humans, between-race CPU takeover, inherited points, matching final results and fresh-event score reset. 43,084 remote owner snapshot observations matched. Physical ESP multiplayer remains untested.</p>
-    <p class="hint releaseHash">SHA-256: <code>b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7</code></p>
-    <div class="downloadLinks"><a class="textLink" href="/downloads/ufo-race-2026121605/README.txt">Release notes</a><a class="textLink" href="/downloads/ufo-race-2026121605/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/ufo-race-2026121605/source.tar.gz">Game source</a><a class="textLink" href="/downloads/ufo-race-2026121605/public-latejoin.json">Live GP report</a><a class="textLink" href="/downloads/ufo-race-2026121605/validation.json">Validation</a></div>
   </section>
  </main>
  <script src="/presence.js?v=20261025-1"></script>

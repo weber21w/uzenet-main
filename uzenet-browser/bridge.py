@@ -2,7 +2,8 @@
 
 No arbitrary destinations, filesystem access, or private keys cross WebSocket.
 One browser connection/account, eight total; ephemeral credentials live only
-for the session and are removed on disconnect or service restart.
+for the session, with an explicit 60-second reconnect lease for opted-in
+packet clients; service restart still revokes temporary credentials.
 """
 import asyncio
 import ctypes as C
@@ -71,6 +72,7 @@ from guests import Guests, GuestError
 from packet_gateway import PacketGateway
 from native_control import NativeDisconnected
 from browser_chat import BrowserChat
+from browser_rejoin import BrowserRejoin
 from radio_gateway import RadioCommands
 from stud_gateway import StudCommands
 from farkle_gateway import FarkleCommands
@@ -113,10 +115,16 @@ class Bridge:
         self.lobby = set()
         self.guests = Guests(app.store)
         self.chat = BrowserChat(app.store, origin)
+        self.rejoins = BrowserRejoin(self.rejoin_cleanup)
         self.pending = 0
         with app.store.connect() as db:
             db.execute("CREATE TABLE IF NOT EXISTS browser_devices (device_id INTEGER PRIMARY KEY REFERENCES device_codes(id) ON DELETE CASCADE)")
             db.execute("DELETE FROM device_codes WHERE id IN (SELECT device_id FROM browser_devices)")
+
+    def rejoin_cleanup(self, record):
+        with self.app.store.connect() as db:
+            db.execute("DELETE FROM device_codes WHERE id=?", (record['device'],))
+        if record['guest']: self.guests.close(record['uid'])
 
     def authenticate(self, cookie, csrf, radio=False, unos=False, lobby=False, lichess=False, uzeweb=False):
         session, user = self.app._require_active_user({"HTTP_COOKIE": cookie, "HTTP_X_CSRF_TOKEN": csrf}, csrf=True)
@@ -156,6 +164,7 @@ class Bridge:
         lobby = False
         reserved = False
         ws.chat_token = None
+        rejoin = None
         try:
             if path != "/browser/ws" or ws.request_headers.get("Origin") != self.origin:
                 await ws.close(1008, "Use the UzeNet website"); return
@@ -177,12 +186,29 @@ class Bridge:
             if guest and lobby:
                 await ws.close(1008,"Sign in to use the UzeSpy lobby");return
             audit.bind(guest=guest)
-            if guest:
+            # Only explicit packet clients retain credentials across a close.
+            rejoin_opt = protocol == 'packets-v1' and data.get('rejoin') is True
+            prior = None
+            if rejoin_opt and guest:
+                prior = self.rejoins.lookup(data.get('resume_token', ''), True)
+                if prior:
+                    current = self.app.store.browser_guest_settings()
+                    if not current['browser_guests'] or current != prior['session']['guest_settings']:
+                        raise GuestError('Guest settings changed; reconnect as a new guest')
+            if prior:
+                session = prior['session'];user = self.app.store.get_user(prior['uid'])
+                if not user or user['status'] != 'active' or time.time() >= session['exp']:
+                    raise GuestError('Browser reconnect expired')
+                if not {'room.use', 'gameplay.use'}.issubset(user['permissions']):
+                    raise GuestError('Gameplay permission required')
+            elif guest:
                 # Caddy appends the real peer to X-Forwarded-For. Only loopback can reach this service.
                 session, user = self.guests.create(peer, lichess=protocol == "lichess-v1", web=protocol == "uzeweb-v1")
                 uid = int(session["uid"])
             else:
                 session, user = self.authenticate(ws.request_headers.get("Cookie", ""), str(data.get("csrf", "")), protocol == "radio-v1", protocol == "unos-v1", lobby, lichess=protocol == "lichess-v1", uzeweb=protocol == "uzeweb-v1")
+            if rejoin_opt and not guest:
+                prior = self.rejoins.lookup(data.get('resume_token', ''), False, int(session['uid']))
             candidate = int(session["uid"])
             audit.bind(user_id=candidate,guest_name=user['display_name'] if guest else None)
             audit.emit('browser.authenticated')
@@ -196,11 +222,20 @@ class Bridge:
                 await ws.close(1008, "Try again later"); return
             uid = candidate
             seats.add(uid)
-            # Generation is slow; it must not stall other players' network ticks.
-            blob = await asyncio.to_thread(generate_esp_certificate, valid_days=1, common_name="UzeNet Browser")
-            meta = await asyncio.to_thread(esp_certificate_metadata, blob)
-            device = self.credential(uid, meta)
-            audit.bind(device_id=device,certificate_sha256=bytes(meta['public_key_sha256']).hex())
+            if prior:
+                self.rejoins.claim(prior);rejoin = prior
+                blob, device = prior['blob'], prior['device']
+                with self.app.store.connect() as db:
+                    valid = db.execute("SELECT 1 FROM device_codes WHERE id=? AND revoked_at IS NULL", (device,)).fetchone()
+                if not valid: raise GuestError('Browser device access was revoked')
+                audit.bind(device_id=device)
+            else:
+                # Generation is slow; it must not stall other players' network ticks.
+                blob = await asyncio.to_thread(generate_esp_certificate, valid_days=1, common_name="UzeNet Browser")
+                meta = await asyncio.to_thread(esp_certificate_metadata, blob)
+                device = self.credential(uid, meta)
+                audit.bind(device_id=device,certificate_sha256=bytes(meta['public_key_sha256']).hex())
+                if rejoin_opt: rejoin = self.rejoins.remember(uid, device, session, guest, blob)
             audit.emit('browser.credential_bound')
             endpoint = Endpoint(self.lib) if protocol == "uart-v4" else None
             with tempfile.TemporaryDirectory(prefix="uzenet-browser-") as tmp:
@@ -222,7 +257,9 @@ class Bridge:
                 if lobby:
                     await self.run_uzespy(ws, reader, writer, session, user, uid, device)
                     return
-                await ws.send(json.dumps({"status":"connected", "transport":"relay", "protocol":protocol, "reset":protocol == "packets-v1", "player":user["display_name"], "chat_token":ws.chat_token}))
+                info = {"status":"connected", "transport":"relay", "protocol":protocol, "reset":protocol == "packets-v1", "player":user["display_name"], "chat_token":ws.chat_token}
+                if rejoin: info['rejoin_token'] = rejoin['token']
+                await ws.send(json.dumps(info))
                 if getattr(ws, "native", False):
                     from native_control import run_native
                     await run_native(self, ws, reader, writer, session, uid, device)
@@ -259,10 +296,12 @@ class Bridge:
                     writer.close()
                 if udp: udp.close()
                 if endpoint: endpoint.close()
-                if device:
+                if rejoin:
+                    self.rejoins.release(rejoin)
+                elif device:
                     with self.app.store.connect() as db: db.execute("DELETE FROM device_codes WHERE id=?", (device,))
                 if uid: (self.lobby if lobby else self.active).discard(uid)
-                if guest and uid: self.guests.close(uid)
+                if guest and uid and not rejoin: self.guests.close(uid)
                 if reserved: self.pending -= 1
             finally:
                 audit.emit('browser.disconnected',status=ws.close_code or 0,

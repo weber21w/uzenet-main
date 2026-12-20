@@ -81,7 +81,7 @@ def run(out):
         with app.store.connect() as db: db.execute("UPDATE device_pairing SET expires_at=0")
         assert tls_request(port,enroll/"enroll-ca.crt","UZPAIR2 "+token)[5]!=0
         # A held poll answers as soon as the browser approves, not at its end.
-        status,headers2,_=json_request(app,"POST","/api/register",{"display_name":"PAIRHOLD","password":"Strong-test-password-493!","turnstile_token":"human"})
+        status,headers2,_=json_request(app,"POST","/api/register",{"display_name":"PAIRHOLD","password":"Strong-test-password-493!","turnstile_token":"human","terms_accepted":True,"terms_version":signup_terms.VERSION})
         assert status==201, status
         cookie2=headers2["set-cookie"].split(";",1)[0]; me2=json_request(app,"GET","/api/me",cookie=cookie2)[2]
         started=tls_request(port,enroll/"enroll-ca.crt","UZPAIR2 START")

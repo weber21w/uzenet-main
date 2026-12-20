@@ -117,14 +117,13 @@ world is guaranteed; partially restored worlds never resume.
 Online play requires an already-provisioned ESP8266 and an authenticated Room
 connection. Both the Room and UART-v4 firmware (or CUzeBox endpoint) must support
 the reconnect-capable four-seat drop-in extension, profile 9 with two-byte
-inputs and the explicit `RJ01` room key. The matching runtime changes are in
-[`tools/uzenet-rejoin.patch`](tools/uzenet-rejoin.patch); apply from a UzeNet
-source root with `git apply --ignore-whitespace /path/to/uzenet-rejoin.patch`, rebuild Room and the
-ESP firmware/web emulator, and refresh CUzeBox's pinned portable core with
-`custom-firmware/tools/sync_emulator.py`. The patch also includes the opt-in
-browser identity lease and page connection changes. It targets the deployed
-uzenet.us source revision; other revisions, including the current main repository,
-may need the Makefile and browser changes merged manually. Other games retain their existing
+inputs and the explicit `RJ01` room key. Those runtime changes are part of this
+repository: Room (`custom-firmware/server/un_room_rejoin.inc`), the UART-v4
+firmware and the browser gateway's opt-in identity lease
+(`uzenet-browser/browser_rejoin.py`). Rebuild Room and the ESP firmware/web
+emulator from it. [`tools/uzenet-rejoin.patch`](tools/uzenet-rejoin.patch) is the
+original change against the 2026-12-15 uzenet.us revision, kept for reference.
+Other games retain their existing
 protocol behavior. The ROM rejects an older endpoint rather than using an
 ambiguous roster. Installing the ROM alone does not update these runtimes. The game uses
 57600 baud, PA7 wired to ESP GPIO0 for flow control, and PD3 reset. Cable play uses 9600

@@ -44,6 +44,7 @@ $(TARGET): uzenet-room-server.c uzenet-room-server.h ../uzenet-audit/native.c ..
 $(TARGET): ../custom-firmware/include/un_snapshot.h ../custom-firmware/include/un_relay.h ../custom-firmware/src/un_relay.c
 $(TARGET): ../custom-firmware/server/un_browser.inc
 $(TARGET): ../custom-firmware/server/un_room.inc ../custom-firmware/server/un_room_arena.inc ../custom-firmware/include/un_jnb_arena.h
+$(TARGET): ../custom-firmware/server/un_room_rejoin.inc
 $(TARGET): uzenet_compact_protocol.h $(IDENTITY)
 $(TARGET): boot_service.inc boot_install.inc boot_request.inc boot_stream.c boot_stream.h
 $(TARGET): ../uzenet-identity/uzenet-identity-client.h
