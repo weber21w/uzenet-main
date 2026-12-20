@@ -10,8 +10,8 @@ import urllib.request
 import zipfile
 
 ORIGIN = 'https://uzenet.us/downloads/untool-2026121005/'
-INPUT_ORIGIN = 'https://uzenet.us/downloads/untool-build-inputs/5094f0d3353dac0d3c4e3c365c7884bcb3494546eadc2c1b6d636ade06b1a172/'
-SOURCE_SHA256 = '5094f0d3353dac0d3c4e3c365c7884bcb3494546eadc2c1b6d636ade06b1a172'
+INPUT_ORIGIN = 'https://uzenet.us/downloads/untool-build-inputs/eafa46a022deb695b053b524a6af7b6f8e72f0616284f3debbe6f08b25a85049/'
+SOURCE_SHA256 = 'eafa46a022deb695b053b524a6af7b6f8e72f0616284f3debbe6f08b25a85049'
 CACHE_PATH = Path('build/release-inputs') / SOURCE_SHA256 / 'inputs.tar.gz'
 ROM_SHA256 = 'bb01d4439c4b5ac2e98b91059c8f68d0de1224e3692a1cbd6b8fb293d9857296'
 
