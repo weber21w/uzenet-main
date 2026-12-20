@@ -225,6 +225,23 @@ def main():
                 i=0 if frames[0]<frames[1] else 1;e=emus[i]
                 e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}');e.api.wait();finish_sample(e)
             raise AssertionError('Could not align campaign fixture grants')
+        # Pause is a confirmed gameplay command. Grants, input, audio and
+        # rendering continue while the complete simulation (including its
+        # uncommitted halfstep) stays frozen. Either seat may resume it.
+        campaign_input(False);matched_steps(12);align_states()
+        def seat_buttons(seat,buttons):
+            for e in emus:
+                values=[120,72,0,0,160,72,0,0]
+                values[e.read('wolf_net_port')*4+2]=buttons if e.read('wolf_net_local')==seat else 0
+                e.write('wolf_test_inputs',values)
+        seat_buttons(0,4);matched_steps(16)
+        assert all(e.api.memory('SRAM',e.sym['wolf_game']+8,1)==b'\1'for e in emus),'Confirmed pause did not reach both peers'
+        frozen=[e.api.memory('SRAM',e.sym['wolf_game'],size)for e in emus]
+        seat_buttons(0,3);matched_steps(24)
+        assert [e.api.memory('SRAM',e.sym['wolf_game'],size)for e in emus]==frozen,'Online pause advanced the simulation'
+        seat_buttons(1,4);matched_steps(16)
+        assert all(e.api.memory('SRAM',e.sym['wolf_game']+8,1)==b'\0'for e in emus),'Other peer could not resume'
+        report['confirmed_pause_freezes_pending_state_and_other_seat_resumes']=True
         for stage in range(args.from_stage):
             campaign_input(False);matched_steps(8)
             for e in emus:

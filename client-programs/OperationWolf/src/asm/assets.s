@@ -118,7 +118,7 @@ WolfBackground:
     sub r26,r25
     cp r26,r18
     brsh .Lbackground_address
-    jmp WolfBackgroundReference
+    rjmp .Lbackground_split
 .Lbackground_address:
     mov r27,r24
     lsl r27
@@ -147,6 +147,45 @@ WolfBackground:
     pop r24
     call SpiRamReadInto
     sts video_busy,r1
+    ret
+.Lbackground_split:
+    /* Crossing column 192 needs two reads into one complete compose span.
+     * Keep row, first length and remainder in call-preserved registers. */
+    push r16
+    push r17
+    push r28
+    mov r16,r26
+    mov r17,r18
+    sub r17,r16
+    mov r28,r24
+    lsl r28
+    inc r28
+    mov r22,r25
+    subi r22,-64
+    mov r23,r28
+    mov r18,r16
+    clr r19
+    ldi r20,lo8(work)
+    ldi r21,hi8(work)
+    rcall .Lasset_wait
+    clr r24
+    call SpiRamReadInto
+    sts video_busy,r1
+    ldi r22,64
+    mov r23,r28
+    ldi r20,lo8(work)
+    ldi r21,hi8(work)
+    add r20,r16
+    adc r21,r1
+    mov r18,r17
+    clr r19
+    rcall .Lasset_wait
+    ldi r24,1
+    call SpiRamReadInto
+    sts video_busy,r1
+    pop r28
+    pop r17
+    pop r16
     ret
 .size WolfBackground,.-WolfBackground
 

@@ -1,0 +1,103 @@
+{
+  "status": "passed",
+  "uze_sha256": "e6af1037f3a131a0495130cf9c6d016c0267242ce9e86bd47f313631e4b60e2e",
+  "scope": "Executed SMS retry instructions and AVR UI terminal-state fixtures; not a campaign playthrough",
+  "source": {
+    "retry_state_cases": [
+      {
+        "stage": 0,
+        "source_path": "$083c through $04cf",
+        "logical_state_matches": true
+      },
+      {
+        "stage": 1,
+        "source_path": "$083c through $04cf",
+        "logical_state_matches": true
+      },
+      {
+        "stage": 2,
+        "source_path": "$083c through $04cf",
+        "logical_state_matches": true
+      },
+      {
+        "stage": 3,
+        "source_path": "$083c through $04cf",
+        "logical_state_matches": true
+      }
+    ],
+    "eligibility_cases": [
+      {
+        "stage": 0,
+        "used": 0,
+        "offered": true
+      },
+      {
+        "stage": 0,
+        "used": 1,
+        "offered": false
+      },
+      {
+        "stage": 1,
+        "used": 0,
+        "offered": true
+      },
+      {
+        "stage": 1,
+        "used": 1,
+        "offered": false
+      },
+      {
+        "stage": 2,
+        "used": 0,
+        "offered": true
+      },
+      {
+        "stage": 2,
+        "used": 1,
+        "offered": false
+      },
+      {
+        "stage": 3,
+        "used": 0,
+        "offered": true
+      },
+      {
+        "stage": 3,
+        "used": 1,
+        "offered": false
+      },
+      {
+        "stage": 4,
+        "used": 0,
+        "offered": false
+      },
+      {
+        "stage": 4,
+        "used": 1,
+        "offered": false
+      },
+      {
+        "stage": 5,
+        "used": 0,
+        "offered": false
+      },
+      {
+        "stage": 5,
+        "used": 1,
+        "offered": false
+      }
+    ],
+    "button_two_decline_has_priority": true,
+    "continue_timeout_fields": 512,
+    "pause_nmi_toggle": true
+  },
+  "pause_preserves_entire_game_and_pending_halfstep": true,
+  "pause_aim_and_audio_60_hz": true,
+  "join_does_not_pause": true,
+  "either_player_can_pause_resume": true,
+  "coop_retry_independent_resources": true,
+  "second_defeat_ends_game": true,
+  "continue_decline_and_timeout": true,
+  "statistics_match_sms": true,
+  "hardware_tested": false
+}

@@ -40,1371 +40,74 @@ swap_grenade:
 /* epilogue start */
 	ret
 	.size	swap_grenade, .-swap_grenade
-	.section	.text.weapon_event,"ax",@progbits
-	.type	weapon_event, @function
-weapon_event:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	lds r24,wolf_game+417
-	cpse r24,__zero_reg__
-	rjmp .L8
-	ldi r24,lo8(1)
-	sts wolf_game+417,r24
-	ldi r24,lo8(72)
-	sts wolf_game+420,r24
-	sts wolf_game+418,r24
-	ldi r24,lo8(120)
-	sts wolf_game+421,r24
-	sts wolf_game+419,r24
-	lds r24,wolf_game+422
-	sts wolf_game+423,r24
-	sts wolf_game+433,__zero_reg__
-	ret
-.L8:
-	lds r24,wolf_game+433
-	subi r24,lo8(-(1))
-	sts wolf_game+433,r24
-	lds r25,wolf_game+428
-	cp r25,r24
-	brsh .L10
-	sts wolf_game+433,__zero_reg__
-	lds r24,wolf_game+423
-	lds r25,wolf_game+422
-	subi r24,lo8(-(-16))
-	cp r24,r25
-	brsh .L11
-	mov r24,r25
-.L11:
-	sts wolf_game+423,r24
-.L10:
-	lds r24,wolf_game+418
-	sts wolf_game+273,r24
-	lds r24,wolf_game+419
-	sts wolf_game+274,r24
-	lds r24,wolf_game+435
-	tst r24
-	breq .L12
-	lds r24,wolf_game+434
-	subi r24,lo8(-(1))
-	cpi r24,lo8(60)
-	brsh .L13
-	sts wolf_game+434,r24
-	rjmp .L12
-.L13:
-	sts wolf_game+434,__zero_reg__
-	lds r24,wolf_game+278
-	cpi r24,lo8(5)
-	brlo .+2
-	rjmp .L15
-	subi r24,lo8(-(1))
-	sts wolf_game+278,r24
-	ldi r24,lo8(1)
-	sts wolf_game+297,r24
-	rjmp .L15
-.L12:
-	lds r24,wolf_game+432
-	tst r24
-	breq .L16
-	subi r24,lo8(-(-1))
-	sts wolf_game+432,r24
-.L16:
-	lds r24,wolf_game+64
-	cpse r24,__zero_reg__
-	rjmp .L15
-	lds r24,wolf_game+6
-	sbrs r24,5
-	rjmp .L18
-	lds r24,wolf_game+432
-	cpse r24,__zero_reg__
-	rjmp .L18
-	lds r24,wolf_game+424
-	cpse r24,__zero_reg__
-	rjmp .L19
-	lds r24,wolf_game+278
-	tst r24
-	breq .L20
-	mov r25,r24
-	andi r25,lo8(15)
-	brne .L31
-	ldi r25,lo8(7)
-	rjmp .L21
-.L31:
-	ldi r25,lo8(1)
-.L21:
-	sub r24,r25
-	rjmp .L50
-.L20:
-	lds r24,wolf_game+280
-	tst r24
-	breq .L22
-	subi r24,lo8(-(-1))
-	sts wolf_game+280,r24
-	ldi r24,lo8(32)
-.L50:
-	sts wolf_game+278,r24
-	rjmp .L19
-.L22:
-	ldi r24,lo8(1)
-	sts wolf_game+435,r24
-	rjmp .L15
-.L51:
-	cp r18,r30
-	cpc r19,r31
-	breq .L25
-.L26:
-	ld r25,-Z
-	ldi r24,lo8(1)
-	add r24,r25
-	mov r20,r24
-	andi r20,lo8(15)
-	cpi r20,lo8(10)
-	brlo .L23
-	ldi r24,lo8(7)
-	add r24,r25
-.L23:
-	cpi r24,lo8(-96)
-	brlo .+2
-	rjmp .L32
-	mov r25,r24
-.L24:
-	st Z,r25
-	cpi r24,lo8(-96)
-	brsh .L51
-.L25:
-	lds r24,wolf_game+424
-	cpse r24,__zero_reg__
-	rjmp .L33
-	ldi r24,lo8(11)
-.L27:
-	sts wolf_game+432,r24
-.L18:
-	lds r24,wolf_game+137
-	sbrs r24,2
-	rjmp .L15
-	lds r24,wolf_game+281
-	tst r24
-	breq .L15
-	subi r24,lo8(-(-1))
-	sts wolf_game+281,r24
-	ldi r24,lo8(1)
-	sts wolf_game+282,r24
-	sts wolf_game+436,r24
-	sts wolf_game+272,r24
-	sts wolf_game+297,r24
-	sts wolf_game+283,__zero_reg__
-	ldi r24,lo8(17)
-	sts wolf_game+267,r24
-	sts wolf_game+266,r24
-.L15:
-	lds r24,wolf_game+424
-	tst r24
-	breq .L7
-	lds r24,wolf_game+425
-	subi r24,lo8(-(1))
-	cpi r24,lo8(50)
-	brsh .L29
-	sts wolf_game+425,r24
-	ret
-.L29:
-	sts wolf_game+425,__zero_reg__
-	ldi r24,lo8(1)
-	sts wolf_game+427,r24
-	lds r24,wolf_game+426
-	subi r24,lo8(-(-1))
-	sts wolf_game+426,r24
-	cpi r24,lo8(-1)
-	brne .L7
-	sts wolf_game+424,__zero_reg__
-	ret
-.L19:
-	ldi r24,lo8(1)
-	sts wolf_game+297,r24
-	ldi r25,lo8(16)
-	sts wolf_game+267,r25
-	sts wolf_game+266,r25
-	sts wolf_game+272,r24
-	ldi r30,lo8(wolf_game+387)
-	ldi r31,hi8(wolf_game+387)
-	ldi r18,lo8(wolf_game+384)
-	ldi r19,hi8(wolf_game+384)
-	rjmp .L26
-.L32:
-	ldi r25,0
-	rjmp .L24
-.L33:
-	ldi r24,lo8(10)
-	rjmp .L27
-.L7:
-	ret
-	.size	weapon_event, .-weapon_event
-	.section	.text.swap_weapon,"ax",@progbits
-	.type	swap_weapon, @function
-swap_weapon:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	ldi r18,lo8(weapon_address)
-	ldi r19,hi8(weapon_address)
-	ldi r26,lo8(wolf_game+1415)
-	ldi r27,hi8(wolf_game+1415)
-.L53:
-	movw r30,r18
-/* #APP */
- ;  148 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r24, Z+
-	lpm r25, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	movw r30,r24
-	subi r30,lo8(-(wolf_game+16384))
-	sbci r31,hi8(-(wolf_game+16384))
-	ld r24,Z
-	ld r25,X
-	st Z,r25
-	st X+,r24
-	subi r18,-2
-	sbci r19,-1
-	ldi r24,hi8(wolf_game+1425)
-	cpi r26,lo8(wolf_game+1425)
-	cpc r27,r24
-	brne .L53
-/* epilogue start */
-	ret
-	.size	swap_weapon, .-swap_weapon
-	.section	.text.column,"ax",@progbits
-	.type	column, @function
-column:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	lds r18,wolf_game+131
-	lds r19,wolf_game+131+1
-	lds r24,wolf_game+133
-	lds r25,wolf_game+133+1
-	lds r22,wolf_game+140
-	lds r23,wolf_game+140+1
-	lds r21,wolf_game+130
-	lds r20,wolf_game+143
-	sbrs r21,7
-	rjmp .L56
-	subi r18,2
-	sbc r19,__zero_reg__
-	cp r18,__zero_reg__
-	ldi r21,56
-	cpc r19,r21
-	brsh .L57
-	ldi r18,lo8(62)
-	ldi r19,lo8(56)
-.L57:
-	subi r20,lo8(-(-1))
-	andi r20,lo8(127)
-	sts wolf_game+143,r20
-	sbiw r24,18
-	cp r24,r22
-	cpc r25,r23
-	brsh .L58
-	movw r24,r22
-	subi r24,18
-	sbci r25,-9
-	rjmp .L58
-.L56:
-	subi r18,-2
-	sbci r19,-1
-	cpi r18,64
-	ldi r21,56
-	cpc r19,r21
-	brlo .L59
-	ldi r18,0
-	ldi r19,lo8(56)
-.L59:
-	subi r20,lo8(-(1))
-	andi r20,lo8(127)
-	sts wolf_game+143,r20
-	adiw r24,18
-	movw r20,r22
-	subi r21,-9
-	cp r24,r20
-	cpc r25,r21
-	brlo .L58
-	movw r24,r22
-.L58:
-	sts wolf_game+131,r18
-	sts wolf_game+132,r19
-	sts wolf_game+133,r24
-	sts wolf_game+134,r25
-	ret
-	.size	column, .-column
-	.section	.text.grenade_event,"ax",@progbits
-	.type	grenade_event, @function
-grenade_event:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	lds r24,wolf_game+282
-	tst r24
-	brne .+2
-	rjmp .L63
-	lds r24,wolf_game+283
-	cpi r24,lo8(1)
-	breq .L65
-	brlo .L66
-	cpi r24,lo8(2)
-	breq .L67
-	cpi r24,lo8(3)
-	brne .+2
-	rjmp .L68
-	ret
-.L66:
-	ldi r24,lo8(1)
-	rjmp .L77
-.L65:
-	lds r24,wolf_game+273
-	sts wolf_game+284,r24
-	lds r24,wolf_game+274
-	sts wolf_game+285,r24
-	ldi r24,lo8(2)
-.L77:
-	sts wolf_game+283,r24
-	ret
-.L67:
-	lds r24,wolf_game+286
-	subi r24,lo8(-(1))
-	sts wolf_game+286,r24
-	lds r18,wolf_game+284
-	lds r25,wolf_game+285
-	cpi r24,lo8(16)
-	brsh .L69
-	ldi r24,lo8(52)
-	sts cpu,r24
-	ldi r24,lo8(8)
-	sts cpu+2,r24
-	sts cpu+3,__zero_reg__
-	sts cpu+4,r18
-	sts cpu+5,r25
-	ldi r24,lo8(86)
-	sts cpu+6,r24
-	ldi r24,lo8(-28)
-	sts cpu+7,r24
-	sts wolf_game+302,__zero_reg__
-	rjmp .L75
-.L69:
-	lds r24,wolf_game+232
-	cpse r24,__zero_reg__
-	rjmp .L70
-	ldi r24,lo8(1)
-	sts wolf_game+295,r24
-.L70:
-	sts wolf_game+286,__zero_reg__
-	ldi r24,lo8(3)
-	sts wolf_game+283,r24
-	sts wolf_game+323,r18
-	sts wolf_game+324,r25
-	ldi r24,lo8(12)
-	sts cpu+2,r24
-	ldi r24,lo8(52)
-	sts cpu+3,r24
-	ldi r24,lo8(10)
-	rjmp .L76
-.L68:
-	sts wolf_game+302,__zero_reg__
-	lds r24,wolf_game+286
-	subi r24,lo8(-(1))
-	sts wolf_game+286,r24
-	cpi r24,lo8(32)
-	brsh .L71
-	ldi r25,lo8(52)
-	sts cpu,r25
-	ldi r25,lo8(6)
-	sts cpu+2,r25
-	andi r24,lo8(3)
-	sts cpu+3,r24
-	lds r24,wolf_game+284
-	sts cpu+4,r24
-	lds r24,wolf_game+285
-	sts cpu+5,r24
-	ldi r24,lo8(86)
-	sts cpu+6,r24
-	ldi r24,lo8(-108)
-	sts cpu+7,r24
-.L75:
-	ldi r24,lo8(9)
-.L76:
-	jmp WolfNativeAsm
-.L71:
-	ldi r24,lo8(12)
-	sts cpu+2,r24
-	ldi r24,lo8(52)
-	sts cpu+3,r24
-	ldi r24,lo8(10)
-	call WolfNativeAsm
-	sts wolf_game+232,__zero_reg__
-	sts wolf_game+286,__zero_reg__
-	sts wolf_game+282,__zero_reg__
-	sts wolf_game+283,__zero_reg__
-.L63:
-	ret
-	.size	grenade_event, .-grenade_event
-	.section	.text.interval_event,"ax",@progbits
-	.type	interval_event, @function
-interval_event:
-	push r13
-	push r14
-	push r15
-	push r16
-	push r17
+	.section	.text.stage_entry,"ax",@progbits
+	.type	stage_entry, @function
+stage_entry:
 	push r28
 	push r29
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 7 */
-.L__stack_usage = 7
-	sts cpu+8,__zero_reg__
-	sts secondary_sprites,__zero_reg__
-	sts wolf_game+1429,__zero_reg__
-	lds r18,wolf_game+64
-	tst r18
-	breq .L79
-	lds r18,wolf_game+500
-	cpse r18,__zero_reg__
-	rjmp .L78
-.L79:
-	mov r17,r22
+/* stack size = 2 */
+.L__stack_usage = 2
 	movw r28,r24
-	lds r24,wolf_game+497
-	tst r24
-	breq .L81
-	ldi r24,0
-	call WolfNativeAsm
-.L81:
-	lds r19,wolf_game+128
-	cpse r19,__zero_reg__
-	rjmp .L82
-	lds r20,wolf_game+258
-	ldi r18,lo8(-1)
-	add r18,r20
-	ldi r22,0
-	ldi r23,lo8(9)
-	mul r20,r22
+	ldi r24,lo8(4)
+	sts wolf_game+83,r24
+	ldi r24,lo8(5)
+	sts wolf_game+84,r24
+	sts wolf_game+508,__zero_reg__
+	mov r18,r22
+	ldi r19,0
+	ldi r20,0
+	ldi r21,lo8(24)
+	mul r18,r20
 	movw r24,r0
-	mul r20,r23
+	mul r18,r21
 	add r25,r0
-	clr __zero_reg__
-	subi r24,10
-	sbci r25,121
-	sts wolf_game+259,__zero_reg__
-	sts wolf_game+260,__zero_reg__
-	ldi r20,lo8(1)
-	sts wolf_game+128,r20
-	cpi r18,lo8(3)
-	brlo .L122
-	ldi r20,lo8(-1)
-	rjmp .L83
-.L122:
-	ldi r20,lo8(1)
-.L83:
-	sts wolf_game+130,r20
-	cpi r18,lo8(3)
-	brlo .L84
-	ldi r19,lo8(127)
-.L84:
-	sts wolf_game+143,r19
-	cpi r18,lo8(3)
-	brlo .L123
-	ldi r19,lo8(62)
-	rjmp .L85
-.L123:
-	ldi r19,lo8(2)
-.L85:
-	sts wolf_game+131,r19
-	ldi r19,lo8(56)
-	sts wolf_game+132,r19
-	ldi r19,lo8(-10)
-	sts wolf_game+140,r19
-	sts wolf_game+141,r25
-	cpi r18,lo8(3)
-	brlo .L124
-	ldi r18,lo8(-18)
-	ldi r19,lo8(8)
-	rjmp .L86
-.L124:
-	ldi r18,0
-	ldi r19,0
-.L86:
-	add r24,r18
-	adc r25,r19
-	sts wolf_game+133,r24
-	sts wolf_game+134,r25
-	ldi r16,lo8(32)
-.L87:
-	call column
-	subi r16,lo8(-(-1))
-	brne .L87
-	ldi r24,lo8(1)
-	sts wolf_game+297,r24
-	sts wolf_game+296,r24
-	rjmp .L88
-.L82:
-	lds r24,wolf_game+129
-	subi r24,lo8(-(1))
-	sts wolf_game+129,r24
-	cpi r24,lo8(5)
-	brsh .L89
-	lds r24,wolf_game+296
-	tst r24
-	breq .L90
-	sts wolf_game+296,__zero_reg__
-	rjmp .L88
-.L90:
-	lds r24,wolf_game+427
-	tst r24
-	breq .L91
-	sts wolf_game+427,__zero_reg__
-	rjmp .L88
-.L91:
-	lds r24,wolf_game+262
-	tst r24
-	breq .L88
-	sts wolf_game+262,__zero_reg__
-	rjmp .L88
-.L89:
-	sts wolf_game+129,__zero_reg__
-	lds r24,wolf_game+259
-	lds r25,wolf_game+259+1
-	lds r18,wolf_game+130
-	sbrs r18,7
-	rjmp .L125
-	ldi r18,lo8(-1)
-	ldi r19,lo8(-1)
-	rjmp .L93
-.L125:
-	ldi r18,lo8(1)
-	ldi r19,0
-.L93:
-	add r24,r18
-	adc r25,r19
-	sts wolf_game+259,r24
-	sts wolf_game+260,r25
-	andi r24,lo8(7)
-	brne .L88
-	call column
-.L88:
-	lds r24,wolf_game+501
-	tst r24
-	brne .+2
-	rjmp .L95
-	lds r24,wolf_game+502
-	cpse r24,__zero_reg__
-	rjmp .L96
-	ldi r24,lo8(1)
-	sts wolf_game+502,r24
-	sts wolf_game+511,__zero_reg__
-	sts wolf_game+504,__zero_reg__
-	sts wolf_game+503,__zero_reg__
-	lds r30,wolf_game+258
-	cpi r30,lo8(1)
-	brne .L97
-	lds r24,wolf_game+310
-	tst r24
-	breq .L99
-	ldi r24,lo8(112)
-	rjmp .L98
-.L97:
-	cpi r30,lo8(5)
-	brne .L99
-	lds r24,wolf_game+304
-	tst r24
-	breq .L99
-	ldi r24,lo8(-120)
-.L98:
-	sts wolf_game+505,__zero_reg__
-	sts wolf_game+506,r24
-	cpi r30,lo8(1)
-	brne .L127
-	ldi r24,lo8(42)
-	rjmp .L100
-.L127:
-	ldi r24,lo8(40)
-.L100:
-	sts wolf_game+111,r24
+	mul r19,r20
+	add r25,r0
+	clr r1
+	subi r25,-64
+	sts wolf_game+509,r25
+	cpi r22,lo8(5)
+	brne .L8
 	ldi r24,lo8(6)
 	sts wolf_game+83,r24
 	ldi r24,lo8(7)
 	sts wolf_game+84,r24
-	rjmp .L95
-.L99:
-	ldi r31,0
-	subi r30,lo8(-(counts.2142))
-	sbci r31,hi8(-(counts.2142))
-/* #APP */
- ;  135 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r30, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	sts wolf_game+111,r30
-	lds r24,wolf_game+510
-	subi r24,lo8(-(1))
-	sts wolf_game+510,r24
-	andi r24,lo8(1)
-	sts wolf_game+112,r24
-	cpse r24,__zero_reg__
-	rjmp .L128
-	lds r25,wolf_game+508
-	lds r24,wolf_game+509
-	rjmp .L101
-.L128:
-	ldi r25,0
-	ldi r24,lo8(-52)
-.L101:
-	sts wolf_game+505,r25
-	sts wolf_game+506,r24
-	rjmp .L95
-.L96:
-	lds r24,wolf_game+505
-	lds r25,wolf_game+505+1
-	subi r24,-128
-	sbci r25,-1
-	sts wolf_game+505,r24
-	sts wolf_game+506,r25
-	lds r24,wolf_game+511
-	subi r24,lo8(-(1))
-	sts wolf_game+511,r24
-	lds r25,wolf_game+111
-	cp r24,r25
-	brlo .L102
-	sts wolf_game+115,__zero_reg__
-	sts wolf_game+511,__zero_reg__
-	sts wolf_game+501,__zero_reg__
-	sts wolf_game+502,__zero_reg__
-	rjmp .L95
-.L102:
-	lds r24,wolf_game+503
-	lds r25,wolf_game+503+1
-	subi r24,-128
-	sbci r25,-1
-	sts wolf_game+503,r24
-	sts wolf_game+504,r25
-.L95:
-	sts wolf_game+17,__zero_reg__
-	ldi r20,lo8(42)
-	ldi r21,0
-	ldi r22,lo8(-32)
-	ldi r23,0
-	ldi r24,lo8(wolf_game+522)
-	ldi r25,hi8(wolf_game+522)
-	call memset
-	cpi r17,lo8(2)
-	brne .L129
-	ldi r30,lo8(4)
-	ldi r31,0
-	rjmp .L103
-.L129:
-	ldi r30,0
-	ldi r31,0
-.L103:
-	add r30,r28
-	adc r31,r29
-	lds r24,wolf_game+1430
-	tst r24
-	breq .L104
-	lds r24,wolf_game+1426
-	cpi r24,lo8(27)
-	brsh .L130
-.L104:
-	ldd r18,Z+2
-	rjmp .L105
-.L130:
-	ldi r18,0
-.L105:
-	mov r24,r18
-	andi r24,lo8(1)
-	sbrc r18,0
-	ldi r24,lo8(32)
-.L106:
-	sts wolf_game+6,r24
-	lds r24,wolf_game+1413
-	ldi r25,0
-	com r24
-	com r25
-	andi r24,2
-	clr r25
-	mov r20,r18
-	ldi r21,0
-	and r24,r20
-	and r25,r21
-	or r24,r25
-	brne .L131
-	ldi r24,0
-	rjmp .L107
-.L131:
-	ldi r24,lo8(4)
-.L107:
-	sts wolf_game+137,r24
-	sts wolf_game+1413,r18
-	ld r24,Z
-	sts wolf_game+419,r24
-	ldd r24,Z+1
-	sts wolf_game+418,r24
-	call weapon_event
-	call grenade_event
-	ldi r24,lo8(2)
-	call WolfNativeAsm
-	ldi r24,lo8(3)
-	call WolfNativeAsm
-	ldi r24,lo8(4)
-	call WolfNativeAsm
-	ldi r24,lo8(5)
-	call WolfNativeAsm
-	ldi r24,lo8(6)
-	call WolfNativeAsm
-	lds r24,wolf_game+267
-	tst r24
-	breq .L108
-	lds r24,wolf_game+266
-	call WolfAudioRequest
-.L108:
-	sts wolf_game+267,__zero_reg__
-	lds r24,wolf_game+1408
-	lds r25,wolf_game+1408+1
-	adiw r24,1
-	sts wolf_game+1408+1,r25
-	sts wolf_game+1408,r24
-	cpi r17,lo8(3)
-	brne .L109
-	lds r17,wolf_game+64
-	tst r17
-	breq .L110
-.L109:
-/* epilogue start */
-	pop r29
-	pop r28
-	pop r17
-	pop r16
-	pop r15
-	pop r14
-	pop r13
-	jmp WolfAudioCommit
-.L110:
-	call swap_weapon
-	call swap_grenade
-	ldi r24,lo8(1)
-	sts secondary_sprites,r24
-	sts wolf_game+1429,r24
-	lds r13,wolf_game+272
-	lds r14,wolf_game+273
-	lds r15,wolf_game+274
-	lds r16,wolf_game+436
-	lds r24,wolf_game+1427
-	cpi r24,lo8(27)
-	brsh .L132
-	ldd r24,Y+6
-	rjmp .L111
-.L132:
-	ldi r24,0
-.L111:
-	sts wolf_game+436,__zero_reg__
-	sts wolf_game+272,__zero_reg__
-	mov r25,r24
-	andi r25,lo8(1)
-	sbrc r24,0
-	ldi r25,lo8(32)
-.L112:
-	sts wolf_game+6,r25
-	lds r18,wolf_game+1425
-	ldi r19,0
-	com r18
-	com r19
-	andi r18,2
-	clr r19
-	mov r20,r24
-	ldi r21,0
-	and r18,r20
-	and r19,r21
-	or r18,r19
-	breq .L113
-	ldi r17,lo8(4)
-.L113:
-	sts wolf_game+137,r17
-	sts wolf_game+1425,r24
-	ldd r24,Y+4
-	sts wolf_game+419,r24
-	ldd r24,Y+5
-	sts wolf_game+418,r24
-	call weapon_event
-	call grenade_event
-	lds r24,wolf_game+272
-	tst r24
-	breq .L121
-	lds r24,wolf_game+224
-	cpi r24,lo8(1)
-	brne .L115
-	ldi r24,lo8(8)
-	call WolfNativeAsm
-.L115:
-	lds r24,wolf_game+272
-	tst r24
-	breq .L121
-	ldi r24,lo8(-58)
-	ldi r25,lo8(-63)
-	sts cpu+9+1,r25
-	sts cpu+9,r24
-	lds r24,wolf_game+454
-	cpi r24,lo8(2)
-	brne .L116
-	sts wolf_game+326,__zero_reg__
-	ldi r24,lo8(1)
-	call WolfNativeAsm
-.L116:
-	lds r24,wolf_game+272
-	tst r24
-	breq .L121
-	ldi r24,lo8(-48)
-	ldi r25,lo8(-63)
-	sts cpu+9+1,r25
-	sts cpu+9,r24
-	lds r24,wolf_game+464
-	cpi r24,lo8(2)
-	breq .L117
-.L119:
-	ldi r24,lo8(7)
-	call WolfNativeAsm
-	rjmp .L118
-.L117:
-	ldi r24,lo8(1)
-	sts wolf_game+326,r24
-	call WolfNativeAsm
-	lds r24,wolf_game+272
-	cpse r24,__zero_reg__
-	rjmp .L119
-.L121:
-	lds r24,wolf_game+295
-	cpse r24,__zero_reg__
-	rjmp .L119
-.L118:
-	call swap_grenade
-	sts secondary_sprites,__zero_reg__
-	sts wolf_game+272,r13
-	sts wolf_game+273,r14
-	sts wolf_game+274,r15
-	sts wolf_game+436,r16
-	call swap_weapon
-	lds r24,wolf_game+267
-	tst r24
-	breq .L120
-	lds r24,wolf_game+266
-	call WolfAudioRequest
-.L120:
-	call WolfAudioCommit
-	sts wolf_game+267,__zero_reg__
-.L78:
-/* epilogue start */
-	pop r29
-	pop r28
-	pop r17
-	pop r16
-	pop r15
-	pop r14
-	pop r13
-	ret
-	.size	interval_event, .-interval_event
-	.section	.text.WolfGameJoin,"ax",@progbits
-.global	WolfGameJoin
-	.type	WolfGameJoin, @function
-WolfGameJoin:
-	push r28
-	push r29
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 2 */
-.L__stack_usage = 2
-	movw r26,r24
-	subi r26,106
-	sbci r27,-6
-	ld r18,X
-	cpse r18,__zero_reg__
-	rjmp .L171
-	ldi r18,lo8(1)
-	ldi r19,0
-	cpi r22,lo8(2)
-	breq .L173
-	ldi r18,0
-	ldi r19,0
-.L173:
-	add r18,r24
-	adc r19,r25
-	movw r30,r18
-	subi r30,110
-	sbci r31,-6
-	lds r18,wolf_game+261
-	st Z,r18
-	ldi r18,lo8(1)
-	st X,r18
-	cpi r22,lo8(2)
-	brne .L174
-	movw r28,r24
-	call swap_weapon
-	call swap_grenade
-	ldi r20,lo8(12)
-	ldi r21,0
-	ldi r22,lo8(-64)
-	ldi r23,0
-	ldi r24,lo8(wolf_game+564)
-	ldi r25,hi8(wolf_game+564)
-	call memset
-	ldi r24,lo8(24)
-	ldi r30,lo8(wolf_game+744)
-	ldi r31,hi8(wolf_game+744)
-	movw r26,r30
-	0:
-	st X+,__zero_reg__
-	dec r24
-	brne 0b
-	movw r30,r28
-	subi r30,111
-	sbci r31,-6
-	subi r28,123
-	sbci r29,-6
-	ld r24,Y
-	st Z,r24
-	st Y,__zero_reg__
-.L174:
-	sts wolf_game+261,__zero_reg__
-.L171:
-/* epilogue start */
-	pop r29
-	pop r28
-	ret
-	.size	WolfGameJoin, .-WolfGameJoin
-	.section	.text.advance_world_30,"ax",@progbits
-	.type	advance_world_30, @function
-advance_world_30:
-	push r16
-	push r17
-	push r28
-	push r29
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 4 */
-.L__stack_usage = 4
-	movw r16,r24
-	mov r29,r22
-	mov r28,r20
-	cpi r20,lo8(3)
-	brne .L179
-	lds r24,wolf_game+1430
-	cpse r24,__zero_reg__
-	rjmp .L179
-	lds r22,wolf_game+1448
-	cpi r22,lo8(2)
-	breq .L180
-	ldi r22,lo8(1)
-.L180:
-	ldi r24,lo8(wolf_game)
-	ldi r25,hi8(wolf_game)
-	call WolfGameJoin
-.L179:
-	lds r24,wolf_game+497
-	cpse r24,__zero_reg__
-	rjmp .L184
-	ldi r24,lo8(1)
-	lds r25,wolf_game+64
-	cpse r25,__zero_reg__
-	rjmp .L181
-	ldi r24,0
-	rjmp .L181
-.L184:
-	ldi r24,lo8(1)
-.L181:
-	sts interval_render,r24
-	mov r22,r28
-	ldi r24,lo8(wolf_game+1438)
-	ldi r25,hi8(wolf_game+1438)
-	call interval_event
-	sts wolf_game+1448,r28
-	cpi r29,lo8(3)
-	brne .L183
-	lds r24,wolf_game+1430
-	cpse r24,__zero_reg__
-	rjmp .L183
-	mov r22,r28
-	ldi r24,lo8(wolf_game)
-	ldi r25,hi8(wolf_game)
-	call WolfGameJoin
-.L183:
-	ldi r24,lo8(1)
-	sts interval_render,r24
-	mov r22,r29
-	movw r24,r16
-	call interval_event
-	sts wolf_game+1448,r29
-	lds r24,wolf_game+1446
-	lds r25,wolf_game+1446+1
-	adiw r24,1
-	sts wolf_game+1446+1,r25
-	sts wolf_game+1446,r24
-/* epilogue start */
-	pop r29
-	pop r28
-	pop r17
-	pop r16
-	ret
-	.size	advance_world_30, .-advance_world_30
-	.section	.text.WolfGameInit,"ax",@progbits
-.global	WolfGameInit
-	.type	WolfGameInit, @function
-WolfGameInit:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	ldi r18,lo8(-87)
-	ldi r19,lo8(5)
-	movw r26,r24
-	movw r30,r18
-	0:
-	st X+,__zero_reg__
-	sbiw r30,1
-	brne 0b
-	ldi r18,lo8(13)
-	ldi r30,lo8(cpu)
-	ldi r31,hi8(cpu)
-	movw r26,r30
-	0:
-	st X+,__zero_reg__
-	dec r18
-	brne 0b
-	ldi r18,0
-	ldi r19,lo8(-64)
-	sts cpu+11+1,r19
-	sts cpu+11,r18
-	sts cpu+9+1,r19
-	sts cpu+9,r18
-	ldi r18,lo8(game_initial)
-	ldi r19,hi8(game_initial)
-	ldi r20,lo8(game_initial+363)
-	ldi r21,hi8(game_initial+363)
-.L189:
-	movw r30,r18
-/* #APP */
- ;  173 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r26, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	adiw r30,1
-/* #APP */
- ;  173 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r22, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	adiw r30,1
-/* #APP */
- ;  174 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r30, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	ldi r27,0
-	or r27,r22
-	add r26,r24
-	adc r27,r25
-	st X,r30
-	subi r18,-3
-	sbci r19,-1
-	cp r20,r18
-	cpc r21,r19
-	brne .L189
-	ldi r18,lo8(1)
-	sts wolf_game+416,r18
-	ldi r18,lo8(weapon_address)
-	ldi r19,hi8(weapon_address)
-	movw r26,r24
-	subi r26,121
-	sbci r27,-6
-	subi r24,111
-	sbci r25,-6
-.L190:
-	movw r30,r18
-/* #APP */
- ;  148 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r20, Z+
-	lpm r21, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	movw r30,r20
-	subi r30,lo8(-(wolf_game+16384))
-	sbci r31,hi8(-(wolf_game+16384))
-	ld r20,Z
-	st X+,r20
-	subi r18,-2
-	sbci r19,-1
-	cp r26,r24
-	cpc r27,r25
-	brne .L190
-/* epilogue start */
-	ret
-	.size	WolfGameInit, .-WolfGameInit
-	.section	.text.WolfGameInitStage,"ax",@progbits
-.global	WolfGameInitStage
-	.type	WolfGameInitStage, @function
-WolfGameInitStage:
-	push r16
-	push r17
-	push r28
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 3 */
-.L__stack_usage = 3
-	movw r16,r24
-	mov r28,r22
-	cpi r22,lo8(6)
-	brlo .L194
-	ldi r28,0
-.L194:
-	movw r24,r16
-	call WolfGameInit
-	mov r22,r28
-	ldi r23,0
-	movw r30,r22
-	lsl r30
-	rol r31
-	subi r30,lo8(-(stage_patches))
-	sbci r31,hi8(-(stage_patches))
-/* #APP */
- ;  184 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r24, Z+
-	lpm r25, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	movw r30,r22
-	subi r30,lo8(-(stage_patch_counts))
-	sbci r31,hi8(-(stage_patch_counts))
-/* #APP */
- ;  193 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r22, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-.L195:
-	tst r22
-	breq .L197
-	movw r30,r24
-/* #APP */
- ;  194 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r26, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	adiw r30,1
-/* #APP */
- ;  194 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r18, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	adiw r30,1
-/* #APP */
- ;  194 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
-	lpm r30, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	ldi r27,0
-	or r27,r18
-	add r26,r16
-	adc r27,r17
-	st X,r30
-	subi r22,lo8(-(-1))
-	adiw r24,3
-	rjmp .L195
-.L197:
-/* epilogue start */
-	pop r28
-	pop r17
-	pop r16
-	ret
-	.size	WolfGameInitStage, .-WolfGameInitStage
-	.section	.text.WolfGameContinue,"ax",@progbits
-.global	WolfGameContinue
-	.type	WolfGameContinue, @function
-WolfGameContinue:
-	push r28
-	push r29
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 2 */
-.L__stack_usage = 2
-	lds r18,wolf_game+64
-	cpi r18,lo8(1)
-	breq .+2
-	rjmp .L213
-	lds r19,wolf_game+500
-	tst r19
-	brne .+2
-	rjmp .L221
-	lds r18,wolf_game+258
-	cpi r18,lo8(5)
-	brlo .+2
-	rjmp .L213
-	cpi r18,lo8(4)
-	brne .L200
-	lds r19,wolf_game+332
-	tst r19
-	brne .+2
-	rjmp .L221
-.L200:
-	mov r30,r18
-	ldi r31,0
-	subi r30,lo8(-(wolf_game+768))
-	sbci r31,hi8(-(wolf_game+768))
-	ldi r19,lo8(1)
-	st Z,r19
-	movw r30,r24
-	subi r30,106
-	sbci r31,-6
-	cpi r18,lo8(3)
-	brne .L201
-	ldi r19,lo8(9)
-	sts wolf_game+281,r19
-	sts wolf_game+280,r19
-	ld r20,Z
-	tst r20
-	brne .+2
-	rjmp .L202
-	movw r26,r24
-	subi r26,119
-	sbci r27,-6
-	st X,r19
-	sbiw r26,1
-	st X,r19
-	rjmp .L202
-.L201:
-	cpi r18,lo8(2)
-	breq .+2
-	rjmp .L202
-	ldi r19,lo8(20)
-.L211:
-	lds r20,wolf_game+261
-	cp r20,r19
-	brlo .L214
-	sub r20,r19
-	rjmp .L203
-.L214:
-	ldi r20,0
-.L203:
-	sts wolf_game+261,r20
-	ld r20,Z
-	tst r20
-	breq .L204
-	movw r30,r24
-	subi r30,110
-	sbci r31,-6
-	ld r20,Z
-	cp r20,r19
-	brlo .L215
-	sub r20,r19
-	rjmp .L205
-.L215:
-	ldi r20,0
-.L205:
-	st Z,r20
-	movw r30,r24
-	subi r30,109
-	sbci r31,-6
-	ld r20,Z
-	cp r20,r19
-	brlo .L216
-	sub r20,r19
-	mov r19,r20
-	rjmp .L206
-.L216:
-	ldi r19,0
-.L206:
-	st Z,r19
-.L204:
-	sts wolf_game+264,__zero_reg__
-	cpi r18,lo8(4)
-	brne .L207
-	lds r19,wolf_game+332
-	sts wolf_game+333,r19
-	sts wolf_game+331,__zero_reg__
-	sts wolf_game+334,__zero_reg__
-.L207:
-	subi r18,lo8(-(1))
-	sts wolf_game+258,r18
-	cpi r18,lo8(4)
-	brne .L208
-	sts wolf_game+332,__zero_reg__
-	sts wolf_game+335,__zero_reg__
-	sts wolf_game+331,__zero_reg__
-.L208:
-	ldi r19,lo8(4)
-	sts wolf_game+83,r19
-	ldi r19,lo8(5)
-	sts wolf_game+84,r19
-	sts wolf_game+508,__zero_reg__
-	mov r22,r18
-	ldi r23,0
-	ldi r30,0
-	ldi r31,lo8(24)
-	mul r22,r30
-	movw r20,r0
-	mul r22,r31
-	add r21,r0
-	mul r23,r30
-	add r21,r0
-	clr r1
-	subi r21,-64
-	sts wolf_game+509,r21
-	cpi r18,lo8(5)
-	brne .L209
-	ldi r19,lo8(6)
-	sts wolf_game+83,r19
-	ldi r19,lo8(7)
-	sts wolf_game+84,r19
-	ldi r19,lo8(64)
-	sts wolf_game+509,r19
-.L209:
-	ldi r19,lo8(19)
-	mul r19,r22
-	movw r20,r0
-	mul r19,r23
-	add r21,r0
+	ldi r24,lo8(64)
+	sts wolf_game+509,r24
+.L8:
+	ldi r20,lo8(19)
+	mul r20,r18
+	movw r24,r0
+	mul r20,r19
+	add r25,r0
 	clr __zero_reg__
-	movw r30,r20
+	movw r30,r24
 	subi r30,lo8(-(stage_info))
 	sbci r31,hi8(-(stage_info))
 /* #APP */
- ;  213 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+ ;  202 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
 /* #NOAPP */
 	sts wolf_game+368,r30
-	movw r30,r20
+	movw r30,r24
 	subi r30,lo8(-(stage_info+1))
 	sbci r31,hi8(-(stage_info+1))
 /* #APP */
- ;  213 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+ ;  202 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
 /* #NOAPP */
 	sts wolf_game+370,r30
-	movw r30,r20
+	movw r30,r24
 	subi r30,lo8(-(stage_info+2))
 	sbci r31,hi8(-(stage_info+2))
 /* #APP */
- ;  213 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+ ;  202 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -1412,33 +115,31 @@ WolfGameContinue:
 	sts wolf_game+372,r30
 	ldi r26,lo8(wolf_game+1056)
 	ldi r27,hi8(wolf_game+1056)
-	ldi r20,lo8(19)
-	mul r18,r20
-	movw r18,r0
+	ldi r24,lo8(19)
+	mul r22,r24
+	movw r22,r0
 	clr __zero_reg__
-	ldi r20,0
-	ldi r21,0
-	subi r18,-3
-	sbci r19,-1
-.L210:
-	movw r30,r18
-	add r30,r20
-	adc r31,r21
+	ldi r24,0
+	ldi r25,0
+	subi r22,-3
+	sbci r23,-1
+.L9:
+	movw r30,r22
+	add r30,r24
+	adc r31,r25
 	subi r30,lo8(-(stage_info))
 	sbci r31,hi8(-(stage_info))
 /* #APP */
- ;  214 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+ ;  203 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
 /* #NOAPP */
 	st X+,r30
-	subi r20,-1
-	sbci r21,-1
-	cpi r20,16
-	cpc r21,__zero_reg__
-	brne .L210
-	movw r28,r24
+	adiw r24,1
+	cpi r24,16
+	cpc r25,__zero_reg__
+	brne .L9
 	sts wolf_game+417,__zero_reg__
 	sts wolf_game+327,__zero_reg__
 	sts wolf_game+128,__zero_reg__
@@ -1476,21 +177,1406 @@ WolfGameContinue:
 	subi r28,122
 	sbci r29,-6
 	st Y,__zero_reg__
-	ldi r19,lo8(1)
-	rjmp .L221
-.L213:
-	ldi r19,0
-	rjmp .L221
-.L202:
-	ldi r19,lo8(3)
-	rjmp .L211
-.L221:
-	mov r24,r19
 /* epilogue start */
 	pop r29
 	pop r28
 	ret
+	.size	stage_entry, .-stage_entry
+	.section	.text.weapon_event,"ax",@progbits
+	.type	weapon_event, @function
+weapon_event:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 0 */
+.L__stack_usage = 0
+	lds r24,wolf_game+417
+	cpse r24,__zero_reg__
+	rjmp .L12
+	ldi r24,lo8(1)
+	sts wolf_game+417,r24
+	ldi r24,lo8(72)
+	sts wolf_game+420,r24
+	sts wolf_game+418,r24
+	ldi r24,lo8(120)
+	sts wolf_game+421,r24
+	sts wolf_game+419,r24
+	lds r24,wolf_game+422
+	sts wolf_game+423,r24
+	sts wolf_game+433,__zero_reg__
+	ret
+.L12:
+	lds r24,wolf_game+433
+	subi r24,lo8(-(1))
+	sts wolf_game+433,r24
+	lds r25,wolf_game+428
+	cp r25,r24
+	brsh .L14
+	sts wolf_game+433,__zero_reg__
+	lds r24,wolf_game+423
+	lds r25,wolf_game+422
+	subi r24,lo8(-(-16))
+	cp r24,r25
+	brsh .L15
+	mov r24,r25
+.L15:
+	sts wolf_game+423,r24
+.L14:
+	lds r24,wolf_game+418
+	sts wolf_game+273,r24
+	lds r24,wolf_game+419
+	sts wolf_game+274,r24
+	lds r24,wolf_game+435
+	tst r24
+	breq .L16
+	lds r24,wolf_game+434
+	subi r24,lo8(-(1))
+	cpi r24,lo8(60)
+	brsh .L17
+	sts wolf_game+434,r24
+	rjmp .L16
+.L17:
+	sts wolf_game+434,__zero_reg__
+	lds r24,wolf_game+278
+	cpi r24,lo8(5)
+	brlo .+2
+	rjmp .L19
+	subi r24,lo8(-(1))
+	sts wolf_game+278,r24
+	ldi r24,lo8(1)
+	sts wolf_game+297,r24
+	rjmp .L19
+.L16:
+	lds r24,wolf_game+432
+	tst r24
+	breq .L20
+	subi r24,lo8(-(-1))
+	sts wolf_game+432,r24
+.L20:
+	lds r24,wolf_game+64
+	cpse r24,__zero_reg__
+	rjmp .L19
+	lds r24,wolf_game+6
+	sbrs r24,5
+	rjmp .L22
+	lds r24,wolf_game+432
+	cpse r24,__zero_reg__
+	rjmp .L22
+	lds r24,wolf_game+424
+	cpse r24,__zero_reg__
+	rjmp .L23
+	lds r24,wolf_game+278
+	tst r24
+	breq .L24
+	mov r25,r24
+	andi r25,lo8(15)
+	brne .L35
+	ldi r25,lo8(7)
+	rjmp .L25
+.L35:
+	ldi r25,lo8(1)
+.L25:
+	sub r24,r25
+	rjmp .L54
+.L24:
+	lds r24,wolf_game+280
+	tst r24
+	breq .L26
+	subi r24,lo8(-(-1))
+	sts wolf_game+280,r24
+	ldi r24,lo8(32)
+.L54:
+	sts wolf_game+278,r24
+	rjmp .L23
+.L26:
+	ldi r24,lo8(1)
+	sts wolf_game+435,r24
+	rjmp .L19
+.L55:
+	cp r18,r30
+	cpc r19,r31
+	breq .L29
+.L30:
+	ld r25,-Z
+	ldi r24,lo8(1)
+	add r24,r25
+	mov r20,r24
+	andi r20,lo8(15)
+	cpi r20,lo8(10)
+	brlo .L27
+	ldi r24,lo8(7)
+	add r24,r25
+.L27:
+	cpi r24,lo8(-96)
+	brlo .+2
+	rjmp .L36
+	mov r25,r24
+.L28:
+	st Z,r25
+	cpi r24,lo8(-96)
+	brsh .L55
+.L29:
+	lds r24,wolf_game+424
+	cpse r24,__zero_reg__
+	rjmp .L37
+	ldi r24,lo8(11)
+.L31:
+	sts wolf_game+432,r24
+.L22:
+	lds r24,wolf_game+137
+	sbrs r24,2
+	rjmp .L19
+	lds r24,wolf_game+281
+	tst r24
+	breq .L19
+	subi r24,lo8(-(-1))
+	sts wolf_game+281,r24
+	ldi r24,lo8(1)
+	sts wolf_game+282,r24
+	sts wolf_game+436,r24
+	sts wolf_game+272,r24
+	sts wolf_game+297,r24
+	sts wolf_game+283,__zero_reg__
+	ldi r24,lo8(17)
+	sts wolf_game+267,r24
+	sts wolf_game+266,r24
+.L19:
+	lds r24,wolf_game+424
+	tst r24
+	breq .L11
+	lds r24,wolf_game+425
+	subi r24,lo8(-(1))
+	cpi r24,lo8(50)
+	brsh .L33
+	sts wolf_game+425,r24
+	ret
+.L33:
+	sts wolf_game+425,__zero_reg__
+	ldi r24,lo8(1)
+	sts wolf_game+427,r24
+	lds r24,wolf_game+426
+	subi r24,lo8(-(-1))
+	sts wolf_game+426,r24
+	cpi r24,lo8(-1)
+	brne .L11
+	sts wolf_game+424,__zero_reg__
+	ret
+.L23:
+	ldi r24,lo8(1)
+	sts wolf_game+297,r24
+	ldi r25,lo8(16)
+	sts wolf_game+267,r25
+	sts wolf_game+266,r25
+	sts wolf_game+272,r24
+	ldi r30,lo8(wolf_game+387)
+	ldi r31,hi8(wolf_game+387)
+	ldi r18,lo8(wolf_game+384)
+	ldi r19,hi8(wolf_game+384)
+	rjmp .L30
+.L36:
+	ldi r25,0
+	rjmp .L28
+.L37:
+	ldi r24,lo8(10)
+	rjmp .L31
+.L11:
+	ret
+	.size	weapon_event, .-weapon_event
+	.section	.text.swap_weapon,"ax",@progbits
+	.type	swap_weapon, @function
+swap_weapon:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 0 */
+.L__stack_usage = 0
+	ldi r18,lo8(weapon_address)
+	ldi r19,hi8(weapon_address)
+	ldi r26,lo8(wolf_game+1415)
+	ldi r27,hi8(wolf_game+1415)
+.L57:
+	movw r30,r18
+/* #APP */
+ ;  148 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r24, Z+
+	lpm r25, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	movw r30,r24
+	subi r30,lo8(-(wolf_game+16384))
+	sbci r31,hi8(-(wolf_game+16384))
+	ld r24,Z
+	ld r25,X
+	st Z,r25
+	st X+,r24
+	subi r18,-2
+	sbci r19,-1
+	ldi r24,hi8(wolf_game+1425)
+	cpi r26,lo8(wolf_game+1425)
+	cpc r27,r24
+	brne .L57
+/* epilogue start */
+	ret
+	.size	swap_weapon, .-swap_weapon
+	.section	.text.column,"ax",@progbits
+	.type	column, @function
+column:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 0 */
+.L__stack_usage = 0
+	lds r18,wolf_game+131
+	lds r19,wolf_game+131+1
+	lds r24,wolf_game+133
+	lds r25,wolf_game+133+1
+	lds r22,wolf_game+140
+	lds r23,wolf_game+140+1
+	lds r21,wolf_game+130
+	lds r20,wolf_game+143
+	sbrs r21,7
+	rjmp .L60
+	subi r18,2
+	sbc r19,__zero_reg__
+	cp r18,__zero_reg__
+	ldi r21,56
+	cpc r19,r21
+	brsh .L61
+	ldi r18,lo8(62)
+	ldi r19,lo8(56)
+.L61:
+	subi r20,lo8(-(-1))
+	andi r20,lo8(127)
+	sts wolf_game+143,r20
+	sbiw r24,18
+	cp r24,r22
+	cpc r25,r23
+	brsh .L62
+	movw r24,r22
+	subi r24,18
+	sbci r25,-9
+	rjmp .L62
+.L60:
+	subi r18,-2
+	sbci r19,-1
+	cpi r18,64
+	ldi r21,56
+	cpc r19,r21
+	brlo .L63
+	ldi r18,0
+	ldi r19,lo8(56)
+.L63:
+	subi r20,lo8(-(1))
+	andi r20,lo8(127)
+	sts wolf_game+143,r20
+	adiw r24,18
+	movw r20,r22
+	subi r21,-9
+	cp r24,r20
+	cpc r25,r21
+	brlo .L62
+	movw r24,r22
+.L62:
+	sts wolf_game+131,r18
+	sts wolf_game+132,r19
+	sts wolf_game+133,r24
+	sts wolf_game+134,r25
+	ret
+	.size	column, .-column
+	.section	.text.grenade_event,"ax",@progbits
+	.type	grenade_event, @function
+grenade_event:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 0 */
+.L__stack_usage = 0
+	lds r24,wolf_game+282
+	tst r24
+	brne .+2
+	rjmp .L67
+	lds r24,wolf_game+283
+	cpi r24,lo8(1)
+	breq .L69
+	brlo .L70
+	cpi r24,lo8(2)
+	breq .L71
+	cpi r24,lo8(3)
+	brne .+2
+	rjmp .L72
+	ret
+.L70:
+	ldi r24,lo8(1)
+	rjmp .L81
+.L69:
+	lds r24,wolf_game+273
+	sts wolf_game+284,r24
+	lds r24,wolf_game+274
+	sts wolf_game+285,r24
+	ldi r24,lo8(2)
+.L81:
+	sts wolf_game+283,r24
+	ret
+.L71:
+	lds r24,wolf_game+286
+	subi r24,lo8(-(1))
+	sts wolf_game+286,r24
+	lds r18,wolf_game+284
+	lds r25,wolf_game+285
+	cpi r24,lo8(16)
+	brsh .L73
+	ldi r24,lo8(52)
+	sts cpu,r24
+	ldi r24,lo8(8)
+	sts cpu+2,r24
+	sts cpu+3,__zero_reg__
+	sts cpu+4,r18
+	sts cpu+5,r25
+	ldi r24,lo8(86)
+	sts cpu+6,r24
+	ldi r24,lo8(-28)
+	sts cpu+7,r24
+	sts wolf_game+302,__zero_reg__
+	rjmp .L79
+.L73:
+	lds r24,wolf_game+232
+	cpse r24,__zero_reg__
+	rjmp .L74
+	ldi r24,lo8(1)
+	sts wolf_game+295,r24
+.L74:
+	sts wolf_game+286,__zero_reg__
+	ldi r24,lo8(3)
+	sts wolf_game+283,r24
+	sts wolf_game+323,r18
+	sts wolf_game+324,r25
+	ldi r24,lo8(12)
+	sts cpu+2,r24
+	ldi r24,lo8(52)
+	sts cpu+3,r24
+	ldi r24,lo8(10)
+	rjmp .L80
+.L72:
+	sts wolf_game+302,__zero_reg__
+	lds r24,wolf_game+286
+	subi r24,lo8(-(1))
+	sts wolf_game+286,r24
+	cpi r24,lo8(32)
+	brsh .L75
+	ldi r25,lo8(52)
+	sts cpu,r25
+	ldi r25,lo8(6)
+	sts cpu+2,r25
+	andi r24,lo8(3)
+	sts cpu+3,r24
+	lds r24,wolf_game+284
+	sts cpu+4,r24
+	lds r24,wolf_game+285
+	sts cpu+5,r24
+	ldi r24,lo8(86)
+	sts cpu+6,r24
+	ldi r24,lo8(-108)
+	sts cpu+7,r24
+.L79:
+	ldi r24,lo8(9)
+.L80:
+	jmp WolfNativeAsm
+.L75:
+	ldi r24,lo8(12)
+	sts cpu+2,r24
+	ldi r24,lo8(52)
+	sts cpu+3,r24
+	ldi r24,lo8(10)
+	call WolfNativeAsm
+	sts wolf_game+232,__zero_reg__
+	sts wolf_game+286,__zero_reg__
+	sts wolf_game+282,__zero_reg__
+	sts wolf_game+283,__zero_reg__
+.L67:
+	ret
+	.size	grenade_event, .-grenade_event
+	.section	.text.interval_event,"ax",@progbits
+	.type	interval_event, @function
+interval_event:
+	push r13
+	push r14
+	push r15
+	push r16
+	push r17
+	push r28
+	push r29
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 7 */
+.L__stack_usage = 7
+	sts cpu+8,__zero_reg__
+	sts secondary_sprites,__zero_reg__
+	sts wolf_game+1429,__zero_reg__
+	lds r18,wolf_game+64
+	tst r18
+	breq .L83
+	lds r18,wolf_game+500
+	cpse r18,__zero_reg__
+	rjmp .L82
+.L83:
+	mov r17,r22
+	movw r28,r24
+	lds r24,wolf_game+497
+	tst r24
+	breq .L85
+	ldi r24,0
+	call WolfNativeAsm
+.L85:
+	lds r19,wolf_game+128
+	cpse r19,__zero_reg__
+	rjmp .L86
+	lds r20,wolf_game+258
+	ldi r18,lo8(-1)
+	add r18,r20
+	ldi r22,0
+	ldi r23,lo8(9)
+	mul r20,r22
+	movw r24,r0
+	mul r20,r23
+	add r25,r0
+	clr __zero_reg__
+	subi r24,10
+	sbci r25,121
+	sts wolf_game+259,__zero_reg__
+	sts wolf_game+260,__zero_reg__
+	ldi r20,lo8(1)
+	sts wolf_game+128,r20
+	cpi r18,lo8(3)
+	brlo .L126
+	ldi r20,lo8(-1)
+	rjmp .L87
+.L126:
+	ldi r20,lo8(1)
+.L87:
+	sts wolf_game+130,r20
+	cpi r18,lo8(3)
+	brlo .L88
+	ldi r19,lo8(127)
+.L88:
+	sts wolf_game+143,r19
+	cpi r18,lo8(3)
+	brlo .L127
+	ldi r19,lo8(62)
+	rjmp .L89
+.L127:
+	ldi r19,lo8(2)
+.L89:
+	sts wolf_game+131,r19
+	ldi r19,lo8(56)
+	sts wolf_game+132,r19
+	ldi r19,lo8(-10)
+	sts wolf_game+140,r19
+	sts wolf_game+141,r25
+	cpi r18,lo8(3)
+	brlo .L128
+	ldi r18,lo8(-18)
+	ldi r19,lo8(8)
+	rjmp .L90
+.L128:
+	ldi r18,0
+	ldi r19,0
+.L90:
+	add r24,r18
+	adc r25,r19
+	sts wolf_game+133,r24
+	sts wolf_game+134,r25
+	ldi r16,lo8(32)
+.L91:
+	call column
+	subi r16,lo8(-(-1))
+	brne .L91
+	ldi r24,lo8(1)
+	sts wolf_game+297,r24
+	sts wolf_game+296,r24
+	rjmp .L92
+.L86:
+	lds r24,wolf_game+129
+	subi r24,lo8(-(1))
+	sts wolf_game+129,r24
+	cpi r24,lo8(5)
+	brsh .L93
+	lds r24,wolf_game+296
+	tst r24
+	breq .L94
+	sts wolf_game+296,__zero_reg__
+	rjmp .L92
+.L94:
+	lds r24,wolf_game+427
+	tst r24
+	breq .L95
+	sts wolf_game+427,__zero_reg__
+	rjmp .L92
+.L95:
+	lds r24,wolf_game+262
+	tst r24
+	breq .L92
+	sts wolf_game+262,__zero_reg__
+	rjmp .L92
+.L93:
+	sts wolf_game+129,__zero_reg__
+	lds r24,wolf_game+259
+	lds r25,wolf_game+259+1
+	lds r18,wolf_game+130
+	sbrs r18,7
+	rjmp .L129
+	ldi r18,lo8(-1)
+	ldi r19,lo8(-1)
+	rjmp .L97
+.L129:
+	ldi r18,lo8(1)
+	ldi r19,0
+.L97:
+	add r24,r18
+	adc r25,r19
+	sts wolf_game+259,r24
+	sts wolf_game+260,r25
+	andi r24,lo8(7)
+	brne .L92
+	call column
+.L92:
+	lds r24,wolf_game+501
+	tst r24
+	brne .+2
+	rjmp .L99
+	lds r24,wolf_game+502
+	cpse r24,__zero_reg__
+	rjmp .L100
+	ldi r24,lo8(1)
+	sts wolf_game+502,r24
+	sts wolf_game+511,__zero_reg__
+	sts wolf_game+504,__zero_reg__
+	sts wolf_game+503,__zero_reg__
+	lds r30,wolf_game+258
+	cpi r30,lo8(1)
+	brne .L101
+	lds r24,wolf_game+310
+	tst r24
+	breq .L103
+	ldi r24,lo8(112)
+	rjmp .L102
+.L101:
+	cpi r30,lo8(5)
+	brne .L103
+	lds r24,wolf_game+304
+	tst r24
+	breq .L103
+	ldi r24,lo8(-120)
+.L102:
+	sts wolf_game+505,__zero_reg__
+	sts wolf_game+506,r24
+	cpi r30,lo8(1)
+	brne .L131
+	ldi r24,lo8(42)
+	rjmp .L104
+.L131:
+	ldi r24,lo8(40)
+.L104:
+	sts wolf_game+111,r24
+	ldi r24,lo8(6)
+	sts wolf_game+83,r24
+	ldi r24,lo8(7)
+	sts wolf_game+84,r24
+	rjmp .L99
+.L103:
+	ldi r31,0
+	subi r30,lo8(-(counts.2144))
+	sbci r31,hi8(-(counts.2144))
+/* #APP */
+ ;  135 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r30, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	sts wolf_game+111,r30
+	lds r24,wolf_game+510
+	subi r24,lo8(-(1))
+	sts wolf_game+510,r24
+	andi r24,lo8(1)
+	sts wolf_game+112,r24
+	cpse r24,__zero_reg__
+	rjmp .L132
+	lds r25,wolf_game+508
+	lds r24,wolf_game+509
+	rjmp .L105
+.L132:
+	ldi r25,0
+	ldi r24,lo8(-52)
+.L105:
+	sts wolf_game+505,r25
+	sts wolf_game+506,r24
+	rjmp .L99
+.L100:
+	lds r24,wolf_game+505
+	lds r25,wolf_game+505+1
+	subi r24,-128
+	sbci r25,-1
+	sts wolf_game+505,r24
+	sts wolf_game+506,r25
+	lds r24,wolf_game+511
+	subi r24,lo8(-(1))
+	sts wolf_game+511,r24
+	lds r25,wolf_game+111
+	cp r24,r25
+	brlo .L106
+	sts wolf_game+115,__zero_reg__
+	sts wolf_game+511,__zero_reg__
+	sts wolf_game+501,__zero_reg__
+	sts wolf_game+502,__zero_reg__
+	rjmp .L99
+.L106:
+	lds r24,wolf_game+503
+	lds r25,wolf_game+503+1
+	subi r24,-128
+	sbci r25,-1
+	sts wolf_game+503,r24
+	sts wolf_game+504,r25
+.L99:
+	sts wolf_game+17,__zero_reg__
+	ldi r20,lo8(42)
+	ldi r21,0
+	ldi r22,lo8(-32)
+	ldi r23,0
+	ldi r24,lo8(wolf_game+522)
+	ldi r25,hi8(wolf_game+522)
+	call memset
+	cpi r17,lo8(2)
+	brne .L133
+	ldi r30,lo8(4)
+	ldi r31,0
+	rjmp .L107
+.L133:
+	ldi r30,0
+	ldi r31,0
+.L107:
+	add r30,r28
+	adc r31,r29
+	lds r24,wolf_game+1430
+	tst r24
+	breq .L108
+	lds r24,wolf_game+1426
+	cpi r24,lo8(27)
+	brsh .L134
+.L108:
+	ldd r18,Z+2
+	rjmp .L109
+.L134:
+	ldi r18,0
+.L109:
+	mov r24,r18
+	andi r24,lo8(1)
+	sbrc r18,0
+	ldi r24,lo8(32)
+.L110:
+	sts wolf_game+6,r24
+	lds r24,wolf_game+1413
+	ldi r25,0
+	com r24
+	com r25
+	andi r24,2
+	clr r25
+	mov r20,r18
+	ldi r21,0
+	and r24,r20
+	and r25,r21
+	or r24,r25
+	brne .L135
+	ldi r24,0
+	rjmp .L111
+.L135:
+	ldi r24,lo8(4)
+.L111:
+	sts wolf_game+137,r24
+	sts wolf_game+1413,r18
+	ld r24,Z
+	sts wolf_game+419,r24
+	ldd r24,Z+1
+	sts wolf_game+418,r24
+	call weapon_event
+	call grenade_event
+	ldi r24,lo8(2)
+	call WolfNativeAsm
+	ldi r24,lo8(3)
+	call WolfNativeAsm
+	ldi r24,lo8(4)
+	call WolfNativeAsm
+	ldi r24,lo8(5)
+	call WolfNativeAsm
+	ldi r24,lo8(6)
+	call WolfNativeAsm
+	lds r24,wolf_game+267
+	tst r24
+	breq .L112
+	lds r24,wolf_game+266
+	call WolfAudioRequest
+.L112:
+	sts wolf_game+267,__zero_reg__
+	lds r24,wolf_game+1408
+	lds r25,wolf_game+1408+1
+	adiw r24,1
+	sts wolf_game+1408+1,r25
+	sts wolf_game+1408,r24
+	cpi r17,lo8(3)
+	brne .L113
+	lds r17,wolf_game+64
+	tst r17
+	breq .L114
+.L113:
+/* epilogue start */
+	pop r29
+	pop r28
+	pop r17
+	pop r16
+	pop r15
+	pop r14
+	pop r13
+	jmp WolfAudioCommit
+.L114:
+	call swap_weapon
+	call swap_grenade
+	ldi r24,lo8(1)
+	sts secondary_sprites,r24
+	sts wolf_game+1429,r24
+	lds r13,wolf_game+272
+	lds r14,wolf_game+273
+	lds r15,wolf_game+274
+	lds r16,wolf_game+436
+	lds r24,wolf_game+1427
+	cpi r24,lo8(27)
+	brsh .L136
+	ldd r24,Y+6
+	rjmp .L115
+.L136:
+	ldi r24,0
+.L115:
+	sts wolf_game+436,__zero_reg__
+	sts wolf_game+272,__zero_reg__
+	mov r25,r24
+	andi r25,lo8(1)
+	sbrc r24,0
+	ldi r25,lo8(32)
+.L116:
+	sts wolf_game+6,r25
+	lds r18,wolf_game+1425
+	ldi r19,0
+	com r18
+	com r19
+	andi r18,2
+	clr r19
+	mov r20,r24
+	ldi r21,0
+	and r18,r20
+	and r19,r21
+	or r18,r19
+	breq .L117
+	ldi r17,lo8(4)
+.L117:
+	sts wolf_game+137,r17
+	sts wolf_game+1425,r24
+	ldd r24,Y+4
+	sts wolf_game+419,r24
+	ldd r24,Y+5
+	sts wolf_game+418,r24
+	call weapon_event
+	call grenade_event
+	lds r24,wolf_game+272
+	tst r24
+	breq .L125
+	lds r24,wolf_game+224
+	cpi r24,lo8(1)
+	brne .L119
+	ldi r24,lo8(8)
+	call WolfNativeAsm
+.L119:
+	lds r24,wolf_game+272
+	tst r24
+	breq .L125
+	ldi r24,lo8(-58)
+	ldi r25,lo8(-63)
+	sts cpu+9+1,r25
+	sts cpu+9,r24
+	lds r24,wolf_game+454
+	cpi r24,lo8(2)
+	brne .L120
+	sts wolf_game+326,__zero_reg__
+	ldi r24,lo8(1)
+	call WolfNativeAsm
+.L120:
+	lds r24,wolf_game+272
+	tst r24
+	breq .L125
+	ldi r24,lo8(-48)
+	ldi r25,lo8(-63)
+	sts cpu+9+1,r25
+	sts cpu+9,r24
+	lds r24,wolf_game+464
+	cpi r24,lo8(2)
+	breq .L121
+.L123:
+	ldi r24,lo8(7)
+	call WolfNativeAsm
+	rjmp .L122
+.L121:
+	ldi r24,lo8(1)
+	sts wolf_game+326,r24
+	call WolfNativeAsm
+	lds r24,wolf_game+272
+	cpse r24,__zero_reg__
+	rjmp .L123
+.L125:
+	lds r24,wolf_game+295
+	cpse r24,__zero_reg__
+	rjmp .L123
+.L122:
+	call swap_grenade
+	sts secondary_sprites,__zero_reg__
+	sts wolf_game+272,r13
+	sts wolf_game+273,r14
+	sts wolf_game+274,r15
+	sts wolf_game+436,r16
+	call swap_weapon
+	lds r24,wolf_game+267
+	tst r24
+	breq .L124
+	lds r24,wolf_game+266
+	call WolfAudioRequest
+.L124:
+	call WolfAudioCommit
+	sts wolf_game+267,__zero_reg__
+.L82:
+/* epilogue start */
+	pop r29
+	pop r28
+	pop r17
+	pop r16
+	pop r15
+	pop r14
+	pop r13
+	ret
+	.size	interval_event, .-interval_event
+	.section	.text.WolfGameJoin,"ax",@progbits
+.global	WolfGameJoin
+	.type	WolfGameJoin, @function
+WolfGameJoin:
+	push r28
+	push r29
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 2 */
+.L__stack_usage = 2
+	movw r26,r24
+	subi r26,106
+	sbci r27,-6
+	ld r18,X
+	cpse r18,__zero_reg__
+	rjmp .L175
+	ldi r18,lo8(1)
+	ldi r19,0
+	cpi r22,lo8(2)
+	breq .L177
+	ldi r18,0
+	ldi r19,0
+.L177:
+	add r18,r24
+	adc r19,r25
+	movw r30,r18
+	subi r30,110
+	sbci r31,-6
+	lds r18,wolf_game+261
+	st Z,r18
+	ldi r18,lo8(1)
+	st X,r18
+	cpi r22,lo8(2)
+	brne .L178
+	movw r28,r24
+	call swap_weapon
+	call swap_grenade
+	ldi r20,lo8(12)
+	ldi r21,0
+	ldi r22,lo8(-64)
+	ldi r23,0
+	ldi r24,lo8(wolf_game+564)
+	ldi r25,hi8(wolf_game+564)
+	call memset
+	ldi r24,lo8(24)
+	ldi r30,lo8(wolf_game+744)
+	ldi r31,hi8(wolf_game+744)
+	movw r26,r30
+	0:
+	st X+,__zero_reg__
+	dec r24
+	brne 0b
+	movw r30,r28
+	subi r30,111
+	sbci r31,-6
+	subi r28,123
+	sbci r29,-6
+	ld r24,Y
+	st Z,r24
+	st Y,__zero_reg__
+.L178:
+	sts wolf_game+261,__zero_reg__
+.L175:
+/* epilogue start */
+	pop r29
+	pop r28
+	ret
+	.size	WolfGameJoin, .-WolfGameJoin
+	.section	.text.advance_world_30,"ax",@progbits
+	.type	advance_world_30, @function
+advance_world_30:
+	push r16
+	push r17
+	push r28
+	push r29
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 4 */
+.L__stack_usage = 4
+	movw r16,r24
+	mov r29,r22
+	mov r28,r20
+	cpi r20,lo8(3)
+	brne .L183
+	lds r24,wolf_game+1430
+	cpse r24,__zero_reg__
+	rjmp .L183
+	lds r22,wolf_game+1448
+	cpi r22,lo8(2)
+	breq .L184
+	ldi r22,lo8(1)
+.L184:
+	ldi r24,lo8(wolf_game)
+	ldi r25,hi8(wolf_game)
+	call WolfGameJoin
+.L183:
+	lds r24,wolf_game+497
+	cpse r24,__zero_reg__
+	rjmp .L188
+	ldi r24,lo8(1)
+	lds r25,wolf_game+64
+	cpse r25,__zero_reg__
+	rjmp .L185
+	ldi r24,0
+	rjmp .L185
+.L188:
+	ldi r24,lo8(1)
+.L185:
+	sts interval_render,r24
+	mov r22,r28
+	ldi r24,lo8(wolf_game+1438)
+	ldi r25,hi8(wolf_game+1438)
+	call interval_event
+	sts wolf_game+1448,r28
+	cpi r29,lo8(3)
+	brne .L187
+	lds r24,wolf_game+1430
+	cpse r24,__zero_reg__
+	rjmp .L187
+	mov r22,r28
+	ldi r24,lo8(wolf_game)
+	ldi r25,hi8(wolf_game)
+	call WolfGameJoin
+.L187:
+	ldi r24,lo8(1)
+	sts interval_render,r24
+	mov r22,r29
+	movw r24,r16
+	call interval_event
+	sts wolf_game+1448,r29
+	lds r24,wolf_game+1446
+	lds r25,wolf_game+1446+1
+	adiw r24,1
+	sts wolf_game+1446+1,r25
+	sts wolf_game+1446,r24
+/* epilogue start */
+	pop r29
+	pop r28
+	pop r17
+	pop r16
+	ret
+	.size	advance_world_30, .-advance_world_30
+	.section	.text.WolfGameInit,"ax",@progbits
+.global	WolfGameInit
+	.type	WolfGameInit, @function
+WolfGameInit:
+	push r28
+	push r29
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 2 */
+.L__stack_usage = 2
+	movw r28,r24
+	ldi r24,lo8(-87)
+	ldi r25,lo8(5)
+	movw r26,r28
+	movw r30,r24
+	0:
+	st X+,__zero_reg__
+	sbiw r30,1
+	brne 0b
+	ldi r24,lo8(13)
+	ldi r30,lo8(cpu)
+	ldi r31,hi8(cpu)
+	movw r26,r30
+	0:
+	st X+,__zero_reg__
+	dec r24
+	brne 0b
+	ldi r24,0
+	ldi r25,lo8(-64)
+	sts cpu+11+1,r25
+	sts cpu+11,r24
+	sts cpu+9+1,r25
+	sts cpu+9,r24
+	ldi r24,lo8(game_initial)
+	ldi r25,hi8(game_initial)
+	ldi r18,lo8(game_initial+171)
+	ldi r19,hi8(game_initial+171)
+.L193:
+	movw r30,r24
+/* #APP */
+ ;  173 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r26, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	adiw r30,1
+/* #APP */
+ ;  173 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r20, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	adiw r30,1
+/* #APP */
+ ;  174 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r30, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	ldi r27,0
+	or r27,r20
+	add r26,r28
+	adc r27,r29
+	st X,r30
+	adiw r24,3
+	cp r18,r24
+	cpc r19,r25
+	brne .L193
+	ldi r20,lo8(64)
+	ldi r21,0
+	ldi r22,lo8(-64)
+	ldi r23,0
+	movw r24,r28
+	subi r25,-2
+	call memset
+	ldi r24,lo8(1)
+	sts wolf_game+416,r24
+	ldi r24,lo8(weapon_address)
+	ldi r25,hi8(weapon_address)
+	movw r26,r28
+	subi r26,121
+	sbci r27,-6
+	subi r28,111
+	sbci r29,-6
+.L194:
+	movw r30,r24
+/* #APP */
+ ;  148 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r18, Z+
+	lpm r19, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	movw r30,r18
+	subi r30,lo8(-(wolf_game+16384))
+	sbci r31,hi8(-(wolf_game+16384))
+	ld r18,Z
+	st X+,r18
+	adiw r24,2
+	cp r26,r28
+	cpc r27,r29
+	brne .L194
+/* epilogue start */
+	pop r29
+	pop r28
+	ret
+	.size	WolfGameInit, .-WolfGameInit
+	.section	.text.WolfGameInitStage,"ax",@progbits
+.global	WolfGameInitStage
+	.type	WolfGameInitStage, @function
+WolfGameInitStage:
+	push r16
+	push r17
+	push r28
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 3 */
+.L__stack_usage = 3
+	movw r16,r24
+	mov r28,r22
+	cpi r22,lo8(6)
+	brlo .L198
+	ldi r28,0
+.L198:
+	movw r24,r16
+	call WolfGameInit
+	mov r22,r28
+	ldi r23,0
+	movw r30,r22
+	lsl r30
+	rol r31
+	subi r30,lo8(-(stage_patches))
+	sbci r31,hi8(-(stage_patches))
+/* #APP */
+ ;  185 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r24, Z+
+	lpm r25, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	movw r30,r22
+	subi r30,lo8(-(stage_patch_counts))
+	sbci r31,hi8(-(stage_patch_counts))
+/* #APP */
+ ;  194 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r22, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+.L199:
+	tst r22
+	breq .L201
+	movw r30,r24
+/* #APP */
+ ;  195 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r26, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	adiw r30,1
+/* #APP */
+ ;  195 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r18, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	adiw r30,1
+/* #APP */
+ ;  195 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r30, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	ldi r27,0
+	or r27,r18
+	add r26,r16
+	adc r27,r17
+	st X,r30
+	subi r22,lo8(-(-1))
+	adiw r24,3
+	rjmp .L199
+.L201:
+/* epilogue start */
+	pop r28
+	pop r17
+	pop r16
+	ret
+	.size	WolfGameInitStage, .-WolfGameInitStage
+	.section	.text.WolfGameContinue,"ax",@progbits
+.global	WolfGameContinue
+	.type	WolfGameContinue, @function
+WolfGameContinue:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 0 */
+.L__stack_usage = 0
+	lds r18,wolf_game+64
+	cpi r18,lo8(1)
+	breq .+2
+	rjmp .L215
+	lds r18,wolf_game+500
+	tst r18
+	brne .+2
+	rjmp .L223
+	lds r22,wolf_game+258
+	cpi r22,lo8(5)
+	brlo .+2
+	rjmp .L215
+	cpi r22,lo8(4)
+	brne .L204
+	lds r18,wolf_game+332
+	tst r18
+	brne .+2
+	rjmp .L223
+.L204:
+	mov r30,r22
+	ldi r31,0
+	subi r30,lo8(-(wolf_game+768))
+	sbci r31,hi8(-(wolf_game+768))
+	ldi r18,lo8(1)
+	st Z,r18
+	movw r30,r24
+	subi r30,106
+	sbci r31,-6
+	cpi r22,lo8(3)
+	brne .L205
+	ldi r18,lo8(9)
+	sts wolf_game+281,r18
+	sts wolf_game+280,r18
+	ld r19,Z
+	tst r19
+	brne .+2
+	rjmp .L206
+	movw r26,r24
+	subi r26,119
+	sbci r27,-6
+	st X,r18
+	sbiw r26,1
+	st X,r18
+	rjmp .L206
+.L205:
+	cpi r22,lo8(2)
+	breq .+2
+	rjmp .L206
+	ldi r18,lo8(20)
+.L213:
+	lds r19,wolf_game+261
+	cp r19,r18
+	brlo .L216
+	sub r19,r18
+	rjmp .L207
+.L216:
+	ldi r19,0
+.L207:
+	sts wolf_game+261,r19
+	ld r19,Z
+	tst r19
+	breq .L208
+	movw r30,r24
+	subi r30,110
+	sbci r31,-6
+	ld r19,Z
+	cp r19,r18
+	brlo .L217
+	sub r19,r18
+	rjmp .L209
+.L217:
+	ldi r19,0
+.L209:
+	st Z,r19
+	movw r30,r24
+	subi r30,109
+	sbci r31,-6
+	ld r19,Z
+	cp r19,r18
+	brlo .L218
+	sub r19,r18
+	mov r18,r19
+	rjmp .L210
+.L218:
+	ldi r18,0
+.L210:
+	st Z,r18
+.L208:
+	sts wolf_game+264,__zero_reg__
+	cpi r22,lo8(4)
+	brne .L211
+	lds r18,wolf_game+332
+	sts wolf_game+333,r18
+	sts wolf_game+331,__zero_reg__
+	sts wolf_game+334,__zero_reg__
+.L211:
+	subi r22,lo8(-(1))
+	sts wolf_game+258,r22
+	cpi r22,lo8(4)
+	brne .L212
+	sts wolf_game+332,__zero_reg__
+	sts wolf_game+335,__zero_reg__
+	sts wolf_game+331,__zero_reg__
+.L212:
+	call stage_entry
+	ldi r18,lo8(1)
+	rjmp .L223
+.L215:
+	ldi r18,0
+	rjmp .L223
+.L206:
+	ldi r18,lo8(3)
+	rjmp .L213
+.L223:
+	mov r24,r18
+	ret
 	.size	WolfGameContinue, .-WolfGameContinue
+	.section	.text.WolfGameRetry,"ax",@progbits
+.global	WolfGameRetry
+	.type	WolfGameRetry, @function
+WolfGameRetry:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 0 */
+.L__stack_usage = 0
+	ldi r18,lo8(reset.2247)
+	ldi r19,hi8(reset.2247)
+.L233:
+	movw r30,r18
+/* #APP */
+ ;  234 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
+	lpm r20, Z+
+	lpm r21, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	movw r30,r24
+	add r30,r20
+	adc r31,r21
+	st Z,__zero_reg__
+	subi r18,-2
+	sbci r19,-1
+	ldi r20,hi8(reset.2247+36)
+	cpi r18,lo8(reset.2247+36)
+	cpc r19,r20
+	brne .L233
+	sts wolf_game+6,__zero_reg__
+	ldi r18,lo8(1)
+	sts wolf_game+102,r18
+	sts wolf_game+264,r18
+	ldi r19,lo8(32)
+	sts wolf_game+278,r19
+	ldi r18,lo8(5)
+	sts wolf_game+281,r18
+	sts wolf_game+280,r18
+	movw r30,r24
+	subi r30,109
+	sbci r31,-6
+	st Z,__zero_reg__
+	sbiw r30,1
+	st Z,__zero_reg__
+	sbiw r30,11
+	st Z,r19
+	adiw r30,2
+	st Z,r18
+	sbiw r30,1
+	st Z,r18
+	adiw r30,5
+	ldi r18,lo8(4)
+	movw r26,r30
+	0:
+	st X+,__zero_reg__
+	dec r18
+	brne 0b
+	adiw r30,10
+	ldi r18,lo8(7)
+	movw r26,r30
+	0:
+	st X+,__zero_reg__
+	dec r18
+	brne 0b
+	lds r22,wolf_game+258
+	jmp stage_entry
+	.size	WolfGameRetry, .-WolfGameRetry
 	.section	.text.WolfGameSample,"ax",@progbits
 .global	WolfGameSample
 	.type	WolfGameSample, @function
@@ -1508,7 +1594,7 @@ WolfGameSample:
 	sbci r29,-6
 	ld r25,Y
 	cpse r25,__zero_reg__
-	rjmp .L232
+	rjmp .L236
 	subi r26,98
 	sbci r27,-6
 	ldi r24,lo8(8)
@@ -1521,8 +1607,8 @@ WolfGameSample:
 	lsl r22
 	ori r22,lo8(1)
 	st Y,r22
-	rjmp .L233
-.L232:
+	rjmp .L237
+.L236:
 	mov r22,r20
 	st Y,__zero_reg__
 	mov r20,r25
@@ -1530,23 +1616,45 @@ WolfGameSample:
 	movw r24,r30
 	call advance_world_30
 	ldi r25,lo8(1)
-.L233:
+.L237:
 	mov r24,r25
 /* epilogue start */
 	pop r29
 	pop r28
 	ret
 	.size	WolfGameSample, .-WolfGameSample
-	.section	.progmem.data.counts.2142,"a",@progbits
-	.type	counts.2142, @object
-	.size	counts.2142, 6
-counts.2142:
+	.section	.progmem.data.counts.2144,"a",@progbits
+	.type	counts.2144, @object
+	.size	counts.2144, 6
+counts.2144:
 	.byte	37
 	.byte	36
 	.byte	36
 	.byte	34
 	.byte	16
 	.byte	16
+	.section	.progmem.data.reset.2247,"a",@progbits
+	.type	reset.2247, @object
+	.size	reset.2247, 36
+reset.2247:
+	.word	90
+	.word	96
+	.word	97
+	.word	102
+	.word	120
+	.word	224
+	.word	259
+	.word	260
+	.word	261
+	.word	282
+	.word	283
+	.word	400
+	.word	401
+	.word	402
+	.word	424
+	.word	425
+	.word	426
+	.word	427
 	.section	.progmem.data.weapon_address,"a",@progbits
 	.type	weapon_address, @object
 	.size	weapon_address, 20
@@ -1999,7 +2107,7 @@ stage_info:
 	.byte	63
 	.section	.progmem.data.game_initial,"a",@progbits
 	.type	game_initial, @object
-	.size	game_initial, 363
+	.size	game_initial, 171
 game_initial:
 	.byte	2
 	.byte	0
@@ -2082,198 +2190,6 @@ game_initial:
 	.byte	-3
 	.byte	1
 	.byte	64
-	.byte	0
-	.byte	2
-	.byte	-64
-	.byte	1
-	.byte	2
-	.byte	-64
-	.byte	2
-	.byte	2
-	.byte	-64
-	.byte	3
-	.byte	2
-	.byte	-64
-	.byte	4
-	.byte	2
-	.byte	-64
-	.byte	5
-	.byte	2
-	.byte	-64
-	.byte	6
-	.byte	2
-	.byte	-64
-	.byte	7
-	.byte	2
-	.byte	-64
-	.byte	8
-	.byte	2
-	.byte	-64
-	.byte	9
-	.byte	2
-	.byte	-64
-	.byte	10
-	.byte	2
-	.byte	-64
-	.byte	11
-	.byte	2
-	.byte	-64
-	.byte	12
-	.byte	2
-	.byte	-64
-	.byte	13
-	.byte	2
-	.byte	-64
-	.byte	14
-	.byte	2
-	.byte	-64
-	.byte	15
-	.byte	2
-	.byte	-64
-	.byte	16
-	.byte	2
-	.byte	-64
-	.byte	17
-	.byte	2
-	.byte	-64
-	.byte	18
-	.byte	2
-	.byte	-64
-	.byte	19
-	.byte	2
-	.byte	-64
-	.byte	20
-	.byte	2
-	.byte	-64
-	.byte	21
-	.byte	2
-	.byte	-64
-	.byte	22
-	.byte	2
-	.byte	-64
-	.byte	23
-	.byte	2
-	.byte	-64
-	.byte	24
-	.byte	2
-	.byte	-64
-	.byte	25
-	.byte	2
-	.byte	-64
-	.byte	26
-	.byte	2
-	.byte	-64
-	.byte	27
-	.byte	2
-	.byte	-64
-	.byte	28
-	.byte	2
-	.byte	-64
-	.byte	29
-	.byte	2
-	.byte	-64
-	.byte	30
-	.byte	2
-	.byte	-64
-	.byte	31
-	.byte	2
-	.byte	-64
-	.byte	32
-	.byte	2
-	.byte	-64
-	.byte	33
-	.byte	2
-	.byte	-64
-	.byte	34
-	.byte	2
-	.byte	-64
-	.byte	35
-	.byte	2
-	.byte	-64
-	.byte	36
-	.byte	2
-	.byte	-64
-	.byte	37
-	.byte	2
-	.byte	-64
-	.byte	38
-	.byte	2
-	.byte	-64
-	.byte	39
-	.byte	2
-	.byte	-64
-	.byte	40
-	.byte	2
-	.byte	-64
-	.byte	41
-	.byte	2
-	.byte	-64
-	.byte	42
-	.byte	2
-	.byte	-64
-	.byte	43
-	.byte	2
-	.byte	-64
-	.byte	44
-	.byte	2
-	.byte	-64
-	.byte	45
-	.byte	2
-	.byte	-64
-	.byte	46
-	.byte	2
-	.byte	-64
-	.byte	47
-	.byte	2
-	.byte	-64
-	.byte	48
-	.byte	2
-	.byte	-64
-	.byte	49
-	.byte	2
-	.byte	-64
-	.byte	50
-	.byte	2
-	.byte	-64
-	.byte	51
-	.byte	2
-	.byte	-64
-	.byte	52
-	.byte	2
-	.byte	-64
-	.byte	53
-	.byte	2
-	.byte	-64
-	.byte	54
-	.byte	2
-	.byte	-64
-	.byte	55
-	.byte	2
-	.byte	-64
-	.byte	56
-	.byte	2
-	.byte	-64
-	.byte	57
-	.byte	2
-	.byte	-64
-	.byte	58
-	.byte	2
-	.byte	-64
-	.byte	59
-	.byte	2
-	.byte	-64
-	.byte	60
-	.byte	2
-	.byte	-64
-	.byte	61
-	.byte	2
-	.byte	-64
-	.byte	62
-	.byte	2
-	.byte	-64
-	.byte	63
-	.byte	2
-	.byte	-64
 	.byte	33
 	.byte	4
 	.byte	1

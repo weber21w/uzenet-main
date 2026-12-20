@@ -25,6 +25,9 @@ def main():
   assert e.read('video_row_base')==16 and e.read('video_row_limit')==160
   assert list(a.memory('SRAM',e.sym['wolf_cursor_y'],2))==[255,255]
  def finish(stage,rescued=5):
+  # A camp failure now ends the game, so the following independent ending
+  # fixture must start a new campaign before using the debug bypass.
+  if not e.read('wolf_scene')and not state():press()
   skip_presentation(e,True)if not e.read('wolf_scene')else None
   put(e,0x102,[stage]);put(e,0x40,[1]);put(e,0x1f4,[1]);put(e,0x14c,[rescued]);put(e,0x14e,[rescued]);a.frames(40)
   assert state()==14,('Missing clearance screen',stage,state())
@@ -69,7 +72,9 @@ def main():
    cases.append({'stage':stage,'map':3+stage,'briefing':9+stage,'players':e.read('wolf_players')})
   # Camp failure does not advance to the airport.
   finish(4,0);press();assert state()==28;card_exact(28);capture('no-rescue')
-  press();assert state()==6 and a.memory('SRAM',e.sym['wolf_game']+0x102,1)==b'\x04'
+  press();assert state()==31;card_exact(31);capture('statistics')
+  press();assert state()==32;card_exact(32);capture('game-over')
+  press();assert state()==0 and not e.read('wolf_scene')
   outcomes=[]
   for rescued in range(6):
    finish(5,rescued);press();assert state()==20;card_exact(20)
@@ -102,7 +107,7 @@ def main():
    'scope':'Real AVR presentation paths with explicit completed-mission fixtures; not unassisted campaign completion',
    'intro_visible_picture_intervals_fields':dict(collections.Counter(b-a for a,b in zip(events,events[1:]))),
    'intro_playback_SD_reads':False,'mission_transitions':cases,'rescue_outcomes':outcomes,
-   'native_text_and_artwork':True,'coop_briefing_join':True,'failed_camp_retries':True,
+   'native_text_and_artwork':True,'coop_briefing_join':True,'failed_camp_ends_game':True,
    'raster_misses':e.read('video_misses'),'lost_input_fields':e.read('wolf_lost_inputs')}
   (OUT/'presentation-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
  finally:e.close()

@@ -3,7 +3,7 @@
   "scope": "Six-mission native combat and confirmed campaign transitions; source accuracy checked separately",
   "actual_avr_instances": 2,
   "identity": "real private test database",
-  "uze_sha256": "b4916a3d9460c2f1ff6237bbe8ed8504cd98897bbfce6036304f176e1ab3d8af",
+  "uze_sha256": "e6af1037f3a131a0495130cf9c6d016c0267242ce9e86bd47f313631e4b60e2e",
   "emulator_sha256": "c5e8fc837954f2798fddee9eb4cdc0606ab224140df5991d537686b99b8b4a9f",
   "room": "real loopback TLS/authenticated UDP",
   "lossless_aim_and_buttons": [
@@ -16,7 +16,7 @@
     3,
     0
   ],
-  "gameplay_compatibility_checked": "fd0017bf",
+  "gameplay_compatibility_checked": "4d40ec58",
   "network_frames": [
     640,
     640
@@ -62,6 +62,10 @@
       26
     ],
     [
+      30,
+      30
+    ],
+    [
       2,
       2
     ],
@@ -74,6 +78,7 @@
       29
     ]
   ],
+  "confirmed_pause_freezes_pending_state_and_other_seat_resumes": true,
   "campaign_transitions": [
     {
       "from_stage": 0,

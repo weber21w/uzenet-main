@@ -173,6 +173,7 @@ void WolfGameInit(WolfGame *state){
         uint16_t offset=GET(game_initial+i)|((uint16_t)GET(game_initial+i+1)<<8);
         state->ram[offset]=GET(game_initial+i+2);
     }
+    memset(state->ram+0x200,192,64);
     M(0xc1a0)=1;
     for(uint8_t i=0;i<10;i++)state->second_weapon[i]=M(weapon_at(i));
 }
@@ -194,6 +195,17 @@ void WolfGameInitStage(WolfGame *state,uint8_t stage){
         uint16_t at=GET(p)|((uint16_t)GET(p+1)<<8);state->ram[at]=GET(p+2);
     }
 }
+static void stage_entry(WolfGame *state,uint8_t stage){
+    /* 0C33 CHR source registers, then 0419 palette and 0465 quotas. */
+    M(0xc053)=4;M(0xc054)=5;putw(0xc1fc,0x4000+(uint16_t)stage*0x1800);
+    if(stage==5){M(0xc053)=6;M(0xc054)=7;putw(0xc1fc,0x4000);}
+    for(uint8_t i=0;i<3;i++)M(0xc170+i*2)=GET(&stage_info[stage][i]);
+    for(uint8_t i=0;i<16;i++)M(0xc420+i)=GET(&stage_info[stage][i+3]);
+    M(0xc008)=M(0xc040)=M(0xc400)=M(0xc080)=M(0xc147)=M(0xc1a1)=0;
+    M(0xc1f0)=M(0xc1f1)=M(0xc1f4)=M(0xc1fe)=M(0xc1f5)=M(0xc1f6)=0;
+    memset(&M(0xc200),192,64);memset(&M(0xc280),0,128);M(0xc011)=0;
+    state->first=state->previous_buttons=state->second_buttons=0;
+}
 uint8_t WolfGameContinue(WolfGame *state){
     BIND_GAME(state);
     uint8_t stage=M(0xc102);
@@ -207,16 +219,29 @@ uint8_t WolfGameContinue(WolfGame *state){
     if(stage==4){M(0xc14d)=M(0xc14c);M(0xc14e)=M(0xc14b)=0;}
     stage++;M(0xc102)=stage;
     if(stage==4)M(0xc14b)=M(0xc14f)=M(0xc14c)=0;
-    /* 0C33 CHR source registers, then 0419 palette and 0465 quotas. */
-    M(0xc053)=4;M(0xc054)=5;putw(0xc1fc,0x4000+(uint16_t)stage*0x1800);
-    if(stage==5){M(0xc053)=6;M(0xc054)=7;putw(0xc1fc,0x4000);}
-    for(uint8_t i=0;i<3;i++)M(0xc170+i*2)=GET(&stage_info[stage][i]);
-    for(uint8_t i=0;i<16;i++)M(0xc420+i)=GET(&stage_info[stage][i+3]);
-    M(0xc008)=M(0xc040)=M(0xc400)=M(0xc080)=M(0xc147)=M(0xc1a1)=0;
-    M(0xc1f0)=M(0xc1f1)=M(0xc1f4)=M(0xc1fe)=M(0xc1f5)=M(0xc1f6)=0;
-    memset(&M(0xc200),192,64);memset(&M(0xc280),0,128);M(0xc011)=0;
-    state->first=state->previous_buttons=state->second_buttons=0;
+    stage_entry(state,stage);
     return 1;
+}
+/* SMS $083f/$02f7: retain campaign statistics, flags and difficulty. A retry
+ * is allowed once in missions 0..3, replenished by the next mission clear.
+ * Co-op applies the same starting resources independently to each player. */
+void WolfGameRetry(WolfGame *state){
+    BIND_GAME(state);
+    static const uint16_t reset[] FLASH={0x05a,0x060,0x061,0x066,0x078,0x0e0,
+        0x103,0x104,0x105,0x11a,0x11b,0x190,0x191,0x192,0x1a8,0x1a9,0x1aa,0x1ab};
+    for(uint8_t i=0;i<sizeof reset/sizeof *reset;i++){
+#ifdef __AVR__
+        state->ram[pgm_read_word(reset+i)]=0;
+#else
+        state->ram[reset[i]]=0;
+#endif
+    }
+    M(0xc006)=0;M(0xc066)=1;
+    M(0xc108)=1;M(0xc116)=0x20;M(0xc118)=M(0xc119)=5;
+    state->damage[0]=state->damage[1]=0;
+    state->second_weapon[0]=0x20;state->second_weapon[1]=state->second_weapon[2]=5;
+    memset(state->second_weapon+6,0,4);memset(state->second_grenade,0,7);
+    stage_entry(state,M(0xc102));
 }
 #ifndef WOLF_ASM
 void __attribute__((noinline)) WolfGameTick(WolfGame *state,const WolfInput *input){

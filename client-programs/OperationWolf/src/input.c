@@ -51,6 +51,15 @@ void WolfInputDecode(WolfAim *a,uint16_t b,uint16_t motion,WolfInput *out){
         a->y=clamp((int16_t)a->y+delta(motion>>8),0,128);
         if(b&OW_MOUSE_LEFT)actions|=OW_FIRE;
         if(b&OW_MOUSE_RIGHT)actions|=OW_GRENADE;
+        /* Mouse-only pause: hold both buttons for half a second, then
+         * release. A full second emits Select once for the network lobby.
+         * counter is unused by mouse aiming; no additional SRAM is needed. */
+        if(actions==3){
+            if(a->counter<60&&++a->counter==60)actions|=OW_SELECT;
+        }else{
+            if(a->counter>=30&&a->counter<60)actions|=OW_START;
+            a->counter=0;
+        }
     }else{
         WolfAimPad(a,((b&OW_PAD_UP)?1:0)|((b&OW_PAD_DOWN)?2:0)|
                      ((b&OW_PAD_LEFT)?4:0)|((b&OW_PAD_RIGHT)?8:0));

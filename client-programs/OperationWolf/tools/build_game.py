@@ -10,8 +10,10 @@ OUT=ROOT/'build/port'
 def extract_stage(stage):
     g=SourceGame(stage=stage);s=g.sms
     initial=bytes(s.ram[:0x580]);triples=[]
+    assert initial[0x200:0x240]==bytes([192])*64
     for i,v in enumerate(initial):
-        if v:triples.extend((i&255,i>>8,v))
+        # The hidden SAT is one uniform span, not 64 three-byte records.
+        if v and not 0x200<=i<0x240:triples.extend((i&255,i>>8,v))
     if stage==0:(OUT/'game_initial.h').write_text('static const uint8_t game_initial[] FLASH={'+','.join(map(str,triples))+'};\n')
     g.camera();world=[[0]*512 for _ in range(72)]
     nt=((s.vreg[2]&14)<<10)&0x3fff

@@ -215,13 +215,13 @@ WolfInputDecode:
 	adc r25,r23
 	cpi r24,8
 	cpc r25,__zero_reg__
-	brlt .L41
+	brlt .L45
 	cpi r24,-15
 	cpc r25,__zero_reg__
 	brlt .L29
 	ldi r24,lo8(-16)
 	rjmp .L29
-.L41:
+.L45:
 	ldi r24,lo8(8)
 .L29:
 	movw r26,r16
@@ -247,13 +247,13 @@ WolfInputDecode:
 	add r24,r20
 	adc r25,r21
 	sbrc r25,7
-	rjmp .L43
+	rjmp .L47
 	cpi r24,-127
 	cpc r25,__zero_reg__
 	brlt .L32
 	ldi r24,lo8(-128)
 	rjmp .L32
-.L43:
+.L47:
 	ldi r24,0
 .L32:
 	movw r30,r16
@@ -261,10 +261,32 @@ WolfInputDecode:
 	mov r24,r29
 	lsr r24
 	andi r24,1
+	ldd r25,Z+3
 	or r12,r13
 	breq .L33
 	ori r24,lo8(2)
-	rjmp .L33
+	cpi r24,lo8(3)
+	brne .L49
+	cpi r25,lo8(60)
+	brsh .L35
+	subi r25,lo8(-(1))
+	std Z+3,r25
+	cpi r25,lo8(60)
+	brne .L35
+	ldi r24,lo8(11)
+	rjmp .L35
+.L49:
+	ldi r24,lo8(2)
+.L33:
+	subi r25,lo8(-(-30))
+	cpi r25,lo8(30)
+	brsh .L37
+	ori r24,lo8(4)
+.L37:
+	movw r26,r16
+	adiw r26,3
+	st X,__zero_reg__
+	rjmp .L35
 .L26:
 	ldi r24,4
 	1:
@@ -274,28 +296,28 @@ WolfInputDecode:
 	brne 1b
 	andi r22,lo8(1)
 	sbrc r28,5
-	rjmp .L45
+	rjmp .L51
 	ldi r24,0
-	rjmp .L34
-.L45:
+	rjmp .L38
+.L51:
 	ldi r24,lo8(2)
-.L34:
+.L38:
 	or r22,r24
 	sbrc r28,6
-	rjmp .L46
+	rjmp .L52
 	ldi r24,0
-	rjmp .L35
-.L46:
+	rjmp .L39
+.L52:
 	ldi r24,lo8(4)
-.L35:
+.L39:
 	or r22,r24
 	sbrc r28,7
-	rjmp .L47
+	rjmp .L53
 	ldi r24,0
-	rjmp .L36
-.L47:
+	rjmp .L40
+.L53:
 	ldi r24,lo8(8)
-.L36:
+.L40:
 	or r22,r24
 	movw r24,r16
 	call WolfAimPad
@@ -304,30 +326,34 @@ WolfInputDecode:
 	clr r19
 	mov r24,r18
 	or r12,r13
-	breq .L37
+	breq .L41
 	ori r24,lo8(2)
-.L37:
+.L41:
 	sbrc r28,3
 	ori r24,lo8(4)
-.L38:
+.L42:
 	sbrc r28,2
 	ori r24,lo8(8)
-.L39:
+.L43:
 	sbrc r29,1
 	ori r24,lo8(16)
-.L40:
+.L44:
 	sbrc r28,1
 	ori r24,lo8(32)
-.L33:
-	movw r26,r16
-	ld r18,X
+.L35:
+	movw r30,r16
+	ld r18,Z
+	ldd r25,Z+1
+	movw r26,r14
+	st X,r18
 	adiw r26,1
-	ld r25,X
-	movw r30,r14
-	st Z,r18
-	std Z+1,r25
-	std Z+2,r24
-	std Z+3,__zero_reg__
+	st X,r25
+	sbiw r26,1
+	adiw r26,2
+	st X,r24
+	sbiw r26,2
+	adiw r26,3
+	st X,__zero_reg__
 /* epilogue start */
 	pop r29
 	pop r28

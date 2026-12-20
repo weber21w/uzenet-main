@@ -16,11 +16,16 @@ the opening briefings. These are native presentation routines, not combat
 playback. NES-derived music and effects use Contra's DDS mixer.
 
 A successful ending keeps the accumulated score and begins another campaign
-with the SMS difficulty byte advanced modulo four. The original menu/options, pause and limited-continue
-interface are still not ported; retries remain unlimited. Presentation uses
+with the SMS difficulty byte advanced modulo four. Pause and the original
+normal-mission continue limits are implemented. A mission clear replenishes
+the continue allowance. Before the prison camp, one retry resets the score,
+restores full life and supplies 20 rounds, five clips and five grenades per
+player. A second defeat in that mission, either final mission, declining or
+timing out ends the game through combat statistics and Game Over. Presentation uses
 the same confirmed 60 Hz inputs online, so missing remote inputs also pause
 cutscene timers. Original single-player rules and co-op extensions remain
 separate.
+The original menu/options and random surprise-attack interlude remain unported.
 
 The release targets a fixed 30 pictures per second, with aiming and cursors
 at 60 Hz. Hash-matched reports in verification/ record the release's measured
@@ -147,15 +152,19 @@ The other player joins with Start or fire. Each port independently accepts
 a SNES joypad or mouse, including mixed controller arrangements.
 
 Joypad: directions aim, B fires, A throws a grenade.
+Start pauses/resumes an active player's game. A new player's joining Start
+does not pause. Either active player may resume, including over Uzenet.
 Testing controls: X fills both life bars; Y starts the next mission fresh.
 After defeat, X retries the current mission. These also work over Uzenet.
 Mouse: movement aims, left fires, right throws a grenade.
+Hold both mouse buttons for half a second, then release before one second,
+to pause/resume. Shorter overlaps retain normal fire/grenade behavior.
 White is player one; yellow is player two. After the result/fade, Start or a
-fresh fire press advances a cleared mission, retries a failed mission, or
-starts a new campaign after the airport. Mission numbers identify the current
-stage. The prison camp must rescue at least one prisoner to advance; a clear
-with no rescue offers a retry. This retry flow is a port extension replacing
-the original continue/menu screens.
+fresh fire press advances presentation. At CONTINUE PLAY, Start/fire accepts;
+grenade declines, with decline taking priority if both are pressed. The offer
+expires after 512 confirmed 60 Hz inputs. Mission numbers identify the current
+stage. The prison camp must rescue at least one prisoner to advance; no rescue
+ends the game. Successful airport completion starts another campaign.
 
 Select starts Uzenet matchmaking using that port as the online controller.
 A detected mouse can do the same by holding both buttons for one second.
@@ -355,8 +364,8 @@ Real Uzebox hardware and physical SNES mice have not yet been validated.
 The campaign performance report measures source ticks 300..900 in each
 mission, solo/co-op, with physical joypad polling and combat inputs. It is not
 an exhaustive late-phase worst-case proof. NES-derived audio is enabled. Original
-menus/options, ending artwork and the repeat-campaign difficulty loop remain
-outside the current port.
+menus/options and the random surprise-attack interlude remain outside the current port. Ending
+artwork and the repeat-campaign difficulty loop are implemented.
 
 Provenance
 ----------
@@ -401,3 +410,10 @@ exercise these transitions; they are not an unassisted playthrough.
 Debug X bypasses presentation into the current/next mission for testing; Y
 continues to load the next mission directly. Both commands remain confirmed
 Uzenet inputs.
+
+check_pause_continue.py executes the SMS retry path through mission entry,
+checks all continue-eligibility branches, and compares actual AVR pause,
+continue, decline, timeout, statistics and Game Over behavior. Pausing freezes
+the complete game and its pending halfstep while audio, aiming and cursors
+continue at 60 Hz. check_network.py also checks confirmed pause and resume
+from different seats. These terminal-state fixtures are not full playthroughs.

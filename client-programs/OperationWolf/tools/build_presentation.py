@@ -32,7 +32,8 @@ ENDS=("YOU HAVE FAILED YOUR MISSION! DON'T BOTHER COMING HOME.",
 def text(im,s,y,color=(255,255,255),center=True):
  d=ImageDraw.Draw(im);glyphs=[]
  punctuation={'.':[0,0,0,0,0,4,4],',':[0,0,0,0,4,4,8],"' ":[0]*7,
- '!':[4,4,4,4,4,0,4],"'":[4,4,8,0,0,0,0],'-':[0,0,0,31,0,0,0]}
+ '!':[4,4,4,4,4,0,4],"'":[4,4,8,0,0,0,0],'-':[0,0,0,31,0,0,0],
+ '?':[14,17,1,2,4,0,4]}
  for c in s:
   if c==' ':glyphs.append(([],3));continue
   rows=[4]*7 if c=='I'else ROWS.get(c,punctuation.get(c))
@@ -159,12 +160,18 @@ def generate():
   im=Image.new('RGB',(128,72));palette=block[7168:7184];indices=[v for b in block[8*64:80*64]for v in (b>>4,b&15)]
   im.putdata([tuple(round(c)for c in dac_rgb(palette[v]))for v in indices])
   if i==2:im=Image.new('RGB',(128,72))
-  add(('death','empty','no-rescue')[i],im,caption,0,251,36)
+  add(('death','empty','no-rescue')[i],im,caption,1024,251,36)
   # Preserve the exact already-qualified defeat pixels and palette.
   if i!=2:cards[-1]=block[:7184]+cards[-1][7184:]
  im=Image.new('RGB',(128,72));text(im,'BEGIN ROUND WITH',18,(255,255,0));text(im,'GOOD LUCK.',42)
  add('supplies',im,['P1 CLIPS 0 GRENADES 0','P2 CLIPS 0 GRENADES 0','START OR FIRE TO CONTINUE'],1024,255)
- assert len(cards)==29
+ im=Image.new('RGB',(128,72));text(im,'CONTINUE PLAY?',14,(255,255,0));text(im,'BUTTON 1 YES',34);text(im,'BUTTON 2 NO',46)
+ add('continue',im,['START OR FIRE TO CONTINUE','GRENADE TO END','SCORE RESETS ON CONTINUE'],512,250)
+ im=Image.new('RGB',(128,72));text(im,'COMBAT RESULTS',16,(255,255,0));text(im,'GUNFIRE AND GRENADES',34);text(im,'ACCURACY IN PERCENT',46)
+ add('statistics',im,['GUN 0000 HIT 0000 RATE 00','GRE 0000 HIT 0000 RATE 00','SCORE 0000000'],512,32)
+ im=Image.new('RGB',(128,72));text(im,'GAME OVER',28,(255,255,0))
+ add('game-over',im,['START OR FIRE TO CONTINUE'],2048,0)
+ assert len(cards)==32
  stream=bytearray();max_spans=0;max_bytes=0
  for frame in range(1,len(frames)):
   previous=frames[max(0,frame-2)];current=frames[frame];spans=0;size=0

@@ -49,12 +49,13 @@ def main():
     header=(OUT/'assets.h').read_text()
     import re
     header=re.sub(r'#define OW_ASSET_BYTES \d+UL',f'#define OW_ASSET_BYTES {len(payload)}UL',header)
-    header=re.sub(r'^#define OW_(?:(?:DEATH|PRESENT)_OFFSET|INTRO_BYTES).*\n','',header,flags=re.M)
+    header=re.sub(r'^#define OW_(?:(?:DEATH|PRESENT)_OFFSET|PRESENT_CARDS|INTRO_BYTES).*\n','',header,flags=re.M)
     presentation=json.loads((ROOT/'assets/presentation/source.json').read_text())
     intro=presentation['intro_stream_bytes']
-    assert presentation['scene_count']==29 and presentation['scene_stride']==7680
-    assert intro<=0xa000 and 29*7680+((intro+63)//64)*64<=len(scenes),'Intro must fit below SPI audio'
-    (OUT/'assets.h').write_text(header+f'#define OW_PRESENT_OFFSET {base}UL\n#define OW_INTRO_BYTES {intro}\n')
+    cards=presentation['scene_count']
+    assert cards==32 and presentation['scene_stride']==7680
+    assert intro<=0xa000 and cards*7680+((intro+63)//64)*64<=len(scenes),'Intro must fit below SPI audio'
+    (OUT/'assets.h').write_text(header+f'#define OW_PRESENT_OFFSET {base}UL\n#define OW_PRESENT_CARDS {cards}\n#define OW_INTRO_BYTES {intro}\n')
     with (OUT/'audio_assets.h').open('a') as f:f.write(f'#define OW_AUDIO_OFFSET {base+len(scenes)}UL\n')
     assembly=sorted((ROOT/'src/asm').glob('*.s'))
     compatible=['src/game.h','src/input.h','src/net/network.h',
@@ -90,14 +91,27 @@ def main():
              ROOT/'vendor/uzenet/un_minimal.c',ROOT/'vendor/uzenet/un_wire.c',ROOT/'vendor/uzenet/un_pad.c',
              *assembly,OUT/'game_avr.s',OUT/'game_avr_data.s',OUT/'hud_data.s',OUT/'audio_data.s']
     assert not any(s.suffix=='.c' and s.is_relative_to(ROOT/'src') for s in sources),'Game runtime must be assembly'
-    objects=[]
+    from relax_foreground import ForegroundRelaxation
+    relaxation=ForegroundRelaxation(OUT)
+    objects=[];foreground={}
     for i,s in enumerate(sources):
         obj=OUT/f'{i}-{s.stem}.o';objects.append(obj)
         extra=['-x','assembler-with-cpp'] if s.suffix.lower()=='.s' else ['-std=gnu99','-Wall','-Wextra']
         if s.is_relative_to(ROOT/'src'):extra+=['-Werror']
-        run(['avr-gcc',*flags,*extra,'-c',s,'-o',obj])
+        prepared=relaxation.prepare(s)
+        command=['avr-gcc',*flags,*extra,'-c',prepared,'-o',obj]
+        run(command)
+        if prepared!=s:foreground[prepared]=command
     elf=OUT/'OPWOLF.elf'
-    run(['avr-gcc','-mmcu=atmega644','-Os','-flto','-Wl,--gc-sections,--undefined=wolf_rom_identity,-Map='+str(OUT/'OPWOLF.map'),*objects,'-o',elf])
+    link=['avr-gcc','-mmcu=atmega644','-Os','-flto','-Wl,--gc-sections,--undefined=wolf_rom_identity,-Map='+str(OUT/'OPWOLF.map'),*objects,'-o',elf]
+    for attempt in range(5):
+        run(link)
+        symbols={p[2]:int(p[0],16)for line in run(['avr-nm','-n',elf]).splitlines()if len(p:=line.split())==3}
+        relaxation.verify(symbols)
+        changed=relaxation.update(symbols)if attempt<4 else []
+        if not changed:break
+        for path in changed:run(foreground[path])
+    print('Foreground short calls',len(relaxation.short))
     (OUT/'OPWOLF.sym').write_text(run(['avr-nm','-n',elf]))
     for fmt,suffix in [('ihex','hex'),('binary','bin')]:run(['avr-objcopy','-O',fmt,'-R','.eeprom',elf,OUT/f'OPWOLF.{suffix}'])
     size=run(['avr-size','-A',elf]);print(size)
@@ -122,6 +136,7 @@ def main():
     assert program.count(b'UZROMID1')==1 and identity in program
     shutil.copy2(OUT/'OPWOLF.UZE',ROOT/'default/OPWOLF.UZE')
     record={'flash_bytes':flash,'static_sram_bytes':sram,'stack_reserve_bytes':4096-sram,
+            'foreground_short_calls':len(relaxation.short),
             'dependency_bytes':len(payload),'dependency_offset':61952,'uze_bytes':len(uze),
             'gameplay_compatibility':compatibility.hex(),'official_rom':release,
             'uze_sha256':hashlib.sha256(uze).hexdigest(),'package_verified':True,'hardware_tested':False,
@@ -134,7 +149,7 @@ def main():
     (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record,indent=2))
     for name in ('checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
                  'network-checks.json','game-avr-checks.json','assembly-coop-checks.json','assembly-input-checks.json','assembly-clear-checks.json',
-                 'presentation-checks.json','death-debug-checks.json','warning-reference-checks.json','performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):
+                 'presentation-checks.json','pause-continue-checks.json','death-debug-checks.json','warning-reference-checks.json','performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):
         path=OUT/name
         if path.exists() and json.loads(path.read_text()).get('uze_sha256')!=record['uze_sha256']:
             path.unlink()

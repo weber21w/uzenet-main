@@ -50,7 +50,7 @@ def main():
   put(e,0x40,[2]);put(e,0x1f4,[1]);a.frames(40)
   image=b''.join(a.memory('SPIRAM',row*512,64)for row in range(112))
   assert image==asset[7680:7680+7168],'Out-of-supplies defeat variant differs'
-  for _ in range(4):
+  for _ in range(5):
    a.command('SET_INPUT 0 0 4');a.frames(4);a.command('SET_INPUT 0 8 2');a.frames(90)
   assert e.read('wolf_scene')==1 and e.read('wolf_players')==3,'Defeat retry lost co-op'
   report={'status':'passed','uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),'physical_X_refill':True,'physical_Y_stage_sequence':cases,'dead_cursors_hidden_before_fade':True,'source_defeat_asset_exact':True,'X_retries_after_death':True,'individual_coop_dead_cursor_hidden':True,'X_heals_both_players':True,'critical_warning_alternate_requests_suppressed':True}

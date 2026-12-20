@@ -22,6 +22,7 @@ extern WolfGame wolf_game;
 void WolfGameInit(WolfGame *state);
 void WolfGameInitStage(WolfGame *state,uint8_t stage);
 uint8_t WolfGameContinue(WolfGame *state);
+void WolfGameRetry(WolfGame *state);
 void WolfGameTick(WolfGame *state,const WolfInput *input);
 /* Two-player extension: shared world, independent health and weapons.
  * This entry point never advances the actor timers a second time. */

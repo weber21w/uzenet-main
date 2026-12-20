@@ -68,10 +68,12 @@ def main():
   finish=go('WolfFinish');assert finish['line_start_abs']-starts[-1]==1820,'Final HUD HSYNC'
   image=Image.new('RGB',(1484,167));image.putdata([((c&7)*255//7,((c>>3)&7)*255//7,((c>>6)&3)*85) for row in output for c in row]);image.resize((270,167)).save(OUT/'hybrid-dac.png')
   a.screenshot(e.folder/'game.png')
-  put(e,0x40,[3]);a.frames(24)
+  # Pause keeps the combat pixels and top life row while replacing the
+  # resource area. Results and score now belong to presentation cards.
+  put(e,8,[1]);a.frames(24)
   go('WolfVideo');page=e.read('wolf_hud_front');result=a.memory('SRAM',e.sym['wolf_hud1' if page else 'wolf_hud0'],84)
-  assert list(result[28:33])==score and list(result[34:40])==[2,3,4,5,6,7],'Result score'
-  assert result[:28]==tiles[:28],'Result preserves both life bars'
+  assert list(result[38:44])==[11+ord(c)-ord('A') for c in 'PAUSED'],'Pause caption'
+  assert result[:28]==tiles[:28],'Pause preserves both life bars'
   assert all(not any(font[c*64+56:c*64+64]) for c in result[56:84]),'Omitted result row is black'
   assert not e.read('video_misses') and not e.read('wolf_lost_inputs')
   report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),'scope':'Frozen DAC and HUD fixtures, not gameplay',
