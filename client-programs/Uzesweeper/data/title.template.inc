@@ -1,4 +1,4 @@
-#define TITLEFACESTART 113
+#define TITLEFONTSTART 113
 
 const char TitleTiles[] PROGMEM ={@@TITLE_TILES@@
 };

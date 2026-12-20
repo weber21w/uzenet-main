@@ -1,30 +1,34 @@
 {
   "passed": true,
-  "version": "2026-12-16 r3",
-  "rom_sha256": "8f54c647aa1c8f0b99806c4f436a70dfd0faeace4ad4255992ace4a11b1216d4",
-  "program_bytes": 58802,
+  "version": "2026-12-20 r4",
+  "rom_sha256": "f21ad0a893e760d181440cc89186a5c3fab2e8786f2b32bdefde6e5319fdf1b2",
+  "program_bytes": 59316,
   "static_ram_bytes": 3529,
   "stack_link_margin_bytes": 567,
-  "added_program_bytes": 304,
-  "added_sync_ram_bytes": 3,
-  "uze_bytes": 90453,
-  "payload_bytes": 28501,
+  "uze_bytes": 90325,
+  "payload_bytes": 28373,
   "sync_delay_video_fields": 12,
   "sync_delay_nominal_ms": 200,
-  "native_checks": {
-    "board_and_chord_oracle_cases": 18000,
-    "preview_models": 4000,
-    "cached_and_competing_openings": 1200,
-    "network_input": "passed",
-    "rebind": "passed",
-    "sync_hud_asan_ubsan": "passed",
-    "browser_status": "passed",
-    "package_integrity": "passed"
-  },
-  "scope": "Native sanitizer/oracle suites, two real AVR emulators on private services, and two fresh browser clients loading the published r3 cartridge against uzenet.us; physical-console timing remains unqualified.",
-  "detailed_report": "verification/sync-validation.json",
-  "public_browser_report": "verification/public-browser-r3-validation.json",
+  "native_checks": "board/chord, preview/cache, input, rebind, sync HUD, browser status and package passed",
+  "title_menu": "real AVR pad and mouse packets on both ports; direct online entry, level choice, cancellation, held-input guards passed",
+  "candidate_public_browser": "passed",
+  "candidate_confirmed_checkpoints": 56,
+  "public_browser_report": "verification/public-browser-title-published/result.json",
+  "scope": "Native sanitizer/oracle and real AVR controller checks, byte-identical standalone build, and two browser clients loading r4 through the public catalog against the live Room service. Physical-console timing remains unqualified.",
   "public_browser": "passed",
-  "confirmed_public_checkpoints": 57,
-  "sync_indicator": "delay/count/render/clear passed"
+  "catalog_id": 51,
+  "catalog_load_method": "actual game-library dropdown and Load selected game button",
+  "confirmed_public_checkpoints": 67,
+  "feedback_summary": {
+    "actions": 22,
+    "video_fields": [
+      1,
+      2
+    ],
+    "wall_ms": {
+      "min": 9.5,
+      "median": 23.85,
+      "max": 40
+    }
+  }
 }

@@ -303,7 +303,7 @@ static void NetworkQuitFence(void){
 }
 
 static void NetworkGame(void){
-	/* InGameMenu has restored its background. START may borrow the shared
+	/* The caller has switched to GameTiles. START may borrow the shared
 	 * scratch until ROOM and encoder completion; no flood/menu uses it then. */
 	/* A failed close fence resets the module with GPIO0 released. Allow its
 	 * cold boot to complete before the next entry pulse; never pulse a module

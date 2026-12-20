@@ -167,12 +167,9 @@ try:
         processes.append(subprocess.Popen([str(a.emulator.resolve()),'--headless','--paused','--config',str(cfg),'--api-port',str(api_port),str(ROOT/'default/uzesweeper.uze')],cwd=folder,stdout=log,stderr=log,
             env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',LD_PRELOAD=str(shim.resolve()),UZSW_TEST_UDP_PROXY=str(proxy.port))))
         api=CUzeBoxApi(port=api_port,timeout=15);api.wait_ready(20);api.sock.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1);apis.append(api)
-    advance(120);press((256,256));advance(60)
-    if not a.small:
-        press((8,8));advance(50)
-        for _ in range(5):press((32,32))
-        press((256,256));advance(30)
-    press((8,8));advance(50);press((32,32));press((32,32));press((256,256))
+    advance(120)
+    if not a.small:press((128,128)) # MIDDLE -> EXPERT
+    press((32,32));press((256,256)) # Title -> UZENET ONLINE
     for _ in range(400):
         advance(2)
         if all(mem(i,'net',1,87)[0] for i in range(2)):break

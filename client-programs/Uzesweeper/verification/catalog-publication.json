@@ -3,22 +3,24 @@
   "rom": {
     "id": 51,
     "room_rom_id": "UZSWPR01",
-    "build": 3,
+    "build": 4,
     "title": "Uzesweeper",
-    "version": "2026-12-16 r3",
-    "description": "Shared-board Minesweeper with immediate local reveals and flags, matching-opening reuse and a delayed syncing count.",
-    "release_notes": "R3 adds SYNC N after about 200 ms of pending local actions and clears it after confirmation. Includes opening reuse and corrected browser recovery status. Two live browser clients passed 57 matched confirmed states.",
+    "version": "2026-12-20 r4",
+    "description": "Shared-board Minesweeper with a direct Local / UzeNet title menu, immediate reveals and flags, and a delayed syncing count.",
+    "release_notes": "R4 replaces the opening face click with Local game, UzeNet online and Level. Mouse and controller selection enter online directly; leave/cancel returns to the title. Retains immediate local actions, opening reuse and delayed SYNC N.",
     "file_name": "uzesweeper.uze",
-    "file_size": 90453,
-    "sha256": "8f54c647aa1c8f0b99806c4f436a70dfd0faeace4ad4255992ace4a11b1216d4",
+    "file_size": 90325,
+    "sha256": "f21ad0a893e760d181440cc89186a5c3fab2e8786f2b32bdefde6e5319fdf1b2",
     "published": true,
     "created_at": 1797461343,
-    "updated_at": 1797461343,
+    "updated_at": 1797751714,
     "room_rom_id_hex": "555A535750523031",
     "download_url": "/api/roms/51/download",
     "lookup_url": "/api/roms/by-id/555A535750523031",
     "updater_compatible": true,
-    "rom_crc": "0CAB3C49"
+    "rom_crc": "E0550E6D"
   },
-  "download_matches_tested_rom": true
+  "download_matches_tested_rom": true,
+  "dropdown_load_two_browser_clients": "passed",
+  "confirmed_public_checkpoints": 67
 }

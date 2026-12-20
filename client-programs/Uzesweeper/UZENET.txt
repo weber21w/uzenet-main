@@ -268,3 +268,22 @@ python3 tests/test_network_sync.py checks delay boundaries, fast acknowledgment,
 queue/in-flight handoff, dynamic counts up to nine, clock wrap, lifecycle clearing
 and unchanged transport state. The public-browser test checks actual HUD tiles,
 no early display, pending count, outage recovery and clearing on both clients.
+
+Title menu (r4)
+----------------
+The opening face prompt is replaced by LOCAL GAME, UZENET ONLINE and LEVEL.
+Choose UZENET ONLINE on both consoles to join directly. Up/down selects a row;
+A or START activates it. Left/right changes the level; A on LEVEL cycles it.
+Mouse users click a mode or LEVEL. No face click or temporary local board is
+needed. Leaving/cancelling online play from the title returns to the title;
+the in-game ONLINE shortcut remains available. The red seat supplies settings.
+
+In the web emulator, load Uzesweeper, click Play as guest or Connect online,
+then choose UZENET ONLINE in the cartridge. Use matching releases on both
+clients. Arrow Down then S selects online; Enter also confirms.
+
+python3 tests/test_title_menu.py --emulator /path/to/cuzebox \
+  --support /path/to/cuzebox/tools
+checks real AVR pad/mouse packets, both mouse ports, level selection, direct
+online entry/cancel, title return and held-control protection for the local
+board. No game state is written through the debugger.

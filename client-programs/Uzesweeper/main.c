@@ -180,7 +180,6 @@ static void MainLoop();
 static void NewGame();
 static void CustomMenu();
 static void DrawFace(uint8_t x, uint8_t y, uint8_t override);
-static void DrawTitleFace(uint8_t x, uint8_t y, uint8_t override);
 static void DrawTimer();
 static void DrawMineCount();
 static void DrawMenu(uint8_t x, uint8_t y, uint8_t w, uint8_t h);
@@ -488,48 +487,79 @@ static void DrawOpeningMenu(u8 x, u8 y, u8 w, u8 h, int speed){
 	}
 }
 
-static void MainMenu(){
-	/* MainMenu uses the free pointer for an actual mouse.  A joypad enters
-	   directly with A or START instead of having to steer that pointer. */
-	flags |= GUIOPEN;
-	mx = 132;
-	my = 18*8;
-	FadeOut(1,true);
-	FadeIn(4,false);
-	SetTileTable(TitleTiles);
-	for(u8 y=0;y<SCREEN_TILES_V;y++)
-	for(u8 x=0;x<SCREEN_TILES_H;x++)
-		SetTile(x,y,112);
-	DrawMap2((SCREEN_TILES_H/2)-14,4,TitleMap);
-	ApplyMusicSelection();
-	while(true){
-		Input();
-		if(inputDevice == INPUT_DEVICE_PAD){
-			mx = (14*8)+8;
-			my = (16*8)+8;
-		}
-		DrawTitleFace((14*8),(16*8),mlbwd);
-		DrawCursor();
-		GetPrngNumber(0);
-		WaitVsync(1);
+/* Title text shares the logo's table. Only the alphabet is duplicated, using
+ * the space formerly occupied by the decorative face; no extra SRAM tiles. */
+static void TitlePrint(uint8_t x, uint8_t y, const char *text){
+	char c;
+	while((c=pgm_read_byte(text++)))
+		SetTile(x++,y,c==' ' ? 112u : TITLEFONTSTART+c-'A');
+}
 
-		if(PadPressed(BTN_A | BTN_START))
-			break;
-		if(inputDevice == INPUT_DEVICE_MOUSE && mlbwd && !mlb &&
-		   mx >= 14*8 && mx <= 17*8 && my >= 16*8 && my <= 19*8)
-			break;
+static uint8_t TitleMenuItem(uint8_t x, uint8_t y){
+	if(x<5u*8u || x>=27u*8u || y<11u*8u || y>=20u*8u) return 255u;
+	return (y/8u-11u)/3u;
+}
+
+static void MainMenu(){
+	uint8_t selection=0u;
+	for(;;){
+		flags |= GUIOPEN;
+		FadeOut(1,true);
+		SetTileTable(TitleTiles);
+		for(uint8_t y=0;y<SCREEN_TILES_V;y++)
+		for(uint8_t x=0;x<SCREEN_TILES_H;x++) SetTile(x,y,112);
+		DrawMap2((SCREEN_TILES_H/2)-14,3,TitleMap);
+		TitlePrint(4,8,PSTR("MINESWEEPER WITH FRIENDS"));
+		TitlePrint(8,12,PSTR("LOCAL GAME"));
+		TitlePrint(8,15,PSTR("UZENET ONLINE"));
+		TitlePrint(8,18,PSTR("LEVEL"));
+		ApplyMusicSelection();
+		FadeIn(3,false);
+		/* A held click/START from cancellation must not immediately rejoin. */
+		bool released=false;
+		for(;;){
+			Input();
+			bool activate=false;
+			if(!mlb && !mrb && !(padstate&(BTN_A|BTN_B|BTN_START|BTN_SELECT))) released=true;
+			if(inputDevice==INPUT_DEVICE_MOUSE){
+				uint8_t hovered=TitleMenuItem(mx,my);
+				if(hovered!=255u) selection=hovered;
+				activate=released && hovered!=255u && mlb && !mlbwd;
+			}else{
+				if(PadPressed(BTN_UP)) selection=selection ? selection-1u : 2u;
+				if(PadPressed(BTN_DOWN)) selection=selection<2u ? selection+1u : 0u;
+				if(PadPressed(BTN_LEFT)) skill=skill ? skill-1u : 3u;
+				if(PadPressed(BTN_RIGHT)) skill=skill<3u ? skill+1u : 0u;
+				activate=released && PadPressed(BTN_A|BTN_START);
+				mx=6u*8u;my=(12u+3u*selection)*8u;
+			}
+			if(activate && selection==2u){skill=skill<3u ? skill+1u : 0u;activate=false;}
+			TitlePrint(15,18,PSTR("       "));
+			TitlePrint(15,18,skill==0u ? PSTR("NOVICE") : skill==1u ? PSTR("MIDDLE") : skill==2u ? PSTR("EXPERT") : PSTR("CUSTOM"));
+			for(uint8_t i=0;i<3u;i++) SetTile(5,12+3u*i,112);
+			TitlePrint(5,12+3u*selection,PSTR("X"));
+			TitlePrint(2,21,PSTR("                            "));
+			TitlePrint(3,21,selection==1u ? PSTR("TWO CONSOLES SHARED BOARD") : PSTR("LOCAL SHARED BOARD PLAY"));
+			TitlePrint(1,24,inputDevice==INPUT_DEVICE_MOUSE ? PSTR("CLICK TO PLAY OR CHANGE LEVEL ") : PSTR("UP DOWN CHOOSE  A START PLAY  "));
+			TitlePrint(1,26,inputDevice==INPUT_DEVICE_MOUSE ? PSTR("CHOOSE ONLINE ON BOTH CONSOLES") : PSTR("      LEFT RIGHT LEVEL       "));
+			DrawCursor();GetPrngNumber(0);WaitVsync(1);
+			if(activate) break;
+		}
+		FadeOut(2,true);
+		SetTileTable(GameTiles);
+		for(uint8_t y=0;y<SCREEN_TILES_V;y++)
+		for(uint8_t x=0;x<SCREEN_TILES_H;x++) SetTile(x,y,BLANKT);
+		FadeIn(2,false);
+		if(selection==1u){
+			NetworkGame();
+			/* Online leave/cancel returns to the mode choice, never a surprise
+			 * local board. The existing in-game ONLINE shortcut still works. */
+			continue;
+		}
+		flags &= (uint8_t)~GUIOPEN;
+		gameplayInputGuard=2u;
+		return;
 	}
-	
-	FadeOut(3,true);
-	SetTileTable(GameTiles);
-	for(u8 x=0;x<SCREEN_TILES_H;x++)
-		for(u8 y=0;y<SCREEN_TILES_V;y++)
-			SetTile(x,y,BLANKT);
-	FadeIn(3,false);
-	flags &= (uint8_t)~GUIOPEN;
-	/* Consume the title-face click completely before the new board can accept
-	   reveal input. This prevents the intro click from becoming the first board click. */
-	gameplayInputGuard = 2u;
 }
 
 static uint8_t InGameMenuRow(uint8_t selection){
@@ -1958,11 +1988,7 @@ static void DrawFace(uint8_t x, uint8_t y, uint8_t override){
 	DrawFaceBase(x,y,override,FACESTART);
 }
 
-static void DrawTitleFace(uint8_t x, uint8_t y, uint8_t override){
-	/* The title uses its own flash tile table, so it carries the same 28 face
-	   tiles at TITLEFACESTART. No face sprites are needed on either screen. */
-	DrawFaceBase(x,y,override,TITLEFACESTART);
-}
+
 
 static void HideCursorSprite(uint8_t spriteIndex){
 	sprites[spriteIndex].x = 255u;

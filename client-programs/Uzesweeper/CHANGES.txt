@@ -1,3 +1,13 @@
+Uzesweeper r4 - direct title mode selection (2026-12-20)
+-------------------------------------------------------
+- Replace the opening face prompt with LOCAL GAME, UZENET ONLINE and LEVEL.
+- Mouse click or controller selection enters the chosen mode directly.
+- Left/right or A on LEVEL cycles difficulty before matchmaking.
+- Online leave/cancel returns to the title; held inputs cannot reveal a local cell.
+- Reuse the old title-face tile space for A..Z: 128 fewer linked asset bytes,
+  unchanged 3529-byte static SRAM footprint. The single padded UZE remains the
+  only runtime file. Existing prediction, queueing and syncing HUD are retained.
+
 Checkpoint 15
 -------------
 - Custom mouse timing no longer references the kernel Wait200ns symbol.

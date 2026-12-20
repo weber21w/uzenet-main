@@ -3,9 +3,20 @@
 Minesweeper for Uzebox by Lee Weber (D3thAdd3r), with two-console Uzenet co-op,
 local cursor movement and provisional reveals/marks during network waits.
 
-Download the tested [single-file ROM](https://uzenet.us/downloads/uzesweeper-20261216-r3/uzesweeper.uze).
+Download the tested [single-file ROM](https://uzenet.us/downloads/uzesweeper-20261220-r4/uzesweeper.uze).
 Copy only `uzesweeper.uze` to SD. Both players must use this release.
 See [README.txt](README.txt) for controls and [UZENET.txt](UZENET.txt) for setup.
+
+## Starting a game
+
+The title offers **Local game**, **UzeNet online**, and **Level**. Choose online
+on both consoles; the red seat supplies the level. Up/down selects, A or Start
+confirms, and left/right changes level. A on Level cycles it; mouse users click
+an option. Online leave/cancel returns to the title. Held controls are consumed
+before the local board can accept reveals.
+
+In the web emulator, load the game and click **Play as guest** or **Connect online**
+first. Then select UzeNet online on the cartridge title (Down, then S or Enter).
 
 ## Build
 
@@ -26,7 +37,7 @@ Run `make test` for the board/chord and preview oracles, input capture,
 ASan/UBSan rebind recovery checks and UZE integrity verification. The native
 checks require a host C compiler with AddressSanitizer/UndefinedBehaviorSanitizer.
 
-[validation.json](validation.json) records the exact ROM and emulator hashes.
+[validation.json](validation.json) records the exact ROM and current checks.
 [verification/packet-impairment-validation.json](verification/packet-impairment-validation.json)
 contains the latency/loss matrix; raw run results are beside it. Full AVR
 integration requires CUzeBox and temporary local Uzenet services; commands are
@@ -37,7 +48,7 @@ counts the queue plus the action in flight, and clears when they are confirmed.
 Pointer/timer traffic does not count, and local reveal/mark previews stay immediate.
 The HUD needs three extra SRAM bytes. See [PUBLIC_BROWSER_TEST.txt](PUBLIC_BROWSER_TEST.txt)
 and [verification/sync-validation.json](verification/sync-validation.json) for
-current-ROM evidence. Older reports retain their original hashes. Physical
+r3 evidence. Older reports retain their original hashes. Physical
 console timing remains unqualified.
 
 The original source and kernel license notices are retained; see LICENSE.txt,
@@ -46,8 +57,8 @@ kernel/COPYING and network/vendor/LICENSE. main.c is the compiled game.
 Run `node tests/test_public_browser.js` with Playwright and Chromium for the public
 two-client check. By default it selects Uzesweeper from the actual browser game
 library and clicks Load selected game. It uses ordinary controls and read-only
-AVR diagnostics. The catalog-load run passed 65 matching committed states; see
-[verification/public-browser-catalog/result.json](verification/public-browser-catalog/result.json).
+AVR diagnostics. The r4 catalog-load run passed 67 matching committed states; see
+[verification/public-browser-title-published/result.json](verification/public-browser-title-published/result.json).
 
 The browser status observer regression requires Node.js and runs in `make test`.
 Reload the public play page to load the new recovery-banner script.
@@ -55,13 +66,14 @@ Reload the public play page to load the new recovery-banner script.
 R3 adds `SYNC N` after about 200 ms of continuously pending local clicks; it
 clears when confirmed and never counts cursor/timer traffic. The indicator uses
 three SRAM bytes. Run `python3 tests/test_network_sync.py` for its regression.
-Current-ROM evidence is in `verification/sync-validation.json`; older reports
-retain their original cartridge hashes.
+R4 evidence is in `verification/title-menu/` and
+`verification/public-browser-title-published/`; older reports retain their
+original cartridge hashes.
 
 ## Browser game catalog
 
 Reload [the web emulator](https://uzenet.us/try/) and select
-**Uzesweeper — 2026-12-16 r3** in the game library, then click **Load selected game**.
+**Uzesweeper — 2026-12-20 r4** in the game library, then click **Load selected game**.
 The public catalog entry is ID 51 and serves the exact tested single-file ROM.
 
 Publishing a static download does not populate the emulator library.
@@ -71,8 +83,13 @@ For initial registration, copy that manifest to the server and run
 with the deployed API code available, as its existing service user (`uzenet`).
 The tool verifies the package, release validation, identity, hash and founder
 audit actor before creating the published catalog entry. Repeating the same
-registration is safe. It refuses to replace a different existing release;
-future builds require an explicitly reviewed catalog update.
+registration is safe. A newer build replaces an existing release only when
+`--replace-sha256` matches its explicitly reviewed previous checksum; the store
+retains the old release and its audit history.
 
 [verification/catalog-publication.json](verification/catalog-publication.json)
 records the public entry and confirms its download matches the tested ROM.
+
+The bundled sound mixer matches the current Uzebox tree, including upstream
+noise-divider fix #132 (delay LPMs preserve ZL). This keeps a standalone build
+byte-identical to the AVR cartridge tested from the development tree.

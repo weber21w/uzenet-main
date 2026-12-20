@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "rom_sha256": "f21ad0a893e760d181440cc89186a5c3fab2e8786f2b32bdefde6e5319fdf1b2",
+  "cases": [
+    "pad: wrapped selection, level cycling, direct online, cancel to title, held START guard, fresh reveal",
+    "mouse port 1: level click, direct online click, cancel to title, local click with no accidental reveal",
+    "mouse port 2: level click, direct online click, cancel to title, local click with no accidental reveal"
+  ]
+}

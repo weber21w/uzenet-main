@@ -26,8 +26,8 @@ All remain PNG-8/paletted.  Palette slot N is the Uzebox 3:3:2 colour for byte N
   B = ((N >> 6) & 3) * 85
 
 Checkpoint 18 intentionally reorganizes the face art so the face is no longer a
-9-sprite metasprite.  Gameplay and title screens now draw it as background
-tiles, leaving the sprite system for cursors only.
+9-sprite metasprite.  Gameplay draws it as background tiles, leaving the sprite system for cursors
+only. R4 replaces the title-only face with alphabet tiles for the mode menu.
 
 Current tile layout
 -------------------
@@ -61,8 +61,11 @@ title.gconvert.png:
     0..112    historical title tile stream
     113..140  duplicate 28-tile face bank for the title tile table
 
-  Title needs its own copy because Mode 3 uses a single active flash tile table;
-  the title runs with TitleTiles while gameplay runs with GameTiles.
+  In r4, rebuild_graphics.py retains source cells 0..112 and replaces the
+  unused title-face bank with the 26 A..Z glyphs from GameTiles 145..170.
+  Font background byte 246 becomes white (255) to match the title canvas.
+  The linked TitleTiles therefore contains 139 tiles / 8896 bytes, 128 fewer
+  bytes than r3. TITLEFONTSTART is 113. No new SRAM tile bank is required.
 
 Build flow
 ----------

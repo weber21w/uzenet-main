@@ -228,10 +228,10 @@ update_sound:
 
 	lds   ZL,      tr4_divider ; load the divider
 	subi  ZL,      2       ; Decrement bits 1..7 leaving bit 0 untouched by subtracting 2
-	brcs  ch4_shift        ; if not enough ticks have elapsed then don't shift the LFSR
-	lpm   ZL,      Z
-	lpm   ZL,      Z
-	lpm   ZL,      Z
+	brcs  ch4_shift        ; Borrow: divider was 0, so shift the LFSR and reload it
+	lpm   ZH,      Z       ; 9 cycles of delay; must not touch ZL, which holds the divider (upstream #132)
+	lpm   ZH,      Z
+	lpm   ZH,      Z
 	rjmp  ch4_end
 
 ch4_shift:

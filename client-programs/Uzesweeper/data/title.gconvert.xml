@@ -1,7 +1,8 @@
 <?xml version="1.0" ?>
 <gfx-xform version="1">
     <!-- Cells 0..112 are the historical title tiles; 113..140 duplicate the
-         28 face tiles so the title can also draw the face as background tiles. -->
+         28 face tiles. The repacker now replaces that unused bank with A..Z for
+         the title mode menu, using the canonical GameTiles font. -->
     <input file="../data/title.gconvert.png" type="png" tile-width="8" tile-height="8" skipAfter="140" />
     <output file="../data/.gfx/title.gconvert.inc" type="8bpp" remove-duplicate-tiles="false">
         <tiles var-name="TitleTiles"/>

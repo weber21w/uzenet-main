@@ -1,4 +1,4 @@
-Uzesweeper - Uzenet co-op, 2026-12-16 r3
+Uzesweeper - Uzenet co-op, 2026-12-20 r4
 
 Copy ONLY uzesweeper.uze to SD. All runtime data is embedded in this single
 padded UZE. No SPI RAM or separate SD data file is needed. Both consoles should
@@ -11,8 +11,14 @@ the banner restores Online after a real successful input RUN.
 
 Online play requires provisioned custom Uzenet UART-v4 ESP firmware with a saved
 authenticated Room connection and 115200 UART baud, using the normal PA7/GPIO0
-connection. Choose ONLINE from both game menus. Red supplies board settings;
-blue adopts them. The browser supports public guest connections.
+connection. Choose UZENET ONLINE on both title menus. Red supplies board settings;
+blue adopts them. The browser supports public guest connections: load the game, click Play as guest
+or Connect online, then choose UZENET ONLINE inside the cartridge.
+
+R4 opens directly to LOCAL GAME, UZENET ONLINE and LEVEL. Up/down selects;
+A or START confirms. Left/right changes the level; A on LEVEL cycles it. Mouse
+users click an option. Online exit/cancel returns to the title. The old in-game
+ONLINE shortcut remains available. The initial face click has been removed.
 
 Controls: D-pad/mouse moves the local cursor. A/left-button release reveals or
 chords a number. B/right-button press cycles flag/question/covered. Dual mouse
@@ -25,19 +31,17 @@ Incoming agreed actions reconcile both boards; conflicting remote actions can
 correct a local preview. Eight actions can wait plus one in flight. The first
 opening protects its surrounding 3x3 cells. Shared games do not write solo scores.
 
-Validation: the native syncing-HUD sanitizer cases cover short waits, exact
-threshold, queue/in-flight handoff, maximum count, timer wrap and immediate
-clearing, with unchanged protocol state. Independent board/preview/cache/input
-and package checks pass. Two actual AVR consoles pass preview conflicts,
-queued inputs, restart, quit/rejoin and disconnected-peer cleanup.
-Two live browsers loading the published r3 ROM passed all 57 compared states,
-real SYNC 4 rendering for four pending actions, no early display, and clearing
-after confirmation. See validation.json and PUBLIC_BROWSER_TEST.txt. Physical consoles
-remain unqualified.
+Validation: native board/chord, preview/cache, input, rebind, syncing-HUD,
+browser status and package checks pass. Real AVR pad and mouse packets on both
+ports verify direct online selection, level choice, cancel/return and held-input
+guards. Two browser candidate cartridges against the live Room service passed
+56 matching committed states, immediate local clicks, packet delay/outage,
+SYNC count/clearing, shared restart and return to the title. The published-catalog browser run passed 67 matching committed states and
+verified both clients return to the title. Hardware timing remains unqualified.
 
-ROM SHA-256: 8f54c647aa1c8f0b99806c4f436a70dfd0faeace4ad4255992ace4a11b1216d4
-ROM size: 90,453 bytes (512 header + 61,440 padded program + 28,501 payload).
+ROM SHA-256: f21ad0a893e760d181440cc89186a5c3fab2e8786f2b32bdefde6e5319fdf1b2
+ROM size: 90,325 bytes (512 header + 61,440 padded program + 28,373 payload).
 
-R3 adds SYNC N beside the control hint after roughly 200 ms of pending local
-actions. It counts queued/in-flight clicks, excludes cursor/timer updates, and
-clears when confirmed. Local reveal/flag feedback remains immediate.
+R4 retains SYNC N after roughly 200 ms of pending local actions. It counts
+queued/in-flight clicks, excludes cursor/timer updates, and clears when
+confirmed. Local reveal/flag feedback remains immediate.

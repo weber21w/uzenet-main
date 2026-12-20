@@ -437,3 +437,16 @@ Delayed syncing HUD r3 (2026-12-16)
   committed states equal; rendered SYNC 4 matches four pending actions and all
   six tiles clear after confirmation. No event appeared before the threshold.
   No candidate overrides were used. See build/public-browser-r3-validation.json.
+
+2026-12-20 r4 title menu
+-----------------------
+- Direct Local/UzeNet/Level title flow replaces the opening face click.
+- Native AVR controller packets PASS: pad selection and level wrap/cycling,
+  direct online/cancel-to-title, held START input guard, a fresh board reveal,
+  and mouse level/online/cancel/local-click behavior on physical ports 1 and 2.
+- Board/chord, preview/cache, input, rebind, sync-HUD sanitizer, browser-status
+  and one-file package checks PASS. Static SRAM remains 3529 bytes.
+- Standalone source reproduces the tested ROM byte for byte. The bundled mixer
+  matches the current kernel's upstream #132 noise-divider delay-register fix.
+- Candidate browser/live Room run PASS with 56 matched committed states. The
+  published catalog run is recorded separately in verification/ and validation.json.

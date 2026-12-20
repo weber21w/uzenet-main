@@ -87,13 +87,13 @@ def game_tiles_head(data: list[int]) -> str:
 
 
 def title_tiles(data: list[int]) -> str:
-    if len(data) != 141 * 64:
-        raise SystemExit(f"TitleTiles: expected 9024 bytes, got {len(data)}")
+    if len(data) != 139 * 64:
+        raise SystemExit(f"TitleTiles: expected 8896 bytes, got {len(data)}")
     out: list[str] = [CRLF]
     tile = data[:64]
     for y in range(8):
         out.append(row(tile[y * 8 : (y + 1) * 8]))
-    for t in range(1, 141):
+    for t in range(1, 139):
         out.append(f"/* tile {t - 1} */{CRLF}{CRLF}")
         tile = data[t * 64 : (t + 1) * 64]
         for y in range(8):
@@ -138,6 +138,9 @@ def main() -> None:
     tt = (d / "title.template.inc").read_bytes().decode("latin1")
     if tt.count("@@TITLE_TILES@@") != 1:
         raise SystemExit("title.template.inc marker missing or duplicated")
+    # The old title-only face bank becomes A..Z for the mode menu. Keep
+    # the logo and its solid white blank; match the font background to it.
+    title = title[:113 * 64] + [255 if v == 246 else v for v in tiles[145 * 64:171 * 64]]
     tt = tt.replace("@@TITLE_TILES@@", title_tiles(title))
     write_ascii(d / "title.inc", tt)
 

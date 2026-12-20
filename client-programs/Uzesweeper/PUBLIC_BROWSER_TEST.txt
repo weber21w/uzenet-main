@@ -90,3 +90,14 @@ Startup waits for the actual cartridge title and tile table, rather than a fixed
 delay that can send controls to the resident bootloader. The HUD observer checks
 the rendered font tiles independently of its state byte. Timing remains a
 browser observation, not a physical display latency guarantee.
+
+R4 title menu flow
+-------------------
+The default public test selects Uzesweeper r4 in the actual game-library dropdown
+and clicks Load selected game. It records that catalog ID/hash, selects Expert
+with Right on the title, chooses UZENET ONLINE with Down then A, and verifies
+both cartridges return to TitleTiles after the real shared quit barrier. Local
+candidate overrides still use file upload and are labeled as candidates.
+Title screenshots wait for the existing fade to finish; early fade colors are
+not the final palette. tests/test_title_menu.py separately drives real pad and
+32-bit mouse packets on both ports and checks activation/cancellation guards.

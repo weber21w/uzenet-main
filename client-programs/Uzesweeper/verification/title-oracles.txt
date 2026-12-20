@@ -1,0 +1,9 @@
+PASS: 6000 board/flood + 3000 chord cases, queue capacity 108; 1571919 service calls
+PASS: 6000 board/flood + 3000 chord cases, queue capacity 4; 3187914 service calls
+PASS: 2000 preview models; 300 competing/cached openings and chords; cache keys, PRNG, one generation across rebase/confirmation, boundaries, reentrant polling, full-board flood
+PASS: 2000 preview models; 300 competing/cached openings and chords; cache keys, PRNG, one generation across rebase/confirmation, boundaries, reentrant polling, full-board flood
+PASS: guarded inputs, fixed click coordinates, chord release outside board, mouse face controls, pad controls, queue overflow
+PASS: no fast-click flicker; 12-field delay, live pending count, FIFO/in-flight handoff, immediate clearing, clock wrap, noise exclusion, and session cleanup; protocol state unchanged
+PASS: rebind retries preserve immutable input, UART buffer lifetime, queue order, tag/time wrap, and RUN-only simulation grants
+PASS: one padded UZE, 59274 program bytes, 28373 appended asset bytes
+PASS: established Uzesweeper NOT_READY recovers on RUN; stale replies, startup, duplicate settings, other games and terminal errors stay correct

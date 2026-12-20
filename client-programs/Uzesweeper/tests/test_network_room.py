@@ -122,14 +122,8 @@ try:
         processes.append(subprocess.Popen([str(a.emulator.resolve()),'--headless','--paused','--config',str(cfg),'--api-port',str(apiPort),str(ROOT/'default/uzesweeper.uze')],cwd=folder,stdout=log,stderr=log,env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy')))
         api=CUzeBoxApi(port=apiPort,timeout=15);api.wait_ready(20);apis.append(api)
     batch(120)
-    press((256,256));batch(60) # Title -> board
-    if a.expert:
-        press((8,8));batch(50)
-        for _ in range(5):press((32,32)) # BACK -> NEW -> ONLINE -> NOVICE -> MIDDLE -> EXPERT
-        press((256,256));batch(30)
-    press((8,8));batch(50) # In-game menu
-    press((32,32));press((32,32)) # BACK -> NEW -> ONLINE
-    press((256,256))
+    if a.expert:press((128,128)) # Right: MIDDLE -> EXPERT
+    press((32,32));press((256,256)) # Title -> UZENET ONLINE
     print('Connecting two AVR games...',flush=True)
     for j in range(300):
         batch(10)
