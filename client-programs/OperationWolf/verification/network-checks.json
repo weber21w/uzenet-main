@@ -3,7 +3,7 @@
   "scope": "Six-mission native combat and confirmed campaign transitions; source accuracy checked separately",
   "actual_avr_instances": 2,
   "identity": "real private test database",
-  "uze_sha256": "fe5d924f914fd0615985a77578e3d8f169aef6fa37f92104e7c7a5df6d2f771b",
+  "uze_sha256": "b4916a3d9460c2f1ff6237bbe8ed8504cd98897bbfce6036304f176e1ab3d8af",
   "emulator_sha256": "c5e8fc837954f2798fddee9eb4cdc0606ab224140df5991d537686b99b8b4a9f",
   "room": "real loopback TLS/authenticated UDP",
   "lossless_aim_and_buttons": [
@@ -16,7 +16,7 @@
     3,
     0
   ],
-  "gameplay_compatibility_checked": "dfe95798",
+  "gameplay_compatibility_checked": "fd0017bf",
   "network_frames": [
     640,
     640
@@ -37,13 +37,13 @@
   "bytes_compared_per_game_state": 1449,
   "online_combat_render_windows": [
     {
-      "wolf_fields": 511,
-      "wolf_presented": 255,
+      "wolf_fields": 512,
+      "wolf_presented": 256,
       "wolf_late_draws": 0
     },
     {
       "wolf_fields": 512,
-      "wolf_presented": 255,
+      "wolf_presented": 256,
       "wolf_late_draws": 0
     }
   ],
@@ -55,35 +55,197 @@
       119
     ]
   },
-  "confirmed_restart_fixture_state_matches": 29,
+  "confirmed_restart_fixture_state_matches": 24,
+  "confirmed_retry_presentation": [
+    [
+      26,
+      26
+    ],
+    [
+      2,
+      2
+    ],
+    [
+      8,
+      8
+    ],
+    [
+      29,
+      29
+    ]
+  ],
   "campaign_transitions": [
     {
       "from_stage": 0,
       "to_stage": 1,
-      "matching_states": 30
+      "matching_states": 24,
+      "presentation_cards": [
+        [
+          14,
+          14
+        ],
+        [
+          15,
+          15
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          29,
+          29
+        ]
+      ]
     },
     {
       "from_stage": 1,
       "to_stage": 2,
-      "matching_states": 30
+      "matching_states": 24,
+      "presentation_cards": [
+        [
+          14,
+          14
+        ],
+        [
+          16,
+          16
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          29,
+          29
+        ]
+      ]
     },
     {
       "from_stage": 2,
       "to_stage": 3,
-      "matching_states": 30
+      "matching_states": 24,
+      "presentation_cards": [
+        [
+          14,
+          14
+        ],
+        [
+          17,
+          17
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          11,
+          11
+        ],
+        [
+          29,
+          29
+        ]
+      ]
     },
     {
       "from_stage": 3,
       "to_stage": 4,
-      "matching_states": 30
+      "matching_states": 24,
+      "presentation_cards": [
+        [
+          14,
+          14
+        ],
+        [
+          18,
+          18
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          12,
+          12
+        ],
+        [
+          29,
+          29
+        ]
+      ]
     },
     {
       "from_stage": 4,
       "to_stage": 5,
-      "matching_states": 30
+      "matching_states": 24,
+      "presentation_cards": [
+        [
+          14,
+          14
+        ],
+        [
+          19,
+          19
+        ],
+        [
+          7,
+          7
+        ],
+        [
+          13,
+          13
+        ],
+        [
+          29,
+          29
+        ]
+      ]
     }
   ],
-  "completed_campaign_replay_state_matches": 30,
+  "completed_campaign_replay_state_matches": 24,
+  "confirmed_ending_and_replay_presentation": [
+    [
+      14,
+      14
+    ],
+    [
+      20,
+      20
+    ],
+    [
+      24,
+      24
+    ],
+    [
+      25,
+      25
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      2
+    ],
+    [
+      8,
+      8
+    ],
+    [
+      29,
+      29
+    ]
+  ],
   "confirmed_debug_advance_and_refill": true,
   "missing_remote_input_stalls_simulation": true,
   "leave_discards_pending_exchange": true

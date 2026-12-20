@@ -1,0 +1,109 @@
+"""Actual AVR presentation flow, native text, intro cadence and source scores.
+
+Completed-mission fixtures exercise transitions; they are not playthroughs.
+"""
+import collections,hashlib,json
+from pathlib import Path
+from check import Emulator,OUT,ROOT,skip_presentation
+from check_campaign_avr import put
+from source_game import SourceGame
+STRIDE=7680
+
+def main():
+ e=Emulator(OUT/'presentation-check');a=e.api;cases=[]
+ def state():return 0 if e.read('wolf_scene')else a.memory('SRAM',e.sym['old_dirty'],1)[0]
+ def press(port=0):
+  a.command(f'SET_INPUT {port} 0 4');a.frames(4)
+  a.command(f'SET_INPUT {port} 8 4');a.frames(90)
+  a.command(f'SET_INPUT {port} 0 4');a.frames(4)
+ def capture(label):a.screenshot(e.folder/(label+'.png'))
+ def card_exact(card):
+  data=(ROOT/'assets/presentation/scenes.bin').read_bytes()[(card-1)*STRIDE:card*STRIDE]
+  pixels=b''.join(a.memory('SPIRAM',r<<9,64)for r in range(112))
+  assert pixels==data[:7168],('Presentation artwork',card)
+  assert a.memory('SRAM',e.sym['wolf_palette'],16)==data[7168:7184],('Presentation palette',card)
+  assert e.read('video_row_base')==16 and e.read('video_row_limit')==160
+  assert list(a.memory('SRAM',e.sym['wolf_cursor_y'],2))==[255,255]
+ def finish(stage,rescued=5):
+  skip_presentation(e,True)if not e.read('wolf_scene')else None
+  put(e,0x102,[stage]);put(e,0x40,[1]);put(e,0x1f4,[1]);put(e,0x14c,[rescued]);put(e,0x14e,[rescued]);a.frames(40)
+  assert state()==14,('Missing clearance screen',stage,state())
+  card_exact(14)
+ try:
+  a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
+  assert not e.read('wolf_error') and not e.read('wolf_scene')
+  capture('title');a.command('SET_INPUT 0 8 4');a.frames(2);a.command('SET_INPUT 0 0 4')
+  for _ in range(120):
+   a.frames(1)
+   if state()==1 and e.read('video_ready'):break
+  else:raise AssertionError('Intro did not load')
+  # Observe the selected span at actual scanout, with no SD reads in playback.
+  events=[];previous=None;start=None;before=None;underruns=e.read('wolf_audio_underruns')
+  for field in range(330):
+   a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfVideo"]//2}');a.wait()
+   assert state()==1 and not e.read('wolf_error')
+   span=e.read('video_xbyte')
+   if previous is not None and span!=previous:events.append(field)
+   previous=span
+   if before is None:before=a.command('SD_STATUS')
+   if field==100:capture('intro')
+  assert e.read('wolf_audio_underruns')==underruns,'Intro audio underrun'
+  after=a.command('SD_STATUS');assert before['card']['cs_change_cycle']==after['card']['cs_change_cycle'],'Intro reads SD during playback'
+  assert {b-a for a,b in zip(events,events[1:])}=={2},('Intro cadence',collections.Counter(b-a for a,b in zip(events,events[1:])))
+  assert not e.read('video_misses') and not e.read('wolf_lost_inputs')
+  a.frames(30);assert state()==2,('Automatic intro duration',state())
+  card_exact(2);capture('map')
+  press(1);assert e.read('wolf_players')==3,'P2 could not join during briefing'
+  assert state()==8;card_exact(8);capture('briefing')
+  press();assert state()==29;card_exact(29);capture('supplies')
+  press();assert e.read('wolf_scene')==1 and e.read('wolf_players')==3
+  # Five normal mission transitions preserve resources and use original
+  # GameContinue logic; no testing refill is used inside these transitions.
+  for stage in range(5):
+   put(e,0x190,[0x56,0x34,0x12]);finish(stage)
+   assert a.memory('SRAM',e.sym['wolf_game']+0x190,3)==bytes([0x56,0x44,0x12]),'Clearance bonus is not original BCD amount'
+   capture(f'clear-{stage}');press();assert state()==15+stage;card_exact(15+stage);capture(f'post-{stage}')
+   press();assert state()==3+stage,('Next mission map',stage,state())
+   assert a.memory('SRAM',e.sym['wolf_game']+0x102,1)[0]==stage+1
+   press();assert state()==9+stage;press();assert state()==29;press();assert e.read('wolf_scene')==1
+   cases.append({'stage':stage,'map':3+stage,'briefing':9+stage,'players':e.read('wolf_players')})
+  # Camp failure does not advance to the airport.
+  finish(4,0);press();assert state()==28;card_exact(28);capture('no-rescue')
+  press();assert state()==6 and a.memory('SRAM',e.sym['wolf_game']+0x102,1)==b'\x04'
+  outcomes=[]
+  for rescued in range(6):
+   finish(5,rescued);press();assert state()==20;card_exact(20)
+   page='wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'
+   assert a.memory('SRAM',e.sym[page]+49,1)==bytes([1+rescued]),'Getaway rescue caption is stale'
+   press();ending=21+(3 if rescued>=4 else 2 if rescued>=2 else rescued)
+   assert state()==ending;card_exact(ending);capture(f'ending-{rescued}')
+   # Execute the original tally instructions against the exact pre-tally BCD.
+   seed=bytes([0x56,0x94,0x99 if rescued&1 else 0x19]);put(e,0x190,seed)
+   source=SourceGame(False);source.cpu.set_breakpoint(0xff00)
+   for off,value in enumerate(seed):source.set(0xc190+off,value)
+   source.set(0xc14e,rescued);source.call(0x3e04)
+   expected=bytes(source.sms.ram[0x190:0x193])
+   press();assert state()==25;card_exact(25)
+   actual=a.memory('SRAM',e.sym['wolf_game']+0x190,3)
+   assert actual==expected,('Original final bonus',rescued,list(expected),list(actual))
+   capture(f'tally-{rescued}');difficulty=a.memory('SRAM',e.sym['wolf_game']+0x7b,1)[0];press()
+   assert state()==(28 if rescued==0 else 1),('Ending return path',rescued,state())
+   if rescued:assert a.memory('SRAM',e.sym['wolf_game']+0x190,3)==actual,'Repeat campaign discarded the score'
+   if rescued:assert a.memory('SRAM',e.sym['wolf_game']+0x7b,1)==bytes([(difficulty+1)&3]),'Repeat campaign difficulty was lost'
+   outcomes.append({'rescued':rescued,'ending_card':ending,'source_tally_bcd':list(actual)})
+  a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
+  press(1);assert state()==1 and e.read('wolf_players')==2
+  press(1);press(1);press(1);assert state()==29
+  page='wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'
+  assert a.memory('SRAM',e.sym[page]+1,1)==b'\x03','P2-only supplies label is incorrect'
+  press(1);assert e.read('wolf_scene')==1 and e.read('wolf_players')==2
+  assert not e.read('wolf_error') and not e.read('video_misses') and not e.read('wolf_lost_inputs')
+  report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),
+   'scope':'Real AVR presentation paths with explicit completed-mission fixtures; not unassisted campaign completion',
+   'intro_visible_picture_intervals_fields':dict(collections.Counter(b-a for a,b in zip(events,events[1:]))),
+   'intro_playback_SD_reads':False,'mission_transitions':cases,'rescue_outcomes':outcomes,
+   'native_text_and_artwork':True,'coop_briefing_join':True,'failed_camp_retries':True,
+   'raster_misses':e.read('video_misses'),'lost_input_fields':e.read('wolf_lost_inputs')}
+  (OUT/'presentation-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
+ finally:e.close()
+if __name__=='__main__':main()

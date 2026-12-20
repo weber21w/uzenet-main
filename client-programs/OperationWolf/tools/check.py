@@ -13,17 +13,17 @@ OUT=ROOT/'build/port'
 def symbols():
     return {f[-1]:int(f[0],16) for l in (OUT/'OPWOLF.sym').read_text().splitlines() if len(f:=l.split())==3}
 class Emulator:
-    def __init__(self,folder,extra_config=''):
+    def __init__(self,folder,extra_config='',realtime=False):
         folder.mkdir(parents=True,exist_ok=True);self.folder=folder
         shutil.copy2(ROOT/'default/OPWOLF.UZE',folder/'OPWOLF.UZE')
         with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-        (folder/'config.cfg').write_text(extra_config+f'\nApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nSpiRamPagesMode=3\nResidentBootloader=0\n')
+        (folder/'config.cfg').write_text(extra_config+f'\nApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter={1 if realtime else 0}\nSpiRamPagesMode=3\nResidentBootloader=0\n')
         local=ROOT/'build/emulator/cuzebox'
         sdk=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))
         exe=Path(os.environ.get('CUZEBOX',str(local if local.exists() else sdk/'tools/CUzeboxEX/cuzebox')))
         self.exe=exe
         self.log=(folder/'emulator.log').open('w')
-        self.proc=subprocess.Popen([str(exe),'--config',str(folder/'config.cfg'),'--headless','--paused','--unthrottled','--api-port',str(port),
+        self.proc=subprocess.Popen([str(exe),'--config',str(folder/'config.cfg'),'--headless','--paused',*([]if realtime else ['--unthrottled']),'--api-port',str(port),
                                    '--data-dir',str(folder/'user-data'),str(folder/'OPWOLF.UZE')],
              cwd=folder,env={**os.environ,'SDL_VIDEODRIVER':'dummy','SDL_AUDIODRIVER':'dummy'},stdout=self.log,stderr=self.log)
         for _ in range(100):
@@ -39,6 +39,15 @@ class Emulator:
         self.api.command(f'WRITE_MEM SRAM {self.sym[name]&4095} '+' '.join(map(str,data)))
     def close(self):
         self.api.close();self.proc.terminate();self.proc.wait(timeout=10);self.log.close()
+def skip_presentation(e,physical=False):
+    """Explicit debug X bypass, outside every gameplay measurement window."""
+    a=e.api
+    if physical:a.command('SET_INPUT 0 512 2');a.frames(120);a.command('SET_INPUT 0 0 4');a.frames(4)
+    else:
+        values=list(a.memory('SRAM',e.sym['wolf_test_inputs'],8));values[2]=16
+        e.write('wolf_test_inputs',values);a.frames(120);values[2]=0;e.write('wolf_test_inputs',values);a.frames(4)
+    assert e.read('wolf_scene')==1 and not e.read('wolf_error'),'Debug presentation bypass failed'
+
 def main():
     e=Emulator(OUT/'emulator');a=e.api
     try:
@@ -47,7 +56,7 @@ def main():
         payload=(OUT/'WOLF.DAT').read_bytes()
         title=b''.join(a.memory('SPIRAM',y*512,64) for y in range(112))
         assert title==payload[:7168],'Original title pixels differ'
-        a.command('SET_INPUT 0 8 4');a.frames(120)
+        a.command('SET_INPUT 0 8 4');a.frames(120);skip_presentation(e,True)
         assert e.read('wolf_scene')==1
         a.command('SET_INPUT 1 8 4');a.frames(12)
         assert e.read('wolf_players')==3
@@ -64,7 +73,7 @@ def main():
         e.write('wolf_test_override',1)
         def put(offset,values):
             a.command('WRITE_MEM SRAM '+str((e.sym['wolf_game']+offset)&4095)+' '+' '.join(map(str,values)))
-        put(0x40,[1]);put(0x1f4,[1]);put(0x200,[192]*64)
+        put(0x40,[3]);put(0x1f4,[1]);put(0x200,[192]*64)
         stage_offset=json.loads((OUT/'assets.json').read_text())['game']['stage_offset']
         sd_before=a.command('SD_STATUS');cases=0
         for cam,x,y,xx,yy in ((0,8,0,240,128),(-4,240,128,8,0),(-8,127,63,128,64),

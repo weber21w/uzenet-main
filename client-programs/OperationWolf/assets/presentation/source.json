@@ -1,0 +1,15 @@
+{
+  "reference": "Original SMS intro $3474, briefing $3792/$3b86/$3bff, clear $3c77/$3ccd, endings $3d6d",
+  "rom_sha256": "9bd78846ab5a37494ab68fe49a1622df7e8dbf366bc0db68bdb064da0df6fc22",
+  "scene_count": 29,
+  "scene_stride": 7680,
+  "payload_bytes": 250368,
+  "intro_source_ticks": 344,
+  "intro_pictures": 172,
+  "intro_stream_bytes": 27578,
+  "intro_max_changed_rows": 34,
+  "intro_max_changed_bytes": 282,
+  "source_artwork": true,
+  "text": "Re-rendered in native bitmap and 26-column ROM-tile HUD; original words retained",
+  "presentation_only": true
+}

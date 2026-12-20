@@ -3,17 +3,17 @@
 Frozen synthetic scenes isolate renderer correctness, not gameplay speed.
 """
 import hashlib,json
-from check import Emulator,OUT
+from check import Emulator,OUT,skip_presentation
 
 def main():
     e=Emulator(OUT/'sprite-check');a=e.api
     try:
         a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
-        a.command('SET_INPUT 0 8 4');a.frames(120)
+        a.command('SET_INPUT 0 8 4');a.frames(120);skip_presentation(e,True)
         entry=next(v for k,v in e.sym.items() if k=='WolfGameSample' or k.startswith('WolfGameSample.'))
         a.command('STEP_INTO');a.command(f'RUN_TO {entry//2}');a.wait();a.command('STEP_OUT');a.wait()
         def put(offset,values):a.command('WRITE_MEM SRAM '+str((e.sym['wolf_game']+offset)&4095)+' '+' '.join(str(int(v)) for v in values))
-        put(0x40,[1]);put(0x1f4,[1])
+        put(0x40,[3]);put(0x1f4,[1])
         atlas=bytes(map(int,(OUT/'game_sprites.h').read_text().split('{',1)[1].split('}',1)[0].split(',')))
         payload=(OUT/'WOLF.DAT').read_bytes();base=json.loads((OUT/'assets.json').read_text())['game']['stage_offset']
         cases=0

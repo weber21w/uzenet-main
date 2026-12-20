@@ -6,10 +6,21 @@ Communication Center, Jungle, Village, Ammunition Dump, Concentration Camp and
 Airport. Combat uses the original four actor slots, mission spawn scripts,
 enemy movement/attacks, firing and shot spread, BCD ammunition/score, reloads,
 grenades, supplies, damage, quotas, late jungle/airport phases and prisoner
-rescue/escape events. The original menu flow, pause/options, ending artwork and
-repeat-campaign difficulty loop are not ported. The original SMS defeat artwork
-and text now follow defeat, including the out-of-supplies variant. NES-derived music and effects use the adapted Contra DDS mixer.
-The custom result screen reports the airport's rescued count.
+rescue/escape events. The original SMS parachute intro, six mission maps,
+briefings, supplies, clearance bonus, stage-clear portraits, four rescue-based
+endings and final score tally are connected to the campaign. The defeat screens
+include injury, empty supplies and failure to rescue anyone. All text is
+re-rendered for this display. Start/fire advances each presentation screen;
+holding a button does not skip later screens. Either player can join during
+the opening briefings. These are native presentation routines, not combat
+playback. NES-derived music and effects use Contra's DDS mixer.
+
+A successful ending keeps the accumulated score and begins another campaign
+with the SMS difficulty byte advanced modulo four. The original menu/options, pause and limited-continue
+interface are still not ported; retries remain unlimited. Presentation uses
+the same confirmed 60 Hz inputs online, so missing remote inputs also pause
+cutscene timers. Original single-player rules and co-op extensions remain
+separate.
 
 The release targets a fixed 30 pictures per second, with aiming and cursors
 at 60 Hz. Hash-matched reports in verification/ record the release's measured
@@ -93,8 +104,8 @@ an arbitrary emulator frame boundary can split the AVR callback/publication
 window. An average frame rate alone is insufficient: the old publication
 wait produced alternating one/three-field pictures despite a 30-fps average.
 Publication now uses either safe blanking interval and counts missed display
-deadlines. Combat performs no SD access. Current use is 60780 program bytes,
-3328 static SRAM bytes and a 292352-byte embedded payload (354304-byte UZE).
+deadlines. Combat and intro playback perform no SD access. Current sizes are recorded in
+build/port/build.json and the release verification summary.
 These are emulator workloads, not exhaustive proof of every possible input
 sequence or physical hardware qualification. See the individual reports for
 scope, source fixtures and the cartridge SHA-256.
@@ -120,7 +131,10 @@ Run
 Copy only default/OPWOLF.UZE to the SD card root, retaining the name OPWOLF.UZE.
 The standard 128 KiB SPI RAM expansion is required. PackRom dependency= embeds
 the title, scrolling world and palettes in this single padded cartridge.
-Mission assets are loaded from the UZE at stage entry; combat uses no SD reads.
+Mission and presentation assets load from the UZE at transitions; combat uses
+no SD reads. The 27 KiB intro delta stream is loaded below audio in SPI bank
+one. It animates two adjacent 64-byte picture spans in bank zero at 30 Hz,
+without increasing static SRAM. Presentation reuses the idle composition cache.
 Mission scripts and sprite descriptors remain in AVR flash for fast reads.
 Three active sprite forms occupy unused SPI row holes beside the HUD/borders.
 This holds the full campaign without putting six atlases in AVR flash. Program size, SRAM use and the embedded payload size are recorded in
@@ -201,7 +215,7 @@ needed. The sprite emitter, clearer, co-op damage, controller poller, packed
 sprite blender and scanout have dedicated AVR implementations. There is no
 runtime opcode decoder or recorded gameplay.
 
-World scheduling, HUD/menu flow, aiming/decode and the network adapter have
+World scheduling, HUD/presentation flow, aiming/decode and the network adapter have
 assembly control modules initially imported from the C reference. Their
 lineage is recorded in src/asm/reference_import.json. They are checked-in
 assembly, not regenerated during normal builds. The manual development tool
@@ -211,9 +225,9 @@ for host comparisons. Changing a C reference alone does not change the game.
 
 The source-addressed state makes source-tick/interval comparison possible.
 Source instructions remain the behavior reference; video waits, VDP transfers
-and the sound driver are platform hooks. The original mission number and
-campaign difficulty reads are preserved; this port currently starts a new
-normal campaign after its custom ending. Assembly paths are checked against
+and the sound driver are platform hooks. The original mission number and campaign difficulty reads are preserved. A
+successful ending retains the score and advances the original difficulty
+byte modulo four before the next campaign. Assembly paths are checked against
 executed ROM routines and the portable C model.
 
 The reference probe executes the actual Z80 routines in original main-loop
@@ -377,3 +391,13 @@ Title lettering is drawn afresh at 128-pixel logical resolution using the
 port font, rather than shrinking source letters. The original WOLF and TAITO
 logo artwork is retained. Defeat messages use native HUD tiles beneath the
 original portrait, preserving readable text within the same 167-line mode.
+
+Presentation verification
+-------------------------
+check_presentation.py checks actual AVR intro picture intervals, zero playback
+SD access, all six mission transitions, co-op joining, original BCD score bonuses
+and every rescued count from zero through five. Completed-mission fixtures
+exercise these transitions; they are not an unassisted playthrough.
+Debug X bypasses presentation into the current/next mission for testing; Y
+continues to load the next mission directly. Both commands remain confirmed
+Uzenet inputs.

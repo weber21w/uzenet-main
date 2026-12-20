@@ -42,16 +42,20 @@ def main():
     import build_audio
     audio=build_audio.generate()
     base=record['game']['payload_bytes']
-    death=(ROOT/'assets/death/scenes.bin').read_bytes()
-    payload=(OUT/'WOLF.DAT').read_bytes()[:base]+death+(OUT/'AUDIO.DAT').read_bytes()
+    scenes=(ROOT/'assets/presentation/scenes.bin').read_bytes()
+    payload=(OUT/'WOLF.DAT').read_bytes()[:base]+scenes+(OUT/'AUDIO.DAT').read_bytes()
     payload+=bytes((-len(payload))%512)
     (OUT/'WOLF.DAT').write_bytes(payload)
     header=(OUT/'assets.h').read_text()
     import re
     header=re.sub(r'#define OW_ASSET_BYTES \d+UL',f'#define OW_ASSET_BYTES {len(payload)}UL',header)
-    header=re.sub(r'^#define OW_DEATH_OFFSET.*\n','',header,flags=re.M)
-    (OUT/'assets.h').write_text(header+f'#define OW_DEATH_OFFSET {base}UL\n')
-    with (OUT/'audio_assets.h').open('a') as f:f.write(f'#define OW_AUDIO_OFFSET {base+len(death)}UL\n')
+    header=re.sub(r'^#define OW_(?:(?:DEATH|PRESENT)_OFFSET|INTRO_BYTES).*\n','',header,flags=re.M)
+    presentation=json.loads((ROOT/'assets/presentation/source.json').read_text())
+    intro=presentation['intro_stream_bytes']
+    assert presentation['scene_count']==29 and presentation['scene_stride']==7680
+    assert intro<=0xa000 and 29*7680+((intro+63)//64)*64<=len(scenes),'Intro must fit below SPI audio'
+    (OUT/'assets.h').write_text(header+f'#define OW_PRESENT_OFFSET {base}UL\n#define OW_INTRO_BYTES {intro}\n')
+    with (OUT/'audio_assets.h').open('a') as f:f.write(f'#define OW_AUDIO_OFFSET {base+len(scenes)}UL\n')
     assembly=sorted((ROOT/'src/asm').glob('*.s'))
     compatible=['src/game.h','src/input.h','src/net/network.h',
                 'build/port/game_initial.h','build/port/game_stages.h','build/port/WOLF.DAT','build/port/game_native.inc','build/port/game_rom.inc',
@@ -125,11 +129,12 @@ def main():
             'game_assembly_modules':[str(s.relative_to(ROOT)) for s in sources if s.suffix.lower()=='.s' and s.is_relative_to(ROOT)],
             'external_c_dependencies':[str(s) for s in sources if s.suffix=='.c'],
             'audio':{'source':'Supplied NES ROM sound driver','embedded_spi_bytes':audio['payload_bytes'],'cue_count':len(audio['cues']),'sequencer_hz':60,'synthesis':'Contra four-voice DDS mixer plus direct DAC bias'},
-            'status':'Assembly six-mission campaign with NES-derived audio; see matching timing reports'}
+            'presentation':json.loads((ROOT/'assets/presentation/source.json').read_text()),
+            'status':'Assembly six-mission campaign with SMS presentation and NES-derived audio; see matching timing reports'}
     (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record,indent=2))
     for name in ('checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
                  'network-checks.json','game-avr-checks.json','assembly-coop-checks.json','assembly-input-checks.json','assembly-clear-checks.json',
-                 'performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):
+                 'presentation-checks.json','death-debug-checks.json','warning-reference-checks.json','performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):
         path=OUT/name
         if path.exists() and json.loads(path.read_text()).get('uze_sha256')!=record['uze_sha256']:
             path.unlink()

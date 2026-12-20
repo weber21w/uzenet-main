@@ -4,14 +4,14 @@ Frozen scenes isolate rendering. They are not gameplay or speed measurements.
 """
 import hashlib,json
 from PIL import Image
-from check import Emulator,OUT
+from check import Emulator,OUT,skip_presentation
 from check_campaign_avr import put
 
 def main():
  e=Emulator(OUT/'hybrid-video');a=e.api
  try:
   a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
-  e.write('wolf_test_override',1);e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0]);a.frames(120)
+  e.write('wolf_test_override',1);e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0]);a.frames(120);skip_presentation(e)
   e.write('wolf_test_inputs',[120,72,0,0,160,72,4,0]);a.frames(16)
   p=e.sym['WolfGameSample'];a.command('STEP_INTO');a.command(f'RUN_TO {p//2}');a.wait();a.command('STEP_OUT');a.wait()
   put(e,0x40,[0]);put(e,0x1f4,[1]);put(e,0x200,[192]*64)
@@ -68,7 +68,7 @@ def main():
   finish=go('WolfFinish');assert finish['line_start_abs']-starts[-1]==1820,'Final HUD HSYNC'
   image=Image.new('RGB',(1484,167));image.putdata([((c&7)*255//7,((c>>3)&7)*255//7,((c>>6)&3)*85) for row in output for c in row]);image.resize((270,167)).save(OUT/'hybrid-dac.png')
   a.screenshot(e.folder/'game.png')
-  put(e,0x40,[1]);a.frames(24)
+  put(e,0x40,[3]);a.frames(24)
   go('WolfVideo');page=e.read('wolf_hud_front');result=a.memory('SRAM',e.sym['wolf_hud1' if page else 'wolf_hud0'],84)
   assert list(result[28:33])==score and list(result[34:40])==[2,3,4,5,6,7],'Result score'
   assert result[:28]==tiles[:28],'Result preserves both life bars'

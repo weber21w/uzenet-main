@@ -10,13 +10,13 @@ from pathlib import Path
 import sys
 import time
 import subprocess
-from check import Emulator,ROOT,OUT
+from check import Emulator,ROOT,OUT,skip_presentation
 
 def main():
-    server=ROOT.parents[1] if (ROOT.parents[1]/'uzenet-room').is_dir() else ROOT.parents[2]/'uzenet-master'
-    ap=argparse.ArgumentParser();ap.add_argument('--samples',type=int,default=512);ap.add_argument('--server-root',type=Path,
-        default=Path(os.environ.get('UZENET_SERVER_ROOT',str(server))));args=ap.parse_args()
     sdk=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))
+    server=Path(os.environ.get('UZENET_SERVER_ROOT',str(sdk if (sdk/'uzenet-room').is_dir() else sdk.parent/'uzenet-master')))
+    ap=argparse.ArgumentParser();ap.add_argument('--samples',type=int,default=512);ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--server-root',type=Path,
+        default=Path(os.environ.get('UZENET_SERVER_ROOT',str(server))));args=ap.parse_args()
     sys.path.insert(0,str(sdk/'tools/CUzeboxEX/tools'))
     from uzenet_local import LocalNetwork
     folder=OUT/'network'/str(time.time_ns())
@@ -25,11 +25,11 @@ def main():
     try:
         network.start()
         for identity in network.identities:
-            config=identity['config'];e=Emulator(config.parent,config.read_text());emus.append(e)
+            config=identity['config'];e=Emulator(config.parent,config.read_text(),realtime=True);emus.append(e)
             e.api.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));e.api.frames(500)
             e.write('wolf_test_override',1)
             e.write('wolf_test_inputs',[96,64,4,0,160,64,0,0]);e.api.frames(8)
-            e.write('wolf_test_inputs',[96,64,0,0,160,64,0,0]);e.api.frames(4)
+            e.write('wolf_test_inputs',[96,64,0,0,160,64,0,0]);e.api.frames(4);skip_presentation(e)
             while not e.read('wolf_scene'):e.api.frames(8)
             e.api.frames(8)
         for i,e in enumerate(emus):
@@ -60,6 +60,15 @@ def main():
         else:raise AssertionError(('No paired RUN grants',states))
         assert sorted(e.read('wolf_net_local') for e in emus)==[0,1]
         assert len(namespace_checked)==2,'Did not observe both connection namespaces'
+        # Beginning a room enters the same intro on both peers. Only a
+        # confirmed debug X can bypass it, just as it can in local testing.
+        for e in emus:
+            values=[96,64,0,0,160,64,0,0];values[e.read('wolf_net_port')*4+2]=16 if e.read('wolf_net_local')==0 else 0
+            e.write('wolf_test_inputs',values)
+        for _ in range(300):
+            for e in emus:e.api.frames(1)
+            if all(e.read('wolf_scene')==1 for e in emus):break
+        else:raise AssertionError('Confirmed intro bypass did not reach both peers')
         targets={0:bytes([37,23,1,0]),1:bytes([219,111,3,0])}
         for e in emus:
             seat=e.read('wolf_net_local');controller=e.read('wolf_net_port')
@@ -88,7 +97,31 @@ def main():
         # halfway through a tick at an arbitrary video-field boundary.
         size=next(int(fields[1],16) for line in subprocess.check_output(['avr-nm','-S',str(OUT/'OPWOLF.elf')],text=True).splitlines()
                   if len(fields:=line.split())==4 and fields[-1]=='wolf_game')
-        entries=[next(v for k,v in e.sym.items() if k=='WolfGameSample' or k.startswith('WolfGameSample.')) for e in emus]
+        entries=[e.sym['play_sample'] for e in emus]
+        # A cutscene loader can tail-jump through shared AVR prologues. Stop
+        # at the actual CALL return PC rather than a debugger stack heuristic.
+        returns=set()
+        for line in subprocess.check_output(['avr-objdump','-d',str(OUT/'OPWOLF.elf')],text=True).splitlines():
+            if '<play_sample>'in line and ('\tcall\t'in line or '\trcall\t'in line):
+                address=int(line.split(':',1)[0],16);returns.add((address+(2 if '\trcall\t'in line else 4))//2)
+        assert returns
+        def finish_sample(e):
+            sp=e.api.command('READ_REGS')['sp'];stack=e.api.memory('SRAM',sp+1,2)
+            candidates={int.from_bytes(stack,order)for order in ('big','little')}
+            target=candidates&returns;assert len(target)==1,('Grant return PC',list(stack),returns)
+            e.api.command(f'RUN_TO {target.pop()}')
+            try:
+                e.api.wait()
+                # Flush the just-submitted controller packet through the
+                # emulated UART/ESP before pausing this peer. The next
+                # WolfNetStep entry is still before the next game update.
+                e.api.command(f'RUN_TO {e.sym["WolfNetStep"]//2}');e.api.wait()
+            except TimeoutError:
+                e.api.command('STEP_INTO');e.api.wait()
+                print('Timed-out grant diagnostic',e.api.command('GET_STATE'),e.api.command('READ_REGS'),
+                      'scene',e.read('wolf_scene'),'card',list(e.api.memory('SRAM',e.sym['old_dirty'],8)),
+                      'net',e.read('wolf_net_state'),'error',e.read('wolf_net_error'),'game',list(e.api.memory('SRAM',e.sym['wolf_game']+0x102,4)),flush=True)
+                raise
         render_before=[{key:e.read(key,2) for key in ('wolf_fields','wolf_presented','wolf_late_draws')} for e in emus]
         history=[{},{}];compared=set()
         for step in range(args.samples):
@@ -96,7 +129,7 @@ def main():
                 e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}')
             for i,e in enumerate(emus):
                 e.api.wait();frame=e.read('wolf_net_frame',2)
-                e.api.command('STEP_OUT');e.api.wait()
+                finish_sample(e)
                 state=e.api.memory('SRAM',e.sym['wolf_game'],size);history[i][frame]=state
                 assert e.read('wolf_net_error')==0
                 if frame in history[1-i]:
@@ -135,6 +168,22 @@ def main():
             assert len(times)>=118 and {y-x for x,y in zip(times,times[1:])}=={2},('Online visible cadence',times)
         report['online_visible_cadence']={'fields_per_console':240,'picture_intervals_fields':2,'pictures_per_console':list(map(len,events))}
         for i,e in enumerate(emus):e.api.screenshot(folder/f'player-{i+1}.png')
+        def matched_steps(count,desired=None):
+            histories=[{},{}];matched=set()
+            for _ in range(count):
+                for i,e in enumerate(emus):e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}')
+                for i,e in enumerate(emus):
+                    e.api.wait();frame=e.read('wolf_net_frame',2);finish_sample(e)
+                    state=e.api.memory('SRAM',e.sym['wolf_game'],size)
+                    scene=e.read('wolf_scene');presentation=bytes([scene])+(e.api.memory('SRAM',e.sym['old_dirty'],8)if not scene else bytes(8))
+                    state+=presentation
+                    assert not e.read('wolf_net_error') and not e.read('uart_rx_faults'),('Network campaign error',desired)
+                    if desired is None or state[0x102]==desired:
+                        histories[i][frame]=state
+                        if frame in histories[1-i]:
+                            assert state==histories[1-i][frame],('Campaign desync',desired,frame,[(hex(j),x,y) for j,(x,y) in enumerate(zip(state,histories[1-i][frame])) if x!=y][:30])
+                            matched.add(frame)
+            return matched
         # Seed a completed round at a committed tick on each console. The
         # confirmed Start event must reset both to an identical new round.
         for e in emus:
@@ -143,34 +192,29 @@ def main():
             values=bytearray([120,72,0,0,160,72,0,0]);port=e.read('wolf_net_port')
             values[port*4:port*4+4]=bytes([37,23,4 if e.read('wolf_net_local')==0 else 0,0])
             e.write('wolf_test_inputs',values)
-        restarted=[{},{}];restart_matches=set()
-        for _ in range(32):
-            for i,e in enumerate(emus):e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}')
-            for i,e in enumerate(emus):
-                e.api.wait();frame=e.read('wolf_net_frame',2);e.api.command('STEP_OUT');e.api.wait()
-                state=e.api.memory('SRAM',e.sym['wolf_game'],size)
-                if int.from_bytes(state[0x580:0x582],'little')<64 and state[0x40]==0:
-                    restarted[i][frame]=state
-                    if frame in restarted[1-i]:
-                        assert state==restarted[1-i][frame],('Restart desync',frame)
-                        restart_matches.add(frame)
-        assert len(restart_matches)>=8,restart_matches
+        # Use fresh confirmed Start presses through retry map/briefing/supply
+        # cards rather than waiting at a gameplay breakpoint during a cutscene.
+        def campaign_input(start):
+            for e in emus:
+                values=bytearray([120,72,0,0,160,72,0,0]);port=e.read('wolf_net_port')
+                values[port*4:port*4+4]=bytes([120,72,4 if start and e.read('wolf_net_local')==0 else 0,0])
+                e.write('wolf_test_inputs',values)
+        def advance_cards(stage):
+            seen=[]
+            for _ in range(12):
+                campaign_input(False);matched_steps(8)
+                seen.append([0 if e.read('wolf_scene')else e.api.memory('SRAM',e.sym['old_dirty'],1)[0]for e in emus])
+                print('Confirmed presentation',stage,seen[-1],flush=True)
+                campaign_input(True);matched_steps(8)
+                if all(e.read('wolf_scene')and e.api.memory('SRAM',e.sym['wolf_game']+0x102,1)==bytes([stage])for e in emus):
+                    campaign_input(False);matches=matched_steps(24,stage)
+                    assert len(matches)>=8,('Too few matching states after presentation',stage)
+                    return matches,seen
+            raise AssertionError(('Presentation did not advance',stage,seen))
+        restart_matches,retry_cards=advance_cards(0)
         report['confirmed_restart_fixture_state_matches']=len(restart_matches)
+        report['confirmed_retry_presentation']=retry_cards
         campaign=[]
-        def matched_steps(count,desired=None):
-            histories=[{},{}];matched=set()
-            for _ in range(count):
-                for i,e in enumerate(emus):e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}')
-                for i,e in enumerate(emus):
-                    e.api.wait();frame=e.read('wolf_net_frame',2);e.api.command('STEP_OUT');e.api.wait()
-                    state=e.api.memory('SRAM',e.sym['wolf_game'],size)
-                    assert not e.read('wolf_net_error') and not e.read('uart_rx_faults'),('Network campaign error',desired)
-                    if desired is None or state[0x102]==desired:
-                        histories[i][frame]=state
-                        if frame in histories[1-i]:
-                            assert state==histories[1-i][frame],('Campaign desync',desired,frame,[(hex(j),x,y) for j,(x,y) in enumerate(zip(state,histories[1-i][frame])) if x!=y][:30])
-                            matched.add(frame)
-            return matched
         def align_states():
             for _ in range(16):
                 frames=[e.read('wolf_net_frame',2) for e in emus]
@@ -179,32 +223,33 @@ def main():
                     assert states[0]==states[1],('Unaligned campaign fixture state',frames)
                     return
                 i=0 if frames[0]<frames[1] else 1;e=emus[i]
-                e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}');e.api.wait();e.api.command('STEP_OUT');e.api.wait()
+                e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}');e.api.wait();finish_sample(e)
             raise AssertionError('Could not align campaign fixture grants')
-        def campaign_input(start):
+        for stage in range(args.from_stage):
+            campaign_input(False);matched_steps(8)
             for e in emus:
-                values=bytearray([120,72,0,0,160,72,0,0]);port=e.read('wolf_net_port')
-                values[port*4:port*4+4]=bytes([120,72,4 if start and e.read('wolf_net_local')==0 else 0,0])
-                e.write('wolf_test_inputs',values)
-        for stage in range(5):
+                values=[120,72,0,0,160,72,0,0];values[e.read('wolf_net_port')*4+2]=32 if e.read('wolf_net_local')==0 else 0;e.write('wolf_test_inputs',values)
+            matched_steps(16,stage+1)
+        for stage in range(args.from_stage,5):
             campaign_input(False);matched_steps(12);align_states()
             for e in emus:
                 assert e.api.memory('SRAM',e.sym['wolf_game']+0x102,1)==bytes([stage])
                 for offset,value in ((0x40,1),(0x1f4,1),(0x14c,4)):
                     e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
-            campaign_input(True);matches=matched_steps(32,stage+1)
+            matches,cards=advance_cards(stage+1)
             assert len(matches)>=8,('Mission advance did not synchronize',stage,len(matches))
-            campaign.append({'from_stage':stage,'to_stage':stage+1,'matching_states':len(matches)})
+            campaign.append({'from_stage':stage,'to_stage':stage+1,'matching_states':len(matches),'presentation_cards':cards})
             print('Uzenet campaign advanced to mission',stage+2,'with',len(matches),'matching states',flush=True)
         campaign_input(False);matched_steps(12);align_states()
         for e in emus:
             for offset,value in ((0x40,1),(0x1f4,1),(0x14e,4)):
                 e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
-        campaign_input(True);matches=matched_steps(32,0)
+        matches,cards=advance_cards(0)
         assert len(matches)>=8,('Campaign replay did not synchronize',len(matches))
         report['scope']='Six-mission native combat and confirmed campaign transitions; source accuracy checked separately'
         report['campaign_transitions']=campaign
         report['completed_campaign_replay_state_matches']=len(matches)
+        report['confirmed_ending_and_replay_presentation']=cards
         # Debug commands travel through the same four-byte confirmed inputs.
         campaign_input(False);matched_steps(12);align_states()
         for e in emus:
@@ -237,6 +282,16 @@ def main():
             assert e.read('wolf_net_state')==0 and e.read('wolf_net_error')==0
         report['leave_discards_pending_exchange']=True
         (OUT/'network-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
+    except BaseException:
+        for i,e in enumerate(emus):
+            try:
+                print('FAILED PEER',i,'cpu',e.api.command('GET_STATE'),
+                 'net',e.read('wolf_net_state'),e.read('wolf_net_error'),e.read('wolf_net_frame',2),
+                 'scene',e.read('wolf_scene'),'card',list(e.api.memory('SRAM',e.sym['old_dirty'],10)),
+                 'fields',e.read('wolf_fields',2),'last_grant',e.read('last_grant',2),
+                 'serial',e.api.command('SERIAL_STATUS'),flush=True)
+            except Exception as error:print('Diagnostic failed',repr(error),flush=True)
+        raise
     finally:
         for e in emus:e.close()
         network.stop()

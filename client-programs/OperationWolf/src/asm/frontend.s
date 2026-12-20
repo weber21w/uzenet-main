@@ -94,6 +94,57 @@ bus_wait:
 .L11:
 	ret
 	.size	bus_wait, .-bus_wait
+	.section	.text.score_bonus,"ax",@progbits
+	.type	score_bonus, @function
+score_bonus:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 0 */
+.L__stack_usage = 0
+	lds r25,wolf_game+401
+	mov r21,r25
+	andi r21,lo8(15)
+	swap r25
+	andi r25,lo8(15)
+	add r25,r24
+	ldi r20,0
+.L22:
+	cpi r25,lo8(10)
+	brlo .L27
+	subi r25,lo8(-(-10))
+	subi r20,lo8(-(1))
+	rjmp .L22
+.L27:
+	ldi r22,lo8(16)
+	mul r25,r22
+	movw r18,r0
+	clr __zero_reg__
+	or r18,r21
+	sts wolf_game+401,r18
+	cpi r24,lo8(2)
+	brlo .L21
+	lds r25,wolf_game+402
+	mov r24,r25
+	andi r24,lo8(15)
+	add r24,r20
+	cpi r24,lo8(10)
+	brlo .L25
+	subi r24,lo8(-(-10))
+	ldi r18,lo8(16)
+	add r18,r25
+	cpi r18,lo8(-96)
+	brlo .L26
+	subi r25,lo8(-(112))
+	rjmp .L25
+.L26:
+	mov r25,r18
+.L25:
+	andi r25,lo8(-16)
+	or r24,r25
+	sts wolf_game+402,r24
+.L21:
+	ret
+	.size	score_bonus, .-score_bonus
 	.section	.text.hud_text,"ax",@progbits
 	.type	hud_text, @function
 hud_text:
@@ -102,18 +153,18 @@ hud_text:
 /* stack size = 0 */
 .L__stack_usage = 0
 	movw r18,r24
-.L22:
+.L29:
 	movw r30,r20
 /* #APP */
- ;  248 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/main.c" 1
+ ;  349 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/main.c" 1
 	lpm r25, Z
 	
  ;  0 "" 2
 /* #NOAPP */
 	tst r25
-	breq .L21
+	breq .L28
 	cpi r22,lo8(84)
-	brsh .L21
+	brsh .L28
 	ldi r24,lo8(1)
 	add r24,r22
 	movw r30,r18
@@ -122,25 +173,25 @@ hud_text:
 	ldi r22,lo8(-48)
 	add r22,r25
 	cpi r22,lo8(10)
-	brsh .L23
+	brsh .L30
 	subi r25,lo8(-(-47))
-	rjmp .L24
-.L23:
+	rjmp .L31
+.L30:
 	ldi r22,lo8(-65)
 	add r22,r25
 	cpi r22,lo8(26)
-	brsh .L27
+	brsh .L34
 	subi r25,lo8(-(-54))
-	rjmp .L24
-.L27:
+	rjmp .L31
+.L34:
 	ldi r25,0
-.L24:
+.L31:
 	st Z,r25
 	subi r20,-1
 	sbci r21,-1
 	mov r22,r24
-	rjmp .L22
-.L21:
+	rjmp .L29
+.L28:
 	ret
 	.size	hud_text, .-hud_text
 	.section	.text.hud_bcd,"ax",@progbits
@@ -163,6 +214,46 @@ hud_bcd:
 	std Z+1,r20
 	ret
 	.size	hud_bcd, .-hud_bcd
+	.section	.text.card_read,"ax",@progbits
+	.type	card_read, @function
+card_read:
+	push r16
+	push r17
+	push r28
+	push r29
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 4 */
+.L__stack_usage = 4
+	mov r28,r24
+	call bus_wait
+	ldi r24,lo8(1)
+	sts video_busy,r24
+	ldi r29,0
+	ldi r16,lo8(old_dirty)
+	ldi r17,hi8(old_dirty)
+	movw r30,r16
+	ldd r22,Z+8
+	ldd r23,Z+9
+	movw r18,r28
+	ldi r20,lo8(work)
+	ldi r21,hi8(work)
+	call SpiRamReadInto
+	movw r30,r16
+	ldd r24,Z+8
+	ldd r25,Z+9
+	add r28,r24
+	adc r29,r25
+	std Z+9,r29
+	std Z+8,r28
+	sts video_busy,__zero_reg__
+/* epilogue start */
+	pop r29
+	pop r28
+	pop r17
+	pop r16
+	ret
+	.size	card_read, .-card_read
 	.section	.text.field_tick,"ax",@progbits
 	.type	field_tick, @function
 field_tick:
@@ -198,7 +289,7 @@ field_tick:
 	call WolfAudioTick
 	lds r24,wolf_test_override
 	tst r24
-	breq .L33
+	breq .L41
 	ldi r24,lo8(8)
 	ldi r30,lo8(wolf_test_inputs)
 	ldi r31,hi8(wolf_test_inputs)
@@ -209,12 +300,12 @@ field_tick:
 	st X+,r0
 	dec r24
 	brne 0b
-	rjmp .L34
-.L33:
+	rjmp .L42
+.L41:
 	movw r24,r28
 	adiw r24,1
 	call WolfInputPoll
-.L34:
+.L42:
 	lds r26,input_write
 	andi r26,lo8(3)
 	ldi r18,lo8(8)
@@ -276,14 +367,14 @@ field_tick:
 	mov r15,__zero_reg__
 	ldi r30,lo8(32)
 	mov r8,r30
-.L36:
+.L44:
 	mov r19,r20
 	movw r30,r22
 	st Z,r9
 	lds r24,wolf_scene
 	cpse r24,__zero_reg__
-	rjmp .L35
-.L38:
+	rjmp .L43
+.L46:
 	subi r20,-1
 	sbci r21,-1
 	subi r22,-1
@@ -294,7 +385,7 @@ field_tick:
 	adiw r26,4
 	cpi r20,2
 	cpc r21,__zero_reg__
-	brne .L36
+	brne .L44
 /* epilogue start */
 	adiw r28,8
 	in __tmp_reg__,__SREG__
@@ -320,7 +411,7 @@ field_tick:
 	pop r3
 	pop r2
 	ret
-.L35:
+.L43:
 	lds r24,wolf_players
 	ldi r25,0
 	mov r0,r20
@@ -332,42 +423,42 @@ field_tick:
 	dec r0
 	brpl 1b
 	sbrs r24,0
-	rjmp .L38
+	rjmp .L46
 	ldi r18,lo8(2)
 	cp r5,r18
-	breq .L38
+	breq .L46
 	tst r6
-	breq .L39
+	breq .L47
 	movw r24,r20
 	subi r24,lo8(-(wolf_game+1426))
 	sbci r25,hi8(-(wolf_game+1426))
 	movw r30,r24
 	ld r24,Z
 	cpi r24,lo8(27)
-	brsh .L38
-	rjmp .L40
-.L39:
+	brsh .L46
+	rjmp .L48
+.L47:
 	ldi r31,lo8(26)
 	cp r31,r7
-	brlo .L38
-.L40:
+	brlo .L46
+.L48:
 	movw r30,r2
 	ld r24,Z
 	ldd r18,Z+1
 	lds r25,wolf_net_state
 	tst r25
-	breq .L41
+	breq .L49
 	ld r24,X
 	adiw r26,1
 	ld r18,X
 	sbiw r26,1
 	lds r25,wolf_net_local
 	cpse r25,r19
-	rjmp .L41
+	rjmp .L49
 	movw r30,r16
 	ld r24,Z
 	ldd r18,Z+1
-.L41:
+.L49:
 	ldi r25,0
 	adiw r24,7
 	asr r25
@@ -411,13 +502,13 @@ field_tick:
 	brpl 1b
 	mov r12,r31
 	adiw r24,3
-.L42:
+.L50:
 	mov r18,r13
 	ldi r19,0
 	cp r24,r18
 	cpc r25,r19
 	brge .+2
-	rjmp .L38
+	rjmp .L46
 	subi r18,lo8(-(wolf_overlay))
 	sbci r19,hi8(-(wolf_overlay))
 	movw r30,r18
@@ -425,18 +516,17 @@ field_tick:
 	or r11,r12
 	st Z,r11
 	inc r13
-	rjmp .L42
+	rjmp .L50
 	.size	field_tick, .-field_tick
 	.section	.text.read_file,"ax",@progbits
 	.type	read_file, @function
 read_file:
-	push r16
-	push r17
-	push r28
-	push r29
-	rcall .
-	in r28,__SP_L__
-	in r29,__SP_H__
+	ldi r26,lo8(2)
+	ldi r27,0
+	ldi r30,lo8(gs(1f))
+	ldi r31,hi8(gs(1f))
+	jmp __prologue_saves__+((18 - 4) * 2)
+1:
 /* prologue: function */
 /* frame size = 2 */
 /* stack size = 6 */
@@ -450,26 +540,22 @@ read_file:
 	ldi r25,hi8(work)
 	call pf_read
 	or r24,r25
-	brne .L58
+	brne .L66
 	ldi r24,lo8(1)
 	ldd r18,Y+1
 	ldd r19,Y+2
 	cp r18,r16
 	cpc r19,r17
-	brne .L56
+	brne .L64
 	ldi r24,0
-	rjmp .L56
-.L58:
+	rjmp .L64
+.L66:
 	ldi r24,lo8(1)
-.L56:
+.L64:
 /* epilogue start */
-	pop __tmp_reg__
-	pop __tmp_reg__
-	pop r29
-	pop r28
-	pop r17
-	pop r16
-	ret
+	adiw r28,2
+	ldi r30, lo8(4)
+	jmp __epilogue_restores__ + ((18 - 4) * 2)
 	.size	read_file, .-read_file
 	.section	.text.pixel.constprop.5,"ax",@progbits
 	.type	pixel.constprop.5, @function
@@ -482,10 +568,10 @@ pixel.constprop.5:
 	lsr r30
 	lds r25,span_left
 	cp r30,r25
-	brlo .L59
+	brlo .L67
 	lds r18,span_right
 	cp r18,r30
-	brlo .L59
+	brlo .L67
 	ldi r31,0
 	sub r30,r25
 	sbc r31,__zero_reg__
@@ -493,16 +579,16 @@ pixel.constprop.5:
 	sbci r31,hi8(-(work))
 	ld r25,Z
 	sbrs r24,0
-	rjmp .L61
+	rjmp .L69
 	andi r25,lo8(-16)
 	ori r25,lo8(2)
 	st Z,r25
 	ret
-.L61:
+.L69:
 	andi r25,lo8(15)
 	ori r25,lo8(32)
 	st Z,r25
-.L59:
+.L67:
 	ret
 	.size	pixel.constprop.5, .-pixel.constprop.5
 	.section	.text.net_poll,"ax",@progbits
@@ -514,7 +600,7 @@ net_poll:
 .L__stack_usage = 0
 	lds r24,wolf_net_state
 	tst r24
-	breq .L62
+	breq .L70
 	call clock_fields
 	ldi r18,lo8(17)
 	movw r20,r24
@@ -523,57 +609,76 @@ net_poll:
 	mul r18,r21
 	add r25,r0
 	clr __zero_reg__
-	jmp WolfNetPoll
-.L62:
+	call WolfNetPoll
+.L70:
 	ret
 	.size	net_poll, .-net_poll
 	.section	.text.load_picture,"ax",@progbits
 	.type	load_picture, @function
 load_picture:
+	push r16
+	push r17
 	push r28
 	push r29
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 2 */
-.L__stack_usage = 2
+/* stack size = 4 */
+.L__stack_usage = 4
 	subi r23,14
 	sbci r24,-1
 	sbci r25,-1
 	call pf_lseek
 	or r24,r25
-	brne .L69
+	breq .+2
+	rjmp .L81
 	ldi r28,0
 	ldi r29,0
-.L67:
+.L79:
 	ldi r24,lo8(64)
 	ldi r25,0
 	call read_file
 	tst r24
-	breq .L66
-.L68:
+	breq .L77
+.L80:
 	ldi r28,lo8(6)
-	rjmp .L65
-.L66:
-	mov r23,r28
-	lsl r23
+	rjmp .L76
+.L77:
+	movw r16,r28
+	mov r17,r16
+	clr r16
+	lsl r17
 	ldi r18,lo8(64)
 	ldi r19,0
 	ldi r20,lo8(work)
 	ldi r21,hi8(work)
-	ldi r22,0
+	movw r22,r16
 	ldi r24,0
 	call SpiRamWriteFrom
+	mov r24,r28
+	subi r24,lo8(-(-8))
+	cpi r24,lo8(72)
+	brsh .L78
+	movw r22,r16
+	subi r22,-64
+	sbci r23,-1
+	ldi r18,lo8(64)
+	ldi r19,0
+	ldi r20,lo8(work)
+	ldi r21,hi8(work)
+	ldi r24,0
+	call SpiRamWriteFrom
+.L78:
 	call net_poll
 	adiw r28,1
 	cpi r28,112
 	cpc r29,__zero_reg__
-	brne .L67
+	brne .L79
 	ldi r24,lo8(16)
 	ldi r25,0
 	call read_file
 	mov r28,r24
 	cpse r24,__zero_reg__
-	rjmp .L68
+	rjmp .L80
 	ldi r24,lo8(16)
 	ldi r30,lo8(work)
 	ldi r31,hi8(work)
@@ -591,14 +696,16 @@ load_picture:
 	sts video_bank,__zero_reg__
 	ldi r24,lo8(-88)
 	sts video_row_limit,r24
-	rjmp .L65
-.L69:
+	rjmp .L76
+.L81:
 	ldi r28,lo8(5)
-.L65:
+.L76:
 	mov r24,r28
 /* epilogue start */
 	pop r29
 	pop r28
+	pop r17
+	pop r16
 	ret
 	.size	load_picture, .-load_picture
 	.section	.text.load_audio,"ax",@progbits
@@ -614,21 +721,21 @@ load_audio:
 	sts wolf_audio_ready,__zero_reg__
 	sts wolf_audio_loaded,__zero_reg__
 	ldi r22,0
-	ldi r23,lo8(48)
-	ldi r24,lo8(5)
+	ldi r23,lo8(-58)
+	ldi r24,lo8(8)
 	ldi r25,0
 	call pf_lseek
 	or r24,r25
-	brne .L74
+	brne .L86
 	ldi r16,0
 	ldi r17,lo8(-96)
-.L73:
+.L85:
 	ldi r24,lo8(64)
 	ldi r25,0
 	call read_file
 	mov r28,r24
 	cpse r24,__zero_reg__
-	rjmp .L75
+	rjmp .L87
 	ldi r18,lo8(64)
 	ldi r19,0
 	ldi r20,lo8(work)
@@ -642,16 +749,16 @@ load_audio:
 	cp r16,__zero_reg__
 	ldi r24,-40
 	cpc r17,r24
-	brne .L73
+	brne .L85
 	ldi r24,lo8(1)
 	sts wolf_audio_loaded,r24
-	rjmp .L72
-.L74:
+	rjmp .L84
+.L86:
 	ldi r28,lo8(5)
-	rjmp .L72
-.L75:
+	rjmp .L84
+.L87:
 	ldi r28,lo8(6)
-.L72:
+.L84:
 	mov r24,r28
 /* epilogue start */
 	pop r28
@@ -659,6 +766,285 @@ load_audio:
 	pop r16
 	ret
 	.size	load_audio, .-load_audio
+	.section	.text.show_card,"ax",@progbits
+	.type	show_card, @function
+show_card:
+	ldi r26,lo8(2)
+	ldi r27,0
+	ldi r30,lo8(gs(1f))
+	ldi r31,hi8(gs(1f))
+	jmp __prologue_saves__+((18 - 7) * 2)
+1:
+/* prologue: function */
+/* frame size = 2 */
+/* stack size = 9 */
+.L__stack_usage = 9
+	mov r15,r24
+	sts video_ready,__zero_reg__
+	sts wolf_scene,__zero_reg__
+	ldi r24,0
+	call WolfAudioMusic
+	tst r15
+	breq .L112
+	mov r26,r15
+	ldi r27,0
+	sbiw r26,1
+	ldi r18,0
+	ldi r19,lo8(30)
+	call __usmulhisi3
+	subi r23,-2
+	sbci r24,-5
+	sbci r25,-1
+	rjmp .L90
+.L112:
+	ldi r22,0
+	ldi r23,0
+	movw r24,r22
+.L90:
+	call load_picture
+	sts wolf_error,r24
+	cpse r15,__zero_reg__
+	rjmp .L91
+	ldi r24,lo8(8)
+	ldi r30,lo8(old_dirty)
+	ldi r31,hi8(old_dirty)
+	movw r26,r30
+	0:
+	st X+,__zero_reg__
+	dec r24
+	brne 0b
+	ldi r24,lo8(33)
+	call WolfAudioMusic
+	rjmp .L92
+.L91:
+	lds r13,wolf_hud_front
+	ldi r24,lo8(1)
+	eor r13,r24
+	brne .L113
+	ldi r16,lo8(wolf_hud0)
+	ldi r17,hi8(wolf_hud0)
+	rjmp .L93
+.L113:
+	ldi r16,lo8(wolf_hud1)
+	ldi r17,hi8(wolf_hud1)
+.L93:
+	movw r20,r28
+	subi r20,-1
+	sbci r21,-1
+	ldi r22,lo8(8)
+	ldi r23,0
+	ldi r24,lo8(old_dirty)
+	ldi r25,hi8(old_dirty)
+	call pf_read
+	or r24,r25
+	breq .L94
+.L96:
+	ldi r24,lo8(6)
+	sts wolf_error,r24
+	rjmp .L95
+.L94:
+	ldd r24,Y+1
+	ldd r25,Y+2
+	sbiw r24,8
+	brne .L96
+	movw r20,r28
+	subi r20,-1
+	sbci r21,-1
+	ldi r22,lo8(84)
+	ldi r23,0
+	movw r24,r16
+	call pf_read
+	or r24,r25
+	brne .L96
+	ldd r24,Y+1
+	ldd r25,Y+2
+	cpi r24,84
+	cpc r25,__zero_reg__
+	brne .L96
+.L95:
+	sts old_dirty,r15
+	ldi r27,lo8(14)
+	cpse r15,r27
+	rjmp .L97
+	ldi r24,lo8(1)
+	call score_bonus
+	ldi r25,lo8(6)
+	mov r14,r25
+	rjmp .L98
+.L97:
+	ldi r30,lo8(25)
+	cpse r15,r30
+	rjmp .L99
+	lds r24,wolf_game+334
+	subi r24,lo8(-(6))
+	call score_bonus
+	ldi r24,lo8(34)
+	mov r14,r24
+.L98:
+	lds r20,wolf_game+402
+	mov r22,r14
+	movw r24,r16
+	call hud_bcd
+	ldi r22,lo8(2)
+	add r22,r14
+	lds r20,wolf_game+401
+	movw r24,r16
+	call hud_bcd
+	ldi r22,lo8(4)
+	add r22,r14
+	lds r20,wolf_game+400
+	movw r24,r16
+	call hud_bcd
+	ldi r31,lo8(25)
+	cpse r15,r31
+	rjmp .L99
+	lds r25,wolf_game+334
+	ldi r24,lo8(6)
+	add r24,r25
+	subi r25,lo8(-(1))
+	movw r26,r16
+	adiw r26,8
+	st X,r25
+	sbiw r26,8
+	ldi r22,lo8(10)
+	call __udivmodqi4
+	subi r24,lo8(-(1))
+	adiw r26,16
+	st X,r24
+	sbiw r26,16
+	subi r25,lo8(-(1))
+	adiw r26,17
+	st X,r25
+	rjmp .L100
+.L99:
+	ldi r27,lo8(20)
+	cpse r15,r27
+	rjmp .L101
+	lds r24,wolf_game+334
+	subi r24,lo8(-(1))
+	movw r30,r16
+	std Z+49,r24
+	rjmp .L100
+.L101:
+	ldi r31,lo8(29)
+	cpse r15,r31
+	rjmp .L100
+	lds r24,wolf_players
+	cpi r24,lo8(2)
+	breq .L114
+	ldi r24,lo8(2)
+	rjmp .L102
+.L114:
+	ldi r24,lo8(3)
+.L102:
+	movw r26,r16
+	adiw r26,1
+	st X,r24
+	sbiw r26,1
+	lds r24,wolf_game+280
+	subi r24,lo8(-(1))
+	adiw r26,9
+	st X,r24
+	sbiw r26,9
+	lds r24,wolf_game+281
+	subi r24,lo8(-(1))
+	adiw r26,20
+	st X,r24
+	sbiw r26,20
+	lds r24,wolf_players
+	cpi r24,lo8(3)
+	brne .L103
+	lds r24,wolf_game+1416
+	subi r24,lo8(-(1))
+	adiw r26,37
+	st X,r24
+	sbiw r26,37
+	lds r24,wolf_game+1417
+	subi r24,lo8(-(1))
+	adiw r26,48
+	st X,r24
+	rjmp .L100
+.L103:
+	movw r30,r16
+	adiw r30,28
+	ldi r24,lo8(28)
+	movw r26,r30
+	0:
+	st X+,__zero_reg__
+	dec r24
+	brne 0b
+.L100:
+	sts wolf_hud_front,r13
+	ldi r24,lo8(16)
+	sts video_row_base,r24
+	sts video_high,r24
+	ldi r24,lo8(-96)
+	sts video_row_limit,r24
+	lds r24,old_dirty+6
+	tst r24
+	breq .L105
+	ldi r22,0
+	ldi r23,lo8(90)
+	ldi r24,lo8(8)
+	ldi r25,0
+	call pf_lseek
+	or r24,r25
+	breq .L106
+	ldi r24,lo8(5)
+	sts wolf_error,r24
+.L106:
+	ldi r16,0
+	ldi r17,0
+.L108:
+	ldi r24,lo8(64)
+	ldi r25,0
+	call read_file
+	tst r24
+	breq .L107
+	ldi r24,lo8(6)
+	sts wolf_error,r24
+	rjmp .L105
+.L107:
+	ldi r18,lo8(64)
+	ldi r19,0
+	ldi r20,lo8(work)
+	ldi r21,hi8(work)
+	movw r22,r16
+	ldi r24,lo8(1)
+	call SpiRamWriteFrom
+	call net_poll
+	subi r16,-64
+	sbci r17,-1
+	cpi r16,-64
+	ldi r27,107
+	cpc r17,r27
+	brne .L108
+.L105:
+	sts old_dirty+8+1,__zero_reg__
+	sts old_dirty+8,__zero_reg__
+	lds r24,old_dirty+7
+	cpi r24,lo8(-1)
+	brne .L110
+	ldi r24,0
+.L110:
+	call WolfAudioMusic
+.L92:
+	ldi r24,lo8(1)
+	sts back_buffer,r24
+	lds r25,input_write
+	sts input_read,r25
+	sts schedule_reset,r24
+	sts wolf_audio_ready,__zero_reg__
+	lds r25,wolf_error
+	cpse r25,__zero_reg__
+	ldi r24,0
+.L111:
+	sts video_ready,r24
+/* epilogue start */
+	adiw r28,2
+	ldi r30, lo8(7)
+	jmp __epilogue_restores__ + ((18 - 7) * 2)
+	.size	show_card, .-show_card
 	.section	.text.hud,"ax",@progbits
 	.type	hud, @function
 hud:
@@ -676,103 +1062,56 @@ hud:
 	lds r17,wolf_hud_front
 	ldi r24,lo8(1)
 	eor r17,r24
-	brne .L106
+	brne .L147
 	ldi r28,lo8(wolf_hud0)
 	ldi r29,hi8(wolf_hud0)
-	rjmp .L78
-.L106:
+	rjmp .L124
+.L147:
 	ldi r28,lo8(wolf_hud1)
 	ldi r29,hi8(wolf_hud1)
-.L78:
+.L124:
 	ldi r24,lo8(84)
 	movw r26,r28
 	0:
 	st X+,__zero_reg__
 	dec r24
 	brne 0b
-	lds r24,wolf_scene
-	cpse r24,__zero_reg__
-	rjmp .L79
-	lds r24,wolf_game+64
-	cpi r24,lo8(2)
-	brne .L79
-	lds r24,wolf_game+280
-	cpse r24,__zero_reg__
-	rjmp .L80
-	lds r24,wolf_game+281
-	tst r24
-	breq .L81
-.L80:
-	ldi r20,lo8(__c.2715)
-	ldi r21,hi8(__c.2715)
-	ldi r22,0
-	movw r24,r28
-	call hud_text
-	ldi r20,lo8(__c.2717)
-	ldi r21,hi8(__c.2717)
-	ldi r22,lo8(28)
-	movw r24,r28
-	call hud_text
-	ldi r20,lo8(__c.2719)
-	ldi r21,hi8(__c.2719)
-	ldi r22,lo8(56)
-	movw r24,r28
-	call hud_text
-	rjmp .L105
-.L81:
-	ldi r20,lo8(__c.2721)
-	ldi r21,hi8(__c.2721)
-	ldi r22,0
-	movw r24,r28
-	call hud_text
-	ldi r20,lo8(__c.2723)
-	ldi r21,hi8(__c.2723)
-	ldi r22,lo8(28)
-	movw r24,r28
-	call hud_text
-	ldi r20,lo8(__c.2725)
-	ldi r21,hi8(__c.2725)
-	ldi r22,lo8(56)
-	movw r24,r28
-	call hud_text
-	rjmp .L105
-.L79:
-	ldi r20,lo8(__c.2727)
-	ldi r21,hi8(__c.2727)
+	ldi r20,lo8(__c.2775)
+	ldi r21,hi8(__c.2775)
 	ldi r22,0
 	movw r24,r28
 	call hud_text
 	lds r24,wolf_players
 	cpi r24,lo8(2)
-	breq .L107
+	breq .L148
 	ldi r24,lo8(2)
-	rjmp .L84
-.L107:
+	rjmp .L125
+.L148:
 	ldi r24,lo8(3)
-.L84:
+.L125:
 	std Y+1,r24
 	lds r24,wolf_players
 	ldi r25,lo8(1)
 	cpi r24,lo8(2)
-	breq .L85
+	breq .L126
 	ldi r25,0
-.L85:
+.L126:
 	lds r24,wolf_players
 	cpi r24,lo8(3)
-	brne .L86
+	brne .L127
 	lds r18,wolf_game+1426
-	rjmp .L87
-.L86:
+	rjmp .L128
+.L127:
 	lds r18,wolf_game+261
-.L87:
+.L128:
 	cpi r18,lo8(27)
-	brsh .L108
+	brsh .L149
 	ldi r24,lo8(27)
 	sub r24,r18
-	rjmp .L88
-.L108:
+	rjmp .L129
+.L149:
 	ldi r24,0
-.L88:
+.L129:
 	lsl r25
 	lsl r25
 	subi r25,lo8(-(37))
@@ -781,18 +1120,18 @@ hud:
 	movw r20,r28
 	subi r20,-12
 	sbci r21,-1
-.L90:
+.L131:
 	mov r18,r24
 	cpi r24,lo8(4)
-	brlo .L89
+	brlo .L130
 	ldi r18,lo8(3)
-.L89:
+.L130:
 	sub r24,r18
 	add r18,r25
 	st Z+,r18
 	cp r30,r20
 	cpc r31,r21
-	brne .L90
+	brne .L131
 	lds r13,wolf_game+281
 	lds r15,wolf_game+280
 	lds r20,wolf_game+278
@@ -820,8 +1159,8 @@ hud:
 	inc r13
 	movw r30,r14
 	st Z,r13
-	ldi r20,lo8(__c.2729)
-	ldi r21,hi8(__c.2729)
+	ldi r20,lo8(__c.2777)
+	ldi r21,hi8(__c.2777)
 	ldi r22,lo8(52)
 	movw r24,r28
 	call hud_text
@@ -831,38 +1170,38 @@ hud:
 	lds r24,wolf_players
 	cpi r24,lo8(3)
 	breq .+2
-	rjmp .L91
-	ldi r20,lo8(__c.2731)
-	ldi r21,hi8(__c.2731)
+	rjmp .L132
+	ldi r20,lo8(__c.2779)
+	ldi r21,hi8(__c.2779)
 	ldi r22,lo8(14)
 	movw r24,r28
 	call hud_text
 	lds r25,wolf_game+1427
 	cpi r25,lo8(27)
-	brsh .L109
+	brsh .L150
 	ldi r24,lo8(27)
 	sub r24,r25
-	rjmp .L92
-.L109:
+	rjmp .L133
+.L150:
 	ldi r24,0
-.L92:
+.L133:
 	movw r30,r28
 	adiw r30,17
 	movw r18,r28
 	subi r18,-26
 	sbci r19,-1
-.L94:
+.L135:
 	mov r25,r24
 	cpi r24,lo8(4)
-	brlo .L93
+	brlo .L134
 	ldi r25,lo8(3)
-.L93:
+.L134:
 	sub r24,r25
 	subi r25,lo8(-(41))
 	st Z+,r25
 	cp r18,r30
 	cpc r19,r31
-	brne .L94
+	brne .L135
 	lds r13,wolf_game+1417
 	lds r12,wolf_game+1416
 	lds r20,wolf_game+1415
@@ -894,25 +1233,25 @@ hud:
 	adiw r30,1
 	inc r13
 	st Z,r13
-.L91:
+.L132:
 	lds r24,wolf_game+258
 	cpi r24,lo8(4)
-	brlo .L95
-	ldi r20,lo8(__c.2733)
-	ldi r21,hi8(__c.2733)
+	brlo .L136
+	ldi r20,lo8(__c.2781)
+	ldi r21,hi8(__c.2781)
 	ldi r22,lo8(66)
 	movw r24,r28
 	call hud_text
 	lds r24,wolf_game+258
 	cpi r24,lo8(4)
-	breq .L110
+	breq .L151
 	ldi r24,lo8(78)
 	ldi r25,lo8(-63)
-	rjmp .L96
-.L110:
+	rjmp .L137
+.L151:
 	ldi r24,lo8(76)
 	ldi r25,lo8(-63)
-.L96:
+.L137:
 	movw r30,r28
 	subi r30,-67
 	sbci r31,-1
@@ -922,11 +1261,11 @@ hud:
 	ld r24,X
 	subi r24,lo8(-(1))
 	st Z,r24
-.L95:
+.L136:
 	lds r24,wolf_game+64
 	tst r24
 	brne .+2
-	rjmp .L98
+	rjmp .L139
 	ldi r25,lo8(28)
 	movw r30,r28
 	adiw r30,28
@@ -946,52 +1285,52 @@ hud:
 	dec r25
 	brne 0b
 	cpi r24,lo8(1)
-	breq .L111
-	ldi r20,lo8(__c.2737)
-	ldi r21,hi8(__c.2737)
-	rjmp .L99
-.L111:
-	ldi r20,lo8(__c.2735)
-	ldi r21,hi8(__c.2735)
-.L99:
+	breq .L152
+	ldi r20,lo8(__c.2785)
+	ldi r21,hi8(__c.2785)
+	rjmp .L140
+.L152:
+	ldi r20,lo8(__c.2783)
+	ldi r21,hi8(__c.2783)
+.L140:
 	ldi r22,lo8(56)
 	movw r24,r28
 	call hud_text
 	lds r24,wolf_game+64
 	cpi r24,lo8(1)
-	brne .L100
+	brne .L141
 	lds r24,wolf_game+258
 	cpi r24,lo8(4)
-	brne .L100
+	brne .L141
 	lds r24,wolf_game+332
 	cpse r24,__zero_reg__
-	rjmp .L100
+	rjmp .L141
 	ldi r24,lo8(28)
 	movw r26,r12
 	0:
 	st X+,__zero_reg__
 	dec r24
 	brne 0b
-	ldi r20,lo8(__c.2739)
-	ldi r21,hi8(__c.2739)
+	ldi r20,lo8(__c.2787)
+	ldi r21,hi8(__c.2787)
 	ldi r22,lo8(56)
 	movw r24,r28
 	call hud_text
-.L100:
+.L141:
 	lds r24,wolf_game+64
 	cpi r24,lo8(1)
-	brne .L98
+	brne .L139
 	lds r24,wolf_game+258
 	cpi r24,lo8(5)
-	brne .L98
+	brne .L139
 	ldi r24,lo8(28)
 	movw r30,r12
 	0:
 	st Z+,__zero_reg__
 	dec r24
 	brne 0b
-	ldi r20,lo8(__c.2741)
-	ldi r21,hi8(__c.2741)
+	ldi r20,lo8(__c.2789)
+	ldi r21,hi8(__c.2789)
 	ldi r22,lo8(56)
 	movw r24,r28
 	call hud_text
@@ -999,43 +1338,43 @@ hud:
 	subi r24,lo8(-(1))
 	movw r26,r14
 	st X,r24
-.L98:
+.L139:
 	lds r24,wolf_net_state
 	tst r24
-	breq .L102
+	breq .L143
 	lds r24,wolf_net_state
 	cpi r24,lo8(5)
-	breq .L112
+	breq .L153
 	lds r24,wolf_net_state
 	cpi r24,lo8(6)
-	breq .L113
-	ldi r20,lo8(__c.2747)
-	ldi r21,hi8(__c.2747)
-	rjmp .L103
-.L112:
-	ldi r20,lo8(__c.2743)
-	ldi r21,hi8(__c.2743)
-	rjmp .L103
-.L113:
-	ldi r20,lo8(__c.2745)
-	ldi r21,hi8(__c.2745)
-.L103:
+	breq .L154
+	ldi r20,lo8(__c.2795)
+	ldi r21,hi8(__c.2795)
+	rjmp .L144
+.L153:
+	ldi r20,lo8(__c.2791)
+	ldi r21,hi8(__c.2791)
+	rjmp .L144
+.L154:
+	ldi r20,lo8(__c.2793)
+	ldi r21,hi8(__c.2793)
+.L144:
 	lds r24,wolf_game+64
 	cpse r24,__zero_reg__
-	rjmp .L114
+	rjmp .L155
 	ldi r22,lo8(38)
-	rjmp .L104
-.L114:
+	rjmp .L145
+.L155:
 	ldi r22,lo8(48)
-.L104:
+.L145:
 	movw r24,r28
 	call hud_text
-.L102:
+.L143:
 	lds r24,wolf_game+64
 	tst r24
-	breq .L105
-	ldi r20,lo8(__c.2749)
-	ldi r21,hi8(__c.2749)
+	breq .L146
+	ldi r20,lo8(__c.2797)
+	ldi r21,hi8(__c.2797)
 	ldi r22,lo8(28)
 	movw r24,r28
 	call hud_text
@@ -1051,7 +1390,7 @@ hud:
 	ldi r22,lo8(38)
 	movw r24,r28
 	call hud_bcd
-.L105:
+.L146:
 	sts wolf_hud_front,r17
 /* epilogue start */
 	pop r29
@@ -1097,10 +1436,10 @@ show_stage:
 	call pf_lseek
 	or r24,r25
 	breq .+2
-	rjmp .L127
+	rjmp .L168
 	mov r14,__zero_reg__
 	mov r15,__zero_reg__
-.L134:
+.L175:
 	movw r12,r14
 	mov r13,r12
 	clr r12
@@ -1112,12 +1451,12 @@ show_stage:
 	sbc r11,r26
 	ldi r28,0
 	ldi r29,0
-.L133:
+.L174:
 	ldi r24,lo8(64)
 	ldi r25,0
 	call read_file
 	cpse r24,__zero_reg__
-	rjmp .L150
+	rjmp .L191
 	ldi r18,lo8(64)
 	ldi r19,0
 	ldi r20,lo8(work)
@@ -1138,18 +1477,18 @@ show_stage:
 	movw r22,r28
 	cpi r28,-64
 	cpc r29,__zero_reg__
-	brlo .L131
+	brlo .L172
 	subi r22,-64
 	sbc r23,__zero_reg__
-.L131:
+.L172:
 	add r22,r10
 	adc r23,r11
 	ldi r24,lo8(1)
 	cpi r28,-64
 	cpc r29,__zero_reg__
-	brsh .L132
+	brsh .L173
 	ldi r24,0
-.L132:
+.L173:
 	ldi r18,lo8(64)
 	ldi r19,0
 	ldi r20,lo8(work)
@@ -1161,7 +1500,7 @@ show_stage:
 	cpi r28,64
 	ldi r18,1
 	cpc r29,r18
-	brne .L133
+	brne .L174
 	ldi r19,-1
 	sub r14,r19
 	sbc r15,r19
@@ -1169,12 +1508,12 @@ show_stage:
 	cp r14,r24
 	cpc r15,__zero_reg__
 	breq .+2
-	rjmp .L134
+	rjmp .L175
 	ldi r24,lo8(16)
 	ldi r25,0
 	call read_file
 	cpse r24,__zero_reg__
-	rjmp .L150
+	rjmp .L191
 	ldi r24,lo8(16)
 	ldi r30,lo8(work)
 	ldi r31,hi8(work)
@@ -1189,8 +1528,8 @@ show_stage:
 	ldi r19,lo8(80)
 	mov r12,r19
 	mov r13,__zero_reg__
-	rjmp .L137
-.L138:
+	rjmp .L178
+.L179:
 	ldi r18,lo8(64)
 	ldi r19,0
 	ldi r20,lo8(work)
@@ -1204,26 +1543,26 @@ show_stage:
 	adc r15,__zero_reg__
 	cp r28,r14
 	cpc r29,r15
-	breq .L151
-.L139:
+	breq .L192
+.L180:
 	ldi r24,lo8(64)
 	ldi r25,0
 	call read_file
 	tst r24
-	breq .L138
-.L150:
+	breq .L179
+.L191:
 	ldi r24,lo8(6)
 	sts wolf_error,r24
-	rjmp .L126
-.L151:
+	rjmp .L167
+.L192:
 	ldi r18,-1
 	sub r12,r18
 	sbc r13,r18
 	ldi r19,112
 	cp r12,r19
 	cpc r13,__zero_reg__
-	breq .L140
-.L137:
+	breq .L181
+.L178:
 	movw r24,r12
 	mov r25,r24
 	clr r24
@@ -1235,13 +1574,13 @@ show_stage:
 	sbc r15,r26
 	movw r28,r24
 	subi r29,-2
-	rjmp .L139
-.L140:
+	rjmp .L180
+.L181:
 	call load_audio
 	sts wolf_error,r24
 	lds r24,wolf_error
 	cpse r24,__zero_reg__
-	rjmp .L126
+	rjmp .L167
 	ldi r24,lo8(32)
 	ldi r25,lo8(1)
 	ldi r30,lo8(old_dirty)
@@ -1265,24 +1604,24 @@ show_stage:
 	ldi r24,lo8(1)
 	sts wolf_scene,r24
 	cpi r17,lo8(2)
-	breq .L144
+	breq .L185
 	ldi r24,lo8(120)
-	rjmp .L141
-.L144:
+	rjmp .L182
+.L185:
 	ldi r24,lo8(-96)
-.L141:
+.L182:
 	sts wolf_inputs,r24
 	ldi r24,lo8(72)
 	sts wolf_inputs+1,r24
 	sts wolf_inputs+2,__zero_reg__
 	sts wolf_inputs+3,__zero_reg__
 	cpi r17,lo8(2)
-	breq .L145
+	breq .L186
 	ldi r24,lo8(-96)
-	rjmp .L142
-.L145:
+	rjmp .L183
+.L186:
 	ldi r24,lo8(120)
-.L142:
+.L183:
 	sts wolf_inputs+4,r24
 	ldi r24,lo8(72)
 	sts wolf_inputs+5,r24
@@ -1303,11 +1642,11 @@ show_stage:
 	sts video_row_limit,r24
 	call hud
 	sts video_ready,r28
-	rjmp .L126
-.L127:
+	rjmp .L167
+.L168:
 	ldi r24,lo8(5)
 	sts wolf_error,r24
-.L126:
+.L167:
 /* epilogue start */
 	pop r29
 	pop r28
@@ -1325,19 +1664,21 @@ show_stage:
 	.section	.text.debug_action,"ax",@progbits
 	.type	debug_action, @function
 debug_action:
+	push r28
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
+/* stack size = 1 */
+.L__stack_usage = 1
 	lds r25,wolf_scene
 	cpse r25,__zero_reg__
-	rjmp .L153
-	lds r18,wolf_game+64
-	cpi r18,lo8(2)
-	brne .L154
-.L153:
+	rjmp .L194
+	lds r25,old_dirty
+	tst r25
+	brne .+2
+	rjmp .L195
+.L194:
 	sbrs r24,5
-	rjmp .L155
+	rjmp .L196
 	lds r24,wolf_game+258
 	ldi r25,0
 	adiw r24,1
@@ -1345,76 +1686,305 @@ debug_action:
 	ldi r23,0
 	call __divmodhi4
 	mov r22,r24
-	rjmp .L160
-.L155:
+	rjmp .L210
+.L196:
 	mov r25,r24
 	andi r25,lo8(16)
 	sbrs r24,4
-	rjmp .L154
+	rjmp .L195
+	lds r24,wolf_scene
+	cpse r24,__zero_reg__
+	rjmp .L197
+	lds r28,wolf_players
+	ldi r24,lo8(wolf_game)
+	ldi r25,hi8(wolf_game)
+	call WolfGameContinue
+	cpse r24,__zero_reg__
+	rjmp .L198
+	lds r24,wolf_game+64
+	tst r24
+	breq .L198
+	lds r22,wolf_game+258
+	cpi r24,lo8(1)
+	brne .L199
+	cpi r22,lo8(5)
+	brne .L199
+	ldi r22,0
+.L199:
+	ldi r24,lo8(wolf_game)
+	ldi r25,hi8(wolf_game)
+	call WolfGameInitStage
+.L198:
+	mov r24,r28
+	call show_stage
+	ldi r25,lo8(1)
+	rjmp .L195
+.L197:
 	lds r24,wolf_game+64
 	cpi r24,lo8(2)
-	brne .L156
+	brne .L200
 	lds r22,wolf_game+258
-.L160:
+.L210:
 	ldi r24,lo8(wolf_game)
 	ldi r25,hi8(wolf_game)
 	call WolfGameInitStage
 	lds r24,wolf_players
 	call show_stage
 	ldi r25,lo8(1)
-	rjmp .L154
-.L156:
+	rjmp .L195
+.L200:
 	sts wolf_game+1427,__zero_reg__
 	sts wolf_game+1426,__zero_reg__
 	sts wolf_game+262,__zero_reg__
 	sts wolf_game+261,__zero_reg__
 	ldi r25,0
-.L154:
+.L195:
 	mov r24,r25
+/* epilogue start */
+	pop r28
 	ret
 	.size	debug_action, .-debug_action
-	.section	.text.start_stage,"ax",@progbits
-	.type	start_stage, @function
-start_stage:
+	.section	.text.play_sample,"ax",@progbits
+	.type	play_sample, @function
+play_sample:
+	push r16
+	push r17
 	push r28
+	push r29
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 1 */
-.L__stack_usage = 1
-	mov r28,r24
+/* stack size = 4 */
+.L__stack_usage = 4
+	movw r18,r24
 	lds r24,wolf_scene
 	cpse r24,__zero_reg__
-	rjmp .L162
-	lds r24,wolf_game+64
-	cpi r24,lo8(2)
-	breq .L162
+	rjmp .L212
+	lds r24,old_dirty
+	tst r24
+	brne .+2
+	rjmp .L212
+	andi r20,lo8(5)
+	breq .+2
+	rjmp .L213
+	lds r18,old_dirty+2
+	lds r19,old_dirty+2+1
+	cp r18,__zero_reg__
+	cpc r19,__zero_reg__
+	brne .L214
+.L217:
+	lds r24,old_dirty+6
+	cpse r24,__zero_reg__
+	rjmp .L215
+	rjmp .L211
+.L214:
+	lds r24,old_dirty+4
+	lds r25,old_dirty+4+1
+	adiw r24,1
+	sts old_dirty+4+1,r25
+	sts old_dirty+4,r24
+	cp r24,r18
+	cpc r25,r19
+	brlo .L217
+	rjmp .L213
+.L215:
+	lds r24,old_dirty+4
+	sbrc r24,0
+	rjmp .L211
+.L221:
+	ldi r24,lo8(1)
+	call card_read
+	lds r28,work
+	cpi r28,lo8(-2)
+	brlo .L218
+	cpi r28,lo8(-2)
+	brne .L219
+	sts old_dirty+6,__zero_reg__
+	rjmp .L219
+.L218:
+	ldi r24,lo8(2)
+	call card_read
+	lds r29,work
+	lds r16,work+1
+	mov r24,r16
+	call card_read
+	ldi r17,0
+	mov r18,r28
+	ldi r19,0
+	mov r19,r18
+	clr r18
+	lsl r19
+	lds r24,back_buffer
+	cpse r24,__zero_reg__
+	rjmp .L235
+	ldi r22,0
+	ldi r23,0
+	rjmp .L220
+.L235:
+	ldi r22,lo8(64)
+	ldi r23,0
+.L220:
+	add r18,r29
+	adc r19,__zero_reg__
+	movw r28,r18
+	add r28,r22
+	adc r29,r23
+	call bus_wait
+	ldi r24,lo8(1)
+	sts video_busy,r24
+	movw r18,r16
+	ldi r20,lo8(work)
+	ldi r21,hi8(work)
+	movw r22,r28
+	ldi r24,0
+	call SpiRamWriteFrom
+	sts video_busy,__zero_reg__
+	rjmp .L221
+.L219:
+	call bus_wait
+	lds r25,back_buffer
+	cpse r25,__zero_reg__
+	rjmp .L236
+	ldi r24,0
+	rjmp .L222
+.L236:
+	ldi r24,lo8(64)
+.L222:
+	sts video_xbyte,r24
+	ldi r24,lo8(1)
+	eor r24,r25
+	sts back_buffer,r24
+	rjmp .L211
+.L213:
+	lds r24,old_dirty+1
+	cpi r24,lo8(-1)
+	brne .L223
+	lds r24,wolf_players
+	call show_stage
+	rjmp .L211
+.L223:
+	cpi r24,lo8(-2)
+	brne .L224
+	lds r24,wolf_game+334
+	tst r24
+	brne .+2
+	rjmp .L239
+	lds r28,wolf_game+123
+	subi r28,lo8(-(1))
+	andi r28,lo8(3)
+	lds r16,wolf_game+400
+	lds r17,wolf_game+401
+	lds r29,wolf_game+402
 	ldi r24,lo8(wolf_game)
 	ldi r25,hi8(wolf_game)
 	call WolfGameInit
-	rjmp .L163
-.L162:
+	sts wolf_game+123,r28
+	sts wolf_game+400,r16
+	sts wolf_game+401,r17
+	sts wolf_game+402,r29
+	ldi r24,lo8(1)
+	call show_card
+	rjmp .L211
+.L224:
+	cpi r24,lo8(-3)
+	brne .L226
+	lds r24,wolf_game+258
+	cpi r24,lo8(5)
+	brne .L227
+	lds r24,wolf_game+334
+	cpi r24,lo8(4)
+	brsh .L237
+	cpi r24,lo8(2)
+	brsh .L238
+	subi r24,lo8(-(21))
+	rjmp .L234
+.L237:
+	ldi r24,lo8(24)
+	rjmp .L234
+.L238:
+	ldi r24,lo8(23)
+	rjmp .L234
+.L227:
 	ldi r24,lo8(wolf_game)
 	ldi r25,hi8(wolf_game)
 	call WolfGameContinue
-	cpse r24,__zero_reg__
-	rjmp .L163
+	lds r24,wolf_game+258
+	subi r24,lo8(-(2))
+	call show_card
+	rjmp .L211
+.L226:
+	cpi r24,lo8(-4)
+	brne .L229
+	lds r24,wolf_game+258
+	cpi r24,lo8(4)
+	brne .L230
+	lds r25,wolf_game+332
+	tst r25
+	breq .L239
+.L230:
+	subi r24,lo8(-(15))
+	rjmp .L234
+.L239:
+	ldi r24,lo8(28)
+	rjmp .L234
+.L229:
+	cpi r24,lo8(-5)
+	brne .L234
 	lds r22,wolf_game+258
-	lds r24,wolf_game+64
-	cpi r24,lo8(1)
-	brne .L164
-	cpi r22,lo8(5)
-	brne .L164
-	ldi r22,0
-.L164:
 	ldi r24,lo8(wolf_game)
 	ldi r25,hi8(wolf_game)
 	call WolfGameInitStage
-.L163:
-	mov r24,r28
+	lds r24,wolf_game+258
+	subi r24,lo8(-(2))
+	call show_card
+	rjmp .L211
+.L212:
+	lds r24,wolf_scene
+	tst r24
+	breq .L233
+	lds r25,wolf_game+64
+	ldi r24,lo8(-1)
+	add r24,r25
+	cpi r24,lo8(2)
+	brsh .L233
+	lds r24,wolf_game+500
+	tst r24
+	breq .L233
+	cpi r25,lo8(1)
+	breq .L240
+	lds r24,wolf_game+280
+	cpse r24,__zero_reg__
+	rjmp .L242
+	lds r24,wolf_game+281
+	cpse r24,__zero_reg__
+	rjmp .L242
+	ldi r24,lo8(27)
+	rjmp .L234
+.L240:
+	ldi r24,lo8(14)
+	rjmp .L234
+.L242:
+	ldi r24,lo8(26)
+.L234:
+	call show_card
+	rjmp .L211
+.L233:
+	mov r20,r22
+	movw r22,r18
+	ldi r24,lo8(wolf_game)
+	ldi r25,hi8(wolf_game)
+	call WolfGameSample
+	lds r24,wolf_game+1408
+	lds r25,wolf_game+1408+1
+	sts wolf_ticks+1,r25
+	sts wolf_ticks,r24
+.L211:
 /* epilogue start */
+	pop r29
 	pop r28
-	jmp show_stage
-	.size	start_stage, .-start_stage
+	pop r17
+	pop r16
+	ret
+	.size	play_sample, .-play_sample
 	.section	.text.sample_step,"ax",@progbits
 	.type	sample_step, @function
 sample_step:
@@ -1433,47 +2003,37 @@ sample_step:
 	breq .Lsample_work
 	ret
 .Lsample_work:
-	push r12
-	push r13
-	push r14
-	push r15
-	push r16
-	push r17
-	push r28
-	push r29
-	in r28,__SP_L__
-	in r29,__SP_H__
-	sbiw r28,8
-	in __tmp_reg__,__SREG__
-	cli
-	out __SP_H__,r29
-	out __SREG__,__tmp_reg__
-	out __SP_L__,r28
+	ldi r26,lo8(8)
+	ldi r27,0
+	ldi r30,lo8(gs(1f))
+	ldi r31,hi8(gs(1f))
+	jmp __prologue_saves__+((18 - 7) * 2)
+1:
 /* prologue: function */
 /* frame size = 8 */
-/* stack size = 16 */
-.L__stack_usage = 16
-	clr r13
-	inc r13
+/* stack size = 15 */
+.L__stack_usage = 15
+	clr r15
+	inc r15
 	ldi r24,lo8(17)
-	mov r12,r24
-.L169:
+	mov r14,r24
+.L253:
 	lds r25,input_read
 	lds r24,input_write
 	cp r25,r24
 	brne .+2
-	rjmp .L270
+	rjmp .L322
 	lds r24,input_write
 	sub r24,r25
 	cpi r24,lo8(5)
-	brlo .L170
+	brlo .L254
 	lds r24,input_write
 	subi r24,lo8(-(-4))
 	sts input_read,r24
 	lds r24,wolf_lost_inputs
 	subi r24,lo8(-(1))
 	sts wolf_lost_inputs,r24
-.L170:
+.L254:
 	lds r24,input_read
 	mov r30,r24
 	andi r30,lo8(3)
@@ -1499,105 +2059,93 @@ sample_step:
 	and r17,r24
 	sts old_buttons,r24
 	ldd r24,Y+7
-	lds r15,old_buttons+1
-	com r15
-	and r15,r24
+	lds r16,old_buttons+1
+	com r16
+	and r16,r24
 	sts old_buttons+1,r24
-	mov r14,r17
-	or r14,r15
-	sbrs r14,3
-	rjmp .L171
+	mov r13,r17
+	or r13,r16
+	sbrs r13,3
+	rjmp .L255
 	lds r24,wolf_net_state
 	cpse r24,__zero_reg__
-	rjmp .L172
-	lds r24,wolf_scene
-	cpse r24,__zero_reg__
-	rjmp .L173
-	ldi r24,lo8(3)
-	call start_stage
-.L173:
+	rjmp .L256
 	bst r17,3
 	clr r24
 	bld r24,0
-	eor r24,r13
+	eor r24,r15
 	sts wolf_net_port,r24
 	sts network_started,__zero_reg__
 	call clock_fields
 	movw r18,r24
-	mul r12,r18
+	mul r14,r18
 	movw r24,r0
-	mul r12,r19
+	mul r14,r19
 	add r25,r0
 	clr __zero_reg__
 	call WolfNetStart
-	rjmp .L171
-.L172:
+	rjmp .L255
+.L256:
 	call WolfNetStop
 	sts wolf_game+1414,__zero_reg__
-.L171:
+.L255:
 	lds r24,wolf_mouse_ports
 	sbrs r24,0
-	rjmp .L213
-	ldd r24,Y+3
-	andi r24,lo8(3)
-	ldi r16,lo8(1)
-	cpi r24,lo8(3)
-	breq .L174
-.L213:
-	ldi r16,0
-.L174:
-	lds r24,wolf_mouse_ports
-	sbrs r24,1
-	rjmp .L176
-	ldd r24,Y+7
-	andi r24,lo8(3)
-	cpi r24,lo8(3)
-	brne .L176
-	ori r16,lo8(2)
-	rjmp .L177
-.L176:
-	tst r16
-	breq .L178
-.L177:
-	lds r24,mouse_chord
-	cpi r24,lo8(60)
-	brsh .L180
-	subi r24,lo8(-(1))
-	sts mouse_chord,r24
-	cpi r24,lo8(60)
-	brne .L180
-	lds r24,wolf_net_state
-	cpse r24,__zero_reg__
-	rjmp .L182
-	lds r24,wolf_scene
-	cpse r24,__zero_reg__
-	rjmp .L183
-	ldi r24,lo8(3)
-	call start_stage
-.L183:
-	andi r16,lo8(1)
-	eor r16,r13
-	sts wolf_net_port,r16
+	rjmp .L290
+	ldd r25,Y+3
+	andi r25,lo8(3)
+	ldi r24,lo8(1)
+	cpi r25,lo8(3)
+	breq .L257
+.L290:
+	ldi r24,0
+.L257:
+	lds r25,wolf_mouse_ports
+	sbrs r25,1
+	rjmp .L259
+	ldd r25,Y+7
+	andi r25,lo8(3)
+	cpi r25,lo8(3)
+	brne .L259
+	ori r24,lo8(2)
+	rjmp .L260
+.L259:
+	tst r24
+	breq .L261
+.L260:
+	lds r25,mouse_chord
+	cpi r25,lo8(60)
+	brsh .L263
+	subi r25,lo8(-(1))
+	sts mouse_chord,r25
+	cpi r25,lo8(60)
+	brne .L263
+	lds r25,wolf_net_state
+	cpse r25,__zero_reg__
+	rjmp .L265
+	andi r24,lo8(1)
+	eor r24,r15
+	sts wolf_net_port,r24
 	sts network_started,__zero_reg__
 	call clock_fields
 	movw r18,r24
-	mul r12,r18
+	mul r14,r18
 	movw r24,r0
-	mul r12,r19
+	mul r14,r19
 	add r25,r0
 	clr __zero_reg__
 	call WolfNetStart
-	rjmp .L180
-.L182:
+	rjmp .L263
+.L265:
 	call WolfNetStop
 	sts wolf_game+1414,__zero_reg__
-	rjmp .L180
-.L178:
+	rjmp .L263
+.L261:
 	sts mouse_chord,__zero_reg__
-.L180:
+.L263:
 	lds r24,wolf_net_state
 	cpse r24,__zero_reg__
-	rjmp .L169
+	rjmp .L253
 	ldi r24,lo8(8)
 	movw r30,r28
 	adiw r30,1
@@ -1608,87 +2156,65 @@ sample_step:
 	st X+,r0
 	dec r24
 	brne 0b
-	mov r24,r14
+	mov r24,r13
 	call debug_action
 	cpse r24,__zero_reg__
-	rjmp .L169
-	lds r25,wolf_scene
-	lds r24,wolf_game+64
-	cpse r25,__zero_reg__
-	rjmp .L187
-	mov r25,r14
-	andi r25,lo8(5)
-	breq .L187
-	cpi r24,lo8(2)
-	brne .L267
+	rjmp .L253
+	lds r24,wolf_scene
+	cpse r24,__zero_reg__
 	rjmp .L269
-.L187:
-	lds r25,wolf_scene
-	cpse r25,__zero_reg__
-	rjmp .L190
-	cpi r24,lo8(2)
-	breq .+2
-	rjmp .L169
-	rjmp .L264
-.L190:
-	tst r24
-	breq .L192
-.L264:
-	lds r24,wolf_game+500
-	tst r24
-	breq .L194
-	mov r24,r14
+	lds r24,old_dirty
+	cpse r24,__zero_reg__
+	rjmp .L269
+	mov r24,r13
 	andi r24,lo8(5)
-	breq .L194
-.L269:
-	lds r24,wolf_players
-	cpi r24,lo8(3)
-	breq .L196
-.L267:
+	brne .+2
+	rjmp .L253
+	ldi r24,lo8(wolf_game)
+	ldi r25,hi8(wolf_game)
+	call WolfGameInit
 	andi r17,lo8(5)
-	brne .L215
+	brne .L291
 	ldi r24,lo8(2)
-	rjmp .L196
-.L215:
+	rjmp .L271
+.L291:
 	ldi r24,lo8(1)
-.L196:
-	call start_stage
-	rjmp .L169
-.L192:
+.L271:
+	sts wolf_players,r24
+	ldi r24,lo8(1)
+	call show_card
+	rjmp .L253
+.L269:
+	lds r24,wolf_game+64
+	cpse r24,__zero_reg__
+	rjmp .L273
 	andi r17,lo8(5)
-	breq .L197
+	breq .L274
 	lds r24,wolf_players
 	ori r24,lo8(1)
 	sts wolf_players,r24
-.L197:
-	mov r24,r15
-	andi r24,lo8(5)
-	breq .L194
+.L274:
+	andi r16,lo8(5)
+	breq .L273
 	lds r24,wolf_players
 	ori r24,lo8(2)
 	sts wolf_players,r24
-.L194:
-	lds r20,wolf_players
-	movw r22,r28
-	subi r22,-1
-	sbci r23,-1
-	ldi r24,lo8(wolf_game)
-	ldi r25,hi8(wolf_game)
-	call WolfGameSample
-	lds r24,wolf_game+1408
-	lds r25,wolf_game+1408+1
-	sts wolf_ticks+1,r25
-	sts wolf_ticks,r24
-	rjmp .L169
-.L270:
+.L273:
+	lds r22,wolf_players
+	mov r20,r13
+	movw r24,r28
+	adiw r24,1
+	call play_sample
+	rjmp .L253
+.L322:
 	lds r24,wolf_net_state
 	tst r24
 	brne .+2
-	rjmp .L200
+	rjmp .L278
 	lds r24,wolf_net_state
 	cpi r24,lo8(6)
 	brne .+2
-	rjmp .L200
+	rjmp .L278
 	call clock_fields
 	movw r16,r24
 	lds r30,input_write
@@ -1713,7 +2239,7 @@ sample_step:
 	cp r16,r24
 	cpc r17,r25
 	brne .+2
-	rjmp .L200
+	rjmp .L278
 	call clock_fields
 	lds r18,wolf_net_port
 	ldi r19,lo8(17)
@@ -1735,25 +2261,24 @@ sample_step:
 	clr __zero_reg__
 	call WolfNetStep
 	tst r24
-	brne .+2
-	rjmp .L200
+	breq .L278
 	sts last_grant+1,r17
 	sts last_grant,r16
 	lds r24,network_started
 	cpse r24,__zero_reg__
-	rjmp .L204
+	rjmp .L282
 	ldi r24,lo8(wolf_game)
 	ldi r25,hi8(wolf_game)
 	call WolfGameInit
 	ldi r24,lo8(3)
-	call show_stage
+	sts wolf_players,r24
+	ldi r24,lo8(1)
+	call show_card
 	ldi r24,lo8(1)
 	sts network_started,r24
-	ldi r24,lo8(3)
-	sts wolf_players,r24
 	sts net_buttons+1,__zero_reg__
 	sts net_buttons,__zero_reg__
-.L204:
+.L282:
 	lds r25,wolf_inputs+2
 	lds r17,net_buttons
 	com r17
@@ -1769,111 +2294,63 @@ sample_step:
 	mov r24,r17
 	call debug_action
 	cpse r24,__zero_reg__
-	rjmp .L200
-	lds r24,wolf_game+64
-	tst r24
-	breq .L205
-	lds r24,wolf_game+500
-	tst r24
-	breq .L205
-	andi r17,lo8(5)
-	breq .L205
-	ldi r24,lo8(3)
-	call start_stage
-.L205:
-	ldi r20,lo8(3)
-	ldi r22,lo8(wolf_inputs)
-	ldi r23,hi8(wolf_inputs)
-	ldi r24,lo8(wolf_game)
-	ldi r25,hi8(wolf_game)
-	call WolfGameSample
-	lds r24,wolf_game+1408
-	lds r25,wolf_game+1408+1
-	sts wolf_ticks+1,r25
-	sts wolf_ticks,r24
-.L200:
+	rjmp .L278
+	mov r20,r17
+	ldi r22,lo8(3)
+	ldi r24,lo8(wolf_inputs)
+	ldi r25,hi8(wolf_inputs)
+	call play_sample
+.L278:
 	lds r18,wolf_game+64
 	lds r25,wolf_game+1430
 	lds r24,wolf_game+261
 	cpi r18,lo8(2)
-	brne .L206
-.L209:
+	brne .L283
+.L286:
 	ldi r19,lo8(-1)
 	sts wolf_cursor_y,r19
-	rjmp .L207
-.L206:
+	rjmp .L284
+.L283:
 	cpse r25,__zero_reg__
-	rjmp .L208
+	rjmp .L285
 	cpi r24,lo8(27)
-	brsh .L209
-	rjmp .L207
-.L208:
+	brsh .L286
+	rjmp .L284
+.L285:
 	lds r19,wolf_game+1426
 	cpi r19,lo8(27)
-	brsh .L209
-.L207:
+	brsh .L286
+.L284:
 	cpi r18,lo8(2)
-	breq .L210
+	breq .L287
 	tst r25
-	breq .L211
+	breq .L288
 	lds r24,wolf_game+1427
 	cpi r24,lo8(27)
-	brsh .L210
-	rjmp .L212
-.L211:
+	brsh .L287
+	rjmp .L289
+.L288:
 	cpi r24,lo8(27)
-	brlo .L212
-.L210:
+	brlo .L289
+.L287:
 	ldi r24,lo8(-1)
 	sts wolf_cursor_y+1,r24
-.L212:
+.L289:
 	call WolfAudioPump
 /* epilogue start */
 	adiw r28,8
-	in __tmp_reg__,__SREG__
-	cli
-	out __SP_H__,r29
-	out __SREG__,__tmp_reg__
-	out __SP_L__,r28
-	pop r29
-	pop r28
-	pop r17
-	pop r16
-	pop r15
-	pop r14
-	pop r13
-	pop r12
-	ret
+	ldi r30, lo8(7)
+	jmp __epilogue_restores__ + ((18 - 7) * 2)
 	.size	sample_step, .-sample_step
 	.section	.text.compose,"ax",@progbits
 	.type	compose, @function
 compose:
-	push r2
-	push r3
-	push r4
-	push r5
-	push r6
-	push r7
-	push r8
-	push r9
-	push r10
-	push r11
-	push r12
-	push r13
-	push r14
-	push r15
-	push r16
-	push r17
-	push r28
-	push r29
-	in r28,__SP_L__
-	in r29,__SP_H__
-	sbiw r28,9
-	in __tmp_reg__,__SREG__
-	cli
-	out __SP_H__,r29
-	out __SREG__,__tmp_reg__
-	out __SP_L__,r28
+	ldi r26,lo8(9)
+	ldi r27,0
+	ldi r30,lo8(gs(1f))
+	ldi r31,hi8(gs(1f))
+	jmp __prologue_saves__+((18 - 18) * 2)
+1:
 /* prologue: function */
 /* frame size = 9 */
 /* stack size = 27 */
@@ -1881,7 +2358,7 @@ compose:
 	lds r24,wolf_scene
 	tst r24
 	brne .+2
-	rjmp .L271
+	rjmp .L323
 	lds r24,wolf_game+260
 	ldi r16,lo8(64)
 	mul r24,r16
@@ -1897,8 +2374,8 @@ compose:
 	lds r24,wolf_players
 	cpi r24,lo8(3)
 	brne .+2
-	rjmp .L420
-.L274:
+	rjmp .L472
+.L326:
 	sts sprite_count,__zero_reg__
 	lds r17,wolf_game+258
 	std Y+1,r17
@@ -1911,9 +2388,9 @@ compose:
 	lsl r6
 	rol r7
 	cpse r17,__zero_reg__
-	rjmp .L421
+	rjmp .L473
 	ldi r16,lo8(37)
-.L279:
+.L331:
 	ldi r17,0
 	movw r24,r16
 	lsl r24
@@ -1938,13 +2415,13 @@ compose:
 	ldi r24,lo8(1)
 	mov r4,r5
 	eor r4,r24
-	rjmp .L293
-.L423:
+	rjmp .L345
+.L475:
 	subi r24,-1
 	sbc r25,__zero_reg__
 	sbrc r25,7
-	rjmp .L417
-.L412:
+	rjmp .L469
+.L464:
 	asr r25
 	ror r24
 	adiw r24,8
@@ -1956,7 +2433,7 @@ compose:
 	cp r14,r27
 	cpc r15,__zero_reg__
 	brlo .+2
-	rjmp .L288
+	rjmp .L340
 	movw r26,r2
 	adiw r26,1
 	ld r9,X
@@ -1965,30 +2442,30 @@ compose:
 	mov r9,r27
 	tst r8
 	brne .+2
-	rjmp .L359
+	rjmp .L411
 	mov r14,r27
 	mov r15,__zero_reg__
 	cp r14,r6
 	cpc r15,r7
 	brsh .+2
-	rjmp .L360
+	rjmp .L412
 	mov r10,r4
-.L289:
+.L341:
 	ldd r16,Y+2
 	ldd r17,Y+3
 	cp r14,r16
 	cpc r15,r17
-	brlt .L290
+	brlt .L342
 	mov r10,__zero_reg__
-.L290:
+.L342:
 	ldd r17,Y+1
 	cpse r17,__zero_reg__
-	rjmp .L291
+	rjmp .L343
 	ldi r19,lo8(-128)
 	mul r10,r19
 	movw r10,r0
 	clr __zero_reg__
-.L292:
+.L344:
 	mov r14,r18
 	mov r15,__zero_reg__
 	lsl r14
@@ -2023,7 +2500,7 @@ compose:
 	mov r18,r12
 	clr r11
 	inc r11
-.L288:
+.L340:
 	ldi r27,2
 	add r2,r27
 	adc r3,__zero_reg__
@@ -2032,8 +2509,8 @@ compose:
 	cp r16,r30
 	cpc r17,r31
 	brne .+2
-	rjmp .L422
-.L293:
+	rjmp .L474
+.L345:
 	movw r20,r22
 	add r20,r30
 	adc r21,r31
@@ -2041,96 +2518,81 @@ compose:
 	ldi r25,0
 	cpi r24,lo8(-16)
 	brlo .+2
-	rjmp .L423
-.L417:
+	rjmp .L475
+.L469:
 	adiw r24,1
-	rjmp .L412
-.L271:
+	rjmp .L464
+.L402:
+	lds r30,back_buffer
+	ldi r31,0
+	subi r30,lo8(-(old_camera))
+	sbci r31,hi8(-(old_camera))
+	st Z,r13
+	call hud
+.L323:
 /* epilogue start */
 	adiw r28,9
-	in __tmp_reg__,__SREG__
-	cli
-	out __SP_H__,r29
-	out __SREG__,__tmp_reg__
-	out __SP_L__,r28
-	pop r29
-	pop r28
-	pop r17
-	pop r16
-	pop r15
-	pop r14
-	pop r13
-	pop r12
-	pop r11
-	pop r10
-	pop r9
-	pop r8
-	pop r7
-	pop r6
-	pop r5
-	pop r4
-	pop r3
-	pop r2
-	ret
-.L421:
+	ldi r30, lo8(18)
+	jmp __epilogue_restores__ + ((18 - 18) * 2)
+.L473:
 	cpi r17,lo8(3)
 	brsh .+2
-	rjmp .L280
+	rjmp .L332
 	cpi r17,lo8(3)
 	brne .+2
-	rjmp .L424
+	rjmp .L476
 	lds r24,wolf_game+505
 	lds r25,wolf_game+505+1
 	ldi r16,lo8(16)
-.L282:
+.L334:
 	ldd r20,Y+1
 	cpi r20,lo8(5)
-	brne .L358
+	brne .L410
 	subi r25,-120
 	ldi r21,lo8(1)
 	std Y+1,r21
 	cpi r24,1
 	sbci r25,20
 	brsh .+2
-	rjmp .L279
-.L358:
+	rjmp .L331
+.L410:
 	std Y+1,__zero_reg__
-	rjmp .L279
-.L291:
+	rjmp .L331
+.L343:
 	tst r8
-	breq .L363
+	breq .L415
 	cp r14,r6
 	cpc r15,r7
-	brlo .L363
+	brlo .L415
 	ldi r26,lo8(-128)
 	mul r10,r26
 	movw r10,r0
 	clr __zero_reg__
-	rjmp .L292
-.L359:
+	rjmp .L344
+.L411:
 	mov r10,r5
 	mov r14,r27
 	mov r15,__zero_reg__
-	rjmp .L289
-.L363:
+	rjmp .L341
+.L415:
 	mov r10,__zero_reg__
 	clr r11
 	inc r11
-	rjmp .L292
-.L360:
+	rjmp .L344
+.L412:
 	mov r10,r5
-	rjmp .L289
-.L422:
+	rjmp .L341
+.L474:
 	cpse r11,__zero_reg__
-	rjmp .L425
-.L294:
+	rjmp .L477
+.L346:
 	cpi r18,lo8(2)
 	brsh .+2
-	rjmp .L295
+	rjmp .L347
 	ldi r17,lo8(2)
 	ldi r19,lo8(1)
 	std Y+2,r19
-.L296:
+.L348:
 	ldd r21,Y+2
 	mov r30,r21
 	ldi r31,0
@@ -2154,7 +2616,7 @@ compose:
 	ldd r24,Y+2
 	tst r24
 	brne .+2
-	rjmp .L297
+	rjmp .L349
 	movw r24,r30
 	sbiw r24,1
 	lsl r24
@@ -2167,10 +2629,10 @@ compose:
 	ldd r19,Z+1
 	ldd r26,Y+1
 	cp r26,r19
-	brsh .L298
+	brsh .L350
 	ldd r19,Y+2
-	rjmp .L299
-.L427:
+	rjmp .L351
+.L479:
 	mov r30,r19
 	ldi r31,0
 	movw r24,r30
@@ -2186,13 +2648,13 @@ compose:
 	ld r20,X
 	ldd r27,Y+1
 	cp r27,r20
-	brsh .L426
+	brsh .L478
 	movw r20,r30
 	lsl r20
 	rol r21
 	lsl r20
 	rol r21
-.L299:
+.L351:
 	movw r30,r20
 	subi r30,lo8(-(sprites))
 	sbci r31,hi8(-(sprites))
@@ -2209,10 +2671,10 @@ compose:
 	std Z+2,r26
 	std Z+3,r27
 	subi r19,lo8(-(-1))
-	brne .L427
+	brne .L479
 	ldi r20,0
 	ldi r21,0
-.L298:
+.L350:
 	movw r30,r20
 	subi r30,lo8(-(sprites))
 	sbci r31,hi8(-(sprites))
@@ -2222,21 +2684,21 @@ compose:
 	std Z+3,r23
 	std Z+2,r22
 	cp r17,r18
-	brsh .L295
-.L300:
+	brsh .L347
+.L352:
 	subi r17,lo8(-(1))
 	ldd r20,Y+2
 	subi r20,lo8(-(1))
 	std Y+2,r20
-	rjmp .L296
-.L426:
+	rjmp .L348
+.L478:
 	movw r20,r30
 	lsl r20
 	rol r21
 	lsl r20
 	rol r21
-	rjmp .L298
-.L295:
+	rjmp .L350
+.L347:
 	lds r20,back_buffer
 	ldi r21,0
 	movw r30,r20
@@ -2286,16 +2748,16 @@ compose:
 	sbc r23,r5
 	std Y+7,r23
 	std Y+6,r22
-.L301:
+.L353:
 	ldd r15,Y+8
 	cp r14,r18
-	brlo .L413
-	rjmp .L306
-.L393:
+	brlo .L465
+	rjmp .L358
+.L445:
 	inc r14
 	cp r14,r18
-	brsh .L306
-.L413:
+	brsh .L358
+.L465:
 	mov r30,r14
 	ldi r31,0
 	lsl r30
@@ -2311,10 +2773,10 @@ compose:
 	ldd r27,Y+9
 	cp r24,r26
 	cpc r25,r27
-	brlt .L393
-.L306:
+	brlt .L445
+.L358:
 	cp r17,r18
-	brsh .L303
+	brsh .L355
 	mov r30,r17
 	ldi r31,0
 	lsl r30
@@ -2325,9 +2787,9 @@ compose:
 	sbci r31,hi8(-(sprites))
 	ldd r24,Z+1
 	cp r15,r24
-	brsh .L392
-	rjmp .L303
-.L428:
+	brsh .L444
+	rjmp .L355
+.L480:
 	mov r30,r17
 	ldi r31,0
 	lsl r30
@@ -2338,33 +2800,33 @@ compose:
 	sbci r31,hi8(-(sprites))
 	ldd r24,Z+1
 	cp r15,r24
-	brlo .L303
-.L392:
+	brlo .L355
+.L444:
 	subi r17,lo8(-(1))
 	cp r17,r18
-	brlo .L428
-.L303:
+	brlo .L480
+.L355:
 	cp r14,r19
 	brne .+2
-	rjmp .L429
-.L308:
+	rjmp .L481
+.L360:
 	sts row_count,__zero_reg__
 	cp r14,r17
 	brlo .+2
-	rjmp .L310
+	rjmp .L362
 	mov r22,r14
 	mov r12,__zero_reg__
 	ldi r16,0
 	ldi r24,0
-.L316:
+.L368:
 	cpi r24,lo8(8)
 	brne .+2
-	rjmp .L430
+	rjmp .L482
 	ldi r16,lo8(1)
 	add r16,r24
 	tst r24
 	brne .+2
-	rjmp .L367
+	rjmp .L419
 	mov r30,r22
 	ldi r31,0
 	lsl r30
@@ -2382,7 +2844,7 @@ compose:
 	mov r23,r16
 	clr r12
 	inc r12
-.L313:
+.L365:
 	subi r30,lo8(-(row_sprites))
 	sbci r31,hi8(-(row_sprites))
 	ld r25,Z
@@ -2400,9 +2862,9 @@ compose:
 	sbci r27,hi8(-(row_sprites))
 	cp r18,r20
 	cpc r19,r21
-	brlo .L315
-	rjmp .L314
-.L431:
+	brlo .L367
+	rjmp .L366
+.L483:
 	mov r26,r24
 	ldi r27,0
 	subi r26,lo8(-(row_sprites))
@@ -2422,26 +2884,26 @@ compose:
 	ldd r21,Z+3
 	cp r18,r20
 	cpc r19,r21
-	brsh .L314
-.L315:
+	brsh .L366
+.L367:
 	st X,r25
 	subi r24,lo8(-(-1))
-	brne .L431
+	brne .L483
 	ldi r26,lo8(row_sprites)
 	ldi r27,hi8(row_sprites)
-.L314:
+.L366:
 	st X,r22
-.L312:
+.L364:
 	subi r22,lo8(-(1))
 	mov r24,r23
 	cpse r22,r17
-	rjmp .L316
+	rjmp .L368
 	cpse r12,__zero_reg__
-	rjmp .L432
-.L317:
+	rjmp .L484
+.L369:
 	tst r23
 	brne .+2
-	rjmp .L318
+	rjmp .L370
 	ldi r26,lo8(row_sprites)
 	ldi r27,hi8(row_sprites)
 	subi r23,lo8(-(-1))
@@ -2451,7 +2913,7 @@ compose:
 	sbci r25,hi8(-(row_sprites+1))
 	mov r10,__zero_reg__
 	mov r11,__zero_reg__
-.L319:
+.L371:
 	ld r30,X+
 	ldi r31,0
 	lsl r30
@@ -2467,7 +2929,7 @@ compose:
 	subi r30,lo8(-(sprite_masks))
 	sbci r31,hi8(-(sprite_masks))
 /* #APP */
- ;  357 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/main.c" 1
+ ;  446 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/main.c" 1
 	lpm r18, Z+
 	lpm r19, Z
 	
@@ -2477,13 +2939,13 @@ compose:
 	or r11,r19
 	cp r24,r26
 	cpc r25,r27
-	brne .L319
-.L309:
+	brne .L371
+.L361:
 	lds r25,fx_radius
 	tst r25
 	brne .+2
-	rjmp .L371
-.L353:
+	rjmp .L423
+.L405:
 	lds r24,fx_y
 	mov r18,r24
 	ldi r19,0
@@ -2497,14 +2959,14 @@ compose:
 	cp r30,r20
 	cpc r31,r21
 	brge .+2
-	rjmp .L371
+	rjmp .L423
 	add r24,r18
 	adc r25,r19
 	cp r24,r30
 	cpc r25,r31
 	brge .+2
-	rjmp .L371
-.L354:
+	rjmp .L423
+.L406:
 	lds r24,fx_mask
 	lds r25,fx_mask+1
 	mov r2,r10
@@ -2514,32 +2976,32 @@ compose:
 	cp r10,__zero_reg__
 	cpc r11,__zero_reg__
 	brne .+2
-	rjmp .L321
-.L437:
+	rjmp .L373
+.L489:
 	movw r26,r6
 	ld r8,X+
 	ld r9,X
-.L322:
+.L374:
 	ldd r18,Y+2
 	ldd r19,Y+3
 	movw r24,r10
 	or r18,r19
-	breq .L324
+	breq .L376
 	lsr r25
 	ror r24
 	and r24,r10
 	and r25,r11
-.L324:
+.L376:
 	ldd r20,Y+4
 	ldd r21,Y+5
 	cpi r20,31
 	cpc r21,__zero_reg__
 	brlo .+2
-	rjmp .L373
+	rjmp .L425
 	cp __zero_reg__,r4
 	cpc __zero_reg__,r5
 	brlt .+2
-	rjmp .L326
+	rjmp .L378
 	mov r0,r4
 	rjmp 2f
 	1:
@@ -2550,39 +3012,39 @@ compose:
 	brpl 1b
 	com r24
 	com r25
-.L325:
+.L377:
 	and r8,r24
 	and r9,r25
 	cp r8,__zero_reg__
 	cpc r9,__zero_reg__
-	breq .L336
+	breq .L388
 	mov r12,__zero_reg__
-.L335:
+.L387:
 	cpse r8,__zero_reg__
-	rjmp .L415
+	rjmp .L467
 	mov r8,r9
 	clr r9
 	ldi r27,lo8(8)
 	add r12,r27
-	rjmp .L415
-.L333:
+	rjmp .L467
+.L385:
 	lsr r9
 	ror r8
 	inc r12
-.L415:
+.L467:
 	sbrs r8,0
-	rjmp .L333
+	rjmp .L385
 	mov r3,r12
 	lsl r3
 	lsl r3
 	ldi r16,0
-.L334:
+.L386:
 	lsr r9
 	ror r8
 	inc r12
 	subi r16,lo8(-(4))
 	sbrc r8,0
-	rjmp .L334
+	rjmp .L386
 	lds r30,back_buffer
 	ldi r31,0
 	subi r30,lo8(-(old_camera))
@@ -2603,47 +3065,47 @@ compose:
 	call WolfWorldWrite
 	cp r8,__zero_reg__
 	cpc r9,__zero_reg__
-	brne .L335
-.L336:
+	brne .L387
+.L388:
 	movw r26,r6
 	st X+,r10
 	st X,r11
 	cp r10,__zero_reg__
 	cpc r11,__zero_reg__
 	brne .+2
-	rjmp .L330
+	rjmp .L382
 	mov r12,__zero_reg__
-.L348:
+.L400:
 	cpse r10,__zero_reg__
-	rjmp .L416
+	rjmp .L468
 	mov r10,r11
 	clr r11
 	ldi r30,lo8(8)
 	add r12,r30
-	rjmp .L416
-.L341:
+	rjmp .L468
+.L393:
 	lsr r11
 	ror r10
 	inc r12
-.L416:
+.L468:
 	sbrs r10,0
-	rjmp .L341
+	rjmp .L393
 	mov r20,r12
 	lsl r20
 	lsl r20
 	sts span_left,r20
 	ldi r24,0
-	rjmp .L342
-.L374:
+	rjmp .L394
+.L426:
 	mov r24,r16
-.L342:
+.L394:
 	lsr r11
 	ror r10
 	inc r12
 	ldi r16,lo8(4)
 	add r16,r24
 	sbrc r10,0
-	rjmp .L374
+	rjmp .L426
 	ldi r25,lo8(3)
 	add r25,r20
 	add r24,r25
@@ -2656,7 +3118,7 @@ compose:
 	call WolfDrawSprites
 	lds r8,fx_radius
 	tst r8
-	breq .L344
+	breq .L396
 	lds r24,fx_y
 	ldd r18,Y+8
 	ldd r19,Y+9
@@ -2664,12 +3126,12 @@ compose:
 	sbc r19,__zero_reg__
 	movw r24,r18
 	sbrc r19,7
-	rjmp .L433
-.L345:
+	rjmp .L485
+.L397:
 	mov r9,__zero_reg__
 	cp r8,r24
 	cpc r9,r25
-	brlt .L344
+	brlt .L396
 	sub r8,r24
 	sbc r9,r25
 	lds r18,fx_x
@@ -2682,13 +3144,13 @@ compose:
 	cpi r24,-128
 	cpc r25,__zero_reg__
 	brsh .+2
-	rjmp .L434
+	rjmp .L486
 	ldi r19,-128
 	cp r8,r19
 	cpc r9,__zero_reg__
 	brsh .+2
-	rjmp .L435
-.L344:
+	rjmp .L487
+.L396:
 	lds r18,span_left
 	mov r20,r13
 	mov r22,r15
@@ -2697,17 +3159,17 @@ compose:
 	cp r10,__zero_reg__
 	cpc r11,__zero_reg__
 	breq .+2
-	rjmp .L348
-.L330:
+	rjmp .L400
+.L382:
 	call sample_step
 	lds r24,wolf_net_state
 	cpse r24,__zero_reg__
-	rjmp .L436
-.L338:
+	rjmp .L488
+.L390:
 	lds r24,schedule_reset
 	cpse r24,__zero_reg__
-	rjmp .L271
-.L323:
+	rjmp .L323
+.L375:
 	ldi r21,2
 	add r6,r21
 	adc r7,__zero_reg__
@@ -2720,12 +3182,12 @@ compose:
 	cpi r22,80
 	cpc r23,__zero_reg__
 	brne .+2
-	rjmp .L350
+	rjmp .L402
 	lds r18,sprite_count
 	mov r20,r17
 	mov r19,r14
-	rjmp .L301
-.L430:
+	rjmp .L353
+.L482:
 	mov r30,r22
 	ldi r31,0
 	lsl r30
@@ -2750,65 +3212,65 @@ compose:
 	cp r18,r24
 	cpc r19,r25
 	brlo .+2
-	rjmp .L312
+	rjmp .L364
 	ldi r30,lo8(6)
 	ldi r31,0
 	ldi r26,lo8(7)
 	ldi r27,0
 	ldi r24,lo8(7)
-	rjmp .L313
-.L371:
+	rjmp .L365
+.L423:
 	mov r2,r10
 	std Y+1,r11
 	cp r10,__zero_reg__
 	cpc r11,__zero_reg__
 	breq .+2
-	rjmp .L437
-.L321:
+	rjmp .L489
+.L373:
 	movw r30,r6
 	ld r8,Z
 	ldd r9,Z+1
 	cp r8,__zero_reg__
 	cpc r9,__zero_reg__
-	breq .L323
+	breq .L375
 	mov r10,__zero_reg__
 	mov r11,__zero_reg__
-	rjmp .L322
-.L433:
+	rjmp .L374
+.L485:
 	neg r25
 	neg r24
 	sbc r25,__zero_reg__
-	rjmp .L345
-.L434:
+	rjmp .L397
+.L486:
 	call pixel.constprop.5
 	ldi r19,-128
 	cp r8,r19
 	cpc r9,__zero_reg__
 	brlo .+2
-	rjmp .L344
-.L435:
+	rjmp .L396
+.L487:
 	mov r24,r8
 	call pixel.constprop.5
-	rjmp .L344
-.L373:
+	rjmp .L396
+.L425:
 	ldi r24,lo8(-1)
 	ldi r25,lo8(-1)
-	rjmp .L325
-.L367:
+	rjmp .L377
+.L419:
 	clr r12
 	inc r12
 	ldi r16,lo8(1)
 	ldi r23,lo8(1)
 	ldi r26,lo8(row_sprites)
 	ldi r27,hi8(row_sprites)
-	rjmp .L314
-.L429:
+	rjmp .L366
+.L481:
 	cpse r20,r17
-	rjmp .L308
+	rjmp .L360
 	mov r10,r2
 	ldd r11,Y+1
-	rjmp .L309
-.L436:
+	rjmp .L361
+.L488:
 	call clock_fields
 	ldi r18,lo8(17)
 	movw r20,r24
@@ -2818,28 +3280,28 @@ compose:
 	add r25,r0
 	clr __zero_reg__
 	call WolfNetPoll
-	rjmp .L338
-.L326:
+	rjmp .L390
+.L378:
 	cp r4,__zero_reg__
 	cpc r5,__zero_reg__
-	brne .L438
-.L414:
+	brne .L490
+.L466:
 	com r24
 	com r25
-	rjmp .L325
-.L310:
+	rjmp .L377
+.L362:
 	lds r25,fx_radius
 	cpse r25,__zero_reg__
-	rjmp .L376
-.L375:
+	rjmp .L428
+.L427:
 	mov r2,__zero_reg__
 	std Y+1,__zero_reg__
-	rjmp .L321
-.L376:
+	rjmp .L373
+.L428:
 	mov r10,__zero_reg__
 	mov r11,__zero_reg__
-	rjmp .L353
-.L438:
+	rjmp .L405
+.L490:
 	ldd r0,Y+6
 	rjmp 2f
 	1:
@@ -2848,58 +3310,26 @@ compose:
 	2:
 	dec r0
 	brpl 1b
-	rjmp .L414
-.L297:
+	rjmp .L466
+.L349:
 	sts sprites,r16
 	ldd r27,Y+1
 	sts sprites+1,r27
 	sts sprites+2+1,r23
 	sts sprites+2,r22
-	rjmp .L300
-.L350:
-	lds r30,back_buffer
-	ldi r31,0
-	subi r30,lo8(-(old_camera))
-	sbci r31,hi8(-(old_camera))
-	st Z,r13
-/* epilogue start */
-	adiw r28,9
-	in __tmp_reg__,__SREG__
-	cli
-	out __SP_H__,r29
-	out __SREG__,__tmp_reg__
-	out __SP_L__,r28
-	pop r29
-	pop r28
-	pop r17
-	pop r16
-	pop r15
-	pop r14
-	pop r13
-	pop r12
-	pop r11
-	pop r10
-	pop r9
-	pop r8
-	pop r7
-	pop r6
-	pop r5
-	pop r4
-	pop r3
-	pop r2
-	jmp hud
-.L420:
+	rjmp .L352
+.L472:
 	lds r24,wolf_game+64
 	cpse r24,__zero_reg__
-	rjmp .L274
+	rjmp .L326
 	lds r24,wolf_game+1431
 	tst r24
 	brne .+2
-	rjmp .L274
+	rjmp .L326
 	lds r25,wolf_game+1432
 	cpi r25,lo8(2)
 	brsh .+2
-	rjmp .L274
+	rjmp .L326
 	lds r20,wolf_game+1434
 	lsr r20
 	sts fx_x,r20
@@ -2910,12 +3340,12 @@ compose:
 	lds r24,wolf_game+1435
 	cpi r25,lo8(3)
 	brne .+2
-	rjmp .L439
+	rjmp .L491
 	bst r24,2
 	clr r24
 	bld r24,0
 	subi r24,lo8(-(3))
-.L276:
+.L328:
 	sts fx_radius,r24
 	ldi r21,0
 	ldi r25,0
@@ -2926,10 +3356,10 @@ compose:
 	adc r25,r21
 	cpi r24,-128
 	cpc r25,__zero_reg__
-	brlt .L277
+	brlt .L329
 	ldi r24,lo8(127)
 	ldi r25,0
-.L277:
+.L329:
 	movw r30,r24
 	asr r31
 	ror r30
@@ -2942,7 +3372,7 @@ compose:
 	subi r30,lo8(-(prefix+2))
 	sbci r31,hi8(-(prefix+2))
 /* #APP */
- ;  54 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/main.c" 1
+ ;  62 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/main.c" 1
 	lpm r20, Z+
 	lpm r21, Z
 	
@@ -2950,10 +3380,10 @@ compose:
 /* #NOAPP */
 	movw r24,r18
 	sbrs r19,7
-	rjmp .L278
+	rjmp .L330
 	ldi r24,0
 	ldi r25,0
-.L278:
+.L330:
 	movw r30,r24
 	asr r31
 	ror r30
@@ -2966,7 +3396,7 @@ compose:
 	subi r30,lo8(-(prefix))
 	sbci r31,hi8(-(prefix))
 /* #APP */
- ;  54 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/main.c" 1
+ ;  62 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/main.c" 1
 	lpm r24, Z+
 	lpm r25, Z
 	
@@ -2976,40 +3406,40 @@ compose:
 	eor r25,r21
 	sts fx_mask+1,r25
 	sts fx_mask,r24
-	rjmp .L274
-.L280:
+	rjmp .L326
+.L332:
 	lds r24,wolf_game+505
 	lds r25,wolf_game+505+1
 	ldd r18,Y+1
 	cpi r18,lo8(1)
-	brne .L357
+	brne .L409
 	subi r25,112
 	cpi r24,1
 	sbci r25,21
-	brlo .L283
+	brlo .L335
 	std Y+1,__zero_reg__
-.L283:
+.L335:
 	ldi r16,lo8(36)
-	rjmp .L279
-.L424:
+	rjmp .L331
+.L476:
 	std Y+1,__zero_reg__
 	ldi r16,lo8(34)
-	rjmp .L279
-.L357:
+	rjmp .L331
+.L409:
 	ldi r16,lo8(36)
-	rjmp .L282
-.L439:
+	rjmp .L334
+.L491:
 	lsr r24
 	lsr r24
 	lsr r24
 	lsl r24
 	subi r24,lo8(-(6))
-	rjmp .L276
-.L318:
+	rjmp .L328
+.L370:
 	lds r18,fx_radius
 	tst r18
 	brne .+2
-	rjmp .L375
+	rjmp .L427
 	lds r24,fx_y
 	ldi r25,0
 	ldi r19,0
@@ -3021,7 +3451,7 @@ compose:
 	cp r30,r20
 	cpc r31,r21
 	brge .+2
-	rjmp .L375
+	rjmp .L427
 	add r24,r18
 	adc r25,r19
 	ldd r18,Y+8
@@ -3029,31 +3459,27 @@ compose:
 	cp r24,r18
 	cpc r25,r19
 	brge .+2
-	rjmp .L375
+	rjmp .L427
 	mov r10,__zero_reg__
 	mov r11,__zero_reg__
-	rjmp .L354
-.L432:
+	rjmp .L406
+.L484:
 	sts row_count,r16
-	rjmp .L317
-.L425:
+	rjmp .L369
+.L477:
 	sts sprite_count,r12
-	rjmp .L294
+	rjmp .L346
 	.size	compose, .-compose
 	.section	.text.WolfBackgroundReference,"ax",@progbits
 .global	WolfBackgroundReference
 	.type	WolfBackgroundReference, @function
 WolfBackgroundReference:
-	push r10
-	push r11
-	push r12
-	push r13
-	push r14
-	push r15
-	push r16
-	push r17
-	push r28
-	push r29
+	ldi r26,0
+	ldi r27,0
+	ldi r30,lo8(gs(1f))
+	ldi r31,hi8(gs(1f))
+	jmp __prologue_saves__+((18 - 10) * 2)
+1:
 /* prologue: function */
 /* frame size = 0 */
 /* stack size = 10 */
@@ -3073,13 +3499,13 @@ WolfBackgroundReference:
 	mov r13,__zero_reg__
 	cpi r16,-64
 	cpc r17,__zero_reg__
-	brsh .L441
+	brsh .L493
 	movw r24,r12
 	add r24,r16
 	adc r25,r17
 	cpi r24,-63
 	cpc r25,__zero_reg__
-	brlo .L441
+	brlo .L493
 	ldi r24,lo8(-64)
 	mov r14,r24
 	sub r14,r20
@@ -3110,15 +3536,15 @@ WolfBackgroundReference:
 	ldi r24,lo8(1)
 	call SpiRamReadInto
 	sts video_busy,__zero_reg__
-	rjmp .L440
-.L441:
+	rjmp .L492
+.L493:
 	movw r24,r16
 	cpi r16,-64
 	cpc r17,__zero_reg__
-	brlo .L443
+	brlo .L495
 	subi r24,-64
 	sbc r25,__zero_reg__
-.L443:
+.L495:
 	add r28,r24
 	adc r29,r25
 	call bus_wait
@@ -3126,28 +3552,21 @@ WolfBackgroundReference:
 	sts video_busy,r24
 	cpi r16,-64
 	cpc r17,__zero_reg__
-	brsh .L444
+	brsh .L496
 	ldi r24,0
-.L444:
+.L496:
 	movw r18,r12
 	ldi r20,lo8(work)
 	ldi r21,hi8(work)
 	movw r22,r28
 	call SpiRamReadInto
 	sts video_busy,__zero_reg__
-.L440:
+.L492:
 /* epilogue start */
-	pop r29
-	pop r28
-	pop r17
-	pop r16
-	pop r15
-	pop r14
-	pop r13
-	pop r12
-	pop r11
-	pop r10
-	ret
+	in r28,__SP_L__
+	in r29,__SP_H__
+	ldi r30, lo8(10)
+	jmp __epilogue_restores__ + ((18 - 10) * 2)
 	.size	WolfBackgroundReference, .-WolfBackgroundReference
 	.section	.rodata
 .LC0:
@@ -3183,12 +3602,12 @@ main:
 	ldi r25,hi8(filesystem)
 	call pf_mount
 	or r24,r25
-	brne .L464
+	brne .L513
 	call SpiRamInit
 	tst r24
-	breq .L465
-	ldi r22,lo8(__c.2614)
-	ldi r23,hi8(__c.2614)
+	breq .L514
+	ldi r22,lo8(__c.2630)
+	ldi r23,hi8(__c.2630)
 	ldi r24,lo8(work)
 	ldi r25,hi8(work)
 	call strcpy_P
@@ -3196,25 +3615,25 @@ main:
 	ldi r25,hi8(work)
 	call pf_open
 	or r24,r25
-	brne .L466
+	brne .L515
 	lds r24,filesystem+26
 	lds r25,filesystem+26+1
 	lds r26,filesystem+26+2
 	lds r27,filesystem+26+3
 	cp r24,__zero_reg__
-	sbci r25,104
-	sbci r26,5
+	sbci r25,-2
+	sbci r26,8
 	cpc r27,__zero_reg__
-	brne .L467
+	brne .L516
 	ldi r22,0
 	ldi r23,0
 	movw r24,r22
 	call load_picture
 	cpse r24,__zero_reg__
-	rjmp .L447
+	rjmp .L499
 	call load_audio
 	cpse r24,__zero_reg__
-	rjmp .L447
+	rjmp .L499
 	ldi r24,lo8(33)
 	call WolfAudioMusic
 	sts video_bank,__zero_reg__
@@ -3226,25 +3645,25 @@ main:
 	ldi r24,lo8(1)
 	sts video_ready,r24
 	ldi r24,0
-	rjmp .L447
-.L464:
+	rjmp .L499
+.L513:
 	ldi r24,lo8(1)
-	rjmp .L447
-.L465:
+	rjmp .L499
+.L514:
 	ldi r24,lo8(2)
-	rjmp .L447
-.L466:
+	rjmp .L499
+.L515:
 	ldi r24,lo8(3)
-	rjmp .L447
-.L467:
+	rjmp .L499
+.L516:
 	ldi r24,lo8(4)
-.L447:
+.L499:
 	sts wolf_error,r24
 	lds r24,wolf_error
 	cpse r24,__zero_reg__
-.L494:
-	rjmp .L494
-.L448:
+.L532:
+	rjmp .L532
+.L500:
 	lds r24,.LC0
 	lds r25,.LC0+1
 	lds r26,.LC0+2
@@ -3266,122 +3685,67 @@ main:
 	call SetUserPostVsyncCallback
 	call clock_fields
 	movw r28,r24
-	clr r15
-	inc r15
-	ldi r17,lo8(16)
-	ldi r24,lo8(-96)
-	mov r14,r24
-	ldi r16,lo8(1)
-.L462:
+	ldi r17,lo8(1)
+.L511:
 	call sample_step
 	call net_poll
-	lds r24,wolf_scene
-	tst r24
-	brne .+2
-	rjmp .L450
-	lds r24,wolf_game+64
-	cpi r24,lo8(2)
-	brne .L450
-	lds r24,wolf_game+500
-	tst r24
-	breq .L450
-	sts wolf_audio_loaded,__zero_reg__
-	sts video_ready,__zero_reg__
-	sts wolf_scene,__zero_reg__
-	lds r24,wolf_game+280
-	cpse r24,__zero_reg__
-	rjmp .L471
-	lds r24,wolf_game+281
-	cpse r24,__zero_reg__
-	rjmp .L471
-	ldi r22,0
-	ldi r23,lo8(32)
-	ldi r24,lo8(4)
-	ldi r25,0
-	rjmp .L451
-.L471:
-	ldi r22,0
-	ldi r23,lo8(2)
-	ldi r24,lo8(4)
-	ldi r25,0
-.L451:
-	call load_picture
-	sts wolf_error,r24
-	sts video_row_base,r17
-	sts video_high,r17
-	sts video_row_limit,r14
-	call hud
-	lds r24,input_write
-	sts input_read,r24
-	sts schedule_reset,r16
-	sts wolf_audio_ready,__zero_reg__
-	sts wolf_audio_loaded,r16
-	ldi r24,lo8(36)
-	call WolfAudioMusic
-	lds r25,wolf_error
-	ldi r24,lo8(1)
-	cpse r25,__zero_reg__
-	ldi r24,0
-.L452:
-	sts video_ready,r24
-.L450:
 	lds r24,schedule_reset
 	tst r24
-	breq .L453
+	breq .L502
 	call clock_fields
 	movw r28,r24
 	sts schedule_reset,__zero_reg__
-.L453:
+.L502:
 	call compose
-.L454:
+.L503:
 	call clock_fields
 	sub r24,r28
 	sbc r25,r29
 	sbiw r24,2
-	brsh .L456
+	brsh .L505
 	call sample_step
 	call net_poll
-	rjmp .L454
-.L495:
+	rjmp .L503
+.L533:
 	lds r24,sync_pulse
 	cpi r24,lo8(37)
-	brlo .L457
+	brlo .L506
 	lds r24,sync_pulse
 	cpi r24,lo8(-49)
-	brsh .L457
+	brsh .L506
 	call sample_step
 	call net_poll
-.L456:
+.L505:
 	lds r24,sync_phase
 	cpse r24,__zero_reg__
-	rjmp .L495
-.L457:
+	rjmp .L533
+.L506:
 	call clock_fields
 	movw r18,r24
 	sub r18,r28
 	sbc r19,r29
 	cpi r18,3
 	cpc r19,__zero_reg__
-	brsh .L459
+	brsh .L508
 	cpi r18,2
 	cpc r19,__zero_reg__
-	brne .L460
+	brne .L509
 	lds r24,sync_phase
 	tst r24
-	breq .L460
+	breq .L509
 	lds r24,sync_pulse
 	cpi r24,lo8(-49)
-	brsh .L460
-.L459:
+	brsh .L509
+.L508:
 	lds r24,wolf_late_draws
 	lds r25,wolf_late_draws+1
 	adiw r24,1
 	sts wolf_late_draws+1,r25
 	sts wolf_late_draws,r24
-.L460:
+.L509:
 	lds r24,wolf_scene
 	tst r24
-	breq .L461
+	breq .L510
 	lds r25,back_buffer
 	sts video_bank,r25
 	mov r30,r25
@@ -3390,9 +3754,9 @@ main:
 	sbci r31,hi8(-(old_camera))
 	ld r24,Z
 	sts video_xbyte,r24
-	eor r25,r15
+	eor r25,r17
 	sts back_buffer,r25
-.L461:
+.L510:
 	lds r24,wolf_presented
 	lds r25,wolf_presented+1
 	adiw r24,1
@@ -3402,105 +3766,75 @@ main:
 	cpi r18,3
 	cpc r19,__zero_reg__
 	brsh .+2
-	rjmp .L462
+	rjmp .L511
 	call clock_fields
 	movw r28,r24
-	rjmp .L462
+	rjmp .L511
 	.size	main, .-main
-	.section	.progmem.data.__c.2749,"a",@progbits
-	.type	__c.2749, @object
-	.size	__c.2749, 6
-__c.2749:
+	.section	.progmem.data.__c.2797,"a",@progbits
+	.type	__c.2797, @object
+	.size	__c.2797, 6
+__c.2797:
 	.string	"SCORE"
-	.section	.progmem.data.__c.2747,"a",@progbits
-	.type	__c.2747, @object
-	.size	__c.2747, 5
-__c.2747:
+	.section	.progmem.data.__c.2795,"a",@progbits
+	.type	__c.2795, @object
+	.size	__c.2795, 5
+__c.2795:
 	.string	"NETW"
-	.section	.progmem.data.__c.2745,"a",@progbits
-	.type	__c.2745, @object
-	.size	__c.2745, 5
-__c.2745:
+	.section	.progmem.data.__c.2793,"a",@progbits
+	.type	__c.2793, @object
+	.size	__c.2793, 5
+__c.2793:
 	.string	"NETE"
-	.section	.progmem.data.__c.2743,"a",@progbits
-	.type	__c.2743, @object
-	.size	__c.2743, 5
-__c.2743:
+	.section	.progmem.data.__c.2791,"a",@progbits
+	.type	__c.2791, @object
+	.size	__c.2791, 5
+__c.2791:
 	.string	"NETP"
-	.section	.progmem.data.__c.2741,"a",@progbits
-	.type	__c.2741, @object
-	.size	__c.2741, 15
-__c.2741:
+	.section	.progmem.data.__c.2789,"a",@progbits
+	.type	__c.2789, @object
+	.size	__c.2789, 15
+__c.2789:
 	.string	"RESCUED 0 OF 5"
-	.section	.progmem.data.__c.2739,"a",@progbits
-	.type	__c.2739, @object
-	.size	__c.2739, 16
-__c.2739:
+	.section	.progmem.data.__c.2787,"a",@progbits
+	.type	__c.2787, @object
+	.size	__c.2787, 16
+__c.2787:
 	.string	"NO RESCUE RETRY"
-	.section	.progmem.data.__c.2737,"a",@progbits
-	.type	__c.2737, @object
-	.size	__c.2737, 16
-__c.2737:
+	.section	.progmem.data.__c.2785,"a",@progbits
+	.type	__c.2785, @object
+	.size	__c.2785, 16
+__c.2785:
 	.string	"GAME OVER RETRY"
-	.section	.progmem.data.__c.2735,"a",@progbits
-	.type	__c.2735, @object
-	.size	__c.2735, 18
-__c.2735:
+	.section	.progmem.data.__c.2783,"a",@progbits
+	.type	__c.2783, @object
+	.size	__c.2783, 18
+__c.2783:
 	.string	"STAGE CLEAR START"
-	.section	.progmem.data.__c.2733,"a",@progbits
-	.type	__c.2733, @object
-	.size	__c.2733, 3
-__c.2733:
+	.section	.progmem.data.__c.2781,"a",@progbits
+	.type	__c.2781, @object
+	.size	__c.2781, 3
+__c.2781:
 	.string	"R0"
-	.section	.progmem.data.__c.2731,"a",@progbits
-	.type	__c.2731, @object
-	.size	__c.2731, 3
-__c.2731:
+	.section	.progmem.data.__c.2779,"a",@progbits
+	.type	__c.2779, @object
+	.size	__c.2779, 3
+__c.2779:
 	.string	"P2"
-	.section	.progmem.data.__c.2729,"a",@progbits
-	.type	__c.2729, @object
-	.size	__c.2729, 3
-__c.2729:
+	.section	.progmem.data.__c.2777,"a",@progbits
+	.type	__c.2777, @object
+	.size	__c.2777, 3
+__c.2777:
 	.string	"M0"
-	.section	.progmem.data.__c.2727,"a",@progbits
-	.type	__c.2727, @object
-	.size	__c.2727, 3
-__c.2727:
+	.section	.progmem.data.__c.2775,"a",@progbits
+	.type	__c.2775, @object
+	.size	__c.2775, 3
+__c.2775:
 	.string	"P1"
-	.section	.progmem.data.__c.2725,"a",@progbits
-	.type	__c.2725, @object
-	.size	__c.2725, 10
-__c.2725:
-	.string	"PRISONERS"
-	.section	.progmem.data.__c.2723,"a",@progbits
-	.type	__c.2723, @object
-	.size	__c.2723, 23
-__c.2723:
-	.string	"LEFT YOU MUST JOIN THE"
-	.section	.progmem.data.__c.2721,"a",@progbits
-	.type	__c.2721, @object
-	.size	__c.2721, 23
-__c.2721:
-	.string	"YOU HAVE NO AMMUNITION"
-	.section	.progmem.data.__c.2719,"a",@progbits
-	.type	__c.2719, @object
-	.size	__c.2719, 22
-__c.2719:
-	.string	"YOU ARE FINISHED HERE"
-	.section	.progmem.data.__c.2717,"a",@progbits
-	.type	__c.2717, @object
-	.size	__c.2717, 24
-__c.2717:
-	.string	"LETHAL INJURY SORRY BUT"
-	.section	.progmem.data.__c.2715,"a",@progbits
-	.type	__c.2715, @object
-	.size	__c.2715, 21
-__c.2715:
-	.string	"YOU HAVE SUSTAINED A"
-	.section	.progmem.data.__c.2614,"a",@progbits
-	.type	__c.2614, @object
-	.size	__c.2614, 11
-__c.2614:
+	.section	.progmem.data.__c.2630,"a",@progbits
+	.type	__c.2630, @object
+	.size	__c.2630, 11
+__c.2630:
 	.string	"OPWOLF.UZE"
 	.section	.progmem.data.sprite_masks,"a",@progbits
 	.type	sprite_masks, @object

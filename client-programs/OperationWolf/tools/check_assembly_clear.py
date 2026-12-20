@@ -1,6 +1,6 @@
 """Compare the actual AVR clear primitive with the original Z80 store order."""
 import hashlib,json
-from check import Emulator,OUT
+from check import Emulator,OUT,skip_presentation
 from source_game import SourceGame
 from check_campaign_avr import put
 
@@ -15,6 +15,7 @@ def main():
         try:
             a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
             e.write('wolf_test_override',1);e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0])
+            a.frames(120);e.write('wolf_test_inputs',[120,72,16,0,160,72,0,0])
             a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfNativeAsm"]//2}');a.wait()
             put(e,0,seed);e.write('secondary_sprites',0)
             e.write('cpu',[0,0,count,slot,0,0,0,0,0,0,192,0,192])

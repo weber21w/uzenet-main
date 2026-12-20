@@ -34,7 +34,7 @@ class Api:
         while time.monotonic()<end:
             state=self.command('GET_STATE')
             if state['paused']:return
-            time.sleep(.02)
+            time.sleep(.001)
         raise TimeoutError('Emulator did not pause')
     def frames(self,n):
         self.command(f'RUN_FRAMES {n}');self.wait()

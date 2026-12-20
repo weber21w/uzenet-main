@@ -1,6 +1,6 @@
 """Measure active combat, without substituting a renderer/input fixture."""
 import hashlib,json
-from check import Emulator,OUT
+from check import Emulator,OUT,skip_presentation
 from check_game import Game
 
 def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,mouse_ports=0):
@@ -19,7 +19,7 @@ def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,
             e.write('wolf_test_override',0)
         else:
             a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
-            a.command('SET_INPUT 0 8 4');a.frames(120)
+            a.command('SET_INPUT 0 8 4');a.frames(120);skip_presentation(e,True)
             if players==3:a.command('SET_INPUT 1 8 4')
             a.frames(12)
         assert e.read('wolf_players')==players

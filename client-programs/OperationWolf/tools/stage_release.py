@@ -15,7 +15,7 @@ def main():
  assert b'UZROMID1'+meta['room_rom_id'].encode()+struct.pack('<I',meta['build']) in program
  reports={}
  names=['checks','hybrid-video-checks','raster-checks','cursor-checks','assembly-input-checks',
-        'campaign-sprite-checks','campaign-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','death-debug-checks','warning-reference-checks']
+        'campaign-sprite-checks','campaign-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','death-debug-checks','warning-reference-checks','presentation-checks']
  for name in names:
   report=json.loads((OUT/(name+'.json')).read_text())
   assert report['uze_sha256']==digest and report['status']=='passed',name
@@ -34,7 +34,12 @@ def main():
  assert len(reports['campaign-sprite-checks.json']['cases'])==30
  assert len(reports['campaign-avr-checks.json']['cases'])==12
  assert all(c['input_samples']>=400 for c in reports['campaign-avr-checks.json']['cases'])
+ presentation=reports['presentation-checks.json']
+ assert len(presentation['mission_transitions'])==5 and len(presentation['rescue_outcomes'])==6
+ assert set(presentation['intro_visible_picture_intervals_fields'])=={'2'} and not presentation['intro_playback_SD_reads']
+ assert presentation['coop_briefing_join'] and presentation['failed_camp_retries']
  network=reports['network-checks.json']
+ assert network['confirmed_retry_presentation'] and network['confirmed_ending_and_replay_presentation']
  assert reports['audio-checks.json']['cue_count']==35 and reports['audio-checks.json']['actual_avr_decoder_frames']>=5000
  assert reports['audio-checks.json']['title_underruns']==0
  assert reports['audio-timing-checks.json']['hsync_total_cycles']==208 and reports['audio-timing-checks.json']['eq_total_cycles']==66
@@ -44,7 +49,13 @@ def main():
  cadence=json.loads((OUT/'frame-intervals/3-3/intervals.json').read_text())
  assert cadence['uze_sha256']==digest and cadence['status']=='passed' and cadence['fields']>=1200
  assert set(cadence['interval_histogram_fields'])=={'2'} and cadence['late_pictures']==0
+ assert cadence['pictures']>=cadence['fields']//2-1
  reports['frame-intervals.json']=cadence
+ mouse_cadence=json.loads((OUT/'frame-intervals/3-3-mouse2/intervals.json').read_text())
+ assert mouse_cadence['uze_sha256']==digest and mouse_cadence['status']=='passed' and mouse_cadence['fields']>=1200
+ assert mouse_cadence['physical_mouse_ports']==2 and set(mouse_cadence['interval_histogram_fields'])=={'2'}
+ assert mouse_cadence['late_pictures']==0 and mouse_cadence['pictures']>=mouse_cadence['fields']//2-1
+ reports['frame-intervals-p2-mouse.json']=mouse_cadence
  for item in json.loads((ROOT/'src/asm/reference_import.json').read_text())['imported_controls']:
   assert hashlib.sha256((ROOT/item['reference']).read_bytes()).hexdigest()==item['reference_sha256']
  assert (args.source_tree/'default/OPWOLF.UZE').read_bytes()==uze,'Clean source build differs'
@@ -58,6 +69,7 @@ def main():
   'normal_combat_windows':12,'endurance_windows':12,'physical_mouse_windows':3,
   'endurance_refills_are_test_fixtures':True,'hardware_tested':False,
   'program_bytes':build['flash_bytes'],'static_sram_bytes':build['static_sram_bytes'],
+  'presentation':'SMS intro, six mission maps/briefings, clear portraits, four endings, score tally and rescue failure',
   'audio':'NES-derived cues using Contra DDS synthesis','audio_cues':build['audio']['cue_count'],
   'checks':list(reports)}
  (release/'verification.json').write_text(json.dumps(summary,indent=2)+'\n')
@@ -66,13 +78,23 @@ def main():
   shutil.copy2(ROOT/name,release/name);shutil.copy2(ROOT/name,args.source_tree/name)
  shutil.copy2(ROOT/'default/OPWOLF.UZE',release/'OPWOLF.UZE')
  shutil.copy2(OUT/'emulator/combat.png',release/'gameplay.png')
+ from PIL import Image,ImageDraw
+ names=('intro','briefing','post-0','ending-4');sheet=Image.new('RGB',(768,486))
+ for i,name in enumerate(names):
+  image=Image.open(OUT/'presentation-check'/(name+'.png')).convert('RGB')
+  # Fixed capture viewport: 167 raster lines, five host pixels per line.
+  image=image.crop((5,145,1413,980)).resize((384,228),Image.Resampling.NEAREST)
+  sheet.paste(image,((i%2)*384,(i//2)*243+15))
+  ImageDraw.Draw(sheet).text(((i%2)*384,(i//2)*243),name,fill='white')
+ sheet.save(release/'presentation.png')
  (release/'index.html').write_text('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Operation Wolf - UzeNet</title><style>body{max-width:900px;margin:3em auto;padding:0 1em;background:#10171d;color:#eee;font:17px/1.5 system-ui}a{color:#70d7e0}img{max-width:100%;height:auto}code{overflow-wrap:anywhere}</style>
 <h1>Operation Wolf</h1><p>Uzebox &middot; v'''+meta['version']+''' &middot; Build '''+str(meta['build'])+'''</p>
 <p>Six missions with solo play, local co-op and Uzenet co-op. Either player can use a joypad or mouse, with separate health and ammunition.</p>
 <p><a href="OPWOLF.UZE" download>Download OPWOLF.UZE</a> &middot; <a href="README.txt">Controls and release notes</a> &middot; <a href="source.tar.gz">Source and verification</a></p>
 <p>Copy only <code>OPWOLF.UZE</code> to the SD card root and keep its filename. All runtime assets are embedded. The 128 KiB SPI RAM expansion is required.</p>
-<p>30 fps is verified in the included AVR-emulator combat, endurance and mouse tests, with 60 Hz aiming, cursors and NES-derived audio using Contra&rsquo;s mixer. Physical hardware has not been tested. Original defeat screens are included. X refills life; Y advances the stage for testing. The original menus and ending artwork are not ported.</p>
+<p>30 fps is verified in the included AVR-emulator combat, endurance and mouse tests, with 60 Hz aiming, cursors and NES-derived audio using Contra&rsquo;s mixer. Physical hardware has not been tested. The original SMS intro, mission briefings, stage-clear portraits and rescue-dependent endings are included, with text re-rendered for this display. X refills life or bypasses presentation; Y advances the stage for testing. Menu/options and the limited-continue interface remain unported.</p>
+<img src="presentation.png" alt="Original SMS intro, briefing, stage-clear portrait and ending running on the native port">
 <img src="gameplay.png" alt="Operation Wolf co-op gameplay with resource icons">
 <p>SHA-256: <code>'''+digest+'''</code></p><p><a href="verification.json">Verification summary</a> &middot; <a href="SHA256SUMS.txt">Checksums</a> &middot; <a href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/OperationWolf">GitHub source</a> &middot; <a href="/roms.html">All downloads</a></p></html>''')
  with tarfile.open(release/'source.tar.gz','w:gz') as archive:

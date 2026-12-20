@@ -5,7 +5,7 @@ pickups and grenades; no recorded state is used to advance the world.
 """
 import ctypes as C
 import hashlib,json,subprocess
-from check import Emulator,OUT,ROOT
+from check import Emulator,OUT,skip_presentation,ROOT
 from check_game import Game,Input,pickup
 from check_game_30 import logical_diffs
 
@@ -18,12 +18,12 @@ def main():
     e=Emulator(OUT/'assembly-coop');a=e.api
     try:
         a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
-        e.write('wolf_test_override',1);e.write('wolf_test_inputs',[120,70,4,0,160,72,0,0]);a.frames(120)
+        e.write('wolf_test_override',1);e.write('wolf_test_inputs',[120,70,4,0,160,72,0,0]);a.frames(120);skip_presentation(e)
         e.write('wolf_test_inputs',[120,70,0,0,160,72,0,0]);a.frames(4)
         sample=e.sym['WolfGameSample'];a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait();a.command('STEP_OUT');a.wait()
         e.write('wolf_players',3)
         def put(offset,values):a.command('WRITE_MEM SRAM '+str((e.sym['wolf_game']+offset)&4095)+' '+' '.join(map(str,values)))
-        put(0x40,[2]);put(0x1f4,[1]);e.write('wolf_test_inputs',[120,70,4,0,120,70,0,0])
+        put(0x40,[2]);put(0x1f4,[1]);e.write('wolf_test_inputs',[120,70,16,0,120,70,0,0])
         a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfGameInit"]//2}');a.wait();a.command('STEP_OUT');a.wait()
         expected=Game();lib.WolfGameInit(C.byref(expected))
         e.write('wolf_test_inputs',[120,70,0,0,120,70,1,0]);fixtures=[]

@@ -1,6 +1,7 @@
 """Execute all mission kernels on AVR, with ROM and co-op reference checks."""
-import argparse,ctypes as C,hashlib,json
-from check import Emulator,OUT
+import argparse,ctypes as C,hashlib,json,shutil
+from concurrent.futures import ThreadPoolExecutor
+from check import Emulator,OUT,skip_presentation
 from check_game import Game,Input
 from check_game_30 import logical_diffs
 from check_campaign import compile_reference,SourceGame
@@ -9,10 +10,10 @@ def enter_stage(e,stage,players=1):
     a=e.api
     a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
     e.write('wolf_test_override',1);e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0]);a.frames(120)
-    e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0]);a.frames(4)
+    e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0]);a.frames(4);skip_presentation(e)
     sample=e.sym['WolfGameSample'];a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait();a.command('STEP_OUT');a.wait()
     e.write('wolf_players',players)
-    put(e,0x40,[2]);put(e,0x1f4,[1]);e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0])
+    e.write('wolf_test_inputs',[120,72,32,0,160,72,0,0])
     a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfGameInitStage"]//2}');a.wait()
     # Exercise the production mission initializer through its actual ABI.
     a.command(f'WRITE_REG R22 {stage}');a.command('STEP_OUT');a.wait()
@@ -76,8 +77,18 @@ def case(lib,stage,players,samples):
     finally:e.close()
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--samples',type=int,default=480);p.add_argument('--output',default='campaign-avr-checks.json');p.add_argument('--stages',type=int,nargs='*',default=list(range(6)));args=p.parse_args()
-    lib=compile_reference();cases=[case(lib,stage,players,args.samples) for stage in args.stages for players in (1,3)]
+    p=argparse.ArgumentParser();p.add_argument('--samples',type=int,default=480);p.add_argument('--jobs',type=int,default=1);p.add_argument('--output',default='campaign-avr-checks.json');p.add_argument('--stages',type=int,nargs='*',default=list(range(6)));args=p.parse_args()
+    compile_reference()
+    def run_case(pair):
+        stage,players=pair
+        # Every worker gets its own ELF mapping: the host reference has
+        # mutable global CPU/binding state and cannot share one CDLL.
+        path=OUT/f'campaign-reference-{stage}-{players}.so';shutil.copy2(OUT/'campaign-reference.so',path)
+        lib=C.CDLL(str(path));lib.WolfGameInitStage.argtypes=[C.POINTER(Game),C.c_uint8]
+        lib.WolfGameSample.argtypes=[C.POINTER(Game),C.POINTER(Input),C.c_uint8]
+        return case(lib,stage,players,args.samples)
+    with ThreadPoolExecutor(max_workers=max(1,min(3,args.jobs)))as pool:
+        cases=list(pool.map(run_case,[(stage,players)for stage in args.stages for players in (1,3)]))
     report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),'cases':cases,'scope':'Actual AVR mission initializers and live simulation; all logical RAM, visible SAT and extension state; special phases explicitly seeded'}
     (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

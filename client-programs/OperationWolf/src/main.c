@@ -1,4 +1,4 @@
-/* Native Communication Center combat with source ticks independent of video. */
+/* Native SMS campaign; source ticks remain independent of presentation. */
 #include <uzebox.h>
 #include <spiram.h>
 #include <petitfatfs/pff.h>
@@ -39,12 +39,20 @@ static uint8_t old_camera[2];
 static uint16_t old_dirty[2][72];
 extern uint8_t wolf_hud0[85],wolf_hud1[85],wolf_hud_front;
 static void hud(void);
+static void hud_bcd(uint8_t *map,uint8_t at,uint8_t value);
 DRAW_STATE uint8_t span_left,span_right;
 DRAW_STATE struct {uint8_t x,y;uint16_t pattern;} sprites[64];
 static uint8_t sprite_count;
 DRAW_STATE uint8_t row_count,row_sprites[8];
 static uint8_t back_buffer=1,old_buttons[2],mouse_chord,network_started,schedule_reset;
 #define death_screen (wolf_game.ram[0x40]==2)
+/* Presentation reuses the dirty-span cache while battle composition is idle.
+ * It never aliases source game RAM or adds to the SRAM/stack budget. */
+typedef struct {uint8_t id,next;uint16_t duration,elapsed;uint8_t animated,cue;} Presentation;
+#define presentation (*(Presentation*)old_dirty)
+#define presentation_cursor old_dirty[0][4]
+static void show_card(uint8_t id);
+static void presentation_step(uint8_t pressed);
 static uint16_t last_grant;
 static uint8_t net_buttons[2];
 static uint8_t fx_x,fx_y,fx_radius;
@@ -114,7 +122,9 @@ static uint8_t load_picture(uint32_t offset){
     if(pf_lseek(61952UL+offset)!=FR_OK)return 5;
     for(uint8_t y=0;y<112;y++){
         if(read_file(64))return 6;
-        SpiRamWriteFrom(0,(uint16_t)y<<9,work,64);net_poll();
+        SpiRamWriteFrom(0,(uint16_t)y<<9,work,64);
+        if(y>=8&&y<80)SpiRamWriteFrom(0,((uint16_t)y<<9)+64,work,64);
+        net_poll();
     }
     if(read_file(16))return 6;memcpy(wolf_palette,work,16);overlay_palette();
     video_bank=video_high=video_row_base=video_xbyte=0;video_row_limit=168;
@@ -174,29 +184,120 @@ static void show_stage(uint8_t players){
     video_high=video_row_base=16;video_row_limit=160;hud();video_ready=1;
 }
 static void start_stage(uint8_t players){
-    if(!wolf_scene&&!death_screen)WolfGameInit(&wolf_game);
-    else if(!WolfGameContinue(&wolf_game)){
+    if(!WolfGameContinue(&wolf_game)&&wolf_game.ram[0x40]){
         uint8_t stage=wolf_game.ram[0x102];
         if(wolf_game.ram[0x40]==1&&stage==5)stage=0;
         WolfGameInitStage(&wolf_game,stage);
     }
     show_stage(players);
 }
-static void show_death(void){
-    video_ready=wolf_audio_loaded=0;wolf_scene=0;
-    wolf_error=load_picture(OW_DEATH_OFFSET+((ram(0xc118)||ram(0xc119))?0:7680UL));
-    video_high=video_row_base=16;video_row_limit=160;hud();
-    input_read=input_write;schedule_reset=1;wolf_audio_ready=0;wolf_audio_loaded=1;
-    WolfAudioMusic(36);video_ready=!wolf_error;
+/* Source score has six BCD digits plus an implicit trailing zero. */
+static void score_bonus(uint8_t amount){
+    uint8_t value=wolf_game.ram[0x191],lo=value&15;
+    uint8_t high=(value>>4)+amount;
+    uint8_t carry=0;while(high>=10){high-=10;carry++;}
+    wolf_game.ram[0x191]=(high<<4)|lo;
+    if(amount>1){
+        value=wolf_game.ram[0x192];lo=(value&15)+carry;
+        if(lo>=10){lo-=10;value+=16;if(value>=0xa0)value-=0xa0;}
+        wolf_game.ram[0x192]=(value&240)|lo;
+    }
+}
+static void show_card(uint8_t id){
+    video_ready=0;wolf_scene=0;
+    WolfAudioMusic(0);
+    wolf_error=load_picture(id?OW_PRESENT_OFFSET+(uint32_t)(id-1)*7680:0);
+    if(!id){memset(&presentation,0,sizeof presentation);WolfAudioMusic(33);}
+    else{
+        uint16_t got;uint8_t next=wolf_hud_front^1,*map=next?wolf_hud1:wolf_hud0;
+        if(pf_read(&presentation,8,&got)!=FR_OK||got!=8||
+           pf_read(map,84,&got)!=FR_OK||got!=84)wolf_error=6;
+        presentation.id=id;
+        if(id==14)score_bonus(1);
+        if(id==25)score_bonus(6+ram(0xc14e));
+        if(id==14||id==25){
+            uint8_t at=id==14?6:34;
+            hud_bcd(map,at,ram(0xc192));hud_bcd(map,at+2,ram(0xc191));hud_bcd(map,at+4,ram(0xc190));
+            if(id==25){uint8_t bonus=6+ram(0xc14e);map[8]=1+ram(0xc14e);map[16]=1+bonus/10;map[17]=1+bonus%10;}
+        }
+        if(id==20)map[/* FREEING n PRISONERS */ 49]=1+ram(0xc14e);
+        if(id==29){
+            map[1]=2+(wolf_players==2);
+            map[9]=1+ram(0xc118);map[20]=1+ram(0xc119);
+            if(wolf_players==3){map[37]=1+wolf_game.second_weapon[1];map[48]=1+wolf_game.second_weapon[2];}
+            else memset(map+28,0,28);
+        }
+        wolf_hud_front=next;
+        video_high=video_row_base=16;video_row_limit=160;
+        if(presentation.animated){
+            if(pf_lseek(61952UL+OW_PRESENT_OFFSET+29UL*7680)!=FR_OK)wolf_error=5;
+            for(uint16_t at=0;at<OW_INTRO_BYTES;at+=64){
+                if(read_file(64)){wolf_error=6;break;}
+                SpiRamWriteFrom(1,at,work,64);net_poll();
+            }
+        }
+        presentation_cursor=0;
+        WolfAudioMusic(presentation.cue==255?0:presentation.cue);
+    }
+    back_buffer=1;input_read=input_write;schedule_reset=1;
+    wolf_audio_ready=0;video_ready=!wolf_error;
+}
+/* Delta frames target the adjacent 64-byte span last shown two pictures ago.
+ * The complete stream is in SPI bank one below audio; no playback SD reads. */
+static void card_read(uint8_t n){
+    bus_wait();video_busy=1;SpiRamReadInto(1,presentation_cursor,work,n);
+    presentation_cursor+=n;video_busy=0;
+}
+static void card_frame(void){
+    for(;;){
+        card_read(1);
+        uint8_t row=work[0];if(row>=254){if(row==254)presentation.animated=0;break;}
+        card_read(2);uint8_t left=work[0],n=work[1];card_read(n);
+        write_spi(0,((uint16_t)row<<9)+(back_buffer?64:0)+left,n);
+    }
+    bus_wait();video_xbyte=back_buffer?64:0;back_buffer^=1;
+}
+static void presentation_step(uint8_t pressed){
+    if(!presentation.id)return;
+    if(!(pressed&(OW_START|OW_FIRE))&&
+       (!presentation.duration||++presentation.elapsed<presentation.duration)){
+        if(presentation.animated&&!(presentation.elapsed&1))card_frame();
+        return;
+    }
+    uint8_t next=presentation.next;
+    if(next==255)show_stage(wolf_players);
+    else if(next==254){
+        if(!ram(0xc14e))show_card(28);
+        else{
+            uint8_t difficulty=(ram(0xc07b)+1)&3;
+            uint8_t score0=ram(0xc190),score1=ram(0xc191),score2=ram(0xc192);
+            WolfGameInit(&wolf_game);wolf_game.ram[0x7b]=difficulty;
+            wolf_game.ram[0x190]=score0;wolf_game.ram[0x191]=score1;wolf_game.ram[0x192]=score2;
+            show_card(1);
+        }
+    }else if(next==253){
+        if(ram(0xc102)==5){uint8_t n=ram(0xc14e);show_card(21+(n>=4?3:n>=2?2:n));}
+        else{WolfGameContinue(&wolf_game);show_card(2+ram(0xc102));}
+    }else if(next==252)show_card(ram(0xc102)==4&&!ram(0xc14c)?28:15+ram(0xc102));
+    else if(next==251){WolfGameInitStage(&wolf_game,ram(0xc102));show_card(2+ram(0xc102));}
+    else show_card(next);
+}
+static void play_sample(const WolfInput *inputs,uint8_t players,uint8_t pressed){
+    if(!wolf_scene&&presentation.id){presentation_step(pressed);return;}
+    if(wolf_scene&&ram(0xc040)&&ram(0xc040)<=2&&ram(0xc1f4)){
+        show_card(ram(0xc040)==1?14:(ram(0xc118)||ram(0xc119))?26:27);return;
+    }
+    WolfGameSample(&wolf_game,inputs,players);wolf_ticks=wolf_game.ticks;
 }
 /* Development controls are extensions, never original SMS rules. Online
  * commands reach this function only after both consoles accept the RUN grant. */
 static uint8_t debug_action(uint8_t pressed){
-    if(!wolf_scene&&!death_screen)return 0;
+    if(!wolf_scene&&!presentation.id)return 0;
     if(pressed&OW_DEBUG_STAGE){
         WolfGameInitStage(&wolf_game,(wolf_game.ram[0x102]+1)%6);show_stage(wolf_players);return 1;
     }
     if(pressed&OW_DEBUG_LIFE){
+        if(!wolf_scene){start_stage(wolf_players);return 1;}
         if(wolf_game.ram[0x40]==2){WolfGameInitStage(&wolf_game,wolf_game.ram[0x102]);show_stage(wolf_players);return 1;}
         wolf_game.ram[0x105]=wolf_game.ram[0x106]=wolf_game.damage[0]=wolf_game.damage[1]=0;
     }
@@ -262,18 +363,6 @@ static void hud_weapons(uint8_t *map,uint8_t col,uint8_t ammo,uint8_t clips,uint
 static void hud(void){
     uint8_t next=wolf_hud_front^1,*map=next?wolf_hud1:wolf_hud0;
     memset(map,0,84);
-    if(!wolf_scene&&death_screen){
-        if(ram(0xc118)||ram(0xc119)){
-            hud_text(map,0,PSTR("YOU HAVE SUSTAINED A"));
-            hud_text(map,28,PSTR("LETHAL INJURY SORRY BUT"));
-            hud_text(map,56,PSTR("YOU ARE FINISHED HERE"));
-        }else{
-            hud_text(map,0,PSTR("YOU HAVE NO AMMUNITION"));
-            hud_text(map,28,PSTR("LEFT YOU MUST JOIN THE"));
-            hud_text(map,56,PSTR("PRISONERS"));
-        }
-        wolf_hud_front=next;return;
-    }
     hud_text(map,0,PSTR("P1"));map[1]=1+(wolf_players==2?2:1);
     hud_bar(map,3,wolf_players==3?wolf_game.damage[0]:ram(0xc105),wolf_players==2);
     hud_weapons(map,0,ram(0xc116),ram(0xc118),ram(0xc119));
@@ -404,7 +493,7 @@ static void local_sample(const WolfInput local[2]){
     uint8_t pressed[2];for(uint8_t p=0;p<2;p++){pressed[p]=local[p].buttons&~old_buttons[p];old_buttons[p]=local[p].buttons;}
     if((pressed[0]|pressed[1])&OW_SELECT){
         if(wolf_net_state==WNET_OFF){
-            if(!wolf_scene)start_stage(3);
+
             wolf_net_port=(pressed[0]&OW_SELECT)?0:1;network_started=0;WolfNetStart(now_ms());
         }else{WolfNetStop();wolf_game.first=0;}
     }
@@ -413,7 +502,7 @@ static void local_sample(const WolfInput local[2]){
     if(chord){
         if(mouse_chord<60&&++mouse_chord==60){
             if(wolf_net_state==WNET_OFF){
-                if(!wolf_scene)start_stage(3);
+
                 wolf_net_port=(chord&1)?0:1;network_started=0;WolfNetStart(now_ms());
             }else{WolfNetStop();wolf_game.first=0;}
         }
@@ -421,16 +510,15 @@ static void local_sample(const WolfInput local[2]){
     if(wolf_net_state==WNET_OFF){
         memcpy(wolf_inputs,local,sizeof wolf_inputs);
         if(debug_action(pressed[0]|pressed[1]))return;
-        if(!wolf_scene&&((pressed[0]|pressed[1])&(OW_START|OW_FIRE)))
-            start_stage(death_screen&&wolf_players==3?3:((pressed[0]&(OW_START|OW_FIRE))?1:2));
-        else if(wolf_scene||death_screen){
-            if(ram(0xc040)&&ram(0xc1f4)&&((pressed[0]|pressed[1])&(OW_START|OW_FIRE)))
-                start_stage(wolf_players==3?3:((pressed[0]&(OW_START|OW_FIRE))?1:2));
-            else{
-                if(!ram(0xc040))for(uint8_t p=0;p<2;p++)
-                    if(pressed[p]&(OW_START|OW_FIRE))wolf_players|=_BV(p);
-                WolfGameSample(&wolf_game,local,wolf_players);wolf_ticks=wolf_game.ticks;
+        uint8_t buttons=pressed[0]|pressed[1];
+        if(!wolf_scene&&!presentation.id){
+            if(buttons&(OW_START|OW_FIRE)){
+                WolfGameInit(&wolf_game);wolf_players=(pressed[0]&(OW_START|OW_FIRE))?1:2;show_card(1);
             }
+        }else{
+            if(!ram(0xc040))for(uint8_t p=0;p<2;p++)
+                if(pressed[p]&(OW_START|OW_FIRE))wolf_players|=_BV(p);
+            play_sample(local,wolf_players,buttons);
         }
     }
 }
@@ -446,7 +534,7 @@ static void sample_step(void){
         if(frame!=last_grant&&WolfNetStep(local+wolf_net_port,wolf_inputs,now_ms())){
             last_grant=frame;
             if(!network_started){
-                WolfGameInit(&wolf_game);show_stage(3);network_started=1;wolf_players=3;
+                WolfGameInit(&wolf_game);wolf_players=3;show_card(1);network_started=1;
                 net_buttons[0]=net_buttons[1]=0;
             }
             uint8_t pressed=0;
@@ -454,8 +542,7 @@ static void sample_step(void){
                 pressed|=wolf_inputs[p].buttons&~net_buttons[p];net_buttons[p]=wolf_inputs[p].buttons;
             }
             if(!debug_action(pressed)){
-                if(ram(0xc040)&&ram(0xc1f4)&&(pressed&(OW_START|OW_FIRE)))start_stage(3);
-                WolfGameSample(&wolf_game,wolf_inputs,3);wolf_ticks=wolf_game.ticks;
+                play_sample(wolf_inputs,3,pressed);
             }
         }
     }
@@ -471,7 +558,6 @@ int main(void){
     uint16_t last_present=clock_fields();
     for(;;){
         sample_step();net_poll();
-        if(wolf_scene&&ram(0xc040)==2&&ram(0xc1f4))show_death();
         if(schedule_reset){last_present=clock_fields();schedule_reset=0;}
         compose();
         while((uint16_t)(clock_fields()-last_present)<2){sample_step();net_poll();}

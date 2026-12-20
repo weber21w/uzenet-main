@@ -21,7 +21,7 @@ def main():
     records=[]
     for source,target in (('src/game.c','world.s'),('src/main.c','frontend.s'),('src/input.c','aim.s'),('src/net/network.c','network.s')):
         dest=ROOT/'src/asm'/target;temporary=OUT/('import-'+target)
-        subprocess.run(['avr-gcc',*common,'-S',str(ROOT/source),'-o',str(temporary)],check=True)
+        subprocess.run(['avr-gcc',*common,*(['-mcall-prologues']if target=='frontend.s'else []),'-S',str(ROOT/source),'-o',str(temporary)],check=True)
         text=temporary.read_text()
         text='\n'.join(line for line in text.splitlines() if not line.lstrip().startswith(('.file ','.ident ')))+'\n'
         if target=='frontend.s':

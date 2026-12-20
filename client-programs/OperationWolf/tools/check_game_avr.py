@@ -1,6 +1,6 @@
 """Compare the real AVR combat RAM to source instructions at each tick."""
 import argparse,hashlib,json
-from check import Emulator,OUT
+from check import Emulator,OUT,skip_presentation
 from source_game import SourceGame
 from check_game_30 import logical_diffs
 
@@ -10,6 +10,7 @@ def main():
     try:
         a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
         e.write('wolf_test_override',1);e.write('wolf_test_inputs',[96,64,4,0,160,64,0,0])
+        a.frames(120);e.write('wolf_test_inputs',[96,64,16,0,160,64,0,0])
         entry=next(v for k,v in e.sym.items() if k=='WolfGameSample' or k.startswith('WolfGameSample.'))
         for tick in range(args.samples):
             a.command('STEP_INTO');a.command(f'RUN_TO {entry//2}');a.wait()

@@ -1,17 +1,17 @@
 """Verify 60 Hz cursor masks and actual DAC overlay over cached world pixels."""
 import hashlib,json
-from check import Emulator,OUT
+from check import Emulator,OUT,skip_presentation
 
 def main():
     e=Emulator(OUT/'cursor');a=e.api
     try:
         a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
-        e.write('wolf_test_override',1);e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0]);a.frames(120)
+        e.write('wolf_test_override',1);e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0]);a.frames(120);skip_presentation(e)
         e.write('wolf_test_inputs',[120,72,0,0,160,72,4,0]);a.frames(12)
         entry=next(v for k,v in e.sym.items() if k=='WolfGameSample' or k.startswith('WolfGameSample.'))
         a.command('STEP_INTO');a.command(f'RUN_TO {entry//2}');a.wait();a.command('STEP_OUT');a.wait()
         def put(offset,values):a.command('WRITE_MEM SRAM '+str((e.sym['wolf_game']+offset)&4095)+' '+' '.join(map(str,values)))
-        put(0x40,[1]);put(0x1f4,[1]);put(0x200,[192]*64)
+        put(0x40,[3]);put(0x1f4,[1]);put(0x200,[192]*64)
         a.frames(24)
         def goto(name):a.command('STEP_INTO');a.command(f'RUN_TO {e.sym[name]//2}');a.wait()
         # Frozen actors isolate rendering; they are not a gameplay benchmark.

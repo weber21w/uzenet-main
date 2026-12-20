@@ -12,7 +12,7 @@ def main():
         e=Emulator(OUT/'campaign-sprites'/str(stage));a=e.api
         try:
             sample=enter_stage(e,stage);a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait();a.command('STEP_OUT');a.wait()
-            put(e,0x40,[1]);put(e,0x1f4,[1])
+            put(e,0x40,[3]);put(e,0x1f4,[1])
             atlas=(OUT/f'stage-{stage}-atlas.bin').read_bytes();base=meta['stages'][stage]['offset']
             for step,(cam,flip,transition,special) in enumerate(((0,0,False,False),(4,1,False,False),(1020,0,True,False),(0,0,False,True),(4,1,True,True))):
                 special=special and stage in (1,5)

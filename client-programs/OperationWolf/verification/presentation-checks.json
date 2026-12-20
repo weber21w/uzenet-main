@@ -1,0 +1,102 @@
+{
+  "status": "passed",
+  "uze_sha256": "b4916a3d9460c2f1ff6237bbe8ed8504cd98897bbfce6036304f176e1ab3d8af",
+  "scope": "Real AVR presentation paths with explicit completed-mission fixtures; not unassisted campaign completion",
+  "intro_visible_picture_intervals_fields": {
+    "2": 164
+  },
+  "intro_playback_SD_reads": false,
+  "mission_transitions": [
+    {
+      "stage": 0,
+      "map": 3,
+      "briefing": 9,
+      "players": 3
+    },
+    {
+      "stage": 1,
+      "map": 4,
+      "briefing": 10,
+      "players": 3
+    },
+    {
+      "stage": 2,
+      "map": 5,
+      "briefing": 11,
+      "players": 3
+    },
+    {
+      "stage": 3,
+      "map": 6,
+      "briefing": 12,
+      "players": 3
+    },
+    {
+      "stage": 4,
+      "map": 7,
+      "briefing": 13,
+      "players": 3
+    }
+  ],
+  "rescue_outcomes": [
+    {
+      "rescued": 0,
+      "ending_card": 21,
+      "source_tally_bcd": [
+        86,
+        84,
+        32
+      ]
+    },
+    {
+      "rescued": 1,
+      "ending_card": 22,
+      "source_tally_bcd": [
+        86,
+        100,
+        0
+      ]
+    },
+    {
+      "rescued": 2,
+      "ending_card": 23,
+      "source_tally_bcd": [
+        86,
+        116,
+        32
+      ]
+    },
+    {
+      "rescued": 3,
+      "ending_card": 23,
+      "source_tally_bcd": [
+        86,
+        132,
+        0
+      ]
+    },
+    {
+      "rescued": 4,
+      "ending_card": 24,
+      "source_tally_bcd": [
+        86,
+        148,
+        32
+      ]
+    },
+    {
+      "rescued": 5,
+      "ending_card": 24,
+      "source_tally_bcd": [
+        86,
+        4,
+        1
+      ]
+    }
+  ],
+  "native_text_and_artwork": true,
+  "coop_briefing_join": true,
+  "failed_camp_retries": true,
+  "raster_misses": 0,
+  "lost_input_fields": 0
+}
