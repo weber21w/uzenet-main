@@ -58,6 +58,18 @@ static __attribute__((noinline)) void wait_state(radio_boot_task_t *t, uint8_t s
     t->rejected=t->rx_count=0u;
     t->rx_tail_pos=t->rx_tail_count=0u;
 }
+/* Deferred-link firmware holds the saved link until PA7 (ESP GPIO0) is low
+ * 150..400 ms: 12 frames, from 0.5 s into each 1.5 s while no pong has come.
+ * Not sooner: the link stage can start as an ESP reset ends, and GPIO0 low
+ * then selects the ROM bootloader. A running link and older firmware ignore
+ * the pulse. Kept out of line so RadioBootPoll needs no stack frame, whose
+ * stack-pointer update would briefly mask interrupts. */
+static __attribute__((noinline)) void link_pulse(const radio_boot_task_t *t, uint16_t now)
+{
+    uint16_t age=(uint16_t)(now-t->since);
+    uint8_t phase=(uint8_t)(age%90u);
+    UzenetPlatformLinkPin(phase>=30u && phase<42u && age<t->limit);
+}
 static void finish(radio_boot_task_t *t, uint8_t result)
 {
     t->failed_state=t->state;
@@ -242,16 +254,7 @@ uint8_t RadioBootPoll(radio_boot_task_t *t,uint16_t now)
         if(expired){UzenetPlatformUartFlushRx();send_text(t,at_text,AT,now,900u);}
         return 0u;
     }
-    if(t->state==LINK){
-        /* Deferred-link firmware holds the saved link until PA7 (ESP GPIO0)
-         * is low 150..400 ms: 12 frames, from 0.5 s into each 1.5 s while no
-         * pong has come. Not sooner: the link stage can start as an ESP
-         * reset ends, and GPIO0 low then selects the ROM bootloader. A
-         * running link and older firmware ignore the pulse. */
-        uint16_t age=(uint16_t)(now-t->since);
-        uint8_t phase=(uint8_t)(age%90u);
-        UzenetPlatformLinkPin(phase>=30u && phase<42u && age<t->limit);
-    }
+    if(t->state==LINK)link_pulse(t,now);
     if(t->state==LINK && (uint16_t)(now-t->ping)>=60u){
         if(UzenetPlatformUartTryPut(UZENET_CMD_LINK_PING))t->ping=now;
     }
