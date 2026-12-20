@@ -444,7 +444,12 @@ try:
         wait(lambda:offset()==345,40,'Running clock follows changed account timezone')
         assert value('playback_started') and value('packet_drops',2)==0
         print('Account timezone -> real Time packet -> AVR clock; live resync PASS',flush=True)
-    wait(lambda:any(f'{depth}-BIT' in display_row(status_y()) for depth in ((1,2,3,4) if os.getenv('RADIO_TEST_DEPTHS') else (int(os.getenv('RADIO_TEST_FIXED_BITS','4')),))) and '@47.20KHZ' in display_row(status_y()),5,'Native47 playback status label')
+    # A pinned depth must show. In automatic quality the server starts each
+    # stream at 1-bit and promotes it a step every few seconds about 35-45 s
+    # in, and the label trails each step, so any native47 depth counts.
+    pinned=os.getenv('RADIO_TEST_FIXED_BITS') or ('4' if os.getenv('RADIO_TEST_FIXED_HIGH4') or os.getenv('RADIO_TEST_FIXED_HIGH8') else None)
+    label_depths=(int(pinned),) if pinned and not os.getenv('RADIO_TEST_DEPTHS') else (1,2,3,4)
+    wait(lambda:any(f'{depth}-BIT' in display_row(status_y()) for depth in label_depths) and '@47.20KHZ' in display_row(status_y()),5,'Native47 playback status label')
     screenshot('playing.png')
     if pointer_checks:
         # Skin clicks change the real video port mask, then restore it.

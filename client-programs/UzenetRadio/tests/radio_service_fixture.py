@@ -1,5 +1,5 @@
 """Private FFmpeg station fixture, adapted from UzeSpy integration testing."""
-import os, math, wave, http.server, threading, subprocess, json
+import os, math, re, wave, http.server, threading, subprocess, json
 from pathlib import Path
 
 def start_radio(network, out, server, run):
@@ -84,8 +84,10 @@ def start_radio(network, out, server, run):
     if os.getenv('RADIO_TEST_FIXED_HIGH4') or os.getenv('RADIO_TEST_FIXED_HIGH8') or os.getenv('RADIO_TEST_FIXED_BITS'):
         # Private capacity test: disable adaptive fallback so sustained four-bit
         # high-rate decoding must stand on its own through the real UART path.
-        entry = '    s->paused = 0;\n    apply_settings_locked(s, &settings, 1);'
-        assert source.count(entry)==1
+        # start_session's settings call; build 50's server passes !keep_quality.
+        entry = re.search(r'\n    apply_settings_locked\(s, &settings, (?:1|!keep_quality)\);',source)
+        assert entry and source.count(entry.group(0))==1
+        entry = entry.group(0)
         source = source.replace(entry,entry+'\n'
             f'    if(uid==1001){{s->quality_auto=0;s->quality_bits={int(os.getenv("RADIO_TEST_FIXED_BITS", "8" if os.getenv("RADIO_TEST_FIXED_HIGH8") else "4"))};'
             's->sample_rate_policy=UZENET_RADIO_RATE_HIGH;s->sample_rate_high=1;}')
