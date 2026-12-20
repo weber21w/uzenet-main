@@ -201,10 +201,86 @@ not just its source):
   FOUND" right after a SYSRESTORE, but that ESP's setup had already failed,
   so the cause is open (bench question 4).
 - `AT+SYSFLASH` from another program can overwrite the certificate
-  partitions. Nothing here protects them.
+  partitions. Phase 2 below moves the UzeNet certificate out of them.
 - Surviving a factory reset would mean keeping the record in its own flash
-  partition beside the certificate. That is possible, but not in this first
-  version.
+  partition. Phase 2's partition can hold it too.
+
+## Phase 2: UzeNet-only certificate
+
+The link record leaves the stock certificate slots shared. Today:
+- UN_TOOL writes the UzeNet client certificate, key and root CA with
+  `AT+SYSFLASH` into `client_cert`, `client_key` and `client_ca`.
+- Those are partitions from esp-at's `at_customize.csv`: 0xF8000-0xFDFFF on
+  the 4 MiB build and 0xE8000-0xEDFFF on the 1 MiB build.
+- The AT core's TLS code reads them for any connection that uses
+  `CIPSSLCCONF` type 1 or 3, the UzeNet link included.
+
+Phase 2 gives UzeNet its own copy, used only by the UzeNet link. It comes
+after the link record ships. If bench question 6 rules it out, the link
+design above still works with the shared slots.
+
+### Why
+
+1. A stock program that installs its own client certificate overwrites
+   UzeNet's today, and UzeNet login fails until UN_TOOL setup is redone.
+2. UzeNet's root in `client_ca` gets in stock programs' way: one that turns
+   on server verification (`CIPSSLCCONF` type 2 or 3) trusts only UzeNet's
+   server.
+3. The UzeNet identity stays on UzeNet. Any stock program connecting with
+   client-certificate auth to another server presents the UzeNet certificate
+   today, a stable ID that server could track.
+
+### What it does not do
+
+It does not keep the private key secret from Uzebox software. Every Uzebox
+program controls the ESP's reset and GPIO0 (PA7). It can start the ESP's ROM
+bootloader and read the whole flash, as UN_TOOL's "Save ESP flash to SD"
+does (ESPBK files hold the key). The ESP8266 has no flash encryption.
+Blocking `AT+SYSFLASH` reads of the key (bench question 7) only stops casual
+access.
+
+### Design
+
+- **Partition.** A UzeNet-owned partition (for example `uzenet_pki`, 24K)
+  holds the client certificate, key and CA in the stock PKI format, so the
+  TLS code can parse it unchanged. It can also carry the link record, which
+  then survives `AT+SYSRESTORE`. Placement:
+  - 4 MiB: the gap between `mqtt_ca`'s end (0x10A000) and the second app
+    slot (0x110000) is exactly 24K. Check it is unused.
+  - 1 MiB: only 8K is free after `mqtt_ca` (0xFA000-0xFBFFF), below the
+    system parameters. Options are reusing one of the rarely used stock
+    groups (`wpa2_*` or `mqtt_*`), which removes that stock feature, or
+    shrinking the app. Needs a decision.
+- **Hidden from stock commands.** The existing `at_cmd_parse` wrap refuses
+  `AT+SYSFLASH` on the UzeNet partition, whatever name the core would accept.
+- **Writing it.** New command, mirroring SYSFLASH's write:
+  - `AT+UNPKI=<0 cert|1 key|2 ca>,<length>` then the data;
+  - `AT+UNPKI?` reports which parts are present, with the certificate's
+    SHA-256, never the key.
+
+  UN_TOOL's existing writer (esp_sysflash.c) sends it in place of
+  `AT+SYSFLASH`.
+- **Using it.** While the UzeNet link starts or runs, the TLS code reads the
+  UzeNet partition in place of `client_cert` / `client_key` / `client_ca`.
+  Most likely route: wrap the SDK's partition lookup
+  (`esp_partition_find_first` or whatever the core calls), which is an
+  undefined reference in the closed library, like `xTimerCreate`. Then answer
+  PKI subtypes 5-7 with the UzeNet partition while the flag is set. The flag
+  is set from the trigger until the next reset. Stock connections before the
+  trigger keep the stock slots.
+- **Migration** (with the link migration, its own marker
+  `uzenet/pkimig`): if `client_ca` holds the UzeNet Enrollment Root
+  (firmware carries its hash):
+  1. copy the three stock slots into the UzeNet partition;
+  2. verify the copy;
+  3. erase the stock slots, so other servers never see the UzeNet
+     certificate.
+- **UN_TOOL's "Restore Espressif FW"** leaves the UzeNet partition's bytes in
+  flash, since stock firmware ignores them. Its restore should offer to erase
+  them, for a module going to other use.
+- **Emulator:** the ESP model gets `AT+UNPKI` and keeps the UzeNet
+  certificate apart from the stock TLS settings. The local test launcher
+  writes the UzeNet one.
 
 ## Bench questions (before building)
 
@@ -227,6 +303,17 @@ not just its source):
    this core? Test on a scratch module.
 5. Flash: the deferred-link bench build had 154,048 bytes free. Check the
    1 MiB single-slot build.
+6. (Phase 2) How the AT core's TLS code finds the client certificate, key
+   and CA:
+   - Through which SDK call: partition lookup by subtype, by name, or its
+     own table?
+   - When: on every connect, or cached at boot?
+
+   Can our wrap redirect it? If the core caches the PKI at boot, phase 2
+   needs a different route or is dropped.
+7. (Phase 2) Confirm which `AT+SYSFLASH` operations this core accepts
+   (erase, write, read) and that the `at_cmd_parse` wrap sees them. Check
+   that the 0x10A000-0x10FFFF gap on 4 MiB modules is unused.
 
 The ESP32-C3 build (`un_c3.h`) uses the same namespace and record; the same
 design applies.
