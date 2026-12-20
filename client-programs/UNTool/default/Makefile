@@ -425,7 +425,7 @@ terminal_main.o: ../terminal_main.c
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 console_history.o: ../console_history.c ../console_history.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-TERMINAL.elf: $(filter-out UNTool.o pff.o diskio.o uzenet_enroll.o,$(OBJECTS)) terminal_main.o esp_console.o console_history.o pff_write.o diskio_write.o
+TERMINAL.elf: $(filter-out UNTool.o pff.o diskio.o uzenet_enroll.o,$(OBJECTS)) terminal_main.o esp_console.o console_history.o $(LAN_TERMINAL_OBJECTS) pff_write.o diskio_write.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
@@ -463,7 +463,7 @@ diagnostic_ui.o: ../diagnostic_ui.c ../diagnostics.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 diagnostic_main.o: ../diagnostic_main.c ../diagnostics.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-DIAG.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) diagnostic_main.o diagnostics.o diagnostic_ui.o remote_help.o maintenance.o $(LAN_TERMINAL_OBJECTS) pff_write.o diskio_write.o
+DIAG.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) diagnostic_main.o diagnostics.o diagnostic_ui.o remote_help.o maintenance.o pff_write.o diskio_write.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
@@ -496,7 +496,7 @@ network_ota.o: ../network_ota.c ../network_ota.h
 .PHONY: FORCE_NETWORK_OTA_CONFIG
 network_ota_build.flags: FORCE_NETWORK_OTA_CONFIG ../tools/build_mode_stamp.py
 	$(PYTHON) ../tools/build_mode_stamp.py $@ "$(NETWORK_OTA_TEST_DIR)" "$(LAN_TERMINAL)" "$(UI_TEXT_SHIFT)"
-$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o installer_main.o lan_terminal.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
+$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o terminal_main.o installer_main.o lan_terminal.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
 
 remote_help.o: ../remote_help.c ../remote_help.h ../../../uzenet-common/remote_help.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@

@@ -83,11 +83,11 @@ void __attribute__((noinline)) EspToolLaunch(u8 action){
         UiLogWait(); return;
     }
     UI_LOG_CLEAR("Loading tool...");
-    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE||action==ESP_TOOL_STOCK)?ESP_INSTALL_OFFSET:action==ESP_TOOL_SSL_IMPORT?ESP_SSL_IMPORT_OFFSET:(action==ESP_TOOL_DUMP||action==ESP_TOOL_DIAG_EXPORT||action==ESP_TOOL_FLASH_SAVE||action==ESP_TOOL_FLASH_RESTORE)?ESP_DUMP_OFFSET:action==ESP_TOOL_CONSOLE?ESP_TERMINAL_OFFSET:(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY)?ESP_WIFI_OFFSET:(action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE)?ESP_ENROLL_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP||action==ESP_TOOL_REPAIR||action==ESP_TOOL_DISPLAY||action==ESP_TOOL_SUMMARY||action==ESP_TOOL_RAM_TEST||action==ESP_TOOL_CONFIG||action==ESP_TOOL_ROM_INFO
+    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE||action==ESP_TOOL_STOCK)?ESP_INSTALL_OFFSET:action==ESP_TOOL_SSL_IMPORT?ESP_SSL_IMPORT_OFFSET:(action==ESP_TOOL_DUMP||action==ESP_TOOL_DIAG_EXPORT||action==ESP_TOOL_FLASH_SAVE||action==ESP_TOOL_FLASH_RESTORE)?ESP_DUMP_OFFSET:(action==ESP_TOOL_CONSOLE
 #if UNTOOL_LAN_TERMINAL
         ||action==ESP_TOOL_LAN
 #endif
-        )?ESP_DIAG_OFFSET:ESP_TOOL_OFFSET,action)){
+        )?ESP_TERMINAL_OFFSET:(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY)?ESP_WIFI_OFFSET:(action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE)?ESP_ENROLL_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP||action==ESP_TOOL_REPAIR||action==ESP_TOOL_DISPLAY||action==ESP_TOOL_SUMMARY||action==ESP_TOOL_RAM_TEST||action==ESP_TOOL_CONFIG||action==ESP_TOOL_ROM_INFO)?ESP_DIAG_OFFSET:ESP_TOOL_OFFSET,action)){
         UI_LOG_CLEAR("Tool load failed");
         UiLogAdd_P(EspSdBootErrorText_P());
         UI_LOG_ADD("Selected tool was not started");
