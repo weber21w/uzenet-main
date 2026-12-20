@@ -76,15 +76,22 @@ def pack(im,palette=None):
 
 def generate():
  OUT.mkdir(parents=True,exist_ok=True);cards=[];previews=OUT/'presentation';previews.mkdir(exist_ok=True)
- def add(name,im,caption,duration,next_id,cue=255,animated=False):
+ def add(name,im,caption,duration,next_id,cue=255,animated=False,full=False):
   lines=hud_lines(caption)if isinstance(caption,str)else caption
   if len(lines)>3:
    assert len(lines)==4,lines
    text(im,lines.pop(0),64)
-  pixels,palette=pack(im)
+  if full:
+   colors=Counter(rgb332(c)for c in im.getdata());palette=[0]+[v for v,_ in colors.most_common()if v]
+   assert len(palette)<=16;palette+=[0]*(16-len(palette));pixels,palette=pack(im,palette)
+   pixels=pixels[8*64:]+bytes(8*64)
+  else:pixels,palette=pack(im)
   metadata=struct.pack('<BBHHBB',0,next_id,duration,0,int(animated),cue)
   card=pixels+palette+metadata+hud_map(lines)
   card+=bytes(STRIDE-len(card));cards.append(card)
+  if full:
+   im.resize((256,168),Image.Resampling.NEAREST).crop((0,0,256,167)).save(previews/(name+'.png'))
+   return len(cards)
   preview=im.resize((256,144),Image.Resampling.NEAREST)
   # A native HUD preview uses exactly the ROM tiles including their 8th row.
   tiles=(OUT/'hud_tiles.bin').read_bytes();native=Image.new('RGB',(256,167));native.paste(preview)
@@ -180,7 +187,11 @@ def generate():
  im=Image.new('RGB',(128,72));text(im,'GUNSIGHT SPEED',12,(255,255,0))
  text(im,'A OR RIGHT MOUSE ADJUST',32);text(im,'SELECT ALSO ADJUSTS',44)
  add('options',im,['P1 A2 SLOWEST','P2 A2 SLOWEST','START OR FIRE TO PLAY'],2048,1)
- assert len(cards)==36
+ attract=json.loads((REF/'attract/source.json').read_text())
+ for panel,duration in enumerate(attract['panel_durations']):
+  im=Image.open(REF/f'attract/panel-{panel}.png').convert('RGB').resize((128,84),Image.Resampling.NEAREST)
+  add(f'attract-{panel}',im,[],duration,38+panel if panel<3 else 0,full=True)
+ assert len(cards)==40
  stream=bytearray();max_spans=0;max_bytes=0
  for frame in range(1,len(frames)):
   previous=frames[max(0,frame-2)];current=frames[frame];spans=0;size=0
@@ -193,7 +204,7 @@ def generate():
  stream.append(254)
  payload=b''.join(cards)+stream;payload+=bytes((-len(payload))%512)
  (ASSET/'scenes.bin').write_bytes(payload)
- record={'reference':'Original SMS intro $3474, briefing $3792/$3b86/$3bff, clear $3c77/$3ccd, endings $3d6d',
+ record={'reference':'Original SMS intro $3474, briefing $3792/$3b86/$3bff, clear $3c77/$3ccd, endings $3d6d, attract $2d7f',
  'rom_sha256':hashlib.sha256((ROOT/'assets/Operation Wolf (U) [!].sms').read_bytes()).hexdigest(),'scene_count':len(cards),'scene_stride':STRIDE,'payload_bytes':len(payload),
  'intro_source_ticks':intro_fields,'intro_pictures':len(frames),'intro_stream_bytes':len(stream),'intro_max_changed_rows':max_spans,'intro_max_changed_bytes':max_bytes,
  'source_artwork':True,'text':'Re-rendered in native bitmap and 26-column ROM-tile HUD; original words retained','presentation_only':True}

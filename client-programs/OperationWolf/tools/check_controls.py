@@ -39,27 +39,33 @@ def main():
         assert e.read('wolf_aim_speed')==9
         # Select during play changes only that controller, without opening
         # matchmaking. Holding it advances exactly one setting.
-        a.command('SET_INPUT 0 5 40')
-        for _ in range(4):
-            a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfInputPoll"]//2}');a.wait()
-            regs=a.command('READ_REGS')['regs'];out_ptr=regs[24]|regs[25]<<8
+        for history_value in (36,37,40):
+            e.write('wolf_aim_speed',9)
+            a.frames(4)
+            a.command('SET_INPUT 0 5 40')
+            for _ in range(4):
+                a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfInputPoll"]//2}');a.wait()
+                regs=a.command('READ_REGS')['regs'];out_ptr=regs[24]|regs[25]<<8
+                a.command('STEP_OUT');a.wait()
+                if a.memory('SRAM',out_ptr,8)[2]==9:break
+            else:raise AssertionError('Physical Select plus fire did not reach the poller')
+            # The callback may interrupt an already-running sample_step.
+            # Stop at the actual button consumer rather than its next entry.
+            a.command(f'WATCH SET 0 SRAM R {e.sym["old_buttons"]&4095}')
+            a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfInputNextSpeed"]//2}');a.wait()
+            a.command('WATCH CLEAR 0')
+            # During combat old_dirty is a sprite-history bitmap, not a menu ID.
+            # Seed the colliding value only at the consumer boundary, then restore
+            # it before composition resumes. This is an explicit renderer fixture.
+            history=a.memory('SRAM',e.sym['old_dirty'],2)
+            a.command(f'WRITE_MEM SRAM {e.sym["old_dirty"]&4095} {history_value} 0')
+            a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfInputNextSpeed"]//2}');a.wait(timeout=3)
+            assert a.command('READ_REGS')['regs'][24]==0
             a.command('STEP_OUT');a.wait()
-            if a.memory('SRAM',out_ptr,8)[2]==9:break
-        else:raise AssertionError('Physical Select plus fire did not reach the poller')
-        a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["sample_step"]//2}');a.wait()
-        assert e.read('input_read')!=e.read('input_write')
-        # During combat old_dirty is a sprite-history bitmap, not a menu ID.
-        # Seed the colliding value only at the consumer boundary, then restore
-        # it before composition resumes. This is an explicit renderer fixture.
-        history=a.memory('SRAM',e.sym['old_dirty'],2)
-        a.command(f'WRITE_MEM SRAM {e.sym["old_dirty"]&4095} 36 0')
-        a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfInputNextSpeed"]//2}');a.wait(timeout=3)
-        assert a.command('READ_REGS')['regs'][24]==0
-        a.command('STEP_OUT');a.wait()
-        a.command(f'WRITE_MEM SRAM {e.sym["old_dirty"]&4095} '+' '.join(map(str,history)))
-        a.frames(36)
-        assert e.read('wolf_aim_speed')==10 and e.read('wolf_net_state')==0
-        a.command('SET_INPUT 0 0 4');a.frames(4)
+            a.command(f'WRITE_MEM SRAM {e.sym["old_dirty"]&4095} '+' '.join(map(str,history)))
+            a.frames(36)
+            assert e.read('wolf_aim_speed')==10 and e.read('wolf_net_state')==0
+            a.command('SET_INPUT 0 0 4');a.frames(4)
         a.command('SET_INPUT 1 4 8');a.frames(8)
         a.command('SET_INPUT 1 0 4');a.frames(4)
         assert e.read('wolf_aim_speed')==18 and e.read('wolf_net_state')==0
@@ -98,7 +104,7 @@ def main():
                 'profiles':profiles,'original_default_unchanged':True,'fractional_mouse_motion_preserved':True,
                 'independent_select_settings_and_hold_edges':True,'physical_speed_metadata_and_HUD':True,
                 'settings_retained_across_missions':True,'network_chord_separate_from_speed':True,
-                'select_with_fire_ignores_sprite_history_menu_alias':True,
+                'select_with_fire_ignores_sprite_history_menu_alias':True,'sprite_history_alias_masks':[36,37,40],
                 'title_online_wait_error_cancel_and_local_join':True}
         (OUT/'controls-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
     finally:e.close()

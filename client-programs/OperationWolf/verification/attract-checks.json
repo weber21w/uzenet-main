@@ -1,0 +1,99 @@
+{
+  "status": "passed",
+  "uze_sha256": "c8698998cfaa6f2888034fbc84da0251e8f5ce9050cf4884f94d70ea2a0e416f",
+  "scope": "Original SMS counter trace plus native AVR presentation and input tests; not gameplay",
+  "source": {
+    "reference": "SMS $3249 title idle; $2d7f..$2ef8 attract loop",
+    "rom_sha256": "9bd78846ab5a37494ab68fe49a1622df7e8dbf366bc0db68bdb064da0df6fc22",
+    "title_idle_calls": 1280,
+    "attract_calls": 1025,
+    "watchdog_calls": 1280,
+    "panel_changes": [
+      {
+        "source_call": 1,
+        "panel": 0,
+        "state": 1,
+        "name_table_sha256": "9a0b9308f12fca7561ac487969e5bc90640293fdc45cb38442b38dd88fa79ac0"
+      },
+      {
+        "source_call": 257,
+        "panel": 1,
+        "state": 2,
+        "name_table_sha256": "8f041ba542b53242c35eb8e9b6bf7cb6a4c74e893cec5ea2b73ffbe3349201c5"
+      },
+      {
+        "source_call": 513,
+        "panel": 2,
+        "state": 3,
+        "name_table_sha256": "62429736fd7d2fbcce5c6574928a1ccac5842d32d463edaf62024e1df8f6c92f"
+      },
+      {
+        "source_call": 769,
+        "panel": 3,
+        "state": 4,
+        "name_table_sha256": "c4e0b874397ab0f77ed99a8c82cc6e4accdcfce09880007da9536eb60e5b28b2"
+      }
+    ],
+    "panel_durations": [
+      256,
+      256,
+      256,
+      256
+    ],
+    "input_cases": [
+      {
+        "trigger": 16,
+        "start": 0,
+        "grenade": 0,
+        "returns_to_title": true
+      },
+      {
+        "trigger": 0,
+        "start": 4,
+        "grenade": 0,
+        "returns_to_title": true
+      },
+      {
+        "trigger": 0,
+        "start": 0,
+        "grenade": 8,
+        "returns_to_title": false
+      }
+    ],
+    "audio": "$6000 stops title audio; no new sound cue in attract script",
+    "scope": "Executed original presentation instructions; counters exclude blocked graphics loading; not gameplay"
+  },
+  "panels": [
+    {
+      "card": 37,
+      "native_ui_updates": 256,
+      "pixels_and_palette_exact": true,
+      "hold_SD_reads": false
+    },
+    {
+      "card": 38,
+      "native_ui_updates": 256,
+      "pixels_and_palette_exact": true,
+      "hold_SD_reads": false
+    },
+    {
+      "card": 39,
+      "native_ui_updates": 256,
+      "pixels_and_palette_exact": true,
+      "hold_SD_reads": false
+    },
+    {
+      "card": 40,
+      "native_ui_updates": 256,
+      "pixels_and_palette_exact": true,
+      "hold_SD_reads": false
+    }
+  ],
+  "full_cycle_native_ui_updates": 1024,
+  "no_world_or_pending_game_state_changes": true,
+  "fire_wakes_title_without_starting": true,
+  "fresh_second_port_fire_starts_solo": true,
+  "right_button_and_debug_shortcuts_ignored": true,
+  "network_selection_and_cancel_from_attract": true,
+  "full_167_line_bitmap": true
+}

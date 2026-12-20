@@ -43,6 +43,10 @@ def main():
   def enter():
    a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfAudioPump"]//2}');a.wait()
   enter();e.write('video_ready',0);e.write('audio_head',0);e.write('audio_tail',0)
+  # The decoder is stepped independently of real fields below. Keep a
+  # neutral, indefinite presentation fixture so title-idle transitions cannot
+  # stop the cue under test. The real title playback above remains unchanged.
+  a.command(f'WRITE_MEM SRAM {e.sym["old_dirty"]&4095} 33 33 0 0 0 0 0 255')
   for cue in meta['cues']:
    raw=(CAP/f"cue-{cue['nes_cue']}.bin").read_bytes();expected=[hot(raw[i:i+26])for i in range(0,len(raw),26)]
    loop=cue['loop_start_frame'];count=len(expected)+64 if loop>=0 else len(expected)+2

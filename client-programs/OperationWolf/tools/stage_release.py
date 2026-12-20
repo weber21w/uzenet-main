@@ -15,7 +15,7 @@ def main():
  assert b'UZROMID1'+meta['room_rom_id'].encode()+struct.pack('<I',meta['build']) in program
  reports={}
  names=['checks','hybrid-video-checks','raster-checks','cursor-checks','assembly-input-checks',
-        'campaign-sprite-checks','campaign-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','death-debug-checks','warning-reference-checks','presentation-checks','pause-continue-checks','controls-checks','options-checks','ambush-checks','ambush-performance']
+        'campaign-sprite-checks','campaign-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','death-debug-checks','warning-reference-checks','presentation-checks','pause-continue-checks','controls-checks','options-checks','attract-checks','ambush-checks','ambush-performance']
  for name in names:
   report=json.loads((OUT/(name+'.json')).read_text())
   assert report['uze_sha256']==digest and report['status']=='passed',name
@@ -52,6 +52,11 @@ def main():
  assert presentation['full_health_on_all_mission_transitions']
  assert reports['controls-checks.json']['original_default_unchanged'] and reports['controls-checks.json']['fractional_mouse_motion_preserved']
  assert reports['controls-checks.json']['select_with_fire_ignores_sprite_history_menu_alias']
+ assert reports['controls-checks.json']['sprite_history_alias_masks']==[36,37,40]
+ attract=reports['attract-checks.json']
+ assert attract['source']['title_idle_calls']==1280 and attract['source']['attract_calls']==1025
+ assert len(attract['panels'])==4 and attract['full_cycle_native_ui_updates']==1024
+ assert attract['no_world_or_pending_game_state_changes']and attract['fire_wakes_title_without_starting']
  options=reports['options-checks.json']
  assert options['source']['timeout_fields']==2048 and options['pads']['original_port_default_unchanged']
  assert options['pads']['all_six_settings']and len(options['mouse_cases'])==2
@@ -59,6 +64,8 @@ def main():
  assert network['confirmed_pause_freezes_pending_state_and_other_seat_resumes']
  assert network['title_online_selection_and_speed_metadata'] and network['full_health_on_campaign_transitions']
  assert network['confirmed_options_profile_HUD_and_start']and network['options_settings_do_not_advance_world']
+ assert len(network['confirmed_attract_panel_transitions'])==4
+ assert network['confirmed_attract_wake_and_held_fire']and network['attract_preserves_world_and_pending_state']
  assert len(network['confirmed_ambush_variants'])==2
  assert reports['pause-continue-checks.json']['statistics_match_sms']
  assert network['confirmed_retry_presentation'] and network['confirmed_ending_and_replay_presentation']
@@ -103,6 +110,7 @@ def main():
   'pause_and_limited_continues':True,
   'full_health_on_mission_start':True,'independent_aim_speeds':6,'default_aim_speed_unchanged':True,
   'gunsight_setup':'Independent pad/mouse profiles; confirmed online setup; original 2048-field timeout',
+  'title_attract':'Original four silent panels, source counters, full 167-line bitmap and confirmed online transitions',
   'audio':'NES-derived cues using Contra DDS synthesis','audio_cues':build['audio']['cue_count'],
   'checks':list(reports)}
  (release/'verification.json').write_text(json.dumps(summary,indent=2)+'\n')
@@ -113,6 +121,7 @@ def main():
  shutil.copy2(OUT/'emulator/combat.png',release/'gameplay.png')
  shutil.copy2(OUT/'ambush-avr/1-3/combat.png',release/'ambush.png')
  shutil.copy2(OUT/'options-check/pads/independent.png',release/'options.png')
+ shutil.copy2(OUT/'attract-check/panel-0.png',release/'attract.png')
  from PIL import Image,ImageDraw
  names=('intro','briefing','post-0','ending-4');sheet=Image.new('RGB',(768,486))
  for i,name in enumerate(names):
@@ -128,11 +137,12 @@ def main():
 <p>Six missions and both SMS surprise-attack variants with solo play, local co-op and Uzenet co-op. Either player can use a joypad or mouse, with separate health and ammunition.</p>
 <p><a href="OPWOLF.UZE" download>Download OPWOLF.UZE</a> &middot; <a href="README.txt">Controls and release notes</a> &middot; <a href="source.tar.gz">Source and verification</a></p>
 <p>Copy only <code>OPWOLF.UZE</code> to the SD card root and keep its filename. All runtime assets are embedded. The 128 KiB SPI RAM expansion is required.</p>
-<p>30 fps is verified in the included AVR-emulator combat, endurance, ambush and mouse tests, with 60 Hz aiming, cursors and NES-derived audio using Contra&rsquo;s mixer. Both players begin each mission with full life. Select during play cycles your aim speed; A2 keeps the port default, A1 is slower. Title A/right mouse opens gunsight setup; each player adjusts independently with A/right mouse or Select, then Start/fire continues. New online sessions begin with the same setup using confirmed settings. Title Start/fire chooses local quick play, with Start/fire joining the other player; title Select chooses Uzenet. Start+Select enters/leaves online play. Online waiting/error screens, pause, normal-mission continue limits, combat statistics and Game Over are included. Ambushes return to the interrupted mission and retain independent supplies; both variants are checked online. X refills life or bypasses presentation; Y advances the stage for testing. Physical hardware remains untested and the SMS title-attract sequence remains unported; see the release notes.</p>
+<p>30 fps is verified in the included AVR-emulator combat, endurance, ambush and mouse tests, with 60 Hz aiming, cursors and NES-derived audio using Contra&rsquo;s mixer. Both players begin each mission with full life. Select during play cycles your aim speed; A2 keeps the port default, A1 is slower. Title A/right mouse opens gunsight setup; each player adjusts independently with A/right mouse or Select, then Start/fire continues. New online sessions begin with the same setup using confirmed settings. Title Start/fire chooses local quick play, with Start/fire joining the other player; title Select chooses Uzenet. Start+Select enters/leaves online play. Online waiting/error screens, pause, normal-mission continue limits, combat statistics and Game Over are included. Ambushes return to the interrupted mission and retain independent supplies; both variants are checked online. The four original silent attract panels follow the title idle period; Start/fire returns to the title without starting a game. Their counters and online transitions are verified. X refills life or bypasses presentation; Y advances the stage for testing. Physical hardware remains untested; see the release notes.</p>
 <img src="presentation.png" alt="Original SMS intro, briefing, stage-clear portrait and ending running on the native port">
 <img src="gameplay.png" alt="Operation Wolf co-op gameplay with resource icons">
 <img src="ambush.png" alt="Both players fighting soldiers on the stationary SMS surprise-attack backdrop">
 <img src="options.png" alt="Native gunsight setup showing independent player speed settings">
+<img src="attract.png" alt="First original SMS attract panel shown using the full 167-line bitmap">
 <p>SHA-256: <code>'''+digest+'''</code></p><p><a href="verification.json">Verification summary</a> &middot; <a href="SHA256SUMS.txt">Checksums</a> &middot; <a href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/OperationWolf">GitHub source</a> &middot; <a href="/roms.html">All downloads</a></p></html>''')
  with tarfile.open(release/'source.tar.gz','w:gz') as archive:
   for path in sorted(args.source_tree.rglob('*')):

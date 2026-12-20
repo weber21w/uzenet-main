@@ -52,6 +52,9 @@ static uint8_t back_buffer=1,old_buttons[2],network_started,schedule_reset;
 typedef struct {uint8_t id,next;uint16_t duration,elapsed;uint8_t animated,cue;} Presentation;
 #define presentation (*(Presentation*)old_dirty)
 #define presentation_cursor old_dirty[0][4]
+static uint8_t title_screen(void){
+    return !wolf_scene&&(!presentation.id||(uint8_t)(presentation.id-37)<4);
+}
 static void show_card(uint8_t id);
 static void presentation_step(uint8_t pressed);
 static uint16_t last_grant;
@@ -256,7 +259,8 @@ static void show_card(uint8_t id){
             else memset(map+28,0,28);
         }
         wolf_hud_front=next;
-        video_high=video_row_base=16;video_row_limit=160;
+        if(title_screen()){video_high=video_row_base=0;video_row_limit=168;}
+        else{video_high=video_row_base=16;video_row_limit=160;}
         if(presentation.animated){
             if(pf_lseek(61952UL+OW_PRESENT_OFFSET+OW_PRESENT_CARDS*7680UL)!=FR_OK)wolf_error=5;
             for(uint16_t at=0;at<OW_INTRO_BYTES;at+=64){
@@ -288,6 +292,10 @@ static void card_frame(void){
 }
 static void presentation_step(uint8_t pressed){
     if(!presentation.id)return;
+    if(title_screen()){
+        if(pressed&(OW_START|OW_FIRE)){show_card(0);return;}
+        pressed&=(uint8_t)~OW_GRENADE;
+    }
     if(presentation.id==36){
         options_hud();
         if(!(pressed&(OW_START|OW_FIRE))&&++presentation.elapsed<2048)return;
@@ -326,6 +334,7 @@ static void play_sample(const WolfInput *inputs,uint8_t players,uint8_t pressed)
     if(!wolf_scene){
         if(presentation.id)presentation_step(pressed);
         else if(pressed&(OW_START|OW_FIRE)){WolfGameInit(&wolf_game);show_card(1);}
+        else if(++presentation.elapsed>=1280)show_card(37);
         return;
     }
     if(wolf_scene&&ram(0xc040)&&ram(0xc040)<=2&&ram(0xc1f4)){
@@ -343,7 +352,7 @@ static void play_sample(const WolfInput *inputs,uint8_t players,uint8_t pressed)
 /* Development controls are extensions, never original SMS rules. Online
  * commands reach this function only after both consoles accept the RUN grant. */
 static uint8_t debug_action(uint8_t pressed){
-    if(!wolf_scene&&!presentation.id)return 0;
+    if(title_screen())return 0;
     if(pressed&OW_DEBUG_STAGE){
         WolfGameInitStage(&wolf_game,(wolf_game.ram[0x102]+1)%6);show_stage(wolf_players);return 1;
     }
@@ -551,15 +560,16 @@ static __attribute__((noinline,optimize("O2"))) void compose(void){
 }
 static void local_sample(const WolfInput local[2]){
     uint8_t pressed[2];for(uint8_t p=0;p<2;p++){pressed[p]=local[p].buttons&~old_buttons[p];old_buttons[p]=local[p].buttons;}
+    uint8_t title=title_screen();
     if(!wolf_scene&&presentation.id==36)
         for(uint8_t p=0;p<2;p++)if((pressed[p]&OW_GRENADE)&&
             !(pressed[p]&(OW_START|OW_FIRE|OW_SELECT)))WolfInputNextSpeed(p);
     for(uint8_t p=0;p<2;p++)if(pressed[p]&(OW_SELECT|OW_NETWORK)){
-        if((pressed[p]&OW_NETWORK)||(!wolf_scene&&!presentation.id)||
+        if((pressed[p]&OW_NETWORK)||title||
            (wolf_net_state!=WNET_OFF&&!network_started)){
             if(wolf_net_state==WNET_OFF){
                 wolf_net_port=p;network_started=0;WolfNetStart(now_ms());
-                if(!wolf_scene&&!presentation.id)show_card(33);
+                if(title)show_card(33);
             }else{
                 WolfNetStop();wolf_game.first=0;if(!network_started)show_card(0);
             }
@@ -570,13 +580,13 @@ static void local_sample(const WolfInput local[2]){
         memcpy(wolf_inputs,local,sizeof wolf_inputs);
         if(debug_action(pressed[0]|pressed[1]))return;
         uint8_t buttons=pressed[0]|pressed[1];
-        if(!wolf_scene&&!presentation.id){
+        if(title&&!presentation.id){
             wolf_players=(pressed[0]&(OW_START|OW_FIRE))?1:2;
             if((buttons&OW_GRENADE)&&!(buttons&(OW_START|OW_FIRE))){
                 wolf_players=(pressed[0]&OW_GRENADE)?1:2;
                 WolfGameInit(&wolf_game);show_card(36);return;
             }
-        }else{
+        }else if(!title){
             if(!ram(0xc040))for(uint8_t p=0;p<2;p++)
                 if(!(wolf_players&_BV(p))&&(pressed[p]&(OW_START|OW_FIRE))){
                     wolf_players|=_BV(p);if(wolf_scene)buttons&=~OW_START;

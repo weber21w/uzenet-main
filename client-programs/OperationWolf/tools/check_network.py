@@ -346,6 +346,38 @@ def main():
             ambushes.append({'variant':variant,'matching_entry_states':len(matches),'warning_cards':cards,
                 'matching_return_states':len(returned),'return_cards':return_cards})
         report['confirmed_ambush_variants']=ambushes
+        # A terminal-state fixture reaches the real shared title. Attract
+        # timers/panel changes then use confirmed grants, never local clocks.
+        campaign_input(False);matched_steps(12);align_states()
+        for e in emus:
+            for offset,value in ((0x40,2),(0x1f4,1),(0x108,1),(0x118,5)):
+                e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
+        for expected in (26,31,32):
+            campaign_input(False);matched_steps(8)
+            assert all(card(e)==expected for e in emus),('Attract title route',expected,[card(e)for e in emus])
+            campaign_input(True);matched_steps(8)
+        campaign_input(False);matched_steps(12);align_states();assert all(card(e)==0 for e in emus)
+        frozen_title=[e.api.memory('SRAM',e.sym['wolf_game'],size)for e in emus]
+        def elapsed_fixture(value):
+            align_states()
+            for e in emus:e.api.command(f'WRITE_MEM SRAM {(e.sym["old_dirty"]+4)&4095} {value&255} {value>>8}')
+        elapsed_fixture(1278);matched_steps(8);assert all(card(e)==37 for e in emus)
+        attract_matches=[]
+        for panel in range(37,41):
+            assert all(card(e)==panel and e.read('video_row_base')==0 for e in emus)
+            elapsed_fixture(254);matches=matched_steps(8);attract_matches.append(len(matches))
+            assert all(card(e)==(panel+1 if panel<40 else 0)for e in emus)
+        elapsed_fixture(1278);matched_steps(8);assert all(card(e)==37 for e in emus)
+        seat_buttons(1,2);matched_steps(16);assert all(card(e)==37 for e in emus),'Grenade advanced attract'
+        seat_buttons(0,1);matched_steps(24);assert all(card(e)==0 for e in emus),'Fire did not wake the title'
+        for e,state in zip(emus,frozen_title):assert e.api.memory('SRAM',e.sym['wolf_game'],size)==state,'Attract changed the world'
+        campaign_input(False);matched_steps(12);seat_buttons(1,4);matched_steps(16)
+        assert all(card(e)==1 for e in emus),'Fresh title Start did not begin a campaign'
+        seat_buttons(1,16);matched_steps(32);assert all(e.read('wolf_scene')for e in emus)
+        campaign_input(False);matched_steps(12)
+        report['confirmed_attract_panel_transitions']=attract_matches
+        report['confirmed_attract_wake_and_held_fire']=True
+        report['attract_preserves_world_and_pending_state']=True
         # Leave one console paused: after its delayed input is exhausted the
         # other must keep rendering while its synchronized state stops.
         emus[1].api.frames(20);held=emus[1].read('wolf_net_frame',2)

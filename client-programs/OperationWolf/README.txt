@@ -26,7 +26,7 @@ the same confirmed 60 Hz inputs online, so missing remote inputs also pause
 cutscene timers. Original single-player rules and co-op extensions remain
 separate.
 The random surprise-attack interlude and gunsight-speed setup are implemented.
-The original idle title-attract sequence remains unported.
+The original four-panel idle title-attract sequence is implemented.
 
 Every mission now starts with full life for both players, including reviving a
 defeated co-op player. This is a requested balance change. The original SMS
@@ -340,6 +340,7 @@ Validation
     python3 tools/check_assembly_clear.py
     python3 tools/check_game.py
     python3 tools/check_game_30.py
+    python3 tools/check_attract.py
     python3 tools/check_options.py
     python3 tools/check_campaign.py
     python3 tools/check_ambush.py
@@ -387,7 +388,7 @@ Real Uzebox hardware and physical SNES mice have not yet been validated.
 The campaign performance report measures source ticks 300..900 in each
 mission, solo/co-op, with physical joypad polling and combat inputs. It is not
 an exhaustive late-phase worst-case proof. NES-derived audio is enabled. Original
-title-attract screens remain outside the current port. Ending
+title-attract screens are implemented. Ending
 artwork and the repeat-campaign difficulty loop are implemented.
 
 Provenance
@@ -510,3 +511,42 @@ setup-card ID, then exercises Select while fire is held through the native
 controller poller. Combat must treat that storage as sprite history and still
 change speed. The scene guard keeps the setup rule out of combat. This is an explicit
 renderer/input fixture.
+
+Title attract sequence (v0.9.0)
+------------------------------
+After 1280 neutral title updates, the four original silent close-ups appear
+in their source order and screen corners. Each panel holds for 256 logical
+updates, then the title returns. Start/fire during a panel returns to the
+title; the held press does not also start a game. A fresh press starts normally.
+The right/grenade button is ignored during attract. Select still opens Uzenet,
+including its waiting/cancel screens. X/Y debugging shortcuts remain disabled
+on title/attract screens, where no campaign has necessarily been initialized.
+
+The supplied SMS instructions are executed by capture_attract.py. They load
+the panels on calls 1, 257, 513 and 769 and return on call 1025. The script's
+1280-call watchdog is not reached during the normal four-panel sequence.
+No gameplay inputs, combat state, or enemy simulation are recorded for this
+feature. Existing native combat remains separate.
+
+Presentation uses the title's full 167-line bitmap window: the complete
+256x192 source composition is sampled to 128x84, with the final logical row
+emitted once. No HUD covers the artwork. Original placement and all available
+source palette colors are retained through RGB332 conversion. Panel loading
+occurs with video blanked; holds do not read the SD card. Source loop counters
+exclude blocked graphics loading, as do the native presentation timers.
+
+A connected game's shared title uses confirmed RUN updates for the same
+sequence. Both peers agree on panel changes, automatic return and fire wake-up;
+no world or pending gameplay state advances during attract. The regular
+source-reference, solo/co-op, mouse, audio and 30 fps checks still apply.
+
+check_attract.py executes all 1024 native panel-hold updates, verifies pixels
+and palettes, waits for real scanout before capturing, and tests ignored
+buttons, wake-up, P2-only start, and network selection/cancel. Its title timer
+boundary uses an explicit counter fixture. check_network.py exercises the real
+game-over-to-title route and confirmed panel transitions using counter
+fixtures. These are presentation tests, not gameplay or hardware validation.
+
+The isolated audio decoder tests hold a neutral indefinite presentation while
+stepping synthetic cue frames, so the real title-idle timer cannot stop the
+cue under test. Actual 60 Hz title playback is still measured separately.
