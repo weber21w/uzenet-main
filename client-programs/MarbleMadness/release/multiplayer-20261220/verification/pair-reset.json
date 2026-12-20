@@ -1,0 +1,280 @@
+{
+  "passed": true,
+  "cases": 68,
+  "scope": "Retire every legal dynamic-palette size using coherent RGB/key mappings.",
+  "elf_sha256": "e24e68a6a4f55fd4b415b3de60ade7102016cef5b550ac9ea30c4f6be97bdebd",
+  "rows": [
+    {
+      "count": 61,
+      "cycles": 12
+    },
+    {
+      "count": 62,
+      "cycles": 46
+    },
+    {
+      "count": 63,
+      "cycles": 80
+    },
+    {
+      "count": 64,
+      "cycles": 114
+    },
+    {
+      "count": 65,
+      "cycles": 148
+    },
+    {
+      "count": 66,
+      "cycles": 182
+    },
+    {
+      "count": 67,
+      "cycles": 216
+    },
+    {
+      "count": 68,
+      "cycles": 250
+    },
+    {
+      "count": 69,
+      "cycles": 284
+    },
+    {
+      "count": 70,
+      "cycles": 318
+    },
+    {
+      "count": 71,
+      "cycles": 352
+    },
+    {
+      "count": 72,
+      "cycles": 386
+    },
+    {
+      "count": 73,
+      "cycles": 420
+    },
+    {
+      "count": 74,
+      "cycles": 454
+    },
+    {
+      "count": 75,
+      "cycles": 488
+    },
+    {
+      "count": 76,
+      "cycles": 522
+    },
+    {
+      "count": 77,
+      "cycles": 556
+    },
+    {
+      "count": 78,
+      "cycles": 590
+    },
+    {
+      "count": 79,
+      "cycles": 624
+    },
+    {
+      "count": 80,
+      "cycles": 658
+    },
+    {
+      "count": 81,
+      "cycles": 692
+    },
+    {
+      "count": 82,
+      "cycles": 726
+    },
+    {
+      "count": 83,
+      "cycles": 760
+    },
+    {
+      "count": 84,
+      "cycles": 794
+    },
+    {
+      "count": 85,
+      "cycles": 828
+    },
+    {
+      "count": 86,
+      "cycles": 862
+    },
+    {
+      "count": 87,
+      "cycles": 896
+    },
+    {
+      "count": 88,
+      "cycles": 930
+    },
+    {
+      "count": 89,
+      "cycles": 964
+    },
+    {
+      "count": 90,
+      "cycles": 998
+    },
+    {
+      "count": 91,
+      "cycles": 1032
+    },
+    {
+      "count": 92,
+      "cycles": 1066
+    },
+    {
+      "count": 93,
+      "cycles": 1100
+    },
+    {
+      "count": 94,
+      "cycles": 1134
+    },
+    {
+      "count": 95,
+      "cycles": 1168
+    },
+    {
+      "count": 96,
+      "cycles": 1202
+    },
+    {
+      "count": 97,
+      "cycles": 1236
+    },
+    {
+      "count": 98,
+      "cycles": 1270
+    },
+    {
+      "count": 99,
+      "cycles": 1304
+    },
+    {
+      "count": 100,
+      "cycles": 1338
+    },
+    {
+      "count": 101,
+      "cycles": 1372
+    },
+    {
+      "count": 102,
+      "cycles": 1406
+    },
+    {
+      "count": 103,
+      "cycles": 1440
+    },
+    {
+      "count": 104,
+      "cycles": 1474
+    },
+    {
+      "count": 105,
+      "cycles": 1508
+    },
+    {
+      "count": 106,
+      "cycles": 1542
+    },
+    {
+      "count": 107,
+      "cycles": 1576
+    },
+    {
+      "count": 108,
+      "cycles": 1610
+    },
+    {
+      "count": 109,
+      "cycles": 1644
+    },
+    {
+      "count": 110,
+      "cycles": 1678
+    },
+    {
+      "count": 111,
+      "cycles": 1712
+    },
+    {
+      "count": 112,
+      "cycles": 1746
+    },
+    {
+      "count": 113,
+      "cycles": 1780
+    },
+    {
+      "count": 114,
+      "cycles": 1814
+    },
+    {
+      "count": 115,
+      "cycles": 1848
+    },
+    {
+      "count": 116,
+      "cycles": 1882
+    },
+    {
+      "count": 117,
+      "cycles": 1916
+    },
+    {
+      "count": 118,
+      "cycles": 1950
+    },
+    {
+      "count": 119,
+      "cycles": 1984
+    },
+    {
+      "count": 120,
+      "cycles": 2018
+    },
+    {
+      "count": 121,
+      "cycles": 2052
+    },
+    {
+      "count": 122,
+      "cycles": 2086
+    },
+    {
+      "count": 123,
+      "cycles": 2120
+    },
+    {
+      "count": 124,
+      "cycles": 2154
+    },
+    {
+      "count": 125,
+      "cycles": 2188
+    },
+    {
+      "count": 126,
+      "cycles": 2222
+    },
+    {
+      "count": 127,
+      "cycles": 2256
+    },
+    {
+      "count": 128,
+      "cycles": 2290
+    }
+  ]
+}

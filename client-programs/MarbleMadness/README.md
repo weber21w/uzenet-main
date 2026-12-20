@@ -1,15 +1,19 @@
-# Marble Madness campaign candidate
+# Marble Madness for Uzebox
 
-A six-course Uzebox campaign with one player, two local players, or two Uzenet
-consoles. The display is 224 by 160 pixels, including seven HUD lines. It uses
-46 composite RAM tiles in Intermediate, 51 in Aerial and 39 in the other courses, native course physics and actor controllers, and the
-original music/effect sequencer through a four-channel Uzebox synthesizer.
-Silly's NPC art is adapted to centered 8 by 8 sprites to fit the tile budget.
+A six-course campaign with one player, two local players or experimental Uzenet.
+Practice, Beginner, Intermediate, Silly and Ultimate use 224x160 pixels; Aerial
+uses 224x140 to leave time for dense two-player scenes. All have seven HUD lines.
+Intermediate has 46 composite RAM tiles, Aerial 51 and the other courses 39.
+Identical Aerial composites share storage and copy before overlapping writes.
+Original tile IDs fit in the unused map tail, preserving all 128 color-pair slots.
+Aerial retains full-size artwork; Silly keeps its centered 8x8 NPC adaptation.
 
-This is a release candidate. Hardware and live Uzenet qualification are pending.
-Qualification reports identify their exact ROM hash and distinguish controller
-races from injected encounter/terminal fixtures. Do not interpret a successful
-build or an injected course transition as a completed controller campaign.
+This is a development preview. Exact-ROM software qualification is recorded in
+`RELEASE.md` and the release verification reports. Physical Uzebox/SPI RAM,
+audio listening, two-console live Uzenet and a consecutive controller campaign
+still need acceptance testing. A complete Ultimate match is verified with blue
+finishing and red timing out; a route where both finish remains unqualified.
+See `HARDWARE_TEST.md` for the physical check.
 
 ## Build and install
 

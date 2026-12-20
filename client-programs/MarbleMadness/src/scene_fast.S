@@ -76,3 +76,54 @@ MmDirectEmitPose:
     dec r18
     brne 1b
 2:  ret
+
+#if DIRECT_COURSE == 3
+/* Exact replacement of the sparse 105-byte frame and152-byte pose tables.
+ * All105 frames and256 flag bytes are independently compared in the harness. */
+.section .text.MmDirectActorPose,"ax",@progbits
+.global MmDirectActorPose
+.type MmDirectActorPose,@function
+MmDirectActorPose:
+ andi r22,67
+ subi r24,4
+ cpi r24,4
+ brsh .Lactor_nonbanner
+ subi r22,2
+ cpi r22,2
+ brsh .Lactor_absent
+ lsl r24
+ subi r24,-16
+ add r24,r22
+ ret
+.Lactor_nonbanner:
+ subi r24,64
+ breq .Lactor_spring
+ subi r24,21
+ cpi r24,6
+ brlo .Lactor_hazard
+ subi r24,7
+ cpi r24,7
+ brsh .Lactor_absent
+ mov r18,r22
+ andi r18,3
+ cpi r18,1
+ brne .Lactor_absent
+ lsl r24
+ subi r24,-31
+ sbrc r22,6
+ inc r24
+ ret
+.Lactor_spring:
+ ldi r24,24
+ rjmp .Lactor_require_one
+.Lactor_hazard:
+ subi r24,-25
+.Lactor_require_one:
+ cpi r22,1
+ brne .Lactor_absent
+ ret
+.Lactor_absent:
+ ldi r24,255
+ ret
+.size MmDirectActorPose,.-MmDirectActorPose
+#endif

@@ -5,7 +5,7 @@ Per-pair SRAM reads replace RGB LPM reads; all output gaps remain six clocks.
 """
 from pathlib import Path
 
-def generate(source):
+def generate(source,height=160):
     s=Path(source).read_text()
     old='\tclr   r22              ; Fine Y scrolling (line counter within tile row)\n\n\tWAIT  r17,     23'
     assert s.count(old)==1;s=s.replace(old,'\tlds r22,direct_fine_y\n\n\tWAIT r17,22')
@@ -220,4 +220,5 @@ direct_hud_scanline:
         hud += "    WAIT r20,4\n    ldi r16,7\n" if pixel==3 else "    WAIT r20,5\n"
     hud += "direct_hud_black_tail:\n    out PIXOUT,r17\n    WAIT r20,3\n    rjmp direct_hud_black_tail\n"
     s += hud
+    s=s.replace('cpi r17,154',f'cpi r17,{height-6}').replace('direct_boot_font_masks+48+160',f'direct_boot_font_masks+48+{height}')
     return s

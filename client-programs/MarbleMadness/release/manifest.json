@@ -1,9 +1,16 @@
 {
-  "sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+  "sha256": "bdcaa4485eef442ff1eb4f1eebac244bfd0b3ece8231bff1d61c928b01660109",
   "bytes": 1006592,
   "single_uze": true,
   "width": 224,
-  "height": 160,
+  "course_heights": [
+    160,
+    160,
+    160,
+    140,
+    160,
+    160
+  ],
   "local_players": 2,
   "online_implemented": true,
   "online_software_fixture_tested": true,
@@ -11,12 +18,12 @@
   "physical_hardware_tested": false,
   "physical_audio_tested": false,
   "live_uzenet_tested": false,
-  "source_zip_sha256": "f075ee3f338bc5d2e5b824115375899aee680ff53e85d6ca5411e85f80eb8bba",
+  "source_zip_sha256": "363c85ce34d8eba8e86c79056380b069135cfd01069aa721cfc48c3197c6ff19",
   "program_bytes": [
     54126,
     60510,
     61304,
-    61424,
+    61366,
     61258,
     61006
   ],
@@ -36,11 +43,11 @@
     39,
     39
   ],
-  "qualification": "campaign-20261220/validation.json",
+  "qualification": "multiplayer-20261220/validation.json",
   "remaining_work": [
-    "Physical Uzebox, SPI RAM and audio listening",
-    "Two physical consoles over the live Uzenet service",
+    "Physical Uzebox/SPI RAM and audio listening",
+    "Two physical consoles on the live Uzenet service",
     "One consecutive legal controller-driven six-course campaign",
-    "Full two-player controller routes through Beginner, Intermediate, Aerial and Ultimate"
+    "An Ultimate two-player route where both seats finish"
   ]
 }

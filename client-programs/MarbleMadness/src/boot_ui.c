@@ -113,13 +113,13 @@ void MmDirectResults(void){
         for(uint8_t i=5;i;){out[--i]=UI_BASE+6+units%10;units/=10;}
     }
     extern uint8_t direct_online;
-    if(direct_online)menu_text(PSTR("A CONTINUE"),9,17);
-    else if(SimNextCourse(&game)!=SIM_COURSE_NONE)text(PSTR("\042\043\031\041\043\016\012\040\037\043\035\037\014\033"),7,17);
+    if(direct_online)menu_text(PSTR("A CONTINUE"),9,DIRECT_VIEW_HEIGHT/8-1<17?DIRECT_VIEW_HEIGHT/8-1:17);
+    else if(SimNextCourse(&game)!=SIM_COURSE_NONE)text(PSTR("\042\043\031\041\043\016\012\040\037\043\035\037\014\033"),7,DIRECT_VIEW_HEIGHT/8-1<17?DIRECT_VIEW_HEIGHT/8-1:17);
     else{
-        text(retry,8,17);
+        text(retry,8,DIRECT_VIEW_HEIGHT/8-2<17?DIRECT_VIEW_HEIGHT/8-2:17);
         if(game.course==5 && (SimFinished(game.player)||SimFinished(game.player+1)))
-            text(PSTR("\031\036\036\016\012\040\014\041\042\033\042\016\012\036\033\031\041"),5,19);
-        else text(PSTR("\034\031\013\033\016\040\015\033\041"),9,19);
+            text(PSTR("\031\036\036\016\012\040\014\041\042\033\042\016\012\036\033\031\041"),5,DIRECT_VIEW_HEIGHT/8-1);
+        else text(PSTR("\034\031\013\033\016\040\015\033\041"),9,DIRECT_VIEW_HEIGHT/8-1);
     }
     text(PSTR("\012\040\014\041\042\033\016"),10,6);vram[6*28+17]=UI_BASE+7+game.course;
 }

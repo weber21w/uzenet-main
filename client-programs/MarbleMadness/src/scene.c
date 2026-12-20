@@ -41,6 +41,9 @@ volatile uint8_t direct_pose_count;
 typedef struct __attribute__((packed)){uint16_t ground;uint8_t index;} SortPose;
 #define sorts ((SortPose *)(void *)(vram+80))
 extern void MmDirectSortPoses(uint8_t);
+#if DIRECT_COURSE == 3
+extern uint8_t MmDirectActorPose(uint8_t,uint8_t);
+#endif
 extern void MmDirectEmitPose(const uint8_t *,uint8_t *,const ScenePose *,uint8_t);
 #ifdef MM_ENEMY_HAMMERS
 /* Native flatten descriptors share their unchanged prefix. Only the last
@@ -51,8 +54,16 @@ void MmDirectEmitFlatPose(uint8_t *out,const ScenePose *p){
     for(uint8_t i=0;i<n;++i){
         *out++=p->x+pgm_read_byte(cells++);*out++=p->y+pgm_read_byte(cells++);*out++=pgm_read_byte(cells++);
     }
-    const uint8_t *last=direct_flat_positions+((uint16_t)(p->pose&7)*32+(p->owner>>1))*2;
+    uint16_t position=(uint16_t)(p->pose&7)*32+(p->owner>>1);
+#ifdef DIRECT_PACKED_FLAT_POSITIONS
+    uint8_t value=pgm_read_byte(direct_flat_positions+position),dx=value&31,dy=value>>5;
+    if(dx&16)dx|=224;
+    if(!dy && (n==1 || n>=4))dy=8;
+    out[-3]=p->x+dx;out[-2]=p->y+dy;
+#else
+    const uint8_t *last=direct_flat_positions+position*2;
     out[-3]=p->x+pgm_read_byte(last);out[-2]=p->y+pgm_read_byte(last+1);
+#endif
 }
 #endif
 #define actor ((MmSpawnActor *)(void *)(vram+48))
@@ -66,7 +77,7 @@ void MmDirectBuildScene(void){
 #endif
     if(game.course!=DIRECT_COURSE){direct_scene_error=1;return;}
     if(mm_world_live>=MM_WORLD_VERSION_BANKS){direct_scene_error=2;return;}
-    uint16_t top=game.camera;top+=top<16?top:16;direct_view_limited=0;
+    uint16_t top=game.camera;top+=top<(192-DIRECT_VIEW_HEIGHT)/2?top:(192-DIRECT_VIEW_HEIGHT)/2;direct_view_limited=0;
     if(top<DIRECT_WORLD_FIRST){top=DIRECT_WORLD_FIRST;direct_view_limited=1;}
     if(top>DIRECT_VIEW_MAX){top=DIRECT_VIEW_MAX;direct_view_limited=1;}
     direct_view_top=top;direct_fine_y=top&7;
@@ -145,7 +156,11 @@ ordinary_actor:
                 if(!MmSpringPose(&game.springs,owner,vram+172+owner*4)){direct_scene_error=5;return;}
             }else
 #endif
+            #if DIRECT_COURSE == 3
+            pose=MmDirectActorPose(frame,flags);
+#else
             pose=pgm_read_byte(direct_actor_poses+pgm_read_byte(direct_actor_frames+frame)+(flags&3)+((flags>>4)&4));
+#endif
 #ifdef MM_ENEMY_EATERS
             if(actor->behavior>=16 && actor->behavior<=19 || actor->behavior==26){
                 uint8_t counter=frame==38?SpiRamReadU8(0,at+17):0;

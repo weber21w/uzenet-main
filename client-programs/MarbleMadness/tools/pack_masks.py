@@ -3,6 +3,7 @@ import re,struct,zlib
 from collections import Counter
 from pathlib import Path
 def generate(root,course):
+ from view_config import height
  p=root/f'assets/course-{course}/assets.c';raw=p.with_name('assets_source.c');source=raw.read_text()
  arrays={n:(bytes(map(int,v.split(','))) if v else b'') for n,v in re.findall(r'const uint8_t (\w+)\[\] PROGMEM=\{([\d,]*)\}',source)}
  cp=p.parent/'config.h';cfg=cp.with_name('config_source.h')
@@ -24,6 +25,16 @@ def generate(root,course):
  assert len(pairs)<128
  keys=[index[a]|index[b]<<4 for a,b in pairs]
  replacements={}
+ if course==3:
+  positions=arrays['direct_flat_positions'];packed=bytearray()
+  for i,(x,y)in enumerate(zip(positions[::2],positions[1::2])):
+   value=(x&31)|((y&7)<<5);dx=value&31;dx=dx|224 if dx&16 else dx
+   dy=value>>5
+   if not dy and (i//32==0 or i//32>=3):dy=8
+   assert (dx,dy)==(x,y),('flat position packing',i,x,y)
+   packed.append(value)
+  replacements['direct_flat_positions']=bytes(packed)
+  config+='#define DIRECT_PACKED_FLAT_POSITIONS 1\n'
  for name in ('direct_glyph_rows_a','direct_glyph_rows_b'):
   b=arrays[name];nibbles=[15 if v==254 else index[v] for v in b]
   replacements[name]=bytes(nibbles[i]|nibbles[i+1]<<4 for i in range(0,len(b),2))
@@ -63,7 +74,7 @@ def generate(root,course):
  font_chars=arrays['direct_boot_font_chars'];loading=b' LOADING'
  source+='\n'+array('direct_loading_indices',bytes(font_chars.index(ch)for ch in loading))+'\n'
  source+='\n'+array('direct_font_pairs',bytes(pairs.index(pair)*2 for pair in((0,0),(0,255),(255,0),(255,255))))+'\n'
- config=re.sub(r'DIRECT_VIEW_MAX (\d+)',lambda m:'DIRECT_VIEW_MAX '+str(int(m[1])+16),config)
+ config=re.sub(r'DIRECT_VIEW_MAX (\d+)',lambda m:'DIRECT_VIEW_MAX '+str(int(m[1])+(192-height(course))//2),config)
  config+=f'\n#define DIRECT_FONT_CHAR_COUNT {len(font_chars)}\n'
  assert len(font_chars)<=39
  config=re.sub(r'DIRECT_PAIR_BYTES \d+',f'DIRECT_PAIR_BYTES {len(pairs)*2}',config)+f'\n#define DIRECT_PAIR_OPAQUE_PAIRS {opaque}\n#define DIRECT_HUD_BLANK {len(arrays["direct_boot_font_chars"])*8-48}\n'
@@ -79,7 +90,7 @@ def generate(root,course):
     at=mapping[g*8+r]*4;payload+=raw[at:at+4]
   for name in ('direct_world_map','direct_glyph_rows_a','direct_glyph_rows_b','direct_glyph_row_map'):
    source=re.sub(r'const uint8_t '+name+r'\[\] PROGMEM=\{[\d,]*\};','',source)
-  limit={2:68,3:97,4:104,5:76}.get(course,0)
+  limit={2:68,3:90,4:104,5:76}.get(course,0)
   if limit:
    offsets=list(map(int,re.search(r'const uint16_t direct_pose_offsets\[\] PROGMEM=\{([\d,]+)',source)[1].split(',')))
    def glyphs(pose):
@@ -114,10 +125,13 @@ def generate(root,course):
     hazard_priority=list(dict.fromkeys(g for frame in range(89,95) for g in glyphs(arrays['direct_actor_poses'][arrays['direct_actor_frames'][frame]+1])))
     banner_priority=list(dict.fromkeys(g for frame in range(4,8) for flags in (2,3) for g in glyphs(arrays['direct_actor_poses'][arrays['direct_actor_frames'][frame]+flags])))
     marble_priority=list(dict.fromkeys(g for roll in range(8) for seat in range(2) for g in glyphs(seat*8+roll)))
-    fixed=list(dict.fromkeys(hazard_priority+banner_priority+marble_priority+spring_priority))
+    fixed=list(dict.fromkeys(hazard_priority+marble_priority+banner_priority+spring_priority))
     priority=fixed+[g for g in priority if g not in fixed]
    selected=priority[:limit]
    cache_map=bytes(selected.index(g) if g in selected else 255 for g in range(len(masks)//8))
+   if course==3:
+    bound=max(selected)+1;cache_map=cache_map[:bound]
+    config+=f'#define DIRECT_FLASH_GLYPH_COUNT {bound}\n'
    # The immutable SPI block retains every glyph; this flash cache only
    # removes transfers for the busiest enemy poses and marble rolls.
    start=len(arrays['direct_world_map']);cached=b''.join(payload[start+g*32:start+(g+1)*32] for g in selected)

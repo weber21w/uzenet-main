@@ -1,0 +1,176 @@
+{
+  "passed": true,
+  "cases": 36,
+  "scope": "Check off-screen visual patch deferral, boundary rows and current-phase re-entry.",
+  "elf_sha256": "e24e68a6a4f55fd4b415b3de60ade7102016cef5b550ac9ea30c4f6be97bdebd",
+  "rows": [
+    {
+      "coarse": 0,
+      "raw_phase": 8,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 0,
+      "raw_phase": 16,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 0,
+      "raw_phase": 24,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 0,
+      "raw_phase": 0,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 42,
+      "raw_phase": 8,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 42,
+      "raw_phase": 16,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 42,
+      "raw_phase": 24,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 42,
+      "raw_phase": 0,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 43,
+      "raw_phase": 8,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 43,
+      "raw_phase": 16,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 43,
+      "raw_phase": 24,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 43,
+      "raw_phase": 0,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 50,
+      "raw_phase": 8,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 50,
+      "raw_phase": 16,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 50,
+      "raw_phase": 24,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 50,
+      "raw_phase": 0,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 67,
+      "raw_phase": 8,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 67,
+      "raw_phase": 16,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 67,
+      "raw_phase": 24,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 67,
+      "raw_phase": 0,
+      "visible": true,
+      "cycles": 2944
+    },
+    {
+      "coarse": 68,
+      "raw_phase": 8,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 68,
+      "raw_phase": 16,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 68,
+      "raw_phase": 24,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 68,
+      "raw_phase": 0,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 102,
+      "raw_phase": 8,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 102,
+      "raw_phase": 16,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 102,
+      "raw_phase": 24,
+      "visible": false,
+      "cycles": 47
+    },
+    {
+      "coarse": 102,
+      "raw_phase": 0,
+      "visible": false,
+      "cycles": 47
+    }
+  ]
+}

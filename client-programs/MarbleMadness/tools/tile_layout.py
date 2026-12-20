@@ -45,8 +45,8 @@ def generate(root,course,source,config,arrays):
     target=folder/'tiles.S'
     if target.read_text()!=asm:target.write_text(asm)
     config=re.sub(r'DIRECT_TILES \d+','DIRECT_TILES '+str(slots),config);config=re.sub(r'DIRECT_BANK_CUT \d+','DIRECT_BANK_CUT '+str(cut),config)
-    config+='\n#define DIRECT_COMPACT_KEYS 1\n#define DIRECT_VRAM_BYTES 644\n'
-    if course==3:config+='#define DIRECT_RGB_REVERSE 1\n'
+    config+='\n#define DIRECT_COMPACT_KEYS 1\n#define DIRECT_VRAM_BYTES '+str(532 if course==3 else 644)+'\n'
+    if course==3:config+='#define DIRECT_RGB_REVERSE 1\n#define DIRECT_TILE_COW 1\n#define DIRECT_TILE_COW_CACHE 1\n'
     manifest=json.loads((folder/'manifest_source.json').read_text());manifest.update(bank_cut=cut,bank_tiles=[len(upper),len(lower)],ram_tile_slots=slots)
     (folder/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     proof=dict(lossless=True,course=course,old_cut=oldcut,new_cut=cut,ram_tiles=slots,banks=[len(upper),len(lower)],background_cells_checked=len(world),dynamic_cells_checked=len(patches),physical_background_bytes=32*(len(prefix)+len(lower)),old_physical_background_bytes=len(full))

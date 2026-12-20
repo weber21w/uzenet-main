@@ -1,0 +1,56 @@
+{
+  "passed": true,
+  "players": 2,
+  "height": 140,
+  "inputs_sha256": "2954c173190667e1cda8b5efd4e9efcf4656e87778c04da27fcc7b5839f2ab65",
+  "source_sha256": "2aa5ccbe522144621a85d388c6d4b9e56401f1db819b28fea85a7dcaf846e7df",
+  "scope": "Render controller-derived two-player Aerial tail states on linked AVR code.\n\nCanonical snapshots are explicit instruction-model fixtures. This checks full\nart/capacity/pixels, not actual raster deadlines or a controller AVR race.\n",
+  "elf_sha256": "6888ed3b778c4743ca538697606bb8143535dfc1c55f8f3ca4e60579e4f971f4",
+  "ram_tiles": 51,
+  "rows": [
+    {
+      "frame": 1398,
+      "occupied_cells": 56,
+      "tiles": 51,
+      "pairs": 77,
+      "foreground_cycles": 148256,
+      "cold_foreground_cycles": 147712,
+      "pixel_errors": 0,
+      "shared_merges": 5,
+      "cow_copies": 0
+    },
+    {
+      "frame": 1400,
+      "occupied_cells": 54,
+      "tiles": 49,
+      "pairs": 78,
+      "foreground_cycles": 147426,
+      "cold_foreground_cycles": 146848,
+      "pixel_errors": 0,
+      "shared_merges": 5,
+      "cow_copies": 0
+    },
+    {
+      "frame": 1516,
+      "occupied_cells": 57,
+      "tiles": 51,
+      "pairs": 84,
+      "foreground_cycles": 141524,
+      "cold_foreground_cycles": 140742,
+      "pixel_errors": 0,
+      "shared_merges": 6,
+      "cow_copies": 0
+    },
+    {
+      "frame": 1526,
+      "occupied_cells": 57,
+      "tiles": 51,
+      "pairs": 84,
+      "foreground_cycles": 143124,
+      "cold_foreground_cycles": 142342,
+      "pixel_errors": 0,
+      "shared_merges": 6,
+      "cow_copies": 0
+    }
+  ]
+}

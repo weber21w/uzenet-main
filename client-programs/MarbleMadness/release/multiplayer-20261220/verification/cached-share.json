@@ -1,0 +1,120 @@
+{
+  "passed": true,
+  "cases": 16,
+  "scope": "Check cached same-background sharing, RGB fallback, copy-on-write and restoration.",
+  "elf_sha256": "6888ed3b778c4743ca538697606bb8143535dfc1c55f8f3ca4e60579e4f971f4",
+  "rows": [
+    {
+      "rgb_alias": false,
+      "pair_count": 76,
+      "same_original": false,
+      "shared_sources": false,
+      "retained_map": false
+    },
+    {
+      "rgb_alias": true,
+      "pair_count": 76,
+      "same_original": false,
+      "shared_sources": false,
+      "retained_map": false
+    },
+    {
+      "rgb_alias": false,
+      "pair_count": 76,
+      "same_original": false,
+      "shared_sources": true,
+      "retained_map": false
+    },
+    {
+      "rgb_alias": true,
+      "pair_count": 76,
+      "same_original": false,
+      "shared_sources": true,
+      "retained_map": false
+    },
+    {
+      "rgb_alias": false,
+      "pair_count": 76,
+      "same_original": true,
+      "shared_sources": false,
+      "retained_map": true
+    },
+    {
+      "rgb_alias": true,
+      "pair_count": 76,
+      "same_original": true,
+      "shared_sources": false,
+      "retained_map": true
+    },
+    {
+      "rgb_alias": false,
+      "pair_count": 76,
+      "same_original": true,
+      "shared_sources": true,
+      "retained_map": true
+    },
+    {
+      "rgb_alias": true,
+      "pair_count": 76,
+      "same_original": true,
+      "shared_sources": true,
+      "retained_map": true
+    },
+    {
+      "rgb_alias": false,
+      "pair_count": 128,
+      "same_original": false,
+      "shared_sources": false,
+      "retained_map": false
+    },
+    {
+      "rgb_alias": true,
+      "pair_count": 128,
+      "same_original": false,
+      "shared_sources": false,
+      "retained_map": false
+    },
+    {
+      "rgb_alias": false,
+      "pair_count": 128,
+      "same_original": false,
+      "shared_sources": true,
+      "retained_map": false
+    },
+    {
+      "rgb_alias": true,
+      "pair_count": 128,
+      "same_original": false,
+      "shared_sources": true,
+      "retained_map": false
+    },
+    {
+      "rgb_alias": false,
+      "pair_count": 128,
+      "same_original": true,
+      "shared_sources": false,
+      "retained_map": true
+    },
+    {
+      "rgb_alias": true,
+      "pair_count": 128,
+      "same_original": true,
+      "shared_sources": false,
+      "retained_map": true
+    },
+    {
+      "rgb_alias": false,
+      "pair_count": 128,
+      "same_original": true,
+      "shared_sources": true,
+      "retained_map": true
+    },
+    {
+      "rgb_alias": true,
+      "pair_count": 128,
+      "same_original": true,
+      "shared_sources": true,
+      "retained_map": true
+    }
+  ]
+}

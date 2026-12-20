@@ -7,6 +7,10 @@
  ld r30,X+
  cpi r30,DIRECT_TILES
  brsh .Lkeep\@
+#ifdef DIRECT_TILE_COW
+ subi r30,lo8(-(direct_shadow_ids))
+ ldi r31,hi8(direct_shadow_ids)
+#else
  cpi r30,28
  brsh .Lhigh\@
  subi r30,lo8(-(direct_original_low))
@@ -20,6 +24,7 @@
 #else
  subi r30,lo8(-(direct_original_high-28))
  ldi r31,hi8(direct_original_high-28)
+#endif
 #endif
 .Lfetch\@:
  ld r18,Z
@@ -36,7 +41,11 @@ MmDirectRestoreMap:
 .rept 3
  restore_cell
 .endr
+#ifdef DIRECT_TILE_COW
+ ldi r20,70
+#else
  ldi r20,98
+#endif
 1:
 .rept 4
  restore_cell
@@ -62,7 +71,11 @@ MmDirectScrollMapForward:
  ld r0,X+
  st Z+,r0
 .endr
+#ifdef DIRECT_TILE_COW
+ ldi r20,44
+#else
  ldi r20,52
+#endif
 3:
 .rept 7
  ld r0,X+
@@ -76,15 +89,19 @@ MmDirectScrollMapForward:
 .global MmDirectScrollMapBackward
 .type MmDirectScrollMapBackward,@function
 MmDirectScrollMapBackward:
- ldi r26,lo8(vram+616)
- ldi r27,hi8(vram+616)
- ldi r30,lo8(vram+644)
- ldi r31,hi8(vram+644)
+ ldi r26,lo8(vram+DIRECT_VRAM_BYTES-28)
+ ldi r27,hi8(vram+DIRECT_VRAM_BYTES-28)
+ ldi r30,lo8(vram+DIRECT_VRAM_BYTES)
+ ldi r31,hi8(vram+DIRECT_VRAM_BYTES)
 .rept 3
  ld r0,-X
  st -Z,r0
 .endr
+#ifdef DIRECT_TILE_COW
+ ldi r20,44
+#else
  ldi r20,52
+#endif
 4:
 .rept 7
  ld r0,-X

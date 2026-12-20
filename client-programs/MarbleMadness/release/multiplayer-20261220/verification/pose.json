@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "cases": 26880,
+  "scope": "Exhaustively compare the linked Aerial pose decoder with original tables.",
+  "elf_sha256": "e24e68a6a4f55fd4b415b3de60ade7102016cef5b550ac9ea30c4f6be97bdebd"
+}

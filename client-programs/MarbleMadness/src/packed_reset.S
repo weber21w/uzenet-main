@@ -1,7 +1,7 @@
 #include "config.h"
 #ifdef DIRECT_RGB_REVERSE
-/* Reverse palette keys are recovered from the RGB pair LUT. Reset the full
- * inverse map, then re-admit immutable opaque keys; no duplicate SRAM table. */
+/* Initialize the inverse map once. Later frames retire only dynamic pairs,
+ * recovering their keys from the unchanged RGB LUT without a reverse table. */
 .section .text.MmDirectPairsInit,"ax",@progbits
 .global MmDirectPairsInit
 .type MmDirectPairsInit,@function
@@ -35,7 +35,42 @@ MmDirectPairsInit:
 .global MmDirectPairsReset
 .type MmDirectPairsReset,@function
 MmDirectPairsReset:
- rjmp MmDirectPairsInit
+ lds r20,direct_pair_count
+ subi r20,DIRECT_PAIR_BYTES/2
+ breq .Lpair_reset_done
+ ldi r26,lo8(direct_pair_lut+DIRECT_PAIR_BYTES)
+ ldi r27,hi8(direct_pair_lut+DIRECT_PAIR_BYTES)
+.Lpair_reset_loop:
+ ld r18,X+
+ ld r19,X+
+ mov r30,r18
+ swap r30
+ andi r30,15
+ eor r30,r18
+ andi r30,31
+ ori r30,lo8(direct_rgb_indices)
+ ldi r31,hi8(direct_rgb_indices)
+ lpm r22,Z
+ mov r30,r19
+ swap r30
+ andi r30,15
+ eor r30,r19
+ andi r30,31
+ ori r30,lo8(direct_rgb_indices)
+ ldi r31,hi8(direct_rgb_indices)
+ lpm r23,Z
+ swap r23
+ or r22,r23
+ mov r30,r22
+ ldi r31,hi8(direct_pair_encode)
+ ldi r18,255
+ st Z,r18
+ dec r20
+ brne .Lpair_reset_loop
+.Lpair_reset_done:
+ ldi r18,DIRECT_PAIR_BYTES/2
+ sts direct_pair_count,r18
+ ret
 .size MmDirectPairsReset,.-MmDirectPairsReset
 #elif defined(DIRECT_COMPACT_KEYS)
 .section .text.MmDirectPairsInit,"ax",@progbits

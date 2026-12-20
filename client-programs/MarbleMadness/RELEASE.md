@@ -1,42 +1,53 @@
-# Marble Madness campaign preview, 2026-12-20
+# Marble Madness multiplayer preview, 2026-12-20
 
-Download: https://uzenet.us/downloads/marble-madness-campaign-preview-20261220/MarbleMadness.uze
+Download: https://uzenet.us/downloads/marble-madness-multiplayer-preview-20261220/MarbleMadness.uze
 
-Copy only `MarbleMadness.uze` to the SD-card root. All six applications and
-assets are embedded through packrom `dependency=`. Requires Bootloader 5.0.06+
-and 128 KiB SPI RAM; online play also requires compatible UART-v4 Uzenet firmware.
+Copy only `MarbleMadness.uze` to the SD-card root. All six course applications
+and assets are embedded through packrom `dependency=`. Requires Bootloader
+5.0.06+ and 128 KiB SPI RAM; online needs compatible UART-v4 Uzenet firmware.
 
-The 224x160 display retains seven HUD lines. Intermediate has 46 composite
-tiles and Aerial 51; other courses have 39. Assembly mask aggregation, overlapping
-map copies and direct Flash-row blits reduce the measured rendering cost.
-Aerial retains full-size artwork. Silly retains its centered 8x8 NPC adaptation.
+Aerial uses 224x140 pixels; the other five courses retain 224x160. All retain
+seven HUD lines. This preview prioritizes the measured frame budget in dense
+two-player Aerial scenes. Intermediate has 46 composite tiles and Aerial 51;
+other courses have 39. Aerial retains full-size art and the full color-pair
+palette. Bounded RGB tile sharing, copy-on-write and retained map backgrounds
+avoid the old preview's two-player tile overflow. Silly retains its centered
+8x8 NPC adaptation. The old 160-line sources and release remain available.
 
-Seven independent controller races cover all six courses, including both-player
-Practice and Silly: 11,321 updates, zero missed fields, exact state/composite
-pixels each update and sampled actual raster checks. Aerial peaks at 51 tiles;
-the minimum untouched stack across these races is 71 bytes. Intermediate peaks
-at 45 of its 46 available tiles. These are native-start independent course
-races, not one consecutive campaign with carried state.
+Eleven independent controller races/matches cover all six courses in local
+two-player play, plus five solo routes: 18,087 updates, zero missed fields or
+tile overflows, exact canonical state/composite pixels every update and sampled
+actual raster checks. Both players finish all two-player routes except Ultimate:
+blue finishes and red times out. Ultimate with both finishing remains unqualified.
+Intermediate peaks at all 46 slots; Aerial peaks at all 51. Minimum untouched
+stack across controller replays is 71 bytes.
 
-The paired AVR online fixture passes 1,229 video fields, all course fences and
-real SD handoffs, final restart, cancel/rejoin and dropped/corrupted replies.
-Terminal states, GPIO entry and UART delivery are explicit fixtures. It is not
-a physical network or full controller campaign test. Minimum stack is 78 bytes.
+The changed Aerial application passes fresh solo (1,304 updates) and two-player
+(1,683 updates) replays on this exact ROM. The manager and the complete five
+other course images, including embedded dependencies, are byte-identical to
+their tested baselines. `validation.json` records each report's original ROM
+hash and application-equivalence proof. These are independent native-start
+course routes, not a consecutive campaign with carried player state.
 
-Further checks pass 3,072 blits, 12,132 mask spans, 120 map/patch cases, all six
-SD course boots with return to the manager, 14,880 mixer/RX and 1,536 flow-control
-cases. The source archive and isolated Git source both rebuild the exact UZE.
-ELF metadata varies with build paths; the HEX and UZE for all seven images in
-the tested and documented freezes are byte-identical. Raw reports are under
-`verification/`; their ROM/image hashes define their scope. Earlier-release
-reports do not automatically qualify changed applications.
+The paired AVR fixture passes 1,229 fields, all six real SD
+handoffs, final restart, cancel/rejoin and dropped/corrupted replies. Terminal
+states, GPIO entry and UART delivery are explicit fixtures. This does not
+establish physical networking or a controller-driven campaign. Minimum stack
+is 76 bytes. All six SD boots and returns also pass.
 
-Full-game completion remains false. Remaining checks: physical Uzebox/SPI RAM,
-audio listening, two consoles on live Uzenet, one consecutive legal controller
-campaign, and full two-player routes through the four other courses. Use
-`HARDWARE_TEST.md` for the physical check. No physical results are recorded yet.
+Linked AVR component checks cover 16 sharing/restoration scenarios, including
+repeated compaction, RGB aliases, full palettes and shared-source writes; 68
+palette sizes; 512 clipped blits; 6,120 mask spans; 24 map cases; 1,152 packed
+hammer descriptors; 26,880 pose/flag combinations; and 36 hidden/re-entry patch
+cases. Injected dense-state model checks are separate from controller timing.
+The source ZIP and isolated repository source rebuild the exact delivered UZE.
+Reports and controller inputs are under `verification/`; hashes define scope.
 
-Runtime SHA-256: `9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838`
+Full-game completion remains false. Physical Uzebox/SPI RAM, audio listening,
+two-console live Uzenet, a consecutive legal controller campaign and both seats
+finishing Ultimate still need acceptance testing. See `HARDWARE_TEST.md`.
 
-`make verify` builds the package. `source.zip` is buildable source for developers,
-not an SD dependency. The public download directory contains only the UZE.
+Runtime SHA-256: `bdcaa4485eef442ff1eb4f1eebac244bfd0b3ece8231bff1d61c928b01660109`
+
+`make verify` builds the package. `source.zip` is optional developer source;
+it is not an SD dependency. The public runtime directory contains only the UZE.

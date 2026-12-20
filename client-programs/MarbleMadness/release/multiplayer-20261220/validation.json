@@ -1,0 +1,589 @@
+{
+  "passed": true,
+  "scope": "Software preview qualification; no physical or full-game completion claim.",
+  "rom_sha256": "bdcaa4485eef442ff1eb4f1eebac244bfd0b3ece8231bff1d61c928b01660109",
+  "bytes": 1006592,
+  "single_uze": true,
+  "width": 224,
+  "course_heights": [
+    160,
+    160,
+    160,
+    140,
+    160,
+    160
+  ],
+  "hud_lines": 7,
+  "full_game_complete": false,
+  "physical_hardware_tested": false,
+  "physical_audio_tested": false,
+  "live_uzenet_tested": false,
+  "consecutive_controller_campaign_tested": false,
+  "races": [
+    {
+      "name": "practice-2p",
+      "course": 0,
+      "players": 2,
+      "height": 160,
+      "updates": 3875,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        },
+        {
+          "finished": true,
+          "timed_out": false
+        }
+      ],
+      "peak_tiles": 36,
+      "worst_field_clocks": 106454,
+      "minimum_unused_stack": 145,
+      "inputs_sha256": "f31764f89f6c1f290b8ded0fe497e3e0a116433c3f0616cd1f055198c9bc21e6",
+      "tested_rom_sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-0",
+          "hex_sha256": "b08c7de02fffc373af6586df3dd8000a47a16e2db6ac5c1a96299dd0b453854e",
+          "uze_sha256": "4262f66664bde809832c9b76842273078b3a57eef0027e3c84e74a84b0f2cfe6"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "beginner-1p",
+      "course": 1,
+      "players": 1,
+      "height": 160,
+      "updates": 1068,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        }
+      ],
+      "peak_tiles": 21,
+      "worst_field_clocks": 88383,
+      "minimum_unused_stack": 85,
+      "inputs_sha256": "00a440a888189404c267485793dcc195bd911a1d73dbf87dc934daea750ed244",
+      "tested_rom_sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-1",
+          "hex_sha256": "ae6c8b4607a5a8e8dc0fc7f088c99c8b6e8e43b24940e9b305e7a5047b0487aa",
+          "uze_sha256": "b53c667ffbd453f91aedc1bcda5e0ab53004b0ffe60b620aec48390b2035d425"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "beginner-2p",
+      "course": 1,
+      "players": 2,
+      "height": 160,
+      "updates": 1088,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        },
+        {
+          "finished": true,
+          "timed_out": false
+        }
+      ],
+      "peak_tiles": 28,
+      "worst_field_clocks": 104933,
+      "minimum_unused_stack": 85,
+      "inputs_sha256": "93b5e4dae730b6e2349e3ab2febc18942bda6251fc1555035d1acb07c46331ab",
+      "tested_rom_sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-1",
+          "hex_sha256": "ae6c8b4607a5a8e8dc0fc7f088c99c8b6e8e43b24940e9b305e7a5047b0487aa",
+          "uze_sha256": "b53c667ffbd453f91aedc1bcda5e0ab53004b0ffe60b620aec48390b2035d425"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "intermediate-1p",
+      "course": 2,
+      "players": 1,
+      "height": 160,
+      "updates": 1465,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        }
+      ],
+      "peak_tiles": 45,
+      "worst_field_clocks": 147369,
+      "minimum_unused_stack": 79,
+      "inputs_sha256": "991ccaafe8facfc3c73bad58b7ae24b4d9c21a17dedd82cdca29268cfd51ce8e",
+      "tested_rom_sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-2",
+          "hex_sha256": "94168e1bfaca9441b88db3434fce2e8d2646e93499a76e42c0f18e65701fc9c6",
+          "uze_sha256": "731b0e62d91e2aacc03f288d9ec38338cd42ee8f97ce22adfbc6f3e337b129bf"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "intermediate-2p",
+      "course": 2,
+      "players": 2,
+      "height": 160,
+      "updates": 2736,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        },
+        {
+          "finished": true,
+          "timed_out": false
+        }
+      ],
+      "peak_tiles": 46,
+      "worst_field_clocks": 143725,
+      "minimum_unused_stack": 79,
+      "inputs_sha256": "958db8d689fc27053df329c6700bd75f66a5a94877e4a42d22f9a35341a8b107",
+      "tested_rom_sha256": "446aae6ea4947c3b7837e339661faf8598c628ff738619e26456fc35c94bd3a8",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-2",
+          "hex_sha256": "94168e1bfaca9441b88db3434fce2e8d2646e93499a76e42c0f18e65701fc9c6",
+          "uze_sha256": "731b0e62d91e2aacc03f288d9ec38338cd42ee8f97ce22adfbc6f3e337b129bf"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "aerial-1p",
+      "course": 3,
+      "players": 1,
+      "height": 140,
+      "updates": 1304,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        }
+      ],
+      "peak_tiles": 51,
+      "worst_field_clocks": 175737,
+      "minimum_unused_stack": 71,
+      "inputs_sha256": "8eb233bb9c28cc5269275fb5390012a7c12163bde381e776e2d497e995f979bb",
+      "tested_rom_sha256": "bdcaa4485eef442ff1eb4f1eebac244bfd0b3ece8231bff1d61c928b01660109",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-3",
+          "hex_sha256": "ed58627c2dcc2c28865ec0897688745396e77e6927206e521bbee93578e2cf47",
+          "uze_sha256": "c643218f3ac46268ad42399bca1478f5493e6a26f30c70480d853cfaa3b47bd8"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "aerial-2p",
+      "course": 3,
+      "players": 2,
+      "height": 140,
+      "updates": 1683,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        },
+        {
+          "finished": true,
+          "timed_out": false
+        }
+      ],
+      "peak_tiles": 51,
+      "worst_field_clocks": 219563,
+      "minimum_unused_stack": 71,
+      "inputs_sha256": "2954c173190667e1cda8b5efd4e9efcf4656e87778c04da27fcc7b5839f2ab65",
+      "tested_rom_sha256": "bdcaa4485eef442ff1eb4f1eebac244bfd0b3ece8231bff1d61c928b01660109",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-3",
+          "hex_sha256": "ed58627c2dcc2c28865ec0897688745396e77e6927206e521bbee93578e2cf47",
+          "uze_sha256": "c643218f3ac46268ad42399bca1478f5493e6a26f30c70480d853cfaa3b47bd8"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "silly-1p",
+      "course": 4,
+      "players": 1,
+      "height": 160,
+      "updates": 1088,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        }
+      ],
+      "peak_tiles": 31,
+      "worst_field_clocks": 106672,
+      "minimum_unused_stack": 95,
+      "inputs_sha256": "ce1fa9ed76b022b0698f964bced9d9781771212c6307e07bca71b08d5b26c5dc",
+      "tested_rom_sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-4",
+          "hex_sha256": "a39b16f85678c11d85632f9a6e0c78bbdbdcfd73916e577a58690ea2e0ecc3c7",
+          "uze_sha256": "19725f03b4a00c8db95d2701eac1aee7fae59dac63b7104bc4d1bc3ddd85ef0d"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "silly-2p",
+      "course": 4,
+      "players": 2,
+      "height": 160,
+      "updates": 1262,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        },
+        {
+          "finished": true,
+          "timed_out": false
+        }
+      ],
+      "peak_tiles": 38,
+      "worst_field_clocks": 125427,
+      "minimum_unused_stack": 95,
+      "inputs_sha256": "6cee9fe18300ae5501325dacd5309df93ffae60bfab59d642f5a754f7075559a",
+      "tested_rom_sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-4",
+          "hex_sha256": "a39b16f85678c11d85632f9a6e0c78bbdbdcfd73916e577a58690ea2e0ecc3c7",
+          "uze_sha256": "19725f03b4a00c8db95d2701eac1aee7fae59dac63b7104bc4d1bc3ddd85ef0d"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "ultimate-1p",
+      "course": 5,
+      "players": 1,
+      "height": 160,
+      "updates": 1259,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        }
+      ],
+      "peak_tiles": 30,
+      "worst_field_clocks": 142980,
+      "minimum_unused_stack": 82,
+      "inputs_sha256": "92da81c3dc8066b18b5d8d923bbf1ab23323eb0506644e271cf590575e8b8581",
+      "tested_rom_sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-5",
+          "hex_sha256": "e017a6caacc5aeabb63bec63713d0167e2e787526611458e66da611af04dc86f",
+          "uze_sha256": "a685d0f9124c4c2ca395df9bbe0e4c05e7ece2d1101b555658466fbb145332c1"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "ultimate-2p",
+      "course": 5,
+      "players": 2,
+      "height": 160,
+      "updates": 1259,
+      "outcome": [
+        {
+          "finished": true,
+          "timed_out": false
+        },
+        {
+          "finished": false,
+          "timed_out": true
+        }
+      ],
+      "peak_tiles": 30,
+      "worst_field_clocks": 143189,
+      "minimum_unused_stack": 82,
+      "inputs_sha256": "92da81c3dc8066b18b5d8d923bbf1ab23323eb0506644e271cf590575e8b8581",
+      "tested_rom_sha256": "446aae6ea4947c3b7837e339661faf8598c628ff738619e26456fc35c94bd3a8",
+      "qualification_basis": "Exact controller replay; manager and complete tested course image match this release.",
+      "application_equivalence": [
+        {
+          "image": "manager",
+          "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+          "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+        },
+        {
+          "image": "course-5",
+          "hex_sha256": "e017a6caacc5aeabb63bec63713d0167e2e787526611458e66da611af04dc86f",
+          "uze_sha256": "a685d0f9124c4c2ca395df9bbe0e4c05e7ece2d1101b555658466fbb145332c1"
+        }
+      ],
+      "passed": true
+    }
+  ],
+  "total_controller_updates": 18087,
+  "missed_fields": 0,
+  "minimum_controller_stack": 71,
+  "maximum_controller_tiles": 51,
+  "online": {
+    "passed": true,
+    "fields": 1229,
+    "minimum_stack": [
+      78,
+      76
+    ],
+    "scope": "Paired AVR course fences, checked SD handoffs, final restart and rejoin.\n\nTerminal race states, GPIO entry and UART delivery are explicit fixtures.\nCanonical states and peer checksums, actual loader images, CRCs and barriers\nrun on the delivered AVR ROM. This is not a controller campaign playthrough.\n",
+    "course_loads": [
+      [
+        {
+          "course": 1,
+          "frame": 64
+        },
+        {
+          "course": 2,
+          "frame": 128
+        },
+        {
+          "course": 3,
+          "frame": 192
+        },
+        {
+          "course": 4,
+          "frame": 256
+        },
+        {
+          "course": 5,
+          "frame": 320
+        },
+        {
+          "course": 0,
+          "frame": 384
+        }
+      ],
+      [
+        {
+          "course": 1,
+          "frame": 64
+        },
+        {
+          "course": 2,
+          "frame": 128
+        },
+        {
+          "course": 3,
+          "frame": 192
+        },
+        {
+          "course": 4,
+          "frame": 256
+        },
+        {
+          "course": 5,
+          "frame": 320
+        },
+        {
+          "course": 0,
+          "frame": 384
+        }
+      ]
+    ],
+    "dropped_reply": true,
+    "corrupted_reply": true,
+    "rejoined": true
+  },
+  "documented_freeze_application_equivalence": [
+    {
+      "image": "manager",
+      "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+      "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+    },
+    {
+      "image": "course-0",
+      "hex_sha256": "b08c7de02fffc373af6586df3dd8000a47a16e2db6ac5c1a96299dd0b453854e",
+      "uze_sha256": "4262f66664bde809832c9b76842273078b3a57eef0027e3c84e74a84b0f2cfe6"
+    },
+    {
+      "image": "course-1",
+      "hex_sha256": "ae6c8b4607a5a8e8dc0fc7f088c99c8b6e8e43b24940e9b305e7a5047b0487aa",
+      "uze_sha256": "b53c667ffbd453f91aedc1bcda5e0ab53004b0ffe60b620aec48390b2035d425"
+    },
+    {
+      "image": "course-2",
+      "hex_sha256": "94168e1bfaca9441b88db3434fce2e8d2646e93499a76e42c0f18e65701fc9c6",
+      "uze_sha256": "731b0e62d91e2aacc03f288d9ec38338cd42ee8f97ce22adfbc6f3e337b129bf"
+    },
+    {
+      "image": "course-3",
+      "hex_sha256": "ed58627c2dcc2c28865ec0897688745396e77e6927206e521bbee93578e2cf47",
+      "uze_sha256": "c643218f3ac46268ad42399bca1478f5493e6a26f30c70480d853cfaa3b47bd8"
+    },
+    {
+      "image": "course-4",
+      "hex_sha256": "a39b16f85678c11d85632f9a6e0c78bbdbdcfd73916e577a58690ea2e0ecc3c7",
+      "uze_sha256": "19725f03b4a00c8db95d2701eac1aee7fae59dac63b7104bc4d1bc3ddd85ef0d"
+    },
+    {
+      "image": "course-5",
+      "hex_sha256": "e017a6caacc5aeabb63bec63713d0167e2e787526611458e66da611af04dc86f",
+      "uze_sha256": "a685d0f9124c4c2ca395df9bbe0e4c05e7ece2d1101b555658466fbb145332c1"
+    }
+  ],
+  "component_freeze_application_equivalence": [
+    {
+      "image": "manager",
+      "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+      "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+    },
+    {
+      "image": "course-0",
+      "hex_sha256": "b08c7de02fffc373af6586df3dd8000a47a16e2db6ac5c1a96299dd0b453854e",
+      "uze_sha256": "4262f66664bde809832c9b76842273078b3a57eef0027e3c84e74a84b0f2cfe6"
+    },
+    {
+      "image": "course-1",
+      "hex_sha256": "ae6c8b4607a5a8e8dc0fc7f088c99c8b6e8e43b24940e9b305e7a5047b0487aa",
+      "uze_sha256": "b53c667ffbd453f91aedc1bcda5e0ab53004b0ffe60b620aec48390b2035d425"
+    },
+    {
+      "image": "course-2",
+      "hex_sha256": "94168e1bfaca9441b88db3434fce2e8d2646e93499a76e42c0f18e65701fc9c6",
+      "uze_sha256": "731b0e62d91e2aacc03f288d9ec38338cd42ee8f97ce22adfbc6f3e337b129bf"
+    },
+    {
+      "image": "course-3",
+      "hex_sha256": "ed58627c2dcc2c28865ec0897688745396e77e6927206e521bbee93578e2cf47",
+      "uze_sha256": "c643218f3ac46268ad42399bca1478f5493e6a26f30c70480d853cfaa3b47bd8"
+    },
+    {
+      "image": "course-4",
+      "hex_sha256": "a39b16f85678c11d85632f9a6e0c78bbdbdcfd73916e577a58690ea2e0ecc3c7",
+      "uze_sha256": "19725f03b4a00c8db95d2701eac1aee7fae59dac63b7104bc4d1bc3ddd85ef0d"
+    },
+    {
+      "image": "course-5",
+      "hex_sha256": "e017a6caacc5aeabb63bec63713d0167e2e787526611458e66da611af04dc86f",
+      "uze_sha256": "a685d0f9124c4c2ca395df9bbe0e4c05e7ece2d1101b555658466fbb145332c1"
+    }
+  ],
+  "source_rebuild_passed": true,
+  "source_zip_sha256": "363c85ce34d8eba8e86c79056380b069135cfd01069aa721cfc48c3197c6ff19",
+  "report_sha256": {
+    "practice-2p-race.json": "2941f38bafb47fa3d35a0415e26e19949e2df371b951d47df89b542e8d4f294d",
+    "practice-2p-inputs.json": "f31764f89f6c1f290b8ded0fe497e3e0a116433c3f0616cd1f055198c9bc21e6",
+    "beginner-1p-race.json": "3f2304e0684931bbe65bc4c6804c39c940a25fcde9adcc9a41bf8916c804ad33",
+    "beginner-1p-inputs.json": "00a440a888189404c267485793dcc195bd911a1d73dbf87dc934daea750ed244",
+    "beginner-2p-race.json": "b30647a9b664540f4a8aba8c5714570999dcd81751601177b750850b0c96a40b",
+    "beginner-2p-inputs.json": "93b5e4dae730b6e2349e3ab2febc18942bda6251fc1555035d1acb07c46331ab",
+    "intermediate-1p-race.json": "c0ea7495b7f411fd62eb1c19e6e6053f9a9468554c7b3b27ee26678b574650c7",
+    "intermediate-1p-inputs.json": "991ccaafe8facfc3c73bad58b7ae24b4d9c21a17dedd82cdca29268cfd51ce8e",
+    "intermediate-2p-race.json": "6b61bc410e676aaeeae127e4fed49651c21710ba7ae6094149a96e81c9886cb5",
+    "intermediate-2p-inputs.json": "958db8d689fc27053df329c6700bd75f66a5a94877e4a42d22f9a35341a8b107",
+    "aerial-1p-race.json": "ea0a55b15ce454007aacc6c9189e123f2393a53d94ae00b1874ad33d72b8314d",
+    "aerial-1p-inputs.json": "8eb233bb9c28cc5269275fb5390012a7c12163bde381e776e2d497e995f979bb",
+    "aerial-2p-race.json": "6222a5dc9c2a5951cca2a37fb83574e92d34f2b3146cf942c08861ae86ed3a97",
+    "aerial-2p-inputs.json": "2954c173190667e1cda8b5efd4e9efcf4656e87778c04da27fcc7b5839f2ab65",
+    "silly-1p-race.json": "fd2ef48751b1d9d62f1d0f1e97dcacae93004982d87658d1a46528b84f77c6a5",
+    "silly-1p-inputs.json": "ce1fa9ed76b022b0698f964bced9d9781771212c6307e07bca71b08d5b26c5dc",
+    "silly-2p-race.json": "4dd331b5d9d262d1894977ed37b443093063d9f71bb836876db876021881caff",
+    "silly-2p-inputs.json": "6cee9fe18300ae5501325dacd5309df93ffae60bfab59d642f5a754f7075559a",
+    "ultimate-1p-race.json": "06e03bbb05765cb4e7fe12c7db9ca83cd05ce148a9d4f0765bfe570b8ae649c7",
+    "ultimate-1p-inputs.json": "92da81c3dc8066b18b5d8d923bbf1ab23323eb0506644e271cf590575e8b8581",
+    "ultimate-2p-race.json": "c83b925bdef0a05bd615c86c1f5db5338d2ff7b8b664d7d5ae7bd93b05b7626d",
+    "ultimate-2p-inputs.json": "92da81c3dc8066b18b5d8d923bbf1ab23323eb0506644e271cf590575e8b8581",
+    "loader.json": "b22b00fe3e5b45a72d9ece403d23f9caa485b5af793670fefaee4d347b772c15",
+    "online-campaign.json": "b2e94e7c1ab663b87729bf31aa91a61af947c924fafcfbc87e5c7b7b1d7d24fc",
+    "cached-share.json": "f06a9c8184330304d81c31ea4f665e39a4da76b39eead33248cd762e47e13f76",
+    "dense-model.json": "b7fc1e7655fe7528470daae49a48d44378461a34c9aff5763e948e942dd637ba",
+    "pair-reset.json": "021e0861a67b27b7132099ca823e0c61172092123f458c91a06bcf70c7d5c8ee",
+    "blit.json": "749b9a5d77ae957f837b014b09c778881fc681f2e2f47d9267ee14cb6fd1de62",
+    "map.json": "d664f00881ecd2885032090a25b5d0e2530521b98f96ba77b4227863f82dadf2",
+    "flat.json": "2ff8b524990a6d89495d77f2239e8a41f38ee5b05cb097f40c34bfb699a85048",
+    "pose.json": "0c23105a224d18425d118e8b86e692d0cbde7deefc217cf2924b41a4c8d7889c",
+    "hidden-patch.json": "f5eae144b90319c32f7779c70c9f4a6fe85204a608b7469db57a2abd4f28d52a",
+    "source-build.json": "9af558ae30a9f3152a92efad7d5d1d9e8b5cf1989d8c1b729010d7ee589ef616",
+    "git-source-rebuild.json": "0860412a611da26867ba0669fe4a2a1bb86ea47d0cbb71a33063c6d567221028",
+    "package-build.json": "fbffcb0f0784e4d33b53f9e9ff4e29c5361853b3ac6f7933cad84876cdd218e7"
+  },
+  "remaining_work": [
+    "Physical Uzebox/SPI RAM and audio listening",
+    "Two physical consoles on the live Uzenet service",
+    "One consecutive legal controller-driven six-course campaign",
+    "An Ultimate two-player route where both seats finish"
+  ]
+}

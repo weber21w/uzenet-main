@@ -1,0 +1,1011 @@
+{
+  "passed": true,
+  "rom_sha256": "bdcaa4485eef442ff1eb4f1eebac244bfd0b3ece8231bff1d61c928b01660109",
+  "scope": "Check real SD manager-to-course boots and the checked return to the manager.",
+  "emulator_sha256": "c07331b16c6abcfeaee2a835871d905456aae441deda579acb5c62b0e0fb7989",
+  "single_uze": true,
+  "scenarios": [
+    {
+      "passed": true,
+      "error": null,
+      "course": 0,
+      "rows": [
+        {
+          "frame": 1,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 2,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 3,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 4,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 5,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 6,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 7,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 8,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 9,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 10,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 11,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 12,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 13,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 14,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 15,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 16,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 17,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 18,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 19,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 20,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 21,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 22,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 23,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 24,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 25,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 26,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 27,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 28,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 29,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 30,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 31,
+          "stack": 145,
+          "tiles": 12
+        },
+        {
+          "frame": 32,
+          "stack": 145,
+          "tiles": 12
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "error": null,
+      "course": 1,
+      "rows": [
+        {
+          "frame": 1,
+          "stack": 91,
+          "tiles": 12
+        },
+        {
+          "frame": 2,
+          "stack": 91,
+          "tiles": 12
+        },
+        {
+          "frame": 3,
+          "stack": 91,
+          "tiles": 12
+        },
+        {
+          "frame": 4,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 5,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 6,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 7,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 8,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 9,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 10,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 11,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 12,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 13,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 14,
+          "stack": 89,
+          "tiles": 12
+        },
+        {
+          "frame": 15,
+          "stack": 87,
+          "tiles": 12
+        },
+        {
+          "frame": 16,
+          "stack": 87,
+          "tiles": 12
+        },
+        {
+          "frame": 17,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 18,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 19,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 20,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 21,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 22,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 23,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 24,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 25,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 26,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 27,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 28,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 29,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 30,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 31,
+          "stack": 85,
+          "tiles": 12
+        },
+        {
+          "frame": 32,
+          "stack": 85,
+          "tiles": 12
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "error": null,
+      "course": 2,
+      "rows": [
+        {
+          "frame": 1,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 2,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 3,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 4,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 5,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 6,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 7,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 8,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 9,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 10,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 11,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 12,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 13,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 14,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 15,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 16,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 17,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 18,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 19,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 20,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 21,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 22,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 23,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 24,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 25,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 26,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 27,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 28,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 29,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 30,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 31,
+          "stack": 85,
+          "tiles": 6
+        },
+        {
+          "frame": 32,
+          "stack": 85,
+          "tiles": 6
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "error": null,
+      "course": 3,
+      "rows": [
+        {
+          "frame": 1,
+          "stack": 78,
+          "tiles": 12
+        },
+        {
+          "frame": 2,
+          "stack": 78,
+          "tiles": 13
+        },
+        {
+          "frame": 3,
+          "stack": 78,
+          "tiles": 13
+        },
+        {
+          "frame": 4,
+          "stack": 78,
+          "tiles": 13
+        },
+        {
+          "frame": 5,
+          "stack": 72,
+          "tiles": 13
+        },
+        {
+          "frame": 6,
+          "stack": 72,
+          "tiles": 13
+        },
+        {
+          "frame": 7,
+          "stack": 72,
+          "tiles": 13
+        },
+        {
+          "frame": 8,
+          "stack": 72,
+          "tiles": 13
+        },
+        {
+          "frame": 9,
+          "stack": 72,
+          "tiles": 13
+        },
+        {
+          "frame": 10,
+          "stack": 72,
+          "tiles": 13
+        },
+        {
+          "frame": 11,
+          "stack": 72,
+          "tiles": 13
+        },
+        {
+          "frame": 12,
+          "stack": 72,
+          "tiles": 15
+        },
+        {
+          "frame": 13,
+          "stack": 72,
+          "tiles": 15
+        },
+        {
+          "frame": 14,
+          "stack": 72,
+          "tiles": 15
+        },
+        {
+          "frame": 15,
+          "stack": 72,
+          "tiles": 15
+        },
+        {
+          "frame": 16,
+          "stack": 72,
+          "tiles": 15
+        },
+        {
+          "frame": 17,
+          "stack": 72,
+          "tiles": 17
+        },
+        {
+          "frame": 18,
+          "stack": 72,
+          "tiles": 17
+        },
+        {
+          "frame": 19,
+          "stack": 72,
+          "tiles": 17
+        },
+        {
+          "frame": 20,
+          "stack": 72,
+          "tiles": 17
+        },
+        {
+          "frame": 21,
+          "stack": 72,
+          "tiles": 18
+        },
+        {
+          "frame": 22,
+          "stack": 72,
+          "tiles": 18
+        },
+        {
+          "frame": 23,
+          "stack": 72,
+          "tiles": 18
+        },
+        {
+          "frame": 24,
+          "stack": 72,
+          "tiles": 14
+        },
+        {
+          "frame": 25,
+          "stack": 72,
+          "tiles": 14
+        },
+        {
+          "frame": 26,
+          "stack": 72,
+          "tiles": 15
+        },
+        {
+          "frame": 27,
+          "stack": 72,
+          "tiles": 15
+        },
+        {
+          "frame": 28,
+          "stack": 72,
+          "tiles": 15
+        },
+        {
+          "frame": 29,
+          "stack": 72,
+          "tiles": 16
+        },
+        {
+          "frame": 30,
+          "stack": 72,
+          "tiles": 16
+        },
+        {
+          "frame": 31,
+          "stack": 72,
+          "tiles": 14
+        },
+        {
+          "frame": 32,
+          "stack": 72,
+          "tiles": 14
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "error": null,
+      "course": 4,
+      "rows": [
+        {
+          "frame": 1,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 2,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 3,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 4,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 5,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 6,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 7,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 8,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 9,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 10,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 11,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 12,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 13,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 14,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 15,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 16,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 17,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 18,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 19,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 20,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 21,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 22,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 23,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 24,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 25,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 26,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 27,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 28,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 29,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 30,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 31,
+          "stack": 102,
+          "tiles": 12
+        },
+        {
+          "frame": 32,
+          "stack": 102,
+          "tiles": 12
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "error": null,
+      "course": 5,
+      "rows": [
+        {
+          "frame": 1,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 2,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 3,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 4,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 5,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 6,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 7,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 8,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 9,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 10,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 11,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 12,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 13,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 14,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 15,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 16,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 17,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 18,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 19,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 20,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 21,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 22,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 23,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 24,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 25,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 26,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 27,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 28,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 29,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 30,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 31,
+          "stack": 101,
+          "tiles": 12
+        },
+        {
+          "frame": 32,
+          "stack": 101,
+          "tiles": 12
+        }
+      ]
+    }
+  ]
+}
