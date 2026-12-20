@@ -88,13 +88,25 @@ way (tools/apply_overlay.py).
 ## Effects elsewhere
 
 - With deferral on, CIPMODE reads 0 at boot even though a link is saved.
-  UN_TOOL's startup check (`AT+CIPMODE?`, 2026-12-19) would then report "No
-  saved UzeNet link". UN_TOOL needs a firmware query for "link saved,
-  deferred", or to send the pulse itself before checking.
-- Every UzeNet game client that expects to boot into the tunnel needs the
-  pulse first: UzenetRadio, Barbarian, Backgammon, Contra, WormHole and
-  uzenet-uzebox-client. The pulse is harmless on current firmware, so the
-  games can ship before the firmware.
+  UN_TOOL (2026-12-19) sends `AT+UNLINK` when it finds no SSL socket, both
+  in its startup check and after each reset in certificate setup and
+  Repair. Older firmware answers `ERROR`, which changes nothing there. The
+  Repair screen shows the power-on setting (`AT+UNLINK?`) and toggles it.
+- Games on the saved tunnel (uzenet_boot_client.c, in UzenetRadio,
+  Backgammon, Contra, WormHole and uzenet-uzebox-client) pulse PA7 low for
+  12 frames (200 ms) while no pong has come. `UzenetBootWaitForLink` pings
+  for a 20-frame first window with no pulse, so a running link costs
+  nothing, then pulses before every third window. The Radio's own link
+  state pulses from 0.5 s into each 1.5 s. No pulse comes at the start: the
+  link stage can begin just as an ESP reset ends, and GPIO0 low then selects
+  the ROM bootloader. A repeat covers a pulse sent before the ESP finished
+  booting (the sampler starts with the UN task). Pulses are harmless on
+  older firmware and while the link runs.
+- The UN session runs over the saved link (Barbarian and the other
+  un_minimal games). An entry pulse while the link is held starts it first,
+  and the entry waits for passthrough, a failed start, or 500 ms
+  (`unsl_entry`); the game allows 2 s for its whole entry handshake. These
+  games need no change.
 
 ## Open questions for the bench
 

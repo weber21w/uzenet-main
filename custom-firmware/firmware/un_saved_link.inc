@@ -123,6 +123,15 @@ static void un_link_sample(int high,uint32_t now){
         un_link_requested=true;xTaskNotifyGive(un_task_handle);
     }
 }
+/* UN worker: may a requested UN session enter now? An entry pulse while the
+ * link is held starts it first (unsl_entry). */
+static UnLinkEntry un_link_entry;
+static bool un_link_entry_ready(void){
+    int step=unsl_entry(&un_link_entry,un_link_state,un_transparent,
+                        (uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS);
+    if(step==UNSL_REQUEST)un_link_requested=true;
+    return step==UNSL_ENTER;
+}
 /* UN worker, holding no UART lock: hands the start to un_link_spawn. */
 static void un_link_service(void){
     if(!un_link_requested)return;

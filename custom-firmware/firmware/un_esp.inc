@@ -497,9 +497,12 @@ static void un_service(void) {
         uint32_t now;
         if(un_ready) {
             UN_RT_STAGE(UN_RT_WORKER,1);
-            if(un_pin_requested) {un_pin_requested=false;un_enter();}
 #ifdef CONFIG_UN_DEFERRED_LINK
+            /* A held saved link starts before the session enters over it. */
+            if(un_pin_requested && un_link_entry_ready()) {un_pin_requested=false;un_enter();}
             un_link_service();
+#else
+            if(un_pin_requested) {un_pin_requested=false;un_enter();}
 #endif
             uint32_t profile_at=un_profile_start();
             xSemaphoreTake(un_rx_lock,portMAX_DELAY);

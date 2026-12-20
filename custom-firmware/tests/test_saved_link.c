@@ -70,6 +70,25 @@ int main(void){
         assert(!unsl_hold(1,off));
         assert(!unsl_hold(1,0));
     }
+    /* Session entry: a held link is asked to start once, then entry waits
+     * for passthrough, a failed start, or 500 ms. */
+    {
+        UnLinkEntry e={0,0};
+        assert(unsl_entry(&e,UNSL_BOOT,1,0)==UNSL_ENTER);
+        assert(unsl_entry(&e,UNSL_NONE,0,0)==UNSL_ENTER);
+        assert(unsl_entry(&e,UNSL_STARTED,0,0)==UNSL_ENTER && !e.asked);
+        assert(unsl_entry(&e,UNSL_HELD,0,1000)==UNSL_REQUEST);
+        assert(unsl_entry(&e,UNSL_HELD,0,1010)==UNSL_WAIT);      /* never asks twice */
+        assert(unsl_entry(&e,UNSL_STARTING,0,1020)==UNSL_WAIT);
+        assert(unsl_entry(&e,UNSL_STARTED,0,1030)==UNSL_WAIT);   /* AT task not in passthrough yet */
+        assert(unsl_entry(&e,UNSL_STARTED,1,1040)==UNSL_ENTER && !e.asked);
+        assert(unsl_entry(&e,UNSL_HELD,0,2000)==UNSL_REQUEST);
+        assert(unsl_entry(&e,UNSL_FAILED,0,2010)==UNSL_ENTER);
+        assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u)==UNSL_REQUEST);
+        assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u+499u)==UNSL_WAIT);
+        assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u+500u)==UNSL_ENTER); /* wrap; held on: enter anyway */
+    }
+    puts("PASS: a UN session entry starts a held link once and enters on passthrough, a failed start or after 500 ms");
     puts("PASS: saved-link start pulse 150..400 ms after 100 ms high, one per pulse, wrap-safe, disjoint from the 20..100 ms entry pulse; boot holds only an enabled link with deferral on");
     return 0;
 }

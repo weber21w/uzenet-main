@@ -54,4 +54,23 @@ enum{
 static inline int unsl_hold(int defer,const uint8_t *record){
     return defer && record && record[0]==1;
 }
+
+/* A UN session runs over the saved link, so an entry pulse while the link
+ * is held starts it first. Entry then waits until the AT task is in
+ * passthrough, the start failed, or UN_LINK_ENTRY_WAIT_MS passed; the game
+ * allows 2 s for its whole entry handshake.
+ * Returns UNSL_ENTER (enter now), UNSL_WAIT, or UNSL_REQUEST (ask for the
+ * start, then wait). Asks once per entry. Wrap-safe millisecond clock. */
+#define UN_LINK_ENTRY_WAIT_MS 500u
+enum{UNSL_WAIT=0,UNSL_ENTER=1,UNSL_REQUEST=2};
+typedef struct{uint32_t at;uint8_t asked;} UnLinkEntry;
+static inline int unsl_entry(UnLinkEntry *e,int state,int transparent,uint32_t now){
+    if(!e->asked){
+        if(state!=UNSL_HELD)return UNSL_ENTER;
+        e->asked=1;e->at=now;return UNSL_REQUEST;
+    }
+    if((state==UNSL_STARTED && transparent) || state==UNSL_FAILED ||
+       now-e->at>=UN_LINK_ENTRY_WAIT_MS){e->asked=0;return UNSL_ENTER;}
+    return UNSL_WAIT;
+}
 #endif
