@@ -241,18 +241,33 @@ access.
 
 ### Design
 
-- **Partition.** A UzeNet-owned partition (for example `uzenet_pki`, 24K)
-  holds the client certificate, key and CA in the stock PKI format, so the
-  TLS code can parse it unchanged. It can also carry the link record, which
-  then survives `AT+SYSRESTORE`. Placement:
-  - 4 MiB: the gap between `mqtt_ca`'s end (0x10A000) and the second app
-    slot (0x110000) is exactly 24K. Check it is unused.
-  - 1 MiB: only 8K is free after `mqtt_ca` (0xFA000-0xFBFFF), below the
-    system parameters. Options are reusing one of the rarely used stock
-    groups (`wpa2_*` or `mqtt_*`), which removes that stock feature, or
-    shrinking the app. Needs a decision.
+- **Partition: reuse the dead MQTT certificate slots.** Both firmware
+  sizes use the same reduced AT profile (FLASH_PROFILES.md, and the 1 MiB
+  release build's sdkconfig, 2026-12-19). It has no MQTT, no enterprise
+  Wi-Fi (EAP) and no SSL server, so nine stock certificate partitions are
+  never read:
+  - `mqtt_cert` / `mqtt_key` / `mqtt_ca`: exactly 3 x 8K, matching cert, key
+    and CA;
+  - `server_*` (24K) and `wpa2_*` (24K) are spare beyond that.
+
+  Use the `mqtt_*` region at its fixed offset:
+  - 4 MiB: 0x104000-0x109FFF;
+  - 1 MiB: 0xF4000-0xF9FFF.
+
+  The data stays in the stock PKI format, so the TLS code parses it
+  unchanged. Keep the at_customize table as it is. A 1 MiB firmware update
+  rewrites only the application, so a renamed table entry would not reach
+  installed modules anyway.
+
+  The link record can sit in one spare 8K slot (for example `server_cert`),
+  so it survives `AT+SYSRESTORE`.
+
+  If MQTT, EAP or the SSL server ever come back into the profile, this
+  choice has to be revisited.
 - **Hidden from stock commands.** The existing `at_cmd_parse` wrap refuses
-  `AT+SYSFLASH` on the UzeNet partition, whatever name the core would accept.
+  `AT+SYSFLASH` on `mqtt_*` and on the slot holding the record. Stock
+  programs could not use those partitions anyway, since their features are
+  not built.
 - **Writing it.** New command, mirroring SYSFLASH's write:
   - `AT+UNPKI=<0 cert|1 key|2 ca>,<length>` then the data;
   - `AT+UNPKI?` reports which parts are present, with the certificate's
@@ -312,8 +327,7 @@ access.
    Can our wrap redirect it? If the core caches the PKI at boot, phase 2
    needs a different route or is dropped.
 7. (Phase 2) Confirm which `AT+SYSFLASH` operations this core accepts
-   (erase, write, read) and that the `at_cmd_parse` wrap sees them. Check
-   that the 0x10A000-0x10FFFF gap on 4 MiB modules is unused.
+   (erase, write, read) and that the `at_cmd_parse` wrap sees them.
 
 The ESP32-C3 build (`un_c3.h`) uses the same namespace and record; the same
 design applies.
