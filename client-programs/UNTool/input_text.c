@@ -1,6 +1,7 @@
 #include "input_keyboard.h"
 #include "input_text.h"
 #include "ui_log.h"
+#include "flash_text.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -64,16 +65,17 @@ static void draw_keyboard(u8 cx,u8 cy,u8 upper,u8 blink,u8 top){
     for(u8 row=0;row<4;row++){
         u8 left=pgm_read_byte(row_left+row),count=pgm_read_byte(row_lengths+row);
         for(u8 col=0;col<count;col++){
-            char cell[2]={InputTextKeyAt(row*INPUT_TEXT_KEYBOARD_COLS+col,upper),0};
-            if(row==cy && col==cx && blink>=10) cell[0]=' ';
-            UiPrint(left+col*4,top+row,cell);
+            /* " k " also wipes an old selection bracket: no clear first,
+             * which flickered when a redraw crossed a frame. */
+            char cell[4]={' ',InputTextKeyAt(row*INPUT_TEXT_KEYBOARD_COLS+col,upper),' ',0};
+            if(row==cy && col==cx && blink>=10) cell[1]=' ';
+            UiPrint(left+col*4-1,top+row,cell);
         }
     }
-    UI_PRINT(18,top+4,"                             ");
-    if(cy!=4 || blink<10) UI_PRINT(30,top+4,"SPACE");
+    UiPrint_P(18,top+4,cy==4 && blink>=10?PSTR("                             "):PSTR("            SPACE            "));
     key_selection(cx,cy,top,1);
-    UiPrint_P(64,top,upper?PSTR("SHIFT"):PSTR("     "));
-    if(upper==INPUT_TEXT_CAPS) UI_PRINT(64,top,"CAPS ");
+    static const char modes[] PROGMEM="     \0SHIFT\0CAPS ";
+    UiPrint_P(64,top,FlashText(modes,upper,2));
 }
 
 static void draw_kbd(u8 cx,u8 cy,u8 upper,u8 blink){
@@ -218,6 +220,5 @@ u8 InputInviteCode(char code[25]){
 }
 
 void InputTextConsoleKeyboard(u8 cx,u8 cy,u8 upper,u8 blink){
-    for(u8 y=14;y<20;y++) UI_PRINT(2,y,"                                                            ");
     draw_keyboard(cx,cy,upper,blink,14);
 }

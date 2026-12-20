@@ -19,7 +19,8 @@ u8 EspExtrasLoad(u8* buf){
     return ~crc==ExU32(buf+EX_CRC);
 }
 
-u8 EspExtrasCheckCrc(u32 offset,u32 len,u32 crc,u8* buf,void (*progress)(u32,u32)){
+void (*EspExtrasProgress)(u32,u32);
+u8 EspExtrasCheckCrc(u32 offset,u32 len,u32 crc,u8* buf){
     u32 sum=0xffffffffUL,done=0;
     if(!len || !EspSdOpen(ESP_FW_UZE_PATH) || !EspSdSeek(offset))return 0;
     while(done<len){
@@ -27,7 +28,8 @@ u8 EspExtrasCheckCrc(u32 offset,u32 len,u32 crc,u8* buf,void (*progress)(u32,u32
         if(EspSdRead(buf,n)!=n)return 0;
         for(u16 i=0;i<n;i++)sum=EspCrc32Byte(sum,buf[i]);
         done+=n;
-        if(progress && !(done&16383UL))progress(done,len);
+        /* Read at the call (lds Z), so the stack checker can trace it. */
+        if(EspExtrasProgress && !(done&16383UL))EspExtrasProgress(done,len);
     }
     return ~sum==crc;
 }
@@ -52,7 +54,7 @@ u32 EspFlashBytesFromId(u32 flash_id){
 u8 EspStubStart(const u8* header,u8* buf){
     for(u8 seg=0;seg<2;seg++){
         const u8* f=header+(seg?EX_STUB_DATA:EX_STUB_TEXT);
-        if(!EspExtrasCheckCrc(ExU32(f),ExU32(f+4),ExU32(f+8),buf,0))return 0;
+        if(!EspExtrasCheckCrc(ExU32(f),ExU32(f+4),ExU32(f+8),buf))return 0;
     }
     if(!EspSdOpen(ESP_FW_UZE_PATH))return 0;
     for(u8 seg=0;seg<2;seg++){

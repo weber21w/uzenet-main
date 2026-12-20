@@ -1,3 +1,5 @@
+#include "vsync_ticks.h"
+#include "flash_text.h"
 #include "untool_features.h"
 #if UNTOOL_LAN_TERMINAL
 #include "lan_terminal.h"
@@ -15,7 +17,7 @@ static void send_frame(uint8_t type,const uint8_t *p,uint8_t n){
  uint8_t wire[LT_WIRE];uint8_t count=lt_encode(wire,type,0,p,n);
  for(uint8_t i=0;i<count;i++)EspUartPut(wire[i]);
 }
-static u16 lan_ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
+static u16 lan_ticks(void){return VsyncTicks();}
 /* Prompt and Wi-Fi check run before the session buffers exist: the Wi-Fi
  * check is the deepest call chain and must not sit under them. */
 static u8 __attribute__((noinline)) lan_start(void){

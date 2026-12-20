@@ -1,3 +1,4 @@
+#include "vsync_ticks.h"
 #include "esp_rom.h"
 #include "esp_recovery.h"
 #include "platform_uart.h"
@@ -57,7 +58,7 @@ PGM_P EspRomDiagnosticText(u8 fault){
 }
 
 static u32 rd32(const u8* p){return (u32)p[0]|((u32)p[1]<<8)|((u32)p[2]<<16)|((u32)p[3]<<24);}
-static u16 rom_ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
+static u16 rom_ticks(void){return VsyncTicks();}
 
 u8 EspRomFlashIdStep(void){return g_flashIdStep;}
 PGM_P EspRomFlashIdStepName(void){

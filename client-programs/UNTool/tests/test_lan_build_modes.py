@@ -9,11 +9,11 @@ with tempfile.TemporaryDirectory() as folder:
    args=['cc','-E','-P','-I'+str(ROOT/'tests/fake'),'-I'+str(ROOT),'-I'+folder,'-DUNTOOL_LAN_TERMINAL='+str(lan)]
    if ota:args+=['-DUNTOOL_NETWORK_OTA_TEST']
    output=subprocess.check_output(args+[str(ROOT/'UNTool.c')],text=True)
-   menu=output[output.index('static void __attribute__((noinline)) draw_main_menu'):]
+   menu=output[output.index('static const char menu_labels[]'):]
    def strings(name):
     block=re.search(r'\b'+name+r'\[\]\s*=\s*((?:"(?:\\.|[^"\\])*"\s*)+);',menu,re.S).group(1)
     return ''.join(ast.literal_eval(s) for s in re.findall(r'"(?:\\.|[^"\\])*"',block)).rstrip('\0').split('\0')
-   labels=strings('labels');descriptions=strings('descriptions')
+   labels=strings('menu_labels');descriptions=strings('menu_descriptions')
    actions=[int(n) for n in re.search(r'actions\[\]\s*=\s*\{([^}]+)\}',output,re.S).group(1).split(',') if n.strip()]
    assert len(labels)==len(descriptions)==len(actions)==31+lan+ota
    assert actions[labels.index('Test SPI RAM')]==31
@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as folder:
    if lan:assert actions[labels.index('LAN UART terminal')]==27
    if ota:assert actions[-1]==25 and labels[-1]=='Network ESP OTA test'
    assert ('case 27:' in output)==bool(lan)
-   count=re.search(r'for\(u8 item=0;item<([^;]+);',menu).group(1)
+   count=re.search(r'for\(u8 item=top;item<top\+\d+ && item<([^;]+);',menu).group(1)
    assert sum(map(int,re.findall(r'\d+',count)))==len(labels)
  # Flag stamps must change only when configuration changes, without clean builds.
  stamp=work/'flags'

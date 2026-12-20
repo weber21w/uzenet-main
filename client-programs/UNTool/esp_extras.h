@@ -43,8 +43,11 @@ static inline u32 ExU32(const u8* p){return (u32)p[0]|((u32)p[1]<<8)|((u32)p[2]<
 /* Reads and checks the extras sector into buf (512 bytes). The caller owns
  * buf. Leaves UN_TOOL.UZE open in Petit FatFs. 0 on missing or damaged. */
 u8 EspExtrasLoad(u8* buf);
-/* Compares a CRC32 over len file bytes at offset; progress may be NULL. */
-u8 EspExtrasCheckCrc(u32 offset,u32 len,u32 crc,u8* buf512,void (*progress)(u32 done,u32 total));
+/* Compares a CRC32 over len file bytes at offset. Reports progress through
+ * EspExtrasProgress when set: a variable, not an argument, so
+ * tools/verify_stack.py can trace the pointer call. */
+extern void (*EspExtrasProgress)(u32 done,u32 total);
+u8 EspExtrasCheckCrc(u32 offset,u32 len,u32 crc,u8* buf512);
 /* Copies one EX2_* MD5 into out; buf: 512 bytes. 0 if missing or damaged. */
 u8 EspExtrasDigest(u8 field,u8 out[16],u8* buf512);
 /* Flash size from the ROM JEDEC ID: 1..4 MiB, else 0. */

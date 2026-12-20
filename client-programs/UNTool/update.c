@@ -1,3 +1,5 @@
+#include "vsync_ticks.h"
+#include "flash_text.h"
 #include "untool_version.h"
 #include "serial_dump.h"
 #include "esp_target.h"
@@ -38,12 +40,7 @@ static const u32 crc_table[16] PROGMEM={
  0,0x1db71064UL,0x3b6e20c8UL,0x26d930acUL,0x76dc4190UL,0x6b6b51f4UL,0x4db26158UL,0x5005713cUL,
  0xedb88320UL,0xf00f9344UL,0xd6d6a3e8UL,0xcb61b38cUL,0x9b64c2b0UL,0x86d3d2d4UL,0xa00ae278UL,0xbdbdf21cUL};
 static u32 crc_add(u32 c,const u8 *p,u16 n){while(n--){c^=*p++;c=(c>>4)^pgm_read_dword(crc_table+(c&15));c=(c>>4)^pgm_read_dword(crc_table+(c&15));}return c;}
-static u16 update_ticks(void){
- u16 value;
- /* ISR updates two bytes separately; retry torn reads without masking HSYNC. */
- do{value=GetVsyncCounter();}while(value!=GetVsyncCounter());
- return value;
-}
+static u16 update_ticks(void){return VsyncTicks();}
 static u8 failed(PGM_P reason){failure=reason;return 0;}
 static void tick(void){
  if(linked && (u16)(update_ticks()-keepalive)>=180){EspUartPut(0x37);keepalive=update_ticks();}

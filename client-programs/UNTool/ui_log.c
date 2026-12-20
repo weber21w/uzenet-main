@@ -1,3 +1,5 @@
+#include "vsync_ticks.h"
+#include "flash_text.h"
 #include "input_keyboard.h"
 #include "ui_log.h"
 #include "diag_hook.h"
@@ -20,12 +22,7 @@ u8 EspModeGet(void){return esp_mode;}
 static u16 progress_tick;
 static u16 elapsed_seconds,stage_start;
 static u8 partial_second;
-static u16 ticks(void){
-    u16 value;
-    /* Retry a torn 16-bit ISR counter read without masking HSYNC. */
-    do { value=GetVsyncCounter(); } while(value!=GetVsyncCounter());
-    return value;
-}
+static u16 ticks(void){return VsyncTicks();}
 
 extern u8 vram[];
 
@@ -35,7 +32,7 @@ static u8 ascii_tile(char c){
 	return (u8)c;
 }
 
-static u16 vram_offset(u8 x,u8 y){
+static inline __attribute__((always_inline)) u16 vram_offset(u8 x,u8 y){
 	return (u16)y*(u16)UI_W+(u16)UI_X0+(u16)x;
 }
 
@@ -232,10 +229,12 @@ void UiLogWait(void){
 
 /* Mode 80 CP437 upper/lower blocks: one 8-pixel-wide module per tile,
  * two 4-scanline modules vertically. Include four white modules of quiet zone. */
+/* Nonzero for a black module (callers only test it). */
 static u8 AFTER_M80_TABLES qr_black(u16 address,u8 x,u8 y){
-    if(x<4 || x>=41 || y<4 || y>=41) return 0;
-    u16 bit=(u16)(y-4)*37+(x-4);
-    return (SpiRamReadU8(1,(u16)(address+bit/8))>>(7-(bit&7)))&1;
+    x=(u8)(x-4); y=(u8)(y-4);          /* the quiet zone wraps above 36 */
+    if(x>=37 || y>=37) return 0;
+    u16 bit=(u16)y*37+x;
+    return SpiRamReadU8(1,(u16)(address+(bit>>3)))&(u8)(0x80u>>(bit&7));
 }
 void UiPairQr(u16 address){
     for(u8 y=0;y<46;y+=2){

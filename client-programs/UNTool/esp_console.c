@@ -7,6 +7,7 @@
 #include "esp_cfg.h"
 #include "ui_log.h"
 #include "esp_mode.h"
+#include "vsync_ticks.h"
 #include <avr/io.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -99,7 +100,9 @@ static void __attribute__((noinline,section(".text"))) submit(char* line,u8* len
 }
 void __attribute__((noinline)) EspConsole(void){
     char line[LINE_MAX+1]="";
-    u8 len=0,x=2,y=4,rate=0,cx=1,cy=0,upper=0,keys=0;
+    u8 len=0,x=2,y=4,rate=0,cx=1,cy=0,keys=0;
+    /* AT commands are upper case: start in CAPS and keep the choice. */
+    static u8 upper=INPUT_TEXT_CAPS;
     u16 drawn=0;
     UiClear();
     for(u8 n=0;n<sizeof(rates)/sizeof(rates[0]);n++)
@@ -138,19 +141,23 @@ void __attribute__((noinline)) EspConsole(void){
             UI_PRINT(2,2,"Y/Enter send; PgUp/PgDn scroll; End live");
             UI_PRINT(2,22,"(B)[Esc] return  (Select) baud  (Start) keyboard");
             baud(0,detected);
-            if(keys) UI_PRINT(2,20,"(A)add (X)space (Y)send (L)shift (R)delete");
-            drawn=GetVsyncCounter()-1;
+            if(keys) UI_PRINT(2,20,"(A)add (X)space (Y)send (L)case (R)delete");
+            drawn=0xffff;
         }
         bottom=keys?11:18;
         if(keys){
             InputTextKeyboardMove(pressed,&cx,&cy);
-            if(pressed&BTN_SL) upper^=1;
+            /* CAPS, then SHIFT (symbols), then lower case. */
+            if(pressed&BTN_SL) upper=upper==INPUT_TEXT_CAPS?1:upper?0:INPUT_TEXT_CAPS;
             if(pressed&BTN_A) append(line,&len,InputTextKeyAt(cy*INPUT_TEXT_KEYBOARD_COLS+cx,upper));
             if(pressed&BTN_X) append(line,&len,' ');
             if((pressed&BTN_SR)&&len) line[--len]=0;
             if(pressed&BTN_Y) submit(line,&len,&x,&y,bottom);
-            u16 frame=GetVsyncCounter();
-            if(frame!=drawn){InputTextConsoleKeyboard(cx,cy,upper,frame%20);drawn=frame;}
+            /* Redraw only on a change: a full redraw every frame made
+             * SPACE flicker when it ran past the frame. */
+            u8 blink=(u8)(VsyncTicks()%20);
+            u16 look=cx|(u16)cy<<4|(u16)upper<<7|(blink>=10?0x200:0);
+            if(look!=drawn){InputTextConsoleKeyboard(cx,cy,upper,blink);drawn=look;}
         }
         if(!keys){
             if(pressed&BTN_SL)ConsoleHistoryScroll(13,bottom);

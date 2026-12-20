@@ -48,6 +48,7 @@ void (*esp_apply_progress)(PGM_P text);
 void (*uzenet_ssl_progress)(u8,u8);
 static u16 ticks;
 u16 GetVsyncCounter(void){return ticks;}
+u16 VsyncTicks(void){return ticks;}
 void DiagRecord(u8 kind,u8 id,u8 result,u16 value){(void)kind;(void)id;(void)result;(void)value;}
 PGM_P UzenetSslFailureText(void){return "Test SSL result";}
 static u32 firmware_build=0x431eb04dUL;
@@ -135,8 +136,8 @@ static void run(u8 network,u8 link,u16 button,u8 restore_failure){
 }
 int main(void){
     run(0,0,BTN_A,0);assert(wifi_setup==1&&!enrolled&&strstr(screen[16],"Setup 3/5: (A)[1]"));
-    assert(strstr(screen[3],"Waiting for WiFi")&&strstr(screen[12],"waiting for WiFi"));
-    assert(!checks&&!strstr(screen[12],"not ready"));
+    assert(strstr(screen[3],"UzeNet link: waiting for WiFi"));
+    assert(!checks&&!strstr(screen[3],"not ready"));
     run(1,0,BTN_A,0);assert(!enrolled&&!wifi_setup&&checks==2&&strstr(screen[8],"Retry saved SSL"));
     run(1,0,BTN_Y,0);assert(enrolled==1&&!wifi_setup&&strstr(screen[17],"Certificate setup")&&strstr(screen[16],"Setup 4/5:"));
     run(1,0,BTN_Y,1);assert(!enrolled&&!wifi_setup&&checks==2);
@@ -152,7 +153,7 @@ int main(void){
     unknown_mode=1;run(0,0,BTN_X,0);assert(last_tool==ESP_TOOL_DIAG&&!wifi_setup&&strstr(screen[16],"Setup 3/5 paused:"));
     unknown_mode=0;
     run(0,0,BTN_B,0);assert(!launched&&strstr(screen[4],"no IP yet"));
-    run(1,0,BTN_X,1);assert(launched==1&&strstr(screen[12],"AT mode unavailable"));
+    run(1,0,BTN_X,1);assert(launched==1&&strstr(screen[3],ESP_TARGET_NAME " AT mode unavailable"));
     wifi_delay=5;run(1,1,BTN_B,0);assert(wifi_calls==6);wifi_delay=0;
     esp_wifi_ip[0]=0;run(1,1,BTN_B,0);strcpy(esp_wifi_ip,"192.168.1.42");
     esp_wifi_ip6[0]=0;run(1,1,BTN_B,0);strcpy(esp_wifi_ip6,"2001:db8::42");
@@ -160,16 +161,16 @@ int main(void){
     wifi=checks=resets=wifi_calls=0;cancel_wifi=1;setup_start();assert(resets==1&&!checks&&wifi_calls==1);
     stock=1;wifi=1;wifi_calls=0;checks=resets=launched=inputs=0;setup_start();
     assert(resets==1&&!checks&&!launched&&versions==1);
-    assert(strstr(screen[2],"ESP AT firmware detected")&&strstr(screen[6],"1.7.4.0"));
-    assert(strstr(screen[7],"UzeNet TLS firmware not detected"));assert(strstr(screen[11],"ESP ROM recovery supported")&&!strstr(screen[11],"recoverable"));assert(strstr(screen[15],"WiFi: connected")&&strstr(screen[16],"192.168.1.42")&&strstr(screen[17],esp_wifi_mac));stock=0;
+    assert(strstr(screen[2],ESP_TARGET_NAME " AT firmware detected")&&strstr(screen[6],"1.7.4.0"));
+    assert(strstr(screen[7],"UzeNet TLS firmware not detected"));assert(strstr(screen[11],ESP_TARGET_NAME " ROM recovery supported")&&!strstr(screen[11],"recoverable"));assert(strstr(screen[15],"WiFi: connected")&&strstr(screen[16],"192.168.1.42")&&strstr(screen[17],esp_wifi_mac));stock=0;
     /* IP acquired after the startup wait is detected without another reset. */
     cancel_wifi=0;live_test=1;wifi=ssl=checks=resets=raw=inputs=wifi_calls=0;ssl=1;setup_start();
-    assert(resets==1&&checks==1&&strstr(screen[12],"server responding"));
+    assert(resets==1&&checks==1&&strstr(screen[3],"active - server responding"));
     assert(!strstr(screen[5],"Connect WiFi first"));
     /* Two missing raw proofs degrade readiness; a later raw proof recovers it.
      * No background CIFSR/reset/escape is allowed through the tunnel. */
     live_test=2;wifi=ssl=1;checks=resets=raw=inputs=wifi_calls=live_pings=0;setup_start();
-    assert(resets==1&&checks==1&&wifi_calls==1&&live_pings==3&&strstr(screen[3],"Active"));
+    assert(resets==1&&checks==1&&wifi_calls==1&&live_pings==3&&strstr(screen[3],"UzeNet link: active"));
     live_test=3;wifi=ssl=checks=resets=raw=inputs=wifi_calls=0;setup_start();
     assert(resets==1&&!checks&&wifi_calls==20&&strstr(screen[18],"SSL not checked"));
     live_test=unknown_mode=0;
@@ -191,12 +192,12 @@ int main(void){
      * skips the reset and its long reply wait and points at certificate setup. */
     resume_no_socket=1;wifi=1;ssl=failed_restore=0;choice=BTN_B;
     cipmode='0';enrolled=checks=resets=launched=raw=inputs=wifi_calls=mode_queries=0;setup_start();
-    assert(resets==1&&checks==1&&mode_queries==1&&strstr(screen[15],"No saved UzeNet link on this ESP"));
+    assert(resets==1&&checks==1&&mode_queries==1&&strstr(screen[3],"UzeNet link: none saved on this " ESP_TARGET_NAME));
     assert(strstr(screen[16],"Set up certificate")&&strstr(screen[8],"Set up certificate"));
     /* CIPMODE 1 (a saved link that has not reconnected yet) or no clear
      * answer keeps the cold-reset retry. */
     cipmode='1';checks=resets=inputs=wifi_calls=mode_queries=0;setup_start();
-    assert(resets==2&&checks==1&&mode_queries==1&&strstr(screen[15],"Test SSL result"));
+    assert(resets==2&&checks==1&&mode_queries==1&&strstr(screen[3],"not ready - Test SSL result"));
     cipmode='x';checks=resets=inputs=wifi_calls=mode_queries=0;setup_start();
     assert(resets==2&&checks==1&&mode_queries==1);
     resume_no_socket=0;cipmode='1';uzenet_ssl_failure=UZSSL_OK;

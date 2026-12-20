@@ -235,4 +235,7 @@ void InstallerUpdateAppRun(void){
     }
     esp_time_enabled=0;
     UiLogWait();
+    /* Updated: the MAIN SCREEN re-checks the link and the next setup step.
+     * A failure returns to Tools, where the ROM tools are. */
+    if(!result)EspToolLaunch(ESP_TOOL_HOME);
 }

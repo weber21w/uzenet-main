@@ -73,9 +73,12 @@ static u8 __attribute__((noinline)) install(u8* ws){
     /* Patches live after the 1 KiB block buffer for the whole install. */
     memcpy(ws+1024,ws+EX_PATCHES,patch_count*4u);
     total=ExU32(boot+4)+ExU32(user1+4)+ExU32(init+4);
-    if(!EspExtrasCheckCrc(ExU32(boot),ExU32(boot+4),ExU32(boot+8),ws,0) ||
-       !EspExtrasCheckCrc(ExU32(user1),ExU32(user1+4),ExU32(user1+8),ws,crc_progress) ||
-       !EspExtrasCheckCrc(ExU32(init),ExU32(init+4),ExU32(init+8),ws,0))return 2;
+    /* Progress for the large user1 image only. */
+    u8 ok=EspExtrasCheckCrc(ExU32(boot),ExU32(boot+4),ExU32(boot+8),ws);
+    EspExtrasProgress=crc_progress;
+    ok=ok && EspExtrasCheckCrc(ExU32(user1),ExU32(user1+4),ExU32(user1+8),ws);
+    EspExtrasProgress=0;
+    if(!ok || !EspExtrasCheckCrc(ExU32(init),ExU32(init+4),ExU32(init+8),ws))return 2;
     stage(PSTR("Erase whole ESP flash"));
     /* Up to about 40 s for 4 MiB; allow 240 s. */
     if(!EspFlashBeginWait(0,flash_bytes,14400))return 3;
