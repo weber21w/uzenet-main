@@ -1,0 +1,1674 @@
+{
+  "passed": true,
+  "rom_sha256": "726e80adb0f4c0e39d71915b7562c0016bba14a8670279c6634a7c2542f3783e",
+  "controller_only": true,
+  "state_writes": 0,
+  "hardware_tested": false,
+  "checks": {
+    "opposite_camera_extremes_from_joypad_aim": true,
+    "camera_never_writes_ball_state": true,
+    "precision_aim_hysteresis": true,
+    "manual_view_both_extremes_center_and_auto": true,
+    "manual_view_preserves_aim_power_and_ball_records": true,
+    "camera_frozen_through_stroke_and_physics": true,
+    "firing_during_camera_motion_locks_the_view": true
+  },
+  "watch_hits": 0,
+  "static_guard_bytes": 64,
+  "main_stack_margin_watch_bytes": 16,
+  "maximum_render_fields": 3,
+  "camera_trace": [
+    {
+      "field": 264,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 268,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 272,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 276,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 280,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 2,
+      "render_fields": 0
+    },
+    {
+      "field": 284,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 5,
+      "render_fields": 1
+    },
+    {
+      "field": 288,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 8,
+      "render_fields": 1
+    },
+    {
+      "field": 292,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 11,
+      "render_fields": 0
+    },
+    {
+      "field": 296,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 13,
+      "render_fields": 0
+    },
+    {
+      "field": 300,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 16,
+      "render_fields": 1
+    },
+    {
+      "field": 304,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 18,
+      "render_fields": 0
+    },
+    {
+      "field": 308,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 21,
+      "render_fields": 0
+    },
+    {
+      "field": 312,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 24,
+      "render_fields": 1
+    },
+    {
+      "field": 316,
+      "pose": 3,
+      "published_pose": 4,
+      "angle": 26,
+      "render_fields": 1
+    },
+    {
+      "field": 320,
+      "pose": 3,
+      "published_pose": 3,
+      "angle": 27,
+      "render_fields": 3
+    },
+    {
+      "field": 324,
+      "pose": 2,
+      "published_pose": 3,
+      "angle": 28,
+      "render_fields": 3
+    },
+    {
+      "field": 328,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 29,
+      "render_fields": 3
+    },
+    {
+      "field": 332,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 30,
+      "render_fields": 0
+    },
+    {
+      "field": 336,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 33,
+      "render_fields": 1
+    },
+    {
+      "field": 340,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 36,
+      "render_fields": 1
+    },
+    {
+      "field": 344,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 39,
+      "render_fields": 0
+    },
+    {
+      "field": 348,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 41,
+      "render_fields": 0
+    },
+    {
+      "field": 352,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 44,
+      "render_fields": 0
+    },
+    {
+      "field": 356,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 47,
+      "render_fields": 1
+    },
+    {
+      "field": 360,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 50,
+      "render_fields": 0
+    },
+    {
+      "field": 364,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 53,
+      "render_fields": 0
+    },
+    {
+      "field": 368,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 56,
+      "render_fields": 0
+    },
+    {
+      "field": 372,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 59,
+      "render_fields": 0
+    },
+    {
+      "field": 376,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 62,
+      "render_fields": 0
+    },
+    {
+      "field": 380,
+      "pose": 1,
+      "published_pose": 2,
+      "angle": 65,
+      "render_fields": 0
+    },
+    {
+      "field": 384,
+      "pose": 1,
+      "published_pose": 2,
+      "angle": 66,
+      "render_fields": 3
+    },
+    {
+      "field": 388,
+      "pose": 0,
+      "published_pose": 1,
+      "angle": 67,
+      "render_fields": 3
+    },
+    {
+      "field": 392,
+      "pose": 0,
+      "published_pose": 1,
+      "angle": 68,
+      "render_fields": 3
+    },
+    {
+      "field": 396,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 69,
+      "render_fields": 3
+    },
+    {
+      "field": 400,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 72,
+      "render_fields": 0
+    },
+    {
+      "field": 404,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 75,
+      "render_fields": 0
+    },
+    {
+      "field": 408,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 78,
+      "render_fields": 0
+    },
+    {
+      "field": 412,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 81,
+      "render_fields": 1
+    },
+    {
+      "field": 416,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 84,
+      "render_fields": 1
+    },
+    {
+      "field": 420,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 87,
+      "render_fields": 0
+    },
+    {
+      "field": 427,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 431,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 435,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 439,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 443,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 447,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 451,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 455,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 459,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 463,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 467,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 471,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 90,
+      "render_fields": 0
+    },
+    {
+      "field": 475,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 93,
+      "render_fields": 0
+    },
+    {
+      "field": 479,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 96,
+      "render_fields": 0
+    },
+    {
+      "field": 483,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 100,
+      "render_fields": 0
+    },
+    {
+      "field": 487,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 103,
+      "render_fields": 1
+    },
+    {
+      "field": 491,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 106,
+      "render_fields": 0
+    },
+    {
+      "field": 495,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 109,
+      "render_fields": 0
+    },
+    {
+      "field": 499,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 113,
+      "render_fields": 0
+    },
+    {
+      "field": 503,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 116,
+      "render_fields": 0
+    },
+    {
+      "field": 507,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 119,
+      "render_fields": 1
+    },
+    {
+      "field": 511,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 122,
+      "render_fields": 1
+    },
+    {
+      "field": 515,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 125,
+      "render_fields": 0
+    },
+    {
+      "field": 519,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 128,
+      "render_fields": 1
+    },
+    {
+      "field": 523,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 131,
+      "render_fields": 0
+    },
+    {
+      "field": 527,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 134,
+      "render_fields": 1
+    },
+    {
+      "field": 531,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 137,
+      "render_fields": 1
+    },
+    {
+      "field": 535,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 140,
+      "render_fields": 0
+    },
+    {
+      "field": 539,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 143,
+      "render_fields": 0
+    },
+    {
+      "field": 543,
+      "pose": 1,
+      "published_pose": 0,
+      "angle": 144,
+      "render_fields": 1
+    },
+    {
+      "field": 547,
+      "pose": 1,
+      "published_pose": 1,
+      "angle": 145,
+      "render_fields": 3
+    },
+    {
+      "field": 551,
+      "pose": 2,
+      "published_pose": 1,
+      "angle": 146,
+      "render_fields": 3
+    },
+    {
+      "field": 555,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 147,
+      "render_fields": 3
+    },
+    {
+      "field": 559,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 150,
+      "render_fields": 1
+    },
+    {
+      "field": 563,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 153,
+      "render_fields": 1
+    },
+    {
+      "field": 567,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 156,
+      "render_fields": 1
+    },
+    {
+      "field": 571,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 160,
+      "render_fields": 0
+    },
+    {
+      "field": 575,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 163,
+      "render_fields": 0
+    },
+    {
+      "field": 579,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 166,
+      "render_fields": 0
+    },
+    {
+      "field": 583,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 170,
+      "render_fields": 0
+    },
+    {
+      "field": 587,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 173,
+      "render_fields": 0
+    },
+    {
+      "field": 591,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 177,
+      "render_fields": 0
+    },
+    {
+      "field": 595,
+      "pose": 3,
+      "published_pose": 2,
+      "angle": 179,
+      "render_fields": 0
+    },
+    {
+      "field": 599,
+      "pose": 3,
+      "published_pose": 3,
+      "angle": 180,
+      "render_fields": 3
+    },
+    {
+      "field": 603,
+      "pose": 4,
+      "published_pose": 3,
+      "angle": 181,
+      "render_fields": 3
+    },
+    {
+      "field": 607,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 182,
+      "render_fields": 3
+    },
+    {
+      "field": 611,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 185,
+      "render_fields": 0
+    },
+    {
+      "field": 615,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 188,
+      "render_fields": 0
+    },
+    {
+      "field": 619,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 192,
+      "render_fields": 0
+    },
+    {
+      "field": 623,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 195,
+      "render_fields": 1
+    },
+    {
+      "field": 627,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 198,
+      "render_fields": 1
+    },
+    {
+      "field": 631,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 201,
+      "render_fields": 0
+    },
+    {
+      "field": 635,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 204,
+      "render_fields": 1
+    },
+    {
+      "field": 639,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 207,
+      "render_fields": 1
+    },
+    {
+      "field": 643,
+      "pose": 5,
+      "published_pose": 4,
+      "angle": 209,
+      "render_fields": 1
+    },
+    {
+      "field": 647,
+      "pose": 5,
+      "published_pose": 5,
+      "angle": 210,
+      "render_fields": 3
+    },
+    {
+      "field": 651,
+      "pose": 6,
+      "published_pose": 5,
+      "angle": 211,
+      "render_fields": 3
+    },
+    {
+      "field": 655,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 212,
+      "render_fields": 3
+    },
+    {
+      "field": 659,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 214,
+      "render_fields": 0
+    },
+    {
+      "field": 663,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 217,
+      "render_fields": 0
+    },
+    {
+      "field": 667,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 220,
+      "render_fields": 1
+    },
+    {
+      "field": 671,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 223,
+      "render_fields": 0
+    },
+    {
+      "field": 675,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 225,
+      "render_fields": 0
+    },
+    {
+      "field": 679,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 228,
+      "render_fields": 0
+    },
+    {
+      "field": 683,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 231,
+      "render_fields": 1
+    },
+    {
+      "field": 687,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 233,
+      "render_fields": 0
+    },
+    {
+      "field": 691,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 237,
+      "render_fields": 0
+    },
+    {
+      "field": 695,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 239,
+      "render_fields": 0
+    },
+    {
+      "field": 699,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 243,
+      "render_fields": 0
+    },
+    {
+      "field": 703,
+      "pose": 7,
+      "published_pose": 6,
+      "angle": 245,
+      "render_fields": 0
+    },
+    {
+      "field": 707,
+      "pose": 7,
+      "published_pose": 7,
+      "angle": 246,
+      "render_fields": 3
+    },
+    {
+      "field": 711,
+      "pose": 8,
+      "published_pose": 7,
+      "angle": 247,
+      "render_fields": 3
+    },
+    {
+      "field": 715,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 248,
+      "render_fields": 3
+    },
+    {
+      "field": 719,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 250,
+      "render_fields": 0
+    },
+    {
+      "field": 723,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 253,
+      "render_fields": 0
+    },
+    {
+      "field": 727,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 256,
+      "render_fields": 0
+    },
+    {
+      "field": 731,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 260,
+      "render_fields": 0
+    },
+    {
+      "field": 735,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 263,
+      "render_fields": 1
+    },
+    {
+      "field": 739,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 266,
+      "render_fields": 0
+    },
+    {
+      "field": 743,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 747,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 751,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 755,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 759,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 763,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 767,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 771,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 775,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 779,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 783,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 787,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 791,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 270,
+      "render_fields": 0
+    },
+    {
+      "field": 795,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 273,
+      "render_fields": 0
+    },
+    {
+      "field": 799,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 277,
+      "render_fields": 0
+    },
+    {
+      "field": 803,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 280,
+      "render_fields": 0
+    },
+    {
+      "field": 807,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 283,
+      "render_fields": 0
+    },
+    {
+      "field": 811,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 286,
+      "render_fields": 1
+    },
+    {
+      "field": 815,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 289,
+      "render_fields": 0
+    },
+    {
+      "field": 819,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 293,
+      "render_fields": 0
+    },
+    {
+      "field": 823,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 296,
+      "render_fields": 0
+    },
+    {
+      "field": 827,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 298,
+      "render_fields": 1
+    },
+    {
+      "field": 831,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 301,
+      "render_fields": 1
+    },
+    {
+      "field": 835,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 304,
+      "render_fields": 1
+    },
+    {
+      "field": 839,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 307,
+      "render_fields": 1
+    },
+    {
+      "field": 843,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 310,
+      "render_fields": 0
+    },
+    {
+      "field": 847,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 312,
+      "render_fields": 0
+    },
+    {
+      "field": 851,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 315,
+      "render_fields": 1
+    },
+    {
+      "field": 855,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 318,
+      "render_fields": 0
+    },
+    {
+      "field": 859,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 320,
+      "render_fields": 0
+    },
+    {
+      "field": 863,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 323,
+      "render_fields": 1
+    },
+    {
+      "field": 867,
+      "pose": 7,
+      "published_pose": 8,
+      "angle": 324,
+      "render_fields": 0
+    },
+    {
+      "field": 871,
+      "pose": 7,
+      "published_pose": 7,
+      "angle": 325,
+      "render_fields": 3
+    },
+    {
+      "field": 875,
+      "pose": 6,
+      "published_pose": 7,
+      "angle": 326,
+      "render_fields": 3
+    },
+    {
+      "field": 879,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 327,
+      "render_fields": 3
+    },
+    {
+      "field": 883,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 329,
+      "render_fields": 1
+    },
+    {
+      "field": 887,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 332,
+      "render_fields": 0
+    },
+    {
+      "field": 891,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 335,
+      "render_fields": 1
+    },
+    {
+      "field": 895,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 338,
+      "render_fields": 0
+    },
+    {
+      "field": 899,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 340,
+      "render_fields": 0
+    },
+    {
+      "field": 903,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 343,
+      "render_fields": 0
+    },
+    {
+      "field": 907,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 346,
+      "render_fields": 1
+    },
+    {
+      "field": 911,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 349,
+      "render_fields": 0
+    },
+    {
+      "field": 915,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 351,
+      "render_fields": 0
+    },
+    {
+      "field": 919,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 354,
+      "render_fields": 1
+    },
+    {
+      "field": 923,
+      "pose": 5,
+      "published_pose": 6,
+      "angle": 357,
+      "render_fields": 1
+    },
+    {
+      "field": 927,
+      "pose": 5,
+      "published_pose": 6,
+      "angle": 358,
+      "render_fields": 3
+    },
+    {
+      "field": 931,
+      "pose": 4,
+      "published_pose": 5,
+      "angle": 359,
+      "render_fields": 3
+    },
+    {
+      "field": 935,
+      "pose": 4,
+      "published_pose": 5,
+      "angle": 0,
+      "render_fields": 3
+    },
+    {
+      "field": 939,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 3
+    },
+    {
+      "field": 943,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 947,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 951,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 955,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 959,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 963,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 967,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 971,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 975,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 979,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 983,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 0,
+      "render_fields": 0
+    },
+    {
+      "field": 1037,
+      "pose": 3,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1041,
+      "pose": 3,
+      "published_pose": 3,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1045,
+      "pose": 2,
+      "published_pose": 3,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1049,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1053,
+      "pose": 1,
+      "published_pose": 2,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1057,
+      "pose": 1,
+      "published_pose": 1,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1061,
+      "pose": 0,
+      "published_pose": 1,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1065,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1069,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1073,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1077,
+      "pose": 0,
+      "published_pose": 0,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1081,
+      "pose": 1,
+      "published_pose": 0,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1085,
+      "pose": 1,
+      "published_pose": 1,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1089,
+      "pose": 2,
+      "published_pose": 1,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1093,
+      "pose": 2,
+      "published_pose": 2,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1097,
+      "pose": 3,
+      "published_pose": 2,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1101,
+      "pose": 3,
+      "published_pose": 3,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1105,
+      "pose": 4,
+      "published_pose": 3,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1109,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1113,
+      "pose": 5,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1117,
+      "pose": 5,
+      "published_pose": 5,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1121,
+      "pose": 6,
+      "published_pose": 5,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1125,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1129,
+      "pose": 7,
+      "published_pose": 6,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1133,
+      "pose": 7,
+      "published_pose": 7,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1137,
+      "pose": 8,
+      "published_pose": 7,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1141,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1145,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1149,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1153,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1157,
+      "pose": 8,
+      "published_pose": 8,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1161,
+      "pose": 7,
+      "published_pose": 8,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1165,
+      "pose": 7,
+      "published_pose": 7,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1169,
+      "pose": 6,
+      "published_pose": 7,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1173,
+      "pose": 6,
+      "published_pose": 6,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1177,
+      "pose": 5,
+      "published_pose": 6,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1181,
+      "pose": 5,
+      "published_pose": 5,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1185,
+      "pose": 4,
+      "published_pose": 5,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1189,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 3
+    },
+    {
+      "field": 1193,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1197,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1201,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1205,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1209,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1213,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1217,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1221,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1225,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1229,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1233,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1237,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1241,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1245,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1249,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1253,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    },
+    {
+      "field": 1257,
+      "pose": 4,
+      "published_pose": 4,
+      "angle": 1,
+      "render_fields": 0
+    }
+  ]
+}

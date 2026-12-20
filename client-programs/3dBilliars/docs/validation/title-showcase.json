@@ -1,0 +1,23 @@
+{
+  "rom_sha256": "f08a4427988406e98734743b76cc71fd49152f9aa390deaf3ea169b01b47e5d8",
+  "rom_bytes": 61992,
+  "program_bytes": 61404,
+  "static_sram_bytes": 3264,
+  "compat": "0x9f9e1acd",
+  "host_checks_passed": true,
+  "native_title_passed": true,
+  "native_mouse_passed": true,
+  "shared_source_change": "Conditional GS_MENU title drawing hook only",
+  "normalized_game_source_sha256": "e55fc6a1da8d0c22bb784c90f2cf0088c7993df1f70faa1a993551f07537166a",
+  "published": false,
+  "hardware_tested": false,
+  "crossplay_retest": "passed",
+  "crossplay_shots": 6,
+  "crossplay_server": "private-local-tls",
+  "verified_server_tls": true,
+  "crossplay_camera_probe": {
+    "manual_view_only_first_peer": true,
+    "pose": 8,
+    "ball_and_match_unchanged": true
+  }
+}

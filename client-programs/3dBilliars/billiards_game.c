@@ -1863,6 +1863,9 @@ static void DrawInstructions(void){
 
 static void DrawHudStatus(void){
 	if(gState==GS_MENU){
+#if defined(POOL_FLAT3D_TITLE)
+		Pool_DrawTitleMenu(gPlaceX,gRaceIndex);
+#else
 		ClearMenuPanel();
 		Pool_DrawHudText_P(4,0,PSTR("UZE 8 BALL"));
 		Pool_DrawHudText_P(1,2,PSTR("CHOOSE YOUR GAME"));
@@ -1877,6 +1880,7 @@ static void DrawHudStatus(void){
 		Pool_DrawHudText_P(5,5+2*TITLE_INSTRUCTIONS,PSTR("INSTRUCTIONS"));
 		Pool_DrawGhostCue(0,24,40+gPlaceX*16,8);
 		Pool_DrawHudText_P(1,16,gPlaceX==TITLE_RACE?PSTR("LEFT RIGHT CHANGE"):PSTR("UP DOWN Y SELECT"));
+#endif /* POOL_FLAT3D_TITLE */
 		return;
 	}
 	if(gState==GS_HELP){DrawInstructions();return;}

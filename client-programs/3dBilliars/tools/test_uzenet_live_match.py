@@ -416,6 +416,16 @@ def main():
                 settle_input()
                 continue
             if first['state'] in (4, 7):
+                if first['state']==4 and not receipt['shots'] and 'camera_pose' in symbols and 'camera_probe' not in receipt:
+                    before=[snapshot(a,balls=True) for a in apis]
+                    apis[0].command('SET_INPUT 0 2176 1000000')
+                    run(160)
+                    apis[0].command('SET_INPUT 0 0 1000000');settle_input()
+                    after=[snapshot(a,balls=True) for a in apis]
+                    assert all(b['balls']==c['balls'] and b['match']==c['match'] for b,c in zip(before,after)), 'Camera changed shared gameplay'
+                    pose=int.from_bytes(read(apis[0],'camera_pose'),'little');assert pose==8,pose
+                    receipt['camera_probe']=dict(manual_view_only_first_peer=True,pose=pose,ball_and_match_unchanged=True)
+                    screenshots('manual-camera');save()
                 sample = snapshot(apis[0], balls=True)
                 planned = plan(sample,0)
                 print('AIM PLAN '+json.dumps(planned),flush=True)

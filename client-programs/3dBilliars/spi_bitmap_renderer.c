@@ -14,6 +14,7 @@
 #include "uze_billiards.h"
 #include "pool_render_hooks.h"
 #include "pool_clock.h"
+#include "pool_input.h"
 #include "pool_table.h"
 #include "pool_math_tables.h"
 #include "mode13_ball_assets.h"
@@ -67,7 +68,7 @@ static u8 overlay_count,dirty[34],bitmap_pixels[96];
 static volatile u8 bitmap_front,bitmap_pending,bitmap_ready,bitmap_left_dirty;
 static u8 bitmap_previous_left_dirty;
 /* Renderer-private camera state: zero influence on lockstep or shot direction. */
-static u8 camera_pose,camera_goal,camera_clock,camera_previous;
+static u8 camera_pose,camera_goal,camera_clock,camera_previous,camera_drag;
 static u8 bitmap_physics,bitmap_physics_cached[2];
 static volatile u16 gBitmapFrames,gBitmapSpiRetries,gBitmapRenderFields;
 extern volatile u8 sync_flags;
@@ -90,7 +91,7 @@ static void spi_write(u16 address,void* src,u16 count){spi_write_bank(0,address,
 /* Nine 9216-byte table poses: three above the practice area in bank zero,
  * six in bank one. No pose crosses a 64 KiB address boundary. */
 static u16 camera_base(void){return camera_pose<3?0x9000U+(u16)camera_pose*0x2400U:(u16)(camera_pose-3)*0x2400U;}
-static s8 camera_offset(s16 y){return ((s16)camera_pose-4)*(y-73)/32;}
+static s8 camera_offset(s16 y){return ((s16)camera_pose-4)*(y-73)/16;}
 static void bitmap_commit(void){
  if(!bitmap_pending)return;
  u8 next=bitmap_front^1;
@@ -125,7 +126,7 @@ static u8 shadow_world_y;
  * byte-identical to Uze8Ball. Integer projection introduces no gameplay state. */
 static void project(s16 x,s16 y,s16* sx,s16* sy){
  s16 d=400-y;if(d<128)d=128;
- *sx=96+((s32)(x-88)*288)/d;*sy=40+((s32)y*296)/d;
+ *sx=96+((s32)(x-88)*264)/d;*sy=38+((s32)y*296)/d;
  *sx+=camera_offset(*sy);
 }
 static inline __attribute__((always_inline)) void put_pixel(u8 first,u8 last,s16 x,u8 color){
@@ -137,11 +138,12 @@ static void flat_background(u8 y,u8 first,u8 last){
  memset(bitmap_pixels,0x11,(last-first)>>1);
  if(y<32 || y>=128)return;
  u16 offset=pgm_read_word(flat_row_offsets+y-32);
- u16 end=pgm_read_word(flat_row_offsets+y-31);
+
  s8 shift=camera_offset(y);
  s16 start=shift;
- while(offset<end){
-  s16 stop=(s16)pgm_read_byte(flat_spans+offset++)+shift;
+ while(start<last){
+  u8 limit=pgm_read_byte(flat_spans+offset++);
+  s16 stop=(s16)limit+shift;
   u8 color=pgm_read_byte(flat_spans+offset++);
   s16 x=start<first?first:start,finish=stop>last?last:stop;
   if(x<finish){
@@ -150,7 +152,7 @@ static void flat_background(u8 y,u8 first,u8 last){
    while(x+1<finish){bitmap_pixels[(x-first)>>1]=pair;x+=2;}
    if(x<finish)put_pixel(first,last,x,color);
   }
-  start=stop;if(stop>=last)break;
+  start=stop;if(limit==192 || stop>=last)break;
  }
 }
 static inline __attribute__((always_inline)) u8 flat_color(u8 number){
@@ -241,13 +243,18 @@ static void render_span(u16 base,u8 ty,u8 first_tile,u8 last_tile,const u8* orde
   u8 y=ty*8+row;
   if(ty>=4 && ty<16)spi_read_bank(camera_pose>=3,camera_base()+(u16)(y-32)*96+(first>>1),bitmap_pixels,(last-first)>>1);
   else memset(bitmap_pixels,0x11,(last-first)>>1);
+  u8 title_font=(camera_goal&64) && (ty==1 || ty==2);
   if(!bitmap_physics || ty<4 || ty>=16)for(u8 tx=first_tile;tx<=last_tile;tx++){
-   u8 index=vram[(u16)ty*24+tx]-POOL_TILE_BASE;
+   u8 index=title_font?(tx>=5 && tx<23?vram[24+3+((tx-5)>>1)]-POOL_TILE_BASE:POOL_TILE_HUD):vram[(u16)ty*24+tx]-POOL_TILE_BASE;
    /* Menus, name cards and HUD remain screen aligned and legible. */
-   if(ty<4 || ty==16 || index==POOL_TILE_HUD || index>=POOL_FONT_TILE_BASE){
+   if(title_font || ty<4 || ty==16 || index==POOL_TILE_HUD || index>=POOL_FONT_TILE_BASE){
     u8* dst=bitmap_pixels+(tx-first_tile)*4;
     if(index>=POOL_FONT_TILE_BASE){
-     u8 bits=pgm_read_byte(PoolTableTiles+(8U*32+18U*32+4U*8)+(u16)(index-POOL_FONT_TILE_BASE)*8+row);
+     u8 bits=pgm_read_byte(PoolTableTiles+864U+(u16)(index-POOL_FONT_TILE_BASE)*8+(title_font?(y-8)>>1:row));
+     if(title_font){
+      static const u8 doubled[16] PROGMEM={0,3,12,15,48,51,60,63,192,195,204,207,240,243,252,255};
+      bits=pgm_read_byte(doubled+((tx&1)?bits>>4:bits&15));
+     }
      for(u8 n=0;n<4;n++){
       *dst++=(bits&128?0x80:0x10)|(bits&64?8:1);bits<<=2;
      }
@@ -257,6 +264,10 @@ static void render_span(u16 base,u8 ty,u8 first_tile,u8 last_tile,const u8* orde
      for(u8 n=0;n<4;n++){u8 pair=pgm_read_byte(src++);*dst++=(pair<<4)|(pair>>4);}
     }
    }
+  }
+  if((camera_goal&64) && ty==16){
+   u8 w=(row==1 || row==6)?1:(row==2 || row==5)?3:0;
+   for(u8 i=0;i<w;i++)put_pixel(first,last,30-w/2+i,8);
   }
   for(u8 i=0;i<count;i++){
    const struct BitmapBall* ball=&bitmap_balls[visible[i]];
@@ -323,22 +334,73 @@ void Pool_RenderInit(void){
  bitmap_front=0;bitmap_pending=0;
  SetUserPreVsyncCallback(bitmap_commit);
 }
+/* Goal bit 4 pins a manual view; bit 7 means no aiming cue was drawn.
+ * Drag bit 7 defers a right click, bit 6 marks a consumed camera gesture,
+ * and the low six bits retain sub-step mouse motion. One byte of new SRAM. */
+u32 Pool_ViewInput(u32 input){
+ u8 active=!(camera_goal&128) && !bitmap_physics;
+ if(active && (input&BTN_SR)){
+  if(!(camera_goal&16))camera_goal=16|camera_pose;
+  if(input&BTN_UP)camera_goal=20;
+  else if(input&BTN_DOWN)camera_goal=4;
+  else if((u8)(Pool_VideoClock()-camera_clock)>=6){
+   u8 goal=camera_goal&15;
+   s16 dx=(s8)(input>>16);
+   if((input&BTN_LEFT) || dx<0){if(goal)goal--;}
+   else if((input&BTN_RIGHT) || dx>0){if(goal<8)goal++;}
+   camera_goal=16|goal;
+  }
+  camera_drag=0;
+  return input&~((u32)0xffff0000UL|BTN_SR|BTN_LEFT|BTN_RIGHT|BTN_UP|BTN_DOWN);
+ }
+ if(active && (input&POOL_MOUSE_BUTTONS)==POOL_MOUSE_RIGHT){
+  if(!(camera_drag&128))camera_drag=128;
+  s16 dx=(s8)(input>>16),dy=(s8)(input>>24);
+  u8 vertical=dy>(dx<0?-dx:dx) || -dy>(dx<0?-dx:dx);
+  s16 motion=(s8)(camera_drag<<2)/4+(vertical?dy:dx);
+  if(motion>=8 || motion<=-8){
+   if(vertical)camera_goal=motion>0?4:20;
+   else{
+    s16 goal=((camera_goal&16)?camera_goal&15:camera_pose)+motion/8;
+    if(goal<0)goal=0;
+    if(goal>8)goal=8;
+    camera_goal=16|(u8)goal;
+   }
+   camera_drag|=64;motion%=8;
+  }
+  camera_drag=(camera_drag&192)|((u8)motion&63);
+  return input&~((u32)0xffff0000UL|POOL_MOUSE_RIGHT);
+ }
+ if(camera_drag&128){
+  if(active && !(input&POOL_MOUSE_BUTTONS) && !(camera_drag&64))input|=POOL_MOUSE_RIGHT;
+  camera_drag=0;
+ }
+ return input;
+}
 void Pool_RenderBegin(void){
  overlay_count=0;camera_previous=camera_pose;
  u8 now=(u8)Pool_VideoClock();
- if(!bitmap_physics && !(camera_goal&128) && (u8)(now-camera_clock)>=6){
+ if((camera_goal&64) && (u8)(now-camera_clock)>=12){
+  if(!camera_pose || camera_pose==8)camera_goal^=32;
+  if(camera_goal&32)camera_pose++;else camera_pose--;
+  camera_clock=now;
+ }else if(!bitmap_physics && !(camera_goal&128) && (u8)(now-camera_clock)>=6){
   u8 goal=camera_goal&15;
   if(camera_pose<goal)camera_pose++;else if(camera_pose>goal)camera_pose--;
   camera_clock=now;
  }
  /* Only a non-animated cue enables camera following for the next frame. */
- camera_goal|=128;
+ camera_goal=(camera_goal&~64)|128;
 }
 void Pool_RenderEnd(void){
  if(!bitmap_ready)return;
  /* Commit runs at the start of VSync; waiting for scanout to finish here
   * would throw away the CPU window immediately after that commit. */
  while(bitmap_pending){}
+ if(camera_goal&64){
+  bitmap_balls[0].code=128;shadow_world_y=255;
+  Pool_StampBallBlock(0,TABLE_OFF_X+40,TABLE_OFF_Y+36,8);
+ }
  for(u16 cell=4*24;cell<16*24;cell++){
   u8 tile=vram[cell]-POOL_TILE_BASE;
   if(tile>=POOL_TILE_STATIC_RACK_0 && tile<=POOL_TILE_STATIC_RACK_17){
@@ -363,8 +425,10 @@ void Pool_RenderEnd(void){
  u8 table_cached=bitmap_physics && bitmap_physics_cached[back];
  clear_dirty();
  spi_read(base+COVER_OFFSET,bitmap_pixels,OBJECT_BYTES);
- if(bitmap_pixels[OBJECT_BYTES-2]!=camera_pose)
-  for(u8 row=4;row<16;row++)mark_range(0,23,row);
+ u8 view=camera_pose|(camera_goal&64);
+ u8 previous=bitmap_pixels[OBJECT_BYTES-2];
+ if(previous!=view)
+  for(u8 row=((previous^view)&64)?0:4;row<(((previous^view)&64)?17:16);row++)mark_range(0,23,row);
  for(u8 i=0;i<16;i++){
   const u8* old=bitmap_pixels+(u16)i*3;
   struct BitmapBall* ball=&bitmap_balls[i];
@@ -418,7 +482,7 @@ void Pool_RenderEnd(void){
  if(!changed_frame){gBitmapRenderFields=Pool_VideoClock()-started;return;}
  spi_write(base+COVER_OFFSET,bitmap_balls,sizeof bitmap_balls);
  spi_write(base+COVER_OFFSET+sizeof bitmap_balls,overlay_stage,sizeof overlay_stage);
- spi_write(base+COVER_OFFSET+OBJECT_BYTES-2,&camera_pose,1);
+ spi_write(base+COVER_OFFSET+OBJECT_BYTES-2,&view,1);
  spi_write(base+COVER_OFFSET+OBJECT_BYTES-1,&overlay_count,1);
  gBitmapRenderFields=Pool_VideoClock()-started;
  __asm__ __volatile__("" ::: "memory");bitmap_pending=1;
@@ -447,7 +511,7 @@ void Pool_StampBallBlock(u8 i,s16 x,s16 y,u8 frame){
  wy+=lift;project(wx,wy,&sx,&sy);sy-=lift;
  u8 visible=bitmap_balls[i].code>>4;
  s16 d=400-wy;if(d<128)d=128;
- u8 size=((u16)visible*288+d/2)/d;if(size<2)size=2;if(size>7)size=7;
+ u8 size=((u16)visible*264+d/2)/d;if(size<2)size=2;if(size>7)size=7;
  sx-=size/2;sy-=size-1;
  if(sx<0 || sy<32 || sx>184 || sy>120){bitmap_balls[i].x=OFF_SCREEN;return;}
  bitmap_balls[i].x=sx;bitmap_balls[i].y=sy;
@@ -535,11 +599,12 @@ void Pool_DrawCueStick(s16 cue_x, s16 cue_y, u16 angle_deg,
 	c=(s16)pgm_read_word(&pool_cos360_q15[angle_deg]);
 	st=(s16)pgm_read_word(&pool_cos360_q15[(angle_deg+90U)%360U]);
  if(critical)camera_pose=camera_previous;
- if(!critical){
+ if(!critical && !(camera_goal&16)){
   u8 goal=((s32)st+36864L)>>13,old=camera_goal&15;
   /* Two-pose hysteresis keeps precision corrections from rocking the view. */
   camera_goal=(goal>old+1 || old>goal+1)?goal:old;
- }
+ }else if(!critical)camera_goal&=~128;
+ if(!critical)Pool_DrawHudText_P(8,16,(camera_goal&16)?PSTR("R DOWN AUTO"):PSTR("R OR RMB DRAG"));
 
 	/* Segment one carries the chalked tip and stops just short of the cue ball.
 	 * Segment two extends the butt without requiring a 16x8 metasprite format.
@@ -574,7 +639,6 @@ void Pool_DrawHudText(u8 x_tile, u8 y_tile, const char* text){
 }
 
 void Pool_DrawHudText_P(u8 x_tile, u8 y_tile, const char* text){
- if(x_tile==4 && y_tile==0 && pgm_read_byte(text)=='U')text=PSTR("3D BILLIARS");
  if(y_tile<4 || y_tile==16)x_tile+=3;
 	u8 ch;
 	while(x_tile<MODE84_VRAM_W && (ch=pgm_read_byte(text++))){
@@ -582,6 +646,20 @@ void Pool_DrawHudText_P(u8 x_tile, u8 y_tile, const char* text){
 		vram[PoolVramIndex(x_tile++,y_tile)]=(u8)(POOL_TILE_BASE+
 			(gi==0xff?POOL_TILE_HUD:POOL_FONT_TILE_BASE+gi));
 	}
+}
+
+void Pool_DrawTitleMenu(u8 selected,u8 race){
+ static const char labels[] PROGMEM="LOCAL MATCH\0ONLINE MATCH\0PRACTICE\0RACE\0INSTRUCTIONS";
+ const char* label=labels;
+ for(u8 i=0;i<selected;i++)while(pgm_read_byte(label++));
+ u8 n=0;while(pgm_read_byte(label+n))n++;
+ if(selected==3)n=6;
+ camera_goal=(camera_goal&32)|192|camera_pose;
+ Pool_DrawHudText_P(10,0,PSTR("3D"));
+ Pool_DrawHudText_P(0,1,PSTR("BILLIARDS"));
+ Pool_DrawHudText_P((18-n)/2,16,label);
+ if(selected==3){char number[2]={'1'+race*2,0};Pool_DrawHudText(11,16,number);}
+ Pool_DrawStaticRack();
 }
 
 #endif /* POOL_SPI_BITMAP */

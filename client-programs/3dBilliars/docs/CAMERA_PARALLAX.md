@@ -1,4 +1,7 @@
-# Aiming-camera preview
+# Initial aiming-camera revision (historical)
+
+For current controls and the wider manual view, see [MANUAL_VIEW.md](MANUAL_VIEW.md).
+The measurements below record the earlier automatic-camera revision.
 
 The view now settles sideways as the player changes aiming direction. This is
 an off-axis camera translation with the middle of the table held approximately

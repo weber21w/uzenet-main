@@ -3,16 +3,27 @@
 Published on Uzenet as **[3dBilliards](https://uzenet.us/roms.html#3dbilliards)**.
 [**Download the current 3DBILLRD.UZE**](https://uzenet.us/api/roms/45/download).
 This stable catalog link points to the current 3D release; Uze8Ball keeps its
-own listing. Build 2 includes stronger breaks and aiming-camera parallax.
+own listing. Build 3 includes a table-first animated title, manual camera controls and stronger breaks.
 [Download the latest successful source build](https://github.com/weber21w/uzenet-main/releases/download/3dbilliars-latest/3DBILLRD.UZE).
 [Source](https://github.com/weber21w/uzenet-main/tree/main/client-programs/3dBilliars).
+
+Manual camera controls and stronger table depth are included.
+Hold **R + Left/Right**, or **right-drag a mouse**, to move the view.
+**R + Up** / right-drag up centers it; **R + Down** / right-drag down restores
+automatic following. [Controls and validation](docs/MANUAL_VIEW.md).
+The title screen now shows the full table and rack with a large logo, an idle
+camera sweep and one compact menu selection.
+
+The release also includes a table-first animated title: large logo,
+full rack and table, an idle camera sweep and one compact menu selection.
+[Title presentation](docs/TITLE_SHOWCASE.md).
 
 A separate flat-shaded perspective experiment forked from **Uze8Ball build 7**.
 The higher fixed camera, round shaded balls and table are rendered into double-buffered
 192×136 SPI RAM bitmaps. The original game remains a separate project.
 
 Copy only **`3DBILLRD.UZE`** from the download link to SD. Requires **128 KiB SPI RAM**.
-Local source builds produce the stronger-break and camera preview in `default/3dBilliars.uze`.
+Source builds produce the current cartridge in `default/3dBilliars.uze`.
 The padded cartridge contains its complete runtime content and appended
 `packrom dependency=` manifest. No separate runtime data file is needed.
 
@@ -52,7 +63,7 @@ shared sources and profile before reusing the new compatibility ID.
 
 [Power revision and validation](docs/BREAK_POWER.md). The original import was
 `weber21w/uzenet-main@86c8756d94a558788f5808fd64f0195743cce481`,
-`client-programs/Uze8Ball` (build 7). The coordinated catalog releases are Uze8Ball build 8 and 3dBilliards build 2.
+`client-programs/Uze8Ball` (build 7). The coordinated catalog releases are Uze8Ball build 8 and 3dBilliards build 3.
 
 ## Validation and prototype limits
 

@@ -57,6 +57,8 @@ dep/package.stamp: $(PACKAGE_SOURCES) ../tools/package_uze.py ../shared-core.jso
 	@touch $@
 dep/pool_net_compat.h dep/gameinfo.properties dep/uze8ball-data.bin: dep/package.stamp
 	@test -f $@
+billiards_game.o: ../flat3d_view.h ../spi_bitmap.mk
+billiards_game.o: CFLAGS += -include ../flat3d_view.h
 pool_net.o: dep/pool_net_compat.h
 $(filter-out un_minimal.o un_wire.o,$(GAME_OBJECTS)): %.o: ../%.c
 	$(CC) $(CFLAGS) $(if $(filter spi_bitmap_renderer.o,$@),-O2,) -flto -ftoplevel-reorder -c $< -o $@

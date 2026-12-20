@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "rom_sha256": "726e80adb0f4c0e39d71915b7562c0016bba14a8670279c6634a7c2542f3783e",
+  "controller_only": true,
+  "physical_serial_packets": true,
+  "state_writes": 0,
+  "checks": {
+    "instructions_mouse_pages_and_return": true,
+    "mouse_only_practice_next_hide_clear": true,
+    "single_player_either_port_and_supermouse": true,
+    "mouse_only_center_and_restore_auto": true,
+    "right_drag_camera_without_changing_shot": true,
+    "separate_joypad_and_mouse_simultaneous": true,
+    "two_local_mice_port_ownership_both_turns": true,
+    "sensitivity_filter_and_click_edges": true,
+    "mouse_spin_elevation_pause_and_title": true
+  },
+  "watch_hits": 0,
+  "static_guard_bytes": 64,
+  "main_stack_margin_watch_bytes": 16,
+  "online_session_connected": false,
+  "hardware_tested": false
+}

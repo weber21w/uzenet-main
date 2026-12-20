@@ -5,7 +5,7 @@
   "profile": "-DVIDEO_MODE=748 -DINTRO_LOGO=0 -DSCROLLING=0 -DVRAM_TILES_H=24 -DSCREEN_TILES_V=17 -DFRAME_LINES=136 -DFIRST_RENDER_LINE=60 -DCONTROLLERS_VSYNC_READ=0 -DSNES_MOUSE=0 -DPOOL_SPI_BITMAP=1 -DPOOL_UZENET=1 -DPOOL_CPU_PLAYER=0 -DPOOL_CPU_BANK_SHOTS=1 -DPOOL_CPU_COMBO_SHOTS=0 -DPOOL_COMPACT_MODE13=1 -DPOOL_ROM_ONLY_BALL_RENDERER=1 -DPOOL_USE_INTERNAL_STRIPE_ATLAS=0 -DPOOL_BALL_AZ_FRAMES=8 -DPOOL_BALL_TILT_FRAMES=4 -DPOOL_MODE13_NATIVE_PACKING=0 -DPOOL_TILE_BASE=128 -DPOOL_LOW_FLICKER_BALLS=1 -DPOOL_SMALL_BALL_ASSETS=1 -DPOOL_FAST_VISUALS=1 -DPOOL_DRAW_CUE_STICK=1 -DPHYSICS_MAX_SUBSTEPS=8 -DNO_EEPROM_FORMAT=1 -include ../bitmap_config.h -DUART=3 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 -DPOOL_NO_AUDIO=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DMIXER_WAVES=\\\"pool_waves.inc\\\" -DNO_PC_TREMOLO=1 -DNO_PC_SLIDE=1 -DNO_PC_LOOP=1 -DNO_CHAN_EXPRESSION=1",
   "sources": {
     "billiards_config.h": "f5fa50b7d846520d63c7633f62f138ecb36824d036da097e723c5e50335f075f",
-    "billiards_game.c": "e55fc6a1da8d0c22bb784c90f2cf0088c7993df1f70faa1a993551f07537166a",
+    "billiards_game.c": "505e71da3202239a08a6218161b4d498f00cab22634904e0cc09049fa9132569",
     "bitmap_config.h": "8dd2ec792fe6063c1f98f9111c0e041a5b2d534998688008bddc50748210d90e",
     "cos360_q15.inc": "31187306c5936dae656aa7a9d7bd47a6420933cfc6b6b71f8d8130862971e27b",
     "cue_stick_tiles.inc": "9098afff64dd8050c2ef246d9218ed5120f2843ba483092feaf17a17a066cd08",
@@ -53,5 +53,12 @@
   "previous_baseline": "weber21w/uzenet-main@86c8756d94a558788f5808fd64f0195743cce481/client-programs/Uze8Ball",
   "revision": "power-r1",
   "previous_compat": "0x0a3f1f64",
-  "previous_rom_sha256": "c2fb19be293d0c82d66b517da43c3e8db8c3a44a949c297340d863cf863b9bac"
+  "previous_rom_sha256": "c2fb19be293d0c82d66b517da43c3e8db8c3a44a949c297340d863cf863b9bac",
+  "presentation_changes": {
+    "billiards_game.c": {
+      "baseline_sha256": "e55fc6a1da8d0c22bb784c90f2cf0088c7993df1f70faa1a993551f07537166a",
+      "normalized_source_sha256": "e55fc6a1da8d0c22bb784c90f2cf0088c7993df1f70faa1a993551f07537166a",
+      "scope": "Conditional GS_MENU drawing hook only. Existing title events, match state, physics and transport unchanged."
+    }
+  }
 }

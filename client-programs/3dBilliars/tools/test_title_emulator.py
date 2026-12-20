@@ -11,6 +11,7 @@ import subprocess
 import time
 from test_uzenet_live_match import Api,ROOT
 from capture_spi_frame import capture_spi
+from PIL import Image
 
 
 def main():
@@ -53,6 +54,21 @@ def main():
         end=symbols['__bss_end'][0];api.command(f'WATCH SET 0 SRAM W {end} {end+63}')
         api.command('WATCH SET 1 SRAM W 3952 3967')
         capture(work/'title-local.png')
+        api.screenshot(work/'title-scanout.png')
+        def raw(name):
+            address,size=symbols[name];return api.memory('SRAM',address,size)
+        before=(raw('gM'),raw('gBall'));seen=0;frames=[]
+        for frame in range(36):
+            run(6);front=value('bitmap_front')
+            pose=api.memory('SPIRAM',front*16384+13616+80,1)[0]
+            assert pose&64;seen|=1<<(pose&15)
+            image=work/f'title-idle-{frame:02d}.png'
+            capture_spi(api,symbols['bitmap_front'][0],image,ROOT/'docs/validation/flat3d_palette.json')
+            frames.append(Image.open(image).convert('RGB'))
+        assert seen==511,(seen,value('camera_pose'))
+        assert before==(raw('gM'),raw('gBall')) and value('gState')==0
+        frames[0].save(work/'title-idle.gif',save_all=True,append_images=frames[1:],duration=100,loop=0)
+        checks.update(idle_sweep_all_nine_views=True,title_preserves_ball_and_match_state=True)
         press(16);assert value('gPlaceX')==4
         capture(work/'title-instructions.png')
         press(2,1);assert value('gPlaceX')==0;capture(work/'instructions-rules.png')

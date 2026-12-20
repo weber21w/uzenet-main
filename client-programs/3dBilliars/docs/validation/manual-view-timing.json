@@ -1,0 +1,311 @@
+{
+  "rom": "/tmp/3d-view-final-timing/TESTED.UZE",
+  "program_sha256": "726e80adb0f4c0e39d71915b7562c0016bba14a8670279c6634a7c2542f3783e",
+  "controller_only": true,
+  "state_writes": 0,
+  "power": 250,
+  "shot_fields": 580,
+  "physics_ticks": 204,
+  "effective_physics_hz": 21.1,
+  "final_state": 4,
+  "stack_guard_bytes": 64,
+  "capture_step_fields": null,
+  "final_ball_bytes": "21ab4f004c0935000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000093c1ffff00aa50000000000000000000000000000000000000000000e9bc0000685affff4c3100000001010004010100000000000000aa107000f5f8240000000000000000000000000000000000000000003a42ffffc7f8ffffadab00000000020000020900000000000000682c1d008c5e1a00000000000000000000000000000000000000000086c0ffff04ecffff36f700000000010000030200000000000000c0ac8300816e0d00000000000000000000000000000000000000000010ccffff20ac000038b600000000020000040a00000000000000f7265c0033ec450000000000000000000000000000000000000000003a4dffff25aeffffeda3000000000300000508000000000000004ad00d004c7c2a0000000000000000000000000000000000000000001c860000448900009056ffff0000010000060300000000000000b7f6240029dc1f000000000000000000000000000000000000000000a1340000b6dc00008b7600000000010000070400000000000000582295005b1917000000000000000000000000000000000000000000d520000097890000a52affff0000020000080b00000000000000e8229400713b3a000000000000000000000000000000000000000000cf880000c4e3ffff87d600000000020000090c00000000000000cfdc9c00bcb04b0000000000000000000000000000000000000000002840fffff87e0000ba8fffff00000100000a0500000000000000d515570026345100000000000000000000000000000000000000000010c80000d05f0000f07f000000010200030b0d030000000000003ff39100001c0500000000000000000000000000000000000000000035200000a10bffffddbaffff00000100000c0600000000000000adb79500e3d00c000000000000000000000000000000000000000000bc640000a77d000000c7000000000200000d0e00000000000000389eaa00e9c83e0000000000000000000000000000000000000000009376ffff2128ffff6ff9ffff00000200000e0f00000000000000e2068000671e48000000000000000000000000000000000000000000a3630000e326ffff0c5c000000000100000f0700000000000000",
+  "observations": [
+    {
+      "field": 20,
+      "state": 10,
+      "physics_ticks": 4,
+      "completed_ticks": 3,
+      "cue_x": 8533144,
+      "cue_y": 2621440
+    },
+    {
+      "field": 36,
+      "state": 10,
+      "physics_ticks": 8,
+      "completed_ticks": 8,
+      "cue_x": 8177096,
+      "cue_y": 2562405
+    },
+    {
+      "field": 52,
+      "state": 10,
+      "physics_ticks": 14,
+      "completed_ticks": 13,
+      "cue_x": 8040504,
+      "cue_y": 2521106
+    },
+    {
+      "field": 68,
+      "state": 10,
+      "physics_ticks": 19,
+      "completed_ticks": 18,
+      "cue_x": 7906563,
+      "cue_y": 2480608
+    },
+    {
+      "field": 84,
+      "state": 10,
+      "physics_ticks": 23,
+      "completed_ticks": 23,
+      "cue_x": 7799231,
+      "cue_y": 2448155
+    },
+    {
+      "field": 100,
+      "state": 10,
+      "physics_ticks": 29,
+      "completed_ticks": 28,
+      "cue_x": 7684655,
+      "cue_y": 2413513
+    },
+    {
+      "field": 116,
+      "state": 10,
+      "physics_ticks": 34,
+      "completed_ticks": 33,
+      "cue_x": 7582815,
+      "cue_y": 2382723
+    },
+    {
+      "field": 132,
+      "state": 10,
+      "physics_ticks": 39,
+      "completed_ticks": 39,
+      "cue_x": 7467141,
+      "cue_y": 2389578
+    },
+    {
+      "field": 148,
+      "state": 10,
+      "physics_ticks": 45,
+      "completed_ticks": 45,
+      "cue_x": 7220099,
+      "cue_y": 2509046
+    },
+    {
+      "field": 164,
+      "state": 10,
+      "physics_ticks": 51,
+      "completed_ticks": 51,
+      "cue_x": 6987445,
+      "cue_y": 2621556
+    },
+    {
+      "field": 180,
+      "state": 10,
+      "physics_ticks": 57,
+      "completed_ticks": 56,
+      "cue_x": 6769181,
+      "cue_y": 2727110
+    },
+    {
+      "field": 196,
+      "state": 10,
+      "physics_ticks": 63,
+      "completed_ticks": 62,
+      "cue_x": 6565305,
+      "cue_y": 2825706
+    },
+    {
+      "field": 212,
+      "state": 10,
+      "physics_ticks": 69,
+      "completed_ticks": 68,
+      "cue_x": 6391110,
+      "cue_y": 2909949
+    },
+    {
+      "field": 228,
+      "state": 10,
+      "physics_ticks": 75,
+      "completed_ticks": 75,
+      "cue_x": 6200725,
+      "cue_y": 3002026
+    },
+    {
+      "field": 244,
+      "state": 10,
+      "physics_ticks": 83,
+      "completed_ticks": 83,
+      "cue_x": 5989649,
+      "cue_y": 3104110
+    },
+    {
+      "field": 260,
+      "state": 10,
+      "physics_ticks": 92,
+      "completed_ticks": 92,
+      "cue_x": 5782766,
+      "cue_y": 3204167
+    },
+    {
+      "field": 276,
+      "state": 10,
+      "physics_ticks": 98,
+      "completed_ticks": 98,
+      "cue_x": 5662830,
+      "cue_y": 3262173
+    },
+    {
+      "field": 292,
+      "state": 10,
+      "physics_ticks": 104,
+      "completed_ticks": 104,
+      "cue_x": 5557283,
+      "cue_y": 3313220
+    },
+    {
+      "field": 308,
+      "state": 10,
+      "physics_ticks": 110,
+      "completed_ticks": 109,
+      "cue_x": 5480320,
+      "cue_y": 3350443
+    },
+    {
+      "field": 324,
+      "state": 10,
+      "physics_ticks": 116,
+      "completed_ticks": 115,
+      "cue_x": 5401153,
+      "cue_y": 3388732
+    },
+    {
+      "field": 340,
+      "state": 10,
+      "physics_ticks": 121,
+      "completed_ticks": 121,
+      "cue_x": 5336375,
+      "cue_y": 3420062
+    },
+    {
+      "field": 356,
+      "state": 10,
+      "physics_ticks": 127,
+      "completed_ticks": 127,
+      "cue_x": 5285986,
+      "cue_y": 3444433
+    },
+    {
+      "field": 372,
+      "state": 10,
+      "physics_ticks": 133,
+      "completed_ticks": 133,
+      "cue_x": 5249987,
+      "cue_y": 3461845
+    },
+    {
+      "field": 388,
+      "state": 10,
+      "physics_ticks": 139,
+      "completed_ticks": 139,
+      "cue_x": 5228376,
+      "cue_y": 3472297
+    },
+    {
+      "field": 404,
+      "state": 10,
+      "physics_ticks": 145,
+      "completed_ticks": 145,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 420,
+      "state": 10,
+      "physics_ticks": 151,
+      "completed_ticks": 150,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 436,
+      "state": 10,
+      "physics_ticks": 157,
+      "completed_ticks": 156,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 452,
+      "state": 10,
+      "physics_ticks": 163,
+      "completed_ticks": 162,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 468,
+      "state": 10,
+      "physics_ticks": 168,
+      "completed_ticks": 168,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 484,
+      "state": 10,
+      "physics_ticks": 174,
+      "completed_ticks": 174,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 500,
+      "state": 10,
+      "physics_ticks": 180,
+      "completed_ticks": 180,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 516,
+      "state": 10,
+      "physics_ticks": 186,
+      "completed_ticks": 186,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 532,
+      "state": 10,
+      "physics_ticks": 192,
+      "completed_ticks": 192,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 548,
+      "state": 10,
+      "physics_ticks": 198,
+      "completed_ticks": 197,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 564,
+      "state": 10,
+      "physics_ticks": 204,
+      "completed_ticks": 203,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    },
+    {
+      "field": 580,
+      "state": 4,
+      "physics_ticks": 204,
+      "completed_ticks": 204,
+      "cue_x": 5221153,
+      "cue_y": 3475788
+    }
+  ],
+  "completed_step_clock": {
+    "elapsed_video_fields": 553,
+    "elapsed_seconds": 9.216666666666667,
+    "simulated_seconds": 9.224456787109375,
+    "time_scale": 1.0008452210245253,
+    "maximum_lag_video_fields": 17
+  }
+}

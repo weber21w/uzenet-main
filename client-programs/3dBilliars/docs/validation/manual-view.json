@@ -1,0 +1,31 @@
+{
+  "rom_sha256": "726e80adb0f4c0e39d71915b7562c0016bba14a8670279c6634a7c2542f3783e",
+  "rom_bytes": 61992,
+  "program_bytes": 61148,
+  "static_sram_bytes": 3264,
+  "compat": "0x9f9e1acd",
+  "shared_sources_verified": 45,
+  "host_checks_passed": true,
+  "native_camera_passed": true,
+  "native_mouse_passed": true,
+  "crossplay_passed": true,
+  "camera_probe": {
+    "manual_view_only_first_peer": true,
+    "pose": 8,
+    "ball_and_match_unchanged": true
+  },
+  "shots": 6,
+  "timing": {
+    "elapsed_video_fields": 553,
+    "elapsed_seconds": 9.216666666666667,
+    "simulated_seconds": 9.224456787109375,
+    "time_scale": 1.0008452210245253,
+    "maximum_lag_video_fields": 17
+  },
+  "state_writes": 0,
+  "hardware_tested": false,
+  "published": false,
+  "emulator_revision": "66ce520",
+  "emulator_flags": "FLAG_OPENSSL=1",
+  "private_service_revision": "d266d845302c50125525eb7276a4dd4e3b84f57a"
+}

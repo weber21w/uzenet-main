@@ -100,6 +100,21 @@ def main():
         # A SuperMouse packet carries NES pad bits and motion in the same field.
         before=match()[9];motion(0,dx=1,pad=16);assert match()[9]>before
         checks['single_player_either_port_and_supermouse']=True
+        # Right-button dragging moves only the camera. A click still opens spin.
+        setup=match();fine=value('gFineQuarter')
+        ball_address,ball_size=symbols['gBall'];before_balls=api.memory('SRAM',ball_address,ball_size)
+        packet(1,buttons=0x100,dx=16);run(2)
+        packet(1,buttons=0x100);run(40);release()
+        assert state()==4 and value('camera_goal')&16
+        assert match()==setup and value('gFineQuarter')==fine
+        assert api.memory('SRAM',ball_address,ball_size)==before_balls
+        api.screenshot(work/'mouse-manual-view.png')
+        packet(1,buttons=0x100,dy=-16);run(2);packet(1,buttons=0x100);run(50);release()
+        assert value('camera_pose')==4 and value('camera_goal')&16 and match()==setup
+        packet(1,buttons=0x100,dy=16);run(2);packet(1,buttons=0x100);run(40);release()
+        assert not(value('camera_goal')&16) and state()==4 and match()==setup
+        checks['mouse_only_center_and_restore_auto']=True
+        checks['right_drag_camera_without_changing_shot']=True
         angle=int.from_bytes(match()[7:9],'little')*4+value('gFineQuarter');power=match()[9]
         types[0]=1;packets[0]=[16,0]
         packet(1,dx=2);run(1);packet(1)

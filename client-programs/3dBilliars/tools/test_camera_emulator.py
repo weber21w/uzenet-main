@@ -84,6 +84,24 @@ def main():
    if angle()!=heading:break
   pad(0);run(48);assert val('camera_pose')==before
   report['checks']['precision_aim_hysteresis']=True
+  # Manual camera gestures must never change a shot setup or ball record.
+  setup=raw('gM');fine=raw('gFineQuarter');capture=True
+  for direction,target,label in [(64,0,'left'),(128,8,'right')]:
+   pad(2048|direction)
+   for _ in range(120):
+    run(4)
+    if val('camera_pose')==target:break
+   else:raise AssertionError(('manual camera target',target,val('camera_pose')))
+   pad(0);run(16)
+   assert raw('gM')==setup and raw('gFineQuarter')==fine and raw('gBall')==balls
+   frames[-1].save(work/f'manual-{label}.png')
+  assert val('camera_goal')&16
+  pad(2048|16);run(60);pad(0);run(12);assert val('camera_pose')==4
+  assert raw('gM')==setup and raw('gFineQuarter')==fine
+  pad(2048|32);run(8);pad(0);run(24);assert not(val('camera_goal')&16)
+  report['checks']['manual_view_both_extremes_center_and_auto']=True
+  report['checks']['manual_view_preserves_aim_power_and_ball_records']=True
+  capture=False
   # Fire while the camera is still settling, rather than testing only rest.
   pad(129)
   for _ in range(600):
