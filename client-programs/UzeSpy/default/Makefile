@@ -55,7 +55,7 @@ HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
 ## Objects that must be built in order to link
 # NO_CHANNELS=1 uses the custom PCM mixer; the stock Track-based music engine
 # is neither needed nor compatible with that configuration.
-OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o keyboard.o spiram.o pff.o diskio.o $(PROJECT).o Network.o Radio.o RomUpdater.o 
+OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o keyboard.o spiram.o pff.o diskio.o $(PROJECT).o Network.o Radio.o RomUpdater.o Rooms.o RomBoot.o romBootResident.o 
 
 ## Objects explicitly added by the user
 LINKONLYOBJECTS = 
@@ -126,6 +126,15 @@ Radio.o: ../Radio.c ../Radio.h ../Network.h
 RomUpdater.o: ../RomUpdater.c ../RomUpdater.h ../Network.h ../Radio.h
 	$(CC) $(INCLUDES) $(CFLAGS) -Os -c $< -o $@
 
+
+Rooms.o: ../Rooms.c ../Rooms.h ../Network.h ../../../custom-firmware/include/un_browser.h
+	$(CC) $(INCLUDES) $(CFLAGS) -Os -fno-jump-tables -fno-tree-switch-conversion -c $< -o $@
+
+RomBoot.o: ../RomBoot.c ../RomBoot.h
+	$(CC) $(INCLUDES) $(CFLAGS) -Os -c $< -o $@
+
+romBootResident.o: ../romBootResident.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
 
 ##Link
 $(TARGET): $(OBJECTS)

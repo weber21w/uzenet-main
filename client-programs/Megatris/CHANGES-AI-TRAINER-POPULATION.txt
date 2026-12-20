@@ -1,0 +1,15 @@
+AI trainer population pass / EEPROM schema v4
+=============================================
+
+- Replaced one-gene champion hill climbing with an 8-member steady-state genetic population.
+- Population genomes live in EEPROM, so SRAM still holds only two 66-gene working genomes.
+- Added tournament parent selection, uniform crossover, occasional midpoint blending, and 1-2 gene mutation.
+- BUILD/BALANCED/SURVIVE structural groups are L1-normalized after crossover/mutation.
+- Every generation evaluates absolute no-garbage survival plus mirrored competitive VS play.
+- Rotating 7-round pair schedule gives all 8 members changing opponents over time.
+- Child must beat the weakest member on the exact same direct test suite and retain >=90% of its survival lock count.
+- Accepted children challenge a separately persisted best-ever genome; population leader is periodically rechecked too.
+- External board-quality fitness adds quadratic time-above-height-12 cost to holes/bumpiness/range/cliff/tower/max/aggregate cost.
+- Added trainer attack sent/cancelled accounting and a no-garbage suppression hook that still records theoretical attack.
+- EEPROM v4 stores 8 CRC-protected population slots at 0x0000..0x047f, state at 0x0480, and double-buffered best-ever at 0x0600/0x0700.
+- Trainer remains completely silent via MIXER_TYPE_NULL and does not produce a .uze.

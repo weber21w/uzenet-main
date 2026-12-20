@@ -1,0 +1,10 @@
+Megatris AI14 - MIDI timing reconstruction fix
+===============================================
+
+- Removed the MUSIC_MIDICONV_FACTOR setting and every explicit midiconv -f option.
+- Corrected the recovered MIDI0 timing model itself.
+- MIDI sources are now 120 PPQ, 240 BPM, with 8 MIDI ticks per original 60 Hz tick.
+- With stock midiconv's default factor 30 this maps exactly as 8*30/240 = 1 output music tick.
+- This is exactly 2x faster than the AI13 -f7.5 output, which encoded two output ticks for each original 60 Hz tick.
+- Runtime SONG_SPEED remains disabled.
+- Normal avr-size reporting is unchanged.

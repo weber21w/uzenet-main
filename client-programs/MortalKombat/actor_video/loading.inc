@@ -5,14 +5,16 @@ static u32 load_total;
 static u32 fatal_cache_disk,fatal_cache_size;
 volatile u8 mk_load_fighters;
 volatile u32 mk_load_graphics_bytes;
+extern u8 *disk_cache;extern u32 disk_cache_lba;
 static u8 LoadCopy(u32 source,u32 destination,u32 size){
-    u8 *buf=walk_cache+sizeof(FATFS);UINT got;
+    /* Read whole sectors: each partial read costs a full card transaction. */
+    u8 *buf=(u8 *)bounds;UINT got;u32 step=load_total/160+1;
     if(pf_lseek(source)!=FR_OK)return 6;
     while(size){
-        u16 n=size>128?128:size;
+        u16 n=512-((u16)source&511);if(n>size)n=size;
         if(pf_read(buf,n,&got)!=FR_OK||got!=n)return 5;
         SpiRamWriteFrom(destination>>16,(u16)destination,buf,n);
-        destination+=n;size-=n;LoadProgress(n,load_total);
+        source+=n;destination+=n;size-=n;LoadProgress(n,step);
         __asm__ __volatile__(".global mk_loading_progress\nmk_loading_progress:" ::: "memory");
     }
     return 0;
@@ -82,6 +84,7 @@ static u8 __attribute__((noinline)) Load(u8 frontend){
 #endif
     if(pf_open("MORTALK1.UZE")!=FR_OK)return 3;
     if(fs->fsize!=61952UL+MK_ASSET_BYTES+MK_FRONT_BYTES+MK_AUDIO_BYTES+MK_WORLD_BYTES+MK_FATALITY_BYTES+MK_BOSS_BYTES+(MK_SKIP_INTRO?0:MK_COMMERCIAL_BYTES)+MK_REPTILE_BYTES+MK_LOAD_MAP_BYTES)return 4;
+    /* Walk the chain once; later seeks skip it if the file is in one piece. */
     u32 hidden=frontend==1?boot_loaded:0,graphics_hidden=hidden<size?hidden:size;
     load_total-=hidden;
     if(frontend==0){

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+import signup_terms
 
 import os
 import audit_client as audit
@@ -80,6 +81,8 @@ PRUNE_LOCK = threading.Lock()
 
 def prune() -> None:
     STORE.expire_invites()
+    with STORE.connect() as db:
+        db.execute("DELETE FROM pending_account_agreements WHERE expires_at<=?", (int(time.time()),))
     for invite_id, file_name in STORE.terminal_invite_bundles():
         try:
             FACTORY.cleanup(file_name)
@@ -129,12 +132,13 @@ class Handler(socketserver.BaseRequestHandler):
                 public_tool_update.serve(self.request, line, DB,
                     Path(os.environ.get("UZENET_ROM_DIR", "/var/lib/uzenet/roms")))
                 return
+            line, agreement_version = signup_terms.console_request(line)
             if not STORE.check_rate("enroll-ip", remote_ip, 900, 3600):
                 self.request.sendall(pack_error(STATUS_UNAVAILABLE, "TOO MANY ATTEMPTS"))
                 return
             if line.startswith("UZACCOUNT2 "):
                 try:
-                    response = ConsoleAccounts(STORE, os.environ.get).handle(line, remote_ip)
+                    response = ConsoleAccounts(STORE, os.environ.get).handle(line, remote_ip, terms_version=agreement_version)
                 except (AuthenticationError, ValidationError, ConflictError) as exc:
                     response = pack_error(9, str(exc))
                 self.request.sendall(response)
@@ -162,6 +166,8 @@ class Handler(socketserver.BaseRequestHandler):
                 if not STORE.check_rate("invite-ip", remote_ip, 24, 3600):
                     self.request.sendall(pack_error(STATUS_UNAVAILABLE,"TOO MANY ATTEMPTS")); return
                 code = line[len(REQUEST_PREFIX):].strip()
+            if agreement_version is not None:
+                signup_terms.accept_enrollment(STORE, code, remote_ip, agreement_version)
             invite = (STORE.redeem_pair_invite(line[8:].strip(), FACTORY, remote_ip)
                       if line.startswith("UZPAIR2 ") else STORE.redeem_invite(code, FACTORY, remote_ip))
             name = invite.get("bundle_file_name")

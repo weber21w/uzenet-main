@@ -1,0 +1,10 @@
+{
+  "signup_terms.py": {
+    "before": "46e88c62dc2b91650ec0a5986d94957dced2410bf72e25d5bd5ba77b4ea892bc",
+    "after": "d4669b5e4949da87b11e02724215b0ba135c839a798e9445322864a81d177ac5"
+  },
+  "uzenet-enroll-server.py": {
+    "before": "bc9ada9a206bed772c2d414c9adac4ca2381f39003007ab5dbb592a81605156a",
+    "after": "dd15aa4fdb207d3ccf196bc37eca287cb71fb8105ec8028d8ac1ffdf2b7df57c"
+  }
+}

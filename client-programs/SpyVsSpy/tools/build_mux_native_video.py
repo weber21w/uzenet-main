@@ -1,0 +1,54 @@
+"""Link native source-to-plan preparation into the continuous MUXR test kernel."""
+from pathlib import Path
+import re
+import shlex
+import subprocess
+from generate_mux_field_scanline import generate
+from generate_packed_scanline import generate_mixer
+from rom import ROOT,write_if_changed
+
+
+def build(args):
+    name = getattr(args,'fixture_name','mux-native-video')
+    directory = ROOT/'data/tests'/name
+    obj = directory/'obj'
+    obj.mkdir(parents=True,exist_ok=True)
+    write_if_changed(ROOT/'data/sparse/mux-field-scanline.inc',generate())
+    write_if_changed(ROOT/'data/sparse/packed-mixer.inc',generate_mixer())
+    kernel = Path(args.kernel).resolve()
+    link,n = re.subn(r'data\s+\(rw!x\)\s*:\s*ORIGIN = 0x800060, LENGTH = 0xffa0',
+        'data (rw!x) : ORIGIN = 0x800100, LENGTH = 0x1000',(kernel/'uzebox_linkscript.x').read_text())
+    assert n == 1
+    script = directory/'link.ld'
+    write_if_changed(script,link)
+    sources = {'video':kernel/'uzeboxVideoEngineCore.s','mixer':ROOT/'src/packed_mixer.S',
+        'platform':ROOT/'src/platform.S','palette':ROOT/'src/sparse_palette.S','audio':ROOT/'src/apu_inline.S',
+        'fixture':ROOT/'tests/mux_native_video_fixture.S','reset':ROOT/'src/mux_cache_reset.S',
+        'begin':ROOT/'src/sparse_prefetch.S','spiram':kernel/'spiram.s'}
+    for stem in ('mux_native_field','mux_dictionary','mux_foreground','mux_background_row','mux_interleave',
+                 'sparse_oam_line','direct_split','sparse_encode'):
+        sources[stem] = ROOT/'src'/(stem+'.S')
+    flags = ['-mmcu=atmega644','-Os','-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL',
+        '-Dspy_sparse_oam=mux_palette_bands',
+        '-I..','-I'+str(kernel),'-include','../src/mux_video_config.h','-MMD','-MP','-x','assembler-with-cpp']
+    objects = []
+    dependencies = {kernel/'uzebox_linkscript.x',script}
+    for key,path in sources.items():
+        target = obj/(key+'.o')
+        subprocess.run([args.avr_prefix+'gcc',*flags,'-c',str(path),'-o',str(target)],cwd=ROOT/'default',check=True)
+        objects.append(str(target))
+        line = target.with_suffix('.d').read_text().replace('\\\n',' ').splitlines()[0].split(':',1)[1]
+        dependencies.update((ROOT/'default'/p).resolve() for p in shlex.split(line))
+    elf = directory/(name+'.elf')
+    subprocess.run([args.avr_prefix+'gcc','-mmcu=atmega644',
+        '-Wl,--gc-sections,--undefined=__do_clear_bss,--section-start=.noinit=0x800400',
+        '-T'+str(script),*objects,'-o',str(elf)],check=True)
+    subprocess.run([args.avr_prefix+'objcopy','-O','ihex',str(elf),str(elf.with_suffix('.hex'))],check=True)
+    subprocess.run([str(Path(args.packrom).resolve()),str(elf.with_suffix('.hex')),str(elf.with_suffix('.uze')),
+        '../gameinfo.properties'],cwd=ROOT/'default',check=True,stdout=subprocess.DEVNULL)
+    syms = {p[2]:int(p[0],16) for line in subprocess.check_output([args.avr_prefix+'nm','-n',str(elf)],text=True).splitlines()
+        if len(p:=line.split()) == 3}
+    assert syms['mux_fg_cache'] & 65535 == 0x400 and syms['mux_lut'] & 65535 == 0xb00
+    assert syms['mux_palette_bands'] & 65535 == 0x100 and syms['spy_packed_audio'] & 65535 == 0x200
+    assert syms['__bss_end'] & 65535 <= 0x400
+    return directory,elf,syms,dependencies

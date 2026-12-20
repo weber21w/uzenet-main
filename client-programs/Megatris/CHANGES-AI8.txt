@@ -1,0 +1,42 @@
+NOTE: AI9 supersedes the AI8 SONG_SPEED playback correction; runtime SONG_SPEED is now disabled and tempo correction is done by midiconv -f30.
+
+Megatris AI8 runtime fixes
+==========================
+
+Title menu
+----------
+- The CPU level digit moved one tile right, giving "VS CPU   X".
+- Added a fifth title item, "UZENET". It is intentionally a no-op placeholder
+  for now. Cursor wrapping and idle-demo handling include the fifth item.
+
+Background restore
+------------------
+- Removed the obsolete asmFunctions RestoreTile/SetTileMap path.
+- The old code called SetTileMap(map_main+2), but map_main is DrawMapRLE data;
+  map_main+2 is the RLE max-value word, not a flat 40x28 tile array. Random
+  restores therefore interpreted the compressed stream as tile IDs and caused
+  trails/corruption whenever pieces, cursors, garbage, or animations moved.
+- tools/append_restore_rows.py now runs after gconvert. It appends a 112-byte
+  per-row decoder index to graphics.inc and verifies every indexed row against
+  a full RLE decode.
+- RestoreTile() is now C code that starts at the indexed state for the requested
+  row and decodes at most 40 cells to recover the original map tile.
+- OptionsMenu's cursor erases directly to blank because that screen is not the
+  main-map background.
+- The obsolete asmFunctions.o was removed from the build.
+
+Music
+-----
+- The MIDI0 -> midiconv -f60 -> mconvert data itself retains the legacy 60 Hz
+  event timing. To compensate the observed half-rate STREAM playback in the
+  current Mode 1/kernel combination, SONG_SPEED support is enabled and active
+  songs use MUSIC_STREAM_SPEED=128, which halves event delays (2x tempo).
+- The correction is applied after every StartSong(), including the ending tune,
+  and remains one constant for easy hardware tuning.
+
+Graphics
+--------
+- data/graphics.png remains the user-supplied correctly indexed BBGGGRRR source.
+- The checked-in compact tetrisTiles[] was regenerated cleanly from that PNG:
+  411 unique 6x8 tiles / 19,728 pixel bytes. No palette-remap helper values are
+  embedded in the tile stream.

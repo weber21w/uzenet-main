@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+default/*.o
+default/*.d
+default/*.elf
+default/*.hex
+default/*.map
+default/*-base.uze

@@ -2,7 +2,7 @@
 
 This graphical Uzebox client targets the pinned FujiNet Fujitzee server
 through UzeNet's local experimental tunnel-8 adapter. It requires a configured
-UzeNet connection but no SPI RAM. It is not deployed on uzenet.us.
+UzeNet connection but no SPI RAM. It is published on uzenet.us.
 
 Build on Linux/WSL:
 
@@ -43,3 +43,5 @@ Physical hardware and a complete match through authenticated Room
 and an existing FujiNet client has **not** yet been verified.
 
 See `../../fujinet/integration/ADAPTER.md` for local service setup and wire format.
+
+Public release validation and limits: [release report](../../fujinet/PUBLISHED-20261024.md).

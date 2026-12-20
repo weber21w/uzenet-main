@@ -1,0 +1,85 @@
+{
+  "host": "uzenet.us",
+  "verified_at": "2026-12-15T02:43:50.477Z",
+  "status": "active-and-publicly-verified",
+  "release": "/opt/uzenet/releases/uzebrowser-20261214-build3",
+  "upload_stage": "/home/ubuntu/releases/uzebrowser-20261214-build3-stage",
+  "payload_sha256": "39376f0b9eff94beecc264d883ec4fdc0ca54eb838c5266303747c6874ada0f3",
+  "preview": "https://uzenet.us/try/browser/",
+  "rom": {
+    "id": 40,
+    "room_rom_id": "UZWEB001",
+    "build": 3,
+    "version": "0.2.0",
+    "bytes": 67072,
+    "sha256": "bbd45caead372d3ff787d5dcb06efba955ece29cda2f81955f71e09e5486b915",
+    "download": "https://uzenet.us/api/roms/40/download"
+  },
+  "source_archive_sha256": "faa62c7694677a01be92bcafe795d947039d246ba2bc1e7584c02db20618b0f2",
+  "frontend_assets_sha256": {
+    "index.html": "6b92edb3acfa0c0cb026c33862f03b1af1024ea12627bfe6f8e44196cf814cef",
+    "app.js": "83751d7b92deb93157f799a7264cce1986ceeeea06e98e75b9dcd8e687044cbf",
+    "uzenet.js": "be23efbd6fb15c6e09f170c610ea6087afce740e62ffee8b35104a625c1f5eb9",
+    "cuzebox.js": "8611fbd84839f8026dfe53568bacbd04cf77f8efa96cecc11302657ea4c9099c",
+    "cuzebox.wasm": "ddd9086b7be3b665f5564dfe0f955f4996c1276c82cf42325f644bfdfa562b73",
+    "build.json": "0118cda867b0a3c00653807dfa6823e52c373788bfc784cd7be5302ff915c760",
+    "source.tar.gz": "663f91cc85937af1a071ff0d17ce6e5c9692435b86baaad41ffba354a104e02e",
+    "frontend-source.tar.gz": "95c1cb6ddfff56c042ece2bcb976d9726c844598c832e0d04c75dcbac6ac25f9"
+  },
+  "restarted": [
+    "uzenet-web",
+    "uzenet-browser"
+  ],
+  "also_verified_active": [
+    "uzenet-room",
+    "uzenet-identity",
+    "uzenet-api",
+    "uzenet-radio",
+    "uzenet-unos",
+    "caddy"
+  ],
+  "retained_official_builds": [
+    1,
+    2,
+    3
+  ],
+  "browser": {
+    "protocol": "uzeweb-v1",
+    "tunnel": 11,
+    "required_permissions": [
+      "room.use",
+      "browser.use"
+    ],
+    "chromium_sandbox": true,
+    "memory_limit_bytes": 939524096,
+    "restarts_at_verification": 0,
+    "max_sessions": 4,
+    "memory_high_bytes": 805306368,
+    "tasks_max": 1024
+  },
+  "checks": [
+    "Actual AVR boot, appended assets, both raster modes and 1820-clock sampled scanlines",
+    "Real WASM/AVR through disposable signed-in bridge, Identity and TLS Room",
+    "All 13824 picture bytes compared with actual SPI RAM and real gamepad HTTPS navigation",
+    "Regular account without SSH; guest, missing permission, CSRF, origin and unrelated-channel rejection",
+    "Production service-account Chromium, JavaScript, image encoding, public HTTPS and Room socket canary",
+    "Public actual WASM/AVR, complete ROM, all eight pinned preview assets and isolated storage",
+    "Public sign-in gate and deployed bridge guest rejection",
+    "Public ROM catalog, complete padded ROM, 13 release asset hashes, preview card and retained history",
+    "Overlapping GPIO joypad, actual host mouse movement/clicks and UzeBus keyboard typing in real WASM/AVR",
+    "Real Identity/TLS Room: Escape/ArrowRight/Enter navigation and Ctrl+L/ASCII/Backspace URL submission",
+    "Four sandboxed Chromium sessions with private form values and cross-account token rejection; fifth session busy",
+    "Exact emulator GPL source rebuild reproduced both JS and WASM byte for byte"
+  ],
+  "rollback": "sudo python3 /home/ubuntu/releases/uzebrowser-20261214-build3-stage/UzenetBrowser/deployment/upgrade_preview.py rollback --release /opt/uzenet/releases/uzebrowser-20261214-build3",
+  "rollback_scope": "Two browser service runtimes, bridge files and preview/project links; official catalog publication is separate",
+  "physical_hardware_qualification": "pending",
+  "preserved_shared_bridge_sha256": "aa78669a5865e063e8bdf5a4f69836bf01ecce6c70434040c6a7b3a5a02b4efc",
+  "preserved_account_store_sha256": "acbd0efedbbed0908ec7b4ad09210305226b1f8163648d637face8dc4f929b42",
+  "incident": {
+    "cause": "A diagnostic execution of the Room binary with --help recreated the UNIX socket before failing its TCP bind.",
+    "recovery": "Restarted Room; its dependent services recovered after Radio shutdown timeout. Socket ownership restored to uzenet:uzenet, seven sidecars present, all checked services active.",
+    "active_matches_at_recovery": 0,
+    "resolved": true
+  }
+}

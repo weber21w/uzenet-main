@@ -1,0 +1,6 @@
+#pragma once
+#include "mux_stream_plan.h"
+#define SPY_MUX_UNIQUE_OWNER 0x2e000
+#define SPY_MUX_UNIQUE_LAST (SPY_MUX_UNIQUE_OWNER+240)
+#define SPY_MUX_UNIQUE_TOTAL (SPY_MUX_UNIQUE_LAST+240)
+#define SPY_MUX_UNIQUE_END (SPY_MUX_UNIQUE_TOTAL+2)

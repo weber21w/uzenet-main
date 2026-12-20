@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://YOUR-LOBBY/servers",
+  "public_url": "https://YOUR-SERVER/blokus",
+  "appkey": null,
+  "name": "Your Blokus Server",
+  "region": "US",
+  "clients": []
+}

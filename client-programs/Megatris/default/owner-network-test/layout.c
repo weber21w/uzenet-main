@@ -1,0 +1,4 @@
+#include <stddef.h>
+#include "mt_network.c"
+#include "Megatris.c"
+const unsigned short offsets[]={offsetof(MT_Network,phase),offsetof(MT_Network,serial.phase),offsetof(MT_Network,op),offsetof(MT_Network,serial.pending),offsetof(MT_Network,serial.tag),offsetof(MT_Network,tx_length),offsetof(union MT_Storage,online.transport),offsetof(union MT_Storage,online.play),offsetof(MT_Netplay,local_tick),offsetof(MT_Netplay,state),sizeof(struct fieldStruct),offsetof(struct fieldStruct,garbageQueue),offsetof(struct fieldStruct,rowBits),offsetof(struct fieldStruct,surface),offsetof(struct fieldStruct,topRow),offsetof(struct fieldStruct,currBlock),offsetof(struct fieldStruct,currBlockY),offsetof(struct fieldStruct,lines),offsetof(struct fieldStruct,gameOver),offsetof(MT_Netplay,stage_count),offsetof(MT_Netplay,remote_final),offsetof(MT_Netplay,final_sent)};

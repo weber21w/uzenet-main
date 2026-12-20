@@ -1,0 +1,29 @@
+Megatris AI genetic trainer
+===========================
+
+Optional AI_TRAINER build added on top of AI16r5.
+
+- make trainer builds MegatrisTrainer.hex/.eep/.lss only; no .uze packaging.
+- Sound is completely disabled with MIXER_TYPE_NULL, NO_CHANNELS=1 and no uzeboxSoundEngine.o.
+- 66 evaluator weights are mutable. In addition to the previous hole, aggregate,
+  bumpiness, max-height, well, attack/cancel/B2B, future-safety and clear-value
+  terms, BUILD/BALANCED/SURVIVE each have independent height-range, quadratic
+  cliff and isolated-tower genes.
+- One and only one gene mutates each generation by a random signed 1x/2x/4x/8x
+  gene-specific step, with safe min/max clamps.
+- Champion and mutant play mirrored CPU-vs-CPU matches on identical deterministic
+  piece seeds. Default TRAIN_SEEDS_PER_GENERATION=2 gives four games per mutation.
+- Match wins are primary fitness. Ties use average settled-board quality (holes,
+  bumpiness, non-well height range, quadratic cliffs, isolated towers, maximum
+  height and aggregate height), then lines/score.
+- The best accepted genome is immediately saved with WriteEeprom() to alternating
+  raw slots 0x0600/0x0700. CRC16 plus commit-last magic protects against an
+  interrupted emulator write. Rejected mutations do not write EEPROM.
+- Trainer garbage hole randomness is deterministic and per-field, so mirrored
+  field swapping is reproducible and not coupled to libc rand() call order.
+- Cosmetic lock and line-clear animations are bypassed in trainer mode to speed
+  accelerated emulator runs; game rules and the full 2-ply beam search remain.
+- tools/decode_ai_trainer_eeprom.py decodes a raw EEPROM dump or Intel-HEX .eep,
+  names all 57 weights and prints a C initializer for the eventual release tune.
+
+- EEPROM trainer schema bumped to version 2 for the 66-gene vector.

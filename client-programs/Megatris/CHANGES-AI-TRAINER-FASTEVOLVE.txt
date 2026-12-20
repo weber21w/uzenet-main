@@ -1,0 +1,26 @@
+MEGATRIS AI TRAINER - FASTER EVOLUTION PASS
+============================================
+
+- Routine population evaluation reduced from four scenarios to two:
+  clean every generation plus burst/ramp alternating by generation.
+- Removed redundant steady-garbage workload; ramp already covers regular low
+  pressure before becoming more aggressive.
+- Child qualification now evaluates only the child on the exact same routine
+  suite and compares it to the cached weakest-population fitness.
+- Removed immediate best-ever challenge after every accepted child.
+- Best-ever qualification now runs every 8 generations (plus generation 1).
+- Best-ever qualification still uses clean + burst + ramp across two seeds.
+- 90% survival floor retained; it costs no extra simulation.
+- EEPROM schema remains v5 and is fully compatible with existing trainer state.
+- Verification now requires exactly one survivalLines accumulation per trial.
+
+Default work estimate at 320 pieces:
+  old routine population       8 x 4 x 320 = 10,240 placements
+  old child qualification      2 x 4 x 2 x 320 = 5,120 placements
+  new routine population       8 x 2 x 320 =  5,120 placements
+  new child qualification      1 x 2 x 320 =    640 placements
+  new ordinary generation                    =  5,760 placements
+
+Periodic best qualification:
+  candidate + incumbent x 3 scenarios x 2 seeds x 320 = 3,840 placements
+  once per 8 generations => ~480 placements/generation average.

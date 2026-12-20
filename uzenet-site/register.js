@@ -1,6 +1,7 @@
 const byId = id => document.getElementById(id);
 let turnstileWidget = null;
 let turnstileToken = "";
+let agreementVersion = "";
 const emailToken = new URLSearchParams(location.hash.slice(1)).get("verify") || "";
 if(location.hash) history.replaceState(null, "", location.pathname);
 const hasEmailToken = /^[A-Za-z0-9_-]{43}$/.test(emailToken);
@@ -32,6 +33,12 @@ async function initializeCaptcha(){
 	try{
 		const response = await fetch("/api/config", {credentials:"include"});
 		const config = await response.json();
+		const agreementResponse = await fetch("/api/service-agreement", {credentials:"include", cache:"no-store"});
+		const agreement = await agreementResponse.json();
+		if(!agreementResponse.ok || !agreement.version || !Array.isArray(agreement.paragraphs) || !agreement.paragraphs.length) throw new Error("The service agreement could not be loaded. Reload before signing up.");
+		agreementVersion = agreement.version;
+		byId("agreementText").replaceChildren(...agreement.paragraphs.map(text => { const p=document.createElement("p"); p.textContent=text; return p; }));
+		byId("agreementLink").href = agreement.url;
 		if(!response.ok) throw new Error("Account service is unavailable.");
 		if(config.registration_mode === "invite"){
 			byId("registrationTitle").textContent = "Invitation required";
@@ -95,6 +102,10 @@ async function initializeCaptcha(){
 
 byId("registerForm").addEventListener("submit", async event => {
 	event.preventDefault();
+	if(!agreementVersion || !byId("acceptTerms").checked){
+		message("Read and agree to the service agreement and activity logging notice first.", "error");
+		return;
+	}
 	const password = byId("password").value;
 	if(password !== byId("confirmPassword").value){
 		message("The passwords do not match.", "error");
@@ -119,6 +130,8 @@ byId("registerForm").addEventListener("submit", async event => {
 				display_name_4: byId("displayName4").value.trim(),
 				password,
 				email_token: emailToken,
+				terms_accepted: byId("acceptTerms").checked,
+				terms_version: agreementVersion,
 				turnstile_token: turnstileToken
 			})
 		});

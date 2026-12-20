@@ -1,0 +1,241 @@
+tile_id_dec,tile_id_hex,name,notes
+0,0x00,EMPTY,empty/background field tile
+1,0x01,FRAME_GENERIC,generic frame/border UI tile
+2,0x02,reserved,
+3,0x03,reserved,
+4,0x04,GARBAGE_UL,normal garbage 16x16 quadrant
+5,0x05,GARBAGE_UR,normal garbage 16x16 quadrant
+6,0x06,GARBAGE_BL,normal garbage 16x16 quadrant
+7,0x07,GARBAGE_BR,normal garbage 16x16 quadrant
+8,0x08,GREY_GARB_UL,gray garbage 16x16 quadrant
+9,0x09,GREY_GARB_UR,gray garbage 16x16 quadrant
+10,0x0A,GREY_GARB_BL,gray garbage 16x16 quadrant
+11,0x0B,GREY_GARB_BR,gray garbage 16x16 quadrant
+12,0x0C,reserved,
+13,0x0D,reserved,
+14,0x0E,reserved,
+15,0x0F,reserved,
+16,0x10,B0_UL,normal colored 16x16 block quadrant
+17,0x11,B0_UR,normal colored 16x16 block quadrant
+18,0x12,B0_BL,normal colored 16x16 block quadrant
+19,0x13,B0_BR,normal colored 16x16 block quadrant
+20,0x14,B1_UL,normal colored 16x16 block quadrant
+21,0x15,B1_UR,normal colored 16x16 block quadrant
+22,0x16,B1_BL,normal colored 16x16 block quadrant
+23,0x17,B1_BR,normal colored 16x16 block quadrant
+24,0x18,B2_UL,normal colored 16x16 block quadrant
+25,0x19,B2_UR,normal colored 16x16 block quadrant
+26,0x1A,B2_BL,normal colored 16x16 block quadrant
+27,0x1B,B2_BR,normal colored 16x16 block quadrant
+28,0x1C,B3_UL,normal colored 16x16 block quadrant
+29,0x1D,B3_UR,normal colored 16x16 block quadrant
+30,0x1E,B3_BL,normal colored 16x16 block quadrant
+31,0x1F,B3_BR,normal colored 16x16 block quadrant
+32,0x20,B4_UL,normal colored 16x16 block quadrant
+33,0x21,B4_UR,normal colored 16x16 block quadrant
+34,0x22,B4_BL,normal colored 16x16 block quadrant
+35,0x23,B4_BR,normal colored 16x16 block quadrant
+36,0x24,B5_UL,normal colored 16x16 block quadrant
+37,0x25,B5_UR,normal colored 16x16 block quadrant
+38,0x26,B5_BL,normal colored 16x16 block quadrant
+39,0x27,B5_BR,normal colored 16x16 block quadrant
+40,0x28,B6_UL,normal colored 16x16 block quadrant
+41,0x29,B6_UR,normal colored 16x16 block quadrant
+42,0x2A,B6_BL,normal colored 16x16 block quadrant
+43,0x2B,B6_BR,normal colored 16x16 block quadrant
+44,0x2C,MATCH_B0_UL,matched/pre-pop highlighted block quadrant
+45,0x2D,MATCH_B0_UR,matched/pre-pop highlighted block quadrant
+46,0x2E,MATCH_B0_BL,matched/pre-pop highlighted block quadrant
+47,0x2F,MATCH_B0_BR,matched/pre-pop highlighted block quadrant
+48,0x30,MATCH_B1_UL,matched/pre-pop highlighted block quadrant
+49,0x31,MATCH_B1_UR,matched/pre-pop highlighted block quadrant
+50,0x32,MATCH_B1_BL,matched/pre-pop highlighted block quadrant
+51,0x33,MATCH_B1_BR,matched/pre-pop highlighted block quadrant
+52,0x34,MATCH_B2_UL,matched/pre-pop highlighted block quadrant
+53,0x35,MATCH_B2_UR,matched/pre-pop highlighted block quadrant
+54,0x36,MATCH_B2_BL,matched/pre-pop highlighted block quadrant
+55,0x37,MATCH_B2_BR,matched/pre-pop highlighted block quadrant
+56,0x38,MATCH_B3_UL,matched/pre-pop highlighted block quadrant
+57,0x39,MATCH_B3_UR,matched/pre-pop highlighted block quadrant
+58,0x3A,MATCH_B3_BL,matched/pre-pop highlighted block quadrant
+59,0x3B,MATCH_B3_BR,matched/pre-pop highlighted block quadrant
+60,0x3C,MATCH_B4_UL,matched/pre-pop highlighted block quadrant
+61,0x3D,MATCH_B4_UR,matched/pre-pop highlighted block quadrant
+62,0x3E,MATCH_B4_BL,matched/pre-pop highlighted block quadrant
+63,0x3F,MATCH_B4_BR,matched/pre-pop highlighted block quadrant
+64,0x40,MATCH_B5_UL,matched/pre-pop highlighted block quadrant
+65,0x41,MATCH_B5_UR,matched/pre-pop highlighted block quadrant
+66,0x42,MATCH_B5_BL,matched/pre-pop highlighted block quadrant
+67,0x43,MATCH_B5_BR,matched/pre-pop highlighted block quadrant
+68,0x44,MATCH_B6_UL,matched/pre-pop highlighted block quadrant
+69,0x45,MATCH_B6_UR,matched/pre-pop highlighted block quadrant
+70,0x46,MATCH_B6_BL,matched/pre-pop highlighted block quadrant
+71,0x47,MATCH_B6_BR,matched/pre-pop highlighted block quadrant
+72,0x48,GLYPH_P,5x7 UI glyph
+73,0x49,GLYPH_R,5x7 UI glyph
+74,0x4A,GLYPH_E,5x7 UI glyph
+75,0x4B,GLYPH_S,5x7 UI glyph
+76,0x4C,GLYPH_T,5x7 UI glyph
+77,0x4D,GLYPH_A,5x7 UI glyph
+78,0x4E,GLYPH_3,5x7 UI glyph
+79,0x4F,GLYPH_2,5x7 UI glyph
+80,0x50,GLYPH_1,5x7 UI glyph
+81,0x51,GLYPH_G,5x7 UI glyph
+82,0x52,GLYPH_O,5x7 UI glyph
+83,0x53,MODE3_CURSOR_UL,transparent bracket sprite tile for SPLIT_SCROLL=0 fallback
+84,0x54,MODE3_CURSOR_UR,transparent bracket sprite tile for SPLIT_SCROLL=0 fallback
+85,0x55,MODE3_CURSOR_BL,transparent bracket sprite tile for SPLIT_SCROLL=0 fallback
+86,0x56,MODE3_CURSOR_BR,transparent bracket sprite tile for SPLIT_SCROLL=0 fallback
+87,0x57,GLYPH_B,5x7 title/menu glyph
+88,0x58,GLYPH_C,5x7 title/menu glyph
+89,0x59,GLYPH_I,5x7 title/menu glyph
+90,0x5A,GLYPH_K,5x7 title/menu glyph
+91,0x5B,GLYPH_L,5x7 title/menu glyph
+92,0x5C,GLYPH_N,5x7 title/menu glyph
+93,0x5D,GLYPH_U,5x7 title/menu glyph
+94,0x5E,GLYPH_V,5x7 title/menu glyph
+95,0x5F,GLYPH_Z,5x7 title/menu glyph
+96,0x60,GLYPH_4,5x7 title/menu glyph
+97,0x61,GLYPH_5,5x7 title/menu glyph
+98,0x62,GLYPH_GT,5x7 title/menu glyph
+99,0x63,GLYPH_F,5x7 title/menu glyph
+100,0x64,GLYPH_W,5x7 title/menu glyph
+101,0x65,GLYPH_Q,5x7 title/menu glyph
+102,0x66,GLYPH_0,5x7 incoming-garbage counter digit
+103,0x67,GLYPH_6,5x7 incoming-garbage counter digit
+104,0x68,GLYPH_7,5x7 incoming-garbage counter digit
+105,0x69,GLYPH_8,5x7 incoming-garbage counter digit
+106,0x6A,GLYPH_9,5x7 incoming-garbage counter digit
+107,0x6B,GARBAGE_COUNTER,complete 8x8 normal-garbage HUD icon
+108,0x6C,GREY_GARBAGE_COUNTER,complete 8x8 gray-garbage HUD icon
+109,0x6D,reserved,
+110,0x6E,reserved,
+111,0x6F,reserved,
+112,0x70,reserved,
+113,0x71,reserved,
+114,0x72,reserved,
+115,0x73,reserved,
+116,0x74,reserved,
+117,0x75,reserved,
+118,0x76,reserved,
+119,0x77,reserved,
+120,0x78,reserved,
+121,0x79,reserved,
+122,0x7A,reserved,
+123,0x7B,reserved,
+124,0x7C,HANG,legacy transient hang marker
+125,0x7D,WAIT,legacy transient wait marker
+126,0x7E,reserved,
+127,0x7F,reserved,
+128,0x80,SCROLL_CURSOR_B0_UL,split-scroll opaque cursor corner composited over colored block
+129,0x81,SCROLL_CURSOR_B0_UR,split-scroll opaque cursor corner composited over colored block
+130,0x82,SCROLL_CURSOR_B0_BL,split-scroll opaque cursor corner composited over colored block
+131,0x83,SCROLL_CURSOR_B0_BR,split-scroll opaque cursor corner composited over colored block
+132,0x84,SCROLL_CURSOR_B1_UL,split-scroll opaque cursor corner composited over colored block
+133,0x85,SCROLL_CURSOR_B1_UR,split-scroll opaque cursor corner composited over colored block
+134,0x86,SCROLL_CURSOR_B1_BL,split-scroll opaque cursor corner composited over colored block
+135,0x87,SCROLL_CURSOR_B1_BR,split-scroll opaque cursor corner composited over colored block
+136,0x88,SCROLL_CURSOR_B2_UL,split-scroll opaque cursor corner composited over colored block
+137,0x89,SCROLL_CURSOR_B2_UR,split-scroll opaque cursor corner composited over colored block
+138,0x8A,SCROLL_CURSOR_B2_BL,split-scroll opaque cursor corner composited over colored block
+139,0x8B,SCROLL_CURSOR_B2_BR,split-scroll opaque cursor corner composited over colored block
+140,0x8C,SCROLL_CURSOR_B3_UL,split-scroll opaque cursor corner composited over colored block
+141,0x8D,SCROLL_CURSOR_B3_UR,split-scroll opaque cursor corner composited over colored block
+142,0x8E,SCROLL_CURSOR_B3_BL,split-scroll opaque cursor corner composited over colored block
+143,0x8F,SCROLL_CURSOR_B3_BR,split-scroll opaque cursor corner composited over colored block
+144,0x90,SCROLL_CURSOR_B4_UL,split-scroll opaque cursor corner composited over colored block
+145,0x91,SCROLL_CURSOR_B4_UR,split-scroll opaque cursor corner composited over colored block
+146,0x92,SCROLL_CURSOR_B4_BL,split-scroll opaque cursor corner composited over colored block
+147,0x93,SCROLL_CURSOR_B4_BR,split-scroll opaque cursor corner composited over colored block
+148,0x94,SCROLL_CURSOR_B5_UL,split-scroll opaque cursor corner composited over colored block
+149,0x95,SCROLL_CURSOR_B5_UR,split-scroll opaque cursor corner composited over colored block
+150,0x96,SCROLL_CURSOR_B5_BL,split-scroll opaque cursor corner composited over colored block
+151,0x97,SCROLL_CURSOR_B5_BR,split-scroll opaque cursor corner composited over colored block
+152,0x98,SCROLL_CURSOR_B6_UL,split-scroll opaque cursor corner composited over colored block
+153,0x99,SCROLL_CURSOR_B6_UR,split-scroll opaque cursor corner composited over colored block
+154,0x9A,SCROLL_CURSOR_B6_BL,split-scroll opaque cursor corner composited over colored block
+155,0x9B,SCROLL_CURSOR_B6_BR,split-scroll opaque cursor corner composited over colored block
+156,0x9C,SCROLL_CURSOR_EMPTY_UL,split-scroll cursor corner over empty cell
+157,0x9D,SCROLL_CURSOR_EMPTY_UR,split-scroll cursor corner over empty cell
+158,0x9E,SCROLL_CURSOR_EMPTY_BL,split-scroll cursor corner over empty cell
+159,0x9F,SCROLL_CURSOR_EMPTY_BR,split-scroll cursor corner over empty cell
+160,0xA0,SCROLL_CURSOR_GARB_UL,split-scroll cursor corner over normal garbage
+161,0xA1,SCROLL_CURSOR_GARB_UR,split-scroll cursor corner over normal garbage
+162,0xA2,SCROLL_CURSOR_GARB_BL,split-scroll cursor corner over normal garbage
+163,0xA3,SCROLL_CURSOR_GARB_BR,split-scroll cursor corner over normal garbage
+164,0xA4,SCROLL_CURSOR_GREY_UL,split-scroll cursor corner over gray garbage
+165,0xA5,SCROLL_CURSOR_GREY_UR,split-scroll cursor corner over gray garbage
+166,0xA6,SCROLL_CURSOR_GREY_BL,split-scroll cursor corner over gray garbage
+167,0xA7,SCROLL_CURSOR_GREY_BR,split-scroll cursor corner over gray garbage
+168,0xA8,BG0_UL,gameplay background theme 0 quadrant UL
+169,0xA9,BG0_UR,gameplay background theme 0 quadrant UR
+170,0xAA,BG0_BL,gameplay background theme 0 quadrant BL
+171,0xAB,BG0_BR,gameplay background theme 0 quadrant BR
+172,0xAC,BG1_UL,gameplay background theme 1 quadrant UL
+173,0xAD,BG1_UR,gameplay background theme 1 quadrant UR
+174,0xAE,BG1_BL,gameplay background theme 1 quadrant BL
+175,0xAF,BG1_BR,gameplay background theme 1 quadrant BR
+176,0xB0,BG2_UL,gameplay background theme 2 quadrant UL
+177,0xB1,BG2_UR,gameplay background theme 2 quadrant UR
+178,0xB2,BG2_BL,gameplay background theme 2 quadrant BL
+179,0xB3,BG2_BR,gameplay background theme 2 quadrant BR
+180,0xB4,BG3_UL,gameplay background theme 3 quadrant UL
+181,0xB5,BG3_UR,gameplay background theme 3 quadrant UR
+182,0xB6,BG3_BL,gameplay background theme 3 quadrant BL
+183,0xB7,BG3_BR,gameplay background theme 3 quadrant BR
+184,0xB8,ANIM_B0_UL,alternate idle-animation panel color 0 quadrant UL
+185,0xB9,ANIM_B0_UR,alternate idle-animation panel color 0 quadrant UR
+186,0xBA,ANIM_B0_BL,alternate idle-animation panel color 0 quadrant BL
+187,0xBB,ANIM_B0_BR,alternate idle-animation panel color 0 quadrant BR
+188,0xBC,ANIM_B1_UL,alternate idle-animation panel color 1 quadrant UL
+189,0xBD,ANIM_B1_UR,alternate idle-animation panel color 1 quadrant UR
+190,0xBE,ANIM_B1_BL,alternate idle-animation panel color 1 quadrant BL
+191,0xBF,ANIM_B1_BR,alternate idle-animation panel color 1 quadrant BR
+192,0xC0,ANIM_B2_UL,alternate idle-animation panel color 2 quadrant UL
+193,0xC1,ANIM_B2_UR,alternate idle-animation panel color 2 quadrant UR
+194,0xC2,ANIM_B2_BL,alternate idle-animation panel color 2 quadrant BL
+195,0xC3,ANIM_B2_BR,alternate idle-animation panel color 2 quadrant BR
+196,0xC4,ANIM_B3_UL,alternate idle-animation panel color 3 quadrant UL
+197,0xC5,ANIM_B3_UR,alternate idle-animation panel color 3 quadrant UR
+198,0xC6,ANIM_B3_BL,alternate idle-animation panel color 3 quadrant BL
+199,0xC7,ANIM_B3_BR,alternate idle-animation panel color 3 quadrant BR
+200,0xC8,ANIM_B4_UL,alternate idle-animation panel color 4 quadrant UL
+201,0xC9,ANIM_B4_UR,alternate idle-animation panel color 4 quadrant UR
+202,0xCA,ANIM_B4_BL,alternate idle-animation panel color 4 quadrant BL
+203,0xCB,ANIM_B4_BR,alternate idle-animation panel color 4 quadrant BR
+204,0xCC,ANIM_B5_UL,alternate idle-animation panel color 5 quadrant UL
+205,0xCD,ANIM_B5_UR,alternate idle-animation panel color 5 quadrant UR
+206,0xCE,ANIM_B5_BL,alternate idle-animation panel color 5 quadrant BL
+207,0xCF,ANIM_B5_BR,alternate idle-animation panel color 5 quadrant BR
+208,0xD0,ANIM_B6_UL,alternate idle-animation panel color 6 quadrant UL
+209,0xD1,ANIM_B6_UR,alternate idle-animation panel color 6 quadrant UR
+210,0xD2,ANIM_B6_BL,alternate idle-animation panel color 6 quadrant BL
+211,0xD3,ANIM_B6_BR,alternate idle-animation panel color 6 quadrant BR
+212,0xD4,INCOMING_B0_UL,dark incoming-row panel color 0 quadrant UL
+213,0xD5,INCOMING_B0_UR,dark incoming-row panel color 0 quadrant UR
+214,0xD6,INCOMING_B0_BL,dark incoming-row panel color 0 quadrant BL
+215,0xD7,INCOMING_B0_BR,dark incoming-row panel color 0 quadrant BR
+216,0xD8,INCOMING_B1_UL,dark incoming-row panel color 1 quadrant UL
+217,0xD9,INCOMING_B1_UR,dark incoming-row panel color 1 quadrant UR
+218,0xDA,INCOMING_B1_BL,dark incoming-row panel color 1 quadrant BL
+219,0xDB,INCOMING_B1_BR,dark incoming-row panel color 1 quadrant BR
+220,0xDC,INCOMING_B2_UL,dark incoming-row panel color 2 quadrant UL
+221,0xDD,INCOMING_B2_UR,dark incoming-row panel color 2 quadrant UR
+222,0xDE,INCOMING_B2_BL,dark incoming-row panel color 2 quadrant BL
+223,0xDF,INCOMING_B2_BR,dark incoming-row panel color 2 quadrant BR
+224,0xE0,INCOMING_B3_UL,dark incoming-row panel color 3 quadrant UL
+225,0xE1,INCOMING_B3_UR,dark incoming-row panel color 3 quadrant UR
+226,0xE2,INCOMING_B3_BL,dark incoming-row panel color 3 quadrant BL
+227,0xE3,INCOMING_B3_BR,dark incoming-row panel color 3 quadrant BR
+228,0xE4,INCOMING_B4_UL,dark incoming-row panel color 4 quadrant UL
+229,0xE5,INCOMING_B4_UR,dark incoming-row panel color 4 quadrant UR
+230,0xE6,INCOMING_B4_BL,dark incoming-row panel color 4 quadrant BL
+231,0xE7,INCOMING_B4_BR,dark incoming-row panel color 4 quadrant BR
+232,0xE8,INCOMING_B5_UL,dark incoming-row panel color 5 quadrant UL
+233,0xE9,INCOMING_B5_UR,dark incoming-row panel color 5 quadrant UR
+234,0xEA,INCOMING_B5_BL,dark incoming-row panel color 5 quadrant BL
+235,0xEB,INCOMING_B5_BR,dark incoming-row panel color 5 quadrant BR
+236,0xEC,INCOMING_B6_UL,dark incoming-row panel color 6 quadrant UL
+237,0xED,INCOMING_B6_UR,dark incoming-row panel color 6 quadrant UR
+238,0xEE,INCOMING_B6_BL,dark incoming-row panel color 6 quadrant BL
+239,0xEF,INCOMING_B6_BR,dark incoming-row panel color 6 quadrant BR

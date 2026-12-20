@@ -1,0 +1,12 @@
+# Add inside each public site block. No headers, credentials or query strings.
+log {
+    output stdout
+    format filter {
+        wrap json
+        fields {
+            request>headers delete
+            resp_headers delete
+            request>uri regexp "\\?.*$" ""
+        }
+    }
+}

@@ -1,0 +1,23 @@
+# Native lossless composition/packing checks; the normal game build is separate.
+.DEFAULT_GOAL := test
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+EMULATOR ?= ../../../../cuzebox-ex/cuzebox
+REFERENCE ?= ../data/reference
+CHECK_FLAGS = --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+REFERENCE_FLAGS = $(if $(REFERENCE),--reference "$(REFERENCE)")
+.PHONY: assets lines capacity fields budget test
+assets:
+	$(PYTHON) ../tools/assets.py
+lines: assets
+	$(PYTHON) ../tools/check_sparse.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(REFERENCE_FLAGS)
+capacity: lines
+	$(PYTHON) ../tools/check_sparse_capacity.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+fields: assets
+	$(PYTHON) ../tools/check_sparse_frame.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(REFERENCE_FLAGS) --all-frames
+budget: assets
+	$(PYTHON) ../tools/audit_sparse_resident_budget.py $(CHECK_FLAGS)
+test: capacity fields budget

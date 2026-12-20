@@ -1,0 +1,182 @@
+.DEFAULT_GOAL := all
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+CC := $(AVR_PREFIX)gcc
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+TITLE ?= 0
+STORAGE ?= 0
+STREAM ?= 0
+ifeq ($(STREAM),1)
+ifneq ($(TITLE)$(STORAGE),11)
+$(error STREAM=1 requires TITLE=1 STORAGE=1)
+endif
+endif
+VMODE_DIR := $(if $(filter 1,$(STREAM)),videoModeSpyStream,videoModeSpy256)
+LINKSCRIPT := ../data/$(if $(filter 1,$(STREAM)),stream-raster,native-raster).ld
+ifeq ($(STORAGE),1)
+ifneq ($(TITLE),1)
+$(error STORAGE=1 currently requires TITLE=1 for the cold-load workspace)
+endif
+endif
+TARGET := $(if $(filter 1,$(TITLE)),SpyTitle,Spy256)
+OBJDIR := $(if $(filter 1,$(TITLE)),obj256title,obj256)$(if $(filter 1,$(STORAGE)),storage)$(if $(filter 1,$(STREAM)),stream)
+INFO := $(if $(filter 1,$(TITLE)),../titleinfo.properties,../gameinfo.properties)
+FLAGS := -mmcu=atmega644 -Os -g -ffunction-sections -fdata-sections
+FLAGS += -DF_CPU=28636360UL -I.. -I$(KERNEL_DIR) -include ../src/native_video_config.h
+FLAGS += -x assembler-with-cpp
+FLAGS += -DSPY_TITLE=$(TITLE) -DSPY_STORAGE=$(STORAGE) -MMD -MP
+FLAGS += -DSPY_BANKED_STATE=$(STORAGE) -DSPY_SPI_VIDEO=$(STREAM)
+ifeq ($(STORAGE),1)
+FLAGS += -DSPY_WRAP_GFX=1
+WRAP_FLAGS := -Wl,--wrap=spy_gfx_service_8f37
+endif
+OBJECTS := $(addprefix $(OBJDIR)/,video.o mixer.o platform.o main.o $(if $(filter 1,$(TITLE)),$(if $(filter 0,$(STREAM)),compositor.o)) $(if $(filter 1,$(STORAGE)),storage_spi.o storage_fat.o storage_load.o spiram.o source_data.o state_cache.o graphics.o ppu_tick.o cold_title.o direction.o sprite_producers.o map_sprites.o palettes.o room_data.o room_draw.o interactions.o world_items.o map_view.o game_ui.o game_setup.o gameplay.o player_update.o player_actions.o mechanisms.o stair_controls.o door_controls.o poison_effects.o room_transitions.o floor_transitions.o status_sprites.o item_interactions.o exit_controls.o movement_stage.o combat.o action_inhibit.o timer_steps.o respawn.o action_engine.o direct_audio.o time_expiry.o gameplay_stage.o ai_player.o ending.o gameplay_control.o gameplay_loop.o audio_tick.o apu_model.o apu_bus.o audio_control.o options_menu.o oam_publish.o options_frame.o pad_convert.o $(if $(filter 1,$(STREAM)),stream_background.o stream_metadata.o stream_cells.o stream_sprites.o stream_runtime.o,frontend.o)))
+.PHONY: all prepare clean
+all: $(TARGET).uze
+prepare:
+	$(PYTHON) ../tools/assets.py
+	$(PYTHON) ../tools/raster_link.py --kernel "$(KERNEL_DIR)" $(if $(filter 1,$(STREAM)),--stream)
+	mkdir -p $(OBJDIR)
+$(OBJECTS): ../src/native_video_config.h ../$(VMODE_DIR)/videoMode.def.h | prepare
+$(OBJDIR)/video.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s ../$(VMODE_DIR)/scanout.S ../$(VMODE_DIR)/videoMode.def.h ../src/native_video_config.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/mixer.o: $(KERNEL_DIR)/soundMixerNull.s ../src/native_video_config.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/platform.o: ../src/platform.S Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/compositor.o: ../src/compositor.S Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/storage_spi.o: ../src/storage_spi.S Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/storage_fat.o: ../src/storage_fat.S Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/storage_load.o: ../src/storage_load.S Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/spiram.o: $(KERNEL_DIR)/spiram.s Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/source_data.o: ../src/source_data.S Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/state_cache.o: ../src/state_cache.S Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/graphics.o: ../src/graphics.S Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/ppu_tick.o: ../src/ppu_tick.S Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/cold_title.o: ../src/cold_title.S Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/direction.o: ../src/direction.S Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/sprite_producers.o: ../src/sprite_producers.S Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/map_sprites.o: ../src/map_sprites.S Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/palettes.o: ../src/palettes.S Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/room_data.o: ../src/room_data.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/room_draw.o: ../src/room_draw.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/interactions.o: ../src/interactions.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/world_items.o: ../src/world_items.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/map_view.o: ../src/map_view.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/game_ui.o: ../src/game_ui.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/game_setup.o: ../src/game_setup.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/gameplay.o: ../src/gameplay.S ../src/state_access.h Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/player_update.o: ../src/player_update.S ../src/source_abi.h ../src/state_access.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/player_actions.o: ../src/player_actions.S ../src/source_abi.h ../src/state_access.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/mechanisms.o: ../src/mechanisms.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/stair_controls.o: ../src/stair_controls.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/door_controls.o: ../src/door_controls.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/poison_effects.o: ../src/poison_effects.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/room_transitions.o: ../src/room_transitions.S ../src/source_abi.h ../src/state_access.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/floor_transitions.o: ../src/floor_transitions.S ../src/source_abi.h ../src/state_access.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/status_sprites.o: ../src/status_sprites.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/item_interactions.o: ../src/item_interactions.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/exit_controls.o: ../src/exit_controls.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/movement_stage.o: ../src/movement_stage.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/combat.o: ../src/combat.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/action_inhibit.o: ../src/action_inhibit.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/timer_steps.o: ../src/timer_steps.S ../src/source_abi.h ../src/state_access.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/respawn.o: ../src/respawn.S ../src/source_abi.h ../src/state_access.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/action_engine.o: ../src/action_engine.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/direct_audio.o: ../src/direct_audio.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/time_expiry.o: ../src/time_expiry.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/gameplay_stage.o: ../src/gameplay_stage.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/ai_player.o: ../src/ai_player.S ../src/source_abi.h ../src/state_access.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/ending.o: ../src/ending.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/gameplay_control.o: ../src/gameplay_control.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/gameplay_loop.o: ../src/gameplay_loop.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/audio_tick.o: ../src/audio_tick.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/apu_model.o: ../src/apu_model.S ../src/apu_model.h ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/apu_bus.o: ../src/apu_bus.S ../src/apu_bus.h ../src/apu_model.h ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/audio_control.o: ../src/audio_control.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/options_menu.o: ../src/options_menu.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/oam_publish.o: ../src/oam_publish.S ../src/source_abi.h ../src/storage_config.h Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/options_frame.o: ../src/options_frame.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/frontend.o: ../src/frontend.S ../src/source_abi.h Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/pad_convert.o: ../src/pad_convert.S Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/stream_background.o: ../src/stream_background.S ../src/stream_config.h Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/stream_metadata.o: ../src/stream_metadata.S ../src/ppu_config.h Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/stream_cells.o: ../src/stream_cells.S Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/stream_sprites.o: ../src/stream_sprites.S ../src/stream_config.h Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/stream_runtime.o: ../src/stream_runtime.S ../src/source_abi.h Makefile.raster256
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/main.o: ../src/$(if $(filter 1,$(STREAM)),stream_main,raster256_main).S Makefile.raster256 prepare
+	$(CC) $(FLAGS) -c $< -o $@
+$(TARGET).elf: $(OBJECTS) prepare
+	$(CC) -mmcu=atmega644 -Wl,--gc-sections,--undefined=__do_clear_bss,-Map=$(TARGET).map,-Tdata=0x800d00,--section-start=.noinit=0x800100 -T$(LINKSCRIPT) $(WRAP_FLAGS) $(OBJECTS) -o $@
+$(TARGET).hex: $(TARGET).elf
+	$(AVR_PREFIX)objcopy -O ihex -R .eeprom $< $@
+$(TARGET).uze: $(TARGET).hex $(INFO) prepare
+	$(PACKROM) $< $@ $(INFO)
+	$(AVR_PREFIX)size -C --mcu=atmega644 $(TARGET).elf
+clean:
+	rm -rf $(OBJDIR) $(TARGET).elf $(TARGET).hex $(TARGET).map $(TARGET).uze
+
+-include $(wildcard $(OBJDIR)/*.d)
+.DELETE_ON_ERROR:

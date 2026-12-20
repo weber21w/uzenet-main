@@ -1,0 +1,32 @@
+{
+  "release_name": "chinese-checkers-build2-20261028-193028",
+  "old": {
+    "adapter.py": "b10b4ff9df3ad227aa860d32671bf0d9595de7b0cca1c46317757aad316eb5b1",
+    "all-games.conf": "64f40370f61dfbe1fd4d47b73631ea89d401be99dd121a00c154bf31bf23cac9",
+    "Caddyfile": "856028fb66c38757246d1837ce58f90b013a2777d39845a0956bd2bbd2ba9f4f",
+    "fujinet_gateway.py": "030785d4174c0973ba5f208736afa2a73e7f717991820f32991d133879231eaa",
+    "index.html": "523784c2b99511f51b81a9bd2b3d66849ad44b9851dd95413badc52b604144b3",
+    "uzenet.js": "5aa901d3ef180e812113d1f80184f213ad5698eb30a2a6bbb65950420782392f"
+  },
+  "new": {
+    "adapter.py": "fd14b107240a5b79519f8b1199e97abaf7c81428fb649992d70ed2b0aa1f58fa",
+    "all-games.conf": "2be8c32396eb7577c964387f4e0c899c79d0c7b15c8c5edd5cf058479f912fff",
+    "ATARI_CLIENT.md": "2f45c810dbaa0f237807c9bd7de804fedba19c7d6da0be2baaeea3f2aca87e27",
+    "Caddyfile": "3e4460ae0c4e83c7b8133c2b19c073a85a38948ce337461dd0806792a1b12e52",
+    "checkers_bots.py": "e403b913d2aee0db602723159cd2dd42f22f36c77234235907ad53007e267f97",
+    "checkers_engine.py": "4f449754ad455b80d2afa5318951f708f760e2a50ad11ff64668d4f96ba9e701",
+    "checkers_service.py": "2e1cdffbf9938e7f0155c219d1239a90e38d353a0119599ed01d9ea73c078910",
+    "chinese-checkers-source-build2.tar.gz": "eb90c448afcf7d899c69dd5c74dd742b50e90c0777046f5236ccefc709361fc1",
+    "chinese_checkers_adapter.py": "0f34e6c2681a1751c16b18d8e1420b4a44244dc751006df4700fe52d301714d5",
+    "deploy_remote.py": "08d61cfec3e8568cf467b529220cfe816af66257ca55bdbe5c9014a000b9d90b",
+    "FN_CHNCK.UZE": "2be8ae48943753caa472227d5a0418ea68e85169d0ad8b9f865246182a62ebbb",
+    "fujinet_gateway.py": "f245acf290630bf9f05b5070b0e3941b1d9a7433e15dfa59b1d94dd56667c186",
+    "geometry.json": "2c56b8a583253e7a2114ed18d9408a30b31792551b3be1c1d870cb60a60ecae5",
+    "index.html": "953c24bbc7f48c621b4ced8d310abcbb0446b896875c5c2c1d635ef57e6e41e9",
+    "official-rom.json": "43d5292c3d20c1ea10775e9922c9455db59d44468590a71e7a2e4a71214fc6ec",
+    "PROTOCOL.md": "4b4bbe8f9471138e0d7c194f12e0dce78ad7759fac29329face297d64a2a3f67",
+    "test_public.py": "0f4170036aa451ab5ec72aa18b01b8b8aaf98ca7276211956033789a9989617b",
+    "uzenet.js": "8d4638374f9c384021dd11cc39e8885f03ed66f27cc498f36f6715af72512239",
+    "validation.json": "3e4bc404c46651db90e4f1a1b49e7a27780a2eeec35139050444e5b4165a7aad"
+  }
+}

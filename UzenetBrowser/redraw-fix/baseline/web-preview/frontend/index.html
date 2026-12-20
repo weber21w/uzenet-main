@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Try Uzenet Browser</title>
+  <style>
+    :root{color-scheme:dark}body{margin:0;background:#131719;color:#edf2f4;font:16px/1.5 system-ui,sans-serif}main,header,footer{max-width:1100px;margin:auto;padding:18px 22px}header{padding-bottom:4px}h1{font-size:28px;line-height:1.2;margin:18px 0 10px}a{color:#9edcff}button,input{font:inherit}button{margin:4px 8px 4px 0;padding:7px 12px;cursor:pointer}button:disabled{cursor:default}label{display:inline-block;margin:4px 0}input{max-width:100%}.notice{background:#20282d;padding:12px 16px;border-radius:8px}.controls{display:flex;flex-wrap:wrap;gap:8px 24px}.controls p{margin:3px 0}#status,#networkStatus{min-height:1.5em}#networkStatus{margin-top:10px}#screen{background:#000;text-align:center;overflow:auto}canvas{display:block;margin:auto;max-width:100%;image-rendering:pixelated;outline-offset:3px}#screen:fullscreen{display:flex;align-items:center;justify-content:center;background:#000}#screen:fullscreen canvas{width:min(100vw,calc(100vh * var(--canvas-aspect)));height:auto;margin:0}footer{color:#b9c6cb;font-size:14px}
+  </style>
+</head>
+<body>
+  <header>
+    <nav><a href="/">UzeNet home</a> · <a href="/account.html" target="_blank" rel="noopener">Account / sign in</a> · <a href="/roms.html#uzenet-browser">Download the cartridge</a></nav>
+    <h1>Uzenet Browser</h1>
+    <p>The real Uzebox cartridge, running in the emulator: 64-column text and eight-color pictures.</p>
+    <p class="notice">Browse as a guest, or sign in to your UzeNet account and connect below. Signed-in accounts need <strong>Room</strong> and <strong>Web browser</strong> permission. Guest sessions are temporary and share the server’s capacity and connection logging. The built-in home page works without browsing an external website.</p>
+  </header>
+  <main>
+    <div>
+      <button id="reloadRom" disabled>Load current browser</button>
+      <button id="online" disabled>Connect browser</button>
+      <button id="guestOnline" disabled>Browse as guest</button>
+      <button id="fullscreen" disabled>Fullscreen</button>
+      <label>Load a browser cartridge <input id="rom" type="file" accept=".uze" disabled></label>
+    </div>
+    <div id="status" role="status">Loading emulator…</div>
+    <div id="networkStatus" role="status">Sign in and wait for the browser cartridge to load.</div>
+    <p>Click the screen to give it keyboard focus. Keep this tab visible while using the browser.</p>
+    <div id="screen"><canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas></div>
+    <h2>Keyboard, mouse and gamepad</h2>
+    <div class="controls">
+      <p>Arrows: scroll and select</p><p>Enter: open or save</p><p>Escape: back or cancel</p><p>Ctrl+L / F6: enter a URL</p><p>Page Up / Down: scroll a screen</p><p>Backspace: delete while editing</p>
+    </div>
+    <p>Type directly after opening a URL or form field. Click a link, picture or field with the mouse; right-click goes back. A connected gamepad works alongside the keyboard and mouse: A opens, B goes back, X enters a URL, Y opens a picture, START reloads, and SELECT opens the character picker.</p>
+    <p>Up to four users can browse independently at once, including guests. If all four slots are busy, retry when a session expires. Idle sessions expire after five minutes.</p>
+  </main>
+  <footer>
+    <p>Pictures appear inline between text paragraphs; click one to enlarge it. Text arrives first. Pictures transfer at the cartridge’s 9600-baud profile and can take around half a minute. This preview runs the actual AVR code and SPI RAM display; physical Uzebox qualification remains separate.</p>
+    <p>Outbound connection metadata is logged for abuse investigations. Old records are recycled at a configured storage limit.</p>
+    <p><a href="/downloads/uzenet-browser-server-20261214-inline/source.tar.gz">Current server source</a> · <a href="/downloads/uzenet-browser-guests-20261215/source.tar.gz">Guest gateway source</a> · <a href="source.tar.gz">Exact emulator source (GPLv3)</a> · <a href="https://github.com/weber21w/cuzebox-ex">CUzeboxEX upstream</a> · <a id="browserSource" href="/roms.html#uzenet-browser">Browser cartridge and server source</a> · <a href="frontend-source.tar.gz">Preview page source</a></p>
+  </footer>
+  <script src="app.js?v=uzeweb3"></script>
+  <script src="uzenet.js?v=uzeweb4-guests"></script>
+  <script async src="cuzebox.js?v=uzeweb3"></script>
+</body>
+</html>

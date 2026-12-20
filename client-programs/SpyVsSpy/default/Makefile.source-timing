@@ -1,0 +1,39 @@
+# Source-clock/OAM qualification, separate from the static-room executable.
+.DEFAULT_GOAL := test
+.NOTPARALLEL:
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+PY65_PATH ?= $(firstword $(wildcard $(UZEBOX_ROOT)/demos/Gauntlet/build/python))
+REFERENCE_FLAGS = $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+OAM_FLAGS = --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+.PHONY: all test assets clock oam summary
+all: test
+assets:
+	$(MAKE) -f Makefile assets
+	$(PYTHON) -B ../tools/extract_source_timing.py $(REFERENCE_FLAGS)
+clock: assets
+	$(PYTHON) -B ../tools/check_source_clock.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+oam: assets
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 0 --stop 32 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 32 --stop 160 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 160 --stop 288 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 288 --stop 416 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 416 --stop 544 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 544 --stop 672 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 672 --stop 800 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 800 --stop 928 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 928 --stop 1056 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 1056 --stop 1184 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 1184 --stop 1312 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 1312 --stop 1440 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 1440 --stop 1568 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 1568 --stop 1696 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 1696 --stop 1800 --resume
+	$(PYTHON) -B ../tools/check_timed_oam.py $(OAM_FLAGS) --start 1800 --stop 1818 --resume
+summary: assets
+	$(PYTHON) -B ../tools/summarize_source_timing.py --emulator "$(EMULATOR)" $(REFERENCE_FLAGS)
+test: clock oam summary

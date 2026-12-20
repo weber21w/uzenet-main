@@ -280,7 +280,11 @@ static int raw_callback(struct lws *wsi, enum lws_callback_reasons reason,
         if (r->udp) {
             unsigned char p[130];
             unsigned i;
-            for (i = 0; i < 64; i++) {
+            /* Leave space for control records and let WebSocket writable
+             * callbacks drain the bounded queue before reading another burst.
+             * UDP history/retries retain packets if kernel backpressure drops
+             * a datagram; a healthy browser must not be closed by one batch. */
+            for (i = 0; i < 64 && s->count < QUEUE_SIZE - 8; i++) {
                 ssize_t n = recv(lws_get_socket_fd(wsi), p + 1, sizeof(p) - 1, 0);
                 if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
                 if (n < 0) return fail(s, 1011, "Room UDP receive failed");

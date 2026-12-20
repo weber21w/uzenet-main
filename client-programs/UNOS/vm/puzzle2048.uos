@@ -1,0 +1,41 @@
+# UOS 2048: message-driven VM shell around a native merge superinstruction.
+# locals[0..15] hold tile exponents. V6=focus.
+start:
+SET V6, 0
+UOSCALL 2048_RESET
+GOTO redraw
+
+loop:
+UOSCALL WAIT_MESSAGE
+IFEQ V0, 1
+    SET V6, 1
+    UOSCALL YIELD
+    GOTO loop
+ENDIF
+IFEQ V0, 2
+    SET V6, 0
+    UOSCALL YIELD
+    GOTO loop
+ENDIF
+IFEQ V0, 4
+    GOTO redraw
+ENDIF
+IFEQ V6, 0
+    UOSCALL YIELD
+    GOTO loop
+ENDIF
+IFNE V0, 3
+    GOTO loop
+ENDIF
+
+# Message data: 1 left, 2 right, 3 up, 4 down.
+MOV V0, V1
+UOSCALL 2048_MOVE
+IFEQ V0, 0
+    GOTO loop
+ENDIF
+
+redraw:
+UOSCALL DRAW_2048
+UOSCALL SUBMIT_DRAW
+GOTO loop

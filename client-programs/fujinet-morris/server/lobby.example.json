@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://YOUR-LOBBY/servers",
+  "public_url": "https://YOUR-HOST/morris",
+  "appkey": 0,
+  "name": "Your Morris service",
+  "region": "Your region",
+  "clients": [{"platform": "uzebox", "url": "https://YOUR-HOST/FN_MORRI.UZE"}]
+}

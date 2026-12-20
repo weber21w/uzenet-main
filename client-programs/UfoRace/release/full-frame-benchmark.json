@@ -1,0 +1,15 @@
+{
+  "before": {
+    "scene": "full-frame",
+    "draws": 600,
+    "vsync_ticks": 623,
+    "milliseconds_per_draw": 17.305555555555557
+  },
+  "after": {
+    "scene": "full-frame",
+    "draws": 600,
+    "vsync_ticks": 600,
+    "milliseconds_per_draw": 16.666666666666668
+  },
+  "speedup": 1.0383333333333333
+}

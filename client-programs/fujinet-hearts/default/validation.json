@@ -1,0 +1,29 @@
+{
+  "date": "2026-10-28",
+  "room_rom_id": "FNHEART1",
+  "build": 1,
+  "rom": "FN_HEART.UZE",
+  "sha256": "9c705471d08d2eb83b2684e220e74835f4a88d9b592c3315a086a57401941046",
+  "program_bytes": 15650,
+  "static_ram_bytes": 2858,
+  "reused": [
+    "Stud Mode 5/card tiles/font/card and number renderer",
+    "Stud Room envelope and UART bootstrap",
+    "current Radio custom mixer and interrupt-safe UART ring",
+    "Backgammon shared HTTP/Room bridge design"
+  ],
+  "passed": [
+    "8 rules/protocol tests, including 300 independently-scored hands, 5 full practice matches and a four-human match",
+    "2 HTTP integration tests: full mixed UzeNet/direct-client match and rematch, token and local-slot isolation",
+    "3 opt-in installer/allowlist tests: idempotence, existing-game preservation and protocol collision rejection",
+    "Actual AVR ROM: passing toggles/clear/submit, illegal-card guard, all 13 cards, lost-reply recovery, next-hand pass direction and leave",
+    "Final requested-directory build byte-identical to the tested ROM, catalog identity validated"
+  ],
+  "limits": [
+    "Room authentication substituted in emulator test",
+    "Not deployed to uzenet.us or registered in public FujiNet lobby",
+    "No Atari executable or physical hardware test yet",
+    "Gamepad controls; silent Stud mixer, no mouse or sound effects",
+    "In-memory sessions with 180-second inactivity lease"
+  ]
+}

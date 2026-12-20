@@ -98,6 +98,8 @@ from connect_four_gateway import ConnectFourCommands
 from reversi_gateway import ReversiCommands
 from fujinet_gateway import FujinetCommands
 from unos_gateway import UnosCommands
+from lichess_gateway import LichessCommands
+from uzeweb_gateway import UzewebCommands
 import uzespy_gateway as uzespy
 
 LOBBY_LIMIT = 32  # Web UzeSpy chat tabs; separate from the eight gameplay seats.
@@ -116,13 +118,15 @@ class Bridge:
             db.execute("CREATE TABLE IF NOT EXISTS browser_devices (device_id INTEGER PRIMARY KEY REFERENCES device_codes(id) ON DELETE CASCADE)")
             db.execute("DELETE FROM device_codes WHERE id IN (SELECT device_id FROM browser_devices)")
 
-    def authenticate(self, cookie, csrf, radio=False, unos=False, lobby=False):
+    def authenticate(self, cookie, csrf, radio=False, unos=False, lobby=False, lichess=False, uzeweb=False):
         session, user = self.app._require_active_user({"HTTP_COOKIE": cookie, "HTTP_X_CSRF_TOKEN": csrf}, csrf=True)
         if lobby:
             if not {"room.use", "chat.use"}.issubset(set(user["permissions"])):
                 raise GuestError("This account does not have lobby chat permission.")
             return session, user
-        if not {"room.use", "ssh.use" if unos else "radio.use" if radio else "gameplay.use"}.issubset(set(user["permissions"])):
+        if not {"room.use", "browser.use" if uzeweb else "ssh.use" if unos else "lichess.use" if lichess else "radio.use" if radio else "gameplay.use"}.issubset(set(user["permissions"])):
+            if uzeweb:
+                raise GuestError("This account needs Room and Web browser permission.")
             raise ValueError("Gameplay permission required")
         return session, user
 
@@ -161,7 +165,7 @@ class Bridge:
             if getattr(ws, "native", False) and protocol != "packets-v1":
                 await ws.close(1008, "Native endpoint requires packets-v1"); return
             audit.bind(protocol=protocol)
-            if protocol not in ("uart-v4", "packets-v1", "radio-v1", "stud-v1", "farkle-v1", "holdem-v1", "connect-four-v1", "reversi-v1", "fujinet-v1", "unos-v1", "uzespy-v1"):
+            if protocol not in ("uart-v4", "packets-v1", "radio-v1", "lichess-v1", "stud-v1", "farkle-v1", "holdem-v1", "connect-four-v1", "reversi-v1", "fujinet-v1", "unos-v1", "uzespy-v1", "uzeweb-v1"):
                 await ws.close(1008, "Unsupported browser protocol"); return
             lobby = protocol == "uzespy-v1"
             if self.pending >= 8:
@@ -175,10 +179,10 @@ class Bridge:
             audit.bind(guest=guest)
             if guest:
                 # Caddy appends the real peer to X-Forwarded-For. Only loopback can reach this service.
-                session, user = self.guests.create(peer)
+                session, user = self.guests.create(peer, lichess=protocol == "lichess-v1", web=protocol == "uzeweb-v1")
                 uid = int(session["uid"])
             else:
-                session, user = self.authenticate(ws.request_headers.get("Cookie", ""), str(data.get("csrf", "")), protocol == "radio-v1", protocol == "unos-v1", lobby)
+                session, user = self.authenticate(ws.request_headers.get("Cookie", ""), str(data.get("csrf", "")), protocol == "radio-v1", protocol == "unos-v1", lobby, lichess=protocol == "lichess-v1", uzeweb=protocol == "uzeweb-v1")
             candidate = int(session["uid"])
             audit.bind(user_id=candidate,guest_name=user['display_name'] if guest else None)
             audit.emit('browser.authenticated')
@@ -222,8 +226,8 @@ class Bridge:
                 if getattr(ws, "native", False):
                     from native_control import run_native
                     await run_native(self, ws, reader, writer, session, uid, device)
-                elif protocol in ("radio-v1", "stud-v1", "farkle-v1", "holdem-v1", "connect-four-v1", "reversi-v1", "fujinet-v1", "unos-v1"):
-                    await self.run_radio(ws, reader, writer, session, uid, device, stud=protocol == "stud-v1", farkle=protocol == "farkle-v1", holdem=protocol == "holdem-v1", connect_four=protocol == "connect-four-v1", reversi=protocol == "reversi-v1", fujinet=protocol == "fujinet-v1", unos=protocol == "unos-v1")
+                elif protocol in ("radio-v1", "lichess-v1", "stud-v1", "farkle-v1", "holdem-v1", "connect-four-v1", "reversi-v1", "fujinet-v1", "unos-v1", "uzeweb-v1"):
+                    await self.run_radio(ws, reader, writer, session, uid, device, stud=protocol == "stud-v1", farkle=protocol == "farkle-v1", holdem=protocol == "holdem-v1", connect_four=protocol == "connect-four-v1", reversi=protocol == "reversi-v1", fujinet=protocol == "fujinet-v1", unos=protocol == "unos-v1", lichess=protocol == "lichess-v1", uzeweb=protocol == "uzeweb-v1")
                 else:
                     await self.run(ws, endpoint, reader, writer, udp, session, uid, device)
         except (ConnectionClosed, NativeDisconnected):
@@ -354,8 +358,8 @@ class Bridge:
             for task in tasks: task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def run_radio(self, ws, reader, writer, session, uid, device, stud=False, farkle=False, holdem=False, connect_four=False, reversi=False, fujinet=False, unos=False):
-        commands = UnosCommands() if unos else FujinetCommands() if fujinet else ReversiCommands() if reversi else ConnectFourCommands() if connect_four else HoldemCommands() if holdem else FarkleCommands() if farkle else StudCommands() if stud else RadioCommands()
+    async def run_radio(self, ws, reader, writer, session, uid, device, stud=False, farkle=False, holdem=False, connect_four=False, reversi=False, fujinet=False, unos=False, lichess=False, uzeweb=False):
+        commands = UzewebCommands() if uzeweb else LichessCommands() if lichess else UnosCommands() if unos else FujinetCommands() if fujinet else ReversiCommands() if reversi else ConnectFourCommands() if connect_four else HoldemCommands() if holdem else FarkleCommands() if farkle else StudCommands() if stud else RadioCommands()
         async def upstream():
             started = time.monotonic(); used = 0
             async for payload in ws:
@@ -379,7 +383,7 @@ class Bridge:
                 with self.app.store.connect() as db:
                     valid = db.execute('SELECT 1 FROM device_codes WHERE id=? AND revoked_at IS NULL', (device,)).fetchone()
                 if (not valid or not user or user['status'] != 'active' or time.time() >= session['exp']
-                        or not {'room.use','ssh.use' if unos else 'gameplay.use' if stud or farkle or holdem or connect_four or reversi or fujinet else 'radio.use'}.issubset(user['permissions'])):
+                        or not {'room.use','browser.use' if uzeweb else 'ssh.use' if unos else 'lichess.use' if lichess else 'gameplay.use' if stud or farkle or holdem or connect_four or reversi or fujinet else 'radio.use'}.issubset(user['permissions'])):
                     return
                 if 'guest_settings' in session and not self.app.store.browser_guest_settings()['browser_guests']:
                     return

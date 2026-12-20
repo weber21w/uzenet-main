@@ -4,6 +4,7 @@
 #include <avr/pgmspace.h>
 #include <string.h>
 #include "un_uart_avr.h"
+#include "un_cancel.h"
 #include "DoomUzenet.h"
 #include "flash_data/doom_net_compat.h"
 enum { NET_OFF,NET_ENTRY,NET_START,NET_IDLE,NET_WAIT,NET_RUN,NET_JOIN,NET_NAME,NET_FAILED };
@@ -17,7 +18,7 @@ static const uint8_t config[25] PROGMEM={
     DOOM_NET_COMPAT_BYTES,0,0,0,0,1,4,0x53,2,0,0};
 typedef char net_uart_layout[(sizeof(UnUart)==98 && offsetof(UnUart,rx)==46 &&
     offsetof(UnUart,tx)==78 && offsetof(UnUart,serial.phase)==34)?1:-1];
-static void fail(void){phase=NET_FAILED;um_abort(&un_uart.serial);}
+static void fail(void){phase=NET_FAILED;um_flow(&un_uart.serial,0);}
 /* Stock Uzenet starts at 9600 in saved TLS passthrough. UART_CUR's OK is
  * transmitted at the old baud before ESP-AT drains TX and switches. Keep
  * UART_DEF and the saved TLS/Wi-Fi settings intact. */
@@ -66,10 +67,11 @@ void DoomNetBegin(uint8_t limit){
     memcpy_P(setup,config,sizeof setup);
     setup[11]^=DOOM_CHAIN_RECORD;setup[12]^=limit;
     PORTD&=~_BV(PD3);DDRD&=~_BV(PD3);
-    if(!game_baud()){fail();return;}
+    if(um_session_reusable){UCSR0A=_BV(U2X0);UBRR0H=0;UBRR0L=30;UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);}
+    else if(!game_baud()){fail();return;}
     memset(names,0,sizeof names);name_tried=0;
     UCSR0B=0;reply=mask=0;progress=GetVsyncCounter();phase=NET_ENTRY;
-    um_start(&un_uart.serial,progress*17u,13,2);
+    um_reconnect(&un_uart.serial,progress*17u,13,2);
 }
 uint8_t DoomNetPoll(void){
     uint16_t now=GetVsyncCounter();
@@ -189,6 +191,7 @@ const uint8_t *DoomNetExchange(uint8_t input,uint8_t aux,int8_t pitch){
     phase=NET_RUN;progress=GetVsyncCounter();return v+3;
 }
 void SerialLink_Stop(void){
+    if(UM_CANCEL_UART(&un_uart)){UCSR0B=0;phase=NET_OFF;return;}
     UCSR0B=0;um_abort(&un_uart.serial);phase=NET_OFF;
     PORTD&=~_BV(PD3);DDRD|=_BV(PD3);WaitVsync(2);DDRD&=~_BV(PD3);
 }

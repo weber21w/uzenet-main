@@ -1,0 +1,15 @@
+default/net/
+default/offline-dep/
+default/tests/
+default/network-test/
+default/visual-test/
+default/*.log
+default/*.lss
+default/*.eep
+default/.build-profile-*
+default/dep/
+default/eeprom.bin
+default/esp.cfg
+*.plist
+__pycache__/
+*.pyc

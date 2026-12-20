@@ -1,4 +1,49 @@
-# Flash savings - 2026-12-17 (current candidate)
+# Faster loading and smaller ROM file - 2026-12-18 (current candidate)
+
+`build/actors/MORTALK1.UZE`, SHA-256
+`440c3c664e63fd44dab238b2a0d087923ef722efe5e6cffe37841484f9462cad`, 36,367,574 bytes (was
+38,431,958). Flash 61,280 of 61,440 (160 free); static SRAM 3,765 (331 stack headroom).
+Gameplay code is unchanged; SPI RAM after boot and after real match loads is byte-identical to
+the previous loader (boot and matchups 0-6, 5-5, 8-3, endurance 0-1 ladder 7).
+
+- `LoadCopy()` (loading.inc) reads whole 512-byte sectors into the actors' `bounds` array, which
+  the loading screen does not use, instead of 128-byte pieces that each re-read the full sector
+  from the card. `Loading()` clears `valid[]` afterwards so the next frame redraws in full.
+- The disk driver (`tools/stream_diskio.py`) keeps one cached sector (also in `bounds`) for
+  partial reads while `Loading()` runs, so FAT chain walks and directory reads stop costing a card
+  command each. Fragmented files still work: checked natively with the generated pff.c/driver on
+  a FAT16 image whose file was split into 1,411 scattered pieces (21,036 random reads identical).
+- The progress bar divides once per copy instead of once per 128 bytes.
+- `tools/pack_fatal_runtime.py` shares identical fatality sectors at 512 bytes instead of 4 KiB
+  (`BLOCK`), 2.06 MB smaller. `pose_preservation.compare_pack` now compares throw records and
+  every rebuilt fatality bundle instead of raw pack bytes.
+
+Load times in cuzebox (full speed): boot 13.8 -> 3.8 s; match loads 0-6 19.1 -> 6.9 s,
+5-5 15.8 -> 5.6 s, 8-3 26.7 -> 9.2 s, endurance 26.9 -> 10.8 s.
+Not done: reading by sector number for a file stored in one piece (with FAT fallback) needed
+about 310 more bytes than were free; the FAT cache gives nearly the same time. Multi-sector reads
+(CMD18) were left for later.
+
+# Engine speed-ups and smaller pause code - 2026-12-18
+
+`build/actors/MORTALK1.UZE`, SHA-256
+`391543a1e978b4632dca463dca37603ec4e94e84cee2569bb98579b84285a818`. Flash 61,006 of 61,440
+(434 free). Gameplay output is unchanged; only engine code changed:
+
+- `Row()` (main.c): the direct-row bit comes from an 8-byte table and the buffer pointer from a
+  compare, instead of shift loops on every row. 2.2k cycles/frame faster, 10 bytes smaller.
+- `RowOverlay()` (main.c): projectile/blood bounds go through a new `EffectBounds()` helper only
+  when either is active, so the common row has no stack frame. About 1k cycles/frame faster,
+  24 bytes larger.
+- `PauseDraw()` (pause.inc): selection/cursor tests hoisted out of the pixel loop and the source
+  bitmap walked with a moving mask. Same pixels (checked against the old loop on 20,000 random
+  rows), 72 bytes smaller.
+
+Tried and dropped: a fast "refill needed?" test in AudioService and an inlined TimeForRow cost
+72-110 bytes and gave no measurable frame rate; both only run while the loop waits for the raster.
+Profile: 60.06 walk/idle, 57.15 combat draws/s (was 59.81 / 56.48), 0 missed, 0 underflows.
+
+# Flash savings - 2026-12-17
 
 `build/actors/MORTALK1.UZE`, SHA-256
 `235b18593c852d625bc0c1af3abb18d39be13ba7f0d1c5cc7df49e02bb9c48ef`. Flash 61,064 of 61,440

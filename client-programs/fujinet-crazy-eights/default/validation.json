@@ -1,0 +1,24 @@
+{
+  "date": "2026-10-28",
+  "room_rom_id": "FNCRAZY1",
+  "build": 1,
+  "rom": "FN_CRAZY.UZE",
+  "sha256": "426bd77ce4a7d06f1208d16d803f01537a0e23843ebbd60ae5d36b6e4ae011cc",
+  "program_bytes": 15570,
+  "static_ram_bytes": 2917,
+  "passed": [
+    "7 rules/protocol tests: 500 complete rounds, card conservation, wilds, draws, stock exhaustion, scoring and five practice matches",
+    "2 HTTP tests: a complete mixed UzeNet/direct-client match and rematch, private token and local-slot isolation",
+    "3 installer tests: idempotence, existing-game preservation and protocol collision rejection",
+    "Final requested-directory AVR build and actual-ROM complete-round test",
+    "Actual AVR: dropped draw reply with no repeated draw, 16-card paging, wild-suit selection/cancel, next round and leave",
+    "UzeNet catalog identity validated"
+  ],
+  "limits": [
+    "Room authentication substituted in emulator harness",
+    "No public deployment or FujiNet AppKey registration",
+    "No Atari executable or hardware validation",
+    "Gamepad only, silent Stud mixer",
+    "In-memory matches and 180-second inactivity lease"
+  ]
+}

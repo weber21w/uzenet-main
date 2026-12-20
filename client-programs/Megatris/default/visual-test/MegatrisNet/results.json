@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "visual_checks": true,
+  "rom": "MegatrisNet",
+  "local_versus": true,
+  "error_recovery": true
+}

@@ -1,0 +1,3 @@
+#define BJ_TARGET_TEXT "TARGET: V5.0.13"
+#define BJ_PAYLOAD_CRC 0xd8e23cb1UL
+#define BJ_NATIVE_BYTE 0xffec

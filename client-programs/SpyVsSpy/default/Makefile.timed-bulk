@@ -1,0 +1,36 @@
+# Optimized source clocks/native operands/guarded OAM batches. Resident AVR.
+.DEFAULT_GOAL := test
+.NOTPARALLEL:
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+PY65_PATH ?= $(firstword $(wildcard $(UZEBOX_ROOT)/demos/Gauntlet/build/python))
+REFERENCE ?= ../data/reference
+REFERENCE_FLAGS = $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+FLAGS = --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+.PHONY: assets format phase services players actions ai world aliases renderer live profile summary test
+assets:
+	$(MAKE) -f Makefile.timed-world assets
+	$(PYTHON) -B ../tools/generate_timed_bulk.py $(REFERENCE_FLAGS)
+	$(PYTHON) -B ../tools/generate_stream_incremental.py
+format: assets
+	$(PYTHON) -B ../tools/verify_timed_bulk.py
+phase: assets
+	$(PYTHON) -B ../tools/check_source_phase_span.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+services players actions ai world: assets
+	$(PYTHON) -B ../tools/check_timed_bulk.py $(FLAGS) --suite $@
+aliases: actions
+	$(PYTHON) -B ../tools/check_timed_bulk_aliases.py $(FLAGS)
+renderer: assets
+	$(PYTHON) -B ../tools/check_stream_retained.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" --reference "$(REFERENCE)"
+live:
+	$(MAKE) -f Makefile.live-fast test EMULATOR="$(EMULATOR)"
+profile: live
+	$(PYTHON) -B ../tools/profile_live_work.py --elf SpyLiveFast.elf --emulator "$(EMULATOR)"
+# Revalidate existing bound observations without rerunning emulation.
+summary: format
+	$(PYTHON) -B ../tools/summarize_timed_bulk.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+test: phase services players actions ai world aliases renderer profile summary

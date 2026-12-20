@@ -1,0 +1,623 @@
+--- /mnt/data/megatris_demo_orig/Megatris/Megatris.c	2026-09-03 23:32:40.000000000 +0000
++++ Megatris.c	2026-09-03 23:50:57.228494199 +0000
+@@ -221,6 +221,7 @@
+ #define CPU_SKILL_MIN 1
+ #define CPU_SKILL_MAX 9
+ #define CPU_SKILL_DEFAULT 4
++#define DEMO_IDLE_FRAMES (60U*30U)
+ #define GARBAGE_ALIGNMENT_PROBABILITY 72
+ #define CPU_X_MIN -2
+ #define CPU_X_MAX 9
+@@ -286,6 +287,8 @@
+ void cpuThink(unsigned char budget);
+ void DrawCpuMenuEntry(void);
+ void cpuRecordMatchResult(void);
++void RunDemo(void);
++void PlayFx(unsigned char patch,unsigned char volume,bool retrigger);
+ int cpuEvaluateCandidate(unsigned char block,char x,unsigned char rotation,bool useHold,bool *valid);
+ bool cpuRowsFit(const unsigned int *rows,unsigned char block,unsigned char rotation,char pieceX,char pieceY);
+ void cpuOverlayPiece(unsigned int *rows,unsigned char block,unsigned char rotation,char pieceX,char pieceY);
+@@ -365,7 +368,7 @@
+ 	bool bestUseHold;
+ };
+ 
+-struct cpuAiStruct cpuAi;
++struct cpuAiStruct cpuAi[2];
+ 
+ const char strCopyright[] PROGMEM ="2008 ALEC BOURQUE";
+ const char strWebsite[] PROGMEM ="HTTP://WWW.UZEBOX.ORG"; //"HTTP://WWW.BELOGIC.COM/UZEBOX";
+@@ -420,6 +423,7 @@
+ int f=0; 					//active field
+ bool vsMode=false; 			//two player mode
+ bool cpuMode=false;			//player 2 is the bounded-work CPU opponent
++bool demoMode=false;			//30-second attract mode: CPU vs CPU, silent
+ unsigned char cpuSkill=CPU_SKILL_DEFAULT; //1-9; also bounds AI candidate evaluations per 60 Hz tick
+ char cpuMatchResult=0;		//+1 player win, -1 player loss, 0 no completed CPU match yet
+ bool restart=false;			//user choose to restart level
+@@ -437,7 +441,8 @@
+ int main(){
+ 	int rnd=0;
+ 	unsigned char option=0;
+-	unsigned int c;
++	unsigned int c,c2;
++	unsigned int idleFrames=0;
+ 
+ 
+ 	InitMusicPlayer(patches);
+@@ -459,8 +464,25 @@
+ 
+ 
+ 	while(1){
++		WaitVsync(1);
+ 		rnd+=13;
+ 		c=ReadJoypad(0);
++		c2=ReadJoypad(1);
++
++		/* Any controller activity postpones attract mode. */
++		if((c|c2)!=0){
++			idleFrames=0;
++		}else{
++			idleFrames++;
++			if(idleFrames>=DEMO_IDLE_FRAMES){
++				srand(rnd);
++				RunDemo();
++				idleFrames=0;
++				DrawMainMenu();
++				SetTile(14,15+option,CURSOR_TILE);
++				continue;
++			}
++		}
+ 		
+ 		if(c&BTN_START || c&BTN_A){
+ 			while(ReadJoypad(0)!=0); //wait for key release
+@@ -492,7 +514,7 @@
+ 			if(option==2 && cpuSkill>CPU_SKILL_MIN){
+ 				cpuSkill--;
+ 				DrawCpuMenuEntry();
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}
+ 			while(ReadJoypad(0)!=0); //wait for key release	
+ 		}
+@@ -500,14 +522,14 @@
+ 			if(option==2 && cpuSkill<CPU_SKILL_MAX){
+ 				cpuSkill++;
+ 				DrawCpuMenuEntry();
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}
+ 			while(ReadJoypad(0)!=0); //wait for key release	
+ 		}
+ 
+ 		if(c&BTN_UP || c&BTN_DOWN || c&BTN_SELECT){
+ 			SetTile(14,15+option,0); //erase old cursor
+-			TriggerFx(1,0x90,true);
++			PlayFx(1,0x90,true);
+ 
+ 			if(c&BTN_UP){
+ 				if(option==0){
+@@ -536,6 +558,8 @@
+ 
+ void StartSongNo(unsigned char songNo){
+ 
++	if(demoMode) return;
++
+ 	switch(songNo){
+ 		case 0:
+ 			StartSong(song_testrisnt);
+@@ -601,9 +625,9 @@
+ 			if(option==0 && songNo>0){
+ 				songNo--;
+ 				PrintHexByte(17,13,songNo);
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}else if(option==1){
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 				if(fields[0].useGhostBlock==true){
+ 					Print(11+13,14,strNo);
+ 					fields[0].useGhostBlock=false;
+@@ -616,11 +640,11 @@
+ 			}else if(option==2 && P1Level>0){
+ 				P1Level--;
+ 				PrintByte(11+11,15,P1Level,true);
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}else if(option==3 && P2Level>0){
+ 				P2Level--;
+ 				PrintByte(11+11,16,P2Level,true);
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}
+ 
+ 			while(ReadJoypad(0)!=0); //wait for key release	
+@@ -629,9 +653,9 @@
+ 			if(option==0 && songNo<maxSongNo){
+ 				songNo++;
+ 				PrintHexByte(17,13,songNo);
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}else if(option==1){
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 				if(fields[0].useGhostBlock==true){
+ 					Print(11+13,14,strNo);
+ 					fields[0].useGhostBlock=false;
+@@ -644,12 +668,12 @@
+ 			}else if(option==2 && P1Level<30){
+ 				P1Level++;
+ 				PrintByte(11+11,15,P1Level,true);
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 	
+ 			}else if(option==3 && P2Level<30){
+ 				P2Level++;
+ 				PrintByte(11+11,16,P2Level,true);
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}
+ 
+ 			while(ReadJoypad(0)!=0); //wait for key release	
+@@ -657,7 +681,7 @@
+ 
+ 		if(c&BTN_UP || c&BTN_DOWN || c&BTN_SELECT){
+ 			SetTile(10,13+option,0); //erase old cursor
+-			TriggerFx(1,0x90,true);
++			PlayFx(1,0x90,true);
+ 
+ 			if(c&BTN_UP){
+ 				if(option==0){
+@@ -712,10 +736,33 @@
+ 	PrintChar(23,17,(char)('0'+cpuSkill));
+ }
+ 
++void PlayFx(unsigned char patch,unsigned char volume,bool retrigger){
++	if(!demoMode) TriggerFx(patch,volume,retrigger);
++}
++
++void RunDemo(void){
++	bool savedVsMode=vsMode;
++	bool savedCpuMode=cpuMode;
++
++	/* Attract mode is deliberately silent and never changes adaptive skill. */
++	StopSong();
++	demoMode=true;
++	vsMode=true;
++	cpuMode=true;
++	game();
++	StopSong();
++	demoMode=false;
++	vsMode=savedVsMode;
++	cpuMode=savedCpuMode;
++
++	/* Consume the button that dismissed the demo before restoring the title. */
++	while((ReadJoypad(0)|ReadJoypad(1))!=0) WaitVsync(1);
++}
++
+ void cpuRecordMatchResult(void){
+ 	/* Record and apply the first natural game-over result only.
+ 	 * f==1 means the CPU topped out, so the human won. */
+-	if(!cpuMode || cpuMatchResult!=0) return;
++	if(demoMode || !cpuMode || cpuMatchResult!=0) return;
+ 
+ 	if(f==1){
+ 		cpuMatchResult=1;
+@@ -749,7 +796,9 @@
+ 
+ 			fields[0].currentState=0;
+ 		 	fields[1].currentState=0;
+-			cpuResetSearch();
++			f=0; cpuResetSearch();
++			f=1; cpuResetSearch();
++			f=0;
+ 			cpuMatchResult=0;
+ 			restart=false;
+ 			goMenu=false;
+@@ -757,6 +806,13 @@
+ 			while(fields[0].gameOver==false && fields[1].gameOver==false){
+ 				//synchronize gameplay to the normal Uzebox 60 Hz field rate	
+ 				WaitVsync(1);
++
++				/* Any controller input immediately dismisses attract mode. */
++				if(demoMode && ((ReadJoypad(0)|ReadJoypad(1))!=0)){
++					StopSong();
++					return;
++				}
++
+ 				f=0;
+ 				runStateMachine();
+ 				processAnimations(0);
+@@ -771,6 +827,11 @@
+ 
+ 		}while(restart);
+ 
++		if(demoMode){
++			StopSong();
++			return;
++		}
++
+ 	}while(!goMenu && doGameContinue());
+ 
+ 
+@@ -808,7 +869,7 @@
+ 
+ 		if(c&BTN_UP || c&BTN_DOWN || c&BTN_SELECT){
+ 			RestoreTile(cx,cy+option); //erase old cursor
+-			TriggerFx(1,0x90,true);
++			PlayFx(1,0x90,true);
+ 
+ 			if(c&BTN_UP){
+ 				if(option==0){
+@@ -937,13 +998,13 @@
+ 	switch(next){
+ 		case 0:
+ 			if(processGravity()==true){
+-				TriggerFx(4,0x90,true);
++				PlayFx(4,0x90,true);
+ 				fields[f].subState=0;
+ 				next=1;
+ 				break;				
+ 			}
+ 			
+-			if(cpuMode && f==1){
++			if(demoMode || (cpuMode && f==1)){
+ 				op=processCpuControls();
+ 			}else{
+ 				op=processControls();
+@@ -985,7 +1046,7 @@
+ 			break;			
+ 		case 7:
+ 			hardDrop();
+-			TriggerFx(4,0x90,true);
++			PlayFx(4,0x90,true);
+ 			fields[f].subState=0;
+ 			next=1;
+ 	}
+@@ -1273,7 +1334,7 @@
+ 	fields[f].kickUp=false;
+ 	fields[f].canHold=true;
+ 
+-	if(cpuMode && f==1){
++	if(demoMode || (cpuMode && f==1)){
+ 		cpuResetSearch();
+ 	}
+ 	
+@@ -1302,7 +1363,7 @@
+ }
+ 
+ void hardDrop(void){
+-	//TriggerFx(6,0xa0,true);
++	//PlayFx(6,0xa0,true);
+ 
+ 	int y=fields[f].currBlockY;		
+ 	while(1){		
+@@ -1400,11 +1461,11 @@
+ 			if(option==1 && fields[pauser].dasDelay>DAS_MIN){
+ 				fields[pauser].dasDelay--;
+ 				PrintByte(cx+5,cy+1,fields[pauser].dasDelay,true);
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}else if(option==2 && fields[pauser].aprDelay>APR_MIN){
+ 				fields[pauser].aprDelay--;
+ 				PrintByte(cx+5,cy+2,fields[pauser].aprDelay,true);
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}
+ 			while(ReadJoypad(pauser)!=0);
+ 		}
+@@ -1413,11 +1474,11 @@
+ 			if(option==1 && fields[pauser].dasDelay<DAS_MAX){
+ 				fields[pauser].dasDelay++;
+ 				PrintByte(cx+5,cy+1,fields[pauser].dasDelay,true);
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}else if(option==2 && fields[pauser].aprDelay<APR_MAX){
+ 				fields[pauser].aprDelay++;
+ 				PrintByte(cx+5,cy+2,fields[pauser].aprDelay,true);
+-				TriggerFx(1,0x90,true);
++				PlayFx(1,0x90,true);
+ 			}
+ 			while(ReadJoypad(pauser)!=0);
+ 		}
+@@ -1467,7 +1528,7 @@
+ 
+ 		if(c&BTN_UP || c&BTN_DOWN || c&BTN_SELECT){
+ 			RestoreTile(cx,cy+option);
+-			TriggerFx(1,0x90,true);
++			PlayFx(1,0x90,true);
+ 
+ 			if(c&BTN_UP){
+ 				if(option==0) option=4;
+@@ -1494,17 +1555,18 @@
+ }
+ 
+ void cpuResetSearch(void){
+-	cpuAi.searching=false;
+-	cpuAi.planReady=false;
+-	cpuAi.piece=0xff;
+-	cpuAi.searchPiece=0xff;
+-	cpuAi.searchUseHold=false;
+-	cpuAi.rotation=0;
+-	cpuAi.x=CPU_X_MIN;
+-	cpuAi.bestScore=-32767;
+-	cpuAi.bestX=3;
+-	cpuAi.bestRotation=0;
+-	cpuAi.bestUseHold=false;
++	struct cpuAiStruct *ai=&cpuAi[(unsigned char)f];
++	ai->searching=false;
++	ai->planReady=false;
++	ai->piece=0xff;
++	ai->searchPiece=0xff;
++	ai->searchUseHold=false;
++	ai->rotation=0;
++	ai->x=CPU_X_MIN;
++	ai->bestScore=-32767;
++	ai->bestX=3;
++	ai->bestRotation=0;
++	ai->bestUseHold=false;
+ }
+ 
+ bool cpuRowsFit(const unsigned int *rows,unsigned char block,unsigned char rotation,char pieceX,char pieceY){
+@@ -1616,7 +1678,7 @@
+ 	for(row=0;row<FIELD_HEIGHT;row++){
+ 		unsigned int mask=0;
+ 		for(col=0;col<FIELD_WIDTH;col++){
+-			if(fields[1].surface[(unsigned char)row][(unsigned char)col]!=0)
++			if(fields[f].surface[(unsigned char)row][(unsigned char)col]!=0)
+ 				mask|=(1U<<(unsigned char)col);
+ 		}
+ 		rows[(unsigned char)row]=mask;
+@@ -1667,11 +1729,11 @@
+ 
+ 	/* After this move, prefer boards where NEXT or HOLD has a clean landing. */
+ 	if(useHold){
+-		futureB=fields[1].currBlock; /* current piece becomes the held piece */
+-		futureA=(fields[1].holdBlock==NO_BLOCK)?NO_BLOCK:fields[1].nextBlock;
++		futureB=fields[f].currBlock; /* current piece becomes the held piece */
++		futureA=(fields[f].holdBlock==NO_BLOCK)?NO_BLOCK:fields[f].nextBlock;
+ 	}else{
+-		futureA=fields[1].nextBlock;
+-		futureB=(fields[1].holdBlock==NO_BLOCK)?NO_BLOCK:(unsigned char)fields[1].holdBlock;
++		futureA=fields[f].nextBlock;
++		futureB=(fields[f].holdBlock==NO_BLOCK)?NO_BLOCK:(unsigned char)fields[f].holdBlock;
+ 	}
+ 	if(futureA<7) futureSafeA=cpuHasHoleFreeLanding(heights,futureA);
+ 	if(futureB<7) futureSafeB=cpuHasHoleFreeLanding(heights,futureB);
+@@ -1707,58 +1769,60 @@
+ }
+ 
+ void cpuBeginPieceSearch(unsigned char block,bool useHold){
+-	cpuAi.searchPiece=block;
+-	cpuAi.searchUseHold=useHold;
+-	cpuAi.rotation=0;
+-	cpuAi.x=CPU_X_MIN;
++	struct cpuAiStruct *ai=&cpuAi[(unsigned char)f];
++	ai->searchPiece=block;
++	ai->searchUseHold=useHold;
++	ai->rotation=0;
++	ai->x=CPU_X_MIN;
+ }
+ 
+ bool cpuCanSearchHold(void){
+ 	unsigned char alt;
+-	if(!fields[1].canHold) return false;
+-	alt=(fields[1].holdBlock==NO_BLOCK)?(unsigned char)fields[1].nextBlock:(unsigned char)fields[1].holdBlock;
+-	return alt<7 && alt!=fields[1].currBlock;
++	if(!fields[f].canHold) return false;
++	alt=(fields[f].holdBlock==NO_BLOCK)?(unsigned char)fields[f].nextBlock:(unsigned char)fields[f].holdBlock;
++	return alt<7 && alt!=fields[f].currBlock;
+ }
+ 
+ void cpuThink(unsigned char budget){
+ 	unsigned char rotations;
++	struct cpuAiStruct *ai=&cpuAi[(unsigned char)f];
+ 
+-	if(cpuAi.piece!=fields[1].currBlock || (!cpuAi.searching && !cpuAi.planReady)){
+-		cpuAi.searching=true;
+-		cpuAi.planReady=false;
+-		cpuAi.piece=fields[1].currBlock;
+-		cpuAi.bestScore=-32767;
+-		cpuAi.bestX=fields[1].currBlockX;
+-		cpuAi.bestRotation=fields[1].currBlockRotation;
+-		cpuAi.bestUseHold=false;
+-		cpuBeginPieceSearch(fields[1].currBlock,false);
++	if(ai->piece!=fields[f].currBlock || (!ai->searching && !ai->planReady)){
++		ai->searching=true;
++		ai->planReady=false;
++		ai->piece=fields[f].currBlock;
++		ai->bestScore=-32767;
++		ai->bestX=fields[f].currBlockX;
++		ai->bestRotation=fields[f].currBlockRotation;
++		ai->bestUseHold=false;
++		cpuBeginPieceSearch(fields[f].currBlock,false);
+ 	}
+ 
+-	while(budget>0 && cpuAi.searching){
++	while(budget>0 && ai->searching){
+ 		bool valid;
+ 		int score;
+-		rotations=cpuRotationCount(cpuAi.searchPiece);
+-		score=cpuEvaluateCandidate(cpuAi.searchPiece,cpuAi.x,cpuAi.rotation,cpuAi.searchUseHold,&valid);
++		rotations=cpuRotationCount(ai->searchPiece);
++		score=cpuEvaluateCandidate(ai->searchPiece,ai->x,ai->rotation,ai->searchUseHold,&valid);
+ 		budget--;
+ 
+-		if(valid && score>cpuAi.bestScore){
+-			cpuAi.bestScore=score;
+-			cpuAi.bestX=cpuAi.x;
+-			cpuAi.bestRotation=cpuAi.rotation;
+-			cpuAi.bestUseHold=cpuAi.searchUseHold;
++		if(valid && score>ai->bestScore){
++			ai->bestScore=score;
++			ai->bestX=ai->x;
++			ai->bestRotation=ai->rotation;
++			ai->bestUseHold=ai->searchUseHold;
+ 		}
+ 
+-		cpuAi.x++;
+-		if(cpuAi.x>CPU_X_MAX){
+-			cpuAi.x=CPU_X_MIN;
+-			cpuAi.rotation++;
+-			if(cpuAi.rotation>=rotations){
+-				if(!cpuAi.searchUseHold && cpuCanSearchHold()){
+-					unsigned char alt=(fields[1].holdBlock==NO_BLOCK)?(unsigned char)fields[1].nextBlock:(unsigned char)fields[1].holdBlock;
++		ai->x++;
++		if(ai->x>CPU_X_MAX){
++			ai->x=CPU_X_MIN;
++			ai->rotation++;
++			if(ai->rotation>=rotations){
++				if(!ai->searchUseHold && cpuCanSearchHold()){
++					unsigned char alt=(fields[f].holdBlock==NO_BLOCK)?(unsigned char)fields[f].nextBlock:(unsigned char)fields[f].holdBlock;
+ 					cpuBeginPieceSearch(alt,true);
+ 				}else{
+-					cpuAi.searching=false;
+-					cpuAi.planReady=true;
++					ai->searching=false;
++					ai->planReady=true;
+ 				}
+ 			}
+ 		}
+@@ -1767,47 +1831,48 @@
+ 
+ unsigned char processCpuControls(void){
+ 	unsigned char rot;
++	struct cpuAiStruct *ai=&cpuAi[(unsigned char)f];
+ 
+-	if(!cpuAi.planReady){
++	if(!ai->planReady){
+ 		cpuThink(cpuSkill);
+-		if(!cpuAi.planReady) return 0;
++		if(!ai->planReady) return 0;
+ 	}
+ 
+-	if(cpuAi.bestUseHold && fields[1].canHold){
+-		bool empty=(fields[1].holdBlock==NO_BLOCK);
++	if(ai->bestUseHold && fields[f].canHold){
++		bool empty=(fields[f].holdBlock==NO_BLOCK);
+ 		hold();
+ 		if(empty){
+ 			/* issueNewBlock() reset the search; re-plan the newly active NEXT piece. */
+ 			return 0;
+ 		}
+-		cpuAi.bestUseHold=false;
++		ai->bestUseHold=false;
+ 		return 0;
+ 	}
+ 
+-	if(fields[1].currBlockRotation!=cpuAi.bestRotation){
+-		rot=fields[1].currBlockRotation+1;
++	if(fields[f].currBlockRotation!=ai->bestRotation){
++		rot=fields[f].currBlockRotation+1;
+ 		if(rot==4) rot=0;
+ 		if(rotateBlock(rot)){
+-			TriggerFx(5,0x30,true);
++			PlayFx(5,0x30,true);
+ 			return 0;
+ 		}
+ 		return 1;
+ 	}
+ 
+-	if(fields[1].currBlockX<cpuAi.bestX){
+-		if(moveBlock(fields[1].currBlockX+1,fields[1].currBlockY)){
+-			fields[1].currLockDelay=0;
+-			fields[1].locking=false;
+-			TriggerFx(5,0x20,true);
++	if(fields[f].currBlockX<ai->bestX){
++		if(moveBlock(fields[f].currBlockX+1,fields[f].currBlockY)){
++			fields[f].currLockDelay=0;
++			fields[f].locking=false;
++			PlayFx(5,0x20,true);
+ 			return 0;
+ 		}
+ 		return 1;
+ 	}
+-	if(fields[1].currBlockX>cpuAi.bestX){
+-		if(moveBlock(fields[1].currBlockX-1,fields[1].currBlockY)){
+-			fields[1].currLockDelay=0;
+-			fields[1].locking=false;
+-			TriggerFx(5,0x20,true);
++	if(fields[f].currBlockX>ai->bestX){
++		if(moveBlock(fields[f].currBlockX-1,fields[f].currBlockY)){
++			fields[f].currLockDelay=0;
++			fields[f].locking=false;
++			PlayFx(5,0x20,true);
+ 			return 0;
+ 		}
+ 		return 1;
+@@ -1880,7 +1945,7 @@
+ 		fields[f].currLockDelay=0;
+ 		fields[f].locking=false;
+ 		fields[f].interRepeatDelay=0;
+-		TriggerFx(5,0x40,true);
++		PlayFx(5,0x40,true);
+ 	}
+ 
+ 	if(joy&(BTN_LEFT|BTN_RIGHT)){
+@@ -1903,7 +1968,7 @@
+ 		//rotate right
+ 		rot=fields[f].currBlockRotation+1;
+ 		if(rot==4) rot=0;
+-		TriggerFx(5,0x40,true);
++		PlayFx(5,0x40,true);
+ 		rotateBlock(rot);
+ 	}
+ 	if(joy&BTN_B && !(fields[f].lastButtons&BTN_B)){
+@@ -1913,7 +1978,7 @@
+ 		}else{
+ 			rot=fields[f].currBlockRotation-1;
+ 		}		
+-		TriggerFx(5,0x40,true);
++		PlayFx(5,0x40,true);
+ 		rotateBlock(rot);
+ 	}
+ 
+@@ -2099,15 +2164,15 @@
+ 
+ 			if(fields[f].tSpin==true){
+ 				startAnimation(ANIM_T_SPIN);
+-				TriggerFx(19,0xff,true);
++				PlayFx(19,0xff,true);
+ 			}else if(fields[f].lastClearCount==4){
+ 				startAnimation(ANIM_TETRIS);
+-				TriggerFx(20,0xff,true);
++				PlayFx(20,0xff,true);
+ 			}else if(fields[f].lastClearCount==0){
+ 				return true;				
+ 			}else{
+ 				//at least one line completed
+-				TriggerFx(18,0xc0,true);
++				PlayFx(18,0xc0,true);
+ 			}
+ 			
+ 			
+@@ -2221,7 +2286,7 @@
+ 					fillFieldLine(y,0);
+ 				}
+ 				
+-				TriggerFx(10,0xa0,true);
++				PlayFx(10,0xa0,true);
+ 
+ 	
+ 
+@@ -2251,7 +2316,7 @@
+ 						fx=22+fields[f].backToBack-1;
+ 						if(fx>25)fx=25;
+ 
+-						TriggerFx(fx,0xff,true);
++						PlayFx(fx,0xff,true);
+ 
+ 						startAnimation(ANIM_BACK_TO_BACK);
+ 					}
+@@ -2405,10 +2470,11 @@
+ 	f2=f^1;
+ 
+ 	fields[f].gameOver=true;
++	if(demoMode) return;
+ 	cpuRecordMatchResult();
+ 	
+ 	StopSong();
+-	TriggerFx(21,0xff,true);
++	PlayFx(21,0xff,true);
+ 	
+ 	WaitVsyncAndProcessAnimations(50);
+ 

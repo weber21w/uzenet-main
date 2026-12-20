@@ -1,8 +1,8 @@
 # UzeSpy
 
 UzeSpy is the UzeNet chat/game-setup front-end for Uzebox. This checkpoint
-includes the embedded **Radio** tab and a **global ROM updater** under Settings.
-Both use the same UzeNet room connection.
+includes **Radio**, live **Rooms**, and the official **ROMs** update/play catalog.
+All use the same UzeNet room connection.
 
 - `RADIO_INTEGRATION.md` — radio controls, mixer, UART and SPI layout.
 - `GLOBAL_ROM_UPDATER.md` — tunnel-5 official catalog, fixed SD slots and journaled recovery-safe update flow.
@@ -28,6 +28,78 @@ and saved server tunnel. The account needs Radio and updater permissions.
 The updater uses the current 32-bit transfer format, including the complete
 8,514,048-byte UN_TOOL.UZE. Radio uses protocol v5. The two feature documents
 above describe current behavior; the pass notes below are historical.
+
+## Current matchmaking and official ROM launcher (build 7)
+
+Rooms now queries the shared UART-v4/relay matches used by SFA2, Barbarian,
+MegaDoom, Joust, KittyBros, Gauntlet and other current games. The legacy RSVP
+list/join protocol has been removed from UzeSpy. There is no fallback to it.
+The matching server changes in `custom-firmware/server/un_browser.inc` and
+`uzenet-room` must be deployed with this ROM; an older server cannot answer the
+new versioned discovery requests. No live service was changed by this update.
+
+The list shows WAITING, JOINABLE, RUNNING, FULL or SYNCING according to the
+current match's admission policy. Two-player fighting sessions cannot be joined
+once running. Drop-in games remain joinable while there is room; MegaDoom can
+also replace server bots. KittyBros still requires all four participants.
+Only public matches in the caller's browser pool are listed. Private room codes,
+gameplay tickets, keys and peer addresses are never sent to UzeSpy.
+
+- Rooms: Up/Down selects a row; Start asks the server to select that exact
+  match; Start again on the marked row verifies and flashes its official SD ROM.
+- Selecting is a launch choice, **not a seat reservation**. The real game claims
+  its seat on entry. A room may fill, close or change state before then.
+- The choice follows the console's certificate across ROM/TLS reload. The next
+  game OPEN is constrained to the selected match and matching game build,
+  difficulty/map and room settings. Incompatible settings, a full/closed match,
+  or expiration fail instead of joining or creating another match. Choose the
+  matching online mode/settings in the launched game. No game ROM was changed.
+- Choices last 120 seconds on the server. UzeSpy expires its play shortcut after
+  100 seconds. Select again if needed. Booting a different game clears the hint.
+- Y refreshes, clearing the local choice marker. Room lists refresh every five
+  seconds until a match is selected. All 32 current server match slots fit.
+- Keyboard: Up/Down selects, Enter selects/plays, R/F5 refreshes, Tab changes tabs.
+- ROMs: shows the shared official catalog's names and filenames. Start checks/
+  updates a preallocated SD slot, A plays it, Y refreshes. Keyboard: Enter/P/R.
+  Launch requires a matching catalog ROM identity; no filename is guessed from
+  a matchmaking identifier. Missing/unmapped files stop with a status message.
+
+Discovery uses tunnel 3 with `un_browser.h` version 1: LIST/SELECT `20`/`21`,
+replies `A0`/`A1`, echoed request IDs, paged lists and full eight-byte match IDs.
+The 20-byte public record is match[8], game[8], state, humans, slots, bots.
+Old opcodes `01`/`03` and replies `81`/`83` are not used or accepted by Rooms.
+The server keeps its old handler for the separately scheduled removal review.
+
+After login UzeSpy automatically loads the official catalog, supporting all 512
+entries and the current 16-bit catalog indices. Before flashing it requires a
+complete catalog, Bootlib 5.0.06+, exact file size and full-file CRC32, and a valid
+UZE program header within the 61,440-byte application area. Radio is stopped and
+its muted mixer buffer supplies SD scratch space. The resident loader initializes
+its own FAT state and starts at the resolved file cluster, retaining fragmented
+file support. Appended dependencies remain on SD. GET uses the current server's
+25-byte offset/window/rate request with bounded 64 KiB windows.
+
+The catalog occupies bank 0 `0x6800..0xE7FF`; completion is at `0x5840`. Current
+match records/state occupy `0x5900..0x5B8A`. Radio/update staging stays in bank 1.
+Build 7 uses 61,296 bytes of flash with 655 bytes of linked SRAM headroom. The
+640-byte SRAM reserve and resident-bootloader flash limit are enforced.
+
+Validation:
+
+- `make host-test` in `default/`: current wire version/request IDs, state checks,
+  stale/legacy replies, paging, expiry, timeout, reconnect, official catalog,
+  updater and Radio regression tests.
+- `make test-un-browser` in `uzenet-room`: discovery of six current game profiles,
+  pagination, authorization, guest pool/private-room isolation, exact-match real
+  OPEN handoff, idempotent retry, and full/closed/expired/incompatible failures.
+- `python3 tests/test_rooms_ui.py EMULATOR EMULATOR_SOURCE`: AVR room rendering,
+  controllers, official names, and real resident bootlib flash/restart with SD
+  fixtures. Evidence is in `build/uzespy-rooms-ui/`.
+
+Discovery/handoff policy tests use the actual server implementation with isolated
+client/match fixtures. Emulator tests inject public records; they do not exercise
+live authenticated networking. Physical hardware and a full live UzeSpy-to-game
+session remain unvalidated.
 
 ## Pass 2 build result and network pump
 
@@ -115,10 +187,10 @@ Ping/PONG liveness traffic.
 
 After each authenticated connection UzeSpy sends one compact updater CHECK for
 `UZESPY00` and its compiled build. This feeds the server dashboard's client-build
-visibility; if a newer official UzeSpy exists, Settings reports that an update is
+visibility; if a newer official UzeSpy exists, ROMs reports that an update is
 available.
 
-The Settings ROM updater uses official Room tunnel 5 and the same catalog
+The ROMs updater uses official Room tunnel 5 and the same catalog
 managed by the UzeNet admin website. `make updater-sd` creates `UZESPY.UZE`,
 `UZRECOVR.UZE`, and `UZUPD.JRN`; keep all three on the card so an interrupted
 install can finish forward without network access.
@@ -159,3 +231,15 @@ server checkout records successful certificate authentication as account 1001,
 errors. The screenshot shows `NET online`. Final linked sizes: 59,928 bytes of
 program and 3,428 bytes of static SRAM (668 bytes headroom). The Linux/WSL test
 used the current emulator; hardware connectivity has not been retested.
+
+Build 6 refreshes the monochrome interface: a simpler navigation bar, spaced
+game rows, aligned library headings, and station-focused radio favorites.
+Radio buffer counters remain internal; the main screen shows station and track
+instead of transport diagnostics.
+
+Control hints use parentheses for joypad buttons, such as `(A)`, and square
+brackets for physical keyboard keys, such as `[P]`. The compact on-screen
+keyboard legend abbreviates Start/Select as `(ST)` / `(SEL)`.
+
+Keyboard shortcut hints stay hidden until a keyboard poll supplies a decoded key
+or modifier. Detection lasts until the app restarts; joypad hints remain visible.

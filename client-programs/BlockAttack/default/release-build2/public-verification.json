@@ -1,0 +1,19 @@
+{
+  "id": 5,
+  "room_rom_id": "BLKATK01",
+  "build": 2,
+  "title": "Block Attack Net",
+  "version": "2026-10-24 build 2",
+  "description": "Two-player Block Attack with online UzeNet play.",
+  "release_notes": "Local controls and each player's board advance immediately, independently of network round trips. Reliable owner records reproduce the opponent board and verify state fingerprints. Incoming normal/gray garbage retains its attack pipeline and is applied on the recipient's recorded timeline. Tested one-field local cursor response in two native emulators, continued local play with a peer paused for 30 fields, matching board fingerprints, and rematching. Includes original graphics, music, mouse support and local versus. Both consoles require build 2 and provisioned UART-v4 firmware at 115200 baud. Physical hardware and browser timing remain unverified.",
+  "file_name": "BlockAttackNet.uze",
+  "file_size": 61832,
+  "sha256": "8b2ed50013d894970522c1fb607b0064feb7017965f5a17246bb0eab1474447e",
+  "published": true,
+  "created_at": 1792685915,
+  "updated_at": 1792884429,
+  "room_rom_id_hex": "424C4B41544B3031",
+  "download_url": "/api/roms/5/download",
+  "lookup_url": "/api/roms/by-id/424C4B41544B3031",
+  "updater_compatible": true
+}

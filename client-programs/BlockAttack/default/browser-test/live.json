@@ -1,0 +1,421 @@
+{
+  "room": "B0527335",
+  "samples": [
+    [
+      {
+        "time": 13891.5,
+        "video": 729,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 64,
+        "sent": 48,
+        "received": 56,
+        "played": 56,
+        "uart": [
+          177,
+          38,
+          0,
+          81
+        ],
+        "metrics": {
+          "sent": 1930,
+          "received": 1978,
+          "packetsSent": 63,
+          "packetsReceived": 60
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      },
+      {
+        "time": 7852.799999982119,
+        "video": 401,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 71,
+        "sent": 64,
+        "received": 48,
+        "played": 48,
+        "uart": [
+          177,
+          212,
+          0,
+          111
+        ],
+        "metrics": {
+          "sent": 1459,
+          "received": 1466,
+          "packetsSent": 63,
+          "packetsReceived": 59
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      }
+    ],
+    [
+      {
+        "time": 15443.59999999404,
+        "video": 822,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 157,
+        "sent": 112,
+        "received": 136,
+        "played": 136,
+        "uart": [
+          177,
+          8,
+          0,
+          41
+        ],
+        "metrics": {
+          "sent": 3425,
+          "received": 3619,
+          "packetsSent": 127,
+          "packetsReceived": 120
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      },
+      {
+        "time": 9397.199999988079,
+        "video": 494,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 164,
+        "sent": 144,
+        "received": 104,
+        "played": 104,
+        "uart": [
+          177,
+          180,
+          128,
+          2
+        ],
+        "metrics": {
+          "sent": 2978,
+          "received": 3037,
+          "packetsSent": 125,
+          "packetsReceived": 119
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      }
+    ],
+    [
+      {
+        "time": 16477.59999999404,
+        "video": 884,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 219,
+        "sent": 168,
+        "received": 192,
+        "played": 192,
+        "uart": [
+          177,
+          144,
+          128,
+          2
+        ],
+        "metrics": {
+          "sent": 4364,
+          "received": 4622,
+          "packetsSent": 169,
+          "packetsReceived": 162
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      },
+      {
+        "time": 10428.90000000596,
+        "video": 556,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 226,
+        "sent": 200,
+        "received": 160,
+        "played": 160,
+        "uart": [
+          177,
+          62,
+          0,
+          174
+        ],
+        "metrics": {
+          "sent": 3926,
+          "received": 4051,
+          "packetsSent": 168,
+          "packetsReceived": 161
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      }
+    ],
+    [
+      {
+        "time": 17499.69999998808,
+        "video": 945,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 279,
+        "sent": 216,
+        "received": 248,
+        "played": 248,
+        "uart": [
+          177,
+          8,
+          0,
+          41
+        ],
+        "metrics": {
+          "sent": 5170,
+          "received": 5521,
+          "packetsSent": 210,
+          "packetsReceived": 201
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      },
+      {
+        "time": 11460.59999999404,
+        "video": 617,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 286,
+        "sent": 256,
+        "received": 208,
+        "played": 206,
+        "uart": [
+          177,
+          191,
+          128,
+          132
+        ],
+        "metrics": {
+          "sent": 4825,
+          "received": 4996,
+          "packetsSent": 207,
+          "packetsReceived": 200
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      }
+    ],
+    [
+      {
+        "time": 18556.80000001192,
+        "video": 1008,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 342,
+        "sent": 264,
+        "received": 288,
+        "played": 288,
+        "uart": [
+          177,
+          139,
+          0,
+          160
+        ],
+        "metrics": {
+          "sent": 6077,
+          "received": 6455,
+          "packetsSent": 254,
+          "packetsReceived": 246
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      },
+      {
+        "time": 12497.59999999404,
+        "video": 680,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 349,
+        "sent": 296,
+        "received": 256,
+        "played": 256,
+        "uart": [
+          177,
+          64,
+          128,
+          1
+        ],
+        "metrics": {
+          "sent": 5679,
+          "received": 5949,
+          "packetsSent": 253,
+          "packetsReceived": 244
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      }
+    ],
+    [
+      {
+        "time": 19577.30000001192,
+        "video": 1069,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 402,
+        "sent": 312,
+        "received": 336,
+        "played": 336,
+        "uart": [
+          177,
+          8,
+          128,
+          160
+        ],
+        "metrics": {
+          "sent": 6920,
+          "received": 7375,
+          "packetsSent": 300,
+          "packetsReceived": 292
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      },
+      {
+        "time": 13530.299999982119,
+        "video": 742,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 411,
+        "sent": 344,
+        "received": 304,
+        "played": 304,
+        "uart": [
+          177,
+          191,
+          128,
+          2
+        ],
+        "metrics": {
+          "sent": 6552,
+          "received": 6865,
+          "packetsSent": 297,
+          "packetsReceived": 288
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      }
+    ],
+    [
+      {
+        "time": 21057,
+        "video": 1157,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 489,
+        "sent": 368,
+        "received": 416,
+        "played": 410,
+        "uart": [
+          177,
+          193,
+          0,
+          121
+        ],
+        "metrics": {
+          "sent": 8164,
+          "received": 8746,
+          "packetsSent": 359,
+          "packetsReceived": 348
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      },
+      {
+        "time": 15018,
+        "video": 831,
+        "frontend": 1,
+        "error": 0,
+        "phase": 5,
+        "failed": 0,
+        "captured": 499,
+        "sent": 424,
+        "received": 360,
+        "played": 360,
+        "uart": [
+          177,
+          123,
+          0,
+          180
+        ],
+        "metrics": {
+          "sent": 7834,
+          "received": 8192,
+          "packetsSent": 355,
+          "packetsReceived": 345
+        },
+        "status": "Online â€” match connected. Keep this tab visible during play."
+      }
+    ],
+    [
+      {
+        "time": 22090.40000000596,
+        "video": 1218,
+        "frontend": 0,
+        "error": 3,
+        "phase": 0,
+        "failed": 1,
+        "captured": 496,
+        "sent": 368,
+        "received": 416,
+        "played": 416,
+        "uart": [
+          177,
+          209,
+          128,
+          2
+        ],
+        "metrics": {
+          "sent": 8257,
+          "received": 8869,
+          "packetsSent": 364,
+          "packetsReceived": 352
+        },
+        "status": "Online â€” ready for another match. Select UzeNet in your game."
+      },
+      {
+        "time": 16040,
+        "video": 892,
+        "frontend": 0,
+        "error": 3,
+        "phase": 0,
+        "failed": 0,
+        "captured": 509,
+        "sent": 432,
+        "received": 368,
+        "played": 366,
+        "uart": [
+          177,
+          146,
+          16,
+          3
+        ],
+        "metrics": {
+          "sent": 7988,
+          "received": 8360,
+          "packetsSent": 363,
+          "packetsReceived": 352
+        },
+        "status": "Online â€” ready for another match. Select UzeNet in your game."
+      }
+    ]
+  ]
+}

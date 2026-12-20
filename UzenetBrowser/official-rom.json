@@ -1,0 +1,10 @@
+{
+  "room_rom_id": "UZWEB001",
+  "title": "Uzenet Browser",
+  "file_name": "UZEBROWS.UZE",
+  "build": 4,
+  "version": "0.3.0",
+  "release_date": "2026-12-15",
+  "description": "Server-assisted Uzebox web browsing with 64-column text and eight-color pictures.",
+  "release_notes": "Speeds partial text redraws by touching only affected SPI RAM bytes and packing glyphs without per-pixel loops. The matching server sends changed text spans, uses 26 page-content rows, clears new pages in one command, and handles standalone/inline SVG pictures and documents without an HTML body. Guest and account browsing, simultaneous joypad/mouse/UzeBus input, inline color previews and connection logging remain available. One padded UZE contains all SD assets. Physical hardware qualification remains pending."
+}

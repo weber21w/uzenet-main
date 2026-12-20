@@ -1,0 +1,27 @@
+Megatris AI16 - two-ply strategic CPU
+======================================
+
+- Replaced the locally greedy one-piece CPU planner with an incremental two-ply
+  beam search. The first ply retains the best 8 resulting boards; each retained
+  board then searches every conventional placement of the following piece.
+- HOLD is a full first-ply branch. An empty HOLD correctly accounts for consuming
+  NEXT immediately (ply two becomes NEXT+1); an occupied HOLD searches the held
+  tetromino and preserves the current piece in HOLD.
+- Uses PeekPiece(0/1/2) plus post-HOLD state for tail viability, so the three-piece
+  deterministic queue now affects planning instead of only the UI.
+- Three strategy modes are selected from current stack height:
+    BUILD     <= 10 rows: preserve one clean Tetris well and avoid small clears.
+    BALANCED  11..14:    mix stack quality, attack, and defensive cancellation.
+    SURVIVE   >= 15:     flatten aggressively, clear lines, and avoid top-out.
+- The evaluator models the actual non-T-spin VS attack table, incoming-garbage
+  cancellation, and back-to-back Tetris bonus. Breaking a B2B chain with a small
+  clear is discouraged unless survival mode makes clearing more important.
+- T-spin planning/reachability is intentionally deferred. The CPU remains a
+  conventional drop/rotation planner in this pass.
+- Planning speed and visible controller speed are independent. Skill 1..9 uses
+  action cadences of 8,7,6,5,4,4,3,3,2 video fields per input, while the planner
+  may use up to skill*6 fast candidate work units whenever spare field time exists.
+- AI11's GetVsyncCounter() hard deadline remains authoritative in both plies.
+  Any placement interrupted by VSync is discarded and retried next field.
+- If gravity makes a planned rotation/move unreachable before execution, the CPU
+  abandons the route and replans instead of forcing a bad lock.

@@ -8,6 +8,7 @@
 #include "Network.h"
 #include "Radio.h"
 #include "RomUpdater.h"
+#include "RomBoot.h"
 #include "UzeSpy.h"
 
 #define RU_BANK                 1u
@@ -15,9 +16,11 @@
 #define RU_CHUNK_MAX            64u
 #define RU_MAX_BYTES            16777216UL
 #define RU_RECORD_BYTES         64u
-#define RU_CATALOG_BASE         0x4800u
+#define RU_CATALOG_BASE         0x6800u
 #define RU_STATUS_BASE          0x5800u
 #define RU_STATUS_BYTES         64u
+
+#define RU_CATALOG_STATE       (RU_STATUS_BASE + RU_STATUS_BYTES)
 
 #define RU_ID_OFF               0u
 #define RU_BUILD_OFF            8u
@@ -78,8 +81,8 @@ extern unsigned char sound_enabled;
 static FATFS ru_fs;
 static u8 ru_available;
 static u8 ru_spi_banks;
-static u8 ru_count;
-static u8 ru_selected;
+static u16 ru_count;
+static u16 ru_selected;
 static u8 ru_mode;
 static u32 ru_received;
 static u32 ru_image_size;
@@ -97,7 +100,7 @@ typedef struct {
     u32 size;
 } ru_journal_t;
 
-static u16 rec_base(u8 index)
+static u16 rec_base(u16 index)
 {
     return (u16)(RU_CATALOG_BASE + (u16)index * RU_RECORD_BYTES);
 }
@@ -130,17 +133,11 @@ static void mem_put32(u8 *p, u32 v)
     p[3] = (u8)(v >> 24);
 }
 
-static u32 rec_u32(u8 index, u8 off)
-{
-    u16 p = (u16)(rec_base(index) + off);
-    u32 v = (u32)SpiRamReadU8(US_SPIRAM_BANK, p);
-    v |= (u32)SpiRamReadU8(US_SPIRAM_BANK, (u16)(p + 1u)) << 8;
-    v |= (u32)SpiRamReadU8(US_SPIRAM_BANK, (u16)(p + 2u)) << 16;
-    v |= (u32)SpiRamReadU8(US_SPIRAM_BANK, (u16)(p + 3u)) << 24;
-    return v;
+static u32 rec_u32(u16 index, u8 off){
+    return net_le32((u16)(rec_base(index)+off));
 }
 
-static void rec_put_u32(u8 index, u8 off, u32 v)
+static void rec_put_u32(u16 index, u8 off, u32 v)
 {
     u16 p = (u16)(rec_base(index) + off);
     for(u8 i = 0; i < 4u; i++){
@@ -538,11 +535,10 @@ static u8 send_get_selected(void)
     buf[0] = RU_CMD_GET;
     for(u8 i = 0u; i < 8u; ++i) buf[1u + i] = (u8)id[i];
     mem_put32(buf + 9u, build);
-    u8 length=13u;
-    if(ru_image_size>RU_IMAGE_BYTES){
-        mem_put32(buf+13u,ru_received); mem_put32(buf+17u,65536UL); length=21u;
-    }
-    if(!Uzenet_TrySendTunnelFrame(US_TUNNEL_ROMS, buf, length)){
+    mem_put32(buf+13u,ru_received);
+    mem_put32(buf+17u,65536UL);
+    mem_put32(buf+21u,0u); /* Current server's default paced transfer rate. */
+    if(!Uzenet_TrySendTunnelFrame(US_TUNNEL_ROMS, buf, 25u)){
         set_status_P(PSTR("NETWORK BUSY - PRESS START AGAIN"));
         return 0u;
     }
@@ -605,6 +601,7 @@ void RomUpdater_Init(u8 banks)
     ru_spi_banks = banks;
     ru_available = (banks >= 2u);
     ru_count = 0u;
+    SpiRamWriteU8(US_SPIRAM_BANK,RU_CATALOG_STATE,0u);
     ru_selected = 0u;
     ru_mode = RU_MODE_IDLE;
     ru_received = ru_written = ru_image_size = 0u;
@@ -662,10 +659,10 @@ u8 RomUpdater_RecoverPending(void)
 
 u8 RomUpdater_Available(void) { return ru_available; }
 u8 RomUpdater_OwnsBank1(void) { return (ru_mode != RU_MODE_IDLE); }
-u8 RomUpdater_Count(void) { return ru_count; }
-u8 RomUpdater_Selected(void) { return ru_selected; }
+u16 RomUpdater_Count(void) { return ru_count; }
+u16 RomUpdater_Selected(void) { return ru_selected; }
 
-u8 RomUpdater_State(u8 index)
+u8 RomUpdater_State(u16 index)
 {
     if(index >= ru_count) return US_ROM_STATE_UNKNOWN;
     return SpiRamReadU8(US_SPIRAM_BANK, (u16)(rec_base(index) + RU_STATE_OFF));
@@ -680,13 +677,13 @@ u8 RomUpdater_Progress(void)
     return (u8)((ru_received * 100UL) / ru_image_size);
 }
 
-void RomUpdater_CopyLabel(u8 index, char *dst, u8 cap)
+void RomUpdater_CopyLabel(u16 index, char *dst, u8 cap)
 {
     if(index >= ru_count){ if(dst != NULL && cap != 0u) *dst = '\0'; return; }
     copy_text((u16)(rec_base(index) + RU_LABEL_OFF), dst, cap);
 }
 
-void RomUpdater_CopyFilename(u8 index, char *dst, u8 cap)
+void RomUpdater_CopyFilename(u16 index, char *dst, u8 cap)
 {
     if(index >= ru_count){ if(dst != NULL && cap != 0u) *dst = '\0'; return; }
     copy_text((u16)(rec_base(index) + RU_FILENAME_OFF), dst, cap);
@@ -701,7 +698,7 @@ void RomUpdater_MoveSelection(s8 delta)
 {
     if(ru_count == 0u || ru_mode != RU_MODE_IDLE) return;
     if(delta < 0){ if(ru_selected != 0u) ru_selected--; }
-    else if(delta > 0 && (u8)(ru_selected + 1u) < ru_count) ru_selected++;
+    else if(delta > 0 && (u16)(ru_selected + 1u) < ru_count) ru_selected++;
 }
 
 u8 RomUpdater_CheckSelf(u32 local_build)
@@ -715,17 +712,76 @@ u8 RomUpdater_CheckSelf(u32 local_build)
     return Uzenet_TrySendTunnelFrame(US_TUNNEL_ROMS, buf, sizeof(buf));
 }
 
-void RomUpdater_Refresh(void)
+u8 RomUpdater_RequestCatalog(void)
 {
     const u8 cmd = RU_CMD_CATALOG;
-    if(!ru_available || ru_mode != RU_MODE_IDLE) return;
+    if(!ru_available || ru_mode != RU_MODE_IDLE) return 0u;
     if(Uzenet_TrySendTunnelFrame(US_TUNNEL_ROMS, &cmd, 1u)){
+        SpiRamWriteU8(US_SPIRAM_BANK,RU_CATALOG_STATE,0u);
         ru_count = 0u;
         ru_selected = 0u;
         set_status_P(PSTR("LOADING OFFICIAL ROM CATALOG..."));
+        return 1u;
     }else{
         set_status_P(PSTR("NETWORK BUSY - PRESS Y AGAIN"));
     }
+    return 0u;
+}
+
+void RomUpdater_Refresh(void){ (void)RomUpdater_RequestCatalog(); }
+
+u8 RomUpdater_CatalogReady(void){
+    return SpiRamReadU8(US_SPIRAM_BANK,RU_CATALOG_STATE)==1u;
+}
+
+u16 RomUpdater_FindRom(const char rom[8]){
+    if(RomUpdater_CatalogReady()) for(u16 i=0;i<ru_count;i++){
+        u8 j=0;
+        while(j<8u && SpiRamReadU8(US_SPIRAM_BANK,rec_base(i)+j)==(u8)rom[j]) j++;
+        if(j==8u) return i;
+    }
+    return 65535u;
+}
+
+void RomUpdater_LaunchSelection(void){
+    char filename[13];
+    u32 crc;
+    UINT read=0;
+    u8 *buf=(u8 *)mix_buf;
+    if(ru_mode!=RU_MODE_IDLE) return;
+    if(!RomUpdater_CatalogReady() || ru_selected>=ru_count){
+        set_status_P(PSTR("Y LOADS OFFICIAL CATALOG")); return;
+    }
+    if(!RomBoot_Available()){
+        set_status_P(PSTR("BOOTLIB 5.0.06+ REQUIRED")); return;
+    }
+    selected_filename(filename);
+    if(!valid_target(filename) || !updater_claim_mode(RU_MODE_RECOVERY)) return;
+    u32 size=rec_u32(ru_selected,RU_SIZE_OFF);
+    set_status_P(PSTR("VERIFYING ROM FOR PLAY"));
+    if(!file_crc(filename,size,&crc,0u)) goto failed;
+    if(crc!=rec_u32(ru_selected,RU_CRC_OFF)){
+        set_status_P(PSTR("ROM DIFFERS - START UPDATES")); goto failed;
+    }
+    /* Rewind and validate the UZE header. The resident loader flashes only its
+     * declared program; appended dependencies stay in the original SD file. */
+    if(pf_lseek(0)!=FR_OK || pf_read(buf,16u,&read)!=FR_OK || read!=16u ||
+       memcmp_P(buf,PSTR("UZEBOX"),6u) || !mem_le32(buf+8u) || mem_le32(buf+8u)>61440UL){
+        set_status_P(PSTR("INVALID UZE HEADER")); goto failed;
+    }
+    /* Fully drain the pending radio stop before entering the resident loader.
+     * Its FAT state is built independently; only PFs file cluster is reused. */
+    if(!RomBoot_Start(ru_fs.org_clust,buf)) set_status_P(PSTR("BOOTLIB SD FAILED"));
+failed:
+    updater_release();
+}
+
+void RomUpdater_LaunchRom(const char rom[8]){
+    u16 index=RomUpdater_FindRom(rom);
+    if(index==65535u){ set_status_P(PSTR("GAME NOT IN CATALOG - Y REFRESH")); return; }
+    if(ru_mode!=RU_MODE_IDLE) return;
+    ru_selected=index;
+    RomUpdater_LaunchSelection();
 }
 
 /* Recovery pins the exact build/CRC/size from the journal, even when a newer
@@ -861,17 +917,18 @@ void RomUpdater_OnTunnelFrameSpi(u16 src, u8 len)
     }
 
     if(op == RU_MSG_ENTRY){
-        if(ru_mode != RU_MODE_IDLE || len < 25u) return;
-        u8 index = SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 1u));
-        u8 fn = SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 23u));
-        u8 lab = SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 24u));
-        u16 payload_end = (u16)(25u + fn + lab);
-        u32 size = net_le32((u16)(src + 15u));
+        if(ru_mode != RU_MODE_IDLE || len < 26u) return;
+        u16 index = (u16)SpiRamReadU8(UN_SPIRAM_BANK,src+1u) | ((u16)SpiRamReadU8(UN_SPIRAM_BANK,src+2u)<<8);
+        u8 fn = SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 24u));
+        u8 lab = SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 25u));
+        u16 payload_end = (u16)(26u + fn + lab);
+        u32 size = net_le32((u16)(src + 16u));
+        if(index!=ru_count){ SpiRamWriteU8(US_SPIRAM_BANK,RU_CATALOG_STATE,2u); return; }
         if(index >= US_ROM_MAX_ENTRIES || fn == 0u || fn > 12u || lab > 32u || payload_end != len ||
-           size < RU_IMAGE_BYTES || size > RU_MAX_BYTES) return;
+           size < RU_IMAGE_BYTES) return;
 
         char filename[13];
-        for(u8 i=0; i<fn; ++i) filename[i]=(char)SpiRamReadU8(UN_SPIRAM_BANK,src+25u+i);
+        for(u8 i=0; i<fn; ++i) filename[i]=(char)SpiRamReadU8(UN_SPIRAM_BANK,src+26u+i);
         filename[fn]='\0';
         if(!valid_target(filename)) return;
         u16 base = rec_base(index);
@@ -879,13 +936,13 @@ void RomUpdater_OnTunnelFrameSpi(u16 src, u8 len)
             SpiRamWriteU8(US_SPIRAM_BANK, (u16)(base + i), 0u);
         for(u8 i = 0; i < 8u; i++)
             SpiRamWriteU8(US_SPIRAM_BANK, (u16)(base + RU_ID_OFF + i),
-                          SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 3u + i)));
+                          SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 4u + i)));
 
-        rec_put_u32(index, RU_BUILD_OFF, net_le32((u16)(src + 11u)));
+        rec_put_u32(index, RU_BUILD_OFF, net_le32((u16)(src + 12u)));
         rec_put_u32(index, RU_SIZE_OFF, size);
-        rec_put_u32(index, RU_CRC_OFF, net_le32((u16)(src + 19u)));
+        rec_put_u32(index, RU_CRC_OFF, net_le32((u16)(src + 20u)));
         SpiRamWriteU8(US_SPIRAM_BANK, (u16)(base + RU_FLAGS_OFF),
-                      SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 2u)));
+                      SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 3u)));
 
         SpiRamWriteFrom(US_SPIRAM_BANK,base+RU_FILENAME_OFF,filename,fn+1u);
 
@@ -893,19 +950,21 @@ void RomUpdater_OnTunnelFrameSpi(u16 src, u8 len)
         if(keep >= RU_LABEL_BYTES) keep = (u8)(RU_LABEL_BYTES - 1u);
         for(u8 i = 0; i < keep; i++)
             SpiRamWriteU8(US_SPIRAM_BANK, (u16)(base + RU_LABEL_OFF + i),
-                          SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 25u + fn + i)));
+                          SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 26u + fn + i)));
 
-        if(index >= ru_count) ru_count = (u8)(index + 1u);
+        if(index >= ru_count) ru_count = (u16)(index + 1u);
         return;
     }
 
     if(op == RU_MSG_LIST_END){
         if(ru_mode == RU_MODE_IDLE){
-            if(len == 2u){
-                u8 n = SpiRamReadU8(UN_SPIRAM_BANK, (u16)(src + 1u));
-                if(n > US_ROM_MAX_ENTRIES) n = US_ROM_MAX_ENTRIES;
-                if(n < ru_count) ru_count = n;
+            if(len!=3u || ((u16)SpiRamReadU8(UN_SPIRAM_BANK,src+1u) |
+               ((u16)SpiRamReadU8(UN_SPIRAM_BANK,src+2u)<<8))!=ru_count ||
+               SpiRamReadU8(US_SPIRAM_BANK,RU_CATALOG_STATE)==2u){
+                SpiRamWriteU8(US_SPIRAM_BANK,RU_CATALOG_STATE,0u);
+                set_status_P(PSTR("INCOMPLETE CATALOG - Y RETRY")); return;
             }
+            SpiRamWriteU8(US_SPIRAM_BANK,RU_CATALOG_STATE,1u);
             if(ru_selected >= ru_count) ru_selected = 0u;
             set_status_P(PSTR("CATALOG READY - START CHECKS/UPDATES"));
         }

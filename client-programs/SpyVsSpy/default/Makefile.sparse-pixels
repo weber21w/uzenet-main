@@ -1,0 +1,15 @@
+# Isolated pixel-kernel qualification. The normal game Makefile is unchanged.
+.DEFAULT_GOAL := all
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+EMULATOR ?= ../../../../cuzebox-ex/cuzebox
+.PHONY: all test
+all:
+	$(PYTHON) ../tools/assets.py
+	$(PYTHON) ../tools/check_sparse_pixel_kernel.py --build-only --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+test:
+	$(PYTHON) ../tools/assets.py
+	$(PYTHON) ../tools/check_sparse_pixel_kernel.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"

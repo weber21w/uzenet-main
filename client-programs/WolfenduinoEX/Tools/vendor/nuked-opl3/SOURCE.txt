@@ -1,0 +1,3 @@
+https://github.com/nukeykt/Nuked-OPL3
+Commit: 765ec962e473aeb767e4cba74ffdc8f588ffbfe8
+Unmodified offline rendering dependency; not linked into AVR ROM.

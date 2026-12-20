@@ -1,0 +1,6 @@
+{
+  "before_sha256": "e03023241c8717986945777639691764608424ea9d4d06a367d3e4f0eb509f06",
+  "after_sha256": "acbd0efedbbed0908ec7b4ad09210305226b1f8163648d637face8dc4f929b42",
+  "permission": "browser.use",
+  "migration": "browser_defaults_v1"
+}

@@ -1,0 +1,10 @@
+{
+  "source": "audio/menu.mp3",
+  "source_sha256": "9d3d129f51418ef5870472daa16eff6af7080a19628601deeaeceeb3d33bf3c4",
+  "samples": 659080,
+  "rate": 15180,
+  "duration": 43.417654808959156,
+  "segments": 3,
+  "decoded_peak": 65,
+  "packed_sha256": "0d3577466a2c2ceacd36feee6c78063708de69c5b28d1a207ed927fb167f232d"
+}

@@ -1,0 +1,6 @@
+Megatris follow-up fixes:
+
+1. Restored the user-supplied correctly indexed graphics.png so tile color values match Uzebox BBGGGRRR expectations again.
+2. Remapped the generated tetrisTiles[] bytes in data/graphics.inc to the corrected palette indices, preserving the compact tile set and existing RLE maps.
+3. Pause menu APR/DAS values now render one tile farther right, and the numeric values are drawn before the labels so leading-zero output can no longer stomp the text.
+4. The Makefile still contains the graphics gconvert rule so normal asset regeneration remains in the build.

@@ -8,6 +8,7 @@ from test_enrollment_ca_overlap_e2e import (
 )
 from account_store import AccountStore
 from enroll_protocol import unpack_response
+import signup_terms
 
 
 def run(root):
@@ -33,7 +34,11 @@ def run(root):
             assert len(response) == 61
             (root/'guest-start.bin').write_bytes(response)
             token = response[18:].decode('ascii')
-            payload = tls_request(port, tls/'enroll-ca.crt', 'UZPAIR2 '+token)
+            # Persistent guest accounts need the service agreement first.
+            refused = unpack_response(tls_request(port, tls/'enroll-ca.crt', 'UZPAIR2 '+token))
+            assert refused['status'] != 0 and 'AGREE' in refused['message'], refused
+            with store.connect() as db: db.execute('UPDATE device_pairing SET next_poll=0')
+            payload = tls_request(port, tls/'enroll-ca.crt', 'UZPAIR2 '+token+' AGREE:'+signup_terms.VERSION)
             result = unpack_response(payload)
             assert result['status'] == 0 and result['display_name'].startswith('Guest')
             (root/'guest-credential.bin').write_bytes(payload)

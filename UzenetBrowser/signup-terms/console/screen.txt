@@ -1,0 +1,25 @@
+                                                                                      
+  UzeNet agreement: 2026-12-14-v1                                                     
+                                                                                      
+  UzeNet is an open-source, community-run project provided for fun,                   
+  learning, and recreational use.                                                     
+                                                                                      
+  I agree not to use UzeNet for unlawful, malicious, abusive,                         
+  fraudulent, or other harmful purposes. This includes unauthorized                   
+  access, attacks, harassment, spam, and misuse of third-party services.              
+                                                                                      
+  I understand and agree that network activity on or through UzeNet is                
+  logged for operating and securing the service and investigating abuse.              
+  Records may link my account and devices to connection times, IP                     
+  addresses, destinations, ports, and outcomes.                                       
+                                                                                      
+  Logging records activity and connection metadata; it does not promise               
+  capture of every packet or the contents of pages, messages, or forms.               
+  Records are subject to configured storage and retention limits, and                 
+  older records are deleted or recycled.                                              
+                                                                                      
+  Misuse may result in suspension or termination of access.                           
+                                                                                      
+  (A)[1] Agree and request certificate   (B)[2] Cancel                                
+                                                                                      
+PASS: exact disclaimer visible, explicit A acceptance, B cancellation clears prior acceptance

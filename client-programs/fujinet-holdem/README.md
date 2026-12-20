@@ -38,9 +38,11 @@ See [local setup and protocol](../../fujinet/integration/HOLDEM.md).
 Local tests cover full hands, all-in runout, hidden/revealed cards, next hand,
 leave/rejoin and eight-player chunking. The compiled ROM is tested in CUzeboxEX
 through a local UART bridge to the actual game server. Browser command-filter
-checks pass. Production browser gameplay, physical hardware and mixed play
-with original FujiNet clients remain unverified. This port is not deployed.
+checks pass. Live browser bootstrap, join and leave are verified. Physical hardware and mixed play
+with original FujiNet clients remain unverified. Published on uzenet.us on October 24, 2026.
 
 The server comes from the pinned FujiNetWIFI/servers revision in
 `fujinet/sources.json`. The AVR client uses original card tiles and the Uzebox
 kernel font, reusing the Uzebox Stud client's presentation and transport.
+
+Public release validation and limits: [release report](../../fujinet/PUBLISHED-20261024.md).

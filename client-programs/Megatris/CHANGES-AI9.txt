@@ -1,0 +1,14 @@
+NOTE: AI14 supersedes all explicit midiconv -f timing overrides; source MIDI timing is now corrected.
+
+NOTE: AI10 supersedes the AI9 -f30 conversion setting; the active Makefile now uses midiconv -f7.5 based on the subsequent playback test.
+
+Megatris AI9
+============
+
+- Removed the runtime MUSIC_STREAM_SPEED / SetSongSpeed() correction.
+- Explicitly builds with SONG_SPEED=0 so the optional speed-scaling code is compiled out.
+- Music conversion now uses MUSIC_MIDICONV_FPS=30 and passes -f$(MUSIC_MIDICONV_FPS) to midiconv for all active songs. This halves the generated STREAM delays at asset-conversion time, addressing the observed half-speed playback without runtime tempo math.
+- The recovered MIDI0 files remain faithful legacy reconstructions; `recover-midi` itself is unchanged.
+- The size target now always uses the normal AVR summary form:
+    avr-size -C --mcu=$(MCU) $(TARGET)
+  so builds print Program/Data usage rather than the generic ELF section table.

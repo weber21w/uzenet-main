@@ -1,0 +1,49 @@
+{
+  "rom": "FN_CHNCK.UZE",
+  "room_rom_id": "FNCHNCK1",
+  "build": 2,
+  "sha256": "2be8ae48943753caa472227d5a0418ea68e85169d0ad8b9f865246182a62ebbb",
+  "flash_bytes": 24756,
+  "static_sram_bytes": 3329,
+  "flash_tiles": 156,
+  "unit_tests": 15,
+  "c_python_path_comparisons": 4320,
+  "c_python_bot_decision_comparisons": 216,
+  "seeded_complete_hard_matches": [
+    2,
+    6
+  ],
+  "mixed_transport_test_turns": 100,
+  "bot_options": {
+    "seats": "per-color Human/Bot; all-bot local games allowed",
+    "difficulty": [
+      "Easy",
+      "Normal",
+      "Hard"
+    ],
+    "speed": [
+      "Fast",
+      "Normal",
+      "Slow"
+    ],
+    "online": "host-reserved bots and fill-empty/start; humans locked; shared server timer; human-only rematch readiness"
+  },
+  "avr_checks": [
+    "local seat toggles and inactive seats",
+    "Hard and speed selection",
+    "local human plus computer",
+    "six-player hotseat",
+    "draft undo and atomic three-hop turn",
+    "lost move reply recovery",
+    "host cannot replace itself with a bot",
+    "reserved P2 skipped by joining HTTP friend",
+    "mixed six-player table with AVR host, direct HTTP P3 and bots P2/P4/P5/P6",
+    "four scheduled bot turns return to human",
+    "leave"
+  ],
+  "mouse": "direct polling retained; physical hardware untested",
+  "sound": "silent Radio mixer",
+  "deployment": "not deployed; no public service changed",
+  "prior_build_backup": "default/build1-before-bot-options.zip",
+  "verified_utc": "2026-10-28T19:21:53.596261+00:00"
+}

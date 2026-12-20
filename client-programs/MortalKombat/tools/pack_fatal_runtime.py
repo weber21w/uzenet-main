@@ -5,6 +5,8 @@ the original resident bundle, so playback and all embedded addresses stay intact
 """
 import json, struct, mmap
 
+BLOCK = 512
+
 
 def generate(out):
     # The unchanged source archive is much larger than a resident bundle.
@@ -28,8 +30,8 @@ def pack_source(out,source):
         indices = []
         # Preserve 4 KiB runs: sector-level sharing causes thousands of backward
         # FAT seeks. Larger blocks keep nearly all savings with only a few seeks.
-        for start in range(0, len(data), 4096):
-            block = data[start:start+4096]
+        for start in range(0, len(data), BLOCK):
+            block = data[start:start+BLOCK]
             if block not in unique:
                 unique[block] = len(blocks)
                 blocks.extend(block[a:a+512] for a in range(0,len(block),512))
@@ -62,6 +64,6 @@ def pack_source(out,source):
                   throw_bytes=len(throws), map_bytes=cursor-len(throws),
                   shared_sectors=len(blocks), bundle_bytes=cache['bytes'],
                   saved_bytes=len(source)-len(packed), reconstructed_bundles=len(maps),
-                  sharing_block_bytes=4096)
+                  sharing_block_bytes=BLOCK)
     (out/'fatal-runtime.json').write_text(json.dumps(report, indent=2))
     return bytes(packed)

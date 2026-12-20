@@ -1,0 +1,50 @@
+Megatris AI genetic trainer - surface-shape genes
+=================================================
+
+This pass addresses an evaluator weakness exposed by long CPU-vs-CPU viewing:
+ordinary bumpiness alone measures only the sum of adjacent height differences.
+A gradual staircase and one enormous cliff can therefore receive the same
+bumpiness score even though the cliff is much more dangerous.
+
+Evaluator additions
+-------------------
+
+Three independent contour metrics are now scored in BUILD, BALANCED and SURVIVE:
+
+- HEIGHT RANGE: highest non-well column minus lowest non-well column.
+- CLIFF: for each adjacent difference d > 2, adds (d-2)^2.
+- TOWER: for an isolated column more than two cells above its highest usable
+  neighbor, adds the squared excess.
+
+A single clean EDGE Tetris well is excluded from all three metrics. The normal
+bumpiness metric is retained, so the genes can independently learn the value of
+general smoothness versus specifically avoiding huge gradients and spikes.
+
+The seeded weights are:
+
+                  range   cliff   tower
+  BUILD              90      55      40
+  BALANCED          120      75      55
+  SURVIVE           180     110      80
+
+All nine are independently mutable. This raises the trainer from 57 to 66 genes.
+The normal non-trainer AI also uses these seeded weights immediately.
+
+Trainer fitness
+---------------
+
+The settled-board quality tie-break now includes the same well-aware surface
+shape measures in addition to holes, bumpiness, max height and aggregate height:
+
+  range * 80 + cliff * 45 + tower * 35
+
+Wins remain the primary fitness criterion; board quality is only used when the
+mirrored win counts tie.
+
+EEPROM
+------
+
+The genome record version is now 2 because the gene vector grew from 57 to 66
+weights. Version-1 trainer records are intentionally not loaded into the new
+schema; the new trainer starts from the seeded AI16 weights if no valid v2 slot
+exists.

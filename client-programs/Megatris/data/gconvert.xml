@@ -1,0 +1,30 @@
+<?xml version="1.0" ?>
+<gfx-xform version="1">
+
+    <input file="../data/graphics.png" type="png" tile-width="6" tile-height="8" />
+
+    <output file="../data/graphics.inc">
+        <tiles var-name="tetrisTiles"/>
+        <maps pointers-size="16">
+            <!-- Extended three-NEXT / animation layout. The supplied sheet retains the
+                 Uzenet-era TETRIS, T-SPIN SINGLE/DOUBLE/TRIPLE and BACK-TO-BACK
+                 panels, but removes the UZENET EDITION subtitle and unused
+                 DISCONNECT icon. Include row 35 as the 28th screen row so
+                 RestoreTile covers all Mode-1 VRAM rows. -->
+            <map var-name="map_main" left="0" top="8" width="40" height="28" compression="rle"/>
+            <map var-name="map_title" left="0" top="36" width="33" height="12" compression="rle"/>
+
+            <map var-name="map_anim_tetris1" left="0" top="1" width="6" height="3" compression="rle"/>
+            <map var-name="map_anim_tetris2" left="6" top="1" width="6" height="3" compression="rle"/>
+            <map var-name="map_anim_tetris3" left="12" top="1" width="6" height="3" compression="rle"/>
+
+            <map var-name="map_anim_single" left="18" top="1" width="6" height="3" compression="rle"/>
+            <map var-name="map_anim_double" left="24" top="1" width="6" height="3" compression="rle"/>
+            <map var-name="map_anim_triple" left="30" top="1" width="6" height="3" compression="rle"/>
+
+            <map var-name="map_anim_backtoback1" left="0" top="4" width="6" height="3" compression="rle"/>
+            <map var-name="map_anim_backtoback2" left="6" top="4" width="6" height="3" compression="rle"/>
+            <map var-name="map_anim_backtoback3" left="12" top="4" width="6" height="3" compression="rle"/>
+        </maps>
+    </output>
+</gfx-xform>

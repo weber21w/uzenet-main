@@ -1,0 +1,32 @@
+# Resident native game routines; correctness is measured at gameplay frames.
+.DEFAULT_GOAL := all
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+PY65_PATH ?= $(UZEBOX_ROOT)/demos/Gauntlet/build/python
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+FRAME_HEIGHT ?= 192
+.NOTPARALLEL:
+.PHONY: all test tiles-test work-test graphics-test borders-test admission-test pool-test profile summary
+all:
+	$(PYTHON) -B ../tools/build_frame_native.py --height "$(FRAME_HEIGHT)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+test: all
+	$(PYTHON) -B ../tools/check_frame_live.py --height "$(FRAME_HEIGHT)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+tiles-test:
+	$(PYTHON) -B ../tools/check_frame_tiles.py --height "$(FRAME_HEIGHT)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --reference ../data/reference
+work-test: all
+	$(PYTHON) -B ../tools/check_frame_work.py --height "$(FRAME_HEIGHT)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+graphics-test:
+	$(PYTHON) -B ../tools/check_graphics.py --frame-batch --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+borders-test:
+	$(PYTHON) -B ../tools/check_frame_borders.py --py65-path "$(PY65_PATH)"
+admission-test:
+	$(PYTHON) -B ../tools/check_frame_admission.py --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+pool-test:
+	$(PYTHON) -B ../tools/check_frame_pool.py --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+profile: all
+	$(PYTHON) -B ../tools/profile_frame_native.py --height "$(FRAME_HEIGHT)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+summary:
+	$(PYTHON) -B ../tools/frame_evidence.py --height "$(FRAME_HEIGHT)"

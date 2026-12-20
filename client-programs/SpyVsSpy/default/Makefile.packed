@@ -1,0 +1,354 @@
+# Raw packed-row raster candidate; this is not the gameplay executable.
+.DEFAULT_GOAL := all
+.NOTPARALLEL:
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+EMULATOR ?= ../../../../cuzebox-ex/cuzebox
+REFERENCE ?= ../data/reference
+PY65_PATH ?= $(firstword $(wildcard $(UZEBOX_ROOT)/demos/Gauntlet/build/python))
+CHECK_FLAGS = --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+.PHONY: small-mainloop small-nmi small-mux small-budget small-summary
+small-mainloop: assets
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 0 --stop 250 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 250 --stop 500 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 500 --stop 750 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 750 --stop 1000 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1000 --stop 1064 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1064 --stop 1065 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1065 --stop 1066 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1066 --stop 1067 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1067 --stop 1068 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1068 --stop 1069 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1069 --stop 1070 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1070 --stop 1071 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1071 --stop 1072 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1072 --stop 1073 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1073 --stop 1074 --resume
+	$(PYTHON) ../tools/check_mainloop_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1074 --stop 1075 --resume
+	$(PYTHON) ../tools/merge_small_execution_parts.py mainloop
+small-nmi: assets
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 0 --stop 250 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 250 --stop 500 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 500 --stop 750 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 750 --stop 1000 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1000 --stop 1250 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1250 --stop 1500 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1500 --stop 1750 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1750 --stop 2000 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 2000 --stop 2250 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 2250 --stop 2500 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 2500 --stop 2750 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 2750 --stop 3000 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 3000 --stop 3250 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 3250 --stop 3500 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 3500 --stop 3750 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 3750 --stop 3900 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 3900 --resume --reuse-build
+	$(PYTHON) ../tools/merge_nmi_small_parts.py
+small-mux: assets
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 0 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 1 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 2 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 3 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 4 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 5 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 6 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 7 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 8 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 9 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 10 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 11 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 12 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 13 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 14 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 15 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 16 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 17 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 18 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 19 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 20 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 21 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 22 --resume
+	$(PYTHON) ../tools/check_mux_warm_small.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)" --case-index 23 --resume
+	$(PYTHON) ../tools/merge_small_execution_parts.py renderer
+small-budget: assets
+	$(PYTHON) ../tools/audit_mux_small_budget.py --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) ../tools/audit_native_helper_stack.py ../data/tests/mux-game-small/small.elf --avr-prefix "$(AVR_PREFIX)"
+small-summary: assets
+	$(PYTHON) ../tools/summarize_small_integration.py
+.PHONY: late-mainloop late-nmi late-mux late-budget late-summary
+late-mainloop: assets
+	$(PYTHON) ../tools/check_mainloop_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+late-nmi: assets
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 0 --stop 250 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 250 --stop 500 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 500 --stop 750 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 750 --stop 1000 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1000 --stop 1250 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1250 --stop 1500 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1500 --stop 1750 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 1750 --stop 2000 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 2000 --stop 2250 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 2250 --stop 2500 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 2500 --stop 2750 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 2750 --stop 3000 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 3000 --stop 3250 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 3250 --stop 3500 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 3500 --stop 3750 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 3750 --stop 3900 --resume --reuse-build
+	$(PYTHON) ../tools/check_nmi_banked_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)") --start 3900 --resume --reuse-build
+	$(PYTHON) ../tools/merge_nmi_late_parts.py
+late-mux: assets
+	$(PYTHON) ../tools/check_mux_warm_late.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)"
+late-budget: assets
+	$(PYTHON) ../tools/audit_mux_late_budget.py --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) ../tools/audit_native_helper_stack.py ../data/tests/mux-game-late/late.elf --avr-prefix "$(AVR_PREFIX)"
+late-summary: assets
+	$(PYTHON) ../tools/summarize_late_integration.py
+.PHONY: lookup-abi lookup-mainloop lookup-nmi lookup-tables lookup-budget lookup-summary short-mainloop short-nmi short-budget
+lookup-abi: assets
+	$(PYTHON) ../tools/check_rom_lookups.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+lookup-mainloop: assets
+	$(PYTHON) ../tools/check_mainloop_lookup.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+lookup-nmi: assets
+	$(PYTHON) ../tools/check_nmi_banked_lookup.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+lookup-tables: assets
+	$(PYTHON) ../tools/check_lookup_tables.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+short-mainloop: assets
+	$(PYTHON) ../tools/check_mainloop_short.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+short-nmi: assets
+	$(PYTHON) ../tools/check_nmi_banked_short.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+lookup-budget: assets
+	$(PYTHON) ../tools/audit_mux_lookup_budget.py --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) ../tools/verify_native_hot.py ../data/tests/mux-game-lookups/hot/manifest.json
+	$(PYTHON) ../tools/verify_native_outline_extended.py ../data/tests/mux-game-lookups/outlined/manifest.json --avr-prefix "$(AVR_PREFIX)"
+short-budget: lookup-budget
+	$(PYTHON) ../tools/audit_mux_short_budget.py --avr-prefix "$(AVR_PREFIX)"
+lookup-summary: assets
+	$(PYTHON) ../tools/summarize_lookup_integration.py
+.PHONY: hot-mainloop hot-nmi hot-mux hot-budget hot-summary
+hot-mainloop: assets
+	$(PYTHON) ../tools/check_mainloop_hot.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+hot-nmi: assets
+	$(PYTHON) ../tools/check_nmi_banked_hot.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+hot-mux: assets
+	$(PYTHON) ../tools/check_mux_warm_hot.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)"
+hot-budget: assets
+	$(PYTHON) ../tools/audit_mux_hot_budget.py --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) ../tools/verify_native_hot.py ../data/tests/mux-game-hot/hot/manifest.json
+	$(PYTHON) ../tools/verify_native_outline_extended.py ../data/tests/mux-game-hot/outlined/manifest.json --avr-prefix "$(AVR_PREFIX)"
+hot-summary: assets
+	$(PYTHON) ../tools/summarize_hot_integration.py
+.PHONY: outlined-mainloop outlined-nmi outlined-mux outline-budget outlined-summary
+outlined-summary: assets
+	$(PYTHON) ../tools/summarize_outlined_integration.py
+outlined-mainloop: assets
+	$(PYTHON) ../tools/check_mainloop_outlined.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+outlined-nmi: assets
+	$(PYTHON) ../tools/check_nmi_banked_outlined.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+outlined-mux: assets
+	$(PYTHON) ../tools/check_mux_warm_outlined.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) --reference "$(REFERENCE)"
+outline-budget: assets
+	$(PYTHON) ../tools/audit_mux_outline_budget.py --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) ../tools/verify_native_outline.py ../data/tests/mux-game-outlined/obj/manifest.json --avr-prefix "$(AVR_PREFIX)"
+.PHONY: banked-nmi banked-ppu compact-nmi compact-mainloop factored-mainloop compact-helpers mux-game-budget mux-hot-padding
+banked-nmi: assets
+	$(PYTHON) ../tools/check_nmi_banked.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+banked-ppu: assets
+	$(PYTHON) ../tools/check_banked_ppu.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+compact-nmi: assets
+	$(PYTHON) ../tools/check_nmi_banked_compact.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+compact-mainloop: assets
+	$(PYTHON) ../tools/check_mainloop_compact.py --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+factored-mainloop: assets
+	$(PYTHON) ../tools/check_mainloop_compact.py --factored --emulator "$(EMULATOR)" $(CHECK_FLAGS) $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+compact-helpers: assets
+	$(PYTHON) ../tools/check_compact_helpers.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+mux-game-budget: assets
+	$(PYTHON) ../tools/audit_mux_game_budget.py --kernel "$(KERNEL_DIR)" --avr-prefix "$(AVR_PREFIX)"
+mux-hot-padding: assets
+	$(PYTHON) ../tools/check_mux_hot_padding.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+.PHONY: direct-line direct-field direct-cadence direct-budget direct-frame direct-frame-budget direct-live-video
+.PHONY: direct-band direct-oam-frame
+.PHONY: mux-line mux-plan
+.PHONY: mux-field mux-cadence mux-header mux-preview
+.PHONY: mux-foreground mux-interleave mux-shared
+.PHONY: mux-dictionary mux-native-plan mux-native-video
+.PHONY: mux-stream-plan mux-stream-errors mux-complete-plan mux-complete-video
+.PHONY: sparse-cell sparse-cell-errors sparse-patch sparse-dirty sparse-dirty-field sparse-retained
+.PHONY: mux-retained-plan mux-retained-video
+.PHONY: mux-patch-retained
+.PHONY: mux-append-retained mux-append-video
+.PHONY: mux-reclaim-retained mux-reclaim-video
+.PHONY: mux-indexed-retained mux-indexed-video
+.PHONY: mux-idle-retained mux-idle-video
+.PHONY: mux-warm-retained mux-warm-video
+mux-warm-retained: assets
+	$(PYTHON) ../tools/check_mux_warm_retained.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+	$(PYTHON) ../tools/check_mux_warm_edges.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)"
+mux-warm-video: assets
+	$(PYTHON) ../tools/check_mux_warm_video.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-idle-retained: assets
+	$(PYTHON) ../tools/check_mux_idle_retained.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+	$(PYTHON) ../tools/check_mux_idle_edges.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)"
+mux-idle-video: assets
+	$(PYTHON) ../tools/check_mux_idle_video.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-indexed-retained: assets
+	$(PYTHON) ../tools/check_mux_indexed_retained.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+	$(PYTHON) ../tools/check_mux_indexed_edges.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)"
+mux-indexed-video: assets
+	$(PYTHON) ../tools/check_mux_indexed_video.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-reclaim-retained: assets
+	$(PYTHON) ../tools/check_mux_reclaim_retained.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+	$(PYTHON) ../tools/check_mux_reclaim_edges.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)"
+mux-reclaim-video: assets
+	$(PYTHON) ../tools/check_mux_reclaim_video.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-append-retained: assets
+	$(PYTHON) ../tools/check_mux_append_retained.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+	$(PYTHON) ../tools/check_mux_append_edges.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)"
+mux-append-video: assets
+	$(PYTHON) ../tools/check_mux_append_video.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-patch-retained: assets
+	$(PYTHON) ../tools/check_mux_patch_retained.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-retained-plan: assets
+	$(PYTHON) ../tools/check_mux_retained_plan.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-retained-video: assets
+	$(PYTHON) ../tools/check_mux_retained_video.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+sparse-cell: assets
+	$(PYTHON) ../tools/check_sparse_cell.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+sparse-cell-errors: assets
+	$(PYTHON) ../tools/check_sparse_cell_errors.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+sparse-patch: assets
+	$(PYTHON) ../tools/check_sparse_patch.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+sparse-dirty: assets
+	$(PYTHON) ../tools/check_sparse_dirty.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+sparse-dirty-field: assets
+	$(PYTHON) ../tools/check_sparse_dirty_field.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+sparse-retained: assets
+	$(PYTHON) ../tools/check_sparse_retained.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-stream-plan: assets
+	$(PYTHON) ../tools/check_mux_stream_plan.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-stream-errors: assets
+	$(PYTHON) ../tools/check_mux_stream_errors.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+mux-complete-plan: assets
+	$(PYTHON) ../tools/check_mux_complete_plan.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-complete-video: assets
+	$(PYTHON) ../tools/check_mux_complete_video.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-dictionary: assets
+	$(PYTHON) ../tools/check_mux_dictionary.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-native-plan: assets
+	$(PYTHON) ../tools/check_mux_native_plan.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-native-video: assets
+	$(PYTHON) ../tools/check_mux_native_video.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-shared: assets
+	$(PYTHON) ../tools/check_mux_shared.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+mux-foreground: assets
+	$(PYTHON) ../tools/check_mux_foreground.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+mux-interleave: assets
+	$(PYTHON) ../tools/check_mux_interleave.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+mux-field: assets
+	$(PYTHON) ../tools/check_mux_field.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+mux-cadence: assets
+	$(PYTHON) ../tools/check_mux_cadence.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+mux-header: assets
+	$(PYTHON) ../tools/check_mux_header.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+mux-preview: assets
+	$(PYTHON) ../tools/capture_mux_room.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+mux-line: assets
+	$(PYTHON) ../tools/check_mux_line.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+mux-plan: assets
+	$(PYTHON) ../tools/audit_mux_plan.py
+direct-band: assets
+	$(PYTHON) ../tools/check_direct_band.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+direct-oam-frame: assets
+	$(PYTHON) ../tools/check_direct_oam_frame.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+direct-frame: assets
+	$(PYTHON) ../tools/check_direct_frame.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+direct-frame-budget: assets
+	$(PYTHON) ../tools/audit_direct_frame_budget.py --avr-prefix "$(AVR_PREFIX)"
+direct-live-video: assets
+	$(PYTHON) ../tools/check_direct_live_video.py --emulator "$(EMULATOR)" --reference "$(REFERENCE)" $(CHECK_FLAGS)
+direct-line: assets
+	$(PYTHON) ../tools/check_direct_line.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+direct-field: assets
+	$(PYTHON) ../tools/check_direct_field.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+direct-cadence: assets
+	$(PYTHON) ../tools/check_direct_cadence.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+direct-budget: assets
+	$(PYTHON) ../tools/audit_direct_video_budget.py $(CHECK_FLAGS)
+.PHONY: assets all test profile cadence receiver view repeat repeat-frame repeat-receiver repeat-view repeat-field-video repeat-video repeat-cadence repeat-budget repeat-rx-video repeat-rx-cadence repeat-rx-budget pipeline pipeline-negative pipeline-field-video pipeline-budget row-queue row-queue-fill row-queue-raster row-queue-budget queue-video queue-cadence queue-receive queue-receive-cadence queue-video-budget queue-arm queue-stream queue-stream-cadence inventory-all-oracle budget
+assets:
+	$(PYTHON) ../tools/assets.py
+all: assets
+	$(PYTHON) ../tools/check_packed_field_video.py --build-only $(CHECK_FLAGS)
+test: assets
+	$(PYTHON) ../tools/check_packed_field_video.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+profile: assets
+	$(PYTHON) ../tools/profile_packed_raster.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+cadence: assets
+	$(PYTHON) ../tools/check_packed_cadence.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+receiver: assets
+	$(PYTHON) ../tools/check_packet_receiver.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+view: assets
+	$(PYTHON) ../tools/check_sparse_view.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+repeat: assets
+	$(PYTHON) ../tools/check_sparse_repeat.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+repeat-frame: assets
+	$(PYTHON) ../tools/check_sparse_repeat_frame.py --emulator "$(EMULATOR)" --all-frames --reference "$(REFERENCE)" $(CHECK_FLAGS)
+repeat-receiver: repeat-frame
+	$(PYTHON) ../tools/check_repeat_receiver.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+repeat-view: assets
+	$(PYTHON) ../tools/check_repeat_view.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+repeat-field-video: assets
+	$(PYTHON) ../tools/check_repeat_field_video.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+repeat-video: assets
+	$(PYTHON) ../tools/check_repeat_video.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+repeat-cadence: assets
+	$(PYTHON) ../tools/check_repeat_cadence.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+repeat-budget: assets
+	$(PYTHON) ../tools/audit_repeat_resident_budget.py $(CHECK_FLAGS)
+repeat-rx-video: assets
+	$(PYTHON) ../tools/check_repeat_rx_video.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+repeat-rx-cadence: assets
+	$(PYTHON) ../tools/check_repeat_rx_cadence.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+repeat-rx-budget: assets
+	$(PYTHON) ../tools/audit_repeat_rx_resident_budget.py $(CHECK_FLAGS)
+pipeline: assets
+	$(PYTHON) ../tools/check_spi_pipeline.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+pipeline-negative: assets
+	$(PYTHON) ../tools/check_spi_pipeline.py --period 15 --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+pipeline-field-video: assets
+	$(PYTHON) ../tools/check_pipeline_field_video.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+pipeline-budget: assets
+	$(PYTHON) ../tools/audit_spi_pipeline_resident_budget.py $(CHECK_FLAGS)
+row-queue: assets
+	$(PYTHON) ../tools/check_row_queue.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+row-queue-fill: assets
+	$(PYTHON) ../tools/check_row_queue_fill.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+row-queue-raster: assets
+	$(PYTHON) ../tools/check_row_queue_raster.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+row-queue-budget: assets
+	$(PYTHON) ../tools/audit_row_queue_budget.py --avr-prefix "$(AVR_PREFIX)"
+queue-video: assets
+	$(PYTHON) ../tools/check_queue_video.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+queue-cadence: assets
+	$(PYTHON) ../tools/check_queue_cadence.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+queue-receive: assets
+	$(PYTHON) ../tools/check_queue_receive.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+queue-receive-cadence: assets
+	$(PYTHON) ../tools/check_queue_cadence.py --receive --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+queue-arm: assets
+	$(PYTHON) ../tools/check_queue_arm.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+queue-stream: assets
+	$(PYTHON) ../tools/check_queue_stream.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+queue-stream-cadence: assets
+	$(PYTHON) ../tools/check_queue_cadence.py --stream --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+queue-video-budget: assets
+	$(PYTHON) ../tools/audit_queue_video_budget.py $(CHECK_FLAGS)
+inventory-all-oracle: assets
+	$(PYTHON) ../tools/check_inventory_all.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+budget: assets
+	$(PYTHON) ../tools/audit_packed_resident_budget.py $(CHECK_FLAGS)

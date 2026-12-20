@@ -48,6 +48,8 @@
 #define TUNNEL_FUJINET                 8
 #define TUNNEL_UNOS                     9
 #define TUNNEL_UNFS                    10
+#define TUNNEL_WEB_BROWSER             11
+#define ROOM_WEB_BROWSER_MAX_PAYLOAD   80u
 /* ... up to 15 total */
 
 /* Implement in other modules if desired */

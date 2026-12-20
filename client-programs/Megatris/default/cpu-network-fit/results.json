@@ -1,0 +1,12 @@
+{
+  "flash": 65428,
+  "flash_limit": 61440,
+  "flash_over": 3988,
+  "static_sram": 3915,
+  "stack_remaining": 181,
+  "required_stack_reserve": 384,
+  "flags": "-mcall-prologues -flto",
+  "compact_audio": true,
+  "cpu_strength_unchanged": true,
+  "attract_enabled": false
+}

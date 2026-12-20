@@ -1,0 +1,211 @@
+diff -ruN '--exclude=*.patch' /mnt/data/megatris_skill_ref/Megatris/CHANGES-60HZ-CPU.txt /mnt/data/megatris_skill/Megatris/CHANGES-60HZ-CPU.txt
+--- /mnt/data/megatris_skill_ref/Megatris/CHANGES-60HZ-CPU.txt	2026-09-03 23:09:16.000000000 +0000
++++ /mnt/data/megatris_skill/Megatris/CHANGES-60HZ-CPU.txt	2026-09-03 23:21:29.524774943 +0000
+@@ -74,3 +74,19 @@
+   compressed flash include containing both gameplay songs and ending music.
+ - Active music payload is 3,427 bytes vs 6,413 raw bytes, saving 2,986 bytes.
+ - Fixed the options song upper bound to the two implemented gameplay songs.
++
++CPU SKILL / ADAPTIVE VS CPU PASS
++--------------------------------
++- VS CPU now exposes nine skill levels directly on the title menu as
++  "VS CPU  X" (X = 1..9).
++- While VS CPU is selected, BTN_LEFT / BTN_RIGHT changes the skill level.
++- The displayed skill is also the hard per-60-Hz-tick AI search budget:
++  skill 1 evaluates at most 1 candidate placement per tick; skill 9 at most 9.
++  This preserves the bounded-work CPU design while making the nine levels
++  progressively quicker at completing the same placement search.
++- After a completed VS CPU match, the next match adapts automatically:
++    human win  -> CPU skill +1 (capped at 9)
++    human loss -> CPU skill -1 (floored at 1)
++- Restarting or leaving a match through the pause menu does not change skill.
++- The old separate CPU WORK item was removed from Options because CPU work is
++  now the visible VS CPU skill setting.
+diff -ruN '--exclude=*.patch' /mnt/data/megatris_skill_ref/Megatris/Megatris.c /mnt/data/megatris_skill/Megatris/Megatris.c
+--- /mnt/data/megatris_skill_ref/Megatris/Megatris.c	2026-09-03 23:08:20.000000000 +0000
++++ /mnt/data/megatris_skill/Megatris/Megatris.c	2026-09-03 23:20:41.266915392 +0000
+@@ -214,9 +214,9 @@
+ #define INTER_REPEAT_DELAY 3
+ #define SOFT_DROP_DELAY 3
+ 
+-#define CPU_WORK_MIN 1
+-#define CPU_WORK_MAX 8
+-#define CPU_WORK_PER_TICK 4
++#define CPU_SKILL_MIN 1
++#define CPU_SKILL_MAX 9
++#define CPU_SKILL_DEFAULT 4
+ #define GARBAGE_ALIGNMENT_PROBABILITY 72
+ #define CPU_X_MIN -2
+ #define CPU_X_MAX 9
+@@ -280,6 +280,8 @@
+ unsigned char processCpuControls(void);
+ void cpuResetSearch(void);
+ void cpuThink(unsigned char budget);
++void DrawCpuMenuEntry(void);
++void cpuRecordMatchResult(void);
+ int cpuEvaluateCandidate(unsigned char block,char x,unsigned char rotation,bool useHold,bool *valid);
+ bool cpuRowsFit(const unsigned int *rows,unsigned char block,unsigned char rotation,char pieceX,char pieceY);
+ void cpuOverlayPiece(unsigned int *rows,unsigned char block,unsigned char rotation,char pieceX,char pieceY);
+@@ -365,7 +367,7 @@
+ 
+ const char strMenu1PGame[] PROGMEM ="1 PLAYER";
+ const char strMenu2PGame[] PROGMEM ="2 PLAYER";
+-const char strMenuVsCpuGame[] PROGMEM ="VS CPU";
++const char strMenuVsCpuGame[] PROGMEM ="VS CPU  ";
+ const char strMenuOptions[] PROGMEM ="OPTIONS";
+ //const char strLines[] PROGMEM = "LINES";
+ //const char strLevel[] PROGMEM = "LEVEL";
+@@ -408,7 +410,8 @@
+ int f=0; 					//active field
+ bool vsMode=false; 			//two player mode
+ bool cpuMode=false;			//player 2 is the bounded-work CPU opponent
+-unsigned char cpuWorkPerTick=CPU_WORK_PER_TICK;
++unsigned char cpuSkill=CPU_SKILL_DEFAULT; //1-9; also bounds AI candidate evaluations per 60 Hz tick
++char cpuMatchResult=0;		//+1 player win, -1 player loss, 0 no completed CPU match yet
+ bool restart=false;			//user choose to restart level
+ bool goMenu=false;			//user choose to go back to menu
+ unsigned char P1Level=20;	//Player 1 level
+@@ -472,14 +475,19 @@
+ 		}
+ 		
+ 		if(c&BTN_LEFT){
+-			//TriggerFx(10,0x90,true);
+-
++			if(option==2 && cpuSkill>CPU_SKILL_MIN){
++				cpuSkill--;
++				DrawCpuMenuEntry();
++				TriggerFx(1,0x90,true);
++			}
+ 			while(ReadJoypad(0)!=0); //wait for key release	
+ 		}
+ 		if(c&BTN_RIGHT){
+-			//TriggerNote(3,0,(0x1<<1)+1,0xff);
+-			//TriggerFx(4,0x90,true);
+-
++			if(option==2 && cpuSkill<CPU_SKILL_MAX){
++				cpuSkill++;
++				DrawCpuMenuEntry();
++				TriggerFx(1,0x90,true);
++			}
+ 			while(ReadJoypad(0)!=0); //wait for key release	
+ 		}
+ 
+@@ -547,10 +555,8 @@
+ 	PrintByte(11+11,15,P1Level,true);
+ 	Print(11,16,PSTR("P2 LEVEL:"));
+ 	PrintByte(11+11,16,P2Level,true);
+-	Print(11,17,PSTR("CPU WORK:"));
+-	PrintByte(11+11,17,cpuWorkPerTick,true);
+ 
+-	Print(11,18,strBackToMenu);
++	Print(11,17,strBackToMenu);
+ 
+ 	SetTile(10,13+option,CURSOR_TILE); //draw cursor
+ 
+@@ -569,7 +575,7 @@
+ 					StartSongNo(songNo);
+ 					playing=true;
+ 				}
+-			}else if(option==5){
++			}else if(option==4){
+ 				StopSong();
+ 				return;
+ 			}
+@@ -601,10 +607,6 @@
+ 				P2Level--;
+ 				PrintByte(11+11,16,P2Level,true);
+ 				TriggerFx(1,0x90,true);
+-			}else if(option==4 && cpuWorkPerTick>CPU_WORK_MIN){
+-				cpuWorkPerTick--;
+-				PrintByte(11+11,17,cpuWorkPerTick,true);
+-				TriggerFx(1,0x90,true);
+ 			}
+ 
+ 			while(ReadJoypad(0)!=0); //wait for key release	
+@@ -634,10 +636,6 @@
+ 				P2Level++;
+ 				PrintByte(11+11,16,P2Level,true);
+ 				TriggerFx(1,0x90,true);
+-			}else if(option==4 && cpuWorkPerTick<CPU_WORK_MAX){
+-				cpuWorkPerTick++;
+-				PrintByte(11+11,17,cpuWorkPerTick,true);
+-				TriggerFx(1,0x90,true);
+ 			}
+ 
+ 			while(ReadJoypad(0)!=0); //wait for key release	
+@@ -649,13 +647,13 @@
+ 
+ 			if(c&BTN_UP){
+ 				if(option==0){
+-					option=5;
++					option=4;
+ 				}else{
+ 					option--;
+ 				}
+ 
+ 			}else if(c&BTN_DOWN || c&BTN_SELECT){
+-				if(option==5){
++				if(option==4){
+ 					option=0;
+ 				}else{
+ 					option++;
+@@ -678,7 +676,7 @@
+ 
+ 	Print(15,15,strMenu1PGame);
+ 	Print(15,16,strMenu2PGame);
+-	Print(15,17,strMenuVsCpuGame);
++	DrawCpuMenuEntry();
+ 	Print(15,18,strMenuOptions);
+ 	
+ 	PrintChar(10,22,92);
+@@ -695,6 +693,25 @@
+ 
+ }
+ 
++void DrawCpuMenuEntry(void){
++	Print(15,17,strMenuVsCpuGame);
++	PrintChar(23,17,(char)('0'+cpuSkill));
++}
++
++void cpuRecordMatchResult(void){
++	/* Record and apply the first natural game-over result only.
++	 * f==1 means the CPU topped out, so the human won. */
++	if(!cpuMode || cpuMatchResult!=0) return;
++
++	if(f==1){
++		cpuMatchResult=1;
++		if(cpuSkill<CPU_SKILL_MAX) cpuSkill++;
++	}else{
++		cpuMatchResult=-1;
++		if(cpuSkill>CPU_SKILL_MIN) cpuSkill--;
++	}
++}
++
+ 
+ void game(void){
+ 
+@@ -719,6 +736,7 @@
+ 			fields[0].currentState=0;
+ 		 	fields[1].currentState=0;
+ 			cpuResetSearch();
++			cpuMatchResult=0;
+ 			restart=false;
+ 			goMenu=false;
+ 
+@@ -1731,7 +1749,7 @@
+ 	unsigned char rot;
+ 
+ 	if(!cpuAi.planReady){
+-		cpuThink(cpuWorkPerTick);
++		cpuThink(cpuSkill);
+ 		if(!cpuAi.planReady) return 0;
+ 	}
+ 
+@@ -2367,6 +2385,7 @@
+ 	f2=f^1;
+ 
+ 	fields[f].gameOver=true;
++	cpuRecordMatchResult();
+ 	
+ 	StopSong();
+ 	TriggerFx(21,0xff,true);

@@ -1,0 +1,11 @@
+{
+  "id": 37,
+  "room_rom_id": "UNTOOL00",
+  "title": "UzeNet Tool",
+  "version": "1.2",
+  "build": 2026121501,
+  "file_name": "UN_TOOL.UZE",
+  "file_size": 8514048,
+  "sha256": "edd410d33fb60ede2c46af64595ead30e203b77815574b30bb46c258bbbda535",
+  "release_notes": "Shows the service agreement before requesting a certificate. A agrees and continues; B cancels. New invitation and guest accounts record acceptance directly from UNTool, without a website step."
+}

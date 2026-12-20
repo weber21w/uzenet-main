@@ -1,0 +1,62 @@
+NOTE: AI14 supersedes the AI13 -f7.5 music conversion. The reconstructed MIDI timing itself is now corrected and stock midiconv is invoked with no -f override.
+
+Megatris AI13 - Uzenet gameplay refinements
+============================================
+
+Piece queue / previews
+----------------------
+- Replaced the old rejection-loop 7-bag construction with a private, bounded
+  two-bag queue per field: bag[7] + nextBag[7] + bagPos + 16-bit RNG state.
+- Bags are generated with a fixed six-swap Fisher-Yates pass. There are no
+  retry loops in the piece generator, so a bag rollover has a fixed worst-case
+  amount of work.
+- Added PeekPiece(field, offset), including seamless look-ahead across a bag
+  boundary.
+- Both fields are initialized from the same seed in VS/CPU/demo matches, but
+  retain independent queue state. Therefore both players see the same piece
+  sequence by piece number even if one side consumes pieces earlier through
+  HOLD or faster play.
+- The center panel now shows three NEXT pieces for each active player. Preview
+  redraws are also hooked into the existing Tetris/T-spin/B2B animation restore
+  path so temporary animation overlays cannot leave the queue display damaged.
+
+Versus rules
+------------
+- Outgoing attack first cancels that player's pending garbage. Only the
+  remainder is queued on the opponent.
+- Kept the newer local garbage-hole rule instead of reverting to the Uzenet
+  edition's older implementation: 72% forced alignment and all 10 columns.
+
+Scoring / progression
+---------------------
+- Restored line count, score, and level progression that had previously been
+  commented out to save flash.
+- Line bonuses are 100/300/500/800 for 1/2/3/4 lines, multiplied by level.
+- A difficult clear (Tetris or T-spin line clear) receives the existing B2B
+  bonus when continuing a chain.
+- Level thresholds advance every 10 lines and use the 60 Hz gravity scale.
+- Single-player game over now reports LINES, LEVEL, and SCORE.
+
+Lock-delay anti-stall
+---------------------
+- Added a 15-reset manipulation cap per tetromino. Successful horizontal moves
+  or rotations made while grounded may reset lock delay only while this budget
+  remains.
+- Movement is still legal after the cap; it simply cannot buy more lock time.
+- The reset counter is cleared for each new piece and after a HOLD swap.
+
+Preserved newer work
+--------------------
+- Retains AI12's cached ghost/fast-gravity implementation rather than the older
+  Uzenet drop scanner.
+- Retains AI12's row-bit collision/scoring paths and AI11 hard VSync deadline.
+- SONG_SPEED remains disabled; music conversion remains midiconv -f7.5.
+- Standard avr-size Program/Data reporting remains enabled.
+
+Verification
+------------
+- make verify-gameplay checks deterministic matching VS sequences, every
+  aligned 7-piece bag, three-piece cross-bag preview, and source wiring for the
+  lock cap, garbage cancellation, and score/line/level progression.
+- make verify-fast-drop still validates 12,000 random collision/drop cases.
+- make verify-ai still validates the hard one-field AI deadline.

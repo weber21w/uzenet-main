@@ -1,0 +1,10 @@
+{
+  "source": "audio/finish.mp3",
+  "source_sha256": "35a67d00c9ee5ebefb44396b59a7304b4de733591c393cd04264c10382e35cd6",
+  "rate": 15180,
+  "samples": 30608,
+  "duration": 2.0163372859025035,
+  "pairs": 3826,
+  "decoded_peak": 51,
+  "packed_sha256": "cb8ce36c51451ec1e5a1b5f3734fc6abf192604758f736f1526f8077b6561d96"
+}

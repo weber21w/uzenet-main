@@ -1,0 +1,18 @@
+Save-state path correction (#12), implemented locally November 1, 2026.
+SavePath is the root itself: SavePath/<ROM>/slot_N.czs.
+Queries and failed loads do not create directories. Legacy nested slots remain loadable only when the new slot is missing.
+New path wins; corrupt new saves fail without falling back. No old files are moved or deleted.
+The new regression fails before the implementation change.
+Windows and Linux full builds and storage regressions pass. Includes actual state restoration and absolute custom roots with spaces/trailing slash.
+No commit, push, issue closure or deployment performed.
+
+before-linux:
+FAIL: slot queries and failed loads do not create directories (line 209)
+
+after-linux:
+Save-state paths: PASS (direct configured root, read-only queries, legacy fallback and canonical priority)
+Movie CRC/buffer and savestate validation regression passed.
+
+after-native:
+Save-state paths: PASS (direct configured root, read-only queries, legacy fallback and canonical priority)
+Movie CRC/buffer and savestate validation regression passed.

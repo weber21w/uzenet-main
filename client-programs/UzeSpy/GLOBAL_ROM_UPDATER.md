@@ -1,6 +1,6 @@
 # UzeSpy official ROM updater
 
-Settings uses the current official catalog on Room tunnel 5, over the saved,
+ROMs uses the current official catalog on Room tunnel 5, over the saved,
 certificate-authenticated ESP connection. UNTool owns provisioning. UzeSpy
 starts at 9600 baud and raises only the live UART to 115200 after login.
 
@@ -32,10 +32,13 @@ files have reserved names and cannot be selected as catalog targets.
 
 ## Controls
 
-Entering Settings requests the catalog. Up/Down selects a ROM; Start checks
-and installs it; Y reloads the catalog. Keyboard R/F5 also reloads it.
-The client caches the first 64 catalog entries and normalizes FAT filenames
-to uppercase. Status markers are `?` unchecked, `=` current, `!` different,
+Login automatically requests the catalog. Up/Down selects a ROM; Start checks
+and installs it, A verifies and plays its existing SD file through Bootlib
+5.0.06+, and Y reloads the catalog. Keyboard Enter/P/R or F5 do the same.
+The client caches all 512 catalog entries and normalizes FAT filenames
+to uppercase. Rooms uses this same ROM-ID/name/filename mapping for its second
+Start (play) action after selecting a current match. Selection does not reserve
+a seat; the launched game enters that exact match through its normal OPEN. Status markers are `?` unchecked, `=` current, `!` different,
 `-` missing slot, and `X` wrong slot size.
 
 Progress shows received percentage during download, then readback percentage
@@ -49,15 +52,14 @@ All multibyte integers are little-endian. Commands:
 ```text
 01 id[8] local_build:u32    check/report running build
 02                         catalog
-03 id[8] build:u32          download that exact build (legacy whole-file GET)
-03 id[8] build:u32 offset:u32 limit:u32  bounded GET (1..65,536 bytes)
+03 id[8] build:u32 offset:u32 limit:u32 rate:u32  bounded GET (25 bytes)
 ```
 
 Replies:
 
 ```text
-E index flags id[8] build:u32 size:u32 crc:u32 filename_len label_len strings...
-L count
+E index:u16 flags id[8] build:u32 size:u32 crc:u32 filename_len label_len strings...
+L count:u16
 D offset:u32 count data...  (1..64 data bytes)
 W next_offset:u32          bounded response complete; request next block
 Z size:u32 crc:u32         final block / whole-file completion
@@ -67,10 +69,14 @@ C status latest_build:u32
 
 Sizes and offsets are 32-bit, including for ordinary ROMs. Offsets must be
 contiguous, lengths bounded, and final size/CRC equal the catalog entry.
-The largest catalog frame is 69 bytes (25 + 12 + 32). Large updates require
-the matching `uzenet-roms` bounded-GET extension. Existing 13-byte GET clients
-remain supported. An older server rejects a bounded request without writing
-the target; upgrade the service and retry the retained journal.
+The largest catalog frame is 70 bytes (26 + 12 + 32). The client requires a
+contiguous list and an exact final count before exposing it for launch. GET
+always supplies an offset, a 65,536-byte window, and rate zero to select the
+server default. This matches the current server; old 13/21-byte GET formats
+are no longer sent. Large transfers flush each completed window before
+requesting the next. The launcher checks the entire SD file against the
+catalog CRC before requesting a resident bootloader flash; dependencies stay
+on SD and the header limits the flashed program to 61,440 bytes.
 
 ## Ordinary ROM recovery
 

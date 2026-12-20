@@ -1,0 +1,144 @@
+diff -ruN '--exclude=*.zip' megatris_ai6_ref/Megatris/ASSET_PIPELINE.md megatris_fix/Megatris/ASSET_PIPELINE.md
+--- megatris_ai6_ref/Megatris/ASSET_PIPELINE.md	2026-09-03 23:09:16.000000000 +0000
++++ megatris_fix/Megatris/ASSET_PIPELINE.md	2026-09-04 00:03:39.962985512 +0000
+@@ -80,11 +80,11 @@
+ The reconstruction preserves the 60 Hz event timing and `S`/`E` loop markers.
+ Details that midiconv discarded from the authoring file cannot be recovered.
+ 
+-The old ending stream contains ten channel-volume initialization events on MIDI
+-channels 5-15.  They cannot affect the five-voice Uzebox player and older
+-mconvert rejects channel numbers above 4 before filtering controllers, so the
+-recovered active `ending.mid` intentionally omits those ten inert events.  Its
+-notes, timing, and end point are retained.
++The old ending stream contains eleven inert channel-volume initialization events
++above MIDI channel index 3.  Megatris now uses the four-channel inline mixer
++(three wavetable voices plus noise) with PCM/channel 5 disabled, so the recovered
++active `ending.mid` intentionally omits those events.  Its notes, timing, and end
++point are retained.
+ 
+ ## Current asset saving
+ 
+diff -ruN '--exclude=*.zip' megatris_ai6_ref/Megatris/CHANGES-INLINE-MIXER.txt megatris_fix/Megatris/CHANGES-INLINE-MIXER.txt
+--- megatris_ai6_ref/Megatris/CHANGES-INLINE-MIXER.txt	1970-01-01 00:00:00.000000000 +0000
++++ megatris_fix/Megatris/CHANGES-INLINE-MIXER.txt	2026-09-04 00:03:18.053828482 +0000
+@@ -0,0 +1,15 @@
++Megatris inline-mixer build fix
++===============================
++
++- SOUND_MIXER now explicitly selects MIXER_TYPE_INLINE instead of numeric 0.
++  Numeric 0 is MIXER_TYPE_VSYNC in the current kernel and requires mix_buf,
++  mix_pos, and mix_bank.
++- SOUND_CHANNEL_5_ENABLE=0 disables the inline mixer's optional PCM channel.
++  Active audio is three wavetable voices plus one LFSR noise voice.
++- MUSIC_ENGINE remains STREAM with STREAM_MUSIC_RAM=0 (bufferless flash).
++- SetTileTable() now casts the generated gconvert tile table to const char * so
++  both signed-char and unsigned-char gconvert output compile without a warning.
++- The active MIDI sources were checked: testrisnt uses channels 0-3, korobeiniki
++  uses 0-2, and ending's only channel-4 event was an inert CC7 initialization; the recovered
++  authoritative MIDI now drops it as well. All active source MIDI is channel 0-3.
++  The mconvert filter remains 255.
+diff -ruN '--exclude=*.zip' megatris_ai6_ref/Megatris/Megatris.c megatris_fix/Megatris/Megatris.c
+--- megatris_ai6_ref/Megatris/Megatris.c	2026-09-03 23:50:57.000000000 +0000
++++ megatris_fix/Megatris/Megatris.c	2026-09-04 00:03:00.203623074 +0000
+@@ -455,7 +455,7 @@
+ 	fields[1].aprDelay=APR_DEFAULT;
+ 
+ 	SetFontTable(fonts);
+-	SetTileTable(tetrisTiles);
++	SetTileTable((const char *)tetrisTiles);
+ 	SetTileMap(map_main+2);
+ 
+ 
+diff -ruN '--exclude=*.zip' megatris_ai6_ref/Megatris/Megatris_inline4ch_fix.patch megatris_fix/Megatris/Megatris_inline4ch_fix.patch
+--- megatris_ai6_ref/Megatris/Megatris_inline4ch_fix.patch	1970-01-01 00:00:00.000000000 +0000
++++ megatris_fix/Megatris/Megatris_inline4ch_fix.patch	2026-09-04 00:03:57.659575381 +0000
+@@ -0,0 +1,51 @@
++diff -ruN '--exclude=*.zip' megatris_ai6_ref/Megatris/ASSET_PIPELINE.md megatris_fix/Megatris/ASSET_PIPELINE.md
++--- megatris_ai6_ref/Megatris/ASSET_PIPELINE.md	2026-09-03 23:09:16.000000000 +0000
+++++ megatris_fix/Megatris/ASSET_PIPELINE.md	2026-09-04 00:03:39.962985512 +0000
++@@ -80,11 +80,11 @@
++ The reconstruction preserves the 60 Hz event timing and `S`/`E` loop markers.
++ Details that midiconv discarded from the authoring file cannot be recovered.
++ 
++-The old ending stream contains ten channel-volume initialization events on MIDI
++-channels 5-15.  They cannot affect the five-voice Uzebox player and older
++-mconvert rejects channel numbers above 4 before filtering controllers, so the
++-recovered active `ending.mid` intentionally omits those ten inert events.  Its
++-notes, timing, and end point are retained.
+++The old ending stream contains eleven inert channel-volume initialization events
+++above MIDI channel index 3.  Megatris now uses the four-channel inline mixer
+++(three wavetable voices plus noise) with PCM/channel 5 disabled, so the recovered
+++active `ending.mid` intentionally omits those events.  Its notes, timing, and end
+++point are retained.
++ 
++ ## Current asset saving
++ 
++diff -ruN '--exclude=*.zip' megatris_ai6_ref/Megatris/CHANGES-INLINE-MIXER.txt megatris_fix/Megatris/CHANGES-INLINE-MIXER.txt
++--- megatris_ai6_ref/Megatris/CHANGES-INLINE-MIXER.txt	1970-01-01 00:00:00.000000000 +0000
+++++ megatris_fix/Megatris/CHANGES-INLINE-MIXER.txt	2026-09-04 00:03:18.053828482 +0000
++@@ -0,0 +1,15 @@
+++Megatris inline-mixer build fix
+++===============================
+++
+++- SOUND_MIXER now explicitly selects MIXER_TYPE_INLINE instead of numeric 0.
+++  Numeric 0 is MIXER_TYPE_VSYNC in the current kernel and requires mix_buf,
+++  mix_pos, and mix_bank.
+++- SOUND_CHANNEL_5_ENABLE=0 disables the inline mixer's optional PCM channel.
+++  Active audio is three wavetable voices plus one LFSR noise voice.
+++- MUSIC_ENGINE remains STREAM with STREAM_MUSIC_RAM=0 (bufferless flash).
+++- SetTileTable() now casts the generated gconvert tile table to const char * so
+++  both signed-char and unsigned-char gconvert output compile without a warning.
+++- The active MIDI sources were checked: testrisnt uses channels 0-3, korobeiniki
+++  uses 0-2, and ending's only channel-4 event was an inert CC7 initialization; the recovered
+++  authoritative MIDI now drops it as well. All active source MIDI is channel 0-3.
+++  The mconvert filter remains 255.
++diff -ruN '--exclude=*.zip' megatris_ai6_ref/Megatris/Megatris.c megatris_fix/Megatris/Megatris.c
++--- megatris_ai6_ref/Megatris/Megatris.c	2026-09-03 23:50:57.000000000 +0000
+++++ megatris_fix/Megatris/Megatris.c	2026-09-04 00:03:00.203623074 +0000
++@@ -455,7 +455,7 @@
++ 	fields[1].aprDelay=APR_DEFAULT;
++ 
++ 	SetFontTable(fonts);
++-	SetTileTable(tetrisTiles);
+++	SetTileTable((const char *)tetrisTiles);
++ 	SetTileMap(map_main+2);
++ 
++ 
+Binary files megatris_ai6_ref/Megatris/data/music/source/ending.mid and megatris_fix/Megatris/data/music/source/ending.mid differ
+diff -ruN '--exclude=*.zip' megatris_ai6_ref/Megatris/default/Makefile megatris_fix/Megatris/default/Makefile
+--- megatris_ai6_ref/Megatris/default/Makefile	2026-09-03 23:05:41.000000000 +0000
++++ megatris_fix/Megatris/default/Makefile	2026-09-04 00:03:18.053568327 +0000
+@@ -16,8 +16,11 @@
+ MIDICONV ?= $(UZEBIN_DIR)/midiconv
+ MCONVERT ?= $(UZEBIN_DIR)/mconvert
+ 
+-## Kernel settings: normal 60 Hz Mode 1 + bufferless flash STREAM music
+-KERNEL_OPTIONS  = -DVIDEO_MODE=1 -DINTRO_LOGO=1 -DSOUND_MIXER=0
++## Kernel settings: normal 60 Hz Mode 1 + 4-channel inline audio.
++## The inline mixer avoids the 524-byte VSYNC mix buffer. Channel 5 is the
++## optional PCM voice; Megatris uses only 3 wave voices + LFSR noise.
++KERNEL_OPTIONS  = -DVIDEO_MODE=1 -DINTRO_LOGO=1
++KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=0
+ KERNEL_OPTIONS += -DMODE1_FAST_VSYNC=1 -DMAP_COMPRESSION=1
+ KERNEL_OPTIONS += -DMUSIC_ENGINE=STREAM -DSTREAM_MUSIC_RAM=0
+ 
+@@ -102,13 +105,13 @@
+ 	$(MCONVERT) $(MUSIC_CONFIG)
+ 
+ ## Forensic recovery from the original raw midiconv arrays.
+-## The ending stream contains irrelevant initialization on MIDI channels 5-15;
+-## those events are discarded because the Uzebox music engine has five voices.
++## The legacy ending stream contains irrelevant initialization above channel 4.
++## This 4-channel/no-PCM build discards every event above MIDI channel index 3.
+ recover-midi:
+-	$(PYTHON) ../tools/recover_music_midi0.py ../data/testrisnt.inc $(TESTRISNT_MIDI) --max-channel 4
+-	$(PYTHON) ../tools/recover_music_midi0.py ../data/Korobeiniki-3tracks.inc $(KOROBEINIKI_MIDI) --max-channel 4
+-	$(PYTHON) ../tools/recover_music_midi0.py ../data/ending.inc $(ENDING_MIDI) --max-channel 4
+-	$(PYTHON) ../tools/recover_music_midi0.py ../data/testrisnt_fast.inc $(MUSIC_SOURCE_DIR)/testrisnt_fast.mid --max-channel 4
++	$(PYTHON) ../tools/recover_music_midi0.py ../data/testrisnt.inc $(TESTRISNT_MIDI) --max-channel 3
++	$(PYTHON) ../tools/recover_music_midi0.py ../data/Korobeiniki-3tracks.inc $(KOROBEINIKI_MIDI) --max-channel 3
++	$(PYTHON) ../tools/recover_music_midi0.py ../data/ending.inc $(ENDING_MIDI) --max-channel 3
++	$(PYTHON) ../tools/recover_music_midi0.py ../data/testrisnt_fast.inc $(MUSIC_SOURCE_DIR)/testrisnt_fast.mid --max-channel 3
+ 
+ ## Compile Kernel files
+ uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s

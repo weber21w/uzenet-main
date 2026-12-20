@@ -1,0 +1,11 @@
+{
+  "id": 35,
+  "room_rom_id": "FNCHNCK1",
+  "title": "Chinese Checkers",
+  "build": 3,
+  "sha256": "6ce4a6aaefcd1c3c4b1c507109821a5b289d56de6dcfdf642d774831b470780c",
+  "published": true,
+  "service_url": "https://uzenet.us/chinese-checkers/",
+  "service_restart": false,
+  "source_sha256": "01a9d5371116cd132e42c36eec495050cfa1b99ba01abe7a3782572bfc7ea355"
+}

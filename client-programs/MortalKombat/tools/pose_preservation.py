@@ -104,6 +104,23 @@ def compare_pack(before,after):
  for name in ('MK.DAT','FRONT.DAT','AUDIO.DAT','WORLD_FAST.DAT','FATAL_PACK.DAT','BOSSES.DAT'):
   if name=='BOSSES.DAT':compare_bosses(before,after);continue
   n=(after/name).stat().st_size
+  if name=='FATAL_PACK.DAT':
+   # Sector sharing may change; compare throw records and every rebuilt bundle.
+   # Older baselines keep only MK.ALL, so index the old pack from its start.
+   # Nothing after it is compared by position.
+   x=a[at:];y=b[au:au+n];at=au=None
+   sizes=json.loads((after/'throw-victim-pack.json').read_text())['record_bytes']
+   throws=stride*len(sizes)
+   for i in range(21,28):
+    s=i*stride;u=s+sizes[i];assert x[s:u]==y[s:u] and not any(x[u:s+stride]),'Victim record changed'
+   assert x[:21*stride]+x[28*stride:throws]==y[:21*stride]+y[28*stride:throws],('Asset changed',name,'throw records')
+   import struct
+   cx=cy=throws
+   for bundle in json.loads((after/'fatal-cache.json').read_text())['bundles']:
+    k=bundle['bytes']//512
+    sx=struct.unpack_from('<%dH'%k,x,cx);sy=struct.unpack_from('<%dH'%k,y,cy);cx+=2*k;cy+=2*k
+    assert all(x[p*512:p*512+512]==y[q*512:q*512+512] for p,q in zip(sx,sy)),('Asset changed',name,bundle['id'])
+   continue
   if name=='AUDIO.DAT':
    # Clips moved and four were added; compare them one by one.
    from audio_preservation import compare_banks

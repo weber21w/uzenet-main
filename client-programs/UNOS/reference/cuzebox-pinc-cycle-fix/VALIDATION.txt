@@ -1,0 +1,34 @@
+PR #16 OUT PINC pixel-phase correction, applied locally November 1, 2026.
+The new first-pixel assertion fails before the decoder change.
+After: Windows and Linux full builds; interrupt/UART/PINx, Timer1 and GPIO regressions pass.
+Windows GPIO=0, Timer1 clock=0, ESP/API/debugger/MicroUI/netplay disabled: interrupt regression passes.
+Both CPU decoders are exercised in each interrupt regression.
+No GitHub merge, commit, push or deployment was performed.
+Apply this patch to the active CUEX source baseline before this fix, preserving existing changes.
+Current executables are under _obj_/screenshot-cycles/.
+cu_avr.c SHA256 remains 18347fdd55f5ca8a43d2f64f84c4ce7080b47b6ba9bd75ce56629e9e911d771f
+
+before-linux:
+FAIL: OUT PINC reaches the picture on its own cycle, as OUT PORTC does (line 203)
+
+after-linux:
+Timer1 regression: PASS (normal/CTC flags, scheduling, rollover, register writes, masking, TCNT blocking, save/rewind compatibility)
+Hardware regression: PASS (Timer1 clock=1, GPIO=1)
+HEX hints passed for both decoders.
+Interrupt timing regression passed for switch and function-table decoders.
+UART transmit-complete timer regression passed for both decoders.
+PINx toggle regression passed for switch and function-table decoders.
+
+after-native:
+Timer1 regression: PASS (normal/CTC flags, scheduling, rollover, register writes, masking, TCNT blocking, save/rewind compatibility)
+Hardware regression: PASS (Timer1 clock=1, GPIO=1)
+HEX hints passed for both decoders.
+Interrupt timing regression passed for switch and function-table decoders.
+UART transmit-complete timer regression passed for both decoders.
+PINx toggle regression passed for switch and function-table decoders.
+
+after-lean:
+HEX hints passed for both decoders.
+Interrupt timing regression passed for switch and function-table decoders.
+UART transmit-complete timer regression passed for both decoders.
+PINx toggle regression passed for switch and function-table decoders.

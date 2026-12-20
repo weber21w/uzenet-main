@@ -24,6 +24,12 @@
 				Request a UzeNet invitation on the Uzebox forum, then enter the PM code in
 				UNTool (Uzenet Tool). Your account and console certificate are created automatically.
 			</p>
+			<p class="small">Creating an account with a console invitation? <a class="textLink" href="/console-agreement.html">Review and accept the console agreement first</a>.</p>
+			<section aria-labelledby="agreementHeading">
+				<h2 id="agreementHeading">Service agreement and activity logging</h2>
+				<div id="agreementText"><p>Loading the current service agreement…</p></div>
+				<p class="small"><a class="textLink" id="agreementLink" href="/service-agreement.html" target="_blank" rel="noopener">Read the agreement on its own page</a></p>
+			</section>
 			<form id="emailForm" class="hidden">
 				<label class="lbl" for="signupEmail">Email address</label>
 				<input class="in" id="signupEmail" type="email" autocomplete="email" maxlength="254" required />
@@ -61,6 +67,7 @@
 						title="Show password"><span aria-hidden="true">👁</span></button>
 				</div>
 				
+				<label class="presenceCheckbox"><input id="acceptTerms" type="checkbox" required /> I have read and agree to the service agreement and activity logging notice above.</label>
 				<button class="btn primary full" id="registerButton" type="submit" disabled>Create account</button>
 			</form>
 			<div id="turnstileContainer" class="captchaBox"></div>
@@ -84,7 +91,7 @@
 		</section>
 	</main>
 	<script src="/password-visibility.js?v=20260728-1"></script>
-	<script src="/register.js?v=20261021-untool"></script>
+	<script src="/register.js?v=20261214-agreement-v1"></script>
 	<script src="/presence.js?v=20261025-1"></script>
 </body>
 </html>

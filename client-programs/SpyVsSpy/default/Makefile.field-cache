@@ -1,0 +1,20 @@
+# Published-field metadata/colors and common pair raster qualification.
+.DEFAULT_GOAL := all
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+EMULATOR ?= ../../../../cuzebox-ex/cuzebox
+CHECK_FLAGS = --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+.PHONY: assets all test metadata budget
+assets:
+	$(PYTHON) ../tools/assets.py
+all: assets
+	$(PYTHON) ../tools/check_cached_field_video.py --build-only $(CHECK_FLAGS)
+test: assets
+	$(PYTHON) ../tools/check_cached_field_video.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+metadata: assets
+	$(PYTHON) ../tools/check_sparse_schedule.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+budget: assets
+	$(PYTHON) ../tools/audit_schedule_resident_budget.py $(CHECK_FLAGS)

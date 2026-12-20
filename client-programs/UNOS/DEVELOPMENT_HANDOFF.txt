@@ -1,0 +1,253 @@
+LATEST CUEX UPDATE - 2026-11-01 PRE-PUSH REVIEW
+Compared all candidate files with GitHub main bd55361; no upstream file removals.
+Fixed unignored build data, LF firmware pins, screenshot filename compatibility
+and Linux test issues. Native Timer1/GPIO defaults ON are explicitly approved
+as the new standard, with the changed strict movie compatibility ID accepted.
+See reference/cuzebox-release-packaging/documentation/prepush-review-2026-11-01.md
+and the complete per-file inventory. No push or publication occurred.
+
+LATEST CUEX UPDATE - 2026-11-01 NATIVE DOWNLOAD PACKAGES
+Active emulator source remains C:/cuzebox-dev-green-led/cuzebox-ex-main/.
+Local preview downloads: dist/windows/ portable ZIP, dist/linux/ AppImage and
+relocatable tar.gz. Version: 2026.11.01-preview. Both carry matching source
+archives and SHA256SUMS. Latest emulator binaries: _obj_/release-packaging/.
+Existing developer/handheld launches keep CWD behavior. Installed packages
+use writable CUEX user data; --data-dir and --portable override it. ROMs keep
+their own containing directory as SD root. No personal games or saves ship.
+Linux/Windows path, headless API, PNG and bundled recording checks pass.
+macOS 15+ Intel/Apple Silicon packaging is prepared in the release workflow,
+but has not run or been desktop-tested. Mac test ZIPs are not notarized.
+Nothing has been pushed, tagged or published. The nested source is not the
+parent Git checkout; do not push the unrelated parent changes.
+Read reference/cuzebox-release-packaging/ and the active emulator's
+DEVELOPMENT_HANDOFF.txt and documentation/releases.md before continuing.
+
+UNOS Linux migration handoff
+LATEST CUEX UPDATE - 2026-11-01 CLEAN VIDEO (#18)
+Dump Video now has saved OMIT MESSAGES, default on. Screen notices remain
+visible; recordings use pixels staged before text composition. Turning the
+option off includes notices. Web Controls and EMU_SET video_dump_omit_messages
+share this preference. Existing video/audio format and screenshot settings
+are unchanged. The latest native screenshot-cycles executables include it.
+Local only. Portable patch/tests are in reference/cuzebox-video-omit-messages/.
+
+LATEST CUEX UPDATE - 2026-11-01 SAVE-STATE PATH
+The emulator now uses SavePath directly, avoiding savestates/savestates.
+Slot checks no longer create empty directories. Existing nested saves remain
+loadable when the corrected-path slot is missing; new writes use the new path.
+Windows/Linux storage regressions pass. The native screenshot-cycles builds
+include this fix. Local only, not pushed. Portable patch and results are in
+reference/cuzebox-save-state-path-fix/ here and the emulator's documentation.
+
+LATEST CUEX UPDATE - 2026-11-01 PINC TIMING
+The emulator now also includes PR #16's OUT PINC pixel-cycle correction in both
+decoders. The added first-pixel regression failed before the fix. This is
+separate from the prior PINx toggle semantics and UART/Timer1 work.
+It is local only, not merged or pushed. Updated emulator executables remain
+under _obj_/screenshot-cycles/; a portable patch is in the emulator's
+documentation/pinc-timing-fix.patch and reference/cuzebox-pinc-cycle-fix/ here.
+
+LATEST CUEX UPDATE - 2026-11-01
+The separate active emulator now defaults native screenshots to PNG with no
+emulator surround and BYPASS FILTERS enabled. It retains 1440 cycle columns,
+repeats progressive rows 5x, and preserves interlaced aspect with woven 5/2
+nearest-neighbor scaling. UNOS itself is unchanged by this screenshot work.
+Screenshots now have independent X/Y dropdowns (default 1440/5X), editable
+presets and nearest/area/linear sampling in native Tools and web Controls.
+The SCREENSHOT_SETTINGS API shares those saved preferences. PNG CUEX.Capture
+metadata and API/web metadata document geometry for AI image consumers.
+Read the emulator's documentation/screenshots.md and latest DEVELOPMENT_HANDOFF.
+The screenshot fix, like the UART fix, is local and was not pushed here.
+Builds are in the emulator's _obj_/screenshot-cycles/; portable screenshot
+patch/evidence is copied into reference/cuzebox-screenshot-cycles/ for transfer.
+
+Written 2026-11-01. Prior implementation/testing was in October 2026.
+
+START HERE
+Active client: C:/uzenet-master/client-programs/UNOS/.
+The former C:/uzebox-master/demos/UNOS/ was moved. Copies below the emulator
+workspace's work/ directory are historical snapshots, not active sources.
+Read AGENTS.md, README.md, LOCAL_DESKTOP.md, VIDEO_2BPP.md and REMOTE_GUI.md.
+
+TRANSFER THE COMPLETE DEVELOPMENT INPUTS
+- This client includes its own UNOS-specific kernel. Do not replace it with
+  the generic SDK kernel when setting up Linux.
+- Sibling repository components are required for server/browser work:
+  uzenet-unos/, uzenet-browser/, uzenet-radio/, uzenet-common/, uzenet-audit/,
+  the Room/custom-firmware test sources used by browser fixtures, and public
+  browser assets under uzenet-site/try/unos/.
+- C:/uzenet-master is the local Git root. In the last check it had no Git
+  remote and most project files were untracked. Do not assume a GitHub clone
+  or Git push transferred these files. Inspect the destination repository.
+- A sibling Uzebox SDK supplies packrom; current default relative SDK layout
+  is <workspace>/uzebox-master beside <workspace>/uzenet-master.
+  Override UZEBOX_ROOT/UZEBIN_DIR/PACKROM on Linux if needed. Use a Linux
+  packrom executable, not the copied Windows binary.
+- AVR toolchain, avr-libc, make and Python 3 are needed for the client.
+  From UNOS/default, run `make check check-remote` then `make UNOS.UZE size`.
+  Override PACKROM explicitly if necessary. Linux filenames are case-sensitive:
+  UNOS.UZE is the complete cartridge; UNOS-program.uze is the raw intermediate.
+- Do not reuse Windows AVR object/dependency files; rebuild in the destination
+  after preserving any artifacts/assets you still need.
+
+CURRENT CLIENT CHECKPOINT
+Build 10 is the last release completed by this conversation, published to
+https://uzenet.us/try/unos/ on October 27. No live server check was performed
+for this November 1 handoff. Local final cartridge hash was rechecked today:
+b5f2b167b3aa34fa3e8a92706d1671976e7ddb6298eade49729834a8b0147af4
+Cartridge size: 67,170,816 bytes. Prior linked flash: 32,540 bytes; static
+AVR SRAM: 3,129 bytes. Room identity UNOS0001, catalog entry 27.
+NOTE: official-rom.json still says build 6. It is stale metadata; do not use
+it as evidence of the current implementation or live release version.
+
+Preserve these requirements:
+- Bootloader 5 and UzeNet ESP8266 firmware / matching browser bridge.
+- Native desktop boots immediately; network connection proceeds in background.
+  No remote VM starts just because the transport becomes ready.
+- 248x160 four-shade 2bpp display; weighted-sampling .uze hint must remain set.
+- Two active-video UART receive slots; ~223,722 baud (UBRR=15, U2X=1).
+- 128 KiB SPI RAM minimum, with larger allocations up to 4 MiB when present.
+- Shared UART frame TX boundaries and continuous UART pumping during drawing.
+
+BUILD 8-10 FUNCTIONALITY
+- Start > Remote lists GEOS 128, SymbOS, Lynx and Radio from remote/apps.inc.
+- GEOS/SymbOS execute in custom headless server backends and stream compressed
+  RAW/RLE/FILL/COPY/TEXT drawing operations to the native client.
+- Lynx executes in a custom native server build with a cell-export hook,
+  not ANSI scraping. Client window moves/resizes/maximizes/restores; server
+  PTY dimensions change and text reflows. WINDOW_POLL=12 retains legacy POLL=8.
+  Geometry changes retain stream serials and force server cell repair.
+- Local borders/menu/cursor must never overwrite remote backing framebuffer
+  at 0x4000. Row work is resumable and yields for UART/audio deadlines.
+- Files/editor are server-backed account workspaces, not an appended-SD mount.
+- Radio is a native UNOS control app using existing native C UzeNet Radio v5
+  daemon on tunnel 1; GUI is tunnel 9. It needs radio.use permission.
+  Six account presets, metadata, pause/resume, stop and volume are supported.
+  Closing the controls or changing app keeps playback running in background.
+- No network silence packets or audio credit while idle/paused/stopped.
+  Silence is centered locally. PCM uses external 16 KiB / 1 MiB rings for
+  128 KiB / 4 MiB memory configurations. Prefill=4096 samples.
+- Audio service runs between 32-byte SPI producer chunks. Retain this deadline
+  fix. GUI poll viewport bit 7 reserves bandwidth while audio is active.
+
+VALIDATION / RELEASE EVIDENCE
+Client checks, native server tests (shell/stream/radio/native/link/etc), actual
+Lynx resize tests, gateway tests, and full browser AVR/ESP/Room integration
+passed for Build 10. Final focused Radio run reported zero audio underruns,
+drops, mixer deadline misses, UART faults and recoveries. Physical hardware
+validation remains outstanding; do not claim emulator tests establish it.
+
+Local release/evidence directory: C:/uzenet-master/build/unos-radio/.
+Keep release/, logs, browser-radio-result.json and screenshots if desired.
+Prior Build 9 evidence is in build/unos-window/; older directories include
+still-referenced benchmark data and runtime inputs. Don't bulk-remove them.
+Server release: /home/ubuntu/releases/unos-radio-20261027/.
+Rollback index there: backup/paths.json. A final test-fixture-only source
+archive update has backup/source-before-final-fixture.tar.gz.
+
+Relevant Linux server-side checks from uzenet-unos/:
+  python3 test_shell.py
+  python3 test_stream.py
+  python3 test_radio.py
+Also read the Lynx/GEOS/SymbOS subdirectory READMEs for builds/assets and tests.
+Python dependencies include the browser fixture's websockets package and
+image/font tooling where used. Native host tests compile real C with gcc.
+
+Browser testing uses uzenet-browser/unos_fixture.py with --radio-test plus the
+guest/runtime arguments documented in its CLI. It creates disposable local
+accounts/certificates and uses the real Room/bridge. Only stop owned fixtures.
+No owned fixtures were left running at the end of the earlier release work.
+test_shell_web.cjs currently hardcodes C:/uzenet-master, a relative Playwright
+install under build/browser-test-deps/, and channel msedge. Adapt those paths
+and browser selection for the new Linux machine before running. Do not treat
+this Windows-specific test setup as a product limitation.
+
+Guest ROM/disk templates and compiled custom runtimes are separate assets,
+not all contained in this client directory. Preserve/rebuild them according
+to their licenses. Historical Windows/WSL locations included:
+- SymbOS binary: C:/cuzebox-dev-green-led/work/unos-symbos/symbosvm/bin/Linux-x86_64/symbosvm
+- Guest templates: /home/datastream/unos-gui-runtime
+- GEOS runtime: /home/datastream/unos-geos128/vice/vice
+- GEOS disk: /home/datastream/unos-geos128/guest/GEOS128.D81
+- Custom Lynx: /home/datastream/unos-lynx/window-runtime/bin/unos-lynx
+These paths describe the old machine; discover/configure new Linux paths.
+
+SERVER MAINTENANCE CONTEXT
+Existing host was uzenet.us, 54.91.103.195, us-east-1. This handoff neither
+changed infrastructure nor deployed anything. Do not copy credentials into
+notes or source. Read applicable secret-handling instructions before any
+credential work and arrange normal access on the new machine separately.
+UNOS library /usr/local/lib/uzenet-unos; browser /opt/uzenet/uzenet-browser;
+service state /var/lib/uzenet-unos. Never dump the service environment file.
+Keep the bounded/sparse SymbOS disk-copy fix in symbos/launch.py: old direct
+large disk copying caused memory-limit failures. Last known fixed hash:
+221cfc0c57efd1dbaf67ecc27270255663035060f7c65d02e0357eca4a3e0d32
+Build 10 did not replace/restart the native Radio daemon; it reused it.
+
+LATEST EMULATOR FIX (LOCAL, NOT PUSHED)
+The last task switched to CUzeBoxEX after a forum report of missing UART timer
+interrupts. The fix is implemented in the separate active emulator directory:
+C:/cuzebox-dev-green-led/cuzebox-ex-main/.
+Read that directory's DEVELOPMENT_HANDOFF.txt for details and Linux checks.
+A portable patch/evidence copy is included here under
+reference/cuzebox-uart-txc-handoff/ so copying this game directory preserves it.
+Do not apply it twice: active emulator source already contains it.
+
+The fix schedules USART TX-complete events from AVR UART registers even when
+no peer is connected or status polled. It respects masking, W1C/ISR flag
+acknowledgment and the two-register TX pipeline, with no idle interrupt storm.
+Both decoders, all UART profiles, no-ESP build, timer/GPIO, storage, serial
+and bootloader tests passed; Windows build passed headless API startup.
+No browser build or specific forum-game ROM test was completed.
+Synthetic matched-core benchmarks showed ~3.3% extra host CPU time for the
+ESP AT path at ~224k and approximately unchanged raw-serial CPU time; byte
+counts per emulated cycle were identical. No physical serial/live-network
+bandwidth test was performed. Invalid first benchmark runs are excluded.
+
+ROM DISCOVERY / APPENDED STORAGE: DISCUSSION ONLY, NOT IMPLEMENTED
+Current code validates UOSFS layout; it does NOT yet mount the appended SD
+filesystem via Bootloader5 FAT traversal. PASS30_VFS.md explicitly describes
+that future work. Server Files/editor should not be mistaken for this mount.
+
+User asked about locating the ROM after renaming it. Proposed algorithm:
+1. Mount FAT, enumerate candidate files irrespective of name/extension.
+2. Read each candidate's first sector; check UZEBOX header and bounds.
+3. Read program length (LE32 at 0x008) and program CRC (LE32 at 0x14E).
+4. CRC the running AVR flash for that program length using packrom's CRC32;
+   cache by length and compare. The header and appended data are excluded,
+   so writing a checksum into the header does not create circularity.
+5. For matching files, seek through the FAT chain to byte 61,952 (121 sectors),
+   then validate the UOSFS1 superblock/layout/size/checksum before mounting.
+6. Deal explicitly with multiple identical programs/different disks, and no
+   match. A CRC does not identify a unique writable disk copy or authenticate it.
+
+Fixed-name search is smaller/faster; a possible future choice is UNOS.UZE
+first, validate it, then fall back to CRC discovery. User did not select or
+authorize implementation of this proposal yet. Do not report it as completed.
+The final cartridge is a padded 61,952-byte ROM record plus an exact 64 MiB
+UOSFS. The program length in the header is the actual executable length,
+not that padding. vfs/uos_vfs.c currently does not verify the superblock CRC.
+
+Upstream checked during October investigation: Uzebox/uzebox kernel/uzefs
+(UzeFS), including bootld5.h integration. It provides FAT filename/seek/extent
+and streaming interfaces; no public CRC-based ROM finder was found. FAT
+directory entries do not carry a file-content CRC. Do not assume the old
+EEPROM game CRC provides the current running ROM identity. Recheck upstream
+if choosing to import newer code; do not overwrite the UNOS-specific kernel.
+
+UNFINISHED CLEANUP
+Historical scratch was archived and every member verified on October 28:
+C:/uzenet-master/build/unos-cleanup-20261028/historical-unos-scratch.tar.gz
+811 files; 708,970,983 original bytes; archive 12,299,390 bytes.
+Archive SHA256:
+9e15c4360ef69b6fc8afdd932fd623b130f9ef6051e54f0608a9eedff4be5dbb
+Automatic approval review blocked the bulk deletion before execution.
+Original files remain; no disk space was reclaimed. manifest.json there lists
+the proposed paths/hashes. Do not assume cleanup completed, and do not blindly
+replay its Windows deletion plan on the new machine.
+
+SENSIBLE NEXT WORK
+Confirm transferred sources/assets, rebuild on Linux, and run focused checks.
+Then validate the UART fix with the forum reporter's actual game and physical
+UNOS/ESP hardware where available. Publishing/deploying and implementing SD
+mount/CRC discovery are separate next decisions, not completed migration work.

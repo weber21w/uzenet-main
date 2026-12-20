@@ -1,0 +1,30 @@
+{
+  "api/app.py": {
+    "before": "92935962031c9ec8f87ebdba2964be3fe90041d0e5a76bc3e7860c545fd39d32",
+    "after": "25aab9133081c36be57b068755b4fdc72c2a019bce7fd28da930e465e6d93061"
+  },
+  "api/account_store.py": {
+    "before": "95c10f9fe617e3be3edb45b08311291cf583de797eb62a65633a067c1212a410",
+    "after": "1ab4bb592030cebf46b7df358a3b04c37a8f9a3499144c18720e31c3f7806f51"
+  },
+  "site/register.html": {
+    "before": "45731d350613fdb6be3563c1c024461118f2dd29f20560a8baad70c0824185f7",
+    "after": "51b038039588b3a5bbdc33979fc5cc8f789d375412a59b45f8f474c95f97d6b0"
+  },
+  "site/register.js": {
+    "before": "187946ccdfb727db054c49762562d8002e65887a94f68a33051a7890e25a380b",
+    "after": "4b4cd36613f28479e8749c8378889d0dbeeeeaeb72e1dcc67ad2424cf07b3d94"
+  },
+  "api/signup_terms.py": {
+    "before": null,
+    "after": "8a78cb5ca0afe66cf9f9db0efb27deaab81688833a1e7457df4ff0277a9aa8da"
+  },
+  "site/service-agreement.html": {
+    "before": null,
+    "after": "96a513c36a84b488fc26406c9c21fa24cde54ec3f47983a9d9224c782fc1583f"
+  },
+  "site/service-agreement-2026-12-14-v1.html": {
+    "before": null,
+    "after": "96a513c36a84b488fc26406c9c21fa24cde54ec3f47983a9d9224c782fc1583f"
+  }
+}

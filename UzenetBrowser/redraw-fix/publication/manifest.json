@@ -1,0 +1,28 @@
+{
+  "room_rom_id": "UZWEB001",
+  "title": "Uzenet Browser",
+  "file_name": "UZEBROWS.UZE",
+  "build": 4,
+  "version": "0.3.0",
+  "release_date": "2026-12-15",
+  "description": "Server-assisted Uzebox web browsing with 64-column text and eight-color pictures.",
+  "release_notes": "Speeds partial text redraws by touching only affected SPI RAM bytes and packing glyphs without per-pixel loops. The matching server sends changed text spans, uses 26 page-content rows, clears new pages in one command, and handles standalone/inline SVG pictures and documents without an HTML body. Guest and account browsing, simultaneous joypad/mouse/UzeBus input, inline color previews and connection logging remain available. One padded UZE contains all SD assets. Physical hardware qualification remains pending.",
+  "directory": "uzenet-browser-build4",
+  "sha256": "0928c727d22357cd3923dacb5468e5421ea972b835816a11276083fda00164ff",
+  "file_size": 67072,
+  "files": {
+    "README.txt": "e9868480fffa66da15b0c9b362a55a5db9fe85610516a9fef75d3abe01c69671",
+    "SHA256SUMS.txt": "7c23d994b82c5e52cb2591f4e3dcae4d7f0b4e7496ab21e8e5c5909aeb208bb5",
+    "UZEBROWS.UZE": "0928c727d22357cd3923dacb5468e5421ea972b835816a11276083fda00164ff",
+    "browser-home.png": "beb173b9b079b1a9deba79d315e9f9055cc404e8a0e73ecef2c02b62a256575a",
+    "browser-picture.png": "7333f9314ccb7053016511645222446bd55b3c03bad3cc8aa93bdb3081eb4433",
+    "browser-website.png": "f664923259be811f6af3f77ee0c5d539ca46f66ecd96eee63524098ef6ef15e0",
+    "production-cycles.png": "ff3c478d6d4df8ca6b29354e7483b0b0cff446ea272cff82a38d0ed30fa7b358",
+    "server-home.png": "560afcaebc58080923213397c9f5a414bddba888dc30bc69e0b46222f7bd2397",
+    "server-picture.png": "f2f8d1be22631d619d2566ef81fa04adcfdd80644ae66b7d2a85abae4e9a1b5e",
+    "source-reproduction.json": "128949fb1ed30865d04b8b85518525eff7b49fe794b940306699c807a865c105",
+    "source.tar.gz": "b7bcee43c0acb07c5923575d166fe9a1ba6e435599f282149d957ba14b66a84b",
+    "validation.json": "3ceb641a8d5fee13ac47935f7289d8ba43cb8bff2be9783b5fbb6fd345760816",
+    "website-validation.json": "a435eb3470a25406de691614eeee71ecf024a3558a73a962f66012e955ec3113"
+  }
+}

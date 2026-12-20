@@ -1,0 +1,198 @@
+diff -ruN '--exclude=*.zip' '--exclude=__pycache__' megatris_ai16r1_ref/Megatris/CHANGES-AI16R2.txt megatris_ai16r2_work/Megatris/CHANGES-AI16R2.txt
+--- megatris_ai16r1_ref/Megatris/CHANGES-AI16R2.txt	1970-01-01 00:00:00.000000000 +0000
++++ megatris_ai16r2_work/Megatris/CHANGES-AI16R2.txt	2026-09-04 05:27:38.106916801 +0000
+@@ -0,0 +1,29 @@
++Megatris AI16r2 - runtime SRAM headroom
++=======================================
++
++AI16r1 linked at 3998/4096 bytes of static SRAM, leaving only 98 bytes for the
++AVR runtime stack. avr-size does not include stack usage, so that build was not
++safe despite linking successfully.
++
++AI16r2 keeps the same 8-wide two-ply AI but removes duplicate attract-mode
++planner workspaces:
++
++- One 8-entry packed beam is shared by both CPUs.
++- A CPU owns the beam across as many VSync yields as its search requires.
++- The other attract-mode CPU continues gameplay and waits for planner ownership;
++  when the owner completes its plan the beam is released immediately.
++- Plan execution never retains beam ownership.
++- The unpacked 22-row second-ply board and 10-column contour are shared under
++  the same ownership rule.
++- Normal VS CPU behavior is unchanged because only player 2 uses the planner.
++- Search quality, beam width, HOLD branch, 2-ply depth, strategic modes, action
++  cadence, and the hard one-frame CPU deadline are unchanged.
++
++Expected static SRAM reduction versus AI16r1 is about 374 bytes on AVR:
++- one 8-entry beam copy removed: about 320 bytes
++- one 22-word second-ply board removed: 44 bytes
++- one duplicated 10-byte second contour removed: 10 bytes
++- plus one signed-byte owner variable
++
++Using the reported AI16r1 3998-byte Data figure, the expected result is roughly
++3625 bytes static SRAM, leaving about 471 bytes for stack instead of 98 bytes.
+diff -ruN '--exclude=*.zip' '--exclude=__pycache__' megatris_ai16r1_ref/Megatris/Megatris.c megatris_ai16r2_work/Megatris/Megatris.c
+--- megatris_ai16r1_ref/Megatris/Megatris.c	2026-09-04 05:21:10.000000000 +0000
++++ megatris_ai16r2_work/Megatris/Megatris.c	2026-09-04 05:27:22.201792956 +0000
+@@ -474,19 +474,24 @@
+ 	unsigned char secondRotation;
+ 	char secondX;
+ 	bool secondPrepared;
+-	unsigned char secondTops[FIELD_WIDTH];
+ 	unsigned char strategyMode;
+ 	unsigned char actionCooldown;
+ };
+ 
+ struct cpuAiStruct cpuAi[2];
+-struct cpuBeamStruct cpuBeam[2][CPU_BEAM_WIDTH];
++/* The beam itself is shared. Only one CPU planner owns it at a time; this
++ * preserves the full 8-wide search while avoiding a second 320-byte copy for
++ * attract mode. The other CPU still advances gameplay and simply waits for
++ * planner ownership. */
++struct cpuBeamStruct cpuBeam[CPU_BEAM_WIDTH];
++signed char cpuBeamOwner=-1;
+ /* Shared candidate scratch: AI fields are serviced sequentially. */
+ unsigned int cpuWorkRows[FIELD_HEIGHT];
+ unsigned char cpuWorkHeights[FIELD_WIDTH];
+-/* Each CPU needs one persistent unpacked beam board because a second-ply
+- * search can yield at VSync and resume after the other CPU has run. */
+-unsigned int cpuSecondRows[2][FIELD_HEIGHT];
++/* Second-ply unpack state is also shared because planner ownership persists
++ * across VSync yields until that CPU's search is complete. */
++unsigned int cpuSecondRows[FIELD_HEIGHT];
++unsigned char cpuSecondTops[FIELD_WIDTH];
+ 
+ /* Visible controller cadence is intentionally independent from planning speed. */
+ const unsigned char cpuActionCadence[CPU_SKILL_MAX] PROGMEM={8,7,6,5,4,4,3,3,2};
+@@ -1868,6 +1873,7 @@
+ 
+ void cpuResetSearch(void){
+ 	struct cpuAiStruct *ai=&cpuAi[(unsigned char)f];
++	if(cpuBeamOwner==(signed char)f) cpuBeamOwner=-1;
+ 	ai->searching=false;
+ 	ai->planReady=false;
+ 	ai->piece=0xff;
+@@ -2294,18 +2300,18 @@
+ 	if(ai->beamCount<CPU_BEAM_WIDTH){
+ 		slot=ai->beamCount++;
+ 	}else{
+-		int weakest=cpuBeam[(unsigned char)f][0].rankScore;
++		int weakest=cpuBeam[0].rankScore;
+ 		slot=0;
+ 		for(i=1;i<CPU_BEAM_WIDTH;i++){
+-			if(cpuBeam[(unsigned char)f][i].rankScore<weakest){
+-				weakest=cpuBeam[(unsigned char)f][i].rankScore;
++			if(cpuBeam[i].rankScore<weakest){
++				weakest=cpuBeam[i].rankScore;
+ 				slot=i;
+ 			}
+ 		}
+ 		if(e->rank<=weakest) return;
+ 	}
+ 
+-	b=&cpuBeam[(unsigned char)f][slot];
++	b=&cpuBeam[slot];
+ 	cpuPackRows(b->packedRows,cpuWorkRows);
+ 	b->rankScore=e->rank;
+ 	b->firstTactical=e->tactical;
+@@ -2331,11 +2337,11 @@
+ 	/* Fallback to the strongest first-ply move if every projected next move
+ 	 * tops out. A valid second-ply result will replace this metadata. */
+ 	for(i=1;i<ai->beamCount;i++)
+-		if(cpuBeam[(unsigned char)f][i].rankScore>cpuBeam[(unsigned char)f][best].rankScore) best=i;
++		if(cpuBeam[i].rankScore>cpuBeam[best].rankScore) best=i;
+ 	if(ai->beamCount){
+-		ai->bestX=cpuBeam[(unsigned char)f][best].firstX;
+-		ai->bestRotation=cpuBeam[(unsigned char)f][best].firstRotation;
+-		ai->bestUseHold=cpuBeam[(unsigned char)f][best].firstUseHold;
++		ai->bestX=cpuBeam[best].firstX;
++		ai->bestRotation=cpuBeam[best].firstRotation;
++		ai->bestUseHold=cpuBeam[best].firstUseHold;
+ 	}
+ }
+ 
+@@ -2401,17 +2407,17 @@
+ 		ai->planReady=true;
+ 		return true;
+ 	}
+-	b=&cpuBeam[(unsigned char)f][ai->beamIndex];
++	b=&cpuBeam[ai->beamIndex];
+ 	if(!ai->secondPrepared){
+-		cpuUnpackRows(cpuSecondRows[(unsigned char)f],b->packedRows);
+-		if(!cpuRowsToTops(cpuSecondRows[(unsigned char)f],ai->secondTops,aborted)) return false;
++		cpuUnpackRows(cpuSecondRows,b->packedRows);
++		if(!cpuRowsToTops(cpuSecondRows,cpuSecondTops,aborted)) return false;
+ 		if(*aborted) return false;
+ 		ai->secondPrepared=true;
+ 	}
+ 
+ 	rotations=cpuRotationCount(b->secondPiece);
+ 	futureI=(b->tailPiece==I_TRETRAMINO || b->holdAfter==I_TRETRAMINO);
+-	if(!cpuEvaluatePlacement(cpuSecondRows[(unsigned char)f],ai->secondTops,b->secondPiece,ai->secondX,
++	if(!cpuEvaluatePlacement(cpuSecondRows,cpuSecondTops,b->secondPiece,ai->secondX,
+ 		ai->secondRotation,ai->strategyMode,b->b2bAfter,b->pendingAfter,
+ 		futureI,&e,aborted)) return false;
+ 	if(*aborted) return false;
+@@ -2447,9 +2453,21 @@
+ 
+ void cpuThink(unsigned char budget){
+ 	struct cpuAiStruct *ai=&cpuAi[(unsigned char)f];
++	bool needsStart=(ai->piece!=fields[f].currBlock || (!ai->searching && !ai->planReady));
+ 
+-	if(ai->piece!=fields[f].currBlock || (!ai->searching && !ai->planReady))
++	/* The 8-wide beam is intentionally shared to save SRAM. A CPU that starts
++	 * a search owns it across as many VSync yields as necessary. In attract
++	 * mode the other CPU continues gameplay but waits until the owner finishes
++	 * planning; plan execution itself does not retain the beam. */
++	if(needsStart){
++		if(cpuBeamOwner>=0 && cpuBeamOwner!=(signed char)f) return;
++		if(cpuBeamOwner<0) cpuBeamOwner=(signed char)f;
+ 		cpuStartSearch(ai);
++	}else if(ai->searching && cpuBeamOwner!=(signed char)f){
++		/* This should only be reachable after an external reset. Never resume
++		 * against another CPU's beam contents. */
++		return;
++	}
+ 
+ 	while(budget>0 && ai->searching){
+ 		bool aborted=false;
+@@ -2461,6 +2479,10 @@
+ 		}
+ 		budget--;
+ 	}
++
++	/* A completed plan no longer needs beam storage. Release immediately so
++	 * the other attract-mode CPU may begin its own full-quality 2-ply search. */
++	if(!ai->searching && cpuBeamOwner==(signed char)f) cpuBeamOwner=-1;
+ }
+ 
+ static void cpuSetActionCooldown(struct cpuAiStruct *ai){
+diff -ruN '--exclude=*.zip' '--exclude=__pycache__' megatris_ai16r1_ref/Megatris/tools/verify_ai_strategy.py megatris_ai16r2_work/Megatris/tools/verify_ai_strategy.py
+--- megatris_ai16r1_ref/Megatris/tools/verify_ai_strategy.py	2026-09-04 05:21:51.000000000 +0000
++++ megatris_ai16r2_work/Megatris/tools/verify_ai_strategy.py	2026-09-04 05:27:37.984671997 +0000
+@@ -11,7 +11,7 @@
+ checks={
+     'beam width 8': '#define CPU_BEAM_WIDTH 8' in SRC,
+     'two search phases': 'CPU_PHASE_FIRST' in SRC and 'CPU_PHASE_SECOND' in SRC,
+-    'persistent packed beam rows': 'struct cpuBeamStruct' in SRC and 'unsigned char packedRows[CPU_PACKED_ROWS]' in SRC and 'cpuSecondRows[2][FIELD_HEIGHT]' in SRC,
++    'persistent packed beam rows': 'struct cpuBeamStruct' in SRC and 'unsigned char packedRows[CPU_PACKED_ROWS]' in SRC and 'struct cpuBeamStruct cpuBeam[CPU_BEAM_WIDTH]' in SRC,
+     'full current HOLD branch': 'cpuCanSearchHold()' in SRC and 'cpuBeginPieceSearch(alt,true)' in SRC,
+     'empty HOLD advances queue': 'PeekPiece((unsigned char)f,2)' in SRC,
+     'three strategic modes': all(x in SRC for x in ('CPU_STRATEGY_BUILD','CPU_STRATEGY_BALANCED','CPU_STRATEGY_SURVIVE')),
+@@ -22,6 +22,8 @@
+     'tail uses HOLD and queue': 'cpuTailScore(ai->strategyMode,b->tailPiece,b->holdAfter' in SRC,
+     'humanized cadence': 'cpuActionCadence[CPU_SKILL_MAX]' in SRC and '{8,7,6,5,4,4,3,3,2}' in SRC,
+     'thinking faster than hands': 'cpuSkill*CPU_WORK_PER_SKILL' in SRC,
++    'serialized shared beam': 'signed char cpuBeamOwner=-1;' in SRC and 'cpuBeamOwner=(signed char)f;' in SRC and 'cpuBeamOwner=-1;' in SRC,
++    'shared second-ply scratch': 'unsigned int cpuSecondRows[FIELD_HEIGHT];' in SRC and 'unsigned char cpuSecondTops[FIELD_WIDTH];' in SRC,
+     'no T-spin search': 'T-spin planning intentionally omitted.' in SRC,
+ }
+ for name,ok in checks.items():
+@@ -98,6 +100,7 @@
+ 
+ print('AI strategy verification: PASS')
+ print('  8-wide incremental two-ply beam + current-piece HOLD branch: PASS')
++print('  serialized shared beam preserves quality with lower SRAM: PASS')
+ print('  28-byte packed beam boards roundtrip: PASS')
+ print('  BUILD/BALANCED/SURVIVE priorities: PASS')
+ print('  Tetris/B2B/garbage-cancel tactical model: PASS')

@@ -1,0 +1,97 @@
+{
+  "build": 2026121605,
+  "sha256": "b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7",
+  "room_profile": 8,
+  "simulation": "owner state",
+  "snapshot_bytes": 14,
+  "firmware_changes_required": false,
+  "host_regressions": "passed",
+  "rom_packaging": "passed",
+  "avr_build": "passed",
+  "offline_avr_build": "passed",
+  "flash_bytes": 36044,
+  "static_sram_bytes": 3177,
+  "uart_v4_snapshots": 280000,
+  "local_slots_tested": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "human_counts_tested": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "cpu_point_inheritance": "passed",
+  "public_late_join_gp": "passed",
+  "public_gp_races": 3,
+  "public_gp_laps_per_race": 3,
+  "public_rom_sha256": "b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7",
+  "matching_remote_snapshots": 43084,
+  "generic_profile8_tls_udp": "passed",
+  "initial_humans": 2,
+  "late_join_timing": "between races",
+  "minimap_checkerboards": "passed",
+  "packed_renderer_pixel_references": "passed",
+  "minimap_avr_benchmark": {
+    "before": {
+      "draws": 4000,
+      "vsync_ticks": 952,
+      "milliseconds_per_draw": 3.9666666666666663
+    },
+    "after": {
+      "draws": 4000,
+      "vsync_ticks": 308,
+      "milliseconds_per_draw": 1.2833333333333332
+    },
+    "speedup": 3.090909090909091
+  },
+  "full_frame_avr_benchmark": {
+    "before": {
+      "scene": "full-frame",
+      "draws": 600,
+      "vsync_ticks": 623,
+      "milliseconds_per_draw": 17.305555555555557
+    },
+    "after": {
+      "scene": "full-frame",
+      "draws": 600,
+      "vsync_ticks": 600,
+      "milliseconds_per_draw": 16.666666666666668
+    },
+    "speedup": 1.0383333333333333
+  },
+  "renderer_stress": {
+    "before": {
+      "scene": "stress",
+      "draws": 6144,
+      "vsync_ticks": 8402,
+      "milliseconds_per_draw": 22.791883680555557,
+      "frames": 6144,
+      "missed_deadlines": 6144,
+      "max_ticks": 2,
+      "worst_track": 0,
+      "worst_slot": 0,
+      "worst_offset": 4
+    },
+    "after": {
+      "scene": "stress",
+      "draws": 6144,
+      "vsync_ticks": 6145,
+      "milliseconds_per_draw": 16.66937934027778,
+      "frames": 6144,
+      "missed_deadlines": 0,
+      "max_ticks": 1,
+      "worst_track": 0,
+      "worst_slot": 0,
+      "worst_offset": 0
+    },
+    "speedup": 1.3672904800650936
+  },
+  "measured_gp_frames": 32740,
+  "missed_scanout_deadlines": 0,
+  "physical_esp_multiplayer": "not tested",
+  "whole_rom_hardware_timing": "not qualified"
+}

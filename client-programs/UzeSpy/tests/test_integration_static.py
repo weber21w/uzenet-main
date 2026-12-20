@@ -30,7 +30,7 @@ checks = {
     "search result favorite save": 'PSTR("FavoriteAdd ")' in radio_c,
     "favorite delete": 'PSTR("FavoriteDelete ")' in radio_c,
     "32-result search capacity": "#define US_RADIO_SEARCH_MAX_RESULTS 32u" in (root / "Radio.h").read_text(),
-    "search selection position indicator": 'PSTR(" Search Results ")' in uzespy_c and "sel + 1u" in uzespy_c,
+    "search selection position indicator": 'PSTR(" SEARCH RESULTS ")' in uzespy_c and "sel + 1u" in uzespy_c,
     "joypad favorite save/delete": "pressed & BTN_X" in uzespy_c and "Radio_AddSelectionToFavorites" in uzespy_c and "Radio_DeleteSelectedFavorite" in uzespy_c,
     "keyboard favorite save/delete": "(k == 's' || k == 'S')" in uzespy_c and "(k == 'd' || k == 'D')" in uzespy_c,
     "no obsolete direct Play command": 'PSTR("Play ")' not in radio_c,

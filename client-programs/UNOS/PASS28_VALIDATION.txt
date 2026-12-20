@@ -1,0 +1,58 @@
+python3 ../tools/gen_mono_scanline.py
+python3 ../tools/compile_vm_benchmark.py
+PASS: compiled VM benchmark: 19 bytes, hot loop fits 128-byte cache
+python3 ../tools/compile_vm_calculator.py
+PASS: compiled calculator VM: 127 bytes
+python3 ../tools/compile_vm_minesweeper.py
+PASS: compiled Minesweeper VM: 119 bytes
+python3 ../tools/check_video_timing.py
+PASS: UNOS pass20 376x160 NTSC-porch exact-pixel video contract
+  visible: 376x160, 47 bytes/line
+  pixels:  exactly 4 clocks each; 32 clocks/source byte
+  raster:  1504 clocks (~52.52 us)
+  HSync:   rising edge at clock 136 after falling edge
+  porch:   135-clock (~4.71 us) back, 45-clock (~1.57 us) front
+  line:    1820/1820 clocks including the real hsync_pulse wrapper
+  SPI:     steady-state launch-to-read spacing = 20 clocks
+  vertical: 160 active lines, FIRST_RENDER_LINE=51 (~102 line-equivalents blank)
+  safe SPI: ~99 line-equivalents after 3-line framebuffer guard = 180180 clocks
+python3 ../tools/check_buffered_audio.py
+PASS: UNOS pass28 VSYNC-scheduled 262-sample double-buffered audio contract
+  PCM:      2 x 262-byte logical banks inside stock MIX_BUF_SIZE=524
+  HSync:    253 SRAM samples/frame; no ADPCM decode or audio SPI
+  VSYNC:    18 half-lines hold/output pairs and consume 9 more samples
+  rate:     262 samples/frame = normal line-rate audio (~15.734 kHz)
+  producer: foreground wakes at actual VSYNC, can span pre/post-active safe windows
+  deadline: incomplete producer bank repeats last complete PCM bank; underrun counted
+python3 ../tools/check_adpcm_os.py
+PASS: UNOS pass28 native 1/2/4-bit ADPCM OS-call contract
+  stress music: 125872 samples / 31468 bytes / 8.000 s
+  2-bit source bandwidth: 3933.5 bytes/s
+  direct target: inactive 262-sample PCM bank
+  VM calls: C3/C4/C5 start 1/2/4-bit; C6 stop; C7 status
+  diagnostic: joypad Start+Select toggles music after a released-state arm
+  startup:  sequential music reader closed before framebuffer/cursor SPI use
+  stress stats: per-fill SPI/video yields + VSYNC deadline underruns exposed
+  scheduling: producer starts immediately after the real VSYNC bank flip
+  pass28: audio remains scheduler priority around cursor/window/VM work
+python3 ../tools/check_gfx_api.py
+PASS: UNOS pass28 native graphics + clean server-owned desktop contract
+  framebuffer: 376x160, 47-byte stride, 7,520 bytes
+  base desktop: menu + pattern only; movable windows are server-owned
+python3 ../tools/check_input_cursor.py
+PASS: UNOS pass28 joypad-only input + compact cursor contract
+  D-pad: cursor movement; A: primary; B: secondary; Start+Select: system
+  no mouse extension and no keyboard object/protocol in this build
+  cursor: 8x10, one/two framebuffer bytes per row
+python3 ../tools/check_spi_vm.py
+PASS: UNOS pass28 SPI ownership + event-driven two-task VM contract
+  SPI: kernel-owned, resumable chunks, 3-line pre-video claim
+  cache: one shared 128+8 byte code window; idle tasks cause no cache churn
+  apps: 127 byte calculator, 119 byte Minesweeper
+python3 ../tools/check_window_server.py
+PASS: UNOS pass28 compositor-priority two-VM window-server contract
+  server jobs: <=32 row writes/service, nonblocking SPI TryWrite, audio-preemptible
+  VM lockout: no VM starts in any frame that entered with a compositor job
+  calculator: 127 bytes; Minesweeper: 119 bytes
+  task idle: WAIT_MESSAGE -> WAIT_MSG state; message post wakes task
+  Minesweeper: 4x4 locals, A reveal, B flag, fixed 3-mine board

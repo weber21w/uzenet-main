@@ -14,6 +14,7 @@ from test_registration import json_request
 from app import UzeNetApplication
 from device_pairing import PairingStore
 from account_store import ValidationError, AuthenticationError, ConflictError
+import signup_terms
 from enroll_protocol import unpack_response
 
 
@@ -35,7 +36,7 @@ def run(out):
     app=UzeNetApplication({"UZENET_EMAIL_VERIFICATION_REQUIRED": "0", "UZENET_DB_PATH":str(out/"accounts.db"),"UZENET_DEVICE_PEPPER":PEPPER,
         "UZENET_SESSION_SECRET":"pairing-test-session-secret-at-least-32-characters","UZENET_SCRYPT_N":"1024",
         "UZENET_CERT_DOWNLOAD_DIR":str(out/"downloads"),"UZENET_ROM_DIR":str(out/"roms"),"UZENET_COOKIE_SECURE":"0","UZENET_TURNSTILE_SITEKEY":"test","TURNSTILE_VERIFIER":lambda *_:True})
-    status,headers,_=json_request(app,"POST","/api/register",{"display_name":"PAIRTEST","password":"Strong-test-password-492!","turnstile_token":"human"})
+    status,headers,_=json_request(app,"POST","/api/register",{"display_name":"PAIRTEST","password":"Strong-test-password-492!","turnstile_token":"human","terms_accepted":True,"terms_version":signup_terms.VERSION})
     assert status==201, status
     cookie=headers["set-cookie"].split(";",1)[0]
     status,_,me=json_request(app,"GET","/api/me",cookie=cookie); assert status==200

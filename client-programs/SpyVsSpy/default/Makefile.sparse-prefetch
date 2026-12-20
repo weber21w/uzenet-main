@@ -1,0 +1,22 @@
+# Isolated SPI receive qualification; does not select a gameplay renderer.
+.DEFAULT_GOAL := all
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+EMULATOR ?= ../../../../cuzebox-ex/cuzebox
+CHECK_FLAGS = --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+.PHONY: all test receiver timing-probe budget
+all:
+	$(PYTHON) ../tools/assets.py
+	$(PYTHON) ../tools/check_sparse_prefetch.py --build-only $(CHECK_FLAGS)
+test:
+	$(PYTHON) ../tools/assets.py
+	$(PYTHON) ../tools/check_sparse_prefetch.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+receiver:
+	$(PYTHON) ../tools/check_sparse_receiver.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+timing-probe:
+	$(PYTHON) ../tools/check_sparse_prefetch.py --emulator "$(EMULATOR)" --spacing 17 --probe --limit 1 $(CHECK_FLAGS)
+budget:
+	$(PYTHON) ../tools/audit_prefetch_resident_budget.py $(CHECK_FLAGS)

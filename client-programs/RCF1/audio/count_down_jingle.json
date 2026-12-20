@@ -1,0 +1,10 @@
+{
+  "source": "audio/count_down.mp3",
+  "source_sha256": "7eb950fbcc44247db326cfc4843ae5ee789175eb4cc27147f9b5006bbdb16af1",
+  "rate": 15180,
+  "samples": 61464,
+  "duration": 4.04901185770751,
+  "pairs": 7683,
+  "decoded_peak": 51,
+  "packed_sha256": "0cf4c5e4dca2fa0f285e96dba8fc07cba65440155e7bc56c0d620cd5009605ae"
+}

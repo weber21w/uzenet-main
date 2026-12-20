@@ -1,0 +1,14 @@
+{
+  "protocol": "uzeweb-v1",
+  "room_rom_id": "UZWEB001",
+  "public_files": {
+    "index.html": "cc407ce05a9f6a8b7f31fda523bcbbd3e85a5518bb2aab101f11d9dfd76fb038",
+    "app.js": "83751d7b92deb93157f799a7264cce1986ceeeea06e98e75b9dcd8e687044cbf",
+    "uzenet.js": "b18a11e5a263110236f68b4ab7342f691874cc8b9edd9abb460203e5aa07759c",
+    "cuzebox.js": "8611fbd84839f8026dfe53568bacbd04cf77f8efa96cecc11302657ea4c9099c",
+    "cuzebox.wasm": "ddd9086b7be3b665f5564dfe0f955f4996c1276c82cf42325f644bfdfa562b73",
+    "build.json": "0118cda867b0a3c00653807dfa6823e52c373788bfc784cd7be5302ff915c760",
+    "source.tar.gz": "663f91cc85937af1a071ff0d17ce6e5c9692435b86baaad41ffba354a104e02e",
+    "frontend-source.tar.gz": "de1710055b617a2693c8b6519e89af6b08022fc09073ae419041aad937ebd069"
+  }
+}

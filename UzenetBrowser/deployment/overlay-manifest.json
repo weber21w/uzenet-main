@@ -1,0 +1,41 @@
+{
+  "tunnel": 11,
+  "permission": "browser.use",
+  "files": [
+    {
+      "path": "uzenet-room/uzenet-room-server.h",
+      "before_sha256": "4a1634030bb52158677bb5d5983254dea7d2efc707c63c5241d3e4699ad34194",
+      "after_sha256": "ad151b32c4699eeb64aa413e0c234fb98738a6a36378be09d95ae7c05f642b4c"
+    },
+    {
+      "path": "uzenet-room/uzenet-room-server.c",
+      "before_sha256": "0f557b842476ce852446a86dba76934b3c30c9ac75dd58d9f589e33c37d4cca6",
+      "after_sha256": "5701c9e4d7b7cff1c3e60dcfed91deec55c7b989c90ad32cba451bf7d93bfb02"
+    },
+    {
+      "path": "uzenet-identity/uzenet-permissions.h",
+      "before_sha256": "c4c1a34db7477f4f96f6ced240a6bd7d615d3e072e3313675396b213ba476fb1",
+      "after_sha256": "fec1a789b2c3ca25f09c680851066c8548ef3f3e6c1985b06c50d6df86f58d82"
+    },
+    {
+      "path": "uzenet-identity/uzenet-identity-server.c",
+      "before_sha256": "e44405ee32eacb0b58b2fbb507db1339311c13345f06209b989bbca3cce3c763",
+      "after_sha256": "46f2f0f72ae098ea4d24955470ed7a9ca39a5b30edd3a39eaf0728309e4db9df"
+    },
+    {
+      "path": "uzenet-api/account_store.py",
+      "before_sha256": "eafd697afe2d096a66d67005549bbb26051e14d5cdbead4d24c9734c32b5381a",
+      "after_sha256": "e03023241c8717986945777639691764608424ea9d4d06a367d3e4f0eb509f06"
+    },
+    {
+      "path": "uzenet-site/admin/admin.js",
+      "before_sha256": "1fc6df7dca40420f02ad3eac9f6548fbf21af0bcffb905caa6c6ef5a2d3f2408",
+      "after_sha256": "2bcb5d493aa54322078343f70ce42ae4b145a7b47057364fe0006e0d904ffdd1"
+    },
+    {
+      "path": "uzenet-site/account.js",
+      "before_sha256": "c26f59937230232cd6f379e17cdf3f2f02e8341db966b440e0d3be454b9789cc",
+      "after_sha256": "6cdfecfc54b568e12d4857cfa259660ece9af26693eaf74a09941c71ff962f82"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+Megatris trainer ProcessMusic link fix
+=====================================
+
+Problem
+-------
+`make trainer` retained the stock 4-channel inline mixer but intentionally
+omitted `uzeboxSoundEngine.c`. `soundMixerInline.s` still calls the external
+`ProcessMusic` symbol from its per-frame `process_music` entry point, causing:
+
+    undefined reference to `ProcessMusic`
+
+Fix
+---
+* Added an AI_TRAINER-only empty `ProcessMusic(void)` implementation in
+  `Megatris.c`.
+* Kept `uzeboxSoundEngine.c` omitted from trainer builds.
+* Kept the normal inline-mixer path and its scanline timing unchanged.
+* Added a trainer verifier check so the required bridge symbol cannot be
+  accidentally removed later.
+
+The normal Megatris build is unaffected because the stub only exists when
+`AI_TRAINER=1`; the normal build continues to use the real ProcessMusic() from
+`uzeboxSoundEngine.c`.

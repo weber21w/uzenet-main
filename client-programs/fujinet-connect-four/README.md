@@ -43,10 +43,11 @@ checks. It does not yet connect to the original TCP/6502 clients.
 Tests cover directional wins, draws, full columns, wrong/stale moves,
 duplicate requests, rematches, departure/expiry and 200 simulated games.
 Two actual CUzeboxEX ROM instances pass a match, rematch and leave/rejoin
-through a local UART bridge. Browser command-filter checks pass. Live browser,
-physical hardware and original FujiNet-client interoperability are unverified.
-This port has not been deployed to uzenet.us.
+through a local UART bridge. Browser command-filter checks pass. Live browser bootstrap, join and leave are verified. Physical hardware and original FujiNet-client interoperability are unverified.
+Published on uzenet.us on October 24, 2026; guest bootstrap, table join, state reception and leave are checked in the live web emulator.
 
 Original references are pinned in `fujinet/sources.json`:
 [Atari](https://github.com/FujiNetWIFI/fujinet-apps/blob/880eb137f0c5f14cc0726117dcad45ac999630b5/connect-four/atari/connect4-fujinet.txt),
 [ADAM](https://github.com/FujiNetWIFI/fujinet-apps/blob/880eb137f0c5f14cc0726117dcad45ac999630b5/connect-four/adam/src/main.c).
+
+Public release validation and limits: [release report](../../fujinet/PUBLISHED-20261024.md).
