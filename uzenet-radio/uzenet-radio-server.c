@@ -65,6 +65,7 @@
 #include "uzenet-radio-dsp.h"
 #include "uzenet-radio-health.h"
 #include "uzenet-radio-url-policy.h"
+#include "uzenet-radio-source-policy.h"
 
 #ifndef ROOM_SOCKET_PATH
 #define ROOM_SOCKET_PATH       "/run/uzenet/room.sock"
@@ -105,6 +106,11 @@
 #ifndef MAX_SEARCH_WORKERS_PER_UID
 #define MAX_SEARCH_WORKERS_PER_UID   2u
 #endif
+#define RADIO_HUB_SAMPLE_RATE        UZENET_RADIO_SAMPLE_RATE_47
+#define RADIO_HUB_RING_SAMPLES       524288u
+#define RADIO_HUB_RING_MASK          (RADIO_HUB_RING_SAMPLES - 1u)
+#define RADIO_HUB_JOIN_PREFILL_SAMPLES (RADIO_HUB_SAMPLE_RATE * 3u)
+#define RADIO_HUB_BURST_SAMPLES      (RADIO_HUB_SAMPLE_RATE * 4u)
 #ifndef UZENET_RADIO_TEST_STREAM_HOLD_MS
 #define UZENET_RADIO_TEST_STREAM_HOLD_MS 0
 #endif
@@ -171,6 +177,8 @@ static pthread_mutex_t g_settings_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t g_tracks_lock = PTHREAD_MUTEX_INITIALIZER;
 static unsigned g_stream_workers = 0u;
 static unsigned g_search_workers = 0u;
+static pthread_mutex_t g_hub_lock = PTHREAD_MUTEX_INITIALIZER;
+static unsigned g_upstream_streams = 0u;
 static pthread_t g_status_thread;
 static int g_status_thread_started = 0;
 static pthread_t g_control_thread;
@@ -256,10 +264,52 @@ static inline uint32_t audio_buffer_target(uint32_t capacity,uint8_t profile)
 static uint64_t monotonic_ms(void);
 static void sleep_ms(long ms);
 
+typedef struct radio_hub {
+    pthread_mutex_t lock;
+    pthread_cond_t cond;
+    unsigned refs;
+    unsigned subscribers;
+    int registered;
+    int stopping;
+    int producer_done;
+    int force_reconnect;
+    struct radio_hub *redirect_to;
+    char canonical_spec[URL_MAX];
+    char source_spec[URL_MAX];
+    char resolved_url[URL_MAX];
+    char alias_specs[4][URL_MAX];
+    size_t alias_count;
+    int16_t *ring;
+    uint64_t write_seq;
+    uint64_t epoch_start_seq;
+    uint32_t epoch;
+    uint8_t endpoint_index;
+    uint8_t endpoint_count;
+    uint8_t source_transport;
+    uint16_t reconnect_count;
+    uint32_t source_attempts;
+    uint32_t source_read_packets;
+    uint32_t source_exits;
+    int source_exit_phase;
+    int source_exit_error;
+    uint64_t last_audio_ms;
+    uint64_t last_source_read_ms;
+    uint64_t source_exit_ms;
+    char station_name[STATUS_TEXT_MAX + 1u];
+    uint32_t station_ver;
+    char metadata[STATUS_TEXT_MAX + 1u];
+    uint32_t meta_ver;
+    char status_text[STATUS_TEXT_MAX + 1u];
+    uint32_t status_ver;
+} radio_hub_t;
+
+static radio_hub_t *g_hubs[MAX_STREAM_WORKERS];
+
 typedef struct {
     uint16_t uid;
     uint32_t generation;
     char url[URL_MAX];
+    radio_hub_t *hub;
 } worker_arg_t;
 
 typedef struct {
@@ -320,9 +370,13 @@ static void write_radio_status(void)
 {
     radio_status_session_t sessions[MAX_SESSIONS];
     size_t count = 0u;
-    unsigned stream_workers = 0u, search_workers = 0u;
+    unsigned stream_workers = 0u, search_workers = 0u, upstream_streams = 0u;
     int room_connected;
     const uint64_t now = monotonic_ms();
+
+    pthread_mutex_lock(&g_hub_lock);
+    upstream_streams = g_upstream_streams;
+    pthread_mutex_unlock(&g_hub_lock);
 
     pthread_mutex_lock(&g_session_lock);
     stream_workers = g_stream_workers;
@@ -388,9 +442,9 @@ static void write_radio_status(void)
     (void)fchmod(fileno(f), 0640);
     fprintf(f, "{\"schema\":1,\"service\":\"radio\",\"generated_at\":%llu,",
             (unsigned long long)time(NULL));
-    fprintf(f, "\"uptime_seconds\":%llu,\"room_connected\":%s,\"stream_workers\":%u,\"search_workers\":%u,\"sessions\":[",
+    fprintf(f, "\"uptime_seconds\":%llu,\"room_connected\":%s,\"stream_workers\":%u,\"upstream_streams\":%u,\"search_workers\":%u,\"sessions\":[",
             (unsigned long long)(g_started_ms && now >= g_started_ms ? (now-g_started_ms)/1000u : 0u),
-            room_connected ? "true" : "false", stream_workers, search_workers);
+            room_connected ? "true" : "false", stream_workers, upstream_streams, search_workers);
     for(size_t i=0u; i<count; ++i){
         radio_status_session_t *d = &sessions[i];
         if(i) fputc(',', f);
@@ -1585,8 +1639,8 @@ static void source_observation(worker_arg_t *w,int event,int phase,int error)
     pthread_mutex_unlock(&g_session_lock);
 }
 
-static int stream_attempt(worker_arg_t *w, const char *source_url,
-                          int *had_audio)
+static __attribute__((unused)) int stream_attempt(worker_arg_t *w, const char *source_url,
+                                                  int *had_audio)
 {
     AVFormatContext *fmt = NULL;
     AVCodecContext *dec = NULL;
@@ -1811,27 +1865,703 @@ done:
     if(fmt) avformat_close_input(&fmt);
     return result;
 }
+#endif
 
-static void *stream_worker(void *opaque)
+static void canonicalize_endpoint_url(const char *raw, char *out, size_t cap)
 {
-    worker_arg_t *w = (worker_arg_t *)opaque;
-    ua_actor("radio",w->uid); ua_event("radio.worker","operation","worker_arg_t",0);
-    char (*endpoints)[URL_MAX] = calloc(SOURCE_ENDPOINTS_MAX, URL_MAX);
-    if(!endpoints){
-        send_status(w->uid, UZENET_RADIO_STATUS_ERROR, "NO MEMORY");
-        release_stream_worker(w->uid);
-        free(w);
+    if(!out || cap == 0u) return;
+    out[0] = '\0';
+    if(!raw) return;
+
+    while(*raw == ' ' || *raw == '\t') ++raw;
+    size_t raw_len = strlen(raw);
+    while(raw_len && (raw[raw_len - 1u] == ' ' || raw[raw_len - 1u] == '\t')) --raw_len;
+    if(raw_len == 0u) return;
+
+    char trimmed[URL_MAX];
+    if(raw_len >= sizeof(trimmed)) raw_len = sizeof(trimmed) - 1u;
+    memcpy(trimmed, raw, raw_len);
+    trimmed[raw_len] = '\0';
+
+    const char *aliased = uzenet_radio_source_endpoint(trimmed);
+    const char *p = aliased;
+    const char *scheme = NULL;
+    uint16_t default_port = 0u;
+    if(strncasecmp(p, "http://", 7u) == 0){
+        scheme = "http://";
+        p += 7u;
+        default_port = 80u;
+    }else if(strncasecmp(p, "https://", 8u) == 0){
+        scheme = "https://";
+        p += 8u;
+        default_port = 443u;
+    }else{
+        snprintf(out, cap, "%s", aliased);
+        return;
+    }
+
+    const char *authority_end = strpbrk(p, "/?#");
+    if(!authority_end) authority_end = p + strlen(p);
+
+    const char *host_begin = p;
+    const char *host_end = authority_end;
+    const char *port_begin = NULL;
+    if(*host_begin == '['){
+        const char *close = memchr(host_begin + 1u, ']',
+                                   (size_t)(authority_end - host_begin - 1u));
+        if(close){
+            host_end = close + 1u;
+            if(host_end < authority_end && *host_end == ':')
+                port_begin = host_end + 1u;
+        }
+    }else{
+        const char *colon = memchr(host_begin, ':',
+                                   (size_t)(authority_end - host_begin));
+        if(colon && !memchr(colon + 1u, ':', (size_t)(authority_end - colon - 1u))){
+            host_end = colon;
+            port_begin = colon + 1u;
+        }
+    }
+
+    uint32_t port = default_port;
+    int explicit_port = 0;
+    if(port_begin && port_begin < authority_end){
+        uint32_t parsed = 0u;
+        int ok = 1;
+        for(const char *q = port_begin; q < authority_end; ++q){
+            if(!isdigit((unsigned char)*q)){ ok = 0; break; }
+            parsed = parsed * 10u + (uint32_t)(*q - '0');
+            if(parsed > 65535u){ ok = 0; break; }
+        }
+        if(ok && parsed > 0u){
+            port = parsed;
+            explicit_port = (port != default_port);
+        }
+    }
+
+    size_t pos = 0u;
+    size_t slen = strlen(scheme);
+    if(slen >= cap) slen = cap - 1u;
+    memcpy(out, scheme, slen);
+    pos += slen;
+
+    for(const char *q = host_begin; q < host_end && pos + 1u < cap; ++q)
+        out[pos++] = (char)tolower((unsigned char)*q);
+
+    if(explicit_port && pos + 1u < cap){
+        int written = snprintf(out + pos, cap - pos, ":%u", (unsigned)port);
+        if(written > 0){
+            size_t adv = (size_t)written;
+            if(adv >= cap - pos) pos = cap - 1u;
+            else pos += adv;
+        }
+    }
+
+    if(*authority_end == '\0'){
+        if(pos + 1u < cap) out[pos++] = '/';
+    }else{
+        size_t rest_len = strlen(authority_end);
+        if(rest_len >= cap - pos) rest_len = cap - pos - 1u;
+        memcpy(out + pos, authority_end, rest_len);
+        pos += rest_len;
+    }
+    out[pos] = '\0';
+}
+
+static size_t canonicalize_source_spec(const char *spec, char *out, size_t cap)
+{
+    if(!out || cap == 0u) return 0u;
+    out[0] = '\0';
+    char endpoints[SOURCE_ENDPOINTS_MAX][URL_MAX];
+    size_t count = split_source_spec(spec, endpoints, SOURCE_ENDPOINTS_MAX);
+    size_t pos = 0u;
+    for(size_t i = 0u; i < count; ++i){
+        char norm[URL_MAX];
+        canonicalize_endpoint_url(endpoints[i], norm, sizeof(norm));
+        if(!norm[0]) continue;
+        if(pos && pos + 1u < cap) out[pos++] = '|';
+        size_t n = strlen(norm);
+        if(n >= cap - pos) n = cap - pos - 1u;
+        memcpy(out + pos, norm, n);
+        pos += n;
+    }
+    out[pos] = '\0';
+    return count;
+}
+
+static void hub_unregister_locked(radio_hub_t *hub)
+{
+    if(!hub || !hub->registered) return;
+    for(size_t i = 0u; i < MAX_STREAM_WORKERS; ++i){
+        if(g_hubs[i] == hub){
+            g_hubs[i] = NULL;
+            break;
+        }
+    }
+    hub->registered = 0;
+    if(g_upstream_streams) --g_upstream_streams;
+}
+
+static void hub_destroy_detached(radio_hub_t *hub)
+{
+    while(hub){
+        radio_hub_t *next = hub->redirect_to;
+        hub->redirect_to = NULL;
+        pthread_cond_destroy(&hub->cond);
+        pthread_mutex_destroy(&hub->lock);
+        free(hub->ring);
+        free(hub);
+        if(!next) break;
+        pthread_mutex_lock(&g_hub_lock);
+        if(next->refs) --next->refs;
+        if(next->refs != 0u) next = NULL;
+        pthread_mutex_unlock(&g_hub_lock);
+        hub = next;
+    }
+}
+
+static int hub_matches_locked(const radio_hub_t *hub, const char *canon_spec,
+                              int single_endpoint)
+{
+    if(!hub || !canon_spec || !canon_spec[0]) return 0;
+    if(hub->stopping || hub->redirect_to) return 0;
+    if(strcmp(hub->canonical_spec, canon_spec) == 0) return 1;
+    for(size_t i = 0u; i < hub->alias_count; ++i){
+        if(strcmp(hub->alias_specs[i], canon_spec) == 0) return 1;
+    }
+    if(single_endpoint && hub->resolved_url[0] &&
+       strcmp(hub->resolved_url, canon_spec) == 0)
+        return 1;
+    return 0;
+}
+
+#ifndef UZENET_RADIO_TEST_MODE
+static void *hub_producer_thread(void *opaque);
+#endif
+
+static radio_hub_t *hub_acquire(const char *canon_spec, const char *raw_spec,
+                                size_t endpoint_count, int *reused,
+                                int *limit_hit)
+{
+    if(reused) *reused = 0;
+    if(limit_hit) *limit_hit = 0;
+    const int single_endpoint = (endpoint_count == 1u);
+
+    pthread_mutex_lock(&g_hub_lock);
+    for(size_t i = 0u; i < MAX_STREAM_WORKERS; ++i){
+        if(hub_matches_locked(g_hubs[i], canon_spec, single_endpoint)){
+            radio_hub_t *existing = g_hubs[i];
+            ++existing->subscribers;
+            ++existing->refs;
+            if(reused) *reused = 1;
+            pthread_mutex_unlock(&g_hub_lock);
+            return existing;
+        }
+    }
+
+    size_t free_slot = MAX_STREAM_WORKERS;
+    for(size_t i = 0u; i < MAX_STREAM_WORKERS; ++i){
+        if(!g_hubs[i]){ free_slot = i; break; }
+    }
+    if(free_slot == MAX_STREAM_WORKERS){
+        if(limit_hit) *limit_hit = 1;
+        pthread_mutex_unlock(&g_hub_lock);
         return NULL;
     }
 
-    size_t endpoint_count = split_source_spec(w->url, endpoints,
-                                               SOURCE_ENDPOINTS_MAX);
+    radio_hub_t *hub = (radio_hub_t *)calloc(1u, sizeof(*hub));
+    if(!hub){
+        pthread_mutex_unlock(&g_hub_lock);
+        return NULL;
+    }
+#ifndef UZENET_RADIO_TEST_MODE
+    hub->ring = (int16_t *)calloc(RADIO_HUB_RING_SAMPLES, sizeof(int16_t));
+    if(!hub->ring){
+        free(hub);
+        pthread_mutex_unlock(&g_hub_lock);
+        return NULL;
+    }
+#endif
+    pthread_mutex_init(&hub->lock, NULL);
+    pthread_condattr_t attr;
+    pthread_condattr_init(&attr);
+    pthread_condattr_setclock(&attr, CLOCK_MONOTONIC);
+    pthread_cond_init(&hub->cond, &attr);
+    pthread_condattr_destroy(&attr);
+
+    snprintf(hub->canonical_spec, sizeof(hub->canonical_spec), "%s", canon_spec);
+    snprintf(hub->source_spec, sizeof(hub->source_spec), "%s", raw_spec);
+    hub->endpoint_count = (uint8_t)endpoint_count;
+    hub->subscribers = 1u;
+#ifndef UZENET_RADIO_TEST_MODE
+    hub->refs = 2u; /* subscriber + producer */
+#else
+    hub->refs = 1u; /* subscriber only in test mode */
+#endif
+    hub->registered = 1;
+    g_hubs[free_slot] = hub;
+    ++g_upstream_streams;
+    pthread_mutex_unlock(&g_hub_lock);
+
+#ifndef UZENET_RADIO_TEST_MODE
+    pthread_t tid;
+    if(pthread_create(&tid, NULL, hub_producer_thread, hub) != 0){
+        int destroy = 0;
+        pthread_mutex_lock(&g_hub_lock);
+        hub_unregister_locked(hub);
+        pthread_mutex_lock(&hub->lock);
+        hub->stopping = 1;
+        hub->producer_done = 1;
+        pthread_cond_broadcast(&hub->cond);
+        pthread_mutex_unlock(&hub->lock);
+        if(hub->subscribers) --hub->subscribers;
+        hub->refs = hub->refs >= 2u ? hub->refs - 2u : 0u;
+        destroy = (hub->refs == 0u);
+        pthread_mutex_unlock(&g_hub_lock);
+        if(destroy) hub_destroy_detached(hub);
+        return NULL;
+    }
+    pthread_detach(tid);
+#endif
+    return hub;
+}
+
+static void hub_detach(radio_hub_t *hub)
+{
+    if(!hub) return;
+    int destroy = 0;
+    pthread_mutex_lock(&g_hub_lock);
+    if(hub->subscribers) --hub->subscribers;
+    if(hub->subscribers == 0u){
+        hub_unregister_locked(hub);
+        pthread_mutex_lock(&hub->lock);
+        hub->stopping = 1;
+        pthread_cond_broadcast(&hub->cond);
+        pthread_mutex_unlock(&hub->lock);
+    }
+    if(hub->refs) --hub->refs;
+    destroy = (hub->refs == 0u);
+    pthread_mutex_unlock(&g_hub_lock);
+    if(destroy) hub_destroy_detached(hub);
+}
+
+#ifndef UZENET_RADIO_TEST_MODE
+static int hub_is_stopping(radio_hub_t *hub)
+{
+    int stop;
+    pthread_mutex_lock(&hub->lock);
+    stop = hub->stopping;
+    pthread_mutex_unlock(&hub->lock);
+    return stop || g_quitting;
+}
+
+static int hub_wants_reconnect(radio_hub_t *hub)
+{
+    int want;
+    pthread_mutex_lock(&hub->lock);
+    want = hub->force_reconnect;
+    pthread_mutex_unlock(&hub->lock);
+    return want;
+}
+
+static int hub_ffmpeg_interrupt(void *opaque)
+{
+    radio_hub_t *hub = (radio_hub_t *)opaque;
+    return hub_is_stopping(hub) || hub_wants_reconnect(hub);
+}
+
+static void hub_request_reconnect_if_needed(radio_hub_t *hub)
+{
+    if(!hub) return;
+    const uint64_t now = monotonic_ms();
+    pthread_mutex_lock(&g_hub_lock);
+    unsigned subs = hub->subscribers;
+    pthread_mutex_lock(&hub->lock);
+    int stalled = (!hub->last_audio_ms || now - hub->last_audio_ms >= 3000u);
+    if(subs <= 1u || stalled){
+        hub->force_reconnect = 1;
+        pthread_cond_broadcast(&hub->cond);
+    }
+    pthread_mutex_unlock(&hub->lock);
+    pthread_mutex_unlock(&g_hub_lock);
+}
+
+static void hub_producer_exit(radio_hub_t *hub)
+{
+    int destroy = 0;
+    pthread_mutex_lock(&g_hub_lock);
+    hub_unregister_locked(hub);
+    pthread_mutex_lock(&hub->lock);
+    hub->producer_done = 1;
+    pthread_cond_broadcast(&hub->cond);
+    pthread_mutex_unlock(&hub->lock);
+    if(hub->refs) --hub->refs;
+    destroy = (hub->refs == 0u);
+    pthread_mutex_unlock(&g_hub_lock);
+    if(destroy) hub_destroy_detached(hub);
+}
+
+static int hub_check_or_set_resolved(radio_hub_t *hub, const char *resolved_raw)
+{
+    char norm[URL_MAX];
+    canonicalize_endpoint_url(resolved_raw, norm, sizeof(norm));
+    if(!norm[0]) return 0;
+
+    pthread_mutex_lock(&g_hub_lock);
+    for(size_t i = 0u; i < MAX_STREAM_WORKERS; ++i){
+        radio_hub_t *other = g_hubs[i];
+        if(!other || other == hub || other->stopping || other->redirect_to)
+            continue;
+        if((other->resolved_url[0] && strcmp(other->resolved_url, norm) == 0) ||
+           strcmp(other->canonical_spec, norm) == 0){
+            int have_alias = (strcmp(other->canonical_spec, hub->canonical_spec) == 0);
+            for(size_t a = 0u; !have_alias && a < other->alias_count; ++a){
+                if(strcmp(other->alias_specs[a], hub->canonical_spec) == 0)
+                    have_alias = 1;
+            }
+            if(!have_alias && other->alias_count < 4u){
+                snprintf(other->alias_specs[other->alias_count++], URL_MAX,
+                         "%s", hub->canonical_spec);
+            }
+            ++other->refs;
+            hub_unregister_locked(hub);
+            pthread_mutex_lock(&hub->lock);
+            hub->redirect_to = other;
+            hub->stopping = 1;
+            pthread_cond_broadcast(&hub->cond);
+            pthread_mutex_unlock(&hub->lock);
+            pthread_mutex_unlock(&g_hub_lock);
+            return 1;
+        }
+    }
+    pthread_mutex_lock(&hub->lock);
+    snprintf(hub->resolved_url, sizeof(hub->resolved_url), "%s", norm);
+    pthread_mutex_unlock(&hub->lock);
+    pthread_mutex_unlock(&g_hub_lock);
+    return 0;
+}
+
+static radio_hub_t *hub_follow_redirect(radio_hub_t *old_hub,
+                                        const char *canon_spec,
+                                        const char *raw_spec,
+                                        size_t endpoint_count)
+{
+    radio_hub_t *target = NULL;
+    pthread_mutex_lock(&g_hub_lock);
+    radio_hub_t *cur = old_hub->redirect_to;
+    while(cur && cur->redirect_to) cur = cur->redirect_to;
+    if(cur && !cur->stopping){
+        ++cur->subscribers;
+        ++cur->refs;
+        target = cur;
+    }
+    pthread_mutex_unlock(&g_hub_lock);
+    hub_detach(old_hub);
+    if(target) return target;
+    return hub_acquire(canon_spec, raw_spec, endpoint_count, NULL, NULL);
+}
+
+static void hub_publish_station(radio_hub_t *hub, const char *text)
+{
+    if(!text || !text[0]) return;
+    char clipped[STATUS_TEXT_MAX + 1u];
+    snprintf(clipped, sizeof(clipped), "%s", text);
+    pthread_mutex_lock(&hub->lock);
+    if(strcmp(hub->station_name, clipped) != 0){
+        snprintf(hub->station_name, sizeof(hub->station_name), "%s", clipped);
+        ++hub->station_ver;
+        pthread_cond_broadcast(&hub->cond);
+    }
+    pthread_mutex_unlock(&hub->lock);
+}
+
+static void hub_publish_metadata(radio_hub_t *hub, const char *text)
+{
+    if(!text) return;
+    char clipped[STATUS_TEXT_MAX + 1u];
+    snprintf(clipped, sizeof(clipped), "%s", text);
+    pthread_mutex_lock(&hub->lock);
+    if(strcmp(hub->metadata, clipped) != 0){
+        snprintf(hub->metadata, sizeof(hub->metadata), "%s", clipped);
+        ++hub->meta_ver;
+        pthread_cond_broadcast(&hub->cond);
+    }
+    pthread_mutex_unlock(&hub->lock);
+}
+
+static void hub_publish_status(radio_hub_t *hub, const char *text)
+{
+    if(!text || !text[0]) return;
+    pthread_mutex_lock(&hub->lock);
+    snprintf(hub->status_text, sizeof(hub->status_text), "%s", text);
+    ++hub->status_ver;
+    pthread_cond_broadcast(&hub->cond);
+    pthread_mutex_unlock(&hub->lock);
+}
+
+static void hub_poll_icy_metadata(AVFormatContext *fmt, radio_hub_t *hub)
+{
+    uint8_t *raw = NULL;
+    if(!fmt) return;
+    if(av_opt_get(fmt, "icy_metadata_packet", AV_OPT_SEARCH_CHILDREN, &raw) >= 0 && raw){
+        char title[STATUS_TEXT_MAX + 1u];
+        if(extract_icy_title((const char *)raw, title, sizeof(title)))
+            hub_publish_metadata(hub, title);
+    }
+    av_free(raw);
+}
+
+static void hub_append_pcm(radio_hub_t *hub, const int16_t *samples, int count)
+{
+    if(count <= 0) return;
+    const uint64_t now = monotonic_ms();
+    pthread_mutex_lock(&hub->lock);
+    uint64_t seq = hub->write_seq;
+    for(int i = 0; i < count; ++i)
+        hub->ring[(seq + (uint64_t)i) & RADIO_HUB_RING_MASK] = samples[i];
+    hub->write_seq = seq + (uint64_t)count;
+    hub->last_audio_ms = now;
+    pthread_cond_broadcast(&hub->cond);
+    pthread_mutex_unlock(&hub->lock);
+}
+
+static int hub_sleep_interruptible(radio_hub_t *hub, long total_ms)
+{
+    while(total_ms > 0){
+        if(hub_is_stopping(hub) || hub_wants_reconnect(hub)) return 1;
+        long chunk = total_ms > 25 ? 25 : total_ms;
+        sleep_ms(chunk);
+        total_ms -= chunk;
+    }
+    return hub_is_stopping(hub) || hub_wants_reconnect(hub);
+}
+
+static int configure_hub_resampler(SwrContext **swr, unsigned dst_rate)
+{
+    swr_free(swr);
+    if(dst_rate == RADIO_HUB_SAMPLE_RATE) return 0;
+#if LIBSWRESAMPLE_VERSION_MAJOR >= 4
+    const AVChannelLayout mono = AV_CHANNEL_LAYOUT_MONO;
+    if(swr_alloc_set_opts2(swr, &mono, AV_SAMPLE_FMT_S16, (int)dst_rate,
+                           &mono, AV_SAMPLE_FMT_S16, (int)RADIO_HUB_SAMPLE_RATE,
+                           0, NULL) < 0)
+        return -1;
+#else
+    *swr = swr_alloc_set_opts(NULL, AV_CH_LAYOUT_MONO, AV_SAMPLE_FMT_S16, (int)dst_rate,
+                              AV_CH_LAYOUT_MONO, AV_SAMPLE_FMT_S16, (int)RADIO_HUB_SAMPLE_RATE,
+                              0, NULL);
+#endif
+    return *swr ? swr_init(*swr) : -1;
+}
+
+static int hub_producer_attempt(radio_hub_t *hub, const char *source_url,
+                                int *had_audio)
+{
+    AVFormatContext *fmt = NULL;
+    AVCodecContext *dec = NULL;
+    SwrContext *swr = NULL;
+    AVPacket *pkt = NULL;
+    AVFrame *frame = NULL;
+    int16_t *resampled = NULL;
+    int resampled_cap = 0;
+    int result = 0;
+    int exit_phase = SOURCE_RESOLVE, exit_error = -EINVAL;
+    if(had_audio) *had_audio = 0;
+
+    pthread_mutex_lock(&hub->lock);
+    ++hub->source_attempts;
+    hub->source_transport = 0u;
+    hub->force_reconnect = 0;
+    pthread_mutex_unlock(&hub->lock);
+
+    char input_url[URL_MAX];
+    if(uzenet_radio_resolve_stream_url(source_url, input_url,
+                                       sizeof(input_url)) != 0 ||
+       !uzenet_radio_url_destination_allowed(input_url))
+        goto done;
+
+    if(hub_check_or_set_resolved(hub, input_url)){
+        result = 1;
+        goto done;
+    }
+
+    pthread_mutex_lock(&hub->lock);
+    hub->source_transport = !strncmp(input_url, "https://", 8u) ? 2u : 1u;
+    pthread_mutex_unlock(&hub->lock);
+
+    avformat_network_init();
+    fmt = avformat_alloc_context();
+    if(!fmt){ exit_phase = SOURCE_ALLOC; exit_error = -ENOMEM; goto done; }
+    fmt->interrupt_callback.callback = hub_ffmpeg_interrupt;
+    fmt->interrupt_callback.opaque = hub;
+
+    AVDictionary *opts = NULL;
+    av_dict_set(&opts, "protocol_whitelist", "http,https,tcp,tls,crypto", 0);
+    av_dict_set(&opts, "user_agent", "UzeNetRadio/5.0", 0);
+    av_dict_set(&opts, "icy", "1", 0);
+    av_dict_set(&opts, "rw_timeout", "5000000", 0);
+
+    exit_phase = SOURCE_OPEN;
+    exit_error = avformat_open_input(&fmt, input_url, NULL, &opts);
+    if(exit_error < 0){
+        av_dict_free(&opts);
+        goto done;
+    }
+    av_dict_free(&opts);
+
+    exit_phase = SOURCE_PROBE;
+    exit_error = avformat_find_stream_info(fmt, NULL);
+    if(exit_error < 0) goto done;
+
+    const int aidx = av_find_best_stream(fmt, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
+    if(aidx < 0){ exit_phase = SOURCE_STREAM; exit_error = aidx; goto done; }
+
+    AVCodecParameters *cp = fmt->streams[aidx]->codecpar;
+    const AVCodec *codec = avcodec_find_decoder(cp->codec_id);
+    if(!codec){ exit_phase = SOURCE_DECODER; exit_error = -ENOTSUP; goto done; }
+    dec = avcodec_alloc_context3(codec);
+    exit_phase = SOURCE_DECODER;
+    exit_error = -ENOMEM;
+    if(!dec) goto done;
+    if((exit_error = avcodec_parameters_to_context(dec, cp)) < 0 ||
+       (exit_error = avcodec_open2(dec, codec, NULL)) < 0)
+        goto done;
+
+    exit_phase = SOURCE_RESAMPLE;
+    exit_error = configure_resampler(&swr, dec, RADIO_HUB_SAMPLE_RATE);
+    if(exit_error < 0) goto done;
+
+    pkt = av_packet_alloc();
+    frame = av_frame_alloc();
+    if(!pkt || !frame){ exit_phase = SOURCE_ALLOC; exit_error = -ENOMEM; goto done; }
+
+    AVDictionaryEntry *station = av_dict_get(fmt->metadata, "icy-name", NULL, 0);
+    if(!station) station = av_dict_get(fmt->metadata, "service_name", NULL, 0);
+    if(!station) station = av_dict_get(fmt->metadata, "station", NULL, 0);
+    if(!station) station = av_dict_get(fmt->metadata, "organization", NULL, 0);
+    AVDictionaryEntry *track = av_dict_get(fmt->metadata, "StreamTitle", NULL, 0);
+    if(!station && !track) station = av_dict_get(fmt->metadata, "title", NULL, 0);
+
+    if(station && station->value) hub_publish_station(hub, station->value);
+    if(track && track->value) hub_publish_metadata(hub, track->value);
+
+    pthread_mutex_lock(&hub->lock);
+    ++hub->epoch;
+    hub->epoch_start_seq = hub->write_seq;
+    pthread_mutex_unlock(&hub->lock);
+
+    double stream_start = monotonic_seconds();
+    uint64_t produced_samples = 0u;
+    double next_metadata_poll = stream_start;
+
+    while(!hub_is_stopping(hub) && !hub_wants_reconnect(hub)){
+        int read_result = av_read_frame(fmt, pkt);
+        if(read_result < 0){ exit_phase = SOURCE_READ; exit_error = read_result; break; }
+        pthread_mutex_lock(&hub->lock);
+        ++hub->source_read_packets;
+        hub->last_source_read_ms = monotonic_ms();
+        pthread_mutex_unlock(&hub->lock);
+
+        const double metadata_now = monotonic_seconds();
+        if(metadata_now >= next_metadata_poll){
+            hub_poll_icy_metadata(fmt, hub);
+            next_metadata_poll = metadata_now + 0.5;
+        }
+        if(pkt->stream_index != aidx){
+            av_packet_unref(pkt);
+            continue;
+        }
+        if(avcodec_send_packet(dec, pkt) < 0){
+            av_packet_unref(pkt);
+            continue;
+        }
+        av_packet_unref(pkt);
+
+        while(!hub_is_stopping(hub) && !hub_wants_reconnect(hub) &&
+              avcodec_receive_frame(dec, frame) == 0){
+            int wanted = (int)av_rescale_rnd(
+                swr_get_delay(swr, dec->sample_rate) + frame->nb_samples,
+                RADIO_HUB_SAMPLE_RATE, dec->sample_rate, AV_ROUND_UP);
+            if(wanted < 1) continue;
+            if(wanted > resampled_cap){
+                av_freep(&resampled);
+                resampled_cap = wanted;
+                if(av_samples_alloc((uint8_t **)&resampled, NULL, 1,
+                                    resampled_cap, AV_SAMPLE_FMT_S16, 0) < 0){
+                    resampled = NULL;
+                    exit_phase = SOURCE_ALLOC;
+                    exit_error = -ENOMEM;
+                    goto done;
+                }
+            }
+            int out_samples = swr_convert(swr, (uint8_t **)&resampled,
+                                          resampled_cap,
+                                          (const uint8_t **)frame->data,
+                                          frame->nb_samples);
+            if(out_samples <= 0) continue;
+
+            hub_append_pcm(hub, resampled, out_samples);
+            produced_samples += (uint64_t)out_samples;
+            if(had_audio) *had_audio = 1;
+
+            /* Live streams arrive at ~1.0x real-time after an initial burst and
+             * never hit this ceiling. Finite/local sources are bounded to 1.05x
+             * after a 4 s startup burst so they do not overwrite the shared ring
+             * ahead of active listeners. */
+            if(produced_samples > RADIO_HUB_BURST_SAMPLES){
+                double min_elapsed = (double)(produced_samples - RADIO_HUB_BURST_SAMPLES) /
+                                     ((double)RADIO_HUB_SAMPLE_RATE * 1.05);
+                double elapsed = monotonic_seconds() - stream_start;
+                if(min_elapsed > elapsed){
+                    long wait_ms = (long)((min_elapsed - elapsed) * 1000.0);
+                    if(wait_ms > 0 && hub_sleep_interruptible(hub, wait_ms))
+                        break;
+                }
+            }
+        }
+    }
+
+    if(hub_is_stopping(hub)){
+        result = 1;
+    }else if(!hub_wants_reconnect(hub) && swr && resampled){
+        int tail;
+        while((tail = swr_convert(swr, (uint8_t **)&resampled,
+                                  resampled_cap, NULL, 0)) > 0){
+            hub_append_pcm(hub, resampled, tail);
+        }
+    }
+
+done:
+    pthread_mutex_lock(&hub->lock);
+    ++hub->source_exits;
+    hub->source_exit_phase = exit_phase;
+    hub->source_exit_error = exit_error;
+    hub->source_exit_ms = monotonic_ms();
+    pthread_mutex_unlock(&hub->lock);
+    if(frame) av_frame_free(&frame);
+    if(pkt) av_packet_free(&pkt);
+    if(resampled) av_freep(&resampled);
+    if(swr) swr_free(&swr);
+    if(dec) avcodec_free_context(&dec);
+    if(fmt) avformat_close_input(&fmt);
+    return result;
+}
+
+static void *hub_producer_thread(void *opaque)
+{
+    radio_hub_t *hub = (radio_hub_t *)opaque;
+    char (*endpoints)[URL_MAX] = calloc(SOURCE_ENDPOINTS_MAX, URL_MAX);
+    if(!endpoints){
+        hub_publish_status(hub, "NO MEMORY");
+        hub_producer_exit(hub);
+        return NULL;
+    }
+
+    size_t endpoint_count = split_source_spec(hub->source_spec, endpoints,
+                                              SOURCE_ENDPOINTS_MAX);
     if(endpoint_count == 0u){
-        send_status(w->uid, UZENET_RADIO_STATUS_ERROR,
-                    "NO VALID STREAM ENDPOINT");
         free(endpoints);
-        release_stream_worker(w->uid);
-        free(w);
+        hub_producer_exit(hub);
         return NULL;
     }
 
@@ -1839,39 +2569,332 @@ static void *stream_worker(void *opaque)
     uint16_t reconnects = 0u;
     long delay_ms = STREAM_RECONNECT_MAX_DELAY_MS < 500
                   ? STREAM_RECONNECT_MAX_DELAY_MS : 500;
-    set_endpoint_status(w->uid, w->generation, 0u,
-                        (uint8_t)endpoint_count, 0u);
 
-    while(session_snapshot(w->uid, w->generation, NULL, NULL)){
-        set_endpoint_status(w->uid, w->generation,
-                            (uint8_t)endpoint_index,
-                            (uint8_t)endpoint_count, reconnects);
+    while(!hub_is_stopping(hub)){
+        pthread_mutex_lock(&hub->lock);
+        hub->endpoint_index = (uint8_t)endpoint_index;
+        hub->endpoint_count = (uint8_t)endpoint_count;
+        hub->reconnect_count = reconnects;
+        pthread_mutex_unlock(&hub->lock);
+
         int had_audio = 0;
-        int stopped = stream_attempt(w, endpoints[endpoint_index], &had_audio);
-        if(stopped || !session_snapshot(w->uid, w->generation, NULL, NULL))
-            break;
+        int stopped = hub_producer_attempt(hub, endpoints[endpoint_index], &had_audio);
+        if(stopped || hub_is_stopping(hub)) break;
 
-        if(reconnects != 0xffffu) ++reconnects;
-        endpoint_index = (endpoint_index + 1u) % endpoint_count;
-        set_endpoint_status(w->uid, w->generation,
-                            (uint8_t)endpoint_index,
-                            (uint8_t)endpoint_count, reconnects);
+        if(had_audio){
+            delay_ms = STREAM_RECONNECT_MAX_DELAY_MS < 500
+                     ? STREAM_RECONNECT_MAX_DELAY_MS : 500;
+        }
+        int forced = hub_wants_reconnect(hub);
+        if(!forced){
+            if(reconnects != 0xffffu) ++reconnects;
+            endpoint_index = (endpoint_index + 1u) % endpoint_count;
+        }
+        pthread_mutex_lock(&hub->lock);
+        hub->endpoint_index = (uint8_t)endpoint_index;
+        hub->endpoint_count = (uint8_t)endpoint_count;
+        hub->reconnect_count = reconnects;
+        hub->force_reconnect = 0;
+        pthread_mutex_unlock(&hub->lock);
 
-        char text[STATUS_TEXT_MAX + 1u];
-        snprintf(text, sizeof(text), "RECONNECT %u/%u%s",
-                 (unsigned)(endpoint_index + 1u),
-                 (unsigned)endpoint_count,
-                 had_audio ? "" : " FALLBACK");
-        send_status(w->uid, UZENET_RADIO_STATUS_INFO, text);
-        sleep_ms(delay_ms);
-        if(delay_ms < STREAM_RECONNECT_MAX_DELAY_MS){
-            delay_ms *= 2;
-            if(delay_ms > STREAM_RECONNECT_MAX_DELAY_MS)
-                delay_ms = STREAM_RECONNECT_MAX_DELAY_MS;
+        if(!forced){
+            char text[STATUS_TEXT_MAX + 1u];
+            snprintf(text, sizeof(text), "RECONNECT %u/%u%s",
+                     (unsigned)(endpoint_index + 1u),
+                     (unsigned)endpoint_count,
+                     had_audio ? "" : " FALLBACK");
+            hub_publish_status(hub, text);
+            if(hub_sleep_interruptible(hub, delay_ms)) continue;
+            if(delay_ms < STREAM_RECONNECT_MAX_DELAY_MS){
+                delay_ms *= 2;
+                if(delay_ms > STREAM_RECONNECT_MAX_DELAY_MS)
+                    delay_ms = STREAM_RECONNECT_MAX_DELAY_MS;
+            }
         }
     }
 
     free(endpoints);
+    hub_producer_exit(hub);
+    return NULL;
+}
+
+static void sync_session_from_hub(worker_arg_t *w, const radio_hub_t *snap_hub,
+                                  uint8_t ep_idx, uint8_t ep_cnt,
+                                  uint16_t reconnects, uint8_t transport,
+                                  uint32_t attempts, uint32_t read_pkts,
+                                  uint32_t exits, int exit_phase, int exit_err,
+                                  uint64_t read_ms, uint64_t exit_ms)
+{
+    (void)snap_hub;
+    pthread_mutex_lock(&g_session_lock);
+    radio_session_t *s = find_session_locked(w->uid, 0);
+    if(s && s->generation == w->generation){
+        s->endpoint_index = ep_idx;
+        s->endpoint_count = ep_cnt;
+        s->reconnect_count = reconnects;
+        s->source_transport = transport;
+        s->source_attempts = attempts;
+        s->source_read_packets = read_pkts;
+        s->source_exits = exits;
+        s->source_exit_phase = exit_phase;
+        s->source_exit_error = exit_err;
+        s->last_source_read_ms = read_ms;
+        s->source_exit_ms = exit_ms;
+    }
+    pthread_mutex_unlock(&g_session_lock);
+}
+
+static void *stream_worker(void *opaque)
+{
+    worker_arg_t *w = (worker_arg_t *)opaque;
+    ua_actor("radio",w->uid); ua_event("radio.worker","operation","worker_arg_t",0);
+    radio_hub_t *hub = w->hub;
+    if(!hub){
+        release_stream_worker(w->uid);
+        free(w);
+        return NULL;
+    }
+
+    char canon_spec[URL_MAX];
+    size_t endpoint_count = canonicalize_source_spec(w->url, canon_spec, sizeof(canon_spec));
+    set_endpoint_status(w->uid, w->generation, 0u,
+                        endpoint_count ? (uint8_t)endpoint_count : 1u, 0u);
+
+    uzenet_radio_adpcm_state_t adpcm;
+    audio_output_t audio;
+    memset(&audio, 0, sizeof(audio));
+    uzenet_radio_adpcm_reset(&adpcm);
+    audio.sample_rate = session_sample_rate(w->uid, w->generation);
+
+    SwrContext *sub_swr = NULL;
+    int16_t *resampled = NULL;
+    int resampled_cap = 0;
+    if(audio.sample_rate != RADIO_HUB_SAMPLE_RATE){
+        if(configure_hub_resampler(&sub_swr, audio.sample_rate) < 0){
+            send_status(w->uid, UZENET_RADIO_STATUS_ERROR, "RESAMPLER FAILED");
+            goto cleanup;
+        }
+    }
+
+    uint64_t read_seq = 0u;
+    int attached_cursor = 0;
+    uint32_t seen_station_ver = 0u;
+    uint32_t seen_meta_ver = 0u;
+    uint32_t seen_status_ver = 0u;
+    pthread_mutex_lock(&hub->lock);
+    seen_status_ver = hub->status_ver;
+    pthread_mutex_unlock(&hub->lock);
+    int16_t chunk[1024];
+
+    while(session_snapshot(w->uid, w->generation, NULL, NULL)){
+        int paused = 0;
+        if(session_snapshot(w->uid, w->generation, NULL, &paused) && paused){
+            sleep_ms(20);
+            continue;
+        }
+
+        char station_copy[STATUS_TEXT_MAX + 1u] = "";
+        char meta_copy[STATUS_TEXT_MAX + 1u] = "";
+        char status_copy[STATUS_TEXT_MAX + 1u] = "";
+        int have_station = 0, have_meta = 0, have_status = 0;
+        int got = 0, jumped = 0, redirected = 0, prod_done = 0;
+        uint8_t ep_idx = 0u, ep_cnt = 1u, transport = 0u;
+        uint16_t reconnects = 0u;
+        uint32_t attempts = 0u, read_pkts = 0u, exits = 0u;
+        int exit_phase = 0, exit_err = 0;
+        uint64_t read_ms = 0u, exit_ms = 0u;
+
+        pthread_mutex_lock(&hub->lock);
+        int has_updates = (hub->redirect_to != NULL) || hub->producer_done ||
+                          (hub->station_ver != seen_station_ver) ||
+                          (hub->meta_ver != seen_meta_ver) ||
+                          (hub->status_ver != seen_status_ver) ||
+                          (attached_cursor ? (hub->write_seq > read_seq) : (hub->write_seq > 0u));
+        if(!has_updates){
+            struct timespec ts;
+            clock_gettime(CLOCK_MONOTONIC, &ts);
+            ts.tv_nsec += 25000000L;
+            if(ts.tv_nsec >= 1000000000L){
+                ts.tv_sec += 1;
+                ts.tv_nsec -= 1000000000L;
+            }
+            (void)pthread_cond_timedwait(&hub->cond, &hub->lock, &ts);
+        }
+
+        if(hub->redirect_to){
+            redirected = 1;
+        }else{
+            if(hub->station_ver != seen_station_ver){
+                seen_station_ver = hub->station_ver;
+                snprintf(station_copy, sizeof(station_copy), "%s", hub->station_name);
+                have_station = 1;
+            }
+            if(hub->meta_ver != seen_meta_ver){
+                seen_meta_ver = hub->meta_ver;
+                snprintf(meta_copy, sizeof(meta_copy), "%s", hub->metadata);
+                have_meta = 1;
+            }
+            if(hub->status_ver != seen_status_ver){
+                seen_status_ver = hub->status_ver;
+                snprintf(status_copy, sizeof(status_copy), "%s", hub->status_text);
+                have_status = 1;
+            }
+            ep_idx = hub->endpoint_index;
+            ep_cnt = hub->endpoint_count ? hub->endpoint_count : 1u;
+            reconnects = hub->reconnect_count;
+            transport = hub->source_transport;
+            attempts = hub->source_attempts;
+            read_pkts = hub->source_read_packets;
+            exits = hub->source_exits;
+            exit_phase = hub->source_exit_phase;
+            exit_err = hub->source_exit_error;
+            read_ms = hub->last_source_read_ms;
+            exit_ms = hub->source_exit_ms;
+            prod_done = hub->producer_done;
+
+            if(hub->write_seq > 0u){
+                uint64_t oldest = hub->write_seq > RADIO_HUB_RING_SAMPLES
+                                ? hub->write_seq - RADIO_HUB_RING_SAMPLES : 0u;
+                if(!attached_cursor){
+                    uint64_t base = oldest;
+                    if(hub->epoch_start_seq > base && hub->epoch_start_seq <= hub->write_seq)
+                        base = hub->epoch_start_seq;
+                    uint64_t avail = hub->write_seq - base;
+                    if(avail > RADIO_HUB_JOIN_PREFILL_SAMPLES)
+                        read_seq = hub->write_seq - RADIO_HUB_JOIN_PREFILL_SAMPLES;
+                    else
+                        read_seq = base;
+                    attached_cursor = 1;
+                }else if(read_seq < oldest){
+                    uint64_t target = hub->write_seq > RADIO_HUB_JOIN_PREFILL_SAMPLES
+                                    ? hub->write_seq - RADIO_HUB_JOIN_PREFILL_SAMPLES : oldest;
+                    if(target < oldest) target = oldest;
+                    read_seq = target;
+                    jumped = 1;
+                }
+
+                uint64_t avail = hub->write_seq - read_seq;
+                if(avail > (uint64_t)(sizeof(chunk) / sizeof(chunk[0])))
+                    avail = (uint64_t)(sizeof(chunk) / sizeof(chunk[0]));
+                for(uint64_t i = 0u; i < avail; ++i)
+                    chunk[i] = hub->ring[(read_seq + i) & RADIO_HUB_RING_MASK];
+                read_seq += avail;
+                got = (int)avail;
+            }
+        }
+        pthread_mutex_unlock(&hub->lock);
+
+        if(redirected){
+            hub = hub_follow_redirect(hub, canon_spec, w->url, endpoint_count);
+            w->hub = hub;
+            if(!hub){
+                send_status(w->uid, UZENET_RADIO_STATUS_ERROR, "STREAM REDIRECT FAILED");
+                break;
+            }
+            attached_cursor = 0;
+            seen_station_ver = 0u;
+            seen_meta_ver = 0u;
+            pthread_mutex_lock(&hub->lock);
+            seen_status_ver = hub->status_ver;
+            pthread_mutex_unlock(&hub->lock);
+            audio.have_previous = 0;
+            uzenet_radio_clock_reset(&audio.clock_state);
+            continue;
+        }
+
+        sync_session_from_hub(w, hub, ep_idx, ep_cnt, reconnects, transport,
+                              attempts, read_pkts, exits, exit_phase, exit_err,
+                              read_ms, exit_ms);
+        if(have_station && station_copy[0] &&
+           set_station_name(w->uid, w->generation, station_copy))
+            send_station(w->uid, station_copy);
+        if(have_meta && meta_copy[0])
+            (void)update_metadata(w->uid, w->generation, meta_copy);
+        if(have_status && status_copy[0])
+            send_status(w->uid, UZENET_RADIO_STATUS_INFO, status_copy);
+
+        if(got == 0){
+            if(prod_done) break;
+            continue;
+        }
+
+        if(jumped){
+            audio.have_previous = 0;
+            uzenet_radio_clock_reset(&audio.clock_state);
+            uzenet_radio_adpcm_reset(&adpcm);
+        }
+
+        unsigned requested_rate = session_sample_rate(w->uid, w->generation);
+        if(requested_rate != audio.sample_rate){
+            if(send_pending_audio(w, &adpcm, &audio, 1)) break;
+            audio.sample_rate = requested_rate;
+            audio.have_previous = 0;
+            uzenet_radio_clock_reset(&audio.clock_state);
+            if(configure_hub_resampler(&sub_swr, requested_rate) < 0) break;
+        }
+
+        int rate_adjust_ppm = 0;
+        uint8_t volume_percent = UZENET_RADIO_VOLUME_DEFAULT;
+        uint8_t tone = UZENET_RADIO_TONE_FLAT;
+        uint8_t normalize = 1u;
+        int raw = 0;
+        if(!session_stream_settings(w->uid, w->generation,
+                                    NULL, NULL, NULL,
+                                    &rate_adjust_ppm, NULL, NULL) ||
+           !session_dsp_settings(w->uid, w->generation,
+                                 &volume_percent, &tone, &normalize, &raw))
+            break;
+
+        const int16_t *pcm_in = chunk;
+        int pcm_count = got;
+        if(audio.sample_rate != RADIO_HUB_SAMPLE_RATE){
+            int wanted = (int)av_rescale_rnd(
+                swr_get_delay(sub_swr, RADIO_HUB_SAMPLE_RATE) + got,
+                audio.sample_rate, RADIO_HUB_SAMPLE_RATE, AV_ROUND_UP);
+            if(wanted < 1) continue;
+            if(wanted > resampled_cap){
+                av_freep(&resampled);
+                resampled_cap = wanted;
+                if(av_samples_alloc((uint8_t **)&resampled, NULL, 1,
+                                    resampled_cap, AV_SAMPLE_FMT_S16, 0) < 0){
+                    resampled = NULL;
+                    break;
+                }
+            }
+            const uint8_t *in_planes[1] = { (const uint8_t *)chunk };
+            int out_samples = swr_convert(sub_swr, (uint8_t **)&resampled,
+                                          resampled_cap, in_planes, got);
+            if(out_samples <= 0) continue;
+            pcm_in = resampled;
+            pcm_count = out_samples;
+        }
+
+        int send_failed = 0;
+        for(int i = 0; i < pcm_count; ++i){
+            int16_t processed = process_dsp_sample(&audio, pcm_in[i],
+                                                   volume_percent, tone,
+                                                   normalize, raw);
+            if(output_rate_corrected(w, &adpcm, &audio, processed,
+                                     rate_adjust_ppm) != 0){
+                send_failed = 1;
+                break;
+            }
+        }
+        if(send_failed){
+            if(!session_snapshot(w->uid, w->generation, NULL, NULL)) break;
+            /* Room-side send failure: back off briefly and stay attached if
+               this generation is still active. */
+            sleep_ms(RECONNECT_DELAY_MS);
+            audio.have_previous = 0;
+            uzenet_radio_clock_reset(&audio.clock_state);
+            uzenet_radio_adpcm_reset(&adpcm);
+        }
+    }
+
+cleanup:
+    if(resampled) av_freep(&resampled);
+    if(sub_swr) swr_free(&sub_swr);
+    hub_detach(hub);
     release_stream_worker(w->uid);
     free(w);
     return NULL;
@@ -1882,6 +2905,7 @@ static void *stream_worker(void *opaque)
     worker_arg_t *w = (worker_arg_t *)opaque;
     ua_actor("radio",w->uid); ua_event("radio.worker","operation","worker_arg_t",0);
     if(!session_snapshot(w->uid, w->generation, NULL, NULL)){
+        hub_detach(w->hub);
         release_stream_worker(w->uid);
         free(w);
         return NULL;
@@ -1915,6 +2939,7 @@ static void *stream_worker(void *opaque)
                               packet, (uint16_t)packet_len);
         note_audio_sent(w->uid, w->generation);
     }
+    hub_detach(w->hub);
     release_stream_worker(w->uid);
     free(w);
     return NULL;
@@ -2971,9 +3996,9 @@ static void start_session_mode(uint16_t uid, const char *url, const char *statio
     if(!initial_station[0])
         snprintf(initial_station, sizeof(initial_station), "DIRECT STREAM");
 
-    char endpoints[SOURCE_ENDPOINTS_MAX][URL_MAX];
-    size_t endpoint_count = split_source_spec(url, endpoints,
-                                               SOURCE_ENDPOINTS_MAX);
+    char canon_spec[URL_MAX];
+    size_t endpoint_count = canonicalize_source_spec(url, canon_spec,
+                                                     sizeof(canon_spec));
     uzenet_radio_settings_t settings;
     if(load_settings(uid, &settings) != 0)
         uzenet_radio_settings_defaults(&settings);
@@ -2986,8 +4011,7 @@ static void start_session_mode(uint16_t uid, const char *url, const char *statio
         send_status(uid, UZENET_RADIO_STATUS_ERROR, "TOO MANY STREAMS");
         return;
     }
-    if(g_stream_workers >= MAX_STREAM_WORKERS ||
-       s->stream_workers >= MAX_STREAM_WORKERS_PER_UID){
+    if(s->stream_workers >= MAX_STREAM_WORKERS_PER_UID){
         pthread_mutex_unlock(&g_session_lock);
         free(w);
         send_status(uid, UZENET_RADIO_STATUS_ERROR, "SERVER STREAM LIMIT");
@@ -2995,13 +4019,37 @@ static void start_session_mode(uint16_t uid, const char *url, const char *statio
     }
     ++g_stream_workers;
     ++s->stream_workers;
+    pthread_mutex_unlock(&g_session_lock);
+
+    int reused_hub = 0, limit_hit = 0;
+    radio_hub_t *hub = hub_acquire(canon_spec, url, endpoint_count,
+                                   &reused_hub, &limit_hit);
+    if(!hub){
+        release_stream_worker(uid);
+        free(w);
+        send_status(uid, UZENET_RADIO_STATUS_ERROR,
+                    limit_hit ? "SERVER STREAM LIMIT" : "THREAD FAILED");
+        return;
+    }
+
+    pthread_mutex_lock(&g_session_lock);
+    s = find_session_locked(uid, 0);
+    if(!s){
+        pthread_mutex_unlock(&g_session_lock);
+        hub_detach(hub);
+        release_stream_worker(uid);
+        free(w);
+        send_status(uid, UZENET_RADIO_STATUS_ERROR, "TOO MANY STREAMS");
+        return;
+    }
     ++s->generation;
     s->paused = 0;
     const uint8_t old_bits=s->quality_bits;
     apply_settings_locked(s, &settings, !keep_quality);
     if(s->quality_bits!=old_bits || keep_quality)
-        fprintf(stderr,"[radio] uid %u stream %s: quality %u -> %u-bit\n",(unsigned)uid,
-                keep_quality?"restart (kept)":"start",(unsigned)old_bits,(unsigned)s->quality_bits);
+        fprintf(stderr,"[radio] uid %u stream %s: quality %u -> %u-bit%s\n",(unsigned)uid,
+                keep_quality?"restart (kept)":"start",(unsigned)old_bits,(unsigned)s->quality_bits,
+                reused_hub?" (shared upstream)":"");
     s->feedback_valid = 0u;
     s->last_feedback_ms = 0u;
     if(!s->credit_valid){s->client_buffer_samples=0u;s->client_buffer_capacity=0u;}
@@ -3019,14 +4067,21 @@ static void start_session_mode(uint16_t uid, const char *url, const char *statio
     s->metadata[0] = '\0';
     w->uid = uid;
     w->generation = s->generation;
+    w->hub = hub;
     snprintf(w->url, sizeof(w->url), "%s", url);
     pthread_mutex_unlock(&g_session_lock);
+
+#ifndef UZENET_RADIO_TEST_MODE
+    if(keep_quality)
+        hub_request_reconnect_if_needed(hub);
+#endif
 
     send_status(uid, UZENET_RADIO_STATUS_INFO, "CONNECTING");
     send_station(uid, initial_station);
     send_metadata(uid, "");
     pthread_t tid;
     if(pthread_create(&tid, NULL, stream_worker, w) != 0){
+        hub_detach(hub);
         release_stream_worker(uid);
         free(w);
         send_status(uid, UZENET_RADIO_STATUS_ERROR, "THREAD FAILED");

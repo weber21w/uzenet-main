@@ -118,6 +118,7 @@ test: tests/test_source_diagnostics tests/test_encoded_transport tests/test_sear
 	python3 tests/test_preferences.py
 	python3 tests/test_station_health.py
 	python3 tests/test_worker_limits.py
+	python3 tests/test_shared_upstream.py
 
 test-live-search:
 	python3 tests/test_live_search.py

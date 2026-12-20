@@ -346,10 +346,37 @@ Station identity and dynamic ICY `StreamTitle` text use `N` and `M` frames on
 the same tunnel. `Info` refreshes both. `Diag` reports server correction ppm,
 active fallback endpoint, reconnect count, and age of the last sent audio.
 
+## Shared upstream streams
+
+Multiple listeners tuned to the same station (including factory defaults such as
+ZZAP Radio) share a single upstream HTTP(S) connection, playlist resolution, and
+FFmpeg decoder via a reference-counted stream hub:
+
+- Hubs are keyed by canonicalized source specification (trimming whitespace,
+  lowercasing scheme/host, stripping default `:80`/`:443`, and normalizing exact
+  aliases such as Nectarine HTTP/HTTPS).
+- Direct stream URLs also match an active hub's resolved playlist target, and a
+  playlist URL that resolves to an already-open direct stream redirects
+  subscribers to the existing hub and caches the playlist URL as an alias
+  without opening a second upstream audio feed.
+- Each active hub decodes once into a shared 47,203 Hz mono S16 ring buffer
+  (~11.1 s / 1 MiB). Native47 clients consume directly with zero per-client
+  resampling; legacy 15,720 Hz and 31,469 Hz clients resample locally.
+- Every listener keeps independent per-UID DSP (volume, tone, normalization,
+  limiter), quality adaptation, clock correction, spectrum FFT, credit pacing,
+  and pause/resume. Late joiners start up to 3 s behind the live head for fast
+  prebuffering; paused or stalled listeners never block other listeners and jump
+  forward to the live edge if they fall behind the ring window.
+- When the last listener stops or switches stations, the hub closes the upstream
+  connection immediately. `MAX_STREAM_WORKERS` (16) bounds unique active
+  upstream hubs rather than total shared listeners, and `radio-status.json`
+  reports both `stream_workers` (active listeners) and `upstream_streams`
+  (active upstream hubs).
+
 ## Limits
 
 - 64 radio session slots; inactive slots reclaimed after 60 seconds when full
-- 16 simultaneous stream workers globally, at most 2 draining/replacement workers per UID
+- 16 simultaneous unique upstream station hubs globally (shared by up to 64 listeners), at most 2 draining/replacement subscriber workers per UID
 - 8 simultaneous Radio Browser search workers globally, at most 2 per UID
 - 32 search/curated results per session
 - 16 favorites per UID
