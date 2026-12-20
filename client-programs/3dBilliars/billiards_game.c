@@ -850,6 +850,36 @@ static void RackStandard(void){
 	ResetGameTurnFlags();
 }
 
+#if defined(POOL_FLAT3D_DEMO)
+/* Rehearse the verified six-shot rack on the title's disposable rack records.
+ * turn_hit_any is the script cursor and turn_pocket_any is its pause counter.
+ * RackStandard/StartNewMatch reset both before any player game begins. */
+static void TitleDemoTick(void){
+ static const u16 angles[6] PROGMEM={0,335,57,56,44,47};
+ static const u8 powers[6] PROGMEM={250,250,236,236,250,236};
+ gPhysicsTicks++;
+ if(Billiards_IsActiveAny(gBall,MAX_BALLS) || any_drop_anim()){
+  Billiards_StepWithPockets(gBall,MAX_BALLS,&gP,0,6);
+  for(u8 i=0;i<MAX_BALLS;i++)if(gBall[i].drop_t)gBall[i].drop_t--;
+  gM.turn_pocket_any=0;
+ }else{
+  if(gM.turn_hit_any==6){
+   if(++gM.turn_pocket_any<44)return;
+   RackStandard();
+  }
+  if(!gM.turn_hit_any)gBall[0].x=FX_FROM_INT(50);
+  gM.angle_deg=pgm_read_word(angles+gM.turn_hit_any);
+  gM.power=pgm_read_byte(powers+gM.turn_hit_any);
+  gShotAnimFrame=gM.turn_pocket_any>36?gM.turn_pocket_any-36:0;
+  if(++gM.turn_pocket_any==44){
+   Billiards_ResetTurnPhysicsFlags();
+   ApplyShot(&gBall[0],gM.angle_deg,gM.power,0,0,0);
+   gM.turn_hit_any++;gM.turn_pocket_any=0;
+  }
+ }
+}
+#endif /* POOL_FLAT3D_DEMO */
+
 #if !POOL_ROM_ONLY_BALL_RENDERER
 static void MakeHudCueBall(u8* dst, s8 ex, s8 ey){
 	u8 x,y;
@@ -1631,6 +1661,9 @@ static void RenderBallImageFromFrame(u8 i, u8 frame_key, u8* buf, u8 ball_px){
 #endif
 
 static u8 UseStaticRackVisual(void){
+#if defined(POOL_FLAT3D_DEMO)
+ return 0; /* Faceted balls already render directly; no baked rack is needed. */
+#else
  if(gState==GS_NET_WAIT)return 0;
 #if POOL_SPI_BITMAP
 	if(gState==GS_MENU || gState==GS_HELP || gState==GS_NET_WAIT || gState==GS_PRACTICE_OPTIONS)return 0;
@@ -1640,6 +1673,7 @@ static u8 UseStaticRackVisual(void){
 	   gState==GS_GAME_OVER) return 0;
 	if(gState==GS_PAUSED && gResumeState==GS_PHYSICS) return 0;
 	return 1;
+#endif /* POOL_FLAT3D_DEMO */
 }
 
 static void RenderBalls(u8 static_rack){
@@ -1648,7 +1682,11 @@ static void RenderBalls(u8 static_rack){
 	for(i=0;i<MAX_BALLS;i++){
 		s16 sx,sy;
 #if POOL_SPI_BITMAP
-		if(gState==GS_GAME_OVER || gState==GS_MENU || gState==GS_HELP || gState==GS_NET_WAIT || gState==GS_PRACTICE_OPTIONS){Pool_HideBall(i);continue;}
+		if(gState==GS_GAME_OVER ||
+#if !defined(POOL_FLAT3D_DEMO)
+     gState==GS_MENU ||
+#endif
+     gState==GS_HELP || gState==GS_NET_WAIT || gState==GS_PRACTICE_OPTIONS){Pool_HideBall(i);continue;}
 		if(gState==GS_PRACTICE_EDIT && i==gPracticeBall){
 			Pool_LoadBallFrame4bpp(i,gBall[i].kind,gBall[i].number,0,8,8);
 			Pool_StampBallBlock(i,TABLE_OFF_X+gPlaceX-BALL_RADIUS,TABLE_OFF_Y+gPlaceY-BALL_RADIUS,8);
@@ -1864,7 +1902,13 @@ static void DrawInstructions(void){
 static void DrawHudStatus(void){
 	if(gState==GS_MENU){
 #if defined(POOL_FLAT3D_TITLE)
+#if defined(POOL_FLAT3D_DEMO)
+  TitleDemoTick();
+#endif
 		Pool_DrawTitleMenu(gPlaceX,gRaceIndex);
+#if defined(POOL_FLAT3D_DEMO)
+  if(gM.turn_pocket_any)RenderCueStickVisual(gM.turn_pocket_any>36);
+#endif
 #else
 		ClearMenuPanel();
 		Pool_DrawHudText_P(4,0,PSTR("UZE 8 BALL"));
@@ -3031,7 +3075,11 @@ void GameTick(void){
 	if(static_rack) Pool_DrawStaticRack();
 	RenderBalls(static_rack);
 #if POOL_SPI_BITMAP
-	Pool_BitmapPhysicsBackground(gState==GS_PHYSICS);
+	Pool_BitmapPhysicsBackground(gState==GS_PHYSICS
+#if defined(POOL_FLAT3D_DEMO)
+  || gState==GS_MENU /* The title also has a clean, immutable table map. */
+#endif
+ );
 #endif
 	Pool_RenderEnd();
 	Pool_RenderProcess();
@@ -3158,7 +3206,11 @@ int main(void){
 	u8 physics_paced=0,physics_fraction=0;
 	while(1){
 		u16 video=Pool_VideoClock(),physics=gPhysicsTicks;
-		u8 was_physics=(gState==GS_PHYSICS);
+		u8 was_physics=(gState==GS_PHYSICS
+#if defined(POOL_FLAT3D_DEMO)
+        || gState==GS_MENU
+#endif
+        );
 		GameTick();
 		/* Account for video fields already spent computing the update. A
 		 * stopped network wait continues polling at video rate; only actual

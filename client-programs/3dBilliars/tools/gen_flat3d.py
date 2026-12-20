@@ -74,7 +74,7 @@ if __name__=='__main__':
  body=re.sub(r'/\*.*?\*/','',body,flags=re.S)
  values=[int(v,0)for v in re.findall(r'0x[0-9a-fA-F]+|\b\d+\b',body)]
  assert len(values)==1600
- overlays='/* Shared dots, ghost and cue only; shrink balls are drawn as facets. */\nconst u8 PoolBallBank3[] PROGMEM={\n'+'\n'.join(','.join(f'0x{v:02x}'for v in values[i:i+16])+','for i in range(1536,len(values),16))+'\n#if POOL_DRAW_CUE_STICK\n#include "cue_stick_tiles.inc"\n#endif\n};\n'
+ overlays='/* Shared dots, ghost and cue only; shrink balls are drawn as facets. */\nconst u8 PoolBallBank3[] PROGMEM={\n'+'\n'.join(','.join(f'0x{v:02x}'for v in values[i:i+16])+','for i in range(1536,len(values),16))+'\n};\n'
  overlay_path=ROOT/'flat3d_overlays.inc'
  if a.check:assert overlay_path.read_text()==overlays
  else:overlay_path.write_text(overlays)

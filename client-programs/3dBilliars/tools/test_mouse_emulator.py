@@ -21,6 +21,7 @@ def main():
     for line in subprocess.check_output(['avr-nm','-S',str(work/'3dBilliars.elf')],text=True).splitlines():
         f=line.split()
         if len(f)==4 and f[0].startswith('0080'):symbols[f[3].split('.lto_priv')[0]]=(int(f[0],16)-0x800000,int(f[1],16))
+        elif len(f)==3 and f[0].startswith('0080') and f[2] in ('joypad1_status_hi','joypad2_status_hi'):symbols[f[2]]=(int(f[0],16)-0x800000,2)
         elif len(f)==3 and f[2]=='__bss_end':symbols[f[2]]=(int(f[0],16)-0x800000,0)
     cfg=work/'config.cfg'
     base='ResidentBootloader="0"\nSerialEnabled="0"\nFrameRateLimiter="0"\nFrameMerge="0"\nRenderPath="3"\n'
@@ -64,9 +65,24 @@ def main():
         def click(port,buttons=0x200):
             packet(port,buttons);run(6);release()
         def motion(port,dx=0,dy=0,pad=0):
-            packet(port,dx=dx,dy=dy,pad=pad);run(1);packet(port);run(10)
+            # Menus can now spend several fields advancing the attract rack.
+            # Keep one relative packet available until GPIO has sampled it.
+            aiming=state() in (4,5,6)
+            def sampled_state():return (match()[7:14] if aiming else b'',value('gFineQuarter') if aiming else 0,signed('gPlaceX'),signed('gPlaceY'))
+            before=sampled_state()
+            packet(port,dx=dx,dy=dy,pad=pad)
+            for _ in range(12):
+                run(1)
+                after=sampled_state()
+                if value(f'joypad{port+1}_status_hi') or after!=before:break
+            packet(port);run(10)
         def state():return value('gState')
-        run(240);assert state()==0 and value('gPlaceX')==0
+        run(240)
+        for _ in range(100):
+            if value('gBitmapFrames')>=2:break
+            run(30)
+        else:raise AssertionError('Orbit cache boot did not complete')
+        assert state()==0 and value('gPlaceX')==0
         end=symbols['__bss_end'][0];api.command(f'WATCH SET 0 SRAM W {end} {end+63}')
         api.command('WATCH SET 1 SRAM W 3952 3967')
         # Either mouse can navigate Instructions and return to the title.
@@ -105,14 +121,14 @@ def main():
         ball_address,ball_size=symbols['gBall'];before_balls=api.memory('SRAM',ball_address,ball_size)
         packet(1,buttons=0x100,dx=16);run(2)
         packet(1,buttons=0x100);run(40);release()
-        assert state()==4 and value('camera_goal')&16
+        assert state()==4 and value('camera_goal')&64
         assert match()==setup and value('gFineQuarter')==fine
         assert api.memory('SRAM',ball_address,ball_size)==before_balls
         api.screenshot(work/'mouse-manual-view.png')
         packet(1,buttons=0x100,dy=-16);run(2);packet(1,buttons=0x100);run(50);release()
-        assert value('camera_pose')==4 and value('camera_goal')&16 and match()==setup
+        assert value('camera_pose')==0 and value('camera_goal')&64 and match()==setup
         packet(1,buttons=0x100,dy=16);run(2);packet(1,buttons=0x100);run(40);release()
-        assert not(value('camera_goal')&16) and state()==4 and match()==setup
+        assert not(value('camera_goal')&64) and state()==4 and match()==setup
         checks['mouse_only_center_and_restore_auto']=True
         checks['right_drag_camera_without_changing_shot']=True
         angle=int.from_bytes(match()[7:9],'little')*4+value('gFineQuarter');power=match()[9]

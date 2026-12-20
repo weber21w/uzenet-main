@@ -334,7 +334,7 @@ def main():
         if not args.attach:
             run(180)
             if 'gBitmapFrames' in symbols:
-                for _ in range(40):
+                for _ in range(100):
                     if all(int.from_bytes(read(a,'gBitmapFrames'),'little')>=2 for a in apis):break
                     run(20)
                 else:raise TimeoutError('Bitmap cartridge did not finish booting')
@@ -418,12 +418,13 @@ def main():
             if first['state'] in (4, 7):
                 if first['state']==4 and not receipt['shots'] and 'camera_pose' in symbols and 'camera_probe' not in receipt:
                     before=[snapshot(a,balls=True) for a in apis]
+                    previous_pose=int.from_bytes(read(apis[0],'camera_pose'),'little')
                     apis[0].command('SET_INPUT 0 2176 1000000')
                     run(160)
                     apis[0].command('SET_INPUT 0 0 1000000');settle_input()
                     after=[snapshot(a,balls=True) for a in apis]
                     assert all(b['balls']==c['balls'] and b['match']==c['match'] for b,c in zip(before,after)), 'Camera changed shared gameplay'
-                    pose=int.from_bytes(read(apis[0],'camera_pose'),'little');assert pose==8,pose
+                    pose=int.from_bytes(read(apis[0],'camera_pose'),'little');assert pose!=previous_pose and int.from_bytes(read(apis[0],'camera_goal'),'little')&64,pose
                     receipt['camera_probe']=dict(manual_view_only_first_peer=True,pose=pose,ball_and_match_unchanged=True)
                     screenshots('manual-camera');save()
                 sample = snapshot(apis[0], balls=True)

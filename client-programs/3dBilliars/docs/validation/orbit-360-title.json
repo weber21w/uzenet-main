@@ -1,0 +1,26 @@
+{
+  "passed": true,
+  "rom_sha256": "6cc9f455862dc02c5c58b2deedc6d2264dbcf6879cb006d122905a901cf10bdd",
+  "controller_only": true,
+  "state_writes": 0,
+  "checks": {
+    "idle_sweep_all_64_orbit_views": true,
+    "title_demo_balls_move": true,
+    "full_six_shot_rack_and_loop": true,
+    "eight_pocketed": true,
+    "demo_physics_hz": 22.25,
+    "cursor_wrap": true,
+    "instructions_pages_and_return": true,
+    "online_entry_and_cancel": true,
+    "practice_entry_and_return": true,
+    "race_one_three_five_wrap": true,
+    "clean_local_start_after_demo": true,
+    "local_entry_and_return": true,
+    "race_setting_retained": true
+  },
+  "watch_hits": 0,
+  "static_guard_bytes": 64,
+  "main_stack_margin_watch_bytes": 16,
+  "online_session_connected": false,
+  "hardware_tested": false
+}

@@ -34,7 +34,9 @@ GAME_OBJECTS = billiards_game.o uze_billiards.o pool_table.o pool_math_tables.o 
 ifeq ($(UZENET),1)
 GAME_OBJECTS += un_minimal.o un_wire.o
 endif
-OBJECTS = $(KERNEL_OBJECTS) $(GAME_OBJECTS)
+# Keep non-LTO wire helpers adjacent to the end of the LTO game section.
+# AVR binutils relaxation otherwise overflows a short call at this ROM size.
+OBJECTS = $(filter un_minimal.o un_wire.o,$(GAME_OBJECTS)) $(KERNEL_OBJECTS) $(filter-out un_minimal.o un_wire.o,$(GAME_OBJECTS))
 CONFIG_TEXT = SPI_BITMAP|$(OPTS)|$(CFLAGS)
 CONFIG_ID := $(shell printf '%s' '$(CONFIG_TEXT)' | cksum | awk '{print $$1}')
 CONFIG_STAMP = dep/build-config-$(CONFIG_ID)
@@ -59,7 +61,7 @@ dep/pool_net_compat.h dep/gameinfo.properties dep/uze8ball-data.bin: dep/package
 	@test -f $@
 billiards_game.o: ../flat3d_view.h ../spi_bitmap.mk
 billiards_game.o: CFLAGS += -include ../flat3d_view.h
-pool_net.o: dep/pool_net_compat.h
+pool_net.o: ../spi_bitmap.mk dep/pool_net_compat.h
 $(filter-out un_minimal.o un_wire.o,$(GAME_OBJECTS)): %.o: ../%.c
 	$(CC) $(CFLAGS) $(if $(filter spi_bitmap_renderer.o,$@),-O2,) -flto -ftoplevel-reorder -c $< -o $@
 un_minimal.o un_wire.o: %.o: ../network/vendor/%.c

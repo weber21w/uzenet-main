@@ -194,6 +194,7 @@ def main() -> int:
     args = parser.parse_args()
     high_tiles, high_map, high_count = generate(False)
     low_tiles, low_map, low_count = generate(True)
+    low_tiles = "#if !POOL_SPI_BITMAP || defined(POOL_REFERENCE_2D_ART)\n" + low_tiles + "\n#endif /* Original 2D art only; 3D uses live faceted balls. */\n"
     outputs = ((TILES_HIRES, high_tiles), (MAP_HIRES, high_map),
                (TILES_LOW, low_tiles), (MAP_LOW, low_map))
     if args.check:

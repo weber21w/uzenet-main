@@ -2,21 +2,20 @@
 
 Published on Uzenet as **[3dBilliards](https://uzenet.us/roms.html#3dbilliards)**.
 [**Download the current 3DBILLRD.UZE**](https://uzenet.us/api/roms/45/download).
-This stable catalog link points to the current 3D release; Uze8Ball keeps its
-own listing. Build 3 includes a table-first animated title, manual camera controls and stronger breaks.
-[Download the latest successful source build](https://github.com/weber21w/uzenet-main/releases/download/3dbilliars-latest/3DBILLRD.UZE).
+[Latest successful source build](https://github.com/weber21w/uzenet-main/releases/download/3dbilliars-latest/3DBILLRD.UZE).
 [Source](https://github.com/weber21w/uzenet-main/tree/main/client-programs/3dBilliars).
 
-Manual camera controls and stronger table depth are included.
-Hold **R + Left/Right**, or **right-drag a mouse**, to move the view.
-**R + Up** / right-drag up centers it; **R + Down** / right-drag down restores
-automatic following. [Controls and validation](docs/MANUAL_VIEW.md).
-The title screen now shows the full table and rack with a large logo, an idle
-camera sweep and one compact menu selection.
+**Build 4 adds a full 360-degree camera** with 64 yaw steps. The title plays a
+six-shot rack with real physics while the camera orbits, then reracks.
+Hold **R + Left/Right**, or **right-drag a mouse**, to rotate while aiming.
+**R + Up** / right-drag up centers; **R + Down** / right-drag down restores
+small automatic aiming views. The camera locks during shots. Initial cache
+generation takes about six seconds. [Controls and validation](docs/ORBIT_360.md).
 
-The release also includes a table-first animated title: large logo,
-full rack and table, an idle camera sweep and one compact menu selection.
-[Title presentation](docs/TITLE_SHOWCASE.md).
+Physics and networking retain power-r1 compatibility with Uze8Ball build 8
+and 3dBilliards builds 2, 3 and 4. Both players must select the same race.
+Host, framebuffer, guarded AVR camera/title/mouse tests and a complete mixed
+2D/3D match over private TLS passed for the exact cartridge below.
 
 A separate flat-shaded perspective experiment forked from **Uze8Ball build 7**.
 The higher fixed camera, round shaded balls and table are rendered into double-buffered
@@ -46,7 +45,7 @@ The separate Uzenet release is linked above.
 
 ## Shared gameplay and crossplay
 
-The current local source includes a coordinated **power-r1** gameplay update
+The source includes the coordinated **power-r1** gameplay update
 with Uze8Ball. Full-meter shots launch about 2.6 times faster; powers through
 208/250 retain their original launch speed. Both renderers use the same
 fixed-point physics, input, rules and Uzenet transport. The renderer projects
@@ -63,7 +62,7 @@ shared sources and profile before reusing the new compatibility ID.
 
 [Power revision and validation](docs/BREAK_POWER.md). The original import was
 `weber21w/uzenet-main@86c8756d94a558788f5808fd64f0195743cce481`,
-`client-programs/Uze8Ball` (build 7). The coordinated catalog releases are Uze8Ball build 8 and 3dBilliards build 3.
+`client-programs/Uze8Ball` (build 7). The coordinated catalog releases are Uze8Ball build 8 and 3dBilliards build 4.
 
 ## Validation and prototype limits
 
@@ -72,7 +71,7 @@ cartridges, controller-driven AVR match and timing evidence. Local TLS tests
 use the real Uzenet Room/Identity services with fresh test identities; they do
 not establish a new production-WAN or physical-console qualification.
 
-The camera has a small aiming-dependent parallax shift. Balls use small faceted silhouettes and stable stripe
-caps; orientation is intentionally simplified. Cue/ghost artwork is projected
-from the original overlays. Earlier `ITERATION*` documents and receipts record
+The camera supports a full-circle orbit in 64 steps, plus small automatic aiming views. Balls use small faceted silhouettes and stable stripe
+caps; their orientation is intentionally simplified. The cue and aiming guides
+use the same perspective as the table. Earlier `ITERATION*` documents and receipts record
 the imported **2D baseline**, not new 3D validation.

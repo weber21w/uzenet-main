@@ -11,3 +11,5 @@ cc -std=gnu99 -O2 -Wall -Wextra -Werror -I"$ROOT/tools/host_stub" -I"$ROOT" \
  "$ROOT/mode13_palette.c" "$ROOT/pool_math_tables.c" -o "$OUT/bitmap"
 "$OUT/bitmap"
 python3 "$ROOT/tools/gen_flat3d.py" --check
+
+python3 "$ROOT/tools/gen_orbit_mesh.py" --check

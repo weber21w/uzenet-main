@@ -5,7 +5,7 @@
   "profile": "-DVIDEO_MODE=748 -DINTRO_LOGO=0 -DSCROLLING=0 -DVRAM_TILES_H=24 -DSCREEN_TILES_V=17 -DFRAME_LINES=136 -DFIRST_RENDER_LINE=60 -DCONTROLLERS_VSYNC_READ=0 -DSNES_MOUSE=0 -DPOOL_SPI_BITMAP=1 -DPOOL_UZENET=1 -DPOOL_CPU_PLAYER=0 -DPOOL_CPU_BANK_SHOTS=1 -DPOOL_CPU_COMBO_SHOTS=0 -DPOOL_COMPACT_MODE13=1 -DPOOL_ROM_ONLY_BALL_RENDERER=1 -DPOOL_USE_INTERNAL_STRIPE_ATLAS=0 -DPOOL_BALL_AZ_FRAMES=8 -DPOOL_BALL_TILT_FRAMES=4 -DPOOL_MODE13_NATIVE_PACKING=0 -DPOOL_TILE_BASE=128 -DPOOL_LOW_FLICKER_BALLS=1 -DPOOL_SMALL_BALL_ASSETS=1 -DPOOL_FAST_VISUALS=1 -DPOOL_DRAW_CUE_STICK=1 -DPHYSICS_MAX_SUBSTEPS=8 -DNO_EEPROM_FORMAT=1 -include ../bitmap_config.h -DUART=3 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 -DPOOL_NO_AUDIO=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DMIXER_WAVES=\\\"pool_waves.inc\\\" -DNO_PC_TREMOLO=1 -DNO_PC_SLIDE=1 -DNO_PC_LOOP=1 -DNO_CHAN_EXPRESSION=1",
   "sources": {
     "billiards_config.h": "f5fa50b7d846520d63c7633f62f138ecb36824d036da097e723c5e50335f075f",
-    "billiards_game.c": "505e71da3202239a08a6218161b4d498f00cab22634904e0cc09049fa9132569",
+    "billiards_game.c": "a565a10529bfa5c429a1c631913aa702103f45788668bedbf6b146092dae4a8c",
     "bitmap_config.h": "8dd2ec792fe6063c1f98f9111c0e041a5b2d534998688008bddc50748210d90e",
     "cos360_q15.inc": "31187306c5936dae656aa7a9d7bd47a6420933cfc6b6b71f8d8130862971e27b",
     "cue_stick_tiles.inc": "9098afff64dd8050c2ef246d9218ed5120f2843ba483092feaf17a17a066cd08",
@@ -46,7 +46,7 @@
     "static_rack_map_low.inc": "7a8621f331b96c811ec13763d2ee5af48b28a4c34c280d5120c94031d9833704",
     "static_rack_tiles.inc": "7f146a44cadf209949eb26a356992a8341d08e9555dfc84ea1da332512c2df9c",
     "static_rack_tiles_hires.inc": "157c084dd247c01a1322cef99d177f7c972931ee2973b5e5e7bc2cf5ffa26276",
-    "static_rack_tiles_low.inc": "c63cf3537e5a56420be7a80559abee53323f6bc00c8bd488a0c782abd18ace11",
+    "static_rack_tiles_low.inc": "3dabe2b8476ed5290719d03c533d549c28e9aca8578232f2412bce1b6a9be48f",
     "uze_billiards.c": "e08d806c239434c67e0bef72a70a42bd356d2fb876a89eab48caf0af438df6ee",
     "uze_billiards.h": "9b41b3371f017377f8e79a79ac4b1371fe92c935f470cf0a57dd221dae4d4471"
   },
@@ -56,9 +56,12 @@
   "previous_rom_sha256": "c2fb19be293d0c82d66b517da43c3e8db8c3a44a949c297340d863cf863b9bac",
   "presentation_changes": {
     "billiards_game.c": {
-      "baseline_sha256": "e55fc6a1da8d0c22bb784c90f2cf0088c7993df1f70faa1a993551f07537166a",
-      "normalized_source_sha256": "e55fc6a1da8d0c22bb784c90f2cf0088c7993df1f70faa1a993551f07537166a",
-      "scope": "Conditional GS_MENU drawing hook only. Existing title events, match state, physics and transport unchanged."
+      "baseline_sha256": "505e71da3202239a08a6218161b4d498f00cab22634904e0cc09049fa9132569",
+      "scope": "Title-only real-physics attract sequence and live ball presentation; shared match physics and networking are unchanged."
+    },
+    "static_rack_tiles_low.inc": {
+      "baseline_sha256": "c63cf3537e5a56420be7a80559abee53323f6bc00c8bd488a0c782abd18ace11",
+      "scope": "Title-only real-physics attract sequence and live ball presentation; shared match physics and networking are unchanged."
     }
   }
 }

@@ -1,0 +1,22 @@
+{
+  "rom_sha256": "dcfdab6572a78ce95987c0b8cbc03edde60501330a89b8bee77e41e7c06e7253",
+  "rom_bytes": 61992,
+  "program_bytes": 61150,
+  "static_sram_bytes": 3264,
+  "compat": "0x9f9e1acd",
+  "host_checks_passed": true,
+  "native_title_passed": true,
+  "native_mouse_passed": true,
+  "demo_physics_hz": 22.0,
+  "demo_shots": 6,
+  "demo_eight_pocketed": true,
+  "demo_rerack": true,
+  "clean_start_after_demo": true,
+  "crossplay_passed": true,
+  "crossplay_shots": 6,
+  "crossplay_server": "private-local-tls",
+  "verified_server_tls": true,
+  "peer_rom_sha256": "91eae9364c044b90c8ce2c1d91c0f2e3721cf2d0eff66c3406d1fbc6be4d79c3",
+  "published": false,
+  "hardware_tested": false
+}

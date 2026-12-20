@@ -16,6 +16,7 @@ verify-kernel:
 	sha256sum --check --quiet kernel/SHA256SUMS.txt
 
 host-tests:
+	sh tools/run_title_demo_tests.sh
 	sh tools/run_break_power_tests.sh
 	sh tools/run_host_tests.sh
 	sh tools/run_uzenet_tests.sh

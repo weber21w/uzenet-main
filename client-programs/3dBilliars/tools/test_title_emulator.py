@@ -50,25 +50,46 @@ def main():
                     run(2)
                 else:raise AssertionError((mask,target,value('gState')))
             api.command('SET_INPUT 0 0 0');run(8)
-        run(240);assert value('gState')==0 and value('gPlaceX')==0
+        run(240)
+        for _ in range(100):
+            if value('gBitmapFrames')>=2:break
+            run(30)
+        else:raise AssertionError('Orbit cache boot did not complete')
+        assert value('gState')==0 and value('gPlaceX')==0
         end=symbols['__bss_end'][0];api.command(f'WATCH SET 0 SRAM W {end} {end+63}')
         api.command('WATCH SET 1 SRAM W 3952 3967')
-        capture(work/'title-local.png')
-        api.screenshot(work/'title-scanout.png')
+        # Compare a cold local start with one entered after the complete demo.
         def raw(name):
             address,size=symbols[name];return api.memory('SRAM',address,size)
-        before=(raw('gM'),raw('gBall'));seen=0;frames=[]
-        for frame in range(36):
+        press(8,3);fresh=(raw('gM'),raw('gBall'))
+        press(8,2);press(4,0)
+        capture(work/'title-local.png')
+        api.screenshot(work/'title-scanout.png')
+        before=raw('gBall');seen=0;frames=[];shots=set()
+        for frame in range(160):
             run(6);front=value('bitmap_front')
             pose=api.memory('SPIRAM',front*16384+13616+80,1)[0]
-            assert pose&64;seen|=1<<(pose&15)
+            assert pose&64;seen|=1<<(pose&63)
+            index=raw('gM')[14]
+            if index:shots.add(index)
             image=work/f'title-idle-{frame:02d}.png'
             capture_spi(api,symbols['bitmap_front'][0],image,ROOT/'docs/validation/flat3d_palette.json')
             frames.append(Image.open(image).convert('RGB'))
-        assert seen==511,(seen,value('camera_pose'))
-        assert before==(raw('gM'),raw('gBall')) and value('gState')==0
+        assert seen==(1<<64)-1,(seen,value('camera_pose'))
+        assert before!=raw('gBall') and value('gState')==0 and value('gPlaceX')==0
         frames[0].save(work/'title-idle.gif',save_all=True,append_images=frames[1:],duration=100,loop=0)
-        checks.update(idle_sweep_all_nine_views=True,title_preserves_ball_and_match_state=True)
+        checks.update(idle_sweep_all_64_orbit_views=True,title_demo_balls_move=True)
+        eight=False;looped=False;first_ticks=value('gPhysicsTicks');first_video=api.command('GET_FRAME')['frame']
+        for _ in range(600):
+            run(12);m=raw('gM');balls=raw('gBall');index=m[14]
+            assert value('gState')==0 and value('gPlaceX')==0
+            if index:shots.add(index)
+            eight|=bool(balls[5*54+41])
+            if eight and index==0:looped=True;break
+        assert shots==set(range(1,7)) and eight and looped,(shots,eight,looped)
+        fields=api.command('GET_FRAME')['frame']-first_video;ticks=(value('gPhysicsTicks')-first_ticks)&65535
+        rate=ticks*60/fields;assert 21<=rate<=23,rate
+        checks.update(full_six_shot_rack_and_loop=True,eight_pocketed=True,demo_physics_hz=round(rate,3))
         press(16);assert value('gPlaceX')==4
         capture(work/'title-instructions.png')
         press(2,1);assert value('gPlaceX')==0;capture(work/'instructions-rules.png')
@@ -104,6 +125,8 @@ def main():
         for _ in range(3):press(16)
         assert value('gPlaceX')==0
         press(8,3);assert value('gRaceIndex')==1
+        assert fresh==(raw('gM'),raw('gBall')),'Demo leaked into the new match'
+        checks['clean_local_start_after_demo']=True
         capture(work/'local-entry.png')
         press(8,2);press(4,0);assert value('gPlaceX')==0 and value('gRaceIndex')==1
         checks.update(local_entry_and_return=True,race_setting_retained=True)

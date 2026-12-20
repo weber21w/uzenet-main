@@ -1,0 +1,30 @@
+{
+  "rom_sha256": "6cc9f455862dc02c5c58b2deedc6d2264dbcf6879cb006d122905a901cf10bdd",
+  "rom_bytes": 61992,
+  "program_bytes": 61068,
+  "static_sram_bytes": 3263,
+  "compat": "0x9f9e1acd",
+  "host_checks_passed": true,
+  "native_camera_passed": true,
+  "native_title_passed": true,
+  "native_mouse_passed": true,
+  "title_and_manual_angles": 64,
+  "angle_step_degrees": 5.625,
+  "maximum_render_fields": 4,
+  "maximum_break_physics_hz": 21.848,
+  "title_opening_physics_hz": 21.312,
+  "title_later_physics_hz": 22.25,
+  "boot_ready_within_fields": 390,
+  "crossplay_passed": true,
+  "crossplay_shots": 6,
+  "crossplay_server": "private-local-tls",
+  "verified_server_tls": true,
+  "peer_rom_sha256": "91eae9364c044b90c8ce2c1d91c0f2e3721cf2d0eff66c3406d1fbc6be4d79c3",
+  "camera_probe": {
+    "manual_view_only_first_peer": true,
+    "pose": 27,
+    "ball_and_match_unchanged": true
+  },
+  "published": false,
+  "hardware_tested": false
+}

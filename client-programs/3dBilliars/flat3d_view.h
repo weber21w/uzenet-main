@@ -6,6 +6,7 @@
 #include "billiards_config.h"
 #include "pool_input.h"
 #define POOL_FLAT3D_TITLE 1
+#define POOL_FLAT3D_DEMO 1
 void Pool_DrawTitleMenu(u8 selected,u8 race);
 u32 Pool_ViewInput(u32 input);
 #define Pool_InputRead(single,owner) Pool_ViewInput(Pool_InputRead(single,owner))

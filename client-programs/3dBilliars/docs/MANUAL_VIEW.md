@@ -1,4 +1,6 @@
-# Manual camera and deeper table
+# Manual camera and deeper table (historical)
+
+The current preview supports a full circle. See [ORBIT_360.md](ORBIT_360.md).
 
 While aiming or setting spin/elevation:
 

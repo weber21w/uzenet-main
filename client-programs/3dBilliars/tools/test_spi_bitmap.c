@@ -17,7 +17,7 @@ void SetUserPreVsyncCallback(void(*fn)(void)){callback=fn;}
 void SpiRamReadInto(u8 bank,u16 addr,void* p,u16 n){assert(bank<2);memcpy(p,memory+(unsigned long)bank*65536+addr,n);if(inject_cancel){memset(p,0,n);sync_flags^=2;inject_cancel=0;}}
 void SpiRamWriteFrom(u8 bank,u16 addr,void* p,u16 n){assert(bank<2);if(inject_cancel){sync_flags^=2;inject_cancel=0;return;}memcpy(memory+(unsigned long)bank*65536+addr,p,n);}
 #include "reference_font_bits.inc"
-#include "reference_flat3d.inc"
+#include "reference_orbit_hashes.inc"
 static u8 pixel(u8 buffer,u8 x,u8 y){
  u16 base=(u16)buffer*FRAME_STRIDE;
  u16 address;
@@ -26,45 +26,43 @@ static u8 pixel(u8 buffer,u8 x,u8 y){
  return x&1?pair&15:pair>>4;
 }
 static void view_input_tests(void){
- camera_pose=4;camera_goal=4;camera_clock=0;host_video_clock=6;
- assert(Pool_ViewInput(BTN_SR|BTN_LEFT)==0 && camera_goal==19);
- Pool_RenderBegin();assert(camera_pose==3);
- Pool_DrawCueStick(40,80,90,2,0);assert(camera_goal==19);
- assert(Pool_ViewInput(BTN_SR|BTN_UP)==0 && camera_goal==20);
- assert(Pool_ViewInput(BTN_SR|BTN_DOWN)==0 && camera_goal==4);
- camera_pose=4;camera_goal=4;camera_drag=0;
+ camera_pose=0;camera_goal=0;camera_clock=0;host_video_clock=6;
+ assert(Pool_ViewInput(BTN_SR|BTN_LEFT)==0 && camera_goal==127);
+ Pool_RenderBegin();assert(camera_pose==63);
+ Pool_DrawCueStick(40,80,90,2,0);assert(camera_goal==127);
+ assert(Pool_ViewInput(BTN_SR|BTN_UP)==0 && camera_goal==64);
+ assert(Pool_ViewInput(BTN_SR|BTN_DOWN)==0 && camera_goal==0);
+ camera_pose=0;camera_goal=0;camera_drag=0;
  assert(Pool_ViewInput(POOL_MOUSE_PRESENT|POOL_MOUSE_RIGHT)==POOL_MOUSE_PRESENT);
  assert(Pool_ViewInput(POOL_MOUSE_PRESENT)==(POOL_MOUSE_PRESENT|POOL_MOUSE_RIGHT));
  assert(Pool_ViewInput(POOL_MOUSE_PRESENT)==POOL_MOUSE_PRESENT);
- camera_goal=4;
+ camera_goal=0;
  assert(Pool_ViewInput(POOL_MOUSE_PRESENT|POOL_MOUSE_RIGHT|((u32)32<<16))==POOL_MOUSE_PRESENT);
- assert(camera_goal==24 && (camera_drag&64));
+ assert(camera_goal==68 && (camera_drag&64));
  assert(Pool_ViewInput(POOL_MOUSE_PRESENT)==POOL_MOUSE_PRESENT);
- Pool_DrawCueStick(40,80,0,2,0);assert(camera_goal==24);
+ Pool_DrawCueStick(40,80,0,2,0);assert(camera_goal==68);
  assert(Pool_ViewInput(POOL_MOUSE_PRESENT|POOL_MOUSE_RIGHT|((u32)(u8)-16<<24))==POOL_MOUSE_PRESENT);
- assert(camera_goal==20);Pool_ViewInput(0);
+ assert(camera_goal==64);Pool_ViewInput(0);
  assert(Pool_ViewInput(POOL_MOUSE_PRESENT|POOL_MOUSE_RIGHT|((u32)16<<24))==POOL_MOUSE_PRESENT);
- assert(camera_goal==4);assert(Pool_ViewInput(0)==0);
+ assert(camera_goal==0);assert(Pool_ViewInput(0)==0);
  assert(Pool_ViewInput(POOL_MOUSE_BUTTONS)==POOL_MOUSE_BUTTONS);
- camera_goal=132;
+ camera_goal=128;
  assert(Pool_ViewInput(BTN_SR|BTN_LEFT)==(BTN_SR|BTN_LEFT));
- camera_goal=4;bitmap_physics=1;
+ camera_goal=0;bitmap_physics=1;
  assert(Pool_ViewInput(POOL_MOUSE_RIGHT|((u32)12<<16))==(POOL_MOUSE_RIGHT|((u32)12<<16)));
- bitmap_physics=0;camera_goal=132;camera_pose=4;
- puts("Camera input: independent manual view, centering/auto, mouse drag, preserved click/pause and inactive-state passthrough: PASS");
+ bitmap_physics=0;camera_goal=128;camera_pose=0;
+ puts("Orbit input: joypad and mouse, wrap, center/auto, click/pause and inactive passthrough: PASS");
 }
 int main(void){
  memset(memory+0x8000,0xa5,0x1000);
  Pool_RenderInit();
- /* Check every cached pixel against the independent polygon raster. */
- for(u8 pose=0;pose<9;pose++)for(u8 y=32;y<128;y++)for(u8 x=0;x<192;x++){
-  s16 source=x-((s16)(pose-4)*(y-73))/16;
-  u8 expected=1;
-  if(source>=0 && source<192){u8 pair=reference_table[(u16)(y-32)*96+(source>>1)];expected=source&1?pair&15:pair>>4;}
-  unsigned long base=pose<3?0x9000UL+(unsigned long)pose*0x2400:65536UL+(unsigned long)(pose-3)*0x2400;
-  u8 pair=memory[base+(u16)(y-32)*96+(x>>1)];
-  assert((x&1?pair&15:pair>>4)==expected);
+ /* Compare every generated background to the independent raster oracle. */
+ for(camera_pose=0;camera_pose<64;camera_pose++){
+  uint32_t hash=2166136261UL;
+  for(u8 y=32;y<128;y++){flat_background(y,0,192);for(u8 off=0;off<96;off++)hash=(hash^bitmap_pixels[off])*16777619UL;}
+  assert(hash==reference_orbit_hash[camera_pose]);
  }
+ camera_pose=camera_previous=0;camera_goal=128;
  view_input_tests();
  for(unsigned long i=0x8000;i<0x9000;i++)assert(memory[i]==0xa5);
  memset(vram,POOL_TILE_BASE+POOL_TILE_HUD,sizeof vram);
@@ -80,32 +78,37 @@ int main(void){
  assert(overlay_stage[0].x==24 && overlay_stage[0].y==40);
  Pool_DrawAimDot(172,12,4);assert(overlay_stage[1].x==172 && overlay_stage[1].y==12);
  Pool_RenderBegin();Pool_DrawTable();
- s16 x,y;project(0,0,&x,&y);assert(x==38 && y==38);
- project(176,80,&x,&y);assert(x==168 && y==112);
- /* Both the baked and live camera put each pocket well on black. */
+ s16 x,y;project(88,40,&x,&y);assert(x==96 && y==78);
+ /* Every mouth is on black, allowing one pixel for the tiny end-on views. */
  static const s16 centers[6][2]={{-4,-4},{88,-4},{180,-4},{-4,84},{88,84},{180,84}};
- for(camera_pose=0;camera_pose<9;camera_pose++)for(u8 i=0;i<6;i++){
-  project(centers[i][0],centers[i][1],&x,&y);flat_background(y,0,192);
-  u8 pair=bitmap_pixels[x>>1];assert((x&1?pair&15:pair>>4)==0);
+ for(camera_pose=0;camera_pose<64;camera_pose++){
+
+  for(u8 i=0;i<6;i++){
+   project(centers[i][0],centers[i][1],&x,&y);u8 black=0;
+   for(s16 yy=y-1;yy<=y+1;yy++)for(s16 xx=x-1;xx<=x+1;xx++){
+    assert(xx>=0 && xx<192 && yy>=32 && yy<128);
+    flat_background(yy,0,192);u8 pair=bitmap_pixels[xx>>1];black|=(xx&1?pair&15:pair>>4)==0;
+   }
+   assert(black);
+  }
  }
- camera_pose=4;
- /* Parallax is depth-dependent, rather than translating the entire image. */
- camera_pose=0;project(88,0,&x,&y);s16 far_left=x;
- project(88,80,&x,&y);s16 near_left=x;
- camera_pose=8;project(88,0,&x,&y);assert(x<far_left);
- project(88,80,&x,&y);assert(x>near_left);
- camera_pose=4;camera_goal=132;camera_clock=0;host_video_clock=0;
+ /* A 180-degree rotation swaps near/far; 360 degrees closes exactly. */
+ camera_pose=0;project(44,40,&x,&y);assert(x<96);
+ camera_pose=32;project(44,40,&x,&y);assert(x>96);
+ camera_pose=16;project(44,40,&x,&y);assert(y<78);
+ camera_pose=48;project(44,40,&x,&y);assert(y>78);
+ camera_pose=0;camera_goal=128;camera_previous=0;camera_clock=0;host_video_clock=0;
  Pool_RenderBegin();Pool_DrawCueStick(40,80,5,2,0);
- host_video_clock=6;Pool_RenderBegin();assert(camera_pose==4);
- Pool_DrawCueStick(40,80,90,2,0);host_video_clock=12;Pool_RenderBegin();assert(camera_pose==3);
- camera_goal=0;host_video_clock=18;Pool_RenderBegin();assert(camera_pose==2);
- Pool_DrawCueStick(40,80,90,2,1);assert(camera_pose==3); /* cancel a due step at stroke start */
- host_video_clock=24;Pool_RenderBegin();assert(camera_pose==3);
- camera_goal=0;Pool_BitmapPhysicsBackground(1);host_video_clock=30;Pool_RenderBegin();assert(camera_pose==3);
- Pool_BitmapPhysicsBackground(0);camera_goal=132;camera_pose=4;
+ host_video_clock=6;Pool_RenderBegin();assert(camera_pose==0);
+ Pool_DrawCueStick(40,80,90,2,0);host_video_clock=12;Pool_RenderBegin();assert(camera_pose==63);
+ camera_goal=60;host_video_clock=18;Pool_RenderBegin();assert(camera_pose==62);
+ Pool_DrawCueStick(40,80,90,2,1);assert(camera_pose==63);
+ host_video_clock=24;Pool_RenderBegin();assert(camera_pose==63);
+ camera_goal=60;Pool_BitmapPhysicsBackground(1);host_video_clock=30;Pool_RenderBegin();assert(camera_pose==63);
+ Pool_BitmapPhysicsBackground(0);camera_goal=128;camera_pose=0;
  static u8 reference[FRAME_BYTES];
  for(u8 frame=0;frame<80;frame++){
-  camera_pose=frame%9;
+  camera_pose=frame%64;
   Pool_RenderBegin();Pool_DrawTable();Pool_BitmapPhysicsBackground(frame!=37);
   Pool_DrawHudText_P(0,0,frame&1?PSTR("PLAYER ONE"):PSTR("OPEN"));
   for(u8 i=0;i<16;i++){
@@ -113,6 +116,7 @@ int main(void){
    Pool_StampBallBlock(i,12+((i*11+frame)%156),40+((i*13+frame)%64),8);
   }
   if(frame&1)Pool_DrawAimDot(37,75,4);
+  Pool_DrawCueStick(TABLE_OFF_X+88,TABLE_OFF_Y+40,frame*4,4,0);
   u8 previous=bitmap_front;u16 previous_count=gBitmapFrames;
   if(frame==3)inject_cancel=1;
   Pool_RenderEnd();assert(bitmap_front==previous&&gBitmapFrames==previous_count&&bitmap_pending);
@@ -127,7 +131,7 @@ int main(void){
    assert((xx&1?b&15:b>>4)==pixel(back,xx,yy));
   }
  }
- camera_pose=4;
+ camera_pose=0;
  /* Stable faceted stripe caps remain visible without animation flicker. */
  Pool_RenderBegin();Pool_DrawTable();for(u8 i=0;i<16;i++)Pool_HideBall(i);
  Pool_LoadBallFrame4bpp(1,BALL_STRIPE,9,0,8,8);Pool_StampBallBlock(1,88,100,8);
@@ -156,11 +160,15 @@ int main(void){
  u16 stable_count=gBitmapFrames;
  for(u8 i=0;i<20;i++){Pool_RenderEnd();assert(!bitmap_pending&&gBitmapFrames==stable_count);}
  /* Title pixels and the RAM scanout margin are checked independently. */
- Pool_BitmapPhysicsBackground(0);camera_goal=132;camera_pose=4;
+ Pool_BitmapPhysicsBackground(0);camera_goal=128;camera_pose=0;
  static const char logo[]="BILLIARDS";
- for(u8 pose=0;pose<9;pose++){
+ for(u8 pose=0;pose<64;pose++){
   camera_pose=pose;Pool_RenderBegin();Pool_DrawTable();Pool_DrawTitleMenu(pose%5,2);
   for(u8 i=0;i<16;i++)Pool_HideBall(i);
+  for(u8 i=0;i<16;i++){
+   Pool_LoadBallFrame4bpp(i,BALL_SOLID,i,0,8,8);
+   Pool_StampBallBlock(i,TABLE_OFF_X+12+(i*37)%136,TABLE_OFF_Y+8+(i*23)%56,8);
+  }
   Pool_RenderEnd();callback();
   assert(memory[bitmap_front*FRAME_STRIDE+COVER_OFFSET+OBJECT_BYTES-2]&64);
   for(u8 i=0;i<16;i++)assert(bitmap_balls[i].x<192);
@@ -176,16 +184,16 @@ int main(void){
    if(x<24)assert(pixel(bitmap_front,x,y)==1);
   }
  }
- u16 poses=0;camera_pose=4;camera_clock=0;host_video_clock=0;
- for(u8 i=0;i<40;i++){
-  host_video_clock+=12;Pool_RenderBegin();Pool_DrawTitleMenu(0,1);poses|=1U<<camera_pose;
+ uint64_t poses=0;camera_pose=0;camera_clock=0;host_video_clock=0;
+ for(u8 i=0;i<70;i++){
+  host_video_clock+=12;Pool_RenderBegin();Pool_DrawTitleMenu(0,1);poses|=(uint64_t)1<<camera_pose;
  }
- assert(poses==511);
+ assert(poses==UINT64_MAX);
  Pool_RenderBegin();Pool_DrawTable();for(u8 i=0;i<16;i++)Pool_HideBall(i);
  Pool_DrawHudText_P(0,0,PSTR("A"));Pool_RenderEnd();callback();
  assert(!(memory[bitmap_front*FRAME_STRIDE+COVER_OFFSET+OBJECT_BYTES-2]&64));
  for(u8 y=0;y<8;y++)for(u8 x=0;x<8;x++)assert(pixel(bitmap_front,24+x,y)==((reference_font[0][y]&(128>>x))?8:1));
- puts("Title: all nine views, complete rack/cue scene, double-size logo pixel oracle, idle sweep and clean HUD exit: PASS");
+ puts("Title: all 64 orbit views, complete rack/cue scene, double-size logo pixel oracle, idle sweep and clean HUD exit: PASS");
  assert(gBitmapSpiRetries>0);
- puts("Flat 3D: all 38 compact glyphs, nine SPI camera poses/pockets, parallax, precision/shot freeze, dirty restoration against full redraw, depth ordering, stripe caps, both buffers, atomic publication and interrupted SPI retry: PASS");
+ puts("Flat 3D: all 38 compact glyphs, 64 world-mesh camera poses/pockets, full orbit, precision/shot freeze, dirty restoration against full redraw, depth ordering, stripe caps, both buffers, atomic publication and interrupted SPI retry: PASS");
 }
