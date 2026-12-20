@@ -24,6 +24,8 @@ typedef struct{
 typedef u8 (*EspProbeStatusFn)(u32 baud,u8 attempt,u8 attempts,
 	const char* sample,u16 rx_bytes);
 
+/* Last +UNLINK: reply (deferral digit, state digit); not in ENROLL. */
+extern char esp_unlink[2];
 u8 EspAtRun(const char* cmd,u16 frames,EspAtResult* r);
 u8 EspAtRunRaw(const char* cmd,u16 frames,EspAtResult* r);
 u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r);

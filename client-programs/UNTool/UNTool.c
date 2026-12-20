@@ -935,8 +935,14 @@ static u8 __attribute__((noinline,section(".text"))) wait_startup_wifi(void){
     return 0;
 }
 
+/* Frames from the startup reset to each step: 0 AT answered, 1 WiFi had
+ * an IP, 2 the saved link answered or failed. Device summary shows them. */
+static u16 boot_tick;
+static void __attribute__((noinline)) mark_step(u8 step){DiagRecord(DIAG_START,13,step,(u16)(startup_ticks()-boot_tick));}
+
 static void __attribute__((noinline)) setup_start(void){
 restart:
+    boot_tick=startup_ticks();
     if(HelpStateEnabled()){
         esp_time_enabled=0;
         EspHwResetNormal();EspUartReopen(9600UL);
@@ -998,6 +1004,7 @@ other_firmware:
     if((stock_choice&BTN_A) && do_flash_only()) setup_wifi();
     return;
 current:
+    mark_step(0);
     g_cfg.at_baud=baud;
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Firmware compatible");
     RamStatus(20);
@@ -1035,6 +1042,7 @@ refresh:
     esp_apply_progress=startup_progress;
     wifi_ready=live_check?EspAtWifiConnected():wait_startup_wifi();
     ConnectionClockChecked(&clock,1,startup_ticks());
+    if(!live_check)mark_step(1);
     esp_apply_progress=0;
     if(wifi_ready==2)return;
     UiClearRow(9);UiClearRow(13);
@@ -1064,6 +1072,7 @@ refresh:
         esp_apply_progress=0;uzenet_ssl_progress=0;
         ConnectionClockChecked(&clock,2,startup_ticks());
         DiagRecord(DIAG_RESULT,probe,uzenet_ssl_failure,(u16)(startup_ticks()-startup_tick));
+        if(!live_check)mark_step(2);
     }else{
         UI_PRINT(2,4,"WiFi: no IP yet       ");
         if(EspModeGet()!=ESP_MODE_AT){probe=2;uzenet_ssl_failure=UZSSL_AT_UNAVAILABLE;}
@@ -1094,7 +1103,7 @@ render_status:
         UiPrint_P(2,16,wifi_ready?PSTR("Setup 4/5 paused: Restore " ESP_TARGET_NAME " communication"):PSTR("Setup 3/5 paused: Restore " ESP_TARGET_NAME " communication"));
     }else if(no_link){
         UI_PRINT(2,8,"(A)[1] Set up certificate  (B)[2] Tools");
-        UI_PRINT(2,16,"Setup 4/5: (A)[1] Set up certificate - guest, account or SD card");
+        UI_PRINT(2,16,"Setup 4/5: (A)[1] Set up certificate  (Y)[4] Restore saved link");
     }else if(wifi_ready){
         UI_PRINT(2,8,"(A)[1] Retry saved SSL  (B)[2] Tools");
         UI_PRINT(2,16,"Setup 4/5: (A)[1] Retry saved SSL link  (Y)[4] Set up certificate");
@@ -1116,7 +1125,9 @@ render_status:
     u16 actions=BTN_A|BTN_B|BTN_X|BTN_SELECT;
     if(probe==2 || (wifi_ready && probe!=1)){
         actions|=BTN_Y;
-        UiPrint_P(2,17,probe==2||no_link?PSTR("(Y)[4] Retry saved SSL - keeps credentials"):PSTR("(Y)[4] Certificate setup: guest / account / SD"));
+        /* No saved link: if this module was paired before, its certificate
+         * is still installed and Repair restores the link without pairing. */
+        UiPrint_P(2,17,no_link?PSTR("(Y)[4] Restore saved link - keeps certificate"):probe==2?PSTR("(Y)[4] Retry saved SSL - keeps credentials"):PSTR("(Y)[4] Certificate setup: guest / account / SD"));
     }
     while(InputPad()&actions) WaitVsync(1);
     poll_tick=startup_ticks();draw_tick=poll_tick-60;
@@ -1157,7 +1168,8 @@ render_status:
         else setup_wifi();
     }
     else if(choice&BTN_Y){
-        if(probe==2 || no_link) goto restart;
+        if(no_link){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_REPAIR);return;}
+        if(probe==2) goto restart;
         do_enroll_uzenet(1);
     }
     else if(choice&BTN_X){

@@ -240,6 +240,9 @@ esp_flash_layout.o: ../esp_flash_layout.c ../esp_flash_layout.h
 
 esp_at_cmd.o: ../esp_at_cmd.c ../esp_at_cmd.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+# ENROLL's copy: no ping or saved-link-mode parsing.
+esp_at_cmd_enroll.o: ../esp_at_cmd.c ../esp_at_cmd.h
+	$(CC) $(INCLUDES) $(CFLAGS) -DESP_AT_ENROLL=1 -c $< -o $@
 
 tool_update_check.o: ../tool_update_check.c ../tool_update_check.h ../untool_version.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
@@ -381,7 +384,7 @@ clean:
 	-rm -f ssl_import_main.o ssl_import.o ssl_import_ui.o SSLIMP.elf SSLIMP.hex SSLIMP.uze SSLIMP.map
 	-rm -f INSTALL.elf INSTALL.hex INSTALL.uze INSTALL.map installer_main.o installer.o esp_stock.o esp_flash_backup.o esp_backup_file.o md5.o
 	-rm -f $(PROJECT)-base.uze
-	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o serial_dump_ring.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o SDLOG.elf SDLOG.hex SDLOG.uze SDLOG.map diagnostic_export.o
+	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o serial_dump_ring.o esp_at_cmd_enroll.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o SDLOG.elf SDLOG.hex SDLOG.uze SDLOG.map diagnostic_export.o
 
 -include $(shell mkdir dep 2>/dev/null) $(wildcard dep/*)
 
@@ -519,7 +522,7 @@ enroll_main.o: ../UNTool.c ../esp_tools.h ../untool_version.h network_ota_build.
 # ENROLL links ring-only serial capture: it records to SPI RAM without the
 # 512-byte SD sector buffer its network chain cannot spare; the next tool
 # flushes the ring to the card.
-ENROLL.elf: $(filter-out UNTool.o uzenet_enroll.o serial_dump.o,$(OBJECTS)) serial_dump_ring.o enroll_main.o uzenet_enroll_tools.o diagnostics.o
+ENROLL.elf: $(filter-out UNTool.o uzenet_enroll.o serial_dump.o esp_at_cmd.o,$(OBJECTS)) serial_dump_ring.o esp_at_cmd_enroll.o enroll_main.o uzenet_enroll_tools.o diagnostics.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)

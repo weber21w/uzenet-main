@@ -12,6 +12,7 @@
 #include "untool_version.h"
 #include "esp_tools.h"
 #include "esp_flash_layout.h"
+#include "esp_target.h"
 #include "esp_hw.h"
 #include "esp_rom.h"
 #include "diag_hook.h"
@@ -59,17 +60,40 @@ static u8 __attribute__((noinline)) repair_network(const char* host){
  if(!EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&reply)){UI_LOG_ADD("TCP close failed; reset before repair");UiLogWait();return 0;}
  return 1;
 }
+/* Power-on start of the saved link (deferred-link firmware): '0' starts it
+ * at boot, '1' holds it until a game sends the start pulse; 0 = no reply. */
+static char __attribute__((noinline)) link_defer(void){
+ EspAtResult r;esp_unlink[0]=0;
+ (void)EspAtRun_P(PSTR("AT+UNLINK?"),60,&r);
+ return esp_unlink[0];
+}
 static void __attribute__((noinline)) repair_inner(void){
  char host[UZENET_HOST_BYTES];
  if(!UzenetConfigLoadHost(host))strcpy_P(host,PSTR("uzenet.us"));
- UiClear();UI_PRINT(2,1,UNTOOL_TITLE);UI_PRINT(2,3,"Repair saved SSL setup");UiPrint(2,5,host);
- UI_PRINT(2,7,"Uses installed certificate; no signup or PKI writes");
- UI_PRINT(2,9,"Replaces saved server/SSL settings; restarts ESP");
- UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Repair  (B)[2] Cancel");
- if(InputChooseAB()&BTN_B)return;
- repair_tick=GetVsyncCounter();
  EspUartReopen(g_cfg.at_baud);
  if(!EspAtEnsureCommandMode()){UI_LOG_CLEAR("AT unavailable: use UART diagnostics");UiLogWait();return;}
+ for(;;){
+  char defer=link_defer();
+  UiClear();UI_PRINT(2,1,UNTOOL_TITLE);UI_PRINT(2,3,"Saved UzeNet link");UiPrint(2,5,host);
+  UI_PRINT(2,7,"Repair: uses the installed certificate; no signup");
+  UI_PRINT(2,8,"Replaces saved server/SSL settings; restarts " ESP_TARGET_NAME);
+  UiPrint_P(2,11,defer=='0'?PSTR("At power-on: link starts by itself (all games)"):
+                 defer=='1'?PSTR("At power-on: link waits for a game to start it"):
+                 PSTR("At power-on: needs current UzeNet firmware"));
+  if(defer=='0')UI_PRINT(2,12,"(X) hold it: only for games that start the link");
+  if(defer=='1')UI_PRINT(2,12,"(X) start it by itself again");
+  UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Repair  (X)[3] Power-on start  (B)[2] Cancel");
+  u16 key;do{WaitVsync(1);key=InputMenu();}while(!(key&(BTN_A|BTN_B|BTN_X)));
+  while(InputPad()&(BTN_A|BTN_B|BTN_X))WaitVsync(1);
+  if(key&BTN_B)return;
+  if(key&BTN_A)break;
+  if(defer=='0'||defer=='1'){
+   EspAtResult r;
+   /* Applies from the next reset; the running link is unchanged. */
+   if(!EspAtRun_P(defer=='0'?PSTR("AT+UNLINK=1"):PSTR("AT+UNLINK=0"),120,&r)){UI_LOG_CLEAR("Power-on setting not saved");UiLogWait();}
+  }
+ }
+ repair_tick=GetVsyncCounter();
  if(!EspAtFirmwareCurrent()){UI_LOG_CLEAR("Custom firmware required: Install Uzenet FW");UiLogWait();return;}
  if(!EspAtWifiConnected()){UI_LOG_CLEAR("No station IP: run WiFi setup first");UiLogWait();return;}
  if(!repair_network(host))return;
@@ -86,6 +110,8 @@ static void __attribute__((noinline)) repair_inner(void){
   UI_LOG_ADD("Otherwise: Device summary / Remote Help");
  }
  UiLogWait();
+ /* Repaired: the MAIN SCREEN re-checks the link and the next setup step. */
+ if(result==UZASSOC_OK)EspToolLaunch(ESP_TOOL_HOME);
 }
 void __attribute__((noinline)) DisplayRun(void){
  UiSettingsLoad();u8 previous=ui_text_shift;
@@ -108,10 +134,11 @@ void __attribute__((noinline)) DisplayRun(void){
 }
 void __attribute__((noinline)) SummaryRun(void){
  u8 r[8],mode=0,ip[4]={0},failure=0,have_result=0,have_ip=0,have_fw=0,flash=255,maintenance_stage=0,maintenance_result=0;u32 firmware=0;
+ u16 steps[3]={0,0,0};
  for(u16 i=0;i<DiagCount();i++)if(DiagRead(i,r)){
   u16 value=(u16)r[5]|(u16)r[6]<<8;
   if(r[2]==DIAG_START){
-   if(r[3]==0){have_ip=have_fw=have_result=mode=0;firmware=0;}
+   if(r[3]==0){have_ip=have_fw=have_result=mode=0;firmware=0;steps[0]=steps[1]=steps[2]=0;}
    if(r[3]==2){firmware=(firmware&0xffff0000UL)|value;have_fw|=1;}
    if(r[3]==3){firmware=(firmware&65535UL)|((u32)value<<16);have_fw|=2;}
    if(r[3]==6)mode=r[4];
@@ -119,6 +146,7 @@ void __attribute__((noinline)) SummaryRun(void){
    if(r[3]==8){ip[2]=r[5];ip[3]=r[6];}
    if(r[3]==9)flash=r[4];
    if(r[3]>=10&&r[3]<=12){maintenance_stage=r[3];maintenance_result=r[4];}
+   if(r[3]==13&&r[4]<3)steps[r[4]]=value; /* MAIN SCREEN step times, frames */
   }else if(r[2]==DIAG_RESULT){failure=r[4];have_result=1;}
  }
  UiClear();UI_PRINT(2,1,UNTOOL_TITLE);UI_PRINT(2,3,"Device summary - recorded snapshot");
@@ -137,6 +165,11 @@ void __attribute__((noinline)) SummaryRun(void){
  else if(maintenance_stage==10&&!maintenance_result)UI_PRINT(2,14,"Last repair: DNS resolution not verified");
  else if(maintenance_stage==11&&!maintenance_result)UI_PRINT(2,14,"Last repair: TCP connection not verified");
  UI_PRINT(2,15,"TLS/certificate cause not inferred from a timeout");
+ if(steps[2]){
+  /* Seconds after the startup reset: AT answered, WiFi IP, link result. */
+  u16 t[3];for(u8 i=0;i<3;i++)t[i]=steps[i]/6u;
+  sprintf_P(line,PSTR("Startup s: AT %u.%u  WiFi %u.%u  link %u.%u"),t[0]/10,t[0]%10,t[1]/10,t[1]%10,t[2]/10,t[2]%10);UiPrint(2,16,line);
+ }
  UI_PRINT(2,17,"Snapshot is shared through Remote Help trace");
  StackGuardTable(44,3);
  UI_PRINT(2,UI_FOOTER_Y,"(X)[3] Remote Help  (B)[2] Tools");

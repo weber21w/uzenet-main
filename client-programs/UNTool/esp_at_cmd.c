@@ -39,6 +39,10 @@ static void parse_time(const char* line,char* time){
     memcpy(time,t,5); time[5]=0;
 }
 
+/* ENROLL builds this file with ESP_AT_ENROLL (esp_at_cmd_enroll.o): it
+ * never pings or reads the saved-link mode, and its flash is full. */
+#ifndef ESP_AT_ENROLL
+char esp_unlink[2];
 static void parse_ping(const char* line,EspAtResult* r){
     if(strlen(line)>11 || strncmp_P(line,PSTR("+PING:"),6)) return;
     line+=6;
@@ -51,6 +55,7 @@ static void parse_ping(const char* line,EspAtResult* r){
     }while(*line);
     r->ping_ms=ms;r->ping_valid=1;
 }
+#endif
 
 static void parse_mac(const char* line){
     if(!capture_wifi||strncmp_P(line,PSTR("+CIFSR:STAMAC,\""),15)||strlen(line)!=33||line[32]!='"')return;
@@ -87,8 +92,10 @@ static void parse_ssid(const char* line){
  * EspAtResult saves 56 bytes in every frame that holds an AT result. */
 typedef struct{char ip[16],ip6[40];} AtAddresses;
 static AtAddresses* ip_sink;
+/* The mode changes on a reply or a timeout, not when a command starts:
+ * marking it unknown for every command made the MAIN SCREEN indicator
+ * flicker during its live checks. */
 static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
-    ESP_MODE(ESP_MODE_UNKNOWN);
 	if(esp_apply_progress) esp_apply_progress(EspWifiStepName());
 	char line[96];
 	u8 len=0;
@@ -131,7 +138,11 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                 parse_mac(line);
                 parse_ssid(line);
                 parse_time(line,r->ntp_time);
+#ifndef ESP_AT_ENROLL
                 parse_ping(line,r);
+                /* +UNLINK:<deferral>,<state> from deferred-link firmware. */
+                if(!strncmp_P(line,PSTR("+UNLINK:"),8)){esp_unlink[0]=line[8];esp_unlink[1]=line[10];}
+#endif
                 if(!strncmp_P(line,PSTR("+CWJAP:"),7) && line[7]>='1' && line[7]<='9' && !line[8]) r->join_error=line[7]-'0';
                 const char* ip=0;u8 family=0;
                 if(!strncmp_P(line,PSTR("+CIFSR:STAIP,\""),14)&&EspIp4(line+14)){ip=line+14;family=1;}
@@ -157,6 +168,7 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
 		WaitVsync(1);
 	}
 	r->timeout=1;
+    ESP_MODE(ESP_MODE_UNKNOWN);
     DIAG_AT_RESULT(cmd,cmd_in_flash,2,r->rx_bytes);
 	return 0;
 }

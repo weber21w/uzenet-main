@@ -96,7 +96,7 @@ u8 UzenetCheckSslAutoconnect(void){assert(resets==2*checks);assert(uzenet_ssl_pr
 /* Radio return record (production statics sit above the extracted range). */
 static u8 radio_return,radio_step;static unsigned radio_launches;
 void RadioReturnLaunch(void){assert(raw);radio_launches++;} /* tunnel kept for the Radio */
-void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG||action==ESP_TOOL_DUMP||action==ESP_TOOL_APP_UPDATE)&&!esp_time_enabled);launched++;last_tool=action;}
+void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG||action==ESP_TOOL_DUMP||action==ESP_TOOL_APP_UPDATE||action==ESP_TOOL_REPAIR)&&!esp_time_enabled);launched++;last_tool=action;}
 u16 InputPad(void){return cancel_wifi?BTN_B:0;}
 u16 InputMenu(void){if(live_test){assert(++inputs<1500);if(live_test==1){wifi=1;return checks?BTN_B:0;}if(live_test==2)return live_pings>=3?BTN_B:0;unknown_mode=1;return inputs>400?BTN_B:0;}if(!inputs++)return choice;assert(inputs<3);return BTN_B;}
 /* Bundle extras sector as read through Petit FatFs: magic, current builds, older list. */
@@ -194,6 +194,11 @@ int main(void){
     cipmode='0';enrolled=checks=resets=launched=raw=inputs=wifi_calls=mode_queries=0;setup_start();
     assert(resets==1&&checks==1&&mode_queries==1&&strstr(screen[3],"UzeNet link: none saved on this " ESP_TARGET_NAME));
     assert(strstr(screen[16],"Set up certificate")&&strstr(screen[8],"Set up certificate"));
+    /* Y offers the Repair screen: a module paired before keeps its certificate. */
+    assert(strstr(screen[17],"Restore saved link - keeps certificate"));
+    choice=BTN_Y;cipmode='0';enrolled=checks=resets=launched=inputs=wifi_calls=mode_queries=0;setup_start();
+    assert(launched==1&&last_tool==ESP_TOOL_REPAIR&&!enrolled&&resets==1);
+    choice=BTN_B;
     /* CIPMODE 1 (a saved link that has not reconnected yet) or no clear
      * answer keeps the cold-reset retry. */
     cipmode='1';checks=resets=inputs=wifi_calls=mode_queries=0;setup_start();

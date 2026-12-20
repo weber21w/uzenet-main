@@ -128,6 +128,25 @@ static u8 __attribute__((noinline)) resume_ssl(void){
     if(!EspAtExitPassthrough()){uzenet_ssl_failure=UZSSL_AT_UNAVAILABLE;return 2;}
     return 0;
 }
+/* Deferred-link firmware boots holding the saved link, in AT mode.
+ * AT+UNLINK starts it: OK, then "\r\n>" and passthrough. With nothing
+ * held, or on older firmware, the reply is ERROR. */
+static u8 __attribute__((noinline)) start_held_link(void){
+    EspAtResult r;
+    return EspAtRunRaw("AT+UNLINK",120,&r) && wait_raw_byte('>',120);
+}
+/* After a reset: a saved link that starts at boot prints "\r\n>". If
+ * none comes, the firmware may be holding it: start it. */
+static u8 boot_link(void){
+    return wait_raw_byte('>',240) || start_held_link();
+}
+/* Start a held link and prove it with a ping. 1 on success. */
+static u8 __attribute__((noinline)) resume_held_link(void){
+    if(!start_held_link())return 0;
+    if(verify_raw_link(1)){uzenet_ssl_failure=UZSSL_OK;ssl_stage(UZSSL_ACTIVE,0);return 1;}
+    if(!EspAtExitPassthrough()){uzenet_ssl_failure=UZSSL_AT_UNAVAILABLE;return 2;}
+    uzenet_ssl_failure=UZSSL_NO_REPLY;return 0;
+}
 /* 0=query failed, 1=no SSL socket, 2=SSL socket. */
 static u8 __attribute__((noinline)) saved_ssl_socket(void){
     EspAtResult r;
@@ -140,7 +159,10 @@ static u8 __attribute__((noinline)) saved_ssl_socket(void){
 u8 __attribute__((noinline)) UzenetResumeBootSsl(void){
     u8 socket=saved_ssl_socket();
     if(!socket)return 0;
-    if(socket!=2){uzenet_ssl_failure=UZSSL_NO_SOCKET;return 0;}
+    if(socket!=2){
+        uzenet_ssl_failure=UZSSL_NO_SOCKET;
+        return resume_held_link();
+    }
     uzenet_ssl_failure=UZSSL_OK;
     return resume_ssl();
 }
@@ -155,7 +177,7 @@ u8 __attribute__((noinline)) UzenetCheckSslAutoconnect(void){
     u8 socket=saved_ssl_socket();
     if(!socket)return 0;
     if(!replied&&uzenet_ssl_failure==UZSSL_TX_FAILED)return 0;
-    if(socket!=2){uzenet_ssl_failure=UZSSL_NO_SOCKET;return 0;}
+    if(socket!=2){uzenet_ssl_failure=UZSSL_NO_SOCKET;return resume_held_link();}
     if(!replied){uzenet_ssl_failure=UZSSL_NO_AUTO_REPLY;return 0;}
     return resume_ssl();
 }
@@ -213,6 +235,7 @@ UzenetAssocResult __attribute__((noinline)) UzenetConfigureAndVerifySavedLink(co
 	 * connection enters passthrough without further AVR AT setup. */
 	if(!reboot_esp()) return UZASSOC_REBOOT_FAIL;
 	EspUartReopen(9600UL);
+    if(!boot_link()) return UZASSOC_LINK_PING_FAIL;
     UzenetAssocResult result=verify_raw_saved_link();
     if(result!=UZASSOC_OK) return result;
     /* The certificate proof selected UNTOOL00 on this Room socket. A title
@@ -222,7 +245,7 @@ UzenetAssocResult __attribute__((noinline)) UzenetConfigureAndVerifySavedLink(co
     if(!EspAtExitPassthrough()) return UZASSOC_AT_FAIL;
     if(!reboot_esp()) return UZASSOC_REBOOT_FAIL;
     EspUartReopen(9600UL);
-    return verify_raw_link(1)?UZASSOC_OK:UZASSOC_LINK_PING_FAIL;
+    return boot_link() && verify_raw_link(1)?UZASSOC_OK:UZASSOC_LINK_PING_FAIL;
 }
 
 PGM_P UzenetAssocResultText_P(UzenetAssocResult result){
