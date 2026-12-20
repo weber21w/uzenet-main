@@ -1,11 +1,11 @@
-# 3dBilliars
+# 3dBilliards
 
 Published on Uzenet as **[3dBilliards](https://uzenet.us/roms.html#3dbilliards)**.
 [**Download the current 3DBILLRD.UZE**](https://uzenet.us/api/roms/45/download).
 This stable catalog link points to the current 3D release; Uze8Ball keeps its
 own listing. Build 4 adds full-circle rotation and a live title demo.
-[Download the latest successful source build](https://github.com/weber21w/uzenet-main/releases/download/3dbilliars-latest/3DBILLRD.UZE).
-[Source](https://github.com/weber21w/uzenet-main/tree/main/client-programs/3dBilliars).
+[Download the latest successful source build](https://github.com/weber21w/uzenet-main/releases/download/3dbilliards-latest/3DBILLRD.UZE).
+[Source](https://github.com/weber21w/uzenet-main/tree/main/client-programs/3dBilliards).
 
 The local source adds manual camera controls and stronger table depth.
 Hold **R + Left/Right**, or **right-drag a mouse**, to move the view.
@@ -33,7 +33,7 @@ The higher fixed camera, round shaded balls and table are rendered into double-b
 192×136 SPI RAM bitmaps. The original game remains a separate project.
 
 Copy only **`3DBILLRD.UZE`** from the download link to SD. Requires **128 KiB SPI RAM**.
-Local source builds produce the stronger-break and camera preview in `default/3dBilliars.uze`.
+Local source builds produce the stronger-break and camera preview in `default/3dBilliards.uze`.
 The padded cartridge contains its complete runtime content and appended
 `packrom dependency=` manifest. No separate runtime data file is needed.
 
@@ -50,7 +50,7 @@ make host-tests
 Production baseline compiler: avr-gcc 5.4.0. `make test` builds the production
 local/online cartridge and runs the gameplay, networking, renderer, packaging
 and memory checks. Main source pushes to this repository's GitHub remote will
-build/test a `.uze` and update its own `3dbilliars-latest` release through the
+build/test a `.uze` and update its own `3dbilliards-latest` release through the
 included workflow. The release asset is `3DBILLRD.UZE` in `weber21w/uzenet-main`.
 The separate Uzenet release is linked above.
 

@@ -1,19 +1,19 @@
 sha256sum --check --quiet kernel/SHA256SUMS.txt
-make -C default UZENET=1 KERNEL_DIR="/home/datastream/dev/uzebox-master/demos/Uze8Ball/build/orbit-work/kernel" UZEBIN_DIR="/home/datastream/dev/uzebox-master/demos/Uze8Ball/build/orbit-work/build/bin/" all
-make[1]: Entering directory '/home/datastream/dev/uzebox-master/demos/Uze8Ball/build/orbit-work/default'
-avr-size -C --mcu=atmega644 3dBilliars.elf
+make -C default UZENET=1 KERNEL_DIR="/home/datastream/dev/uzebox-master/demos/Uze8Ball/build/demo-work/kernel" UZEBIN_DIR="/home/datastream/dev/uzebox-master/demos/Uze8Ball/build/demo-work/build/bin/" all
+make[1]: Entering directory '/home/datastream/dev/uzebox-master/demos/Uze8Ball/build/demo-work/default'
+avr-size -C --mcu=atmega644 3dBilliards.elf
 AVR Memory Usage
 ----------------
 Device: atmega644
 
-Program:   61068 bytes (93.2% Full)
+Program:   61150 bytes (93.3% Full)
 (.text + .data + .bootloader)
 
-Data:       3263 bytes (79.7% Full)
+Data:       3264 bytes (79.7% Full)
 (.data + .bss + .noinit)
 
 
-make[1]: Leaving directory '/home/datastream/dev/uzebox-master/demos/Uze8Ball/build/orbit-work/default'
+make[1]: Leaving directory '/home/datastream/dev/uzebox-master/demos/Uze8Ball/build/demo-work/default'
 sh tools/run_title_demo_tests.sh
 Demo shot 1 launched at tick 43
 Demo shot 1 settled at tick 247; solids 6 stripes 6
@@ -27,7 +27,7 @@ Demo shot 5 launched at tick 967
 Demo shot 5 settled at tick 1144; solids 0 stripes 3
 Demo shot 6 launched at tick 1188
 Demo shot 6 settled at tick 1279; solids 0 stripes 3
-Title demo: six real-physics shots, recorded eight finish, rack loop, interrupting a break and clean local/practice starts: PASS (1324 ticks)
+Title demo: six real-physics shots, legal eight finish, rack loop, interrupting a break and clean local/practice starts: PASS (1324 ticks)
 sh tools/run_break_power_tests.sh
 Full-meter cue speed: 215.670 -> 568.448 units/s (2.636x); powers 0..208 bit-identical
 98 phased high-speed head-on contacts, four rails and eight high-speed masse directions: PASS
@@ -85,13 +85,12 @@ Uzenet GPIO entry, framing, retries, lockstep physics, controls, checks, cancel 
 Video clock: stable, byte rollover, torn ISR reads and full counter wrap: PASS
 ....
 ----------------------------------------------------------------------
-Ran 4 tests in 0.026s
+Ran 4 tests in 0.024s
 
 OK
 Verified single padded .uze: 61960 bytes, embedded payload 8 bytes
 sh tools/run_bitmap_tests.sh
-Orbit input: joypad and mouse, wrap, center/auto, click/pause and inactive passthrough: PASS
-Title: all 64 orbit views, complete rack/cue scene, double-size logo pixel oracle, idle sweep and clean HUD exit: PASS
-Flat 3D: all 38 compact glyphs, 64 world-mesh camera poses/pockets, full orbit, precision/shot freeze, dirty restoration against full redraw, depth ordering, stripe caps, both buffers, atomic publication and interrupted SPI retry: PASS
+Camera input: independent manual view, centering/auto, mouse drag, preserved click/pause and inactive-state passthrough: PASS
+Title: all nine views, complete rack/cue scene, double-size logo pixel oracle, idle sweep and clean HUD exit: PASS
+Flat 3D: all 38 compact glyphs, nine SPI camera poses/pockets, parallax, precision/shot freeze, dirty restoration against full redraw, depth ordering, stripe caps, both buffers, atomic publication and interrupted SPI retry: PASS
 Flat polygon table spans: 3420 source bytes
-Orbit mesh: 17 world-space polygons; 64 raster references

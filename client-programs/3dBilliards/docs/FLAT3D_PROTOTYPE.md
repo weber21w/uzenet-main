@@ -1,8 +1,7 @@
-# 3dBilliars flat-shaded prototype
+# 3dBilliards flat-shaded prototype
 
-This is a separate local Git repository derived from Uze8Ball build 7, not a
-replacement of the original directory or the older `3dBilliards` experiment.
-The project is deliberately named `3dBilliars` as requested.
+This is a separate flat-shaded 3D client derived from Uze8Ball build 7, kept
+independent from the original 2D Uze8Ball directory.
 
 ## Rendering
 

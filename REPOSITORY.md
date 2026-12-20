@@ -95,6 +95,6 @@ The repository uses GPLv3, preserving the existing server suite license in
 components retain their own license notices. The original AGPL-only
 repository state is retained in Git history and in a backup branch.
 
-3dBilliars source is in `client-programs/3dBilliars`. Its independent
-`3dbilliars-latest` download contains one padded `3DBILLRD.UZE`; Uze8Ball
+3dBilliards source is in `client-programs/3dBilliards`. Its independent
+`3dbilliards-latest` download contains one padded `3DBILLRD.UZE`; Uze8Ball
 retains `uze8ball-latest/UZE8BALL.UZE`. Both power-r1 builds share gameplay.

@@ -17,7 +17,7 @@ def main():
   configs=[str(record['config']) for record in network.identities]
   subprocess.run([sys.executable,str(ROOT/'tools/test_uzenet_live_match.py'),'--config',*configs,
    '--emulator',str(a.emulator.resolve()),'--planner',str(a.planner.resolve()),'--work-dir',str(work/'match'),
-   '--rom',str(ROOT/'default/3dBilliars.uze'),'--peer-rom',str(a.peer_rom.resolve()),'--peer-elf',str(a.peer_elf.resolve()),
+   '--rom',str(ROOT/'default/3dBilliards.uze'),'--peer-rom',str(a.peer_rom.resolve()),'--peer-elf',str(a.peer_elf.resolve()),
    '--race-to','1','--unthrottled','--local-fixture','--stack-guard',
    *(['--break-power',str(a.break_power)]if a.break_power is not None else [])],check=True)
  finally:network.stop()

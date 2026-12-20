@@ -16,9 +16,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--emulator',type=Path,required=True);p.add_argument('--work-dir',type=Path,required=True)
     args=p.parse_args();work=args.work_dir.resolve();work.mkdir(exist_ok=True,parents=True)
-    for name in ('3dBilliars.uze','3dBilliars.elf'):shutil.copy2(ROOT/'default'/name,work/name)
+    for name in ('3dBilliards.uze','3dBilliards.elf'):shutil.copy2(ROOT/'default'/name,work/name)
     symbols={}
-    for line in subprocess.check_output(['avr-nm','-S',str(work/'3dBilliars.elf')],text=True).splitlines():
+    for line in subprocess.check_output(['avr-nm','-S',str(work/'3dBilliards.elf')],text=True).splitlines():
         f=line.split()
         if len(f)==4 and f[0].startswith('0080'):symbols[f[3].split('.lto_priv')[0]]=(int(f[0],16)-0x800000,int(f[1],16))
         elif len(f)==3 and f[0].startswith('0080') and f[2] in ('joypad1_status_hi','joypad2_status_hi'):symbols[f[2]]=(int(f[0],16)-0x800000,2)
@@ -37,7 +37,7 @@ def main():
     with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
     log=(work/'emulator.log').open('w');api=None
     proc=subprocess.Popen([str(args.emulator.resolve()),'--headless','--paused','--unthrottled',
-        '--config',str(cfg),'--api-port',str(port),str(work/'3dBilliars.uze')],cwd=work,
+        '--config',str(cfg),'--api-port',str(port),str(work/'3dBilliards.uze')],cwd=work,
         env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy'),stdout=log,stderr=log)
     checks={}
     try:
@@ -177,7 +177,7 @@ def main():
         run(30);assert state()==4
         release();checks['sensitivity_filter_and_click_edges']=True
         checks['mouse_spin_elevation_pause_and_title']=True
-        report=dict(passed=True,rom_sha256=hashlib.sha256((work/'3dBilliars.uze').read_bytes()).hexdigest(),
+        report=dict(passed=True,rom_sha256=hashlib.sha256((work/'3dBilliards.uze').read_bytes()).hexdigest(),
             controller_only=True,physical_serial_packets=True,state_writes=0,checks=checks,watch_hits=0,static_guard_bytes=64,
             main_stack_margin_watch_bytes=16,online_session_connected=False,hardware_tested=False)
         (work/'result.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report))

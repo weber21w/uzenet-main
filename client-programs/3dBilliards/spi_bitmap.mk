@@ -1,5 +1,5 @@
-PROJECT = 3dBilliars
-GAME = 3dBilliars
+PROJECT = 3dBilliards
+GAME = 3dBilliards
 MCU = atmega644
 CC = avr-gcc
 KERNEL_DIR ?= ../kernel

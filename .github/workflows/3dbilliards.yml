@@ -1,11 +1,11 @@
-name: 3dBilliars build and latest download
+name: 3dBilliards build and latest download
 
 on:
   push:
     branches: [main]
-    paths: ['client-programs/3dBilliars/**', '.github/workflows/3dbilliars.yml']
+    paths: ['client-programs/3dBilliards/**', '.github/workflows/3dbilliards.yml']
   pull_request:
-    paths: ['client-programs/3dBilliars/**', '.github/workflows/3dbilliars.yml']
+    paths: ['client-programs/3dBilliards/**', '.github/workflows/3dbilliards.yml']
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ permissions:
 
 # Finish a running publication, then build the latest queued source push.
 concurrency:
-  group: 3dbilliars-${{ github.ref }}
+  group: 3dbilliards-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -29,15 +29,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential gcc-avr binutils-avr avr-libc python3-pil
       - name: Build ROM and run regression, packaging and memory checks
-        working-directory: client-programs/3dBilliars
+        working-directory: client-programs/3dBilliards
         env:
           SOURCE_COMMIT: ${{ github.sha }}
           SOURCE_REPOSITORY: ${{ github.repository }}
         run: make -j2 ci-release
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: 3dbilliars-${{ github.sha }}
-          path: client-programs/3dBilliars/build/ci-release/
+          name: 3dbilliards-${{ github.sha }}
+          path: client-programs/3dBilliards/build/ci-release/
           if-no-files-found: error
           retention-days: 30
 
@@ -52,9 +52,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: 3dbilliars-${{ github.sha }}
+          name: 3dbilliards-${{ github.sha }}
           path: release
-      - name: Publish latest successful 3dBilliars build
+      - name: Publish latest successful 3dBilliards build
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -67,8 +67,8 @@ jobs:
           # Unrelated main changes do not suppress this game's download. Skip
           # only if newer game sources or workflow inputs superseded this build.
           head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
-          current_tree=$(gh api "repos/$GH_REPO/contents/client-programs?ref=$head" --jq '.[] | select(.name == "3dBilliars") | .sha')
-          current_workflow=$(gh api "repos/$GH_REPO/contents/.github/workflows/3dbilliars.yml?ref=$head" --jq .sha)
+          current_tree=$(gh api "repos/$GH_REPO/contents/client-programs?ref=$head" --jq '.[] | select(.name == "3dBilliards") | .sha')
+          current_workflow=$(gh api "repos/$GH_REPO/contents/.github/workflows/3dbilliards.yml?ref=$head" --jq .sha)
           export CURRENT_TREE="$current_tree" CURRENT_WORKFLOW="$current_workflow"
           python3 - <<'PY'
           import hashlib, json, os
@@ -86,10 +86,10 @@ jobs:
               'This rolling download is the latest successful source build; automatic host checks do not establish a new full WAN or hardware qualification.\n')
           PY
           if [[ "$(cat fresh)" != yes ]]; then
-            echo 'A newer 3dBilliars source/workflow push superseded this build; preserving the current download.'
+            echo 'A newer 3dBilliards source/workflow push superseded this build; preserving the current download.'
             exit 0
           fi
-          tag=3dbilliars-latest
+          tag=3dbilliards-latest
           if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
             gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$SOURCE_COMMIT" -F force=true >/dev/null
           else
@@ -97,10 +97,10 @@ jobs:
           fi
           if gh release view "$tag" --json id >/dev/null 2>&1; then
             gh release upload "$tag" 3DBILLRD.UZE SHA256SUMS.txt build.json --clobber
-            gh release edit "$tag" --title '3dBilliars latest successful main build' --notes-file notes.md --latest=false
+            gh release edit "$tag" --title '3dBilliards latest successful main build' --notes-file notes.md --latest=false
           else
             gh release create "$tag" 3DBILLRD.UZE SHA256SUMS.txt build.json --verify-tag \
-              --title '3dBilliars latest successful main build' --notes-file notes.md --prerelease --latest=false
+              --title '3dBilliards latest successful main build' --notes-file notes.md --prerelease --latest=false
           fi
-          echo '### 3dBilliars download' >> "$GITHUB_STEP_SUMMARY"
+          echo '### 3dBilliards download' >> "$GITHUB_STEP_SUMMARY"
           echo "[Download 3DBILLRD.UZE](https://github.com/$GH_REPO/releases/download/$tag/3DBILLRD.UZE)" >> "$GITHUB_STEP_SUMMARY"

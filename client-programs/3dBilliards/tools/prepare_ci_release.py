@@ -10,8 +10,8 @@ import subprocess
 from package_uze import verify_uze
 
 ROOT=Path(__file__).resolve().parents[1]
-CLIENT='client-programs/3dBilliars'
-WORKFLOW='.github/workflows/3dbilliars.yml'
+CLIENT='client-programs/3dBilliards'
+WORKFLOW='.github/workflows/3dbilliards.yml'
 
 def git(*args):
     return subprocess.check_output(['git','-C',str(ROOT),*args],text=True).strip()
@@ -26,10 +26,10 @@ def main():
     # Ignore generated files, but refuse attribution to a commit with edited inputs.
     if subprocess.run(['git','-C',str(ROOT),'diff','--quiet','HEAD','--','.']).returncode:
         raise SystemExit('Commit source changes before preparing an attributed release')
-    image=ROOT/'default/3dBilliars.uze'
+    image=ROOT/'default/3dBilliards.uze'
     verify_uze(image,ROOT/'default/dep/uze8ball-data.bin')
-    subprocess.run(['python3',str(ROOT/'tools/verify_bitmap_memory.py'),str(ROOT/'default/3dBilliars.elf')],check=True)
-    text=subprocess.check_output(['avr-size','-A',str(ROOT/'default/3dBilliars.elf')],text=True)
+    subprocess.run(['python3',str(ROOT/'tools/verify_bitmap_memory.py'),str(ROOT/'default/3dBilliards.elf')],check=True)
+    text=subprocess.check_output(['avr-size','-A',str(ROOT/'default/3dBilliards.elf')],text=True)
     sections={k:int(n)for k,n in re.findall(r'^(\.[\w.]+)\s+(\d+)\s+',text,re.M)}
     flash=sections.get('.text',0)+sections.get('.data',0)
     sram=sum(sections.get(k,0)for k in ('.data','.bss','.noinit'))

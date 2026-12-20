@@ -15,7 +15,7 @@ must use the same gameplay revision and race setting.
 
 Power-r1 increases full-meter shot speed about 2.6 times while retaining soft
 and medium shot strength. Uze8Ball build 8 supports crossplay with
-[3dBilliards build 2](../3dBilliars/README.md). Both players must update; the
+[3dBilliards build 2](../3dBilliards/README.md). Both players must update; the
 earlier physics cannot join this revision. [Validation](docs/BREAK_POWER.md).
 
 ## Build from source

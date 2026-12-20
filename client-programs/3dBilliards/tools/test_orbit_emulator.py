@@ -9,7 +9,7 @@ from capture_spi_frame import capture_spi
 def main():
  p=argparse.ArgumentParser();p.add_argument('--emulator',type=Path,required=True);p.add_argument('--work-dir',type=Path,required=True);a=p.parse_args()
  w=a.work_dir.resolve();w.mkdir(parents=True,exist_ok=False)
- for ext in ('uze','elf'):shutil.copy2(ROOT/f'default/3dBilliars.{ext}',w/f'tested.{ext}')
+ for ext in ('uze','elf'):shutil.copy2(ROOT/f'default/3dBilliards.{ext}',w/f'tested.{ext}')
  syms={}
  for line in subprocess.check_output(['avr-nm','-S',str(w/'tested.elf')],text=True).splitlines():
   f=line.split()

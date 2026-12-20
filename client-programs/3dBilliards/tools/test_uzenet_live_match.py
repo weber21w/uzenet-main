@@ -60,7 +60,7 @@ def main():
 
     args.work_dir.mkdir(parents=True, exist_ok=bool(args.attach))
     work = args.work_dir.resolve()
-    expected = (ROOT / 'default/3dBilliars.uze').read_bytes()
+    expected = (ROOT / 'default/3dBilliards.uze').read_bytes()
     if args.attach:
         previous=json.loads((work/'result.json').read_text())
         blob=(work/'UZE8BALL.UZE').read_bytes()
@@ -78,7 +78,7 @@ def main():
     rom.write_bytes(blob)
     rom_sha = hashlib.sha256(blob).hexdigest()
     symbols = {}
-    for line in subprocess.check_output(['avr-nm', '-S', str(ROOT / 'default/3dBilliars.elf')], text=True).splitlines():
+    for line in subprocess.check_output(['avr-nm', '-S', str(ROOT / 'default/3dBilliards.elf')], text=True).splitlines():
         fields = line.split()
         if len(fields) == 4 and fields[0].startswith('0080'):
             symbols[fields[3].split('.lto_priv')[0]] = (int(fields[0], 16) - 0x800000, int(fields[1], 16))

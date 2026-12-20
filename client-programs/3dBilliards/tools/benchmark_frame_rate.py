@@ -6,7 +6,7 @@ from test_uzenet_live_match import Api
 import argparse
 p=argparse.ArgumentParser();p.add_argument('--root',type=Path,default=Path(__file__).resolve().parents[1]);p.add_argument('--work-dir',type=Path,required=True);p.add_argument('--emulator',type=Path,required=True);p.add_argument('--profile',action='store_true');args=p.parse_args()
 root=args.root.resolve();w=args.work_dir.resolve();w.mkdir(parents=True,exist_ok=False)
-for ext in ('uze','elf'):shutil.copy2(root/f'default/3dBilliars.{ext}',w/f'tested.{ext}')
+for ext in ('uze','elf'):shutil.copy2(root/f'default/3dBilliards.{ext}',w/f'tested.{ext}')
 syms={}
 for line in subprocess.check_output(['avr-nm','-S',str(w/'tested.elf')],text=True).splitlines():
  f=line.split()
