@@ -40,6 +40,7 @@ static uint16_t old_dirty[2][72];
 extern uint8_t wolf_hud0[85],wolf_hud1[85],wolf_hud_front;
 static void hud(void);
 static void hud_bcd(uint8_t *map,uint8_t at,uint8_t value);
+static void options_hud(void);
 DRAW_STATE uint8_t span_left,span_right;
 DRAW_STATE struct {uint8_t x,y;uint16_t pattern;} sprites[64];
 static uint8_t sprite_count;
@@ -268,6 +269,7 @@ static void show_card(uint8_t id){
     }
     back_buffer=1;input_read=input_write;schedule_reset=1;
     wolf_audio_ready=0;video_ready=!wolf_error;
+    if(id==36)options_hud();
 }
 /* Delta frames target the adjacent 64-byte span last shown two pictures ago.
  * The complete stream is in SPI bank one below audio; no playback SD reads. */
@@ -286,6 +288,11 @@ static void card_frame(void){
 }
 static void presentation_step(uint8_t pressed){
     if(!presentation.id)return;
+    if(presentation.id==36){
+        options_hud();
+        if(!(pressed&(OW_START|OW_FIRE))&&++presentation.elapsed<2048)return;
+        show_card(1);return;
+    }
     if(!(pressed&(OW_START|OW_FIRE|OW_GRENADE))&&
        (!presentation.duration||++presentation.elapsed<presentation.duration)){
         if(presentation.animated&&!(presentation.elapsed&1))card_frame();
@@ -406,6 +413,17 @@ static void hud_weapons(uint8_t *map,uint8_t col,uint8_t ammo,uint8_t clips,uint
 }
 static void hud_aim(uint8_t *map,uint8_t at,uint8_t player){
     map[at]=11;map[at+1]=1+(wolf_inputs[player].reserved?wolf_inputs[player].reserved:2);
+}
+static void options_hud(void){
+    static const char names[6][10] PROGMEM={"EXTRA SLOW","SLOWEST","SLOWER","MEDIUM","FASTER","FASTEST"};
+    uint8_t next=wolf_hud_front^1,*map=next?wolf_hud1:wolf_hud0;
+    memset(map,0,84);
+    for(uint8_t p=0;p<2;p++){
+        uint8_t at=p*28,speed=wolf_inputs[p].reserved?wolf_inputs[p].reserved:2;
+        hud_text(map,at,p?PSTR("P2"):PSTR("P1"));hud_aim(map,at+3,p);
+        hud_text(map,at+7,names[speed-1]);
+    }
+    hud_text(map,56,PSTR("START OR FIRE TO PLAY"));wolf_hud_front=next;
 }
 static void hud(void){
     uint8_t next=wolf_hud_front^1,*map=next?wolf_hud1:wolf_hud0;
@@ -533,6 +551,9 @@ static __attribute__((noinline,optimize("O2"))) void compose(void){
 }
 static void local_sample(const WolfInput local[2]){
     uint8_t pressed[2];for(uint8_t p=0;p<2;p++){pressed[p]=local[p].buttons&~old_buttons[p];old_buttons[p]=local[p].buttons;}
+    if(!wolf_scene&&presentation.id==36)
+        for(uint8_t p=0;p<2;p++)if((pressed[p]&OW_GRENADE)&&
+            !(pressed[p]&(OW_START|OW_FIRE|OW_SELECT)))WolfInputNextSpeed(p);
     for(uint8_t p=0;p<2;p++)if(pressed[p]&(OW_SELECT|OW_NETWORK)){
         if((pressed[p]&OW_NETWORK)||(!wolf_scene&&!presentation.id)||
            (wolf_net_state!=WNET_OFF&&!network_started)){
@@ -543,7 +564,7 @@ static void local_sample(const WolfInput local[2]){
                 WolfNetStop();wolf_game.first=0;if(!network_started)show_card(0);
             }
             return;
-        }else WolfInputNextSpeed(p);
+        }else if(wolf_scene||presentation.id!=36||!(pressed[p]&(OW_START|OW_FIRE)))WolfInputNextSpeed(p);
     }
     if(wolf_net_state==WNET_OFF){
         memcpy(wolf_inputs,local,sizeof wolf_inputs);
@@ -551,6 +572,10 @@ static void local_sample(const WolfInput local[2]){
         uint8_t buttons=pressed[0]|pressed[1];
         if(!wolf_scene&&!presentation.id){
             wolf_players=(pressed[0]&(OW_START|OW_FIRE))?1:2;
+            if((buttons&OW_GRENADE)&&!(buttons&(OW_START|OW_FIRE))){
+                wolf_players=(pressed[0]&OW_GRENADE)?1:2;
+                WolfGameInit(&wolf_game);show_card(36);return;
+            }
         }else{
             if(!ram(0xc040))for(uint8_t p=0;p<2;p++)
                 if(!(wolf_players&_BV(p))&&(pressed[p]&(OW_START|OW_FIRE))){
@@ -573,7 +598,7 @@ static void sample_step(void){
         if(frame!=last_grant&&WolfNetStep(local+wolf_net_port,wolf_inputs,now_ms())){
             last_grant=frame;
             if(!network_started){
-                WolfGameInit(&wolf_game);wolf_players=3;show_card(1);network_started=1;
+                WolfGameInit(&wolf_game);wolf_players=3;show_card(36);network_started=1;
                 net_buttons[0]=net_buttons[1]=0;
             }
             uint8_t pressed=0;

@@ -25,7 +25,8 @@ timing out ends the game through combat statistics and Game Over. Presentation u
 the same confirmed 60 Hz inputs online, so missing remote inputs also pause
 cutscene timers. Original single-player rules and co-op extensions remain
 separate.
-The random surprise-attack interlude is implemented; original menus/options remain unported.
+The random surprise-attack interlude and gunsight-speed setup are implemented.
+The original idle title-attract sequence remains unported.
 
 Every mission now starts with full life for both players, including reviving a
 defeated co-op player. This is a requested balance change. The original SMS
@@ -180,8 +181,10 @@ expires after 512 confirmed 60 Hz inputs. Mission numbers identify the current
 stage. The prison camp must rescue at least one prisoner to advance; no rescue
 ends the game. Successful airport completion starts another campaign.
 
-On the title, Start/fire chooses local play; the other player joins with
-Start/fire. Title Select chooses Uzenet using that controller, with visible
+On the title, A/right mouse opens gunsight setup. Adjust your own speed with
+A/right mouse or Select, then Start/fire continues. Title Start/fire chooses
+local quick play; the other player joins with Start/fire. Title Select chooses
+Uzenet using that controller, with visible
 waiting/error screens. Select cancels waiting or returns from an error.
 During play Select adjusts speed. Start+Select enters/leaves Uzenet from
 either joypad; a two-second mouse chord does the same. Speed changes never
@@ -337,6 +340,7 @@ Validation
     python3 tools/check_assembly_clear.py
     python3 tools/check_game.py
     python3 tools/check_game_30.py
+    python3 tools/check_options.py
     python3 tools/check_campaign.py
     python3 tools/check_ambush.py
     python3 tools/check_ambush_performance.py
@@ -383,7 +387,7 @@ Real Uzebox hardware and physical SNES mice have not yet been validated.
 The campaign performance report measures source ticks 300..900 in each
 mission, solo/co-op, with physical joypad polling and combat inputs. It is not
 an exhaustive late-phase worst-case proof. NES-derived audio is enabled. Original
-menus/options remain outside the current port. Ending
+title-attract screens remain outside the current port. Ending
 artwork and the repeat-campaign difficulty loop are implemented.
 
 Provenance
@@ -469,3 +473,40 @@ unassisted full campaign or physical hardware validation.
 The native core now keeps short-lived arithmetic conditions in AVR status
 flags when the following branch is their only user. This reduces flash and
 execution work without changing source timers or adding work to interrupts.
+
+Gunsight setup (v0.8.0)
+-----------------------
+On the title, A or the right mouse button opens GUNSIGHT SPEED. Each player
+cycles their own setting with A/right mouse or Select; holding a button changes
+it only once. Start or fire begins the intro, and the other player can join
+by confirming from their controller. Title Start/fire still starts local play
+directly. Title Select still chooses Uzenet. A new online session begins with
+the same gunsight setup; both screens show confirmed P1/P2 preferences.
+
+The five original profiles and labels are retained as A2 SLOWEST, A3 SLOWER,
+A4 MEDIUM, A5 FASTER and A6 FASTEST. A1 EXTRA SLOW is the port's extra setting.
+The original SMS selector initially chooses MEDIUM. This port deliberately
+keeps its existing A2 default and each controller's current preference, so
+opening setup does not make aiming faster. Automatic joypad/mouse detection
+replaces the SMS's separate Light Phaser/second-port joypad selection.
+
+The original 2048-field setup timeout is retained. Either player may confirm;
+no combat or uncommitted gameplay advances while setup is open. Online timeout
+and confirmation use RUN grants, so missing remote input freezes the screen
+timer. Profile choices also travel as confirmed input metadata; they do not
+rely on the other console's local preference. A held confirmation does not
+skip the following intro. Gameplay Select continues to adjust aim as before.
+
+check_options.py executes the SMS selector, all five source speed records,
+wraparound, confirmation priority and timeout. Native AVR tests cover both
+pads, every port setting, independent changes, the timeout, co-op joining and
+32-bit raw mouse packets on either physical polling port. check_network.py
+compares setup labels from deliberately different local preferences, confirmed
+profile changes and the transition into the intro on two actual AVR peers.
+These are menu/input tests, not gameplay or physical hardware qualification.
+
+check_controls.py also seeds a sprite-history mask whose low byte equals the
+setup-card ID, then exercises Select while fire is held through the native
+controller poller. Combat must treat that storage as sprite history and still
+change speed. The scene guard keeps the setup rule out of combat. This is an explicit
+renderer/input fixture.

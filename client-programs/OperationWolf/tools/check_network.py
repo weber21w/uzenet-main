@@ -58,8 +58,34 @@ def main():
         else:raise AssertionError(('No paired RUN grants',states))
         assert sorted(e.read('wolf_net_local') for e in emus)==[0,1]
         assert len(namespace_checked)==2,'Did not observe both connection namespaces'
-        # Beginning a room enters the same intro on both peers. Only a
-        # confirmed debug X can bypass it, just as it can in local testing.
+        # Both peers display confirmed profile metadata, even when their
+        # console-local preferences differ. These are explicit input fixtures.
+        def card(e):return 0 if e.read('wolf_scene')else e.api.memory('SRAM',e.sym['old_dirty'],1)[0]
+        def options_inputs(profiles,button=0):
+            for e in emus:
+                seat=e.read('wolf_net_local');port=e.read('wolf_net_port')
+                values=[120,72,0,0,160,72,0,0];values[port*4+2]=button if seat==1 else 0
+                values[port*4+3]=profiles[seat];e.write('wolf_test_inputs',values)
+        def options_labels(profiles):
+            for _ in range(300):
+                for e in emus:e.api.frames(1)
+                maps=[e.api.memory('SRAM',e.sym['wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'],84)for e in emus]
+                if maps[0]==maps[1]and maps[0][3:5]==bytes([11,1+profiles[0]])and maps[0][31:33]==bytes([11,1+profiles[1]]):
+                    assert all(card(e)==36 and e.read('wolf_ticks',2)==0 for e in emus)
+                    return
+            raise AssertionError(('Online gunsight setup labels',profiles,[card(e)for e in emus],maps))
+        for i,e in enumerate(emus):e.write('wolf_aim_speed',0 if i==0 else 45)
+        options_inputs((1,6));options_labels((1,6))
+        options_inputs((4,3),2);options_labels((4,3))
+        options_inputs((4,3),4)
+        for _ in range(300):
+            for e in emus:e.api.frames(1)
+            if all(card(e)==1 for e in emus):break
+        else:raise AssertionError('Confirmed setup Start did not reach both intros')
+        for _ in range(20):
+            for e in emus:e.api.frames(1)
+        assert all(card(e)==1 for e in emus),'Held setup Start skipped the intro'
+        # Only a confirmed debug X bypasses presentation into battle.
         for e in emus:
             values=[96,64,0,0,160,64,0,0];values[e.read('wolf_net_port')*4+2]=16 if e.read('wolf_net_local')==0 else 0
             e.write('wolf_test_inputs',values)
@@ -273,6 +299,9 @@ def main():
         report['scope']='Native first-stage combat and confirmed campaign transition fixtures; source accuracy checked separately'
         report['campaign_transitions']=campaign
         report['title_online_selection_and_speed_metadata']=True
+        report['confirmed_options_profile_HUD_and_start']=True
+        report['options_settings_do_not_advance_world']=True
+        report['options_speed_metadata_before_play']=[[1,6],[4,3]]
         report['full_health_on_campaign_transitions']=True
         report['completed_campaign_replay_state_matches']=len(matches)
         report['confirmed_ending_and_replay_presentation']=cards

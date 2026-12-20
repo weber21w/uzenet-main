@@ -177,7 +177,10 @@ def generate():
  add('uzenet-error',im,['NET ERROR','SELECT TO RETURN','CHECK NETWORK SETUP'],0,34)
  im=Image.new('RGB',(128,72));text(im,'WARNING!',16,(255,255,0));text(im,'THE ENEMY HAS',34);text(im,'LOCATED YOU!',46)
  add('ambush',im,['SURPRISE ATTACK','START OR FIRE TO CONTINUE'],1024,255,37)
- assert len(cards)==35
+ im=Image.new('RGB',(128,72));text(im,'GUNSIGHT SPEED',12,(255,255,0))
+ text(im,'A OR RIGHT MOUSE ADJUST',32);text(im,'SELECT ALSO ADJUSTS',44)
+ add('options',im,['P1 A2 SLOWEST','P2 A2 SLOWEST','START OR FIRE TO PLAY'],2048,1)
+ assert len(cards)==36
  stream=bytearray();max_spans=0;max_bytes=0
  for frame in range(1,len(frames)):
   previous=frames[max(0,frame-2)];current=frames[frame];spans=0;size=0

@@ -1,0 +1,89 @@
+{
+  "status": "passed",
+  "uze_sha256": "48f16afd54137c24fc709cc1db91ced09f6fc621cb0ad01d3beec32ee9cf2e34",
+  "scope": "Executed SMS options plus actual AVR physical-pad and raw 32-bit controller-packet setup tests; not gameplay or physical hardware qualification",
+  "source": {
+    "profiles": [
+      {
+        "sms_index": 0,
+        "port_setting": 2,
+        "name": "SLOWEST",
+        "timing": [
+          32,
+          88,
+          8
+        ]
+      },
+      {
+        "sms_index": 1,
+        "port_setting": 3,
+        "name": "SLOWER",
+        "timing": [
+          36,
+          96,
+          10
+        ]
+      },
+      {
+        "sms_index": 2,
+        "port_setting": 4,
+        "name": "MEDIUM",
+        "timing": [
+          40,
+          112,
+          12
+        ]
+      },
+      {
+        "sms_index": 3,
+        "port_setting": 5,
+        "name": "FASTER",
+        "timing": [
+          48,
+          120,
+          14
+        ]
+      },
+      {
+        "sms_index": 4,
+        "port_setting": 6,
+        "name": "FASTEST",
+        "timing": [
+          56,
+          128,
+          16
+        ]
+      }
+    ],
+    "source_default_index": 2,
+    "timeout_fields": 2048,
+    "start_has_priority": true,
+    "adaptations": "Preserve port default A2 and extra slow A1; automatic joypad/mouse detection; independent P1/P2 preferences"
+  },
+  "pads": {
+    "all_six_settings": true,
+    "independent_pad_controls_and_hold_edges": true,
+    "select_also_adjusts": true,
+    "original_port_default_unchanged": true,
+    "no_gameplay_during_setup": true,
+    "other_player_can_join_on_start": true,
+    "settings_retained_in_battle": true,
+    "timeout_fields": 2048
+  },
+  "mouse_cases": [
+    {
+      "physical_packet_port": 0,
+      "packet_bits": 32,
+      "right_button_opens_and_adjusts": true,
+      "left_button_starts_without_skipping_intro": true,
+      "solo_player_port_preserved": true
+    },
+    {
+      "physical_packet_port": 1,
+      "packet_bits": 32,
+      "right_button_opens_and_adjusts": true,
+      "left_button_starts_without_skipping_intro": true,
+      "solo_player_port_preserved": true
+    }
+  ]
+}

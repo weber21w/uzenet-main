@@ -24,7 +24,7 @@ class SMSNative:
         self.vaddr=0;self.vcode=0;self.vlatch=None;self.vbuf=0;self.status=0
         self.line=0;self.frame=0;self.line_counter=0
         self.line_irq=False;self.vblank_irq=False
-        self.joy=0xff;self.port3f=0xff;self.vram_writes=0;self.cram_writes=0
+        self.joy=0xff;self.joy2=0xff;self.port3f=0xff;self.vram_writes=0;self.cram_writes=0
         self._map_all()
         self.cpu.pc=0;self.cpu.sp=0xdff0
         self.cpu.set_write_callback(self._write)
@@ -75,7 +75,7 @@ class SMSNative:
                 return r
             r=self.vbuf;self.vbuf=self.vram[self.vaddr&0x3fff];self.vaddr=(self.vaddr+1)&0x3fff;return r
         if p in (0xdc,0xc0):return self.joy
-        if p in (0xdd,0xc1):return 0xff
+        if p in (0xdd,0xc1):return self.joy2
         return 0xff
     def _output(self,p,v):
         p&=0xff;v&=0xff

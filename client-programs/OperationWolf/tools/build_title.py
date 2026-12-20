@@ -23,8 +23,8 @@ def generate():
    x+=w
  text('OPERATION',0,(255,255,0))
  text('START OR FIRE LOCAL',34,(255,255,255))
- text('2P JOIN START OR FIRE',43,(255,255,255))
- text('SELECT UZENET',52,(255,255,0))
+ text('A OPTIONS SELECT UZENET',43,(255,255,0))
+ text('2P JOIN START OR FIRE',52,(255,255,255))
  text('© TAITO CORPORATION 1990',68,(255,255,255))
  text('ALL RIGHTS RESERVED',76,(255,255,255))
  im.save(OUT/'title-native.png')
