@@ -18,6 +18,7 @@ test: all
 	python3 test_native_frontend.py
 	python3 test_native_recovery.py
 	python3 test_uart_timing.py
+	python3 test_bootstrap_probe.py
 	python3 test_packet_gateway.py
 	python3 test_guests.py
 	python3 test_uzeweb_gateway.py

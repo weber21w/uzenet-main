@@ -91,7 +91,15 @@ void cu_esp_uzebox_write(uint8 val,auint cycle){
         }
         web_last_raw=cycle;return;
     }
-    if(web_connected){web_send_byte(val);if(web_phase==3)web_endpoint_byte(val);else web_at_byte(val);}
+    if(web_connected){
+        /* Connect online already authenticated the browser transport. Reply to
+         * the ordinary Room link probe before PA7 game entry, and keep this
+         * binary byte out of the AT line buffer. Game frames and Radio retain
+         * their existing byte paths. */
+        if(web_phase<3 && !web_at_size && val==0x37){web_uart_push(0x38);return;}
+        web_send_byte(val);
+        if(web_phase==3)web_endpoint_byte(val);else web_at_byte(val);
+    }
 }
 auint cu_esp_uzebox_status(auint cycle){
     web_gpio_tick(cycle);
