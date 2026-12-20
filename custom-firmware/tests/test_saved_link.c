@@ -1,0 +1,94 @@
+/* Deferred saved link: start-pulse qualification and the boot hold decision. */
+#include <assert.h>
+#include <stdio.h>
+#include "un_saved_link.h"
+#include "un_session.h"
+
+/* The entry sampler links with the session codec; nothing is sent here. */
+void un_put(uint8_t b){(void)b;assert(0);}
+
+static uint32_t now;
+/* Hold the level for ms milliseconds at the firmware's 5 ms sampling;
+ * count accepted requests. */
+static int hold(UnLinkPulse *p,int high,uint32_t ms){
+    int hits=0;
+    for(uint32_t t=0;t<ms;t+=5){hits+=unlp_sample(p,high,now);now+=5;}
+    return hits;
+}
+static int pulse(uint32_t idle_ms,uint32_t low_ms){
+    UnLinkPulse p={0,0};
+    int hits=hold(&p,1,idle_ms);
+    hits+=hold(&p,0,low_ms);
+    hits+=hold(&p,1,50);
+    return hits;
+}
+/* The released entry sampler, fed the same waveform. */
+static int entry(uint32_t idle_ms,uint32_t low_ms){
+    UnTrigger t={0};int hits=0;
+    for(uint32_t x=0;x<idle_ms;x+=5){hits+=un_trigger_sample(&t,1,now);now+=5;}
+    for(uint32_t x=0;x<low_ms;x+=5){hits+=un_trigger_sample(&t,0,now);now+=5;}
+    for(uint32_t x=0;x<50;x+=5){hits+=un_trigger_sample(&t,1,now);now+=5;}
+    return hits;
+}
+
+int main(void){
+    /* Accepted range, at both edges of the 5 ms sample grid. */
+    assert(pulse(200,150)==1);
+    assert(pulse(200,200)==1);
+    assert(pulse(200,400)==1);
+    /* Too short (the entry range and the gap above it), too long, held low. */
+    assert(pulse(200,30)==0);
+    assert(pulse(200,100)==0);
+    assert(pulse(200,140)==0);
+    assert(pulse(200,410)==0);
+    assert(pulse(200,5000)==0);
+    /* Not armed: the line must be high for 100 ms first, so a pulse right
+     * after boot or after a reset is not a request. */
+    assert(pulse(50,200)==0);
+    {UnLinkPulse p={0,0};assert(hold(&p,0,200)+hold(&p,1,50)==0);}
+    /* One request per pulse; the next needs its own 100 ms high. */
+    {
+        UnLinkPulse p={0,0};
+        assert(hold(&p,1,200)==0);
+        assert(hold(&p,0,200)==0);
+        assert(hold(&p,1,20)==1);
+        assert(hold(&p,0,200)+hold(&p,1,50)==0);   /* only 20 ms high */
+        assert(hold(&p,1,150)==0);
+        assert(hold(&p,0,200)+hold(&p,1,50)==1);
+    }
+    /* Millisecond clock wrap mid-pulse. */
+    now=0xffffff00u;assert(pulse(200,200)==1);
+    /* The two pulses never overlap: entry ignores every start pulse and the
+     * start sampler ignores every entry pulse. */
+    for(uint32_t low=150;low<=400;low+=5)assert(entry(200,low)==0);
+    for(uint32_t low=20;low<=100;low+=5){assert(entry(200,low)==1);assert(pulse(200,low)==0);}
+    /* Boot: hold only an enabled link, and only with deferral on. */
+    {
+        uint8_t on[144]={1},off[144]={0};
+        assert(unsl_hold(1,on));
+        assert(!unsl_hold(0,on));
+        assert(!unsl_hold(1,off));
+        assert(!unsl_hold(1,0));
+    }
+    /* Session entry: a held link is asked to start once, then entry waits
+     * for passthrough, a failed start, or 500 ms. */
+    {
+        UnLinkEntry e={0,0};
+        assert(unsl_entry(&e,UNSL_BOOT,1,0)==UNSL_ENTER);
+        assert(unsl_entry(&e,UNSL_NONE,0,0)==UNSL_ENTER);
+        assert(unsl_entry(&e,UNSL_STARTED,0,0)==UNSL_ENTER && !e.asked);
+        assert(unsl_entry(&e,UNSL_HELD,0,1000)==UNSL_REQUEST);
+        assert(unsl_entry(&e,UNSL_HELD,0,1010)==UNSL_WAIT);      /* never asks twice */
+        assert(unsl_entry(&e,UNSL_STARTING,0,1020)==UNSL_WAIT);
+        assert(unsl_entry(&e,UNSL_STARTED,0,1030)==UNSL_WAIT);   /* AT task not in passthrough yet */
+        assert(unsl_entry(&e,UNSL_STARTED,1,1040)==UNSL_ENTER && !e.asked);
+        assert(unsl_entry(&e,UNSL_HELD,0,2000)==UNSL_REQUEST);
+        assert(unsl_entry(&e,UNSL_FAILED,0,2010)==UNSL_ENTER);
+        assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u)==UNSL_REQUEST);
+        assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u+499u)==UNSL_WAIT);
+        assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u+500u)==UNSL_ENTER); /* wrap; held on: enter anyway */
+    }
+    puts("PASS: a UN session entry starts a held link once and enters on passthrough, a failed start or after 500 ms");
+    puts("PASS: saved-link start pulse 150..400 ms after 100 ms high, one per pulse, wrap-safe, disjoint from the 20..100 ms entry pulse; boot holds only an enabled link with deferral on");
+    return 0;
+}

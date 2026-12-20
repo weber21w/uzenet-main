@@ -1,0 +1,25 @@
+Petit FatFs R0.03a, (C) ChaN 2019, as shipped in the Uzebox kernel
+(kernel/petitfatfs, from the uzebox/ tree in UN_TOOL's release inputs, see
+tools/fetch_release_inputs.py). pff.c/pff.h are ChaN's module; diskio.c,
+diskio.h and pffconf.h are the Uzebox kernel's SD driver and configuration.
+
+UN_TOOL builds from this copy, not from $(KERNEL_DIR)/petitfatfs, so it can
+carry its own changes. Record every change below.
+
+SHA-256 of the files as copied (2026-12-18):
+  bd9b6bbca3f2c1cc9103133cdd704563f609be4b6e93a2e38a94aea814caecba  00readme.txt
+  10d8345dcddb01f504c1532869a6e9deebe3ae52bebc35b4875fe4fa83314851  diskio.c
+  5903ae830410aab51f172dff8eb56ab7d90231ec9a060b17fc23b35db4a846b7  diskio.h
+  31b59c4eac4580ef29f416e2fe66a18f5a71ee8683fc6c28edbad17b8816bf17  pff.c
+  70dc334048a16254f70ad9b58ed02da6441581b78cfdd0909464a7c29251610e  pff.h
+  c670ff51b058670a002bf8a2fec0672ebe68db3395bb909307c5e1be9782fef1  pffconf.h
+
+Local changes:
+- diskio.c/diskio.h: CMD25 multi-block write stream (disk_stream_begin,
+  disk_stream_sector, disk_stream_end, disk_stream_used) with an ACMD23
+  pre-erase hint, for Tools > Save ESP flash to SD. Its state uses spare
+  high bits of CardType. Moved here from platform_disk.c, 2026-12-18.
+- diskio.c disk_initialize: the "finish a write in progress" check tested
+  _FS_USE_WRITE, which nothing defines, so it never ran. It now tests
+  PF_USE_WRITE, as in ChaN's original. (An open CMD25 stream needs no
+  special case: the CMD0 that follows resets the card.)

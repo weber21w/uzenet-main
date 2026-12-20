@@ -14,7 +14,10 @@ void UiSettingsLoad(void){}u8 UiSettingsSave(u8 n){saves++;if(save_ok)saved=n;re
 u8 UzenetConfigLoadHost(char host[UZENET_HOST_BYTES]){strcpy(host,"uzenet.us");return 1;}
 u8 EspAtEnsureCommandMode(void){return 1;}u8 EspAtFirmwareCurrent(void){return 1;}u8 EspAtWifiConnected(void){return 1;}
 u8 EspAtRunRaw(const char* cmd,u16 frames,EspAtResult* r){(void)frames;calls++;memset(r,0,sizeof(*r));if(strstr(cmd,"CIPDOMAIN")){r->dns_valid=mode!=1;return r->dns_valid;}assert(strstr(cmd,"CIPSTART=\"TCP\""));r->tcp_connected=mode!=2;return r->tcp_connected;}
-u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r){(void)frames;if(strstr(cmd,"CIPSTATUS"))r->tcp_connected=2;calls++;assert(!strstr(cmd,"SYSFLASH")&&!strstr(cmd,"CWJAP"));return 1;}
+char esp_unlink[2];static char defer;static unsigned toggles,homes;static char last_toggle;
+u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r){(void)frames;if(strstr(cmd,"CIPSTATUS"))r->tcp_connected=2;calls++;
+if(strstr(cmd,"AT+UNLINK?")){esp_unlink[0]=defer;return defer!=0;}
+if(strstr(cmd,"AT+UNLINK=")){assert(defer);toggles++;last_toggle=defer=cmd[10];return 1;}assert(!strstr(cmd,"SYSFLASH")&&!strstr(cmd,"CWJAP"));return 1;}
 UzenetAssocResult UzenetConfigureAndVerifySavedLink(const char* host){assert(!strcmp(host,"uzenet.us"));repairs++;return mode==3?UZASSOC_LINK_PING_FAIL:UZASSOC_OK;}
 void DiagRecord(u8 k,u8 id,u8 result,u16 v){(void)k;(void)id;(void)result;(void)v;}
 void UiClear(void){memset(screen,0,sizeof(screen));}void UiPrint(u8 x,u8 y,const char*s){assert(y<24&&x+strlen(s)<87);strcpy(screen[y]+x,s);}void UiPrint_P(u8 x,u8 y,PGM_P s){UiPrint(x,y,s);}
@@ -28,12 +31,19 @@ u8 DiagRead(u16 n,u8* out){static const u8 data[][8]={{0,0,1,2,0,0x78,0x56,0},{0
 PGM_P UzenetSslFailureTextFor(u8 failure){(void)failure;return "recorded failure";}
 PGM_P EspLayoutName_P(EspFlashSize layout){assert(layout==ESP_FLASH_4M);return "4M";}
 u16 InputMenu(void){u16 k=keys[key_at];if(k){key_at++;assert(key_at<16);return k;}return BTN_B;}u16 InputPad(void){return 0;}void WaitVsync(int n){(void)n;}
-void EspToolLaunch(u8 action){assert(action==ESP_TOOL_HELP);}
+void EspToolLaunch(u8 action){assert(action==ESP_TOOL_HELP||action==ESP_TOOL_HOME);if(action==ESP_TOOL_HOME)homes++;}
+static void keys_for(u16 a,u16 b){memset(keys,0,sizeof(keys));keys[0]=a;keys[1]=b;key_at=0;}
 void SummaryRun(void);
 void EspUartReopen(u32 baud){assert(baud==9600);calls++;}
 void DisplayRun(void);
 void RepairRun(void);
-int main(void){g_cfg.at_baud=9600;answer=BTN_B;RepairRun();assert(!calls&&!repairs);answer=BTN_A;mode=1;RepairRun();assert(!repairs);mode=2;RepairRun();assert(!repairs);mode=3;RepairRun();assert(repairs==1);mode=0;RepairRun();assert(repairs==2&&g_cfg.at_baud==9600);unsigned before=calls;SummaryRun();assert(strstr(screen[11]+2,"not recorded")&&calls==before);records=6;SummaryRun();assert(strstr(screen[6]+2,"12345678")&&strstr(screen[7]+2,"192.0.2.1")&&strstr(screen[8]+18,"4M")&&calls==before);ui_text_shift=3;keys[0]=BTN_RIGHT;keys[1]=BTN_B;key_at=0;DisplayRun();assert(ui_text_shift==3&&!saves);
+int main(void){g_cfg.at_baud=9600;
+ /* Cancel: no repair. X flips the power-on setting only when the firmware reports it. */
+ keys_for(BTN_B,0);RepairRun();assert(!repairs&&!toggles&&strstr(screen[11]+2,"needs current UzeNet firmware"));
+ defer='0';keys_for(BTN_X,BTN_B);RepairRun();assert(toggles==1&&last_toggle=='1'&&!repairs&&strstr(screen[11]+2,"waits for a game"));
+ keys_for(BTN_X,BTN_B);RepairRun();assert(toggles==2&&last_toggle=='0'&&strstr(screen[11]+2,"starts by itself"));
+ defer=0;keys_for(BTN_X,BTN_B);RepairRun();assert(toggles==2&&!repairs);
+ keys_for(BTN_A,0);mode=1;RepairRun();assert(!repairs);keys_for(BTN_A,0);mode=2;RepairRun();assert(!repairs);keys_for(BTN_A,0);mode=3;RepairRun();assert(repairs==1&&!homes);keys_for(BTN_A,0);mode=0;RepairRun();assert(repairs==2&&g_cfg.at_baud==9600&&homes==1);unsigned before=calls;SummaryRun();assert(strstr(screen[11]+2,"not recorded")&&calls==before);records=6;SummaryRun();assert(strstr(screen[6]+2,"12345678")&&strstr(screen[7]+2,"192.0.2.1")&&strstr(screen[8]+18,"4M")&&calls==before);ui_text_shift=3;keys[0]=BTN_RIGHT;keys[1]=BTN_B;key_at=0;DisplayRun();assert(ui_text_shift==3&&!saves);
  keys[1]=BTN_A;key_at=0;DisplayRun();assert(saved==4&&saves==1);
  ui_text_shift=6;keys[0]=BTN_RIGHT;key_at=0;DisplayRun();assert(saved==6);
  keys[0]=BTN_X;key_at=0;DisplayRun();assert(saved==3);

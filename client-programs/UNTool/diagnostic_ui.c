@@ -5,6 +5,7 @@
 #include "bootloader.h"
 #include "untool_version.h"
 #include "uzenet_assoc.h"
+#include "spiram.h"
 #include <string.h>
 #include <stdio.h>
 static const char commands[] PROGMEM="other (arguments omitted)\0AT\0CIFSR\0CIPSTATUS\0CIPSEND\0RST\0GMR\0CIPSTART\0UNDIAG\0UZFW\0";
@@ -54,6 +55,12 @@ void __attribute__((noinline)) DiagRun(void){
             char line[64];snprintf_P(line,sizeof(line),PSTR("%u records; Vsync ticks wrap at 65536"),count);UiPrint(2,3,line);
             for(u8 row=0;row<16&&top+row<count;row++){format_record(line,top+row);UiPrint(2,5+row,line);WaitVsync(1);}
             if(!count)UI_PRINT(2,5,"No trace: SPI RAM unavailable or no startup check yet");
+            if(SpiRamReadU8(1,PAIR_CRUMB_BASE)==0xA5){
+                /* Last pairing's steps (diagnostics.h), shown after any restart. */
+                char* p=line+snprintf_P(line,sizeof(line),PSTR("Pairing:"));
+                for(u8 i=1;i<PAIR_CRUMBS;i++)p+=snprintf_P(p,4,PSTR(" %02X"),SpiRamReadU8(1,PAIR_CRUMB_BASE+i));
+                UiPrint(2,4,line);
+            }
             dirty=0;
         }
         u16 key=InputMenu();

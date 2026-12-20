@@ -7,7 +7,10 @@
 #include "esp_cfg.h"
 #include "ui_log.h"
 #include "esp_mode.h"
+#include "vsync_ticks.h"
+#include <avr/io.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 extern u8 vram[];
 /* Two RX slots per scanline support Radio's live rate; 460800 exceeds that budget. */
@@ -52,9 +55,36 @@ static u8 detect_status(u32 rate,u8 attempt,u8 attempts,const char* sample,u16 r
 static void append(char* line,u8* len,u8 c){
     if(*len<LINE_MAX){ line[(*len)++]=c; line[*len]=0; }
 }
+/* Bench: "!" or "!<ms>" drives ESP GPIO0 (PA7) low locally; nothing is sent.
+ * The default 250 ms is the deferred saved-link start pulse (150..400 ms). */
+static void __attribute__((noinline)) pulse(const char* arg,u8* x,u8* y,u8 bottom){
+    u16 ms=*arg?(u16)strtoul(arg,NULL,10):250;
+    if(!ms || ms>2000) ms=250;
+    u8 frames=(u8)((ms*3+25)/50); /* 60 Hz frames, rounded */
+    if(!frames) frames=1;
+    char text[32];
+    sprintf_P(text,PSTR("\n[PA7 low %u frames ~%u ms]\n"),frames,(unsigned)(frames*50/3));
+    for(char* c=text;*c;c++) receive((u8)*c,x,y,bottom);
+    PORTA&=~_BV(PA7); DDRA|=_BV(PA7);
+    WaitVsync(frames);
+    DDRA&=~_BV(PA7);
+    /* A started link prints ">"; mark tunnel mode when it arrives. */
+    console_mode=ESP_MODE_UNKNOWN; ESP_MODE(console_mode); pending=2; reply_len=0;
+}
 /* Use alignment padding ahead of Mode 80's video tables in the helper. */
+/* "+++" alone leaves passthrough. ESP-AT wants the three bytes with no CR/LF
+ * and at least 20 ms of UART silence before and after; send AT 1 s later. */
+static void __attribute__((noinline)) escape(u8* x,u8* y,u8 bottom){
+    WaitVsync(2);
+    EspUartPut('+');EspUartPut('+');EspUartPut('+');
+    WaitVsync(3);
+    for(PGM_P c=PSTR("\n[+++ sent: wait 1 s, then AT]\n");pgm_read_byte(c);c++)receive(pgm_read_byte(c),x,y,bottom);
+    console_mode=ESP_MODE_UNKNOWN;ESP_MODE(console_mode);pending=0;reply_len=0;
+}
 static void __attribute__((noinline,section(".text"))) submit(char* line,u8* len,u8* x,u8* y,u8 bottom){
     ConsoleHistoryLive();
+    if(line[0]=='!'){pulse(line+1,x,y,bottom);*len=0;line[0]=0;return;}
+    if(!strcmp_P(line,PSTR("+++"))){escape(x,y,bottom);*len=0;line[0]=0;return;}
     pending=console_mode==ESP_MODE_AT && !strncmp_P(line,PSTR("AT"),2) &&
         strncmp_P(line,PSTR("AT+RST"),6) && strncmp_P(line,PSTR("AT+RESTORE"),10) &&
         strncmp_P(line,PSTR("AT+UART"),7);
@@ -70,7 +100,9 @@ static void __attribute__((noinline,section(".text"))) submit(char* line,u8* len
 }
 void __attribute__((noinline)) EspConsole(void){
     char line[LINE_MAX+1]="";
-    u8 len=0,x=2,y=4,rate=0,cx=1,cy=0,upper=0,keys=0;
+    u8 len=0,x=2,y=4,rate=0,cx=1,cy=0,keys=0;
+    /* AT commands are upper case: start in CAPS and keep the choice. */
+    static u8 upper=INPUT_TEXT_CAPS;
     u16 drawn=0;
     UiClear();
     for(u8 n=0;n<sizeof(rates)/sizeof(rates[0]);n++)
@@ -109,19 +141,23 @@ void __attribute__((noinline)) EspConsole(void){
             UI_PRINT(2,2,"Y/Enter send; PgUp/PgDn scroll; End live");
             UI_PRINT(2,22,"(B)[Esc] return  (Select) baud  (Start) keyboard");
             baud(0,detected);
-            if(keys) UI_PRINT(2,20,"(A)add (X)space (Y)send (L)shift (R)delete");
-            drawn=GetVsyncCounter()-1;
+            if(keys) UI_PRINT(2,20,"(A)add (X)space (Y)send (L)case (R)delete");
+            drawn=0xffff;
         }
         bottom=keys?11:18;
         if(keys){
             InputTextKeyboardMove(pressed,&cx,&cy);
-            if(pressed&BTN_SL) upper^=1;
+            /* CAPS, then SHIFT (symbols), then lower case. */
+            if(pressed&BTN_SL) upper=upper==INPUT_TEXT_CAPS?1:upper?0:INPUT_TEXT_CAPS;
             if(pressed&BTN_A) append(line,&len,InputTextKeyAt(cy*INPUT_TEXT_KEYBOARD_COLS+cx,upper));
             if(pressed&BTN_X) append(line,&len,' ');
             if((pressed&BTN_SR)&&len) line[--len]=0;
             if(pressed&BTN_Y) submit(line,&len,&x,&y,bottom);
-            u16 frame=GetVsyncCounter();
-            if(frame!=drawn){InputTextConsoleKeyboard(cx,cy,upper,frame%20);drawn=frame;}
+            /* Redraw only on a change: a full redraw every frame made
+             * SPACE flicker when it ran past the frame. */
+            u8 blink=(u8)(VsyncTicks()%20);
+            u16 look=cx|(u16)cy<<4|(u16)upper<<7|(blink>=10?0x200:0);
+            if(look!=drawn){InputTextConsoleKeyboard(cx,cy,upper,blink);drawn=look;}
         }
         if(!keys){
             if(pressed&BTN_SL)ConsoleHistoryScroll(13,bottom);

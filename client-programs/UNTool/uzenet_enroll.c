@@ -117,6 +117,7 @@ static u8 wait_send_prompt(u16 len){
 }
 
 void (*uzenet_enroll_progress)(PGM_P text);
+u8 (*uzenet_enroll_cancel)(void);
 static void __attribute__((noinline)) status(PGM_P text){ if(uzenet_enroll_progress) uzenet_enroll_progress(text); }
 #define STATUS(text) status(PSTR(text))
 
@@ -207,6 +208,7 @@ static UzenetEnrollResult download(const char* host,const char* invite,UzenetEnr
 	UzenetEnrollParserInit(&parser);
 	for(u16 frame=0;frame<1800u && !parser.done && !parser.failed;frame++){
 		while(1){ s16 rr=EspUartGet(); if(rr<0) break; UzenetEnrollParserFeed(&parser,(u8)rr); }
+		if(uzenet_enroll_cancel && uzenet_enroll_cancel()) break;
 		WaitVsync(1);
 	}
 	close_link();
@@ -252,7 +254,10 @@ static void read_text(u16 address,u8 len,char* out,u8 out_size){
 	u8 n;
 	if(!out || !out_size) return;
 	n=(len<(u8)(out_size-1u))?len:(u8)(out_size-1u);
-	SpiRamReadInto(UZENET_ENROLL_STAGE_BANK,address,out,n); out[n]=0;
+	/* SpiRamReadInto needs n>0: 0 would copy 65536 bytes over all of RAM and
+	 * the I/O registers. Browser pairing replies have no recovery code. */
+	if(n) SpiRamReadInto(UZENET_ENROLL_STAGE_BANK,address,out,n);
+	out[n]=0;
 }
 void UzenetEnrollReadName(const UzenetEnrollInfo* info,char* out,u8 out_size){
 	read_text((u16)(UZENET_ENROLL_STAGE_BASE+UZENET_ENROLL_HEADER_BYTES),info->name_len,out,out_size);

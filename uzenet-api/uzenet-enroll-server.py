@@ -104,6 +104,9 @@ def read_line(sock: socket.socket) -> str:
     return data.decode("ascii").removesuffix("\r")
 
 
+# A pending pairing poll waits this long for approval before replying PENDING.
+PAIR_HOLD_SECONDS = float(os.environ.get("UZENET_PAIR_HOLD_SECONDS", "20"))
+
 class Handler(socketserver.BaseRequestHandler):
     def handle(self) -> None:
         token=audit.CONTEXT.set(dict(component="enroll",connection_id=audit.new_id(),ip=self.client_address[0]))
@@ -156,7 +159,9 @@ class Handler(socketserver.BaseRequestHandler):
                 token, code = PairingStore(STORE).start(remote_ip)
                 self.request.sendall(start_payload(token,code,PAIR_URL)); return
             if line.startswith("UZPAIR2 "):
-                code = PairingStore(STORE).poll(line[8:].strip())
+                # Held open until approval (or PAIR_HOLD_SECONDS): UN_TOOL
+                # waits 30 s for a reply, so it learns of approval at once.
+                code = PairingStore(STORE).poll(line[8:].strip(), PAIR_HOLD_SECONDS)
                 if code is None:
                     self.request.sendall(pack_error(STATUS_PAIR_PENDING,"PENDING")); return
             elif not line.startswith(REQUEST_PREFIX):

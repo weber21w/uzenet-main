@@ -4,10 +4,13 @@
 #include "serial_dump.h"
 #include "video_sync.h"
 #include "diagnostics.h"
+#include "esp_backup.h"
 int main(void){
     EspUartInit();EspHwInit();u8 action=EspToolResume();
     VideoSyncSetRendering(20,192);
     if(action==ESP_TOOL_DUMP)SerialDumpToggleRun();
     else if(action==ESP_TOOL_DIAG_EXPORT){DiagInit(0);DiagExportRun();}
+    else if(action==ESP_TOOL_FLASH_SAVE)EspFlashSaveRun();
+    else if(action==ESP_TOOL_FLASH_RESTORE)EspFlashRestoreRun();
     for(;;)EspToolLaunch(action==ESP_TOOL_DIAG_EXPORT?ESP_TOOL_DIAG:ESP_TOOL_HOME);
 }

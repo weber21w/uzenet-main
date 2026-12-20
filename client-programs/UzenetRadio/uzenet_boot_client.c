@@ -51,13 +51,45 @@ static uint8_t wait_raw_byte(uint8_t wanted, uint16_t frames)
     return 0u;
 }
 
+/* Deferred-link firmware holds the saved link at power-on until PA7 (ESP
+ * GPIO0) is held low 150..400 ms after at least 100 ms high. A running
+ * link and older firmware ignore the pulse. GPIO0 low while the ESP leaves
+ * reset selects its ROM bootloader, so no pulse comes in the first window.
+ * Weak: a board may supply its own pin control. */
+#ifdef __AVR__
+#include <avr/io.h>
+__attribute__((weak)) void UzenetPlatformLinkPin(uint8_t low)
+{
+    /* Open drain: never driven high and no AVR pull-up (the ESP's is 3.3 V). */
+    PORTA&=(uint8_t)~_BV(PA7);
+    if(low)DDRA|=_BV(PA7); else DDRA&=(uint8_t)~_BV(PA7);
+}
+#else
+__attribute__((weak)) void UzenetPlatformLinkPin(uint8_t low){(void)low;}
+#endif
+#define UZENET_LINK_PULSE_FRAMES 12u /* 200 ms */
+static void link_start_pulse(void)
+{
+    uint8_t i;
+    UzenetPlatformLinkPin(1u);
+    for(i=0u;i<UZENET_LINK_PULSE_FRAMES;i++)UzenetPlatformWaitFrame();
+    UzenetPlatformLinkPin(0u);
+}
+
 UzenetBootResult UzenetBootWaitForLink(uint16_t timeout_frames)
 {
     /* SAVETRANSLINK reconnects itself.  A raw 0x37 is safe to retry while the
      * SSL pipe is still coming up; once Room authenticates the client cert it
      * answers 0x38 on the same transparent stream. */
+    /* A running link answers in the first, short window. After it, a start
+     * pulse before every third window: one sent before the ESP finished
+     * booting is not seen. */
+    uint8_t windows=0u;
     while(timeout_frames){
-        uint16_t window=timeout_frames>60u?60u:timeout_frames;
+        uint16_t window=windows?60u:20u;
+        if(window>timeout_frames)window=timeout_frames;
+        if(windows%3u==1u)link_start_pulse();
+        if(windows<255u)++windows;
         UzenetPlatformUartPut(UZENET_CMD_LINK_PING);
         if(wait_raw_byte(UZENET_EVT_LINK_PONG,window)) return UZENET_BOOT_OK;
         timeout_frames=(uint16_t)(timeout_frames-window);

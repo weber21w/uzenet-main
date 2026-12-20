@@ -172,6 +172,18 @@ config UN_DATA_LIVENESS_INTERVAL_MS
     depends on UN_DATA_LIVENESS
     range 20 2000
     default 500
+config UN_DEFERRED_LINK
+    bool "Optionally hold the saved link at boot until a PA7 start pulse"
+    depends on UN_ENABLE && IDF_TARGET_ESP8266
+    default n
+    help
+        Adds AT+UNLINK. With AT+UNLINK=1 stored, an ESP with a saved link
+        (AT+SAVETRANSLINK) boots in AT command mode, so software that never
+        sends +++ works, and keeps the saved server. A 150..400 ms PA7 low
+        pulse after 100 ms high, or AT+UNLINK, then starts the link exactly as
+        boot would have. With AT+UNLINK=0 (the default) boot is unchanged.
+        Wraps at_trans_client_init and xTimerCreate in the pinned
+        libesp8266_at_core.a. See DEFERRED_LINK.md.
 config UN_STARTUP_TRACE
     bool "Diagnostic Wi-Fi timeline and TLS step timings"
     depends on UN_ENABLE && IDF_TARGET_ESP8266

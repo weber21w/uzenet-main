@@ -1,3 +1,4 @@
+#include "vsync_ticks.h"
 #include "esp_target.h"
 #include "video_sync.h"
 #include "input_keyboard.h"
@@ -25,6 +26,7 @@
 #include "uzenet_assoc.h"
 #include "spiram.h"
 #include "esp_app_update.h"
+#include "esp_extras.h"
 #include "untool_version.h"
 #include "ram_probe.h"
 #include "serial_dump.h"
@@ -32,9 +34,9 @@
 #ifdef UNTOOL_NETWORK_OTA_TEST
 #include "network_ota.h"
 #include "network_ota_test_config.h"
-#define TOOL_COUNT (29+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (32+UNTOOL_LAN_TERMINAL)
 #else
-#define TOOL_COUNT (28+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (31+UNTOOL_LAN_TERMINAL)
 #endif
 #include "tool_update_check.h"
 #include "bootloader.h"
@@ -107,6 +109,7 @@ static void enrollment_status(PGM_P text){
     UiProgressStats(0,0);
 }
 #ifdef ESP_ENROLL_STANDALONE
+static void crumb(u8 slot,u8 value){SpiRamWriteU8(1,PAIR_CRUMB_BASE+slot,value);}
 static void saved_link_status(PGM_P ignored){
     (void)ignored;
     enrollment_status(PSTR("Verify saved TLS link"));
@@ -117,25 +120,7 @@ static void pki_progress(const char* text,u16 current,u16 total){
 
 #endif
 
-static void draw_menu_item(u8 y,u8 item,PGM_P label){
-    UiPrint_P(UI_SELECTION_TEXT,y,label);
-    UiSelection(y,menu_sel==item);
-}
-
-/* Keep menu/startup out of main to fit around Mode 80 aligned video tables. */
-static void __attribute__((noinline)) draw_main_menu(void){
-	char b[32];
-	u8 y=4;
-	UiClear();
-    UI_PRINT(2,1,UNTOOL_TITLE);
-    UI_PRINT(2,2,"======================================================================================");
-    UI_PRINT(2,22,"======================================================================================");
-    UI_PRINT(2,3,"Tools");
-    UI_PRINT(2,23,"[Arrows] Move  (A)[1] Select  (B)[2] MAIN SCREEN");
-    show_time();
-	sprintf_P(b,PSTR("Draft: %.20s"),g_cfg.ssid);
-	UiPrint(12,3,b);
-    static const char labels[] PROGMEM=
+static const char menu_labels[] PROGMEM=
         "MAIN SCREEN\0"
         "Account / register\0"
         "Preferred server\0"
@@ -155,7 +140,7 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Use invite code\0"
         "Ping Target\0"
         "Update " UNTOOL_TITLE "\0"
-        "Update ESP app (keep setup)\0"
+        "Update UzeNet FW\0"
         "Upgrade Bootloader\0"
         "Startup diagnostics\0"
         "Request Remote Help\0"
@@ -164,6 +149,9 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Device summary\0"
         "Test SPI RAM\0"
         "Import SSL.CRT from SD\0"
+        "Save ESP flash to SD\0"
+        "Restore ESP flash/SD\0"
+        "Restore Espressif FW\0"
 #if UNTOOL_LAN_TERMINAL
         "LAN UART terminal\0"
 #endif
@@ -171,7 +159,7 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Network ESP OTA test\0"
 #endif
         ;
-    static const char descriptions[] PROGMEM=
+static const char menu_descriptions[] PROGMEM=
         "Firmware / saved SSL status.\0"
         "Register; install cert.\0"
         "Set server host.\0"
@@ -191,7 +179,7 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Register by invitation.\0"
         "Ping (default 1.1.1.1).\0"
         "Update tool on SD.\0"
-        "Update ESP; keep WiFi/cert.\0"
+        "Bundled FW; keeps WiFi/cert.\0"
         "Open bundled BootJacker.\0"
         "View trace / save SD report.\0"
         "Share safe diagnostics live.\0"
@@ -200,6 +188,9 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Review safe startup snapshot.\0"
         "Detect size; test saved samples.\0"
         "Install device cert/key from SD.\0"
+        "Backup; has WiFi/key.\0"
+        "Write back ESPBKnnn.BIN.\0"
+        "Stock AT 1.7.5; erases ESP.\0"
 #if UNTOOL_LAN_TERMINAL
         "Browser through real UART.\0"
 #endif
@@ -207,23 +198,52 @@ static void __attribute__((noinline)) draw_main_menu(void){
         "Same-image OTA over network.\0"
 #endif
         ;
-    PGM_P label=labels;
-    PGM_P description=descriptions;
-    u8 top=menu_sel>=18?menu_sel-17:0;
-    for(u8 item=0;item<TOOL_COUNT;item++){
-        if(item>=top && item<top+18){
-            draw_menu_item(y,item,label);
-            if(item==menu_sel) UiPrint_P(34,y,description);
-            y++;
-        }
-        while(pgm_read_byte(label++)){}
-        while(pgm_read_byte(description++)){}
+
+#define MENU_FIRST_ROW 4
+#define MENU_ROWS 18
+static u8 menu_top(void){ return menu_sel>=MENU_ROWS?menu_sel-(MENU_ROWS-1):0; }
+/* One row, rewritten in place: never blanked, so moving does not flicker. */
+static void draw_menu_row(u8 item,u8 top){
+    u8 y=(u8)(MENU_FIRST_ROW+item-top);
+    UiClearRow(y);
+    UiPrint_P(UI_SELECTION_TEXT,y,FlashText(menu_labels,item,255));
+    if(item==menu_sel) UiPrint_P(34,y,FlashText(menu_descriptions,item,255));
+    UiSelection(y,item==menu_sel);
+}
+/* All visible rows (scrolled or first draw), else only the two that changed. */
+static void __attribute__((noinline)) draw_menu_rows(u8 top,u8 all){
+    static u8 shown_top,shown_sel;
+    char b[16];
+    if(all || top!=shown_top){
+        for(u8 item=top;item<top+MENU_ROWS && item<TOOL_COUNT;item++) draw_menu_row(item,top);
+    }else{
+        draw_menu_row(shown_sel,top);
+        draw_menu_row(menu_sel,top);
     }
-    sprintf_P(b,PSTR("%u of %u"),(unsigned)menu_sel+1u,(unsigned)TOOL_COUNT);
+    shown_top=top; shown_sel=menu_sel;
+    sprintf_P(b,PSTR("%2u of %u"),(unsigned)menu_sel+1u,(unsigned)TOOL_COUNT);
     UiPrint((u8)(UI_TEXT_WIDTH-4-strlen(b)),23,b);
 }
 
+/* Keep menu/startup out of main to fit around Mode 80 aligned video tables. */
+static void __attribute__((noinline)) draw_main_menu(void){
+	char b[32];
+	u8 y=4;
+	UiClear();
+    UI_PRINT(2,1,UNTOOL_TITLE);
+    UI_PRINT(2,2,"======================================================================================");
+    UI_PRINT(2,22,"======================================================================================");
+    UI_PRINT(2,3,"Tools");
+    UI_PRINT(2,23,"[Arrows] Move  (A)[1] Select  (B)[2] MAIN SCREEN");
+    show_time();
+	sprintf_P(b,PSTR("Draft: %.20s"),g_cfg.ssid);
+	UiPrint(12,3,b);
+    (void)y;
+    draw_menu_rows(menu_top(),1);
+}
 
+
+#ifndef ESP_ENROLL_STANDALONE
 static void show_save_result(PGM_P title,u8 ok){
 	UiClear();
 	UiPrint_P(2,2,title);
@@ -231,6 +251,7 @@ static void show_save_result(PGM_P title,u8 ok){
 	else UI_PRINT(2,5,"Invalid / EEPROM error");
 	UiLogWait();
 }
+#endif
 
 static void __attribute__((noinline)) edit_uzenet_host(void){
 	char edited[UZENET_HOST_BYTES];
@@ -238,7 +259,12 @@ static void __attribute__((noinline)) edit_uzenet_host(void){
 	if(!InputText(edited,sizeof(edited),0)) return;
 	u8 ok=UzenetConfigSaveHost(edited);
 	if(ok) memcpy(uzenet_host,edited,sizeof(uzenet_host));
+#ifdef ESP_ENROLL_STANDALONE
+	/* The server screen is shown again: only a failure needs a stop. */
+	if(!ok){ UI_LOG_CLEAR("UzeNet Host"); UI_LOG_ADD("Invalid / EEPROM error"); UiLogWait(); }
+#else
 	show_save_result(PSTR("UzeNet Host"),ok);
+#endif
 }
 
 
@@ -504,11 +530,13 @@ static u8 __attribute__((noinline)) enroll_prepare(u8 pairing,char invite[25]){
 	UzenetCaResult ca;
 	EspAtResult at;
 
-    UiClear(); UI_PRINT(2,2,"UzeNet server");
-    UiPrint(2,5,uzenet_host);
-    UI_PRINT(2,8,"(A)[1] use  (B)[2] edit");
-    UI_PRINT(2,10,"Server trust roots are bundled");
-    if(InputChooseAB()&BTN_B) edit_uzenet_host();
+    /* After an edit, show the server again to confirm it. */
+    do{
+        UiClear(); UI_PRINT(2,2,"UzeNet server");
+        UiPrint(2,5,uzenet_host);
+        UI_PRINT(2,8,"(A)[1] use  (B)[2] edit");
+        UI_PRINT(2,10,"Server trust roots are bundled");
+    }while((InputChooseAB()&BTN_B) && (edit_uzenet_host(),1));
 	if(!UzenetConfigHostValid(uzenet_host)){
 		UI_LOG_CLEAR("Enroll / Repair"); UI_LOG_ADD("Set server first"); UiLogWait(); return 0;
 	}
@@ -538,10 +566,16 @@ static u8 __attribute__((noinline)) enroll_prepare(u8 pairing,char invite[25]){
 	return 1;
 }
 
+/* B during a held pairing poll: set by pair_cancel, read by enroll_pair. */
+static u8 pair_cancelled;
+static u8 AFTER_M80_TABLES pair_cancel(void){ if(InputMenu()&BTN_B) pair_cancelled=1; return pair_cancelled; }
+static u16 frames_now(void){ return VsyncTicks(); }
+
 /* Guest (2) or phone/PC browser (1) pairing. Returns 0 if the user cancels. */
 static u8 __attribute__((noinline)) enroll_pair(u8 pairing,UzenetEnrollInfo* info,UzenetEnrollResult* result){
-    char token[44],url[65],code[9];
+    char token[44],code[9];
     UzenetEnrollResult er=UzenetPairRequest(uzenet_host,pairing==2?"GUEST":"START",info);
+    crumb(1,er);
     uzenet_enroll_progress=0; UiProgressEnd();
     if(pairing==2){
         if(er==UZENROLL_PAIR_STARTED && info->cert_len==43 && !info->recovery_len){
@@ -552,16 +586,35 @@ static u8 __attribute__((noinline)) enroll_pair(u8 pairing,UzenetEnrollInfo* inf
     }else if(er==UZENROLL_PAIR_STARTED && info->name_len==8 && info->recovery_len==0 && info->cert_len==280){
         u16 address=UzenetEnrollCertAddress(info);
         SpiRamReadInto(1,address,token,43); token[43]=0;
-        SpiRamReadInto(1,(u16)(address+43),url,65); url[64]=0;
         UzenetEnrollReadName(info,code,sizeof(code));
         UiClear(); UiPairQr((u16)(address+108));
         UI_PRINT(48,2,"Scan to connect"); UI_PRINT(48,4,"or open:");
-        for(u8 i=0;i<3;i++){ char line[25]; strncpy(line,url+i*24,24); line[24]=0; UiPrint(48,(u8)(6+i),line); if(strlen(url)<(u16)(i+1)*24) break; }
-        UI_PRINT(48,10,"Match this TV code:"); UiPrint(48,12,code);
+        /* The URL (up to 64 characters at +43) in lines of 24, read
+         * straight from SPI RAM. */
+        for(u8 i=0;i<3;i++){ char line[25]; SpiRamReadInto(1,(u16)(address+43+i*24),line,24); line[24]=0; UiPrint(48,(u8)(6+i),line); if(strlen(line)<24) break; }
+        /* Spaced out: composite blur runs adjacent letters together. */
+        char spaced[16];
+        for(u8 i=0;i<8;i++){ spaced[2*i]=code[i]; spaced[2*i+1]=' '; }
+        spaced[15]=0;
+        UI_PRINT(48,10,"Match this TV code:"); UiPrint(48,12,spaced);
         UI_PRINT(48,15,"Expires in 10 minutes"); UI_PRINT(48,18,"(B)[2] cancel");
-        for(u8 attempt=0;attempt<110;attempt++){
-            for(u16 frame=0;frame<300;frame++){ if(InputMenu()&BTN_B) return 0; WaitVsync(1); }
+        /* The server accepts polls 5 s apart and may hold a pending poll
+         * open until the browser approves (then the reply is immediate).
+         * Start polls 8 s apart, counting the poll itself: a held poll has
+         * used that time, so the next follows after 1 s. The server ends
+         * the 10-minute window; 600 polls outlast it. */
+        u16 took=480u; /* the first poll follows after 1 s */
+        pair_cancelled=0;
+        for(u16 attempt=0;attempt<600;attempt++){
+            u16 wait=took>=420u?60u:480u-took;
+            for(u16 frame=0;frame<wait;frame++){ if(InputMenu()&BTN_B) return 0; WaitVsync(1); }
+            u16 start=frames_now();
+            uzenet_enroll_cancel=pair_cancel;
             er=UzenetPairRequest(uzenet_host,token,info);
+            uzenet_enroll_cancel=0;
+            crumb(2,(u8)attempt);crumb(3,er);
+            if(pair_cancelled) return 0;
+            took=(u16)(frames_now()-start);
             if(er!=UZENROLL_PAIR_PENDING) break;
         }
         UI_LOG_CLEAR("Browser registration");
@@ -570,7 +623,8 @@ static u8 __attribute__((noinline)) enroll_pair(u8 pairing,UzenetEnrollInfo* inf
     return 1;
 }
 
-static void __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const UzenetEnrollInfo* info){
+/* Returns 1 for Try again (offered when retry is set: browser or guest pairing). */
+static u8 __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const UzenetEnrollInfo* info,u8 retry){
 	char b[48];
     /* Error payloads carry the server's reason in the name field.
      * Keep disabled-guest and quota messages visible, and never interpret
@@ -594,7 +648,9 @@ static void __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const 
         UiLogAdd(b);
     }
 #endif
-    UiLogWait();
+    if(!retry){ UiLogWait(); return 0; }
+    UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Try again"); UI_PRINT(20,UI_FOOTER_Y,"(B)[2] Cancel");
+    return !(InputChooseAB()&BTN_B);
 }
 
 static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo* info,char recovery[33]){
@@ -608,6 +664,7 @@ static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo
 	UzenetEnrollReadName(info,account,sizeof(account));
 	if(pairing<3) UzenetEnrollReadRecovery(info,recovery,33);
 	cr=UzenetCertValidateSpi(UZENET_ENROLL_STAGE_BANK,UzenetEnrollCertAddress(info),info->cert_len,&images);
+	crumb(5,cr);
 	if(cr!=UZCERT_OK){ UI_LOG_ADD("Invalid credential"); UiLogWait(); return; }
 	sprintf_P(b,PSTR("Account %s"),account); UiLogAdd(b);
 
@@ -615,8 +672,10 @@ static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo
 	 * The private key never touches the SD card or AVR SRAM as a whole. */
 	UiProgressBegin();
     enrollment_status(PSTR("Installing credentials"));
+	crumb(6,0);
 	cr=UzenetCertInstallSpi(UZENET_ENROLL_STAGE_BANK,&images,pki_progress);
     UiProgressEnd();
+	crumb(8,cr);
 	if(cr!=UZCERT_OK){ UiLogAdd_P(UzenetCertResultText_P(cr)); UiLogWait(); return; }
 
 	UI_LOG_ADD("Setup 5/5: Verify saved TLS link");
@@ -624,13 +683,15 @@ static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo
     esp_apply_progress=saved_link_status;
 	verify=UzenetConfigureAndVerifySavedLink(uzenet_host);
     esp_apply_progress=0;
+	crumb(9,verify);
     UiProgressEnd();
 	if(verify!=UZASSOC_OK){
 		UiLogAdd_P(UzenetAssocResultText_P(verify));
         UI_LOG_ADD("Credentials remain installed");
-        UI_LOG_ADD("Reset ESP; check MAIN SCREEN"); UiLogWait(); return;
+        UI_LOG_ADD("Reset " ESP_TARGET_NAME "; check MAIN SCREEN"); UiLogWait(); return;
 	}
 	g_cfg.at_baud=9600UL;
+	crumb(10,0);
 
 	UiClear();
 	UI_PRINT(2,1,UNTOOL_TITLE);
@@ -639,12 +700,11 @@ static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo
 	if(recovery[0]){
 		UI_PRINT(2,8,"Save recovery code:");
 		UiPrint(2,10,recovery);
-		UI_PRINT(2,13,"Device associated");
 	}else{
 		UI_PRINT(2,8,"Device ready");
 		UI_PRINT(2,10,"Recovery kept");
-		UI_PRINT(2,13,"Device associated");
 	}
+	UI_PRINT(2,13,"Device associated");
 	UI_PRINT(2,14,"Saved TLS ready - SETUP COMPLETE!");
 	UiLogWait();
 }
@@ -693,6 +753,9 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
 	UzenetEnrollInfo info={0};
 
 	if(!enroll_prepare(pairing,invite)) return;
+again:
+	for(u8 i=1;i<PAIR_CRUMBS;i++)crumb(i,0xff);
+	crumb(0,0xA5);
 	UiProgressBegin();
     uzenet_enroll_progress=enrollment_status;
     if(pairing>=3){
@@ -708,7 +771,8 @@ static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
         er=UzenetEnrollDownload(uzenet_host,invite,&info);
         uzenet_enroll_progress=0; UiProgressEnd();
     }
-	if(er!=UZENROLL_OK){ enroll_failed(er,&info); return; }
+	crumb(4,er);
+	if(er!=UZENROLL_OK){ if(enroll_failed(er,&info,(u8)(pairing-1)<2)) goto again; return; }
 	enroll_install(pairing,&info,recovery);
 }
 
@@ -746,7 +810,7 @@ choose_network:
     if(g_cfg.ssid[0])UiPrint(16,9,g_cfg.ssid);
     else if(have_ssid&&saved_ssid[0])UiPrint(16,9,saved_ssid);
     else UI_PRINT(16,9,"not selected");
-    if(!have_ssid)UI_PRINT(2,10,"ESP SSID/state query unavailable");
+    if(!have_ssid)UI_PRINT(2,10,ESP_TARGET_NAME " SSID/state query unavailable");
     static const char wifi_states[] PROGMEM="Not started\0Connected; waiting for DHCP\0Connected / IPv4 ready\0Connecting\0Disconnected\0State unavailable";
     UiPrint_P(2,11,FlashText(wifi_states,wifi_state,5));
     UI_PRINT(2,13,"Reconnect uses saved WiFi; certificate is kept");
@@ -820,12 +884,27 @@ select_network:
 #endif
 
 static u16 startup_tick,stage_tick,last_tick;
+static u8 update_offered;
+/* 1 when the ESP runs an older official UzeNet release than the one bundled
+ * in UN_TOOL.UZE (listed in its extras sector). Unknown builds return 0. */
+static u8 __attribute__((noinline)) firmware_older(u32 build){
+    u8 b[EX_OLD];
+    if(!build || !EspSdOpen(ESP_FW_UZE_PATH) || !EspSdSeek(ESP_EXTRAS_OFFSET) ||
+       EspSdRead(b,EX_OLD)!=EX_OLD || memcmp_P(b,PSTR("UZXTRA01"),8) ||
+       build==ExU32(b+EX_FW2M_BUILD) || build==ExU32(b+EX_FW1M_BUILD))return 0;
+    for(u8 i=0;i<b[EX_OLD_COUNT] && i<EX_OLD_MAX;i++){
+        u32 old;
+        if(EspSdRead(&old,4)!=4)return 0;
+        if(old==build)return 1;
+    }
+    return 0;
+}
 static void dump_status(void){
     UiClearRow(19);
     UiPrint_P(2,19,SerialDumpEnabled()?PSTR("Select / [5] SD Serial Dump: ON"):SerialDumpError()?PSTR("Select / [5] SD Serial Dump: ERROR (stopped)"):PSTR("Select / [5] SD Serial Dump: OFF"));
 }
 static u8 startup_stage;
-static u16 startup_ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
+static u16 startup_ticks(void){return VsyncTicks();}
 static void __attribute__((noinline)) live_mode(void){
     UiClearRow(14);
     UiPrint_P(2,14,EspModeGet()==ESP_MODE_TUNNEL?PSTR("Live: server proof; IP is last AT snapshot"):EspModeGet()==ESP_MODE_AT?PSTR("Live: WiFi / IP and saved SSL checks"):PSTR("Live checks paused: transport unknown"));
@@ -856,8 +935,14 @@ static u8 __attribute__((noinline,section(".text"))) wait_startup_wifi(void){
     return 0;
 }
 
+/* Frames from the startup reset to each step: 0 AT answered, 1 WiFi had
+ * an IP, 2 the saved link answered or failed. Device summary shows them. */
+static u16 boot_tick;
+static void __attribute__((noinline)) mark_step(u8 step){DiagRecord(DIAG_START,13,step,(u16)(startup_ticks()-boot_tick));}
+
 static void __attribute__((noinline)) setup_start(void){
 restart:
+    boot_tick=startup_ticks();
     if(HelpStateEnabled()){
         esp_time_enabled=0;
         EspHwResetNormal();EspUartReopen(9600UL);
@@ -870,7 +955,7 @@ restart:
      * preserving their deliberate UART/session handoff instead. */
     esp_time_enabled=0; esp_time_utc[0]=0;
     DiagRecord(DIAG_START,0,0,0);
-    UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Resetting ESP for startup checks");
+    UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Resetting " ESP_TARGET_NAME " for startup checks");
     EspBootloaderStatus(diagnostic,sizeof(diagnostic));UiPrint(2,10,diagnostic);
     EspHwResetNormal();
     EspUartResetRxCount();
@@ -888,8 +973,8 @@ other_firmware:
     UI_PRINT(2,1,UNTOOL_TITLE);
     RamStatus(20);
     dump_status();
-    UI_PRINT(4,3,"Setup 1/5: Identify ESP firmware");
-    UiPrint_P(4,2,at_ok?PSTR("ESP AT firmware detected"):PSTR("No working AT firmware detected"));
+    UI_PRINT(4,3,"Setup 1/5: Identify " ESP_TARGET_NAME " firmware");
+    UiPrint_P(4,2,at_ok?PSTR(ESP_TARGET_NAME " AT firmware detected"):PSTR("No working AT firmware detected"));
     sprintf_P(diagnostic,PSTR("RX bytes: %lu"),(unsigned long)EspUartRxCount());
     UiPrint(2,5,diagnostic);
     if(at_ok){
@@ -910,8 +995,8 @@ other_firmware:
         UI_PRINT(2,8,"Check power/wiring/boot");
     }
     EspBootloaderStatus(diagnostic,sizeof(diagnostic));UiPrint(2,10,diagnostic);
-    UI_PRINT(2,11,"ESP ROM recovery supported");
-    UI_PRINT(4,13,"Bundled ESP firmware is included in UN_TOOL.UZE");
+    UI_PRINT(2,11,ESP_TARGET_NAME " ROM recovery supported");
+    UI_PRINT(4,13,"Bundled " ESP_TARGET_NAME " firmware is included in UN_TOOL.UZE");
     UI_PRINT(4,14,"Install first; no network required");
     UI_PRINT(4,UI_FOOTER_Y,"(A)[1] Install UzeNet firmware  (B)[2] Tools / WiFi");
     u16 stock_choice=InputChooseABSelect();
@@ -919,6 +1004,7 @@ other_firmware:
     if((stock_choice&BTN_A) && do_flash_only()) setup_wifi();
     return;
 current:
+    mark_step(0);
     g_cfg.at_baud=baud;
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Firmware compatible");
     RamStatus(20);
@@ -930,11 +1016,22 @@ current:
     DiagRecord(DIAG_START,2,0,(u16)build);DiagRecord(DIAG_START,3,0,(u16)(build>>16));
     if(build){sprintf_P(diagnostic,PSTR("Firmware ID: %08lx"),(unsigned long)build);UiPrint(2,7,diagnostic);}
     else UI_PRINT(2,7,"Firmware ID: unavailable");
-    UI_PRINT(2,3,"SSL Auto-connect Checking...");
+    /* Offered once per UN_TOOL session; Later keeps the current firmware. */
+    if(!update_offered && firmware_older(build)){
+        update_offered=1;
+        UiClear(); UI_PRINT(2,1,UNTOOL_TITLE);
+        UI_PRINT(2,3,"UzeNet firmware update available");
+        sprintf_P(diagnostic,PSTR(ESP_TARGET_NAME " has older UzeNet firmware %08lx"),(unsigned long)build);UiPrint(2,5,diagnostic);
+        UI_PRINT(2,6,"This UN_TOOL includes the current UzeNet firmware");
+        UI_PRINT(2,8,"Update keeps your WiFi settings and certificate");
+        UI_PRINT(2,9,"About 2 minutes; no network needed");
+        UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Update now  (B)[2] Later");
+        if(!(InputChooseAB()&BTN_B)){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_APP_UPDATE);return;}
+        goto current;
+    }
+    UI_PRINT(2,3,"UzeNet link: checking...");
     UI_PRINT(2,8,"Checking next setup step...");
-    UI_PRINT(2,11,"Saved SSL link");
-    UI_PRINT(2,12,"Checking saved link...");
-    u8 probe=0,wifi_ready=0,no_link=0;
+    u8 probe=0,wifi_ready=0,no_link=0,saved=1;
     u8 live_check=0,misses=0;
     ConnectionClock clock={startup_ticks(),0,0,0,0};
     u16 poll_tick,draw_tick;
@@ -945,9 +1042,10 @@ refresh:
     esp_apply_progress=startup_progress;
     wifi_ready=live_check?EspAtWifiConnected():wait_startup_wifi();
     ConnectionClockChecked(&clock,1,startup_ticks());
+    if(!live_check)mark_step(1);
     esp_apply_progress=0;
     if(wifi_ready==2)return;
-    UiClearRow(9);UiClearRow(13);UiClearRow(15);
+    UiClearRow(9);UiClearRow(13);
     if(wifi_ready){
         UI_PRINT(2,4,"IPv4:                  ");
         if(esp_wifi_ip[0])UiPrint(8,4,esp_wifi_ip);else UI_PRINT(8,4,"none");
@@ -957,7 +1055,13 @@ refresh:
         startup_tick=stage_tick=startup_ticks();last_tick=startup_tick-15;startup_stage=UZSSL_STATUS;
         uzenet_ssl_progress=startup_ssl_stage;esp_apply_progress=startup_progress;
         probe=UzenetResumeBootSsl();
-        if(probe!=1 && !live_check){
+        /* SAVETRANSLINK boots in passthrough and leaves CIPMODE 1 after the
+         * escape. CIPMODE 0 with no socket: nothing will reconnect, so the
+         * reset and its long reply wait cannot help. Unclear: retry. */
+        EspAtResult mode;
+        saved=probe==1 || uzenet_ssl_failure!=UZSSL_NO_SOCKET ||
+            !EspAtRun_P(PSTR("AT+CIPMODE?"),120,&mode) || mode.trans_mode!='0';
+        if(probe!=1 && !live_check && saved){
             /* If the original socket was not ready, keep the cold proof path. */
             UI_PRINT(2,5,"Retrying saved SSL from reset...");
             EspHwResetNormal();
@@ -968,7 +1072,7 @@ refresh:
         esp_apply_progress=0;uzenet_ssl_progress=0;
         ConnectionClockChecked(&clock,2,startup_ticks());
         DiagRecord(DIAG_RESULT,probe,uzenet_ssl_failure,(u16)(startup_ticks()-startup_tick));
-        UiPrint_P(2,15,UzenetSslFailureText());
+        if(!live_check)mark_step(2);
     }else{
         UI_PRINT(2,4,"WiFi: no IP yet       ");
         if(EspModeGet()!=ESP_MODE_AT){probe=2;uzenet_ssl_failure=UZSSL_AT_UNAVAILABLE;}
@@ -978,31 +1082,28 @@ render_status:
      * link to resume, so the next setup step is certificate setup, not a
      * retry. A socket that exists but does not answer is retried first. */
     no_link=wifi_ready && !probe && uzenet_ssl_failure==UZSSL_NO_SOCKET;
-    UiClearRow(3);UiClearRow(8);UiClearRow(12);UiClearRow(14);UiClearRow(16);UiClearRow(17);
+    UiClearRow(3);UiClearRow(8);UiClearRow(14);UiClearRow(16);UiClearRow(17);
     UiClearRow(5);
     UI_PRINT(2,5,"(X)[3] Check for tool update");
     if(!wifi_ready)UI_PRINT(30,5," (Connect WiFi first)");
-    UI_PRINT(2,3,"SSL Auto-connect ");
-    if(probe==2) UI_PRINT(19,3,"Unknown - check AT");
-    else if(!wifi_ready) UI_PRINT(19,3,"Waiting for WiFi     ");
-    else if(probe==1) UI_PRINT(19,3,"Active       ");
-    else UI_PRINT(19,3,"Not ready            ");
-    static const char states[] PROGMEM=
-        "UzeNet: not ready            \0"
-        "UzeNet: server responding     \0"
-        "ESP AT mode unavailable     ";
-    if(wifi_ready || probe==2)UiPrint_P(2,12,FlashText(states,probe,2));
-    else UI_PRINT(2,12,"UzeNet: waiting for WiFi");
+    /* One line: the saved link's state, and why when it is not ready. */
+    UI_PRINT(2,3,"UzeNet link: ");
+    if(probe==2) UI_PRINT(15,3,"unknown - " ESP_TARGET_NAME " AT mode unavailable");
+    else if(!wifi_ready) UI_PRINT(15,3,"waiting for WiFi");
+    else if(probe==1) UI_PRINT(15,3,"active - server responding");
+    /* CIPMODE 1: a link is saved but did not reconnect; say why instead. */
+    else if(no_link && !saved) UI_PRINT(15,3,"none saved on this " ESP_TARGET_NAME);
+    else{ UI_PRINT(15,3,"not ready - "); UiPrint_P(27,3,UzenetSslFailureText()); }
     if(probe==1){
         if(radio_return)UI_PRINT(2,8,"(A)[1] Back to UzeNet Radio  (B)[2] Tools");
         else UI_PRINT(2,8,"(A)[1] WiFi settings  (B)[2] Tools");
         UI_PRINT(2,16,"Setup 5/5 verified - SETUP COMPLETE!");
     }else if(probe==2){
         UI_PRINT(2,8,"(A)[1] Diagnose SSL  (B)[2] Tools");
-        UiPrint_P(2,16,wifi_ready?PSTR("Setup 4/5 paused: Restore ESP communication"):PSTR("Setup 3/5 paused: Restore ESP communication"));
+        UiPrint_P(2,16,wifi_ready?PSTR("Setup 4/5 paused: Restore " ESP_TARGET_NAME " communication"):PSTR("Setup 3/5 paused: Restore " ESP_TARGET_NAME " communication"));
     }else if(no_link){
         UI_PRINT(2,8,"(A)[1] Set up certificate  (B)[2] Tools");
-        UI_PRINT(2,16,"Setup 4/5: (A)[1] Set up certificate - guest, account or SD card");
+        UI_PRINT(2,16,"Setup 4/5: (A)[1] Set up certificate  (Y)[4] Restore saved link");
     }else if(wifi_ready){
         UI_PRINT(2,8,"(A)[1] Retry saved SSL  (B)[2] Tools");
         UI_PRINT(2,16,"Setup 4/5: (A)[1] Retry saved SSL link  (Y)[4] Set up certificate");
@@ -1024,7 +1125,9 @@ render_status:
     u16 actions=BTN_A|BTN_B|BTN_X|BTN_SELECT;
     if(probe==2 || (wifi_ready && probe!=1)){
         actions|=BTN_Y;
-        UiPrint_P(2,17,probe==2||no_link?PSTR("(Y)[4] Retry saved SSL - keeps credentials"):PSTR("(Y)[4] Certificate setup: guest / account / SD"));
+        /* No saved link: if this module was paired before, its certificate
+         * is still installed and Repair restores the link without pairing. */
+        UiPrint_P(2,17,no_link?PSTR("(Y)[4] Restore saved link - keeps certificate"):probe==2?PSTR("(Y)[4] Retry saved SSL - keeps credentials"):PSTR("(Y)[4] Certificate setup: guest / account / SD"));
     }
     while(InputPad()&actions) WaitVsync(1);
     poll_tick=startup_ticks();draw_tick=poll_tick-60;
@@ -1043,8 +1146,8 @@ render_status:
             if(EspModeGet()==ESP_MODE_TUNNEL && wifi_ready){
                 u8 ready=UzenetPollSavedLink();
                 ConnectionClockChecked(&clock,2,startup_ticks());
-                if(ready){misses=0;if(probe!=1){probe=1;UiClearRow(15);UiPrint_P(2,15,UzenetSslFailureText());goto render_status;}}
-                else if(misses<2 && ++misses==2){probe=0;UiClearRow(15);UiPrint_P(2,15,UzenetSslFailureText());goto render_status;}
+                if(ready){misses=0;if(probe!=1){probe=1;goto render_status;}}
+                else if(misses<2 && ++misses==2){probe=0;goto render_status;}
             }else if(EspModeGet()==ESP_MODE_AT){live_check=1;goto refresh;}
         }
         EspTimeIdle();
@@ -1065,7 +1168,8 @@ render_status:
         else setup_wifi();
     }
     else if(choice&BTN_Y){
-        if(probe==2 || no_link) goto restart;
+        if(no_link){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_REPAIR);return;}
+        if(probe==2) goto restart;
         do_enroll_uzenet(1);
     }
     else if(choice&BTN_X){
@@ -1143,15 +1247,11 @@ int __attribute__((section(".text"))) main(void){
 		if(menu_dirty){draw_main_menu();menu_dirty=0;}
 		show_time();
 		u16 j=InputMenu();
-		if(j&BTN_UP){
-			if(menu_sel) menu_sel--;
-			menu_dirty=1;
-			while(InputPad()&BTN_UP) WaitVsync(1);
-		}
-		if(j&BTN_DOWN){
-			if(menu_sel<TOOL_COUNT-1) menu_sel++;
-			menu_dirty=1;
-			while(InputPad()&BTN_DOWN) WaitVsync(1);
+		if(j&(BTN_UP|BTN_DOWN)){
+			if((j&BTN_UP) && menu_sel) menu_sel--;
+			else if((j&BTN_DOWN) && menu_sel<TOOL_COUNT-1) menu_sel++;
+			draw_menu_rows(menu_top(),0);
+			while(InputHeld()&(BTN_UP|BTN_DOWN)) WaitVsync(1);
 		}
         if(j&BTN_B){
             while(InputPad()&BTN_B) WaitVsync(1);
@@ -1162,7 +1262,7 @@ int __attribute__((section(".text"))) main(void){
 			menu_dirty=1;
 			while(InputPad()&BTN_A) WaitVsync(1);
             /* MAIN SCREEN is first; retain the existing action IDs. */
-            static const u8 actions[] PROGMEM={21,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,22,23,24,26,28,29,30,31,32
+            static const u8 actions[] PROGMEM={21,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,22,23,24,26,28,29,30,31,32,33,34,35
 #if UNTOOL_LAN_TERMINAL
                 ,27
 #endif
@@ -1207,6 +1307,8 @@ int __attribute__((section(".text"))) main(void){
                 case 30: EspToolLaunch(ESP_TOOL_SUMMARY); break;
                 case 31: EspToolLaunch(ESP_TOOL_RAM_TEST); break;
                 case 32: EspToolLaunch(ESP_TOOL_SSL_IMPORT); break;
+                /* 142 Save, 143 Restore flash (SDLOG); 144 Espressif FW (INSTALL). */
+                case 33: case 34: case 35: EspToolLaunch(action+(ESP_TOOL_FLASH_SAVE-33)); break;
 #if UNTOOL_LAN_TERMINAL
                 case 27: EspToolLaunch(ESP_TOOL_LAN); break;
 #endif

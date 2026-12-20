@@ -3,9 +3,11 @@
 import argparse
 import hashlib
 import io
+import json
 from pathlib import Path
 import tarfile
 import urllib.request
+import zipfile
 
 ORIGIN = 'https://uzenet.us/downloads/untool-2026121005/'
 INPUT_ORIGIN = 'https://uzenet.us/downloads/untool-build-inputs/5094f0d3353dac0d3c4e3c365c7884bcb3494546eadc2c1b6d636ade06b1a172/'
@@ -24,6 +26,29 @@ def verified_download(name, expected, origin=ORIGIN):
     if digest(data) != expected:
         raise SystemExit('Release checksum mismatch: ' + name)
     return data
+
+
+def espressif_inputs(root, check):
+    """The stock Espressif NonOS AT files that UN_TOOL bundles. They match *.bin
+    in .gitignore, so they come from Espressif's archive, each checked against
+    third_party/espressif-nonos-at/PROVENANCE.json."""
+    folder = root / 'third_party/espressif-nonos-at'
+    provenance = json.loads((folder / 'PROVENANCE.json').read_text())
+    wanted = {folder / name: sha for name, sha in provenance['files'].items()}
+    present = {path: path.read_bytes() for path in wanted if path.is_file() and not path.is_symlink()}
+    if len(present) == len(wanted):
+        return [(path, data, 0o644) for path, data in present.items()]
+    if check:
+        raise SystemExit('Missing Espressif input: ' + str(next(p for p in wanted if p not in present)))
+    archive = verified_download('', provenance['source_sha256'], provenance['source_url'])
+    pending = []
+    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+        for name, member in provenance['archive_paths'].items():
+            data = bundle.read(member)
+            if digest(data) != provenance['files'][name]:
+                raise SystemExit('Espressif checksum mismatch: ' + name)
+            pending.append((folder / name, data, 0o644))
+    return pending
 
 
 def main():
@@ -74,6 +99,7 @@ def main():
         else:
             rom = verified_download('UN_TOOL.UZE', ROM_SHA256)
         pending.append((target, rom, 0o644))
+    pending += espressif_inputs(root, args.check)
     # Check the entire set before adding files, and preserve any existing local changes.
     missing = []
     for target, payload, mode in pending:

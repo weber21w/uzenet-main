@@ -1,3 +1,3 @@
 FatFs R0.16, ChaN, official source https://elm-chan.org/fsw/ff/arc/ff16.zip
 Archive SHA-256: 99f7dc1f7e095356e4a9e3dbe29959090d8b948afe2bbc5441e52fdf4b85449e
-ff.c/ff.h/diskio.h/00readme.txt unmodified. ffconf.h configures a tiny FAT16/32 log-file allocator, no LFN/exFAT/formatting.
+ff.h/diskio.h/00readme.txt unmodified. ff.c: one local change, the SBCS up-case table ExCvt is in AVR flash (PROGMEM, read via EXCVT) to free 128 bytes of SRAM. ffconf.h configures a tiny FAT16/32 log-file allocator, no LFN/exFAT/formatting.

@@ -8,5 +8,6 @@ void EspHwInit(void);
 void EspHwResetNormal(void);
 u8 EspBootNormal(void);
 u8 EspBootFlash(void);
+u8 EspBootFlashQuiet(void);
 
 #endif

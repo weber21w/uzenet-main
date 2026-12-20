@@ -1,3 +1,5 @@
+#include "vsync_ticks.h"
+#include "flash_text.h"
 #include "network_ota.h"
 #include "esp_at_cmd.h"
 #include "esp_app_update.h"
@@ -7,7 +9,7 @@
 #include "ui_log.h"
 #include <stdio.h>
 #include <string.h>
-static u16 ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
+static u16 ticks(void){return VsyncTicks();}
 static void waiting(u16 start){
     u16 now=ticks();if((u16)(now-start)%15)return;
     char text[48];snprintf_P(text,sizeof(text),PSTR("ESP network OTA %c %us / 200s"),"|/-\\"[(now/15)&3],(u16)(now-start)/60);

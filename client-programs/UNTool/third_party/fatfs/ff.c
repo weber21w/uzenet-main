@@ -594,7 +594,15 @@ static const BYTE Dc950[] = TBL_DC950;
 
 #elif FF_CODE_PAGE < 900	/* Static code page configuration (SBCS) */
 #define CODEPAGE FF_CODE_PAGE
+/* UzeNet: the up-case table lives in AVR flash, not 128 bytes of SRAM. */
+#ifdef __AVR__
+#include <avr/pgmspace.h>
+static const BYTE ExCvt[] PROGMEM = MKCVTBL(TBL_CT, FF_CODE_PAGE);
+#define EXCVT(i) pgm_read_byte(&ExCvt[i])
+#else
 static const BYTE ExCvt[] = MKCVTBL(TBL_CT, FF_CODE_PAGE);
+#define EXCVT(i) ExCvt[i]
+#endif
 
 #else					/* Static code page configuration (DBCS) */
 #define CODEPAGE FF_CODE_PAGE
@@ -2822,7 +2830,7 @@ static DWORD get_achar (	/* Get a character and advance ptr */
 #if FF_CODE_PAGE == 0
 	if (ExCvt && chr >= 0x80) chr = ExCvt[chr - 0x80];	/* To upper (SBCS extended char) */
 #elif FF_CODE_PAGE < 900
-	if (chr >= 0x80) chr = ExCvt[chr - 0x80];	/* To upper (SBCS extended char) */
+	if (chr >= 0x80) chr = EXCVT(chr - 0x80);	/* To upper (SBCS extended char) */
 #endif
 #if FF_CODE_PAGE == 0 || FF_CODE_PAGE >= 900
 	if (dbc_1st((BYTE)chr)) {	/* Get DBC 2nd byte if needed */
@@ -2980,7 +2988,7 @@ static FRESULT create_name (	/* FR_OK: successful, FR_INVALID_NAME: could not cr
 			}
 #elif FF_CODE_PAGE < 900	/* In SBCS cfg */
 			wc = ff_uni2oem(wc, CODEPAGE);			/* Unicode ==> ANSI/OEM code */
-			if (wc & 0x80) wc = ExCvt[wc & 0x7F];	/* Convert extended character to upper (SBCS) */
+			if (wc & 0x80) wc = EXCVT(wc & 0x7F);	/* Convert extended character to upper (SBCS) */
 #else						/* In DBCS cfg */
 			wc = ff_uni2oem(ff_wtoupper(wc), CODEPAGE);	/* Unicode ==> Up-convert ==> ANSI/OEM code */
 #endif
@@ -3067,7 +3075,7 @@ static FRESULT create_name (	/* FR_OK: successful, FR_INVALID_NAME: could not cr
 		}
 #elif FF_CODE_PAGE < 900
 		if (c >= 0x80) {				/* Is SBC extended character? */
-			c = ExCvt[c & 0x7F];		/* To upper SBC extended character */
+			c = EXCVT(c & 0x7F);		/* To upper SBC extended character */
 		}
 #endif
 		if (dbc_1st(c)) {				/* Check if it is a DBC 1st byte */
@@ -5656,7 +5664,7 @@ FRESULT f_setlabel (
 #if FF_CODE_PAGE == 0
 			if (ExCvt && wc >= 0x80) wc = ExCvt[wc - 0x80];	/* To upper extended characters (SBCS cfg) */
 #elif FF_CODE_PAGE < 900
-			if (wc >= 0x80) wc = ExCvt[wc - 0x80];	/* To upper extended characters (SBCS cfg) */
+			if (wc >= 0x80) wc = EXCVT(wc - 0x80);	/* To upper extended characters (SBCS cfg) */
 #endif
 #endif
 			if (wc == 0 || strchr(&badchr[0], (int)wc) || di >= (UINT)((wc >= 0x100) ? 10 : 11)) {	/* Reject invalid characters for volume label */

@@ -1,3 +1,5 @@
+#include "vsync_ticks.h"
+#include "flash_text.h"
 #include "serial_dump.h"
 #include "untool_version.h"
 #include "platform_sd.h"
@@ -25,7 +27,7 @@ static u8 sector[512];
  * as SD scratch. This saves another permanent 32 bytes of AVR SRAM. */
 #define packet sector
 #endif
-static u16 ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
+static u16 ticks(void){return VsyncTicks();}
 static void put32(u8* p,u32 n){for(u8 i=0;i<4;i++){p[i]=n;n>>=8;}}
 static u32 get32(const u8* p){return (u32)p[0]|(u32)p[1]<<8|(u32)p[2]<<16|(u32)p[3]<<24;}
 static u32 crc_add(u32 c,const u8* p,u16 n){while(n--){c^=*p++;for(u8 b=0;b<8;b++)c=c&1?(c>>1)^0xEDB88320UL:c>>1;}return c;}
@@ -81,10 +83,17 @@ void SerialDumpEvent(u8 type,const void* data,u8 n){
     memcpy(packet+8,data,n);length=n;record();
 }
 void SerialDumpBaud(u32 baud){SerialDumpEvent(DUMP_BAUD,&baud,4);faults=0;}
-void SerialDumpFault(u8 flags){
+static void __attribute__((noinline)) fault_changed(u8 flags){
     u8 added=flags&~faults;faults=flags;
     if(state.active)state.uart_faults|=flags;
     if(added)SerialDumpEvent(DUMP_UART_FAULT,&added,1);
+}
+/* EspUartGet calls this for every byte and every empty poll. Keep the
+ * unchanged case frameless: a function using the shared call prologue waits
+ * for an HSYNC window (VideoSyncFence), which capped UART reads near 5 KiB/s. */
+void SerialDumpFault(u8 flags){
+    if(flags==faults && !(state.active && (flags&~state.uart_faults)))return;
+    fault_changed(flags);
 }
 #if SERIAL_DUMP_RING_ONLY
 static u8 flush_one(void){return 0;}

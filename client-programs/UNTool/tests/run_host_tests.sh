@@ -269,7 +269,7 @@ cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fsanitize=address,undef
 rm -f tests/sparse_flash_test
 
 cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. \
-    tests/app_update_test.c esp_app_update.c esp_validate.c -Wl,--gc-sections -o /tmp/untool-app-update-test
+    tests/app_update_test.c esp_app_update.c esp_stub.c esp_validate.c -Wl,--gc-sections -o /tmp/untool-app-update-test
 python3 tests/test_app_update.py /tmp/untool-app-update-test
 
 cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/lan_frame_test.c -o /tmp/untool-lan-frame-test
@@ -291,3 +291,11 @@ cc -std=gnu99 -Wall -Wextra -Werror -DUNTOOL_RUNTIME_LAYOUT -DSCREEN_TILES_H=86 
 /tmp/untool-ui-settings valid
 /tmp/untool-ui-settings bad
 /tmp/untool-ui-settings corrupt
+
+# Needs the packed bundle (make -C default); it checks the real embedded images.
+if test -f default/UN_TOOL.UZE; then
+    python3 tests/test_stock_install.py default/UN_TOOL.UZE
+    python3 -c "import sys;sys.path.insert(0,'tools');import esp_extras;d=open('default/UN_TOOL.UZE','rb').read()[61952:61952+512+4194304];esp_extras.validate(d,len(d)-8192);print('PASS: packed UN_TOOL.UZE extras block validates')"
+else
+    echo "SKIP: default/UN_TOOL.UZE not built; stock install bundle test skipped"
+fi

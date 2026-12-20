@@ -18,6 +18,8 @@ static unsigned pulses,frames,resets,escapes,reply_at; static u8 delayed_reply,f
 static void pulse(PGM_P text){assert(text && *text);pulses++;}
 static char cmds[24][112]; static u8 ncmd; static u8 rx[64],rlen,rpos,probe[16],plen; static u32 reopened;
 static void feed(u8 b){ assert(rlen<sizeof(rx)); rx[rlen++]=b; }
+/* deferred: the firmware holds the saved link after a reset until AT+UNLINK. */
+static u8 deferred; static unsigned unlinks;
 void WaitVsync(int n){
     frames+=n;
     if(reply_at && frames>=reply_at){
@@ -39,8 +41,14 @@ u8 EspAtRun(const char* cmd,u16 frames,EspAtResult* r){ (void)frames; memset(r,0
     if(!strcmp(cmd,"AT+RST")){
         resets++;
         if(resets==2){ assert(plen==14 && escapes==1); if(fail_handoff_reset) return 0; }
+        if(!deferred) feed('>'); /* the saved link starts at boot: "\r\n>" */
     }
     return 1; }
+u8 EspAtRunRaw(const char* cmd,u16 frames,EspAtResult* r){
+    if(strcmp(cmd,"AT+UNLINK")) return EspAtRun(cmd,frames,r);
+    memset(r,0,sizeof(*r)); assert(ncmd<24); strcpy(cmds[ncmd++],cmd);
+    if(!deferred){ r->error=1; return 0; } /* nothing held */
+    unlinks++; r->ok=1; feed('>'); return 1; }
 u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r){ return EspAtRun(cmd,frames,r); }
 void EspUartReopen(u32 baud){ reopened=baud; }
 void EspUartFlushRx(void){ rlen=rpos=0; }
@@ -81,8 +89,14 @@ int main(void){
     assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_REBOOT_FAIL);
     ncmd=rlen=rpos=plen=0;resets=escapes=0;fail_handoff_reset=0;delayed_reply=1;fragmented_reply=1;
     assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_OK);
-    assert(!reply_at && resets==2);
-    ncmd=rlen=rpos=plen=0;resets=escapes=0;delayed_reply=0;marker_only=1;
+    assert(!reply_at && resets==2 && !unlinks && !saw("AT+UNLINK"));
+    /* Deferred-link firmware: no boot prompt, so each reset is followed by
+     * AT+UNLINK, which starts the held link. */
+    ncmd=rlen=rpos=plen=0;resets=escapes=0;delayed_reply=fragmented_reply=0;deferred=1;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_OK);
+    assert(resets==2 && unlinks==2 && mode==ESP_MODE_TUNNEL);
+    puts("PASS: a link held by deferred-link firmware is started with AT+UNLINK after each reset");
+    ncmd=rlen=rpos=plen=0;resets=escapes=0;deferred=0;marker_only=1;
     assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_CERT_LOGIN_FAIL);
     assert(resets==1 && !escapes);
     puts("PASS: Room proof accepts a delayed fragmented ten-byte RSVP through idle beacons and rejects a marker-only reply");

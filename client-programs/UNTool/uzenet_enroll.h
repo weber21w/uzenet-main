@@ -6,6 +6,9 @@
 
 /* Optional foreground status callback; never receives credentials. */
 extern void (*uzenet_enroll_progress)(PGM_P text);
+/* Polled every frame while waiting for the server's reply; nonzero abandons
+ * the request (reported as UZENROLL_TIMEOUT). Lets B cancel a held poll. */
+extern u8 (*uzenet_enroll_cancel)(void);
 
 #define UZENET_AGREEMENT_VERSION "2026-12-14-v1"
 #define UZENET_AGREEMENT_SUFFIX " AGREE:" UZENET_AGREEMENT_VERSION
