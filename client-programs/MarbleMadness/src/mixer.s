@@ -17,6 +17,9 @@ nop
 .endr
 .endm
 
+#ifdef MM_CAMPAIGN_NET
+#include "uart_rx.inc"
+#endif
 
 .macro TONAL
 	ldi  ZL, 0x80
@@ -159,7 +162,11 @@ update_sound:
  sts _SFR_MEM_ADDR(OCR2A),r0
  sbrs ZL,0
  rjmp 1f
+#ifdef MM_CAMPAIGN_NET
+ MM_UART_SAVED
+#else
  WAIT_CYCLES 40
+#endif
  WAIT_CYCLES 14
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
  ret
@@ -171,7 +178,14 @@ update_sound:
  NOISE
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
  sts ApuLastSample,ZL
+#ifdef MM_CAMPAIGN_NET
+ MM_UART_SAVED
+#endif
  ret
 3:
+#ifdef MM_CAMPAIGN_NET
+ MM_UART_SAVED
+#else
  WAIT_CYCLES 40
+#endif
  ret

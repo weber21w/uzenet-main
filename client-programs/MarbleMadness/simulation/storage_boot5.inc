@@ -124,9 +124,9 @@ uint8_t MmStorageOpen(uint8_t *scratch){
 /* Validate the complete selected image before handing its file position to
    the resident loader. Offsets and lengths are compiled, never wire-selected. */
 uint8_t MmStorageSwitchCourse(uint8_t course,uint8_t *scratch){
-    if(course>=6)return MM_ARCHIVE_SOURCE;
+    if(course>6)return MM_ARCHIVE_SOURCE;
     if(!MmArchiveRead(MM_CAMPAIGN_TABLE,scratch,64))return MM_ARCHIVE_IO;
-    if(boot_word32(scratch)!=0x50434d4dUL || boot_word32(scratch+4)!=1)return MM_ARCHIVE_HEADER;
+    if(boot_word32(scratch)!=0x50434d4dUL || boot_word32(scratch+4)!=2)return MM_ARCHIVE_HEADER;
     uint32_t crc=0xffffffffUL;
     for(uint16_t at=0;at<508;){
         uint8_t n=508-at>64?64:508-at;
@@ -136,7 +136,7 @@ uint8_t MmStorageSwitchCourse(uint8_t course,uint8_t *scratch){
     if(!MmArchiveRead(MM_CAMPAIGN_TABLE+508,scratch,4))return MM_ARCHIVE_IO;
     if((crc^0xffffffffUL)!=boot_word32(scratch))return MM_ARCHIVE_HEADER;
     if(!MmArchiveRead(MM_CAMPAIGN_TABLE+16+(uint16_t)course*12,scratch,12))return MM_ARCHIVE_IO;
-    uint32_t offset=MM_CAMPAIGN_IMAGES+(uint32_t)course*MM_CAMPAIGN_IMAGE_BYTES;
+    uint32_t offset=course==6?0:MM_CAMPAIGN_IMAGES+(uint32_t)course*MM_CAMPAIGN_IMAGE_BYTES;
     if(boot_word32(scratch)!=offset || boot_word32(scratch+4)!=MM_CAMPAIGN_IMAGE_BYTES)return MM_ARCHIVE_HEADER;
     uint32_t expected=boot_word32(scratch+8);crc=0xffffffffUL;
     for(uint16_t at=0;at<MM_CAMPAIGN_IMAGE_BYTES;at+=64){

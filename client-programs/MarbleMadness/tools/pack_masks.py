@@ -7,7 +7,8 @@ def generate(root,course):
  arrays={n:(bytes(map(int,v.split(','))) if v else b'') for n,v in re.findall(r'const uint8_t (\w+)\[\] PROGMEM=\{([\d,]*)\}',source)}
  cp=p.parent/'config.h';cfg=cp.with_name('config_source.h')
  if not cfg.exists():cfg.write_bytes(cp.read_bytes())
- config=cfg.read_text();split=int(re.search(r'DIRECT_GLYPH_SPLIT (\d+)',config)[1])*8
+ from tile_layout import generate as tile_layout
+ source,config=tile_layout(root,course,source,cfg.read_text(),arrays);split=int(re.search(r'DIRECT_GLYPH_SPLIT (\d+)',config)[1])*8
  colors=sorted((set(arrays['direct_pair_colors'])|set(arrays['direct_glyph_rows_a'])|set(arrays['direct_glyph_rows_b']))-{254})
  assert len(colors)<=15 and 255 not in colors
  palette=colors+[255];index={v:i for i,v in enumerate(palette)}
@@ -54,12 +55,18 @@ def generate(root,course):
  replacements['direct_pair_colors']=bytes(v for pair in pairs for v in pair)
  for name,data in replacements.items():source=re.sub(r'const uint8_t '+name+r'\[\] PROGMEM=\{[\d,]*\};',lambda _:array(name,data),source)
  font=[]
- for mask in arrays['direct_boot_font_masks']:
+ for mask in arrays['direct_boot_font_masks'][:len(arrays['direct_boot_font_chars'])*8]:
   for x in range(4):
    pair=(255 if mask&(128>>(x*2)) else 0,255 if mask&(64>>(x*2)) else 0)
    font.append(pairs.index(pair)*2)
  source+='\n'+array('direct_color_palette',palette+[0]*(16-len(palette)))+'\n'+array('direct_pair_base_keys',keys)+'\n'+array('direct_font_tiles',font)+'\n'
- config=re.sub(r'DIRECT_PAIR_BYTES \d+',f'DIRECT_PAIR_BYTES {len(pairs)*2}',config)+f'\n#define DIRECT_PAIR_OPAQUE_PAIRS {opaque}\n'
+ font_chars=arrays['direct_boot_font_chars'];loading=b' LOADING'
+ source+='\n'+array('direct_loading_indices',bytes(font_chars.index(ch)for ch in loading))+'\n'
+ source+='\n'+array('direct_font_pairs',bytes(pairs.index(pair)*2 for pair in((0,0),(0,255),(255,0),(255,255))))+'\n'
+ config=re.sub(r'DIRECT_VIEW_MAX (\d+)',lambda m:'DIRECT_VIEW_MAX '+str(int(m[1])+16),config)
+ config+=f'\n#define DIRECT_FONT_CHAR_COUNT {len(font_chars)}\n'
+ assert len(font_chars)<=39
+ config=re.sub(r'DIRECT_PAIR_BYTES \d+',f'DIRECT_PAIR_BYTES {len(pairs)*2}',config)+f'\n#define DIRECT_PAIR_OPAQUE_PAIRS {opaque}\n#define DIRECT_HUD_BLANK {len(arrays["direct_boot_font_chars"])*8-48}\n'
  block=bytearray(b'\xff'*12288)
  if course in (1,2,3,4,5):
   payload=bytearray();config+='\n#define MM_SPRITES_SPI 1\n'
@@ -72,7 +79,7 @@ def generate(root,course):
     at=mapping[g*8+r]*4;payload+=raw[at:at+4]
   for name in ('direct_world_map','direct_glyph_rows_a','direct_glyph_rows_b','direct_glyph_row_map'):
    source=re.sub(r'const uint8_t '+name+r'\[\] PROGMEM=\{[\d,]*\};','',source)
-  limit={2:67,3:92,4:104,5:76}.get(course,0)
+  limit={2:68,3:97,4:104,5:76}.get(course,0)
   if limit:
    offsets=list(map(int,re.search(r'const uint16_t direct_pose_offsets\[\] PROGMEM=\{([\d,]+)',source)[1].split(',')))
    def glyphs(pose):
@@ -99,30 +106,18 @@ def generate(root,course):
       if g not in priority:priority.append(g)
    if course==3:
     flat_priority=list(dict.fromkeys(arrays['direct_flat_cells'][2::3]))
-    priority=flat_priority+[g for g in priority if g not in flat_priority]
+    # The dense spring fields reuse these twelve even-aligned glyphs many
+    # times. Keep them ahead of the least-used marble rolls so they use the
+    # encoded flash/cache path instead of repeated SPI reads and raw merges.
+    spring_priority=list(dict.fromkeys(arrays['direct_spring_glyphs']))
+    frequent.update({g:8 for g in spring_priority})
+    hazard_priority=list(dict.fromkeys(g for frame in range(89,95) for g in glyphs(arrays['direct_actor_poses'][arrays['direct_actor_frames'][frame]+1])))
+    banner_priority=list(dict.fromkeys(g for frame in range(4,8) for flags in (2,3) for g in glyphs(arrays['direct_actor_poses'][arrays['direct_actor_frames'][frame]+flags])))
+    marble_priority=list(dict.fromkeys(g for roll in range(8) for seat in range(2) for g in glyphs(seat*8+roll)))
+    fixed=list(dict.fromkeys(hazard_priority+banner_priority+marble_priority+spring_priority))
+    priority=fixed+[g for g in priority if g not in fixed]
    selected=priority[:limit]
-   if course==3:
-    # High-entropy flat glyphs cost no less as rows. Retain those raw,
-    # then spend at most512 bytes on other expensive-to-compress hot glyphs.
-    raw_selected=flat_priority[:];remaining=[g for g in selected if g not in raw_selected]
-    sprite_at=len(arrays['direct_world_map'])
-    rowsets={g:set(bytes(payload[sprite_at+g*32+i:sprite_at+g*32+i+4])for i in range(0,32,4))for g in remaining}
-    initial=32*len(raw_selected)+8*len(remaining)+4*len(set().union(*(rowsets[g]for g in remaining)))
-    size=initial
-    while remaining:
-     refs=Counter(row for g in remaining for row in rowsets[g]);choices=[]
-     for g in remaining:
-      delta=24-4*sum(refs[row]==1 for row in rowsets[g])
-      if size+delta<=initial+512:choices.append(((100000 if delta<=0 else 0)+(frequent[g]+1)/max(1,delta),-delta,g,delta))
-     if not choices:break
-     _,_,g,delta=max(choices);raw_selected.append(g);remaining.remove(g);size+=delta
-    selected=raw_selected+remaining
    cache_map=bytes(selected.index(g) if g in selected else 255 for g in range(len(masks)//8))
-   if course==3:
-    flat_ids=sorted(set(arrays['direct_flat_cells'][2::3]))
-    assert all(g in selected for g in flat_ids)
-    # Flatten cells share the common cache. Decode odd pixel boundaries
-    # rather than retain a duplicate 768-byte raw copy in application flash.
    # The immutable SPI block retains every glyph; this flash cache only
    # removes transfers for the busiest enemy poses and marble rolls.
    start=len(arrays['direct_world_map']);cached=b''.join(payload[start+g*32:start+(g+1)*32] for g in selected)
@@ -131,6 +126,7 @@ def generate(root,course):
     source+='\n'+array('direct_flash_glyph_map',cache_map)+'\n'+array('direct_flash_glyphs',cached)+'\n'
     assert len(priority)<=limit,'Every admitted C4 glyph must fit the flash cache'
    else:
+    raw_cached=cached
     encoded=bytearray()
     for value in cached:
      lo,hi=value&15,value>>4
@@ -141,29 +137,57 @@ def generate(root,course):
      encoded.append(code)
     cached=bytes(encoded)
     decode=bytearray([255]*128)
+    if course==3:
+     # Uncached even-aligned cells use the same encoded assembly path after
+     # one SPI read. Odd-aligned cells must also decode every possible code,
+     # including colors absent from the smaller resident flash cache.
+     assert len(pairs)*2<=128
+     for code in range(128):
+      decode[code]=(keys[code//2] if code//2<len(keys) else 255) if not code&1 else 255 if code>=63 else ((code>>2)|240) if code&2 else ((code>>2)<<4)|15
     for code in cached:
      assert code<128
      decode[code]=keys[code//2] if not code&1 else 255 if code==63 else ((code>>2)|240) if code&2 else ((code>>2)<<4)|15
     if course==3:
-     prefix=len(raw_selected);suffix=cached[prefix*32:]
-     bb=list(dict.fromkeys(suffix[i:i+4]for i in range(0,len(suffix),4)));assert len(bb)<=256
-     rowmap=bytes(bb.index(suffix[i:i+4])for i in range(0,len(suffix),4))
-     source+='\n'+array('direct_flash_glyph_map',cache_map)+'\n'+array('direct_flash_raw_prefix',cached[:prefix*32])+'\n'+array('direct_flash_glyph_row_map',rowmap)+'\n'+array('direct_flash_rows_b',b''.join(bb))+'\n'+array('direct_glyph_decode',decode)+'\n'
-     config+=f'#define DIRECT_FLASH_ROW_CACHE {prefix}\n'
-    elif course==5:
+     # Two raw-row dictionaries let the ASM blitter read either pixel parity
+     # directly from flash, without staging or decoding a 32-byte glyph.
      choices=[]
-     for cut0 in range(1,len(cached)//32):
-      aa=list(dict.fromkeys(cached[i:i+4]for i in range(0,cut0*32,4)))
+     for cut0 in range(1,len(raw_cached)//32):
+      aa=list(dict.fromkeys(raw_cached[i:i+4]for i in range(0,cut0*32,4)))
+      bb=list(dict.fromkeys(raw_cached[i:i+4]for i in range(cut0*32,len(raw_cached),4)))
+      if len(aa)<=256 and len(bb)<=256:choices.append((4*(len(aa)+len(bb)),cut0,aa,bb))
+     _,cut0,aa,bb=min(choices,key=lambda row:row[0])
+     rowmap=bytes((aa if i<cut0*32 else bb).index(raw_cached[i:i+4])for i in range(0,len(raw_cached),4))
+     source+='\n'+array('direct_flash_glyph_map',cache_map)+'\n'+array('direct_flash_glyph_row_map',rowmap)+'\n'+array('direct_flash_rows_a',b''.join(aa))+'\n'+array('direct_flash_rows_b',b''.join(bb))+'\n'+array('direct_glyph_decode',decode)+'\n'
+     config+=f'#define DIRECT_FLASH_ROW_CACHE {cut0}\n#define DIRECT_FLASH_RAW_ROWS 1\n'
+    elif course==5:
+     prefix=16;source+='\n'+array('direct_flash_raw_prefix',cached[:prefix*32])+'\n';config+=f'#define DIRECT_FLASH_RAW_PREFIX {prefix}\n'
+     choices=[]
+     for cut0 in range(prefix+1,len(cached)//32):
+      aa=list(dict.fromkeys(cached[i:i+4]for i in range(prefix*32,cut0*32,4)))
       bb=list(dict.fromkeys(cached[i:i+4]for i in range(cut0*32,len(cached),4)))
       if len(aa)<=256 and len(bb)<=256:choices.append((4*(len(aa)+len(bb)),cut0,aa,bb))
      _,cut0,aa,bb=min(choices,key=lambda row:row[0])
-     rowmap=bytes((aa if i<cut0*32 else bb).index(cached[i:i+4])for i in range(0,len(cached),4))
+     rowmap=bytes(prefix*8)+bytes((aa if i<cut0*32 else bb).index(cached[i:i+4])for i in range(prefix*32,len(cached),4))
      source+='\n'+array('direct_flash_glyph_map',cache_map)+'\n'+array('direct_flash_glyph_row_map',rowmap)+'\n'+array('direct_flash_rows_a',b''.join(aa))+'\n'+array('direct_flash_rows_b',b''.join(bb))+'\n'+array('direct_glyph_decode',decode)+'\n'
      config+=f'#define DIRECT_FLASH_ROW_CACHE {cut0}\n'
     else:
      source+='\n'+array('direct_flash_glyph_map',cache_map)+'\n'+array('direct_flash_glyphs',cached)+'\n'+array('direct_glyph_decode',decode)+'\n'
    config+='#define DIRECT_FLASH_GLYPHS 1\n'
    if course!=4:config+='#define DIRECT_ENCODED_GLYPHS 1\n'
+  if course==3:
+   # Store the authoritative SPI glyphs in pixel-pair codes too. This costs
+   # no additional SRAM/flash and avoids raw per-pixel merging on cache misses.
+   start=len(arrays['direct_world_map'])
+   for at in range(start,len(payload)):
+    value=payload[at];lo,hi=value&15,value>>4
+    payload[at]=63 if lo==hi==15 else (hi<<2)|1 if lo==15 else (lo<<2)|3 if hi==15 else pairs.index((palette[lo],palette[hi]))*2
+   config+='#define DIRECT_SPI_ENCODED_GLYPHS 1\n'
+   hashed=[15]*32
+   for i,color in enumerate(palette):
+    h=(color^(color>>4))&31
+    assert hashed[h]==15 or hashed[h]==i,('RGB palette hash collision',color)
+    hashed[h]=i
+   source+='\n'+array('direct_rgb_indices',hashed).replace('[] PROGMEM','[] PROGMEM __attribute__((aligned(32)))')+'\n'
   if course==5:
    at=len(arrays['direct_world_map']);raw=bytes(payload[at:]);rows=list(dict.fromkeys(raw[i:i+4]for i in range(0,len(raw),4)))
    assert len(rows)<16384

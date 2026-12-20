@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "cases": 120,
+  "courses": [
+    {
+      "course": 1,
+      "cases": 24,
+      "elf_sha256": "dec1dbf882b8986fdcad3bd816ffef4f7819960c4fedb48c4ea711ddd6250ded"
+    },
+    {
+      "course": 2,
+      "cases": 24,
+      "elf_sha256": "2af1b1b1412e3b174817c3983f775c46a8bfc1a7bb932db9c5bca43932ab8ee0"
+    },
+    {
+      "course": 3,
+      "cases": 24,
+      "elf_sha256": "8c13f7932b4545509399756d42438da7d7347b4f874b3bad54b85c7aa66d71c1"
+    },
+    {
+      "course": 4,
+      "cases": 24,
+      "elf_sha256": "d37cff29817bd94e64e421bbb43938bc4fd475feaa394cdbf64e01ca141170fb"
+    },
+    {
+      "course": 5,
+      "cases": 24,
+      "elf_sha256": "54ccbde68c2324b618b74f30207bce9bd2af9b5eb61d7b06762f24aad3cdfafa"
+    }
+  ],
+  "scope": "Compare cached map restoration with a full refresh on linked AVR renderer code."
+}

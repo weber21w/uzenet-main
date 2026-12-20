@@ -1,0 +1,46 @@
+{
+  "sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+  "bytes": 1006592,
+  "single_uze": true,
+  "width": 224,
+  "height": 160,
+  "local_players": 2,
+  "online_implemented": true,
+  "online_software_fixture_tested": true,
+  "full_game_complete": false,
+  "physical_hardware_tested": false,
+  "physical_audio_tested": false,
+  "live_uzenet_tested": false,
+  "source_zip_sha256": "f075ee3f338bc5d2e5b824115375899aee680ff53e85d6ca5411e85f80eb8bba",
+  "program_bytes": [
+    54126,
+    60510,
+    61304,
+    61424,
+    61258,
+    61006
+  ],
+  "static_sram_bytes": [
+    3695,
+    3690,
+    3690,
+    3721,
+    3738,
+    3690
+  ],
+  "ram_tile_slots": [
+    39,
+    39,
+    46,
+    51,
+    39,
+    39
+  ],
+  "qualification": "campaign-20261220/validation.json",
+  "remaining_work": [
+    "Physical Uzebox, SPI RAM and audio listening",
+    "Two physical consoles over the live Uzenet service",
+    "One consecutive legal controller-driven six-course campaign",
+    "Full two-player controller routes through Beginner, Intermediate, Aerial and Ultimate"
+  ]
+}

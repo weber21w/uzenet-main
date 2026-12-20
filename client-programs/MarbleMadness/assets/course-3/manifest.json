@@ -1,10 +1,10 @@
 {
   "course": 3,
   "height": 992,
-  "bank_cut": 75,
+  "bank_cut": 72,
   "bank_tiles": [
-    212,
-    139
+    202,
+    152
   ],
   "unique_tiles": 311,
   "pairs": 36,
@@ -67,5 +67,6 @@
     "experiments/effects_v1/assets/course-3/direct_actor_poses.bin": "5f63f00cfe9847989dd9eba9ac207da7ef42e6a2af3dbb80cf670d95db3e5bd3",
     "experiments/effects_v1/assets/course-3/tiles.S": "50548318092df2e4ac7b51eb7a72de15cf3d900bd111426b043d642c79308a82",
     "experiments/effects_v1/assets/course-3/direct_flat_cells.bin": "ac917c3cb2e1ea98755962f9a3239b4949701d1ca305e6ef58e75c87fa55fa89"
-  }
+  },
+  "ram_tile_slots": 51
 }

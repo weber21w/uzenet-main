@@ -52,6 +52,18 @@ MmDirectCopyCachedTile:
  pop r17
  ret
 #else
+#ifdef DIRECT_FLASH_RAW_PREFIX
+ cpi r22,DIRECT_FLASH_RAW_PREFIX
+ brsh 9f
+ ldi r18,32
+ mul r22,r18
+ movw r22,r0
+ clr r1
+ subi r22,lo8(-(direct_flash_raw_prefix))
+ sbci r23,hi8(-(direct_flash_raw_prefix))
+ jmp MmDirectCopyTile
+9:
+#endif
  push r28
  push r29
  movw r26,r24

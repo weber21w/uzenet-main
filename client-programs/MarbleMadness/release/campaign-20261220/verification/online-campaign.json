@@ -1,0 +1,9956 @@
+{
+  "passed": true,
+  "error": null,
+  "scope": "Paired AVR course fences, checked SD handoffs, final restart and rejoin.\n\nTerminal race states, GPIO entry and UART delivery are explicit fixtures.\nCanonical states and peer checksums, actual loader images, CRCs and barriers\nrun on the delivered AVR ROM. This is not a controller campaign playthrough.\n",
+  "rom_sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+  "emulator_sha256": "c07331b16c6abcfeaee2a835871d905456aae441deda579acb5c62b0e0fb7989",
+  "rows": [
+    {
+      "field": 0,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 2,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 3,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 4,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 5,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 6,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 7,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 8,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 9,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 10,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 11,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 12,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 13,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 14,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 15,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 16,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 17,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 18,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 19,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 20,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 21,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 22,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 23,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 24,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 25,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 26,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 27,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 28,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 29,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 30,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 31,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 32,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 33,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 34,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 35,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 36,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 37,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 38,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 39,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 40,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 41,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 42,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 43,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 44,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 45,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 46,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 47,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 48,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 49,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 50,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 51,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 52,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 53,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 54,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 55,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 56,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 57,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 58,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 59,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 60,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 61,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 62,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 63,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 64,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 65,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 66,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 67,
+      "stage": "campaign",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 68,
+      "stage": "campaign",
+      "frames": [
+        1,
+        0
+      ]
+    },
+    {
+      "field": 69,
+      "stage": "campaign",
+      "frames": [
+        1,
+        1
+      ]
+    },
+    {
+      "field": 70,
+      "stage": "campaign",
+      "frames": [
+        2,
+        1
+      ]
+    },
+    {
+      "field": 71,
+      "stage": "campaign",
+      "frames": [
+        2,
+        2
+      ]
+    },
+    {
+      "field": 72,
+      "stage": "campaign",
+      "frames": [
+        3,
+        2
+      ]
+    },
+    {
+      "field": 73,
+      "stage": "campaign",
+      "frames": [
+        3,
+        3
+      ]
+    },
+    {
+      "field": 74,
+      "stage": "campaign",
+      "frames": [
+        4,
+        3
+      ]
+    },
+    {
+      "field": 75,
+      "stage": "campaign",
+      "frames": [
+        4,
+        4
+      ]
+    },
+    {
+      "field": 76,
+      "stage": "campaign",
+      "frames": [
+        5,
+        4
+      ]
+    },
+    {
+      "field": 77,
+      "stage": "campaign",
+      "frames": [
+        5,
+        5
+      ]
+    },
+    {
+      "field": 78,
+      "stage": "campaign",
+      "frames": [
+        6,
+        5
+      ]
+    },
+    {
+      "field": 79,
+      "stage": "campaign",
+      "frames": [
+        6,
+        6
+      ]
+    },
+    {
+      "field": 80,
+      "stage": "campaign",
+      "frames": [
+        7,
+        6
+      ]
+    },
+    {
+      "field": 81,
+      "stage": "campaign",
+      "frames": [
+        7,
+        7
+      ]
+    },
+    {
+      "field": 82,
+      "stage": "campaign",
+      "frames": [
+        8,
+        7
+      ]
+    },
+    {
+      "field": 83,
+      "stage": "campaign",
+      "frames": [
+        8,
+        8
+      ]
+    },
+    {
+      "field": 84,
+      "stage": "campaign",
+      "frames": [
+        9,
+        8
+      ]
+    },
+    {
+      "field": 85,
+      "stage": "campaign",
+      "frames": [
+        9,
+        9
+      ]
+    },
+    {
+      "field": 86,
+      "stage": "campaign",
+      "frames": [
+        10,
+        9
+      ]
+    },
+    {
+      "field": 87,
+      "stage": "campaign",
+      "frames": [
+        10,
+        10
+      ]
+    },
+    {
+      "field": 88,
+      "stage": "campaign",
+      "frames": [
+        11,
+        10
+      ]
+    },
+    {
+      "field": 89,
+      "stage": "campaign",
+      "frames": [
+        11,
+        11
+      ]
+    },
+    {
+      "field": 90,
+      "stage": "campaign",
+      "frames": [
+        12,
+        11
+      ]
+    },
+    {
+      "field": 91,
+      "stage": "campaign",
+      "frames": [
+        12,
+        12
+      ]
+    },
+    {
+      "field": 92,
+      "stage": "campaign",
+      "frames": [
+        13,
+        12
+      ]
+    },
+    {
+      "field": 93,
+      "stage": "campaign",
+      "frames": [
+        13,
+        13
+      ]
+    },
+    {
+      "field": 94,
+      "stage": "campaign",
+      "frames": [
+        14,
+        13
+      ]
+    },
+    {
+      "field": 95,
+      "stage": "campaign",
+      "frames": [
+        14,
+        14
+      ]
+    },
+    {
+      "field": 96,
+      "stage": "campaign",
+      "frames": [
+        15,
+        14
+      ]
+    },
+    {
+      "field": 97,
+      "stage": "campaign",
+      "frames": [
+        15,
+        15
+      ]
+    },
+    {
+      "field": 98,
+      "stage": "campaign",
+      "frames": [
+        16,
+        15
+      ]
+    },
+    {
+      "field": 99,
+      "stage": "campaign",
+      "frames": [
+        16,
+        16
+      ]
+    },
+    {
+      "field": 100,
+      "stage": "campaign",
+      "frames": [
+        17,
+        16
+      ]
+    },
+    {
+      "field": 101,
+      "stage": "campaign",
+      "frames": [
+        17,
+        17
+      ]
+    },
+    {
+      "field": 102,
+      "stage": "campaign",
+      "frames": [
+        18,
+        17
+      ]
+    },
+    {
+      "field": 103,
+      "stage": "campaign",
+      "frames": [
+        18,
+        18
+      ]
+    },
+    {
+      "field": 104,
+      "stage": "campaign",
+      "frames": [
+        19,
+        18
+      ]
+    },
+    {
+      "field": 105,
+      "stage": "campaign",
+      "frames": [
+        19,
+        19
+      ]
+    },
+    {
+      "field": 106,
+      "stage": "campaign",
+      "frames": [
+        20,
+        19
+      ]
+    },
+    {
+      "field": 107,
+      "stage": "campaign",
+      "frames": [
+        20,
+        20
+      ]
+    },
+    {
+      "field": 108,
+      "stage": "campaign",
+      "frames": [
+        21,
+        20
+      ]
+    },
+    {
+      "field": 109,
+      "stage": "campaign",
+      "frames": [
+        21,
+        21
+      ]
+    },
+    {
+      "field": 110,
+      "stage": "campaign",
+      "frames": [
+        22,
+        21
+      ]
+    },
+    {
+      "field": 111,
+      "stage": "campaign",
+      "frames": [
+        22,
+        22
+      ]
+    },
+    {
+      "field": 112,
+      "stage": "campaign",
+      "frames": [
+        23,
+        22
+      ]
+    },
+    {
+      "field": 113,
+      "stage": "campaign",
+      "frames": [
+        23,
+        23
+      ]
+    },
+    {
+      "field": 114,
+      "stage": "campaign",
+      "frames": [
+        24,
+        23
+      ]
+    },
+    {
+      "field": 115,
+      "stage": "campaign",
+      "frames": [
+        24,
+        24
+      ]
+    },
+    {
+      "field": 116,
+      "stage": "campaign",
+      "frames": [
+        25,
+        24
+      ]
+    },
+    {
+      "field": 117,
+      "stage": "campaign",
+      "frames": [
+        25,
+        25
+      ]
+    },
+    {
+      "field": 118,
+      "stage": "campaign",
+      "frames": [
+        26,
+        25
+      ]
+    },
+    {
+      "field": 119,
+      "stage": "campaign",
+      "frames": [
+        26,
+        26
+      ]
+    },
+    {
+      "field": 120,
+      "stage": "campaign",
+      "frames": [
+        27,
+        26
+      ]
+    },
+    {
+      "field": 121,
+      "stage": "campaign",
+      "frames": [
+        27,
+        27
+      ]
+    },
+    {
+      "field": 122,
+      "stage": "campaign",
+      "frames": [
+        28,
+        27
+      ]
+    },
+    {
+      "field": 123,
+      "stage": "campaign",
+      "frames": [
+        28,
+        28
+      ]
+    },
+    {
+      "field": 124,
+      "stage": "campaign",
+      "frames": [
+        29,
+        28
+      ]
+    },
+    {
+      "field": 125,
+      "stage": "campaign",
+      "frames": [
+        29,
+        29
+      ]
+    },
+    {
+      "field": 126,
+      "stage": "campaign",
+      "frames": [
+        30,
+        29
+      ]
+    },
+    {
+      "field": 127,
+      "stage": "campaign",
+      "frames": [
+        30,
+        30
+      ]
+    },
+    {
+      "field": 128,
+      "stage": "campaign",
+      "frames": [
+        31,
+        30
+      ]
+    },
+    {
+      "field": 129,
+      "stage": "campaign",
+      "frames": [
+        31,
+        31
+      ]
+    },
+    {
+      "field": 130,
+      "stage": "campaign",
+      "frames": [
+        32,
+        31
+      ]
+    },
+    {
+      "field": 131,
+      "stage": "campaign",
+      "frames": [
+        32,
+        32
+      ]
+    },
+    {
+      "field": 132,
+      "stage": "campaign",
+      "frames": [
+        33,
+        32
+      ]
+    },
+    {
+      "field": 133,
+      "stage": "campaign",
+      "frames": [
+        33,
+        33
+      ]
+    },
+    {
+      "field": 134,
+      "stage": "campaign",
+      "frames": [
+        34,
+        33
+      ]
+    },
+    {
+      "field": 135,
+      "stage": "campaign",
+      "frames": [
+        34,
+        34
+      ]
+    },
+    {
+      "field": 136,
+      "stage": "campaign",
+      "frames": [
+        35,
+        34
+      ]
+    },
+    {
+      "field": 137,
+      "stage": "campaign",
+      "frames": [
+        35,
+        35
+      ]
+    },
+    {
+      "field": 138,
+      "stage": "campaign",
+      "frames": [
+        36,
+        35
+      ]
+    },
+    {
+      "field": 139,
+      "stage": "campaign",
+      "frames": [
+        36,
+        36
+      ]
+    },
+    {
+      "field": 140,
+      "stage": "campaign",
+      "frames": [
+        37,
+        36
+      ]
+    },
+    {
+      "field": 141,
+      "stage": "campaign",
+      "frames": [
+        37,
+        37
+      ]
+    },
+    {
+      "field": 142,
+      "stage": "campaign",
+      "frames": [
+        38,
+        37
+      ]
+    },
+    {
+      "field": 143,
+      "stage": "campaign",
+      "frames": [
+        38,
+        38
+      ]
+    },
+    {
+      "field": 144,
+      "stage": "campaign",
+      "frames": [
+        39,
+        38
+      ]
+    },
+    {
+      "field": 145,
+      "stage": "campaign",
+      "frames": [
+        39,
+        39
+      ]
+    },
+    {
+      "field": 146,
+      "stage": "campaign",
+      "frames": [
+        40,
+        39
+      ]
+    },
+    {
+      "field": 147,
+      "stage": "campaign",
+      "frames": [
+        40,
+        40
+      ]
+    },
+    {
+      "field": 148,
+      "stage": "campaign",
+      "frames": [
+        41,
+        40
+      ]
+    },
+    {
+      "field": 149,
+      "stage": "campaign",
+      "frames": [
+        41,
+        41
+      ]
+    },
+    {
+      "field": 150,
+      "stage": "campaign",
+      "frames": [
+        42,
+        41
+      ]
+    },
+    {
+      "field": 151,
+      "stage": "campaign",
+      "frames": [
+        42,
+        42
+      ]
+    },
+    {
+      "field": 152,
+      "stage": "campaign",
+      "frames": [
+        43,
+        42
+      ]
+    },
+    {
+      "field": 153,
+      "stage": "campaign",
+      "frames": [
+        43,
+        43
+      ]
+    },
+    {
+      "field": 154,
+      "stage": "campaign",
+      "frames": [
+        44,
+        43
+      ]
+    },
+    {
+      "field": 155,
+      "stage": "campaign",
+      "frames": [
+        44,
+        44
+      ]
+    },
+    {
+      "field": 156,
+      "stage": "campaign",
+      "frames": [
+        45,
+        44
+      ]
+    },
+    {
+      "field": 157,
+      "stage": "campaign",
+      "frames": [
+        45,
+        45
+      ]
+    },
+    {
+      "field": 158,
+      "stage": "campaign",
+      "frames": [
+        46,
+        45
+      ]
+    },
+    {
+      "field": 159,
+      "stage": "campaign",
+      "frames": [
+        46,
+        46
+      ]
+    },
+    {
+      "field": 160,
+      "stage": "campaign",
+      "frames": [
+        47,
+        46
+      ]
+    },
+    {
+      "field": 161,
+      "stage": "campaign",
+      "frames": [
+        47,
+        47
+      ]
+    },
+    {
+      "field": 162,
+      "stage": "campaign",
+      "frames": [
+        48,
+        47
+      ]
+    },
+    {
+      "field": 163,
+      "stage": "campaign",
+      "frames": [
+        48,
+        48
+      ]
+    },
+    {
+      "field": 164,
+      "stage": "campaign",
+      "frames": [
+        49,
+        48
+      ]
+    },
+    {
+      "field": 165,
+      "stage": "campaign",
+      "frames": [
+        49,
+        49
+      ]
+    },
+    {
+      "field": 166,
+      "stage": "campaign",
+      "frames": [
+        50,
+        49
+      ]
+    },
+    {
+      "field": 167,
+      "stage": "campaign",
+      "frames": [
+        50,
+        50
+      ]
+    },
+    {
+      "field": 168,
+      "stage": "campaign",
+      "frames": [
+        51,
+        50
+      ]
+    },
+    {
+      "field": 169,
+      "stage": "campaign",
+      "frames": [
+        51,
+        51
+      ]
+    },
+    {
+      "field": 170,
+      "stage": "campaign",
+      "frames": [
+        52,
+        51
+      ]
+    },
+    {
+      "field": 171,
+      "stage": "campaign",
+      "frames": [
+        52,
+        52
+      ]
+    },
+    {
+      "field": 172,
+      "stage": "campaign",
+      "frames": [
+        53,
+        52
+      ]
+    },
+    {
+      "field": 173,
+      "stage": "campaign",
+      "frames": [
+        53,
+        53
+      ]
+    },
+    {
+      "field": 174,
+      "stage": "campaign",
+      "frames": [
+        54,
+        53
+      ]
+    },
+    {
+      "field": 175,
+      "stage": "campaign",
+      "frames": [
+        54,
+        54
+      ]
+    },
+    {
+      "field": 176,
+      "stage": "campaign",
+      "frames": [
+        55,
+        54
+      ]
+    },
+    {
+      "field": 177,
+      "stage": "campaign",
+      "frames": [
+        55,
+        55
+      ]
+    },
+    {
+      "field": 178,
+      "stage": "campaign",
+      "frames": [
+        56,
+        55
+      ]
+    },
+    {
+      "field": 179,
+      "stage": "campaign",
+      "frames": [
+        56,
+        56
+      ]
+    },
+    {
+      "field": 180,
+      "stage": "campaign",
+      "frames": [
+        57,
+        56
+      ]
+    },
+    {
+      "field": 181,
+      "stage": "campaign",
+      "frames": [
+        57,
+        57
+      ]
+    },
+    {
+      "field": 182,
+      "stage": "campaign",
+      "frames": [
+        58,
+        57
+      ]
+    },
+    {
+      "field": 183,
+      "stage": "campaign",
+      "frames": [
+        58,
+        58
+      ]
+    },
+    {
+      "field": 184,
+      "stage": "campaign",
+      "frames": [
+        59,
+        58
+      ]
+    },
+    {
+      "field": 185,
+      "stage": "campaign",
+      "frames": [
+        59,
+        59
+      ]
+    },
+    {
+      "field": 186,
+      "stage": "campaign",
+      "frames": [
+        60,
+        59
+      ]
+    },
+    {
+      "field": 187,
+      "stage": "campaign",
+      "frames": [
+        60,
+        60
+      ]
+    },
+    {
+      "field": 188,
+      "stage": "campaign",
+      "frames": [
+        61,
+        60
+      ]
+    },
+    {
+      "field": 189,
+      "stage": "campaign",
+      "frames": [
+        61,
+        61
+      ]
+    },
+    {
+      "field": 190,
+      "stage": "campaign",
+      "frames": [
+        62,
+        61
+      ]
+    },
+    {
+      "field": 191,
+      "stage": "campaign",
+      "frames": [
+        62,
+        62
+      ]
+    },
+    {
+      "field": 192,
+      "stage": "campaign",
+      "frames": [
+        63,
+        62
+      ]
+    },
+    {
+      "field": 193,
+      "stage": "campaign",
+      "frames": [
+        63,
+        63
+      ]
+    },
+    {
+      "field": 194,
+      "stage": "campaign",
+      "frames": [
+        64,
+        63
+      ]
+    },
+    {
+      "field": 195,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 196,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 197,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 198,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 199,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 200,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 201,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 202,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 203,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 204,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 205,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 206,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 207,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 208,
+      "stage": "campaign",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 209,
+      "stage": "campaign",
+      "frames": [
+        65,
+        64
+      ]
+    },
+    {
+      "field": 210,
+      "stage": "campaign",
+      "frames": [
+        65,
+        65
+      ]
+    },
+    {
+      "field": 211,
+      "stage": "campaign",
+      "frames": [
+        65,
+        65
+      ]
+    },
+    {
+      "field": 212,
+      "stage": "campaign",
+      "frames": [
+        65,
+        65
+      ]
+    },
+    {
+      "field": 213,
+      "stage": "campaign",
+      "frames": [
+        65,
+        65
+      ]
+    },
+    {
+      "field": 214,
+      "stage": "campaign",
+      "frames": [
+        65,
+        65
+      ]
+    },
+    {
+      "field": 215,
+      "stage": "campaign",
+      "frames": [
+        65,
+        65
+      ]
+    },
+    {
+      "field": 216,
+      "stage": "campaign",
+      "frames": [
+        65,
+        65
+      ]
+    },
+    {
+      "field": 217,
+      "stage": "campaign",
+      "frames": [
+        65,
+        66
+      ]
+    },
+    {
+      "field": 218,
+      "stage": "campaign",
+      "frames": [
+        65,
+        66
+      ]
+    },
+    {
+      "field": 219,
+      "stage": "campaign",
+      "frames": [
+        65,
+        67
+      ]
+    },
+    {
+      "field": 220,
+      "stage": "campaign",
+      "frames": [
+        66,
+        67
+      ]
+    },
+    {
+      "field": 221,
+      "stage": "campaign",
+      "frames": [
+        66,
+        68
+      ]
+    },
+    {
+      "field": 222,
+      "stage": "campaign",
+      "frames": [
+        67,
+        68
+      ]
+    },
+    {
+      "field": 223,
+      "stage": "campaign",
+      "frames": [
+        67,
+        69
+      ]
+    },
+    {
+      "field": 224,
+      "stage": "campaign",
+      "frames": [
+        68,
+        69
+      ]
+    },
+    {
+      "field": 225,
+      "stage": "campaign",
+      "frames": [
+        68,
+        70
+      ]
+    },
+    {
+      "field": 226,
+      "stage": "campaign",
+      "frames": [
+        69,
+        70
+      ]
+    },
+    {
+      "field": 227,
+      "stage": "campaign",
+      "frames": [
+        69,
+        71
+      ]
+    },
+    {
+      "field": 228,
+      "stage": "campaign",
+      "frames": [
+        70,
+        71
+      ]
+    },
+    {
+      "field": 229,
+      "stage": "campaign",
+      "frames": [
+        70,
+        72
+      ]
+    },
+    {
+      "field": 230,
+      "stage": "campaign",
+      "frames": [
+        71,
+        72
+      ]
+    },
+    {
+      "field": 231,
+      "stage": "campaign",
+      "frames": [
+        71,
+        73
+      ]
+    },
+    {
+      "field": 232,
+      "stage": "campaign",
+      "frames": [
+        72,
+        73
+      ]
+    },
+    {
+      "field": 233,
+      "stage": "campaign",
+      "frames": [
+        72,
+        74
+      ]
+    },
+    {
+      "field": 234,
+      "stage": "campaign",
+      "frames": [
+        73,
+        74
+      ]
+    },
+    {
+      "field": 235,
+      "stage": "campaign",
+      "frames": [
+        73,
+        75
+      ]
+    },
+    {
+      "field": 236,
+      "stage": "campaign",
+      "frames": [
+        74,
+        75
+      ]
+    },
+    {
+      "field": 237,
+      "stage": "campaign",
+      "frames": [
+        74,
+        76
+      ]
+    },
+    {
+      "field": 238,
+      "stage": "campaign",
+      "frames": [
+        75,
+        76
+      ]
+    },
+    {
+      "field": 239,
+      "stage": "campaign",
+      "frames": [
+        75,
+        77
+      ]
+    },
+    {
+      "field": 240,
+      "stage": "campaign",
+      "frames": [
+        76,
+        77
+      ]
+    },
+    {
+      "field": 241,
+      "stage": "campaign",
+      "frames": [
+        76,
+        78
+      ]
+    },
+    {
+      "field": 242,
+      "stage": "campaign",
+      "frames": [
+        77,
+        78
+      ]
+    },
+    {
+      "field": 243,
+      "stage": "campaign",
+      "frames": [
+        77,
+        79
+      ]
+    },
+    {
+      "field": 244,
+      "stage": "campaign",
+      "frames": [
+        78,
+        79
+      ]
+    },
+    {
+      "field": 245,
+      "stage": "campaign",
+      "frames": [
+        78,
+        80
+      ]
+    },
+    {
+      "field": 246,
+      "stage": "campaign",
+      "frames": [
+        79,
+        80
+      ]
+    },
+    {
+      "field": 247,
+      "stage": "campaign",
+      "frames": [
+        79,
+        81
+      ]
+    },
+    {
+      "field": 248,
+      "stage": "campaign",
+      "frames": [
+        80,
+        81
+      ]
+    },
+    {
+      "field": 249,
+      "stage": "campaign",
+      "frames": [
+        80,
+        82
+      ]
+    },
+    {
+      "field": 250,
+      "stage": "campaign",
+      "frames": [
+        80,
+        82
+      ]
+    },
+    {
+      "field": 251,
+      "stage": "campaign",
+      "frames": [
+        80,
+        83
+      ]
+    },
+    {
+      "field": 252,
+      "stage": "campaign",
+      "frames": [
+        80,
+        83
+      ]
+    },
+    {
+      "field": 253,
+      "stage": "campaign",
+      "frames": [
+        80,
+        84
+      ]
+    },
+    {
+      "field": 254,
+      "stage": "campaign",
+      "frames": [
+        80,
+        84
+      ]
+    },
+    {
+      "field": 255,
+      "stage": "campaign",
+      "frames": [
+        80,
+        85
+      ]
+    },
+    {
+      "field": 256,
+      "stage": "campaign",
+      "frames": [
+        80,
+        85
+      ]
+    },
+    {
+      "field": 257,
+      "stage": "campaign",
+      "frames": [
+        80,
+        85
+      ]
+    },
+    {
+      "field": 258,
+      "stage": "campaign",
+      "frames": [
+        80,
+        85
+      ]
+    },
+    {
+      "field": 259,
+      "stage": "campaign",
+      "frames": [
+        80,
+        85
+      ]
+    },
+    {
+      "field": 260,
+      "stage": "campaign",
+      "frames": [
+        80,
+        85
+      ]
+    },
+    {
+      "field": 261,
+      "stage": "campaign",
+      "frames": [
+        80,
+        85
+      ]
+    },
+    {
+      "field": 262,
+      "stage": "campaign",
+      "frames": [
+        80,
+        85
+      ]
+    },
+    {
+      "field": 263,
+      "stage": "campaign",
+      "frames": [
+        80,
+        85
+      ]
+    },
+    {
+      "field": 264,
+      "stage": "campaign",
+      "frames": [
+        81,
+        85
+      ]
+    },
+    {
+      "field": 265,
+      "stage": "campaign",
+      "frames": [
+        81,
+        85
+      ]
+    },
+    {
+      "field": 266,
+      "stage": "campaign",
+      "frames": [
+        82,
+        85
+      ]
+    },
+    {
+      "field": 267,
+      "stage": "campaign",
+      "frames": [
+        82,
+        85
+      ]
+    },
+    {
+      "field": 268,
+      "stage": "campaign",
+      "frames": [
+        83,
+        85
+      ]
+    },
+    {
+      "field": 269,
+      "stage": "campaign",
+      "frames": [
+        83,
+        86
+      ]
+    },
+    {
+      "field": 270,
+      "stage": "campaign",
+      "frames": [
+        84,
+        86
+      ]
+    },
+    {
+      "field": 271,
+      "stage": "campaign",
+      "frames": [
+        84,
+        87
+      ]
+    },
+    {
+      "field": 272,
+      "stage": "campaign",
+      "frames": [
+        85,
+        87
+      ]
+    },
+    {
+      "field": 273,
+      "stage": "campaign",
+      "frames": [
+        85,
+        88
+      ]
+    },
+    {
+      "field": 274,
+      "stage": "campaign",
+      "frames": [
+        86,
+        88
+      ]
+    },
+    {
+      "field": 275,
+      "stage": "campaign",
+      "frames": [
+        86,
+        89
+      ]
+    },
+    {
+      "field": 276,
+      "stage": "campaign",
+      "frames": [
+        87,
+        89
+      ]
+    },
+    {
+      "field": 277,
+      "stage": "campaign",
+      "frames": [
+        87,
+        90
+      ]
+    },
+    {
+      "field": 278,
+      "stage": "campaign",
+      "frames": [
+        88,
+        90
+      ]
+    },
+    {
+      "field": 279,
+      "stage": "campaign",
+      "frames": [
+        88,
+        91
+      ]
+    },
+    {
+      "field": 280,
+      "stage": "campaign",
+      "frames": [
+        89,
+        91
+      ]
+    },
+    {
+      "field": 281,
+      "stage": "campaign",
+      "frames": [
+        89,
+        92
+      ]
+    },
+    {
+      "field": 282,
+      "stage": "campaign",
+      "frames": [
+        90,
+        92
+      ]
+    },
+    {
+      "field": 283,
+      "stage": "campaign",
+      "frames": [
+        90,
+        93
+      ]
+    },
+    {
+      "field": 284,
+      "stage": "campaign",
+      "frames": [
+        91,
+        93
+      ]
+    },
+    {
+      "field": 285,
+      "stage": "campaign",
+      "frames": [
+        91,
+        93
+      ]
+    },
+    {
+      "field": 286,
+      "stage": "campaign",
+      "frames": [
+        92,
+        93
+      ]
+    },
+    {
+      "field": 287,
+      "stage": "campaign",
+      "frames": [
+        92,
+        94
+      ]
+    },
+    {
+      "field": 288,
+      "stage": "campaign",
+      "frames": [
+        93,
+        94
+      ]
+    },
+    {
+      "field": 289,
+      "stage": "campaign",
+      "frames": [
+        93,
+        95
+      ]
+    },
+    {
+      "field": 290,
+      "stage": "campaign",
+      "frames": [
+        94,
+        95
+      ]
+    },
+    {
+      "field": 291,
+      "stage": "campaign",
+      "frames": [
+        94,
+        96
+      ]
+    },
+    {
+      "field": 292,
+      "stage": "campaign",
+      "frames": [
+        95,
+        96
+      ]
+    },
+    {
+      "field": 293,
+      "stage": "campaign",
+      "frames": [
+        95,
+        97
+      ]
+    },
+    {
+      "field": 294,
+      "stage": "campaign",
+      "frames": [
+        96,
+        97
+      ]
+    },
+    {
+      "field": 295,
+      "stage": "campaign",
+      "frames": [
+        96,
+        98
+      ]
+    },
+    {
+      "field": 296,
+      "stage": "campaign",
+      "frames": [
+        97,
+        98
+      ]
+    },
+    {
+      "field": 297,
+      "stage": "campaign",
+      "frames": [
+        97,
+        99
+      ]
+    },
+    {
+      "field": 298,
+      "stage": "campaign",
+      "frames": [
+        98,
+        99
+      ]
+    },
+    {
+      "field": 299,
+      "stage": "campaign",
+      "frames": [
+        98,
+        100
+      ]
+    },
+    {
+      "field": 300,
+      "stage": "campaign",
+      "frames": [
+        99,
+        100
+      ]
+    },
+    {
+      "field": 301,
+      "stage": "campaign",
+      "frames": [
+        99,
+        100
+      ]
+    },
+    {
+      "field": 302,
+      "stage": "campaign",
+      "frames": [
+        100,
+        100
+      ]
+    },
+    {
+      "field": 303,
+      "stage": "campaign",
+      "frames": [
+        100,
+        100
+      ]
+    },
+    {
+      "field": 304,
+      "stage": "campaign",
+      "frames": [
+        101,
+        100
+      ]
+    },
+    {
+      "field": 305,
+      "stage": "campaign",
+      "frames": [
+        101,
+        100
+      ]
+    },
+    {
+      "field": 306,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 307,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 308,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 309,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 310,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 311,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 312,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 313,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 314,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 315,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 316,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 317,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 318,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 319,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 320,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 321,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 322,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 323,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 324,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 325,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 326,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 327,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 328,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 329,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 330,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 331,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 332,
+      "stage": "campaign",
+      "frames": [
+        102,
+        100
+      ]
+    },
+    {
+      "field": 333,
+      "stage": "campaign",
+      "frames": [
+        103,
+        100
+      ]
+    },
+    {
+      "field": 334,
+      "stage": "campaign",
+      "frames": [
+        103,
+        100
+      ]
+    },
+    {
+      "field": 335,
+      "stage": "campaign",
+      "frames": [
+        104,
+        100
+      ]
+    },
+    {
+      "field": 336,
+      "stage": "campaign",
+      "frames": [
+        104,
+        100
+      ]
+    },
+    {
+      "field": 337,
+      "stage": "campaign",
+      "frames": [
+        105,
+        101
+      ]
+    },
+    {
+      "field": 338,
+      "stage": "campaign",
+      "frames": [
+        105,
+        101
+      ]
+    },
+    {
+      "field": 339,
+      "stage": "campaign",
+      "frames": [
+        105,
+        102
+      ]
+    },
+    {
+      "field": 340,
+      "stage": "campaign",
+      "frames": [
+        105,
+        102
+      ]
+    },
+    {
+      "field": 341,
+      "stage": "campaign",
+      "frames": [
+        105,
+        103
+      ]
+    },
+    {
+      "field": 342,
+      "stage": "campaign",
+      "frames": [
+        106,
+        103
+      ]
+    },
+    {
+      "field": 343,
+      "stage": "campaign",
+      "frames": [
+        106,
+        104
+      ]
+    },
+    {
+      "field": 344,
+      "stage": "campaign",
+      "frames": [
+        107,
+        104
+      ]
+    },
+    {
+      "field": 345,
+      "stage": "campaign",
+      "frames": [
+        107,
+        105
+      ]
+    },
+    {
+      "field": 346,
+      "stage": "campaign",
+      "frames": [
+        108,
+        105
+      ]
+    },
+    {
+      "field": 347,
+      "stage": "campaign",
+      "frames": [
+        108,
+        106
+      ]
+    },
+    {
+      "field": 348,
+      "stage": "campaign",
+      "frames": [
+        109,
+        106
+      ]
+    },
+    {
+      "field": 349,
+      "stage": "campaign",
+      "frames": [
+        109,
+        107
+      ]
+    },
+    {
+      "field": 350,
+      "stage": "campaign",
+      "frames": [
+        110,
+        107
+      ]
+    },
+    {
+      "field": 351,
+      "stage": "campaign",
+      "frames": [
+        110,
+        108
+      ]
+    },
+    {
+      "field": 352,
+      "stage": "campaign",
+      "frames": [
+        111,
+        108
+      ]
+    },
+    {
+      "field": 353,
+      "stage": "campaign",
+      "frames": [
+        111,
+        109
+      ]
+    },
+    {
+      "field": 354,
+      "stage": "campaign",
+      "frames": [
+        112,
+        109
+      ]
+    },
+    {
+      "field": 355,
+      "stage": "campaign",
+      "frames": [
+        112,
+        110
+      ]
+    },
+    {
+      "field": 356,
+      "stage": "campaign",
+      "frames": [
+        113,
+        110
+      ]
+    },
+    {
+      "field": 357,
+      "stage": "campaign",
+      "frames": [
+        113,
+        111
+      ]
+    },
+    {
+      "field": 358,
+      "stage": "campaign",
+      "frames": [
+        114,
+        111
+      ]
+    },
+    {
+      "field": 359,
+      "stage": "campaign",
+      "frames": [
+        114,
+        112
+      ]
+    },
+    {
+      "field": 360,
+      "stage": "campaign",
+      "frames": [
+        115,
+        112
+      ]
+    },
+    {
+      "field": 361,
+      "stage": "campaign",
+      "frames": [
+        115,
+        113
+      ]
+    },
+    {
+      "field": 362,
+      "stage": "campaign",
+      "frames": [
+        116,
+        113
+      ]
+    },
+    {
+      "field": 363,
+      "stage": "campaign",
+      "frames": [
+        116,
+        114
+      ]
+    },
+    {
+      "field": 364,
+      "stage": "campaign",
+      "frames": [
+        117,
+        114
+      ]
+    },
+    {
+      "field": 365,
+      "stage": "campaign",
+      "frames": [
+        117,
+        115
+      ]
+    },
+    {
+      "field": 366,
+      "stage": "campaign",
+      "frames": [
+        118,
+        115
+      ]
+    },
+    {
+      "field": 367,
+      "stage": "campaign",
+      "frames": [
+        118,
+        116
+      ]
+    },
+    {
+      "field": 368,
+      "stage": "campaign",
+      "frames": [
+        119,
+        116
+      ]
+    },
+    {
+      "field": 369,
+      "stage": "campaign",
+      "frames": [
+        119,
+        117
+      ]
+    },
+    {
+      "field": 370,
+      "stage": "campaign",
+      "frames": [
+        120,
+        117
+      ]
+    },
+    {
+      "field": 371,
+      "stage": "campaign",
+      "frames": [
+        120,
+        118
+      ]
+    },
+    {
+      "field": 372,
+      "stage": "campaign",
+      "frames": [
+        121,
+        118
+      ]
+    },
+    {
+      "field": 373,
+      "stage": "campaign",
+      "frames": [
+        121,
+        119
+      ]
+    },
+    {
+      "field": 374,
+      "stage": "campaign",
+      "frames": [
+        122,
+        119
+      ]
+    },
+    {
+      "field": 375,
+      "stage": "campaign",
+      "frames": [
+        122,
+        120
+      ]
+    },
+    {
+      "field": 376,
+      "stage": "campaign",
+      "frames": [
+        123,
+        120
+      ]
+    },
+    {
+      "field": 377,
+      "stage": "campaign",
+      "frames": [
+        123,
+        121
+      ]
+    },
+    {
+      "field": 378,
+      "stage": "campaign",
+      "frames": [
+        124,
+        121
+      ]
+    },
+    {
+      "field": 379,
+      "stage": "campaign",
+      "frames": [
+        124,
+        122
+      ]
+    },
+    {
+      "field": 380,
+      "stage": "campaign",
+      "frames": [
+        125,
+        122
+      ]
+    },
+    {
+      "field": 381,
+      "stage": "campaign",
+      "frames": [
+        125,
+        123
+      ]
+    },
+    {
+      "field": 382,
+      "stage": "campaign",
+      "frames": [
+        126,
+        123
+      ]
+    },
+    {
+      "field": 383,
+      "stage": "campaign",
+      "frames": [
+        126,
+        124
+      ]
+    },
+    {
+      "field": 384,
+      "stage": "campaign",
+      "frames": [
+        127,
+        124
+      ]
+    },
+    {
+      "field": 385,
+      "stage": "campaign",
+      "frames": [
+        127,
+        125
+      ]
+    },
+    {
+      "field": 386,
+      "stage": "campaign",
+      "frames": [
+        128,
+        125
+      ]
+    },
+    {
+      "field": 387,
+      "stage": "campaign",
+      "frames": [
+        128,
+        126
+      ]
+    },
+    {
+      "field": 388,
+      "stage": "campaign",
+      "frames": [
+        128,
+        126
+      ]
+    },
+    {
+      "field": 389,
+      "stage": "campaign",
+      "frames": [
+        128,
+        127
+      ]
+    },
+    {
+      "field": 390,
+      "stage": "campaign",
+      "frames": [
+        128,
+        127
+      ]
+    },
+    {
+      "field": 391,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 392,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 393,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 394,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 395,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 396,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 397,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 398,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 399,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 400,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 401,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 402,
+      "stage": "campaign",
+      "frames": [
+        128,
+        128
+      ]
+    },
+    {
+      "field": 403,
+      "stage": "campaign",
+      "frames": [
+        129,
+        128
+      ]
+    },
+    {
+      "field": 404,
+      "stage": "campaign",
+      "frames": [
+        129,
+        129
+      ]
+    },
+    {
+      "field": 405,
+      "stage": "campaign",
+      "frames": [
+        129,
+        129
+      ]
+    },
+    {
+      "field": 406,
+      "stage": "campaign",
+      "frames": [
+        129,
+        129
+      ]
+    },
+    {
+      "field": 407,
+      "stage": "campaign",
+      "frames": [
+        129,
+        129
+      ]
+    },
+    {
+      "field": 408,
+      "stage": "campaign",
+      "frames": [
+        129,
+        129
+      ]
+    },
+    {
+      "field": 409,
+      "stage": "campaign",
+      "frames": [
+        129,
+        129
+      ]
+    },
+    {
+      "field": 410,
+      "stage": "campaign",
+      "frames": [
+        129,
+        129
+      ]
+    },
+    {
+      "field": 411,
+      "stage": "campaign",
+      "frames": [
+        129,
+        129
+      ]
+    },
+    {
+      "field": 412,
+      "stage": "campaign",
+      "frames": [
+        129,
+        130
+      ]
+    },
+    {
+      "field": 413,
+      "stage": "campaign",
+      "frames": [
+        130,
+        130
+      ]
+    },
+    {
+      "field": 414,
+      "stage": "campaign",
+      "frames": [
+        130,
+        130
+      ]
+    },
+    {
+      "field": 415,
+      "stage": "campaign",
+      "frames": [
+        131,
+        130
+      ]
+    },
+    {
+      "field": 416,
+      "stage": "campaign",
+      "frames": [
+        131,
+        130
+      ]
+    },
+    {
+      "field": 417,
+      "stage": "campaign",
+      "frames": [
+        132,
+        130
+      ]
+    },
+    {
+      "field": 418,
+      "stage": "campaign",
+      "frames": [
+        132,
+        130
+      ]
+    },
+    {
+      "field": 419,
+      "stage": "campaign",
+      "frames": [
+        133,
+        130
+      ]
+    },
+    {
+      "field": 420,
+      "stage": "campaign",
+      "frames": [
+        133,
+        130
+      ]
+    },
+    {
+      "field": 421,
+      "stage": "campaign",
+      "frames": [
+        134,
+        130
+      ]
+    },
+    {
+      "field": 422,
+      "stage": "campaign",
+      "frames": [
+        134,
+        130
+      ]
+    },
+    {
+      "field": 423,
+      "stage": "campaign",
+      "frames": [
+        135,
+        130
+      ]
+    },
+    {
+      "field": 424,
+      "stage": "campaign",
+      "frames": [
+        135,
+        130
+      ]
+    },
+    {
+      "field": 425,
+      "stage": "campaign",
+      "frames": [
+        135,
+        130
+      ]
+    },
+    {
+      "field": 426,
+      "stage": "campaign",
+      "frames": [
+        135,
+        130
+      ]
+    },
+    {
+      "field": 427,
+      "stage": "campaign",
+      "frames": [
+        135,
+        130
+      ]
+    },
+    {
+      "field": 428,
+      "stage": "campaign",
+      "frames": [
+        135,
+        131
+      ]
+    },
+    {
+      "field": 429,
+      "stage": "campaign",
+      "frames": [
+        135,
+        131
+      ]
+    },
+    {
+      "field": 430,
+      "stage": "campaign",
+      "frames": [
+        135,
+        132
+      ]
+    },
+    {
+      "field": 431,
+      "stage": "campaign",
+      "frames": [
+        135,
+        132
+      ]
+    },
+    {
+      "field": 432,
+      "stage": "campaign",
+      "frames": [
+        135,
+        133
+      ]
+    },
+    {
+      "field": 433,
+      "stage": "campaign",
+      "frames": [
+        136,
+        133
+      ]
+    },
+    {
+      "field": 434,
+      "stage": "campaign",
+      "frames": [
+        136,
+        134
+      ]
+    },
+    {
+      "field": 435,
+      "stage": "campaign",
+      "frames": [
+        137,
+        134
+      ]
+    },
+    {
+      "field": 436,
+      "stage": "campaign",
+      "frames": [
+        137,
+        135
+      ]
+    },
+    {
+      "field": 437,
+      "stage": "campaign",
+      "frames": [
+        138,
+        135
+      ]
+    },
+    {
+      "field": 438,
+      "stage": "campaign",
+      "frames": [
+        138,
+        136
+      ]
+    },
+    {
+      "field": 439,
+      "stage": "campaign",
+      "frames": [
+        139,
+        136
+      ]
+    },
+    {
+      "field": 440,
+      "stage": "campaign",
+      "frames": [
+        139,
+        137
+      ]
+    },
+    {
+      "field": 441,
+      "stage": "campaign",
+      "frames": [
+        140,
+        137
+      ]
+    },
+    {
+      "field": 442,
+      "stage": "campaign",
+      "frames": [
+        140,
+        138
+      ]
+    },
+    {
+      "field": 443,
+      "stage": "campaign",
+      "frames": [
+        141,
+        138
+      ]
+    },
+    {
+      "field": 444,
+      "stage": "campaign",
+      "frames": [
+        141,
+        139
+      ]
+    },
+    {
+      "field": 445,
+      "stage": "campaign",
+      "frames": [
+        142,
+        139
+      ]
+    },
+    {
+      "field": 446,
+      "stage": "campaign",
+      "frames": [
+        142,
+        140
+      ]
+    },
+    {
+      "field": 447,
+      "stage": "campaign",
+      "frames": [
+        143,
+        140
+      ]
+    },
+    {
+      "field": 448,
+      "stage": "campaign",
+      "frames": [
+        143,
+        141
+      ]
+    },
+    {
+      "field": 449,
+      "stage": "campaign",
+      "frames": [
+        144,
+        141
+      ]
+    },
+    {
+      "field": 450,
+      "stage": "campaign",
+      "frames": [
+        144,
+        142
+      ]
+    },
+    {
+      "field": 451,
+      "stage": "campaign",
+      "frames": [
+        145,
+        142
+      ]
+    },
+    {
+      "field": 452,
+      "stage": "campaign",
+      "frames": [
+        145,
+        143
+      ]
+    },
+    {
+      "field": 453,
+      "stage": "campaign",
+      "frames": [
+        146,
+        143
+      ]
+    },
+    {
+      "field": 454,
+      "stage": "campaign",
+      "frames": [
+        146,
+        144
+      ]
+    },
+    {
+      "field": 455,
+      "stage": "campaign",
+      "frames": [
+        147,
+        144
+      ]
+    },
+    {
+      "field": 456,
+      "stage": "campaign",
+      "frames": [
+        147,
+        145
+      ]
+    },
+    {
+      "field": 457,
+      "stage": "campaign",
+      "frames": [
+        148,
+        145
+      ]
+    },
+    {
+      "field": 458,
+      "stage": "campaign",
+      "frames": [
+        148,
+        146
+      ]
+    },
+    {
+      "field": 459,
+      "stage": "campaign",
+      "frames": [
+        149,
+        146
+      ]
+    },
+    {
+      "field": 460,
+      "stage": "campaign",
+      "frames": [
+        149,
+        147
+      ]
+    },
+    {
+      "field": 461,
+      "stage": "campaign",
+      "frames": [
+        150,
+        147
+      ]
+    },
+    {
+      "field": 462,
+      "stage": "campaign",
+      "frames": [
+        150,
+        148
+      ]
+    },
+    {
+      "field": 463,
+      "stage": "campaign",
+      "frames": [
+        151,
+        148
+      ]
+    },
+    {
+      "field": 464,
+      "stage": "campaign",
+      "frames": [
+        151,
+        149
+      ]
+    },
+    {
+      "field": 465,
+      "stage": "campaign",
+      "frames": [
+        151,
+        149
+      ]
+    },
+    {
+      "field": 466,
+      "stage": "campaign",
+      "frames": [
+        151,
+        150
+      ]
+    },
+    {
+      "field": 467,
+      "stage": "campaign",
+      "frames": [
+        152,
+        150
+      ]
+    },
+    {
+      "field": 468,
+      "stage": "campaign",
+      "frames": [
+        152,
+        151
+      ]
+    },
+    {
+      "field": 469,
+      "stage": "campaign",
+      "frames": [
+        153,
+        151
+      ]
+    },
+    {
+      "field": 470,
+      "stage": "campaign",
+      "frames": [
+        153,
+        152
+      ]
+    },
+    {
+      "field": 471,
+      "stage": "campaign",
+      "frames": [
+        154,
+        152
+      ]
+    },
+    {
+      "field": 472,
+      "stage": "campaign",
+      "frames": [
+        154,
+        153
+      ]
+    },
+    {
+      "field": 473,
+      "stage": "campaign",
+      "frames": [
+        155,
+        153
+      ]
+    },
+    {
+      "field": 474,
+      "stage": "campaign",
+      "frames": [
+        155,
+        154
+      ]
+    },
+    {
+      "field": 475,
+      "stage": "campaign",
+      "frames": [
+        156,
+        154
+      ]
+    },
+    {
+      "field": 476,
+      "stage": "campaign",
+      "frames": [
+        156,
+        155
+      ]
+    },
+    {
+      "field": 477,
+      "stage": "campaign",
+      "frames": [
+        157,
+        155
+      ]
+    },
+    {
+      "field": 478,
+      "stage": "campaign",
+      "frames": [
+        157,
+        156
+      ]
+    },
+    {
+      "field": 479,
+      "stage": "campaign",
+      "frames": [
+        158,
+        156
+      ]
+    },
+    {
+      "field": 480,
+      "stage": "campaign",
+      "frames": [
+        158,
+        157
+      ]
+    },
+    {
+      "field": 481,
+      "stage": "campaign",
+      "frames": [
+        159,
+        157
+      ]
+    },
+    {
+      "field": 482,
+      "stage": "campaign",
+      "frames": [
+        159,
+        158
+      ]
+    },
+    {
+      "field": 483,
+      "stage": "campaign",
+      "frames": [
+        160,
+        158
+      ]
+    },
+    {
+      "field": 484,
+      "stage": "campaign",
+      "frames": [
+        160,
+        159
+      ]
+    },
+    {
+      "field": 485,
+      "stage": "campaign",
+      "frames": [
+        161,
+        159
+      ]
+    },
+    {
+      "field": 486,
+      "stage": "campaign",
+      "frames": [
+        161,
+        160
+      ]
+    },
+    {
+      "field": 487,
+      "stage": "campaign",
+      "frames": [
+        162,
+        160
+      ]
+    },
+    {
+      "field": 488,
+      "stage": "campaign",
+      "frames": [
+        162,
+        161
+      ]
+    },
+    {
+      "field": 489,
+      "stage": "campaign",
+      "frames": [
+        163,
+        161
+      ]
+    },
+    {
+      "field": 490,
+      "stage": "campaign",
+      "frames": [
+        163,
+        162
+      ]
+    },
+    {
+      "field": 491,
+      "stage": "campaign",
+      "frames": [
+        164,
+        162
+      ]
+    },
+    {
+      "field": 492,
+      "stage": "campaign",
+      "frames": [
+        164,
+        163
+      ]
+    },
+    {
+      "field": 493,
+      "stage": "campaign",
+      "frames": [
+        165,
+        163
+      ]
+    },
+    {
+      "field": 494,
+      "stage": "campaign",
+      "frames": [
+        165,
+        164
+      ]
+    },
+    {
+      "field": 495,
+      "stage": "campaign",
+      "frames": [
+        166,
+        164
+      ]
+    },
+    {
+      "field": 496,
+      "stage": "campaign",
+      "frames": [
+        166,
+        165
+      ]
+    },
+    {
+      "field": 497,
+      "stage": "campaign",
+      "frames": [
+        167,
+        165
+      ]
+    },
+    {
+      "field": 498,
+      "stage": "campaign",
+      "frames": [
+        167,
+        166
+      ]
+    },
+    {
+      "field": 499,
+      "stage": "campaign",
+      "frames": [
+        168,
+        166
+      ]
+    },
+    {
+      "field": 500,
+      "stage": "campaign",
+      "frames": [
+        168,
+        167
+      ]
+    },
+    {
+      "field": 501,
+      "stage": "campaign",
+      "frames": [
+        169,
+        167
+      ]
+    },
+    {
+      "field": 502,
+      "stage": "campaign",
+      "frames": [
+        169,
+        168
+      ]
+    },
+    {
+      "field": 503,
+      "stage": "campaign",
+      "frames": [
+        170,
+        168
+      ]
+    },
+    {
+      "field": 504,
+      "stage": "campaign",
+      "frames": [
+        170,
+        169
+      ]
+    },
+    {
+      "field": 505,
+      "stage": "campaign",
+      "frames": [
+        171,
+        169
+      ]
+    },
+    {
+      "field": 506,
+      "stage": "campaign",
+      "frames": [
+        171,
+        170
+      ]
+    },
+    {
+      "field": 507,
+      "stage": "campaign",
+      "frames": [
+        172,
+        170
+      ]
+    },
+    {
+      "field": 508,
+      "stage": "campaign",
+      "frames": [
+        172,
+        171
+      ]
+    },
+    {
+      "field": 509,
+      "stage": "campaign",
+      "frames": [
+        173,
+        171
+      ]
+    },
+    {
+      "field": 510,
+      "stage": "campaign",
+      "frames": [
+        173,
+        172
+      ]
+    },
+    {
+      "field": 511,
+      "stage": "campaign",
+      "frames": [
+        174,
+        172
+      ]
+    },
+    {
+      "field": 512,
+      "stage": "campaign",
+      "frames": [
+        174,
+        173
+      ]
+    },
+    {
+      "field": 513,
+      "stage": "campaign",
+      "frames": [
+        175,
+        173
+      ]
+    },
+    {
+      "field": 514,
+      "stage": "campaign",
+      "frames": [
+        175,
+        174
+      ]
+    },
+    {
+      "field": 515,
+      "stage": "campaign",
+      "frames": [
+        176,
+        174
+      ]
+    },
+    {
+      "field": 516,
+      "stage": "campaign",
+      "frames": [
+        176,
+        175
+      ]
+    },
+    {
+      "field": 517,
+      "stage": "campaign",
+      "frames": [
+        177,
+        175
+      ]
+    },
+    {
+      "field": 518,
+      "stage": "campaign",
+      "frames": [
+        177,
+        176
+      ]
+    },
+    {
+      "field": 519,
+      "stage": "campaign",
+      "frames": [
+        178,
+        176
+      ]
+    },
+    {
+      "field": 520,
+      "stage": "campaign",
+      "frames": [
+        178,
+        177
+      ]
+    },
+    {
+      "field": 521,
+      "stage": "campaign",
+      "frames": [
+        179,
+        177
+      ]
+    },
+    {
+      "field": 522,
+      "stage": "campaign",
+      "frames": [
+        179,
+        178
+      ]
+    },
+    {
+      "field": 523,
+      "stage": "campaign",
+      "frames": [
+        180,
+        178
+      ]
+    },
+    {
+      "field": 524,
+      "stage": "campaign",
+      "frames": [
+        180,
+        179
+      ]
+    },
+    {
+      "field": 525,
+      "stage": "campaign",
+      "frames": [
+        181,
+        179
+      ]
+    },
+    {
+      "field": 526,
+      "stage": "campaign",
+      "frames": [
+        181,
+        180
+      ]
+    },
+    {
+      "field": 527,
+      "stage": "campaign",
+      "frames": [
+        182,
+        180
+      ]
+    },
+    {
+      "field": 528,
+      "stage": "campaign",
+      "frames": [
+        182,
+        181
+      ]
+    },
+    {
+      "field": 529,
+      "stage": "campaign",
+      "frames": [
+        183,
+        181
+      ]
+    },
+    {
+      "field": 530,
+      "stage": "campaign",
+      "frames": [
+        183,
+        182
+      ]
+    },
+    {
+      "field": 531,
+      "stage": "campaign",
+      "frames": [
+        184,
+        182
+      ]
+    },
+    {
+      "field": 532,
+      "stage": "campaign",
+      "frames": [
+        184,
+        183
+      ]
+    },
+    {
+      "field": 533,
+      "stage": "campaign",
+      "frames": [
+        185,
+        183
+      ]
+    },
+    {
+      "field": 534,
+      "stage": "campaign",
+      "frames": [
+        185,
+        184
+      ]
+    },
+    {
+      "field": 535,
+      "stage": "campaign",
+      "frames": [
+        186,
+        184
+      ]
+    },
+    {
+      "field": 536,
+      "stage": "campaign",
+      "frames": [
+        186,
+        185
+      ]
+    },
+    {
+      "field": 537,
+      "stage": "campaign",
+      "frames": [
+        187,
+        185
+      ]
+    },
+    {
+      "field": 538,
+      "stage": "campaign",
+      "frames": [
+        187,
+        186
+      ]
+    },
+    {
+      "field": 539,
+      "stage": "campaign",
+      "frames": [
+        188,
+        186
+      ]
+    },
+    {
+      "field": 540,
+      "stage": "campaign",
+      "frames": [
+        188,
+        187
+      ]
+    },
+    {
+      "field": 541,
+      "stage": "campaign",
+      "frames": [
+        189,
+        187
+      ]
+    },
+    {
+      "field": 542,
+      "stage": "campaign",
+      "frames": [
+        189,
+        188
+      ]
+    },
+    {
+      "field": 543,
+      "stage": "campaign",
+      "frames": [
+        190,
+        188
+      ]
+    },
+    {
+      "field": 544,
+      "stage": "campaign",
+      "frames": [
+        190,
+        189
+      ]
+    },
+    {
+      "field": 545,
+      "stage": "campaign",
+      "frames": [
+        191,
+        189
+      ]
+    },
+    {
+      "field": 546,
+      "stage": "campaign",
+      "frames": [
+        191,
+        190
+      ]
+    },
+    {
+      "field": 547,
+      "stage": "campaign",
+      "frames": [
+        192,
+        190
+      ]
+    },
+    {
+      "field": 548,
+      "stage": "campaign",
+      "frames": [
+        192,
+        191
+      ]
+    },
+    {
+      "field": 549,
+      "stage": "campaign",
+      "frames": [
+        192,
+        191
+      ]
+    },
+    {
+      "field": 550,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 551,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 552,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 553,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 554,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 555,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 556,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 557,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 558,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 559,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 560,
+      "stage": "campaign",
+      "frames": [
+        192,
+        192
+      ]
+    },
+    {
+      "field": 561,
+      "stage": "campaign",
+      "frames": [
+        193,
+        192
+      ]
+    },
+    {
+      "field": 562,
+      "stage": "campaign",
+      "frames": [
+        193,
+        192
+      ]
+    },
+    {
+      "field": 563,
+      "stage": "campaign",
+      "frames": [
+        193,
+        193
+      ]
+    },
+    {
+      "field": 564,
+      "stage": "campaign",
+      "frames": [
+        193,
+        193
+      ]
+    },
+    {
+      "field": 565,
+      "stage": "campaign",
+      "frames": [
+        193,
+        193
+      ]
+    },
+    {
+      "field": 566,
+      "stage": "campaign",
+      "frames": [
+        193,
+        193
+      ]
+    },
+    {
+      "field": 567,
+      "stage": "campaign",
+      "frames": [
+        193,
+        193
+      ]
+    },
+    {
+      "field": 568,
+      "stage": "campaign",
+      "frames": [
+        193,
+        193
+      ]
+    },
+    {
+      "field": 569,
+      "stage": "campaign",
+      "frames": [
+        193,
+        194
+      ]
+    },
+    {
+      "field": 570,
+      "stage": "campaign",
+      "frames": [
+        193,
+        194
+      ]
+    },
+    {
+      "field": 571,
+      "stage": "campaign",
+      "frames": [
+        193,
+        195
+      ]
+    },
+    {
+      "field": 572,
+      "stage": "campaign",
+      "frames": [
+        194,
+        195
+      ]
+    },
+    {
+      "field": 573,
+      "stage": "campaign",
+      "frames": [
+        194,
+        196
+      ]
+    },
+    {
+      "field": 574,
+      "stage": "campaign",
+      "frames": [
+        195,
+        196
+      ]
+    },
+    {
+      "field": 575,
+      "stage": "campaign",
+      "frames": [
+        195,
+        197
+      ]
+    },
+    {
+      "field": 576,
+      "stage": "campaign",
+      "frames": [
+        196,
+        197
+      ]
+    },
+    {
+      "field": 577,
+      "stage": "campaign",
+      "frames": [
+        196,
+        198
+      ]
+    },
+    {
+      "field": 578,
+      "stage": "campaign",
+      "frames": [
+        197,
+        198
+      ]
+    },
+    {
+      "field": 579,
+      "stage": "campaign",
+      "frames": [
+        197,
+        199
+      ]
+    },
+    {
+      "field": 580,
+      "stage": "campaign",
+      "frames": [
+        198,
+        199
+      ]
+    },
+    {
+      "field": 581,
+      "stage": "campaign",
+      "frames": [
+        198,
+        200
+      ]
+    },
+    {
+      "field": 582,
+      "stage": "campaign",
+      "frames": [
+        199,
+        200
+      ]
+    },
+    {
+      "field": 583,
+      "stage": "campaign",
+      "frames": [
+        199,
+        201
+      ]
+    },
+    {
+      "field": 584,
+      "stage": "campaign",
+      "frames": [
+        200,
+        201
+      ]
+    },
+    {
+      "field": 585,
+      "stage": "campaign",
+      "frames": [
+        200,
+        202
+      ]
+    },
+    {
+      "field": 586,
+      "stage": "campaign",
+      "frames": [
+        201,
+        202
+      ]
+    },
+    {
+      "field": 587,
+      "stage": "campaign",
+      "frames": [
+        201,
+        203
+      ]
+    },
+    {
+      "field": 588,
+      "stage": "campaign",
+      "frames": [
+        202,
+        203
+      ]
+    },
+    {
+      "field": 589,
+      "stage": "campaign",
+      "frames": [
+        202,
+        204
+      ]
+    },
+    {
+      "field": 590,
+      "stage": "campaign",
+      "frames": [
+        203,
+        204
+      ]
+    },
+    {
+      "field": 591,
+      "stage": "campaign",
+      "frames": [
+        203,
+        205
+      ]
+    },
+    {
+      "field": 592,
+      "stage": "campaign",
+      "frames": [
+        204,
+        205
+      ]
+    },
+    {
+      "field": 593,
+      "stage": "campaign",
+      "frames": [
+        204,
+        206
+      ]
+    },
+    {
+      "field": 594,
+      "stage": "campaign",
+      "frames": [
+        205,
+        206
+      ]
+    },
+    {
+      "field": 595,
+      "stage": "campaign",
+      "frames": [
+        205,
+        207
+      ]
+    },
+    {
+      "field": 596,
+      "stage": "campaign",
+      "frames": [
+        206,
+        207
+      ]
+    },
+    {
+      "field": 597,
+      "stage": "campaign",
+      "frames": [
+        206,
+        208
+      ]
+    },
+    {
+      "field": 598,
+      "stage": "campaign",
+      "frames": [
+        207,
+        208
+      ]
+    },
+    {
+      "field": 599,
+      "stage": "campaign",
+      "frames": [
+        207,
+        209
+      ]
+    },
+    {
+      "field": 600,
+      "stage": "campaign",
+      "frames": [
+        208,
+        209
+      ]
+    },
+    {
+      "field": 601,
+      "stage": "campaign",
+      "frames": [
+        208,
+        210
+      ]
+    },
+    {
+      "field": 602,
+      "stage": "campaign",
+      "frames": [
+        209,
+        210
+      ]
+    },
+    {
+      "field": 603,
+      "stage": "campaign",
+      "frames": [
+        209,
+        211
+      ]
+    },
+    {
+      "field": 604,
+      "stage": "campaign",
+      "frames": [
+        210,
+        211
+      ]
+    },
+    {
+      "field": 605,
+      "stage": "campaign",
+      "frames": [
+        210,
+        212
+      ]
+    },
+    {
+      "field": 606,
+      "stage": "campaign",
+      "frames": [
+        211,
+        212
+      ]
+    },
+    {
+      "field": 607,
+      "stage": "campaign",
+      "frames": [
+        211,
+        213
+      ]
+    },
+    {
+      "field": 608,
+      "stage": "campaign",
+      "frames": [
+        212,
+        213
+      ]
+    },
+    {
+      "field": 609,
+      "stage": "campaign",
+      "frames": [
+        212,
+        214
+      ]
+    },
+    {
+      "field": 610,
+      "stage": "campaign",
+      "frames": [
+        213,
+        214
+      ]
+    },
+    {
+      "field": 611,
+      "stage": "campaign",
+      "frames": [
+        213,
+        215
+      ]
+    },
+    {
+      "field": 612,
+      "stage": "campaign",
+      "frames": [
+        214,
+        215
+      ]
+    },
+    {
+      "field": 613,
+      "stage": "campaign",
+      "frames": [
+        214,
+        216
+      ]
+    },
+    {
+      "field": 614,
+      "stage": "campaign",
+      "frames": [
+        215,
+        216
+      ]
+    },
+    {
+      "field": 615,
+      "stage": "campaign",
+      "frames": [
+        215,
+        217
+      ]
+    },
+    {
+      "field": 616,
+      "stage": "campaign",
+      "frames": [
+        216,
+        217
+      ]
+    },
+    {
+      "field": 617,
+      "stage": "campaign",
+      "frames": [
+        216,
+        218
+      ]
+    },
+    {
+      "field": 618,
+      "stage": "campaign",
+      "frames": [
+        217,
+        218
+      ]
+    },
+    {
+      "field": 619,
+      "stage": "campaign",
+      "frames": [
+        217,
+        219
+      ]
+    },
+    {
+      "field": 620,
+      "stage": "campaign",
+      "frames": [
+        218,
+        219
+      ]
+    },
+    {
+      "field": 621,
+      "stage": "campaign",
+      "frames": [
+        218,
+        220
+      ]
+    },
+    {
+      "field": 622,
+      "stage": "campaign",
+      "frames": [
+        219,
+        220
+      ]
+    },
+    {
+      "field": 623,
+      "stage": "campaign",
+      "frames": [
+        219,
+        221
+      ]
+    },
+    {
+      "field": 624,
+      "stage": "campaign",
+      "frames": [
+        220,
+        221
+      ]
+    },
+    {
+      "field": 625,
+      "stage": "campaign",
+      "frames": [
+        220,
+        222
+      ]
+    },
+    {
+      "field": 626,
+      "stage": "campaign",
+      "frames": [
+        221,
+        222
+      ]
+    },
+    {
+      "field": 627,
+      "stage": "campaign",
+      "frames": [
+        221,
+        223
+      ]
+    },
+    {
+      "field": 628,
+      "stage": "campaign",
+      "frames": [
+        222,
+        223
+      ]
+    },
+    {
+      "field": 629,
+      "stage": "campaign",
+      "frames": [
+        222,
+        224
+      ]
+    },
+    {
+      "field": 630,
+      "stage": "campaign",
+      "frames": [
+        223,
+        224
+      ]
+    },
+    {
+      "field": 631,
+      "stage": "campaign",
+      "frames": [
+        223,
+        225
+      ]
+    },
+    {
+      "field": 632,
+      "stage": "campaign",
+      "frames": [
+        224,
+        225
+      ]
+    },
+    {
+      "field": 633,
+      "stage": "campaign",
+      "frames": [
+        224,
+        226
+      ]
+    },
+    {
+      "field": 634,
+      "stage": "campaign",
+      "frames": [
+        225,
+        226
+      ]
+    },
+    {
+      "field": 635,
+      "stage": "campaign",
+      "frames": [
+        225,
+        227
+      ]
+    },
+    {
+      "field": 636,
+      "stage": "campaign",
+      "frames": [
+        226,
+        227
+      ]
+    },
+    {
+      "field": 637,
+      "stage": "campaign",
+      "frames": [
+        226,
+        228
+      ]
+    },
+    {
+      "field": 638,
+      "stage": "campaign",
+      "frames": [
+        227,
+        228
+      ]
+    },
+    {
+      "field": 639,
+      "stage": "campaign",
+      "frames": [
+        227,
+        229
+      ]
+    },
+    {
+      "field": 640,
+      "stage": "campaign",
+      "frames": [
+        228,
+        229
+      ]
+    },
+    {
+      "field": 641,
+      "stage": "campaign",
+      "frames": [
+        228,
+        230
+      ]
+    },
+    {
+      "field": 642,
+      "stage": "campaign",
+      "frames": [
+        229,
+        230
+      ]
+    },
+    {
+      "field": 643,
+      "stage": "campaign",
+      "frames": [
+        229,
+        231
+      ]
+    },
+    {
+      "field": 644,
+      "stage": "campaign",
+      "frames": [
+        230,
+        231
+      ]
+    },
+    {
+      "field": 645,
+      "stage": "campaign",
+      "frames": [
+        230,
+        232
+      ]
+    },
+    {
+      "field": 646,
+      "stage": "campaign",
+      "frames": [
+        231,
+        232
+      ]
+    },
+    {
+      "field": 647,
+      "stage": "campaign",
+      "frames": [
+        231,
+        233
+      ]
+    },
+    {
+      "field": 648,
+      "stage": "campaign",
+      "frames": [
+        232,
+        233
+      ]
+    },
+    {
+      "field": 649,
+      "stage": "campaign",
+      "frames": [
+        232,
+        234
+      ]
+    },
+    {
+      "field": 650,
+      "stage": "campaign",
+      "frames": [
+        233,
+        234
+      ]
+    },
+    {
+      "field": 651,
+      "stage": "campaign",
+      "frames": [
+        233,
+        235
+      ]
+    },
+    {
+      "field": 652,
+      "stage": "campaign",
+      "frames": [
+        234,
+        235
+      ]
+    },
+    {
+      "field": 653,
+      "stage": "campaign",
+      "frames": [
+        234,
+        236
+      ]
+    },
+    {
+      "field": 654,
+      "stage": "campaign",
+      "frames": [
+        235,
+        236
+      ]
+    },
+    {
+      "field": 655,
+      "stage": "campaign",
+      "frames": [
+        235,
+        237
+      ]
+    },
+    {
+      "field": 656,
+      "stage": "campaign",
+      "frames": [
+        236,
+        237
+      ]
+    },
+    {
+      "field": 657,
+      "stage": "campaign",
+      "frames": [
+        236,
+        238
+      ]
+    },
+    {
+      "field": 658,
+      "stage": "campaign",
+      "frames": [
+        237,
+        238
+      ]
+    },
+    {
+      "field": 659,
+      "stage": "campaign",
+      "frames": [
+        237,
+        239
+      ]
+    },
+    {
+      "field": 660,
+      "stage": "campaign",
+      "frames": [
+        238,
+        239
+      ]
+    },
+    {
+      "field": 661,
+      "stage": "campaign",
+      "frames": [
+        238,
+        240
+      ]
+    },
+    {
+      "field": 662,
+      "stage": "campaign",
+      "frames": [
+        239,
+        240
+      ]
+    },
+    {
+      "field": 663,
+      "stage": "campaign",
+      "frames": [
+        239,
+        241
+      ]
+    },
+    {
+      "field": 664,
+      "stage": "campaign",
+      "frames": [
+        240,
+        241
+      ]
+    },
+    {
+      "field": 665,
+      "stage": "campaign",
+      "frames": [
+        240,
+        242
+      ]
+    },
+    {
+      "field": 666,
+      "stage": "campaign",
+      "frames": [
+        241,
+        242
+      ]
+    },
+    {
+      "field": 667,
+      "stage": "campaign",
+      "frames": [
+        241,
+        243
+      ]
+    },
+    {
+      "field": 668,
+      "stage": "campaign",
+      "frames": [
+        242,
+        243
+      ]
+    },
+    {
+      "field": 669,
+      "stage": "campaign",
+      "frames": [
+        242,
+        244
+      ]
+    },
+    {
+      "field": 670,
+      "stage": "campaign",
+      "frames": [
+        243,
+        244
+      ]
+    },
+    {
+      "field": 671,
+      "stage": "campaign",
+      "frames": [
+        243,
+        245
+      ]
+    },
+    {
+      "field": 672,
+      "stage": "campaign",
+      "frames": [
+        244,
+        245
+      ]
+    },
+    {
+      "field": 673,
+      "stage": "campaign",
+      "frames": [
+        244,
+        246
+      ]
+    },
+    {
+      "field": 674,
+      "stage": "campaign",
+      "frames": [
+        245,
+        246
+      ]
+    },
+    {
+      "field": 675,
+      "stage": "campaign",
+      "frames": [
+        245,
+        247
+      ]
+    },
+    {
+      "field": 676,
+      "stage": "campaign",
+      "frames": [
+        246,
+        247
+      ]
+    },
+    {
+      "field": 677,
+      "stage": "campaign",
+      "frames": [
+        246,
+        248
+      ]
+    },
+    {
+      "field": 678,
+      "stage": "campaign",
+      "frames": [
+        247,
+        248
+      ]
+    },
+    {
+      "field": 679,
+      "stage": "campaign",
+      "frames": [
+        247,
+        249
+      ]
+    },
+    {
+      "field": 680,
+      "stage": "campaign",
+      "frames": [
+        248,
+        249
+      ]
+    },
+    {
+      "field": 681,
+      "stage": "campaign",
+      "frames": [
+        248,
+        250
+      ]
+    },
+    {
+      "field": 682,
+      "stage": "campaign",
+      "frames": [
+        249,
+        250
+      ]
+    },
+    {
+      "field": 683,
+      "stage": "campaign",
+      "frames": [
+        249,
+        251
+      ]
+    },
+    {
+      "field": 684,
+      "stage": "campaign",
+      "frames": [
+        250,
+        251
+      ]
+    },
+    {
+      "field": 685,
+      "stage": "campaign",
+      "frames": [
+        250,
+        252
+      ]
+    },
+    {
+      "field": 686,
+      "stage": "campaign",
+      "frames": [
+        251,
+        252
+      ]
+    },
+    {
+      "field": 687,
+      "stage": "campaign",
+      "frames": [
+        251,
+        253
+      ]
+    },
+    {
+      "field": 688,
+      "stage": "campaign",
+      "frames": [
+        252,
+        253
+      ]
+    },
+    {
+      "field": 689,
+      "stage": "campaign",
+      "frames": [
+        252,
+        254
+      ]
+    },
+    {
+      "field": 690,
+      "stage": "campaign",
+      "frames": [
+        253,
+        254
+      ]
+    },
+    {
+      "field": 691,
+      "stage": "campaign",
+      "frames": [
+        253,
+        255
+      ]
+    },
+    {
+      "field": 692,
+      "stage": "campaign",
+      "frames": [
+        254,
+        255
+      ]
+    },
+    {
+      "field": 693,
+      "stage": "campaign",
+      "frames": [
+        254,
+        256
+      ]
+    },
+    {
+      "field": 694,
+      "stage": "campaign",
+      "frames": [
+        255,
+        256
+      ]
+    },
+    {
+      "field": 695,
+      "stage": "campaign",
+      "frames": [
+        255,
+        256
+      ]
+    },
+    {
+      "field": 696,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 697,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 698,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 699,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 700,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 701,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 702,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 703,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 704,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 705,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 706,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 707,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 708,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 709,
+      "stage": "campaign",
+      "frames": [
+        256,
+        256
+      ]
+    },
+    {
+      "field": 710,
+      "stage": "campaign",
+      "frames": [
+        257,
+        257
+      ]
+    },
+    {
+      "field": 711,
+      "stage": "campaign",
+      "frames": [
+        257,
+        257
+      ]
+    },
+    {
+      "field": 712,
+      "stage": "campaign",
+      "frames": [
+        257,
+        257
+      ]
+    },
+    {
+      "field": 713,
+      "stage": "campaign",
+      "frames": [
+        257,
+        257
+      ]
+    },
+    {
+      "field": 714,
+      "stage": "campaign",
+      "frames": [
+        257,
+        257
+      ]
+    },
+    {
+      "field": 715,
+      "stage": "campaign",
+      "frames": [
+        257,
+        257
+      ]
+    },
+    {
+      "field": 716,
+      "stage": "campaign",
+      "frames": [
+        257,
+        257
+      ]
+    },
+    {
+      "field": 717,
+      "stage": "campaign",
+      "frames": [
+        257,
+        257
+      ]
+    },
+    {
+      "field": 718,
+      "stage": "campaign",
+      "frames": [
+        257,
+        257
+      ]
+    },
+    {
+      "field": 719,
+      "stage": "campaign",
+      "frames": [
+        257,
+        258
+      ]
+    },
+    {
+      "field": 720,
+      "stage": "campaign",
+      "frames": [
+        258,
+        258
+      ]
+    },
+    {
+      "field": 721,
+      "stage": "campaign",
+      "frames": [
+        258,
+        259
+      ]
+    },
+    {
+      "field": 722,
+      "stage": "campaign",
+      "frames": [
+        259,
+        259
+      ]
+    },
+    {
+      "field": 723,
+      "stage": "campaign",
+      "frames": [
+        259,
+        260
+      ]
+    },
+    {
+      "field": 724,
+      "stage": "campaign",
+      "frames": [
+        260,
+        260
+      ]
+    },
+    {
+      "field": 725,
+      "stage": "campaign",
+      "frames": [
+        260,
+        261
+      ]
+    },
+    {
+      "field": 726,
+      "stage": "campaign",
+      "frames": [
+        261,
+        261
+      ]
+    },
+    {
+      "field": 727,
+      "stage": "campaign",
+      "frames": [
+        261,
+        262
+      ]
+    },
+    {
+      "field": 728,
+      "stage": "campaign",
+      "frames": [
+        262,
+        262
+      ]
+    },
+    {
+      "field": 729,
+      "stage": "campaign",
+      "frames": [
+        262,
+        263
+      ]
+    },
+    {
+      "field": 730,
+      "stage": "campaign",
+      "frames": [
+        263,
+        263
+      ]
+    },
+    {
+      "field": 731,
+      "stage": "campaign",
+      "frames": [
+        263,
+        264
+      ]
+    },
+    {
+      "field": 732,
+      "stage": "campaign",
+      "frames": [
+        264,
+        264
+      ]
+    },
+    {
+      "field": 733,
+      "stage": "campaign",
+      "frames": [
+        264,
+        265
+      ]
+    },
+    {
+      "field": 734,
+      "stage": "campaign",
+      "frames": [
+        265,
+        265
+      ]
+    },
+    {
+      "field": 735,
+      "stage": "campaign",
+      "frames": [
+        265,
+        266
+      ]
+    },
+    {
+      "field": 736,
+      "stage": "campaign",
+      "frames": [
+        266,
+        266
+      ]
+    },
+    {
+      "field": 737,
+      "stage": "campaign",
+      "frames": [
+        266,
+        267
+      ]
+    },
+    {
+      "field": 738,
+      "stage": "campaign",
+      "frames": [
+        267,
+        267
+      ]
+    },
+    {
+      "field": 739,
+      "stage": "campaign",
+      "frames": [
+        267,
+        268
+      ]
+    },
+    {
+      "field": 740,
+      "stage": "campaign",
+      "frames": [
+        268,
+        268
+      ]
+    },
+    {
+      "field": 741,
+      "stage": "campaign",
+      "frames": [
+        268,
+        269
+      ]
+    },
+    {
+      "field": 742,
+      "stage": "campaign",
+      "frames": [
+        269,
+        269
+      ]
+    },
+    {
+      "field": 743,
+      "stage": "campaign",
+      "frames": [
+        269,
+        270
+      ]
+    },
+    {
+      "field": 744,
+      "stage": "campaign",
+      "frames": [
+        270,
+        270
+      ]
+    },
+    {
+      "field": 745,
+      "stage": "campaign",
+      "frames": [
+        270,
+        271
+      ]
+    },
+    {
+      "field": 746,
+      "stage": "campaign",
+      "frames": [
+        271,
+        271
+      ]
+    },
+    {
+      "field": 747,
+      "stage": "campaign",
+      "frames": [
+        271,
+        272
+      ]
+    },
+    {
+      "field": 748,
+      "stage": "campaign",
+      "frames": [
+        272,
+        272
+      ]
+    },
+    {
+      "field": 749,
+      "stage": "campaign",
+      "frames": [
+        272,
+        273
+      ]
+    },
+    {
+      "field": 750,
+      "stage": "campaign",
+      "frames": [
+        273,
+        273
+      ]
+    },
+    {
+      "field": 751,
+      "stage": "campaign",
+      "frames": [
+        273,
+        274
+      ]
+    },
+    {
+      "field": 752,
+      "stage": "campaign",
+      "frames": [
+        274,
+        274
+      ]
+    },
+    {
+      "field": 753,
+      "stage": "campaign",
+      "frames": [
+        274,
+        275
+      ]
+    },
+    {
+      "field": 754,
+      "stage": "campaign",
+      "frames": [
+        275,
+        275
+      ]
+    },
+    {
+      "field": 755,
+      "stage": "campaign",
+      "frames": [
+        275,
+        276
+      ]
+    },
+    {
+      "field": 756,
+      "stage": "campaign",
+      "frames": [
+        276,
+        276
+      ]
+    },
+    {
+      "field": 757,
+      "stage": "campaign",
+      "frames": [
+        276,
+        277
+      ]
+    },
+    {
+      "field": 758,
+      "stage": "campaign",
+      "frames": [
+        277,
+        277
+      ]
+    },
+    {
+      "field": 759,
+      "stage": "campaign",
+      "frames": [
+        277,
+        278
+      ]
+    },
+    {
+      "field": 760,
+      "stage": "campaign",
+      "frames": [
+        278,
+        278
+      ]
+    },
+    {
+      "field": 761,
+      "stage": "campaign",
+      "frames": [
+        278,
+        279
+      ]
+    },
+    {
+      "field": 762,
+      "stage": "campaign",
+      "frames": [
+        279,
+        279
+      ]
+    },
+    {
+      "field": 763,
+      "stage": "campaign",
+      "frames": [
+        279,
+        280
+      ]
+    },
+    {
+      "field": 764,
+      "stage": "campaign",
+      "frames": [
+        280,
+        280
+      ]
+    },
+    {
+      "field": 765,
+      "stage": "campaign",
+      "frames": [
+        280,
+        281
+      ]
+    },
+    {
+      "field": 766,
+      "stage": "campaign",
+      "frames": [
+        281,
+        281
+      ]
+    },
+    {
+      "field": 767,
+      "stage": "campaign",
+      "frames": [
+        281,
+        282
+      ]
+    },
+    {
+      "field": 768,
+      "stage": "campaign",
+      "frames": [
+        282,
+        282
+      ]
+    },
+    {
+      "field": 769,
+      "stage": "campaign",
+      "frames": [
+        282,
+        283
+      ]
+    },
+    {
+      "field": 770,
+      "stage": "campaign",
+      "frames": [
+        283,
+        283
+      ]
+    },
+    {
+      "field": 771,
+      "stage": "campaign",
+      "frames": [
+        283,
+        284
+      ]
+    },
+    {
+      "field": 772,
+      "stage": "campaign",
+      "frames": [
+        284,
+        284
+      ]
+    },
+    {
+      "field": 773,
+      "stage": "campaign",
+      "frames": [
+        284,
+        285
+      ]
+    },
+    {
+      "field": 774,
+      "stage": "campaign",
+      "frames": [
+        285,
+        285
+      ]
+    },
+    {
+      "field": 775,
+      "stage": "campaign",
+      "frames": [
+        285,
+        286
+      ]
+    },
+    {
+      "field": 776,
+      "stage": "campaign",
+      "frames": [
+        286,
+        286
+      ]
+    },
+    {
+      "field": 777,
+      "stage": "campaign",
+      "frames": [
+        286,
+        287
+      ]
+    },
+    {
+      "field": 778,
+      "stage": "campaign",
+      "frames": [
+        287,
+        287
+      ]
+    },
+    {
+      "field": 779,
+      "stage": "campaign",
+      "frames": [
+        287,
+        288
+      ]
+    },
+    {
+      "field": 780,
+      "stage": "campaign",
+      "frames": [
+        288,
+        288
+      ]
+    },
+    {
+      "field": 781,
+      "stage": "campaign",
+      "frames": [
+        288,
+        289
+      ]
+    },
+    {
+      "field": 782,
+      "stage": "campaign",
+      "frames": [
+        289,
+        289
+      ]
+    },
+    {
+      "field": 783,
+      "stage": "campaign",
+      "frames": [
+        289,
+        290
+      ]
+    },
+    {
+      "field": 784,
+      "stage": "campaign",
+      "frames": [
+        290,
+        290
+      ]
+    },
+    {
+      "field": 785,
+      "stage": "campaign",
+      "frames": [
+        290,
+        291
+      ]
+    },
+    {
+      "field": 786,
+      "stage": "campaign",
+      "frames": [
+        291,
+        291
+      ]
+    },
+    {
+      "field": 787,
+      "stage": "campaign",
+      "frames": [
+        291,
+        292
+      ]
+    },
+    {
+      "field": 788,
+      "stage": "campaign",
+      "frames": [
+        292,
+        292
+      ]
+    },
+    {
+      "field": 789,
+      "stage": "campaign",
+      "frames": [
+        292,
+        293
+      ]
+    },
+    {
+      "field": 790,
+      "stage": "campaign",
+      "frames": [
+        293,
+        293
+      ]
+    },
+    {
+      "field": 791,
+      "stage": "campaign",
+      "frames": [
+        293,
+        294
+      ]
+    },
+    {
+      "field": 792,
+      "stage": "campaign",
+      "frames": [
+        294,
+        294
+      ]
+    },
+    {
+      "field": 793,
+      "stage": "campaign",
+      "frames": [
+        294,
+        295
+      ]
+    },
+    {
+      "field": 794,
+      "stage": "campaign",
+      "frames": [
+        295,
+        295
+      ]
+    },
+    {
+      "field": 795,
+      "stage": "campaign",
+      "frames": [
+        295,
+        296
+      ]
+    },
+    {
+      "field": 796,
+      "stage": "campaign",
+      "frames": [
+        296,
+        296
+      ]
+    },
+    {
+      "field": 797,
+      "stage": "campaign",
+      "frames": [
+        296,
+        297
+      ]
+    },
+    {
+      "field": 798,
+      "stage": "campaign",
+      "frames": [
+        297,
+        297
+      ]
+    },
+    {
+      "field": 799,
+      "stage": "campaign",
+      "frames": [
+        297,
+        298
+      ]
+    },
+    {
+      "field": 800,
+      "stage": "campaign",
+      "frames": [
+        298,
+        298
+      ]
+    },
+    {
+      "field": 801,
+      "stage": "campaign",
+      "frames": [
+        298,
+        299
+      ]
+    },
+    {
+      "field": 802,
+      "stage": "campaign",
+      "frames": [
+        299,
+        299
+      ]
+    },
+    {
+      "field": 803,
+      "stage": "campaign",
+      "frames": [
+        299,
+        300
+      ]
+    },
+    {
+      "field": 804,
+      "stage": "campaign",
+      "frames": [
+        300,
+        300
+      ]
+    },
+    {
+      "field": 805,
+      "stage": "campaign",
+      "frames": [
+        300,
+        301
+      ]
+    },
+    {
+      "field": 806,
+      "stage": "campaign",
+      "frames": [
+        301,
+        301
+      ]
+    },
+    {
+      "field": 807,
+      "stage": "campaign",
+      "frames": [
+        301,
+        302
+      ]
+    },
+    {
+      "field": 808,
+      "stage": "campaign",
+      "frames": [
+        302,
+        302
+      ]
+    },
+    {
+      "field": 809,
+      "stage": "campaign",
+      "frames": [
+        302,
+        303
+      ]
+    },
+    {
+      "field": 810,
+      "stage": "campaign",
+      "frames": [
+        303,
+        303
+      ]
+    },
+    {
+      "field": 811,
+      "stage": "campaign",
+      "frames": [
+        303,
+        304
+      ]
+    },
+    {
+      "field": 812,
+      "stage": "campaign",
+      "frames": [
+        304,
+        304
+      ]
+    },
+    {
+      "field": 813,
+      "stage": "campaign",
+      "frames": [
+        304,
+        305
+      ]
+    },
+    {
+      "field": 814,
+      "stage": "campaign",
+      "frames": [
+        305,
+        305
+      ]
+    },
+    {
+      "field": 815,
+      "stage": "campaign",
+      "frames": [
+        305,
+        306
+      ]
+    },
+    {
+      "field": 816,
+      "stage": "campaign",
+      "frames": [
+        306,
+        306
+      ]
+    },
+    {
+      "field": 817,
+      "stage": "campaign",
+      "frames": [
+        306,
+        307
+      ]
+    },
+    {
+      "field": 818,
+      "stage": "campaign",
+      "frames": [
+        307,
+        307
+      ]
+    },
+    {
+      "field": 819,
+      "stage": "campaign",
+      "frames": [
+        307,
+        308
+      ]
+    },
+    {
+      "field": 820,
+      "stage": "campaign",
+      "frames": [
+        308,
+        308
+      ]
+    },
+    {
+      "field": 821,
+      "stage": "campaign",
+      "frames": [
+        308,
+        309
+      ]
+    },
+    {
+      "field": 822,
+      "stage": "campaign",
+      "frames": [
+        309,
+        309
+      ]
+    },
+    {
+      "field": 823,
+      "stage": "campaign",
+      "frames": [
+        309,
+        310
+      ]
+    },
+    {
+      "field": 824,
+      "stage": "campaign",
+      "frames": [
+        310,
+        310
+      ]
+    },
+    {
+      "field": 825,
+      "stage": "campaign",
+      "frames": [
+        310,
+        311
+      ]
+    },
+    {
+      "field": 826,
+      "stage": "campaign",
+      "frames": [
+        311,
+        311
+      ]
+    },
+    {
+      "field": 827,
+      "stage": "campaign",
+      "frames": [
+        311,
+        312
+      ]
+    },
+    {
+      "field": 828,
+      "stage": "campaign",
+      "frames": [
+        312,
+        312
+      ]
+    },
+    {
+      "field": 829,
+      "stage": "campaign",
+      "frames": [
+        312,
+        313
+      ]
+    },
+    {
+      "field": 830,
+      "stage": "campaign",
+      "frames": [
+        313,
+        313
+      ]
+    },
+    {
+      "field": 831,
+      "stage": "campaign",
+      "frames": [
+        313,
+        314
+      ]
+    },
+    {
+      "field": 832,
+      "stage": "campaign",
+      "frames": [
+        314,
+        314
+      ]
+    },
+    {
+      "field": 833,
+      "stage": "campaign",
+      "frames": [
+        314,
+        315
+      ]
+    },
+    {
+      "field": 834,
+      "stage": "campaign",
+      "frames": [
+        315,
+        315
+      ]
+    },
+    {
+      "field": 835,
+      "stage": "campaign",
+      "frames": [
+        315,
+        316
+      ]
+    },
+    {
+      "field": 836,
+      "stage": "campaign",
+      "frames": [
+        316,
+        316
+      ]
+    },
+    {
+      "field": 837,
+      "stage": "campaign",
+      "frames": [
+        316,
+        317
+      ]
+    },
+    {
+      "field": 838,
+      "stage": "campaign",
+      "frames": [
+        317,
+        317
+      ]
+    },
+    {
+      "field": 839,
+      "stage": "campaign",
+      "frames": [
+        317,
+        318
+      ]
+    },
+    {
+      "field": 840,
+      "stage": "campaign",
+      "frames": [
+        318,
+        318
+      ]
+    },
+    {
+      "field": 841,
+      "stage": "campaign",
+      "frames": [
+        318,
+        319
+      ]
+    },
+    {
+      "field": 842,
+      "stage": "campaign",
+      "frames": [
+        319,
+        319
+      ]
+    },
+    {
+      "field": 843,
+      "stage": "campaign",
+      "frames": [
+        319,
+        320
+      ]
+    },
+    {
+      "field": 844,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 845,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 846,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 847,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 848,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 849,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 850,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 851,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 852,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 853,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 854,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 855,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 856,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 857,
+      "stage": "campaign",
+      "frames": [
+        320,
+        320
+      ]
+    },
+    {
+      "field": 858,
+      "stage": "campaign",
+      "frames": [
+        321,
+        320
+      ]
+    },
+    {
+      "field": 859,
+      "stage": "campaign",
+      "frames": [
+        321,
+        321
+      ]
+    },
+    {
+      "field": 860,
+      "stage": "campaign",
+      "frames": [
+        321,
+        321
+      ]
+    },
+    {
+      "field": 861,
+      "stage": "campaign",
+      "frames": [
+        321,
+        321
+      ]
+    },
+    {
+      "field": 862,
+      "stage": "campaign",
+      "frames": [
+        321,
+        321
+      ]
+    },
+    {
+      "field": 863,
+      "stage": "campaign",
+      "frames": [
+        321,
+        321
+      ]
+    },
+    {
+      "field": 864,
+      "stage": "campaign",
+      "frames": [
+        321,
+        321
+      ]
+    },
+    {
+      "field": 865,
+      "stage": "campaign",
+      "frames": [
+        321,
+        321
+      ]
+    },
+    {
+      "field": 866,
+      "stage": "campaign",
+      "frames": [
+        321,
+        321
+      ]
+    },
+    {
+      "field": 867,
+      "stage": "campaign",
+      "frames": [
+        321,
+        322
+      ]
+    },
+    {
+      "field": 868,
+      "stage": "campaign",
+      "frames": [
+        321,
+        322
+      ]
+    },
+    {
+      "field": 869,
+      "stage": "campaign",
+      "frames": [
+        322,
+        323
+      ]
+    },
+    {
+      "field": 870,
+      "stage": "campaign",
+      "frames": [
+        322,
+        323
+      ]
+    },
+    {
+      "field": 871,
+      "stage": "campaign",
+      "frames": [
+        323,
+        324
+      ]
+    },
+    {
+      "field": 872,
+      "stage": "campaign",
+      "frames": [
+        323,
+        324
+      ]
+    },
+    {
+      "field": 873,
+      "stage": "campaign",
+      "frames": [
+        324,
+        325
+      ]
+    },
+    {
+      "field": 874,
+      "stage": "campaign",
+      "frames": [
+        324,
+        325
+      ]
+    },
+    {
+      "field": 875,
+      "stage": "campaign",
+      "frames": [
+        325,
+        326
+      ]
+    },
+    {
+      "field": 876,
+      "stage": "campaign",
+      "frames": [
+        325,
+        326
+      ]
+    },
+    {
+      "field": 877,
+      "stage": "campaign",
+      "frames": [
+        326,
+        327
+      ]
+    },
+    {
+      "field": 878,
+      "stage": "campaign",
+      "frames": [
+        326,
+        327
+      ]
+    },
+    {
+      "field": 879,
+      "stage": "campaign",
+      "frames": [
+        327,
+        328
+      ]
+    },
+    {
+      "field": 880,
+      "stage": "campaign",
+      "frames": [
+        327,
+        328
+      ]
+    },
+    {
+      "field": 881,
+      "stage": "campaign",
+      "frames": [
+        328,
+        329
+      ]
+    },
+    {
+      "field": 882,
+      "stage": "campaign",
+      "frames": [
+        328,
+        329
+      ]
+    },
+    {
+      "field": 883,
+      "stage": "campaign",
+      "frames": [
+        329,
+        330
+      ]
+    },
+    {
+      "field": 884,
+      "stage": "campaign",
+      "frames": [
+        329,
+        330
+      ]
+    },
+    {
+      "field": 885,
+      "stage": "campaign",
+      "frames": [
+        330,
+        331
+      ]
+    },
+    {
+      "field": 886,
+      "stage": "campaign",
+      "frames": [
+        330,
+        331
+      ]
+    },
+    {
+      "field": 887,
+      "stage": "campaign",
+      "frames": [
+        331,
+        332
+      ]
+    },
+    {
+      "field": 888,
+      "stage": "campaign",
+      "frames": [
+        331,
+        332
+      ]
+    },
+    {
+      "field": 889,
+      "stage": "campaign",
+      "frames": [
+        332,
+        333
+      ]
+    },
+    {
+      "field": 890,
+      "stage": "campaign",
+      "frames": [
+        332,
+        333
+      ]
+    },
+    {
+      "field": 891,
+      "stage": "campaign",
+      "frames": [
+        333,
+        334
+      ]
+    },
+    {
+      "field": 892,
+      "stage": "campaign",
+      "frames": [
+        333,
+        334
+      ]
+    },
+    {
+      "field": 893,
+      "stage": "campaign",
+      "frames": [
+        334,
+        335
+      ]
+    },
+    {
+      "field": 894,
+      "stage": "campaign",
+      "frames": [
+        334,
+        335
+      ]
+    },
+    {
+      "field": 895,
+      "stage": "campaign",
+      "frames": [
+        335,
+        336
+      ]
+    },
+    {
+      "field": 896,
+      "stage": "campaign",
+      "frames": [
+        335,
+        336
+      ]
+    },
+    {
+      "field": 897,
+      "stage": "campaign",
+      "frames": [
+        336,
+        337
+      ]
+    },
+    {
+      "field": 898,
+      "stage": "campaign",
+      "frames": [
+        336,
+        337
+      ]
+    },
+    {
+      "field": 899,
+      "stage": "campaign",
+      "frames": [
+        337,
+        338
+      ]
+    },
+    {
+      "field": 900,
+      "stage": "campaign",
+      "frames": [
+        337,
+        338
+      ]
+    },
+    {
+      "field": 901,
+      "stage": "campaign",
+      "frames": [
+        338,
+        339
+      ]
+    },
+    {
+      "field": 902,
+      "stage": "campaign",
+      "frames": [
+        338,
+        339
+      ]
+    },
+    {
+      "field": 903,
+      "stage": "campaign",
+      "frames": [
+        339,
+        340
+      ]
+    },
+    {
+      "field": 904,
+      "stage": "campaign",
+      "frames": [
+        339,
+        340
+      ]
+    },
+    {
+      "field": 905,
+      "stage": "campaign",
+      "frames": [
+        340,
+        341
+      ]
+    },
+    {
+      "field": 906,
+      "stage": "campaign",
+      "frames": [
+        340,
+        341
+      ]
+    },
+    {
+      "field": 907,
+      "stage": "campaign",
+      "frames": [
+        341,
+        342
+      ]
+    },
+    {
+      "field": 908,
+      "stage": "campaign",
+      "frames": [
+        341,
+        342
+      ]
+    },
+    {
+      "field": 909,
+      "stage": "campaign",
+      "frames": [
+        342,
+        343
+      ]
+    },
+    {
+      "field": 910,
+      "stage": "campaign",
+      "frames": [
+        342,
+        343
+      ]
+    },
+    {
+      "field": 911,
+      "stage": "campaign",
+      "frames": [
+        343,
+        344
+      ]
+    },
+    {
+      "field": 912,
+      "stage": "campaign",
+      "frames": [
+        343,
+        344
+      ]
+    },
+    {
+      "field": 913,
+      "stage": "campaign",
+      "frames": [
+        344,
+        345
+      ]
+    },
+    {
+      "field": 914,
+      "stage": "campaign",
+      "frames": [
+        344,
+        345
+      ]
+    },
+    {
+      "field": 915,
+      "stage": "campaign",
+      "frames": [
+        345,
+        346
+      ]
+    },
+    {
+      "field": 916,
+      "stage": "campaign",
+      "frames": [
+        345,
+        346
+      ]
+    },
+    {
+      "field": 917,
+      "stage": "campaign",
+      "frames": [
+        346,
+        347
+      ]
+    },
+    {
+      "field": 918,
+      "stage": "campaign",
+      "frames": [
+        346,
+        347
+      ]
+    },
+    {
+      "field": 919,
+      "stage": "campaign",
+      "frames": [
+        347,
+        348
+      ]
+    },
+    {
+      "field": 920,
+      "stage": "campaign",
+      "frames": [
+        347,
+        348
+      ]
+    },
+    {
+      "field": 921,
+      "stage": "campaign",
+      "frames": [
+        348,
+        349
+      ]
+    },
+    {
+      "field": 922,
+      "stage": "campaign",
+      "frames": [
+        348,
+        349
+      ]
+    },
+    {
+      "field": 923,
+      "stage": "campaign",
+      "frames": [
+        349,
+        350
+      ]
+    },
+    {
+      "field": 924,
+      "stage": "campaign",
+      "frames": [
+        349,
+        350
+      ]
+    },
+    {
+      "field": 925,
+      "stage": "campaign",
+      "frames": [
+        350,
+        351
+      ]
+    },
+    {
+      "field": 926,
+      "stage": "campaign",
+      "frames": [
+        350,
+        351
+      ]
+    },
+    {
+      "field": 927,
+      "stage": "campaign",
+      "frames": [
+        351,
+        352
+      ]
+    },
+    {
+      "field": 928,
+      "stage": "campaign",
+      "frames": [
+        351,
+        352
+      ]
+    },
+    {
+      "field": 929,
+      "stage": "campaign",
+      "frames": [
+        352,
+        353
+      ]
+    },
+    {
+      "field": 930,
+      "stage": "campaign",
+      "frames": [
+        352,
+        353
+      ]
+    },
+    {
+      "field": 931,
+      "stage": "campaign",
+      "frames": [
+        353,
+        354
+      ]
+    },
+    {
+      "field": 932,
+      "stage": "campaign",
+      "frames": [
+        353,
+        354
+      ]
+    },
+    {
+      "field": 933,
+      "stage": "campaign",
+      "frames": [
+        354,
+        355
+      ]
+    },
+    {
+      "field": 934,
+      "stage": "campaign",
+      "frames": [
+        354,
+        355
+      ]
+    },
+    {
+      "field": 935,
+      "stage": "campaign",
+      "frames": [
+        355,
+        356
+      ]
+    },
+    {
+      "field": 936,
+      "stage": "campaign",
+      "frames": [
+        355,
+        356
+      ]
+    },
+    {
+      "field": 937,
+      "stage": "campaign",
+      "frames": [
+        356,
+        357
+      ]
+    },
+    {
+      "field": 938,
+      "stage": "campaign",
+      "frames": [
+        356,
+        357
+      ]
+    },
+    {
+      "field": 939,
+      "stage": "campaign",
+      "frames": [
+        357,
+        358
+      ]
+    },
+    {
+      "field": 940,
+      "stage": "campaign",
+      "frames": [
+        357,
+        358
+      ]
+    },
+    {
+      "field": 941,
+      "stage": "campaign",
+      "frames": [
+        358,
+        359
+      ]
+    },
+    {
+      "field": 942,
+      "stage": "campaign",
+      "frames": [
+        358,
+        359
+      ]
+    },
+    {
+      "field": 943,
+      "stage": "campaign",
+      "frames": [
+        359,
+        360
+      ]
+    },
+    {
+      "field": 944,
+      "stage": "campaign",
+      "frames": [
+        359,
+        360
+      ]
+    },
+    {
+      "field": 945,
+      "stage": "campaign",
+      "frames": [
+        360,
+        361
+      ]
+    },
+    {
+      "field": 946,
+      "stage": "campaign",
+      "frames": [
+        360,
+        361
+      ]
+    },
+    {
+      "field": 947,
+      "stage": "campaign",
+      "frames": [
+        361,
+        362
+      ]
+    },
+    {
+      "field": 948,
+      "stage": "campaign",
+      "frames": [
+        361,
+        362
+      ]
+    },
+    {
+      "field": 949,
+      "stage": "campaign",
+      "frames": [
+        362,
+        363
+      ]
+    },
+    {
+      "field": 950,
+      "stage": "campaign",
+      "frames": [
+        362,
+        363
+      ]
+    },
+    {
+      "field": 951,
+      "stage": "campaign",
+      "frames": [
+        363,
+        364
+      ]
+    },
+    {
+      "field": 952,
+      "stage": "campaign",
+      "frames": [
+        363,
+        364
+      ]
+    },
+    {
+      "field": 953,
+      "stage": "campaign",
+      "frames": [
+        364,
+        365
+      ]
+    },
+    {
+      "field": 954,
+      "stage": "campaign",
+      "frames": [
+        364,
+        365
+      ]
+    },
+    {
+      "field": 955,
+      "stage": "campaign",
+      "frames": [
+        365,
+        366
+      ]
+    },
+    {
+      "field": 956,
+      "stage": "campaign",
+      "frames": [
+        365,
+        366
+      ]
+    },
+    {
+      "field": 957,
+      "stage": "campaign",
+      "frames": [
+        366,
+        367
+      ]
+    },
+    {
+      "field": 958,
+      "stage": "campaign",
+      "frames": [
+        366,
+        367
+      ]
+    },
+    {
+      "field": 959,
+      "stage": "campaign",
+      "frames": [
+        367,
+        368
+      ]
+    },
+    {
+      "field": 960,
+      "stage": "campaign",
+      "frames": [
+        367,
+        368
+      ]
+    },
+    {
+      "field": 961,
+      "stage": "campaign",
+      "frames": [
+        368,
+        369
+      ]
+    },
+    {
+      "field": 962,
+      "stage": "campaign",
+      "frames": [
+        368,
+        369
+      ]
+    },
+    {
+      "field": 963,
+      "stage": "campaign",
+      "frames": [
+        369,
+        370
+      ]
+    },
+    {
+      "field": 964,
+      "stage": "campaign",
+      "frames": [
+        369,
+        370
+      ]
+    },
+    {
+      "field": 965,
+      "stage": "campaign",
+      "frames": [
+        370,
+        371
+      ]
+    },
+    {
+      "field": 966,
+      "stage": "campaign",
+      "frames": [
+        370,
+        371
+      ]
+    },
+    {
+      "field": 967,
+      "stage": "campaign",
+      "frames": [
+        371,
+        372
+      ]
+    },
+    {
+      "field": 968,
+      "stage": "campaign",
+      "frames": [
+        371,
+        372
+      ]
+    },
+    {
+      "field": 969,
+      "stage": "campaign",
+      "frames": [
+        372,
+        373
+      ]
+    },
+    {
+      "field": 970,
+      "stage": "campaign",
+      "frames": [
+        372,
+        373
+      ]
+    },
+    {
+      "field": 971,
+      "stage": "campaign",
+      "frames": [
+        373,
+        374
+      ]
+    },
+    {
+      "field": 972,
+      "stage": "campaign",
+      "frames": [
+        373,
+        374
+      ]
+    },
+    {
+      "field": 973,
+      "stage": "campaign",
+      "frames": [
+        374,
+        375
+      ]
+    },
+    {
+      "field": 974,
+      "stage": "campaign",
+      "frames": [
+        374,
+        375
+      ]
+    },
+    {
+      "field": 975,
+      "stage": "campaign",
+      "frames": [
+        375,
+        376
+      ]
+    },
+    {
+      "field": 976,
+      "stage": "campaign",
+      "frames": [
+        375,
+        376
+      ]
+    },
+    {
+      "field": 977,
+      "stage": "campaign",
+      "frames": [
+        376,
+        377
+      ]
+    },
+    {
+      "field": 978,
+      "stage": "campaign",
+      "frames": [
+        376,
+        377
+      ]
+    },
+    {
+      "field": 979,
+      "stage": "campaign",
+      "frames": [
+        377,
+        378
+      ]
+    },
+    {
+      "field": 980,
+      "stage": "campaign",
+      "frames": [
+        377,
+        378
+      ]
+    },
+    {
+      "field": 981,
+      "stage": "campaign",
+      "frames": [
+        378,
+        379
+      ]
+    },
+    {
+      "field": 982,
+      "stage": "campaign",
+      "frames": [
+        378,
+        379
+      ]
+    },
+    {
+      "field": 983,
+      "stage": "campaign",
+      "frames": [
+        379,
+        380
+      ]
+    },
+    {
+      "field": 984,
+      "stage": "campaign",
+      "frames": [
+        379,
+        380
+      ]
+    },
+    {
+      "field": 985,
+      "stage": "campaign",
+      "frames": [
+        380,
+        381
+      ]
+    },
+    {
+      "field": 986,
+      "stage": "campaign",
+      "frames": [
+        380,
+        381
+      ]
+    },
+    {
+      "field": 987,
+      "stage": "campaign",
+      "frames": [
+        381,
+        382
+      ]
+    },
+    {
+      "field": 988,
+      "stage": "campaign",
+      "frames": [
+        381,
+        382
+      ]
+    },
+    {
+      "field": 989,
+      "stage": "campaign",
+      "frames": [
+        382,
+        383
+      ]
+    },
+    {
+      "field": 990,
+      "stage": "campaign",
+      "frames": [
+        382,
+        383
+      ]
+    },
+    {
+      "field": 991,
+      "stage": "campaign",
+      "frames": [
+        383,
+        384
+      ]
+    },
+    {
+      "field": 992,
+      "stage": "campaign",
+      "frames": [
+        383,
+        384
+      ]
+    },
+    {
+      "field": 993,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 994,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 995,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 996,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 997,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 998,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 999,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 1000,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 1001,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 1002,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 1003,
+      "stage": "campaign",
+      "frames": [
+        384,
+        384
+      ]
+    },
+    {
+      "field": 1004,
+      "stage": "campaign",
+      "frames": [
+        384,
+        385
+      ]
+    },
+    {
+      "field": 1005,
+      "stage": "campaign",
+      "frames": [
+        384,
+        385
+      ]
+    },
+    {
+      "field": 1006,
+      "stage": "campaign",
+      "frames": [
+        384,
+        385
+      ]
+    },
+    {
+      "field": 1007,
+      "stage": "campaign",
+      "frames": [
+        385,
+        385
+      ]
+    },
+    {
+      "field": 1008,
+      "stage": "campaign",
+      "frames": [
+        385,
+        385
+      ]
+    },
+    {
+      "field": 1009,
+      "stage": "campaign",
+      "frames": [
+        385,
+        385
+      ]
+    },
+    {
+      "field": 1010,
+      "stage": "campaign",
+      "frames": [
+        385,
+        385
+      ]
+    },
+    {
+      "field": 1011,
+      "stage": "campaign",
+      "frames": [
+        385,
+        385
+      ]
+    },
+    {
+      "field": 1012,
+      "stage": "campaign",
+      "frames": [
+        385,
+        385
+      ]
+    },
+    {
+      "field": 1013,
+      "stage": "cancel",
+      "frames": [
+        386,
+        385
+      ]
+    },
+    {
+      "field": 1014,
+      "stage": "cancel",
+      "frames": [
+        386,
+        385
+      ]
+    },
+    {
+      "field": 1015,
+      "stage": "cancel",
+      "frames": [
+        386,
+        385
+      ]
+    },
+    {
+      "field": 1016,
+      "stage": "cancel",
+      "frames": [
+        null,
+        null
+      ]
+    },
+    {
+      "field": 1017,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1018,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1019,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1020,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1021,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1022,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1023,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1024,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1025,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1026,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1027,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1028,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1029,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1030,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1031,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1032,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1033,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1034,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1035,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1036,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1037,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1038,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1039,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1040,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1041,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1042,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1043,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1044,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1045,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1046,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1047,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1048,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1049,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1050,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1051,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1052,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1053,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1054,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1055,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1056,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1057,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1058,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1059,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1060,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1061,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1062,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1063,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1064,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1065,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1066,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1067,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1068,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1069,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1070,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1071,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1072,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1073,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1074,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1075,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1076,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1077,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1078,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1079,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1080,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1081,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1082,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1083,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1084,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1085,
+      "stage": "rejoin",
+      "frames": [
+        0,
+        0
+      ]
+    },
+    {
+      "field": 1086,
+      "stage": "rejoin",
+      "frames": [
+        1,
+        0
+      ]
+    },
+    {
+      "field": 1087,
+      "stage": "rejoin",
+      "frames": [
+        1,
+        1
+      ]
+    },
+    {
+      "field": 1088,
+      "stage": "rejoin",
+      "frames": [
+        2,
+        1
+      ]
+    },
+    {
+      "field": 1089,
+      "stage": "rejoin",
+      "frames": [
+        2,
+        2
+      ]
+    },
+    {
+      "field": 1090,
+      "stage": "rejoin",
+      "frames": [
+        3,
+        2
+      ]
+    },
+    {
+      "field": 1091,
+      "stage": "rejoin",
+      "frames": [
+        3,
+        3
+      ]
+    },
+    {
+      "field": 1092,
+      "stage": "rejoin",
+      "frames": [
+        4,
+        3
+      ]
+    },
+    {
+      "field": 1093,
+      "stage": "rejoin",
+      "frames": [
+        4,
+        4
+      ]
+    },
+    {
+      "field": 1094,
+      "stage": "rejoin",
+      "frames": [
+        5,
+        4
+      ]
+    },
+    {
+      "field": 1095,
+      "stage": "rejoin",
+      "frames": [
+        5,
+        5
+      ]
+    },
+    {
+      "field": 1096,
+      "stage": "rejoin",
+      "frames": [
+        6,
+        5
+      ]
+    },
+    {
+      "field": 1097,
+      "stage": "rejoin",
+      "frames": [
+        6,
+        6
+      ]
+    },
+    {
+      "field": 1098,
+      "stage": "rejoin",
+      "frames": [
+        7,
+        6
+      ]
+    },
+    {
+      "field": 1099,
+      "stage": "rejoin",
+      "frames": [
+        7,
+        7
+      ]
+    },
+    {
+      "field": 1100,
+      "stage": "rejoin",
+      "frames": [
+        8,
+        7
+      ]
+    },
+    {
+      "field": 1101,
+      "stage": "rejoin",
+      "frames": [
+        8,
+        8
+      ]
+    },
+    {
+      "field": 1102,
+      "stage": "rejoin",
+      "frames": [
+        9,
+        8
+      ]
+    },
+    {
+      "field": 1103,
+      "stage": "rejoin",
+      "frames": [
+        9,
+        9
+      ]
+    },
+    {
+      "field": 1104,
+      "stage": "rejoin",
+      "frames": [
+        10,
+        9
+      ]
+    },
+    {
+      "field": 1105,
+      "stage": "rejoin",
+      "frames": [
+        10,
+        10
+      ]
+    },
+    {
+      "field": 1106,
+      "stage": "rejoin",
+      "frames": [
+        11,
+        10
+      ]
+    },
+    {
+      "field": 1107,
+      "stage": "rejoin",
+      "frames": [
+        11,
+        11
+      ]
+    },
+    {
+      "field": 1108,
+      "stage": "rejoin",
+      "frames": [
+        12,
+        11
+      ]
+    },
+    {
+      "field": 1109,
+      "stage": "rejoin",
+      "frames": [
+        12,
+        12
+      ]
+    },
+    {
+      "field": 1110,
+      "stage": "rejoin",
+      "frames": [
+        13,
+        12
+      ]
+    },
+    {
+      "field": 1111,
+      "stage": "rejoin",
+      "frames": [
+        13,
+        13
+      ]
+    },
+    {
+      "field": 1112,
+      "stage": "rejoin",
+      "frames": [
+        14,
+        13
+      ]
+    },
+    {
+      "field": 1113,
+      "stage": "rejoin",
+      "frames": [
+        14,
+        14
+      ]
+    },
+    {
+      "field": 1114,
+      "stage": "rejoin",
+      "frames": [
+        15,
+        14
+      ]
+    },
+    {
+      "field": 1115,
+      "stage": "rejoin",
+      "frames": [
+        15,
+        15
+      ]
+    },
+    {
+      "field": 1116,
+      "stage": "rejoin",
+      "frames": [
+        16,
+        15
+      ]
+    },
+    {
+      "field": 1117,
+      "stage": "rejoin",
+      "frames": [
+        16,
+        16
+      ]
+    },
+    {
+      "field": 1118,
+      "stage": "rejoin",
+      "frames": [
+        17,
+        16
+      ]
+    },
+    {
+      "field": 1119,
+      "stage": "rejoin",
+      "frames": [
+        17,
+        17
+      ]
+    },
+    {
+      "field": 1120,
+      "stage": "rejoin",
+      "frames": [
+        18,
+        17
+      ]
+    },
+    {
+      "field": 1121,
+      "stage": "rejoin",
+      "frames": [
+        18,
+        18
+      ]
+    },
+    {
+      "field": 1122,
+      "stage": "rejoin",
+      "frames": [
+        19,
+        18
+      ]
+    },
+    {
+      "field": 1123,
+      "stage": "rejoin",
+      "frames": [
+        19,
+        19
+      ]
+    },
+    {
+      "field": 1124,
+      "stage": "rejoin",
+      "frames": [
+        20,
+        19
+      ]
+    },
+    {
+      "field": 1125,
+      "stage": "rejoin",
+      "frames": [
+        20,
+        20
+      ]
+    },
+    {
+      "field": 1126,
+      "stage": "rejoin",
+      "frames": [
+        21,
+        20
+      ]
+    },
+    {
+      "field": 1127,
+      "stage": "rejoin",
+      "frames": [
+        21,
+        21
+      ]
+    },
+    {
+      "field": 1128,
+      "stage": "rejoin",
+      "frames": [
+        22,
+        21
+      ]
+    },
+    {
+      "field": 1129,
+      "stage": "rejoin",
+      "frames": [
+        22,
+        22
+      ]
+    },
+    {
+      "field": 1130,
+      "stage": "rejoin",
+      "frames": [
+        23,
+        22
+      ]
+    },
+    {
+      "field": 1131,
+      "stage": "rejoin",
+      "frames": [
+        23,
+        23
+      ]
+    },
+    {
+      "field": 1132,
+      "stage": "rejoin",
+      "frames": [
+        24,
+        23
+      ]
+    },
+    {
+      "field": 1133,
+      "stage": "rejoin",
+      "frames": [
+        24,
+        24
+      ]
+    },
+    {
+      "field": 1134,
+      "stage": "rejoin",
+      "frames": [
+        25,
+        24
+      ]
+    },
+    {
+      "field": 1135,
+      "stage": "rejoin",
+      "frames": [
+        25,
+        25
+      ]
+    },
+    {
+      "field": 1136,
+      "stage": "rejoin",
+      "frames": [
+        26,
+        25
+      ]
+    },
+    {
+      "field": 1137,
+      "stage": "rejoin",
+      "frames": [
+        26,
+        26
+      ]
+    },
+    {
+      "field": 1138,
+      "stage": "rejoin",
+      "frames": [
+        27,
+        26
+      ]
+    },
+    {
+      "field": 1139,
+      "stage": "rejoin",
+      "frames": [
+        27,
+        27
+      ]
+    },
+    {
+      "field": 1140,
+      "stage": "rejoin",
+      "frames": [
+        28,
+        27
+      ]
+    },
+    {
+      "field": 1141,
+      "stage": "rejoin",
+      "frames": [
+        28,
+        28
+      ]
+    },
+    {
+      "field": 1142,
+      "stage": "rejoin",
+      "frames": [
+        29,
+        28
+      ]
+    },
+    {
+      "field": 1143,
+      "stage": "rejoin",
+      "frames": [
+        29,
+        29
+      ]
+    },
+    {
+      "field": 1144,
+      "stage": "rejoin",
+      "frames": [
+        30,
+        29
+      ]
+    },
+    {
+      "field": 1145,
+      "stage": "rejoin",
+      "frames": [
+        30,
+        30
+      ]
+    },
+    {
+      "field": 1146,
+      "stage": "rejoin",
+      "frames": [
+        31,
+        30
+      ]
+    },
+    {
+      "field": 1147,
+      "stage": "rejoin",
+      "frames": [
+        31,
+        31
+      ]
+    },
+    {
+      "field": 1148,
+      "stage": "rejoin",
+      "frames": [
+        32,
+        31
+      ]
+    },
+    {
+      "field": 1149,
+      "stage": "rejoin",
+      "frames": [
+        32,
+        32
+      ]
+    },
+    {
+      "field": 1150,
+      "stage": "rejoin",
+      "frames": [
+        33,
+        32
+      ]
+    },
+    {
+      "field": 1151,
+      "stage": "rejoin",
+      "frames": [
+        33,
+        33
+      ]
+    },
+    {
+      "field": 1152,
+      "stage": "rejoin",
+      "frames": [
+        34,
+        33
+      ]
+    },
+    {
+      "field": 1153,
+      "stage": "rejoin",
+      "frames": [
+        34,
+        34
+      ]
+    },
+    {
+      "field": 1154,
+      "stage": "rejoin",
+      "frames": [
+        35,
+        34
+      ]
+    },
+    {
+      "field": 1155,
+      "stage": "rejoin",
+      "frames": [
+        35,
+        35
+      ]
+    },
+    {
+      "field": 1156,
+      "stage": "rejoin",
+      "frames": [
+        36,
+        35
+      ]
+    },
+    {
+      "field": 1157,
+      "stage": "rejoin",
+      "frames": [
+        36,
+        36
+      ]
+    },
+    {
+      "field": 1158,
+      "stage": "rejoin",
+      "frames": [
+        37,
+        36
+      ]
+    },
+    {
+      "field": 1159,
+      "stage": "rejoin",
+      "frames": [
+        37,
+        37
+      ]
+    },
+    {
+      "field": 1160,
+      "stage": "rejoin",
+      "frames": [
+        38,
+        37
+      ]
+    },
+    {
+      "field": 1161,
+      "stage": "rejoin",
+      "frames": [
+        38,
+        38
+      ]
+    },
+    {
+      "field": 1162,
+      "stage": "rejoin",
+      "frames": [
+        39,
+        38
+      ]
+    },
+    {
+      "field": 1163,
+      "stage": "rejoin",
+      "frames": [
+        39,
+        39
+      ]
+    },
+    {
+      "field": 1164,
+      "stage": "rejoin",
+      "frames": [
+        40,
+        39
+      ]
+    },
+    {
+      "field": 1165,
+      "stage": "rejoin",
+      "frames": [
+        40,
+        40
+      ]
+    },
+    {
+      "field": 1166,
+      "stage": "rejoin",
+      "frames": [
+        41,
+        40
+      ]
+    },
+    {
+      "field": 1167,
+      "stage": "rejoin",
+      "frames": [
+        41,
+        41
+      ]
+    },
+    {
+      "field": 1168,
+      "stage": "rejoin",
+      "frames": [
+        42,
+        41
+      ]
+    },
+    {
+      "field": 1169,
+      "stage": "rejoin",
+      "frames": [
+        42,
+        42
+      ]
+    },
+    {
+      "field": 1170,
+      "stage": "rejoin",
+      "frames": [
+        43,
+        42
+      ]
+    },
+    {
+      "field": 1171,
+      "stage": "rejoin",
+      "frames": [
+        43,
+        43
+      ]
+    },
+    {
+      "field": 1172,
+      "stage": "rejoin",
+      "frames": [
+        44,
+        43
+      ]
+    },
+    {
+      "field": 1173,
+      "stage": "rejoin",
+      "frames": [
+        44,
+        44
+      ]
+    },
+    {
+      "field": 1174,
+      "stage": "rejoin",
+      "frames": [
+        45,
+        44
+      ]
+    },
+    {
+      "field": 1175,
+      "stage": "rejoin",
+      "frames": [
+        45,
+        45
+      ]
+    },
+    {
+      "field": 1176,
+      "stage": "rejoin",
+      "frames": [
+        46,
+        45
+      ]
+    },
+    {
+      "field": 1177,
+      "stage": "rejoin",
+      "frames": [
+        46,
+        46
+      ]
+    },
+    {
+      "field": 1178,
+      "stage": "rejoin",
+      "frames": [
+        47,
+        46
+      ]
+    },
+    {
+      "field": 1179,
+      "stage": "rejoin",
+      "frames": [
+        47,
+        47
+      ]
+    },
+    {
+      "field": 1180,
+      "stage": "rejoin",
+      "frames": [
+        48,
+        47
+      ]
+    },
+    {
+      "field": 1181,
+      "stage": "rejoin",
+      "frames": [
+        48,
+        48
+      ]
+    },
+    {
+      "field": 1182,
+      "stage": "rejoin",
+      "frames": [
+        49,
+        48
+      ]
+    },
+    {
+      "field": 1183,
+      "stage": "rejoin",
+      "frames": [
+        49,
+        49
+      ]
+    },
+    {
+      "field": 1184,
+      "stage": "rejoin",
+      "frames": [
+        50,
+        49
+      ]
+    },
+    {
+      "field": 1185,
+      "stage": "rejoin",
+      "frames": [
+        50,
+        50
+      ]
+    },
+    {
+      "field": 1186,
+      "stage": "rejoin",
+      "frames": [
+        51,
+        50
+      ]
+    },
+    {
+      "field": 1187,
+      "stage": "rejoin",
+      "frames": [
+        51,
+        51
+      ]
+    },
+    {
+      "field": 1188,
+      "stage": "rejoin",
+      "frames": [
+        52,
+        51
+      ]
+    },
+    {
+      "field": 1189,
+      "stage": "rejoin",
+      "frames": [
+        52,
+        52
+      ]
+    },
+    {
+      "field": 1190,
+      "stage": "rejoin",
+      "frames": [
+        53,
+        52
+      ]
+    },
+    {
+      "field": 1191,
+      "stage": "rejoin",
+      "frames": [
+        53,
+        53
+      ]
+    },
+    {
+      "field": 1192,
+      "stage": "rejoin",
+      "frames": [
+        54,
+        53
+      ]
+    },
+    {
+      "field": 1193,
+      "stage": "rejoin",
+      "frames": [
+        54,
+        54
+      ]
+    },
+    {
+      "field": 1194,
+      "stage": "rejoin",
+      "frames": [
+        55,
+        54
+      ]
+    },
+    {
+      "field": 1195,
+      "stage": "rejoin",
+      "frames": [
+        55,
+        55
+      ]
+    },
+    {
+      "field": 1196,
+      "stage": "rejoin",
+      "frames": [
+        56,
+        55
+      ]
+    },
+    {
+      "field": 1197,
+      "stage": "rejoin",
+      "frames": [
+        56,
+        56
+      ]
+    },
+    {
+      "field": 1198,
+      "stage": "rejoin",
+      "frames": [
+        57,
+        56
+      ]
+    },
+    {
+      "field": 1199,
+      "stage": "rejoin",
+      "frames": [
+        57,
+        57
+      ]
+    },
+    {
+      "field": 1200,
+      "stage": "rejoin",
+      "frames": [
+        58,
+        57
+      ]
+    },
+    {
+      "field": 1201,
+      "stage": "rejoin",
+      "frames": [
+        58,
+        58
+      ]
+    },
+    {
+      "field": 1202,
+      "stage": "rejoin",
+      "frames": [
+        59,
+        58
+      ]
+    },
+    {
+      "field": 1203,
+      "stage": "rejoin",
+      "frames": [
+        59,
+        59
+      ]
+    },
+    {
+      "field": 1204,
+      "stage": "rejoin",
+      "frames": [
+        60,
+        59
+      ]
+    },
+    {
+      "field": 1205,
+      "stage": "rejoin",
+      "frames": [
+        60,
+        60
+      ]
+    },
+    {
+      "field": 1206,
+      "stage": "rejoin",
+      "frames": [
+        61,
+        60
+      ]
+    },
+    {
+      "field": 1207,
+      "stage": "rejoin",
+      "frames": [
+        61,
+        61
+      ]
+    },
+    {
+      "field": 1208,
+      "stage": "rejoin",
+      "frames": [
+        62,
+        61
+      ]
+    },
+    {
+      "field": 1209,
+      "stage": "rejoin",
+      "frames": [
+        62,
+        62
+      ]
+    },
+    {
+      "field": 1210,
+      "stage": "rejoin",
+      "frames": [
+        63,
+        62
+      ]
+    },
+    {
+      "field": 1211,
+      "stage": "rejoin",
+      "frames": [
+        63,
+        63
+      ]
+    },
+    {
+      "field": 1212,
+      "stage": "rejoin",
+      "frames": [
+        64,
+        63
+      ]
+    },
+    {
+      "field": 1213,
+      "stage": "rejoin",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 1214,
+      "stage": "rejoin",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 1215,
+      "stage": "rejoin",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 1216,
+      "stage": "rejoin",
+      "frames": [
+        64,
+        64
+      ]
+    },
+    {
+      "field": 1217,
+      "stage": "rejoin",
+      "frames": [
+        65,
+        64
+      ]
+    },
+    {
+      "field": 1218,
+      "stage": "rejoin",
+      "frames": [
+        65,
+        65
+      ]
+    },
+    {
+      "field": 1219,
+      "stage": "rejoin",
+      "frames": [
+        66,
+        65
+      ]
+    },
+    {
+      "field": 1220,
+      "stage": "rejoin",
+      "frames": [
+        66,
+        66
+      ]
+    },
+    {
+      "field": 1221,
+      "stage": "rejoin",
+      "frames": [
+        67,
+        66
+      ]
+    },
+    {
+      "field": 1222,
+      "stage": "rejoin",
+      "frames": [
+        67,
+        67
+      ]
+    },
+    {
+      "field": 1223,
+      "stage": "rejoin",
+      "frames": [
+        68,
+        67
+      ]
+    },
+    {
+      "field": 1224,
+      "stage": "rejoin",
+      "frames": [
+        68,
+        68
+      ]
+    },
+    {
+      "field": 1225,
+      "stage": "rejoin",
+      "frames": [
+        69,
+        68
+      ]
+    },
+    {
+      "field": 1226,
+      "stage": "rejoin",
+      "frames": [
+        69,
+        69
+      ]
+    },
+    {
+      "field": 1227,
+      "stage": "rejoin",
+      "frames": [
+        70,
+        69
+      ]
+    },
+    {
+      "field": 1228,
+      "stage": "rejoin",
+      "frames": [
+        70,
+        70
+      ]
+    }
+  ],
+  "loads": [
+    [
+      {
+        "course": 1,
+        "frame": 64
+      },
+      {
+        "course": 2,
+        "frame": 128
+      },
+      {
+        "course": 3,
+        "frame": 192
+      },
+      {
+        "course": 4,
+        "frame": 256
+      },
+      {
+        "course": 5,
+        "frame": 320
+      },
+      {
+        "course": 0,
+        "frame": 384
+      }
+    ],
+    [
+      {
+        "course": 1,
+        "frame": 64
+      },
+      {
+        "course": 2,
+        "frame": 128
+      },
+      {
+        "course": 3,
+        "frame": 192
+      },
+      {
+        "course": 4,
+        "frame": 256
+      },
+      {
+        "course": 5,
+        "frame": 320
+      },
+      {
+        "course": 0,
+        "frame": 384
+      }
+    ]
+  ],
+  "terminals": [
+    [
+      {
+        "course": 0,
+        "frame": 64
+      },
+      {
+        "course": 1,
+        "frame": 128
+      },
+      {
+        "course": 2,
+        "frame": 192
+      },
+      {
+        "course": 3,
+        "frame": 256
+      },
+      {
+        "course": 4,
+        "frame": 320
+      },
+      {
+        "course": 5,
+        "frame": 384
+      }
+    ],
+    [
+      {
+        "course": 0,
+        "frame": 64
+      },
+      {
+        "course": 1,
+        "frame": 128
+      },
+      {
+        "course": 2,
+        "frame": 192
+      },
+      {
+        "course": 3,
+        "frame": 256
+      },
+      {
+        "course": 4,
+        "frame": 320
+      },
+      {
+        "course": 5,
+        "frame": 384
+      }
+    ]
+  ],
+  "rejoined": true,
+  "dropped_reply": true,
+  "corrupted_reply": true,
+  "minimum_stack": [
+    78,
+    78
+  ]
+}

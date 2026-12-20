@@ -274,7 +274,7 @@ static MM_ACTOR_CODE __attribute__((noinline,noclone)) uint8_t BlackStep(Simulat
     if(!ActorRead(s,n,0,(uint8_t *)&work->state,sizeof work->state))return 0;
 #ifdef MM_WORLD_LOCAL_LIVE
     extern uint8_t vram[];
-    memcpy(vram+256,&work->state,32);vram[288]=n*32;
+    memcpy(vram+216,&work->state,32);vram[248]=n*32;
 #endif
 #ifdef MM_ENEMY_HAMMERS
     /* Native idle visits outside this hammer's quarter-clock do not inspect
@@ -405,7 +405,7 @@ static __attribute__((noinline,noclone)) uint8_t Npc35Step(Simulation *s,uint8_t
     mm_overlay_dirty=1;BlackWork *work=(BlackWork *)(void *)mm_overlay_work.stage;
     if(!ActorRead(s,n,0,(uint8_t *)&work->state,32))return 0;
 #ifdef MM_WORLD_LOCAL_LIVE
-    extern uint8_t vram[];memcpy(vram+256,&work->state,32);vram[288]=n*32;
+    extern uint8_t vram[];memcpy(vram+216,&work->state,32);vram[248]=n*32;
 #endif
     if(s->world_clock&1){
         uint8_t seat=(s->world_clock>>1)&1;const Marble *p=s->player+seat;
@@ -438,7 +438,7 @@ static __attribute__((noinline,noclone)) uint8_t SlimeStep(Simulation *s,uint8_t
 #endif
     if(!ActorRead(s,n,0,(uint8_t *)&work->state,32))return 0;
 #ifdef MM_WORLD_LOCAL_LIVE
-    extern uint8_t vram[];memcpy(vram+256,&work->state,32);vram[288]=n*32;
+    extern uint8_t vram[];memcpy(vram+216,&work->state,32);vram[248]=n*32;
 #endif
     for(uint8_t i=0;i<2;++i){
         const Marble *p=s->player+i;
@@ -544,7 +544,7 @@ uint8_t MmWorldBegin(Simulation *s){
     mm_world_enemy_draw=0;
 #endif
 #ifdef MM_WORLD_LOCAL_LIVE
-    extern uint8_t vram[];vram[288]=255;
+    extern uint8_t vram[];vram[248]=255;
 #endif
 #ifdef MM_WORLD_BLACK
     projection_slots=0;
@@ -615,6 +615,11 @@ uint8_t MmWorldBegin(Simulation *s){
         if(!draw)draw=MmBannerActorUpdate(&actor,DIRECT_COURSE,s->world_clock,winner);
 #endif
         if(draw){
+#if DIRECT_COURSE == 4
+            /* A newly spawned banner can retain the retired slot's frame.
+               Admit it only after this field's banner controller has drawn. */
+            mm_world_enemy_draw|=1u<<n;
+#endif
 #ifdef MM_WORLD_BANNERS
             if((draw&MM_BANNER_DEPTH) &&
                !Write(s,(uint16_t)n*MM_WORLD_ACTOR_BYTES+offsetof(MmSpawnActor,depth),(const uint8_t *)&actor.depth,2))return 0;

@@ -11,6 +11,7 @@
 #include "campaign_rules.h"
 #include "respawn.h"
 #include "world.h"
+#include "load_context.h"
 #include <spiram.h>
 #include "spi_layout.h"
 #ifdef MM_SPRITES_SPI
@@ -50,6 +51,15 @@ uint8_t MmDirectBoot(uint8_t allow_arena){
     MmAssetRange *ranges=(MmAssetRange *)(void *)(ram_tiles+768);
     direct_live_enabled=0;direct_load_stage=1;++direct_load_attempts;
     MmCampaignRead();
+#ifdef MM_RUNTIME_APP
+    direct_load_status=MmStorageReadContext(ranges,DIRECT_COURSE,ram_tiles);
+#else
+#if DIRECT_COURSE == 0
+    if(allow_arena && !direct_campaign_target && !direct_campaign_carry && !(ReadJoypad(0)&BTN_SELECT)){
+        extern uint8_t MmDirectPlayerMenu(void);
+        if(!MmCampaignPlayers(MmDirectPlayerMenu())){direct_load_status=MM_ARCHIVE_RAM;return 0;}
+    }
+#endif
     if(allow_arena){WaitVsync(1);MmCampaignChoose(ReadJoypad(0));}
     direct_load_status=MmStorageOpen(ram_tiles);
     if(!direct_load_status && direct_campaign_target!=DIRECT_COURSE)direct_load_status=MmStorageSwitchCourse(direct_campaign_target,ram_tiles);
@@ -62,9 +72,10 @@ uint8_t MmDirectBoot(uint8_t allow_arena){
         direct_load_stage=3;direct_load_status=MmArchiveFind(&mm_archive,DIRECT_COURSE,kind,ranges+n,ram_tiles);
     }
     MmStorageRelease();
+#endif
     if(direct_load_status)return 0;
     direct_load_stage=4;
-    SetRenderingParameters(36,0);
+    SetRenderingParameters(52,0);
     memcpy(vram+256,ranges,5*sizeof *ranges);
     if(!MmDirectLiveInit()){direct_load_status=MM_ARCHIVE_SOURCE;return 0;}
     /* Default is the native two-player course start. Select alone at the end

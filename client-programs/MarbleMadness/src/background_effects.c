@@ -5,7 +5,7 @@
 #include "config.h"
 #include "sim.h"
 extern const uint16_t direct_dynamic_offsets[] PROGMEM;
-extern uint8_t direct_cells[],direct_map_coarse;
+extern uint8_t direct_cells[],direct_map_coarse,vram[];
 static uint8_t last_phase=255;
 static void apply(uint8_t phase){
 #if DIRECT_COURSE == 3
@@ -23,7 +23,12 @@ static void apply(uint8_t phase){
         uint8_t n=(header[1]>>4)+1;
         uint16_t map=DIRECT_WORLD_MAP_SPI+(header[0]|(uint16_t)(header[1]&15)<<8);
         SpiRamReadInto(0,at,direct_cells,n);
-        SpiRamWriteFrom(0,map,direct_cells,n);at+=n;
+        SpiRamWriteFrom(0,map,direct_cells,n);
+        if(direct_map_coarse!=255){
+            int16_t cell=(int16_t)(map-DIRECT_WORLD_MAP_SPI)-(uint16_t)direct_map_coarse*28;
+            for(uint8_t i=0;i<n;++i)if((uint16_t)(cell+i)<700)vram[cell+i]=direct_cells[i];
+        }
+        at+=n;
     }
 #endif
 }
@@ -43,5 +48,8 @@ void __attribute__((noinline,externally_visible)) MmDirectBackgroundEffects(void
         for(uint8_t i=0;i<phase;++i)apply(i);
     }
 #endif
-    apply(phase);last_phase=phase;direct_map_coarse=255;
+    apply(phase);last_phase=phase;
+#if DIRECT_COURSE == 3
+    direct_map_coarse=255;
+#endif
 }

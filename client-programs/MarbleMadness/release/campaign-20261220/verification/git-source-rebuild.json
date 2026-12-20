@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "rom_sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+  "source_files": 399,
+  "retired_source_files": [],
+  "prior_releases_preserved": true,
+  "worktree": "/tmp/uzenet-main-marble-campaign-20261220"
+}

@@ -7,8 +7,13 @@
 #include "audio.h"
 #include "spi_terrain.h"
 #include "archive.h"
+#include "load_context.h"
+#include "campaign.h"
+#include "net.h"
+#include "online.h"
 #if DIRECT_COURSE == 3
 #include "spring_cells.h"
+extern uint8_t direct_pose_limits[];
 
 #endif
 #include <spiram.h>
@@ -19,8 +24,19 @@ extern const uint8_t direct_background_tiles[] PROGMEM,direct_world_map[] PROGME
  direct_background_upper[] PROGMEM,direct_background_lower[] PROGMEM,direct_pair_colors[] PROGMEM;
 
 extern uint8_t ram_tiles[],direct_pair_lut[];
+#ifdef DIRECT_COMPACT_KEYS
+/* Low byte is the union, high byte the intersection of the source rows. */
+extern uint16_t MmDirectMaskSpan(const uint8_t *,uint8_t);
+#endif
 #ifdef MM_SPRITES_SPI
+#ifdef DIRECT_COMPACT_KEYS
+extern uint8_t direct_original_low[],direct_original_high[];
+extern void MmDirectRestoreMap(void);
+extern void MmDirectScrollMapForward(void),MmDirectScrollMapBackward(void);
+static void remember_tile(uint8_t tile,uint8_t value){if(tile<28)direct_original_low[tile]=value;else direct_original_high[tile-28]=value;}
+#else
 extern uint16_t direct_dirty_cells[];
+#endif
 extern uint8_t direct_pair_keys[];
 uint8_t direct_map_coarse=255;
 static const uint8_t clip_masks[64] PROGMEM={
@@ -54,6 +70,10 @@ extern void MmDirectDecodeTile(uint8_t *);
 #endif
 #ifdef DIRECT_RAW_FIRST
 extern const uint8_t direct_flat_raw_glyphs[] PROGMEM;
+#endif
+#ifdef DIRECT_FLASH_RAW_ROWS
+extern void MmDirectBlitFlashRowsPart(uint8_t,uint8_t *,uint8_t,uint8_t,const uint8_t *,uint8_t);
+extern const uint8_t direct_flash_glyph_row_map[] PROGMEM;
 #endif
 extern void MmDirectCopyTile(uint8_t *,const uint8_t *);
 extern void MmDirectCopyMap(const uint8_t *);
@@ -102,11 +122,24 @@ static void rails(uint8_t coarse){
 extern void MmDirectPairsReset(void);
 void MmDirectRender(void){
     MmDirectPairsReset();
+#ifdef MM_SPRITES_SPI
+    /* Restore the previous composite cells before dynamic map patches update
+       the retained viewport. Simulation scratch is refetched below. */
+    if(direct_map_coarse!=255){
+#ifdef DIRECT_COMPACT_KEYS
+        /* The prefix is retired scratch and will be refetched. Retain only
+           background cells in the cache tail; no per-tile address list. */
+        MmDirectRestoreMap();
+#else
+        for(uint8_t i=0;i<direct_used;++i)vram[direct_dirty_cells[i]]=direct_pair_keys[i*2+1];
+#endif
+    }
+#endif
 #if DIRECT_COURSE == 3 || DIRECT_COURSE == 5
     extern void MmDirectBackgroundEffects(void);
     MmDirectBackgroundEffects();
 #endif
-    uint8_t fine=direct_fine_y,clip=192+fine;
+    uint8_t fine=direct_fine_y,clip=160+fine;
     uint8_t coarse=direct_view_top>>3,edge=coarse<DIRECT_BANK_CUT?DIRECT_BANK_CUT-coarse:0;
 #ifndef MM_SPRITES_SPI
     const uint8_t *map=direct_world_map+(uint16_t)coarse*28;
@@ -115,31 +148,30 @@ void MmDirectRender(void){
     SetTileTable((const char *)(coarse<DIRECT_BANK_CUT?direct_background_upper:direct_background_lower));
 #ifdef MM_SPRITES_SPI
     uint16_t map=DIRECT_WORLD_MAP_SPI+(uint16_t)coarse*28;
-#if DIRECT_COURSE == 4
     if(direct_map_coarse!=255 && (uint8_t)(coarse-direct_map_coarse+1)<3){
-        for(uint8_t i=0;i<direct_used;++i)vram[direct_dirty_cells[i]]=direct_pair_keys[i*2+1];
-        if(coarse==direct_map_coarse)SpiRamReadInto(0,map,vram,289);
+        if(coarse==direct_map_coarse)SpiRamReadInto(0,map,vram,249);
         else if(coarse>direct_map_coarse){
-            memmove(vram+289,vram+317,383);
-            SpiRamReadInto(0,map,vram,289);SpiRamReadInto(0,map+672,vram+672,28);
-        }else{
-            memmove(vram+317,vram+289,383);
-            SpiRamReadInto(0,map,vram,317);
-        }
-    }else SpiRamReadInto(0,map,vram,700);
+#ifdef DIRECT_COMPACT_KEYS
+            MmDirectScrollMapForward();
 #else
-    if(direct_map_coarse==coarse){
-        /* Simulation/scene scratch retires VRAM0..288. The remaining map
-           bytes are intact except for the previous composite tile cells. */
-        for(uint8_t i=0;i<direct_used;++i)vram[direct_dirty_cells[i]]=direct_pair_keys[i*2+1];
-        SpiRamReadInto(0,map,vram,289);
-    }else SpiRamReadInto(0,map,vram,700);
+            memmove(vram+249,vram+277,DIRECT_VRAM_BYTES-277);
 #endif
+            SpiRamReadInto(0,map,vram,249);SpiRamReadInto(0,map+DIRECT_VRAM_BYTES-28,vram+DIRECT_VRAM_BYTES-28,28);
+        }else{
+#ifdef DIRECT_COMPACT_KEYS
+            MmDirectScrollMapBackward();
+#else
+            memmove(vram+277,vram+249,DIRECT_VRAM_BYTES-277);
+#endif
+            SpiRamReadInto(0,map,vram,277);
+        }
+    }else SpiRamReadInto(0,map,vram,DIRECT_VRAM_BYTES);
     direct_map_coarse=coarse;
 #else
     MmDirectCopyMap(map);
 #endif
     direct_used=0;direct_overflow=0;
+
 #if DIRECT_COURSE == 0
     rails(coarse);
 #endif
@@ -190,23 +222,38 @@ void MmDirectRender(void){
             }
         }
 #if DIRECT_COURSE == 3
-        if(p->pose!=254 && n>direct_pair_keys[79+pose*2])n=direct_pair_keys[79+pose*2];
+        if(p->pose!=254 && n>direct_pose_limits[pose])n=direct_pose_limits[pose];
 #endif
         for(uint8_t i=n;i;){
         const uint8_t *c=direct_cells+(uint8_t)(--i*3);
+#ifdef DIRECT_RGB_REVERSE
+        uint8_t x=c[0],glyph=c[2];int16_t y=(int16_t)c[1]-7;
+#define CELL_GLYPH glyph
+#else
         int16_t x=c[0],y=(int16_t)c[1]-7;
+#define CELL_GLYPH (c[2])
+#endif
 #ifdef MM_SPRITES_SPI
-        if(x>=224 || y>=192)continue;
+        if(x>=224 || y>=160)continue;
 #endif
 #ifdef DIRECT_FLASH_GLYPHS
-        uint8_t cached=pgm_read_byte(direct_flash_glyph_map+c[2]);
+        uint8_t cached=pgm_read_byte(direct_flash_glyph_map+CELL_GLYPH);
 #endif
 #ifdef DIRECT_ENCODED_GLYPHS
+#ifdef DIRECT_SPI_ENCODED_GLYPHS
+#ifdef DIRECT_FLASH_RAW_ROWS
+        uint8_t flash_rows=cached!=255;
+        uint8_t encoded=!flash_rows && !(x&1);
+#else
+        uint8_t encoded=!(x&1);
+#endif
+#else
         uint8_t encoded=cached!=255 && !(x&1);
+#endif
 #ifdef DIRECT_ODD_GLYPHS
-        uint8_t odd_index=c[2]-DIRECT_ODD_FIRST;
+        uint8_t odd_index=CELL_GLYPH-DIRECT_ODD_FIRST;
         if(odd_index>=8){
-            odd_index=c[2]-DIRECT_ODD_SECOND;
+            odd_index=CELL_GLYPH-DIRECT_ODD_SECOND;
             odd_index=odd_index<8?odd_index+8:255;
         }
         uint8_t shifted=(x&1) && odd_index<16;
@@ -216,50 +263,85 @@ void MmDirectRender(void){
         uint8_t span=shifted?10:8;
 #endif
 #ifdef DIRECT_RAW_FIRST
-        uint8_t raw_flat=!encoded && (uint8_t)(c[2]-DIRECT_RAW_FIRST)<DIRECT_RAW_COUNT;
+        uint8_t raw_flat=!encoded && (uint8_t)(CELL_GLYPH-DIRECT_RAW_FIRST)<DIRECT_RAW_COUNT;
 #endif
 #endif
-        uint16_t row_offset=(uint16_t)c[2]*8;
+        uint16_t row_offset=(uint16_t)CELL_GLYPH*8;
 #ifdef MM_SPRITES_SPI
 #ifdef DIRECT_RAW_FLASH_CACHE
         if(cached==255){direct_overflow=1;return;}
         const uint8_t *rows=direct_flash_glyphs+(uint16_t)cached*32;
 #else
         const uint8_t *rows=rowdata;
+#ifdef DIRECT_ENCODED_GLYPHS
+#if DIRECT_COURSE == 2
+        uint8_t flash_encoded=encoded;
+        if(flash_encoded)rows=direct_flash_glyphs+(uint16_t)cached*32;
+#elif defined(DIRECT_FLASH_RAW_ROWS)
+        uint8_t flash_encoded=0;
+        if(flash_rows)rows=direct_flash_glyph_row_map+(uint16_t)cached*8;
+#elif DIRECT_COURSE == 3 || DIRECT_COURSE == 5
+        extern const uint8_t direct_flash_raw_prefix[] PROGMEM;
+        uint8_t flash_encoded=encoded && cached<
+#if DIRECT_COURSE == 3
+            DIRECT_FLASH_ROW_CACHE;
+#else
+            DIRECT_FLASH_RAW_PREFIX;
+#endif
+        if(flash_encoded)rows=direct_flash_raw_prefix+(uint16_t)cached*32;
+#else
+        uint8_t flash_encoded=0;
+#endif
+#endif
 #endif
 #ifdef DIRECT_ODD_GLYPHS
         if(cached!=255)rows=shifted?direct_odd_glyphs+(uint16_t)odd_index*40:direct_flash_glyphs+(uint16_t)cached*32;
 #endif
 #if defined(DIRECT_MIRRORED_MASKS) || defined(DIRECT_SHARED_MASKS)
-        uint8_t mask_id=pgm_read_byte(direct_glyph_mask_map+c[2]);
+        uint8_t mask_id=pgm_read_byte(direct_glyph_mask_map+CELL_GLYPH);
         const uint8_t *mask=direct_glyph_masks+(uint16_t)(mask_id&127)*8;
 #else
         const uint8_t *mask=direct_glyph_masks+row_offset;
 #endif
 #else
         const uint8_t *glyph=direct_glyph_row_map+row_offset;
-        const uint8_t *rows=c[2]<DIRECT_GLYPH_SPLIT?direct_glyph_rows_a:direct_glyph_rows_b;
-        const uint8_t *mask=c[2]<DIRECT_GLYPH_SPLIT?direct_glyph_masks_a:direct_glyph_masks_b;
+        const uint8_t *rows=CELL_GLYPH<DIRECT_GLYPH_SPLIT?direct_glyph_rows_a:direct_glyph_rows_b;
+        const uint8_t *mask=CELL_GLYPH<DIRECT_GLYPH_SPLIT?direct_glyph_masks_a:direct_glyph_masks_b;
 #endif
         uint8_t sy=y<0?-y:0;y+=fine;
         while(sy<8){
+#ifdef DIRECT_RGB_REVERSE
+            /* sy already clips negative Y. Both sums fit in one byte. */
+            uint8_t py=y+sy;if(py>=clip)break;
+#else
             int16_t py=y+sy;if(py>=clip)break;
+#endif
             uint8_t line=(uint8_t)py;
             uint8_t h=8-(line&7);if(h>8-sy)h=8-sy;if(h>clip-py)h=clip-py;
             uint8_t bits=0;
 #ifdef MM_SPRITES_SPI
             uint8_t solid=255;
 #endif
+#ifdef DIRECT_COMPACT_KEYS
+            uint16_t opacity=MmDirectMaskSpan(mask+sy,h);
+            bits=(uint8_t)opacity;solid=(uint8_t)(opacity>>8);
+#else
             for(uint8_t r=0;r<h;++r)
 #ifdef MM_SPRITES_SPI
             {
              uint8_t m=pgm_read_byte(mask+sy+r);
-#ifdef DIRECT_MIRRORED_MASKS
-             if(mask_id&128)m=(pgm_read_byte(direct_reverse_nibble+(m&15))<<4)|pgm_read_byte(direct_reverse_nibble+(m>>4));
-#endif
              bits|=m;solid&=m;}
 #else
                 bits|=pgm_read_byte(mask+pgm_read_byte(glyph+sy+r));
+#endif
+#endif
+#ifdef DIRECT_MIRRORED_MASKS
+            /* Reversal distributes over both OR and AND: reverse the two
+               aggregates once instead of reversing every source row. */
+            if(mask_id&128){
+                bits=(pgm_read_byte(direct_reverse_nibble+(bits&15))<<4)|pgm_read_byte(direct_reverse_nibble+(bits>>4));
+                solid=(pgm_read_byte(direct_reverse_nibble+(solid&15))<<4)|pgm_read_byte(direct_reverse_nibble+(solid>>4));
+            }
 #endif
             uint8_t sx=x<0?-x:0;
             while(sx<
@@ -269,7 +351,11 @@ void MmDirectRender(void){
             8
 #endif
             ){
+#ifdef DIRECT_RGB_REVERSE
+                uint8_t px=x+sx;if(px>=224)break;
+#else
                 int16_t px=x+sx;if(px>=224)break;
+#endif
                 uint8_t column=(uint8_t)px;
                 uint8_t w=8-(column&7);
 #ifdef DIRECT_ODD_GLYPHS
@@ -288,18 +374,27 @@ void MmDirectRender(void){
                 if((bits>>sx)&keep){
 #endif
 #if defined(MM_SPRITES_SPI) && !defined(DIRECT_RAW_FLASH_CACHE)
-                    if(last_glyph!=c[2]
+                    if(
+#ifdef DIRECT_FLASH_RAW_ROWS
+                       !flash_rows &&
+#endif
+#ifdef DIRECT_ENCODED_GLYPHS
+                       !flash_encoded &&
+#endif
+                       (last_glyph!=CELL_GLYPH
 #ifdef DIRECT_ENCODED_GLYPHS
                        || last_encoded!=encoded
 #endif
-                    ){
+                    )){
 #ifdef DIRECT_FLASH_GLYPHS
 #ifdef DIRECT_RAW_FIRST
-                        if(raw_flat)MmDirectCopyTile(rowdata,direct_flat_raw_glyphs+(uint16_t)(c[2]-DIRECT_RAW_FIRST)*32);
+                        if(raw_flat)MmDirectCopyTile(rowdata,direct_flat_raw_glyphs+(uint16_t)(CELL_GLYPH-DIRECT_RAW_FIRST)*32);
                         else
 #endif
                         if(cached!=255){
-#ifdef DIRECT_FLASH_ROW_CACHE
+#ifdef DIRECT_FLASH_RAW_ROWS
+                            /* All cached cells take the direct flash-row path. */
+#elif defined(DIRECT_FLASH_ROW_CACHE)
                             extern void MmDirectCopyCachedTile(uint8_t *,uint8_t);
                             MmDirectCopyCachedTile(rowdata,cached);
 #else
@@ -310,22 +405,26 @@ void MmDirectRender(void){
 #endif
                         {
 #ifdef DIRECT_SPI_GLYPH_ROWS
-                            uint16_t at=DIRECT_SPRITE_GLYPHS_SPI+(uint16_t)c[2]*16;
+                            uint16_t at=DIRECT_SPRITE_GLYPHS_SPI+(uint16_t)CELL_GLYPH*16;
                             uint16_t ids[8];SpiRamReadInto(0,at,ids,16);
                             for(uint8_t r=0;r<8;++r)SpiRamReadInto(0,DIRECT_SPI_GLYPH_ROWS+ids[r]*4,rowdata+r*4,4);
 #else
-                            SpiRamReadInto(0,DIRECT_SPRITE_GLYPHS_SPI+(uint16_t)c[2]*32,rowdata,32);
+                            SpiRamReadInto(0,DIRECT_SPRITE_GLYPHS_SPI+(uint16_t)CELL_GLYPH*32,rowdata,32);
 #endif
                         }
 #ifdef DIRECT_ENCODED_GLYPHS
-                        if(cached!=255 && !encoded
+                        if(
+#ifndef DIRECT_SPI_ENCODED_GLYPHS
+                           cached!=255 &&
+#endif
+                           !encoded
 #ifdef DIRECT_RAW_FIRST
                            && !raw_flat
 #endif
                         )MmDirectDecodeTile(rowdata);
                         last_encoded=encoded;
 #endif
-                        last_glyph=c[2];
+                        last_glyph=CELL_GLYPH;
                     }
 #endif
                     uint8_t row=line>>3;uint16_t cell=(uint16_t)row*28+(column>>3);uint8_t tile=vram[cell];
@@ -342,14 +441,18 @@ void MmDirectRender(void){
                         /* Pair reverse keys occupy even bytes only. Odd
                            bytes retain original ROM tile IDs; the unused
                            RAM-tile alignment gap holds39 cell indices. */
+#ifdef DIRECT_COMPACT_KEYS
+                        remember_tile(fresh,tile);
+#else
                         direct_dirty_cells[fresh]=cell;direct_pair_keys[fresh*2+1]=tile;
+#endif
 #endif
                         const uint8_t *bank=(row<edge)?direct_background_upper:direct_background_lower;
                         MmDirectCopyTile(ram_tiles+(uint16_t)fresh*32,bank+(uint16_t)(tile-DIRECT_TILES)*32);
                         vram[cell]=fresh;tile=fresh;
                     }
 #ifdef DIRECT_ENCODED_GLYPHS
-                    if(encoded)MmDirectBlitEncodedPart(sy,ram_tiles+(uint16_t)tile*32+(line&7)*4+((column&7)>>1),w|((solid&keep)==keep
+                    if(encoded)MmDirectBlitEncodedPart(sy,ram_tiles+(uint16_t)tile*32+(line&7)*4+((column&7)>>1),w|(flash_encoded?128:0)|((solid&keep)==keep
 #ifdef DIRECT_ODD_GLYPHS
                         && !shifted
 #endif
@@ -358,6 +461,10 @@ void MmDirectRender(void){
                         |(shifted?32:0)
 #endif
                         ,h,rows,sx);
+                    else
+#endif
+#ifdef DIRECT_FLASH_RAW_ROWS
+                    if(flash_rows)MmDirectBlitFlashRowsPart(sy,ram_tiles+(uint16_t)tile*32+(line&7)*4+((column&7)>>1),w|((column&1)<<7)|((solid&keep)==keep?64:0)|(cached>=DIRECT_FLASH_ROW_CACHE?32:0),h,rows,sx);
                     else
 #endif
                     MmDirectBlitPart(
@@ -385,6 +492,7 @@ void MmDirectRender(void){
 #endif
     }
 
+#undef CELL_GLYPH
     ++direct_draws;
 }
 extern void MmDirectBootMessage(uint8_t);
@@ -397,7 +505,7 @@ __attribute__((noinline,noclone)) static void start_game(uint8_t allow_arena){
     if(!loaded){extern volatile uint8_t direct_load_status;MmDirectBootMessage(direct_load_status);}
     uint16_t boundary=GetVsyncCounter();
     while(GetVsyncCounter()==boundary){}
-    SetRenderingParameters(36,192);ClearVsyncFlag();
+    SetRenderingParameters(52,160);ClearVsyncFlag();
     if(loaded){
         extern void MmAudioPreparePitch(void);MmAudioPreparePitch();
         MmAudioStart(7);
@@ -407,29 +515,67 @@ __attribute__((noinline,noclone)) static void start_game(uint8_t allow_arena){
     __asm__ volatile(".global mm_direct_boot_end\nmm_direct_boot_end:":::"memory");
     direct_run=1; /* Keep completion observable after SetRenderingParameters. */
 }
+static uint8_t manager_return_pending;
+__attribute__((noinline,noclone)) static void return_manager(void){
+    extern uint8_t ram_tiles[];extern volatile uint8_t direct_load_status;
+    MmAudioStop();direct_hud_enabled=0;direct_live_enabled=0;manager_return_pending=1;
+    MmDirectBootMessage(0);direct_load_status=MmStorageReturnManager(ram_tiles);
+    MmDirectBootMessage(direct_load_status);
+}
 int main(void){
     memcpy_P(direct_pair_lut,direct_pair_colors,DIRECT_PAIR_BYTES);
     extern void MmDirectPairsInit(void);MmDirectPairsInit();
     SetTileTable((const char *)direct_background_tiles);
     WaitVsync(1);start_game(1);
+    uint8_t network_screen=direct_online;
+    if(direct_online && !MmOnlineStart(GetVsyncCounter()*17u))NetStop(17);
     uint16_t initial_ui=ReadJoypad(0);
     uint8_t start_held=!!(initial_ui&BTN_START);
     uint8_t restart_held=(initial_ui&(BTN_START|BTN_SELECT))==(BTN_START|BTN_SELECT);
     for(;;){
-        WaitVsync(1);
+        if(direct_online){
+            while(!GetVsyncFlag())NetPump(GetVsyncCounter()*17u);
+            ClearVsyncFlag();NetPump(GetVsyncCounter()*17u);
+        }else WaitVsync(1);
         __asm__ volatile(".global mm_direct_field_begin\nmm_direct_field_begin:":::"memory");
         uint16_t ui_pad=ReadJoypad(0);
         uint8_t start=!!(ui_pad&BTN_START);
         uint8_t restart=(ui_pad&(BTN_START|BTN_SELECT))==(BTN_START|BTN_SELECT);
+        if(direct_online && direct_live_enabled){
+            uint8_t action=MmOnlineFrame(ui_pad,GetVsyncCounter()*17u);
+            if(action==MM_ONLINE_LOAD || action==MM_ONLINE_MENU){
+                uint8_t saved=action==MM_ONLINE_LOAD?MmCampaignLeave(1):MmCampaignNetworkExit();
+                if(saved)return_manager();
+                else NetStop(19);
+                goto field_done;
+            }
+            if(action==MM_ONLINE_WAIT){
+                extern void MmDirectNetworkMessage(uint8_t);
+                MmAudioStop();direct_hud_enabled=0;MmDirectNetworkMessage(net_error);network_screen=1;
+                goto field_done;
+            }
+            if(network_screen){
+#ifdef MM_SPRITES_SPI
+                direct_map_coarse=255;
+#endif
+                MmAudioStart(DIRECT_COURSE);network_screen=0;
+            }
+            MmAudioFrame();
+            if(SimComplete(&game)){
+                if(!direct_results){extern void MmAudioResult(void);MmAudioResult();}
+                direct_hud_enabled=0;MmDirectResults();direct_results=1;
+            }else{direct_results=0;MmDirectBuildScene();MmDirectRender();MmDirectHud();}
+            goto field_done;
+        }
         if((restart && !restart_held && direct_live_enabled) || (direct_results && start && !start_held)){
             restart_held=restart;
-            if(MmCampaignLeave(!restart)){start_game(restart);}
+            if(MmCampaignLeave(!restart))return_manager();
             start_held=1;continue;
         }
         restart_held=restart;
         if(!direct_live_enabled){
             uint8_t held=!!(ReadJoypad(0)&BTN_START);
-            if(held && !start_held){start_game(1);start_held=1;continue;}
+            if(held && !start_held){if(manager_return_pending)return_manager();else start_game(1);start_held=1;continue;}
             start_held=held;
         }else if(direct_results){
             MmAudioFrame();MmDirectResults();
@@ -449,6 +595,7 @@ int main(void){
                 MmAudioResult();direct_hud_enabled=0;MmDirectResults();direct_results=1;start_held=!!(ReadJoypad(0)&BTN_START);
             }else{MmDirectBuildScene();MmDirectRender();MmDirectHud();}
         }
+field_done:
         if(GetVsyncFlag())++direct_missed;
         __asm__ volatile(".global mm_direct_field_end\nmm_direct_field_end:":::"memory");
     }

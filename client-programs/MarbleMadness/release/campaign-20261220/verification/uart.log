@@ -1,0 +1,2 @@
+PASS 14880 linked AVR RX/mixer cases: ring wrap, tail reserve, UART faults, register preservation and unchanged SYNC timing
+PASS 1536 campaign CTS drain/resume cases: entry/ready gating, all free counts, hysteresis and fixed SYNC timing

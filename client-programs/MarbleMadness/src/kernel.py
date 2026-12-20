@@ -21,7 +21,7 @@ def generate(source):
     .global direct_pixel_dispatch
 direct_pixel_dispatch:
     mov r17,r8
-    cpi r17,186
+    cpi r17,154
     brlo .Lhud_not_top
     lds r17,direct_hud_enabled
     tst r17
@@ -176,8 +176,8 @@ packed_ram_same:
 .global direct_hud_right_bits
 .global direct_hud_black_tail
 direct_hud_scanline:
-    ldi XL,lo8(direct_boot_font_masks+48+192)
-    ldi XH,hi8(direct_boot_font_masks+48+192)
+    ldi XL,lo8(direct_boot_font_masks+48+160)
+    ldi XH,hi8(direct_boot_font_masks+48+160)
     sub XL,r8
     sbc XH,r1
 """

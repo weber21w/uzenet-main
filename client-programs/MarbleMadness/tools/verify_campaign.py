@@ -11,7 +11,7 @@ def verify(path):
     assert rom[512+size:61952]==b'\xff'*(61952-512-size)
     assert struct.unpack_from('<I',rom,0x195)[0]==944640
     assert rom[61952:560640]==(ROOT/'assets/MMASSETS.DAT').read_bytes()
-    table=rom[560640:561152];assert table[:8]==b'MMCP\x01\x00\x00\x00'
+    table=rom[560640:561152];assert table[:8]==b'MMCP\x02\x00\x00\x00'
     assert zlib.crc32(table[:508])==struct.unpack_from('<I',table,508)[0]
     for course in range(6):
         offset,length,crc=struct.unpack_from('<III',table,16+12*course)
@@ -29,6 +29,7 @@ def verify(path):
             n,crc=struct.unpack_from('<HI',block,6);assert n<=9472
             assert zlib.crc32(block[512:512+n])==crc
             assert block[512+n:]==b'\xff'*(len(block)-512-n)
-    assert rom[512:61952]==rom[561152+512:561152+61952]
+    offset,length,crc=struct.unpack_from('<III',table,16+6*12)
+    assert offset==0 and length==61952 and zlib.crc32(rom[:61952])==crc
     print('PASS one padded UZE, six checked embedded images:',hashlib.sha256(rom).hexdigest())
 if __name__=='__main__':verify(ROOT/'build/MarbleMadness.uze')

@@ -1,0 +1,15 @@
+{
+  "lossless": true,
+  "course": 2,
+  "old_cut": 89,
+  "new_cut": 88,
+  "ram_tiles": 46,
+  "banks": [
+    207,
+    152
+  ],
+  "background_cells_checked": 3836,
+  "dynamic_cells_checked": 0,
+  "physical_background_bytes": 9888,
+  "old_physical_background_bytes": 9888
+}

@@ -29,15 +29,15 @@ Patch:
 .Lpatch_take:
     mov r14,r18
 #ifdef MM_WORLD_LOCAL_LIVE
-    lds r24,vram+288
+    lds r24,vram+248
     cp r24,r12
     brne .Lpatch_read_spi
     cpi r18,32
     brne .Lpatch_read_spi
     ldi r24,255
-    sts vram+288,r24
-    ldi r26,lo8(vram+256)
-    ldi r27,hi8(vram+256)
+    sts vram+248,r24
+    ldi r26,lo8(vram+216)
+    ldi r27,hi8(vram+216)
     rjmp .Lpatch_hash_cached
 .Lpatch_read_spi:
 #endif

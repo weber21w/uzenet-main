@@ -1,3 +1,23 @@
+#include "config.h"
+#ifdef DIRECT_COMPACT_KEYS
+/* uint16_t MaskSpan(flash pointer r25:r24, nonzero height r22).
+ * Return row union r24 / intersection r25; no stack or SRAM workspace. */
+.section .text.MmDirectMaskSpan,"ax",@progbits
+.global MmDirectMaskSpan
+.type MmDirectMaskSpan,@function
+MmDirectMaskSpan:
+    movw r30,r24
+    clr r24
+    ldi r25,255
+1:  lpm r18,Z+
+    or r24,r18
+    and r25,r18
+    dec r22
+    brne 1b
+    ret
+.size MmDirectMaskSpan,.-MmDirectMaskSpan
+#endif
+
 /* Same adjacent-exchange sort as F04B, including equality. Sort only the
  * ground/index queue; leave projected poses in place. At most eight entries. */
 .section .text.MmDirectSortPoses,"ax",@progbits

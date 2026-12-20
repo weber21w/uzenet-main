@@ -23,7 +23,7 @@ typedef char MmPracticeCellsBeforeAudio[0x7800u+75u*105u<=MM_AUDIO_AUX_BASE?1:-1
 #endif
 static uint16_t world,shape_at;
 static uint8_t shape_count;
-#ifdef MM_CAMPAIGN_LOCAL
+#if defined(MM_CAMPAIGN_LOCAL) && !defined(MM_CAMPAIGN_NET)
 #define TERRAIN_CACHE 8
 #else
 #define TERRAIN_CACHE 4

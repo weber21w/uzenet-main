@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "rom_sha256": "9f57f9a4d14e000561891334353c7b411eded004c43083e597d2b29d069df838",
+  "source_files_checked": 399,
+  "source_normalizations": [
+    "tools/build.py"
+  ],
+  "normalization": "Removed one trailing space in tools/build.py; rebuilt with make verify",
+  "build_log_sha256": "55fa8ce43af00facfa8183a88cd45e7bfc05556ea9dd276e8af4341a2a2f1b87"
+}

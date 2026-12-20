@@ -63,7 +63,7 @@ static uint16_t bound_word(const uint8_t *p){
 }
 /* Private terrain binder: course<6 and block<4 were checked by its caller. */
 uint16_t MmArchiveTerrainReadyLength(uint8_t course,uint8_t block){
-    return course==DIRECT_COURSE && block<4?bound_word(bound_catalog+(uint16_t)(block+1)*11+3):0;
+    return course==DIRECT_COURSE && block<4?pgm_read_word(bound_ready_lengths+block):0;
 }
 static uint8_t entry_read(const MmArchive *a,uint8_t index,Entry *e,uint8_t *b){
     if(index>=MM_LOCAL_COUNT || index>=a->count)return MM_ARCHIVE_CATALOG;

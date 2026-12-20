@@ -7,9 +7,9 @@
 #include "actor_enemy.h"
 #if DIRECT_COURSE == 3
 #include "spring_cells.h"
-extern uint8_t direct_pair_keys[];
+extern uint8_t direct_pose_limits[];
 extern void MmDirectSortSpringPoses(uint8_t);
-#define POSE_LIMIT(i) direct_pair_keys[79+(i)*2]
+#define POSE_LIMIT(i) direct_pose_limits[i]
 #endif
 #include "config.h"
 #include <avr/pgmspace.h>
@@ -66,7 +66,7 @@ void MmDirectBuildScene(void){
 #endif
     if(game.course!=DIRECT_COURSE){direct_scene_error=1;return;}
     if(mm_world_live>=MM_WORLD_VERSION_BANKS){direct_scene_error=2;return;}
-    uint16_t top=game.camera;direct_view_limited=0;
+    uint16_t top=game.camera;top+=top<16?top:16;direct_view_limited=0;
     if(top<DIRECT_WORLD_FIRST){top=DIRECT_WORLD_FIRST;direct_view_limited=1;}
     if(top>DIRECT_VIEW_MAX){top=DIRECT_VIEW_MAX;direct_view_limited=1;}
     direct_view_top=top;direct_fine_y=top&7;
@@ -112,7 +112,7 @@ void MmDirectBuildScene(void){
             uint8_t frame=actor->frame,flags=actor->flags;
             if(!actor->behavior)continue;
 #if DIRECT_COURSE == 4
-            if(actor->behavior>=31 && actor->behavior<=37 && !(mm_world_enemy_draw&(1u<<(index-2))))continue;
+            if((actor->behavior==3 || (actor->behavior>=31 && actor->behavior<=37)) && !(mm_world_enemy_draw&(1u<<(index-2))))continue;
 #endif
 #ifdef MM_ENEMY_COURSE
 #if DIRECT_COURSE == 1 || DIRECT_COURSE == 5
@@ -137,6 +137,7 @@ ordinary_actor:
                 if(!counter || counter>=56)continue;
             }
 #if DIRECT_COURSE == 3
+            if(actor->behavior==45)continue; /* The native initializer has no draw this field. */
             if(actor->behavior==39){
                 if(!(mm_world_enemy_draw&(1u<<(index-2))))continue;
                 if(actor->parameter>=3){direct_scene_error=5;return;}

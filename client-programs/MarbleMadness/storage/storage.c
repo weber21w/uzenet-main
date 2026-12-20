@@ -153,6 +153,42 @@ static uint8_t ram_prepare(void){
 
 #ifdef MM_STORAGE_BOOT5
 #include "storage_boot5.inc"
+#include "load_context.h"
+#ifdef MM_RUNTIME_APP
+typedef char MmLoadingFontAboveColdWork[MM_ARCHIVE_SCRATCH+512+sizeof(MmLoadFs)<=31*32 &&
+    896+sizeof(MmLoadContext)<=31*32?1:-1];
+#endif
+static uint32_t context_crc(const MmLoadContext *c){
+    return MmArchiveCrc32Update(0xffffffffUL,(const uint8_t *)c,sizeof(*c)-4)^0xffffffffUL;
+}
+static uint8_t context_read(MmLoadContext *c){
+    SpiRamReadInto(1,MM_LOAD_CONTEXT_ADDRESS,c,sizeof *c);
+    return c->magic==MM_LOAD_CONTEXT_MAGIC && c->course<6 && c->file_bytes==1006592UL &&
+        c->sd.fclus>=2 && c->crc==context_crc(c);
+}
+uint8_t MmStorageSaveContext(uint8_t course,const MmAssetRange *ranges,uint8_t *scratch){
+    MmLoadContext *c=(MmLoadContext *)(void *)(scratch+896);
+    c->magic=MM_LOAD_CONTEXT_MAGIC;c->course=course;c->sd=mm_load_fs->sd;
+    c->file_bytes=mm_load_fs->file_bytes;memcpy(c->ranges,ranges,sizeof c->ranges);c->crc=context_crc(c);
+    SpiRamWriteFrom(1,MM_LOAD_CONTEXT_ADDRESS,c,sizeof *c);
+    return MmSpiVerify(1,MM_LOAD_CONTEXT_ADDRESS,(const uint8_t *)c,sizeof *c)?0:MM_ARCHIVE_RAM;
+}
+uint8_t MmStorageReadContext(MmAssetRange *ranges,uint8_t course,uint8_t *scratch){
+    MmLoadContext *c=(MmLoadContext *)(void *)(scratch+896);
+    if(!context_read(c) || c->course!=course)return MM_ARCHIVE_SOURCE;
+    memcpy(ranges,c->ranges,sizeof c->ranges);return 0;
+}
+uint8_t MmStorageReturnManager(uint8_t *scratch){
+    MmLoadContext *c=(MmLoadContext *)(void *)(scratch+896);
+    if(!boot5_present())return MM_ARCHIVE_BOOTLOADER;
+    if(!context_read(c))return MM_ARCHIVE_SOURCE;
+    mm_load_fs=(MmLoadFs *)(void *)(scratch+MM_ARCHIVE_SCRATCH+512);
+    mm_load_fs->sd=c->sd;mm_load_fs->sd.bufp=scratch+MM_ARCHIVE_SCRATCH;
+    mm_load_fs->file_bytes=c->file_bytes;mm_load_fs->file_sector=0;
+    sd_cache=scratch+MM_ARCHIVE_SCRATCH;sd_cache_valid=0;
+    boot5_select(&mm_load_fs->sd,mm_load_fs->sd.fclus);
+    return MmStorageSwitchCourse(6,scratch);
+}
 #else
 /* Keep discovery's frame separate from the campaign loader. The overlay
    profile also borrows unpublished tiles for DIR/FILINFO, instead of

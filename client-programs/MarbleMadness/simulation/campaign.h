@@ -11,6 +11,10 @@
 typedef char CampaignCarryAfterQuadStage[0x1e700UL>=0x1e000UL+1568UL?1:-1];
 typedef char CampaignCarryBeforeTerrain[0x1e700UL+256UL<=0x1e800UL?1:-1];
 extern uint8_t direct_campaign_target,direct_campaign_carry;
+extern uint8_t direct_players;
+extern uint8_t direct_online;
+uint8_t MmCampaignNetworkInit(uint16_t now),MmCampaignNetworkExit(void);
+uint8_t MmCampaignPlayers(uint8_t count);
 void MmCampaignRead(void);
 void MmCampaignChoose(uint16_t pad);
 uint8_t MmCampaignInit(void),MmCampaignLeave(uint8_t advance);
