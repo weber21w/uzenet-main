@@ -3,7 +3,7 @@
 Minesweeper for Uzebox by Lee Weber (D3thAdd3r), with two-console Uzenet co-op,
 local cursor movement and provisional reveals/marks during network waits.
 
-Download the tested [single-file ROM](https://uzenet.us/downloads/uzesweeper-20261220-r4/uzesweeper.uze).
+Download the tested [single-file ROM](https://uzenet.us/downloads/uzesweeper-20261220-r5/uzesweeper.uze).
 Copy only `uzesweeper.uze` to SD. Both players must use this release.
 See [README.txt](README.txt) for controls and [UZENET.txt](UZENET.txt) for setup.
 
@@ -73,7 +73,7 @@ original cartridge hashes.
 ## Browser game catalog
 
 Reload [the web emulator](https://uzenet.us/try/) and select
-**Uzesweeper — 2026-12-20 r4** in the game library, then click **Load selected game**.
+**Uzesweeper — 2026-12-20 r5** in the game library, then click **Load selected game**.
 The public catalog entry is ID 51 and serves the exact tested single-file ROM.
 
 Publishing a static download does not populate the emulator library.
@@ -93,3 +93,8 @@ records the public entry and confirms its download matches the tested ROM.
 The bundled sound mixer matches the current Uzebox tree, including upstream
 noise-divider fix #132 (delay LPMs preserve ZL). This keeps a standalone build
 byte-identical to the AVR cartridge tested from the development tree.
+
+R5 removes the two control-instruction footer lines from the title. Its rendered
+title, normal local entry/held-input guard, package integrity and byte-identical
+standalone build passed; see `verification/title-clean/` and `validation.json`.
+Gameplay code is unchanged. Earlier network reports retain their r4 ROM hash.

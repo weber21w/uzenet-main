@@ -1,4 +1,4 @@
-Uzesweeper - Uzenet co-op, 2026-12-20 r4
+Uzesweeper - Uzenet co-op, 2026-12-20 r5
 
 Copy ONLY uzesweeper.uze to SD. All runtime data is embedded in this single
 padded UZE. No SPI RAM or separate SD data file is needed. Both consoles should
@@ -15,7 +15,7 @@ connection. Choose UZENET ONLINE on both title menus. Red supplies board setting
 blue adopts them. The browser supports public guest connections: load the game, click Play as guest
 or Connect online, then choose UZENET ONLINE inside the cartridge.
 
-R4 opens directly to LOCAL GAME, UZENET ONLINE and LEVEL. Up/down selects;
+The title opens directly to LOCAL GAME, UZENET ONLINE and LEVEL. Up/down selects;
 A or START confirms. Left/right changes the level; A on LEVEL cycles it. Mouse
 users click an option. Online exit/cancel returns to the title. The old in-game
 ONLINE shortcut remains available. The initial face click has been removed.
@@ -39,9 +39,14 @@ guards. Two browser candidate cartridges against the live Room service passed
 SYNC count/clearing, shared restart and return to the title. The published-catalog browser run passed 67 matching committed states and
 verified both clients return to the title. Hardware timing remains unqualified.
 
-ROM SHA-256: f21ad0a893e760d181440cc89186a5c3fab2e8786f2b32bdefde6e5319fdf1b2
+ROM SHA-256: 84468188b4aa318afdf81a33c823c05993d72c412333b56a1585f10ab4b5fd85
 ROM size: 90,325 bytes (512 header + 61,440 padded program + 28,373 payload).
 
 R4 retains SYNC N after roughly 200 ms of pending local actions. It counts
 queued/in-flight clicks, excludes cursor/timer updates, and clears when
 confirmed. Local reveal/flag feedback remains immediate.
+
+R5 removes the two control-instruction lines at the bottom of the title screen.
+The mode caption and Local/UzeNet/Level choices remain. The current ROM passed
+rendered-title, local-entry/held-control and single-file packaging checks; its
+standalone build matches byte for byte. The network checks above describe r4.

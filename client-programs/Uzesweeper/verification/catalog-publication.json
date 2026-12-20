@@ -3,24 +3,23 @@
   "rom": {
     "id": 51,
     "room_rom_id": "UZSWPR01",
-    "build": 4,
+    "build": 5,
     "title": "Uzesweeper",
-    "version": "2026-12-20 r4",
+    "version": "2026-12-20 r5",
     "description": "Shared-board Minesweeper with a direct Local / UzeNet title menu, immediate reveals and flags, and a delayed syncing count.",
-    "release_notes": "R4 replaces the opening face click with Local game, UzeNet online and Level. Mouse and controller selection enter online directly; leave/cancel returns to the title. Retains immediate local actions, opening reuse and delayed SYNC N.",
+    "release_notes": "R5 removes the two title-screen control-instruction footer lines. Mode selection, difficulty, local feedback and UzeNet behavior are unchanged.",
     "file_name": "uzesweeper.uze",
     "file_size": 90325,
-    "sha256": "f21ad0a893e760d181440cc89186a5c3fab2e8786f2b32bdefde6e5319fdf1b2",
+    "sha256": "84468188b4aa318afdf81a33c823c05993d72c412333b56a1585f10ab4b5fd85",
     "published": true,
     "created_at": 1797461343,
-    "updated_at": 1797751714,
+    "updated_at": 1797759194,
     "room_rom_id_hex": "555A535750523031",
     "download_url": "/api/roms/51/download",
     "lookup_url": "/api/roms/by-id/555A535750523031",
     "updater_compatible": true,
-    "rom_crc": "E0550E6D"
+    "rom_crc": "BE5DEE5C"
   },
   "download_matches_tested_rom": true,
-  "dropdown_load_two_browser_clients": "passed",
-  "confirmed_public_checkpoints": 67
+  "verification_scope": "Public catalog metadata/download check; r5 rendered-title and local-entry checks are in verification/title-clean."
 }

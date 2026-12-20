@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_pro
 let driver;try{driver=require('playwright');}catch(_){driver=require('playwright-core');}
 const ROOT=path.resolve(__dirname,'..'),OUT=process.env.UZSW_BROWSER_OUTPUT||path.join(ROOT,'build/public-browser');fs.mkdirSync(OUT,{recursive:true});
 const URL=process.env.UZSW_BROWSER_URL||'https://uzenet.us/try/';
-const ROM_URL=process.env.UZSW_BROWSER_ROM_URL||'https://uzenet.us/downloads/uzesweeper-20261220-r4/uzesweeper.uze';
+const ROM_URL=process.env.UZSW_BROWSER_ROM_URL||'https://uzenet.us/downloads/uzesweeper-20261220-r5/uzesweeper.uze';
 const symbols={};for(const line of cp.execFileSync('avr-nm',['-n',path.join(ROOT,'default/uzesweeper.elf')],{encoding:'utf8'}).split('\n')){const p=line.trim().split(/\s+/);if(p.length===3)symbols[p[2]]=parseInt(p[0],16)&65535;}
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
 const report={passed:false,public_url:URL,rom_url:ROM_URL,rom_sha256:hash(fs.readFileSync(path.join(ROOT,'default/uzesweeper.uze'))),input_method:'ordinary browser keyboard events; read-only AVR SRAM diagnostics',game_state_modified:false,browser_overlay_candidate:!!process.env.UZSW_BROWSER_STATUS_SCRIPT,local_candidate_rom:!!process.env.UZSW_BROWSER_ROM,cached_openings:[],sync_checks:[],actions:[],scenarios:[],errors:[]};

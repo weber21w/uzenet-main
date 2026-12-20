@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "rom_sha256": "84468188b4aa318afdf81a33c823c05993d72c412333b56a1585f10ab4b5fd85",
+  "title_footer_rows_24_to_27": "blank",
+  "local_start_held_control_guard": "passed",
+  "scope": "Cosmetic title cleanup; existing network and high-score behavior unchanged."
+}

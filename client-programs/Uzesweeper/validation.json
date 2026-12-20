@@ -1,34 +1,21 @@
 {
   "passed": true,
-  "version": "2026-12-20 r4",
-  "rom_sha256": "f21ad0a893e760d181440cc89186a5c3fab2e8786f2b32bdefde6e5319fdf1b2",
-  "program_bytes": 59316,
+  "version": "2026-12-20 r5",
+  "rom_sha256": "84468188b4aa318afdf81a33c823c05993d72c412333b56a1585f10ab4b5fd85",
+  "program_bytes": 59278,
   "static_ram_bytes": 3529,
   "stack_link_margin_bytes": 567,
   "uze_bytes": 90325,
   "payload_bytes": 28373,
-  "sync_delay_video_fields": 12,
-  "sync_delay_nominal_ms": 200,
-  "native_checks": "board/chord, preview/cache, input, rebind, sync HUD, browser status and package passed",
-  "title_menu": "real AVR pad and mouse packets on both ports; direct online entry, level choice, cancellation, held-input guards passed",
-  "candidate_public_browser": "passed",
-  "candidate_confirmed_checkpoints": 56,
-  "public_browser_report": "verification/public-browser-title-published/result.json",
-  "scope": "Native sanitizer/oracle and real AVR controller checks, byte-identical standalone build, and two browser clients loading r4 through the public catalog against the live Room service. Physical-console timing remains unqualified.",
-  "public_browser": "passed",
-  "catalog_id": 51,
-  "catalog_load_method": "actual game-library dropdown and Load selected game button",
-  "confirmed_public_checkpoints": 67,
-  "feedback_summary": {
-    "actions": 22,
-    "video_fields": [
-      1,
-      2
-    ],
-    "wall_ms": {
-      "min": 9.5,
-      "median": 23.85,
-      "max": 40
-    }
-  }
+  "package_integrity": "passed",
+  "standalone_build_byte_identical": true,
+  "title_cleanup_report": "verification/title-clean/result.json",
+  "title_cleanup": "rendered footer blank; normal local entry and held-input guard passed",
+  "previous_gameplay_validation": {
+    "version": "2026-12-20 r4",
+    "rom_sha256": "f21ad0a893e760d181440cc89186a5c3fab2e8786f2b32bdefde6e5319fdf1b2",
+    "report": "verification/public-browser-title-published/result.json",
+    "matching_committed_states": 67
+  },
+  "scope": "R5 removes two title drawing calls only. Current checks cover the rendered title, local entry, package and identical standalone build. Network gameplay code is unchanged; prior r4 evidence retains its original hash."
 }

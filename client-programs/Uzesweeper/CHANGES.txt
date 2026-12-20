@@ -1,3 +1,7 @@
+Uzesweeper r5 - clean title footer (2026-12-20)
+----------------------------------------------
+- Remove the two bottom title instruction lines; retain mode choices and caption.
+
 Uzesweeper r4 - direct title mode selection (2026-12-20)
 -------------------------------------------------------
 - Replace the opening face prompt with LOCAL GAME, UZENET ONLINE and LEVEL.

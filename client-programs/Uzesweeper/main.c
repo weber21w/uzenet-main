@@ -540,8 +540,6 @@ static void MainMenu(){
 			TitlePrint(5,12+3u*selection,PSTR("X"));
 			TitlePrint(2,21,PSTR("                            "));
 			TitlePrint(3,21,selection==1u ? PSTR("TWO CONSOLES SHARED BOARD") : PSTR("LOCAL SHARED BOARD PLAY"));
-			TitlePrint(1,24,inputDevice==INPUT_DEVICE_MOUSE ? PSTR("CLICK TO PLAY OR CHANGE LEVEL ") : PSTR("UP DOWN CHOOSE  A START PLAY  "));
-			TitlePrint(1,26,inputDevice==INPUT_DEVICE_MOUSE ? PSTR("CHOOSE ONLINE ON BOTH CONSOLES") : PSTR("      LEFT RIGHT LEVEL       "));
 			DrawCursor();GetPrngNumber(0);WaitVsync(1);
 			if(activate) break;
 		}
