@@ -10,7 +10,7 @@
 <body>
  <header class="topbar">
   <a class="wordmark" href="/">Uze<span>Net</span></a>
-  <nav class="nav" aria-label="Main navigation"><a href="/">Home</a><a href="/try/">Try UzeNet</a><a href="/roms.html" aria-current="page">Downloads</a><a href="/account.html">Account</a></nav>
+  <nav class="nav" aria-label="Main navigation"><a href="/">Home</a><a href="/getstarted.html">Get started</a><a href="/try/">Try UzeNet</a><a href="/roms.html" aria-current="page">Downloads</a><a href="/account.html">Account</a></nav>
  </header>
  <main class="narrow wide">
   <section class="card pageCard" id="roaddemo">
@@ -237,12 +237,13 @@
 
   <section class="card pageCard" id="uzenet-tool">
     <h2>UzeNet Tool</h2>
-    <p>Uzebox / ESP8266 &middot; v1.2 &middot; 2026-12-18 build 2026121803 &middot; 8.12 MiB</p>
-    <p>Bundled ESP8266 firmware now keeps streaming connections such as UzeNet Radio alive on routers that beacon for several networks (Multiple BSSID), tested on hardware at 35 kB/s. Existing UzeNet firmware is not replaced automatically: run Tools &gt; Install Uzenet FW, then Guided Setup to restore Wi-Fi and the certificate. Includes build 2026121802: stack guard and overrun fixes, Guided Setup ending in SETUP COMPLETE!, SPI RAM size up to 16 MiB and a return trip to UzeNet Radio.</p>
+    <p>Uzebox / ESP8266 &middot; v1.2 &middot; 2026-12-19 build 2026121901 &middot; 8.12 MiB</p>
+    <p>New ESP flash tools: Save ESP flash to SD, Restore ESP flash from SD and Restore Espressif FW (stock NonOS AT 1.7.5). ESP writes use the esptool flasher stub at 223460 baud with a checksum on every block, and SD writes use multi-block writes. Phone/PC pairing no longer crashes, and an expired code offers Try again. B now responds on busy screens, and the console keyboard starts in CAPS. The bundled ESP8266 firmware adds room rejoin for online games, a crash record (AT+UNCRASH?), and a power-on setting under Repair that can hold the saved link until a game starts it; by default the link starts by itself, as before. Update older UzeNet firmware with Tools &gt; Update UzeNet FW, which keeps your WiFi settings and certificate.</p>
     <div class="downloadActions"><a class="btn primary" href="/api/roms/37/download" download="UN_TOOL.UZE">Download UN_TOOL.UZE</a></div>
     <p>Copy only <code>UN_TOOL.UZE</code> to your SD card root and keep its filename. All required data is embedded.</p>
-    <p>SHA-256: <code>97f02d256050405337e0c3d711e9885ffb00192196698d804ee38c6bd406464f</code></p>
-    <p><a href="/downloads/untool-2026121803/README.txt">Release notes</a> &middot; <a href="/downloads/untool-2026121803/SHA256SUMS.txt">Checksums</a> &middot; <a href="/downloads/untool-2026121803/source.tar.gz">Source and verification</a></p>
+    <p>First time? Follow <a href="/getstarted.html#uzebox">Get started</a> for the five setup steps.</p>
+    <p>SHA-256: <code>e05b38e6b5c6ccafc92e96ff84eed467f68cca0d4fb6c7c3fbc2e80948690df7</code></p>
+    <p><a href="/downloads/untool-2026121901/README.txt">Release notes</a> &middot; <a href="/downloads/untool-2026121901/SHA256SUMS.txt">Checksums</a> &middot; <a href="/downloads/untool-2026121901/source.tar.gz">Source and verification</a></p>
   </section>
   <section class="card pageCard" id="sfa2">
    <h2>Street Fighter Alpha 2</h2>

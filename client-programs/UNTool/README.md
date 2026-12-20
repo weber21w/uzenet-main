@@ -1,9 +1,24 @@
 # UzeNet Tool v1.2
 
 Uzebox setup and diagnostics for ESP8266 UzeNet adapters. Source: `client-programs/UNTool`.
-The current public hardware-test release is **v1.2, build 2026121803**, with
+The current public hardware-test release is **v1.2, build 2026121901**, with
 automatic firmware selection for 1, 2 and 4 MiB ESP8266 modules. Earlier
-development version labels have been retired.
+development version labels have been retired. Setup for new users is described
+on [uzenet.us/getstarted.html](https://uzenet.us/getstarted.html).
+
+Build **2026121901** bundles ESP8266 firmware built from main: room rejoin
+(`RJ01`) and the join gate for online games, the deferred saved link and the
+crash record (`AT+UNCRASH?`). Both flash sizes are built with
+`--data-liveness --beacon-inactive-seconds 10 --deferred-link`. The deferred
+link is off unless chosen: Repair's (X) power-on setting holds the saved link
+until a game sends the PA7 start pulse. The tool adds Save ESP flash to SD,
+Restore ESP flash from SD and Restore Espressif FW, writes ESP flash through
+the esptool flasher stub at 223460 baud, and writes SD with multi-block CMD25.
+Phone/PC pairing no longer crashes and offers Try again when a code expires.
+**Tools > Update UzeNet FW** upgrades older UzeNet firmware and keeps Wi-Fi and
+the certificate. Its number is above the 2026121804 bench build, so tools
+running that build are offered the update. Most of these changes were tested
+on hardware during development; this exact build has not been.
 
 Build **2026121803** is build 2026121802 with new bundled ESP8266 firmware
 that keeps streaming connections (such as UzeNet Radio) alive on routers that

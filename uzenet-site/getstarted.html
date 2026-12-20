@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Get started - UzeNet</title>
+ <link rel="stylesheet" href="/app.css?v=20261025-presence">
+ <style>
+  .steps{padding-left:22px}.steps li{margin:10px 0;line-height:1.5}
+  .pageCard p,.pageCard li{line-height:1.5}
+  .choices{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0 6px}
+  .need{padding-left:22px}.need li{margin:4px 0}
+  .tip{border-left:3px solid #7cf;padding:4px 0 4px 12px;margin:14px 0;color:var(--muted)}
+  kbd{display:inline-block;padding:0 6px;border:1px solid rgba(127,127,127,.5);border-radius:4px;font:inherit;font-size:.92em;line-height:1.4}
+  .toc{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:6px}
+ </style>
+</head>
+<body>
+ <header class="topbar">
+  <a class="wordmark" href="/">Uze<span>Net</span></a>
+  <nav class="nav" aria-label="Main navigation"><a href="/">Home</a><a href="/getstarted.html" aria-current="page">Get started</a><a href="/try/">Try UzeNet</a><a href="/roms.html">Downloads</a><a href="/account.html">Account</a></nav>
+ </header>
+ <main class="narrow wide">
+  <section class="card pageCard">
+   <h1>Get started</h1>
+   <p>UzeNet puts Uzebox games online. You can play straight away in your browser, or connect a real Uzebox that has an ESP8266 Wi-Fi module.</p>
+   <div class="choices">
+    <a class="btn primary" href="#browser">Play in your browser</a>
+    <a class="btn" href="#uzebox">Set up a Uzebox</a>
+    <a class="btn" href="#desktop">Desktop emulator</a>
+   </div>
+  </section>
+
+  <section class="card pageCard" id="browser">
+   <h2>Play in your browser</h2>
+   <p>No hardware needed. The web emulator runs the same games as a Uzebox.</p>
+   <ol class="steps">
+    <li>Open <a class="textLink" href="/try/">Try UzeNet</a>. Pick a game in <b>Game library</b> and press <b>Load selected game</b>. To play your own <code>.uze</code> file, use <b>Load ROM</b>; it stays in your browser.</li>
+    <li>Press <b>Enable audio</b> for sound, and <b>Fullscreen</b> if you like.</li>
+    <li>Keyboard: arrow keys move, <kbd>Enter</kbd> is Start, <kbd>A</kbd> <kbd>S</kbd> <kbd>Q</kbd> <kbd>W</kbd> are B, A, Y and X, the <kbd>Shift</kbd> keys are L and R, and <kbd>Tab</kbd> is Select. The emulator's <b>Input</b> menu changes the controller assignments.</li>
+    <li>To play online, press <b>Connect online</b> and sign in (or <b>Play as guest</b> when it is offered), then choose UzeNet in the game's own menu. Both players need the same build of the game. Keep the tab visible while you play.</li>
+   </ol>
+   <p class="tip">No account yet? <a class="textLink" href="/register.html">Sign up</a> first. The same account is used for a Uzebox.</p>
+  </section>
+
+  <section class="card pageCard" id="uzebox">
+   <h2>Set up a Uzebox</h2>
+   <p>The UzeNet Tool (<code>UN_TOOL.UZE</code>) prepares the Wi-Fi module and connects it to UzeNet. It guides you through five steps and shows which one you are on. You only do this once: Wi-Fi and the certificate are kept on the module, and every UzeNet game uses them.</p>
+   <h3>You need</h3>
+   <ul class="need">
+    <li>A Uzebox with an ESP8266 Wi-Fi module (an ESP-01/ESP-01S, or the ESP-12F built into later boards) with 1, 2 or 4 MiB of flash. Modules with 512 KiB are not supported.</li>
+    <li>An SD card and the Uzebox bootloader, which starts programs from it.</li>
+    <li>A 2.4 GHz Wi-Fi network with WPA2 (or no password).</li>
+    <li>A phone or computer to approve the console, and a UzeNet account (<a class="textLink" href="/register.html">sign up</a>).</li>
+   </ul>
+   <h3>Steps</h3>
+   <ol class="steps">
+    <li><b>Copy the tool.</b> Download <code>UN_TOOL.UZE</code> from <a class="textLink" href="/roms.html#uzenet-tool">Downloads</a> and copy only that file to the root of the SD card, keeping its name. Start it from the bootloader.</li>
+    <li><b>Setup 1/5 and 2/5: firmware.</b> The tool checks the module's firmware. If it needs UzeNet firmware, press <b>A</b> to install it. <b>Ready to install</b> shows the flash size it found; <b>A / Erase and install</b> writes it, and <b>B</b> cancels without changing anything. No Wi-Fi or account is needed for this step. Wait for <b>SUCCESS: UzeNet firmware detected after reboot</b>, then press <b>A</b>.
+     <p class="tip">Installing erases the module's Wi-Fi settings and certificates. To keep a copy of its current firmware first, use <b>Tools &gt; Save ESP flash to SD</b>. <b>Tools &gt; Restore Espressif FW</b> puts the stock Espressif AT firmware back.</p></li>
+    <li><b>Setup 3/5: Wi-Fi.</b> Choose <b>A / Scan</b>, highlight your network and press <b>A / Auto</b>. Type the password: <b>A</b> adds a character, <b>B</b> deletes, <b>Select</b> changes case and <b>Y / Done</b> finishes. A keyboard plugged into the Uzebox can type it, with <kbd>Enter</kbd> to finish. Wait until the tool shows an IP address.</li>
+    <li><b>Setup 4/5: register the console.</b> Choose <b>Y / Certificate setup</b>, then <b>A / Phone / PC</b>. The TV shows a QR code and a code. Scan the QR code, or open <a class="textLink" href="/pair.html">uzenet.us/pair.html</a> and type the code. Sign in, check that the code matches your TV, tick the box and press <b>Approve console</b>. The code lasts 10 minutes; if it runs out, the tool offers <b>Try again</b>.
+     <p class="tip"><b>B / GUEST (LIMITED ACCESS)</b> sets up without an account, when the server allows guests.</p></li>
+    <li><b>Setup 5/5: verify.</b> The tool installs the certificate and tests the connection. You're done when it shows <b>Setup 5/5 verified - SETUP COMPLETE!</b></li>
+   </ol>
+   <h3>Staying up to date</h3>
+   <ul class="need">
+    <li>On the tool's main screen, <b>X</b> checks for a newer UzeNet Tool and offers to install it over the copy on your SD card. Your setup is kept.</li>
+    <li><b>Tools &gt; Update UzeNet FW</b> installs the firmware bundled with the tool, keeping your Wi-Fi settings and certificate.</li>
+   </ul>
+   <h3>If something goes wrong</h3>
+   <ul class="need">
+    <li><b>B</b> goes back from any screen.</li>
+    <li>If the main screen says there is no saved UzeNet link, press <b>Y / Restore saved link</b> (it keeps your certificate), or use <b>Tools &gt; Repair saved SSL</b>.</li>
+    <li><b>Tools &gt; Startup diagnostics</b> shows a trace of the start-up checks and can save a report to SD. <b>Tools &gt; Request Remote Help</b> shares safe diagnostics live.</li>
+    <li>Ask on the <a class="textLink" href="https://uzebox.org/forums/" target="_blank" rel="noopener">Uzebox forums</a>.</li>
+   </ul>
+  </section>
+
+  <section class="card pageCard" id="desktop">
+   <h2>Desktop emulator</h2>
+   <p><a class="textLink" href="https://github.com/weber21w/cuzebox-ex/releases/latest" target="_blank" rel="noopener">CUzeboxEX</a> runs Uzebox games on Windows, macOS and Linux. For a match between two emulators, open <b>Netplay &gt; Simple Netplay</b> and host a game or join one. Waiting matches are listed in the <a class="textLink" href="/emu_lobby/">Emulator lobby</a>. Both players need the same game and the same CUzeboxEX version.</p>
+  </section>
+ </main>
+</body>
+</html>
