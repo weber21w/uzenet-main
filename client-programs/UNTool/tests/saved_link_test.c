@@ -5,7 +5,7 @@
 #include "uzenet_assoc.h"
 #include "platform_uart.h"
 static char rx[256],command[64];static unsigned rpos,rlen,used,pluses,pings,commands,escapes,enters;
-static int saved_auto=1,ssl_connection=1,reboots;
+static int saved_auto=1,ssl_connection=1,reboots,held,unlinks;
 static unsigned frames,first_ping_frame,connect_at;
 static int transparent,echo_pong=1,send_reject,missing_prompt,send_timeout,escape_fail,drain_fail;
 static void feed(const char* s){unsigned n=strlen(s);assert(rlen+n<sizeof(rx));memcpy(rx+rlen,s,n);rlen+=n;}
@@ -28,6 +28,8 @@ void EspUartPut(u8 c){
   feed(ssl_connection==2?"STATUS:3\r\n+CIPSTATUS:0,\"SSLv6\",\"2001:db8:1234:5678:9abc:def0:1234:5678\",34567,50000,0\r\nOK\r\n":ssl_connection?"STATUS:3\r\n+CIPSTATUS:0,\"SSL\",\"1.2.3.4\",34567,50000,0\r\nOK\r\n":
    "STATUS:3\r\n+CIPSTATUS:0,\"TCP\",\"1.2.3.4\",34567,50000,0\r\nOK\r\n");return;
  }
+ /* Deferred-link firmware: AT+UNLINK starts a held link, else ERROR. */
+ if(!strcmp(command,"AT+UNLINK")){unlinks++;if(!held){feed("ERROR\r\n");return;}held=0;feed("OK\r\n\r\n>");transparent=1;return;}
  if(strcmp(command,"AT+CIPSEND")) fprintf(stderr,"unexpected fake command: [%s]\n",command);
  assert(!strcmp(command,"AT+CIPSEND"));enters++;
  if(send_reject){feed("ERROR\r\n");return;}
@@ -38,7 +40,7 @@ void EspUartWrite(const char* s){while(*s)EspUartPut(*s++);}
 void EspUartWrite_P(PGM_P s){EspUartWrite(s);}
 static void reset(void){
  rpos=rlen=used=pluses=pings=commands=escapes=enters=frames=first_ping_frame=connect_at=0;
- saved_auto=ssl_connection=1;reboots=0;
+ saved_auto=ssl_connection=1;reboots=held=unlinks=0;
  transparent=0;echo_pong=1;send_reject=missing_prompt=send_timeout=escape_fail=drain_fail=0;
 }
 int main(void){
@@ -52,7 +54,10 @@ int main(void){
  reset();drain_fail=1;assert(UzenetCheckSavedLink()==0);assert(!transparent&&escapes==1);
  reset();escape_fail=1;assert(UzenetCheckSavedLink()==2);assert(pings==1&&escapes==1);
  reset();assert(UzenetResumeBootSsl()==1);assert(transparent&&!reboots&&enters==1&&pings==1);
- reset();ssl_connection=0;assert(UzenetResumeBootSsl()==0);assert(!enters&&!pings&&!reboots);
+ reset();ssl_connection=0;assert(UzenetResumeBootSsl()==0);assert(!enters&&!pings&&!reboots&&unlinks==1);
+ /* No SSL socket but a held link: AT+UNLINK starts it and the ping proves it. */
+ reset();ssl_connection=0;held=1;assert(UzenetResumeBootSsl()==1);assert(transparent&&!enters&&pings==1&&unlinks==1&&!reboots&&uzenet_ssl_failure==UZSSL_OK);
+ reset();ssl_connection=0;held=1;echo_pong=0;assert(UzenetResumeBootSsl()==0);assert(!transparent&&escapes==1&&uzenet_ssl_failure==UZSSL_NO_REPLY);
  reset();echo_pong=0;assert(UzenetResumeBootSsl()==0);assert(!transparent&&!reboots&&pings==1);
  reset();transparent=1;assert(UzenetCheckSslAutoconnect()==1);
  assert(first_ping_frame==0);
@@ -62,7 +67,8 @@ int main(void){
  assert(EspUartGet()==0x38 && commands==before);
  reset();saved_auto=0;assert(UzenetCheckSslAutoconnect()==0);assert(uzenet_ssl_failure==UZSSL_NO_AUTO_REPLY);
  assert(reboots==0 && !enters);
- reset();transparent=1;ssl_connection=0;assert(UzenetCheckSslAutoconnect()==0);assert(uzenet_ssl_failure==UZSSL_NO_SOCKET);
+ reset();transparent=1;ssl_connection=0;assert(UzenetCheckSslAutoconnect()==0);assert(uzenet_ssl_failure==UZSSL_NO_SOCKET&&unlinks==1);
+ puts("PASS: startup checks start a link held by deferred-link firmware with AT+UNLINK; ERROR keeps the no-socket result");
  reset();transparent=1;echo_pong=0;assert(UzenetCheckSslAutoconnect()==0);
  reset();transparent=1;escape_fail=1;assert(UzenetCheckSslAutoconnect()==2);assert(uzenet_ssl_failure==UZSSL_AT_UNAVAILABLE);
  reset();transparent=1;missing_prompt=1;assert(UzenetCheckSslAutoconnect()==0);assert(!transparent);assert(uzenet_ssl_failure==UZSSL_NO_PROMPT);

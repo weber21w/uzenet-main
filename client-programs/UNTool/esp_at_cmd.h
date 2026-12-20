@@ -13,6 +13,7 @@ typedef struct{
     u8 legacy_wifi; /* Valid +CWMODE_DEF query response, not merely OK. */
 	u8 wifi_has_ip; /* address text goes to esp_wifi_ip/ip6 via EspAtWifiConnected */
     u8 ssl_link; /* CIPSTATUS reports connection zero using SSL. */
+    char trans_mode; /* +CIPMODE: digit, 0 until reported. */
 	u8 join_error;
 	u16 rx_bytes;
 	char ntp_time[6]; /* UTC HH:MM, empty until a plausible dated reply. */
@@ -23,6 +24,8 @@ typedef struct{
 typedef u8 (*EspProbeStatusFn)(u32 baud,u8 attempt,u8 attempts,
 	const char* sample,u16 rx_bytes);
 
+/* Last +UNLINK: reply (deferral digit, state digit); not in ENROLL. */
+extern char esp_unlink[2];
 u8 EspAtRun(const char* cmd,u16 frames,EspAtResult* r);
 u8 EspAtRunRaw(const char* cmd,u16 frames,EspAtResult* r);
 u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r);

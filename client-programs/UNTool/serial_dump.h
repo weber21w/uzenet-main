@@ -44,6 +44,14 @@ static inline u8 SerialDumpRamInit(void){return SpiRamInit();}
 /* Platform sector I/O is deliberately separate from Petit FatFs's open file. */
 u8 SerialDumpReadSector(u32 sector,void* data,u16 length);
 u8 SerialDumpWriteSector(u32 sector,const void* data);
+/* CMD25 stream: Begin(first sector, count), one Sector() per 512 bytes, End().
+ * No other SPI use (SPI RAM or SD) while a stream is open. Begin returns 0
+ * while capture is active: write single sectors instead. */
+u8 SerialDumpStreamBegin(u32 sector,u32 count);
+u8 SerialDumpStreamSector(const void* data);
+u8 SerialDumpStreamEnd(void);
+/* The last Begin opened a stream (it may have ended since). */
+u8 SerialDumpStreamUsed(void);
 u8 SerialDumpUartIdle(void);
 void SerialDumpToggleRun(void);
 #endif

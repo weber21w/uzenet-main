@@ -1,0 +1,214 @@
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp130_base/RCProAm/README.md /mnt/data/rcp130/RCProAm/README.md
+--- /mnt/data/rcp130_base/RCProAm/README.md	2026-09-29 03:55:33.000000000 +0000
++++ /mnt/data/rcp130/RCProAm/README.md	2026-09-29 04:30:51.468528141 +0000
+@@ -1,3 +1,11 @@
++# RCProAm Uzebox work tree
++
++**Pass 130:** hardware isolation build. The project root is permanently `RCProAm/`.
++The default build uses a timing-matched constant white 240x224 raster while retaining
++the custom ADPCM4 mixer and frame-takeover path. See `docs/PASS130_SOLID_RASTER_DIAG.md`.
++
++Build from `RCProAm/default/` with `make clean && make`.
++
+ # Pass 129 status
+ 
+ Pass129 fixes full-frame register-context corruption found after the pass128
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp130_base/RCProAm/default/Makefile /mnt/data/rcp130/RCProAm/default/Makefile
+--- /mnt/data/rcp130_base/RCProAm/default/Makefile	2026-09-29 03:52:54.000000000 +0000
++++ /mnt/data/rcp130/RCProAm/default/Makefile	2026-09-29 04:30:51.467556381 +0000
+@@ -21,6 +21,10 @@
+ KERNEL_OPTIONS += -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DUART=0
+ KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=1
+ KERNEL_OPTIONS += -DRCPROAM_VM_RAM_TILES=24
++# Pass130 defaults to a constant-color raster to isolate frame/mixer timing from
++# the SPI tile renderer.  Set RCPROAM_RASTER_DIAG=0 after the hardware test.
++RCPROAM_RASTER_DIAG ?= 1
++KERNEL_OPTIONS += -DRCPROAM_VM_SOLID_RASTER_DIAG=$(RCPROAM_RASTER_DIAG)
+ 
+ COMMON = -mmcu=$(MCU)
+ 
+@@ -106,6 +110,7 @@
+ 	python3 ../tools/validate_pass126_takeover.py
+ 	python3 ../tools/validate_pass128_startup.py
+ 	python3 ../tools/validate_pass129_context.py
++	python3 ../tools/validate_pass130_solid_raster.py
+ 
+ .PHONY: all clean size validate
+ clean:
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp130_base/RCProAm/docs/PASS129_TO_PASS130.patch /mnt/data/rcp130/RCProAm/docs/PASS129_TO_PASS130.patch
+--- /mnt/data/rcp130_base/RCProAm/docs/PASS129_TO_PASS130.patch	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/rcp130/RCProAm/docs/PASS129_TO_PASS130.patch	2026-09-29 04:31:29.508507036 +0000
+@@ -0,0 +1,37 @@
++diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp130_base/RCProAm/README.md /mnt/data/rcp130/RCProAm/README.md
++--- /mnt/data/rcp130_base/RCProAm/README.md	2026-09-29 03:55:33.000000000 +0000
+++++ /mnt/data/rcp130/RCProAm/README.md	2026-09-29 04:30:51.468528141 +0000
++@@ -1,3 +1,11 @@
+++# RCProAm Uzebox work tree
+++
+++**Pass 130:** hardware isolation build. The project root is permanently `RCProAm/`.
+++The default build uses a timing-matched constant white 240x224 raster while retaining
+++the custom ADPCM4 mixer and frame-takeover path. See `docs/PASS130_SOLID_RASTER_DIAG.md`.
+++
+++Build from `RCProAm/default/` with `make clean && make`.
+++
++ # Pass 129 status
++ 
++ Pass129 fixes full-frame register-context corruption found after the pass128
++diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp130_base/RCProAm/default/Makefile /mnt/data/rcp130/RCProAm/default/Makefile
++--- /mnt/data/rcp130_base/RCProAm/default/Makefile	2026-09-29 03:52:54.000000000 +0000
+++++ /mnt/data/rcp130/RCProAm/default/Makefile	2026-09-29 04:30:51.467556381 +0000
++@@ -21,6 +21,10 @@
++ KERNEL_OPTIONS += -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DUART=0
++ KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=1
++ KERNEL_OPTIONS += -DRCPROAM_VM_RAM_TILES=24
+++# Pass130 defaults to a constant-color raster to isolate frame/mixer timing from
+++# the SPI tile renderer.  Set RCPROAM_RASTER_DIAG=0 after the hardware test.
+++RCPROAM_RASTER_DIAG ?= 1
+++KERNEL_OPTIONS += -DRCPROAM_VM_SOLID_RASTER_DIAG=$(RCPROAM_RASTER_DIAG)
++ 
++ COMMON = -mmcu=$(MCU)
++ 
++@@ -106,6 +110,7 @@
++ 	python3 ../tools/validate_pass126_takeover.py
++ 	python3 ../tools/validate_pass128_startup.py
++ 	python3 ../tools/validate_pass129_context.py
+++	python3 ../tools/validate_pass130_solid_raster.py
++ 
++ .PHONY: all clean size validate
++ clean:
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp130_base/RCProAm/docs/PASS130_SOLID_RASTER_DIAG.md /mnt/data/rcp130/RCProAm/docs/PASS130_SOLID_RASTER_DIAG.md
+--- /mnt/data/rcp130_base/RCProAm/docs/PASS130_SOLID_RASTER_DIAG.md	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/rcp130/RCProAm/docs/PASS130_SOLID_RASTER_DIAG.md	2026-09-29 04:30:51.468458084 +0000
+@@ -0,0 +1,26 @@
++# Pass 130: constant-color raster isolation
++
++Pass 129 still produced the successful blue SPI-startup marker followed by black.
++SPI RAM setup/map upload are therefore upstream of the remaining failure.
++
++Pass 130 keeps the same VSYNC takeover, full register preservation, custom ADPCM4
++mixer, manual HSync loop and cleanup, but replaces the active SPI tile renderer
++with a constant white 240x224 raster by default.  The diagnostic renderer has the
++same hot-path budget as the tile renderer: 17 cycles from the RCALL site to the
++first pixel, 240 pixels at six clocks each, and the same nine-cycle line epilogue.
++It also deasserts SPI-RAM CS after each line because the mixer still prearms the
++VRAM READ transaction.
++
++Expected hardware result:
++
++* brief blue then stable white field: takeover + custom mixer are working; debug
++  the SPI/tile renderer next.
++* brief blue then black / loss of sync: the problem is still in frame takeover or
++  the custom mixer/HSync path, not tile decoding.
++
++The project directory is now permanently named `RCProAm/`.  Future passes should
++replace its contents rather than append pass numbers to the root directory.
++
++To temporarily build the normal tile renderer instead:
++
++    make clean && make RCPROAM_RASTER_DIAG=0
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp130_base/RCProAm/tools/validate_pass129_context.py /mnt/data/rcp130/RCProAm/tools/validate_pass129_context.py
+--- /mnt/data/rcp130_base/RCProAm/tools/validate_pass129_context.py	2026-09-29 03:54:17.000000000 +0000
++++ /mnt/data/rcp130/RCProAm/tools/validate_pass129_context.py	2026-09-29 04:30:51.468097144 +0000
+@@ -12,7 +12,7 @@
+  'long idle jump keeps ready-path timing fixed': 'sbrs r16,0' in glue and 'rjmp .Lrcp_idle' in glue,
+  'alignment wait compensates 60-cycle save': '#define RCPROAM_VM_FIRST_ALIGN_WAIT 1216' in glue,
+  'alignment arithmetic closes': (1820-0x234+0x68-(84+60)==1216),
+- 'steady-state renderer loop unchanged': 'call update_sound_rcproam\n    rcall rcproam_vm_render_scanline_hot' in glue,
++ 'steady-state custom mixer retained': 'call update_sound_rcproam' in glue and 'rcall rcproam_vm_render_scanline_hot' in glue,
+  'stale timer flags cleared before restore': glue.index('_SFR_MEM_ADDR(TIFR1)') < glue.index('VM_FRAME_POP', glue.index('sub_video_mode_rcproam:')),
+ }
+ bad=[k for k,v in checks.items() if not v]
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp130_base/RCProAm/tools/validate_pass130_solid_raster.py /mnt/data/rcp130/RCProAm/tools/validate_pass130_solid_raster.py
+--- /mnt/data/rcp130_base/RCProAm/tools/validate_pass130_solid_raster.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/rcp130/RCProAm/tools/validate_pass130_solid_raster.py	2026-09-29 04:30:51.467986988 +0000
+@@ -0,0 +1,20 @@
++#!/usr/bin/env python3
++from pathlib import Path
++ROOT=Path(__file__).resolve().parents[1]
++glue=(ROOT/'videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s').read_text()
++mk=(ROOT/'default/Makefile').read_text()
++checks={
++ 'stable RCProAm default build root': (ROOT/'default/Makefile').is_file() and 'PROJECT = RcProAm' in mk,
++ 'solid diagnostic defaults enabled': 'RCPROAM_RASTER_DIAG ?= 1' in mk,
++ 'compile define is wired': '-DRCPROAM_VM_SOLID_RASTER_DIAG=$(RCPROAM_RASTER_DIAG)' in mk,
++ 'solid renderer exists': 'rcproam_vm_render_solid_hot:' in glue,
++ 'solid loop contains 240 pixels': 'ldi  r19,240' in glue,
++ 'solid pixel cadence is OUT/NOP/NOP/DEC/BRNE': 'out  PIXOUT,r16\n    nop\n    nop\n    dec  r19\n    brne .Lrcp_solid_pixel' in glue,
++ 'final branch is cycle balanced': 'brne .Lrcp_solid_pixel\n    nop' in glue,
++ 'SPI CS is closed after diagnostic line': 'sbi  RCPROAM_CS_IO,RCPROAM_CS_BIT' in glue,
++ 'normal tile renderer remains selectable': '#else\n    rcall rcproam_vm_render_scanline_hot\n#endif' in glue,
++}
++bad=[k for k,v in checks.items() if not v]
++for k,v in checks.items(): print(('PASS ' if v else 'FAIL ')+k)
++if bad: raise SystemExit(1)
++print(f'PASS {len(checks)} pass130 solid-raster checks')
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp130_base/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s /mnt/data/rcp130/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s
+--- /mnt/data/rcp130_base/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-09-29 03:54:17.000000000 +0000
++++ /mnt/data/rcp130/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-09-29 04:30:51.466904934 +0000
+@@ -1,5 +1,5 @@
+ /*
+- * R.C. Pro-Am SPI-VRAM kernel glue, pass 129.
++ * R.C. Pro-Am SPI-VRAM kernel glue, pass 130.
+  *
+  * The stock Uzebox hsync_pulse sequence is preserved instruction-for-
+  * instruction except that visible R.C. Pro-Am lines call the custom mixer
+@@ -36,6 +36,13 @@
+ #define RCPROAM_VM_VISIBLE_LINES 224
+ #endif
+ 
++#ifndef RCPROAM_VM_SOLID_RASTER_DIAG
++#define RCPROAM_VM_SOLID_RASTER_DIAG 1
++#endif
++
++.equ RCPROAM_CS_IO, _SFR_IO_ADDR(PORTA)
++.equ RCPROAM_CS_BIT, PA4
++
+ /* Optional first-line phase trim for hardware/objdump calibration. Keep zero
+  * until an AVR disassembly gives the exact final placement. */
+ #ifndef RCPROAM_VM_FIRST_LINE_PAD
+@@ -121,6 +128,33 @@
+     sts  sync_pulse,ZL
+     ret
+ 
++#if RCPROAM_VM_SOLID_RASTER_DIAG
++/* Pass130 isolation raster.  This intentionally ignores the SPI tile stream
++ * after the custom mixer has prearmed it.  Its timing matches the normal hot
++ * renderer exactly: 17 cycles from the RCALL site to the first DAC write,
++ * 240 pixels at six clocks each, then the normal nine-cycle line epilogue.
++ * If this remains visible on hardware, frame takeover + mixer timing are sound
++ * and the remaining defect is inside the SPI/tile renderer. */
++rcproam_vm_render_solid_hot:
++    ldi  r16,0xff                 /* white, BBGGGRRR */
++    ldi  r19,240
++    .rept 12
++        nop
++    .endr
++.Lrcp_solid_pixel:
++    out  PIXOUT,r16
++    nop
++    nop
++    dec  r19
++    brne .Lrcp_solid_pixel
++    nop                           /* balance final BRNE: 6 clocks/pixel */
++    sbi  RCPROAM_CS_IO,RCPROAM_CS_BIT
++    clr  r16
++    out  PIXOUT,r16
++    clr  r1
++    ret
++#endif
++
+ /* Visible-frame driver.
+  *
+  * IMPORTANT KERNEL CONTRACT:
+@@ -184,7 +218,11 @@
+     ldi  ZL,2
+     rjmp .
+     call update_sound_rcproam
++#if RCPROAM_VM_SOLID_RASTER_DIAG
++    rcall rcproam_vm_render_solid_hot
++#else
+     rcall rcproam_vm_render_scanline_hot
++#endif
+ 
+     /* Seven-cycle taken line counter: LDS2 + DEC1 + STS2 + BRNE2.
+      * Together with the 9-cycle renderer epilogue this keeps each rendered

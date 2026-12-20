@@ -90,7 +90,6 @@ enum{
 	US_TAB_CHAT = 0,
 	US_TAB_ROOMS,
 	US_TAB_RADIO,
-	US_TAB_FILES,
 	US_TAB_SETTINGS,
 	US_TAB_COUNT
 };
@@ -136,8 +135,9 @@ enum{
 	0x3200  Chat ring meta + data (4096 bytes)
 	0x4300  Virtual keyboard tile save area
 	0x4400  Radio search edit buffer
-	0x4800  Global ROM catalog (64 x 64-byte records, through 0x57FF)
-	0x5800  Global ROM updater status text
+	0x6800  Official ROM catalog (512 x 64-byte records, through 0xE7FF)
+	0x5800  Global ROM updater status text + completion flag at 0x5840
+	0x5900  Live room records + state (Rooms.h, through 0x5B8A)
 
 	SPI RAM bank 1 is normally reserved by Radio.c.  During a global ROM update,
 	UzeSpy stops Radio and temporarily claims the entire bank to stage one fixed
@@ -165,17 +165,5 @@ enum{
 #if ((US_SPIR_CHAT_SIZE & (US_SPIR_CHAT_SIZE-1)) != 0)
 #error US_SPIR_CHAT_SIZE must be power of 2
 #endif
-
-/* ---------------------------
-	Demo rooms
---------------------------- */
-
-typedef struct{
-	const char *name_p;	/* PROGMEM string */
-	const char *rom_p;	/* PROGMEM string (8 chars) */
-	u8 players;
-	u8 max_players;
-	u8 st;			/* 0=open 1=armed 2=run */
-} us_room_demo_t;
 
 #endif /* UZESPY_H */

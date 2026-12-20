@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://YOUR-LOBBY/servers",
+  "public_url": "https://YOUR-SERVER/dominoes",
+  "appkey": null,
+  "name": "Your Dominoes Server",
+  "region": "US",
+  "clients": []
+}

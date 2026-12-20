@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://YOUR-LOBBY/servers",
+  "public_url": "https://YOUR-SERVER/cribbage",
+  "appkey": null,
+  "name": "Your Cribbage Server",
+  "region": "US",
+  "clients": []
+}

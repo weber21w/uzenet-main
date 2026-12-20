@@ -1,0 +1,11 @@
+[
+  {
+    "address": "856F",
+    "name": "inventory_discard_both_unreferenced",
+    "evidence": "Original 15-byte TXA/PHA wrapper calls $85AE for actors $00 then $20 and restores incoming X/returned A. Direct original/native execution passes 452 state/video/returned-A cases, including case1 removal. No reachable caller is known; direct-call verification does not establish source work/NMI timing or flags.",
+    "verification_report": "data/tests/inventory-all/report.json",
+    "verification_report_sha256": "eea7b9cb643d3f6b7516cdede15eed4633a0818841968eac07741b373dca4952",
+    "native_source": "src/inventory_all.S",
+    "native_source_sha256": "60181977f3e53dc63fe38f953a6c83abf19a098745f46b9c4be0e96a5e2137f6"
+  }
+]

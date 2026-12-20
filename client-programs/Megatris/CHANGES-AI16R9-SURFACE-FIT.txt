@@ -1,0 +1,44 @@
+Megatris AI16r9 - height pressure + surface receptiveness
+=========================================================
+
+This pass targets the failure mode where the CPU kept stacking on already-high
+columns even without making holes.
+
+Move evaluator
+--------------
+- Keeps ordinary bumpiness, but makes it a secondary signal instead of asking
+  it to represent all surface quality.
+- Stronger aggregate-height and linear max-height defaults in all three
+  BUILD/BALANCED/SURVIVE modes.
+- Adds quadratic max-height pressure above height 8. Tall stacks now become
+  rapidly more expensive before they are near top-out.
+- Adds landing-height cost based on the average vertical height of the four
+  cells of the piece at its proposed landing. A move that piles onto a tall
+  column is penalized immediately even if other board metrics barely change.
+- Adds S/Z surface receptiveness. For the resulting skyline, the evaluator
+  searches each snake orientation/column for a clean bottom-contour landing;
+  the worse of S and Z is used as the penalty. No clean landing is worst.
+- Adds known NEXT/HOLD receptiveness using the same cheap contour probe. The
+  immediate known piece can use HOLD as an alternate; the following known
+  piece contributes at half weight.
+- Actual candidate legality is still governed by AI16r6 conventional route
+  reachability. The receptiveness probe is deliberately a surface-shape metric,
+  not a second movement pathfinder.
+- Immediate reachable Tetris remains a hard priority.
+
+Trainer
+-------
+- Genome expands from 66 to 78 genes: HEIGHT_SQ, LANDING, SZ_FIT and KNOWN_FIT
+  are independently mutable for BUILD, BALANCED and SURVIVE.
+- Structural normalization now covers 11 genes per strategy.
+- Fixed external trainer fitness also becomes much more height-sensitive:
+  max-height weight doubles, aggregate-height weight doubles, height > 8 gets
+  a quadratic penalty, and poor S/Z receptiveness is penalized independently
+  of the genome's own heuristic.
+- EEPROM schema bumped from v4 to v5. v4 population/state records are not reused because the gene vector and slot
+  layout changed. A valid v4 best-ever record is imported automatically, mapped
+  into the 78-gene genome, and used to seed the new population.
+- Population slots are now 176 bytes at 0x0000..0x057f; trainer state moved to
+  0x0580. Best-ever double buffers remain at 0x0600 and 0x0700.
+
+CPU-vs-CPU remains fixed at level 10 and trainer audio remains fully disabled.

@@ -1,0 +1,8 @@
+ms,event,mode,last_error,last_send_error,last_recv_error,state,socket,listener,txq,rxq,txq_hi,rxq_hi,socket_rx_pending,avr_tx,avr_rx,socket_tx,socket_rx,send_calls,recv_calls,send_would_block,recv_would_block,send_errors,recv_errors,send_zero,recv_zero,connects,disconnects,state_changes,service_calls,gap_gt_50,gap_gt_250,max_gap_ms,connected_since_ms,last_state_change_ms,last_avr_tx_ms,last_avr_rx_ms,last_socket_tx_ms,last_socket_rx_ms,reason,detail
+100562968,START,client,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,tcp_serial_start,0
+100562968,STATE,client,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,100562968,0,0,0,0,connect_queued,0
+100563218,SNAP,client,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,16,0,0,31,0,100562968,0,0,0,0,periodic,0
+100563484,SNAP,client,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,32,0,0,31,0,100562968,0,0,0,0,periodic,0
+100563625,SERVICE_GAP,client,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,36,1,0,94,0,100562968,0,0,0,0,transport_not_serviced,94
+100563640,STATE,client,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,37,1,0,94,0,100563640,0,0,0,0,tcp_serial_end,0
+100563640,END,client,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,37,1,0,94,0,100563640,0,0,0,0,tcp_serial_end,0

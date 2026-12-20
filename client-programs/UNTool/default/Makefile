@@ -128,6 +128,7 @@ OBJECTS = \
 	esp_validate.o \
 	esp_recovery.o \
 	esp_app_update.o \
+	esp_stub.o \
 	video_sync.o \
 	video_stack.o \
 	ui_log.o \
@@ -145,35 +146,31 @@ OBJECTS = \
 	remote_help_state.o \
 	stack_guard.o
 
-INCLUDES = -I../assets -I"$(KERNEL_DIR)" -I"$(KERNEL_DIR)/petitfatfs"
+# Petit FatFs: UN_TOOL's own copy (see third_party/petitfatfs/UPSTREAM.txt).
+PFF_DIR = ../third_party/petitfatfs
+INCLUDES = -I../assets -I"$(KERNEL_DIR)" -I"$(PFF_DIR)"
 SRAM_RESERVE ?= 512
 # verify_stack.py fails a ROM whose deepest call chain can overrun SRAM.
 # List a tool here only as a temporary exception (its overrun is then a
 # warning). All tools currently pass.
 STACK_WARN_ONLY ?=
-BOOTJACKER ?= $(UZEBOX_ROOT)/tools/bootjacker/default/BJTOV5.UZE
+# Bootloader V5/V6 installer, built from client-programs/BootJacker.
+BOOTJACKER ?= ../../BootJacker/default/BJTOV5.UZE
 
 # A failed check (flash, SRAM, stack, timing) must not leave its target behind.
 .DELETE_ON_ERROR:
 
 all: check-tree $(TARGET) $(PROJECT).hex $(PROJECT).eep $(PROJECT).lss $(PROJECT).UZE size check-sram
 
+# Built from client-programs/BootJacker when missing (its output is not in git).
+# A bundle without it fails prepare_release.py, which requires UZBOOT01.
+../../BootJacker/default/BJTOV5.UZE:
+	$(MAKE) -C ../../BootJacker/default
+
 .PHONY: check-tree
 check-tree:
 	@test -f "$(KERNEL_DIR)/uzeboxCore.c" || { \
 		echo "ERROR: set UZEBOX_ROOT to a checkout containing kernel and bin"; \
-		exit 1; \
-	}
-	@test -f "$(KERNEL_DIR)/petitfatfs/pff.h" || { \
-		echo "ERROR: missing $(KERNEL_DIR)/petitfatfs/pff.h"; \
-		exit 1; \
-	}
-	@test -f "$(KERNEL_DIR)/petitfatfs/pff.c" || { \
-		echo "ERROR: missing $(KERNEL_DIR)/petitfatfs/pff.c"; \
-		exit 1; \
-	}
-	@test -f "$(KERNEL_DIR)/petitfatfs/diskio.c" || { \
-		echo "ERROR: missing $(KERNEL_DIR)/petitfatfs/diskio.c"; \
 		exit 1; \
 	}
 	@test -x "$(PACKROM)" || { \
@@ -200,11 +197,11 @@ uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c
 spiram.o: $(KERNEL_DIR)/spiram.s
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
 
-## Compile Petit FatFs from the kernel's actual directory
-pff.o: $(KERNEL_DIR)/petitfatfs/pff.c $(KERNEL_DIR)/petitfatfs/pff.h
+## Compile Petit FatFs from UN_TOOL's own copy
+pff.o: $(PFF_DIR)/pff.c $(PFF_DIR)/pff.h $(PFF_DIR)/pffconf.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
-diskio.o: ../platform_disk.c $(KERNEL_DIR)/petitfatfs/diskio.c $(KERNEL_DIR)/petitfatfs/diskio.h
+diskio.o: ../platform_disk.c $(PFF_DIR)/diskio.c $(PFF_DIR)/diskio.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 video_stack.o: ../video_stack.s
@@ -248,6 +245,9 @@ esp_flash_layout.o: ../esp_flash_layout.c ../esp_flash_layout.h
 
 esp_at_cmd.o: ../esp_at_cmd.c ../esp_at_cmd.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+# ENROLL's copy: no ping or saved-link-mode parsing.
+esp_at_cmd_enroll.o: ../esp_at_cmd.c ../esp_at_cmd.h
+	$(CC) $(INCLUDES) $(CFLAGS) -DESP_AT_ENROLL=1 -c $< -o $@
 
 tool_update_check.o: ../tool_update_check.c ../tool_update_check.h ../untool_version.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
@@ -264,7 +264,17 @@ esp_wifi_scan.o: ../esp_wifi_scan.c ../esp_wifi_scan.h
 esp_rom.o: ../esp_rom.c ../esp_rom.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
-esp_app_update.o: ../esp_app_update.c ../esp_app_update.h
+esp_app_update.o: ../esp_app_update.c ../esp_app_update.h ../esp_extras.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+esp_stub.o: ../esp_stub.c ../esp_stub.h ../esp_extras.h ../esp_rom.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+esp_stock.o: ../esp_stock.c ../esp_extras.h ../esp_rom.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+esp_flash_backup.o: ../esp_flash_backup.c ../esp_backup.h ../esp_stub.h ../esp_extras.h ../md5.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+esp_backup_file.o: ../esp_backup_file.c ../esp_backup.h ../third_party/fatfs/ff.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+md5.o: ../md5.c ../md5.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 esp_validate.o: ../esp_validate.c ../esp_validate.h
@@ -352,8 +362,8 @@ $(UZCA):
 	@echo "ERROR: missing $@; supply trusted roots with UZCA=/path/to/UZCA.BIN"
 	@exit 1
 
-$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze SDLOG.uze SSLIMP.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --certificate-import SSLIMP.uze --packrom "$(PACKROM)" --output . --update-output
+$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze SDLOG.uze SSLIMP.uze $(UZENET_DEP) $(UZCA) $(BOOTJACKER) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT ../tools/esp_extras.py ../third_party/espressif-nonos-at/PROVENANCE.json ../third_party/esptool/esp8266_stub.h ../firmware-history.txt
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" --bootjacker "$(BOOTJACKER)" --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --certificate-import SSLIMP.uze --esp-extras ../third_party/espressif-nonos-at --stub-header ../third_party/esptool/esp8266_stub.h --firmware-history ../firmware-history.txt --packrom "$(PACKROM)" --output . --update-output
 
 .PHONY: firmware-dependency
 firmware-dependency:
@@ -368,7 +378,7 @@ sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROL
 	@test -f "$(BOOTJACKER)" || { echo "ERROR: build tools/bootjacker or set BOOTJACKER to BJTOV5.UZE"; exit 1; }
 	@test -n "$(UZCA)" || { echo "ERROR: set UZCA=/etc/uzenet/enrollment/UZCA.BIN"; exit 1; }
 	@test -f "$(UZENET_DEP)" || { echo "ERROR: missing $(UZENET_DEP); run make firmware-dependency"; exit 1; }
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --certificate-import SSLIMP.uze --packrom "$(PACKROM)" --output UNTool-SD
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" --bootjacker "$(BOOTJACKER)" --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --certificate-import SSLIMP.uze --esp-extras ../third_party/espressif-nonos-at --stub-header ../third_party/esptool/esp8266_stub.h --firmware-history ../firmware-history.txt --packrom "$(PACKROM)" --output UNTool-SD
 
 .PHONY: host-test
 host-test:
@@ -377,9 +387,9 @@ host-test:
 .PHONY: clean
 clean:
 	-rm -f ssl_import_main.o ssl_import.o ssl_import_ui.o SSLIMP.elf SSLIMP.hex SSLIMP.uze SSLIMP.map
-	-rm -f INSTALL.elf INSTALL.hex INSTALL.uze INSTALL.map installer_main.o installer.o
+	-rm -f INSTALL.elf INSTALL.hex INSTALL.uze INSTALL.map installer_main.o installer.o esp_stock.o esp_flash_backup.o esp_backup_file.o md5.o
 	-rm -f $(PROJECT)-base.uze
-	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o serial_dump_ring.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o SDLOG.elf SDLOG.hex SDLOG.uze SDLOG.map diagnostic_export.o
+	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o serial_dump_ring.o esp_at_cmd_enroll.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o SDLOG.elf SDLOG.hex SDLOG.uze SDLOG.map diagnostic_export.o
 
 -include $(shell mkdir dep 2>/dev/null) $(wildcard dep/*)
 
@@ -390,9 +400,9 @@ esp_console_main.o: ../UNTool.c ../esp_tools.h
 	$(CC) $(INCLUDES) $(CFLAGS) -Wno-unused-function -DESP_CONSOLE_STANDALONE -c $< -o $@
 update.o: ../update.c ../update.h
 	$(CC) $(INCLUDES) $(CFLAGS) -UPF_USE_WRITE -DPF_USE_WRITE=1 -c $< -o $@
-pff_write.o: $(KERNEL_DIR)/petitfatfs/pff.c
+pff_write.o: $(PFF_DIR)/pff.c $(PFF_DIR)/pff.h $(PFF_DIR)/pffconf.h
 	$(CC) $(INCLUDES) $(CFLAGS) -UPF_USE_WRITE -DPF_USE_WRITE=1 -c $< -o $@
-diskio_write.o: ../platform_disk.c
+diskio_write.o: ../platform_disk.c $(PFF_DIR)/diskio.c $(PFF_DIR)/diskio.h
 	$(CC) $(INCLUDES) $(CFLAGS) -UPF_USE_WRITE -DPF_USE_WRITE=1 -c $< -o $@
 uzenet_enroll_tools.o: ../uzenet_enroll.c ../uzenet_enroll.h
 	$(CC) $(INCLUDES) $(CFLAGS) -DESP_CONSOLE_STANDALONE -c $< -o $@
@@ -420,7 +430,7 @@ terminal_main.o: ../terminal_main.c
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 console_history.o: ../console_history.c ../console_history.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-TERMINAL.elf: $(filter-out UNTool.o pff.o diskio.o uzenet_enroll.o,$(OBJECTS)) terminal_main.o esp_console.o console_history.o pff_write.o diskio_write.o
+TERMINAL.elf: $(filter-out UNTool.o pff.o diskio.o uzenet_enroll.o,$(OBJECTS)) terminal_main.o esp_console.o console_history.o $(LAN_TERMINAL_OBJECTS) pff_write.o diskio_write.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
@@ -458,7 +468,7 @@ diagnostic_ui.o: ../diagnostic_ui.c ../diagnostics.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 diagnostic_main.o: ../diagnostic_main.c ../diagnostics.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-DIAG.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) diagnostic_main.o diagnostics.o diagnostic_ui.o remote_help.o maintenance.o $(LAN_TERMINAL_OBJECTS) pff_write.o diskio_write.o
+DIAG.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) diagnostic_main.o diagnostics.o diagnostic_ui.o remote_help.o maintenance.o pff_write.o diskio_write.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
@@ -472,7 +482,7 @@ DIAG.uze: DIAG.hex ../console.properties ../icon.raw
 
 installer_main.o: ../installer_main.c ../esp_tools.h ../diagnostics.h
 	$(CC) $(INCLUDES) $(CFLAGS) -Werror=implicit-function-declaration -c $< -o $@
-INSTALL.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) installer_main.o installer.o diagnostics.o pff_write.o diskio_write.o
+INSTALL.elf: $(filter-out UNTool.o pff.o diskio.o,$(OBJECTS)) installer_main.o installer.o esp_stock.o diagnostics.o pff_write.o diskio_write.o
 	$(CC) $(LDFLAGS) -Werror=lto-type-mismatch $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
@@ -491,7 +501,7 @@ network_ota.o: ../network_ota.c ../network_ota.h
 .PHONY: FORCE_NETWORK_OTA_CONFIG
 network_ota_build.flags: FORCE_NETWORK_OTA_CONFIG ../tools/build_mode_stamp.py
 	$(PYTHON) ../tools/build_mode_stamp.py $@ "$(NETWORK_OTA_TEST_DIR)" "$(LAN_TERMINAL)" "$(UI_TEXT_SHIFT)"
-$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o installer_main.o lan_terminal.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
+$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o terminal_main.o installer_main.o lan_terminal.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
 
 remote_help.o: ../remote_help.c ../remote_help.h ../../../uzenet-common/remote_help.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
@@ -517,7 +527,7 @@ enroll_main.o: ../UNTool.c ../esp_tools.h ../untool_version.h network_ota_build.
 # ENROLL links ring-only serial capture: it records to SPI RAM without the
 # 512-byte SD sector buffer its network chain cannot spare; the next tool
 # flushes the ring to the card.
-ENROLL.elf: $(filter-out UNTool.o uzenet_enroll.o serial_dump.o,$(OBJECTS)) serial_dump_ring.o enroll_main.o uzenet_enroll_tools.o diagnostics.o
+ENROLL.elf: $(filter-out UNTool.o uzenet_enroll.o serial_dump.o esp_at_cmd.o,$(OBJECTS)) serial_dump_ring.o esp_at_cmd_enroll.o enroll_main.o uzenet_enroll_tools.o diagnostics.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
@@ -548,7 +558,7 @@ serial_dump_fatfs.o: ../third_party/fatfs/ff.c ../third_party/fatfs/ff.h ../thir
 	$(CC) $(INCLUDES) $(CFLAGS) $(FATFS_NAMES) -c $< -o $@
 diagnostic_export.o: ../diagnostic_export.c ../diagnostics.h ../third_party/fatfs/ff.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-SDLOG.elf: $(filter-out UNTool.o,$(OBJECTS)) serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o diagnostic_export.o diagnostic_ui.o diagnostics.o
+SDLOG.elf: $(filter-out UNTool.o,$(OBJECTS)) serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o diagnostic_export.o diagnostic_ui.o diagnostics.o esp_flash_backup.o esp_backup_file.o md5.o
 	$(CC) $(LDFLAGS) -Werror=lto-type-mismatch $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)

@@ -9,8 +9,9 @@ static u8 spi[2][65536];
 u8 SpiRamInitGetSize(void){ return 2; }
 u8 SpiRamReadU8(u8 bank,u16 addr){ return spi[bank][addr]; }
 void SpiRamWriteU8(u8 bank,u16 addr,u8 value){ spi[bank][addr]=value; }
-void SpiRamReadInto(u8 bank,u16 addr,void* dst,u16 len){ memcpy(dst,&spi[bank][addr],len); }
-void SpiRamWriteFrom(u8 bank,u16 addr,void* src,u16 len){ memcpy(&spi[bank][addr],src,len); }
+/* The kernel routines need len>0: 0 transfers 65536 bytes over all of AVR RAM. */
+void SpiRamReadInto(u8 bank,u16 addr,void* dst,u16 len){ assert(len); memcpy(dst,&spi[bank][addr],len); }
+void SpiRamWriteFrom(u8 bank,u16 addr,void* src,u16 len){ assert(len); memcpy(&spi[bank][addr],src,len); }
 /* Network helpers are in discarded sections for this parser-only host test. */
 static void feed_ipd(UzenetEnrollParser* p,const u8* data,u16 len){ char h[24]; int n=sprintf(h,"+IPD,%u:",(unsigned)len); for(int i=0;i<n;i++) UzenetEnrollParserFeed(p,(u8)h[i]); for(u16 i=0;i<len;i++) UzenetEnrollParserFeed(p,data[i]); }
 int main(int argc,char**argv){

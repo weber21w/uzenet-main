@@ -14,6 +14,9 @@
 #define ESP_READ_REG		0x0A
 
 #define ESP_BLOCK_SIZE	0x400
+/* esptool flasher stub: ERASE_REGION addr,len and its FLASH_BEGIN block size. */
+#define ESP_STUB_ERASE_REGION	0xD1
+#define ESP_STUB_WRITE_BLOCK	0x4000UL
 #define ESP_FLASH_SECTOR_SIZE	0x1000UL
 
 u8 EspRomSync(u32 baud);
@@ -34,16 +37,29 @@ typedef struct {u32 argument,value;u16 rx,frame;u8 command,reply,fault;} EspRomD
 const EspRomDiagnostic* EspRomLastDiagnostic(void);
 PGM_P EspRomDiagnosticText(u8 fault);
 u8 EspRomChipVerified(void);
+/* Flash writes go to the flasher stub instead of the ROM loader: FLASH_DATA
+ * is acknowledged before it is written, and erases use ERASE_REGION. */
+void EspRomStubMode(u8 on);
+u8 EspRomStubActive(void);
 /* Read only public boot metadata: partition table and OTA selectors. */
 u8 EspRomReadBootWord(u32 address,u32* value);
 u32 EspRomEraseSize(u32 addr,u32 size);
 u8 EspFlashBegin(u32 addr,u32 size);
+/* As EspFlashBegin, with a caller timeout for large (whole-chip) erases. */
+u8 EspFlashBeginWait(u32 addr,u32 size,u16 frames);
+void EspRomSend(u8 cmd,const u8* prefix,u16 prefix_len,const u8* payload,u16 payload_len,u8 chk);
+u8 EspRomWait(u8 cmd,u16 frames);
+u8 EspRomFrame(u8* dst,u16 max,u16* len,u16 frames);
+u8 EspRomChecksum(const u8* data,u16 len);
+void EspRomSlip(u8 b);
 u8 EspFlashBlock(const u8* data,u16 len,u16 seq);
 /* Caller supplies ESP_BLOCK_SIZE writable bytes, exclusive through the ACK.
  * Reads valid_len once, pads with FF, then checksums/sends from memory. */
 u8 EspFlashBlockFromSd(u32 file_offset,u16 valid_len,u16 seq,u8* block);
 u8 EspFlashBlockFromSpi(u8 bank,u16 address,u16 valid_len,u16 seq);
 u8 EspFlashEnd(u8 reboot);
+/* Stub mode: wait for the last write and check it. 1 at once in ROM mode. */
+u8 EspFlashSync(void);
 u8 EspRomLastStatus(void);
 u8 EspRomLastError(void);
 

@@ -1,0 +1,16 @@
+MegaDoom contains an Uzebox wireframe renderer, gameplay code, build tools,
+generated Doom-format map geometry, and an adapted ADPCM audio backend.
+
+Doom and Doom II are works of id Software. Generated map headers and support
+blobs are derived from Doom-format WAD data; source WAD archives are excluded
+from the source publication. Gothic Deathmatches and DWANGO5 map data retain
+the rights of their respective authors.
+
+Source WAV and FLAC recordings are local build inputs and are excluded from
+the source publication. Their presence in a local build does not grant rights
+to redistribute the recordings or a bundle containing them.
+
+The audio backend's provenance is described in audio/NOTICE.md; networking
+provenance is described in net/NOTICE.md. Existing
+copyright and license notices in source files remain applicable. This notice
+does not assign a new license to third-party code or game assets.

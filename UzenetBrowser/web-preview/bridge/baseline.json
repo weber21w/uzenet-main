@@ -1,0 +1,11 @@
+{
+  "before_sha256": "d657dd46e0481796c5560013389c1789c23d2f1e76fe593d0b32b01f28f9d3e4",
+  "after_sha256": "d657dd46e0481796c5560013389c1789c23d2f1e76fe593d0b32b01f28f9d3e4",
+  "protocol": "uzeweb-v1",
+  "permission": "browser.use",
+  "tunnel": 11,
+  "gateway_before_sha256": "c9ec42e62730cb6b63c26aa848625ea40eab0bea03d06b7a6dc4f1aba82167a0",
+  "guests_before_sha256": "ba21eb2c963de8d4ca3055b59c35904f0c32d4561bca9850b8eb631720760808",
+  "guests_after_sha256": "558d4bc0277c9e5ea8ca9c16dc3c3ae2d09f42b622372b8cc05cad0663f1412b",
+  "guest_browser_access": true
+}

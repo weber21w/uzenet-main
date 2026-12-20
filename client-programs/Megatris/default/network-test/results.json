@@ -1,0 +1,15 @@
+{
+  "cpu_online_cpu_transition": true,
+  "passed": true,
+  "compared_game_frames": 650,
+  "lost_reply_recovered": true,
+  "uart_overruns": 0,
+  "stack_gap": [
+    210,
+    210
+  ],
+  "baud": 115200,
+  "garbage_attack_tested": true,
+  "final_result_verified": true,
+  "hardware_tested": false
+}

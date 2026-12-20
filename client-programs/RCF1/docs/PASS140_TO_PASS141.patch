@@ -1,0 +1,101 @@
+--- pass140/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s
++++ pass141/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s
+@@ -1,15 +1,17 @@
+ /*
+- * R.C. Pro-Am custom video-mode shell, pass 140.
++ * R.C. Pro-Am custom video-mode shell, pass 141.
+  *
+  * Hardware baseline established by pass137/pass138:
+  *   - conventional Mode12/Mode23 full-frame shell is stable;
+  *   - bundled stock VSYNC mixer gives clean HSync/VSYNC;
+  *   - 240 visible pixels at six CPU clocks/pixel are stable.
+  *
+- * Pass140 keeps the hardware-proven pass139 sequential SPI map pipeline and
+- * replaces the diagnostic tile-ID colors with real 8x8 direct-color flash
+- * tile rows.  RAM-tile overrides, fine-X scrolling, and ADPCM4 remain disabled
+- * so this pass isolates only SPI tile IDs -> flash tile row -> six-cycle pixels.
++ * Pass141 fixes the flash renderer register-lifetime bug found on hardware in
++ * pass140.  The frame shell owns r20-r24 across the complete frame; pass140
++ * accidentally reused r22 for the x64 tile-size constant and r23 for the
++ * 30-tile loop counter.  That corrupted the Mode23 row cadence and changed the
++ * visible-line limit from 224 to 30.  This pass keeps the pass140 pixel/SPI
++ * cadence byte-for-byte except those temporaries now use r18 and r19.
+  */
+ #include <avr/io.h>
+ #include <defines.h>
+@@ -130,8 +132,11 @@
+     lds  r3,rcproam_vm_flash_tiles_base+1
+     add  r2,r17
+     adc  r3,r1
+-    ldi  r22,64
+-    mul  r16,r22
++    /* r18 is already 64 from the row-address setup.  Do not clobber r22,
++     * which is the frame shell's row-state reload value (2).  NOP replaces
++     * pass140's LDI so the first-pixel phase stays identical. */
++    nop
++    mul  r16,r18
+     movw ZL,r0
+     add  ZL,r2
+     adc  ZH,r3
+@@ -268,7 +273,8 @@
+ /* --------------------------------------------------------------------- */
+ .Lrcp_render_spi_flash_240:
+     /* Match pass139's 17-cycle renderer-entry phase before the first OUT. */
+-    ldi  r23,30
++    /* r23 is the frame visible-line limit (224); keep it intact. */
++    ldi  r19,30
+     .rept 16
+         nop
+     .endr
+@@ -283,7 +289,7 @@
+     /* p1-p3: turn raw next-tile ID into a flash-row pointer in r10:r11. */
+     out  PIXOUT,r16
+     lpm  r16,Z+
+-    mul  r17,r22
++    mul  r17,r18
+ 
+     out  PIXOUT,r16
+     lpm  r16,Z+
+@@ -310,7 +316,7 @@
+     out  PIXOUT,r16
+     lpm  r16,Z+
+     movw ZL,r10
+-    dec  r23
++    dec  r19
+ 
+     out  PIXOUT,r16
+     lpm  r16,Z+
+--- pass140/RCProAm/default/Makefile
++++ pass141/RCProAm/default/Makefile
+@@ -9,8 +9,8 @@
+ CC = avr-gcc
+ INFO = ../gameinfo.properties
+ 
+-# Pass140 keeps the hardware-proven local VSYNC mixer and 240x6 frame shell,
+-# then converts sequential SPI-RAM tile IDs into real flash-tile pixels.
++# Pass141 keeps the hardware-proven local VSYNC mixer, 240x6 frame shell, and
++# pass139 SPI stream. It fixes pass140's flash-renderer register corruption.
+ RCPROAM_ADPCM4 ?= 0
+ RCPROAM_DIAG_240 ?= 1
+ RCPROAM_SPI_TILE_DIAG ?= 0
+@@ -173,7 +173,7 @@
+ 	python3 ../tools/validate_pass137_local_vsync_control.py
+ 	python3 ../tools/validate_pass138_240px_control.py
+ 	python3 ../tools/validate_pass139_spi_tile_diag.py
+-	python3 ../tools/validate_pass140_flash_tiles.py
++	python3 ../tools/validate_pass141_flash_state.py
+ 
+ .PHONY: all clean size validate adpcm4 stock-audio control128 control240 spi-ids spi-tiles
+ clean:
+--- pass140/RCProAm/README.md
++++ pass141/RCProAm/README.md
+@@ -1,3 +1,9 @@
++# Pass 141 — flash renderer frame-state fix
++
++Hardware on pass140 showed patterned test tiles only intermittently with most of the screen black. The cause was register corruption inside the new flash renderer: it overwrote `r22` (Mode23 row-state reload = 2) with 64 and `r23` (visible-line limit = 224) with the 30-tile loop counter. Pass141 moves those renderer temporaries to `r18` and `r19` and leaves the pass139/pass140 SPI and six-clock pixel timing unchanged.
++
++The default build still renders the synthetic `test_tiles[]`; real R.C. Pro-Am graphics are intentionally not enabled yet. `make spi-ids` and `make control240` remain hardware-proven fallbacks.
++
+ # RCProAm - Pass 140
+ 
+ Hardware-stable pass139 SPI tile-ID scanout is retained, but the default raster now uses each raw SPI map ID to fetch the corresponding 8x8 direct-color row from AVR flash. The stock local VSYNC mixer remains unchanged. Fine-X scrolling, RAM-tile overrides, and ADPCM4 are still disabled.

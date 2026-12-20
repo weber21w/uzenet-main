@@ -42,33 +42,34 @@ static u8 reply(u8 flash){
 }
 static u8 __attribute__((noinline)) boot(u8 flash){
     UI_LOG_CLEAR("PA7 / PD3 boot");
-    EspUartResetRxCount();
-    reset(flash);
-    if(reply(flash)){
-        UiLogAdd_P(flash?PSTR(ESP_TARGET_NAME " ROM verified"):PSTR("ESP detected"));
-        WaitVsync(60); return 1;
-    }
-    if(flash && EspRomLastError()==0xFC){
-        UI_LOG_ADD("Chip not verified; flash blocked");
-        UI_LOG_ADD("Expected " ESP_TARGET_NAME " ROM");
-        return 0;
-    }
-    char diagnostic[32];
-    sprintf_P(diagnostic,PSTR("No sync; UART RX: %lu"),(unsigned long)EspUartRxCount());
-    UiLogAdd(diagnostic);
-    UI_LOG_ADD("RX is not an AT/ROM reply");
+    for(;;){
+        EspUartResetRxCount();
+        reset(flash);
+        if(reply(flash)){
+            UiLogAdd_P(flash?PSTR(ESP_TARGET_NAME " ROM verified"):PSTR("ESP detected"));
+            WaitVsync(60); return 1;
+        }
+        if(flash && EspRomLastError()==0xFC){
+            UI_LOG_ADD("Chip not verified; flash blocked");
+            UI_LOG_ADD("Expected " ESP_TARGET_NAME " ROM");
+            return 0;
+        }
+        char diagnostic[32];
+        sprintf_P(diagnostic,PSTR("No sync; UART RX: %lu"),(unsigned long)EspUartRxCount());
+        UiLogAdd(diagnostic);
+        UI_LOG_ADD("RX is not an AT/ROM reply");
 #ifndef UNTOOL_ESP32C3
-    UI_LOG_ADD("ESP-01S: EN/GPIO2 pull-ups");
+        UI_LOG_ADD("ESP-01S: EN/GPIO2 pull-ups");
 #endif
-    if(flash) UI_LOG_ADD("Hold " ESP_BOOT_PIN " low, reset, release");
-    else UI_LOG_ADD("Release " ESP_BOOT_PIN ", then reset ESP");
-    UI_LOG_ADD("(A)[1] retry  (B)[2] cancel");
-    if(InputChooseAB()&BTN_B) return 0;
-    UI_LOG_CLEAR("Retrying...");
-    UiLogAdd_P(flash?PSTR("ROM sync at 115200"):PSTR("Scanning AT baud rates"));
-    WaitVsync(60);
-    if(reply(flash)) return 1;
-    UI_LOG_ADD("ESP still not responding"); return 0;
+        if(flash) UI_LOG_ADD("Needs " ESP_BOOT_PIN " low during reset");
+        UI_LOG_ADD("(A)[1] reset + retry  (B)[2] back");
+        /* Each retry repeats the whole reset: a resync alone cannot recover
+         * an ESP that already booted its application. */
+        if(InputChooseAB()&BTN_B){UiLogDismiss();return 0;}
+        UiLogClear_P(flash?PSTR("Retry: reset into ROM loader"):PSTR("Retry: reset ESP"));
+    }
 }
 u8 EspBootNormal(void){ return boot(0); }
 u8 EspBootFlash(void){ return boot(1); }
+/* No screen output or prompts: safe inside UiProgress mode. */
+u8 EspBootFlashQuiet(void){ EspUartResetRxCount(); reset(1); return reply(1); }

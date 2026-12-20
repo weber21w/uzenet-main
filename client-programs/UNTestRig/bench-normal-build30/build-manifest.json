@@ -1,0 +1,11 @@
+{
+  "build": 30,
+  "compiler": "avr-gcc (GCC) 7.3.0",
+  "installed_on_sd": false,
+  "program_bytes": 61388,
+  "artifacts": {
+    "UN_TEST.UZE": "ab1dfaf9612b8c29f2592e7225c8c91ca8bec074cdd9908026c55e1202880c44",
+    "UN_TEST.elf": "6271dac2cc41d2a72d3fd350a69505bb66330ee9fc32ef4c44dd787ded596254",
+    "UN_TEST.map": "30b3822ea490001cc4ac91dd5d3a688a6fb0d455cd607df168d33a624bf64028"
+  }
+}

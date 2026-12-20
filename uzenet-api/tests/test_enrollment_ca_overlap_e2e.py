@@ -15,6 +15,7 @@ API=HERE.parent
 sys.path.insert(0,str(API))
 
 from account_store import AccountStore
+import signup_terms
 from enrollment_ca import create
 from runtime_ca import create as create_runtime
 from enroll_protocol import unpack_response
@@ -42,7 +43,7 @@ def request(port, ca, code):
     ctx=ssl.create_default_context(cafile=str(ca)); ctx.check_hostname=True
     with socket.create_connection(("127.0.0.1",port),timeout=3) as raw:
         with ctx.wrap_socket(raw,server_hostname="localhost") as tls:
-            tls.sendall(f"UZENROLL2 {code}\n".encode("ascii"))
+            tls.sendall(f"UZENROLL2 {code} AGREE:{signup_terms.VERSION}\n".encode("ascii"))
             out=bytearray()
             while True:
                 chunk=tls.recv(8192)

@@ -1,0 +1,55 @@
+Megatris AI12 - fast board masks, fast gravity, ghost piece
+===========================================================
+
+AI hot path
+-----------
+- Each field now keeps a 22-entry 10-bit rowBits[] occupancy mirror beside the
+  colored surface[][] array.  Locking, line copies/clears, and garbage keep it
+  synchronized.
+- CPU candidate setup uses a dedicated always_inline 22-word copy instead of
+  rebuilding 22x10 occupancy from surface[][] for every candidate.
+- Added compact duplicated tetramino collision profiles in PROGMEM.  They store
+  row masks and bottom contours for all rotations.  This intentionally spends
+  flash to avoid repeated 4x4 pgm_read_byte() shape scans in hot paths.
+- Candidate gravity is now O(piece width): the landing row is computed from the
+  cached field top contour and the piece bottom contour, rather than repeatedly
+  calling cpuRowsFit() one row at a time.
+- The normal fitCheck() path also uses the compact row masks plus rowBits[], so
+  horizontal movement and rotations no longer walk the source 4x4 matrix.
+- Candidate scoring is a dedicated bit-row pass.  It counts buried holes with a
+  10-bit covered-column mask, captures column heights on first occupancy, then
+  computes aggregate height, bumpiness and Tetris-well metrics.
+- NEXT/HOLD hole-free look-ahead uses the same precomputed bottom profiles.
+- The AI11 VSync hard deadline remains authoritative; the new fixed-size helper
+  stages are deliberately tiny, and the longer scoring/look-ahead loops retain
+  deadline checks.
+
+Gameplay gravity / ghost
+------------------------
+- Added a cached topRow[10] contour to each field.  It is rebuilt only when a
+  new active piece is issued, after any lock/line-clear/garbage board changes.
+- Straight gravity and soft-drop moves use the cached landing row instead of a
+  full fitCheck() for each downward step.
+- hardDrop() uses the same cached landing directly.
+- The existing legacy ghost-block code is now a proper cached ghost-piece path:
+  the landing is computed once from the fast contour, saved in ghostBlockY, and
+  restored using the exact old landing before horizontal moves/rotations.
+- Ghost drawing remains enabled by default, and the Options label is now
+  "GHOST PIECE:".  The landing cache remains active even when the visual ghost
+  is disabled so fast gravity still benefits.
+- A ghost is not drawn over the active piece when it is already at its landing.
+
+Cost
+----
+- Additional persistent SRAM is about 162 bytes: per-field row bitmasks and top
+  contours plus one shared CPU work board/height array.
+- Flash grows intentionally from the duplicated collision profiles, nibble
+  popcount table, and inlined 22-row copy/scoring code.
+
+Verification
+------------
+- make verify-ai checks the VSync deadline plus the new fast paths.
+- make verify-fast-drop compares contour gravity with brute collision across
+  12,000 deterministic random board/piece placements, checking both landing
+  Y and row-mask collision results against brute collision.
+- Host GNU99 -Wall -Wextra -Werror syntax validation passes.

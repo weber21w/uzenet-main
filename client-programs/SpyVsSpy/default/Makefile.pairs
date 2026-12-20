@@ -1,0 +1,20 @@
+# Isolated native SPI expansion/common-pixel-path qualification.
+.DEFAULT_GOAL := all
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+EMULATOR ?= ../../../../cuzebox-ex/cuzebox
+CHECK_FLAGS = --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+.PHONY: assets all test receiver budget
+assets:
+	$(PYTHON) ../tools/assets.py
+all: assets
+	$(PYTHON) ../tools/check_pair_video.py --build-only $(CHECK_FLAGS)
+test: assets
+	$(PYTHON) ../tools/check_pair_video.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+receiver: assets
+	$(PYTHON) ../tools/check_pair_receiver.py --emulator "$(EMULATOR)" $(CHECK_FLAGS)
+budget: assets
+	$(PYTHON) ../tools/audit_pair_resident_budget.py $(CHECK_FLAGS)

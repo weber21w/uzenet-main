@@ -1,0 +1,625 @@
+[
+  {
+    "start": "80EF",
+    "end_exclusive": "818A",
+    "name": "setup_ui_records",
+    "evidence": "Original UI/map/intro record consumed by native source-addressed setup routines. Makefile extraction validates record bounds and pointers; full CPU/video-effect comparison runs original 6502 consumers.",
+    "sha256": "6b73d3f38232318fa7846d9c396a62ca09465fe25d306f027ac0ef9ca4901d1d"
+  },
+  {
+    "start": "8261",
+    "end_exclusive": "826D",
+    "name": "setup_label_records",
+    "evidence": "Original UI/map/intro record consumed by native source-addressed setup routines. Makefile extraction validates record bounds and pointers; full CPU/video-effect comparison runs original 6502 consumers.",
+    "sha256": "0be122fc565c4441edda3a5bfeed9723fa578ada4b008513846f783af8a678a4"
+  },
+  {
+    "start": "82E1",
+    "end_exclusive": "82E7",
+    "name": "setup_bar_pointers",
+    "evidence": "Original UI/map/intro record consumed by native source-addressed setup routines. Makefile extraction validates record bounds and pointers; full CPU/video-effect comparison runs original 6502 consumers.",
+    "sha256": "6f6e29742dcdf2bd58c2d3d9131ab1057713c31e410e329053bd9507464ba861"
+  },
+  {
+    "start": "8331",
+    "end_exclusive": "8341",
+    "name": "countdown_minutes",
+    "evidence": "Eight two-byte ASCII minute values; $82F4/$FC95/$FC9E read this table, bounded by code at $8341.",
+    "sha256": "d05074f0f92e357f999f321f2ea33b5f1f4d28da32a8d4f394d5e33d3935b35a"
+  },
+  {
+    "start": "846C",
+    "end_exclusive": "84F3",
+    "name": "level_hidden_items",
+    "evidence": "Eight u16 pointers, eight contiguous seven-pair room/slot placement records and seven item IDs. $843A/$DDD5 consume them. Build verifies all 56 placements address an active room and an enabled object slot; native oracle compares original seed effects.",
+    "sha256": "5536b41ca26971ed8c9ae5e07eace7982dfcbb19311e2c2aa8405071ddc9ab17"
+  },
+  {
+    "start": "8867",
+    "end_exclusive": "886B",
+    "name": "setup_health_glyphs",
+    "evidence": "Original UI/map/intro record consumed by native source-addressed setup routines. Makefile extraction validates record bounds and pointers; full CPU/video-effect comparison runs original 6502 consumers.",
+    "sha256": "4c1c18c3a716ab2fbc9d451e1e7149cc47a1a348c916f68a9f8ad105e5c6515c"
+  },
+  {
+    "start": "88A3",
+    "end_exclusive": "88B7",
+    "name": "setup_document_rectangles",
+    "evidence": "Original UI/map/intro record consumed by native source-addressed setup routines. Makefile extraction validates record bounds and pointers; full CPU/video-effect comparison runs original 6502 consumers.",
+    "sha256": "7819ea3ca79d1e6fc816d520eef3eb61fff45095a12b2925f7f754f9b867e3bd"
+  },
+  {
+    "start": "88F8",
+    "end_exclusive": "8904",
+    "name": "setup_document_directories",
+    "evidence": "Original UI/map/intro record consumed by native source-addressed setup routines. Makefile extraction validates record bounds and pointers; full CPU/video-effect comparison runs original 6502 consumers.",
+    "sha256": "4261c31727a47af0ceb83709c44f9c73dc7390d9d7cb1818799b09643b32c1c0"
+  },
+  {
+    "start": "8904",
+    "end_exclusive": "8914",
+    "name": "direction_lookup",
+    "evidence": "Sixteen direction values read by $8995 after AND #$0F; verified by the native direction oracle.",
+    "sha256": "68165f95453198653ab931933f7ebe83bd24e07d23a974a503afffa3c58f2cca"
+  },
+  {
+    "start": "8914",
+    "end_exclusive": "8920",
+    "name": "walk_animation",
+    "evidence": "Three four-direction frames at $8914/$8918/$891C, read by $8A13/$89FB/$8A07; verified by the animation oracle.",
+    "sha256": "e22eb445bd136cecd0990dcea2aa5d17d8317f90d8be4ba5870f229881c6ce8d"
+  },
+  {
+    "start": "8920",
+    "end_exclusive": "8950",
+    "name": "held_item_frames",
+    "evidence": "Twelve four-direction command frames, read by $8BC0 after item and direction arithmetic; original/native sprite producer oracle covers all valid items and direction nibbles.",
+    "sha256": "aa0c516f51f0dc94a4a107a40420c7fba48447f91e416bcfbd83d353e0c2cf82"
+  },
+  {
+    "start": "8A91",
+    "end_exclusive": "8A9D",
+    "name": "draw_special_frames",
+    "evidence": "Twelve one-byte metasprite IDs for draw commands $CA..$D5, read by $8A8B; all source commands verified by the asset and native sprite oracles.",
+    "sha256": "c96abf83cf0c8ff7903efb4d4588645d156cb83fc063ca272cc5d4d76eab8d8e"
+  },
+  {
+    "start": "8AE2",
+    "end_exclusive": "8B98",
+    "name": "draw_compound_pairs",
+    "evidence": "91 two-byte metasprite ID pairs, indexed by the branches at $8A19..$8AC4; all 216 defined commands resolve and match original execution.",
+    "sha256": "d0867203298101492a61f78178abf76515cc3eac3310ec52fc1c488b37e3d581"
+  },
+  {
+    "start": "8BD8",
+    "end_exclusive": "8BE2",
+    "name": "door_display_selectors",
+    "evidence": "Original door/stair/lock selector data consumed by native mechanism routines. Makefile extraction validates source bytes; original-code/native comparisons cover lookup aliases and state/drawing effects.",
+    "sha256": "8728e25cad53a63fddfcf5802365b757138265a3c8f4ed5895fff59be41778f0"
+  },
+  {
+    "start": "8D6A",
+    "end_exclusive": "8D6E",
+    "name": "packed_door_masks",
+    "evidence": "Four two-bit door/lock slots read by $8D3D/$8D44/$8D4C; native query oracle covers every door byte index.",
+    "sha256": "1af011709d2e421661f2fb62f395d8a64ead15f13ae77273c02e23ba5971184b"
+  },
+  {
+    "start": "8ECA",
+    "end_exclusive": "8F37",
+    "name": "scripted_controller_records",
+    "evidence": "Twelve pointers and shared command/duration sequences read by $8E38..$8EC9. Makefile extraction validates every command, duration and terminator; native state-effect oracle executes the original consumers with all byte indices.",
+    "sha256": "4aa9206f7afab30aa50dd38c7f3df0b1766d97e54a69141567f1f0da41fd1ddc"
+  },
+  {
+    "start": "959B",
+    "end_exclusive": "96B3",
+    "name": "room_outline",
+    "evidence": "Twelve u16 row pointers, followed by 14 + 11*22 tile bytes; decoded by $958A/$9513. Native video oracle checks every row against original execution.",
+    "sha256": "a535fb7150526723f46996c1c37cf658d53b2eb592f26448dd013b757b771df5"
+  },
+  {
+    "start": "9789",
+    "end_exclusive": "9877",
+    "name": "room_interaction_probes",
+    "evidence": "Eight direction-adjustment bytes, 15 u16 record pointers and 14 unique terminated coordinate-pair records. $975A/$96F6 define the format; build validates contiguous nonoverlapping records to $9877.",
+    "sha256": "ac5f7a4c7dcc74017c4f837df00e6f2ca02aed0e0745261c1625e6502a7f73a1"
+  },
+  {
+    "start": "9944",
+    "end_exclusive": "9974",
+    "name": "player_spawn_rooms",
+    "evidence": "Eight source pointers and eight four-byte room-coordinate records, consumed by $99A5. Build validates contiguous records and both spawn cells against the matching active level map; native spawn/init oracles check ordinary and eight-bit ASL aliases.",
+    "sha256": "1f74cc94e6e2a314e3e738cd4b372608545a8710debe362d5f4b0400059a1e92"
+  },
+  {
+    "start": "9A3D",
+    "end_exclusive": "9A43",
+    "name": "menu_player_mode_flags",
+    "evidence": "Original options/help, control or audio-header data. Makefile extraction validates all directories/record bounds; native menu/control consumers are compared with original execution and observed call states.",
+    "sha256": "7d0dbcb9098c2c3fa6067030876f74322fdc2a40225745581a7bad247cafd7b7"
+  },
+  {
+    "start": "9C07",
+    "end_exclusive": "A333",
+    "name": "action_chains_scripts_records",
+    "evidence": "Original action-chain/script/record directories and direct-audio commands. Build validates 27 chains, 54 terminated actor scripts, 152 five-byte records and the fixed direct-audio dispatch table.",
+    "sha256": "f52084a604b072fd499a348113bd71b8eb8131535cd355206414a497c460e647"
+  },
+  {
+    "start": "A603",
+    "end_exclusive": "A606",
+    "name": "combat_damage_values",
+    "evidence": "Original bare/weapon damage bytes selected by $A7E0. Makefile extraction verifies exact values; native combat retains the source selection and subtraction-N health comparison.",
+    "sha256": "d3492ebc4443799fcd7e46760ffd593f1cdc71aacc7f5e53cdea8af27b2cc1f6"
+  },
+  {
+    "start": "A865",
+    "end_exclusive": "A95D",
+    "name": "metasprite_pointers",
+    "evidence": "124 u16 record pointers, ending exactly at the first record. tools/metasprites.py validates the complete catalog.",
+    "sha256": "042173d2f93d0a1dc3485280d215a3af94eef577a225b18464b500703c8ccf3b"
+  },
+  {
+    "start": "A95D",
+    "end_exclusive": "BE15",
+    "name": "metasprite_records",
+    "evidence": "124 dx,dy,attribute,tile records terminated by dx=$80. All record intervals are contiguous and nonoverlapping; all draw commands are checked against original $916A.",
+    "sha256": "18bea49ede747ee8536dfc1ddfbf8176b919f33655d6952dbd84bb06240394d3"
+  },
+  {
+    "start": "BE15",
+    "end_exclusive": "BE1B",
+    "name": "stair_view_selectors",
+    "evidence": "Original door/stair/lock selector data consumed by native mechanism routines. Makefile extraction validates source bytes; original-code/native comparisons cover lookup aliases and state/drawing effects.",
+    "sha256": "eaabdf1df6e204af976adb395aa28a1dbc3e13271a53ea9aa034fe80bf369584"
+  },
+  {
+    "start": "C013",
+    "end_exclusive": "C105",
+    "name": "room_layout_flags",
+    "evidence": "121 two-byte layout flag records, indexed with eight-bit ASL by $CBD3 and tested by $CBE5. All level-map IDs are bounded below 121.",
+    "sha256": "aabdb2653a38bc1b9f8e1a05f5d80a63b2ce52e20feef5c43e2cb1ad6c4854ee"
+  },
+  {
+    "start": "C105",
+    "end_exclusive": "C345",
+    "name": "level_room_maps",
+    "evidence": "Eight u16 pointers followed by eight contiguous 70-cell room maps; source $84FF selects the level and $CBD3 reads cell IDs. Extraction validates all maps and their 197 active room cells.",
+    "sha256": "1c006877f3d0a021f278e665fb418efae2d2fc88f87c2eb55fab2da7c4c0d8f2"
+  },
+  {
+    "start": "C345",
+    "end_exclusive": "C3A1",
+    "name": "scene_palettes",
+    "evidence": "Two three-entry u16 palette directories at $C345/$C34B, three background and two sprite palettes through $C3A0. Source $C539 and the title decoder read these pointers; native palette oracle executes all three defined selections and their 8-bit ASL aliases.",
+    "sha256": "4e94dc351138a35ef8ec83911a8d3ce6ffffa5bc79439fb772d185a8905de64d"
+  },
+  {
+    "start": "C3A1",
+    "end_exclusive": "C539",
+    "name": "room_palette_maps",
+    "evidence": "Eight u16 room-color pointers and variable-length color maps, bounded by $C539 code. Source $C5AE reads them; extraction verifies every active room cell stays in its level color region and uses a six-bit color code.",
+    "sha256": "96210acf27d71980d2e6a1f74fe4b2bc674ad95d2640a8746f49993c8099e68a"
+  },
+  {
+    "start": "C722",
+    "end_exclusive": "C742",
+    "name": "room_object_positions",
+    "evidence": "Sixteen column/row pairs indexed by $C6F7 after the original open/closed and exit command remaps; native producer preserves eight-bit arithmetic.",
+    "sha256": "d0cdfe23f90e873024787cfd96288e5c5515fce297b20fe486df80665ab244cf"
+  },
+  {
+    "start": "C774",
+    "end_exclusive": "C914",
+    "name": "room_object_graphics",
+    "evidence": "33 u16 rectangle pointers and 31 unique graphics records, read by $C750/$91BC. Extraction validates each width/height and contiguous nonoverlapping record boundaries; native room rendering checks every level grid cell.",
+    "sha256": "73eb5b4c27f861439c78711baec10d3b2260fc3ff03b024e46b1a73266f6a578"
+  },
+  {
+    "start": "C965",
+    "end_exclusive": "C9AE",
+    "name": "status_held_sprite_records",
+    "evidence": "Original status-sprite position/pointer/record data. Makefile extraction validates pointers, record bounds and terminators; native consumers compare CPU/OAM/video effects against original instructions.",
+    "sha256": "c9d64a0333cfb7ea70b4b5fe310f224e2ff611bb448998d1eae3cf00df36a811"
+  },
+  {
+    "start": "CB59",
+    "end_exclusive": "CB5D",
+    "name": "room_door_directions",
+    "evidence": "Four controller-direction masks for room object IDs 10..13, read by $CB30 before $C9CB.",
+    "sha256": "d9329c0c253c1d2e3c22cd9b9db38bd23629e341f6c8e723c08182625088d127"
+  },
+  {
+    "start": "CB90",
+    "end_exclusive": "CB98",
+    "name": "room_stair_masks",
+    "evidence": "Eight bit masks used by $CB5D to select a floor-shared stair state bit.",
+    "sha256": "5ac9831b2e30eb285ef34f8501620f878432d5c04331ad1ae47f977a83ba41a5"
+  },
+  {
+    "start": "CBA7",
+    "end_exclusive": "CBAF",
+    "name": "level_exit_cells",
+    "evidence": "Eight exit-room cell indices selected by level byte $5D in $CBAF; the room renderer submits graphic command $20 when equal.",
+    "sha256": "3edff2370d8302fafd9bdf5e363404f310dc38aae4b5df8a0206ace3135a32c8"
+  },
+  {
+    "start": "CCDC",
+    "end_exclusive": "CCE4",
+    "name": "room_arrival_positions",
+    "evidence": "Four candidate/saved pixel coordinate pairs selected by $CCC9 after room crossing. Native source-state tests cover all direction-byte shifts and both players.",
+    "sha256": "b8bbc2807f001d8282d97c1904ac28a53ef7bfdc0fb94d698b74c79b676f5a9d"
+  },
+  {
+    "start": "D12B",
+    "end_exclusive": "D145",
+    "name": "audio_note_periods",
+    "evidence": "Original NMI audio note periods and pointer/note-duration graph. Build validates 22 lists, 35 patterns and 324 records; nine adjacent unreferenced bytes are retained with source offsets. Native sequencer tests compare original state and ordered register requests.",
+    "sha256": "32b5267613b0bf0a77495afd2ad3f1792e1b9818966964fa1dc730379aa54c7f"
+  },
+  {
+    "start": "D234",
+    "end_exclusive": "D248",
+    "name": "direct_audio_commands",
+    "evidence": "Original action-chain/script/record directories and direct-audio commands. Build validates 27 chains, 54 terminated actor scripts, 152 five-byte records and the fixed direct-audio dispatch table.",
+    "sha256": "cec3b0edd2895ed8dbb4837232736409f4a0b9c591672f47302d04b2d9fc8d25"
+  },
+  {
+    "start": "D248",
+    "end_exclusive": "D26A",
+    "name": "menu_audio_directories",
+    "evidence": "Original options/help, control or audio-header data. Makefile extraction validates all directories/record bounds; native menu/control consumers are compared with original execution and observed call states.",
+    "sha256": "761a739d7d7d50b7c736fe2430bd62beda208b01239a9be92de8674337dc1e85"
+  },
+  {
+    "start": "D26A",
+    "end_exclusive": "D292",
+    "name": "menu_music_headers",
+    "evidence": "Original options/help, control or audio-header data. Makefile extraction validates all directories/record bounds; native menu/control consumers are compared with original execution and observed call states.",
+    "sha256": "df3fcd3979771d3dd9e59e7e031b4bec9c51a4278229b060544ead60e804fad1"
+  },
+  {
+    "start": "D292",
+    "end_exclusive": "D2D8",
+    "name": "menu_effect_headers",
+    "evidence": "Original options/help, control or audio-header data. Makefile extraction validates all directories/record bounds; native menu/control consumers are compared with original execution and observed call states.",
+    "sha256": "6d25919ada3c9e32ddedee179ed125116dd5679670964a63a22b6cf83c6122ab"
+  },
+  {
+    "start": "D2D8",
+    "end_exclusive": "D654",
+    "name": "audio_lists_and_patterns",
+    "evidence": "Original NMI audio note periods and pointer/note-duration graph. Build validates 22 lists, 35 patterns and 324 records; nine adjacent unreferenced bytes are retained with source offsets. Native sequencer tests compare original state and ordered register requests.",
+    "sha256": "c60992b8f79296f0b78a1ba4a0eac66757aea26e5fcbe62f121a9c9684ce54f9"
+  },
+  {
+    "start": "D68F",
+    "end_exclusive": "D708",
+    "name": "title_rectangle_directory",
+    "evidence": "Twenty-four five-byte rectangle records and zero terminator, consumed by $D664..$D68E. The original-ROM title extractor reads every byte, validates rectangle destinations and follows each size-prefixed source pointer; native title producers retain original source addresses.",
+    "sha256": "3432a353fe32c89784d01275051cfd5d5b9d063fdc863910d7f42e8000aa32dd"
+  },
+  {
+    "start": "D733",
+    "end_exclusive": "D758",
+    "name": "title_sprite_directory_and_vs_record",
+    "evidence": "Eleven offsets plus $80 terminator consumed by $D708..$D71A, followed at $D73F by six four-byte OAM records plus $80 terminator submitted by $D71D..$D72F. The original-ROM title extractor reads all 37 bytes.",
+    "sha256": "4c95f877b7817e7c956898dbdf02035e8b5d618251b97a5501174dcfdc0e9730"
+  },
+  {
+    "start": "D79E",
+    "end_exclusive": "D8BF",
+    "name": "title_sprite_text_and_rectangles",
+    "evidence": "Sprite text runs selected through $D733 by $D758..$D79D, followed by size-prefixed background rectangle payloads referenced from $D68F. Every byte is read by the original-ROM title extractor; title nametable/OAM/pixels have independent native/reference checks.",
+    "sha256": "0c0ef603bcd43410c7050a3fc2d66f15bb2063f2d31a570deb9a073620f7d5f1"
+  },
+  {
+    "start": "D992",
+    "end_exclusive": "D9C2",
+    "name": "intro_licensed_text",
+    "evidence": "Three $80-terminated strings at $D992/$D99D/$D9AA. $D8F6/$D90F/$D928 load their exact pointers into $6F/$70 and service $0E emits them. Pointer bytecodes and complete terminator bounds are checked by tools/audit_reviewed_title_data.py; this does not claim native intro timing integration.",
+    "sha256": "9c9225b7d29de5dc7a9e242c92e173b2a5f8e694f673d7b54237eef4014649f9"
+  },
+  {
+    "start": "DAA6",
+    "end_exclusive": "DAAC",
+    "name": "room_boundary_offsets",
+    "evidence": "Two three-byte coordinate-offset arrays read by ADC $DAA6,Y at $DA6B and ADC $DAA9,Y at $DA73. $DA5C..$DA69 bounds Y to 0..2. Native action_engine.S retains both source addresses and its original-instruction oracle covers boundary behavior.",
+    "sha256": "85cec2a0512b8ee4bdd4e8930f4950c992ada6bc7201082b098a79ebb1998eb1"
+  },
+  {
+    "start": "DB8C",
+    "end_exclusive": "DB92",
+    "name": "setup_floor_captions",
+    "evidence": "Original UI/map/intro record consumed by native source-addressed setup routines. Makefile extraction validates record bounds and pointers; full CPU/video-effect comparison runs original 6502 consumers.",
+    "sha256": "f39ccec2eeb6952b7c3a8f6f208906483182150bb49aca97a78b4613db8e24c7"
+  },
+  {
+    "start": "DBC6",
+    "end_exclusive": "DBD2",
+    "name": "setup_map_tile_positions",
+    "evidence": "Original UI/map/intro record consumed by native source-addressed setup routines. Makefile extraction validates record bounds and pointers; full CPU/video-effect comparison runs original 6502 consumers.",
+    "sha256": "88e19f341f1193d1f1aa5151ba01ebb5f61ed01faa2cbabac2540496be9ce674"
+  },
+  {
+    "start": "DBD2",
+    "end_exclusive": "DBDE",
+    "name": "map_sprite_positions",
+    "evidence": "Seven X and five Y sprite positions read by $DC76/$DC7E/$DCBA/$DCC1; bounded by seven-column/five-row loops at $DC11/$DC07.",
+    "sha256": "902a6ad60cf21d0ffd22f464e07f1a97542660470e027a5c5efd2ef6a7d8202c"
+  },
+  {
+    "start": "DBDE",
+    "end_exclusive": "DBEB",
+    "name": "setup_map_rectangle_masks",
+    "evidence": "Original UI/map/intro record consumed by native source-addressed setup routines. Makefile extraction validates record bounds and pointers; full CPU/video-effect comparison runs original 6502 consumers.",
+    "sha256": "c268bb27c4fe4630494a5d1b16d9b0bd7d2d3d37afedc370ff4bd5ec2347dd80"
+  },
+  {
+    "start": "DDF3",
+    "end_exclusive": "DDFF",
+    "name": "hidden_item_planes",
+    "evidence": "Six mutable source-RAM plane pointers read by $DDE6; direct $DEF3 accesses agree with this ordering. Native item store/clear/trap/read and first-free-room placement preserve these addresses.",
+    "sha256": "b3ee6c68b019e92932ec6eba28be2ba000c7f125215c251284b8b1ace17a3885"
+  },
+  {
+    "start": "DEBE",
+    "end_exclusive": "DECA",
+    "name": "object_trap_reaction_actions",
+    "evidence": "Two six-object action tables selected by original trap high nibble in $DE2B..$DEB6. Makefile extraction validates source bytes; native consumers retain the original index windows.",
+    "sha256": "7da273771119fb4dd56251f3f3c208b13db09c059911f7c6fe86cd260f22f9b5"
+  },
+  {
+    "start": "DED8",
+    "end_exclusive": "DEDE",
+    "name": "inventory_item_bits",
+    "evidence": "Six item-to-document mask bytes, indexed by $DEDE after low-nibble bounds 2..5. Native $DECA tests every source item byte.",
+    "sha256": "6b4564b38aada379a6ee1f0f6a4829f5370bd70a407a8ab76835df57e0b4e3d2"
+  },
+  {
+    "start": "E0C4",
+    "end_exclusive": "E0C8",
+    "name": "lock_reaction_actions",
+    "evidence": "Original door/stair/lock selector data consumed by native mechanism routines. Makefile extraction validates source bytes; original-code/native comparisons cover lookup aliases and state/drawing effects.",
+    "sha256": "597b793e2ade04a20f7cebe31bbf18caa28579d528c75c73fd4f2d6ed7ebc056"
+  },
+  {
+    "start": "E117",
+    "end_exclusive": "E119",
+    "name": "death_respawn_intervals",
+    "evidence": "Original 30-step death penalty and 10-step respawn deadline bytes read by $E19B/$E1DE. Makefile extraction validates both bytes; native consumers preserve the original countdown and deadline snapshots.",
+    "sha256": "d8d49878aeab94df9b338b1d0e6c027640b0cca459438ad670f2ea342d26156e"
+  },
+  {
+    "start": "E626",
+    "end_exclusive": "E663",
+    "name": "menu_option_labels",
+    "evidence": "Original options/help, control or audio-header data. Makefile extraction validates all directories/record bounds; native menu/control consumers are compared with original execution and observed call states.",
+    "sha256": "5070b3968c171b601b211ea95a0ac14df980756975853faac470635c1ed460cf"
+  },
+  {
+    "start": "E6DE",
+    "end_exclusive": "E6E1",
+    "name": "menu_mode_cursor_positions",
+    "evidence": "Original options/help, control or audio-header data. Makefile extraction validates all directories/record bounds; native menu/control consumers are compared with original execution and observed call states.",
+    "sha256": "249927802a7a2e1a040e9cf2f69fa198f8352b5cba0732f6085a8ed1ed487a2e"
+  },
+  {
+    "start": "EA89",
+    "end_exclusive": "EA9F",
+    "name": "ending_frames",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "590ccf9e33647f13dc2ef6c679a55e73bf20f3bf8e8c91ee8d96a0544dbdddd8"
+  },
+  {
+    "start": "EA9F",
+    "end_exclusive": "EAB5",
+    "name": "ending_alternate_frames",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "5b1dae4fb99c0844103955c44fed1de7a74c5527429bd2e4516f912d942d5857"
+  },
+  {
+    "start": "EAB5",
+    "end_exclusive": "EACB",
+    "name": "ending_frame_last",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "de127495d937c53976d33840597f37b5ae05b5fee743155fecd6aae7fa96b5e4"
+  },
+  {
+    "start": "EACB",
+    "end_exclusive": "EAE1",
+    "name": "ending_steps",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "f19b34e0cacf5d20520283cd2f11247cef8c7eec07787b62119306e93d2b7317"
+  },
+  {
+    "start": "EAE1",
+    "end_exclusive": "EAF7",
+    "name": "ending_dy",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "84f4ad92ed0ae6596165a21465aa26bc3152ecde759811c4690dbe9dda316452"
+  },
+  {
+    "start": "EAF7",
+    "end_exclusive": "EB0D",
+    "name": "ending_dx",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "e655edaefe57cee9952525322637e44f4b10fdf3b33a864064c1e1265c2f2533"
+  },
+  {
+    "start": "EB0D",
+    "end_exclusive": "EB23",
+    "name": "ending_frame_rate",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "f005b6061f75f6c312e27b2236558dbed977bb4d19aefcebbe83f36dfe3b669d"
+  },
+  {
+    "start": "EB23",
+    "end_exclusive": "EB39",
+    "name": "ending_move_rate",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "37693c7d63a10ceba4c946cc85ca574b2cb6357b1c3a7792399f3a24a4f32c39"
+  },
+  {
+    "start": "EB39",
+    "end_exclusive": "EB4F",
+    "name": "ending_x_rate",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "b8f6fd26d55af2c56f911318eb771658e772ea8c32147fb353de059a10d0ead1"
+  },
+  {
+    "start": "EBC6",
+    "end_exclusive": "ED3F",
+    "name": "ending_airport_rows",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "ec5ecac57fbd7a88639bd7946e12525eec2cd5fe43d226650a7e962b2e6d7ece"
+  },
+  {
+    "start": "ED3F",
+    "end_exclusive": "ED48",
+    "name": "ending_airport_attributes",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "81fa1378a361b9c047d9ac1234581856b04351d65f2332895d36dc77eca0d576"
+  },
+  {
+    "start": "ED48",
+    "end_exclusive": "ED6D",
+    "name": "room_effect_masks_and_timing",
+    "evidence": "Original set/clear masks, seventeen countdown reloads and four directional actions consumed by $ED6D..$EF00. Makefile extraction validates all source bytes; original-code/native effect and transition comparisons check consumption.",
+    "sha256": "56ea3495b9244e6226e2649ac692f1c85878491cfc85a0f56a4f1263bdb7c395"
+  },
+  {
+    "start": "EF01",
+    "end_exclusive": "EF23",
+    "name": "status_player_overlay_records",
+    "evidence": "Original status-sprite position/pointer/record data. Makefile extraction validates pointers, record bounds and terminators; native consumers compare CPU/OAM/video effects against original instructions.",
+    "sha256": "f026ce7b96c36327a5462a39aaa0f54c945f95decb2ee0aa3fe86d293342f9ed"
+  },
+  {
+    "start": "EFD4",
+    "end_exclusive": "EFE6",
+    "name": "time_expiry_captions",
+    "evidence": "Original service-14 glyph strings consumed at F0AB/F0F9. Build extraction retains all bytes, special glyph/space codes and 80 terminators. Native expiry CPU/video comparisons execute the original consumers.",
+    "sha256": "55869f1014207fe40ab75cec45e47209601034cea2c5918dff552c2443d5e60d"
+  },
+  {
+    "start": "F356",
+    "end_exclusive": "F35A",
+    "name": "ai_rotate",
+    "evidence": "Original F212..F9DD computer-player table. Makefile extraction validates source bounds/directions/record metadata; native AI comparison executes original consumers.",
+    "sha256": "1666d9845b241586380fe85194c47f1d1868c4d7d30ba806ecc6d581df9eeadc"
+  },
+  {
+    "start": "F364",
+    "end_exclusive": "F368",
+    "name": "ai_reverse",
+    "evidence": "Original F212..F9DD computer-player table. Makefile extraction validates source bounds/directions/record metadata; native AI comparison executes original consumers.",
+    "sha256": "504eee3237a3c95d405d9ecb2291ce958d07fbb93403848ab8393e298ffe9649"
+  },
+  {
+    "start": "F3B1",
+    "end_exclusive": "F3C1",
+    "name": "ai_exit_order",
+    "evidence": "Original F212..F9DD computer-player table. Makefile extraction validates source bounds/directions/record metadata; native AI comparison executes original consumers.",
+    "sha256": "054c9b9c68ca6ca39d4a6139fe01cd9adc898ce7bd9dc9ba76931247fe7f646a"
+  },
+  {
+    "start": "F3C1",
+    "end_exclusive": "F3CD",
+    "name": "ai_exit_targets",
+    "evidence": "Original F212..F9DD computer-player table. Makefile extraction validates source bounds/directions/record metadata; native AI comparison executes original consumers.",
+    "sha256": "585f9613ad56d3cc04aa91fd859964ad6d4c632da626a01abf1bfdae6f93cc0c"
+  },
+  {
+    "start": "F3CD",
+    "end_exclusive": "F3D1",
+    "name": "ai_exit_objects",
+    "evidence": "Original F212..F9DD computer-player table. Makefile extraction validates source bounds/directions/record metadata; native AI comparison executes original consumers.",
+    "sha256": "d0a629d4cfe602d78f540a52329f34005cb5d8087a9f7d1350450196093c7aaa"
+  },
+  {
+    "start": "F4A6",
+    "end_exclusive": "F4CE",
+    "name": "ai_object_targets",
+    "evidence": "Original F212..F9DD computer-player table. Makefile extraction validates source bounds/directions/record metadata; native AI comparison executes original consumers.",
+    "sha256": "e0918454c03945470ab7cf5098a56736ae63dfd0e3e82475395be473dac2b1e3"
+  },
+  {
+    "start": "F7A7",
+    "end_exclusive": "F7B1",
+    "name": "ai_object_requests",
+    "evidence": "Original F212..F9DD computer-player table. Makefile extraction validates source bounds/directions/record metadata; native AI comparison executes original consumers.",
+    "sha256": "9f627ffdba4b8a6f60970739267eea4855c08601678fa7d3d36a234d041040c9"
+  },
+  {
+    "start": "F7DC",
+    "end_exclusive": "F7E4",
+    "name": "ai_patience",
+    "evidence": "Original F212..F9DD computer-player table. Makefile extraction validates source bounds/directions/record metadata; native AI comparison executes original consumers.",
+    "sha256": "354f0a985182767c7e318a970d6f9f0630e13809826c2b734b4cd2987e821662"
+  },
+  {
+    "start": "F88C",
+    "end_exclusive": "F894",
+    "name": "ai_avoid_directions",
+    "evidence": "Original F212..F9DD computer-player table. Makefile extraction validates source bounds/directions/record metadata; native AI comparison executes original consumers.",
+    "sha256": "8239cd015c3448d84be1f355c8af17538e3e5d78ebe37e505c12c5b046d0347f"
+  },
+  {
+    "start": "F894",
+    "end_exclusive": "F8A4",
+    "name": "ai_avoid_targets",
+    "evidence": "Original F212..F9DD computer-player table. Makefile extraction validates source bounds/directions/record metadata; native AI comparison executes original consumers.",
+    "sha256": "40c071713e58e16bf0f7aa3c163f61b869143ae48d83fe950eed6f197d94508e"
+  },
+  {
+    "start": "FAC7",
+    "end_exclusive": "FAD8",
+    "name": "status_exit_sprite_record",
+    "evidence": "Original status-sprite position/pointer/record data. Makefile extraction validates pointers, record bounds and terminators; native consumers compare CPU/OAM/video effects against original instructions.",
+    "sha256": "348241f5ae5cb62421814ed2574c4b175311e12c21c7d681b5949a5401ad54f2"
+  },
+  {
+    "start": "FAD8",
+    "end_exclusive": "FAE8",
+    "name": "menu_ai_objective_tables",
+    "evidence": "Original options/help, control or audio-header data. Makefile extraction validates all directories/record bounds; native menu/control consumers are compared with original execution and observed call states.",
+    "sha256": "c2a765ca325177423bc1826f3d417de41a50d87778423715ee457f81dbec68ee"
+  },
+  {
+    "start": "FB07",
+    "end_exclusive": "FB1B",
+    "name": "setup_level_intro_text",
+    "evidence": "Original UI/map/intro record consumed by native source-addressed setup routines. Makefile extraction validates record bounds and pointers; full CPU/video-effect comparison runs original 6502 consumers.",
+    "sha256": "2af15e0652e0ca8111a8a93efbcb42c1b69016d3e6e47ba010be0eaa9f56ff02"
+  },
+  {
+    "start": "FBE0",
+    "end_exclusive": "FBEB",
+    "name": "ending_result_labels",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "546217ee55125e8e0898cd7d9e5402afa0d2327c4ebbe3ffa7e6ec129589c63a"
+  },
+  {
+    "start": "FD6E",
+    "end_exclusive": "FDC0",
+    "name": "menu_help_text",
+    "evidence": "Original options/help, control or audio-header data. Makefile extraction validates all directories/record bounds; native menu/control consumers are compared with original execution and observed call states.",
+    "sha256": "32fee9b043402ecb5359214f2c7992ec02fa3559d2048c4bb9b5f4c76a3af340"
+  },
+  {
+    "start": "FDE6",
+    "end_exclusive": "FDF2",
+    "name": "ending_push_button",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "9fbc7444ad032c023d54cf310664d69f292ccdd7ae6d22275b96ed61cfe3145f"
+  },
+  {
+    "start": "FE1D",
+    "end_exclusive": "FE44",
+    "name": "ending_mode_labels",
+    "evidence": "Original ending animation/background/result data. Makefile validates source ranges, row terminators and mode pointers; native ending routines are compared with literal original execution at explicit work/video/I/O boundaries.",
+    "sha256": "2cf6a8b9fb9c0a73cfe19e0d1fbb095344c2cfc7bb3d11682bb27f5f6a73ed06"
+  }
+]

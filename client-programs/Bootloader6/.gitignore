@@ -1,0 +1,10 @@
+default/obj*/
+default/dep*/
+default/*.elf
+default/*.map
+default/*.lss
+default/*.log
+default/*.json
+default/*.tmp
+theme-editor/build/
+bar-demo/build/

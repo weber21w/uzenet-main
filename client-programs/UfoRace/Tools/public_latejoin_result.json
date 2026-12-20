@@ -1,0 +1,428 @@
+{
+  "passed": true,
+  "profile": 8,
+  "simulation": "owner state",
+  "snapshot_bytes": 14,
+  "firmware_changes_required": false,
+  "render_deadlines": "all observed complete GP frames met next scanout",
+  "public_url": "https://uzenet.us/try/",
+  "rom_sha256": "b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7",
+  "players": 4,
+  "race_laps": 3,
+  "initial_players": 2,
+  "join_timing": "between races",
+  "admissions": [
+    {
+      "after_race": 1,
+      "human_mask": 15,
+      "points": [
+        2,
+        4,
+        10,
+        6
+      ]
+    }
+  ],
+  "human_mask": 15,
+  "races": [
+    {
+      "renderFrames": 2900,
+      "renderMisses": 0,
+      "renderMaxTicks": 1,
+      "buttons": 0,
+      "previousButtons": 0,
+      "state": 13,
+      "transport": 2,
+      "frame": 2665,
+      "slot": 0,
+      "menu": 3,
+      "linkMenu": 1,
+      "net": 7,
+      "error": 0,
+      "mask": 3,
+      "lobbyReady": 1,
+      "op": 25,
+      "held": 0,
+      "pending": 1,
+      "join": 0,
+      "roundPhase": 2,
+      "epoch": 1,
+      "uart": 8395122,
+      "backend": 4,
+      "endpointFrame": 0,
+      "video": 3628,
+      "active": 1,
+      "humans": 3,
+      "selection": 64,
+      "difficulty": 1,
+      "laps": 3,
+      "round": 0,
+      "phase": 4,
+      "countdown": 0,
+      "track": 0,
+      "clock": 2665,
+      "done": 15,
+      "ready": 12,
+      "request": 0,
+      "timer": 7,
+      "waypoints": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "lap": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "place": [
+        4,
+        3,
+        1,
+        2
+      ],
+      "points": [
+        2,
+        4,
+        10,
+        6
+      ],
+      "total": [
+        2665,
+        2639,
+        2486,
+        2490
+      ],
+      "cars": [
+        {
+          "x": 57.41015625,
+          "y": 78.703125,
+          "vx": -5,
+          "vy": -139,
+          "angle": 193,
+          "radius": 3
+        },
+        {
+          "x": 56,
+          "y": 78,
+          "vx": -5,
+          "vy": -236,
+          "angle": 193,
+          "radius": 3
+        },
+        {
+          "x": 57.421875,
+          "y": 78.48828125,
+          "vx": -5,
+          "vy": -181,
+          "angle": 193,
+          "radius": 3
+        },
+        {
+          "x": 57.4375,
+          "y": 78.83984375,
+          "vx": -5,
+          "vy": -186,
+          "angle": 193,
+          "radius": 3
+        }
+      ]
+    },
+    {
+      "renderFrames": 3184,
+      "renderMisses": 0,
+      "renderMaxTicks": 1,
+      "buttons": 0,
+      "previousButtons": 0,
+      "state": 13,
+      "transport": 2,
+      "frame": 5617,
+      "slot": 0,
+      "menu": 3,
+      "linkMenu": 1,
+      "net": 7,
+      "error": 0,
+      "mask": 15,
+      "lobbyReady": 1,
+      "op": 25,
+      "held": 0,
+      "pending": 1,
+      "join": 0,
+      "roundPhase": 2,
+      "epoch": 2,
+      "uart": 8395131,
+      "backend": 4,
+      "endpointFrame": 0,
+      "video": 7519,
+      "active": 1,
+      "humans": 15,
+      "selection": 64,
+      "difficulty": 1,
+      "laps": 3,
+      "round": 1,
+      "phase": 4,
+      "countdown": 0,
+      "track": 1,
+      "clock": 2952,
+      "done": 15,
+      "ready": 0,
+      "request": 0,
+      "timer": 16,
+      "waypoints": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "lap": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "place": [
+        4,
+        2,
+        3,
+        1
+      ],
+      "points": [
+        4,
+        10,
+        14,
+        16
+      ],
+      "total": [
+        2943,
+        2929,
+        2936,
+        2921
+      ],
+      "cars": [
+        {
+          "x": 56.18359375,
+          "y": 78.87109375,
+          "vx": -8,
+          "vy": -155,
+          "angle": 193,
+          "radius": 3
+        },
+        {
+          "x": 56,
+          "y": 78,
+          "vx": 0,
+          "vy": -236,
+          "angle": 193,
+          "radius": 3
+        },
+        {
+          "x": 57,
+          "y": 78,
+          "vx": -5,
+          "vy": -241,
+          "angle": 193,
+          "radius": 3
+        },
+        {
+          "x": 57,
+          "y": 78,
+          "vx": -5,
+          "vy": -176,
+          "angle": 193,
+          "radius": 3
+        }
+      ]
+    },
+    {
+      "renderFrames": 3558,
+      "renderMisses": 0,
+      "renderMaxTicks": 1,
+      "buttons": 0,
+      "previousButtons": 0,
+      "state": 13,
+      "transport": 2,
+      "frame": 8925,
+      "slot": 0,
+      "menu": 3,
+      "linkMenu": 1,
+      "net": 7,
+      "error": 0,
+      "mask": 15,
+      "lobbyReady": 3,
+      "op": 25,
+      "held": 0,
+      "pending": 1,
+      "join": 0,
+      "roundPhase": 2,
+      "epoch": 3,
+      "uart": 8395020,
+      "backend": 4,
+      "endpointFrame": 0,
+      "video": 11152,
+      "active": 1,
+      "humans": 15,
+      "selection": 64,
+      "difficulty": 1,
+      "laps": 3,
+      "round": 2,
+      "phase": 4,
+      "countdown": 0,
+      "track": 2,
+      "clock": 3308,
+      "done": 15,
+      "ready": 0,
+      "request": 0,
+      "timer": 13,
+      "waypoints": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "lap": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "place": [
+        1,
+        4,
+        2,
+        3
+      ],
+      "points": [
+        14,
+        12,
+        20,
+        20
+      ],
+      "total": [
+        3263,
+        3296,
+        3290,
+        3294
+      ],
+      "cars": [
+        {
+          "x": 57.25390625,
+          "y": 78.84765625,
+          "vx": -5,
+          "vy": -129,
+          "angle": 193,
+          "radius": 3
+        },
+        {
+          "x": 56,
+          "y": 78,
+          "vx": -9,
+          "vy": -186,
+          "angle": 188,
+          "radius": 3
+        },
+        {
+          "x": 56,
+          "y": 78,
+          "vx": 6,
+          "vy": -145,
+          "angle": 198,
+          "radius": 3
+        },
+        {
+          "x": 57,
+          "y": 78,
+          "vx": -5,
+          "vy": -221,
+          "angle": 193,
+          "radius": 3
+        }
+      ]
+    }
+  ],
+  "matching_remote_snapshots": 43084,
+  "remote_snapshots_by_peer": [
+    10722,
+    13459,
+    9420,
+    9483
+  ],
+  "input_method": "ordinary controller events, read-only SRAM diagnostics",
+  "game_state_modified": false,
+  "frame_deadline_checks": [
+    {
+      "slot": 0,
+      "round": 0,
+      "renderFrames": 2900,
+      "renderMisses": 0,
+      "renderMaxTicks": 1
+    },
+    {
+      "slot": 1,
+      "round": 0,
+      "renderFrames": 2888,
+      "renderMisses": 0,
+      "renderMaxTicks": 1
+    },
+    {
+      "slot": 0,
+      "round": 1,
+      "renderFrames": 3184,
+      "renderMisses": 0,
+      "renderMaxTicks": 1
+    },
+    {
+      "slot": 1,
+      "round": 1,
+      "renderFrames": 3174,
+      "renderMisses": 0,
+      "renderMaxTicks": 1
+    },
+    {
+      "slot": 2,
+      "round": 1,
+      "renderFrames": 3181,
+      "renderMisses": 0,
+      "renderMaxTicks": 1
+    },
+    {
+      "slot": 3,
+      "round": 1,
+      "renderFrames": 3205,
+      "renderMisses": 0,
+      "renderMaxTicks": 1
+    },
+    {
+      "slot": 0,
+      "round": 2,
+      "renderFrames": 3558,
+      "renderMisses": 0,
+      "renderMaxTicks": 1
+    },
+    {
+      "slot": 1,
+      "round": 2,
+      "renderFrames": 3555,
+      "renderMisses": 0,
+      "renderMaxTicks": 1
+    },
+    {
+      "slot": 2,
+      "round": 2,
+      "renderFrames": 3544,
+      "renderMisses": 0,
+      "renderMaxTicks": 1
+    },
+    {
+      "slot": 3,
+      "round": 2,
+      "renderFrames": 3551,
+      "renderMisses": 0,
+      "renderMaxTicks": 1
+    }
+  ],
+  "measured_gp_frames": 32740,
+  "missed_scanout_deadlines": 0,
+  "new_event_score_reset": true
+}

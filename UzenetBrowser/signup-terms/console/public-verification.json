@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "build": 2026121501,
+  "bytes": 8514048,
+  "sha256": "edd410d33fb60ede2c46af64595ead30e203b77815574b30bb46c258bbbda535",
+  "crc32": 1553226959,
+  "tls_verified": true,
+  "health_ok": true,
+  "stale_acceptance_rejected": true,
+  "public_artifacts_verified": 7,
+  "policy_digest_unchanged": true,
+  "real_accounts_created": 0,
+  "hardware_tested": false
+}

@@ -1,0 +1,67 @@
+{
+  "host": "uzenet.us",
+  "applied": true,
+  "scope": "new website registrations",
+  "version": "2026-12-14-v1",
+  "terms_sha256": "1eea48156e59cd9edb682058c31e2ff3f2d7bc45ccc686e434160d30278ea3c4",
+  "url": "https://uzenet.us/service-agreement-2026-12-14-v1.html",
+  "stage": "/home/ubuntu/releases/signup-agreement-20261214/signup-terms",
+  "restarted": [
+    "uzenet-api.service"
+  ],
+  "public_verification": {
+    "passed": true,
+    "version": "2026-12-14-v1",
+    "terms_sha256": "1eea48156e59cd9edb682058c31e2ff3f2d7bc45ccc686e434160d30278ea3c4",
+    "unchecked": true,
+    "required": true,
+    "registration_submissions": 0,
+    "site_files_verified": 4,
+    "pageErrors": []
+  },
+  "files": {
+    "api/app.py": {
+      "before": "2ec15dab962e25d8bf69fb1a7728e6b11d7b69eaa675f079104fde78f3de175a",
+      "after": "f921afbd69e23ffc454339eb226a59f761c227253f059fbbde898d7f815987a3"
+    },
+    "api/account_store.py": {
+      "before": "acbd0efedbbed0908ec7b4ad09210305226b1f8163648d637face8dc4f929b42",
+      "after": "e6e5141255f5a936df2bf9f7c8cbafbb46d031d778497d3e9dcb0e0419e1f7a1"
+    },
+    "site/register.html": {
+      "before": "45731d350613fdb6be3563c1c024461118f2dd29f20560a8baad70c0824185f7",
+      "after": "51b038039588b3a5bbdc33979fc5cc8f789d375412a59b45f8f474c95f97d6b0"
+    },
+    "site/register.js": {
+      "before": "187946ccdfb727db054c49762562d8002e65887a94f68a33051a7890e25a380b",
+      "after": "4b4cd36613f28479e8749c8378889d0dbeeeeaeb72e1dcc67ad2424cf07b3d94"
+    },
+    "site/service-agreement.html": {
+      "before": null,
+      "after": "96a513c36a84b488fc26406c9c21fa24cde54ec3f47983a9d9224c782fc1583f"
+    },
+    "site/service-agreement-2026-12-14-v1.html": {
+      "before": null,
+      "after": "96a513c36a84b488fc26406c9c21fa24cde54ec3f47983a9d9224c782fc1583f"
+    },
+    "api/signup_terms.py": {
+      "before": null,
+      "after": "8a78cb5ca0afe66cf9f9db0efb27deaab81688833a1e7457df4ff0277a9aa8da"
+    }
+  },
+  "acceptance_record": [
+    "user_id",
+    "version",
+    "terms_sha256",
+    "accepted_at",
+    "remote_ip",
+    "source"
+  ],
+  "tests": [
+    "six WSGI/SQLite consent tests locally and with production dependencies",
+    "headless Chromium actual local signup with consent persistence",
+    "read-only live checkbox/policy/hash verification without signup or email",
+    "local account/ROM schema-upgrade regression"
+  ],
+  "existing_users_backfilled": false
+}

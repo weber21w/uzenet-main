@@ -1,0 +1,468 @@
+.DEFAULT_GOAL := all
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PYTHON ?= python3
+AVR_PREFIX ?= avr-
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+CA65 ?= ca65
+LD65 ?= ld65
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+PY65_PATH ?= $(firstword $(wildcard $(UZEBOX_ROOT)/demos/Gauntlet/build/python))
+UZENET ?= 0
+STORAGE ?= 1
+STREAM ?= $(STORAGE)
+ifneq ($(UZENET),0)
+$(error UZENET=1 awaits rollback transport integration)
+endif
+.PHONY: all assets disassembly verify test smoke oracle oracle-captures banked-oracle ppu-oracle data-oracle graphics-oracle sprite-oracle map-oracle palette-oracle palette-benchmark asset-oracle oam-oracle compositor-test storage-test fat-test raster256 title256 raster-test reference scheduler-reference audit-reference audit-scheduler clean FORCE
+.PHONY: checkpoint
+all: ram13
+# Keep the earlier title/static-room checkpoint available to its diagnostics.
+checkpoint: verify
+SpyVsSpy.uze: ram13
+assets: FORCE
+	$(PYTHON) ../tools/assets.py
+disassembly: FORCE
+	$(PYTHON) ../tools/disassemble.py
+verify: disassembly
+	$(MAKE) -f Makefile.raster256 TITLE=1 TARGET=SpyVsSpy STORAGE=$(STORAGE) STREAM=$(STREAM)
+	mkdir -p obj
+	$(CA65) ../data/analysis/prg.asm -o obj/prg.o
+	$(LD65) -C ../analysis/nrom.cfg obj/prg.o -o obj/rebuilt.prg
+	$(PYTHON) ../tools/check_native_build.py --target SpyVsSpy --title --roundtrip --avr-prefix "$(AVR_PREFIX)"
+test:
+	$(PYTHON) -m unittest discover -s ../tests -v
+smoke: checkpoint
+	$(if $(filter 1,$(STREAM)),$(PYTHON) ../tools/check_stream_runtime.py --title-only --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)"),$(PYTHON) ../tools/check_title.py --target SpyVsSpy --emulator "$(EMULATOR)" $(if $(REFERENCE),--reference "$(REFERENCE)"))
+.PHONY: frontend-test runtime-test
+frontend-test: checkpoint
+	$(PYTHON) ../tools/$(if $(filter 1,$(STREAM)),check_stream_runtime,check_frontend).py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+runtime-test: checkpoint
+	@test "$(STREAM)" = 1 || { echo "runtime-test requires STREAM=1 STORAGE=1"; exit 1; }
+	$(PYTHON) ../tools/check_stream_runtime.py --matrix --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: stream-video-test stream-background-test stream-sprite-test color-reference
+.PHONY: player-update-oracle player-update-reference player-update-capture-oracle player-action-oracle player-action-reference player-action-capture-oracle player-benchmark player-action-fast-oracle
+player-update-oracle: assets
+	$(PYTHON) ../tools/check_player_update.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+player-update-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --player-updates $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+player-update-capture-oracle: assets
+	$(PYTHON) ../tools/check_player_update_captures.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+player-action-oracle: assets
+	$(PYTHON) ../tools/check_player_actions.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+player-action-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --player-actions $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+player-action-capture-oracle: assets
+	$(PYTHON) ../tools/check_player_action_captures.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+player-action-fast-oracle: assets
+	$(PYTHON) ../tools/check_player_actions_fast.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+player-benchmark:
+	$(PYTHON) ../tools/bench_players.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: mechanism-oracle mechanism-state-oracle mechanism-render-oracle mechanism-reference mechanism-capture-oracle mechanism-benchmark
+mechanism-oracle: mechanism-state-oracle mechanism-render-oracle
+mechanism-state-oracle: assets
+	$(PYTHON) ../tools/check_mechanisms.py --suite state --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+mechanism-render-oracle: assets
+	$(PYTHON) ../tools/check_mechanisms.py --suite render --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+mechanism-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --mechanisms $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+mechanism-capture-oracle: assets
+	$(PYTHON) ../tools/check_mechanism_captures.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+mechanism-benchmark:
+	$(PYTHON) ../tools/bench_mechanisms.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: transition-oracle transition-effect-oracle transition-world-oracle transition-reference transition-capture-oracle transition-benchmark
+transition-oracle: transition-effect-oracle transition-world-oracle
+transition-benchmark:
+	$(PYTHON) ../tools/bench_transitions.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+transition-effect-oracle: assets
+	$(PYTHON) ../tools/check_transitions.py --suite poison --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+transition-world-oracle: assets
+	$(PYTHON) ../tools/check_transitions.py --suite world --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+transition-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --transitions $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+transition-capture-oracle: assets
+	$(PYTHON) ../tools/check_transition_captures.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: status-sprite-oracle
+status-sprite-oracle: assets
+	$(PYTHON) ../tools/check_status_sprites.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: item-interaction-oracle item-use-oracle object-use-oracle exit-use-oracle
+item-interaction-oracle: item-use-oracle object-use-oracle exit-use-oracle
+item-use-oracle: assets
+	$(PYTHON) ../tools/check_item_interactions.py --suite items --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+object-use-oracle: assets
+	$(PYTHON) ../tools/check_item_interactions.py --suite objects --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+exit-use-oracle: assets
+	$(PYTHON) ../tools/check_item_interactions.py --suite exit --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: item-interaction-reference item-interaction-capture-oracle
+item-interaction-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --item-interactions $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+item-interaction-capture-oracle: assets
+	$(PYTHON) ../tools/check_item_interaction_captures.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: item-interaction-benchmark
+item-interaction-benchmark:
+	$(PYTHON) ../tools/bench_item_interactions.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: movement-stage-oracle
+movement-stage-oracle: assets
+	$(PYTHON) ../tools/check_movement_stage.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: combat-oracle combat-geometry-oracle combat-control-oracle combat-damage-oracle
+combat-oracle: combat-geometry-oracle combat-control-oracle combat-damage-oracle
+combat-geometry-oracle: assets
+	$(PYTHON) ../tools/check_combat.py --suite geometry --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+combat-control-oracle: assets
+	$(PYTHON) ../tools/check_combat.py --suite control --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+combat-damage-oracle: assets
+	$(PYTHON) ../tools/check_combat.py --suite damage --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: combat-reference combat-capture-oracle combat-benchmark
+combat-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --combat $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+combat-capture-oracle: assets
+	$(PYTHON) ../tools/check_combat_captures.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+combat-benchmark:
+	$(PYTHON) ../tools/bench_combat.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: action-inhibit-oracle
+action-inhibit-oracle: assets
+	$(PYTHON) ../tools/check_action_inhibit.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: respawn-oracle respawn-clock-oracle respawn-flow-oracle
+respawn-oracle: respawn-clock-oracle respawn-flow-oracle
+respawn-clock-oracle: assets
+	$(PYTHON) ../tools/check_respawn.py --suite clocks --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+respawn-flow-oracle: assets
+	$(PYTHON) ../tools/check_respawn.py --suite flow --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: respawn-reference respawn-capture-oracle respawn-benchmark
+respawn-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --respawn $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+respawn-capture-oracle: assets
+	$(PYTHON) ../tools/check_respawn_captures.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+respawn-benchmark:
+	$(PYTHON) ../tools/bench_respawn.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: action-engine-oracle action-sequence-oracle action-motion-oracle action-io-oracle action-pair-oracle
+action-engine-oracle: action-sequence-oracle action-motion-oracle action-io-oracle action-pair-oracle
+action-pair-oracle: assets
+	$(PYTHON) ../tools/check_action_pairs.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+action-sequence-oracle: assets
+	$(PYTHON) ../tools/check_action_engine.py --suite engine --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+action-motion-oracle: assets
+	$(PYTHON) ../tools/check_action_engine.py --suite motion --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+action-io-oracle: assets
+	$(PYTHON) ../tools/check_action_engine.py --suite io --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: action-engine-reference action-engine-capture-oracle
+action-engine-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --action-engine $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+action-engine-capture-oracle: assets
+	$(PYTHON) ../tools/check_action_engine_captures.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+stream-video-test: assets
+	$(PYTHON) ../tools/raster_link.py --kernel "$(KERNEL_DIR)"
+	$(PYTHON) ../tools/check_stream_video.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(REFERENCE),--reference "$(REFERENCE)")
+stream-background-test: assets
+	$(PYTHON) ../tools/raster_link.py --kernel "$(KERNEL_DIR)"
+	$(PYTHON) ../tools/check_stream_background.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(REFERENCE),--reference "$(REFERENCE)")
+stream-sprite-test: assets
+	$(PYTHON) ../tools/raster_link.py --kernel "$(KERNEL_DIR)"
+	$(PYTHON) ../tools/check_stream_sprites.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(REFERENCE),--reference "$(REFERENCE)")
+color-reference:
+	$(PYTHON) ../tools/calibrate_nes_colors.py
+oracle: checkpoint
+	$(PYTHON) ../tools/check_direction.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+	$(PYTHON) ../tools/check_gameplay.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+oracle-captures: checkpoint
+	$(PYTHON) ../tools/check_gameplay.py --captures ../data/reference/helpers.bin --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+banked-oracle: assets
+	$(PYTHON) ../tools/check_gameplay.py --banked --kernel "$(KERNEL_DIR)" $(if $(wildcard ../data/reference/helpers.bin),--captures ../data/reference/helpers.bin) --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+ppu-oracle: assets
+	$(PYTHON) ../tools/check_ppu.py --kernel "$(KERNEL_DIR)" $(if $(wildcard ../data/reference-scheduler/video.bin),--captures ../data/reference-scheduler/video.bin) --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+data-oracle: assets
+	$(PYTHON) ../tools/check_source_data.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+graphics-oracle: assets
+	$(PYTHON) ../tools/check_graphics.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+sprite-oracle: assets
+	$(PYTHON) ../tools/check_graphics.py --suite sprites --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+map-oracle: assets
+	$(PYTHON) ../tools/check_graphics.py --suite maps --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+palette-oracle: assets
+	$(PYTHON) ../tools/check_graphics.py --suite palettes --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+palette-benchmark:
+	$(PYTHON) ../tools/bench_palettes.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: room-oracle room-data-oracle room-render-oracle room-asset-oracle room-benchmark
+room-oracle: room-data-oracle room-render-oracle
+room-data-oracle: assets
+	$(PYTHON) ../tools/check_rooms.py --suite data --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+room-render-oracle: assets
+	$(PYTHON) ../tools/check_rooms.py --suite render --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+room-asset-oracle: assets
+	$(PYTHON) ../tools/check_room_assets.py $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+room-benchmark:
+	$(PYTHON) ../tools/bench_rooms.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: interaction-oracle interaction-probe-oracle interaction-state-oracle interaction-render-oracle interaction-reference interaction-capture-oracle interaction-benchmark
+interaction-oracle: interaction-probe-oracle interaction-state-oracle interaction-render-oracle
+interaction-probe-oracle: assets
+	$(PYTHON) ../tools/check_interactions.py --suite probes --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+interaction-state-oracle: assets
+	$(PYTHON) ../tools/check_interactions.py --suite state --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+interaction-render-oracle: assets
+	$(PYTHON) ../tools/check_interactions.py --suite render --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+interaction-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --interactions $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+interaction-capture-oracle: assets
+	$(PYTHON) ../tools/check_interaction_captures.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+interaction-benchmark:
+	$(PYTHON) ../tools/bench_interactions.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: world-item-oracle world-item-state-oracle world-item-render-oracle world-item-reference world-item-capture-oracle world-item-benchmark world-asset-oracle
+world-item-oracle: world-item-state-oracle world-item-render-oracle
+world-item-state-oracle: assets
+	$(PYTHON) ../tools/check_world_items.py --suite state --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+world-item-render-oracle: assets
+	$(PYTHON) ../tools/check_world_items.py --suite render --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+world-item-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --world-items $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+world-item-capture-oracle: assets
+	$(PYTHON) ../tools/check_world_item_captures.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+world-item-benchmark:
+	$(PYTHON) ../tools/bench_world_items.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+world-asset-oracle: assets
+	$(PYTHON) ../tools/check_world_assets.py $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: setup-oracle setup-map-oracle setup-hud-oracle setup-game-oracle setup-reference setup-capture-oracle setup-benchmark setup-timeout-oracle
+setup-oracle: setup-map-oracle setup-hud-oracle setup-game-oracle setup-timeout-oracle
+setup-map-oracle: assets
+	$(PYTHON) ../tools/check_setup.py --suite maps --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+setup-hud-oracle: assets
+	$(PYTHON) ../tools/check_setup.py --suite hud --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+setup-game-oracle: assets
+	$(PYTHON) ../tools/check_setup.py --suite setup --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+setup-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --setup $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+setup-capture-oracle: assets
+	$(PYTHON) ../tools/check_setup_captures.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+setup-benchmark:
+	$(PYTHON) ../tools/bench_setup.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+setup-timeout-oracle: assets
+	$(PYTHON) ../tools/check_setup_timeout.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: menu-oracle menu-state-oracle menu-render-oracle menu-flow-oracle menu-reference menu-capture-oracle menu-benchmark
+menu-oracle: menu-state-oracle menu-render-oracle menu-flow-oracle
+menu-state-oracle: assets
+	$(PYTHON) ../tools/check_menu.py --suite state --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+menu-render-oracle: assets
+	$(PYTHON) ../tools/check_menu.py --suite render --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+menu-flow-oracle: assets
+	$(PYTHON) ../tools/check_menu.py --suite menu --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+menu-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --menu $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+menu-capture-oracle: assets
+	$(PYTHON) ../tools/check_menu_captures.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+menu-benchmark:
+	$(PYTHON) ../tools/bench_menu.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: oam-publish-oracle fast-graphics-oracle oam-publish-benchmark
+oam-publish-oracle: assets
+	$(PYTHON) ../tools/check_oam_publish.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+fast-graphics-oracle: assets
+	$(PYTHON) ../tools/check_fast_graphics.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+oam-publish-benchmark:
+	$(PYTHON) ../tools/bench_oam_publish.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+asset-oracle: assets
+	$(PYTHON) ../tools/check_metasprites.py $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+oam-oracle: assets
+	$(PYTHON) ../tools/check_metasprites.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+compositor-test: assets
+	$(PYTHON) ../tools/raster_link.py --kernel "$(KERNEL_DIR)"
+	$(PYTHON) ../tools/check_compositor.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(REFERENCE),--reference "$(REFERENCE)") $(if $(filter 1,$(SYNTHETIC_ONLY)),--synthetic-only)
+fat-test: assets
+	$(PYTHON) ../tools/check_fat.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+storage-test: fat-test
+	$(PYTHON) ../tools/check_storage.py --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+raster256:
+	$(MAKE) -f Makefile.raster256
+	$(PYTHON) ../tools/check_native_build.py --target Spy256 --avr-prefix "$(AVR_PREFIX)"
+raster-test: raster256
+	$(PYTHON) ../tools/check_raster256.py --emulator "$(EMULATOR)"
+	$(PYTHON) ../tools/check_rom_banks.py --emulator "$(EMULATOR)"
+title256:
+	$(MAKE) -f Makefile.raster256 TITLE=1
+	$(PYTHON) ../tools/check_native_build.py --target SpyTitle --title --avr-prefix "$(AVR_PREFIX)"
+reference:
+	$(PYTHON) ../tools/capture_reference.py $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+scheduler-reference:
+	$(PYTHON) ../tools/capture_reference.py --scheduler $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+audit-reference:
+	$(PYTHON) ../tools/audit_reference.py $(if $(REFERENCE),--reference "$(REFERENCE)")
+audit-scheduler:
+	$(PYTHON) ../tools/audit_scheduler.py $(if $(REFERENCE),--reference "$(REFERENCE)")
+clean:
+	rm -rf obj obj256 obj256title obj256titlestorage obj256titlestoragestream SpyVsSpy.elf SpyVsSpy.hex SpyVsSpy.map SpyVsSpy.uze Spy256.elf Spy256.hex Spy256.map Spy256.uze SpyTitle.elf SpyTitle.hex SpyTitle.map SpyTitle.uze
+.PHONY: action-engine-benchmark
+action-engine-benchmark:
+	$(PYTHON) ../tools/bench_action_engine.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: time-expiry-oracle time-expiry-flow-oracle time-expiry-work-oracle gameplay-stage-oracle
+time-expiry-oracle: time-expiry-flow-oracle time-expiry-work-oracle gameplay-stage-oracle
+time-expiry-flow-oracle: assets
+	$(PYTHON) ../tools/check_time_expiry.py --suite flow --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+time-expiry-work-oracle: assets
+	$(PYTHON) ../tools/check_time_expiry.py --suite work --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+gameplay-stage-oracle: assets
+	$(PYTHON) ../tools/check_time_expiry.py --suite stage --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: time-expiry-reference time-expiry-capture-oracle time-expiry-benchmark
+time-expiry-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --time-expiry $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+time-expiry-capture-oracle: assets
+	$(PYTHON) ../tools/check_time_expiry_captures.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+time-expiry-benchmark:
+	$(PYTHON) ../tools/bench_time_expiry.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: ai-oracle ai-navigation-oracle ai-control-oracle ai-movement-oracle
+ai-oracle: ai-navigation-oracle ai-control-oracle ai-movement-oracle ai-target-oracle
+ai-navigation-oracle: assets
+	$(PYTHON) ../tools/check_ai.py --suite navigation --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+ai-control-oracle: assets
+	$(PYTHON) ../tools/check_ai.py --suite control --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+ai-movement-oracle: assets
+	$(PYTHON) ../tools/check_ai.py --suite movement --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: ai-reference ai-capture-oracle ai-benchmark
+ai-reference: assets
+	$(PYTHON) ../tools/capture_reference.py --ai $(if $(XVFB),--xvfb "$(XVFB)") $(if $(FCEUX),--fceux "$(FCEUX)")
+ai-capture-oracle: assets
+	$(PYTHON) ../tools/check_ai_captures.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+ai-benchmark:
+	$(PYTHON) ../tools/bench_ai.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: ai-target-oracle
+ai-target-oracle: assets
+	$(PYTHON) ../tools/check_ai_targets.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: ending-oracle ending-animation-oracle ending-score-oracle ending-device-oracle gameplay-control-oracle
+ending-oracle: ending-animation-oracle ending-score-oracle ending-device-oracle gameplay-control-oracle ending-control-flow-oracle
+ending-animation-oracle: assets
+	$(PYTHON) ../tools/check_ending.py --suite animation --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+ending-score-oracle: assets
+	$(PYTHON) ../tools/check_ending.py --suite score --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+ending-device-oracle: assets
+	$(PYTHON) ../tools/check_ending.py --suite device --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+gameplay-control-oracle: assets
+	$(PYTHON) ../tools/check_ending.py --suite control --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: ending-benchmark
+ending-benchmark:
+	$(PYTHON) ../tools/bench_ending.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: ending-control-flow-oracle
+ending-control-flow-oracle: assets
+	$(PYTHON) ../tools/check_ending_control_flow.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+
+.PHONY: mainloop-oracle mainloop-begin-oracle mainloop-iteration-oracle mainloop-timeline-oracle mainloop-control-oracle mainloop-reference mainloop-capture-oracle
+mainloop-oracle: mainloop-begin-oracle mainloop-iteration-oracle mainloop-timeline-oracle mainloop-control-oracle
+mainloop-begin-oracle: assets
+	$(PYTHON) ../tools/check_mainloop.py --suite begin --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+mainloop-iteration-oracle: assets
+	$(PYTHON) ../tools/check_mainloop.py --suite iteration --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+mainloop-timeline-oracle: assets
+	$(PYTHON) ../tools/check_mainloop.py --suite timeline --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+mainloop-control-oracle: assets
+	$(PYTHON) ../tools/check_mainloop.py --suite control --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+mainloop-reference: assets
+	$(PYTHON) ../tools/capture_mainloop.py
+mainloop-capture-oracle: assets
+	$(PYTHON) ../tools/check_mainloop_captures.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: mainloop-benchmark
+mainloop-benchmark:
+	$(PYTHON) ../tools/bench_mainloop.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+
+.PHONY: audio-oracle audio-sequence-oracle audio-pitch-oracle audio-device-oracle audio-timeline-oracle
+audio-oracle: audio-sequence-oracle audio-pitch-oracle audio-device-oracle audio-timeline-oracle
+audio-sequence-oracle: assets
+	$(PYTHON) ../tools/check_audio.py --suite sequence --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+audio-pitch-oracle: assets
+	$(PYTHON) ../tools/check_audio.py --suite pitch --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+audio-device-oracle: assets
+	$(PYTHON) ../tools/check_audio.py --suite device --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+audio-timeline-oracle: assets
+	$(PYTHON) ../tools/check_audio.py --suite timeline --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: audio-reference audio-capture-oracle audio-benchmark
+audio-reference: assets
+	$(PYTHON) ../tools/capture_audio.py
+audio-capture-oracle: assets
+	$(PYTHON) ../tools/check_audio_captures.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+audio-benchmark:
+	$(PYTHON) ../tools/bench_audio.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: apu-model-oracle
+apu-model-oracle: assets
+	$(PYTHON) ../tools/check_apu_model.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+.PHONY: apu-model-benchmark
+apu-model-benchmark:
+	$(PYTHON) ../tools/bench_apu_model.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+.PHONY: apu-bus-oracle audio-bus-oracle
+apu-bus-oracle: assets
+	$(PYTHON) ../tools/check_apu_bus.py --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+audio-bus-oracle: assets
+	$(PYTHON) ../tools/check_audio_bus.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.PHONY: apu-bus-benchmark
+apu-bus-benchmark:
+	$(PYTHON) ../tools/bench_apu_bus.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+.PHONY: resident-data-oracle resident-mainloop-oracle resident-mainloop-benchmark
+resident-data-oracle: assets
+	$(PYTHON) ../tools/check_resident_data.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+resident-mainloop-oracle: assets
+	$(PYTHON) ../tools/check_resident_mainloop.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+resident-mainloop-benchmark:
+	$(PYTHON) ../tools/bench_resident_mainloop.py
+.PHONY: resident-ppu-oracle
+resident-ppu-oracle: assets
+	$(PYTHON) ../tools/check_resident_ppu.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)"
+.PHONY: mainloop-loop-audit
+mainloop-loop-audit: assets
+	$(PYTHON) ../tools/audit_mainloop_repeats.py $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+.DELETE_ON_ERROR:
+
+.PHONY: nmi-oracle
+nmi-oracle: assets
+	$(PYTHON) ../tools/check_nmi.py --kernel "$(KERNEL_DIR)" --emulator "$(EMULATOR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+
+.PHONY: tas-audit tas-reference
+tas-audit:
+	$(PYTHON) ../tools/audit_tas.py $(if $(wildcard ../data/tas/sirvg-spyvsspy.fm2),--cross-check-fm2 ../data/tas/sirvg-spyvsspy.fm2)
+tas-reference: tas-audit
+	$(PYTHON) ../tools/capture_tas.py $(if $(FCEUX),--fceux "$(FCEUX)") $(if $(XVFB),--xvfb "$(XVFB)")
+
+
+.PHONY: live-world live-world-test
+live-world:
+	$(MAKE) -f Makefile.live-world UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)"
+live-world-test:
+	$(MAKE) -f Makefile.live-world test UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)" EMULATOR="$(EMULATOR)"
+
+.PHONY: live-fast live-fast-test
+live-fast:
+	$(MAKE) -f Makefile.live-fast UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)"
+live-fast-test:
+	$(MAKE) -f Makefile.live-fast test UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)" EMULATOR="$(EMULATOR)"
+
+.PHONY: live-owned live-owned-test
+live-owned:
+	$(MAKE) -f Makefile.live-owned UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)"
+live-owned-test:
+	$(MAKE) -f Makefile.live-owned test UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)" EMULATOR="$(EMULATOR)"
+
+# Full-width Mode13-like tile candidate. See PORTING.md for measured limits.
+.PHONY: live-mode13 live-mode13-test
+live-mode13:
+	$(MAKE) -f Makefile.live-mode13 UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)"
+live-mode13-test:
+	$(MAKE) -f Makefile.live-mode13 test UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)" EMULATOR="$(EMULATOR)"
+
+# Native frame scheduler and direct RAM tile blits, without source-cycle code.
+.PHONY: frame-native frame-native-test frame-native-work-test frame-native-summary
+frame-native:
+	$(MAKE) -f Makefile.frame UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)"
+frame-native-test:
+	$(MAKE) -f Makefile.frame test UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)" EMULATOR="$(EMULATOR)"
+frame-native-work-test:
+	$(MAKE) -f Makefile.frame work-test UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)" EMULATOR="$(EMULATOR)"
+frame-native-summary:
+	$(MAKE) -f Makefile.frame summary
+
+.PHONY: ram13 ram13-test ram13-cadence-test
+ram13:
+	$(MAKE) -f Makefile.ram13 UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)"
+	cp SpyRam13.uze SpyVsSpy.uze
+ram13-test:
+	$(MAKE) -f Makefile.ram13 test tiles-test data-test cache-test alpha-test work-test ppu-test oam-test graphics-test profile palette-audit summary UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)" EMULATOR="$(EMULATOR)"
+	cp SpyRam13.uze SpyVsSpy.uze
+ram13-cadence-test:
+	$(MAKE) -f Makefile.ram13 cadence-test UZEBOX_ROOT="$(UZEBOX_ROOT)" KERNEL_DIR="$(KERNEL_DIR)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" PY65_PATH="$(PY65_PATH)" EMULATOR="$(EMULATOR)"
+.PHONY: ram13-rgb-test
+ram13-rgb-test: ram13
+	$(MAKE) -f Makefile.ram13 rgb-peak-test UZEBOX_ROOT="$(UZEBOX_ROOT)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" EMULATOR="$(EMULATOR)"
+.PHONY: ram13-rgb-background-test
+ram13-rgb-background-test: ram13
+	$(MAKE) -f Makefile.ram13 rgb-background-test UZEBOX_ROOT="$(UZEBOX_ROOT)" PACKROM="$(PACKROM)" AVR_PREFIX="$(AVR_PREFIX)" EMULATOR="$(EMULATOR)"

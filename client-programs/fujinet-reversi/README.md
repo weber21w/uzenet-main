@@ -34,10 +34,11 @@ times out, leave the table before joining again.
 ## Integration and validation
 
 See [server setup and protocol](../../fujinet/integration/REVERSI.md).
-Build 2 adds the later Atari lobby-client protocol through an opt-in TCP
-bridge. Select FUJINET SERVER (table 17) after the administrator configures
-the endpoint. Local tables 1-16 remain available. Two networked humans are
-supported; local/computer modes are not included.
+Build 3 is published with local UzeNet tables 1-16. Two networked humans are
+supported; local/computer modes are not included. The optional Atari TCP
+adapter remains in the source, but the public ROM does not offer its
+unconfigured table 17. Enabling that option requires a separately configured
+endpoint and client build.
 
 For an Atari rematch, coordinate with the other player: they choose Y at
 "Same players go again?" while you press A. That protocol has no readiness
@@ -46,12 +47,15 @@ if neither player can move with empty squares remaining, leave and reconnect.
 
 Rules tests cover all capture directions, illegal/stale moves, passes, draws,
 complete games, rematches and expiry. Two actual CUzeboxEX ROMs are exercised
-through a local UART bridge. Browser filter tests pass. Physical hardware,
-deployed browser play and a real Atari gameplay run remain unverified.
+through a local UART bridge. Browser filter tests and live web emulator
+bootstrap, join and leave pass. Physical hardware and a real Atari gameplay
+run remain unverified.
 A complete ROM match, equal final board, rematch and leave pass against an
 independent Atari-protocol peer. The public server handshake was confirmed
 with one brief two-client connection; gameplay tests use a local relay.
-This version is not deployed to uzenet.us.
+Build 3 was published on uzenet.us on October 24, 2026.
 
 [Original reference](https://github.com/FujiNetWIFI/fujinet-apps/tree/880eb137f0c5f14cc0726117dcad45ac999630b5/reversi)
 is pinned in `fujinet/sources.json`.
+
+Public release validation and limits: [release report](../../fujinet/PUBLISHED-20261024.md).

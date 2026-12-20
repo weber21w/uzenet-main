@@ -1,0 +1,46 @@
+Megatris trainer - single CPU deterministic pressure pass
+=========================================================
+
+Problem
+-------
+The population trainer previously evaluated two live CPU fields at once. The
+8-wide beam is shared, so one field could own the planner while the other piece
+continued to fall. A genome could choose a good placement but still receive a
+bad result because its controller sequence started too late.
+
+Changes
+-------
+- Trainer evaluation now services only P1/field 0.
+- Removed mirrored CPU-vs-CPU fitness and rotating opponent pairings.
+- Every genome is evaluated independently against identical deterministic
+  piece seeds and synthetic garbage schedules.
+- Four scenarios: clean, steady one-line pressure, irregular 2-3 line bursts,
+  and progressively harder ramping pressure.
+- Pending synthetic garbage is queued one piece ahead so normal attack
+  cancellation remains meaningful.
+- Outgoing attack is measured but suppressed instead of being sent to P2.
+- Trainer-only AI search ignores the live VSync deadline and completes the
+  entire two-ply plan before the simulated piece continues.
+- Trainer-only action cadence is zero and trainer gravity is 120 simulation
+  ticks, preventing good plans from being ruined by execution timing.
+- Trial state runs without WaitVsync, so generations are no longer artificially
+  locked to real-time falling-piece speed.
+- Normal game AI timing, gravity, cadence, attract mode, and two-player behavior
+  are unchanged.
+- Makefile trainer parameters updated to TRAIN_TRIAL_PIECES,
+  TRAIN_SCENARIO_COUNT, TRAIN_EVAL_SEEDS and TRAIN_DIRECT_SEEDS.
+
+Fitness order
+-------------
+1. fewer top-outs across scenarios
+2. more settled pieces survived
+3. more synthetic pressure encountered
+4. more lines cleared
+5. lower external board-quality cost per settled piece
+6. more attack sent + garbage cancelled
+
+RAM
+---
+This also replaces several two-field trainer counters with single-field state.
+It should save a few additional bytes beyond the previous compact-field RAM
+pass; no AI beam width or genome population size was reduced.

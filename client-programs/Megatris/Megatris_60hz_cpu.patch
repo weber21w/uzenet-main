@@ -1,0 +1,722 @@
+--- Megatris/Megatris.c
++++ Megatris/Megatris.c
+@@ -209,10 +209,16 @@
+ #define BG_TILE 21
+ #define CURSOR_TILE 11
+ 
+-#define LOCK_DELAY 15 
+-#define AUTO_REPEAT_DELAY 3 
+-#define INTER_REPEAT_DELAY 1
+-#define SOFT_DROP_DELAY 1 
++#define LOCK_DELAY 31
++#define AUTO_REPEAT_DELAY 7
++#define INTER_REPEAT_DELAY 3
++#define SOFT_DROP_DELAY 3
++
++#define CPU_WORK_MIN 1
++#define CPU_WORK_MAX 8
++#define CPU_WORK_PER_TICK 4
++#define CPU_X_MIN -2
++#define CPU_X_MAX 9
+ #define ANIMATE_LOCK 1
+ #define ANIMATE_NONE 0
+ 
+@@ -270,6 +276,13 @@
+ void OptionsMenu(void);
+ void restoreFields(void);
+ 
++unsigned char processCpuControls(void);
++void cpuResetSearch(void);
++void cpuThink(unsigned char budget);
++int cpuEvaluateCandidate(char x,unsigned char rotation,bool *valid);
++bool cpuCellOccupied(unsigned char block,unsigned char rotation,char pieceX,char pieceY,char x,char y);
++unsigned char cpuRotationCount(unsigned char block);
++
+ bool updateFieldsEvent(void);
+ void processAnimations(unsigned char f);
+ 
+@@ -325,6 +338,19 @@
+ 
+ struct fieldStruct fields[2];
+ 
++struct cpuAiStruct {
++	bool searching;
++	bool planReady;
++	unsigned char piece;
++	unsigned char rotation;
++	char x;
++	int bestScore;
++	char bestX;
++	unsigned char bestRotation;
++};
++
++struct cpuAiStruct cpuAi;
++
+ const char strCopyright[] PROGMEM ="2008 ALEC BOURQUE";
+ const char strWebsite[] PROGMEM ="HTTP://WWW.UZEBOX.ORG"; //"HTTP://WWW.BELOGIC.COM/UZEBOX";
+ const char strLicence[] PROGMEM ="LICENCED UNDER GNU GPL V3";
+@@ -375,6 +401,8 @@
+ int randomSeed=0;
+ int f=0; 					//active field
+ bool vsMode=false; 			//two player mode
++bool cpuMode=false;			//player 2 is the bounded-work CPU opponent
++unsigned char cpuWorkPerTick=CPU_WORK_PER_TICK;
+ bool restart=false;			//user choose to restart level
+ bool goMenu=false;			//user choose to go back to menu
+ unsigned char P1Level=20;	//Player 1 level
+@@ -417,9 +445,15 @@
+ 			
+ 			if(option==0){
+ 				vsMode=false;
++				cpuMode=false;
++				game();
++			}else if(option==1){
++				vsMode=true;
++				cpuMode=false;
+ 				game();
+-			}else if(option==1 || option==2){
++			}else if(option==2){
+ 				vsMode=true;
++				cpuMode=true;
+ 				game();
+ 			}else{
+ 				OptionsMenu();
+@@ -507,8 +541,10 @@
+ 	PrintByte(11+11,15,P1Level,true);
+ 	Print(11,16,PSTR("P2 LEVEL:"));
+ 	PrintByte(11+11,16,P2Level,true);
++	Print(11,17,PSTR("CPU WORK:"));
++	PrintByte(11+11,17,cpuWorkPerTick,true);
+ 
+-	Print(11,17,strBackToMenu);
++	Print(11,18,strBackToMenu);
+ 
+ 	SetTile(10,13+option,CURSOR_TILE); //draw cursor
+ 
+@@ -527,7 +563,7 @@
+ 					StartSongNo(songNo);
+ 					playing=true;
+ 				}
+-			}else if(option==4){
++			}else if(option==5){
+ 				StopSong();
+ 				return;
+ 			}
+@@ -559,6 +595,10 @@
+ 				P2Level--;
+ 				PrintByte(11+11,16,P2Level,true);
+ 				TriggerFx(1,0x90,true);
++			}else if(option==4 && cpuWorkPerTick>CPU_WORK_MIN){
++				cpuWorkPerTick--;
++				PrintByte(11+11,17,cpuWorkPerTick,true);
++				TriggerFx(1,0x90,true);
+ 			}
+ 
+ 			while(ReadJoypad(0)!=0); //wait for key release	
+@@ -588,6 +628,10 @@
+ 				P2Level++;
+ 				PrintByte(11+11,16,P2Level,true);
+ 				TriggerFx(1,0x90,true);
++			}else if(option==4 && cpuWorkPerTick<CPU_WORK_MAX){
++				cpuWorkPerTick++;
++				PrintByte(11+11,17,cpuWorkPerTick,true);
++				TriggerFx(1,0x90,true);
+ 			}
+ 
+ 			while(ReadJoypad(0)!=0); //wait for key release	
+@@ -599,13 +643,13 @@
+ 
+ 			if(c&BTN_UP){
+ 				if(option==0){
+-					option=4;
++					option=5;
+ 				}else{
+ 					option--;
+ 				}
+ 
+ 			}else if(c&BTN_DOWN || c&BTN_SELECT){
+-				if(option==4){
++				if(option==5){
+ 					option=0;
+ 				}else{
+ 					option++;
+@@ -668,11 +712,12 @@
+ 
+ 			fields[0].currentState=0;
+ 		 	fields[1].currentState=0;
++			cpuResetSearch();
+ 			restart=false;
+ 			goMenu=false;
+ 
+ 			while(fields[0].gameOver==false && fields[1].gameOver==false){
+-				//syncronize gameplay on vsync (30 hz)	
++				//synchronize gameplay to the normal Uzebox 60 Hz field rate	
+ 				WaitVsync(1);
+ 				f=0;
+ 				runStateMachine();
+@@ -754,14 +799,14 @@
+ 
+ void startAnimation(unsigned char type){
+ 	if(type==ANIM_T_SPIN){
+-		fields[f].tSpinAnimFrame=45; //90;
++		fields[f].tSpinAnimFrame=90;
+ 	}
+ 	if(type==ANIM_BACK_TO_BACK){
+-		fields[f].backToBackAnimFrame=45; //90;
++		fields[f].backToBackAnimFrame=90;
+ 	}
+ 	if(type==ANIM_TETRIS){
+ 		
+-		fields[f].tetrisAnimFrame=45; //90;
++		fields[f].tetrisAnimFrame=90;
+ 	}
+ }
+ 
+@@ -769,139 +814,83 @@
+ void processAnimations(unsigned char f){
+ 	unsigned char dx,dy,frame;
+ 
+-	//BACK-TO-BACK
+ 	if(fields[f].backToBackAnimFrame>0){
+-		if(f==0){
+-			dx=14;		
+-		}else{
+-			dx=21;
+-		}
++		dx=(f==0)?14:21;
+ 		dy=16;
+-
+-		switch(fields[f].backToBackAnimFrame){			
+-			case 1:
+-				//Fill(dx,dy,5,3,BG_TILE);
+-				restore(dx,dy,5,3);
+-				break;
+-			case 2: //3:			
+-			case 40: //80:
+-				DrawMapRLE(dx,dy,map_anim_backtoback1);
+-				break;
+-			case 3: //6:
+-			case 38: //77:				
+-				DrawMapRLE(dx,dy,map_anim_backtoback2);
+-				break;
+-			case 4: //9:
+-			case 36: //74:				
+-				DrawMapRLE(dx,dy,map_anim_backtoback3);
+-				break;
+-
+-
+-		}	
++		frame=fields[f].backToBackAnimFrame;
++		switch(frame){
++			case 2:  restore(dx,dy,5,3); break;
++			case 4:
++			case 80: DrawMapRLE(dx,dy,map_anim_backtoback1); break;
++			case 6:
++			case 76: DrawMapRLE(dx,dy,map_anim_backtoback2); break;
++			case 8:
++			case 72: DrawMapRLE(dx,dy,map_anim_backtoback3); break;
++		}
+ 		fields[f].backToBackAnimFrame--;
+ 	}
+-		
+-	//T-SPIN
++
+ 	if(fields[f].tSpinAnimFrame>0){
+-		if(f==0){
+-			dx=14;		
+-		}else{
+-			dx=21;
+-		}
++		dx=(f==0)?14:21;
+ 		dy=19;
+-
+-		switch(fields[f].tSpinAnimFrame){			
+-			case 1:
+-				//Fill(dx,dy,7,4,BG_TILE);
+-				restore(dx,dy,7,4);
+-				break;
+-			case 2: //3:			
+-			case 45: //90:
+-				DrawMapRLE(dx,dy,map_anim_spark1);
+-				break;
+-			case 3: //6:
+-			case 44://87:				
+-				DrawMapRLE(dx,dy,map_anim_spark2);
+-				break;
+-			case 4: //9:
+-			case 43: //84:				
+-				DrawMapRLE(dx,dy,map_anim_spark3);
+-				break;
+-			case 5: //2:
+-			case 42: //81:
+-				DrawMapRLE(dx,dy,map_anim_spark4);
+-				break;			
+-			case 41: //78:
++		frame=fields[f].tSpinAnimFrame;
++		switch(frame){
++			case 2:  restore(dx,dy,7,4); break;
++			case 4:
++			case 90: DrawMapRLE(dx,dy,map_anim_spark1); break;
++			case 6:
++			case 88: DrawMapRLE(dx,dy,map_anim_spark2); break;
++			case 8:
++			case 86: DrawMapRLE(dx,dy,map_anim_spark3); break;
++			case 10:
++			case 84: DrawMapRLE(dx,dy,map_anim_spark4); break;
++			case 82:
+ 				DrawMapRLE(dx+1,dy+1,map_anim_tspin);
+-				if(fields[f].lastClearCount==1){			
++				if(fields[f].lastClearCount==1){
+ 					DrawMapRLE(dx+1,dy+2,map_anim_single);
+ 				}else if(fields[f].lastClearCount==2){
+ 					DrawMapRLE(dx+1,dy+2,map_anim_double);
+ 				}else if(fields[f].lastClearCount==3){
+ 					DrawMapRLE(dx+1,dy+2,map_anim_triple);
+ 				}
+-				
+-		}	
++				break;
++		}
+ 		fields[f].tSpinAnimFrame--;
+ 	}
+ 
+-	//TETRIS
+ 	frame=fields[f].tetrisAnimFrame;
+ 	if(frame>0){
+-		if(f==0){
+-			dx=14;		
+-		}else{
+-			dx=21;
+-		}
++		dx=(f==0)?14:21;
+ 		dy=19;
+-
+-		switch(frame){	
+-			case 1:
+-				//Fill(dx,dy,7,4,BG_TILE);
+-				restore(dx,dy,7,4);
+-				break;
+-			case 2: //2 ... 3:			
+-			case 45: //88 ... 90:
+-				DrawMapRLE(dx,dy,map_anim_spark1);
+-				break;
+-			case 3: //4 ... 6:
+-			case 44: //85 ... 87:				
+-				DrawMapRLE(dx,dy,map_anim_spark2);
+-				break;
+-			case 4: //... 9:
+-			case 43: //82 ... 84:				
+-				DrawMapRLE(dx,dy,map_anim_spark3);
+-				break;
+-			case 5: //10 ... 12:
+-			case 42: //79 ... 81:
+-				DrawMapRLE(dx,dy,map_anim_spark4);
+-				break;			
+-			
++		switch(frame){
++			case 2:  restore(dx,dy,7,4); break;
++			case 4:
++			case 90: DrawMapRLE(dx,dy,map_anim_spark1); break;
++			case 6:
++			case 88: DrawMapRLE(dx,dy,map_anim_spark2); break;
++			case 8:
++			case 86: DrawMapRLE(dx,dy,map_anim_spark3); break;
++			case 10:
++			case 84: DrawMapRLE(dx,dy,map_anim_spark4); break;
+ 			default:
+-											
+-				switch((frame&7)>>1){
+-					case 0:
+-						DrawMapRLE(dx+1,dy+1,map_anim_tetris1);				
+-						break;
+-					case 1:
+-						DrawMapRLE(dx+1,dy+1,map_anim_tetris2);				
+-						break;
+-					case 2:
+-						DrawMapRLE(dx+1,dy+1,map_anim_tetris3);				
+-						break;
+-					case 3:
+-						DrawMapRLE(dx+1,dy+1,map_anim_tetris2);				
+-						break;
+-				}				
+-
+-
+-		}	
++				// Frames 90..83 and 10..1 are the doubled spark/restore
++				// sequences. Between them, map each pair of 60 Hz ticks back
++				// to one legacy 30 Hz animation tick.
++				if(frame<83 && frame>10){
++					unsigned char oldFrame=(frame+1)>>1;
++					switch((oldFrame&7)>>1){
++						case 0: DrawMapRLE(dx+1,dy+1,map_anim_tetris1); break;
++						case 1: DrawMapRLE(dx+1,dy+1,map_anim_tetris2); break;
++						case 2: DrawMapRLE(dx+1,dy+1,map_anim_tetris3); break;
++						case 3: DrawMapRLE(dx+1,dy+1,map_anim_tetris2); break;
++					}
++				}
++				break;
++		}
+ 		fields[f].tetrisAnimFrame--;
+ 	}
+-
+ }
+ 
+-
+ void runStateMachine(){
+ 	unsigned char next,op;
+ 
+@@ -916,7 +905,11 @@
+ 				break;				
+ 			}
+ 			
+-			op=processControls();
++			if(cpuMode && f==1){
++				op=processCpuControls();
++			}else{
++				op=processControls();
++			}
+ 			if(op==1){
+ 				next=7;
+ 			}
+@@ -972,10 +965,17 @@
+ 		
+ 		if(x==0){
+ 			fields[x].level=P1Level;
+-			fields[x].gravity=30-(P1Level);
++			fields[x].gravity=30-P1Level;
+ 		}else{
+ 			fields[x].level=P2Level;
+-			fields[x].gravity=30-(P2Level);		
++			fields[x].gravity=30-P2Level;		
++		}
++		// In the 30 Hz build gravity 0 and 1 both moved once per tick.
++		// At 60 Hz both therefore become two ticks; larger delays simply double.
++		if(fields[x].gravity<2){
++			fields[x].gravity=2;
++		}else{
++			fields[x].gravity*=2;
+ 		}
+ 		fields[x].currGravity=0;
+ 		fields[x].currLockDelay=0;
+@@ -986,6 +986,7 @@
+ 		fields[x].lastButtons=0;
+ 		fields[x].autoRepeatDelay=0;
+ 		fields[x].interRepeatDelay=0;
++		fields[x].softDropDelay=0;
+ 		fields[x].kickUp=false;		
+ 		fields[x].lines=0;
+ 		fields[x].nextLevel=10;
+@@ -1005,6 +1006,7 @@
+ 		fields[x].backToBack=0;
+ 		fields[x].tSpin=false;
+ 		fields[x].tSpinAnimFrame=0;
++		fields[x].backToBackAnimFrame=0;
+ 		fields[x].tetrisAnimFrame=0;
+ 
+ 		//fields[x].lastClearedLines=0;
+@@ -1092,12 +1094,15 @@
+ 
+ 	switch(fields[f].subState){
+ 
+-		case 0:
++		case 0 ... 1:
+ 			drawTetramino(fields[f].currBlockX+fields[f].left,fields[f].currBlockY+fields[f].top,fields[f].currBlock,fields[f].currBlockRotation,10,false,true);
+ 			break;
+-		case 1:
++		case 2 ... 3:
+ 			drawTetramino(fields[f].currBlockX+fields[f].left,fields[f].currBlockY+fields[f].top,fields[f].currBlock,fields[f].currBlockRotation,12+fields[f].currBlock,false,true);
+ 			break;
++		case 4:
++			drawTetramino(fields[f].currBlockX+fields[f].left,fields[f].currBlockY+fields[f].top,fields[f].currBlock,fields[f].currBlockRotation,0,false,true);
++			break;
+ 
+ 		default:
+ 			drawTetramino(fields[f].currBlockX+fields[f].left,fields[f].currBlockY+fields[f].top,fields[f].currBlock,fields[f].currBlockRotation,0,false,true);
+@@ -1228,8 +1233,11 @@
+ 	fields[f].currBlockRotation=0;
+ 	fields[f].kickUp=false;
+ 	fields[f].canHold=true;
+-	
+ 
++	if(cpuMode && f==1){
++		cpuResetSearch();
++	}
++	
+ 	//check if game over
+ 	if(!moveBlock(fields[f].currBlockX,fields[f].currBlockY))
+ 		doGameOver();
+@@ -1430,6 +1438,182 @@
+ 	*/
+ }
+ 
++// ---------------------------------------------------------------------------
++// Bounded-work CPU opponent
++// ---------------------------------------------------------------------------
++
++unsigned char cpuRotationCount(unsigned char block){
++	if(block==O_TETRAMINO) return 1;
++	if(block==0 || block==I_TRETRAMINO || block==6) return 2;
++	return 4;
++}
++
++void cpuResetSearch(void){
++	cpuAi.searching=false;
++	cpuAi.planReady=false;
++	cpuAi.piece=0xff;
++	cpuAi.rotation=0;
++	cpuAi.x=CPU_X_MIN;
++	cpuAi.bestScore=-32767;
++	cpuAi.bestX=3;
++	cpuAi.bestRotation=0;
++}
++
++bool cpuCellOccupied(unsigned char block,unsigned char rotation,char pieceX,char pieceY,char x,char y){
++	char dx,dy,size;
++
++	if(x<0 || x>=FIELD_WIDTH || y<0 || y>=FIELD_HEIGHT) return false;
++	if(fields[1].surface[(unsigned char)y][(unsigned char)x]!=0) return true;
++
++	size=pgm_read_byte(&(tetraminos[block].size));
++	dx=x-pieceX;
++	dy=y-pieceY;
++	if(dx<0 || dy<0 || dx>=size || dy>=size) return false;
++
++	return pgm_read_byte(&(tetraminos[block].blocks[rotation][(dy*size)+dx]))!=0;
++}
++
++int cpuEvaluateCandidate(char x,unsigned char rotation,bool *valid){
++	char y,row,col;
++	unsigned char clears=0,holes=0,aggregateHeight=0,bumpiness=0,maxHeight=0;
++	unsigned char heights[FIELD_WIDTH];
++	int score;
++
++	*valid=false;
++	if(!fitCheck(x,0,fields[1].currBlock,rotation)) return -32767;
++
++	y=0;
++	while(fitCheck(x,y+1,fields[1].currBlock,rotation)) y++;
++	*valid=true;
++
++	for(row=0;row<FIELD_HEIGHT;row++){
++		bool full=true;
++		for(col=0;col<FIELD_WIDTH;col++){
++			if(!cpuCellOccupied(fields[1].currBlock,rotation,x,y,col,row)){
++				full=false;
++				break;
++			}
++		}
++		if(full) clears++;
++	}
++
++	for(col=0;col<FIELD_WIDTH;col++){
++		bool seen=false;
++		unsigned char height=0;
++		for(row=0;row<FIELD_HEIGHT;row++){
++			if(cpuCellOccupied(fields[1].currBlock,rotation,x,y,col,row)){
++				if(!seen){
++					height=FIELD_HEIGHT-row;
++					seen=true;
++				}
++			}else if(seen){
++				holes++;
++			}
++		}
++		heights[(unsigned char)col]=height;
++		aggregateHeight+=height;
++		if(height>maxHeight) maxHeight=height;
++	}
++
++	for(col=1;col<FIELD_WIDTH;col++){
++		char d=(char)heights[(unsigned char)col]-(char)heights[(unsigned char)col-1];
++		if(d<0) d=-d;
++		bumpiness+=(unsigned char)d;
++	}
++
++	score=0;
++	switch(clears){
++		case 1: score+=900; break;
++		case 2: score+=2200; break;
++		case 3: score+=3800; break;
++		case 4: score+=6500; break;
++	}
++	score-=(int)holes*80;
++	score-=(int)aggregateHeight*4;
++	score-=(int)bumpiness*4;
++	score-=(int)maxHeight*8;
++
++	return score;
++}
++
++void cpuThink(unsigned char budget){
++	unsigned char rotations;
++
++	if(cpuAi.piece!=fields[1].currBlock || (!cpuAi.searching && !cpuAi.planReady)){
++		cpuAi.searching=true;
++		cpuAi.planReady=false;
++		cpuAi.piece=fields[1].currBlock;
++		cpuAi.rotation=0;
++		cpuAi.x=CPU_X_MIN;
++		cpuAi.bestScore=-32767;
++		cpuAi.bestX=fields[1].currBlockX;
++		cpuAi.bestRotation=fields[1].currBlockRotation;
++	}
++
++	rotations=cpuRotationCount(fields[1].currBlock);
++	while(budget>0 && cpuAi.searching){
++		bool valid;
++		int score=cpuEvaluateCandidate(cpuAi.x,cpuAi.rotation,&valid);
++		budget--;
++
++		if(valid && score>cpuAi.bestScore){
++			cpuAi.bestScore=score;
++			cpuAi.bestX=cpuAi.x;
++			cpuAi.bestRotation=cpuAi.rotation;
++		}
++
++		cpuAi.x++;
++		if(cpuAi.x>CPU_X_MAX){
++			cpuAi.x=CPU_X_MIN;
++			cpuAi.rotation++;
++			if(cpuAi.rotation>=rotations){
++				cpuAi.searching=false;
++				cpuAi.planReady=true;
++			}
++		}
++	}
++}
++
++unsigned char processCpuControls(void){
++	unsigned char rot;
++
++	if(!cpuAi.planReady){
++		cpuThink(cpuWorkPerTick);
++		if(!cpuAi.planReady) return 0;
++	}
++
++	if(fields[1].currBlockRotation!=cpuAi.bestRotation){
++		rot=fields[1].currBlockRotation+1;
++		if(rot==4) rot=0;
++		if(rotateBlock(rot)){
++			TriggerFx(5,0x30,true);
++			return 0;
++		}
++		return 1;
++	}
++
++	if(fields[1].currBlockX<cpuAi.bestX){
++		if(moveBlock(fields[1].currBlockX+1,fields[1].currBlockY)){
++			fields[1].currLockDelay=0;
++			fields[1].locking=false;
++			TriggerFx(5,0x20,true);
++			return 0;
++		}
++		return 1;
++	}
++	if(fields[1].currBlockX>cpuAi.bestX){
++		if(moveBlock(fields[1].currBlockX-1,fields[1].currBlockY)){
++			fields[1].currLockDelay=0;
++			fields[1].locking=false;
++			TriggerFx(5,0x20,true);
++			return 0;
++		}
++		return 1;
++	}
++
++	return 1;
++}
++
+ unsigned char processControls(void){
+ 		
+ 	int dispX=0,dispY=0;
+@@ -1730,18 +1914,18 @@
+ 
+ 			break;
+ 
+-		case 1 ... 12: //2 ... 23:
++		case 1 ... 24:
+ 			//animate
+ 			
+ 			if(fields[f].lastClearCount<4){
+ 				switch(fields[f].subState){
+-					case 1 ... 3:
++					case 1 ... 6:
+ 						tile=22;
+ 						break;
+-					case 4 ... 6:
++					case 7 ... 12:
+ 						tile=24;
+ 						break;
+-					case 7 ... 8:
++					case 13 ... 16:
+ 						tile=26;
+ 						break;
+ 					default:
+@@ -1750,7 +1934,7 @@
+ 				}
+ 				fields[f].subState++;
+ 			}else{
+-				tile=22+(fields[f].subState/2);
++				tile=22+(fields[f].subState/4);
+ 				
+ 			}
+ 			
+@@ -1914,8 +2098,10 @@
+ 
+ 				if(fields[f].lines > fields[f].nextLevel){
+ 					//increase speed
+-					if(fields[f].gravity>0){
+-						fields[f].gravity--;
++					if(fields[f].gravity>2){
++						fields[f].gravity-=2;
++					}else{
++						fields[f].gravity=2;
+ 					}
+ 		
+ 					fields[f].level+=1;
+@@ -2034,7 +2220,7 @@
+ 	StopSong();
+ 	TriggerFx(21,0xff,true);
+ 	
+-	WaitVsyncAndProcessAnimations(25);
++	WaitVsyncAndProcessAnimations(50);
+ 
+ 	StartSong(song_ending);
+ 
+@@ -2069,7 +2255,7 @@
+ 				}
+ 			}
+ 			
+-			WaitVsyncAndProcessAnimations(1);
++			WaitVsyncAndProcessAnimations(2);
+ 
+ 
+ 	}
+@@ -2089,7 +2275,7 @@
+ 		}
+ 		
+ 
+-		WaitVsyncAndProcessAnimations(1);
++		WaitVsyncAndProcessAnimations(2);
+ 	}
+ 
+ 
+@@ -2105,7 +2291,7 @@
+ 	a=1,y=1;
+ 	while(1){
+ 		
+-		WaitVsyncAndProcessAnimations(2);
++		WaitVsyncAndProcessAnimations(4);
+ 		//joy=ReadJoypad(0);
+ 		
+ 
+--- Megatris/default/Makefile
++++ Megatris/default/Makefile
+@@ -13,7 +13,7 @@
+ 
+ ## Kernel settings
+ KERNEL_DIR = ../../../kernel
+-KERNEL_OPTIONS  = -DVIDEO_MODE=1 -DINTRO_LOGO=1 -DSOUND_MIXER=0 -DMODE1_FAST_VSYNC=0 -DMAP_COMPRESSION=1 -DMUSIC_COMPRESSION=1
++KERNEL_OPTIONS  = -DVIDEO_MODE=1 -DINTRO_LOGO=1 -DSOUND_MIXER=0 -DMODE1_FAST_VSYNC=1 -DMAP_COMPRESSION=1 -DMUSIC_COMPRESSION=1
+ 
+ 
+ ## Options common to compile, link and assembly rules

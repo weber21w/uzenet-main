@@ -1,10 +1,12 @@
+#include "vsync_ticks.h"
+#include "flash_text.h"
 #include "serial_dump.h"
 #include "diagnostics.h"
 #include "spiram.h"
 #include <string.h>
 static u16 head,count;
 static u8 enabled;
-static u16 ticks(void){u16 t;do{t=GetVsyncCounter();}while(t!=GetVsyncCounter());return t;}
+static u16 ticks(void){return VsyncTicks();}
 static void save(void){
     u8 h[12]={'U','Z','D','G',2,0};
     memcpy(h+6,&head,2);memcpy(h+8,&count,2);h[10]=h[6]^h[7]^h[8]^h[9];h[11]=~h[10];

@@ -13,6 +13,13 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS device_pairing (
  state TEXT NOT NULL DEFAULT 'pending', user_id INTEGER, invite_id INTEGER);
 CREATE INDEX IF NOT EXISTS device_pairing_expiry ON device_pairing(expires_at);"""
 
+# The TV shows the pairing code over composite video, where F reads as E or
+# P and Q as O. The invite alphabet already leaves out 0/O and 1/I.
+PAIR_ALPHABET = "".join(c for c in INVITE_ALPHABET if c not in "FQ")
+
+# Seconds between approval checks while a device poll is held open.
+POLL_HOLD_STEP = 0.25
+
 class PairingStore:
     def __init__(self, store):
         self.store = store
@@ -32,7 +39,7 @@ class PairingStore:
         if not self.store.check_rate("pair-start", remote_ip, 12, 3600):
             raise ValidationError("Too many pairing attempts.")
         token = secrets.token_urlsafe(32)
-        code = "".join(secrets.choice(INVITE_ALPHABET) for _ in range(8))
+        code = "".join(secrets.choice(PAIR_ALPHABET) for _ in range(8))
         now = int(time.time())
         with self.store.connect() as db:
             db.execute("DELETE FROM device_pairing WHERE expires_at < ?", (now - 3600,))
@@ -120,7 +127,10 @@ class PairingStore:
             self.store._audit(db, "device.named", row["user_id"], remote_ip,
                               "invite=%s;label=%s" % (row["invite_id"], label))
 
-    def poll(self, token):
+    def poll(self, token, wait=0.0):
+        """Invite once approved, else None. With wait, a pending poll is held
+        open up to wait seconds and answers as soon as the browser approves,
+        so the device need not poll fast. Polls still start 5 s apart."""
         digest = self._digest(token); now = int(time.time())
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -129,7 +139,17 @@ class PairingStore:
             if row["state"] == "denied": raise ConflictError("Pairing denied.")
             if row["next_poll"] > now: raise ValidationError("Poll no faster than every five seconds.")
             db.execute("UPDATE device_pairing SET next_poll=? WHERE token_hash=?", (now+5,digest))
-            return self._invite(digest) if row["state"] == "approved" else None
+            if row["state"] == "approved": return self._invite(digest)
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline:
+            time.sleep(min(POLL_HOLD_STEP, max(0.0, deadline - time.monotonic())))
+            with self.store.connect() as db:
+                row = db.execute("SELECT state,expires_at FROM device_pairing WHERE token_hash=?",
+                                 (digest,)).fetchone()
+            if not row or row["expires_at"] <= int(time.time()): raise ValidationError("Pairing expired.")
+            if row["state"] == "denied": raise ConflictError("Pairing denied.")
+            if row["state"] == "approved": return self._invite(digest)
+        return None
 
 
 def start_payload(token, code, url):

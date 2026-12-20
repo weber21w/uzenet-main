@@ -1,0 +1,927 @@
+diff -ruN '--exclude=*.zip' '--exclude=__pycache__' megatris_ai15_ref/Megatris/CHANGES-AI16.txt megatris_ai16_work/Megatris/CHANGES-AI16.txt
+--- megatris_ai15_ref/Megatris/CHANGES-AI16.txt	1970-01-01 00:00:00.000000000 +0000
++++ megatris_ai16_work/Megatris/CHANGES-AI16.txt	2026-09-04 05:09:37.418245678 +0000
+@@ -0,0 +1,27 @@
++Megatris AI16 - two-ply strategic CPU
++======================================
++
++- Replaced the locally greedy one-piece CPU planner with an incremental two-ply
++  beam search. The first ply retains the best 8 resulting boards; each retained
++  board then searches every conventional placement of the following piece.
++- HOLD is a full first-ply branch. An empty HOLD correctly accounts for consuming
++  NEXT immediately (ply two becomes NEXT+1); an occupied HOLD searches the held
++  tetromino and preserves the current piece in HOLD.
++- Uses PeekPiece(0/1/2) plus post-HOLD state for tail viability, so the three-piece
++  deterministic queue now affects planning instead of only the UI.
++- Three strategy modes are selected from current stack height:
++    BUILD     <= 10 rows: preserve one clean Tetris well and avoid small clears.
++    BALANCED  11..14:    mix stack quality, attack, and defensive cancellation.
++    SURVIVE   >= 15:     flatten aggressively, clear lines, and avoid top-out.
++- The evaluator models the actual non-T-spin VS attack table, incoming-garbage
++  cancellation, and back-to-back Tetris bonus. Breaking a B2B chain with a small
++  clear is discouraged unless survival mode makes clearing more important.
++- T-spin planning/reachability is intentionally deferred. The CPU remains a
++  conventional drop/rotation planner in this pass.
++- Planning speed and visible controller speed are independent. Skill 1..9 uses
++  action cadences of 8,7,6,5,4,4,3,3,2 video fields per input, while the planner
++  may use up to skill*6 fast candidate work units whenever spare field time exists.
++- AI11's GetVsyncCounter() hard deadline remains authoritative in both plies.
++  Any placement interrupted by VSync is discarded and retried next field.
++- If gravity makes a planned rotation/move unreachable before execution, the CPU
++  abandons the route and replans instead of forcing a bad lock.
+diff -ruN '--exclude=*.zip' '--exclude=__pycache__' megatris_ai15_ref/Megatris/Megatris.c megatris_ai16_work/Megatris/Megatris.c
+--- megatris_ai15_ref/Megatris/Megatris.c	2026-09-04 04:49:07.000000000 +0000
++++ megatris_ai16_work/Megatris/Megatris.c	2026-09-04 05:12:55.900486504 +0000
+@@ -230,6 +230,11 @@
+ #define CPU_SKILL_MIN 1
+ #define CPU_SKILL_MAX 9
+ #define CPU_SKILL_DEFAULT 4
++#define CPU_BEAM_WIDTH 8
++#define CPU_WORK_PER_SKILL 6
++#define CPU_STRATEGY_BUILD 0
++#define CPU_STRATEGY_BALANCED 1
++#define CPU_STRATEGY_SURVIVE 2
+ #define DEMO_IDLE_FRAMES (60U*30U)
+ #define GARBAGE_ALIGNMENT_PROBABILITY 72
+ #define CPU_X_MIN -2
+@@ -362,7 +367,6 @@
+ void cpuRecordMatchResult(void);
+ void RunDemo(void);
+ void PlayFx(unsigned char patch,unsigned char volume,bool retrigger);
+-int cpuEvaluateCandidate(unsigned char block,char x,unsigned char rotation,bool useHold,bool *valid,bool *aborted);
+ unsigned char cpuClearRows(unsigned int *rows);
+ bool cpuHasHoleFreeLanding(const unsigned char *heights,unsigned char block,bool *aborted);
+ unsigned char cpuRotationCount(unsigned char block);
+@@ -432,6 +436,20 @@
+ 
+ struct fieldStruct fields[2];
+ 
++struct cpuBeamStruct {
++	unsigned int rows[FIELD_HEIGHT];
++	int rankScore;                 //cheap first-ply score used to retain the beam
++	int firstTactical;             //attack/clear/B2B value carried into ply two
++	char firstX;
++	unsigned char firstRotation;
++	bool firstUseHold;
++	unsigned char secondPiece;
++	unsigned char tailPiece;
++	char holdAfter;
++	unsigned char b2bAfter;
++	unsigned char pendingAfter;
++};
++
+ struct cpuAiStruct {
+ 	bool searching;
+ 	bool planReady;
+@@ -444,13 +462,28 @@
+ 	char bestX;
+ 	unsigned char bestRotation;
+ 	bool bestUseHold;
++
++	/* Incremental two-ply beam search state.  All of it survives a VSync yield. */
++	unsigned char phase;
++	unsigned char beamCount;
++	unsigned char beamIndex;
++	unsigned char secondRotation;
++	char secondX;
++	bool secondPrepared;
++	unsigned char secondTops[FIELD_WIDTH];
++	unsigned char strategyMode;
++	unsigned char actionCooldown;
+ };
+ 
+ struct cpuAiStruct cpuAi[2];
++struct cpuBeamStruct cpuBeam[2][CPU_BEAM_WIDTH];
+ /* Shared scratch: AI fields are serviced sequentially, so both can reuse it. */
+ unsigned int cpuWorkRows[FIELD_HEIGHT];
+ unsigned char cpuWorkHeights[FIELD_WIDTH];
+ 
++/* Visible controller cadence is intentionally independent from planning speed. */
++const unsigned char cpuActionCadence[CPU_SKILL_MAX] PROGMEM={8,7,6,5,4,4,3,3,2};
++
+ const char strCopyright[] PROGMEM ="2008 ALEC BOURQUE";
+ const char strWebsite[] PROGMEM ="HTTP://WWW.UZEBOX.ORG"; //"HTTP://WWW.BELOGIC.COM/UZEBOX";
+ const char strLicence[] PROGMEM ="LICENCED UNDER GNU GPL V3";
+@@ -1770,15 +1803,31 @@
+ }
+ 
+ // ---------------------------------------------------------------------------
+-// Hard-frame-bounded CPU opponent
++// Hard-frame-bounded CPU opponent: two-ply beam search + humanized execution
+ // ---------------------------------------------------------------------------
+ 
++#define CPU_PHASE_FIRST  0
++#define CPU_PHASE_SECOND 1
++
++struct cpuEvalStruct {
++	bool valid;
++	unsigned char clears;
++	unsigned char holes;
++	unsigned char aggregateHeight;
++	unsigned char bumpiness;
++	unsigned char maxHeight;
++	unsigned char maxWell;
++	unsigned char deepWells;
++	unsigned char wellCol;
++	unsigned char b2bAfter;
++	unsigned char pendingAfter;
++	int structural;
++	int tactical;
++	int rank;
++};
++
+ bool cpuFrameExpired(void){
+-	/*
+-	 * The VSync counter is the hard scheduler deadline.  Candidate-count
+-	 * budgets are only a quality/throttling hint; crossing into another video
+-	 * field always wins and makes the AI yield immediately.
+-	 */
++	/* VSync itself, not an estimated work count, is the absolute deadline. */
+ 	return GetVsyncCounter()!=cpuFrameToken;
+ }
+ 
+@@ -1788,6 +1837,28 @@
+ 	return 4;
+ }
+ 
++static int cpuClampScore(long value){
++	if(value>30000L) return 30000;
++	if(value<-30000L) return -30000;
++	return (int)value;
++}
++
++static unsigned char cpuFieldMaxHeight(void){
++	unsigned char col,maxHeight=0;
++	for(col=0;col<FIELD_WIDTH;col++){
++		unsigned char h=(unsigned char)(FIELD_HEIGHT-fields[f].topRow[col]);
++		if(h>maxHeight) maxHeight=h;
++	}
++	return maxHeight;
++}
++
++static unsigned char cpuChooseStrategy(void){
++	unsigned char h=cpuFieldMaxHeight();
++	if(h<=10) return CPU_STRATEGY_BUILD;
++	if(h<=14) return CPU_STRATEGY_BALANCED;
++	return CPU_STRATEGY_SURVIVE;
++}
++
+ void cpuResetSearch(void){
+ 	struct cpuAiStruct *ai=&cpuAi[(unsigned char)f];
+ 	ai->searching=false;
+@@ -1801,12 +1872,19 @@
+ 	ai->bestX=3;
+ 	ai->bestRotation=0;
+ 	ai->bestUseHold=false;
++	ai->phase=CPU_PHASE_FIRST;
++	ai->beamCount=0;
++	ai->beamIndex=0;
++	ai->secondRotation=0;
++	ai->secondX=CPU_X_MIN;
++	ai->secondPrepared=false;
++	ai->strategyMode=CPU_STRATEGY_BUILD;
++	ai->actionCooldown=0;
+ }
+ 
+ static inline __attribute__((always_inline)) void cpuCopyRowsFast(unsigned int *dst,const unsigned int *src){
+-	/* Fixed 22-row copy: spend flash to remove loop/index overhead from every
+-	 * candidate.  AVR has plenty of flash here and this is one of the hottest
+-	 * AI paths. */
++	/* Fixed 22-row copy: spend flash to remove loop/index overhead from the
++	 * hottest AI path. */
+ 	dst[0]=src[0];   dst[1]=src[1];   dst[2]=src[2];   dst[3]=src[3];
+ 	dst[4]=src[4];   dst[5]=src[5];   dst[6]=src[6];   dst[7]=src[7];
+ 	dst[8]=src[8];   dst[9]=src[9];   dst[10]=src[10]; dst[11]=src[11];
+@@ -1860,15 +1938,11 @@
+ 	return clears;
+ }
+ 
+-/*
+- * One-pass bit-row scorer.  covered tracks columns which already have a block
+- * above the current row; an empty bit in those columns is therefore a true
+- * buried hole.  Heights are captured only when a column is first encountered.
+- */
++/* One-pass bit-row scorer. */
+ static bool cpuScoreRowsFast(const unsigned int *rows,unsigned char *heights,
+ 	unsigned char *holes,unsigned char *aggregateHeight,unsigned char *bumpiness,
+ 	unsigned char *maxHeight,unsigned char *maxWell,unsigned char *deepWells,
+-	bool *aborted)
++	unsigned char *wellCol,bool *aborted)
+ {
+ 	unsigned char row,col;
+ 	unsigned int covered=0;
+@@ -1901,6 +1975,7 @@
+ 	*maxHeight=0;
+ 	*maxWell=0;
+ 	*deepWells=0;
++	*wellCol=0xff;
+ 	for(col=0;col<FIELD_WIDTH;col++){
+ 		unsigned char h=heights[col];
+ 		unsigned char left=(col==0)?FIELD_HEIGHT:heights[col-1];
+@@ -1910,7 +1985,7 @@
+ 		if(h>*maxHeight) *maxHeight=h;
+ 		if(side>h){
+ 			unsigned char depth=side-h;
+-			if(depth>*maxWell) *maxWell=depth;
++			if(depth>*maxWell){ *maxWell=depth; *wellCol=col; }
+ 			if(depth>=3) (*deepWells)++;
+ 		}
+ 		if(col){
+@@ -1922,11 +1997,21 @@
+ 	return true;
+ }
+ 
+-/*
+- * Fast contour-only one-piece look-ahead using the same precomputed bottom
+- * profiles as gravity.  Requiring every occupied piece column to share one
+- * support Y means the landing introduces no new covered cavity.
+- */
++static bool cpuRowsToTops(const unsigned int *rows,unsigned char *tops,bool *aborted){
++	unsigned char col,row;
++	for(col=0;col<FIELD_WIDTH;col++){
++		unsigned int bit=(1U<<col);
++		tops[col]=FIELD_HEIGHT;
++		if((col&1U)==0 && cpuFrameExpired()){ *aborted=true; return false; }
++		for(row=0;row<FIELD_HEIGHT;row++){
++			if(rows[row]&bit){ tops[col]=row; break; }
++		}
++	}
++	return true;
++}
++
++/* Fast contour-only future viability test.  This is deliberately not a T-spin
++ * reachability search: AI16 focuses on conventional stacking/Tetrises. */
+ bool cpuHasHoleFreeLanding(const unsigned char *heights,unsigned char block,bool *aborted){
+ 	unsigned char rotation,rotations;
+ 	char x,localX;
+@@ -1960,70 +2045,162 @@
+ 	return false;
+ }
+ 
+-int cpuEvaluateCandidate(unsigned char block,char x,unsigned char rotation,bool useHold,bool *valid,bool *aborted){
+-	unsigned char clears=0,holes=0,aggregateHeight=0,bumpiness=0,maxHeight=0;
+-	unsigned char maxWell=0,deepWells=0;
+-	unsigned char futureA,futureB;
+-	bool futureSafeA=false,futureSafeB=false,dropValid=false;
++static int cpuStructuralScore(unsigned char strategy,const struct cpuEvalStruct *e,bool futureI){
++	int score=0;
++	unsigned char holes=e->holes;
++
++	/* A board with this many buried holes is already strategically awful.  The
++	 * cap also keeps all arithmetic comfortably inside AVR's 16-bit int range. */
++	if(holes>10){
++		score=-23000;
++	}else if(strategy==CPU_STRATEGY_BUILD){
++		score-=(int)holes*1200;
++		score-=(int)e->aggregateHeight*5;
++		score-=(int)e->bumpiness*13;
++		score-=(int)e->maxHeight*15;
++	}else if(strategy==CPU_STRATEGY_BALANCED){
++		score-=(int)holes*1400;
++		score-=(int)e->aggregateHeight*7;
++		score-=(int)e->bumpiness*15;
++		score-=(int)e->maxHeight*25;
++	}else{
++		score-=(int)holes*1700;
++		score-=(int)e->aggregateHeight*10;
++		score-=(int)e->bumpiness*17;
++		score-=(int)e->maxHeight*45;
++	}
++
++	/* Top-out risk always overrides greed. */
++	if(e->maxHeight>=18){
++		unsigned char danger=(unsigned char)(e->maxHeight-17);
++		score-=(int)danger*1200;
++	}
++
++	if(strategy==CPU_STRATEGY_BUILD){
++		/* Below half height, deliberately cultivate one clean Tetris well from
++		 * the first notch onward; waiting until it is already 3-deep is too late. */
++		if(e->holes==0 && e->maxWell>0 && e->deepWells<=1){
++			score+=(int)e->maxWell*300;
++			if(e->maxWell>=3) score+=500;
++			if(futureI && e->maxWell>=2) score+=800;
++			if(e->wellCol==0 || e->wellCol==(FIELD_WIDTH-1)) score+=500;
++			else score-=150;
++		}else if(e->deepWells>1){
++			score-=(int)(e->deepWells-1)*400;
++		}else if(e->maxHeight<10){
++			score-=300;
++		}
++	}else if(strategy==CPU_STRATEGY_BALANCED){
++		if(e->holes==0 && e->maxWell>0 && e->deepWells<=1){
++			score+=(int)e->maxWell*150;
++			if(futureI && e->maxWell>=3) score+=500;
++			if(e->wellCol==0 || e->wellCol==(FIELD_WIDTH-1)) score+=150;
++		}else if(e->deepWells>1){
++			score-=(int)(e->deepWells-1)*280;
++		}
++	}else{
++		/* When high, survival/flattening matters more than preserving a deep well. */
++		if(e->maxWell>4) score-=(int)(e->maxWell-4)*150;
++		if(e->deepWells>1) score-=(int)(e->deepWells-1)*220;
++	}
++	return score;
++}
++
++static int cpuTacticalScore(unsigned char strategy,unsigned char clears,
++	unsigned char b2bBefore,unsigned char pendingBefore,
++	unsigned char *b2bAfter,unsigned char *pendingAfter)
++{
++	unsigned char attack=0,cancel=0,outgoing=0;
++	bool difficult=(clears==4); /* T-spin planning intentionally omitted. */
++	int score=0;
++
++	if(clears==2) attack=1;
++	else if(clears==3) attack=2;
++	else if(clears==4) attack=4;
++	if(difficult && b2bBefore) attack++;
++
++	cancel=(attack<pendingBefore)?attack:pendingBefore;
++	outgoing=(unsigned char)(attack-cancel);
++	*pendingAfter=(unsigned char)(pendingBefore-cancel);
++	if(clears==0) *b2bAfter=b2bBefore;
++	else if(difficult) *b2bAfter=(b2bBefore==255)?255:(unsigned char)(b2bBefore+1);
++	else *b2bAfter=0;
++
++	if(strategy==CPU_STRATEGY_BUILD){
++		static const int clearValue[5]={0,-700,-150,300,5000};
++		score+=clearValue[clears];
++		score+=(int)outgoing*1000;
++		score+=(int)cancel*800;
++		if(difficult && b2bBefore) score+=1400;
++		if(clears>0 && !difficult && b2bBefore) score-=1000;
++		score-=(int)((*pendingAfter>12)?12:*pendingAfter)*100;
++	}else if(strategy==CPU_STRATEGY_BALANCED){
++		static const int clearValue[5]={0,150,800,1700,4300};
++		score+=clearValue[clears];
++		score+=(int)outgoing*1200;
++		score+=(int)cancel*1100;
++		if(difficult && b2bBefore) score+=1400;
++		if(clears>0 && !difficult && b2bBefore) score-=650;
++		score-=(int)((*pendingAfter>12)?12:*pendingAfter)*250;
++	}else{
++		static const int clearValue[5]={0,1100,2100,3300,4800};
++		score+=clearValue[clears];
++		score+=(int)outgoing*700;
++		score+=(int)cancel*1700;
++		if(difficult && b2bBefore) score+=500;
++		score-=(int)((*pendingAfter>12)?12:*pendingAfter)*550;
++	}
++	return score;
++}
++
++static bool cpuEvaluatePlacement(const unsigned int *baseRows,const unsigned char *baseTops,
++	unsigned char block,char x,unsigned char rotation,unsigned char strategy,
++	unsigned char b2bBefore,unsigned char pendingBefore,bool futureI,
++	struct cpuEvalStruct *e,bool *aborted)
++{
++	bool dropValid=false;
+ 	char y;
+-	int score;
+-	*valid=false;
++
+ 	*aborted=false;
+-	if(cpuFrameExpired()){ *aborted=true; return -32767; }
++	e->valid=false;
++	if(cpuFrameExpired()){ *aborted=true; return false; }
+ 
+-	/* Candidate setup is now only a fixed 22-word copy plus O(piece width)
+-	 * gravity instead of rebuilding 220 cells and repeatedly running fitCheck. */
+-	cpuCopyRowsFast(cpuWorkRows,fields[f].rowBits);
+-	y=fastDropYFromTops(fields[f].topRow,block,rotation,x,&dropValid);
+-	if(!dropValid) return -32767;
+-	if(cpuFrameExpired()){ *aborted=true; return -32767; }
++	cpuCopyRowsFast(cpuWorkRows,baseRows);
++	y=fastDropYFromTops(baseTops,block,rotation,x,&dropValid);
++	if(!dropValid) return true;
++	if(cpuFrameExpired()){ *aborted=true; return false; }
+ 
+ 	cpuOverlayPieceFast(cpuWorkRows,block,rotation,x,y);
+-	clears=cpuClearRows(cpuWorkRows);
+-	if(cpuFrameExpired()){ *aborted=true; return -32767; }
+-	*valid=true;
++	e->clears=cpuClearRows(cpuWorkRows);
++	if(cpuFrameExpired()){ *aborted=true; return false; }
+ 
+-	if(!cpuScoreRowsFast(cpuWorkRows,cpuWorkHeights,&holes,&aggregateHeight,
+-		&bumpiness,&maxHeight,&maxWell,&deepWells,aborted)) return -32767;
+-	if(*aborted) return -32767;
+-
+-	/* After this move, prefer boards where NEXT or HOLD has a clean landing. */
+-	if(useHold){
+-		futureB=fields[f].currBlock; /* current piece becomes the held piece */
+-		futureA=(fields[f].holdBlock==NO_BLOCK)?NO_BLOCK:fields[f].nextBlock;
+-	}else{
+-		futureA=fields[f].nextBlock;
+-		futureB=(fields[f].holdBlock==NO_BLOCK)?NO_BLOCK:(unsigned char)fields[f].holdBlock;
+-	}
+-	if(futureA<7) futureSafeA=cpuHasHoleFreeLanding(cpuWorkHeights,futureA,aborted);
+-	if(*aborted) return -32767;
+-	if(futureB<7) futureSafeB=cpuHasHoleFreeLanding(cpuWorkHeights,futureB,aborted);
+-	if(*aborted) return -32767;
+-
+-	score=0;
+-	switch(clears){
+-		case 1: score+=700; break;
+-		case 2: score+=1800; break;
+-		case 3: score+=3300; break;
+-		case 4: score+=6500; break;
+-	}
+-	score-=(int)holes*900;
+-	score-=(int)aggregateHeight*6;
+-	score-=(int)bumpiness*10;
+-	score-=(int)maxHeight*12;
+-
+-	if(futureSafeA || futureSafeB) score+=550;
+-	else score-=700;
+-	if(futureSafeA && futureSafeB) score+=150;
+-
+-	if(holes==0 && deepWells==1){
+-		score+=(int)maxWell*70;
+-		if(maxWell>=4 && (futureA==I_TRETRAMINO || futureB==I_TRETRAMINO)) score+=500;
+-	}else if(deepWells>1){
+-		score-=(int)(deepWells-1)*100;
+-	}
++	if(!cpuScoreRowsFast(cpuWorkRows,cpuWorkHeights,&e->holes,&e->aggregateHeight,
++		&e->bumpiness,&e->maxHeight,&e->maxWell,&e->deepWells,&e->wellCol,aborted)) return false;
++	if(*aborted) return false;
++
++	e->structural=cpuStructuralScore(strategy,e,futureI);
++	e->tactical=cpuTacticalScore(strategy,e->clears,b2bBefore,pendingBefore,
++		&e->b2bAfter,&e->pendingAfter);
++	e->rank=cpuClampScore((long)e->structural+(long)e->tactical);
++	e->valid=true;
++	return true;
++}
+ 
+-	if(useHold) score-=25;
++static int cpuTailScore(unsigned char strategy,unsigned char tailPiece,char holdAfter,
++	const struct cpuEvalStruct *e,bool *aborted)
++{
++	bool tailSafe=false,holdSafe=false;
++	int score=0;
++	if(tailPiece<7) tailSafe=cpuHasHoleFreeLanding(cpuWorkHeights,tailPiece,aborted);
++	if(*aborted) return 0;
++	if(holdAfter>=0 && holdAfter<7) holdSafe=cpuHasHoleFreeLanding(cpuWorkHeights,(unsigned char)holdAfter,aborted);
++	if(*aborted) return 0;
++
++	if(tailSafe) score+=550; else score-=500;
++	if(holdSafe) score+=250;
++	if(tailSafe && holdSafe) score+=150;
++	if(strategy==CPU_STRATEGY_BUILD && e->maxWell>=3 &&
++		(tailPiece==I_TRETRAMINO || holdAfter==I_TRETRAMINO)) score+=650;
+ 	return score;
+ }
+ 
+@@ -2038,80 +2215,244 @@
+ bool cpuCanSearchHold(void){
+ 	unsigned char alt;
+ 	if(!fields[f].canHold) return false;
+-	alt=(fields[f].holdBlock==NO_BLOCK)?(unsigned char)fields[f].nextBlock:(unsigned char)fields[f].holdBlock;
++	alt=(fields[f].holdBlock==NO_BLOCK)?PeekPiece((unsigned char)f,0):(unsigned char)fields[f].holdBlock;
+ 	return alt<7 && alt!=fields[f].currBlock;
+ }
+ 
+-void cpuThink(unsigned char budget){
+-	unsigned char rotations;
+-	struct cpuAiStruct *ai=&cpuAi[(unsigned char)f];
++static void cpuFirstBranchFuture(bool useHold,unsigned char *second,unsigned char *tail,char *holdAfter){
++	if(useHold && fields[f].holdBlock==NO_BLOCK){
++		/* Empty HOLD consumes NEXT immediately, so ply two is NEXT+1. */
++		*second=PeekPiece((unsigned char)f,1);
++		*tail=PeekPiece((unsigned char)f,2);
++		*holdAfter=(char)fields[f].currBlock;
++	}else{
++		*second=PeekPiece((unsigned char)f,0);
++		*tail=PeekPiece((unsigned char)f,1);
++		*holdAfter=useHold?(char)fields[f].currBlock:fields[f].holdBlock;
++	}
++}
+ 
+-	if(ai->piece!=fields[f].currBlock || (!ai->searching && !ai->planReady)){
+-		ai->searching=true;
+-		ai->planReady=false;
+-		ai->piece=fields[f].currBlock;
+-		ai->bestScore=-32767;
+-		ai->bestX=fields[f].currBlockX;
+-		ai->bestRotation=fields[f].currBlockRotation;
+-		ai->bestUseHold=false;
+-		cpuBeginPieceSearch(fields[f].currBlock,false);
++static void cpuBeamInsert(struct cpuAiStruct *ai,const struct cpuEvalStruct *e,
++	char x,unsigned char rotation,bool useHold,unsigned char second,unsigned char tail,char holdAfter)
++{
++	unsigned char slot,i;
++	struct cpuBeamStruct *b;
++
++	if(ai->beamCount<CPU_BEAM_WIDTH){
++		slot=ai->beamCount++;
++	}else{
++		int weakest=cpuBeam[(unsigned char)f][0].rankScore;
++		slot=0;
++		for(i=1;i<CPU_BEAM_WIDTH;i++){
++			if(cpuBeam[(unsigned char)f][i].rankScore<weakest){
++				weakest=cpuBeam[(unsigned char)f][i].rankScore;
++				slot=i;
++			}
++		}
++		if(e->rank<=weakest) return;
++	}
++
++	b=&cpuBeam[(unsigned char)f][slot];
++	cpuCopyRowsFast(b->rows,cpuWorkRows);
++	b->rankScore=e->rank;
++	b->firstTactical=e->tactical;
++	b->firstX=x;
++	b->firstRotation=rotation;
++	b->firstUseHold=useHold;
++	b->secondPiece=second;
++	b->tailPiece=tail;
++	b->holdAfter=holdAfter;
++	b->b2bAfter=e->b2bAfter;
++	b->pendingAfter=e->pendingAfter;
++}
++
++static void cpuBeginSecondPhase(struct cpuAiStruct *ai){
++	unsigned char i,best=0;
++	ai->phase=CPU_PHASE_SECOND;
++	ai->beamIndex=0;
++	ai->secondRotation=0;
++	ai->secondX=CPU_X_MIN;
++	ai->secondPrepared=false;
++	ai->bestScore=-32767;
++
++	/* Fallback to the strongest first-ply move if every projected next move
++	 * tops out. A valid second-ply result will replace this metadata. */
++	for(i=1;i<ai->beamCount;i++)
++		if(cpuBeam[(unsigned char)f][i].rankScore>cpuBeam[(unsigned char)f][best].rankScore) best=i;
++	if(ai->beamCount){
++		ai->bestX=cpuBeam[(unsigned char)f][best].firstX;
++		ai->bestRotation=cpuBeam[(unsigned char)f][best].firstRotation;
++		ai->bestUseHold=cpuBeam[(unsigned char)f][best].firstUseHold;
+ 	}
++}
+ 
+-	while(budget>0 && ai->searching){
+-		bool valid,aborted;
+-		int score;
+-		if(cpuFrameExpired()) return;
+-		rotations=cpuRotationCount(ai->searchPiece);
+-		score=cpuEvaluateCandidate(ai->searchPiece,ai->x,ai->rotation,ai->searchUseHold,&valid,&aborted);
+-		/* If VSync arrived during this candidate, discard the partial result and
+-		 * retry the same x/rotation next field. Never advance search state late. */
+-		if(aborted || cpuFrameExpired()) return;
+-		budget--;
++static void cpuStartSearch(struct cpuAiStruct *ai){
++	ai->searching=true;
++	ai->planReady=false;
++	ai->piece=fields[f].currBlock;
++	ai->bestScore=-32767;
++	ai->bestX=fields[f].currBlockX;
++	ai->bestRotation=fields[f].currBlockRotation;
++	ai->bestUseHold=false;
++	ai->phase=CPU_PHASE_FIRST;
++	ai->beamCount=0;
++	ai->beamIndex=0;
++	ai->strategyMode=cpuChooseStrategy();
++	cpuBeginPieceSearch(fields[f].currBlock,false);
++}
++
++static bool cpuThinkFirst(struct cpuAiStruct *ai,bool *aborted){
++	unsigned char rotations=cpuRotationCount(ai->searchPiece);
++	unsigned char second,tail;
++	char holdAfter;
++	bool futureI;
++	struct cpuEvalStruct e;
++
++	cpuFirstBranchFuture(ai->searchUseHold,&second,&tail,&holdAfter);
++	futureI=(second==I_TRETRAMINO || tail==I_TRETRAMINO || holdAfter==I_TRETRAMINO);
++	if(!cpuEvaluatePlacement(fields[f].rowBits,fields[f].topRow,ai->searchPiece,ai->x,
++		ai->rotation,ai->strategyMode,fields[f].backToBack,fields[f].garbageQueue,
++		futureI,&e,aborted)) return false;
++	if(*aborted) return false;
++	if(e.valid) cpuBeamInsert(ai,&e,ai->x,ai->rotation,ai->searchUseHold,second,tail,holdAfter);
++
++	ai->x++;
++	if(ai->x>CPU_X_MAX){
++		ai->x=CPU_X_MIN;
++		ai->rotation++;
++		if(ai->rotation>=rotations){
++			if(!ai->searchUseHold && cpuCanSearchHold()){
++				unsigned char alt=(fields[f].holdBlock==NO_BLOCK)?PeekPiece((unsigned char)f,0):(unsigned char)fields[f].holdBlock;
++				cpuBeginPieceSearch(alt,true);
++			}else if(ai->beamCount){
++				cpuBeginSecondPhase(ai);
++			}else{
++				ai->searching=false;
++				ai->planReady=true;
++			}
++		}
++	}
++	return true;
++}
+ 
+-		if(valid && score>ai->bestScore){
+-			ai->bestScore=score;
+-			ai->bestX=ai->x;
+-			ai->bestRotation=ai->rotation;
+-			ai->bestUseHold=ai->searchUseHold;
++static bool cpuThinkSecond(struct cpuAiStruct *ai,bool *aborted){
++	struct cpuBeamStruct *b;
++	struct cpuEvalStruct e;
++	unsigned char rotations;
++	bool futureI;
++	int tailScore;
++	int projected;
++
++	if(ai->beamIndex>=ai->beamCount){
++		ai->searching=false;
++		ai->planReady=true;
++		return true;
++	}
++	b=&cpuBeam[(unsigned char)f][ai->beamIndex];
++	if(!ai->secondPrepared){
++		if(!cpuRowsToTops(b->rows,ai->secondTops,aborted)) return false;
++		if(*aborted) return false;
++		ai->secondPrepared=true;
++	}
++
++	rotations=cpuRotationCount(b->secondPiece);
++	futureI=(b->tailPiece==I_TRETRAMINO || b->holdAfter==I_TRETRAMINO);
++	if(!cpuEvaluatePlacement(b->rows,ai->secondTops,b->secondPiece,ai->secondX,
++		ai->secondRotation,ai->strategyMode,b->b2bAfter,b->pendingAfter,
++		futureI,&e,aborted)) return false;
++	if(*aborted) return false;
++
++	if(e.valid){
++		tailScore=cpuTailScore(ai->strategyMode,b->tailPiece,b->holdAfter,&e,aborted);
++		if(*aborted) return false;
++		/* Final-board structure dominates. Immediate attack/cancellation is kept
++		 * at full value; second-ply tactical value is slightly discounted. */
++		projected=cpuClampScore((long)e.structural+(long)b->firstTactical+
++			(((long)e.tactical*3L)/4L)+(long)tailScore);
++		if(projected>ai->bestScore){
++			ai->bestScore=projected;
++			ai->bestX=b->firstX;
++			ai->bestRotation=b->firstRotation;
++			ai->bestUseHold=b->firstUseHold;
+ 		}
++	}
+ 
+-		ai->x++;
+-		if(ai->x>CPU_X_MAX){
+-			ai->x=CPU_X_MIN;
+-			ai->rotation++;
+-			if(ai->rotation>=rotations){
+-				if(!ai->searchUseHold && cpuCanSearchHold()){
+-					unsigned char alt=(fields[f].holdBlock==NO_BLOCK)?(unsigned char)fields[f].nextBlock:(unsigned char)fields[f].holdBlock;
+-					cpuBeginPieceSearch(alt,true);
+-				}else{
+-					ai->searching=false;
+-					ai->planReady=true;
+-				}
+-			}
++	ai->secondX++;
++	if(ai->secondX>CPU_X_MAX){
++		ai->secondX=CPU_X_MIN;
++		ai->secondRotation++;
++		if(ai->secondRotation>=rotations){
++			ai->beamIndex++;
++			ai->secondRotation=0;
++			ai->secondX=CPU_X_MIN;
++			ai->secondPrepared=false;
++		}
++	}
++	return true;
++}
++
++void cpuThink(unsigned char budget){
++	struct cpuAiStruct *ai=&cpuAi[(unsigned char)f];
++
++	if(ai->piece!=fields[f].currBlock || (!ai->searching && !ai->planReady))
++		cpuStartSearch(ai);
++
++	while(budget>0 && ai->searching){
++		bool aborted=false;
++		if(cpuFrameExpired()) return;
++		if(ai->phase==CPU_PHASE_FIRST){
++			if(!cpuThinkFirst(ai,&aborted) || aborted || cpuFrameExpired()) return;
++		}else{
++			if(!cpuThinkSecond(ai,&aborted) || aborted || cpuFrameExpired()) return;
+ 		}
++		budget--;
+ 	}
+ }
+ 
++static void cpuSetActionCooldown(struct cpuAiStruct *ai){
++	unsigned char skill=cpuSkill;
++	unsigned char delay;
++	if(skill<CPU_SKILL_MIN) skill=CPU_SKILL_MIN;
++	if(skill>CPU_SKILL_MAX) skill=CPU_SKILL_MAX;
++	delay=pgm_read_byte(&cpuActionCadence[skill-1]);
++	ai->actionCooldown=(delay>0)?(unsigned char)(delay-1):0;
++}
++
+ unsigned char processCpuControls(void){
+ 	unsigned char rot;
+ 	struct cpuAiStruct *ai=&cpuAi[(unsigned char)f];
+ 
+-	/* Never start or execute AI work after this gameplay field expired. */
+ 	if(cpuFrameExpired()) return 0;
+ 
+ 	if(!ai->planReady){
+-		cpuThink(cpuSkill);
++		/* Candidate count is only a throughput hint. VSync remains authoritative. */
++		cpuThink((unsigned char)(cpuSkill*CPU_WORK_PER_SKILL));
+ 		if(cpuFrameExpired() || !ai->planReady) return 0;
+ 	}
+ 
++	/* Thinking may finish early, but visible controller input is paced like a
++	 * human player rather than emitted every 60 Hz field. */
++	if(ai->actionCooldown){
++		ai->actionCooldown--;
++		return 0;
++	}
++
+ 	if(ai->bestUseHold && fields[f].canHold){
+ 		bool empty=(fields[f].holdBlock==NO_BLOCK);
++		char targetX=ai->bestX;
++		unsigned char targetRotation=ai->bestRotation;
+ 		hold();
+-		if(empty){
+-			/* issueNewBlock() reset the search; re-plan the newly active NEXT piece. */
+-			return 0;
+-		}
++		/* Empty HOLD calls issueNewBlock(), which resets the planner. Restore the
++		 * already-computed target for the now-active queued piece. */
++		ai=&cpuAi[(unsigned char)f];
++		ai->piece=fields[f].currBlock;
++		ai->searching=false;
++		ai->planReady=true;
+ 		ai->bestUseHold=false;
++		ai->bestX=targetX;
++		ai->bestRotation=targetRotation;
++		(void)empty;
++		cpuSetActionCooldown(ai);
+ 		return 0;
+ 	}
+ 
+@@ -2120,24 +2461,31 @@
+ 		if(rot==4) rot=0;
+ 		if(rotateBlock(rot)){
+ 			PlayFx(5,0x30,true);
++			cpuSetActionCooldown(ai);
+ 			return 0;
+ 		}
+-		return 1;
++		/* If gravity made the planned route unreachable, re-plan instead of
++		 * forcing a bad lock. */
++		ai->planReady=false;
++		ai->searching=false;
++		return 0;
+ 	}
+ 
+ 	if(fields[f].currBlockX<ai->bestX){
+ 		if(moveBlock(fields[f].currBlockX+1,fields[f].currBlockY)){
+ 			PlayFx(5,0x20,true);
++			cpuSetActionCooldown(ai);
+ 			return 0;
+ 		}
+-		return 1;
++		ai->planReady=false; ai->searching=false; return 0;
+ 	}
+ 	if(fields[f].currBlockX>ai->bestX){
+ 		if(moveBlock(fields[f].currBlockX-1,fields[f].currBlockY)){
+ 			PlayFx(5,0x20,true);
++			cpuSetActionCooldown(ai);
+ 			return 0;
+ 		}
+-		return 1;
++		ai->planReady=false; ai->searching=false; return 0;
+ 	}
+ 
+ 	return 1;
+diff -ruN '--exclude=*.zip' '--exclude=__pycache__' megatris_ai15_ref/Megatris/default/Makefile megatris_ai16_work/Megatris/default/Makefile
+--- megatris_ai15_ref/Megatris/default/Makefile	2026-09-04 04:26:16.000000000 +0000
++++ megatris_ai16_work/Megatris/default/Makefile	2026-09-04 05:09:37.294574125 +0000
+@@ -76,15 +76,18 @@
+ RESOURCES = $(GRAPHICS_INC) $(MUSIC_COMPRESSED)
+ 
+ ## Build
+-all: verify-ai verify-fast-drop verify-gameplay verify-music-timing $(RESOURCES) $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
++all: verify-ai verify-ai-strategy verify-fast-drop verify-gameplay verify-music-timing $(RESOURCES) $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
+ 
+-.PHONY: assets graphics music recover-midi verify-ai verify-fast-drop verify-gameplay verify-music-timing clean
++.PHONY: assets graphics music recover-midi verify-ai verify-ai-strategy verify-fast-drop verify-gameplay verify-music-timing clean
+ assets: graphics music
+ graphics: $(GRAPHICS_INC)
+ music: $(MUSIC_COMPRESSED)
+ verify-ai:
+ 	$(PYTHON) ../tools/verify_ai_frame_budget.py
+ 
++verify-ai-strategy:
++	$(PYTHON) ../tools/verify_ai_strategy.py
++
+ verify-fast-drop:
+ 	$(PYTHON) ../tools/verify_fast_drop.py
+ 
+diff -ruN '--exclude=*.zip' '--exclude=__pycache__' megatris_ai15_ref/Megatris/tools/verify_ai_frame_budget.py megatris_ai16_work/Megatris/tools/verify_ai_frame_budget.py
+--- megatris_ai15_ref/Megatris/tools/verify_ai_frame_budget.py	2026-09-04 01:33:53.000000000 +0000
++++ megatris_ai16_work/Megatris/tools/verify_ai_frame_budget.py	2026-09-04 05:09:36.883647937 +0000
+@@ -7,13 +7,14 @@
+     "frame token": "cpuFrameToken=gameplayFrame;",
+     "deadline helper": "return GetVsyncCounter()!=cpuFrameToken;",
+     "no double wait": "if(GetVsyncCounter()==gameplayFrame) WaitVsync(1);",
+-    "candidate abort": "if(aborted || cpuFrameExpired()) return;",
++    "first-ply deadline": "cpuThinkFirst(ai,&aborted) || aborted || cpuFrameExpired()",
++    "second-ply deadline": "cpuThinkSecond(ai,&aborted) || aborted || cpuFrameExpired()",
++    "placement deadline": "if(cpuFrameExpired()){ *aborted=true; return false; }",
+     "action deadline": "if(cpuFrameExpired() || !ai->planReady) return 0;",
+-    "lookahead abort": "cpuHasHoleFreeLanding(cpuWorkHeights,futureA,aborted)",
+     "demo fairness": "demoMode && vsMode && (gameplayFrame&1U)",
+     "row mirror": "unsigned int rowBits[22]",
+-    "fixed row copy": "cpuCopyRowsFast(cpuWorkRows,fields[f].rowBits);",
+-    "fast candidate gravity": "fastDropYFromTops(fields[f].topRow,block,rotation,x,&dropValid)",
++    "fixed row copy": "cpuCopyRowsFast(cpuWorkRows,baseRows);",
++    "fast candidate gravity": "fastDropYFromTops(baseTops,block,rotation,x,&dropValid)",
+     "fast row scorer": "cpuScoreRowsFast(cpuWorkRows,cpuWorkHeights",
+     "cached player gravity": "if(y>fields[f].ghostBlockY) return false;",
+     "fast fit check": "fields[f].rowBits[(unsigned char)fieldY]&cpuShiftRowMask",
+@@ -23,7 +24,6 @@
+     raise SystemExit("AI frame-budget verification failed: " + ", ".join(missing))
+ print("AI frame-budget verification: PASS")
+ print("  VSync counter remains the hard AI deadline")
+-print("  candidates use fixed 22-word board copies and contour gravity")
+-print("  scoring uses 10-bit row masks instead of rescanning surface bytes")
+-print("  interrupted candidates are retried, not committed")
++print("  both beam-search plies yield on the same field token")
++print("  interrupted placements are retried, never committed")
+ print("  scheduler consumes an already-arrived VSync without an extra wait")
+diff -ruN '--exclude=*.zip' '--exclude=__pycache__' megatris_ai15_ref/Megatris/tools/verify_ai_strategy.py megatris_ai16_work/Megatris/tools/verify_ai_strategy.py
+--- megatris_ai15_ref/Megatris/tools/verify_ai_strategy.py	1970-01-01 00:00:00.000000000 +0000
++++ megatris_ai16_work/Megatris/tools/verify_ai_strategy.py	2026-09-04 05:13:09.182841191 +0000
+@@ -0,0 +1,64 @@
++#!/usr/bin/env python3
++"""Static/model checks for AI16's two-ply conventional-Tetris strategy."""
++from pathlib import Path
++
++ROOT=Path(__file__).resolve().parents[1]
++SRC=(ROOT/'Megatris.c').read_text(errors='replace')
++
++def fail(msg):
++    raise SystemExit('AI strategy verification FAIL: '+msg)
++
++checks={
++    'beam width 8': '#define CPU_BEAM_WIDTH 8' in SRC,
++    'two search phases': 'CPU_PHASE_FIRST' in SRC and 'CPU_PHASE_SECOND' in SRC,
++    'persistent beam rows': 'struct cpuBeamStruct' in SRC and 'unsigned int rows[FIELD_HEIGHT]' in SRC,
++    'full current HOLD branch': 'cpuCanSearchHold()' in SRC and 'cpuBeginPieceSearch(alt,true)' in SRC,
++    'empty HOLD advances queue': 'PeekPiece((unsigned char)f,2)' in SRC,
++    'three strategic modes': all(x in SRC for x in ('CPU_STRATEGY_BUILD','CPU_STRATEGY_BALANCED','CPU_STRATEGY_SURVIVE')),
++    'Tetris well reward': 'cultivate one clean Tetris well' in SRC,
++    'B2B tactical reward': 'if(difficult && b2bBefore) score+=' in SRC,
++    'garbage cancellation modeled': 'cancel=(attack<pendingBefore)?attack:pendingBefore;' in SRC,
++    'second ply projection': 'e.structural+(long)b->firstTactical' in SRC,
++    'tail uses HOLD and queue': 'cpuTailScore(ai->strategyMode,b->tailPiece,b->holdAfter' in SRC,
++    'humanized cadence': 'cpuActionCadence[CPU_SKILL_MAX]' in SRC and '{8,7,6,5,4,4,3,3,2}' in SRC,
++    'thinking faster than hands': 'cpuSkill*CPU_WORK_PER_SKILL' in SRC,
++    'no T-spin search': 'T-spin planning intentionally omitted.' in SRC,
++}
++for name,ok in checks.items():
++    if not ok: fail(name)
++
++# Model the intended clear/B2B priorities independently from the C implementation.
++def tactical(mode, clears, b2b, pending):
++    attack={0:0,1:0,2:1,3:2,4:4}[clears]
++    difficult=(clears==4)
++    if difficult and b2b: attack += 1
++    cancel=min(attack,pending); outgoing=attack-cancel; after=pending-cancel
++    if mode==0:
++        cv=[0,-700,-150,300,5000]; score=cv[clears]+outgoing*1000+cancel*800
++        if difficult and b2b: score+=1400
++        if clears and not difficult and b2b: score-=1000
++        score-=min(after,12)*100
++    elif mode==1:
++        cv=[0,150,800,1700,4300]; score=cv[clears]+outgoing*1200+cancel*1100
++        if difficult and b2b: score+=1400
++        if clears and not difficult and b2b: score-=650
++        score-=min(after,12)*250
++    else:
++        cv=[0,1100,2100,3300,4800]; score=cv[clears]+outgoing*700+cancel*1700
++        if difficult and b2b: score+=500
++        score-=min(after,12)*550
++    return score
++
++if tactical(0,4,1,0) <= tactical(0,1,1,0):
++    fail('BUILD mode does not strongly prefer B2B Tetris over chain-breaking single')
++if tactical(2,2,0,4) <= tactical(0,2,0,4):
++    fail('SURVIVE mode does not value defensive clearing more than BUILD')
++if tactical(2,2,0,4) <= tactical(2,0,0,4):
++    fail('garbage cancellation/defensive clearing is not rewarded')
++
++print('AI strategy verification: PASS')
++print('  8-wide incremental two-ply beam + current-piece HOLD branch: PASS')
++print('  BUILD/BALANCED/SURVIVE priorities: PASS')
++print('  Tetris/B2B/garbage-cancel tactical model: PASS')
++print('  skill-dependent humanized action cadence: PASS')
++print('  T-spin planning intentionally deferred: PASS')

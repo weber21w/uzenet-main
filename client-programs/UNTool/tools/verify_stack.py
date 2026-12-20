@@ -238,7 +238,10 @@ def main() -> int:
         for var in variables:
             flow["var"].setdefault(var, set()).update(flow["arg"].get(setter, ()))
     taken |= data_pointers(args.objcopy, args.elf, entries)
-    taken -= RESET | {"main"}  # calling main through a pointer would be a restart
+    # Calling main, or the kernel's Initialize that calls it, through a pointer
+    # would be a restart. A flash string address can equal Initialize's word
+    # address and pass for pm(Initialize) in an ldi pair.
+    taken -= RESET | {"main", "Initialize"}
     string_stdio = "fdevopen" not in funcs
     unresolved: set = set()
     callbacks: dict = {}

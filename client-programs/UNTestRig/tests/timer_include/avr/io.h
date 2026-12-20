@@ -1,0 +1,8 @@
+#ifndef RIG_TIMER_IO_H
+#define RIG_TIMER_IO_H
+#include <stdint.h>
+#define _BV(n) (1u<<(n))
+enum {TOV1=0,OCF1A=1,OCF1B=2,CS10=0,CS11=1,CS12=2,RXC0=7,UDRE0=5,DOR0=3,FE0=4,UPE0=2};
+extern uint8_t SREG,TIMSK1,TCCR1A,TCCR1B,TCCR1C,TIFR1,OCR2A,UCSR0A,UDR0;
+extern uint16_t TCNT1,OCR1A,OCR1B;
+#endif

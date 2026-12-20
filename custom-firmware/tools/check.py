@@ -52,6 +52,8 @@ run(cc,*common,'src/un_relay.c','src/un_client.c','src/un_direct.c','src/un_pace
 print(run(OUT/'test_stream_extensions').strip())
 run(cc,*common,'tests/test_wire.c','-o',OUT/'test_wire')
 print(run(OUT/'test_wire').strip())
+run(cc,*common,'src/un_session.c','tests/test_saved_link.c','-o',OUT/'test_saved_link')
+print(run(OUT/'test_saved_link').strip())
 run(cc,*common,'src/un_session.c','tests/test_session.c','-o',OUT/'test_session')
 print(run(OUT/'test_session').strip())
 run(cc,*common,'src/un_session.c','-Itests/stubs','-pthread','tests/test_bridge.c','-o',OUT/'test_bridge')

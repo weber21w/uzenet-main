@@ -185,7 +185,8 @@ def main() -> None:
                     reply.extend(part)
                 assert reply == b"\x08AtariFan", reply
 
-            assert query(port, b"22223333") == b"\x22\x22\x40\x01\x1f\xff"
+            # The all-permissions mask includes browser.use (0x8000).
+            assert query(port, b"22223333") == b"\x22\x22\x40\x01\x9f\xff"
             assert query(port, b"87654321") == b""
             assert query(port, b"11111111") == b""
             audit_room_login(port, True, 0x1234, "203.0.113.44")

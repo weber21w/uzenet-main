@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://YOUR-LOBBY/servers",
+  "public_url": "https://YOUR-SERVER/stratego",
+  "appkey": null,
+  "name": "Your Stratego Server",
+  "region": "US",
+  "clients": []
+}

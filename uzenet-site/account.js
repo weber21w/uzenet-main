@@ -28,6 +28,7 @@ function renderPermissions(permissions){
 		"phone.use":"Phone",
 		"external.proxy":"External proxy",
 		"ssh.use":"SSH",
+		"browser.use":"Web browser",
 		"developer.upload":"Developer upload",
 		"admin.access":"Administration"
 	};

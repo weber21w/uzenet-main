@@ -1,0 +1,239 @@
+###########################
+# R.C. Pro-Am Uzebox port
+###########################
+
+PROJECT = RcProAm
+GAME = RcProAm
+MCU = atmega644
+TARGET = $(GAME).elf
+CC = avr-gcc
+INFO = ../gameinfo.properties
+
+# Pass152 keeps the pass151 racetrack/fine-scroll baseline and re-enables
+# cycle-neutral ROM/RAM tile switching. A transparent 16x16 test metasprite is
+# composited into the existing 24 RAM-tile override pool during VBlank.
+RCPROAM_ADPCM4 ?= 1
+RCPROAM_BUFFERED_AUDIO ?= 0
+RCPROAM_DIAG_240 ?= 1
+RCPROAM_SPI_TILE_DIAG ?= 0
+RCPROAM_SPI_FLASH_TILES ?= 1
+
+# Standard placement when this directory is copied to uzebox/demos/RcProAm/.
+KERNEL_DIR = ../../../kernel
+UZEBIN_DIR ?= ../../../bin/
+
+# VIDEO_MODE=0 is Uzebox's normal custom-video-mode mechanism.  defines.h will
+# include ../videoModeRcProAm/videoMode.def.h through -I".." below.
+KERNEL_OPTIONS = -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=videoModeRcProAm
+KERNEL_OPTIONS += -DINTRO_LOGO=0 -DSCROLLING=0 -DCENTER_ADJUSTMENT=0
+ifeq ($(RCPROAM_ADPCM4),1)
+KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=0
+KERNEL_OPTIONS += -DRCPROAM_ADPCM4=1 -DRCPROAM_BUFFERED_AUDIO=0
+else
+# Silent stock control path. Keep the kernel VSYNC ring buffer and its normal
+# HSync timing, but omit the stock channel/music engine completely. This is the
+# documented raw-buffer configuration and avoids pulling in SetMixer*/waves/
+# steptable while we isolate the video shell.
+KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_VSYNC -DNO_CHANNELS=1 -DENABLE_MIXER=0
+KERNEL_OPTIONS += -DSOUND_CHANNEL_5_ENABLE=0 -DRCPROAM_ADPCM4=0
+KERNEL_OPTIONS += -DRCPROAM_BUFFERED_AUDIO=$(RCPROAM_BUFFERED_AUDIO)
+endif
+# These three switches disable only the STOCK Uzebox sprite/Mode-3 machinery.
+# RAM_TILES_COUNT=0 prevents a second kernel ram_tiles/user_ram_tiles allocation;
+# this custom mode still owns RCPROAM_VM_RAM_TILES (36 in the mode header).
+KERNEL_OPTIONS += -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DSPRITES_AUTO_PROCESS=0 -DUART=0
+KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=0
+# Single-buffer custom RAM-tile pool. User code explicitly calls the custom
+# compositor after game/camera state is finalized for the frame.
+KERNEL_OPTIONS += -DRCPROAM_DIAG_240=$(RCPROAM_DIAG_240)
+KERNEL_OPTIONS += -DRCPROAM_SPI_TILE_DIAG=$(RCPROAM_SPI_TILE_DIAG)
+KERNEL_OPTIONS += -DRCPROAM_SPI_FLASH_TILES=$(RCPROAM_SPI_FLASH_TILES)
+
+COMMON = -mmcu=$(MCU)
+
+CFLAGS = $(COMMON)
+CFLAGS += -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os
+CFLAGS += -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder
+CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
+CFLAGS += $(KERNEL_OPTIONS)
+CFLAGS += -DPF_USE_WRITE=0
+
+ASMFLAGS = $(COMMON)
+ASMFLAGS += $(CFLAGS)
+ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
+
+# Pass159: frame preparation is CPU-bound while the moving transparent sprite
+# is active. Keep the project at -Os, but optimize the hot foreground builders
+# for speed; these files are small compared with the 12.5K track tile set.
+HOT_CFLAGS = $(filter-out -Os,$(CFLAGS)) -O2
+
+LDFLAGS = $(COMMON)
+LDFLAGS += -Wl,-Map=$(GAME).map -Wl,-gc-sections
+# Pass222: 256-byte aligned SRAM for the assembly compositor. RAM tiles occupy
+# 0x0100-0x09FF and the 16-byte car palette starts at 0x0A00; ordinary .data
+# (and .bss/.noinit after it) begins right after the palette.
+LDFLAGS += -Wl,--section-start=.rcp_aligned=0x800100 -Wl,--section-start=.rcp_palette=0x800A00
+LDFLAGS += -Wl,--section-start=.data=0x800A10
+
+HEX_FLASH_FLAGS = -R .eeprom
+HEX_EEPROM_FLAGS = -j .eeprom
+HEX_EEPROM_FLAGS += --set-section-flags=.eeprom="alloc,load"
+HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
+
+BASE_OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o spiram.o \
+               RcProAm.o track_assets.o car_sprites.o rcproam_spivram_mode.o rcproam_car_blit.o videoModeRcProAm.o
+
+ifeq ($(RCPROAM_ADPCM4),1)
+BASE_OBJECTS += m18_adpcm_audio.o m18_audio_loader_simple.o m18_bootfs.o diskio.o
+# Fused Mode-18 audio: the stock ABI services blank/non-visible HSyncs while
+# update_sound_rcproam owns visible lines and pre-arms the VRAM stream.
+AUDIO_OBJECTS = soundMixerSpiRamAdpcm4Stock.o soundMixerSpiRamAdpcm4Vram.o \
+                soundCompat.o
+else
+# Hardware-proven silent/video-only control path.
+AUDIO_OBJECTS = soundMixerVsyncControl.o
+endif
+
+OBJECTS = $(BASE_OBJECTS) $(AUDIO_OBJECTS)
+
+INCLUDES = -I"$(KERNEL_DIR)" -I"$(KERNEL_DIR)/petitfatfs" -I".." -I"../videoModeRcProAm" -I"../scanlineMixer"
+
+all: $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
+
+uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s ../videoModeRcProAm/videoMode.def.h ../videoModeRcProAm/videoModeCore.s ../videoModeRcProAm/videoModeRcProAmSpiVram.s ../videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c ../videoModeRcProAm/videoMode.def.h ../videoModeRcProAm/videoMode.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+spiram.o: $(KERNEL_DIR)/spiram.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+RcProAm.o: ../RcProAm.c ../rcproam_spivram_mode.h ../videoModeRcProAm/videoMode.h ../assets/track_assets.h ../assets/car_sprites.h ../assets/car_orientations.h ../audio/m18_adpcm_audio.h
+	$(CC) $(INCLUDES) $(HOT_CFLAGS) -c $< -o $@
+
+track_assets.o: ../assets/track_assets.c ../assets/track_assets.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+car_sprites.o: ../assets/car_sprites.c ../assets/car_sprites.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+rcproam_car_blit.o: ../rcproam_car_blit.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+car_sprites_8bpp.o: ../assets/car_sprites_8bpp.c ../assets/car_sprites_8bpp.h ../assets/car_sprites.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+rcproam_spivram_mode.o: ../rcproam_spivram_mode.c ../rcproam_spivram_mode.h
+	$(CC) $(INCLUDES) $(HOT_CFLAGS) -c $< -o $@
+
+videoModeRcProAm.o: ../videoModeRcProAm/videoMode.c ../videoModeRcProAm/videoMode.h ../rcproam_spivram_mode.h
+	$(CC) $(INCLUDES) $(HOT_CFLAGS) -c $< -o $@
+
+ifeq ($(RCPROAM_ADPCM4),0)
+# Self-contained known-good VSYNC control mixer. Keep this local so the control
+# ROM does not depend on any modified sound-core layout in the global kernel.
+soundMixerVsyncControl.o: ../scanlineMixer/soundMixerVsyncControl.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+	@avr-nm -g $@ | grep -Eq '[[:space:]]mix_buf$$' || { echo "ERROR: $@ does not define mix_buf"; exit 1; }
+	@avr-nm -g $@ | grep -Eq '[[:space:]]mix_pos$$' || { echo "ERROR: $@ does not define mix_pos"; exit 1; }
+	@avr-nm -g $@ | grep -Eq '[[:space:]]mix_bank$$' || { echo "ERROR: $@ does not define mix_bank"; exit 1; }
+	@avr-nm -g $@ | grep -Eq '[[:space:]]update_sound$$' || { echo "ERROR: $@ does not define update_sound"; exit 1; }
+endif
+
+m18_adpcm_audio.o: ../audio/m18_adpcm_audio.c ../audio/m18_adpcm_audio.h ../audio/title_adpcm4.h
+	$(CC) $(INCLUDES) $(HOT_CFLAGS) -c $< -o $@
+
+m18_audio_loader_simple.o: ../audio/m18_audio_loader_simple.c ../audio/m18_adpcm_audio.h ../audio/m18_bootfs.h ../audio/title_adpcm4.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+m18_bootfs.o: ../audio/m18_bootfs.c ../audio/m18_bootfs.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+diskio.o: $(KERNEL_DIR)/petitfatfs/diskio.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+soundMixerSpiRamAdpcm4Stock.o: ../scanlineMixer/soundMixerSpiRamAdpcm4Stock.s ../scanlineMixer/generated/spiram_adpcm4_music_lut.inc ../scanlineMixer/generated/spiram_adpcm4_aux_lut.inc
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+soundMixerSpiRamAdpcm4Vram.o: ../scanlineMixer/soundMixerSpiRamAdpcm4Vram.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+soundCompat.o: ../audio/soundCompat.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+$(TARGET): $(OBJECTS)
+	$(CC) $(LDFLAGS) $(OBJECTS) -o $(TARGET)
+
+%.hex: $(TARGET)
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+
+%.eep: $(TARGET)
+	-avr-objcopy $(HEX_EEPROM_FLAGS) -O ihex $< $@ || exit 0
+
+%.lss: $(TARGET)
+	avr-objdump -h -S $< > $@
+
+ifeq ($(RCPROAM_ADPCM4),1)
+$(GAME).base.uze: $(GAME).hex
+	-$(UZEBIN_DIR)packrom $(GAME).hex $@ $(INFO)
+
+$(GAME).uze: $(GAME).base.uze ../audio/title.ad4 ../tools/append_m18_audio.py
+	python3 ../tools/append_m18_audio.py --uze $(GAME).base.uze --audio ../audio/title.ad4 --output $@
+else
+$(GAME).uze: $(GAME).hex
+	-$(UZEBIN_DIR)packrom $(GAME).hex $@ $(INFO)
+endif
+
+# Always use avr-libc's MCU-aware summary so Linux/WSL builds print the
+# traditional Uzebox memory report (Program/Data bytes and percentages).
+size: $(TARGET)
+	@echo
+	@avr-size -C --mcu=$(MCU) $(TARGET)
+	@echo "NOTE: Data above excludes the page-aligned compositor SRAM below (add it):"
+	@avr-size -A $(TARGET) | grep -E '^\.rcp_(aligned|palette)'
+
+adpcm4:
+	$(MAKE) clean
+	$(MAKE) RCPROAM_ADPCM4=1 RCPROAM_BUFFERED_AUDIO=0 all
+
+stock-audio:
+	$(MAKE) clean
+	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_BUFFERED_AUDIO=0 all
+
+video-only:
+	$(MAKE) clean
+	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_BUFFERED_AUDIO=0 all
+
+control128:
+	$(MAKE) clean
+	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_BUFFERED_AUDIO=0 RCPROAM_SPI_FLASH_TILES=0 RCPROAM_SPI_TILE_DIAG=0 RCPROAM_DIAG_240=0 all
+
+control240:
+	$(MAKE) clean
+	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_BUFFERED_AUDIO=0 RCPROAM_SPI_FLASH_TILES=0 RCPROAM_SPI_TILE_DIAG=0 RCPROAM_DIAG_240=1 all
+
+spi-ids:
+	$(MAKE) clean
+	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_BUFFERED_AUDIO=0 RCPROAM_SPI_FLASH_TILES=0 RCPROAM_SPI_TILE_DIAG=1 RCPROAM_DIAG_240=1 all
+
+spi-tiles:
+	$(MAKE) clean
+	$(MAKE) RCPROAM_ADPCM4=0 RCPROAM_BUFFERED_AUDIO=0 RCPROAM_SPI_FLASH_TILES=1 RCPROAM_SPI_TILE_DIAG=0 RCPROAM_DIAG_240=1 all
+
+validate:
+	python3 ../tools/validate_build_layout.py
+	python3 ../tools/validate_pass149_avr_immediates.py
+	python3 ../tools/validate_pass150_track_assets.py
+	python3 ../tools/validate_pass165_ram_chain_zero.py
+	python3 ../tools/validate_pass169_fresh_vsync.py
+	python3 ../tools/validate_pass222_asm_compositor.py
+	python3 ../tools/validate_pass210_diskio_microfat.py
+	python3 ../tools/validate_pass220_fused_adpcm_vram.py
+	python3 ../tools/validate_pass221_sync_vram_audio.py
+
+.PHONY: all clean size validate adpcm4 stock-audio video-only control128 control240 spi-ids spi-tiles
+clean:
+	-rm -rf *.o $(GAME).elf $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze $(GAME).base.uze $(GAME).map dep/*
+
+-include $(shell mkdir -p dep 2>/dev/null) $(wildcard dep/*)

@@ -1,0 +1,372 @@
+{
+  "rom_sha256": "b13c84e0f3c5f8ef614c5bcf972e22e263e5ae23932cf3ca1fc824ab81ef0987",
+  "release_checks_passed": true,
+  "native_production": {
+    "passed": true,
+    "rom_sha256": "b13c84e0f3c5f8ef614c5bcf972e22e263e5ae23932cf3ca1fc824ab81ef0987",
+    "program_crc32": 4292832430,
+    "startup_sp": 3837,
+    "initial_palette": [
+      0,
+      255,
+      7,
+      56,
+      192,
+      63,
+      248,
+      199
+    ],
+    "asset_loaded": 1,
+    "raster": [
+      {
+        "mode": 7,
+        "y": 72,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 7,
+        "y": 140,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 7,
+        "y": 207,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 8,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 36,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 63,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      }
+    ],
+    "scanlines": [
+      {
+        "row": 91,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1410,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 159,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1409,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 226,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1410,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 27,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 55,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 82,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      }
+    ],
+    "mailbox": {}
+  },
+  "native_diagnostic": {
+    "passed": true,
+    "rom_sha256": "d85b33b07becb7068404254bc809ab2c988f27d3a4cc4be4f15d0c747eaef71b",
+    "program_crc32": 1427796101,
+    "startup_sp": 3837,
+    "initial_palette": [
+      0,
+      255,
+      7,
+      56,
+      192,
+      63,
+      248,
+      199
+    ],
+    "asset_loaded": 0,
+    "raster": [
+      {
+        "mode": 7,
+        "y": 72,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 7,
+        "y": 140,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 7,
+        "y": 207,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 8,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 36,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 63,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      }
+    ],
+    "scanlines": [
+      {
+        "row": 91,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1410,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 159,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1409,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 226,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1410,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 27,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 55,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 82,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      }
+    ],
+    "mailbox": {
+      "unaligned_cell": true,
+      "last_cell": true,
+      "image_edge": true,
+      "invalid_image_atomic": true,
+      "mode_switch_retains_canvas": true
+    }
+  },
+  "server_preview": {
+    "home_commands": 14,
+    "picture_commands": 412,
+    "exact_image_lines": 192,
+    "transport": "mailbox injection; not a UART integration test"
+  },
+  "physical_hardware_tested": false,
+  "source_reproduction": {
+    "passed": true,
+    "rom_sha256": "b13c84e0f3c5f8ef614c5bcf972e22e263e5ae23932cf3ca1fc824ab81ef0987",
+    "bytes": 67072,
+    "command": "make -j2 all",
+    "same_program_and_dependency_bytes": true,
+    "current_project_files_verified": true,
+    "project_file_count": 96,
+    "project_files_sha256": {
+      "Makefile": "ca2f491022631b2d690a60ba0c3666c07cf5491469c297625e267d3b3e797d72",
+      "README.md": "ae1414da1f1c5c3034bcf2221424a8a4dda5af3af13f8c5ab782ae8d31302358",
+      "deployment/README.md": "3fd87c32c2157622e79a55d9c5fefc4c48429fd59a28f0a59af41907fcf0bf19",
+      "deployment/runtime_health.py": "9c7d02ff407a0c7f6eabc3009a39a4612df19baff2f6b53b998125207fa34a0c",
+      "deployment/test_upgrade.py": "675480d26b6ba8034aff804edebb65805a59d477dcda2905a589c1934293a6a1",
+      "deployment/upgrade.py": "d0ee1ca0a4dc47dcbed6734df784466f105b3945f5dd7f23bbf703384cdd95c5",
+      "firmware/assets.c": "4ac26fd3cbb7d27727c6cf8e6d14a1c1d7434f4adb60907500e2e86b0a9cd98b",
+      "firmware/assets.h": "11374dc13701cb8900e6968921a2283e2a1dd4c1946866616f8d521152e73ced",
+      "firmware/display.c": "9ba3f18b7b09cf9e85a8c97aa0da88fee521b50903da3a91515e77743e667ff8",
+      "firmware/display.h": "637638fe0bf102dab7f85f56b57ebd684cb357c88011a870f28813b476c4a1f1",
+      "firmware/font6x8.inc": "e3b60fd780ca2e419826ca1a4da12eb2c7f211fec406c93d7ea6f60ddb447bc7",
+      "firmware/link.c": "d9e002b0e000d8cec765fa5ec6b6cb5d7dc9916c50c29d5a7e97bc25341bc636",
+      "firmware/link.h": "7f5162a16a7e10c69f03ac2e5b4b0486417d0a8084667bc85ad2c128c6dca076",
+      "firmware/m74cfg.h": "67bc0d002a0ce940217263136dbcfafb54443ece572590e5482e7ed69260ebc3",
+      "firmware/main.c": "f87aa7b3db1a7f7cd0184f1dafa059ed2cf92f5101d02e5ff7e1d57fc22f55ca",
+      "firmware/protocol.c": "a137bbb5ce03f494f273b8509be15cfccaf344059533c404b5cc023b06d0e735",
+      "firmware/protocol.h": "1ce4ca671d9af459ebef0d59effe9127af3811d3c58dae59714c5de3d4a54a9f",
+      "firmware/release.h": "4c9a62e509842ed05b796de4780c9fd0e7679e6a900f1f0fedf8f11ca706d311",
+      "gameinfo.properties": "a27c627f9e6b63d112c3b028f2865cccceb18df17994790f7e85643de65d1f4c",
+      "integration/README.md": "bc873e8e2bbf258bfd4b521ead0ceec0682a079170e5aca0df647030d048d10d",
+      "integration/identity_contract.c": "aa6bbda6eb40a2b174e54c1d972a2c0f14e58a13f6d61cd6ef44ee5c7fac87cd",
+      "integration/manifest.json": "facb2d149b9e9729c6c87d52512a867f2dd2a9c13c884b42239d7cd10a8c7944",
+      "integration/prepare.py": "194a341c1cee99b6f2dfcefc09ca2c1c50b2784dda89552f95d828d7a0163dee",
+      "integration/room_contract.c": "a0560905a6a2e1ded72d3277672961b1d77e264e5bdc1ff4934809b7bf1136b9",
+      "integration/staged/uzenet-api/account_store.py": "e992c2a7b6d74be552ef8ad5bb063416c3730f716acbc332069654ec7d33f6df",
+      "integration/staged/uzenet-identity/uzenet-identity-server.c": "46f2f0f72ae098ea4d24955470ed7a9ca39a5b30edd3a39eaf0728309e4db9df",
+      "integration/staged/uzenet-identity/uzenet-permissions.h": "fec1a789b2c3ca25f09c680851066c8548ef3f3e6c1985b06c50d6df86f58d82",
+      "integration/staged/uzenet-room/uzenet-room-server.c": "8994c6dc88a8c137854dba6fbee1056299f0a8e8db4a2f8840123017d5f29ccf",
+      "integration/staged/uzenet-room/uzenet-room-server.h": "5f7ac4ba1b5d6bb8d601957ad07737d9c3a1a3353861f675398a39402119d317",
+      "integration/staged/uzenet-site/account.js": "5458ed880ea13d62d196c05b4b1db41fe2072feebe4acfbd76f229b3ed7cad6d",
+      "integration/staged/uzenet-site/admin/admin.js": "2bcb5d493aa54322078343f70ce42ae4b145a7b47057364fe0006e0d904ffdd1",
+      "official-rom.json": "442cacad640d161476d91e38d6c5c02581b2b98d9255c9fe0e8774c604d93dac",
+      "sdk/COPYING": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "sdk/PROVENANCE.md": "80956bacb3b3bef9f3ee2819fb697c09075ff2b385af47202ba1c99f6514b407",
+      "sdk/kernel/bootlib.h": "4b8613383021888bffabb953b9e935f12b14b5e848579051b9c0f10a75d48121",
+      "sdk/kernel/bootlib.s": "56c47bcc1aae6577aa388c6ef32888a53b9097dc0826ac0d38baabb21e68a8b3",
+      "sdk/kernel/browser_memory.x": "99bb2cd3ab0c988ab38c3df2b1dbdd0ca5a751d4a7c771ebb93bbc025d578a1a",
+      "sdk/kernel/data/logovoice.inc": "d9290427635a5f81d6bc68ebe82d74b001ee0988567720cec8729f1933130812",
+      "sdk/kernel/data/scrolltable.inc": "00f89d8472160ccbf5d307eff3340608f2f609ab10016a124ba8aca5bd55d91f",
+      "sdk/kernel/data/sounds.inc": "46808fdea5a1fef70985ca4fb125c53827495fe16c327e3ff0ef9a2d8d45c3d6",
+      "sdk/kernel/data/steptable.inc": "4bd5ee663d52dd68b27fc95e5d957af645142cf956fe4fdac0b25d33662781a5",
+      "sdk/kernel/defines.h": "3762ac6521227db05442ccea450a70a75c9e5390bb44e3b9e59dd8f4ba9b35e8",
+      "sdk/kernel/intro.h": "f29de12ebfd118de6ba489577ef0bec8705bb38b4d7062ccb170a55da333f0e4",
+      "sdk/kernel/kernel.h": "ee9cc2afb192bf6bb3e7e5ed7ae158a6edd90ae800af11a553dfafdaa8575e00",
+      "sdk/kernel/soundMixerInline.s": "e4c7279ecf47af21c0ab25803f8e2d2e3389b283ba157400bacab504caac3764",
+      "sdk/kernel/soundMixerVsync.s": "ab030a83a512dbcbfbeea820778b1a15658bbdc86570ce0bf1da7dfeee0ccc2f",
+      "sdk/kernel/spiram.h": "416f0b61bee8ee4b18099c479165e35d222260bdc8966871cd3a50d845bfbfd6",
+      "sdk/kernel/spiram.s": "614eda7420159dff11565f114184907d2c264ecb5a2d3319063b1a322f035bd0",
+      "sdk/kernel/uzebox.h": "5319636466c5797113f4a211f243527a30ad7c5095da35dfb197e1cfd649899c",
+      "sdk/kernel/uzeboxCore.c": "10395c23e6da3b0ca97845f206dc8df9b6fc63f9bff294640d65c7167d3d9221",
+      "sdk/kernel/uzeboxSoundEngine.c": "9f25fe12678bf487c2bad454fb95d8214aa2062bb1c9283566e8e10289c6ab14",
+      "sdk/kernel/uzeboxSoundEngineCore.s": "a60e79b9112c7c60a3c9f3d28e75dbbee3d2374be55b270bbd0b2c91f3bf47b0",
+      "sdk/kernel/uzeboxVideoEngine.c": "63e9557275590de4baf39d2a02b1e003bdd86efaf4b251898c7a23b5373a18fb",
+      "sdk/kernel/uzeboxVideoEngineCore.s": "cf02052e43cbc0b47ba85f153d7d14c99567d1108e76244a1b356a572d49e383",
+      "sdk/kernel/videoMode748/M748_Manual.rst": "b50bf98770330f03bd7a038cd66133bbb22b145ff80e39f79598b44f32798e5b",
+      "sdk/kernel/videoMode748/videoMode74.c": "bbe2332549b14b4af3ec1c6649be87f7b73e27af16dab044b8794ab2e8405042",
+      "sdk/kernel/videoMode748/videoMode74.def.h": "d8280c227d26564538d830062426979081897815f27e01951209876c578cd1c1",
+      "sdk/kernel/videoMode748/videoMode74.h": "9d6683241db99fea2230f425403893a7f2a20df26e5fc1aab30a68674aa3f261",
+      "sdk/kernel/videoMode748/videoMode74.s": "79c4fa2bffe3f4381751c6001cf58b1ae5947fa0ec18d1857cef03e797246ca2",
+      "sdk/kernel/videoMode748/videoMode74_m2.s": "bd6611e61c0aec8235a79f7fcb02d55f5d965f28b735c508f391705216589d50",
+      "sdk/kernel/videoMode748/videoMode74_m4.s": "f4bd946ca95011d17c70fb5324d56e99ef6243887d08f45a8ecfbad1997ebecd",
+      "sdk/kernel/videoMode748/videoMode74_m5.s": "286936e7a297c0e2c1c3742127d2d1daa1b438536a65572d66854116559fd01e",
+      "sdk/kernel/videoMode748/videoMode74_m67.s": "6481ffc4a7c1df8c318cd7a316cbd912ba0508a156b53402b69253b1d2c93635",
+      "sdk/kernel/videoMode748/videoMode74_scloop.s": "1e5a9ed014b3a68b527624ac07e0e9901c0f09e61ade9136386ac13a89db5de8",
+      "sdk/kernel/videoMode748/videoMode74_sprb_sr.s": "63e0b53e21f065a2a3ee03416f35b5b3f6362e1def077551c52bda2dc52700c0",
+      "sdk/kernel/videoMode748/videoMode74_sprite.s": "b47f32e5f733aa2c88784217d949c21ed01bf44087472226f15345f24797ca6f",
+      "sdk/kernel/videoMode748/videoMode74_sub.s": "70c4d796bc2bb7e855f3ac68d2e6b30ba1257f2670bdf5e1162f37b89d2c854d",
+      "server/README.md": "b25f517d35a400accacb1fcdc68270e893aae349932f4401ea5dae5a5ef9bd59",
+      "server/backends.py": "72e4967d839f2dbfb9820af8416d0285874512e5e442144ff255a42e8022247b",
+      "server/browser_helper.cjs": "8bce19c61d9629e66d5f4eeac4287ee54c723d554a3e040ccd9acb3fc773aaff",
+      "server/fetch.py": "c31bfc458dccd10b3e7a779dcc7bfefa27c43b11213600ce084b4402a1dcb383",
+      "server/package.json": "c1568c7ba84eef2c93399f72613ce0fda20289328ec9afd97daeea35595a0226",
+      "server/protocol.py": "9ac5e14386aef34494d318daba5429767d6709040c67b66d2e3dcb2cdcfc726d",
+      "server/requirements.txt": "570c9387510a35edf1e287600993944ebc8ee5af602c809cf00cd57e2b723779",
+      "server/server.py": "158b61efb38b253e722a89fa3ac8b61e068835e4515bc7eb9d1ff6377bd48554",
+      "server/test_client_bridge.c": "95f60474ad3222f72eedcad59c27d7f4a61178aa83f19177a41e8baf720f9905",
+      "server/test_client_integration.py": "10eca42f23dca880d4328e63921294441b0bc3aeacf543522b69665d4a5789cc",
+      "server/test_room_adapter.py": "3651863e158271586d4bd2b6594f1379517e740f8ce8aa5ae53a79f55da06bc3",
+      "server/test_server.py": "5a02fad201d8791a627bb2f43df24c6a920f38b3d13dea31c92b0abcc364808b",
+      "server/uzenet-web.service": "89e8b1ca1dd987e4a0c458d25cb42f316a76ff636e93f6e90307d89c8bf07921",
+      "tests/test_apply_shared.py": "942731ee0bccb0a5238deb6f5214b6349454ceee4ab8ed0815d11b99fcaa1297",
+      "tests/test_client.c": "a96b7a75d94ca3531e05c398983b5d8b8bc79a92d80ecde85b0e972c922382e4",
+      "tests/test_display.py": "31225650cff6f88a42d269dfee8128a9e865290f44748f889b976a127fee1352",
+      "tests/test_link.py": "912205e57b91f4129f2ee62e9b6dce607c5af4f02132616ff068db859671e1a8",
+      "tests/test_publication.py": "e668e3d960e33a70f50a814b0cb13f29f1f9a7828e742e0edc4da2f9931f0452",
+      "tests/test_release.py": "9a6783a8d422895eb59f49f43eba656dc676bfc2bf86e3195985e4ae11d600b3",
+      "tests/test_room_integration.py": "86217c1eb9636453e6d4226f8e3dd51ac0a3b63acad89b8fee36ab2bf13604e0",
+      "tools/apply_shared.py": "1219c66559a03e22f2cfa11fcde8606629623924a5b27da22e42e774ce79692d",
+      "tools/check_bundle.py": "94b99533b96de2c980091f478c72676a07128309801e38ec3da1c4eae5164a22",
+      "tools/config_stamp.py": "b78c696c6054ec60c74d9d5ce46fe72342ebd1331f21715ace6fc272408adbfd",
+      "tools/emulator_check.py": "033a876dc6e876468489620c7d95064800f468686ccba1bd3defd0bb1c3dd29e",
+      "tools/make_assets.py": "3daaf8eaa6e68e595b97708fcf210ef144578b8d84adcdb22390b835ccb78204",
+      "tools/packrom.cpp": "75c597e3c99f654243bb28b878ebc84a9950494a7ada5eb50a3d2bd289fc4294",
+      "tools/prepare_release.py": "2d0c9ede228b0d08e0799cb0dc16ed5f7f5076597809d5ee6e8b0bde88ed3a49",
+      "tools/publish_release.py": "c7ccbfef81d36bb4c76f2f5d7a2bfb3d6563ef8efd7e012faa9935d769fe5dd1",
+      "tools/uzenet_rom_metadata.py": "9dc9a8495ee2cdabcc9368393b14a473c2f5cbeb14c282bee3e8be003f3b79eb"
+    }
+  }
+}

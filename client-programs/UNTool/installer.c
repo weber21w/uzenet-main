@@ -18,12 +18,13 @@ static PGM_P rec_text_P(EspRecoveryResult r){
         "OK\0Failed\0E01 ROM sync failed\0SD file failed\0"
         "E04 Flash begin failed\0E05 Flash data failed\0E06 Flash end failed\0"
         "Failed\0E08 Bad firmware\0E07 WiFi failed\0"
-        "E02 Unknown flash ID\0No transfer buffer\0Cancelled; flash unchanged";
+        "E02 Unknown flash ID\0No transfer buffer\0Cancelled; flash unchanged\0"
+        "E13 Flash checksum differs from bundle";
     if(r==ESP_REC_FLASH_ID_FAIL)return esp_recovery_report.id_read?PSTR("Unsupported flash capacity"):PSTR("Flash ID read failed");
     if(r==ESP_REC_FLASH_DATA_FAIL && EspRomLastError()==ESP_ROM_SOURCE_ERROR)return PSTR("SD image seek/read failed during transfer");
     if(r==ESP_REC_FILE_FAIL && EspRecoveryLastFwCheck()!=ESP_FW_OK)
         return EspFwCheckText_P(EspRecoveryLastFwCheck());
-    return FlashText(text,(unsigned)r,12);
+    return FlashText(text,(unsigned)r,13);
 }
 static void progress_log(const char* msg,u16 cur,u16 total){
     UiProgressStats(cur,total);
@@ -209,15 +210,17 @@ void InstallerRun(void){if(do_flash_only())EspToolLaunch(ESP_TOOL_WIFI);}
 
 void InstallerUpdateAppRun(void){
     UiClear();
-    UI_PRINT(2,2,"Update ESP application");
-    UI_PRINT(2,5,"Keeps WiFi and certificate");
-    UI_PRINT(2,7,"Requires matching device layout");
+    UI_PRINT(2,2,"Update UzeNet firmware (keep setup)");
+    UI_PRINT(2,5,"Installs the UzeNet firmware bundled in this UN_TOOL");
+    UI_PRINT(2,6,"Keeps your WiFi settings and certificate");
+    UI_PRINT(2,7,"Needs UzeNet firmware already installed (same layout)");
+    UI_PRINT(2,8,"Takes about 2 minutes; no network needed");
     UI_PRINT(2,10,"(A)[1] Update  (B)[2] Cancel");
     if(InputChooseAB()&BTN_B)return;
     esp_time_enabled=0;esp_time_utc[0]=0;
     if(!EspBootFlash()){UiLogWait();return;}
     UiProgressBegin();
-    u8 result=EspAppUpdateFromSd(progress_log,UiProgressWorkspace());
+    u8 result=EspAppUpdateFromBundle(progress_log,UiProgressWorkspace());
     UiProgressEnd();
     if(!result){
         u8 verified=EspBootNormal() && EspAtFirmwareCurrent() && EspAppUpdateVerifyBuild();
@@ -232,4 +235,7 @@ void InstallerUpdateAppRun(void){
     }
     esp_time_enabled=0;
     UiLogWait();
+    /* Updated: the MAIN SCREEN re-checks the link and the next setup step.
+     * A failure returns to Tools, where the ROM tools are. */
+    if(!result)EspToolLaunch(ESP_TOOL_HOME);
 }

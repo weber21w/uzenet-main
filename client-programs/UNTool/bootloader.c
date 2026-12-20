@@ -48,6 +48,7 @@ void __attribute__((noinline)) EspBootloaderUpgrade(void){
         UI_LOG_ADD("Install BL5 separately for this loader");UiLogWait();return;
     }
     UI_LOG_ADD("Open bundled BootJacker?");
+    UI_LOG_ADD("Installs bootloader V5 or V6 (UzeNet)");
     UI_LOG_ADD("It checks hardware before writing");
     UI_LOG_ADD("Install needs START+A for 3 seconds");
     UI_LOG_ADD("Keep power on during installation");
@@ -55,5 +56,7 @@ void __attribute__((noinline)) EspBootloaderUpgrade(void){
     if(InputChooseAB()&BTN_B)return;
     UI_LOG_CLEAR("Checking bundled BootJacker...");
     if(!EspBootjackerValid()){UI_LOG_ADD("BootJacker missing or corrupt");UiLogWait();return;}
-    if(!EspSdBootAt(ESP_BOOTJACKER_OFFSET,0)){UI_LOG_ADD("Could not load BootJacker");UiLogWait();}
+    /* ESP_TOOL_RETURN in the tool marker tells BootJacker it was started
+     * here: it offers B to load UN_TOOL, which resumes at Tools. */
+    if(!EspSdBootAt(ESP_BOOTJACKER_OFFSET,ESP_TOOL_RETURN)){UI_LOG_ADD("Could not load BootJacker");UiLogWait();}
 }

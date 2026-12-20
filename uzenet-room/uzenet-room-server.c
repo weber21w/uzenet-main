@@ -1905,6 +1905,11 @@ static void svc_route_to_clients(uint16_t uid, uint8_t tunnel_id, const uint8_t 
 	if(len == 0)
 		return;
 
+	/* Browser output is private and bounded by the AVR reply buffer. */
+	if(tunnel_id == TUNNEL_WEB_BROWSER &&
+	   (uid == ROOM_SVC_UID_BROADCAST || uid == 0xffff ||
+	    len > ROOM_WEB_BROWSER_MAX_PAYLOAD)) return;
+
 	if(len > ROOM_MAX_FRAME_PAYLOAD){
 		/* Drop oversize; service should chunk itself */
 		syslog(LOG_WARNING, "room: svc->client oversize tid=%u len=%u dropped", tunnel_id, (unsigned)len);
@@ -1929,6 +1934,9 @@ static void svc_route_to_clients(uint16_t uid, uint8_t tunnel_id, const uint8_t 
 			if(c->fd < 0) continue;
 			if((uint16_t)c->ident.user_id != uid) continue;
 			if(tunnel_id == TUNNEL_UNOS && !(c->ident.permissions & UZ_PERM_SSH_USE)) continue;
+			if(tunnel_id == TUNNEL_WEB_BROWSER &&
+			   (c->ident.permissions & (UZ_PERM_ROOM_USE | UZ_PERM_BROWSER_USE)) !=
+			   (UZ_PERM_ROOM_USE | UZ_PERM_BROWSER_USE)) continue;
 			queue_tunnel_locked(c, (int)tunnel_id, data, (int)len);
 		}
 	}
@@ -2801,7 +2809,9 @@ static int do_login_and_probe(client_t *c){
 	   tail[12] != UN_CMD_CHECK_RSVP) goto fail;
 	const uint8_t *rom8 = &tail[1];
 	uint8_t mode = tail[13];
-	c->tcp_gameplay = (mode & PROBE_MODE_TCP_GAMEPLAY) ? 1 : 0;
+	/* Browser identifies the cartridge without entering game admission. */
+	const int web_browser = !memcmp(rom8, "UZWEB001", 8);
+	c->tcp_gameplay = !web_browser && (mode & PROBE_MODE_TCP_GAMEPLAY) ? 1 : 0;
 	memcpy(c->rom8, rom8, sizeof(c->rom8));
 	room_game_profile_t gp = room_game_profile_for_rom(c->rom8);
 	c->game_profile = gp.id;
@@ -2810,7 +2820,8 @@ static int do_login_and_probe(client_t *c){
 	uint8_t rsvp_id = 0;
 	uint8_t token[8];
 	token8_zero(token);
-	rsvp_pick_for_probe(uid, rom8, mode, client_index, &rsvp_id, token);
+	if(!web_browser)
+		rsvp_pick_for_probe(uid, rom8, mode, client_index, &rsvp_id, token);
 	c->rsvp_id = rsvp_id;
 
 	if(c->tcp_gameplay && gp.seat_beacon){
@@ -2844,6 +2855,7 @@ static uint32_t tunnel_permission_bit(int tunnel_id){
 		case TUNNEL_ELO: return UZ_PERM_SCORES_SUBMIT;
 		case TUNNEL_FUJINET: return UZ_PERM_GAMEPLAY_USE;
 		case TUNNEL_UNOS: return UZ_PERM_SSH_USE;
+		case TUNNEL_WEB_BROWSER: return UZ_PERM_BROWSER_USE;
 		default: return 0;
 	}
 }
@@ -3327,8 +3339,13 @@ static int tcp_stash_parse(client_t *c, int client_index){
             }
 #endif
 			uint32_t required_permission = tunnel_permission_bit(tid);
+			int authorized = required_permission &&
+			    (c->ident.permissions & required_permission) &&
+			    (tid != TUNNEL_WEB_BROWSER ||
+			     ((c->ident.permissions & UZ_PERM_ROOM_USE) &&
+			      len <= ROOM_WEB_BROWSER_MAX_PAYLOAD));
 			char audit_op[64];snprintf(audit_op,sizeof(audit_op),"tunnel=%d bytes=%u opcode=%u",tid,len,len?c->rx_stash[p+2]:0);
-			ua_event("room.tunnel_request","operation",audit_op,!!(c->ident.permissions & required_permission));
+			ua_event("room.tunnel_request","operation",audit_op,authorized);
 
             /* Check/install replies belong to this device, not all connections
              * sharing the UID used by the legacy ROM sidecar. */
@@ -3339,8 +3356,7 @@ static int tcp_stash_parse(client_t *c, int client_index){
                 continue;
             }
 
-			if(required_permission &&
-			   (c->ident.permissions & required_permission)){
+			if(authorized){
 				room_radio_batch_command(c,tid,&c->rx_stash[p+2],len);
 				/* Authorized local hook. */
 				dispatch_tunnel_data(client_index, tid,

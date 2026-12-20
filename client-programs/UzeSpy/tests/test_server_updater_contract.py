@@ -38,5 +38,8 @@ assert "#define RU_CMD_CHECK            0x01u" in client_c
 assert "#define RU_CMD_CATALOG          0x02u" in client_c
 assert "#define RU_CMD_GET              0x03u" in client_c
 assert "TUNNEL_UPDATER" in room_text and "5" in room_text
+assert val("UZENET_ROMS_GET_BYTES") == 25
+assert val("UZENET_ROMS_MAX_ENTRIES") == 512
+assert "#define US_ROM_MAX_ENTRIES 512u" in client_h
 assert val("UZENET_ROMS_MAX_TRANSFER") >= 16777216
 print("PASS: updater command/constants contract (wire and transfers covered by runtime tests)")

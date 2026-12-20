@@ -1,0 +1,21 @@
+Megatris AI16r6 - conventional reachability + Tetris priority + trainer v3
+=========================================================================
+
+- First and second ply now reject direct-drop placements that the piece cannot
+  actually reach by ordinary play. The planner simulates two conservative paths:
+  rotate then slide, or slide then rotate, including the game's existing kicks.
+- The simulator starts from the live falling state for the current piece and from
+  normal spawn for HOLD / projected next pieces. It rejects paths that require a
+  tuck below the straight-drop landing. T-spin/tuck search remains intentionally out.
+- Before every CPU input the completed target is revalidated from the live falling
+  state. If gravity made it unreachable, the CPU replans immediately instead of
+  pushing into a blocking tower until lock. Rotate-first and move-first are both
+  checked, and the alternate route can be used immediately.
+- If ANY reachable first-ply Tetris exists (current piece or HOLD), non-Tetris moves
+  are removed from the beam. Two-ply scoring only chooses among the reachable
+  Tetrises. This makes an available Tetris an unconditional immediate priority.
+- Genetic trainer EEPROM schema bumped from v2 to v3 because reachability changes
+  the fitness landscape. Old v2 champions are ignored and training restarts from
+  the 66-gene surface-aware defaults.
+- Trainer still runs champion versus one-gene mutant in mirrored matches and remains
+  completely silent (MIXER_TYPE_NULL).

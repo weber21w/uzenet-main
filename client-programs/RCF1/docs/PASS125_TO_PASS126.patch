@@ -1,0 +1,281 @@
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp125_inspect/RcProAm/README.md /mnt/data/rcp126_work/README.md
+--- /mnt/data/rcp125_inspect/RcProAm/README.md	2026-09-29 03:07:08.000000000 +0000
++++ /mnt/data/rcp126_work/README.md	2026-09-29 03:32:59.137528870 +0000
+@@ -64,3 +64,10 @@
+ 
+ This checks the standard directory/build wiring.  Pass123's deeper cycle and
+ linked-AVR audit remains documented under `docs/`.
++
++## Pass 126 hardware-startup fix
++
++Pass126 gates full-frame takeover at VSYNC and aligns the first private HSync to
++the next normal line boundary. It also emits a blank tail HSync and clears stale
++Timer1 flags before returning to the stock kernel. See
++`docs/PASS126_FRAME_TAKEOVER_FIX.md`.
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp125_inspect/RcProAm/RcProAm.c /mnt/data/rcp126_work/RcProAm.c
+--- /mnt/data/rcp125_inspect/RcProAm/RcProAm.c	2026-09-29 03:00:12.000000000 +0000
++++ /mnt/data/rcp126_work/RcProAm.c	2026-09-29 03:32:45.554192580 +0000
+@@ -1,4 +1,5 @@
+ #include <avr/pgmspace.h>
++#include <avr/io.h>
+ #include <uzebox.h>
+ #include <spiram.h>
+ #include "rcproam_spivram_mode.h"
+@@ -90,11 +91,16 @@
+     RcProAmVmSetReady(0);
+ 
+     if(!SpiRamInit()){
+-        /* No SPI RAM: leave the custom raster disabled. Sync remains valid. */
++        /* Solid red means SPI RAM detection failed before raster takeover. */
++        DDRC=0xff;
++        PORTC=0x07;
+         for(;;){}
+     }
+ 
+     if(!RcProAmVmSetMap(0,TEST_MAP_W,TEST_MAP_H)){
++        /* Solid green means the logical VRAM geometry was rejected. */
++        DDRC=0xff;
++        PORTC=0x38;
+         for(;;){}
+     }
+ 
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp125_inspect/RcProAm/docs/PASS126_FRAME_TAKEOVER_FIX.md /mnt/data/rcp126_work/docs/PASS126_FRAME_TAKEOVER_FIX.md
+--- /mnt/data/rcp125_inspect/RcProAm/docs/PASS126_FRAME_TAKEOVER_FIX.md	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/rcp126_work/docs/PASS126_FRAME_TAKEOVER_FIX.md	2026-09-29 03:32:45.701704843 +0000
+@@ -0,0 +1,35 @@
++# Pass 126 - frame takeover / Timer1 return fix
++
++Hardware symptom from pass125: a brief patch of random colored squares in the
++lower part of the screen followed by black video.
++
++Two stock-kernel integration bugs were responsible:
++
++1. `rcproam_vm_ready` could become true halfway through a visible field. Since
++   the kernel calls VMODE_FUNC on every candidate render line until a full-frame
++   mode takes over, pass125 could start its 224-line private raster from an
++   arbitrary late scanline. Pass126 adds `rcproam_vm_takeover_pending`, armed
++   only by `VideoModeVsync()`, so takeover can begin only on the first VMODE
++   call of a new field.
++
++2. The kernel has already generated the takeover line HSync before calling
++   VMODE_FUNC at about TCNT1=0x234. Pass125 immediately generated another CBI,
++   hundreds of clocks too early. Pass126 uses the takeover line for frame-state
++   priming and a fixed 1276-cycle alignment wait, placing the first private CBI
++   at the next line's normal TCNT1=0x68 HSync point.
++
++The steady private raster is still 224 lines at 1820 clocks/line. After the last
++rendered line, the one-cycle-short final BRNE is balanced with NOP and a blank
++tail HSync is generated at the exact next line boundary. This creates cleanup
++space. `sync_pulse` is bulk-decremented by 225 (224 rendered + 1 tail; the outer
++kernel already counted the takeover line), and stale Timer1 compare/overflow
++flags are cleared before returning so RETI cannot immediately re-enter COMPA at
++an arbitrary horizontal phase.
++
++The redundant VM_FRAME_PUSH/POP is no longer used: the stock kernel has already
++saved r1-r29 and the ISR prologue has saved r30/r31 before VMODE_FUNC.
++
++Smoke-test diagnostics were also added:
++- solid red: SpiRamInit() failed
++- solid green: map geometry setup failed
++- otherwise the SPI-VRAM test raster should take over on the next VSYNC.
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp125_inspect/RcProAm/tools/validate_build_layout.py /mnt/data/rcp126_work/tools/validate_build_layout.py
+--- /mnt/data/rcp125_inspect/RcProAm/tools/validate_build_layout.py	2026-09-29 03:07:08.000000000 +0000
++++ /mnt/data/rcp126_work/tools/validate_build_layout.py	2026-09-29 03:33:29.998452088 +0000
+@@ -17,8 +17,11 @@
+     'stock sound core is not linked': 'uzeboxSoundEngineCore.o' not in re.search(r'OBJECTS\s*=.*?(?:\n\n|\Z)',mk,re.S).group(0),
+     'MegaBomber ADPCM4 mixer is linked': 'soundMixerSpiRamAdpcm4Vram.o' in mk,
+     'SPI RAM assembly is linked': 'spiram.o' in mk,
+-    'ready gate protects startup': 'rcproam_vm_ready' in glue and 'brne .Lrcp_ready' in glue,
+-    'CBI uses I/O-space SYNC_PORT address': glue.count('cbi  _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN') == 2 and 'cbi  SYNC_PORT,SYNC_PIN' not in glue,
++    'VSYNC takeover gate protects startup': 'rcproam_vm_takeover_pending' in glue and 'breq .Lrcp_return' in glue,
++    'CBI uses I/O-space SYNC_PORT address': glue.count('cbi  _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN') >= 3 and 'cbi  SYNC_PORT,SYNC_PIN' not in glue,
++    'first private HSync is line-aligned': '#define RCPROAM_VM_FIRST_ALIGN_WAIT 1276' in glue and 'WAIT r18,RCPROAM_VM_FIRST_ALIGN_WAIT' in glue,
++    'blank tail HSync exists': 'call update_sound' in glue and '#define RCPROAM_VM_MANUAL_HSYNCS (RCPROAM_VM_VISIBLE_LINES + 1)' in glue,
++    'stale Timer1 flags cleared': '_SFR_MEM_ADDR(TIFR1)' in glue and 'OCF1A' in glue and 'OCF1B' in glue and 'TOV1' in glue,
+     'smoke-test main exists': (ROOT/'RcProAm.c').is_file(),
+     'gameinfo requests SPI RAM': 'spiram=2' in (ROOT/'gameinfo.properties').read_text(),
+ }
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp125_inspect/RcProAm/videoModeRcProAm/videoMode.c /mnt/data/rcp126_work/videoModeRcProAm/videoMode.c
+--- /mnt/data/rcp125_inspect/RcProAm/videoModeRcProAm/videoMode.c	2026-09-29 02:59:35.000000000 +0000
++++ /mnt/data/rcp126_work/videoModeRcProAm/videoMode.c	2026-09-29 03:32:45.553829635 +0000
+@@ -6,6 +6,7 @@
+ #include "videoMode.h"
+ 
+ volatile uint8_t rcproam_vm_ready;
++volatile uint8_t rcproam_vm_takeover_pending;
+ static uint8_t font_tile_index;
+ 
+ /* ADPCM state supplied by audio/adpcm4_runtime_stub.c. */
+@@ -17,6 +18,7 @@
+ 
+ void InitializeVideoMode(void){
+     rcproam_vm_ready=0;
++    rcproam_vm_takeover_pending=0;
+     font_tile_index=0;
+     RcProAmVmResetRamTiles();
+ 
+@@ -31,9 +33,10 @@
+ }
+ 
+ void VideoModeVsync(void){
+-    /* No SPI work here: the kernel permits re-entrant sync interrupts while
+-     * this callback runs.  Commit map/camera state explicitly while the mode
+-     * is disabled instead. */
++    /* Arm full-frame takeover only at a real VSYNC boundary.  main() can set
++     * rcproam_vm_ready at any time, but the assembly renderer must never begin
++     * its 224-line ownership in the middle of the current visible field. */
++    rcproam_vm_takeover_pending=rcproam_vm_ready;
+ }
+ 
+ void DisplayLogo(void){
+@@ -49,6 +52,7 @@
+ 
+ void RcProAmVmSetReady(uint8_t ready){
+     rcproam_vm_ready=(ready!=0);
++    if(!ready) rcproam_vm_takeover_pending=0;
+ }
+ 
+ void RcProAmVmCommit(void){
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp125_inspect/RcProAm/videoModeRcProAm/videoMode.h /mnt/data/rcp126_work/videoModeRcProAm/videoMode.h
+--- /mnt/data/rcp125_inspect/RcProAm/videoModeRcProAm/videoMode.h	2026-09-29 02:59:35.000000000 +0000
++++ /mnt/data/rcp126_work/videoModeRcProAm/videoMode.h	2026-09-29 03:32:45.553899892 +0000
+@@ -2,6 +2,7 @@
+ #include <stdint.h>
+ 
+ extern volatile uint8_t rcproam_vm_ready;
++extern volatile uint8_t rcproam_vm_takeover_pending;
+ 
+ void InitializeVideoMode(void);
+ void VideoModeVsync(void);
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' /mnt/data/rcp125_inspect/RcProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s /mnt/data/rcp126_work/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s
+--- /mnt/data/rcp125_inspect/RcProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-09-29 03:06:29.000000000 +0000
++++ /mnt/data/rcp126_work/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-09-29 03:32:45.553658282 +0000
+@@ -23,6 +23,8 @@
+ .extern rcproam_vm_render_scanline_hot
+ .extern sync_pulse
+ .extern rcproam_vm_ready
++.extern rcproam_vm_takeover_pending
++.extern update_sound
+ 
+ .section .bss
+ rcproam_vm_lines_left: .space 1
+@@ -118,39 +120,51 @@
+     sts  sync_pulse,ZL
+     ret
+ 
+-/* Visible-frame driver. This is intentionally small: the renderer itself and
+- * custom mixer consume essentially the complete scanline.  The line loop adds
+- * no per-line C calls, address arithmetic or RAM-tile traversal.
++/* Visible-frame driver.
+  *
+- * The exact first-line phase trim remains a build constant. The standalone
+- * AVR audit proves syntax/branch reach and hot-path instruction shape, but the
+- * final trim depends on the linked Uzebox kernel and hardware pixel placement.
+- * The steady-state line path is final-linked and audited at exactly 1820 cycles in pass123. */
++ * IMPORTANT KERNEL CONTRACT:
++ * The stock TIMER1_COMPA ISR has already generated one HSync and called the
++ * ordinary update_sound before it CALLs VMODE_FUNC at TCNT1 ~= 0x234.  A
++ * full-frame mode must therefore use the remainder of that takeover line for
++ * setup, align its first manual HSync to the following physical line, then own
++ * the raster until it is ready to return control to the kernel.
++ *
++ * rcproam_vm_takeover_pending is armed only from VideoModeVsync().  This is
++ * deliberately separate from rcproam_vm_ready: main() may finish SPI setup in
++ * the middle of a visible field.  Starting the full-frame loop on that next
++ * arbitrary VMODE call was the pass125 "bottom quarter, then black" failure.
++ */
++#ifndef RCPROAM_VM_FIRST_ALIGN_WAIT
++/* Stock kernel enters VMODE_FUNC at about TCNT1=0x234.  The ready/pending
++ * gate + frame prime + line-count seed consume 84 cycles before this WAIT.
++ * 1276 then places the first manual CBI at the following line's 0x68 HSync
++ * point: 1820 - 0x234 + 0x68 - 84 = 1276. */
++#define RCPROAM_VM_FIRST_ALIGN_WAIT 1276
++#endif
++
++#define RCPROAM_VM_MANUAL_HSYNCS (RCPROAM_VM_VISIBLE_LINES + 1)
++
+ sub_video_mode_rcproam:
+-    /* Before main() has populated SPI VRAM, fall back to the stock kernel
+-     * one-line path.  The kernel will call us again on the next render line. */
+-    lds  r16,rcproam_vm_ready
++    /* VMODE_FUNC is called for every candidate render line while the normal
++     * kernel owns the frame.  Only the first call after a VSYNC-arm may take
++     * over the remainder of the field. */
++    lds  r16,rcproam_vm_takeover_pending
+     tst  r16
+-    brne .Lrcp_ready
+-    ret
+-.Lrcp_ready:
+-    VM_FRAME_PUSH
++    breq .Lrcp_return
++
+     clr  r1
++    sts  rcproam_vm_takeover_pending,r1
+     call rcproam_vm_prime_frame_start
+ 
+-#if RCPROAM_VM_FIRST_LINE_PAD > 0
+-    .rept RCPROAM_VM_FIRST_LINE_PAD
+-    nop
+-    .endr
+-#endif
+-
+     ldi  r19,RCPROAM_VM_VISIBLE_LINES
+     sts  rcproam_vm_lines_left,r19
++
++    /* Consume the remainder of the kernel's takeover line.  Unlike pass125,
++     * the first manual CBI is therefore at the NEXT normal HSync location,
++     * not hundreds of cycles early in the current line. */
++    WAIT r18,RCPROAM_VM_FIRST_ALIGN_WAIT
++
+ .Lrcp_line:
+-    /* The visible mode generates HSync manually.  Do NOT touch sync_pulse
+-     * here: stock scrolling Mode 3 likewise accounts for its manual lines in
+-     * one bulk subtraction after the raster.  Removing that 5-cycle per-line
+-     * SRAM update is required for the exact 1820-cycle steady-state line. */
+     cbi  _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
+     ldi  ZL,2
+     rjmp .
+@@ -158,19 +172,37 @@
+     rcall rcproam_vm_render_scanline_hot
+ 
+     /* Seven-cycle taken line counter: LDS2 + DEC1 + STS2 + BRNE2.
+-     * Together with the 9-cycle renderer epilogue this consumes the complete
+-     * 16-cycle right porch left by the 240x6 raster. */
++     * Together with the 9-cycle renderer epilogue this keeps each rendered
++     * CBI-to-CBI interval exactly 1820 clocks. */
+     lds  r19,rcproam_vm_lines_left
+     dec  r19
+     sts  rcproam_vm_lines_left,r19
+     brne .Lrcp_line
+ 
+-    /* Account for the manually generated visible lines in one shot, exactly
+-     * as scrolling Mode 3 does after its direct HSync renderer. */
++    /* BRNE-not-taken is one cycle shorter than the steady path.  One NOP lands
++     * exactly where the next loop CBI would have occurred.  Emit a final blank
++     * HSync there using the ordinary mixer ABI; this gives us a whole blank
++     * line for cleanup and mirrors the tail used by stock full-frame modes. */
++    nop
++    cbi  _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
++    ldi  ZL,2
++    rjmp .
++    call update_sound
++
++    /* The outer kernel already decremented sync_pulse once on the takeover
++     * line.  We manually generated 224 rendered HSyncs plus this one tail
++     * HSync, so account for exactly 225 additional physical lines. */
+     lds  r20,sync_pulse
+-    subi r20,RCPROAM_VM_VISIBLE_LINES
++    subi r20,RCPROAM_VM_MANUAL_HSYNCS
+     sts  sync_pulse,r20
+ 
++    /* Timer1 has continued running in CTC mode while global interrupts were
++     * masked by the outer ISR.  OCF1A is therefore stale.  Clear all Timer1
++     * pending flags now, during the blank tail line, so RETI cannot
++     * immediately re-enter the ISR at an arbitrary horizontal phase. */
++    ldi  r20,(1<<OCF1A)|(1<<OCF1B)|(1<<TOV1)
++    sts  _SFR_MEM_ADDR(TIFR1),r20
++
+     clr  r1
+-    VM_FRAME_POP
++.Lrcp_return:
+     ret

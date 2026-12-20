@@ -1,0 +1,58 @@
+# Sprite-first Mode 13 variant. All runtime sources are AVR assembly.
+.DEFAULT_GOAL := all
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+PY65_PATH ?= $(UZEBOX_ROOT)/demos/Gauntlet/build/python
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+.NOTPARALLEL:
+.PHONY: all test cadence-test tiles-test data-test cache-test alpha-test work-test ppu-test oam-test graphics-test profile palette-audit summary rgb-test rgb-peak-test rgb-background-test
+all:
+	$(PYTHON) -B ../tools/build_frame_native.py --ram13 --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+tiles-test:
+	$(PYTHON) -B ../tools/check_ram13.py --jobs --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) -B ../tools/audit_attack_tiles.py --require-fit --py65-path "$(PY65_PATH)" --emulator "$(EMULATOR)"
+data-test:
+	$(PYTHON) -B ../tools/check_source_data.py --frame --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+alpha-test:
+	$(PYTHON) -B ../tools/check_ram13_alpha.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) -B ../tools/check_ram13_pairs.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+rgb-test:
+	$(PYTHON) -B ../tools/check_rgb_blit.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+rgb-peak-test: rgb-test
+	$(PYTHON) -B ../tools/audit_rgb_tile_demand.py
+	$(PYTHON) -B ../tools/capture_rgb_peak.py
+	$(PYTHON) -B ../tools/check_rgb_peak.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+rgb-background-test: rgb-test
+	$(PYTHON) -B ../tools/audit_rgb_tile_demand.py
+	$(PYTHON) -B ../tools/capture_rgb_peak.py
+	$(PYTHON) -B ../tools/check_rgb_background.py --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) -B ../tools/check_rgb_pixel_pipeline.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+cache-test:
+	$(PYTHON) -B ../tools/check_frame_cache.py --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) -B ../tools/check_room_cache.py --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+test: all
+	$(PYTHON) -B ../tools/check_frame_live.py --ram13 --frames 120 --session --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+cadence-test: all
+	$(PYTHON) -B ../tools/check_frame_live.py --ram13 --frames 120 --session --require-cadence --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+work-test: all
+	$(PYTHON) -B ../tools/check_frame_work.py --ram13 --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+ppu-test:
+	$(PYTHON) -B ../tools/check_ppu.py --frame-bulk --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+	$(PYTHON) -B ../tools/check_attribute_cache.py --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+oam-test:
+	$(PYTHON) -B ../tools/check_oam_publish.py --frame-bulk --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+	$(PYTHON) -B ../tools/check_oam_sequence.py --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+	$(PYTHON) -B ../tools/check_oam_sequence.py --pingpong --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+graphics-test:
+	$(PYTHON) -B ../tools/check_graphics.py --frame-batch --ram13-batch --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"
+profile: all
+	$(PYTHON) -B ../tools/profile_frame_native.py --ram13 --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) -B ../tools/profile_frame_update.py --ram13 --index 5 --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+	$(PYTHON) -B ../tools/profile_frame_spi.py --ram13 --phase game --tag room-cache --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)"
+palette-audit:
+	$(PYTHON) -B ../tools/audit_band_palettes.py --py65-path "$(PY65_PATH)"
+summary:
+	$(PYTHON) -B ../tools/ram13_evidence.py

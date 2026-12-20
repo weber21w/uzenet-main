@@ -1,0 +1,69 @@
+{
+  "host": "uzenet.us",
+  "verified_at": "2026-12-14T09:23:12.994Z",
+  "status": "active-and-publicly-verified",
+  "release": "/opt/uzenet/releases/uzebrowser-20261214-build2",
+  "upload_stage": "/home/ubuntu/releases/uzebrowser-20261214-build2-stage",
+  "payload_sha256": "f9789aae792c24f4a9ca7a2523ea7ddce9731bd9c8422c89130731c98db82940",
+  "preview": "https://uzenet.us/try/browser/",
+  "rom": {
+    "id": 40,
+    "room_rom_id": "UZWEB001",
+    "build": 2,
+    "version": "0.1.1",
+    "bytes": 67072,
+    "sha256": "b752042f66b62f7c2d7281b6eb895025575b510168e3ab278cc2fb5f629d1f30",
+    "download": "https://uzenet.us/api/roms/40/download"
+  },
+  "source_archive_sha256": "ca42e8de484e1442559e02286923895bc00f5946ad888ddc79e118e06e16c62a",
+  "frontend_assets_sha256": {
+    "index.html": "57f9a88ee7c3cde3b3b1a07b6fde38a31d0d42ad38a3ef5439b4d8b5df0d806c",
+    "app.js": "d0614d73882f465a26608e104d3b73931178de6c34f7b892a80ac7607084a140",
+    "uzenet.js": "be23efbd6fb15c6e09f170c610ea6087afce740e62ffee8b35104a625c1f5eb9",
+    "cuzebox.js": "c132c479fe09219fbb0ad388cf6f7e54250e50492814015443698c874779ee7d",
+    "cuzebox.wasm": "e627871bba6364628bc9bd65714f356b43ab843acab56152245b4cb808d11cf3",
+    "build.json": "85ad9bcd2b7605b849c8cc83c9e0221be75d2aa04f6e5b257e0fccc913713d7f",
+    "source.tar.gz": "fa7142eb6a1f97e29c8c3c3982b67965f3c06ccd56fd7a81163b4ffaba620415",
+    "frontend-source.tar.gz": "01076e1ee4e6bbb1f035152c595b5878fc05d58fb0576cc2e07e1c60313477b5"
+  },
+  "restarted": [
+    "uzenet-web",
+    "uzenet-browser"
+  ],
+  "also_verified_active": [
+    "uzenet-room",
+    "uzenet-identity",
+    "uzenet-api",
+    "uzenet-radio",
+    "uzenet-unos",
+    "caddy"
+  ],
+  "retained_official_builds": [
+    1,
+    2
+  ],
+  "browser": {
+    "protocol": "uzeweb-v1",
+    "tunnel": 11,
+    "required_permissions": [
+      "room.use",
+      "browser.use"
+    ],
+    "chromium_sandbox": true,
+    "memory_limit_bytes": 536870912,
+    "restarts_at_verification": 0
+  },
+  "checks": [
+    "Actual AVR boot, appended assets, both raster modes and 1820-clock sampled scanlines",
+    "Real WASM/AVR through disposable signed-in bridge, Identity and TLS Room",
+    "All 13824 picture bytes compared with actual SPI RAM and real gamepad HTTPS navigation",
+    "Regular account without SSH; guest, missing permission, CSRF, origin and unrelated-channel rejection",
+    "Production service-account Chromium, JavaScript, image encoding, public HTTPS and Room socket canary",
+    "Public actual WASM/AVR, complete ROM, all eight pinned preview assets and isolated storage",
+    "Public sign-in gate and deployed bridge guest rejection",
+    "Public ROM catalog, complete padded ROM, 13 release asset hashes, preview card and retained history"
+  ],
+  "rollback": "sudo python3 /home/ubuntu/releases/uzebrowser-20261214-build2-stage/UzenetBrowser/deployment/upgrade_preview.py rollback --release /opt/uzenet/releases/uzebrowser-20261214-build2",
+  "rollback_scope": "Two browser service runtimes, bridge files and preview/project links; official catalog publication is separate",
+  "physical_hardware_qualification": "pending"
+}

@@ -1,0 +1,272 @@
+{
+  "rom_sha256": "b13c84e0f3c5f8ef614c5bcf972e22e263e5ae23932cf3ca1fc824ab81ef0987",
+  "release_checks_passed": true,
+  "native_production": {
+    "passed": true,
+    "rom_sha256": "b13c84e0f3c5f8ef614c5bcf972e22e263e5ae23932cf3ca1fc824ab81ef0987",
+    "program_crc32": 4292832430,
+    "startup_sp": 3837,
+    "initial_palette": [
+      0,
+      255,
+      7,
+      56,
+      192,
+      63,
+      248,
+      199
+    ],
+    "asset_loaded": 1,
+    "raster": [
+      {
+        "mode": 7,
+        "y": 72,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 7,
+        "y": 140,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 7,
+        "y": 207,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 8,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 36,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 63,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      }
+    ],
+    "scanlines": [
+      {
+        "row": 91,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1410,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 159,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1409,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 226,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1410,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 27,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 55,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 82,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      }
+    ],
+    "mailbox": {}
+  },
+  "native_diagnostic": {
+    "passed": true,
+    "rom_sha256": "d85b33b07becb7068404254bc809ab2c988f27d3a4cc4be4f15d0c747eaef71b",
+    "program_crc32": 1427796101,
+    "startup_sp": 3837,
+    "initial_palette": [
+      0,
+      255,
+      7,
+      56,
+      192,
+      63,
+      248,
+      199
+    ],
+    "asset_loaded": 0,
+    "raster": [
+      {
+        "mode": 7,
+        "y": 72,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 7,
+        "y": 140,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 7,
+        "y": 207,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 384,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 8,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 36,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      },
+      {
+        "mode": 5,
+        "y": 63,
+        "pulse_offset": 0,
+        "first_pixel_cycle": 348,
+        "pixels": 192,
+        "raster_cycles": 1344
+      }
+    ],
+    "scanlines": [
+      {
+        "row": 91,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1410,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 159,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1409,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 226,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1410,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 27,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 55,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      },
+      {
+        "row": 82,
+        "valid": 1,
+        "line_cycles": 1820,
+        "slack": 0,
+        "overrun": 0,
+        "instructions": 1412,
+        "instruction_cycles": 1820
+      }
+    ],
+    "mailbox": {
+      "unaligned_cell": true,
+      "last_cell": true,
+      "image_edge": true,
+      "invalid_image_atomic": true,
+      "mode_switch_retains_canvas": true
+    }
+  },
+  "server_preview": {
+    "home_commands": 14,
+    "picture_commands": 412,
+    "exact_image_lines": 192,
+    "transport": "mailbox injection; not a UART integration test"
+  },
+  "physical_hardware_tested": false,
+  "source_reproduction": {
+    "passed": true,
+    "rom_sha256": "b13c84e0f3c5f8ef614c5bcf972e22e263e5ae23932cf3ca1fc824ab81ef0987",
+    "bytes": 67072,
+    "command": "make -j2 all",
+    "same_program_and_dependency_bytes": true
+  }
+}

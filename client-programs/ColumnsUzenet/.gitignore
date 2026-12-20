@@ -1,0 +1,17 @@
+default/net/
+default/offline-dep/
+default/tests/
+default/network-test/
+default/visual-test/
+default/*.log
+default/*.o
+default/*.map
+default/*.lss
+default/*.elf
+default/*.eep
+core
+__pycache__/
+
+default/music-test/
+default/match-screenshots/
+default/mconvert

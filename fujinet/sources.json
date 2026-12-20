@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "servers": {
+    "fujitzee": {
+      "repository": "https://github.com/FujiNetWIFI/servers.git",
+      "commit": "42d1b3344b2ef33a8aa04e9e4a1061501c9d0ecc",
+      "checkout": "servers",
+      "source": "fujinet-game-system/fujitzee/server",
+      "patch": "fujitzee-local-only.patch"
+    },
+    "battleship": {
+      "repository": "https://github.com/FujiNetWIFI/servers.git",
+      "commit": "42d1b3344b2ef33a8aa04e9e4a1061501c9d0ecc",
+      "checkout": "servers-battleship",
+      "source": "fujinet-game-system/battleship",
+      "patch": "battleship-local-only.patch"
+    },
+    "5cardstud": {
+      "repository": "https://github.com/FujiNetWIFI/servers.git",
+      "commit": "42d1b3344b2ef33a8aa04e9e4a1061501c9d0ecc",
+      "checkout": "servers-5cardstud",
+      "source": "fujinet-game-system/5cardstud/server",
+      "patch": "5cardstud-local-only.patch"
+    },
+    "fujirkle": {
+      "repository": "https://github.com/FujiNetWIFI/servers.git",
+      "commit": "42d1b3344b2ef33a8aa04e9e4a1061501c9d0ecc",
+      "checkout": "servers-fujirkle",
+      "source": "fujinet-game-system/fujirkle/server",
+      "patch": "fujirkle-local-only.patch"
+    },
+    "texasholdem": {
+      "repository": "https://github.com/FujiNetWIFI/servers.git",
+      "commit": "42d1b3344b2ef33a8aa04e9e4a1061501c9d0ecc",
+      "checkout": "servers-holdem",
+      "source": "fujinet-game-system/texasholdem/server",
+      "patch": "holdem-local-only.patch"
+    }
+  },
+  "clients": {
+    "connect-four": {
+      "repository": "https://github.com/FujiNetWIFI/fujinet-apps.git",
+      "commit": "880eb137f0c5f14cc0726117dcad45ac999630b5",
+      "reference": [
+        "connect-four/atari/connect4-fujinet.txt",
+        "connect-four/adam/src/main.c"
+      ],
+      "integration": "UzeNet-native tables; original direct TCP protocol is not implemented"
+    },
+    "reversi": {
+      "repository": "https://github.com/FujiNetWIFI/fujinet-apps.git",
+      "commit": "880eb137f0c5f14cc0726117dcad45ac999630b5",
+      "reference": [
+        "reversi/README.md",
+        "reversi/adam/src/othello.c",
+        "reversi/adam/src/network.c"
+      ],
+      "integration": "UzeNet tables plus opt-in Atari lobby TCP bridge; no local/AI mode",
+      "lobby_client": {
+        "url": "tnfs://apps.irata.online/Atari_8-bit/Games/Reversi.atr",
+        "sha256": "840366b0030adc4cfd7ace23a03efaf5490581c4a39ba5b724ffbc28ec4c4eb1",
+        "source_file": "REVERSI.LST",
+        "source_sha256": "c21e944e0876dc68561bf07354a09844e9ba2f820202f1591fea3b46051f087a"
+      }
+    },
+    "checkers": {
+      "repository": "https://github.com/FujiNetWIFI/fujinet-apps.git",
+      "commit": "880eb137f0c5f14cc0726117dcad45ac999630b5",
+      "reference": [
+        "checkers/atari/src/main.c",
+        "checkers/atari/src/check.c"
+      ],
+      "integration": "UzeNet English draughts tables; completed rules, no original network protocol"
+    }
+  }
+}

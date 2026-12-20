@@ -1,3 +1,5 @@
+#include "vsync_ticks.h"
+#include "flash_text.h"
 #include "remote_help.h"
 #include "remote_help_state.h"
 #include "../../uzenet-common/remote_help.h"
@@ -17,7 +19,7 @@
 static HelpState saved;
 static u8 enabled,leave,replied,monitor;
 static u16 last_tick,fraction;
-static u16 ticks(void){u16 n;do{n=GetVsyncCounter();}while(n!=GetVsyncCounter());return n;}
+static u16 ticks(void){return VsyncTicks();}
 /* Local runtime countdown is conservative. Across reset, server time is the
  * authority: RESUME cannot create a session or change its absolute expiry. */
 static void idle(u8 keys){

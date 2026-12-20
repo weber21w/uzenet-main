@@ -36,6 +36,12 @@ void UzenetPlatformUartPut(uint8_t b){
         llen=0;
     }
 }
+/* Deferred-link start pulses seen by the fake pin. */
+static unsigned pulses; static int pin_low;
+void UzenetPlatformLinkPin(uint8_t low){
+    assert(low!=pin_low); pin_low=low;
+    if(low) pulses++;
+}
 void UzenetPlatformUartReopen(uint32_t b){last_baud=b;reopens++;}
 void UzenetPlatformUartFlushRx(void){rx_pos=rx_len;flushes++;}
 void UzenetPlatformWaitFrame(void){waits++;}
@@ -75,12 +81,17 @@ int main(void){
     { const char *cmd="AT+CIPSEND\r\n"; assert(memmem(tx,tx_len,cmd,strlen(cmd))!=NULL); }
     assert(tx[tx_len-1]==0x37);
     assert(waits>=130u); /* Full-second guards before and after +++. */
+    assert(!pulses); /* a running link answers before any start pulse */
     reset_io(); drop_pings=2u;
     assert(UzenetBootSetCurrentBaud(115200UL,3,60)==UZENET_BOOT_OK);
-    assert(waits>=253u && reopens==1u); /* Retry only link proof, not UART setup. */
-    reset_io(); drop_pings=10u;
+    assert(waits>=225u && reopens==1u); /* Retry only link proof, not UART setup. */
+    /* No pong in the 20-frame first window: one 12-frame PA7 start pulse. */
+    assert(pulses==1u && !pin_low);
+    reset_io(); drop_pings=10u; pulses=0u;
     assert(UzenetBootSetCurrentBaud(115200UL,3,60)==UZENET_BOOT_NO_LINK);
-    assert(waits>=433u && reopens==1u);
+    assert(waits>=457u && reopens==1u);
+    assert(pulses==2u && !pin_low); /* again every third window */
+    puts("PASS: deferred-link start pulse after the first 20-frame window, every third window, released after 12 frames");
     drop_pings=0u;
     assert(UzenetBootSetCurrentBaud(0,1,1)==UZENET_BOOT_BAUD_FAILED);
     reset_io(); reject_fast=1;

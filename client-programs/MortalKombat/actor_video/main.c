@@ -149,10 +149,10 @@ static void Simulation(void);
 #if MK_ASSET_BYTES > MK_AUDIO_BASE || MK_FRONT_BYTES > MK_AUDIO_BASE
 #error Graphics must not overlap the resident audio bank
 #endif
-static void LoadProgress(u16 n,u32 total){
+static void LoadProgress(u16 n,u32 step){
     load_fraction+=n;
-    while(load_fraction>=total/160+1&&mk_load_pixel<160){
-        load_fraction-=total/160+1;
+    while(load_fraction>=step&&mk_load_pixel<160){
+        load_fraction-=step;
         mk_load_bitmap[mk_load_pixel/8]|=128>>(mk_load_pixel&7);mk_load_pixel++;
     }
 }
@@ -411,8 +411,12 @@ static void __attribute__((always_inline)) Expose(u8 lo,u8 hi){
 }
 #if MK_ASM_SPAN
 extern void RowDamage(void);
+/* Effect bounds are rare; keep their address-taken bounds out of RowOverlay's frame. */
+static u16 __attribute__((noinline)) EffectBounds(u8 lo,u8 hi){
+    ProjectileBounds(&lo,&hi);BloodBounds(&lo,&hi);return lo|(u16)hi<<8;
+}
 void __attribute__((noinline,used,externally_visible)) RowOverlay(u8 lo0,u8 hi0,u8 lo1,u8 hi1){
-    ProjectileBounds(&lo0,&hi0);BloodBounds(&lo0,&hi0);
+    if(shot_damage|blood_damage){u16 b=EffectBounds(lo0,hi0);lo0=b;hi0=b>>8;}
     /* Bounds are 0..160 pixels. One wider transfer is cheaper than two
      * SPI transactions across a small gap; the additions fit in one byte. */
     if(lo0<=(u8)(hi1+8)&&lo1<=(u8)(hi0+8))Span(lo0<lo1?lo0:lo1,hi0>hi1?hi0:hi1);
@@ -422,7 +426,9 @@ void __attribute__((noinline,used,externally_visible)) RowOverlay(u8 lo0,u8 hi0,
 static void Row(void){
     walk_busy=1;
 #if MK_SFA_BACKGROUND
-    u8 bit=1<<(line&7),*direct=&direct_rows[back-61][line>>3],was_direct=*direct&bit;
+    /* Avoid variable-shift and multiply loops on every row. */
+    static const u8 row_bits[8]={1,2,4,8,16,32,64,128};
+    u8 bit=row_bits[line&7],*direct=(back==61?direct_rows[0]:direct_rows[1])+(line>>3),was_direct=*direct&bit;
     *direct&=~bit;
     if((line<2||line>9)&&!mk_fatality&&!(line>=overlay_top&&line<overlay_bottom)&&
        (line<10||line>=126||(bounds[2][0][line-10][0]==bounds[2][0][line-10][1]&&bounds[2][1][line-10][0]==bounds[2][1][line-10][1]))){
@@ -506,7 +512,11 @@ static void Loading(u8 frontend){
     __asm__ __volatile__(".global mk_loading_ready\nmk_loading_ready:" ::: "memory");
     /* Accelerate blocking asset I/O only; restore pacing even on load failure. */
     EmulatorHint(EMU_HINT_SPEED,1);
+    /* The loading screen draws no actors: lend their bounds to the disk
+     * reader as a data sector and a FAT/directory sector cache. */
+    disk_cache=(u8 *)bounds+512;disk_cache_lba=~0UL;
     u8 result=Load(frontend);
+    disk_cache=0;valid[0]=valid[1]=0;
     __asm__ __volatile__(".global mk_assets_loaded\nmk_assets_loaded:" ::: "memory");
     EmulatorHint(EMU_HINT_SPEED,0);
     if(!result){memset((void *)mk_load_bitmap,255,20);mk_load_pixel=160;WaitVsync(1);}

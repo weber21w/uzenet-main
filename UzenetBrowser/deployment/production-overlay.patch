@@ -1,0 +1,143 @@
+--- a/uzenet-room/uzenet-room-server.h
++++ b/uzenet-room/uzenet-room-server.h
+@@ -47,6 +47,8 @@
+ #define TUNNEL_ELO                     7
+ #define TUNNEL_FUJINET                 8
+ #define TUNNEL_UNOS                     9
++#define TUNNEL_WEB_BROWSER             11
++#define ROOM_WEB_BROWSER_MAX_PAYLOAD   80u
+ /* ... up to 15 total */
+ 
+ /* Implement in other modules if desired */
+--- a/uzenet-room/uzenet-room-server.c
++++ b/uzenet-room/uzenet-room-server.c
+@@ -1887,6 +1887,11 @@
+ 	if(len == 0)
+ 		return;
+ 
++	/* Browser output is private and bounded by the AVR reply buffer. */
++	if(tunnel_id == TUNNEL_WEB_BROWSER &&
++	   (uid == ROOM_SVC_UID_BROADCAST || uid == 0xffff ||
++	    len > ROOM_WEB_BROWSER_MAX_PAYLOAD)) return;
++
+ 	if(len > ROOM_MAX_FRAME_PAYLOAD){
+ 		/* Drop oversize; service should chunk itself */
+ 		syslog(LOG_WARNING, "room: svc->client oversize tid=%u len=%u dropped", tunnel_id, (unsigned)len);
+@@ -1911,6 +1916,9 @@
+ 			if(c->fd < 0) continue;
+ 			if((uint16_t)c->ident.user_id != uid) continue;
+ 			if(tunnel_id == TUNNEL_UNOS && !(c->ident.permissions & UZ_PERM_SSH_USE)) continue;
++			if(tunnel_id == TUNNEL_WEB_BROWSER &&
++			   (c->ident.permissions & (UZ_PERM_ROOM_USE | UZ_PERM_BROWSER_USE)) !=
++			   (UZ_PERM_ROOM_USE | UZ_PERM_BROWSER_USE)) continue;
+ 			queue_tunnel_locked(c, (int)tunnel_id, data, (int)len);
+ 		}
+ 	}
+@@ -2745,7 +2753,9 @@
+ 	   tail[12] != UN_CMD_CHECK_RSVP) goto fail;
+ 	const uint8_t *rom8 = &tail[1];
+ 	uint8_t mode = tail[13];
+-	c->tcp_gameplay = (mode & PROBE_MODE_TCP_GAMEPLAY) ? 1 : 0;
++	/* Browser identifies the cartridge without entering game admission. */
++	const int web_browser = !memcmp(rom8, "UZWEB001", 8);
++	c->tcp_gameplay = !web_browser && (mode & PROBE_MODE_TCP_GAMEPLAY) ? 1 : 0;
+ 	memcpy(c->rom8, rom8, sizeof(c->rom8));
+ 	room_game_profile_t gp = room_game_profile_for_rom(c->rom8);
+ 	c->game_profile = gp.id;
+@@ -2754,7 +2764,8 @@
+ 	uint8_t rsvp_id = 0;
+ 	uint8_t token[8];
+ 	token8_zero(token);
+-	rsvp_pick_for_probe(uid, rom8, mode, client_index, &rsvp_id, token);
++	if(!web_browser)
++		rsvp_pick_for_probe(uid, rom8, mode, client_index, &rsvp_id, token);
+ 	c->rsvp_id = rsvp_id;
+ 
+ 	if(c->tcp_gameplay && gp.seat_beacon){
+@@ -2788,6 +2799,7 @@
+ 		case TUNNEL_ELO: return UZ_PERM_SCORES_SUBMIT;
+ 		case TUNNEL_FUJINET: return UZ_PERM_GAMEPLAY_USE;
+ 		case TUNNEL_UNOS: return UZ_PERM_SSH_USE;
++		case TUNNEL_WEB_BROWSER: return UZ_PERM_BROWSER_USE;
+ 		default: return 0;
+ 	}
+ }
+@@ -3255,11 +3267,15 @@
+             }
+ #endif
+ 			uint32_t required_permission = tunnel_permission_bit(tid);
++			int authorized = required_permission &&
++			    (c->ident.permissions & required_permission) &&
++			    (tid != TUNNEL_WEB_BROWSER ||
++			     ((c->ident.permissions & UZ_PERM_ROOM_USE) &&
++			      len <= ROOM_WEB_BROWSER_MAX_PAYLOAD));
+ 			char audit_op[64];snprintf(audit_op,sizeof(audit_op),"tunnel=%d bytes=%u opcode=%u",tid,len,len?c->rx_stash[p+2]:0);
+-			ua_event("room.tunnel_request","operation",audit_op,!!(c->ident.permissions & required_permission));
+-
+-			if(required_permission &&
+-			   (c->ident.permissions & required_permission)){
++			ua_event("room.tunnel_request","operation",audit_op,authorized);
++
++			if(authorized){
+ 				room_radio_batch_command(c,tid,&c->rx_stash[p+2],len);
+ 				/* Authorized local hook. */
+ 				dispatch_tunnel_data(client_index, tid,
+--- a/uzenet-identity/uzenet-permissions.h
++++ b/uzenet-identity/uzenet-permissions.h
+@@ -16,6 +16,7 @@
+ #define UZ_PERM_EXTERNAL_PROXY     UINT32_C(0x00000400)
+ #define UZ_PERM_SSH_USE            UINT32_C(0x00000800)
+ #define UZ_PERM_LICHESS_USE        UINT32_C(0x00001000)
++#define UZ_PERM_BROWSER_USE        UINT32_C(0x00008000)
+ #define UZ_PERM_DEVELOPER_UPLOAD   UINT32_C(0x00010000)
+ #define UZ_PERM_ADMIN_ACCESS       UINT32_C(0x40000000)
+ 
+@@ -28,6 +29,7 @@
+ 	UZ_PERM_ROMS_DOWNLOAD | UZ_PERM_SCORES_SUBMIT | UZ_PERM_ROOM_USE | \
+ 	UZ_PERM_GAMEPLAY_USE | UZ_PERM_SIDELOAD_USE | UZ_PERM_UPDATER_USE | \
+ 	UZ_PERM_PHONE_USE | UZ_PERM_EXTERNAL_PROXY | UZ_PERM_SSH_USE | \
+-	UZ_PERM_LICHESS_USE | UZ_PERM_DEVELOPER_UPLOAD | UZ_PERM_ADMIN_ACCESS)
++	UZ_PERM_LICHESS_USE | UZ_PERM_BROWSER_USE | \
++	UZ_PERM_DEVELOPER_UPLOAD | UZ_PERM_ADMIN_ACCESS)
+ 
+ #endif
+--- a/uzenet-identity/uzenet-identity-server.c
++++ b/uzenet-identity/uzenet-identity-server.c
+@@ -101,6 +101,7 @@
+ 	if(!strcmp(name, "external.proxy")) return UZ_PERM_EXTERNAL_PROXY;
+ 	if(!strcmp(name, "ssh.use")) return UZ_PERM_SSH_USE;
+ 	if(!strcmp(name, "lichess.use")) return UZ_PERM_LICHESS_USE;
++	if(!strcmp(name, "browser.use")) return UZ_PERM_BROWSER_USE;
+ 	if(!strcmp(name, "developer.upload")) return UZ_PERM_DEVELOPER_UPLOAD;
+ 	if(!strcmp(name, "admin.access")) return UZ_PERM_ADMIN_ACCESS;
+ 	return 0;
+--- a/uzenet-api/account_store.py
++++ b/uzenet-api/account_store.py
+@@ -25,6 +25,7 @@
+     "phone.use",
+     "external.proxy",
+     "ssh.use",
++    "browser.use",
+     "developer.upload",
+     "admin.access",
+ )
+--- a/uzenet-site/admin/admin.js
++++ b/uzenet-site/admin/admin.js
+@@ -24,6 +24,7 @@
+ 	"phone.use":"Phone",
+ 	"external.proxy":"External proxy",
+ 	"ssh.use":"SSH",
++	"browser.use":"Web browser",
+ 	"developer.upload":"Developer upload",
+ 	"admin.access":"Administration"
+ };
+--- a/uzenet-site/account.js
++++ b/uzenet-site/account.js
+@@ -28,6 +28,7 @@
+ 		"phone.use":"Phone",
+ 		"external.proxy":"External proxy",
+ 		"ssh.use":"SSH",
++		"browser.use":"Web browser",
+ 		"developer.upload":"Developer upload",
+ 		"admin.access":"Administration"
+ 	};

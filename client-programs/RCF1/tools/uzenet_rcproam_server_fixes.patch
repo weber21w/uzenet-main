@@ -1,0 +1,99 @@
+--- a/uzenet-room/uzenet-room-server.c
++++ b/uzenet-room/uzenet-room-server.c
+@@ -615,6 +615,7 @@
+ 	 * frames, tunnel replies, and control events can originate on different
+ 	 * Room threads. */
+ 	pthread_mutex_t send_lock;
++	int tls_read_error; /* captured before another thread uses SSL */
+ 
+ 	int flow_hold;
+ 	uint64_t tokens;
+@@ -707,22 +708,23 @@
+ 	uint8_t max_players;
+ 	uint8_t frame_mode;
+ 	uint8_t seat_beacon;
++	uint8_t abort_on_leave; /* endless races discard their room on explicit exit */
+ } room_game_profile_t;
+ 
+ /* Add game-specific host policy here instead of growing the AVR protocol.
+  * ROM ID is already authenticated/owned by Room's probe and RSVP machinery. */
+ static const room_game_profile_t room_game_profiles[] = {
+ 	{ {'R','C','P','R','O','A','M','1'}, ROOM_GAME_PROFILE_PAIR8,
+-	  ROOM_PAIR_FIFO_MAX_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1 },
++	  ROOM_PAIR_FIFO_MAX_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1, 1 },
+ 	{ {'M','E','G','A','B','M','B','R'}, ROOM_GAME_PROFILE_PAIR8,
+-	  ROOM_PAIR_FIFO_MEGABOMBER_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1 },
++	  ROOM_PAIR_FIFO_MEGABOMBER_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1, 0 },
+ };
+ 
+ static room_game_profile_t room_game_profile_for_rom(const uint8_t rom8[8]){
+ 	for(size_t i=0; i<sizeof(room_game_profiles)/sizeof(room_game_profiles[0]); i++)
+ 		if(!memcmp(rom8, room_game_profiles[i].rom8, 8))
+ 			return room_game_profiles[i];
+-	room_game_profile_t p = { {0}, ROOM_GAME_PROFILE_GENERIC, 0, 0, 0, 0, 0 };
++	room_game_profile_t p = { {0}, ROOM_GAME_PROFILE_GENERIC, 0, 0, 0, 0, 0, 0 };
+ 	return p;
+ }
+ 
+@@ -1168,7 +1170,15 @@
+ }
+ 
+ static int recv_data(client_t *c, void *buf, size_t len){
+-	if(c->using_tls) return SSL_read(c->ssl, buf, (int)len);
++	if(c->using_tls){
++		/* SSL objects and their error state cannot be read while a
++		 * different Room thread writes a frame to the same connection. */
++		pthread_mutex_lock(&c->send_lock);
++		int r=SSL_read(c->ssl, buf, (int)len);
++		c->tls_read_error=SSL_get_error(c->ssl, r);
++		pthread_mutex_unlock(&c->send_lock);
++		return r;
++	}
+ 	return (int)recv(c->fd, buf, len, 0);
+ }
+ 
+@@ -1186,7 +1196,7 @@
+ 
+ 		/* r < 0 */
+ 		if(c->using_tls){
+-			int e = SSL_get_error(c->ssl, r);
++			int e = c->tls_read_error;
+ 			if(e == SSL_ERROR_WANT_READ || e == SSL_ERROR_WANT_WRITE){
+ 				usleep(1000);
+ 				continue;
+@@ -2536,7 +2546,7 @@
+ 		if(r == 0) return 0;
+ 		if(r < 0){
+ 			if(c->using_tls){
+-				int e = SSL_get_error(c->ssl, r);
++				int e = c->tls_read_error;
+ 				if(e != SSL_ERROR_WANT_READ && e != SSL_ERROR_WANT_WRITE) return 0;
+ 			}else if(errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK){
+ 				return 0;
+@@ -3544,6 +3554,9 @@
+ static void compact_leave(int client_index){
+ 	pthread_mutex_lock(&g_lock);
+ 	client_t *c = &clients[client_index];
++	room_game_profile_t profile=room_game_profile_for_rom(c->rom8);
++	if(profile.abort_on_leave && c->rsvp_id && rsvps[c->rsvp_id].active)
++		rsvp_abort_locked(&rsvps[c->rsvp_id], 1);
+ 	c->rsvp_id = 0;
+ 	c->tcp_ready = 0;
+ 	c->tcp_phase = ROOM_TCP_PHASE_LOBBY;
+@@ -3884,7 +3897,7 @@
+ 			break;
+ 		}else{
+ 			if(c->using_tls){
+-				int e = SSL_get_error(c->ssl, r);
++				int e = c->tls_read_error;
+ 				if(e != SSL_ERROR_WANT_READ && e != SSL_ERROR_WANT_WRITE)
+ 					break;
+ 			}else{
+@@ -3930,6 +3943,7 @@
+ 
+ int main(void){
+ 	signal(SIGINT, signal_handler);
++	signal(SIGPIPE, SIG_IGN); /* a departed socket must not kill Room */
+ 	openlog("uzenet-room", LOG_PID | LOG_NDELAY, LOG_DAEMON);
+ 
+ 	SSL_library_init();

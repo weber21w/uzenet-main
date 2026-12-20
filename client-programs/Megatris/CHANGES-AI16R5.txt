@@ -1,0 +1,7 @@
+Megatris AI16r5 - low-risk flash headroom
+===========================================
+
+- Default INTRO_LOGO=0. The game has its own title screen; this drops the kernel boot-logo graphics/sound path. Set INTRO_LOGO=1 on make command line if desired.
+- Added -fdata-sections so --gc-sections can discard unreferenced constant/data objects as well as functions.
+- Enabled AVR linker --relax to shorten eligible calls/jumps.
+- No gameplay, AI, graphics, music, NEXT, HOLD, Tetris/T-spin/B2B animation, or SRAM behavior changed.

@@ -1,0 +1,6 @@
+#include "probes.h"
+const pair_fn pair_probes[13] PROGMEM={pair_12,pair_13,pair_14,pair_15,pair_16,pair_17,pair_18,pair_19,pair_20,pair_21,pair_22,pair_23,pair_24};
+const pair_fn hold_probes[13] PROGMEM={hold_12,hold_13,hold_14,hold_15,hold_16,hold_17,hold_18,hold_19,hold_20,hold_21,hold_22,hold_23,hold_24};
+const read_fn read_probes[13] PROGMEM={read_12,read_13,read_14,read_15,read_16,read_17,read_18,read_19,read_20,read_21,read_22,read_23,read_24};
+const stream_fn write_probes[13] PROGMEM={write_12,write_13,write_14,write_15,write_16,write_17,write_18,write_19,write_20,write_21,write_22,write_23,write_24};
+const stream_fn read_stream_probes[13][13] PROGMEM={{0,0,0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,rstream_15_16,rstream_15_17,rstream_15_18,rstream_15_19,rstream_15_20,0,0,0,rstream_15_24},{0,0,0,0,0,rstream_16_17,rstream_16_18,rstream_16_19,rstream_16_20,0,0,0,rstream_16_24},{0,0,0,0,0,0,rstream_17_18,rstream_17_19,rstream_17_20,0,0,0,rstream_17_24},{0,0,0,0,0,0,0,rstream_18_19,rstream_18_20,0,0,0,rstream_18_24},{0,0,0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,0,0,0,0,0,0,0,0,0}};

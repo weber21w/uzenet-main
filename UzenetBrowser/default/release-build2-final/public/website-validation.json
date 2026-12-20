@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "build": 2,
+  "version": "0.1.1",
+  "romBytes": 67072,
+  "romSha256": "b752042f66b62f7c2d7281b6eb895025575b510168e3ab278cc2fb5f629d1f30",
+  "actualWasm": true,
+  "actualAvr": true,
+  "realIdentity": true,
+  "realTlsRoom": true,
+  "regularAccountWithoutSsh": true,
+  "pictureBytesCompared": 13824,
+  "publicHttps": "https://example.com",
+  "temporaryIdentityCleanup": true,
+  "pageErrors": [],
+  "elapsedSeconds": 58
+}

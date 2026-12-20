@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include "esp_target.h"
 #include "esp_at_cmd.h"
 #include "diagnostics.h"
 #include "untool_version.h"

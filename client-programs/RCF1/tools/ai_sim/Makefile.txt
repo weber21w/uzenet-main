@@ -1,0 +1,5 @@
+# Pass 225 host race simulator (gcc). make -f Makefile.txt && ./sim 3600
+ROOT=../..
+sim: sim.c $(ROOT)/car_physics.c $(ROOT)/rcp_ai.c $(ROOT)/rcp_contact.c $(ROOT)/assets/ai_line.c
+	gcc -O1 -Wall -I../nes_equiv/shim -I$(ROOT) -o $@ sim.c $(ROOT)/car_physics.c $(ROOT)/rcp_ai.c \
+	  $(ROOT)/rcp_contact.c $(ROOT)/assets/ai_line.c $(ROOT)/assets/track_surface.c

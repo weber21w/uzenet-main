@@ -29,6 +29,7 @@ enum{
 	LCH_CL_REQ_MOVES    = 0x08,
 	LCH_CL_REQ_CHAT     = 0x09,
 	LCH_CL_CANCEL_SEEK  = 0x0A,
+	LCH_CL_CHALLENGE    = 0x0B,
 
 	/* Server -> Client */
 	LCH_SV_HELLO        = 0x81,
@@ -41,10 +42,16 @@ enum{
 	LCH_SV_CLOCK        = 0x88,
 	LCH_SV_CHAT         = 0x89,
 	LCH_SV_SEEKING      = 0x8A,
+	LCH_SV_MOVE_ACCEPTED= 0x8B,
 };
 
 /* Flags for NEW_GAME */
 #define LCH_FLAG_RATED		0x01
+/* Explicit opponent selection; top three bits encode AI level minus one. */
+#define LCH_FLAG_AI 0x08
+#define LCH_FLAG_HUMAN 0x10
+#define LCH_AI_LEVEL_MASK 0xE0
+#define LCH_AI_LEVEL_SHIFT 5
 
 #define LCH_COLOR_MASK		0x06
 #define LCH_COLOR_AUTO		0x00
@@ -99,11 +106,21 @@ enum{
 	LCH_ERR_NO_GAME       = 5,
 	LCH_ERR_BAD_MOVE      = 6,
 	LCH_ERR_REMOTE_CLOSED = 7,
-	LCH_ERR_SHARED_BUSY   = 8
+	LCH_ERR_SHARED_BUSY   = 8,
+	LCH_ERR_TIME_CONTROL  = 9,
+	LCH_ERR_CHALLENGE_DECLINED = 10,
+	LCH_ERR_CHALLENGE_ENDED = 11,
+	LCH_ERR_USERNAME = 12
 };
 
 /* LCH_SV_HELLO capability bits */
 #define LCH_CAP_SHARED_ACCOUNT	0x01
+/* NEW_GAME starts unrated AI play. Omit SHARED_ACCOUNT for older ROMs. */
+#define LCH_CAP_GUEST_AI		0x02
+#define LCH_CAP_GAME_OPTIONS 0x04
+#define LCH_CAP_DIRECT_CHALLENGE 0x08
+#define LCH_CAP_GUEST_HUMAN 0x10
+#define LCH_USERNAME_MAX 20
 
 /* Optional INFO codes (SV_INFO.info_code) – not heavily used yet */
 enum{
@@ -128,10 +145,15 @@ typedef struct{
 
 typedef struct{
 	u8	type;		/* LCH_CL_NEW_GAME */
-	u8	flags;		/* rated + color pref */
-	u8	minutes;	/* 1..255 (base minutes) */
-	u8	increment;	/* 0..255 (seconds) */
+	u8	flags;		/* rated, color, opponent and AI level */
+	u8	minutes;	/* 0..180; 0/0 is untimed AI */
+	u8	increment;	/* 0..60 seconds */
 } LCH_MsgClNewGame;
+
+typedef struct{
+	u8 type, flags, minutes, increment, name_len;
+	char username[LCH_USERNAME_MAX];
+} LCH_MsgClChallenge;
 
 typedef struct{
 	u8	type;		/* LCH_CL_MOVE */
@@ -206,6 +228,9 @@ typedef struct{
 	u8	to_sq;
 	u8	promo;
 } LCH_MsgSvOppMove;
+
+/* A move confirmed by the authoritative game stream, in the same layout. */
+typedef LCH_MsgSvOppMove LCH_MsgSvMoveAccepted;
 
 typedef struct{
 	u8	type;		/* LCH_SV_GAME_END */

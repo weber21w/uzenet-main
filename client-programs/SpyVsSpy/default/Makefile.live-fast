@@ -1,0 +1,62 @@
+# Separate experimental live AI/world target. Default release stays unchanged.
+.DEFAULT_GOAL := all
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+PY65_PATH ?= $(UZEBOX_ROOT)/demos/Gauntlet/build/python
+CC := $(AVR_PREFIX)gcc
+TARGET := SpyLiveFast
+OBJDIR := obj-live-fast
+FLAGS := -mmcu=atmega644 -Os -g -ffunction-sections -fdata-sections -x assembler-with-cpp
+FLAGS += -DF_CPU=28636360UL -I.. -I../src -I$(KERNEL_DIR) -include ../src/live_fast_video_config.h
+FLAGS += -DSPY_TITLE=1 -DSPY_STORAGE=1 -DSPY_SPI_VIDEO=1 -DSPY_BANKED_STATE=1
+FLAGS += -MMD -MP
+FLAGS += -DSPY_SD_CONTEXT=spy_line_admission -DSPY_SD_BUFFER=ram_tiles
+LOCAL := live_fast_platform live_fast_main storage_spi storage_fat storage_load source_data state_cache apu_model apu_bus banked_dma source_clock timed_nmi_io timed_ppu_bus ppu_tick source_phase_span source_fast_bridge source_phase_work source_fast_work source_bulk_oam timed_fast_io stream_background stream_metadata stream_cells stream_retained_render pad_convert
+OBJECTS := $(addprefix $(OBJDIR)/,$(addsuffix .o,$(LOCAL))) $(addprefix $(OBJDIR)/,video.o mixer.o spiram.o devices.o world.o compositor.o)
+WRAP := -Wl,--wrap=spy_source_clock_advance,--wrap=spy_timed_nmi_abort,--wrap=spy_timed_nmi_apply_8066
+.NOTPARALLEL:
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+.PHONY: all assets test
+all: $(TARGET).uze
+assets:
+	$(PYTHON) -B ../tools/assets.py
+	$(PYTHON) -B ../tools/raster_link.py --kernel "$(KERNEL_DIR)" --stream
+	$(PYTHON) -B ../tools/generate_banked_devices.py
+	$(PYTHON) -B ../tools/generate_timed_bulk.py --py65-path "$(PY65_PATH)"
+	$(PYTHON) -B ../tools/generate_stream_incremental.py
+	mkdir -p $(OBJDIR)
+$(OBJECTS): Makefile.live-fast ../src/live_fast_video_config.h | assets
+../data/native/timed-bulk/world.S ../data/native/banked-devices/dispatch.S ../data/SpyVsSpy.dat: assets
+	@test -f $@
+$(OBJDIR)/%.o: ../src/%.S
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/video.o: ../src/live_fast_video.S $(KERNEL_DIR)/uzeboxVideoEngineCore.s ../videoModeSpyFast/scanout.S
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/mixer.o: $(KERNEL_DIR)/soundMixerNull.s
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/spiram.o: $(KERNEL_DIR)/spiram.s
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/devices.o: ../data/native/banked-devices/dispatch.S
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/world.o: ../data/native/timed-bulk/world.S
+	$(CC) $(FLAGS) -c $< -o $@
+$(OBJDIR)/compositor.o: ../data/native/stream-incremental/sprites.S ../src/stream_incremental_stage.S
+	$(CC) $(FLAGS) -c $< -o $@
+../data/native/stream-incremental/sprites.S: assets
+	@test -f $@
+$(TARGET).elf: $(OBJECTS) ../tools/fix_fast_vectors.py
+	$(CC) -mmcu=atmega644 -Wl,--relax,--no-call-ret-replacement,--gc-sections,--undefined=__do_clear_bss,-Map=$(TARGET).map,-Tdata=0x800d00,--section-start=.noinit=0x800100 -T../data/stream-raster.ld $(WRAP) $(OBJECTS) -o $@
+	$(PYTHON) -B ../tools/fix_fast_vectors.py $@ --avr-prefix "$(AVR_PREFIX)"
+	$(AVR_PREFIX)size $@
+	$(PYTHON) -c 'import subprocess; r=subprocess.check_output(["$(AVR_PREFIX)size","$@"],text=True).splitlines()[-1].split(); assert int(r[0])+int(r[1])<=61440,"Resident application exceeds60KiB"'
+$(TARGET).hex: $(TARGET).elf
+	$(AVR_PREFIX)objcopy -O ihex $< $@
+$(TARGET).uze: $(TARGET).hex ../livefastinfo.properties ../data/SpyVsSpy.dat
+	$(PACKROM) $< $@ ../livefastinfo.properties
+
+-include $(OBJECTS:.o=.d)
+test: all
+	$(PYTHON) -B ../tools/check_live_fast.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" --py65-path "$(PY65_PATH)"

@@ -1,0 +1,85 @@
+# UOS Minesweeper: 4x4 message-driven VM task.
+# locals[0..15] = 0 hidden, 1 revealed, 2 flagged, 3 exploded mine.
+# fixed mine cells are 2, 7, 13. V6=focus, V5=game-over.
+start:
+SET V6, 0
+SET V5, 0
+loop:
+UOSCALL WAIT_MESSAGE
+IFEQ V0, 1
+    SET V6, 1
+    UOSCALL YIELD
+    GOTO loop
+ENDIF
+IFEQ V0, 2
+    SET V6, 0
+    UOSCALL YIELD
+    GOTO loop
+ENDIF
+IFEQ V0, 4
+    GOTO redraw_full
+ENDIF
+IFEQ V6, 0
+    UOSCALL YIELD
+    GOTO loop
+ENDIF
+IFNE V0, 3
+    GOTO loop
+ENDIF
+IFNE V5, 0
+    GOTO loop
+ENDIF
+
+# B/secondary encodes flag action as 0x80 | cell.
+IFGE V1, 128
+    SUB8 V1, 128
+    MOV V2, V1
+    LLOADR V3, V2
+    IFEQ V3, 0
+        SET V3, 2
+        LSTORER V3, V2
+        GOTO redraw_cell
+    ENDIF
+    IFEQ V3, 2
+        SET V3, 0
+        LSTORER V3, V2
+        GOTO redraw_cell
+    ENDIF
+    GOTO loop
+ENDIF
+
+# A/primary reveals one hidden cell.
+MOV V2, V1
+LLOADR V3, V2
+IFNE V3, 0
+    GOTO loop
+ENDIF
+IFEQ V2, 2
+    GOTO exploded
+ENDIF
+IFEQ V2, 7
+    GOTO exploded
+ENDIF
+IFEQ V2, 13
+    GOTO exploded
+ENDIF
+SET V3, 1
+LSTORER V3, V2
+GOTO redraw_cell
+
+exploded:
+SET V3, 3
+LSTORER V3, V2
+SET V5, 1
+
+redraw_cell:
+MOV V0, V2
+MOV V1, V3
+UOSCALL DRAW_MINE_CELL
+UOSCALL SUBMIT_DRAW
+GOTO loop
+
+redraw_full:
+UOSCALL DRAW_MINES
+UOSCALL SUBMIT_DRAW
+GOTO loop

@@ -1,0 +1,48 @@
+Megatris AI trainer SRAM reduction
+=================================
+
+Problem
+-------
+Trainer link succeeded, but avr-size reported:
+  Data: 3990 bytes (97.4% Full)
+
+The trainer was still allocating the normal game's 22x10 byte color surface for
+both fields even though trainer collision, line clearing, AI search, and fitness
+already use rowBits[22] as their authoritative occupancy representation.
+
+Changes
+-------
+1. AI_TRAINER now uses a compact fieldStruct:
+   - removes surface[22][10] from each field: 220 bytes x 2 = 440 bytes saved.
+   - keeps rowBits[22] and topRow[10] unchanged, so collision/AI behavior is
+     still based on the same occupancy data used before.
+   - aliases trainer-irrelevant legacy human/UI bookkeeping in a 4-byte union.
+     These values are not part of trainer game/AI semantics; normal builds keep
+     the original fieldStruct layout and independent members.
+2. Trainer T-spin corner tests use rowBits[] instead of surface[][].
+3. Trainer row copies, line fills, and garbage shifts update rowBits[] directly;
+   normal builds still maintain/draw surface[][] exactly as before.
+4. Removed the unused TrainerFitness.reserved byte.
+5. Retains the trainer-only ProcessMusic() ABI stub required by the stock inline
+   HSYNC mixer, without linking the full C music engine.
+6. verify_ai_trainer.py now checks that trainer field storage contains rowBits[]
+   but no surface[][], and checks the ProcessMusic ABI stub.
+
+Expected SRAM
+-------------
+Baseline linked map: 3990 bytes.
+- compact trainer fields: 476 bytes saved total
+- TrainerFitness padding: 10 bytes saved total (8 population + 2 direct records)
+Expected new Data: approximately 3504 bytes / 4096 = 85.5%.
+Expected free SRAM before stack: approximately 592 bytes.
+
+The exact avr-size output from the target AVR-GCC build remains authoritative.
+
+Validation
+----------
+PASS: verify_ai_trainer.py
+PASS: verify_ai_frame_budget.py
+PASS: verify_ai_strategy.py
+PASS: verify_fast_drop.py
+PASS: verify_gameplay_rules.py
+PASS: verify_music_timing.py

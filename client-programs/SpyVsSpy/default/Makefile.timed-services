@@ -1,0 +1,26 @@
+# Complete source controller/graphics graph with phase-driven interrupts.
+.DEFAULT_GOAL := test
+.NOTPARALLEL:
+UZEBOX_ROOT ?= ../../../../uzebox-master
+KERNEL_DIR ?= $(UZEBOX_ROOT)/kernel
+PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
+EMULATOR ?= $(UZEBOX_ROOT)/../cuzebox-ex/cuzebox
+AVR_PREFIX ?= avr-
+PYTHON ?= python3
+PY65_PATH ?= $(firstword $(wildcard $(UZEBOX_ROOT)/demos/Gauntlet/build/python))
+REFERENCE_FLAGS = $(if $(PY65_PATH),--py65-path "$(PY65_PATH)")
+FLAGS = --emulator "$(EMULATOR)" --kernel "$(KERNEL_DIR)" --packrom "$(PACKROM)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+.PHONY: all test assets base services summary
+all: test
+assets:
+	$(MAKE) -f Makefile.timed-players assets
+	$(PYTHON) -B ../tools/generate_timed_services.py $(REFERENCE_FLAGS)
+base: assets
+	$(MAKE) -f Makefile.timed-players test
+services: base
+	$(PYTHON) -B ../tools/check_timed_services.py $(FLAGS)
+	$(PYTHON) -B ../tools/check_timed_services_palette.py $(FLAGS)
+# Collect existing completed proofs without repeating emulator execution.
+summary: assets
+	$(PYTHON) -B ../tools/summarize_timed_services.py --emulator "$(EMULATOR)" --avr-prefix "$(AVR_PREFIX)" $(REFERENCE_FLAGS)
+test: services summary

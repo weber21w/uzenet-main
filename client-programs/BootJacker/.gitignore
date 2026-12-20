@@ -1,0 +1,14 @@
+default/*.o
+default/*.d
+default/*.elf
+default/*.hex
+default/*.map
+default/*.lss
+default/pack
+default/pack.exe
+default/payload5.c
+default/payload5_meta.h
+default/payload6.c
+default/payload6_meta.h
+default/BJTOV5.UZE
+default/BJTEST.UZE

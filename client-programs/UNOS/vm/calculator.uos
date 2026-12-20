@@ -1,0 +1,82 @@
+# UOS calculator: a real message-driven VM task.
+# V7=stored/result, V3=current entry, V4=operator (0 none,1 plus,2 minus), V6=focus.
+start:
+SET V7, 0
+SET V3, 0
+SET V4, 0
+SET V6, 0
+loop:
+UOSCALL WAIT_MESSAGE
+IFEQ V0, 1
+    SET V6, 1
+    UOSCALL YIELD
+    GOTO loop
+ENDIF
+IFEQ V0, 2
+    SET V6, 0
+    UOSCALL YIELD
+    GOTO loop
+ENDIF
+IFEQ V0, 4
+    GOTO redraw
+ENDIF
+IFEQ V6, 0
+    UOSCALL YIELD
+    GOTO loop
+ENDIF
+IFNE V0, 3
+    GOTO loop
+ENDIF
+
+# digits: current = current*10 + (key-'0')
+IFGE V1, 48
+    IFLT V1, 58
+        MUL8 V3, 10
+        MOV V5, V1
+        SUB8 V5, 48
+        ADDR V3, V5
+        GOTO redraw
+    ENDIF
+ENDIF
+
+IFEQ V1, 67
+    SET V7, 0
+    SET V3, 0
+    SET V4, 0
+    GOTO redraw
+ENDIF
+IFEQ V1, 43
+    MOV V7, V3
+    SET V3, 0
+    SET V4, 1
+    GOTO redraw
+ENDIF
+IFEQ V1, 45
+    MOV V7, V3
+    SET V3, 0
+    SET V4, 2
+    GOTO redraw
+ENDIF
+IFEQ V1, 61
+    IFEQ V4, 1
+        ADDR V7, V3
+        MOV V3, V7
+        SET V4, 0
+        GOTO redraw
+    ENDIF
+    IFEQ V4, 2
+        SUBR V7, V3
+        MOV V3, V7
+        SET V4, 0
+        GOTO redraw
+    ENDIF
+ENDIF
+GOTO loop
+
+redraw:
+SET V0, 6
+SET V1, 6
+MOV V2, V3
+UOSCALL DRAW_NUMBER
+UOSCALL SUBMIT_DRAW
+GOTO loop

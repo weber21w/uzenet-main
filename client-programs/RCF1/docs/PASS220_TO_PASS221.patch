@@ -1,0 +1,988 @@
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/README.md uz/demos/RcProAm/README.md
+--- orig/demos/RcProAm/README.md	2026-10-01 04:49:55.000000000 -0500
++++ uz/demos/RcProAm/README.md	2026-10-01 05:25:32.438753176 -0500
+@@ -1,3 +1,14 @@
++# RCProAm — Pass 221: sync, sprite, and audio fixes for the fused raster
++
++Pass 220's black screen was missing vertical sync: the MegaBomber-derived
++stock-ABI mixer never raised SYNC on pre/post-equalizing pulses. Pass 221 fixes
++that and several issues found once the picture came back. Fused lines now
++measure exactly 1820 clocks. Cars render whole, the leftmost tile no longer
++corrupts, and music plays bit-exact through segment changes with SFX. See
++`docs/PASS221_SYNC_VRAM_AUDIO_FIXES.md`.
++
++---
++
+ # RCProAm — Pass 220: fused ADPCM + SPI-VRAM, 224x192
+ 
+ Pass 220 integrates the MegaBomber-derived scanline ADPCM scheduler with the
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/audio/title_adpcm4.h uz/demos/RcProAm/audio/title_adpcm4.h
+--- orig/demos/RcProAm/audio/title_adpcm4.h	2026-10-01 04:49:55.000000000 -0500
++++ uz/demos/RcProAm/audio/title_adpcm4.h	2026-10-01 05:21:56.733787797 -0500
+@@ -7,14 +7,14 @@
+ #define M18_ADPCM_TRIM_START 432UL
+ #define M18_ADPCM_TRIM_END 1877664UL
+ #define M18_ADPCM_SEGMENT_INIT \
+-    {512UL,61346U,245384UL}, \
+-    {123204UL,59936U,239744UL}, \
+-    {243076UL,61090U,244360UL}, \
+-    {365256UL,60012U,240048UL}, \
+-    {485280UL,60070U,240280UL}, \
+-    {605420UL,61150U,244600UL}, \
+-    {727720UL,59776U,239104UL}, \
+-    {847272UL,45928U,183712UL}
++    {512UL,30673U,245384UL}, \
++    {123204UL,29968U,239744UL}, \
++    {243076UL,30545U,244360UL}, \
++    {365256UL,30006U,240048UL}, \
++    {485280UL,30035U,240280UL}, \
++    {605420UL,30575U,244600UL}, \
++    {727720UL,29888U,239104UL}, \
++    {847272UL,22964U,183712UL}
+ #define M18_ADPCM_SFX_INIT \
+     {939128UL,484U,3872UL}, \
+     {940096UL,1935U,15480UL}
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/default/Makefile uz/demos/RcProAm/default/Makefile
+--- orig/demos/RcProAm/default/Makefile	2026-10-01 04:49:53.000000000 -0500
++++ uz/demos/RcProAm/default/Makefile	2026-10-01 05:25:09.666155936 -0500
+@@ -220,6 +220,7 @@
+ 	python3 ../tools/validate_pass211_one_color_8bpp.py
+ 	python3 ../tools/validate_pass210_diskio_microfat.py
+ 	python3 ../tools/validate_pass220_fused_adpcm_vram.py
++	python3 ../tools/validate_pass221_sync_vram_audio.py
+ 
+ .PHONY: all clean size validate adpcm4 stock-audio video-only control128 control240 spi-ids spi-tiles
+ clean:
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/docs/PASS221_SYNC_VRAM_AUDIO_FIXES.md uz/demos/RcProAm/docs/PASS221_SYNC_VRAM_AUDIO_FIXES.md
+--- orig/demos/RcProAm/docs/PASS221_SYNC_VRAM_AUDIO_FIXES.md	1969-12-31 18:00:00.000000000 -0600
++++ uz/demos/RcProAm/docs/PASS221_SYNC_VRAM_AUDIO_FIXES.md	2026-10-01 05:25:32.427842647 -0500
+@@ -0,0 +1,82 @@
++# Pass 221 — black-screen root cause + fused raster/audio fixes
++
++Pass 220 produced a black screen after loading. It was diagnosed by running the
++exact Pass-220 `.uze` in a cycle-accurate cuzebox build (SPI RAM extended to
++4 MiB), logging every SYNC edge with its cycle count, and diffing the raster
++and audio output against reference renders/decodes. Results below are from
++that harness and 4,300-frame runs (continuous scrolling, A/B SFX).
++
++## 1. No vertical sync (the black screen)
++
++`soundMixerSpiRamAdpcm4Stock.s` was lifted from the MegaBomber kernel, where the
++kernel raised SYNC itself after the pre/post-equalizing pulses. The stock Uzebox
++kernel instead calls `update_sound` with `ZL=1` and expects the mixer to raise
++SYNC 68 clocks after its CBI. `.L4_eq_path` just returned, so every odd
++equalizing pulse stayed low for 978 clocks. No valid VSYNC means no display
++lock (the emulator never completed a frame either). The loader was also black
++"by design", so it looked like an endless load.
++
++Fix: `.L4_eq_path` pads to cycle 64 from the CALL and does `sbi SYNC`.
++
++## 2. Fused visible lines were 1822 clocks, pulse 135
++
++Measured, not computed. Fixes:
++* `update_sound_rcproam` entry pad 8 -> 9 (stock entry is 13 clocks to SBRC).
++* Porch WAIT 95 -> 92 (and then -> 79, see 4).
++* First fused CBI was 5 late: `WAIT r16,1273` -> 1268 (minus 9 for the new
++  first-line gate, see 6).
++* Final line used `call hsync_pulse` (4 clocks late + 1826-clock line, then a
++  1427-clock catch-up). It is now inlined.
++
++All 262 lines now measure exactly 1820 clocks; HSync 136, EQ 68, serration 774.
++
++## 3. Cars broken into slivers
++
++The RAM->RAM selector uses `cpse r18,r24` with r24 as "the outer-shell zero".
++In the fused raster r24:r25 is the live hot-row pointer, so adjacent RAM tiles
++fell into the RAM->ROM path. The hot entry now pushes/clears r24.
++
++## 4. Leftmost tile corrupted on rows containing sprites
++
++r26:r27 (tile0 pointer, advanced +8 per pixel row by the mixer) is also X,
++which every RAM-tile path overwrites. The hot entry now saves/restores
++r26:r27. These 13 clocks (push/clr/pop) are paid from the porch: 92 -> 79.
++Only compiled in the ADPCM4 build so the stock-VSYNC raster keeps its timing.
++
++## 5. Audio: silent, then wrong segments, then boundary hazards
++
++* `scanlineMixer/generated/*.inc` were 0-filled `.rept` placeholders; every
++  decoded delta was 0 (silence). Regenerated with `tools/build_adpcm4_luts.py`
++  (512 + 720 bytes).
++* Music refill counts are decremented once per 4-byte quad (phase 5) but the
++  header stored 2-byte pairs, so each segment ran twice as long into the next
++  segment's data without a decoder reset. Header counts halved;
++  `build_m18_fused_adpcm.py` now emits quads.
++* The stock kernel calls `process_music`, not `MixSound`, so the segment
++  pre-arm service never ran (segment 1 looped forever).
++* The stock and fused mixers had different conventions for a READ left open
++  across a scanline. At the raster entry the first visible line streamed VRAM
++  through a still-open audio READ (garbage row 0); at the exit the staged pair
++  was dropped (ADPCM desync). Phases 1/3/5 in both mixers are now three-way
++  (open / staged / idle), each reaching the SYNC edge at phase cycle 95.
++
++Result: emulator output is bit-identical to `decode_adpcm4_fast16` across
++segments 0-4 (~68 s) while scrolling; SFX mix and music resumes exactly.
++
++## 6. Two VSYNCs skipped at game start
++
++While `ready==0` the kernel calls the mode on every render line, so `ready`
++could flip mid-window and the fused frame started at line k>0. The
++`sync_pulse -= 192` accounting then wrapped (765-line field). The fused frame
++now starts only when `sync_pulse` equals the first render line.
++
++## Known, not addressed here
++
++* `make video-only` was already broken by Pass 220 (identical behaviour from
++  the untouched Pass-220 sources).
++* Rare 8-16 clock HSync delay on a blank line near line 36, from foreground
++  interrupt latency (likely the short `cli` in `rcproam_vm_publish_frame`).
++* Game loop drops roughly 1 frame in 7 while 4 cars + scrolling are active.
++* Segment 0 starts with a +8 DC offset (a few code-0 nibbles decode before the
++  first quad arrives), producing a tiny step at the first segment boundary.
++* Fused build: 57,324 bytes flash text (avr-gcc 14.1).
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/scanlineMixer/generated/spiram_adpcm4_aux_lut.inc uz/demos/RcProAm/scanlineMixer/generated/spiram_adpcm4_aux_lut.inc
+--- orig/demos/RcProAm/scanlineMixer/generated/spiram_adpcm4_aux_lut.inc	2026-10-01 04:49:54.000000000 -0500
++++ uz/demos/RcProAm/scanlineMixer/generated/spiram_adpcm4_aux_lut.inc	2026-10-01 05:19:27.688909852 -0500
+@@ -1,7 +1,95 @@
++/* Generated by tools/build_adpcm4_luts.py: exact minimized 2-bit precedent-scaling LUT. */
+ .section .progmem.data,"a",@progbits
+ .global spiram_adpcm4_aux_lut
+ spiram_adpcm4_aux_lut:
+-.rept 64
+-.byte 0
+-.endr
+-.section .text
++    .byte 253, 1, 255, 2, 1, 3, 3, 1 /* state 0 */
++    .byte 252, 4, 254, 5, 2, 6, 4, 4 /* state 1 */
++    .byte 253, 1, 255, 7, 1, 8, 3, 7 /* state 2 */
++    .byte 253, 8, 255, 7, 1, 8, 3, 1 /* state 3 */
++    .byte 250, 9, 254, 10, 2, 11, 6, 9 /* state 4 */
++    .byte 252, 4, 254, 12, 2, 13, 4, 12 /* state 5 */
++    .byte 252, 13, 254, 12, 2, 13, 4, 4 /* state 6 */
++    .byte 253, 1, 255, 14, 1, 14, 3, 14 /* state 7 */
++    .byte 253, 14, 255, 14, 1, 14, 3, 1 /* state 8 */
++    .byte 249, 15, 253, 16, 3, 17, 7, 15 /* state 9 */
++    .byte 250, 9, 254, 18, 2, 19, 6, 18 /* state 10 */
++    .byte 250, 19, 254, 18, 2, 19, 6, 9 /* state 11 */
++    .byte 252, 4, 254, 20, 2, 20, 4, 20 /* state 12 */
++    .byte 252, 20, 254, 20, 2, 20, 4, 4 /* state 13 */
++    .byte 253, 0, 255, 0, 1, 0, 3, 0 /* state 14 */
++    .byte 247, 21, 253, 22, 3, 23, 9, 21 /* state 15 */
++    .byte 249, 15, 253, 24, 3, 25, 7, 24 /* state 16 */
++    .byte 249, 25, 253, 24, 3, 25, 7, 15 /* state 17 */
++    .byte 250, 9, 254, 26, 2, 26, 6, 26 /* state 18 */
++    .byte 250, 26, 254, 26, 2, 26, 6, 9 /* state 19 */
++    .byte 252, 0, 254, 0, 2, 0, 4, 0 /* state 20 */
++    .byte 246, 27, 252, 28, 4, 29, 10, 27 /* state 21 */
++    .byte 247, 21, 253, 30, 3, 31, 9, 30 /* state 22 */
++    .byte 247, 31, 253, 30, 3, 31, 9, 21 /* state 23 */
++    .byte 249, 15, 253, 32, 3, 32, 7, 32 /* state 24 */
++    .byte 249, 32, 253, 32, 3, 32, 7, 15 /* state 25 */
++    .byte 250, 1, 254, 1, 2, 1, 6, 1 /* state 26 */
++    .byte 244, 33, 252, 34, 4, 35, 12, 33 /* state 27 */
++    .byte 246, 27, 252, 36, 4, 37, 10, 36 /* state 28 */
++    .byte 246, 37, 252, 36, 4, 37, 10, 27 /* state 29 */
++    .byte 247, 21, 253, 38, 3, 38, 9, 38 /* state 30 */
++    .byte 247, 38, 253, 38, 3, 38, 9, 21 /* state 31 */
++    .byte 249, 4, 253, 4, 3, 4, 7, 4 /* state 32 */
++    .byte 243, 39, 251, 40, 5, 41, 13, 39 /* state 33 */
++    .byte 244, 33, 252, 42, 4, 43, 12, 42 /* state 34 */
++    .byte 244, 43, 252, 42, 4, 43, 12, 33 /* state 35 */
++    .byte 246, 27, 252, 44, 4, 44, 10, 44 /* state 36 */
++    .byte 246, 44, 252, 44, 4, 44, 10, 27 /* state 37 */
++    .byte 247, 9, 253, 9, 3, 9, 9, 9 /* state 38 */
++    .byte 241, 45, 251, 46, 5, 47, 15, 45 /* state 39 */
++    .byte 243, 39, 251, 48, 5, 49, 13, 48 /* state 40 */
++    .byte 243, 49, 251, 48, 5, 49, 13, 39 /* state 41 */
++    .byte 244, 33, 252, 50, 4, 50, 12, 50 /* state 42 */
++    .byte 244, 50, 252, 50, 4, 50, 12, 33 /* state 43 */
++    .byte 246, 15, 252, 15, 4, 15, 10, 15 /* state 44 */
++    .byte 240, 51, 250, 52, 6, 53, 16, 51 /* state 45 */
++    .byte 241, 45, 251, 54, 5, 55, 15, 54 /* state 46 */
++    .byte 241, 55, 251, 54, 5, 55, 15, 45 /* state 47 */
++    .byte 243, 39, 251, 56, 5, 56, 13, 56 /* state 48 */
++    .byte 243, 56, 251, 56, 5, 56, 13, 39 /* state 49 */
++    .byte 244, 21, 252, 21, 4, 21, 12, 21 /* state 50 */
++    .byte 238, 57, 250, 58, 6, 59, 18, 57 /* state 51 */
++    .byte 240, 51, 250, 60, 6, 61, 16, 60 /* state 52 */
++    .byte 240, 61, 250, 60, 6, 61, 16, 51 /* state 53 */
++    .byte 241, 45, 251, 62, 5, 62, 15, 62 /* state 54 */
++    .byte 241, 62, 251, 62, 5, 62, 15, 45 /* state 55 */
++    .byte 243, 27, 251, 27, 5, 27, 13, 27 /* state 56 */
++    .byte 237, 63, 249, 64, 7, 65, 19, 63 /* state 57 */
++    .byte 238, 57, 250, 66, 6, 67, 18, 66 /* state 58 */
++    .byte 238, 67, 250, 66, 6, 67, 18, 57 /* state 59 */
++    .byte 240, 51, 250, 68, 6, 68, 16, 68 /* state 60 */
++    .byte 240, 68, 250, 68, 6, 68, 16, 51 /* state 61 */
++    .byte 241, 33, 251, 33, 5, 33, 15, 33 /* state 62 */
++    .byte 235, 69, 249, 70, 7, 71, 21, 69 /* state 63 */
++    .byte 237, 63, 249, 72, 7, 73, 19, 72 /* state 64 */
++    .byte 237, 73, 249, 72, 7, 73, 19, 63 /* state 65 */
++    .byte 238, 57, 250, 74, 6, 74, 18, 74 /* state 66 */
++    .byte 238, 74, 250, 74, 6, 74, 18, 57 /* state 67 */
++    .byte 240, 39, 250, 39, 6, 39, 16, 39 /* state 68 */
++    .byte 234, 75, 248, 76, 8, 77, 22, 75 /* state 69 */
++    .byte 235, 69, 249, 78, 7, 79, 21, 78 /* state 70 */
++    .byte 235, 79, 249, 78, 7, 79, 21, 69 /* state 71 */
++    .byte 237, 63, 249, 80, 7, 80, 19, 80 /* state 72 */
++    .byte 237, 80, 249, 80, 7, 80, 19, 63 /* state 73 */
++    .byte 238, 45, 250, 45, 6, 45, 18, 45 /* state 74 */
++    .byte 232, 75, 248, 81, 8, 82, 24, 75 /* state 75 */
++    .byte 234, 75, 248, 83, 8, 84, 22, 83 /* state 76 */
++    .byte 234, 84, 248, 83, 8, 84, 22, 75 /* state 77 */
++    .byte 235, 69, 249, 85, 7, 85, 21, 85 /* state 78 */
++    .byte 235, 85, 249, 85, 7, 85, 21, 69 /* state 79 */
++    .byte 237, 51, 249, 51, 7, 51, 19, 51 /* state 80 */
++    .byte 232, 75, 248, 86, 8, 87, 24, 86 /* state 81 */
++    .byte 232, 87, 248, 86, 8, 87, 24, 75 /* state 82 */
++    .byte 234, 75, 248, 88, 8, 88, 22, 88 /* state 83 */
++    .byte 234, 88, 248, 88, 8, 88, 22, 75 /* state 84 */
++    .byte 235, 57, 249, 57, 7, 57, 21, 57 /* state 85 */
++    .byte 232, 75, 248, 89, 8, 89, 24, 89 /* state 86 */
++    .byte 232, 89, 248, 89, 8, 89, 24, 75 /* state 87 */
++    .byte 234, 63, 248, 63, 8, 63, 22, 63 /* state 88 */
++    .byte 232, 69, 248, 69, 8, 69, 24, 69 /* state 89 */
++/* reachable concrete states: 195; minimized states: 90; bytes: 720 */
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/scanlineMixer/generated/spiram_adpcm4_music_lut.inc uz/demos/RcProAm/scanlineMixer/generated/spiram_adpcm4_music_lut.inc
+--- orig/demos/RcProAm/scanlineMixer/generated/spiram_adpcm4_music_lut.inc	2026-10-01 04:49:54.000000000 -0500
++++ uz/demos/RcProAm/scanlineMixer/generated/spiram_adpcm4_music_lut.inc	2026-10-01 05:19:27.681216831 -0500
+@@ -1,7 +1,21 @@
++/* Generated by tools/build_adpcm4_luts.py: compact 16-state 4-bit adaptive LUT. */
+ .section .progmem.data,"a",@progbits
+ .global spiram_adpcm4_music_lut
+ spiram_adpcm4_music_lut:
+-.rept 512
+-.byte 0
+-.endr
+-.section .text
++    .byte 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 2, 2, 3, 2, 4, 255, 0, 255, 0, 255, 0, 255, 0, 255, 1, 255, 2, 254, 3, 254, 4 /* state 0 */
++    .byte 1, 0, 1, 0, 1, 0, 2, 1, 2, 2, 3, 3, 3, 4, 4, 5, 255, 0, 255, 0, 255, 0, 254, 1, 254, 2, 253, 3, 253, 4, 252, 5 /* state 1 */
++    .byte 1, 1, 1, 1, 2, 1, 3, 2, 3, 3, 4, 4, 5, 5, 6, 6, 255, 1, 255, 1, 254, 1, 253, 2, 253, 3, 252, 4, 251, 5, 250, 6 /* state 2 */
++    .byte 1, 2, 2, 2, 3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 255, 2, 254, 2, 253, 2, 252, 3, 251, 4, 250, 5, 249, 6, 248, 7 /* state 3 */
++    .byte 1, 3, 2, 3, 4, 3, 5, 4, 7, 5, 8, 6, 10, 7, 11, 8, 255, 3, 254, 3, 252, 3, 251, 4, 249, 5, 248, 6, 246, 7, 245, 8 /* state 4 */
++    .byte 1, 4, 3, 4, 6, 4, 8, 5, 10, 6, 12, 7, 15, 8, 17, 9, 255, 4, 253, 4, 250, 4, 248, 5, 246, 6, 244, 7, 241, 8, 239, 9 /* state 5 */
++    .byte 2, 5, 5, 5, 8, 5, 11, 6, 15, 7, 18, 8, 21, 9, 24, 10, 254, 5, 251, 5, 248, 5, 245, 6, 241, 7, 238, 8, 235, 9, 232, 10 /* state 6 */
++    .byte 2, 6, 7, 6, 11, 6, 16, 7, 20, 8, 25, 9, 29, 10, 34, 11, 254, 6, 249, 6, 245, 6, 240, 7, 236, 8, 231, 9, 227, 10, 222, 11 /* state 7 */
++    .byte 3, 7, 9, 7, 16, 7, 22, 8, 28, 9, 34, 10, 41, 11, 47, 12, 253, 7, 247, 7, 240, 7, 234, 8, 228, 9, 222, 10, 215, 11, 209, 12 /* state 8 */
++    .byte 4, 8, 13, 8, 22, 8, 31, 9, 39, 10, 48, 11, 57, 12, 66, 13, 252, 8, 243, 8, 234, 8, 225, 9, 217, 10, 208, 11, 199, 12, 190, 13 /* state 9 */
++    .byte 6, 9, 18, 9, 31, 9, 43, 10, 55, 11, 67, 12, 80, 13, 92, 14, 250, 9, 238, 9, 225, 9, 213, 10, 201, 11, 189, 12, 176, 13, 164, 14 /* state 10 */
++    .byte 9, 10, 26, 10, 43, 10, 60, 11, 77, 12, 94, 13, 111, 14, 127, 15, 247, 10, 230, 10, 213, 10, 196, 11, 179, 12, 162, 13, 145, 14, 129, 15 /* state 11 */
++    .byte 11, 11, 33, 11, 55, 11, 77, 12, 99, 13, 121, 14, 127, 15, 127, 15, 245, 11, 223, 11, 201, 11, 179, 12, 157, 13, 135, 14, 129, 15, 129, 15 /* state 12 */
++    .byte 13, 12, 40, 12, 66, 12, 93, 13, 119, 14, 127, 15, 127, 15, 127, 15, 243, 12, 216, 12, 190, 12, 163, 13, 137, 14, 129, 15, 129, 15, 129, 15 /* state 13 */
++    .byte 15, 13, 45, 13, 75, 13, 105, 14, 127, 15, 127, 15, 127, 15, 127, 15, 241, 13, 211, 13, 181, 13, 151, 14, 129, 15, 129, 15, 129, 15, 129, 15 /* state 14 */
++    .byte 16, 14, 48, 14, 79, 14, 111, 15, 127, 15, 127, 15, 127, 15, 127, 15, 240, 14, 208, 14, 177, 14, 145, 15, 129, 15, 129, 15, 129, 15, 129, 15 /* state 15 */
++/* states: 16; bytes: 512 */
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/scanlineMixer/soundMixerSpiRamAdpcm4Stock.s uz/demos/RcProAm/scanlineMixer/soundMixerSpiRamAdpcm4Stock.s
+--- orig/demos/RcProAm/scanlineMixer/soundMixerSpiRamAdpcm4Stock.s	2026-10-01 04:49:54.000000000 -0500
++++ uz/demos/RcProAm/scanlineMixer/soundMixerSpiRamAdpcm4Stock.s	2026-10-01 05:23:08.907003860 -0500
+@@ -94,10 +94,13 @@
+ spiram_adpcm_spi_fetch1: .space 1
+ 
+ .section .text
++/* Pass221: the stock Uzebox kernel's VSYNC section calls process_music, not
++ * MixSound (that was the MegaBomber kernel's hook). With process_music a
++ * bare RET the segment pre-arm service never ran, so after segment 1 the
++ * music looped segment 1 forever. */
+ MixSound:
+-    jmp MbAdpcmVsyncService
+ process_music:
+-    ret
++    jmp MbAdpcmVsyncService
+ 
+ update_sound_buffer:
+ update_sound_buffer_fast:
+@@ -726,6 +729,57 @@
+     ret
+ .endm
+ 
++
++/* Pass221: three-way read phase. A READ may arrive here in either state:
++ *   - transaction still OPEN (CS low) from a stock-ABI seek on the previous
++ *     blank line, or
++ *   - already finished and staged in fetch0/1 by the fused VRAM mixer.
++ * Previously each mixer only understood its own convention, so the first
++ * visible line streamed VRAM through a still-open audio READ (garbage row 0),
++ * and the first blank line after the raster discarded a staged pair whose
++ * refill_pos had already advanced (ADPCM desync). All paths reach the SYNC
++ * edge at phase cycle 95:  open 5+88+RJMP, staged 8+87, idle 9+86. */
++.macro READ_ACTUAL_TRIM POS
++    clr r16
++    out SPDR_IO,r16
++    ADPCM4_MUSIC_DECODE
++    in r19,SPDR_IO
++    sts spiram_adpcm_spi_fetch0,r19
++    out SPDR_IO,r16
++    ADPCM2_AUX_DECODE
++    in r18,SPDR_IO
++    sbi SPIRAM_CS_IO,SPIRAM_CS_BIT
++    sts spiram_adpcm_spi_fetch1,r18
++    ADVANCE_POS2 \POS
++    nop
++    nop
++.endm
++.macro RCP_READ_PHASE POS, POST
++    lds r16,spiram_adpcm_spi_transaction_open
++    sbrc r16,0
++    rjmp .Lrp_open\@
++    lds r16,spiram_adpcm_spi_fetch_valid
++    sbrs r16,0
++    rjmp .Lrp_idle\@
++    ADPCM_DECODE_BOTH_SHARED
++    ADPCM_PAD 20
++.Lrp_edge\@:
++    sbi SYNC_IO,SYNC_PIN
++    ADPCM_RENDER_OUTPUT
++    \POST 1
++    ADPCM_RETURN
++.Lrp_open\@:
++    READ_ACTUAL_TRIM \POS        /* 5 + 88 */
++    rjmp .Lrp_edge\@             /* +2 = 95: shares the staged tail */
++.Lrp_idle\@:
++    ADPCM_DECODE_BOTH_SHARED
++    ADPCM_PAD 19
++    sbi SYNC_IO,SYNC_PIN
++    ADPCM_RENDER_OUTPUT
++    \POST 0
++    ADPCM_RETURN
++.endm
++
+ /* --------------------------------------------------------------------- */
+ /* Eight fixed phases; edge remains at phase cycle 95.                    */
+ /* --------------------------------------------------------------------- */
+@@ -748,20 +802,7 @@
+     ADPCM_RETURN
+ 
+ adpcm4_phase1:
+-    lds r16,spiram_adpcm_spi_transaction_open
+-    sbrs r16,0
+-    rjmp .L4p1_idle
+-    READ_ACTUAL spiram_adpcm_music_refill_pos
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    MUSIC_FIRST_READ_POST 1
+-    ADPCM_RETURN
+-.L4p1_idle:
+-    READ_IDLE
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    MUSIC_FIRST_READ_POST 0
+-    ADPCM_RETURN
++    RCP_READ_PHASE spiram_adpcm_music_refill_pos, MUSIC_FIRST_READ_POST
+ 
+ adpcm4_phase2:
+     SFX_READY
+@@ -784,20 +825,7 @@
+     ADPCM_RETURN
+ 
+ adpcm4_phase3:
+-    lds r16,spiram_adpcm_spi_transaction_open
+-    sbrs r16,0
+-    rjmp .L4p3_idle
+-    READ_ACTUAL spiram_adpcm_sfx_refill_pos
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    SFX_READ_POST 1
+-    ADPCM_RETURN
+-.L4p3_idle:
+-    READ_IDLE
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    SFX_READ_POST 0
+-    ADPCM_RETURN
++    RCP_READ_PHASE spiram_adpcm_sfx_refill_pos, SFX_READ_POST
+ 
+ adpcm4_phase4:
+     MUSIC_SECOND_READY
+@@ -820,20 +848,7 @@
+     ADPCM_RETURN
+ 
+ adpcm4_phase5:
+-    lds r16,spiram_adpcm_spi_transaction_open
+-    sbrs r16,0
+-    rjmp .L4p5_idle
+-    READ_ACTUAL spiram_adpcm_music_refill_pos
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    MUSIC_SECOND_READ_POST 1
+-    ADPCM_RETURN
+-.L4p5_idle:
+-    READ_IDLE
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    MUSIC_SECOND_READ_POST 0
+-    ADPCM_RETURN
++    RCP_READ_PHASE spiram_adpcm_music_refill_pos, MUSIC_SECOND_READ_POST
+ 
+ adpcm4_phase6:
+     ADPCM_DECODE_BOTH_SHARED
+@@ -893,6 +908,16 @@
+     adc ZH,r1
+     ijmp
+ .L4_eq_path:
++    /* Pass221: stock-kernel VSYNC ABI. sync_pre_eq / sync_post_eq call
++     * update_sound with ZL=1 on odd pulses and REQUIRE the mixer to raise
++     * SYNC itself 68 clocks after the kernel's CBI (TCNT1=0xAC), exactly as
++     * the stock inline/VSYNC mixers do. The original MegaBomber kernel raised
++     * SYNC itself after a timing-only stub, so this path simply returned and
++     * every odd equalizing pulse stayed low for 978 clocks: no valid vertical
++     * sync, so the display never locked (black screen).
++     * Entry is cycle 20 from the CALL; SBI must start at cycle 64. */
++    ADPCM_PAD 44
++    sbi SYNC_IO,SYNC_PIN
+ .L4_double_path:
+     clr r1
+     pop r21
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/scanlineMixer/soundMixerSpiRamAdpcm4Vram.s uz/demos/RcProAm/scanlineMixer/soundMixerSpiRamAdpcm4Vram.s
+--- orig/demos/RcProAm/scanlineMixer/soundMixerSpiRamAdpcm4Vram.s	2026-10-01 04:49:54.000000000 -0500
++++ uz/demos/RcProAm/scanlineMixer/soundMixerSpiRamAdpcm4Vram.s	2026-10-01 05:16:16.506953874 -0500
+@@ -154,9 +154,6 @@
+     ADPCM4_MUSIC_DECODE
+     ADPCM2_AUX_DECODE
+ .endm
+-adpcm4_decode_both_shared:
+-    ADPCM_DECODE_BOTH
+-    ret
+ .macro ADPCM_DECODE_BOTH_SHARED
+     rcall adpcm4_decode_both_shared
+ .endm
+@@ -177,59 +174,6 @@
+  * 2-bit scanline backend: RX service is 26 cycles including RCALL, TX is
+  * 30.  USART interrupts remain disabled; polling cannot jitter HSync. */
+ /* --------------------------------------------------------------------- */
+-#if UART
+-adpcm4_uart_rx_shared:
+-    lds r18,uart_rx_head
+-    mov ZL,r18
+-    andi ZL,(UART_RX_BUFFER_SIZE-1)
+-    ldi ZH,0
+-    subi ZL,lo8(-(uart_rx_buf))
+-    sbci ZH,hi8(-(uart_rx_buf))
+-    inc r18
+-    lds r0,_SFR_MEM_ADDR(UCSR0A)
+-    sbrc r0,RXC0
+-    rjmp 90f
+-    ADPCM_PAD 5
+-    rjmp 91f
+-90:
+-    lds r0,_SFR_MEM_ADDR(UDR0)
+-    st Z,r0
+-    sts uart_rx_head,r18
+-91:
+-    ret
+-
+-adpcm4_uart_tx_shared:
+-    lds r0,_SFR_MEM_ADDR(UCSR0A)
+-    lds r16,uart_tx_head
+-    lds r18,uart_tx_tail
+-    cp r16,r18
+-    sbrs r0,UDRE0
+-    rjmp 92f
+-    brne 93f
+-92:
+-    ADPCM_PAD 11
+-    rjmp 94f
+-93:
+-    mov ZL,r18
+-    andi ZL,(UART_TX_BUFFER_SIZE-1)
+-    ldi ZH,0
+-    subi ZL,lo8(-(uart_tx_buf))
+-    sbci ZH,hi8(-(uart_tx_buf))
+-    ld r0,Z
+-    sts _SFR_MEM_ADDR(UDR0),r0
+-    inc r18
+-    sts uart_tx_tail,r18
+-94:
+-    ret
+-#else
+-adpcm4_uart_rx_shared:
+-    ADPCM_PAD 19
+-    ret
+-adpcm4_uart_tx_shared:
+-    ADPCM_PAD 23
+-    ret
+-#endif
+-
+ .macro ADPCM_UART_RX
+     rcall adpcm4_uart_rx_shared
+ .endm
+@@ -240,35 +184,6 @@
+ /* --------------------------------------------------------------------- */
+ /* 37-cycle post-edge scaling/mix/output slot, unchanged from 2-bit EX.   */
+ /* --------------------------------------------------------------------- */
+-adpcm4_render_output_shared:
+-    lds  r18, spiram_adpcm_music_volume
+-    mul  r20, r18
+-    mov  r20, r1
+-    lsr  r18
+-    sub  r20, r18
+-    subi r20, 128
+-    lds  r18, spiram_adpcm_sfx_volume
+-    mul  r21, r18
+-    mov  r21, r1
+-    lsr  r18
+-    sub  r21, r18
+-    subi r21, 128
+-    clr  r1
+-    clr  r19
+-    add  r20, r21
+-    adc  r19, r1
+-    subi r20, 128
+-    sbci r19, 0
+-    tst  r19
+-    breq .L4_render_in_range
+-    ldi  r20,255
+-    sbrc r19,7
+-    clr  r20
+-.L4_render_store:
+-    sts _SFR_MEM_ADDR(OCR2A),r20
+-    ret
+-.L4_render_in_range:
+-    rjmp .L4_render_store
+ .macro ADPCM_RENDER_OUTPUT
+     rcall adpcm4_render_output_shared
+     nop
+@@ -835,6 +750,61 @@
+     RCPROAM_VRAM_FINISH
+ .endm
+ 
++
++/* Pass221: three-way read phase. A READ may arrive here in either state:
++ *   - transaction still OPEN (CS low) from a stock-ABI seek on the previous
++ *     blank line, or
++ *   - already finished and staged in fetch0/1 by the fused VRAM mixer.
++ * Previously each mixer only understood its own convention, so the first
++ * visible line streamed VRAM through a still-open audio READ (garbage row 0),
++ * and the first blank line after the raster discarded a staged pair whose
++ * refill_pos had already advanced (ADPCM desync). All paths reach the SYNC
++ * edge at phase cycle 95:  open 5+88+RJMP, staged 8+87, idle 9+86. */
++.macro READ_ACTUAL_TRIM POS
++    clr r16
++    out SPDR_IO,r16
++    ADPCM4_MUSIC_DECODE
++    in r19,SPDR_IO
++    sts spiram_adpcm_spi_fetch0,r19
++    out SPDR_IO,r16
++    ADPCM2_AUX_DECODE
++    in r18,SPDR_IO
++    sbi SPIRAM_CS_IO,SPIRAM_CS_BIT
++    sts spiram_adpcm_spi_fetch1,r18
++    ADVANCE_POS2 \POS
++    nop
++    nop
++.endm
++.macro RCP_READ_PHASE POS, POST
++    lds r16,spiram_adpcm_spi_transaction_open
++    sbrc r16,0
++    rjmp .Lrp_open\@
++    lds r16,spiram_adpcm_spi_fetch_valid
++    sbrs r16,0
++    rjmp .Lrp_idle\@
++    ADPCM_DECODE_BOTH_SHARED
++    ADPCM_PAD 20
++.Lrp_edge\@:
++    sbi SYNC_IO,SYNC_PIN
++    ADPCM_RENDER_OUTPUT
++    RCPROAM_FINISH_PAIR_IDLE
++    RCPROAM_VRAM_BEGIN
++    \POST 1
++    ADPCM_RETURN
++.Lrp_open\@:
++    READ_ACTUAL_TRIM \POS        /* 5 + 88 */
++    rjmp .Lrp_edge\@             /* +2 = 95: shares the staged tail */
++.Lrp_idle\@:
++    ADPCM_DECODE_BOTH_SHARED
++    ADPCM_PAD 19
++    sbi SYNC_IO,SYNC_PIN
++    ADPCM_RENDER_OUTPUT
++    RCPROAM_FINISH_PAIR_IDLE
++    RCPROAM_VRAM_BEGIN
++    \POST 0
++    ADPCM_RETURN
++.endm
++
+ /* --------------------------------------------------------------------- */
+ /* Eight fixed phases; edge remains at phase cycle 95.                    */
+ /* --------------------------------------------------------------------- */
+@@ -861,24 +831,7 @@
+     ADPCM_RETURN
+ 
+ adpcm4_phase1:
+-    lds r16,spiram_adpcm_spi_fetch_valid
+-    sbrs r16,0
+-    rjmp .L4p1_idle
+-    RCPROAM_STAGED_READ_PRE
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    RCPROAM_FINISH_PAIR_IDLE
+-    RCPROAM_VRAM_BEGIN
+-    MUSIC_FIRST_READ_POST 1
+-    ADPCM_RETURN
+-.L4p1_idle:
+-    READ_IDLE
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    RCPROAM_FINISH_PAIR_IDLE
+-    RCPROAM_VRAM_BEGIN
+-    MUSIC_FIRST_READ_POST 0
+-    ADPCM_RETURN
++    RCP_READ_PHASE spiram_adpcm_music_refill_pos, MUSIC_FIRST_READ_POST
+ 
+ adpcm4_phase2:
+     SFX_READY
+@@ -905,24 +858,97 @@
+     ADPCM_RETURN
+ 
+ adpcm4_phase3:
+-    lds r16,spiram_adpcm_spi_fetch_valid
+-    sbrs r16,0
+-    rjmp .L4p3_idle
+-    RCPROAM_STAGED_READ_PRE
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    RCPROAM_FINISH_PAIR_IDLE
+-    RCPROAM_VRAM_BEGIN
+-    SFX_READ_POST 1
+-    ADPCM_RETURN
+-.L4p3_idle:
+-    READ_IDLE
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    RCPROAM_FINISH_PAIR_IDLE
+-    RCPROAM_VRAM_BEGIN
+-    SFX_READ_POST 0
+-    ADPCM_RETURN
++    RCP_READ_PHASE spiram_adpcm_sfx_refill_pos, SFX_READ_POST
++
++/* Pass221: shared RCALL helpers live mid-file so every phase stays within
++ * RCALL range after the three-way read phases grew the mixer. */
++adpcm4_decode_both_shared:
++    ADPCM_DECODE_BOTH
++    ret
++
++#if UART
++adpcm4_uart_rx_shared:
++    lds r18,uart_rx_head
++    mov ZL,r18
++    andi ZL,(UART_RX_BUFFER_SIZE-1)
++    ldi ZH,0
++    subi ZL,lo8(-(uart_rx_buf))
++    sbci ZH,hi8(-(uart_rx_buf))
++    inc r18
++    lds r0,_SFR_MEM_ADDR(UCSR0A)
++    sbrc r0,RXC0
++    rjmp 90f
++    ADPCM_PAD 5
++    rjmp 91f
++90:
++    lds r0,_SFR_MEM_ADDR(UDR0)
++    st Z,r0
++    sts uart_rx_head,r18
++91:
++    ret
++
++adpcm4_uart_tx_shared:
++    lds r0,_SFR_MEM_ADDR(UCSR0A)
++    lds r16,uart_tx_head
++    lds r18,uart_tx_tail
++    cp r16,r18
++    sbrs r0,UDRE0
++    rjmp 92f
++    brne 93f
++92:
++    ADPCM_PAD 11
++    rjmp 94f
++93:
++    mov ZL,r18
++    andi ZL,(UART_TX_BUFFER_SIZE-1)
++    ldi ZH,0
++    subi ZL,lo8(-(uart_tx_buf))
++    sbci ZH,hi8(-(uart_tx_buf))
++    ld r0,Z
++    sts _SFR_MEM_ADDR(UDR0),r0
++    inc r18
++    sts uart_tx_tail,r18
++94:
++    ret
++#else
++adpcm4_uart_rx_shared:
++    ADPCM_PAD 19
++    ret
++adpcm4_uart_tx_shared:
++    ADPCM_PAD 23
++    ret
++#endif
++
++
++adpcm4_render_output_shared:
++    lds  r18, spiram_adpcm_music_volume
++    mul  r20, r18
++    mov  r20, r1
++    lsr  r18
++    sub  r20, r18
++    subi r20, 128
++    lds  r18, spiram_adpcm_sfx_volume
++    mul  r21, r18
++    mov  r21, r1
++    lsr  r18
++    sub  r21, r18
++    subi r21, 128
++    clr  r1
++    clr  r19
++    add  r20, r21
++    adc  r19, r1
++    subi r20, 128
++    sbci r19, 0
++    tst  r19
++    breq .L4_render_in_range
++    ldi  r20,255
++    sbrc r19,7
++    clr  r20
++.L4_render_store:
++    sts _SFR_MEM_ADDR(OCR2A),r20
++    ret
++.L4_render_in_range:
++    rjmp .L4_render_store
+ 
+ adpcm4_phase4:
+     MUSIC_SECOND_READY
+@@ -949,24 +975,7 @@
+     ADPCM_RETURN
+ 
+ adpcm4_phase5:
+-    lds r16,spiram_adpcm_spi_fetch_valid
+-    sbrs r16,0
+-    rjmp .L4p5_idle
+-    RCPROAM_STAGED_READ_PRE
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    RCPROAM_FINISH_PAIR_IDLE
+-    RCPROAM_VRAM_BEGIN
+-    MUSIC_SECOND_READ_POST 1
+-    ADPCM_RETURN
+-.L4p5_idle:
+-    READ_IDLE
+-    sbi SYNC_IO,SYNC_PIN
+-    ADPCM_RENDER_OUTPUT
+-    RCPROAM_FINISH_PAIR_IDLE
+-    RCPROAM_VRAM_BEGIN
+-    MUSIC_SECOND_READ_POST 0
+-    ADPCM_RETURN
++    RCP_READ_PHASE spiram_adpcm_music_refill_pos, MUSIC_SECOND_READ_POST
+ 
+ adpcm4_phase6:
+     ADPCM_DECODE_BOTH_SHARED
+@@ -1004,7 +1013,10 @@
+     set
+     push r21
+     clr r1
+-    ADPCM_PAD 8
++    /* Pass221: 9, not 8. The stock-ABI entry spends 13 clocks (six PUSH +
++     * CLR) before SBRC; this private entry was one short, so every visible
++     * HSync pulse was 135 clocks instead of the kernel's 136. */
++    ADPCM_PAD 9
+ 
+     sbrc ZL,0
+     rjmp .L4_rcp_nonhsync
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/tools/build_m18_fused_adpcm.py uz/demos/RcProAm/tools/build_m18_fused_adpcm.py
+--- orig/demos/RcProAm/tools/build_m18_fused_adpcm.py	2026-10-01 04:49:50.000000000 -0500
++++ uz/demos/RcProAm/tools/build_m18_fused_adpcm.py	2026-10-01 05:21:56.726934989 -0500
+@@ -86,8 +86,13 @@
+     for seg in segs:
+         p=encode_adpcm4_fast16(seg)
+         if len(p)&1:p+=b'\0'
+-        # mixer fetches pairs of packed bytes => 4 samples per refill pair
+-        pairs=(len(p)+1)//2
++        # Pass221: the MUSIC refill counter is decremented once per 4-byte
++        # quad (phase 5 only; phase 1 fetches the first half of the same
++        # quad). Counting 2-byte pairs here made every segment run twice its
++        # length into the next segment's data without the decoder reset.
++        # Segments are align8'd, so len(p) is always a multiple of 4.
++        if len(p)&3: raise SystemExit('music segment not quad aligned')
++        pairs=len(p)//4
+         if pairs>65535: raise SystemExit(f'segment pair count too large: {pairs}')
+         d=decode_adpcm4_fast16(p,len(seg))
+         records.append((off,len(p),len(seg),pairs)); payload.append(p); decoded.append(d); off+=len(p)
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/tools/validate_pass220_fused_adpcm_vram.py uz/demos/RcProAm/tools/validate_pass220_fused_adpcm_vram.py
+--- orig/demos/RcProAm/tools/validate_pass220_fused_adpcm_vram.py	2026-10-01 04:49:50.000000000 -0500
++++ uz/demos/RcProAm/tools/validate_pass220_fused_adpcm_vram.py	2026-10-01 05:24:54.688223416 -0500
+@@ -25,9 +25,11 @@
+ ok('28/29 visible and scan columns', '#define RCPROAM_VM_VISIBLE_COLS       28u' in h and '#define RCPROAM_VM_SCAN_COLS          29u' in h)
+ ok('fused 224/62 mixer timing', '#define AUDIO_OUT_HSYNC_CYCLES 224' in defh and '#define AUDIO_OUT_VSYNC_CYCLES 62' in defh)
+ ok('visible lines call private fused mixer', 'call update_sound_rcproam' in glue and 'call rcproam_vm_render_scanline_hot' in glue)
+-ok('95-cycle left porch before absolute renderer call', re.search(r'call update_sound_rcproam.*?WAIT r19,95.*?call rcproam_vm_render_scanline_hot',glue,re.S) is not None)
+-ok('steady fused line remains 1820 clocks', 136+2+209+18+(224*6)+9+7+95 == 1820)
+-ok('first-HSync alignment uses corrected prime cost', 'WAIT r16,1273' in glue and 'costs 77 clocks including CALL/RET' in glue)
++# Pass221: porch re-derived from cycle-exact emulator measurement (the old
++# static budget below claimed 1820 but the linked line measured 1822).
++ok('79-cycle left porch before absolute renderer call (pass221)', re.search(r'call update_sound_rcproam.*?WAIT r19,79.*?call rcproam_vm_render_scanline_hot',glue,re.S) is not None)
++ok('first-HSync alignment (pass221 measured)', 'WAIT r16,1268-9' in glue)
++ok('fused frame starts only on first render line', 'first_render_line' in glue)
+ ok('zero-active-line ADPCM loader raster', re.search(r'\.Lrcp_idle:\s*#if RCPROAM_ADPCM4.*?clr\s+r1\s*ret',glue,re.S) is not None)
+ ok('loader no longer waits on unpublished VSync flag', 'WaitVsync(1)' not in loader and 'ClearVsyncFlag();' not in loader)
+ ok('renderer width loops are 28 aligned / 27 fine', core.count('ldi  r23,28') >= 3 and core.count('ldi  r23,27') >= 4)
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/tools/validate_pass221_sync_vram_audio.py uz/demos/RcProAm/tools/validate_pass221_sync_vram_audio.py
+--- orig/demos/RcProAm/tools/validate_pass221_sync_vram_audio.py	1969-12-31 18:00:00.000000000 -0600
++++ uz/demos/RcProAm/tools/validate_pass221_sync_vram_audio.py	2026-10-01 05:25:09.634862081 -0500
+@@ -0,0 +1,31 @@
++#!/usr/bin/env python3
++"""Pass221 regression checks for the fused ADPCM + SPI-VRAM raster."""
++from pathlib import Path
++import re, sys
++R=Path(__file__).resolve().parents[1]
++fails=0
++def ok(name,cond):
++    global fails
++    print(('PASS ' if cond else 'FAIL ')+name)
++    if not cond: fails+=1
++stock=(R/'scanlineMixer/soundMixerSpiRamAdpcm4Stock.s').read_text()
++vram=(R/'scanlineMixer/soundMixerSpiRamAdpcm4Vram.s').read_text()
++hot=(R/'videoModeRcProAm/videoModeRcProAmSpiVram.s').read_text()
++glue=(R/'videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s').read_text()
++hdr=(R/'audio/title_adpcm4.h').read_text()
++mlut=(R/'scanlineMixer/generated/spiram_adpcm4_music_lut.inc').read_text()
++alut=(R/'scanlineMixer/generated/spiram_adpcm4_aux_lut.inc').read_text()
++ok('stock ABI ZL=1 path raises SYNC (pre/post-eq)', re.search(r'\.L4_eq_path:\s*(/\*.*?\*/\s*)?ADPCM_PAD 44\s*sbi SYNC_IO,SYNC_PIN',stock,re.S) is not None)
++ok('kernel process_music reaches MbAdpcmVsyncService', re.search(r'process_music:\s*jmp MbAdpcmVsyncService',stock) is not None)
++ok('real music LUT (not .rept placeholder)', '.rept' not in mlut and mlut.count('.byte')==16)
++ok('real aux LUT (not .rept placeholder)', '.rept' not in alut and alut.count('.byte')>=64)
++segs=[(int(a),int(b),int(c)) for a,b,c in re.findall(r'\{(\d+)UL,(\d+)U,(\d+)UL\}',hdr)]
++nseg=int(re.search(r'M18_ADPCM_SEG_COUNT (\d+)',hdr).group(1))
++ok('music refill counts are 4-byte quads (samples == pairs*8)', all(c==b*8 for a,b,c in segs[:nseg]))
++ok('private visible-line mixer entry pads 9 (136-clock HSync)', re.search(r'update_sound_rcproam:\s*/\*.*?\*/\s*set\s*push r21\s*clr r1.*?ADPCM_PAD 9',vram,re.S) is not None or re.search(r'update_sound_rcproam:.*?set\s*push r21\s*clr r1.*?ADPCM_PAD 9\n',vram,re.S) is not None)
++ok('three-way read phases in both mixers', vram.count('RCP_READ_PHASE spiram')==3 and stock.count('RCP_READ_PHASE spiram')==3)
++ok('hot renderer zeroes r24 and preserves X in fused build', re.search(r'#if RCPROAM_ADPCM4\s*/\*.*?\*/\s*push r24\s*clr  r24.*?push r26\s*push r27\s*#endif',hot,re.S) is not None)
++ok('renderer tail restores r27/r26/r24', re.search(r'pop  r27\s*pop  r26\s*pop  r24',hot) is not None)
++ok('final visible line inlines hsync_pulse', re.search(r'nop\s*cbi  _SFR_IO_ADDR\(SYNC_PORT\),SYNC_PIN\s*ldi  ZL,2\s*rjmp \.\s*call update_sound',glue) is not None)
++ok('porch is 79 clocks', 'WAIT r19,79' in glue)
++sys.exit(1 if fails else 0)
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/videoModeRcProAm/videoModeRcProAmSpiVram.s uz/demos/RcProAm/videoModeRcProAm/videoModeRcProAmSpiVram.s
+--- orig/demos/RcProAm/videoModeRcProAm/videoModeRcProAmSpiVram.s	2026-10-01 04:49:55.000000000 -0500
++++ uz/demos/RcProAm/videoModeRcProAm/videoModeRcProAmSpiVram.s	2026-10-01 05:24:24.567193690 -0500
+@@ -362,6 +362,22 @@
+     in   r20,SPD_IO
+     cpse r8,r1
+     out  SPD_IO,r21
++#if RCPROAM_ADPCM4
++    /* Pass221: the RAM->RAM selector (CPSE r18,r24) needs r24==0, but the
++     * fused mixer owns r24:r25 as the live hot-row pointer. Without this,
++     * adjacent RAM tiles took the RAM->ROM path and the cars broke up.
++     * +3 clocks here, +2 for the POP at .Lscanline_done; the glue porch
++     * WAIT pays them back. */
++    push r24
++    clr  r24
++    /* Pass221: r26:r27 is the persistent tile0 pointer that the mixer only
++     * advances by +8 per pixel row, but it is also X, which every RAM-tile
++     * path overwrites. Any scanline containing a sprite tile corrupted
++     * pixels 1..7 of the leftmost tile for the rest of that tile row.
++     * +4 clocks here, +4 at .Lscanline_done, paid back by the porch WAIT. */
++    push r26
++    push r27
++#endif
+     push r10
+     push r11
+     ret
+@@ -514,6 +530,9 @@
+      * tile index 4 (4*64 = 0x0100).  r24 is the outer-shell zero constant,
+      * cleared before the first line and again after every line.  Using it
+      * keeps adjacent RAM->RAM chains valid for every configured RAM tile. */
++    /* Pass221: r24 is again a guaranteed zero here: the fused raster
++     * keeps its hot-row pointer in r24:r25, so the hot entry pushes r24 and
++     * clears it, and .Lscanline_done restores it. */
+     cpse r18,r24
+     rjmp .La_ram_to_rom_p5
+     nop
+@@ -894,6 +913,9 @@
+     /* Same zero-register rule as the aligned loop: r1 contains the high
+      * byte of successor_index*64 after MUL and therefore cannot be used as
+      * zero once the successor index reaches 4. */
++    /* Pass221: r24 is again a guaranteed zero here: the fused raster
++     * keeps its hot-row pointer in r24:r25, so the hot entry pushes r24 and
++     * clears it, and .Lscanline_done restores it. */
+     cpse r18,r24
+     rjmp .Lf_ram_to_rom_p5
+     nop
+@@ -922,4 +944,9 @@
+     clr  r16
+     out  PIXOUT,r16
+     clr  r1
++#if RCPROAM_ADPCM4
++    pop  r27
++    pop  r26
++    pop  r24
++#endif
+     ret
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ orig/demos/RcProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s uz/demos/RcProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s
+--- orig/demos/RcProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-10-01 04:49:55.000000000 -0500
++++ uz/demos/RcProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-10-01 05:18:01.586741382 -0500
+@@ -22,6 +22,7 @@
+ .extern sync_pulse
+ #endif
+ .extern sync_flags
++.extern first_render_line
+ .extern rcproam_vm_ready
+ .extern rcproam_vm_diag_color
+ .extern rcproam_vm_flash_tiles_base
+@@ -85,6 +86,19 @@
+      * HSync at its fixed phase, closes audio SPI, then spools the VRAM READ
+      * address while advancing already-prepared row state.  The renderer starts
+      * with logical tile1 already in flight. */
++    /* Pass221: only start a fused frame on the FIRST render line. While
++     * ready==0 the kernel calls this mode on every render-window line, so
++     * ready can flip to 1 mid-window. Starting 192 fused lines from line k>0
++     * then made the "sync_pulse -= 192" accounting wrap, and the kernel
++     * skipped two VSYNCs (765-line field) at game start. 9 clocks on the
++     * normal path; paid back from the alignment WAIT below. */
++    lds  r16,sync_pulse
++    lds  r17,first_render_line
++    ldi  r18,SYNC_HSYNC_PULSES-1
++    sub  r18,r17
++    cp   r16,r18
++    breq .+2
++    rjmp .Lrcp_idle
+     clr  r1
+     ldi  YL,lo8(.Lrcp_diag_row)
+     ldi  YH,hi8(.Lrcp_diag_row)
+@@ -95,7 +109,9 @@
+      * CBI (five shell-seed clocks + four CALL-entry clocks); the fused path has
+      * three clocks for the SRAM line counter before its inlined CBI.
+      * 1344 + 9 - 3 - 77 = 1273, preserving the Pass205 first-HSync phase. */
+-    WAIT r16,1273
++    /* Pass221: measured cycle-exact in an instrumented emulator, 1273 put
++     * the first fused CBI 1825 clocks after the kernel's HSync (5 late). */
++    WAIT r16,1268-9
+     ldi  r19,RCPROAM_VM_VISIBLE_LINES
+     sts  rcproam_vm_fused_lines_left,r19
+ 
+@@ -110,7 +126,12 @@
+      * (one clock more than the historical RCALL), so 95 of those clocks become
+      * the fixed left-side porch and one pays for CALL. Audio and VRAM setup
+      * finish first, then visible output begins farther right. */
+-    WAIT r19,95
++    /* Pass221: the fused line measured 1822 clocks HSync-to-HSync (two
++     * long), and the mixer entry gained one clock to make the pulse 136
++     * wide, so the porch gives back three: 95 -> 92. Every visible line is
++     * now exactly 1820 clocks. The hot renderer's r24 save/clear/restore
++     * (+5) and r26:r27 save/restore (+8) are paid here too: 92 -> 79. */
++    WAIT r19,79
+     call rcproam_vm_render_scanline_hot
+ 
+     lds  r19,rcproam_vm_fused_lines_left
+@@ -120,8 +141,18 @@
+ 
+     /* Match the steady-state taken-branch cadence at the end of the raster,
+      * then let one ordinary kernel HSync begin the blanking tail. */
++    /* Pass221: inline hsync_pulse. CALL hsync_pulse put its CBI 4 clocks
++     * after the BRNE-not-taken point, making this line 1826 clocks; the
++     * kernel timer then produced a 1427-clock catch-up line. One NOP +
++     * inline CBI matches the taken-branch cadence exactly (1820). */
+     nop
+-    call hsync_pulse
++    cbi  _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
++    ldi  ZL,2
++    rjmp .
++    call update_sound
++    lds  ZL,sync_pulse
++    dec  ZL
++    sts  sync_pulse,ZL
+ 
+     /* Visible fused lines emitted HSync directly and therefore did not update
+      * the kernel's line countdown individually. Account for them in one step;

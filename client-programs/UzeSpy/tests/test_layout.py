@@ -13,8 +13,9 @@ UI=[
     (0x3200,0x4200,"chat ring"),
     (0x4300,0x4400,"keyboard save"),
     (0x4400,0x4430,"radio edit"),
-    (0x4800,0x5800,"ROM catalog"),
-    (0x5800,0x5840,"ROM updater status"),
+    (0x6800,0xE800,"512-entry ROM catalog"),
+    (0x5800,0x5841,"ROM updater status and catalog completion"),
+    (0x5900,0x5B8B,"current match records and state"),
 ]
 RADIO=[
     (0x0000,0x8000,"jitter"),

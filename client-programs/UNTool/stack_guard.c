@@ -110,8 +110,11 @@ static void __attribute__((noinline,noreturn)) trip(u16 sp){
     WDTCSR=_BV(WDCE)|_BV(WDE);WDTCSR=_BV(WDE);
     for(;;){}
 }
-static void check(void){
+/* Runs from the vsync interrupt, so it can live after the Mode 80 tables:
+ * that keeps ENROLL's code ahead of them under a 512-byte boundary. */
+static void AFTER_M80_TABLES check(void){
     const u8* p=&__heap_start;
+    InputPadFrame(); /* B latch: input_pad.c */
     u16 sp=SP;
     if(sp<(u16)p+STACK_GUARD_BYTES)trip(sp);
     for(u8 i=0;i<STACK_GUARD_BYTES;i++)if(p[i]!=STACK_GUARD_PAINT)trip(sp);

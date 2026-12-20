@@ -19,6 +19,7 @@ from urllib import parse, request
 from urllib.error import HTTPError, URLError
 
 from signup_email import SignupEmail
+import signup_terms
 from device_pairing import PairingStore
 from esp_cert import CertificateError, generate_esp_certificate
 from enrollment_ca import lifecycle_snapshot as enrollment_lifecycle_snapshot
@@ -825,6 +826,22 @@ class UzeNetApplication:
                 except (OSError,ValueError):health={'stale':True,'error':'Audit collector status unavailable'}
                 return self._json(start_response, 200, health)
 
+            if path == "/api/console-agreement" and method == "GET":
+                with self.store.connect() as db:
+                    enabled = bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='console_signup'").fetchone())
+                return self._json(start_response, 200, {"console_email_available": enabled})
+
+            if path == "/api/console-agreement" and method == "POST":
+                data = self._read_json(environ)
+                return self._json(start_response, 200, signup_terms.approve_invitation(self.store, data, remote_ip))
+
+            if path == "/api/console-email-agreement" and method == "POST":
+                data = self._read_json(environ)
+                return self._json(start_response, 200, signup_terms.approve_console_email(self.store, data, remote_ip))
+
+            if path == "/api/service-agreement" and method == "GET":
+                return self._json(start_response, 200, signup_terms.public_agreement())
+
             if path == "/api/config" and method == "GET":
                 return self._json(
                     start_response,
@@ -992,6 +1009,7 @@ class UzeNetApplication:
                         start_response, 503, {"error": "Registration is not configured."}
                     )
                 data = self._read_json(environ)
+                signup_terms.require_acceptance(data.get("terms_accepted"), data.get("terms_version"))
                 display_name = str(data.get("display_name", ""))
                 name_key = hashlib.sha256(display_name.casefold().encode()).hexdigest()
                 if not self.store.check_rate("register.ip", remote_ip, 5, 3600):
@@ -1012,6 +1030,7 @@ class UzeNetApplication:
                     str(data.get("display_name_7", "")),
                     str(data.get("display_name_4", "")),
                     email_token=str(data.get("email_token", "")) if self.signup_email.required else None,
+                    terms_accepted=data["terms_accepted"], terms_version=data["terms_version"],
                 )
                 return self._json(
                     start_response,

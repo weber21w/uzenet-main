@@ -1,0 +1,24 @@
+{
+  "server_version": "0.3.0",
+  "rom_build": 3,
+  "rom_unchanged": true,
+  "source_reproduction": {
+    "source_sha256": "447a1f4f3e7c664ab76c21310562b7a1e941c15c9df3c69d4d273b5170024387",
+    "source_files": 140,
+    "cartridge_reproduced": true,
+    "rom_sha256": "bbd45caead372d3ff787d5dcb06efba955ece29cda2f81955f71e09e5486b915",
+    "server_version": "0.3.0"
+  },
+  "inline_picture_bytes_compared": 4608,
+  "full_picture_bytes_compared": 13824,
+  "actual_avr": true,
+  "actual_wasm": true,
+  "real_identity_tls_room": true,
+  "native_scanlines_cycles": 1820,
+  "connection_log_tests": 9,
+  "default_log_max_bytes": 67108864,
+  "default_retention_days": 60,
+  "oldest_segments_recycled": true,
+  "metadata_only": true,
+  "hardware_tested": false
+}

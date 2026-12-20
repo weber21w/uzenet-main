@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://YOUR-LOBBY/servers",
+  "public_url": "https://YOUR-SERVER/spades",
+  "appkey": null,
+  "name": "Your Spades Server",
+  "region": "US",
+  "clients": []
+}

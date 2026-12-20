@@ -1,0 +1,27 @@
+--- a/uzenet-room/uzenet-room-server.c
++++ b/uzenet-room/uzenet-room-server.c
+@@ -3397,7 +3397,12 @@
+ 			memset(r->slot_token[s], 0, 8);
+ 
+ 			if(r->st == RSVP_RUNNING){
+-				if(r->game_profile == ROOM_GAME_PROFILE_PAIR8){
++				room_game_profile_t departure_profile=room_game_profile_for_rom(r->rom8);
++				if(departure_profile.abort_on_leave && (r->run_mask & (1u << s))){
++					/* RC Pro-Am cannot resume a reset console inside an old race. */
++					rsvp_abort_locked(r, 1);
++					break;
++				}else if(r->game_profile == ROOM_GAME_PROFILE_PAIR8){
+ 					/* Deterministic fixed-input games pause naturally because this seat can
+ 					 * no longer contribute a complete frame. Preserve run membership and
+ 					 * certificate ownership so the physical console can reclaim it. */
+@@ -3555,7 +3560,9 @@
+ 	pthread_mutex_lock(&g_lock);
+ 	client_t *c = &clients[client_index];
+ 	room_game_profile_t profile=room_game_profile_for_rom(c->rom8);
+-	if(profile.abort_on_leave && c->rsvp_id && rsvps[c->rsvp_id].active)
++	if(profile.abort_on_leave && c->rsvp_id && rsvps[c->rsvp_id].active &&
++	   (rsvps[c->rsvp_id].st != RSVP_RUNNING ||
++	    (c->local_mask & rsvps[c->rsvp_id].run_mask)))
+ 		rsvp_abort_locked(&rsvps[c->rsvp_id], 1);
+ 	c->rsvp_id = 0;
+ 	c->tcp_ready = 0;

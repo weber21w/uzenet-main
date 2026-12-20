@@ -17,7 +17,8 @@ typedef enum{
 	ESP_REC_CONFIG_FAIL,
 	ESP_REC_FLASH_ID_FAIL,
 	ESP_REC_BUFFER_FAIL,
-    ESP_REC_CANCELLED
+    ESP_REC_CANCELLED,
+    ESP_REC_VERIFY_FAIL /* the stub's MD5 of the written flash differs */
 } EspRecoveryResult;
 
 typedef u8* (*EspFlashConfirmFn)(const EspFlashLayout* layout,u32 image_bytes);

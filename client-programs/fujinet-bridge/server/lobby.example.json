@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://qalobby.fujinet.online/server",
+  "public_url": "https://YOUR-BRIDGE-HOST",
+  "appkey": null,
+  "name": "Contract Bridge",
+  "region": "us",
+  "clients": []
+}

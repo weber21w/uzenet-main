@@ -1,0 +1,157 @@
+{
+  "host": "uzenet.us",
+  "verified_at": "2026-12-15T07:34:15.778Z",
+  "status": "active-and-publicly-verified",
+  "release": "/opt/uzenet/releases/uzebrowser-20261214-inline",
+  "upload_stage": "/home/ubuntu/releases/uzebrowser-20261214-inline-stage-v2",
+  "payload_sha256": "235075f3d3dbfc8fc5ebd13949b6e3c496ad02a1be884ddeb7a6c0a7887b48c3",
+  "preview": "https://uzenet.us/try/browser/",
+  "rom": {
+    "id": 40,
+    "room_rom_id": "UZWEB001",
+    "build": 3,
+    "version": "0.2.0",
+    "bytes": 67072,
+    "sha256": "bbd45caead372d3ff787d5dcb06efba955ece29cda2f81955f71e09e5486b915",
+    "download": "https://uzenet.us/api/roms/40/download"
+  },
+  "source_archive_sha256": "faa62c7694677a01be92bcafe795d947039d246ba2bc1e7584c02db20618b0f2",
+  "frontend_assets_sha256": {
+    "index.html": "d12c4f41fd8701670309bb577b2e53e4a8053a761db855463e5b810521e0cfec",
+    "app.js": "83751d7b92deb93157f799a7264cce1986ceeeea06e98e75b9dcd8e687044cbf",
+    "uzenet.js": "b18a11e5a263110236f68b4ab7342f691874cc8b9edd9abb460203e5aa07759c",
+    "cuzebox.js": "8611fbd84839f8026dfe53568bacbd04cf77f8efa96cecc11302657ea4c9099c",
+    "cuzebox.wasm": "ddd9086b7be3b665f5564dfe0f955f4996c1276c82cf42325f644bfdfa562b73",
+    "build.json": "0118cda867b0a3c00653807dfa6823e52c373788bfc784cd7be5302ff915c760",
+    "source.tar.gz": "663f91cc85937af1a071ff0d17ce6e5c9692435b86baaad41ffba354a104e02e",
+    "frontend-source.tar.gz": "8c11cdbc27f80b93d5b6b86da05467d16a98a0d0010906c0668578ea7b347ce0"
+  },
+  "restarted": [
+    "uzenet-browser.service"
+  ],
+  "also_verified_active": [
+    "uzenet-browser",
+    "uzenet-room",
+    "uzenet-identity",
+    "uzenet-api",
+    "uzenet-radio",
+    "uzenet-unos",
+    "caddy"
+  ],
+  "retained_official_builds": [
+    1,
+    2,
+    3
+  ],
+  "browser": {
+    "protocol": "uzeweb-v1",
+    "tunnel": 11,
+    "required_permissions": [
+      "room.use",
+      "browser.use"
+    ],
+    "chromium_sandbox": true,
+    "memory_limit_bytes": 939524096,
+    "restarts_at_verification": 0,
+    "max_sessions": 4,
+    "memory_high_bytes": 805306368,
+    "tasks_max": 1024
+  },
+  "checks": [
+    "make check and nine connection-log tests, including quota/age recycling and write/queue failure",
+    "Real Chromium subresources, redirects, source ports, CONNECT lifecycle and two-account attribution",
+    "Real AVR/WASM through authenticated Identity/TLS Room: inline 4608-byte image plus 13824-byte enlarged image",
+    "Actual C renderer HTTP text/image/link/form/retry integration",
+    "Native inline display capture and sampled 1820-clock scanlines",
+    "Production service-account durable logger, Chromium sandbox, JavaScript, HTTPS and Room canary",
+    "Public eight frontend hashes, unchanged full UZE, authentication gates and all four server-source release files",
+    "Exact current source archive reproduces the existing complete single-UZE cartridge"
+  ],
+  "rollback": "Guest gateway backups: /opt/uzenet/releases/uzebrowser-20261215-guests/rollback; previous frontend: /opt/uzenet/releases/uzebrowser-20261214-inline/frontend",
+  "rollback_scope": "Browser runtime and preview/project links; shared bridge files are unchanged. Logging policy/data and immutable source download are retained.",
+  "physical_hardware_qualification": "pending",
+  "preserved_shared_bridge_sha256": "d657dd46e0481796c5560013389c1789c23d2f1e76fe593d0b32b01f28f9d3e4",
+  "preserved_account_store_sha256": "acbd0efedbbed0908ec7b4ad09210305226b1f8163648d637face8dc4f929b42",
+  "server_version": "0.3.0",
+  "server_source_archive_sha256": "447a1f4f3e7c664ab76c21310562b7a1e941c15c9df3c69d4d273b5170024387",
+  "server_source_download": "https://uzenet.us/downloads/uzenet-browser-server-20261214-inline/source.tar.gz",
+  "rom_unchanged": true,
+  "connection_logging": {
+    "active": true,
+    "directory": "/var/lib/uzenet-web/connections",
+    "config": "/etc/uzenet/browser-log.json",
+    "max_bytes": 67108864,
+    "retention_days": 60,
+    "compressed_segments": true,
+    "recycles_oldest": true,
+    "metadata_only": true,
+    "durable_before_connect": true,
+    "failure_policy": "refuse new outbound connections",
+    "test_count": 9,
+    "incoming_authentication": "existing shared audit collector; correlated by user and time"
+  },
+  "inline_images": {
+    "preview_height_scanlines": 64,
+    "color_rows_per_image": 8,
+    "inline_bytes_compared": 4608,
+    "viewport_lazy_preparation": true,
+    "cached_previews_per_session": 16,
+    "high_resolution_text": true,
+    "large_picture_view_retained": true
+  },
+  "frontend_release": "/opt/uzenet/releases/uzebrowser-20261215-guests",
+  "guest_access": {
+    "enabled": true,
+    "explicit_action": "Browse as guest",
+    "permissions": [
+      "room.use",
+      "browser.use",
+      "browser.guest"
+    ],
+    "ip_starts_per_hour": 30,
+    "shared_max_browser_sessions": 4,
+    "idle_seconds": 300,
+    "certificate_revoked_on_disconnect": true,
+    "separate_browser_agreement": false
+  },
+  "latest_gateway_upgrade": {
+    "status": "active-and-publicly-verified",
+    "verified_at": "2026-12-15T07:34:15.778Z",
+    "preview": "https://uzenet.us/try/browser/",
+    "frontend_release": "/opt/uzenet/releases/uzebrowser-20261215-guests",
+    "rom_build": 3,
+    "rom_unchanged": true,
+    "guest_access": {
+      "enabled": true,
+      "explicit_action": "Browse as guest",
+      "permissions": [
+        "room.use",
+        "browser.use",
+        "browser.guest"
+      ],
+      "ip_starts_per_hour": 30,
+      "shared_max_browser_sessions": 4,
+      "idle_seconds": 300,
+      "certificate_revoked_on_disconnect": true,
+      "separate_browser_agreement": false
+    },
+    "checks": {
+      "guest_policy_tests": 5,
+      "chromium_server_tests": 17,
+      "inline_unit_tests": 4,
+      "local_guest_wasm_avr_chromium_e2e": true,
+      "public_anonymous_guest_wasm_avr": true,
+      "inline_bytes_compared": 4608,
+      "enlarged_bytes_compared": 13824,
+      "full_64_character_line_verified": true,
+      "public_frontend_hashes": 8,
+      "source_artifacts_verified": 4
+    },
+    "restarted": [
+      "uzenet-browser.service"
+    ],
+    "physical_hardware_tested": false,
+    "rollback_files": "/opt/uzenet/releases/uzebrowser-20261215-guests/rollback",
+    "previous_frontend": "/opt/uzenet/releases/uzebrowser-20261214-inline/frontend"
+  }
+}

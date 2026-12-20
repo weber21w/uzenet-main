@@ -1,0 +1,41 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/File:Red_fox_detailed_photo.jpg",
+  "credit": "John Sarvis / U.S. Fish and Wildlife Service; public domain",
+  "size": [
+    128,
+    96
+  ],
+  "colors": 4,
+  "dither": "Floyd-Steinberg",
+  "palette_rgb332": [
+    173,
+    9,
+    92,
+    82
+  ],
+  "palette_rgb": [
+    [
+      182,
+      182,
+      170
+    ],
+    [
+      36,
+      36,
+      0
+    ],
+    [
+      146,
+      109,
+      85
+    ],
+    [
+      73,
+      73,
+      85
+    ]
+  ],
+  "frame_bytes": 3072,
+  "palette_bytes": 4,
+  "note": "Static encoding example; video scanout, compression and timing unimplemented."
+}

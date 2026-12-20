@@ -47,13 +47,15 @@
   ],
   "mouse": "Nintendo/Hyperkin SNES-port targeted conservative direct polling; physical hardware unverified",
   "sound": "silent Radio mixer",
-  "deployment": "build 3 verified locally; publication pending",
+  "deployment": "published on uzenet.us",
   "prior_build_backup": "default/build1-before-bot-options.zip",
   "verified_utc": "2026-10-28T23:10:28.722555+00:00",
   "public_catalog_id": 35,
   "public_service_url": "https://uzenet.us/chinese-checkers/",
-  "public_verification_receipt": "default/deploy/release/public-verification.json",
-  "deployed_utc": "2026-10-28T19:33:52.464020+00:00",
+  "public_verification_receipt": "default/deploy-build3/public-verification.json",
+  "deployed_utc": "2026-10-28T23:12:35.083443+00:00",
   "cursor": "5 Hz white blink; gold destinations",
-  "menu": "bordered BACK/QUIT; local pause; online polling continues"
+  "menu": "bordered BACK/QUIT; local pause; online polling continues",
+  "client_only_release": true,
+  "service_restart": false
 }

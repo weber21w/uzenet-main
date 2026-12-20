@@ -1,0 +1,50 @@
+{
+  "tool/UNTool.c": {
+    "before": "d677efacc18ee235addffd0427b86b1c07abee7891813684b65e36270496bc83",
+    "after": "c6724fb67646b64b7f8dbc15988075396c7c4d76d98e190f6c3fadc1cc87e6ea"
+  },
+  "tool/uzenet_enroll.h": {
+    "before": "76ca0fe8197d3c5c22938c35bcd277dcb4dd75423b44db0a9e880f4539e54d20",
+    "after": "950ee0e9ef3fa71eb0561bb53410296b887e23e9125a63ea78d60ac40d4901a3"
+  },
+  "tool/uzenet_enroll.c": {
+    "before": "559cb16a85aea1663457cf7790362e70d20c1c951f61edd1c46c0a0377343e8e",
+    "after": "d3aa7415f8920e19022625c1d6043a9349fb04c807c755184f52c343c615687b"
+  },
+  "tool/untool_version.h": {
+    "before": "a181d6ad0cfac9dfccb39b9bccb8cfba6c3d98f15bf1e24885e448dfc2577bf5",
+    "after": "3e1ebcce07dd903b3271c053e1a876ed824f524bd2da70939733aeeb15c81728"
+  },
+  "api/signup_terms.py": {
+    "before": "46e88c62dc2b91650ec0a5986d94957dced2410bf72e25d5bd5ba77b4ea892bc",
+    "after": "d4669b5e4949da87b11e02724215b0ba135c839a798e9445322864a81d177ac5"
+  },
+  "api/uzenet-enroll-server.py": {
+    "before": "a81a043a421d0975c32fa440fcb8f977afcc005abcb2a68d659d5668626f2b90",
+    "after": "09b9b66827a289d1307977822e151e2f42fe39b0582bbd7ff3f0b0cab7e6aa00"
+  },
+  "api/console_accounts.py": {
+    "before": "5738cbc978c8a20256aa31b82083fa0cd08e3ddbb3a090e10c1abc9fe9287237",
+    "after": "ed8bc6b22caa9aac19e75ba0d4c6fcc723f123448c35ea1365910ba467449f94"
+  },
+  "api/signup_email.py": {
+    "before": "49e736476688dc3240b523a61cc655fc4cde9f89ad715b377b2af9ff85ee35af",
+    "after": "0975b3f91bcd571b04c4b7e85aed4f6e9b465846d49ea0cb750cd9b3ab91d457"
+  },
+  "tool/ACCOUNT_SIGNUP.md": {
+    "before": "864365beec8b7e04e0e53ec1287456036f5ca81cb786b7229fed2b6590dfb2c0",
+    "after": "bb4586c4ff32ddbf2a9efe17e2016cc604ec6099ca6c2f8663433e88bc6ff0e8"
+  },
+  "tool/tests/run_host_tests.sh": {
+    "before": "c022a9456fe3f45c08bef027f1ebacd6fac05a0ca516afcab59999bf9a718243",
+    "after": "0b700daa2e9178a3cceebea553347cf17b3b9489eb9e359b2f49958ed56a1e3b"
+  },
+  "tool/tests/uzenet_enroll_download_test.c": {
+    "before": "4a71c11c640f4693d7cb404004705cda580a40097072c3ca8e02b5f770fa2cab",
+    "after": "258fb9ab1c00dc6a3ec875bdeb727955e349c6231d99341adc8b5a7316c0ff23"
+  },
+  "tool/tests/agreement_ui_test.c": {
+    "before": null,
+    "after": "0530eaf4cfd650e263a82c1d753bb97e4c69e9f1a6311fcdbd73831990de16d1"
+  }
+}

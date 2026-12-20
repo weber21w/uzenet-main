@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-01",
+  "baseline_commit": "bd553618efb1401972a7d99e282a72d1e8b8921d",
+  "source_tree_sha256": "ab9a27cb9e4679565d56f4b2ff1c3ed0447f562b5a597812b25c293661c5dff0",
+  "publish_state": "local review only; not pushed",
+  "candidate_files": 497,
+  "upstream_files": 441,
+  "removed_upstream_files": 0,
+  "ignored_generated_files": 118,
+  "all_checks_passed": true,
+  "not_tested": [
+    "Mac hosted build/package and desktop tests",
+    "physical controller/serial hardware",
+    "live production UzeNet server sessions"
+  ],
+  "source_archive_sha256": "590579f16960dd8ec9ba9ae86866e1f124e2237449894270eed0e89efc9ca7aa",
+  "package_checksums_verified": true
+}

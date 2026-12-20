@@ -1,0 +1,10 @@
+{
+  "room_rom_id": "UZWEB001",
+  "title": "Uzenet Browser",
+  "file_name": "UZEBROWS.UZE",
+  "build": 3,
+  "version": "0.2.0",
+  "release_date": "2026-12-14",
+  "description": "Server-assisted Uzebox web browsing with 64-column text and eight-color pictures.",
+  "release_notes": "Adds simultaneous joypad, mouse and UzeBus keyboard input using the shared UzeMOD polling sequence, direct text entry and mouse link selection. Production supports four registered users browsing concurrently with isolated sessions. All SD assets remain embedded in one padded UZE. Physical hardware qualification remains pending."
+}

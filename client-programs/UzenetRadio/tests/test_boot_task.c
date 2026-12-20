@@ -27,6 +27,14 @@ static void reset(void){rxlen=rxpos=txlen=linepos=rawpos=plus=waits=reopens=0u;
     ssl_queries=diag_queries=diag_bytes=ssl_query_error=feature_reject=0u;
     wifi_status=cip_mode=0;echo=status_silent=0u;status_queries=mode_queries=0u;
     delayed_junk=noise=late_sent=verify_urc=uart_urc=prompt_urc=prompt_fail=0u;frame_now=reopen_frame=link_delay=drop_prompt=at_pending=at_silent=at_delay=at_due=0u;}
+/* PA7 start pulse: edges seen by the fake pin, as offsets from run_start. */
+static uint8_t pin_low;static unsigned pin_pulses,pin_first_low,pin_last_length,pin_low_at;
+void UzenetPlatformLinkPin(uint8_t low){
+    if(low && !pin_low){pin_low_at=(uint16_t)(frame_now-run_start);if(!pin_pulses)pin_first_low=pin_low_at;}
+    if(!low && pin_low){++pin_pulses;pin_last_length=(uint16_t)(frame_now-run_start)-pin_low_at;}
+    pin_low=low;
+}
+static void pin_reset(void){pin_low=0u;pin_pulses=pin_first_low=pin_last_length=pin_low_at=0u;}
 int16_t UzenetPlatformUartGet(void){return rxpos<rxlen?rx[rxpos++]:-1;}
 void UzenetPlatformUartFlushRx(void){rxpos=rxlen;}
 void UzenetPlatformUartReopen(uint32_t b){baud=b;++reopens;reopen_frame=frame_now;}
@@ -138,10 +146,16 @@ int main(void)
     assert(t.result==UZENET_BOOT_BAD_REPLY && RadioBootFailureStage(&t)==RADIO_BOOT_STAGE_FEATURES);
     assert(send_attempts==0u);
 
-    reset();RadioBootBegin(&t,RADIO_BOOT_LINK,65530u,120u,0u,0);run(&t,65530u,121u);
-    assert(t.result==UZENET_BOOT_OK && txlen==1u);
-    reset();drop=1u;RadioBootBegin(&t,RADIO_BOOT_LINK,65500u,120u,0u,0);run(&t,65500u,121u);
+    reset();pin_reset();RadioBootBegin(&t,RADIO_BOOT_LINK,65530u,120u,0u,0);run(&t,65530u,121u);
+    assert(t.result==UZENET_BOOT_OK && txlen==1u && !pin_pulses && !pin_low);
+    reset();pin_reset();drop=1u;RadioBootBegin(&t,RADIO_BOOT_LINK,65500u,120u,0u,0);run(&t,65500u,121u);
     assert(t.result==UZENET_BOOT_NO_LINK);
+    /* No pong: 12-frame start pulses 0.5 s into each 1.5 s, never at the
+     * start (an ESP reset may just have ended), released when the stage ends. */
+    assert(pin_pulses==1u && pin_first_low==30u && pin_last_length==12u && !pin_low);
+    reset();pin_reset();link_delay=50u;RadioBootBegin(&t,RADIO_BOOT_LINK,0u,300u,0u,0);run(&t,0u,301u);
+    assert(t.result==UZENET_BOOT_OK && pin_pulses==1u && !pin_low);
+    puts("PASS: the link stage sends 200 ms PA7 start pulses from 0.5 s while no pong comes and releases the pin when it ends");
     reset();RadioBootBegin(&t,RADIO_BOOT_IDENTIFY,0u,300u,0u,rom);run(&t,0u,301u);
     assert(t.result==UZENET_BOOT_OK && t.received==10u && t.bytes[0]==0x36u && t.bytes[9]==9u);
     reset();command_mode=1u;feed("garbage\r\n");

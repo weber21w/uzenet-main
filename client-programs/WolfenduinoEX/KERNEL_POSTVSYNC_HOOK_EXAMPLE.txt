@@ -1,0 +1,33 @@
+Optional kernel-side hook needed for exact post-VSync music refill
+================================================================
+
+This project now weakly references:
+
+    void SetUserPostVsyncCallback(void (*callback)(void));
+
+If your Uzebox kernel already exports this symbol, no kernel change is needed.
+If it does not, the game still builds, but music refill falls back to normal
+`WolfMusic_serviceFrame()` user-code refill instead of true post-VSync refill.
+
+Add the hook in the same source file/area that owns the existing user pre-VSync
+callback. The exact file/label depends on your local kernel, but the shape is:
+
+    static void (*userPostVsyncCallback)(void) = 0;
+
+    void SetUserPostVsyncCallback(void (*callback)(void))
+    {
+        userPostVsyncCallback = callback;
+    }
+
+Then, after the kernel has finished the VSync-side work / scanline rendering,
+but before mainline user code resumes, call:
+
+    if(userPostVsyncCallback != 0)
+    {
+        userPostVsyncCallback();
+    }
+
+Do not call this hook while a kernel SPI transaction is open. The point is to
+let the music stream refill immediately after VSync interrupts user code, while
+it can still see `WolfSpi_userTransactionOpen` if user code was interrupted in a
+SPI RAM transaction.

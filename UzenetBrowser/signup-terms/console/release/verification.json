@@ -1,0 +1,25 @@
+{
+  "rom_validated": true,
+  "source_build": 2026121501,
+  "hardware_tested": false,
+  "build_flags": [
+    "network-ota-disabled",
+    "lan-terminal=1",
+    "ui-text-shift=3"
+  ],
+  "source_baseline_revision": "3147acc182b31f4c162722bd3bdb44133a0832b6",
+  "source_baseline_archive_sha256": "f91f8bc468e2541e59ef2d9937a2fe3820e86f5b75b36114a0aaeb5d7822e0a5",
+  "source_changes": {
+    "client-programs/UNTool/ACCOUNT_SIGNUP.md": "bb4586c4ff32ddbf2a9efe17e2016cc604ec6099ca6c2f8663433e88bc6ff0e8",
+    "client-programs/UNTool/UNTool.c": "c6724fb67646b64b7f8dbc15988075396c7c4d76d98e190f6c3fadc1cc87e6ea",
+    "client-programs/UNTool/tests/run_host_tests.sh": "0b700daa2e9178a3cceebea553347cf17b3b9489eb9e359b2f49958ed56a1e3b",
+    "client-programs/UNTool/tests/uzenet_enroll_download_test.c": "258fb9ab1c00dc6a3ec875bdeb727955e349c6231d99341adc8b5a7316c0ff23",
+    "client-programs/UNTool/untool_version.h": "3e1ebcce07dd903b3271c053e1a876ed824f524bd2da70939733aeeb15c81728",
+    "client-programs/UNTool/uzenet_enroll.c": "d3aa7415f8920e19022625c1d6043a9349fb04c807c755184f52c343c615687b",
+    "client-programs/UNTool/uzenet_enroll.h": "2a5f41d9da37959884980f1dceddb150b0ecd7a91f703a9804daa0ab18225131"
+  },
+  "source_dirty": true,
+  "host_suite_passed": true,
+  "agreement_screen_test_passed": true,
+  "server_tls_test_passed": true
+}

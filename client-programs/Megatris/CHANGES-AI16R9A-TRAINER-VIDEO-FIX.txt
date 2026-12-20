@@ -1,0 +1,29 @@
+Megatris AI16r9a - trainer Mode-1 timing fix
+============================================
+
+Symptom
+-------
+The AI16r9 trainer .hex could display dense red/green/cyan vertical striping,
+occasionally flash a recognizable gameplay background, and emit a high-pitched
+whine.
+
+Cause
+-----
+The trainer changed SOUND_MIXER from the normal game's stock inline mixer to
+MIXER_TYPE_NULL.  Mode 1 / MODE1_FAST_VSYNC is timing-sensitive to the HSYNC
+audio slot.  Replacing that path changed the scanline behavior even though the
+trainer did not need audio.
+
+Fix
+---
+- Trainer again uses SOUND_MIXER=MIXER_TYPE_INLINE.
+- Channel 5 remains disabled, exactly like the normal Megatris build.
+- uzeboxSoundEngineCore.o remains linked so the stock 4-channel inline HSYNC
+  routine executes with its normal timing.
+- uzeboxSoundEngine.c remains omitted.
+- All trainer-side InitMusicPlayer/StartSong/StopSong/ResumeSong/TriggerFx calls
+  remain compile-time no-ops.  No patch table or music stream is linked.
+- The mixer channels begin zeroed and no notes are triggered, so the inline
+  path produces centered silence while preserving video timing.
+
+No AI, trainer, EEPROM, fitness, graphics, or gameplay logic changed.

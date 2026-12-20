@@ -1,0 +1,117 @@
+{
+  "incoming": 375,
+  "forwarded": 356,
+  "forwarding_median_ms": 0.071,
+  "forwarding_p99_ms": 0.542,
+  "forwarding_max_ms": 0.998,
+  "drops": [
+    {
+      "peer": 1,
+      "kind": 12,
+      "id": 5,
+      "gap_since_last_forwarded_ms": 19.14
+    },
+    {
+      "peer": 0,
+      "kind": 11,
+      "id": 6,
+      "gap_since_last_forwarded_ms": 18.6
+    },
+    {
+      "peer": 0,
+      "kind": 12,
+      "id": 8,
+      "gap_since_last_forwarded_ms": 17.806
+    },
+    {
+      "peer": 0,
+      "kind": 12,
+      "id": 11,
+      "gap_since_last_forwarded_ms": 17.851
+    },
+    {
+      "peer": 1,
+      "kind": 11,
+      "id": 24,
+      "gap_since_last_forwarded_ms": 18.969
+    },
+    {
+      "peer": 0,
+      "kind": 11,
+      "id": 31,
+      "gap_since_last_forwarded_ms": 18.769
+    },
+    {
+      "peer": 0,
+      "kind": 12,
+      "id": 29,
+      "gap_since_last_forwarded_ms": 19.295
+    },
+    {
+      "peer": 1,
+      "kind": 11,
+      "id": 29,
+      "gap_since_last_forwarded_ms": 19.158
+    },
+    {
+      "peer": 0,
+      "kind": 11,
+      "id": 39,
+      "gap_since_last_forwarded_ms": 19.072
+    },
+    {
+      "peer": 0,
+      "kind": 11,
+      "id": 42,
+      "gap_since_last_forwarded_ms": 19.136
+    },
+    {
+      "peer": 0,
+      "kind": 11,
+      "id": 45,
+      "gap_since_last_forwarded_ms": 19.348
+    },
+    {
+      "peer": 0,
+      "kind": 11,
+      "id": 46,
+      "gap_since_last_forwarded_ms": 18.002
+    },
+    {
+      "peer": 0,
+      "kind": 12,
+      "id": 48,
+      "gap_since_last_forwarded_ms": 18.427
+    },
+    {
+      "peer": 0,
+      "kind": 12,
+      "id": 52,
+      "gap_since_last_forwarded_ms": 19.967
+    },
+    {
+      "peer": 1,
+      "kind": 12,
+      "id": 59,
+      "gap_since_last_forwarded_ms": 19.496
+    },
+    {
+      "peer": 0,
+      "kind": 11,
+      "id": 61,
+      "gap_since_last_forwarded_ms": 18.528
+    },
+    {
+      "peer": 1,
+      "kind": 11,
+      "id": 60,
+      "gap_since_last_forwarded_ms": 0.171
+    },
+    {
+      "peer": 1,
+      "kind": 11,
+      "id": 61,
+      "gap_since_last_forwarded_ms": 18.429
+    }
+  ]
+}

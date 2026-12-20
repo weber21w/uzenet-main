@@ -1,0 +1,28 @@
+{
+  "room_rom_id": "UZWEB001",
+  "title": "Uzenet Browser",
+  "file_name": "UZEBROWS.UZE",
+  "build": 2,
+  "version": "0.1.1",
+  "release_date": "2026-12-14",
+  "description": "Server-assisted Uzebox web browsing with 64-column text and eight-color pictures.",
+  "release_notes": "Adds a signed-in website emulator preview using Room authentication and browser.use. Shows connection stages, permission errors and a busy service on the console. Fixes editing forms with multiple fields and opening linked pictures. Includes all SD assets in one padded UZE. Physical hardware qualification remains pending.",
+  "directory": "uzenet-browser-build2",
+  "sha256": "b752042f66b62f7c2d7281b6eb895025575b510168e3ab278cc2fb5f629d1f30",
+  "file_size": 67072,
+  "files": {
+    "README.txt": "7bf6b7ac182ef56cf643d09f3a7ac32084c436e73f22a04728a9164aa28ddf41",
+    "SHA256SUMS.txt": "2d657545727977d8bfbeb88d2dc710b5855daf6ab08bc6663ce28b441fa45136",
+    "UZEBROWS.UZE": "b752042f66b62f7c2d7281b6eb895025575b510168e3ab278cc2fb5f629d1f30",
+    "browser-home.png": "d1abdcdf178e975a5928fac041e80075df89dccb36afc7c3587d51f04f07f18b",
+    "browser-picture.png": "5261cc8803d82f0c45939a5fc5750116bc3f6096c21d5d023e835c2bbf92bf9c",
+    "browser-website.png": "2920e9b1af6385f7d92b0ee3fdd7d56c73a89f7df3ffcbdbe0c5807dce4cba43",
+    "production-cycles.png": "ff3c478d6d4df8ca6b29354e7483b0b0cff446ea272cff82a38d0ed30fa7b358",
+    "server-home.png": "81f6b90933747598c165228c8e776abb611635559cdd7c2f36ef084ecc2dec51",
+    "server-picture.png": "f2f8d1be22631d619d2566ef81fa04adcfdd80644ae66b7d2a85abae4e9a1b5e",
+    "source-reproduction.json": "7c7a586ff268e75e9b15f6fc7a2424be741017a84bb7ec97f2de82082593df87",
+    "source.tar.gz": "ca42e8de484e1442559e02286923895bc00f5946ad888ddc79e118e06e16c62a",
+    "validation.json": "97f5bcb5aa9042c2481257da6e45e6c34fdb3757cd68edc7f9e4c264abf595a4",
+    "website-validation.json": "0e7f7aa17863e11c49d5665f0c8d90d56cc69f410cc71e510eca3eba79876270"
+  }
+}

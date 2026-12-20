@@ -1,0 +1,645 @@
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ RcProAm/README.md /root/uz/demos/RcProAm/README.md
+--- RcProAm/README.md	2026-10-01 05:49:33.232414556 -0500
++++ /root/uz/demos/RcProAm/README.md	2026-10-01 05:49:20.247779665 -0500
+@@ -1,3 +1,14 @@
++# RCProAm — Pass 222: assembly palette compositor
++
++The C car compositor is replaced by an assembly blitter modeled on Mode 3's
++`BlitSpritePart`. It uses packed 4bpp frames with per-car palettes and X/Y
++flip for all 64 orientations, and RAM tiles plus the palette sit on
++256-byte-aligned SRAM. Foreground work dropped from ~90k to ~56k cycles per
++frame, and in testing no frames were dropped (previously 62 of 600). See
++`docs/PASS222_ASM_PALETTE_COMPOSITOR.md`.
++
++---
++
+ # RCProAm — Pass 221: sync, sprite, and audio fixes for the fused raster
+ 
+ Pass 220's black screen was missing vertical sync: the MegaBomber-derived
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ RcProAm/RcProAm.c /root/uz/demos/RcProAm/RcProAm.c
+--- RcProAm/RcProAm.c	2026-10-01 05:49:33.219855535 -0500
++++ /root/uz/demos/RcProAm/RcProAm.c	2026-10-01 05:44:42.481372211 -0500
+@@ -7,7 +7,16 @@
+ #include "videoModeRcProAm/videoMode.h"
+ #include "assets/track_assets.h"
+ #include "assets/car_sprites.h"
+-#include "assets/car_sprites_8bpp.h"
++/* Pass222 flip flags understood by RcpBlitCar4 (bit0 X, bit1 Y). */
++#define M18_SPRITE_FLIP_X 1u
++#define M18_SPRITE_FLIP_Y 2u
++#include "assets/car_orientations.h"
++
++/* Assembly compositor (rcproam_car_blit.s). */
++extern void RcpBlitCar4(const uint8_t *frame,const uint8_t *tile_index,
++                        uint8_t cols,uint8_t xoff,uint8_t yoff,uint8_t flags);
++extern void RcpCopyTile64(uint8_t *dst,const uint8_t *src_flash);
++extern uint8_t rcproam_car_palette[16];
+ #if RCPROAM_ADPCM4
+ #include "audio/m18_adpcm_audio.h"
+ #endif
+@@ -32,6 +41,8 @@
+     uint8_t y;
+     int8_t dx;
+     int8_t dy;
++    uint8_t orientation;   /* 0..63, 0=N, 16=E, 32=S, 48=W */
++    uint8_t palette;       /* RCPROAM_CAR_PALETTE_* */
+ } TestCar;
+ 
+ volatile uint8_t rcproam_foreground_spi_busy;
+@@ -129,46 +140,16 @@
+         read_map_id_run((uint8_t)(map_tile_y+row),
+                         (uint8_t)(map_tile_x+col),run,ids);
+ 
+-        /* Only the map IDs came from SPI RAM. Background pixels always come
+-         * directly from the flash tile table; there is no duplicate graphics
+-         * copy kept in SPI RAM. */
++        /* Background pixels come straight from the flash tile table via the
++         * unrolled assembly copy (5 clocks/byte instead of memcpy_P's ~8). */
+         for(uint8_t j=0;j<run;j++){
+-            uint8_t *dst=ram_base+
+-                         (uint16_t)(uint8_t)(i+j)*RCPROAM_VM_TILE_BYTES;
+-            memcpy_P(dst,
+-                     &rcproam_track_tiles[(uint16_t)ids[j]*RCPROAM_VM_TILE_BYTES],
+-                     RCPROAM_VM_TILE_BYTES);
++            RcpCopyTile64(ram_base+(uint16_t)(uint8_t)(i+j)*RCPROAM_VM_TILE_BYTES,
++                          &rcproam_track_tiles[(uint16_t)ids[j]*RCPROAM_VM_TILE_BYTES]);
+         }
+         i=(uint8_t)(i+run);
+     }
+ }
+ 
+-/* Pass211 keeps the proven Pass205 direct-color hot path, but all four
+- * cars temporarily share one red 8bpp frame set to recover flash for the
+- * fused ADPCM bring-up. VBlank work remains one flash read + one SRAM store
+- * per copied pixel: no runtime recolor, palette lookup, or nibble decode. */
+-static inline void sprite_copy_run(uint8_t *ram_base,const uint8_t *tile_index,
+-                                   uint8_t cols,uint8_t tr,uint8_t py,
+-                                   uint8_t xoff,const uint8_t *src_row,
+-                                   uint8_t sx,uint8_t count){
+-    while(count){
+-        uint8_t gx=(uint8_t)(xoff+sx);
+-        uint8_t tc=(uint8_t)(gx>>3);
+-        uint8_t px=(uint8_t)(gx&7u);
+-        uint8_t n=(uint8_t)(8u-px);
+-        uint8_t ri;
+-        if(n>count) n=count;
+-        ri=tile_index[(uint8_t)(tr*cols+tc)];
+-        {
+-            uint8_t *dst=ram_base+(uint16_t)ri*64u+(uint16_t)py*8u+px;
+-            const uint8_t *src=src_row+sx;
+-            for(uint8_t i=0;i<n;i++) dst[i]=pgm_read_byte(src+i);
+-        }
+-        sx=(uint8_t)(sx+n);
+-        count=(uint8_t)(count-n);
+-    }
+-}
+-
+ static void prepare_track_row_heads(uint16_t camera_x,uint16_t camera_y){
+     uint8_t tx=(uint8_t)(camera_x>>3);
+     uint8_t ty=(uint8_t)(camera_y>>3);
+@@ -224,8 +205,6 @@
+     uint8_t first_row[TEST_CAR_COUNT];
+     uint8_t last_col[TEST_CAR_COUNT];
+     uint8_t last_row[TEST_CAR_COUNT];
+-    uint8_t *ram_base=RcProAmVmBuildRamTilePtr(0);
+-
+     RcProAmVmResetRamTiles();
+ 
+     /* Calculate the four current footprints once. */
+@@ -282,50 +261,35 @@
+ 
+     init_ram_tile_backgrounds(map_tile_x,map_tile_y);
+ 
+-    /* Composite each current car. No old positions are read or restored. */
+-    for(uint8_t car=0;car<TEST_CAR_COUNT;car++){
+-        uint8_t left=(uint8_t)(fine_x+cars[car].x);
+-        uint8_t top=(uint8_t)(fine_y+cars[car].y);
+-        uint8_t cols=(uint8_t)(last_col[car]-first_col[car]+1u);
+-        uint8_t rows=(uint8_t)(last_row[car]-first_row[car]+1u);
+-        uint8_t xoff=(uint8_t)(left&7u);
+-        uint8_t yoff=(uint8_t)(top&7u);
+-        uint8_t tile_index[9];
+-
+-        for(uint8_t tr=0;tr<rows;tr++){
+-            uint8_t row=(uint8_t)(first_row[car]+tr);
+-            for(uint8_t tc=0;tc<cols;tc++){
+-                tile_index[(uint8_t)(tr*cols+tc)]=
+-                    find_ram_cell_in_row(row,(uint8_t)(first_col[car]+tc));
+-            }
+-        }
+-
+-        for(uint8_t sy=0;sy<RCPROAM_CAR_H;sy++){
+-            uint8_t gy=(uint8_t)(yoff+sy);
+-            uint8_t tr=(uint8_t)(gy>>3);
+-            uint8_t py=(uint8_t)(gy&7u);
+-            const uint8_t *src_row=&rcproam_car_pixels8[0][
+-                (uint16_t)sy*RCPROAM_CAR_W];
+-            for(uint8_t half=0;half<2u;half++){
+-                uint8_t sx0=(uint8_t)(half<<3);
+-                uint8_t mask=pgm_read_byte(
+-                    &rcproam_car_frame_masks[0][(uint8_t)(sy*2u+half)]);
+-                if(mask==0u) continue;
+-                if(mask==0xffu){
+-                    sprite_copy_run(ram_base,tile_index,cols,tr,py,
+-                                    xoff,src_row,sx0,8u);
+-                }else{
+-                    uint8_t b=0;
+-                    while(b<8u){
+-                        while(b<8u && !(mask&(uint8_t)(0x80u>>b))) b++;
+-                        if(b>=8u) break;
+-                        uint8_t run=b;
+-                        while(b<8u && (mask&(uint8_t)(0x80u>>b))) b++;
+-                        sprite_copy_run(ram_base,tile_index,cols,tr,py,xoff,src_row,
+-                                        (uint8_t)(sx0+run),(uint8_t)(b-run));
+-                    }
++    /* Composite each current car with the Pass222 assembly blitter: packed
++     * 4bpp frame + per-car palette + X/Y flip from the 64-step orientation
++     * table. No old positions are read or restored. */
++    {
++        uint8_t loaded_palette=0xffu;
++        for(uint8_t car=0;car<TEST_CAR_COUNT;car++){
++            uint8_t left=(uint8_t)(fine_x+cars[car].x);
++            uint8_t top=(uint8_t)(fine_y+cars[car].y);
++            uint8_t cols=(uint8_t)(last_col[car]-first_col[car]+1u);
++            uint8_t rows=(uint8_t)(last_row[car]-first_row[car]+1u);
++            uint8_t tile_index[9];
++            uint8_t o=(uint8_t)(cars[car].orientation&63u);
++
++            for(uint8_t tr=0;tr<rows;tr++){
++                uint8_t row=(uint8_t)(first_row[car]+tr);
++                for(uint8_t tc=0;tc<cols;tc++){
++                    tile_index[(uint8_t)(tr*cols+tc)]=
++                        find_ram_cell_in_row(row,(uint8_t)(first_col[car]+tc));
+                 }
+             }
++            if(cars[car].palette!=loaded_palette){
++                loaded_palette=cars[car].palette;
++                memcpy_P(rcproam_car_palette,
++                         rcproam_car_palettes[loaded_palette],
++                         RCPROAM_CAR_PALETTE_COLORS);
++            }
++            RcpBlitCar4(rcproam_car_frame_pixels[CarOrientationSourceFrame(o)],
++                        tile_index,cols,(uint8_t)(left&7u),(uint8_t)(top&7u),
++                        pgm_read_byte(&car_orientation_flags[o]));
+         }
+     }
+ 
+@@ -357,10 +321,10 @@
+ 
+ int main(void){
+     TestCar cars[TEST_CAR_COUNT]={
+-        { TEST_SPRITE_START_X, TEST_SPRITE_START_Y,  1,  1 },
+-        { 24u,                  24u,                 1,  1 },
+-        { 200u,                 40u,                -1,  1 },
+-        { 48u,                  152u,                1, -1 }
++        { TEST_SPRITE_START_X, TEST_SPRITE_START_Y,  1,  1,  0u, RCPROAM_CAR_PALETTE_RED   },
++        { 24u,                  24u,                 1,  1, 16u, RCPROAM_CAR_PALETTE_GREEN },
++        { 200u,                 40u,                -1,  1, 32u, RCPROAM_CAR_PALETTE_BLUE  },
++        { 48u,                  152u,                1, -1, 48u, RCPROAM_CAR_PALETTE_WHITE }
+     };
+     uint16_t camera_x=0;
+     uint16_t camera_y=0;
+@@ -447,6 +411,8 @@
+          * mode restores or scroll-adjusts old sprite positions. */
+         for(uint8_t i=0;i<TEST_CAR_COUNT;i++){
+             TestCar *car=&cars[i];
++            /* Spin each car so every orientation/flip path is exercised. */
++            car->orientation=(uint8_t)((car->orientation+1u)&63u);
+ 
+             if(car->dx>0){
+                 if(car->x>=TEST_SPRITE_MAX_X){
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ RcProAm/default/Makefile /root/uz/demos/RcProAm/default/Makefile
+--- RcProAm/default/Makefile	2026-10-01 05:49:34.930090560 -0500
++++ /root/uz/demos/RcProAm/default/Makefile	2026-10-01 05:49:04.665131003 -0500
+@@ -69,6 +69,11 @@
+ 
+ LDFLAGS = $(COMMON)
+ LDFLAGS += -Wl,-Map=$(GAME).map -Wl,-gc-sections
++# Pass222: 256-byte aligned SRAM for the assembly compositor. RAM tiles occupy
++# 0x0100-0x09FF and the 16-byte car palette starts at 0x0A00; ordinary .data
++# (and .bss/.noinit after it) begins right after the palette.
++LDFLAGS += -Wl,--section-start=.rcp_aligned=0x800100 -Wl,--section-start=.rcp_palette=0x800A00
++LDFLAGS += -Wl,--section-start=.data=0x800A10
+ 
+ HEX_FLASH_FLAGS = -R .eeprom
+ HEX_EEPROM_FLAGS = -j .eeprom
+@@ -76,7 +81,7 @@
+ HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
+ 
+ BASE_OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o spiram.o \
+-               RcProAm.o track_assets.o car_sprites.o car_sprites_8bpp.o rcproam_spivram_mode.o videoModeRcProAm.o
++               RcProAm.o track_assets.o car_sprites.o rcproam_spivram_mode.o rcproam_car_blit.o videoModeRcProAm.o
+ 
+ ifeq ($(RCPROAM_ADPCM4),1)
+ BASE_OBJECTS += m18_adpcm_audio.o m18_audio_loader_simple.o m18_bootfs.o diskio.o
+@@ -104,7 +109,7 @@
+ spiram.o: $(KERNEL_DIR)/spiram.s
+ 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+ 
+-RcProAm.o: ../RcProAm.c ../rcproam_spivram_mode.h ../videoModeRcProAm/videoMode.h ../assets/track_assets.h ../assets/car_sprites.h ../assets/car_sprites_8bpp.h ../audio/m18_adpcm_audio.h
++RcProAm.o: ../RcProAm.c ../rcproam_spivram_mode.h ../videoModeRcProAm/videoMode.h ../assets/track_assets.h ../assets/car_sprites.h ../assets/car_orientations.h ../audio/m18_adpcm_audio.h
+ 	$(CC) $(INCLUDES) $(HOT_CFLAGS) -c $< -o $@
+ 
+ track_assets.o: ../assets/track_assets.c ../assets/track_assets.h
+@@ -113,6 +118,9 @@
+ car_sprites.o: ../assets/car_sprites.c ../assets/car_sprites.h
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+ 
++rcproam_car_blit.o: ../rcproam_car_blit.s
++	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
++
+ car_sprites_8bpp.o: ../assets/car_sprites_8bpp.c ../assets/car_sprites_8bpp.h ../assets/car_sprites.h
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+ 
+@@ -182,6 +190,8 @@
+ size: $(TARGET)
+ 	@echo
+ 	@avr-size -C --mcu=$(MCU) $(TARGET)
++	@echo "NOTE: Data above excludes the page-aligned compositor SRAM below (add it):"
++	@avr-size -A $(TARGET) | grep -E '^\.rcp_(aligned|palette)'
+ 
+ adpcm4:
+ 	$(MAKE) clean
+@@ -217,7 +227,7 @@
+ 	python3 ../tools/validate_pass150_track_assets.py
+ 	python3 ../tools/validate_pass165_ram_chain_zero.py
+ 	python3 ../tools/validate_pass169_fresh_vsync.py
+-	python3 ../tools/validate_pass211_one_color_8bpp.py
++	python3 ../tools/validate_pass222_asm_compositor.py
+ 	python3 ../tools/validate_pass210_diskio_microfat.py
+ 	python3 ../tools/validate_pass220_fused_adpcm_vram.py
+ 	python3 ../tools/validate_pass221_sync_vram_audio.py
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ RcProAm/docs/PASS222_ASM_PALETTE_COMPOSITOR.md /root/uz/demos/RcProAm/docs/PASS222_ASM_PALETTE_COMPOSITOR.md
+--- RcProAm/docs/PASS222_ASM_PALETTE_COMPOSITOR.md	1969-12-31 18:00:00.000000000 -0600
++++ /root/uz/demos/RcProAm/docs/PASS222_ASM_PALETTE_COMPOSITOR.md	2026-10-01 05:49:20.232190273 -0500
+@@ -0,0 +1,49 @@
++# Pass 222 — assembly palette compositor (no dropped frames)
++
++Goal: free foreground time for a game engine. Pass 221 dropped 62 of 600
++frames with 4 cars scrolling; the C compositor used ~84k of the ~97k cycles
++available to foreground code each frame.
++
++## What changed
++
++* `rcproam_car_blit.s` (new), modeled on Mode 3's `BlitSpritePart`:
++  * `RcpBlitCar4` blits a whole 16x16 car from the existing packed 4bpp frames
++    (`rcproam_car_frame_pixels`, 128 B/frame). Index 0 is transparent; other
++    indices go through a 16-byte palette buffer, so all car colours share one
++    frame set. X/Y flip come from `car_orientation_flags` (all 64
++    orientations). Rows are walked across up to 3 RAM-tile columns with
++    per-tile-row destination pointers and constant source steps.
++  * `RcpCopyTile64`: unrolled LPM/ST background fill (5 clocks/byte).
++* SRAM alignment (Makefile `--section-start`):
++  `rcproam_vm_ram_tiles` 0x0100-0x09FF, `rcproam_car_palette` 0x0A00,
++  `.data/.bss` from 0x0A10. Palette lookup is `YL=index`; a tile row never
++  crosses a page, so the destination step is `INC XL`.
++* `car_sprites_8bpp.o` is no longer linked (flash 57.3K -> 55.2K text).
++* The demo gives each car its own palette and spins it through all 64
++  orientations.
++* `make size` now also prints the aligned sections: `avr-size -C` "Data"
++  does not include them (add 2,320 bytes).
++* `validate_pass222_asm_compositor.py` replaces the obsolete pass211 check.
++
++## Measured (cuzebox, 600 frames, 4 cars, diagonal scroll)
++
++| | Pass 221 | Pass 222 |
++|---|---|---|
++| Foreground work / frame | ~90k | ~56k |
++| Spare (waiting for VSYNC) | ~14k | ~47k |
++| Dropped frames | 62 / 600 | 0 / 600 |
++
++Foreground breakdown now: RcpBlitCar4 16.4k, RcpCopyTile64 11.5k,
++ProcessSpritesCustom (allocation) 7.7k, BuildEdgePixels 7.1k, BuildHotRows
++4.3k, RamTileStream 2.7k, init backgrounds 1.9k, find_ram_cell 1.7k.
++
++Verification: every car in 414 sampled frames matches a reference render
++pixel-for-pixel (all 64 orientations, all 8 fine-X and fine-Y phases, 4
++palettes); HSync/VSYNC stay exact; music stays bit-identical to the reference
++decoder.
++
++## Next headroom (not done)
++
++* Skip fully transparent car rows via the existing masks (~2k).
++* Unroll the fixed 8-pixel middle segment (~2-3k).
++* Rebuild edge pixels only for rows whose tile0 changed (~5k).
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ RcProAm/rcproam_car_blit.s /root/uz/demos/RcProAm/rcproam_car_blit.s
+--- RcProAm/rcproam_car_blit.s	1969-12-31 18:00:00.000000000 -0600
++++ /root/uz/demos/RcProAm/rcproam_car_blit.s	2026-10-01 05:47:15.491524083 -0500
+@@ -0,0 +1,273 @@
++/*
++ * R.C. Pro-Am Pass 222: assembly RAM-tile compositor helpers.
++ *
++ * Modeled on the stock Mode 3 BlitSpritePart loop (LPM / key test / ST /
++ * step), but for this mode's data:
++ *   - source cars are packed 4bpp (high nibble = left pixel), 128 bytes/frame
++ *   - index 0 is transparent; indices 1..15 are looked up in a 16-byte
++ *     palette buffer, so one frame set serves every car colour
++ *   - a whole 16x16 car is blitted per call, walking each source row across
++ *     up to three RAM-tile columns (fine X), with X/Y flip
++ *
++ * rcproam_vm_ram_tiles (.rcp_aligned, 0x0100) and rcproam_car_palette
++ * (.rcp_palette, 0x0A00) are placed on 256-byte boundaries by the Makefile's
++ * --section-start flags:
++ *   - palette at a page start, so palette[index] is just YL=index
++ *   - RAM tiles at a page start, so an 8-pixel tile row never crosses a
++ *     page and the destination step is a single INC XL
++ *
++ * Cost: ~11 clocks per opaque pixel, ~7 per transparent pixel, plus ~25 per
++ * tile-column segment, versus ~50/pixel for the previous C compositor.
++ */
++#include <avr/io.h>
++
++.global RcpBlitCar4
++.global RcpCopyTile64
++.global rcproam_vm_ram_tiles
++.global rcproam_car_palette
++
++#ifndef RCPROAM_VM_RAM_TILES
++#define RCPROAM_VM_RAM_TILES 36
++#endif
++
++/* Page-aligned SRAM. ram tiles first (2304 bytes = 9 pages), palette on the
++ * following page boundary. Nothing else goes in this section. */
++.section .rcp_aligned,"aw",@nobits
++rcproam_vm_ram_tiles:
++    .space RCPROAM_VM_RAM_TILES*64
++
++/* Placed at 0x0A00 by the Makefile (--section-start). */
++.section .rcp_palette,"aw",@nobits
++rcproam_car_palette:
++    .space 16
++
++.section .text.RcpCopyTile64,"ax",@progbits
++/* void RcpCopyTile64(uint8_t *dst, const uint8_t *src_flash)
++ * 64 x (LPM + ST) = 320 clocks; unrolled because it runs for every RAM tile. */
++RcpCopyTile64:
++    movw XL,r24
++    movw ZL,r22
++    .rept 64
++    lpm  r0,Z+
++    st   X+,r0
++    .endr
++    ret
++
++.section .text.RcpBlitCar4,"ax",@progbits
++/* void RcpBlitCar4(const uint8_t *frame,        r25:r24  (flash, 128 bytes)
++ *                  const uint8_t *tile_index,   r23:r22  (rows*cols RAM tiles)
++ *                  uint8_t cols,                r20      (2 or 3)
++ *                  uint8_t xoff,                r18      (0..7)
++ *                  uint8_t yoff,                r16      (0..7)
++ *                  uint8_t flags)               r14      (bit0 flipX, bit1 flipY)
++ *
++ * Register use:
++ *   r2:r3 / r4:r5 / r6:r7  destination row pointers for tile columns 0/1/2
++ *   r8  xoff        r9  8-xoff        r10 flags      r11 rows left
++ *   r12 py (0..7)   r13:r15 signed source step applied after each row
++ *   r16:r17 &tile_index[tile_row*cols]  r20 cols
++ *   r18 packed byte r19 segment pixel count
++ *   Y palette (YH fixed, YL = index), X destination, Z source
++ *
++ * Source stepping: every row consumes exactly 8 packed bytes, so after a
++ * row Z needs only a constant correction: forward 0 / flipY -16,
++ * flipX(backward) +16 / flipX+flipY 0.
++ */
++RcpBlitCar4:
++    push r2
++    push r3
++    push r4
++    push r5
++    push r6
++    push r7
++    push r8
++    push r9
++    push r10
++    push r11
++    push r12
++    push r13
++    push r15
++    push r16
++    push r17
++    push r28
++    push r29
++
++    mov  r8,r18                  /* xoff */
++    ldi  r19,8
++    sub  r19,r18
++    mov  r9,r19                  /* 8-xoff */
++    mov  r10,r14                 /* flags */
++    mov  r12,r16                 /* py = yoff */
++    movw r16,r22                 /* tile_index row 0 */
++    ldi  YH,hi8(rcproam_car_palette)
++    ldi  r19,16
++    mov  r11,r19
++
++    /* Z = first source byte; r13:r15 = per-row correction */
++    movw ZL,r24
++    clr  r13
++    clr  r15
++    sbrs r10,1
++    rjmp 1f
++    adiw ZL,60                   /* flipY: start at row 15 (120 bytes) */
++    adiw ZL,60
++    ldi  r19,-16
++    mov  r13,r19
++    com  r15                     /* r15 = 0xff */
++1:  sbrs r10,0
++    rjmp 2f
++    adiw ZL,7                    /* flipX: last byte of the row */
++    ldi  r19,16
++    add  r13,r19                 /* -16+16 = 0 (flipXY) or +16 (flipX) */
++    brne 2f
++    clr  r15                     /* flipXY: correction is exactly 0 */
++2:
++    rcall .Lband
++
++.Lrow:
++    clt                          /* each row starts on a fresh source byte */
++    movw XL,r2
++    mov  r19,r9
++    rcall .Lseg
++    movw XL,r4
++    ldi  r19,8
++    rcall .Lseg
++    tst  r8
++    breq 3f
++    movw XL,r6
++    mov  r19,r8
++    rcall .Lseg
++3:
++    add  ZL,r13
++    adc  ZH,r15
++
++    dec  r11
++    breq .Ldone
++
++    /* next pixel row: +8 within the tile, or move to the next tile row */
++    ldi  r19,8
++    add  r2,r19
++    add  r4,r19
++    add  r6,r19
++    inc  r12
++    sbrs r12,3
++    rjmp .Lrow
++    clr  r12
++    add  r16,r20
++    adc  r17,r1
++    rcall .Lband
++    rjmp .Lrow
++
++.Ldone:
++    clr  r1
++    pop  r29
++    pop  r28
++    pop  r17
++    pop  r16
++    pop  r15
++    pop  r13
++    pop  r12
++    pop  r11
++    pop  r10
++    pop  r9
++    pop  r8
++    pop  r7
++    pop  r6
++    pop  r5
++    pop  r4
++    pop  r3
++    pop  r2
++    ret
++
++/* Build the three destination row pointers for the current tile row:
++ *   Pn = ram_tiles + tile_index[n]*64 + py*8  (+xoff for column 0)
++ * RAM tiles are page aligned, so the low byte never carries. Column 2 is
++ * computed even when unused (index read stays inside tile_index[9]). */
++.Lband:
++    mov  r18,r12
++    lsl  r18
++    lsl  r18
++    lsl  r18                     /* py*8 */
++    ldi  r19,64
++    movw XL,r16
++    ld   r24,X+
++    mul  r24,r19
++    movw r2,r0
++    ld   r24,X+
++    mul  r24,r19
++    movw r4,r0
++    ld   r24,X
++    mul  r24,r19
++    movw r6,r0
++    clr  r1
++    ldi  r24,hi8(rcproam_vm_ram_tiles)
++    add  r3,r24
++    add  r5,r24
++    add  r7,r24
++    add  r2,r18
++    add  r4,r18
++    add  r6,r18
++    add  r2,r8                   /* column 0 starts at xoff */
++    ret
++
++/* One destination segment: X = start, r19 = pixels (>=1).
++ * Keeps Z and the T flag (pending low/high nibble) across segments. */
++.Lseg:
++    sbrc r10,0
++    rjmp .Lbwd
++
++    /* forward walk: high nibble (fresh byte) then low nibble */
++    brts .Lf_lo
++.Lf_hi:
++    lpm  r18,Z+
++    mov  YL,r18
++    swap YL
++    andi YL,0x0f
++    breq 1f
++    ld   r0,Y
++    st   X,r0
++1:  inc  XL
++    dec  r19
++    breq .Lend_pending
++.Lf_lo:
++    mov  YL,r18
++    andi YL,0x0f
++    breq 2f
++    ld   r0,Y
++    st   X,r0
++2:  inc  XL
++    dec  r19
++    brne .Lf_hi
++    clt
++    ret
++
++    /* backward walk (flip X): low nibble (fresh byte) then high nibble */
++.Lbwd:
++    brts .Lb_hi
++.Lb_lo:
++    lpm  r18,Z
++    sbiw ZL,1
++    mov  YL,r18
++    andi YL,0x0f
++    breq 3f
++    ld   r0,Y
++    st   X,r0
++3:  inc  XL
++    dec  r19
++    breq .Lend_pending
++.Lb_hi:
++    mov  YL,r18
++    swap YL
++    andi YL,0x0f
++    breq 4f
++    ld   r0,Y
++    st   X,r0
++4:  inc  XL
++    dec  r19
++    brne .Lb_lo
++    clt
++    ret
++
++.Lend_pending:
++    set
++    ret
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ RcProAm/rcproam_spivram_mode.c /root/uz/demos/RcProAm/rcproam_spivram_mode.c
+--- RcProAm/rcproam_spivram_mode.c	2026-10-01 05:49:33.219874648 -0500
++++ /root/uz/demos/RcProAm/rcproam_spivram_mode.c	2026-10-01 05:44:07.186606219 -0500
+@@ -33,7 +33,12 @@
+ volatile uint8_t rcproam_vm_scan_fine_x;
+ volatile uint16_t rcproam_vm_flash_tiles_base;
+ 
+-uint8_t rcproam_vm_ram_tiles[RCPROAM_VM_RAM_TILE_STORAGE * RCPROAM_VM_TILE_BYTES];
++/* Pass222: rcproam_vm_ram_tiles is defined in rcproam_car_blit.s inside the
++ * page-aligned .rcp_aligned section (with the car palette buffer), so the
++ * assembly compositor can address tiles and palette without carries. */
++#if RCPROAM_VM_RAM_TILE_STORAGE != 36
++#error rcproam_car_blit.s reserves 36 RAM tiles; update RCPROAM_VM_RAM_TILES there too
++#endif
+ uint16_t rcproam_vm_ram_tiles_list[RCPROAM_VM_RAM_TILES];
+ uint8_t rcproam_vm_ram_tile_used;
+ uint8_t rcproam_vm_row_start[RCPROAM_VM_SCAN_ROWS];
+diff -ruN -x '*.o' -x '*.uze' -x '*.elf' -x '*.hex' -x '*.map' -x '*.eep' -x '*.lss' -x dep -x __pycache__ RcProAm/tools/validate_pass222_asm_compositor.py /root/uz/demos/RcProAm/tools/validate_pass222_asm_compositor.py
+--- RcProAm/tools/validate_pass222_asm_compositor.py	1969-12-31 18:00:00.000000000 -0600
++++ /root/uz/demos/RcProAm/tools/validate_pass222_asm_compositor.py	2026-10-01 05:49:04.636935009 -0500
+@@ -0,0 +1,23 @@
++#!/usr/bin/env python3
++"""Pass222: assembly palette compositor checks (supersedes pass211 8bpp checks)."""
++from pathlib import Path
++import re, sys
++R=Path(__file__).resolve().parents[1]
++fails=0
++def ok(n,c):
++    global fails
++    print(('PASS ' if c else 'FAIL ')+n); fails+=0 if c else 1
++asm=(R/'rcproam_car_blit.s').read_text()
++c=(R/'RcProAm.c').read_text()
++mk=(R/'default/Makefile').read_text()
++mode=(R/'rcproam_spivram_mode.c').read_text()
++ok('RAM tiles defined once, in the aligned asm section', 'rcproam_vm_ram_tiles:' in asm and not re.search(r'^uint8_t rcproam_vm_ram_tiles\[',mode,re.M))
++ok('aligned sections placed by the linker', '--section-start=.rcp_aligned=0x800100' in mk and '--section-start=.rcp_palette=0x800A00' in mk and '--section-start=.data=0x800A10' in mk)
++ok('36 tiles fit below the palette page', 0x100+36*64 <= 0xA00)
++ok('compositor object linked in every build', re.search(r'BASE_OBJECTS =.*?rcproam_car_blit\.o',mk,re.S) is not None)
++ok('car frames are packed 4bpp + palette (no 8bpp copy)', 'rcproam_car_pixels8' not in c and 'rcproam_car_frame_pixels' in c and 'rcproam_car_palette' in c)
++ok('cars blitted by RcpBlitCar4 with orientation flags', 'RcpBlitCar4(' in c and 'car_orientation_flags' in c)
++ok('backgrounds copied by RcpCopyTile64', 'RcpCopyTile64(' in c)
++ok('blitter preserves callee-saved r2-r17,r28,r29', all(f'push r{n}' in asm for n in (2,3,4,5,6,7,8,9,10,11,12,13,15,16,17,28,29)))
++ok('index 0 is transparent (ANDI+BREQ skips store)', asm.count('andi YL,0x0f')==4 and asm.count('breq ')>=4)
++sys.exit(1 if fails else 0)

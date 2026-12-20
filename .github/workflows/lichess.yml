@@ -1,0 +1,28 @@
+name: Lichess checks
+on:
+  push:
+    paths: ['client-programs/Lichess/**', 'uzenet-lichess/**', 'uzenet-uzebox-client/uzenet_boot_client.h', '.github/workflows/lichess.yml']
+  pull_request:
+    paths: ['client-programs/Lichess/**', 'uzenet-lichess/**', 'uzenet-uzebox-client/uzenet_boot_client.h', '.github/workflows/lichess.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lichess-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host-and-relay:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install relay build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libcurl4-openssl-dev libsqlite3-dev libssl-dev
+      - name: ROM host regressions
+        run: bash client-programs/Lichess/tests/run_host_tests.sh
+      - name: Relay regressions with local HTTP and Room fixtures
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: make -C uzenet-lichess test CFLAGS='-O2 -g -Wall -Wextra -Werror -pthread'

@@ -13,6 +13,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent))
 
 from account_store import AccountStore, AuthenticationError, ConflictError, ValidationError
+import signup_terms
 from enroll_protocol import pack_success, unpack_response
 
 PEPPER="adversarial-enrollment-pepper-with-at-least-32-characters"
@@ -40,6 +41,9 @@ def main():
             expect(AuthenticationError, lambda bad=bad: store.redeem_invite(bad,factory))
 
         invite,code=store.create_invite("RaceUser",expires_seconds=3600)
+        # Account invitations need the service agreement before redemption.
+        expect(ValidationError, lambda: store.redeem_invite(code,factory))
+        signup_terms.accept_enrollment(store,code,"203.0.113.8",signup_terms.VERSION)
         # Eight concurrent redemptions must collapse onto one pending identity and bundle.
         with ThreadPoolExecutor(max_workers=8) as pool:
             rows=list(pool.map(lambda _n: store.redeem_invite(code,factory,"203.0.113.8"),range(8)))

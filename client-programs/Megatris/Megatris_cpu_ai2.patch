@@ -1,0 +1,380 @@
+--- Megatris.c.before
++++ Megatris.c
+@@ -217,6 +217,7 @@
+ #define CPU_WORK_MIN 1
+ #define CPU_WORK_MAX 8
+ #define CPU_WORK_PER_TICK 4
++#define GARBAGE_ALIGNMENT_PROBABILITY 72
+ #define CPU_X_MIN -2
+ #define CPU_X_MAX 9
+ #define ANIMATE_LOCK 1
+@@ -279,8 +280,11 @@
+ unsigned char processCpuControls(void);
+ void cpuResetSearch(void);
+ void cpuThink(unsigned char budget);
+-int cpuEvaluateCandidate(char x,unsigned char rotation,bool *valid);
+-bool cpuCellOccupied(unsigned char block,unsigned char rotation,char pieceX,char pieceY,char x,char y);
++int cpuEvaluateCandidate(unsigned char block,char x,unsigned char rotation,bool useHold,bool *valid);
++bool cpuRowsFit(const unsigned int *rows,unsigned char block,unsigned char rotation,char pieceX,char pieceY);
++void cpuOverlayPiece(unsigned int *rows,unsigned char block,unsigned char rotation,char pieceX,char pieceY);
++unsigned char cpuClearRows(unsigned int *rows);
++bool cpuHasHoleFreeLanding(const unsigned char *heights,unsigned char block);
+ unsigned char cpuRotationCount(unsigned char block);
+ 
+ bool updateFieldsEvent(void);
+@@ -322,6 +326,7 @@
+ 					bool useGhostBlock;
+ 					unsigned char backToBack;
+ 					unsigned char garbageQueue;
++					unsigned char lastHole;
+ 					unsigned char surface[22][10];
+ 					unsigned char nextBlockPosX;
+ 					unsigned char nextBlockPosY;
+@@ -342,11 +347,14 @@
+ 	bool searching;
+ 	bool planReady;
+ 	unsigned char piece;
++	unsigned char searchPiece;
++	bool searchUseHold;
+ 	unsigned char rotation;
+ 	char x;
+ 	int bestScore;
+ 	char bestX;
+ 	unsigned char bestRotation;
++	bool bestUseHold;
+ };
+ 
+ struct cpuAiStruct cpuAi;
+@@ -1003,6 +1011,7 @@
+ 		fields[x].nextBlockPosY=13;
+ 		fields[x].holdBlockPosY=2;
+ 		fields[x].garbageQueue=0;
++		fields[x].lastHole=FIELD_WIDTH; // sentinel: no previous garbage hole yet
+ 		fields[x].backToBack=0;
+ 		fields[x].tSpin=false;
+ 		fields[x].tSpinAnimFrame=0;
+@@ -1452,56 +1461,143 @@
+ 	cpuAi.searching=false;
+ 	cpuAi.planReady=false;
+ 	cpuAi.piece=0xff;
++	cpuAi.searchPiece=0xff;
++	cpuAi.searchUseHold=false;
+ 	cpuAi.rotation=0;
+ 	cpuAi.x=CPU_X_MIN;
+ 	cpuAi.bestScore=-32767;
+ 	cpuAi.bestX=3;
+ 	cpuAi.bestRotation=0;
++	cpuAi.bestUseHold=false;
+ }
+ 
+-bool cpuCellOccupied(unsigned char block,unsigned char rotation,char pieceX,char pieceY,char x,char y){
+-	char dx,dy,size;
++bool cpuRowsFit(const unsigned int *rows,unsigned char block,unsigned char rotation,char pieceX,char pieceY){
++	char cx,cy,size;
+ 
+-	if(x<0 || x>=FIELD_WIDTH || y<0 || y>=FIELD_HEIGHT) return false;
+-	if(fields[1].surface[(unsigned char)y][(unsigned char)x]!=0) return true;
++	size=pgm_read_byte(&(tetraminos[block].size));
++	for(cy=0;cy<size;cy++){
++		for(cx=0;cx<size;cx++){
++			if(pgm_read_byte(&(tetraminos[block].blocks[rotation][(cy*size)+cx]))!=0){
++				char x=pieceX+cx;
++				char y=pieceY+cy;
++				if(x<0 || x>=FIELD_WIDTH || y>=FIELD_HEIGHT) return false;
++				if(y>=0 && (rows[(unsigned char)y]&(1U<<(unsigned char)x))) return false;
++			}
++		}
++	}
++	return true;
++}
++
++void cpuOverlayPiece(unsigned int *rows,unsigned char block,unsigned char rotation,char pieceX,char pieceY){
++	char cx,cy,size;
+ 
+ 	size=pgm_read_byte(&(tetraminos[block].size));
+-	dx=x-pieceX;
+-	dy=y-pieceY;
+-	if(dx<0 || dy<0 || dx>=size || dy>=size) return false;
++	for(cy=0;cy<size;cy++){
++		for(cx=0;cx<size;cx++){
++			if(pgm_read_byte(&(tetraminos[block].blocks[rotation][(cy*size)+cx]))!=0){
++				char x=pieceX+cx;
++				char y=pieceY+cy;
++				if(y>=0 && y<FIELD_HEIGHT && x>=0 && x<FIELD_WIDTH)
++					rows[(unsigned char)y]|=(1U<<(unsigned char)x);
++			}
++		}
++	}
++}
++
++unsigned char cpuClearRows(unsigned int *rows){
++	char src,dst;
++	unsigned char clears=0;
++	const unsigned int full=(1U<<FIELD_WIDTH)-1U;
+ 
+-	return pgm_read_byte(&(tetraminos[block].blocks[rotation][(dy*size)+dx]))!=0;
++	dst=FIELD_HEIGHT-1;
++	for(src=FIELD_HEIGHT-1;src>=0;src--){
++		if(rows[(unsigned char)src]==full){
++			clears++;
++		}else{
++			rows[(unsigned char)dst]=rows[(unsigned char)src];
++			dst--;
++		}
++	}
++	while(dst>=0){
++		rows[(unsigned char)dst]=0;
++		dst--;
++	}
++	return clears;
++}
++
++/*
++ * Fast contour test used for one-piece look-ahead.  A placement is considered
++ * hole-free when the bottom profile of every occupied piece column can sit
++ * directly on the existing contour (or floor) at one common Y coordinate.
++ * This is much cheaper than a second full board search and keeps each CPU work
++ * unit tightly bounded.
++ */
++bool cpuHasHoleFreeLanding(const unsigned char *heights,unsigned char block){
++	unsigned char rotation,rotations;
++	char x,cx,cy,size;
++
++	if(block>=7) return false;
++	rotations=cpuRotationCount(block);
++	for(rotation=0;rotation<rotations;rotation++){
++		size=pgm_read_byte(&(tetraminos[block].size));
++		for(x=CPU_X_MIN;x<=CPU_X_MAX;x++){
++			bool used=false,ok=true;
++			char targetY=127;
++			for(cx=0;cx<size && ok;cx++){
++				char bottom=-1;
++				for(cy=0;cy<size;cy++){
++					if(pgm_read_byte(&(tetraminos[block].blocks[rotation][(cy*size)+cx]))!=0)
++						bottom=cy;
++				}
++				if(bottom>=0){
++					char fieldX=x+cx;
++					char supportY,y;
++					used=true;
++					if(fieldX<0 || fieldX>=FIELD_WIDTH){ ok=false; break; }
++					supportY=FIELD_HEIGHT-(char)heights[(unsigned char)fieldX];
++					y=supportY-bottom-1;
++					if(targetY==127) targetY=y;
++					else if(targetY!=y) ok=false;
++				}
++			}
++			if(ok && used && targetY>=-3) return true;
++		}
++	}
++	return false;
+ }
+ 
+-int cpuEvaluateCandidate(char x,unsigned char rotation,bool *valid){
++int cpuEvaluateCandidate(unsigned char block,char x,unsigned char rotation,bool useHold,bool *valid){
+ 	char y,row,col;
+ 	unsigned char clears=0,holes=0,aggregateHeight=0,bumpiness=0,maxHeight=0;
++	unsigned char maxWell=0,deepWells=0;
+ 	unsigned char heights[FIELD_WIDTH];
++	unsigned int rows[FIELD_HEIGHT];
++	unsigned char futureA,futureB;
++	bool futureSafeA=false,futureSafeB=false;
+ 	int score;
+ 
+ 	*valid=false;
+-	if(!fitCheck(x,0,fields[1].currBlock,rotation)) return -32767;
+-
+-	y=0;
+-	while(fitCheck(x,y+1,fields[1].currBlock,rotation)) y++;
+-	*valid=true;
+-
+ 	for(row=0;row<FIELD_HEIGHT;row++){
+-		bool full=true;
++		unsigned int mask=0;
+ 		for(col=0;col<FIELD_WIDTH;col++){
+-			if(!cpuCellOccupied(fields[1].currBlock,rotation,x,y,col,row)){
+-				full=false;
+-				break;
+-			}
++			if(fields[1].surface[(unsigned char)row][(unsigned char)col]!=0)
++				mask|=(1U<<(unsigned char)col);
+ 		}
+-		if(full) clears++;
++		rows[(unsigned char)row]=mask;
+ 	}
+ 
++	if(!cpuRowsFit(rows,block,rotation,x,0)) return -32767;
++	y=0;
++	while(cpuRowsFit(rows,block,rotation,x,y+1)) y++;
++	cpuOverlayPiece(rows,block,rotation,x,y);
++	clears=cpuClearRows(rows);
++	*valid=true;
++
+ 	for(col=0;col<FIELD_WIDTH;col++){
+ 		bool seen=false;
+ 		unsigned char height=0;
+ 		for(row=0;row<FIELD_HEIGHT;row++){
+-			if(cpuCellOccupied(fields[1].currBlock,rotation,x,y,col,row)){
++			if(rows[(unsigned char)row]&(1U<<(unsigned char)col)){
+ 				if(!seen){
+ 					height=FIELD_HEIGHT-row;
+ 					seen=true;
+@@ -1521,21 +1617,73 @@
+ 		bumpiness+=(unsigned char)d;
+ 	}
+ 
++	/* Reward one open vertical Tetris well; covered cells are still holes. */
++	for(col=0;col<FIELD_WIDTH;col++){
++		unsigned char left=(col==0)?FIELD_HEIGHT:heights[(unsigned char)col-1];
++		unsigned char right=(col==(FIELD_WIDTH-1))?FIELD_HEIGHT:heights[(unsigned char)col+1];
++		unsigned char side=(left<right)?left:right;
++		if(side>heights[(unsigned char)col]){
++			unsigned char depth=side-heights[(unsigned char)col];
++			if(depth>maxWell) maxWell=depth;
++			if(depth>=3) deepWells++;
++		}
++	}
++
++	/* After this move, prefer boards where NEXT or HOLD has a clean landing. */
++	if(useHold){
++		futureB=fields[1].currBlock; /* current piece becomes the held piece */
++		futureA=(fields[1].holdBlock==NO_BLOCK)?NO_BLOCK:fields[1].nextBlock;
++	}else{
++		futureA=fields[1].nextBlock;
++		futureB=(fields[1].holdBlock==NO_BLOCK)?NO_BLOCK:(unsigned char)fields[1].holdBlock;
++	}
++	if(futureA<7) futureSafeA=cpuHasHoleFreeLanding(heights,futureA);
++	if(futureB<7) futureSafeB=cpuHasHoleFreeLanding(heights,futureB);
++
+ 	score=0;
+ 	switch(clears){
+-		case 1: score+=900; break;
+-		case 2: score+=2200; break;
+-		case 3: score+=3800; break;
++		case 1: score+=700; break;
++		case 2: score+=1800; break;
++		case 3: score+=3300; break;
+ 		case 4: score+=6500; break;
+ 	}
+-	score-=(int)holes*80;
+-	score-=(int)aggregateHeight*4;
+-	score-=(int)bumpiness*4;
+-	score-=(int)maxHeight*8;
++	/* True buried holes are the strongest structural penalty. */
++	score-=(int)holes*900;
++	score-=(int)aggregateHeight*6;
++	score-=(int)bumpiness*10;
++	score-=(int)maxHeight*12;
++
++	if(futureSafeA || futureSafeB) score+=550;
++	else score-=700;
++	if(futureSafeA && futureSafeB) score+=150;
++
++	if(holes==0 && deepWells==1){
++		score+=(int)maxWell*70;
++		if(maxWell>=4 && (futureA==I_TRETRAMINO || futureB==I_TRETRAMINO)) score+=500;
++	}else if(deepWells>1){
++		score-=(int)(deepWells-1)*100;
++	}
++
++	/* Avoid pointless HOLD swaps when two plans are otherwise equivalent. */
++	if(useHold) score-=25;
+ 
+ 	return score;
+ }
+ 
++void cpuBeginPieceSearch(unsigned char block,bool useHold){
++	cpuAi.searchPiece=block;
++	cpuAi.searchUseHold=useHold;
++	cpuAi.rotation=0;
++	cpuAi.x=CPU_X_MIN;
++}
++
++bool cpuCanSearchHold(void){
++	unsigned char alt;
++	if(!fields[1].canHold) return false;
++	alt=(fields[1].holdBlock==NO_BLOCK)?(unsigned char)fields[1].nextBlock:(unsigned char)fields[1].holdBlock;
++	return alt<7 && alt!=fields[1].currBlock;
++}
++
+ void cpuThink(unsigned char budget){
+ 	unsigned char rotations;
+ 
+@@ -1543,23 +1691,25 @@
+ 		cpuAi.searching=true;
+ 		cpuAi.planReady=false;
+ 		cpuAi.piece=fields[1].currBlock;
+-		cpuAi.rotation=0;
+-		cpuAi.x=CPU_X_MIN;
+ 		cpuAi.bestScore=-32767;
+ 		cpuAi.bestX=fields[1].currBlockX;
+ 		cpuAi.bestRotation=fields[1].currBlockRotation;
++		cpuAi.bestUseHold=false;
++		cpuBeginPieceSearch(fields[1].currBlock,false);
+ 	}
+ 
+-	rotations=cpuRotationCount(fields[1].currBlock);
+ 	while(budget>0 && cpuAi.searching){
+ 		bool valid;
+-		int score=cpuEvaluateCandidate(cpuAi.x,cpuAi.rotation,&valid);
++		int score;
++		rotations=cpuRotationCount(cpuAi.searchPiece);
++		score=cpuEvaluateCandidate(cpuAi.searchPiece,cpuAi.x,cpuAi.rotation,cpuAi.searchUseHold,&valid);
+ 		budget--;
+ 
+ 		if(valid && score>cpuAi.bestScore){
+ 			cpuAi.bestScore=score;
+ 			cpuAi.bestX=cpuAi.x;
+ 			cpuAi.bestRotation=cpuAi.rotation;
++			cpuAi.bestUseHold=cpuAi.searchUseHold;
+ 		}
+ 
+ 		cpuAi.x++;
+@@ -1567,8 +1717,13 @@
+ 			cpuAi.x=CPU_X_MIN;
+ 			cpuAi.rotation++;
+ 			if(cpuAi.rotation>=rotations){
+-				cpuAi.searching=false;
+-				cpuAi.planReady=true;
++				if(!cpuAi.searchUseHold && cpuCanSearchHold()){
++					unsigned char alt=(fields[1].holdBlock==NO_BLOCK)?(unsigned char)fields[1].nextBlock:(unsigned char)fields[1].holdBlock;
++					cpuBeginPieceSearch(alt,true);
++				}else{
++					cpuAi.searching=false;
++					cpuAi.planReady=true;
++				}
+ 			}
+ 		}
+ 	}
+@@ -1582,6 +1737,17 @@
+ 		if(!cpuAi.planReady) return 0;
+ 	}
+ 
++	if(cpuAi.bestUseHold && fields[1].canHold){
++		bool empty=(fields[1].holdBlock==NO_BLOCK);
++		hold();
++		if(empty){
++			/* issueNewBlock() reset the search; re-plan the newly active NEXT piece. */
++			return 0;
++		}
++		cpuAi.bestUseHold=false;
++		return 0;
++	}
++
+ 	if(fields[1].currBlockRotation!=cpuAi.bestRotation){
+ 		rot=fields[1].currBlockRotation+1;
+ 		if(rot==4) rot=0;
+@@ -2415,7 +2581,12 @@
+ 		}		
+ 		
+ 		rd=FIELD_HEIGHT-1;
+-		hole=(int)(rand() % 9);
++		if(fields[f].lastHole>=FIELD_WIDTH || (int)(rand()%100)>=GARBAGE_ALIGNMENT_PROBABILITY){
++			hole=(int)(rand()%FIELD_WIDTH);
++			fields[f].lastHole=(unsigned char)hole;
++		}else{
++			hole=fields[f].lastHole;
++		}
+ 		//draw garbage lines at bottom of field
+ 		for(y=0;y<1;y++){
+ 			for(x=0;x<10;x++){

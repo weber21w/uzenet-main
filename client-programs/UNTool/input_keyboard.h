@@ -6,7 +6,11 @@ void InputKeyboardBegin(void);
 void InputKeyboardEnd(void);
 u8 InputKeyboardGet(u8 port);
 u8 InputKeyboardDecode(u8 port,u8 scan);
+/* InputPad: buttons held now, plus one B tap remembered from busy frames.
+ * InputHeld: held now only, for release waits. */
 u16 InputPad(void);
+u16 InputHeld(void);
+void InputPadFrame(void);
 u16 InputMenu(void);
 u16 InputChooseAB(void);
 u16 InputChooseABSelect(void);

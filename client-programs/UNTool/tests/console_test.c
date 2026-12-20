@@ -1,3 +1,4 @@
+#include <avr/io.h>
 #include <assert.h>
 #include <string.h>
 #include <stdio.h>
@@ -37,6 +38,8 @@ void EspUartPut(u8 c){assert(txlen<sizeof(tx));tx[txlen++]=c;}
 void UiClear(void){memset(vram,' ',sizeof(vram));}
 void UiPrint(u8 x,u8 y,const char*s){assert(x<86&&y<24);while(*s&&x<UI_TEXT_WIDTH)vram[y*86+UI_ORIGIN_X+x++]=*s++;}
 void UiPrint_P(u8 x,u8 y,PGM_P s){UiPrint(x,y,s);}
+uint8_t PORTA,DDRA;static unsigned low;
+void WaitVsync(int n){assert((DDRA&_BV(PA7))&&!(PORTA&_BV(PA7)));low+=n;}
 static void reset(void){
  memset(events,0,sizeof(events));count=polls=rx=txlen=ended=reopens=probes=0;
  check_at=999;auto_ok=1;auto_rate=9600;g_cfg.at_baud=9600;event(0,0);
@@ -57,5 +60,7 @@ int main(void){
  run("");assert(reopens==8&&g_cfg.at_baud==115200);
  reset();auto_ok=0;g_cfg.at_baud=460800;events[0].pad=BTN_B;
  event(BTN_B,0);event(0,0);event(BTN_B,0);run("");assert(polls==4&&g_cfg.at_baud==9600);
- puts("PASS: visible drafts, no TX before submit, deletion/held keys, physical/virtual CRLF, bounded lines, auto detection/fallback, safe baud cycle, RX and exit");
+ reset();low=0;event(0,'!');event(0,'2');event(0,'0');event(0,'0');event(0,13);event(0,27);
+ run("");assert(low==12&&!(DDRA&_BV(PA7)));
+ puts("PASS: visible drafts, no TX before submit, deletion/held keys, physical/virtual CRLF, bounded lines, local bench PA7 pulse, auto detection/fallback, safe baud cycle, RX and exit");
 }

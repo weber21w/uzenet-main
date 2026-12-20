@@ -1,0 +1,12 @@
+NOTE: AI14 supersedes the explicit -f7.5 timing workaround described below.
+
+Megatris AI10
+============
+
+- Runtime SONG_SPEED remains disabled.
+- Corrected music at conversion time: midiconv -f is a floating-point tick scaling factor, so MUSIC_MIDICONV_FACTOR is now 7.5. This is exactly one quarter of the previous -f30 setting, matching the observed roughly 4x slow playback.
+- Renamed the Makefile variable from MUSIC_MIDICONV_FPS to MUSIC_MIDICONV_FACTOR to match what midiconv actually calls the option.
+- Pause-menu DAS/APR numeric values are drawn first and the DAS:/APR: labels are redrawn on every paced pause-menu frame, preventing the leading zero from overwriting label text after a value change.
+- Added WaitVsync(1) to the pause-menu loop so those redraws occur at the video frame rate instead of in a free-running loop.
+- The VS CPU skill digit moved two tiles left, from x=24 to x=22.
+- Standard avr-size -C --mcu=$(MCU) output remains enabled.

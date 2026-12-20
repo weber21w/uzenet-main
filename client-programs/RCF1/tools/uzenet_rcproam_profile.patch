@@ -1,0 +1,9 @@
+--- a/uzenet-room/uzenet-room-server.c
++++ b/uzenet-room/uzenet-room-server.c
+@@ -712,4 +712,6 @@
+ static const room_game_profile_t room_game_profiles[] = {
++	{ {'R','C','P','R','O','A','M','1'}, ROOM_GAME_PROFILE_PAIR8,
++	  ROOM_PAIR_FIFO_MAX_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1 },
+ 	{ {'M','E','G','A','B','M','B','R'}, ROOM_GAME_PROFILE_PAIR8,
+ 	  ROOM_PAIR_FIFO_MEGABOMBER_FRAMES, 1, 4, UN_FRAME_MODE_FIXED_SLOTS, 1 },
+ };

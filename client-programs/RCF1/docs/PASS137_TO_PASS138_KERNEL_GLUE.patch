@@ -1,0 +1,97 @@
+--- /mnt/data/rcp138/pass137_glue.s	2026-09-29 11:41:25.525244032 +0000
++++ /mnt/data/rcp138/RCProAm/videoModeRcProAm/videoModeRcProAmSpiVramKernelGlue.s	2026-09-29 11:40:34.281210589 +0000
+@@ -1,15 +1,16 @@
+ /*
+- * R.C. Pro-Am custom video-mode shell, pass 131.
++ * R.C. Pro-Am custom video-mode shell, pass 138.
+  *
+  * Diagnostic purpose:
+  *   - use the established Uzebox Mode-12/Mode-23 full-frame shell;
+  *   - use the kernel's ordinary hsync_pulse entry;
+- *   - render one fixed 16-byte 0xff row for 224 lines;
+- *   - do not touch SPI VRAM or the RC Pro-Am hot renderer during active video.
++ *   - retain the pass137 known-good Mode23/stock-VSYNC frame shell;
++ *   - default to a 240-pixel constant-white raster at exactly 6 clocks/pixel;
++ *   - preserve the same first-pixel phase and total scanline length as the
++ *     hardware-proven 128-pixel Mode23 control raster.
+  *
+- * This deliberately removes the pass126-130 VSYNC-arm/manual takeover scheme.
+- * If this produces a stable white raster, the custom-mode/kernel contract is
+- * good and the fault was in that takeover shell rather than startup/SPI RAM.
++ * This is the final no-SPI width/cadence isolation step before reconnecting the
++ * SPI tile pipeline.  RCPROAM_DIAG_240=0 restores the pass137 128px control.
+  */
+ #include <avr/io.h>
+ #include <defines.h>
+@@ -24,6 +25,10 @@
+ #define RCPROAM_VM_VISIBLE_LINES 224
+ #endif
+ 
++#ifndef RCPROAM_DIAG_240
++#define RCPROAM_DIAG_240 1
++#endif
++
+ .section .data
+ /* 16 bytes = one 128-pixel all-white diagnostic row.  Keeping this renderer
+  * byte-for-byte shaped like the known-good Mode 23 row renderer gives us a
+@@ -65,10 +70,20 @@
+     /* Same pre-render alignment used by the known-good Mode23 shell. */
+     WAIT r19,281 - AUDIO_OUT_HSYNC_CYCLES + CENTER_ADJUSTMENT - 3 + 3
+ 
++#if RCPROAM_DIAG_240
++    rcall .Lrcp_render_solid_240
++
++    /* The 240x6 renderer is exactly 32 clocks longer call-to-return than the
++     * trusted Mode23 128px row renderer (1466 versus 1434 clocks).  Move those
++     * 32 clocks out of the post-render wait so HSync-to-HSync cadence remains
++     * byte-for-byte equivalent to pass137. */
++    WAIT r19,36 - CENTER_ADJUSTMENT
++#else
+     rcall .Lrcp_render_row_128
+ 
+-    /* Same post-render wait and row-state cadence as Mode23. */
++    /* Pass137 hardware-proven control timing. */
+     WAIT r19,68 - CENTER_ADJUSTMENT
++#endif
+ 
+     clt
+     cpi  r21,1
+@@ -112,6 +127,38 @@
+     ret
+ 
+ /*
++ * 240-pixel six-clock diagnostic raster.
++ *
++ * The 17-cycle setup before the first OUT exactly matches the 17 cycles from
++ * entry to the first OUT in .Lrcp_render_row_128.  Including RCALL, both paths
++ * therefore place their first DAC write at the same horizontal phase.
++ *
++ * Continuing pixel: OUT1 + NOP1 + NOP1 + DEC1 + BRNE2 = 6 clocks.
++ * Final pixel:      OUT1 + NOP1 + NOP1 + DEC1 + BRNE1 + NOP1 = 6 clocks.
++ *
++ * Call-to-return totals:
++ *   Mode23 128px control = 1434 clocks
++ *   240x6 solid raster   = 1466 clocks
++ * Difference = 32 clocks, removed from the shell post-render WAIT above.
++ */
++.Lrcp_render_solid_240:
++    ldi  r16,0xff
++    ldi  r18,240
++    .rept 15
++        nop
++    .endr
++.Lrcp_solid_240_loop:
++    out  PIXOUT,r16
++    nop
++    nop
++    dec  r18
++    brne .Lrcp_solid_240_loop
++    nop
++    clr  r16
++    out  PIXOUT,r16
++    ret
++
++/*
+  * Known-good Mode23 128-pixel scanline shape.  All source bytes are 0xff, so
+  * every visible pixel is white, but keep the exact balanced bit-test/filler
+  * structure rather than replacing it with a new timing loop.

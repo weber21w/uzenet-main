@@ -246,17 +246,15 @@ u16 InputMenu(void){
     SerialDumpPoll();
     if(!enabled) InputKeyboardBegin();
     u16 buttons=InputPad();
+    /* '1'..'5' are A B X Y SELECT; 128..131 the arrow keys. */
+    static const u16 keys[] PROGMEM={BTN_A,BTN_B,BTN_X,BTN_Y,BTN_SELECT,BTN_UP,BTN_DOWN,BTN_LEFT,BTN_RIGHT};
     for(u8 p=0;p<2;p++){
         u8 key=InputKeyboardGet(p);
-        if(key=='1' || key==13) buttons|=BTN_A;
-        if(key=='2' || key==27) buttons|=BTN_B;
-        if(key=='3') buttons|=BTN_X;
-        if(key=='4') buttons|=BTN_Y;
-        if(key=='5') buttons|=BTN_SELECT;
-        if(key==128) buttons|=BTN_UP;
-        if(key==129) buttons|=BTN_DOWN;
-        if(key==130) buttons|=BTN_LEFT;
-        if(key==131) buttons|=BTN_RIGHT;
+        if(key==13) key='1';
+        else if(key==27) key='2';
+        else if(key>=128) key=(u8)(key-128+'6');
+        key=(u8)(key-'1');
+        if(key<9) buttons|=pgm_read_word(&keys[key]);
     }
     return buttons;
 }

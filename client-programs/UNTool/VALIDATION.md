@@ -1,3 +1,109 @@
+## Startup without a saved link - 2026-12-19 (emulator and host tests)
+
+With no saved SSL socket, startup now asks `AT+CIPMODE?` before the
+cold-reset retry. SAVETRANSLINK boots in passthrough and leaves CIPMODE 1
+after the escape, so 0 means nothing will reconnect: startup skips the reset
+and its reply wait, shows "No saved UzeNet link on this ESP" and points at
+certificate setup. CIPMODE 1, or a failed query, keeps the old retry.
+
+- cuzebox-ex (FLAG_OPENSSL=1), bundle ESP flash with no saved link: the start
+  screen settles 7.0 s after boot, against 40.0 s for 2026121804.
+- `tests/startup_update_test.c`: CIPMODE 0 makes one reset and one check;
+  CIPMODE 1 and a failed query each make the second reset. All 111 host
+  tests pass.
+- Flash: the check is in the main program only (61,282 of 61,440 bytes, same
+  as before; stack headroom 142 B). Put in the shared saved-link code it
+  pushed the SD tools program 294 bytes over its limit.
+- The binary still says build 2026121804; bump the build before releasing it.
+  The hardware-tested 04 is kept in `build/untool-2026121804-candidate/`.
+
+## Network self-update on hardware - 2026-12-18/19
+
+LAN copy of the update server (`tests/local_update_server.py`, name lee-pc)
+and the real Uzebox (ESP at 192.168.0.11, verified TLS with the test CA):
+
+- 2026121803 installed, 04 served: the server sent the first 16 KiB window
+  and no second one was requested; "Update failed; installed file kept".
+  Same failure as the emulator `field` case. 01-03 cannot self-update.
+- 2026121804 (f20dc649) installed, 03 served, "replace with server copy": all
+  4,256,768 bytes in 14 min 27 s (about 4.9 KB/s), then the relaunch into
+  Tools that follows a successful install. The server logs this session as
+  TimeoutError because the updater resets the ESP instead of closing; the
+  emulator's passing `replace` run logs the same.
+
+## Network self-update end to end - 2026-12-18 (emulator only)
+
+`tests/test_self_update_emulator.py` runs the real updater ((X)[3] Check for
+tool update, UARTCON UpdateRun) through cuzebox-ex's UzeNet AT model, over
+verified TLS with host-name checks, against the real enrollment server and
+`public_tool_update.py` on 127.0.0.1:34568 with a throwaway catalog and CA
+(its UZCA.BIN on the emulated SD; bundles unmodified). Downloads run in real
+time at the server's 6000 B/s pacing.
+
+- The emulator needs native TLS: `make FLAG_OPENSSL=1`. The default cuzebox-ex
+  build opens "SSL" links as plain TCP; the test detects this.
+- 2026121804 installed, 2026121803 served: `replace` PASS (4,256,768 bytes in
+  1,085 s, staged CRC, commit, relaunch into the served main program),
+  `keep` PASS (B at "Installed build is newer than server": file unchanged),
+  `current` PASS ("Already current", nothing downloaded). Every case: ESP
+  client_cert/client_key and AVR EEPROM unchanged; ESP flash changes only in
+  client_ca.
+- 2026121803 installed, 2026121804 served (`field`): FAIL in the emulator. The
+  03 updater drops UART bytes mid-download ("Unexpected UART byte" at 6000
+  B/s after 2 KiB; "Data offset/length mismatch" at 4000 B/s after 4 KiB and
+  at 3000 B/s after 640 KiB). Builds 2026121801-03 call SerialDumpFault on
+  every UART poll through a prologue that waits for an HSYNC window; 04 has
+  the fast path. A pre-04 test build with the same path completed a full
+  download from uzenet.us on hardware earlier today, so this needs a hardware
+  run of the 03 updater before concluding field 03 tools cannot update.
+- UN_TOOL does not check for updates on its own: ToolUpdateCheck (UZTOOLVER1
+  manifest) is linked but never called; updates start from (X)[3].
+
+## ESP flash tools through the flasher stub - 2026-12-18 (build 2026121804, emulator only)
+
+Install UzeNet FW, Update UzeNet FW, Restore ESP flash/SD and Restore Espressif
+FW now write through the bundled esptool stub at 223460 baud (ROM loader at
+115200 if the stub cannot start). Each write session is closed with stub
+FLASH_END so a write error cannot be lost at the next FLASH_BEGIN.
+
+- Save ESP flash to SD works in 64 KiB blocks: the stub's MD5 finds erased
+  blocks, which are written to SD as 0xFF without READ_FLASH. Each block's SD
+  reread must match the stub MD5. Emulator: 107 s for an installed 4 MiB image
+  (50 of 64 blocks erased), was 381 s; 388 s for 4 MiB of random data.
+- Restore ESP flash/SD: one whole-flash erase, then per 64 KiB block only the
+  4 KiB sectors holding data are written, and the stub MD5 of the block must
+  match the file's. Emulator: 87.5 s for the installed image, 342.5 s random.
+- Install and Update check the stub's SPI_FLASH_MD5 of what they wrote against
+  a new second extras sector, "UZXTRA02" (MD5s of the 2/4 MiB and 1 MiB install
+  images and of both apps). A mismatch is "E13 Flash checksum differs from
+  bundle" / "App checksum differs from bundle". The ROM loader has no MD5, so
+  the ROM fallback path is not checksummed.
+- SD Serial Dump vs CMD25: a stream keeps the card selected between sectors,
+  and the capture recorder writes SPI RAM (spiram.s selects only the RAM) and
+  flushes SD sectors from the UART paths Save runs between sectors. Save and
+  Restore now stop the capture first (with it on, Save also failed reading
+  the ESP: the recorder cannot keep up at 223460 baud), and stream begin
+  refuses while capture is active as a second guard. Nothing else touches
+  SPI while a stream is open: the stack guard's per-frame check reads only
+  AVR RAM and deselects SD before its overflow record.
+- Petit FatFs is vendored in third_party/petitfatfs (CMD25 stream code moved
+  into its diskio.c); FatFs ExCvt moved to flash (128 B of SRAM for SDLOG).
+
+`tests/test_esp_flash_tools_emulator.py` runs Install (stub, wrong MD5, ROM
+fallback), Update into OTA slot 2, Restore Espressif FW, Restore and Save in
+cuzebox-ex and compares the emulated flash and SD files byte for byte. All 7
+pass. Update's final build check passes through cuzebox-ex's new AT+UNDIAG?
+model (page 0 build ID of the OTA-selected app).
+
+Measured and not adopted: the foreground writing UDR directly (when the TX ring
+is empty, or always) gave no gain in the emulator (Install 54.5 s either way;
+55.0 s always-direct). Profiling shows the wire is about 79% busy while
+writing; the idle time is the kernel's per-frame work starving the foreground,
+not the per-scanline TX slot. Compressed FLASH_DEFL writes were dropped: they
+need about 1 MiB more in UN_TOOL.UZE, whose size is fixed for self-update.
+
+Hardware validation of all of the above is pending.
+
 ## Radio live baud support - 2026-11-03
 
 Automatic AT detection and terminal baud selection now include 223460, matching

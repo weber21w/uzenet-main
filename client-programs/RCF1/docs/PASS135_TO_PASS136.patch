@@ -1,0 +1,154 @@
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp135_base/RCProAm/default/Makefile rcp136/RCProAm/default/Makefile
+--- rcp135_base/RCProAm/default/Makefile	2026-09-29 07:17:13.000000000 +0000
++++ rcp136/RCProAm/default/Makefile	2026-09-29 09:33:59.897095455 +0000
+@@ -26,8 +26,12 @@
+ KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=0
+ KERNEL_OPTIONS += -DRCPROAM_ADPCM4=1
+ else
+-KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_VSYNC -DSOUND_CHANNEL_5_ENABLE=0
+-KERNEL_OPTIONS += -DRCPROAM_ADPCM4=0
++# Silent stock control path. Keep the kernel VSYNC ring buffer and its normal
++# HSync timing, but omit the stock channel/music engine completely. This is the
++# documented raw-buffer configuration and avoids pulling in SetMixer*/waves/
++# steptable while we isolate the video shell.
++KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_VSYNC -DNO_CHANNELS=1 -DENABLE_MIXER=0
++KERNEL_OPTIONS += -DSOUND_CHANNEL_5_ENABLE=0 -DRCPROAM_ADPCM4=0
+ endif
+ KERNEL_OPTIONS += -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DUART=0
+ KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=1
+@@ -62,8 +66,9 @@
+ AUDIO_OBJECTS = soundMixerSpiRamAdpcm4Stock.o soundMixerSpiRamAdpcm4Vram.o \
+                 adpcm4_runtime_stub.o soundCompat.o
+ else
+-# Trusted diagnostic path: use the ordinary Uzebox VSYNC mixer and sound engine.
+-AUDIO_OBJECTS = uzeboxSoundEngine.o uzeboxSoundEngineCore.o
++# Trusted diagnostic path: raw/silent stock VSYNC buffer only. soundMixerVsync.s
++# provides mix_buf/mix_pos/mix_bank/update_sound; no stock music engine is linked.
++AUDIO_OBJECTS = uzeboxSoundEngineCore.o
+ endif
+ 
+ OBJECTS = $(BASE_OBJECTS) $(AUDIO_OBJECTS)
+@@ -90,12 +95,9 @@
+ videoModeRcProAm.o: ../videoModeRcProAm/videoMode.c ../videoModeRcProAm/videoMode.h ../rcproam_spivram_mode.h
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+ 
+-uzeboxSoundEngine.o: $(KERNEL_DIR)/uzeboxSoundEngine.c
+-	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+-
+ ifeq ($(RCPROAM_ADPCM4),0)
+-# Do not rely on kernel/uzeboxSoundEngineCore.s being a particular mixer copy.
+-# The VSYNC profile needs the object that actually owns mix_buf/mix_pos/mix_bank.
++# Raw stock VSYNC buffer: this low-level mixer is sufficient by itself when
++# NO_CHANNELS=1 and ENABLE_MIXER=0. Do not link uzeboxSoundEngine.c here.
+ uzeboxSoundEngineCore.o: $(KERNEL_DIR)/soundMixerVsync.s
+ 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+ endif
+@@ -148,6 +150,7 @@
+ 	python3 ../tools/validate_pass133_mixer_split.py
+ 	python3 ../tools/validate_pass134_audio_isolation.py
+ 	python3 ../tools/validate_pass135_stock_vsync_link.py
++	python3 ../tools/validate_pass136_raw_vsync.py
+ 
+ .PHONY: all clean size validate adpcm4 stock-audio
+ clean:
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp135_base/RCProAm/docs/PASS135_TO_PASS136.patch rcp136/RCProAm/docs/PASS135_TO_PASS136.patch
+--- rcp135_base/RCProAm/docs/PASS135_TO_PASS136.patch	1970-01-01 00:00:00.000000000 +0000
++++ rcp136/RCProAm/docs/PASS135_TO_PASS136.patch	2026-09-29 09:34:13.152140693 +0000
+@@ -0,0 +1,53 @@
++diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp135_base/RCProAm/default/Makefile rcp136/RCProAm/default/Makefile
++--- rcp135_base/RCProAm/default/Makefile	2026-09-29 07:17:13.000000000 +0000
+++++ rcp136/RCProAm/default/Makefile	2026-09-29 09:33:59.897095455 +0000
++@@ -26,8 +26,12 @@
++ KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=0
++ KERNEL_OPTIONS += -DRCPROAM_ADPCM4=1
++ else
++-KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_VSYNC -DSOUND_CHANNEL_5_ENABLE=0
++-KERNEL_OPTIONS += -DRCPROAM_ADPCM4=0
+++# Silent stock control path. Keep the kernel VSYNC ring buffer and its normal
+++# HSync timing, but omit the stock channel/music engine completely. This is the
+++# documented raw-buffer configuration and avoids pulling in SetMixer*/waves/
+++# steptable while we isolate the video shell.
+++KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_VSYNC -DNO_CHANNELS=1 -DENABLE_MIXER=0
+++KERNEL_OPTIONS += -DSOUND_CHANNEL_5_ENABLE=0 -DRCPROAM_ADPCM4=0
++ endif
++ KERNEL_OPTIONS += -DMAX_SPRITES=0 -DRAM_TILES_COUNT=0 -DUART=0
++ KERNEL_OPTIONS += -DNO_EEPROM_FORMAT=1 -DCONTROLLERS_VSYNC_READ=1
++@@ -62,8 +66,9 @@
++ AUDIO_OBJECTS = soundMixerSpiRamAdpcm4Stock.o soundMixerSpiRamAdpcm4Vram.o \
++                 adpcm4_runtime_stub.o soundCompat.o
++ else
++-# Trusted diagnostic path: use the ordinary Uzebox VSYNC mixer and sound engine.
++-AUDIO_OBJECTS = uzeboxSoundEngine.o uzeboxSoundEngineCore.o
+++# Trusted diagnostic path: raw/silent stock VSYNC buffer only. soundMixerVsync.s
+++# provides mix_buf/mix_pos/mix_bank/update_sound; no stock music engine is linked.
+++AUDIO_OBJECTS = uzeboxSoundEngineCore.o
++ endif
++ 
++ OBJECTS = $(BASE_OBJECTS) $(AUDIO_OBJECTS)
++@@ -90,12 +95,9 @@
++ videoModeRcProAm.o: ../videoModeRcProAm/videoMode.c ../videoModeRcProAm/videoMode.h ../rcproam_spivram_mode.h
++ 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
++ 
++-uzeboxSoundEngine.o: $(KERNEL_DIR)/uzeboxSoundEngine.c
++-	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
++-
++ ifeq ($(RCPROAM_ADPCM4),0)
++-# Do not rely on kernel/uzeboxSoundEngineCore.s being a particular mixer copy.
++-# The VSYNC profile needs the object that actually owns mix_buf/mix_pos/mix_bank.
+++# Raw stock VSYNC buffer: this low-level mixer is sufficient by itself when
+++# NO_CHANNELS=1 and ENABLE_MIXER=0. Do not link uzeboxSoundEngine.c here.
++ uzeboxSoundEngineCore.o: $(KERNEL_DIR)/soundMixerVsync.s
++ 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
++ endif
++@@ -148,6 +150,7 @@
++ 	python3 ../tools/validate_pass133_mixer_split.py
++ 	python3 ../tools/validate_pass134_audio_isolation.py
++ 	python3 ../tools/validate_pass135_stock_vsync_link.py
+++	python3 ../tools/validate_pass136_raw_vsync.py
++ 
++ .PHONY: all clean size validate adpcm4 stock-audio
++ clean:
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp135_base/RCProAm/docs/PASS136_RAW_VSYNC_CONTROL.md rcp136/RCProAm/docs/PASS136_RAW_VSYNC_CONTROL.md
+--- rcp135_base/RCProAm/docs/PASS136_RAW_VSYNC_CONTROL.md	1970-01-01 00:00:00.000000000 +0000
++++ rcp136/RCProAm/docs/PASS136_RAW_VSYNC_CONTROL.md	2026-09-29 09:34:00.140171032 +0000
+@@ -0,0 +1,22 @@
++# Pass 136 — raw stock VSYNC control build
++
++The pass135 control build incorrectly paired `soundMixerVsync.s` with
++`uzeboxSoundEngine.c`. The low-level mixer owns the VSYNC ring buffer, but the C
++music engine also requires the helper routines/tables normally supplied by
++`uzeboxSoundEngineCore.s` (`SetMixerNote`, `SetMixerWave`, `steptable`, `waves`).
++
++For the white-raster timing diagnostic none of those channels are needed.
++Pass136 therefore uses the kernel's raw-buffer configuration:
++
++- `SOUND_MIXER=MIXER_TYPE_VSYNC`
++- `NO_CHANNELS=1`
++- `ENABLE_MIXER=0`
++- compile `kernel/soundMixerVsync.s` as `uzeboxSoundEngineCore.o`
++- do not compile/link `kernel/uzeboxSoundEngine.c`
++
++`uzeboxCore.c` still initializes `mix_buf`, `mix_pos` and `mix_bank`, and
++`update_sound` still has the normal VSYNC-mixer HSync timing. The ring buffer
++remains silence (`0x80`) because no channel engine writes it.
++
++The ADPCM4 target is intentionally unchanged in this pass; its blue->black
++failure remains a separate issue after the stock control raster is proven.
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.eep' '--exclude=*.lss' '--exclude=*.map' '--exclude=*.uze' rcp135_base/RCProAm/tools/validate_pass136_raw_vsync.py rcp136/RCProAm/tools/validate_pass136_raw_vsync.py
+--- rcp135_base/RCProAm/tools/validate_pass136_raw_vsync.py	1970-01-01 00:00:00.000000000 +0000
++++ rcp136/RCProAm/tools/validate_pass136_raw_vsync.py	2026-09-29 09:33:58.492176862 +0000
+@@ -0,0 +1,14 @@
++from pathlib import Path
++p=Path(__file__).resolve().parents[1]
++m=(p/'default/Makefile').read_text()
++checks={
++ 'stock profile selects VSYNC': '-DSOUND_MIXER=MIXER_TYPE_VSYNC' in m,
++ 'stock profile uses NO_CHANNELS=1': '-DNO_CHANNELS=1' in m,
++ 'stock profile disables channel mixer': '-DENABLE_MIXER=0' in m,
++ 'stock profile links only core mixer': 'AUDIO_OBJECTS = uzeboxSoundEngineCore.o' in m,
++ 'core mixer source is soundMixerVsync': 'uzeboxSoundEngineCore.o: $(KERNEL_DIR)/soundMixerVsync.s' in m,
++ 'stock audio engine is not an object': 'AUDIO_OBJECTS = uzeboxSoundEngine.o uzeboxSoundEngineCore.o' not in m,
++ 'project root remains RCProAm': p.name == 'RCProAm',
++}
++for k,v in checks.items(): print(('PASS ' if v else 'FAIL ')+k)
++if not all(checks.values()): raise SystemExit(1)

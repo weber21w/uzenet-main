@@ -21,7 +21,7 @@ PARITY_FIELDS=('command_families','uart_protocol_version','lan_terminal_enabled'
     'startup_trace','network_low_latency','configured_beacon_inactive_seconds',
     'tls_configuration','source_sha256','runtime_trace','game_client_on_demand',
     'uart_direct_comparison','custom_mode_entry_enabled','reduced_at_services',
-    'omitted_at_services')
+    'omitted_at_services','deferred_saved_link')
 
 
 def validate_profile_parity(primary, small):
@@ -106,6 +106,7 @@ def compose(root, checkout=None, report_name="package-report.json"):
         small_nothrow_allocator=report['small_nothrow_allocator'],
         reduced_at_services=report['reduced_at_services'],
         omitted_at_services=report['omitted_at_services'],
+        deferred_saved_link=report['deferred_saved_link'],
         segments=segments, credentials="blank", nvs="blank",
         hardware_tested=False, flashed=False)
 

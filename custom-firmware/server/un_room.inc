@@ -14,7 +14,7 @@
 typedef struct {
     uint8_t used,mask,key[32],identity[32],nonce[4],bound,challenge[8],protocol;
     struct sockaddr_in addr,candidate;
-    uint64_t challenge_until,last_seen,bucket_time;
+    uint64_t challenge_until,last_seen,bucket_time,reserved_until;
     unsigned tokens;
     uint32_t seq,released,generation;
     UrReplay replay;
@@ -24,14 +24,14 @@ typedef struct {
     uint32_t lobby_nonce;
     uint16_t lobby_epoch;
     uint8_t lobby_action,lobby_error;
-    client_t *bot_control;
+    client_t *bot_control,*control;
     uint8_t orphaned; /* TLS ended without UR_CLOSE; cleared by a resumed OPEN */
 } UrRoomPeer;
 typedef struct {
     uint8_t used,started,ended,config[19],match[8],seed[4],claimed,secret[32];
     uint8_t browser_pool;
     uint8_t active,phase,ready,host;
-    uint8_t replaced,next_replaced;
+    uint8_t replaced,next_replaced,departed;
     uint16_t epoch;
     uint32_t join_base;
     uint64_t born,ended_at;
@@ -116,6 +116,10 @@ static uint8_t ur_room_bound(const UrRoom *r){
 static void ur_recovery_status(UrRoom *r,unsigned peer,uint64_t now);
 static void ur_room_roster(UrRoom *r,unsigned peer,uint32_t nonce,uint8_t error){
     uint8_t data[8]={r->active,(uint8_t)(ur_room_bound(r)&~r->active),r->phase,r->ready,r->epoch,r->epoch>>8,error,UR_IS_LIVE(r->config[18])?r->host:r->peer[peer].protocol==UR_PROFILE_DROPIN?r->replaced:0};
+    if(UR_REJOIN_CONFIG(r->config)){
+        data[6]|=r->departed?0x80u:0;
+        data[7]=(r->replaced&15u)|((r->host+1u)<<4);
+    }
     ur_room_send(r,peer,UR_ROSTER,r->peer[peer].protocol==UR_PROFILE_DROPIN?r->join_base:nonce,0,data,&r->peer[peer].addr);
     if(un_recovery_enabled(r->config))ur_recovery_status(r,peer,ur_now_us());
 }
@@ -138,6 +142,7 @@ static void ur_room_live_leave(UrRoom *r,unsigned seat,uint64_t now){
     if(!r->claimed)ur_room_end(r,now);
 }
 #include "un_room_recovery.inc"
+#include "un_room_rejoin.inc"
 static void ur_room_lobby(UrRoom *r,unsigned seat,const uint8_t *packet){
     UrRoomPeer *p=&r->peer[seat];uint8_t action=packet[24],error=0;
     uint16_t epoch=(uint16_t)packet[25]|((uint16_t)packet[26]<<8);uint32_t nonce=ur_get32(packet+18);
@@ -189,6 +194,7 @@ static void ur_room_expire(uint64_t now) {
             ur_room_end(r,now);continue;
         }
         if(un_recovery_enabled(r->config)){ur_recovery_expire(r,now);continue;}
+        if(UR_REJOIN_CONFIG(r->config)){ur_rejoin_expire(r,now);continue;}
         /* A waiting client sends at least every 250 ms and gives up itself
          * after 15 s without replies. Free a silent seat so the next arrival
          * is not paired with a ghost: after 15 s, or after 4 s once its TLS
@@ -214,12 +220,18 @@ static void ur_room_close(client_t *c) {
     pthread_mutex_lock(&ur_lock);
     for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended)
         for(j=0;j<4;j++)if(ur_rooms[i].peer[j].used && !memcmp(ur_rooms[i].peer[j].identity,c->client_pubkey_sha256,32)){
+            if(UR_REJOIN_CONFIG(ur_rooms[i].config) && ur_rooms[i].peer[j].control!=c)continue;
             if(ur_rooms[i].peer[j].bot_control && ur_rooms[i].peer[j].bot_control!=c)continue;
             if(ur_rooms[i].peer[j].bot_control && (memcmp(c->un_bot_match,ur_rooms[i].match,8) || c->un_bot_peer!=j))continue;
-            if(ur_rooms[i].arena)ur_arena_leave(&ur_rooms[i],j);
+            if(UR_REJOIN_CONFIG(ur_rooms[i].config))ur_rejoin_leave(&ur_rooms[i],j,ur_now_us());
+            else if(ur_rooms[i].arena)ur_arena_leave(&ur_rooms[i],j);
             else if(un_recovery_enabled(ur_rooms[i].config))ur_recovery_leave(&ur_rooms[i],j,ur_now_us(),0);
             else if(UR_IS_LIVE(ur_rooms[i].config[18]))ur_room_live_leave(&ur_rooms[i],j,ur_now_us());
-            else ur_room_end(&ur_rooms[i],ur_now_us());
+            else if(ur_rooms[i].peer[j].protocol==UR_PROFILE_DROPIN &&
+                    !(ur_rooms[i].active&ur_rooms[i].peer[j].mask)){
+                ur_rooms[i].claimed&=(uint8_t)~ur_rooms[i].peer[j].mask;
+                OPENSSL_cleanse(&ur_rooms[i].peer[j],sizeof ur_rooms[i].peer[j]);
+            }else ur_room_end(&ur_rooms[i],ur_now_us());
             break;
         }
     pthread_mutex_unlock(&ur_lock);
@@ -238,7 +250,8 @@ static void ur_room_orphan(client_t *c) {
     }
     pthread_mutex_unlock(&g_lock);
     pthread_mutex_lock(&ur_lock);
-    for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended && !ur_rooms[i].started && !ur_rooms[i].arena)
+    for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended && !ur_rooms[i].started && !ur_rooms[i].arena &&
+        !UR_REJOIN_CONFIG(ur_rooms[i].config))
         for(j=0;j<4;j++)if(ur_rooms[i].peer[j].used && !ur_rooms[i].peer[j].bot_control &&
             !memcmp(ur_rooms[i].peer[j].identity,c->client_pubkey_sha256,32))ur_rooms[i].peer[j].orphaned=1;
     pthread_mutex_unlock(&ur_lock);
@@ -290,6 +303,18 @@ static void ur_room_issue_ticket(client_t *c,const uint8_t request[UR_REQUEST],u
             room=&ur_rooms[i];peer=&room->peer[j];
             if(target && memcmp(target,room->match,8)){room=NULL;peer=NULL;continue;}
             if(choice && memcmp(choice->match,room->match,8)){reply[5]=3;goto done;}
+            if(UR_REJOIN_CONFIG(cfg) && peer->reserved_until && room->browser_pool==pool &&
+               peer->protocol==request[1] && !memcmp(room->config,cfg,19)){
+                if(peer->generation==UINT32_MAX || RAND_bytes(peer->key,32)!=1){ur_room_end(room,now);goto done;}
+                uint32_t generation=peer->generation+1;uint8_t identity[32],key[32],seat=peer->mask;
+                memcpy(identity,peer->identity,32);memcpy(key,peer->key,32);
+                OPENSSL_cleanse(peer,sizeof *peer);
+                peer->used=1;peer->mask=seat;peer->protocol=request[1];peer->generation=generation;
+                memcpy(peer->identity,identity,32);memcpy(peer->key,key,32);OPENSSL_cleanse(key,32);
+                memcpy(peer->nonce,request+21,4);peer->control=c;
+                peer->last_seen=peer->bucket_time=now;peer->tokens=32;
+                room->next_replaced|=seat;pi=(int)j;goto ticket;
+            }
             if((!target && room->browser_pool!=pool) || peer->protocol!=request[1] || memcmp(peer->nonce,request+21,4) || memcmp(room->config,cfg,16) ||
                room->config[17]!=cfg[17] || room->config[18]!=cfg[18] ||
                __builtin_popcount(peer->mask)!=cfg[16]){reply[5]=3;goto done;}
@@ -345,7 +370,12 @@ find_room:
     for(i=0;i<4;i++)if(!room->peer[i].used){pi=(int)i;break;}
     if(pi<0){reply[5]=4;goto done;}
     for(i=0,j=0;i<cfg[17] && j<cfg[16];i++)if(!(room->claimed&(1u<<i))){mask|=1u<<i;j++;}
-    peer=&room->peer[pi];memset(peer,0,sizeof(*peer));
+    peer=&room->peer[pi];
+    if(UR_REJOIN_CONFIG(cfg)){
+        if(peer->generation==UINT32_MAX){ur_room_end(room,now);goto done;}
+        next_generation=peer->generation+1;room->next_replaced|=mask;
+    }
+    memset(peer,0,sizeof(*peer));peer->control=c;
     memcpy(peer->key,new_key,sizeof(new_key));OPENSSL_cleanse(new_key,sizeof(new_key));
     peer->used=1;peer->mask=mask;peer->protocol=request[1];peer->last_seen=peer->bucket_time=now;peer->tokens=32;
     peer->bot_control=target?c:NULL;
@@ -406,9 +436,11 @@ static void ur_room_oob(UrRoom *r,unsigned source,const uint8_t *packet,int n,ui
        (target&(1u<<source)) || !ur_get32(packet+18) ||
        !ur_open(packet,n,p->key,6,r->match,&p->oob_replay))return;
     if(un_recovery_enabled(r->config) && ((uint16_t)packet[30]|((uint16_t)packet[31]<<8))!=r->recovery.generation)return;
-    if(p->protocol==UR_PROFILE_LOBBY && !(r->active&p->mask))return;
+    if(UR_REJOIN_CONFIG(r->config) &&
+       (((uint16_t)packet[30]|((uint16_t)packet[31]<<8))!=r->epoch || !(r->active&p->mask)))return;
+    if((p->protocol==UR_PROFILE_LOBBY || p->protocol==UR_PROFILE_DROPIN) && !(r->active&p->mask))return;
     for(unsigned i=0;i<4;i++)if(target==(1u<<i) && r->peer[i].used && r->peer[i].bound &&
-        (p->protocol!=UR_PROFILE_LOBBY || (r->active&r->peer[i].mask))){
+        ((p->protocol!=UR_PROFILE_LOBBY && p->protocol!=UR_PROFILE_DROPIN) || (r->active&r->peer[i].mask))){
         UrRoomPeer *to=&r->peer[i];uint8_t out[UR_PACKET_MAX];
         uint8_t seats=type==UR_OOB?to->mask:p->mask;
         if(!packet[28] || (packet[28]&~seats))return;
@@ -429,6 +461,7 @@ static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in
     for(i=0;i<UR_ROOMS;i++){
         UrRoom *r=&ur_rooms[i];UrRoomPeer *p=&r->peer[packet[5]];uint32_t frame=ur_get32(packet+18),old_high=p->replay.high;
         if(!r->used || memcmp(r->match,packet+6,8) || !p->used)continue;
+        if(p->reserved_until)break; /* Revoked leases cannot authenticate again. */
         if(packet[4]!=UR_HELLO && packet[4]!=UR_CONFIRM && (!p->bound || !ur_same_addr(src,&p->addr)))break;
         if(UR_IS_OOB(packet[4])){ur_room_oob(r,packet[5],packet,n,now);break;}
         if(packet[4]==UR_CONFIRM && (!p->challenge_until || !ur_same_addr(src,&p->candidate)))break;
@@ -506,13 +539,17 @@ static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in
                 ur_room_send(r,packet[5],UR_READY,0,0,NULL,src);
                 ur_room_roster(r,packet[5],0,0);break;
             }
+            if(UR_REJOIN_CONFIG(r->config) && packet[4]==UR_LEAVE && !packet[22] && !frame){
+                ur_rejoin_leave(r,packet[5],now);break;
+            }
             if(packet[4]==UR_ADMIT){
                 uint8_t bound=ur_room_bound(r);
-                if((!r->phase || (r->config[17]==4 && r->phase==2)) && p->mask==1 &&
-                   (bound&~r->active) && !packet[22] && frame>r->join_base &&
+                if((!r->phase || (r->config[17]==4 && r->phase==2)) &&
+                   p->mask==(UR_REJOIN_CONFIG(r->config)?(1u<<r->host):1u) &&
+                   ((bound&~r->active) || (UR_REJOIN_CONFIG(r->config) && r->departed)) && !packet[22] && frame>r->join_base &&
                    frame>=r->history.floor && frame-r->history.floor>=64 && frame-r->history.floor<=128){
                     if(r->epoch==65535u){ur_room_end(r,now);break;}
-                    r->join_base=frame;r->active=bound;r->phase=1;r->ready=0;r->epoch++;
+                    r->join_base=frame;r->active=bound;r->phase=1;r->ready=0;r->epoch++;r->departed=0;
                     r->replaced=r->next_replaced;r->next_replaced=0;
                     (void)ur_history_init(&r->history,bound,0,r->config[18]&~UR_WIDTH_FLAGS);r->history.floor=frame;
                     for(j=0;j<4;j++)if(r->peer[j].used)r->peer[j].released=frame;
@@ -567,6 +604,7 @@ static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in
             if(!ur_merge_packet(&r->history,packet)){error[0]=2;goto failed;}
             UrFrame *f=ur_frame(&r->history,frame,0);
             for(j=0;j<4;j++)if(r->peer[j].used && r->peer[j].bound &&
+                (p->protocol!=UR_PROFILE_DROPIN || (r->active&r->peer[j].mask)) &&
                 (j==packet[5] || !(routes&(1u<<j))))
                 /* v3 forwards this sender's mask so incomplete earlier frames
                  * still travel in the same redundant datagram. FETCH can
@@ -580,7 +618,7 @@ static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in
             if(frame-r->history.floor>UR_WINDOW)goto failed;
             for(uint32_t f=p->released;f<frame;f++){UrFrame *v=ur_frame(&r->history,f,0);if(!v || v->mask!=r->history.all)goto failed;}
             p->released=frame;uint32_t floor=frame;
-            for(j=0;j<4;j++)if(r->peer[j].used && r->peer[j].released<floor)floor=r->peer[j].released;
+            for(j=0;j<4;j++)if(r->peer[j].used && (p->protocol!=UR_PROFILE_DROPIN || (r->peer[j].bound && (r->active&r->peer[j].mask))) && r->peer[j].released<floor)floor=r->peer[j].released;
             if(!ur_release(&r->history,floor))goto failed;
             ur_room_send(r,packet[5],UR_RELEASED,frame,0,NULL,src);
         }
@@ -602,11 +640,12 @@ static void ur_room_peer_info(client_t *c,uint8_t target,uint8_t reply[68]) {
         for(j=0;j<4;j++)if(r->peer[j].used && !memcmp(r->peer[j].identity,c->client_pubkey_sha256,32)){
             if(r->peer[j].bot_control && r->peer[j].bot_control!=c)continue;
             if(r->peer[j].bot_control && (memcmp(c->un_bot_match,r->match,8) || c->un_bot_peer!=j))continue;
+            if(UR_REJOIN_CONFIG(r->config) && r->peer[j].control!=c)goto done;
             UrRoomPeer *p=&r->peer[target];
             if(un_recovery_enabled(r->config))goto done; /* Room fences every state. */
             if(r->arena || r->peer[j].protocol==UR_PROFILE_LIVE)goto done;
             if(j==target || !r->peer[j].bound || !p->used || !p->bound)goto done;
-            if(p->protocol==UR_PROFILE_LOBBY &&
+            if((p->protocol==UR_PROFILE_LOBBY || p->protocol==UR_PROFILE_DROPIN) &&
                (!(r->active&p->mask) || !(r->active&r->peer[j].mask)))goto done;
             uint8_t input[78]={'U','N','P','2'};unsigned size=0;
             memcpy(input+4,r->match,8);input[12]=(uint8_t)(j<target?j:target);input[13]=(uint8_t)(j<target?target:j);

@@ -21,6 +21,7 @@ sys.path.insert(0, str(API))
 
 from fixture_build import build_radio
 from account_store import AccountStore  # noqa: E402
+import signup_terms  # noqa: E402
 from enroll_protocol import unpack_response  # noqa: E402
 from enrollment_ca import create as create_enrollment_ca  # noqa: E402
 from runtime_ca import create as create_runtime_ca  # noqa: E402
@@ -123,7 +124,8 @@ def enroll(port: int, ca: Path, code: str) -> bytes:
     context.check_hostname = True
     with socket.create_connection(("127.0.0.1", port), timeout=4) as raw:
         with context.wrap_socket(raw, server_hostname="localhost") as tls:
-            tls.sendall(f"UZENROLL2 {code}\n".encode("ascii"))
+            # UNTool sends the service agreement version after its Agree prompt.
+            tls.sendall(f"UZENROLL2 {code} AGREE:{signup_terms.VERSION}\n".encode("ascii"))
             out = bytearray()
             while True:
                 chunk = tls.recv(8192)
