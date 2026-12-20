@@ -52,6 +52,8 @@ def run(out):
         response=tls_request(port,enroll/"enroll-ca.crt","UZPAIR2 START")
         assert response[:6]==b"UZE2\x02\x06" and len(response)==298
         code=response[10:18].decode(); token=response[18:61].decode()
+        from device_pairing import PAIR_ALPHABET
+        assert all(c in PAIR_ALPHABET for c in code) and not set("0O1IFQ")&set(PAIR_ALPHABET) and len(PAIR_ALPHABET)==30
         assert token.encode() not in response[61:]
         (out/"pair-start.bin").write_bytes(response)
         held=time.monotonic()

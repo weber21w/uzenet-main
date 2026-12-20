@@ -13,6 +13,10 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS device_pairing (
  state TEXT NOT NULL DEFAULT 'pending', user_id INTEGER, invite_id INTEGER);
 CREATE INDEX IF NOT EXISTS device_pairing_expiry ON device_pairing(expires_at);"""
 
+# The TV shows the pairing code over composite video, where F reads as E or
+# P and Q as O. The invite alphabet already leaves out 0/O and 1/I.
+PAIR_ALPHABET = "".join(c for c in INVITE_ALPHABET if c not in "FQ")
+
 # Seconds between approval checks while a device poll is held open.
 POLL_HOLD_STEP = 0.25
 
@@ -35,7 +39,7 @@ class PairingStore:
         if not self.store.check_rate("pair-start", remote_ip, 12, 3600):
             raise ValidationError("Too many pairing attempts.")
         token = secrets.token_urlsafe(32)
-        code = "".join(secrets.choice(INVITE_ALPHABET) for _ in range(8))
+        code = "".join(secrets.choice(PAIR_ALPHABET) for _ in range(8))
         now = int(time.time())
         with self.store.connect() as db:
             db.execute("DELETE FROM device_pairing WHERE expires_at < ?", (now - 3600,))
