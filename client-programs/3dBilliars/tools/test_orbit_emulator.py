@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Controller-only full orbit, cue/physics freeze and AVR pacing measurements."""
-import argparse,hashlib,json,os,shutil,socket,subprocess,time
+import argparse,hashlib,json,os,shutil,socket,subprocess,time,re
 from pathlib import Path
 from PIL import Image
 from test_uzenet_live_match import Api,ROOT
@@ -47,16 +47,56 @@ def main():
   else:raise AssertionError('Boot did not complete')
   report['boot_fields']=api.command('GET_FRAME')['frame']
   end=syms['__bss_end'][0];api.command(f'WATCH SET 0 SRAM W {end} {end+63}');api.command('WATCH SET 1 SRAM W 3952 3967')
+  # Decode the SPI cache independently, then compare actual AVR assembly
+  # output outside the moving objects in every completed title frame.
+  references=[];hashes=[int(x,16) for x in re.findall(r'0x([0-9a-f]+)UL',(ROOT/'tools/reference_orbit_hashes.inc').read_text())]
+  for pose in range(64):
+   canonical=pose&31;mirror=canonical>16
+   if mirror:canonical=32-canonical
+   encoded=api.memory('SPIRAM',65536+canonical*3072,3072);pixels=[]
+   for row in range(96):
+    record=encoded[row*32:(row+1)*32];assert record[0]&1 and record[0]<=25
+    line=[];start=0
+    for at in range(1,record[0],2):
+     stop,color=record[at:at+2];assert stop>start and stop<=192 and color<16
+     line.extend([color]*(stop-start));start=stop
+    assert len(line)==192
+    pixels.extend(line[::-1] if mirror else line)
+   h=2166136261
+   for i in range(0,len(pixels),2):h=((h^((pixels[i]<<4)|pixels[i+1]))*16777619)&0xffffffff
+   assert h==hashes[pose],('startup raster',pose,h,hashes[pose]);references.append(pixels)
+  oracle_seen=set()
+  def verify_frame():
+   front=val('bitmap_front');frame=api.memory('SPIRAM',front*16384,13056);objects=api.memory('SPIRAM',front*16384+13616,82)
+   pose=objects[80]&63;assert objects[80]&64;mask=bytearray(192*96)
+   def exclude(x0,y0,x1,y1):
+    for y in range(max(32,y0),min(128,y1)):
+     for x in range(max(0,x0),min(192,x1)):mask[(y-32)*192+x]=1
+   for i in range(16):
+    x,y,code=objects[i*3:i*3+3]
+    if x<192 and code>>4:exclude(x,y,x+8,y+8)
+   for i in range(objects[81]):
+    x,y,end,flags=objects[48+i*4:52+i*4]
+    if flags&128:exclude(x,y,x+8,y+8)
+    else:exclude(min(x,end),min(y,flags),max(x,end)+1,max(y,flags)+1)
+   expected=references[pose]
+   for y in range(32,128):
+    for x in range(192):
+     if mask[(y-32)*192+x]:continue
+     off=11424+y*12+(x>>1) if x<24 else y*84+((x-24)>>1);pair=frame[off];actual=pair&15 if x&1 else pair>>4
+     assert actual==expected[(y-32)*192+x],('AVR framebuffer',pose,x,y,actual,expected[(y-32)*192+x])
+   oracle_seen.add(pose)
   seen=set();ticks=val('gPhysicsTicks');start=api.command('GET_FRAME')['frame']
   for i in range(160):
    run(6)
    published=api.memory('SPIRAM',val('bitmap_front')*16384+13616+80,1)[0]
    assert published&64 and val('gState')==0
-   seen.add(published&63)
+   seen.add(published&63);verify_frame()
    if i%2==0:frames.append(snap(f'orbit-title-{i:03}'))
   fields=api.command('GET_FRAME')['frame']-start;rate=((val('gPhysicsTicks')-ticks)&65535)*60/fields
   report.update(title_views_seen=sorted(seen),title_physics_hz=round(rate,3),maximum_render_fields=worst)
   assert len(seen)==64,('title poses',len(seen))
+  assert len(oracle_seen)==64;report['all_64_avr_framebuffer_oracles']=True
   assert 21<=rate<=23,('title pacing',rate)
   press(8,3);press(2,4);run(80)
   setup=(raw('gBall'),raw('gM'),raw('gFineQuarter'));before=val('camera_pose');seen={before};wrapped=False

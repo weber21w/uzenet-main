@@ -63,6 +63,18 @@ int main(void){
   assert(hash==reference_orbit_hash[camera_pose]);
  }
  camera_pose=camera_previous=0;camera_goal=128;
+ /* Expanded shot backgrounds must match every compressed camera raster. */
+ for(camera_pose=0;camera_pose<64;camera_pose++){
+  if(camera_pose==23)inject_cancel=1;
+  prepare_shot_background();assert(bitmap_cache_pose==camera_pose);
+  uint32_t hash=2166136261UL;
+  for(u16 off=0;off<9216;off++)hash=(hash^memory[0x9000U+off])*16777619UL;
+  assert(hash==reference_orbit_hash[camera_pose]);
+ }
+ static const s32 numerators[]={-2147483647L,-65537,-65536,-65535,-1,0,1,65535,65536,65537,2147483647L};
+ static const u16 denominators[]={1,127,400,512,2048,65535};
+ for(u8 n=0;n<sizeof numerators/sizeof *numerators;n++)for(u8 d=0;d<sizeof denominators/sizeof *denominators;d++)
+  assert(projection_div(numerators[n],denominators[d])==(s16)(numerators[n]/denominators[d]));
  view_input_tests();
  for(unsigned long i=0x8000;i<0x9000;i++)assert(memory[i]==0xa5);
  memset(vram,POOL_TILE_BASE+POOL_TILE_HUD,sizeof vram);
@@ -72,12 +84,12 @@ int main(void){
   for(u8 y=0;y<8;y++)for(u8 x=0;x<8;x++)
    assert(pixel(bitmap_front,x,y)==((reference_font[glyph][y]&(128>>x))?8:1));
  }
- Pool_DrawTable();
+ Pool_DrawFlatTable();
  for(u8 yy=5;yy<15;yy++)for(u8 xx=1;xx<23;xx++)vram[yy*24+xx]=POOL_TILE_BASE+POOL_TILE_HUD;
  Pool_RenderBegin();Pool_DrawGhostCue(0,24,40,8);
  assert(overlay_stage[0].x==24 && overlay_stage[0].y==40);
  Pool_DrawAimDot(172,12,4);assert(overlay_stage[1].x==172 && overlay_stage[1].y==12);
- Pool_RenderBegin();Pool_DrawTable();
+ Pool_RenderBegin();Pool_DrawFlatTable();
  s16 x,y;project(88,40,&x,&y);assert(x==96 && y==78);
  /* Every mouth is on black, allowing one pixel for the tiny end-on views. */
  static const s16 centers[6][2]={{-4,-4},{88,-4},{180,-4},{-4,84},{88,84},{180,84}};
@@ -109,7 +121,7 @@ int main(void){
  static u8 reference[FRAME_BYTES];
  for(u8 frame=0;frame<80;frame++){
   camera_pose=frame%64;
-  Pool_RenderBegin();Pool_DrawTable();Pool_BitmapPhysicsBackground(frame!=37);
+  Pool_RenderBegin();Pool_DrawFlatTable();Pool_BitmapPhysicsBackground(frame!=37);
   Pool_DrawHudText_P(0,0,frame&1?PSTR("PLAYER ONE"):PSTR("OPEN"));
   for(u8 i=0;i<16;i++){
    Pool_LoadBallFrame4bpp(i,i>=9?BALL_STRIPE:(i==8?BALL_EIGHT:(i?BALL_SOLID:BALL_CUE)),i,frame%32,8,frame%9?8:2+(i%3)*2);
@@ -133,7 +145,7 @@ int main(void){
  }
  camera_pose=0;
  /* Stable faceted stripe caps remain visible without animation flicker. */
- Pool_RenderBegin();Pool_DrawTable();for(u8 i=0;i<16;i++)Pool_HideBall(i);
+ Pool_RenderBegin();Pool_DrawFlatTable();for(u8 i=0;i<16;i++)Pool_HideBall(i);
  Pool_LoadBallFrame4bpp(1,BALL_STRIPE,9,0,8,8);Pool_StampBallBlock(1,88,100,8);
  Pool_RenderEnd();callback();u8 white=0,colored=0;
  for(u8 yy=bitmap_balls[1].y;yy<bitmap_balls[1].y+8;yy++)for(u8 xx=bitmap_balls[1].x;xx<bitmap_balls[1].x+8;xx++){
@@ -141,7 +153,7 @@ int main(void){
  }
  assert(white>=2 && colored>=2);
  /* A six-pixel sphere remains six pixels tall, including its shaded base. */
- Pool_RenderBegin();Pool_DrawTable();for(u8 i=0;i<16;i++)Pool_HideBall(i);
+ Pool_RenderBegin();Pool_DrawFlatTable();for(u8 i=0;i<16;i++)Pool_HideBall(i);
  bitmap_balls[0]=(struct BitmapBall){70,70,(6<<4)};
  Pool_RenderEnd();callback();
  static const u8 widths[6]={2,4,6,6,4,2};
@@ -152,7 +164,7 @@ int main(void){
  }
  assert(pixel(bitmap_front,72,75)==15 && bitmap_palette[15]==0xad);
  /* Reverse index order: the nearer blue ball must occlude the yellow one. */
- Pool_RenderBegin();Pool_DrawTable();for(u8 i=0;i<16;i++)Pool_HideBall(i);
+ Pool_RenderBegin();Pool_DrawFlatTable();for(u8 i=0;i<16;i++)Pool_HideBall(i);
  bitmap_balls[1]=(struct BitmapBall){80,70,(6<<4)|1};
  bitmap_balls[0]=(struct BitmapBall){80,72,(6<<4)|2};
  Pool_RenderEnd();callback();assert(pixel(bitmap_front,82,74)==10);
@@ -163,7 +175,7 @@ int main(void){
  Pool_BitmapPhysicsBackground(0);camera_goal=128;camera_pose=0;
  static const char logo[]="BILLIARDS";
  for(u8 pose=0;pose<64;pose++){
-  camera_pose=pose;Pool_RenderBegin();Pool_DrawTable();Pool_DrawTitleMenu(pose%5,2);
+  camera_pose=pose;Pool_RenderBegin();Pool_DrawFlatTable();Pool_DrawTitleMenu(pose%5,2);
   for(u8 i=0;i<16;i++)Pool_HideBall(i);
   for(u8 i=0;i<16;i++){
    Pool_LoadBallFrame4bpp(i,BALL_SOLID,i,0,8,8);
@@ -189,7 +201,7 @@ int main(void){
   host_video_clock+=12;Pool_RenderBegin();Pool_DrawTitleMenu(0,1);poses|=(uint64_t)1<<camera_pose;
  }
  assert(poses==UINT64_MAX);
- Pool_RenderBegin();Pool_DrawTable();for(u8 i=0;i<16;i++)Pool_HideBall(i);
+ Pool_RenderBegin();Pool_DrawFlatTable();for(u8 i=0;i<16;i++)Pool_HideBall(i);
  Pool_DrawHudText_P(0,0,PSTR("A"));Pool_RenderEnd();callback();
  assert(!(memory[bitmap_front*FRAME_STRIDE+COVER_OFFSET+OBJECT_BYTES-2]&64));
  for(u8 y=0;y<8;y++)for(u8 x=0;x<8;x++)assert(pixel(bitmap_front,24+x,y)==((reference_font[0][y]&(128>>x))?8:1));

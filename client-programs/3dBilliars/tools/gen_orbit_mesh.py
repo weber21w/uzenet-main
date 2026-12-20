@@ -65,7 +65,7 @@ def reference_hashes():
     if crossings:
      for x in range(max(0,min(crossings)),min(192,max(crossings))):image[y-32][x]=color
   if mirror:image=[row[::-1] for row in image]
-  assert all(1+2*(1+sum(a!=b for a,b in zip(row,row[1:])))<=32 for row in image)
+  assert all(1+2*(1+sum(a!=b for a,b in zip(row,row[1:])))<=25 for row in image)
   h=2166136261
   for row in image:
    for x in range(0,192,2):h=((h^((row[x]<<4)|row[x+1]))*16777619)&0xffffffff

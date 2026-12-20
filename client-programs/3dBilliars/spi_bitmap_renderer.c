@@ -69,7 +69,7 @@ static volatile u8 bitmap_front,bitmap_pending,bitmap_ready,bitmap_left_dirty;
 static u8 bitmap_previous_left_dirty;
 /* Renderer-private camera state: zero influence on lockstep or shot direction. */
 static u8 camera_pose,camera_goal,camera_clock,camera_previous,camera_drag;
-static u8 bitmap_physics,bitmap_physics_cached;
+static u8 bitmap_physics,bitmap_physics_cached,bitmap_cache_pose;
 static volatile u16 gBitmapFrames,gBitmapSpiRetries,gBitmapRenderFields;
 extern volatile u8 sync_flags;
 
@@ -131,6 +131,14 @@ static u16 orbit_scale(void){
  if(p>16)p=32-p;
  return (u16)pgm_read_byte(orbit_zoom+p)*2;
 }
+/* Screen projection numerators normally fit in 16 unsigned bits. Keep the
+ * exact wide path for off-table overlays instead of paying for it per ball. */
+static s16 projection_div(s32 numerator,u16 denominator){
+ u32 magnitude=numerator<0?0UL-(u32)numerator:(u32)numerator;
+ if(magnitude>65535UL)return numerator/denominator;
+ u16 q=(u16)magnitude/denominator;
+ return numerator<0?(s16)(0U-q):(s16)q;
+}
 /* Q7 rotation and integer perspective. The return value is camera depth;
  * physics/world records never pass through this renderer-only transform. */
 static u16 project3(s16 x,s16 y,s8 z,s16* sx,s16* sy){
@@ -138,8 +146,8 @@ static u16 project3(s16 x,s16 y,s8 z,s16* sx,s16* sy){
  x-=88;y-=40;
  s16 rx=(x*c-y*sn)/128,depth=(x*sn+y*c)/128;
  u16 d=512-depth,scale=orbit_scale();
- *sx=96+(s32)rx*scale/d;
- *sy=78+((s32)depth*3-(s16)z*4)*scale/((u16)d*4);
+ *sx=96+projection_div((s32)rx*scale,d);
+ *sy=78+projection_div(((s32)depth*3-(s16)z*4)*scale,(u16)d*4);
  return d;
 }
 static void project(s16 x,s16 y,s16* sx,s16* sy){project3(x,y,0,sx,sy);}
@@ -219,10 +227,25 @@ static void orbit_cache_mesh(void){
   spi_write_bank(1,(u16)camera_pose*3072U+(u16)(y-32)*32,runs,32);
  }
 }
+#ifdef __AVR__
+extern void Pool_ExpandOrbitRow(const u8* runs,u8* dst,u8 mirror);
+#else
+/* Portable oracle/fallback for the cycle-bounded AVR row expander. */
+static void Pool_ExpandOrbitRow(const u8* runs,u8* dst,u8 mirror){
+ u8 x=0;
+ for(u8 i=1;i<runs[0];i+=2)while(x<runs[i]){
+  u8 at=mirror?191-x:x,color=runs[i+1];
+  if(at&1)dst[at>>1]=(dst[at>>1]&240)|color;
+  else dst[at>>1]=(dst[at>>1]&15)|(color<<4);
+  x++;
+ }
+}
+#endif
 static void flat_background(u8 y,u8 first,u8 last){
  u8 pose=camera_pose&31,mirror=pose>16,runs[32];
  if(mirror)pose=32-pose;
  spi_read_bank(1,(u16)pose*3072U+(u16)(y-32)*32,runs,32);
+ if(!first && last==192){Pool_ExpandOrbitRow(runs,bitmap_pixels,mirror);return;}
  u8 start=0;
  for(u8 i=1;i<runs[0];i+=2){
   u8 stop=runs[i],color=runs[i+1];
@@ -230,6 +253,16 @@ static void flat_background(u8 y,u8 first,u8 last){
   fill_span(first,last,x,end,color);
   start=stop;
  }
+}
+/* A locked shot reuses one expanded background above the practice snapshot.
+ * Preparing it during the cue stroke avoids repeated RLE decoding per ball. */
+static void prepare_shot_background(void){
+ if(bitmap_cache_pose==camera_pose)return;
+ for(u8 y=32;y<128;y++){
+  flat_background(y,0,192);
+  spi_write(0x9000U+(u16)(y-32)*96,bitmap_pixels,96);
+ }
+ bitmap_cache_pose=camera_pose;
 }
 static inline __attribute__((always_inline)) u8 flat_color(u8 number){
  if(!number)return 8;
@@ -336,12 +369,23 @@ static void render_span(u16 base,u8 ty,u8 first_tile,u8 last_tile,const u8* orde
   u8 i=order[n];const struct BitmapBall* b=&bitmap_balls[i];
   if(b->x<last && b->x+8>first && b->y<top+8 && b->y+8>top)visible[count++]=i;
  }
+ u8 draw_ui=!bitmap_physics || ty<4 || ty>=16;
+ if(draw_ui && ty>=4 && ty<16){
+  draw_ui=0;
+  for(u8 tx=first_tile;tx<=last_tile;tx++){
+   u8 index=vram[(u16)ty*24+tx]-POOL_TILE_BASE;
+   if(index==POOL_TILE_HUD || index>=POOL_FONT_TILE_BASE){draw_ui=1;break;}
+  }
+ }
  for(u8 row=0;row<8;row++){
   u8 y=ty*8+row;
-  if(ty>=4 && ty<16)flat_background(y,first,last);
+  if(ty>=4 && ty<16){
+   if(bitmap_cache_pose==camera_pose)spi_read(0x9000U+(u16)(y-32)*96+(first>>1),bitmap_pixels,(last-first)>>1);
+   else flat_background(y,first,last);
+  }
   else memset(bitmap_pixels,0x11,(last-first)>>1);
   u8 title_font=(camera_previous&64) && (ty==1 || ty==2);
-  if(!bitmap_physics || ty<4 || ty>=16)for(u8 tx=first_tile;tx<=last_tile;tx++){
+  if(draw_ui)for(u8 tx=first_tile;tx<=last_tile;tx++){
    u8 index=title_font?(tx>=5 && tx<23?vram[24+3+((tx-5)>>1)]-POOL_TILE_BASE:POOL_TILE_HUD):vram[(u16)ty*24+tx]-POOL_TILE_BASE;
    /* Menus, name cards and HUD remain screen aligned and legible. */
    if(title_font || ty<4 || ty==16 || index==POOL_TILE_HUD || index>=POOL_FONT_TILE_BASE){
@@ -407,7 +451,7 @@ void Pool_RenderInit(void){
  release_sd_bus();
  bitmap_ready=SpiRamInit();
  for(camera_pose=0;camera_pose<17;camera_pose++)orbit_cache_mesh();
- camera_pose=camera_previous=0;camera_goal=128;camera_clock=(u8)Pool_VideoClock();
+ bitmap_cache_pose=255;camera_pose=camera_previous=0;camera_goal=128;camera_clock=(u8)Pool_VideoClock();
  memset(bitmap_rows,0,sizeof bitmap_rows);
  for(u8 row=0;row<13;row++)bitmap_rows[row].config=4;
  memset(bitmap_rows[0].data,0x11,96);
@@ -470,16 +514,27 @@ u32 Pool_ViewInput(u32 input){
  }
  return input;
 }
+/* The projected table is already in the SPI cache. Its logical map only
+ * distinguishes screen-space UI from world-space overlays. */
+void Pool_DrawFlatTable(void){
+ memset(vram,POOL_TILE_BASE+POOL_TILE_HUD,sizeof vram);
+ memset(vram+4*24,POOL_TILE_BASE+POOL_TILE_FELT,12*24);
+}
 void Pool_RenderBegin(void){
  overlay_count=0;
  u8 title=camera_previous&64;camera_previous=camera_pose;
  u8 now=(u8)Pool_VideoClock();
  if(title && (u8)(now-camera_clock)>=12){
-  camera_pose=(camera_pose+1)&63;camera_clock=now;
+  camera_pose=(camera_pose+1)&63;
+  camera_clock+=12;
+  if((u8)(now-camera_clock)>=12)camera_clock=now;
  }else if(!bitmap_physics && !(camera_goal&128) && (u8)(now-camera_clock)>=6){
   u8 delta=(camera_goal-camera_pose)&63;
-  if(delta)camera_pose=(camera_pose+(delta<32?1:63))&63;
-  camera_clock=now;
+  if(delta){
+   camera_pose=(camera_pose+(delta<32?1:63))&63;
+   camera_clock+=6;
+   if((u8)(now-camera_clock)>=6)camera_clock=now;
+  }
  }
  camera_goal|=128;
 }
@@ -656,7 +711,7 @@ void Pool_DrawCueStick(s16 cue_x, s16 cue_y, u16 angle_deg,
 	c=(s16)pgm_read_word(&pool_cos360_q15[angle_deg]);
 	st=(s16)pgm_read_word(&pool_cos360_q15[(angle_deg+90U)%360U]);
  if(!(camera_previous&64)){
- if(critical)camera_pose=camera_previous&63;
+ if(critical){camera_pose=camera_previous&63;prepare_shot_background();}
  if(!critical && !(camera_goal&64)){
   u8 goal=(u8)(((s32)st+4096L)/8192)&63,old=camera_goal&63;
   u8 delta=(goal-old)&63;

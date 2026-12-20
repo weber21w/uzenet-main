@@ -1,0 +1,89 @@
+{
+  "published": true,
+  "id": 45,
+  "build": 4,
+  "sha256": "6cc9f455862dc02c5c58b2deedc6d2264dbcf6879cb006d122905a901cf10bdd",
+  "bytes": 61992,
+  "source_commit": "0713d7d14acbb6ecb0ba949364fa8a4aff798d77",
+  "history_preserved": true,
+  "original_2d_unchanged": true,
+  "other_cards_unchanged": true,
+  "download": "https://uzenet.us/api/roms/45/download",
+  "page": "https://uzenet.us/roms.html#3dbilliards",
+  "public_verification": {
+    "build": 4,
+    "source_commit": "0713d7d14acbb6ecb0ba949364fa8a4aff798d77",
+    "rom_sha256": "6cc9f455862dc02c5c58b2deedc6d2264dbcf6879cb006d122905a901cf10bdd",
+    "verified_https": true,
+    "assets": {
+      "3DBILLRD.UZE": {
+        "bytes": 61992,
+        "sha256": "6cc9f455862dc02c5c58b2deedc6d2264dbcf6879cb006d122905a901cf10bdd"
+      },
+      "README.txt": {
+        "bytes": 1871,
+        "sha256": "d5447b46cca6a0fa673b410d4e8709ef47ea050e0e1c964fdbdf256ffc90b462"
+      },
+      "SHA256SUMS.txt": {
+        "bytes": 987,
+        "sha256": "c5329e25528e71af178561e424d4503b2181ba49565d89d3f0f237fd4710c455"
+      },
+      "build.json": {
+        "bytes": 1033,
+        "sha256": "3b6ea415108f8f91545d27dfd5b2b5d251a3b2745aa60ed2d6f909c93f993639"
+      },
+      "camera-validation.json": {
+        "bytes": 1570,
+        "sha256": "42a34dba14e8809f52ec7aeb1b0e31a7b59e2be6683eeddb7f0e1680f349f884"
+      },
+      "crossplay-validation.json": {
+        "bytes": 17877,
+        "sha256": "b18b886981de958691d356c0d26094c8acdaf4e25487f7af4ecb9c8228e34bb0"
+      },
+      "mouse-validation.json": {
+        "bytes": 814,
+        "sha256": "4ecb2e5ddfb508c0a1b31362f6e7b58ded013b396d1c35df82515c94aec18fd1"
+      },
+      "shared-core.json": {
+        "bytes": 6181,
+        "sha256": "19a63a0d746eb9fa78e774ff7d5bb59266f0f6bb1afdde8174492ec07be843d9"
+      },
+      "source.tar.gz": {
+        "bytes": 3247770,
+        "sha256": "23ee640c45fb43cf23bcc0bc85002a449867dbfe89f20026228a47829245e0f3"
+      },
+      "title-validation.json": {
+        "bytes": 794,
+        "sha256": "ac478639b8c14922a84a5b1eeb54c3e59766abbe0f443ba17ecf12cd9488f53b"
+      },
+      "title.gif": {
+        "bytes": 391229,
+        "sha256": "92d1a455bc6d1d6eb31e551343d38e5b6ef636c1f7c5f0b1468c718f95e36f85"
+      },
+      "title.png": {
+        "bytes": 4806,
+        "sha256": "d9d34967c0877790660c54919cface529c5e380c7e78a5d317697bad9737eb9b"
+      },
+      "validation.json": {
+        "bytes": 938,
+        "sha256": "8d91f2595ed819666b168577df9d81d4b007ae227b117f5df5d46bcb38763953"
+      }
+    },
+    "catalog_downloads": {
+      "45": {
+        "bytes": 61992,
+        "sha256": "6cc9f455862dc02c5c58b2deedc6d2264dbcf6879cb006d122905a901cf10bdd"
+      },
+      "43": {
+        "bytes": 61992,
+        "sha256": "91eae9364c044b90c8ce2c1d91c0f2e3721cf2d0eff66c3406d1fbc6be4d79c3"
+      }
+    },
+    "original_2d_unchanged": true,
+    "catalog_page_verified": true,
+    "github_release_verified": true,
+    "github_source_commit": "0713d7d14acbb6ecb0ba949364fa8a4aff798d77",
+    "github_source_tree": "ac37eddf5ca6b90d581792fbcde8060a3b01ccdd",
+    "github_workflow": "https://github.com/weber21w/uzenet-main/actions/runs/50631350105"
+  }
+}

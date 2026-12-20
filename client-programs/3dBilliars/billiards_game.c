@@ -1724,7 +1724,11 @@ static void RenderBalls(u8 static_rack){
 			u8 frame_key;
 #if POOL_ROM_ONLY_BALL_RENDERER
 			u8 loaded;
-			frame_key=CachedBallVisualFrameKey(i);
+			#if defined(POOL_FLAT3D_TITLE)
+            frame_key=0; /* Live facets do not use sprite orientation bins. */
+#else
+            frame_key=CachedBallVisualFrameKey(i);
+#endif
 			loaded=Pool_LoadBallFrame4bpp(i,gBall[i].kind,gBall[i].number,
 				frame_key,BALL_RENDER_FRAME_PX,sz);
 			if(!loaded) Pool_HideBall(i);

@@ -1,0 +1,197 @@
+{
+  "total_cycles": 286104000,
+  "sources": [
+    {
+      "name": "uzeboxVideoEngineCore.s",
+      "cycles": 139299313,
+      "percent": 48.688
+    },
+    {
+      "name": "??",
+      "cycles": 47140040,
+      "percent": 16.477
+    },
+    {
+      "name": "spiram.s",
+      "cycles": 45058597,
+      "percent": 15.749
+    },
+    {
+      "name": "uzeboxSoundEngineCore.s",
+      "cycles": 33013800,
+      "percent": 11.539
+    },
+    {
+      "name": "bitmap_blit.S",
+      "cycles": 14394057,
+      "percent": 5.031
+    },
+    {
+      "name": "",
+      "cycles": 7066793,
+      "percent": 2.47
+    },
+    {
+      "name": "uzeboxSoundEngine.c",
+      "cycles": 124800,
+      "percent": 0.044
+    },
+    {
+      "name": "uzeboxVideoEngine.c",
+      "cycles": 6600,
+      "percent": 0.002
+    }
+  ],
+  "functions": [
+    {
+      "name": "spi4tl",
+      "cycles": 108528000,
+      "percent": 37.933
+    },
+    {
+      "name": "spiramwf_loop",
+      "cycles": 27663464,
+      "percent": 9.669
+    },
+    {
+      "name": "update_sound",
+      "cycles": 16509600,
+      "percent": 5.77
+    },
+    {
+      "name": "Pool_ExpandOrbitRow",
+      "cycles": 14394057,
+      "percent": 5.031
+    },
+    {
+      "name": "spiramri_loop",
+      "cycles": 13464759,
+      "percent": 4.706
+    },
+    {
+      "name": "m74_mode4",
+      "cycles": 12158400,
+      "percent": 4.25
+    },
+    {
+      "name": "Pool_RenderEnd",
+      "cycles": 10764146,
+      "percent": 3.762
+    },
+    {
+      "name": "uart_fast_begin",
+      "cycles": 10375200,
+      "percent": 3.626
+    },
+    {
+      "name": "render_span.lto_priv.61",
+      "cycles": 8704035,
+      "percent": 3.042
+    },
+    {
+      "name": "__epilogue_restores__",
+      "cycles": 4412796,
+      "percent": 1.542
+    },
+    {
+      "name": "__prologue_saves__",
+      "cycles": 4030154,
+      "percent": 1.409
+    },
+    {
+      "name": "m74_wait",
+      "cycles": 3820200,
+      "percent": 1.335
+    },
+    {
+      "name": "ch4_end",
+      "cycles": 3610200,
+      "percent": 1.262
+    },
+    {
+      "name": "__udivmodhi4",
+      "cycles": 3162673,
+      "percent": 1.105
+    },
+    {
+      "name": "flat_ball_row",
+      "cycles": 3159837,
+      "percent": 1.104
+    },
+    {
+      "name": "__vector_13",
+      "cycles": 2612511,
+      "percent": 0.913
+    },
+    {
+      "name": "sync_hsync",
+      "cycles": 2043000,
+      "percent": 0.714
+    },
+    {
+      "name": "blit_row.isra.1.lto_priv.81",
+      "cycles": 1970491,
+      "percent": 0.689
+    },
+    {
+      "name": "spiram_address_wxx",
+      "cycles": 1721952,
+      "percent": 0.602
+    },
+    {
+      "name": "ch4_shift",
+      "cycles": 1572000,
+      "percent": 0.549
+    },
+    {
+      "name": "mark_range.lto_priv.62",
+      "cycles": 1514054,
+      "percent": 0.529
+    },
+    {
+      "name": "spi4te",
+      "cycles": 1468800,
+      "percent": 0.513
+    },
+    {
+      "name": "spi_write_bank.lto_priv.84",
+      "cycles": 1425595,
+      "percent": 0.498
+    },
+    {
+      "name": "m74_wait_7",
+      "cycles": 1317600,
+      "percent": 0.461
+    },
+    {
+      "name": "sync_end",
+      "cycles": 1206000,
+      "percent": 0.422
+    },
+    {
+      "name": "cue_row",
+      "cycles": 1156603,
+      "percent": 0.404
+    },
+    {
+      "name": "flat_background",
+      "cycles": 1146621,
+      "percent": 0.401
+    },
+    {
+      "name": "Pool_InputPoll.lto_priv.95",
+      "cycles": 1050590,
+      "percent": 0.367
+    },
+    {
+      "name": "project3.lto_priv.39",
+      "cycles": 990277,
+      "percent": 0.346
+    },
+    {
+      "name": "uart_fast_end",
+      "cycles": 943200,
+      "percent": 0.33
+    }
+  ]
+}

@@ -2,27 +2,38 @@
 
 Published on Uzenet as **[3dBilliards](https://uzenet.us/roms.html#3dbilliards)**.
 [**Download the current 3DBILLRD.UZE**](https://uzenet.us/api/roms/45/download).
-[Latest successful source build](https://github.com/weber21w/uzenet-main/releases/download/3dbilliars-latest/3DBILLRD.UZE).
+This stable catalog link points to the current 3D release; Uze8Ball keeps its
+own listing. Build 4 adds full-circle rotation and a live title demo.
+[Download the latest successful source build](https://github.com/weber21w/uzenet-main/releases/download/3dbilliars-latest/3DBILLRD.UZE).
 [Source](https://github.com/weber21w/uzenet-main/tree/main/client-programs/3dBilliars).
 
-**Build 4 adds a full 360-degree camera** with 64 yaw steps. The title plays a
-six-shot rack with real physics while the camera orbits, then reracks.
-Hold **R + Left/Right**, or **right-drag a mouse**, to rotate while aiming.
-**R + Up** / right-drag up centers; **R + Down** / right-drag down restores
-small automatic aiming views. The camera locks during shots. Initial cache
-generation takes about six seconds. [Controls and validation](docs/ORBIT_360.md).
+The local source adds manual camera controls and stronger table depth.
+Hold **R + Left/Right**, or **right-drag a mouse**, to move the view.
+**R + Up** / right-drag up centers it; **R + Down** / right-drag down restores
+automatic following. [Controls and validation](docs/MANUAL_VIEW.md).
+These camera controls are included in published build 3.
 
-Physics and networking retain power-r1 compatibility with Uze8Ball build 8
-and 3dBilliards builds 2, 3 and 4. Both players must select the same race.
-Host, framebuffer, guarded AVR camera/title/mouse tests and a complete mixed
-2D/3D match over private TLS passed for the exact cartridge below.
+The current local optimization preview adds an AVR assembly row decoder,
+expanded shot backgrounds and steadier camera timing. [Measurements and implementation](docs/RENDERER_OPTIMIZATION.md).
+
+Build 4 adds a **full 360-degree camera** with 64 yaw steps.
+Hold **R + Left/Right**, or **right-drag a mouse**, to rotate through every side.
+The title demo orbits automatically. [Controls and validation](docs/ORBIT_360.md).
+
+Build 4 adds a **live title demo**: the real physics engine
+replays a winning six-shot rack while the camera sweeps around the table.
+[Attract-demo behavior and validation](docs/TITLE_DEMO.md).
+
+The local preview also includes a table-first animated title: large logo,
+full rack and table, an idle camera sweep and one compact menu selection.
+[Title presentation](docs/TITLE_SHOWCASE.md).
 
 A separate flat-shaded perspective experiment forked from **Uze8Ball build 7**.
 The higher fixed camera, round shaded balls and table are rendered into double-buffered
 192×136 SPI RAM bitmaps. The original game remains a separate project.
 
 Copy only **`3DBILLRD.UZE`** from the download link to SD. Requires **128 KiB SPI RAM**.
-Source builds produce the current cartridge in `default/3dBilliars.uze`.
+Local source builds produce the stronger-break and camera preview in `default/3dBilliars.uze`.
 The padded cartridge contains its complete runtime content and appended
 `packrom dependency=` manifest. No separate runtime data file is needed.
 
@@ -45,7 +56,7 @@ The separate Uzenet release is linked above.
 
 ## Shared gameplay and crossplay
 
-The source includes the coordinated **power-r1** gameplay update
+The current local source includes a coordinated **power-r1** gameplay update
 with Uze8Ball. Full-meter shots launch about 2.6 times faster; powers through
 208/250 retain their original launch speed. Both renderers use the same
 fixed-point physics, input, rules and Uzenet transport. The renderer projects
@@ -71,7 +82,7 @@ cartridges, controller-driven AVR match and timing evidence. Local TLS tests
 use the real Uzenet Room/Identity services with fresh test identities; they do
 not establish a new production-WAN or physical-console qualification.
 
-The camera supports a full-circle orbit in 64 steps, plus small automatic aiming views. Balls use small faceted silhouettes and stable stripe
-caps; their orientation is intentionally simplified. The cue and aiming guides
-use the same perspective as the table. Earlier `ITERATION*` documents and receipts record
+The camera has a small aiming-dependent parallax shift. Balls use small faceted silhouettes and stable stripe
+caps; orientation is intentionally simplified. Cue/ghost artwork is projected
+from the original overlays. Earlier `ITERATION*` documents and receipts record
 the imported **2D baseline**, not new 3D validation.

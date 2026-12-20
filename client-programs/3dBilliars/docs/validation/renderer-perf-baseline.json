@@ -1,0 +1,86 @@
+{
+  "rom_sha256": "6cc9f455862dc02c5c58b2deedc6d2264dbcf6879cb006d122905a901cf10bdd",
+  "hardware_tested": false,
+  "controller_only": true,
+  "state_writes": 0,
+  "title_demo": {
+    "seconds": 15.0,
+    "new_frames": 256,
+    "render_fps": 17.067,
+    "physics_hz": 21.333,
+    "camera_steps_per_second": 4.667
+  },
+  "manual_camera": {
+    "seconds": 10.0,
+    "new_frames": 139,
+    "render_fps": 13.9,
+    "physics_hz": 0.0,
+    "camera_steps_per_second": 7.0
+  },
+  "maximum_break": {
+    "seconds": 9.3,
+    "new_frames": 175,
+    "render_fps": 18.817,
+    "physics_hz": 21.935,
+    "one_second_windows": [
+      {
+        "seconds": 1.0,
+        "new_frames": 18,
+        "render_fps": 18.0,
+        "physics_hz": 17.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 16,
+        "render_fps": 16.0,
+        "physics_hz": 17.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 18,
+        "render_fps": 18.0,
+        "physics_hz": 17.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 17,
+        "render_fps": 17.0,
+        "physics_hz": 17.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 22,
+        "render_fps": 22.0,
+        "physics_hz": 23.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 37,
+        "render_fps": 37.0,
+        "physics_hz": 36.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 25,
+        "render_fps": 25.0,
+        "physics_hz": 27.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 14,
+        "render_fps": 14.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 7,
+        "render_fps": 7.0,
+        "physics_hz": 22.0
+      }
+    ],
+    "minimum_one_second_fps": 7.0,
+    "maximum_one_second_fps": 37.0
+  },
+  "video_output_hz": 60,
+  "passed": true
+}

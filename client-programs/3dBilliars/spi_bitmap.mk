@@ -30,7 +30,7 @@ KERNEL_OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngineCore.o uz
 ifeq ($(AUDIO),1)
 KERNEL_OBJECTS += uzeboxSoundEngine.o
 endif
-GAME_OBJECTS = billiards_game.o uze_billiards.o pool_table.o pool_math_tables.o pool_ball_frames.o pool_ball_palette.o spi_bitmap_renderer.o mode13_ball_assets.o mode13_palette.o pool_audio.o pool_net.o pool_net_avr.o
+GAME_OBJECTS = billiards_game.o uze_billiards.o pool_table.o pool_math_tables.o pool_ball_frames.o pool_ball_palette.o spi_bitmap_renderer.o mode13_ball_assets.o mode13_palette.o pool_audio.o pool_net.o pool_net_avr.o bitmap_blit.o
 ifeq ($(UZENET),1)
 GAME_OBJECTS += un_minimal.o un_wire.o
 endif
@@ -62,10 +62,15 @@ dep/pool_net_compat.h dep/gameinfo.properties dep/uze8ball-data.bin: dep/package
 billiards_game.o: ../flat3d_view.h ../spi_bitmap.mk
 billiards_game.o: CFLAGS += -include ../flat3d_view.h
 pool_net.o: ../spi_bitmap.mk dep/pool_net_compat.h
-$(filter-out un_minimal.o un_wire.o,$(GAME_OBJECTS)): %.o: ../%.c
+$(filter-out un_minimal.o un_wire.o bitmap_blit.o,$(GAME_OBJECTS)): %.o: ../%.c
 	$(CC) $(CFLAGS) $(if $(filter spi_bitmap_renderer.o,$@),-O2,) -flto -ftoplevel-reorder -c $< -o $@
+bitmap_blit.o: ../bitmap_blit.S
+	$(CC) $(CFLAGS) -x assembler-with-cpp -c $< -o $@
+un_minimal.o un_wire.o: ../spi_bitmap.mk
 un_minimal.o un_wire.o: %.o: ../network/vendor/%.c
-	$(CC) $(CFLAGS) -c $< -o $@
+	# Non-LTO transport helpers must not short-jump across the whole game to
+	# libgcc's shared epilogue; emit their ordinary local prologues/epilogues.
+	$(CC) $(CFLAGS) -mno-call-prologues -c $< -o $@
 uzeboxVideoEngineCore.o uzeboxSoundEngineCore.o spiram.o: %.o: $(KERNEL_DIR)/%.s
 	$(CC) $(CFLAGS) -x assembler-with-cpp -c $< -o $@
 uzeboxCore.o uzeboxVideoEngine.o uzeboxSoundEngine.o: %.o: $(KERNEL_DIR)/%.c
