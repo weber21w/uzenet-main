@@ -106,8 +106,8 @@ Release validation workloads:
   poller and its extra clock phases, not just the decoder ABI.
 - Display-bank changes observed at actual scanout entry for 1200 fields:
   every visible picture interval must be exactly two fields.
-- Two local AVR consoles with real loopback Uzenet services: 512 matching
-  completed game states, all five confirmed mission transitions, restart,
+- Two local AVR consoles with real loopback Uzenet services: a 512-sample
+  combat comparison, all five confirmed mission transitions, restart,
   campaign replay, missing-input stalls, and exact two-field online pictures.
 
 Counter-based measurements align both endpoints to the same scanout phase;
@@ -349,6 +349,7 @@ Validation
     python3 tools/check_game_avr.py
     python3 tools/check_assembly_coop.py
     python3 tools/check_campaign_avr.py
+    python3 tools/check_campaign_clear_avr.py
     python3 tools/check_campaign_sprites.py
     python3 tools/check.py
     python3 tools/check_hybrid_video.py
@@ -365,6 +366,7 @@ Validation
     python3 tools/check_audio_timing.py
     python3 tools/check_audio_synthesis.py
     python3 tools/check_audio_combat.py
+    python3 tools/check_transition_audio.py
 
 The project-local emulator includes OpenSSL for private Uzenet tests.
 check_network.py uses two actual AVR instances and private loopback Identity /
@@ -550,3 +552,44 @@ fixtures. These are presentation tests, not gameplay or hardware validation.
 The isolated audio decoder tests hold a neutral indefinite presentation while
 stepping synthetic cue frames, so the real title-idle timer cannot stop the
 cue under test. Actual 60 Hz title playback is still measured separately.
+
+Full-quota AVR comparison
+------------------------
+check_campaign_clear_avr.py extends the short AVR mission comparisons through
+original-quota clears in all six missions, solo and co-op. Every consumed
+60 Hz input is compared against the C reference, including the complete pending
+and co-op state. Solo world commits also match executed SMS instructions.
+Late jungle/airport graphics and prisoner phases are reached through the
+mission scripts; newly reached phase states are saved for reproduction.
+
+The automatic test driver explicitly refills health/ammunition at interval
+boundaries and supplies absolute aim through the normal sampled-input queue.
+It leaves original quotas, scripts, weapon cooldowns and actor clocks in use.
+Airport starts with five survivors as an explicit fixture. These are assisted
+differential checks, not unassisted playthroughs or physical input tests.
+
+Timing counters begin at the first combat sample, after debug mission entry
+and asset loading. They are read every 32 samples and at the final clear
+sample's return, accumulating counter differences so 8-bit wrapping cannot
+hide misses. Final result publication is covered by the separate presentation
+checks. The existing physical joypad/mouse workloads and actual scanout
+interval checks remain the timing evidence for those devices.
+
+The release gate requires all twelve original-quota AVR clears. Its
+--verify-only option checks evidence without rewriting a staged release.
+
+Audio loading handoff (v0.9.1)
+-----------------------------
+Presentation artwork loads mute the 60 Hz consumer while the foreground is
+busy with SD data. Previously, the stop request waited for the decoder, so
+the last prepared note could sustain during the load. Audio restoration now
+publishes a complete quiet frame with the neutral direct-DAC value before
+re-enabling consumption. Initial audio asset loads use the same handoff.
+The following cue starts through the normal 60 Hz decoder. No SPI access is
+added to interrupts, and the scheduler's no-work assembly guard is retained.
+
+check_transition_audio.py seeds a deliberately stale audible frame, then
+executes real title-to-attract, attract-to-title and title-to-intro SD loads.
+It verifies the muted consumer, quiet-frame publication and zero audio
+underruns across loading and resume. The cartridge adds 32 program bytes and
+no static SRAM for this fix; all runtime assets remain in the single UZE.

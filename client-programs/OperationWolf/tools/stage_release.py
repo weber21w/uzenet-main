@@ -4,7 +4,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/port'
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('--source-tree',type=Path,required=True);args=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--source-tree',type=Path,required=True)
+ p.add_argument('--verify-only',action='store_true',help='Check evidence without rewriting a staged release');args=p.parse_args()
  uze=(ROOT/'default/OPWOLF.UZE').read_bytes();digest=hashlib.sha256(uze).hexdigest()
  meta=json.loads((ROOT/'official-rom.json').read_text());build=json.loads((OUT/'build.json').read_text())
  assert build['uze_sha256']==digest and build['package_verified']
@@ -15,7 +16,7 @@ def main():
  assert b'UZROMID1'+meta['room_rom_id'].encode()+struct.pack('<I',meta['build']) in program
  reports={}
  names=['checks','hybrid-video-checks','raster-checks','cursor-checks','assembly-input-checks',
-        'campaign-sprite-checks','campaign-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','death-debug-checks','warning-reference-checks','presentation-checks','pause-continue-checks','controls-checks','options-checks','attract-checks','ambush-checks','ambush-performance']
+        'campaign-sprite-checks','campaign-avr-checks','campaign-clear-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','transition-audio-checks','death-debug-checks','warning-reference-checks','presentation-checks','pause-continue-checks','controls-checks','options-checks','attract-checks','ambush-checks','ambush-performance']
  for name in names:
   report=json.loads((OUT/(name+'.json')).read_text())
   assert report['uze_sha256']==digest and report['status']=='passed',name
@@ -45,6 +46,16 @@ def main():
  assert all(w['active_combat_fields']==1800 for w in reports['ambush-performance.json']['windows'])
  assert len(reports['campaign-avr-checks.json']['cases'])==12
  assert all(c['input_samples']>=400 for c in reports['campaign-avr-checks.json']['cases'])
+ clears=reports['campaign-clear-avr-checks.json']['cases']
+ assert len(clears)==12 and {(c['stage'],c['players'])for c in clears}=={(s,p)for s in range(6)for p in (1,3)}
+ for c in clears:
+  assert c['original_quota_clear']and c['resource_refill_fixture']and c['absolute_auto_aim_fixture']
+  assert c['source_rom_compared']==(c['players']==1)and 2*c['committed_intervals_compared']==c['input_samples']
+  assert not any(c['counters'].values())
+  assert c['counter_start']['wolf_audio_underruns']==0
+ assert all(any(p[0]and p[2]for p in c['phases'])for c in clears if c['stage']==1)
+ assert all(any(p[3]==2 for p in c['phases'])for c in clears if c['stage']in (4,5))
+ assert all(c['escaped']for c in clears if c['stage']==5)
  presentation=reports['presentation-checks.json']
  assert len(presentation['mission_transitions'])==5 and len(presentation['rescue_outcomes'])==6
  assert set(presentation['intro_visible_picture_intervals_fields'])=={'2'} and not presentation['intro_playback_SD_reads']
@@ -71,6 +82,9 @@ def main():
  assert network['confirmed_retry_presentation'] and network['confirmed_ending_and_replay_presentation']
  assert reports['audio-checks.json']['cue_count']==35 and reports['audio-checks.json']['actual_avr_decoder_frames']>=5000
  assert reports['audio-checks.json']['title_underruns']==0
+ transition=reports['transition-audio-checks.json']
+ assert transition['cold_title_underruns']==0 and [c['card']for c in transition['checks']]==[37,0,1]
+ assert all(c['load_consumer_muted']and c['quiet_frame_before_resume']and not c['audio_underruns']for c in transition['checks'])
  assert reports['audio-timing-checks.json']['hsync_total_cycles']==208 and reports['audio-timing-checks.json']['eq_total_cycles']==66
  assert reports['audio-synthesis-checks.json']['mixed_sample_and_phase_cases']==48
  assert network['completed_gameplay_states_compared']>=500 and len(network['campaign_transitions'])==5
@@ -95,6 +109,8 @@ def main():
  for item in json.loads((ROOT/'src/asm/reference_import.json').read_text())['imported_controls']:
   assert hashlib.sha256((ROOT/item['reference']).read_bytes()).hexdigest()==item['reference_sha256']
  assert (args.source_tree/'default/OPWOLF.UZE').read_bytes()==uze,'Clean source build differs'
+ if args.verify_only:
+  print(json.dumps({'status':'passed','sha256':digest,'checks':len(reports),'staged_release_unchanged':True},indent=2));return
  release=ROOT/'build/release'/('opwolf-'+str(meta['build']));release.mkdir(parents=True,exist_ok=True)
  verify=args.source_tree/'verification';verify.mkdir(exist_ok=True)
  for name,data in reports.items():
@@ -103,6 +119,7 @@ def main():
  summary={'status':'passed','official_rom':meta,'uze_sha256':digest,'uze_bytes':len(uze),
   'constant_30_measured':True,'simulation_hz':30,'aim_and_cursor_hz':60,'source_build_byte_identical':True,
   'normal_combat_windows':12,'endurance_windows':12,'physical_mouse_windows':3,
+  'avr_original_quota_clears':12,'full_clear_resource_and_absolute_input_fixtures':True,
   'ambush_combat_windows':5,'ambush_variants':2,'confirmed_online_ambushes':True,
   'endurance_refills_are_test_fixtures':True,'hardware_tested':False,
   'program_bytes':build['flash_bytes'],'static_sram_bytes':build['static_sram_bytes'],
@@ -112,6 +129,7 @@ def main():
   'gunsight_setup':'Independent pad/mouse profiles; confirmed online setup; original 2048-field timeout',
   'title_attract':'Original four silent panels, source counters, full 167-line bitmap and confirmed online transitions',
   'audio':'NES-derived cues using Contra DDS synthesis','audio_cues':build['audio']['cue_count'],
+  'audio_muted_during_SD_presentation_loads':True,'quiet_frame_before_audio_resume':True,
   'checks':list(reports)}
  (release/'verification.json').write_text(json.dumps(summary,indent=2)+'\n')
  (verify/'release.json').write_text(json.dumps(summary,indent=2)+'\n')
@@ -137,7 +155,7 @@ def main():
 <p>Six missions and both SMS surprise-attack variants with solo play, local co-op and Uzenet co-op. Either player can use a joypad or mouse, with separate health and ammunition.</p>
 <p><a href="OPWOLF.UZE" download>Download OPWOLF.UZE</a> &middot; <a href="README.txt">Controls and release notes</a> &middot; <a href="source.tar.gz">Source and verification</a></p>
 <p>Copy only <code>OPWOLF.UZE</code> to the SD card root and keep its filename. All runtime assets are embedded. The 128 KiB SPI RAM expansion is required.</p>
-<p>30 fps is verified in the included AVR-emulator combat, endurance, ambush and mouse tests, with 60 Hz aiming, cursors and NES-derived audio using Contra&rsquo;s mixer. Both players begin each mission with full life. Select during play cycles your aim speed; A2 keeps the port default, A1 is slower. Title A/right mouse opens gunsight setup; each player adjusts independently with A/right mouse or Select, then Start/fire continues. New online sessions begin with the same setup using confirmed settings. Title Start/fire chooses local quick play, with Start/fire joining the other player; title Select chooses Uzenet. Start+Select enters/leaves online play. Online waiting/error screens, pause, normal-mission continue limits, combat statistics and Game Over are included. Ambushes return to the interrupted mission and retain independent supplies; both variants are checked online. The four original silent attract panels follow the title idle period; Start/fire returns to the title without starting a game. Their counters and online transitions are verified. X refills life or bypasses presentation; Y advances the stage for testing. Physical hardware remains untested; see the release notes.</p>
+<p>30 fps is verified in the included AVR-emulator combat, endurance, ambush and mouse tests, with 60 Hz aiming, cursors and NES-derived audio using Contra&rsquo;s mixer. Both players begin each mission with full life. Select during play cycles your aim speed; A2 keeps the port default, A1 is slower. Title A/right mouse opens gunsight setup; each player adjusts independently with A/right mouse or Select, then Start/fire continues. New online sessions begin with the same setup using confirmed settings. Title Start/fire chooses local quick play, with Start/fire joining the other player; title Select chooses Uzenet. Start+Select enters/leaves online play. Online waiting/error screens, pause, normal-mission continue limits, combat statistics and Game Over are included. Ambushes return to the interrupted mission and retain independent supplies; both variants are checked online. The four original silent attract panels follow the title idle period; Start/fire returns to the title without starting a game. Their counters and online transitions are verified. X refills life or bypasses presentation; Y advances the stage for testing. Audio is muted during SD scene loads and restored with a complete quiet frame. All twelve original-quota AVR mission clears are checked with explicit health/ammo and absolute-aim fixtures; solo commits also match executed SMS instructions. Physical hardware remains untested; see the release notes.</p>
 <img src="presentation.png" alt="Original SMS intro, briefing, stage-clear portrait and ending running on the native port">
 <img src="gameplay.png" alt="Operation Wolf co-op gameplay with resource icons">
 <img src="ambush.png" alt="Both players fighting soldiers on the stationary SMS surprise-attack backdrop">

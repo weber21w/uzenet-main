@@ -1,0 +1,31 @@
+{
+  "status": "passed",
+  "uze_sha256": "600075518935ba3059eb4c1172a8a0b97346caf0cbfcdf3e273d83cf97d1c984",
+  "scope": "Actual title/attract/intro SD transitions with a deliberately stale audio fixture",
+  "checks": [
+    {
+      "card": 37,
+      "load_consumer_muted": true,
+      "muted_fields_observed": 1,
+      "quiet_frame_before_resume": true,
+      "audio_underruns": 0
+    },
+    {
+      "card": 0,
+      "load_consumer_muted": true,
+      "muted_fields_observed": 1,
+      "quiet_frame_before_resume": true,
+      "audio_underruns": 0
+    },
+    {
+      "card": 1,
+      "load_consumer_muted": true,
+      "muted_fields_observed": 1,
+      "quiet_frame_before_resume": true,
+      "audio_underruns": 0
+    }
+  ],
+  "cold_title_underruns": 0,
+  "no_SPI_reads_added_to_interrupts": true,
+  "silence_uses_neutral_direct_DAC": 96
+}

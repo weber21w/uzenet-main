@@ -10,7 +10,7 @@
 #include "game.h"
 #include "net/network.h"
 #include "audio_assets.h"
-extern void WolfAudioTick(void),WolfAudioPump(void),WolfAudioMusic(uint8_t cue);
+extern void WolfAudioTick(void),WolfAudioPump(void),WolfAudioPrime(void),WolfAudioMusic(uint8_t cue);
 extern uint8_t wolf_audio_loaded,wolf_audio_ready;
 #ifndef WOLF_ASM
 #include "game_sprites.h"
@@ -145,7 +145,7 @@ static uint8_t load_audio(void){
         if(read_file(64))return 6;
         SpiRamWriteFrom(1,0xa000+at,work,64);net_poll();
     }
-    wolf_audio_loaded=1;return 0;
+    WolfAudioPrime();return 0;
 }
 static uint8_t load_assets(void){
     if(pf_mount(&filesystem)!=FR_OK)return 1;
@@ -223,7 +223,7 @@ static uint16_t counter_value(uint16_t address){
     return n;
 }
 static void show_card(uint8_t id){
-    video_ready=0;wolf_scene=0;
+    video_ready=0;wolf_audio_loaded=0;wolf_scene=0;
     if(id>=8&&id<=13&&WolfGameAmbush(&wolf_game))id=35;
     WolfAudioMusic(0);
     wolf_error=load_picture(id?OW_PRESENT_OFFSET+(uint32_t)(id-1)*7680:0);
@@ -272,7 +272,7 @@ static void show_card(uint8_t id){
         WolfAudioMusic(presentation.cue==255?0:presentation.cue);
     }
     back_buffer=1;input_read=input_write;schedule_reset=1;
-    wolf_audio_ready=0;video_ready=!wolf_error;
+    WolfAudioPrime();video_ready=!wolf_error;
     if(id==36)options_hud();
 }
 /* Delta frames target the adjacent 64-byte span last shown two pictures ago.
