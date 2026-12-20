@@ -15,7 +15,7 @@ def main():
  assert b'UZROMID1'+meta['room_rom_id'].encode()+struct.pack('<I',meta['build']) in program
  reports={}
  names=['checks','hybrid-video-checks','raster-checks','cursor-checks','assembly-input-checks',
-        'campaign-sprite-checks','campaign-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','death-debug-checks','warning-reference-checks','presentation-checks','pause-continue-checks','controls-checks']
+        'campaign-sprite-checks','campaign-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','death-debug-checks','warning-reference-checks','presentation-checks','pause-continue-checks','controls-checks','ambush-checks','ambush-performance']
  for name in names:
   report=json.loads((OUT/(name+'.json')).read_text())
   assert report['uze_sha256']==digest and report['status']=='passed',name
@@ -23,7 +23,12 @@ def main():
  timing=json.loads((OUT/'campaign-performance.json').read_text())
  assert timing['uze_sha256']==digest and timing['target_met'] and len(timing['windows'])==12
  reports['campaign-performance.json']=timing
- for name in ('campaign-performance.json','endurance-checks.json','mouse-performance.json'):
+ campaign=json.loads((OUT/'campaign-checks.json').read_text())
+ native_source=hashlib.sha256(b''.join((ROOT/p).read_bytes()for p in ('src/game.c','src/game.h','build/port/game_native.inc','build/port/game_rom.inc','build/port/game_initial.h','build/port/game_stages.h'))).hexdigest()
+ assert campaign['status']=='passed'and campaign['native_source_sha256']==native_source
+ assert len(campaign['missions'])==6 and all(c['original_quota_clear']for c in campaign['missions'])
+ reports['campaign-reference-checks.json']=campaign
+ for name in ('campaign-performance.json','endurance-checks.json','mouse-performance.json','ambush-performance.json'):
   for window in reports[name]['windows']:
    assert window['constant_30_met'] and window['late_pictures']==0,(name,window)
    assert window['fields']==window['source_ticks']==2*window['world_updates_30_hz']
@@ -31,7 +36,13 @@ def main():
  assert len(reports['endurance-checks.json']['windows'])==12
  assert all(w['active_combat_fields']==1800 for w in reports['endurance-checks.json']['windows'])
  assert {w['physical_mouse_ports'] for w in reports['mouse-performance.json']['windows']}=={1,2,3}
- assert len(reports['campaign-sprite-checks.json']['cases'])==30
+ assert len(reports['campaign-sprite-checks.json']['cases'])==35
+ ambush=reports['ambush-checks.json']
+ assert len(ambush['source_cases'])==2 and all(c['original_quota_clear']and c['return_to_same_mission']for c in ambush['source_cases'])
+ assert len(ambush['avr_cases'])==4 and all(c['input_samples']>=400 and c['normal_atlas_restored']for c in ambush['avr_cases'])
+ assert ambush['avr_retry']['second_defeat_ends_game']
+ assert len(reports['ambush-performance.json']['windows'])==5
+ assert all(w['active_combat_fields']==1800 for w in reports['ambush-performance.json']['windows'])
  assert len(reports['campaign-avr-checks.json']['cases'])==12
  assert all(c['input_samples']>=400 for c in reports['campaign-avr-checks.json']['cases'])
  presentation=reports['presentation-checks.json']
@@ -43,6 +54,7 @@ def main():
  network=reports['network-checks.json']
  assert network['confirmed_pause_freezes_pending_state_and_other_seat_resumes']
  assert network['title_online_selection_and_speed_metadata'] and network['full_health_on_campaign_transitions']
+ assert len(network['confirmed_ambush_variants'])==2
  assert reports['pause-continue-checks.json']['statistics_match_sms']
  assert network['confirmed_retry_presentation'] and network['confirmed_ending_and_replay_presentation']
  assert reports['audio-checks.json']['cue_count']==35 and reports['audio-checks.json']['actual_avr_decoder_frames']>=5000
@@ -61,6 +73,13 @@ def main():
  assert mouse_cadence['physical_mouse_ports']==2 and set(mouse_cadence['interval_histogram_fields'])=={'2'}
  assert mouse_cadence['late_pictures']==0 and mouse_cadence['pictures']>=mouse_cadence['fields']//2-1
  reports['frame-intervals-p2-mouse.json']=mouse_cadence
+ for variant,ports in ((0,0),(1,2)):
+  suffix='-mouse2'if ports else ''
+  cadence=json.loads((OUT/f'frame-intervals/ambush-{variant}-3{suffix}/intervals.json').read_text())
+  assert cadence['uze_sha256']==digest and cadence['status']=='passed'and cadence['fields']>=1200
+  assert cadence['physical_mouse_ports']==ports and set(cadence['interval_histogram_fields'])=={'2'}
+  assert cadence['late_pictures']==0 and cadence['pictures']>=cadence['fields']//2-1
+  reports[f'frame-intervals-ambush-{variant}.json']=cadence
  for item in json.loads((ROOT/'src/asm/reference_import.json').read_text())['imported_controls']:
   assert hashlib.sha256((ROOT/item['reference']).read_bytes()).hexdigest()==item['reference_sha256']
  assert (args.source_tree/'default/OPWOLF.UZE').read_bytes()==uze,'Clean source build differs'
@@ -72,9 +91,10 @@ def main():
  summary={'status':'passed','official_rom':meta,'uze_sha256':digest,'uze_bytes':len(uze),
   'constant_30_measured':True,'simulation_hz':30,'aim_and_cursor_hz':60,'source_build_byte_identical':True,
   'normal_combat_windows':12,'endurance_windows':12,'physical_mouse_windows':3,
+  'ambush_combat_windows':5,'ambush_variants':2,'confirmed_online_ambushes':True,
   'endurance_refills_are_test_fixtures':True,'hardware_tested':False,
   'program_bytes':build['flash_bytes'],'static_sram_bytes':build['static_sram_bytes'],
-  'presentation':'SMS intro, six mission maps/briefings, clear portraits, four endings, score tally, continue, statistics and Game Over',
+  'presentation':'SMS intro, six mission maps/briefings, surprise-attack warning, clear portraits, four endings, score tally, continue, statistics and Game Over',
   'pause_and_limited_continues':True,
   'full_health_on_mission_start':True,'independent_aim_speeds':6,'default_aim_speed_unchanged':True,
   'audio':'NES-derived cues using Contra DDS synthesis','audio_cues':build['audio']['cue_count'],
@@ -85,6 +105,7 @@ def main():
   shutil.copy2(ROOT/name,release/name);shutil.copy2(ROOT/name,args.source_tree/name)
  shutil.copy2(ROOT/'default/OPWOLF.UZE',release/'OPWOLF.UZE')
  shutil.copy2(OUT/'emulator/combat.png',release/'gameplay.png')
+ shutil.copy2(OUT/'ambush-avr/1-3/combat.png',release/'ambush.png')
  from PIL import Image,ImageDraw
  names=('intro','briefing','post-0','ending-4');sheet=Image.new('RGB',(768,486))
  for i,name in enumerate(names):
@@ -97,12 +118,13 @@ def main():
  (release/'index.html').write_text('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Operation Wolf - UzeNet</title><style>body{max-width:900px;margin:3em auto;padding:0 1em;background:#10171d;color:#eee;font:17px/1.5 system-ui}a{color:#70d7e0}img{max-width:100%;height:auto}code{overflow-wrap:anywhere}</style>
 <h1>Operation Wolf</h1><p>Uzebox &middot; v'''+meta['version']+''' &middot; Build '''+str(meta['build'])+'''</p>
-<p>Six missions with solo play, local co-op and Uzenet co-op. Either player can use a joypad or mouse, with separate health and ammunition.</p>
+<p>Six missions and both SMS surprise-attack variants with solo play, local co-op and Uzenet co-op. Either player can use a joypad or mouse, with separate health and ammunition.</p>
 <p><a href="OPWOLF.UZE" download>Download OPWOLF.UZE</a> &middot; <a href="README.txt">Controls and release notes</a> &middot; <a href="source.tar.gz">Source and verification</a></p>
 <p>Copy only <code>OPWOLF.UZE</code> to the SD card root and keep its filename. All runtime assets are embedded. The 128 KiB SPI RAM expansion is required.</p>
-<p>30 fps is verified in the included AVR-emulator combat, endurance and mouse tests, with 60 Hz aiming, cursors and NES-derived audio using Contra&rsquo;s mixer. Both players begin each mission with full life. Select during play cycles your aim speed; A2 keeps the original default, A1 is slower. Title Start/fire chooses local play, with Start/fire joining the other player; title Select chooses Uzenet. Start+Select enters/leaves online play. Online waiting/error screens, pause, normal-mission continue limits, combat statistics and Game Over are included. X refills life or bypasses presentation; Y advances the stage for testing. Physical hardware, original SMS options and the random surprise-attack interlude remain unverified or unported; see the release notes.</p>
+<p>30 fps is verified in the included AVR-emulator combat, endurance, ambush and mouse tests, with 60 Hz aiming, cursors and NES-derived audio using Contra&rsquo;s mixer. Both players begin each mission with full life. Select during play cycles your aim speed; A2 keeps the original default, A1 is slower. Title Start/fire chooses local play, with Start/fire joining the other player; title Select chooses Uzenet. Start+Select enters/leaves online play. Online waiting/error screens, pause, normal-mission continue limits, combat statistics and Game Over are included. Ambushes return to the interrupted mission and retain independent supplies; both variants are checked online. X refills life or bypasses presentation; Y advances the stage for testing. Physical hardware remains untested and original SMS options remain unported; see the release notes.</p>
 <img src="presentation.png" alt="Original SMS intro, briefing, stage-clear portrait and ending running on the native port">
 <img src="gameplay.png" alt="Operation Wolf co-op gameplay with resource icons">
+<img src="ambush.png" alt="Both players fighting soldiers on the stationary SMS surprise-attack backdrop">
 <p>SHA-256: <code>'''+digest+'''</code></p><p><a href="verification.json">Verification summary</a> &middot; <a href="SHA256SUMS.txt">Checksums</a> &middot; <a href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/OperationWolf">GitHub source</a> &middot; <a href="/roms.html">All downloads</a></p></html>''')
  with tarfile.open(release/'source.tar.gz','w:gz') as archive:
   for path in sorted(args.source_tree.rglob('*')):

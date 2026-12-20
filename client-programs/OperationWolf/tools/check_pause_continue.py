@@ -18,8 +18,7 @@ def source_checks():
         s=SourceGame(stage=stage)
         for _ in range(12):s.tick(buttons=1)
         # $07e4 clears both camera bytes before the defeat/continue screens.
-        # C05b=1 selects a normal-mission retry; the separate randomized
-        # surprise-attack interlude is outside the six normal stage kernels.
+        # C05b=1 isolates the normal-mission retry from the ambush path.
         for off,v in ((0x05b,1),(0x103,0),(0x104,0),(0x105,27),(0x7b,2),(0x190,0x12),(0x191,0x34),
                       (0x192,0x56),(0x180,0x13),(0x300,1),(0x1a8,99),
                       (0x1b0,7),(0x116,0),(0x118,0),(0x119,0)):
@@ -48,6 +47,13 @@ def source_checks():
             offered=s.cpu.pc==0x0818
             assert offered==(stage<4 and not used)
             eligibility.append({'stage':stage,'used':used,'offered':offered})
+    for stage in range(1,5):
+        for used in (0,1):
+            s=SourceGame(False);s.set(0xc102,stage);s.set(0xc108,used);s.set(0xc05a,1)
+            for target in (0x0818,0x0863):s.cpu.set_breakpoint(target)
+            s.cpu.pc=0x0802;s.cpu.ticks_to_stop=1000;s.cpu.run()
+            offered=s.cpu.pc==0x0818;assert offered==(not used)
+            eligibility.append({'stage':stage,'ambush':True,'used':used,'offered':offered})
     s=SourceGame(False);s.cpu.set_breakpoint(0xff00)
     for buttons,grenade,timer,status in ((32,0,0,2),(32,4,0,1),(0,0,511,1)):
         for at,v in ((0xc006,buttons),(0xc089,grenade),(0xc060,timer&255),(0xc061,timer>>8)):

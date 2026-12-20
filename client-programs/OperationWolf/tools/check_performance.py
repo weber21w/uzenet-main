@@ -3,16 +3,21 @@ import hashlib,json
 from check import Emulator,OUT,skip_presentation
 from check_game import Game
 
-def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,mouse_ports=0):
+def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,mouse_ports=0,ambush=None):
     # A fresh console and the same source-tick interval for each player count.
     # Joining after the solo measurement compares different waves, not costs.
     config=''
     for port in range(2):
         if mouse_ports&(1<<port):config+=f'TapSlotVdev{port}_0={port}\nVDevUsed{port}=1\nVDevType{port}=2\nVDevLow16{port}=33280\nVDevHigh16{port}=32768\n'
     label=str(players)+(f'-mouse{mouse_ports}' if mouse_ports else '')
-    e=Emulator(OUT/'performance'/str(stage)/('endurance' if stress else 'combat' if combat else 'stationary')/label,config);a=e.api
+    scene=str(stage)if ambush is None else f'ambush-{ambush}'
+    e=Emulator(OUT/'performance'/scene/('endurance' if stress else 'combat' if combat else 'stationary')/label,config);a=e.api
     try:
-        if stage or mouse_ports:
+        if ambush is not None:
+            from check_campaign_avr import enter_ambush
+            enter_ambush(e,ambush,players);a.command('STEP_OUT');a.wait()
+            e.write('wolf_test_override',0)
+        elif stage or mouse_ports:
             from check_campaign_avr import enter_stage
             sample=enter_stage(e,stage,players)
             a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait();a.command('STEP_OUT');a.wait()
@@ -74,6 +79,7 @@ def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,
                 'nominal_pictures_per_second_at_60_hz':60*delta['wolf_presented']/delta['wolf_fields'],
                 'constant_30_met':delta['wolf_late_draws']==0 and abs(2*delta['wolf_presented']-delta['wolf_fields'])<=1,
                 'audio_frames_60_hz':delta['wolf_audio_frames'],'audio_underruns':0}
+        if ambush is not None:window['ambush_variant']=ambush
         if stress:window.update(workload='Combat endurance with test-only health/ammo refills',resource_refills_fixture=True,active_combat_fields=active_fields)
         if mouse_ports:window['physical_mouse_ports']=mouse_ports
         print(window,flush=True)

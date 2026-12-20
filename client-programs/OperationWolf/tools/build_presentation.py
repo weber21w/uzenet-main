@@ -175,7 +175,9 @@ def generate():
  add('uzenet-wait',im,['NET WAIT','SELECT TO CANCEL'],0,33)
  im=Image.new('RGB',(128,72));text(im,'UZENET',16,(255,255,0));text(im,'CONNECTION FAILED',38)
  add('uzenet-error',im,['NET ERROR','SELECT TO RETURN','CHECK NETWORK SETUP'],0,34)
- assert len(cards)==34
+ im=Image.new('RGB',(128,72));text(im,'WARNING!',16,(255,255,0));text(im,'THE ENEMY HAS',34);text(im,'LOCATED YOU!',46)
+ add('ambush',im,['SURPRISE ATTACK','START OR FIRE TO CONTINUE'],1024,255,37)
+ assert len(cards)==35
  stream=bytearray();max_spans=0;max_bytes=0
  for frame in range(1,len(frames)):
   previous=frames[max(0,frame-2)];current=frames[frame];spans=0;size=0

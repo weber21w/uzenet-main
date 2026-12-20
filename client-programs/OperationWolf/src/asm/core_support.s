@@ -83,7 +83,7 @@ wolf_ww:
 wolf_rom_pointer:
     cpi r31,0x80
     brlo .Lrom_effect
-    cpi r31,0xa4
+    cpi r31,0xaa
     brsh .Lrom_bad
     subi r30,lo8(-(wolf_stage_tables-0x8000))
     sbci r31,hi8(-(wolf_stage_tables-0x8000))

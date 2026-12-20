@@ -3,7 +3,7 @@
   "scope": "Native first-stage combat and confirmed campaign transition fixtures; source accuracy checked separately",
   "actual_avr_instances": 2,
   "identity": "real private test database",
-  "uze_sha256": "f7143374390d1730496b93da6f6565e5d7c8b08b94cb6499401f1c77a9708100",
+  "uze_sha256": "b21232561ca0a389983ce18c6243fe95d1e9c0b5b822691d50c877a422c0afab",
   "emulator_sha256": "c5e8fc837954f2798fddee9eb4cdc0606ab224140df5991d537686b99b8b4a9f",
   "room": "real loopback TLS/authenticated UDP",
   "lossless_aim_and_buttons": [
@@ -16,10 +16,10 @@
     3,
     6
   ],
-  "gameplay_compatibility_checked": "41e6e064",
+  "gameplay_compatibility_checked": "d1bda5d0",
   "network_frames": [
-    641,
-    640
+    640,
+    642
   ],
   "seats": [
     0,
@@ -33,7 +33,7 @@
     0,
     0
   ],
-  "completed_gameplay_states_compared": 511,
+  "completed_gameplay_states_compared": 510,
   "bytes_compared_per_game_state": 1449,
   "online_combat_render_windows": [
     {
@@ -52,7 +52,7 @@
     "picture_intervals_fields": 2,
     "pictures_per_console": [
       120,
-      120
+      119
     ]
   },
   "confirmed_restart_fixture_state_matches": 24,
@@ -254,6 +254,74 @@
     ]
   ],
   "confirmed_debug_advance_and_refill": true,
+  "confirmed_ambush_variants": [
+    {
+      "variant": 0,
+      "matching_entry_states": 24,
+      "warning_cards": [
+        [
+          14,
+          14
+        ],
+        [
+          15,
+          15
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          35,
+          35
+        ]
+      ],
+      "matching_return_states": 24,
+      "return_cards": [
+        [
+          9,
+          9
+        ],
+        [
+          29,
+          29
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "matching_entry_states": 24,
+      "warning_cards": [
+        [
+          14,
+          14
+        ],
+        [
+          15,
+          15
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          35,
+          35
+        ]
+      ],
+      "matching_return_states": 24,
+      "return_cards": [
+        [
+          9,
+          9
+        ],
+        [
+          29,
+          29
+        ]
+      ]
+    }
+  ],
   "missing_remote_input_stalls_simulation": true,
   "leave_discards_pending_exchange": true
 }

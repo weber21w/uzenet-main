@@ -53,7 +53,7 @@ def main():
     presentation=json.loads((ROOT/'assets/presentation/source.json').read_text())
     intro=presentation['intro_stream_bytes']
     cards=presentation['scene_count']
-    assert cards==34 and presentation['scene_stride']==7680
+    assert cards==35 and presentation['scene_stride']==7680
     assert intro<=0xa000 and cards*7680+((intro+63)//64)*64<=len(scenes),'Intro must fit below SPI audio'
     (OUT/'assets.h').write_text(header+f'#define OW_PRESENT_OFFSET {base}UL\n#define OW_PRESENT_CARDS {cards}\n#define OW_INTRO_BYTES {intro}\n')
     with (OUT/'audio_assets.h').open('a') as f:f.write(f'#define OW_AUDIO_OFFSET {base+len(scenes)}UL\n')

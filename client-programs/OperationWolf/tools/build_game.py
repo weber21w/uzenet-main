@@ -8,7 +8,9 @@ from sms_reference import sms_color
 from extract_assets import rgb332,dac_rgb,convert
 OUT=ROOT/'build/port'
 def extract_stage(stage):
-    g=SourceGame(stage=stage);s=g.sms
+    if stage==6:g=SourceGame();g.enter_ambush()
+    else:g=SourceGame(stage=stage)
+    s=g.sms
     initial=bytes(s.ram[:0x580]);triples=[]
     assert initial[0x200:0x240]==bytes([192])*64
     for i,v in enumerate(initial):
@@ -25,12 +27,16 @@ def extract_stage(stage):
         return ((hi>>3)&1)*16+sum(((s.vram[o+k]>>bit)&1)<<k for k in range(4))
     # Camera helper itself streams the authentic 128-column name table.
     # Capture each incoming column in world coordinates; no playback at runtime.
-    direction=-1 if stage in (0,4,5) else 1
-    for col in range(128):
-        cam=(direction*col*8)&65535
-        for y in range(72):
-            for x in range(4):world[y][((cam&1023)//2+x)&511]=bg(((cam&255)+x*2+1)&255,y*2+1)
-        for _ in range(40):g.camera()
+    if stage==6:
+        # The surprise attack uses a stationary, fully initialized name table.
+        for y in range(72):world[y]=[bg(x*2+1,y*2+1) for x in range(128)]*4
+    else:
+        direction=-1 if stage in (0,4,5) else 1
+        for col in range(128):
+            cam=(direction*col*8)&65535
+            for y in range(72):
+                for x in range(4):world[y][((cam&1023)//2+x)&511]=bg(((cam&255)+x*2+1)&255,y*2+1)
+            for _ in range(40):g.camera()
     hud=[[bg(x*2+1,y*2+1) for x in range(128)] for y in range(72,96)]
     source_palette=[rgb332(sms_color(v)) for v in s.cram]
     # Keep transparent sprite zero distinct from opaque black.
@@ -52,7 +58,7 @@ def extract_stage(stage):
         data=packed(row);rows.append(data+data[:64])
     # Snapshot patterns include effects and pickups beyond the stage CHR data.
     normal=bytearray(s.vram[:8192]);rom=(ROOT/'assets/Operation Wolf (U) [!].sms').read_bytes()
-    counts=(37,36,36,34,16,16)
+    counts=(37,36,36,34,16,16,34)
     flipped=bytearray(normal);length=counts[stage]*128
     flipped[:length]=bytes(s.ram[0xc00:0xc00+length])
     special=bytearray(normal)
@@ -78,17 +84,20 @@ def extract():
     title,title_palette=title_generate()
     payload=title+title_palette;payload+=bytes((-len(payload))%512)
     stage_offset=len(payload);records=[];patches=[];info=[]
-    for stage in range(6):
+    for stage in range(7):
         initial,data,rows,palette=extract_stage(stage)
         offset=len(payload);payload+=data;payload+=bytes((-len(payload))%512)
         (OUT/f'stage-{stage}-atlas.bin').write_bytes(data[35856:])
         (OUT/f'stage-{stage}-initial.bin').write_bytes(initial)
         info.append([initial[a] for a in (0x170,0x172,0x174)]+list(initial[0x420:0x430]))
+        if stage==6:
+            source=SourceGame();source.enter_ambush(1,1)
+            info.append([source.get(a)for a in (0xc170,0xc172,0xc174)]+list(source.sms.ram[0x420:0x430]))
         if stage==0:base=initial
         patch=[]
         for i,(old,value) in enumerate(zip(base,initial)):
             if old!=value:patch.extend((i&255,i>>8,value))
-        patches.append(patch)
+        if stage<6:patches.append(patch)
         im=Image.new('RGB',(512,112));im.putdata([tuple(round(v) for v in dac_rgb(palette[(row[x//2]>>(0 if x&1 else 4))&15])) for row in rows for x in range(512)])
         im.save(OUT/f'stage-{stage}-world.png');im.crop((0,0,128,112)).save(OUT/f'stage-{stage}-play.png')
         if stage==0:im.save(OUT/'stage-world.png');im.crop((0,0,128,112)).save(OUT/'stage-play.png')
@@ -96,10 +105,11 @@ def extract():
     (OUT/'WOLF.DAT').write_bytes(payload)
     stride=records[1]['offset']-stage_offset
     (OUT/'assets.h').write_text(f'#pragma once\n#define OW_ASSET_BYTES {len(payload)}UL\n#define OW_STAGE_OFFSET {stage_offset}UL\n#define OW_STAGE_STRIDE {stride}UL\n#define OW_SCENE_BYTES 7168u\n#define OW_TITLE_PALETTE 7168u\n#define OW_STAGE_PALETTE {stage_offset+35840}UL\n')
-    text=['static const uint8_t stage_info[6][19] FLASH={'+','.join('{'+','.join(map(str,row))+'}' for row in info)+'};']
+    text=['static const uint8_t stage_info[8][19] FLASH={'+','.join('{'+','.join(map(str,row))+'}' for row in info)+'};']
+    text.append('static const uint8_t stage_sprite_palette[16] FLASH={'+','.join(map(str,base[0x430:0x440]))+'};')
     for i,patch in enumerate(patches):text.append(f'static const uint8_t stage_patch_{i}[] FLASH={{'+','.join(map(str,patch or [0]))+'};')
     text.append('static const uint8_t stage_patch_counts[] FLASH={'+','.join(str(len(p)//3) for p in patches)+'};')
     text.append('static const uint8_t *const stage_patches[] FLASH={'+','.join(f'stage_patch_{i}' for i in range(6))+'};')
     (OUT/'game_stages.h').write_text('\n'.join(text)+'\n')
-    return {'stage_offset':stage_offset,'stage_stride':stride,'world_pixels':[512,112],'world_bytes':35840,'sprite_atlas_bytes':6144,'wave_data_storage':'AVR flash 8000..A3FF','stages':records,'payload_bytes':len(payload)}
+    return {'stage_offset':stage_offset,'stage_stride':stride,'world_pixels':[512,112],'world_bytes':35840,'sprite_atlas_bytes':6144,'wave_data_storage':'AVR flash 8000..A9FF','stages':records,'payload_bytes':len(payload)}
 if __name__=='__main__':print(json.dumps(extract(),indent=2))

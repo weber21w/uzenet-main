@@ -20,12 +20,12 @@ with the SMS difficulty byte advanced modulo four. Pause and the original
 normal-mission continue limits are implemented. A mission clear replenishes
 the continue allowance. Before the prison camp, one retry resets the score,
 restores full life and supplies 20 rounds, five clips and five grenades per
-player. A second defeat in that mission, either final mission, declining or
+player. A second defeat in that mission, a normal final mission, declining or
 timing out ends the game through combat statistics and Game Over. Presentation uses
 the same confirmed 60 Hz inputs online, so missing remote inputs also pause
 cutscene timers. Original single-player rules and co-op extensions remain
 separate.
-The original menu/options and random surprise-attack interlude remain unported.
+The random surprise-attack interlude is implemented; original menus/options remain unported.
 
 Every mission now starts with full life for both players, including reviving a
 defeated co-op player. This is a requested balance change. The original SMS
@@ -267,7 +267,7 @@ resources. Actual AVR mission tests compare logical RAM, visible SAT and all
 extension/pending state for solo and co-op; targeted fixtures exercise the
 special graphics phases and prisoner exits. All SAT Y entries must match;
 inactive SAT X/pattern bytes may differ because intermediate emission is
-skipped. check_campaign_sprites.py separately verifies thirty frozen sprite,
+skipped. check_campaign_sprites.py separately verifies thirty-five frozen sprite,
 scroll, clipping and form-transition pixel fixtures. They are rendering tests,
 not gameplay. Read each JSON report for its exact scope and cartridge hash.
 
@@ -289,7 +289,7 @@ lines, including the bitmap/HUD boundary,
 retain the same horizontal sync cadence. Both SPI banks
 cache the scrolling world at a 512-byte row pitch. An immutable background
 copy uses the unused spaces between rows, split across the two SPI banks.
-Source wave/descriptor pages 8000..A3FF remain in AVR flash. This avoids
+Source wave/descriptor pages 8000..A9FF remain in AVR flash. This avoids
 putting SPI transactions on the simulation's table-read path. Three 2048-byte
 sprite forms use bank-zero holes at rows 80..111. Active pixels, immutable
 playfield copies, restoration metadata and atlases do not overlap. The clearer
@@ -338,6 +338,8 @@ Validation
     python3 tools/check_game.py
     python3 tools/check_game_30.py
     python3 tools/check_campaign.py
+    python3 tools/check_ambush.py
+    python3 tools/check_ambush_performance.py
     python3 tools/build_emulator.py
     python3 tools/check_game_avr.py
     python3 tools/check_assembly_coop.py
@@ -381,7 +383,7 @@ Real Uzebox hardware and physical SNES mice have not yet been validated.
 The campaign performance report measures source ticks 300..900 in each
 mission, solo/co-op, with physical joypad polling and combat inputs. It is not
 an exhaustive late-phase worst-case proof. NES-derived audio is enabled. Original
-menus/options and the random surprise-attack interlude remain outside the current port. Ending
+menus/options remain outside the current port. Ending
 artwork and the repeat-campaign difficulty loop are implemented.
 
 Provenance
@@ -435,3 +437,35 @@ continue, decline, timeout, statistics and Game Over behavior. Pausing freezes
 the complete game and its pending halfstep while audio, aiming and cursors
 continue at 60 Hz. check_network.py also checks confirmed pause and resume
 from different seats. These terminal-state fixtures are not full playthroughs.
+
+Surprise attacks (v0.7.0)
+------------------------
+The SMS campaign chooses one ambush before a mission from Jungle through
+Concentration Camp. Both original variants are included: 50 soldiers, or
+40 soldiers and three helicopters, on the stationary ambush backdrop. The
+warning leads directly to combat. Clearing it returns to the interrupted
+mission briefing without a mission-clear flag, score bonus or ammunition
+refill. Score and both players' independent supplies carry forward; the
+requested full-health rule applies when combat begins again. A completed
+ambush does not repeat in that campaign. An eligible retry repeats the same
+ambush, including before the camp, with the original one-retry limit.
+
+The ROM's RNG update and destination/variant selection are retained. The
+Uzebox seeds selection from its field clock; Uzenet uses the confirmed input
+frame so both peers choose identically. The original SMS seed sequence cannot
+be reproduced across platforms with different title/loading durations.
+
+check_ambush.py compares original-quota clears and the return path to executed
+SMS instructions, using explicitly replenished test resources. It also checks
+four 400-sample native AVR solo/co-op cases, atlas restoration, independent
+supplies, full health on return and the camp-ambush retry/second-defeat flow.
+The frozen sprite tests include the ambush's normal/flipped forms. Five
+additional 1800-field combat windows cover both variants and port-2-only mouse
+polling. Separate scanout checks verify two-field visible picture intervals
+for both variants. Two actual Uzenet peers exercise both warnings, combat and
+same-mission returns through confirmed inputs. These fixtures are not an
+unassisted full campaign or physical hardware validation.
+
+The native core now keeps short-lived arithmetic conditions in AVR status
+flags when the following branch is their only user. This reduces flash and
+execution work without changing source timers or adding work to interrupts.

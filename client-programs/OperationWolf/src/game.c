@@ -63,8 +63,6 @@ static void swap_grenade(void){
 #include "game_initial.h"
 #include "game_stages.h"
 static inline uint8_t rb(uint16_t address){
-    /* This cartridge implements Communication Center, normal campaign. */
-    if(address==0xc05a)return 0;
     if(address>=0xc000&&address<0xc000+WOLF_RAM_BYTES)return M(address);
     return rom_byte(address);
 }
@@ -107,14 +105,14 @@ static void column(void){
 }
 static void camera(void){
     if(!M(0xc080)){
-        uint8_t reverse=M(0xc102)==0||M(0xc102)>=4;
-        uint16_t base=0x86f6+(uint16_t)M(0xc102)*0x900;
+        uint8_t reverse=!M(0xc05a)&&(M(0xc102)==0||M(0xc102)>=4);
+        uint16_t base=0x86f6+(uint16_t)(M(0xc05a)?6:M(0xc102))*0x900;
         putw(0xc103,0);M(0xc080)=1;M(0xc082)=reverse?255:1;M(0xc08f)=reverse?127:0;
-        putw(0xc083,reverse?0x383e:0x3802);putw(0xc08c,base);putw(0xc085,base+(reverse?0x8ee:0));
+        putw(0xc083,M(0xc05a)?0x3800:(reverse?0x383e:0x3802));putw(0xc08c,base);putw(0xc085,base+(reverse?0x8ee:0));
         for(uint8_t i=0;i<32;i++)column();
         M(0xc128)=M(0xc129)=1;return;
     }
-    if(++M(0xc081)<5){
+    if(M(0xc05a)||++M(0xc081)<5){
         if(M(0xc128))M(0xc128)=0;
         else if(M(0xc1ab))M(0xc1ab)=0;
         else if(M(0xc106))M(0xc106)=0;
@@ -131,8 +129,8 @@ static void graphics_transition(void){
             putw(0xc1f9,M(0xc102)==1?0x7000:0x8800);
             M(0xc06f)=M(0xc102)==1?42:40;M(0xc053)=6;M(0xc054)=7;return;
         }
-        static const uint8_t counts[6] FLASH={37,36,36,34,16,16};
-        M(0xc06f)=GET(counts+M(0xc102));M(0xc1fe)++;
+        static const uint8_t counts[7] FLASH={37,36,36,34,16,16,34};
+        M(0xc06f)=GET(counts+(M(0xc05a)?6:M(0xc102)));M(0xc1fe)++;
         M(0xc070)=M(0xc1fe)&1;
         putw(0xc1f9,M(0xc070)?0xcc00:getw(0xc1fc));
     }else{
@@ -198,18 +196,36 @@ void WolfGameInitStage(WolfGame *state,uint8_t stage){
 static void stage_entry(WolfGame *state,uint8_t stage){
     /* 0C33 CHR source registers, then 0419 palette and 0465 quotas. */
     M(0xc053)=4;M(0xc054)=5;putw(0xc1fc,0x4000+(uint16_t)stage*0x1800);
-    if(stage==5){M(0xc053)=6;M(0xc054)=7;putw(0xc1fc,0x4000);}
+    if(stage==5||stage>=6){M(0xc053)=6;M(0xc054)=7;putw(0xc1fc,stage>=6?0x5800:0x4000);}
     for(uint8_t i=0;i<3;i++)M(0xc170+i*2)=GET(&stage_info[stage][i]);
     for(uint8_t i=0;i<16;i++)M(0xc420+i)=GET(&stage_info[stage][i+3]);
-    M(0xc008)=M(0xc040)=M(0xc400)=M(0xc080)=M(0xc147)=M(0xc1a1)=0;
+    for(uint8_t i=0;i<16;i++)M(0xc430+i)=GET(stage_sprite_palette+i);
+    M(0xc006)=M(0xc008)=M(0xc040)=M(0xc400)=M(0xc080)=M(0xc147)=M(0xc1a1)=0;
     M(0xc1f0)=M(0xc1f1)=M(0xc1f4)=M(0xc1fe)=M(0xc1f5)=M(0xc1f6)=0;
     memset(&M(0xc200),192,64);memset(&M(0xc280),0,128);M(0xc011)=0;
     state->first=state->previous_buttons=state->second_buttons=0;
+    if(M(0xc102)==4)M(0xc14b)=M(0xc14f)=M(0xc14c)=0;
+}
+/* ROM $029a/$0e22: one random destination in missions 1..4 and one of
+ * two quota sets. Online callers supply a confirmed frame as the seed. */
+void WolfGamePlan(WolfGame *state,uint16_t seed){
+    BIND_GAME(state);seed+=(uint16_t)((seed>>8)|(seed<<8));
+    putw(0xc051,seed);M(0xc050)=seed;
+    M(0xc058)=(seed&3)+1;M(0xc059)=(seed>>2)&1;M(0xc05b)=0;
+}
+uint8_t WolfGameAmbush(WolfGame *state){
+    BIND_GAME(state);uint8_t stage=M(0xc102);
+    if(M(0xc05b)||stage<1||stage>4||M(0xc058)!=stage)return 0;
+    M(0xc05a)=1;stage_entry(state,6+(M(0xc059)&1));return 1;
 }
 uint8_t WolfGameContinue(WolfGame *state){
     BIND_GAME(state);
     uint8_t stage=M(0xc102);
-    if(M(0xc040)!=1||!M(0xc1f4)||stage>=5||(stage==4&&!M(0xc14c)))return 0;
+    if(M(0xc040)!=1||!M(0xc1f4))return 0;
+    if(M(0xc05a)){
+        M(0xc05a)=M(0xc108)=0;M(0xc05b)=1;stage_entry(state,stage);return 2;
+    }
+    if(stage>=5||(stage==4&&!M(0xc14c)))return 0;
     M(0xc300+stage)=1;
     if(stage==3){M(0xc118)=M(0xc119)=9;if(state->coop)state->second_weapon[1]=state->second_weapon[2]=9;}
     uint8_t recovery=stage==2?20:3;
@@ -218,7 +234,6 @@ uint8_t WolfGameContinue(WolfGame *state){
     M(0xc108)=0;
     if(stage==4){M(0xc14d)=M(0xc14c);M(0xc14e)=M(0xc14b)=0;}
     stage++;M(0xc102)=stage;
-    if(stage==4)M(0xc14b)=M(0xc14f)=M(0xc14c)=0;
     stage_entry(state,stage);
     return 1;
 }

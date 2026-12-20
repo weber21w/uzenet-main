@@ -82,7 +82,7 @@ def decode(pc):
         address=imm16();p=idx or 'hl'
         lines.append(f'ww({address},{pair(p)});' if op==0x22 else setpair(p,f'rw({address})'))
     elif op in (0x32,0x3a):
-        address=imm16();lines.append(f'M({address})=a;' if op==0x32 and 0xc000<=address<0xc580 else f'wb({address},a);' if op==0x32 else 'a=0;' if address in (0xc05a,) else f'a=M({address});' if 0xc000<=address<0xc580 else f'a=rb({address});')
+        address=imm16();lines.append(f'M({address})=a;' if op==0x32 and 0xc000<=address<0xc580 else f'wb({address},a);' if op==0x32 else f'a=M({address});' if 0xc000<=address<0xc580 else f'a=rb({address});')
     elif 0x80<=op<=0xbf or op&0xc7==0xc6:
         group=(op>>3)&7;v=reg(op&7) if op<0xc0 else str(byte())
         if group<4 or group==7:
@@ -342,15 +342,15 @@ def generate():
     # Sparse immutable data pages: source control flow itself is native code.
     pages=[(p,p) for p in (0x0b00,0x0e00,0x1400,0x1800,0x1c00,0x2000,0x2300,0x2500,0x2b00)]
     pages += [(p,p) for p in range(0x5200,0x5a00,256)]
-    pages += [(p,0x8000+p-0x8000) for p in range(0x8000,0xa800,256)]
+    pages += [(p,0x8000+p-0x8000) for p in range(0x8000,0xaa00,256)]
     text=['/* Source data; contiguous banks make sprite reads native flash loads. */']
-    text.append('static const uint8_t stage_tables[10240] FLASH={'+','.join(map(str,ROM[0x8000:0xa800]))+'};')
+    text.append('static const uint8_t stage_tables[10752] FLASH={'+','.join(map(str,ROM[0x8000:0xaa00]))+'};')
     text.append('static const uint8_t effect_tables[2048] FLASH={'+','.join(map(str,ROM[0x5200:0x5a00]))+'};')
     for address,physical in pages:
         if address>=0x5200:continue
         text.append(f'static const uint8_t rom_{address:04x}[256] FLASH={{'+','.join(map(str,ROM[physical:physical+256]))+'};')
     text.append('static const uint8_t *rom_pointer(uint16_t address){')
-    text.append('if(address>=0x8000&&address<0xa800)return stage_tables+address-0x8000;')
+    text.append('if(address>=0x8000&&address<0xaa00)return stage_tables+address-0x8000;')
     text.append('if(address>=0x5200&&address<0x5a00){return effect_tables+address-0x5200;}switch(address>>8){')
     for address,_ in pages:
         if address<0x5200:text.append(f'case {address>>8}:return rom_{address:04x}+(address&255);')

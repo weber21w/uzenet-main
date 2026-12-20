@@ -31,6 +31,10 @@ class SourceGame:
         s.cpu.clear_breakpoint(0x04cf);s.cpu.set_breakpoint(0xff00)
         self.set(0xc1a0,1);self.set(0xc079,0);self.call(0x3433)
         self.ticks=0;self.previous_buttons=0
+    def enter_ambush(self,stage=1,variant=0):
+        """Run the original common entry with the surprise-attack flag set."""
+        assert 1<=stage<=4 and variant in (0,1)
+        self.set(0xc05a,1);self.set(0xc059,variant);self.enter_stage(stage)
     def boot(self):
         s=self.sms;s.cpu.set_breakpoint(0x04cf)
         while s.frame<800:

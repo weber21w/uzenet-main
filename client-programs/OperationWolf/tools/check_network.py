@@ -254,7 +254,7 @@ def main():
             campaign_input(False);matched_steps(12);align_states()
             for e in emus:
                 assert e.api.memory('SRAM',e.sym['wolf_game']+0x102,1)==bytes([stage])
-                for offset,value in ((0x40,1),(0x1f4,1),(0x14c,4),(0x105,11),(0x106,5)):
+                for offset,value in ((0x5b,1),(0x40,1),(0x1f4,1),(0x14c,4),(0x105,11),(0x106,5)):
                     e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
                 e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+Game.damage.offset)&4095} 11 27')
             matches,cards=advance_cards(stage+1)
@@ -292,6 +292,31 @@ def main():
         matched_steps(32,1)
         for e in emus:assert e.api.memory('SRAM',e.sym['wolf_game']+Game.damage.offset,2)==b'\0\0','Confirmed X did not heal both players'
         report['confirmed_debug_advance_and_refill']=True
+        # Explicit completed-stage fixtures select both SMS ambush variants.
+        # Neither this transition test nor the seeded clear is a playthrough.
+        ambushes=[]
+        for variant in (0,1):
+            campaign_input(False);matched_steps(12);align_states()
+            for e in emus:
+                for offset,value in ((0x102,0),(0x58,1),(0x59,variant),(0x5a,0),(0x5b,0),(0x40,1),(0x1f4,1)):
+                    e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
+            matches,cards=advance_cards(1)
+            assert all(e.api.memory('SRAM',e.sym['wolf_game']+0x5a,1)==b'\1'for e in emus)
+            assert [35,35]in cards,('Online ambush warning missing',variant,cards)
+            campaign_input(False);matched_steps(32);align_states()
+            for e in emus:
+                assert e.api.memory('SRAM',e.sym['wolf_game']+0x103,2)==bytes(2),'Online ambush camera moved'
+                for offset,value in ((0x40,1),(0x1f4,1),(0x108,1),(0x301,0),(0x190,0x56),(0x191,0x34),(0x192,0x12)):
+                    e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
+            returned,return_cards=advance_cards(1)
+            for e in emus:
+                assert e.api.memory('SRAM',e.sym['wolf_game']+0x5a,2)==b'\0\1'
+                assert e.api.memory('SRAM',e.sym['wolf_game']+0x108,1)==b'\0'
+                assert e.api.memory('SRAM',e.sym['wolf_game']+0x301,1)==b'\0'
+                assert e.api.memory('SRAM',e.sym['wolf_game']+0x190,3)==bytes([0x56,0x34,0x12]),'Ambush awarded normal mission bonus'
+            ambushes.append({'variant':variant,'matching_entry_states':len(matches),'warning_cards':cards,
+                'matching_return_states':len(returned),'return_cards':return_cards})
+        report['confirmed_ambush_variants']=ambushes
         # Leave one console paused: after its delayed input is exhausted the
         # other must keep rendering while its synchronized state stops.
         emus[1].api.frames(20);held=emus[1].read('wolf_net_frame',2)

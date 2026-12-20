@@ -35,7 +35,14 @@ WolfReadAtlas:
     andi r25,15
     push r25
     andi r30,240
+    lds r24,wolf_game+0x5a
+    tst r24
+    breq .Lasset_normal_tag
+    ldi r24,6
+    rjmp .Lasset_tag
+.Lasset_normal_tag:
     lds r24,wolf_game+0x102
+.Lasset_tag:
     inc r24
     or r30,r24
     ldi r26,lo8(wolf_sprite_tags)

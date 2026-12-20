@@ -4,12 +4,12 @@ Resource refills and reduced quotas are explicit test fixtures, never used by
 production gameplay. They expose late mission phases without a manual playthrough.
 """
 import ctypes as C
-import hashlib,json,subprocess
+import hashlib,json,subprocess,os
 from check_game import Game,Input,OUT,ROOT,SourceGame
 from check_game_30 import logical_diffs
 ROM=(ROOT/'assets/Operation Wolf (U) [!].sms').read_bytes()
 def compile_reference():
-    path=OUT/'campaign-reference.so'
+    path=OUT/f'campaign-reference-{os.getpid()}.so'
     subprocess.run(['cc','-std=gnu99','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC','-Isrc','-Ibuild/port','src/game.c','-o',str(path)],cwd=ROOT,check=True)
     lib=C.CDLL(str(path))
     lib.WolfGameInitStage.argtypes=[C.POINTER(Game),C.c_uint8]
@@ -20,7 +20,8 @@ def compile_reference():
 
 def aim(source,tick):
     x,y,buttons=120,72,1 if tick>20 else 0
-    if source.get(0xc102)>=4:
+    rescue=source.get(0xc102)>=4 and not source.get(0xc05a)
+    if rescue:
         for slot in range(4):
             actor=source.sms.ram[0x500+slot*32:0x520+slot*32]
             if actor[0]==2 and actor[11]==(7 if source.get(0xc102)==4 else 4):return Input(x,y,0,0)
@@ -29,7 +30,7 @@ def aim(source,tick):
         actor=source.sms.ram[0x500+slot*32:0x520+slot*32]
         sx=(int.from_bytes(actor[13:15],'little')-camera)&65535
         # Walking civilians/prisoners (kind 4 or 7) must be allowed to leave.
-        if actor[0]!=2 or ((source.get(0xc102)==4 and actor[11]==7) or (source.get(0xc102)==5 and actor[11]==4)) or not 8<sx<240:continue
+        if actor[0]!=2 or (rescue and ((source.get(0xc102)==4 and actor[11]==7) or (source.get(0xc102)==5 and actor[11]==4))) or not 8<sx<240:continue
         bounds=ROM[0x8203+actor[11]*4:0x8207+actor[11]*4]
         xx=sx-bounds[0]+bounds[1]//2+6;yy=actor[15]-bounds[2]+bounds[3]//2+2
         if not (8<=xx<=240 and 0<=yy<=128):continue

@@ -4,12 +4,12 @@
     {
       "reference": "src/game.c",
       "assembly": "src/asm/world.s",
-      "reference_sha256": "0229546c4dcef262650b1da70d6d456d6f20bfdeb154aee5d71eb93930303961"
+      "reference_sha256": "ff074f0dbb85aad26093cf0b181e0d3f24e7976799daa01b39670cd5ab060922"
     },
     {
       "reference": "src/main.c",
       "assembly": "src/asm/frontend.s",
-      "reference_sha256": "de09e1bfd6fdec8d574582c4c2f9ff7b9eefa3a51a0e87590a325ff10ec7ba93"
+      "reference_sha256": "cf62c26786dd819860dbef31cbdce8ced502ec0e3df87f9f2c515da4e70e7d53"
     },
     {
       "reference": "src/input.c",

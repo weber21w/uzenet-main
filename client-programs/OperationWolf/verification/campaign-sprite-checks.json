@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "f7143374390d1730496b93da6f6565e5d7c8b08b94cb6499401f1c77a9708100",
+  "uze_sha256": "b21232561ca0a389983ce18c6243fe95d1e9c0b5b822691d50c877a422c0afab",
   "scope": "Frozen pixel fixtures, not gameplay",
   "cases": [
     {
@@ -181,6 +181,36 @@
       "stage": 5,
       "case": 4,
       "special_form": true,
+      "pixels": 9216
+    },
+    {
+      "stage": 6,
+      "case": 0,
+      "special_form": false,
+      "pixels": 9216
+    },
+    {
+      "stage": 6,
+      "case": 1,
+      "special_form": false,
+      "pixels": 9216
+    },
+    {
+      "stage": 6,
+      "case": 2,
+      "special_form": false,
+      "pixels": 9216
+    },
+    {
+      "stage": 6,
+      "case": 3,
+      "special_form": false,
+      "pixels": 9216
+    },
+    {
+      "stage": 6,
+      "case": 4,
+      "special_form": false,
       "pixels": 9216
     }
   ]

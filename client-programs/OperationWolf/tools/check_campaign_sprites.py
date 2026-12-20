@@ -4,14 +4,17 @@ Frozen scenes exercise rendering only; these are not gameplay measurements.
 """
 import hashlib,json
 from check import Emulator,OUT
-from check_campaign_avr import enter_stage,put
+from check_campaign_avr import enter_stage,enter_ambush,put
 
 def main():
     cases=[];payload=(OUT/'WOLF.DAT').read_bytes();meta=json.loads((OUT/'assets.json').read_text())['game']
-    for stage in range(6):
+    for stage in range(7):
         e=Emulator(OUT/'campaign-sprites'/str(stage));a=e.api
         try:
-            sample=enter_stage(e,stage);a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait();a.command('STEP_OUT');a.wait()
+            if stage==6:sample=enter_ambush(e,0)
+            else:
+                sample=enter_stage(e,stage);a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait()
+            a.command('STEP_OUT');a.wait()
             put(e,0x40,[3]);put(e,0x1f4,[1])
             atlas=(OUT/f'stage-{stage}-atlas.bin').read_bytes();base=meta['stages'][stage]['offset']
             for step,(cam,flip,transition,special) in enumerate(((0,0,False,False),(4,1,False,False),(1020,0,True,False),(0,0,False,True),(4,1,True,True))):
@@ -34,7 +37,7 @@ def main():
                     if not (sy<80 and sy+8>8):continue
                     x=xt[slot*2]//2;tile=xt[slot*2+1]&254;form=flip
                     if transition and tile>=64:form^=1
-                    if tile>=(37,36,36,34,16,16)[stage]*4:form=0
+                    if tile>=(37,36,36,34,16,16,34)[stage]*4:form=0
                     if special and (not transition or tile<64):form=2
                     sprites.append((x,sy,form*2048+tile*8))
                 for row in range(8,80):

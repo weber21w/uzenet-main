@@ -30,7 +30,7 @@ def main():
   # fixture must start a new campaign before using the debug bypass.
   if not e.read('wolf_scene')and not state():press()
   skip_presentation(e,True)if not e.read('wolf_scene')else None
-  put(e,0x102,[stage]);put(e,0x105,[11,5]);put(e,Game.damage.offset,[11,27])
+  put(e,0x5b,[1]);put(e,0x102,[stage]);put(e,0x105,[11,5]);put(e,Game.damage.offset,[11,27])
   put(e,0x40,[1]);put(e,0x1f4,[1]);put(e,0x14c,[rescued]);put(e,0x14e,[rescued]);a.frames(40)
   assert state()==14,('Missing clearance screen',stage,state())
   card_exact(14)

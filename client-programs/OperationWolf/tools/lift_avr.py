@@ -130,7 +130,7 @@ class Emitter:
                 kind=1 if self.pc in (0x1a42,0x1a66,0x234d,0x2360,0x5797) else 2 if self.pc in (0x1a31,0x1a55,0x2344,0x2357) else 0
                 self.out(f'ldi r24,{kind}','call wolf_damage')
             elif 0xc000<=addr<0xc580:
-                self.out('clr r16' if op==0x3a and addr in (0xc05a,) else f'lds r16,{ram(addr)}' if op==0x3a else f'sts {ram(addr)},r16')
+                self.out(f'lds r16,{ram(addr)}' if op==0x3a else f'sts {ram(addr)},r16')
             else:
                 self.out(f'ldi r30,lo8({addr})',f'ldi r31,hi8({addr})')
                 if op==0x32:self.move('r24','r16');self.out('call wolf_wb')
@@ -275,6 +275,24 @@ def generate():
         todo+=i['targets']
         if not i['stop']:todo.append(i['next'])
     instructions=actual
+    # Keep a transient AVR arithmetic condition in SREG when its sole user
+    # is the following source branch and no flags survive that branch.
+    # Branch labels with any other source predecessor stay unfused. This
+    # avoids materializing a dead Z80 flag byte without changing game ticks.
+    branch_ops={0xc0:('ne','ret'),0xc8:('eq','ret'),0xd0:('cc','ret'),0xd8:('cs','ret'),
+                0xc2:('ne','jump'),0xca:('eq','jump'),0xd2:('cc','jump'),0xda:('cs','jump'),
+                0x20:('ne','jump'),0x28:('eq','jump'),0x30:('cc','jump'),0x38:('cs','jump')}
+    incoming=set(PUBLIC)|{t for i in instructions.values()for t in i['targets']}
+    fused={}
+    for pc,i in instructions.items():
+        following=i['next'];op=ROM[pc]
+        if following not in instructions or following in incoming or ROM[following]not in branch_ops:continue
+        if not (0x80<=op<=0xbf or op&0xc7==0xc6):continue
+        use=g.flag_info(following,0)[0];group=(op>>3)&7
+        if live[following]or live[pc]!=use or use not in (1,64):continue
+        if use==1 and group in (4,5,6):continue # AVR logical ops retain C.
+        fused[pc]=following
+    fused_consumers=set(fused.values())
     text=['/* Offline AVR instruction templates; no runtime opcode decoder. */','#include <avr/io.h>', '.section .text.wolf_native,"ax",@progbits','.global WolfNativeAsm','.type WolfNativeAsm,@function','WolfNativeAsm:']
     saved=list(range(2,18))+[28,29]
     text += [f'push r{r}' for r in saved]
@@ -290,9 +308,18 @@ def generate():
     text += ['clr r1']+[f'pop r{r}' for r in reversed(saved)]+['ret','.size WolfNativeAsm,.-WolfNativeAsm']
     ordered=sorted(instructions)
     for index,pc in enumerate(ordered):
+        if pc in fused_consumers:continue
         text += [f'.global {label(pc)}',f'{label(pc)}:']
         if pc in (0x0ea0,0x0f0b,0x54b6):
             text.append('jmp '+{0x0ea0:'wolf_emit',0x0f0b:'wolf_clear',0x54b6:'wolf_heal'}[pc]);continue
+        if pc in fused:
+            following=fused[pc];condition,kind=branch_ops[ROM[following]]
+            opposite={'ne':'eq','eq':'ne','cc':'cs','cs':'cc'}[condition]
+            text+=Emitter(pc,0).emit()+[f'.global {label(following)}',f'{label(following)}:',f'br{opposite} .Lfused_{pc:04x}']
+            text+=['ret'if kind=='ret'else f'jmp {label(instructions[following]["targets"][0])}',f'.Lfused_{pc:04x}:']
+            next_pc=instructions[following]['next']
+            if index+2==len(ordered)or ordered[index+2]!=next_pc:text.append(f'jmp {label(next_pc)}')
+            continue
         text += Emitter(pc,live[pc]).emit()
         # Sorted source addresses are also native fall-through addresses.
         i=instructions[pc]
@@ -316,7 +343,7 @@ def generate():
     api=['extern void WolfNativeAsm(uint8_t);']+[f'static void n_{pc:04x}(void){{WolfNativeAsm({i});}}' for i,pc in enumerate(PUBLIC)]
     (OUT/'game_api.inc').write_text('\n'.join(api)+'\n')
     data=['.section .progmem.wolf_rom,"a",@progbits']
-    regions=[('wolf_stage_tables',0x8000,0xa400),('wolf_effect_tables',0x5200,0x5a00)]+[(f'wolf_rom_{p:04x}',p,p+256) for p in (0xb00,0xe00,0x1400,0x1800,0x1c00,0x2000,0x2300,0x2500,0x2b00)]
+    regions=[('wolf_stage_tables',0x8000,0xaa00),('wolf_effect_tables',0x5200,0x5a00)]+[(f'wolf_rom_{p:04x}',p,p+256) for p in (0xb00,0xe00,0x1400,0x1800,0x1c00,0x2000,0x2300,0x2500,0x2b00)]
     for name,start,end in regions:
         data += [f'.global {name}',f'{name}:']
         for at in range(start,end,32):data.append('.byte '+','.join(map(str,ROM[at:min(at+32,end)])))
@@ -325,5 +352,5 @@ def generate():
         for at in range(0,len(values),32):data.append('.byte '+','.join(map(str,values[at:at+32])))
     data += ['.global wolf_atlas_pages','wolf_atlas_pages:','.word '+','.join(str(0xa140+(i//3)*512+(i%3)*64) for i in range(96))]
     (OUT/'game_avr_data.s').write_text('\n'.join(data)+'\n')
-    print('AVR source instructions',len(instructions),'assembly lines',len(text))
+    print('AVR source instructions',len(instructions),'assembly lines',len(text),'fused conditions',len(fused))
 if __name__=='__main__':generate()

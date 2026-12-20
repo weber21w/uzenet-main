@@ -26,6 +26,26 @@ def put(e,offset,values):
     data=bytes(values)
     for at in range(0,len(data),128):e.api.command('WRITE_MEM SRAM '+str((e.sym['wolf_game']+offset+at)&4095)+' '+' '.join(map(str,data[at:at+128])))
 
+def enter_ambush(e,variant,players=1,stage=1):
+    """Use a completed-mission fixture, then the real map/warning/entry path."""
+    a=e.api;sample=enter_stage(e,stage-1,players)
+    a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait();a.command('STEP_OUT');a.wait()
+    put(e,0x58,[stage,variant,0,0]);put(e,0x40,[1]);put(e,0x1f4,[1])
+    a.frames(90)
+    def card():return 0 if e.read('wolf_scene')else a.memory('SRAM',e.sym['old_dirty'],1)[0]
+    for expected in (14,15+stage-1,2+stage):
+        assert card()==expected,('Ambush route',variant,stage,expected,card())
+        e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0]);a.frames(90)
+        e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0]);a.frames(4)
+    assert card()==35,('Missing surprise-attack warning',variant,stage,card())
+    assert a.memory('SRAM',e.sym['wolf_game']+0x5a,1)==b'\1'
+    a.screenshot(e.folder/'warning.png')
+    e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0])
+    a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait()
+    e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0])
+    assert e.read('wolf_scene')and not e.read('wolf_error')
+    return sample
+
 def case(lib,stage,players,samples):
     e=Emulator(OUT/'campaign-avr'/f'{stage}-{players}');a=e.api
     try:
@@ -78,12 +98,12 @@ def case(lib,stage,players,samples):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--samples',type=int,default=480);p.add_argument('--jobs',type=int,default=1);p.add_argument('--output',default='campaign-avr-checks.json');p.add_argument('--stages',type=int,nargs='*',default=list(range(6)));args=p.parse_args()
-    compile_reference()
+    reference_path=compile_reference()._name
     def run_case(pair):
         stage,players=pair
         # Every worker gets its own ELF mapping: the host reference has
         # mutable global CPU/binding state and cannot share one CDLL.
-        path=OUT/f'campaign-reference-{stage}-{players}.so';shutil.copy2(OUT/'campaign-reference.so',path)
+        path=OUT/f'campaign-reference-{stage}-{players}.so';shutil.copy2(reference_path,path)
         lib=C.CDLL(str(path));lib.WolfGameInitStage.argtypes=[C.POINTER(Game),C.c_uint8]
         lib.WolfGameSample.argtypes=[C.POINTER(Game),C.POINTER(Input),C.c_uint8]
         return case(lib,stage,players,args.samples)

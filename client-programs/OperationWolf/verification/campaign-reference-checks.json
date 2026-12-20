@@ -1,0 +1,182 @@
+{
+  "status": "passed",
+  "scope": "Executed SMS source vs 30 Hz C reference for six missions; original quotas with resource refill fixtures",
+  "native_source_sha256": "f58092e7915a5f1c5e91b901cc2a179c7d0caca80a7e0a13644614368ee07c98",
+  "missions": [
+    {
+      "stage": 0,
+      "source_samples": 4352,
+      "original_quota_clear": true,
+      "resource_refill_fixture": true,
+      "phases": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "rescued": 0,
+      "escaped": 0
+    },
+    {
+      "stage": 1,
+      "source_samples": 6132,
+      "original_quota_clear": true,
+      "resource_refill_fixture": true,
+      "phases": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1,
+          0
+        ]
+      ],
+      "rescued": 0,
+      "escaped": 0
+    },
+    {
+      "stage": 2,
+      "source_samples": 3978,
+      "original_quota_clear": true,
+      "resource_refill_fixture": true,
+      "phases": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "rescued": 0,
+      "escaped": 0
+    },
+    {
+      "stage": 3,
+      "source_samples": 3156,
+      "original_quota_clear": true,
+      "resource_refill_fixture": true,
+      "phases": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "rescued": 0,
+      "escaped": 0
+    },
+    {
+      "stage": 4,
+      "source_samples": 5906,
+      "original_quota_clear": true,
+      "resource_refill_fixture": true,
+      "phases": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          2
+        ]
+      ],
+      "rescued": 3,
+      "escaped": 0
+    },
+    {
+      "stage": 5,
+      "source_samples": 6662,
+      "original_quota_clear": true,
+      "resource_refill_fixture": true,
+      "phases": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          1,
+          0,
+          0
+        ]
+      ],
+      "rescued": 0,
+      "escaped": 5
+    }
+  ],
+  "transitions": [
+    {
+      "from_stage": 0,
+      "to_stage": 1,
+      "rom_matched": true,
+      "post_entry_samples": 360,
+      "coop_resources_preserved": true
+    },
+    {
+      "from_stage": 1,
+      "to_stage": 2,
+      "rom_matched": true,
+      "post_entry_samples": 360,
+      "coop_resources_preserved": true
+    },
+    {
+      "from_stage": 2,
+      "to_stage": 3,
+      "rom_matched": true,
+      "post_entry_samples": 360,
+      "coop_resources_preserved": true
+    },
+    {
+      "from_stage": 3,
+      "to_stage": 4,
+      "rom_matched": true,
+      "post_entry_samples": 360,
+      "coop_resources_preserved": true
+    },
+    {
+      "from_stage": 4,
+      "to_stage": 5,
+      "rom_matched": true,
+      "post_entry_samples": 360,
+      "coop_resources_preserved": true
+    }
+  ]
+}
