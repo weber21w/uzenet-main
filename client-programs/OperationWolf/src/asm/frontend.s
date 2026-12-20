@@ -355,8 +355,8 @@ options_hud:
 	rjmp .L50
 	ldi r17,lo8(2)
 .L50:
-	ldi r20,lo8(__c.2813)
-	ldi r21,hi8(__c.2813)
+	ldi r20,lo8(__c.2815)
+	ldi r21,hi8(__c.2815)
 	ldi r22,0
 	movw r24,r28
 	call hud_text
@@ -373,8 +373,8 @@ options_hud:
 	mul r18,r25
 	add r21,r0
 	clr __zero_reg__
-	subi r20,lo8(-(names.2805))
-	sbci r21,hi8(-(names.2805))
+	subi r20,lo8(-(names.2807))
+	sbci r21,hi8(-(names.2807))
 	ldi r22,lo8(7)
 	movw r24,r28
 	call hud_text
@@ -383,8 +383,8 @@ options_hud:
 	rjmp .L51
 	ldi r17,lo8(2)
 .L51:
-	ldi r20,lo8(__c.2811)
-	ldi r21,hi8(__c.2811)
+	ldi r20,lo8(__c.2813)
+	ldi r21,hi8(__c.2813)
 	ldi r22,lo8(28)
 	movw r24,r28
 	call hud_text
@@ -401,13 +401,13 @@ options_hud:
 	mul r18,r25
 	add r21,r0
 	clr __zero_reg__
-	subi r20,lo8(-(names.2805))
-	sbci r21,hi8(-(names.2805))
+	subi r20,lo8(-(names.2807))
+	sbci r21,hi8(-(names.2807))
 	ldi r22,lo8(35)
 	movw r24,r28
 	call hud_text
-	ldi r20,lo8(__c.2818)
-	ldi r21,hi8(__c.2818)
+	ldi r20,lo8(__c.2820)
+	ldi r21,hi8(__c.2820)
 	ldi r22,lo8(56)
 	movw r24,r28
 	call hud_text
@@ -955,8 +955,7 @@ load_audio:
 	ldi r24,-40
 	cpc r17,r24
 	brne .L101
-	ldi r24,lo8(1)
-	sts wolf_audio_loaded,r24
+	call WolfAudioPrime
 	rjmp .L100
 .L102:
 	ldi r28,lo8(5)
@@ -992,6 +991,7 @@ show_card:
 .L__stack_usage = 11
 	mov r15,r24
 	sts video_ready,__zero_reg__
+	sts wolf_audio_loaded,__zero_reg__
 	sts wolf_scene,__zero_reg__
 	ldi r24,lo8(-8)
 	add r24,r15
@@ -1385,8 +1385,9 @@ show_card:
 	lds r25,input_write
 	sts input_read,r25
 	sts schedule_reset,r24
-	sts wolf_audio_ready,__zero_reg__
+	call WolfAudioPrime
 	lds r25,wolf_error
+	ldi r24,lo8(1)
 	cpse r25,__zero_reg__
 	ldi r24,0
 .L135:
@@ -1439,8 +1440,8 @@ hud:
 	st X+,__zero_reg__
 	dec r24
 	brne 0b
-	ldi r20,lo8(__c.2825)
-	ldi r21,hi8(__c.2825)
+	ldi r20,lo8(__c.2827)
+	ldi r21,hi8(__c.2827)
 	ldi r22,0
 	movw r24,r28
 	call hud_text
@@ -1529,8 +1530,8 @@ hud:
 	ldi r22,lo8(38)
 	movw r24,r28
 	call hud_aim
-	ldi r20,lo8(__c.2827)
-	ldi r21,hi8(__c.2827)
+	ldi r20,lo8(__c.2829)
+	ldi r21,hi8(__c.2829)
 	ldi r22,lo8(40)
 	movw r24,r28
 	call hud_text
@@ -1541,8 +1542,8 @@ hud:
 	cpi r24,lo8(3)
 	breq .+2
 	rjmp .L163
-	ldi r20,lo8(__c.2829)
-	ldi r21,hi8(__c.2829)
+	ldi r20,lo8(__c.2831)
+	ldi r21,hi8(__c.2831)
 	ldi r22,lo8(14)
 	movw r24,r28
 	call hud_text
@@ -1614,8 +1615,8 @@ hud:
 	lds r24,wolf_game+258
 	cpi r24,lo8(4)
 	brlo .L167
-	ldi r20,lo8(__c.2831)
-	ldi r21,hi8(__c.2831)
+	ldi r20,lo8(__c.2833)
+	ldi r21,hi8(__c.2833)
 	ldi r22,lo8(80)
 	movw r24,r28
 	call hud_text
@@ -1648,16 +1649,16 @@ hud:
 	lds r24,wolf_net_state
 	cpi r24,lo8(6)
 	breq .L178
-	ldi r20,lo8(__c.2837)
-	ldi r21,hi8(__c.2837)
+	ldi r20,lo8(__c.2839)
+	ldi r21,hi8(__c.2839)
 	rjmp .L170
 .L177:
-	ldi r20,lo8(__c.2833)
-	ldi r21,hi8(__c.2833)
-	rjmp .L170
-.L178:
 	ldi r20,lo8(__c.2835)
 	ldi r21,hi8(__c.2835)
+	rjmp .L170
+.L178:
+	ldi r20,lo8(__c.2837)
+	ldi r21,hi8(__c.2837)
 .L170:
 	ldi r22,lo8(66)
 	movw r24,r28
@@ -1674,8 +1675,8 @@ hud:
 	st X+,__zero_reg__
 	dec r24
 	brne 0b
-	ldi r20,lo8(__c.2839)
-	ldi r21,hi8(__c.2839)
+	ldi r20,lo8(__c.2841)
+	ldi r21,hi8(__c.2841)
 	ldi r22,lo8(38)
 	movw r24,r28
 	call hud_text
@@ -4018,8 +4019,8 @@ main:
 	call SpiRamInit
 	tst r24
 	breq .L596
-	ldi r22,lo8(__c.2639)
-	ldi r23,hi8(__c.2639)
+	ldi r22,lo8(__c.2641)
+	ldi r23,hi8(__c.2641)
 	ldi r24,lo8(work)
 	ldi r25,hi8(work)
 	call strcpy_P
@@ -4183,15 +4184,15 @@ main:
 	movw r28,r24
 	rjmp .L593
 	.size	main, .-main
-	.section	.progmem.data.__c.2818,"a",@progbits
-	.type	__c.2818, @object
-	.size	__c.2818, 22
-__c.2818:
+	.section	.progmem.data.__c.2820,"a",@progbits
+	.type	__c.2820, @object
+	.size	__c.2820, 22
+__c.2820:
 	.string	"START OR FIRE TO PLAY"
-	.section	.progmem.data.names.2805,"a",@progbits
-	.type	names.2805, @object
-	.size	names.2805, 60
-names.2805:
+	.section	.progmem.data.names.2807,"a",@progbits
+	.type	names.2807, @object
+	.size	names.2807, 60
+names.2807:
 	.ascii	"EXTRA SLOW"
 	.string	"SLOWEST"
 	.zero	2
@@ -4203,60 +4204,60 @@ names.2805:
 	.zero	3
 	.string	"FASTEST"
 	.zero	2
+	.section	.progmem.data.__c.2815,"a",@progbits
+	.type	__c.2815, @object
+	.size	__c.2815, 3
+__c.2815:
+	.string	"P1"
 	.section	.progmem.data.__c.2813,"a",@progbits
 	.type	__c.2813, @object
 	.size	__c.2813, 3
 __c.2813:
-	.string	"P1"
-	.section	.progmem.data.__c.2811,"a",@progbits
-	.type	__c.2811, @object
-	.size	__c.2811, 3
-__c.2811:
 	.string	"P2"
+	.section	.progmem.data.__c.2841,"a",@progbits
+	.type	__c.2841, @object
+	.size	__c.2841, 7
+__c.2841:
+	.string	"PAUSED"
 	.section	.progmem.data.__c.2839,"a",@progbits
 	.type	__c.2839, @object
-	.size	__c.2839, 7
+	.size	__c.2839, 5
 __c.2839:
-	.string	"PAUSED"
+	.string	"NETW"
 	.section	.progmem.data.__c.2837,"a",@progbits
 	.type	__c.2837, @object
 	.size	__c.2837, 5
 __c.2837:
-	.string	"NETW"
+	.string	"NETE"
 	.section	.progmem.data.__c.2835,"a",@progbits
 	.type	__c.2835, @object
 	.size	__c.2835, 5
 __c.2835:
-	.string	"NETE"
+	.string	"NETP"
 	.section	.progmem.data.__c.2833,"a",@progbits
 	.type	__c.2833, @object
-	.size	__c.2833, 5
+	.size	__c.2833, 3
 __c.2833:
-	.string	"NETP"
+	.string	"R0"
 	.section	.progmem.data.__c.2831,"a",@progbits
 	.type	__c.2831, @object
 	.size	__c.2831, 3
 __c.2831:
-	.string	"R0"
+	.string	"P2"
 	.section	.progmem.data.__c.2829,"a",@progbits
 	.type	__c.2829, @object
 	.size	__c.2829, 3
 __c.2829:
-	.string	"P2"
+	.string	"M0"
 	.section	.progmem.data.__c.2827,"a",@progbits
 	.type	__c.2827, @object
 	.size	__c.2827, 3
 __c.2827:
-	.string	"M0"
-	.section	.progmem.data.__c.2825,"a",@progbits
-	.type	__c.2825, @object
-	.size	__c.2825, 3
-__c.2825:
 	.string	"P1"
-	.section	.progmem.data.__c.2639,"a",@progbits
-	.type	__c.2639, @object
-	.size	__c.2639, 11
-__c.2639:
+	.section	.progmem.data.__c.2641,"a",@progbits
+	.type	__c.2641, @object
+	.size	__c.2641, 11
+__c.2641:
 	.string	"OPWOLF.UZE"
 	.section	.progmem.data.sprite_bits,"a",@progbits
 	.type	sprite_bits, @object

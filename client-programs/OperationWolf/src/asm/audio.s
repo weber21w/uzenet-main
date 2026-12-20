@@ -27,7 +27,23 @@ audio_sms_map:
  .byte 0,33,34,35,36,37,38,2,0,0,0,0,0,0,0,0
  .byte 6,1,10,11,1,4,5,24,28,17,14,15,23,26,25,29,26
 .section .text.wolf_audio,"ax",@progbits
-.global WolfAudioTick,WolfAudioPump,WolfAudioRequest,WolfAudioCommit,WolfAudioMusic
+.global WolfAudioTick,WolfAudioPump,WolfAudioRequest,WolfAudioCommit,WolfAudioMusic,WolfAudioPrime
+/* Foreground transition handoff. While SD graphics/audio load, loaded=0
+ * makes VSYNC mute without reading SPI or consuming stale prepared notes.
+ * Publish a complete quiet frame before re-enabling the 60 Hz consumer. */
+WolfAudioPrime:
+ ldi r26,lo8(wolf_audio_frame)
+ ldi r27,hi8(wolf_audio_frame)
+ ldi r24,16
+1:st X+,r1
+ dec r24
+ brne 1b
+ ldi r24,96
+ sts wolf_audio_frame+14,r24
+ ldi r24,1
+ sts wolf_audio_ready,r24
+ sts wolf_audio_loaded,r24
+ ret
 WolfAudioRequest:
  sts wolf_audio_request,r24
  ret
