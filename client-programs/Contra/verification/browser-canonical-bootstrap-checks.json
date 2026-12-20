@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "browser_uart_sha256": "0c1ced4ea76c4900fadebf3383edf3cfc7cad197d82d41cf7de6081bf0ed5c8a",
+  "cases": [
+    "offline probe is silent",
+    "authenticated pre-entry probe replies",
+    "repeated probes do not contaminate AT text",
+    "escape and current-baud bootstrap",
+    "digit 7 inside AT baud commands remains text",
+    "post-entry octet remains game data",
+    "Radio octet remains transparent data"
+  ]
+}

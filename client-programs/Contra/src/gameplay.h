@@ -47,9 +47,19 @@ typedef struct {
     uint8_t old_pad2,lives2,players;
     uint8_t extra_event,boss_phase,boss_timer,bridge_started[2],bridge_age[2],events;
     uint16_t rng;
+    /* Bank2 soldier generator; `generation` above is its countdown. */
+    uint8_t gen_routine,gen_screen,gen_count,gen_x,gen_y,scrolling;
+    /* Which actor holds each of the sixteen NES enemy slots: 1-7 enemies,
+     * 8-11 enemy shots, 12-13 bridges, 128+n an explosion's last n fields. */
+    uint8_t slots[16];
 } JungleGame;
 #pragma pack(pop)
 extern JungleGame jungle_game;
+#ifdef JUNGLE_HOST
+/* Reference checks substitute the NES values: $34 depends on idle CPU time,
+ * so no port can derive it from controller input alone. */
+extern uint8_t jungle_oracle,jungle_oracle_random,jungle_oracle_frame,jungle_oracle_scratch;
+#endif
 void JungleGameInit(void);
 void JungleGameTick(uint8_t pad);
 void JungleGameTickPair(uint8_t pad1,uint8_t pad2);

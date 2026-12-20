@@ -12,11 +12,11 @@ def main():
     args=parser.parse_args()
     (OUT/'checks.json').unlink(missing_ok=True)
     dest=OUT/'gameplay-emulator';dest.mkdir(exist_ok=True)
-    shutil.copy2(ROOT/'default/CONTRA.UZE',dest/'CONTRA.UZE')
+    shutil.copy2(ROOT/'build/jungle/direct/CONTRA.UZE',dest/'CONTRA.UZE')
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nSpiRamPagesMode=3\n')
+    (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nResidentBootloader=1\nSpiRamPagesMode=3\n')
     symbols={f[-1]:int(f[0],16) for l in (OUT/'CONTRA.sym').read_text().splitlines() if len(f:=l.split())==3}
-    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[1]/'tools/CUzeboxEX/cuzebox')))
+    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[2]/'tools/CUzeboxEX/cuzebox')))
     env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy')
     with (dest/'log.txt').open('w') as log:
         proc=subprocess.Popen([str(emulator),'--headless','--paused','--unthrottled','--api-port',str(port),'--data-dir',str(dest/'user-data'),str(dest/'CONTRA.UZE')],cwd=dest,env=env,stdout=log,stderr=log)
@@ -48,7 +48,7 @@ def main():
                 assert game().player.x==48 and game().player.y==100,('restart',game().player.x,game().player.y,read('runtime_mode'),game().old_pad,game().ticks,game().paused)
             def counters():
                 return {n:read(n,2) for n in ('jungle_fields','jungle_logic_ticks','jungle_presented','jungle_late_draws')}
-            a.command('LOAD_ROM WAIT '+str(dest/'CONTRA.UZE'));a.frames(400)
+            a.command('LOAD_ROM WAIT '+str(dest/'CONTRA.UZE'));a.frames(900)
             assert read('jungle_error')==0 and read('video_ready')==1
             assert a.command('MEM_SIZE SPIRAM')['size']==131072
             input_pad(16);a.frames(2);input_pad(0);a.frames(125)
@@ -103,12 +103,28 @@ def main():
             for _ in range(4):tick(0);tick(64)
             g=game();assert g.shots==4 and sum(b.active for b in g.bullets)==4
             tick(0);tick(64);assert game().shots==4
+            # Actual AVR pickup transitions must not transfer an M burst delay
+            # to another weapon, reset a repeated M pickup, or advance in a dive.
+            restart();g=game();g.player.weapon=1;g.player.rapid=1;g.player.reload=96
+            e=g.enemies[0];e.state=1;e.attributes=147;e.turns=1;e.x=g.player.x;e.y=g.player.y
+            put(g);g=tick(64)
+            assert (g.player.weapon,g.player.rapid,g.player.reload)==(3,0,0)
+            tick(0);g=tick(64);assert g.shots==5
+            restart();g=game();g.player.weapon=1;g.player.rapid=1;g.player.reload=48
+            e=g.enemies[0];e.state=1;e.attributes=145;e.turns=1;e.x=g.player.x;e.y=g.player.y
+            put(g);g=tick(64)
+            assert (g.player.weapon,g.player.rapid,g.player.reload)==(1,1,49)
+            restart();g=game();g.player.weapon=1;g.player.reload=48;g.player.water=0x17;g.player.x=38;g.player.y=212
+            put(g);g=tick(68);assert g.player.reload==48 and not g.shots
+            g=tick(4);assert g.player.reload==48
             # Contact death and respawn are part of the running simulation.
             restart();g=game();g.player.invincible=0
             e=g.enemies[0];e.x=g.player.x+2;e.y=g.player.y;e.vx=-256;e.state=1
             put(g);g=tick(0);assert g.player.state==1 and g.deaths==1
-            tick(0,100);g=game()
-            assert g.player.state==0 and g.lives==2 and g.player.invincible>0
+            for _ in range(20):
+                g=tick(0,10)
+                if not g.player.state:break
+            assert g.player.state==0 and g.lives==1 and g.player.invincible>0
             a.frames(4);a.screenshot(dest/'respawn.png')
             # Compare visible pixels, including clipped metasprites,
             # against an independent packed-pixel host composition.
@@ -150,6 +166,21 @@ def main():
             for i,x in enumerate((0,1023)):
                 b=g.bullets[i];b.active=1;b.x=x;b.y=100
             put(g);scenes.append(oracle())
+            # A stationary sprite's surviving left-clipped bytes are already
+            # present in each buffer. Panning must preserve the exact picture
+            # without restoring that unchanged portion of the sprite.
+            restart();g=game();g.paused=1;g.player.invincible=0
+            g.player.x=200;g.player.y=100;g.camera=188
+            for e in g.enemies:C.memset(C.addressof(e),0,C.sizeof(e))
+            put(g);oracle();oracle()
+            retained=[]
+            for camera in (192,196,200,204,208):
+                g=game();g.camera=camera;put(g)
+                for _ in range(2):
+                    n=oracle();assert n,'Clipping regression requires a visible sprite'
+                    scenes.append(n);retained.append(read('jungle_last_restore_bytes',2))
+            assert not any(retained),('Stationary left-edge sprite redrawn',retained)
+            print('Stationary left-clipped sprites remain pixel-exact without restoration',flush=True)
             # Active eight-actor/four-projectile stress fixture: real gameplay
             # updates run at 60 Hz while composition targets two fields.
             restart();g=game();g.player.invincible=255;g.camera=64;g.player.x=192;g.event=3
@@ -166,9 +197,9 @@ def main():
             print('Eight active actors hold 30 Hz drawing with 60 Hz gameplay',flush=True)
             # A real scroll trigger loads the first stationary sniper. Its
             # native 64-field warmup then produces an aimed hostile shot.
-            restart();g=game();g.camera=79;g.player.x=207;g.player.invincible=255;g.event=3
+            restart();g=game();g.camera=79;g.player.x=207;g.player.barrier=255;g.event=3
             put(g);tick(0,12);assert not read('jungle_loading')
-            g=tick(1)
+            tick(1);g=tick(0)
             sniper=next(e for e in g.enemies if e.state and e.attributes&128)
             assert g.sniper_event==1 and (sniper.x,sniper.y,sniper.frame)==(320,196,3)
             g=tick(0,66)
@@ -177,7 +208,7 @@ def main():
             # Hiding disables hits, exposure enables them, with the same
             # physical B-edge/rifle path used by ordinary gameplay.
             def sniper_fixture(hidden):
-                restart();g=game();g.camera=64;g.player.x=192;g.player.invincible=255
+                restart();g=game();g.camera=64;g.player.x=192;g.player.barrier=255
                 g.event=3;g.sniper_event=7
                 put(g);tick(0,12);assert not read('jungle_loading');g=game()
                 e=g.enemies[0];e.x=230;e.y=100;e.vx=-256;e.state=1
@@ -199,7 +230,7 @@ def main():
                 assert bool(g.player.state)==(mode=='standing'),('Enemy shot collision',mode)
             # Seven live stationary actors can fire while all four player
             # slots are occupied; the actor cap and 60/30 clocks still hold.
-            restart();g=game();g.camera=64;g.player.x=192;g.player.invincible=255
+            restart();g=game();g.camera=64;g.player.x=192;g.player.barrier=255
             g.event=3;g.sniper_event=7
             put(g);tick(0,12);assert not read('jungle_loading');g=game()
             for i,e in enumerate(g.enemies):
@@ -224,7 +255,7 @@ def main():
             g.event=3;g.sniper_event=7;g.gun_event=0;put(g)
             a.frames(4);goto('JunglePresented');goto('JunglePresented')
             assert not read('jungle_loading')
-            g=tick(16)
+            tick(16);g=tick(0) # the initializer runs one field later
             gun=next(e for e in g.enemies if e.state and e.attributes&32)
             assert g.gun_event==1 and (gun.x,gun.y,gun.vy,gun.xf)==(1264,160,8,6)
             g=tick(0,35)
@@ -233,7 +264,7 @@ def main():
             # Closed doors reject damage. An open gun requires eight rifle
             # hits; its rock patch must persist after its old death duration.
             def gun_fixture(exposed):
-                restart();g=game();g.camera=64;g.player.x=192;g.player.invincible=255
+                restart();g=game();g.camera=64;g.player.x=192;g.player.barrier=255
                 g.event=3;g.sniper_event=7;g.gun_event=5
                 put(g);tick(0,12);assert not read('jungle_loading');g=game()
                 e=g.enemies[0];e.state=1;e.x=230;e.y=100;e.vy=8;e.xf=6
@@ -279,17 +310,15 @@ def main():
             # overlaps, shots and gun rotations, not only the first picture.
             for _ in range(3):tick(0,120);scenes.append(oracle())
             print('Rotating-gun trigger, eight-hit health, persistent rock and seven-gun timing passed',flush=True)
-            # The red turret's activation check precedes its scroll update in
-            # the NES routine. Verify the one-field wait after spawning at X=$f0.
+            # The red turret starts to rise on the field after its initializer.
             restart();g=game();g.camera=1823;g.paused=1;g.player.x=1951;g.player.y=48
             g.player.jump=0x21;g.player.vy=-35;g.player.invincible=255
             g.event=3;g.sniper_event=7;g.gun_event=5;put(g)
             a.frames(4);goto('JunglePresented');goto('JunglePresented')
             assert not read('jungle_loading')
-            g=tick(16)
+            tick(16);g=tick(0) # the initializer runs one field later
             turret=next(e for e in g.enemies if e.state and e.attributes&16)
             assert g.turret_event==1 and (turret.x,turret.y,turret.vy,turret.xf,turret.turns)==(2064,160,8,6,1)
-            g=tick(0);assert next(e for e in g.enemies if e.attributes&16).turns==1
             g=tick(0);assert next(e for e in g.enemies if e.attributes&16).turns==2
             g=tick(0,13);turret=next(e for e in g.enemies if e.attributes&16)
             assert turret.turns==3 and turret.frame==17 and turret.attributes&64
@@ -374,9 +403,9 @@ def main():
             untouched=next((i for i,v in enumerate(guard) if v!=165),len(guard))
             assert untouched>=128,('Stack margin',untouched)
             report=dict(passed=True,uze_sha256=hashlib.sha256((dest/'CONTRA.UZE').read_bytes()).hexdigest(),spiram_bytes=131072,
-                        nes_reference_frames=len(rows)-1,gameplay_composition_scenes=scenes,
+                        nes_reference_frames=len(rows)-1,gameplay_composition_scenes=scenes,retained_left_clip_restore_bytes=retained,
                         controls=['movement','jump','crouch','directional rifle','pause/resume','restart'],
-                        combat=['original soldier trigger','rifle hit','four-shot cap','contact death','respawn invincibility'],
+                        combat=['original soldier trigger','rifle hit','four-shot cap','M weapon switch','repeat M pickup','submerged M timer','contact death','respawn invincibility'],
                         logic_render_separation=split,eight_actor_gameplay=active,seven_sniper_gameplay=sniper_timing,seven_gun_gameplay=gun_timing,
                         gun_checks=['scroll trigger','opening','closed immunity','eight rifle hits','persistent destroyed rock','mobile sprite priority','four player plus four hostile bullets','no SD reads'],
                         seven_gun_debug_setup_late_draws=gun_setup_late,

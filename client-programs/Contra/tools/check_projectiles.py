@@ -1,14 +1,14 @@
 """Compare the scene compositor and verify interleaved projectile fields in AVR."""
-import ctypes as C,hashlib,json,os,re,shutil,socket,statistics,subprocess,time
+import argparse,ctypes as C,hashlib,json,os,re,shutil,socket,statistics,subprocess,time
 from pathlib import Path
 from emulator_api import Api
 from gameplay_types import Game
 R=Path(__file__).resolve().parents[1];O=R/'build/jungle'
-EXE=Path(os.environ.get('CUZEBOX',str(R.parents[1]/'tools/CUzeboxEX/cuzebox')))
+EXE=Path(os.environ.get('CUZEBOX',str(R.parents[2]/'tools/CUzeboxEX/cuzebox')))
 def run(rom,symbol_file,name,phases):
     sym={p[-1]:int(p[0],16) for line in symbol_file.read_text().splitlines() if len(p:=line.split())==3}
     d=O/('projectiles-'+name);d.mkdir(exist_ok=True);shutil.copy2(rom,d/'CONTRA.UZE')
-    (d/'config.cfg').write_text('RenderPath=3\nSpiRamPagesMode=3\nFrameRateLimiter=0\n')
+    (d/'config.cfg').write_text('RenderPath=3\nSpiRamPagesMode=3\nFrameRateLimiter=0\nResidentBootloader=1\n')
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
     log=(d/'log.txt').open('w')
     proc=subprocess.Popen([str(EXE),'--headless','--paused','--unthrottled','--api-port',str(port),'--data-dir',str(d/'user-data'),str(d/'CONTRA.UZE')],cwd=d,
@@ -29,7 +29,7 @@ def run(rom,symbol_file,name,phases):
             p=shot_snapshot();x=int.from_bytes(p[:2],'little');y=p[2];view=read('front_camera_world',2)//4
             assert 0<=x-view<64
             assert a.memory('SPIRAM',(read('video_high')+y)*256+view%192+x-view,1)==b'\0'
-        a.command('LOAD_ROM WAIT '+str(d/'CONTRA.UZE'));a.frames(400)
+        a.command('LOAD_ROM WAIT '+str(d/'CONTRA.UZE'));a.frames(900)
         a.command('SET_INPUT 0 8 65535');a.frames(2);a.command('SET_INPUT 0 0 65535');a.frames(125)
         goto('JunglePresented');g=game();g.paused=1;g.players=2;g.extra_event=10
         g.player.invincible=g.player2.invincible=0
@@ -60,7 +60,7 @@ def run(rom,symbol_file,name,phases):
         a.command('PROFILE CLEAR');a.command('PROFILE ON');a.frames(120);a.command('PROFILE OFF')
         labels=sorted((int(p[0],16),p[-1]) for line in symbol_file.read_text().splitlines() if len(p:=line.split())==3 and p[1] in ('t','T'))
         work_cycles=0;by_name={}
-        prefixes=('compose_','mark','background_restore','JungleBlit','Projectiles','JungleProjectile','SpiRam','spiram','write_stage_row','service_projectiles','__udivmodhi4')
+        prefixes=('renderer_','compose_','mark','background_restore','JungleBlit','Projectiles','JungleProjectile','SpiRam','spiram','write_stage_row','service_projectiles','__udivmodhi4')
         for (start,label),(end,_) in zip(labels,labels[1:]):
             if not label.startswith(prefixes):continue
             count=0
@@ -113,6 +113,7 @@ def run(rom,symbol_file,name,phases):
         except Exception:pass
         proc.terminate();proc.wait();log.close()
 def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--baseline',type=Path,default=O/'pre-assembly');args=parser.parse_args()
     # Index zero belongs exclusively to the overlay once pixels are composed.
     # Transparent sprite nibbles never reach the framebuffer through JungleBlit.
     assert all(v&15 and v>>4 for v in (O/'LEVEL.4BPP').read_bytes())
@@ -120,8 +121,8 @@ def main():
     data=(O/'JUNGLE.DAT').read_bytes()
     for sprite in json.loads((O/'assets.json').read_text())['sprites'][first:]:
         assert all(v&15 and v>>4 for v in data[sprite['address']:sprite['address']+sprite['bytes']])
-    current=run(R/'default/CONTRA.UZE',O/'CONTRA.sym','current',True)
-    baseline=O/'pre-projectile-phase'
+    current=run(R/'build/jungle/direct/CONTRA.UZE',O/'CONTRA.sym','current',True)
+    baseline=args.baseline
     previous=run(baseline/'CONTRA.UZE',baseline/'CONTRA.sym','baseline',False) if baseline.exists() else None
     report=dict(passed=True,uze_sha256=current['uze_sha256'],current=current,baseline=previous,palette_zero_reserved=True,hardware_tested=False)
     (O/'projectile-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))

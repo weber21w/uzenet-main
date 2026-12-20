@@ -1,7 +1,0 @@
-{
-  "passed": true,
-  "uze_sha256": "64135b46a7aced7e39ea0682324cd9e594d593f67fbdd58b52c58fe9f0b48b4b",
-  "bytes": 285408,
-  "original_rom_required": false,
-  "source_root": "/tmp/contra-build2-reproduction"
-}

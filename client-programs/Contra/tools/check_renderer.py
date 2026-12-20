@@ -23,11 +23,11 @@ def main():
     parser.add_argument('--soak-frames',type=int,default=0,help='Additional emulator frames with eight actors over the full camera path')
     args=parser.parse_args()
     dest=OUT/'emulator';dest.mkdir(exist_ok=True)
-    shutil.copy2(ROOT/'default/CONTRA.UZE',dest/'CONTRA.UZE')
+    shutil.copy2(ROOT/'build/jungle/direct/CONTRA.UZE',dest/'CONTRA.UZE')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nSpiRamPagesMode=3\n')
-    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[1]/'tools/CUzeboxEX/cuzebox')))
+    (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nResidentBootloader=1\nSpiRamPagesMode=3\n')
+    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[2]/'tools/CUzeboxEX/cuzebox')))
     env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy')
     symbols={f[-1]:int(f[0],16) for l in (OUT/'CONTRA.sym').read_text().splitlines() if len(f:=l.split())==3}
     with (dest/'log.txt').open('w') as log:
@@ -46,7 +46,7 @@ def main():
             def goto(name):
                 a.command('STEP_INTO');a.command(f'RUN_TO {symbols[name]//2}');a.wait()
             a.command('LOAD_ROM WAIT '+str(dest/'CONTRA.UZE'))
-            a.frames(400)
+            a.frames(900)
             state={n:read(n,2 if n in ('jungle_fields','jungle_presented') else 1) for n in
                    ('jungle_error','video_ready','video_misses','jungle_fields','jungle_presented','audio_underruns','pcm_underruns')}
             print(json.dumps(state),flush=True)
@@ -221,7 +221,7 @@ def main():
             guard=a.memory('SRAM',start,end-start)
             untouched=next((i for i,v in enumerate(guard) if v!=165),len(guard))
             assert untouched>=128,('Small stack margin',untouched)
-            report=dict(passed=True,uze_sha256=hashlib.sha256((ROOT/'default/CONTRA.UZE').read_bytes()).hexdigest(),
+            report=dict(passed=True,uze_sha256=hashlib.sha256((ROOT/'build/jungle/direct/CONTRA.UZE').read_bytes()).hexdigest(),
                         spiram_bytes=131072,composition_scenes=composed,
                         physical_lines=224,logical_rows=112,pixels_verified=28672,pixel_cycles=11,
                         line_cycles=1820,first_pixel_cycle=position,benchmarks=benchmarks,

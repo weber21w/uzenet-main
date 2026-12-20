@@ -63,7 +63,7 @@ def main():
         e=g.enemies[0];e.x=192;e.y=160;e.state=1;e.vy=8;e.frame=3;e.attributes=32|kind
         shots=[];aims=set()
         for r in [v for v in rows if v['type']==kind]:
-            g.camera=0;g.player=Player();g.player.x=r['px'];g.player.y=r['py'];g.player.invincible=255
+            g.camera=0;g.player=Player();g.player.x=r['px'];g.player.y=r['py'];g.player.barrier=255
             # Hold the native target at the same routine boundary without
             # exposing a test hook in firmware or changing the gun code.
             g.player.jump=0x81;g.player.vy=-35

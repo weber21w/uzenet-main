@@ -12,11 +12,11 @@ def main():
     args=parser.parse_args()
     (OUT/'network-raster-checks.json').unlink(missing_ok=True)
     dest=OUT/'raster-emulator';dest.mkdir(exist_ok=True)
-    shutil.copy2(ROOT/'default/CONTRA.UZE',dest/'CONTRA.UZE')
+    shutil.copy2(ROOT/'build/jungle/direct/CONTRA.UZE',dest/'CONTRA.UZE')
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nSpiRamPagesMode=3\n')
+    (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nResidentBootloader=1\nSpiRamPagesMode=3\n')
     symbols={f[-1]:int(f[0],16) for l in (OUT/'CONTRA.sym').read_text().splitlines() if len(f:=l.split())==3}
-    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[1]/'tools/CUzeboxEX/cuzebox')))
+    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[2]/'tools/CUzeboxEX/cuzebox')))
     env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy')
     with (dest/'log.txt').open('w') as log:
         proc=subprocess.Popen([str(emulator),'--headless','--paused','--unthrottled','--api-port',str(port),'--data-dir',str(dest/'user-data'),str(dest/'CONTRA.UZE')],cwd=dest,env=env,stdout=log,stderr=log)
@@ -48,7 +48,7 @@ def main():
                 assert game().player.x==48 and game().player.y==100,('restart',game().player.x,game().player.y,read('runtime_mode'),game().old_pad,game().ticks,game().paused)
             def counters():
                 return {n:read(n,2) for n in ('jungle_fields','jungle_logic_ticks','jungle_presented','jungle_late_draws')}
-            a.command('LOAD_ROM WAIT '+str(dest/'CONTRA.UZE'));a.frames(400)
+            a.command('LOAD_ROM WAIT '+str(dest/'CONTRA.UZE'));a.frames(900)
             assert read('jungle_error')==0 and read('video_ready')==1
             assert a.command('MEM_SIZE SPIRAM')['size']==131072
             input_pad(16);a.frames(2);input_pad(0);a.frames(125)

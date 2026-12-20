@@ -1,20 +1,20 @@
 {
   "passed": true,
   "full_jungle_clear": {
-    "ticks": 3453,
-    "deaths": 3,
-    "kills": 37,
+    "ticks": 3904,
+    "deaths": 0,
+    "kills": 11,
     "lives": [
-      3,
-      1
+      2,
+      2
     ],
     "players": [
-      3302,
-      3271
+      3392,
+      3392
     ]
   },
-  "controller_frames": 3456,
-  "route_sha256": "876e5e7c71ad404c5f967023fab828ab1933aa5e47a5f7d34233c93a8be422d2",
+  "controller_frames": 3912,
+  "route_sha256": "3693eb44af41aaa7d633b9effa060d9b4b1dab824085be0cf4b8ff8ccefbc46e",
   "coverage": [
     "separate input",
     "rifle ownership",

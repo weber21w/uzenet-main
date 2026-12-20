@@ -16,7 +16,7 @@ def verify(lib,game):
         shots=[];frames=[];collision_windows=set()
         for row in [v for v in rows if v['type']==kind]:
             game.camera=0;game.player=Player()
-            game.player.x=row['px'];game.player.y=row['py'];game.player.invincible=255
+            game.player.x=row['px'];game.player.y=row['py'];game.player.barrier=255
             for i in range(14):game.bullets[i]=Bullet()
             lib.JungleGameTick(0)
             actual=(e.turns+1,e.x,e.y,e.frame,e.timer,bool(e.attributes&64))
@@ -32,7 +32,7 @@ def verify(lib,game):
     # The two owners have independent limits: a full enemy pool must not
     # prevent four player shots, and neither side may overwrite the other.
     lib.JungleGameInit();game.event=3;game.sniper_event=7
-    game.player.invincible=255;game.player.x=48;game.player.y=100
+    game.player.barrier=255;game.player.x=48;game.player.y=100
     for b in game.bullets[10:]:b.active=2;b.x=200;b.y=100
     for _ in range(4):lib.JungleGameTick(0);lib.JungleGameTick(64)
     assert game.shots==4 and sum(b.active==1 for b in game.bullets)==4

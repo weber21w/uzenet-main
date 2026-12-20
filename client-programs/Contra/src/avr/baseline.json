@@ -1,0 +1,69 @@
+{
+  "compiler": "avr-gcc (GCC) 5.4.0",
+  "origins": {
+    "platform": {
+      "source": "/home/datastream/dev/uzebox-master/kernel/uzeboxCore.c",
+      "sha256": "01ab2ed100583c2f6d20f43b48a2d4b88d6f9f8ca149decc78a587c94af4dc6d"
+    },
+    "video_hooks": {
+      "source": "/home/datastream/dev/uzebox-master/kernel/uzeboxVideoEngine.c",
+      "sha256": "8f7309437d9fa9d7cb8543a0f26ad43e4ee921443ddf33206996a8fd063fdda3"
+    },
+    "filesystem": {
+      "source": "/home/datastream/dev/uzebox-master/kernel/petitfatfs/pff.c",
+      "sha256": "31b59c4eac4580ef29f416e2fe66a18f5a71ee8683fc6c28edbad17b8816bf17"
+    },
+    "sd_card": {
+      "source": "/home/datastream/dev/uzebox-master/kernel/petitfatfs/diskio.c",
+      "sha256": "10d8345dcddb01f504c1532869a6e9deebe3ae52bebc35b4875fe4fa83314851"
+    },
+    "gameplay": {
+      "source": "/home/datastream/dev/uzebox-master/demos/Contra/split/src/gameplay.c",
+      "sha256": "149099b730e1762702fe6a7ebfc73295510f74edce508d209bb5a786bbe6ae32"
+    },
+    "projectiles": {
+      "source": "/home/datastream/dev/uzebox-master/demos/Contra/src/projectiles.c",
+      "sha256": "ae18bd70ffc5e7f5ea6330eae2bbb86d47e89a66438f2d5b308bc22766ed28c6"
+    },
+    "audio": {
+      "source": "/home/datastream/dev/uzebox-master/demos/Contra/src/audio/2a03.c",
+      "sha256": "d35fa882a06d5551f543af9a75685a890c6d4919162c8742109ee062239f8b7b"
+    },
+    "runtime": {
+      "source": "/home/datastream/dev/uzebox-master/demos/Contra/src/jungle.c",
+      "sha256": "0ea80136735420d1b6b78272e38a670072689fdb2f5d0fd3097462a3ae3138d1"
+    },
+    "network": {
+      "source": "/home/datastream/dev/uzebox-master/demos/Contra/src/net/network.c",
+      "sha256": "2b3cacecc711ee2ddc76d5a1e67a7a79907951c2ca6dae61c684b130c09cf67c"
+    },
+    "bootstrap": {
+      "source": "/home/datastream/dev/uzebox-master/demos/Contra/src/net/shared/uzenet_boot_client.c",
+      "sha256": "f9ea1c3a533b7976ad045130c39f22a722acab11dd83e015166291d64674af0d"
+    },
+    "cache": {
+      "source": "/home/datastream/dev/uzebox-master/demos/Contra/src/background_cache.c",
+      "sha256": "e845d2eeb72c6ccc828763ba23c4a5e6b9eafef9ccea50b775bdb771656af7e9"
+    }
+  },
+  "assets": {
+    "assets.h": "aefd5c3f562f3fe4845e527e84489411866368d3118c4d790fcadfd3d4311be5",
+    "sprites.h": "1f8c58a9ffc6a4fa7c78f524721c4a1fdd482b042c49e5d5fda97541f7074f74",
+    "background.h": "5bf355a9d8504c8feac801bd40dcd7984ce4ef3c53837c434711c311104b8276",
+    "background_constants.inc": "c285bb1887326afd66432273c28df497a0df72e49b18196530e00bec28de32b6",
+    "gameplay_data.h": "ebf39cd6fe1c6f5d28eef21c202ffd91fab4834e70c3082ca475037c2cbdfdd8",
+    "pcm.h": "63d75eee7bb31414da5f4f56640de724ebebb8be765e9213a063a109568e24d4",
+    "levels.h": "8139ddf499d7c9067e6d843f7dfce1e55f40242c5c6ead67fc872da204ce113e",
+    "CONTRA.DAT": "c4558802db16f34258dfecffa8e16329045e7003c026cb15146a60ed5546d1b0"
+  },
+  "abi": {
+    "src/gameplay.h": "04f31aefdb91815ddcd8209daaac469a3988eaec921f4d13af93aae736dbc4bf",
+    "src/net/network.h": "83bf901aa75103ff017c9e0cc16eb6f7eb883c0ab0f41b03b8a75fcfb2edead6",
+    "src/net/shared/un_uart_avr.h": "3be7ebcec513e91d882dcd7c7c85063d8574ad60c8948bfc12593b6061a3c293",
+    "src/net/shared/un_minimal.h": "cd17aeb8c9dd42a456531bac0850d4a672584f57ec14e5c59fd6cc11779f5a95",
+    "src/net/shared/uzenet_boot_client.h": "42216a69cae318fcb4b5e01aebbc6b93a6224197dbfddce0fac7f53ed241290f",
+    "src/audio/2a03.h": "73abe3a36cfad40622366a59c785918796f5b9462cb5b68c1eb4d40cb54b33a2",
+    "src/font.h": "44779bc68480a9f216f3e8b81860d275b86d1bd981f55e09660be73c19db13f3"
+  },
+  "note": "Compiler-derived behavior baseline. Hand-tuned files are identified in their headers; C is a host-test reference only."
+}

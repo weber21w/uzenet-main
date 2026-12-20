@@ -1,0 +1,172 @@
+Assembly runtime provenance and notices
+======================================
+
+Compiler-derived modules preserve the build-2 behavior baseline.
+Hand-written: projectiles.s, renderer_mark.inc, background.s, scanout.s,
+transport/mixer assembly and the optimized framebuffer write loop.
+
+
+platform: /home/datastream/dev/uzebox-master/kernel/uzeboxCore.c
+/*
+ *  Uzebox Kernel
+ *  Copyright (C) 2008-2009 Alec Bourque
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ *  Uzebox is a reserved trade mark
+*/
+
+
+
+video_hooks: /home/datastream/dev/uzebox-master/kernel/uzeboxVideoEngine.c
+/*
+ *  Uzebox Kernel
+ *  Copyright (C) 2008-2009 Alec Bourque
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ *  Uzebox is a reserved trade mark
+*/
+
+
+
+filesystem: /home/datastream/dev/uzebox-master/kernel/petitfatfs/pff.c
+/*----------------------------------------------------------------------------/
+/  Petit FatFs - FAT file system module  R0.03a
+/-----------------------------------------------------------------------------/
+/
+/ Copyright (C) 2019, ChaN, all right reserved.
+/
+/ Petit FatFs module is an open source software. Redistribution and use of
+/ Petit FatFs in source and binary forms, with or without modification, are
+/ permitted provided that the following condition is met:
+/
+/ 1. Redistributions of source code must retain the above copyright notice,
+/    this condition and the following disclaimer.
+/
+/ This software is provided by the copyright holder and contributors "AS IS"
+/ and any warranties related to this software are DISCLAIMED.
+/ The copyright owner or contributors be NOT LIABLE for any damages caused
+/ by use of this software.
+/-----------------------------------------------------------------------------/
+/ Jun 15,'09  R0.01a  First release.
+/
+/ Dec 14,'09  R0.02   Added multiple code page support.
+/                     Added write funciton.
+/                     Changed stream read mode interface.
+/ Dec 07,'10  R0.02a  Added some configuration options.
+/                     Fixed fails to open objects with DBCS character.
+
+/ Jun 10,'14  R0.03   Separated out configuration options to pffconf.h.
+/                     Added _USE_LCC option.
+/                     Added _FS_FAT16 option.
+/
+/ Jan 30,'19  R0.03a  Supported stdint.h for C99 and later.
+/                     Removed _WORD_ACCESS option.
+/                     Changed prefix of configuration options, _ to PF_.
+/                     Added some code pages.
+/                     Removed some code pages actually not valid.
+/----------------------------------------------------------------------------*/
+
+
+
+sd_card: /home/datastream/dev/uzebox-master/kernel/petitfatfs/diskio.c
+/*-------------------------------------------------------------------------*/
+/* PFF - Low level disk control module for AVR            (C)ChaN, 2010    */
+/*-------------------------------------------------------------------------*/
+
+
+
+gameplay: /home/datastream/dev/uzebox-master/demos/Contra/src/gameplay.c
+The gameplay assembly and tables were refreshed from the maintained C reference
+for the recorded-movie fixes. These follow bank7's retained landing X velocity,
+capsule oscillator and bullet hitbox, bank0's weapon-box/item initialization,
+flight, landing and collision boxes, bank6's M burst timer and bullet lifecycle,
+and bank2's water entry/exit state and timers.
+The collision refresh uses bank7's pose-specific collision codes and inherited
+SBC carry for bullet X bounds. Initial drops use jump state; ordinary ledge-fall
+landings stop horizontal movement. The shared helper preserves the state ABI.
+The second-recording fixes retain collision sparks for six fields, use the
+scripted soldier initialization/enable sequence, and follow the bridge activation
+distance and section intervals. Water movement precedes the sprite motion lock.
+Other hand-tuned target modules were preserved. Normal builds remain assembly-only.
+/* First native Jungle slice, translated from the supplied US disassembly.
+ * References: bank7 player state/jump/ledge/collision routines, bank6 normal
+ * rifle velocities, bank2 scroll enemy triggers, bank0 soldier walk/ledge
+ * and sniper routines $8958-$8b48, bank7 quadrant aim and bullet velocities.
+ * Enemy scheduling and water exit are bounded first-pass implementations;
+ * this module does not claim full original-engine or TAS state parity.
+ */
+
+
+projectiles: /home/datastream/dev/uzebox-master/demos/Contra/src/projectiles.c
+/* Keep projectile dirt out of actor spans. Each buffer remembers the actual
+ * scene byte beneath each point, including sprites and opaque patches.
+ * Reverse restoration also handles several projectiles occupying one byte.
+ * GPL-3.0-or-later. */
+
+
+audio: /home/datastream/dev/uzebox-master/demos/Contra/src/audio/2a03.c
+
+
+runtime: /home/datastream/dev/uzebox-master/demos/Contra/src/jungle.c
+/* Native Jungle gameplay slice and optional renderer benchmark.
+ * GPL-3.0-or-later. Art and music are extracted from the user's ROM at build.
+ */
+
+
+network: /home/datastream/dev/uzebox-master/demos/Contra/src/net/network.c
+
+
+bootstrap: /home/datastream/dev/uzebox-master/demos/Contra/src/net/shared/uzenet_boot_client.c
+
+
+cache: /home/datastream/dev/uzebox-master/demos/Contra/src/background_cache.c
+/* Resident tile IDs for the 24-column circular Jungle window.
+ * Link after the aligned mixer buffers to avoid another SRAM alignment gap.
+ * GPL-3.0-or-later. */
+
+
+2026-12-17 drawing-deadline optimization
+--------------------------------------
+renderer_compose.inc and renderer_tile_cache.inc now match temporary opaque
+background tiles across object-list shifts. renderer_bake.inc restores the raw
+cache IDs before streaming. Previous opaque-prefix counts are saved as
+previous_baked_count; r2 holds the old prefix count with bit 7 selecting the
+new-mark pass. Mobile rows calculate sources after clipping. background.s uses
+the existing opaque sprite atlas and a bounded 1..256-byte restoration loop.
+The runtime actor helper reuses caller scratch registers after removal of its
+arithmetic helper calls. network.s unrolls the same wrapping state checksum.
+Gameplay, mixer and transport semantics remain the maintained baseline.
+
+Spread-shot maintenance
+-----------------------
+Gameplay assembly and gameplay_data.inc were explicitly regenerated from the
+host reference after correcting solo spread capacity and the NES spread
+velocity tables/fan order. baseline.json records the current source digest.
+The hand-written renderer, projectile overlay, audio and networking routines
+were retained. runtime.s additionally bounds window-loading arithmetic to
+recover flash space for these tables. Current qualification is recorded in
+build/jungle/spread-fixes-verification.json.

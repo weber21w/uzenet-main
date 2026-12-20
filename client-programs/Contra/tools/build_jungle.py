@@ -11,8 +11,17 @@ import zlib
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'build/jungle'
-UZEBOX=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))
+UZEBOX=Path(os.environ.get('UZEBOX_ROOT') or next(p for p in ROOT.parents if (p/'kernel/uzeboxCore.c').exists()))
 KERNEL=UZEBOX/'kernel'
+# Launcher and Jungle records precede Jungle's payload in the bundle.
+PAYLOAD_SECTOR=3*121                    # launcher, Jungle and Base records come first
+
+FLAGS=['-mmcu=atmega644','-Os','-g','-fno-common','-ffunction-sections','-fdata-sections','-DCONTRA_RELEASE='+'1',
+           '-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DVIDEO_MODE_PATH='+str(ROOT/'src/video'),
+           '-DINTRO_LOGO=0','-DNO_EEPROM_FORMAT=1','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1',
+           '-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=207','-DAUDIO_OUT_VSYNC_CYCLES=66',
+           '-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1',
+           '-I'+str(KERNEL),'-I'+str(ROOT/'src'),'-I'+str(ROOT/'src/net/shared'),'-I'+str(OUT)]
 
 
 def run(command,**kwargs):
@@ -21,6 +30,42 @@ def run(command,**kwargs):
         print(p.stdout+p.stderr)
         p.check_returncode()
     return p.stdout
+
+
+# Foreground code only: nothing here runs inside the cycle-counted video, SPI
+# RAM or UART slots, so a call may take one cycle less.
+SHORTEN=('gameplay','projectiles','audio','runtime','network','bootstrap','cache','bundle')
+def shorten_calls(flat,link,elf):
+    """Link once with every long call and jump labelled, then replace those that
+    reach their target with the two-byte form and link again."""
+    import re
+    pattern=re.compile(r'^([ \t]*)(call|jmp)([ \t]+)([^;\n]+)',re.M);n=0
+    labelled={}
+    for obj,text in flat.items():
+        def mark(m):
+            nonlocal n
+            before=''.join(text[:m.start()].rsplit('\n',4)[1:])
+            if re.search(r'\.\+[4-9]',before):return m[0]  # a skip counts these bytes
+            n+=1
+            return f'shorten_{n}:\n{m[0]}'
+        labelled[obj]=pattern.sub(mark,text)
+    def assemble(texts):
+        for obj,text in texts.items():
+            s=obj.with_suffix('.short.s');s.write_text(text)
+            run(['avr-gcc','-mmcu=atmega644','-c',s,'-o',obj])
+        link()
+    assemble(labelled)
+    near=set()
+    places={}
+    for line in run(['avr-nm',elf]).splitlines():
+        address,name=line.split()[0],line.split()[-1]
+        if name.startswith('shorten_'):places[int(address,16)]=int(name[8:])
+    for m in re.finditer(r'^\s*([0-9a-f]+):\t[0-9a-f ]+\t(?:call|jmp)\t0x([0-9a-f]+)',run(['avr-objdump','-d',elf]),re.M):
+        at,to=int(m[1],16),int(m[2],16)
+        if at in places and abs(to-at)<4000:near.add(places[at])
+    assemble({obj:re.sub(r'shorten_(\d+):\n([ \t]*)(call|jmp)\b',
+        lambda m:m[2]+({'call':'rcall','jmp':'rjmp'}[m[3]] if int(m[1]) in near else m[3]),text) for obj,text in labelled.items()})
+    print('short calls and jumps',len(near),'of',n)
 
 
 def main():
@@ -54,26 +99,34 @@ def main():
     assert kernel.count(exit_code)==1
     kernel=kernel.replace(exit_code,'\tpop ZL\n\tori ZL,0x80\n\trjmp .Lcontra_sync_flags\nsync_end:\n\tcall NetworkUartBlank\n\tpop ZL\n.Lcontra_sync_flags:\n\tout _SFR_IO_ADDR(SREG),ZL')
     (OUT/'uzeboxVideoEngineCore.s').write_text(kernel)
-    flags=['-mmcu=atmega644','-Os','-g','-fno-common','-ffunction-sections','-fdata-sections','-DCONTRA_RELEASE='+str(int(args.release)),
-           '-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DVIDEO_MODE_PATH='+str(ROOT/'src/video'),
-           '-DINTRO_LOGO=0','-DNO_EEPROM_FORMAT=1','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1',
-           '-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=207','-DAUDIO_OUT_VSYNC_CYCLES=66',
-           '-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1',
-           '-I'+str(KERNEL),'-I'+str(ROOT/'src'),'-I'+str(ROOT/'src/net/shared'),'-I'+str(OUT)]
-    sources=[OUT/'uzeboxVideoEngineCore.s',KERNEL/'uzeboxCore.c',KERNEL/'uzeboxVideoEngine.c',
-             KERNEL/'petitfatfs/pff.c',KERNEL/'petitfatfs/diskio.c',
-             ROOT/'src/gameplay.c',ROOT/'src/projectiles.c',ROOT/'src/background.s',ROOT/'src/spiram.s',ROOT/'src/audio/2a03.c',ROOT/'src/audio/2a03_inline.s',ROOT/'src/jungle.c']
-    sources += [ROOT/'src/net/network.c',ROOT/'src/net/transport_uart.S',ROOT/'src/net/shared/un_minimal_avr.S',ROOT/'src/net/shared/uzenet_boot_client.c']
-    sources += [ROOT/'src/background_cache.c']
-    objects=[]
+    # Every target translation unit is AVR assembly. The C files are retained
+    # solely as host oracles and for the explicit export maintenance tool.
+    baseline=json.loads((ROOT/'src/avr/baseline.json').read_text())
+    for name,digest in baseline['assets'].items():
+        assert hashlib.sha256((OUT/name).read_bytes()).hexdigest()==digest,('Assembly tables need updating for asset change',name)
+    for name,digest in baseline['abi'].items():
+        assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest()==digest,('Assembly ABI needs updating',name)
+    identity=json.loads((ROOT/'official-rom.json').read_text())
+    marker=b'UZROMID1'+identity['room_rom_id'].encode()+struct.pack('<I',identity['build'])
+    (OUT/'rom_identity.inc').write_text('.byte '+','.join(map(str,marker))+'\n')
+    (OUT/'network_identity.inc').write_text('.byte '+','.join(map(str,compatibility))+'\n')
+    a=ROOT/'src/avr'
+    sources=[OUT/'uzeboxVideoEngineCore.s',a/'platform.s',a/'video_hooks.s',a/'gameplay.s',a/'projectiles.s',ROOT/'src/background.s',ROOT/'src/spiram.s',a/'audio.s',
+             ROOT/'src/audio/2a03_inline.s',a/'runtime.s',a/'network.s',ROOT/'src/net/transport_uart.S',
+             ROOT/'src/net/shared/un_minimal_avr.S',a/'bootstrap.s',a/'cache.s',a/'bundle.s']
+    assert all(source.suffix.lower()=='.s' for source in sources)
+    objects=[];flat={}
+    assembly_inputs=[]
     for i,s in enumerate(sources):
         obj=OUT/f'{i}-{s.stem}.o';objects.append(obj)
-        extra=['-x','assembler-with-cpp'] if s.suffix.lower()=='.s' else ['-std=gnu99','-Wall','-Wextra']
-        if s.name=='gameplay.c':extra+=['-fno-tree-forwprop']
-        if s.name=='jungle.c':extra+=['-O2']
-        messages=run(['avr-gcc',*flags,*extra,'-c',s,'-o',obj])
+        extra=['-x','assembler-with-cpp']
+        messages=run(['avr-gcc',*FLAGS,*extra,'-c',s,'-o',obj])
+        if s.parent==a and s.stem in SHORTEN:flat[obj]=run(['avr-gcc',*FLAGS,*extra,'-E',s])
+        assembly_inputs.append(dict(source=str(s.relative_to(ROOT)),language='AVR assembly',source_sha256=hashlib.sha256(s.read_bytes()).hexdigest()))
     elf=OUT/'CONTRA.elf'
-    run(['avr-gcc','-mmcu=atmega644','-Wl,--gc-sections,-Map='+str(OUT/'CONTRA.map'),*objects,'-o',elf])
+    link=lambda:run(['avr-gcc','-mmcu=atmega644','-Wl,--gc-sections,-Map='+str(OUT/'CONTRA.map'),
+         f'-Wl,--defsym=bundle_this_record=1,--defsym=bundle_level_sector={PAYLOAD_SECTOR},--defsym=bundle_level_sectors={-(-(OUT/"JUNGLE.DAT").stat().st_size//512)}',*objects,'-o',elf])
+    shorten_calls(flat,link,elf)
     (OUT/'CONTRA.sym').write_text(run(['avr-nm','-n',elf]))
     run(['avr-objcopy','-O','ihex','-R','.eeprom',elf,OUT/'CONTRA.hex'])
     run(['avr-objcopy','-O','binary','-R','.eeprom',elf,OUT/'CONTRA.bin'])
@@ -83,35 +136,19 @@ def main():
     sram=sections.get('.data',0)+sections.get('.bss',0)
     assert flash<=61440,flash
     assert sram<3800,('Insufficient stack reserve',sram)
-    metadata=OUT/'gameinfo.properties'
-    metadata.write_text('name=Contra Jungle 128x112\nauthor=Lee Weber\nyear=2026\nspiram=2\ndesc=Jungle gameplay slice\ndependency=CONTRA.DAT\n')
-    packrom=Path(os.environ.get('PACKROM',str(UZEBOX/'tools/packrom/packrom')))
-    log=run([packrom,'CONTRA.hex','CONTRA.UZE',metadata.name],cwd=OUT)
-    (OUT/'packrom.log').write_text(log)
-    uze=(OUT/'CONTRA.UZE').read_bytes();payload=(OUT/'CONTRA.DAT').read_bytes()
-    assert uze[61952:]==payload
-    assert len(uze)==61952+len(payload)
-    assert uze[:6]==b'UZEBOX'
     program=(OUT/'CONTRA.bin').read_bytes()
     identity=json.loads((ROOT/'official-rom.json').read_text())
     marker=b'UZROMID1'+identity['room_rom_id'].encode()+struct.pack('<I',identity['build'])
     assert program.count(b'UZROMID1')==1 and marker in program,'ROM identity differs from official-rom.json'
-    assert uze[512:512+len(program)]==program
-    assert uze[512+len(program):61952]==b'\xff'*(61440-len(program))
-    assert struct.unpack_from('<I',uze,8)[0]==len(program)
-    assert struct.unpack_from('<I',uze,334)[0]==zlib.crc32(program)&0xffffffff
-    assert struct.unpack_from('<I',uze,405)[0]==len(payload)
-    target=ROOT/'default/CONTRA.UZE'
-    shutil.copy2(OUT/'CONTRA.UZE',target)
     record=dict(flash_bytes=flash,sram_bytes=sram,stack_budget=4096-sram,
-                asset_bytes=len(payload),spiram_bytes=131072,spiram_loaded_bytes=(OUT/'JUNGLE.DAT').stat().st_size,
-                spiram_free_bytes=131072-max((OUT/'JUNGLE.DAT').stat().st_size,max(s['spiram_peak'] for s in json.loads((OUT/'stages.json').read_text())['stages'])),full_level_screens=13,levels_in_package=8,dependency_offset=61952,
-                uze_bytes=len(uze),uze_sha256=hashlib.sha256(uze).hexdigest(),
+                spiram_bytes=131072,spiram_loaded_bytes=(OUT/'JUNGLE.DAT').stat().st_size,
+                spiram_free_bytes=131072-max((OUT/'JUNGLE.DAT').stat().st_size,max(s['spiram_peak'] for s in json.loads((OUT/'stages.json').read_text())['stages'])),full_level_screens=13,payload_sector=PAYLOAD_SECTOR,
                 source_mixer='../Zelda3/2a03.c + 2a03_inline.s; fixed-cycle PCM percussion voice added',
-                package_verified=True,hardware_tested=False)
+                runtime_language='AVR assembly',c_translation_units=0,hardware_tested=False)
     (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n')
+    (OUT/'assembly-inputs.json').write_text(json.dumps(dict(program_sha256=hashlib.sha256(program).hexdigest(),c_translation_units=0,translation_units=assembly_inputs),indent=2)+'\n')
     print(json.dumps(record,indent=2))
-    print(target)
+    return record
 
 
 if __name__=='__main__':main()

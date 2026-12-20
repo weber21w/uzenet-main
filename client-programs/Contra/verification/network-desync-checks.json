@@ -1,4 +1,11 @@
 {
+  "input_route": "/home/datastream/dev/uzebox-master/demos/Contra/split/build/jungle/jungle-coop-route.json",
+  "require_full_clear": false,
+  "minimum_stream_lead_columns": [
+    15,
+    15
+  ],
+  "stream_underflows": [],
   "passed": true,
   "matched_game_steps": 200,
   "steps": [
@@ -9,44 +16,44 @@
   "steady": [
     {
       "30": {
-        "jungle_fields": 419,
+        "jungle_fields": 195,
         "jungle_presented": 15,
         "jungle_late_draws": 0
       },
       "60": {
-        "jungle_fields": 449,
+        "jungle_fields": 225,
         "jungle_presented": 30,
         "jungle_late_draws": 0
       },
       "90": {
-        "jungle_fields": 481,
+        "jungle_fields": 257,
         "jungle_presented": 46,
         "jungle_late_draws": 0
       },
       "200": {
-        "jungle_fields": 609,
+        "jungle_fields": 385,
         "jungle_presented": 110,
         "jungle_late_draws": 0
       }
     },
     {
       "30": {
-        "jungle_fields": 419,
+        "jungle_fields": 195,
         "jungle_presented": 15,
         "jungle_late_draws": 0
       },
       "60": {
-        "jungle_fields": 449,
+        "jungle_fields": 225,
         "jungle_presented": 30,
         "jungle_late_draws": 0
       },
       "90": {
-        "jungle_fields": 480,
+        "jungle_fields": 256,
         "jungle_presented": 46,
         "jungle_late_draws": 0
       },
       "200": {
-        "jungle_fields": 606,
+        "jungle_fields": 382,
         "jungle_presented": 109,
         "jungle_late_draws": 0
       }
@@ -57,7 +64,7 @@
       "audio_underruns": 0,
       "pcm_underruns": 0,
       "video_misses": 0,
-      "jungle_fields": 879,
+      "jungle_fields": 655,
       "jungle_presented": 141,
       "jungle_late_draws": 0
     },
@@ -65,7 +72,7 @@
       "audio_underruns": 0,
       "pcm_underruns": 0,
       "video_misses": 0,
-      "jungle_fields": 879,
+      "jungle_fields": 655,
       "jungle_presented": 141,
       "jungle_late_draws": 0
     }
@@ -98,20 +105,20 @@
   ],
   "final_game": [
     {
-      "camera": 90,
+      "camera": 41,
       "boss_phase": 0,
       "players": [
-        186,
-        218
+        185,
+        217
       ],
       "deaths": 0
     },
     {
-      "camera": 93,
+      "camera": 44,
       "boss_phase": 0,
       "players": [
-        189,
-        221
+        188,
+        220
       ],
       "deaths": 0
     }
@@ -139,26 +146,27 @@
   "stack": [
     {
       "ok": 1,
-      "minimum_sp": 4200,
-      "word_pc": 16075,
-      "cycle": 415150829,
-      "instructions": 252927196,
-      "sph_pairs": 1000,
-      "raw_minimum_sp": 4200,
-      "gap_bytes": 540
+      "minimum_sp": 4237,
+      "word_pc": 17137,
+      "cycle": 738126961,
+      "instructions": 253492074,
+      "sph_pairs": 2939,
+      "raw_minimum_sp": 4237,
+      "gap_bytes": 292
     },
     {
       "ok": 1,
-      "minimum_sp": 4200,
-      "word_pc": 16075,
-      "cycle": 389401469,
-      "instructions": 252941183,
-      "sph_pairs": 1022,
-      "raw_minimum_sp": 4200,
-      "gap_bytes": 540
+      "minimum_sp": 4237,
+      "word_pc": 17137,
+      "cycle": 738126961,
+      "instructions": 253483861,
+      "sph_pairs": 2979,
+      "raw_minimum_sp": 4237,
+      "gap_bytes": 292
     }
   ],
-  "uze_sha256": "64135b46a7aced7e39ea0682324cd9e594d593f67fbdd58b52c58fe9f0b48b4b",
+  "uze_sha256": "fd758dfd5e24ed62320a5b36facf1c3d82ef728441cee0abac9ca93ef64401c1",
   "hardware_tested": false,
+  "emulator_sha256": "d2791517dc4522cc9de3e67d002113d6e5f547a1ba3dcea0144490dc7b15398d",
   "backend": "Real ESP endpoint; in-process peer transport; actual AVR game and timed UART/PA7"
 }

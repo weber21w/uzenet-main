@@ -571,3 +571,16 @@ and from the repository root `node uzenet-browser/test_browser_chat_ui.js`
 (requires Playwright/Firefox; `CHAT_TEST_BROWSER` can select its executable,
 or set `CHAT_TEST_EDGE=1` to use installed Edge).
 
+
+### Cartridge bootstrap link probes (2026-12-20)
+
+Before PA7 game entry, an authenticated browser transport answers the standard
+raw `0x37` link probe with `0x38`. The binary probe does not enter the AT text
+buffer; digit 7 inside an AT command is preserved. UART v4 payloads and Radio
+retain their byte paths. This fixes Contra build 5 failing with NETWORK STOPPED /
+CHECK UNTOOL LINK before public matchmaking. `test_bootstrap_probe.py` covers
+offline silence, retries, AT/current-baud startup, game payloads and Radio.
+The deployed runtime was rebuilt from the exact published source: the baseline
+WASM reproduced byte for byte. Two public guest browser clients matched and
+entered Jungle through the shipping launcher, with movement/jumping observed.
+See `bootstrap-20261220-checks.json`; this is not a full-level timing test.

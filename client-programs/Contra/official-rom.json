@@ -1,12 +1,12 @@
 {
   "room_rom_id": "CONTRA01",
-  "build": 2,
-  "title": "Contra Jungle",
-  "version": "0.1.1",
+  "build": 5,
+  "title": "Contra",
+  "version": "0.3.1",
   "file_name": "CONTRA.UZE",
   "supersedes": {
     "id": 50,
-    "build": 1,
-    "sha256": "1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1"
+    "build": 4,
+    "sha256": "c041b9bbffd3097ef44f56968ca0c095aa3df0c6b9c3ca75fef6977b801dcf7b"
   }
 }

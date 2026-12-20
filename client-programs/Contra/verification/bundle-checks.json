@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "uze_sha256": "ca069f580b99d31a04d1830c48d6e86d4645a4883a0c22e0b8bcfd3c147d9642",
+  "runs": [
+    {
+      "choice": 0,
+      "fields_to_flash": 450,
+      "fields_to_play": 90,
+      "fields_to_return": 350,
+      "counters": {
+        "jungle_fields": 186,
+        "jungle_presented": 91,
+        "jungle_late_draws": 0,
+        "audio_underruns": 0,
+        "pcm_underruns": 0,
+        "video_misses": 0
+      }
+    },
+    {
+      "choice": 1,
+      "fields_to_flash": 290,
+      "fields_to_play": 130,
+      "fields_to_return": 350,
+      "counters": {
+        "jungle_fields": 180,
+        "jungle_presented": 88,
+        "jungle_late_draws": 0,
+        "audio_underruns": 0,
+        "pcm_underruns": 0,
+        "video_misses": 0
+      }
+    }
+  ],
+  "hardware_tested": false
+}

@@ -46,7 +46,15 @@
     "scanline-12-percent-v1",
     "timer1-sbi-cbi-flags-v1",
     "uzenet-stream-recovery-direct-proofs-v1",
-    "esp-at-packet-deadline-v1"
+    "esp-at-packet-deadline-v1",
+    "jumpnbump-native-server-arena-jb2-76",
+    "occupant-kills-kph-hud-v1",
+    "four-seat-dropin-rejoin-rj01-v1",
+    "browser-device-resume-60s-v1",
+    "application-gated-four-seat-admission-v1",
+    "pending-dropin-service-isolation-v1",
+    "bounded-gateway-udp-drain-v1",
+    "authenticated-pre-entry-link-ping-v1"
   ],
   "bootloader_sha256": "224ab9dd6e53102175b26394b24defce25204ad966578f381538f5d685f5900d",
   "sha256": {
@@ -74,7 +82,7 @@
     "cuzebox-nativebots.wasm": "61267291ab9fbdc78c171e520c82a286b9d68798fde400bc6cbb6ad85d84ea61",
     "cuzebox-jnb10.js": "c2365869da5a945a772a9a54e2d1bda7b022adef810a43d04392290f119c58de",
     "cuzebox-jnb10.wasm": "be9cc4e0a978b45f71b7dcf86249d06129948590e638656c6a7e908a3fa2210b",
-    "index.html": "ee87a29d675937ac278c56bf87930e0e15ec4405caeda500cdbc8518203e4cd7",
+    "index.html": "9515bb055a4f7f38269518f750de73e4ff4dfcc6a3d97fc1e8d3397d2c3f663d",
     "uzenet-audio47-20261207.js": "ce41fc8943f858fd3c1c1526119b0a7f78b8a8f7eae9f137a5057ecf0860c7bf",
     "cuzebox-audio47-20261207.js": "ff6b83bde059a4fff075c7c5007cf5a309a3a0289780784b408ba7c97089eec3",
     "cuzebox-audio47-20261207.wasm": "df3b721b4e29c25b6d062d161a0a4a559956f6b2e35eb0572ca0110192ec080e",
@@ -84,11 +92,27 @@
     "cuzebox-merged-20261208.js": "f9d72fe92cf6940cd27b35844aa34724da81d0084641c26a342667450d9ee808",
     "cuzebox-merged-20261208.wasm": "8bf60e310dc39d0df3e03be7f293ef82247015619d337d8cbeb7df2db27685ca",
     "source-base-73f53ac632c30fc0.tar.gz": "73f53ac632c30fc052fca4c2455cc6ead0cf9a0b4df7a89d723dec8812c816bb",
-    "uzenet-merged-20261208.js": "ce41fc8943f858fd3c1c1526119b0a7f78b8a8f7eae9f137a5057ecf0860c7bf"
+    "uzenet-merged-20261208.js": "ce41fc8943f858fd3c1c1526119b0a7f78b8a8f7eae9f137a5057ecf0860c7bf",
+    "source-jnb76-20261215.tar.gz": "1a753b387c678818d71bdf9ef36828dcf0d4276d8671027ff91cf18a5f5fbbf6",
+    "cuzebox-jnb76-20261215.wasm": "dbc0912d78f79de4b945e504139ac89bd00ae221b9e47b226163f0eed5b1c47a",
+    "cuzebox-jnb76-20261215.js": "87ddf65fc10fc69e14665d78f337b905a82e03fea9f5b431bfc1dff44c256274",
+    "uzenet-options-20261214.js": "3a70f4d500fb1e8c09bb6a37b02d33665a1927a7a338610e24030551984c772b",
+    "cuzebox-rejoin-20261215.js": "a2d971eb7b36e86a21457960fdf48fab5eacb0d89e5f48db2ad2f139707c6ccd",
+    "uzenet-rejoin-20261215.js": "a03cdfb9574087e75cef92e2f4c6b6ceee14cf7dd58b04b34eb6567060397186",
+    "cuzebox-rejoin-20261215.wasm": "dbc0912d78f79de4b945e504139ac89bd00ae221b9e47b226163f0eed5b1c47a",
+    "source-rejoin-20261215.tar.gz": "9f18c53053d892491d2b6a0230cedc68f12624bd869555f92083d9924085fdfe",
+    "cuzebox-uforace-2026121602.js": "961a7e5fd22939d84875989845a4d47ba6ce1a32d776a57834b71931c0059918",
+    "cuzebox-uforace-2026121602.wasm": "76368f8441d80b857df6dfb26724c610dc0fbf7f5fca6e6897cc049d8459ed54",
+    "source-uforace-2026121602.tar.gz": "dc893fe1c28e063fd104eba4651fe23ee27b981b1b4ffdf44ddd9c8ea6d9fa6b",
+    "cuzebox-bootstrap-20261220.wasm": "8025e37499eeaf09633a8bc1931c707856130a976938c438f29bcde98764a18e",
+    "cuzebox-bootstrap-20261220.js": "d0eb66fc818204c24cb3d7a0088897a7e9db4a5f31e49e7369c38a7ef5c381c8",
+    "contra-two-player-test.html": "4566373e88de617562f3a22480ff3886e0c4f4839624e87935cf180b1a05c98e",
+    "contra-bootstrap-test.html": "9515bb055a4f7f38269518f750de73e4ff4dfcc6a3d97fc1e8d3397d2c3f663d",
+    "source-bootstrap-20261220.tar.gz": "c2a4a601c7bd42eba7e45e50a38707356f50640b1afebef917d6be8f20f656cf"
   },
-  "active_browser": "cuzebox-merged-20261208.js",
-  "active_frontend": "uzenet-merged-20261208.js",
-  "release": "merged-20261208",
+  "active_browser": "cuzebox-bootstrap-20261220.js",
+  "active_frontend": "uzenet-status-20261216.js",
+  "release": "bootstrap-link-ping-20261220",
   "base_build_provenance": {
     "base_source_sha256": "8f7dba48bfe6608620c04ae735d4bc84621498902286ac772572b4ff44d89dd7",
     "base_wasm_reproduced_exactly": true,
@@ -107,7 +131,7 @@
       "main.c"
     ]
   },
-  "base_release": "audio47-20261207",
+  "base_release": "uforace-admission-2026121602",
   "retained_base_source": "source-base-73f53ac632c30fc0.tar.gz",
   "retained_features": [
     "uzenet-uart-v4",
@@ -157,5 +181,24 @@
     "sd-files.js",
     "uzenet-audio47-20261207.js",
     "uzenet.js"
-  ]
+  ],
+  "source_archive": "source-uforace-2026121602.tar.gz",
+  "deployment": {
+    "name": "boneshakers-rejoin-20261215",
+    "created_utc": "2026-12-15T03:28:50.834855+00:00",
+    "room_key": "RJ01",
+    "seat_reservation_seconds": 60,
+    "browser_credential_grace_seconds": 60,
+    "rom_sha256": "255b7e0a8115cd82e72502793f8478801385f2349b8003e4ffc0f7c529f612bb"
+  },
+  "bootstrap_fix": {
+    "changed_emulator_files": [
+      "browser_uart.inc"
+    ],
+    "baseline_wasm_reproduced_exactly": true,
+    "base_wasm_sha256": "76368f8441d80b857df6dfb26724c610dc0fbf7f5fca6e6897cc049d8459ed54",
+    "base_source_sha256": "dc893fe1c28e063fd104eba4651fe23ee27b981b1b4ffdf44ddd9c8ea6d9fa6b",
+    "emulator_only": true,
+    "rom_changed": false
+  }
 }
