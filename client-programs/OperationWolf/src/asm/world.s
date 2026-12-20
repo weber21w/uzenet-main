@@ -781,8 +781,8 @@ interval_event:
 	rjmp .L99
 .L103:
 	ldi r31,0
-	subi r30,lo8(-(counts.2144))
-	sbci r31,hi8(-(counts.2144))
+	subi r30,lo8(-(counts.2151))
+	sbci r31,hi8(-(counts.2151))
 /* #APP */
  ;  135 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/game.c" 1
 	lpm r30, Z
@@ -1518,8 +1518,8 @@ WolfGameRetry:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	ldi r18,lo8(reset.2247)
-	ldi r19,hi8(reset.2247)
+	ldi r18,lo8(reset.2254)
+	ldi r19,hi8(reset.2254)
 .L233:
 	movw r30,r18
 /* #APP */
@@ -1535,8 +1535,8 @@ WolfGameRetry:
 	st Z,__zero_reg__
 	subi r18,-2
 	sbci r19,-1
-	ldi r20,hi8(reset.2247+36)
-	cpi r18,lo8(reset.2247+36)
+	ldi r20,hi8(reset.2254+36)
+	cpi r18,lo8(reset.2254+36)
 	cpc r19,r20
 	brne .L233
 	sts wolf_game+6,__zero_reg__
@@ -1623,20 +1623,20 @@ WolfGameSample:
 	pop r28
 	ret
 	.size	WolfGameSample, .-WolfGameSample
-	.section	.progmem.data.counts.2144,"a",@progbits
-	.type	counts.2144, @object
-	.size	counts.2144, 6
-counts.2144:
+	.section	.progmem.data.counts.2151,"a",@progbits
+	.type	counts.2151, @object
+	.size	counts.2151, 6
+counts.2151:
 	.byte	37
 	.byte	36
 	.byte	36
 	.byte	34
 	.byte	16
 	.byte	16
-	.section	.progmem.data.reset.2247,"a",@progbits
-	.type	reset.2247, @object
-	.size	reset.2247, 36
-reset.2247:
+	.section	.progmem.data.reset.2254,"a",@progbits
+	.type	reset.2254, @object
+	.size	reset.2254, 36
+reset.2254:
 	.word	90
 	.word	96
 	.word	97

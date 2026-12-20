@@ -27,6 +27,11 @@ cutscene timers. Original single-player rules and co-op extensions remain
 separate.
 The original menu/options and random surprise-attack interlude remain unported.
 
+Every mission now starts with full life for both players, including reviving a
+defeated co-op player. This is a requested balance change. The original SMS
+partial recovery remains in the reference core for comparisons; enemy damage,
+ammunition, quotas and timing during a mission are unchanged.
+
 The release targets a fixed 30 pictures per second, with aiming and cursors
 at 60 Hz. Hash-matched reports in verification/ record the release's measured
 AVR-emulator budgets; build/port contains fresh local runs. Publication is
@@ -151,14 +156,23 @@ Start or fire on either port starts single-player using that controller.
 The other player joins with Start or fire. Each port independently accepts
 a SNES joypad or mouse, including mixed controller arrangements.
 
-Joypad: directions aim, B fires, A throws a grenade.
+Joypad: directions aim, B fires, A throws a grenade. Select during play cycles
+your own aim speed; holding it changes only once. A1 is the slower option,
+A2 is the unchanged default (the first/slowest original SMS profile), and
+A3..A6 are the other four original SMS profiles. Both players choose separately.
+The A number next to each player's resources shows their current setting.
+Mouse sensitivity changes with the same setting; A2 retains 1:1 motion and
+A1 preserves fractional motion at half sensitivity. Settings persist between
+missions in this session.
 Start pauses/resumes an active player's game. A new player's joining Start
 does not pause. Either active player may resume, including over Uzenet.
 Testing controls: X fills both life bars; Y starts the next mission fresh.
 After defeat, X retries the current mission. These also work over Uzenet.
 Mouse: movement aims, left fires, right throws a grenade.
 Hold both mouse buttons for half a second, then release before one second,
-to pause/resume. Shorter overlaps retain normal fire/grenade behavior.
+to pause/resume. Release after one second (before two) for Select. Hold for
+two seconds for the separate network command. Shorter overlaps retain normal
+fire/grenade behavior.
 White is player one; yellow is player two. After the result/fade, Start or a
 fresh fire press advances presentation. At CONTINUE PLAY, Start/fire accepts;
 grenade declines, with decline taking priority if both are pressed. The offer
@@ -166,9 +180,12 @@ expires after 512 confirmed 60 Hz inputs. Mission numbers identify the current
 stage. The prison camp must rescue at least one prisoner to advance; no rescue
 ends the game. Successful airport completion starts another campaign.
 
-Select starts Uzenet matchmaking using that port as the online controller.
-A detected mouse can do the same by holding both buttons for one second.
-Repeat Select or the mouse gesture to leave, including after NET ERROR.
+On the title, Start/fire chooses local play; the other player joins with
+Start/fire. Title Select chooses Uzenet using that controller, with visible
+waiting/error screens. Select cancels waiting or returns from an error.
+During play Select adjusts speed. Start+Select enters/leaves Uzenet from
+either joypad; a two-second mouse chord does the same. Speed changes never
+switch modes. Online settings travel with confirmed absolute aim inputs.
 NET WAIT / NET PLAY / NET ERROR show the connection state. Compatible custom
 UART-v4 module firmware, saved Wi-Fi/TLS settings and provisioning are needed.
 UART runs at 115200 baud with open-drain PA7 flow control.
@@ -381,18 +398,19 @@ Development controls (v0.3.0)
 SNES X refills both players' health during play. After defeat, X retries the
 current mission with fresh resources. SNES Y starts the next mission fresh,
 wrapping Airport to Communication Center. These testing shortcuts are enabled
-in this build and do not change the original mission rules when unused. They
+independently of the normal full-health mission starts. They
 work through confirmed Uzenet RUN inputs so both consoles apply the same action.
 Mouse buttons retain fire/grenade; use X/Y on a joypad or emulator mapping for
 debugging. Held X/Y trigger only once per press.
 
 The critical-health sound now uses the NES warning's slower 16-field cadence.
-SMS health, damage, attack and warning-timer state remain unchanged: its
+SMS in-mission damage, attack and warning-timer state remain unchanged: its
 original 8-tick critical warning requests would restart the NES effect twice
 as fast. Cursors disappear on defeat before the fade and defeat picture.
 
-The supplied SMS ROM remains the combat accuracy baseline. No difficulty or
-aim-assist adjustment is enabled. All six stage kernels remain incorporated.
+The supplied SMS ROM remains the combat accuracy baseline. Enemy damage and
+behavior are unchanged; full life between missions is the requested balance
+adjustment. No aim assist is enabled. All six stage kernels remain incorporated.
 Native foreground jumps/calls are shortened only within range; cycle-shaped
 video, sound and UART routines are excluded from this optimization.
 

@@ -1,10 +1,10 @@
 {
   "status": "passed",
-  "uze_sha256": "e6af1037f3a131a0495130cf9c6d016c0267242ce9e86bd47f313631e4b60e2e",
+  "uze_sha256": "f7143374390d1730496b93da6f6565e5d7c8b08b94cb6499401f1c77a9708100",
   "scope": "AVR decoder ABI unit fixtures; not hardware mouse validation",
-  "cases": 239,
+  "cases": 269,
   "sensitivity_profiles": 5,
   "both_port_aim_states": true,
   "mouse_motion_cases": 64,
-  "mouse_pause_and_network_chord_boundary_cases": 15
+  "mouse_pause_speed_and_network_chord_boundary_cases": 21
 }

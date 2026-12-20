@@ -37,7 +37,8 @@ def main():
   for col in (0,14):
    assert [tiles[28+col],tiles[56+col],tiles[32+col],tiles[60+col],tiles[35+col],tiles[63+col]]==[45,46,47,48,49,50]
   assert all(not any(font[c*64+56:c*64+64]) for c in tiles[56:84]),'Omitted HUD row is black'
-  assert list(tiles[52:54])==[23,2],'Mission number fits the visible HUD'
+  assert list(tiles[40:42])==[23,2],'Mission number fits the visible HUD'
+  assert list(tiles[38:40])==[11,3] and list(tiles[52:54])==[11,3],'Both aim speed indicators'
   assert all(not any(tiles[row*28+26:row*28+28]) for row in range(3)),'HUD content fits inside the playfield width'
   assert all(c not in (18,29,32) for c in tiles),'Enemy S/H/V labels removed'
   score=[11+ord(c)-ord('A') for c in 'SCORE']

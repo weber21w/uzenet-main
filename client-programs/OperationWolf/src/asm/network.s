@@ -409,28 +409,18 @@ WolfNetPoll:
 .global	WolfNetStep
 	.type	WolfNetStep, @function
 WolfNetStep:
-	push r12
-	push r13
 	push r14
 	push r15
 	push r16
 	push r17
 	push r28
 	push r29
-	in r28,__SP_L__
-	in r29,__SP_H__
-	sbiw r28,8
-	in __tmp_reg__,__SREG__
-	cli
-	out __SP_H__,r29
-	out __SREG__,__tmp_reg__
-	out __SP_L__,r28
 /* prologue: function */
-/* frame size = 8 */
-/* stack size = 16 */
-.L__stack_usage = 16
-	movw r12,r24
-	movw r14,r22
+/* frame size = 0 */
+/* stack size = 6 */
+.L__stack_usage = 6
+	movw r14,r24
+	movw r28,r22
 	movw r16,r20
 	movw r24,r20
 	call WolfNetPoll
@@ -439,18 +429,18 @@ WolfNetStep:
 	breq .L57
 	lds r24,wolf_net_state
 	cpi r24,lo8(5)
-	brne .L78
+	brne .L77
 .L57:
 	lds r24,pad
 	cpi r24,lo8(4)
 	breq .L59
 	cpi r24,lo8(5)
-	brne .L78
+	brne .L77
 	lds r24,consumed
 	tst r24
 	breq .L61
 .L59:
-	movw r18,r12
+	movw r18,r14
 	ldi r20,lo8(request)
 	ldi r21,hi8(request)
 	ldi r22,lo8(pad)
@@ -459,7 +449,7 @@ WolfNetStep:
 	ldi r25,hi8(wolf_serial)
 	call ump_exchange
 	tst r24
-	breq .L78
+	breq .L77
 	sts consumed,__zero_reg__
 	sts requested+1,r17
 	sts requested,r16
@@ -470,87 +460,71 @@ WolfNetStep:
 	ldi r24,lo8(wolf_serial)
 	ldi r25,hi8(wolf_serial)
 	call um_poll
-.L78:
+.L77:
 	ldi r17,0
 	rjmp .L58
 .L61:
 	lds r17,wolf_serial+40
 	cpse r17,__zero_reg__
-	rjmp .L78
-	lds r25,wolf_serial+3
-	lds r24,wolf_serial+4
-	lds r18,wolf_serial+5
-	lds r19,wolf_serial+6
-	cpse r25,__zero_reg__
-	rjmp .L62
-	cpse r24,__zero_reg__
+	rjmp .L77
+	lds r19,wolf_serial+3
+	lds r18,wolf_serial+4
+	lds r23,wolf_serial+5
+	lds r22,wolf_serial+6
+	cpse r19,__zero_reg__
 	rjmp .L62
 	cpse r18,__zero_reg__
 	rjmp .L62
-	cpse r19,__zero_reg__
+	cpse r23,__zero_reg__
 	rjmp .L62
-	ldi r24,lo8(72)
-	ldi r25,lo8(120)
+	cpse r22,__zero_reg__
+	rjmp .L62
+	ldi r18,lo8(72)
+	ldi r19,lo8(120)
 .L62:
-	ldi r20,lo8(-8)
-	add r20,r25
-	cpi r20,lo8(-23)
+	ldi r24,lo8(-8)
+	add r24,r19
+	cpi r24,lo8(-23)
 	brsh .L63
-	cpi r24,lo8(-127)
+	cpi r18,lo8(-127)
 	brsh .L63
-	mov r20,r18
-	andi r20,lo8(-64)
-	brne .L63
-	cpse r19,__zero_reg__
+	sbrc r23,7
 	rjmp .L63
-	std Y+1,r25
-	std Y+2,r24
-	std Y+3,r18
-	std Y+4,__zero_reg__
+	cpi r22,lo8(7)
+	brsh .L63
 	lds r25,wolf_serial+7
 	lds r24,wolf_serial+8
-	lds r18,wolf_serial+9
-	lds r19,wolf_serial+10
+	lds r21,wolf_serial+9
+	lds r20,wolf_serial+10
 	cpse r25,__zero_reg__
 	rjmp .L64
 	cpse r24,__zero_reg__
 	rjmp .L64
-	cpse r18,__zero_reg__
+	cpse r21,__zero_reg__
 	rjmp .L64
-	cpse r19,__zero_reg__
+	cpse r20,__zero_reg__
 	rjmp .L64
 	ldi r24,lo8(72)
 	ldi r25,lo8(-96)
 .L64:
-	ldi r20,lo8(-8)
-	add r20,r25
-	cpi r20,lo8(-23)
+	ldi r30,lo8(-8)
+	add r30,r25
+	cpi r30,lo8(-23)
 	brsh .L63
 	cpi r24,lo8(-127)
 	brsh .L63
-	mov r20,r18
-	andi r20,lo8(-64)
-	brne .L63
-	tst r19
-	breq .L65
-.L63:
-	ldi r24,lo8(8)
-	call fail
-	rjmp .L58
-.L65:
-	std Y+5,r25
-	std Y+6,r24
-	std Y+7,r18
-	std Y+8,__zero_reg__
-	ldi r24,lo8(8)
-	movw r30,r28
-	adiw r30,1
-	movw r26,r14
-	0:
-	ld r0,Z+
-	st X+,r0
-	dec r24
-	brne 0b
+	sbrc r21,7
+	rjmp .L63
+	cpi r20,lo8(7)
+	brsh .L63
+	st Y,r19
+	std Y+1,r18
+	std Y+2,r23
+	std Y+3,r22
+	std Y+4,r25
+	std Y+5,r24
+	std Y+6,r21
+	std Y+7,r20
 	ldi r24,lo8(1)
 	sts consumed,r24
 	lds r24,wolf_net_frame
@@ -559,23 +533,19 @@ WolfNetStep:
 	sts wolf_net_frame+1,r25
 	sts wolf_net_frame,r24
 	ldi r17,lo8(1)
+	rjmp .L58
+.L63:
+	ldi r24,lo8(8)
+	call fail
 .L58:
 	mov r24,r17
 /* epilogue start */
-	adiw r28,8
-	in __tmp_reg__,__SREG__
-	cli
-	out __SP_H__,r29
-	out __SREG__,__tmp_reg__
-	out __SP_L__,r28
 	pop r29
 	pop r28
 	pop r17
 	pop r16
 	pop r15
 	pop r14
-	pop r13
-	pop r12
 	ret
 	.size	WolfNetStep, .-WolfNetStep
 .global	wolf_net_frame

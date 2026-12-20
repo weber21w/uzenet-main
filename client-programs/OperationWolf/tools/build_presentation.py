@@ -171,7 +171,11 @@ def generate():
  add('statistics',im,['GUN 0000 HIT 0000 RATE 00','GRE 0000 HIT 0000 RATE 00','SCORE 0000000'],512,32)
  im=Image.new('RGB',(128,72));text(im,'GAME OVER',28,(255,255,0))
  add('game-over',im,['START OR FIRE TO CONTINUE'],2048,0)
- assert len(cards)==32
+ im=Image.new('RGB',(128,72));text(im,'UZENET',16,(255,255,0));text(im,'CONNECTING',34);text(im,'AND WAITING FOR P2',46)
+ add('uzenet-wait',im,['NET WAIT','SELECT TO CANCEL'],0,33)
+ im=Image.new('RGB',(128,72));text(im,'UZENET',16,(255,255,0));text(im,'CONNECTION FAILED',38)
+ add('uzenet-error',im,['NET ERROR','SELECT TO RETURN','CHECK NETWORK SETUP'],0,34)
+ assert len(cards)==34
  stream=bytearray();max_spans=0;max_bytes=0
  for frame in range(1,len(frames)):
   previous=frames[max(0,frame-2)];current=frames[frame];spans=0;size=0

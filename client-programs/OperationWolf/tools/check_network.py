@@ -11,11 +11,12 @@ import sys
 import time
 import subprocess
 from check import Emulator,ROOT,OUT,skip_presentation
+from check_game import Game
 
 def main():
     sdk=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))
     server=Path(os.environ.get('UZENET_SERVER_ROOT',str(sdk if (sdk/'uzenet-room').is_dir() else sdk.parent/'uzenet-master')))
-    ap=argparse.ArgumentParser();ap.add_argument('--samples',type=int,default=512);ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--server-root',type=Path,
+    ap=argparse.ArgumentParser();ap.add_argument('--samples',type=int,default=512);ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--output',default='network-checks.json');ap.add_argument('--server-root',type=Path,
         default=Path(os.environ.get('UZENET_SERVER_ROOT',str(server))));args=ap.parse_args()
     sys.path.insert(0,str(sdk/'tools/CUzeboxEX/tools'))
     from uzenet_local import LocalNetwork
@@ -28,10 +29,7 @@ def main():
             config=identity['config'];e=Emulator(config.parent,config.read_text(),realtime=True);emus.append(e)
             e.api.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));e.api.frames(500)
             e.write('wolf_test_override',1)
-            e.write('wolf_test_inputs',[96,64,4,0,160,64,0,0]);e.api.frames(8)
-            e.write('wolf_test_inputs',[96,64,0,0,160,64,0,0]);e.api.frames(4);skip_presentation(e)
-            while not e.read('wolf_scene'):e.api.frames(8)
-            e.api.frames(8)
+            e.write('wolf_test_inputs',[96,64,0,0,160,64,0,0])
         for i,e in enumerate(emus):
             values=[96,64,0,0,160,64,0,0];values[i*4+2]=8
             e.write('wolf_test_inputs',values);e.api.frames(2)
@@ -69,7 +67,7 @@ def main():
             for e in emus:e.api.frames(1)
             if all(e.read('wolf_scene')==1 for e in emus):break
         else:raise AssertionError('Confirmed intro bypass did not reach both peers')
-        targets={0:bytes([37,23,1,0]),1:bytes([219,111,3,0])}
+        targets={0:bytes([37,23,1,2]),1:bytes([219,111,3,6])}
         for e in emus:
             seat=e.read('wolf_net_local');controller=e.read('wolf_net_port')
             values=bytearray([96,64,0,0,160,64,0,0]);values[controller*4:controller*4+4]=targets[seat]
@@ -184,6 +182,21 @@ def main():
                             assert state==histories[1-i][frame],('Campaign desync',desired,frame,[(hex(j),x,y) for j,(x,y) in enumerate(zip(state,histories[1-i][frame])) if x!=y][:30])
                             matched.add(frame)
             return matched
+        def align_states():
+            for _ in range(16):
+                frames=[e.read('wolf_net_frame',2) for e in emus]
+                if frames[0]==frames[1]:
+                    states=[e.api.memory('SRAM',e.sym['wolf_game'],size) for e in emus]
+                    assert states[0]==states[1],('Unaligned campaign fixture state',frames)
+                    return
+                i=0 if frames[0]<frames[1] else 1;e=emus[i]
+                e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}');e.api.wait();finish_sample(e)
+            raise AssertionError('Could not align campaign fixture grants')
+        # Scanout observation can leave the peers on adjacent grants.
+        # Finish a confirmed update on each and align before mutating state.
+        for e,entry in zip(emus,entries):
+            e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entry//2}');e.api.wait();finish_sample(e)
+        align_states()
         # Seed a completed round at a committed tick on each console. The
         # confirmed Start event must reset both to an identical new round.
         for e in emus:
@@ -215,16 +228,6 @@ def main():
         report['confirmed_restart_fixture_state_matches']=len(restart_matches)
         report['confirmed_retry_presentation']=retry_cards
         campaign=[]
-        def align_states():
-            for _ in range(16):
-                frames=[e.read('wolf_net_frame',2) for e in emus]
-                if frames[0]==frames[1]:
-                    states=[e.api.memory('SRAM',e.sym['wolf_game'],size) for e in emus]
-                    assert states[0]==states[1],('Unaligned campaign fixture state',frames)
-                    return
-                i=0 if frames[0]<frames[1] else 1;e=emus[i]
-                e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}');e.api.wait();finish_sample(e)
-            raise AssertionError('Could not align campaign fixture grants')
         # Pause is a confirmed gameplay command. Grants, input, audio and
         # rendering continue while the complete simulation (including its
         # uncommitted halfstep) stays frozen. Either seat may resume it.
@@ -251,10 +254,14 @@ def main():
             campaign_input(False);matched_steps(12);align_states()
             for e in emus:
                 assert e.api.memory('SRAM',e.sym['wolf_game']+0x102,1)==bytes([stage])
-                for offset,value in ((0x40,1),(0x1f4,1),(0x14c,4)):
+                for offset,value in ((0x40,1),(0x1f4,1),(0x14c,4),(0x105,11),(0x106,5)):
                     e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
+                e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+Game.damage.offset)&4095} 11 27')
             matches,cards=advance_cards(stage+1)
             assert len(matches)>=8,('Mission advance did not synchronize',stage,len(matches))
+            for e in emus:
+                assert e.api.memory('SRAM',e.sym['wolf_game']+0x105,2)==bytes(2),'Online stage did not start with full life'
+                assert e.api.memory('SRAM',e.sym['wolf_game']+Game.damage.offset,2)==bytes(2),'Online stage did not revive both players'
             campaign.append({'from_stage':stage,'to_stage':stage+1,'matching_states':len(matches),'presentation_cards':cards})
             print('Uzenet campaign advanced to mission',stage+2,'with',len(matches),'matching states',flush=True)
         campaign_input(False);matched_steps(12);align_states()
@@ -263,8 +270,10 @@ def main():
                 e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
         matches,cards=advance_cards(0)
         assert len(matches)>=8,('Campaign replay did not synchronize',len(matches))
-        report['scope']='Six-mission native combat and confirmed campaign transitions; source accuracy checked separately'
+        report['scope']='Native first-stage combat and confirmed campaign transition fixtures; source accuracy checked separately'
         report['campaign_transitions']=campaign
+        report['title_online_selection_and_speed_metadata']=True
+        report['full_health_on_campaign_transitions']=True
         report['completed_campaign_replay_state_matches']=len(matches)
         report['confirmed_ending_and_replay_presentation']=cards
         # Debug commands travel through the same four-byte confirmed inputs.
@@ -275,7 +284,6 @@ def main():
             e.write('wolf_test_inputs',values)
         matches=matched_steps(32,1);assert len(matches)>=8,'Confirmed Y did not advance both peers'
         campaign_input(False);matched_steps(12);align_states()
-        from check_game import Game
         for e in emus:
             e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+Game.damage.offset)&4095} 10 14')
             port=e.read('wolf_net_port');values=[120,72,0,0,160,72,0,0]
@@ -294,11 +302,11 @@ def main():
         assert emus[1].read('wolf_net_error')==0
         report['missing_remote_input_stalls_simulation']=True
         for e in emus:
-            controller=e.read('wolf_net_port');values=[96,64,0,0,160,64,0,0];values[controller*4+2]=8
+            controller=e.read('wolf_net_port');values=[96,64,0,0,160,64,0,0];values[controller*4+2]=64
             e.write('wolf_test_inputs',values);e.api.frames(2)
             assert e.read('wolf_net_state')==0 and e.read('wolf_net_error')==0
         report['leave_discards_pending_exchange']=True
-        (OUT/'network-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
+        (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
     except BaseException:
         for i,e in enumerate(emus):
             try:

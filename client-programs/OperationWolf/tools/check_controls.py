@@ -1,0 +1,87 @@
+"""Aim preference, gesture and real AVR controller routing regressions."""
+import ctypes as C
+import hashlib,json,subprocess
+from check import Emulator,OUT,ROOT
+from check_campaign_avr import enter_stage
+from check_input import Aim,Input
+
+def main():
+    path=OUT/'controls-reference.so'
+    subprocess.run(['cc','-std=c99','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',str(ROOT/'src/input.c'),'-o',str(path)],check=True)
+    lib=C.CDLL(str(path));lib.WolfInputProfile.argtypes=[C.POINTER(Aim),C.c_uint8]
+    lib.WolfInputDecode.argtypes=[C.POINTER(Aim),C.c_uint16,C.c_uint16,C.POINTER(Input)]
+    rom=(ROOT/'assets/Operation Wolf (U) [!].sms').read_bytes();profiles=[]
+    for setting in range(6):
+        aim=Aim();lib.WolfInputProfile(C.byref(aim),setting)
+        actual=[aim.minimum,aim.maximum,aim.period]
+        expected=[16,44,8]if setting==0 else list(rom[0x345b+(setting-1)*3:0x345e+(setting-1)*3])
+        assert actual==expected,(setting,actual,expected);profiles.append(actual)
+        aim.x=96;aim.y=64;out=Input()
+        for _ in range(8):lib.WolfInputDecode(C.byref(aim),32768,0x8101,C.byref(out))
+        assert (aim.x,aim.y)==(96+aim.minimum//4,64-aim.minimum//4),('Mouse fractional distance',setting,aim.x,aim.y)
+    # The old default remains the ROM's first profile and 1:1 mouse motion.
+    assert profiles[1]==[32,88,8]
+    for held,wanted in ((29,0),(30,4),(59,4),(60,8),(119,8),(120,64),(180,64)):
+        aim=Aim(120,72,32,0,0,32,88,8);out=Input();events=[]
+        for _ in range(held):
+            lib.WolfInputDecode(C.byref(aim),32768|768,0,C.byref(out))
+            if out.buttons&~3:events.append(out.buttons&~3)
+        lib.WolfInputDecode(C.byref(aim),32768,0,C.byref(out))
+        if out.buttons:events.append(out.buttons)
+        assert events==([wanted]if wanted else []),('Gesture classification',held,events,wanted)
+    aim=Aim(120,72,32,0,0,32,88,8);out=Input()
+    lib.WolfInputDecode(C.byref(aim),12,0,C.byref(out));assert out.buttons==64,'Start+Select is not a distinct network command'
+    e=Emulator(OUT/'controls');a=e.api
+    try:
+        sample=enter_stage(e,0,3)
+        a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait();a.command('STEP_OUT');a.wait()
+        e.write('wolf_test_override',0);a.frames(8)
+        assert e.read('wolf_aim_speed')==9
+        # Select during play changes only that controller, without opening
+        # matchmaking. Holding it advances exactly one setting.
+        a.command('SET_INPUT 0 4 40');a.frames(36)
+        assert e.read('wolf_aim_speed')==10 and e.read('wolf_net_state')==0
+        a.command('SET_INPUT 0 0 4');a.frames(4)
+        a.command('SET_INPUT 1 4 8');a.frames(8)
+        a.command('SET_INPUT 1 0 4');a.frames(4)
+        assert e.read('wolf_aim_speed')==18 and e.read('wolf_net_state')==0
+        values=a.memory('SRAM',e.sym['wolf_inputs'],8)
+        assert values[3]==values[7]==3,('Physical packet speed metadata',list(values))
+        page='wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'
+        hud=a.memory('SRAM',e.sym[page],84)
+        assert hud[38:40]==hud[52:54]==bytes([11,4]),'Aim HUD did not show both settings'
+        for _ in range(5):
+            a.command('SET_INPUT 0 4 4');a.frames(4);a.command('SET_INPUT 0 0 4');a.frames(4)
+        assert e.read('wolf_aim_speed')==17,'Six settings did not wrap independently'
+        # Another mission retains the local preference and resets its aim
+        # acceleration to the selected profile, not a faster default.
+        a.command('SET_INPUT 0 2 4');a.frames(120);a.command('SET_INPUT 0 0 4');a.frames(8)
+        assert e.read('wolf_aim_speed')==17 and not e.read('wolf_net_state')
+        a.screenshot(e.folder/'aim-settings.png')
+        # Title Select chooses online; cancel/error returns to a usable
+        # local title. Failure is an explicit UI fixture, not an auth test.
+        a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
+        a.screenshot(e.folder/'title-controls.png')
+        a.command('SET_INPUT 0 4 4');a.frames(90)
+        card=lambda:a.memory('SRAM',e.sym['old_dirty'],1)[0]
+        assert e.read('wolf_net_state')!=0 and card()in(33,34),'Title Select did not choose online'
+        if card()==33:
+            a.screenshot(e.folder/'online-wait.png');e.write('wolf_net_state',6);a.frames(90)
+        assert card()==34,'Connection failure did not show its error card'
+        a.command('SET_INPUT 0 0 4');a.frames(4);a.command('SET_INPUT 0 4 4');a.frames(90)
+        assert e.read('wolf_net_state')==0 and card()==0 and not e.read('wolf_scene'),'Cancel did not return to local title'
+        a.command('SET_INPUT 1 8 4');a.frames(90)
+        assert e.read('wolf_players')==2 and card()==1,'P2 could not start local play after cancel'
+        a.command('SET_INPUT 0 8 4');a.frames(90)
+        assert e.read('wolf_players')==3,'Other controller could not join local co-op'
+        assert not e.read('video_misses')and not e.read('wolf_lost_inputs')and not e.read('wolf_error')
+        report={'status':'passed','uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),
+                'scope':'Host gesture/scaling invariants and actual AVR physical controller routing; not hardware validation',
+                'profiles':profiles,'original_default_unchanged':True,'fractional_mouse_motion_preserved':True,
+                'independent_select_settings_and_hold_edges':True,'physical_speed_metadata_and_HUD':True,
+                'settings_retained_across_missions':True,'network_chord_separate_from_speed':True,
+                'title_online_wait_error_cancel_and_local_join':True}
+        (OUT/'controls-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
+    finally:e.close()
+
+if __name__=='__main__':main()

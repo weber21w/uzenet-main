@@ -53,7 +53,7 @@ def main():
     presentation=json.loads((ROOT/'assets/presentation/source.json').read_text())
     intro=presentation['intro_stream_bytes']
     cards=presentation['scene_count']
-    assert cards==32 and presentation['scene_stride']==7680
+    assert cards==34 and presentation['scene_stride']==7680
     assert intro<=0xa000 and cards*7680+((intro+63)//64)*64<=len(scenes),'Intro must fit below SPI audio'
     (OUT/'assets.h').write_text(header+f'#define OW_PRESENT_OFFSET {base}UL\n#define OW_PRESENT_CARDS {cards}\n#define OW_INTRO_BYTES {intro}\n')
     with (OUT/'audio_assets.h').open('a') as f:f.write(f'#define OW_AUDIO_OFFSET {base+len(scenes)}UL\n')
@@ -149,7 +149,7 @@ def main():
     (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record,indent=2))
     for name in ('checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
                  'network-checks.json','game-avr-checks.json','assembly-coop-checks.json','assembly-input-checks.json','assembly-clear-checks.json',
-                 'presentation-checks.json','pause-continue-checks.json','death-debug-checks.json','warning-reference-checks.json','performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):
+                 'presentation-checks.json','pause-continue-checks.json','controls-checks.json','death-debug-checks.json','warning-reference-checks.json','performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):
         path=OUT/name
         if path.exists() and json.loads(path.read_text()).get('uze_sha256')!=record['uze_sha256']:
             path.unlink()

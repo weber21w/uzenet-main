@@ -1,5 +1,8 @@
 #include "input.h"
 volatile uint8_t wolf_mouse_ports;
+/* Packed local preferences: port one in bits 0..2, port two in 3..5.
+ * Setting zero is slower; settings 1..5 are the five original SMS profiles. */
+volatile uint8_t wolf_aim_speed=9;
 #ifdef __AVR__
 #include <avr/pgmspace.h>
 #define TABLE PROGMEM
@@ -8,6 +11,21 @@ volatile uint8_t wolf_mouse_ports;
 #define TABLE
 #define READ(p) (*(p))
 #endif
+
+static const uint8_t profiles[6][3] TABLE={
+    {16,44,8},{32,88,8},{36,96,10},{40,112,12},{48,120,14},{56,128,16}};
+void WolfInputProfile(WolfAim *a,uint8_t setting){
+    uint8_t minimum=READ(&profiles[setting][0]);
+    if(a->minimum==minimum)return;
+    a->velocity=a->minimum=minimum;
+    a->maximum=READ(&profiles[setting][1]);a->period=READ(&profiles[setting][2]);
+    a->counter=a->step=0;
+}
+void WolfInputNextSpeed(uint8_t port){
+    uint8_t old=wolf_aim_speed,n=(port?old>>3:old)&7;
+    if(++n==6)n=0;
+    wolf_aim_speed=port?(old&7)|(n<<3):(old&56)|n;
+}
 
 /* Bank 0 $0e7e: fractional movement distribution over sixteen ticks. */
 static const uint8_t fractions[32] TABLE={
@@ -47,26 +65,36 @@ static int16_t delta(uint8_t n){return (n&128)?-(int16_t)(n&127):(n&127);}
 void WolfInputDecode(WolfAim *a,uint16_t b,uint16_t motion,WolfInput *out){
     uint8_t actions=0;
     if(b&OW_MOUSE_SIGNATURE){
-        a->x=clamp((int16_t)a->x+delta(motion),8,240);
-        a->y=clamp((int16_t)a->y+delta(motion>>8),0,128);
+        /* period's high bit marks mouse mode; velocity/step retain signed
+         * fractional motion as nonnegative remainders, even at slow speed.
+         * The default minimum of 32 keeps the original 1:1 mouse response. */
+        if(!(a->period&128)){a->period|=128;a->velocity=a->step=0;}
+        int16_t dx=delta(motion)*a->minimum+a->velocity;
+        int16_t dy=delta(motion>>8)*a->minimum+a->step;
+        a->velocity=dx&31;a->step=dy&31;
+        a->x=clamp((int16_t)a->x+(dx>>5),8,240);
+        a->y=clamp((int16_t)a->y+(dy>>5),0,128);
         if(b&OW_MOUSE_LEFT)actions|=OW_FIRE;
         if(b&OW_MOUSE_RIGHT)actions|=OW_GRENADE;
-        /* Mouse-only pause: hold both buttons for half a second, then
-         * release. A full second emits Select once for the network lobby.
+        /* Release after half a second for pause, after one second for
+         * Select. A two-second hold emits the separate network command.
          * counter is unused by mouse aiming; no additional SRAM is needed. */
         if(actions==3){
-            if(a->counter<60&&++a->counter==60)actions|=OW_SELECT;
+            if(a->counter<120&&++a->counter==120)actions|=OW_NETWORK;
         }else{
             if(a->counter>=30&&a->counter<60)actions|=OW_START;
+            if(a->counter>=60&&a->counter<120)actions|=OW_SELECT;
             a->counter=0;
         }
     }else{
+        if(a->period&128){a->period&=127;a->velocity=a->minimum;a->counter=a->step=0;}
         WolfAimPad(a,((b&OW_PAD_UP)?1:0)|((b&OW_PAD_DOWN)?2:0)|
                      ((b&OW_PAD_LEFT)?4:0)|((b&OW_PAD_RIGHT)?8:0));
         if(b&OW_PAD_B)actions|=OW_FIRE;
         if(b&OW_PAD_A)actions|=OW_GRENADE;
         if(b&OW_PAD_START)actions|=OW_START;
         if(b&OW_PAD_SELECT)actions|=OW_SELECT;
+        if((actions&(OW_START|OW_SELECT))==(OW_START|OW_SELECT))actions=(actions&~(OW_START|OW_SELECT))|OW_NETWORK;
         if(b&512)actions|=OW_DEBUG_LIFE; /* SNES X */
         if(b&2)actions|=OW_DEBUG_STAGE; /* SNES Y */
     }
@@ -109,6 +137,10 @@ void WolfInputPoll(WolfInput out[2]){
         if(i==15&&!((low[0]|low[1])&OW_MOUSE_SIGNATURE))break;
     }
     wolf_mouse_ports=((low[0]&OW_MOUSE_SIGNATURE)?1:0)|((low[1]&OW_MOUSE_SIGNATURE)?2:0);
-    for(uint8_t p=0;p<2;p++)WolfInputDecode(aim+p,low[p],high[p],out+p);
+    for(uint8_t p=0;p<2;p++){
+        uint8_t setting=(wolf_aim_speed>>(p*3))&7;
+        WolfInputProfile(aim+p,setting);WolfInputDecode(aim+p,low[p],high[p],out+p);
+        out[p].reserved=setting+1;
+    }
 }
 #endif

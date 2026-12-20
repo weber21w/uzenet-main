@@ -1,0 +1,44 @@
+{
+  "status": "passed",
+  "uze_sha256": "f7143374390d1730496b93da6f6565e5d7c8b08b94cb6499401f1c77a9708100",
+  "scope": "Host gesture/scaling invariants and actual AVR physical controller routing; not hardware validation",
+  "profiles": [
+    [
+      16,
+      44,
+      8
+    ],
+    [
+      32,
+      88,
+      8
+    ],
+    [
+      36,
+      96,
+      10
+    ],
+    [
+      40,
+      112,
+      12
+    ],
+    [
+      48,
+      120,
+      14
+    ],
+    [
+      56,
+      128,
+      16
+    ]
+  ],
+  "original_default_unchanged": true,
+  "fractional_mouse_motion_preserved": true,
+  "independent_select_settings_and_hold_edges": true,
+  "physical_speed_metadata_and_HUD": true,
+  "settings_retained_across_missions": true,
+  "network_chord_separate_from_speed": true,
+  "title_online_wait_error_cancel_and_local_join": true
+}

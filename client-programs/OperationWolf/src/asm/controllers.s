@@ -129,24 +129,43 @@ WolfInputPoll:
     .endr
     movw r2,r18
     movw r4,r22
+    lds r17,wolf_aim_speed
+    andi r17,7
+    mov r22,r17
+    ldi r24,lo8(wolf_aim)
+    ldi r25,hi8(wolf_aim)
+    call WolfInputProfile
     movw r18,r28
     movw r22,r2
     movw r20,r4
     ldi r24,lo8(wolf_aim)
     ldi r25,hi8(wolf_aim)
     call WolfInputDecode
+    inc r17
+    std Y+3,r17
     .irp reg,25,24,23,22,21,20,19,18
     pop r\reg
     .endr
     movw r2,r20
     movw r4,r24
     adiw r28,4
+    lds r17,wolf_aim_speed
+    lsr r17
+    lsr r17
+    lsr r17
+    andi r17,7
+    mov r22,r17
+    ldi r24,lo8(wolf_aim+8)
+    ldi r25,hi8(wolf_aim+8)
+    call WolfInputProfile
     movw r18,r28
     movw r22,r2
     movw r20,r4
     ldi r24,lo8(wolf_aim+8)
     ldi r25,hi8(wolf_aim+8)
     call WolfInputDecode
+    inc r17
+    std Y+3,r17
     .irp reg,29,28,17,16,15,14,5,4,3,2
     pop r\reg
     .endr

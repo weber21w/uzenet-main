@@ -1,24 +1,24 @@
 {
   "status": "passed",
-  "scope": "Six-mission native combat and confirmed campaign transitions; source accuracy checked separately",
+  "scope": "Native first-stage combat and confirmed campaign transition fixtures; source accuracy checked separately",
   "actual_avr_instances": 2,
   "identity": "real private test database",
-  "uze_sha256": "e6af1037f3a131a0495130cf9c6d016c0267242ce9e86bd47f313631e4b60e2e",
+  "uze_sha256": "f7143374390d1730496b93da6f6565e5d7c8b08b94cb6499401f1c77a9708100",
   "emulator_sha256": "c5e8fc837954f2798fddee9eb4cdc0606ab224140df5991d537686b99b8b4a9f",
   "room": "real loopback TLS/authenticated UDP",
   "lossless_aim_and_buttons": [
     37,
     23,
     1,
-    0,
+    2,
     219,
     111,
     3,
-    0
+    6
   ],
-  "gameplay_compatibility_checked": "4d40ec58",
+  "gameplay_compatibility_checked": "41e6e064",
   "network_frames": [
-    640,
+    641,
     640
   ],
   "seats": [
@@ -33,7 +33,7 @@
     0,
     0
   ],
-  "completed_gameplay_states_compared": 512,
+  "completed_gameplay_states_compared": 511,
   "bytes_compared_per_game_state": 1449,
   "online_combat_render_windows": [
     {
@@ -51,8 +51,8 @@
     "fields_per_console": 240,
     "picture_intervals_fields": 2,
     "pictures_per_console": [
-      119,
-      119
+      120,
+      120
     ]
   },
   "confirmed_restart_fixture_state_matches": 24,
@@ -216,6 +216,8 @@
       ]
     }
   ],
+  "title_online_selection_and_speed_metadata": true,
+  "full_health_on_campaign_transitions": true,
   "completed_campaign_replay_state_matches": 24,
   "confirmed_ending_and_replay_presentation": [
     [

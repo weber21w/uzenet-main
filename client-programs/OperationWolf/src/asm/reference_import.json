@@ -9,17 +9,17 @@
     {
       "reference": "src/main.c",
       "assembly": "src/asm/frontend.s",
-      "reference_sha256": "34c43b200dcf38d05984c6893212a151b49c779d10a83e6ba222562c61308f44"
+      "reference_sha256": "de09e1bfd6fdec8d574582c4c2f9ff7b9eefa3a51a0e87590a325ff10ec7ba93"
     },
     {
       "reference": "src/input.c",
       "assembly": "src/asm/aim.s",
-      "reference_sha256": "df1a54917924b3c2055f72da3793c18d85554cd3441c1fb73963d2d5f976d0f9"
+      "reference_sha256": "b39560028b4698c27ad3ca46e74de562ef582067e13f6e86f213b5ee4314aceb"
     },
     {
       "reference": "src/net/network.c",
       "assembly": "src/asm/network.s",
-      "reference_sha256": "4efd88aeb5062f616aeedd06d3a38a250c7dc96d96b27b0be0a9c7728cf1ee5e"
+      "reference_sha256": "99d3bc3f59c975197ef6d8a1be6299d818cf6d67e11acdf62c79215d1386868d"
     }
   ],
   "api_sha256": "93323dcf3d42fb01596ff966b327f5b9d02f5eda634195c6c070c0bb7ea2fd58"

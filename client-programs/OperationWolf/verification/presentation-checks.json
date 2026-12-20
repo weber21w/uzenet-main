@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "e6af1037f3a131a0495130cf9c6d016c0267242ce9e86bd47f313631e4b60e2e",
+  "uze_sha256": "f7143374390d1730496b93da6f6565e5d7c8b08b94cb6499401f1c77a9708100",
   "scope": "Real AVR presentation paths with explicit completed-mission fixtures; not unassisted campaign completion",
   "intro_visible_picture_intervals_fields": {
     "2": 164
@@ -97,6 +97,7 @@
   "native_text_and_artwork": true,
   "coop_briefing_join": true,
   "failed_camp_ends_game": true,
+  "full_health_on_all_mission_transitions": true,
   "raster_misses": 0,
   "lost_input_fields": 0
 }

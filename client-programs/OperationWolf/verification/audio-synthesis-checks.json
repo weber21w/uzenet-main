@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "e6af1037f3a131a0495130cf9c6d016c0267242ce9e86bd47f313631e4b60e2e",
+  "uze_sha256": "f7143374390d1730496b93da6f6565e5d7c8b08b94cb6499401f1c77a9708100",
   "mixed_sample_and_phase_cases": 48,
   "scope": "AVR synthesis arithmetic fixture, not full NES APU emulation or gameplay"
 }

@@ -7,7 +7,7 @@ from extract_assets import ROOT,OUT,rgb332,dac_rgb
 def generate():
  source=Image.open(OUT/'title-source.png').convert('RGB');im=Image.new('RGB',(128,84))
  im.paste(source.crop((48,16,208,56)).resize((96,24),Image.Resampling.NEAREST),(16,8))
- im.paste(source.crop((96,136,160,162)).resize((40,14),Image.Resampling.NEAREST),(44,52))
+ im.paste(source.crop((96,136,160,162)).resize((40,8),Image.Resampling.NEAREST),(44,60))
  def glyph(c):
   if c==' ':return [],3
   if c=='©':return [(x,y)for y,bits in enumerate((28,34,93,81,93,34,28))for x in range(7)if bits&(64>>x)],8
@@ -22,9 +22,10 @@ def generate():
    for dx,dy in pts:draw.point((x+dx,y+dy),fill=color)
    x+=w
  text('OPERATION',0,(255,255,0))
- text('PUSH START BUTTON',34,(255,255,255))
- text('OR PULL THE TRIGGER',43,(255,255,255))
- text('© TAITO CORPORATION 1990',67,(255,255,255))
+ text('START OR FIRE LOCAL',34,(255,255,255))
+ text('2P JOIN START OR FIRE',43,(255,255,255))
+ text('SELECT UZENET',52,(255,255,0))
+ text('© TAITO CORPORATION 1990',68,(255,255,255))
  text('ALL RIGHTS RESERVED',76,(255,255,255))
  im.save(OUT/'title-native.png')
  colors=[rgb332(v)for v in im.getdata()];palette=[0,255,63]

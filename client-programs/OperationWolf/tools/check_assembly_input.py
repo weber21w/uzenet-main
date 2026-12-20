@@ -14,6 +14,7 @@ def main():
                     str(ROOT/'src/input.c'),'-o',str(reference)],check=True)
     lib=C.CDLL(str(reference))
     lib.WolfInputDecode.argtypes=[C.POINTER(Aim),C.c_uint16,C.c_uint16,C.POINTER(Input)]
+    lib.WolfInputProfile.argtypes=[C.POINTER(Aim),C.c_uint8]
     rom=(ROOT/'assets/Operation Wolf (U) [!].sms').read_bytes();rand=random.Random(0xa55e4b1)
     cases=[]
     for profile in range(5):
@@ -27,11 +28,15 @@ def main():
         mx=(0,1,127,128,129,255)[i%6];my=(0,1,127,128,129,255)[i//6%6]
         aim=Aim(rand.choice((8,120,240)),rand.choice((0,72,128)),32,0,0,32,88,8)
         cases.append((bytes(aim),32768|(512 if i&1 else 0)|(256 if i&2 else 0),(my<<8)|mx))
-    for counter in (0,29,30,59,60):
+    for counter in (0,29,30,59,60,119,120):
         for buttons in (0,512,768):
             cases.append((bytes(Aim(120,72,32,counter,0,32,88,8)),32768|buttons,0))
+    for setting in range(6):
+        for motion in (0x0101,0x8181,0x7f7f,0xffff):
+            aim=Aim(120,72,32,0,0,32,88,8);lib.WolfInputProfile(C.byref(aim),setting)
+            cases.append((bytes(aim),32768,motion))
     # Independent gesture requirements, in addition to ABI/reference parity.
-    for counter,buttons,wanted in ((29,768,3),(30,0,4),(59,768,11),(60,0,0)):
+    for counter,buttons,wanted in ((29,768,3),(30,0,4),(59,768,3),(60,0,8),(119,768,67),(120,0,0)):
         aim=Aim(120,72,32,counter,0,32,88,8);value=Input()
         lib.WolfInputDecode(C.byref(aim),32768|buttons,0,C.byref(value))
         assert value.buttons==wanted,('Mouse chord action',counter,buttons,value.buttons,wanted)
@@ -57,7 +62,7 @@ def main():
         report={'status':'passed','uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),
                 'scope':'AVR decoder ABI unit fixtures; not hardware mouse validation',
                 'cases':len(cases),'sensitivity_profiles':5,'both_port_aim_states':True,'mouse_motion_cases':64,
-                'mouse_pause_and_network_chord_boundary_cases':15}
+                'mouse_pause_speed_and_network_chord_boundary_cases':21}
         (OUT/'assembly-input-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
     finally:e.close()
 if __name__=='__main__':main()

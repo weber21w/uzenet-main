@@ -7,6 +7,7 @@ from pathlib import Path
 from check import Emulator,OUT,ROOT,skip_presentation
 from check_campaign_avr import put
 from source_game import SourceGame
+from check_game import Game
 STRIDE=7680
 
 def main():
@@ -29,7 +30,8 @@ def main():
   # fixture must start a new campaign before using the debug bypass.
   if not e.read('wolf_scene')and not state():press()
   skip_presentation(e,True)if not e.read('wolf_scene')else None
-  put(e,0x102,[stage]);put(e,0x40,[1]);put(e,0x1f4,[1]);put(e,0x14c,[rescued]);put(e,0x14e,[rescued]);a.frames(40)
+  put(e,0x102,[stage]);put(e,0x105,[11,5]);put(e,Game.damage.offset,[11,27])
+  put(e,0x40,[1]);put(e,0x1f4,[1]);put(e,0x14c,[rescued]);put(e,0x14e,[rescued]);a.frames(40)
   assert state()==14,('Missing clearance screen',stage,state())
   card_exact(14)
  try:
@@ -69,6 +71,8 @@ def main():
    press();assert state()==3+stage,('Next mission map',stage,state())
    assert a.memory('SRAM',e.sym['wolf_game']+0x102,1)[0]==stage+1
    press();assert state()==9+stage;press();assert state()==29;press();assert e.read('wolf_scene')==1
+   assert a.memory('SRAM',e.sym['wolf_game']+0x105,2)==bytes(2),'Stage entry did not heal and clear hurt'
+   assert a.memory('SRAM',e.sym['wolf_game']+Game.damage.offset,2)==bytes(2),'Stage entry did not revive both players'
    cases.append({'stage':stage,'map':3+stage,'briefing':9+stage,'players':e.read('wolf_players')})
   # Camp failure does not advance to the airport.
   finish(4,0);press();assert state()==28;card_exact(28);capture('no-rescue')
@@ -107,7 +111,7 @@ def main():
    'scope':'Real AVR presentation paths with explicit completed-mission fixtures; not unassisted campaign completion',
    'intro_visible_picture_intervals_fields':dict(collections.Counter(b-a for a,b in zip(events,events[1:]))),
    'intro_playback_SD_reads':False,'mission_transitions':cases,'rescue_outcomes':outcomes,
-   'native_text_and_artwork':True,'coop_briefing_join':True,'failed_camp_ends_game':True,
+   'native_text_and_artwork':True,'coop_briefing_join':True,'failed_camp_ends_game':True,'full_health_on_all_mission_transitions':True,
    'raster_misses':e.read('video_misses'),'lost_input_fields':e.read('wolf_lost_inputs')}
   (OUT/'presentation-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
  finally:e.close()
