@@ -35,7 +35,7 @@ def main():
     for _ in range(20):lib.JungleGameTick(1)
     assert game.ticks==frozen
     lib.JungleGameTick(32)
-    assert game.camera==game.shots==game.paused==0 and game.lives==3
+    assert game.camera==game.shots==game.paused==0 and game.lives==2
     report=dict(passed=True,reference='Unmodified Contra (USA).nes, explicit 60 Hz controller input after menu boot',
                 frames_compared=len(rows)-1,fields_compared=list(names),spawn_matches=True,
                 coverage=['idle','40-frame walk','stationary jump','moving jump','leftward walk','retained jump coefficient','landing'],

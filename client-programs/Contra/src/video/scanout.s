@@ -28,8 +28,7 @@ JungleVideo:
     lds r6,video_xbyte
     lds r4,video_row_limit
     lds r5,video_row_base
-    ldi r16,224
-    mov r8,r16
+    lds r8,render_lines_count     /* 224, fewer in Base 1; same cycles as ldi+mov */
     clr r9
     clr r2
     WAIT r19,1253

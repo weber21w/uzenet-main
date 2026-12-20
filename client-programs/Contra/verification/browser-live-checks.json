@@ -1,0 +1,56 @@
+{
+  "passed": true,
+  "two_browser_clients": true,
+  "origin": "https://uzenet.us",
+  "test_page": "https://uzenet.us/try/",
+  "rom_title": "Contra",
+  "rom_build": 5,
+  "rom_version": "0.3.1",
+  "rom_sha256": "fd758dfd5e24ed62320a5b36facf1c3d82ef728441cee0abac9ca93ef64401c1",
+  "browser_wasm_sha256": "8025e37499eeaf09633a8bc1931c707856130a976938c438f29bcde98764a18e",
+  "old_browser_wasm_sha256": "76368f8441d80b857df6dfb26724c610dc0fbf7f5fca6e6897cc049d8459ed54",
+  "baseline_wasm_reproduced_exactly": true,
+  "controller_only": true,
+  "game_state_writes": 0,
+  "public_matchmaking": true,
+  "guest_sessions": 2,
+  "observed_status": [
+    "Online - match connected. Keep this tab visible during play.",
+    "Online - match connected. Keep this tab visible during play."
+  ],
+  "observed_gameplay": [
+    "Both clients boot the shipping launcher and Jungle program",
+    "Both clients join the same two-player Jungle scene",
+    "Movement from both clients and jumping observed",
+    "Camera scroll and both blue/red players visible"
+  ],
+  "full_jungle_clear_tested": false,
+  "hardware_tested": false,
+  "qualification": "Public HTTPS browser clients and authenticated browser relay; visual/controller smoke test, not a full-level timing or byte-state comparison",
+  "unit_checks": {
+    "passed": true,
+    "browser_uart_sha256": "868f358b164de64a0d4b080ce7deec4c5d7eba8832b8c031caf58d8fa8b8a6b4",
+    "cases": [
+      "offline probe is silent",
+      "authenticated pre-entry probe replies",
+      "repeated probes do not contaminate AT text",
+      "escape and current-baud bootstrap",
+      "digit 7 inside AT baud commands remains text",
+      "post-entry octet remains game data",
+      "Radio octet remains transparent data"
+    ]
+  },
+  "activated": true,
+  "production_url": "https://uzenet.us/try/",
+  "public_page_retested_after_activation": true,
+  "successful_match_startups": 2,
+  "preview_page": "https://uzenet.us/try/contra-bootstrap-test.html",
+  "published_build_5_timing_limit": {
+    "matched_game_steps": 4100,
+    "missed_draw_deadlines": [
+      49,
+      48
+    ],
+    "source": "Published build 5 validation.json; this browser fix does not change AVR timing"
+  }
+}

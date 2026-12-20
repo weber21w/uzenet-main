@@ -3,6 +3,7 @@ import json,socket,time
 class Api:
     def __init__(self,port,skip_frontend=True):
         self.sock=socket.create_connection(('127.0.0.1',port),timeout=3)
+        self.sock.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
         self.sock.settimeout(15);self.stream=self.sock.makefile('rb')
         self.hello=json.loads(self.stream.readline())
         self.frontend_skip=None;self.boot_pc=None
@@ -28,7 +29,13 @@ class Api:
     def commands(self,commands):
         """Pipeline bounded read batches; CUzeBox queues replies in 64 KiB."""
         self.sock.sendall(('\n'.join(commands)+'\n').encode())
-        results=[json.loads(self.stream.readline()) for _ in commands]
+        results=[]
+        for _ in commands:
+            # Avoid delayed ACK stalls between short pipelined debug replies.
+            # This changes host transport latency, never emulated AVR cycles.
+            if hasattr(socket,'TCP_QUICKACK'):
+                self.sock.setsockopt(socket.IPPROTO_TCP,socket.TCP_QUICKACK,1)
+            results.append(json.loads(self.stream.readline()))
         for command,result in zip(commands,results):
             if not result.get('ok'):raise RuntimeError((command,result))
         return results

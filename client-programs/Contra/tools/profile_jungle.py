@@ -23,7 +23,7 @@ def main():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
     (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nSpiRamPagesMode=3\n')
-    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[1]/'tools/CUzeboxEX/cuzebox')))
+    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[2]/'tools/CUzeboxEX/cuzebox')))
     entries=[f for l in (OUT/'CONTRA.sym').read_text().splitlines() if len(f:=l.split())==3]
     symbols={f[-1]:int(f[0],16) for f in entries}
     labels=sorted((int(f[0],16)//2,f[-1]) for f in entries if f[1] in ('T','t'))

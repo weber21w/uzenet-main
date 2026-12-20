@@ -543,28 +543,39 @@ spiramri_endl:
 .global SpiRamWriteFrom
 .section .text.SpiRamWriteFrom
 SpiRamWriteFrom:
-
-	cbi   SR_PORT, SR_PIN  ; Select SPI RAM
-	ldi   r25,     0x02    ; Write to SPI RAM
-	out   SR_DR,   r25     ; Send write command
-	call  spiram_address
-	movw  XL,      r20     ; ( 5)
-spiramwf_loop:
-	ldi   r25,     3       ; ( 6)
-	dec   r25
-	brne  .-4              ; (14)
-	nop                    ; (15)
-	ld    r25,     X+      ; (17)
-	out   SR_DR,   r25
-	subi  r18,     1       ; ( 1)
-	sbci  r19,     0       ; ( 2)
-	nop                    ; ( 3)
-	brne  spiramwf_loop    ; ( 4 /  5)
-	ldi   r25,     4       ; ( 6)
-	dec   r25
-	brne  .-4              ; (17) Data certainly clocked out
-	sbi   SR_PORT, SR_PIN  ; Deselect SPI RAM
-	ret
+    cbi SR_PORT,SR_PIN
+    ldi r25,0x02
+    out SR_DR,r25
+    call spiram_address
+    movw XL,r20
+    /* 18 clocks from address to first byte. Subsequent bytes use exactly
+     * 17 clocks, including the 16-bit count and loop branch.
+     * Retain the original SPI interface's one-clock completion margin. */
+    ldi r25,3
+.Lwrite_first_wait:
+    dec r25
+    brne .Lwrite_first_wait
+    nop
+.Lwrite_fast_byte:
+    ld r25,X+
+    out SR_DR,r25
+    subi r18,1
+    sbci r19,0
+    breq .Lwrite_fast_end
+    ldi r25,2
+.Lwrite_fast_wait:
+    dec r25
+    brne .Lwrite_fast_wait
+    rjmp .
+    nop
+    rjmp .Lwrite_fast_byte
+.Lwrite_fast_end:
+    ldi r25,4
+.Lwrite_fast_tail:
+    dec r25
+    brne .Lwrite_fast_tail
+    sbi SR_PORT,SR_PIN
+    ret
 
 
 

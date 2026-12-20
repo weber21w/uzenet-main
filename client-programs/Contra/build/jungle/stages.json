@@ -2,9 +2,9 @@
   "format": 1,
   "rom_sha256": "26541a5550ee22deeb3d5484e4a96130219b58cff74d068fb1eb6567fa5e5519",
   "generator_sha256": "dc28645c7eda6c9f12634f9f2fa5077c517845ad98c04555e53aac2b23d020b7",
-  "base_sha256": "ad6b2ad3f08b83ac38894f9182607d99a1f0c2a9cff792a61391a03ad645acb5",
-  "package_bytes": 223456,
-  "base_bytes": 99600,
+  "base_sha256": "b10655e3f5507a42fc213f6cd7af5bc477d272169b31a0603d204a6a692bedb3",
+  "package_bytes": 225148,
+  "base_bytes": 101292,
   "stages": [
     {
       "stage": 0,
@@ -98,7 +98,7 @@
         }
       ],
       "sha256": "27adbaae12154291b53f2c8bb042e8f43c4573d5778becf99b81d2f562863eb1",
-      "file_offset": 161552
+      "file_offset": 163244
     },
     {
       "stage": 1,
@@ -225,7 +225,7 @@
         }
       ],
       "sha256": "d9b2758912b7923ae75e25e65ef34ec7e3a39cb643475b26a345bd2d67e8554a",
-      "file_offset": 170816
+      "file_offset": 172508
     },
     {
       "stage": 2,
@@ -303,7 +303,7 @@
         }
       ],
       "sha256": "26892c55fb359e4ae99410160bd21ffdd7fd41e32d6ccdeae06e0976b2262a1a",
-      "file_offset": 191984
+      "file_offset": 193676
     },
     {
       "stage": 3,
@@ -478,7 +478,7 @@
         }
       ],
       "sha256": "e906c51b35bd738c7f4783631b6afcc0377f7d2b86c5fb144453412db5ab5459",
-      "file_offset": 208432
+      "file_offset": 210124
     },
     {
       "stage": 4,
@@ -604,7 +604,7 @@
         }
       ],
       "sha256": "5c05ca658b877ed8251357c4410af6bc285947545814b66b619758bc366e53e1",
-      "file_offset": 231072
+      "file_offset": 232764
     },
     {
       "stage": 5,
@@ -698,7 +698,7 @@
         }
       ],
       "sha256": "5a925309c9c9e27fb1a81edb2391571b684ca92f09966d88471e24f1254afb36",
-      "file_offset": 243408
+      "file_offset": 245100
     },
     {
       "stage": 6,
@@ -800,7 +800,7 @@
         }
       ],
       "sha256": "2248d748f59dffddf07857256a549ab9a15d39e1159e75b8c364456a0233faac",
-      "file_offset": 258304
+      "file_offset": 259996
     },
     {
       "stage": 7,
@@ -886,7 +886,7 @@
         }
       ],
       "sha256": "19017fc293bfed6ae00cd6d4cd82b1b3ab753cc9e3a4ca417552baec9d9e446b",
-      "file_offset": 273040
+      "file_offset": 274732
     }
   ],
   "scope": "All-stage background tour; Jungle gameplay remains separately playable; other level gameplay is not ported"

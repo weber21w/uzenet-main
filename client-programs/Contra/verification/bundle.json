@@ -1,0 +1,16 @@
+{
+  "uze_bytes": 381440,
+  "uze_sha256": "fd758dfd5e24ed62320a5b36facf1c3d82ef728441cee0abac9ca93ef64401c1",
+  "records": [
+    "launcher",
+    "jungle",
+    "base"
+  ],
+  "launcher_flash_bytes": 7784,
+  "jungle_flash_bytes": 61424,
+  "base_flash_bytes": 54810,
+  "payload_sector": 363,
+  "bootloader_required": "5.0.06 or newer",
+  "package_verified": true,
+  "hardware_tested": false
+}

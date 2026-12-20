@@ -21,6 +21,15 @@
 #define AUDIO_OUT_VSYNC_CYCLES 66
 #endif
 
+/* Base 1 sets these: the level the sum starts from, and a triangle twice as
+ * wide (-16..15), closer to the NES balance between the channels. */
+#ifndef APU_MIX_BASE
+#define APU_MIX_BASE 0x80
+#endif
+#ifndef APU_TRI_WIDE
+#define APU_TRI_WIDE 0
+#endif
+
 #ifndef APU_MIX_PULSE1
 #define APU_MIX_PULSE1 1
 #endif
@@ -193,7 +202,7 @@ update_sound:
      * Pulse duty comes from $4000/$4004. Triangle phase is folded into
      * a centered 4-bit ramp, contributing -8..+7 to the sample.
      */
-	ldi  ZL, 0x80
+	ldi  ZL, APU_MIX_BASE
 
 #if APU_MIX_PULSE1
 	/* Pulse 1: phase += step, output amp while phase < duty_limit. */
@@ -251,9 +260,15 @@ update_sound:
 	sts  ApuTriPhaseHi, ZH
 	sbrc ZH, 7
 	com  ZH
+#if APU_TRI_WIDE
+	lsr  ZH
+	lsr  ZH
+	subi ZH, 0x10
+#else
 	swap ZH
 	andi ZH, 0x0f
 	subi ZH, 0x08
+#endif
 	lds  r0, ApuTriAmp
 	neg  r0
 	sbc  r0, r0

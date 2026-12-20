@@ -62,6 +62,6 @@ f=assert(io.open(root..'/done','w'));f:write('done');f:close();emu.pause()
             while not done.exists() and proc.poll() is None and time.monotonic()<deadline:time.sleep(.1)
             if not done.exists():raise RuntimeError((OUT/'emulator.log').read_text()[-3000:])
         finally:
-            proc.terminate();proc.wait(timeout=5)
+            proc.kill();proc.wait(timeout=5)
     print(OUT/'trace.csv')
 if __name__=='__main__':main()

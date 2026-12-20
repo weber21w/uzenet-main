@@ -9,11 +9,11 @@ def main():
     ap=argparse.ArgumentParser();ap.add_argument('--actors',type=int,default=8);ap.add_argument('--bullets',type=int,default=4);args=ap.parse_args()
     (OUT/'streaming-checks.json').unlink(missing_ok=True)
     dest=OUT/'streaming-emulator';dest.mkdir(exist_ok=True)
-    shutil.copy2(ROOT/'default/CONTRA.UZE',dest/'CONTRA.UZE')
+    shutil.copy2(ROOT/'build/jungle/direct/CONTRA.UZE',dest/'CONTRA.UZE')
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nSpiRamPagesMode=3\n')
+    (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nResidentBootloader=1\nSpiRamPagesMode=3\n')
     symbols={f[-1]:int(f[0],16) for l in (OUT/'CONTRA.sym').read_text().splitlines() if len(f:=l.split())==3}
-    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[1]/'tools/CUzeboxEX/cuzebox')))
+    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[2]/'tools/CUzeboxEX/cuzebox')))
     env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy')
     with (dest/'log.txt').open('w') as log:
         proc=subprocess.Popen([str(emulator),'--headless','--paused','--unthrottled','--api-port',str(port),'--data-dir',str(dest/'user-data'),str(dest/'CONTRA.UZE')],cwd=dest,env=env,stdout=log,stderr=log)
@@ -28,7 +28,7 @@ def main():
             def read(n,size=1):return int.from_bytes(a.memory('SRAM',symbols[n],size),'little')
             def write(n,value):a.command(f'WRITE_MEM SRAM {symbols[n]&4095} {value}')
             def goto(n):a.command('STEP_INTO');a.command(f'RUN_TO {symbols[n]//2}');a.wait()
-            a.command('LOAD_ROM WAIT '+str(dest/'CONTRA.UZE'));a.frames(400)
+            a.command('LOAD_ROM WAIT '+str(dest/'CONTRA.UZE'));a.frames(900)
             assert read('jungle_error')==0 and read('video_ready')==1
             assert a.command('MEM_SIZE SPIRAM')['size']==131072
             metadata=json.loads((OUT/'assets.json').read_text());payload=(OUT/'JUNGLE.DAT').read_bytes()

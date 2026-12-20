@@ -11,6 +11,7 @@
 #include "assets.h"
 #include "sprites.h"
 #include "gameplay.h"
+#include "bundle.h"
 #include "background.h"
 #include "background_constants.inc"
 #include "pcm.h"
@@ -42,7 +43,6 @@ static volatile u8 audio_head,audio_tail;
 static u16 audio_frame;
 static volatile u8 audio_due;
 static u8 effect_timer,effect_kind;
-static FATFS filesystem;
 u8 work[256];
 
 #define MAX_ACTORS 16
@@ -252,25 +252,6 @@ static inline __attribute__((always_inline)) void service_audio(void){
     if(projectile_due)service_projectiles();
 }
 void NetworkIdle(void){if(audio_due)refill_audio();}
-
-static u8 load_assets(void){
-    if(!runtime_ready){
-        if(pf_mount(&filesystem)!=FR_OK)return 1;
-        if(!SpiRamInit())return 2;
-        strcpy_P((char*)work,PSTR("CONTRA.UZE"));
-        if(pf_open((char*)work)!=FR_OK)return 3;
-    }
-    if(filesystem.fsize!=61952UL+PACKAGE_ASSET_BYTES)return 4;
-    if(pf_lseek(61952UL)!=FR_OK)return 5;
-    for(u32 a=0;a<ASSET_BYTES;){
-        u16 n=ASSET_BYTES-a>256?256:ASSET_BYTES-a,got;
-        if(pf_read(work,n,&got)!=FR_OK||got!=n)return 6;
-        SpiRamWriteFrom(a>>16,(u16)a,work,n);a+=n;
-        if(runtime_ready)service_audio();
-    }
-    SpiRamReadInto(0,0x7000,jungle_palette,16);
-    return 0;
-}
 
 #if !CONTRA_RELEASE
 #include "tour.inc"
@@ -637,7 +618,7 @@ int main(void){
     jungle_stream_column=24;
     memset(dirty_left,255,sizeof(dirty_left));
     ApuReset();pcm_tail=(u16)pcm_ring;pcm_head=511;pcm_head_address=(u16)pcm_ring+pcm_head;
-    jungle_error=load_assets();
+    jungle_error=BundleLoadLevel(dirty_left);menu_choice=bundle_choice;
     if(jungle_error)for(;;){}
     audio_due=1;service_audio();
     SetUserPostVsyncCallback(audio_tick);
@@ -658,13 +639,13 @@ int main(void){
         if(runtime_mode==3 && network_phase>=NET_ROOM && network_phase<NET_FAILED){
             runtime_mode=2;last_window_camera=65535;prepare_window(0);
         }
-        u8 pad=GamePad(0),pressed=pad&~old_pad;old_pad=pad;
+        u8 pad=GamePad(0)|bundle_start,pressed=pad&~old_pad;old_pad=pad;bundle_start=0;
         if(runtime_mode==2 && (network_phase==NET_FAILED || (pad&48)==48)){
-            runtime_mode=0;NetworkClose();menu_changed=1;
-        }else if(runtime_mode==1 && (pad&48)==48){runtime_mode=0;menu_changed=1;}
+            runtime_mode=0;NetworkClose();menu_changed=1;pressed=0;
+        }else if(runtime_mode==1 && ((pad&48)==48 || jungle_game.boss_phase==9)){runtime_mode=0;menu_changed=1;pressed=0;}
         if(!runtime_mode || runtime_mode==3){
             if(runtime_mode==3 && ((pad&32)||network_phase==NET_FAILED)){
-                runtime_mode=0;NetworkClose();menu_changed=1;
+                runtime_mode=0;NetworkClose();menu_changed=1;pressed=0;
             }
             if(!runtime_mode){
                 if(network_error){if(pressed&16){network_error=0;menu_changed=1;}}
@@ -675,7 +656,7 @@ int main(void){
                 }
             }
             if(!runtime_mode || runtime_mode==3){
-                if(menu_changed)menu_draw();
+                if(menu_changed){BundleReturn(dirty_left);menu_draw();}
                 WaitVsync(1);continue;
             }
         }

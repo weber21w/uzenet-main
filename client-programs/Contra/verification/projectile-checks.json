@@ -1,47 +1,58 @@
 {
   "passed": true,
-  "uze_sha256": "64135b46a7aced7e39ea0682324cd9e594d593f67fbdd58b52c58fe9f0b48b4b",
+  "uze_sha256": "0f9076b6c3edbcb01a4bb051a402fcdcc821ce42fe95febfdc7186bef31c1fb1",
   "current": {
-    "scene_cycles_median": 21586.0,
-    "scene_restore_bytes_median": 126.0,
-    "scene_restore_runs_median": 18.0,
+    "scene_cycles_median": 452.0,
+    "scene_restore_bytes_median": 0.0,
+    "scene_restore_runs_median": 0.0,
     "shots": 14,
-    "uze_sha256": "64135b46a7aced7e39ea0682324cd9e594d593f67fbdd58b52c58fe9f0b48b4b",
+    "uze_sha256": "0f9076b6c3edbcb01a4bb051a402fcdcc821ce42fe95febfdc7186bef31c1fb1",
     "profile": {
       "fields": 119,
       "draws": 59,
-      "renderer_spi_cycles": 1969503,
-      "renderer_spi_cycles_per_draw": 33381.40677966102,
+      "renderer_spi_cycles": 732881,
+      "renderer_spi_cycles_per_draw": 12421.71186440678,
       "cycles_by_label": {
-        "JungleBlit": 128472,
+        "renderer_bounds_offsets": 0,
+        "renderer_bounds_data": 0,
+        "JungleBlit": 0,
         "ProjectilesReset": 0,
-        "ProjectilesSnapshot": 52716,
-        "ProjectilesErase": 67410,
-        "ProjectilesDraw": 111754,
-        "background_restore": 216423,
+        "ProjectilesSnapshot": 36759,
+        "ProjectilesErase": 34224,
+        "ProjectilesDraw": 63876,
+        "JungleProjectileSwap": 338052,
+        "JungleProjectileRestore": 182373,
+        "background_restore": 0,
         "SpiRamInit": 0,
-        "SpiRamReadU8": 75411,
-        "SpiRamWriteU8": 151293,
+        "SpiRamReadU8": 0,
+        "SpiRamWriteU8": 0,
         "SpiRamReadInto": 3120,
-        "spiramri_loop": 33057,
+        "spiramri_loop": 33183,
         "spiramri_endl": 2040,
-        "SpiRamWriteFrom": 9750,
-        "spiramwf_loop": 154773,
-        "spiram_address": 106123,
-        "spiram_address_w17": 24986,
-        "spiram_address_wxx": 206229,
-        "mark": 50970,
-        "service_projectiles.part.5": 2400,
-        "JungleProjectilesPresented": 276,
-        "service_projectiles": 4640,
+        "SpiRamWriteFrom": 0,
+        "spiram_address": 2040,
+        "spiram_address_w17": 480,
+        "spiram_address_wxx": 3960,
+        "mark": 0,
+        "service_projectiles.part.5": 2220,
+        "JungleProjectilesPresented": 240,
+        "service_projectiles": 4583,
         "write_stage_row.constprop.6": 0,
+        "compose_mobile": 120,
         "compose_layered": 0,
-        "compose_mobile": 413670,
-        "JungleProjectileSwap": 81895,
-        "JungleProjectileRestore": 49038,
-        "__udivmodhi4": 595,
-        "__udivmodhi4_loop": 11427,
-        "__udivmodhi4_ep": 11035
+        "renderer_compose": 15372,
+        "renderer_history_base": 1719,
+        "renderer_cached": 6957,
+        "renderer_background": 0,
+        "renderer_arguments": 0,
+        "renderer_service": 0,
+        "renderer_tile_cached": 0,
+        "renderer_bake": 1023,
+        "renderer_unbake": 540,
+        "renderer_mark_alpha": 0,
+        "__udivmodhi4": 0,
+        "__udivmodhi4_loop": 0,
+        "__udivmodhi4_ep": 0
       },
       "excludes": [
         "raster and interrupts",
@@ -51,83 +62,83 @@
     },
     "phase_samples": [
       [
-        496,
-        497,
+        980,
+        981,
         27
       ],
       [
-        498,
-        499,
+        982,
+        983,
         29
       ],
       [
-        500,
-        501,
+        984,
+        985,
         31
       ],
       [
-        502,
-        503,
+        986,
+        987,
         33
       ],
       [
-        504,
-        505,
+        988,
+        989,
         35
       ],
       [
-        506,
-        507,
+        990,
+        991,
         37
       ],
       [
-        508,
-        509,
+        992,
+        993,
         39
       ],
       [
-        510,
-        511,
+        994,
+        995,
         41
       ],
       [
-        512,
-        513,
+        996,
+        997,
         43
       ],
       [
-        514,
-        515,
+        998,
+        999,
         45
       ],
       [
-        516,
-        517,
+        1000,
+        1001,
         47
       ],
       [
-        518,
-        519,
+        1002,
+        1003,
         49
       ],
       [
-        520,
-        521,
+        1004,
+        1005,
         51
       ],
       [
-        522,
-        523,
+        1006,
+        1007,
         53
       ],
       [
-        524,
-        525,
+        1008,
+        1009,
         55
       ],
       [
-        526,
-        527,
+        1010,
+        1011,
         57
       ]
     ],
@@ -139,46 +150,7 @@
       "video_misses": 0
     }
   },
-  "baseline": {
-    "scene_cycles_median": 42132.0,
-    "scene_restore_bytes_median": 192.0,
-    "scene_restore_runs_median": 28.0,
-    "shots": 14,
-    "uze_sha256": "1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1",
-    "profile": {
-      "fields": 108,
-      "draws": 54,
-      "renderer_spi_cycles": 1886150,
-      "renderer_spi_cycles_per_draw": 34928.7037037037,
-      "cycles_by_label": {
-        "JungleBlit": 115659,
-        "background_restore": 284580,
-        "SpiRamInit": 0,
-        "SpiRamReadU8": 0,
-        "SpiRamWriteU8": 0,
-        "SpiRamReadInto": 2808,
-        "spiramri_loop": 29847,
-        "spiramri_endl": 1836,
-        "SpiRamWriteFrom": 13629,
-        "spiramwf_loop": 213835,
-        "spiram_address": 27640,
-        "spiram_address_w17": 6509,
-        "spiram_address_wxx": 53610,
-        "mark": 197993,
-        "write_stage_row.constprop.5": 0,
-        "compose_layered": 0,
-        "compose_mobile": 938204,
-        "__udivmodhi4": 0,
-        "__udivmodhi4_loop": 0,
-        "__udivmodhi4_ep": 0
-      },
-      "excludes": [
-        "raster and interrupts",
-        "busy waits",
-        "inlined main-loop object preparation"
-      ]
-    }
-  },
+  "baseline": null,
   "palette_zero_reserved": true,
   "hardware_tested": false
 }

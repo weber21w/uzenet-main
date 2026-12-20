@@ -7,11 +7,11 @@ ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/jungle'
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--quick',action='store_true');args=ap.parse_args()
     dest=OUT/'levels-emulator';dest.mkdir(exist_ok=True)
-    shutil.copy2(ROOT/'default/CONTRA.UZE',dest/'CONTRA.UZE')
+    shutil.copy2(ROOT/'build/jungle/direct/CONTRA.UZE',dest/'CONTRA.UZE')
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nSpiRamPagesMode=3\n')
+    (dest/'config.cfg').write_text(f'ApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter=0\nResidentBootloader=1\nSpiRamPagesMode=3\n')
     symbols={f[-1]:int(f[0],16) for l in (OUT/'CONTRA.sym').read_text().splitlines() if len(f:=l.split())==3}
-    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[1]/'tools/CUzeboxEX/cuzebox')))
+    emulator=Path(os.environ.get('CUZEBOX',str(ROOT.parents[2]/'tools/CUzeboxEX/cuzebox')))
     env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy')
     stages=json.loads((OUT/'stages.json').read_text())['stages']
     with (dest/'log.txt').open('w') as log:
@@ -29,7 +29,7 @@ def main():
             def goto(n):a.command('STEP_INTO');a.command(f'RUN_TO {symbols[n]//2}');a.wait()
             def fields():return read('jungle_fields',2)
             def physical_input(bits):a.command(f'SET_INPUT 0 {bits} 65535')
-            a.command('LOAD_ROM WAIT '+str(dest/'CONTRA.UZE'));a.frames(400)
+            a.command('LOAD_ROM WAIT '+str(dest/'CONTRA.UZE'));a.frames(900)
             assert read('jungle_error')==0
             assert a.command('MEM_SIZE SPIRAM')['size']==131072
             physical_input(12);goto('TourPresented');physical_input(0)

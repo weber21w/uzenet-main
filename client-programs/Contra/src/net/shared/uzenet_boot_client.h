@@ -25,9 +25,6 @@ void UzenetPlatformUartPut(uint8_t byte);
 void UzenetPlatformUartReopen(uint32_t baud);
 void UzenetPlatformUartFlushRx(void);
 void UzenetPlatformWaitFrame(void);
-/* PA7/ESP GPIO0 for the deferred-link start pulse: 1 = drive low, 0 = release.
- * Weak AVR default in uzenet_boot_client.c (open drain, no pull-up). */
-void UzenetPlatformLinkPin(uint8_t low);
 /* Optional cooperative cancel hook; the shared implementation defaults to zero. */
 uint8_t UzenetPlatformCancelled(void);
 

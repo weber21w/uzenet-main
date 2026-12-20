@@ -15,8 +15,8 @@ def atomic(path,data,mode=0o644):
 def main():
     p=argparse.ArgumentParser();p.add_argument('stage',type=Path);p.add_argument('--publish',action='store_true');a=p.parse_args()
     stage=a.stage.resolve();m=json.loads((stage/'manifest.json').read_text());public=stage/'public'
-    assert m['room_rom_id']=='CONTRA01' and m['build']==2 and m['file_name']=='CONTRA.UZE'
-    assert m['directory']==f'contra-jungle-build{m["build"]}'
+    assert m['room_rom_id']=='CONTRA01' and m['build']==5 and m['file_name']=='CONTRA.UZE'
+    assert m['directory']==f'contra-build{m["build"]}'
     for name,digest in m['files'].items():
         assert Path(name).name==name and sha((public/name).read_bytes())==digest,name
     blob=(public/m['file_name']).read_bytes();assert len(blob)==m['file_size'] and sha(blob)==m['sha256']
@@ -24,9 +24,11 @@ def main():
     assert v['uze_sha256']==m['sha256'] and v['package_verified'] and v['source_reproduction']['passed']
     assert v['source_reproduction']['uze_sha256']==m['sha256']
     assert v['network']['passed'] and v['network']['full_jungle_clear'] and v['network']['matched_game_steps']>=3456
-    assert v['network']['uze_sha256']==v['local_avr']['uze_sha256']==v['raster']['uze_sha256']==m['sha256']
+    level=v['build']['level_first_sha256'];assert sha(blob[61952:2*61952]+blob[61952:])==level
+    assert v['network']['uze_sha256']==v['desync']['uze_sha256']==m['sha256']
+    assert v['local_avr']['uze_sha256']==v['raster']['uze_sha256']==v['projectiles']['uze_sha256']==level
     assert not any(v['local_avr'][k] for k in ('audio_underruns','pcm_underruns','video_misses'))
-    for report in (v['desync'],v['projectiles']):assert report['passed'] and report['uze_sha256']==m['sha256']
+    for report in (v['desync'],v['projectiles']):assert report['passed']
     assert all(v['desync']['desync_detected']) and all(v['desync']['returned_to_menu'])
     assert all(not any(client[k] for k in ('audio_underruns','pcm_underruns','video_misses')) for client in v['network']['timing'])
     sys.path.insert(0,'/opt/uzenet/uzenet-api')
@@ -40,7 +42,7 @@ def main():
         assert actor
     old=store.get_official_rom_by_room_id(m['room_rom_id'],include_unpublished=True)
     previous=m['supersedes']
-    assert previous==dict(id=50,build=1,sha256='1f5dd529395d4b7ea2152ebbb23c0b11bbe0dd7da6801765c03a27c0d52753f1')
+    assert previous==dict(id=50,build=4,sha256='c041b9bbffd3097ef44f56968ca0c095aa3df0c6b9c3ca75fef6977b801dcf7b')
     assert old and old['id']==previous['id'] and old['published']
     same=old['sha256']==m['sha256'] and old['build']==m['build']
     assert same or (old['sha256']==previous['sha256'] and old['build']==previous['build']), 'Catalog changed since the qualified previous release'

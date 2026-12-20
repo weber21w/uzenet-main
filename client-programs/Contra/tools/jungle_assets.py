@@ -144,7 +144,10 @@ def export():
            0x02,0x03,0x04,0x05,0x06,0x09,0x0c,
            0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x3b,0x3c,0x3d,0x3e,0x3f,
            0x29,0x2d,0x41,0x42,0x43,0x44,0x45,0x46,
-           0x33,0x34,0x31,0x2f,0x32,0x30,0x4d,0x21]
+           0x33,0x34,0x31,0x2f,0x32,0x30,0x4d,
+           0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x73,0x23,0x24,0x25,0x0d,0x0e]
+    NO_VOTE=(*range(0x18,0x1e),0x73,0x23,0x24,0x25,0xde,0x0d,0x0e,0xcd,0xce)  # added later; keep the palette
+    ITEMS=(0x33,0x34,0x31,0x2f,0x32,0x30,0x4d)
     sprites=[];anchors=[]
     for code in codes:
         ptr=int.from_bytes(bank(1,sprite_table+(code-1)*2,2),'little')
@@ -173,13 +176,15 @@ def export():
         palette256=rgb+[(0,0,0)]*(256-64)
         small=full[::2,::2].copy()
         for flip in (False,True):
+            flip=flip and code not in ITEMS  # item actors are never mirrored
             sprites.append(small[:,::-1].copy() if flip else small)
             anchors.append(((48-right)//2 if flip else (left-48)//2,(top-48)//2))
     code_ids={c:i*2 for i,c in enumerate(codes)}
+    code_ids[0x1e]=code_ids[0x73]  # stays below 64 so player 2's code fits a byte
     sprite_labels=[c for c in codes for _ in range(2)]
     # Lance uses the original second-player sprite palette. Keep independent
     # preconverted poses so the hot blend loop needs no per-pixel tint lookup.
-    for code in (2,3,4,5,6,8,9,12,15,16,17,18,19,20,21,22,23):
+    for code in (2,3,4,5,6,8,9,12,13,14,15,16,17,18,19,20,21,22,23,0x1e):
         source=code_ids[code];code_ids[192+code]=len(sprites)
         for flip in (0,1):
             small=sprites[source+flip].copy()
@@ -187,6 +192,8 @@ def export():
                 small[sprites[source+flip]==old]=new
             sprites.append(small);anchors.append(anchors[source+flip]);sprite_labels.append(192+code)
         codes.append(192+code)
+    # The swimming poses use the second palette, the same for both players.
+    for code in range(0x18,0x1e):code_ids[192+code]=code_ids[code]
     opaque_first=len(sprites)
     # NES rotating guns replace entire background supertiles. Give their
     # opaque nearest-sampled images virtual codes above the NES sprite range;
@@ -203,7 +210,7 @@ def export():
         sprites.append(small);anchors.append((-8,-8))
     # One scene palette: transparent sprite index 0; source black index 1.
     # Include every actor pose when choosing the 14 remaining colors.
-    color_samples=np.concatenate([reduced.reshape(-1),*[np.tile(s[s!=255],24) for s in sprites]])
+    color_samples=np.concatenate([reduced.reshape(-1),*[np.tile(s[s!=255],24) for s,c in zip(sprites,sprite_labels) if c not in NO_VOTE]])
     counts=np.bincount(color_samples,minlength=64)
     active=[i for i in range(64) if counts[i] and rgb[i]!=(0,0,0)]
     active.sort(key=lambda i:(-int(counts[i]),i))
@@ -325,7 +332,9 @@ def export():
             for qy in range(2):
                 for qx in range(2):
                     t=tiles[qy*8+qx*2]
-                    code=0 if t==0 else (1 if t<6 else (0 if t<249 else (2 if t<255 else 3)))
+                    # lvl_alt_collision_and_palette_tbl makes the boss wall solid.
+                    if screen==12 and t>=168:code=3
+                    else:code=0 if t==0 else (1 if t<6 else (0 if t<249 else (2 if t<255 else 3)))
                     collision[(cell//8)*2+qy,screen*16+(cell%8)*2+qx]=code
     packed_collision=bytes(((collision[:,::4]<<6)|(collision[:,1::4]<<4)|(collision[:,2::4]<<2)|collision[:,3::4]).reshape(-1))
     # Scripted enemies appear at screen X=$f0 once their scroll trigger passes.

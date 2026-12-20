@@ -9,7 +9,7 @@
 #include "uzenet_boot_client.h"
 #include "uzenet_rom_identity.h"
 #include "network_identity.h"
-UZENET_ROM_IDENTITY_DEFINE(contra_identity,"CONTRA01",2);
+UZENET_ROM_IDENTITY_DEFINE(contra_identity,"CONTRA01",5);
 volatile uint8_t network_phase,network_input_ready,network_step_done,network_pause_rx;
 volatile uint8_t network_poll_due;
 uint8_t network_seat,network_error;
