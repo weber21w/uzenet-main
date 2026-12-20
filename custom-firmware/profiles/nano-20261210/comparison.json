@@ -1,0 +1,66 @@
+{
+  "baseline_source_commit": "f7b64f016a52cf9bc772d4d614a0f2b48e081f7f",
+  "baseline_app_bytes": 849168,
+  "nano_app_bytes": 739920,
+  "saved_bytes": 109248,
+  "app_slot_bytes": 851968,
+  "free_bytes": 112048,
+  "nano_app_sha256": "1fe3c1bc48494616725af98d70f053a1c642323c7ee9d1ec4161944e732e7b44",
+  "nano_firmware_id": "#define UN_BUILD_ID 0x014a2b25UL",
+  "removed_at_services": [
+    "AT_MQTT_COMMAND_SUPPORT",
+    "AT_MDNS_COMMAND_SUPPORT",
+    "AT_WPS_COMMAND_SUPPORT",
+    "AT_SMARTCONFIG_COMMAND_SUPPORT",
+    "AT_SIGNALING_COMMAND_SUPPORT"
+  ],
+  "mbedtls_configuration_unchanged": true,
+  "game_protocol_sources_unchanged": true,
+  "game_uart_version": 4,
+  "ota_capacity": {
+    "application_bytes": 739920,
+    "flash_bytes": 1048576,
+    "app_start": 65536,
+    "second_app_start": 491520,
+    "customization_offset": 917504,
+    "customization_bytes": 131072,
+    "max_equal_ota_slot_bytes": 425984,
+    "bytes_over_slot": 313936,
+    "fits": false,
+    "sdk_partition_parser_validated": true,
+    "hypothetical_64k_credentials": {
+      "application_bytes": 739920,
+      "flash_bytes": 1048576,
+      "app_start": 65536,
+      "second_app_start": 524288,
+      "customization_offset": 983040,
+      "customization_bytes": 65536,
+      "max_equal_ota_slot_bytes": 458752,
+      "bytes_over_slot": 281168,
+      "fits": false
+    },
+    "hypothetical_32k_credentials": {
+      "application_bytes": 739920,
+      "flash_bytes": 1048576,
+      "app_start": 65536,
+      "second_app_start": 540672,
+      "customization_offset": 1015808,
+      "customization_bytes": 32768,
+      "max_equal_ota_slot_bytes": 475136,
+      "bytes_over_slot": 264784,
+      "fits": false
+    },
+    "credential_relocation_built": false,
+    "hardware_tested": false
+  },
+  "hardware_tested": false,
+  "flashed": false,
+  "ota_enabled_build_attempt": {
+    "result": "linker rejected: application does not fit OTA slot",
+    "flash_mapped_region_overflow_bytes": 293920,
+    "elf_produced": false,
+    "firmware_packaged": false,
+    "flashed": false,
+    "sdkconfig_sha256": "27cd9e3ed6ddc1e1e1c3478d218a356796f9304c95ab5f8378f4812d8e25afd6"
+  }
+}
