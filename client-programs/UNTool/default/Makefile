@@ -162,6 +162,11 @@ BOOTJACKER ?= ../../BootJacker/default/BJTOV5.UZE
 
 all: check-tree $(TARGET) $(PROJECT).hex $(PROJECT).eep $(PROJECT).lss $(PROJECT).UZE size check-sram
 
+# Built from client-programs/BootJacker when missing (its output is not in git).
+# A bundle without it fails prepare_release.py, which requires UZBOOT01.
+../../BootJacker/default/BJTOV5.UZE:
+	$(MAKE) -C ../../BootJacker/default
+
 .PHONY: check-tree
 check-tree:
 	@test -f "$(KERNEL_DIR)/uzeboxCore.c" || { \
@@ -357,8 +362,8 @@ $(UZCA):
 	@echo "ERROR: missing $@; supply trusted roots with UZCA=/path/to/UZCA.BIN"
 	@exit 1
 
-$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze SDLOG.uze SSLIMP.uze $(UZENET_DEP) $(UZCA) $(wildcard $(BOOTJACKER)) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT ../tools/esp_extras.py ../third_party/espressif-nonos-at/PROVENANCE.json ../third_party/esptool/esp8266_stub.h ../firmware-history.txt
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --certificate-import SSLIMP.uze --esp-extras ../third_party/espressif-nonos-at --stub-header ../third_party/esptool/esp8266_stub.h --firmware-history ../firmware-history.txt --packrom "$(PACKROM)" --output . --update-output
+$(PROJECT).UZE: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROLL.uze INSTALL.uze SDLOG.uze SSLIMP.uze $(UZENET_DEP) $(UZCA) $(BOOTJACKER) ../tools/build_sd_release.py ../tools/build_firmware_dependency.py ../BL5.TXT ../tools/esp_extras.py ../third_party/espressif-nonos-at/PROVENANCE.json ../third_party/esptool/esp8266_stub.h ../firmware-history.txt
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" --bootjacker "$(BOOTJACKER)" --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --certificate-import SSLIMP.uze --esp-extras ../third_party/espressif-nonos-at --stub-header ../third_party/esptool/esp8266_stub.h --firmware-history ../firmware-history.txt --packrom "$(PACKROM)" --output . --update-output
 
 .PHONY: firmware-dependency
 firmware-dependency:
@@ -373,7 +378,7 @@ sd-release: $(PROJECT)-base.uze UARTCON.uze TERMINAL.uze WIFI.uze DIAG.uze ENROL
 	@test -f "$(BOOTJACKER)" || { echo "ERROR: build tools/bootjacker or set BOOTJACKER to BJTOV5.UZE"; exit 1; }
 	@test -n "$(UZCA)" || { echo "ERROR: set UZCA=/etc/uzenet/enrollment/UZCA.BIN"; exit 1; }
 	@test -f "$(UZENET_DEP)" || { echo "ERROR: missing $(UZENET_DEP); run make firmware-dependency"; exit 1; }
-	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" $(if $(wildcard $(BOOTJACKER)),--bootjacker "$(BOOTJACKER)") --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --certificate-import SSLIMP.uze --esp-extras ../third_party/espressif-nonos-at --stub-header ../third_party/esptool/esp8266_stub.h --firmware-history ../firmware-history.txt --packrom "$(PACKROM)" --output UNTool-SD
+	$(PYTHON) ../tools/build_sd_release.py --target $(ESP_TARGET) --uze $(PROJECT)-base.uze --ca "$(UZCA)" --firmware-dependency "$(UZENET_DEP)" --bootjacker "$(BOOTJACKER)" --console UARTCON.uze --terminal TERMINAL.uze --wifi WIFI.uze --diagnostics DIAG.uze --enrollment ENROLL.uze --installer INSTALL.uze --serial-dump SDLOG.uze --certificate-import SSLIMP.uze --esp-extras ../third_party/espressif-nonos-at --stub-header ../third_party/esptool/esp8266_stub.h --firmware-history ../firmware-history.txt --packrom "$(PACKROM)" --output UNTool-SD
 
 .PHONY: host-test
 host-test:

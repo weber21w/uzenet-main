@@ -49,6 +49,9 @@ payload6.c: payload6_meta.h
 $(BOOTLOADER_DIR)/Bootloader5.hex:
 	$(MAKE) -C "$(BOOTLOADER_DIR)" Bootloader5.hex
 	@test -f "$@" || { echo "ERROR: Bootloader5.hex is missing after building Bootloader5."; exit 1; }
+$(BOOTLOADER6_DIR)/Bootloader5.hex:
+	$(MAKE) -C "$(BOOTLOADER6_DIR)" Bootloader5.hex
+	@test -f "$@" || { echo "ERROR: Bootloader5.hex is missing after building Bootloader6."; exit 1; }
 ifneq ($(PAYLOAD),$(BOOTLOADER_DIR)/Bootloader5.hex)
 $(PAYLOAD):
 	@echo "ERROR: payload $@ is missing; build it first or select an existing HEX."
