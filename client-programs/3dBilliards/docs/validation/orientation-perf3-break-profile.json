@@ -1,0 +1,197 @@
+{
+  "total_cycles": 85831200,
+  "sources": [
+    {
+      "name": "uzeboxVideoEngineCore.s",
+      "cycles": 42740940,
+      "percent": 49.797
+    },
+    {
+      "name": "??",
+      "cycles": 19605601,
+      "percent": 22.842
+    },
+    {
+      "name": "uzeboxSoundEngineCore.s",
+      "cycles": 9908730,
+      "percent": 11.544
+    },
+    {
+      "name": "",
+      "cycles": 6510191,
+      "percent": 7.585
+    },
+    {
+      "name": "spiram.s",
+      "cycles": 5453312,
+      "percent": 6.354
+    },
+    {
+      "name": "fixed_mul.S",
+      "cycles": 1549807,
+      "percent": 1.806
+    },
+    {
+      "name": "uzeboxSoundEngine.c",
+      "cycles": 60650,
+      "percent": 0.071
+    },
+    {
+      "name": "uzeboxVideoEngine.c",
+      "cycles": 1969,
+      "percent": 0.002
+    }
+  ],
+  "functions": [
+    {
+      "name": "spi4tl",
+      "cycles": 32558400,
+      "percent": 37.933
+    },
+    {
+      "name": "update_sound",
+      "cycles": 4952880,
+      "percent": 5.77
+    },
+    {
+      "name": "m74_mode4",
+      "cycles": 3647520,
+      "percent": 4.25
+    },
+    {
+      "name": "uart_fast_begin",
+      "cycles": 3112560,
+      "percent": 3.626
+    },
+    {
+      "name": "spiramri_loop",
+      "cycles": 2333170,
+      "percent": 2.718
+    },
+    {
+      "name": "spiramwf_loop",
+      "cycles": 2164914,
+      "percent": 2.522
+    },
+    {
+      "name": "step_with_pockets_once.constprop.7",
+      "cycles": 2054924,
+      "percent": 2.394
+    },
+    {
+      "name": "flat_ball_row",
+      "cycles": 1967167,
+      "percent": 2.292
+    },
+    {
+      "name": "__epilogue_restores__",
+      "cycles": 1799124,
+      "percent": 2.096
+    },
+    {
+      "name": "__prologue_saves__",
+      "cycles": 1734418,
+      "percent": 2.021
+    },
+    {
+      "name": "render_span.lto_priv.61",
+      "cycles": 1592850,
+      "percent": 1.856
+    },
+    {
+      "name": "Pool_VideoClock.lto_priv.37",
+      "cycles": 1536652,
+      "percent": 1.79
+    },
+    {
+      "name": "advance_orientation.isra.6.constprop.9",
+      "cycles": 1237523,
+      "percent": 1.442
+    },
+    {
+      "name": "Pool_InputPoll.lto_priv.95",
+      "cycles": 1168393,
+      "percent": 1.361
+    },
+    {
+      "name": "m74_wait",
+      "cycles": 1146060,
+      "percent": 1.335
+    },
+    {
+      "name": "ch4_end",
+      "cycles": 1083060,
+      "percent": 1.262
+    },
+    {
+      "name": "__udivmodsi4",
+      "cycles": 1058710,
+      "percent": 1.233
+    },
+    {
+      "name": "GetVsyncCounter",
+      "cycles": 986339,
+      "percent": 1.149
+    },
+    {
+      "name": "Pool_MulQ16U16",
+      "cycles": 856999,
+      "percent": 0.998
+    },
+    {
+      "name": "__vector_13",
+      "cycles": 779503,
+      "percent": 0.908
+    },
+    {
+      "name": "__umulhisi3",
+      "cycles": 743084,
+      "percent": 0.866
+    },
+    {
+      "name": "Pool_MulQ13",
+      "cycles": 692808,
+      "percent": 0.807
+    },
+    {
+      "name": "choose_physics_substeps.isra.3.constprop.6",
+      "cycles": 644217,
+      "percent": 0.751
+    },
+    {
+      "name": "__udivmodhi4",
+      "cycles": 623653,
+      "percent": 0.727
+    },
+    {
+      "name": "sync_hsync",
+      "cycles": 612900,
+      "percent": 0.714
+    },
+    {
+      "name": "unit_div.lto_priv.88",
+      "cycles": 582754,
+      "percent": 0.679
+    },
+    {
+      "name": "fx_mul_dynamic",
+      "cycles": 561570,
+      "percent": 0.654
+    },
+    {
+      "name": "cloth_direction",
+      "cycles": 559015,
+      "percent": 0.651
+    },
+    {
+      "name": "PoolNet_Pump",
+      "cycles": 551682,
+      "percent": 0.643
+    },
+    {
+      "name": "ch4_shift",
+      "cycles": 471600,
+      "percent": 0.549
+    }
+  ]
+}

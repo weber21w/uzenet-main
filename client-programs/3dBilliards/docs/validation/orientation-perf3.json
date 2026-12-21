@@ -1,0 +1,23 @@
+{
+  "rom_sha256": "374cc82ac690d9db178fba12281e30c1c315a1cf04e90f5e0ba5cbeb66f5f608",
+  "canonical_rom_sha256": "ca316624e1a1c0f2bfa6aa8a8e1c97acb5643283444524adff4d8d25135caeb8",
+  "canonical_difference": "Header bytes 23-24 only; program and payload identical",
+  "program_bytes": 60354,
+  "static_sram_bytes": 3248,
+  "rom_bytes": 61992,
+  "compat": "0x9f9e1acd",
+  "orientation_updates_before_and_after": 914,
+  "orientation_cycles_before": 2977936,
+  "orientation_and_helper_cycles_after": 1930331,
+  "orientation_local_cycle_reduction_percent": 35.179,
+  "arithmetic_cases": 33537,
+  "crossplay_shots": 7,
+  "all_settled_records_equal": true,
+  "crossplay_passed": true,
+  "host_checks_passed": true,
+  "canonical_host_checks_passed": true,
+  "hardware_tested": false,
+  "public_wan_tested": false,
+  "native_passed": true,
+  "title_passed": true
+}

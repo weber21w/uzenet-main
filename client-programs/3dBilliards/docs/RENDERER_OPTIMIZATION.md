@@ -1,4 +1,6 @@
-# Renderer optimization preview
+# Renderer optimization preview (first pass)
+
+For the current continuation, see [the second pass](RENDERER_OPTIMIZATION_2.md).
 
 This preview keeps the 64-view world-space table, all game controls, fixed-point
 physics and power-r1 crossplay. The current public download remains build 4.

@@ -47,8 +47,9 @@
     "static_rack_tiles.inc": "7f146a44cadf209949eb26a356992a8341d08e9555dfc84ea1da332512c2df9c",
     "static_rack_tiles_hires.inc": "157c084dd247c01a1322cef99d177f7c972931ee2973b5e5e7bc2cf5ffa26276",
     "static_rack_tiles_low.inc": "3dabe2b8476ed5290719d03c533d549c28e9aca8578232f2412bce1b6a9be48f",
-    "uze_billiards.c": "e08d806c239434c67e0bef72a70a42bd356d2fb876a89eab48caf0af438df6ee",
-    "uze_billiards.h": "9b41b3371f017377f8e79a79ac4b1371fe92c935f470cf0a57dd221dae4d4471"
+    "uze_billiards.c": "83b7d3be1ba27aa4387157d8a20498473d5b2847bb6044c379fea2a7519ec2a2",
+    "uze_billiards.h": "35a779998095c93bb18be36e5fb085d7c6284d1ae02e6533710ac2db4ba95d5d",
+    "fixed_mul.S": "d2b140c5258a6e3b4f7fb136573f8c1b6d44274427119d16524aa4ddccf8b9da"
   },
   "previous_baseline": "weber21w/uzenet-main@86c8756d94a558788f5808fd64f0195743cce481/client-programs/Uze8Ball",
   "revision": "power-r1",
@@ -62,6 +63,19 @@
     "static_rack_tiles_low.inc": {
       "baseline_sha256": "c63cf3537e5a56420be7a80559abee53323f6bc00c8bd488a0c782abd18ace11",
       "scope": "Title-only real-physics attract sequence and live ball presentation; shared match physics and networking are unchanged."
+    }
+  },
+  "implementation_changes": {
+    "uze_billiards.h": {
+      "baseline_sha256": "9b41b3371f017377f8e79a79ac4b1371fe92c935f470cf0a57dd221dae4d4471",
+      "scope": "Exact AVR Q16-by-U16 multiplication acceleration only; C reference, rounding, state records, rules, integration order and protocol preserved."
+    },
+    "uze_billiards.c": {
+      "baseline_sha256": "e08d806c239434c67e0bef72a70a42bd356d2fb876a89eab48caf0af438df6ee",
+      "scope": "Exact AVR Q16-by-U16 multiplication acceleration only; C reference, rounding, state records, rules, integration order and protocol preserved. Exact AVR signed16 Q13 orientation products replace the existing expression with identical truncation and wrap."
+    },
+    "fixed_mul.S": {
+      "scope": "Exact AVR signed-32 by unsigned-16 product with full 48-bit sign handling before Q16 truncation; verified against independent int64_t reference and the dynamic FX_MUL wrapper. Also includes exact signed16 Q13 products for orientation, checked against a full signed32 reference."
     }
   }
 }

@@ -13,6 +13,9 @@ Pool_ExpandOrbitRow:
  ld r18,Z+
  lsr r18
  clr r19
+ tst r20
+ breq .Lrun
+ rjmp .Lreverse
 .Lrun:
  ld r21,Z+
  ld r22,Z+
@@ -33,10 +36,24 @@ Pool_ExpandOrbitRow:
  mov r25,r24
  lsr r25
  breq .Ltail
+ /* Four stores per long-run iteration amortize loop control. */
+ cpi r25,4
+ brlo .Lpair_remainder
 .Lpairs:
  st X+,r23
+ st X+,r23
+ st X+,r23
+ st X+,r23
+ subi r25,4
+ cpi r25,4
+ brsh .Lpairs
+.Lpair_remainder:
+ tst r25
+ breq .Ltail
+.Lsingle_pair:
+ st X+,r23
  dec r25
- brne .Lpairs
+ brne .Lsingle_pair
 .Ltail:
  sbrs r24,0
  rjmp .Lnext
@@ -48,24 +65,59 @@ Pool_ExpandOrbitRow:
 .Lnext:
  dec r18
  brne .Lrun
- tst r20
- breq .Ldone
- /* In-place horizontal reflection reverses bytes and swaps their nibbles. */
- movw r30,r26
- sbiw r30,1
- subi r26,lo8(96)
- sbci r27,hi8(96)
- ldi r18,48
-.Lmirror:
- ld r21,X
- ld r22,Z
- swap r21
- swap r22
- st X+,r22
- st Z,r21
- sbiw r30,1
+ ret
+.Lreverse:
+ /* Fill from the right edge directly; odd endpoints retain the other nibble. */
+ subi r26,lo8(-96)
+ sbci r27,hi8(-96)
+.Lreverse_run:
+ ld r21,Z+
+ ld r22,Z+
+ mov r23,r22
+ swap r23
+ mov r20,r23
+ or r23,r22
+ mov r24,r21
+ sub r24,r19
+ sbrs r19,0
+ rjmp .Lreverse_aligned
+ ld r25,X
+ andi r25,0x0f
+ or r25,r20
+ st X,r25
+ dec r24
+.Lreverse_aligned:
+ mov r19,r21
+ mov r25,r24
+ lsr r25
+ breq .Lreverse_tail
+ cpi r25,4
+ brlo .Lreverse_pair_remainder
+.Lreverse_pairs:
+ st -X,r23
+ st -X,r23
+ st -X,r23
+ st -X,r23
+ subi r25,4
+ cpi r25,4
+ brsh .Lreverse_pairs
+.Lreverse_pair_remainder:
+ tst r25
+ breq .Lreverse_tail
+.Lreverse_single_pair:
+ st -X,r23
+ dec r25
+ brne .Lreverse_single_pair
+.Lreverse_tail:
+ sbrs r24,0
+ rjmp .Lreverse_next
+ sbiw r26,1
+ ld r25,X
+ andi r25,0xf0
+ or r25,r22
+ st X,r25
+.Lreverse_next:
  dec r18
- brne .Lmirror
-.Ldone:
+ brne .Lreverse_run
  ret
 .size Pool_ExpandOrbitRow,.-Pool_ExpandOrbitRow

@@ -1,0 +1,91 @@
+{
+  "rom_sha256": "07d1a12ae263f1a04094ba7eab2680100d58c903dc88b47f1602746ab2c10603",
+  "hardware_tested": false,
+  "controller_only": true,
+  "state_writes": 0,
+  "camera_rate_method": "committed framebuffer pose changes sampled every video field",
+  "title_demo": {
+    "seconds": 15.0,
+    "new_frames": 284,
+    "render_fps": 18.933,
+    "physics_hz": 21.933,
+    "camera_steps_per_second": 5.0,
+    "camera_view_updates_per_second": 5.0,
+    "largest_view_jump": 1
+  },
+  "manual_camera": {
+    "seconds": 10.0,
+    "new_frames": 176,
+    "render_fps": 17.6,
+    "physics_hz": 0.0,
+    "camera_steps_per_second": 9.9,
+    "camera_view_updates_per_second": 9.9,
+    "largest_view_jump": 1
+  },
+  "maximum_break": {
+    "seconds": 9.3,
+    "new_frames": 175,
+    "render_fps": 18.817,
+    "physics_hz": 21.935,
+    "one_second_windows": [
+      {
+        "seconds": 1.0,
+        "new_frames": 22,
+        "render_fps": 22.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 23,
+        "render_fps": 23.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 21,
+        "render_fps": 21.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 23,
+        "render_fps": 23.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 22,
+        "render_fps": 22.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 22,
+        "render_fps": 22.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 20,
+        "render_fps": 20.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 14,
+        "render_fps": 14.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 7,
+        "render_fps": 7.0,
+        "physics_hz": 22.0
+      }
+    ],
+    "minimum_one_second_fps": 7.0,
+    "maximum_one_second_fps": 23.0
+  },
+  "video_output_hz": 60,
+  "passed": true
+}

@@ -1,0 +1,979 @@
+{
+  "server": "private-local-tls",
+  "rom_sha256": "374cc82ac690d9db178fba12281e30c1c315a1cf04e90f5e0ba5cbeb66f5f608",
+  "published_catalog_id": null,
+  "published_rom_sha256": null,
+  "candidate": true,
+  "controller_only": true,
+  "state_writes": 0,
+  "verified_server_tls": true,
+  "race_to": 1,
+  "shots": [
+    {
+      "number": 1,
+      "player": 0,
+      "wins": [
+        0,
+        0
+      ],
+      "plan": [
+        50,
+        40,
+        0,
+        220,
+        255,
+        423,
+        234,
+        1
+      ],
+      "before": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 146,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 0,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 0,
+          "power": 220,
+          "pocket": 255,
+          "match": "000000000000000000dc000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 146,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 0,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 0,
+          "power": 220,
+          "pocket": 255,
+          "match": "000000000000000000dc000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ],
+      "equal_ball_and_match_state": true,
+      "after": [
+        {
+          "state": 4,
+          "phase": 3,
+          "error": 0,
+          "seat": 1,
+          "frames": 135,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 0,
+          "power": 220,
+          "pocket": 255,
+          "match": "010000000001000000dc000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 135,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 0,
+          "power": 220,
+          "pocket": 255,
+          "match": "010000000001000000dc000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "player": 1,
+      "wins": [
+        0,
+        0
+      ],
+      "plan": [
+        138,
+        39,
+        311,
+        250,
+        255,
+        12926,
+        209,
+        601
+      ],
+      "before": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 235,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 311,
+          "power": 250,
+          "pocket": 255,
+          "match": "010000000001003701fa000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 235,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 311,
+          "power": 250,
+          "pocket": 255,
+          "match": "010000000001003701fa000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ],
+      "equal_ball_and_match_state": true,
+      "after": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 200,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 311,
+          "power": 250,
+          "pocket": 255,
+          "match": "010200010001003701fa000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 201,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 311,
+          "power": 250,
+          "pocket": 255,
+          "match": "010200010001003701fa000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "player": 1,
+      "wins": [
+        0,
+        0
+      ],
+      "plan": [
+        93,
+        72,
+        140,
+        250,
+        255,
+        6667,
+        252,
+        451
+      ],
+      "before": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 149,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 140,
+          "power": 250,
+          "pocket": 255,
+          "match": "010200010001008c00fa000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 149,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 140,
+          "power": 250,
+          "pocket": 255,
+          "match": "010200010001008c00fa000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ],
+      "equal_ball_and_match_state": true,
+      "after": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 163,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 140,
+          "power": 250,
+          "pocket": 255,
+          "match": "010200010001008c00fa000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 163,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 140,
+          "power": 250,
+          "pocket": 255,
+          "match": "010200010001008c00fa000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "player": 1,
+      "wins": [
+        0,
+        0
+      ],
+      "plan": [
+        160,
+        11,
+        187,
+        164,
+        255,
+        3235,
+        120,
+        551
+      ],
+      "before": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 38,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 187,
+          "power": 164,
+          "pocket": 255,
+          "match": "01020001000100bb00a4000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 38,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 187,
+          "power": 164,
+          "pocket": 255,
+          "match": "01020001000100bb00a4000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ],
+      "equal_ball_and_match_state": true,
+      "after": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 175,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 187,
+          "power": 164,
+          "pocket": 255,
+          "match": "01020001000100bb00a4000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 174,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 187,
+          "power": 164,
+          "pocket": 255,
+          "match": "01020001000100bb00a4000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "player": 1,
+      "wins": [
+        0,
+        0
+      ],
+      "plan": [
+        21,
+        72,
+        2,
+        188,
+        255,
+        3208,
+        201,
+        501
+      ],
+      "before": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 142,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 2,
+          "power": 188,
+          "pocket": 255,
+          "match": "010200010001000200bc000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 142,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 2,
+          "power": 188,
+          "pocket": 255,
+          "match": "010200010001000200bc000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ],
+      "equal_ball_and_match_state": true,
+      "after": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 107,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 2,
+          "power": 188,
+          "pocket": 255,
+          "match": "010200010001000200bc000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 106,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 2,
+          "power": 188,
+          "pocket": 255,
+          "match": "010200010001000200bc000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "player": 1,
+      "wins": [
+        0,
+        0
+      ],
+      "plan": [
+        158,
+        7,
+        205,
+        250,
+        255,
+        3053,
+        162,
+        251
+      ],
+      "before": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 74,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 205,
+          "power": 250,
+          "pocket": 255,
+          "match": "01020001000100cd00fa000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 74,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 205,
+          "power": 250,
+          "pocket": 255,
+          "match": "01020001000100cd00fa000000ff0000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ],
+      "equal_ball_and_match_state": true,
+      "after": [
+        {
+          "state": 7,
+          "phase": 3,
+          "error": 0,
+          "seat": 1,
+          "frames": 247,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 205,
+          "power": 250,
+          "pocket": 0,
+          "match": "01020001000100cd00fa000000000000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 7,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 248,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 205,
+          "power": 250,
+          "pocket": 0,
+          "match": "01020001000100cd00fa000000000000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "player": 1,
+      "wins": [
+        0,
+        0
+      ],
+      "plan": [
+        6,
+        35,
+        78,
+        44,
+        0,
+        99867,
+        103,
+        251
+      ],
+      "before": [
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 1,
+          "frames": 6,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 78,
+          "power": 44,
+          "pocket": 0,
+          "match": "010200010001004e002c000000000000000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 4,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 6,
+          "wins": [
+            0,
+            0
+          ],
+          "over": 0,
+          "winner": 255,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 78,
+          "power": 44,
+          "pocket": 0,
+          "match": "010200010001004e002c000000000000000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ],
+      "equal_ball_and_match_state": true,
+      "after": [
+        {
+          "state": 13,
+          "phase": 3,
+          "error": 0,
+          "seat": 1,
+          "frames": 130,
+          "wins": [
+            0,
+            1
+          ],
+          "over": 1,
+          "winner": 1,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 78,
+          "power": 44,
+          "pocket": 0,
+          "match": "010200010001004e002c000000000101000100",
+          "place_x": 50,
+          "place_y": 40
+        },
+        {
+          "state": 13,
+          "phase": 4,
+          "error": 0,
+          "seat": 0,
+          "frames": 131,
+          "wins": [
+            0,
+            1
+          ],
+          "over": 1,
+          "winner": 1,
+          "player": 1,
+          "foul": 0,
+          "request_op": 3,
+          "sampled_pad": 0,
+          "angle": 78,
+          "power": 44,
+          "pocket": 0,
+          "match": "010200010001004e002c000000000101000100",
+          "place_x": 50,
+          "place_y": 40
+        }
+      ]
+    }
+  ],
+  "racks": [
+    [
+      {
+        "state": 13,
+        "phase": 4,
+        "error": 0,
+        "seat": 1,
+        "frames": 139,
+        "wins": [
+          0,
+          1
+        ],
+        "over": 1,
+        "winner": 1,
+        "player": 1,
+        "foul": 0,
+        "request_op": 3,
+        "sampled_pad": 0,
+        "angle": 78,
+        "power": 44,
+        "pocket": 0,
+        "match": "010200010001004e002c000000000101000100",
+        "place_x": 50,
+        "place_y": 40
+      },
+      {
+        "state": 13,
+        "phase": 4,
+        "error": 0,
+        "seat": 0,
+        "frames": 139,
+        "wins": [
+          0,
+          1
+        ],
+        "over": 1,
+        "winner": 1,
+        "player": 1,
+        "foul": 0,
+        "request_op": 3,
+        "sampled_pad": 0,
+        "angle": 78,
+        "power": 44,
+        "pocket": 0,
+        "match": "010200010001004e002c000000000101000100",
+        "place_x": 50,
+        "place_y": 40
+      }
+    ]
+  ],
+  "checkpoints": [],
+  "hardware_tested": false,
+  "unthrottled": true,
+  "peer_rom_sha256": "91eae9364c044b90c8ce2c1d91c0f2e3721cf2d0eff66c3406d1fbc6be4d79c3",
+  "mixed_renderers": true,
+  "rack_scenarios": "ordinary shot search",
+  "stack_guard_bytes": 64,
+  "elapsed_seconds": 368.44,
+  "emulated_fields": 7629,
+  "matched": [
+    {
+      "state": 3,
+      "phase": 3,
+      "error": 0,
+      "seat": 1,
+      "frames": 7,
+      "wins": [
+        0,
+        0
+      ],
+      "over": 0,
+      "winner": 255,
+      "player": 0,
+      "foul": 0,
+      "request_op": 3,
+      "sampled_pad": 0,
+      "angle": 0,
+      "power": 70,
+      "pocket": 255,
+      "match": "00000000000000000046000000ff0000010100",
+      "place_x": 50,
+      "place_y": 40
+    },
+    {
+      "state": 3,
+      "phase": 4,
+      "error": 0,
+      "seat": 0,
+      "frames": 8,
+      "wins": [
+        0,
+        0
+      ],
+      "over": 0,
+      "winner": 255,
+      "player": 0,
+      "foul": 0,
+      "request_op": 3,
+      "sampled_pad": 0,
+      "angle": 0,
+      "power": 70,
+      "pocket": 255,
+      "match": "00000000000000000046000000ff0000010100",
+      "place_x": 50,
+      "place_y": 40
+    }
+  ],
+  "camera_probe": {
+    "manual_view_only_first_peer": true,
+    "pose": 39,
+    "ball_and_match_unchanged": true
+  },
+  "final": [
+    {
+      "state": 13,
+      "phase": 4,
+      "error": 0,
+      "seat": 1,
+      "frames": 139,
+      "wins": [
+        0,
+        1
+      ],
+      "over": 1,
+      "winner": 1,
+      "player": 1,
+      "foul": 0,
+      "request_op": 3,
+      "sampled_pad": 0,
+      "angle": 78,
+      "power": 44,
+      "pocket": 0,
+      "match": "010200010001004e002c000000000101000100",
+      "place_x": 50,
+      "place_y": 40
+    },
+    {
+      "state": 13,
+      "phase": 4,
+      "error": 0,
+      "seat": 0,
+      "frames": 139,
+      "wins": [
+        0,
+        1
+      ],
+      "over": 1,
+      "winner": 1,
+      "player": 1,
+      "foul": 0,
+      "request_op": 3,
+      "sampled_pad": 0,
+      "angle": 78,
+      "power": 44,
+      "pocket": 0,
+      "match": "010200010001004e002c000000000101000100",
+      "place_x": 50,
+      "place_y": 40
+    }
+  ],
+  "passed": true
+}

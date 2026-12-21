@@ -119,6 +119,15 @@ static void mark_object(u8 x,u8 y){
  if(bottom>16)bottom=16;
  for(u8 row=y>>3;row<=bottom;row++)mark_range(x>>3,right,row);
 }
+/* Balls occupy their diameter plus the one-row contact shadow. */
+static void mark_ball(u8 x,u8 y,u8 code){
+ u8 d=code>>4;
+ if(x>=192 || y>=136 || !d)return;
+ u8 right=(x+d)>>3,bottom=(y+d)>>3;
+ if(right>23)right=23;
+ if(bottom>16)bottom=16;
+ for(u8 row=y>>3;row<=bottom;row++)mark_range(x>>3,right,row);
+}
 #include "orbit_mesh.inc"
 static u8 shadow_world_y;
 static s16 orbit_cosine(u8 pose){
@@ -554,13 +563,17 @@ void Pool_RenderEnd(void){
  spi_read(base+COVER_OFFSET,bitmap_pixels,OBJECT_BYTES);
  u8 view=camera_pose|(camera_previous&64);
  u8 previous=bitmap_pixels[OBJECT_BYTES-2];
- if(previous!=view)
-  for(u8 row=((previous^view)&64)?0:4;row<(((previous^view)&64)?17:16);row++)mark_range(0,23,row);
- for(u8 i=0;i<16;i++){
+ if(previous!=view){
+  for(u8 row=((previous^view)&64)?0:4;row<(((previous^view)&64)?17:16);row++){
+   dirty[row*2]=255;dirty[row*2+1]=15;
+  }
+ }
+ /* A camera change already invalidates every possible ball pixel. */
+ if(previous==view)for(u8 i=0;i<16;i++){
   const u8* old=bitmap_pixels+(u16)i*3;
   struct BitmapBall* ball=&bitmap_balls[i];
   if(old[0]!=ball->x || old[1]!=ball->y || old[2]!=ball->code){
-   mark_object(old[0],old[1]);mark_object(ball->x,ball->y);
+   mark_ball(old[0],old[1],old[2]);mark_ball(ball->x,ball->y,ball->code);
   }
  }
  u8 old_count=bitmap_pixels[OBJECT_BYTES-1];

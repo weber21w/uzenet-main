@@ -1,0 +1,186 @@
+{
+  "rom_sha256": "07d1a12ae263f1a04094ba7eab2680100d58c903dc88b47f1602746ab2c10603",
+  "rom_bytes": 61992,
+  "program_bytes": 60552,
+  "static_sram_bytes": 3248,
+  "compat": "0x9f9e1acd",
+  "baseline_rom_sha256": "f26c8dafc641dc0924423c0eeb3d2c240e1c71df031044fb6a772410745a8e84",
+  "host_checks_passed": true,
+  "native_camera_passed": true,
+  "all_64_avr_framebuffer_oracles": true,
+  "native_title_passed": true,
+  "native_mouse_passed": true,
+  "arithmetic_cases": 25056,
+  "arithmetic_passed": true,
+  "maximum_render_fields": 3,
+  "baseline_title": {
+    "seconds": 15.0,
+    "new_frames": 282,
+    "render_fps": 18.8,
+    "physics_hz": 21.867,
+    "camera_steps_per_second": 5.0,
+    "camera_view_updates_per_second": 5.0,
+    "largest_view_jump": 1
+  },
+  "optimized_title": {
+    "seconds": 15.0,
+    "new_frames": 284,
+    "render_fps": 18.933,
+    "physics_hz": 21.933,
+    "camera_steps_per_second": 5.0,
+    "camera_view_updates_per_second": 5.0,
+    "largest_view_jump": 1
+  },
+  "baseline_manual_camera": {
+    "seconds": 10.0,
+    "new_frames": 160,
+    "render_fps": 16.0,
+    "physics_hz": 0.0,
+    "camera_steps_per_second": 9.8,
+    "camera_view_updates_per_second": 9.8,
+    "largest_view_jump": 1
+  },
+  "optimized_manual_camera": {
+    "seconds": 10.0,
+    "new_frames": 176,
+    "render_fps": 17.6,
+    "physics_hz": 0.0,
+    "camera_steps_per_second": 9.9,
+    "camera_view_updates_per_second": 9.9,
+    "largest_view_jump": 1
+  },
+  "baseline_break": {
+    "seconds": 9.3,
+    "new_frames": 175,
+    "render_fps": 18.817,
+    "physics_hz": 21.935,
+    "one_second_windows": [
+      {
+        "seconds": 1.0,
+        "new_frames": 21,
+        "render_fps": 21.0,
+        "physics_hz": 21.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 23,
+        "render_fps": 23.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 22,
+        "render_fps": 22.0,
+        "physics_hz": 23.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 23,
+        "render_fps": 23.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 22,
+        "render_fps": 22.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 22,
+        "render_fps": 22.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 20,
+        "render_fps": 20.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 14,
+        "render_fps": 14.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 7,
+        "render_fps": 7.0,
+        "physics_hz": 22.0
+      }
+    ],
+    "minimum_one_second_fps": 7.0,
+    "maximum_one_second_fps": 23.0
+  },
+  "optimized_break": {
+    "seconds": 9.3,
+    "new_frames": 175,
+    "render_fps": 18.817,
+    "physics_hz": 21.935,
+    "one_second_windows": [
+      {
+        "seconds": 1.0,
+        "new_frames": 22,
+        "render_fps": 22.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 23,
+        "render_fps": 23.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 21,
+        "render_fps": 21.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 23,
+        "render_fps": 23.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 22,
+        "render_fps": 22.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 22,
+        "render_fps": 22.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 20,
+        "render_fps": 20.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 14,
+        "render_fps": 14.0,
+        "physics_hz": 22.0
+      },
+      {
+        "seconds": 1.0,
+        "new_frames": 7,
+        "render_fps": 7.0,
+        "physics_hz": 22.0
+      }
+    ],
+    "minimum_one_second_fps": 7.0,
+    "maximum_one_second_fps": 23.0
+  },
+  "crossplay_passed": true,
+  "crossplay_shots": 6,
+  "crossplay_server": "private-local-tls",
+  "verified_server_tls": true,
+  "published": false,
+  "hardware_tested": false
+}

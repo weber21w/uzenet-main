@@ -126,8 +126,12 @@ static fix isqrt_fx(fix a){
  * native 16x16 products. Unusual caller timesteps retain the general path. */
 static fix mul_dt(fix value,fix dt){
 	if((u32)dt>65535UL)return FX_MUL(value,dt);
+#ifdef __AVR__
+ return Pool_MulQ16U16(value,(u16)dt,0);
+#else
 	return (fix)((s32)(s16)(value>>16)*(u16)dt)+
 		(fix)(((u32)(u16)value*(u16)dt)>>16);
+#endif
 }
 
 static fix inv_len3_fx(fix x, fix y, fix z){
@@ -553,6 +557,9 @@ static u8 handle_table_edges(Ball* a, const BilliardsParams* P,u8 openings){
 #define BALL_LAND_SETTLE_Q8 (8<<8)
 #endif
 
+#ifdef __AVR__
+extern s16 Pool_MulQ13(s16 a,s16 b);
+#endif
 static void advance_orientation(Ball* a, const BilliardsParams* P){
 #if POOL_FAST_VISUALS
 	/* Surface animation is sampled once per game frame. Bound its apparent
@@ -563,7 +570,11 @@ static void advance_orientation(Ball* a, const BilliardsParams* P){
 		fix limit=FX_FROM_INT(P->dt>2731?40:(P->dt>2185?44:(P->dt>1093?55:70)));
 		u8 shift=8;
 		while(spin>limit){spin>>=1;shift++;}
+#ifdef __AVR__
+#define RMUL(x,y) Pool_MulQ13((s16)(x),(s16)(y))
+#else
 #define RMUL(x,y) ((s16)(((s32)(x)*(s32)(y))>>13))
+#endif
 		s16 dx=(s16)(((s32)(a->wx>>shift)*(s16)P->dt)>>11);
 		s16 dy=(s16)(((s32)(a->wy>>shift)*(s16)P->dt)>>11);
 		s16 dz=(s16)(((s32)(a->wz>>shift)*(s16)P->dt)>>11);

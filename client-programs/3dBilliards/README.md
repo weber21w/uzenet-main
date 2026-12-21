@@ -3,7 +3,7 @@
 Published on Uzenet as **[3dBilliards](https://uzenet.us/roms.html#3dbilliards)**.
 [**Download the current 3DBILLRD.UZE**](https://uzenet.us/api/roms/45/download).
 This stable catalog link points to the current 3D release; Uze8Ball keeps its
-own listing. Build 4 adds full-circle rotation and a live title demo.
+own listing. Build 5 adds the optimized renderer and exact AVR arithmetic.
 [Download the latest successful source build](https://github.com/weber21w/uzenet-main/releases/download/3dbilliards-latest/3DBILLRD.UZE).
 [Source](https://github.com/weber21w/uzenet-main/tree/main/client-programs/3dBilliards).
 
@@ -13,8 +13,9 @@ Hold **R + Left/Right**, or **right-drag a mouse**, to move the view.
 automatic following. [Controls and validation](docs/MANUAL_VIEW.md).
 These camera controls are included in published build 3.
 
-The current local optimization preview adds an AVR assembly row decoder,
-expanded shot backgrounds and steadier camera timing. [Measurements and implementation](docs/RENDERER_OPTIMIZATION.md).
+Build 5 adds AVR assembly row decoding and exact fixed-point multiplication,
+cached backgrounds and tighter redraw bounds.
+[Measurements and validation](docs/RENDERER_OPTIMIZATION_4.md).
 
 Build 4 adds a **full 360-degree camera** with 64 yaw steps.
 Hold **R + Left/Right**, or **right-drag a mouse**, to rotate through every side.

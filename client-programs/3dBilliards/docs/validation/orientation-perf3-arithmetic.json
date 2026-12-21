@@ -1,0 +1,16 @@
+{
+  "fixture_done": 1,
+  "fixture_error": 0,
+  "fixture_tests": 33537,
+  "fixture_value": 0,
+  "fixture_coefficient": 0,
+  "fixture_negate": 0,
+  "fixture_actual": 0,
+  "fixture_expected": 0,
+  "fixture_zero": 0,
+  "passed": true,
+  "assembler_sha256": "d2b140c5258a6e3b4f7fb136573f8c1b6d44274427119d16524aa4ddccf8b9da",
+  "header_sha256": "35a779998095c93bb18be36e5fb085d7c6284d1ae02e6533710ac2db4ba95d5d",
+  "state_writes": 0,
+  "hardware_tested": false
+}

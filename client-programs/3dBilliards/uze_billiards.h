@@ -14,6 +14,10 @@ typedef uint64_t ufix64;
 #define FX_TO_INT(a)		((s32)((a)>>16))
 #define FX_ABS(a)		((a)<0?-(a):(a))
 #define FX_MUL_WIDE(a,b) ((fix)(((fix64)(a)*(fix64)(b))>>16))
+#ifdef __AVR__
+/* Exact 48-bit product with arithmetic Q16 truncation; AVR ABI helper. */
+extern fix Pool_MulQ16U16(fix value,u16 coefficient,u8 negate);
+#endif
 /* Dynamic unit coefficients occur throughout collision/cloth normalization.
  * Keep constant folding for literal factors and use exact native products for
  * signed Q0.16 coefficients. General products retain their 64-bit path. */
@@ -26,9 +30,13 @@ static fix fx_mul_dynamic(fix value,fix coefficient){
  if(coefficient==FX_ONE)return value;
  if(coefficient==-FX_ONE)return (fix)(0UL-(u32)value);
  u16 magnitude=(u16)(coefficient<0?-coefficient:coefficient);
+#ifdef __AVR__
+ return Pool_MulQ16U16(value,magnitude,coefficient<0);
+#else
  u32 low=(u32)(u16)value*magnitude;
  fix result=(fix)((s32)(s16)(value>>16)*magnitude)+(fix)(low>>16);
  return coefficient<0?(fix)(0UL-(u32)result-((u16)low!=0)):result;
+#endif
 }
 #define FX_MUL(a,b) ((__builtin_constant_p(a)||__builtin_constant_p(b))?FX_MUL_WIDE(a,b):fx_mul_dynamic((a),(b)))
 #define FX_DIV(a,b)		((fix)(((fix64)(a)<<16)/(fix64)(b)))
