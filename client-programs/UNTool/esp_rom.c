@@ -456,7 +456,7 @@ u8 EspStubFlashBegin(u32 addr,u32 size){
 	EspUartFlushRx();
 	wr32(&data[0],size);
 	wr32(&data[4],blocks);
-	wr32(&data[8],ESP_BLOCK_SIZE);
+	wr32(&data[8],ESP_STUB_WRITE_BLOCK);
 	wr32(&data[12],addr);
 	if(size && EspRecoveryMutation)EspRecoveryMutation(1);
 	send_cmd(ESP_FLASH_BEGIN,data,sizeof(data),0x00);
