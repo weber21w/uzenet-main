@@ -33,6 +33,9 @@ u8 UzenetCheckSslAutoconnect(void);
 u8 UzenetResumeBootSsl(void);
 /* One bounded raw link challenge. Never sends AT, changes settings or selects a ROM. */
 u8 UzenetPollSavedLink(void);
+/* Query latest published UNTool build over the active saved tunnel (0x3A).
+ * Returns 0 if unavailable or not in tunnel mode; never closes the tunnel. */
+u32 UzenetCheckToolBuild(void);
 PGM_P UzenetSslFailureText(void);
 PGM_P UzenetSslFailureTextFor(u8 failure);
 PGM_P UzenetAssocResultText_P(UzenetAssocResult result);

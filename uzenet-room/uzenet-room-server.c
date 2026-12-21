@@ -2500,6 +2500,40 @@ static int send_certificate_identity(client_t *c, const uint8_t nonce[8]){
     return send_data_all(c, reply, sizeof(reply));
 }
 
+static int send_tool_version(client_t *c, uint8_t target){
+    if(c->tcp_phase == ROOM_TCP_PHASE_GAMEPLAY) return 1;
+    uint32_t build = 0;
+#ifdef UZENET_SUPPORT_ENABLED
+    const char *rom_id = target == 0 ? "UNTOOL00" : (target == 1 ? "UNTOOLC3" : NULL);
+    if(rom_id){
+        const char *db_path = getenv("UZENET_DB_PATH");
+        if(!db_path || !*db_path) db_path = "/var/lib/uzenet/accounts.db";
+        sqlite3 *db = NULL;
+        if(sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, NULL) == SQLITE_OK){
+            sqlite3_busy_timeout(db, 250);
+            sqlite3_stmt *q = NULL;
+            if(sqlite3_prepare_v2(db, "SELECT build FROM official_roms WHERE published=1 AND room_rom_id=? LIMIT 1", -1, &q, NULL) == SQLITE_OK){
+                sqlite3_bind_text(q, 1, rom_id, -1, SQLITE_STATIC);
+                if(sqlite3_step(q) == SQLITE_ROW){
+                    sqlite3_int64 v = sqlite3_column_int64(q, 0);
+                    if(v > 0 && v <= 0xffffffffLL) build = (uint32_t)v;
+                }
+                sqlite3_finalize(q);
+            }
+            sqlite3_close(db);
+        }
+    }
+#else
+    (void)target;
+#endif
+    uint8_t reply[6] = {
+        'U', 'V',
+        (uint8_t)build, (uint8_t)(build >> 8),
+        (uint8_t)(build >> 16), (uint8_t)(build >> 24)
+    };
+    return send_data_all(c, reply, sizeof(reply));
+}
+
 static int send_info_snapshot(client_t *c){
 	uint16_t caps = UN_CAP_FIXED_PAD_DATA | UN_CAP_FIXED_SLOT_FRAME |
 		UN_CAP_SYNC | UN_CAP_SYNC_PAYLOAD16 | UN_CAP_PERSISTENT_HANDOFF |
@@ -2687,7 +2721,7 @@ static int do_login_and_probe(client_t *c){
 	 * authenticated state, but its !I snapshot is sent only on explicit request.
 	 * SET_LOCAL_COUNT is a one-byte pre-ROM hint; clients that omit it remain a
 	 * single-seat device. */
-	while(first == UH_COMMAND || first == 'L' || first == '?' || first == UN_CMD_CERT_ID || first == UN_CMD_LINK_PING || first == UN_CMD_INFO || first == UN_CMD_SET_LOCAL_COUNT || first == UR_OPEN || first == UR_CLOSE || first == UR_PEER_INFO || first == UR_BOT_LIST || first == UR_BOT_OPEN || first == 0x78){
+	while(first == UH_COMMAND || first == 'L' || first == '?' || first == UN_CMD_CERT_ID || first == UN_CMD_TOOL_VER || first == UN_CMD_LINK_PING || first == UN_CMD_INFO || first == UN_CMD_SET_LOCAL_COUNT || first == UR_OPEN || first == UR_CLOSE || first == UR_PEER_INFO || first == UR_BOT_LIST || first == UR_BOT_OPEN || first == 0x78){
 		if(!cert_authenticated){
 #ifdef UZENET_TEST_IDENTITY_UID
 			uid = (uint16_t)UZENET_TEST_IDENTITY_UID;
@@ -2758,6 +2792,10 @@ static int do_login_and_probe(client_t *c){
             uint8_t nonce[8];
             if(!read_exact_deadline(c, nonce, sizeof(nonce), now_us() + 500000ULL) ||
                !send_certificate_identity(c, nonce)) goto fail;
+        }else if(first == UN_CMD_TOOL_VER){
+            uint8_t target = 0;
+            if(!read_exact_deadline(c, &target, 1, now_us() + 500000ULL) ||
+               !send_tool_version(c, target)) goto fail;
         }else if(first == UN_CMD_LINK_PING){
 			uint8_t pong = UN_EVT_LINK_PONG;
 			if(!send_data_all(c, &pong, 1)) goto fail;
@@ -3177,6 +3215,11 @@ static int tcp_stash_parse(client_t *c, int client_index){
             if(p + 9 > c->rx_stash_len) break;
             if(!send_certificate_identity(c, c->rx_stash + p + 1)) return 0;
             p += 9; continue;
+        }
+        if(b == UN_CMD_TOOL_VER){
+            if(p + 2 > c->rx_stash_len) break;
+            if(!send_tool_version(c, c->rx_stash[p + 1])) return 0;
+            p += 2; continue;
         }
 		if(b == UN_CMD_LINK_PING){
 			uint8_t pong = UN_EVT_LINK_PONG;

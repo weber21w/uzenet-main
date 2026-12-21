@@ -14,6 +14,7 @@ static void ssl_stage(u8 stage,u8 attempt){if(uzenet_ssl_progress)uzenet_ssl_pro
 #define CERT_ONLY_LEN 14u
 #define UZENET_LINK_PING 0x37u
 #define UZENET_LINK_PONG 0x38u
+#define UZENET_TOOL_VER  0x3Au
 #define UZENET_RSVP 0x36u
 
 static const u8 kProbe[CERT_ONLY_LEN] PROGMEM={
@@ -72,6 +73,32 @@ u8 UzenetPollSavedLink(void){
     if(!EspUartDrain(30)){uzenet_ssl_failure=UZSSL_TX_FAILED;return 0;}
     if(!wait_raw_byte(UZENET_LINK_PONG,60)){uzenet_ssl_failure=UZSSL_NO_REPLY;return 0;}
     uzenet_ssl_failure=UZSSL_OK;return 1;
+}
+
+static u8 __attribute__((noinline,section(".text"))) send_tool_ver_req(void){
+    if(EspModeGet()!=ESP_MODE_TUNNEL)return 0;
+    EspUartFlushRx();
+    EspUartPut(UZENET_TOOL_VER);
+#ifdef UNTOOL_ESP32C3
+    EspUartPut(1);
+#else
+    EspUartPut(0);
+#endif
+    return EspUartDrain(30);
+}
+
+u32 __attribute__((noinline,section(".text.after_m80"))) UzenetCheckToolBuild(void){
+    if(!send_tool_ver_req())return 0;
+    u32 b;u8 st=0;
+    for(u8 f=60;f--;WaitVsync(1)){
+        s16 c;
+        while((c=EspUartGet())>=0){
+            u8 v=(u8)c;
+            if(st<2){st=(v==(u8)('U'+st))?(u8)(st+1):0;}
+            else{b=(b>>8)|((u32)v<<24);if(++st==6)return b;}
+        }
+    }
+    return 0;
 }
 
 u8 UzenetCheckSavedLink(void){

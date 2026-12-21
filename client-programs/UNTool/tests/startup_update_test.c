@@ -60,6 +60,8 @@ void UiPrint_P(u8 x,u8 y,PGM_P text){UiPrint(x,y,text);}
 u16 RamStatus(u8 row){assert(row==20);UiPrint(2,row,"SPI RAM: 128 KiB detected");return 128;}
 void UiClearRow(u8 y){memset(screen[y],' ',86);screen[y][86]=0;}
 u8 EspModeGet(void){if(unknown_mode)return ESP_MODE_UNKNOWN;return raw?ESP_MODE_TUNNEL:ESP_MODE_AT;}
+static u32 remote_tool_build;
+u32 UzenetCheckToolBuild(void){assert(raw);return remote_tool_build;}
 u8 UzenetPollSavedLink(void){assert(raw);live_pings++;uzenet_ssl_failure=live_pings<=2?UZSSL_NO_REPLY:UZSSL_OK;return live_pings>2;}
 void WaitVsync(int n){ticks+=n;}
 void EspHwResetNormal(void){resets++;raw=0;}
@@ -131,7 +133,7 @@ static void run(u8 network,u8 link,u16 button,u8 restore_failure){
     u8 cycles=(network&&((button==BTN_A&&!link&&!restore_failure)||(button==BTN_Y&&restore_failure)))?2:1;
     assert(resets==cycles*(network&&(!link||restore_failure)?2:1)&&checks==cycles*network);
     if(!network)assert(wifi_calls==20);
-    assert(strstr(screen[5],"Check for tool update"));
+    assert(strstr(screen[5],remote_tool_build>UNTOOL_BUILD?"UPDATE AVAILABLE":"Check for tool update"));
     assert(!!strstr(screen[5],"(Connect WiFi first)")==!network);
 }
 int main(void){
@@ -218,6 +220,10 @@ int main(void){
     update_offered=0;put32(extras+EX_FW2M_BUILD,0xeb7f0860UL);extras[EX_OLD_COUNT]=1;run(1,1,BTN_B,0);assert(prompts==2); /* unknown build */
     update_offered=0;extras[0]='X';extras[EX_OLD_COUNT]=2;run(1,1,BTN_B,0);assert(prompts==2);   /* damaged extras */
     sd_extras=0;
+    /* Active saved tunnel: server reports a newer UN_TOOL build without closing the link. */
+    remote_tool_build=UNTOOL_BUILD+1;tool_update_avail=0;
+    run(1,1,BTN_B,0);assert(strstr(screen[5],"UPDATE AVAILABLE"));
+    remote_tool_build=0;tool_update_avail=0;
     help_enabled=1;checks=resets=launched=inputs=0;esp_time_enabled=1;setup_start();assert(resets==1&&launched==1&&!checks&&!inputs);
     puts("PASS: persistent help startup bypass; one-reset boot socket reuse, explicit update, offline handling, cold fallback, no-saved-link skip of the cold retry and older-UzeNet-firmware update offer");
 }

@@ -884,7 +884,7 @@ select_network:
 #endif
 
 static u16 startup_tick,stage_tick,last_tick;
-static u8 update_offered;
+static u8 update_offered,tool_update_avail;
 /* 1 when the ESP runs an older official UzeNet release than the one bundled
  * in UN_TOOL.UZE (listed in its extras sector). Unknown builds return 0. */
 static u8 __attribute__((noinline)) firmware_older(u32 build){
@@ -1073,6 +1073,8 @@ refresh:
         ConnectionClockChecked(&clock,2,startup_ticks());
         DiagRecord(DIAG_RESULT,probe,uzenet_ssl_failure,(u16)(startup_ticks()-startup_tick));
         if(!live_check)mark_step(2);
+        if(probe==1 && !tool_update_avail && UzenetCheckToolBuild()>ToolInstalledBuild())
+            tool_update_avail=1;
     }else{
         UI_PRINT(2,4,"WiFi: no IP yet       ");
         if(EspModeGet()!=ESP_MODE_AT){probe=2;uzenet_ssl_failure=UZSSL_AT_UNAVAILABLE;}
@@ -1084,7 +1086,7 @@ render_status:
     no_link=wifi_ready && !probe && uzenet_ssl_failure==UZSSL_NO_SOCKET;
     UiClearRow(3);UiClearRow(8);UiClearRow(14);UiClearRow(16);UiClearRow(17);
     UiClearRow(5);
-    UI_PRINT(2,5,"(X)[3] Check for tool update");
+    UiPrint_P(2,5,tool_update_avail?PSTR("(X)[3] UPDATE AVAILABLE (UN_TOOL+FW)"):PSTR("(X)[3] Check for tool update"));
     if(!wifi_ready)UI_PRINT(30,5," (Connect WiFi first)");
     /* One line: the saved link's state, and why when it is not ready. */
     UI_PRINT(2,3,"UzeNet link: ");
