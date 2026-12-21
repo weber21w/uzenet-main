@@ -451,7 +451,7 @@ void coproc_exit_stream_mode(void) {
 void coproc_set_stream_rate(uint8_t kbps) {
     if (!g_ucp_ready) return;
     uint16_t sl = read_scanline_atomic();
-    if ((sl >= 200u && sl <= 259u) || (sl >= 9u && sl <= 14u)) {
+    if ((sl >= 192u && sl <= 259u) || (sl >= 9u && sl <= 37u)) {
         uint8_t pkt[2] = { UCP_UMX_CTRL_RATE, kbps };
         ucp_umx_send(0, pkt, 2);
     }
@@ -495,17 +495,17 @@ uint16_t uart_burst_vblank_poll(
     }
     if (st->holding) return 0;
 
-    /* 160x88 VBLANK budget (62 blank lines 200..261 before VSYNC line 0):
+    /* 176x144 1:1 VBLANK budget (70 blank lines 192..261 before VSYNC line 0!):
      *   Keep `want = 3` in flight to fit CU_UMX_EVQ_CAP=4 cleanly on native UDP/ESP8266.
-     *   At 3.58 Mbaud (~13 scanlines/chunk): Prebuffer/Rebuffer drains up to 4 chunks (992 B),
-     *   Field 0 pulls up to 3 chunks (744 B, sl<=245), Field 1 pulls up to 2 chunks (496 B).
+     *   At 3.58 Mbaud (~13 scanlines/chunk): Prebuffer/Rebuffer & Field 0 drain up to 4 chunks
+     *   (992 B, sl<=245), Field 1 drains up to 2 chunks (496 B) -> up to 44 KB/s sustained!
      *   At 1.79 Mbaud (~26 scanlines/chunk): Field 0 pulls up to 2 chunks (sl<=234),
      *   Field 1 pulls 1 chunk (sl<=234) -> 16-22 KB/s sustained. */
     uint8_t is_prebuf = (requested_cmd == CMD_BURST_1536) ? 1 : 0;
     uint8_t max_rx;
     uint16_t sl_cutoff;
     if (g_turbo_358) {
-        max_rx    = is_prebuf ? 4 : ((requested_cmd == CMD_BURST_512) ? 2 : 3);
+        max_rx    = (requested_cmd == CMD_BURST_512) ? 2 : 4;
         sl_cutoff = 245u;
     } else {
         max_rx    = (requested_cmd == CMD_BURST_512) ? 1 : 2;
@@ -519,7 +519,7 @@ uint16_t uart_burst_vblank_poll(
     uint8_t empty_retries = 0;
     for (uint8_t p = 0; p < max_rx + 2; p++) {
         uint16_t sl = read_scanline_atomic();
-        if (sl < 200u || sl > sl_cutoff) break;
+        if (sl < 192u || sl > sl_cutoff) break;
 
         uint16_t prev = got;
         rem = ucp_umx_poll_one(ring, &got);
@@ -557,12 +557,12 @@ uint16_t uart_burst_vblank_poll(
         if (in_pipe + ask > 3) ask = (uint8_t)(3 - in_pipe);
         if (ask > 0) {
             /* Never send UCP frame across VSYNC serration pulses (lines 0..8);
-             * a 2-byte credit send takes <2 scanlines, so lines 200..259 finish cleanly before line 0! */
+             * a 2-byte credit send takes <2 scanlines, so lines 192..259 finish cleanly before line 0! */
             uint16_t sl = read_scanline_atomic();
             if (sl > 259u || sl < 9u) {
                 while (sl > 259u || sl < 9u) sl = read_scanline_atomic();
             }
-            if ((sl >= 200u && sl <= 259u) || (sl >= 9u && sl <= 14u)) {
+            if ((sl >= 192u && sl <= 259u) || (sl >= 9u && sl <= 37u)) {
                 uint8_t cred[2] = { UCP_UMX_CTRL_CREDIT, ask };
                 ucp_umx_send(0, cred, 2);
                 g_umx_inflight = (uint8_t)(in_pipe + ask);

@@ -89,7 +89,7 @@ class FastCccDeltaEncoder:
         dither_strength: float = 0.65,
         hysteresis_threshold: float = 1800.0,
         keyframe_interval: int = 0,
-        bucket_capacity: float = 24_576.0,
+        bucket_capacity: float = 32_768.0,
     ) -> None:
         if _LIB is None:
             raise RuntimeError("libuzenettube.so not built; run `make` first.")

@@ -47,20 +47,22 @@ static inline __attribute__((always_inline)) void fb_cs_high(void) {
     (void)SPSR;
     (void)SPDR;
 }
-/* Fast 17-bit FB write helper (SPIRAM_FB_BASE = 0x1F000 -> high byte is ALWAYS 0x01!) */
+/* Fast 17-bit FB write helper (SPIRAM_FB_BASE = 0x1E000 -> high byte is ALWAYS 0x01!) */
 static inline __attribute__((always_inline)) void fb_begin_wr16(uint16_t off) {
+    uint16_t addr = (uint16_t)(SPIRAM_FB_ADDR16 + off);
     fb_cs_low();
     spi_tx_fast(SPIRAM_CMD_WRITE);
     spi_tx_fast(0x01);
-    spi_tx_fast((uint8_t)((0xF000u + off) >> 8));
-    spi_tx_fast((uint8_t)(off & 0xFFu));
+    spi_tx_fast((uint8_t)(addr >> 8));
+    spi_tx_fast((uint8_t)(addr & 0xFFu));
 }
 static inline __attribute__((always_inline)) void fb_begin_rd16(uint16_t off) {
+    uint16_t addr = (uint16_t)(SPIRAM_FB_ADDR16 + off);
     fb_cs_low();
     spi_tx_fast(SPIRAM_CMD_READ);
     spi_tx_fast(0x01);
-    spi_tx_fast((uint8_t)((0xF000u + off) >> 8));
-    spi_tx_fast((uint8_t)(off & 0xFFu));
+    spi_tx_fast((uint8_t)(addr >> 8));
+    spi_tx_fast((uint8_t)(addr & 0xFFu));
 }
 extern volatile uint16_t g_scanline;
 static inline void fb_wait_safe(void) {
@@ -69,7 +71,7 @@ static inline void fb_wait_safe(void) {
         cli();
         uint16_t sl = g_scanline;
         SREG = sreg;
-        if (sl < 14u || sl >= 200u) return;
+        if (sl < 38u || sl >= 192u) return;
     }
 }
 
@@ -129,8 +131,11 @@ void fb_set_block(uint8_t bx, uint8_t by, uint8_t fg, uint8_t bg, uint8_t hi, ui
 #endif
 
 void fb_clear(uint8_t bg_col) {
-    memset(g_row_tmp, bg_col, 2 * BLOCKS_X);
-    memset(g_row_tmp + 2 * BLOCKS_X, 0, 2 * BLOCKS_X);
+    for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
+        g_row_tmp[bx * 2u + 0] = 0;      /* diff = bg ^ bg = 0 */
+        g_row_tmp[bx * 2u + 1] = bg_col;
+    }
+    memset(g_row_tmp + 2u * BLOCKS_X, 0, 2u * BLOCKS_X);
     for (uint8_t by = 0; by < BLOCKS_Y; by++) {
         fb_write_row(by, g_row_tmp);
     }
@@ -210,14 +215,14 @@ static void apply_video_from_spiram(StreamPlayer *pl, SpiRamRing *ring, uint8_t 
         /* 40 blocks per row == EXACTLY 5 mask bytes per row! */
         for (uint8_t by = 0; by < BLOCKS_Y; by++) {
             const uint8_t *rm = &g_delta_mask[(uint16_t)by * 5u];
-            if ((rm[0] | rm[1] | rm[2] | rm[3] | rm[4]) == 0) continue;
+            if ((rm[0] | rm[1] | rm[2] | rm[3] | rm[4]) == 0u) continue;
 
             /* Count dirty blocks in this row */
             uint8_t row_dirty = 0;
             for (uint8_t b = 0; b < 5; b++) {
                 uint8_t m = rm[b];
                 while (m) {
-                    row_dirty += (m & 1);
+                    row_dirty += (m & 1u);
                     m >>= 1;
                 }
             }
@@ -228,14 +233,14 @@ static void apply_video_from_spiram(StreamPlayer *pl, SpiRamRing *ring, uint8_t 
             consumed += nbytes;
 
             if (row_dirty >= 20) {
-                /* True SPI-byte crossover: 20 blocks x 16 SPI B == 320 B (160 read + 160 write)! */
+                /* SPI-byte crossover: 20 blocks x 16 SPI B == 320 B (160 read + 160 write)! */
                 fb_read_row(by, g_row_tmp);
                 uint8_t src_off = 0;
                 uint8_t bx = 0;
                 for (uint8_t b = 0; b < 5; b++) {
                     uint8_t m = rm[b];
                     for (uint8_t bit = 0; bit < 8; bit++) {
-                        if (m & 1) {
+                        if (m & 1u) {
                             g_row_tmp[bx * 2u + 0]         = g_blk_tmp[src_off + 0];
                             g_row_tmp[bx * 2u + 1]         = g_blk_tmp[src_off + 1];
                             g_row_tmp[2u * BLOCKS_X + bx]  = g_blk_tmp[src_off + 2];
@@ -252,9 +257,9 @@ static void apply_video_from_spiram(StreamPlayer *pl, SpiRamRing *ring, uint8_t 
                 uint8_t bx = 0;
                 for (uint8_t b = 0; b < 5; b++) {
                     uint8_t m = rm[b];
-                    if (m == 0) { bx += 8; continue; }
+                    if (m == 0u) { bx += 8; continue; }
                     for (uint8_t bit = 0; bit < 8; bit++) {
-                        if (m & 1) {
+                        if (m & 1u) {
                             fb_set_block(bx, by,
                                          g_blk_tmp[src_off + 0], g_blk_tmp[src_off + 1],
                                          g_blk_tmp[src_off + 2], g_blk_tmp[src_off + 3]);

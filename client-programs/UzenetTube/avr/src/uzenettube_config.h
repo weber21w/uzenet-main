@@ -50,27 +50,28 @@
 #define UZENETTUBE_TURBO_UBRR   UBRR_3580K
 #define UZENETTUBE_TURBO_BAUD   3579545UL
 
-/* ==================== Video Geometry (160x88 4x4 CCC in SPI RAM) ==================== */
+/* ==================== Video Geometry (160x144 1:1 4x4 CCC in SPI RAM) ==================== */
 #define VIDEO_W         160
-#define VIDEO_H         88
+#define VIDEO_H         144
 #define BLOCKS_X        40
-#define BLOCKS_Y        22
-#define NUM_BLOCKS      880
-#define MASK_BYTES      110
-#define ROW_BYTES       160  /* 80B fg/bg interleaved + 40B pat_hi + 40B pat_lo */
-#define KEYFRAME_BYTES  3520
+#define BLOCKS_Y        36
+#define NUM_BLOCKS      1440
+#define MASK_BYTES      180
+#define ROW_BYTES       160  /* 80B diff/bg interleaved + 40B pat_hi + 40B pat_lo */
+#define KEYFRAME_BYTES  5760
 
-/* ==================== 128 KiB SPI RAM Split (124 KiB Ring + 4 KiB FB) ==================== */
+/* ==================== 128 KiB SPI RAM Split (120 KiB Ring + 8 KiB FB) ==================== */
 #define SPIRAM_TOTAL_SIZE       131072UL
-#define SPIRAM_SIZE             126976UL   /* 124 KiB stream ring: 0x00000 .. 0x1EFFF */
-#define SPIRAM_FB_BASE          0x0001F000UL /* 4 KiB CCC framebuffer: 0x1F000 .. 0x1FDBF */
+#define SPIRAM_SIZE             122880UL     /* 120 KiB stream ring: 0x00000 .. 0x1DFFF */
+#define SPIRAM_FB_BASE          0x0001E000UL /* 8 KiB CCC FB region: 0x1E000 .. 0x1F67F (5,760 B) */
+#define SPIRAM_FB_ADDR16        0xE000u
 #define SPIRAM_PREBUFFER_READY  (56UL * 1024UL)
-#define SPIRAM_HIGH_WATERMARK   (116UL * 1024UL)
-#define SPIRAM_RESUME_WATERMARK (104UL * 1024UL)
+#define SPIRAM_HIGH_WATERMARK   (112UL * 1024UL)
+#define SPIRAM_RESUME_WATERMARK (100UL * 1024UL)
 #define SPIRAM_LOW_WATERMARK    (4UL * 1024UL)
 #define SPIRAM_REBUFFER_L1      (80UL * 1024UL)
-#define SPIRAM_REBUFFER_L2      (100UL * 1024UL)
-#define SPIRAM_REBUFFER_L3      (112UL * 1024UL)
+#define SPIRAM_REBUFFER_L2      (96UL * 1024UL)
+#define SPIRAM_REBUFFER_L3      (108UL * 1024UL)
 #define SPIRAM_REBUFFER_TARGET  SPIRAM_REBUFFER_L1
 
 /* ==================== Audio PCM Ring Buffer (Internal SRAM) ==================== */
@@ -160,7 +161,7 @@ typedef struct {
 
 /* Official UzeNet ROM Identity (UZROMID1 + 8-byte ASCII ID + uint32_le build) */
 #define UZENETTUBE_ROM_ID       "UZTUBE01"
-#define UZENETTUBE_BUILD_NUM    4UL
+#define UZENETTUBE_BUILD_NUM    5UL
 
 /* Default UMX1 server endpoint (override via CFLAGS for local testing) */
 #ifndef UZENETTUBE_UMX_HOST

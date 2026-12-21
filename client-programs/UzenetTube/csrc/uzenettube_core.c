@@ -11,12 +11,12 @@
 #include <string.h>
 
 #define VIDEO_W 160
-#define VIDEO_H 88
+#define VIDEO_H 144
 #define BLOCKS_X 40
-#define BLOCKS_Y 22
-#define NUM_BLOCKS 880
-#define MASK_BYTES 110
-#define KEYFRAME_BYTES 3520
+#define BLOCKS_Y 36
+#define NUM_BLOCKS 1440
+#define MASK_BYTES 180
+#define KEYFRAME_BYTES 5760
 #define ROW_BYTES 160
 
 #define VTYPE_SKIP       0
@@ -330,8 +330,10 @@ int ccc_encode_frame(
                     bit = (d0 <= d1) ? 1 : 0;
                 }
                 if (bit) {
-                    if (i < 8) pat_hi |= (uint8_t)(0x80u >> i);
-                    else       pat_lo |= (uint8_t)(0x80u >> (i - 8));
+                    if (i < 4)       pat_hi |= (uint8_t)(0x80u >> i);
+                    else if (i < 8)  pat_hi |= (uint8_t)(0x01u << (i - 4));
+                    else if (i < 12) pat_lo |= (uint8_t)(0x80u >> (i - 8));
+                    else             pat_lo |= (uint8_t)(0x01u << (i - 12));
                 }
 
                 int rr = bit ? qfg_r : qbg_r;
@@ -352,7 +354,8 @@ int ccc_encode_frame(
                 mse_k += (int64_t)(kr * kr + kg * kg + kb * kb);
             }
 
-            fg_arr[bidx] = fg332;
+            uint8_t diff332 = (uint8_t)(fg332 ^ bg332);
+            fg_arr[bidx] = diff332;
             bg_arr[bidx] = bg332;
             hi_arr[bidx] = pat_hi;
             lo_arr[bidx] = pat_lo;
@@ -360,7 +363,7 @@ int ccc_encode_frame(
             mse_keep_block[bidx] = mse_k;
             mse_new_block[bidx] = mse_n;
             changed_arr[bidx] = (
-                fg332 != enc->remote_fg[bidx] ||
+                diff332 != enc->remote_fg[bidx] ||
                 bg332 != enc->remote_bg[bidx] ||
                 pat_hi != enc->remote_hi[bidx] ||
                 pat_lo != enc->remote_lo[bidx]
@@ -413,7 +416,7 @@ int ccc_encode_frame(
         }
 
         int max_bytes;
-        if (enc->bucket > 3600.0f) {
+        if (enc->bucket > 6400.0f) {
             max_bytes = KEYFRAME_BYTES;
         } else if (enc->bucket > 0.0f) {
             float mb = enc->target_vbytes + enc->bucket * 0.5f;
@@ -446,7 +449,7 @@ int ccc_encode_frame(
         if (dirty_count == 0) {
             vtype = VTYPE_SKIP;
             vbytes = 0;
-        } else if (dirty_count > 852) {
+        } else if (dirty_count > (NUM_BLOCKS - 50)) {
             vtype = VTYPE_KEYFRAME;
             vbytes = KEYFRAME_BYTES;
             dirty_count = NUM_BLOCKS;

@@ -6,16 +6,16 @@ import struct
 from dataclasses import dataclass
 import numpy as np
 
-# Video geometry (160x88 widescreen 4x4 CCC, line-doubled to 176 NTSC active scanlines)
+# Video geometry (160x144 native 1:1 widescreen 4x4 CCC, pre-XOR diff + lsr odd nibbles)
 VIDEO_W = 160
-VIDEO_H = 88
+VIDEO_H = 144
 BLOCK_SIZE = 4
 BLOCKS_X = VIDEO_W // BLOCK_SIZE  # 40
-BLOCKS_Y = VIDEO_H // BLOCK_SIZE  # 22
-NUM_BLOCKS = BLOCKS_X * BLOCKS_Y  # 880
-MASK_BYTES = NUM_BLOCKS // 8      # 110
-KEYFRAME_BYTES = NUM_BLOCKS * 4   # 3520
-ROW_BYTES = BLOCKS_X * 4          # 160 (80B fg/bg interleaved + 40B pat_hi + 40B pat_lo)
+BLOCKS_Y = VIDEO_H // BLOCK_SIZE  # 36
+NUM_BLOCKS = BLOCKS_X * BLOCKS_Y  # 1440
+MASK_BYTES = NUM_BLOCKS // 8      # 180
+KEYFRAME_BYTES = NUM_BLOCKS * 4   # 5760
+ROW_BYTES = BLOCKS_X * 4          # 160 (80B diff/bg interleaved + 40B pat_hi + 40B pat_lo)
 
 # NTSC timing (ATmega644 @ 28.636363 MHz, 1820 cycles/line, 262 lines/field)
 NTSC_LINE_RATE = 28_636_363.0 / 1820.0   # 15734.265 Hz

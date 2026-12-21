@@ -10,7 +10,7 @@
 #include "snes_pad.h"
 
 #define UI_COLS         40  /* 160 px / 4 px per char */
-#define UI_ROWS         11  /* 88 px / 8 px per char */
+#define UI_ROWS         18  /* 144 px / 8 px per char */
 #define UI_MAX_RESULTS  7
 #define UI_MAX_QUERY    24
 
@@ -39,7 +39,7 @@ typedef struct {
     uint8_t               kb_col;   /* 0..9 */
     uint8_t               mouse_active;
     uint8_t               mouse_col; /* 0..39 */
-    uint8_t               mouse_row; /* 0..10 */
+    uint8_t               mouse_row; /* 0..17 */
     uint8_t               dirty;    /* 1 = redraw CCC framebuffer */
     char                  status_msg[33];
 } UiState;

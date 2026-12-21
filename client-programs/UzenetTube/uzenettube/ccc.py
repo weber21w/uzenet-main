@@ -46,8 +46,11 @@ _QUANT_STEPS = np.array([255.0 / 7.0, 255.0 / 7.0, 255.0 / 3.0], dtype=np.float3
 # Perceptual weights (2*R + 4*G + 1*B)
 _WEIGHTS = np.array([2.0, 4.0, 1.0], dtype=np.float32)
 
-# Bit weights for packing 4 pixels per row into nibbles (MSB = leftmost pixel)
-_ROW_BIT_WEIGHTS = np.array([8, 4, 2, 1], dtype=np.uint8)
+# Bit weights for packing 4 pixels per row into nibbles:
+#   even rows (0, 2): MSB = leftmost pixel (shifted via `lsl` on AVR)
+#   odd  rows (1, 3): LSB = leftmost pixel (shifted via `lsr` on AVR, eliminating `swap`!)
+_ROW_BIT_WEIGHTS_EVEN = np.array([8, 4, 2, 1], dtype=np.uint8)
+_ROW_BIT_WEIGHTS_ODD  = np.array([1, 2, 4, 8], dtype=np.uint8)
 
 
 @dataclass
@@ -145,11 +148,14 @@ def quantize_ccc_frame(
     if np.any(same):
         final_mask[same] = 0
 
-    # Pack 16 bits into pat_hi (rows 0-1) and pat_lo (rows 2-3)
+    # Pack 16 bits into pat_hi (row 0 MSB-first, row 1 LSB-first) and pat_lo (row 2 MSB, row 3 LSB)
     rows = final_mask.reshape(NUM_BLOCKS, 4, 4)
-    nibbles = (rows * _ROW_BIT_WEIGHTS[None, None, :]).sum(axis=2).astype(np.uint8)  # (576, 4)
-    pat_hi = ((nibbles[:, 0] << 4) | nibbles[:, 1]).astype(np.uint8)
-    pat_lo = ((nibbles[:, 2] << 4) | nibbles[:, 3]).astype(np.uint8)
+    nib_r0 = (rows[:, 0, :] * _ROW_BIT_WEIGHTS_EVEN[None, :]).sum(axis=1).astype(np.uint8)
+    nib_r1 = (rows[:, 1, :] * _ROW_BIT_WEIGHTS_ODD[None, :]).sum(axis=1).astype(np.uint8)
+    nib_r2 = (rows[:, 2, :] * _ROW_BIT_WEIGHTS_EVEN[None, :]).sum(axis=1).astype(np.uint8)
+    nib_r3 = (rows[:, 3, :] * _ROW_BIT_WEIGHTS_ODD[None, :]).sum(axis=1).astype(np.uint8)
+    pat_hi = ((nib_r0 << 4) | nib_r1).astype(np.uint8)
+    pat_lo = ((nib_r2 << 4) | nib_r3).astype(np.uint8)
 
     # Exact reconstructed RGB24 blocks for remote framebuffer tracking
     recon_blocks = np.where(
@@ -158,7 +164,9 @@ def quantize_ccc_frame(
         UZEBOX_PALETTE[bg_332][:, None, :],
     )
 
-    return fg_332, bg_332, pat_hi, pat_lo, recon_blocks
+    # Wire byte 0 is pre-XORed diff = fg ^ bg so AVR scanline kernel skips `eor`
+    diff_332 = np.bitwise_xor(fg_332, bg_332)
+    return diff_332, bg_332, pat_hi, pat_lo, recon_blocks
 
 
 def _pack_keyframe_rows(fg: np.ndarray, bg: np.ndarray, pat_hi: np.ndarray, pat_lo: np.ndarray) -> bytes:
@@ -197,7 +205,7 @@ class CccDeltaEncoder:
         dither_strength: float = 0.65,
         hysteresis_threshold: float = 1800.0,
         keyframe_interval: int = 0,
-        bucket_capacity: float = 24_576.0,
+        bucket_capacity: float = 32_768.0,
     ) -> None:
         self.target_vbytes = float(target_video_bytes_per_tick)
         self.dither_strength = float(dither_strength)
@@ -292,7 +300,7 @@ class CccDeltaEncoder:
         candidates = np.flatnonzero(changed_bytes & (gain > thresh))
 
         # Determine max bytes allowed this tick from VBR bucket
-        if self.bucket > 3600.0:
+        if self.bucket > 6400.0:
             max_bytes = KEYFRAME_BYTES  # Allow full scene-cut update!
         elif self.bucket > 0.0:
             max_bytes = int(min(float(KEYFRAME_BYTES), self.target_vbytes + self.bucket * 0.5))
@@ -319,7 +327,7 @@ class CccDeltaEncoder:
         if k == 0:
             vtype = VTYPE_SKIP
             payload = b""
-        elif k > 852:
+        elif k > (NUM_BLOCKS - 50):
             vtype = VTYPE_KEYFRAME
             payload = _pack_keyframe_rows(fg, bg, pat_hi, pat_lo)
             dirty_idx = np.arange(NUM_BLOCKS, dtype=np.int64)
@@ -425,13 +433,18 @@ class CccDeltaDecoder:
         raise ValueError(f"Unknown vtype {vtype}")
 
     def render_rgb24(self) -> np.ndarray:
-        """Render current CCC framebuffer to (72, 128, 3) uint8 RGB24 image."""
-        # Unpack pat_hi (rows 0, 1) and pat_lo (rows 2, 3), MSB = leftmost pixel
-        bits_hi = np.unpackbits(self.pat_hi[:, None], axis=1, bitorder="big")  # (576, 8)
-        bits_lo = np.unpackbits(self.pat_lo[:, None], axis=1, bitorder="big")  # (576, 8)
-        bits = np.concatenate([bits_hi, bits_lo], axis=1).astype(bool)         # (576, 16)
+        """Render current CCC framebuffer to (VIDEO_H, VIDEO_W, 3) uint8 RGB24 image."""
+        # Unpack pat_hi (row 0 MSB-first, row 1 LSB-first) and pat_lo (row 2 MSB, row 3 LSB)
+        bits_hi = np.unpackbits(self.pat_hi[:, None], axis=1, bitorder="big")
+        bits_lo = np.unpackbits(self.pat_lo[:, None], axis=1, bitorder="big")
+        r0 = bits_hi[:, 0:4]
+        r1 = bits_hi[:, 7:3:-1]
+        r2 = bits_lo[:, 0:4]
+        r3 = bits_lo[:, 7:3:-1]
+        bits = np.concatenate([r0, r1, r2, r3], axis=1).astype(bool)
 
-        fg_rgb = UZEBOX_PALETTE[self.fg][:, None, :]
+        fg_332 = np.bitwise_xor(self.fg, self.bg)  # self.fg stores pre-XORed diff
+        fg_rgb = UZEBOX_PALETTE[fg_332][:, None, :]
         bg_rgb = UZEBOX_PALETTE[self.bg][:, None, :]
         blocks = np.where(bits[..., None], fg_rgb, bg_rgb)
         return _frame_from_blocks(blocks)
