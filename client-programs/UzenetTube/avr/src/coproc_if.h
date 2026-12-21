@@ -38,4 +38,13 @@ void coproc_enter_stream_mode(uint16_t ubrr_val);
 /* Return UART0 to Control Mode baud rate (UBRR_115200) after CMD_STOP */
 void coproc_exit_stream_mode(void);
 
+/* Non-zero if 3.58 Mbaud turbo mode negotiated cleanly, 0 for 1.79 Mbaud fallback */
+uint8_t coproc_is_turbo(void);
+
+/* Blank-line HSYNC UART RX catch ring (prevents DOR0 overruns at 3.58 Mbaud) */
+extern volatile uint8_t g_uart_isr_catch_en;
+extern volatile uint8_t g_uart_isr_q[8];
+extern volatile uint8_t g_uart_isr_qh;
+extern volatile uint8_t g_uart_isr_qt;
+
 #endif /* COPROC_IF_H */

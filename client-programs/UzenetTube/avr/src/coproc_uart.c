@@ -110,3 +110,8 @@ uint8_t coproc_recv_thumb_direct(uint16_t payload_len) { (void)payload_len; retu
 void coproc_enter_stream_mode(uint16_t ubrr_val) { (void)ubrr_val; }
 void coproc_exit_stream_mode(void) { }
 #endif
+uint8_t coproc_is_turbo(void) { return 0; }
+volatile uint8_t g_uart_isr_catch_en = 0;
+volatile uint8_t g_uart_isr_q[8];
+volatile uint8_t g_uart_isr_qh = 0;
+volatile uint8_t g_uart_isr_qt = 0;

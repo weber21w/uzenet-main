@@ -28,8 +28,29 @@ static inline uint16_t read_scanline_atomic(void) {
 }
 
 static uint8_t g_ucp_ready = 0;
+static uint8_t g_turbo_358 = 0;
 static uint8_t g_umx_inflight = 0;
 static uint8_t g_umx_idle_frames = 0;
+
+volatile uint8_t g_uart_isr_catch_en = 0;
+volatile uint8_t g_uart_isr_q[8];
+volatile uint8_t g_uart_isr_qh = 0;
+volatile uint8_t g_uart_isr_qt = 0;
+
+static void uart_rx_flush_all(void) {
+    cli();
+    g_uart_isr_qh = 0;
+    g_uart_isr_qt = 0;
+    while (UCSR0A & (1 << RXC0)) {
+        uint8_t dummy = UDR0;
+        (void)dummy;
+    }
+    sei();
+}
+
+uint8_t coproc_is_turbo(void) {
+    return g_turbo_358;
+}
 
 /* Tiny Stream-0 control reassembly scratch (64 B, paced <=60 B per UMX1 packet) */
 static uint8_t g_s0_buf[64];
@@ -53,9 +74,19 @@ static uint8_t rx_u8_timeout(uint8_t *out, uint16_t timeout_ms) {
     while (timeout_ms--) {
         uint16_t inner = 3500;
         while (inner--) {
-            if (UCSR0A & (1 << RXC0)) {
-                *out = UDR0;
-                return 1;
+            if (g_uart_isr_qt != g_uart_isr_qh || (UCSR0A & (1 << RXC0))) {
+                cli();
+                if (g_uart_isr_qt != g_uart_isr_qh) {
+                    *out = g_uart_isr_q[g_uart_isr_qt++ & 7u];
+                    sei();
+                    return 1;
+                }
+                if (UCSR0A & (1 << RXC0)) {
+                    *out = UDR0;
+                    sei();
+                    return 1;
+                }
+                sei();
             }
         }
     }
@@ -64,9 +95,19 @@ static uint8_t rx_u8_timeout(uint8_t *out, uint16_t timeout_ms) {
 
 static uint8_t rx_u8_fast(uint8_t *out, uint16_t iters) {
     while (iters--) {
-        if (UCSR0A & (1 << RXC0)) {
-            *out = UDR0;
-            return 1;
+        if (g_uart_isr_qt != g_uart_isr_qh || (UCSR0A & (1 << RXC0))) {
+            cli();
+            if (g_uart_isr_qt != g_uart_isr_qh) {
+                *out = g_uart_isr_q[g_uart_isr_qt++ & 7u];
+                sei();
+                return 1;
+            }
+            if (UCSR0A & (1 << RXC0)) {
+                *out = UDR0;
+                sei();
+                return 1;
+            }
+            sei();
         }
     }
     return 0;
@@ -239,11 +280,50 @@ static uint8_t s0_next_byte(uint8_t *out, uint16_t timeout_ms) {
     return 1;
 }
 
+static void ucp_send_set_baud(uint32_t baud) {
+    uint8_t pl[8] = {
+        (uint8_t)(baud & 0xFFu),
+        (uint8_t)((baud >> 8) & 0xFFu),
+        (uint8_t)((baud >> 16) & 0xFFu),
+        (uint8_t)((baud >> 24) & 0xFFu),
+        0, 0, 0, 0
+    };
+    ucp_send_short(UCP_CMD_SET_BAUD, pl, 8);
+    uint8_t d = 0;
+    for (uint8_t i = 0; i < 4; i++) (void)rx_u8_timeout(&d, 15);
+    /* Wait briefly for ESP8266 uart_wait_tx_done + baud flip */
+    _delay_ms(5);
+}
+
+/* Verify local AVR<->ESP UCP link health at the current baud (2 clean OP_POLL round-trips) */
+static uint8_t ucp_probe_link(void) {
+    for (uint8_t attempt = 0; attempt < 2; attempt++) {
+        uart_rx_flush_all();
+        tx_u8(UCP_SYNC_SHORT);
+        tx_u8(UCP_CMD_UMX_IO);
+        tx_u8(4);
+        tx_u8(UCP_UMX_OP_POLL);
+        tx_u8(0); tx_u8(0); tx_u8(0);
+
+        uint8_t m = 0, op = 0, rlen = 0, d = 0;
+        if (!rx_u8_timeout(&m, 40) || m != UCP_SYNC_SHORT) return 0;
+        if (!rx_u8_timeout(&op, 20) || op != UCP_RSP_UMX_IO) return 0;
+        if (!rx_u8_timeout(&rlen, 20) || rlen < 6) return 0;
+        while (rlen--) {
+            if (!rx_u8_timeout(&d, 20)) return 0;
+        }
+    }
+    return 1;
+}
+
 void coproc_init(void) {
     DDRD  |= (1 << PD3);
     PORTD |= (1 << PD3);
+    g_uart_isr_catch_en = 0;
     uart_burst_init(UBRR_115200);
+    uart_rx_flush_all();
     g_ucp_ready = 0;
+    g_turbo_358 = 0;
     g_umx_inflight = 0;
     g_umx_idle_frames = 0;
     g_s0_pos = g_s0_len = 0;
@@ -270,17 +350,26 @@ void coproc_init(void) {
     tx_pstr(PSTR("AT+COPROC=1\r\n"));
     if (!wait_for_ok(500)) return;
 
-    const uint8_t set_baud_pl[8] = {
-        (uint8_t)(UZENETTUBE_DEFAULT_BAUD & 0xFF),
-        (uint8_t)((UZENETTUBE_DEFAULT_BAUD >> 8) & 0xFF),
-        (uint8_t)((UZENETTUBE_DEFAULT_BAUD >> 16) & 0xFF),
-        (uint8_t)((UZENETTUBE_DEFAULT_BAUD >> 24) & 0xFF),
-        0, 0, 0, 0
-    };
-    ucp_send_short(UCP_CMD_SET_BAUD, set_baud_pl, 8);
-    uint8_t d = 0;
-    for (uint8_t i = 0; i < 3; i++) (void)rx_u8_timeout(&d, 20);
+    /* Enable blank-line HSYNC UART RX catch before switching to high baud */
+    uart_rx_flush_all();
+    g_uart_isr_catch_en = 1;
+
+    /* 1. Try 3.58 Mbaud turbo (UBRR0=0, U2X0=1 = 3,579,545 baud) and verify clean UCP round-trip */
+    ucp_send_set_baud(UZENETTUBE_TURBO_BAUD);
+    uart_burst_init(UZENETTUBE_TURBO_UBRR);
+    if (ucp_probe_link()) {
+        g_turbo_358 = 1;
+        g_ucp_ready = 1;
+        return;
+    }
+
+    /* 2. Auto-fallback to proven 1.79 Mbaud (UBRR0=1, U2X0=1 = 1,789,773 baud, -0.67% err) */
+    ucp_send_set_baud(UZENETTUBE_DEFAULT_BAUD);
+    uart_burst_init(UBRR_115200);
+    ucp_send_set_baud(UZENETTUBE_DEFAULT_BAUD);
     uart_burst_init(UZENETTUBE_DEFAULT_UBRR);
+    uart_rx_flush_all();
+    g_turbo_358 = 0;
     g_ucp_ready = 1;
 }
 
@@ -397,12 +486,22 @@ uint16_t uart_burst_vblank_poll(
     }
     if (st->holding) return 0;
 
-    /* 160x88 VBLANK budget (78 scanlines = 4.96 ms, lines 222..37):
-     *   Keep `want = 3` in flight so 2 chunks are always queued in cuzebox-ex evq (cap=4)!
-     *   PREBUF / Field 0 (CMD_BURST_1536 / CMD_BURST_640): up to 2 chunks (496 B = 2.78 ms)
-     *   Light Field 1 (CMD_BURST_512): 1 chunk (248 B = 1.39 ms) leaving ~3.5 ms for audio+delta */
+    /* 160x88 VBLANK budget (62 blank lines 200..261 before VSYNC line 0):
+     *   Keep `want = 3` in flight to fit CU_UMX_EVQ_CAP=4 cleanly.
+     *   At 3.58 Mbaud (~13 scanlines/chunk): Field 0 pulls up to 3 chunks (744 B, sl<=246),
+     *   Field 1 pulls up to 2 chunks (496 B, sl<=246) -> 30-37 KB/s sustained!
+     *   At 1.79 Mbaud (~26 scanlines/chunk): Field 0 pulls up to 2 chunks (sl<=234),
+     *   Field 1 pulls 1 chunk (sl<=234) -> 16-22 KB/s sustained. */
     uint8_t is_prebuf = (requested_cmd == CMD_BURST_1536) ? 1 : 0;
-    uint8_t max_rx    = (requested_cmd == CMD_BURST_512)  ? 1 : 2;
+    uint8_t max_rx;
+    uint16_t sl_cutoff;
+    if (g_turbo_358) {
+        max_rx    = (requested_cmd == CMD_BURST_512) ? 2 : 3;
+        sl_cutoff = 246u;
+    } else {
+        max_rx    = (requested_cmd == CMD_BURST_512) ? 1 : 2;
+        sl_cutoff = 234u;
+    }
     uint8_t want      = 3;
     uint16_t got = 0;
     uint8_t drained = 0;
@@ -410,11 +509,8 @@ uint16_t uart_burst_vblank_poll(
 
     uint8_t empty_retries = 0;
     for (uint8_t p = 0; p < max_rx + 2; p++) {
-        /* 248 B chunk @ 1.79 Mbps takes ~26 scanlines (202 -> 228 -> 254).
-         * VBLANK starts at line 200; lines 0..8 have 1,050-cycle VSYNC serration pulses.
-         * Both chunks + credit send (254 -> 256) finish BEFORE line 0, leaving 18 lines for ADPCM! */
         uint16_t sl = read_scanline_atomic();
-        if (sl < 200u || sl > 234u) break;
+        if (sl < 200u || sl > sl_cutoff) break;
 
         uint16_t prev = got;
         rem = ucp_umx_poll_one(ring, &got);
@@ -482,4 +578,9 @@ uint8_t coproc_recv_payload(uint8_t *dst, uint16_t len, uint16_t max_dst) {
 uint8_t coproc_recv_thumb_direct(uint16_t payload_len) { (void)payload_len; return 0; }
 void coproc_enter_stream_mode(uint16_t ubrr_val) { (void)ubrr_val; }
 void coproc_exit_stream_mode(void) { }
+uint8_t coproc_is_turbo(void) { return 0; }
+volatile uint8_t g_uart_isr_catch_en = 0;
+volatile uint8_t g_uart_isr_q[8];
+volatile uint8_t g_uart_isr_qh = 0;
+volatile uint8_t g_uart_isr_qt = 0;
 #endif

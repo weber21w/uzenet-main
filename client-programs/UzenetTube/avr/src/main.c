@@ -141,9 +141,19 @@ ISR(TIMER1_COMPA_vect) {
         delay_loops16(191);
         SYNC_PORT |= (1 << SYNC_PIN_BIT);
     } else {
-        /* Standard HSYNC pulse (~4.71 us = 135 cycles) */
+        /* Standard HSYNC pulse (~4.71 us = 135 cycles).
+         * On blank lines (zero impact on active video lines 17..199), catch 1 UART RX byte at
+         * HSYNC midpoint so 3.58 Mbaud (80 cyc/byte, 160 cyc 2-byte FIFO) never hits DOR0! */
         SYNC_PORT &= ~(1 << SYNC_PIN_BIT);
-        delay_loops8(42);
+        if (g_uart_isr_catch_en && (line >= OSD_END_LINE || line < PREFETCH_ROW0_START)) {
+            delay_loops8(19);
+            if (UCSR0A & (1 << RXC0)) {
+                g_uart_isr_q[g_uart_isr_qh++ & 7u] = UDR0;
+            }
+            delay_loops8(19);
+        } else {
+            delay_loops8(42);
+        }
         SYNC_PORT |= (1 << SYNC_PIN_BIT);
 
         if (g_video_spi_enable) {
@@ -335,8 +345,10 @@ static void do_thumb_request(void) {
 static void start_video_stream(void) {
     if (g_ui.selected_idx >= g_ui.result_count) return;
     uint8_t tx[140];
-    /* 14 KB/s target (~15 KB/s actual vs 16.4+ KB/s sustained UMX pull -> positive SPI RAM headroom!) */
-    uint16_t n = ctrl_build_play(tx, g_ui.results[g_ui.selected_idx].video_id, 14, 166, 0);
+    /* 3.58 Mbaud turbo: 26 KB/s (~18 KB/s video = 3x video detail vs 14 KB/s!).
+     * 1.79 Mbaud fallback: 14 KB/s (~6 KB/s video) for rock-solid SPI RAM headroom. */
+    uint8_t target_kbps = coproc_is_turbo() ? 26u : 14u;
+    uint16_t n = ctrl_build_play(tx, g_ui.results[g_ui.selected_idx].video_id, target_kbps, 166, 0);
     coproc_send_raw(tx, n);
 
     uint8_t mtype = 0;
@@ -385,7 +397,9 @@ static void exit_video_stream(void) {
     g_in_stream_mode = 0;
     coproc_exit_stream_mode();
     g_ui.screen = UI_SCREEN_RESULTS;
-    ui_set_status_P(&g_ui, PSTR("READY - 160X88 HD MODE"));
+    ui_set_status_P(&g_ui, coproc_is_turbo()
+        ? PSTR("READY - 160X88 HD 3.58M")
+        : PSTR("READY - 160X88 HD 1.79M"));
 }
 
 static void do_seek_stream(int16_t delta_sec) {
@@ -483,6 +497,9 @@ static void hardware_init(void) {
     sei();
 
     coproc_init();
+    ui_set_status_P(&g_ui, coproc_is_turbo()
+        ? PSTR("READY - 160X88 HD 3.58M")
+        : PSTR("READY - 160X88 HD 1.79M"));
 
     /* Seed pad state after boot so keys held at launch never fire on frame 1 */
     snes_pad_poll(&g_pad);

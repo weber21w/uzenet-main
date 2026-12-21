@@ -41,11 +41,14 @@
 #define UBRR_115200     30  /* 115,469 baud (+0.23% err) - boot/control fallback */
 #define UBRR_447K       7   /* 447,443 baud (-0.11% err vs ESP 80M/179) */
 #define UBRR_895K       3   /* 894,886 baud (+0.45% err vs ESP 80M/89)  */
-#define UBRR_1193K      2   /* 1,193,182 baud (+0.07% err vs ESP 80M/67) [TARGET] */
-#define UBRR_1790K      1   /* 1,789,773 baud (-0.67% err vs ESP 80M/45) */
+#define UBRR_1193K      2   /* 1,193,182 baud (+0.07% err vs ESP 80M/67) */
+#define UBRR_1790K      1   /* 1,789,773 baud (-0.67% err vs ESP 80M/45) [FALLBACK] */
+#define UBRR_3580K      0   /* 3,579,545 baud (+1.59% err vs ESP 80M/22) [TURBO] */
 
 #define UZENETTUBE_DEFAULT_UBRR UBRR_1790K
 #define UZENETTUBE_DEFAULT_BAUD 1789772UL
+#define UZENETTUBE_TURBO_UBRR   UBRR_3580K
+#define UZENETTUBE_TURBO_BAUD   3579545UL
 
 /* ==================== Video Geometry (160x88 4x4 CCC in SPI RAM) ==================== */
 #define VIDEO_W         160
@@ -152,7 +155,7 @@ typedef struct {
 
 /* Official UzeNet ROM Identity (UZROMID1 + 8-byte ASCII ID + uint32_le build) */
 #define UZENETTUBE_ROM_ID       "UZTUBE01"
-#define UZENETTUBE_BUILD_NUM    2UL
+#define UZENETTUBE_BUILD_NUM    3UL
 
 /* Default UMX1 server endpoint (override via CFLAGS for local testing) */
 #ifndef UZENETTUBE_UMX_HOST
