@@ -579,11 +579,49 @@ int main(void) {
     }
     ((fn_fat_sel_t)(0xF02A >> 1))(sd_struct, clus);
 
-    /* Publish custom red-on-blue striped loading bar at row 16 via SPI RAM mailbox @ 0x1FF00 */
+    /* Publish full custom 'B','S' loading screen via SPI RAM mailbox (uzenet_bar.h):
+     *   - Deep navy background + gold title + cyan stage name above bar + white tip below
+     *   - 16x16 full-RGB332 bomb emblem icon at y=56 (cols 0..3)
+     *   - Centered 30-cell custom bar on row 13 with 4-frame animated fuse-spark tip (115..118)
+     *   - Skippable 120-frame post-flash hold (any button skips immediately) */
     cli();
-    static const uint8_t filled[8] = { 0xFC, 0xFC, 0xCC, 0xCC, 0xFC, 0xFC, 0x00, 0x00 };
-    static const uint8_t empty[8]  = { 0xFC, 0x00, 0x20, 0x20, 0x00, 0xFC, 0x00, 0x00 };
-    UzenetPrepareLoadingBar(16, 6, 0x07, 0xC0, filled, empty);
+    UzenetLoadingBegin(0x40);                /* Deep navy BG */
+    UzenetLoadingLoadDefaultFont();
+    UzenetLoadingSetPalette(1, 0x3F, 0x40);  /* Slot 1: Bright gold on navy */
+    UzenetLoadingSetPalette(2, 0xF8, 0x40);  /* Slot 2: Ice cyan on navy */
+    UzenetLoadingSetPalette(3, 0xDB, 0x40);  /* Slot 3: Soft white on navy */
+    UzenetLoadingSetPalette(15, 0x3F, 0x80); /* Slot 15: Gold bar on royal blue */
+    UzenetLoadingSetRowColor(7, 1, 1);
+    UzenetLoadingSetRowColor(9, 2, 2);
+    UzenetLoadingSetRowColor(13, 15, 15);
+    UzenetLoadingSetRowColor(16, 3, 3);
+    UzenetLoadingText(7, 6, "MEGA BOMBER");
+    UzenetLoadingText(9, 6, "Loading Stage 2: Ice Cavern");
+    UzenetLoadingTextCentered(16, "TIP: Watch for falling icicles!");
+
+    static const uint8_t filled[8] = { 0x00, 0xFC, 0xFC, 0xCC, 0xCC, 0xFC, 0xFC, 0x00 };
+    static const uint8_t empty[8]  = { 0x00, 0xFC, 0x00, 0x20, 0x20, 0x00, 0xFC, 0x00 };
+    static const uint8_t anim[4][8] = {
+        { 0x00, 0xFC, 0xE0, 0xF0, 0xE0, 0xFC, 0xFC, 0x00 },
+        { 0x20, 0xFC, 0xF0, 0xDC, 0xF0, 0xFC, 0xFC, 0x20 },
+        { 0x50, 0xFC, 0xE8, 0xFC, 0xE8, 0xFC, 0xFC, 0x50 },
+        { 0x20, 0xFC, 0xF4, 0xE4, 0xF4, 0xFC, 0xFC, 0x20 }
+    };
+    UzenetLoadingBarGlyphs(filled, 0, empty);
+    UzenetLoadingBarAnimTip(anim);
+
+    uint8_t icon[256];
+    for (uint8_t y = 0; y < 16; ++y) {
+        for (uint8_t x = 0; x < 16; ++x) {
+            int8_t dx = (int8_t)x - 7, dy = (int8_t)y - 8;
+            uint8_t d2 = (uint8_t)(dx * dx + dy * dy);
+            if (y < 3 && x >= 7 && x <= 9) icon[y * 16 + x] = 0x3F;      /* Gold spark */
+            else if (d2 <= 28) icon[y * 16 + x] = (dx < -1 && dy < -1) ? 0xFF : 0x07; /* Red bomb + shine */
+            else icon[y * 16 + x] = 0x40;                                /* Navy BG */
+        }
+    }
+    UzenetLoadingIcon(icon);
+    UzenetLoadingPublish(13, 4, 30, 56, UZENET_BAR_HIDDEN, 0, UZENET_BAR_FLAG_ANIM_TIP, 120);
 
     /* Chainload MAP2.UZE via resident BootLib Bootld_Request (0xF030) */
     ((fn_bootreq_t)(0xF030 >> 1))(sd_struct);
@@ -651,30 +689,47 @@ int main(void) {
             cli.run_frames(2)
 
             saw_custom_bar = False
+            saw_anim_tip = False
+            saw_hold_100 = False
             booted_map2 = False
-            for _ in range(220):
+            shot_path = os.environ.get('CUZEBOX_BL6_BS_SHOT')
+            for _ in range(260):
                 cli.run_frames(2)
                 pal_fg15 = cli.read_sram(0x0950 + 15, 1)[0]
                 pal_bg15 = cli.read_sram(0x0960 + 15, 1)[0]
-                if not saw_custom_bar and pal_fg15 == 0x07 and pal_bg15 == 0xC0:
-                    lc16 = cli.read_sram(0x0890 + 16 * 8, 8)
-                    row16 = cli.read_sram(0x0500 + 16 * 38, 38)
-                    rf_f = bytes(cli.read_sram(0x0100 + r * 128 + 112, 1)[0] for r in range(6))
-                    rf_e = bytes(cli.read_sram(0x0100 + r * 128 + 113, 1)[0] for r in range(6))
-                    assert lc16 == bytes([0xFF] * 6 + [0x00] * 2), f'custom bar linecol mismatch: {list(lc16)}'
-                    assert rf_f == bytes([0xFC, 0xFC, 0xCC, 0xCC, 0xFC, 0xFC]), f'custom filled glyph mismatch: {rf_f.hex()}'
-                    assert rf_e == bytes([0xFC, 0x00, 0x20, 0x20, 0x00, 0xFC]), f'custom empty glyph mismatch: {rf_e.hex()}'
-                    assert all(b in (112, 113) for b in row16), f'custom bar row16 cells unexpected: {list(row16)}'
-                    if any(b == 112 for b in row16):
+                if pal_fg15 == 0x3F and pal_bg15 == 0x80:
+                    vram_cur = cli.read_sram(0x0500, 912)
+                    ui_cur = cli.read_sram(0x0970, 16)
+                    row13 = vram_cur[13 * 38 + 4 : 13 * 38 + 34]
+                    if not saw_custom_bar:
+                        assert 'MEGA BOMBER' in vram_row_text(vram_cur, 7), f'title missing: {vram_row_text(vram_cur, 7)!r}'
+                        assert 'Loading Stage 2: Ice Cavern' in vram_row_text(vram_cur, 9), f'subtitle missing: {vram_row_text(vram_cur, 9)!r}'
+                        assert 'Watch for falling icicles!' in vram_row_text(vram_cur, 16), f'tip missing: {vram_row_text(vram_cur, 16)!r}'
+                        assert ui_cur[0] == 56 and ui_cur[11] == 1 and ui_cur[12] == 120, f'bad ui_ctrl: {list(ui_cur)}'
+                        assert cli.read_sram(0x0A00 + 8 * 16 + 7, 1)[0] == 0x07, '16x16 RGB332 icon missing'
                         saw_custom_bar = True
+                    if any(115 <= b <= 118 for b in row13) and any(b == 112 for b in row13):
+                        if not saw_anim_tip and shot_path:
+                            cli.cmd(f'SCREENSHOT {shot_path}')
+                        saw_anim_tip = True
+                    if all(b == 112 for b in row13) and not saw_hold_100:
+                        # Completed 100% bar -> verify post-flash hold keeps screen up, then skip with A!
+                        cli.run_frames(6)
+                        assert cli.read_sram(0x0200, 1)[0] != 0xE7, 'hold_frames did not pause after 100% flash'
+                        saw_hold_100 = True
+                        cli.cmd('SET_INPUT 0 256 2')
+                        cli.run_frames(4)
+                        cli.cmd('SET_INPUT 0 0 2')
                 m = cli.read_sram(0x0200, 1)[0]
                 pc = cli.cmd('READ_REGS')['pc'] & 0xFFFF
                 if m == 0xE7 and pc < 16:
                     booted_map2 = True
                     break
-            assert saw_custom_bar, 'never observed custom SPI RAM mailbox progress bar during Bootld_Request chainload'
-            assert booted_map2, 'MAP2.UZE did not finish chainloading & booting'
-            print('PASS [CUzeBox-EX BootLib chainload + SPI RAM bar]: MAP1 -> UzenetPrepareLoadingBar(0x1FF00) -> Bootld_Request(0xF030) -> custom red/blue striped 38-cell bar -> MAP2 booted (0xE7)')
+            assert saw_custom_bar, 'never observed custom BS SPI RAM loading screen during Bootld_Request'
+            assert saw_anim_tip, 'never observed 4-frame animated leading tip (115..118) while flashing'
+            assert saw_hold_100, 'never observed skippable post-flash hold at 100% bar'
+            assert booted_map2, 'MAP2.UZE did not boot after skipping hold_frames'
+            print('PASS [CUzeBox-EX BootLib chainload + BS SPI RAM screen]: MAP1 -> text/colors/16x16 icon/centered bar/4-frame anim tip/skippable hold -> MAP2 booted (0xE7)')
         finally:
             if cli:
                 cli.close()

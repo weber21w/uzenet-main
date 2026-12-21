@@ -36,14 +36,8 @@ main:
 
 	; 45-frame button/key check (~0.75 s); mask out bits 12..15 (SNES mouse signature)
 	ldi   r16,     45
-main_cread_loop:
-	rcall thin_vsync_joy
-	andi  r25,     0x0F
-	or    r24,     r25
-	or    r24,     r21              ; Any keyboard scancode also enters loader
+	rcall thin_wait_input
 	brne  main_enter_loader
-	dec   r16
-	brne  main_cread_loop
 
 	; Guard blank flash (0x00 or 0xFF)
 	clr   ZL
@@ -207,7 +201,7 @@ Res_Prog_Uze_Nw:
 	inc   r25
 	mov   r12,     r25
 
-	; Default bar geometry: row 11, col 3, 32 cells (64 half-steps)
+	; Default bar geometry: row 11, col 3, 32 cells (64 half-steps), no anim/hold
 	ldi   ZL,      lo8(ui_ctrl)
 	ldi   ZH,      hi8(ui_ctrl)
 	ldi   r24,     11
@@ -216,6 +210,8 @@ Res_Prog_Uze_Nw:
 	std   Z + 9,   r24
 	ldi   r24,     32
 	std   Z + 10,  r24
+	std   Z + 11,  r1               ; bar_flags = 0 (half-step)
+	std   Z + 12,  r1               ; hold_frames = 0 (instant boot)
 
 	; If ESP8266 did not pre-render the flashing modal (ui_ctrl[4] bit 1 == 0),
 	; initialize a clean black screen + progress bar glyphs 112/113/114 in ram_font.
@@ -244,6 +240,12 @@ prog_uze_loop:
 	rcall prog_draw_bar
 	cp    r16,     r12
 	brne  prog_uze_loop
+
+	; Optional skippable post-flash hold (ui_ctrl[12] = hold_frames from 'B','S' mailbox)
+	lds   r16,     ui_ctrl + 12
+	tst   r16
+	breq  Prog_Uze_Boot_Game
+	rcall thin_wait_input
 
 Prog_Uze_Boot_Game:
 	cli
@@ -302,29 +304,30 @@ Thin_Show_Error:
 	rjmp  main_enter_loader
 
 ; Reset display to text mode, hidden icon/highlight/cursor, white-on-black pal[0]
+; Returns Z = pal_fg (0x0950).
 thin_disp_reset:
-	ldi   ZL,      lo8(ui_ctrl)
-	ldi   ZH,      hi8(ui_ctrl)
+	ldi   ZL,      lo8(pal_fg)
+	ldi   ZH,      hi8(pal_fg)
 	ldi   r24,     200
-	st    Z,       r24              ; icon_y = 200 (hidden)
-	std   Z + 2,   r24              ; hl_line = 200 (hidden)
-	std   Z + 7,   r24              ; cur_y = 200 (hidden)
-	std   Z + 4,   r1               ; video_flags = 0 (text mode)
+	std   Z + 32,  r24              ; ui_ctrl + 0: icon_y = 200 (hidden)
+	std   Z + 34,  r24              ; ui_ctrl + 2: hl_line = 200 (hidden)
+	std   Z + 39,  r24              ; ui_ctrl + 7: cur_y = 200 (hidden)
+	std   Z + 36,  r1               ; ui_ctrl + 4: video_flags = 0 (text mode)
 	cbi   _SFR_IO_ADDR(GPIOR0), 7
 	ldi   r24,     0xFF
-	sts   pal_fg,  r24              ; pal_fg[0] = white
+	st    Z,       r24              ; pal_fg[0] = white
 	ret
 
 ; Standalone black-screen progress bar init (offline fallback / Bootld_Request)
 ; Preserves r12 and r1 (=0).
 prog_init_standalone:
 	rcall thin_disp_reset
+	std   Z + 16,  r1               ; pal_bg[0] = black
 	ldi   XL,      lo8(ram_font)
 	ldi   XH,      hi8(ram_font)
 	ldi   r24,     lo8(1024 + VRAM_SIZE + 192)
 	ldi   r25,     hi8(1024 + VRAM_SIZE + 192)
 	rcall ClearRAM                  ; Zero ram_font + vram + linecol
-	sts   pal_bg,  r1               ; pal_bg[0] = black
 	; Build 6x8 bar glyphs 112 (FILL), 113 (EMPTY), 114 (HALF) on rows 1..6
 	ldi   XL,      lo8(ram_font + 128 + 112)
 	ldi   XH,      hi8(ram_font + 128 + 112)
@@ -348,8 +351,10 @@ prog_init_standalone:
 	brne  1b
 	ret
 
-; Check 128 KiB SPI RAM custom loading bar mailbox @ 0x1FF00 (uzenet_bar.h 1:1).
-; Layout (29 B): 'B','R', row(0..23), fg, bg, filled[8], empty[8], mask[8].
+; Check 128 KiB SPI RAM 'B','S' custom loading screen mailbox @ 0x1FF00 (uzenet_bar.h).
+; Header @ 0x1FF00 (5 B): 'B','S', bar_row(0..23), bar_col(0..37), bar_cells(1..38).
+; Payload @ 0x1F400 (2560 B): direct image of AVR SRAM 0x0100..0x0AFF
+;   (ram_font[1024] + vram[912] + linecol[192] + pal_fg[16] + pal_bg[16] + ui_ctrl[16] + pad[128] + icon_buf[256]).
 ; Preserves r12 and r1 (=0). Safe when no SPI RAM is present (MISO != 'B').
 prog_check_spiram_bar:
 	sbi   _SFR_IO_ADDR(PORTD), PD6  ; Deselect SD card
@@ -364,67 +369,67 @@ prog_check_spiram_bar:
 	sbi   _SFR_IO_ADDR(PORTA), PA4
 	; Begin READ @ 0x1FF00
 	ldi   r24,     0x03
-	rcall spiram_start_bar
+	ldi   r25,     0xFF
+	rcall spiram_start_addr
 	rcall spiram_xfer
 	cpi   r24,     'B'
 	brne  spiram_bar_end
 	rcall spiram_xfer
-	cpi   r24,     'R'
+	cpi   r24,     'S'
 	brne  spiram_bar_end
+	; Validate bar_row (<24), bar_col (<38), bar_cells (1..38, col+cells<=38)
 	rcall spiram_xfer
 	cpi   r24,     24
 	brsh  spiram_bar_end
-	ldi   ZL,      lo8(pal_fg)
-	ldi   ZH,      hi8(pal_fg)
-	std   Z + 40,  r24              ; ui_ctrl + 8: bar_row = row (0..23)
-	std   Z + 41,  r1               ; ui_ctrl + 9: bar_col = 0
-	ldi   r18,     38
-	std   Z + 42,  r18              ; ui_ctrl + 10: bar_cells = 38 (full width)
-	mov   r19,     r24              ; Save bar_row across spiram_xfer
-	; Palette slot 15 FG/BG
+	mov   r19,     r24              ; r19 = bar_row
 	rcall spiram_xfer
-	std   Z + 15,  r24              ; pal_fg + 15
+	mov   r20,     r24              ; r20 = bar_col
 	rcall spiram_xfer
-	std   Z + 31,  r24              ; pal_bg + 15
-	; Compute Z = linecol + row * 8
-	ldi   r18,     8
-	mul   r19,     r18
-	ldi   ZL,      lo8(linecol)
-	ldi   ZH,      hi8(linecol)
-	add   ZL,      r0
-	adc   ZH,      r1
-	clr   r1
-	; filled[8] -> row-interleaved ram_font glyph 112
-	ldi   XL,      lo8(ram_font + 112)
-	ldi   XH,      hi8(ram_font + 112)
-	rcall spiram_read_glyph
-	; empty[8] -> row-interleaved ram_font glyph 113
-	ldi   XL,      lo8(ram_font + 113)
-	ldi   XH,      hi8(ram_font + 113)
-	rcall spiram_read_glyph
-	; mask[8] -> linecol[row*8 .. row*8+7]
-	ldi   r18,     8
+	tst   r24
+	breq  spiram_bar_end
+	mov   r21,     r24              ; r21 = bar_cells
+	add   r24,     r20
+	brcs  spiram_bar_end
+	cpi   r24,     39
+	brsh  spiram_bar_end
+	sbi   _SFR_IO_ADDR(PORTA), PA4
+	; Stream 2,560 B from SPI RAM 0x1F400 -> AVR SRAM 0x0100..0x0AFF
+	ldi   r24,     0x03
+	ldi   r25,     0xF4
+	rcall spiram_start_addr
+	ldi   XL,      lo8(ram_font)
+	ldi   XH,      hi8(ram_font)
 1:
 	rcall spiram_xfer
-	st    Z+,      r24
-	dec   r18
+	st    X+,      r24
+	cpi   XH,      hi8(icon_buf + 256)
 	brne  1b
 	sbi   _SFR_IO_ADDR(PORTA), PA4
-	; Consume one-shot 'B','R' marker -> 0,0 at 0x1FF00
+	; Enforce validated bar geometry + safe text-mode/cursor ui_ctrl invariants
+	ldi   ZL,      lo8(ui_ctrl)
+	ldi   ZH,      hi8(ui_ctrl)
+	std   Z + 4,   r1               ; video_flags = 0 (text mode)
+	ldi   r24,     200
+	std   Z + 7,   r24              ; cur_y = 200 (cursor hidden)
+	std   Z + 8,   r19              ; bar_row
+	std   Z + 9,   r20              ; bar_col
+	std   Z + 10,  r21              ; bar_cells
+	; Consume one-shot 'B','S' marker -> 0,0 at 0x1FF00
 	ldi   r24,     0x02
-	rcall spiram_start_bar
+	ldi   r25,     0xFF
+	rcall spiram_start_addr
 	rcall spiram_xfer_0
 	rcall spiram_xfer_0
 spiram_bar_end:
 	sbi   _SFR_IO_ADDR(PORTA), PA4
 	ret
 
-spiram_start_bar:
+spiram_start_addr:
 	cbi   _SFR_IO_ADDR(PORTA), PA4
 	rcall spiram_xfer               ; cmd (0x03 READ or 0x02 WRITE)
 	ldi   r24,     0x01
 	rcall spiram_xfer
-	ldi   r24,     0xFF
+	mov   r24,     r25              ; mid address byte (0xFF or 0xF4)
 	rcall spiram_xfer
 spiram_xfer_0:
 	clr   r24
@@ -437,23 +442,12 @@ spiram_xfer:
 	in    r24,     _SFR_IO_ADDR(SPDR)
 	ret
 
-spiram_read_glyph:
-	ldi   r18,     8
-1:
-	rcall spiram_xfer
-	st    X,       r24
-	subi  XL,      lo8(-128)
-	sbci  XH,      hi8(-128)
-	dec   r18
-	brne  1b
-	ret
-
-; Paint progress bar at vram[bar_row * 38 + bar_col] (32-cell 64-step or 38-cell custom)
-; for r16 / r12. Preserves r12, r16, and r1 (=0).
+; Paint progress bar at vram[bar_row * 38 + bar_col] (1..38 cells, 2x smooth half-steps
+; or optional 4-frame animated leading tip glyphs 115..118). Preserves r12, r16, r1 (=0).
 prog_draw_bar:
 	ldi   ZL,      lo8(ui_ctrl)
 	ldi   ZH,      hi8(ui_ctrl)
-	ldd   r19,     Z + 10           ; bar_cells (32 or 38)
+	ldd   r19,     Z + 10           ; bar_cells (1..38)
 	ldd   r24,     Z + 8            ; bar_row (0..23)
 	ldi   r18,     38
 	mul   r24,     r18
@@ -462,13 +456,26 @@ prog_draw_bar:
 	add   XL,      r0
 	adc   XH,      r1
 	clr   r1
-	ldd   r24,     Z + 9            ; bar_col (3 or 0)
+	ldd   r24,     Z + 9            ; bar_col (0..37)
 	add   XL,      r24
 	adc   XH,      r1
-	cpi   r19,     32
-	brne  prog_draw_custom
-	ldi   r18,     64
-	rcall prog_div_r12
+	mov   r18,     r19
+	lsl   r18                       ; half_steps_max = bar_cells * 2 (2..76)
+	mul   r16,     r18
+	movw  r24,     r0
+	clr   r1
+	ldi   r18,     255
+1:
+	inc   r18
+	sub   r24,     r12
+	sbc   r25,     r1
+	brcc  1b
+	ldd   r25,     Z + 11           ; bar_flags (bit 0 = animated tip 115..118)
+	sbrs  r25,     0
+	rjmp  2f
+	cp    r16,     r12
+	brsh  2f
+	ori   r18,     1                ; Keep animated tip visible at head while r16 < r12
 2:
 	ldi   r24,     113              ; BL6_GLYPH_PROG_EMPTY
 	cpi   r18,     2
@@ -480,37 +487,30 @@ prog_draw_bar:
 	tst   r18
 	breq  4f
 	ldi   r24,     114              ; BL6_GLYPH_PROG_HALF
+	sbrs  r25,     0
+	rjmp  5f
+	mov   r24,     r16
+	andi  r24,     3
+	subi  r24,     lo8(-115)        ; Animated tip glyphs 115..118
+5:
 	clr   r18
 4:
 	st    X+,      r24
 	dec   r19
 	brne  2b
 	ret
-prog_draw_custom:
-	mov   r18,     r19
-	rcall prog_div_r12
-6:
-	ldi   r24,     113              ; custom empty glyph
-	tst   r18
-	breq  7f
-	ldi   r24,     112              ; custom filled glyph
-	dec   r18
-7:
-	st    X+,      r24
-	dec   r19
-	brne  6b
-	ret
 
-prog_div_r12:
-	mul   r16,     r18
-	movw  r24,     r0
-	clr   r1
-	ldi   r18,     255
+; Wait up to r16 frames for any joypad button or keyboard key.
+; Returns Z=0 (brne) if input pressed, Z=1 (breq) if r16 frames elapsed cleanly.
+thin_wait_input:
+	rcall thin_vsync_joy
+	andi  r25,     0x0F
+	or    r24,     r25
+	or    r24,     r21
+	brne  1f
+	dec   r16
+	brne  thin_wait_input
 1:
-	inc   r18
-	sub   r24,     r12
-	sbc   r25,     r1
-	brcc  1b
 	ret
 
 thin_vsync_joy:
