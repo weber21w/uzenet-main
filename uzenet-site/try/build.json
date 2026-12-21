@@ -54,7 +54,9 @@
     "application-gated-four-seat-admission-v1",
     "pending-dropin-service-isolation-v1",
     "bounded-gateway-udp-drain-v1",
-    "authenticated-pre-entry-link-ping-v1"
+    "authenticated-pre-entry-link-ping-v1",
+    "unmux-coproc-umx-io-v1",
+    "unos-v2-coproc-fb-v1"
   ],
   "bootloader_sha256": "224ab9dd6e53102175b26394b24defce25204ad966578f381538f5d685f5900d",
   "sha256": {
@@ -82,12 +84,12 @@
     "cuzebox-nativebots.wasm": "61267291ab9fbdc78c171e520c82a286b9d68798fde400bc6cbb6ad85d84ea61",
     "cuzebox-jnb10.js": "c2365869da5a945a772a9a54e2d1bda7b022adef810a43d04392290f119c58de",
     "cuzebox-jnb10.wasm": "be9cc4e0a978b45f71b7dcf86249d06129948590e638656c6a7e908a3fa2210b",
-    "index.html": "9515bb055a4f7f38269518f750de73e4ff4dfcc6a3d97fc1e8d3397d2c3f663d",
+    "index.html": "c57f7fda41147617e3581b019aa202de76fe6c02cf6bae4f504330fa396199f3",
     "uzenet-audio47-20261207.js": "ce41fc8943f858fd3c1c1526119b0a7f78b8a8f7eae9f137a5057ecf0860c7bf",
     "cuzebox-audio47-20261207.js": "ff6b83bde059a4fff075c7c5007cf5a309a3a0289780784b408ba7c97089eec3",
     "cuzebox-audio47-20261207.wasm": "df3b721b4e29c25b6d062d161a0a4a559956f6b2e35eb0572ca0110192ec080e",
     "sd-files.js": "5a74acf8581bdd30aec1a3f4da71d98aaf57df041252f913cd44f86143ae8734",
-    "library.js": "ae267124b89b3fe3c7abfb3c139056d2ed9bcf9713584640c1943f137b76a1fb",
+    "library.js": "9c260bce03f7634f98467a61a8757e4fc7736aaddf8521a7c3e0107daeb204a3",
     "audio.js": "12770e529d041b283f9d1233f298491f0b7b31d688ff2a355b2d695ad601c002",
     "cuzebox-merged-20261208.js": "f9d72fe92cf6940cd27b35844aa34724da81d0084641c26a342667450d9ee808",
     "cuzebox-merged-20261208.wasm": "8bf60e310dc39d0df3e03be7f293ef82247015619d337d8cbeb7df2db27685ca",
@@ -108,7 +110,15 @@
     "cuzebox-bootstrap-20261220.js": "d0eb66fc818204c24cb3d7a0088897a7e9db4a5f31e49e7369c38a7ef5c381c8",
     "contra-two-player-test.html": "4566373e88de617562f3a22480ff3886e0c4f4839624e87935cf180b1a05c98e",
     "contra-bootstrap-test.html": "9515bb055a4f7f38269518f750de73e4ff4dfcc6a3d97fc1e8d3397d2c3f663d",
-    "source-bootstrap-20261220.tar.gz": "c2a4a601c7bd42eba7e45e50a38707356f50640b1afebef917d6be8f20f656cf"
+    "source-bootstrap-20261220.tar.gz": "c2a4a601c7bd42eba7e45e50a38707356f50640b1afebef917d6be8f20f656cf",
+    "cuzebox-unmux-20261221.js": "f6f35de7ff90a49246462e759a3fc8032f09389abe7f949e87405ec073f7591f",
+    "cuzebox-unmux-20261221.wasm": "6bf67c285a59eb05a710ca48ccd93ff31f750c0d6f4a28ca3a61e08c7fec912e",
+    "source-unmux-20261221.tar.gz": "51fff3bc8537015a7964fc02de68c120e0237b83708f923d96fea610d9110ec9",
+    "uzenet-status-20261221.js": "b6121211122c0fe46164da849fc6e301ff0b8394c9e21c1c92c4cae85b6a5424",
+    "cuzebox-coproc-20261221.js": "14d80559241b9e134b3c1e5ba64ef834e2ba3e20573d3d35d22862d493b43a53",
+    "cuzebox-coproc-20261221.wasm": "cc5c0f3efc72e227f92ab95fbec5d9311eafead95f46fc90c3e0608a371cee2d",
+    "source-coproc-20261221.tar.gz": "24737f08a78dbe725f9da6a884854fe66b3d08869b30ba868259c23ed09150c0",
+    "uzenet-status-20261221-coproc.js": "f89e32bf461121a5f73c03b81835a85865fd6e4bcfbbb03fd80a712346439355"
   },
   "active_browser": "cuzebox-bootstrap-20261220.js",
   "active_frontend": "uzenet-status-20261216.js",
@@ -182,7 +192,7 @@
     "uzenet-audio47-20261207.js",
     "uzenet.js"
   ],
-  "source_archive": "source-uforace-2026121602.tar.gz",
+  "source_archive": "source-coproc-20261221.tar.gz",
   "deployment": {
     "name": "boneshakers-rejoin-20261215",
     "created_utc": "2026-12-15T03:28:50.834855+00:00",

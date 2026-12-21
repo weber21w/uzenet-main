@@ -13,6 +13,17 @@
   <nav class="nav" aria-label="Main navigation"><a href="/">Home</a><a href="/getstarted.html">Get started</a><a href="/try/">Try UzeNet</a><a href="/roms.html" aria-current="page">Downloads</a><a href="/account.html">Account</a></nav>
  </header>
  <main class="narrow wide">
+  <section class="card pageCard" id="uzenettube">
+    <h2>UzenetTube</h2>
+    <p>Uzebox &middot; 2026-12-21 &middot; build 2 &middot; 18.0 KiB &middot; 160&times;88 colour &middot; Joypad, SNES Mouse &amp; PS/2 Keyboard &middot; Requires 128 KiB SPI RAM</p>
+    <p>Live-streaming YouTube and video client for the 8-bit Uzebox. Streams 160&times;88 4&times;4 Color Cell Compression video at 30 fps with 15,734 Hz 4-bit IMA-ADPCM audio into a 124 KiB SPI RAM ring buffer, alongside a 40&times;11 on-TV browser, direct-typing &amp; QWERTY search, instant 160&times;88 thumbnails, pause, and &plusmn;15 s seek over UzeNet UMX1 + AT+COPROC=1.</p>
+    <div class="downloadActions"><a class="btn primary" href="/api/roms/59/download" download="UZETUBE.UZE">Download UZETUBE.UZE</a><a class="btn" href="/try/">Try in your browser</a><a class="btn" href="/downloads/uzenettube-build2/">Release details</a></div>
+    <p>Copy only <code>UZETUBE.UZE</code> to your SD card root. All runtime code is embedded (17.9 KiB Flash, 2.6 KiB SRAM). Requires 128 KiB SPI RAM and UzeNet ESP8266 firmware with <code>AT+UNMUX</code> and <code>AT+COPROC=1</code>, or run it right away in the <a href="/try/">Try UzeNet</a> web emulator.</p>
+    <p>New in build 2: simultaneous SNES Joypad, SNES Mouse (auto-detected on Port 1 or Port 2: move to highlight, Left Click plays/pauses, Right Click previews thumbnails or stops), and Uzebus PS/2 Keyboard support (type search queries directly, Enter plays/submits, Space pauses, Left/Right seek &plusmn;15 s, Esc stops) with zero active-scanline overhead.</p>
+    <p>Verified in CUzeBoxEX at 60.054 Hz with zero scanline overruns even with 32-bit SNES Mouse active every frame, straight horizontal edges, zero audio clipping across 311,055 captured samples, live YouTube search, thumbnails, and &plusmn;15 s seek. Verified live in the <a href="/try/">uzenet.us/try/</a> web emulator. Physical hardware remains untested.</p>
+    <p class="hint releaseHash">SHA-256: <code>11661b5ba490f7ebaa3d2f6ec6448e92ab682e56322aa76ad018daf43d4367e7</code></p>
+    <div class="downloadLinks"><a class="textLink" href="/downloads/uzenettube-build2/README.txt">Controls and README</a><a class="textLink" href="/downloads/uzenettube-build2/SHA256SUMS.txt">Checksums</a><a class="textLink" href="/downloads/uzenettube-build2/source.tar.gz">Source (AVR + Server + Installer)</a><a class="textLink" href="/downloads/uzenettube-build1/">Build 1</a><a class="textLink" href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/UzenetTube">GitHub</a></div>
+  </section>
   <section class="card pageCard" id="roaddemo">
     <h2>RoadDemo</h2>
     <p>Uzebox &middot; 2026-12-19 &middot; build 8 &middot; 1 player, or 2 online over UzeNet</p>
