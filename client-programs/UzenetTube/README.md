@@ -5,22 +5,65 @@ Live-streaming YouTube and video client for the 8-bit **Uzebox** (`ATmega644 @ 2
 ## Features
 - **160×88 4×4 Color Cell Compression (CCC) @ 30 fps** (`40×22` blocks, 8.000 cycles/px AVR assembly scanline kernel with `TCNT1L` interrupt-jitter compensation and zero-flicker SPI RAM row-prefetch pipelining).
 - **15,734.26 Hz 4-bit IMA-ADPCM Audio** (1 sample per NTSC scanline into `OCR2A` PWM, 1,024-byte SRAM ring buffer, 16-bit saturating AVR decoder).
-- **124 KiB SPI RAM Stream Ring + 4 KiB CCC Framebuffer** (`0x00000..0x1EFFF` ring buffer, `0x1F000..0x1FDBF` active framebuffer — `2,656 B` internal SRAM, `16,114 B` Flash).
+- **124 KiB SPI RAM Stream Ring + 4 KiB CCC Framebuffer** (`0x00000..0x1EFFF` ring buffer, `0x1F000..0x1FDBF` active framebuffer — `17,892 B` Flash `27.3%`, `2,672 B` internal SRAM `65.2%`).
+- **Simultaneous SNES Joypad, SNES Mouse & Uzebus PS/2 Keyboard Support** (auto-detected on Port 1 and Port 2 in VBLANK with zero active-scanline overhead — verified `0` scanline overruns at 60.054 Hz with 32-bit mouse polling active every frame).
 - **Zero-JSON Binary Control & A/V Protocol over UMX1** (`Stream 0`: `PING`, `SEARCH`, `THUMB`, `PLAY`, `SEEK`, `STOP` + credit/pull opcodes; `Stream 1`: `.uzv` AvTick stream in `<=248 B` `0xA6` short coprocessor frames at `1.79 Mbps` UART).
-- **On-TV 40×11 Browser**: starter playlist, on-screen QWERTY YouTube search (`Y`), instant `160×88` JPEG thumbnail preview (`X`), playback (`A`), pause (`START`), `±15 s` seek (`L`/`R`), OSD buffer bar toggle (`Y`), and exit to menu (`SELECT`).
+- **On-TV 40×11 Browser**: starter playlist, direct-typing or QWERTY YouTube search, instant `160×88` JPEG thumbnail preview, pause, `±15 s` seek, and toggleable OSD buffer bar.
 
-## Controls (SNES Joypad / Web Emulator Keyboard)
+## Controls
 
-| SNES Pad | Web Emulator Key | Menu / Browser | Video Playback |
-| --- | --- | --- | --- |
-| D-Pad | Arrow Keys | Move selection / keyboard cursor | — |
-| **A** | **S** | Play selected video / type key | — |
-| **B** | **A** | Close thumbnail / backspace / cancel | — |
-| **X** | **W** | Fetch `160×88` thumbnail preview | — |
-| **Y** | **Q** | Open QWERTY YouTube search | Toggle bottom buffer OSD bar |
-| **START** | **Enter** | Submit search | Pause / Resume |
-| **L / R** | **Left / Right Shift** | — | Seek `-15 s` / `+15 s` |
-| **SELECT** | **Tab** | — | Stop and return to menu |
+### SNES Joypad (and Web Emulator Keyboard Mapping)
+
+| SNES Pad | Web Emulator Key | Menu / Browser | Search Screen | Video Playback |
+| --- | --- | --- | --- | --- |
+| D-Pad | Arrow Keys | Move selection | Move QWERTY cursor | — |
+| **A** | **S** | Play selected video | Type selected key | — |
+| **B** | **A** | Close thumbnail | Backspace | — |
+| **X** | **W** | Fetch `160×88` thumbnail | — | — |
+| **Y** | **Q** | Open YouTube search | — | Toggle bottom OSD bar |
+| **START** | **Enter** | Play selected video | Submit search | Pause / Resume |
+| **L / R** | **Left / Right Shift** | — | — | Seek `-15 s` / `+15 s` |
+| **SELECT** | **Tab** | — | Cancel search | Stop & return to menu |
+
+### SNES Mouse (Port 1 or Port 2, auto-detected)
+- **Menu / Browser:** Move cursor to highlight any video row; **Left Click** plays (or clicks `Q:` header / footer buttons); **Right Click** previews a `160×88` thumbnail.
+- **Search Screen:** Hover and **Left Click** any QWERTY key, `BS`, `GO`, or footer button; **Right Click** backspaces (or cancels when empty).
+- **Thumbnail Preview:** **Left Click** plays; **Right Click** returns to menu.
+- **Video Playback:** **Left Click** toggles Pause/Resume; **Right Click** stops & returns to menu.
+
+### Uzebox PS/2 Keyboard (Uzebus adapter, Port 1 or Port 2)
+- **Menu / Browser:** `Up`/`Down` move selection, `Enter` plays, `X`/`T` fetches thumbnail, `/`/`Y`/`F`/`Tab` opens search.
+- **Search Screen:** Type directly (`A-Z`, `0-9`, `Space`, `-`), `Backspace` deletes, `Enter` submits search, `Esc` cancels.
+- **Video Playback:** `Space`/`Enter` pauses/resumes, `Left`/`Right` seeks `-15 s`/`+15 s`, `O`/`Y` toggles OSD bar, `Esc`/`Q`/`Tab` stops.
+
+## Server Installation & YouTube Cookies Setup
+
+To install the `uzenet-tube.service` sidecar (UMX1 UDP `:8444` + WebSocket `/tube/ws` for the web emulator) on Ubuntu/Debian:
+
+```bash
+chmod +x install-uzenet-tube.sh
+sudo ./install-uzenet-tube.sh
+```
+
+Or install with a YouTube cookies file in one step:
+
+```bash
+sudo ./install-uzenet-tube.sh --cookies-file /path/to/cookies.txt
+```
+
+### Enabling Live YouTube Playback on Cloud / Datacenter Servers
+YouTube often gates video playback from cloud/datacenter IPs with `"Sign in to confirm you're not a bot"`. Built-in demo reels (`/var/lib/uzenet-tube/demos/`), live YouTube search, and `160×88` thumbnails work without cookies; to activate live YouTube playback:
+
+1. Export `youtube.com` cookies in **Netscape `cookies.txt`** format from a logged-in browser session (e.g. a dedicated account via *"Get cookies.txt LOCALLY"* or `yt-dlp --cookies-from-browser firefox --cookies cookies.txt`).
+2. Copy `cookies.txt` to your server and install it with restricted permissions readable by the `uzenet` service user:
+   ```bash
+   sudo install -o root -g uzenet -m 0640 cookies.txt /etc/uzenet/tube-cookies.txt
+   ```
+3. **No service restart is required** — `umx_server.py` checks `/etc/uzenet/tube-cookies.txt` dynamically on every play request.
+4. Verify on the server:
+   ```bash
+   sudo -u uzenet /usr/local/bin/yt-dlp --cookies /etc/uzenet/tube-cookies.txt --simulate --get-title "https://www.youtube.com/watch?v=Te6MFoJr91E"
+   ```
 
 ## Building from Source
 
@@ -36,24 +79,16 @@ make -C avr clean all CFLAGS+='-DUZENETTUBE_UMX_HOST=\"127.0.0.1\"'
 ```
 
 ### 2. Server-Side Helper (`umx_server.py` + C99 encoder `libuzenettube.so`)
-Requires `gcc`, `python3`, `numpy`, `ffmpeg`, and `yt-dlp` (plus `websockets` if using `--ws-port`).
-
 ```bash
-# Build fast C99 CCC + ADPCM encoder shared library
 make
-
-# Start local UMX1 UDP server (for CUzeBoxEX or ESP8266 hardware)
 python3 umx_server.py --host 127.0.0.1 --port 8444 --demo-dir out --allow-local-paths
-
-# Optional: enable WebSocket bridge (:8445) and yt-dlp cookies file
-python3 umx_server.py --host 0.0.0.0 --port 8444 --ws-port 8445 \
-    --demo-dir /var/lib/uzenet-tube/demos --cookies /etc/uzenet/tube-cookies.txt
 ```
 
 ## Directory Layout
-- `avr/` — ATmega644 C + AVR assembly firmware (`video_ccc.S`, `coproc_uzenet.c`, `stream_decoder.c`, `adpcm_avr.c`, `ui_menu.c`, `main.c`)
+- `avr/` — ATmega644 C + AVR assembly firmware (`video_ccc.S`, `snes_pad.c`, `coproc_uzenet.c`, `stream_decoder.c`, `adpcm_avr.c`, `ui_menu.c`, `main.c`)
 - `csrc/` — Fast C99 4×4 CCC + IMA-ADPCM encoder (`uzenettube_core.c`)
 - `uzenettube/` — Python streaming pipeline, UMX1 codec, protocol packer, and companion web remote
 - `umx_server.py` — Multi-session UMX1 UDP + WebSocket streaming server
+- `install-uzenet-tube.sh` — Ubuntu systemd + Caddy + YouTube cookies installer
 - `tls_server.py` — Legacy direct TLS 1.2 server & YouTube search helper
 - `docs/` — Protocol and firmware notes

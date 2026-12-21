@@ -541,6 +541,9 @@ https://$DOMAIN {
 	handle /api/* {
 		reverse_proxy 127.0.0.1:5000
 	}
+	handle /tube/ws {
+		reverse_proxy 127.0.0.1:8445
+	}
 	handle /emu_lobby/ws {
 		reverse_proxy 127.0.0.1:43811
 	}
@@ -1117,8 +1120,13 @@ echo "  Sign in at https://$DOMAIN/account.html and paste a board:play token."
 echo "  Optional shared fallback: sudo uzenet-account lichess-default set"
 echo "  Shared fallback games are casual and limited to one at a time."
 echo "  Lichess uses Room tunnel 6 and needs no additional forwarded port."
+echo "UzenetTube YouTube cookies (optional on residential IPs; needed on cloud/datacenter IPs):"
+echo "  Export youtube.com cookies in Netscape cookies.txt format, then run:"
+echo "  sudo install -o root -g uzenet -m 0640 cookies.txt /etc/uzenet/tube-cookies.txt"
+echo "  (No restart required; demo reels, YouTube search, and thumbnails work without cookies.)"
 echo
 echo "Router forwards needed:"
+echo "  UDP 8444  -> this server UDP 8444 (UzenetTube UMX1 direct hardware/native client)"
 echo "  TCP 34567 -> this server TCP 34567"
 echo "  TCP 34568 -> this server TCP 34568 (one-time UNTool enrollment)"
 echo "  TCP 34569 -> only during an enrollment root-CA rotation overlap"
@@ -1133,4 +1141,9 @@ echo "  Room runtime PKI status: sudo uzenet-runtime-pki --base /etc/uzenet/runt
 # Install the optional browser relay when the source bundle includes it.
 if [[ -f "$SCRIPT_DIR/uzenet-browser/install.sh" ]]; then
     bash "$SCRIPT_DIR/uzenet-browser/install.sh"
+fi
+
+# Install the optional UzenetTube streaming sidecar (UMX1 UDP + /tube/ws bridge + cookies setup).
+if [[ -f "$SCRIPT_DIR/client-programs/UzenetTube/install-uzenet-tube.sh" ]]; then
+    bash "$SCRIPT_DIR/client-programs/UzenetTube/install-uzenet-tube.sh"
 fi

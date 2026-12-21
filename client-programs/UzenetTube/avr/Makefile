@@ -35,7 +35,7 @@ $(TARGET).hex: $(TARGET).elf
 
 $(TARGET).uze: $(TARGET).elf
 	$(OBJCOPY) -O binary -R .eeprom $< $(TARGET).bin
-	python3 -c 'import struct,zlib; d=open("$(TARGET).bin","rb").read(); h=bytearray(512); h[:6]=b"UZEBOX"; h[6]=1; struct.pack_into("<I",h,8,len(d)); struct.pack_into("<H",h,12,2026); h[14:24]=b"UzenetTube"; h[46:56]=b"UzenetTube"; struct.pack_into("<I",h,334,zlib.crc32(d)); h[0x152]=0x30; h[0x193]=0x30; h[0x199]=2; open("$(TARGET).uze","wb").write(h+d)'
+	python3 -c 'import struct,zlib; d=open("$(TARGET).bin","rb").read(); h=bytearray(512); h[:6]=b"UZEBOX"; h[6]=1; struct.pack_into("<I",h,8,len(d)); struct.pack_into("<H",h,12,2026); h[14:24]=b"UzenetTube"; h[46:56]=b"UzenetTube"; struct.pack_into("<I",h,334,zlib.crc32(d)); h[0x152]=0x33; h[0x193]=0x30; h[0x199]=2; open("$(TARGET).uze","wb").write(h+d)'
 	rm -f $(TARGET).bin
 
 src/%.o: src/%.c

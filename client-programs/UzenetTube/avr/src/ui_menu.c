@@ -195,6 +195,18 @@ void ui_set_status_P(UiState *ui, const char *pmsg) {
     ui->dirty = 1;
 }
 
+static void trow_flush_cursor(uint8_t row, const UiState *ui) {
+    if (ui->mouse_active && ui->mouse_row == row && ui->mouse_col < UI_COLS) {
+        /* Crisp inverted pointer highlight right inside the 320 B staging buffer (0 extra SPI!) */
+        uint8_t c = ui->mouse_col;
+        g_ui_trow[0][c * 2u + 0] = COL_HDR_FG;
+        g_ui_trow[0][c * 2u + 1] = COL_BRAND_FG;
+        g_ui_trow[1][c * 2u + 0] = COL_HDR_FG;
+        g_ui_trow[1][c * 2u + 1] = COL_BRAND_FG;
+    }
+    trow_flush(row);
+}
+
 static void redraw_results(const UiState *ui) {
     /* Row 0: Branded header (40 cols) */
     trow_fill(COL_HDR_FG, COL_HDR_BG);
@@ -203,7 +215,7 @@ static void redraw_results(const UiState *ui) {
     trow_text_P(11, PSTR("HD"), COL_KEY_SEL_BG, COL_HDR_BG);
     trow_text_P(14, PSTR("Q:"), COL_DIM_FG, COL_HDR_BG);
     trow_text(16, ui->query, COL_ACCENT_FG, COL_HDR_BG);
-    trow_flush(0);
+    trow_flush_cursor(0, ui);
 
     /* Rows 1..7: Video list (31-char title + 5-char MM:SS across 40 cols!) */
     for (uint8_t i = 0; i < UI_MAX_RESULTS; i++) {
@@ -225,22 +237,22 @@ static void redraw_results(const UiState *ui) {
         } else {
             trow_fill(COL_TEXT_FG, COL_BG_DARK);
         }
-        trow_flush(row);
+        trow_flush_cursor(row, ui);
     }
 
     /* Row 8: blank spacer */
     trow_fill(COL_TEXT_FG, COL_BG_DARK);
-    trow_flush(8);
+    trow_flush_cursor(8, ui);
 
     /* Row 9: Live status line (always shows SEARCHING..., errors, or mode) */
     trow_fill(COL_KEY_SEL_BG, COL_BG_DARK);
     trow_text(1, ui->status_msg, COL_KEY_SEL_BG, COL_BG_DARK);
-    trow_flush(9);
+    trow_flush_cursor(9, ui);
 
     /* Row 10: Footer key hints */
     trow_fill(COL_FOOTER_FG, COL_FOOTER_BG);
     trow_text_P(1, PSTR("A:PLAY   X:THUMB   Y:SEARCH YOUTUBE"), COL_FOOTER_FG, COL_FOOTER_BG);
-    trow_flush(10);
+    trow_flush_cursor(10, ui);
 }
 
 static void redraw_keyboard(const UiState *ui) {
@@ -248,7 +260,7 @@ static void redraw_keyboard(const UiState *ui) {
     trow_fill(COL_HDR_FG, COL_HDR_BG);
     trow_text_P(1, PSTR("SEARCH YOUTUBE"), COL_HDR_FG, COL_HDR_BG);
     trow_text_P(29, PSTR("START:GO"), COL_ACCENT_FG, COL_HDR_BG);
-    trow_flush(0);
+    trow_flush_cursor(0, ui);
 
     /* Row 1: Input box */
     trow_fill(COL_TEXT_FG, COL_FOOTER_BG);
@@ -256,11 +268,11 @@ static void redraw_keyboard(const UiState *ui) {
     if (ui->query_len < UI_MAX_QUERY) {
         trow_char((uint8_t)(2 + ui->query_len), '_', COL_ACCENT_FG, COL_FOOTER_BG);
     }
-    trow_flush(1);
+    trow_flush_cursor(1, ui);
 
     /* Rows 2, 7, 8, 9: spacers */
     trow_fill(COL_TEXT_FG, COL_BG_DARK);
-    trow_flush(2);
+    trow_flush_cursor(2, ui);
 
     /* Rows 3..6: 4x10 QWERTY grid cleanly spaced across 40 columns */
     for (uint8_t r = 0; r < 4; r++) {
@@ -285,18 +297,18 @@ static void redraw_keyboard(const UiState *ui) {
                 trow_char((uint8_t)(col + 1), ' ', fg, bg);
             }
         }
-        trow_flush(screen_row);
+        trow_flush_cursor(screen_row, ui);
     }
 
     trow_fill(COL_TEXT_FG, COL_BG_DARK);
-    trow_flush(7);
-    trow_flush(8);
-    trow_flush(9);
+    trow_flush_cursor(7, ui);
+    trow_flush_cursor(8, ui);
+    trow_flush_cursor(9, ui);
 
     /* Row 10: Footer */
     trow_fill(COL_FOOTER_FG, COL_FOOTER_BG);
     trow_text_P(1, PSTR("A:TYPE  B:DEL  START:GO  SEL:CANCEL"), COL_FOOTER_FG, COL_FOOTER_BG);
-    trow_flush(10);
+    trow_flush_cursor(10, ui);
 }
 
 static void redraw_thumb_overlay(const UiState *ui) {
@@ -346,11 +358,91 @@ void ui_redraw(UiState *ui) {
     ui->dirty = 0;
 }
 
+static uint8_t kb_col_from_cell_x(uint8_t cx) {
+    if (cx < 2) return 0;
+    uint8_t adj = (cx >= 18) ? (uint8_t)(cx - 2) : cx;
+    uint8_t k = (uint8_t)((adj - 2) / 3);
+    return (k > 9) ? 9 : k;
+}
+
 UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
     uint16_t p = pad->pressed;
-    if (p == 0) return UI_ACTION_NONE;
+    uint8_t k = pad->key;
+    uint8_t mb = pad->mouse_btn_pressed;
+
+    /* Track SNES Mouse cell cursor on menu/keyboard screens (zero redraw unless cell changes) */
+    if (pad->mouse_present) {
+        uint8_t mc = (uint8_t)(pad->mouse_x >> 2);
+        uint8_t mr = (uint8_t)(pad->mouse_y >> 3);
+        if (mc >= UI_COLS) mc = UI_COLS - 1;
+        if (mr >= UI_ROWS) mr = UI_ROWS - 1;
+        if (!ui->mouse_active || mc != ui->mouse_col || mr != ui->mouse_row) {
+            ui->mouse_active = 1;
+            ui->mouse_col = mc;
+            ui->mouse_row = mr;
+            if (ui->screen == UI_SCREEN_RESULTS && mr >= 1 && mr <= ui->result_count) {
+                ui->selected_idx = (uint8_t)(mr - 1);
+            } else if (ui->screen == UI_SCREEN_KEYBOARD && mr >= 3 && mr <= 6) {
+                ui->kb_row = (uint8_t)(mr - 3);
+                ui->kb_col = kb_col_from_cell_x(mc);
+            }
+            if (ui->screen == UI_SCREEN_RESULTS || ui->screen == UI_SCREEN_KEYBOARD) {
+                ui->dirty = 1;
+            }
+        }
+    } else if (ui->mouse_active) {
+        ui->mouse_active = 0;
+        ui->dirty = 1;
+    }
+
+    if (p == 0 && k == 0 && mb == 0) return UI_ACTION_NONE;
 
     if (ui->screen == UI_SCREEN_RESULTS) {
+        /* Mouse clicks on Results screen */
+        if (mb & MOUSE_BTN_LEFT) {
+            if (ui->mouse_row == 0 && ui->mouse_col >= 14) {
+                ui->screen = UI_SCREEN_KEYBOARD;
+                ui->dirty = 1;
+                return UI_ACTION_NONE;
+            }
+            if (ui->mouse_row >= 1 && ui->mouse_row <= ui->result_count) {
+                ui->selected_idx = (uint8_t)(ui->mouse_row - 1);
+                ui->screen = UI_SCREEN_PLAYING;
+                return UI_ACTION_PLAY;
+            }
+            if (ui->mouse_row == 10) {
+                if (ui->mouse_col >= 18) {
+                    ui->screen = UI_SCREEN_KEYBOARD;
+                    ui->dirty = 1;
+                    return UI_ACTION_NONE;
+                }
+                if (ui->mouse_col >= 9 && ui->result_count > 0) {
+                    ui->screen = UI_SCREEN_THUMB;
+                    ui->dirty = 1;
+                    return UI_ACTION_FETCH_THUMB;
+                }
+                if (ui->result_count > 0) {
+                    ui->screen = UI_SCREEN_PLAYING;
+                    return UI_ACTION_PLAY;
+                }
+            }
+        }
+        if ((mb & MOUSE_BTN_RIGHT) && ui->result_count > 0) {
+            if (ui->mouse_row >= 1 && ui->mouse_row <= ui->result_count) {
+                ui->selected_idx = (uint8_t)(ui->mouse_row - 1);
+            }
+            ui->screen = UI_SCREEN_THUMB;
+            ui->dirty = 1;
+            return UI_ACTION_FETCH_THUMB;
+        }
+
+        /* Keyboard shortcuts on Results screen */
+        if (k == KEY_UP) p |= BTN_UP;
+        else if (k == KEY_DOWN) p |= BTN_DOWN;
+        else if (k == KEY_ENTER) p |= BTN_A;
+        else if (k == 'X' || k == 'T') p |= BTN_X;
+        else if (k == '/' || k == 'Y' || k == 'F' || k == KEY_TAB) p |= BTN_Y;
+
         if ((p & BTN_UP) && ui->selected_idx > 0) {
             ui->selected_idx--;
             ui->dirty = 1;
@@ -372,10 +464,10 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
     }
 
     if (ui->screen == UI_SCREEN_THUMB) {
-        if (p & BTN_B) {
+        if ((p & BTN_B) || (mb & MOUSE_BTN_RIGHT) || k == KEY_ESC || k == KEY_BACKSPACE) {
             ui->screen = UI_SCREEN_RESULTS;
             ui->dirty = 1;
-        } else if (p & (BTN_A | BTN_START)) {
+        } else if ((p & (BTN_A | BTN_START)) || (mb & MOUSE_BTN_LEFT) || k == KEY_ENTER) {
             ui->screen = UI_SCREEN_PLAYING;
             return UI_ACTION_PLAY;
         }
@@ -383,6 +475,78 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
     }
 
     if (ui->screen == UI_SCREEN_KEYBOARD) {
+        /* Direct PS/2 Keyboard typing (instant YouTube query entry!) */
+        if (k == KEY_ESC) {
+            ui->screen = UI_SCREEN_RESULTS;
+            ui->dirty = 1;
+            return UI_ACTION_NONE;
+        }
+        if (k == KEY_ENTER) {
+            ui->screen = UI_SCREEN_RESULTS;
+            ui->dirty = 1;
+            return UI_ACTION_SEARCH;
+        }
+        if (k == KEY_BACKSPACE) {
+            if (ui->query_len > 0) {
+                ui->query[--ui->query_len] = '\0';
+                ui->dirty = 1;
+            }
+            return UI_ACTION_NONE;
+        }
+        if (k >= 0x20u && k <= 0x5Fu) {
+            if (ui->query_len < UI_MAX_QUERY) {
+                ui->query[ui->query_len++] = (char)k;
+                ui->query[ui->query_len] = '\0';
+                ui->dirty = 1;
+            }
+            return UI_ACTION_NONE;
+        }
+
+        /* Mouse clicks on QWERTY keyboard screen */
+        if (mb & MOUSE_BTN_RIGHT) {
+            if (ui->query_len > 0) {
+                ui->query[--ui->query_len] = '\0';
+                ui->dirty = 1;
+            } else {
+                ui->screen = UI_SCREEN_RESULTS;
+                ui->dirty = 1;
+            }
+            return UI_ACTION_NONE;
+        }
+        if (mb & MOUSE_BTN_LEFT) {
+            if (ui->mouse_row == 0 && ui->mouse_col >= 28) {
+                ui->screen = UI_SCREEN_RESULTS;
+                ui->dirty = 1;
+                return UI_ACTION_SEARCH;
+            }
+            if (ui->mouse_row == 10) {
+                if (ui->mouse_col >= 26) {
+                    ui->screen = UI_SCREEN_RESULTS;
+                    ui->dirty = 1;
+                    return UI_ACTION_NONE;
+                }
+                if (ui->mouse_col >= 16) {
+                    ui->screen = UI_SCREEN_RESULTS;
+                    ui->dirty = 1;
+                    return UI_ACTION_SEARCH;
+                }
+                if (ui->mouse_col >= 9) {
+                    if (ui->query_len > 0) { ui->query[--ui->query_len] = '\0'; ui->dirty = 1; }
+                    return UI_ACTION_NONE;
+                }
+            }
+            if (ui->mouse_row >= 3 && ui->mouse_row <= 6) {
+                ui->kb_row = (uint8_t)(ui->mouse_row - 3);
+                ui->kb_col = kb_col_from_cell_x(ui->mouse_col);
+                p |= BTN_A;
+            }
+        }
+
+        if (k == KEY_UP) p |= BTN_UP;
+        else if (k == KEY_DOWN) p |= BTN_DOWN;
+        else if (k == KEY_LEFT) p |= BTN_LEFT;
+        else if (k == KEY_RIGHT) p |= BTN_RIGHT;
+
         if (p & BTN_UP)    { ui->kb_row = (ui->kb_row == 0) ? 3 : (uint8_t)(ui->kb_row - 1); ui->dirty = 1; }
         if (p & BTN_DOWN)  { ui->kb_row = (ui->kb_row == 3) ? 0 : (uint8_t)(ui->kb_row + 1); ui->dirty = 1; }
         if (p & BTN_LEFT)  { ui->kb_col = (ui->kb_col == 0) ? 9 : (uint8_t)(ui->kb_col - 1); ui->dirty = 1; }

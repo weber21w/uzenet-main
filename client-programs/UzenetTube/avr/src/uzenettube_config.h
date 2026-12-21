@@ -152,7 +152,7 @@ typedef struct {
 
 /* Official UzeNet ROM Identity (UZROMID1 + 8-byte ASCII ID + uint32_le build) */
 #define UZENETTUBE_ROM_ID       "UZTUBE01"
-#define UZENETTUBE_BUILD_NUM    1UL
+#define UZENETTUBE_BUILD_NUM    2UL
 
 /* Default UMX1 server endpoint (override via CFLAGS for local testing) */
 #ifndef UZENETTUBE_UMX_HOST

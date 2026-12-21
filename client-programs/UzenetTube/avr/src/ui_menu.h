@@ -37,6 +37,9 @@ typedef struct {
     uint8_t               query_len;
     uint8_t               kb_row;   /* 0..3 */
     uint8_t               kb_col;   /* 0..9 */
+    uint8_t               mouse_active;
+    uint8_t               mouse_col; /* 0..39 */
+    uint8_t               mouse_row; /* 0..10 */
     uint8_t               dirty;    /* 1 = redraw CCC framebuffer */
     char                  status_msg[33];
 } UiState;

@@ -426,22 +426,25 @@ static void do_seek_stream(int16_t delta_sec) {
 }
 
 static void handle_playback_controller(void) {
-    if (g_pad.pressed & BTN_Y) {
+    uint8_t k = g_pad.key;
+    uint8_t mb = g_pad.mouse_btn_pressed;
+
+    if ((g_pad.pressed & BTN_Y) || k == 'O' || k == 'Y') {
         g_osd_visible = !g_osd_visible;
     }
-    if (g_pad.pressed & BTN_START) {
+    if ((g_pad.pressed & BTN_START) || (mb & MOUSE_BTN_LEFT) || k == ' ' || k == KEY_ENTER) {
         stream_player_toggle_pause(&g_player);
         g_pending_ctrl_cmd = (g_player.state == PLAYER_PAUSED) ? CMD_PAUSE : CMD_RESUME;
     }
-    if (g_pad.pressed & BTN_R) {
+    if ((g_pad.pressed & BTN_R) || k == KEY_RIGHT) {
         do_seek_stream(15);
         return;
     }
-    if (g_pad.pressed & BTN_L) {
+    if ((g_pad.pressed & BTN_L) || k == KEY_LEFT) {
         do_seek_stream(-15);
         return;
     }
-    if (g_pad.pressed & BTN_SELECT) {
+    if ((g_pad.pressed & BTN_SELECT) || (mb & MOUSE_BTN_RIGHT) || k == KEY_ESC || k == 'Q' || k == KEY_TAB) {
         exit_video_stream();
     }
 }
