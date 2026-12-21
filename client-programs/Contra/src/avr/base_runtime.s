@@ -4,7 +4,7 @@ __SP_L__ = 0x3d
 __SREG__ = 0x3f
 __tmp_reg__ = 0
 __zero_reg__ = 1
-	.stabs	"./",100,0,2,.Ltext0
+	.stabs	"./default/",100,0,2,.Ltext0
 	.stabs	"./src/base/base.c",100,0,2,.Ltext0
 	.text
 .Ltext0:
@@ -349,7 +349,7 @@ cells_of:
 	subi r30,lo8(-(from_cell))
 	sbci r31,hi8(-(from_cell))
 /* #APP */
- ;  120 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  120 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r20, Z+
 	lpm r21, Z
 	
@@ -368,7 +368,7 @@ cells_of:
 	subi r30,lo8(-(from_cell))
 	sbci r31,hi8(-(from_cell))
 /* #APP */
- ;  120 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  120 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r18, Z+
 	lpm r19, Z
 	
@@ -484,7 +484,7 @@ text_row:
 .LM27:
 	movw r30,r20
 /* #APP */
- ;  291 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  291 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r18, Z
 	
  ;  0 "" 2
@@ -529,7 +529,7 @@ text_row:
 	subi r30,lo8(-(menu_font))
 	sbci r31,hi8(-(menu_font))
 /* #APP */
- ;  294 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  294 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -657,7 +657,7 @@ add:
 	subi r30,lo8(-(base_code_to_id))
 	sbci r31,hi8(-(base_code_to_id))
 /* #APP */
- ;  223 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  223 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -1178,7 +1178,7 @@ present:
 	.stabn	68,0,279,.LM103-.LFBB8
 .LM103:
 /* #APP */
- ;  279 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  279 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	.global BasePresented
 BasePresented:
  ;  0 "" 2
@@ -1784,7 +1784,7 @@ field:
 	subi r30,lo8(-(base_cycle))
 	sbci r31,hi8(-(base_cycle))
 /* #APP */
- ;  86 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  86 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -1795,7 +1795,7 @@ field:
 	.stabn	68,0,89,.LM173-.LFBB14
 .LM173:
 /* #APP */
- ;  89 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  89 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	.global BaseLogicDone
 BaseLogicDone:
  ;  0 "" 2
@@ -1935,7 +1935,7 @@ BaseRefill:
 	subi r30,lo8(-(pcm_offsets-2))
 	sbci r31,hi8(-(pcm_offsets-2))
 /* #APP */
- ;  98 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  98 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r18, Z+
 	lpm r19, Z
 	
@@ -1958,7 +1958,7 @@ BaseRefill:
 	.stabn	68,0,99,.LM187-.LFBB16
 .LM187:
 /* #APP */
- ;  99 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  99 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r24, Z+
 	lpm r25, Z
 	
@@ -1971,7 +1971,7 @@ BaseRefill:
 	.stabn	68,0,99,.LM188-.LFBB16
 .LM188:
 /* #APP */
- ;  99 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  99 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r18, Z+
 	lpm r19, Z
 	
@@ -3028,7 +3028,7 @@ main:
 	subi r30,lo8(-(over_font))
 	sbci r31,hi8(-(over_font))
 /* #APP */
- ;  187 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  187 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -3098,7 +3098,7 @@ main:
 	subi r30,lo8(-(base_medals))
 	sbci r31,hi8(-(base_medals))
 /* #APP */
- ;  208 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  208 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -3266,7 +3266,7 @@ main:
 	subi r30,lo8(-(base_fence_tiles))
 	sbci r31,hi8(-(base_fence_tiles))
 /* #APP */
- ;  150 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  150 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	lpm r20, Z+
 	lpm r21, Z
 	
@@ -3538,7 +3538,7 @@ main:
 	.stabn	68,0,370,.LM324-.LFBB20
 .LM324:
 /* #APP */
- ;  370 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/base/base.c" 1
+ ;  370 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/base/base.c" 1
 	.global BaseComposeStart
 BaseComposeStart:
  ;  0 "" 2

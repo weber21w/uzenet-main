@@ -26,6 +26,6 @@ def main():
         assert rom[OFFSET:]==payload()
         assert rom[512+size:OFFSET]==b'\xff'*(61440-size)
         assert zlib.crc32(rom[512:512+size])==struct.unpack_from('<I',rom,0x14e)[0]
-        assert rom[512:512+size].count(b'UZROMID1ARDUBAS1'+struct.pack('<I',3))==1
+        assert rom[512:512+size].count(b'UZROMID1ARDUBAS1'+struct.pack('<I',4))==1
         print(f'Verified single UZE: {size} program bytes, {length} payload bytes, {len(rom)} total')
 if __name__=='__main__':main()

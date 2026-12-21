@@ -26,7 +26,8 @@ uint8_t BGNet_Connect(void) {
     bgNet.busy=bgNet.queued=bgNet.error=bgNet.ready=0;
     parsePhase=held=0; ticks=18;
     UzenetBootOpenDefault();
-    if(UzenetBootIdentify(id,0,0,180,180,&reply)!=UZENET_BOOT_OK) { bgNet.error=1; return 0; }
+    UzenetBootResult res=UzenetBootIdentify(id,0,0,180,180,&reply);
+    if(res!=UZENET_BOOT_OK) { bgNet.error=(uint8_t)res; return 0; }
     bgNet.enabled=1; return 1;
 }
 
@@ -63,13 +64,13 @@ static uint8_t valid(const uint8_t *p) {
 static void frame(void) {
     if(tag!=0xf8 || !bgNet.busy || length<8 || length>sizeof(packet) ||
        packet[0]!=BG_NET_VERSION || packet[1]!=waitingSequence || packet[2]!=bgNet.seat) return;
-    if(packet[3]) { bgNet.busy=bgNet.queued=0; bgNet.error=2; return; }
+    if(packet[3]) { bgNet.busy=bgNet.queued=0; bgNet.error=9; return; }
     uint16_t offset=packet[4]|((uint16_t)packet[5]<<8), total=packet[6]|((uint16_t)packet[7]<<8);
     if(bgNet.lastCommand==NET_LEAVE && !total && length==8 && !offset) {
         bgNet.busy=0; bgNet.joined=0; bgNet.ready=1; bgNet.replyCommand=NET_LEAVE; return;
     }
     if(offset || total!=BG_NET_STATE_BYTES || length!=total+8 || !valid(packet+8)) {
-        bgNet.busy=bgNet.queued=0; bgNet.error=3; return;
+        bgNet.busy=bgNet.queued=0; bgNet.error=10; return;
     }
     memcpy(bgNet.data,packet+8,total);
     bgNet.revision=bgNet.data[9]|((uint16_t)bgNet.data[10]<<8);
@@ -93,7 +94,7 @@ void BGNet_Tick(void) {
     }
     if(ticks<65535) ticks++;
     if((bgNet.busy || bgNet.queued) && ticks>360) {
-        bgNet.busy=bgNet.queued=0; parsePhase=0; bgNet.error=1;
+        bgNet.busy=bgNet.queued=0; parsePhase=0; bgNet.error=8;
     }
     if(bgNet.queued && !bgNet.busy && !bgNet.error && !held && ticks>=18) {
         UzenetPlatformUartPut(0xf8); UzenetPlatformUartPut(sizeof(tx));

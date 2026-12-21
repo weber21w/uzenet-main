@@ -10,6 +10,7 @@ void MoleNetCheck(uint32_t frame,uint32_t hash);
 void MoleNetEnd(void);
 void MoleNetClose(void);
 uint8_t MoleNetPhase(void);
+uint8_t MoleNetError(void);
 uint8_t MoleNetSeat(void);
 uint32_t MoleNetSeed(void);
 uint8_t MoleNetPreviewCount(void);

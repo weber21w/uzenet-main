@@ -8,7 +8,7 @@
 #include "DoomUzenet.h"
 #include "flash_data/doom_net_compat.h"
 enum { NET_OFF,NET_ENTRY,NET_START,NET_IDLE,NET_WAIT,NET_RUN,NET_JOIN,NET_NAME,NET_FAILED };
-static uint8_t phase,reply,mask,upload;
+static uint8_t phase,reply,mask,upload,last_error;
 static char names[4][12];
 static uint8_t name_seat,name_tried,name_tick;
 static uint8_t setup[25];
@@ -18,7 +18,7 @@ static const uint8_t config[25] PROGMEM={
     DOOM_NET_COMPAT_BYTES,0,0,0,0,1,4,0x53,2,0,0};
 typedef char net_uart_layout[(sizeof(UnUart)==98 && offsetof(UnUart,rx)==46 &&
     offsetof(UnUart,tx)==78 && offsetof(UnUart,serial.phase)==34)?1:-1];
-static void fail(void){phase=NET_FAILED;um_flow(&un_uart.serial,0);}
+static void fail(uint8_t err){last_error=err;phase=NET_FAILED;um_flow(&un_uart.serial,0);}
 /* Enter binary PA7 session at 9600, switch live baud via UN_SET_BAUD (0x09)
  * to 115200 without touching saved UART_DEF/Wi-Fi/TLS settings, and leave
  * un_uart.serial in UM_READY at 115200. */
@@ -66,21 +66,21 @@ void DoomNetBegin(uint8_t limit){
     setup[11]^=DOOM_CHAIN_RECORD;setup[12]^=limit;
     PORTD&=~_BV(PD3);DDRD&=~_BV(PD3);
     memset(names,0,sizeof names);name_tried=0;
-    reply=mask=0;progress=GetVsyncCounter();phase=NET_ENTRY;
+    reply=mask=last_error=0;progress=GetVsyncCounter();phase=NET_ENTRY;
     if(um_session_reusable){
         UCSR0A=_BV(U2X0);UBRR0H=0;UBRR0L=30;UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
         um_reconnect(&un_uart.serial,progress*17u,13,2);
-    }else if(!game_baud()){fail();return;}
+    }else if(!game_baud()){fail(1);return;}
 }
 uint8_t DoomNetPoll(void){
     uint16_t now=GetVsyncCounter();
     if(phase==NET_OFF || phase==NET_FAILED)return 0;
     um_poll(&un_uart.serial,now*17u,7);
-    if(un_uart.serial.phase==UM_FAULT){fail();return 0;}
+    if(un_uart.serial.phase==UM_FAULT){fail(2);return 0;}
     if(un_uart.serial.phase>=UM_ENTRY && un_uart.serial.phase<=UM_READY)
         UCSR0B=_BV(RXEN0)|_BV(TXEN0);
     if(phase==NET_ENTRY && un_uart.serial.phase==UM_READY){
-        if(!um_request(&un_uart.serial,setup,21)){fail();return 0;}
+        if(!um_request(&un_uart.serial,setup,21)){fail(3);return 0;}
         phase=NET_START;un_uart.serial.since=now*17u;
     }
     uint8_t budget=32;
@@ -88,14 +88,17 @@ uint8_t DoomNetPoll(void){
         uint8_t n=um_uart_read();
         if(n && un_uart.serial.rx.data[0]==UM_REPLY){
             reply=n;
-            if(un_uart.serial.rx.data[2]&(UM_ERROR|UM_REPAIR))fail();
+            if(un_uart.serial.rx.data[2]&(UM_ERROR|UM_REPAIR)){
+                uint8_t code=(n>=4 && (un_uart.serial.rx.data[2]&UM_ERROR) && un_uart.serial.rx.data[3])?un_uart.serial.rx.data[3]:4;
+                fail(code);
+            }
         }
     }
     um_uart_flow();
     if(un_uart.serial.pending && (uint16_t)(now*17u-un_uart.serial.since)>=250u){
         if(um_retry(&un_uart.serial))un_uart.serial.since=now*17u;
     }
-    if((uint16_t)(now-progress)>7200u)fail();
+    if((uint16_t)(now-progress)>7200u)fail(5);
     return un_uart.serial.length?0:reply;
 }
 uint8_t DoomNetConnect(uint8_t *seat,uint16_t *seed){
@@ -104,7 +107,7 @@ uint8_t DoomNetConnect(uint8_t *seat,uint16_t *seed){
     if(phase!=NET_START || !reply || un_uart.serial.length)return 0;
     uint8_t *v=un_uart.serial.rx.data;
     if(reply!=10 || !(v[2]&UM_OK) || !v[3] || (v[3]&(v[3]-1u)) ||
-       (v[4]&0xf0u) || !(v[4]&1u) || !(v[4]&v[3]) || v[5]!=3){fail();return 2;}
+       (v[4]&0xf0u) || !(v[4]&1u) || !(v[4]&v[3]) || v[5]!=3){fail(6);return 2;}
     *seat=0;while(!(v[3]&(1u<<*seat)))++*seat;
     mask=v[4];*seed=(uint16_t)v[6]|((uint16_t)v[7]<<8);
     reply=0;phase=NET_IDLE;progress=GetVsyncCounter();return 1;
@@ -112,6 +115,7 @@ uint8_t DoomNetConnect(uint8_t *seat,uint16_t *seed){
 uint8_t DoomNetMask(void){return mask;}
 uint8_t DoomNetJoining(void){return phase==NET_JOIN;}
 uint8_t DoomNetFailed(void){return phase==NET_FAILED;}
+uint8_t DoomNetError(void){return last_error;}
 const char *DoomNetName(uint8_t seat){return names[seat];}
 static void join_step(void){
     if(un_uart.serial.length)return;
@@ -123,13 +127,13 @@ static void join_step(void){
                 progress=GetVsyncCounter();return;
             }
             if(!upload){
-                if(reply!=19){fail();return;}
+                if(reply!=19){fail(7);return;}
                 for(uint8_t i=0;i<16;i++)(void)DoomNetStateByte(offset+i,1,v[3+i]);
             }
             offset+=upload?6:16;
             if(offset>total)offset=total;
             progress=GetVsyncCounter();
-        }else if(v[2]){fail();return;}
+        }else if(v[2]){fail(7);return;}
         reply=0;
     }
     if(un_uart.serial.pending)return;
@@ -153,7 +157,7 @@ const uint8_t *DoomNetExchange(uint8_t input,uint8_t aux,int8_t pitch){
         const uint8_t *v=un_uart.serial.rx.data;
         if(v[2]&UM_OK){
             uint8_t n=v[4];
-            if(n>12 || reply!=5+n || v[3]!=name_seat){fail();return 0;}
+            if(n>12 || reply!=5+n || v[3]!=name_seat){fail(8);return 0;}
             for(uint8_t i=0;i<n;i++){
                 uint8_t c=v[5+i];
                 if(c>='a' && c<='z')c-='a'-'A';
@@ -183,10 +187,10 @@ const uint8_t *DoomNetExchange(uint8_t input,uint8_t aux,int8_t pitch){
        (v[4]&1u) && (v[4]&mask)==mask && !(v[4]&0xf0u)){
         upload=v[3]==1;mask=v[4];offset=0;total=DoomNetStateSize();
         memset(names,0,sizeof names);name_tried=0;
-        if(!total || total>1536 || (total&15)){fail();return 0;}
+        if(!total || total>1536 || (total&15)){fail(7);return 0;}
         phase=NET_JOIN;reply=0;progress=GetVsyncCounter();return 0;
     }
-    if(!(v[2]&UM_OK) || reply!=15){fail();return 0;}
+    if(!(v[2]&UM_OK) || reply!=15){fail(9);return 0;}
     phase=NET_RUN;progress=GetVsyncCounter();return v+3;
 }
 void SerialLink_Stop(void){

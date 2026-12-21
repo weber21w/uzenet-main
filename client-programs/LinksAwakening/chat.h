@@ -4,7 +4,7 @@ volatile u8 live_banner;
 volatile u8 chat_keyboard;
 static void ChatPoll(void){if(chat_keyboard)KeyboardPoll();}
 u8 banner_attributes[20];
-static u8 banner_build,banner_column,banner_time,banner_join;
+static u8 banner_build,banner_column,banner_time,banner_join,banner_err;
 static u8 chat_edit,chat_length,chat_send,chat_sequence,chat_pending,chat_head,chat_offset,chat_slot;
 static u8 chat_receive,chat_received,chat_ack,chat_control;
 #define CHAT_TEXT 0xf010
@@ -117,6 +117,11 @@ static void ChatFrame(void){
     if(banner_join && !chat_edit){
         banner_join=0;memset(pixels[0],' ',20);SpiRamReadInto(1,0xf000,pixels[0],5);
         memcpy_P(pixels[0]+5,PSTR(" HAS JOINED"),11);
+        SpiRamWriteFrom(1,CHAT_TEXT,pixels[0],20);BannerBegin();
+    }else if(banner_err && !chat_edit){
+        u8 e=banner_err;banner_err=0;memset(pixels[0],' ',20);
+        memcpy_P(pixels[0],PSTR("UZENET ERR "),11);
+        pixels[0][11]=(u8)('0'+(e/10u)%10u);pixels[0][12]=(u8)('0'+e%10u);
         SpiRamWriteFrom(1,CHAT_TEXT,pixels[0],20);BannerBegin();
     }
     if(chat_pending && !chat_edit && link_named && !banner_build && !banner_time){

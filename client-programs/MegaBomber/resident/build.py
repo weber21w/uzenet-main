@@ -52,7 +52,7 @@ def linker(network=False,midi=False):
     text+='ASSERT(__resident_bss_end <= 0x800e10, "resident SRAM overflow");\n'
     if network:
         text=text.replace('0x800e10','0x800e24')
-        text=text.replace('    __resident_flash_end = .;', '    KEEP(*(.mbresident.uart))\n    un_minimal_avr.o(.text.um_abort .text.um_start .text.um_flow .text.um_crc8 .text.um_request .text.um_retry .text.um_cancel .text.um_set_baud)\n    __resident_flash_end = .;')
+        text=text.replace('    __resident_flash_end = .;', '    KEEP(*(.mbresident.uart))\n    un_minimal_avr.o(.text.um_abort .text.um_start .text.um_flow .text.um_crc8 .text.um_request .text.um_retry .text.um_cancel)\n    __resident_flash_end = .;')
     if midi:
         text=text.replace('soundMixerSpiRamAdpcm4.o(.text .text.* .progmem*)','KEEP(*(.mbresident.midi))')
         text=text.replace('soundMixerSpiRamAdpcm4.o(.bss)','uzeboxSoundEngineCore.o(.bss)')
@@ -125,8 +125,10 @@ def main():
             from shutil import copy2
             title_work=ROOT/'.resident-midi-title';title_work.mkdir(exist_ok=True)
             copy2(ROOT/'default/Makefile.intro',title_work/'Makefile.intro')
+            uzebin=Path(os.environ.get('UZEBIN_DIR',str(ROOT.parent.parent/'bin')))
+            if not (uzebin/'packrom').is_file():uzebin=Path.home()/'dev/uzebox-master/bin'
             with(title_work/'build.log').open('w')as log:
-                run(['make','-f','Makefile.intro','ADPCM=0',f'AVR_BIN={TC}/',f'UZEBIN_DIR={ROOT.parent.parent}/bin/',
+                run(['make','-f','Makefile.intro','ADPCM=0',f'AVR_BIN={TC}/',f'UZEBIN_DIR={uzebin}/',
                      *sum((['-o','../data/'+n]for n in ['intro_tiles.inc','title_mode1.inc','loading_mode1.inc','intro_anim.inc']),[]),'all'],title_work,log)
             title=(title_work/'MBINTRO.UZE').read_bytes()
             assert len(title)<=61952 and title[:6]==b'UZEBOX'
@@ -176,7 +178,9 @@ def main():
         parent=out/'parent.uze';parent.write_bytes(original[:61952])
         properties=out/'prototype.properties'
         properties.write_text('name=MegaBomber '+('MIDI ' if a.midi else 'EX ')+'Resident '+('Network' if a.network else 'Prototype')+f'\nauthor=LEE WEBER (D3THADD3R)\nyear=2026\nesp8266=default\nspiram={2 if a.midi else 64}\ndependency=prototype.dat\n')
-        with(out/'packrom.log').open('w')as log:run([ROOT.parent.parent/'bin/packrom','parent.uze',filename,'prototype.properties'],out,log)
+        uzebin=Path(os.environ.get('UZEBIN_DIR',str(ROOT.parent.parent/'bin')))
+        if not (uzebin/'packrom').is_file():uzebin=Path.home()/'dev/uzebox-master/bin'
+        with(out/'packrom.log').open('w')as log:run([uzebin/'packrom','parent.uze',filename,'prototype.properties'],out,log)
         package=(out/filename).read_bytes()
         assert package[61952:]==packed[61952:]
         assert struct.unpack_from('<I',package,405)[0]==len(package)-61952

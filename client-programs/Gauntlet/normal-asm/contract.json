@@ -84,18 +84,18 @@
     "frontend_data.h": "786d8deaabfb64609ad04beff0e8cc8e2bc8f83c052dd6210ec5953edbbab556",
     "saves.h": "393b6359298cb49cd298160c9471bf7a1abe9ecfd7dc20787e83b6e84516cc94",
     "pause_data.h": "5ff6cb750bb970f23bfddacf6c83c540ed8ed0213c288bc6df3c85f2225c9ec6",
-    "ending_data.h": "fdfd58b0a7110f9af5959323e409ebd009b3bf773afed1ebf41adb441a5295b1",
+    "ending_data.h": "fac8ef3bc322fb0f92d3b83abfc1589887711ca413a58be6329e9f4d8007b6a0",
     "nes-cache.h": "2b49d5ab284543a93aea154e13a7b8d94290ca13ca80f4ed6f7cd5e5ff8ab40b",
     "lobber-tables.h": "f54c190ccf9745eb9c9e1899c68bc381b520bd1e09bb87c57629f2e3f94dd945",
     "actor_scan.h": "bc28d6c2bbd63bf9475b5409c3dc5fc3dd7cff5f14bc932b6b27fc946e1c9307",
     "network/uart.h": "017a892191ec6f784e8b30cc0f34753a7929b70fe467cd6d111b2ca9adb389eb",
-    "$UZENET_FW/client/un_minimal.h": "cd17aeb8c9dd42a456531bac0850d4a672584f57ec14e5c59fd6cc11779f5a95",
-    "$UZENET_FW/include/un_wire.h": "8b95891842d264ac44ab8fb07ae6d901ec08c1347d5cd99afdaeb20a53e5ac0e",
+    "$UZENET_FW/client/un_minimal.h": "bc37d6f20d30d5e77ab5f0a74429aa0754fc9ec6ddc8a9f0ce0c44d31ed833ec",
+    "$UZENET_FW/include/un_wire.h": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
     "network/snapshot.h": "8146013ecedc46d3c13bec8a05f3a85649ea4659a26f2e5480a0510b018f3746",
     "$UZENET_FW/include/un_flow.h": "e4cfcfbe1fe7e1708da05764e9340c15c5814015170c33eae03c6f4b3b1730c7",
     "audio/nes_audio.h": "68970273ff0c6484915c304e149b313c66a74aeff63fb1bd490196905f9f2cd8",
     "audio/speech_data.h": "fce69d68a0ed5d7aeab7eb7dab1f28253317fbf87630ffc7a2d7f817e4497c9a",
     "audio/speech_buffer.h": "f0e0dc1629338cae78441ff22586138637c61901d0b8aad741083ceafd58583a",
-    "$UZENET_FW/client/un_minimal_avr.S": "018b9cff74e342e2ed402d3b2bb395a781b6f56aa6c7ee2bccf2c2fbf8dab3cd"
+    "$UZENET_FW/client/un_minimal_avr.S": "d18d29b96c3fb630943ff648619ed06151e6cd0a995d08541a37d66290abe2ae"
   }
 }

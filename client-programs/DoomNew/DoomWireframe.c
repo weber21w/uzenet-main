@@ -6983,6 +6983,12 @@ static void doom_draw_title(void)
     }
     doom_draw_text_P(4,58,doom_limit_label);
     doom_draw_frag_limit_value(28,58);
+#if DOOM_UZENET
+    if(DoomNetError()){
+        doom_draw_text_P(84,58,PSTR("ERR"));
+        doom_draw_uint(100,58,DoomNetError());
+    }
+#endif
 #endif
 }
 

@@ -6,7 +6,7 @@
 #include <avr/interrupt.h>
 #include "default/combat/network-id.h"
 UnMinimal net_serial;
-volatile u8 net_flow,net_phase;
+volatile u8 net_flow,net_phase,net_error;
 volatile u8 net_tx_head;
 static struct {
     u8 request[25];
@@ -50,9 +50,9 @@ static void NetBegin(void){
         NetBaud(372);um_start(&net_serial,net.sent,13,2);net_phase=1;net.boot=1;
     }
 }
-static void NetFail(void){
-    um_flow(&net_serial,0);net_flow=0;net_phase=7;
-    link_ready=link_named=0;link_peer[1]=255;ChatReset();
+static void NetFail(u8 err){
+    net_error=err;um_flow(&net_serial,0);net_flow=0;net_phase=7;
+    link_ready=link_named=0;link_peer[1]=255;ChatReset();banner_err=err;
 }
 static u8 NetRequest(u8 op,const u8 *args,u8 n){
     if(net_serial.pending || net_serial.length)return 0;
@@ -97,12 +97,14 @@ static void NetAccept(u8 length){
         if(v[0]==UN_SET_BAUD_REPLY && length==6){
             net.boot=3;net.sent=NetNow();um_flow(&net_serial,0);net_flow=0;return;
         }
-        NetFail();return;
+        NetFail(2);return;
     }
-    if(length<3 || v[0]!=UM_REPLY || (status&(UM_ERROR|UM_REPAIR))){NetFail();return;}
+    if(length<3 || v[0]!=UM_REPLY || (status&(UM_ERROR|UM_REPAIR))){
+        NetFail((length>=4 && v[0]==UM_REPLY && (status&UM_ERROR) && v[3])?v[3]:4);return;
+    }
     u8 op=net.op;net.op=0;
     if(op==UM_LIVE){
-        if(length!=9 && length!=15){NetFail();return;}
+        if(length!=9 && length!=15){NetFail(5);return;}
         u16 epoch=v[7]|(u16)v[8]<<8;u8 others=v[4]&~v[3],peer=0;
         while(peer<4 && !(others&(1<<peer)))++peer;
         if(peer==4)peer=255;
@@ -119,17 +121,17 @@ static void NetAccept(u8 length){
     }
     if(!(status&UM_OK))return;
     if(op==UM_SERVICE_INFO){
-        if(length!=8 || v[3]<5){NetFail();return;}net_phase=3;
+        if(length!=8 || v[3]<5){NetFail(5);return;}net_phase=3;
     }else if(op==UM_START || op==UM_POLL){
-        if(length!=10 || !v[3] || v[5]!=2){NetFail();return;}
+        if(length!=10 || !v[3] || v[5]!=2){NetFail(5);return;}
         net.mask=v[3];net_phase=6;
     }else if(op==UM_LOBBY){net_phase=6;}
     else if(op==UM_CHAT_BEGIN)net.upload=1;
     else if(op==UM_CHAT_WRITE)net.upload=2;
-    else if(op==UM_CHAT_STATUS){if(length!=4){NetFail();return;}if(!v[3])net.upload=0;}
+    else if(op==UM_CHAT_STATUS){if(length!=4){NetFail(5);return;}if(!v[3])net.upload=0;}
     else if(op==UM_CHAT_READ || op==UM_CHAT_NEXT){
         if(length==3){net.read_next=0;return;}
-        if(length!=16 || !(v[4]&net.mask) || v[5]!=0xad || v[6]!=8 || v[7]){NetFail();return;}
+        if(length!=16 || !(v[4]&net.mask) || v[5]!=0xad || v[6]!=8 || v[7]){NetFail(5);return;}
         if(net.peer==255 || v[3]!=(1<<net.peer)){net.read_next=1;return;}
         u8 crc=0;for(u8 i=9;i<15;++i)crc=LinkCrc(crc,v[i]);
         if(v[8]==0xa5 && crc==v[15] && (v[9]==6 || v[9]==7))ChatPacket(v[9],v+10);
@@ -160,7 +162,7 @@ static void NetPoll(void){
         }
         net.attacking=!!attack;
     }
-    if(link_overflow){NetFail();return;}
+    if(link_overflow){NetFail(6);return;}
     if(net_phase==1 && net.boot==3){
         net_flow=0;um_flow(&net_serial,0);
         if((u16)(time-net.sent)>=34){NetBaud(61);net.boot=0;net_phase=2;}
@@ -174,9 +176,9 @@ static void NetPoll(void){
     }
     if(net_phase==1 && net.boot==3)return;
     NetFlow();
-    if(net_serial.phase==UM_FAULT){NetFail();return;}
+    if(net_serial.phase==UM_FAULT){NetFail(1);return;}
     if(net_serial.pending){
-        if((u16)(time-net.sent)>5000){NetFail();return;}
+        if((u16)(time-net.sent)>5000){NetFail(3);return;}
         if((u16)(time-net_serial.since)>=250 && um_retry(&net_serial))net_serial.since=time;
         return;
     }

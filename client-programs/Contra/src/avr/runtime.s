@@ -1112,6 +1112,23 @@ menu_stopped:
     .byte 80,255
     .word __c.3113
     .byte 255
+menu_err_strings:
+    .asciz "ERR 00"
+    .asciz "ERR 01"
+    .asciz "ERR 02"
+    .asciz "ERR 03"
+    .asciz "ERR 04"
+    .asciz "ERR 05"
+    .asciz "ERR 06"
+    .asciz "ERR 07"
+    .asciz "ERR 08"
+    .asciz "ERR 09"
+    .asciz "ERR 10"
+    .asciz "ERR 11"
+    .asciz "ERR 12"
+    .asciz "ERR 13"
+    .asciz "ERR 14"
+    .asciz "ERR 15"
 menu_main:
     .byte 8,255
     .word __c.3095
@@ -1190,6 +1207,7 @@ menu_draw:
     call text_row.part.2
     rjmp .Lmenu_text
 .Lmenu_write:
+    rcall menu_err_row
     ldi r22,64
     ldi r23,0
     ldi r24,0
@@ -1234,6 +1252,32 @@ menu_draw:
     pop r14
     ret
     .size menu_draw,.-menu_draw
+menu_err_row:
+    ldi r18,lo8(menu_stopped)
+    cp r14,r18
+    brne 2f
+    ldi r18,hi8(menu_stopped)
+    cp r15,r18
+    brne 2f
+    mov r24,r28
+    subi r24,64
+    cpi r24,7
+    brsh 2f
+    lds r19,network_error
+    cpi r19,16
+    brlo 1f
+    ldi r19,15
+1:  ldi r18,7
+    mul r19,r18
+    movw r20,r0
+    clr r1
+    subi r20,lo8(-(menu_err_strings))
+    sbci r21,hi8(-(menu_err_strings))
+    ldi r22,64
+    ldi r18,0
+    mov r24,r28
+    jmp text_row.part.2
+2:  ret
 	.section	.text.prepare_window.part.4,"ax",@progbits
 	.type	prepare_window.part.4, @function
 prepare_window.part.4:

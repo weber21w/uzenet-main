@@ -10,7 +10,7 @@
 #include "data/audio.inc"
 #include "net/bg_net.h"
 #include "net/uzenet_rom_identity.h"
-UZENET_ROM_IDENTITY_DEFINE(releaseIdentity,"FNBACKGM",1UL);
+UZENET_ROM_IDENTITY_DEFINE(releaseIdentity,"FNBACKGM",2UL);
 
 enum { ROLL, MOVE, PASS, WON, COMMIT, NET_WAIT, NET_OFFER };
 static BGState game;
@@ -393,6 +393,7 @@ static u8 onlineMenu(void) {
             bgNet.enabled=0;
             banner(PSTR("Could not join online table"));
             text(3,9,PSTR("Check saved link in UNTool")); text(3,12,PSTR("Table may be full or closed"));
+            text(3,14,PSTR("Error code: ")); PrintByte(15,14,bgNet.error,false);
             text(3,16,PSTR("A / click: retry")); text(3,18,PSTR("B / right click: return"));
             do { input(); } while(!confirm() && !cancel());
             if(cancel()) return 0;
@@ -579,6 +580,7 @@ int main(void) {
             if(bgNet.enabled && bgNet.error) {
                 banner(PSTR("Network needs refresh"));
                 text(3,9,PSTR("A / click: reconnect")); text(3,12,PSTR("B / right click: leave"));
+                text(3,14,PSTR("Error code: ")); PrintByte(15,14,bgNet.error,false);
                 text(3,16,PSTR("Refresh checks server state")); text(3,18,PSTR("No moves are sent twice"));
                 while(!confirm() && !cancel()) input();
                 if(cancel()) { onlineQuit(); break; }

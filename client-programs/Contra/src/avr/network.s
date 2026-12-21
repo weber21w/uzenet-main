@@ -10,20 +10,20 @@ __zero_reg__ = 1
  ; 	compiled by GNU C version 11.2.0, GMP version 6.2.1, MPFR version 4.1.0, MPC version 1.2.1
  ;  GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072
  ;  options passed:  -I /home/datastream/dev/uzebox-master/kernel
- ;  -I /home/datastream/dev/uzebox-master/demos/Contra/src
- ;  -I /home/datastream/dev/uzebox-master/demos/Contra/src/net/shared
- ;  -I /home/datastream/dev/uzebox-master/demos/Contra/build/jungle
+ ;  -I /home/datastream/dev/uzenet-main/client-programs/Contra/src
+ ;  -I /home/datastream/dev/uzenet-main/client-programs/Contra/src/net/shared
+ ;  -I /home/datastream/dev/uzenet-main/client-programs/Contra/build/jungle
  ;  -imultilib avr5 -D__AVR_ATmega644__ -D__AVR_DEVICE_NAME__=atmega644
  ;  -D CONTRA_RELEASE=1 -D F_CPU=28636360UL -D VIDEO_MODE=0
- ;  -D VIDEO_MODE_PATH=/home/datastream/dev/uzebox-master/demos/Contra/src/video
+ ;  -D VIDEO_MODE_PATH=/home/datastream/dev/uzenet-main/client-programs/Contra/src/video
  ;  -D INTRO_LOGO=0 -D NO_EEPROM_FORMAT=1 -D SOUND_MIXER=3
  ;  -D CUSTOM_SOUND_MIXER=1 -D NO_CHANNELS=1 -D AUDIO_OUT_HSYNC_CYCLES=207
  ;  -D AUDIO_OUT_VSYNC_CYCLES=66 -D SCROLLING=0 -D UART=0 -D ENABLE_MIXER=0
  ;  -D PF_USE_LSEEK=1
- ;  /home/datastream/dev/uzebox-master/demos/Contra/src/net/network.c
- ;  -mn-flash=1 -mno-skip-bug -mmcu=avr5 -auxbase-strip src/avr/network.s
- ;  -Os -Wall -Wextra -std=gnu99 -fno-common -ffunction-sections
- ;  -fdata-sections -fverbose-asm
+ ;  /home/datastream/dev/uzenet-main/client-programs/Contra/src/net/network.c
+ ;  -mn-flash=1 -mno-skip-bug -mmcu=avr5
+ ;  -auxbase-strip /tmp/contra-exp/network.s -Os -Wall -Wextra -std=gnu99
+ ;  -fno-common -ffunction-sections -fdata-sections -fverbose-asm
  ;  options enabled:  -Wmisspelled-isr -faggressive-loop-optimizations
  ;  -falign-functions -falign-jumps -falign-labels -falign-loops
  ;  -fauto-inc-dec -fbranch-count-reg -fchkp-check-incomplete-type
@@ -97,20 +97,20 @@ request:
 	ldi r24,lo8(un_uart)	 ; ,
 	ldi r25,hi8(un_uart)	 ; ,
 	call um_request	 ; 
-	tst r24	 ;  D.3009
+	tst r24	 ;  D.3104
 	breq .L3	 ; ,
 	sts network_phase,r28	 ;  network_phase, phase
 	call GetVsyncCounter	 ; 
 	ldi r18,lo8(17)	 ;  tmp50,
 	movw r20,r24	 ; ,
 	mul r18,r20	 ;  tmp50,
-	movw r24,r0	 ;  D.3011
+	movw r24,r0	 ;  D.3106
 	mul r18,r21	 ;  tmp50,
-	add r25,r0	 ;  D.3011
+	add r25,r0	 ;  D.3106
 	clr __zero_reg__
-	sts un_uart+32+1,r25	 ;  un_uart.serial.since, D.3011
-	sts un_uart+32,r24	 ;  un_uart.serial.since, D.3011
-	ldi r24,lo8(1)	 ;  D.3009,
+	sts un_uart+32+1,r25	 ;  un_uart.serial.since, D.3106
+	sts un_uart+32,r24	 ;  un_uart.serial.since, D.3106
+	ldi r24,lo8(1)	 ;  D.3104,
 .L3:
 /* epilogue start */
 	pop r28	 ; 
@@ -132,63 +132,63 @@ GamePad:
 	rol r18	 ;  tmp70
 	sbc r19,r19	 ;  tmp70
 	neg r19	 ;  tmp70
-	andi r18,lo8(1)	 ;  D.3014,
+	andi r18,lo8(1)	 ;  D.3109,
 	sbrc r20,6	 ;  p,
 	rjmp .L16	 ; 
-	ldi r25,0	 ;  D.3014
+	ldi r25,0	 ;  D.3109
 	rjmp .L9	 ; 
 .L16:
-	ldi r25,lo8(2)	 ;  D.3014,
+	ldi r25,lo8(2)	 ;  D.3109,
 .L9:
-	or r18,r25	 ;  D.3014, D.3014
+	or r18,r25	 ;  D.3109, D.3109
 	sbrc r20,5	 ;  p,
 	rjmp .L17	 ; 
-	ldi r25,0	 ;  D.3014
+	ldi r25,0	 ;  D.3109
 	rjmp .L10	 ; 
 .L17:
-	ldi r25,lo8(4)	 ;  D.3014,
+	ldi r25,lo8(4)	 ;  D.3109,
 .L10:
-	or r25,r18	 ;  D.3014, D.3014
+	or r25,r18	 ;  D.3109, D.3109
 	sbrc r20,4	 ;  p,
 	rjmp .L18	 ; 
-	ldi r24,0	 ;  D.3014
+	ldi r24,0	 ;  D.3109
 	rjmp .L11	 ; 
 .L18:
-	ldi r24,lo8(8)	 ;  D.3014,
+	ldi r24,lo8(8)	 ;  D.3109,
 .L11:
-	or r25,r24	 ;  D.3014, D.3014
+	or r25,r24	 ;  D.3109, D.3109
 	sbrc r20,3	 ;  p,
 	rjmp .L19	 ; 
-	ldi r24,0	 ;  D.3014
+	ldi r24,0	 ;  D.3109
 	rjmp .L12	 ; 
 .L19:
-	ldi r24,lo8(16)	 ;  D.3014,
+	ldi r24,lo8(16)	 ;  D.3109,
 .L12:
-	or r25,r24	 ;  D.3014, D.3014
+	or r25,r24	 ;  D.3109, D.3109
 	sbrc r20,2	 ;  p,
 	rjmp .L20	 ; 
-	ldi r24,0	 ;  D.3014
+	ldi r24,0	 ;  D.3109
 	rjmp .L13	 ; 
 .L20:
-	ldi r24,lo8(32)	 ;  D.3014,
+	ldi r24,lo8(32)	 ;  D.3109,
 .L13:
-	or r25,r24	 ;  D.3014, D.3014
+	or r25,r24	 ;  D.3109, D.3109
 	sbrc r20,0	 ;  p,
 	rjmp .L21	 ; 
-	ldi r24,0	 ;  D.3014
+	ldi r24,0	 ;  D.3109
 	rjmp .L14	 ; 
 .L21:
-	ldi r24,lo8(64)	 ;  D.3014,
+	ldi r24,lo8(64)	 ;  D.3109,
 .L14:
-	or r25,r24	 ;  D.3014, D.3014
+	or r25,r24	 ;  D.3109, D.3109
 	sbrc r21,0	 ;  p,
 	rjmp .L22	 ; 
-	ldi r24,0	 ;  D.3014
+	ldi r24,0	 ;  D.3109
 	rjmp .L15	 ; 
 .L22:
-	ldi r24,lo8(-128)	 ;  D.3014,
+	ldi r24,lo8(-128)	 ;  D.3109,
 .L15:
-	or r24,r25	 ; , D.3014
+	or r24,r25	 ; , D.3109
 	ret
 	.size	GamePad, .-GamePad
 	.section	.text.exchange,"ax",@progbits
@@ -224,35 +224,35 @@ network_pump:
 	call GetVsyncCounter	 ; 
 	ldi r18,lo8(17)	 ;  tmp122,
 	mul r18,r24	 ;  tmp122,
-	movw r28,r0	 ;  D.3045
+	movw r28,r0	 ;  D.3140
 	mul r18,r25	 ;  tmp122,
-	add r29,r0	 ;  D.3045
+	add r29,r0	 ;  D.3140
 	clr __zero_reg__
 	ldi r20,lo8(7)	 ; ,
-	movw r22,r28	 ; , D.3045
+	movw r22,r28	 ; , D.3140
 	ldi r24,lo8(un_uart)	 ; ,
 	ldi r25,hi8(un_uart)	 ; ,
 	call um_poll	 ; 
-	lds r24,un_uart+34	 ;  D.3039, un_uart.serial.phase
-	cpi r24,lo8(7)	 ;  D.3039,
+	lds r24,un_uart+34	 ;  D.3134, un_uart.serial.phase
+	cpi r24,lo8(7)	 ;  D.3134,
 	brne .L25	 ; ,
 	ldi r24,lo8(16)	 ; ,
 	rjmp .L82	 ; 
 .L25:
-	lds r24,un_uart+34	 ;  D.3039, un_uart.serial.phase
-	cpi r24,lo8(5)	 ;  D.3039,
+	lds r24,un_uart+34	 ;  D.3134, un_uart.serial.phase
+	cpi r24,lo8(5)	 ;  D.3134,
 	brlo .L26	 ; ,
-	lds r24,un_uart+34	 ;  D.3039, un_uart.serial.phase
-	cpi r24,lo8(7)	 ;  D.3039,
+	lds r24,un_uart+34	 ;  D.3134, un_uart.serial.phase
+	cpi r24,lo8(7)	 ;  D.3134,
 	brsh .L26	 ; ,
 	ldi r24,lo8(24)	 ;  tmp127,
 	sts 193,r24	 ;  MEM[(volatile uint8_t *)193B], tmp127
 .L26:
-	lds r24,un_uart+34	 ;  D.3039, un_uart.serial.phase
-	cpi r24,lo8(6)	 ;  D.3039,
+	lds r24,un_uart+34	 ;  D.3134, un_uart.serial.phase
+	cpi r24,lo8(6)	 ;  D.3134,
 	brne .L28	 ; ,
-	lds r24,network_phase	 ;  D.3039, network_phase
-	cpi r24,lo8(2)	 ;  D.3039,
+	lds r24,network_phase	 ;  D.3134, network_phase
+	cpi r24,lo8(2)	 ;  D.3134,
 	brne .L30	 ; ,
 	ldi r20,lo8(21)	 ; ,
 	ldi r22,lo8(setup)	 ; ,
@@ -270,21 +270,21 @@ network_pump:
 	breq .L28	 ; ,
 	lds r24,un_uart+32	 ;  un_uart.serial.since, un_uart.serial.since
 	lds r25,un_uart+32+1	 ;  un_uart.serial.since, un_uart.serial.since
-	movw r18,r28	 ; , D.3045
+	movw r18,r28	 ; , D.3140
 	sub r18,r24	 ; , un_uart.serial.since
 	sbc r19,r25	 ; , un_uart.serial.since
-	cpi r18,-6	 ;  D.3040,
-	cpc r19,__zero_reg__	 ;  D.3040
+	cpi r18,-6	 ;  D.3135,
+	cpc r19,__zero_reg__	 ;  D.3135
 	brlo .L28	 ; ,
 	ldi r24,lo8(un_uart)	 ; ,
 	ldi r25,hi8(un_uart)	 ; ,
 	call um_retry	 ; 
 	tst r24	 ; 
 	breq .L28	 ; ,
-	sts un_uart+32+1,r29	 ;  un_uart.serial.since, D.3045
-	sts un_uart+32,r28	 ;  un_uart.serial.since, D.3045
+	sts un_uart+32+1,r29	 ;  un_uart.serial.since, D.3140
+	sts un_uart+32,r28	 ;  un_uart.serial.since, D.3140
 .L28:
-	ldi r17,lo8(33)	 ;  D.3041,
+	ldi r17,lo8(33)	 ;  D.3136,
 	ldi r16,lo8(6)	 ;  tmp197,
 	clr r15	 ;  tmp198
 	inc r15	 ;  tmp198
@@ -294,21 +294,21 @@ network_pump:
 	mov r13,r30	 ;  tmp200,
 	rjmp .L33	 ; 
 .L84:
-	lds r18,network_phase	 ;  D.3039, network_phase
-	cpi r18,lo8(7)	 ;  D.3039,
+	lds r18,network_phase	 ;  D.3134, network_phase
+	cpi r18,lo8(7)	 ;  D.3134,
 	brne .L35	 ; ,
 .L33:
-	subi r17,lo8(-(-1))	 ;  D.3041,
+	subi r17,lo8(-(-1))	 ;  D.3136,
 	lds r24,un_uart+39	 ;  un_uart.serial.pending, un_uart.serial.pending
-	tst r17	 ;  D.3041
+	tst r17	 ;  D.3136
 	brne .+2	 ; 
 	rjmp .L45	 ; 
 	tst r24	 ;  un_uart.serial.pending
 	breq .L83	 ; ,
 .L46:
-	lds r18,un_uart+43	 ;  D.3039, un_uart.rx_tail
-	lds r25,un_uart+42	 ;  D.3039, un_uart.rx_head
-	cp r18,r25	 ;  D.3039, D.3039
+	lds r18,un_uart+43	 ;  D.3134, un_uart.rx_tail
+	lds r25,un_uart+42	 ;  D.3134, un_uart.rx_head
+	cp r18,r25	 ;  D.3134, D.3134
 	brne .+2	 ; 
 	rjmp .L45	 ; 
 	call um_uart_read	 ; 
@@ -317,12 +317,12 @@ network_pump:
 	lds r25,un_uart	 ;  MEM[(uint8_t *)&un_uart], MEM[(uint8_t *)&un_uart]
 	cpi r25,lo8(-79)	 ;  MEM[(uint8_t *)&un_uart],
 	brne .L33	 ; ,
-	lds r25,un_uart+2	 ;  D.3039, MEM[(uint8_t *)&un_uart + 2B]
-	tst r25	 ;  D.3039
+	lds r25,un_uart+2	 ;  D.3134, MEM[(uint8_t *)&un_uart + 2B]
+	tst r25	 ;  D.3134
 	breq .L84	 ; ,
 .L35:
-	andi r25,lo8(-80)	 ;  D.3039,
-	cpi r25,lo8(-128)	 ;  D.3039,
+	andi r25,lo8(-80)	 ;  D.3134,
+	cpi r25,lo8(-128)	 ;  D.3134,
 	breq .L36	 ; ,
 	ldi r24,lo8(17)	 ; ,
 .L82:
@@ -336,20 +336,20 @@ network_pump:
 	pop r13	 ; 
 	jmp fail	 ; 
 .L83:
-	lds r25,network_phase	 ;  D.3039, network_phase
-	cpi r25,lo8(2)	 ;  D.3039,
+	lds r25,network_phase	 ;  D.3134, network_phase
+	cpi r25,lo8(2)	 ;  D.3134,
 	breq .L46	 ; ,
 	rjmp .L71	 ; 
 .L36:
-	lds r25,network_phase	 ;  D.3039, network_phase
-	cpi r25,lo8(3)	 ;  D.3039,
+	lds r25,network_phase	 ;  D.3134, network_phase
+	cpi r25,lo8(3)	 ;  D.3134,
 	brne .L37	 ; ,
 	cpi r24,lo8(10)	 ;  n,
 	brne .L38	 ; ,
-	lds r25,un_uart+3	 ;  D.3039, MEM[(uint8_t *)&un_uart + 3B]
-	ldi r24,lo8(-1)	 ;  D.3039,
-	add r24,r25	 ;  D.3039, D.3039
-	cpi r24,lo8(2)	 ;  D.3039,
+	lds r25,un_uart+3	 ;  D.3134, MEM[(uint8_t *)&un_uart + 3B]
+	ldi r24,lo8(-1)	 ;  D.3134,
+	add r24,r25	 ;  D.3134, D.3134
+	cpi r24,lo8(2)	 ;  D.3134,
 	brsh .L38	 ; ,
 	lds r24,un_uart+4	 ;  MEM[(uint8_t *)&un_uart + 4B], MEM[(uint8_t *)&un_uart + 4B]
 	cpi r24,lo8(3)	 ;  MEM[(uint8_t *)&un_uart + 4B],
@@ -361,7 +361,7 @@ network_pump:
 	ldi r24,lo8(18)	 ; ,
 	rjmp .L82	 ; 
 .L39:
-	sts network_seat,r25	 ;  network_seat, D.3039
+	sts network_seat,r25	 ;  network_seat, D.3134
 	sts jungle_loading,r24	 ;  jungle_loading, MEM[(uint8_t *)&un_uart + 5B]
 	ldi r24,lo8(2)	 ; ,
 	call JungleGameStart	 ; 
@@ -372,8 +372,8 @@ network_pump:
 	sts network_phase,r13	 ;  network_phase, tmp200
 	rjmp .L33	 ; 
 .L37:
-	lds r25,network_phase	 ;  D.3039, network_phase
-	cpi r25,lo8(5)	 ;  D.3039,
+	lds r25,network_phase	 ;  D.3134, network_phase
+	cpi r25,lo8(5)	 ;  D.3134,
 	breq .+2	 ; 
 	rjmp .L41	 ; 
 	cpi r24,lo8(5)	 ;  n,
@@ -420,8 +420,8 @@ network_pump:
 	sts check_due,__zero_reg__	 ;  check_due,
 	rjmp .L33	 ; 
 .L41:
-	lds r25,network_phase	 ;  D.3039, network_phase
-	cpi r25,lo8(7)	 ;  D.3039,
+	lds r25,network_phase	 ;  D.3134, network_phase
+	cpi r25,lo8(7)	 ;  D.3134,
 	brne .L43	 ; ,
 	cpi r24,lo8(3)	 ;  n,
 	breq .L44	 ; ,
@@ -440,14 +440,14 @@ network_pump:
 	lds r24,un_uart+40	 ;  un_uart.serial.length, un_uart.serial.length
 	cpse r24,__zero_reg__	 ;  un_uart.serial.length,
 	rjmp .L24	 ; 
-	lds r24,network_phase	 ;  D.3039, network_phase
-	cpi r24,lo8(7)	 ;  D.3039,
+	lds r24,network_phase	 ;  D.3134, network_phase
+	cpi r24,lo8(7)	 ;  D.3134,
 	brne .L49	 ; ,
 	lds r24,un_uart+32	 ;  un_uart.serial.since, un_uart.serial.since
 	lds r25,un_uart+32+1	 ;  un_uart.serial.since, un_uart.serial.since
-	sub r28,r24	 ;  D.3040, un_uart.serial.since
-	sbc r29,r25	 ;  D.3040, un_uart.serial.since
-	sbiw r28,17	 ;  D.3040,
+	sub r28,r24	 ;  D.3135, un_uart.serial.since
+	sbc r29,r25	 ;  D.3135, un_uart.serial.since
+	sbiw r28,17	 ;  D.3135,
 	brsh .+2	 ; 
 	rjmp .L24	 ; 
 	ldi r22,lo8(8)	 ; ,
@@ -462,11 +462,11 @@ network_pump:
 	pop r13	 ; 
 	jmp request	 ; 
 .L49:
-	lds r24,network_phase	 ;  D.3039, network_phase
-	cpi r24,lo8(4)	 ;  D.3039,
+	lds r24,network_phase	 ;  D.3134, network_phase
+	cpi r24,lo8(4)	 ;  D.3134,
 	brne .L50	 ; ,
-	lds r24,jungle_loading	 ;  D.3039, jungle_loading
-	cpse r24,__zero_reg__	 ;  D.3039,
+	lds r24,jungle_loading	 ;  D.3134, jungle_loading
+	cpse r24,__zero_reg__	 ;  D.3134,
 	rjmp .L24	 ; 
 .L51:
 /* epilogue start */
@@ -479,55 +479,65 @@ network_pump:
 	pop r13	 ; 
 	jmp exchange	 ; 
 .L50:
-	lds r24,network_step_done	 ;  D.3039, network_step_done
-	tst r24	 ;  D.3039
+	lds r24,network_step_done	 ;  D.3134, network_step_done
+	tst r24	 ;  D.3134
 	brne .+2	 ; 
 	rjmp .L24	 ; 
 	sts network_step_done,__zero_reg__	 ;  network_step_done,
-	lds r16,completed	 ;  D.3043, completed
-    mov r24,r16
-    andi r24,63
-    brne .L51
-    lds r17,completed+1
-    lds r18,completed+2
-    lds r19,completed+3
+	lds r16,completed	 ;  D.3138, completed
+	lds r17,completed+1	 ;  D.3138, completed
+	lds r18,completed+2	 ;  D.3138, completed
+	lds r19,completed+3	 ;  D.3138, completed
+	movw r26,r18	 ;  D.3138, D.3138
+	movw r24,r16	 ;  D.3138, D.3138
+	andi r24,63	 ;  D.3138,
+	clr r25	 ;  D.3138
+	clr r26	 ;  D.3138
+	clr r27	 ;  D.3138
+	or r24,r25	 ;  D.3138
+	or r24,r26	 ;  D.3138
+	or r24,r27	 ;  D.3138
+	brne .L51	 ; ,
 	ldi r30,lo8(jungle_game)	 ;  ivtmp.71,
 	ldi r31,hi8(jungle_game)	 ;  ivtmp.71,
-    /* Same wrapping Adler sums over all 359 game bytes, four per loop. */
-    ldi r22,89
-    clr r24
-    clr r25
-    ldi r20,1
-    clr r21
+	ldi r22,lo8(jungle_game+359)	 ;  D.3133,
+	ldi r23,hi8(jungle_game+359)	 ;  D.3133,
+	ldi r24,0	 ;  b
+	ldi r25,0	 ;  b
+	ldi r20,lo8(1)	 ;  a,
+	ldi r21,0	 ;  a
 .L52:
-.rept 4
-    ld r26,Z+
-    add r20,r26
-    adc r21,r1
-    add r24,r20
-    adc r25,r21
-.endr
-    dec r22
-    brne .L52
-.rept 3
-    ld r26,Z+
-    add r20,r26
-    adc r21,r1
-    add r24,r20
-    adc r25,r21
-.endr
-    sts check_hash,r20
-    sts check_hash+1,r21
-    sts check_hash+2,r24
-    sts check_hash+3,r25
-	subi r16,1	 ;  D.3043,
-	sbc r17,__zero_reg__	 ;  D.3043
-	sbc r18,__zero_reg__	 ;  D.3043
-	sbc r19,__zero_reg__	 ;  D.3043
-	sts check_frame,r16	 ;  check_frame, D.3043
-	sts check_frame+1,r17	 ;  check_frame, D.3043
-	sts check_frame+2,r18	 ;  check_frame, D.3043
-	sts check_frame+3,r19	 ;  check_frame, D.3043
+	ld r26,Z+	 ;  D.3134, MEM[base: _112, offset: 0B]
+	add r20,r26	 ;  a, D.3134
+	adc r21,__zero_reg__	 ;  a
+	add r24,r20	 ;  b, a
+	adc r25,r21	 ;  b, a
+	cp r22,r30	 ;  D.3133, ivtmp.71
+	cpc r23,r31	 ;  D.3133, ivtmp.71
+	brne .L52	 ; ,
+	ldi r26,0	 ;  D.3138
+	ldi r27,0	 ;  D.3138
+	movw r26,r24	 ;  D.3138, D.3138
+	clr r25	 ;  D.3138
+	clr r24	 ;  D.3138
+	ldi r22,0	 ;  D.3138
+	ldi r23,0	 ;  D.3138
+	or r24,r20	 ;  D.3138, D.3138
+	or r25,r21	 ;  D.3138, D.3138
+	or r26,r22	 ;  D.3138, D.3138
+	or r27,r23	 ;  D.3138, D.3138
+	sts check_hash,r24	 ;  check_hash, D.3138
+	sts check_hash+1,r25	 ;  check_hash, D.3138
+	sts check_hash+2,r26	 ;  check_hash, D.3138
+	sts check_hash+3,r27	 ;  check_hash, D.3138
+	subi r16,1	 ;  D.3138,
+	sbc r17,__zero_reg__	 ;  D.3138
+	sbc r18,__zero_reg__	 ;  D.3138
+	sbc r19,__zero_reg__	 ;  D.3138
+	sts check_frame,r16	 ;  check_frame, D.3138
+	sts check_frame+1,r17	 ;  check_frame, D.3138
+	sts check_frame+2,r18	 ;  check_frame, D.3138
+	sts check_frame+3,r19	 ;  check_frame, D.3138
 	ldi r24,lo8(1)	 ;  tmp193,
 	sts check_due,r24	 ;  check_due, tmp193
 	rjmp .L51	 ; 
@@ -551,22 +561,22 @@ UzenetPlatformUartGet:
 /* stack size = 0 */
 .L__stack_usage = 0
 	lds r25,un_uart+43	 ;  t, un_uart.rx_tail
-	lds r24,un_uart+42	 ;  D.3049, un_uart.rx_head
-	cp r25,r24	 ;  t, D.3049
+	lds r24,un_uart+42	 ;  D.3144, un_uart.rx_head
+	cp r25,r24	 ;  t, D.3144
 	breq .L87	 ; ,
-	mov r30,r25	 ;  D.3050, t
-	ldi r31,0	 ;  D.3050
+	mov r30,r25	 ;  D.3145, t
+	ldi r31,0	 ;  D.3145
 	subi r30,lo8(-(un_uart))	 ;  tmp53,
 	sbci r31,hi8(-(un_uart))	 ;  tmp53,
 	ldd r24,Z+46	 ;  b, un_uart.rx
-	subi r25,lo8(-(1))	 ;  D.3051,
-	andi r25,lo8(31)	 ;  D.3049,
-	sts un_uart+43,r25	 ;  un_uart.rx_tail, D.3049
-	ldi r25,0	 ;  D.3048
+	subi r25,lo8(-(1))	 ;  D.3146,
+	andi r25,lo8(31)	 ;  D.3144,
+	sts un_uart+43,r25	 ;  un_uart.rx_tail, D.3144
+	ldi r25,0	 ;  D.3143
 	ret
 .L87:
-	ldi r24,lo8(-1)	 ;  D.3048,
-	ldi r25,lo8(-1)	 ;  D.3048,
+	ldi r24,lo8(-1)	 ;  D.3143,
+	ldi r25,lo8(-1)	 ;  D.3143,
 	ret
 	.size	UzenetPlatformUartGet, .-UzenetPlatformUartGet
 	.section	.text.UzenetPlatformUartPut,"ax",@progbits
@@ -614,30 +624,30 @@ UzenetPlatformUartReopen:
 	std Z+42,__zero_reg__	 ;  un_uart.rx_head,
 	std Z+45,__zero_reg__	 ;  un_uart.tx_tail,
 	std Z+44,__zero_reg__	 ;  un_uart.tx_head,
-	movw r26,r24	 ;  D.3057, baud
-	movw r24,r22	 ;  D.3057, baud
-	subi r24,-50	 ;  D.3057,
-	sbci r25,-62	 ;  D.3057,
-	sbci r26,-110	 ;  D.3057,
-	sbci r27,-1	 ;  D.3057,
-	movw r22,r24	 ;  D.3057, D.3057
-	movw r24,r26	 ;  D.3057, D.3057
+	movw r26,r24	 ;  D.3152, baud
+	movw r24,r22	 ;  D.3152, baud
+	subi r24,-50	 ;  D.3152,
+	sbci r25,-62	 ;  D.3152,
+	sbci r26,-110	 ;  D.3152,
+	sbci r27,-1	 ;  D.3152,
+	movw r22,r24	 ;  D.3152, D.3152
+	movw r24,r26	 ;  D.3152, D.3152
 	ldi r20,2	 ; ,
 	1:
-	lsl r22	 ;  D.3057
-	rol r23	 ;  D.3057
-	rol r24	 ;  D.3057
-	rol r25	 ;  D.3057
+	lsl r22	 ;  D.3152
+	rol r23	 ;  D.3152
+	rol r24	 ;  D.3152
+	rol r25	 ;  D.3152
 	dec r20	 ; 
 	brne 1b
-	movw r20,r18	 ;  D.3057, baud
-	movw r18,r16	 ;  D.3057, baud
+	movw r20,r18	 ;  D.3152, baud
+	movw r18,r16	 ;  D.3152, baud
 	ldi r30,3	 ; ,
 	1:
-	lsl r18	 ;  D.3057
-	rol r19	 ;  D.3057
-	rol r20	 ;  D.3057
-	rol r21	 ;  D.3057
+	lsl r18	 ;  D.3152
+	rol r19	 ;  D.3152
+	rol r20	 ;  D.3152
+	rol r21	 ;  D.3152
 	dec r30	 ; 
 	brne 1b
 	call __udivmodsi4
@@ -668,8 +678,8 @@ UzenetPlatformUartFlushRx:
 .L__stack_usage = 0
 	ldi r30,lo8(un_uart)	 ;  tmp43,
 	ldi r31,hi8(un_uart)	 ; ,
-	ldd r24,Z+42	 ;  D.3063, un_uart.rx_head
-	std Z+43,r24	 ;  un_uart.rx_tail, D.3063
+	ldd r24,Z+42	 ;  D.3158, un_uart.rx_head
+	std Z+43,r24	 ;  un_uart.rx_tail, D.3158
 	ret
 	.size	UzenetPlatformUartFlushRx, .-UzenetPlatformUartFlushRx
 	.section	.text.UzenetPlatformWaitFrame,"ax",@progbits
@@ -706,6 +716,10 @@ UzenetPlatformCancelled:
 .global	NetworkJoin
 	.type	NetworkJoin, @function
 NetworkJoin:
+	push r10	 ; 
+	push r11	 ; 
+	push r12	 ; 
+	push r13	 ; 
 	push r14	 ; 
 	push r15	 ; 
 	push r16	 ; 
@@ -718,32 +732,32 @@ NetworkJoin:
 	in r29,__SP_H__	 ; 
 /* prologue: function */
 /* frame size = 1 */
-/* stack size = 7 */
-.L__stack_usage = 7
-	ldi r30,lo8(contra_identity)	 ;  tmp62,
+/* stack size = 11 */
+.L__stack_usage = 11
+	ldi r30,lo8(contra_identity)	 ;  tmp90,
 	ldi r31,hi8(contra_identity)	 ; ,
 /* #APP */
- ;  45 "/home/datastream/dev/uzebox-master/demos/Contra/src/net/network.c" 1
+ ;  45 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/net/network.c" 1
 	lpm r30, Z	 ;  __result
 	
  ;  0 "" 2
 /* #NOAPP */
 	std Y+1,r30	 ;  uzenet_rom_identity_keep_byte, __result
-	ldd r24,Y+1	 ;  D.3074, uzenet_rom_identity_keep_byte
-	ldi r17,lo8(1)	 ;  tmp63,
-	sts network_phase,r17	 ;  network_phase, tmp63
+	ldd r24,Y+1	 ;  D.3170, uzenet_rom_identity_keep_byte
+	ldi r24,lo8(1)	 ;  tmp91,
+	sts network_phase,r24	 ;  network_phase, tmp91
 	sts network_pause_rx,__zero_reg__	 ;  network_pause_rx,
 	sts network_input_ready,__zero_reg__	 ;  network_input_ready,
 	sts network_step_done,__zero_reg__	 ;  network_step_done,
 	sts network_error,__zero_reg__	 ;  network_error,
 	sts 193,__zero_reg__	 ;  MEM[(volatile uint8_t *)193B],
-	ldi r24,lo8(98)	 ;  tmp66,
-	ldi r30,lo8(un_uart)	 ;  tmp65,
+	ldi r24,lo8(98)	 ;  tmp94,
+	ldi r30,lo8(un_uart)	 ;  tmp93,
 	ldi r31,hi8(un_uart)	 ; ,
-	movw r26,r30	 ; , tmp65
+	movw r26,r30	 ; , tmp93
 	0:
 	st X+,__zero_reg__	 ; 
-	dec r24	 ;  tmp66
+	dec r24	 ;  tmp94
 	brne 0b
 	cbi 0x2,7	 ; ,
 	cbi 0x1,7	 ; ,
@@ -756,35 +770,103 @@ NetworkJoin:
 	ldi r24,lo8(-124)	 ; ,
 	ldi r25,lo8(3)	 ; ,
 	call UzenetBootWaitForLink	 ; 
-	cpse r24,__zero_reg__	 ;  error,
-	rjmp .L97	 ; 
-	ldi r18,lo8(-76)	 ; ,
-	ldi r19,0	 ; 
-	ldi r20,lo8(12)	 ; ,
-	ldi r21,0	 ; 
+	cpse r24,__zero_reg__	 ;  D.3171,
+	rjmp .L120	 ; 
+	lds r24,un_uart+42	 ;  D.3170, un_uart.rx_head
+	sts un_uart+43,r24	 ;  un_uart.rx_tail, D.3170
+	call GetVsyncCounter	 ; 
+	movw r10,r24	 ;  start,
+	call GetVsyncCounter	 ; 
+	ldi r18,lo8(17)	 ;  tmp109,
+	mul r18,r24	 ;  tmp109,
+	movw r22,r0	 ;  D.3173
+	mul r18,r25	 ;  tmp109,
+	add r23,r0	 ;  D.3173
+	clr __zero_reg__
+	ldi r18,lo8(2)	 ; ,
+	ldi r20,lo8(13)	 ; ,
+	ldi r24,lo8(un_uart)	 ; ,
+	ldi r25,hi8(un_uart)	 ; ,
+	call um_start	 ; 
+	ldi r17,0	 ;  step
+	mov r12,__zero_reg__	 ;  sent
+	mov r13,__zero_reg__	 ;  sent
+	ldi r16,lo8(17)	 ;  tmp151,
+.L99:
+	call GetVsyncCounter	 ; 
+	sub r24,r10	 ;  D.3172, start
+	sbc r25,r11	 ;  D.3172, start
+	cpi r24,-16	 ;  D.3172,
+	cpc r25,__zero_reg__	 ;  D.3172
+	brlo .+2	 ; 
+	rjmp .L103	 ; 
+	call UzenetPlatformCancelled	 ; 
+	tst r24	 ; 
+	breq .L100	 ; ,
+	ldi r24,lo8(6)	 ; ,
+	rjmp .L120	 ; 
+.L100:
+	call GetVsyncCounter	 ; 
+	mul r16,r24	 ;  tmp151,
+	movw r14,r0	 ;  sent
+	mul r16,r25	 ;  tmp151,
+	add r15,r0	 ;  sent
+	clr __zero_reg__
+	lds r22,un_uart+43	 ;  D.3170, un_uart.rx_tail
+	lds r24,un_uart+42	 ;  D.3170, un_uart.rx_head
+	subi r22,lo8(-(-1))	 ;  D.3170,
+	sub r22,r24	 ;  D.3170, D.3170
+	andi r22,lo8(31)	 ;  D.3170,
+	ldi r24,lo8(un_uart)	 ; ,
+	ldi r25,hi8(un_uart)	 ; ,
+	call um_flow	 ; 
+	ldi r20,lo8(7)	 ; ,
+	movw r22,r14	 ; , sent
+	ldi r24,lo8(un_uart)	 ; ,
+	ldi r25,hi8(un_uart)	 ; ,
+	call um_poll	 ; 
+	lds r24,un_uart+34	 ;  D.3170, un_uart.serial.phase
+	cpi r24,lo8(7)	 ;  D.3170,
+	brne .+2	 ; 
+	rjmp .L103	 ; 
+.L116:
+	lds r25,un_uart+43	 ;  D.3170, un_uart.rx_tail
+	lds r24,un_uart+42	 ;  D.3170, un_uart.rx_head
+	cp r25,r24	 ;  D.3170, D.3170
+	brne .+2	 ; 
+	rjmp .L122	 ; 
+	call um_uart_read	 ; 
+	tst r24	 ;  n
+	breq .L116	 ; ,
+	cpi r17,lo8(1)	 ;  step,
+	brne .L116	 ; ,
+	cpi r24,lo8(6)	 ;  n,
+	breq .+2	 ; 
+	rjmp .L103	 ; 
+	lds r24,un_uart	 ;  un_uart.serial.rx.data, un_uart.serial.rx.data
+	cpi r24,lo8(-119)	 ;  un_uart.serial.rx.data,
+	breq .+2	 ; 
+	rjmp .L103	 ; 
+	ldi r22,0	 ; 
+	ldi r24,lo8(un_uart)	 ; ,
+	ldi r25,hi8(un_uart)	 ; ,
+	call um_flow	 ; 
+	call UzenetPlatformWaitFrame	 ; 
+	call UzenetPlatformWaitFrame	 ; 
 	ldi r22,0	 ; 
 	ldi r23,lo8(-62)	 ; ,
 	ldi r24,lo8(1)	 ; ,
 	ldi r25,0	 ; 
-	call UzenetBootSetCurrentBaud	 ; 
-	tst r24	 ;  error
-	breq .L98	 ; ,
-.L97:
-	call fail	 ; 
-	rjmp .L96	 ; 
-.L98:
-	sts 193,__zero_reg__	 ;  MEM[(volatile uint8_t *)193B],
-	lds r24,un_uart+42	 ;  D.3074, un_uart.rx_head
-	sts un_uart+43,r24	 ;  un_uart.rx_tail, D.3074
+	call UzenetPlatformUartReopen	 ; 
 	ldi r24,lo8(setup)	 ; ,
-	mov r14,r24	 ;  tmp81,
+	mov r14,r24	 ;  tmp119,
 	ldi r24,hi8(setup)	 ; ,
 	mov r15,r24	 ; ,
-	ldi r24,lo8(25)	 ;  tmp82,
-	movw r30,r14	 ; , tmp81
+	ldi r24,lo8(25)	 ;  tmp120,
+	movw r30,r14	 ; , tmp119
 	0:
 	st Z+,__zero_reg__	 ; 
-	dec r24	 ;  tmp82
+	dec r24	 ;  tmp120
 	brne 0b
 	ldi r20,lo8(8)	 ; ,
 	ldi r21,0	 ; 
@@ -800,34 +882,77 @@ NetworkJoin:
 	ldi r24,lo8(setup+11)	 ; ,
 	ldi r25,hi8(setup+11)	 ; ,
 	call memcpy_P	 ; 
-	sts setup+19,r17	 ;  setup, tmp63
-	ldi r16,lo8(2)	 ;  tmp87,
-	sts setup+20,r16	 ;  setup, tmp87
-	ldi r24,lo8(-63)	 ;  tmp89,
-	sts setup+21,r24	 ;  setup, tmp89
-	ldi r24,lo8(-124)	 ;  tmp91,
-	sts setup+22,r24	 ;  setup, tmp91
-	sts setup+2,r17	 ;  setup, tmp63
-	call GetVsyncCounter	 ; 
-	ldi r18,lo8(17)	 ;  tmp95,
-	mul r18,r24	 ;  tmp95,
-	movw r22,r0	 ;  D.3077
-	mul r18,r25	 ;  tmp95,
-	add r23,r0	 ;  D.3077
-	clr __zero_reg__
-	ldi r18,lo8(2)	 ; ,
-	ldi r20,lo8(13)	 ; ,
-	ldi r24,lo8(un_uart)	 ; ,
-	ldi r25,hi8(un_uart)	 ; ,
-	call um_start	 ; 
-	sts un_uart+28+1,r15	 ;  un_uart.serial.tx, tmp81
-	sts un_uart+28,r14	 ;  un_uart.serial.tx, tmp81
+	sts setup+19,r17	 ;  setup, step
+	ldi r24,lo8(2)	 ;  tmp125,
+	sts setup+20,r24	 ;  setup, tmp125
+	ldi r25,lo8(-63)	 ;  tmp127,
+	sts setup+21,r25	 ;  setup, tmp127
+	ldi r25,lo8(-124)	 ;  tmp129,
+	sts setup+22,r25	 ;  setup, tmp129
+	sts setup+2,r17	 ;  setup, step
+	sts un_uart+28+1,r15	 ;  un_uart.serial.tx, tmp119
+	sts un_uart+28,r14	 ;  un_uart.serial.tx, tmp119
 	sts completed,__zero_reg__	 ;  completed,
 	sts completed+1,__zero_reg__	 ;  completed,
 	sts completed+2,__zero_reg__	 ;  completed,
 	sts completed+3,__zero_reg__	 ;  completed,
 	sts check_due,__zero_reg__	 ;  check_due,
-	sts network_phase,r16	 ;  network_phase, tmp87
+	sts network_phase,r24	 ;  network_phase, tmp125
+	rjmp .L96	 ; 
+.L122:
+	lds r22,un_uart+43	 ;  D.3170, un_uart.rx_tail
+	lds r24,un_uart+42	 ;  D.3170, un_uart.rx_head
+	subi r22,lo8(-(-1))	 ;  D.3170,
+	sub r22,r24	 ;  D.3170, D.3170
+	andi r22,lo8(31)	 ;  D.3170,
+	ldi r24,lo8(un_uart)	 ; ,
+	ldi r25,hi8(un_uart)	 ; ,
+	call um_flow	 ; 
+	cpse r17,__zero_reg__	 ;  step,
+	rjmp .L105	 ; 
+	lds r24,un_uart+34	 ;  D.3170, un_uart.serial.phase
+	cpi r24,lo8(6)	 ;  D.3170,
+	brne .L106	 ; ,
+	lds r24,un_uart+40	 ;  un_uart.serial.length, un_uart.serial.length
+	cpse r24,__zero_reg__	 ;  un_uart.serial.length,
+	rjmp .L106	 ; 
+	ldi r18,0	 ; 
+	ldi r19,lo8(-62)	 ; ,
+	ldi r20,lo8(1)	 ; ,
+	ldi r21,0	 ; 
+	ldi r22,lo8(un_uart+86)	 ; ,
+	ldi r23,hi8(un_uart+86)	 ; ,
+	ldi r24,lo8(un_uart)	 ; ,
+	ldi r25,hi8(un_uart)	 ; ,
+	call um_set_baud	 ; 
+	tst r24	 ; 
+	breq .L106	 ; ,
+	rjmp .L121	 ; 
+.L105:
+	lds r24,un_uart+39	 ;  un_uart.serial.pending, un_uart.serial.pending
+	tst r24	 ;  un_uart.serial.pending
+	breq .L110	 ; ,
+	movw r24,r14	 ;  D.3172, sent
+	sub r24,r12	 ;  D.3172, sent
+	sbc r25,r13	 ;  D.3172, sent
+	cpi r24,-6	 ;  D.3172,
+	cpc r25,__zero_reg__	 ;  D.3172
+	brlo .L110	 ; ,
+	ldi r24,lo8(un_uart)	 ; ,
+	ldi r25,hi8(un_uart)	 ; ,
+	call um_retry	 ; 
+	cpse r24,__zero_reg__	 ; 
+.L121:
+	movw r12,r14	 ;  sent, sent
+.L110:
+	ldi r17,lo8(1)	 ;  step,
+.L106:
+	call UzenetPlatformWaitFrame	 ; 
+	rjmp .L99	 ; 
+.L103:
+	ldi r24,lo8(5)	 ; ,
+.L120:
+	call fail	 ; 
 .L96:
 /* epilogue start */
 	 ; SP += 1	 ; 
@@ -838,6 +963,10 @@ NetworkJoin:
 	pop r16	 ; 
 	pop r15	 ; 
 	pop r14	 ; 
+	pop r13	 ; 
+	pop r12	 ; 
+	pop r11	 ; 
+	pop r10	 ; 
 	ret
 	.size	NetworkJoin, .-NetworkJoin
 	.section	.text.NetworkTick,"ax",@progbits
@@ -848,19 +977,19 @@ NetworkTick:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	lds r24,network_input_ready	 ;  D.3081, network_input_ready
-	tst r24	 ;  D.3081
-	breq .L101	 ; ,
-	lds r24,jungle_loading	 ;  D.3081, jungle_loading
-	cpse r24,__zero_reg__	 ;  D.3081,
-	rjmp .L103	 ; 
-	lds r25,network_phase	 ;  D.3082, network_phase
-	cpi r25,lo8(6)	 ;  D.3082,
-	breq .L102	 ; ,
-	lds r25,network_phase	 ;  D.3082, network_phase
-	cpi r25,lo8(7)	 ;  D.3082,
-	brne .L101	 ; ,
-.L102:
+	lds r24,network_input_ready	 ;  D.3177, network_input_ready
+	tst r24	 ;  D.3177
+	breq .L124	 ; ,
+	lds r24,jungle_loading	 ;  D.3177, jungle_loading
+	cpse r24,__zero_reg__	 ;  D.3177,
+	rjmp .L126	 ; 
+	lds r25,network_phase	 ;  D.3178, network_phase
+	cpi r25,lo8(6)	 ;  D.3178,
+	breq .L125	 ; ,
+	lds r25,network_phase	 ;  D.3178, network_phase
+	cpi r25,lo8(7)	 ;  D.3178,
+	brne .L124	 ; ,
+.L125:
 	lds r22,pads+1	 ; , pads
 	lds r24,pads	 ; , pads
 	call JungleGameTickPair	 ; 
@@ -868,26 +997,26 @@ NetworkTick:
 	lds r25,completed+1	 ;  completed, completed
 	lds r26,completed+2	 ;  completed, completed
 	lds r27,completed+3	 ;  completed, completed
-	adiw r24,1	 ;  D.3083,
-	adc r26,__zero_reg__	 ;  D.3083
-	adc r27,__zero_reg__	 ;  D.3083
-	sts completed,r24	 ;  completed, D.3083
-	sts completed+1,r25	 ;  completed, D.3083
-	sts completed+2,r26	 ;  completed, D.3083
-	sts completed+3,r27	 ;  completed, D.3083
+	adiw r24,1	 ;  D.3179,
+	adc r26,__zero_reg__	 ;  D.3179
+	adc r27,__zero_reg__	 ;  D.3179
+	sts completed,r24	 ;  completed, D.3179
+	sts completed+1,r25	 ;  completed, D.3179
+	sts completed+2,r26	 ;  completed, D.3179
+	sts completed+3,r27	 ;  completed, D.3179
 	sts network_input_ready,__zero_reg__	 ;  network_input_ready,
 	ldi r24,lo8(1)	 ;  tmp54,
 	sts network_step_done,r24	 ;  network_step_done, tmp54
 /* #APP */
- ;  69 "/home/datastream/dev/uzebox-master/demos/Contra/src/net/network.c" 1
+ ;  101 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/net/network.c" 1
 	.global NetworkStepDone
 NetworkStepDone:
  ;  0 "" 2
 /* #NOAPP */
 	ret
-.L103:
-	ldi r24,0	 ;  D.3081
-.L101:
+.L126:
+	ldi r24,0	 ;  D.3177
+.L124:
 	ret
 	.size	NetworkTick, .-NetworkTick
 	.section	.text.NetworkPoll,"ax",@progbits
@@ -898,29 +1027,29 @@ NetworkPoll:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	lds r24,network_phase	 ;  D.3086, network_phase
-	cpi r24,lo8(2)	 ;  D.3086,
-	brlo .L110	 ; ,
-	lds r24,network_phase	 ;  D.3086, network_phase
-	cpi r24,lo8(8)	 ;  D.3086,
-	brsh .L110	 ; ,
-	lds r24,network_step_done	 ;  D.3086, network_step_done
-	cpse r24,__zero_reg__	 ;  D.3086,
-	rjmp .L112	 ; 
-	lds r24,network_poll_due	 ;  D.3086, network_poll_due
-	cpse r24,__zero_reg__	 ;  D.3086,
-	rjmp .L112	 ; 
-	lds r25,un_uart+42	 ;  D.3086, un_uart.rx_head
-	lds r24,un_uart+43	 ;  D.3086, un_uart.rx_tail
-	cpse r25,r24	 ;  D.3086, D.3086
-	rjmp .L112	 ; 
+	lds r24,network_phase	 ;  D.3182, network_phase
+	cpi r24,lo8(2)	 ;  D.3182,
+	brlo .L133	 ; ,
+	lds r24,network_phase	 ;  D.3182, network_phase
+	cpi r24,lo8(8)	 ;  D.3182,
+	brsh .L133	 ; ,
+	lds r24,network_step_done	 ;  D.3182, network_step_done
+	cpse r24,__zero_reg__	 ;  D.3182,
+	rjmp .L135	 ; 
+	lds r24,network_poll_due	 ;  D.3182, network_poll_due
+	cpse r24,__zero_reg__	 ;  D.3182,
+	rjmp .L135	 ; 
+	lds r25,un_uart+42	 ;  D.3182, un_uart.rx_head
+	lds r24,un_uart+43	 ;  D.3182, un_uart.rx_tail
+	cpse r25,r24	 ;  D.3182, D.3182
+	rjmp .L135	 ; 
 	lds r24,un_uart+40	 ;  un_uart.serial.length, un_uart.serial.length
 	tst r24	 ;  un_uart.serial.length
-	breq .L110	 ; ,
-.L112:
+	breq .L133	 ; ,
+.L135:
 	sts network_poll_due,__zero_reg__	 ;  network_poll_due,
 	jmp network_pump	 ; 
-.L110:
+.L133:
 	ret
 	.size	NetworkPoll, .-NetworkPoll
 	.section	.text.NetworkClose,"ax",@progbits
@@ -939,30 +1068,30 @@ NetworkClose:
 	sts network_pause_rx,__zero_reg__	 ;  network_pause_rx,
 	ldi r28,0	 ;  f
 	ldi r29,0	 ;  result
-.L117:
-	lds r24,un_uart+34	 ;  D.3096, un_uart.serial.phase
-	cpi r24,lo8(6)	 ;  D.3096,
-	brne .L123	 ; ,
+.L140:
+	lds r24,un_uart+34	 ;  D.3192, un_uart.serial.phase
+	cpi r24,lo8(6)	 ;  D.3192,
+	brne .L146	 ; ,
 	ldi r20,lo8(32)	 ; ,
 	ldi r22,0	 ; 
 	ldi r23,0	 ; 
 	ldi r24,lo8(un_uart)	 ; ,
 	ldi r25,hi8(un_uart)	 ; ,
 	call um_poll	 ; 
-.L118:
-	lds r25,un_uart+43	 ;  D.3096, un_uart.rx_tail
-	lds r24,un_uart+42	 ;  D.3096, un_uart.rx_head
-	cp r25,r24	 ;  D.3096, D.3096
-	breq .L133	 ; ,
+.L141:
+	lds r25,un_uart+43	 ;  D.3192, un_uart.rx_tail
+	lds r24,un_uart+42	 ;  D.3192, un_uart.rx_head
+	cp r25,r24	 ;  D.3192, D.3192
+	breq .L156	 ; ,
 	call um_uart_read	 ; 
 	cpi r24,lo8(2)	 ; ,
-	brne .L118	 ; ,
+	brne .L141	 ; ,
 	lds r29,un_uart+1	 ;  result, un_uart.serial.rx.data
-	rjmp .L118	 ; 
-.L133:
+	rjmp .L141	 ; 
+.L156:
 	cpi r29,lo8(2)	 ;  result,
-	brne .L121	 ; ,
-.L123:
+	brne .L144	 ; ,
+.L146:
 	sts 193,__zero_reg__	 ;  MEM[(volatile uint8_t *)193B],
 	ldi r24,lo8(un_uart)	 ; ,
 	ldi r25,hi8(un_uart)	 ; ,
@@ -974,31 +1103,31 @@ NetworkClose:
 	pop r29	 ; 
 	pop r28	 ; 
 	ret
-.L121:
+.L144:
 	lds r24,un_uart+40	 ;  un_uart.serial.length, un_uart.serial.length
 	cpi r29,lo8(1)	 ;  result,
-	brne .L122	 ; ,
+	brne .L145	 ; ,
 	cpse r24,__zero_reg__	 ;  un_uart.serial.length,
-	rjmp .L124	 ; 
-	rjmp .L123	 ; 
-.L122:
+	rjmp .L147	 ; 
+	rjmp .L146	 ; 
+.L145:
 	cpse r24,__zero_reg__	 ;  un_uart.serial.length,
-	rjmp .L124	 ; 
-	mov r24,r28	 ;  D.3095, f
-	andi r24,lo8(7)	 ;  D.3095,
-	brne .L124	 ; ,
+	rjmp .L147	 ; 
+	mov r24,r28	 ;  D.3191, f
+	andi r24,lo8(7)	 ;  D.3191,
+	brne .L147	 ; ,
 	ldi r22,lo8(un_uart+86)	 ; ,
 	ldi r23,hi8(un_uart+86)	 ; ,
 	ldi r24,lo8(un_uart)	 ; ,
 	ldi r25,hi8(un_uart)	 ; ,
 	call um_cancel	 ; 
-.L124:
+.L147:
 	call UzenetPlatformWaitFrame	 ; 
 	subi r28,lo8(-(1))	 ;  f,
 	cpi r28,lo8(-46)	 ;  f,
 	breq .+2	 ; 
-	rjmp .L117	 ; 
-	rjmp .L123	 ; 
+	rjmp .L140	 ; 
+	rjmp .L146	 ; 
 	.size	NetworkClose, .-NetworkClose
 	.section	.bss.check_hash,"aw",@nobits
 	.type	check_hash, @object

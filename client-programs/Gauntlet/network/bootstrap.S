@@ -17,30 +17,30 @@ Bootstrap:
     /* Overall 5000 ms timeout against gn_last_reply (s240_workspace+1885). */
     lds r16,s240_workspace+1885
     lds r17,s240_workspace+1886
-    movw r24,r14
     sub r24,r16
     sbc r25,r17
-    cpi r24,lo8(5001)
-    ldi r18,hi8(5001)
-    cpc r25,r18
+    cpi r25,20                  /* ~5120 ms overall timeout */
     brlo .Lboot_dispatch
-.Lboot_fail:
-    ldi r24,1
-    call Fail
-    rjmp .Lboot_done
-.Lboot_dispatch:
-    ldd r18,Y+38                /* net_boot = serial.tag */
-    tst r18
-    brne .Lboot_nonzero
-    /* Stage 0: wait 1000 ms after reset release, then start PA7 entry at 9600. */
-    ldd r16,Y+32                /* net_since = serial.since */
+    rjmp .Lboot_fail
+.Lboot_done:
+    in r28,_SFR_IO_ADDR(SPL)
+    in r29,_SFR_IO_ADDR(SPH)
+    ldi r30,7
+    jmp __epilogue_restores__+22
+.Lboot_elapsed:
+    ldd r16,Y+32
     ldd r17,Y+33
     movw r24,r14
     sub r24,r16
     sbc r25,r17
-    cpi r24,lo8(1000)
-    ldi r18,hi8(1000)
-    cpc r25,r18
+    ret
+.Lboot_dispatch:
+    ldd r18,Y+38                /* net_boot = serial.tag */
+    tst r18
+    brne .Lboot_nonzero
+    /* Stage 0: wait ~1024 ms after reset release, then start PA7 entry at 9600. */
+    rcall .Lboot_elapsed
+    cpi r25,4
     brlo .Lboot_done
     movw r24,r28
     movw r22,r14
@@ -50,18 +50,16 @@ Bootstrap:
     ldi r18,1
     std Y+38,r18
     rjmp .Lboot_done
+.Lboot_pause:
+    movw r24,r28
+    clr r22
+    jmp um_flow
 .Lboot_nonzero:
     cpi r18,3
     brne .Lboot_pump
     /* Stage 3: hold flow paused for 34 ms, switch UART to 115200, enter N_ENTRY. */
-    movw r24,r28
-    clr r22
-    call um_flow
-    ldd r16,Y+32
-    ldd r17,Y+33
-    movw r24,r14
-    sub r24,r16
-    sbc r25,r17
+    rcall .Lboot_pause
+    rcall .Lboot_elapsed
     cpi r24,34
     cpc r25,r1
     brlo .Lboot_done
@@ -102,61 +100,48 @@ Bootstrap:
     ld r18,Y                    /* serial.rx.data[0] */
     cpi r18,0x89                /* UN_SET_BAUD_REPLY */
     brne .Lboot_fail
-    movw r24,r28
-    clr r22
-    call um_flow
+    rcall .Lboot_pause
     ldi r18,3
+.Lboot_mark:
     std Y+38,r18
     std Y+32,r14
     std Y+33,r15
     rjmp .Lboot_done
+.Lboot_fail:
+    ldi r24,1
+    call Fail
+    rjmp .Lboot_done
 .Lboot_next:
     dec r16
     brne .Lboot_loop
+    ldd r18,Y+40                /* serial.length */
+    tst r18
+    brne .Lboot_done_far
     ldd r18,Y+39                /* serial.pending */
     tst r18
     breq .Lboot_check_ready
-    ldd r18,Y+40                /* serial.length */
-    tst r18
-    brne .Lboot_done
-    ldd r16,Y+32
-    ldd r17,Y+33
-    movw r24,r14
-    sub r24,r16
-    sbc r25,r17
-    cpi r24,250
-    cpc r25,r1
-    brlo .Lboot_done
-    std Y+39,r1                 /* clear pending before re-sending */
+    rcall .Lboot_elapsed
+    tst r25
+    breq .Lboot_done_far        /* ~256 ms retry interval */
+    std Y+39,r1
     rjmp .Lboot_send_baud
+.Lboot_done_far:
+    rjmp .Lboot_done
 .Lboot_check_ready:
-    ldd r18,Y+38
-    cpi r18,1
-    brne .Lboot_done
     ldd r18,Y+34                /* serial.phase */
     cpi r18,6                   /* UM_READY */
-    brne .Lboot_done
-    ldd r18,Y+40                /* serial.length */
-    tst r18
-    brne .Lboot_done
+    brne .Lboot_done_far
 .Lboot_send_baud:
     movw r24,r28                /* s = &serial */
     movw r22,r28                /* body = serial.rx.data */
-    ldi r18,0x00                /* 115200 = 0x0001c200 */
+    clr r18                     /* 115200 = 0x0001c200 */
     ldi r19,0xc2
     ldi r20,0x01
     clr r21
     call um_set_baud
     tst r24
-    breq .Lboot_done
+    breq .Lboot_done_far
     ldi r18,2
-    std Y+38,r18
-    std Y+32,r14
-    std Y+33,r15
-.Lboot_done:
-    in r28,_SFR_IO_ADDR(SPL)
-    in r29,_SFR_IO_ADDR(SPH)
-    ldi r30,7
-    jmp __epilogue_restores__+22
+    rjmp .Lboot_mark
 .size Bootstrap,.-Bootstrap
 #endif

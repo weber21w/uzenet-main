@@ -60,8 +60,8 @@
     "src/gameplay.h": "04f31aefdb91815ddcd8209daaac469a3988eaec921f4d13af93aae736dbc4bf",
     "src/net/network.h": "83bf901aa75103ff017c9e0cc16eb6f7eb883c0ab0f41b03b8a75fcfb2edead6",
     "src/net/shared/un_uart_avr.h": "3be7ebcec513e91d882dcd7c7c85063d8574ad60c8948bfc12593b6061a3c293",
-    "src/net/shared/un_minimal.h": "cd17aeb8c9dd42a456531bac0850d4a672584f57ec14e5c59fd6cc11779f5a95",
-    "src/net/shared/uzenet_boot_client.h": "42216a69cae318fcb4b5e01aebbc6b93a6224197dbfddce0fac7f53ed241290f",
+    "src/net/shared/un_minimal.h": "bc37d6f20d30d5e77ab5f0a74429aa0754fc9ec6ddc8a9f0ce0c44d31ed833ec",
+    "src/net/shared/uzenet_boot_client.h": "dee49ad59ec4f9a7b966649b09f5b98f2a811575ef3fd221ad02900ccdfe18f7",
     "src/audio/2a03.h": "73abe3a36cfad40622366a59c785918796f5b9462cb5b68c1eb4d40cb54b33a2",
     "src/font.h": "44779bc68480a9f216f3e8b81860d275b86d1bd981f55e09660be73c19db13f3"
   },

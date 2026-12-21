@@ -4,7 +4,7 @@ __SP_L__ = 0x3d
 __SREG__ = 0x3f
 __tmp_reg__ = 0
 __zero_reg__ = 1
-	.stabs	"./",100,0,2,.Ltext0
+	.stabs	"./default/",100,0,2,.Ltext0
 	.stabs	"./src/audio/apu_full.c",100,0,2,.Ltext0
 	.text
 .Ltext0:
@@ -319,7 +319,7 @@ refresh:
 	subi r30,lo8(-(d.2294))
 	sbci r31,hi8(-(d.2294))
 /* #APP */
- ;  68 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  68 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -344,7 +344,7 @@ refresh:
 	subi r30,lo8(-(d.2294))
 	sbci r31,hi8(-(d.2294))
 /* #APP */
- ;  68 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  68 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -440,7 +440,7 @@ refresh:
 	subi r30,lo8(-(noise_amp))
 	sbci r31,hi8(-(noise_amp))
 /* #APP */
- ;  75 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  75 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -552,7 +552,7 @@ pulse_step:
 .LM47:
 	in r24,__SREG__
 /* #APP */
- ;  50 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  50 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	cli
  ;  0 "" 2
 /* #NOAPP */
@@ -585,7 +585,7 @@ pulse_step:
 .LM50:
 	in r24,__SREG__
 /* #APP */
- ;  50 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  50 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	cli
  ;  0 "" 2
 /* #NOAPP */
@@ -684,7 +684,7 @@ ApuFrameTick:
 .L55:
 	movw r30,r12
 /* #APP */
- ;  111 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  111 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r18, Z+
 	lpm r19, Z
 	
@@ -697,7 +697,7 @@ ApuFrameTick:
 .LBB76:
 	movw r30,r10
 /* #APP */
- ;  111 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  111 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r18, Z+
 	lpm r19, Z
 	
@@ -710,7 +710,7 @@ ApuFrameTick:
 .LBB77:
 	movw r30,r8
 /* #APP */
- ;  111 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  111 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r18, Z+
 	lpm r19, Z
 	
@@ -744,7 +744,7 @@ ApuFrameTick:
 	subi r30,lo8(-(steps))
 	sbci r31,hi8(-(steps))
 /* #APP */
- ;  112 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  112 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r14, Z+
 	lpm r15, Z
 	
@@ -1306,7 +1306,7 @@ ApuWrite:
 	subi r30,lo8(-(lengths))
 	sbci r31,hi8(-(lengths))
 /* #APP */
- ;  147 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  147 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -1410,7 +1410,7 @@ ApuWrite:
 .LM113:
 	in r24,__SREG__
 /* #APP */
- ;  50 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  50 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	cli
  ;  0 "" 2
 /* #NOAPP */
@@ -1471,7 +1471,7 @@ ApuWrite:
 .LM118:
 	in r24,__SREG__
 /* #APP */
- ;  50 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  50 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	cli
  ;  0 "" 2
 /* #NOAPP */
@@ -1496,7 +1496,7 @@ ApuWrite:
 	subi r30,lo8(-(lengths))
 	sbci r31,hi8(-(lengths))
 /* #APP */
- ;  157 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  157 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -1529,7 +1529,7 @@ ApuWrite:
 	subi r30,lo8(-(noise_reload))
 	sbci r31,hi8(-(noise_reload))
 /* #APP */
- ;  161 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  161 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2
@@ -1574,7 +1574,7 @@ ApuWrite:
 	subi r30,lo8(-(lengths))
 	sbci r31,hi8(-(lengths))
 /* #APP */
- ;  165 "/home/datastream/dev/uzebox-master/demos/Contra/split/src/audio/apu_full.c" 1
+ ;  165 "/home/datastream/dev/uzenet-main/client-programs/Contra/src/audio/apu_full.c" 1
 	lpm r30, Z
 	
  ;  0 "" 2

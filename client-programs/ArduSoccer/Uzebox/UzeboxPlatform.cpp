@@ -63,6 +63,9 @@ void UzeboxPlatform::message(const char* title,const char* detail) {
     engine.renderer.drawText(smallFont,PSTR("START SELECT: EXIT"),8,50,1);
     Display();
 }
+static const char* netErrText(uint8_t e) {
+    return e==1?PSTR("E1 CHECK ESP"):e==2?PSTR("E2 PROTO ERR"):e==3?PSTR("E3 TIMEOUT"):PSTR("E4 ROOM ERR");
+}
 void UzeboxPlatform::showError(const char* title,const char* detail) {
     engine.returnToMenu();
     message(title,detail);
@@ -122,8 +125,7 @@ bool UzeboxPlatform::update() {
         if(mode==OnlineFour) {
             SoccerNet_Service();
             if(SoccerNet_Status()==SOCCER_NET_ERROR) {
-                uint8_t error=SoccerNet_Error();
-                showError(PSTR("UZENET ERROR"),error==SOCCER_NET_ERR_MODULE?PSTR("CHECK ESP FIRMWARE"):PSTR("CONNECTION FAILED"));
+                showError(PSTR("UZENET ERROR"),netErrText(SoccerNet_Error()));
                 return false;
             }
             if(SoccerNet_Status()!=SOCCER_NET_MATCHED)return false;
@@ -164,7 +166,7 @@ bool UzeboxPlatform::update() {
         uint16_t frames[4];
         if(!SoccerNet_Exchange(values[0],frames)) {
             if(SoccerNet_Status()==SOCCER_NET_ERROR) {
-                showError(PSTR("MATCH DISCONNECTED"),SoccerNet_Error()==SOCCER_NET_ERR_TIMEOUT?PSTR("INPUT TIMEOUT"):PSTR("ROOM CONNECTION LOST"));
+                showError(PSTR("MATCH LOST"),netErrText(SoccerNet_Error()));
             }
             waiting(now);return false;
         }

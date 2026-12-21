@@ -576,6 +576,18 @@ static void text_row(u8 y,u8 top,const char *text,u8 selected){
             work[(x+dx)/2]|=(x+dx)&1?14:224;
     }
 }
+static void err_row(u8 y,u8 top,u8 code){
+    if(y<top || y>=top+7)return;
+    u8 row=y-top,x=8;
+    u8 buf[6]={'E','R','R',' ',(u8)('0'+(code/10u)%10u),(u8)('0'+code%10u)};
+    for(u8 i=0;i<6;i++,x+=6){
+        u8 ch=buf[i];
+        u8 glyph=ch>='A'&&ch<='Z'?ch-'A':(ch>='0'&&ch<='9'?ch-'0'+26:255);
+        if(glyph==255)continue;
+        for(u8 dx=0;dx<5;dx++)if(pgm_read_byte(menu_font+glyph*5+dx)&(1<<row))
+            work[(x+dx)/2]|=(x+dx)&1?14:224;
+    }
+}
 static void menu_draw(void){
     /* Menu rows use the same packed SPI framebuffer and scene palette. */
     for(u8 y=0;y<112;y++){
@@ -591,6 +603,7 @@ static void menu_draw(void){
         }else if(network_error){
             text_row(y,32,PSTR("NETWORK STOPPED"),0);
             text_row(y,48,PSTR("CHECK UNTOOL LINK"),0);
+            err_row(y,64,network_error);
             text_row(y,80,PSTR("START TO RETURN"),0);
         }else{
             text_row(y,32,PSTR("ONE PLAYER"),menu_choice==0);

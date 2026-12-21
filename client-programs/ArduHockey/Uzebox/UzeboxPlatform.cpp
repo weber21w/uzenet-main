@@ -123,7 +123,10 @@ bool UzeboxPlatform::update() {
             SoccerNet_Service();
             if(SoccerNet_Status()==SOCCER_NET_ERROR) {
                 uint8_t error=SoccerNet_Error();
-                showError(PSTR("UZENET ERROR"),error==SOCCER_NET_ERR_MODULE?PSTR("CHECK ESP FIRMWARE"):PSTR("CONNECTION FAILED"));
+                showError(PSTR("UZENET ERROR"),
+                    error==SOCCER_NET_ERR_MODULE?PSTR("E1 CHECK ESP"):
+                    error==SOCCER_NET_ERR_PROTOCOL?PSTR("E2 PROTO ERROR"):
+                    error==SOCCER_NET_ERR_TIMEOUT?PSTR("E3 TIMEOUT"):PSTR("E4 ROOM ERROR"));
                 return false;
             }
             if(SoccerNet_Status()!=SOCCER_NET_MATCHED)return false;
@@ -164,7 +167,11 @@ bool UzeboxPlatform::update() {
         uint16_t frames[4];
         if(!SoccerNet_Exchange(values[0],frames)) {
             if(SoccerNet_Status()==SOCCER_NET_ERROR) {
-                showError(PSTR("MATCH DISCONNECTED"),SoccerNet_Error()==SOCCER_NET_ERR_TIMEOUT?PSTR("INPUT TIMEOUT"):PSTR("ROOM CONNECTION LOST"));
+                uint8_t error=SoccerNet_Error();
+                showError(PSTR("MATCH DISCONNECTED"),
+                    error==SOCCER_NET_ERR_MODULE?PSTR("E1 MODULE FAULT"):
+                    error==SOCCER_NET_ERR_PROTOCOL?PSTR("E2 PROTO ERROR"):
+                    error==SOCCER_NET_ERR_TIMEOUT?PSTR("E3 INPUT TIMEOUT"):PSTR("E4 ROOM LOST"));
             }
             waiting(now);return false;
         }

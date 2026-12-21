@@ -13,6 +13,7 @@ void AX_NetworkLoaded(void);
 void AX_NetworkStep(AX_Match *m,u16 joy);
 void AX_NetworkClose(void);
 u8 AX_NetworkPhase(void);
+u8 AX_NetworkError(void);
 u8 AX_NetworkWaiting(void);
 u32 AX_NetworkSeed(void);
 /* Valid in ROOM only, before AX_NetworkLoaded reuses the scratch packet. */

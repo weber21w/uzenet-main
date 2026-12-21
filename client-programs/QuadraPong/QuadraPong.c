@@ -335,8 +335,10 @@ static __attribute__((unused)) u8 RestoreState(u16 tick){
 static u16 MenuPad(void){return Controls_Menu();}
 static u8 Pressed(u16 p,u16 old,u16 key){return (p&key)&&!(old&key);}
 static void TextScreen(void){playing=0;HideSprites();WaitVsync(1);Sound_Field();ClearVram();SetTileTable(tile_data);}
-static void Message(PGM_P message){
-    TextScreen();Print(2,9,message);Print(2,13,PSTR("START / CLICK TO RETURN"));
+static void Message(PGM_P message,u8 code){
+    TextScreen();Print(2,9,message);
+    if(code){Print(2,11,PSTR("ERR "));PrintByte(8,11,code,1);}
+    Print(2,13,PSTR("START / CLICK TO RETURN"));
     while(MenuPad()&BTN_START){WaitVsync(1);Sound_Field();}
     while(!(MenuPad()&BTN_START)){WaitVsync(1);Sound_Field();}
 }
@@ -371,7 +373,7 @@ static u8 NetGame(u8 count){
     /* SD initialization borrows inactive sprite scratch, then SPI RAM holds
      * the rollback ring. It never opens or requires a separate SD data file. */
     if(mmc_init(ram_tiles) || !SpiRamInit()){
-        Message(PSTR("SD / SPI RAM REQUIRED"));return 0;
+        Message(PSTR("SD / SPI RAM REQUIRED"),0);return 0;
     }
     Uzenet_Begin(count);net_game=1;
     while(Uzenet_Phase()!=QN_ROOM && Uzenet_Phase()!=QN_FAILED){
@@ -379,7 +381,7 @@ static u8 NetGame(u8 count){
     }
     if(Uzenet_Phase()!=QN_ROOM){
         u8 error=Uzenet_Error();Uzenet_Close();net_game=0;
-        if(error)Message(PSTR("NETWORK CONNECTION FAILED"));return 0;
+        if(error)Message(PSTR("NETWORK CONNECTION FAILED"),error);return 0;
     }
     for(u8 p=0;p<4;p++)players[p].type=TYPE_NETWORK;
     lives=11;return 1;
@@ -447,7 +449,7 @@ int main(void){
         }
         playing=0;
         if(net_game){Uzenet_Close();net_game=0;}
-        if(stopped)Message(PSTR("MATCH ENDED"));
+        if(stopped)Message(PSTR("MATCH ENDED"),0);
         else{TextScreen();if(winner_player==255)Print(12,9,PSTR("DRAW"));else{Print(8,9,PSTR("WINNER: PLAYER"));PrintByte(23,9,winner_player+1,1);}
             Print(3,13,PSTR("START / CLICK FOR NEW MATCH"));
             while(MenuPad()&BTN_START){WaitVsync(1);Sound_Field();}while(!(MenuPad()&BTN_START)){WaitVsync(1);Sound_Field();}

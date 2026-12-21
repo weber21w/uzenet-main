@@ -76,7 +76,7 @@ void MoleVsLobby(uint8_t phase){
  load(MOLE_VS_UI_SCENE);text(3,2,PSTR("MOLE MANIA VS"));text(6,4,PSTR("UZENET"));
  if(phase==MOLE_NET_ENTER)text(1,8,PSTR("CONNECTING MODULE"));
  else if(phase==MOLE_NET_MATCH)text(1,8,PSTR("WAITING FOR PLAYER"));
- else if(phase==MOLE_NET_ERROR){text(3,8,PSTR("LINK INTERRUPTED"));text(1,10,PSTR("CHECK UZENET MODULE"));}
+ else if(phase==MOLE_NET_ERROR){text(3,8,PSTR("LINK INTERRUPTED"));text(1,10,PSTR("CHECK UZENET MODULE"));text(6,12,PSTR("ERR "));number(10,12,MoleNetError());}
  else if(phase==MOLE_NET_ENDING)text(4,8,PSTR("ENDING MATCH"));
  else text(2,8,PSTR("CONNECTING PLAYER"));
  text(4,15,PSTR("B TO RETURN"));

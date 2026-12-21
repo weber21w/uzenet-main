@@ -1464,6 +1464,10 @@ void AX_RenderNetworkStatus(u8 phase)
 	AX_DrawText(11u,9u,"UZENET");
 	AX_DrawText(5u,12u,phase==AX_NETWORK_ERROR?"CONNECTION STOPPED":
 	            (phase==AX_NETWORK_ENTER?"ENTERING FIRMWARE":"WAITING FOR PLAYER"));
+	if(phase==AX_NETWORK_ERROR) {
+		AX_DrawText(10u,14u,"ERR");
+		AX_DrawTwoDigits(14u,14u,AX_NetworkError());
+	}
 	AX_DrawText(5u,17u,"B CANCEL");
 	ax_title_drawn=2u;ax_title_sel_cache=phase;
 }

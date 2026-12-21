@@ -21,7 +21,11 @@ def uze(program,title):
 
 
 def build(flags):
-    kernel=ROOT.parents[1]/'kernel'
+    import os
+    from pathlib import Path
+    kernel=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))/'kernel'
+    if not (kernel/'videoMode3/videoMode3core.s').exists():
+        kernel=Path.home()/'dev/uzebox-master/kernel'
     # Keep the shared kernel untouched. Balance the added loads/branches with
     # its existing waits so the first HSYNC and active pixels remain aligned.
     core=(kernel/'videoMode3/videoMode3core.s').read_text()

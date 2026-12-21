@@ -25,12 +25,12 @@ static struct {
     uint8_t request[25],pads[4];
     uint32_t seed;
     uint16_t sent_at,last_peer;
-    uint8_t phase,op,seat,ready,have_pad,check_due,upload,uploaded;
+    uint8_t phase,op,error,seat,ready,have_pad,check_due,upload,uploaded;
     uint16_t preview[4];
     uint8_t preview_count,preview_prefix,preview_latched;
 } net;
 static uint16_t now(void) { return (uint16_t)(GetVsyncCounter()*17u); }
-static void fail(void) { um_flow(&net.serial,0);net.phase=MOLE_NET_ERROR; }
+static void fail(uint8_t err) { um_flow(&net.serial,0);net.error=err;net.phase=MOLE_NET_ERROR; }
 uint8_t um_write(uint8_t byte) { return UartSendChar(byte)==0; }
 static uint8_t request(uint8_t op,const uint8_t *args,uint8_t count) {
     if(net.serial.pending || net.serial.length) return 0;
@@ -53,6 +53,7 @@ void MoleNetBegin(void) {
 }
 
 uint8_t MoleNetPhase(void) { return net.phase; }
+uint8_t MoleNetError(void) { return net.error; }
 uint8_t MoleNetSeat(void) { return net.seat; }
 uint32_t MoleNetSeed(void) { return net.seed; }
 uint8_t MoleNetPreviewCount(void) { return net.preview_count; }
@@ -63,29 +64,31 @@ static void accept(uint8_t length) {
         if(v[0]==UN_SET_BAUD_REPLY && length==6u) {
             net.op=3u;net.sent_at=now();um_flow(&net.serial,0);return;
         }
-        fail();return;
+        fail(2);return;
     }
     /* The peer may finish END while our exit barrier reply is still pending.
      * Protocol error 9 means acknowledged, normal session termination. */
     if(net.phase==MOLE_NET_ENDING && length==4 && v[0]==UM_REPLY && v[2]==UM_ERROR && v[3]==9){
         net.phase=MOLE_NET_FINISHED;net.op=0;return;
     }
-    if(length<3 || v[0]!=UM_REPLY || (v[2]&(UM_ERROR|UM_REPAIR)) || (v[2] && v[2]!=UM_OK)) {fail();return;}
+    if(length<3 || v[0]!=UM_REPLY || (v[2]&(UM_ERROR|UM_REPAIR)) || (v[2] && v[2]!=UM_OK)) {
+        fail((length>=4 && v[0]==UM_REPLY && (v[2]&UM_ERROR) && v[3]) ? v[3] : 4);return;
+    }
     if(!v[2]) {net.op=0;return;} /* WAIT needs a fresh tag, never replay its cached response. */
     if(net.op==UM_START || net.op==UM_POLL) {
-        if(length!=10 || (v[3]!=1 && v[3]!=2) || v[4]!=3 || v[5]!=2) {fail();return;}
+        if(length!=10 || (v[3]!=1 && v[3]!=2) || v[4]!=3 || v[5]!=2) {fail(5);return;}
         net.seat=v[3]-1;memcpy(&net.seed,v+6,4);net.phase=MOLE_NET_FENCE;
     } else if(net.op==UM_BARRIER) {
-        if(length!=3) {fail();return;}
+        if(length!=3) {fail(5);return;}
         if(net.phase==MOLE_NET_ENDING)net.ready=1;else net.phase=MOLE_NET_PLAY;
     } else if(net.op==UM_EXCHANGE) {
-        if(length!=7 || net.have_pad) {fail();return;}
+        if(length!=7 || net.have_pad) {fail(5);return;}
         memcpy(net.pads,v+3,4);net.have_pad=1;
     } else if(net.op==UM_END) {
-        if(length!=3) {fail();return;}net.phase=MOLE_NET_FINISHED;
+        if(length!=3) {fail(5);return;}net.phase=MOLE_NET_FINISHED;
     } else if(net.op==UM_CHECK) {
-        if(length!=3) {fail();return;}net.check_due=0;
-    } else {fail();return;}
+        if(length!=3) {fail(5);return;}net.check_due=0;
+    } else {fail(5);return;}
     net.last_peer=now();net.op=0;
 }
 void MoleNetPoll(void) {
@@ -99,7 +102,7 @@ void MoleNetPoll(void) {
         return;
     }
     um_flow(&net.serial,(uint8_t)(63u-UartUnreadCount()));um_poll(&net.serial,time,32);
-    if(net.serial.phase==UM_FAULT) {fail();return;}
+    if(net.serial.phase==UM_FAULT) {fail(1);return;}
     uint8_t budget=64;
     while(budget-- && !IsUartRxBufferEmpty()) {
         int16_t b=UartReadChar();if(b<0) break;
@@ -109,7 +112,7 @@ void MoleNetPoll(void) {
     um_flow(&net.serial,(uint8_t)(net.phase==MOLE_NET_ENTER && net.op==3u ? 0u : (63u-UartUnreadCount())));
     if(net.serial.pending) {
         /* Matching may wait indefinitely; gameplay never advances on a lost peer. */
-        if(net.phase!=MOLE_NET_MATCH && (uint16_t)(time-net.sent_at)>5000u) {fail();return;}
+        if(net.phase!=MOLE_NET_MATCH && (uint16_t)(time-net.sent_at)>5000u) {fail(3);return;}
         if((uint16_t)(time-net.serial.since)>=250 && um_retry(&net.serial))net.serial.since=time;
         return;
     }
@@ -145,7 +148,7 @@ uint8_t MoleNetTake(uint16_t pads[2]) {
 void MoleNetSend(uint16_t pad) {
     if(net.phase!=MOLE_NET_PLAY || net.have_pad || net.check_due)return;
     if(net.preview_latched)pad=net.preview[net.preview_count-1];
-    else if(net.preview_count==4){fail();return;}
+    else if(net.preview_count==4){fail(6);return;}
     if(request(UM_EXCHANGE,(const uint8_t *)&pad,2) && !net.preview_latched){
         net.preview[net.preview_count++]=pad;net.preview_latched=1;
     }

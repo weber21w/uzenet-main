@@ -13,7 +13,7 @@ TAS_COMPAT ?= 0
 # Normal cartridges offer Uzenet explicitly in the player-count menu.
 UZENET ?= $(if $(filter 1,$(TAS_COMPAT)),0,1)
 LINK_CABLE ?= 0
-UZENET_FW ?= C:/uzenet-master/custom-firmware
+UZENET_FW ?= ../../../custom-firmware
 OPTIONS += -DGAUNTLET_UZENET=$(UZENET)
 OPTIONS += -DGAUNTLET_LINK_CABLE=$(LINK_CABLE)
 LOCAL_PREVIEW ?= $(if $(filter 1,$(TAS_COMPAT)),0,1)

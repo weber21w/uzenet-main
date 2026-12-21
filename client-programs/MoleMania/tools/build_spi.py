@@ -13,7 +13,9 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "default/spi"
-KERNEL = ROOT.parents[1] / "kernel"
+KERNEL = Path(os.environ.get("UZEBOX_ROOT", str(ROOT.parents[1]))) / "kernel"
+if not (KERNEL / "uzeboxCore.c").exists():
+    KERNEL = Path.home() / "dev/uzebox-master/kernel"
 
 
 def toolchain(directory=None):
@@ -51,7 +53,7 @@ def build(directory=None):
              "-DPF_USE_LSEEK=1", "-DMOLE_SPI_VIDEO=1", "-DMOLE_UZENET=1",
              "-DUART=2", "-DUART_RX_BUFFER_SIZE=64", "-DUART_TX_BUFFER_SIZE=8", "-I"+(ROOT/"net").as_posix()]
     sources = [KERNEL / name for name in ("uzeboxVideoEngineCore.s", "uzeboxCore.c", "uzeboxVideoEngine.c",
-               "uzeboxSoundEngineCore.s", "uzeboxSoundEngine.c", "spiram.S", "petitfatfs/pff.c", "petitfatfs/diskio.c")]
+               "uzeboxSoundEngineCore.s", "uzeboxSoundEngine.c", "spiram.s", "petitfatfs/pff.c", "petitfatfs/diskio.c")]
     flags.append('-DMOLE_ROM_BUILD='+str(metadata['build']))
     sources += [ROOT / name for name in ("spi_video/mole_video.c", "spi_video/error_screen.c", "spi_video/compositor.s", "vs_game.c", "vs_view.c", "vs_audio.c", "net/mole_network.c", "net/mole_uart.c", "net/un_minimal_avr.S", "MoleMania.c")]
     objects = []

@@ -24,54 +24,57 @@ def tool(name):
         return str(candidate)
     return shutil.which(name) or str(ATMEL / (name + ".exe"))
 
-def build():
+def build(skip_extract=False):
     BUILD.mkdir(parents=True, exist_ok=True)
-    from extract_game import extract
-    extract()
-    from check_sea_coast_source import check as check_sea_coast
-    check_sea_coast()
-    from check_western_clearing_source import check as check_western_clearing
-    check_western_clearing()
-    from check_southern_routes_source import check as check_southern_routes
-    check_southern_routes()
-    from check_fly_source import check as check_fly
-    check_fly()
-    from check_loot_source import check as check_loot
-    check_loot()
-    from check_hitboxes_source import check as check_hitboxes
-    check_hitboxes()
-    from check_statue_source import check as check_statues
-    check_statues()
-    from check_forest_routes_source import check as check_forest_routes
-    check_forest_routes()
-    from check_outer_extensions_source import check as check_outer_extensions
-    check_outer_extensions()
-    from check_rocky_pass_source import check as check_rocky_pass
-    check_rocky_pass()
-    from check_northern_grove_source import check as check_northern_grove
-    check_northern_grove()
-    from check_mountain_routes_source import check as check_mountain_routes
-    check_mountain_routes()
-    from check_death_source import check as check_death
-    check_death()
-    from check_appearance_source import check as check_appearance
-    check_appearance()
-    # ROM-derived test music/SFX are generated locally, never source assets.
-    from trace_audio import ROM_SHA256
     import hashlib
-    rom = (ROOT / 'assets/Golden Axe Warrior (1991)(Sega).bin').read_bytes()
-    if hashlib.sha256(rom).hexdigest() != ROM_SHA256:
-        raise SystemExit('Unsupported ROM revision')
-    from compile_music import compile_bank
-    compile_bank(rom)
-    from extract_frontend import extract as extract_frontend
-    extract_frontend()
-    from compile_effects import compile_effects
-    compile_effects(rom)
+    if not skip_extract:
+        from extract_game import extract
+        extract()
+        from check_sea_coast_source import check as check_sea_coast
+        check_sea_coast()
+        from check_western_clearing_source import check as check_western_clearing
+        check_western_clearing()
+        from check_southern_routes_source import check as check_southern_routes
+        check_southern_routes()
+        from check_fly_source import check as check_fly
+        check_fly()
+        from check_loot_source import check as check_loot
+        check_loot()
+        from check_hitboxes_source import check as check_hitboxes
+        check_hitboxes()
+        from check_statue_source import check as check_statues
+        check_statues()
+        from check_forest_routes_source import check as check_forest_routes
+        check_forest_routes()
+        from check_outer_extensions_source import check as check_outer_extensions
+        check_outer_extensions()
+        from check_rocky_pass_source import check as check_rocky_pass
+        check_rocky_pass()
+        from check_northern_grove_source import check as check_northern_grove
+        check_northern_grove()
+        from check_mountain_routes_source import check as check_mountain_routes
+        check_mountain_routes()
+        from check_death_source import check as check_death
+        check_death()
+        from check_appearance_source import check as check_appearance
+        check_appearance()
+        # ROM-derived test music/SFX are generated locally, never source assets.
+        from trace_audio import ROM_SHA256
+        rom = (ROOT / 'assets/Golden Axe Warrior (1991)(Sega).bin').read_bytes()
+        if hashlib.sha256(rom).hexdigest() != ROM_SHA256:
+            raise SystemExit('Unsupported ROM revision')
+        from compile_music import compile_bank
+        compile_bank(rom)
+        from extract_frontend import extract as extract_frontend
+        extract_frontend()
+        from compile_effects import compile_effects
+        compile_effects(rom)
     compatibility=hashlib.sha256((BUILD/'game_assets.h').read_bytes()+(BUILD/'GAWAST.DAT').read_bytes()+
         b''.join((ROOT/name).read_bytes() for name in ['game/core.h','game/core.c','game/render.c','game/sprite_span.S','game/coop.h','game/coop.c','storage/assets.c','storage/music.h','storage/music.c','network/network.c'])).digest()
     (BUILD/'network_id.h').write_text('#define GAW_NETWORK_COMPAT '+str(int.from_bytes(compatibility[:4],'little'))+'UL\n',encoding='ascii')
-    kernel = ROOT.parents[1] / "kernel"
+    kernel = Path(os.environ.get("UZEBOX_ROOT", str(ROOT.parents[1]))) / "kernel"
+    if not (kernel / "uzeboxCore.c").exists():
+        kernel = Path.home() / "dev/uzebox-master/kernel"
     defines = """VIDEO_MODE=3 RESOLUTION_EXT=1 VRAM_TILES_H=32 SCREEN_TILES_V=24
         FIRST_RENDER_LINE=20 SCROLLING=0 INTRO_LOGO=0 CENTER_ADJUSTMENT=0
         RTLIST_ENABLE=0 RT_ALIGNED=0 RAM_TILES_COUNT=30 MAX_SPRITES=0
@@ -149,5 +152,7 @@ def build():
     build_frontend(flags)
 
 if __name__ == "__main__":
-    argparse.ArgumentParser(description=__doc__).parse_args()
-    build()
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--skip-extract", action="store_true")
+    a = p.parse_args()
+    build(skip_extract=a.skip_extract)

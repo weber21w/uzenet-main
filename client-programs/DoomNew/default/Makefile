@@ -13,7 +13,7 @@ CHAIN_RECORD ?= 1
 ADPCM_BUNDLE ?= 0
 ADPCM4 ?= 0
 UZENET ?= 0
-UZENET_FIRMWARE ?= /mnt/c/uzenet-master/custom-firmware
+UZENET_FIRMWARE ?= ../../../custom-firmware
 GAME_SOURCE ?= ../DoomWireframe.c
 ifeq ($(CHAINLOAD),1)
 EPISODE1 ?= 0
@@ -711,7 +711,7 @@ check-size: $(TARGET)
 $(UZE_TARGET): $(TARGET) $(GAME).hex check-size $(EXTERNAL_DEPS)
 	$(UZEBIN_DIR)packrom $(GAME).hex $@ $(INFO)
 
-AVRSIZEFLAGS := -C --mcu=$(MCU)
+AVRSIZEFLAGS := -A
 
 size: $(TARGET)
 	@echo

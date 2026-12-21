@@ -253,8 +253,13 @@ void Menu_DrawSerialConnect(Menu *menu){
 			Font_PrintString(PSTR("FINDING PLAYER"), 4, 34, COLOUR_WHITE);
 		else if(phase == UZENET_PHASE_STARTING)
 			Font_PrintString(PSTR("STARTING..."), 4, 44, COLOUR_WHITE);
-		else
+		else{
+			uint8_t err = (uint8_t)UzeNet_GetError();
 			Font_PrintString(PSTR("NETWORK ERROR"), 4, 36, COLOUR_WHITE);
+			Font_PrintString(PSTR("ERR"), 5, 50, COLOUR_WHITE);
+			Font_PrintChar((char)('0' + (err / 10U)), 5, 68, COLOUR_WHITE);
+			Font_PrintChar((char)('0' + (err % 10U)), 5, 74, COLOUR_WHITE);
+		}
 		Font_PrintString(PSTR("A: CANCEL"), 7, 46, COLOUR_WHITE);
 		return;
 	}

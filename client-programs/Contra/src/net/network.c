@@ -9,7 +9,7 @@
 #include "uzenet_boot_client.h"
 #include "uzenet_rom_identity.h"
 #include "network_identity.h"
-UZENET_ROM_IDENTITY_DEFINE(contra_identity,"CONTRA01",5);
+UZENET_ROM_IDENTITY_DEFINE(contra_identity,"CONTRA01",6);
 volatile uint8_t network_phase,network_input_ready,network_step_done,network_pause_rx;
 volatile uint8_t network_poll_due;
 uint8_t network_seat,network_error;
@@ -51,14 +51,46 @@ void NetworkJoin(void){
     UzenetPlatformWaitFrame();UzenetPlatformWaitFrame();DDRD&=~(1<<3);
     UzenetBootOpenDefault();
     uint8_t error=UzenetBootWaitForLink(900);
-    if(!error)error=UzenetBootSetCurrentBaud(115200,12,180);
     if(error){fail(error);return;}
-    UCSR0B=0;un_uart.rx_tail=un_uart.rx_head;
+    /* Enter binary PA7 session at 9600, switch live baud via UN_SET_BAUD (0x09)
+     * to 115200, and keep the PA7 session open for UM_START. */
+    un_uart.rx_tail=un_uart.rx_head;
+    uint16_t start=GetVsyncCounter(),sent=0;
+    uint8_t step=0,ok=0;
+    um_start(&un_uart.serial,now(),13,2);
+    while((uint16_t)(GetVsyncCounter()-start)<240u){
+        if(UzenetPlatformCancelled()){fail(UZENET_BOOT_CANCELLED);return;}
+        uint16_t t=now();
+        um_flow(&un_uart.serial,(uint8_t)((un_uart.rx_tail-un_uart.rx_head-1u)&31u));
+        um_poll(&un_uart.serial,t,7);
+        if(un_uart.serial.phase==UM_FAULT)break;
+        while(un_uart.rx_tail!=un_uart.rx_head){
+            uint8_t n=um_uart_read();
+            if(n && step==1u){
+                if(n==6u && un_uart.serial.rx.data[0]==UN_SET_BAUD_REPLY){
+                    um_flow(&un_uart.serial,0);
+                    UzenetPlatformWaitFrame();UzenetPlatformWaitFrame();
+                    UzenetPlatformUartReopen(115200UL);
+                    ok=1;
+                }
+                step=2u;break;
+            }
+        }
+        if(step==2u)break;
+        um_flow(&un_uart.serial,(uint8_t)((un_uart.rx_tail-un_uart.rx_head-1u)&31u));
+        if(step==0u && un_uart.serial.phase==UM_READY && !un_uart.serial.length){
+            if(um_set_baud(&un_uart.serial,un_uart.request,115200UL)){step=1u;sent=t;}
+        }else if(step==1u && un_uart.serial.pending && (uint16_t)(t-sent)>=250u){
+            if(um_retry(&un_uart.serial))sent=t;
+        }
+        UzenetPlatformWaitFrame();
+    }
+    if(!ok){fail(UZENET_BOOT_BAUD_FAILED);return;}
     memset(setup,0,sizeof setup);memcpy_P(setup+3,contra_identity.room_rom_id,8);
     memcpy_P(setup+11,network_compat,4);
     /* Room zero selects public matchmaking; the ROOM reply supplies RNG seed. */
     setup[19]=1;setup[20]=2;setup[21]=UM_DEFER|0x80|1;setup[22]=UM_AUTO_DELAY|4;
-    setup[2]=UM_START;um_start(&un_uart.serial,now(),13,2);un_uart.serial.tx=setup;
+    setup[2]=UM_START;un_uart.serial.tx=setup;
     completed=0;check_due=0;network_phase=NET_ENTER;
 }
 uint8_t NetworkTick(void){

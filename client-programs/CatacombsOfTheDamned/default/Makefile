@@ -45,7 +45,7 @@ MIX_PATH_ESC:= $(subst $(SPACE),$(SPACE_ESC),$(MIX_PATH))
 ## Feature settings needed by both kernel and game options
 WITH_UZENET ?= 0
 # Same shared UART v4 transport used by demos/SFA2. Override for another checkout.
-UZENET_FIRMWARE ?= ../../../../uzenet-master/custom-firmware
+UZENET_FIRMWARE ?= ../../../custom-firmware
 EXTERNAL_MUSIC ?= 0
 WITH_SPI_PVS ?= 1
 VM23_ENABLE_TEXT ?= 0

@@ -108,7 +108,7 @@ def main():
     metadata = json.loads((ROOT/'official-rom.json').read_text())
     definitions['WOLF_RELEASE_BUILD'] = metadata['build']
     flags += ['-D'+k+'='+str(v) for k,v in definitions.items()]
-    flags += ['-I'+str(p) for p in (KERNEL, KERNEL/'petitfatfs', ROOT/'Game', ROOT/'DataHeaders')]
+    flags += ['-I'+str(p) for p in (KERNEL, KERNEL/'videoMode23', KERNEL/'petitfatfs', ROOT/'Game', ROOT/'DataHeaders')]
     flags += ['-I'+str(ROOT.parents[1]/'custom-firmware/include')]
     flags += ['-I'+str(ROOT.parents[1]/'custom-firmware/client')]
     sources = [ROOT/'Kernel/uzeboxVideoEngineCore.s', KERNEL/'uzeboxCore.c', KERNEL/'uzeboxVideoEngine.c',

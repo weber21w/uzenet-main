@@ -13,7 +13,7 @@ SIZE = avr-size
 KERNEL_DIR ?= ../../../kernel
 PACKROM ?= ../../../tools/packrom/packrom
 INFO = ../gameinfo.properties
-UZENET_FIRMWARE ?= ../../../../uzenet-master/custom-firmware
+UZENET_FIRMWARE ?= ../../../custom-firmware
 PYTHON ?= python
 SPRITE_PARITY_ONLY ?= 0
 
@@ -36,7 +36,7 @@ rom: $(GAME).uze size
 check-layout: $(TARGET)
 	$(PYTHON) ../tools/check_mode13_layout.py
 
-KittyBros.o: ../KittyBros.c ../kitty_snapshot.h ../kitty_bot.h ../game.h ../kitty_view.h ../kitty_audio.h ../data/cat_pcm.inc ../data/tiles.inc Makefile
+KittyBros.o: ../KittyBros.c ../kitty_snapshot.h ../kitty_bot.h ../game.h ../kitty_view.h ../kitty_audio.h ../data/cat_pcm.inc ../data/tiles.inc ../data/net_compat.h Makefile
 	$(CC) $(CFLAGS) -fstack-usage -MF $(@:.o=.d) -c $< -o $@
 kitty_network.o: ../kitty_network.c ../kitty_drop.h ../kitty_network.h ../kitty_transport.h ../kitty_link.h ../data/net_compat.h Makefile
 	$(CC) $(CFLAGS) -fstack-usage -MF $(@:.o=.d) -c $< -o $@

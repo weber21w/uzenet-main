@@ -506,6 +506,7 @@ static void renderFrame(void) {
                     error<=9?PSTR("MODULE LINK FAILED"):
                     error==11?PSTR("NETWORK TIMED OUT"):PSTR("ROOM/PROTOCOL ERROR");
                 text(5,15,why);
+                text(18,17,PSTR("E")); number(19,17,error,2);
             }
 #endif
         }

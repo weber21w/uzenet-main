@@ -22,13 +22,13 @@ typedef struct {
     u8 request[25];
     u32 seed,tx_frame,rx_frame;
     u16 last_peer, sent_at;
-    u8 phase, op, upload, uploaded, ready;
+    u8 phase, op, error, upload, uploaded, ready;
     u8 turn;
     u8 name_seat;
 } AX_NetworkState;
 static AX_NetworkState net;
 static u16 now(void) { return (u16)(GetVsyncCounter()*17u); }
-static void fail(void) { um_flow(&net.serial,0);net.phase=AX_NETWORK_ERROR; }
+static void fail(u8 err) { um_flow(&net.serial,0);net.error=err;net.phase=AX_NETWORK_ERROR; }
 u8 um_write(u8 byte) { return (u8)(UartSendChar(byte)==0); }
 static u8 request(u8 op,const u8 *args,u8 count) {
     if(net.serial.pending || net.serial.length) return 0;
@@ -48,6 +48,7 @@ void AX_NetworkBegin(void) {
     }
 }
 u8 AX_NetworkPhase(void) { return net.phase; }
+u8 AX_NetworkError(void) { return net.error; }
 u8 AX_NetworkWaiting(void) { return (u8)(net.play.stage_count==AX_NET_QUEUE); }
 u32 AX_NetworkSeed(void) { return net.seed; }
 /* The gameplay receive packet is idle until the load barrier. Borrow it for
@@ -60,36 +61,38 @@ static void accept(u8 length) {
         if(v[0]==UN_SET_BAUD_REPLY && length==6u) {
             net.op=3u;net.sent_at=now();um_flow(&net.serial,0);return;
         }
-        fail();return;
+        fail(2u);return;
     }
-    if(v[0]!=UM_REPLY || length<3u || (status&(UM_ERROR|UM_REPAIR))) { fail();return; }
+    if(v[0]!=UM_REPLY || length<3u || (status&(UM_ERROR|UM_REPAIR))) {
+        fail((v[0]==UM_REPLY && length>=4u && (status&UM_ERROR) && v[3]) ? v[3] : 4u);return;
+    }
     if(!(status&UM_OK)) {
-        if(status) fail(); /* Empty WAIT is polled with a new tag. */
+        if(status) fail(5u); /* Empty WAIT is polled with a new tag. */
         net.turn=(net.op==UM_INPUT_SEND);net.op=0;return;
     }
     if(net.op==UM_START || net.op==UM_POLL) {
-        if(length!=10u || (v[3]!=1u && v[3]!=2u) || v[4]!=3u || v[5]!=4u) { fail();return; }
+        if(length!=10u || (v[3]!=1u && v[3]!=2u) || v[4]!=3u || v[5]!=4u) { fail(6u);return; }
         memcpy(&net.seed,v+6,4); net.ready=v[3]; net.last_peer=now();
         AX_NetplayInit(&net.play,(u8)(net.ready-1u),1u);
     } else if(net.op==UM_NAME_GET) {
         if(length<6u || v[3]!=net.name_seat || v[4]>24u || v[5]!=0u ||
-           length!=(u8)(6u+(v[4]>12u?12u:v[4]))) { fail();return; }
+           length!=(u8)(6u+(v[4]>12u?12u:v[4]))) { fail(6u);return; }
         memcpy(net.play.rx+net.name_seat*13u,v+6,length-6u);
         ++net.name_seat;net.last_peer=now();
     } else if(net.op==UM_BARRIER) {
-        if(length!=3u) { fail();return; }
+        if(length!=3u) { fail(6u);return; }
         net.phase=AX_NETWORK_PLAY; net.last_peer=now();
     } else if(net.op==UM_INPUT_SEND) {
-        if(length!=3u && length!=11u) { fail();return; }
+        if(length!=3u && length!=11u) { fail(6u);return; }
         net.tx_frame++;AX_NetplaySent(&net.play);
-    } else if(net.op!=UM_INPUT_READ) { fail();return; }
+    } else if(net.op!=UM_INPUT_READ) { fail(6u);return; }
     if(net.op==UM_INPUT_READ || (net.op==UM_INPUT_SEND && length==11u)) {
         u32 frame;
-        if(length!=11u) { fail();return; }
+        if(length!=11u) { fail(7u);return; }
         memcpy(&frame,v+3,4);
-        if(frame!=net.rx_frame) { fail();return; }
+        if(frame!=net.rx_frame) { fail(7u);return; }
         v[5]=(u8)frame;v[6]=(u8)(frame>>8);
-        if(!AX_NetplayReceive(&net.play,v+5,AX_NET_PACKET)) { fail();return; }
+        if(!AX_NetplayReceive(&net.play,v+5,AX_NET_PACKET)) { fail(7u);return; }
         net.rx_frame++;net.last_peer=now();
     }
     net.op=net.turn=0;
@@ -107,7 +110,7 @@ void AX_NetworkPoll(void) {
     }
     um_flow(&net.serial,(u8)(63u-UartUnreadCount()));
     um_poll(&net.serial,time,32u);
-    if(net.serial.phase==UM_FAULT) { fail();return; }
+    if(net.serial.phase==UM_FAULT) { fail(1u);return; }
     u8 budget=64;
     while(budget-- && !IsUartRxBufferEmpty()) {
         s16 byte=UartReadChar();
@@ -120,7 +123,7 @@ void AX_NetworkPoll(void) {
     /* Reply processing may cross a VSync and refresh last_peer. */
     time=now();
     if(net.serial.pending) {
-        if((u16)(time-net.sent_at)>5000u) { fail();return; }
+        if((u16)(time-net.sent_at)>5000u) { fail(3u);return; }
         if((u16)(time-net.serial.since)>=250u && um_retry(&net.serial)) net.serial.since=time;
         return;
     }
@@ -154,7 +157,7 @@ void AX_NetworkPoll(void) {
     } else if(net.phase==AX_NETWORK_FENCE) {
         u8 label=1;request(UM_BARRIER,&label,1);
     } else if(net.phase==AX_NETWORK_PLAY) {
-        if(net.play.failed || (!net.play.remote_final && (u16)(time-net.last_peer)>5000u)) { fail();return; }
+        if(net.play.failed || (!net.play.remote_final && (u16)(time-net.last_peer)>5000u)) { fail(8u);return; }
         AX_NetplayFlush(&net.play,0);
         if(net.play.rx_count==AX_NET_RX_QUEUE) return;
         if(net.play.tx_length && !net.turn) {

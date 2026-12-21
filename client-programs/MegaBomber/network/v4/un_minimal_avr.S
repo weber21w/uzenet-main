@@ -295,7 +295,7 @@ um_set_baud:
     st X,r21
     movw r26,r22
     ldi r19,5
-    rcall .Lcrc_span
+    call .Lcrc_span
     st X,r24
     ldi r24,6
     std Z+LENGTH,r24
@@ -355,7 +355,7 @@ um_poll:
     subi r24,lo8(2000)
     sbci r25,hi8(2000)
     brlo 1f
-    rjmp .Lfault
+    jmp .Lfault
 1:  cpi r18,3
     brlo .Ltimed
     breq .Lack_low
@@ -400,8 +400,8 @@ um_poll:
     brsh 1f
     ldi r18,3
     std Z+PHASE,r18
-    rjmp .Lrelease
-1:  rjmp .Lfault
+    jmp .Lrelease
+1:  jmp .Lfault
 
 .Ltransmit:
     push r16
@@ -530,7 +530,7 @@ um_byte:
     brlo .Lrx_zero
     movw r26,r30
     mov r19,r18
-    rcall .Lcrc_span
+    call .Lcrc_span
     tst r24
     brne .Lrx_zero
     dec r18                 /* length excluding CRC */
@@ -639,7 +639,7 @@ um_byte:
 1:  std Z+PENDING,r1
     rjmp .Lrx_result
 .Lbaud_fault:
-    rjmp .Lfault
+    jmp .Lfault
 .Lcheck_baud_err:
     cpi r19,127
     brne .Lreply_zero
@@ -693,5 +693,5 @@ um_byte:
     std Z+PHASE,r24
     rjmp .Lrx_zero
 .Lentry_fault:
-    rjmp .Lfault
+    jmp .Lfault
 .size um_byte,.-um_byte

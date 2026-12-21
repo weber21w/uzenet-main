@@ -1,9 +1,15 @@
 """Original KittyBros art at native 8x8 tile resolution; no converter needed."""
 from pathlib import Path
-import re
+import os, re
 
 root = Path(__file__).resolve().parents[1]
-source = re.sub(r'//[^\n]*', '', (root.parent/'tutorial/data/font-8x8-full.inc').read_text())
+font_candidates = [
+    root.parent / 'tutorial/data/font-8x8-full.inc',
+    Path(os.environ.get('UZEBOX_ROOT', '')) / 'demos/tutorial/data/font-8x8-full.inc',
+    Path.home() / 'dev/uzebox-master/demos/tutorial/data/font-8x8-full.inc',
+]
+font_path = next(p for p in font_candidates if p.is_file())
+source = re.sub(r'//[^\n]*', '', font_path.read_text())
 font = [int(v,16) for v in re.findall(r'0x[0-9a-fA-F]+',source)]
 assert len(font)==96*64
 tiles=[font[i:i+64] for i in range(0,len(font),64)]
