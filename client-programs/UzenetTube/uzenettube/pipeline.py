@@ -85,9 +85,21 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
     if cookies_file and os.path.isfile(cookies_file) and os.path.getsize(cookies_file) > 0:
         cookie_args = ["--cookies", cookies_file]
 
+    # yt-dlp 2025/2026+ requires a JS runtime (Node 20+ or Deno) + EJS solver for YouTube n-challenge
+    ejs_args: list[str] = []
+    for node_cand in (
+        "/opt/uzenet/runtimes/node-v24.24.0/bin/node",
+        shutil.which("deno"),
+        shutil.which("node"),
+    ):
+        if node_cand and os.path.isfile(node_cand) and os.access(node_cand, os.X_OK):
+            rt = "deno" if os.path.basename(node_cand) == "deno" else f"node:{node_cand}"
+            ejs_args = ["--js-runtimes", rt, "--remote-components", "ejs:github"]
+            break
+
     # Prefer unthrottled HLS m3u8_native 144p-240p H.264 + audio (~10x real-time fetch vs
     # YouTube's ~0.9x throttle on raw googlevideo HTTPS!), with HTTPS fallback.
-    cmd = ytdlp_cmd + cookie_args + [
+    cmd = ytdlp_cmd + cookie_args + ejs_args + [
         "--no-playlist",
         "--no-warnings",
         "-f",

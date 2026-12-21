@@ -111,6 +111,8 @@ User=$SERVICE_USER
 Group=$SERVICE_GROUP
 WorkingDirectory=$DEPLOY_DIR
 Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/opt/uzenet/runtimes/node-v24.24.0/bin:/usr/local/bin:/usr/bin:/bin
+Environment=XDG_CACHE_HOME=/var/lib/uzenet-tube/cache
 ExecStart=/usr/bin/python3 $DEPLOY_DIR/umx_server.py --host 0.0.0.0 --port $UDP_PORT --ws-host 127.0.0.1 --ws-port $WS_PORT --web-port 0 --demo-dir $DEMO_DIR --cookies $COOKIES_DEST --max-sessions $MAX_SESSIONS
 StateDirectory=uzenet-tube
 StateDirectoryMode=0750
