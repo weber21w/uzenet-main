@@ -6,6 +6,7 @@
 u8 EspAppUpdateFromBundle(EspProgressFn progress,u8* block);
 PGM_P EspAppUpdateText(u8 result);
 u8 EspAppUpdateVerifyBuild(void);
+u32 EspAppUpdateFailOffset(void);
 /* Command mode only; zero means unavailable, requires a complete reply and OK. */
 u32 EspFirmwareBuild(void);
 #endif

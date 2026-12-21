@@ -83,6 +83,7 @@ static int quiet_resets,stub_mode_on;
 void EspRomSend(u8 c,const u8* a,u16 al,const u8* b,u16 bl,u8 k){(void)c;(void)a;(void)al;(void)b;(void)bl;(void)k;}
 u8 EspRomWait(u8 c,u16 f){(void)c;(void)f;return 0;}
 u8 EspRomFrame(u8* d,u16 m,u16* n,u16 f){(void)d;(void)m;(void)n;(void)f;return 0;}
+u8 EspRomReadReg(u32 a,u32* v){(void)a;(void)v;return 0;}
 u8 EspRomChecksum(const u8* d,u16 n){u8 c=0xef;while(n--)c^=*d++;return c;}
 u8 EspBootFlashQuiet(void){quiet_resets++;return 1;}
 void EspRomStubMode(u8 on){if(on)stub_mode_on++;}

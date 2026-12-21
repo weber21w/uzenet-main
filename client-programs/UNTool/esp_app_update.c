@@ -10,14 +10,14 @@
 
 static u32 crc(u32 value,const u8* p,u16 n){while(n--)value=EspCrc32Byte(value,*p++);return value;}
 static const u32 tables[2] PROGMEM={0xfea886deUL,0xb51f1f9eUL};
-static u32 expected_build;
+static u32 expected_build,app_fail_offset;
 /* Result codes: success, target, package, metadata read, layout, boot selector,
  * erase, write. No certificate/key partition is ever read or written. */
 u8 EspAppUpdateFromBundle(EspProgressFn progress,u8* block){
 #ifdef UNTOOL_ESP32C3
     (void)progress;(void)block;return 1;
 #else
-    u32 id;expected_build=0;
+    u32 id;expected_build=0;app_fail_offset=0;
     if(!block || !EspRomFlashId(&id))return 1;
     u8 cap=id>>16,profile=cap==0x14?1:cap==0x15||cap==0x16?2:0;
     if(!profile)return 1;
@@ -67,10 +67,21 @@ u8 EspAppUpdateFromBundle(EspProgressFn progress,u8* block){
      * all passed before the first nonzero FLASH_BEGIN. Keep OTA selection. */
     for(u32 done=0;done<size;done+=4096){
         u16 n=size-done>4096?4096:(u16)(size-done);
-        if(!EspFlashBegin(target+done,n))return 6;
+        u8 attempt;
+        app_fail_offset=target+done;
+        for(attempt=0;attempt<3;attempt++){
+            if(EspFlashBegin(target+done,n))break;
+            WaitVsync(10);
+        }
+        if(attempt==3)return 6;
         for(u16 off=0;off<n;off+=1024){
             u16 bytes=n-off>1024?1024:n-off;
-            if(!EspFlashBlockFromSd(offset+done+off,bytes,off/1024,block))return 7;
+            app_fail_offset=target+done+off;
+            for(attempt=0;attempt<3;attempt++){
+                if(EspFlashBlockFromSd(offset+done+off,bytes,off/1024,block))break;
+                WaitVsync(10);
+            }
+            if(attempt==3)return 7;
         }
         if(progress)progress("Write app KiB",(done+n+1023)>>10,(size+1023)>>10);
     }
@@ -128,6 +139,7 @@ u32 __attribute__((noinline)) EspFirmwareBuild(void){
 u8 EspAppUpdateVerifyBuild(void){
     return expected_build && EspFirmwareBuild()==expected_build;
 }
+u32 EspAppUpdateFailOffset(void){return app_fail_offset;}
 PGM_P EspAppUpdateText(u8 result){
     static const char text[] PROGMEM=
         "App written; setup kept\0Unsupported ESP flash size\0Bundled firmware missing/damaged\0"

@@ -137,8 +137,8 @@ int main(int argc,char**argv){
     reset();flash[0x8000]^=1;assert(EspAppUpdateFromBundle(0,block)==4 && !begins);
     reset();read_fail=1;assert(EspAppUpdateFromBundle(0,block)==3 && !begins);
     reset();memset(flash+0x9000,0,32);memset(flash+0xa000,0,32);assert(EspAppUpdateFromBundle(0,block)==5 && !begins);
-    reset();begin_fail=1;assert(EspAppUpdateFromBundle(0,block)==6 && !packets);
-    reset();data_fail=1;assert(EspAppUpdateFromBundle(0,block)==7 && packets==1);
+    reset();begin_fail=1;assert(EspAppUpdateFromBundle(0,block)==6 && begins==3 && !packets);
+    reset();data_fail=1;assert(EspAppUpdateFromBundle(0,block)==7 && packets==3);
     reset();id=0x1340ef;assert(EspAppUpdateFromBundle(0,block)==1 && !begins);
     assert(EspAppUpdateFromBundle(0,0)==1);
     puts("PASS: application-only update, exact layout/CRC gates, OTA slot selection, protected-region canaries and failure bounds");
@@ -148,6 +148,7 @@ int main(int argc,char**argv){
 void EspRomSend(u8 c,const u8* a,u16 al,const u8* b,u16 bl,u8 k){(void)c;(void)a;(void)al;(void)b;(void)bl;(void)k;}
 u8 EspRomWait(u8 c,u16 f){(void)c;(void)f;return 0;}
 u8 EspRomFrame(u8* d,u16 m,u16* n,u16 f){(void)d;(void)m;(void)n;(void)f;return 0;}
+u8 EspRomReadReg(u32 a,u32* v){(void)a;(void)v;return 0;}
 u8 EspRomChecksum(const u8* d,u16 n){u8 c=0xef;while(n--)c^=*d++;return c;}
 u8 EspBootFlashQuiet(void){return 1;}
 void EspRomStubMode(u8 on){assert(!on);}

@@ -130,7 +130,9 @@ u8 EspStubFlashMd5(u32 address,u32 bytes,u8 digest[16]){
  * SD file: callers open their source afterwards. ws: 1024 bytes. */
 u8 __attribute__((noinline)) EspStubFastWrite(u8* ws){
 #ifndef UNTOOL_ESP32C3
-    if(EspExtrasLoad(ws+512) && EspStubStart(ws+512,ws) && EspStubChangeBaud(ESP_STUB_FAST_BAUD)){
+    u32 magic=0;
+    if(EspExtrasLoad(ws+512) && EspStubStart(ws+512,ws) && EspStubChangeBaud(ESP_STUB_FAST_BAUD) &&
+       EspRomReadReg(0x40001000UL,&magic) && magic==0xFFF0C101UL){
         EspRomStubMode(1);return 1;
     }
     (void)EspBootFlashQuiet();

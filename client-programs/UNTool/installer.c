@@ -208,7 +208,16 @@ static u8 do_flash_only(void){
 
 void InstallerRun(void){if(do_flash_only())EspToolLaunch(ESP_TOOL_WIFI);}
 
-void InstallerUpdateAppRun(void){
+static void __attribute__((noinline)) app_update_fail_report(u8 result){
+    char line[36];
+    UI_LOG_CLEAR("ESP application update");UiLogAdd_P(EspAppUpdateText(result));
+    snprintf_P(line,sizeof(line),PSTR("At %06lX stub=%u"),(unsigned long)EspAppUpdateFailOffset(),(unsigned)EspRomStubActive());
+    UiLogAdd(line);
+    rom_exchange_details(EspRomLastDiagnostic(),EspRomLastStatus(),EspRomLastError());
+    UI_LOG_ADD("Boot Normal to leave ROM mode");
+}
+
+void __attribute__((noinline)) InstallerUpdateAppRun(void){
     UiClear();
     UI_PRINT(2,2,"Update UzeNet firmware (keep setup)");
     UI_PRINT(2,5,"Installs the UzeNet firmware bundled in this UN_TOOL");
@@ -230,8 +239,7 @@ void InstallerUpdateAppRun(void){
         else UI_LOG_ADD("Build verification failed");
         UI_LOG_ADD("Next: MAIN SCREEN / diagnostics");
     }else{
-        UI_LOG_CLEAR("ESP application update");UiLogAdd_P(EspAppUpdateText(result));
-        UI_LOG_ADD("Boot Normal to leave ROM mode");
+        app_update_fail_report(result);
     }
     esp_time_enabled=0;
     UiLogWait();
