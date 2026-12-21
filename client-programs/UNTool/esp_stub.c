@@ -91,7 +91,7 @@ u8 EspStubChangeBaud(u32 baud){
     u8 args[8];wr32(args,baud);wr32(args+4,115200UL);
     EspUartFlushRx();EspRomSend(0x0f,args,8,0,0,0);
     if(!EspRomWait(0x0f,120))return 0;
-    WaitVsync(2);
+    WaitVsync(6);
     EspUartReopen(baud);
     return 1;
 }

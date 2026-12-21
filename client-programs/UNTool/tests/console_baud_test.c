@@ -23,10 +23,11 @@ static u8 status(u32 b,u8 a,u8 all,const char* line,u16 rx){(void)b;(void)a;(voi
 static void reset(u32 b){opens=escapes=commands=quiet=status_calls=0;escaped=cancel=0;module=b;reply="";}
 int main(void){
  u32 found=123;
- reset(9600);assert(EspProbeAtBaudEscaped(&found,status));assert(found==9600&&opens==2&&escapes==2&&commands==3&&status_calls);assert(!EspProbeWasCancelled());
+ reset(9600);assert(EspProbeAtBaudEscaped(&found,status));assert(found==9600&&opens==1&&escapes==1&&commands==1&&status_calls);assert(!EspProbeWasCancelled());
  assert(mode==ESP_MODE_AT);
+ reset(115200);assert(EspProbeAtBaudEscaped(&found,status));assert(found==115200&&opens==2&&escapes==2&&commands==4);
  reset(223460);assert(EspProbeAtBaudEscaped(&found,status));assert(found==223460&&opens==7&&escapes==7);
- reset(460800);found=123;assert(!EspProbeAtBaudEscaped(&found,status));assert(opens==7&&escapes==7&&commands==14&&found==123);
+ reset(460800);found=123;assert(!EspProbeAtBaudEscaped(&found,status));assert(opens==7&&escapes==7&&commands==21&&found==123);
  reset(9600);cancel=1;assert(!EspProbeAtBaudEscaped(&found,status));assert(EspProbeWasCancelled()&&!commands&&!escapes);
  puts("PASS: console AT detection escapes each baud first, observes guards, supports Radio 223460 and excludes 460800, preserves output on failure and cancels before transmission");
 }

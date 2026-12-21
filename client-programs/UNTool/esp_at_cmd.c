@@ -289,7 +289,7 @@ u8 EspAtPing(const char* host,u16* milliseconds){
 }
 
 static const u32 kProbeBauds[] PROGMEM={
-	115200UL,9600UL,19200UL,38400UL,57600UL,
+	9600UL,115200UL,19200UL,38400UL,57600UL,
 	74880UL,223460UL
 };
 
@@ -304,7 +304,7 @@ static u8 probe_once(u32 baud,u8 attempt,u8 attempts,
 	u8 changed=0;
 	EspUartFlushRx();
 	EspUartWrite_P(PSTR("AT\r\n"));
-	for(u8 frame=0;frame<60;frame++){
+	for(u8 frame=0;frame<180;frame++){
 		while(1){
 			s16 rr=EspUartGet();
 			if(rr<0) break;
@@ -353,7 +353,7 @@ static u8 probe_once(u32 baud,u8 attempt,u8 attempts,
 }
 
 static u8 probe_all(u32* found,EspProbeStatusFn status,u8 escape){
-	const u8 attempts=2;
+	const u8 attempts=3;
 	g_probe_cancelled=0;
 	g_probe_saw_data=0;
 	for(u8 i=0;i<sizeof(kProbeBauds)/sizeof(kProbeBauds[0]);i++){
