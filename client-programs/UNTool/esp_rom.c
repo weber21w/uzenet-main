@@ -528,7 +528,7 @@ u8 EspFlashSync(void){
 	EspUartFlushRx();
 	wr32(data,1);
 	send_cmd(ESP_FLASH_END,data,4,0x00);
-	return wait_reply(ESP_FLASH_END,120,0);
+	return wait_reply(ESP_FLASH_END,240,0);
 }
 
 u8 EspFlashEnd(u8 reboot){
@@ -536,7 +536,7 @@ u8 EspFlashEnd(u8 reboot){
 	EspUartFlushRx();
 	wr32(data,reboot?0:1);
 	send_cmd(ESP_FLASH_END,data,4,0x00);
-	return wait_reply(ESP_FLASH_END,120,0);
+	return wait_reply(ESP_FLASH_END,240,0);
 }
 
 /* Raw protocol access for the RAM flasher stub (esp_stub.c). */

@@ -29,8 +29,9 @@ static void reset(u8 flash){
     reset_wait(2);
     DDRD&=~_BV(PD3);
     /* Keep GPIO0 asserted through the entire startup interval, not just
-     * the first 33 ms after reset. This does not depend on flash contents. */
-    reset_wait(120);
+     * the first 33 ms after reset. Allow 3 s for first-boot init/RF cal
+     * after a firmware update without depending on flash contents. */
+    reset_wait(180);
     DDRA&=~_BV(PA7);
 }
 void EspHwResetNormal(void){ reset(0); }

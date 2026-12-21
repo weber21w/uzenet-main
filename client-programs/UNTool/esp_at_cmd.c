@@ -222,7 +222,7 @@ u8 EspAtExitPassthrough(void){
 
 u8 EspAtFirmwareCurrent(void){
     EspAtResult r;
-    u8 current=EspAtRun_P(PSTR("AT+UZFW?"),60,&r) && r.firmware_current;
+    u8 current=EspAtRun_P(PSTR("AT+UZFW?"),120,&r) && r.firmware_current;
     esp_time_enabled=current; esp_time_utc[0]=0;
     return current;
 }
@@ -304,7 +304,7 @@ static u8 probe_once(u32 baud,u8 attempt,u8 attempts,
 	u8 changed=0;
 	EspUartFlushRx();
 	EspUartWrite_P(PSTR("AT\r\n"));
-	for(u8 frame=0;frame<24;frame++){
+	for(u8 frame=0;frame<60;frame++){
 		while(1){
 			s16 rr=EspUartGet();
 			if(rr<0) break;

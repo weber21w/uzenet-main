@@ -27,7 +27,7 @@ void WaitVsync(int n){
   assert(n==1);assert(!!(DDRA&_BV(PA7))==flash);
   assert(!!(DDRD&_BV(PD3))==(reset_frames<2));
   if(!reset_frames)resets++;
-  if(++reset_frames==122)phase=2;
+  if(++reset_frames==182)phase=2;
  }else assert(!(DDRA&_BV(PA7)) && !(DDRD&_BV(PD3)));
 }
 u8 EspRomSync(u32 b){assert(flash && b==115200 && baud==b); if(calls)assert(retrying);return ++calls>=success_at;}
@@ -39,7 +39,7 @@ static void start(u8 mode,u8 success,u16 button){
  PORTA=PORTD=0xff; DDRA=0xd5; DDRD=0x59;
 }
 int main(void){
- start(0,1,BTN_B);EspHwResetNormal();assert(phase==2 && !calls && idle_calls==122);
+ start(0,1,BTN_B);EspHwResetNormal();assert(phase==2 && !calls && idle_calls==182);
  assert(!(DDRA&_BV(PA7)) && !(DDRD&_BV(PD3)));
 
  start(1,1,BTN_B);assert(EspBootFlash());assert(phase==2 && calls==1&&verified_line);
