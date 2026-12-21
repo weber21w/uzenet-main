@@ -60,9 +60,9 @@ static u8 __attribute__((noinline)) repair_network(const char* host){
  if(!EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&reply)){UI_LOG_ADD("TCP close failed; reset before repair");UiLogWait();return 0;}
  return 1;
 }
-/* Power-on start of the saved link (deferred-link firmware): '0' starts it
- * at boot, '1' holds it until a game sends the start pulse; 0 = no reply. */
-static char __attribute__((noinline)) link_defer(void){
+/* Separate UzeNet saved link status: '1' = saved (waits for UzeNet trigger),
+ * '0' = none saved; 0 = older/no reply. */
+static char __attribute__((noinline)) link_saved_state(void){
  EspAtResult r;esp_unlink[0]=0;
  (void)EspAtRun_P(PSTR("AT+UNLINK?"),60,&r);
  return esp_unlink[0];
@@ -73,25 +73,18 @@ static void __attribute__((noinline)) repair_inner(void){
  EspUartReopen(g_cfg.at_baud);
  if(!EspAtEnsureCommandMode()){UI_LOG_CLEAR("AT unavailable: use UART diagnostics");UiLogWait();return;}
  for(;;){
-  char defer=link_defer();
+  char saved=link_saved_state();
   UiClear();UI_PRINT(2,1,UNTOOL_TITLE);UI_PRINT(2,3,"Saved UzeNet link");UiPrint(2,5,host);
   UI_PRINT(2,7,"Repair: uses the installed certificate; no signup");
-  UI_PRINT(2,8,"Replaces saved server/SSL settings; restarts " ESP_TARGET_NAME);
-  UiPrint_P(2,11,defer=='0'?PSTR("At power-on: link starts by itself (all games)"):
-                 defer=='1'?PSTR("At power-on: link waits for a game to start it"):
-                 PSTR("At power-on: needs current UzeNet firmware"));
-  if(defer=='0')UI_PRINT(2,12,"(X) hold it: only for games that start the link");
-  if(defer=='1')UI_PRINT(2,12,"(X) start it by itself again");
-  UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Repair  (X)[3] Power-on start  (B)[2] Cancel");
-  u16 key;do{WaitVsync(1);key=InputMenu();}while(!(key&(BTN_A|BTN_B|BTN_X)));
-  while(InputPad()&(BTN_A|BTN_B|BTN_X))WaitVsync(1);
+  UI_PRINT(2,8,"Saves separate UzeNet link; leaves AT+SAVETRANSLINK");
+  UiPrint_P(2,11,saved=='1'?PSTR("UzeNet link saved; starts when a UzeNet game asks"):
+                 saved=='0'?PSTR("No UzeNet link saved"):
+                 PSTR("Separate link needs current UzeNet firmware"));
+  UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Repair  (B)[2] Cancel");
+  u16 key;do{WaitVsync(1);key=InputMenu();}while(!(key&(BTN_A|BTN_B)));
+  while(InputPad()&(BTN_A|BTN_B))WaitVsync(1);
   if(key&BTN_B)return;
   if(key&BTN_A)break;
-  if(defer=='0'||defer=='1'){
-   EspAtResult r;
-   /* Applies from the next reset; the running link is unchanged. */
-   if(!EspAtRun_P(defer=='0'?PSTR("AT+UNLINK=1"):PSTR("AT+UNLINK=0"),120,&r)){UI_LOG_CLEAR("Power-on setting not saved");UiLogWait();}
-  }
  }
  repair_tick=GetVsyncCounter();
  if(!EspAtFirmwareCurrent()){UI_LOG_CLEAR("Custom firmware required: Install Uzenet FW");UiLogWait();return;}

@@ -31,11 +31,12 @@ static void __attribute__((noinline)) detect_tls_family(void){
     else if(EspAtWifiConnected())esp_tls_family=(esp_wifi_families&1)?1:2;
 }
 /* The caller has just ensured AT command mode and detected the TLS family.
- * The longest command is SAVETRANSLINK with a 29-character host: 65 bytes. */
+ * Save UzeNet's link privately via AT+UNLINKSAVE without modifying stock
+ * AT+SAVETRANSLINK or persisting CIPMODE=1 / CIPSSLCCONF. */
 static u8 __attribute__((noinline)) config_saved_link(const char* host){
 	EspAtResult r; char cmd[72];
 	(void)EspAtRun_P(PSTR("AT+CIPCLOSE"),90,&r);
-	if(!EspAtRun_P(PSTR("AT+SYSSTORE=1"),120,&r) ||
+	if(!EspAtRun_P(PSTR("AT+SYSSTORE=0"),120,&r) ||
 	   !EspAtRun_P(PSTR("AT+CIPMUX=0"),120,&r) ||
 	   !EspAtRun_P(PSTR("AT+CIPMODE=1"),120,&r) ||
 	   !EspAtRun_P(PSTR("AT+CIPSSLCCONF=3,0,1"),120,&r) ||
@@ -47,7 +48,7 @@ static u8 __attribute__((noinline)) config_saved_link(const char* host){
 	if(!EspAtRun(cmd,120,&r)) return 0u;
 	if(!EspAtRun_P(PSTR("AT+UART_DEF=9600,8,1,0,0"),180,&r)) return 0u;
 	if(esp_tls_family==2&&!EspAtRun_P(PSTR("AT+CIPV6=1"),90,&r))return 0;
-	sprintf_P(cmd,esp_tls_family==2?PSTR("AT+SAVETRANSLINK=1,\"%s\",%u,\"SSLv6\""):PSTR("AT+SAVETRANSLINK=1,\"%s\",%u,\"SSL\""),host,UZENET_PORT);
+	sprintf_P(cmd,esp_tls_family==2?PSTR("AT+UNLINKSAVE=\"%s\",%u,\"SSLv6\",0"):PSTR("AT+UNLINKSAVE=\"%s\",%u,\"SSL\",0"),host,UZENET_PORT);
 	return EspAtRun(cmd,180,&r);
 }
 

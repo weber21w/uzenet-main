@@ -14,10 +14,10 @@ void UiSettingsLoad(void){}u8 UiSettingsSave(u8 n){saves++;if(save_ok)saved=n;re
 u8 UzenetConfigLoadHost(char host[UZENET_HOST_BYTES]){strcpy(host,"uzenet.us");return 1;}
 u8 EspAtEnsureCommandMode(void){return 1;}u8 EspAtFirmwareCurrent(void){return 1;}u8 EspAtWifiConnected(void){return 1;}
 u8 EspAtRunRaw(const char* cmd,u16 frames,EspAtResult* r){(void)frames;calls++;memset(r,0,sizeof(*r));if(strstr(cmd,"CIPDOMAIN")){r->dns_valid=mode!=1;return r->dns_valid;}assert(strstr(cmd,"CIPSTART=\"TCP\""));r->tcp_connected=mode!=2;return r->tcp_connected;}
-char esp_unlink[2];static char defer;static unsigned toggles,homes;static char last_toggle;
+char esp_unlink[2];static char defer;static unsigned homes;
 u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r){(void)frames;if(strstr(cmd,"CIPSTATUS"))r->tcp_connected=2;calls++;
 if(strstr(cmd,"AT+UNLINK?")){esp_unlink[0]=defer;return defer!=0;}
-if(strstr(cmd,"AT+UNLINK=")){assert(defer);toggles++;last_toggle=defer=cmd[10];return 1;}assert(!strstr(cmd,"SYSFLASH")&&!strstr(cmd,"CWJAP"));return 1;}
+assert(!strstr(cmd,"AT+UNLINK="));assert(!strstr(cmd,"SYSFLASH")&&!strstr(cmd,"CWJAP"));return 1;}
 UzenetAssocResult UzenetConfigureAndVerifySavedLink(const char* host){assert(!strcmp(host,"uzenet.us"));repairs++;return mode==3?UZASSOC_LINK_PING_FAIL:UZASSOC_OK;}
 void DiagRecord(u8 k,u8 id,u8 result,u16 v){(void)k;(void)id;(void)result;(void)v;}
 void UiClear(void){memset(screen,0,sizeof(screen));}void UiPrint(u8 x,u8 y,const char*s){assert(y<24&&x+strlen(s)<87);strcpy(screen[y]+x,s);}void UiPrint_P(u8 x,u8 y,PGM_P s){UiPrint(x,y,s);}
@@ -38,11 +38,11 @@ void EspUartReopen(u32 baud){assert(baud==9600);calls++;}
 void DisplayRun(void);
 void RepairRun(void);
 int main(void){g_cfg.at_baud=9600;
- /* Cancel: no repair. X flips the power-on setting only when the firmware reports it. */
- keys_for(BTN_B,0);RepairRun();assert(!repairs&&!toggles&&strstr(screen[11]+2,"needs current UzeNet firmware"));
- defer='0';keys_for(BTN_X,BTN_B);RepairRun();assert(toggles==1&&last_toggle=='1'&&!repairs&&strstr(screen[11]+2,"waits for a game"));
- keys_for(BTN_X,BTN_B);RepairRun();assert(toggles==2&&last_toggle=='0'&&strstr(screen[11]+2,"starts by itself"));
- defer=0;keys_for(BTN_X,BTN_B);RepairRun();assert(toggles==2&&!repairs);
+ /* Cancel: no repair. Repair screen shows separate UzeNet saved-link status without a power-on toggle. */
+ keys_for(BTN_B,0);RepairRun();assert(!repairs&&strstr(screen[11]+2,"needs current UzeNet firmware"));
+ defer='0';keys_for(BTN_X,BTN_B);RepairRun();assert(!repairs&&strstr(screen[11]+2,"No UzeNet link saved"));
+ defer='1';keys_for(BTN_X,BTN_B);RepairRun();assert(!repairs&&strstr(screen[11]+2,"UzeNet link saved; starts when"));
+ defer=0;keys_for(BTN_X,BTN_B);RepairRun();assert(!repairs);
  keys_for(BTN_A,0);mode=1;RepairRun();assert(!repairs);keys_for(BTN_A,0);mode=2;RepairRun();assert(!repairs);keys_for(BTN_A,0);mode=3;RepairRun();assert(repairs==1&&!homes);keys_for(BTN_A,0);mode=0;RepairRun();assert(repairs==2&&g_cfg.at_baud==9600&&homes==1);unsigned before=calls;SummaryRun();assert(strstr(screen[11]+2,"not recorded")&&calls==before);records=6;SummaryRun();assert(strstr(screen[6]+2,"12345678")&&strstr(screen[7]+2,"192.0.2.1")&&strstr(screen[8]+18,"4M")&&calls==before);ui_text_shift=3;keys[0]=BTN_RIGHT;keys[1]=BTN_B;key_at=0;DisplayRun();assert(ui_text_shift==3&&!saves);
  keys[1]=BTN_A;key_at=0;DisplayRun();assert(saved==4&&saves==1);
  ui_text_shift=6;keys[0]=BTN_RIGHT;key_at=0;DisplayRun();assert(saved==6);

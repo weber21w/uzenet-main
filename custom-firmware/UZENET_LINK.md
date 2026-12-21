@@ -1,7 +1,10 @@
-# UzeNet-only saved link (design, 2026-12-20, not implemented)
+# UzeNet-only saved link (2026-12-21: Phase 1 implemented)
 
-Replaces the deferral switch in DEFERRED_LINK.md. Status: for review. Nothing
-here is built yet; the bench questions at the end need answers first.
+Replaces the deferral switch in DEFERRED_LINK.md. Phase 1 (`uzenet/link`
+NVS record, `AT+UNLINKSAVE` / `AT+UNLINKSAVE?` / `AT+UNLINKDEL`, one-time
+migration from stock `AT+SAVETRANSLINK`, and `UN_TOOL` support) is implemented
+under `CONFIG_UN_DEFERRED_LINK`. Phase 2 (separate certificate slots) remains
+design-only.
 
 ## Goal
 

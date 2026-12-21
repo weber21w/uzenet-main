@@ -247,6 +247,7 @@ if not c3:
     tls_changed=normalize(tls_original).replace(anchor,
         'extern void un_ssl_timing_mark(const void *, unsigned, int) __attribute__((weak));\n'
         'extern void un_ssl_failure_mark(const void *, int, int, int, int, int, int, int) __attribute__((weak));\n'
+        'extern const char *un_link_tls_cn(void) __attribute__((weak));\n'
         '#define UN_SSL_MARK(t,s,r) do { if (un_ssl_timing_mark) un_ssl_timing_mark(t,s,r); } while (0)\n\n'+anchor)
     anchor='    int fd = socket(addrinfo->ai_family,'
     assert tls_changed.count(anchor)==1
@@ -260,6 +261,15 @@ if not c3:
     tls_changed=tls_changed.replace(anchor,signature+"""
 {
     if (cfg) UN_SSL_MARK(tls, 0, 0);
+    esp_tls_cfg_t un_cfg_copy;
+    if (cfg && un_link_tls_cn) {
+        const char *cn = un_link_tls_cn();
+        if (cn && cn[0]) {
+            un_cfg_copy = *cfg;
+            un_cfg_copy.common_name = cn;
+            cfg = &un_cfg_copy;
+        }
+    }
     int result = un_ssl_conn_new_sync(hostname, hostlen, port, cfg, tls);
     if (cfg && result != 1 && tls && un_ssl_failure_mark) {
         int state = -1;

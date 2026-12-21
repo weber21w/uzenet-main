@@ -1,23 +1,22 @@
-/* Deferred saved link (CONFIG_UN_DEFERRED_LINK). See DEFERRED_LINK.md.
+/* Separate UzeNet-only saved link (CONFIG_UN_DEFERRED_LINK, UZENET_LINK.md).
  *
- * With the "linkdefer" setting on, an ESP with a saved link
- * (AT+SAVETRANSLINK) boots in AT command mode with nothing connected. The
- * saved host, port and SSL setting stay in the AT core's NVS. A start request
- * (the PA7 start pulse, or AT+UNLINK) repeats exactly what boot would have
- * done:
- *   1. at_trans_client_init(record): link record, transmission mode, the
- *      passthrough message to the AT task and "\r\n>";
- *   2. start the socket task's "reconnect" timer. The task starts it itself
- *      only at its own start, if passthrough was already set; the timer waits
- *      for an IP and connects, and re-arms after drops.
- * With the setting off (AT+UNLINK=0) both hooks pass straight through.
- * Default when unset is held (1), so legacy software that never sends +++
- * sees plain AT command mode at boot.
+ * - Stock AT+SAVETRANSLINK / CIPMODE belong to user/non-UzeNet programs and
+ *   start at power-on exactly as on stock ESP-AT.
+ * - The UzeNet link lives in NVS "uzenet"/"link", never starts at power-on,
+ *   and starts only on a UzeNet trigger (PA7 start pulse, UN session entry
+ *   pulse, or AT+UNLINK).
+ * - Starting the UzeNet link stops any running stock connection for this
+ *   session (without altering stock NVS), applies the saved SSL/MUX/IPv6
+ *   settings in RAM only, then starts the link on its own 3584-byte task.
+ * - On first boot with no "uzenet/link" and "uzenet/linkmig" unset, an
+ *   enabled stock SSL/SSLv6 record on port 34567 is migrated once into
+ *   "uzenet/link" and cleared from stock AT+SAVETRANSLINK.
  *
- * Symbols are from the pinned libesp8266_at_core.a, whose hash the overlay
- * checks: at_trans_client_init is defined in at_ipCmd.c.obj and called from
- * at_init_para.c.obj; xTimerCreate is an undefined reference in
- * at_ipCmd.c.obj. Both are therefore reachable with --wrap. */
+ * Symbols are from the pinned libesp8266_at_core.a:
+ *   at_trans_client_init, xTimerCreate (wrapped with --wrap),
+ *   at_nvm_trans_config_get/set, at_ssl_client_config_set,
+ *   at_set_transmit_reconnect_interval, at_ipv6_set, g_at_ipmux,
+ *   esp_at_transmit_terminal, at_socket_client_cleanup_all_task. */
 #include "nvs.h"
 #include "esp_system.h"
 #include "un_saved_link.h"
@@ -26,47 +25,104 @@ typedef nvs_handle_t UnLinkNvs;
 #else
 typedef nvs_handle UnLinkNvs;
 #endif
-#define UN_LINK_RECORD_BYTES 144u   /* at_nvm_init clears and reads 144 bytes */
 
 void __real_at_trans_client_init(uint8_t *record);
 bool at_nvm_trans_config_get(uint8_t *record);
+bool at_nvm_trans_config_set(uint8_t *record);
 int at_get_transmission_mode(void);
+void esp_at_transmit_terminal(void);
+void at_socket_client_cleanup_all_task(void);
+int at_ssl_client_config_set(uint8_t link_id,uint8_t auth,uint8_t pki,int8_t ca);
+int at_set_transmit_reconnect_interval(uint32_t interval_100ms);
+void at_ipv6_set(uint8_t enable);
+extern uint8_t g_at_ipmux;
 TimerHandle_t __real_xTimerCreate(const char *const name,const TickType_t period,
     const UBaseType_t reload,void *const id,TimerCallbackFunction_t callback);
 
-static uint8_t un_link_defer;
 static volatile uint8_t un_link_state=UNSL_NONE;
+static uint8_t un_link_saved;
+static uint8_t un_link_tls_active;
 static TimerHandle_t un_link_reconnect;
 static UnLinkPulse un_link_pulse;
 static volatile bool un_link_requested;
+static UnLinkRecord un_link_rec;
 /* at_trans_client_init reads 16- and 32-bit fields from the record (port at
- * +72, +76). The ESP8266 faults on unaligned loads: as a plain byte array this
- * landed at an odd address and every start crashed (LoadStoreAlignment,
- * found with AT+UNCRASH, 2026-12-19). */
+ * +72, +76). The ESP8266 faults on unaligned loads, so keep it 4-byte aligned. */
 static uint8_t un_link_record[UN_LINK_RECORD_BYTES] __attribute__((aligned(4)));
 
-static uint8_t un_link_defer_read(void){
-    UnLinkNvs handle;uint8_t value=1;
-    if(nvs_open("uzenet",NVS_READONLY,&handle)!=ESP_OK)return 1;
-    if(nvs_get_u8(handle,"linkdefer",&value)!=ESP_OK)value=1;
-    nvs_close(handle);
-    return value!=0;
+/* Optional TLS CN override hook called by esp_tls_conn_new_sync while the
+ * UzeNet saved link is active, so stock CN/SNI changes cannot break it. */
+const char *un_link_tls_cn(void){
+    if(!un_link_tls_active || !un_link_saved)return NULL;
+    return un_link_rec.cn[0]?un_link_rec.cn:un_link_rec.host;
 }
-static bool un_link_defer_write(uint8_t value){
+
+static bool un_link_nvs_load(UnLinkRecord *out){
+    UnLinkNvs handle;size_t size=sizeof *out;
+    if(nvs_open("uzenet",NVS_READONLY,&handle)!=ESP_OK)return false;
+    esp_err_t result=nvs_get_blob(handle,"link",out,&size);
+    nvs_close(handle);
+    return result==ESP_OK && size==sizeof *out && unsl_valid(out);
+}
+static bool un_link_nvs_store(const UnLinkRecord *rec){
     UnLinkNvs handle;
+    if(!unsl_valid(rec))return false;
     if(nvs_open("uzenet",NVS_READWRITE,&handle)!=ESP_OK)return false;
-    esp_err_t result=nvs_set_u8(handle,"linkdefer",value);
+    esp_err_t result=nvs_set_blob(handle,"link",rec,sizeof *rec);
     if(result==ESP_OK)result=nvs_commit(handle);
     nvs_close(handle);
     return result==ESP_OK;
 }
+static bool un_link_nvs_erase(void){
+    UnLinkNvs handle;
+    if(nvs_open("uzenet",NVS_READWRITE,&handle)!=ESP_OK)return false;
+    esp_err_t result=nvs_erase_key(handle,"link");
+    if(result==ESP_OK)result=nvs_commit(handle);
+    nvs_close(handle);
+    return result==ESP_OK || result==ESP_ERR_NVS_NOT_FOUND;
+}
 
-/* Boot (app_main -> esp_at_module_init -> at_nvm_init), before the socket
- * task exists. Called only when a saved-link record was read. */
+/* One-time migration on first boot of separate-link firmware:
+ * moves an existing UzeNet stock AT+SAVETRANSLINK (SSL/SSLv6 on port 34567)
+ * into NVS "uzenet/link", clears the stock record, erases "linkdefer", and
+ * sets "uzenet/linkmig"=1. */
+static void un_link_init(void){
+    UnLinkNvs handle;uint8_t migrated=0;
+    if(nvs_open("uzenet",NVS_READWRITE,&handle)==ESP_OK){
+        if(nvs_get_u8(handle,"linkmig",&migrated)!=ESP_OK)migrated=0;
+        if(!migrated){
+            UnLinkRecord tmp;
+            size_t sz=sizeof tmp;
+            bool has_link=(nvs_get_blob(handle,"link",&tmp,&sz)==ESP_OK && sz==sizeof tmp && unsl_valid(&tmp));
+            if(!has_link){
+                memset(un_link_record,0,sizeof un_link_record);
+                if(at_nvm_trans_config_get(un_link_record) && unsl_from_stock(un_link_record,&tmp)){
+                    if(nvs_set_blob(handle,"link",&tmp,sizeof tmp)==ESP_OK){
+                        memset(un_link_record,0,sizeof un_link_record);
+                        (void)at_nvm_trans_config_set(un_link_record);
+                        (void)nvs_erase_key(handle,"linkdefer");
+                    }
+                }
+            }
+            (void)nvs_set_u8(handle,"linkmig",1u);
+            (void)nvs_commit(handle);
+        }
+        nvs_close(handle);
+    }
+    if(un_link_nvs_load(&un_link_rec)){
+        un_link_saved=1u;
+        un_link_state=UNSL_HELD;
+    }else{
+        memset(&un_link_rec,0,sizeof un_link_rec);
+        un_link_saved=0u;
+        un_link_state=UNSL_NONE;
+    }
+}
+
+/* Boot (app_main -> esp_at_module_init -> at_nvm_init):
+ * Stock AT+SAVETRANSLINK belongs to user/non-UzeNet programs and always runs
+ * as on stock ESP-AT. The UzeNet link never starts at power-on. */
 void __wrap_at_trans_client_init(uint8_t *record){
-    un_link_defer=un_link_defer_read();
-    if(unsl_hold(un_link_defer,record)){un_link_state=UNSL_HELD;return;}
-    if(record && record[0]==1)un_link_state=UNSL_BOOT;
     __real_at_trans_client_init(record);
 }
 TimerHandle_t __wrap_xTimerCreate(const char *const name,const TickType_t period,
@@ -76,30 +132,39 @@ TimerHandle_t __wrap_xTimerCreate(const char *const name,const TickType_t period
     return timer;
 }
 
-/* Claim the held link for one start request and read its current record.
- * False leaves nothing changed, except a claimed link whose record is gone. */
+/* Claim the held UzeNet link for one start request and reload its record. */
 static bool un_link_claim(void){
     bool claimed=false;
     taskENTER_CRITICAL();
-    if(un_link_state==UNSL_HELD && un_link_reconnect){un_link_state=UNSL_STARTING;claimed=true;}
+    if(un_link_state==UNSL_HELD && un_link_saved && un_link_reconnect){
+        un_link_state=UNSL_STARTING;
+        claimed=true;
+    }
     taskEXIT_CRITICAL();
     if(!claimed)return false;
-    memset(un_link_record,0,sizeof un_link_record);
-    if(at_nvm_trans_config_get(un_link_record) && un_link_record[0]==1)return true;
-    un_link_state=UNSL_FAILED;
+    if(un_link_nvs_load(&un_link_rec))return true;
+    un_link_saved=0u;
+    un_link_state=UNSL_NONE;
     return false;
 }
 /* noinline: package_firmware.py checks for this symbol. */
 static void __attribute__((noinline)) un_link_go(void){
+    /* 1. Stop any running stock link for this session (never touch stock NVS). */
+    if(at_get_transmission_mode()&2)esp_at_transmit_terminal();
+    (void)xTimerStop(un_link_reconnect,pdMS_TO_TICKS(100));
+    at_socket_client_cleanup_all_task();
+    /* 2. Apply UzeNet link settings in RAM only. */
+    g_at_ipmux=0;
+    (void)at_ssl_client_config_set(0,un_link_rec.auth,un_link_rec.pki,(int8_t)un_link_rec.ca);
+    (void)at_set_transmit_reconnect_interval(un_link_rec.reconnect?un_link_rec.reconnect:10u);
+    if(un_link_rec.kind==UN_LINK_KIND_SSLV6)at_ipv6_set(1);
+    un_link_tls_active=1u;
+    /* 3. Build stock-format 144-byte record in RAM and start reconnect timer. */
+    unsl_to_stock(&un_link_rec,un_link_record);
     __real_at_trans_client_init(un_link_record);
     un_link_state=(at_get_transmission_mode()&2) &&
         xTimerStart(un_link_reconnect,pdMS_TO_TICKS(100))==pdPASS?UNSL_STARTED:UNSL_FAILED;
 }
-/* The start runs on its own short-lived task. At boot, at_nvm_init calls
- * at_trans_client_init from app_main's 3584-byte stack; it calls printf and
- * posts to the AT queue, so this gives it the same stack rather than the
- * 2048-byte AT task (AT+UNLINK) or UN worker (pulse). The task frees its
- * stack when done, before the reconnect timer opens the TLS link. */
 #ifdef CONFIG_IDF_TARGET_ESP32C3
 #define UN_LINK_START_STACK 4096
 #else
@@ -110,9 +175,6 @@ static void un_link_start_task(void *unused){
     un_link_go();
     vTaskDelete(NULL);
 }
-/* Priority 5, above the AT task (4): as at boot, the AT task handles the
- * passthrough message only after the whole start has run.
- * After a successful claim. False: no task; the link is held again. */
 static bool un_link_spawn(void){
     if(xTaskCreate(un_link_start_task,"un-link",UN_LINK_START_STACK,NULL,5,NULL)==pdPASS)return true;
     un_link_state=UNSL_HELD;
@@ -125,8 +187,7 @@ static void un_link_sample(int high,uint32_t now){
         un_link_requested=true;xTaskNotifyGive(un_task_handle);
     }
 }
-/* UN worker: may a requested UN session enter now? An entry pulse while the
- * link is held starts it first (unsl_entry). */
+/* UN worker: an entry pulse while the UzeNet link is held starts it first. */
 static UnLinkEntry un_link_entry;
 static bool un_link_entry_ready(void){
     int step=unsl_entry(&un_link_entry,un_link_state,un_transparent,
@@ -134,37 +195,89 @@ static bool un_link_entry_ready(void){
     if(step==UNSL_REQUEST)un_link_requested=true;
     return step==UNSL_ENTER;
 }
-/* UN worker, holding no UART lock: hands the start to un_link_spawn. */
 static void un_link_service(void){
     if(!un_link_requested)return;
     un_link_requested=false;
     if(!un_session.active && un_link_claim())(void)un_link_spawn();
 }
 
-/* AT+UNLINK?      +UNLINK:<deferral 0|1>,<state> (state: un_saved_link.h)
- * AT+UNLINK=<0|1> store deferral; it applies from the next boot
- * AT+UNLINK       start the held link now. Like AT+CIPSEND: OK, then "\r\n>"
- *                 and passthrough. ERROR if no link is held. */
+/* AT+UNLINK?      +UNLINK:<saved 0|1>,<state> (state: un_saved_link.h)
+ * AT+UNLINK       start the held UzeNet link now: OK, "\r\n>", passthrough
+ * AT+UNLINK=<n>   ERROR (deferral toggle removed; UzeNet link always waits)
+ * AT+UNLINKSAVE="<host>",<port>,"SSL"|"SSLv6"[,<keepalive>[,<reconnect>[,<auth>,<pki>,<ca>]]]
+ * AT+UNLINKSAVE?  +UNLINKSAVE:"<host>",<port>,"<SSL|SSLv6>",<keepalive>
+ * AT+UNLINKDEL    delete the UzeNet saved link */
 static uint8_t un_link_query(uint8_t *name){
     char reply[24];(void)name;
-    int n=snprintf(reply,sizeof reply,"+UNLINK:%u,%u\r\n",(unsigned)un_link_defer_read(),(unsigned)un_link_state);
+    int n=snprintf(reply,sizeof reply,"+UNLINK:%u,%u\r\n",(unsigned)un_link_saved,(unsigned)un_link_state);
     esp_at_port_write_data((uint8_t *)reply,n);
     return ESP_AT_RESULT_CODE_OK;
 }
-static uint8_t un_link_setup(uint8_t count){
-    int32_t value;
-    if(count!=1 || esp_at_get_para_as_digit(0,&value)!=ESP_AT_PARA_PARSE_RESULT_OK ||
-       (value!=0 && value!=1))return ESP_AT_RESULT_CODE_ERROR;
-    return un_link_defer_write((uint8_t)value)?ESP_AT_RESULT_CODE_OK:ESP_AT_RESULT_CODE_ERROR;
-}
 static uint8_t un_link_execute(uint8_t *name){
     (void)name;
-    /* OK must precede the task's "\r\n>" (CIPSEND order), and the task
-     * preempts this one, so check memory before answering OK. */
     if(!un_ready || un_session.active || esp_get_free_heap_size()<UN_LINK_START_STACK+1024u ||
        !un_link_claim())
         return ESP_AT_RESULT_CODE_ERROR;
     esp_at_response_result(ESP_AT_RESULT_CODE_OK);
     (void)un_link_spawn();
     return ESP_AT_RESULT_CODE_IGNORE;
+}
+static uint8_t un_link_save_query(uint8_t *name){
+    char reply[112];(void)name;
+    if(!un_link_saved || !unsl_valid(&un_link_rec))return ESP_AT_RESULT_CODE_ERROR;
+    int n=snprintf(reply,sizeof reply,"+UNLINKSAVE:\"%s\",%u,\"%s\",%u\r\n",
+                   un_link_rec.host,(unsigned)un_link_rec.port,
+                   un_link_rec.kind==UN_LINK_KIND_SSLV6?"SSLv6":"SSL",
+                   (unsigned)un_link_rec.keepalive);
+    if(n<=0 || (size_t)n>=sizeof reply)return ESP_AT_RESULT_CODE_ERROR;
+    esp_at_port_write_data((uint8_t *)reply,n);
+    return ESP_AT_RESULT_CODE_OK;
+}
+static uint8_t un_link_save_setup(uint8_t count){
+    uint8_t *host=NULL,*kind=NULL;
+    int32_t port=0,keepalive=0,reconnect=10,auth=3,pki=0,ca=1;
+    UnLinkRecord rec;
+    if(count<3 || count>8 || count==6 || count==7)return ESP_AT_RESULT_CODE_ERROR;
+    if(esp_at_get_para_as_str(0,&host)!=ESP_AT_PARA_PARSE_RESULT_OK || !host || !host[0])return ESP_AT_RESULT_CODE_ERROR;
+    if(esp_at_get_para_as_digit(1,&port)!=ESP_AT_PARA_PARSE_RESULT_OK || port<1 || port>65535)return ESP_AT_RESULT_CODE_ERROR;
+    if(esp_at_get_para_as_str(2,&kind)!=ESP_AT_PARA_PARSE_RESULT_OK || !kind)return ESP_AT_RESULT_CODE_ERROR;
+    if(count>=4 && (esp_at_get_para_as_digit(3,&keepalive)!=ESP_AT_PARA_PARSE_RESULT_OK || keepalive<0 || keepalive>7200))
+        return ESP_AT_RESULT_CODE_ERROR;
+    if(count>=5 && (esp_at_get_para_as_digit(4,&reconnect)!=ESP_AT_PARA_PARSE_RESULT_OK || reconnect<1 || reconnect>6000))
+        return ESP_AT_RESULT_CODE_ERROR;
+    if(count==8){
+        if(esp_at_get_para_as_digit(5,&auth)!=ESP_AT_PARA_PARSE_RESULT_OK || auth<0 || auth>3 ||
+           esp_at_get_para_as_digit(6,&pki)!=ESP_AT_PARA_PARSE_RESULT_OK || pki<0 || pki>15 ||
+           esp_at_get_para_as_digit(7,&ca)!=ESP_AT_PARA_PARSE_RESULT_OK || ca<0 || ca>15)
+            return ESP_AT_RESULT_CODE_ERROR;
+    }
+    memset(&rec,0,sizeof rec);
+    rec.version=UN_LINK_VERSION;
+    if(!strcmp((const char *)kind,"SSL"))rec.kind=UN_LINK_KIND_SSL;
+    else if(!strcmp((const char *)kind,"SSLv6"))rec.kind=UN_LINK_KIND_SSLV6;
+    else return ESP_AT_RESULT_CODE_ERROR;
+    size_t hlen=strlen((const char *)host);
+    if(hlen==0 || hlen>=sizeof rec.host)return ESP_AT_RESULT_CODE_ERROR;
+    rec.port=(uint16_t)port;
+    rec.keepalive=(uint16_t)keepalive;
+    rec.reconnect=(uint16_t)reconnect;
+    rec.auth=(uint8_t)auth;
+    rec.pki=(uint8_t)pki;
+    rec.ca=(uint8_t)ca;
+    memcpy(rec.host,host,hlen);
+    memcpy(rec.sni,host,hlen);
+    memcpy(rec.cn,host,hlen);
+    if(!un_link_nvs_store(&rec))return ESP_AT_RESULT_CODE_ERROR;
+    memcpy(&un_link_rec,&rec,sizeof rec);
+    un_link_saved=1u;
+    if(un_link_state==UNSL_NONE || un_link_state==UNSL_FAILED)un_link_state=UNSL_HELD;
+    return ESP_AT_RESULT_CODE_OK;
+}
+static uint8_t un_link_delete(uint8_t *name){
+    (void)name;
+    if(!un_link_nvs_erase())return ESP_AT_RESULT_CODE_ERROR;
+    memset(&un_link_rec,0,sizeof un_link_rec);
+    un_link_saved=0u;
+    if(un_link_state==UNSL_HELD || un_link_state==UNSL_FAILED)un_link_state=UNSL_NONE;
+    return ESP_AT_RESULT_CODE_OK;
 }

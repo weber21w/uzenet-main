@@ -823,7 +823,9 @@ static esp_at_cmd_struct un_identity_command[]={
 #endif
     {"+UNDIAG",NULL,un_query_diagnostics,NULL,NULL}
 #ifdef CONFIG_UN_DEFERRED_LINK
-    ,{"+UNLINK",NULL,un_link_query,un_link_setup,un_link_execute}
+    ,{"+UNLINK",NULL,un_link_query,NULL,un_link_execute}
+    ,{"+UNLINKSAVE",NULL,un_link_save_query,un_link_save_setup,NULL}
+    ,{"+UNLINKDEL",NULL,NULL,NULL,un_link_delete}
 #ifdef CONFIG_IDF_TARGET_ESP8266
     ,{"+UNCRASH",NULL,un_crash_query,NULL,un_crash_clear}
 #endif
@@ -846,6 +848,9 @@ static void un_start(void) {
     un_ready=un_task_handle!=NULL && un_gpio_timer!=NULL &&
         xTimerStart(un_gpio_timer,0)==pdPASS;
     esp_at_custom_cmd_array_regist(un_identity_command,sizeof un_identity_command/sizeof *un_identity_command);
+#ifdef CONFIG_UN_DEFERRED_LINK
+    un_link_init();
+#endif
     if(un_ready && !un_uart_direct_comparison) un_session.capabilities|=UN_CAP_GPIO_ENTRY|UN_CAP_PA7_FLOW;
     else
         un_session.capabilities&=(uint8_t)~(UN_CAP_GPIO_ENTRY|UN_CAP_PA7_FLOW);

@@ -88,7 +88,30 @@ int main(void){
         assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u+499u)==UNSL_WAIT);
         assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u+500u)==UNSL_ENTER); /* wrap; held on: enter anyway */
     }
+    /* Separate UzeNet-only record validation, conversion, and migration. */
+    {
+        uint8_t stock[UN_LINK_RECORD_BYTES]={0};
+        UnLinkRecord rec={0},loaded={0};
+        stock[0]=1;stock[1]=0;stock[2]=2;
+        stock[4]='u';stock[5]='z';stock[6]='e';stock[7]='n';stock[8]='e';stock[9]='t';stock[10]='.';stock[11]='u';stock[12]='s';
+        stock[72]=34567u&0xffu;stock[73]=34567u>>8;stock[76]=60;stock[77]=0;
+        assert(unsl_from_stock(stock,&rec));
+        assert(rec.version==UN_LINK_VERSION && rec.kind==UN_LINK_KIND_SSL && rec.port==34567u && rec.keepalive==60u && rec.auth==3u && rec.ca==1u);
+        assert(unsl_valid(&rec));
+        uint8_t back[UN_LINK_RECORD_BYTES];
+        unsl_to_stock(&rec,back);
+        assert(back[0]==1 && back[1]==0 && back[2]==2 && back[72]==(34567u&0xffu) && back[73]==(34567u>>8) && back[76]==60);
+        /* SSLv6 migration */
+        stock[2]=5;assert(unsl_from_stock(stock,&loaded) && loaded.kind==UN_LINK_KIND_SSLV6);
+        unsl_to_stock(&loaded,back);assert(back[2]==5);
+        /* Non-UzeNet stock records are never migrated. */
+        stock[72]=443u&0xffu;stock[73]=443u>>8;assert(!unsl_from_stock(stock,&loaded));
+        stock[72]=34567u&0xffu;stock[73]=34567u>>8;stock[2]=0;assert(!unsl_from_stock(stock,&loaded));
+        stock[2]=2;stock[0]=0;assert(!unsl_from_stock(stock,&loaded));
+        rec.auth=4;assert(!unsl_valid(&rec));
+    }
     puts("PASS: a UN session entry starts a held link once and enters on passthrough, a failed start or after 500 ms");
     puts("PASS: saved-link start pulse 150..400 ms after 100 ms high, one per pulse, wrap-safe, disjoint from the 20..100 ms entry pulse; boot holds only an enabled link with deferral on");
+    puts("PASS: separate uzenet/link record validation, stock conversion, SSL/SSLv6 migration filter");
     return 0;
 }

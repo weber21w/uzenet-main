@@ -70,11 +70,11 @@ int main(void){
     esp_apply_progress=pulse;
 	assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_OK);
     assert(mode==ESP_MODE_TUNNEL);
-	assert(saw("AT+SYSSTORE=1")); assert(saw("AT+CIPMUX=0")); assert(saw("AT+CIPMODE=1"));
+	assert(saw("AT+SYSSTORE=0")); assert(saw("AT+CIPMUX=0")); assert(saw("AT+CIPMODE=1"));
 	assert(saw("AT+CIPSSLCCONF=3,0,1")); assert(saw("AT+CIPRECONNINTV=10")); assert(saw("AT+CIPSNTPCFG=1,0"));
 	assert(saw("AT+CIPSSLCSNI=\"uzenet.ddns.net\""));
 	assert(saw("AT+UART_DEF=9600,8,1,0,0"));
-	assert(saw("AT+SAVETRANSLINK=1,\"uzenet.ddns.net\",34567,\"SSL\"")); assert(saw("AT+RST"));
+	assert(saw("AT+UNLINKSAVE=\"uzenet.ddns.net\",34567,\"SSL\",0")); assert(saw("AT+RST"));
 	assert(reopened==9600UL && plen==14 && resets==2 && escapes==1);
     assert(pulses>=120);
     ncmd=rlen=rpos=plen=0;resets=escapes=0; frames=pulses=0; no_pong=1;
@@ -106,11 +106,11 @@ int main(void){
     no_pong=1;unsigned before=frames;assert(!UzenetPollSavedLink()&&frames-before<=60&&uzenet_ssl_failure==UZSSL_NO_REPLY);
     mode=ESP_MODE_AT;before=frames;assert(!UzenetPollSavedLink()&&frames==before&&!ncmd&&!plen);
     puts("PASS: idle tunnel proofs send only the raw challenge, stay bounded, and never issue AT or select a ROM");
-    puts("PASS: UNTool saves v2.3 mutual-TLS SAVETRANSLINK and verifies raw ping + Room probe"); return 0;
+    puts("PASS: UNTool saves v2.3 mutual-TLS UNLINKSAVE (RAM-only SSL, stock SAVETRANSLINK untouched) and verifies raw ping + Room probe"); return 0;
     ncmd=rlen=rpos=plen=0;resets=escapes=0;frames=pulses=0;
     no_pong=no_rsvp=no_handoff_pong=fail_handoff_reset=delayed_reply=fragmented_reply=marker_only=0;reply_at=0;
     esp_tls_family=0;existing_family=2;
     assert(UzenetConfigureAndVerifySavedLink("uzenet.us")==UZASSOC_OK);
-    assert(saw("AT+CIPV6=1")&&saw("AT+SAVETRANSLINK=1,\"uzenet.us\",34567,\"SSLv6\""));
+    assert(saw("AT+CIPV6=1")&&saw("AT+UNLINKSAVE=\"uzenet.us\",34567,\"SSLv6\",0"));
 
 }
