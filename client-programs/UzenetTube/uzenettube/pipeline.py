@@ -6,6 +6,7 @@ import os
 import queue
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -81,9 +82,16 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
             "`pip3 install --user yt-dlp` to stream YouTube URLs directly."
         )
     cookies_file = os.environ.get("UZENETTUBE_COOKIES", "").strip()
+    tmp_cookie_path: str | None = None
     cookie_args: list[str] = []
     if cookies_file and os.path.isfile(cookies_file) and os.path.getsize(cookies_file) > 0:
-        cookie_args = ["--cookies", cookies_file]
+        # yt-dlp writes back to --cookies on exit; copy to a private temp file so
+        # /etc/uzenet/tube-cookies.txt stays read-only (0640 root:uzenet) and race-free!
+        fd, tmp_cookie_path = tempfile.mkstemp(prefix="uztb-ck-", suffix=".txt")
+        os.close(fd)
+        os.chmod(tmp_cookie_path, 0o600)
+        shutil.copyfile(cookies_file, tmp_cookie_path)
+        cookie_args = ["--cookies", tmp_cookie_path]
 
     # yt-dlp 2025/2026+ requires a JS runtime (Node 20+ or Deno) + EJS solver for YouTube n-challenge
     ejs_args: list[str] = []
@@ -122,6 +130,12 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
         if "not a bot" in err or "sign in to confirm" in err or "login_required" in err:
             raise RuntimeError("YT NEEDS COOKIES - TRY DEMO") from exc
         raise RuntimeError("YOUTUBE STREAM UNAVAILABLE") from exc
+    finally:
+        if tmp_cookie_path:
+            try:
+                os.unlink(tmp_cookie_path)
+            except OSError:
+                pass
     lines = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
     if len(lines) < 2:
         raise RuntimeError(f"Unexpected yt-dlp output: {res.stdout!r}")
