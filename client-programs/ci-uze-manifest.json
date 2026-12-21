@@ -189,13 +189,22 @@
       "output": "default/uzesweeper.uze"
     },
     {
+      "name": "WormHole",
+      "title": "UzeWormhole",
+      "tag": "wormhole-latest",
+      "asset": "WormHole.uze",
+      "cwd": "default",
+      "toolchain": "avr-gcc-7.3",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/WormHole.uze"
+    },
+    {
       "name": "Zombienator",
       "title": "Zombienator",
       "tag": "zombienator-latest",
       "asset": "ZOMBNET.UZE",
       "cwd": ".",
-      "toolchain": "avr-gcc-7.3",
-      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\" CFLAGS=\"-mmcu=atmega644 -Os -mcall-prologues -g -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wno-pointer-sign -fsigned-char -ffunction-sections -fdata-sections -fno-common -fno-toplevel-reorder -MMD -MP -DF_CPU=28636360UL -DVIDEO_MODE=2 -DINTRO_LOGO=0 -DMIXER_CHAN4_TYPE=0 -DSCREEN_SECTIONS_COUNT=2 -DINCLUDE_DEFAULT_WAVES=1 -DVRAM_TILES_V=34 -DFRAME_LINES=200 -DCONTROLLERS_VSYNC_READ=0\"",
       "output": "default/ZOMBNET.UZE"
     }
   ]

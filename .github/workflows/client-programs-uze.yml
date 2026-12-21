@@ -88,7 +88,8 @@ jobs:
       - name: Install AVR and host build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential gcc-avr binutils-avr avr-libc python3 python3-pil curl
+          sudo apt-get install -y --no-install-recommends build-essential gcc-avr binutils-avr avr-libc python3 python3-pip curl
+          python3 -m pip install --quiet 'pillow>=9.1'
       - name: Install pinned AVR-GCC 7.3 when required by manifest
         run: |
           set -euo pipefail
