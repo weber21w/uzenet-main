@@ -2508,8 +2508,7 @@ static bool enter_sd_dir(UnBoot6Host *h, const UnBoot6RomEntry *dir)
             h->dir_stack[h->dir_depth++] = h->cur_dir_clus;
         }
         h->cur_dir_clus = dir->cluster;
-        strncpy(h->cur_dir_name, dir->name, sizeof(h->cur_dir_name) - 1u);
-        h->cur_dir_name[sizeof(h->cur_dir_name) - 1u] = '\0';
+        snprintf(h->cur_dir_name, sizeof(h->cur_dir_name), "%.12s", dir->name);
     }
     h->sd_filter = BL6_FILTER_ALL;
     un_boot6_play_sfx(h, BL6_SFX_MOVE);
@@ -2625,10 +2624,163 @@ static bool activate_setting(UnBoot6Host *h, int dir)
     }
 }
 
+static char ps2_scan_to_alnum(uint8_t scan)
+{
+    switch (scan) {
+    case 0x1Cu: return 'A'; case 0x32u: return 'B'; case 0x21u: return 'C';
+    case 0x23u: return 'D'; case 0x24u: return 'E'; case 0x2Bu: return 'F';
+    case 0x34u: return 'G'; case 0x33u: return 'H'; case 0x43u: return 'I';
+    case 0x3Bu: return 'J'; case 0x42u: return 'K'; case 0x4Bu: return 'L';
+    case 0x3Au: return 'M'; case 0x31u: return 'N'; case 0x44u: return 'O';
+    case 0x4Du: return 'P'; case 0x15u: return 'Q'; case 0x2Du: return 'R';
+    case 0x1Bu: return 'S'; case 0x2Cu: return 'T'; case 0x3Cu: return 'U';
+    case 0x2Au: return 'V'; case 0x1Du: return 'W'; case 0x22u: return 'X';
+    case 0x35u: return 'Y'; case 0x1Au: return 'Z';
+    case 0x45u: return '0'; case 0x16u: return '1'; case 0x1Eu: return '2';
+    case 0x26u: return '3'; case 0x25u: return '4'; case 0x2Eu: return '5';
+    case 0x36u: return '6'; case 0x3Du: return '7'; case 0x3Eu: return '8';
+    case 0x46u: return '9';
+    default:    return 0;
+    }
+}
+
+static void decode_ps2_keyboard(UnBoot6Host *h, uint8_t scan,
+                                uint16_t *out_btns, char *out_jump, int *out_home_end)
+{
+    *out_btns = 0u;
+    *out_jump = 0;
+    *out_home_end = 0;
+    if (scan == 0x00u || scan == 0xFFu) {
+        return;
+    }
+    if (h->kb_pause > 0u) {
+        h->kb_pause--;
+        return;
+    }
+    if (scan == 0xE1u) {
+        h->kb_pause = 7u;
+        return;
+    }
+    if (scan == 0xE0u) {
+        h->kb_ext = 1u;
+        return;
+    }
+    if (scan == 0xF0u) {
+        h->kb_up = 1u;
+        return;
+    }
+    uint8_t up = h->kb_up;
+    uint8_t ext = h->kb_ext;
+    h->kb_up = 0u;
+    h->kb_ext = 0u;
+    if (up) {
+        return;
+    }
+    if (ext) {
+        switch (scan) {
+        case 0x75u: *out_btns = BL6_BTN_UP; break;
+        case 0x72u: *out_btns = BL6_BTN_DOWN; break;
+        case 0x6Bu: *out_btns = BL6_BTN_LEFT; break;
+        case 0x74u: *out_btns = BL6_BTN_RIGHT; break;
+        case 0x7Du: *out_btns = BL6_BTN_SL; break;     /* Page Up */
+        case 0x7Au: *out_btns = BL6_BTN_SR; break;     /* Page Down */
+        case 0x6Cu: *out_home_end = -1; break;         /* Home */
+        case 0x69u: *out_home_end = 1; break;          /* End */
+        case 0x5Au: *out_btns = BL6_BTN_A; break;      /* Keypad Enter */
+        case 0x4Au: *out_btns = BL6_BTN_Y; break;      /* Keypad '/' */
+        default: break;
+        }
+        return;
+    }
+    switch (scan) {
+    case 0x5Au: /* Enter */
+    case 0x29u: /* Space */
+        *out_btns = BL6_BTN_A;
+        return;
+    case 0x76u: /* Esc */
+    case 0x66u: /* Backspace */
+        *out_btns = BL6_BTN_B;
+        return;
+    case 0x0Du: /* Tab */
+    case 0x05u: /* F1 */
+        *out_btns = BL6_BTN_RIGHT;
+        return;
+    case 0x06u: /* F2 */
+    case 0x09u: /* F10 */
+    case 0x0Eu: /* Backquote */
+        *out_btns = BL6_BTN_SELECT;
+        return;
+    case 0x04u: /* F3 */
+    case 0x03u: /* F5 */
+    case 0x4Au: /* '/' */
+        *out_btns = BL6_BTN_Y;
+        return;
+    case 0x0Cu: /* F4 */
+    case 0x7Cu: /* Keypad '*' */
+    case 0x55u: /* '=' */
+    case 0x79u: /* Keypad '+' */
+        *out_btns = BL6_BTN_X;
+        return;
+    default:
+        *out_jump = ps2_scan_to_alnum(scan);
+        return;
+    }
+}
+
+static bool jump_list_to_char(UnBoot6Host *h, char ch)
+{
+    if (h->view_mode == BL6_VIEW_ONLINE) {
+        if (h->online_count == 0u) {
+            return false;
+        }
+        for (uint8_t step = 1u; step <= h->online_count; ++step) {
+            uint8_t idx = (uint8_t)((h->online_sel_idx + step) % h->online_count);
+            const UnBoot6OnlineEntry *oe = &h->online[idx];
+            char first = oe->title[0] ? oe->title[0] : oe->filename[0];
+            if (first >= 'a' && first <= 'z') first = (char)(first - 32);
+            if (first == ch) {
+                h->online_sel_idx = idx;
+                h->status_msg[0] = '\0';
+                un_boot6_play_sfx(h, BL6_SFX_MOVE);
+                return true;
+            }
+        }
+        return false;
+    }
+    if (h->view_mode == BL6_VIEW_SD) {
+        uint8_t vcnt = sd_visible_count(h);
+        if (vcnt == 0u) {
+            return false;
+        }
+        uint8_t cur_pos = sd_visible_pos_of(h, h->sel_idx);
+        for (uint8_t step = 1u; step <= vcnt; ++step) {
+            uint8_t pos = (uint8_t)((cur_pos + step) % vcnt);
+            uint8_t idx = sd_nth_visible(h, pos);
+            if (idx == 0xFFu) continue;
+            const UnBoot6RomEntry *re = &h->roms[idx];
+            char first = re->name[0] ? re->name[0] : re->filename[0];
+            if (first >= 'a' && first <= 'z') first = (char)(first - 32);
+            if (first == ch) {
+                h->sel_idx = idx;
+                h->status_msg[0] = '\0';
+                un_boot6_play_sfx(h, BL6_SFX_MOVE);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 static void handle_ui_input(UnBoot6Host *h)
 {
     uint16_t pressed = (uint16_t)(h->joy_cur & (uint16_t)(~h->joy_prev));
+    uint16_t kb_btns = 0u;
+    char kb_jump = 0;
+    int kb_home_end = 0;
     bool dirty = false;
+
+    decode_ps2_keyboard(h, h->kb_scan, &kb_btns, &kb_jump, &kb_home_end);
+    h->kb_scan = 0u;
 
     /* D-pad hold-to-repeat (~300 ms initial delay, ~66 ms repeat) for standard joypad */
     if (!(h->joy_cur & BL6_MOUSE_SIG_BIT)) {
@@ -2651,7 +2803,7 @@ static void handle_ui_input(UnBoot6Host *h)
     }
 
     /* SD card hot-swap auto-retry (~1s poll when SD missing on SD tab) */
-    if (!h->sd_ok && h->view_mode == BL6_VIEW_SD && pressed == 0u &&
+    if (!h->sd_ok && h->view_mode == BL6_VIEW_SD && pressed == 0u && kb_btns == 0u &&
         !(h->joy_cur & BL6_MOUSE_SIG_BIT)) {
         if (++h->sd_retry_ticks >= 60u) {
             h->sd_retry_ticks = 0u;
@@ -2661,6 +2813,29 @@ static void handle_ui_input(UnBoot6Host *h)
         }
     } else if (h->sd_ok) {
         h->sd_retry_ticks = 0u;
+    }
+
+    /* Keyboard Home/End and A-Z/0-9 type-to-jump (works alongside mouse or joypad!) */
+    if (kb_jump != 0 && jump_list_to_char(h, kb_jump)) {
+        dirty = true;
+    } else if (kb_home_end != 0) {
+        if (h->view_mode == BL6_VIEW_ONLINE && h->online_count > 0u) {
+            h->online_sel_idx = (kb_home_end < 0) ? 0u : (uint8_t)(h->online_count - 1u);
+            h->status_msg[0] = '\0';
+            un_boot6_play_sfx(h, BL6_SFX_MOVE);
+            dirty = true;
+        } else if (h->view_mode == BL6_VIEW_SD) {
+            uint8_t vcnt = sd_visible_count(h);
+            if (vcnt > 0u) {
+                uint8_t idx = sd_nth_visible(h, (kb_home_end < 0) ? 0u : (uint8_t)(vcnt - 1u));
+                if (idx != 0xFFu) {
+                    h->sel_idx = idx;
+                    h->status_msg[0] = '\0';
+                    un_boot6_play_sfx(h, BL6_SFX_MOVE);
+                    dirty = true;
+                }
+            }
+        }
     }
 
     /* SNES mouse handling when bit 15 is set */
@@ -2833,7 +3008,13 @@ static void handle_ui_input(UnBoot6Host *h)
                 return;
             }
         }
-    } else if (h->view_mode == BL6_VIEW_COLORS) {
+        /* Allow simultaneous P2 keyboard navigation alongside P1 SNES mouse */
+        pressed = kb_btns;
+    } else {
+        pressed |= kb_btns;
+    }
+
+    if (pressed != 0u && h->view_mode == BL6_VIEW_COLORS) {
         /* RGB332 Color Tweaker joypad input */
         if (pressed & BL6_BTN_DOWN) {
             h->color_sel = (uint8_t)((h->color_sel + 1u) % 10u);
@@ -2863,7 +3044,7 @@ static void handle_ui_input(UnBoot6Host *h)
             un_boot6_play_sfx(h, BL6_SFX_MOVE);
             dirty = true;
         }
-    } else if (h->view_mode == BL6_VIEW_SETTINGS) {
+    } else if (pressed != 0u && h->view_mode == BL6_VIEW_SETTINGS) {
         /* Standard SNES joypad inside Settings window */
         if (pressed & BL6_BTN_DOWN) {
             h->settings_sel = (uint8_t)((h->settings_sel + 1u) % BL6_SETTINGS_COUNT);
@@ -2890,8 +3071,8 @@ static void handle_ui_input(UnBoot6Host *h)
             close_settings(h);
             dirty = true;
         }
-    } else {
-        /* Standard SNES joypad navigation in SD / ONLINE views */
+    } else if (pressed != 0u) {
+        /* Standard SNES joypad / keyboard navigation in SD / ONLINE views */
         if (pressed & BL6_BTN_SELECT) {
             open_settings(h);
             dirty = true;
@@ -3055,6 +3236,7 @@ static void on_tick_received(UnBoot6Host *h)
     h->joy_cur = rd_le16(h->rx_buf + 2);
     h->ext_cur = rd_le16(h->rx_buf + 4);
     h->audio_rd_pair = h->rx_buf[6];
+    h->kb_scan = h->rx_buf[7];
 
     /* Pending online direct-flash or SD-install request */
     if (h->phase == BL6_PHASE_NET_FLASH) {

@@ -234,7 +234,7 @@ static void sim_run_avr_burst(SimEnv *e)
     }
 }
 
-static void sim_send_tick(SimEnv *e, uint8_t flags, uint16_t joy, uint16_t ext)
+static void sim_send_tick_kb(SimEnv *e, uint8_t flags, uint16_t joy, uint16_t ext, uint8_t kb_scan)
 {
     uint8_t tick[BL6_TICK_LEN];
     tick[0] = BL6_TICK_MAGIC;
@@ -242,6 +242,7 @@ static void sim_send_tick(SimEnv *e, uint8_t flags, uint16_t joy, uint16_t ext)
     wr16(tick + 2, joy);
     wr16(tick + 4, ext);
     tick[6] = e->audio_rd_pair;
+    tick[7] = kb_scan;
     un_boot6_feed(&e->host, tick, sizeof(tick));
     sim_run_avr_burst(e);
     /* Simulate AVR consuming up to 126 pairs (252 samples) per frame */
@@ -249,6 +250,11 @@ static void sim_send_tick(SimEnv *e, uint8_t flags, uint16_t joy, uint16_t ext)
     uint8_t avail = (uint8_t)(wr - e->audio_rd_pair);
     uint8_t step = avail < 126u ? avail : 126u;
     e->audio_rd_pair = (uint8_t)(e->audio_rd_pair + step);
+}
+
+static void sim_send_tick(SimEnv *e, uint8_t flags, uint16_t joy, uint16_t ext)
+{
+    sim_send_tick_kb(e, flags, joy, ext, 0u);
 }
 
 static void make_uze_header(uint8_t *sec, const char *name, const char *author,
@@ -1127,6 +1133,73 @@ static void test_bl5_parity_and_advanced_features(void)
     free(img);
 }
 
+static void test_ps2_keyboard_navigation_and_jump(void)
+{
+    size_t nsec = 0;
+    uint8_t *img = build_fat16_image(&nsec);
+    /* Add a 3rd ROM ("Zelda", cluster 7 -> LBA 14) so sorted list is:
+     * 0: 3D Billiards (cluster 5), 1: UzeNet Radio (cluster 3), 2: Zelda (cluster 7) */
+    uint8_t *root = img + 3u * 512u;
+    memcpy(root + 96, "ZELDA   UZE", 11);
+    root[96 + 11] = 0x20;
+    wr16(root + 96 + 26, 7u);
+    wr32(root + 96 + 28, 2048u);
+    make_uze_header(img + 14u * 512u, "Zelda", "Link", 2026, 1536u, false);
+
+    SimEnv env;
+    memset(&env, 0, sizeof(env));
+    env.sd_img = img;
+    env.sd_sectors = nsec;
+    UnBoot6Io io;
+    memset(&io, 0, sizeof(io));
+    io.tx = sim_tx;
+    io.set_baud = sim_set_baud;
+    io.on_release = sim_on_release;
+    io.ctx = &env;
+
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0u);
+    assert(env.host.phase == BL6_PHASE_UI && env.host.rom_count == 3u && env.host.sel_idx == 0u);
+
+    /* 1. Down Arrow (E0 72) moves selection 0 -> 1; release (E0 F0 72) does NOT move */
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0xE0u);
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0x72u);
+    assert(env.host.sel_idx == 1u);
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0xE0u);
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0xF0u);
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0x72u);
+    assert(env.host.sel_idx == 1u);
+
+    /* 2. Type 'Z' (0x1A) jumps straight to Zelda (idx 2), even while SNES mouse is active on P1! */
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE | BL6_FLAG_KBD, BL6_MOUSE_SIG_BIT, 0u, 0x1Au);
+    assert(env.host.sel_idx == 2u);
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE | BL6_FLAG_KBD, BL6_MOUSE_SIG_BIT, 0u, 0xF0u);
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE | BL6_FLAG_KBD, BL6_MOUSE_SIG_BIT, 0u, 0x1Au);
+
+    /* 3. Home (E0 6C) -> idx 0, End (E0 69) -> idx 2 */
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0xE0u);
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0x6Cu);
+    assert(env.host.sel_idx == 0u);
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0xE0u);
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0x69u);
+    assert(env.host.sel_idx == 2u);
+
+    /* 4. F2 (0x06) opens Settings; Esc (0x76) closes Settings */
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0x06u);
+    assert(env.host.view_mode == BL6_VIEW_SETTINGS);
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0x76u);
+    assert(env.host.view_mode == BL6_VIEW_SD);
+
+    /* 5. Enter (0x5A) boots selected ROM (Zelda, cluster 7) */
+    sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0x5Au);
+    assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD && env.boot_sd_cluster == 7u);
+
+    free(img);
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -1136,7 +1209,8 @@ int main(void)
     test_online_rucat3_and_tunnel5();
     test_uzenet_theme_and_settings_window();
     test_bl5_parity_and_advanced_features();
-    printf("PASS: un_boot6_host (BL6 v6.0: BL5 parity, 2-line desc, subdirs, favorites, hot-swap SD, 1-ROM auto-flash, CUEX/UZENET/Custom RGB themes, chiptune music, prefs persistence; sizeof=%zu B)\n",
+    test_ps2_keyboard_navigation_and_jump();
+    printf("PASS: un_boot6_host (BL6 v6.0: BL5 parity, PS/2 keyboard + type-to-jump, 2-line desc, subdirs, favorites, hot-swap SD, 1-ROM auto-flash, CUEX/UZENET/Custom RGB themes, chiptune music, prefs persistence; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }

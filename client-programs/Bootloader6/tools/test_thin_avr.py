@@ -214,6 +214,16 @@ class AvrSim:
                 j, ext = self._pop_joy()
                 self.regs[24], self.regs[25] = j & 0xFF, (j >> 8) & 0xFF
                 self.regs[22], self.regs[23] = ext & 0xFF, (ext >> 8) & 0xFF
+                self.regs[21] = 0
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s.get('ReadKeyboard'):
+                scan = self.kb_queue.pop(0) if getattr(self, 'kb_queue', None) else 0
+                if scan:
+                    self.ram[0x3E] = self.ram.get(0x3E, 0) | (1 << 3)
+                else:
+                    self.ram[0x3E] = self.ram.get(0x3E, 0) & ~(1 << 3)
+                self.regs[21] = scan & 0xFF
                 self.pc = self.stack.pop()
                 continue
             if self.pc == s['ReadJoypad']:
@@ -536,6 +546,7 @@ def test_all_rpc_opcodes(sym, ops, rom):
         (0x8200, 0x850A),  # Frame 1: SNES mouse present (bit 15), left btn, dy=-5, dx=+10
         (0x0008, 0x0000),  # Frame 2: Standard joypad START (to check last_op_err flag!)
     ]
+    sim.kb_queue = [0x00, 0x5A]  # Frame 2 includes PS/2 Enter (0x5A) + BL6_FLAG_KBD (bit 3)!
 
     # Build Frame 1 RPC burst exercising MEM_WRITE, MEM_RLE, OOB rejection, SD_INIT,
     # SD_READ, SD_WRITE (bad CRC + valid 2-sector), FLASH_PAGE (page=240 reject + bad CRC + valid),
@@ -604,9 +615,9 @@ def test_all_rpc_opcodes(sym, ops, rom):
     # Verify AVR TX replies byte-for-byte
     tx = bytes(sim.uart_tx)
     off = 0
-    # Frame 1 TICK (7 bytes): [B6][flags=0x02 mouse][00][82][0A][85][audio_rd_pair=0x37]
-    assert tx[off:off + 7] == bytes([0xB6, 0x02, 0x00, 0x82, 0x0A, 0x85, 0x37]), f'bad TICK1: {tx[off:off+7]!r}'
-    off += 7
+    # Frame 1 TICK (8 bytes): [B6][flags=0x02 mouse][00][82][0A][85][audio_rd_pair=0x37][kb=0x00]
+    assert tx[off:off + 8] == bytes([0xB6, 0x02, 0x00, 0x82, 0x0A, 0x85, 0x37, 0x00]), f'bad TICK1: {tx[off:off+8]!r}'
+    off += 8
     # SD_INIT reply: [B6][00][03]
     assert tx[off:off + 3] == bytes([0xB6, 0x00, 0x03])
     off += 3
@@ -630,9 +641,9 @@ def test_all_rpc_opcodes(sym, ops, rom):
     assert tx[off:off + 9] == bytes([0xB6, 0x00, 0x01, 0xB6, 0x00, 0x00, 0xB6, 0x01, 0x00])
     off += 9
     assert sim.eeprom[0x16] == 0x00
-    # Frame 2 TICK (7 bytes): flags has sd_init_ok (bit 0) AND last_op_err (bit 2) = 0x05!
-    assert tx[off:off + 7] == bytes([0xB6, 0x05, 0x08, 0x00, 0x00, 0x00, 0x37]), f'bad TICK2: {tx[off:off+7]!r}'
-    off += 7
+    # Frame 2 TICK (8 bytes): flags has sd_init_ok (bit 0) + last_op_err (bit 2) + kbd (bit 3) = 0x0D!
+    assert tx[off:off + 8] == bytes([0xB6, 0x0D, 0x08, 0x00, 0x00, 0x00, 0x37, 0x5A]), f'bad TICK2: {tx[off:off+8]!r}'
+    off += 8
     # BOOT_APP ACK: [B6][00]
     assert tx[off:off + 2] == bytes([0xB6, 0x00])
     assert off + 2 == len(tx)

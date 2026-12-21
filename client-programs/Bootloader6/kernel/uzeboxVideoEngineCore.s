@@ -821,6 +821,11 @@ ClearRAM_l:
 ; returns: (int) r25:r24
 ;*****************************
 .section .text.ReadJoypad
+.global ReadJoypad
+#ifdef THIN_CLIENT
+.global ReadJoypad32
+.global ReadKeyboard
+#endif
 ReadJoypad:
 #ifdef THIN_CLIENT
 ReadJoypad32:
@@ -834,6 +839,9 @@ ReadJoypad32:
 	rcall joypad_delay
 	cbi _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
 	ldi r18, 16
+#ifdef THIN_CLIENT
+	ldi r21, 0xFF
+#endif
 joypad_bit:
 #ifdef THIN_CLIENT
 	rcall joypad_clk_bit
@@ -841,11 +849,15 @@ joypad_bit:
 	ror r24
 	dec r18
 	brne joypad_bit
-	; If bit 15 is set (SNES mouse), shift extended 16-bit movement into r23:r22.
+	; If bit 15 is set and NOT 0xFFFF (P1 keyboard idle-low), shift 16-bit SNES mouse ext into r23:r22.
 	clr   r22
 	clr   r23
 	sbrs  r25,     7
 	ret
+	mov   r19,     r24
+	and   r19,     r25
+	cpi   r19,     0xFF
+	breq  joypad_ret
 	ldi   r18,     16
 joypad32_bit:
 	rcall joypad_clk_bit            ; Carry = active-low data bit
@@ -853,6 +865,7 @@ joypad32_bit:
 	rol   r23
 	dec   r18
 	brne  joypad32_bit
+joypad_ret:
 	ret
 joypad_clk_bit:
 	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
@@ -860,8 +873,90 @@ joypad_clk_bit:
 	sec
 	sbic  _SFR_IO_ADDR(JOYPAD_IN_PORT), JOYPAD_DATA1_PIN
 	clc
+	sbic  _SFR_IO_ADDR(JOYPAD_IN_PORT), JOYPAD_DATA2_PIN
+	clr   r21                       ; P2 DATA high -> not idle-low keyboard
 	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
 	rjmp  joypad_delay
+
+; Poll Uzebox PS/2 keyboard on Port 1 & Port 2 (Uzebus SEND_END 0x01).
+; Input:  r25:r24 = P1 joypad word, r21 = 0xFF if P2 idle-low else 0.
+; Output: r25:r24 = cleared if P1 is keyboard (0xFFFF), r21 = PS/2 scancode (0 if none),
+;         GPIOR0 bit 3 (BL6_FLAG_KBD) updated. Preserves r23:r22.
+ReadKeyboard:
+	cbi   _SFR_IO_ADDR(GPIOR0), 3
+	; Skip Uzebus SEND_END if P1 is a SNES mouse and P2 is not a keyboard
+	; (avoids pulsing CLOCK while LATCH=1 on a standalone mouse).
+	sbrs  r25,     7
+	rjmp  kb_poll
+	mov   ZL,      r24
+	and   ZL,      r25
+	cpi   ZL,      0xFF
+	breq  kb_poll
+	tst   r21
+	breq  kb_done
+kb_poll:
+	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
+	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
+	rcall kb_delay_1us
+	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
+	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
+	rcall kb_delay_1us
+	ldi   r18,     8
+	clr   r20
+	clr   r19
+kb_bit_loop:
+	cpi   r18,     1
+	brne  1f
+	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
+1:
+	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
+	nop
+	nop
+	nop
+	in    ZL,      _SFR_IO_ADDR(JOYPAD_IN_PORT)
+	lsl   r20
+	sbrc  ZL,      JOYPAD_DATA1_PIN
+	ori   r20,     1
+	lsl   r19
+	sbrc  ZL,      JOYPAD_DATA2_PIN
+	ori   r19,     1
+	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
+	dec   r18
+	brne  kb_bit_loop
+	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
+
+	mov   ZL,      r24
+	and   ZL,      r25
+	cpi   ZL,      0xFF
+	brne  kb_no_p1
+	sbi   _SFR_IO_ADDR(GPIOR0), 3
+	clr   r24
+	clr   r25
+	cpi   r20,     0xFF
+	brne  kb_chk_p2
+kb_no_p1:
+	clr   r20
+kb_chk_p2:
+	cpi   r21,     0xFF
+	brne  kb_no_p2
+	sbi   _SFR_IO_ADDR(GPIOR0), 3
+	cpi   r19,     0xFF
+	brne  kb_merge
+kb_no_p2:
+	clr   r19
+kb_merge:
+	mov   r21,     r20
+	tst   r21
+	brne  kb_done
+	mov   r21,     r19
+kb_done:
+	ret
+kb_delay_1us:
+	ldi   ZL,      12
+1:
+	dec   ZL
+	brne  1b
+	ret
 #else
 	cbi _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
 	rcall joypad_delay

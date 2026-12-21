@@ -33,12 +33,13 @@ main:
 	cbi   _SFR_IO_ADDR(DDRD), PD3
 #endif
 
-	; 45-frame button check (~0.75 s); mask out bits 12..15 (SNES mouse signature)
+	; 45-frame button/key check (~0.75 s); mask out bits 12..15 (SNES mouse signature)
 	ldi   r16,     45
 main_cread_loop:
 	rcall thin_vsync_joy
 	andi  r25,     0x0F
 	or    r24,     r25
+	or    r24,     r21              ; Any keyboard scancode also enters loader
 	brne  main_enter_loader
 	dec   r16
 	brne  main_cread_loop
@@ -500,7 +501,8 @@ prog_draw_custom:
 
 thin_vsync_joy:
 	rcall WaitVsync_One
-	rjmp  ReadJoypad
+	rcall ReadJoypad32
+	rjmp  ReadKeyboard
 
 bl6_uart_tx:
 	rcall bl6_uart_tx_flush

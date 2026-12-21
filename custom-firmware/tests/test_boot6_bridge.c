@@ -83,8 +83,8 @@ int main(void)
     uint8_t dummy = 'A';
     assert(un_at_write(&dummy, 1) == -1);
 
-    /* 3. Frame 1 TICK (7 bytes) -> host emits OP_SD_INIT -> AVR replies no-SD -> host emits OP_EEPROM_RW */
-    const uint8_t tick1[BL6_TICK_LEN] = { BL6_TICK_MAGIC, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+    /* 3. Frame 1 TICK (8 bytes) -> host emits OP_SD_INIT -> AVR replies no-SD -> host emits OP_EEPROM_RW */
+    const uint8_t tick1[BL6_TICK_LEN] = { BL6_TICK_MAGIC, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
     feed_avr(tick1, sizeof(tick1));
     un_service();
     drain_host_tx();
@@ -107,7 +107,7 @@ int main(void)
     out_count = 0;
 
     /* 4. Frame 2 TICK with B pressed -> host sends OP_BOOT_APP -> AVR ACKs -> host frees & restores 9600 */
-    const uint8_t tick2[BL6_TICK_LEN] = { BL6_TICK_MAGIC, 0x00, BL6_BTN_B, 0x00, 0x00, 0x00, 0x00 };
+    const uint8_t tick2[BL6_TICK_LEN] = { BL6_TICK_MAGIC, 0x00, BL6_BTN_B, 0x00, 0x00, 0x00, 0x00, 0x00 };
     feed_avr(tick2, sizeof(tick2));
     un_service();
     drain_host_tx();

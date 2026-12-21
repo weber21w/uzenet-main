@@ -19,7 +19,7 @@ extern "C" {
 /* Handshake & sync constants (BL6-RPC v1) */
 #define BL6_PROBE_ESC          0x1Bu
 #define BL6_TICK_MAGIC         0xB6u
-#define BL6_TICK_LEN           7u   /* [B6][flags][joy_lo][joy_hi][ext_lo][ext_hi][audio_rd_pair] */
+#define BL6_TICK_LEN           8u   /* [B6][flags][joy_lo][joy_hi][ext_lo][ext_hi][audio_rd_pair][kb_scan] */
 
 #define BL6_BAUD_CFG_1790K     0u   /* U2X=0, UBRR=0 -> 1,789,772 baud (default) */
 #define BL6_BAUD_CFG_895K      1u   /* U2X=0, UBRR=1 ->   894,886 baud */
@@ -75,6 +75,7 @@ enum {
 #define BL6_FLAG_SD_OK         (1u << 0)
 #define BL6_FLAG_MOUSE         (1u << 1)
 #define BL6_FLAG_OP_ERR        (1u << 2)
+#define BL6_FLAG_KBD           (1u << 3)
 
 /* ui_ctrl[16] offsets & flags */
 #define BL6_CTRL_ICON_Y        0u      /* 0..176, or 200 (BL6_CUR_HIDDEN) */
@@ -519,6 +520,10 @@ typedef struct {
     char         favs[BL6_MAX_FAVS][13];
     uint8_t      settings_sel;
     uint8_t      prev_view_mode;
+    uint8_t      kb_scan;
+    uint8_t      kb_up;
+    uint8_t      kb_ext;
+    uint8_t      kb_pause;
     char         status_msg[46];
 } UnBoot6Host;
 

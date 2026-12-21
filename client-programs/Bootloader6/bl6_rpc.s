@@ -23,7 +23,8 @@
 .global BL6_RPC_Loop
 BL6_RPC_Loop:
 	rcall WaitVsync_One
-	rcall ReadJoypad32              ; r25:r24 = joypad, r23:r22 = mouse ext
+	rcall ReadJoypad32              ; r25:r24 = joypad, r23:r22 = mouse ext, r21 = p2_kb_mask
+	rcall ReadKeyboard              ; clears r25:r24 if P1 kb; sets GPIOR0.3 if kb; r21 = kb_scan
 	movw  r16,     r24
 
 	; Update mouse_present (bit 1) from joy_hi bit 7
@@ -31,15 +32,17 @@ BL6_RPC_Loop:
 	sbrc  r17,     7
 	sbi   BL6_FLAGS_IO, 1
 	in    r24,     BL6_FLAGS_IO
-	andi  r24,     0x07
+	andi  r24,     0x0F
 
-	; Transmit 7-byte TICK: [0xB6][flags][joy_lo][joy_hi][ext_lo][ext_hi][audio_rd_pair]
-	rcall rpc_tx_status             ; preserves r23:r22
+	; Transmit 8-byte TICK: [0xB6][flags][joy_lo][joy_hi][ext_lo][ext_hi][audio_rd_pair][kb_scan]
+	rcall rpc_tx_status             ; preserves r21, r23:r22
 	movw  r24,     r16
-	rcall rpc_tx_pair               ; preserves r23:r22
+	rcall rpc_tx_pair               ; preserves r21, r23:r22
 	movw  r24,     r22
-	rcall rpc_tx_pair
+	rcall rpc_tx_pair               ; preserves r21
 	in    r24,     _SFR_IO_ADDR(OCR0B)
+	rcall bl6_uart_tx
+	mov   r24,     r21
 	rcall bl6_uart_tx
 
 rpc_cmd_loop:
