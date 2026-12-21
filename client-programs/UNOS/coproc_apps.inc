@@ -22,7 +22,7 @@
 #define RADIO_RING_MSK (RADIO_RING_SZ - 1u)
 
 #include <avr/eeprom.h>
-#include "remote/radio_client_protocol.h"
+#include "audio/radio_adpcm.h"
 
 /* =========================================================================
  * Real SD / FAT Root Catalog + Built-in Workspace Files + Bootlib .UZE

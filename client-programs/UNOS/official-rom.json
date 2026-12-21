@@ -1,7 +1,7 @@
 {
-  "room_rom_id": "UNOS0001",
-  "build": 6,
+  "room_rom_id": "UNOS0002",
+  "build": 1,
   "title": "UzenetOS (UNOS)",
-  "version": "0.5 development build 6 - GEOS128 headless desktop",
-  "file_name": "UNOS.UZE"
+  "file_name": "UNOS.UZE",
+  "description": "SymbOS-class 288x216 4+4 desktop OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor (1.79 Mbps). Includes 8 overlapping apps, Bootloader 5 .UZE launcher, 8 themes, SNES Mouse + PS/2 Keyboard + Joypad input, 3-voice chiptune synth, and live UzeNet Radio streaming over UMX1 ADPCM."
 }
