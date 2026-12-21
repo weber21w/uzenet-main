@@ -1707,6 +1707,128 @@ class UzeNetApplication:
                     )
                 return self._json(start_response, 200, {"ok": True})
 
+            if path == "/api/phone" and method == "GET":
+                session, user = self._require_active_user(environ)
+                uid = int(session["uid"])
+                is_guest = self.store.is_guest_user(uid)
+                permitted = (not is_guest) and ("phone.use" in user["permissions"])
+                personal = None if is_guest else self.store.get_phone_sip_account(uid)
+                shared = self.store.get_phone_shared_trunk()
+                usage = self.store.get_phone_usage_today(uid)
+                daily_limit = int(shared["daily_limit_sec"])
+                used_today = int(usage["used_seconds"])
+                remaining_today = max(0, daily_limit - used_today)
+                shared_available = bool(
+                    permitted and shared["enabled"] and shared["configured"]
+                )
+                return self._json(
+                    start_response,
+                    200,
+                    {
+                        "allowed": permitted,
+                        "is_guest": is_guest,
+                        "connected": bool(personal),
+                        "personal_sip": personal,
+                        "shared_available": shared_available,
+                        "shared_provider": shared["provider_label"] if shared_available else None,
+                        "daily_limit_sec": daily_limit,
+                        "used_today_sec": used_today,
+                        "remaining_today_sec": remaining_today,
+                        "max_call_sec": int(shared["max_call_sec"]),
+                        "usage_date": usage["usage_date"],
+                    },
+                )
+
+            if path == "/api/phone/sip" and method == "POST":
+                session, user = self._require_active_user(environ, csrf=True)
+                uid = int(session["uid"])
+                if self.store.is_guest_user(uid):
+                    return self._json(
+                        start_response,
+                        403,
+                        {"error": "Guest accounts cannot configure PSTN phone calling."},
+                    )
+                if "phone.use" not in user["permissions"]:
+                    return self._json(
+                        start_response, 403, {"error": "Phone permission required."}
+                    )
+                rate_key = hashlib.sha256(f"{remote_ip}|{uid}".encode()).hexdigest()
+                if not self.store.check_rate("phone.sip_save", rate_key, 20, 3600):
+                    return self._json(start_response, 429, {"error": "Try again later."})
+                data = self._read_json(environ)
+                saved = self.store.set_phone_sip_account(
+                    uid,
+                    str(data.get("sip_host", "")),
+                    data.get("sip_port", 5060),
+                    str(data.get("sip_username", "")),
+                    str(data.get("sip_password", "")) or None,
+                    str(data.get("caller_id", "")),
+                    str(data.get("provider_label", "")),
+                    self.session_secret,
+                )
+                self.store.audit(
+                    uid, "phone.sip_saved", remote_ip, f"host={saved['sip_host']}"[:200]
+                )
+                return self._json(
+                    start_response,
+                    201,
+                    {"ok": True, "connected": True, "personal_sip": saved},
+                )
+
+            if path == "/api/phone/sip" and method == "DELETE":
+                session, _ = self._require_active_user(environ, csrf=True)
+                uid = int(session["uid"])
+                removed = self.store.delete_phone_sip_account(uid)
+                if removed:
+                    self.store.audit(uid, "phone.sip_removed", remote_ip)
+                return self._json(start_response, 200, {"ok": True})
+
+            if path == "/api/admin/phone" and method == "GET":
+                self._require_admin(environ)
+                return self._json(
+                    start_response,
+                    200,
+                    {
+                        "trunk": self.store.get_phone_shared_trunk(),
+                        "summary": self.store.get_phone_admin_summary(),
+                    },
+                )
+
+            if path == "/api/admin/phone" and method == "PUT":
+                session, _ = self._require_admin(environ, csrf=True)
+                data = self._read_json(environ)
+                trunk = self.store.set_phone_shared_trunk(
+                    enabled=bool(data.get("enabled", False)),
+                    provider_label=str(data.get("provider_label", "VoIP.ms")),
+                    sip_host=str(data.get("sip_host", "")),
+                    sip_port=data.get("sip_port", 5060),
+                    sip_username=str(data.get("sip_username", "")),
+                    sip_password=str(data.get("sip_password", "")) or None,
+                    clear_password=bool(data.get("clear_password", False)),
+                    caller_id=str(data.get("caller_id", "")),
+                    daily_limit_sec=data.get("daily_limit_sec", 300),
+                    max_call_sec=data.get("max_call_sec", 180),
+                    max_concurrent=data.get("max_concurrent", 2),
+                    allowed_prefixes=str(data.get("allowed_prefixes", "1")),
+                    blocked_prefixes=str(data.get("blocked_prefixes", "")),
+                    encryption_secret=self.session_secret,
+                )
+                self.store.audit(
+                    int(session["uid"]),
+                    "admin.phone_trunk_updated",
+                    remote_ip,
+                    f"enabled={int(trunk['enabled'])};host={trunk['sip_host']};daily={trunk['daily_limit_sec']}"[:200],
+                )
+                return self._json(
+                    start_response,
+                    200,
+                    {
+                        "ok": True,
+                        "trunk": trunk,
+                        "summary": self.store.get_phone_admin_summary(),
+                    },
+                )
+
             if path == "/api/recovery-code" and method == "POST":
                 session, _ = self._require_active_user(environ, csrf=True)
                 code = self.store.rotate_recovery_code(

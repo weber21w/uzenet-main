@@ -202,6 +202,50 @@ async function loadLichess(){
 	renderLichess(await api("/api/lichess", {cache:"no-store"}));
 }
 
+function formatDurationMMSS(sec){
+	const s = Math.max(0, Math.floor(Number(sec) || 0));
+	const m = Math.floor(s / 60);
+	const r = s % 60;
+	return `${m}:${String(r).padStart(2, "0")}`;
+}
+
+function renderPhone(data){
+	const allowed = Boolean(data && data.allowed);
+	const connected = Boolean(data && data.connected && data.personal_sip);
+	const shared = Boolean(data && data.shared_available);
+	byId("phoneDeniedNotice").classList.toggle("hidden", allowed);
+	byId("phoneDeniedNotice").textContent = allowed ? "" : (data && data.is_guest
+		? "Guest accounts cannot place PSTN phone calls."
+		: "Phone calling permission is not enabled on this account.");
+	byId("phoneSipForm").classList.toggle("hidden", !allowed);
+	byId("phoneConnected").classList.toggle("hidden", !connected);
+	byId("phoneSharedNotice").classList.toggle("hidden", !shared || connected);
+	if(connected){
+		const p = data.personal_sip;
+		byId("phonePersonalSummary").textContent = `${p.provider_label || p.sip_host} (${p.sip_username}@${p.sip_host}:${p.sip_port})`;
+		byId("phoneProvider").value = p.provider_label || "";
+		byId("phoneSipHost").value = p.sip_host || "";
+		byId("phoneSipPort").value = String(p.sip_port || 5060);
+		byId("phoneSipUser").value = p.sip_username || "";
+		byId("phoneCallerId").value = p.caller_id || "";
+		byId("phoneSipPass").required = false;
+		byId("phoneSipPass").placeholder = "Leave blank to keep saved password";
+	}else{
+		byId("phoneSipPass").required = true;
+		byId("phoneSipPass").placeholder = "Encrypted at rest; never displayed again";
+	}
+	if(shared && !connected){
+		byId("phoneQuotaSummary").textContent =
+			`${data.shared_provider || "Shared trunk"}: ${formatDurationMMSS(data.remaining_today_sec)} of ${formatDurationMMSS(data.daily_limit_sec)} remaining today (UTC).`;
+		byId("phoneQuotaDetail").textContent =
+			`Up to ${formatDurationMMSS(data.max_call_sec)} per call. Add your own SIP details below to use your own plan instead.`;
+	}
+}
+
+async function loadPhone(){
+	renderPhone(await api("/api/phone", {cache:"no-store"}));
+}
+
 function renderElo(ratings){
 	const list=byId("eloList");
 	list.replaceChildren();
@@ -262,7 +306,7 @@ async function initialize(){
                 byId("accountRecoveryBox").scrollIntoView({block:"center"});
             }
         }catch{ /* Account access still works when browser storage is disabled. */ }
-        const results = await Promise.allSettled([loadTimezone(), loadDevices(), loadDevelopmentCertificates(), loadEnrollmentInvites(), loadHighScores(), loadElo(), loadLichess()]);
+        const results = await Promise.allSettled([loadTimezone(), loadDevices(), loadDevelopmentCertificates(), loadEnrollmentInvites(), loadHighScores(), loadElo(), loadLichess(), loadPhone()]);
 		const failed = results.find(result => result.status === "rejected");
 		if(failed) byId("accountMsg").textContent = `Some account details could not load: ${failed.reason.message}`;
 	}catch(error){
@@ -373,6 +417,54 @@ byId("disconnectLichessButton").addEventListener("click", async event => {
 		byId("lichessMsg").textContent = "Lichess account disconnected.";
 	}catch(error){
 		byId("lichessMsg").textContent = error.message;
+	}finally{
+		button.disabled = false;
+	}
+});
+
+byId("phoneSipForm").addEventListener("submit", async event => {
+	event.preventDefault();
+	const button = event.submitter;
+	button.disabled = true;
+	byId("phoneMsg").textContent = "";
+	try{
+		await api("/api/phone/sip", {
+			method:"POST",
+			headers:{"content-type":"application/json", "X-CSRF-Token":csrfToken},
+			body:JSON.stringify({
+				provider_label:byId("phoneProvider").value.trim(),
+				sip_host:byId("phoneSipHost").value.trim(),
+				sip_port:Number(byId("phoneSipPort").value),
+				sip_username:byId("phoneSipUser").value.trim(),
+				sip_password:byId("phoneSipPass").value,
+				caller_id:byId("phoneCallerId").value.trim()
+			})
+		});
+		byId("phoneSipPass").value = "";
+		await loadPhone();
+		byId("phoneMsg").textContent = "Personal SIP credentials saved and encrypted.";
+	}catch(error){
+		byId("phoneMsg").textContent = error.message;
+	}finally{
+		button.disabled = false;
+	}
+});
+
+byId("disconnectPhoneSipButton").addEventListener("click", async event => {
+	const button = event.currentTarget;
+	button.disabled = true;
+	byId("phoneMsg").textContent = "";
+	try{
+		await api("/api/phone/sip", {
+			method:"DELETE",
+			headers:{"X-CSRF-Token":csrfToken}
+		});
+		byId("phoneSipForm").reset();
+		byId("phoneSipPort").value = "5060";
+		await loadPhone();
+		byId("phoneMsg").textContent = "Personal SIP disconnected.";
+	}catch(error){
+		byId("phoneMsg").textContent = error.message;
 	}finally{
 		button.disabled = false;
 	}

@@ -13,7 +13,7 @@
 # Only service directories, not snapshots such as uzenet-radio.before-info.
 SERVICE_DIRS := $(foreach d,$(patsubst %/,%,$(sort $(dir $(wildcard uzenet-*/Makefile)))),$(if $(findstring .,$(d)),,$(d)))
 # Legacy prototypes and ROM-dependent bots have separate prerequisites.
-OPTIONAL_SUBDIRS := uzenet-doom-bots uzenet-emscripten-bridge uzenet-phone uzenet-ssh
+OPTIONAL_SUBDIRS := uzenet-doom-bots uzenet-emscripten-bridge uzenet-ssh
 WITH_OPTIONAL ?= 0
 SUBDIRS_DEFAULT := $(if $(filter 1,$(WITH_OPTIONAL)),$(SERVICE_DIRS),$(filter-out $(OPTIONAL_SUBDIRS),$(SERVICE_DIRS)))
 SUBDIRS ?= $(SUBDIRS_DEFAULT)

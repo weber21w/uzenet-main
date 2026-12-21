@@ -378,3 +378,61 @@ CREATE TABLE IF NOT EXISTS admin_message_reads (
  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  read_at INTEGER NOT NULL, PRIMARY KEY(message_id,user_id)
 );
+
+-- UzeNet Phone (VoIP/SIP) per-user BYO SIP credentials, admin-configured shared
+-- trunk (e.g. VoIP.ms), daily shared-trunk quota accounting, and privacy-masked
+-- call logs. SIP passwords are always stored authenticated+encrypted.
+CREATE TABLE IF NOT EXISTS phone_sip_accounts (
+	user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	provider_label TEXT NOT NULL DEFAULT '',
+	sip_host TEXT NOT NULL,
+	sip_port INTEGER NOT NULL DEFAULT 5060 CHECK(sip_port BETWEEN 1 AND 65535),
+	sip_username TEXT NOT NULL,
+	password_ciphertext TEXT NOT NULL,
+	caller_id TEXT NOT NULL DEFAULT '',
+	created_at INTEGER NOT NULL,
+	updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS phone_shared_trunk (
+	id INTEGER PRIMARY KEY CHECK(id = 1),
+	enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+	provider_label TEXT NOT NULL DEFAULT 'VoIP.ms',
+	sip_host TEXT NOT NULL DEFAULT '',
+	sip_port INTEGER NOT NULL DEFAULT 5060 CHECK(sip_port BETWEEN 1 AND 65535),
+	sip_username TEXT NOT NULL DEFAULT '',
+	password_ciphertext TEXT NOT NULL DEFAULT '',
+	caller_id TEXT NOT NULL DEFAULT '',
+	daily_limit_sec INTEGER NOT NULL DEFAULT 300 CHECK(daily_limit_sec BETWEEN 0 AND 86400),
+	max_call_sec INTEGER NOT NULL DEFAULT 180 CHECK(max_call_sec BETWEEN 15 AND 3600),
+	max_concurrent INTEGER NOT NULL DEFAULT 2 CHECK(max_concurrent BETWEEN 1 AND 32),
+	allowed_prefixes TEXT NOT NULL DEFAULT '1',
+	blocked_prefixes TEXT NOT NULL DEFAULT '911,1911,988,1988,411,1411,1900,1976,1809,1829,1849,1876,1242,1246,1268,1284,1345,1441,1473,1649,1664,1758,1767,1784,1868,1869',
+	updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS phone_daily_usage (
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	usage_date TEXT NOT NULL,
+	used_seconds INTEGER NOT NULL DEFAULT 0 CHECK(used_seconds >= 0),
+	call_count INTEGER NOT NULL DEFAULT 0 CHECK(call_count >= 0),
+	last_call_at INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY(user_id, usage_date)
+);
+
+CREATE INDEX IF NOT EXISTS phone_daily_usage_date
+	ON phone_daily_usage(usage_date, used_seconds DESC);
+
+CREATE TABLE IF NOT EXISTS phone_call_log (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	trunk_kind TEXT NOT NULL CHECK(trunk_kind IN ('shared','personal')),
+	dialed_masked TEXT NOT NULL,
+	status TEXT NOT NULL,
+	duration_sec INTEGER NOT NULL DEFAULT 0 CHECK(duration_sec >= 0),
+	started_at INTEGER NOT NULL,
+	ended_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS phone_call_log_started
+	ON phone_call_log(started_at DESC);

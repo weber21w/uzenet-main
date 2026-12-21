@@ -42,6 +42,7 @@ test:
 	@python3 tests/test_public_tool_update.py
 	@python3 tests/test_timezone.py
 	@python3 tests/test_replays.py
+	@python3 tests/test_phone_api.py
 
 install:
 	@chmod +x install-uzenet-api.sh

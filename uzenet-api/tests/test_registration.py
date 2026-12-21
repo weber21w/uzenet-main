@@ -36,10 +36,10 @@ SAFE_DEFAULTS = {
     "lichess.use",
     "roms.download",
     "scores.submit",
+    "phone.use",
     "browser.use",
 }
 UNSAFE_DEFAULTS = {
-    "phone.use",
     "external.proxy",
     "ssh.use",
     "developer.upload",
@@ -552,8 +552,8 @@ def main() -> None:
                         raise
                     time.sleep(0.02)
             assert reply[0:2] == me["id"].to_bytes(2, "big")
-            # Defaults include browser.use (UZ_PERM_BROWSER_USE 0x8000).
-            assert int.from_bytes(reply[2:6], "big") == 0x000091FF
+            # Defaults include phone.use (0x0200) and browser.use (0x8000).
+            assert int.from_bytes(reply[2:6], "big") == 0x000093FF
 
             status, _, revoked = json_request(
                 application,

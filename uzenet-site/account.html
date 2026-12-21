@@ -165,6 +165,52 @@
 				</div>
 				<div class="notice" id="lichessMsg" role="status"></div>
 			</section>
+			<section class="card pageCard">
+				<div class="eyebrow">Voice calling</div>
+				<h2>UzeNet Phone (SIP / VoIP)</h2>
+				<p class="small">
+					Call real phones directly from UzeNetPhone with zero local bridge setup.
+					Registered accounts can use the shared server trunk within a daily allowance,
+					or add their own SIP credentials (VoIP.ms, Telnyx, etc.) for their own plan.
+					Guest accounts cannot place PSTN calls. Not for 911 / emergency calls.
+				</p>
+				<div class="newCode hidden" id="phoneSharedNotice">
+					<div class="small">Shared UzeNet Phone trunk active</div>
+					<div id="phoneQuotaSummary"></div>
+					<div class="hint" id="phoneQuotaDetail"></div>
+				</div>
+				<div class="notice hidden" id="phoneDeniedNotice"></div>
+				<div class="hidden" id="phoneConnected">
+					<p>Using your personal SIP plan: <strong id="phonePersonalSummary"></strong></p>
+					<p class="hint">Your personal SIP credentials bypass the shared daily allowance. Update below or disconnect to use the shared trunk.</p>
+					<button class="btn danger" id="disconnectPhoneSipButton" type="button">Disconnect personal SIP</button>
+				</div>
+				<form id="phoneSipForm" autocomplete="off">
+					<label class="lbl" for="phoneProvider">Provider label (optional)</label>
+					<input class="in" id="phoneProvider" maxlength="40" placeholder="My VoIP.ms" />
+					<label class="lbl" for="phoneSipHost">SIP server hostname</label>
+					<input class="in" id="phoneSipHost" maxlength="128" autocapitalize="none" spellcheck="false" placeholder="chicago1.voip.ms" required />
+					<label class="lbl" for="phoneSipPort">SIP UDP port</label>
+					<input class="in" id="phoneSipPort" type="number" min="1" max="65535" value="5060" required />
+					<label class="lbl" for="phoneSipUser">SIP username / sub-account</label>
+					<input class="in" id="phoneSipUser" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" required />
+					<label class="lbl" for="phoneSipPass">SIP password</label>
+					<div class="passwordField">
+						<input class="in" id="phoneSipPass" name="phone_sip_password" type="password"
+							autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="128"
+							placeholder="Encrypted at rest; never displayed again" />
+						<button class="passwordToggle" type="button"
+							data-password-toggle="phoneSipPass" aria-controls="phoneSipPass"
+							aria-label="Show SIP password" aria-pressed="false" title="Show SIP password">
+							<span aria-hidden="true">👁</span>
+						</button>
+					</div>
+					<label class="lbl" for="phoneCallerId">Caller ID number (optional)</label>
+					<input class="in" id="phoneCallerId" maxlength="32" placeholder="13125550199" />
+					<button class="btn primary" type="submit">Save personal SIP</button>
+				</form>
+				<div class="notice" id="phoneMsg" role="status"></div>
+			</section>
 		</div>
 	</main>
 	<script src="/account.js?v=20261102-device-tools"></script>

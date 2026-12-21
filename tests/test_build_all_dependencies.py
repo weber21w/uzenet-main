@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix="uzenet-build-contract-") as directory:
     root = Path(directory)
     for name in ("Makefile", "make-all.sh"):
         shutil.copy2(ROOT / name, root / name)
-    for name in ("uzenet-ok", "uzenet-bad", "uzenet-radio.before-info", "uzenet-phone"):
+    for name in ("uzenet-ok", "uzenet-bad", "uzenet-radio.before-info", "uzenet-ssh"):
         service = root / name
         service.mkdir()
         recipe = "\t@echo visited-" + name + "\n" + ("\t@exit 1\n" if name == "uzenet-bad" else "")
@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix="uzenet-build-contract-") as directory:
     optional = subprocess.check_output(
         ["make", "-s", "dirs", "WITH_OPTIONAL=1"], cwd=root, text=True, env=make_env
     ).split()
-    assert "uzenet-phone" in optional and "uzenet-radio.before-info" not in optional
+    assert "uzenet-ssh" in optional and "uzenet-radio.before-info" not in optional
     for target in ("all", "test"):
         run = subprocess.run(
             ["make", "-s", target, "CONTINUE=1"], cwd=root, text=True, capture_output=True, env=make_env

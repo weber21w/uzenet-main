@@ -1,88 +1,88 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SERVICE_NAME="uzenet-phone"
-EXEC_NAME="uzenet-phone-server"
-SERVICE_USER="uzenet"
-SERVICE_ROOT="/var/lib/uzenet-phone"
-INSTALL_PATH="/usr/local/bin/${EXEC_NAME}"
-SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
-RSYSLOG_CONF="/etc/rsyslog.d/${SERVICE_NAME}.conf"
-LOG_FILE="/var/log/${SERVICE_NAME}.log"
-LOGROTATE_CONF="/etc/logrotate.d/${SERVICE_NAME}.conf"
-DEFAULT_PORT=57430
-
-echo "[0/8] Verifying root access..."
-if [[ $EUID -ne 0 ]]; then
-    echo "Please run this script with sudo."
-    exit 1
+if [ "$(id -u)" -ne 0 ]; then
+	echo "Must run as root." >&2
+	exit 1
 fi
 
-echo "[1/8] Building server..."
-make clean
+echo "→ Installing build dependencies..."
+apt update
+DEBIAN_FRONTEND=noninteractive apt install -y \
+	libsqlite3-dev libssl-dev
+
+echo "→ Ensuring uzenet user exists..."
+if ! id -u uzenet >/dev/null 2>&1; then
+	useradd --system --home /var/lib/uzenet --shell /usr/sbin/nologin uzenet
+fi
+
+echo "→ Building uzenet-phone-server..."
+cd "$(dirname "$0")"
+make clean || true
 make
 
-echo "[2/8] Creating service user '${SERVICE_USER}' if needed..."
-if ! id "${SERVICE_USER}" &>/dev/null; then
-    useradd -r -s /usr/sbin/nologin -d "${SERVICE_ROOT}" "${SERVICE_USER}"
+echo "→ Installing binary..."
+install -m 755 uzenet-phone-server /usr/local/bin/uzenet-phone-server
+
+echo "→ Creating runtime directories..."
+mkdir -p /run/uzenet /etc/uzenet
+chown uzenet:uzenet /run/uzenet
+chmod 755 /run/uzenet
+
+if [ ! -r /etc/uzenet/api.env ]; then
+	echo "Missing /etc/uzenet/api.env; install UzeNet core first." >&2
+	exit 1
 fi
 
-echo "[3/8] Installing binary to ${INSTALL_PATH}..."
-install -Dm 755 "${EXEC_NAME}" "${INSTALL_PATH}"
+if [ ! -e /etc/uzenet/phone.env ]; then
+	cat > /etc/uzenet/phone.env <<'EOF'
+# Optional overrides for uzenet-phone-server.
+# Shared VoIP.ms trunk credentials and daily quotas are configured in the
+# UzeNet Admin web panel (/admin/) and stored encrypted in accounts.db.
+#
+# Set UZENET_PHONE_PUBLIC_IP if the server sits behind NAT so SIP Contact/SDP
+# advertise your public IPv4 address.
+#UZENET_PHONE_PUBLIC_IP=
+#UZENET_PHONE_UDP_PORT=57431
+#UZENET_PHONE_COOLDOWN_SEC=5
+EOF
+	chown root:uzenet /etc/uzenet/phone.env
+	chmod 640 /etc/uzenet/phone.env
+fi
 
-echo "[4/8] Preparing data directory at ${SERVICE_ROOT}..."
-install -d -o "${SERVICE_USER}" -g "${SERVICE_USER}" -m 755 "${SERVICE_ROOT}"
-
-echo "[5/8] Writing systemd service file to ${SERVICE_FILE}..."
-cat > "${SERVICE_FILE}" <<EOF
+echo "→ Writing systemd service unit..."
+cat > /etc/systemd/system/uzenet-phone.service <<'EOF'
 [Unit]
-Description=Uzenet Phone Gateway
-After=network.target
+Description=UzeNet Phone SIP/VoIP Gateway
+Wants=network-online.target
+After=network-online.target uzenet-room.service
+Requires=uzenet-room.service
 
 [Service]
 Type=simple
-ExecStart=${INSTALL_PATH} --log-level 4
-WorkingDirectory=${SERVICE_ROOT}
-User=${SERVICE_USER}
-Group=${SERVICE_USER}
+User=uzenet
+Group=uzenet
+EnvironmentFile=/etc/uzenet/api.env
+EnvironmentFile=-/etc/uzenet/room-network.env
+EnvironmentFile=-/etc/uzenet/phone.env
+ExecStart=/usr/local/bin/uzenet-phone-server
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/run/uzenet /var/lib/uzenet
+RestrictSUIDSGID=true
 Restart=on-failure
-ProtectSystem=full
-ReadWritePaths=${SERVICE_ROOT}
-StandardOutput=syslog
-StandardError=syslog
-SyslogIdentifier=${SERVICE_NAME}
+RestartSec=2
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
-echo "[6/8] Configuring rsyslog to send logs to ${LOG_FILE}..."
-cat > "${RSYSLOG_CONF}" <<EOF
-if \$programname == '${SERVICE_NAME}' then ${LOG_FILE}
-& stop
-EOF
-
-echo "[7/8] Setting up logrotate for ${LOG_FILE}..."
-cat > "${LOGROTATE_CONF}" <<EOF
-${LOG_FILE} {
-    daily
-    rotate 7
-    compress
-    delaycompress
-    missingok
-    notifempty
-    create 0640 ${SERVICE_USER} adm
-    sharedscripts
-    postrotate
-        systemctl kill --signal=HUP rsyslog.service >/dev/null 2>&1 || true
-    endscript
-}
-EOF
-
-echo "[8/8] Reloading daemons and starting service..."
+echo "→ Enabling and starting service..."
 systemctl daemon-reload
-systemctl enable --now "${SERVICE_NAME}.service"
-systemctl restart rsyslog
+systemctl enable uzenet-phone
+systemctl restart uzenet-phone
 
-echo "Installed and started ${SERVICE_NAME}. Log file: ${LOG_FILE}"
-systemctl status "${SERVICE_NAME}.service" --no-pager
+echo "uzenet-phone installed. Configure your shared VoIP.ms trunk in /admin/ and personal SIP in /account.html."

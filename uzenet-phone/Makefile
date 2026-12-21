@@ -1,25 +1,47 @@
-# Makefile for Uzenet Phone Server
-CC      := gcc
-CFLAGS  := -Wall -Wextra -O2 -pthread \
-           $(shell pkg-config --cflags libpj libpjlib-util libpjnath libpjmedia libpjsua2)
-LDFLAGS := $(shell pkg-config --libs   libpj libpjlib-util libpjnath libpjmedia libpjsua2) \
-           -lspeexdsp -lm
+# Makefile for uzenet-phone (SIP/VoIP.ms <-> UzeNet Voice gateway)
 
-TARGET  := uzenet-phone-server
-SRCS    := uzenet-phone-server.c
+PROJECT  := uzenet-phone-server
+CC       ?= gcc
+CFLAGS   ?= -O2 -g -Wall -Wextra -pthread
 
-.PHONY: all clean install uninstall
+ifneq ($(wildcard /usr/include/sqlite3.h),)
+SQLITE_CPPFLAGS := $(shell pkg-config --cflags sqlite3)
+SQLITE_LDLIBS   := $(shell pkg-config --libs sqlite3)
+else
+SQLITE_CPPFLAGS := -I../uzenet-identity/tests/include
+SQLITE_LDLIBS   := -l:libsqlite3.so.0
+endif
 
-all: $(TARGET)
+CPPFLAGS ?= $(SQLITE_CPPFLAGS)
+LDFLAGS  ?=
+LDLIBS   ?= $(SQLITE_LDLIBS) -lcrypto -pthread
 
-$(TARGET): $(SRCS)
-	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+SRCS     := uzenet-phone-server.c ../uzenet-audit/native.c
+HDRS     := uzenet-phone.h
+
+.PHONY: all clean test install remove uninstall status
+
+all: $(PROJECT)
+
+$(PROJECT): $(SRCS) $(HDRS)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ $(SRCS) $(LDFLAGS) $(LDLIBS)
+
+test: $(PROJECT)
+	@python3 test_phone_gateway.py
 
 install: all
-	sudo ./install-uzenet-phone.sh
+	@chmod +x install-uzenet-phone.sh
+	@sudo ./install-uzenet-phone.sh
+
+remove: uninstall
 
 uninstall:
-	sudo ./remove-uzenet-phone.sh
+	@chmod +x remove-uzenet-phone.sh
+	@sudo ./remove-uzenet-phone.sh
+
+status:
+	@chmod +x status-uzenet-phone.sh
+	@./status-uzenet-phone.sh
 
 clean:
-	rm -f $(TARGET)
+	rm -f $(PROJECT) *.o

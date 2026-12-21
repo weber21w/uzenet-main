@@ -49,6 +49,7 @@
 #define TUNNEL_UNOS                     9
 #define TUNNEL_UNFS                    10
 #define TUNNEL_WEB_BROWSER             11
+#define TUNNEL_PHONE                   12
 #define ROOM_WEB_BROWSER_MAX_PAYLOAD   80u
 /* ... up to 15 total */
 

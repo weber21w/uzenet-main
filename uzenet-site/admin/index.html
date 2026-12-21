@@ -147,6 +147,31 @@
 			<div class="adminInviteList" id="highscoreBoardList"></div>
 
 			<div class="divider adminSectionDivider"></div>
+			<div class="eyebrow">Voice calling</div>
+			<h2>UzeNet Phone — Shared SIP trunk (VoIP.ms)</h2>
+			<p class="small">
+				Configure a shared VoIP.ms (or SIP) trunk for registered users with daily usage caps and toll-fraud prefix blocks.
+				Guest accounts are always blocked from PSTN calling. Users can also configure their own personal SIP plan on their Account page.
+			</p>
+			<div class="hint" id="adminPhoneSummary">Loading phone summary…</div>
+			<form id="adminPhoneForm" class="adminInviteForm" autocomplete="off">
+				<div><label class="lbl" for="adminPhoneEnabled">Shared trunk</label><select class="in" id="adminPhoneEnabled"><option value="0">Disabled</option><option value="1">Enabled</option></select></div>
+				<div><label class="lbl" for="adminPhoneProvider">Provider label</label><input class="in" id="adminPhoneProvider" maxlength="40" value="VoIP.ms" /></div>
+				<div><label class="lbl" for="adminPhoneHost">SIP server (VoIP.ms POP)</label><input class="in" id="adminPhoneHost" maxlength="128" placeholder="chicago1.voip.ms" /></div>
+				<div><label class="lbl" for="adminPhonePort">SIP port</label><input class="in" id="adminPhonePort" type="number" min="1" max="65535" value="5060" required /></div>
+				<div><label class="lbl" for="adminPhoneUser">SIP username / sub-account</label><input class="in" id="adminPhoneUser" maxlength="64" autocomplete="off" /></div>
+				<div><label class="lbl" for="adminPhonePass">SIP password (blank = keep)</label><input class="in" id="adminPhonePass" type="password" maxlength="128" autocomplete="new-password" placeholder="Encrypted at rest" /></div>
+				<div><label class="lbl" for="adminPhoneCallerId">Default Caller ID</label><input class="in" id="adminPhoneCallerId" maxlength="32" placeholder="13125550199" /></div>
+				<div><label class="lbl" for="adminPhoneDailySec">Daily limit / user (sec)</label><input class="in" id="adminPhoneDailySec" type="number" min="0" max="86400" value="300" required /></div>
+				<div><label class="lbl" for="adminPhoneMaxCallSec">Max call length (sec)</label><input class="in" id="adminPhoneMaxCallSec" type="number" min="15" max="3600" value="180" required /></div>
+				<div><label class="lbl" for="adminPhoneMaxConc">Max concurrent calls</label><input class="in" id="adminPhoneMaxConc" type="number" min="1" max="32" value="2" required /></div>
+				<div class="adminInviteNote"><label class="lbl" for="adminPhoneAllowed">Allowed prefixes (CSV)</label><input class="in" id="adminPhoneAllowed" maxlength="256" value="1" /></div>
+				<div class="adminInviteNote"><label class="lbl" for="adminPhoneBlocked">Blocked prefixes (CSV)</label><input class="in" id="adminPhoneBlocked" maxlength="512" /></div>
+				<div class="adminInviteSubmit"><button class="btn primary" type="submit">Save shared trunk</button></div>
+			</form>
+			<div class="notice" id="adminPhoneMsg" role="status"></div>
+
+			<div class="divider adminSectionDivider"></div>
 			<div class="eyebrow">Official releases</div>
 			<h2>Latest ROM set</h2>
 			<p class="small">

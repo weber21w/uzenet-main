@@ -524,7 +524,8 @@ async function initialize(){
 		const me = await api("/api/me");
 		if(!me.is_admin) throw Object.assign(new Error("Administrator access required."), {status:403});
 		csrfToken = me.csrf_token;
-		const [data, romData, opsData, inviteData, lifecycleData, eloData, highscoreData] = await Promise.all([api("/api/admin/users"), api("/api/admin/roms"), api("/api/admin/operations"), api("/api/admin/invites"), api("/api/admin/lifecycle"), api("/api/admin/elo"), api("/api/admin/highscores")]);
+		const [data, romData, opsData, inviteData, lifecycleData, eloData, highscoreData, phoneData] = await Promise.all([api("/api/admin/users"), api("/api/admin/roms"), api("/api/admin/operations"), api("/api/admin/invites"), api("/api/admin/lifecycle"), api("/api/admin/elo"), api("/api/admin/highscores"), api("/api/admin/phone").catch(() => null)]);
+		if(phoneData) renderAdminPhone(phoneData);
 		const settings = await api("/api/admin/settings");
 		byId("publicRomDownloads").checked = settings.public_rom_downloads;
         byId("browserGuests").checked = settings.browser_guests;
@@ -810,3 +811,59 @@ byId("romCreateForm").addEventListener("submit", async event => {
 	}catch(error){ byId("romMsg").textContent = error.message; }
 	finally{ button.disabled = false; }
 });
+
+function renderAdminPhone(data){
+	if(!data || !data.trunk || !byId("adminPhoneForm")) return;
+	const t = data.trunk;
+	byId("adminPhoneEnabled").value = t.enabled ? "1" : "0";
+	byId("adminPhoneProvider").value = t.provider_label || "VoIP.ms";
+	byId("adminPhoneHost").value = t.sip_host || "";
+	byId("adminPhonePort").value = String(t.sip_port || 5060);
+	byId("adminPhoneUser").value = t.sip_username || "";
+	byId("adminPhonePass").value = "";
+	byId("adminPhonePass").placeholder = t.has_password ? "Saved (leave blank to keep)" : "Enter SIP password";
+	byId("adminPhoneCallerId").value = t.caller_id || "";
+	byId("adminPhoneDailySec").value = String(t.daily_limit_sec ?? 300);
+	byId("adminPhoneMaxCallSec").value = String(t.max_call_sec ?? 180);
+	byId("adminPhoneMaxConc").value = String(t.max_concurrent ?? 2);
+	byId("adminPhoneAllowed").value = t.allowed_prefixes || "";
+	byId("adminPhoneBlocked").value = t.blocked_prefixes || "";
+	const s = data.summary || {};
+	byId("adminPhoneSummary").textContent =
+		`UTC ${s.usage_date || "today"}: ${s.total_calls_today || 0} calls · ${s.total_seconds_today || 0}s across ${s.users_today || 0} user(s) · ${s.personal_sip_users || 0} user(s) with personal BYO SIP.`;
+}
+
+if(byId("adminPhoneForm")){
+	byId("adminPhoneForm").addEventListener("submit", async event => {
+		event.preventDefault();
+		const button = event.currentTarget.querySelector("button[type=submit]");
+		button.disabled = true;
+		byId("adminPhoneMsg").textContent = "";
+		try{
+			const result = await api("/api/admin/phone", {
+				method:"PUT",
+				headers:{"content-type":"application/json", "X-CSRF-Token":csrfToken},
+				body:JSON.stringify({
+					enabled:byId("adminPhoneEnabled").value === "1",
+					provider_label:byId("adminPhoneProvider").value.trim(),
+					sip_host:byId("adminPhoneHost").value.trim(),
+					sip_port:Number(byId("adminPhonePort").value),
+					sip_username:byId("adminPhoneUser").value.trim(),
+					sip_password:byId("adminPhonePass").value,
+					caller_id:byId("adminPhoneCallerId").value.trim(),
+					daily_limit_sec:Number(byId("adminPhoneDailySec").value),
+					max_call_sec:Number(byId("adminPhoneMaxCallSec").value),
+					max_concurrent:Number(byId("adminPhoneMaxConc").value),
+					allowed_prefixes:byId("adminPhoneAllowed").value.trim(),
+					blocked_prefixes:byId("adminPhoneBlocked").value.trim()
+				})
+			});
+			renderAdminPhone(result);
+			byId("adminPhoneMsg").textContent = "Shared phone trunk settings saved.";
+		}catch(error){
+			byId("adminPhoneMsg").textContent = error.message;
+		}finally{
+			button.disabled = false;
+		}
+	});
+}

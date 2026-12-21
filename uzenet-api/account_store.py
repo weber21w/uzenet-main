@@ -29,9 +29,18 @@ KNOWN_PERMISSIONS = (
     "developer.upload",
     "admin.access",
 )
-DEFAULT_PERMISSIONS = KNOWN_PERMISSIONS[:10] + ("browser.use",)
+DEFAULT_PERMISSIONS = KNOWN_PERMISSIONS[:11] + ("browser.use",)
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,13}$")
 NAME_ALIAS_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+SIP_HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,126}[A-Za-z0-9])?$")
+SIP_USER_RE = re.compile(r"^[A-Za-z0-9._!~*'()+-]{1,64}$")
+SIP_CID_RE = re.compile(r"^[0-9A-Za-z +().-]{0,32}$")
+SIP_PREFIX_RE = re.compile(r"^[0-9]{1,12}$")
+DEFAULT_PHONE_BLOCKED_PREFIXES = (
+    "911,1911,988,1988,411,1411,1900,1976,"
+    "1809,1829,1849,1876,1242,1246,1268,1284,"
+    "1345,1441,1473,1649,1664,1758,1767,1784,1868,1869"
+)
 RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 INVITE_RANDOM_CHARS = 16
@@ -71,13 +80,12 @@ def _derive_key(secret: bytes, purpose: bytes) -> bytes:
     return hmac.new(secret, purpose, hashlib.sha256).digest()
 
 
-def encrypt_token(token: str, secret: str) -> str:
-    """Encrypt and authenticate a Lichess token using only Python stdlib."""
-    raw = token.encode("utf-8")
+def _encrypt_secret_domain(plaintext: str, secret: str, enc_purpose: bytes, mac_purpose: bytes) -> str:
+    raw = plaintext.encode("utf-8")
     nonce = secrets.token_bytes(16)
     root = secret.encode("utf-8")
-    enc_key = _derive_key(root, b"uzenet-lichess-enc-v1")
-    mac_key = _derive_key(root, b"uzenet-lichess-mac-v1")
+    enc_key = _derive_key(root, enc_purpose)
+    mac_key = _derive_key(root, mac_purpose)
     stream = bytearray()
     counter = 0
     while len(stream) < len(raw):
@@ -92,24 +100,24 @@ def encrypt_token(token: str, secret: str) -> str:
     return f"v1:{nonce.hex()}:{ciphertext.hex()}:{tag.hex()}"
 
 
-def decrypt_token(value: str, secret: str) -> str:
+def _decrypt_secret_domain(value: str, secret: str, enc_purpose: bytes, mac_purpose: bytes, label: str) -> str:
     try:
         version, nonce_hex, ciphertext_hex, tag_hex = value.split(":", 3)
         if version != "v1":
-            raise ValueError("unsupported token format")
+            raise ValueError("unsupported secret format")
         nonce = bytes.fromhex(nonce_hex)
         ciphertext = bytes.fromhex(ciphertext_hex)
         tag = bytes.fromhex(tag_hex)
     except (ValueError, TypeError) as exc:
-        raise AuthenticationError("Stored Lichess token is invalid.") from exc
+        raise AuthenticationError(f"Stored {label} is invalid.") from exc
     root = secret.encode("utf-8")
-    enc_key = _derive_key(root, b"uzenet-lichess-enc-v1")
-    mac_key = _derive_key(root, b"uzenet-lichess-mac-v1")
+    enc_key = _derive_key(root, enc_purpose)
+    mac_key = _derive_key(root, mac_purpose)
     expected = hmac.new(
         mac_key, b"tag" + nonce + ciphertext, hashlib.sha256
     ).digest()
     if len(nonce) != 16 or not hmac.compare_digest(tag, expected):
-        raise AuthenticationError("Stored Lichess token is invalid.")
+        raise AuthenticationError(f"Stored {label} is invalid.")
     stream = bytearray()
     counter = 0
     while len(stream) < len(ciphertext):
@@ -120,6 +128,32 @@ def decrypt_token(value: str, secret: str) -> str:
         )
         counter += 1
     return bytes(a ^ b for a, b in zip(ciphertext, stream)).decode("utf-8")
+
+
+def encrypt_token(token: str, secret: str) -> str:
+    """Encrypt and authenticate a Lichess token using only Python stdlib."""
+    return _encrypt_secret_domain(
+        token, secret, b"uzenet-lichess-enc-v1", b"uzenet-lichess-mac-v1"
+    )
+
+
+def decrypt_token(value: str, secret: str) -> str:
+    return _decrypt_secret_domain(
+        value, secret, b"uzenet-lichess-enc-v1", b"uzenet-lichess-mac-v1", "Lichess token"
+    )
+
+
+def encrypt_phone_secret(password: str, secret: str) -> str:
+    """Encrypt and authenticate a SIP password using only Python stdlib."""
+    return _encrypt_secret_domain(
+        password, secret, b"uzenet-phone-enc-v1", b"uzenet-phone-mac-v1"
+    )
+
+
+def decrypt_phone_secret(value: str, secret: str) -> str:
+    return _decrypt_secret_domain(
+        value, secret, b"uzenet-phone-enc-v1", b"uzenet-phone-mac-v1", "SIP password"
+    )
 
 
 def hash_password(password: str, n: int = 131072) -> str:
@@ -355,6 +389,38 @@ class AccountStore:
                 )
 
             self._migrate_browser_defaults(db)
+            self._migrate_phone_defaults(db)
+
+    def _migrate_phone_defaults(self, db: sqlite3.Connection) -> int:
+        # Grant phone.use once to registered non-guest accounts; guests are never
+        # granted phone access due to PSTN toll-abuse risk.
+        if db.execute(
+            "SELECT 1 FROM schema_meta WHERE key='phone_defaults_v1'"
+        ).fetchone():
+            return 0
+        registered = (
+            "SELECT u.id FROM users u WHERE u.status='active' AND NOT EXISTS ("
+            "SELECT 1 FROM user_permissions p WHERE p.user_id=u.id "
+            "AND p.permission IN ('browser.guest','browser.guest.isolated'))"
+            " AND NOT EXISTS (SELECT 1 FROM account_invites i WHERE i.user_id=u.id "
+            "AND i.purpose='account' AND i.note='Guest device registration')"
+        )
+        if db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='browser_guests'"
+        ).fetchone():
+            registered += (
+                " AND NOT EXISTS (SELECT 1 FROM browser_guests g WHERE g.user_id=u.id)"
+            )
+        now = int(time.time())
+        granted = db.execute(
+            "INSERT OR IGNORE INTO user_permissions(user_id,permission,granted_at) "
+            "SELECT id,'phone.use',? FROM (" + registered + ")",
+            (now,),
+        ).rowcount
+        db.execute(
+            "INSERT INTO schema_meta(key,value) VALUES('phone_defaults_v1','1')"
+        )
+        return granted
 
     def _migrate_browser_defaults(
         self,
@@ -499,6 +565,345 @@ class AccountStore:
         with self.connect() as db:
             cursor = db.execute("DELETE FROM lichess_default_account WHERE id=1")
             return cursor.rowcount > 0
+
+    @staticmethod
+    def _validate_sip_host(host: str) -> str:
+        cleaned = str(host or "").strip().lower()
+        if not cleaned or ".." in cleaned or not SIP_HOST_RE.fullmatch(cleaned):
+            raise ValidationError("Enter a valid SIP server hostname or IPv4 address.")
+        return cleaned
+
+    @staticmethod
+    def _validate_sip_port(port: object) -> int:
+        try:
+            value = int(port)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("SIP port must be between 1 and 65535.") from exc
+        if value < 1 or value > 65535:
+            raise ValidationError("SIP port must be between 1 and 65535.")
+        return value
+
+    @staticmethod
+    def _validate_sip_username(username: str) -> str:
+        cleaned = str(username or "").strip()
+        if not cleaned or not SIP_USER_RE.fullmatch(cleaned):
+            raise ValidationError("Enter a valid SIP username (1–64 characters, no spaces or @/:;).")
+        return cleaned
+
+    @staticmethod
+    def _validate_sip_password(password: str) -> str:
+        raw = str(password or "")
+        if not raw or len(raw) > 128 or any(ch in raw for ch in ("\r", "\n", "\x00")):
+            raise ValidationError("Enter a valid SIP password (1–128 characters).")
+        return raw
+
+    @staticmethod
+    def _validate_caller_id(caller_id: str) -> str:
+        cleaned = str(caller_id or "").strip()
+        if len(cleaned) > 32 or not SIP_CID_RE.fullmatch(cleaned):
+            raise ValidationError("Caller ID may contain up to 32 letters, digits, spaces, +, -, ., (, ).")
+        return cleaned
+
+    @staticmethod
+    def _validate_provider_label(label: str, default: str = "") -> str:
+        cleaned = str(label or "").strip() or default
+        if len(cleaned) > 40 or any(ord(c) < 32 or ord(c) == 127 for c in cleaned):
+            raise ValidationError("Provider label must be 40 printable characters or fewer.")
+        return cleaned
+
+    @staticmethod
+    def _validate_prefix_csv(raw: str) -> str:
+        parts: list[str] = []
+        seen: set[str] = set()
+        for item in str(raw or "").split(","):
+            token = item.strip().lstrip("+")
+            if not token:
+                continue
+            if not SIP_PREFIX_RE.fullmatch(token):
+                raise ValidationError(f"Invalid numeric prefix: {token!r}.")
+            if token not in seen:
+                seen.add(token)
+                parts.append(token)
+        if len(parts) > 64:
+            raise ValidationError("At most 64 prefixes may be configured.")
+        return ",".join(parts)
+
+    @staticmethod
+    def _utc_today() -> str:
+        return time.strftime("%Y-%m-%d", time.gmtime())
+
+    def is_guest_user(self, user_id: int) -> bool:
+        with self.connect() as db:
+            if db.execute(
+                "SELECT 1 FROM user_permissions WHERE user_id=? "
+                "AND permission IN ('browser.guest','browser.guest.isolated')",
+                (user_id,),
+            ).fetchone():
+                return True
+            if db.execute(
+                "SELECT 1 FROM account_invites WHERE user_id=? "
+                "AND purpose='account' AND note='Guest device registration'",
+                (user_id,),
+            ).fetchone():
+                return True
+            if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='browser_guests'"
+            ).fetchone():
+                if db.execute(
+                    "SELECT 1 FROM browser_guests WHERE user_id=?", (user_id,)
+                ).fetchone():
+                    return True
+        return False
+
+    def get_phone_sip_account(self, user_id: int, include_password: bool = False) -> dict | None:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT provider_label,sip_host,sip_port,sip_username,"
+                "password_ciphertext,caller_id,created_at,updated_at "
+                "FROM phone_sip_accounts WHERE user_id=?",
+                (user_id,),
+            ).fetchone()
+        if not row:
+            return None
+        result = dict(row)
+        result["has_password"] = bool(result.get("password_ciphertext"))
+        if not include_password:
+            result.pop("password_ciphertext", None)
+        return result
+
+    def set_phone_sip_account(
+        self,
+        user_id: int,
+        sip_host: str,
+        sip_port: int,
+        sip_username: str,
+        sip_password: str | None,
+        caller_id: str,
+        provider_label: str,
+        encryption_secret: str,
+    ) -> dict:
+        host = self._validate_sip_host(sip_host)
+        port = self._validate_sip_port(sip_port)
+        username = self._validate_sip_username(sip_username)
+        cid = self._validate_caller_id(caller_id)
+        label = self._validate_provider_label(provider_label, default=host[:40])
+        now = int(time.time())
+        with self.connect() as db:
+            existing = db.execute(
+                "SELECT password_ciphertext FROM phone_sip_accounts WHERE user_id=?",
+                (user_id,),
+            ).fetchone()
+            if sip_password:
+                encrypted = encrypt_phone_secret(
+                    self._validate_sip_password(sip_password), encryption_secret
+                )
+            elif existing and existing["password_ciphertext"]:
+                encrypted = str(existing["password_ciphertext"])
+            else:
+                raise ValidationError("Enter a SIP password.")
+            db.execute(
+                "INSERT INTO phone_sip_accounts("
+                "user_id,provider_label,sip_host,sip_port,sip_username,"
+                "password_ciphertext,caller_id,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET "
+                "provider_label=excluded.provider_label,"
+                "sip_host=excluded.sip_host,"
+                "sip_port=excluded.sip_port,"
+                "sip_username=excluded.sip_username,"
+                "password_ciphertext=excluded.password_ciphertext,"
+                "caller_id=excluded.caller_id,"
+                "updated_at=excluded.updated_at",
+                (user_id, label, host, port, username, encrypted, cid, now, now),
+            )
+        return self.get_phone_sip_account(user_id) or {}
+
+    def delete_phone_sip_account(self, user_id: int) -> bool:
+        with self.connect() as db:
+            cursor = db.execute(
+                "DELETE FROM phone_sip_accounts WHERE user_id=?", (user_id,)
+            )
+            return cursor.rowcount > 0
+
+    def get_phone_shared_trunk(self, include_password: bool = False) -> dict:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT enabled,provider_label,sip_host,sip_port,sip_username,"
+                "password_ciphertext,caller_id,daily_limit_sec,max_call_sec,"
+                "max_concurrent,allowed_prefixes,blocked_prefixes,updated_at "
+                "FROM phone_shared_trunk WHERE id=1"
+            ).fetchone()
+        if not row:
+            result = {
+                "enabled": False,
+                "configured": False,
+                "provider_label": "VoIP.ms",
+                "sip_host": "",
+                "sip_port": 5060,
+                "sip_username": "",
+                "has_password": False,
+                "caller_id": "",
+                "daily_limit_sec": 300,
+                "max_call_sec": 180,
+                "max_concurrent": 2,
+                "allowed_prefixes": "1",
+                "blocked_prefixes": DEFAULT_PHONE_BLOCKED_PREFIXES,
+                "updated_at": 0,
+            }
+            if include_password:
+                result["password_ciphertext"] = ""
+            return result
+        result = dict(row)
+        result["enabled"] = bool(result["enabled"])
+        has_pw = bool(result.get("password_ciphertext"))
+        result["has_password"] = has_pw
+        result["configured"] = bool(
+            result["sip_host"] and result["sip_username"] and has_pw
+        )
+        if not include_password:
+            result.pop("password_ciphertext", None)
+        return result
+
+    def set_phone_shared_trunk(
+        self,
+        *,
+        enabled: bool,
+        provider_label: str,
+        sip_host: str,
+        sip_port: int,
+        sip_username: str,
+        sip_password: str | None,
+        clear_password: bool,
+        caller_id: str,
+        daily_limit_sec: int,
+        max_call_sec: int,
+        max_concurrent: int,
+        allowed_prefixes: str,
+        blocked_prefixes: str,
+        encryption_secret: str,
+    ) -> dict:
+        label = self._validate_provider_label(provider_label, default="VoIP.ms")
+        host_raw = str(sip_host or "").strip()
+        host = self._validate_sip_host(host_raw) if host_raw else ""
+        port = self._validate_sip_port(sip_port)
+        user_raw = str(sip_username or "").strip()
+        username = self._validate_sip_username(user_raw) if user_raw else ""
+        cid = self._validate_caller_id(caller_id)
+        try:
+            daily_sec = int(daily_limit_sec)
+            max_sec = int(max_call_sec)
+            conc = int(max_concurrent)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("Quota and concurrency limits must be integers.") from exc
+        if daily_sec < 0 or daily_sec > 86400:
+            raise ValidationError("Daily limit must be between 0 and 86400 seconds.")
+        if max_sec < 15 or max_sec > 3600:
+            raise ValidationError("Max call length must be between 15 and 3600 seconds.")
+        if conc < 1 or conc > 32:
+            raise ValidationError("Max concurrent calls must be between 1 and 32.")
+        allowed = self._validate_prefix_csv(allowed_prefixes)
+        blocked = self._validate_prefix_csv(blocked_prefixes)
+        now = int(time.time())
+        with self.connect() as db:
+            existing = db.execute(
+                "SELECT password_ciphertext FROM phone_shared_trunk WHERE id=1"
+            ).fetchone()
+            if clear_password:
+                encrypted = ""
+            elif sip_password:
+                encrypted = encrypt_phone_secret(
+                    self._validate_sip_password(sip_password), encryption_secret
+                )
+            elif existing:
+                encrypted = str(existing["password_ciphertext"] or "")
+            else:
+                encrypted = ""
+            if enabled and not (host and username and encrypted):
+                raise ValidationError(
+                    "SIP server, username, and password are required before enabling the shared trunk."
+                )
+            db.execute(
+                "INSERT INTO phone_shared_trunk("
+                "id,enabled,provider_label,sip_host,sip_port,sip_username,"
+                "password_ciphertext,caller_id,daily_limit_sec,max_call_sec,"
+                "max_concurrent,allowed_prefixes,blocked_prefixes,updated_at) "
+                "VALUES(1,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                "ON CONFLICT(id) DO UPDATE SET "
+                "enabled=excluded.enabled,"
+                "provider_label=excluded.provider_label,"
+                "sip_host=excluded.sip_host,"
+                "sip_port=excluded.sip_port,"
+                "sip_username=excluded.sip_username,"
+                "password_ciphertext=excluded.password_ciphertext,"
+                "caller_id=excluded.caller_id,"
+                "daily_limit_sec=excluded.daily_limit_sec,"
+                "max_call_sec=excluded.max_call_sec,"
+                "max_concurrent=excluded.max_concurrent,"
+                "allowed_prefixes=excluded.allowed_prefixes,"
+                "blocked_prefixes=excluded.blocked_prefixes,"
+                "updated_at=excluded.updated_at",
+                (
+                    1 if enabled else 0,
+                    label,
+                    host,
+                    port,
+                    username,
+                    encrypted,
+                    cid,
+                    daily_sec,
+                    max_sec,
+                    conc,
+                    allowed,
+                    blocked,
+                    now,
+                ),
+            )
+        return self.get_phone_shared_trunk()
+
+    def get_phone_usage_today(self, user_id: int, usage_date: str | None = None) -> dict:
+        day = usage_date or self._utc_today()
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT used_seconds,call_count,last_call_at "
+                "FROM phone_daily_usage WHERE user_id=? AND usage_date=?",
+                (user_id, day),
+            ).fetchone()
+        if not row:
+            return {"usage_date": day, "used_seconds": 0, "call_count": 0, "last_call_at": 0}
+        return {
+            "usage_date": day,
+            "used_seconds": int(row["used_seconds"]),
+            "call_count": int(row["call_count"]),
+            "last_call_at": int(row["last_call_at"]),
+        }
+
+    def get_phone_admin_summary(self, usage_date: str | None = None) -> dict:
+        day = usage_date or self._utc_today()
+        with self.connect() as db:
+            agg = db.execute(
+                "SELECT COUNT(*) AS users_today,"
+                "COALESCE(SUM(used_seconds),0) AS total_seconds,"
+                "COALESCE(SUM(call_count),0) AS total_calls "
+                "FROM phone_daily_usage WHERE usage_date=?",
+                (day,),
+            ).fetchone()
+            personal_count = db.execute(
+                "SELECT COUNT(*) FROM phone_sip_accounts"
+            ).fetchone()[0]
+            recent = db.execute(
+                "SELECT l.id,u.display_name,l.trunk_kind,l.dialed_masked,"
+                "l.status,l.duration_sec,l.started_at,l.ended_at "
+                "FROM phone_call_log l JOIN users u ON u.id=l.user_id "
+                "ORDER BY l.started_at DESC, l.id DESC LIMIT 20"
+            ).fetchall()
+        return {
+            "usage_date": day,
+            "users_today": int(agg["users_today"]),
+            "total_seconds_today": int(agg["total_seconds"]),
+            "total_calls_today": int(agg["total_calls"]),
+            "personal_sip_users": int(personal_count),
+            "recent_calls": [dict(r) for r in recent],
+        }
 
     def audit(
         self,

@@ -1905,10 +1905,12 @@ static void svc_route_to_clients(uint16_t uid, uint8_t tunnel_id, const uint8_t 
 	if(len == 0)
 		return;
 
-	/* Browser output is private and bounded by the AVR reply buffer. */
+	/* Browser and Phone output are private to a registered user. */
 	if(tunnel_id == TUNNEL_WEB_BROWSER &&
 	   (uid == ROOM_SVC_UID_BROADCAST || uid == 0xffff ||
 	    len > ROOM_WEB_BROWSER_MAX_PAYLOAD)) return;
+	if(tunnel_id == TUNNEL_PHONE &&
+	   (uid == ROOM_SVC_UID_BROADCAST || uid == 0xffff)) return;
 
 	if(len > ROOM_MAX_FRAME_PAYLOAD){
 		/* Drop oversize; service should chunk itself */
@@ -1937,6 +1939,9 @@ static void svc_route_to_clients(uint16_t uid, uint8_t tunnel_id, const uint8_t 
 			if(tunnel_id == TUNNEL_WEB_BROWSER &&
 			   (c->ident.permissions & (UZ_PERM_ROOM_USE | UZ_PERM_BROWSER_USE)) !=
 			   (UZ_PERM_ROOM_USE | UZ_PERM_BROWSER_USE)) continue;
+			if(tunnel_id == TUNNEL_PHONE &&
+			   (!(c->ident.permissions & UZ_PERM_PHONE_USE) ||
+			    (c->ident.permissions & (UZ_ID_BROWSER_GUEST | UZ_ID_GUEST_ISOLATED)))) continue;
 			queue_tunnel_locked(c, (int)tunnel_id, data, (int)len);
 		}
 	}
@@ -2894,6 +2899,7 @@ static uint32_t tunnel_permission_bit(int tunnel_id){
 		case TUNNEL_FUJINET: return UZ_PERM_GAMEPLAY_USE;
 		case TUNNEL_UNOS: return UZ_PERM_SSH_USE;
 		case TUNNEL_WEB_BROWSER: return UZ_PERM_BROWSER_USE;
+		case TUNNEL_PHONE: return UZ_PERM_PHONE_USE;
 		default: return 0;
 	}
 }
@@ -3386,7 +3392,10 @@ static int tcp_stash_parse(client_t *c, int client_index){
 			    (c->ident.permissions & required_permission) &&
 			    (tid != TUNNEL_WEB_BROWSER ||
 			     ((c->ident.permissions & UZ_PERM_ROOM_USE) &&
-			      len <= ROOM_WEB_BROWSER_MAX_PAYLOAD));
+			      len <= ROOM_WEB_BROWSER_MAX_PAYLOAD)) &&
+			    (tid != TUNNEL_PHONE ||
+			     (c->ident.user_id != 0xFFFF &&
+			      !(c->ident.permissions & (UZ_ID_BROWSER_GUEST | UZ_ID_GUEST_ISOLATED))));
 			char audit_op[64];snprintf(audit_op,sizeof(audit_op),"tunnel=%d bytes=%u opcode=%u",tid,len,len?c->rx_stash[p+2]:0);
 			ua_event("room.tunnel_request","operation",audit_op,authorized);
 

@@ -367,6 +367,7 @@ make -C "$SCRIPT_DIR/uzenet-room" clean all test
 make -C "$SCRIPT_DIR/uzenet-radio" clean all test
 make -C "$SCRIPT_DIR/uzenet-roms" clean all test
 make -C "$SCRIPT_DIR/uzenet-lichess" clean all test
+make -C "$SCRIPT_DIR/uzenet-phone" clean all test
 make -C "$SCRIPT_DIR/uzenet-score" clean all test
 make -C "$SCRIPT_DIR/uzenet-api" test
 make -C "$SCRIPT_DIR/uzenet-site" test
@@ -385,6 +386,8 @@ install -m 0755 "$SCRIPT_DIR/uzenet-roms/uzenet-roms-server" \
 	/usr/local/bin/uzenet-roms-server
 install -m 0755 "$SCRIPT_DIR/uzenet-lichess/uzenet-lichess" \
 	/usr/local/bin/uzenet-lichess
+install -m 0755 "$SCRIPT_DIR/uzenet-phone/uzenet-phone-server" \
+	/usr/local/bin/uzenet-phone-server
 install -m 0755 "$SCRIPT_DIR/test-uzenet-radio-live.py" \
 	/usr/local/sbin/uzenet-test-radio
 install -m 0755 "$SCRIPT_DIR/uzenet-api/uzenet-account" \
@@ -747,6 +750,52 @@ StandardError=journal
 WantedBy=multi-user.target
 EOF
 
+if [ ! -e /etc/uzenet/phone.env ]; then
+	cat >/etc/uzenet/phone.env <<'EOF'
+# Optional overrides for uzenet-phone-server.
+# Shared VoIP.ms trunk credentials and daily quotas are configured in /admin/
+# and stored encrypted in /var/lib/uzenet/accounts.db.
+# UZENET_PHONE_PUBLIC_IP defaults to UZENET_UN_RELAY_IPV4 from room-network.env.
+#UZENET_PHONE_PUBLIC_IP=
+#UZENET_PHONE_UDP_PORT=57431
+#UZENET_PHONE_COOLDOWN_SEC=5
+EOF
+	chown root:uzenet /etc/uzenet/phone.env
+	chmod 0640 /etc/uzenet/phone.env
+fi
+
+cat >/etc/systemd/system/uzenet-phone.service <<'EOF'
+[Unit]
+Description=UzeNet Phone SIP/VoIP Gateway
+Wants=network-online.target
+After=network-online.target uzenet-room.service
+Requires=uzenet-room.service
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+EnvironmentFile=/etc/uzenet/api.env
+EnvironmentFile=-/etc/uzenet/room-network.env
+EnvironmentFile=-/etc/uzenet/phone.env
+ExecStart=/usr/local/bin/uzenet-phone-server
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/run/uzenet /var/lib/uzenet
+RestrictSUIDSGID=true
+Restart=on-failure
+RestartSec=2
+SyslogIdentifier=uzenet-phone
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 cat >/etc/systemd/system/uzenet-enroll.service <<'EOF'
 [Unit]
 Description=UzeNet UNTool Invitation Enrollment
@@ -976,6 +1025,7 @@ systemctl enable uzenet-radio.service
 systemctl enable uzenet-score.service
 systemctl enable uzenet-roms.service
 systemctl enable uzenet-lichess.service
+systemctl enable uzenet-phone.service
 systemctl enable uzenet-api.service
 systemctl enable uzenet-enroll.service
 systemctl enable uzenet-enrollment-cert-renew.timer
@@ -999,6 +1049,7 @@ systemctl restart uzenet-enrollment-cert-renew.timer
 systemctl restart uzenet-runtime-cert-renew.timer
 systemctl restart uzenet-roms.service
 systemctl restart uzenet-lichess.service
+systemctl restart uzenet-phone.service
 systemctl restart uzenet-directory.timer
 systemctl restart uzenet-geoip.timer
 systemctl restart caddy.service
@@ -1010,6 +1061,7 @@ for service in \
 	uzenet-score.service \
 	uzenet-roms.service \
 	uzenet-lichess.service \
+	uzenet-phone.service \
 	uzenet-api.service \
 	uzenet-enroll.service \
 	uzenet-enrollment-cert-renew.timer \
@@ -1120,6 +1172,10 @@ echo "  Sign in at https://$DOMAIN/account.html and paste a board:play token."
 echo "  Optional shared fallback: sudo uzenet-account lichess-default set"
 echo "  Shared fallback games are casual and limited to one at a time."
 echo "  Lichess uses Room tunnel 6 and needs no additional forwarded port."
+echo "UzeNet Phone (SIP / VoIP.ms) setup:"
+echo "  Configure shared VoIP.ms trunk & daily quota at https://$DOMAIN/admin/."
+echo "  Registered users may also add their own SIP credentials at https://$DOMAIN/account.html."
+echo "  Forward UDP port 57431 for UzeNet Voice media (control uses Room tunnel 12)."
 echo "UzenetTube YouTube cookies (optional on residential IPs; needed on cloud/datacenter IPs):"
 echo "  Export youtube.com cookies in Netscape cookies.txt format, then run:"
 echo "  sudo install -o root -g uzenet -m 0640 cookies.txt /etc/uzenet/tube-cookies.txt"
