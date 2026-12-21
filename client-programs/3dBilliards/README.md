@@ -74,7 +74,7 @@ shared sources and profile before reusing the new compatibility ID.
 
 [Power revision and validation](docs/BREAK_POWER.md). The original import was
 `weber21w/uzenet-main@86c8756d94a558788f5808fd64f0195743cce481`,
-`client-programs/Uze8Ball` (build 7). The coordinated catalog releases are Uze8Ball build 8 and 3dBilliards build 4.
+`client-programs/Uze8Ball` (build 7). The coordinated catalog releases are Uze8Ball build 8 and 3dBilliards build 5.
 
 ## Validation and prototype limits
 
