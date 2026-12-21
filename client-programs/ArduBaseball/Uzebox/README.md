@@ -25,9 +25,6 @@
 - `vendor/uzenet/` contains the shared minimal UART-v4 transport, its AVR assembly,
   C reference implementation, cancellation helpers, and ROM identity definitions,
   copied from the adjacent BoneShakers Uzenet vendor directory.
-- `tools/patch_inline_mixer.py` creates a private sound-core shadow using the
-  adjacent BoneShakers fix for UART=2 leaving r1 nonzero. It preserves the
-  scanline service's instruction timing and never modifies the shared kernel.
 - `tests/emulator_smoke.c` peripheral stubs and the local TLS/UDP test plumbing
   are adapted from the adjacent BoneShakers CUzeBox fixtures.
 
