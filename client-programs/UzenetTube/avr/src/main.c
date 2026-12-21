@@ -78,6 +78,9 @@ static StreamPlayer   g_player;
 static SnesPadState   g_pad;
 static UiState        g_ui;
 static uint8_t        g_pending_ctrl_cmd = 0;
+static uint8_t        g_stream_kbps = 22;
+static uint16_t       g_last_underruns = 0;
+static uint8_t        g_pending_rate_kbps = 0;
 
 static inline void delay_loops8(uint8_t loops) {
     /* 3 cycles/iteration */
@@ -345,9 +348,10 @@ static void do_thumb_request(void) {
 static void start_video_stream(void) {
     if (g_ui.selected_idx >= g_ui.result_count) return;
     uint8_t tx[140];
-    /* 3.58 Mbaud turbo: 26 KB/s (~18 KB/s video = 3x video detail vs 14 KB/s!).
-     * 1.79 Mbaud fallback: 14 KB/s (~6 KB/s video) for rock-solid SPI RAM headroom. */
-    uint8_t target_kbps = coproc_is_turbo() ? 26u : 14u;
+    /* 3.58 Mbaud turbo: 22 KB/s (~14 KB/s video = 2.3x Build 2 detail with strong WAN headroom;
+     * steps down live to 18 -> 14 -> 11 KB/s if repeated underruns occur).
+     * 1.79 Mbaud fallback: 14 KB/s (steps down to 11 KB/s on underrun). */
+    uint8_t target_kbps = coproc_is_turbo() ? 22u : 14u;
     uint16_t n = ctrl_build_play(tx, g_ui.results[g_ui.selected_idx].video_id, target_kbps, 166, 0);
     coproc_send_raw(tx, n);
 
@@ -386,6 +390,9 @@ static void start_video_stream(void) {
     stream_player_init(&g_player);
     ui_draw_buffering_screen(&g_ui);
     g_pending_ctrl_cmd = 0;
+    g_stream_kbps = target_kbps;
+    g_last_underruns = 0;
+    g_pending_rate_kbps = 0;
 
     coproc_enter_stream_mode(UZENETTUBE_DEFAULT_UBRR);
     wait_vblank();
@@ -429,11 +436,12 @@ static void do_seek_stream(int16_t delta_sec) {
     wait_vblank();
     spiram_ring_reset(&g_spiram_ring);
     uart_burst_reset(&g_burst);
-    g_player.state = PLAYER_REBUFFER;
+    g_player.state = PLAYER_PREBUFFER;
     g_player.field_in_tick = 0;
     g_player.kf_half_pending = 0;
     g_player.stall_fields = 0;
     g_pending_ctrl_cmd = 0;
+    g_pending_rate_kbps = 0;
     coproc_enter_stream_mode(UZENETTUBE_DEFAULT_UBRR);
     wait_vblank();
     g_in_stream_mode = 1;
@@ -531,6 +539,11 @@ int main(void) {
             handle_playback_controller();
             if (!g_in_stream_mode) continue;
 
+            if (g_pending_rate_kbps != 0) {
+                coproc_set_stream_rate(g_pending_rate_kbps);
+                g_pending_rate_kbps = 0;
+            }
+
             uint8_t cmd;
             if (g_pending_ctrl_cmd != 0) {
                 cmd = g_pending_ctrl_cmd;
@@ -563,6 +576,17 @@ int main(void) {
                     }
                 }
                 stream_player_vblank_step(&g_player, &g_spiram_ring);
+            }
+            if (g_player.underruns != g_last_underruns) {
+                g_last_underruns = g_player.underruns;
+                uint8_t next_kbps = g_stream_kbps;
+                if (g_stream_kbps > 18u)      next_kbps = 18u;
+                else if (g_stream_kbps > 14u) next_kbps = 14u;
+                else if (g_stream_kbps > 11u) next_kbps = 11u;
+                if (next_kbps != g_stream_kbps) {
+                    g_stream_kbps = next_kbps;
+                    g_pending_rate_kbps = next_kbps;
+                }
             }
             update_osd_bar();
 

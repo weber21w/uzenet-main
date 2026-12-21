@@ -287,6 +287,13 @@ void stream_player_toggle_pause(StreamPlayer *pl) {
     }
 }
 
+uint32_t stream_player_rebuffer_target(const StreamPlayer *pl) {
+    if (pl->state == PLAYER_PREBUFFER) return SPIRAM_PREBUFFER_READY;
+    if (pl->underruns <= 1) return SPIRAM_REBUFFER_L1;
+    if (pl->underruns == 2) return SPIRAM_REBUFFER_L2;
+    return SPIRAM_REBUFFER_L3;
+}
+
 uint8_t stream_player_next_burst_cmd(const StreamPlayer *pl) {
     if (pl->state == PLAYER_PREBUFFER || pl->state == PLAYER_REBUFFER) {
         return CMD_BURST_1536;
@@ -409,8 +416,7 @@ void stream_player_vblank_step(StreamPlayer *pl, SpiRamRing *ring) {
 
     if (pl->state == PLAYER_PREBUFFER || pl->state == PLAYER_REBUFFER) {
         push_silence_field();
-        uint32_t target = (pl->state == PLAYER_PREBUFFER) ? SPIRAM_PREBUFFER_READY
-                                                          : SPIRAM_REBUFFER_TARGET;
+        uint32_t target = stream_player_rebuffer_target(pl);
         /* Drain cleanly to EOS if stream already ended and no new bytes arrive for 2.5s */
         if (ring->count >= target || (pl->stall_fields >= 150 && ring->count >= 6)) {
             resync_audio_ring_leadin();

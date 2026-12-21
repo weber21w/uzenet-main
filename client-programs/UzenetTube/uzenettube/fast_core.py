@@ -42,6 +42,10 @@ def _load_lib() -> ctypes.CDLL | None:
     lib.ccc_reset.argtypes = [ctypes.c_void_p]
     lib.ccc_reset.restype = None
 
+    if hasattr(lib, "ccc_set_target_vbytes"):
+        lib.ccc_set_target_vbytes.argtypes = [ctypes.c_void_p, ctypes.c_float]
+        lib.ccc_set_target_vbytes.restype = None
+
     lib.ccc_encode_frame.argtypes = [
         ctypes.c_void_p,
         ctypes.c_void_p,
@@ -111,6 +115,10 @@ class FastCccDeltaEncoder:
 
     def reset(self) -> None:
         self._lib.ccc_reset(self._ptr)
+
+    def set_target_video_bytes_per_tick(self, target_vbytes: float) -> None:
+        if hasattr(self._lib, "ccc_set_target_vbytes"):
+            self._lib.ccc_set_target_vbytes(self._ptr, float(target_vbytes))
 
     def encode_frame(
         self,

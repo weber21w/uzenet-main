@@ -64,10 +64,14 @@
 #define SPIRAM_TOTAL_SIZE       131072UL
 #define SPIRAM_SIZE             126976UL   /* 124 KiB stream ring: 0x00000 .. 0x1EFFF */
 #define SPIRAM_FB_BASE          0x0001F000UL /* 4 KiB CCC framebuffer: 0x1F000 .. 0x1FDBF */
-#define SPIRAM_PREBUFFER_READY  (48UL * 1024UL)
-#define SPIRAM_HIGH_WATERMARK   (108UL * 1024UL)
+#define SPIRAM_PREBUFFER_READY  (56UL * 1024UL)
+#define SPIRAM_HIGH_WATERMARK   (116UL * 1024UL)
+#define SPIRAM_RESUME_WATERMARK (104UL * 1024UL)
 #define SPIRAM_LOW_WATERMARK    (4UL * 1024UL)
-#define SPIRAM_REBUFFER_TARGET  (32UL * 1024UL)
+#define SPIRAM_REBUFFER_L1      (80UL * 1024UL)
+#define SPIRAM_REBUFFER_L2      (100UL * 1024UL)
+#define SPIRAM_REBUFFER_L3      (112UL * 1024UL)
+#define SPIRAM_REBUFFER_TARGET  SPIRAM_REBUFFER_L1
 
 /* ==================== Audio PCM Ring Buffer (Internal SRAM) ==================== */
 /* Power of 2 for single-instruction index wrap; 1024 B = ~65 ms (4 full fields cushion!) */
@@ -152,10 +156,11 @@ typedef struct {
 #define UCP_UMX_FLAG_UNRELIABLE 0x01
 #define UCP_UMX_CTRL_CREDIT     0x20
 #define UCP_UMX_CTRL_S0_PULL    0x21
+#define UCP_UMX_CTRL_RATE       0x22
 
 /* Official UzeNet ROM Identity (UZROMID1 + 8-byte ASCII ID + uint32_le build) */
 #define UZENETTUBE_ROM_ID       "UZTUBE01"
-#define UZENETTUBE_BUILD_NUM    3UL
+#define UZENETTUBE_BUILD_NUM    4UL
 
 /* Default UMX1 server endpoint (override via CFLAGS for local testing) */
 #ifndef UZENETTUBE_UMX_HOST

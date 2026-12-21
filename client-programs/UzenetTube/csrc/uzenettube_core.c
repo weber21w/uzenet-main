@@ -189,6 +189,14 @@ void ccc_reset(CccEncoder *enc) {
     enc->bucket = enc->bucket_capacity * 0.5f;
 }
 
+void ccc_set_target_vbytes(CccEncoder *enc, float target_vbytes) {
+    if (!enc) return;
+    enc->target_vbytes = target_vbytes;
+    if (enc->bucket > enc->bucket_capacity) {
+        enc->bucket = enc->bucket_capacity;
+    }
+}
+
 /*
  * Encode one (72, 128, 3) RGB24 frame into out_buf (caller supplies >= 2304 bytes).
  */

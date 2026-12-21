@@ -105,18 +105,21 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
             ejs_args = ["--js-runtimes", rt, "--remote-components", "ejs:github"]
             break
 
-    # Prefer unthrottled HLS m3u8_native 144p-240p H.264 + audio (~10x real-time fetch vs
-    # YouTube's ~0.9x throttle on raw googlevideo HTTPS!), with HTTPS fallback.
+    # Prefer unthrottled HLS m3u8_native or single muxed 360p MP4 (fmt 18 via web_safari, ~22x real-time!)
+    # over YouTube's ~0.8x-throttled separate HTTPS DASH streams or PO-token-gated default fmt 18.
     cmd = ytdlp_cmd + cookie_args + ejs_args + [
+        "--extractor-args",
+        "youtube:player_client=web_safari,default",
         "--no-playlist",
         "--no-warnings",
         "-f",
         (
             "bestvideo[height<=240][vcodec^=avc1][protocol=m3u8_native]+bestaudio[protocol=m3u8_native]/"
-            "bestvideo[height<=240][protocol=m3u8_native]+bestaudio[protocol=m3u8_native]/"
+            "18/best[height<=360][ext=mp4][vcodec!=none][acodec!=none]/"
+            "best[height<=360][vcodec!=none][acodec!=none]/"
             "bestvideo[height<=240][vcodec^=avc1][protocol=https]+bestaudio[abr<=96][protocol=https]/"
             "bestvideo[height<=240][protocol=https]+bestaudio[protocol=https]/"
-            "best[height<=360]/worst"
+            "worst"
         ),
         "--print",
         "%(title)s",
@@ -127,6 +130,8 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
         res = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=25)
     except subprocess.CalledProcessError as exc:
         err = (exc.stderr or exc.stdout or "").lower()
+        if "no longer valid" in err or "rotated" in err:
+            raise RuntimeError("YT COOKIE EXPIRED - TRY DEMO") from exc
         if "not a bot" in err or "sign in to confirm" in err or "login_required" in err:
             raise RuntimeError("YT NEEDS COOKIES - TRY DEMO") from exc
         raise RuntimeError("YOUTUBE STREAM UNAVAILABLE") from exc
@@ -223,6 +228,7 @@ def stream_encode_media(
     keep_source_frames: bool = False,
     adpcm_sync_interval: int = 30,
     use_c_core: bool = True,
+    target_kbps_ref: list[float] | None = None,
 ) -> Iterator[EncodedTickResult]:
     """Transcode a local file or URL using a SINGLE ffmpeg process -> live AvTick stream."""
     media_inputs = [source]
@@ -231,7 +237,8 @@ def stream_encode_media(
 
     audio_bps = AUDIO_SAMPLE_RATE / 2.0
     header_bps = 6.0 * TICK_FPS
-    target_video_bps = max(6000.0, target_kbps * 1000.0 - audio_bps - header_bps)
+    active_kbps = float(target_kbps_ref[0]) if target_kbps_ref else float(target_kbps)
+    target_video_bps = max(3000.0, active_kbps * 1000.0 - audio_bps - header_bps)
     target_vbytes_per_tick = target_video_bps / TICK_FPS
 
     if use_c_core and HAS_C_CORE:
@@ -268,8 +275,17 @@ def stream_encode_media(
     a_r, a_w = os.pipe()
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error"]
     for m_in in media_inputs:
-        if m_in.startswith(("http://", "https://")) and ".m3u8" not in m_in:
-            cmd += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+        if m_in.startswith(("http://", "https://")):
+            cmd += [
+                "-headers",
+                "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36\r\n"
+                "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\n"
+                "Accept-Language: en-us,en;q=0.5\r\n"
+                "Sec-Fetch-Mode: navigate\r\n",
+            ]
+            if ".m3u8" not in m_in:
+                cmd += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
         if start_sec > 0.0:
             cmd += ["-ss", f"{start_sec:.3f}"]
         cmd += ["-i", m_in]
@@ -331,6 +347,13 @@ def stream_encode_media(
 
             frame_rgb = np.frombuffer(raw_v, dtype=np.uint8).reshape(VIDEO_H, VIDEO_W, 3)
             pcm_i16 = np.frombuffer(raw_a, dtype="<i2")
+
+            if target_kbps_ref is not None:
+                cur_kbps = float(target_kbps_ref[0])
+                if cur_kbps != active_kbps:
+                    active_kbps = cur_kbps
+                    new_vbps = max(3000.0, active_kbps * 1000.0 - audio_bps - header_bps)
+                    encoder.set_target_video_bytes_per_tick(new_vbps / TICK_FPS)
 
             vtype, vpayload, stats = encoder.encode_frame(frame_rgb)
             sync_adpcm = (tick_idx % adpcm_sync_interval == 0)

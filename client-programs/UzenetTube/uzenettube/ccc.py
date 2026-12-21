@@ -222,6 +222,9 @@ class CccDeltaEncoder:
         self.frame_idx = 0
         self.bucket = self.bucket_capacity * 0.5
 
+    def set_target_video_bytes_per_tick(self, target_vbytes: float) -> None:
+        self.target_vbytes = float(target_vbytes)
+
     def encode_frame(
         self,
         frame_rgb24: np.ndarray,

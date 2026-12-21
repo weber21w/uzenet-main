@@ -41,6 +41,9 @@ void coproc_exit_stream_mode(void);
 /* Non-zero if 3.58 Mbaud turbo mode negotiated cleanly, 0 for 1.79 Mbaud fallback */
 uint8_t coproc_is_turbo(void);
 
+/* Send a 2-byte live bitrate update [UCP_UMX_CTRL_RATE, kbps] over Stream 0 */
+void coproc_set_stream_rate(uint8_t kbps);
+
 /* Blank-line HSYNC UART RX catch ring (prevents DOR0 overruns at 3.58 Mbaud) */
 extern volatile uint8_t g_uart_isr_catch_en;
 extern volatile uint8_t g_uart_isr_q[8];

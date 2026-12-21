@@ -448,6 +448,15 @@ void coproc_exit_stream_mode(void) {
     g_s0_len = 0;
 }
 
+void coproc_set_stream_rate(uint8_t kbps) {
+    if (!g_ucp_ready) return;
+    uint16_t sl = read_scanline_atomic();
+    if ((sl >= 200u && sl <= 259u) || (sl >= 9u && sl <= 14u)) {
+        uint8_t pkt[2] = { UCP_UMX_CTRL_RATE, kbps };
+        ucp_umx_send(0, pkt, 2);
+    }
+}
+
 uint16_t uart_burst_vblank_poll(
     UartBurstState *st,
     SpiRamRing *ring,
@@ -478,26 +487,26 @@ uint16_t uart_burst_vblank_poll(
         return 0;
     }
 
-    /* Hysteresis watermark for 124 KiB ring: pause credit pulls above 108 KiB */
+    /* Hysteresis watermark for 124 KiB ring: pause credit pulls above 116 KiB */
     if (ring->count >= SPIRAM_HIGH_WATERMARK) {
         st->holding = 1;
-    } else if (ring->count <= (92UL * 1024UL)) {
+    } else if (ring->count <= SPIRAM_RESUME_WATERMARK) {
         st->holding = 0;
     }
     if (st->holding) return 0;
 
     /* 160x88 VBLANK budget (62 blank lines 200..261 before VSYNC line 0):
-     *   Keep `want = 3` in flight to fit CU_UMX_EVQ_CAP=4 cleanly.
-     *   At 3.58 Mbaud (~13 scanlines/chunk): Field 0 pulls up to 3 chunks (744 B, sl<=246),
-     *   Field 1 pulls up to 2 chunks (496 B, sl<=246) -> 30-37 KB/s sustained!
+     *   Keep `want = 3` in flight to fit CU_UMX_EVQ_CAP=4 cleanly on native UDP/ESP8266.
+     *   At 3.58 Mbaud (~13 scanlines/chunk): Prebuffer/Rebuffer drains up to 4 chunks (992 B),
+     *   Field 0 pulls up to 3 chunks (744 B, sl<=245), Field 1 pulls up to 2 chunks (496 B).
      *   At 1.79 Mbaud (~26 scanlines/chunk): Field 0 pulls up to 2 chunks (sl<=234),
      *   Field 1 pulls 1 chunk (sl<=234) -> 16-22 KB/s sustained. */
     uint8_t is_prebuf = (requested_cmd == CMD_BURST_1536) ? 1 : 0;
     uint8_t max_rx;
     uint16_t sl_cutoff;
     if (g_turbo_358) {
-        max_rx    = (requested_cmd == CMD_BURST_512) ? 2 : 3;
-        sl_cutoff = 246u;
+        max_rx    = is_prebuf ? 4 : ((requested_cmd == CMD_BURST_512) ? 2 : 3);
+        sl_cutoff = 245u;
     } else {
         max_rx    = (requested_cmd == CMD_BURST_512) ? 1 : 2;
         sl_cutoff = 234u;
@@ -579,6 +588,7 @@ uint8_t coproc_recv_thumb_direct(uint16_t payload_len) { (void)payload_len; retu
 void coproc_enter_stream_mode(uint16_t ubrr_val) { (void)ubrr_val; }
 void coproc_exit_stream_mode(void) { }
 uint8_t coproc_is_turbo(void) { return 0; }
+void coproc_set_stream_rate(uint8_t kbps) { (void)kbps; }
 volatile uint8_t g_uart_isr_catch_en = 0;
 volatile uint8_t g_uart_isr_q[8];
 volatile uint8_t g_uart_isr_qh = 0;

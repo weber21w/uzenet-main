@@ -49,6 +49,7 @@ void stream_player_vblank_step(StreamPlayer *pl, SpiRamRing *ring);
 uint8_t stream_player_f0_prep_spi(StreamPlayer *pl, SpiRamRing *ring);
 void stream_player_f0_decode_sram(StreamPlayer *pl);
 uint8_t stream_player_next_burst_cmd(const StreamPlayer *pl);
+uint32_t stream_player_rebuffer_target(const StreamPlayer *pl);
 
 /* SPI RAM 160x88 framebuffer helpers (call during VBLANK / when video SPI is idle) */
 void fb_clear(uint8_t bg_col);

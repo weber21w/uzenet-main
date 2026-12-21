@@ -172,9 +172,10 @@ UzenetTube sidecar installed and running!
   - Cookies:     $COOKIES_DEST
 
 To enable live YouTube video playback on cloud/datacenter IPs:
-  1. In a logged-in YouTube browser session (ideally a dedicated/throwaway account),
-     export youtube.com cookies in Netscape cookies.txt format (e.g. via
-     "Get cookies.txt LOCALLY" or \`yt-dlp --cookies-from-browser firefox --cookies cookies.txt\`).
+  1. Open a fresh Private/Incognito browser window, sign in to YouTube (ideally a
+     dedicated account), export youtube.com cookies in Netscape cookies.txt format
+     (e.g. via "Get cookies.txt LOCALLY"), then IMMEDIATELY close that Private
+     window without browsing YouTube in it so YouTube does not rotate the cookies.
   2. Copy cookies.txt to the server and install with restricted permissions:
        sudo install -o root -g $SERVICE_GROUP -m 0640 cookies.txt $COOKIES_DEST
   3. No restart is required: umx_server.py checks $COOKIES_DEST dynamically on each play.

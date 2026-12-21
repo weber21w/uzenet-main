@@ -111,6 +111,7 @@ void coproc_enter_stream_mode(uint16_t ubrr_val) { (void)ubrr_val; }
 void coproc_exit_stream_mode(void) { }
 #endif
 uint8_t coproc_is_turbo(void) { return 0; }
+void coproc_set_stream_rate(uint8_t kbps) { (void)kbps; }
 volatile uint8_t g_uart_isr_catch_en = 0;
 volatile uint8_t g_uart_isr_q[8];
 volatile uint8_t g_uart_isr_qh = 0;

@@ -79,6 +79,7 @@ from uzenettube.web_remote import RemoteState, start_web_remote
 
 _YT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _DEMO_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,24}$")
+UMX_CTRL_RATE = 0x22
 
 _ACTIVE_STREAMS_LOCK = threading.Lock()
 _ACTIVE_STREAMS = 0
@@ -144,6 +145,7 @@ class TubeSession:
         send_cb: Callable[[int, int, int, bytes], None],
         demo_catalog: DemoCatalog,
         max_chunk: int = 248,
+        max_credit_batch: int = 3,
         allow_local_paths: bool = False,
         remote_state: RemoteState | None = None,
         label: str = "UMX",
@@ -151,6 +153,7 @@ class TubeSession:
         self.send_cb = send_cb
         self.demo_catalog = demo_catalog
         self.max_chunk = max(16, min(248, max_chunk))
+        self.max_credit_batch = max(1, min(16, max_credit_batch))
         self.allow_local_paths = allow_local_paths
         self.remote_state = remote_state
         self.label = label
@@ -163,12 +166,13 @@ class TubeSession:
         self.stream_thread: threading.Thread | None = None
         self.stream_source = ""
         self.stream_kbps = 14
+        self.target_kbps_ref: list[float] = [14.0]
         self.stream_dither = 0.65
         self.stream_pos = 0.0
         self.stream_eof = True
         self.stream_slot_held = False
         self.running = True
-        self.lookahead_bytes = 262144  # 256 KiB (~16s @ 15 KB/s) absorbs CDN jitter
+        self.lookahead_bytes = 131072  # 128 KiB (~6-9s) absorbs CDN jitter while staying responsive to live rate shifts
         self.pending_credits = 0
         self.last_activity = time.monotonic()
 
@@ -271,11 +275,13 @@ class TubeSession:
             # Pre-validate YouTube URL resolution synchronously so bot-gate errors return MSG_ERR cleanly!
             if resolved.startswith(("http://", "https://")) and ("youtube.com" in resolved or "youtu.be" in resolved):
                 resolve_youtube_url(resolved)
+            kbps_ref = [float(kbps)]
             gen = stream_encode_media(
                 resolved,
                 target_kbps=float(kbps),
                 dither_strength=dither,
                 start_sec=max(0.0, start_sec),
+                target_kbps_ref=kbps_ref,
             )
         except Exception:
             self._release_stream_slot()
@@ -286,6 +292,7 @@ class TubeSession:
             gen_id = self.stream_gen_id
             self.stream_source = source
             self.stream_kbps = kbps
+            self.target_kbps_ref = kbps_ref
             self.stream_dither = dither
             self.stream_pos = max(0.0, start_sec)
             self.stream_eof = False
@@ -313,8 +320,16 @@ class TubeSession:
                 self.remote_state.current_pos_sec = max(0.0, start_sec)
         print(f"[{self.label}] Started stream '{resolved}' @ {kbps} KB/s (start={start_sec:.1f}s)")
 
+    def set_live_kbps(self, kbps: int) -> None:
+        clamped = max(10, min(34, int(kbps)))
+        with self.stream_cond:
+            self.stream_kbps = clamped
+            self.target_kbps_ref[0] = float(clamped)
+        print(f"[{self.label}] Adaptive bitrate -> {clamped} KB/s")
+
     def emit_stream_chunks(self, count: int) -> None:
-        count = max(1, min(3, count))
+        cap = self.max_credit_batch
+        count = max(1, min(cap, count))
         parts: list[bytes] = []
         with self.stream_cond:
             deadline = time.monotonic() + 0.005
@@ -332,7 +347,7 @@ class TubeSession:
                 del self.stream_buf[: self.max_chunk]
             shortfall = count - len(parts)
             if shortfall > 0 and not self.stream_eof:
-                self.pending_credits = min(3, self.pending_credits + shortfall)
+                self.pending_credits = min(cap, self.pending_credits + shortfall)
             else:
                 self.pending_credits = 0
             if parts:
@@ -473,6 +488,9 @@ class TubeSession:
             return
         if len(payload) == 2 and payload[0] == 0x21:
             self._send_ctrl_next_chunk()
+            return
+        if len(payload) == 2 and payload[0] == UMX_CTRL_RATE:
+            self.set_live_kbps(payload[1])
             return
 
         self.ctrl_rx += payload
@@ -638,6 +656,7 @@ def start_ws_bridge_thread(
                 send_cb=send_cb,
                 demo_catalog=demo_catalog,
                 max_chunk=max_chunk,
+                max_credit_batch=16,
                 allow_local_paths=allow_local_paths,
                 label=f"WS:{peer[0]}",
             )
@@ -668,7 +687,7 @@ def start_ws_bridge_thread(
                         data = bytes(msg[3:])
                         if stream_id == 0:
                             # Run blocking search/thumb/play resolution in executor so WS stays live!
-                            if len(data) == 2 and data[0] in (UMX_CTRL_CREDIT, 0x21):
+                            if len(data) == 2 and data[0] in (UMX_CTRL_CREDIT, 0x21, UMX_CTRL_RATE):
                                 session.on_stream0_data(data)
                             else:
                                 await loop.run_in_executor(None, session.on_stream0_data, data)
