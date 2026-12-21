@@ -237,6 +237,8 @@ Initialize_ioloop_end:
 	rcall ClearRAM
 #ifndef THIN_CLIENT
 	out   _SFR_IO_ADDR(OCR0B), r1 ; UART errors use the otherwise idle compare B register
+#else
+	out   _SFR_IO_ADDR(GPIOR1), r1 ; UART RX ring head index (0..127)
 #endif
 	ldi   r24,     (1 << BL_RXEN) | (1 << BL_TXEN)
 	sts   _SFR_MEM_ADDR(BL_UCSRB), r24

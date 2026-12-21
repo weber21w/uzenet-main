@@ -56,6 +56,10 @@ static void un_radio_pace_connection_reset(void);
 #endif
 #include "un_diagnostics.inc"
 #include "un_net.inc"
+#ifdef CONFIG_UN_BOOT6_HOST
+static bool un_boot6_owned(void);
+static void un_boot6_service(void);
+#endif
 #include "un_boot.inc"
 #include "un_lan.inc"
 #include "un_coproc.inc"
@@ -188,6 +192,18 @@ static int32_t un_at_read(uint8_t *buf,int32_t n) {
         un_inject_pos+=(uint8_t)result;un_inject_count-=(uint8_t)result;
     }else
 #endif
+#ifdef CONFIG_UN_BOOT6_HOST
+    if(un_boot6_eligible() && at_port_get_data_length()>0 && un_tx_lock){
+        xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+        un_boot6_service();
+        xSemaphoreGive(un_tx_lock);
+    }
+    if(un_boot6_owned()){xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_READ,0);return 0;}
+    if(un_boot6_at_available()>0){
+        result=un_boot6_at_read(buf,n);
+        xSemaphoreGive(un_rx_lock);UN_RT_BYTES(UN_RT_READ,result);UN_RT_STAGE(UN_RT_READ,0);return result;
+    }
+#endif
 #ifdef CONFIG_UN_BOOT_STREAM
     if(un_boot_filtered()){un_boot_idle();result=un_boot_mode==UNB_RESTORE?0:un_boot_read(buf,n);}
     else
@@ -222,6 +238,18 @@ static int32_t un_at_available(void) {
 #ifdef CONFIG_UN_RELAY
     if(un_inject_count && un_transparent)result=un_inject_count;
     else
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+    if(un_boot6_eligible() && at_port_get_data_length()>0 && un_tx_lock){
+        xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+        un_boot6_service();
+        xSemaphoreGive(un_tx_lock);
+    }
+    if(un_boot6_owned()){xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_AVAILABLE,0);return 0;}
+    if(un_boot6_at_available()>0){
+        result=un_boot6_at_available();
+        xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_AVAILABLE,0);return result;
+    }
 #endif
 #ifdef CONFIG_UN_BOOT_STREAM
     if(un_boot_filtered()){un_boot_idle();result=un_boot_mode==UNB_RESTORE?0:un_boot_up_count;}
@@ -590,17 +618,27 @@ static void un_service(void) {
             }
             un_profile_end(&un_profile.uart,profile_at);
             /* UART notification wakes this worker. Parse a new sample before
-             * network scheduling, avoiding a further 5 ms wait to transmit. */
-#ifdef CONFIG_UN_BOOT_STREAM
-            profile_at=un_profile_start();
-            UN_RT_STAGE(UN_RT_WORKER,4);
-            un_boot_service();
-            if(un_boot_released){un_boot_released=false;exit=true;}
-            un_profile_end(&un_profile.boot,profile_at);
-#endif
+             * network scheduling, avoiding a further 5 ms wait to transmit.
+             * Run Bootloader 6 probe/host BEFORE legacy boot stream so 9600-baud
+             * 1B 'B' 'L' '6' probes are matched before forwarding other bytes. */
 #ifdef CONFIG_UN_BOOT6_HOST
             un_boot6_service();
             if(un_boot6_released){un_boot6_released=false;exit=true;}
+#endif
+#ifdef CONFIG_UN_BOOT_STREAM
+            if(
+#ifdef CONFIG_UN_BOOT6_HOST
+               !un_boot6_owned()
+#else
+               true
+#endif
+              ){
+                profile_at=un_profile_start();
+                UN_RT_STAGE(UN_RT_WORKER,4);
+                un_boot_service();
+                if(un_boot_released){un_boot_released=false;exit=true;}
+                un_profile_end(&un_profile.boot,profile_at);
+            }
 #endif
             UN_RT_STAGE(UN_RT_WORKER,5);un_net_poll();
 #ifdef CONFIG_UN_COPROC

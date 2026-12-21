@@ -116,6 +116,11 @@ static void un_boot_idle(void)
      * A later probe/query uses the new tunnel; nothing old is replayed. */
     if(un_boot_mode==UNB_BROWSER && !un_transparent)un_boot_up_count=0;
     if((un_boot_mode!=UNB_OFF && un_boot_mode!=UNB_BROWSER) || !un_boot_eligible())return;
+#ifdef CONFIG_UN_BOOT6_HOST
+    /* When Bootloader 6 host is active or eligible at 9600 baud, it owns raw
+     * UART reads and forwards non-BL6 bytes into un_boot_browser_byte(). */
+    if(un_boot6_owned() || un_boot_mode==UNB_OFF)return;
+#endif
     /* A console reset can truncate a query. Do not consume its next probe
      * or game release as stale CRC bytes. No partial query reached TCP. */
     if(un_now()-un_boot_query_at>=100)un_boot_skip=0;

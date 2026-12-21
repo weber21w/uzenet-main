@@ -384,11 +384,19 @@ SD_Init_CMD0l:
 	rjmp  sdlib_ret_fl_01
 SD_Init_CMD0l_e:
 
-	; Enable CRC checking
+	; Enable (default) or disable (EEPROM[0x17] bit 1) SD CRC checking via CMD59
 
+#ifdef THIN_CLIENT
+	rcall bl6_read_ee_flags
+	rcall sdlib_cl_r23_r20
+	sbrs  r24,     1       ; Bit 1 clear -> CRC ON (arg=1); set -> CRC OFF (arg=0)
+	inc   r20
+	ldi   r24,     59      ; CMD59
+#else
 	ldi   r24,     59      ; CMD59
 	rcall sdlib_cl_r23_r20
 	ldi   r20,     0x01    ; CRC checking ON
+#endif
 	rcall SD_Init_CommRel
 	cpi   r24,     0x01    ; R1
 	breq  1f
@@ -444,10 +452,16 @@ SD_Init_ACMDl_e:
 	cpi   r24,     0x00    ; R1 is OK?
 	brne  sdlib_ret_fl_05
 
-	; Card initialized, now bump up SPI speed to ~3.5MHz (not max as due
-	; to the CRC calculations, it can not be exploited anyway).
+	; Card initialized, now bump up SPI speed (~3.5MHz with CRC ON, or ~14.3MHz with CRC OFF).
 
+#ifdef THIN_CLIENT
+	rcall bl6_read_ee_flags
 	ldi   r25,     (1 << MSTR) | (1 << SPE) | (1 << SPR0)
+	sbrc  r24,     1       ; NO_SD_CRC -> clear SPR0 for F_CPU/2 (14.3 MHz)
+	ldi   r25,     (1 << MSTR) | (1 << SPE)
+#else
+	ldi   r25,     (1 << MSTR) | (1 << SPE) | (1 << SPR0)
+#endif
 	out   SPI_CR,  r25
 	ldi   r25,     (1 << SPI2X)
 	out   SPI_SR,  r25
@@ -687,8 +701,13 @@ SD_Read_Data:
 	cpi   r24,     0xFE    ; Data token OK
 	brne  sdlib_ret_fl_03r
 
-	; Data is ready to be read. Do it along with CRC calculation
+	; Data is ready to be read. Do it along with CRC calculation (or fast path if CRC OFF)
 
+#ifdef THIN_CLIENT
+	in    r23,     SPI_CR
+	sbrs  r23,     SPR0
+	rjmp  SD_Read_Sector_fast
+#endif
 	ldi   r24,     0x00
 	ldi   r25,     0x00    ; CRC value begin
 	rcall sdlib_wait_spi_with_FF
@@ -717,6 +736,24 @@ SD_Read_Sector_l:
 	; Done, correct read
 
 	rjmp  sdlib_ret_okr    ; Success
+
+#ifdef THIN_CLIENT
+SD_Read_Sector_fast:
+	rcall sdlib_wait_spi_with_FF
+	movw  r20,     ZL
+	subi  r21,     0xFE    ; End of target (+ 512 bytes); carry set
+1:
+	in    r22,     SPI_DR
+	sbc   r0,      r0
+	out   SPI_DR,  r0
+	st    Z+,      r22
+	rcall sdlib_wait_spi
+	cp    ZL,      r20
+	cpc   ZH,      r21
+	brcs  1b
+	rcall sdlib_wait_spi_with_FF ; Clock & discard second trailing CRC byte
+	rjmp  sdlib_ret_okr
+#endif
 
 
 

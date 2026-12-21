@@ -407,12 +407,14 @@ thin_vsync_halfline:
 	WAIT_ZL 62                      ; 68 cy LOW (cbi + 4 + 62)
 	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
 	rcall joypad_delay              ; 775 cycles
-	WAIT_ZL 60                      ; 842 cy HIGH -> 910 total
+	rcall bl6_rx_poll               ; 26 cy exact (keep UART drained during VSYNC)
+	WAIT_ZL 34                      ; 842 cy HIGH -> 910 total
 	rjmp  thin_vsync_next
 thin_vsync_broad:
 	WAIT_ZL 767                     ; 774 cy LOW (cbi + 5 + 767)
 	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
-	WAIT_ZL 131                     ; 136 cy HIGH -> 910 total
+	rcall bl6_rx_poll               ; 26 cy exact
+	WAIT_ZL 105                     ; 136 cy HIGH -> 910 total
 thin_vsync_next:
 	dec   r19
 	brne  thin_vsync_halfline

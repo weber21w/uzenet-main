@@ -607,8 +607,12 @@ static bool un_boot6_eligible(void)
 #ifdef CONFIG_UN_RELAY
         !un_capture &&
 #endif
+#ifdef CONFIG_UN_BOOT_STREAM
+        !un_boot_owned() &&
+#endif
         !un_session.active &&
-        uart_get_baudrate(esp_at_uart_port, &baud) == ESP_OK && baud == BL6_BAUD_PROBE;
+        uart_get_baudrate(esp_at_uart_port, &baud) == ESP_OK &&
+        baud >= 9200u && baud <= 10000u;
 }
 
 static void un_boot6_io_tx(void *ctx, const uint8_t *data, size_t len)
@@ -627,7 +631,10 @@ static void un_boot6_io_tx(void *ctx, const uint8_t *data, size_t len)
 static void un_boot6_io_set_baud(void *ctx, uint32_t baud)
 {
     (void)ctx;
-    (void)at_port_wait_write_complete(50);
+    (void)at_port_wait_write_complete(250);
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    ets_delay_us(50);
+#endif
     (void)uart_set_baudrate(esp_at_uart_port, baud);
 }
 
@@ -689,7 +696,11 @@ static void un_boot6_probe_byte(uint8_t b)
             io.lan_finish = un_boot6_lan_finish;
 #endif
             io.ctx = un_boot6_net_ctx;
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+            un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_99K);
+#else
             un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_1790K);
+#endif
 #if !defined(UN_NET_HOST_TEST)
             un_boot6_lan_refresh_ip(un_boot6_ctx);
 #endif
@@ -698,7 +709,18 @@ static void un_boot6_probe_byte(uint8_t b)
         return;
     }
 
-    /* Non-matching byte: preserve any buffered prefix bytes for AT passthrough */
+    /* Non-matching byte: preserve any buffered prefix bytes for AT / legacy boot passthrough */
+#ifdef CONFIG_UN_BOOT_STREAM
+    for (uint8_t i = 0; i < un_boot6_probe_match; ++i) {
+        un_boot_browser_byte(k_probe[i]);
+    }
+    if (b == BL6_PROBE_ESC) {
+        un_boot6_probe_match = 1u;
+    } else {
+        un_boot6_probe_match = 0u;
+        un_boot_browser_byte(b);
+    }
+#else
     un_boot6_pass_pos = 0u;
     un_boot6_pass_len = 0u;
     for (uint8_t i = 0; i < un_boot6_probe_match && un_boot6_pass_len < sizeof(un_boot6_pass); ++i) {
@@ -712,6 +734,7 @@ static void un_boot6_probe_byte(uint8_t b)
             un_boot6_pass[un_boot6_pass_len++] = b;
         }
     }
+#endif
 }
 
 static int32_t un_boot6_at_available(void)
@@ -769,7 +792,15 @@ static void un_boot6_service(void)
     if (!un_boot6_eligible() || un_boot6_pass_len > un_boot6_pass_pos) {
         return;
     }
-    while (at_port_get_data_length() > 0 && un_boot6_pass_len == un_boot6_pass_pos && !un_boot6_owned()) {
+#ifdef CONFIG_UN_BOOT_STREAM
+    un_boot_browser_epoch();
+#endif
+    while (at_port_get_data_length() > 0 && un_boot6_pass_len == un_boot6_pass_pos &&
+           !un_boot6_owned() && un_boot6_eligible()
+#ifdef CONFIG_UN_BOOT_STREAM
+           && un_boot_up_count < sizeof(un_boot_up) - 16u
+#endif
+          ) {
         uint8_t b = 0;
         if (at_port_read_data(&b, 1) != 1) {
             break;

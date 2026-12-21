@@ -102,6 +102,13 @@ int main(void)
     feed_avr(ee_ok, sizeof(ee_ok));
     un_service();
     drain_host_tx();
+    assert(out_count == 5u && uart_out[0] == BL6_OP_EEPROM_RW);
+    out_count = 0;
+
+    const uint8_t ee_flags_blank[3] = { BL6_TICK_MAGIC, 0x00, 0xFF };
+    feed_avr(ee_flags_blank, sizeof(ee_flags_blank));
+    un_service();
+    drain_host_tx();
     /* Host sends palette + linecol + RLE VRAM + ui_ctrl + END_FRAME (0x00) */
     assert(out_count > 40u && uart_out[out_count - 1u] == BL6_OP_END_FRAME);
     out_count = 0;

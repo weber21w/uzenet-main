@@ -70,8 +70,9 @@ uart_rx_head:   .space 1
 update_sound:
 
 #ifdef THIN_CLIENT
-	; 15.7 kHz 8-bit unsigned PCM ring buffer (512 bytes @ audio_buf 0x0800..0x09FF).
-	; OCR0B = rd_pair (0..255), GPIOR0.3 = odd/even byte in pair, ui_ctrl[6] = atomic wr_pair.
+	; 15.7 kHz 8-bit unsigned PCM ring buffer (512 bytes @ audio_buf 0x0C00..0x0DFF).
+	; OCR0B = rd_pair (0..255), GPIOR0.4 = odd/even byte in pair, ui_ctrl[6] = atomic wr_pair.
+	; Also polls UART RX into 128-byte ring @ 0x0980..0x09FF (GPIOR1 = head) every scanline.
 	; Exact 134 cycles total (125 before sbi SYNC, +2 sbi, +3 GPIOR2 dec, +4 ret) on ALL paths!
 	in    ZL,      _SFR_IO_ADDR(OCR0B)  ; 1 cy (rd_pair)
 	lds   r0,      ui_ctrl + 6          ; 2 cy (atomic wr_pair)
@@ -82,18 +83,18 @@ update_sound:
 	ldi   ZH,      hi8(audio_buf)       ; 1 cy (6)
 	lsl   ZL                            ; 1 cy (bit 7 -> Carry) (7)
 	clr   r1                            ; 1 cy (guarantee r1 == 0 even if FAT mul interrupted) (8)
-	adc   ZH,      r1                   ; 1 cy (ZH = 0x08 or 0x09) (9)
-	sbic  _SFR_IO_ADDR(GPIOR0), 3       ; 1/2 cy (even: 11, odd: 10)
+	adc   ZH,      r1                   ; 1 cy (ZH = 0x0C or 0x0D) (9)
+	sbic  _SFR_IO_ADDR(GPIOR0), 4       ; 1/2 cy (even: 11, odd: 10)
 	rjmp  audio_odd                     ; 2 cy -> odd at 12
 
 	; Even sample (11 cy):
-	sbi   _SFR_IO_ADDR(GPIOR0), 3       ; 2 cy (13)
+	sbi   _SFR_IO_ADDR(GPIOR0), 4       ; 2 cy (13)
 	ld    r0,      Z                    ; 2 cy (15)
 	rjmp  .                             ; 2 cy (17)
 	rjmp  audio_out                     ; 2 cy -> audio_out at 19!
 
 audio_odd:                              ; 12 cy
-	cbi   _SFR_IO_ADDR(GPIOR0), 3       ; 2 cy (14)
+	cbi   _SFR_IO_ADDR(GPIOR0), 4       ; 2 cy (14)
 	ldd   r0,      Z + 1                ; 2 cy (16)
 	in    ZL,      _SFR_IO_ADDR(OCR0B)  ; 1 cy (17)
 	inc   ZL                            ; 1 cy (18)
@@ -101,9 +102,10 @@ audio_odd:                              ; 12 cy
 
 audio_out:                              ; 19 cy
 	sts   _SFR_MEM_ADDR(OCR2A), r0      ; 2 cy (21)
-	ldi   ZL,      32                   ; 1 + 3 + 95 + 4 + 1 = 104 cy -> 125 cy EXACT!
+	rcall bl6_rx_poll                   ; 26 cy exact (47)
+	ldi   ZL,      23                   ; 1 + 3 + 68 + 4 + 2 = 78 cy -> 125 cy EXACT!
 	rcall joypad_wait_loop
-	nop
+	rjmp  .
 	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN ; 2 cy (127)
 	in    ZL,      _SFR_IO_ADDR(GPIOR2) ; 1 cy (128)
 	dec   ZL                            ; 1 cy (129)
@@ -116,6 +118,33 @@ audio_empty:                            ; 6 cy
 	clr   r1                            ; 1 cy (9)
 	WAIT  ZL,      8                    ; 8 cy (17)
 	rjmp  audio_out                     ; 2 cy -> audio_out at 19!
+
+; Constant-cycle UART RX poll into 128-byte ring @ 0x0980..0x09FF (GPIOR1 = head 0..127).
+; Guards against overwriting unread data when ring is full (next_head == rx_tail @ 0x0BFF).
+; Clobbers ONLY r0, ZL, ZH (preserves r1 == 0). Exact 26 cycles including rcall + ret!
+.global bl6_rx_poll
+bl6_rx_poll:                            ; rcall = 3 cy
+	lds   r0,      _SFR_MEM_ADDR(BL_UCSRA) ; 2 (5)
+	sbrs  r0,      BL_RXC               ; 1/2 (6/7)
+	rjmp  rx_poll_nop18                 ; 2 (8) -> +18 = 26 cy
+	in    ZL,      _SFR_IO_ADDR(GPIOR1) ; 1 (8)
+	inc   ZL                            ; 1 (9)
+	andi  ZL,      0x7F                 ; 1 (10)
+	lds   r0,      cur_buf + 255        ; 2 (12) (rx_tail)
+	cp    ZL,      r0                   ; 1 (13)
+	breq  rx_poll_nop11                 ; 1/2 (14/15) -> +11 = 26 cy
+	out   _SFR_IO_ADDR(GPIOR1), ZL      ; 1 (15) (commit new head)
+	dec   ZL                            ; 1 (16) (old head; 0->0xFF -> 0x09FF)
+	ori   ZL,      0x80                 ; 1 (17) (0x0980..0x09FF)
+	ldi   ZH,      0x09                 ; 1 (18)
+	lds   r0,      _SFR_MEM_ADDR(BL_UDR); 2 (20)
+	st    Z,       r0                   ; 2 (22)
+	ret                                 ; 4 (26)
+rx_poll_nop18:
+	rcall joypad_wait_ret               ; 7 cy
+rx_poll_nop11:
+	rcall joypad_wait_ret               ; 7 cy
+	ret                                 ; 4 cy
 
 #else
 

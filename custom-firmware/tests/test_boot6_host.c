@@ -1527,6 +1527,60 @@ static void test_lan_dev_push_direct_and_sd(void)
     }
 }
 
+static void test_eeprom_safe_delay_and_sd_crc_settings(void)
+{
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+    size_t nsec = 0;
+    uint8_t *img = build_fat16_image(&nsec);
+
+    SimEnv env;
+    memset(&env, 0, sizeof(env));
+    env.sd_img = img;
+    env.sd_sectors = nsec;
+    /* Blank EEPROM[0x17] = 0xFF -> defaults must be Safe Delay OFF, SD CRC ON */
+    env.eeprom[BL6_EEPROM_FLAGS_ADDR] = 0xFFu;
+
+    UnBoot6Io io;
+    memset(&io, 0, sizeof(io));
+    io.tx = sim_tx;
+    io.set_baud = sim_set_baud;
+    io.on_release = sim_on_release;
+    io.ctx = &env;
+
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    assert(env.host.phase == BL6_PHASE_UI);
+    assert(env.host.ee_flags == 0u);
+
+    /* Open Settings, navigate to item 7 (Safe Delay) -> press A -> EEPROM[0x17] becomes 0xA1 */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_SELECT, 0u);
+    assert(env.host.view_mode == BL6_VIEW_SETTINGS);
+    for (int i = 0; i < 7; ++i) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
+    }
+    assert(env.host.settings_sel == 7u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+    assert(env.eeprom[BL6_EEPROM_FLAGS_ADDR] == (BL6_EEFLAG_MAGIC | BL6_EEFLAG_SAFE_DELAY));
+    assert((env.host.ee_flags & BL6_EEFLAG_SAFE_DELAY) != 0u);
+    assert((env.host.ee_flags & BL6_EEFLAG_NO_SD_CRC) == 0u);
+
+    /* Down to item 8 (SD CRC) -> press A -> EEPROM[0x17] becomes 0xA3 and triggers SD_Init */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
+    assert(env.host.settings_sel == 8u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+    assert(env.eeprom[BL6_EEPROM_FLAGS_ADDR] == (BL6_EEFLAG_MAGIC | BL6_EEFLAG_SAFE_DELAY | BL6_EEFLAG_NO_SD_CRC));
+    assert((env.host.ee_flags & BL6_EEFLAG_NO_SD_CRC) != 0u);
+    assert(env.host.view_mode == BL6_VIEW_SETTINGS && env.host.phase == BL6_PHASE_UI);
+
+    free(img);
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -1539,7 +1593,8 @@ int main(void)
     test_ps2_keyboard_navigation_and_jump();
     test_return_to_unos_hook();
     test_lan_dev_push_direct_and_sd();
-    printf("PASS: un_boot6_host (BL6 v6.0: BL5 parity, PS/2 keyboard, AT+UNRETURN return-to-ROM, LAN Dev Push :6060 direct+SD, CUEX/UZENET/Custom RGB themes, chiptune music, prefs v2; sizeof=%zu B)\n",
+    test_eeprom_safe_delay_and_sd_crc_settings();
+    printf("PASS: un_boot6_host (BL6 v6.0: BL5 parity, PS/2 keyboard, AT+UNRETURN, LAN Dev Push :6060, EEPROM 0x17 Safe Delay + SD CRC, CUEX/UZENET/Custom RGB themes, chiptune music, prefs v2; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }

@@ -18,6 +18,7 @@
 .global Thin_Error_Flash
 .global bl6_uart_tx
 .global bl6_uart_tx_flush
+.global bl6_read_ee_flags
 
 main:
 	rcall thin_disp_reset
@@ -61,9 +62,9 @@ main_cread_loop:
 
 main_enter_loader:
 	; UART0 is already configured @ 9600 baud 8N1 by io_table.
-	; Probe ESP8266 @ 9600 baud: 45 attempts x 4 frames (~3.0 s max for cold ESP boot; <1 frame if ready)
-	; TX: 1B 'B' 'L' '6'   RX: 1B 'U' 'N' <baud_cfg 0..2>
-	ldi   r16,     45
+	; Probe ESP8266 @ 9600 baud: 60 attempts x 4 frames (~4.0 s max for cold ESP boot; <1 frame if ready)
+	; TX: 1B 'B' 'L' '6'   RX: 1B 'U' 'N' <baud_cfg 0..20>
+	ldi   r16,     60
 	ldi   ZL,      lo8(str_probe_rx)
 probe_attempt:
 	push  ZL
@@ -77,14 +78,14 @@ probe_attempt:
 	brne  1b
 
 	pop   ZL
-	ldi   ZH,      hi8(str_probe_rx)
 	cbi   _SFR_IO_ADDR(GPIOR0), 6
 	ldi   r18,     4
 probe_rx_wait:
-	lds   r25,     _SFR_MEM_ADDR(BL_UCSRA)
-	sbrs  r25,     BL_RXC
-	rjmp  probe_chk_vsync
-	lds   r24,     _SFR_MEM_ADDR(BL_UDR)
+	push  ZL
+	rcall bl6_uart_rx_try           ; Lock-free read from HSYNC-polled 128 B rx_ring
+	pop   ZL
+	ldi   ZH,      hi8(str_probe_rx)
+	brcc  probe_chk_vsync
 
 	cpi   ZL,      lo8(str_probe_rx + 3)
 	breq  probe_got_baud
@@ -100,15 +101,23 @@ probe_mismatch:
 	rjmp  probe_rx_wait
 
 probe_got_baud:
-	cpi   r24,     3
+	cpi   r24,     21
 	brsh  probe_mismatch
 	; 0: U2X=0,UBRR=0 (1.79M); 1: U2X=0,UBRR=1 (895k); 2: U2X=1,UBRR=0 (3.58M)
+	; 3..20: U2X=0, UBRR=cfg (e.g. 7=223.7k, 15=111.9k, 17=99.4k overrun-proof HW baud)
 	rcall bl6_uart_tx_flush         ; Clobbers r25 -> flush BEFORE loading r25!
-	mov   r25,     r24
-	andi  r25,     (1 << BL_U2X)    ; bit 1 == (1 << U2X0) == 2
-	andi  r24,     1
+	clr   r25
+	cpi   r24,     2
+	brne  1f
+	ldi   r25,     (1 << BL_U2X)
+	clr   r24
+1:
+	cli
+	out   _SFR_IO_ADDR(GPIOR1), r1  ; Reset RX ring cleanly for new baud rate
+	sts   cur_buf + 255, r1
 	sts   _SFR_MEM_ADDR(BL_UCSRA), r25
 	sts   _SFR_MEM_ADDR(BL_UBRRL), r24
+	sei
 	rjmp  BL6_RPC_Loop
 
 probe_chk_vsync:
@@ -199,18 +208,20 @@ Res_Prog_Uze_Nw:
 	mov   r12,     r25
 
 	; Default bar geometry: row 11, col 3, 32 cells (64 half-steps)
+	ldi   ZL,      lo8(ui_ctrl)
+	ldi   ZH,      hi8(ui_ctrl)
 	ldi   r24,     11
-	sts   ui_ctrl + 8, r24
+	std   Z + 8,   r24
 	ldi   r24,     3
-	sts   ui_ctrl + 9, r24
+	std   Z + 9,   r24
 	ldi   r24,     32
-	sts   ui_ctrl + 10, r24
+	std   Z + 10,  r24
 
 	; If ESP8266 did not pre-render the flashing modal (ui_ctrl[4] bit 1 == 0),
 	; initialize a clean black screen + progress bar glyphs 112/113/114 in ram_font.
 	; If Bootld_Request set bit 2, also check the SPI RAM custom bar mailbox @ 0x1FF00.
-	lds   r17,     ui_ctrl + 4
-	sts   ui_ctrl + 4, r1
+	ldd   r17,     Z + 4
+	std   Z + 4,   r1
 	sbrs  r17,     1
 	rcall prog_init_standalone
 	sbrc  r17,     2
@@ -218,6 +229,8 @@ Res_Prog_Uze_Nw:
 
 	clr   r16
 	rcall prog_draw_bar
+	sbrc  r17,     2                ; Bootld_Request only: optional 4.25s safety delay
+	rcall prog_maybe_safe_delay
 prog_uze_loop:
 	rcall Res_FAT_Next_Sector
 	brne  Thin_Error_Flash
@@ -228,9 +241,6 @@ prog_uze_loop:
 	rcall Prog_Sector
 	breq  Thin_Error_Flash
 	inc   r16
-	mov   r24,     r16
-	lsl   r24
-	sts   ui_ctrl + 5, r24
 	rcall prog_draw_bar
 	cp    r16,     r12
 	brne  prog_uze_loop
@@ -364,23 +374,26 @@ prog_check_spiram_bar:
 	rcall spiram_xfer
 	cpi   r24,     24
 	brsh  spiram_bar_end
-	sts   ui_ctrl + 8, r24          ; bar_row = row (0..23)
-	sts   ui_ctrl + 9, r1           ; bar_col = 0
+	ldi   ZL,      lo8(pal_fg)
+	ldi   ZH,      hi8(pal_fg)
+	std   Z + 40,  r24              ; ui_ctrl + 8: bar_row = row (0..23)
+	std   Z + 41,  r1               ; ui_ctrl + 9: bar_col = 0
 	ldi   r18,     38
-	sts   ui_ctrl + 10, r18         ; bar_cells = 38 (full width)
+	std   Z + 42,  r18              ; ui_ctrl + 10: bar_cells = 38 (full width)
+	mov   r19,     r24              ; Save bar_row across spiram_xfer
+	; Palette slot 15 FG/BG
+	rcall spiram_xfer
+	std   Z + 15,  r24              ; pal_fg + 15
+	rcall spiram_xfer
+	std   Z + 31,  r24              ; pal_bg + 15
 	; Compute Z = linecol + row * 8
 	ldi   r18,     8
-	mul   r24,     r18
+	mul   r19,     r18
 	ldi   ZL,      lo8(linecol)
 	ldi   ZH,      hi8(linecol)
 	add   ZL,      r0
 	adc   ZH,      r1
 	clr   r1
-	; Palette slot 15 FG/BG
-	rcall spiram_xfer
-	sts   pal_fg + 15, r24
-	rcall spiram_xfer
-	sts   pal_bg + 15, r24
 	; filled[8] -> row-interleaved ram_font glyph 112
 	ldi   XL,      lo8(ram_font + 112)
 	ldi   XH,      hi8(ram_font + 112)
@@ -400,10 +413,8 @@ prog_check_spiram_bar:
 	; Consume one-shot 'B','R' marker -> 0,0 at 0x1FF00
 	ldi   r24,     0x02
 	rcall spiram_start_bar
-	clr   r24
-	rcall spiram_xfer
-	clr   r24
-	rcall spiram_xfer
+	rcall spiram_xfer_0
+	rcall spiram_xfer_0
 spiram_bar_end:
 	sbi   _SFR_IO_ADDR(PORTA), PA4
 	ret
@@ -415,6 +426,7 @@ spiram_start_bar:
 	rcall spiram_xfer
 	ldi   r24,     0xFF
 	rcall spiram_xfer
+spiram_xfer_0:
 	clr   r24
 spiram_xfer:
 	out   _SFR_IO_ADDR(SPDR), r24
@@ -439,8 +451,10 @@ spiram_read_glyph:
 ; Paint progress bar at vram[bar_row * 38 + bar_col] (32-cell 64-step or 38-cell custom)
 ; for r16 / r12. Preserves r12, r16, and r1 (=0).
 prog_draw_bar:
-	lds   r19,     ui_ctrl + 10     ; bar_cells (32 or 38)
-	lds   r24,     ui_ctrl + 8      ; bar_row (0..23)
+	ldi   ZL,      lo8(ui_ctrl)
+	ldi   ZH,      hi8(ui_ctrl)
+	ldd   r19,     Z + 10           ; bar_cells (32 or 38)
+	ldd   r24,     Z + 8            ; bar_row (0..23)
 	ldi   r18,     38
 	mul   r24,     r18
 	ldi   XL,      lo8(vram)
@@ -448,21 +462,13 @@ prog_draw_bar:
 	add   XL,      r0
 	adc   XH,      r1
 	clr   r1
-	lds   r24,     ui_ctrl + 9      ; bar_col (3 or 0)
+	ldd   r24,     Z + 9            ; bar_col (3 or 0)
 	add   XL,      r24
 	adc   XH,      r1
 	cpi   r19,     32
 	brne  prog_draw_custom
 	ldi   r18,     64
-	mul   r16,     r18
-	movw  r24,     r0
-	clr   r1
-	ldi   r18,     255
-1:
-	inc   r18
-	sub   r24,     r12
-	sbc   r25,     r1
-	brcc  1b
+	rcall prog_div_r12
 2:
 	ldi   r24,     113              ; BL6_GLYPH_PROG_EMPTY
 	cpi   r18,     2
@@ -481,15 +487,8 @@ prog_draw_bar:
 	brne  2b
 	ret
 prog_draw_custom:
-	mul   r16,     r19
-	movw  r24,     r0
-	clr   r1
-	ldi   r18,     255
-5:
-	inc   r18
-	sub   r24,     r12
-	sbc   r25,     r1
-	brcc  5b
+	mov   r18,     r19
+	rcall prog_div_r12
 6:
 	ldi   r24,     113              ; custom empty glyph
 	tst   r18
@@ -500,6 +499,18 @@ prog_draw_custom:
 	st    X+,      r24
 	dec   r19
 	brne  6b
+	ret
+
+prog_div_r12:
+	mul   r16,     r18
+	movw  r24,     r0
+	clr   r1
+	ldi   r18,     255
+1:
+	inc   r18
+	sub   r24,     r12
+	sbc   r25,     r1
+	brcc  1b
 	ret
 
 thin_vsync_joy:
@@ -516,6 +527,33 @@ bl6_uart_tx_flush:
 	lds   r25,     _SFR_MEM_ADDR(BL_UCSRA)
 	sbrs  r25,     BL_UDRE
 	rjmp  bl6_uart_tx_flush
+	ret
+
+; Optional BL5 4.25s runaway-reflash delay on Bootld_Request (EEPROM[0x17] bit 0, default OFF).
+prog_maybe_safe_delay:
+	rcall bl6_read_ee_flags
+	sbrs  r24,     0
+	ret
+	ldi   r18,     255
+1:
+	rcall WaitVsync_One
+	dec   r18
+	brne  1b
+	ret
+
+; Read BL6 option flags from EEPROM[0x17] (magic high nibble 0xA0; returns 0 if blank/unset).
+; Bit 0 = Safe 4.25s chainload delay (default 0=OFF); Bit 1 = Disable SD CRC16 (default 0=CRC ON).
+; Clobbers: r24, r25
+bl6_read_ee_flags:
+	ldi   r24,     0x17
+	clr   r25
+	rcall ReadEeprom
+	mov   r25,     r24
+	andi  r25,     0xF0
+	cpi   r25,     0xA0
+	breq  1f
+	clr   r24
+1:
 	ret
 
 .section .tail,"a",@progbits

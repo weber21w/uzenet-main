@@ -524,10 +524,10 @@ class AvrSim:
 
 
 def test_probe_and_baud_switch(sym, ops, rom):
-    for baud_cfg, exp_ucsra, exp_ubrrl in ((0, 0, 0), (1, 0, 1), (2, 2, 0)):
+    for baud_cfg, exp_ucsra, exp_ubrrl in ((0, 0, 0), (1, 0, 1), (2, 2, 0), (7, 0, 7), (17, 0, 17)):
         sim = AvrSim(sym, ops, rom)
-        # Inject garbage + invalid baud_cfg=3 + valid 1B 'U' 'N' <baud_cfg>
-        sim.uart_rx.extend(b'OK\r\n\x1bUN\x03\x1bUN' + bytes([baud_cfg]))
+        # Inject garbage + invalid baud_cfg=21 + valid 1B 'U' 'N' <baud_cfg>
+        sim.uart_rx.extend(b'OK\r\n\x1bUN\x15\x1bUN' + bytes([baud_cfg]))
         res = sim.run('main_enter_loader', stop_symbols=('BL6_RPC_Loop',))
         assert res == 'BL6_RPC_Loop', f'expected BL6_RPC_Loop, got {res}'
         assert sim.uart_tx[:4] == b'\x1bBL6', f'unexpected probe TX: {sim.uart_tx!r}'

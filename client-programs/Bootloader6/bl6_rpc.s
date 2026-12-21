@@ -268,7 +268,8 @@ rpc_tx_ok_flush:
 	clr   r24
 	rcall rpc_tx_status
 	rcall bl6_uart_tx_flush
-	rjmp  joypad_delay              ; 775 cy: lets final ACK byte shift out before TXEN0=0
+	rcall WaitVsync_One             ; Wait >= 1 full frame (~16.7ms) so final ACK shifts out
+	rjmp  WaitVsync_One             ; and ESP8266 releases UART back to 9600 before app starts
 
 rpc_tx_status:
 	mov   r25,     r24
@@ -284,11 +285,42 @@ rpc_x_secbuf:
 	ldi   XH,      hi8(res_sd_sector)
 	ret
 
-bl6_uart_rx:
-	lds   r25,     _SFR_MEM_ADDR(BL_UCSRA)
-	sbrs  r25,     BL_RXC
-	rjmp  bl6_uart_rx
+; Non-blocking lock-free read from HSYNC-polled 128-byte RX ring @ 0x0980..0x09FF.
+; Zero cli while idle/polling (preserves 5-cycle Uzebox HSYNC jitter budget); max 5-cycle
+; cli only on the fast VBLANK UDR0 read when ring is empty. Clobbers r25, Z.
+.global bl6_uart_rx_try
+bl6_uart_rx_try:
+	lds   r25,     cur_buf + 255    ; rx_tail (0..127)
+	in    r24,     _SFR_IO_ADDR(GPIOR1) ; rx_head (0..127)
+	cp    r24,     r25
+	brne  rx_try_pop
+	lds   r24,     _SFR_MEM_ADDR(BL_UCSRA)
+	clc
+	sbrs  r24,     BL_RXC
+	ret
+	cli                             ; 5 cy max: check if ISR already consumed UDR0
+	in    r24,     _SFR_IO_ADDR(GPIOR1)
+	cp    r24,     r25
+	brne  rx_try_pop_sei
 	lds   r24,     _SFR_MEM_ADDR(BL_UDR)
+	sei
+	sec
+	ret
+rx_try_pop_sei:
+	sei
+rx_try_pop:
+	mov   ZL,      r25
+	ori   ZL,      0x80             ; 0x0980..0x09FF
+	ldi   ZH,      0x09
+	ld    r24,     Z+
+	andi  ZL,      0x7F
+	sts   cur_buf + 255, ZL
+	sec
+	ret
+
+bl6_uart_rx:
+	rcall bl6_uart_rx_try
+	brcc  bl6_uart_rx
 	ret
 
 bl6_uart_rx16:
