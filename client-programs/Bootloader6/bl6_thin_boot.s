@@ -52,7 +52,10 @@ main_cread_loop:
 	cpi   r24,     2
 	brlo  main_enter_loader
 
-	; Boot flashed app if EEPROM[0x16] != 0
+	; Boot flashed app if EEPROM[0x16] != 0 and != 2 (2 = return-to-ROM armed)
+	mov   r24,     r9
+	cpi   r24,     2
+	breq  main_enter_loader
 	cpse  r9,      r1
 	rjmp  Prog_Uze_Boot_Game
 

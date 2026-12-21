@@ -264,11 +264,12 @@ enum {
     BL6_THEME_COUNT      = 11u
 };
 
-#define BL6_SETTINGS_COUNT 7u
+#define BL6_SETTINGS_COUNT     8u
+#define BL6_LAN_PUSH_PORT      6060u
 
 /* Persistent user preferences (stored in ESP8266 NVS or CUzeBox-EX prefs file) */
 #define BL6_PREFS_MAGIC        0x364C4255u /* "UBL6" */
-#define BL6_PREFS_VERSION      1u
+#define BL6_PREFS_VERSION      2u
 
 typedef struct {
     uint32_t magic;
@@ -282,7 +283,18 @@ typedef struct {
     uint8_t  custom_accent;     /* RGB332 custom header/highlight color */
     uint8_t  fav_count;
     char     favs[BL6_MAX_FAVS][13];
+    /* v2 additions (backward-compatible with v1 blobs) */
+    uint8_t  lan_push;          /* 0 = OFF (default), 1 = listen on LAN TCP :6060 */
+    uint8_t  return_sticky;     /* 0 = one-shot return_rom, 1 = sticky shell return */
+    char     return_rom[13];    /* Optional 8.3 SD ROM to auto-boot on next reset (e.g. "UNOS.UZE") */
 } UnBoot6Prefs;
+
+typedef struct {
+    uint32_t size;              /* Total .UZE bytes in incoming LAN push */
+    uint32_t crc32;             /* Optional IEEE CRC32 (0 = skip check) */
+    char     save_name[13];     /* Empty = direct OP_FLASH_PAGE; non-empty = save to SD + boot */
+    char     title[29];         /* Optional display title */
+} UnBoot6LanReq;
 
 typedef struct {
     char     name[13];          /* 8.3 filename (e.g. "NEON.THM" or "UZENET.UZE") */
@@ -346,6 +358,11 @@ typedef struct {
     /* Optional: persistent user preferences (ESP8266 NVS / CUzeBox-EX prefs file) */
     bool (*load_prefs)(void *ctx, UnBoot6Prefs *out);
     bool (*save_prefs)(void *ctx, const UnBoot6Prefs *in);
+    /* Optional: LAN Dev Push (TCP :6060 POST /run & POST /run?save=NAME.UZE) */
+    bool (*lan_poll)(void *ctx, UnBoot6LanReq *out_req);
+    int  (*lan_read)(void *ctx, uint32_t offset, uint8_t *dst, size_t len);
+    void (*lan_finish)(void *ctx, bool ok, uint16_t pages_written,
+                       uint16_t pages_unchanged, const char *err_msg);
     void *ctx;
 } UnBoot6Io;
 
@@ -524,6 +541,15 @@ typedef struct {
     uint8_t      kb_up;
     uint8_t      kb_ext;
     uint8_t      kb_pause;
+    /* Return-to-ROM (AT+UNRETURN) & LAN Dev Push (:6060) state */
+    uint8_t      lan_push;
+    uint8_t      return_sticky;
+    char         return_rom[13];
+    uint32_t     return_boot_cluster;
+    char         lan_ip[16];
+    uint8_t      lan_dl_active;
+    char         lan_filename[13];
+    uint32_t     lan_crc32;
     char         status_msg[46];
 } UnBoot6Host;
 
@@ -574,6 +600,9 @@ uint32_t un_boot6_baud_rate(uint8_t baud_cfg);
 
 /* Trigger a built-in UI sound effect (streamed at 15.18 kHz 8-bit PCM) */
 void un_boot6_play_sfx(UnBoot6Host *h, uint8_t sfx);
+
+/* Set the station IPv4 string shown in Settings for LAN Dev Push (:6060) */
+void un_boot6_set_lan_ip(UnBoot6Host *h, const char *ip);
 
 #ifdef __cplusplus
 }

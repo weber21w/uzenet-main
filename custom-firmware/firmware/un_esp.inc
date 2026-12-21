@@ -786,6 +786,9 @@ static esp_at_cmd_struct un_identity_command[]={
 #if defined(CONFIG_UN_RELAY) && defined(CONFIG_UN_FAULT_INJECTION)
     ,{"+UNFAULT",NULL,NULL,un_setup_faults,NULL}
 #endif
+#if defined(CONFIG_UN_BOOT6_HOST) && !defined(UN_NET_HOST_TEST)
+    ,{"+UNRETURN",NULL,un_return_query,un_return_setup,NULL}
+#endif
 };
 static void un_start(void) {
     /* Pin entry is the only entry path. Never advertise readiness without a

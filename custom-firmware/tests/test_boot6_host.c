@@ -375,7 +375,7 @@ static void test_fat16_ui_navigation_and_boot_sd(void)
     env.sd_img = build_fat16_image(&env.sd_sectors);
     env.eeprom[BL6_EEPROM_BOOT_ADDR] = 1u;
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
 
     /* Send noisy prefix then 1B 'B' 'L' '6' probe */
@@ -450,7 +450,7 @@ static void test_fat32_and_snes_mouse(void)
     memset(&env, 0, sizeof(env));
     env.sd_img = build_fat32_image(&env.sd_sectors);
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_3580K);
 
     const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
@@ -500,7 +500,7 @@ static void test_direct_flash_60k_and_sd_write(void)
     }
     memcpy(env.flash, env.src_rom, 100u * 256u);
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_895K);
     const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
     un_boot6_feed(&env.host, probe, sizeof(probe));
@@ -892,7 +892,7 @@ static void test_uzenet_theme_and_settings_window(void)
     env.sd_img = img;
     env.sd_sectors = nsec;
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
 
     const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
@@ -1200,6 +1200,333 @@ static void test_ps2_keyboard_navigation_and_jump(void)
     free(img);
 }
 
+typedef struct {
+    SimEnv       *env;
+    UnBoot6Prefs  prefs;
+    uint8_t       has_prefs;
+    uint8_t       save_count;
+    uint8_t       lan_pending;
+    UnBoot6LanReq lan_req;
+    const uint8_t *lan_data;
+    uint32_t      lan_size;
+    uint8_t       lan_finished;
+    uint8_t       lan_ok;
+    uint16_t      lan_written;
+    uint16_t      lan_unchanged;
+    char          lan_err[64];
+} ReturnLanEnv;
+
+static void rlsim_tx(void *ctx, const uint8_t *d, size_t n) { sim_tx(((ReturnLanEnv *)ctx)->env, d, n); }
+static void rlsim_baud(void *ctx, uint32_t b) { sim_set_baud(((ReturnLanEnv *)ctx)->env, b); }
+static void rlsim_rel(void *ctx, uint8_t r) { sim_on_release(((ReturnLanEnv *)ctx)->env, r); }
+static bool rlsim_load(void *ctx, UnBoot6Prefs *out)
+{
+    ReturnLanEnv *e = (ReturnLanEnv *)ctx;
+    if (!e->has_prefs) return false;
+    *out = e->prefs;
+    return true;
+}
+static bool rlsim_save(void *ctx, const UnBoot6Prefs *in)
+{
+    ReturnLanEnv *e = (ReturnLanEnv *)ctx;
+    e->prefs = *in;
+    e->has_prefs = 1u;
+    e->save_count++;
+    return true;
+}
+static bool rlsim_lan_poll(void *ctx, UnBoot6LanReq *out_req)
+{
+    ReturnLanEnv *e = (ReturnLanEnv *)ctx;
+    if (!e->lan_pending) return false;
+    e->lan_pending = 0u;
+    *out_req = e->lan_req;
+    return true;
+}
+static int rlsim_lan_read(void *ctx, uint32_t offset, uint8_t *dst, size_t len)
+{
+    ReturnLanEnv *e = (ReturnLanEnv *)ctx;
+    if (!e->lan_data || offset >= e->lan_size) return -1;
+    uint32_t rem = e->lan_size - offset;
+    size_t n = rem < len ? (size_t)rem : len;
+    memcpy(dst, e->lan_data + offset, n);
+    return (int)n;
+}
+static void rlsim_lan_finish(void *ctx, bool ok, uint16_t written, uint16_t unchanged, const char *err)
+{
+    ReturnLanEnv *e = (ReturnLanEnv *)ctx;
+    e->lan_finished = 1u;
+    e->lan_ok = ok ? 1u : 0u;
+    e->lan_written = written;
+    e->lan_unchanged = unchanged;
+    if (err) {
+        snprintf(e->lan_err, sizeof(e->lan_err), "%s", err);
+    } else {
+        e->lan_err[0] = '\0';
+    }
+}
+
+static void test_return_to_unos_hook(void)
+{
+    size_t nsec = 0;
+    uint8_t *img = build_fat16_image(&nsec);
+    /* Add UNOS.UZE at root entry 3, cluster 7 (LBA 14) */
+    uint8_t *root = img + 3u * 512u;
+    memcpy(root + 96, "UNOS    UZE", 11);
+    root[96 + 11] = 0x20;
+    wr16(root + 96 + 26, 7u);
+    wr32(root + 96 + 28, 2048u);
+    make_uze_header(img + 14u * 512u, "UzeNetOS", "Uzebox", 2026, 1536u, false);
+
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+
+    /* 1. One-shot return_rom="UNOS.UZE" with EEPROM[0x16]==2 -> restores EEPROM=1, clears return_rom, boots UNOS */
+    {
+        SimEnv env;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = img;
+        env.sd_sectors = nsec;
+        env.eeprom[BL6_EEPROM_BOOT_ADDR] = 2u;
+
+        ReturnLanEnv rle;
+        memset(&rle, 0, sizeof(rle));
+        rle.env = &env;
+        rle.has_prefs = 1u;
+        rle.prefs.magic = BL6_PREFS_MAGIC;
+        rle.prefs.version = BL6_PREFS_VERSION;
+        rle.prefs.return_sticky = 0u;
+        strcpy(rle.prefs.return_rom, "UNOS.UZE");
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = rlsim_tx;
+        io.set_baud = rlsim_baud;
+        io.on_release = rlsim_rel;
+        io.load_prefs = rlsim_load;
+        io.save_prefs = rlsim_save;
+        io.ctx = &rle;
+
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.released == 1u);
+        assert(env.release_reason == BL6_RELEASE_BOOT_SD);
+        assert(env.boot_sd_cluster == 7u);
+        assert(env.eeprom[BL6_EEPROM_BOOT_ADDR] == 1u);
+        assert(rle.prefs.return_rom[0] == '\0');
+    }
+
+    /* 2. Sticky return_rom="UNOS.UZE" -> boots UNOS and preserves return_rom in prefs */
+    {
+        SimEnv env;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = img;
+        env.sd_sectors = nsec;
+        env.eeprom[BL6_EEPROM_BOOT_ADDR] = 0u;
+
+        ReturnLanEnv rle;
+        memset(&rle, 0, sizeof(rle));
+        rle.env = &env;
+        rle.has_prefs = 1u;
+        rle.prefs.magic = BL6_PREFS_MAGIC;
+        rle.prefs.version = BL6_PREFS_VERSION;
+        rle.prefs.return_sticky = 1u;
+        strcpy(rle.prefs.return_rom, "UNOS.UZE");
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = rlsim_tx;
+        io.set_baud = rlsim_baud;
+        io.on_release = rlsim_rel;
+        io.load_prefs = rlsim_load;
+        io.save_prefs = rlsim_save;
+        io.ctx = &rle;
+
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.released == 1u && env.boot_sd_cluster == 7u);
+        assert(strcmp(rle.prefs.return_rom, "UNOS.UZE") == 0);
+        assert(rle.prefs.return_sticky == 1u);
+    }
+
+    /* 3. Escape hatch: holding SELECT (or pressing Esc 0x76) cancels sticky return and opens menu */
+    for (int mode = 0; mode < 2; ++mode) {
+        SimEnv env;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = img;
+        env.sd_sectors = nsec;
+        env.eeprom[BL6_EEPROM_BOOT_ADDR] = 2u;
+
+        ReturnLanEnv rle;
+        memset(&rle, 0, sizeof(rle));
+        rle.env = &env;
+        rle.has_prefs = 1u;
+        rle.prefs.magic = BL6_PREFS_MAGIC;
+        rle.prefs.version = BL6_PREFS_VERSION;
+        rle.prefs.return_sticky = 1u;
+        strcpy(rle.prefs.return_rom, "UNOS.UZE");
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = rlsim_tx;
+        io.set_baud = rlsim_baud;
+        io.on_release = rlsim_rel;
+        io.load_prefs = rlsim_load;
+        io.save_prefs = rlsim_save;
+        io.ctx = &rle;
+
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        if (mode == 0) {
+            sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_SELECT, 0u);
+        } else {
+            sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_KBD, 0u, 0u, 0x76u);
+        }
+        assert(env.released == 0u);
+        assert(env.host.phase == BL6_PHASE_UI);
+        assert(env.eeprom[BL6_EEPROM_BOOT_ADDR] == 1u);
+        assert(rle.prefs.return_rom[0] == '\0' && rle.prefs.return_sticky == 0u);
+    }
+
+    free(img);
+}
+
+static void test_lan_dev_push_direct_and_sd(void)
+{
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+
+    /* Build a valid 2560-byte test .UZE (512B header + 2048B = 8 AVR flash pages) */
+    uint8_t rom[2560];
+    memset(rom, 0x5Au, sizeof(rom));
+    make_uze_header(rom, "LanTest", "Dev", 2026, 2048u, false);
+    uint32_t rom_crc = un_boot6_crc32_update(0xFFFFFFFFu, rom, sizeof(rom)) ^ 0xFFFFFFFFu;
+
+    /* 1. Direct flash push: ignored when LAN Push is OFF; flashes & boots once toggled ON */
+    {
+        size_t nsec = 0;
+        uint8_t *img = build_fat16_image(&nsec);
+        SimEnv env;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = img;
+        env.sd_sectors = nsec;
+
+        ReturnLanEnv rle;
+        memset(&rle, 0, sizeof(rle));
+        rle.env = &env;
+        rle.lan_data = rom;
+        rle.lan_size = sizeof(rom);
+        rle.lan_pending = 1u;
+        rle.lan_req.size = sizeof(rom);
+        rle.lan_req.crc32 = rom_crc;
+        strcpy(rle.lan_req.title, "LanTest");
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = rlsim_tx;
+        io.set_baud = rlsim_baud;
+        io.on_release = rlsim_rel;
+        io.load_prefs = rlsim_load;
+        io.save_prefs = rlsim_save;
+        io.lan_poll = rlsim_lan_poll;
+        io.lan_read = rlsim_lan_read;
+        io.lan_finish = rlsim_lan_finish;
+        io.ctx = &rle;
+
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        un_boot6_set_lan_ip(&env.host, "192.168.1.42");
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.host.phase == BL6_PHASE_UI && env.host.lan_push == 0u);
+
+        /* With LAN Push OFF, pending LAN request must NOT be polled */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(rle.lan_pending == 1u && env.released == 0u);
+
+        /* Open Settings, navigate to item 6 (LAN Push), press A to turn ON */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_SELECT, 0u);
+        assert(env.host.view_mode == BL6_VIEW_SETTINGS);
+        for (int i = 0; i < 6; ++i) {
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
+        }
+        assert(env.host.settings_sel == 6u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+        /* Toggling ON immediately polls on the same tick and flashes + boots! */
+        assert(rle.prefs.lan_push == 1u);
+        assert(rle.lan_finished == 1u && rle.lan_ok == 1u);
+        assert(rle.lan_written == 8u && rle.lan_unchanged == 0u);
+        assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_APP);
+        assert(memcmp(env.flash, rom + 512u, 2048u) == 0);
+        free(img);
+    }
+
+    /* 2. Save+Run LAN push (?save=DEVTEST.UZE) saves to SD FAT16 root and boots via OP_BOOT_SD */
+    {
+        size_t nsec = 0;
+        uint8_t *img = build_fat16_image(&nsec);
+        SimEnv env;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = img;
+        env.sd_sectors = nsec;
+
+        ReturnLanEnv rle;
+        memset(&rle, 0, sizeof(rle));
+        rle.env = &env;
+        rle.has_prefs = 1u;
+        rle.prefs.magic = BL6_PREFS_MAGIC;
+        rle.prefs.version = BL6_PREFS_VERSION;
+        rle.prefs.lan_push = 1u;
+        rle.lan_data = rom;
+        rle.lan_size = sizeof(rom);
+        rle.lan_pending = 1u;
+        rle.lan_req.size = sizeof(rom);
+        rle.lan_req.crc32 = rom_crc;
+        strcpy(rle.lan_req.save_name, "DEVTEST.UZE");
+        strcpy(rle.lan_req.title, "LanTest");
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = rlsim_tx;
+        io.set_baud = rlsim_baud;
+        io.on_release = rlsim_rel;
+        io.load_prefs = rlsim_load;
+        io.save_prefs = rlsim_save;
+        io.lan_poll = rlsim_lan_poll;
+        io.lan_read = rlsim_lan_read;
+        io.lan_finish = rlsim_lan_finish;
+        io.ctx = &rle;
+
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.host.phase == BL6_PHASE_UI && env.host.lan_push == 1u);
+
+        /* Next UI tick polls LAN push, writes DEVTEST.UZE to SD, and boots it! */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(rle.lan_finished == 1u && rle.lan_ok == 1u);
+        assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD);
+        assert(env.boot_sd_cluster >= 2u);
+        /* Verify DEVTEST.UZE root directory entry and file contents on SD image */
+        const uint8_t *root = img + 3u * 512u;
+        bool found = false;
+        for (uint8_t i = 0; i < 16u; ++i) {
+            if (memcmp(root + i * 32u, "DEVTEST UZE", 11u) == 0) {
+                found = true;
+                assert(rd32(root + i * 32u + 28u) == sizeof(rom));
+                break;
+            }
+        }
+        assert(found);
+        free(img);
+    }
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -1210,7 +1537,9 @@ int main(void)
     test_uzenet_theme_and_settings_window();
     test_bl5_parity_and_advanced_features();
     test_ps2_keyboard_navigation_and_jump();
-    printf("PASS: un_boot6_host (BL6 v6.0: BL5 parity, PS/2 keyboard + type-to-jump, 2-line desc, subdirs, favorites, hot-swap SD, 1-ROM auto-flash, CUEX/UZENET/Custom RGB themes, chiptune music, prefs persistence; sizeof=%zu B)\n",
+    test_return_to_unos_hook();
+    test_lan_dev_push_direct_and_sd();
+    printf("PASS: un_boot6_host (BL6 v6.0: BL5 parity, PS/2 keyboard, AT+UNRETURN return-to-ROM, LAN Dev Push :6060 direct+SD, CUEX/UZENET/Custom RGB themes, chiptune music, prefs v2; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }

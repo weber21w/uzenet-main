@@ -173,6 +173,23 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
 
 #if !defined(UN_NET_HOST_TEST)
 #include "nvs.h"
+#include "tcpip_adapter.h"
+#include "lwip/sockets.h"
+#include "lwip/inet.h"
+#include <fcntl.h>
+#include <errno.h>
+
+static void un_boot6_default_prefs(UnBoot6Prefs *p)
+{
+    memset(p, 0, sizeof(*p));
+    p->magic = BL6_PREFS_MAGIC;
+    p->version = BL6_PREFS_VERSION;
+    p->theme_preset = BL6_THEME_DEFAULT;
+    p->sfx_mode = BL6_SFX_MODE_SFX;
+    p->custom_fg = 0xFFu;
+    p->custom_bg = 0x00u;
+    p->custom_accent = 0xF8u;
+}
 
 static bool un_boot6_nvs_load_prefs(void *ctx, UnBoot6Prefs *out)
 {
@@ -180,6 +197,7 @@ static bool un_boot6_nvs_load_prefs(void *ctx, UnBoot6Prefs *out)
     if (!out) {
         return false;
     }
+    memset(out, 0, sizeof(*out));
     nvs_handle_t nh = 0;
     if (nvs_open("un_boot6", NVS_READONLY, &nh) != ESP_OK) {
         return false;
@@ -187,7 +205,7 @@ static bool un_boot6_nvs_load_prefs(void *ctx, UnBoot6Prefs *out)
     size_t sz = sizeof(*out);
     esp_err_t err = nvs_get_blob(nh, "prefs", out, &sz);
     nvs_close(nh);
-    return (err == ESP_OK && sz == sizeof(*out));
+    return (err == ESP_OK && sz >= offsetof(UnBoot6Prefs, lan_push));
 }
 
 static bool un_boot6_nvs_save_prefs(void *ctx, const UnBoot6Prefs *in)
@@ -206,6 +224,374 @@ static bool un_boot6_nvs_save_prefs(void *ctx, const UnBoot6Prefs *in)
     }
     nvs_close(nh);
     return (err == ESP_OK);
+}
+
+static bool un_boot6_sanitize_83(const char *src, char dst[13])
+{
+    size_t n = 0u;
+    while (src[n] != '\0') {
+        unsigned char c = (unsigned char)src[n];
+        if (n >= 12u) {
+            return false;
+        }
+        if (c >= 'a' && c <= 'z') {
+            c = (unsigned char)(c - 32u);
+        }
+        bool ok = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                  c == '.' || c == '_' || c == '-';
+        if (!ok) {
+            return false;
+        }
+        dst[n++] = (char)c;
+    }
+    dst[n] = '\0';
+    return true;
+}
+
+/* AT+UNRETURN? -> +UNRETURN:"<rom>",<sticky> */
+static uint8_t un_return_query(uint8_t *cmd_name)
+{
+    (void)cmd_name;
+    UnBoot6Prefs p;
+    if (!un_boot6_nvs_load_prefs(NULL, &p) || p.magic != BL6_PREFS_MAGIC || p.version < 2u) {
+        un_boot6_default_prefs(&p);
+    }
+    p.return_rom[12] = '\0';
+    char reply[48];
+    int n = snprintf(reply, sizeof(reply), "+UNRETURN:\"%s\",%u\r\n",
+                     p.return_rom, (unsigned)(p.return_sticky ? 1u : 0u));
+    if (n > 0) {
+        esp_at_port_write_data((uint8_t *)reply, n);
+    }
+    return ESP_AT_RESULT_CODE_OK;
+}
+
+/* AT+UNRETURN="UNOS.UZE"[,<0|1>]  or  AT+UNRETURN="" to clear */
+static uint8_t un_return_setup(uint8_t para_num)
+{
+    if (para_num < 1u || para_num > 2u) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    uint8_t *rom_str = NULL;
+    if (esp_at_get_para_as_str(0, &rom_str) != ESP_AT_PARA_PARSE_RESULT_OK || !rom_str) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    int32_t sticky = 0;
+    if (para_num == 2u) {
+        if (esp_at_get_para_as_digit(1, &sticky) != ESP_AT_PARA_PARSE_RESULT_OK ||
+            (sticky != 0 && sticky != 1)) {
+            return ESP_AT_RESULT_CODE_ERROR;
+        }
+    }
+    char clean[13];
+    if (!un_boot6_sanitize_83((const char *)rom_str, clean)) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    UnBoot6Prefs p;
+    if (!un_boot6_nvs_load_prefs(NULL, &p) || p.magic != BL6_PREFS_MAGIC ||
+        (p.version != 1u && p.version != BL6_PREFS_VERSION)) {
+        un_boot6_default_prefs(&p);
+    }
+    p.magic = BL6_PREFS_MAGIC;
+    p.version = BL6_PREFS_VERSION;
+    memcpy(p.return_rom, clean, sizeof(p.return_rom));
+    p.return_sticky = (clean[0] != '\0' && sticky != 0) ? 1u : 0u;
+    return un_boot6_nvs_save_prefs(NULL, &p) ? ESP_AT_RESULT_CODE_OK : ESP_AT_RESULT_CODE_ERROR;
+}
+
+/* Opt-in LAN Dev Push TCP/HTTP listener on port 6060 (active only while BL6 open + lan_push=1) */
+static int un_boot6_lan_srv = -1;
+static int un_boot6_lan_cli = -1;
+static uint8_t *un_boot6_lan_pre;
+static uint16_t un_boot6_lan_pre_pos;
+static uint16_t un_boot6_lan_pre_len;
+
+static void un_boot6_lan_refresh_ip(UnBoot6Host *h)
+{
+    if (!h) {
+        return;
+    }
+    tcpip_adapter_ip_info_t info;
+    memset(&info, 0, sizeof(info));
+    if (tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA, &info) == ESP_OK && info.ip.addr != 0u) {
+        uint32_t a = info.ip.addr;
+        char ipbuf[16];
+        snprintf(ipbuf, sizeof(ipbuf), "%u.%u.%u.%u",
+                 (unsigned)(a & 0xFFu), (unsigned)((a >> 8) & 0xFFu),
+                 (unsigned)((a >> 16) & 0xFFu), (unsigned)((a >> 24) & 0xFFu));
+        un_boot6_set_lan_ip(h, ipbuf);
+    }
+}
+
+static void un_boot6_lan_close_client(void)
+{
+    if (un_boot6_lan_cli >= 0) {
+        close(un_boot6_lan_cli);
+        un_boot6_lan_cli = -1;
+    }
+    if (un_boot6_lan_pre) {
+        free(un_boot6_lan_pre);
+        un_boot6_lan_pre = NULL;
+    }
+    un_boot6_lan_pre_pos = 0u;
+    un_boot6_lan_pre_len = 0u;
+}
+
+static void un_boot6_lan_close_all(void)
+{
+    un_boot6_lan_close_client();
+    if (un_boot6_lan_srv >= 0) {
+        close(un_boot6_lan_srv);
+        un_boot6_lan_srv = -1;
+    }
+}
+
+static bool un_boot6_lan_ensure_listen(void)
+{
+    if (un_boot6_lan_srv >= 0) {
+        return true;
+    }
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) {
+        return false;
+    }
+    int one = 1;
+    (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+    int fl = fcntl(fd, F_GETFL, 0);
+    if (fl >= 0) {
+        (void)fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+    }
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(BL6_LAN_PUSH_PORT);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 || listen(fd, 1) != 0) {
+        close(fd);
+        return false;
+    }
+    un_boot6_lan_srv = fd;
+    return true;
+}
+
+static void un_boot6_lan_send_str(int fd, const char *s)
+{
+    size_t len = strlen(s);
+    size_t off = 0u;
+    while (off < len) {
+        int w = send(fd, s + off, len - off, 0);
+        if (w <= 0) {
+            break;
+        }
+        off += (size_t)w;
+    }
+}
+
+static bool un_boot6_strncaseeq(const char *a, const char *b, size_t n)
+{
+    for (size_t i = 0u; i < n; ++i) {
+        unsigned char ca = (unsigned char)a[i];
+        unsigned char cb = (unsigned char)b[i];
+        if (ca >= 'A' && ca <= 'Z') ca = (unsigned char)(ca + 32u);
+        if (cb >= 'A' && cb <= 'Z') cb = (unsigned char)(cb + 32u);
+        if (ca != cb) {
+            return false;
+        }
+        if (ca == 0u) {
+            break;
+        }
+    }
+    return true;
+}
+
+static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
+{
+    (void)ctx;
+    if (!out_req || !un_boot6_ctx || !un_boot6_ctx->lan_push) {
+        return false;
+    }
+    if (!un_boot6_ctx->lan_ip[0]) {
+        un_boot6_lan_refresh_ip(un_boot6_ctx);
+    }
+    if (!un_boot6_lan_ensure_listen()) {
+        return false;
+    }
+    struct sockaddr_in peer;
+    socklen_t plen = sizeof(peer);
+    int cli = accept(un_boot6_lan_srv, (struct sockaddr *)&peer, &plen);
+    if (cli < 0) {
+        return false;
+    }
+
+    struct timeval tv;
+    tv.tv_sec = 3;
+    tv.tv_usec = 0;
+    (void)setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    (void)setsockopt(cli, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+    un_boot6_lan_close_client();
+    un_boot6_lan_pre = (uint8_t *)malloc(512u);
+    if (!un_boot6_lan_pre) {
+        close(cli);
+        return false;
+    }
+
+    size_t got = 0u;
+    size_t hdr_end = 0u;
+    while (got < 511u) {
+        int r = recv(cli, (char *)un_boot6_lan_pre + got, 511u - got, 0);
+        if (r <= 0) {
+            break;
+        }
+        got += (size_t)r;
+        un_boot6_lan_pre[got] = '\0';
+        char *sep = strstr((char *)un_boot6_lan_pre, "\r\n\r\n");
+        if (sep) {
+            hdr_end = (size_t)(sep - (char *)un_boot6_lan_pre) + 4u;
+            break;
+        }
+    }
+    if (hdr_end == 0u) {
+        un_boot6_lan_send_str(cli, "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+        close(cli);
+        un_boot6_lan_close_client();
+        return false;
+    }
+
+    char *hdr = (char *)un_boot6_lan_pre;
+    if (strncmp(hdr, "GET /status", 11u) == 0 && (hdr[11] == ' ' || hdr[11] == '?')) {
+        char resp[256];
+        snprintf(resp, sizeof(resp),
+                 "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
+                 "{\"ready\":true,\"version\":\"%s\",\"sd_ok\":%s,\"max_direct\":61952,\"ip\":\"%s\"}\n",
+                 BL6_VERSION_STR, un_boot6_ctx->sd_ok ? "true" : "false", un_boot6_ctx->lan_ip);
+        un_boot6_lan_send_str(cli, resp);
+        close(cli);
+        un_boot6_lan_close_client();
+        return false;
+    }
+
+    if (strncmp(hdr, "POST /run", 9u) != 0 || (hdr[9] != ' ' && hdr[9] != '?')) {
+        un_boot6_lan_send_str(cli, "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+        close(cli);
+        un_boot6_lan_close_client();
+        return false;
+    }
+
+    memset(out_req, 0, sizeof(*out_req));
+    /* Optional ?save=NAME.UZE query param */
+    if (hdr[9] == '?') {
+        char *sp = strchr(hdr + 10, ' ');
+        char *q = hdr + 10;
+        if (sp && strncmp(q, "save=", 5u) == 0) {
+            q += 5u;
+            char raw[16];
+            size_t rn = 0u;
+            while (q < sp && *q != '&' && rn + 1u < sizeof(raw)) {
+                raw[rn++] = *q++;
+            }
+            raw[rn] = '\0';
+            if (rn == 0u || !un_boot6_sanitize_83(raw, out_req->save_name)) {
+                un_boot6_lan_send_str(cli,
+                    "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
+                    "{\"ok\":false,\"error\":\"invalid save filename\"}\n");
+                close(cli);
+                un_boot6_lan_close_client();
+                return false;
+            }
+        }
+    }
+
+    /* Parse Content-Length, optional X-Uze-CRC32, optional X-Uze-Title */
+    uint32_t clen = 0u;
+    char *line = strstr(hdr, "\r\n");
+    while (line && (size_t)(line - hdr) + 2u < hdr_end) {
+        line += 2u;
+        char *eol = strstr(line, "\r\n");
+        if (!eol || eol == line) {
+            break;
+        }
+        size_t llen = (size_t)(eol - line);
+        if (llen > 15u && un_boot6_strncaseeq(line, "Content-Length:", 15u)) {
+            const char *v = line + 15u;
+            while (v < eol && *v == ' ') v++;
+            clen = (uint32_t)strtoul(v, NULL, 10);
+        } else if (llen > 12u && un_boot6_strncaseeq(line, "X-Uze-CRC32:", 12u)) {
+            const char *v = line + 12u;
+            while (v < eol && *v == ' ') v++;
+            out_req->crc32 = (uint32_t)strtoul(v, NULL, 16);
+        } else if (llen > 12u && un_boot6_strncaseeq(line, "X-Uze-Title:", 12u)) {
+            const char *v = line + 12u;
+            while (v < eol && *v == ' ') v++;
+            size_t tn = (size_t)(eol - v);
+            if (tn > 28u) tn = 28u;
+            memcpy(out_req->title, v, tn);
+            out_req->title[tn] = '\0';
+        }
+        line = eol;
+    }
+
+    if (clen == 0u) {
+        un_boot6_lan_send_str(cli,
+            "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
+            "{\"ok\":false,\"error\":\"missing Content-Length\"}\n");
+        close(cli);
+        un_boot6_lan_close_client();
+        return false;
+    }
+
+    out_req->size = clen;
+    un_boot6_lan_cli = cli;
+    un_boot6_lan_pre_pos = (uint16_t)hdr_end;
+    un_boot6_lan_pre_len = (uint16_t)got;
+    return true;
+}
+
+static int un_boot6_lan_read(void *ctx, uint32_t offset, uint8_t *dst, size_t len)
+{
+    (void)ctx;
+    (void)offset;
+    if (un_boot6_lan_cli < 0 || !dst || len == 0u) {
+        return -1;
+    }
+    size_t have = 0u;
+    if (un_boot6_lan_pre && un_boot6_lan_pre_pos < un_boot6_lan_pre_len) {
+        size_t avail = (size_t)(un_boot6_lan_pre_len - un_boot6_lan_pre_pos);
+        size_t take = avail < len ? avail : len;
+        memcpy(dst, un_boot6_lan_pre + un_boot6_lan_pre_pos, take);
+        un_boot6_lan_pre_pos = (uint16_t)(un_boot6_lan_pre_pos + (uint16_t)take);
+        have += take;
+    }
+    while (have < len) {
+        int r = recv(un_boot6_lan_cli, (char *)dst + have, len - have, 0);
+        if (r <= 0) {
+            return -1;
+        }
+        have += (size_t)r;
+    }
+    return (int)have;
+}
+
+static void un_boot6_lan_finish(void *ctx, bool ok, uint16_t pages_written,
+                                uint16_t pages_unchanged, const char *err_msg)
+{
+    (void)ctx;
+    if (un_boot6_lan_cli >= 0) {
+        char resp[192];
+        if (ok) {
+            snprintf(resp, sizeof(resp),
+                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
+                     "{\"ok\":true,\"written\":%u,\"unchanged\":%u}\n",
+                     (unsigned)pages_written, (unsigned)pages_unchanged);
+        } else {
+            snprintf(resp, sizeof(resp),
+                     "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
+                     "{\"ok\":false,\"error\":\"%s\"}\n",
+                     (err_msg && err_msg[0]) ? err_msg : "push failed");
+        }
+        un_boot6_lan_send_str(un_boot6_lan_cli, resp);
+    }
+    un_boot6_lan_close_client();
 }
 #endif
 
@@ -249,6 +635,9 @@ static void un_boot6_release_locked(void)
 {
 #if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
     un_boot6_esp_http_close(true);
+#endif
+#if !defined(UN_NET_HOST_TEST)
+    un_boot6_lan_close_all();
 #endif
     if (un_boot6_ctx) {
         free(un_boot6_ctx);
@@ -295,9 +684,15 @@ static void un_boot6_probe_byte(uint8_t b)
 #if !defined(UN_NET_HOST_TEST)
             io.load_prefs = un_boot6_nvs_load_prefs;
             io.save_prefs = un_boot6_nvs_save_prefs;
+            io.lan_poll = un_boot6_lan_poll;
+            io.lan_read = un_boot6_lan_read;
+            io.lan_finish = un_boot6_lan_finish;
 #endif
             io.ctx = un_boot6_net_ctx;
             un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_1790K);
+#if !defined(UN_NET_HOST_TEST)
+            un_boot6_lan_refresh_ip(un_boot6_ctx);
+#endif
             un_boot6_feed(un_boot6_ctx, k_probe, sizeof(k_probe));
         }
         return;
@@ -364,6 +759,11 @@ static void un_boot6_service(void)
             }
             un_boot6_feed(un_boot6_ctx, buf, (size_t)got);
         }
+#if !defined(UN_NET_HOST_TEST)
+        if (un_boot6_ctx && !un_boot6_ctx->lan_push && un_boot6_lan_srv >= 0) {
+            un_boot6_lan_close_all();
+        }
+#endif
         return;
     }
     if (!un_boot6_eligible() || un_boot6_pass_len > un_boot6_pass_pos) {
