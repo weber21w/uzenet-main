@@ -1,0 +1,491 @@
+{
+  "format": "MegaLemmings canonical MIDI source v1",
+  "count": 19,
+  "tonal_program_map": {
+    "80": 0,
+    "81": 1,
+    "118": 2
+  },
+  "channel4_synth_drum_note_map": {
+    "53": 3,
+    "55": 4,
+    "56": 5,
+    "57": 6,
+    "58": 7,
+    "60": 8,
+    "61": 9,
+    "62": 10,
+    "64": 11,
+    "65": 12
+  },
+  "gm_drum_note_map": {
+    "36": 13,
+    "38": 14,
+    "42": 15,
+    "44": 15,
+    "46": 16
+  },
+  "files": [
+    {
+      "source": "title-screen.mid",
+      "output": "title-screen.mid",
+      "source_bytes": 26029,
+      "output_bytes": 28286,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 21480,
+      "source_end_tick": 21480,
+      "truncated_duplicate_tail": false,
+      "noise_source": "gm_channel10",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": [
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "source": "failure.mid",
+      "output": "failure.mid",
+      "source_bytes": 716,
+      "output_bytes": 413,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 1200,
+      "source_end_tick": 1200,
+      "truncated_duplicate_tail": false,
+      "noise_source": "none",
+      "output_channels_1_based": [
+        1,
+        2,
+        3
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": []
+    },
+    {
+      "source": "success.mid",
+      "output": "success.mid",
+      "source_bytes": 1158,
+      "output_bytes": 796,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 1380,
+      "source_end_tick": 1380,
+      "truncated_duplicate_tail": false,
+      "noise_source": "gm_channel10",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": [
+        14,
+        15
+      ]
+    },
+    {
+      "source": "level-1-can-can(1).mid",
+      "output": "level-1-can-can.mid",
+      "source_bytes": 7562,
+      "output_bytes": 4774,
+      "ticks_per_beat": 120,
+      "start_tick": 1920,
+      "end_tick": 7680,
+      "source_end_tick": 13440,
+      "truncated_duplicate_tail": true,
+      "noise_source": "gm_channel10",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": [
+        15
+      ]
+    },
+    {
+      "source": "level-2.mid",
+      "output": "level-2.mid",
+      "source_bytes": 8633,
+      "output_bytes": 5318,
+      "ticks_per_beat": 120,
+      "start_tick": 1920,
+      "end_tick": 9600,
+      "source_end_tick": 17280,
+      "truncated_duplicate_tail": true,
+      "noise_source": "none",
+      "output_channels_1_based": [
+        1,
+        2,
+        3
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": []
+    },
+    {
+      "source": "level-3.mid",
+      "output": "level-3.mid",
+      "source_bytes": 14870,
+      "output_bytes": 5935,
+      "ticks_per_beat": 120,
+      "start_tick": 1920,
+      "end_tick": 13440,
+      "source_end_tick": 24960,
+      "truncated_duplicate_tail": true,
+      "noise_source": "none",
+      "output_channels_1_based": [
+        1,
+        2,
+        3
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": []
+    },
+    {
+      "source": "level-4.mid",
+      "output": "level-4.mid",
+      "source_bytes": 9290,
+      "output_bytes": 6336,
+      "ticks_per_beat": 120,
+      "start_tick": 1920,
+      "end_tick": 9600,
+      "source_end_tick": 17280,
+      "truncated_duplicate_tail": true,
+      "noise_source": "gm_channel10",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": [
+        15
+      ]
+    },
+    {
+      "source": "level-5-dance-of-the-four-little-swans.mid",
+      "output": "level-5-dance-of-the-four-little-swans.mid",
+      "source_bytes": 6549,
+      "output_bytes": 2011,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 5760,
+      "source_end_tick": 11520,
+      "truncated_duplicate_tail": true,
+      "noise_source": "none",
+      "output_channels_1_based": [
+        1,
+        2,
+        3
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": []
+    },
+    {
+      "source": "level-6.mid",
+      "output": "level-6.mid",
+      "source_bytes": 12536,
+      "output_bytes": 5343,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 11520,
+      "source_end_tick": 23040,
+      "truncated_duplicate_tail": true,
+      "noise_source": "gm_channel10",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0,
+        2
+      ],
+      "noise_patch_numbers": [
+        15
+      ]
+    },
+    {
+      "source": "level-7.mid",
+      "output": "level-7.mid",
+      "source_bytes": 8938,
+      "output_bytes": 5979,
+      "ticks_per_beat": 120,
+      "start_tick": 1920,
+      "end_tick": 9600,
+      "source_end_tick": 17280,
+      "truncated_duplicate_tail": true,
+      "noise_source": "gm_channel10",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0,
+        2
+      ],
+      "noise_patch_numbers": [
+        14
+      ]
+    },
+    {
+      "source": "level-9-dance-of-the-reed-flutes.mid",
+      "output": "level-9-dance-of-the-reed-flutes.mid",
+      "source_bytes": 12615,
+      "output_bytes": 4397,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 11520,
+      "source_end_tick": 23040,
+      "truncated_duplicate_tail": true,
+      "noise_source": "channel4",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0,
+        1
+      ],
+      "noise_patch_numbers": [
+        8
+      ]
+    },
+    {
+      "source": "level-10.mid",
+      "output": "level-10.mid",
+      "source_bytes": 6935,
+      "output_bytes": 3387,
+      "ticks_per_beat": 120,
+      "start_tick": 1920,
+      "end_tick": 9600,
+      "source_end_tick": 17280,
+      "truncated_duplicate_tail": true,
+      "noise_source": "channel4",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": [
+        6,
+        8,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "source": "level-11-ronda-alla-turca.mid",
+      "output": "level-11-ronda-alla-turca.mid",
+      "source_bytes": 11442,
+      "output_bytes": 6381,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 9600,
+      "source_end_tick": 19200,
+      "truncated_duplicate_tail": true,
+      "noise_source": "channel4",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0,
+        1
+      ],
+      "noise_patch_numbers": [
+        4,
+        8
+      ]
+    },
+    {
+      "source": "level-12-london-bridge-is-falling-down.mid",
+      "output": "level-12-london-bridge-is-falling-down.mid",
+      "source_bytes": 11417,
+      "output_bytes": 4740,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 9600,
+      "source_end_tick": 19200,
+      "truncated_duplicate_tail": true,
+      "noise_source": "channel4",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": [
+        3,
+        5,
+        9,
+        12
+      ]
+    },
+    {
+      "source": "level-13.mid",
+      "output": "level-13.mid",
+      "source_bytes": 12580,
+      "output_bytes": 5617,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 7680,
+      "source_end_tick": 15360,
+      "truncated_duplicate_tail": true,
+      "noise_source": "channel4",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": [
+        7
+      ]
+    },
+    {
+      "source": "level-14-miniature-overture.mid",
+      "output": "level-14-miniature-overture.mid",
+      "source_bytes": 7541,
+      "output_bytes": 4757,
+      "ticks_per_beat": 120,
+      "start_tick": 1920,
+      "end_tick": 9600,
+      "source_end_tick": 17280,
+      "truncated_duplicate_tail": true,
+      "noise_source": "gm_channel10",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": [
+        15
+      ]
+    },
+    {
+      "source": "level-15-scotland-the-brave.mid",
+      "output": "level-15-scotland-the-brave.mid",
+      "source_bytes": 5495,
+      "output_bytes": 3357,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 7680,
+      "source_end_tick": 15360,
+      "truncated_duplicate_tail": true,
+      "noise_source": "gm_channel10",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": [
+        15
+      ]
+    },
+    {
+      "source": "level-16-she-ll-be-coming-round-the-mountain-when-she-comes.mid",
+      "output": "level-16-she-ll-be-coming-round-the-mountain-when-she-comes.mid",
+      "source_bytes": 9280,
+      "output_bytes": 5814,
+      "ticks_per_beat": 120,
+      "start_tick": 120,
+      "end_tick": 3960,
+      "source_end_tick": 7800,
+      "truncated_duplicate_tail": true,
+      "noise_source": "channel4",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0,
+        1
+      ],
+      "noise_patch_numbers": [
+        5,
+        11
+      ]
+    },
+    {
+      "source": "level-17-don-t-dilly-dally-on-the-way.mid",
+      "output": "level-17-don-t-dilly-dally-on-the-way.mid",
+      "source_bytes": 10362,
+      "output_bytes": 5771,
+      "ticks_per_beat": 120,
+      "start_tick": 0,
+      "end_tick": 7680,
+      "source_end_tick": 15360,
+      "truncated_duplicate_tail": true,
+      "noise_source": "gm_channel10",
+      "output_channels_1_based": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "tonal_patch_numbers": [
+        0
+      ],
+      "noise_patch_numbers": [
+        15
+      ]
+    }
+  ]
+}

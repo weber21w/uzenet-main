@@ -1,0 +1,33 @@
+MegaLemmings Pass 20 validation
+=========================
+
+Behavior changes
+----------------
+- Selected skill uses blink-only indication; permanent arrow removed.
+- Pause menu selection is derived solely from shared cursor Y position.
+- Start/B/RMB leave the pause menu; A/LMB activates the row under the cursor.
+- Plain blockers count as terminal/accounted after all lemmings have spawned.
+- A blocker carrying an armed bomber fuse remains non-terminal.
+- 96x64 Pass 19 renderer and streamed-music architecture are unchanged.
+- MEGALEMM.DAT is unchanged.
+
+Host regressions
+----------------
+- D-pad button edge does not independently jump pause-menu choice.
+- Cursor rows select SPEED, AUDIO, and QUIT.
+- Selected HUD icon changes with blink phase while arrow cell remains blank.
+- Blockers tutorial can finish when saved + dead + permanent blockers accounts
+  for the initial population.
+- All prior gameplay, pack, music, progress, hazard, world-mutation, and 96x64
+  framebuffer regressions remain enabled.
+
+Two-player research
+-------------------
+- Scanned the Lix network/2p set against current MegaLemmings mechanical restrictions.
+- Four conservative candidates identified; see docs/LINK_2P_CANDIDATES.md.
+- No UART/link transport is enabled in Pass 20.
+
+Environment limitation
+----------------------
+- avr-gcc/avr-size are not installed in this environment, so final ATmega644
+  link size and physical link/video timing still require the user's toolchain.

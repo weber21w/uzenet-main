@@ -1,0 +1,78 @@
+###############################################################################
+# Pass 312: isolated Mode-1 loading.png raster diagnostic.
+# No SD/FAT, SPI RAM, chainload, progress state, or gameplay code is linked.
+###############################################################################
+MCU = atmega644
+# GCC14-PORT: toolchain selection.  Leave AVR_BIN empty to use the avr-* tools
+# on PATH, or point it at another toolchain's bin directory (trailing slash),
+# e.g.  make AVR_BIN=/opt/avr-gcc-14.1.0-x64-linux/bin/
+AVR_BIN ?=
+CC = $(AVR_BIN)avr-gcc
+AVR_OBJCOPY = $(AVR_BIN)avr-objcopy
+AVR_OBJDUMP = $(AVR_BIN)avr-objdump
+AVR_SIZE = $(AVR_BIN)avr-size
+# Python size/budget tools read this; stock GNU binutils lacks Atmel's -C/--mcu
+# size format, so they use the portable -A listing instead.
+export AVR_SIZE
+UZEBIN_DIR ?= ../../../bin/
+KERNEL_DIR ?= ../kernel
+TARGET = MegaBomberLoadingTest.elf
+HEX = MegaBomberLoadingTest.hex
+UZE = MBLOADTEST.UZE
+INFO = ../gameinfo_loading_test.properties
+
+COMMON = -mmcu=$(MCU)
+# loading.png is currently 128x24 = 16x3 8x8 tiles; the progress bar overlays row 0.
+# The isolated diagnostic scans 30x3 / 24 lines and centers that block.
+KERNEL_OPTIONS = -DVIDEO_MODE=1 -DTILE_WIDTH=8 -DTILE_HEIGHT=8 -DMODE1_FAST_VSYNC=1 -DINTRO_LOGO=0 -DCENTER_ADJUSTMENT=0
+KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DENABLE_MIXER=0 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_CHANNEL_5_ENABLE=0
+KERNEL_OPTIONS += -DSCREEN_TILES_V=3 -DVRAM_TILES_V=3 -DFIRST_RENDER_LINE=131
+# This kernel's hsync_pulse() consumes 144 cycles in the four-channel inline
+# mixer before returning.  Mode 1 subtracts that cost from HSYNC_USABLE_CYCLES.
+KERNEL_OPTIONS += -DAUDIO_OUT_HSYNC_CYCLES=144 -DAUDIO_OUT_VSYNC_CYCLES=144
+KERNEL_OPTIONS += -DMEGABOMBER_LOADING_TEST=1 -DNO_EEPROM=1 -DUART=0 -DCONTROLLERS_VSYNC_READ=0
+KERNEL_OPTIONS += -DNO_JOYPAD_DETECT=1 -DNO_SOFT_RESET=1 -DNO_BOOT_COLOR_ADJUST=1 -DNO_EXT_JOYPAD=1
+
+CFLAGS = $(COMMON) -Wall -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -mcall-prologues $(KERNEL_OPTIONS)
+ASMFLAGS = $(CFLAGS) -x assembler-with-cpp -Wa,-gdwarf2
+LDFLAGS = $(COMMON) -Wl,-Map=MegaBomberLoadingTest.map -Wl,-gc-sections
+INCLUDES = -I"$(KERNEL_DIR)" -I".."
+
+OBJECTS = loadtest_uzeboxVideoEngineCore.o loadtest_uzeboxCore.o loadtest_uzeboxVideoEngine.o \
+          loadtest_uzeboxSoundEngineCore.o loadtest_main.o
+
+.PHONY: all clean size
+all: $(UZE) size
+
+../data/loading_mode1.inc: ../tools/build_loading_mode1.py ../data/graphics/loading.png ../data/graphics/loadingbar.png
+	python3 ../tools/build_loading_mode1.py ../data/graphics/loading.png $@ --bar ../data/graphics/loadingbar.png
+
+loadtest_uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+loadtest_uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+loadtest_uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c $(KERNEL_DIR)/videoMode1/videoMode1.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+loadtest_uzeboxSoundEngineCore.o: $(KERNEL_DIR)/uzeboxSoundEngineCore.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+loadtest_main.o: ../loading_test.c ../data/loading_mode1.inc
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+$(TARGET): $(OBJECTS)
+	$(CC) $(LDFLAGS) $(OBJECTS) -o $@
+
+$(HEX): $(TARGET)
+	$(AVR_OBJCOPY) -O ihex -R .eeprom $< $@
+
+$(UZE): $(TARGET) $(HEX) $(INFO)
+	$(UZEBIN_DIR)packrom $(HEX) $@ $(INFO)
+
+size: $(TARGET)
+	@$(AVR_SIZE) $(TARGET)
+
+clean:
+	-rm -f $(OBJECTS) $(TARGET) $(HEX) MegaBomberLoadingTest.map MBLOADTEST.UZE

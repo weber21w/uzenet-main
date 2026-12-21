@@ -1,0 +1,34 @@
+5254:   JSR PrepareBirdSpriteForRenderList
+5261:   JSR PrepareRiderOnBirdSpriteForRenderList
+5271:   JSR PreparePterrySpriteForRenderList
+5281:   JSR PrepareEggSpriteForRenderList
+5306:   JSR PrepareTrollSpriteForRenderList
+5313: PrepareTrollSpriteForRenderList
+5335:   JMP AddSpriteToRenderList
+5356:   JMP AddSpriteToRenderList
+5379:   JMP AddSpriteToRenderList
+5399: PreparePterrySpriteForRenderList
+5418:   LDA PterrySpritePaletteAndWidthLUT,X
+5431:   JMP AddSpriteToRenderList
+5432: PrepareEggSpriteForRenderList
+5455:   JMP AddSpriteToRenderList
+5506: PrepareRiderOnBirdSpriteForRenderList
+5544:   JMP AddSpriteToRenderList
+5552:   LDA BirdSpawnGfxOffsetLUT,Y
+5590:   ADC BirdWalkCycleGfxOffsetLUT,Y
+5616: PrepareBirdSpriteForRenderList
+5638:   ADC BirdGfxAnimationOffsetLUT,Y
+5659: ; AddSpriteToRenderList
+5664: AddSpriteToRenderList
+5736:   LDA BackgroundSpriteGfxLoLUT,X
+5739:   LDA BackgroundSpritePaletteWidthLUT,X
+5742:   LDA BackgroundSpriteGfxHiLUT,X
+6438: ; ORG $A000
+6458: BirdWalkCycleGfxOffsetLUT
+6461: BirdSpawnGfxOffsetLUT
+6470: BirdGfxAnimationOffsetLUT
+9533: SpriteGFX2  ; C000-C7FF
+12320: BackgroundSpriteGfxLoLUT
+12327: BackgroundSpriteGfxHiLUT
+12334: BackgroundSpritePaletteWidthLUT
+12559: PterrySpritePaletteAndWidthLUT

@@ -1,0 +1,49 @@
+MegaLemmings Pass 86 - hardware level-stream reliability
+
+Hardware symptoms addressed
+---------------------------
+- SOLO previews work, but starting level 0 reports LOAD ERROR / LEVEL STREAM.
+- Title UI should no longer show the 591 PUZZLES line or SOLO LEVELS wording.
+
+Root cause addressed
+--------------------
+The resident world RLE reader refilled only 16 compressed bytes at a time.
+On AVR every refill invokes MlBoot_ReadPart(), which performs a complete SD
+CMD17 sector transaction even when only 16 payload bytes are retained.
+
+For level 0 the four packed streams are contiguous:
+  visual   offset 152768  packed 9351 bytes
+  solid    offset 162119  packed 1459 bytes
+  steel    offset 163578  packed  270 bytes
+  trigger  offset 163848  packed  557 bytes
+
+The old 16-byte path requires 731 data refills for these streams. In addition,
+each Levels_BeginStream() reread its 8-byte descriptor near the start of the
+file, forcing the custom FAT walker to seek backwards and then walk forward to
+the stream again four times.
+
+Pass 86 changes
+---------------
+1. AVR main lends the existing 240-byte GameWork union during world loading.
+   No 208-byte permanent stream buffer was added.
+2. The four 8-byte stream descriptors are read once into the first 32 bytes.
+3. The remaining 208 bytes are used for compressed-input refills.
+4. Refills stop at a 512-byte sector boundary, so one refill never deliberately
+   spans two CMD17 transactions.
+5. Level 0 therefore needs 71 data refills instead of 731.
+6. The existing 16-byte DataFile scratch doubles as a transient FAT-entry
+   window. Sequential FAT16 chains reuse eight links per FAT read; FAT32 reuses
+   four. Only a 4-byte cache tag was added to AVR SRAM.
+7. Game_AcknowledgeWorldLoad() calls Game_Reset() after the loader is finished,
+   restoring the GameWork union before gameplay uses its LemRender records.
+8. The original World_LoadLevel() API remains as an unbuffered compatibility
+   wrapper. Host gameplay/replay tests now call World_LoadLevelBuffered() so the
+   hardware path is actually exercised.
+9. Title menu now says SOLO and the puzzle-count line is removed.
+
+Validation
+----------
+- Full host/run_tests.sh suite: PASS.
+- Pass 86 structural verifier: PASS.
+- Existing Pass 41 through Pass 85 hardware/format/timing guards: PASS.
+- No AVR binary is included because avr-gcc is not installed in this environment.

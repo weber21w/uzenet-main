@@ -1,0 +1,44 @@
+MegaBomber pass 219 - RING OF FIRE danger propagation
+=====================================================
+
+Problem
+-------
+The physical RING OF FIRE correctly ignites its complete oil perimeter whenever
+any legal bomb blast reaches one ring cell, but the CPU danger map only marked
+the bomb's ordinary cross.  A bot could therefore plan onto another part of the
+oil ring even though that same bomb would ignite it.
+
+Fix
+---
+MAP11 now mirrors the physical ring rule into the existing two-plane CPU danger
+field:
+
+- If any unblocked eventual blast path reaches the oil perimeter, all 28 ring
+  cells enter BOT_DANGER_ANY_PLANE.
+- If that bomb is already in either URGENT fuse window, all 28 ring cells also
+  enter BOT_DANGER_URGENT_PLANE.  The ring inherits the bomb's danger class,
+  even when the actual ring intersection lies beyond the ordinary two-cell
+  near-urgent core.
+- Multiple bombs are combined by OR, so the ring always receives the strongest
+  current classification of every bomb capable of igniting it.
+- Blast tracing still obeys IsSolidForFire(); a wall/soft block that stops the
+  blast before it reaches the ring does not make the ring dangerous.
+- A bomb sitting directly on the ring also propagates its danger to the full
+  perimeter.
+
+Budget
+------
+No persistent SRAM was added and bot_danger remains 2 * 21 bytes.
+
+To keep the per-frame cost bounded, BotDangerStampBomb() returns two temporary
+MAP11 aggregation bits (ANY/URGENT). BotDangerRebuild() ORs those bits across
+all live bombs and stamps the 28-cell perimeter at most twice per frame, rather
+than once per threatening bomb.
+
+Validation
+----------
+Added tools/validate_pass219_ring_danger.py. Its host-compiled behavioral test
+covers future, near-urgent, full-urgent, blocked-path, center-not-filled, and
+multiple-bomb strongest-danger cases. Existing temporal-danger, safe-WAIT,
+hazard-hysteresis, powerup-planning, RING OF FIRE rendering/layout, pass-216,
+pass-217, pass-218, and ROM-compaction validators remain passing.

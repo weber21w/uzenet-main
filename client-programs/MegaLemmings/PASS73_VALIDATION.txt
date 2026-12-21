@@ -1,0 +1,77 @@
+MegaLemmings Pass 73 validation
+===============================
+
+Scope
+-----
+Pass 73 is title/front-end polish only. It does not change the 591-level
+MEGALEMM.DAT dependency, world representation, gameplay physics, triggered
+gadgets, selector cache, music, WATCH data, or persistent progress format.
+
+Title menu
+----------
+The old title-screen shortcut scheme has been replaced by a conventional
+five-item menu:
+- SOLO LEVELS
+- UZENET
+- LINK CABLE P1
+- LINK CABLE P2
+- CONTROLS
+
+Joypad Up/Down moves the highlighted menu cursor and wraps at the ends. A or
+Start activates the selected item. A connected mouse can hover the same menu
+entries and activate with LMB. X/Y/Start are no longer hidden dedicated title
+shortcuts; Start is simply a second confirm button.
+
+The puzzle count is read dynamically from Levels_SingleCount(), so the title is
+not hard-coded to 591 if the pack grows later.
+
+Presentation
+------------
+The title now draws a two-line procedural 2x-font MEGA / LEMMINGS logo and a
+nine-lemming animated crowd across the bottom. The crowd uses a 9-byte PROGMEM
+offset table and the existing visualClock; there is no title sprite sheet and
+no persistent AVR animation buffer. visualClock advances on GAME_TITLE and is
+reset by Game_Reset before gameplay, so the animation has no gameplay-state or
+gameplay-frame cost.
+
+The controls page is reorganized into GAME / SPEED / VIEW / MENU sections while
+continuing to use previewReady as its zero-SRAM title subpage flag.
+
+Persistent memory / dependency
+------------------------------
+No new persistent gameplay SRAM objects are introduced. The only persistent
+new table is 9 bytes of PROGMEM crowd phase offsets. MEGALEMM.DAT is
+byte-for-byte identical to Pass 72 / Pass 71:
+SHA-256: 0239b05cb31fc9de940416f5a534c85f1a476cdf175c8dace4d36dc05c6242e9
+
+Host regression
+---------------
+host/run_tests.sh: PASS.
+
+Pass-73 direct verifier:
+PASS: five-item cursor menu, joypad navigation, mouse hover/click path,
+dynamic puzzle count, 2x procedural logo, and nine-lemming crowd are present;
+legacy X/Y title shortcuts are absent.
+
+Existing performance guards remain unchanged:
+- 60 Fallers: 32 solid-tile reads
+- Platformer: 5 reads through tick 9 / 9 through tick 26
+- 50 Walkers: 1 solid read + 1 trigger-occupancy read + 0 trigger-plane reads
+- 40-flinger isolated contact: 1 occurrence-record read
+- two-way Steam overlap: 2 occurrence-record reads
+- 100 Ways to Die: 470 / 497 animated hazard runs
+- gameplay remains zero-SD after level/song loading
+
+Pack validators remain green:
+- UZLP v15: 591 solo + hidden Invertislands, 2,368 streams decode
+- 248 Munchers
+- 166 flingers (139 Steam, 27 Catapults)
+- 19 UZMU songs, max burst 11 / 16-byte ring safe
+- 41 UZRS WATCH proofs, 1,240-byte payload, max proof 108 / 808 bytes
+
+Target-build limitation
+-----------------------
+This environment still does not contain the user's full Uzebox kernel tree at
+the project build path, so an authoritative avr-size result is not claimed.
+Pass 73 affects only title/front-end drawing and input handling; gameplay hot
+paths are unchanged by construction and by the host regression counters above.

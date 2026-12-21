@@ -1,0 +1,107 @@
+{
+  "powerups": 24,
+  "font_tiles": 32,
+  "gui": {
+    "base_tiles": 13,
+    "trophy_tiles": 8,
+    "winner_font_tiles": 7
+  },
+  "maps": {
+    "0": {
+      "base_tiles": 139,
+      "special_tiles": 0,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "1": {
+      "base_tiles": 139,
+      "special_tiles": 16,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "2": {
+      "base_tiles": 139,
+      "special_tiles": 44,
+      "special_sprites": 0,
+      "foreground_masks": 24
+    },
+    "3": {
+      "base_tiles": 143,
+      "special_tiles": 12,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "4": {
+      "base_tiles": 139,
+      "special_tiles": 28,
+      "special_sprites": 12,
+      "foreground_masks": 0
+    },
+    "5": {
+      "base_tiles": 139,
+      "special_tiles": 12,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "6": {
+      "base_tiles": 139,
+      "special_tiles": 0,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "7": {
+      "base_tiles": 139,
+      "special_tiles": 12,
+      "special_sprites": 2,
+      "foreground_masks": 0
+    },
+    "8": {
+      "base_tiles": 139,
+      "special_tiles": 0,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "9": {
+      "base_tiles": 139,
+      "special_tiles": 24,
+      "special_sprites": 0,
+      "foreground_masks": 4
+    },
+    "10": {
+      "base_tiles": 139,
+      "special_tiles": 4,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "11": {
+      "base_tiles": 139,
+      "special_tiles": 24,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "12": {
+      "base_tiles": 139,
+      "special_tiles": 24,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "13": {
+      "base_tiles": 139,
+      "special_tiles": 24,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "14": {
+      "base_tiles": 139,
+      "special_tiles": 16,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    },
+    "15": {
+      "base_tiles": 139,
+      "special_tiles": 28,
+      "special_sprites": 0,
+      "foreground_masks": 0
+    }
+  }
+}

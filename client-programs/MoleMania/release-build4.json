@@ -1,0 +1,48 @@
+{
+  "build": 4,
+  "version": "Quest gameplay development build 4",
+  "status": "local development; not published",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "4076aa3f882cf9e395d0be946adf8c2db6e639855225b7571615da5cd42a3052",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 60010,
+    "flash_free": 1430,
+    "sram": 3631,
+    "stack_reserve": 465,
+    "assets": 313508,
+    "package_bytes": 375488,
+    "sha256": "4076aa3f882cf9e395d0be946adf8c2db6e639855225b7571615da5cd42a3052"
+  },
+  "implemented": [
+    "Room 1-12 puzzle, patrols, north door and return to room 1-11",
+    "Recovery pickup, readable underground hint, inventory selection and Yes/No confirmation",
+    "One-use full healing with item persistence across room changes and death",
+    "Every fifth unique cabbage heals one quarter-heart; live inventory cabbage count"
+  ],
+  "limitations": [
+    "Route ends at room 1-12; remaining Level 1 rooms, boss, bonus/completion and saving missing",
+    "Pause supports EXIT and Recovery only; elapsed time and other commands unfinished",
+    "Existing-hole entry, held-object edge cases, heart rewards and animation timing need original comparison",
+    "VS remains incomplete; see GAMEPLAY_CHECKLIST.md",
+    "Native puzzle fixture disables enemies; patrol timing is checked separately"
+  ],
+  "validation_directory": "build/room12-validation",
+  "hardware_tested": false,
+  "validation": {
+    "host_snapshots": 1049,
+    "host_pixel_comparisons": 24168960,
+    "pixel_mismatches": 0,
+    "quest_avr_pixels": 230400,
+    "quest_missed_fields": 0,
+    "quest_stack_guard_bytes": 241,
+    "paired_vs_states": 961,
+    "paired_vs_ticks": [
+      301,
+      301
+    ],
+    "paired_vs_missed_play_frames": 0,
+    "paired_vs_audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+    "aliases_verified": true
+  }
+}

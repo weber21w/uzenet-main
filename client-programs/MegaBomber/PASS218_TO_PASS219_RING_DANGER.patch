@@ -1,0 +1,302 @@
+--- mb218/MegaBomber/bot.h	2026-09-22 12:04:24.000000000 +0000
++++ mb219/MegaBomber/bot.h	2026-09-22 17:05:36.184905995 +0000
+@@ -324,6 +324,37 @@
+    bot_danger[plane][idx>>3]|=BotBitMask(idx);
+ }
+ 
++#if MAP == 11
++/* RING OF FIRE is a connected hazard: any bomb ray that reaches one oil-ring
++ * cell will ignite the entire perimeter when it explodes.  Mirror that rule in
++ * the AI danger planes without allocating another field.  OR-ing each bomb's
++ * contribution means the ring automatically inherits the strongest current
++ * classification: URGENT wins over ANY/future when multiple bombs can light it. */
++static inline bool BotRingMapCell(u8 x,u8 y){
++   return ((((y==RING_T_Y) || (y==RING_B_Y)) && x>=RING_L_X && x<=RING_R_X) ||
++           (((x==RING_L_X) || (x==RING_R_X)) && y>=RING_T_Y && y<=RING_B_Y));
++}
++
++static void BotDangerStampRing(u8 plane){
++   const u8 l=(u8)((RING_L_X-ARENA_START_X)>>1);
++   const u8 r=(u8)((RING_R_X-ARENA_START_X)>>1);
++   const u8 t=(u8)((RING_T_Y-ARENA_START_Y)>>1);
++   const u8 b=(u8)((RING_B_Y-ARENA_START_Y)>>1);
++   u8 c,idx;
++
++   idx=BotFieldIndex(l,t);
++   for(c=l;c<=r;c++,idx++) BotDangerSetIndex(plane,idx);
++   idx=BotFieldIndex(l,b);
++   for(c=l;c<=r;c++,idx++) BotDangerSetIndex(plane,idx);
++
++   /* Corners were covered by the horizontal runs; stamp only interior sides. */
++   for(c=(u8)(t+1);c<b;c++){
++      BotDangerSetIndex(plane,BotFieldIndex(l,c));
++      BotDangerSetIndex(plane,BotFieldIndex(r,c));
++   }
++}
++#endif
++
+ /* Event hooks remain in gameplay code because they document when bomb position
+  * changes become AI-relevant. With a coherent per-frame rebuild there is no
+  * queue to maintain: the next BotFrameTick() sees the current bomb array before
+@@ -358,15 +389,18 @@
+  * Thrown bombs use sprite-pixel coordinates and are omitted while airborne;
+  * carried and moving bombs are included whenever their current logical cell is
+  * aligned, so a live carried fuse also contributes danger. */
+-static void BotDangerStampBomb(u8 b){
++static u8 BotDangerStampBomb(u8 b){
+    u8 cx,cy,range,urgent_range,dir,dist,t,edge,idx,origin_idx;
+    u8 xstep,ystep,istep,x,y;
++#if MAP == 11
++   u8 ring_any;
++#endif
+ 
+    if(bomb_owner[b]==255 || (bomb_state[b]&(THROWN|EXPLODE)) ||
+       !bomb_timer[b])
+-      return;
++      return 0;
+    x=bomb_x[b]; y=bomb_y[b];
+-   if(!BotMapAligned(x,y)) return;
++   if(!BotMapAligned(x,y)) return 0;
+ 
+    cx=(u8)((x-ARENA_START_X)>>1);
+    cy=(u8)((y-ARENA_START_Y)>>1);
+@@ -382,6 +416,9 @@
+ 
+    BotDangerSetIndex(BOT_DANGER_ANY_PLANE,origin_idx);
+    if(urgent_range) BotDangerSetIndex(BOT_DANGER_URGENT_PLANE,origin_idx);
++#if MAP == 11
++   ring_any=BotRingMapCell(x,y);
++#endif
+ 
+    for(dir=0;dir<4;dir++){
+       x=bomb_x[b]; y=bomb_y[b]; idx=origin_idx;
+@@ -404,18 +441,38 @@
+          BotDangerSetIndex(BOT_DANGER_ANY_PLANE,idx);
+          if(dist<urgent_range)
+             BotDangerSetIndex(BOT_DANGER_URGENT_PLANE,idx);
++#if MAP == 11
++         if(BotRingMapCell(x,y)) ring_any=1;
++#endif
+       }
+    }
++#if MAP == 11
++   /* Return two local aggregation bits instead of stamping the perimeter here.
++      BotDangerRebuild() then touches the 28 ring cells at most twice per frame,
++      regardless of how many bombs can ignite it. */
++   if(ring_any)
++      return (u8)(1u | (urgent_range?2u:0u));
++#endif
++   return 0;
+ }
+ 
+ /* Coherent snapshot: every gameplay frame starts by clearing both 21-byte
+  * planes and restamping every live bomb. A vanished/exploded/moved bomb needs
+  * no cleanup; if another bomb overlaps its old blast, that other bomb simply
+- * stamps the bit again. Maximum arena geometry is 24 ray cells per bomb. */
++ * stamps the bit again. RING OF FIRE additionally aggregates all intersecting
++ * rays and mirrors the strongest result onto its 28-cell perimeter once. */
+ static void BotDangerRebuild(void){
+    memset(bot_danger,0,sizeof(bot_danger));
++#if MAP == 11
++   u8 ring_planes=0;
++   for(u8 b=0;b<MAX_BOMBS;b++)
++      ring_planes|=BotDangerStampBomb(b);
++   if(ring_planes&1) BotDangerStampRing(BOT_DANGER_ANY_PLANE);
++   if(ring_planes&2) BotDangerStampRing(BOT_DANGER_URGENT_PLANE);
++#else
+    for(u8 b=0;b<MAX_BOMBS;b++)
+-      BotDangerStampBomb(b);
++      (void)BotDangerStampBomb(b);
++#endif
+ }
+ 
+ /* An adjacent exposed pickup is a hard tactical action, not merely a score.
+--- /dev/null	2026-09-22 17:00:13.691995640 +0000
++++ mb219/MegaBomber/tools/validate_pass219_ring_danger.py	2026-09-22 17:05:44.566164966 +0000
+@@ -0,0 +1,139 @@
++#!/usr/bin/env python3
++"""Host behavioral check for RING OF FIRE danger-plane propagation."""
++from pathlib import Path
++import re, subprocess, tempfile
++
++ROOT=Path(__file__).resolve().parents[1]
++BOT=(ROOT/'bot.h').read_text(encoding='utf-8')
++
++def extract(name):
++    m=re.search(r'\nstatic(?: inline)?\s+(?:void|bool|u8)\s+'+re.escape(name)+r'\s*\([^;]*?\)\s*\{', '\n'+BOT, re.S)
++    if not m: raise RuntimeError(f'cannot find {name}')
++    data='\n'+BOT
++    start=m.start()+1
++    brace=data.find('{',m.start())
++    depth=0
++    for i in range(brace,len(data)):
++        if data[i]=='{': depth+=1
++        elif data[i]=='}':
++            depth-=1
++            if depth==0: return data[start:i+1]
++    raise RuntimeError(f'unterminated {name}')
++
++FUNCS='\n\n'.join(extract(n) for n in (
++    'BotDangerSetIndex','BotRingMapCell','BotDangerStampRing','BotDangerStampBomb','BotDangerRebuild'))
++
++HARNESS=r'''
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++typedef uint8_t u8;
++#define MAP 11
++#define MAX_BOMBS 16
++#define MAX_PLAYERS 4
++#define ARENA_START_X 0
++#define ARENA_START_Y 1
++#define ARENA_W 15
++#define ARENA_H 11
++#define ARENA_END_X (ARENA_START_X+((ARENA_W-1)*2))
++#define ARENA_END_Y (ARENA_START_Y+((ARENA_H-1)*2))
++#define ARENA_BIT_BYTES 21
++#define RING_L_X 6
++#define RING_R_X 22
++#define RING_T_Y 5
++#define RING_B_Y 17
++#define EXPLODETIME 30
++#define SEC 60
++#define BOT_DANGER_ANY_PLANE 0
++#define BOT_DANGER_URGENT_PLANE 1
++#define BOT_DANGER_FULL_URGENT_AT (EXPLODETIME+SEC)
++#define BOT_DANGER_NEAR_URGENT_AT (EXPLODETIME+(2*SEC))
++#define BOT_DANGER_NEAR_RANGE 2
++#define THROWN 16
++#define EXPLODE 128
++u8 bomb_x[MAX_BOMBS],bomb_y[MAX_BOMBS],bomb_state[MAX_BOMBS];
++u8 bomb_timer[MAX_BOMBS],bomb_owner[MAX_BOMBS];
++u8 bot_danger[2][ARENA_BIT_BYTES];
++u8 ranges[MAX_PLAYERS];
++u8 solid[30][23];
++static inline u8 BotBitMask(u8 bit){ return (u8)(1u<<(bit&7)); }
++static inline u8 BotFieldIndex(u8 cx,u8 cy){ return (u8)(cy*ARENA_W+cx); }
++static inline bool BotMapAligned(u8 x,u8 y){
++   if(x>ARENA_END_X || y<ARENA_START_Y || y>ARENA_END_Y) return false;
++   return !((x-ARENA_START_X)&1) && !((y-ARENA_START_Y)&1);
++}
++u8 GetPlayerRange(u8 p){ return ranges[p]; }
++u8 GetMapTile(u8 x,u8 y){ return solid[x][y]; }
++bool IsSolidForFire(u8 t){ return t!=0; }
++''' + FUNCS + r'''
++static int danger(int plane,int cx,int cy){
++    u8 i=BotFieldIndex((u8)cx,(u8)cy);
++    return (bot_danger[plane][i>>3] & BotBitMask(i)) != 0;
++}
++static int ring_all(int plane){
++    for(int x=3;x<=11;x++) if(!danger(plane,x,2)||!danger(plane,x,8)) return 0;
++    for(int y=3;y<8;y++) if(!danger(plane,3,y)||!danger(plane,11,y)) return 0;
++    return 1;
++}
++static void reset(void){
++    memset(bot_danger,0,sizeof(bot_danger)); memset(solid,0,sizeof(solid));
++    for(int b=0;b<MAX_BOMBS;b++){ bomb_owner[b]=255; bomb_state[b]=0; bomb_timer[b]=0; }
++    for(int p=0;p<MAX_PLAYERS;p++) ranges[p]=4;
++}
++static void bomb(int b,int cx,int cy,int timer,int range){
++    bomb_owner[b]=0; bomb_x[b]=(u8)(ARENA_START_X+cx*2); bomb_y[b]=(u8)(ARENA_START_Y+cy*2);
++    bomb_timer[b]=(u8)timer; bomb_state[b]=0; ranges[0]=(u8)range;
++}
++static void expect(const char *n,int got,int want){
++    if(got!=want){ fprintf(stderr,"FAIL %s got=%d want=%d\n",n,got,want); exit(1); }
++    printf("PASS %s\n",n);
++}
++int main(void){
++    /* Fresh bomb at x=0,y=4 reaches the left ring at x=3: whole ring FUTURE. */
++    reset(); bomb(0,0,4,151,4); BotDangerRebuild();
++    expect("future overlap stamps whole ring ANY",ring_all(BOT_DANGER_ANY_PLANE),1);
++    expect("future overlap does not stamp URGENT",ring_all(BOT_DANGER_URGENT_PLANE),0);
++    expect("ring propagation does not fill center",danger(BOT_DANGER_ANY_PLANE,7,5),0);
++
++    /* The ring inherits the bomb's fuse class, even when the intersection is
++       beyond the ordinary two-cell near-urgent core. */
++    reset(); bomb(0,0,4,150,4); BotDangerRebuild();
++    expect("far near-urgent bomb promotes whole ring",ring_all(BOT_DANGER_ANY_PLANE),1);
++    expect("ring inherits bomb urgency beyond local hot core",ring_all(BOT_DANGER_URGENT_PLANE),1);
++
++    /* A nearer intersection has the same inherited urgent classification. */
++    reset(); bomb(0,3,0,150,4); BotDangerRebuild();
++    expect("near urgent overlap promotes whole ring",ring_all(BOT_DANGER_URGENT_PLANE),1);
++
++    /* Final second makes the complete blast urgent, hence the entire ring. */
++    reset(); bomb(0,0,4,90,4); BotDangerRebuild();
++    expect("full urgent overlap stamps whole ring",ring_all(BOT_DANGER_URGENT_PLANE),1);
++
++    /* A blocker at x=2 stops the leftward approach before x=3 oil perimeter. */
++    reset(); bomb(0,0,4,90,4); solid[4][9]=1; BotDangerRebuild();
++    expect("blocked blast does not mark ring ANY",ring_all(BOT_DANGER_ANY_PLANE),0);
++    expect("blocked blast does not mark ring URGENT",ring_all(BOT_DANGER_URGENT_PLANE),0);
++
++    /* Multiple bombs OR together, so the strongest classification wins. */
++    reset(); bomb(0,0,4,151,4); bomb(1,3,0,150,4); BotDangerRebuild();
++    expect("most dangerous overlapping bomb wins",ring_all(BOT_DANGER_URGENT_PLANE),1);
++    return 0;
++}
++'''
++
++with tempfile.TemporaryDirectory() as td:
++    td=Path(td); src=td/'ring.c'; exe=td/'ring'
++    src.write_text(HARNESS,encoding='utf-8')
++    subprocess.run(['gcc','-std=gnu99','-Wall','-Wextra','-Werror',str(src),'-o',str(exe)],check=True)
++    subprocess.run([str(exe)],check=True)
++
++# Structural guard: MAP11-only, no extra persistent danger allocation.
++assert '#if MAP == 11' in BOT
++assert 'ring_planes|=BotDangerStampBomb(b);' in BOT
++assert 'if(ring_planes&1) BotDangerStampRing(BOT_DANGER_ANY_PLANE);' in BOT
++assert 'if(ring_planes&2) BotDangerStampRing(BOT_DANGER_URGENT_PLANE);' in BOT
++G=(ROOT/'gamedefines.h').read_text(encoding='utf-8')
++assert 'u8 bot_danger[2][ARENA_BIT_BYTES]' in G
++print('PASS pass219 RING OF FIRE danger propagation uses existing two-plane field with no SRAM growth')
+--- /dev/null	2026-09-22 17:00:13.691995640 +0000
++++ mb219/MegaBomber/PASS219_RING_DANGER_PROPAGATION.txt	2026-09-22 17:06:33.920240671 +0000
+@@ -0,0 +1,44 @@
++MegaBomber pass 219 - RING OF FIRE danger propagation
++=====================================================
++
++Problem
++-------
++The physical RING OF FIRE correctly ignites its complete oil perimeter whenever
++any legal bomb blast reaches one ring cell, but the CPU danger map only marked
++the bomb's ordinary cross.  A bot could therefore plan onto another part of the
++oil ring even though that same bomb would ignite it.
++
++Fix
++---
++MAP11 now mirrors the physical ring rule into the existing two-plane CPU danger
++field:
++
++- If any unblocked eventual blast path reaches the oil perimeter, all 28 ring
++  cells enter BOT_DANGER_ANY_PLANE.
++- If that bomb is already in either URGENT fuse window, all 28 ring cells also
++  enter BOT_DANGER_URGENT_PLANE.  The ring inherits the bomb's danger class,
++  even when the actual ring intersection lies beyond the ordinary two-cell
++  near-urgent core.
++- Multiple bombs are combined by OR, so the ring always receives the strongest
++  current classification of every bomb capable of igniting it.
++- Blast tracing still obeys IsSolidForFire(); a wall/soft block that stops the
++  blast before it reaches the ring does not make the ring dangerous.
++- A bomb sitting directly on the ring also propagates its danger to the full
++  perimeter.
++
++Budget
++------
++No persistent SRAM was added and bot_danger remains 2 * 21 bytes.
++
++To keep the per-frame cost bounded, BotDangerStampBomb() returns two temporary
++MAP11 aggregation bits (ANY/URGENT). BotDangerRebuild() ORs those bits across
++all live bombs and stamps the 28-cell perimeter at most twice per frame, rather
++than once per threatening bomb.
++
++Validation
++----------
++Added tools/validate_pass219_ring_danger.py. Its host-compiled behavioral test
++covers future, near-urgent, full-urgent, blocked-path, center-not-filled, and
++multiple-bomb strongest-danger cases. Existing temporal-danger, safe-WAIT,
++hazard-hysteresis, powerup-planning, RING OF FIRE rendering/layout, pass-216,
++pass-217, pass-218, and ROM-compaction validators remain passing.

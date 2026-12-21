@@ -1,0 +1,46 @@
+MegaBomber pass 211 - kernel Initialize() unused-i warning fix
+==============================================================
+
+Purpose
+-------
+Remove the MegaBomber build warning:
+  ../kernel/uzeboxCore.c:90:6: warning: unused variable 'i'
+without deleting a variable still required by other Uzebox kernel configurations.
+
+Cause
+-----
+Initialize() declared `int i;` unconditionally, but both uses are compile-time optional:
+
+1. SOUND_MIXER == MIXER_TYPE_VSYNC
+   `i` clears the legacy VSYNC mix buffer.
+
+2. CUSTOM_SOUND_MIXER is not defined
+   `i` initializes the normal kernel mixer channel volumes.
+
+MegaBomber builds with a custom mixer and not the legacy VSYNC mixer, so both loops are compiled out while the declaration remained.
+
+Fix
+---
+The declaration is now guarded by the union of the exact conditions that use it:
+
+#if SOUND_MIXER == MIXER_TYPE_VSYNC || !defined(CUSTOM_SOUND_MIXER)
+    int i;
+#endif
+
+This retains `i` for ROMs/configurations that require either loop and removes it only for configurations such as MegaBomber where neither loop exists.
+
+Impact
+------
+- No gameplay change.
+- No AI change.
+- No ADPCM/ADPCM4 change.
+- No UART change.
+- No SRAM change.
+- No runtime cost.
+- Expected flash change: none or negligible; this was an unused automatic declaration.
+
+Validation
+----------
+PASS validate_fixed_budget_ai.py
+PASS validate_adpcm4_release.py
+PASS validate_adpcm_release.py

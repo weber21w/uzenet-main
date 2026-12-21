@@ -1,0 +1,58 @@
+MegaBomber pass 99 - dual gameplay ADPCM themes + Critical switch + loop recovery
+
+Gameplay music
+- EX now carries both normal battle themes:
+    06 Bombing Melee
+    08 Extreme Chaos
+- A theme is selected at each StartMatch().
+- At exactly 1:00 remaining, EX switches immediately to the matching Critical
+  arrangement already resident in SPI RAM:
+    07 Bombing Melee (Critical)
+    09 Extreme Chaos (Critical)
+- One-minute rounds begin directly in the Critical arrangement.
+- The Critical switch performs no SD read and no SPI-RAM reload.
+
+Recovered loops / silence trimming
+- FLAC files remain the canonical sources; no persistent .raw files are needed.
+- The builder decodes temporary u8/mono/15720 Hz PCM, removes only center-level
+  digital silence at clip edges, and then encodes 2-bit Precedent Scaling ADPCM.
+- Result/ready one-shots retain a short 20 ms neutral tail so returning to DAC
+  center is clean instead of ending on an arbitrary active sample.
+- Repeated musical material was used to recover real loop bodies instead of
+  looping the full soundtrack-rip files (which contain fade/silence):
+    title/setup:           47.952 s loop
+    Bombing Melee:         12.091 s intro + 72.595 s loop
+    Extreme Chaos:         62.421 s loop
+    Pause:                  0.852 s trimmed loop
+- The builder decodes every encoded loop and rejects it if the end->start ADPCM
+  seam exceeds 16 unsigned-PCM levels. Current title/Bomb/Extreme/Pause seams
+  all pass.
+- Critical versions store exactly 60.000 seconds each (943,200 samples / 235,800
+  packed bytes), because they are only used from 1:00 to 0:00.
+
+2 MiB SPI-RAM layout
+- MBADPCM.DAT remains inside MGABMBEX.UZE, but runtime no longer mirrors the
+  whole ADPCM dependency into SPI RAM.
+- MENU and GAME sets are sector-aligned and swapped during already-existing
+  screen transitions. BootFs uses ram_tiles[] only as temporary SD scratch;
+  GAME is loaded before LoadLevel() rebuilds gameplay tiles, and MENU is loaded
+  before result/menu RAM tiles are built.
+- MENU set: 231,936 bytes padded.
+- GAME set: 1,053,184 bytes padded, containing both normal themes, both Critical
+  minutes, and pause music.
+- Banks 0 and 1 remain reserved for common preview/trophy assets and the
+  cross-ROM resume mailbox. Banks 2..31 provide 1,966,080 bytes on a 2 MiB
+  module, leaving 912,896 bytes free while the GAME set is resident.
+- EX outer UZE and embedded map UZEs now request spiram=32 (2 MiB). The MIDI
+  release metadata was normalized to the same 2 MiB floor as well.
+
+Validation
+- All tools/validate_*.py checks pass.
+- tools/validate_adpcm_release.py verifies set boundaries/fit, exact 60-second
+  Critical payloads, recovered loop seams, load-free 1:00 transition, and the
+  spiram=32 release requirement.
+- adpcm_audio.c passes Clang AVR-target syntax with warnings treated as errors.
+- main.c passes Clang AVR-target syntax; only two pre-existing indentation
+  warnings remain elsewhere in logic/render code.
+- bootfs.c passes Clang AVR-target syntax with AVR-register declarations added
+  to the test stub (the container has no full avr-libc/avr-gcc installation).

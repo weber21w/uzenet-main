@@ -1,0 +1,7 @@
+MegaLemmings Pass 17a validation
+========================
+- Frame-start Audio_FrameStart is wrapped by displayFrameStartSpiBegin/End: PASS
+- Fast reservation is only used after waitDisplayBufferAvailable: PASS
+- Long level/preview/world transactions retain displayReserveSpi: PASS
+- No changes to videoModeBumblecore.s timing path: PASS
+- MEGALEMM.DAT unchanged from Pass 17: PASS

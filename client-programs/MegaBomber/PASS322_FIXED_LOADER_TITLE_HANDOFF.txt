@@ -1,0 +1,8 @@
+PASS 322
+- Keep the BASE in its normal 30x22 / 176-line Mode-1 raster from boot through title.
+- Remove all loader/title SetRenderingParameters() calls.
+- Center loading.png at rows 8..12 and place the supplied progress bar on row 13.
+- Loader content is therefore 96x48 with the bar no longer overwriting loading.png.
+- After 100% progress, hold briefly, then swap VRAM/tile table directly to title.png.
+- Do not fade to black before the title swap; FadeIn(0,false) guarantees DAC output remains enabled.
+- Standalone loading test is now 30x6 / 48 lines with the bar on its own row.

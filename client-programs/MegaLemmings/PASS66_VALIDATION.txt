@@ -1,0 +1,56 @@
+MegaLemmings Pass 66 validation
+===============================
+
+Policy
+------
+Pass 66 keeps the resident 2x2 collision world and 10-byte LemState. Normal
+play fidelity and speed take priority over exact source replay timestamps.
+
+Retained physics changes
+------------------------
+- LEM_FLINGER distinguishes Jumper from true Tumbler with fallen bit 7.
+- fallen bits 0..6 hold saturating ballistic source-pixel fall distance.
+- Low-body Jumper/Tumbler wall impacts turn instead of zeroing X velocity.
+- Climber-capable Jumper can enter the existing Climber path at a wall.
+- Jumper head-bonk promotes to Tumbler, rebounds downward, and reduces X speed.
+- Fast descending Jumper promotes to Tumbler at the source float threshold.
+- Batter/Exploder fling launches start as true Tumblers.
+- Ordinary non-torus ballistic landings use the 126-source-pixel safe-fall
+  boundary; torus-Y levels keep the compact historical rule.
+- Safe Tumbler landing still folds Stunner directly to Walker.
+- No second collision plane, new state byte, or exact sqrt Exploder trajectory.
+
+Replay validation
+-----------------
+ASSIGN_LEFT / ASSIGN_RIGHT now require the recorded facing direction. Five
+small proof-data adjustments are recorded in
+  tools/MegaLemmings_pass66_proof_adjustments.json
+(two Bomber timing variations and three forced-facing opcode corrections).
+
+Host validation
+---------------
+Command:
+  cd host && ./run_tests.sh
+
+Result:
+  PASS
+  40/40 WATCH proofs verified.
+  UZRS payload: 1224 bytes.
+  60 Fallers: 32 solid-tile reads.
+  Platformer: 5 solid-tile reads through tick 9, 9 through tick 26.
+  LemState remains 10 bytes.
+  Existing zero-gameplay-SD and SPI arbitration checks pass.
+
+New Pass 66 regressions cover:
+- Jumper low-wall turn.
+- Jumper head-bonk -> Tumbler.
+- high-speed descending Jumper -> Tumbler.
+- 126/127 source-pixel ballistic safe/splat boundary.
+- Batter launch sets true-Tumbler tag.
+
+Rejected changes
+----------------
+- Literal current-Lix Exploder center with Mega's cheap radial fling formula:
+  materially worsened Learn to fly; keep the tuned approximation as a whole.
+- Deferred simultaneous-Batter queue/order semantics: too much rare-case
+  complexity for the Uzebox port.

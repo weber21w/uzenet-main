@@ -1,0 +1,6 @@
+PASS353 - NINJA HOUSE stale TREE TOPS cleanup
+
+- Removes map3/tree_source.png from GRAPHICS_SOURCE_PNGS.
+- Pass346 validation now checks the active dependency/include graph instead of
+  requiring an overlaid working tree to physically delete retired files.
+- Fresh pass353 archives still contain no TREE TOPS source/generated banks.

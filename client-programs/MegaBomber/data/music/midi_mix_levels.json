@@ -1,0 +1,199 @@
+{
+  "purpose": "Retain the previous music/SFX balance when source-correct sustains raise average level; do not amplify shortened source transients.",
+  "tracks": {
+    "TITLE": {
+      "gain": 1.0,
+      "reference_seconds": 12,
+      "previous_rms": 0.18282631201893418,
+      "unadjusted_new_rms": 0.1772317857310009,
+      "instrument_gain": {
+        "titlebass": 0.94
+      }
+    },
+    "SETUP": {
+      "gain": 0.6742450471716198,
+      "reference_seconds": 12,
+      "previous_rms": 0.1317509926088464,
+      "unadjusted_new_rms": 0.19540520640311207,
+      "instrument_gain": {
+        "setup_pluck": 0.9
+      }
+    },
+    "STAGE": {
+      "gain": 0.9,
+      "reference_seconds": 12,
+      "previous_rms": 0.1626160498986737,
+      "unadjusted_new_rms": 0.14735152908114352,
+      "lead_gain": 1.35,
+      "harmony_gain": 1.2,
+      "support_gain": 1.5,
+      "backing_gain": 1.0,
+      "drum_gain": 0.32,
+      "instrument_gain": {
+        "melee_bass": 1.05,
+        "melee_bell": 0.9
+      },
+      "drum_source_gain": {
+        "7": 0.5,
+        "8": 1.4,
+        "9": 0.6,
+        "6": 1.9
+      },
+      "passages": [
+        {
+          "start_frame": 0,
+          "end_frame": 4719,
+          "channels": [
+            1
+          ],
+          "patches": [
+            57,
+            58,
+            59,
+            60
+          ],
+          "gain": 2.75,
+          "purpose": "Louder opening high notes and their middle-section repeats; restore the late bell backing to build 19"
+        }
+      ]
+    },
+    "STAGE_CRITICAL": {
+      "gain": 0.9,
+      "reference_seconds": 12,
+      "previous_rms": 0.2053414295371151,
+      "unadjusted_new_rms": 0.18572581907558527,
+      "lead_gain": 1.35,
+      "harmony_gain": 1.2,
+      "support_gain": 1.5,
+      "backing_gain": 1.0,
+      "drum_gain": 0.32,
+      "instrument_gain": {
+        "melee_bass": 1.05,
+        "melee_bell": 0.9
+      },
+      "drum_source_gain": {
+        "7": 0.5,
+        "8": 1.4,
+        "9": 0.6,
+        "6": 1.9
+      },
+      "passages": [
+        {
+          "start_frame": 0,
+          "end_frame": 3775,
+          "channels": [
+            1
+          ],
+          "patches": [
+            57,
+            58,
+            59,
+            60
+          ],
+          "gain": 2.75,
+          "purpose": "Louder opening high notes and their middle-section repeats; restore the late bell backing to build 19"
+        }
+      ]
+    },
+    "STAGE_ALT": {
+      "gain": 0.6889503294132314,
+      "lead_gain": 1.35,
+      "backing_gain": 0.85,
+      "harmony_gain": 1.65,
+      "support_gain": 1.9,
+      "drum_gain": 0.45,
+      "reference_seconds": 12,
+      "previous_rms": 0.1690807913329021,
+      "unadjusted_new_rms": 0.2454179700834248,
+      "instrument_gain": {
+        "guitar": 0.9,
+        "extreme": 1.1
+      },
+      "passages": [
+        {
+          "start_frame": 2539,
+          "end_frame": 2633,
+          "channels": [
+            1
+          ],
+          "patches": [
+            42
+          ],
+          "gain": 3.6,
+          "purpose": "Bring the quieter first five-note answer up to the approved second reply"
+        },
+        {
+          "start_frame": 2902,
+          "end_frame": 2961,
+          "channels": [
+            1
+          ],
+          "patches": [
+            42
+          ],
+          "gain": 1.8,
+          "purpose": "Bring forward the five-note answer after the lead melody pauses"
+        }
+      ]
+    },
+    "STAGE_ALT_CRITICAL": {
+      "gain": 0.6972903840399342,
+      "lead_gain": 1.35,
+      "backing_gain": 0.85,
+      "harmony_gain": 1.65,
+      "support_gain": 1.9,
+      "drum_gain": 0.45,
+      "reference_seconds": 12,
+      "previous_rms": 0.17536067870290864,
+      "unadjusted_new_rms": 0.2514887380016783,
+      "instrument_gain": {
+        "guitar": 0.9,
+        "extreme": 1.1
+      },
+      "passages": [
+        {
+          "start_frame": 1963,
+          "end_frame": 2046,
+          "channels": [
+            1
+          ],
+          "patches": [
+            42
+          ],
+          "gain": 3.6,
+          "purpose": "Bring the quieter first five-note answer up to the approved second reply"
+        },
+        {
+          "start_frame": 2285,
+          "end_frame": 2337,
+          "channels": [
+            1
+          ],
+          "patches": [
+            42
+          ],
+          "gain": 1.8,
+          "purpose": "Bring forward the five-note answer after the lead melody pauses"
+        }
+      ]
+    },
+    "DRAW": {
+      "gain": 0.6556264612854427,
+      "reference_seconds": 4.5,
+      "previous_rms": 0.1349769168579974,
+      "unadjusted_new_rms": 0.20587472414300856
+    },
+    "TROPHY": {
+      "gain": 1.0,
+      "reference_seconds": 4.5,
+      "previous_rms": 0.1379862725102158,
+      "unadjusted_new_rms": 0.08348725067929097
+    },
+    "MATCHWIN": {
+      "gain": 1.0,
+      "reference_seconds": 12,
+      "previous_rms": 0.14844030801668726,
+      "unadjusted_new_rms": 0.14085544919083204
+    }
+  }
+}

@@ -1,0 +1,418 @@
+{
+  "build": 10,
+  "version": "Quest gameplay development build 10",
+  "status": "published",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "853aa54528e9e7719c6ee9579359c363d6235bbb3b87496f927744f1f461beff",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 60522,
+    "flash_free": 918,
+    "sram": 3689,
+    "stack_reserve": 407,
+    "assets": 368714,
+    "package_bytes": 430694,
+    "sha256": "853aa54528e9e7719c6ee9579359c363d6235bbb3b87496f927744f1f461beff"
+  },
+  "flash_reclaimed_from_build9": 512,
+  "implemented": [
+    "Flash-resident room-transition table preserving build 9 dispatch behavior",
+    "Exhaustive frozen-build-9 comparison covering both backends, every room cell, direction, exit gate and layer",
+    "Reproducible private-ROM Kangaroon opening captures and OAM traces"
+  ],
+  "limitations": [
+    "Gameplay scope remains build 9; Kangaroon, north handoff, level completion and saving are not implemented",
+    "Boss observations cover only opening idle/A/B responses; no defeat or pushpin solution is verified",
+    "918 flash bytes remain; further space may be needed for the encounter",
+    "Existing Quest, bonus and VS fidelity gaps remain in GAMEPLAY_CHECKLIST.md"
+  ],
+  "research": {
+    "source": "private ROM; original engine via Serverboy",
+    "seed": "build/room15-reference/level1_room_07_north-exit.json",
+    "grid_room": 3,
+    "warmup_frames": 360,
+    "runs": [
+      {
+        "name": "idle",
+        "frames": 601,
+        "room_ids": [
+          3
+        ],
+        "lcd_values": [
+          227
+        ]
+      },
+      {
+        "name": "dig",
+        "frames": 601,
+        "room_ids": [
+          3
+        ],
+        "lcd_values": [
+          227
+        ]
+      },
+      {
+        "name": "grab",
+        "frames": 601,
+        "room_ids": [
+          3
+        ],
+        "lcd_values": [
+          227
+        ]
+      }
+    ],
+    "surface_cells": [
+      [
+        160,
+        180,
+        168,
+        168,
+        168,
+        168,
+        168,
+        168,
+        168,
+        160
+      ],
+      [
+        164,
+        180,
+        168,
+        168,
+        168,
+        168,
+        168,
+        168,
+        168,
+        164
+      ],
+      [
+        174,
+        168,
+        168,
+        220,
+        220,
+        220,
+        220,
+        180,
+        168,
+        174
+      ],
+      [
+        168,
+        168,
+        220,
+        220,
+        220,
+        220,
+        220,
+        220,
+        180,
+        168
+      ],
+      [
+        168,
+        80,
+        154,
+        220,
+        220,
+        220,
+        220,
+        154,
+        80,
+        180
+      ],
+      [
+        168,
+        174,
+        220,
+        220,
+        220,
+        220,
+        220,
+        220,
+        172,
+        168
+      ],
+      [
+        168,
+        168,
+        174,
+        220,
+        220,
+        220,
+        220,
+        172,
+        168,
+        168
+      ],
+      [
+        160,
+        180,
+        168,
+        220,
+        220,
+        220,
+        220,
+        180,
+        168,
+        160
+      ],
+      [
+        164,
+        180,
+        168,
+        160,
+        172,
+        174,
+        160,
+        180,
+        168,
+        164
+      ]
+    ],
+    "observed_special_cells": {
+      "tile_0x50": [
+        [
+          1,
+          4
+        ],
+        [
+          8,
+          4
+        ]
+      ],
+      "tile_0x9a": [
+        [
+          2,
+          4
+        ],
+        [
+          7,
+          4
+        ]
+      ]
+    },
+    "limitations": [
+      "The room 1-15 entry seed uses player relocation.",
+      "Opening idle/A/B traces only; damage, pushpin handling, apples, defeat and completion remain unverified.",
+      "No boss gameplay has been added to the port."
+    ]
+  },
+  "validation_directory": "build/boss-prep-validation",
+  "hardware_tested": false,
+  "validation": {
+    "transitions": {
+      "passed": true,
+      "cases": {
+        "legacy": 12960,
+        "spi": 21600
+      },
+      "total": 34560,
+      "scope": "all room cells, four directions, both exit predicate states and both layers; build 9 differential dispatch"
+    },
+    "host_pixels": {
+      "snapshots": 1140,
+      "pixels": 26265600,
+      "mismatches": 0,
+      "scope": "actual native C game/compositor with host SPI/FAT stubs; linked assembly tested separately"
+    },
+    "cache": {
+      "peak": 41,
+      "background_reads": 7995527,
+      "spi_read_bytes": 546916319,
+      "spi_write_bytes": 582123775
+    },
+    "instructions": {
+      "blit_cases": 204,
+      "flush_cases": 12,
+      "pixels_exact": true,
+      "spi_minimum_clocks": 16,
+      "diagnostic_scanlines": 144,
+      "diagnostic_pixel_cases": 23040,
+      "diagnostic_matches_spi_line_budget": true
+    },
+    "room15_avr": {
+      "passed": true,
+      "port": 45811,
+      "rom": "/dev/shm/mole-boss-prep-avr-retry/MOLEMANI.UZE",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 45811,
+        "client": 0,
+        "max_clients": 16
+      },
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 86,
+        "live_updates": 87
+      },
+      "timing": [
+        {
+          "label": "room15-entry",
+          "frames": 10,
+          "worst_cycles": 117440
+        },
+        {
+          "label": "room15-five-patrols",
+          "frames": 90,
+          "worst_cycles": 119065
+        },
+        {
+          "label": "room15-player-ball-and-patrols",
+          "frames": 90,
+          "worst_cycles": 201942
+        }
+      ],
+      "room15": {
+        "five_patrols": true,
+        "sign_read": true,
+        "automatic_advice": true,
+        "isolated_lower_stone_floor": true,
+        "surrender_opens_both": true,
+        "return_and_temporary_reset": true
+      },
+      "stack_guard_untouched_bytes": 176,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "room15-five-patrols",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-moving-ball",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-sign",
+          "pixels": 23040,
+          "scene": 50
+        },
+        {
+          "name": "room15-boss-advice",
+          "pixels": 23040,
+          "scene": 51
+        },
+        {
+          "name": "room15-underground",
+          "pixels": 23040,
+          "scene": 49
+        },
+        {
+          "name": "room15-lower-stone-open",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-both-stones-open",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-return",
+          "pixels": 23040,
+          "scene": 34
+        },
+        {
+          "name": "room15-reentered",
+          "pixels": 23040,
+          "scene": 48
+        }
+      ],
+      "pixels_verified": 230400,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 41
+      }
+    },
+    "network_avr": {
+      "passed": true,
+      "ticks": [
+        307,
+        307
+      ],
+      "paired_states": 995,
+      "rounds": 2,
+      "lost_reply_recovered": true,
+      "at_bootstrap": true,
+      "baud": 57600,
+      "checks": [
+        2,
+        3
+      ],
+      "uart_overruns": 0,
+      "missed_play_frames": 0,
+      "check_wait": true,
+      "cancel_rejoin": true,
+      "stack_gap": [
+        204,
+        204
+      ],
+      "vs_audio_peaks": [
+        [
+          23,
+          232
+        ],
+        [
+          21,
+          232
+        ]
+      ],
+      "audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+      "hardware_tested": false
+    }
+  },
+  "additional_checks": [
+    "Legacy native gameplay passed",
+    "Generated assets: 86 scenes and 173 sprite tiles",
+    "Packed collision maps: 2700 cells verified",
+    "Three packaged ROM aliases match the recorded SHA-256"
+  ],
+  "published": true,
+  "publication": {
+    "id": 34,
+    "room_rom_id": "MOLENET1",
+    "build": 10,
+    "version": "Quest gameplay development build 10",
+    "sha256": "853aa54528e9e7719c6ee9579359c363d6235bbb3b87496f927744f1f461beff",
+    "published": true,
+    "download_url": "https://uzenet.us/api/roms/34/download",
+    "source_url": "https://uzenet.us/downloads/molemania-build10/source.tar.gz",
+    "previous_build_retained": true,
+    "hardware_tested": false,
+    "browser_gameplay_verified": false
+  },
+  "public_verification": {
+    "MOLEMANI.UZE": {
+      "url": "https://uzenet.us/api/roms/34/download",
+      "status": 200,
+      "bytes": 430694,
+      "sha256": "853aa54528e9e7719c6ee9579359c363d6235bbb3b87496f927744f1f461beff"
+    },
+    "source.tar.gz": {
+      "url": "https://uzenet.us/downloads/molemania-build10/source.tar.gz",
+      "status": 200,
+      "bytes": 1383788,
+      "sha256": "2d490dad4b4cb13d6d8022f284072aa5c700cd9d4dfe06c72f8601d3aa484de7"
+    },
+    "catalog": {
+      "id": 34,
+      "room_rom_id": "MOLENET1",
+      "build": 10,
+      "sha256": "853aa54528e9e7719c6ee9579359c363d6235bbb3b87496f927744f1f461beff"
+    }
+  }
+}

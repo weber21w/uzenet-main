@@ -1,0 +1,10 @@
+#!/bin/rc
+
+awk 'BEGIN { printf "NES\032" }' </dev/null
+
+awk 'BEGIN { printf "%c", 2 }' </dev/null
+
+awk 'BEGIN { printf "%c", 1 }' </dev/null
+
+awk 'BEGIN { printf "%c%c%c%c%c%c%c%c%c%c", 0, 8, 0, 0, 0, 0, 1, 0, 0, 1 }' </dev/null
+

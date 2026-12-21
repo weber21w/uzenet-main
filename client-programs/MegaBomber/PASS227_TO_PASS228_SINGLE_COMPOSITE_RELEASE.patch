@@ -1,0 +1,128 @@
+diff -ruN '--exclude=default/*.o' '--exclude=default/*.elf' '--exclude=default/*.hex' '--exclude=default/*.lss' '--exclude=default/*.map' mb227/MegaBomber/PASS228_SINGLE_COMPOSITE_RELEASE.md mb228_bundlecleanup/PASS228_SINGLE_COMPOSITE_RELEASE.md
+--- mb227/MegaBomber/PASS228_SINGLE_COMPOSITE_RELEASE.md	1970-01-01 00:00:00.000000000 +0000
++++ mb228_bundlecleanup/PASS228_SINGLE_COMPOSITE_RELEASE.md	2026-09-23 06:59:25.658580357 +0000
+@@ -0,0 +1,12 @@
++# MegaBomber Pass 228 — single composite release
++
++The runtime layout was already the intended fixed-slot design.  This pass makes the build output match it.
++
++Each bootable map record is exactly 61,952 bytes (121 sectors):
++
++- 512-byte `.UZE` header
++- up to 60 KiB program payload, padded with `0xff`
++
++The final edition file is laid out as MAP0, MAP1, ..., MAP21, followed by the fixed asset region and optional ADPCM payload.  Therefore MAP N starts at sector `121*N` from the beginning of the outer UZE.  The header is retained for every map so resident Bootloader5 can boot a child directly; using raw 60 KiB records would require a custom flasher.
++
++`make maps` still leaves the 22 map files for development.  Normal `make release`, `release-adpcm`, and `release-adpcm4` remove their temporary per-map UZEs only after the final composite passes `verify_bundle_identity.py`.  Set `KEEP_MAP_UZES=1` to retain them.
+diff -ruN '--exclude=default/*.o' '--exclude=default/*.elf' '--exclude=default/*.hex' '--exclude=default/*.lss' '--exclude=default/*.map' mb227/MegaBomber/bootfs.h mb228_bundlecleanup/bootfs.h
+--- mb227/MegaBomber/bootfs.h	2026-09-23 03:22:57.000000000 +0000
++++ mb228_bundlecleanup/bootfs.h	2026-09-23 06:59:08.835632676 +0000
+@@ -60,8 +60,11 @@
+ #endif
+ #endif
+ 
+-/* Chainload one of the 22 fixed 121-sector UZE records from the current
+- * edition's outer UZE. Success never returns. */
++/* Chainload one of the 22 fixed UZE records from the current edition's outer
++ * UZE.  Each record is 121 sectors = 61,952 bytes: a 512-byte UZE header plus
++ * a 60 KiB padded AVR program slot.  Therefore map N starts at
++ * N * 61,952 bytes (N * 121 sectors) from the outer UZE start.
++ * Success never returns. */
+ u8 BootFsBootBundle(u8 target_map);
+ 
+ /* Cross-ROM handoff mailbox in the second 64K SPI-RAM bank.  The destination
+diff -ruN '--exclude=default/*.o' '--exclude=default/*.elf' '--exclude=default/*.hex' '--exclude=default/*.lss' '--exclude=default/*.map' mb227/MegaBomber/bundle.h mb228_bundlecleanup/bundle.h
+--- mb227/MegaBomber/bundle.h	2026-09-22 11:00:36.000000000 +0000
++++ mb228_bundlecleanup/bundle.h	2026-09-23 06:59:08.835576211 +0000
+@@ -9,7 +9,10 @@
+  * Common runtime assets then follow in one contiguous SPI-RAM image.
+  */
+ #define MB_BUNDLE_SECTOR_BYTES       512U
+-#define MB_BUNDLE_ROM_SECTORS        121U
++#define MB_BUNDLE_ROM_PAYLOAD_BYTES  61440UL /* 60 KiB AVR program slot */
++#define MB_BUNDLE_ROM_HEADER_BYTES     512U  /* one UZE header per bootable record */
++#define MB_BUNDLE_ROM_SECTORS        121U   /* (512 + 61440) / 512 */
++#define MB_BUNDLE_ROM_RECORD_BYTES   ((u32)MB_BUNDLE_ROM_SECTORS*MB_BUNDLE_SECTOR_BYTES)
+ #define MB_BUNDLE_MAP_COUNT          22U
+ #define MB_BUNDLE_ASSET_SECTOR       (MB_BUNDLE_ROM_SECTORS*MB_BUNDLE_MAP_COUNT)
+ 
+diff -ruN '--exclude=default/*.o' '--exclude=default/*.elf' '--exclude=default/*.hex' '--exclude=default/*.lss' '--exclude=default/*.map' mb227/MegaBomber/default/Makefile mb228_bundlecleanup/default/Makefile
+--- mb227/MegaBomber/default/Makefile	2026-09-22 20:40:49.000000000 +0000
++++ mb228_bundlecleanup/default/Makefile	2026-09-23 06:59:08.835446676 +0000
+@@ -32,6 +32,10 @@
+ STACK_DIAG ?= 0
+ ADPCM ?= 0
+ ADPCM4 ?= 0
++# Release builds consume the 22 per-map UZEs as temporary inputs, then remove
++# them after the self-contained composite has been verified.  Set
++# KEEP_MAP_UZES=1 when inspecting/debugging individual map ROMs.
++KEEP_MAP_UZES ?= 0
+ ifeq ($(ADPCM4),1)
+ ADPCM := 1
+ endif
+@@ -176,6 +180,7 @@
+ 	$(UZEBIN_DIR)packrom mbrmap0_patch.uze MGABMBER.UZE ../gameinfo_midi.properties
+ 	rm -f mbrmap0_patch.uze
+ 	python3 ../tools/verify_bundle_identity.py MGABMBER.UZE --maps-dir . --map-prefix MBRMAP
++	@if [ "$(KEEP_MAP_UZES)" != "1" ]; then rm -f $(MIDI_MAP_UZES); echo 'Removed temporary MBRMAP0..21.UZE records; MGABMBER.UZE is self-contained.'; fi
+ 
+ bundle-adpcm:
+ 	@rm -f MBADPCM.DAT MGBADPCM.DAT MGABMBEX.UZE
+@@ -194,6 +199,7 @@
+ 	@python3 -c "import struct; b=open('MGABMBEX.UZE','rb').read(512); d=struct.unpack_from('<I',b,0x195)[0]; assert d>0, 'MGABMBEX.UZE has no dependency'; print('Final MGABMBEX.UZE dependency:',d,'bytes')"
+ 	@echo 'Built MGABMBEX.UZE: ADPCM-only backend verified; MIDI payload absent.'
+ 	@ls -l MGABMBEX.UZE
++	@if [ "$(KEEP_MAP_UZES)" != "1" ]; then rm -f $(ADPCM_MAP_UZES); echo 'Removed temporary MBXMAP0..21.UZE records; MGABMBEX.UZE is self-contained.'; fi
+ 
+ bundle-adpcm4:
+ 	@rm -f MB4ADPCM.DAT MGB4ADPC.DAT MGABMB4X.UZE
+@@ -213,6 +219,7 @@
+ 	@test -s MGABMB4X.UZE || { echo 'ERROR: final MGABMB4X.UZE was not created'; exit 1; }
+ 	@echo 'Built MGABMB4X.UZE: experimental 4-bit music / 2-bit SFX edition.'
+ 	@ls -l MGABMB4X.UZE
++	@if [ "$(KEEP_MAP_UZES)" != "1" ]; then rm -f $(ADPCM4_MAP_UZES); echo 'Removed temporary MB4MAP0..21.UZE records; MGABMB4X.UZE is self-contained.'; fi
+ 
+ single: $(TARGET) MegaBomber.hex MegaBomber.lss $(UZE_TARGET) size
+ 
+@@ -221,7 +228,12 @@
+ SD_AUDIO_ASSETS = $(if $(filter 1,$(ADPCM)),,MUSIC.DAT)
+ sdassets: $(SD_AUDIO_ASSETS) TROPHY.DAT $(PREVIEW_DATS) $(PREVIEW_PNGS)
+ 
+-# Build twenty-two map UZEs; MAP0 is the parent and MAP1..21 form the dependency.
++# Build twenty-two temporary map UZEs.  Each contains a 512-byte UZE header
++# plus a program image of at most 60 KiB; build_uze_bundle.py pads every record
++# to exactly 61,952 bytes (121 sectors).  MAP0 becomes the parent/top-level
++# record and MAP1..21 are concatenated immediately behind it in the final UZE.
++# Release targets remove these temporary files after verification unless
++# KEEP_MAP_UZES=1; the `maps` target itself deliberately retains them.
+ # Objects must be rebuilt between MAP values because MAP is a compile-time
+ # option. clean-map removes only the current map's build products/UZE, leaving
+ # already-completed MBRMAPn/MBXMAPn UZE files intact until the full set is finished.
+diff -ruN '--exclude=default/*.o' '--exclude=default/*.elf' '--exclude=default/*.hex' '--exclude=default/*.lss' '--exclude=default/*.map' mb227/MegaBomber/tools/validate_pass228_single_composite_release.py mb228_bundlecleanup/tools/validate_pass228_single_composite_release.py
+--- mb227/MegaBomber/tools/validate_pass228_single_composite_release.py	1970-01-01 00:00:00.000000000 +0000
++++ mb228_bundlecleanup/tools/validate_pass228_single_composite_release.py	2026-09-23 06:59:08.835696192 +0000
+@@ -0,0 +1,24 @@
++#!/usr/bin/env python3
++from pathlib import Path
++R=Path(__file__).resolve().parents[1]
++mk=(R/'default'/'Makefile').read_text()
++b=(R/'bundle.h').read_text()
++boot=(R/'bootfs.c').read_text()
++bh=(R/'bootfs.h').read_text()
++script=(R/'tools'/'build_uze_bundle.py').read_text()
++assert 'KEEP_MAP_UZES ?= 0' in mk
++assert "rm -f $(MIDI_MAP_UZES)" in mk
++assert "rm -f $(ADPCM_MAP_UZES)" in mk
++assert "rm -f $(ADPCM4_MAP_UZES)" in mk
++assert 'KEEP_MAP_UZES=1' in mk
++assert '#define MB_BUNDLE_ROM_PAYLOAD_BYTES  61440UL' in b
++assert '#define MB_BUNDLE_ROM_HEADER_BYTES     512U' in b
++assert '#define MB_BUNDLE_ROM_SECTORS        121U' in b
++assert 'sector=(u16)target_map*MB_BUNDLE_ROM_SECTORS;' in boot
++assert 'N * 61,952 bytes' in bh
++assert 'ROM_BYTES = 512 + 61440' in script and 'ROM_SECTORS = ROM_BYTES // SECTOR' in script
++assert 121*512 == 512+61440 == 61952
++assert 22*61952 == 1362944
++print('PASS: MegaBomber map record = 512-byte UZE header + 60 KiB padded program = 61,952 bytes / 121 sectors')
++print('PASS: map N is directly bootable at outer-UZE sector 121*N')
++print('PASS: release targets prune temporary map UZEs; KEEP_MAP_UZES=1 preserves them for development')

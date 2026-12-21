@@ -1,0 +1,6 @@
+PASS 314
+- Replaced data/previews/preview26.png and preview28.png with the user-supplied updated artwork.
+- Quantized both images to the exact Uzebox BBGGGRRR palette required by tools/build_preview.py.
+- preview26.png: 24 palette colors, 20 unique 8x8 tiles, PREV26.DAT 1484 bytes.
+- preview28.png: 26 palette colors, 19 unique 8x8 tiles, PREV28.DAT 1420 bytes.
+- No gameplay/runtime changes.

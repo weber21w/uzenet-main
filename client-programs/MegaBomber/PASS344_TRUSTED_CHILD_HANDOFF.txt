@@ -1,0 +1,30 @@
+MegaBomber pass344 - trusted child handoff / minimal SPI attach
+
+The release is one self-contained bundle: a title/INTRO ROM followed by all 29
+child gameplay records and their persistent SPI-RAM data.  INTRO remains the
+only cold owner.  It initializes SD/FAT, destructively sizes SPI RAM once, loads
+the cache, and verifies the loaded assets/audio before any gameplay record runs.
+
+Child ROM changes:
+- Resume handoff shrinks from 15 bytes to 9 bytes.
+- Removed the four-byte MBRS mailbox signature and XOR checksum.
+- Removed inherited SPI-bank count from the mailbox.
+- Bit 0x20 of the target byte is now the one-shot VALID bit; maps use 5 bits
+  (0..28), leaving 0x40 SETUP and 0x80 FRONTEND unchanged.
+- Children no longer probe preview/audio signatures after a ROM switch.
+- Children no longer call BootFsSpiRamBanks() or re-check 4 MiB capacity.
+- Child ADPCM startup reconstructs the known-resident MENU/GAME cache flags and
+  keeps only the current-theme bit from the handoff.
+- Saved Bootloader5 FAT geometry is restored directly; its redundant SPI-RAM
+  magic/checksum and child recovery path are removed.
+- The MB4BITEX per-game-ROM signature/runtime self-check is removed.  The build
+  already chooses the ADPCM4 object set and the final dependency is assembled
+  from those exact child records.
+
+The one-byte VALID target marker is not a version signature.  It exists only so
+cold title startup and a direct/invalid child boot can distinguish "no one-shot
+handoff" from a real chainload.  BootFsResumeRead consumes it immediately.
+
+INTRO still keeps the checks that matter at the trust boundary: Bootloader5,
+SPI-RAM sizing, common asset verification, ADPCM header verification, and
+COMMON/MENU/GAME end checks during the cold preload.

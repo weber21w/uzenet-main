@@ -1,0 +1,38 @@
+MegaBomber pass25 - distinct music flow and final match winner zoom
+
+Music flow
+- Cold boot/title/setup/level-select now use a dedicated looping MENU song rather than STAGE.DAT.
+- Level confirmation still interrupts the menu loop and plays the existing non-looping pregame cue.
+- StartMatch() now always starts STAGE_SONG_OFFSET from the beginning for every round.
+- The trophy/result display starts a dedicated non-looping TROPHY cue.
+- Returning to the title after a completed match restarts the menu loop.
+- A failed map-ROM chainload now restores the menu loop rather than the level song.
+
+External MUSIC.DAT
+- MENU:    932 bytes, looping synth arrangement inspired by 04 Pre-Battle Preparations.flac.
+- PREGAME: 552 bytes, existing non-looping Ready for Battle cue.
+- TROPHY:  292 bytes, non-looping synth fanfare inspired by 11 Trophy.flac.
+- STAGE:  5318 bytes, preserved byte-for-byte from STAGE.DAT.
+- Total: 7094 bytes; PREVIEW_SPI_BASE remains 0x2000 (8192), leaving 1098 bytes headroom.
+
+Final match victory screen
+- When any player reaches the configured match-win count (default 3), the result/trophy screen is followed by a dedicated short match-winner screen.
+- The final trophy screen auto-advances after 360 frames (~6 s), or may be advanced earlier with Start.
+- The match-winner screen uses VICTORY_0 from the existing GameSprites data; no duplicate bitmap is stored in flash.
+- VICTORY_0's visible 14x23-pixel bounding box is decoded once into unused ram_tiles[] storage.
+- RAM tiles 0..8 are filled once with the winner Bomberman's nine visible palette colors.
+- Each source pixel is represented by one 8x8 RAM tile. The pixels interpolate from screen center to their final x=8..21, y=0..22 positions over eight steps, creating the block-pixel zoom.
+- The final giant winner is held for ~2 s (Start/A can shorten the hold), then fades to the main menu.
+- No new .bss is allocated for the effect; ram_tiles[] is reused only on this screen.
+- In team matches, if multiple teammates reach the threshold together, the first matching player index supplies the displayed Bomberman color.
+
+Validation
+- MAP=0..3 host syntax checks pass with the pass24 kernel trim flags.
+- musicstream.c, previewstream.c, and uzeboxSoundEngine.c syntax checks pass; only the existing host pointer-width warnings remain in the sound engine.
+- MENU stream completes two simulated loops without leaving its song range.
+- PREGAME reaches end-of-track at frame 270.
+- TROPHY reaches end-of-track at frame 345 (~5.75 s).
+- MUSIC.DAT[STAGE_SONG_OFFSET:] exactly equals STAGE.DAT.
+- PNG graphics regeneration/source audit passes.
+- Bot chain-reaction validator passes.
+- Default Makefile still dry-runs all four MBMAP0.UZE .. MBMAP3.UZE packrom operations.

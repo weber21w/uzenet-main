@@ -1,0 +1,20 @@
+PASS 340 - BOT SERVICE OUTLINE / FLASH MARGIN
+
+Continue the pass339 inline audit without trading away the fixed-budget route planner.
+
+Two generic bot helpers are now explicitly outlined:
+
+  * BotMapAligned() - used from planner service, bomb danger stamping, and several
+    gameplay boundary checks.  The origin/span/parity test is not part of the
+    13-step route expansion, so keeping one copy avoids repeated code.
+
+  * BotCellFlags() - the fully general service/boundary cell query.  The hot
+    planner already has the specialized BotPlanCellFlags(), so there is no need
+    to duplicate the slower generic query at each caller.
+
+The small inner-loop primitives (BotFieldIndex, BotBitMask, BotIndexStep,
+BotDangerAt, BotPlanCellFlags, GetMapTile, IsWall/IsBlock, etc.) remain inline.
+The MAP4 minecart one-call helpers are also left to -Os/LTO because forcibly
+outlining a function with a single call site does not inherently save flash.
+
+This pass is intended to add ROM margin without changing gameplay or AI policy.

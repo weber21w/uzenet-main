@@ -1,0 +1,347 @@
+.segment	"CHR_TITLE_DATA"
+
+	.export	chr_title_obj
+chr_title_obj:
+	.incbin	"./title_obj/tile_00.bin"
+	.incbin	"./title_obj/tile_01.bin"
+; ----------------
+	.export	chr_title_obj_star
+chr_title_obj_star:
+	.incbin	"./title_obj/tile_02.bin"
+	.incbin	"./title_obj/tile_03.bin"
+	.incbin	"./title_obj/tile_04.bin"
+	.incbin	"./title_obj/tile_05.bin"
+	.incbin	"./title_obj/tile_06.bin"
+	.incbin	"./title_obj/tile_07.bin"
+	.incbin	"./title_obj/tile_08.bin"
+; ----------------
+	.export	chr_title_obj_fist_right
+chr_title_obj_fist_right:
+	.incbin	"./title_obj/tile_09.bin"
+	.incbin	"./title_obj/tile_0A.bin"
+	.incbin	"./title_obj/tile_0B.bin"
+	.incbin	"./title_obj/tile_0C.bin"
+; ----------------
+	.incbin	"./title_obj/tile_0D.bin"
+
+	.export	chr_title_obj_cursor
+chr_title_obj_cursor:
+	.incbin	"./title_obj/tile_0E.bin"
+	.incbin	"./title_obj/tile_0F.bin"
+; ----------------
+	.incbin	"./title_obj/tile_10.bin"
+	.incbin	"./title_obj/tile_11.bin"
+; ----------------
+	.export	chr_title_obj_txt
+chr_title_obj_txt:
+	.incbin	"./title_obj/tile_12.bin"
+	.incbin	"./title_obj/tile_13.bin"
+	.incbin	"./title_obj/tile_14.bin"
+	.incbin	"./title_obj/tile_15.bin"
+	.incbin	"./title_obj/tile_16.bin"
+	.incbin	"./title_obj/tile_17.bin"
+	.incbin	"./title_obj/tile_18.bin"
+; ----------------
+	.export	chr_title_obj_qmark
+chr_title_obj_qmark:
+	.incbin	"./title_obj/tile_19.bin"
+	.incbin	"./title_obj/tile_1A.bin"
+	.incbin	"./title_obj/tile_1B.bin"
+	.incbin	"./title_obj/tile_1C.bin"
+	.incbin	"./title_obj/tile_1D.bin"
+	.incbin	"./title_obj/tile_1E.bin"
+	.incbin	"./title_obj/tile_1F.bin"
+	.incbin	"./title_obj/tile_20.bin"
+	.incbin	"./title_obj/tile_21.bin"
+; ----------------
+	.incbin	"./title_obj/tile_22.bin"
+	.incbin	"./title_obj/tile_23.bin"
+; ----------------
+	.export	chr_title_obj_player_eyes_c
+chr_title_obj_player_eyes_c:
+	.incbin	"./title_obj/tile_24.bin"
+	.incbin	"./title_obj/tile_25.bin"
+	.incbin	"./title_obj/tile_26.bin"
+	.incbin	"./title_obj/tile_27.bin"
+; ----------------
+	.incbin	"./title_obj/tile_28.bin"
+	.incbin	"./title_obj/tile_29.bin"
+	.incbin	"./title_obj/tile_2A.bin"
+	.incbin	"./title_obj/tile_2B.bin"
+	.incbin	"./title_obj/tile_2C.bin"
+	.incbin	"./title_obj/tile_2D.bin"
+; ----------------
+	.export	chr_title_obj_pants
+chr_title_obj_pants:
+	.incbin	"./title_obj/tile_2E.bin"
+	.incbin	"./title_obj/tile_2F.bin"
+	.incbin	"./title_obj/tile_30.bin"
+	.incbin	"./title_obj/tile_31.bin"
+	.incbin	"./title_obj/tile_32.bin"
+; ----------------
+	.export	chr_title_obj_fist_edge
+chr_title_obj_fist_edge:
+	.incbin	"./title_obj/tile_33.bin"
+	.incbin	"./title_obj/tile_34.bin"
+	.incbin	"./title_obj/tile_35.bin"
+; ----------------
+	.incbin	"./title_obj/tile_36.bin"
+	.incbin	"./title_obj/tile_37.bin"
+	.incbin	"./title_obj/tile_38.bin"
+	.incbin	"./title_obj/tile_39.bin"
+; ----------------
+	.export	chr_title_obj_fist_left
+chr_title_obj_fist_left:
+	.incbin	"./title_obj/tile_3A.bin"
+	.incbin	"./title_obj/tile_3B.bin"
+	.incbin	"./title_obj/tile_3C.bin"
+	.incbin	"./title_obj/tile_3D.bin"
+	.incbin	"./title_obj/tile_3E.bin"
+	.incbin	"./title_obj/tile_3F.bin"
+
+	.incbin	"./title_obj/tile_40.bin"
+	.incbin	"./title_obj/tile_41.bin"
+	.incbin	"./title_obj/tile_42.bin"
+	.incbin	"./title_obj/tile_43.bin"
+	.incbin	"./title_obj/tile_44.bin"
+	.incbin	"./title_obj/tile_45.bin"
+	.incbin	"./title_obj/tile_46.bin"
+	.incbin	"./title_obj/tile_47.bin"
+	.incbin	"./title_obj/tile_48.bin"
+	.incbin	"./title_obj/tile_49.bin"
+	.incbin	"./title_obj/tile_4A.bin"
+	.incbin	"./title_obj/tile_4B.bin"
+	.incbin	"./title_obj/tile_4C.bin"
+	.incbin	"./title_obj/tile_4D.bin"
+	.incbin	"./title_obj/tile_4E.bin"
+	.incbin	"./title_obj/tile_4F.bin"
+	.incbin	"./title_obj/tile_50.bin"
+	.incbin	"./title_obj/tile_51.bin"
+	.incbin	"./title_obj/tile_52.bin"
+	.incbin	"./title_obj/tile_53.bin"
+	.incbin	"./title_obj/tile_54.bin"
+	.incbin	"./title_obj/tile_55.bin"
+	.incbin	"./title_obj/tile_56.bin"
+	.incbin	"./title_obj/tile_57.bin"
+	.incbin	"./title_obj/tile_58.bin"
+	.incbin	"./title_obj/tile_59.bin"
+	.incbin	"./title_obj/tile_5A.bin"
+	.incbin	"./title_obj/tile_5B.bin"
+	.incbin	"./title_obj/tile_5C.bin"
+	.incbin	"./title_obj/tile_5D.bin"
+	.incbin	"./title_obj/tile_5E.bin"
+	.incbin	"./title_obj/tile_5F.bin"
+; ----------------
+	.export	chr_title_obj_kitajima_a
+chr_title_obj_kitajima_a:
+	.incbin	"./title_obj/tile_60.bin"
+	.incbin	"./title_obj/tile_61.bin"
+	.incbin	"./title_obj/tile_62.bin"
+	.incbin	"./title_obj/tile_63.bin"
+	.incbin	"./title_obj/tile_64.bin"
+	.incbin	"./title_obj/tile_65.bin"
+; ----------------
+	.incbin	"./title_obj/tile_66.bin"
+; ----------------
+	.export	chr_title_obj_box_corner_nw
+chr_title_obj_box_corner_nw:
+	.incbin	"./title_obj/tile_67.bin"
+; ----------------
+	.incbin	"./title_obj/tile_68.bin"
+	.incbin	"./title_obj/tile_69.bin"
+	.incbin	"./title_obj/tile_6A.bin"
+	.incbin	"./title_obj/tile_6B.bin"
+	.incbin	"./title_obj/tile_6C.bin"
+	.incbin	"./title_obj/tile_6D.bin"
+	.incbin	"./title_obj/tile_6E.bin"
+	.incbin	"./title_obj/tile_6F.bin"
+; ----------------
+	.export	chr_title_obj_kitajima_b
+chr_title_obj_kitajima_b:
+	.incbin	"./title_obj/tile_70.bin"
+	.incbin	"./title_obj/tile_71.bin"
+	.incbin	"./title_obj/tile_72.bin"
+	.incbin	"./title_obj/tile_73.bin"
+	.incbin	"./title_obj/tile_74.bin"
+	.incbin	"./title_obj/tile_75.bin"
+; ----------------
+	.export	chr_title_obj_ball_a
+chr_title_obj_ball_a:
+	.incbin	"./title_obj/tile_76.bin"
+	.incbin	"./title_obj/tile_77.bin"
+	.incbin	"./title_obj/tile_78.bin"
+	.incbin	"./title_obj/tile_79.bin"
+	.incbin	"./title_obj/tile_7A.bin"
+	.incbin	"./title_obj/tile_7B.bin"
+	.incbin	"./title_obj/tile_7C.bin"
+	.incbin	"./title_obj/tile_7D.bin"
+; ----------------
+	.incbin	"./title_obj/tile_7E.bin"
+	.incbin	"./title_obj/tile_7F.bin"
+; ----------------
+	.export	chr_title_obj_kitajima_c
+chr_title_obj_kitajima_c:
+	.incbin	"./title_obj/tile_80.bin"
+	.incbin	"./title_obj/tile_81.bin"
+	.incbin	"./title_obj/tile_82.bin"
+	.incbin	"./title_obj/tile_83.bin"
+	.incbin	"./title_obj/tile_84.bin"
+	.incbin	"./title_obj/tile_85.bin"
+; ----------------
+	.export	chr_title_obj_ball_b
+chr_title_obj_ball_b:
+	.incbin	"./title_obj/tile_86.bin"
+	.incbin	"./title_obj/tile_87.bin"
+	.incbin	"./title_obj/tile_88.bin"
+	.incbin	"./title_obj/tile_89.bin"
+	.incbin	"./title_obj/tile_8A.bin"
+	.incbin	"./title_obj/tile_8B.bin"
+	.incbin	"./title_obj/tile_8C.bin"
+	.incbin	"./title_obj/tile_8D.bin"
+; ----------------
+	.incbin	"./title_obj/tile_8E.bin"
+	.incbin	"./title_obj/tile_8F.bin"
+; ----------------
+	.export	chr_title_obj_kitajima_d
+chr_title_obj_kitajima_d:
+	.incbin	"./title_obj/tile_90.bin"
+	.incbin	"./title_obj/tile_91.bin"
+	.incbin	"./title_obj/tile_92.bin"
+	.incbin	"./title_obj/tile_93.bin"
+	.incbin	"./title_obj/tile_94.bin"
+	.incbin	"./title_obj/tile_95.bin"
+	.incbin	"./title_obj/tile_96.bin"
+	.incbin	"./title_obj/tile_97.bin"
+	.incbin	"./title_obj/tile_98.bin"
+	.incbin	"./title_obj/tile_99.bin"
+	.incbin	"./title_obj/tile_9A.bin"
+	.incbin	"./title_obj/tile_9B.bin"
+	.incbin	"./title_obj/tile_9C.bin"
+	.incbin	"./title_obj/tile_9D.bin"
+	.incbin	"./title_obj/tile_9E.bin"
+	.incbin	"./title_obj/tile_9F.bin"
+; ----------------
+	.export	chr_title_obj_player_a
+chr_title_obj_player_a:
+	.incbin	"./title_obj/tile_A0.bin"
+	.incbin	"./title_obj/tile_A1.bin"
+	.incbin	"./title_obj/tile_A2.bin"
+	.incbin	"./title_obj/tile_A3.bin"
+	.incbin	"./title_obj/tile_A4.bin"
+	.incbin	"./title_obj/tile_A5.bin"
+	.incbin	"./title_obj/tile_A6.bin"
+	.incbin	"./title_obj/tile_A7.bin"
+	.incbin	"./title_obj/tile_A8.bin"
+	.incbin	"./title_obj/tile_A9.bin"
+	.incbin	"./title_obj/tile_AA.bin"
+	.incbin	"./title_obj/tile_AB.bin"
+	.incbin	"./title_obj/tile_AC.bin"
+	.incbin	"./title_obj/tile_AD.bin"
+	.incbin	"./title_obj/tile_AE.bin"
+	.incbin	"./title_obj/tile_AF.bin"
+	.incbin	"./title_obj/tile_B0.bin"
+	.incbin	"./title_obj/tile_B1.bin"
+	.incbin	"./title_obj/tile_B2.bin"
+	.incbin	"./title_obj/tile_B3.bin"
+	.incbin	"./title_obj/tile_B4.bin"
+	.incbin	"./title_obj/tile_B5.bin"
+	.incbin	"./title_obj/tile_B6.bin"
+	.incbin	"./title_obj/tile_B7.bin"
+	.incbin	"./title_obj/tile_B8.bin"
+	.incbin	"./title_obj/tile_B9.bin"
+	.incbin	"./title_obj/tile_BA.bin"
+	.incbin	"./title_obj/tile_BB.bin"
+	.incbin	"./title_obj/tile_BC.bin"
+	.incbin	"./title_obj/tile_BD.bin"
+	.incbin	"./title_obj/tile_BE.bin"
+	.incbin	"./title_obj/tile_BF.bin"
+; ----------------
+	.export	chr_title_obj_kitajima_e
+chr_title_obj_kitajima_e:
+	.incbin	"./title_obj/tile_C0.bin"
+	.incbin	"./title_obj/tile_C1.bin"
+	.incbin	"./title_obj/tile_C2.bin"
+	.incbin	"./title_obj/tile_C3.bin"
+	.incbin	"./title_obj/tile_C4.bin"
+	.incbin	"./title_obj/tile_C5.bin"
+	.incbin	"./title_obj/tile_C6.bin"
+	.incbin	"./title_obj/tile_C7.bin"
+	.incbin	"./title_obj/tile_C8.bin"
+	.incbin	"./title_obj/tile_C9.bin"
+	.incbin	"./title_obj/tile_CA.bin"
+; ----------------
+	.export	chr_title_obj_player_b
+chr_title_obj_player_b:
+	.incbin	"./title_obj/tile_CB.bin"
+	.incbin	"./title_obj/tile_CC.bin"
+; ----------------
+	.export	chr_title_obj_kitajima_f
+chr_title_obj_kitajima_f:
+	.incbin	"./title_obj/tile_CD.bin"
+	.incbin	"./title_obj/tile_CE.bin"
+	.incbin	"./title_obj/tile_CF.bin"
+	.incbin	"./title_obj/tile_D0.bin"
+	.incbin	"./title_obj/tile_D1.bin"
+	.incbin	"./title_obj/tile_D2.bin"
+	.incbin	"./title_obj/tile_D3.bin"
+	.incbin	"./title_obj/tile_D4.bin"
+	.incbin	"./title_obj/tile_D5.bin"
+	.incbin	"./title_obj/tile_D6.bin"
+	.incbin	"./title_obj/tile_D7.bin"
+	.incbin	"./title_obj/tile_D8.bin"
+; ----------------
+	.export	chr_title_obj_dust
+chr_title_obj_dust:
+	.incbin	"./title_obj/tile_D9.bin"
+; ----------------
+	.export	chr_title_obj_sidestepper_a
+chr_title_obj_sidestepper_a:
+	.incbin	"./title_obj/tile_DA.bin"
+	.incbin	"./title_obj/tile_DB.bin"
+	.incbin	"./title_obj/tile_DC.bin"
+	.incbin	"./title_obj/tile_DD.bin"
+	.incbin	"./title_obj/tile_DE.bin"
+	.incbin	"./title_obj/tile_DF.bin"
+; ----------------
+	.export	chr_title_obj_kitajima_g
+chr_title_obj_kitajima_g:
+	.incbin	"./title_obj/tile_E0.bin"
+	.incbin	"./title_obj/tile_E1.bin"
+	.incbin	"./title_obj/tile_E2.bin"
+	.incbin	"./title_obj/tile_E3.bin"
+	.incbin	"./title_obj/tile_E4.bin"
+	.incbin	"./title_obj/tile_E5.bin"
+	.incbin	"./title_obj/tile_E6.bin"
+	.incbin	"./title_obj/tile_E7.bin"
+	.incbin	"./title_obj/tile_E8.bin"
+; ----------------
+	.incbin	"./title_obj/tile_E9.bin"
+; ----------------
+	.export	chr_title_obj_sidestepper_b
+chr_title_obj_sidestepper_b:
+	.incbin	"./title_obj/tile_EA.bin"
+	.incbin	"./title_obj/tile_EB.bin"
+	.incbin	"./title_obj/tile_EC.bin"
+	.incbin	"./title_obj/tile_ED.bin"
+	.incbin	"./title_obj/tile_EE.bin"
+	.incbin	"./title_obj/tile_EF.bin"
+; ----------------
+	.export	chr_title_obj_kitajima_h
+chr_title_obj_kitajima_h:
+	.incbin	"./title_obj/tile_F0.bin"
+	.incbin	"./title_obj/tile_F1.bin"
+	.incbin	"./title_obj/tile_F2.bin"
+	.incbin	"./title_obj/tile_F3.bin"
+	.incbin	"./title_obj/tile_F4.bin"
+	.incbin	"./title_obj/tile_F5.bin"
+	.incbin	"./title_obj/tile_F6.bin"
+	.incbin	"./title_obj/tile_F7.bin"
+	.incbin	"./title_obj/tile_F8.bin"
+	.incbin	"./title_obj/tile_F9.bin"
+	.incbin	"./title_obj/tile_FA.bin"
+	.incbin	"./title_obj/tile_FB.bin"
+; ----------------
+	.incbin	"./title_obj/tile_FC.bin"
+	.incbin	"./title_obj/tile_FD.bin"
+	.incbin	"./title_obj/tile_FE.bin"
+	.incbin	"./title_obj/tile_FF.bin"

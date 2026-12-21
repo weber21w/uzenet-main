@@ -1,0 +1,28 @@
+MegaBomber pass128 - carried-bomb ROM trim
+
+The pass127 behavior is retained, but its carry implementation was too costly
+for the 60K EX records: the user's avr-gcc build put MAP0 at 61432/61440 and
+MAP1 at 61468/61440.
+
+ROM reductions:
+- GetCarriedBomb() is now one explicitly out-of-line helper. The previous
+  forced inline duplicated the MAX_BOMBS scan at input, logic and render call
+  sites under LTO.
+- While carrying, player_state is assigned directly to the selected facing
+  direction instead of clearing seven state bits and ORing the direction back.
+  DYING/STUNNED/animation states are already handled before this path.
+- GrabBomb() similarly assigns the preserved facing direction directly.
+- The bomb above the carrier now uses the already-linked DrawSpriteTile() and
+  logical BOMBSTARTFRAME records instead of four separate PutSprite() calls and
+  duplicated tile-index arithmetic. The three fuse frames remain live.
+- Top-edge wrapping is preserved: the logical bomb frame's empty first row is
+  placed at y=248 when necessary, making its two visible rows appear at 0/8.
+
+No audio code, SPI layout, throw-grid behavior, or carry control behavior was
+changed in this pass.
+
+Additional parent-ROM trim:
+- Removed the temporary detected-bank-count display/accessor. spiram=16 now
+  correctly requests the 2 MiB device, while the runtime still independently
+  verifies >=32 64K units before high-address loads. The readable NEED 2MB
+  SPI RAM fault remains.

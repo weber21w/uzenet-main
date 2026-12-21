@@ -1,0 +1,97 @@
+{
+  "scope": "Fixed-scale gameplay for the current 13-fighter Slash roster; Bust and intentionally removed fighters excluded",
+  "complete": false,
+  "packaging": "One padded SAMSHO4.UZE with PackRom dependency payload",
+  "requirements": [
+    "Keep scanout interrupts enabled and HSYNC uniform",
+    "Retain optimized assembly renderer and sector loader",
+    "Use executed arcade ROM evidence"
+  ],
+  "work": [
+    {
+      "area": "Flash capacity",
+      "status": "implemented and validated",
+      "detail": "Move 5,460 trajectory bytes from flash into preloaded fighter banks; verify every jump tick"
+    },
+    {
+      "area": "Universal overhead and directional kicks",
+      "status": "implemented and validated",
+      "detail": "All 13 fighters captured, including actual stand/crouch guard outcomes; shared multi-hit action player and ROM sound timelines"
+    },
+    {
+      "area": "SPI sprite capacity and music cuts",
+      "status": "implemented and validated",
+      "detail": "Omit transparent body-row margins using existing clipped blitter; retain effect rows and original music capture endpoints"
+    },
+    {
+      "area": "Push/pull guard breaks",
+      "status": "implemented and validated",
+      "detail": "All 13 fighters: paired push/pull animations, all 169 executed ROM ranges, live startup direction and escape checks, missed-grab recovery, held/released movement, stagger/turn timing, zero damage and actor-specific sound; both controller sides and facings"
+    },
+    {
+      "area": "Quick and moving recovery",
+      "status": "implemented and validated",
+      "detail": "Both downed orientations across all 13 fighters; ROM velocity, queued tap windows and landing turns; own costume palettes; preserve per-move landing motion and repair retained face-down reactions"
+    },
+    {
+      "area": "Downed healing and recovery vulnerability",
+      "status": "implemented and validated",
+      "detail": "All 13 Slash fighters, both downed orientations: one HP per new button press, ROM healing budget/release timing/roll lock/cap, original slower get-ups and green LIFE UP actor; per-frame melee/projectile/down-target masks; conditional, cancellable live-facing turns. CPU recovery choices now use original fighter/personality/clock/HP tables for the normal MVS initial-rank profile; see AI limitations below."
+    },
+    {
+      "area": "Guard and contact rules",
+      "status": "partial",
+      "detail": "Universal guard heights and recovery contact masks imported; remaining guard stop, chip, rebound, pushback, re-hit, other invulnerability, cancel and trade rules pending."
+    },
+    {
+      "area": "Down attacks",
+      "status": "implemented and validated",
+      "detail": "Grounded and leaping pursuits for all 13 Slash fighters: original input conditions, 114-unit grounded range, 84-unit latched leap aim, banked ballistic curves, original animations/hitboxes/damage and air/landing samples, both prone hurt orientations, existing get-up timer, queued healing and 21-field missed-leap wait. Starting Y uses whole-unit port jump points and a captured fractional seed; arcade random subpixel variation is not simulated."
+    },
+    {
+      "area": "CD combos and cancels",
+      "status": "pending"
+    },
+    {
+      "area": "Deflection, catches and weapon states",
+      "status": "pending"
+    },
+    {
+      "area": "Rage Explosion, Link Slashes and Fatal Flash",
+      "status": "pending"
+    },
+    {
+      "area": "Projectiles, reflection and auxiliary actors",
+      "status": "pending"
+    },
+    {
+      "area": "Grabs and branching special scripts",
+      "status": "pending"
+    },
+    {
+      "area": "Remaining Slash moves and Rage attacks",
+      "status": "pending",
+      "inventory": "build/samsho4/slash-move-audit.json"
+    },
+    {
+      "area": "Per-defender reactions",
+      "status": "partial",
+      "detail": "Haohmaru/Genjuro rising attacks covered from per-defender arcade captures. Other specials that knock down use, per victim, its own fall clip closest to the mirror match (the arcade knockdown follows the attack, not the victim); ground normals choose likewise. Other moves retain generic mixed reactions"
+    },
+    {
+      "area": "Arcade CPU and boss decisions",
+      "status": "partial",
+      "detail": "All 13 fighters use executed ROM wait, quick-rise, roll and healing recovery scripts, both personality seeds, clock/relative-HP/own-HP moods and weighted default MVS initial-rank choices. Adaptive rank, Rage/unarmed mood flags, opponent-action overrides, the broader fighting AI and boss decisions remain pending; the port retains its deterministic RNG."
+    },
+    {
+      "area": "SINGLE time/rival branches and round rules",
+      "status": "partial"
+    },
+    {
+      "area": "Physical console and television validation",
+      "status": "pending"
+    }
+  ],
+  "latest_validated_rom": "5530bbc57990bde404e1098a1eb8cf7d086f5ce7d202ad6e02d32c1199795e52",
+  "checkpoint": "/home/datastream/dev/uzebox-master/demos/SamuraiShodown4/build/samsho4-leaping/fighter-export.checkpoint.pkl"
+}

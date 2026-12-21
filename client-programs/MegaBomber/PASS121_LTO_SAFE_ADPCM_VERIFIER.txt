@@ -1,0 +1,19 @@
+MegaBomber pass 121 - LTO-safe ADPCM release verification
+==========================================================
+
+The pass119/pass120 EX build uses -flto for application/audio translation units.
+With LTO, MbAdpcmInit() is called only from EngineInit() and can be fully inlined;
+avr-nm therefore does not have to expose a final ELF symbol named MbAdpcmInit.
+The old verifier treated that legal optimization as a missing backend and stopped
+before MGBADPCM.DAT / MGABMBEX.UZE packaging.
+
+Changes:
+- Do not require a final ELF symbol named MbAdpcmInit.
+- verify-adpcm-objects now positively requires both ADPCM backend objects and
+  still rejects every stock MIDI audio object.
+- The final ELF is checked for the literal MBEXADPC build signature, which is
+  marked __attribute__((used)) so LTO cannot discard it.
+- The existing final-ELF stock MIDI/wavetable symbol blacklist is unchanged.
+
+No runtime/audio/video code path is changed by this pass except retaining the
+8-byte edition signature.  The pass120 kernel-startup no-LTO split is retained.

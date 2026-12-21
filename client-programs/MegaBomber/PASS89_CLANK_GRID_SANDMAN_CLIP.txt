@@ -1,0 +1,17 @@
+MegaBomber pass 89 - CLANK hard-grid cleanup + exact SANDMAN clipping
+
+CLANK CLANK
+- Removed eight hard blocks that were outside the normal staggered hard-block
+  lattice. Existing intentional hard-wall omissions around the seesaws are left
+  alone; this pass only removes off-grid extras.
+- Added validation that every W in MAP9 has odd map X and odd map Y.
+
+SANDMAN
+- Reworked portal sink/rise culling around the exact 16-pixel portal plane.
+- Bottom two player sprites disappear as soon as sinking moves them 1 pixel
+  below the portal.
+- Middle two disappear at 9 pixels.
+- Top/head pair disappears at 17 pixels, before it can extend beneath the
+  quicksand swirl.
+- Rise applies the same thresholds in reverse, so the player emerges cleanly
+  from inside the portal rather than drawing underneath it.

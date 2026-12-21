@@ -1,0 +1,22 @@
+MegaBomber pass246 - audio data + code compaction
+
+Audio data
+- TELEPORT2 (10.45 s) and SB5_81 had zero live gameplay call sites. Their source
+  WAVs remain archived in data/sfx, but they are no longer encoded/resident.
+- SFX/voice edge trimming retains only 16 near-center tail samples (~1.05 ms)
+  instead of a blanket 20 ms. Offline decode validation requires the final 8
+  decoded samples to remain within +/-2 of DAC center.
+- title.flac is still a one-shot, but its ~2.94 s near-digital trailing silence
+  is now removed; the normal 20 ms music settling tail remains.
+- Cache signatures are bumped because resident offsets changed.
+
+Code compaction
+- Setup stores team selection in its native packed byte instead of four bytes.
+- Left/right setup adjustment shares one tree rather than duplicate branches.
+- playerslots is committed/defaulted as the native packed byte; obsolete SetSlot
+  variable-shift helper is removed.
+- UzeNet four-seat mask scans use destructive shifts instead of variable 1<<i.
+- Title glyph list is stored once rather than duplicated in two functions.
+- Preview stage-name scratch pointer is computed once.
+
+No graphics or gameplay features are removed.

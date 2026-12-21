@@ -1,0 +1,84 @@
+#!/bin/rc
+# bintofdf - apply a Famicom Disk System header to a file (Plan9)
+#
+# Copyright 2026 Matthew Gilmore
+# 
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+#
+# 1. Redistributions of source code must retain the above copyright
+# notice, this list of conditions and the following disclaimer.
+#
+# 2. Redistributions in binary form must reproduce the above
+# copyright notice, this list of conditions and the following
+# disclaimer in the documentation and/or other materials provided
+# with the distribution.
+#
+# 3. Neither the name of the copyright holder nor the names of its
+# contributors may be used to endorse or promote products derived
+# from this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
+# CONTRIBUTORS AS IS AND ANY EXPRESS OR IMPLIED WARRANTIES,
+# INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+# MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+# DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS
+# BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY,
+# OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT
+# OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+# BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+# LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+# (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+# USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+# DAMAGE.
+
+BASE=`{basename $0}
+FILE=$1
+VARS=(`{read})
+CODE_HEX=$VARS(1)
+LOCATION_HEX=$VARS(2)
+
+CODE_HEX=`{echo $CODE_HEX | tr [a-f] [A-F]}
+LOCATION_HEX=`{echo $LOCATION_HEX | tr [a-f] [A-F]}
+
+if (~ $#FILE 0) {
+	echo 'Usage: '$BASE' file'
+	exit 1
+}
+
+# print file block ID, blank file number, provided file code
+awk 'BEGIN { printf "%c%c", 3, 0 }' </dev/null
+echo 'ibase=16;'$CODE_HEX | bc | awk '/.*/ { printf "%c", $0 }'
+
+# print an 8 byte filename
+basename $FILE | awk '/.*/ { printf "%s%c%c%c%c%c%c%c%c", $0, 0, 0, 0, 0, 0, 0, 0, 0 }' | sed 's/^\([^\.]*\)\..*$/\1/g' | dd -bs 1 -count 8 >[2]/dev/null | tr [a-z_] [A-Z\-]
+
+# need a file dest word, output little-endian
+LEFT_BYTE=`{echo $LOCATION_HEX | sed 's/^([0-9A-F][0-9A-F])[0-9A-F][0-9A-F]$/\1/g'}
+RIGHT_BYTE=`{echo $LOCATION_HEX | sed 's/^[0-9A-F][0-9A-F]([0-9A-F][0-9A-F])$/\1/g'}
+echo 'ibase=16;'$RIGHT_BYTE | bc | awk '/.*/ { printf "%c", $0 }'
+echo 'ibase=16;'$LEFT_BYTE | bc | awk '/.*/ { printf "%c", $0 }'
+
+# emit file size word, output little-endian
+SIZE=`{ls -l $FILE | awk '{ print $6 }'}
+LEFT_BYTE=`{echo $SIZE | awk '/.*/ { printf "%.4X", $0 }' | sed 's/^([0-9A-F][0-9A-F])[0-9A-F][0-9A-F]$/\1/g'}
+RIGHT_BYTE=`{echo $SIZE | awk '/.*/ { printf "%.4X", $0 }' | sed 's/^[0-9A-F][0-9A-F]([0-9A-F][0-9A-F])$/\1/g'}
+echo 'ibase=16;'$RIGHT_BYTE | bc | awk '/.*/ { printf "%c", $0 }'
+echo 'ibase=16;'$LEFT_BYTE | bc | awk '/.*/ { printf "%c", $0 }'
+
+# emit file type byte based on dest word:
+LOCATION=`{echo 'ibase=16;'$LOCATION_HEX | bc}
+if ({test $LOCATION -ge 0} && {test $LOCATION -lt 8192}) {
+	awk 'BEGIN { printf "%c", 1 }' </dev/null	# CHR
+}
+if ({test $LOCATION -ge 8192} && {test $LOCATION -lt 12288}) {
+	awk 'BEGIN { printf "%c", 2 }' </dev/null	# BG
+}
+if ({test $LOCATION -ge 12288}) {
+	awk 'BEGIN { printf "%c", 0 }' </dev/null	# PRG
+}
+
+awk 'BEGIN { printf "\004" }' </dev/null	# file blob block
+
+cat $FILE

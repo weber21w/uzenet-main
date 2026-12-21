@@ -1,0 +1,29 @@
+MegaBomber pass146 - persistent complete SPI-RAM cache
+
+Goal
+----
+Pay the SD loading cost only once at cold boot. After that, previews, common
+GUI/title assets, MENU music/SFX and GAME music/SFX remain resident in 2 MiB
+SPI RAM. A Bootloader5 map chainload should require only the unavoidable ROM
+flash; the child must not reread bulk assets/audio before starting the match.
+
+Changes
+-------
+- Cold ADPCM startup now loads MENU and GAME sets, then switches back to MENU.
+- Added a persistent versioned cache manifest at bank0:0x8420, immediately
+  after the saved FAT snapshot and below all mailbox/audio regions.
+- Manifest records layout/version, detected SPI-RAM bank count, residency bits,
+  and 16 probes spread across common assets, MENU ADPCM and GAME ADPCM.
+- Chainload mailbox v5 carries ASSETS + MENU + GAME residency.
+- Child validates the manifest before trusting inherited audio.
+- Valid cache: PreviewStreamInit and MbAdpcmInit perform no SD/FAT payload load;
+  the child simply re-arms the SPI bus/mixer and selects GAME.
+- Invalid cache: all residency is rejected and the pass145 safe fresh-load path
+  rebuilds assets plus both ADPCM sets while the screen is black.
+- FAT reinitialization is deferred until a later operation really needs SD
+  (for example another chainload), so it is not on the successful resume path.
+
+Capacity
+--------
+Current audio end remains 0x17A200 (1,548,800 bytes), leaving 548,352 bytes
+above it on a 2 MiB part. No 4 MiB requirement is introduced.

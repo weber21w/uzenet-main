@@ -1,0 +1,35 @@
+MegaLemmings Pass 85 - AVR LTO call-range fix
+==============================================
+
+Build failure addressed
+-----------------------
+Pass 84 could fail at final AVR link with:
+
+  relocation truncated to fit: R_AVR_13_PCREL against symbol `SpiRamWriteFrom'
+
+The display backing repair introduced two newly reachable C calls to
+SpiRamWriteFrom(). With LTO and the current flash layout, an older AVR toolchain
+can emit/retain an RCALL relocation from the large .text.startup region even
+when spiram.o is outside RCALL's +/-4096-word range.
+
+Fix
+---
+video.c now routes only the two full-frame display backing writes through
+`displaySpiRamWriteRangeSafe()`. The helper is kept in .text.startup beside its
+LTO callers and is naked/noinline/used. It performs a tail `jmp SpiRamWriteFrom`.
+The AVR JMP has full device flash range, while the nearby C-to-helper call stays
+within RCALL range. The arguments are untouched, so SpiRamWriteFrom receives the
+normal ABI register set and its RET returns directly to the original caller.
+
+This does not disable linker relaxation globally and therefore does not disturb
+the existing flash-size savings or the timing-sensitive relaxation guards in
+spiram.s.
+
+Validation
+----------
+PASS: host/run_tests.sh
+PASS: tools/verify_pass85_link_range.py
+PASS: Pass 83/84 hardware-path structural checks updated for the range-safe
+      display wrapper.
+
+AVR binary was not rebuilt here because avr-gcc is unavailable in this runtime.

@@ -1,0 +1,81 @@
+MegaLemmings Pass 62 validation
+===============================
+
+Goal
+----
+Increase source-solution proof coverage without weakening the existing 35-proof
+regression gate or increasing the common SPI physics budgets.
+
+Embedded WATCH proof expansion
+------------------------------
+Pass 62 embeds 37 verified WATCH levels, up from 35 in Pass 61.
+
+Newly discovered proofs:
+  * level 406, "3 Lix 1 Miner": 3/3 saved, one meaningful Miner assignment,
+    replay offset -59.  The public replay contains a later Builder command that
+    is explicitly documented as an impossible replay-verifier timeout dummy;
+    the level has no Builder skill, so that non-gameplay event is not embedded.
+  * level 415, "Off the Grid": 18/20 saved (required 18), Cuber + Exploder,
+    replay offset -65.
+
+Both proofs also solve under pristine Pass 61 physics.  They are therefore
+newly discovered compatibility, not claimed as gains caused by Pass 62 physics.
+
+Physics fidelity retained in Pass 62
+------------------------------------
+1. Platformer planning/collision:
+   * frame-5 first-cycle next-brick planning
+   * loop-boundary subsequent-brick planning
+   * Platformer-specific terrain solidity test
+   * source-phase-aware half-resolution +1/-1 vertical probes
+   * collision abort / natural exhaustion stand-up staging
+
+2. Builder trapped-terrain recovery:
+   * records the source fullyInsideTerrain condition before brick placement
+   * applies the downward correction when the frame-12 bump aborts building
+   * deliberately retains the already replay-proven resident collision
+     projection instead of naively halving every source coordinate
+
+No LemState growth: packed LemState remains 10 bytes.
+
+Measured partial improvements
+-----------------------------
+The Platformer work improves two accepted-but-unsolved public proofs without
+retiming their assignments:
+  * Safety Nets: 7/16 saved in Pass 61 -> 8/16 in Pass 62 (requires 15)
+  * Bumpy Humps: 28/60 saved in Pass 61 -> 29/60 in Pass 62
+These are diagnostics only and are not counted as verified solutions.
+
+Replay corpus tooling
+---------------------
+tools/scan_replay_corpus.py maps replay $FILENAME values back through the Lix
+source ordering and MegaLemmings manifest, sweeps replay offsets with
+host/replay_probe, and emits a compatibility matrix.  It accepts a local Lix
+checkout/data root and a local SimonN/lemforum-replays checkout.
+
+tools/MegaLemmings_pass62_probe_matrix.json records the important manual probes
+from this pass so later physics work can distinguish assignment-target failures
+from accepted-but-wrong simulation outcomes.
+
+Regression results
+------------------
+host/run_tests.sh: PASS
+  * all 37 embedded WATCH proofs play to completion
+  * 469 solo levels decode
+  * link rescue scoring test passes
+  * selector/HUD/timer/hazard/video/SPI regression tests pass
+  * 60 fallers: 32 solid-tile reads
+  * Platformer: 5 solid-tile reads through tick 9; 9 through tick 26
+
+UZRS v1:
+  * 37 verified WATCH levels
+  * payload: 1160 bytes (Pass 61: 1140)
+  * largest stream: 108/808 bytes
+
+AVR build note
+--------------
+The archive-local Makefile intentionally refuses to build outside an Uzebox
+source tree (it requires ../../../kernel/uzeboxVideoEngineCore.s and the
+uzebox/demos placement check).  The host suite, including compilation and full
+solution playback, was run successfully here.  Build the AVR target after
+placing MegaLemmings under the normal uzebox/demos/ tree.

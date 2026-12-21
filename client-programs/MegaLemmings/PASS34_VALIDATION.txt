@@ -1,0 +1,45 @@
+MegaLemmings Pass 34 validation
+=========================
+
+Architecture
+- Fixed fully resident 608x200 world.
+- Zero visual/world SD reads or seeks after Game_WorldLoadPending() completes.
+- Complete gameplay song preloaded to SPI RAM; preload failure disables music instead of SD fallback.
+- 60 lemmings / 240-byte compact render pool retained.
+- 14 assignable Lix skills retained.
+- Torus X/Y and deterministic UART link retained.
+- Expanded resident gadgets retained within accepted map envelope.
+
+Catalog
+- UZLP v12.
+- 469 solo levels + hidden Invertislands = 470 entries.
+- First 396 Pass 25 selector source IDs preserved exactly.
+- 1,880 level streams decode completely.
+- 39 torus solo levels.
+- Max accepted hatches: 30 (Minefield).
+- Max accepted exits: 5 (Solar Eclipse).
+- All accepted maps <=608x200.
+
+SPI RAM
+Bank 1:
+  0000-ED7F  608x200 4bpp visual world (60,800 bytes)
+  ED80-F7A7  complete current song cache (2,600 bytes)
+  F7A8-FFFF  free (2,136 bytes)
+
+Bank 0:
+  0000-0BFF  video repeat framebuffer (3,072 bytes)
+  0C00-475F  solid tiles (15,200 bytes)
+  4760-82BF  steel tiles (15,200 bytes)
+  82C0-F97F  trigger plane (30,400 bytes)
+  F980-FA7F  gadget table (256 bytes)
+  FA80-FDA7  free (808 bytes)
+  FDA8-FFFF  60 full LemState records (600 bytes)
+
+Tests
+PASS: host gameplay/link/torus/gadget suite
+PASS: UZLP v12 resident pack verifier
+PASS: UZMU v1 music verifier
+PASS: Pass 19 video timing verifier
+PASS: Pass 34 no-runtime-visual-SD/static architecture verifier
+
+AVR build/avr-size was not run in the artifact environment because the Uzebox kernel tree/toolchain is not available here.

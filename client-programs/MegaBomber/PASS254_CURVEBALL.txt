@@ -1,0 +1,56 @@
+MegaBomber pass 254 - CURVEBALL
+================================
+
+Adds MAP22 / CURVEBALL as the 23rd selectable arena.
+
+Gameplay
+--------
+- CURVEBALL uses a fixed authored 15x11 arena with 40 permanent redirect arrows.
+- For comparison, MAP9 has 6 arrow cells and MAP19 has 8; the much higher arrow
+  density is CURVEBALL's sole stage gimmick.
+- The authored layout is 180-degree rotationally balanced for the four starts,
+  while the arrow directions remain varied (9 up, 9 down, 11 left, 11 right).
+- A tile-aligned moving/kicked bomb is redirected before collision/movement is
+  evaluated. Kicking a bomb that is already on an arrow also immediately uses
+  that arrow's direction.
+- All active players, including CPU players, begin each round with BOOT/kick.
+- Kick/BOOT does not spawn as a destructible-block powerup on MAP22. Its old
+  probability band is redistributed among speed, fire, bomb and glove so the
+  overall item frequency is unchanged.
+
+Graphics/data
+-------------
+- data/graphics/map22/leveltiles.png is the exact 16x640 user-supplied image.
+  SHA-256: 41f7f717a57f7b8061a43e496e0e38769c089037ab31f146a951dd9b596936f8
+- MAP22 has its own leveltiles.png, map.inc, tileoffsets.inc and generated .inc
+  graphics just like the other arenas.
+- Arrow art is normal flash-backed MapTiles. No arrow graphics use ram_tiles[],
+  and CURVEBALL reserves no RAM tile slots.
+- preview22.png/PREV22.DAT are included. The current preview is only a compact
+  generated schematic and can be replaced later with a hand-authored 112x112
+  preview without touching the stage implementation.
+
+Frontend/bundle
+---------------
+- Map/preview count increases from 22 to 23.
+- CURVEBALL is added to the stage-name table and the level selector wraps using
+  PREVIEW_COUNT rather than the old hard-coded final index.
+- MIDI/ADPCM/ADPCM4/legacy map build lists now include MAP22.
+- The 23rd 1536-byte preview expands the common SPI image to 46080 bytes.
+  BootFS persistent state was therefore moved from 0xB000 to 0xB800, with cache
+  layout IDs bumped so stale cached layouts cannot be reused.
+
+Validation
+----------
+PASS tools/validate_pass254_curveball.py
+PASS tools/check_graphics_sources.py
+PASS tools/validate_map_png_sources.py
+PASS tools/validate_video_mode_maps.py
+PASS tools/validate_preview_budget.py
+PASS tools/validate_uze_bundle.py
+PASS MAP=22 make dry-run
+PASS rebuilt PREV22.DAT matches the committed payload
+
+The environment used for this pass does not contain avr-gcc, so the final AVR
+link/flash-size and hardware runtime still need to be checked with the normal
+Uzebox toolchain.

@@ -1,0 +1,38 @@
+PASS 274 - MIDI/UZENET HELPER SCOPE FIX
+========================================
+
+Problem
+-------
+Pass273 enabled the same LTO policy for MIDI and ADPCM so backend-size could
+measure all three audio paths fairly.  The first MIDI link exposed two shared
+helpers that had accidentally been declared only inside `#if UART`:
+
+    UzeNetUnpackPad()
+    UzeNetSlotsFromMask()
+
+MIDI intentionally defaults to `UART=0` (`UART ?= $(ADPCM)`), so input.h and
+gui.h saw implicit declarations and the LTO link failed on UzeNetUnpackPad.
+This is not a reason to add the 44-byte UART ring to the MIDI build.
+
+Fix
+---
+Moved the transport-independent helpers outside `#if UART`:
+
+    UzeNetSlotsFromMask()
+    UzeNetPackPad()
+    UzeNetUnpackPad()
+
+They are tiny `static inline` bit transforms with no UART dependency.  The
+actual UzeNet transport remains under `#if UART`, and the existing UART=0 stub
+functions remain unchanged.  Therefore MIDI keeps its intended no-UART RAM
+budget while shared setup/input code compiles cleanly.
+
+The backend-size target is unchanged.  Re-run:
+
+    make MAP=0 backend-size
+
+or:
+
+    make backend-size-critical
+
+The latter measures MAP0 and MAP4 for MIDI, 2-bit ADPCM, and 4-bit ADPCM.

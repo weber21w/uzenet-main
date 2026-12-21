@@ -1,0 +1,20 @@
+PASS333 - preview feedback, RING OF FIRE restoration, trophy entrance
+
+- Map Select LEFT/RIGHT now starts MB_SFX_CURSOR on the input edge before the
+  fade-to-black and blocking preview load.
+- Confirming a preview keeps the existing pregame cue and flashes the selected
+  level name every 8 frames while that cue plays. The row is restored visible
+  before the transition fade. Setup clears the preview-name marker so network
+  clients that skip Map Select cannot flash stale text.
+- RING OF FIRE restoration and explosion-overlap tests now align subtiles to
+  RING_T_Y's odd parity instead of ARENA_START_Y. This fixes the regression
+  introduced when the visible arena origin moved to Y=0: the authored oil
+  metatiles are anchored on Y=5,7,...,17 and must remain odd-aligned.
+- The result trophy now starts at the top-right edge (224,0), moves in 3-pixel
+  steps, and applies its extra pacing frame every 8 steps rather than every 4.
+  This gives the requested top entry while remaining somewhat faster overall.
+- Historical pass279/pass293 trophy-speed validators were rolled forward to
+  the new 3-pixel motion. The standalone RING OF FIRE validator was also
+  updated for the current 29-preview selector.
+- validate_pass333_preview_ring_trophy.py covers the new behavior and is part
+  of validate-adpcm4.

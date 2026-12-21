@@ -1,0 +1,67 @@
+MegaLemmings Pass 37 validation
+========================
+
+Architecture
+------------
+- Pass 36 resident 608x200 world retained.
+- 469 solo levels + hidden Invertislands retained.
+- Unified adaptive Pair14 cable/UzeNet LinkCore retained.
+- MEGALEMM.DAT SHA-256 unchanged: 3af2a14586a331eff13f442b039d16b7f85776dc5f3d261051979f08d689242b.
+- Zero SD I/O during gameplay retained.
+
+Hot-path optimizations
+----------------------
+- Solo scans bounded by levelMeta.initial; link mode still scans fixed 60 slots.
+- 60 Hz draw culls compact LemRender before constructing temporary LemState.
+- 238-byte Bank-1 trigger occupancy plane built during level loading.
+- Empty terrain uses cached coarse occupancy and skips the 2bpp trigger plane.
+- One exact decoded trigger result remains cached in descriptor scratch bits.
+- Terrain mask PROGMEM row fetch hoisted out of the per-pixel inner loop.
+- Additional persistent AVR SRAM: 0 bytes.
+- Bank-1 free after resident world/music/link/occupancy: 1,834 bytes.
+
+Host performance regression
+---------------------------
+50 co-located walkers on an empty trigger region:
+- solid-tile SPI reads: 1
+- trigger-occupancy SPI reads: 1
+- 2bpp trigger-plane SPI reads: 0
+- full blocker scans: 0
+
+Additional regressions
+----------------------
+- Five-lemming Bashers level ignores synthetic slot 10 in solo physics: PASS.
+- Four off-screen / one visible synthetic Bashers crowd builds one draw state: PASS.
+- Nearby blocker still forces exact scan and turns walker: PASS.
+- Link rescue score source contains exactly one increment: PASS.
+- All resident level worlds / torus / gadgets: PASS.
+- UZLP v12 resident pack verifier: PASS (469 solo + link, 1880 streams).
+- UZMU v1 music verifier: PASS (19 songs).
+- Pass 19 video timing verifier: PASS.
+- Pass 34 no-runtime-visual-SD verifier: PASS.
+
+Limitations
+-----------
+- avr-gcc/full Uzebox kernel tree is not installed in this environment, so final
+  Program/Data figures require the normal hardware build tree.
+- Physical Pair14 cable and UzeNet tests remain authoritative for real transport timing.
+
+Build fix
+---------
+- UL_WORLD_PIXELS_BYTES now widens the 304*200 compile-time product to unsigned
+  long before multiplication. This prevents ATmega644 16-bit-int overflow in
+  the Bank-1 address chain and restores a constant-expression overlap guard.
+- WIDTH/HEIGHT/STRIDE remain ordinary int-sized constants, so runtime coordinate
+  arithmetic is not accidentally promoted to 32-bit AVR math.
+- The Makefile suppresses -Wunused-parameter only for shared uzeboxCore.c;
+  NO_EEPROM_FORMAT=1 intentionally makes FormatEeprom2(ids,count) a no-op.
+- AVR-target Clang syntax check confirms the Bank-1 typedef guard is constant.
+- Final Bank-1 use: 63702 / 65536 bytes; free: 1834 bytes.
+
+Warning cleanup
+---------------
+- Explicit casts are confined to the legacy SpiRamWriteFrom(void *src) API boundary;
+  the source buffers remain logically const.
+- input.c reuses the kernel MOUSE_SIGNATURE definition and only supplies a fallback.
+- Unsupported genre/description keys were removed from gameinfo.properties so the
+  current packrom emits no Unknown Option diagnostics for them.

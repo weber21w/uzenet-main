@@ -1,0 +1,18 @@
+[
+  {
+    "level": 168,
+    "title": "Safety Nets",
+    "offset": -56,
+    "events": 5,
+    "replay": "candidate_replays/168_safetynets_uzebox.txt",
+    "variant": "uzebox_resident_physics",
+    "note": "Pass 65 resident-physics solution. Keeps the source proof's skill order and target lix IDs, but retimes Platformer #2 from source tick 433 to 526 and Exploder2 from 1054 to 1068. Saves the required 15/16 without exact-Y collision storage or extra runtime SPI work.",
+    "source_events": [
+      [66, "ASSIGN=DIGGER", 0],
+      [157, "ASSIGN_LEFT=PLATFORMER", 1],
+      [526, "ASSIGN_RIGHT=PLATFORMER", 5],
+      [746, "ASSIGN_LEFT=PLATFORMER", 2],
+      [1068, "ASSIGN=EXPLODER2", 0]
+    ]
+  }
+]

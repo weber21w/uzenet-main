@@ -1,0 +1,38 @@
+MegaLemmings Pass 38 validation
+=========================
+
+Scope
+-----
+Pass 38 changes only the level-selector interaction model. Pass 37 gameplay,
+resident 608x200 world storage, physics optimizations, Pair14 link/UzeNet, and
+MEGALEMM.DAT remain unchanged.
+
+Selector contract
+-----------------
+Bottom row: <  <<        PLAY        >>  >
+
+- <  : previous level
+- << : previous 10 levels
+- PLAY: load current level
+- >> : next 10 levels
+- >  : next level
+- Joypad D-pad moves the same cursor as the mouse.
+- Joypad A and mouse LMB click the same targets.
+- Joypad B and mouse RMB return to title.
+- L/R and Start are not selector shortcuts.
+- Horizontal mouse motion by itself does not browse levels.
+
+Host regression
+---------------
+- D-pad pointer movement does not change level index: PASS
+- R and Start shortcuts absent: PASS
+- mouse >> advances 10: PASS
+- joypad A on << subtracts 10: PASS
+- joypad A on > advances 1: PASS
+- mouse < subtracts 1: PASS
+- PLAY requests level load: PASS
+- full Pass 37 host suite: PASS
+
+Data
+----
+MEGALEMM.DAT is unchanged from Pass 37.

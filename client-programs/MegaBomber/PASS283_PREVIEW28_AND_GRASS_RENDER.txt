@@ -1,0 +1,8 @@
+MegaBomber pass283 - preview28 replacement + deterministic GRASS QUADRANT renderer
+===============================================================================
+
+- Replaced data/previews/preview28.png with the newly supplied hand-authored preview.
+- Snapped non-exact source pixels to the nearest valid Uzebox BBGGGRRR palette color so build_preview.py could pack it.
+- Rebuilt PREV28.DAT in default/ and generated_previews/.
+- Added tools/render_map_image.py, a non-AI renderer that reads GameMaps[] and leveltiles.png and emits a 1:1 16x16-metatile PNG.
+- Generated generated_maps/grass_quadrant_map15_1to1.png and /mnt/data/GrassQuadrant_map15_1to1.png.

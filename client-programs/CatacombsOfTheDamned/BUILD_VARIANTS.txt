@@ -1,0 +1,187 @@
+Catacombs Of The Damned build variants
+=======================================
+
+Run these targets from default/:
+
+  make
+      Build both CATACMBS.UZE and CATACMEX.UZE, plus CATACMBS.DAT, directly
+      in default/. CATACMBS.DAT is a build intermediate included in the EX ROM.
+
+  make standard
+      Build only CATACMBS.UZE directly in default/. Music is self-contained in flash and UzeNet is
+      omitted. WITH_SPI_PVS=1 is enabled by default; when SPI RAM is present,
+      page 0 holds the renderer PVS cache. Without SPI RAM, rendering falls
+      back to the frustum path.
+
+  make ex
+      Build CATACMEX.UZE and CATACMBS.DAT directly in default/. UzeNet and
+      bundled streamed music are enabled; music requires SPI RAM. Music
+      uses page 0; directional PVS uses page 1 when at least 128 KiB is
+      detected. On a 64 KiB device, PVS is disabled while the EX features
+      continue to use page 0.
+
+  make uzenet
+      Alias for make ex. CATACMEX offers SINGLE PLAYER, UZELINK and UZENET.
+      The current UART-v4 implementation fits alongside cable play.
+
+Uzenet hardware and setup
+------------------------
+The EX ROM uses the same custom UART-v4 ESP firmware/client as
+C:/uzebox-master/demos/SFA2, from C:/uzenet-master/custom-firmware.
+Stock ESP-AT alone does not implement this binary game endpoint. Provision
+the module's saved Wi-Fi and mutually authenticated Uzenet Room connection
+as for SFA2 before playing. This build does not flash or provision a device.
+
+The saved boot UART must be 9600 baud, 8N1. PA7 connects to ESP GPIO0 for
+open-drain entry/flow control, PD3 to reset, and PA6 to enable, in addition
+to UART TX/RX and common ground. Selecting UZENET resets the module, escapes
+the saved transparent connection, uses UART_CUR for a temporary 57600 baud
+rate, checks AT replies, resumes the connection, and enters UART v4. The
+saved UART default, certificates, hostname and Wi-Fi settings are untouched.
+
+Copy CATACMEX.UZE to the SD-card root on each console and
+select UZENET on both. A cancels matching. Use identical builds: the generated
+rules/assets/options fingerprint prevents matchmaking incompatible games.
+Room zero requests automatic two-player matching; the ESP supplies canonical
+player slots and the shared seed. Controller/mouse input remains local to
+each console and is mapped to its assigned player.
+
+Networking sends both the 8-bit input and signed mouse turn, uses the ESP's
+negotiated input delay (1..4 game ticks by default), and advances simulation
+only on a granted input pair. UZENET_INPUT_DELAY_FRAMES sets the maximum
+(1..8). Pause/continue/quit use the existing synchronized game control stream.
+Each floor uses the firmware's labeled barrier after generation; a peer may
+take up to 60 seconds to finish loading. No speculative steps or rollback.
+Missing ESP/AT replies, invalid binary replies, and stalled exchanges stop
+the session. Re-select UZENET to start a fresh session after a disconnect.
+
+Build the project with the existing AVR/Python tools (WSL works here).
+UZENET_FIRMWARE overrides the shared custom-firmware checkout location;
+the default relative path resolves to C:/uzenet-master/custom-firmware.
+No server changes or deployment are required by this client integration.
+
+Validation
+----------
+  python3 Tools/test_uzenet_live.py --emulator /path/to/cuzebox \
+      --config /path/to/player1/config.cfg --config /path/to/player2/config.cfg
+      Internet integration runner. Requires two separately provisioned live Uzenet profiles with
+      Linux/WSL TLS file paths and saved transparent Room connections. Uses
+      normal emulator ESP networking, controller input and read-only game-state
+      inspection. Compares 300 gameplay frames and saves screenshots/results
+      under default/network-live/. No local server or UART fixtures are used.
+      Profile copies and emulator logs may contain private configuration; keep
+      the evidence directory private. Original profiles are not modified.
+      Uzenet account developer slots can supply the two client certificates;
+      they are distinct device identities even when owned by one account.
+      Use current CUzeboxEX sources built with FLAG_OPENSSL=1 and the CA from
+      the downloaded bundles. ESP config values require quotation marks.
+      The headless emulator uses real-time pacing for Internet handshake timing and
+      uses draw breakpoints to compare completed simulation updates.
+
+  python3 -S Tools/test_uzenet.py
+      Runs two production clients against the real ESP endpoint and models
+      the UART/AT/PA7 board and peer delivery. Covers 1800 identical grants,
+      slot mapping, signed turns, negotiated delay, fragmented UART traffic,
+      lost/corrupt replies, floor barriers, clock/tag wrap, failure and restart.
+
+  python3 Tools/test_uzenet_avr.py
+      Runs two compiled EX ROMs against those endpoints using the existing
+      private timing-probe emulator built for Amoebax/SFA2. Writes diagnostics
+      to default/network-test/. Requires Linux/WSL, gcc and libcrypto.
+
+  python3 Tools/test_uart_mixer_address.py
+      Executes the kernel UART2 address calculation in the avr-gdb simulator.
+      Tests every audio r1 value and ring offset, including a page crossing;
+      rejects the old faulty sequence and checks the unchanged six-cycle cost.
+
+Live Internet test, 2026-10-23: PASS. Two EX ROMs using separate developer
+certificates connected to uzenet.us:34567, matched, loaded a level, and agreed
+on 600 canonical gameplay snapshots across two request-tag wraps. Both TLS
+connections remained open and neither UART recorded an overrun. This used the
+normal OpenSSL-enabled emulator, without packet injection or endpoint patches.
+Evidence: default/network-live/20261023-132903/result.json and transport files.
+
+The earlier UE_BAD_REQUEST failure was caused by soundMixerInline.s UART=2:
+audio multiplication leaves r1 nonzero, but the TX pointer calculation treated
+it as zero. Wrong RAM bytes could produce malformed frames. The fixed pointer
+calculation does not depend on r1 and preserves the 28-cycle UART path, flash
+size and SRAM usage. The vsync mixer already used the correct calculation.
+The AVR simulator regression covers 4096 combinations for each mixer and
+demonstrates failure with the historical inline sequence. Physical ESP/Wi-Fi/
+PA7 operation remains untested. The live emulator binary is retained under
+default/network-live/emulator/cuzebox.
+
+The following figures describe the earlier modeled-transport checks only.
+The current AVR run compared 181 matching gameplay frames, recovered a lost
+reply, recorded no UART overruns, and retained at least 125 bytes of observed
+stack margin. This covers the exercised paths, not every possible stack path.
+Current ROM sizes: standard 61,384 bytes; EX 61,196 bytes (60 KiB app limit).
+
+EX bundled data
+---------------
+CATACMEX includes CATACMBS.DAT after the 512-byte UZE header and padded
+60 KiB application area, starting at byte 61952. Keep the filename
+CATACMEX.UZE in the SD-card root. No separate DAT file is needed. The loader uses kernel
+Petit FatFs directly and supports the FAT16/FAT32 and SDv1/SDv2/SDHC paths
+provided by diskio.c. If the file cannot be mounted, opened, or read, the game
+continues with music disabled.
+
+Directional PVS
+---------------
+WITH_SPI_PVS precomputes four conservative 90-degree heading bins for every
+traversable source cell during Game_StartLevel(). Each source uses four 24-byte
+masks. Runtime rendering loads only the selected 24-byte mask from SPI RAM.
+The builder reuses Renderer_wBuffer for its temporary workspace. Mode 23 now
+honors the kernel render_lines_count value set by SetRenderingParameters().
+During the ENTERING LEVEL screen, the game uses only the upper 32 logical rows
+so the remaining scanline time is available to level/PVS generation. The full
+64-row display is restored before gameplay begins.
+
+Controller and mouse input
+--------------------------
+The kernel controller reader is disabled with CONTROLLERS_VSYNC_READ=0.
+Screen.c polls both ports directly in foreground with the UzeVBP/Hyperkin
+compatible cadence. The pause/in-game CTRL option selects JOYPAD or SUPER
+MOUSE. In SUPER MOUSE mode, a joypad may be in either port and a Super Mouse
+or Hyperkin mouse in the other. Mouse X turns, LMB fires, and mouse Y is
+ignored. Mouse sensitivity is adjustable from 1 through 8; sensitivity 4 is
+1:1.
+
+Bundled music release, 2026-10-23
+--------------------------------
+PackRom appends the 7,680-byte music dependency and records its size in the
+UZE header. CATACMEX.UZE is 69,632 bytes total. The music generator parses
+the C initializer while ignoring comments; this avoids the previous dconvert
+conversion replacing the first music byte (0xA0) with zero. The package check
+compares the entire music payload to the generated source and checks padding,
+dependency length, and stream loop read-ahead. The live runner copies only
+CATACMEX.UZE and verifies music readiness plus every loaded SPI music byte.
+
+Bundled release live test: PASS, 600 matching snapshots, both music loads
+verified byte-for-byte in SPI RAM, no separate DAT files, zero UART overruns.
+Evidence: default/network-live/20261023-144024/result.json.
+Published to uzenet.us as CATACMB1 build 2; downloaded SHA-256 matches
+f8881e988fb93bf0289d7bbc810ff01e515576a563bf1917648fa3413a0c83cd.
+
+Frame pacing optimization, 2026-10-23
+-----------------------------------
+Game_FrameWait keeps the two-VSync target but no longer waits an additional
+VSync when update/render/display already exceeded the target. No visual
+features were removed. EX flash is 61,204 bytes; static SRAM is 3,728 bytes.
+Tools/benchmark_pacing.py compares a fixed-seed floor and 180 completed
+updates per scene using AVR CPU cycles at 28,636,360 Hz. Debugger frontend
+frame counts include stepping overhead and must not be used for FPS.
+Matching map and end-of-scene player states were verified. Measured results:
+  Stationary: 20.02 -> 24.58 FPS (+22.8%)
+  Turning:    27.37 -> 29.04 FPS (+6.1%)
+  Firing:     20.02 -> 26.76 FPS (+33.7%)
+These are selected single-player scenes, not whole-game/network averages.
+Evidence: default/pacing-benchmark/{before,after}/result.json and comparison.txt.
+Both standard and EX builds pass. The published build 2 is unchanged.
+
+Pacing build live validation: PASS, 600 matching gameplay snapshots against
+uzenet.us, both music payloads verified in SPI RAM, zero UART overruns, and
+both TLS connections remained open. Evidence: default/network-live/20261023-181954/result.json.
+Earlier attempts: one synchronized run ended normally after player death
+(547 matched snapshots); another failed during ESP connection setup.
+Tested EX SHA-256: 6f576087da45f3a5c45ed393b703b487cff6d2540988a08b0afad730d1bdaf4f.

@@ -1,0 +1,30 @@
+MegaBomber pass275 - MIDI UzeNet restored
+===========================================
+
+Problem
+-------
+Pass274 exposed that the Makefile defaulted UART to $(ADPCM).  Therefore the
+MIDI backend (ADPCM=0) built with UART=0 and received the no-UART UzeNet stubs.
+That meant the MIDI release could not actually use UzeNet.
+
+Fix
+---
+- UART now defaults to 1 for every audio backend.
+- MIDI, 2-bit ADPCM and 4-bit ADPCM therefore all compile the same UzeNet UART
+  transport and uart_ring.o by default.
+- UART=0 remains available only as an explicit developer/diagnostic override.
+- backend-size comparisons now compare equivalent feature sets rather than a
+  MIDI image with networking removed against ADPCM images with networking.
+
+The helper-scope fix from pass274 remains in place.
+
+Recommended tests
+-----------------
+  make MAP=0 backend-size
+  make backend-size-critical
+  make clean && make
+
+The MIDI rows in the compile log should now contain:
+  -DUART=1
+and the link line should contain:
+  uart_ring.o

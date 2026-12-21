@@ -1,0 +1,13 @@
+MegaBomber pass259 - SOUTH POLE / MAP27
+
+- Added MAP27 SOUTH POLE; frontend/container now has 28 maps/previews.
+- Exact supplied 16x560 leveltiles.png, 48x64 igloo_bg.png and 48x64 foreground.png are retained.
+- Two 3x4-metatile igloos at logical (2,2) and (10,5), 180-degree symmetric.
+- Collision: OOO / XOX / OOO / XOX exactly.
+- Complete footprints are soft-block-free.
+- BBGGGRRR-quantized BG deduplicates from 48 physical tiles to 41 flash tiles.
+- FG art is not duplicated; 25 unique masks reuse the BG tile pixels.
+- O cells accept player/bomb/fire/powerup overlaps while the keyed front pixels are restored after sprite/background composition.
+- X cells remain structural walls.
+- Dynamic cleanup restores the authored BG tile by coordinate.
+- Added preview27 and moved BootFS state to 0xD200; cache layout IDs 24/20.

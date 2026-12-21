@@ -1,0 +1,51 @@
+MegaBomber pass46 - Sand Man deduplicated tile-map foundation
+
+Sand Man graphics
+- Added the supplied Sand Man art as data/graphics/map4/sandman.png.
+- Quantized its seven source colors to the nearest exact Uzebox BBGGGRRR values.
+- The 48x96 source contains two 48x48 / 6x6-tile frames = 72 source tile slots.
+- tools/rebuild_graphics.py now deduplicates the two frames together.
+- Result: 38 unique 8x8 tiles, saving 34 tiles / 2176 bytes versus storing both
+  frames naively.
+- Frame 0 itself needs 34 unique tiles. Frame 1 introduces only four new tiles;
+  all other positions reuse frame-0 tiles.
+- Generated sandman_map.inc stores two 6x6 tile maps and sandman_tiles.inc stores
+  only the 38 unique direct-color tiles.
+
+MAP4 graphics foundation
+- Added the supplied 16x608 Sand Man level strip as map4/leveltiles.png.
+- Preserve standard gameplay IDs 0..138 exactly. Do not globally deduplicate
+  them: fire/bomb/digit logic depends on their contiguous arithmetic layout.
+- Source slot 139 is retained as the intentional alignment duplicate.
+- Slots 140..151 are the three 2x2 quicksand/warp-hole animation frames.
+- MapTiles layout for MAP4 is:
+    139 standard + 24 shared powerups + 13 specials + 1 black + 38 Sand Man
+    = 215 ROM tile IDs.
+- With RAM_TILES_COUNT=36 the highest physical VRAM tile value is 250, leaving
+  251..255 unused. The Mode 3 u8 tile-index limit is therefore safe.
+
+Map renderer / underlay
+- Sand Man is drawn as a 6x6 background map, never as 36 sprite components.
+- A 36-byte sandman_under[] cache preserves the real gameplay tile under each
+  opaque 8x8 fragment. SetMapTile()/GetMapTile()/moving-bomb cleanup route
+  through this cache while the overlay is active.
+- Map4SandManPlace()/Restore()/DrawFrame() provide the map-based primitive needed
+  for later one-metatile movement without destroying bombs/fire/powerups below.
+- All Sand Man pixels are opaque. MAP4 marks its tile bank as SPECIAL_OCCLUSION,
+  and the sprite renderer now applies the existing whole-8x8-component early-out
+  to MAP4 as well, avoiding sprite work when a component is completely hidden.
+
+Scope
+- MAP4 is development-only in this pass. `make MAP=4 single` has source support,
+  but the default four-map release/menu is unchanged because Sand Man movement,
+  quicksand placement/behavior, and preview4 are not finalized yet.
+- The initial MAP4 development arena draws Sand Man centered at (12,9) in 8x8
+  tile coordinates through SandManMap frame 0. No movement timing is guessed.
+
+Validation
+- tools/validate_map4_sandman.py: PASS.
+- PNG regeneration/check, including MAP4 generated files: PASS.
+- Host main.c syntax with project defines: MAP 0,1,2,3,4 PASS; only the existing
+  ExplodeBomb misleading-indentation warning remains.
+- Existing MAP0 conveyor, MAP1/2 igloo, MAP3 minecart, and bomb-chain validators: PASS.
+- AVR build/size not run because avr-gcc is not installed in this environment.

@@ -1,0 +1,16 @@
+MegaLemmings Pass 7 validation
+========================
+
+Completed in this environment:
+- rebuilt all 874 Lix single-player/tutorial levels into UZLP v2
+- verified all 2,622 compressed streams and directory ranges
+- verified full 36-character title survives metadata loading
+- host gameplay suite: PASS
+- RMB cycles skill and no longer drags camera: PASS
+- cursor uses y=0..63 playfield coordinates only: PASS
+- tile HUD no longer emits pointer/snap marker: PASS
+- changed production-side C files strict syntax checked with Uzebox/AVR stubs
+
+Not completed here:
+- final avr-gcc link/size
+- CUzeBox/hardware timing test

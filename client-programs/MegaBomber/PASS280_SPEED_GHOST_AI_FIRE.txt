@@ -1,0 +1,38 @@
+MegaBomber pass280 - ghost speed, gentler speed pickup, stale AI fire commit
+============================================================================
+
+Ghost replacement
+-----------------
+Ghost mode stores player_attrb2 as GHOST only, so simply clearing GHOST revived
+the killer at raw speed 0. A ghost that earns a body now returns at the normal
+starting speed 1 plus the usual temporary invulnerability.
+
+Speed progression
+-----------------
+There is no speed lookup table here: the pickup really did increment the 3-bit
+speed field by one. The old first pickup changed the effective 8-pixel movement
+step from about 8 frames to 6 frames (~33% faster), which explains the large
+perceived jump.
+
+The collectible ladder is now:
+  speed 1: 8 frames / 8px (unchanged normal speed)
+  speed 2: 7 frames / 8px average (~14% first pickup)
+  speed 3: 6 frames / 8px
+  speed 4: 5 frames / 8px
+  speed 5: 4 frames / 8px (maximum)
+
+Speed 2 alternates an 8-frame and 6-frame step using the parity of the current
+8-pixel map coordinate, so it needs no new RAM state. PLAYER_SPEED_MAX is reduced
+from 7 to 5 because old 5/6/7 were physically the same maximum movement cadence.
+Legacy speed 0 remains only for the intentional slowdown while walking against a
+conveyor; no spawn, ghost replacement or powerup path puts a living player there.
+
+Top-right CPU entering fire
+---------------------------
+A four-root route can be several frames old when committed. The old commit guard
+rechecked URGENT danger but not whether the first destination had since become
+actual fire/solid. BotBoundaryApply now rechecks BOT_CELL_WALKABLE for every CPU
+slot before emitting the movement command. This removes the scheduler-dependent
+one-step stale route that could send a bot back into a newly appeared flame.
+
+No kicked-bomb or minecart behavior changed.

@@ -1,0 +1,54 @@
+MegaBomber Pass 230 - child-ROM flash optimization
+===================================================
+
+Problem
+-------
+MAP2 ADPCM4 linked at 62,228 bytes, 788 bytes over the fixed 60 KiB
+(61,440-byte) program payload used by every composite map record.
+
+Changes
+-------
+1. Child MAP1..21 builds no longer embed the 12 decorative GuiTiles after the
+   blank tile. MAP0 keeps the original 13-tile GUI. Child setup/result screens
+   generate one simple menu-frame tile in ram_tiles[] and use the compact-font
+   X glyph as the cursor. The pause menu likewise generates one RAM frame tile.
+   Guaranteed child flash-data reduction: 12 * 64 = 768 bytes.
+
+2. The packed level-name pool plus offset/X tables are no longer compiled into
+   release ROMs. build_uze_bundle.py writes each NUL-terminated stage name into
+   the last 16 bytes of that stage's already-fixed 1536-byte preview slot.
+   PreviewLoad() fetches those 16 bytes into temporary bottom-row VRAM scratch
+   and MapSelectLoad() centers/draws the RAM string before clearing the scratch.
+   Bundle sector offsets and preview tile/map offsets are unchanged.
+   Guaranteed flash-data reduction: 300 bytes.
+
+3. Large UzeNet helpers used at multiple cold-path call sites are forced
+   out-of-line under LTO (UnWaitMask, UzeNetSendFormat, UzeNetReadState). This
+   is intended to prevent repeated inlining in the nearly-full child ROMs.
+
+Deterministic data reduction before code-size effects: 1,068 bytes.
+Starting from the reported MAP2 size of 62,228 bytes, data alone projects to
+61,160 bytes, 280 bytes below the 61,440-byte ceiling. The simpler child menu
+renderer and out-of-line networking should provide additional margin, but the
+exact AVR result must be measured with the local avr-gcc toolchain.
+
+No SRAM allocation was added. The stage-name scratch borrows 16 bytes of the
+bottom VRAM row during the blocking preview update and is erased before the
+next visible frame.
+
+Validation
+----------
+- all map-specific validators pass
+- pass216/217/218/219 gameplay regressions pass
+- pass227 Four Score/late join regression passes
+- pass228 fixed 121-sector composite layout regression passes
+- pass229 linker regression passes
+- pass230 flash/layout regression passes
+- make -n bundle-adpcm4 resolves
+
+Recommended build:
+  cd default
+  make clean
+  make bundle-adpcm4
+
+If MAP2 is still the largest map, report its avr-size line after this pass.

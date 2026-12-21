@@ -1,0 +1,52 @@
+PASS 192 - ADPCM4 alternation / transient-static recovery
+
+The normal 2-bit ADPCM edition is unchanged.  This pass modifies only the
+opt-in release-adpcm4 / MGABMB4X.UZE path.
+
+1. Both 4-bit gameplay tunes are now resident simultaneously.
+   - MENU: 529408 bytes
+   - combined GAME: 1417728 bytes
+   - resident audio total: 1947136 bytes
+   - audio cache ends at SPI 0x1FB600, leaving 18944 bytes in 2 MiB
+   GAME contains BOMB, EXTREME, and both critical variants.  No mid-game SD
+   reload is required to change themes in a child map.
+
+2. Gameplay tunes now alternate deterministically.
+   MAP0 preloads the combined GAME set and selects the next theme before a
+   possible chainload.  The theme bit is carried in the existing resume cache
+   byte.  StartMatch consumes a preselected theme once; later rounds toggle to
+   the other resident theme.  Random selection no longer causes repeats.
+
+3. 4-bit adaptive state is reset every 128 samples / 16 quads (~8.43 ms).
+   The PCM accumulator is deliberately NOT reset at these points, avoiding a
+   periodic center-level click.  Encoder and HSync decoder use the same state
+   reset cadence.  Segment transitions still reset accumulator to 0x80 and
+   adaptive state as before.
+
+4. Explosion anti-clipping.
+   Explosion SFX are capped at 192/255 before master-volume scaling.  Music is
+   temporarily ducked to 50 percent while an explosion is active or pending,
+   then returns to normal on the following frame.  Other SFX/voice levels are
+   unchanged.
+
+5. Critical storage.
+   Each 4-bit critical variant is a clean 14-second loop.  This is what makes
+   both normal themes and both critical themes fit together with MENU in the
+   existing 2 MiB SPI RAM while keeping 15180 Hz and 4-bit music quality.
+
+6. Cache / format revisions.
+   MB4ADPC3 replaces the pass191 per-theme MB4ADPC2 layout.  GAME uses one
+   MB4GAME! tail signature.  ADPCM4 cache layout ID is 14 so stale pass191
+   caches are rejected.
+
+Validation performed in this environment:
+- validate_adpcm4_release.py PASS
+- normal validate_adpcm_release.py PASS
+- host C syntax checks for adpcm4_audio.c and bootfs.c, MAP0 and child MAP1
+- Clang AVR assembler syntax check for soundMixerSpiRamAdpcm4.s
+- make -n release-adpcm4 PASS
+- normal 2-bit dry-run selects only soundMixerSpiRamAdpcm.o + adpcm_audio.o
+- 4-bit dry-run selects only soundMixerSpiRamAdpcm4.o + adpcm4_audio.o
+
+Actual avr-gcc link and hardware listening test remain to be performed on the
+Uzebox toolchain.

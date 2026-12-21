@@ -1,0 +1,33 @@
+MegaLemmings Pass 54 - HUD refresh / flash reduction
+
+Changes:
+- Replaced the old pre-rendered 00..99 count-tile bank with reusable digit tiles.
+- Each of the 8 skill slots is now laid out as:
+    8x16 skill icon | tens digit | ones digit
+- Skill icons are now 8x16 instead of 8x8, with normal and disabled variants.
+- Skill count digits are reusable 8x16 digits.
+- Status area uses compact reusable digits/symbols.
+- HUD video-mode assembly and 28x2 double-buffered HUD VRAM layout are unchanged.
+
+Flash data accounting:
+- Pass 53 HUD tile bank: 147 tiles * 64 bytes = 9408 bytes
+- Pass 54 HUD tile bank:  99 tiles * 64 bytes = 6336 bytes
+- Direct PROGMEM tile-data saving: 3072 bytes
+
+SRAM/timing:
+- No new persistent SRAM.
+- HUD VRAM remains two 28x2 pages plus sentinel bytes.
+- No change to the scanline HUD renderer.
+
+Kernel pruning already present in Pass 53/54 Makefile:
+- NO_PC_TREMOLO=1
+- NO_PC_SLIDE=1
+- NO_PC_LOOP=1
+- NO_CHAN_EXPRESSION=1
+- NO_EEPROM_FORMAT=1
+- SNES_MOUSE=0
+- SOUND_CHANNEL_5_ENABLE=0
+
+Validation:
+- host/run_tests.sh passes with the new HUD layout.
+- AVR size must be measured in the user's full Uzebox tree because this archive does not include the external kernel tree referenced by the Makefile.

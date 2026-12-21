@@ -1,0 +1,914 @@
+[
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 1,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 1,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 1,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 0,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 0,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 0,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 3,
+        "event": 1,
+        "original_pose": 91,
+        "note": "Original 0x15 command at entry to pose 91; all strengths and both distances"
+      }
+    ]
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 5,
+        "event": 1,
+        "original_pose": 91,
+        "note": "Original 0x15 command at entry to pose 91; all strengths and both distances"
+      }
+    ]
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 5,
+        "event": 1,
+        "original_pose": 91,
+        "note": "Original 0x15 command at entry to pose 91; all strengths and both distances"
+      }
+    ]
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 1,
+        "event": 10,
+        "original_pose": 3,
+        "note": "Original launch grunt 0x18; same BRR as the implemented intro"
+      },
+      {
+        "age": 34,
+        "event": 2,
+        "original_pose": 93,
+        "note": "Original 0x17 at final update of pose 93"
+      }
+    ]
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 1,
+        "event": 10,
+        "original_pose": 3,
+        "note": "Original launch grunt 0x18; same BRR as the implemented intro"
+      },
+      {
+        "age": 34,
+        "event": 2,
+        "original_pose": 93,
+        "note": "Original 0x17 at final update of pose 93"
+      }
+    ]
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 1,
+        "event": 10,
+        "original_pose": 3,
+        "note": "Original launch grunt 0x18; same BRR as the implemented intro"
+      },
+      {
+        "age": 34,
+        "event": 2,
+        "original_pose": 93,
+        "note": "Original 0x17 at final update of pose 93"
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 48,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 8,
+        "event": 8,
+        "original_pose": 3,
+        "note": "Original super-start command after startup"
+      },
+      {
+        "age": 55,
+        "event": 22,
+        "original_pose": 3,
+        "note": "Original Revolver follow-up at the end of initial pose 3 hold"
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 96,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 8,
+        "event": 8,
+        "original_pose": 3,
+        "note": "Original super-start command after startup"
+      },
+      {
+        "age": 55,
+        "event": 22,
+        "original_pose": 3,
+        "note": "Original Revolver follow-up at the end of initial pose 3 hold"
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 144,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 8,
+        "event": 8,
+        "original_pose": 3,
+        "note": "Original super-start command after startup"
+      },
+      {
+        "age": 55,
+        "event": 22,
+        "original_pose": 3,
+        "note": "Original Revolver follow-up at the end of initial pose 3 hold"
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 48,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 7,
+        "event": 8,
+        "original_pose": 98,
+        "note": "Original Varied Assault super-start command"
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 96,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 7,
+        "event": 8,
+        "original_pose": 98,
+        "note": "Original Varied Assault super-start command"
+      },
+      {
+        "age": 129,
+        "event": 22,
+        "original_pose": 113,
+        "note": "Original automatic uppercut finisher call at the end of final pose 113 hold"
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 144,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1,
+    "voice_cues": [
+      {
+        "age": 7,
+        "event": 8,
+        "original_pose": 98,
+        "note": "Original Varied Assault super-start command"
+      },
+      {
+        "age": 127,
+        "event": 22,
+        "original_pose": 113,
+        "note": "Original automatic uppercut finisher call at the end of final pose 113 hold"
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 32,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 32,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  }
+]

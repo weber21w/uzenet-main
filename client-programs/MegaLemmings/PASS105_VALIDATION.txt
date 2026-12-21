@@ -1,0 +1,95 @@
+MegaLemmings Pass 105: hazard preparation stack reduction and full checkpoint
+
+ROM: default/MEGALEMM.uze
+SHA256: 9943a0d138007bfa5c2e0711811449c0e7cc65ea6134f47cca4360ef5c49dcfe
+Application flash: 61,268 / 61,440 bytes; 206 more than Pass 104, 172 free.
+Static SRAM including network storage: 3,886 / 4,096 bytes, unchanged.
+SPI RAM allocation unchanged.
+
+Implementation
+World_HazardScanChunk in world_critical.s handles packed trigger decoding,
+water/fire run transitions, capacity checks and eight-record SPI batches.
+It saves six registers with no local frame. It preserves partial runs across
+chunks, ignores exit pixels, and finishes the current chunk even when a flush
+sets overflow, matching the previous loop's exact transition semantics.
+All SPI transfers call the existing timed writer, with interrupts enabled.
+
+The C preparation function retains camera/header identity, incremental build
+state, 8-row and 20-exact-read budgets, wrapped coordinates, row backpatches,
+partial output writes and failure handling. Its temporary context and buffers
+now occupy 34 bytes of the inactive 57-byte HUD page. The published front HUD
+and displayBuffer remain immutable. No page flip or nested scratch borrower
+occurs during this post-publish call; the next physics pass initializes its
+collision cache before using the same scratch region. It does not use the
+framebuffer or add static SRAM. Native host struct padding makes this workspace
+36 bytes there; AVR layout is checked at compile time.
+
+World_PrepareHazardAnimationStep's linked local frame shrinks from 52 to 26
+bytes, with 18 saved registers in both builds. Including the new worker's six
+saves and two-byte call return, its deepest own path shrinks from 70 to 52
+bytes: 18 fewer stack bytes, excluding the caller entry and SPI internals.
+Direct actual-AVR before/after tests observe 18-24 bytes more stack clearance
+across the ten controlled hazard scenarios. This is a stack improvement;
+no whole-frame or level-load speedup is claimed. Flash grows by 206 bytes.
+
+Verification
+PASS forced AVR GCC 7.3 build; main remains frameless.
+PASS tools/verify_hazard_scan.py: 70,688 linked chunk cases, including every
+65,536 packed pair, clipped offsets/lengths, all water/fire/empty transitions,
+buffer slots, capacity limits, preexisting overflow, pointer carries and
+write-address wrap. Full memory, exact SPI request/payload, ABI and r1 checks.
+Report: default/assembly-hazard-prep-validation/hazard-scan.json
+
+PASS tools/verify_hazard_preparation.c, compiled against saved Pass 104 and
+current C: 192 scenarios / 1,950 slices; identical full SPI-image and descriptor
+digests. Includes small worlds, wrap modes, out-of-range cameras, empty/exit
+data, water/fire, overflow, cached completion/failure and corrupt build headers.
+Published HUD and unused back-page tail stay unchanged.
+Traces: default/assembly-hazard-prep-validation/prep-before.log
+        default/assembly-hazard-prep-validation/prep-current.log
+
+PASS tools/verify_hazard_game.py, current and --baseline: ten complete cache
+builds / 219 slices each using actual AVR instructions, real SPI and scanline interrupts.
+Every slice's entire 1,065-byte cache matches an independent scalar oracle.
+Published HUD, framebuffer, back-page bytes 34..56 and saved registers stay
+unchanged. Includes dense overflow, partial edge tiles and toroidal small worlds.
+Reports: default/assembly-hazard-prep-validation/hazard-game.json
+         default/assembly-hazard-prep-validation/hazard-game-before.json
+
+PASS full host suite: gameplay, cable scheduling, level/solution/music packs,
+hazards and structural/SPI-ownership regressions.
+PASS 459 focused visual prediction cases and lifecycle assertions.
+PASS 592,047 linked preview-age cases; main frameless, dispatcher stack-free.
+PASS 57 linked SPI cadence cases: OUT-to-OUT >=18 and OUT-to-IN >=17 clocks.
+PASS 25,600 linked UART cases: 88-clock body, 91-clock RCALL slot.
+Logs/reports: default/assembly-hazard-prep-validation/
+
+PASS full linked world-worker suite: 216,678 cases across terrain/cache,
+collision, trigger/hash, geometry, exits, hazard pixels and batching, with exact
+SPI test-double traffic and ABI/zero-register preservation on the current ROM.
+Report: default/assembly-hazard-prep-validation/world-assembly.json
+
+PASS occupancy regression: 8,192 linked inner-scan cases and 38 complete
+1,900-tile builds, exact SPI traffic, final scratch restoration and ABI checks.
+Report: default/assembly-hazard-prep-validation/occupancy.json
+
+PASS paired actual AVR games: 347 confirmed ticks / 3,183 video fields,
+through natural results and session closure. Both consoles exercised immutable
+visual prediction; confirmed state, actors and terrain stayed equal. Includes
+90-field slow peer loading, dropped reply recovery, escaped burst, blocker,
+builder/miner assignments, rate change and independent camera movement.
+No UART overruns. Observed online gameplay stack margins: 42 / 46 bytes;
+startup/loading minimum: 30 bytes. Pass 101 observed 34 / 38 and 22 bytes.
+The online gains include Pass 102's main-frame removal; hazard animation is
+disabled in online play, so the online gain is not attributed to this pass's
+hazard worker. Observations cover exercised paths, not all-path hardware bounds.
+Report: default/assembly-hazard-prep-validation/network-results.json
+Log: default/assembly-hazard-prep-validation/full-match.log
+
+The first native hazard test allowed only one video field to reach the caller
+return; a slice can cross that boundary. The final test uses a 20-field cap with
+a breakpoint at the exact linked return address; both ROMs pass all scenarios.
+
+Collected exact-ROM evidence: default/assembly-hazard-prep-validation/checkpoint.json
+No physical ESP/Wi-Fi/public Room test is included.
+No publication to uzenet.us; its public build remains Pass 90.

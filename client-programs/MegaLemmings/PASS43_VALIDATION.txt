@@ -1,0 +1,35 @@
+MegaLemmings Pass 43 validation
+=========================
+
+Goal
+----
+Give the 224x16 tile HUD an explicit dedicated color set without consuming any
+of the 96x64 framebuffer palette and without inserting a black transition line.
+
+Implementation
+--------------
+- The HUD remains the hardware-tested six-cycle direct-DAC tile renderer.
+- HUD tile generation is restricted to eight direct DAC colors:
+  black, white, gray, green, light blue, yellow, orange, red.
+- Normal skill icons use semantic category colors:
+  movement/passive light blue; construction green; blocker yellow;
+  destructive orange; bomber red.
+- Disabled skills remain gray, counts white, selector cursor yellow, pause orange.
+- Versus player digits use red/light-blue identities.
+- The bitmap renderer retains all sixteen independent bumble_palette entries.
+- No palette rewrite, transition scanline, SRAM table, or additional runtime work
+  is required at the HUD/playfield boundary.
+
+Expected memory/timing
+----------------------
+- AVR SRAM increase: 0 bytes.
+- HUD tile data size: unchanged (146 x 64 = 9344 bytes).
+- Bitmap palette size: unchanged (16 flash bytes).
+- Active scanline timing: unchanged.
+
+Validation
+----------
+Run:
+  python3 tools/verify_pass43_dual_palette.py
+  python3 tools/verify_pass19_video.py
+  host/run_tests.sh

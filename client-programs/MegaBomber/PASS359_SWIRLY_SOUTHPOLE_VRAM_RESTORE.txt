@@ -1,0 +1,10 @@
+Pass359 moves both SOUTH POLE igloos up one 8x8 tile and makes foreground-time
+Mode-3 sprite preparation safe across a raster interrupt. ProcessSprites no
+longer uses vram[] as its temporary RAM-tile lookup. It finds existing dynamic
+tiles through ram_tiles_restore[], leaves logical VRAM flash-backed, and only
+commits a new free_tile_index after the RAM tile is fully copied/composited.
+The scanline renderer is therefore the only path that temporarily inserts RAM
+indices into VRAM, and it restores them at scanout end. If Logic/Render already
+consumed the frame, gameplay resynchronizes before starting ProcessSprites.
+This removes the leaked-index false solids that can also prevent SWIRLY CANDY
+from passing its complete rotation-path check after the blocks are cleared.

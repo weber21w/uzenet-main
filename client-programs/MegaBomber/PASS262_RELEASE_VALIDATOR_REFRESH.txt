@@ -1,0 +1,13 @@
+MegaBomber pass262 - release validator/cache-ID refresh
+
+- Fixes tools/validate_adpcm4_release.py, which was still hard-coded to the historical cache-layout IDs 20/16.
+- Current pass260+ layout IDs are 25 for ADPCM4 and 21 for the normal/2-bit edition. They were already distinct in bootfs.c; the build failure was a stale validator assertion.
+- The release validator now parses both conditional MB_CACHE_LAYOUT_ID definitions and requires exactly two distinct values. Exact current IDs remain checked by the pass-specific cache-layout validator.
+- Updated stale Makefile status text/comments from 25/26-map wording to the current MAP0..28 / 29-map bundle.
+
+Validation:
+- tools/validate_adpcm4_release.py: PASS
+- tools/validate_pass261_mystery_cart_disabled.py: PASS
+- make -n -C default release-adpcm4: PASS
+
+No gameplay, graphics, cache layout, or generated audio data changed.

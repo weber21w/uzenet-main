@@ -1,0 +1,7 @@
+MegaBomber pass 311 - restore Mode-1 runtime raster window
+
+- Restores stock-style first_render_line + render_lines_count behavior for VIDEO_MODE=1 only.
+- Keeps MegaBomber Mode 3 on its stable 0/full-render gate; no gameplay raster timing change.
+- Mode 1 now renders exactly render_lines_count scanlines instead of hard-coding SCREEN_TILES_V*8.
+- Cold BASE loader can therefore render the intended 24 scanlines at first line 131, then switch to the 176-line title without a chainload.
+- Retimes the Mode-1 entry wait by 10 cycles for the dynamic dispatcher/count load.

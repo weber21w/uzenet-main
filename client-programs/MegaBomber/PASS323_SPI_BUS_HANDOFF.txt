@@ -1,0 +1,5 @@
+Pass 323 - SPI RAM probe bus handoff
+
+- Explicitly releases the SD card after resident BL_FAT_Init and drives both SD and SPI-RAM CS high before SpiRamInitGetSize().
+- Adds a legacy SpiRamInit() presence fallback only when size detection returns zero. This turns an ambiguous probe failure into the more useful 4 MB capacity error on EX if only a 128K-compatible path is visible.
+- No video/loading/title changes from pass 322.

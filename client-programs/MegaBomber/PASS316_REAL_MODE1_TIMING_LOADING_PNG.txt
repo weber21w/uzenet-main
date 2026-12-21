@@ -1,0 +1,9 @@
+PASS 316
+- Fix actual BASE/INTRO Mode-1 line timing: AUDIO_OUT_HSYNC_CYCLES=144, VSYNC=62.
+  Previous release BASE incorrectly used 0 even though hsync_pulse() consumes 144 cycles.
+- Cold BASE now displays data/graphics/loading.png directly in a 30x5 / 40-line runtime raster.
+- Incremental SD->SPI loader remains 16 sectors (8 KiB) max per frame.
+- Progress overlay temporarily disabled until loading.png is proven stable in CUzeBox/hardware.
+- Stop copying preview0.png..preview28.png into default/. Sources remain only in data/previews/;
+  generated PREVIEW*.DAT/PREV*.DAT remain in default during bundle construction.
+- Updated stale pass309/pass311 validators for the 5-row loader.

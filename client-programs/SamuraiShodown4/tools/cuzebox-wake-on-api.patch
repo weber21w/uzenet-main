@@ -1,0 +1,71 @@
+--- a/api_server.c
++++ b/api_server.c
+@@ -56,6 +56,7 @@
+ #define API_CLOSESOCK closesocket
+ #else
+ #include <sys/socket.h>
++#include <sys/select.h>
+ #include <sys/types.h>
+ #include <sys/ioctl.h>
+ #include <netinet/in.h>
+@@ -5867,6 +5868,31 @@
+ 	return api_active_port();
+ }
+ 
++/* Sleep until an API socket has input, or ms milliseconds pass. A paused
++ * headless run used to sleep a fixed 5 ms, so every command waited for it. */
++void api_server_wait_input(auint ms)
++{
++#ifndef _WIN32
++	fd_set set;
++	struct timeval tv;
++	int top = -1;
++	auint i;
++	FD_ZERO(&set);
++	if (api_state.listen_sock != API_INVALID_SOCKET){ FD_SET(api_state.listen_sock, &set); top = api_state.listen_sock; }
++	for (i = 0U; i < API_MAX_CLIENTS; i++){
++		api_socket_t sock = api_state.clients[i].sock;
++		if (sock == API_INVALID_SOCKET){ continue; }
++		FD_SET(sock, &set);
++		if (sock > top){ top = sock; }
++	}
++	tv.tv_sec = 0; tv.tv_usec = (long)ms * 1000L;
++	if (top < 0){ SDL_Delay(ms); return; }
++	(void)select(top + 1, &set, NULL, NULL, &tv);
++#else
++	SDL_Delay(ms);
++#endif
++}
++
+ void api_server_tick(void)
+ {
+ 	api_state_init_once();
+--- a/api_server.h
++++ b/api_server.h
+@@ -11,6 +11,7 @@
+ boole api_server_is_enabled(void);
+ auint api_server_get_port(void);
+ void  api_server_tick(void);
++void  api_server_wait_input(auint ms);
+ void  api_server_frame_begin(void);
+ void  api_server_frame_end(void);
+ void  api_server_notify_rom_loaded(void);
+@@ -25,6 +26,7 @@
+ static inline boole api_server_is_enabled(void){ return FALSE; }
+ static inline auint api_server_get_port(void){ return API_SERVER_DEFAULT_PORT; }
+ static inline void  api_server_tick(void){ }
++static inline void  api_server_wait_input(auint ms){ SDL_Delay(ms); }
+ static inline void  api_server_frame_begin(void){ }
+ static inline void  api_server_frame_end(void){ }
+ static inline void  api_server_notify_rom_loaded(void){ }
+--- a/main.c
++++ b/main.c
+@@ -9380,7 +9380,7 @@
+ #endif
+   main_loop();
+   /* A paused test must not busy-spin, even with --unthrottled. */
+-  if (main_headless && main_ispause){ SDL_Delay(5U); }
++  if (main_headless && main_ispause){ api_server_wait_input(5U); }
+  }
+ 
+ 

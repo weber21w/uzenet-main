@@ -1,0 +1,33 @@
+MegaBomber pass 242 - code-only ROM compaction
+
+Goal
+----
+Recover program flash without removing graphics, gameplay features, audio
+quality, or network functionality.
+
+Changes
+-------
+1. ExplodeBomb() now uses one shared cardinal-ray body instead of four almost
+   identical U/D/L/R copies.  It still processes UP, DOWN, LEFT, RIGHT at each
+   distance in that exact order, preserving block-destruction/prand order and
+   deterministic network behavior.  Block animation, cleanup, intersecting
+   fire, MAP15 rock pushes, tips, and range/boundary behavior are unchanged.
+
+2. Added MbU8Diff().  Gameplay coordinate differences no longer promote u8
+   operands to AVR 16-bit int through libc abs().  Bomb line-of-fire caches dx
+   and dy once rather than recomputing them several times.  Bot distance scoring
+   reuses the same helper instead of keeping a duplicate BotDiff().
+
+3. UzeNet's 4-bit network-seat mask is expanded into the packed two-bit
+   playerslots byte with two fixed SWAR spreads rather than four variable shifts.
+   Gameplay network/local-mask loops shift a temporary mask one bit per slot,
+   likewise avoiding variable 1<<slot code.
+
+No graphics or assets were changed. No SRAM allocation was added.
+
+Size expectation
+----------------
+An isolated AVR-clang -Os proxy for the MAP0 ExplodeBomb function alone shrank
+from 1288 to 722 .text bytes (-566). avr-gcc/LTO will differ, so the local
+Uzebox build remains authoritative, but this is intentionally a much larger
+code target than another graphics cut.

@@ -1,0 +1,68 @@
+MegaLemmings Pass 47 - camera-local animated hazards
+=====================================================
+
+Goal
+----
+Restore visible motion to permanent water/fire hazards without repeating the
+old Pass 14a failure mode where per-row hazard SPI work reduced game speed and
+could corrupt hardware scanlines.
+
+Runtime design
+--------------
+* Physics remains unchanged. The resident 2bpp trigger plane is still the sole
+  water/fire collision source.
+* UZLP remains v15. No new SD stream or level-pack rebuild is required.
+* Bank 1's unused tail begins after the 60,800-byte visual world, 2,600-byte
+  song cache, 64-byte link store, and 238-byte trigger-occupancy map.
+* That leaves 1,834 bytes. Pass 47 uses 6 bytes of camera/run metadata plus up
+  to 609 three-byte visible runs: x/type, y, length.
+* When the camera changes, World_PrepareHazardAnimation() uses the disposable
+  96x64 framebuffer as a temporary 2bpp hazard mask. It reads only visible
+  occupied trigger tiles, compacts them to horizontal runs, writes the cache,
+  and then World_ReadViewport() immediately overwrites the scratch.
+* Cache rebuilding is scheduled only on normal solo non-physics fields. If the
+  camera moves on a physics field, that one frame keeps the baked static hazard
+  artwork and the cache catches up on the next non-physics field.
+* The rebuild is wrapped in displayFrameStartSpiBegin/End. If it ever crosses
+  into active video, the video mode therefore repeats stable SRAM instead of
+  contending for SPI RAM.
+* 4x fast-forward and link play keep static hazards; those modes intentionally
+  prioritize simulation/network timing.
+* Rendering reads only the compact camera-local run list. A sparse 15 Hz phase
+  overlays one highlight per eight hazard pixels. Water uses fixed blue/white
+  highlights; fire uses fixed yellow/red highlights. Sky/transparent pixels
+  are never modified, so trigger safety margins remain invisible.
+* The base world is copied afresh every frame, so no restore pass is required.
+
+Pack-wide capacity validation
+-----------------------------
+`tools/verify_pass47_hazard_anim.py default/MEGALEMM.DAT` reports:
+
+  PASS: Pass 47 hazard cache 609 runs; 232 hazard levels;
+  worst full-world=556 (Redlined);
+  worst torus visible bound=560 (Forever Mine)
+
+For non-torus levels, a 96-pixel viewport cannot contain more runs than the
+full world. Horizontal torus wrapping can split at most one run per displayed
+row, so full-world runs + 64 is a conservative bound. Every shipped level is
+therefore below the 609-run cache limit. Future pathological maps that exceed
+the limit automatically receive static hazards rather than corrupting memory.
+
+Regression coverage
+-------------------
+The strict host suite (-Wall -Wextra -Werror) verifies that:
+* a water-hazard viewport produces a nonzero compact run cache;
+* at least one of the four 15 Hz phases changes the completed framebuffer;
+* a cache prepared for one camera cannot paint a different camera;
+* the full current pack satisfies the 609-run capacity bound;
+* all earlier timer, palette, selector-cache, post-publish SPI, physics, link,
+  and level-pack regressions still pass.
+
+Target-hardware validation still required
+-----------------------------------------
+The external Uzebox kernel tree is not included in this archive, so final
+avr-gcc size/link numbers and physical hardware timing cannot be measured here.
+The SPI reservation specifically prevents the new cache build from recreating
+Pass 14a-style scanline bus contention, but real hardware should still be used
+to judge animation density and whether continuous camera scrolling maintains
+the desired presentation rate.

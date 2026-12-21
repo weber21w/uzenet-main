@@ -1,0 +1,48 @@
+MegaBomber pass43 - thin ice / igloo-pyramid underlay fix
+
+- MAP 1/2 thin-ice state is now explicit round state instead of function-local
+  statics that survived into later rounds.
+- Cracked and fully broken ice are tracked separately. Temporary bomb/fire
+  overlays restore the correct stage afterward instead of reverting a broken
+  patch to the first crack frame or leaving floor behind.
+- Ice occupancy is collected first and each patch advances at most once per
+  sample. Two players entering the same patch together can no longer advance
+  it twice in one update.
+- The existing IcePos layout is unchanged; this pass fixes state/restoration,
+  not stage geometry.
+
+- The eight fully opaque physical tiles in the shared MAP 1/2 igloo/pyramid
+  center are now a visual layer over an 8-byte logical underlay cache.
+- SetMapTile()/GetMapTile() preserve and expose the real floor/bomb/fire/block
+  tile fragments underneath those opaque roof tiles. This keeps normal bomb
+  collision working while the bomb itself is visually hidden by the roof.
+- Fire and bomb cleanup can now run underneath the opaque center without the
+  next igloo redraw destroying their logical state.
+- No bomb rules were redesigned. Existing SPECIAL_SOLID igloo/pyramid wall
+  tiles still block blast propagation exactly as before; only the fully opaque
+  visual roof tiles were separated from gameplay state.
+- Igloo redraw no longer rewrites every opaque center tile every frame. It only
+  repairs one if a direct physical writer bypassed the logical underlay path.
+  Background shell tiles also skip redundant writes when already correct.
+- RestoreMapSubTile() is underlay-aware on MAP 1/2, covering kicked/moving bomb
+  trailing-edge cleanup through the opaque area.
+
+- When a 16x24 player metasprite is exactly and completely beneath the opaque
+  2x3-tile center, Render() omits all six component sprites. The video mode was
+  already discarding those pixels individually; this removes the sprite setup
+  and processing cost for the fully hidden case.
+
+Validation:
+- Host main.c syntax: MAP 0,1,2,3 PASS with the project compile flags.
+- MAP 1/2 opaque-center/cache/crack validator: PASS.
+- MAP 0 conveyor validator: PASS.
+- MAP 3 minecart validator: PASS.
+- Bomb chain-reaction validator: PASS.
+- PNG-backed graphics source regeneration/check: PASS.
+- AVR build/size not run because avr-gcc is not installed in this environment.
+
+SRAM note:
+- Compared with pass42, MAP 1/2 add 8 bytes for the opaque underlay cache and
+  one additional thin-ice state byte (broken state), plus the one-byte overlay
+  flag: approximately +10 bytes on those two ROMs. MAP 0/3 do not compile this
+  state.

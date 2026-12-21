@@ -1,0 +1,28 @@
+MegaBomber pass 75 - Sand Man solid collision / blocked movement
+===============================================================
+
+MAP4 / SAND MAN
+- Sand Man is now a fully solid 48x48 (3x3 gameplay-metatile) moving object.
+- GetMapTile() returns WALL_START for every cell currently covered by Sand Man,
+  so players, planted/kicked/thrown bombs, and normal movement cannot enter
+  beneath any part of the artwork, including the top row.
+- The Sand Man tile bank is now SPECIAL_SOLID, not SPECIAL_FOREGROUND and not
+  SPECIAL_OCCLUSION. MAP4 is removed from the foreground/occlusion sprite-cull
+  path; no masked/foreground treatment is required for a fully solid object.
+- The 36-byte underlay remains only to restore the background when Sand Man
+  moves; it is no longer exposed as gameplay collision while he occupies it.
+
+Movement
+- Direction selection checks the full two-tile sweep.
+- A direction is rejected by uncleared soft blocks OR hard blocks.
+- Active bombs and player overlap also reject the move so a solid Sand Man
+  cannot move on top of them.
+- Each individual outward/return step is rechecked, so a player/bomb entering a
+  vacated part of the path while Sand Man is away makes him wait rather than
+  overlap it on the return trip.
+
+Validation
+- Graphics regeneration/checks pass.
+- MAP4 validator updated for structural-solid semantics.
+- All MAP0..MAP13 validators were run successfully.
+- Full AVR compile was not run in-container because avr-gcc is unavailable.

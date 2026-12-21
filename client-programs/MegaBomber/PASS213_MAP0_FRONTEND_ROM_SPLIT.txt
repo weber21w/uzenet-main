@@ -1,0 +1,119 @@
+MegaBomber PASS 213 - MAP0 frontend / child-ROM split
+=====================================================
+
+Base
+----
+PASS 212 ROM compaction.
+
+Goal
+----
+Recover a larger amount of flash from MAP1..21, especially MAP2, without
+removing gameplay, changing AI state/RAM use, changing ADPCM quality/settings,
+or disturbing the persistent SPI-RAM cache.
+
+PASS 213 changes
+----------------
+
+1. MAP0 is now the sole full frontend ROM
+   - MainMenu(), SetupMenu(), MapSelectPregameJingle(), MapSelectLoad(), and
+     MapSelectMenu() are compiled only when MAP == 0.
+   - Child map ROMs retain gameplay, pause, VictoryMenu(), minimal failure UI,
+     and the existing chainloader/cache handoff.
+   - This removes roughly half of gui.h's preprocessed child source:
+       PASS 212 MAP2: 589 lines / 15,709 bytes preprocessed text
+       PASS 213 MAP2: 291 lines /  7,657 bytes preprocessed text
+     This is source-level evidence only; AVR flash bytes still require avr-gcc.
+
+2. Cache-preserving child -> MAP0 frontend return
+   - Added MB_RESUME_TARGET_FRONTEND in the existing resume target byte.
+   - Normal MAP0 -> child handoffs still enter gameplay immediately.
+   - A child -> MAP0 frontend handoff validates/adopts the same common asset,
+     MENU/GAME ADPCM and FAT-state cache, but MAP0 continues to its title
+     instead of entering STARTMATCH.
+   - No resume-mailbox size increase and no new persistent SRAM.
+
+3. Preserve the previously selected arena
+   - On a frontend return, the low seven bits of the resume target byte carry
+     the source child MAP number.
+   - MAP0 restores selected_map from that value, so returning from MAP2 and
+     entering setup/map select again still starts from MAP2 instead of map 0.
+   - Normal gameplay handoffs continue to validate the destination map exactly.
+
+4. Child quit path
+   - QUIT from InGameMenu() fades to black and chainloads MAP0.
+   - MAP0 reuses the resident cache and displays the normal title/menu.
+   - If the chainload fails, the child falls back to the existing LOAD BASE ROM
+     fatal screen rather than trying to carry the full frontend.
+
+5. Child completed-match path
+   - When the match is finished, a child result screen now returns to MAP0
+     instead of locally entering MainMenu().
+   - Round-to-round play on the same map is unchanged; only match completion
+     returns to MAP0.
+
+6. ADPCM startup semantics
+   - MbAdpcmInit() now receives true only for MB_RESUME_GAME.
+   - MB_RESUME_FRONTEND therefore activates the MENU set on MAP0 rather than
+     incorrectly treating a frontend return as a gameplay resume.
+
+RAM / stack
+-----------
+No new persistent SRAM.
+The existing 59-byte AI state and 44-byte UART allocation are unchanged.
+EngineInit() uses one additional temporary stack byte (resume_source_map) only
+while startup is running.
+
+Validation
+----------
+PASS on:
+- pass213 MAP0/frontend split and child return semantics
+- pass212 ROM compaction and exhaustive speed-ladder equivalence
+- v7 direct cache handoff / independent cache-region validation
+- hard 2 MiB SPI-RAM gate
+- MAP0-only loader / child attach model
+- persistent complete cache sizing
+- ADPCM release and voice wiring
+- fixed-budget AI / temporal danger / safe WAIT
+- carry/throw and moving-bomb alignment
+- MAP2 igloo geometry
+- CLANK CLANK
+- NONSTOP / SWIRLY CANDY
+- DECKED OUT
+- pass210 result/title RAM recovery
+
+AVR measurement required
+------------------------
+This environment still has no avr-gcc, so exact flash size is intentionally not
+guessed.  MAP2 remains the measurement target:
+
+  cd MegaBomber/default
+  make clean-build
+  make STACK_DIAG=1 ADPCM=1 ADPCM4=1 MAP=2 single
+  avr-nm -S --size-sort MegaBomber.elf | tail -n 80
+
+PASS 210/211 baseline before the PASS 212/213 work:
+  Program: 59890 / 61440 bytes
+  Data:     3771 / 4096 bytes
+  free:     1550 bytes
+
+Also build MAP0 because the complete frontend remains there:
+
+  make clean-build
+  make STACK_DIAG=1 ADPCM=1 ADPCM4=1 MAP=0 single
+
+Runtime checks
+--------------
+1. Boot MAP0 -> LOCAL -> setup -> select MAP2 -> start.
+2. Pause MAP2 -> QUIT.  It should fade/chainload to the MAP0 title.
+3. Re-enter LOCAL/setup/map select.  Selection should still be MAP2.
+4. Finish a non-final round on MAP2.  It must start the next round locally,
+   without chainloading MAP0.
+5. Finish the match on MAP2.  After the result screen, it should return to the
+   MAP0 title.
+6. Verify title/menu audio after both return paths in 2-bit and 4-bit builds.
+
+Next step
+---------
+Measure MAP2 and MAP0.  If more common flash is still needed, the next pass can
+make additional frontend-only code/data explicitly MAP0-only.  UzeNet itself
+should also be kept MAP0-only so its code does not re-inflate every child ROM.

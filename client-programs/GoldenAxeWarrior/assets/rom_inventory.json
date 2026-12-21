@@ -1,0 +1,92 @@
+{
+  "file": "Golden Axe Warrior (1991)(Sega).bin",
+  "bytes": 262144,
+  "sha256": "164223b3c2e0e081f7908a6a6828b23f0e75934f215e98b1094958bb96ec51a4",
+  "sega_header_offset": 32752,
+  "sega_header_hex": "544d5220534547412020f53b05750040",
+  "reset_bytes": "f3ed56c389000000856f3001247e23666fc9000000000000856f3001247e2366",
+  "interrupt_bytes": "f5dbbfb7f25e02321bc0c3370180402010080402010102040810204080000000",
+  "banks": [
+    {
+      "bank": 0,
+      "offset": 0,
+      "sha256": "22209ef51956a162e8eb75fe7ec529e435f2ab30779198869fecc88d89a77883"
+    },
+    {
+      "bank": 1,
+      "offset": 16384,
+      "sha256": "c8bc6dcd55b140f12a169f3723f6ae16a3dca9098ea23e3d8bf66ed84c5184c9"
+    },
+    {
+      "bank": 2,
+      "offset": 32768,
+      "sha256": "0bd0d0c74b5f17a56517863444536abb650a703277ecd64d03be2659c350c0fa"
+    },
+    {
+      "bank": 3,
+      "offset": 49152,
+      "sha256": "09ba05dcf6b853641264980ef33cd430667eeffb723a36b995936e7863c79256"
+    },
+    {
+      "bank": 4,
+      "offset": 65536,
+      "sha256": "2eca758b2565b904abe5b6214428a3a9b69f230bd50769120aace24b7618cc68"
+    },
+    {
+      "bank": 5,
+      "offset": 81920,
+      "sha256": "ae632be4dd3cfc72c4c5bd42b96d42f185db8f000a3f30c2e2f4bb902fb77bb6"
+    },
+    {
+      "bank": 6,
+      "offset": 98304,
+      "sha256": "e602c17302f2cf0001507592e4ef9b7b8faf538ffd8fda098da4b458a5adacf3"
+    },
+    {
+      "bank": 7,
+      "offset": 114688,
+      "sha256": "e1360b3dac2ef6083fa198a74b09a54eab5ada704aa6c2e485d1fab50dd328b7"
+    },
+    {
+      "bank": 8,
+      "offset": 131072,
+      "sha256": "609df34fe84422a8bad9121c67e7ce2afd1556eb24e1cc2b25d790c39af8271a"
+    },
+    {
+      "bank": 9,
+      "offset": 147456,
+      "sha256": "91cb2669dfc787e0eff226440112dbe4a7c29ada78b2cd4d63e859581d7ac69e"
+    },
+    {
+      "bank": 10,
+      "offset": 163840,
+      "sha256": "e8363f4f6998d20b27739ad41b98f1fbdfe8422be72e207768c53e68eff92b4e"
+    },
+    {
+      "bank": 11,
+      "offset": 180224,
+      "sha256": "54cec95fbd748475a60d577941fd5105062f36d157ccc6799ad55486488e593b"
+    },
+    {
+      "bank": 12,
+      "offset": 196608,
+      "sha256": "eeed97b0b3f42506efb2361d420e9bd66d3f90bed75c73542535f1959e3cbd92"
+    },
+    {
+      "bank": 13,
+      "offset": 212992,
+      "sha256": "e03264aee5f07824105e7c96ffed5fe84cda5cf5db5733097af127c02d4e6dac"
+    },
+    {
+      "bank": 14,
+      "offset": 229376,
+      "sha256": "8856c0bab7f7e6757828f6125d7ced61826477e6a854d274beb822102494830b"
+    },
+    {
+      "bank": 15,
+      "offset": 245760,
+      "sha256": "789da8e6b44fd356ea43e643b9dd9c9f783f6b794559ac36c4f343818e696f31"
+    }
+  ],
+  "status": "Inventory only; graphics, maps, driver and behavior offsets not yet identified"
+}

@@ -1,0 +1,42 @@
+MegaLemmings Pass 102: remove persistent main-loop stack frame
+
+ROM: default/MEGALEMM.uze
+SHA256: 365b75743d34cf063f5739dbb2747074b882108f154906b26faadabb10e9ee4f
+Application flash: 61,158 / 61,440 bytes, unchanged; 282 free.
+Static SRAM including network storage: 3,886 / 4,096 bytes, unchanged.
+SPI RAM allocation unchanged.
+
+Game_DisplayFieldsElapsed is now explicitly noinline. Its previous inline
+expansion kept constants in saved registers across main's entire infinite loop.
+The linked main entry previously invoked the shared prologue with zero local
+bytes and eight saved registers. Its new entry has no prologue or stack frame.
+Eight bytes are therefore no longer carried into unrelated gameplay/loading
+call chains. The age dispatcher itself is a stack-free leaf; only its temporary
+call return is present while it runs, before drawing or post-publish work.
+Age arithmetic, main-loop ordering, VSYNC sampling and SPI ownership are unchanged.
+
+PASS forced AVR GCC 7.3 build.
+PASS tools/verify_preview_age.py: 592,047 linked-instruction cases. Tests all
+65,536 elapsed-field values for every valid age 0..8, plus out-of-invariant
+ages 9..255 at boundary elapsed values. Independent min(8, age+elapsed) oracle,
+only the age byte writable, complete AVR callee-saved/zero-register preservation,
+empty stack on return, and static leaf/main-prologue checks pass.
+Leaf cycles excluding entry CALL: 12..21; no whole-frame speed claim.
+Report: default/age-dispatch-validation/age.json
+Log: default/age-dispatch-validation/age.log
+
+PASS rebuilt tools/verify_network_preview.c: 459 focused guard/geometry/clock
+cases plus draw/rebase, hold, stall and confirmation lifecycle assertions.
+Preview leaves all 128 KiB SPI RAM, actors, render records, scores, skills,
+audio and simulation ticks unchanged.
+Log: default/age-dispatch-validation/preview-test.log
+
+PASS linked SPI cadence audit: 57 cases, >=18 clocks OUT-to-OUT and >=17
+OUT-to-IN, sequential callers and both raster paths included.
+Report: default/age-dispatch-validation/spi-cadence.json
+
+No full-game emulator, full host structural suite, network match or new runtime
+headroom measurement was run. Last full checkpoint remains Pass 101; its
+34/38 gameplay and 22-byte loading margins are historical observations, not
+measurements of this ROM. Next full check after another 2-4 substantial passes.
+Not republished to uzenet.us.

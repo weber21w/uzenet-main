@@ -1,0 +1,74 @@
+MegaBomber pass291 - dedicated ADPCM INTRO / cold-loader ROM
+============================================================
+
+Architecture
+------------
+The 4 MiB ADPCM edition now boots a separate MB4INTRO.UZE program before any
+of the 29 gameplay ROMs.  Its final self-contained release layout is:
+
+  record 0       dedicated INTRO / cold loader
+  records 1..29  MAP0..MAP28
+  asset tail     legacy 8K music slot + 29 previews + trophy/title
+  ADPCM tail     MB4ADPCM.DAT (header + COMMON + MENU + GAME)
+
+MIDI is unchanged: MAP0 remains its parent and MAP1..28 follow it.
+
+Cold loader ownership
+---------------------
+The INTRO ROM is now the only ADPCM program which contains the cold SD/FAT,
+Bootloader5 detection, destructive SPI-RAM sizing, and bulk SD->SPI copy path.
+ADPCM gameplay MAP0 is attach-only just like MAP1..28.  It retains only the
+small FAT/chainload path required to flash another map from the composite UZE.
+
+INTRO performs, in order:
+
+  * Bootloader5 presence / FAT initialization
+  * SPI RAM detection and 4 MiB (64-bank) capacity check
+  * one contiguous load of the complete low common-asset cache
+  * MB4ADPC8 header validation
+  * one contiguous load of COMMON + MENU + GAME into SPI RAM
+  * direct sanity checks of common/menu/game cache probes
+  * cache/capacity/FAT-state mailbox handoff
+  * chainload of MAP0 (ADPCM record 1)
+
+The complete audio image is resident before MAP0 starts, so first-match GAME
+loading has disappeared. MbAdpcmPreloadMatch() remains as a compatibility API
+but now only selects the already-resident GAME region/theme.
+
+Presentation / diagnostics
+--------------------------
+The intro uses deterministic ROM art generated from the existing exact
+`gui/titlelogo.png` and `font.png`: 62 8x8 tiles total.  It shows the title,
+credits/loading phases and a 24-tile progress bar while the SD copy proceeds.
+Startup failures can now use readable messages such as:
+
+  BOOTLOADER 5 REQUIRED
+  SD FAT ERROR
+  SPI RAM NOT FOUND
+  4 MB SPI RAM REQUIRED
+  ASSET READ/CHECK FAILED
+  AUDIO READ/CHECK FAILED
+
+The gameplay numeric error path is still retained as a compact handoff failure
+fallback.
+
+The intro does not use sprites and skips Mode 3's gameplay sprite compositor.
+It links only the timing-critical sound core with ENABLE_MIXER=0 and no default
+wave bank, rather than carrying the MIDI player, keeping this first ROM small
+and fast for the bootloader to load.
+
+Bundle changes
+--------------
+`bundle.h` now has an edition-specific map-record base.  ADPCM maps start at
+record 1; MIDI maps still start at record 0.  `build_uze_bundle.py` and
+`verify_bundle_identity.py` support `--intro-parent`.  The ADPCM release build
+first creates dependency-free MB4INTRO.UZE, then embeds all MB4MAP0..28.UZE
+records and the data tail, and finally appends that dependency once to the
+INTRO parent.
+
+Validation
+----------
+`make validate-adpcm4` includes `validate_pass291_intro_loader.py` and passes in
+this environment.  Makefile dry-runs for the dedicated intro and final ADPCM
+bundle also pass.  An AVR compiler is not installed here, so the actual
+MegaBomberIntro.elf link/flash/RAM sizes still require the user's avr-gcc build.

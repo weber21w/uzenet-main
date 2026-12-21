@@ -1,0 +1,17 @@
+MegaBomber pass180 - MAGNETRON geometry/tile-bank repair
+
+- Fixed the row-0 corruption at its source. With RAM_TILES_COUNT=36, MAP16
+  previously had 224 ROM tiles; BLACK_TILE=223 became raw VRAM index 3 after
+  the Mode3 RAM offset wrapped an 8-bit tile index. The last right-magnet
+  animation metatile overflowed for the same reason.
+- MAGNETRON now keeps one authored static frame per side magnet. Removing the
+  two redundant animation frames reduces its bank to 56 special tiles;
+  BLACK_TILE is ROM index 215 (raw Mode3 index 251), safely below wrap.
+- Side magnets still occupy logical columns 0 and 14. The permanent hardwall
+  lattice now begins at column 3 and ends at 11 rather than pinning players
+  against the magnets. Each corner player has a permanent 2x2 escape pocket.
+- Gates are now one 16x16 metatile each. The old top/bottom path mistakenly
+  drew an extra empty-gate metatile next to the actual gate.
+- Gate anchors are inset to top/bottom rows 1/9 and side columns 2/12. Their
+  existing blue/red flash, solid/open collision, alternating state, and crush
+  behavior remain intact.

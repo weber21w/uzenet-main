@@ -1,0 +1,11 @@
+PASS30 LOGO / FADE / THROW FIXES
+- adopted the new 72x24 title logo as the project source
+- stored it at data/graphics/gui/titlelogo.png and titlelogo_source.png
+- rebuilt TROPHY.DAT from the updated logo PNG
+- setup menu now fades in when entered, fixing the black return from level select
+- throw logic is now two-stage:
+  * press B once while on a bomb to pick it up
+  * carried bombs use the carry frames
+  * press B again to throw
+- pickup and throw animations each hold for about 1/4 second
+- all active bombers still start with the glove for testing

@@ -1,0 +1,12 @@
+Pass 336 - RING OF FIRE arena-zero Y correction
+
+- Corrected RING OF FIRE's renderer footprint from Y=5..17 to Y=4..16.
+- The authored ring occupies gameplay/metatile rows 2..8. With the old arena
+  origin at renderer Y=1 this mapped to 5..17; after the timer-row removal and
+  ARENA_START_Y=0 conversion it must map to 4..16.
+- Pass333 correctly made restoration relative to RING_T_Y, but retained the
+  obsolete pre-conversion coordinates. This pass moves the ring itself up one
+  8x8 renderer tile while keeping restoration, fire overlap, foreground masking,
+  and bot danger propagation tied to the shared ring constants.
+- The cold-loader 15-fields-visible / 45-fields-blank cadence from pass335 is
+  retained unchanged.

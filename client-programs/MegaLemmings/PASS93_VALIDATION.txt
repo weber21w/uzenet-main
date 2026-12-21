@@ -1,0 +1,61 @@
+MegaLemmings Pass 93 - assembly circle masks
+Validated 2026-10-27
+
+ROM: default/MEGALEMM.uze
+SHA256: f67dedd2b8e383b9f9fe814c885436e99363dda228e836cbabd42ddd1a160211
+AVR GCC 7.3.0, forced rebuild with default/Makefile flags.
+Application flash: 60,792 / 61,440 bytes.
+116 fewer bytes than Pass 92; 440 fewer than Pass 90.
+Static SRAM including network .noinit: 3,885 / 4,096 bytes, unchanged.
+
+World_ApplyCircleTile in world_critical.s computes exact integer circle rows,
+clips partial tiles, preserves steel, applies solid changes and returns each
+tile's changed-pixel count. It makes no calls, uses no stack, preserves the AVR
+ABI and leaves interrupts enabled. The C caller retains radius clamping to
+1..11, wrap fallback, SPI batching and saturation of its public u8 count.
+World_EraseCircle's linked local frame is 6 bytes, previously 29 bytes.
+The host C per-pixel implementation remains available as a reference.
+
+PASS tools/verify_world_assembly.py
+52,656 linked-instruction cases: 9,216 painter, 30,406 cache, 2 initialization,
+5,376 mask and 7,656 circle-worker cases. Circle coverage includes every radius
+1..11, every tile-relative intersecting center, all partial destination sizes,
+solid/steel mixtures, exact boundary inclusion, changed-pixel counting, ABI
+preservation and adjacent-memory canaries. Own circle-worker stack is zero.
+Report: default/assembly-circle-validation/world-assembly.json
+Log: default/assembly-circle-validation/world-assembly.log
+
+PASS tools/verify_circle_game.py, with a Pass 92 --baseline comparison
+Both actual AVR bomber paths run under strict SPI and scanline interrupts on
+controlled disposable emulator terrain. All affected solid, steel and trigger
+bytes plus packed world pixels match an independent geometric oracle.
+Radius 9 clears 222 non-steel pixels; radius 11 clears 333, exceeding the capped
+public return count without truncating the crater. Trigger-colored pixels are
+preserved even when their supporting solid is removed.
+Measured offline stack margins:
+  radius 9: 166 -> 171 bytes
+  radius 11: 153 -> 171 bytes
+Offline margins use __bss_end: network storage is inactive and may overlap the
+offline stack. Baseline ROM hash is recorded separately in its report.
+Reports: default/assembly-circle-validation/circle-game-before.json
+         default/assembly-circle-validation/circle-game.json
+
+PASS sh host/run_tests.sh
+Gameplay, terrain/wrapping, cable, level-pack and structural regressions.
+Log: default/assembly-circle-validation/host-tests.log
+
+PASS tools/verify_network_scanout.py
+25,600 linked UART cases retain the 88-cycle body/91-cycle call slot.
+Log: default/assembly-circle-validation/scanout.log
+
+PASS paired actual AVR games with the real shared ESP endpoint fixture
+347 matched ticks through natural results and successful cancellation.
+Includes builder/miner/blocker actions, rate changes, independent camera,
+slow loading, dropped-reply recovery and escaped notification burst.
+Observed online gameplay stack margins remain 44/49 bytes; loading minimum
+remains 31 bytes. No UART overruns or compared-state differences.
+Report: default/network-validation/circle-network-results.json
+Log: default/assembly-circle-validation/full-match.log
+
+Physical ESP/Wi-Fi and public Room gameplay remain untested. Stack values are
+observations for these scenarios, not an exhaustive hardware stack bound.

@@ -1,0 +1,52 @@
+MegaLemmings Pass 23 validation
+=========================
+
+Base
+----
+- Based on hardware-working Pass 21, not experimental Pass 22.
+- UL_MAX_LEMS remains 60.
+- LemState remains exactly 10 bytes.
+- LemRender remains exactly 4 bytes; 60 records = 240 bytes AVR SRAM.
+- Full lemming state remains SPI-backed at 0xD000.
+
+Skills/HUD
+----------
+- 14 assignable skills: classic eight + Walker/Jumper/Runner/Platformer/Batter/Cuber.
+- Stunner/Burner are states, not selectable skills.
+- Host mechanics regressions exercise all six added skills.
+- Eight physical HUD skill slots slide across the 14 logical skills.
+- Highest logical skill (Cuber) is regression-tested in physical HUD slot 8.
+- Generated HUD: 150 tiles / 9600 flash bytes, below 256 tile IDs.
+
+Link
+----
+- Direct deterministic UART0 link foundation, 57.6 kbaud 8N1, polling only.
+- Fixed 8-byte command packets with sync, tick, player/action, target/value, XOR check.
+- P1 slots 0..29; P2 slots 30..59; no per-lemming team byte.
+- P1 inventory reuses LevelMeta.skills; only 14 additional bytes are used for P2 skills.
+- Commands freeze halfway between 15 Hz ticks; missing peer command stalls physics.
+- Host link regression proves no-peer stall, 30+30 slot/hatch split, canonical assignment,
+  and per-player inventory consumption.
+
+Data
+----
+- UZLP v7, 26 entries total: 25 solo + hidden Invertislands link entry.
+- Solo selector remains 25 levels.
+- Invertislands: 480x152 half-scale, 30+30 population, two hatches, two exits,
+  unlimited Blocker/Builder/Miner; release interval adapted to 4 physics ticks.
+- Final MEGALEMM.DAT size: 308309 bytes.
+- UZMU begins at byte 267277, immediately after final level stream.
+- 19 music streams / 40788 stream bytes.
+
+Automated validation
+--------------------
+PASS: pass23 14-skill HUD + six Lix skills + deterministic 30+30 link
+PASS UZLP v7: 25 curated solo + Invertislands link, 308309 bytes, streams valid
+PASS UZMU v1: 19 songs, 40788 stream bytes, max burst 11, 16-byte ring safe
+PASS: Pass 19 video invariants: 96x64, 13/14 clocks, +8 active clocks, aligned palette
+
+Environment limitation
+----------------------
+- avr-gcc/avr-size are not installed in this environment. Final ATmega644 flash size,
+  static SRAM report, stack margin, and hardware link timing require the normal
+  Uzebox AVR toolchain and two-console hardware test.

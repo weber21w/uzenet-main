@@ -1,0 +1,55 @@
+MegaBomber pass44 - explicit igloo/pyramid X/F/A collision
+
+The shared MAP 1/2 structure is treated as a 3x3 gameplay-metatile object:
+
+    X F X
+    F A F
+    X F X
+
+X = solid background/no foreground collision cell.
+F = walkable foreground cell.
+A = walkable foreground cell with fully opaque portions.
+
+Important alignment:
+- The 6x6 8x8-tile visual shell remains at screen tile (4,4).
+- The matching 3x3 gameplay cells are at x=4,6,8 and y=3,5,7. This one-tile
+  vertical offset matches the bomber collision/body origin. In particular,
+  a bomb at (6,5) is the center A cell; its four cardinal neighbors are F.
+
+Changes:
+- GetMapTile() now exposes this X/F/A topology explicitly on MAP 1/2 instead
+  of inferring collision from individual special graphic tile IDs.
+- X always reports as WALL_START to gameplay. Planting, kicking, throwing,
+  movement and fire therefore all see the same solid geometry, so a bomb
+  cannot legally end on an X cell.
+- F/A ignore static igloo/pyramid shell IDs for gameplay and expose floor.
+  Active bombs, fire and powerups still pass through as their actual tile IDs.
+- The nine structure gameplay cells are normalized to floor before random
+  block removal, then the complete 6x6 visual shell is installed afterward.
+  Random removals are therefore not wasted on MAP 2's old B/W placeholders,
+  and soft blocks cannot remain invisibly underneath F/A.
+- The pass43 eight-byte cache remains for fully opaque 8x8 visual fragments,
+  allowing bomb/fire state beneath opaque art without changing general bomb
+  representation.
+- Removed the pass43 whole-player cull. A is one 16x16 gameplay metatile, so
+  dropping an entire 16x24 bomber metasprite was too broad.
+- Replaced it with safe per-8x8 sprite-component culling: only an aligned
+  component whose complete background tile is SPECIAL_OCCLUSION is omitted.
+  Partially visible or moving sprite pieces still take the normal mask path.
+
+Expected center-bomb behavior:
+- Bomb at A: legal.
+- Fire from A: propagates up/down/left/right through the four F cells.
+- The four diagonal X cells remain solid.
+- Bombs cannot be planted or land on X.
+
+Validation:
+- MAP 1/2 X/F/A topology validator: PASS.
+- Center A bomb model: four cardinal F paths / four diagonal X cells: PASS.
+- MAP 0 conveyor validator: PASS.
+- MAP 3 minecart validator: PASS.
+- Bomb chain-reaction validator: PASS.
+- PNG-backed graphics regeneration/check: PASS.
+- Host main.c syntax: MAP 0,1,2,3 PASS with project defines. The only -Wall
+  warning is the pre-existing misleading-indentation warning at logic.h:1372.
+- AVR build/size not run because avr-gcc is not installed in this environment.

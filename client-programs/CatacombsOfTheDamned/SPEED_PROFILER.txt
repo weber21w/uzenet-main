@@ -1,0 +1,68 @@
+Catacombs speed profiler
+==========================
+
+Build with:
+
+    make clean
+    make profile
+
+The release build keeps SPEED_PROFILER=0 and contains no profiler object,
+state, counters, or timing calls.
+
+Overlay controls
+----------------
+
+BTN_X cycles through:
+
+    compact -> full -> hidden
+
+Compact is the default and leaves almost the entire view visible:
+
+    Fxxxx Wxxxx Qxxxx Dxxxx
+
+The compact row shows rolling averages for total frame work, walls, queued
+drawables, and Display(). The full view is:
+
+    L Fxxxx Gxxxx Rxxxx Dxxxx
+    A Fxxxx Gxxxx Rxxxx Dxxxx
+    Wxxxx Txx Xxx Sxx Bxx Vxx Cxxxx
+    BGxxxx        CAxxxx        MPxxxx
+    EDxxxx        PDxxxx        PTxxxx
+    QDxxxx        WPxxxx        HDxxxx
+    QSxxxx        QPxxxx        SCxxxx        SKxxxx
+
+L is the latest complete gameplay frame. A is the rolling 1/16 average.
+F is derived as G + R from the same stage samples, so W <= R <= F is
+structurally guaranteed for the latest row. D is Display() and is outside F.
+
+W   wall/cell renderer time
+T   map cells tested
+X   cells rejected by the two frustum planes
+S   solid cells processed
+B   wall faces submitted to clipping/projection
+V   wall faces surviving clipping/projection
+C   wall columns actually written
+BG  background clear/draw, w-buffer clear, and horizon setup
+CA  camera cell, rotation, and frustum basis setup
+MP  remote-player submission in multiplayer
+ED  enemy drawing
+PD  projectile drawing
+PT  particle drawing
+QD  queued drawable rendering
+WP  weapon rendering
+HD  HUD rendering
+
+Timing values use NTSC half-scanlines. 0x020C is approximately 16.7 ms and
+0x0418 is approximately 33.3 ms. The profiler compresses the Mode 23 visible
+scanout interval out of its clock.
+
+Queued-draw counters:
+QS  queued scaled sprites rendered
+QP  queued particle systems rendered
+SC  visible scaled-sprite output columns considered
+SK  scaled-sprite columns skipped because they contain no pixels or outline
+
+Wall subphase row:
+BF = base wall-column fill
+TX = vector brick-texture overlay
+OV = traversal, clipping, projection, and setup overhead

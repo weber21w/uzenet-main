@@ -1,0 +1,32 @@
+SUPERSEDED BY PASS105_TWO_CHANNEL_AUDIO_BUILD_FIX.txt.
+This file documents the pass104 intermediate design only.
+
+MegaBomber pass 104 - character voice stream and teleport effects
+
+Added canonical source directories/files:
+  data/voice/stuckvoice.wav
+  data/voice/hurryupvoice.wav
+  data/voice/drawgamevoice.wav
+  data/voice/deathvoice.wav
+  data/voice/throwvoice.wav
+  data/sfx/teleport.wav
+  data/sfx/teleport2.wav
+  data/sfx/sb5-81.wav (uploaded as "SB5 Sound Effects (81).wav")
+
+EX runtime changes:
+  * Added a third foreground-decoded ADPCM stream for character speech.
+  * Speech has independent priority/protected-window arbitration and can
+    overlap music and ordinary SFX.
+  * stuckvoice: first frame a moving/thrown bomb stuns a player.
+  * hurryupvoice: timer reaches exactly 1:00 as Critical music begins.
+  * drawgamevoice: draw result screen.
+  * deathvoice: player enters DYING.
+  * throwvoice: player throws a carried bomb, alongside throw.wav.
+  * teleport.wav: Sand Man portal and Trapdoor travel.
+  * teleport2.wav: Strange portal travel; only its first 700 ms are protected.
+  * sb5-81.wav is packaged in both runtime sets but intentionally unassigned
+    until its intended game event is identified.
+
+The generated GAME set is 1,150,464 bytes, leaving 815,616 bytes available in
+SPI-RAM banks 2..31 on the existing 2 MiB minimum. No SPI operation or decoder
+was added to HSync assembly.

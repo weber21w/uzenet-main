@@ -1,0 +1,34 @@
+MegaBomber shared sprite layout
+===============================
+Source: data/graphics/sprites.png (128x264, transparency key RGB 218,0,218)
+
+Logical frame ranges
+  normal walk up        0-  7: 0,1,2,1,0,1M,2M,1M
+  normal walk down      8- 15: 0,1,2,1,0,1M,2M,1M
+  normal walk left     16- 23: authored 0,1,2,1,0,3,4,3
+  normal walk right    24- 31: X-mirror of left
+  stunned/dizzy        32- 39: 0,1,2,1,0,1M,2M,1M
+  carry walk up        40- 47: 0,1,2,1,0,1M,2M,1M
+  carry walk down      48- 55: 0,1,2,1,0,1M,2M,1M
+  carry walk left      56- 63: 0,1,2,1,3,4,5,4
+  carry walk right     64- 71: X-mirror of left
+  pickup               72- 75: up,down,left,right(mirror)
+  throw/jump           76- 79: up,down,left,right(mirror)
+  idle                 80- 88: 0,1,2,1,2,3,0,3,0
+  death                89- 92
+  bomb                 93- 95
+  shadow               96
+  static down          97
+  first level special  98
+
+Sprite tile ranges
+  player/shared       0-163 (164 tiles, packed 4bpp; includes SHADOW_SPRITE=163)
+  death               164-175 (12 tiles, packed 4bpp)
+  bomb                176-187 (12 tiles, packed 4bpp)
+  falling block       188-190 (3 packed 4bpp tiles)
+  first level special 191 (MAP15 packed 4bpp punch/fall; other legacy specials direct 8bpp)
+
+Palette
+  Bomberman uses 9 visible indexed colors + index 0 transparent.
+  Bombs use 11 visible indexed colors + index 0 transparent.
+  The old embedded literal 0x87 player pixel and 0x0E bomb pixels are now proper palette entries.

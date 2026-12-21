@@ -1,0 +1,34 @@
+PASS 312 - ISOLATED LOADING.PNG MODE-1 DIAGNOSTIC
+
+Purpose
+-------
+Stop modifying the cold-loader until plain Mode 1 is proven on CUzeBox.
+
+New target
+----------
+  cd MegaBomber/default
+  make loading-test
+  ./cuzebox.exe MBLOADTEST.UZE
+
+MBLOADTEST.UZE contains no SD/FAT code, no SPI-RAM access, no chainload, no
+progress state machine, no fade, and no controller handling.  It does only:
+
+  * Mode 1, 8x8 tiles, 30 tiles wide
+  * SCREEN_TILES_V = VRAM_TILES_V = 5 (40 scanlines)
+  * FIRST_RENDER_LINE = 123
+  * display data/graphics/loading.png (96x40) centered at x=72
+  * WaitVsync forever
+
+The source PNG is preserved unchanged.  build_loading_mode1.py quantizes it to
+the Uzebox BBGGGRRR DAC palette while generating the Mode-1 tile data.
+
+Timing isolation
+----------------
+The diagnostic uses the original fixed-height Mode-1 raster entry rather than
+the experimental runtime line-count path.  It also sets
+AUDIO_OUT_HSYNC_CYCLES=144 because this kernel's inline update_sound/hsync_pulse
+consumes the standard 144-cycle no-UART/no-channel-5 slot.
+
+If this test still renders as one line, the fault is below all MegaBomber
+loading code and should be fixed in the Mode-1/kernel timing path before any
+loader functionality is restored.

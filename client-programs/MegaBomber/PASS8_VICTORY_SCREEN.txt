@@ -1,0 +1,11 @@
+MegaBomber pass 8 - after-round screen
+
+- GuiTiles now includes the existing 8 trophy tiles at valid ROM tile IDs 13..20.
+- TrophyMap now addresses those real tiles instead of out-of-range IDs 40..47.
+- Added only five ROM glyph tiles (W/I/N/E/R) for the WINNER label.  This avoids
+  using ram_tiles[] for victory text while animated metasprites are blitting.
+- Winners use the 2-frame victory loop; losers use the original 8-frame dizzy loop.
+- No separate victory shadow, keeping four players within the 31-sprite budget.
+- WINNER flashes only for the actual survivor(s) from the just-finished round.
+- RamifyFont now clamps to the actual 32 FontTiles glyphs, avoiding the four-tile
+  PROGMEM overread introduced when RAM_TILES_COUNT was raised to 36.

@@ -1,0 +1,9 @@
+MegaBomber pass 95 - remove bomb_xtra SRAM array
+
+- Removed bomb_xtra[MAX_BOMBS] completely: saves 16 bytes SRAM on every map.
+- Throws are axis-aligned, so bomb_offset now stores the one target coordinate
+  (target X for horizontal throws, target Y for vertical throws).
+- bomb_throw_mid is only meaningful while THROWN. Outside THROWN it is reused:
+    MAP0/MAP13: conveyor-driven bomb marker.
+    MAP14: one-push-per-direction movable-rock explosion mask.
+- Successful throw landing clears bomb_throw_mid before normal bomb processing.

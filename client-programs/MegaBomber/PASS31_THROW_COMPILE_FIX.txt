@@ -1,0 +1,8 @@
+PASS31 THROW COMPILE / CARRY STATE FIX
+- define CARRIED as bomb_state bit 0x40, replacing the old unused BLOCKED bit
+- carried bombs remain off the tilemap while held
+- carried bomb fuse continues to tick; it explodes at the carrier if held too long
+- if the carrier dies/disappears, the bomb drops at its last carrier position
+- fixed SetSpritesTileTable signedness warning
+- validated main.c syntax for MAP=0,1,2,3 with project build defines
+- verified generated graphics/TROPHY.DAT still match their PNG sources

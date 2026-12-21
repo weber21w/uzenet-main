@@ -1,0 +1,7 @@
+{
+  "stage": "current-extracted-stage",
+  "floor_start_line": 108,
+  "upper_scroll_scale_q7": 96,
+  "bottom_scroll_scale_q7": 128,
+  "remove_bottom_hud": true
+}

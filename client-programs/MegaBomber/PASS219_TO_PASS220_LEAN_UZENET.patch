@@ -1,0 +1,549 @@
+diff -ruN '--exclude=*.zip' /mnt/data/work_mb219/MegaBomber/PASS220_LEAN_UZENET.txt /mnt/data/work_mb220/MegaBomber/PASS220_LEAN_UZENET.txt
+--- /mnt/data/work_mb219/MegaBomber/PASS220_LEAN_UZENET.txt	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/work_mb220/MegaBomber/PASS220_LEAN_UZENET.txt	2026-09-22 20:44:26.486584953 +0000
+@@ -0,0 +1,16 @@
++MegaBomber pass 220 - lean deterministic UzeNet
++
++- NETWORK on MAP0 now uses the saved ESPSETUP TLS passthrough at 9600 baud.
++- ROM identity on the Room wire is MEGABMBR.
++- The two authenticated UzeNet seats are gameplay players 0 and 1; slots 2/3 may remain CPU/OFF.
++- Match settings/map are synchronized by a 5-byte seat-0 descriptor in MATCH_READY_EX/MATCH_START_EX.
++- Per-arena chainloads preserve UzeNet active/slot/seed in BootFs resume v8. The ESP/TLS socket is not deliberately reconnected.
++- After chainload, both children send GAME_LOADED; Room sends GAME_GO only after both are ready.
++- Gameplay is deterministic paired input: 3 bytes/client/frame upstream and 5 bytes/client/frame downstream. At 60 Hz this is 180 B/s TX and 300 B/s RX per console, comfortably below 9600 8N1 capacity.
++- No rollback history or network gameplay FIFO is allocated in AVR SRAM. uzenet_frame_pad[2] is 4 bytes; the existing 32-byte UART RX ring is the jitter buffer.
++- Room owns a 64-sample FIFO per seat to absorb timing/jitter without spending AVR RAM.
++- In-game local pause is disabled while network play is active because pausing one deterministic peer would desynchronize the match.
++- Completed matches send MATCH_DONE and wait for ROOM_RETURN, then remain in local setup without AVR reflashing.
++- Setup->title leaves the room; child ROMs retain the existing explicit RELOAD BASE ROM? flash-wear confirmation.
++
++Server additions are backward-compatible with the old compact async protocol.
+diff -ruN '--exclude=*.zip' /mnt/data/work_mb219/MegaBomber/bootfs.c /mnt/data/work_mb220/MegaBomber/bootfs.c
+--- /mnt/data/work_mb219/MegaBomber/bootfs.c	2026-09-22 13:17:20.000000000 +0000
++++ /mnt/data/work_mb220/MegaBomber/bootfs.c	2026-09-22 20:45:07.762140385 +0000
+@@ -75,9 +75,9 @@
+ #endif
+ 
+ #define MB_RESUME_BANK 1U
+-#define MB_RESUME_ADDR 0xFFE0U
+-#define MB_RESUME_LEN  30U
+-#define MB_RESUME_VER  7U
++#define MB_RESUME_ADDR 0xFFDDU
++#define MB_RESUME_LEN  33U
++#define MB_RESUME_VER  8U
+ 
+ /* Persist the 23-byte Bootloader5 FAT state outside ram_tiles[].  Bank 0
+  * common assets end at 0xadff with 22 previews; keep FAT state above that cache and below the ADPCM region. */
+@@ -86,7 +86,7 @@
+ #define MB_FS_STATE_MAGIC_ADDR (MB_FS_STATE_ADDR+23U)
+ #define MB_FS_STATE_SUM_ADDR   (MB_FS_STATE_ADDR+25U)
+ 
+-/* Version 7 embeds the exact cache probes measured immediately before the
++/* Version 8 embeds the compact network handoff plus the exact cache probes measured immediately before the
+  * chainload in the handoff record itself. This removes the old cold-boot
+  * manifest as an additional failure point, and lets the child validate
+  * ASSETS, MENU and GAME independently. */
+@@ -272,7 +272,8 @@
+     MB_AUDIO_SPI_END();
+ }
+ 
+-void BootFsResumeWrite(u8 target_map,u8 gameopts,u8 slots,u8 teams,u8 difficulty,u8 adpcm_cache){
++void BootFsResumeWrite(u8 target_map,u8 gameopts,u8 slots,u8 teams,u8 difficulty,u8 adpcm_cache,
++                       u8 net_active,u8 net_slot,u8 net_seed){
+     u8 r[MB_RESUME_LEN];
+     u8 sum=0xA7;
+ 
+@@ -286,16 +287,20 @@
+     r[10]=adpcm_cache;
+     r[11]=spi_banks;
+     r[12]=MB_CACHE_LAYOUT_ID;
++    r[13]=net_active?1U:0U;
++    r[14]=net_slot;
++    r[15]=net_seed;
+     MB_AUDIO_SPI_BEGIN();
+     BootFsSpiRamEarlySetup();
+-    BootFsCacheProbes(&r[13]);
++    BootFsCacheProbes(&r[16]);
+     for(u8 i=0;i<MB_RESUME_LEN-1U;i++) sum^=r[i];
+     r[MB_RESUME_LEN-1U]=sum;
+     SpiRamWriteFrom(MB_RESUME_BANK,MB_RESUME_ADDR,r,MB_RESUME_LEN);
+     MB_AUDIO_SPI_END();
+ }
+ 
+-u8 BootFsResumeRead(u8 expected_map,u8 *gameopts,u8 *slots,u8 *teams,u8 *difficulty,u8 *adpcm_cache,u8 *source_map){
++u8 BootFsResumeRead(u8 expected_map,u8 *gameopts,u8 *slots,u8 *teams,u8 *difficulty,u8 *adpcm_cache,u8 *source_map,
++                    u8 *net_active,u8 *net_slot,u8 *net_seed){
+     u8 r[MB_RESUME_LEN];
+ 
+     BootFsSpiRamEarlySetup();
+@@ -318,7 +323,10 @@
+     *teams=r[8];
+     *difficulty=r[9];
+     spi_banks=r[11];
+-    *adpcm_cache=BootFsValidateResumeCache(r[10],&r[13]);
++    *net_active=r[13];
++    *net_slot=r[14];
++    *net_seed=r[15];
++    *adpcm_cache=BootFsValidateResumeCache(r[10],&r[16]);
+     if(*adpcm_cache!=r[10]) MB_DIAG_SET(MB_BOOTFS_DIAG_CACHE_MANIFEST);
+     return (r[5]&MB_RESUME_TARGET_FRONTEND)?MB_RESUME_FRONTEND:MB_RESUME_GAME;
+ }
+diff -ruN '--exclude=*.zip' /mnt/data/work_mb219/MegaBomber/bootfs.h /mnt/data/work_mb220/MegaBomber/bootfs.h
+--- /mnt/data/work_mb219/MegaBomber/bootfs.h	2026-09-22 13:17:20.000000000 +0000
++++ /mnt/data/work_mb220/MegaBomber/bootfs.h	2026-09-22 20:41:08.467470491 +0000
+@@ -65,13 +65,15 @@
+ u8 BootFsBootBundle(u8 target_map);
+ 
+ /* Cross-ROM handoff mailbox in the second 64K SPI-RAM bank.  The destination
+- * ROM reads this before any cache consumer starts. Version 7 carries the
++ * ROM reads this before any cache consumer starts. Version 8 carries compact UzeNet session state plus the
+  * MAP0-detected SPI-RAM size, cache flags, immediate pre-chainload probes, and
+  * uses the target-map high bit to request MAP0 frontend entry instead of play.
+  * Child maps are attach-only: they validate common assets, MENU and GAME and
+  * never initialize SD/FAT or repopulate a missing region. */
+-u8 BootFsResumeRead(u8 expected_map,u8 *gameopts,u8 *slots,u8 *teams,u8 *difficulty,u8 *adpcm_cache,u8 *source_map);
+-void BootFsResumeWrite(u8 target_map,u8 gameopts,u8 slots,u8 teams,u8 difficulty,u8 adpcm_cache);
++u8 BootFsResumeRead(u8 expected_map,u8 *gameopts,u8 *slots,u8 *teams,u8 *difficulty,u8 *adpcm_cache,u8 *source_map,
++                    u8 *net_active,u8 *net_slot,u8 *net_seed);
++void BootFsResumeWrite(u8 target_map,u8 gameopts,u8 slots,u8 teams,u8 difficulty,u8 adpcm_cache,
++                       u8 net_active,u8 net_slot,u8 net_seed);
+ void BootFsResumeClear(void);
+ 
+ #endif
+diff -ruN '--exclude=*.zip' /mnt/data/work_mb219/MegaBomber/default/Makefile /mnt/data/work_mb220/MegaBomber/default/Makefile
+--- /mnt/data/work_mb219/MegaBomber/default/Makefile	2026-09-22 11:00:24.000000000 +0000
++++ /mnt/data/work_mb220/MegaBomber/default/Makefile	2026-09-22 20:40:49.585890976 +0000
+@@ -36,7 +36,7 @@
+ ADPCM := 1
+ endif
+ EEPROM_TRACE ?= 0
+-UART ?= $(ADPCM4)
++UART ?= $(ADPCM)
+ UART_RX_BUFFER_SIZE ?= 32
+ UART_TX_BUFFER_SIZE ?= 8
+ UART_BAUD_RATE ?= 9600
+diff -ruN '--exclude=*.zip' /mnt/data/work_mb219/MegaBomber/engine.h /mnt/data/work_mb220/MegaBomber/engine.h
+--- /mnt/data/work_mb219/MegaBomber/engine.h	2026-09-22 13:17:20.000000000 +0000
++++ /mnt/data/work_mb220/MegaBomber/engine.h	2026-09-22 20:41:08.467904783 +0000
+@@ -1,8 +1,8 @@
+ #include "gamedefines.h"
+-#include "uzenet.h"
+ #if UART
+ #include "kernel/uart_ring.h"
+ #endif
++#include "uzenet.h"
+ #include "debug_eeprom.h"
+ #ifdef MB_DISABLE_AI
+ static inline bool BotIsCpu(u8 p){ return (bot_mask&(u8)(1u<<p))!=0; }
+@@ -45,7 +45,9 @@
+    u8 resume_difficulty=5;
+    u8 resume_adpcm_cache=0;
+    u8 resume_source_map=MAP;
+-   u8 resume=BootFsResumeRead(MAP,&resume_options,&resume_slots,&resume_teams,&resume_difficulty,&resume_adpcm_cache,&resume_source_map);
++   u8 resume_net_active=0,resume_net_slot=0,resume_net_seed=1;
++   u8 resume=BootFsResumeRead(MAP,&resume_options,&resume_slots,&resume_teams,&resume_difficulty,&resume_adpcm_cache,&resume_source_map,
++                              &resume_net_active,&resume_net_slot,&resume_net_seed);
+    if(resume) resume_adpcm_cache=BootFsAdoptResumeCache(resume_adpcm_cache);
+ 
+ #if MAP != 0
+@@ -147,11 +149,15 @@
+       playerslots=resume_slots;
+       playerteams=resume_teams;
+       cpu_difficulty=resume_difficulty;
++      uzenet_active=resume_net_active;
++      uzenet_slot=resume_net_slot;
++      uzenet_seed=resume_net_seed;
+ 
+       if(resume==MB_RESUME_GAME){
+          selected_map=MAP;
+          score=0;
+-         prng=7;
++         prng=uzenet_active?uzenet_seed:7;
++         if(uzenet_active && !UzeNetGameLoaded()){ uzenet_active=0; FatalLoadBaseRom(); }
+          guistate=0;
+          gamestate=STARTMATCH;
+ 
+diff -ruN '--exclude=*.zip' /mnt/data/work_mb219/MegaBomber/gui.h /mnt/data/work_mb220/MegaBomber/gui.h
+--- /mnt/data/work_mb219/MegaBomber/gui.h	2026-09-22 13:57:24.000000000 +0000
++++ /mnt/data/work_mb220/MegaBomber/gui.h	2026-09-22 20:41:56.610575975 +0000
+@@ -162,7 +162,7 @@
+    cache|=MbAdpcmCacheMask();
+ #endif
+    BootFsResumeWrite((u8)(MB_RESUME_TARGET_FRONTEND|MAP),gameoptions,playerslots,
+-                     playerteams,cpu_difficulty,cache);
++                     playerteams,cpu_difficulty,cache,uzenet_active,uzenet_slot,uzenet_seed);
+    if(BootFsBootBundle(0))
+       return; /* successful Bootloader5 chainload never returns */
+    BootFsResumeClear();
+@@ -261,12 +261,19 @@
+             StartSong(SETUP_SONG_OFFSET);
+ #endif
+ 		 }else{//UzeNet
+-            guistate = GMAINMENU;
++            if(UzeNetConnect()){
++               /* Matchmaking is already attached; reuse the normal compact
++                  setup/map-select UI. The server makes seat 0 authoritative. */
++               SetSlot(0,0); SetSlot(1,0);
++               guistate = GSETUPMENU;
++            }else{
++               guistate = GMAINMENU;
+ #if defined(MEGABOMBER_ADPCM) && MAP == 0
+-            if(!diag_fault) FadeIn(1,false);
++               if(!diag_fault) FadeIn(1,false);
+ #else
+-            FadeIn(1,false);
++               FadeIn(1,false);
+ #endif
++            }
+ 		 }
+          /* LOCAL deliberately stays black here. SetupMenu() builds its complete
+             screen first and owns the single FadeIn(), avoiding two overlapping
+@@ -344,6 +351,7 @@
+       ptype[i] = GetSlot(i);
+       teams[i] = (playerteams>>i)&1;
+    }
++   if(uzenet_active){ ptype[0]=0; ptype[1]=0; }
+ 
+ setup_redraw:
+    SetTileTable(GuiTiles);
+@@ -410,7 +418,8 @@
+             teams[cursorpos-10] = !teams[cursorpos-10];
+          }
+          else if(cursorpos >= 6){
+-            if(ptype[cursorpos-6] > 0){ptype[cursorpos-6]--;}
++            if(!uzenet_active || cursorpos>=8)
++               if(ptype[cursorpos-6] > 0){ptype[cursorpos-6]--;}
+          }
+          else if(cursorpos == 0){
+             if(difficulty > 1) difficulty--;
+@@ -437,7 +446,8 @@
+             teams[cursorpos-10] = !teams[cursorpos-10];
+          }
+          else if(cursorpos >= 6){
+-            if(ptype[cursorpos-6] < 2){ptype[cursorpos-6]++;}
++            if(!uzenet_active || cursorpos>=8)
++               if(ptype[cursorpos-6] < 2){ptype[cursorpos-6]++;}
+          }
+          else if(cursorpos == 0){
+             if(difficulty < 9) difficulty++;
+@@ -463,6 +473,7 @@
+          /* MAP0 already contains the title, so this transition performs no
+             flash rewrite and needs no destructive-write warning. */
+          EX_SFX(MB_SFX_BACK);
++         if(uzenet_active) UzeNetLeave();
+          guistate = GMAINMENU;
+          WaitVsync(1);
+          FadeOut(1,true);
+@@ -476,6 +487,7 @@
+          EX_SFX(MB_SFX_BACK);
+          FadeOut(1,true);
+          if(ConfirmReloadBaseRom()){
++            if(uzenet_active) UzeNetLeave();
+             FadeOut(1,true);
+             ReturnToBaseTitle();
+             return;
+@@ -622,6 +634,17 @@
+          MbAdpcmPreloadMatch();
+ #endif
+ 
++         if(uzenet_active){
++            u8 agreed=choice;
++            /* Both peers remain in MAP0/child UI until Room has both READYs.
++               Seat zero's complete five-byte descriptor wins; MATCH_START_EX
++               gives the identical map/options/seed back to both consoles. */
++            if(!UzeNetReady(choice,&agreed)){
++               uzenet_active=0; guistate=GSETUPMENU; return;
++            }
++            choice=agreed; selected_map=choice;
++         }
++
+          if(choice != MAP){
+             FadeOut(1,true);
+             /* The cold boot has already populated the complete persistent
+@@ -632,10 +655,10 @@
+ #ifdef MEGABOMBER_ADPCM
+             BootFsResumeWrite(choice,gameoptions,playerslots,playerteams,cpu_difficulty,
+                               (u8)((BootFsBundleAssetsReady()?MB_RESUME_CACHE_ASSETS:0)|
+-                                   MbAdpcmCacheMask()));
++                                   MbAdpcmCacheMask()),uzenet_active,uzenet_slot,uzenet_seed);
+ #else
+             BootFsResumeWrite(choice,gameoptions,playerslots,playerteams,cpu_difficulty,
+-                              BootFsBundleAssetsReady()?MB_RESUME_CACHE_ASSETS:0);
++                              BootFsBundleAssetsReady()?MB_RESUME_CACHE_ASSETS:0,uzenet_active,uzenet_slot,uzenet_seed);
+ #endif
+             if(BootFsBootBundle(choice))
+                return; /* success never returns */
+@@ -658,6 +681,10 @@
+ 
+          FadeOut(1,true);
+          SetTileTable(MapTiles);
++         if(uzenet_active){
++            prng=uzenet_seed;
++            if(!UzeNetGameLoaded()){ uzenet_active=0; guistate=GSETUPMENU; return; }
++         }
+          gamestate=STARTMATCH;
+          guistate=0;
+          return;
+@@ -1126,6 +1153,7 @@
+          StopSong();
+ 
+          if(matchdone){
++            if(uzenet_active && !UzeNetMatchDoneWait()) uzenet_active=0;
+             score = 0;
+             gamestate = 0;
+             /* Finished matches return to setup in-place. No child -> MAP0
+diff -ruN '--exclude=*.zip' /mnt/data/work_mb219/MegaBomber/input.h /mnt/data/work_mb220/MegaBomber/input.h
+--- /mnt/data/work_mb219/MegaBomber/input.h	2026-09-22 14:52:16.000000000 +0000
++++ /mnt/data/work_mb220/MegaBomber/input.h	2026-09-22 20:41:56.610344833 +0000
+@@ -40,13 +40,21 @@
+    /* Snapshot previous logical controller state before either physical input
+       or AI changes padstate[].  This is what makes one-frame AI A/B pulses
+       work without a second per-bot controller-state array. */
+-   ReadControllers();
+    for(u8 i=0;i<MAX_PLAYERS;i++)
+       oldpadstate[i]=padstate[i];
+ 
+-   for(u8 i=0;i<numplayers;i++)
+-      if(!BotIsCpu(i))
+-         padstate[i]=ReadJoypad(i);
++   if(uzenet_active){
++      /* Room already paired this deterministic frame. Physical P1 was sampled
++         by UzeNetFrameStep(); players 0/1 receive the identical network pads
++         on both consoles. */
++      padstate[0]=uzenet_frame_pad[0];
++      padstate[1]=uzenet_frame_pad[1];
++   }else{
++      ReadControllers();
++      for(u8 i=0;i<numplayers;i++)
++         if(!BotIsCpu(i))
++            padstate[i]=ReadJoypad(i);
++   }
+ 
+    /* Rebuild one coherent temporal danger snapshot and service exactly two AI
+       player slots. BotFrameTick() writes directly into padstate[]; Input()
+@@ -157,7 +165,7 @@
+ 	  if(padstate[i] & BTN_A && !(oldpadstate[i] & BTN_A))         {player_state[i] |= BOMB;}
+    }
+    
+-   if(padstate[0] & BTN_START && !(oldpadstate[0] & BTN_START) && !(gamestate & VICTORY))
++   if(!uzenet_active && padstate[0] & BTN_START && !(oldpadstate[0] & BTN_START) && !(gamestate & VICTORY))
+       InGameMenu();
+ }
+ 
+diff -ruN '--exclude=*.zip' /mnt/data/work_mb219/MegaBomber/main.c /mnt/data/work_mb220/MegaBomber/main.c
+--- /mnt/data/work_mb219/MegaBomber/main.c	2026-09-21 00:16:12.000000000 +0000
++++ /mnt/data/work_mb220/MegaBomber/main.c	2026-09-22 20:41:56.610405582 +0000
+@@ -48,6 +48,9 @@
+ 		 continue;
+ 	  }
+    */
++      if(uzenet_active && !guistate && gamestate && !(gamestate&STARTMATCH)){
++         if(!UzeNetFrameStep()){ WaitVsync(1); goto GAME_TOP; }
++      }
+       Input();
+       Gui();
+       /* A GUI function returns when it changes to another GUI state.  Do not
+Binary files /mnt/data/work_mb219/MegaBomber/tools/__pycache__/adpcm_codec.cpython-313.pyc and /mnt/data/work_mb220/MegaBomber/tools/__pycache__/adpcm_codec.cpython-313.pyc differ
+diff -ruN '--exclude=*.zip' /mnt/data/work_mb219/MegaBomber/tools/validate_pass220_lean_uzenet.py /mnt/data/work_mb220/MegaBomber/tools/validate_pass220_lean_uzenet.py
+--- /mnt/data/work_mb219/MegaBomber/tools/validate_pass220_lean_uzenet.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/work_mb220/MegaBomber/tools/validate_pass220_lean_uzenet.py	2026-09-22 20:45:07.762467318 +0000
+@@ -0,0 +1,16 @@
++from pathlib import Path
++r=Path(__file__).resolve().parents[1]
++u=(r/'uzenet.h').read_text(); m=(r/'main.c').read_text(); i=(r/'input.h').read_text(); b=(r/'bootfs.c').read_text(); g=(r/'gui.h').read_text(); mk=(r/'default/Makefile').read_text()
++assert "UN_ROM0 'M'" in u and "UN_ROM7 'R'" in u
++assert '#define UN_CMD_MATCH_READY_EX    0x28' in u
++assert '#define UN_EVT_FRAME_PAIR        0x45' in u
++assert 'u16 uzenet_frame_pad[2];' in u
++assert 'UnPut(UN_CMD_FRAME_INPUT)' in u and 'ReadJoypad(0)' in u
++assert 'if(uzenet_active && !guistate && gamestate' in m
++assert 'padstate[0]=uzenet_frame_pad[0]' in i and 'padstate[1]=uzenet_frame_pad[1]' in i
++assert '!uzenet_active && padstate[0] & BTN_START' in i
++assert '#define MB_RESUME_LEN  33U' in b and '#define MB_RESUME_ADDR 0xFFDDU' in b
++assert 'r[13]=net_active?1U:0U;' in b and 'BootFsCacheProbes(&r[16])' in b
++assert 'if(uzenet_active)' in g and 'UzeNetReady(choice,&agreed)' in g and 'UzeNetGameLoaded()' in g
++assert 'UART ?= $(ADPCM)' in mk
++print('pass220 lean UzeNet validation: PASS')
+diff -ruN '--exclude=*.zip' /mnt/data/work_mb219/MegaBomber/uzenet.h /mnt/data/work_mb220/MegaBomber/uzenet.h
+--- /mnt/data/work_mb219/MegaBomber/uzenet.h	2026-09-15 08:02:28.000000000 +0000
++++ /mnt/data/work_mb220/MegaBomber/uzenet.h	2026-09-22 20:42:45.390881347 +0000
+@@ -1,20 +1,159 @@
+-bool UzeNetConnect(){
+-   WaitVsync(60);
+-   return true;
+-}
+-
+-bool UzeNetGetList(){//get list of matching games
+-   WaitVsync(60);
+-   return true;
+-}
+-
+-void UzeNetServerNames(char * addr, u8 start, u8 entries){//address to write to, number of entries each name is 16 bytes long
+-   for(u8 i=0;i<entries;i++)
+-   for(u8 j=0;j<16;j++){
+-      *addr = 'S';
+-      addr++;
+-   }
+-   
+-
+-   WaitVsync(1);
+-}
++#ifndef MEGABOMBER_UZENET_H
++#define MEGABOMBER_UZENET_H
++
++/* MegaBomber's UzeNet path is intentionally tiny.  ESPSETUP owns Wi-Fi/TLS;
++   the game talks only to the already-open raw Room stream at 9600 baud. */
++#define UN_ROM0 'M'
++#define UN_ROM1 'E'
++#define UN_ROM2 'G'
++#define UN_ROM3 'A'
++#define UN_ROM4 'B'
++#define UN_ROM5 'M'
++#define UN_ROM6 'B'
++#define UN_ROM7 'R'
++
++#define UN_CMD_ROM_IDENTIFY      0x20
++#define UN_CMD_MATCH_READY_EX    0x28
++#define UN_CMD_LEAVE_ROOM        0x32
++#define UN_CMD_MATCH_DONE        0x33
++#define UN_CMD_CHECK_RSVP        0x35
++#define UN_EVT_RSVP_RESULT       0x36
++#define UN_CMD_LINK_PING         0x37
++#define UN_EVT_LINK_PONG         0x38
++#define UN_CMD_FRAME_INPUT       0x3e
++#define UN_CMD_GAME_LOADED       0x3f
++#define UN_EVT_MATCH_START_EX    0x43
++#define UN_EVT_GAME_GO           0x44
++#define UN_EVT_FRAME_PAIR        0x45
++#define UN_EVT_ROOM_RETURN       0x42
++#define UN_EVT_ROOM_LEFT         0x80
++#define UN_CMD_SET_AUTO_FILTER   0x26
++#define UN_PROBE_JOIN2_TCP       0xab
++
++u8 uzenet_active;
++u8 uzenet_slot;
++u8 uzenet_rsvp;
++u8 uzenet_seed;
++u16 uzenet_frame_pad[2];
++
++#if UART
++static void UnFlushRx(void){ while(UartUnreadCount()) (void)UartReadChar(); }
++static void UnPut(u8 b){ while(!UartWriteChar(b)) WaitVsync(1); }
++static int16_t UnGet(void){ return UartUnreadCount() ? (int16_t)UartReadChar() : -1; }
++static bool UnWaitByte(u8 wanted,u16 frames){
++   while(frames--){ int16_t c; while((c=UnGet())>=0) if((u8)c==wanted) return true; WaitVsync(1); }
++   return false;
++}
++static bool UnReadNAfter(u8 event,u8 *dst,u8 n,u16 frames){
++   while(frames--){
++      int16_t c;
++      while((c=UnGet())>=0){
++         u8 b=(u8)c;
++         if(b==UN_EVT_ROOM_LEFT){ uzenet_active=0; return false; }
++         if(b!=event) continue;
++         for(u8 i=0;i<n;i++){
++            u16 left=120;
++            while(!UartUnreadCount() && left--){ WaitVsync(1); }
++            if(!UartUnreadCount()) return false;
++            dst[i]=UartReadChar();
++         }
++         return true;
++      }
++      WaitVsync(1);
++   }
++   return false;
++}
++
++bool UzeNetConnect(void){
++   static const u8 rid[8]={UN_ROM0,UN_ROM1,UN_ROM2,UN_ROM3,UN_ROM4,UN_ROM5,UN_ROM6,UN_ROM7};
++   u8 r[2];
++   uzenet_active=0; uzenet_slot=0; uzenet_rsvp=0;
++   UnFlushRx();
++   /* Saved TLS may still be reconnecting. Retry the one-byte authenticated ping. */
++   for(u8 tries=0;tries<5;tries++){
++      UnPut(UN_CMD_LINK_PING);
++      if(UnWaitByte(UN_EVT_LINK_PONG,60)) break;
++      if(tries==4) return false;
++   }
++   UnPut(UN_CMD_ROM_IDENTIFY);
++   for(u8 i=0;i<8;i++) UnPut(rid[i]);
++   UnPut(UN_CMD_SET_AUTO_FILTER); UnPut(0); UnPut(0);
++   UnPut(UN_CMD_CHECK_RSVP); UnPut(UN_PROBE_JOIN2_TCP);
++   if(!UnReadNAfter(UN_EVT_RSVP_RESULT,r,2,300) || !r[0] || r[1]>1) return false;
++   uzenet_rsvp=r[0]; uzenet_slot=r[1]; uzenet_active=1;
++   return true;
++}
++
++/* Seat zero's descriptor is authoritative. The server returns the same compact
++   descriptor to both peers, so the AVR never needs a lobby/settings parser. */
++bool UzeNetReady(u8 map,u8 *out_map){
++   u8 r[8];
++   UnPut(UN_CMD_MATCH_READY_EX);
++   UnPut(gameoptions); UnPut(playerslots); UnPut(playerteams); UnPut(cpu_difficulty); UnPut(map);
++   if(!UnReadNAfter(UN_EVT_MATCH_START_EX,r,8,3600)) return false;
++   /* slot_count is r[0]; this lean profile requires exactly two humans. */
++   if(r[0]!=2 || r[1]>1 || r[7]>21) return false;
++   uzenet_slot=r[1]; uzenet_seed=r[2] ? r[2] : 1;
++   gameoptions=r[3]; playerslots=r[4]; playerteams=r[5]; cpu_difficulty=r[6];
++   *out_map=r[7];
++   /* Human network seats are always players 0 and 1. */
++   playerslots &= (u8)~0x0fU;
++   return true;
++}
++
++bool UzeNetGameLoaded(void){
++   if(!uzenet_active) return true;
++   UnFlushRx();
++   UnPut(UN_CMD_GAME_LOADED);
++   return UnWaitByte(UN_EVT_GAME_GO,1800);
++}
++
++/* One 3-byte sample per display frame. Room pairs the ordered samples from the
++   two authenticated seats and returns one 5-byte deterministic simulation frame.
++   The UART's existing 32-byte RX ring is the jitter buffer: no gameplay FIFO is
++   allocated in AVR SRAM. */
++bool UzeNetFrameStep(void){
++   static u8 rx_state;
++   static u8 rx_pos;
++   static u8 rx[4];
++   if(!uzenet_active) return true;
++
++   ReadControllers();
++   { u16 p=ReadJoypad(0); UnPut(UN_CMD_FRAME_INPUT); UnPut((u8)(p>>8)); UnPut((u8)p); }
++
++   while(UartUnreadCount()){
++      u8 b=UartReadChar();
++      if(!rx_state){
++         if(b==UN_EVT_FRAME_PAIR){ rx_state=1; rx_pos=0; }
++         else if(b==UN_EVT_ROOM_LEFT || b==UN_EVT_ROOM_RETURN){ uzenet_active=0; return false; }
++      }else{
++         rx[rx_pos++]=b;
++         if(rx_pos==4){
++            uzenet_frame_pad[0]=(u16)((u16)rx[0]<<8)|rx[1];
++            uzenet_frame_pad[1]=(u16)((u16)rx[2]<<8)|rx[3];
++            rx_state=0; rx_pos=0;
++            return true;
++         }
++      }
++   }
++   return false;
++}
++
++bool UzeNetMatchDoneWait(void){
++   if(!uzenet_active) return true;
++   UnPut(UN_CMD_MATCH_DONE);
++   return UnWaitByte(UN_EVT_ROOM_RETURN,3600);
++}
++void UzeNetMatchDone(void){ if(uzenet_active) UnPut(UN_CMD_MATCH_DONE); }
++void UzeNetLeave(void){ if(uzenet_active){ UnPut(UN_CMD_LEAVE_ROOM); uzenet_active=0; } }
++#else
++bool UzeNetConnect(void){ return false; }
++bool UzeNetReady(u8 map,u8 *out_map){ (void)map; (void)out_map; return false; }
++bool UzeNetGameLoaded(void){ return false; }
++bool UzeNetFrameStep(void){ return true; }
++bool UzeNetMatchDoneWait(void){ return true; }
++void UzeNetMatchDone(void){}
++void UzeNetLeave(void){}
++#endif
++
++#endif

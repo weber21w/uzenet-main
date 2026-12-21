@@ -1,0 +1,18 @@
+MegaBomber pass 85 - SANDMAN movement opening + slower portal sink
+
+Changes
+- Removed the four hard wall cells directly above, below, left, and right of
+  the central Sand Man footprint so the boss can actually move out of the
+  starting pocket.
+- Slowed the ambient quicksand/portal animation from one frame every 8 ticks to
+  one frame every 16 ticks.
+- Lengthened player portal sink/rise to 24 frames each (hidden phase remains
+  24 frames) for a less abrupt transition.
+- Tightened sink/rise row culling: the lower sprite row is dropped once the
+  bomber has sunk 4 pixels, and the middle row is dropped once it has sunk 12
+  pixels. This prevents feet/body pixels from hanging below the quicksand ring.
+
+Validation
+- No rebuild tools were run here because avr-gcc is unavailable in this
+  environment, but the source changes are self-contained to MAP4 layout and
+  portal rendering/timing constants.

@@ -1,0 +1,41 @@
+MegaLemmings Pass 48 - scroll-safe hazard animation
+
+Problem reproduced from Pass 47
+--------------------------------
+Pass 47 built a 1,536-byte visible hazard mask in displayBuffer while
+`displayFrameStartSpiBegin()` was asserted. If that SPI preparation was
+pre-empted by the next active video field, the no-SPI renderer correctly chose
+SRAM -- but SRAM then contained preparation scratch rather than the last
+completed frame. Continuous scrolling forced a cache miss/rebuild repeatedly,
+which made the corruption easy to trigger.
+
+Pass 48 fix
+-----------
+* World_PrepareHazardAnimation no longer accepts or touches displayBuffer.
+* Hazard runs are generated directly one visible row at a time.
+* An occupied 8x8 trigger tile costs only its two bytes for the current row.
+* Preparation uses only small local header/record/pair buffers.
+* The existing short SPI reservation is now safe: if video pre-empts the build,
+  it repeats the previous completed SRAM framebuffer.
+* Cache rebuild is deferred whenever cameraX/cameraY changed since the previous
+  draw. Scrolling therefore has the original static-hazard render cost and the
+  exact camera-matched animation resumes on the first stable non-physics field.
+* World_DrawHazardAnimation still rejects stale camera coordinates, so an old
+  cache can never paint a newly scrolled viewport.
+* UZLP remains v15 and the SPI cache layout/capacity remains 609 runs.
+
+Validation
+----------
+* host/run_tests.sh: PASS
+* hazard preparation framebuffer-preservation assertion: PASS
+* Pass 48 structural scrolling regression: PASS
+* optional timer metadata: PASS
+* 469 solo levels + Invertislands resident regression: PASS
+* 232 hazard levels remain within the existing 609-run cache bound: PASS
+
+Hardware/emulator test
+----------------------
+Scroll continuously across Deadly Cells, Forever Mine, Redlined, and The Ring
+of Fnargl. Hazards should appear static while the viewport is moving and resume
+15-Hz shimmer immediately after the camera stops. No terrain/palette/scratch
+corruption should appear during scrolling.

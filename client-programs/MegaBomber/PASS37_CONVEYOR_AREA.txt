@@ -1,0 +1,10 @@
+PASS37 CONVEYOR AREA
+- implemented the existing closed conveyor loop as gameplay, not just animation
+- top moves RIGHT, right side DOWN, bottom LEFT, left side UP
+- fixed the old animation test so conveyor metatiles redraw over every floor quadrant (0..3), not only tile 0
+- all 16 Map0 special tiles are conveyor art and are non-solid on Map0
+- idle players standing on the belt are carried one 8-pixel tile at a time; deliberate directional input overrides the belt
+- bombs reuse the existing tile-based MOVE/kicked-bomb path; no bomb sprites are allocated
+- bombs are captured by the belt at any 8-pixel conveyor position and turn automatically at all four corners
+- moving-bomb trailing pixels restore the conveyor underlay instead of floor
+- no SRAM conveyor map and no SPI-RAM lookups are used; geometry is fixed/coordinate-derived

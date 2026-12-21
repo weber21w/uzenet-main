@@ -1,0 +1,16 @@
+MegaBomber pass135
+
+1. Fixes the live scanline ADPCM two-byte refill bug proven by pass133/134 EEPROM:
+   FIFO byte 1 matched SPI RAM, FIFO byte 0 did not.  The first byte was read
+   into r19 and then overwritten because the second ADPCM decoder uses r19 as
+   scratch before the byte was stored.  The existing STS is moved immediately
+   after the SPDR read.  Total phase cycle count is unchanged.
+
+2. PreviewLoad no longer uses repeated SpiRamReadInto calls after the custom
+   audio producer has run.  It uses one kernel SpiRamSeqReadStart/U8/End stream
+   across the contiguous header + RAM tiles + 14x14 tilemap.  Audio remains
+   quiesced for the entire transaction.
+
+3. Removes the now-obsolete MbAdpcmPrepareForegroundSpi helper.
+
+4. EEPROM debug builds write pass tag D5 at 0x77F.

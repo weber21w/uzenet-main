@@ -1,0 +1,1595 @@
+{
+  "transform": {
+    "source": [
+      320,
+      200
+    ],
+    "crop": [
+      40,
+      72,
+      280,
+      200
+    ],
+    "display": [
+      160,
+      128
+    ],
+    "x": "2*(x-40)/3",
+    "y": "y-72"
+  },
+  "trimmed": false,
+  "assets": [
+    {
+      "output": "blood",
+      "source": "sprites/sang.gif",
+      "size": [
+        11,
+        16
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "crouch1",
+      "source": "spritesA/assis1.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "crouch2",
+      "source": "spritesA/assis2.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "death1",
+      "source": "spritesA/mort2.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "death2",
+      "source": "spritesA/mort3.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "death3",
+      "source": "spritesA/mort4.gif",
+      "size": [
+        43,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "decap1",
+      "source": "spritesA/decap1.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "decap2",
+      "source": "spritesA/decap2.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "decap3",
+      "source": "spritesA/decap3.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "decap4",
+      "source": "spritesA/decap4.gif",
+      "size": [
+        43,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "drax1",
+      "source": "sprites/drax1.gif",
+      "size": [
+        16,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "drax2",
+      "source": "sprites/drax2.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "fall1",
+      "source": "spritesA/tombe1.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "fall2",
+      "source": "spritesA/tombe2.gif",
+      "size": [
+        43,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "fall3",
+      "source": "spritesA/tombe3.gif",
+      "size": [
+        43,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "fire1",
+      "source": "sprites/feu1.gif",
+      "size": [
+        11,
+        16
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ],
+      "color_key": [
+        255,
+        0,
+        255
+      ]
+    },
+    {
+      "output": "fire2",
+      "source": "sprites/feu2.gif",
+      "size": [
+        11,
+        16
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ],
+      "color_key": [
+        255,
+        0,
+        255
+      ]
+    },
+    {
+      "output": "fire3",
+      "source": "sprites/feu3.gif",
+      "size": [
+        11,
+        16
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ],
+      "color_key": [
+        255,
+        0,
+        255
+      ]
+    },
+    {
+      "output": "front1",
+      "source": "spritesA/front1.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "front2",
+      "source": "spritesA/front2.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "front3",
+      "source": "spritesA/front3.gif",
+      "size": [
+        43,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "gnome1",
+      "source": "sprites/gnome1.gif",
+      "size": [
+        16,
+        32
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "gnome2",
+      "source": "sprites/gnome2.gif",
+      "size": [
+        16,
+        32
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "gnome3",
+      "source": "sprites/gnome3.gif",
+      "size": [
+        16,
+        32
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "gnome4",
+      "source": "sprites/gnome4.gif",
+      "size": [
+        16,
+        32
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "guard-hi",
+      "source": "spritesA/protegeH.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "guard-mid",
+      "source": "spritesA/protegeD.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "head1",
+      "source": "spritesA/tetedecap1.gif",
+      "size": [
+        11,
+        16
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "head2",
+      "source": "spritesA/tetedecap2.gif",
+      "size": [
+        11,
+        16
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "head3",
+      "source": "spritesA/tetedecap3.gif",
+      "size": [
+        11,
+        16
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "head4",
+      "source": "spritesA/tetedecap4.gif",
+      "size": [
+        11,
+        16
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "head5",
+      "source": "spritesA/tetedecap5.gif",
+      "size": [
+        11,
+        16
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "head6",
+      "source": "spritesA/tetedecap6.gif",
+      "size": [
+        11,
+        16
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "headbutt1",
+      "source": "spritesA/tete1.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "headbutt2",
+      "source": "spritesA/tete2.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "idle1",
+      "source": "spritesA/attente1.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "idle2",
+      "source": "spritesA/attente2.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "idle3",
+      "source": "spritesA/attente3.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "jump1",
+      "source": "spritesA/saut1.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "jump2",
+      "source": "spritesA/saut2.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "kick1",
+      "source": "spritesA/pied1.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "kick2",
+      "source": "spritesA/pied2.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "knee1",
+      "source": "spritesA/genou1.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "knee3",
+      "source": "spritesA/genou3.gif",
+      "size": [
+        43,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "marianna1",
+      "source": "sprites/marianna.gif",
+      "size": [
+        43,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "marianna2",
+      "source": "sprites/marianna.gif",
+      "size": [
+        43,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "middle1",
+      "source": "spritesA/devant1.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "middle2",
+      "source": "spritesA/devant2.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "middle3",
+      "source": "spritesA/devant3.gif",
+      "size": [
+        43,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "neck2",
+      "source": "spritesA/cou2.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "neck3",
+      "source": "spritesA/cou3.gif",
+      "size": [
+        48,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "roll1",
+      "source": "spritesA/roulade1.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "roll2",
+      "source": "spritesA/roulade2.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "roll3",
+      "source": "spritesA/roulade3.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "roll5",
+      "source": "spritesA/roulade5.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "shadow-hd",
+      "source": "spritesA/teteombre.gif",
+      "size": [
+        11,
+        8
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "spin1",
+      "source": "spritesA/retourne1.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "spin2",
+      "source": "spritesA/retourne2.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "spin3",
+      "source": "spritesA/retourne3.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "stand",
+      "source": "spritesA/debout.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "touche1",
+      "source": "spritesA/touche1.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "touche2",
+      "source": "spritesA/touche2.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "victory1",
+      "source": "spritesA/vainqueur1.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "victory2",
+      "source": "spritesA/vainqueur2.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "victory3",
+      "source": "spritesA/vainqueur3.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "walk1",
+      "source": "spritesA/marche1.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "walk2",
+      "source": "spritesA/marche2.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "walk3",
+      "source": "spritesA/marche3.gif",
+      "size": [
+        27,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "web_od1",
+      "source": "spritesA/toile1.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "web_od2",
+      "source": "spritesA/toile2.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "web_od3",
+      "source": "spritesA/toile3.gif",
+      "size": [
+        32,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "web_od4",
+      "source": "spritesA/toile4.gif",
+      "size": [
+        43,
+        80
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "output": "bg-arena",
+      "source": "stage/arene.gif",
+      "size": [
+        160,
+        128
+      ],
+      "crop": [
+        40,
+        72,
+        280,
+        200
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ],
+      "stage_details": {
+        "coil_pixels": 706,
+        "edge_boxes": [
+          [
+            40,
+            72,
+            56,
+            188
+          ],
+          [
+            264,
+            72,
+            280,
+            188
+          ],
+          [
+            40,
+            188,
+            64,
+            200
+          ],
+          [
+            256,
+            188,
+            280,
+            200
+          ]
+        ],
+        "woman": null
+      },
+      "display_details": [
+        {
+          "source": "reference/custom-assets/bg-arena.png",
+          "source_sha256": "0a90710db09d96d5340838fe871f709f22e9e7d3fd94c8ee684606d98453cb0a",
+          "crop": [
+            0,
+            3,
+            192,
+            116
+          ],
+          "at": [
+            0,
+            0
+          ],
+          "size": [
+            160,
+            128
+          ],
+          "resampled": true,
+          "black_rectangles": [],
+          "treatment": "custom_scene_scaled"
+        }
+      ]
+    },
+    {
+      "output": "bg-forest",
+      "source": "stage/foret.gif",
+      "size": [
+        160,
+        128
+      ],
+      "crop": [
+        40,
+        72,
+        280,
+        200
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ],
+      "stage_details": {
+        "coil_pixels": 306,
+        "edge_boxes": [
+          [
+            40,
+            72,
+            56,
+            188
+          ],
+          [
+            264,
+            72,
+            280,
+            188
+          ],
+          [
+            40,
+            188,
+            64,
+            200
+          ],
+          [
+            256,
+            188,
+            280,
+            200
+          ]
+        ],
+        "woman": null
+      },
+      "display_details": []
+    },
+    {
+      "output": "bg-plaine",
+      "source": "stage/plaine.gif",
+      "size": [
+        160,
+        128
+      ],
+      "crop": [
+        40,
+        72,
+        280,
+        200
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ],
+      "stage_details": {
+        "coil_pixels": 1669,
+        "edge_boxes": [
+          [
+            40,
+            72,
+            56,
+            188
+          ],
+          [
+            264,
+            72,
+            280,
+            188
+          ],
+          [
+            40,
+            188,
+            64,
+            200
+          ],
+          [
+            256,
+            188,
+            280,
+            200
+          ]
+        ],
+        "woman": null
+      },
+      "display_details": []
+    },
+    {
+      "output": "bg-throne",
+      "source": "stage/trone.gif",
+      "size": [
+        160,
+        128
+      ],
+      "crop": [
+        40,
+        72,
+        280,
+        200
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ],
+      "stage_details": {
+        "coil_pixels": 287,
+        "edge_boxes": [
+          [
+            40,
+            72,
+            56,
+            188
+          ],
+          [
+            264,
+            72,
+            280,
+            188
+          ],
+          [
+            40,
+            188,
+            64,
+            200
+          ],
+          [
+            256,
+            188,
+            280,
+            200
+          ]
+        ],
+        "woman": {
+          "source": "reference/custom-assets/80-bg-throne.png",
+          "source_sha256": "96ca18cf65bdab535817c7ffc211a588aa44e1e5892d418184db68f039b117a0",
+          "source_crop": [
+            113,
+            29,
+            147,
+            63
+          ],
+          "box": [
+            188,
+            100,
+            244,
+            142
+          ],
+          "pose": "seated"
+        }
+      },
+      "display_details": []
+    },
+    {
+      "output": "bg-title",
+      "source": "menu/titre.png",
+      "size": [
+        160,
+        128
+      ],
+      "crop": [
+        0,
+        0,
+        320,
+        200
+      ],
+      "scale": [
+        1,
+        2,
+        16,
+        25
+      ],
+      "stage_details": {
+        "coil_pixels": 0,
+        "edge_boxes": [
+          [
+            40,
+            72,
+            56,
+            188
+          ],
+          [
+            264,
+            72,
+            280,
+            188
+          ],
+          [
+            40,
+            188,
+            64,
+            200
+          ],
+          [
+            256,
+            188,
+            280,
+            200
+          ]
+        ],
+        "woman": null
+      },
+      "display_details": []
+    },
+    {
+      "output": "bg-menu",
+      "source": "menu/menu.png",
+      "size": [
+        160,
+        128
+      ],
+      "crop": [
+        0,
+        0,
+        320,
+        200
+      ],
+      "scale": [
+        1,
+        2,
+        16,
+        25
+      ],
+      "stage_details": {
+        "coil_pixels": 0,
+        "edge_boxes": [
+          [
+            40,
+            72,
+            56,
+            188
+          ],
+          [
+            264,
+            72,
+            280,
+            188
+          ],
+          [
+            40,
+            188,
+            64,
+            200
+          ],
+          [
+            256,
+            188,
+            280,
+            200
+          ]
+        ],
+        "woman": null
+      },
+      "display_details": []
+    },
+    {
+      "output": "bg-boss",
+      "source": "stage/arene.gif",
+      "size": [
+        160,
+        128
+      ],
+      "crop": [
+        40,
+        72,
+        280,
+        200
+      ],
+      "scale": [
+        2,
+        3,
+        1,
+        1
+      ],
+      "stage_details": {
+        "coil_pixels": 706,
+        "edge_boxes": [
+          [
+            40,
+            72,
+            56,
+            188
+          ],
+          [
+            264,
+            72,
+            280,
+            188
+          ],
+          [
+            40,
+            188,
+            64,
+            200
+          ],
+          [
+            256,
+            188,
+            280,
+            200
+          ]
+        ],
+        "woman": null
+      },
+      "display_details": [
+        {
+          "source": "reference/custom-assets/bg-arena.png",
+          "source_sha256": "0a90710db09d96d5340838fe871f709f22e9e7d3fd94c8ee684606d98453cb0a",
+          "crop": [
+            0,
+            3,
+            192,
+            116
+          ],
+          "at": [
+            0,
+            0
+          ],
+          "size": [
+            160,
+            128
+          ],
+          "resampled": true,
+          "black_rectangles": [
+            [
+              60,
+              25,
+              68,
+              31
+            ],
+            [
+              54,
+              32,
+              77,
+              46
+            ]
+          ],
+          "treatment": "custom_scene_scaled"
+        }
+      ],
+      "black_rectangles": [
+        [
+          114,
+          95,
+          129,
+          100
+        ],
+        [
+          109,
+          100,
+          134,
+          114
+        ]
+      ]
+    }
+  ],
+  "unused_legacy_frames": [
+    "life1",
+    "life2",
+    "shadow-j1",
+    "shadow-j2"
+  ],
+  "generated": [
+    {
+      "text": "Thanks big boy.",
+      "source": "reference/uzebox-font-8x8.png",
+      "sha256": "66df67f39ddabf5f9c8b15df99c058d59856452d1b362ff6582dae0dbea08cc6",
+      "size": [
+        80,
+        8
+      ]
+    },
+    {
+      "text": "Your end has come!",
+      "source": "reference/uzebox-font-8x8.png",
+      "sha256": "66df67f39ddabf5f9c8b15df99c058d59856452d1b362ff6582dae0dbea08cc6",
+      "size": [
+        96,
+        8
+      ]
+    }
+  ],
+  "original_sha256": {
+    "menu/menu.png": "4f39ddc01d5d630eeca0f37c5e7e98bc0b7351e144ef957569ed4cc4999c26ea",
+    "menu/titre.png": "9fdf9195c1d18516f0d01ebaa9ecd0345727c2353ca8e12d3dda491d54b30a46",
+    "sprites/drax1.gif": "abcb426dee89b198fcc82ca8061106f220b4c66d5c61838ad7777d13226bd984",
+    "sprites/drax2.gif": "c9865a912279dfc449e7e9321e93729a367106a23a92bb4f38e6b1baa7b1d3d3",
+    "sprites/feu1.gif": "2f3fe544d8d86afcff7fbb0227ab9921f15130d4d2fefb6b0bdc8b5c910b5da3",
+    "sprites/feu2.gif": "b951dc29ec9c9c65b0c04dcad968f5a0b41dcfced1b4115a96cb87521a7c3198",
+    "sprites/feu3.gif": "1be10211fd6e0bda2dc8c1b0dbc57cff85e8a1464c2cfaaf53fabc75aa5954f9",
+    "sprites/gnome1.gif": "626d82c1d4cd3f44dc89d8a268a1f707ea616d84fa86c228a4f8ecd996453a92",
+    "sprites/gnome2.gif": "eadc7f048f78caf7a271fa7995235066c5fb438af2b55f5fc8e96af4ce33094a",
+    "sprites/gnome3.gif": "dc4fac2013f84b126317f77b2aa767b87c8bac7f78cdd66dc1436986c6727003",
+    "sprites/gnome4.gif": "9cc7398019aa14d76d915c5e40ad04282672680ba2d6bd36e1b7ef6ade923d3d",
+    "sprites/marianna.gif": "215b36a460d835cdd1797d905003e728e6e397a98fd25822e4ba864a21ea7a5e",
+    "sprites/sang.gif": "2679cccc3f5a91199ef93b4eeb4affcbdfabecc8e6a9b1362c1af70718e17220",
+    "spritesA/assis1.gif": "eafdb18cb504bea79c897e549ce0ca4bc6e34b049448db1dd9347ad981069b39",
+    "spritesA/assis2.gif": "06822879f4fc52efa41e2f9b419c9eac839dd2b00d14bac2090402c601479faa",
+    "spritesA/attente1.gif": "5ab8bb03d0b96dcec9773b54246e067ae94d02760e2e397c8f165875a4d6d00f",
+    "spritesA/attente2.gif": "c540c9fdcd125fbde1ab9e59480d3403479a6312ed124a5a5b201de56e3a7050",
+    "spritesA/attente3.gif": "6123882099050ec0c5e5090a9ce49e6fb6c686784c4ae93af742fce334ceae9a",
+    "spritesA/cou2.gif": "e1feac2a318e33cfb050e41fbcea5dd1880631e37ba620a38d8ccc975b0983a1",
+    "spritesA/cou3.gif": "6af5cc73cc848f5ef9474335326baa27af5dce69ab3d34e631897efd16024fba",
+    "spritesA/debout.gif": "2c77a415f183f1257da39f32c8058fcc04b8666d19f5653e8e2a6f6194931b45",
+    "spritesA/decap1.gif": "8a65462050761944bf4d92f7045ae9a28436a17ada64e27ca74c633d3a7308c5",
+    "spritesA/decap2.gif": "cd8160b82bd8a8b7c6bf5e39ebea87bd0534af5c075456171677915cbd53b991",
+    "spritesA/decap3.gif": "3f1f7548b3cf45ff0e52407d6252ffa39cfe5de42e26488b87d0080b70d8b76f",
+    "spritesA/decap4.gif": "bbdbd30dd5afd90a69a74a69a9e1dad9f1255e890929345d473551eba41ab82a",
+    "spritesA/devant1.gif": "eff10e3638be06bb0502c4286c175b9734c6a0720f5e767eabc7e31656b1670b",
+    "spritesA/devant2.gif": "e4b169f8659d79e52f253b35804b2769f864c6c976fc819298dd4bc1acaba248",
+    "spritesA/devant3.gif": "32204ea09af89ef0dd78fc3d339d713e65270899e64639d1e61733770152b4b8",
+    "spritesA/front1.gif": "46f58d2571b3a168f9efdcd0f928bd41297d455330380562369479c87c782193",
+    "spritesA/front2.gif": "4e16b65252681fd4f72c7bf9cfd694d301bec29cb08d382beb573efafc6be7ce",
+    "spritesA/front3.gif": "a9f25c14e5c21f20dfb45f68610618859c5b5a922dca861bc1ff6274ecb3e8f7",
+    "spritesA/genou1.gif": "884aa2780203b8074c534ffd7128c6fbaed85d2d993c7fdc1703f4d08e59ed5d",
+    "spritesA/genou3.gif": "53f3342d52bba01bf1dc7776e3aba8829149001dab748d0872fc443a689696c0",
+    "spritesA/marche1.gif": "fce7083cecbbcf4508d8ece19138e461b57013c5faa1c17b2b62371ae3d5a1fe",
+    "spritesA/marche2.gif": "913cebd3de7ad1f6ac514b8d52c7726da94085b264c6baaaa551b13ca259c891",
+    "spritesA/marche3.gif": "4969157107ce6613676b62e3250154280bdce6cebe9a64b23e98a1a1a02fc9dc",
+    "spritesA/mort2.gif": "8add124b52f74f0788450ec3fec8afadc37f66f12a6906a6ab07884cbe3d9804",
+    "spritesA/mort3.gif": "2ae00ec1570a0379672a613615e1507f812d5a8229ebfbfda98542ff5247e0d2",
+    "spritesA/mort4.gif": "2ce4d74d073c7ac42d9b86027d5fbfae8883d3b826711d2af8cceac4b8c9707d",
+    "spritesA/pied1.gif": "da1070351af7b48519ed164ed8956c7e0ce785455941541ef3f3cc818775b518",
+    "spritesA/pied2.gif": "dbf6ec6bfb12ac3f0f0301143cc55426290a8498423865275b039b9d3d65d99e",
+    "spritesA/protegeD.gif": "2ef1121f6a810f1629ef98cb3e21496b6754152c6f025ba11f4862063fe3f25a",
+    "spritesA/protegeH.gif": "11e44df254be9c722abac88368cf61e0f07dad9bf65224c0d92585d58ba14106",
+    "spritesA/retourne1.gif": "136aa47b1d31379c779ce8a4c0c091e00301c135c20cb2df710fff279d1b66cd",
+    "spritesA/retourne2.gif": "d64030283d23e0d58f71d0a06836c90c0e8c69561375af3837415c4e07d6f6b8",
+    "spritesA/retourne3.gif": "af296fc91b08c5b569a8fd9ad165457b7b3d24716b1ce769e0d6e04cc27b19ca",
+    "spritesA/roulade1.gif": "3ebca8b70abb6860779d2fa9655583ffae8c8af6224501daa181a9930935d147",
+    "spritesA/roulade2.gif": "ae433f3890127a1b09667f63e8658bba4105d7034cda15f0eddeba7a46ce9f9c",
+    "spritesA/roulade3.gif": "7dc963a911cc440cc759a48a278f33daf2197f41896dacb3df34749e24c69fd9",
+    "spritesA/roulade5.gif": "c54272a46d649ac865b84b4dd6f2d6aadba65df7ddc89e37944c3b210a4df070",
+    "spritesA/saut1.gif": "736105cd332b5f90b1731b1e3dcf7f00cc3962b12ba5cd460b401d752cbdb4ae",
+    "spritesA/saut2.gif": "f08787b08b9106f06e6359554b87d52ede63bcbc83127781870d3913f2722e39",
+    "spritesA/tete1.gif": "469ce133a19ebd06c64d240082a448b79b4837cb067c5e09caad2f8e7494579c",
+    "spritesA/tete2.gif": "2ad4856f7a7ab78c2ce2309bd6eb146e32b59401d3a9122e303e83d67f607de5",
+    "spritesA/tetedecap1.gif": "a822945492cc3789303a51758e22397f81181a39955924bb517c7cf401824cee",
+    "spritesA/tetedecap2.gif": "c6bcb7131e7e06153eb1b878ce4b65bfad2e5d5569978f2ba0f71dccaf9e6bf1",
+    "spritesA/tetedecap3.gif": "b32bff8562369801d33c6d2a4188a472f18bf2a730436927269e492c7e82595f",
+    "spritesA/tetedecap4.gif": "4632ed3dbf50419667cfeb4e2df6b2d974526ada64955b6fdfd93fde5a54e689",
+    "spritesA/tetedecap5.gif": "8bbde8e787dd33153441dcb5df08df02597b839075fe6452ff161bdafc2d61cb",
+    "spritesA/tetedecap6.gif": "9dbb058344fe14df97cacfdd4c58f6f277ca2c150e47e0b48647546de8f152b5",
+    "spritesA/teteombre.gif": "e43378a0185b66e0e5f459a1716a49533116028963cafefa6cf40ceac466b7fe",
+    "spritesA/toile1.gif": "d28ab41ff245f3b90b8ba641a2896bec03b203e8cf1a79eabf83dc7e6760bfde",
+    "spritesA/toile2.gif": "625cc3c66198e2fabc13b199ca000db6238753963fddccc954d495972b770aa4",
+    "spritesA/toile3.gif": "ac17034055f271d5121f1e3774fd3a03a17d1f452fef860bbcb1301d928755c6",
+    "spritesA/toile4.gif": "88d96a57b0e5fcfa918b9d715cdd9046037eff08646a1154d9782bf19d907397",
+    "spritesA/tombe1.gif": "05449e08174a75a28c730836758a8107446e61f46e567f0d89e66d0a258d483d",
+    "spritesA/tombe2.gif": "f547eae70274760b79aff61e437c5e1d95f1bd035a4c978a42982f57fe99924f",
+    "spritesA/tombe3.gif": "083cfa249b8d360d1be421d0764cc6b2e78f3620d7c683967284dc8cf28cc299",
+    "spritesA/touche1.gif": "5d5156fa4343cf681fca9d503eece28db269f93a79a967dac35444efd06a535a",
+    "spritesA/touche2.gif": "b93d379e05ecbeb24883c986373fbac816885344616a1f5b29b99e169578072b",
+    "spritesA/vainqueur1.gif": "a5c738265b55554bd52e269682cc60ff99c4ea92c80323915ead9d5c40764336",
+    "spritesA/vainqueur2.gif": "e6917281738c7dfe928621ef501d7f37b70dff4a69d75e640ff8d77a398b719c",
+    "spritesA/vainqueur3.gif": "9dc59483f00a0daec5708df50aaeec2e51119230566e21193a15f6acd77b587c",
+    "stage/arene.gif": "db289b127f8433ddb6b6cc6e83a1be603907817efbf8d7ce374ed26fd214563c",
+    "stage/foret.gif": "9782fc12d0cd63ed68709af9427b031bd24e00119e72531b35003e36b68c0454",
+    "stage/plaine.gif": "7a6c5a7ce1cc5b9723c4b95dd76de9eee7592677481b9b9f7f1048a84abc193d",
+    "stage/trone.gif": "21bebd31bef918547359f3c1a8dae01bc3f7f869c61442794bb9cbf1a3cca6cf"
+  }
+}

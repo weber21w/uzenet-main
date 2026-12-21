@@ -1,0 +1,57 @@
+MegaBomber pass297 - child UzeNet flash trim
+============================================
+
+Trigger
+-------
+The user's real pass296 ADPCM4 MAP4 link is 61,966 bytes, 526 bytes above the
+fixed 61,440-byte UZE program budget. This remains a flash-only issue.
+
+Choice
+------
+Do not move GameMaps[]/arena underlay to SPI RAM. GameMaps is read throughout
+active gameplay and by Mode 3 restore/render paths; the 4-bit ADPCM mixer owns
+the same SPI bus every scanline. Turning those hot immutable reads into external
+SPI transactions would create timing/bus-arbitration cost to save only 165 raw
+layout bytes on a normal 15x11 arena.
+
+A precomputed setup VRAM image in SPI RAM remains a viable later optimization,
+but it would need an additional cached asset slot and foreground SPI bursts. It
+mostly removes fixed labels/panel construction and is therefore a smaller,
+more invasive first target than the UzeNet trim below. Victory is even less
+attractive because portraits, trophy count, labels and fireworks are dynamic.
+
+Changes
+-------
+1. MAP0 alone retains the initial UzeNet bootstrap functions:
+   - UzeNetConnect()
+   - UzeNetWaitPending()
+   - UzeNetGetPlayerName()
+
+2. MAP0 keeps the rich late-join popup with the player's account alias and seat.
+
+3. Child arena ROMs can only gain network seats at the post-match ALLOW_JOIN
+   barrier. They now show one compact "PLAYER JOINED" popup for the changed
+   membership mask and do not carry the player-name UART request/parser or
+   alias-normalization code.
+
+4. resume_net_request now exists only in ADPCM MAP0, where BASE can actually
+   request the one-shot UzeNet connection flow. This also removes the child
+   compiler warning that the variable was set but unused.
+
+Size proxy
+----------
+An isolated AVR-Clang -Os proxy for the removed child pieces gives:
+
+  UzeNetGetPlayerName parser:         about 378 bytes
+  full alias popup vs generic popup: about 317 bytes
+  --------------------------------------------------
+  estimated child reduction:         about 695 bytes
+
+The project's avr-gcc 5.4 + LTO result will differ, but this directly targets
+more than the observed 526-byte MAP4 deficit without changing gameplay, audio,
+match ceremony, arena data, or RAM_TILES_COUNT.
+
+Validation
+----------
+make validate-adpcm4 includes validate_pass297_child_uzenet_trim.py. Existing
+release validators remain unchanged and pass in this environment.

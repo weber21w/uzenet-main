@@ -1,0 +1,9 @@
+MegaBomber pass 60 - MAP8 LevelSpecial scope fix
+================================================
+
+- Fixed MAP8 / HIDE SEEK BOOM build failure in LevelSpecial().
+- The temporary t2 variable used by the MAP8 foreground-underlay loop is now
+  declared inside the MAP8 compile-time branch instead of relying on MAP1/2's
+  branch-local declaration.
+- No gameplay or graphics behavior changed.
+- Extended the MAP8 validator to catch this exact declaration/scope regression.

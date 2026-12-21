@@ -1,0 +1,23 @@
+MegaBomber pass 84 - SEESAW floor palette + trapdoor victory latch fix
+======================================================================
+
+SEESAW source-art palette
+- Corrected data/graphics/map5/seesaw_source.png and seesaw.png rather than
+  remapping colors at runtime.
+- The two blue ground shades embedded around the seesaw now exactly match the
+  normal MAP5 FLOOR_START tile: RGB 109,182,255 and 146,219,255 (Uzebox
+  BBGGGRRR colors).
+- Regenerated seesaw_tiles.inc / seesaw_map.inc from the corrected PNG source.
+- preview5.png already used the correct walkable-floor pair and therefore did
+  not need a visual rewrite.
+
+Portal/trapdoor victory state
+- A transient winner decision can latch gamestate VICTORY for one frame; on
+  the following UpdatePlayers() every survivor is converted to the victory
+  jump even if RoundHasWinner() is false again, which explains the observed
+  'both players jump but the round does not end' symptom.
+- RoundHasWinner() now refuses to declare victory while any MAP4 portal or MAP6
+  trapdoor transit state machine owns a player.  Victory is evaluated normally
+  as soon as all travellers have reappeared.
+- PlayerCountsAliveForRound() still counts travellers as alive; the new gate is
+  an extra transition-safety invariant rather than a replacement for pass 83.

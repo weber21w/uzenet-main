@@ -1,0 +1,193 @@
+MegaBomber graphics source policy
+===============================
+
+All pixel graphics consumed by the build are reproducible from retained PNG
+source.  Run from MegaBomber/:
+
+  python3 tools/rebuild_graphics.py
+  python3 tools/rebuild_extra_maps.py
+  python3 tools/rebuild_mystery_cart.py
+  python3 tools/rebuild_decked_out.py
+  python3 tools/rebuild_sprites.py
+  python3 tools/optimize_map0_sprites.py
+  python3 tools/build_trophy.py data/graphics/gui/trophy-small.png data/graphics/gui/titlelogo.png data/graphics/sprites.png data/TROPHY.DAT
+
+Normal `make` runs the required generators when their source PNGs change.
+
+Shared graphics
+---------------
+  sprites.png -> bomber.inc, death.inc, bomb.inc, frames.inc,
+                 spriteoffsets.inc, sprites.inc
+  block.png -> block.inc
+  palettes.png -> pallet.inc
+  powerups.png -> powerups.inc
+  font.png -> font.inc (1bpp reference; not linked by gameplay ROMs)
+             -> SETUP.DAT expanded 8bpp SPI font (runtime source)
+  gui/guitiles.png -> gui/guitiles.inc
+  gui/trophy-small.png + gui/titlelogo.png + sprites.png -> data/TROPHY.DAT
+  gui/titlelogo.png + font.png -> data/intro_tiles.inc (shared dedicated BASE/title ROM)
+  gui/winnerfont.png is retained only as historical source; result labels are now generated from font.png into ram_tiles[].
+
+For the ordinary map set, mapN/leveltiles.png is the editable gameplay tile
+source, mapN/specialsprites.png is the map-local direct-color sprite source,
+and mapN/foreground.png is the foreground-mask source.  Generated pixel INC
+files are not authoritative source.
+
+Current map numbering
+---------------------
+  MAP 0  PER USUAL
+    map0/leveltiles.png contains only the standard positional gameplay bank.
+    No special tiles, special sprites, foreground masks, or gimmick are active.
+
+  MAP 1  FACTORY FLOOR
+    Former MAP0.  Uses the standard source sheet and the conveyor gameplay loop.
+
+  MAP 2  IGLOO ARENA
+    map2/leveltiles.png contains the authored thin-ice/two-igloo source bank.
+    The aligned igloo foreground is composited from the restore-table post-pass;
+    map2/specialsprites.png retains its authored foreground-fragment source.
+
+  MAP 3  TREETOPS
+    map3/tree_source.png is the exact-BBGGGRRR 64x64 tree source.  The generator
+    emits deduplicated tree tiles, placement data, and the partial-canopy mask.
+
+  MAP 4  MANIC MINECART
+    map4/specialsprites.png contains minecart/debris sprite art.
+    map4/minecart_debris_source.png retains the supplied particle source strip.
+
+  MAP 5  SANDMAN
+    map5/leveltiles.png retains the portal source slots.
+    map5/sandman.png generates sandman_defs.inc, sandman_tiles.inc and
+    sandman_map.inc.  The three portal frames remain ordinary flash tiles from
+    leveltiles.png slots 140..151; MAP5 reserves no portal ram_tiles.
+
+  MAP 6  SEESAW
+    map6/seesaw.png / seesaw_source.png generate the appended seesaw tile bank,
+    map and constants.  The common standard gameplay bank remains arithmetic.
+
+  MAP 7  TRAPDOOR
+    map7/trapdoor_source.png and map7/leveltiles.png retain the authored door
+    frames; map7/specialsprites.png contains the small swoop overlays.
+
+  MAP 8  FUNGII JUMP
+    map8/fungus_source.png retains the supplied mushroom-regrowth source art.
+
+  MAP 9  HIDE SEEK BOOM
+    map9/hide_seek_boom_source.png and map9/leveltiles.png retain the authored
+    foliage/arrow gimmick art. map9/foreground.png contains eight aligned 1bpp
+    green-foliage masks; map9/specialsprites.png is retained only as historical
+    source and is no longer compiled into the game.
+
+  MAP 10 CLANK CLANK
+    map10/clank_source.png is the untouched artist strip.  map10/leveltiles.png
+    is the canonical engine-order sheet; map10/seesaw.png is this arena's own
+    seesaw source.
+
+  MAP 11 RING OF FIRE
+    map11/ring_of_fire_source.png is the untouched supplied strip.
+    map11/leveltiles.png is the canonical engine-order source with its oil bank;
+    the shared fire animation is used for the burning ring.
+
+  MAP 12 ROAD CLOSED
+    map12/road_closed_source.png is the supplied strip.  map12/leveltiles.png is
+    canonical engine order with the road-underlay metatiles appended.
+
+  MAP 13 STRANGE LOOP
+    map13/strange_loop_source.png is the supplied strip.  map13/leveltiles.png
+    contains the canonical gameplay bank plus portal/alternate-wall art.
+
+  MAP 14 CONTRAPTION
+    map14/contraption_source.png retains the supplied arena-specific source.
+
+  MAP 15 CLIFF PUNCH
+    map15/grass_source.png is the exact supplied 16x656 BBGGGRRR strip
+    (SHA-256 0f92942e13a3016d35ffb32d50e514c59d362ec85adbdf59d6a1062d6cd3a52c).
+    map15/leveltiles.png is regenerated from that source plus four black hole
+    tiles. Runtime tiles 0..127 are pixel-identical to source 0..127; the six
+    cliff metatiles come directly from source 140..163. pass358 validates this
+    byte-for-byte so later graphics rebuilds cannot silently substitute art.
+
+  MAP 16 MAGNETRON
+    map16/leveltiles.png is the canonical source strip. tools/rebuild_extra_maps.py
+    packs both authored frames for each side magnet into proper four-tile
+    metatiles. MAP16 omits one intermediate soft-block dissolve frame so the
+    complete bank still fits the Mode 3 tile-ID ceiling.
+
+  MAP 17 NONSTOP
+    map17/leveltiles.png is the supplied 16x704 strip. It contains floor, soft
+    block + six dissolve frames, hard wall, common fire/bomb/digit art, then
+    eight tunnel metatiles. map17/tunnel_layout.png is the supplied 15x11
+    tunnel/layout reference and is represented exactly by map.inc.
+
+  MAP 18 SWIRLY CANDY
+    map18/leveltiles.png is the canonical retained object strip. Its sixth
+    soft-block dissolve frame is map-local.
+
+  MAP 19 MOVE N GROVE
+    map19/leveltiles.png is the canonical supplied strip; map19/reference.png
+    retains the arena reference. Its sixth soft-block dissolve frame is map-local.
+
+  MAP 20 MYSTERY CART
+    map20/leveltiles.png is the canonical user-supplied 16x704 strip. It keeps
+    three authored warp frames, six rail metatiles, and the stopped-cart
+    metatile. The three warp frames are ordinary flash MapTiles and the late
+    sink/rise overlay aliases those same bytes; MAP20 reserves no ram_tiles[]
+    for warp art. Moving cart/debris sprites reuse MANIC MINECART's authored
+    special-sprite source. Original layout reference remains under originals/.
+
+  MAP 21 DECKED OUT
+    map21/leveltiles.png is the canonical compact strip used by
+    tools/rebuild_decked_out.py. It contains floor, four animated hardblock
+    frames, fire, bomb, and status/digit art.
+
+  MAP 22 CURVEBOMB
+    map22/leveltiles.png is the canonical supplied strip. The dense fixed arrow
+    field is ordinary flash-backed terrain; kicked bombs are redirected by the
+    authored arrow directions. No arrow artwork reserves ram_tiles[].
+
+  MAP 23 CHOCOLATE WARP
+    map23/leveltiles.png is the exact supplied 16x640 strip. The final four
+    source cells are the two red and two blue teleporter frames. They are
+    ordinary flash MapTiles; MAP23 reserves no ram_tiles[] for teleporter art.
+
+  MAP 24 PIPE PANIC
+    map24/leveltiles.png is the supplied 16x656 strip. Its final five source
+    cells are the two vertical-section halves, two horizontal-section halves,
+    and junction source. Pipes are ordinary flash tiles and reserve no
+    ram_tiles[]. T junctions reuse those source quadrants rather than adding
+    duplicate graphics.
+
+Preview graphics
+----------------
+  data/previews/preview0.png .. preview9.png  -> PREVIEW0.DAT .. PREVIEW9.DAT
+  data/previews/preview10.png .. preview27.png -> PREV10.DAT .. PREV27.DAT
+
+Structural files that are intentionally hand-authored rather than generated
+from pixel source include mapN/map.inc, mapN/tileoffsets.inc,
+mapN/defines.inc, mapN/specialframes.inc, and mapincludes.inc.
+
+The obsolete unreferenced gui/finger.inc and gui/font.inc duplicates remain
+removed.  The finger artwork actually used by the game is in gui/guitiles.png.
+
+  MAP 25 FOREST MAZE
+    map25/leveltiles.png is the exact 16x688 strip assembled from the supplied
+    16x640 forest source plus the twelve missing 8x8 rock parts extracted from
+    the Bomberman '94 Forest reference. Cell 12 supplies the four isolated-rock
+    quadrants; the appended twelve parts complete the connected-rock bank.
+
+
+  MAP 26 ANCIENT CASTLE
+    map26/leveltiles.png is the exact supplied 16x640 strip. Source cells
+    37..39 are the closed, partially-open, and fully-open trapdoor frames.
+    Trapdoors are ordinary flash MapTiles and reserve no ram_tiles[].
+
+  MAP 27 SOUTH POLE
+    map27/leveltiles.png is the exact supplied 16x560 strip.
+    map27/igloo_bg.png and foreground.png are the exact supplied 48x64 BG/FG pair.
+    After BBGGGRRR quantization the BG deduplicates to 41 8x8 flash tiles.
+    The keyed FG stores 25 unique 8-row masks and reuses the BG pixels.
+
+  MAP 28 PYRAMID PANIC
+    map28/leveltiles.png is the exact supplied corrected 16x632 strip.
+    The maze hard walls use cell 9 plus the final six authored 8x8 wall parts;
+    source cell 37 is the non-solid no-bomb tile.

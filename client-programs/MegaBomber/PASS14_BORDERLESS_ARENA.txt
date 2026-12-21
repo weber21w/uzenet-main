@@ -1,0 +1,40 @@
+MegaBomber pass 14 - borderless 15x11 arena
+
+- Arena is now 15x11 logical cells (30x22 tiles), at X=0/Y=1.
+- Row 0 remains reserved for the timer/status.
+- Removed runtime border drawing, border descriptors, and border collision dependency.
+- MapTiles no longer includes bordertiles.inc. MAP=3 drops from 220 to 199 ROM tiles:
+    14080 -> 12736 bytes, saving 1344 bytes.
+- Removed the unused HURRY graphics/data (398 bytes of old PROGMEM).
+- Added -fdata-sections to pair with linker --gc-sections so other unused PROGMEM
+  objects can be discarded individually.
+- Expanded all four GameMaps to 15x11 by padding one logical column on each side.
+  Existing 13x11 content therefore remains at the same physical screen X positions.
+- Replaced gameplay, AI, bomb, explosion, movement, and sudden-death arena bounds
+  with shared ARENA_* constants.
+- Added explicit fire/explosion edge stops now that solid border tiles no longer
+  provide implicit bounds.
+- Added edge guards to player slide/corner correction so x+2/x-1/y+2/y-1 probes
+  cannot run outside VRAM at the new screen edges.
+- Sudden-death block rendering now honors ARENA_START_X=0 and spans all 15 columns.
+- MAP=3 animated walls now scan the logical arena so the one-cell side padding does
+  not shift the original wall animation positions.
+- Border .inc files are no longer generated. Border PNGs remain only as legacy source art.
+- HURRY .inc is no longer generated. HURRY PNGs remain only as legacy source art.
+
+Validation performed here:
+- PNG-backed graphics regeneration/source check: PASS (28 generated .inc files + TROPHY.DAT).
+- Host C syntax/preprocessor check: MAP=0,1,2,3 all PASS.
+- MAP=3 preprocessed translation unit contains no Hurry*/Border*/UpdateBorder symbols: PASS.
+- All four GameMaps validate as 15x11, with the prior 13 columns preserved in new
+  columns 1..13: PASS.
+
+Expected memory direction versus pass 13:
+- Fixed MAP=3 flash removals are a little over 2 KB before secondary compiler/linker
+  savings; -fdata-sections may recover additional dead PROGMEM.
+- AI packed scratch grows from 36 to 42 bytes per map (+18 B total for three maps),
+  while the old 4-byte border state is removed, for an expected net SRAM increase
+  of about 14 bytes.
+
+This environment does not contain avr-gcc, so final AVR flash/SRAM numbers and the
+hardware/emulator gameplay test must be done in the normal Uzebox toolchain.

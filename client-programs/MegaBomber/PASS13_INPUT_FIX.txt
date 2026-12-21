@@ -1,0 +1,9 @@
+MegaBomber pass 13 - controller refresh fix
+
+- FillPad(0) now calls ReadControllers() before copying/reading pad states.
+- ReadJoypad() is a cached-state accessor; this guarantees every menu and
+  gameplay input pass has a fresh hardware snapshot even after SD/SPI init.
+- The read occurs only for pad 0, so a 4-player Input() pass still performs
+  one controller-bus transaction, not four.
+- No video core, HSYNC timing, sprite, music, trophy, preview, or RAM-tile
+  behavior was changed from pass 12.

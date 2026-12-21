@@ -1,0 +1,364 @@
+{
+  "phase_ticks": 7,
+  "jump": {
+    "poses": [
+      7,
+      8,
+      7,
+      0
+    ],
+    "duration": 28,
+    "held_period": 29,
+    "first_release": "complete",
+    "repeat_release": "cancel",
+    "standing_geometry_from_tick": 21,
+    "standing_geometry_on_completion_and_repeat_cancel": true
+  },
+  "crouch_ticks": 7,
+  "high_guard": {
+    "poses": [
+      6,
+      17,
+      17
+    ],
+    "displacements": [
+      -1,
+      -1,
+      0
+    ],
+    "phase_ticks": 7
+  },
+  "middle_guard": {
+    "poses": [
+      17,
+      18
+    ],
+    "entry_ticks": 7,
+    "exit_ticks": 7,
+    "fatal_decapitation_protected_after": 7
+  },
+  "points": [
+    {
+      "name": "neck",
+      "port_state": 46,
+      "points": 125,
+      "profile": 12,
+      "reaction": {
+        "victim_selector": 0,
+        "reaction": 37,
+        "raw_reaction": [
+          0,
+          1,
+          2,
+          2,
+          14,
+          4,
+          0,
+          0,
+          0,
+          125,
+          1,
+          6
+        ],
+        "allowed_distances": [
+          0,
+          1,
+          2,
+          2
+        ],
+        "next_state": 14,
+        "sound": 4,
+        "points": 125,
+        "health_mode": 1,
+        "blood_index": 6
+      }
+    },
+    {
+      "name": "middle",
+      "port_state": 48,
+      "points": 100,
+      "profile": 4,
+      "reaction": {
+        "victim_selector": 0,
+        "reaction": 29,
+        "raw_reaction": [
+          0,
+          1,
+          1,
+          1,
+          14,
+          4,
+          0,
+          0,
+          0,
+          100,
+          1,
+          4
+        ],
+        "allowed_distances": [
+          0,
+          1,
+          1,
+          1
+        ],
+        "next_state": 14,
+        "sound": 4,
+        "points": 100,
+        "health_mode": 1,
+        "blood_index": 4
+      }
+    },
+    {
+      "name": "knee",
+      "port_state": 50,
+      "points": 100,
+      "profile": 3,
+      "reaction": {
+        "victim_selector": 0,
+        "reaction": 25,
+        "raw_reaction": [
+          0,
+          1,
+          2,
+          2,
+          14,
+          4,
+          0,
+          0,
+          0,
+          100,
+          1,
+          3
+        ],
+        "allowed_distances": [
+          0,
+          1,
+          2,
+          2
+        ],
+        "next_state": 14,
+        "sound": 4,
+        "points": 100,
+        "health_mode": 1,
+        "blood_index": 3
+      }
+    },
+    {
+      "name": "web",
+      "port_state": 52,
+      "points": 100,
+      "profile": 1,
+      "reaction": {
+        "victim_selector": 0,
+        "reaction": 19,
+        "raw_reaction": [
+          0,
+          0,
+          0,
+          0,
+          26,
+          4,
+          0,
+          0,
+          0,
+          100,
+          1,
+          1
+        ],
+        "allowed_distances": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "next_state": 26,
+        "sound": 4,
+        "points": 100,
+        "health_mode": 1,
+        "blood_index": 1
+      }
+    },
+    {
+      "name": "kick",
+      "port_state": 54,
+      "points": 125,
+      "profile": 6,
+      "reaction": {
+        "victim_selector": 0,
+        "reaction": 10,
+        "raw_reaction": [
+          0,
+          0,
+          0,
+          0,
+          26,
+          7,
+          0,
+          0,
+          0,
+          125,
+          1,
+          0
+        ],
+        "allowed_distances": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "next_state": 26,
+        "sound": 7,
+        "points": 125,
+        "health_mode": 1,
+        "blood_index": 0
+      }
+    },
+    {
+      "name": "headbutt",
+      "port_state": 56,
+      "points": 200,
+      "profile": 8,
+      "reaction": {
+        "victim_selector": 0,
+        "reaction": 3,
+        "raw_reaction": [
+          0,
+          0,
+          0,
+          0,
+          26,
+          6,
+          0,
+          0,
+          0,
+          200,
+          1,
+          0
+        ],
+        "allowed_distances": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "next_state": 26,
+        "sound": 6,
+        "points": 200,
+        "health_mode": 1,
+        "blood_index": 0
+      }
+    },
+    {
+      "name": "decapitation",
+      "port_state": 58,
+      "points": 5000,
+      "profile": 5,
+      "reaction": {
+        "victim_selector": 0,
+        "reaction": 4,
+        "raw_reaction": [
+          0,
+          1,
+          2,
+          2,
+          9,
+          13,
+          0,
+          0,
+          19,
+          136,
+          2,
+          0
+        ],
+        "allowed_distances": [
+          0,
+          1,
+          2,
+          2
+        ],
+        "next_state": 9,
+        "sound": 13,
+        "points": 5000,
+        "health_mode": 2,
+        "blood_index": 0
+      }
+    },
+    {
+      "name": "front",
+      "port_state": 60,
+      "points": 125,
+      "profile": 7,
+      "reaction": {
+        "victim_selector": 0,
+        "reaction": 32,
+        "raw_reaction": [
+          0,
+          1,
+          2,
+          2,
+          26,
+          5,
+          0,
+          0,
+          0,
+          125,
+          1,
+          5
+        ],
+        "allowed_distances": [
+          0,
+          1,
+          2,
+          2
+        ],
+        "next_state": 26,
+        "sound": 5,
+        "points": 125,
+        "health_mode": 1,
+        "blood_index": 5
+      }
+    }
+  ],
+  "source_tables_sha256": "65327dbe6f331df5087885d040f1515e20b096e2a9c55e0af57fedb97aa901da",
+  "hit_recovery": {
+    "phase_ticks": 7,
+    "poses": [
+      44,
+      43,
+      0
+    ],
+    "duration": 21,
+    "world_dx": [
+      -2,
+      -2,
+      0
+    ],
+    "protected_original_selectors": [
+      29,
+      30
+    ]
+  },
+  "knockdown": {
+    "phase_ticks": 7,
+    "poses": [
+      45,
+      46,
+      47,
+      59
+    ],
+    "duration": 28,
+    "world_dx": [
+      -2,
+      -3,
+      0,
+      0
+    ],
+    "protected_original_selectors": [
+      76,
+      77,
+      78,
+      79
+    ],
+    "art_mapping": "existing port last-picture hold"
+  }
+}

@@ -1,0 +1,19 @@
+MegaBomber pass303 - resident GAME naming / Sand Man portal audit
+
+- Renames MbAdpcmPreloadMatch() to MbAdpcmSelectMatch(). Since pass291, BASE/INTRO
+  performs the only COMMON+MENU+GAME SD->SPI transfer. Match selection performs
+  no SD I/O; it only selects the already-resident GAME bank and carries the
+  alternating-theme bit across a child-ROM handoff.
+- StartMapChoice() now performs one ordinary fade-to-black for every edition,
+  rather than presenting that fade as an ADPCM bulk-load concealment step.
+- MAP5 portal storage is intentionally unchanged in this pass. The three 16x16
+  frames would require 12 ordinary 8x8 flash tiles (768 bytes); the existing
+  quadrant+correction representation is 195 bytes and expands into four shared
+  RAM tiles. Moving it directly to flash would therefore add 573 bytes of tile
+  data before accounting for code removal.
+- The pause menu deliberately borrows RAM tiles 28..35, including MAP5 portal
+  slots 32..35, then reconstructs the current portal frame on resume.
+- A viable later conversion is to collapse nine non-eye Sand Man crack/detail
+  variants (29 unique tiles -> 20, saving 576 bytes) and spend those bytes on
+  the 12 flash portal tiles. That should be approximately flash-neutral while
+  freeing the four permanent portal RAM slots.

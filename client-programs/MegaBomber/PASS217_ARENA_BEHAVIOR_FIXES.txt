@@ -1,0 +1,60 @@
+MegaBomber pass217 - STRANGE LOOP / NONSTOP / SEESAW / MANIC MINECART fixes
+
+STRANGE LOOP (MAP13)
+--------------------
+- Portal transport now triggers MB_SFX_TELEPORT, matching the short transport
+  effect used by the other arena warps.
+- MAP13 had been calling MB_SFX_TELEPORT2. Its source clip is the long effect
+  and was audibly inappropriate for the instantaneous Strange Loop warp.
+- TELEPORT2 remains present in the ADPCM SFX bank/IDs for compatibility, but
+  there is no longer a gameplay call site using it.
+
+NONSTOP (MAP17)
+----------------
+- The slippery "keep moving in the last direction" state now applies only to
+  living arena bombers.
+- Ghost bombers explicitly clear their nonstop_slide_mask bit and use the
+  ordinary ghost controller mapping around the arena perimeter.
+- This prevents a direction released while ghosted from being reasserted by
+  NONSTOP's slide persistence.
+
+SEESAW (MAP6)
+-------------
+- Fixed the lower pair's authored floor openings. Runtime seesaw positions are
+  currently y=17 (gameplay row 8), but MAP6 still had the old y=15/row-7
+  openings from before the CLANK full-grid layout change.
+- Row 7 is restored to the normal alternating hardblock lattice and the two
+  three-cell floor openings are now on row 8, directly under the lower seesaws.
+- LoadLevel also explicitly clears all four 3-cell seesaw footprints before
+  random block removal. This is a defensive invariant so future map edits
+  cannot leave a starting soft block beneath a seesaw end or pivot.
+- Updated validate_map6_seesaw.py from the stale y=15 expectation to the current
+  shared y=17 placement.
+
+MANIC MINECART (MAP4)
+---------------------
+- During CART_RIDE, each occupied minecart now tests its interpolated 16x16
+  gameplay footprint against resting bombs every movement tick.
+- As soon as the cart physically begins crossing a resting bomb, that bomb is
+  armed for immediate explosion on UpdateBombs() while retaining its owner and
+  normal blast/range behavior.
+- Moving, thrown, carried, and already exploding bombs are not snapped or
+  modified by the cart; their existing movement/alignment rules are preserved.
+
+VALIDATION
+----------
+- New tools/validate_pass217_arena_fixes.py passes all four contracts.
+- validate_map4_minecart.py passes.
+- validate_map6_seesaw.py passes with current y=17 geometry.
+- validate_nonstop_slippery.py, validate_nonstop_source.py, and
+  validate_map17_nonstop_swirly.py pass.
+- validate_adpcm_sfx.py and validate_adpcm_voice.py pass; both now distinguish
+  between TELEPORT2 remaining in the bank and having a live gameplay call site.
+- validate_pass216_stun_kick.py, validate_pass214_flash_wear.py,
+  validate_pass212_rom_compaction.py, validate_moving_bomb_alignment.py, and
+  validate_fixed_budget_ai.py pass.
+- check_graphics_sources.py passes: all 105 generated .inc files plus TROPHY.DAT
+  exactly match their PNG sources.
+- make -n resolves for MAP=4, MAP=6, MAP=13, and MAP=17.
+- avr-gcc is not installed in this environment, so final AVR flash/SRAM sizes
+  still require the normal Uzebox toolchain.

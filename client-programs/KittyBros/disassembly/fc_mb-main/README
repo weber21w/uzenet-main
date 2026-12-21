@@ -1,0 +1,26 @@
+Mario Bros. Meta-Disassembly
+
+This repository consists of a disassembly of several flavors of
+Mario Bros. for the Nintendo Family Computer.
+
+This repository should build on UNIX-like and Plan9 platforms
+using the cc65 6502 development suite.
+
+To extract the necessary assets from a ROM image, an extraction
+script is provided expecting a headered iNES image.
+
+This disassembly should produce a 1:1 iNES ROM image.
+
+This disassembly does *not* claim to produce 1:1 FDS images
+compared with those passed through the extraction scripts.
+Rather, the files contained within the FDS images should be
+1:1 copies whereas the FDS image will reflect local filenames
+and timestamps.  In other words, the disk image is fully functional,
+but the disk superlabel may not compare 1:1 with a disk pressed
+in the factory in the 80s, particularly regarding the creation
+date and some file naming details.
+
+This disassembly contains significant commentary in the form of
+C-like control flow annotations to better indicate conditional
+execution and looping.  This commentary may contain inaccuracies
+and where commentary and code disagree, the code is correct.

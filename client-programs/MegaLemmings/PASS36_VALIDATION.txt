@@ -1,0 +1,50 @@
+MegaLemmings Pass 36 validation
+========================
+
+Architecture
+------------
+- Pass 35 resident 608x200 world retained.
+- 469 solo levels + hidden Invertislands retained.
+- MEGALEMM.DAT unchanged from Pass 35.
+- One LinkCore for direct cable and UzeNet gameplay.
+- Exact two-byte Pair14 word at 15 Hz (30 bytes/sec/player).
+- No gameplay version/ACK/NACK/ping/player/wrapper traffic.
+- 64-byte SPI history reservation; no AVR history array.
+- Zero SD I/O during gameplay retained.
+
+Pair14
+------
+- 844 commands/tick x 16 tick phases = 13,504 semantic states.
+- raw14 = semantic + 128; gameplay raw range 128..13631.
+- first byte always 0x81..0xEA; second byte always <0x80.
+- Exhaustive 60 x 14 x 16 assignment round-trip: PASS.
+- NONE/QUIT/RATE-/RATE+ all tick phases: PASS.
+- Missing-second-byte framing resynchronizes on next legal first byte.
+
+Adaptive scheduler
+------------------
+- Cable cannot advance physics without peer tick: PASS.
+- Delayed remote tick grows lag in 60 Hz field units: PASS.
+- Stable early-ready ticks claw lag back one field at a time: PASS.
+- No double-physics-frame recovery path exists.
+- Cable blocked-tick repair sends only an ordinary Pair14 duplicate: PASS.
+- UzeNet host path consumes the same Pair14 semantic frames: PASS.
+
+Existing regressions
+--------------------
+- 50-walker solid/trigger/blocker cache tests: PASS.
+- All resident level worlds decode and render: PASS.
+- Torus, gadgets, link team slots and skill inventories: PASS.
+- UZLP resident pack verifier: PASS.
+- UZMU music verifier: PASS.
+- Pass 19 video timing verifier: PASS.
+- Pass 34 no-runtime-visual-SD verifier: PASS.
+
+Limitations
+-----------
+- avr-gcc/full Uzebox kernel tree is not present in the assistant environment,
+  so final Program/Data numbers require the user's normal AVR build.
+- Physical two-console Pair14 cable timing still requires hardware testing.
+- End-to-end UzeNet requires the companion Pair14 hooks in uzenet-room. The
+  codec/helper has host tests, but the latest complete Room daemon checkout was
+  not available here for a production daemon link test.

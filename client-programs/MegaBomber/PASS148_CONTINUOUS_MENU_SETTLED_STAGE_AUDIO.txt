@@ -1,0 +1,14 @@
+PASS 148 - CONTINUOUS MENU / SETTLED STAGE AUDIO
+
+- ADPCM title -> LOCAL setup no longer restarts the title/setup stream.
+  SETUP_SONG_OFFSET aliases TITLE_SONG_OFFSET in EX, so the same resident
+  stream now continues through the black transition after SELECT finishes.
+- LOCAL also leaves the screen black when MainMenu() returns; SetupMenu() builds
+  the complete screen and performs the one and only FadeIn().
+- Initial map-select/chainload STARTMATCH completes its short FadeIn(1) while
+  black-transition state is still owned by STARTMATCH, then arms stage music.
+  This prevents transition housekeeping from occurring ~24 frames after the
+  battle stream begins. Round-to-round victory FadeIn timing is unchanged.
+- The old delayed live-SPI EEPROM capture now requires MB_DEBUG_LIVE_AUDIO in
+  addition to MB_DEBUG_EEPROM. Ordinary EEPROM_TRACE builds therefore cannot
+  inject an 8-frame-delayed foreground SPI/EEPROM stall into new songs.

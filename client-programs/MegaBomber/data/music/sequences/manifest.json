@@ -1,0 +1,853 @@
+{
+  "TITLE": {
+    "source": "03 Bomberman is Back!",
+    "duration_frames": 1320,
+    "loop": false,
+    "bytes": 2328,
+    "source_tonal_notes": 384,
+    "early_voice_replacements": {
+      "previous": [
+        9,
+        0,
+        2
+      ],
+      "held": [
+        1,
+        0,
+        1,
+        3
+      ]
+    },
+    "lead_priority_promotions": 1,
+    "lead_instruments": [
+      "titlelead",
+      "bell",
+      "sine"
+    ],
+    "channel5_notes": 34,
+    "source_accents_preserved": true,
+    "role_gain": [
+      1.05,
+      0.62,
+      0.85,
+      0.46
+    ],
+    "song_gain": 2.7210884353741496,
+    "mix_gain": 1.0,
+    "pitch_quantization_median_abs_cents": {
+      "previous": 43.45166790558912,
+      "current": 1.8334662257138654
+    },
+    "velocity_levels": [
+      19,
+      23,
+      24,
+      25,
+      31,
+      34,
+      40,
+      44,
+      45,
+      59,
+      60,
+      66,
+      68,
+      76,
+      82
+    ],
+    "protected_melody_samples": [
+      0,
+      1,
+      3
+    ],
+    "chord_doubling_yields_to_melody": true
+  },
+  "SETUP": {
+    "source": "04 Pre-Battle Preparations",
+    "duration_frames": 2877,
+    "loop": true,
+    "bytes": 2799,
+    "source_tonal_notes": 582,
+    "early_voice_replacements": {
+      "previous": [
+        12,
+        25,
+        1
+      ],
+      "held": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    "lead_priority_promotions": 0,
+    "lead_instruments": [
+      "setup_pluck",
+      "sine"
+    ],
+    "channel5_notes": 155,
+    "source_accents_preserved": true,
+    "role_gain": [
+      1.05,
+      0.62,
+      0.85,
+      0.46
+    ],
+    "song_gain": 4.761904761904762,
+    "mix_gain": 0.6742450471716198,
+    "pitch_quantization_median_abs_cents": {
+      "previous": 61.02138118649351,
+      "current": 2.8473653143182864
+    },
+    "velocity_levels": [
+      12,
+      16,
+      20,
+      22,
+      23,
+      27,
+      30,
+      31,
+      34,
+      36,
+      37,
+      40,
+      42,
+      50,
+      51,
+      55,
+      61,
+      62,
+      63,
+      65,
+      67,
+      68,
+      74
+    ],
+    "primary_source_voices": {
+      "setup_pluck": 4,
+      "sine": 0
+    },
+    "nonlooping_tonal_sample": 0,
+    "nonlooping_sample_length": 4928,
+    "repeated_programs_omitted": true
+  },
+  "STAGE": {
+    "source": "06a Bombing Melee",
+    "duration_frames": 4719,
+    "loop": true,
+    "bytes": 9116,
+    "source_tonal_notes": 1668,
+    "early_voice_replacements": {
+      "previous": [
+        24,
+        23,
+        0
+      ],
+      "held": [
+        6,
+        6,
+        0,
+        8
+      ]
+    },
+    "lead_priority_promotions": 6,
+    "lead_instruments": [
+      "sine",
+      "guitar",
+      "melee_bell",
+      "bomb",
+      "melee_bass"
+    ],
+    "channel5_notes": 130,
+    "source_accents_preserved": true,
+    "role_gain": [
+      1.05,
+      0.62,
+      0.85,
+      0.46
+    ],
+    "song_gain": 1.943634596695821,
+    "mix_gain": 0.9,
+    "pitch_quantization_median_abs_cents": {
+      "previous": 45.96987146623511,
+      "current": 38.34192058773034
+    },
+    "velocity_levels": [
+      3,
+      7,
+      18,
+      20,
+      22,
+      26,
+      27,
+      29,
+      30,
+      32,
+      35,
+      38,
+      43,
+      50,
+      55,
+      64,
+      68,
+      77,
+      86,
+      122
+    ],
+    "balance": {
+      "lead_gain": 1.35,
+      "backing_gain": 1.0,
+      "drum_gain": 0.32,
+      "harmony_gain": 1.2,
+      "support_gain": 1.5,
+      "passages": [
+        {
+          "start_frame": 0,
+          "end_frame": 4719,
+          "channels": [
+            1
+          ],
+          "patches": [
+            57,
+            58,
+            59,
+            60
+          ],
+          "gain": 2.75,
+          "purpose": "Louder opening high notes and their middle-section repeats; restore the late bell backing to build 19"
+        }
+      ]
+    },
+    "percussion": {
+      "source_samples": {
+        "4": 678,
+        "3": 287,
+        "5": 300,
+        "6": 200,
+        "7": 48,
+        "8": 24,
+        "9": 80
+      },
+      "selected_patches": {
+        "48": 136,
+        "47": 97,
+        "51": 44,
+        "53": 168,
+        "49": 227,
+        "18": 48
+      },
+      "coincident_frames": 563,
+      "source_mapping": {
+        "3": 47,
+        "4": 48,
+        "5": 49,
+        "6": 50,
+        "7": 18,
+        "8": 22,
+        "9": 18
+      },
+      "combined_kick_snare": 51,
+      "voices": 1
+    },
+    "melody_source_voice": 2,
+    "natural_decay_noteoffs_omitted": 12
+  },
+  "STAGE_CRITICAL": {
+    "source": "06b Bombing Melee (Critical)",
+    "duration_frames": 3775,
+    "loop": true,
+    "bytes": 8814,
+    "source_tonal_notes": 1629,
+    "early_voice_replacements": {
+      "previous": [
+        29,
+        26,
+        0
+      ],
+      "held": [
+        8,
+        8,
+        0,
+        8
+      ]
+    },
+    "lead_priority_promotions": 8,
+    "lead_instruments": [
+      "sine",
+      "guitar",
+      "melee_bell",
+      "bomb",
+      "melee_bass"
+    ],
+    "channel5_notes": 160,
+    "source_accents_preserved": true,
+    "role_gain": [
+      1.05,
+      0.62,
+      0.85,
+      0.46
+    ],
+    "song_gain": 1.943634596695821,
+    "mix_gain": 0.9,
+    "pitch_quantization_median_abs_cents": {
+      "previous": 45.92280273535349,
+      "current": 38.34192058773034
+    },
+    "velocity_levels": [
+      3,
+      7,
+      18,
+      20,
+      22,
+      26,
+      27,
+      29,
+      30,
+      32,
+      35,
+      38,
+      43,
+      50,
+      55,
+      64,
+      68,
+      77,
+      122
+    ],
+    "balance": {
+      "lead_gain": 1.35,
+      "backing_gain": 1.0,
+      "drum_gain": 0.32,
+      "harmony_gain": 1.2,
+      "support_gain": 1.5,
+      "passages": [
+        {
+          "start_frame": 0,
+          "end_frame": 3775,
+          "channels": [
+            1
+          ],
+          "patches": [
+            57,
+            58,
+            59,
+            60
+          ],
+          "gain": 2.75,
+          "purpose": "Louder opening high notes and their middle-section repeats; restore the late bell backing to build 19"
+        }
+      ]
+    },
+    "percussion": {
+      "source_samples": {
+        "4": 585,
+        "6": 192,
+        "5": 287,
+        "3": 255,
+        "8": 19,
+        "9": 64,
+        "7": 28
+      },
+      "selected_patches": {
+        "48": 84,
+        "53": 162,
+        "47": 73,
+        "49": 223,
+        "51": 42,
+        "18": 42
+      },
+      "coincident_frames": 507,
+      "source_mapping": {
+        "3": 47,
+        "4": 48,
+        "5": 49,
+        "6": 50,
+        "7": 18,
+        "8": 22,
+        "9": 18
+      },
+      "combined_kick_snare": 51,
+      "voices": 1
+    },
+    "melody_source_voice": 2,
+    "natural_decay_noteoffs_omitted": 8
+  },
+  "STAGE_ALT": {
+    "source": "07a Extreme Chaos",
+    "duration_frames": 3745,
+    "loop": true,
+    "bytes": 6842,
+    "source_tonal_notes": 1065,
+    "early_voice_replacements": {
+      "previous": [
+        12,
+        52,
+        3
+      ],
+      "held": [
+        0,
+        12,
+        1,
+        30
+      ]
+    },
+    "lead_priority_promotions": 0,
+    "lead_instruments": [
+      "extreme",
+      "guitar"
+    ],
+    "channel5_notes": 194,
+    "source_accents_preserved": true,
+    "role_gain": [
+      1.05,
+      0.62,
+      0.85,
+      0.46
+    ],
+    "song_gain": 3.1746031746031744,
+    "mix_gain": 0.6889503294132314,
+    "pitch_quantization_median_abs_cents": {
+      "previous": 43.763963436864664,
+      "current": 42.45395924523731
+    },
+    "velocity_levels": [
+      5,
+      8,
+      14,
+      17,
+      18,
+      22,
+      25,
+      26,
+      31,
+      34,
+      42,
+      43,
+      45,
+      48,
+      55,
+      68,
+      74,
+      81,
+      90,
+      103
+    ],
+    "balance": {
+      "lead_gain": 1.35,
+      "backing_gain": 0.85,
+      "drum_gain": 0.45,
+      "harmony_gain": 1.65,
+      "support_gain": 1.9,
+      "passages": [
+        {
+          "start_frame": 2539,
+          "end_frame": 2633,
+          "channels": [
+            1
+          ],
+          "patches": [
+            42
+          ],
+          "gain": 3.6,
+          "purpose": "Bring the quieter first five-note answer up to the approved second reply"
+        },
+        {
+          "start_frame": 2902,
+          "end_frame": 2961,
+          "channels": [
+            1
+          ],
+          "patches": [
+            42
+          ],
+          "gain": 1.8,
+          "purpose": "Bring forward the five-note answer after the lead melody pauses"
+        }
+      ]
+    },
+    "pitch_slides": [
+      {
+        "source_frame": 445,
+        "semitones": 2,
+        "frames": 17
+      },
+      {
+        "source_frame": 538,
+        "semitones": 2,
+        "frames": 17
+      },
+      {
+        "source_frame": 819,
+        "semitones": 2,
+        "frames": 17
+      },
+      {
+        "source_frame": 913,
+        "semitones": 2,
+        "frames": 17
+      },
+      {
+        "source_frame": 1194,
+        "semitones": 2,
+        "frames": 17
+      },
+      {
+        "source_frame": 1287,
+        "semitones": 2,
+        "frames": 17
+      },
+      {
+        "source_frame": 1381,
+        "semitones": 2,
+        "frames": 17
+      },
+      {
+        "source_frame": 1475,
+        "semitones": 2,
+        "frames": 17
+      }
+    ],
+    "percussion": {
+      "source_samples": {
+        "5": 312,
+        "6": 120,
+        "4": 466,
+        "3": 191
+      },
+      "selected_patches": {
+        "49": 134,
+        "50": 56,
+        "51": 83,
+        "48": 254,
+        "47": 76
+      },
+      "coincident_frames": 458,
+      "source_mapping": {
+        "3": 47,
+        "4": 48,
+        "5": 49,
+        "6": 50
+      },
+      "combined_kick_snare": 51,
+      "voices": 1
+    }
+  },
+  "STAGE_ALT_CRITICAL": {
+    "source": "07b Extreme Chaos (Critical)",
+    "duration_frames": 3323,
+    "loop": true,
+    "bytes": 6802,
+    "source_tonal_notes": 1055,
+    "early_voice_replacements": {
+      "previous": [
+        12,
+        42,
+        3
+      ],
+      "held": [
+        0,
+        2,
+        1,
+        40
+      ]
+    },
+    "lead_priority_promotions": 0,
+    "lead_instruments": [
+      "extreme",
+      "guitar"
+    ],
+    "channel5_notes": 224,
+    "source_accents_preserved": true,
+    "role_gain": [
+      1.05,
+      0.62,
+      0.85,
+      0.46
+    ],
+    "song_gain": 3.1746031746031744,
+    "mix_gain": 0.6972903840399342,
+    "pitch_quantization_median_abs_cents": {
+      "previous": 43.763963436864664,
+      "current": 42.39547958708246
+    },
+    "velocity_levels": [
+      5,
+      8,
+      14,
+      17,
+      18,
+      22,
+      25,
+      26,
+      31,
+      38,
+      42,
+      43,
+      45,
+      55,
+      56,
+      62,
+      76,
+      81,
+      90,
+      104
+    ],
+    "balance": {
+      "lead_gain": 1.35,
+      "backing_gain": 0.85,
+      "drum_gain": 0.45,
+      "harmony_gain": 1.65,
+      "support_gain": 1.9,
+      "passages": [
+        {
+          "start_frame": 1963,
+          "end_frame": 2046,
+          "channels": [
+            1
+          ],
+          "patches": [
+            42
+          ],
+          "gain": 3.6,
+          "purpose": "Bring the quieter first five-note answer up to the approved second reply"
+        },
+        {
+          "start_frame": 2285,
+          "end_frame": 2337,
+          "channels": [
+            1
+          ],
+          "patches": [
+            42
+          ],
+          "gain": 1.8,
+          "purpose": "Bring forward the five-note answer after the lead melody pauses"
+        }
+      ]
+    },
+    "pitch_slides": [
+      {
+        "source_frame": 104,
+        "semitones": 2,
+        "frames": 15
+      },
+      {
+        "source_frame": 187,
+        "semitones": 2,
+        "frames": 15
+      },
+      {
+        "source_frame": 437,
+        "semitones": 2,
+        "frames": 15
+      },
+      {
+        "source_frame": 520,
+        "semitones": 2,
+        "frames": 15
+      },
+      {
+        "source_frame": 769,
+        "semitones": 2,
+        "frames": 15
+      },
+      {
+        "source_frame": 852,
+        "semitones": 2,
+        "frames": 15
+      },
+      {
+        "source_frame": 935,
+        "semitones": 2,
+        "frames": 15
+      },
+      {
+        "source_frame": 1018,
+        "semitones": 2,
+        "frames": 15
+      }
+    ],
+    "percussion": {
+      "source_samples": {
+        "4": 466,
+        "5": 308,
+        "3": 190,
+        "6": 119
+      },
+      "selected_patches": {
+        "48": 258,
+        "47": 76,
+        "49": 132,
+        "50": 55,
+        "51": 82
+      },
+      "coincident_frames": 452,
+      "source_mapping": {
+        "3": 47,
+        "4": 48,
+        "5": 49,
+        "6": 50
+      },
+      "combined_kick_snare": 51,
+      "voices": 1
+    }
+  },
+  "DRAW": {
+    "source": "08 Bad Luck",
+    "duration_frames": 270,
+    "loop": false,
+    "bytes": 362,
+    "source_tonal_notes": 67,
+    "early_voice_replacements": {
+      "previous": [
+        2,
+        2,
+        1
+      ],
+      "held": [
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    "lead_priority_promotions": 0,
+    "lead_instruments": [
+      "sine"
+    ],
+    "channel5_notes": 12,
+    "source_accents_preserved": true,
+    "role_gain": [
+      1.05,
+      0.62,
+      0.85,
+      0.46
+    ],
+    "song_gain": 3.968253968253968,
+    "mix_gain": 0.6556264612854427,
+    "pitch_quantization_median_abs_cents": {
+      "previous": 63.11373130779033,
+      "current": 36.66815047480614
+    },
+    "velocity_levels": [
+      19,
+      27,
+      29,
+      34,
+      35,
+      39,
+      49,
+      51,
+      53,
+      60,
+      66
+    ]
+  },
+  "TROPHY": {
+    "source": "09 Trophy",
+    "duration_frames": 153,
+    "loop": false,
+    "bytes": 561,
+    "source_tonal_notes": 103,
+    "early_voice_replacements": {
+      "previous": [
+        12,
+        7,
+        3
+      ],
+      "held": [
+        0,
+        0,
+        3,
+        19
+      ]
+    },
+    "lead_priority_promotions": 0,
+    "lead_instruments": [
+      "bell"
+    ],
+    "channel5_notes": 29,
+    "source_accents_preserved": true,
+    "role_gain": [
+      1.05,
+      0.62,
+      0.85,
+      0.46
+    ],
+    "song_gain": 3.8095238095238093,
+    "mix_gain": 1.0,
+    "pitch_quantization_median_abs_cents": {
+      "previous": 47.51044712949193,
+      "current": 46.8071710748139
+    },
+    "velocity_levels": [
+      9,
+      12,
+      16,
+      23,
+      24,
+      28,
+      40,
+      42,
+      44,
+      52,
+      54,
+      59,
+      92,
+      100
+    ],
+    "source_duration_frames": 270,
+    "final_note_max_frames": 3
+  },
+  "MATCHWIN": {
+    "source": "10b The Winner!",
+    "duration_frames": 665,
+    "loop": true,
+    "bytes": 1107,
+    "source_tonal_notes": 199,
+    "early_voice_replacements": {
+      "previous": [
+        0,
+        0,
+        0
+      ],
+      "held": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lead_priority_promotions": 0,
+    "lead_instruments": [
+      "winner"
+    ],
+    "channel5_notes": 0,
+    "source_accents_preserved": true,
+    "role_gain": [
+      1.05,
+      0.62,
+      0.85,
+      0.46
+    ],
+    "song_gain": 2.2148394241417497,
+    "mix_gain": 1.0,
+    "pitch_quantization_median_abs_cents": {
+      "previous": 56.51620030125816,
+      "current": 43.395558788410376
+    },
+    "velocity_levels": [
+      24,
+      36,
+      39,
+      62,
+      68,
+      69,
+      77,
+      92,
+      100
+    ]
+  }
+}

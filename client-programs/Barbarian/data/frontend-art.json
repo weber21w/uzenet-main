@@ -1,0 +1,31 @@
+{
+  "source": "reference/amiga-assets/menu/titre.png",
+  "source_sha256": "9fdf9195c1d18516f0d01ebaa9ecd0345727c2353ca8e12d3dda491d54b30a46",
+  "display": [
+    160,
+    128
+  ],
+  "logo_crop": [
+    44,
+    10,
+    272,
+    70
+  ],
+  "score_table_removed": true,
+  "combined_title_menu": true,
+  "button_hints": false,
+  "menu_header_rows": [
+    6,
+    51
+  ],
+  "inputs": [
+    {
+      "png": "resources/gfx/bg-title.png",
+      "sha256": "3bd282e2e392caadb9158ba714a91d09f77d52844f53adbd165f8a4cc6408a46"
+    },
+    {
+      "png": "resources/gfx/bg-menu.png",
+      "sha256": "3bd282e2e392caadb9158ba714a91d09f77d52844f53adbd165f8a4cc6408a46"
+    }
+  ]
+}

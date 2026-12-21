@@ -1,0 +1,56 @@
+MegaLemmings Pass 42 validation
+========================
+
+Goal
+----
+Remove level-selector SD latency from normal browsing without adding AVR SRAM
+or disturbing the resident gameplay/video architecture.
+
+Implementation
+--------------
+- All 469 solo UZLP v13 directory entries (469 * 240 = 112,560 bytes) are
+  copied once from SD to disposable SPI RAM when entering the selector.
+- Bank 0 0x0000..0x0BFF remains untouched for the 3,072-byte video repeat
+  framebuffer.
+- Selector cache layout:
+    Bank 0 0x0C00..0xFFFF : 62,464 bytes
+    Bank 1 0x0000..       : remaining 50,096 bytes
+- The existing 152-byte SelectorWork/render union is borrowed as the bulk-copy
+  buffer. No persistent AVR SRAM buffer was added.
+- The existing Levels readiness byte carries selector-cache validity in bit 1.
+- The existing GameBits reserved bit became selectorLoadPending. No new game
+  state byte was added.
+- Cached level changes read meta/title/author/96-byte preview only from SPI RAM.
+  They do not seek/read SD and do not stop menu music.
+- Cached selector reads use the short displayFrameStartSpiBegin/End arbitration,
+  not the two-VSYNC displayReserveSpi() path.
+- World_LoadLevel() invalidates the selector cache before resident gameplay data
+  overwrites the borrowed banks.
+- Entering the selector after gameplay therefore shows one LOADING LEVELS frame,
+  rebuilds the cache, then resumes instant browsing. Returning title<->selector
+  without loading gameplay reuses the existing cache immediately.
+
+Regression coverage
+-------------------
+- Host cache mirrors the physical two-bank layout.
+- Entry 260 is read explicitly; it begins 64 bytes before the Bank-0 boundary,
+  so its metadata crosses into Bank 1.
+- Cached meta/text/preview reads are verified not to change DataFile_Position().
+- A world load is verified to invalidate the selector cache.
+- Menu music scene remains active across cached selector clicks.
+- Loading screen cursor remains hidden.
+
+Validation
+----------
+PASS: host/run_tests.sh
+PASS: tools/verify_level_pack.py default/MEGALEMM.DAT
+PASS: tools/verify_music_pack.py default/MEGALEMM.DAT
+PASS: tools/verify_pass19_video.py
+PASS: tools/verify_pass34_resident.py
+PASS: tools/verify_pass39_preview.py
+PASS: tools/verify_pass41_postpublish_spi.py
+PASS: tools/verify_pass42_selector_cache.py
+PASS: non-host levels.c syntax check with strict -Wall -Wextra -Werror stubs
+
+MEGALEMM.DAT is unchanged from Pass 41.
+Final AVR-GCC Program/Data size and hardware timing remain authoritative.

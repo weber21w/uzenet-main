@@ -1,0 +1,25 @@
+MegaLemmings Pass 39 validation
+=========================
+
+Selector performance change:
+- UZLP v13 expands each 144-byte level directory record with the exact 96-byte
+  48x16 1bpp selector bitmap previously generated at runtime.
+- Changing levels now reads the prebuilt 96-byte bitmap directly; it no longer
+  seeks to and PackBits-decompresses the 60,800-byte resident visual stream.
+- The runtime selector bitmap buffer is unchanged at 96 bytes and still aliases
+  the 240-byte LemRender workspace, so static AVR SRAM does not grow.
+- Visual appearance is unchanged; hatch/exit marker pixels are still overlaid
+  by the selector after the bitmap is drawn.
+- Level stream payloads are byte-for-byte unchanged; their absolute offsets move
+  only because the v13 directory is 96 bytes larger per level.
+- Gameplay remains fully resident with zero SD access after loading.
+
+Validated:
+- host/run_tests.sh: PASS
+- verify_level_pack.py: PASS, UZLP v13, 469 solo + hidden link
+- verify_music_pack.py: PASS, 19 songs
+- verify_pass19_video.py: PASS
+- verify_pass34_resident.py: PASS
+- verify_pass39_preview.py: PASS, no runtime visual decompression
+- all 1,880 compressed gameplay level streams byte-identical to Pass 38
+- Pass 39 MEGALEMM.DAT size: 5,707,911 bytes (+45,120)

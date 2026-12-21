@@ -1,0 +1,12 @@
+{
+  "source": "C:/uzebox-master/demos/SpiRamTiles",
+  "license": "GPL-3.0",
+  "files": {
+    "videoMode14.c": "4546c1da74fd82ce8340b2d9b3ac4a530f08494ebd4f7ff9c6b4706d0d221312",
+    "videoMode14.h": "43273e5946b7477dc03003741c50c5a0eecdbd6f995d535c9550b3c36115c45d",
+    "videoMode14.def.h": "37d90e62d1788d2c907bf3f21d9244d84c9aef8d704d85bdb4c66b8db2bdae48",
+    "videoMode14core.s": "87393e472e4081de01d0c9fc8f160fe391fe8c2b225cb860b76b35d200691a22",
+    "videoMode14_spi.s": "ecdd1e5c2953e10c0aed7f88a36f04ee5f3083b6dcb8c272f2d9dd1aa60ee21a"
+  },
+  "compositor_source_sha256": "3b4c5cff269e58da6db444b49a050b3cd4c938ac542ea627597a396db203e26f"
+}

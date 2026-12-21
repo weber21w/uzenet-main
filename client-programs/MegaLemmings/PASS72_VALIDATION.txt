@@ -1,0 +1,99 @@
+MegaLemmings Pass 72 validation
+===============================
+
+Scope
+-----
+Pass 72 is release polish only. It does not change the 591-level dependency,
+world representation, lemming physics, triggered gadgets, music, or WATCH data.
+It adds completion-aware selector navigation/counts and specific recoverable
+startup/load error screens.
+
+Selector completion cache
+-------------------------
+The stable completion source bitmap remains four 30-byte EEPROM blocks / 960
+source bits. Pass 72 reads those four blocks once while the selector is staged,
+borrowing the existing 152-byte SelectorWork union as the temporary 120-byte
+bitmap. No new persistent AVR buffer is allocated.
+
+The source-index bitmap is translated once into selector order and packed after
+the existing 210-byte-per-level compact selector directory in the same 128,000
+SPI-RAM allocation:
+- 591 entries: 124,110 directory + 74 completion = 124,184 / 128,000 bytes
+- 609 entries: 127,890 directory + 77 completion = 127,967 / 128,000 bytes
+- 610 entries would require 128,177 bytes, so the prior 609-level hard cap is
+  unchanged.
+
+Normal selector refreshes read the cached completion bit instead of EEPROM.
+X/Y incomplete navigation scans only cached selector-order bits until it finds
+the previous/next open level. Mouse users can select the corresponding left or
+right OPEN target. L/R ten-level paging and the bottom navigation/PLAY/WATCH row
+are unchanged.
+
+Persistent SRAM
+---------------
+Pass 72 adds zero persistent AVR SRAM bytes:
+- the completed-level count aliases cameraX while GAME_LEVEL_SELECT is active;
+  Game_Reset replaces it with the real camera before gameplay.
+- the 120-byte EEPROM snapshot borrows SelectorWork only during selector staging.
+- completion navigation state is stored in the existing SPI selector allocation.
+- load error codes reuse selected while GAME_LOADING has no selectable lemming.
+
+Error UX
+--------
+Startup Levels_Init now records and displays specific dependency failures:
+- MEGALEMM.UZE missing/unopenable
+- data header read failed
+- bad pack magic/header
+- wrong pack/header/directory version/size
+- unreadable/bad level directory
+
+Runtime loading now routes failures to a recoverable GAME_LOADING error screen:
+- selector cache
+- level directory/metadata
+- level palette
+- resident level stream
+- WATCH solution data
+
+Selector failures offer A RETRY / B TITLE. Solo level failures offer A RETRY /
+B LEVELS. Link-level load failures safely return to title instead of acknowledging
+an incomplete world and entering gameplay.
+
+Host regression
+---------------
+host/run_tests.sh: PASS, including the new Pass-72 selector/error assertions.
+
+Pass-72 direct verifier:
+PASS: selector completion tail + incomplete navigation + recoverable load errors
+  591 levels: 124184/128000 selector bytes
+  609 levels: 127967/128000 selector bytes
+
+Existing performance guards remain unchanged:
+- 60 Fallers: 32 solid-tile reads
+- Platformer: 5 reads through tick 9 / 9 through tick 26
+- 50 Walkers: 1 solid read + 1 trigger-occupancy read + 0 trigger-plane reads
+- 40-flinger stress fixture: isolated contact = 1 occurrence-record read
+- two-way Steam overlap = 2 occurrence-record reads
+- gameplay remains zero-SD after level/song loading
+
+Pack/data regression
+--------------------
+MEGALEMM.DAT is byte-for-byte unchanged from Pass 71.
+Bytes: 7,974,926
+SHA-256: 0239b05cb31fc9de940416f5a534c85f1a476cdf175c8dace4d36dc05c6242e9
+
+The existing validators still report:
+- UZLP v15: 591 solo + hidden Invertislands, 2,368 streams decode
+- 248 Munchers
+- 166 flingers (139 Steam, 27 Catapults)
+- 19 UZMU songs, max music burst 11 / 16-byte ring safe
+- 41 UZRS WATCH proofs, 1,240-byte payload, max proof 108 / 808 bytes
+- 100 Ways to Die worst hazard viewport 470 / 497 compact runs
+
+Target-build limitation
+-----------------------
+This sandbox does not contain the user's Uzebox kernel tree / avr-gcc at the
+project's expected build path, so no authoritative AVR Program/Data byte count
+is claimed. The source changes deliberately add no persistent SRAM objects and
+the host/runtime read-count regressions show no gameplay hot-path change. Final
+avr-size and real-hardware input/EEPROM/error-screen validation remain release
+gates.

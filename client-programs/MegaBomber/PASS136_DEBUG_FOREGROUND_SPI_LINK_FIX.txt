@@ -1,0 +1,9 @@
+MegaBomber pass136 - debug foreground SPI link fix
+
+- Fixes release-adpcm-debug link failure introduced by pass135.
+- pass135 correctly removed MbAdpcmPrepareForegroundSpi() from the release preview path,
+  but MbAdpcmDebugCaptureLiveFetch() still called the deleted helper.
+- Adds an MB_DEBUG_EEPROM-only local MbAdpcmDebugPrepareForegroundSpi() and uses it
+  for the EEPROM live-refill probe.
+- Normal release code, the pass135 first-byte mixer fix, and sequential preview reader
+  are unchanged.

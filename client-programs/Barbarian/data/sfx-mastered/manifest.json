@@ -1,0 +1,680 @@
+{
+  "rate": 15180,
+  "clips": [
+    {
+      "name": "bell",
+      "file": "data/sfx-mastered/bell.raw",
+      "samples": 16970,
+      "sha256": "10fb41aa225714affa37ede9c0a21d131459ba3749ee242072fbdedb1fa3e496",
+      "original_sha256": "6ee1c47fd8181b4d368b17de477ff15ca264cb73d1809a21aeb94a216c99683f",
+      "before": {
+        "mean": -1.1623453152622274,
+        "rms_dbfs": -30.39683750319957,
+        "peak": 19.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 0.00010961566042040756,
+        "rms_dbfs": -31.162295280452877,
+        "peak": 19.775610121271786,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": -0.2309958750736594,
+        "rms_dbfs": -13.310407423084822,
+        "peak": 93.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 19.79686223747603,
+      "spectral_denoise": true,
+      "target_rms_dbfs": -13.0,
+      "max_gain_db": 24.0,
+      "cleanup": "quiet-frame spectral profile, -22dB mask floor, strength 2, 80Hz high-pass, band-limit"
+    },
+    {
+      "name": "block1",
+      "file": "data/sfx-mastered/block1.raw",
+      "samples": 7503,
+      "sha256": "50bd48ecdbd90c643bd8e0d6e17fff585444a02cb6e949777bb01d6f8fedadbc",
+      "original_sha256": "aed9e7cb18a19e3d7fb35654e0ac6d93e160600b228307d62d86c934178a022b",
+      "before": {
+        "mean": -0.1600693056110889,
+        "rms_dbfs": -24.607930877048922,
+        "peak": 44.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.007761115467140922,
+        "rms_dbfs": -24.74000515693288,
+        "peak": 43.383058094961115,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.012128481940557111,
+        "rms_dbfs": -18.00462285106063,
+        "peak": 75.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 7.289048707600503,
+      "spectral_denoise": true
+    },
+    {
+      "name": "block2",
+      "file": "data/sfx-mastered/block2.raw",
+      "samples": 5560,
+      "sha256": "bda50a462d27ceb99f3eb32f5d7cf4dcaba8dff3954c3b49ed783e15c8dd150f",
+      "original_sha256": "1cf680c2ba0b984de2d16858ed66635e1b183ebe3172c6309ba298058dfb08a8",
+      "before": {
+        "mean": -0.129136690647482,
+        "rms_dbfs": -30.39663816599591,
+        "peak": 28.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.0025405230959870705,
+        "rms_dbfs": -30.57678687027323,
+        "peak": 27.811701578087252,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": -0.008992805755395683,
+        "rms_dbfs": -19.4366404652705,
+        "peak": 79.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 11.999999999952678,
+      "spectral_denoise": true
+    },
+    {
+      "name": "block3",
+      "file": "data/sfx-mastered/block3.raw",
+      "samples": 6563,
+      "sha256": "654b06aa7716abfc78ec06ec8cd0028f5c511921e5b486a3839a339738d1c830",
+      "original_sha256": "b92a4cf6152caf7b766e59eae9defde67cbbef690e87406cfc9e907439c7cb3c",
+      "before": {
+        "mean": 0.006856620447965869,
+        "rms_dbfs": -29.113993914485956,
+        "peak": 23.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.000985550359489505,
+        "rms_dbfs": -29.242444916074824,
+        "peak": 22.294912328924973,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.008989791253999695,
+        "rms_dbfs": -18.03187955392964,
+        "peak": 68.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 11.554447477433277,
+      "spectral_denoise": true
+    },
+    {
+      "name": "deathfall",
+      "file": "data/sfx-mastered/deathfall.raw",
+      "samples": 18134,
+      "sha256": "3eaed05b4ac215c5cd47edb2c054ef2547227d0f866ff4bcbb031e1ba99179f4",
+      "original_sha256": "9bc2f1a1ce06f9e7e2824b9b1f4a9e53239ceec581df8bd51b5b1f81ef4354b4",
+      "before": {
+        "mean": -1.2758905922576376,
+        "rms_dbfs": -26.661280225569403,
+        "peak": 37.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 0.000767050783677912,
+        "rms_dbfs": -27.066916630271322,
+        "peak": 35.74676005230397,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": -0.008106319620602183,
+        "rms_dbfs": -18.000873359523606,
+        "peak": 78.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 9.701516829824946,
+      "spectral_denoise": true
+    },
+    {
+      "name": "decapitated",
+      "file": "data/sfx-mastered/decapitated.raw",
+      "samples": 1976,
+      "sha256": "15ab9d665f34eb978c23db87ed92dcc286e1468b81ecfd635d50b985ed167a0a",
+      "original_sha256": "3c4110b08f5cc6c6e0fcd893d6e538f45a2448f4e16dea34fd8e404976ba99c4",
+      "before": {
+        "mean": 1.7803643724696356,
+        "rms_dbfs": -27.851614340613757,
+        "peak": 19.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.004691444749180064,
+        "rms_dbfs": -30.646784060586995,
+        "peak": 13.834597616669654,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.01062753036437247,
+        "rms_dbfs": -18.92457135720787,
+        "peak": 50.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 11.999999999952678,
+      "spectral_denoise": true
+    },
+    {
+      "name": "fall",
+      "file": "data/sfx-mastered/fall.raw",
+      "samples": 4360,
+      "sha256": "11fb31a8154a3b99afc8764faaa87aa11c7eb254487156c0192412a01c289b38",
+      "original_sha256": "6cc86b816d89ebc18461e821f0d60f38244f7ebdc7d1d8a74b8872576c18b3fb",
+      "before": {
+        "mean": -0.43371559633027523,
+        "rms_dbfs": -25.978986583460753,
+        "peak": 26.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 0.007269299646735703,
+        "rms_dbfs": -26.189169874782998,
+        "peak": 25.823892576952623,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.03853211009174312,
+        "rms_dbfs": -17.99768523746514,
+        "peak": 59.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 8.56854374505198,
+      "spectral_denoise": true
+    },
+    {
+      "name": "fire",
+      "file": "data/sfx-mastered/fire.raw",
+      "samples": 3810,
+      "sha256": "ae7f2c990fdf0d99fa3356d8f0eb4bdd5c42c2dfd72fb55903d459a1eae17eb6",
+      "original_sha256": "6b0a0c72440c609f1ffee2bd80bbfe1d15b69c81b264700b97d94c17477de2c5",
+      "before": {
+        "mean": 0.46141732283464565,
+        "rms_dbfs": -24.98363988976614,
+        "peak": 31.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.004978330063674453,
+        "rms_dbfs": -25.880315179006672,
+        "peak": 29.84325960366563,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": -0.01627296587926509,
+        "rms_dbfs": -17.998422223357743,
+        "peak": 64.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 8.272059510447205,
+      "spectral_denoise": true
+    },
+    {
+      "name": "footcut",
+      "file": "data/sfx-mastered/footcut.raw",
+      "samples": 3579,
+      "sha256": "a7f82c8a5507d3549fc7c7420a25d1c0c59780503926a6905920d61c02048bad",
+      "original_sha256": "ea5d4af64e524577f9042234e6a98f41042e387898f3c9755d2cc4eebad4eaa5",
+      "before": {
+        "mean": -0.3568035764179939,
+        "rms_dbfs": -21.523083567300475,
+        "peak": 29.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 0.015309225084865763,
+        "rms_dbfs": -21.610998648771616,
+        "peak": 27.911990254905106,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.025984911986588432,
+        "rms_dbfs": -17.999056120270147,
+        "peak": 41.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 3.7971824781704324,
+      "spectral_denoise": true
+    },
+    {
+      "name": "guard",
+      "file": "data/sfx-mastered/guard.raw",
+      "samples": 2078,
+      "sha256": "8cbad5bc86fd71d67ef348bc6fc289802f19b38081d3623c18d4643373567c4c",
+      "original_sha256": "89eedc4bd14ce9eaffc413c3b5dceee20ab51f1f4b63eaf92a7efbcdc84d5bb1",
+      "before": {
+        "mean": 10.284408084696825,
+        "rms_dbfs": -19.25685192393962,
+        "peak": 37.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 0.07741614666601844,
+        "rms_dbfs": -23.39885583921959,
+        "peak": 27.160542607990656,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.1039461020211742,
+        "rms_dbfs": -18.01094354035288,
+        "peak": 48.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 5.714294427824036,
+      "spectral_denoise": true
+    },
+    {
+      "name": "head1",
+      "file": "data/sfx-mastered/head1.raw",
+      "samples": 4030,
+      "sha256": "f3987d38475759cbb079b81a4f966781f3741c03b54b274b2542f3321ca9344e",
+      "original_sha256": "fca942b9aca745b72272f051564386c2c4020c336bfecb1baa512798456571c8",
+      "before": {
+        "mean": -0.6751861042183623,
+        "rms_dbfs": -21.481291662957393,
+        "peak": 51.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.022174330510781933,
+        "rms_dbfs": -21.620504629837303,
+        "peak": 50.481820323968165,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": -0.014640198511166254,
+        "rms_dbfs": -18.009783142371152,
+        "peak": 67.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 4.3041479638004265,
+      "spectral_denoise": true
+    },
+    {
+      "name": "head2",
+      "file": "data/sfx-mastered/head2.raw",
+      "samples": 825,
+      "sha256": "bd20e47f700e9b574f77e6f64ecee6c57bafb335a61a5bcef078c88cd3e35aa4",
+      "original_sha256": "559c6963c9f87b1a9b67dda4d038cdc00160bbe5a9b1ebc9d55b49a7b1a19fd0",
+      "before": {
+        "mean": -0.84,
+        "rms_dbfs": -24.99318515432758,
+        "peak": 25.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 0.0054799960377078715,
+        "rms_dbfs": -25.111545409083735,
+        "peak": 23.639629499311077,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.0,
+        "rms_dbfs": -18.00858061801353,
+        "peak": 50.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 7.459826091387186,
+      "spectral_denoise": false
+    },
+    {
+      "name": "headhit",
+      "file": "data/sfx-mastered/headhit.raw",
+      "samples": 4608,
+      "sha256": "80a14e211c4f44773f7ea01c197a7993cef3599704a399fc8fac974754b0d0bd",
+      "original_sha256": "b9ec1af162ce4e49ae4e6d51dfdb8881b7587a72098c1c586836e639bb61206f",
+      "before": {
+        "mean": -0.3604600694444444,
+        "rms_dbfs": -25.738707871208813,
+        "peak": 31.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.006373135053483362,
+        "rms_dbfs": -26.11945226802483,
+        "peak": 30.404773978957678,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": -0.016927083333333332,
+        "rms_dbfs": -17.996394799271314,
+        "peak": 66.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 8.543180201864526,
+      "spectral_denoise": true
+    },
+    {
+      "name": "hit1",
+      "file": "data/sfx-mastered/hit1.raw",
+      "samples": 10727,
+      "sha256": "e27057020de9a808129e778364b21bb043f2ca8112945476e42b4984b49adb25",
+      "original_sha256": "a1153668926f29d6e80220246d9cd1b7114888706fec3e1812f424d50d541d65",
+      "before": {
+        "mean": -0.07411205369628042,
+        "rms_dbfs": -21.048891793235583,
+        "peak": 41.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.00463379177989866,
+        "rms_dbfs": -21.088084655908123,
+        "peak": 40.61418873605377,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": -0.014449519903048382,
+        "rms_dbfs": -18.0016425522313,
+        "peak": 53.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 3.356416639108028,
+      "spectral_denoise": true
+    },
+    {
+      "name": "hit2",
+      "file": "data/sfx-mastered/hit2.raw",
+      "samples": 6040,
+      "sha256": "6eeefe3534b146ca0d5c3955c982360807d117228e2dfc9fa009a7ab9e52644b",
+      "original_sha256": "98a8f3c2d98bdd91e897fc231cc263fb720f23b4abe6fafadba006ede8a2ac6d",
+      "before": {
+        "mean": -0.13675496688741723,
+        "rms_dbfs": -26.49742119934086,
+        "peak": 23.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 0.0006284991939641281,
+        "rms_dbfs": -26.651957149326346,
+        "peak": 22.812798273042816,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": -0.012582781456953643,
+        "rms_dbfs": -17.998760095109482,
+        "peak": 56.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 8.95212106098115,
+      "spectral_denoise": true
+    },
+    {
+      "name": "hit3",
+      "file": "data/sfx-mastered/hit3.raw",
+      "samples": 9020,
+      "sha256": "9614911b889ac9e5531e30582791627e5dbb5576aec5d73319184f8c674fc86c",
+      "original_sha256": "d4f3ae6f9ecb701afd4f79d1222920071603a5739a4af089f29e8437425a2c6d",
+      "before": {
+        "mean": -0.14124168514412416,
+        "rms_dbfs": -23.78399135211228,
+        "peak": 30.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 6.37734285229383e-05,
+        "rms_dbfs": -23.849515645741345,
+        "peak": 29.953888402367813,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.0012195121951219512,
+        "rms_dbfs": -17.99679430535337,
+        "peak": 54.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 6.130188038296266,
+      "spectral_denoise": true
+    },
+    {
+      "name": "laugh",
+      "file": "data/sfx-mastered/laugh.raw",
+      "samples": 45196,
+      "sha256": "7476cdfbf1c8ae50d3cfb090d2b50ff86c7b2bf262b84f4b7537af6e0adefc16",
+      "original_sha256": "b7b3eaf76a851bc8094cf115305e683fa159855cd07dee728ae0d5e855c6d8f0",
+      "before": {
+        "mean": -0.7283609168953005,
+        "rms_dbfs": -26.971759691225095,
+        "peak": 40.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.0008653130121802498,
+        "rms_dbfs": -27.25384074550292,
+        "peak": 39.72343573294594,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.007567041331091247,
+        "rms_dbfs": -17.997687646620832,
+        "peak": 83.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 9.954697312130598,
+      "spectral_denoise": true
+    },
+    {
+      "name": "miss",
+      "file": "data/sfx-mastered/miss.raw",
+      "samples": 2443,
+      "sha256": "cd679c2f088f4d0750d48618c08d556965fadd934ec305f88a597ba076d6e4db",
+      "original_sha256": "3a734c5419d4e263cff4c1fe9ed1048d39c9acdb2f93b694c959f964445d9e22",
+      "before": {
+        "mean": -0.1518624641833811,
+        "rms_dbfs": -22.96444139542003,
+        "peak": 41.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 0.0020111205283926993,
+        "rms_dbfs": -23.034072302433188,
+        "peak": 40.96617587460691,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.011051985264019648,
+        "rms_dbfs": -18.001110055024125,
+        "peak": 65.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 5.711197553413447,
+      "spectral_denoise": true
+    },
+    {
+      "name": "neckswing",
+      "file": "data/sfx-mastered/neckswing.raw",
+      "samples": 5983,
+      "sha256": "ae16a8e719241092afed0edf0acad2cf06d65194f32f92fe471b31a045b6f9a8",
+      "original_sha256": "d5ed8731a24fca1a478d85474a169488d9059fba72749c53ef2bc25e52c907ea",
+      "before": {
+        "mean": 2.9702490389436735,
+        "rms_dbfs": -22.12358258017627,
+        "peak": 33.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 0.031199379650982562,
+        "rms_dbfs": -22.615761890495047,
+        "peak": 33.221185544238644,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.04897208758148086,
+        "rms_dbfs": -18.014919628556456,
+        "peak": 52.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 4.873884689401862,
+      "spectral_denoise": true
+    },
+    {
+      "name": "pain1",
+      "file": "data/sfx-mastered/pain1.raw",
+      "samples": 3037,
+      "sha256": "6ebee3daf8bc6ae786ff96465be06e66d9fad4e0664f38c05156861e75e7ca3b",
+      "original_sha256": "8c4666ced1463adedee9ccb1d89bb16da7d862fcb0c72bf7f2b1ef3dd8b74bca",
+      "before": {
+        "mean": -0.2601251234771156,
+        "rms_dbfs": -26.623325277987174,
+        "peak": 28.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.009018570554806699,
+        "rms_dbfs": -26.79085653176289,
+        "peak": 28.238421839720797,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.028975963121501483,
+        "rms_dbfs": -17.99733788567004,
+        "peak": 67.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 9.285516767776807,
+      "spectral_denoise": true
+    },
+    {
+      "name": "pain2",
+      "file": "data/sfx-mastered/pain2.raw",
+      "samples": 2809,
+      "sha256": "2ac009832c1b773b6142ee361f83fe1b7e7096aac1c9cba8b1a5aaa6759df1cc",
+      "original_sha256": "dfbf2ba19fd22749dabd9f7d4dbfcb30e3ebef623a78021b2b92f578a72b6929",
+      "before": {
+        "mean": -0.20007119971520113,
+        "rms_dbfs": -24.234269610783123,
+        "peak": 31.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.011822068724759903,
+        "rms_dbfs": -24.364180012319352,
+        "peak": 30.92512636111236,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.00533997864008544,
+        "rms_dbfs": -18.008862366069817,
+        "peak": 58.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 6.6833824969951925,
+      "spectral_denoise": true
+    },
+    {
+      "name": "prepare",
+      "file": "data/sfx-mastered/prepare.raw",
+      "samples": 26275,
+      "sha256": "f8ddb0c2ca198166a4353a4fc5bfd3192d22f20c9f7a4233f24b8f8a645f62a2",
+      "original_sha256": "add9c909694603928b80b5489f57700e29d1078e5a3ef112de5a9963aac5ed59",
+      "before": {
+        "mean": -0.9798287345385347,
+        "rms_dbfs": -28.450261157853518,
+        "peak": 48.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": 0.0003724888499961258,
+        "rms_dbfs": -29.72181153399721,
+        "peak": 41.534039635133766,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.23189343482397717,
+        "rms_dbfs": -14.684933526530383,
+        "peak": 95.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 18.750237415492897,
+      "spectral_denoise": true,
+      "target_rms_dbfs": -13.0,
+      "max_gain_db": 24.0,
+      "cleanup": "quiet-frame spectral profile, -22dB mask floor, strength 2, 80Hz high-pass, band-limit"
+    },
+    {
+      "name": "roll",
+      "file": "data/sfx-mastered/roll.raw",
+      "samples": 5001,
+      "sha256": "89529dee20a65e0063b5e7d94893fdd68dc9bd1889fd0b065669207374e3fab5",
+      "original_sha256": "0884feeae1a7eca2f667e341c9286556b2c4246a3559681768b05ff67326e023",
+      "before": {
+        "mean": -0.31953609278144374,
+        "rms_dbfs": -37.39416986118379,
+        "peak": 10.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.00978595671217554,
+        "rms_dbfs": -38.14152751772578,
+        "peak": 9.83232411393686,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": -0.013197360527894421,
+        "rms_dbfs": -26.291724185921254,
+        "peak": 37.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 11.999999999952678,
+      "spectral_denoise": true
+    },
+    {
+      "name": "wait",
+      "file": "data/sfx-mastered/wait.raw",
+      "samples": 5878,
+      "sha256": "9f9ee6784b611b99116c48247a79e90e243c452363dae999c4b94f3f066ade9f",
+      "original_sha256": "29550379cc650c4d90fda44f6c1214dd127a16bc3a8697115fa77293d6a7a1cd",
+      "before": {
+        "mean": -0.31047975501871383,
+        "rms_dbfs": -27.21319481058673,
+        "peak": 24.0,
+        "rail_samples": 0
+      },
+      "cleaned": {
+        "mean": -0.0016313443692137733,
+        "rms_dbfs": -27.471766176302893,
+        "peak": 23.178832217025573,
+        "rail_samples": 0
+      },
+      "target": {
+        "mean": 0.03623681524328003,
+        "rms_dbfs": -17.99780053143209,
+        "peak": 61.0,
+        "rail_samples": 0
+      },
+      "applied_gain_db": 9.836629497276881,
+      "spectral_denoise": true
+    }
+  ],
+  "target_rms_dbfs": -18.0,
+  "max_gain_db": 12.0,
+  "soft_peak": 96.0,
+  "highpass_hz": 65,
+  "maximum_spectral_reduction_db": 9,
+  "endpoints_faded_ms": 2,
+  "original_sources_unchanged": true,
+  "lengths_unchanged": true,
+  "noise_profile": "per-bin 15th percentile, capped at 3x broadband median; no clean recording available",
+  "validated_listening_preference": false,
+  "clip_level_overrides": {
+    "bell": {
+      "target_dbfs": -13.0,
+      "max_gain_db": 24.0
+    },
+    "prepare": {
+      "target_dbfs": -13.0,
+      "max_gain_db": 24.0
+    }
+  },
+  "featured_cleanup_report": "build/featured-sfx-cleanup/report.json"
+}

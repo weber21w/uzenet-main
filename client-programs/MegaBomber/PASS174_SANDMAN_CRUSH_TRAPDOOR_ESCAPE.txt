@@ -1,0 +1,24 @@
+MegaBomber pass 174 - SANDMAN crush / progressive paths + TRAPDOOR escape
+=========================================================================
+
+SANDMAN
+- Restored soft blocks at metatile (6,3), (8,3), (6,7), and (8,7).
+- The hardblock removals at (7,3) and (7,7) remain open.
+- Together with the existing left/right soft-block gates, Sand Man can begin
+  with blocked movement directions; random setup openings and later explosions
+  progressively make additional directions available.
+- Players no longer block Sand Man direction selection or movement. If his new
+  3x3-metatile footprint overlaps a living non-ghost player, KillPlayer() is
+  called and Sand Man continues into that position. Bombs and terrain remain
+  blocking.
+
+TRAPDOOR
+- Authored softblocks around all four trapdoors remain intact.
+- After the normal 24 random softblock removals, each trapdoor checks all four
+  cardinal neighbor metatiles. If at least one is already walkable, nothing is
+  changed. If all four are still solid, one adjacent softblock is restored to
+  floor so a teleported player can always step off and back on.
+
+Validation
+- tools/validate_map5_sandman.py
+- tools/validate_map7_trapdoor.py

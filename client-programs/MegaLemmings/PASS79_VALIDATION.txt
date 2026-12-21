@@ -1,0 +1,49 @@
+MegaLemmings Pass 79 validation
+================================
+
+Scope
+-----
+Hardware corrections only: compact HUD scanline phase and Bootstream SD payload clock.
+
+Static checks
+-------------
+PASS: compact HUD uses HUD_HCENTER_CYCLES - 10.
+PASS: MlBoot_ReadPart does not switch to mlboot_spi_max after the data token.
+PASS: success path releases SD, restores max SPI, then returns 1.
+PASS: failure path releases SD, restores max SPI, then returns 0.
+PASS: MEGALEMM.DAT is unchanged from Pass 78.
+
+Rationale
+---------
+Pass 77's compact HUD setup added ten clocks before Pixel 0 relative to the Pass-76 renderer, but subtracted eleven clocks from the horizontal-centering wait. That made each of the 16 HUD scanlines one clock short and moved the bitmap section 16 clocks relative to the tested NTSC phase.
+
+Passes 76-78 also raised SD payload transfer speed to F_CPU/2 after CMD17's data token. Stock Bootloader5/bootlib retains the conservative SD speed through the sector transaction and restores max SPI only afterward. Pass 79 follows that proven sequencing.
+
+Hardware acceptance
+-------------------
+1. Title background must have stable color on real hardware and agree visually with the emulator.
+2. SOLO LEVELS must stop menu music, complete the one-time selector cache build, and reach the first preview.
+3. Program must remain <= 61440 bytes.
+
+Selector cache I/O reduction
+----------------------------
+PASS: each 258-byte source directory entry is read as 152 + 106 bytes.
+PASS: compact output remains metadata 112 + preview 96 + timer/proof 2 = 210 bytes.
+This reduces the old five DataFile_Read calls per level to two without changing
+selector cache contents or SPI-RAM capacity.
+
+Regression
+----------
+PASS: complete host/run_tests.sh suite.
+PASS: direct Pass-79 byte-equivalence check for all 591 compact selector entries.
+PASS: unchanged 591 solo + link dependency and 41 WATCH solution pack.
+PASS: unchanged hot-path counters: 60 Fallers=32, Platformer=5/9,
+isolated flinger=1 occurrence read, two-way overlap=2.
+
+Expected AVR impact
+-------------------
+HUD timing correction changes only an immediate wait constant. Bootstream moves
+mlboot_spi_max from token-time to post-release success, so it does not add a new
+call overall. The selector compactor removes the old copy/discard helper loops
+and should be neutral or smaller in flash. Final Program/Data must still be
+confirmed by avr-gcc 5.4.0; Pass 78/77 baseline was 61038 / 3838 bytes.

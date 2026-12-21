@@ -1,0 +1,78 @@
+MegaBomber pass 203 - safe WAIT tactical action
+================================================
+
+Purpose
+-------
+Pass 202 fixed the 8-pixel midpoint deadlock and returned bomb escape to the
+shared danger field/planner.  Hardware testing then exposed the opposite
+problem: the planner had four movement outcomes but no legal "do not move"
+outcome.  If a CPU reached the only safe logical cell while every neighboring
+route crossed a known blast, it still had to choose the least-bad movement
+route.  This produced back-and-forth pacing between the safe cell and a bomb's
+blast lane.
+
+Change
+------
+WAIT is now a fifth tactical result, represented without a new state byte.
+The existing signed bot_best[] score uses the otherwise-unused value -70 as
+BOT_ROUTE_WAIT_SCORE.
+
+At the start of a four-root decision, if the current logical cell is not in the
+active shared danger field and is not active fire, bot_best starts at -70
+instead of -127.  Normal route scoring then competes against WAIT:
+
+    safe complete route     -48 .. 107
+    safe partial route      -60 .. -57
+    WAIT                    -70
+    dangerous full route    -92 .. -77
+    dangerous partial       -126
+
+Therefore:
+
+* any legal safe move still beats waiting;
+* if the current cell is the only safe choice, WAIT beats every known-danger
+  route;
+* a CPU standing in danger does NOT receive the WAIT baseline and must attempt
+  escape;
+* Kick remains capable of beating WAIT (its valid scores start above -70);
+* proven bomb/Power-Glove actions are evaluated before WAIT is committed, so
+  waiting does not disable deliberate attacks.
+
+Controller/state behavior
+-------------------------
+WAIT simply commits padstate[p] = 0 at a true 16x16 decision boundary, then
+resets the planner.  No parallel controller state, timer, or wait-state byte is
+introduced.  The fixed two-bot scheduler continues planning while the CPU is
+stationary, so it will leave immediately when a safe route becomes preferable.
+
+Budget
+------
+Persistent AI SRAM remains 63 bytes.
+Search depth and route count are unchanged:
+
+    <= 13 route-cell expansions / serviced bot
+    exactly 2 scheduled bot services / frame
+    <= 1 danger ray / frame
+
+The only added planner cost is one current-cell danger check and one current
+tile/fire check when a root-0 decision begins (and on the rare origin-restart
+path).  No new loop or call-chain depth is introduced.
+
+Danger model
+------------
+No dedicated self-bomb escape state returns.  Newly spawned/stopped bombs still
+queue immediately, enter the active danger map one ray per fixed danger tick,
+and are continuously re-added by the background inactive-bank rebuild.  WAIT
+uses that same shared danger information.
+
+Validation
+----------
+New validator:
+    tools/validate_pass203_safe_wait.py
+
+The main fixed-budget validator now also proves:
+    safe full > safe partial > WAIT > dangerous full > dangerous partial
+
+Pass 203 was checked against the current fixed-budget AI, pass-199 behavior,
+pass-202 midpoint/unified-danger, ADPCM4, ADPCM, SFX, carried-bomb, throw-fuse,
+moving-bomb-alignment, and no-poison validators.

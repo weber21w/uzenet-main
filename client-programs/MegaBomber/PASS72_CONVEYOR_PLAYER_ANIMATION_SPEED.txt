@@ -1,0 +1,36 @@
+MegaBomber pass 72 - conveyor player animation/speed cleanup
+============================================================
+
+Player animation
+----------------
+- MAP0 and MAP13 now distinguish passive conveyor carry from deliberate walking.
+- With no direction held, belt movement keeps the player's directional standing
+  frame (player_frame=0) instead of advancing the 8-frame walk cycle.
+- This adds no new per-player state and does not change collision/step logic.
+
+Walking versus belt direction
+------------------------------
+- While intentionally walking on a conveyor:
+  - same direction as belt: effective speed tier +1 (clamped at 7)
+  - opposite direction: effective speed tier -1 (clamped at 0)
+  - perpendicular: unchanged
+- At the normal starting speed tier 1 this is approximately:
+  - against belt: ~0.67 px/frame
+  - normal/perpendicular: ~1.0 px/frame
+  - with belt: ~1.33 px/frame
+- Passive belt carry retains each level's existing cadence:
+  - MAP0: slow 1-pixel/3-frame carry
+  - MAP13: 1-pixel/frame carry
+
+Implementation notes
+--------------------
+- Reuses padstate[] to tell deliberate walking from passive carry.
+- Reuses the existing player_frame/player_ftime fields; no SRAM increase.
+- Reverse-control poison still works because the speed comparison uses the
+  resolved player_state direction rather than assuming the raw button direction.
+
+Validation
+----------
+- All 18 validate_*.py scripts pass.
+- PNG/source regeneration checks pass.
+- make -n resolves for MAP0 and MAP13.

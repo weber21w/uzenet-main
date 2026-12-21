@@ -1,0 +1,16 @@
+MegaBomber pass144 - fresh post-chainload ADPCM reload
+
+- Reverts pass143's pre-chainload GAME audio preload. The pass142 Ready/Pregame
+  ADPCM bytes were unchanged in pass143, so the renewed high-pitched transition
+  click was not a lost ready.flac taper; the new 1.1 MB GAME preload was the
+  only added operation at that boundary.
+- Cross-ROM handoff now carries only the common bank-0 UI/preview asset cache.
+  MENU/GAME ADPCM residency is deliberately not trusted across Bootloader5.
+- On the first filesystem use after a chainload, the child rebuilds SD/FAT state
+  with the resident Bootloader5 FAT initializer, saves a fresh snapshot, and
+  explicitly skips SpiRamInitGetSize() so preserved UI assets are not destroyed.
+- StartMatch then follows the ordinary load_set(GAME) path and copies the GAME
+  payload from SD into the same fixed SPI-RAM region before playback. This makes
+  the child use freshly loaded audio bytes rather than a large cache carried
+  through the bootloader/reset boundary.
+- The pass142 Ready source taper and pass143 Trophy source taper are retained.

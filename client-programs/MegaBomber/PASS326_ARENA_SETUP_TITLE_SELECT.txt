@@ -1,0 +1,5 @@
+MegaBomber pass326
+- Title A/START triggers MB_SFX_SELECT and waits for the ADPCM one-shot before chainloading.
+- Battle Setup player rows/cursor moved from y17..20 to y16..19 so the 2x2 cursor/blank region cannot erase the bottom frame at y21.
+- Finalized timer-row removal: ARENA_START_Y is now 0, Mode3 no longer skips VRAM row0 in gameplay, and sprite/foreground compositing no longer applies the old +1 VRAM bias.
+- A 15x11 arena therefore occupies exactly 30x22 physical tiles: metatile origins y0..20, footprints ending at y21. No write can spill into nonexistent row22.

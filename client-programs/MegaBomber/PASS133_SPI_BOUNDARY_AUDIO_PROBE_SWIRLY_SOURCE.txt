@@ -1,0 +1,7 @@
+MegaBomber pass133
+
+- Preview quiesce now waits for a committed Tower scheduler phase (3/7) instead of aborting a split SPI transaction.
+- Foreground preview reads explicitly restore the SPI-RAM bus to master, fosc/2 and no longer nest the audio suspend/resume path after the stream was deliberately discarded.
+- EEPROM debug captures a live music FIFO pair plus the same pair reread through the normal SPI-RAM routine at 0x780..0x79D. This distinguishes scanline fetch corruption from decoder/output problems.
+- User-supplied 16x608 Swirly Candy object strip is retained as data/graphics/swirly_candy_objects.png for MAP15 work. Slicing it at 16x16 gives 38 source frames; the soft-block destruction art has six stages (source frames 2..7).
+- MAP15 itself is not compiled yet; its gimmick/map rules are intentionally deferred until specified. The extra block stage should be MAP15-only: six visual destruction stages within the existing 30-tick explosion lifetime, requiring four extra block metatiles only in MAP15. Existing maps keep their current five-stage sequence and tile offsets.

@@ -1,0 +1,28 @@
+MegaBomber pass360 - MAGNETRON gate art fix + logical-frame restore barrier
+
+MAGNETRON (MAP16)
+- Rebuilt the entire gate art bank (cells 35..46 in map16/leveltiles.png) from
+  the supplied canonical gate-position references. The vertical references were
+  split into 16x16 top/bottom metatiles; the horizontal references were split
+  into 16x16 left/right metatiles.
+- The canonical mapping is now:
+    35 GATE_EMPTY_TOP
+    36 GATE_EMPTY_BOTTOM
+    37 GATE_EMPTY_LEFT
+    38 GATE_EMPTY_RIGHT
+    39 GATE_BLUE_TOP
+    40 GATE_BLUE_BOTTOM
+    41 GATE_BLUE_LEFT
+    42 GATE_BLUE_RIGHT
+    43 GATE_RED_TOP
+    44 GATE_RED_BOTTOM
+    45 GATE_RED_LEFT
+    46 GATE_RED_RIGHT
+- Magnet animation cells 47..50 remain unchanged.
+
+RAM tile restore discipline
+- Added an explicit RestoreBackground() barrier at the top of each GAME_TOP
+  loop in both main.c and MegaBomber.c. This guarantees that before Input(),
+  Gui(), Logic(), or any new gameplay/UI mutation runs, the previous frame
+  has already restored any published RAM-tile overlays back to the logical
+  VRAM tile IDs.

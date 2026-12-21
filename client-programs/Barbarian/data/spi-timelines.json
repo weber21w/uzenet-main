@@ -1,0 +1,556 @@
+{
+  "deduplicated_bytes": 341,
+  "read_padding_bytes": 0,
+  "pose_bytes": 22466,
+  "bytes": 2691,
+  "cache_bytes": 104,
+  "cache_a": 79,
+  "cache_b": 104,
+  "ending_offset": 2691,
+  "ending_bytes": 704,
+  "actions_offset": 3395,
+  "actions_bytes": 552,
+  "blood_offset": 3947,
+  "blood_bytes": 7047,
+  "total_bytes": 11796,
+  "bg_palettes_offset": 10994,
+  "bg_palettes_bytes": 112,
+  "reset_offset": 11106,
+  "reset_bytes": 166,
+  "initial_offset": 11272,
+  "initial_bytes": 124,
+  "foreground_offset": 11396,
+  "foreground_bytes": 400,
+  "programs": [
+    {
+      "name": "barbTimeline0",
+      "offset": 0,
+      "bytes": 26
+    },
+    {
+      "name": "barbTimeline1",
+      "offset": 0,
+      "bytes": 26
+    },
+    {
+      "name": "barbTimeline2",
+      "offset": 26,
+      "bytes": 68
+    },
+    {
+      "name": "barbTimeline3",
+      "offset": 94,
+      "bytes": 67
+    },
+    {
+      "name": "barbTimeline4",
+      "offset": 161,
+      "bytes": 64
+    },
+    {
+      "name": "barbTimeline5",
+      "offset": 225,
+      "bytes": 64
+    },
+    {
+      "name": "barbTimeline6",
+      "offset": 289,
+      "bytes": 31
+    },
+    {
+      "name": "barbTimeline7",
+      "offset": 320,
+      "bytes": 31
+    },
+    {
+      "name": "barbTimeline8",
+      "offset": 351,
+      "bytes": 18
+    },
+    {
+      "name": "barbTimeline9",
+      "offset": 369,
+      "bytes": 18
+    },
+    {
+      "name": "barbTimeline10",
+      "offset": 387,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline11",
+      "offset": 406,
+      "bytes": 18
+    },
+    {
+      "name": "barbTimeline12",
+      "offset": 424,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline13",
+      "offset": 406,
+      "bytes": 18
+    },
+    {
+      "name": "barbTimeline14",
+      "offset": 443,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline15",
+      "offset": 462,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline16",
+      "offset": 473,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline17",
+      "offset": 462,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline18",
+      "offset": 492,
+      "bytes": 22
+    },
+    {
+      "name": "barbTimeline19",
+      "offset": 514,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline20",
+      "offset": 525,
+      "bytes": 22
+    },
+    {
+      "name": "barbTimeline21",
+      "offset": 514,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline22",
+      "offset": 547,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline23",
+      "offset": 558,
+      "bytes": 17
+    },
+    {
+      "name": "barbTimeline24",
+      "offset": 575,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline25",
+      "offset": 586,
+      "bytes": 17
+    },
+    {
+      "name": "barbTimeline26",
+      "offset": 603,
+      "bytes": 20
+    },
+    {
+      "name": "barbTimeline27",
+      "offset": 623,
+      "bytes": 20
+    },
+    {
+      "name": "barbTimeline28",
+      "offset": 643,
+      "bytes": 29
+    },
+    {
+      "name": "barbTimeline29",
+      "offset": 672,
+      "bytes": 29
+    },
+    {
+      "name": "barbTimeline30",
+      "offset": 701,
+      "bytes": 79
+    },
+    {
+      "name": "barbTimeline31",
+      "offset": 780,
+      "bytes": 79
+    },
+    {
+      "name": "barbTimeline32",
+      "offset": 859,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline33",
+      "offset": 878,
+      "bytes": 15
+    },
+    {
+      "name": "barbTimeline34",
+      "offset": 893,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline35",
+      "offset": 878,
+      "bytes": 15
+    },
+    {
+      "name": "barbTimeline36",
+      "offset": 912,
+      "bytes": 13
+    },
+    {
+      "name": "barbTimeline37",
+      "offset": 925,
+      "bytes": 13
+    },
+    {
+      "name": "barbTimeline38",
+      "offset": 938,
+      "bytes": 14
+    },
+    {
+      "name": "barbTimeline39",
+      "offset": 938,
+      "bytes": 14
+    },
+    {
+      "name": "barbTimeline40",
+      "offset": 952,
+      "bytes": 51
+    },
+    {
+      "name": "barbTimeline41",
+      "offset": 1003,
+      "bytes": 17
+    },
+    {
+      "name": "barbTimeline42",
+      "offset": 1020,
+      "bytes": 51
+    },
+    {
+      "name": "barbTimeline43",
+      "offset": 1003,
+      "bytes": 17
+    },
+    {
+      "name": "barbTimeline44",
+      "offset": 1071,
+      "bytes": 34
+    },
+    {
+      "name": "barbTimeline45",
+      "offset": 1105,
+      "bytes": 34
+    },
+    {
+      "name": "barbTimeline46",
+      "offset": 1139,
+      "bytes": 37
+    },
+    {
+      "name": "barbTimeline47",
+      "offset": 1176,
+      "bytes": 37
+    },
+    {
+      "name": "barbTimeline48",
+      "offset": 1213,
+      "bytes": 14
+    },
+    {
+      "name": "barbTimeline49",
+      "offset": 1213,
+      "bytes": 14
+    },
+    {
+      "name": "barbTimeline50",
+      "offset": 1227,
+      "bytes": 46
+    },
+    {
+      "name": "barbTimeline51",
+      "offset": 1227,
+      "bytes": 46
+    },
+    {
+      "name": "barbTimeline52",
+      "offset": 1273,
+      "bytes": 32
+    },
+    {
+      "name": "barbTimeline53",
+      "offset": 1305,
+      "bytes": 26
+    },
+    {
+      "name": "barbTimeline54",
+      "offset": 1305,
+      "bytes": 26
+    },
+    {
+      "name": "barbTimeline55",
+      "offset": 1331,
+      "bytes": 67
+    },
+    {
+      "name": "barbTimeline56",
+      "offset": 1398,
+      "bytes": 67
+    },
+    {
+      "name": "barbTimeline57",
+      "offset": 1465,
+      "bytes": 64
+    },
+    {
+      "name": "barbTimeline58",
+      "offset": 1529,
+      "bytes": 64
+    },
+    {
+      "name": "barbTimeline59",
+      "offset": 1593,
+      "bytes": 31
+    },
+    {
+      "name": "barbTimeline60",
+      "offset": 1624,
+      "bytes": 31
+    },
+    {
+      "name": "barbTimeline61",
+      "offset": 1655,
+      "bytes": 18
+    },
+    {
+      "name": "barbTimeline62",
+      "offset": 1673,
+      "bytes": 18
+    },
+    {
+      "name": "barbTimeline63",
+      "offset": 1691,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline64",
+      "offset": 1710,
+      "bytes": 15
+    },
+    {
+      "name": "barbTimeline65",
+      "offset": 1725,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline66",
+      "offset": 1710,
+      "bytes": 15
+    },
+    {
+      "name": "barbTimeline67",
+      "offset": 1744,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline68",
+      "offset": 1763,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline69",
+      "offset": 1774,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline70",
+      "offset": 1763,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline71",
+      "offset": 1793,
+      "bytes": 22
+    },
+    {
+      "name": "barbTimeline72",
+      "offset": 1815,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline73",
+      "offset": 1826,
+      "bytes": 22
+    },
+    {
+      "name": "barbTimeline74",
+      "offset": 1815,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline75",
+      "offset": 1848,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline76",
+      "offset": 1859,
+      "bytes": 20
+    },
+    {
+      "name": "barbTimeline77",
+      "offset": 1879,
+      "bytes": 11
+    },
+    {
+      "name": "barbTimeline78",
+      "offset": 1890,
+      "bytes": 20
+    },
+    {
+      "name": "barbTimeline79",
+      "offset": 1910,
+      "bytes": 20
+    },
+    {
+      "name": "barbTimeline80",
+      "offset": 1930,
+      "bytes": 20
+    },
+    {
+      "name": "barbTimeline81",
+      "offset": 1950,
+      "bytes": 32
+    },
+    {
+      "name": "barbTimeline82",
+      "offset": 1982,
+      "bytes": 33
+    },
+    {
+      "name": "barbTimeline83",
+      "offset": 2015,
+      "bytes": 79
+    },
+    {
+      "name": "barbTimeline84",
+      "offset": 2094,
+      "bytes": 79
+    },
+    {
+      "name": "barbTimeline85",
+      "offset": 2173,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline86",
+      "offset": 2192,
+      "bytes": 15
+    },
+    {
+      "name": "barbTimeline87",
+      "offset": 2207,
+      "bytes": 19
+    },
+    {
+      "name": "barbTimeline88",
+      "offset": 2192,
+      "bytes": 15
+    },
+    {
+      "name": "barbTimeline89",
+      "offset": 2226,
+      "bytes": 13
+    },
+    {
+      "name": "barbTimeline90",
+      "offset": 2239,
+      "bytes": 13
+    },
+    {
+      "name": "barbTimeline91",
+      "offset": 2252,
+      "bytes": 14
+    },
+    {
+      "name": "barbTimeline92",
+      "offset": 2252,
+      "bytes": 14
+    },
+    {
+      "name": "barbTimeline93",
+      "offset": 2266,
+      "bytes": 51
+    },
+    {
+      "name": "barbTimeline94",
+      "offset": 2317,
+      "bytes": 17
+    },
+    {
+      "name": "barbTimeline95",
+      "offset": 2334,
+      "bytes": 51
+    },
+    {
+      "name": "barbTimeline96",
+      "offset": 2317,
+      "bytes": 17
+    },
+    {
+      "name": "barbTimeline97",
+      "offset": 2385,
+      "bytes": 34
+    },
+    {
+      "name": "barbTimeline98",
+      "offset": 2419,
+      "bytes": 34
+    },
+    {
+      "name": "barbTimeline99",
+      "offset": 2453,
+      "bytes": 37
+    },
+    {
+      "name": "barbTimeline100",
+      "offset": 2490,
+      "bytes": 37
+    },
+    {
+      "name": "barbTimeline101",
+      "offset": 2527,
+      "bytes": 14
+    },
+    {
+      "name": "barbTimeline102",
+      "offset": 2527,
+      "bytes": 14
+    },
+    {
+      "name": "barbTimeline103",
+      "offset": 2541,
+      "bytes": 46
+    },
+    {
+      "name": "barbTimeline104",
+      "offset": 2541,
+      "bytes": 46
+    },
+    {
+      "name": "barbTimeline105",
+      "offset": 2587,
+      "bytes": 104
+    }
+  ]
+}

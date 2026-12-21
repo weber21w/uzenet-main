@@ -1,0 +1,84 @@
+MegaLemmings Pass 75 - flash recovery validation
+================================================
+
+Purpose
+-------
+Pass 74 exposed two target-build problems on avr-gcc 5.4.0:
+  * undefined reference to GetTrueRandomSeed
+  * .text overflow by 6280 bytes
+
+Pass 75 attacks those without changing physics, the 591-level dependency, the
+cycle-critical HUD scanline renderer, or gameplay data structures.
+
+Changes
+-------
+1. Cable auto-role no longer links the watchdog true-random generator.
+   The 4-bit discovery token mixes GetVsyncCounter(), TCNT1 and the existing
+   pre-game pendingValue byte. Equal-token collisions are still explicitly
+   rejected and rerolled by the Pass-74 protocol. This is symmetry-breaking
+   entropy, not security randomness.
+
+2. Exact compact mixer wavetable.
+   MegaLemmings used only stock wave pages 2, 3 and 4. They are copied exactly
+   into megalemmings_waves.inc as new IDs 0, 1 and 2, and every PC_WAVE command
+   is remapped accordingly.
+
+   Stock table:   10 * 256 = 2560 bytes
+   Pass-75 table:  3 * 256 =  768 bytes
+   deterministic flash saving: 1792 bytes
+
+   Compact wave bytes SHA-256:
+   6fd80f438e38e7d1f154d2eaf9dca44a286712d190ffb4a4e5d55c68d8e3b355
+
+3. Duplicate disabled-skill HUD bank removed.
+   The 28 gray 8x8 icon tiles were bitmap duplicates of the normal 14x2
+   skill icon bank. Zero-count skills now keep the normal colored pictogram
+   and show 00 explicitly. The scanline renderer and its six-cycle-per-pixel
+   direct-DAC path are unchanged.
+
+   Pass-74 HUD:     99 * 64 = 6336 bytes
+   Pass-75 HUD:     71 * 64 = 4544 bytes
+   deterministic flash saving: 1792 bytes
+
+   Known static-data saving before compiler/linker effects: 3584 bytes
+
+4. Build-size options that do not add gameplay work:
+   * -flto on C compilation and final link
+   * -Wl,--relax
+   * -DNO_FADER=1 (MegaLemmings does not use FadeIn/FadeOut)
+
+The HUD remains the proven 6-cycle-per-pixel direct-DAC renderer. The proposed
+1-bpp HUD rewrite was deliberately NOT merged before measuring these safer
+savings on the actual AVR toolchain.
+
+Regression results
+------------------
+Complete host/run_tests.sh: PASS
+Pass-75 flash-recovery verifier: PASS
+
+Performance counters remain:
+  60 Fallers:                  32 solid-tile reads
+  Platformer through tick 9:   5 solid-tile reads
+  Platformer through tick 26:  9 solid-tile reads
+  50 Walkers:                  1 solid + 1 trigger occupancy + 0 trigger bytes
+  isolated flinger contact:    1 occurrence read
+  two-way flinger overlap:     2 occurrence reads
+  100 Ways to Die:             470 / 497 animated hazard runs
+
+Dependency compatibility
+------------------------
+MEGALEMM.DAT is byte-for-byte identical to Pass 74.
+SHA-256:
+0239b05cb31fc9de940416f5a534c85f1a476cdf175c8dace4d36dc05c6242e9
+
+Target-size gate
+----------------
+This environment does not contain avr-gcc, so the authoritative avr-size result
+must be produced in the normal Uzebox tree. The first target command should be:
+
+  make clean && make
+
+Pass 75 specifically removes the GetTrueRandomSeed link failure. If the final
+Program size is still above the desired release ceiling after LTO/relax and the
+3584-byte deterministic static-data reduction, use the generated .map/.lss for the next flash pass;
+do not enable TRUE_RANDOM_GEN merely to satisfy cable role negotiation.

@@ -1,0 +1,42 @@
+PASS32 MANIC MINECART
+
+Top bar
+- gameplay row 0 now uses a dedicated all-black ROM tile instead of floor
+- the black tile is appended by tools/rebuild_graphics.py for every map build
+
+MAP3 track restore
+- corrected MAP3 NUMSPECIALTILES to the actual 24 special background tiles
+- added sparse MapRestore[] rail underlay (16 route cells, 32 flash bytes)
+- RestoreMapTile() restores H/V/corner rails instead of always FLOOR on MAP3
+- block destruction, random initial block openings, explosion cleanup, powerup pickup,
+  bomb cleanup, and kicked-bomb trailing subtiles now preserve the rail underneath
+- four straight rail cells are deliberately covered by soft blocks for testing
+- corners and both stations are never covered
+
+Minecart
+- enabled the dormant MAP3 minecart as an active level gimmick
+- parked cart is the existing CT metatile and is solid
+- enter by standing in an adjacent aligned cell and pressing toward the cart
+- entry uses the direction-specific THROW frame for 16 frames (~1/4 sec) with a 4px arc
+- CT is replaced with the correct MapRestore rail when boarding completes
+- rider is hidden from normal player rendering/input/update and uses the four existing
+  directional minecart special frames while moving
+- cart moves 2 px/frame, follows H/V rails, turns at C1/C2/C3 corners, and reverses
+  naturally when used from the opposite station
+- the route must be clear of soft blocks/bombs before boarding
+- cart still kills another bomber occupying the cell it enters
+- at the opposite station CT is restored, and the bomber exits forward using the
+  direction-specific THROW frame and the same short arc
+- the cart then waits at that station and can be ridden back the other direction
+
+Map layout
+- start station remains logical (5,2)
+- end station is logical (5,7)
+- logical (4,2) is now floor so a reverse trip can always exit left from the start
+- test rail soft blocks are on straight pieces only
+
+Validation
+- MAP=0..3 host syntax checks pass with the project compile defines
+- tools/validate_map3_minecart.py passes
+- tools/validate_bot_chain_reaction.py passes
+- PNG/generated graphics audit passes

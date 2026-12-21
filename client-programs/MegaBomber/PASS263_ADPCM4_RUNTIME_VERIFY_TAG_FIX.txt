@@ -1,0 +1,11 @@
+MegaBomber pass263 - ADPCM4 runtime verify-tag fix
+
+Problem:
+- MAP0 title displayed AUDIO VERIFY ERROR in the ADPCM4 build.
+- data/MB4ADPCM.DAT and tools/build_adpcm4_music.py use generation-7 tail signatures MB4MNU7! / MB4GAM7!.
+- BootFsVerifyAdpcmSet() still expected generation-6 signatures MB4MNU6! / MB4GAM6!, so a correct SD->SPI-RAM load was rejected after transfer.
+
+Fix:
+- bootfs.c now verifies MB4MNU7! and MB4GAM7!.
+- tools/validate_adpcm4_release.py now requires those same generation-7 runtime tags.
+- No audio payload, offsets, SPI layout, gameplay, graphics, or cache IDs changed.

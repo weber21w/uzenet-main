@@ -1,0 +1,27 @@
+MegaBomber pass45 - igloo position + Sand Man tile-budget analysis
+
+IGLOO / PYRAMID
+- Move the complete MAP1/MAP2 structure down one gameplay tile (16 pixels).
+- Logical X/F/A anchors move from y=3/5/7 to y=5/7/9.
+- Visual 6x6 8bpp shell moves from y=4 to y=6.
+- The visual shell remains one 8x8 row below the logical anchor convention,
+  preserving the fully opaque center A fragments and legal bomb alignment.
+- Do not shift by only one 8x8 renderer tile: bombs are anchored on odd Y
+  coordinates, and an 8-pixel-only shift would break the A occlusion mapping.
+
+SAND MAN ART BUDGET (analysis only; MAP4 not yet integrated)
+- User level strip: 16x608 = 152 8x8 tile slots.
+- Shared powerups: 24 ROM tiles; status black: 1 ROM tile.
+- One 48x48 Sand Man frame: 36 tile slots.
+- Naive total with one frame: 152+24+1+36 = 213 ROM tile IDs.
+- Mode3 with RAM_TILES_COUNT=36 permits 220 ROM tile IDs (0..219), so this fits.
+- A second full 48x48 frame would raise the total to 249 and does not fit.
+- The supplied two Sand Man frames differ materially in only six 8x8 positions
+  after normalizing their near-identical palette shades. A base 36-tile frame
+  plus six replacement tiles is 219 total, fitting with one ROM tile ID spare.
+- The uploaded Sand Man image is not yet exact BBGGGRRR and must be quantized
+  before feeding rebuild_graphics.py.
+- Recommended implementation is a 6x6 background overlay with a 36-byte
+  underlay map, not a 36-component metasprite. Movement occurs only on tile
+  boundaries, so restoring/redrawing it is cheap and does not consume the
+  31-entry sprite list.

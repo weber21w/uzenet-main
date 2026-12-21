@@ -1,0 +1,19 @@
+MegaBomber pass 53 - Mode 3 Sand Man generated-constant fix
+===========================================================
+
+Problem
+- Pass 52 correctly added MAP4..MAP7 to bundled Mode 3, but MAP4 tileoffsets.inc
+  computes SANDMAN_TILE_END using SANDMAN_UNIQUE_TILES.
+- That generated constant lived inside sandman_map.inc, which main.c sees but the
+  renderer cannot include because it would also define the SandManMap data array.
+- The MAP4 renderer therefore failed to compile before reaching later map builds.
+
+Fix
+- Split generated gimmick metadata from generated map data:
+    map4/sandman_defs.inc: SANDMAN_W/H/FRAMES/UNIQUE_TILES
+    map5/seesaw_defs.inc:  SEESAW_W/H/FRAMES/UNIQUE_TILES
+- Game-side mapincludes.inc includes each defs file before its map/offset data.
+- Mode 3 includes only the small defs file before tileoffsets.inc for MAP4/MAP5.
+- No Sand Man or SeeSaw map arrays are duplicated into the video-engine object.
+- rebuild_graphics.py owns these constants, so changing/deduplicating the source
+  art will automatically keep renderer tile ranges synchronized.

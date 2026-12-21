@@ -1,0 +1,17 @@
+Pass 114 - case-insensitive filesystem-safe packrom temporary input
+
+Pass 113 correctly discovered that packrom enters UZE patch mode only when its
+input filename contains lowercase ".uze". However, using a case-only alias such
+as MBXMAP0.UZE -> mbxmap0.uze fails on Windows/WSL /mnt/c because those names
+refer to the same file.
+
+Pass 114 uses genuinely different temporary names:
+  MBRMAP0.UZE -> mbrmap0_patch.uze
+  MBXMAP0.UZE -> mbxmap0_patch.uze
+
+The lowercase .uze extension still selects packrom's patch mode, while the
+different basename works on both case-sensitive and case-insensitive filesystems.
+The temporary files are removed after packrom and by make clean.
+
+No runtime, mixer, audio-data, graphics, or gameplay code changes are made in
+this pass.

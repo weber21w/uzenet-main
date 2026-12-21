@@ -1,0 +1,16 @@
+MegaBomber pass40 - powerup stability and conveyor speed
+
+- MAP 0 no longer uses the destructive VRAM powerup blink pass. Powerups remain
+  resident in the map until collected/destroyed, avoiding corruption from
+  rewriting live conveyor cells around the video mode's background-restore work.
+- Other maps retain the existing 1/8-slice powerup blink behavior.
+- Passive conveyor carry for players is throttled independently of player speed:
+  1 pixel once every 3 frames, so an 8-pixel tile step takes 24 frames
+  (~0.33 px/frame). Holding a direction still uses normal walking speed.
+- Conveyor-driven bombs now move at 1 pixel/frame instead of BOMBSPEED=4.
+  Kicked/thrown bombs retain the normal speed.
+- bomb_xtra is reused as a conveyor marker only for ordinary, non-thrown bombs;
+  it is cleared on placement/grab/kick and remains the thrown target-Y scratch
+  value while THROWN is active.
+- Conveyor-driven bombs keep following belt corners, while a player kick is no
+  longer immediately overwritten by conveyor steering in the same frame.

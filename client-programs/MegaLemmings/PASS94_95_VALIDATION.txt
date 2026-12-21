@@ -1,0 +1,54 @@
+MegaLemmings Pass 94-95 - trigger and collision assembly entry points
+Focused validation, 2026-10-27
+
+Current ROM: default/MEGALEMM.uze
+SHA256: 3d437bfacb03796acb170dc7d933cdbb3649d6c6fec001a310f9a97fa35ba232
+AVR GCC 7.3.0, forced rebuild with default/Makefile flags.
+Application flash: 60,520 / 61,440 bytes.
+Pass 94 saved 152 bytes; Pass 95 saved another 120 bytes.
+Cumulative reduction from Pass 90: 712 bytes.
+Static SRAM including network .noinit: 3,885 / 4,096 bytes, unchanged.
+
+Pass 94:
+World_TriggerAt implements bounds, coarse occupancy, exact-pixel cache,
+packed 2bpp decoding and descriptor updates. Cached empty tiles/exact hits use
+no stack; SPI misses save four bytes (six including the nested return address).
+The C occupancy reader used during hazard preparation still shares the same
+loadChunk[4..7] state. Wrap/hazard flags are preserved.
+
+Pass 95:
+World_PhysicsSolidAt and World_ProbeSolidWrapped normalize signed coordinates
+from the loaded descriptor and tail-jump into the shared lookup core. They use
+no stack of their own. The former derives the unscanned HUD collision cache;
+the latter retains the caller's single-entry probe. World_ProbeSolid now shares
+the existing four-entry cache implementation through a zero/three slot mask.
+Cache hits save no registers; misses save four bytes. Previously the C physics
+wrapper saved eight registers, and the local probe wrapper saved ten.
+The loaded descriptor matches the active level during gameplay. Zero wrap spans
+are rejected rather than looping; loaded levels already require positive spans.
+
+PASS focused linked-instruction tests on the current ROM:
+  --trigger-only: 13,464 cases
+  --collision-only: 11,592 cases (3,800 direct probes, 7,792 wrapped queries)
+Tests cover every resident trigger/solid tile, hits/misses, occupied/empty
+tiles, packed trigger values, cache metadata, signed/wrapped coordinates,
+partial dimensions, signed extremes, both HUD pages, null probes, adjacent
+probe buffers, ABI preservation, and exact SPI requests. Memory is compared
+against independent scalar semantics with clobbering SPI-call test doubles.
+Reports: default/assembly-collision-validation/trigger.json
+         default/assembly-collision-validation/collision.json
+
+Pass 94 also passed eight actual AVR trigger calls with real SPI and scanline
+interrupts, checking return values, descriptor bytes and saved registers.
+It passed the host regressions and linked UART timing checks before Pass 95.
+Those reports identify the earlier Pass 94 ROM hash explicitly:
+08ce08f27e7d5dcd162547f697c68e7a4848913f681fc7b398b166fbd6788612
+Reports/logs: default/assembly-trigger-validation/trigger-game.json
+             default/assembly-trigger-validation/host-tests.log
+             default/assembly-trigger-validation/scanout.log
+
+Full-game checks are intentionally deferred under the requested batched
+cadence. The Pass 94 full-match/combined-suite runs were interrupted, so their
+partial outputs are not claimed as passes. Pass 93 remains the latest completed
+full-game checkpoint; no new runtime stack-watermark claim is made here.
+SPI/video timing code is unchanged by these two passes.

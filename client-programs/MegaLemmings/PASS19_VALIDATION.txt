@@ -1,0 +1,76 @@
+MegaLemmings Pass 19 validation
+=========================
+
+Host/gameplay
+-------------
+PASS ./host/run_tests.sh under strict C99 (-Wall -Wextra -Werror)
+- 96x64 / 3072-byte framebuffer
+- LemState size == 10 bytes
+- InputState size == 10 bytes
+- selected-skill permanent right arrow
+- selected icon blink leaves count stable
+- existing armed Basher, hazard, multi-hatch/exit, progress, cursor,
+  release-rate, fast-forward and streamed-music regressions retained
+
+Video invariants
+----------------
+PASS python3 tools/verify_pass19_video.py
+- 96 logical pixels x 64 rows, 4bpp
+- 48 packed bytes per source row
+- alternating 13/14-clock pixel cells = 27 clocks per packed byte
+- bitmap active payload = 1296 clocks versus Pass 18's 1288 (+8 clocks)
+- scanline tail constants compensate the +8 clocks
+- 16-byte palette remains page aligned
+- 3072-byte SPI repeat framebuffer remains below bank-0 collision base 0x1000
+
+Rendering cost versus Pass 18
+-----------------------------
+- same rendering architecture: SPI world -> AVR framebuffer -> SRAM compositing
+- same 64 world-row SPI transactions per newly rendered frame
+- world viewport payload: 2944 -> 3072 bytes (+128)
+- post-active repeat copy: 2944 -> 3072 bytes (+128)
+- total additional SPI payload: 256 bytes per newly rendered frame
+- no direct-to-SPI compositor and no intentional frame-rate reduction
+
+RAM work
+--------
+Source-level static SRAM reductions versus an otherwise-equivalent Pass 18:
+- LemState 12 -> 10 bytes x24:              -48 bytes
+- live skills reuse LevelMeta.skills[]:      -8 bytes
+- packed game mode/boolean state:            -6 bytes
+- packed InputState flags/cursor counter:     -2 bytes
+- shared SD scratch 64 -> 32 bytes:          -32 bytes
+- selector mouse accumulator s16 -> s8:       -1 byte
+                                              --------
+  total reclaimed:                            97 bytes
+
+The 92 -> 96 framebuffer costs +128 bytes, so source-level static SRAM is only
+about +31 bytes versus Pass 18. The exact avr-size result is authoritative.
+
+Peak-stack improvement
+----------------------
+World_LoadLevel no longer creates an unused LevelMeta local. This removes roughly
+100 bytes from the deepest full-level-load stack path while preserving the same
+stream validation through Levels_BeginStream().
+
+Data/audio
+----------
+PASS python3 tools/verify_level_pack.py default/MEGALEMM.DAT
+  UZLP v6: 25 curated levels, all 100 level streams valid
+PASS python3 tools/verify_music_pack.py default/MEGALEMM.DAT
+  UZMU v1: 19 songs, 40788 STREAM bytes, max burst 11, 16-byte ring safe
+PASS MEGALEMM.DAT byte-for-byte identical to Pass 18
+- selector remains silent
+- music is hard-stopped before preview/metadata and full-level loads
+- frame-start music refill SPI arbitration is unchanged from Pass 17a/18
+
+Target-side source checks
+-------------------------
+PASS strict non-host C syntax against AVR/Uzebox/PetitFatFs compatibility stubs
+for game.c, input.c, hud.c, world.c, framebuffer.c, datafile.c and levels.c.
+
+Not available in this environment
+---------------------------------
+- final avr-gcc link / authoritative Program and Data usage
+- AVR assembler/link timing validation
+- CUzeBox or physical-hardware scan timing / FPS / stack-stress test

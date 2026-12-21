@@ -1,0 +1,255 @@
+diff -ruN '--exclude=PASS217_ARENA_BEHAVIOR_FIXES.txt' '--exclude=PASS216_TO_PASS217_ARENA_BEHAVIOR_FIXES.patch' /mnt/data/mb216/MegaBomber/data/graphics/map6/map.inc /mnt/data/mb217/MegaBomber/data/graphics/map6/map.inc
+--- /mnt/data/mb216/MegaBomber/data/graphics/map6/map.inc	2026-09-15 08:02:28.000000000 +0000
++++ /mnt/data/mb217/MegaBomber/data/graphics/map6/map.inc	2026-09-22 14:54:08.860353632 +0000
+@@ -19,8 +19,8 @@
+ B,B,B,B,B,B,B,B,B,B,B,B,B,B,B,
+ B,W,B,W,B,W,B,W,B,W,B,W,B,W,B,
+ B,B,B,B,B,B,B,B,B,B,B,B,B,B,B,
+-B,W,F,F,F,W,B,W,B,W,F,F,F,W,B,
+-B,B,B,B,B,B,B,B,B,B,B,B,B,B,B,
++B,W,B,W,B,W,B,W,B,W,B,W,B,W,B,
++B,B,F,F,F,B,B,B,B,B,F,F,F,B,B,
+ F,W,B,W,B,W,B,W,B,W,B,W,B,W,F,
+ F,P,F,B,B,B,B,B,B,B,B,B,F,P,F,
+ };
+diff -ruN '--exclude=PASS217_ARENA_BEHAVIOR_FIXES.txt' '--exclude=PASS216_TO_PASS217_ARENA_BEHAVIOR_FIXES.patch' /mnt/data/mb216/MegaBomber/input.h /mnt/data/mb217/MegaBomber/input.h
+--- /mnt/data/mb216/MegaBomber/input.h	2026-09-22 14:12:37.000000000 +0000
++++ /mnt/data/mb217/MegaBomber/input.h	2026-09-22 14:52:16.817059616 +0000
+@@ -98,17 +98,26 @@
+ 
+ 	  if(!player_offset[i]){
+ #if MAP == 17
+-         /* NONSTOP ice: the first deliberate direction starts the slide.
+-            Thereafter neutral input simply re-arms MOVE with the previous
+-            facing direction. A newly held direction replaces it at the next
+-            8-pixel boundary. This uses one bit/player rather than a separate
+-            velocity/state machine. */
+-         if(padstate[i] & BTN_UP)         {player_state[i] = MOVE|UP;    nonstop_slide_mask|=(u8)(1u<<i);}
+-         else if(padstate[i] & BTN_DOWN) {player_state[i] = MOVE|DOWN;  nonstop_slide_mask|=(u8)(1u<<i);}
+-         else if(padstate[i] & BTN_LEFT) {player_state[i] = MOVE|LEFT;  nonstop_slide_mask|=(u8)(1u<<i);}
+-         else if(padstate[i] & BTN_RIGHT){player_state[i] = MOVE|RIGHT; nonstop_slide_mask|=(u8)(1u<<i);}
+-         else if(nonstop_slide_mask & (u8)(1u<<i))
+-            player_state[i] = (u8)(MOVE | (player_state[i] & (UP|DOWN|LEFT|RIGHT)));
++         /* NONSTOP ice applies only to living bombers inside the arena. Ghost
++            bombers move around the perimeter with the ordinary ghost controls;
++            carrying the slide bit into ghost state made a released direction
++            keep driving them around the border. */
++         if(player_attrb2[i] & GHOST){
++            nonstop_slide_mask&=(u8)~(1u<<i);
++            u8 dir=BotPadDir(padstate[i]);
++            if(dir!=BOT_DIR_NONE)
++               player_state[i]=(u8)(MOVE|(UP<<dir));
++         }else{
++            /* The first deliberate direction starts the slide. Thereafter
++               neutral input re-arms MOVE with the previous facing direction;
++               a new direction replaces it at the next 8-pixel boundary. */
++            if(padstate[i] & BTN_UP)         {player_state[i] = MOVE|UP;    nonstop_slide_mask|=(u8)(1u<<i);}
++            else if(padstate[i] & BTN_DOWN) {player_state[i] = MOVE|DOWN;  nonstop_slide_mask|=(u8)(1u<<i);}
++            else if(padstate[i] & BTN_LEFT) {player_state[i] = MOVE|LEFT;  nonstop_slide_mask|=(u8)(1u<<i);}
++            else if(padstate[i] & BTN_RIGHT){player_state[i] = MOVE|RIGHT; nonstop_slide_mask|=(u8)(1u<<i);}
++            else if(nonstop_slide_mask & (u8)(1u<<i))
++               player_state[i] = (u8)(MOVE | (player_state[i] & (UP|DOWN|LEFT|RIGHT)));
++         }
+ #else
+          {
+             u8 dir=BotPadDir(padstate[i]);
+diff -ruN '--exclude=PASS217_ARENA_BEHAVIOR_FIXES.txt' '--exclude=PASS216_TO_PASS217_ARENA_BEHAVIOR_FIXES.patch' /mnt/data/mb216/MegaBomber/logic.h /mnt/data/mb217/MegaBomber/logic.h
+--- /mnt/data/mb216/MegaBomber/logic.h	2026-09-22 14:35:47.000000000 +0000
++++ /mnt/data/mb217/MegaBomber/logic.h	2026-09-22 14:52:16.821170046 +0000
+@@ -2158,6 +2158,18 @@
+    for(u8 mx=0;mx<3;mx++)
+       SetMapTile(Map12IglooLogicX(g)+(mx<<1),
+                  Map12IglooLogicY(g)+(my<<1),FLOOR_START);
++#elif MAP == 6
++   /* SEESAW mechanisms occupy three gameplay cells each and must start clear.
++      Keep this explicit even though the authored map also marks these cells as
++      floor: it prevents any future map-layout edit from leaving a soft block
++      under an end or pivot before the seesaw overlay is drawn. */
++   for(u8 g=0;g<MAP5_SEESAW_COUNT;g++){
++      u8 sx=Map5SeeSawStartX(g);
++      u8 sy=Map5SeeSawStartY(g);
++      SetMapTile(sx,   sy,FLOOR_START);
++      SetMapTile(sx+2,sy,FLOOR_START);
++      SetMapTile(sx+4,sy,FLOOR_START);
++   }
+ #elif MAP == 3
+    /* The tree art is horizontally half a gameplay metatile from its 64x64
+       source origin, so clear the actual global metatile beneath every visible
+@@ -2854,6 +2866,36 @@
+    minecart[c].debris_timer=CART_DEBRIS_FRAMES;
+ }
+ 
++/* A MANIC MINECART physically crossing a resting bomb detonates it.  Test
++   against the cart's interpolated 16x16 gameplay footprint each ride tick so
++   the effect occurs as the cart enters the bomb cell, not only after the cart
++   reaches the next route coordinate. Moving/thrown/carried bombs keep their
++   own motion semantics and are not snapped to the cart path. */
++static inline __attribute__((always_inline)) void MinecartTriggerRestingBombs(u8 c){
++   MinecartState *m=&minecart[c];
++   u8 dir=MinecartTravelDir(c);
++   s16 cx=(s16)m->x<<3;
++   s16 cy=(s16)m->y<<3;
++   u8 move=(u8)(m->offset>>1);
++   if(dir==UP) cy-=move;
++   else if(dir==DOWN) cy+=move;
++   else if(dir==LEFT) cx-=move;
++   else cx+=move;
++
++   for(u8 b=0;b<MAX_BOMBS;b++){
++      if(bomb_owner[b]==255 || (bomb_state[b]&(MOVE|THROWN|CARRIED|EXPLODE)))
++         continue;
++      s16 bx=(s16)bomb_x[b]<<3;
++      s16 by=(s16)bomb_y[b]<<3;
++      if(cx<bx+16 && cx+16>bx && cy<by+16 && cy+16>by){
++         bomb_offset[b]=0;
++         bomb_timer[b]=EXPLODETIME-1;
++         bomb_state[b]=EXPLODE;
++         BotDangerQueueBomb(b);
++      }
++   }
++}
++
+ static inline __attribute__((always_inline)) void MinecartUpdateOne(u8 c){
+    MinecartState *m=&minecart[c];
+    if(m->debris_timer)
+@@ -2891,6 +2933,7 @@
+    }
+ 
+    m->offset+=CART_STEP_HALFPIXELS;
++   MinecartTriggerRestingBombs(c);
+    if(m->offset < CART_RIDE_TILE_HALFPIXELS)
+       return;
+    m->offset-=CART_RIDE_TILE_HALFPIXELS;
+@@ -4876,7 +4919,9 @@
+          player_offset[p]=0;
+          strange_portal_lock|=(u8)(1<<p);
+          strange_portal_blink[p]=STRANGE_PLAYER_BLINK_TICKS;
+-         EX_SFX_NR(MB_SFX_TELEPORT2);
++         /* STRANGE LOOP is a short warp just like the other arena transports.
++            TELEPORT2 is a long source effect and was audibly wrong here. */
++         EX_SFX_NR(MB_SFX_TELEPORT);
+          break;
+       }
+    }
+diff -ruN '--exclude=PASS217_ARENA_BEHAVIOR_FIXES.txt' '--exclude=PASS216_TO_PASS217_ARENA_BEHAVIOR_FIXES.patch' /mnt/data/mb216/MegaBomber/tools/validate_adpcm_sfx.py /mnt/data/mb217/MegaBomber/tools/validate_adpcm_sfx.py
+--- /mnt/data/mb216/MegaBomber/tools/validate_adpcm_sfx.py	2026-09-21 06:49:16.000000000 +0000
++++ /mnt/data/mb217/MegaBomber/tools/validate_adpcm_sfx.py	2026-09-22 14:55:22.107605571 +0000
+@@ -19,7 +19,8 @@
+ assert '.extern spiram_adpcm_music_fifo' in asm and '.extern spiram_adpcm_sfx_fifo' in asm and 'SPDR_IO' in asm
+ assert 'aux_protect_left' in ac and 'clip_may_start' in ac and 'trigger_aux' in ac
+ assert 'MB_SFX_THROW' not in ac+logic and 'MbAdpcmTriggerVoice(MB_VOICE_THROW,255,true);' in logic
+-for t in ['MB_SFX_KICK','MB_SFX_BOUNCE','MB_SFX_PICKUP','MB_SFX_TELEPORT','MB_SFX_TELEPORT2']: assert t in logic,t
++for t in ['MB_SFX_KICK','MB_SFX_BOUNCE','MB_SFX_PICKUP','MB_SFX_TELEPORT']: assert t in logic,t
++assert 'MB_SFX_TELEPORT2' in (R/'adpcm_sfx_ids.h').read_text()
+ for t in ['MB_SFX_PAUSE','MB_SFX_SELECT','MB_SFX_BACK','MB_SFX_CURSOR']: assert t in gui,t
+ assert 'MB_SFX_SB5_81' not in logic+gui
+ print('PASS: all 15 SFX + 5 voices regenerate byte-identically; throw.wav remains removed')
+diff -ruN '--exclude=PASS217_ARENA_BEHAVIOR_FIXES.txt' '--exclude=PASS216_TO_PASS217_ARENA_BEHAVIOR_FIXES.patch' /mnt/data/mb216/MegaBomber/tools/validate_adpcm_voice.py /mnt/data/mb217/MegaBomber/tools/validate_adpcm_voice.py
+--- /mnt/data/mb216/MegaBomber/tools/validate_adpcm_voice.py	2026-09-21 06:49:16.000000000 +0000
++++ /mnt/data/mb217/MegaBomber/tools/validate_adpcm_voice.py	2026-09-22 14:55:22.107785231 +0000
+@@ -12,6 +12,7 @@
+ for t in ['MB_VOICE_STUCK','MB_VOICE_HURRYUP','MB_VOICE_DEATH','MB_VOICE_THROW']: assert t in logic,t
+ assert 'MB_VOICE_DRAWGAME' in gui
+ assert re.search(r'roundtime == \(60\*SEC\).*?MB_VOICE_HURRYUP',logic,re.S)
+-assert 'MB_SFX_TELEPORT' in logic and 'MB_SFX_TELEPORT2' in logic
++assert 'MB_SFX_TELEPORT' in logic
++assert 'MB_SFX_TELEPORT2' in (R/'adpcm_sfx_ids.h').read_text()
+ print('PASS: five named voices share the single scanline auxiliary ADPCM voice with SFX')
+ print('PASS: stun, 1:00, draw, death and throw trigger sites remain wired; teleport clips remain SFX')
+diff -ruN '--exclude=PASS217_ARENA_BEHAVIOR_FIXES.txt' '--exclude=PASS216_TO_PASS217_ARENA_BEHAVIOR_FIXES.patch' /mnt/data/mb216/MegaBomber/tools/validate_map6_seesaw.py /mnt/data/mb217/MegaBomber/tools/validate_map6_seesaw.py
+--- /mnt/data/mb216/MegaBomber/tools/validate_map6_seesaw.py	2026-09-21 06:49:16.000000000 +0000
++++ /mnt/data/mb217/MegaBomber/tools/validate_map6_seesaw.py	2026-09-22 14:53:16.487530212 +0000
+@@ -71,7 +71,7 @@
+ assert 'Map5RestoreSubTile' in logic
+ assert 'Map5SeeSawCenterContains' in logic
+ assert '#define MAP5_SEESAW_COUNT 4' in logic
+-for coord in ('4,5,','20,5,','4,15,','20,15,'):
++for coord in ('4,5,','20,5,','4,17,','20,17,'):
+     assert coord in logic
+ assert 'Map5SeeSawPos' in logic
+ assert 'Map5SeeSawBombArrive' in logic
+@@ -88,7 +88,7 @@
+ body=mapinc[mapinc.index('const char GameMaps[] PROGMEM = {'):]
+ for line in body.splitlines()[1:12]:
+     rows.append([x.strip() for x in line.strip().rstrip(',').split(',')])
+-for ry in (2,7):
++for ry in (2,8):
+     for x0 in (2,10):
+         assert rows[ry][x0:x0+3]==['F','F','F'], (ry,x0,rows[ry][x0:x0+3])
+ 
+diff -ruN '--exclude=PASS217_ARENA_BEHAVIOR_FIXES.txt' '--exclude=PASS216_TO_PASS217_ARENA_BEHAVIOR_FIXES.patch' /mnt/data/mb216/MegaBomber/tools/validate_pass217_arena_fixes.py /mnt/data/mb217/MegaBomber/tools/validate_pass217_arena_fixes.py
+--- /mnt/data/mb216/MegaBomber/tools/validate_pass217_arena_fixes.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/mb217/MegaBomber/tools/validate_pass217_arena_fixes.py	2026-09-22 14:53:16.487837568 +0000
+@@ -0,0 +1,72 @@
++#!/usr/bin/env python3
++from pathlib import Path
++import re
++
++ROOT=Path(__file__).resolve().parents[1]
++logic=(ROOT/'logic.h').read_text()
++input_h=(ROOT/'input.h').read_text()
++map6=(ROOT/'data/graphics/map6/map.inc').read_text()
++
++# STRANGE LOOP must use the established short transport effect, not TELEPORT2.
++seg=logic[logic.index("#elif MAP == 13", logic.index("void LevelSpecial")):]
++seg=seg[:seg.index("#elif MAP == 11")]
++assert 'EX_SFX_NR(MB_SFX_TELEPORT);' in seg
++assert 'EX_SFX_NR(MB_SFX_TELEPORT2);' not in seg
++
++# NONSTOP sliding applies only to living arena bombers. Ghosts explicitly clear
++# their slide bit and use the ordinary controller->MOVE mapping.
++ns=input_h[input_h.index('#if MAP == 17'):input_h.index('#else', input_h.index('#if MAP == 17'))]
++assert 'if(player_attrb2[i] & GHOST)' in ns
++assert 'nonstop_slide_mask&=(u8)~(1u<<i);' in ns
++assert 'u8 dir=BotPadDir(padstate[i]);' in ns
++assert 'nonstop_slide_mask|=(u8)(1u<<i)' in ns
++assert ns.index('if(player_attrb2[i] & GHOST)') < ns.index('nonstop_slide_mask|=(u8)(1u<<i)')
++
++# SEESAW starts with all four 3-cell footprints forced to floor before random
++# soft-block opening and before the visual overlay is drawn.
++load=logic[logic.index('void LoadLevel'):logic.index('u8 player_max_bombs')]
++assert '#elif MAP == 6' in load
++assert 'for(u8 g=0;g<MAP5_SEESAW_COUNT;g++)' in load
++for n in ('SetMapTile(sx,   sy,FLOOR_START);','SetMapTile(sx+2,sy,FLOOR_START);','SetMapTile(sx+4,sy,FLOOR_START);'):
++    assert n in load
++assert load.index('SEESAW mechanisms occupy three gameplay cells each') < load.index('//Now randomly open up 24 of the blocked spaces')
++
++# Also verify the authored MAP6 cells beneath the four seesaws are floor.
++m=re.search(r'const char GameMaps\[\] PROGMEM = \{(.*?)\n\};',map6,re.S)
++assert m
++rows=[]
++for line in m.group(1).splitlines():
++    line=line.strip()
++    if not line or line.startswith('/*') or line.startswith('//'): continue
++    vals=[x.strip() for x in line.rstrip(',').split(',') if x.strip()]
++    if vals: rows.append(vals)
++assert len(rows)==11 and all(len(r)==15 for r in rows)
++for ry in (2,8):
++    for x0 in (2,10):
++        assert rows[ry][x0:x0+3]==['F','F','F'], (ry,x0,rows[ry][x0:x0+3])
++
++# MANIC MINECART checks its interpolated 16x16 ride footprint each tick and
++# marks any resting bomb it overlaps for immediate explosion on UpdateBombs.
++assert 'void MinecartTriggerRestingBombs(u8 c)' in logic
++mh=logic[logic.index('void MinecartTriggerRestingBombs(u8 c)'):logic.index('void MinecartUpdateOne(u8 c)')]
++for n in (
++    'u8 move=(u8)(m->offset>>1);',
++    'bomb_state[b]&(MOVE|THROWN|CARRIED|EXPLODE)',
++    'if(cx<bx+16 && cx+16>bx && cy<by+16 && cy+16>by)',
++    'bomb_timer[b]=EXPLODETIME-1;',
++    'bomb_state[b]=EXPLODE;',
++    'BotDangerQueueBomb(b);',
++): assert n in mh, n
++ride=logic[logic.index('void MinecartUpdateOne(u8 c)'):logic.index('void MinecartUpdate(void)')]
++assert 'm->offset+=CART_STEP_HALFPIXELS;\n   MinecartTriggerRestingBombs(c);' in ride
++
++# At one pixel of travel into an adjacent 16x16 bomb cell, rectangles overlap;
++# at zero travel they only touch and must not trigger yet.
++def overlap(cx,bx): return cx < bx+16 and cx+16 > bx
++assert not overlap(0,16)
++assert overlap(1,16)
++
++print('PASS: STRANGE LOOP uses the short TELEPORT transport SFX')
++print('PASS: NONSTOP slide persistence is disabled for ghost bombers')
++print('PASS: SEESAW clears all four three-cell mechanism footprints before round start')
++print('PASS: MANIC MINECART detonates resting bombs on interpolated cart overlap')

@@ -1,0 +1,9 @@
+Pass 154: restore the proven Bootloader5 FAT_Init entry convention.
+
+Pass153 forced the SD clock before the resident FAT_Init call; this was not present
+in pass150/pass152 and caused the newly reported BOOTLOADER/SD FAILED startup.
+MBFS_Init once again calls BL_FAT_Init directly and restores max SPI speed only
+afterward, matching the last known-good path.
+
+Diagnostics remain fatal and now distinguish a missing/incompatible Bootloader5
+signature from a resident SD/FAT initialization failure.

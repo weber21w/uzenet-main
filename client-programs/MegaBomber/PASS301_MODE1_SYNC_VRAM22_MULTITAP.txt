@@ -1,0 +1,6 @@
+MegaBomber pass301
+
+- Fixes dedicated Mode-1 intro link/runtime ABI: videoMode1.s now updates this bundled kernel's curr_field/curr_frame/vsync_flag rather than referencing newer sync_flags/SYNC_FLAG_* symbols.
+- Gameplay Mode-3 VRAM is now 30x22, matching SCREEN_TILES_V=22. The former hidden 23rd-row preview-name scratch is replaced by a 16-byte dedicated buffer, for a net 14-byte SRAM reduction.
+- Rebuilds SETUP.DAT as a 30x22 (660-byte) SPI-RAM template.
+- Controller protocol: DATA1 direct P1 is read for 12 SNES bits; DATA2 is a programmable multitap stream read as three consecutive 10-bit segments for P2/P3/P4. All share the common latch. Mouse/extension bits are not read.

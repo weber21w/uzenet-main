@@ -1,0 +1,14 @@
+MegaBomber pass361 - CLIFF PUNCH base-layout reference
+
+- MAP15 stage name changed from GRASS QUADRANT to CLIFF PUNCH.
+- The user-supplied 240x176 image is stored verbatim at
+  data/graphics/map15/base_layout.png and is the new authoritative layout
+  reference for subsequent MAP15 terrain work.
+- It is intentionally not yet converted over the active map.inc because the
+  source audit found 36 8x8 placements (17 unique patterns)
+  in the revised brown cliff structures that are not present in the current
+  leveltiles.png. All ordinary grass/boulder/rock artwork used by the layout is
+  already present.
+- data/graphics/map15/base_layout_tile_audit.txt records every missing tile
+  coordinate, and missing_cliff_tiles.png preserves one copy of each missing
+  unique 8x8 pattern for completing the canonical tile strip.

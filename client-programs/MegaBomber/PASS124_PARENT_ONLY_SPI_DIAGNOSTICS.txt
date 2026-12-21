@@ -1,0 +1,28 @@
+MegaBomber pass124 - parent-only SPI diagnostics / child ROM size recovery
+
+Reason:
+- pass123 correctly stopped before packrom could truncate MAP1, but the new
+  SPI-RAM cache verification/diagnostic code pushed MAP1 to 62208 bytes
+  (768 bytes over the 60K UZE program budget).
+- MAP0 itself was 61094 bytes and still fit, so the diagnostic code is useful
+  in the outer executable but need not be duplicated in all 14 chainloaded
+  fixed-map executables.
+
+Changes:
+- Keep SpiRamInitGetSize(), mailbox v4, detected spi_banks, 2 MiB capacity
+  protection, and the full asset/ADPCM signature verification in MAP0.
+- MAP0 remains the cold-start/outer MGABMBEX executable and still reports the
+  detailed SPI/asset/audio diagnostic strings.
+- MAP1..14 trust the checksummed resume mailbox and omit:
+    * asset cache signature verifier
+    * ADPCM cache tail verifier and tags in executable code
+    * cached-set re-verification
+    * diagnostic state/string handling
+- Child maps still retain a tiny capacity guard: spi_banks must be >=32
+  64K banks (2 MiB) before loading ADPCM.
+- Child maps still perform normal FAT/SD error returns; only the heavyweight
+  diagnostic verification is parent-only.
+
+This is intended to recover substantially more than the 768 bytes MAP1 needs
+without re-enabling LTO on uzeboxCore.c/bootfs.c or weakening MAP0 cold-start
+protection.

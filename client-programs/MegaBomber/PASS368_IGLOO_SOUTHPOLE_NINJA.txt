@@ -1,0 +1,81 @@
+PASS368 - IGLOO / SOUTH POLE igloo positions, NINJA HOUSE tiles,
+          foreground-stage speedups
+==================================================================
+
+1) IGLOO: both igloos up one 8x8 tile
+   Left (6,7)->(6,6), right (18,11)->(18,10). Changed in:
+   - logic.h: MAP12_IGLOO*_DRAW_Y and _LOGIC_Y
+   - map2/map.inc: IglooPos
+   - videoMode3.c: igloo bases
+   Every cell of each 3x3 structure is now exactly one gameplay metatile, and
+   the four solid X corners sit on the hard-wall grid:
+   - left igloo: metatiles 3..5 x 3..5
+   - right igloo: metatiles 9..11 x 5..7
+   The soft-block reservation now clears whole metatiles. Before, it wrote
+   2x2 tiles at an odd row and spilled into the neighbouring row.
+
+   With the igloo aligned, the tile in a shell cell tells you its gameplay
+   meaning, so GetMapTile() no longer runs two 6x6 range tests on every probe:
+   - igloo slots 0..15: X (solid)
+   - slots 24..31: occlusion cells, read from the igloo_under cache
+   - other shell slots: floor
+   - anything else (dynamic bomb/fire/powerup, ordinary tiles): returned as is
+   This mattered. Moving the igloo let the bots path through it, and their
+   extra GetMapTile calls pushed frames over budget. 133 frames per 5,300
+   missed the frame deadline (sprites drop or flicker for one frame); now 4.
+   PASS366 had 5.
+
+2) SOUTH POLE: left igloo 2 tiles right (x 4->6), right igloo 2 tiles left
+   (x 20->18). Only map27/igloo_defs.inc changed; everything else derives
+   from those defines.
+
+3) NINJA HOUSE (MAP 3): 6 soft-block dissolve frames
+   leveltiles.png holds floor, pot, SIX dissolve frames, crate wall, then
+   fire. The build assumed the standard 5, so everything after the blocks was
+   one metatile off. In-game walls showed the last debris frame, and fire and
+   bomb art were shifted too.
+   - tileoffsets.inc: BLOCK_END = BLOCK_START+27
+   - manifest: base_tiles 139 -> 143
+   - map3/map.inc: W 28 -> 32
+   - logic.h: MAP 3 uses the 6-frame, 5-ticks-per-frame dissolve cadence that
+     NONSTOP (maps 17-19) already uses
+   - preview3.png / PREVIEW3.DAT regenerated from the real tiles; the old
+     preview also showed debris where the walls are.
+   Emulator check: walls are crates, and a blasted pot steps through all six
+   frames before the powerup/floor appears.
+
+4) Foreground-stage speedups (found while checking 1 and 2)
+   - RamTileForAddr(): out of line, pointer walk. The inlined version spilled
+     its counter and recomputed r*3 every step (~22 -> ~9 instructions per
+     restore entry). It runs once per sprite 8x8 piece, so every map gains.
+   - SOUTH POLE / HIDE SEEK BOOM: addr/30 now uses an exact multiply instead
+     of a ~200-cycle 16-bit divide call.
+   - IGLOO, HIDE SEEK BOOM and SOUTH POLE share one masked-copy routine,
+     MaskTileRows(). Solid rows are a single memcpy_P, and partial rows stop
+     after the last set bit.
+
+   Frames missing the deadline in a 4-CPU emulator match (frames 3700-9000):
+     map             PASS366   PASS368
+     IGLOO                 5         4
+     HIDE SEEK BOOM      843       327
+     SOUTH POLE          241       188
+   HIDE SEEK BOOM and SOUTH POLE are better but still miss sometimes. On those
+   frames a sprite can show over the foreground for one frame (seen on SOUTH
+   POLE with a bomb sitting on the igloo's top row). Those two maps are next if
+   you want them smoother. Most of the remaining cost is sprite compositing.
+
+Checks
+  - IGLOO shell, 9,300 gameplay frames: every opaque igloo_fg.png pixel
+    correct on every frame (zero violations). Before the speedups there were
+    occasional one-frame misses.
+  - Maps 0, 5, 12 A/B against PASS366: identical except the map-select frames
+    that scroll past the new NINJA HOUSE preview.
+  - All validators that passed on PASS366 still pass. Updated for the new
+    geometry/code: map2_igloo, map9_hideseek, pass160, pass169 (igloo lines
+    only), pass177, pass347.
+
+Flash (largest map ROM): ADPCM map 5 56,708 B. Per-map change mostly +20 B
+(the out-of-line RamTileForAddr).
+  - NINJA HOUSE: +256 B (one more 16x16 tile)
+  - IGLOO ADPCM: +72 B net
+  - SOUTH POLE ADPCM: -16 B

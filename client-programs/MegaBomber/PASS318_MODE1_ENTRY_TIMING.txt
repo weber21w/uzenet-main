@@ -1,0 +1,8 @@
+Pass 318: restore stock Mode-1 renderer entry timing
+
+The MegaBomber kernel had removed the stock Uzebox WAIT immediately before VMODE_FUNC.
+Mode 1 still assumes that entry phase. Restore WAIT(230-AUDIO_OUT_HSYNC_CYCLES) only
+for VIDEO_MODE==1. With the inline mixer cost of 144 cycles this restores the missing
+86-cycle delay. Mode 3 is unchanged.
+
+Test MBLOADTEST.UZE first.

@@ -1,0 +1,467 @@
+SFA2 / UZEBOX DEVELOPMENT HANDOFF
+Updated: 2026-11-01 (America/Chicago)
+==================================
+
+START HERE
+----------
+The current playable release is still BUILD 18. All work since that release
+has been original-ROM Custom Combo recovery. Custom Combos ARE NOT enabled
+in gameplay yet. No firmware/server changes or uploads were made in these
+recovery turns. Preserve the working game; do not replace it with a partially
+implemented Custom Combo mode.
+
+The last user request was to leave notes for moving development to Linux.
+The active technical task immediately before that was recovering Custom Combo
+damage, victim launches and reaction animations. Damage and physics now have
+a PASSING portable staging checker, but have not yet been exported to their
+final capture-independent resource. Finish that export and animation checks
+next. See CURRENT STOPPING POINT below.
+
+This directory was C:/uzebox-master/demos/SFA2. It is not itself a Git repo.
+The user previously lost confidence after cleanup appeared to delete code.
+Keep sources, original ROM, WAV/FLAC music/SFX, retained resources, saved games
+and the known working release. Do not treat an old build directory as expendable
+without checking its role. This handoff does not authorize cleanup.
+
+
+CURRENT STOPPING POINT: DAMAGE / VICTIM RECOVERY
+---------------------------------------------
+New files this last pass:
+  tools/capture_custom_impact_hooks.h
+  tools/capture_custom_impacts.py
+  tools/check_custom_impacts_staging.py
+Modified host harness:
+  tools/capture_custom_combo.cpp
+
+The extra impact hooks compile ONLY with -DSFA2_CUSTOM_IMPACTS=1. They are
+host instrumentation, not AVR/game changes. Previous capture modes still use
+the same harness without that define.
+
+Run this immediately after copying the project:
+  python3 tools/check_custom_impacts_staging.py
+
+It is portable Python/stdlib, with no emulator, NumPy or Windows dependency.
+It needs the original ROM plus these THREE capture directories:
+  build/custom-combo/damage-main-ryu/
+  build/custom-combo/damage-main-ken/
+  build/custom-combo/damage-edges-ryu/
+
+Keep those directories during migration! Unlike the earlier recovery passes,
+their final retained resource/exporter has NOT been written yet. In each,
+keep plan.json, contacts.csv, damage-stages.csv, physics.csv, scripts.csv,
+initial.wram, actors.journal, inputs.txt and presets.txt. The remaining small
+CSV files help audit update eligibility/timing. damage-probe-ryu is a useful
+additional control, but the staging checker uses the three directories above.
+
+Latest verified output:
+  PASS: 183 damage contacts; 7771 physics calls;
+        6 secondary CC launches; 4224 damage-table entries
+
+Durable report:
+  build/custom-combo/impact-staging-checks.json
+
+Coverage:
+  136 controller/seeded cases (50 Ryu + 50 Ken + 36 edge cases).
+  183 contacts = 98 custom / 85 ordinary, 108 hits / 75 guards.
+  12 non-chip normal blocks.
+  Physics calls:
+    ordinary launch C1FB54: 23
+    ordinary integration C1EF44: 6019
+    ordinary bounce C1FBD6: 23
+    custom launch C1FB54: 26
+    custom integration C1EF44: 1657
+    custom bounce C1FBD6: 23
+  Six captured custom launches use the secondary juggle table (+4E >= 2).
+
+Fixtures are deliberately bounded and must be described honestly:
+  - Speed byte $F4 is forced to zero; input is still supplied through libretro.
+  - Super meter initially seeded to 144, P2 positioned at gap 32.
+  - HP seeds applied at local video field 175, before attacks.
+  - For edge cases, a nonnegative combo seed overwrites victim+$4F at DAMAGE
+    ROUTINE ENTRY. These are routine boundary tests, not natural combo traces.
+  - Main cases use natural combo counters. Main also includes repeated DP
+    chains. Defaults/ordinary Ryu-Ken weight classes are covered.
+  - Counter/Auto-mode damage modifiers, other fighters and general KO/chip-KO
+    edge cases are not established by these checks.
+
+Recorded formats:
+  contacts.csv:
+    field,event,owner_base,victim_base,owner_256_bytes_hex,
+    victim_256_bytes_hex,attack_record_28_bytes_hex,globals_hex
+    Globals = $1DA5,$1D75,$1B87,$1AB0,$1D9E,$1AAC,owner-fighter+$C7.
+    Owner can be a projectile object, not just $700/$980. Its HP is normally
+    zero; preserve the original projectile low-HP variance behavior.
+  damage-stages.csv:
+    field,event,PC,A,X,Y,P,DB,48_bytes_of_direct_page_hex
+  physics.csv:
+    field,entry_PC,actor_base,actor_before_256_hex,actor_after_256_hex
+  scripts.csv:
+    field,actor_base,selector_word_at_DP_0,actor_256_hex
+    Selector is the low byte; logged at C1ED13 before choosing the script.
+  actors.journal:
+    each record: LE32 field, LE16 changed-byte count,
+    then count triples {LE16 index, uint8 value}.
+    Snapshot is P1 640 bytes followed by P2 640 bytes. First field of every
+    600-field case contains all 1280 bytes. Reader exists as snapshots() in
+    tools/recover_custom_combos.py.
+
+Damage rules now checked against executed calls (see staging checker):
+  - Owner+$27 selects attack-record BYTE 22 for base damage; ordinary moves
+    use byte 4. Both are masked with 31 and indexed through BF:A0F8 with the
+    owner fighter's level modifier. This is NOT a universal half-damage rule.
+  - Variance uses record byte 10, or byte 11 if DAMAGE OWNER HP < 48.
+    RNG comes from the actual C0A6D4 stage. Signed variance is represented by
+    the ROM byte addition; negative-result branch goes to the 1-damage path.
+  - Default chip for chip-capable records: (base + 7) >> 3. Ordinary normals
+    have no chip. Auto/other modifier paths remain excluded.
+  - Defense starts with C6:3155[defender_id*32 + defender+$C7].
+  - If combo >= 31, add 31, skipping the custom bank selection below.
+  - Otherwise offset = victim+$74 ? 0x80 : 0.
+      if victim+$74 && attack[24] != 0:
+        offset = 0xE0 and clear the starting defense modifier.
+      else if attack[4] has bit 7:
+        add 0x20; add another 0x20 if bit 6 is also set.
+      if offset == 0x80:
+        table = C6:58AB + (attack[19] ? 0x40 : 0)
+      else:
+        table = C6:57AB + offset
+      add table[combo].
+    IMPORTANT: Do not simply use the normal CC bank whenever +$74 is set.
+    Tatsumaki exposed this mistake: flags in attack[4] still change the bank.
+  - Low-HP defender adds C6:33F5[id*32 + actual second RNG draw].
+  - Clamp defense to 32 and use the original damage lookup.
+  - All 4224 bytes of C6:3695 (33 defenses x 128 bases) exactly equal:
+      max(1, (base * (32 - defense) + 16) >> 5)
+    This is a possible future SPI/cycle/flash optimization. NO runtime change
+    to use this formula has been made or size-tested. Current runtime still
+    reads its existing damage tables. Do not claim flash savings yet.
+
+Victim physics now checked:
+  - On custom melee contact, victim+$45 comes from attack[21], rather than
+    ordinary attack[6]. Victim+$74 latches the attacker's +$27.
+  - Attacker's melee pause = (attack[13]&31) >> 2 during a custom move;
+    victim keeps the full (attack[13]&31). The port currently has shared
+    hitstop; importing this needs a deliberate deterministic state change.
+  - Launch C1FB54, index victim+$45 & 63, table rows are signed LE16
+    {vx, ax, vy, ay} in 8.8 units:
+      ordinary Ryu/Ken: BF:A8BC
+      custom, juggle count +$4E < 2: BF:ADFC
+      custom, juggle count +$4E >= 2: BF:AF1C
+    Two custom tables have 36 rows each (0x120 bytes per table).
+  - Bounce C1FBD6:
+      ordinary = BF:AB5C + index*8
+      custom = BF:AB5C (FIRST row, no per-index offset).
+    Ordinary-weight class only is checked here. The other weight-class
+    branches use AA0C/ACAC and need separate coverage for other fighters.
+  - If victim+$25 is zero, negate vx and ax.
+  - Actor fields $32,$34,$36,$38 store {vx,vy,ax,ay}, which is a DIFFERENT
+    order from the ROM table rows.
+  - Integration entry C1EF44 is paired with return C1EF4A, after both axes.
+    x += vx modulo 24 bits; y -= vy with the original low-word underflow
+    clamp for positive vy; vx += ax and vy += ay wrap signed 16 bits.
+  - Physics initializers do not change the captured x/y position bytes.
+
+NEXT WORK FOR THIS PASS:
+  1. Write an exporter (suggest tools/recover_custom_impacts.py) that retains
+     compact damage/physics vectors and only the required tables in assets/.
+     Include an offline --check that needs neither captures nor original ROM,
+     like recover_custom_moves.py. Keep the staging checker as an independent
+     capture-backed comparison; preserve its present coverage limitations.
+  2. Export/check custom reaction animation selectors and descriptors:
+       custom directory: BF:A010 + original fighter_id*2
+       ordinary directory: BF:9FBC + original fighter_id*2
+       directory base = actor+$F6 + ROM directory word
+       entry pointer = actor+$F6 + WRAM word[directory + selector*2]
+       entries = {duration, flags, original_pose, descriptor_index}, 4 bytes
+       terminal entry has flags bit 7; following word is a relative loop ptr.
+       descriptor base = actor+$F6 + ROM word[BF:9F92 + fighter_id*2]
+       descriptor ptr = descriptor base + descriptor_index*16
+     Use initial.wram from the same capture; both fighter banks are present.
+     graphics/descriptor bank is actor+$EE (usually 7E/7F).
+     In the probe, 445 custom hurt/guard field snapshots matched the actual
+     entry's pose/flags and descriptor address. Full animation audit/export
+     across the three main capture directories is still pending.
+  3. Pose maps for reuse:
+       build/recovered-combat/reactions/reactions.json
+         fighters[ryu/ken].poses[original_pose].library_pose
+       build/recovered-combat/motion-pose-mapping.json
+         key "ryu/<original_pose>" or "ken/<original_pose>"
+     Probe custom reaction selectors for Ken were 3,4,6,19,20,21,22,23,25,34.
+     Original pose 3 was absent from the reaction map but exists in the motion
+     map. Do not invent pose assignments when no map exists.
+  4. Then integrate Custom Combos, making flash room first, and include all new
+     deterministic state in reset/snapshots/CRC and rollback regression tests.
+     Do not clear the latched current-move flag just because the timer expired.
+
+
+COMPLETED CUSTOM COMBO RECOVERY RESOURCES
+---------------------------------------
+  assets/custom-combos.json
+    Activation, meter/timer, idle drift, interruption, retained routine vectors.
+    153 controller cases, 112610 timer routine calls, 9391 recognizer calls.
+  assets/custom-combo-moves.json
+  assets/custom-combo-moves.bin
+    18 ground-special profiles: Ryu/Ken Hadouken, Shoryuken, Tatsumaki,
+    all three strengths; 705 actor updates; 1629 cancel gate checks.
+    958 ordinary control frames matched existing poses/lift/flags/hurtboxes
+    and raw base attack records. Captured dx is scene-dependent (see below).
+    116 cases = 36 profile cases + 80 cancel/expiry cases.
+    Binary 4284 bytes, not yet inserted in WALK.DAT or used by runtime.
+
+Portable offline checks, no captures/ROM/emulator required:
+  python3 tools/recover_custom_moves.py --check
+  python3 tools/recover_custom_combos.py --check
+These were also tested with ALL build/ and original-ROM file opens prohibited.
+
+Source-backed gap register and human-readable review:
+  assets/gameplay-parity.json
+  tools/audit_gameplay_parity.py
+  build/gameplay-audit/index.html
+  build/gameplay-audit/inventory.json
+It is an initial gap register (19 areas, 18 roster records), NOT a claim of
+complete original-game parity. Update it when the new damage resource exists.
+
+Common recovered Custom Combo facts:
+  * Meter threshold 48 (Level 1). Meter max144, one level48.
+  * Fresh simultaneous PPK or KKP activates. Staggered button edges fail.
+    C6:111B recognizer. $1D81 has an alternate PK test, disassembly only.
+  * Owner+$5C is remaining active duration, initialized to meter + 30.
+    Owner+$71 stores the original duration. Owner+$74 is NOT the timer;
+    it belongs to victim reaction/juggle behavior.
+  * Meter drains one per C1:C388 call while +$5C is nonzero, clamped at zero.
+    Both the timer and drain continue during captured contact hitpause.
+    Count eligible actor updates, not a fixed wall-clock/video-field duration.
+  * Taking a hit ends the mode in hurt initialization and spends another48
+    meter through the original hit path (captured ordinary-health fixture).
+  * Idle automatic approach is 4 original-coordinate pixels/update, subject
+    to gates/body/arena constraints. Attacks have move-specific movement.
+  * Do not implement custom specials as a single animation speed multiplier.
+    Examples, LP/LK Ryu: Hadouken52 ->40, Shoryuken46 ->33, Tatsumaki38 ->22
+    actor updates. Profile data includes all strengths for both fighters.
+  * The special-to-normal predicate at C1:108C needs +$27, cleared +$5E lock,
+    and a fresh attack; contact itself is not required. Per-move call sites
+    matter; not every special calls this predicate on every update.
+  * C1:0E37 ground-special recognition relaxes normal E1 cancel restrictions
+    for the latched custom move and allows eligible specials after +$5E.
+    It retains state/air/startup restrictions; air entry C1:0E58 is separate.
+  * Two expiry controls passed: Ryu heavy punch -> Hadouken and Hadouken -> LK
+    can cancel after +$5C reaches0, but the destination move starts ordinary.
+  * New profiles reuse existing sprite frames, motion shapes and base impacts.
+    This does not mean Custom Combo DAMAGE/launch modifiers are already in the
+    old impact structs! The current pass recovers those missing fields.
+  * Captured root dx includes that scene's approach, body separation and arena
+    constraints. Separate dynamic auto-drift from move physics before general
+    runtime use; do not blindly add profile dx AND another automatic drift.
+
+
+WORKING BUILD 18 BASELINE / LIMITS
+--------------------------------
+Installed Windows copies (both verified unchanged at handoff):
+  default/SFA2.uze
+  C:/uzenet-master/client-programs/SFA2.uze
+ROM SHA256:
+  97e95705e71977acb87dc836cd9685b1f8a3d3b3522f353f0c11499a03caade8
+Code SHA256:
+  c28d0208134b9b5a08a5336c8c942b8dca00cb9dc4187f5c367f667e51b33127
+Production asset/build directory: build/audio-fifo/
+Tested isolated code: build/control18-code/
+Tested release: build/control18-release/
+
+  Flash 61304 /61440 bytes (ONLY136 free).
+  Static AVR SRAM3838; nominal stack headroom258; minimum measured combat
+  stack gap58 bytes (presentation99, production-control93).
+  Rollback snapshot314 bytes, 8 x512-byte slots in SPI bank63; window4.
+  UART client98 bytes including RX32 / TX8. Two2-bit ADPCM SFX channels plus
+  4-bit music at15180Hz. No extra PCM mixing buffer was introduced.
+  Combat160x118, selection160x110. Do not reduce height to make this feature fit.
+  Resident SPI assets2614446; music starts2621440 (0x280000), gap6994.
+  The4284-byte new profile pack alone would leave2710 before music, excluding
+  other Custom Combo tables and alignment. Total resident use must be measured
+  again when integrating; do not count the whole4MB as unused.
+  WALK.DAT45038592 bytes, packed ROM45100544 bytes.
+  Sampled dual-SFX rates: Ryu59.80, Dhalsim59.55, Gen59.55 fps in existing tests.
+
+Default roster15; resource roster18. DEFAULT OMITTED:
+  Rose(port ID14), Sodom16, Rolento17.
+All18 resources/native fixtures remain. Do not accidentally enable full roster
+in the default build; it exceeds the application budget.
+
+Build18 changes were control cleanup:
+  - CPU shortcuts use private G_CPU_COMMAND=0x8000, not physical SELECT.
+  - Public GameTickPair strips that private bit from both human/network pads.
+  - Physical SELECT still taunts; SELECT+attack no longer suppresses normals
+    or bypasses motion input. SELECT no longer mutes music.
+  - Raw SELECT history is retained to prevent a false taunt on attack release.
+  - CPU behavior matched129600 complete canonical trace ticks;648 native
+    control cases and actual AVR physical input cases passed.
+
+Unchanged runtime source hashes at handoff:
+  fifo_display/game.c
+    78b3933e53bc3a913e1ab64fdb1a167a081762b31d43a134fb2178c9d04df259
+  fifo_display/game.h
+    8d11414422422dd408861e77ed56f81c5ec2a6d837f1e23617d6f64a5a6042bc
+  fifo_display/audio.c
+    e59cf45ea3dec6abe1de1f7f6f9e0bafc3edddde35f75f857c4bce0382688cac
+
+
+LINUX MIGRATION / BUILD WARNINGS
+-------------------------------
+Copy the whole uzebox-master tree (kernel, tools/packrom and game), not only
+the default/ directory. default/ is the installed ROM/emulator directory and
+does not contain a Makefile. Keep assets/ (original ROM, WAV/FLAC, resources).
+GENH files were previously removed by user request; mono FLAC is the retained
+music source. No need to recover GENH to build.
+
+Also copy the CURRENT uzenet-master/custom-firmware tree from the Windows
+machine. SFA2 compiles client sources/headers from there; another development
+chat made firmware changes. Do not substitute an old public firmware snapshot.
+Set on Linux:
+  export UZENET_FIRMWARE=/absolute/path/to/uzenet-master/custom-firmware
+
+AVR compiler must remain pinned to AVR GCC7.3.0. Older system avr-gcc can
+overflow flash. tools/avr_toolchain.py already supports Linux: AVR_BIN may
+point to a pinned bin directory; otherwise it finds/downloads a checksummed
+Arduino7.3 toolchain under build/toolchains/. Ordinary host tests need gcc;
+asset tools need Python3, NumPy, Pillow and ffmpeg.
+
+For a code-only isolated baseline compile using exported assets:
+  SFA2_ASSET_BASE=build/audio-fifo \
+  SFA2_ROLLBACK_OUT=build/linux-baseline-code \
+  python3 tools/build_rollback.py
+This does not replace installed ROMs. Read the script before packaging.
+
+Native gameplay checks:
+  python3 tools/check_native_gameplay.py
+Host executables may still be named .exe; a Linux ELF can have that filename.
+The new capture drivers have REAL Windows-specific dependencies, however:
+  tools/capture_custom_combos.py
+  tools/capture_custom_moves.py
+  tools/capture_custom_impacts.py
+They hardcode C:/mingw32/bin/g++.exe and link the Windows Snes9x libretro DLL.
+To recapture on Linux, adapt compiler/path discovery and build/link a native
+libretro .so from tools/vendor/snes9x. Preserve its instrumented CPU/graphics
+hooks (sfa_instruction_cpp and sfa_capture_begin_cpp), and expose executable
+hooks appropriately when linking the shared core. Inspect the local libretro
+Makefile and test a probe before a matrix. Do not use an unmodified stock
+Snes9x core: it will not call these hooks.
+
+Portable --check scripts for existing resources do not need those drivers.
+The current staging impact checker also needs no emulator; retain its captures.
+
+Known Windows/WSL paths to adapt BEFORE release/install tests:
+  tools/check_network_game.py has /mnt/c/uzenet-master/custom-firmware.
+  tools/install_burst.py hardcodes the second C:/uzenet-master/... ROM copy.
+  Some older capture/tests have similar paths; search purposefully with rg.
+Do not run install_burst unchanged on Linux and create a spurious C: directory.
+packaging supports PACKROM; compiler discovery supports AVR_BIN.
+
+CUzeBox baseline Linux executable formerly under:
+  build/network-stack/emulator/cuzebox
+  SHA256002df8f30a07bbe80d697f20b1abf9b6e0dde1ebedfb90827c116e81ef97ae79
+Private pad-only CUzeBox:
+  build/gen-cue-pad-emulator/cuzebox
+  SHA256ebabdaba2bd58cf40ea9798147a43de413b9ac95f05918ffe4d8d6cd23296623
+The latter disables only the unused host keyboard peripheral, fixing a host
+P2 physical input interference bug. Use it for actual production-control,
+intro/Gen cue and semantic voice tests via CUZEBOX env var. Use baseline for
+pixel/title/performance tests unless the test specifically needs pad-only.
+You may need to rebuild native emulator binaries for the new Linux system.
+
+CRITICAL FINGERPRINT GOTCHA:
+build_fifo hashes EVERY FILE BYTE under fifo_display plus WALK.DAT into a
+4-byte network compatibility tag. Even changing a COMMENT after testing a
+candidate changes the code/ROM. Freeze runtime files before compiling/testing
+the final candidate. Preserve line endings during transfer if comparing old
+hashes. A deliberate source/line-ending change requires a new compatibility
+tag and revalidation; do not expect online compatibility with Build18 then.
+
+README.md contains older invalid UTF8 bytes. Do not rewrite the entire file
+through a UTF8 decoder. Recent progress notes were prepended as ASCII with
+read_bytes/write_bytes, preserving the older body byte-for-byte.
+
+
+RELEASE VALIDATION / INSTALL OUTLINE
+----------------------------------
+No Build19 has been built. Do not mark the research data as a new playable ROM.
+When runtime changes are ready:
+  - Prefer code-only build_rollback.py if assets are unchanged; otherwise
+    build assets in a new directory. Never edit a hardlinked WALK.DAT in place.
+  - Compile/package an isolated candidate first, using PackRom to concatenate
+    its data onto the .uze (the user's required distribution format).
+  - Run native gameplay, complete-state equivalence where applicable, linked
+    AVR instruction checks (network core/poll/bus/scanout/input permutations),
+    actual paired-AVR rollback worst-case and quit/desync/lost-burst-ACK tests,
+    production controls, voices/Gen/intro cues, presentation timelines,
+    pixel scanout, title handoff and dual-SFX performance/stack checks.
+  - Native scripts include check_native_gameplay.py,
+    check_cpu_control_equivalence.py, check_presentation_timeline.py.
+  - Linked checks include check_network_core_avr.py,
+    check_network_poll_avr.py, check_bus_avr.py, check_network_scanout.py
+    and check_input_bits_avr.py.
+  - Emulator checks include check_network_game.py (SFA2_TEST_ROLLBACK=1,
+    SFA2_NET_TEST_WORST=1, then SFA2_NET_TEST_END=1 for quit),
+    check_production_controls_avr.py, check_scanout_pixels.py,
+    check_title_handoff.py and check_expanded_performance.py.
+    Gen/intro cue checks include check_gen_cues_avr.py,
+    check_gen_cue_replay.py and check_presentation_cues_avr.py.
+    Read each script's env contract before running.
+  - Existing baseline reports in control18-code/control18-release document
+    required coverage and measured limits; physical Wi-Fi/hardware was NOT
+    established by emulator-only tests.
+  - tools/package_rollback.py then production relink, and assert the final
+    code/ROM EXACTLY matches the tested candidate before local install.
+  - After success, update BOTH the game's default/SFA2.uze and the local
+    uzenet-master/client-programs/SFA2.uze equivalent on the new machine.
+  - Do not upload to uzenet.us without a renewed explicit publish request.
+
+
+OTHER OPEN GAMEPLAY WORK (AFTER CUSTOM COMBOS)
+--------------------------------------------
+See assets/gameplay-parity.json. Important gaps include Gen second stance and
+its move set, recovered-but-not-integrated Gen Shitenshu countdown, command/
+proximity normals, Ken roll, Guy follow-ups/target chains/victim attachment,
+Bison warp, ordinary air throws, exact Alpha Counter and recovery input rules,
+asymmetric trades/hitstop, projectile-specific edge cases, complete taunt
+animations/limits, low-HP/chip/dizzy/mash/counter and repeated draw rules.
+CPU behavior is port-specific. Rose Reflect/Illusion and parts of Sodom remain
+incomplete and excluded by default, along with Rolento for flash budget.
+
+Gen countdown contract:
+  assets/gen-countdown.json
+  tools/recover_gen_countdown_contract.py
+  20460 matched routine calls,27 pulses,3 forced final reactions; NOT integrated.
+  C6DBAD routine, victim+$170 damage word,+173 remaining10,+174 timer,
+  +175 period60,+17A flash30. Nine damage pulses precede the forced reaction;
+  last remaining1 triggers it24 eligible updates after the previous pulse.
+  Existing resource documents freeze gates and exclusions.
+
+Sound mapping:
+  assets/sfx/voice_catalog.json and voice_evidence.json retain provenance.
+  Most named mappings are implemented. Some pain/KO/escape aliases, Guy's
+  special1/2/3, Dan's hurricane2 and late Gen voices remain uncertain. Do not
+  guess labels or equate a spectral best match with confirmed semantics.
+  Ryu recover was tentatively associated by user with throw escape, unverified.
+
+Original IDs differ from port IDs:
+  original: Ryu0 Ken1 Akuma2 Charlie3 Chun4 Adon5 Sodom6 Guy7 Birdie8 Rose9
+    Bison10 Sagat11 Dan12 Sakura13 Rolento14 Dhalsim15 Zangief16 Gen17.
+  port: Ryu0 Ken1 Sagat2 Charlie3 Chun4 Gen5 Guy6 Dan7 Bison8 Birdie9 Akuma10
+    Zangief11 Dhalsim12 Adon13 Rose14 Sakura15 Sodom16 Rolento17.
+Original actor bases P1=$700 P2=$980, stride$280. Hurt mode primary+$5=2;
+move action+$6, substate+$7, pose+$21, contact pause+$2E, HP word+$3E,
+super meter word+$BE. Physics units/source coordinates must be scaled only
+at the adapter boundary, not mixed with the port's display coordinates.
+
+Original ROM:
+  assets/Street Fighter Alpha 2 (USA).sfc
+  SHA256910a29f834199c63c22beddc749baba746da9922196a553255deade59f4fc127
+SNES bus mapping: C0-FF ROM banks map directly into the4MB image; BF:8000+
+is a LoROM mirror, e.g. BF:A0F8 -> ROM offset0x1FA0F8 (not0x3FA0F8).
+65816 disassembler is available locally at
+  tools/vendor/sfa2-nochip/mos65xx-python
+Use actual captured M/X widths for executed-code listings; naïve linear
+disassembly from the wrong width can produce convincing nonsense.
+
+No agents are still working on this task. Research captures are compact state
+traces, not video/audio recordings. The complete build/custom-combo directory
+was about314MiB at handoff; no new large videos were generated.

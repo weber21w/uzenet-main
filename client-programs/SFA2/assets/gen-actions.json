@@ -1,0 +1,635 @@
+[
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 1,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 1,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 1,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 1,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 2,
+    "cost": 0,
+    "voice": 255,
+    "level": 2,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 4,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 48,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 3,
+    "voice_cues": [
+      {
+        "age": 19,
+        "event": 8,
+        "original_pose": 98
+      },
+      {
+        "age": 92,
+        "event": 14,
+        "original_pose": 101
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 96,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 4,
+    "voice_cues": [
+      {
+        "age": 19,
+        "event": 8,
+        "original_pose": 98
+      },
+      {
+        "age": 89,
+        "event": 14,
+        "original_pose": 101
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 144,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 5,
+    "voice_cues": [
+      {
+        "age": 19,
+        "event": 8,
+        "original_pose": 98
+      },
+      {
+        "age": 88,
+        "event": 14,
+        "original_pose": 101
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 48,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 3,
+    "voice_cues": [
+      {
+        "age": 15,
+        "event": 14,
+        "original_pose": 92
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 96,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 4,
+    "voice_cues": [
+      {
+        "age": 19,
+        "event": 14,
+        "original_pose": 92
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 144,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 5,
+    "voice_cues": [
+      {
+        "age": 19,
+        "event": 14,
+        "original_pose": 92
+      }
+    ]
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 255,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  },
+  {
+    "gain": 0,
+    "cost": 0,
+    "voice": 255,
+    "level": 0,
+    "shot": 255,
+    "contacts": 1
+  }
+]

@@ -1,0 +1,18 @@
+MegaBomber pass 234 - victory screen restore fix
+
+Problem
+-------
+The compact result screen reuses ram_tiles[] immediately after gameplay ends.
+Mode 3 still had sprite background-restore bookkeeping from the final gameplay
+frame, so those restore entries could replay stale gameplay fragments over the
+result GUI. This showed up as stray sprites/tiles around the trophy screen.
+
+Fix
+---
+- Call RestoreBackground() on entry to VictoryMenu() before repurposing
+  ram_tiles[] for result heads, trophies, and WINNER/DRAW glyphs.
+- Call DoHideSprites() each result-screen frame so the GUI loop keeps the
+  hardware sprite list fully scrubbed while no gameplay render pass runs.
+
+This is analogous to the existing InGameMenu() safety step and does not change
+result layout, scoring, or audio flow.

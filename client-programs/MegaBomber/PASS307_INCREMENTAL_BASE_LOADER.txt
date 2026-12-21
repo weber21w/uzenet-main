@@ -1,0 +1,7 @@
+Pass 307 - incremental BASE loader / intermediate cleanup
+
+- Replaces the monolithic BootFsIntroLoadAll() cold preload with Begin/Step state-machine APIs.
+- Each step copies at most 16 sectors (8 KiB), then intro_main yields one VSync so Mode 1 can keep displaying progress throughout the 3.7 MiB EX preload.
+- COMMON, MENU and GAME are still fully resident before MAP0 chainload; gameplay remains attach-only.
+- Successful final release packaging now removes MBINTRO.UZE / MB4INTRO.UZE after identity verification.
+- User-supplied 96x40 art is preserved verbatim as data/graphics/loading.png for later use.

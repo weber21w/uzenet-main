@@ -1,0 +1,560 @@
+{
+  "phase_ticks": [
+    7,
+    14,
+    21
+  ],
+  "max_gaps": [
+    0,
+    1,
+    0
+  ],
+  "targets": [
+    {
+      "name": "crouch_entry",
+      "states": [
+        26,
+        29
+      ],
+      "picture": 9,
+      "guard_flag": 0,
+      "original_selector": 13,
+      "roll_immune": false,
+      "reactions": {
+        "9": [
+          {
+            "victim_selector": 13,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "10": [
+          {
+            "victim_selector": 13,
+            "reaction": 18,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "11": [
+          {
+            "victim_selector": 13,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "crouch_held",
+      "states": [
+        27,
+        30
+      ],
+      "picture": 10,
+      "guard_flag": 0,
+      "original_selector": 58,
+      "roll_immune": false,
+      "reactions": {
+        "9": [
+          {
+            "victim_selector": 58,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "10": [
+          {
+            "victim_selector": 58,
+            "reaction": 18,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "11": [
+          {
+            "victim_selector": 58,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "rise",
+      "states": [
+        28,
+        31
+      ],
+      "picture": 9,
+      "guard_flag": 0,
+      "original_selector": 59,
+      "roll_immune": false,
+      "reactions": {
+        "9": [
+          {
+            "victim_selector": 59,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "10": [
+          {
+            "victim_selector": 59,
+            "reaction": 18,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "11": [
+          {
+            "victim_selector": 59,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "high_prep_first",
+      "states": [
+        38,
+        40
+      ],
+      "picture": 6,
+      "guard_flag": 0,
+      "original_selector": 80,
+      "roll_immune": false,
+      "reactions": {
+        "9": [
+          {
+            "victim_selector": 80,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "10": [
+          {
+            "victim_selector": 80,
+            "reaction": 18,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "11": [
+          {
+            "victim_selector": 80,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "high_prep_late",
+      "states": [
+        38,
+        40
+      ],
+      "picture": 17,
+      "guard_flag": 0,
+      "original_selector": 75,
+      "roll_immune": false,
+      "reactions": {
+        "9": [
+          {
+            "victim_selector": 75,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "10": [
+          {
+            "victim_selector": 75,
+            "reaction": 18,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "11": [
+          {
+            "victim_selector": 75,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "high_held",
+      "states": [
+        39,
+        41
+      ],
+      "picture": 17,
+      "guard_flag": 0,
+      "original_selector": 81,
+      "roll_immune": false,
+      "reactions": {
+        "9": [
+          {
+            "victim_selector": 81,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "10": [
+          {
+            "victim_selector": 81,
+            "reaction": 18,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "11": [
+          {
+            "victim_selector": 81,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "middle_prep",
+      "states": [
+        42,
+        44
+      ],
+      "picture": 17,
+      "guard_flag": 0,
+      "original_selector": 63,
+      "roll_immune": true,
+      "reactions": {
+        "9": [],
+        "10": [],
+        "11": []
+      }
+    },
+    {
+      "name": "middle_held",
+      "states": [
+        43,
+        45
+      ],
+      "picture": 18,
+      "guard_flag": 1,
+      "original_selector": 24,
+      "roll_immune": false,
+      "reactions": {
+        "9": [
+          {
+            "victim_selector": 24,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "10": [
+          {
+            "victim_selector": 24,
+            "reaction": 18,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "11": [
+          {
+            "victim_selector": 24,
+            "reaction": 17,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "middle_exit",
+      "states": [
+        28,
+        31
+      ],
+      "picture": 17,
+      "guard_flag": 2,
+      "original_selector": 64,
+      "roll_immune": true,
+      "reactions": {
+        "9": [],
+        "10": [],
+        "11": []
+      }
+    }
+  ],
+  "source_profiles_sha256": "2ef204ccc39dc383bff97f95a27b4797a424b3ba407da6b245226ca6bce34eb0",
+  "executed_guard_rise_probe_cases": 144,
+  "executed_guard_rise_probe_sha256": "36d8ca8e04d9a5294e89b9baa6e14999a44576a823f0cb97a55ef260fa84ae1c"
+}

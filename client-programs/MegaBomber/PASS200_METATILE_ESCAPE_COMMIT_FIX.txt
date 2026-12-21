@@ -1,0 +1,110 @@
+MegaBomber pass 200 - 16x16 AI escape-commit fix
+=================================================
+
+Purpose
+-------
+Pass 199 fixed the opening planner so all four untouched PER USUAL corner
+spawns can prove a two-step L-shaped escape. Hardware testing then exposed a
+separate movement-integration bug: after planting, each bot moved exactly one
+8-pixel tile and stopped halfway through the 16x16 gameplay metatile, leaving
+it in its own blast line.
+
+Root cause
+----------
+MegaBomber movement advances in 8-pixel steps. player_offset[] returns to zero
+at the end of every 8-pixel step, while the AI is intentionally defined on the
+16x16 gameplay/metatile grid.
+
+BotBoundaryApply() in pass 199 did this when player_offset reached zero:
+
+    1. check BotDangerUnstable()
+    2. clear padstate/reset planner if the new bomb's danger rays were still
+       being inserted
+    3. only afterward call BotIndexFromMap() to discover whether the player
+       was actually at a 16x16 decision boundary
+
+A newly planted bomb takes four scheduled danger ticks to insert its four rays.
+At sufficiently fast player movement the bot could finish its first 8-pixel
+substep while this update was still active. BotBoundaryApply() therefore
+cleared the held escape direction at precisely the halfway point.
+
+Pass 200 fix
+------------
+The boundary order is now:
+
+    if (player_offset[p]) return;
+
+    here = BotIndexFromMap(player_x[p], player_y[p]);
+    if (here == 255)
+        return;                 // 8px midpoint: preserve held direction
+
+    if (BotDangerUnstable()) {
+        padstate[p] = 0;        // only at true 16x16 boundary
+        BotResetPlanner(p);
+        return;
+    }
+
+This enforces the intended movement contract:
+
+  * once the AI commits to crossing a 16x16 gameplay cell, no AI/danger update
+    may cancel that movement at the intermediate 8-pixel boundary;
+  * danger-map consistency can still stop a bot before starting a NEW metatile;
+  * a completed 16x16 move remains the only normal AI decision boundary.
+
+Why this matters for the opening bomb escape
+--------------------------------------------
+PER USUAL's untouched corner starts have a two-step L escape but no complete
+three-step route. Pass 199 taught the planner to recognize that escape. Pass
+200 ensures the first chosen leg is actually completed as a full 16-pixel
+metatile move. At the next true logical boundary the bot can wait for/consume
+the now-complete danger map and plan the perpendicular second leg.
+
+Timing/RAM impact
+-----------------
+Persistent AI RAM: unchanged at 63 bytes.
+Search depth / route expansions: unchanged.
+Danger work: unchanged at at most one bomb ray per frame.
+Stack depth: unchanged; no new locals or calls were added.
+Normal planner scheduling: unchanged (two service slots per frame).
+
+Files changed from pass 199
+---------------------------
+  bot.h
+      Reordered the half-metatile alignment check ahead of the unstable-danger
+      gate in BotBoundaryApply().
+
+  tools/validate_pass200_metatile_commit.py
+      New regression validator proving that danger-hot state preserves held
+      direction at an 8-pixel midpoint and only gates a true 16x16 decision.
+
+  PASS200_METATILE_ESCAPE_COMMIT_FIX.txt
+      This note.
+
+Validation
+----------
+The following passed after the fix:
+
+  tools/validate_pass200_metatile_commit.py
+  tools/validate_pass199_ai_behavior.py
+  tools/validate_fixed_budget_ai.py
+  tools/validate_carry_bomb.py
+  tools/validate_throw_fuse.py
+  tools/validate_moving_bomb_alignment.py
+  tools/validate_no_poison.py
+  tools/validate_adpcm4_release.py
+  tools/validate_adpcm_release.py
+  tools/validate_adpcm_sfx.py
+
+Recommended hardware test
+-------------------------
+Build all-map 4-bit ADPCM with stack diagnostics:
+
+    cd MegaBomber/default
+    make clean
+    make STACK_DIAG=1 release-adpcm4
+
+On PER USUAL with four CPUs, watch the first bomb from each corner. A CPU should
+now cross the first entire 16x16 metatile (two 8-pixel movement steps), then
+turn out of the bomb row/column rather than stopping after exactly 8 pixels.
+Also continue recording the lowest STK value; pass 200 should not lower it
+merely from this fix.

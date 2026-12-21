@@ -1,0 +1,40 @@
+MegaLemmings Pass 83 — hardware repeat-scanout + selector fallback
+=================================================================
+
+Observed hardware symptoms entering this pass
+----------------------------------------------
+* Normal title/menu repeat scanout showed an alternating-line wrong background
+  even with title lemming drawing disabled.
+* LOAD ERROR rendered the background correctly.
+* SOLO could read the pack at startup but failed before the level previews while
+  building the one-time 591-entry selector cache.
+
+Changes
+-------
+1. The 3072-byte SRAM -> SPI framebuffer backing copy now asserts
+   displaySpiReserved for the complete foreground transaction. If that copy ever
+   overlaps active video on real hardware, the renderer latches the reservation
+   and scans the immutable SRAM frame instead of sharing the SPI bus.
+
+2. The SPI repeat renderer no longer duplicates the RAM chip command/address
+   timing locally. It calls the stock kernel SpiRamSeqReadStart() prologue and
+   retains the existing pixel-stream loop. A five-clock compensation preserves
+   the previous first-pixel/scanline phase.
+
+3. The 591-level selector directory cache is now an optimization, not a gate.
+   If the bulk cache fails, SOLO invalidates it and immediately obtains the
+   current level metadata, title/author and preview through the already-existing
+   direct dependency path. Menu music remains stopped in this fallback because
+   direct selector navigation itself uses SD I/O.
+
+4. Without the selector cache, X/Y incomplete-skip navigation degrades to a
+   normal one-level move instead of assuming an unavailable completion bitmap.
+
+Hardware acceptance
+-------------------
+A. Title/menu blue background has no alternating-line color corruption.
+B. LOAD ERROR remains stable.
+C. SOLO reaches the level preview even if the bulk selector-cache transfer still
+   fails on the card/hardware combination.
+D. In fallback mode left/right navigation may pause briefly for direct SD reads;
+   it must remain functional and visually stable.

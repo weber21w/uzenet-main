@@ -1,0 +1,18 @@
+MegaBomber pass 63 - canonical CLANK CLANK tile order
+=====================================================
+
+- Reordered data/graphics/map9/leveltiles.png itself into the engine's normal
+  positional tile order instead of repairing it inside rebuild_graphics.py.
+- The canonical MAP9 sheet is now 16x576 (144 slots):
+    0..27    unchanged floor/soft-block graphics
+    28..31   metal hard-block frame A (normal WALL_START)
+    32..138  normal fire/bomb/numeral gameplay sequence
+    139..142 metal hard-block frame B (MAP9 special bank)
+    143      blank alignment slot
+- data/graphics/map9/clank_source.png remains the untouched original 16x688
+  supplied strip for reference.
+- CLANK CLANK's gray seesaw remains a separate map9/seesaw.png source.
+- Removed the MAP9 source-index slicing/repacking branch from rebuild_graphics.py.
+- MAP5 and MAP9 now share the same ordinary seesaw-output build branch.
+
+No gameplay behavior changed from pass 62.

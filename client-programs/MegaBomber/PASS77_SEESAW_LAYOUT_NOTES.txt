@@ -1,0 +1,20 @@
+PASS 77 – SEESAW map layout / alignment cleanup
+
+Changes in this pass:
+- MAP5 now uses four authored seesaws instead of a single center seesaw.
+  Positions are upper-left, upper-right, lower-left, and lower-right.
+- Restored the old center opening back into the normal arena pattern.
+- Generalized seesaw logic from one global seesaw to per-seesaw indexed logic,
+  while keeping MAP9 compatible with its single seesaw.
+- Generalized seesaw redraw/restore/center-solid/end-press checks so all four
+  seesaws operate independently.
+- Snapped thrown-bomb landing on MAP5/MAP9 back to the 16x16 gameplay grid to
+  prevent seesaw-launched bombs from ending one subtile low on Y.
+- Rebuilt MAP5 seesaw art background from the exact arena floor tiles so the
+  seesaw cells no longer look darker than the rest of the level.
+- Updated preview5.png to show four seesaws.
+- Updated tools/validate_map5_seesaw.py for the new multi-seesaw wiring.
+
+Note:
+- This environment still does not have avr-gcc, so I validated the source with
+  the Python validator but could not compile a new .uze here.

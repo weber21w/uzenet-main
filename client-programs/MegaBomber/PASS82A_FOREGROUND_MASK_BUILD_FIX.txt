@@ -1,0 +1,11 @@
+MegaBomber pass 82a - MAP1/MAP2 foreground mask build fix
+
+- Fixed the pass-81/82 IGLOO partial foreground-mask optimization so its generated
+  foreground.inc data is actually linked into MAP1 and MAP2 builds.
+- render.h::MaskRamTile() references ForegroundMask[] only for MAP1/MAP2; those
+  map variants now include their map-specific foreground.inc before render.h is
+  parsed.
+- Updated validate_map12_igloo.py so this dependency cannot silently disappear
+  again.
+- No MAP4 data/code is added by this fix, so the pass-82 MAP4 flash-reduction
+  work and its .uze size target are unaffected.

@@ -1,0 +1,27 @@
+MegaBomber pass290 - dependency-free temporary map UZEs
+=======================================================
+
+Problem
+-------
+The 4 MiB ADPCM dependency is named in gameinfo_adpcm4.properties.  Pass289
+also used that same properties file when building each temporary MB4MAPn.UZE.
+MAP0 is built before MGB4ADPC.DAT exists, so packrom tries to open the missing
+dependency and reports:
+
+    Error: Failed to determine dependency length
+
+Even if the file happened to exist from an older build, appending it to every
+temporary map UZE would be incorrect and enormous.
+
+Fix
+---
+Temporary per-map UZEs now use dependency-free metadata:
+
+    gameinfo_midi_map.properties
+    gameinfo_adpcm4_map.properties
+
+They preserve the correct SPI RAM metadata (2 banks for MIDI, 64 for ADPCM4)
+but contain no dependency= line.  The final release patch step still uses the
+normal gameinfo_midi.properties / gameinfo_adpcm4.properties, so the complete
+MGBMIDI.DAT or MGB4ADPC.DAT dependency is appended exactly once to the final
+MGABMBER.UZE / MGABMB4X.UZE.

@@ -1,0 +1,17 @@
+MegaBomber pass302
+==================
+
+- BotFacingDir() no longer explicitly checks DOWN; DOWN is the default after
+  the UP/LEFT/RIGHT tests in both AI and NO_AI helper copies.
+- BotMapAligned() keeps the bounds that protect field indexing, but folds the
+  Y lower/upper bounds into one unsigned range test and folds X/Y parity into
+  one expression.
+- Movement/map-access edge guards are intentionally retained.  Coordinates are
+  uint8_t and the arena begins at Y=1, so an unchecked UP/LEFT step can wrap
+  before GetMapTile()/field-index conversion.
+- Both 128K MIDI and 4 MiB ADPCM editions now use the same dedicated Mode-1
+  BASE/title architecture.  Record 0 is MBINTRO/MB4INTRO; gameplay MAP0..28
+  follows in the dependency.
+- The MIDI BASE preloads only the common persistent asset cache into 128K SPI
+  RAM.  EX additionally preloads the ADPCM cache.  Gameplay ROMs are attach-only.
+- Legacy Mode-3 title code is excluded from the normal MIDI gameplay MAP0.

@@ -1,0 +1,37 @@
+PASS 272 - NUMERIC ERRORS / SIMPLE VERSIONLESS CACHE CHECK / NO_AI FIX
+
+1. User-facing SD/SPI/audio recovery diagnostics are numeric only.
+   Release screens display only the numeric code; ERROR_CODES.txt is the lookup table.
+   The old per-stage strings (CMD0/CMD59/ACMD41, MENU/GAME head/tail, SPI BANKS,
+   etc.) are no longer carried in AVR flash.
+
+2. Persistent SPI-RAM cache handoff no longer has a cache layout/version ID.
+   The 33-byte versioned/probe-manifest mailbox is reduced to 15 bytes:
+     MBRS magic, target, game options, slots, teams, difficulty, cache flags,
+     detected SPI bank count, UzeNet fields, XOR integrity byte.
+
+3. Cache adoption is deliberately light-weight:
+   - common assets: MBPV magic at preview 0 and preview 28;
+   - MENU/GAME ADPCM: capacity bound plus the generated first two Bell bytes.
+   No saved 16-byte probe manifest, no runtime MBASSET generation comparison,
+   and no MENU/GAME versioned tail-tag comparison.
+   The preview loader also ignores the preview version byte and checks only MBPV,
+   dimensions, art count, and RAM-tile budget.
+
+4. Bootloader5 FAT state still keeps its two-byte FS magic plus XOR checksum.
+   That is an integrity check on a serialized runtime structure, not a data
+   version/layout check, and remains useful for avoiding invalid SD state reuse.
+
+5. NO_AI/ai-size builds now retain the tiny direction/grid helpers shared by
+   input.h and logic.h (BOT_DIR_*, BotPadDir, BotFacingDir, BotFieldX/Y,
+   BotMapAligned) while omitting the planner and AI-only state. This fixes the
+   previous BotPadDir/BOT_DIR_* compile errors without contaminating the size
+   measurement with the full bot implementation.
+
+Validation:
+  python3 tools/validate_pass272_simple_cache_errors.py
+  python3 tools/validate_adpcm4_release.py
+  make -n ai-size-adpcm4
+
+The container does not have avr-gcc, so the final linked byte count must still be
+measured on the user's AVR toolchain.

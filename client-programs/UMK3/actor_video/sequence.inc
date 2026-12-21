@@ -1,0 +1,70 @@
+/* GPL-3.0-or-later. SFA2 alternating scanline banner entrance/exit. */
+#include "sequence_assets.h"
+#include "psx_combo_message.h"
+static void FrozenBlit(u32 a,u8 *dst,u8 n);
+/* Clip one packed source row (even x and width) to the span being composed. */
+/* frozen&2: a fighter picture (one stored orientation) drawn mirrored. */
+static __attribute__((noinline)) void RowBlit(u32 a,s16 x,u8 width,u8 lo,u8 hi,u8 frozen){
+    s16 l=x>lo?x:lo,r=x+width<hi?x+width:hi;
+    if(r<=l)return;
+    a+=(frozen&2?x+width-r:l-x)/2;u8 *dst=row+(l-lo)/2,n=(r-l)/2;
+    if(frozen)FrozenBlit(a,dst,n|(frozen&2)<<6);else WalkSpiBlit(a>>16,(u16)a,dst,n);
+}
+/* MKFX fx_combo: "n HITS" and, ten fields later, "n% DAMAGE" slide in from
+ * the attacker's side. The message borrows the banner rows and redraw history;
+ * banner IDs 64/65 select it. Round cues take priority. */
+static void ComboReset(u8 i){
+    if(mk_combo_hits[i]>=2&&!mk_no_combos){
+        mk_combo_message[0]=mk_combo_hits[i];
+        u8 percent=(u16)mk_combo_damage[i]*100/166;mk_combo_message[1]=percent>99?99:percent;
+        combo_side=64|i;mk_combo_message_age=1;
+    }
+    mk_combo_hits[i]=mk_combo_damage[i]=mk_damage_scale[i]=mk_react_blocks[i]=mk_no_block[i]=0;
+}
+volatile u8 mk_banner,mk_banner_slide,mk_banner_shown,mk_slide_shown;
+static u8 history_banner[2],history_slide[2],banner_dirty;
+static u32 banner_address;
+static u8 draw_banner,draw_slide;
+static void BannerStep(void){
+    u8 cue=RoundCue();
+    if(cue){mk_combo_message_age=0;if(cue!=mk_banner)mk_banner_slide=160;else if(mk_banner_slide)mk_banner_slide-=20;mk_banner=cue;}
+    else if(mk_combo_message_age){
+        u8 age=mk_combo_message_age;
+        mk_banner=combo_side;mk_banner_slide=age>PSX_COMBO_REST+10&&age<PSX_COMBO_EXIT?PSX_COMBO_REST+10:age;
+        if(++mk_combo_message_age>PSX_COMBO_TIME)mk_combo_message_age=0;
+    }else if(mk_banner&64)mk_banner=0;
+    else if(mk_banner&&mk_banner_slide<160)mk_banner_slide+=20;
+    else mk_banner=0;
+}
+static void BannerPrepare(void){
+    draw_banner=mk_banner;draw_slide=mk_banner_slide;
+    banner_dirty=history_banner[back-61]!=mk_banner||history_slide[back-61]!=mk_banner_slide;
+    draw_combo[0]=mk_combo_message[0];draw_combo[1]=mk_combo_message[1];
+    if(mk_banner&&!(mk_banner&64)){u16 offset=(u16)(mk_banner-1)*6;banner_address=MK_BANNER_BASE+((u32)offset<<8);}
+}
+/* As in SFA2 BannerX: odd/even raster rows approach from opposite sides. */
+static s16 BannerX(void){return 16+((line&1)?(s16)draw_slide:-(s16)draw_slide);}
+static void ComboBlit(u8 lo,u8 hi){
+    u8 y=line-52,second=y>=12,age=draw_slide,n=draw_combo[second];
+    if(second){if(age<=10)return;age-=10;if(y>=24)return;}
+    u8 off=age<PSX_COMBO_REST?pgm_read_byte(psx_combo_slide+age):age<=PSX_COMBO_EXIT?0:(u8)(age-PSX_COMBO_EXIT)*8;
+    s16 x=draw_banner&1?4-(s16)off:PSX_COMBO_RIGHT+(s16)off;
+    RowBlit(PSX_COMBO_WORDS+(u16)y*32,x+16,64,lo,hi,0);
+    if(second)y-=12;
+    if(n>9)RowBlit(PSX_COMBO_DIGITS+(u16)(n/10*12+y)*4,x,8,lo,hi,0);
+    RowBlit(PSX_COMBO_DIGITS+(u16)(n%10*12+y)*4,x+8,8,lo,hi,0);
+}
+static void BannerBlit(u8 lo,u8 hi){
+    if(!draw_banner||line<52||line>=76)return;
+    if(draw_banner&64){ComboBlit(lo,hi);return;}
+    s16 x=BannerX(),left=x>lo?x:lo,right=x+128<hi?x+128:hi;
+    if(right>left){
+        u8 ink[64],n=(right-left)/2,*dst=row+(left-lo)/2;
+        u32 a=banner_address+(u16)(line-52)*64+(left-x)/2;Read(a,ink,n);
+        /* Palette zero is the bright blood red. Source zero still means transparent. */
+        for(u8 i=0;i<n;i++){
+            if(ink[i]&0xf0)dst[i]&=0x0f;
+            if(ink[i]&0x0f)dst[i]&=0xf0;
+        }
+    }
+}

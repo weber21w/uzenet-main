@@ -1,0 +1,85 @@
+MegaLemmings Pass 61 - replay-proof expansion + Miner displacement fidelity
+============================================================================
+
+RESULT
+------
+PASS: 35 embedded WATCH solutions execute through the normal MegaLemmings
+physics engine and all reach GAME_WON.
+
+New verified source proofs
+--------------------------
+* Level 38 (zero-based 37), One Direction
+  source: geoo/flowy/onedirection-geoo-2024-01-24-175229.txt
+  synchronization offset: -76
+  source events: 2
+  result: 25 spawned / 25 saved / 0 dead
+
+* Level 41 (zero-based 40), A Real-World Application
+  source: geoo/loony/arealworldapplication-geoo-2024-01-27-103847.txt
+  synchronization offset: -61
+  source events: 4
+  result: 20 spawned / 18 saved / 2 dead
+
+* Level 53 (zero-based 52), Yet Another Diode
+  source: geoo/loony/yetanotherdiode-geoo-2024-01-27-103907.txt
+  synchronization offset: -61
+  source events: 2
+  result: 20 spawned / 18 saved / 2 dead
+
+Miner physics change
+--------------------
+Pass 60 had the correct current-Lix steel reaction, but its compact Miner still
+performed scheduled diagonal descent after terrain removal had already pulled
+the Miner downward.  It also followed ground independently after every phyu.
+That double-counted downward displacement and produced a much steeper path than
+Lix on some maps.
+
+Pass 61 keeps Lix's four future-ground samples in otherwise-unused Miner
+scratch state, tracks source-pixel downward displacement since the pickaxe
+swing, compensates later diagonal movement for that displacement, and applies
+the 3/4-source-pixel anti-shock limits at the corresponding frame classes.
+The persistent LemState remains 10 bytes; no new AVR per-lix RAM is allocated.
+
+The half-resolution world still cannot represent every odd source pixel, so
+anti-shock displacement is quantized to complete resident rows.  This is a
+source-derived compact approximation, not a claim of pixel-identical Lix
+physics.  The important regression result is that the two-event One Direction
+source proof changes from 0/25 saved to a clean win while all prior WATCH proofs
+continue to pass.
+
+Proof-discovery tooling
+-----------------------
+* host/replay_probe.c + host/build_replay_probe.sh test source replay events
+  directly against the host build, with configurable synchronization offset.
+* Optional "dump" output exposes remaining LemState records for failed proofs.
+* tools/extend_solution_pack.py preserves existing UZRS streams while adding
+  newly verified proofs from explicit, provenance-recorded source events.
+* tools/MegaLemmings_pass61_solution_additions.json records the three new
+  source proofs and translated offsets reproducibly.
+* tools/MegaLemmings_verified_solutions.json now contains 35 proofs.
+
+Regression/performance gate
+---------------------------
+PASS: host/run_tests.sh
+PASS: all 35 embedded WATCH streams reach GAME_WON
+PASS: UZRS v1 payload = 1140 bytes, maximum stream = 108/808 bytes
+PASS: 60-faller stress = 32 solid-tile reads
+PASS: Platformer first 9 ticks = 5 solid-tile reads
+PASS: Platformer first 26 ticks = 9 solid-tile reads
+PASS: all existing selector, timer, hazard, link, palette, SPI ownership, and
+      complete-pack decode checks remain green
+
+Not merged yet
+--------------
+* Basher steel-turn reaction still needs a source-equivalent compact
+  wouldHitSteel test; testing any steel pixel beneath the downsampled deletion
+  mask regresses Time Is Running Out 3.
+* Builder/Platformer collision planning and several other worker-state details
+  remain useful candidates for future proof expansion.
+
+Target-build note
+-----------------
+This extracted development archive does not contain the Uzebox kernel tree, so
+this environment can run the complete host regression suite but cannot perform
+the final avr-gcc/default Makefile link.  No target ABI or LemState size was
+expanded by Pass 61.

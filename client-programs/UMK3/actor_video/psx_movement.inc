@@ -1,0 +1,37 @@
+/* UMK3 flight through the reused fractional motion, collision and compositor.
+ * The 40-field gravity-before-position path is generated offline. No PS1
+ * scheduler, duplicate renderer or floating point is needed on AVR. */
+SIZE_TUNED("no-expensive-optimizations") static void NativeJumpStart(u8 i,u16 keys){
+    native_jump_saved[i]=PsxPictureAt(i,1).faceid&0x7fff;
+    /* Walking/Run angle_scan enters do_flip without face_opponent. */
+    if(!(keys&(BTN_LEFT|BTN_RIGHT)))FaceOther(i);
+    jump_dx[i]=(keys&BTN_RIGHT)?24:(keys&BTN_LEFT)?-24:0;
+    if(jump_dx[i])NativeStop(i); /* do_flip, unlike do_jump_up, stops first. */
+    NativeMove(i,jump_dx[i]<0?-PSX_ANGLE_VELOCITY:jump_dx[i]?PSX_ANGLE_VELOCITY:0);
+    mk_native_jump[i]=1;mk_jump_fields[i]=mk_jump_fraction[i]>=624?39:40;mk_native_y[i]=0;mk_stance[i]=4;
+    mk_movement_step[i]=mk_movement_tick[i]=mk_movement_done[i]=0;
+}
+static u8 NativeJumpInput(u8 i,u16 edge){
+    if(!mk_native_jump[i])return 0;
+    if(mk_action[i]&&!AirAttack(i)){mk_native_jump[i]=0;return 0;}
+    u8 age=mk_movement_step[i];
+    u8 end=mk_jump_fields[i];
+    if(age<end)return 1;
+    if(age==end){NativeStop(i);mk_jump_fraction[i]+=(u16)JumpFlight(end-1);}
+    mk_native_y[i]=mk_jump_height[i]=mk_stance[i]=native_power[i]=mk_no_block[i]=mk_unthrowable[i]=0;
+    if(AirAttack(i))mk_action[i]=0;
+    if(age==end&&jump_dx[i])FaceOther(i);
+    if(age>=end+(jump_dx[i]?3:6)||(edge&BTN_X)){NativeIdleEnter(i);mk_native_jump[i]=0;return 0;}
+    /* allow_moves at landing: attack/block may interrupt, direction waits. */
+    return 1;
+}
+static void NativeJumpPhysics(void){
+    for(u8 i=0;i<2;i++)if(mk_native_jump[i]&&!(react_edge[i]&16)){
+        u8 age=mk_movement_step[i]?mk_movement_step[i]-1:0;
+        if(age<mk_jump_fields[i]){
+            s32 y=JumpFlight(age);u16 fraction=y;
+            mk_native_y[i]=(s8)(y>>16)+(mk_jump_fraction[i]>(u16)(65535-fraction));
+        }else mk_native_y[i]=0;
+        mk_jump_height[i]=mk_native_y[i]<0?-(s16)mk_native_y[i]*2/3:0;
+    }
+}

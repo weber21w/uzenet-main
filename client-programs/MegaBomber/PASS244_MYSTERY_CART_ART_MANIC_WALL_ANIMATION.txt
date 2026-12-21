@@ -1,0 +1,42 @@
+MegaBomber pass244 - revised MYSTERY CART art + MANIC hardblock animation
+============================================================================
+
+MYSTERY CART (MAP20)
+--------------------
+- Replaced the retained object strip with the supplied 16x736 revision.
+- Uses all five authored warp animation frames. They have identical geometry
+  and differ only in three blue colors, so the ROM stores one canonical 16x16
+  frame plus a 15-byte recolor table. Runtime reconstructs the exact five
+  BBGGGRRR frames into four immutable RAM tiles shared by all four portals.
+- The four portal RAM tiles occupy ram_tiles[32..35], leaving 32 dynamic sprite
+  RAM tiles. Mode3 clones a portal tile before compositing a sprite over it so
+  the shared portal frame cannot be corrupted.
+- Added the new stopped-cart background metatile. Parked carts no longer spend
+  six sprite slots; boarding restores the authored rail underneath, and fire
+  cleanup restores the stopped cart while it remains parked.
+- Moving cart graphics still use the same nine special-sprite tiles/frames as
+  MANIC MINECART.
+- Added MANIC's three block-debris particles to MAP20 and emits them if the
+  cart crosses a softblock.
+- Added interpolated 16x16 resting-bomb overlap, matching MANIC MINECART: a
+  cart physically crossing a stationary bomb detonates it. Moving/thrown/
+  carried bombs retain their own movement semantics.
+
+MANIC MINECART (MAP4)
+---------------------
+- Restored the four authored 16x16 hardblock frames from leveltiles.png.
+- Exactly one hardblock is selected each video frame from the known 7x5
+  odd/odd lattice and changed to a different random frame.
+- Selection uses a dedicated one-byte visual LFSR, so decorative animation
+  never consumes gameplay/network prand() state and cannot perturb drops, AI,
+  cart starts, or synchronized network randomness.
+- No arena scan is performed; coordinates are derived directly from the random
+  row/column.
+
+Graphics/reproducibility
+------------------------
+- rebuild_mystery_cart.py now owns MAP20 portal compaction, parked cart, and
+  shared MANIC cart/debris sprite extraction.
+- check_graphics_sources.py now regenerates MAP20 too and verifies portal_anim.inc.
+- validate_pass244_cart_art_wall_animation.py reconstructs all five portal
+  frames and compares them byte-for-byte after the same BBGGGRRR quantization.

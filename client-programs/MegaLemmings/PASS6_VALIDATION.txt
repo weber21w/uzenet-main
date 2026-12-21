@@ -1,0 +1,22 @@
+MegaLemmings Pass 6 validation
+========================
+
+Completed in this environment:
+- UZLP v1 pack verifier: PASS
+  - 874 single-player/tutorial Lix levels
+  - 6,987,111-byte dependency pack
+  - all 2,622 compressed streams decode to exact raw lengths
+- Host gameplay suite: PASS
+  - external PFF-style level reader path
+  - u16 level indices including level 874
+  - Builders hatch fall lands alive (safe-fall regression)
+  - steel and visual/collision mutation
+  - hybrid HUD tilemap construction
+- Target-side C syntax checks with Uzebox/PetitFatFs compatibility stubs: PASS
+- Hybrid video assembly syntax via Clang 17 AVR integrated assembler wrapper: PASS
+- Low-register LDI audit: PASS (no LDI targets r0-r15)
+
+Not available in this environment:
+- final avr-gcc link/size
+- CUzeBox timing verification
+- physical Uzebox timing / SD / SPI-RAM testing

@@ -1,0 +1,44 @@
+MegaLemmings Pass 50 - single-transaction hazard overlay
+=========================================================
+
+Hardware symptom after Pass 49
+------------------------------
+Scrolling corruption was fixed, but one small horizontal line could still flash
+when scrolling stopped and hazard animation resumed.
+
+Root cause
+----------
+Pass 49 moved cache BUILDING out of Game_Draw(), but the cache CONSUMER still
+performed one ordinary SpiRamReadInto() per four run records. A dense viewport
+could exceed 100 extra SPI transactions per rendered frame. This matches the
+old PASS14A_VALIDATION finding: 64 extra per-frame hazard SPI transactions caused
+slowdown and occasional bad horizontal lines on real hardware.
+
+Pass 50 changes
+---------------
+- World_DrawHazardAnimation() performs ONE sequential SPI transaction:
+  SpiRamSeqReadStart -> header/records via SpiRamSeqReadInto -> SpiRamSeqReadEnd.
+- No ordinary spiRead()/SpiRamReadInto() call occurs inside the overlay consumer.
+- Runtime cache is capped at 256 runs = 768 record bytes + 6-byte header.
+- Cache building remains post-publish and framebuffer-safe from Pass 48/49.
+- Static hazards while scrolling remain intentional.
+- 4x and link play still disable hazard animation.
+
+Current-pack exhaustive bound
+-----------------------------
+Every legal 96x64 camera position was evaluated, including wrapped levels.
+Maximum visible hazard runs: 244 / 256
+Level: Laser Deathroom (Part 2)
+Camera: (86,114)
+Thus no shipped level falls back because of the new cap.
+
+Validation
+----------
+- strict host C regression suite: PASS
+- exact all-viewport run analysis: PASS, 244/256
+- structural sequential-SPI verifier: PASS
+- Pass 48 framebuffer-safe preparation regression: PASS
+- Pass 49 post-publish rebuild scheduling regression: PASS
+
+Final AVR link and the scanline artifact must still be verified on physical
+Uzebox hardware / CUzeBox with the user's target kernel tree.

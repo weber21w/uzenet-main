@@ -1,0 +1,51 @@
+MegaBomber pass127 - Tower GPIOR audio-state restore + carried-bomb behavior
+
+Audio root cause correction
+---------------------------
+Pass112 moved the direct scanline ADPCM mixer's packed-byte/scheduler state out
+of GPIOR1/GPIOR2 after inspecting Mode 3's scrolling renderer. MegaBomber does
+not build that renderer: videoMode3.def.h defaults SCROLLING=0, and the active
+non-scrolling render_tile_line() reads tile_table_lo/tile_table_hi directly
+from SRAM. The GPIOR1/GPIOR2 tile-table cache exists only inside the
+SCROLLING==1 branch and is compiled out of MegaBomber.
+
+Restore the proven Tower allocation used by the scanline mixer:
+  GPIOR0 = packed music byte
+  GPIOR1 = packed SFX/voice byte
+  GPIOR2 = 4-bit scanline scheduler epoch
+
+This removes EEARL/EEARH from the audio path. In particular EEARH is an EEPROM
+address-high register, not a safe general-purpose 8-bit latch. All C-side
+snapshot, suspend/resume, quiescent-window and start/reset code now follows the
+same GPIOR allocation. The assembler hard-errors if SCROLLING is ever enabled,
+so a future Mode 3 configuration cannot silently reintroduce the ownership
+conflict.
+
+The 224-cycle visible-HSync path, 253-sample/frame 15,180-Hz data format,
+ADPCM payload, SPI cache layout and 62-cycle vertical timing stub are unchanged
+in this pass. Clang AVR assembly confirms the mixer .text size remains exactly
+0x960 bytes before the 0x618-byte LUT, so this correction does not consume more
+ROM than pass126.
+
+Carried bombs
+-------------
+- GetCarriedBomb() is now one shared inline helper used by input, logic and
+  rendering.
+- A player holding a glove-carried bomb is stationary. D-pad changes the throw
+  facing only; it cannot set MOVE, conveyors cannot drag the carrier, and A
+  cannot plant another bomb while the glove is occupied.
+- GrabBomb() clears a stale MOVE bit left by the pickup frame.
+- B still throws in the selected direction.
+- The compact carry-player frames no longer have to contain bomb pixels. The
+  live fuse-selected 2x2 bomb sprite is drawn separately 16 pixels above the
+  player's top edge, after the player body so it is visibly over the head.
+- Existing pass122 throw-grid alignment is retained.
+
+Validation
+----------
+- All tools/validate_*.py checks pass.
+- Added validate_carry_bomb.py.
+- The scanline mixer assembles with Clang's AVR target using SCROLLING=0 and is
+  the same program/LUT size as pass126.
+- avr-gcc is not available in this environment, so the user's release-adpcm
+  build remains authoritative for final UZE byte counts.

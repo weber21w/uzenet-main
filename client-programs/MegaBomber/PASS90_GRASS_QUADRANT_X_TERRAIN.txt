@@ -1,0 +1,14 @@
+MegaBomber pass 90 - GRASS QUADRANT terrain reconstruction
+
+- Replaced MAP14's provisional borrowed terrain with the exact supplied 16x656
+  GRASS QUADRANT source strip.
+- Source slots 0..138 now provide the grass floor, full six-frame soft-boulder
+  dissolve sequence, gray hard-rock metatile, fire, bombs and digits.
+- Source slot 139 remains the alignment slot. Slots 140..163 are the six
+  authored cliff metatiles (top/bottom edges and four corners).
+- Added a generated four-tile black-hole metatile after the authored source.
+- Rebuilt the arena around the original X-shaped permanent terrain: a 3x2
+  top-center hole, 4x2 left/right middle cliffs, and a 3x2 bottom-center cliff.
+- All cliff/hole tiles are SPECIAL_SOLID and therefore block players, fire,
+  bombs and movable hard rocks.
+- The movable-hard-rock explosion gimmick remains on the gray W metatiles.

@@ -1,0 +1,61 @@
+MegaLemmings Pass 103: assembly hazard-run batching
+
+ROM: default/MEGALEMM.uze
+SHA256: 338b6fc3bb40ab883c633e6abe2ca164c54d4db8c0e9529442934bc6e82e0ebf
+Application flash: 61,136 / 61,440 bytes; 22 fewer than Pass 102, 304 free.
+Static SRAM including network storage: 3,886 / 4,096 bytes, unchanged.
+SPI RAM allocation unchanged.
+
+World_HazardFlushRun in world_early.s replaces the AVR hazardFlushRun helper.
+It retains the existing eight-argument ABI, encodes water/fire records into the
+existing caller buffer, caps the cache at 497 runs, and writes exactly 16 bytes
+on the eighth buffered record. It advances the 16-bit write address and clears
+the buffered count only after the existing timed SPI writer returns.
+The private caller supplies distinct valid buffers/counters and outCount 0..7.
+Host C remains the reference. Capacity/type/bank assumptions are compile-time
+checked. Interrupts stay enabled; there is no change to bus ownership or timing.
+
+The new helper leaves all saved-register pointer arguments untouched, including
+across SPI, and therefore needs no register saves or local frame. The old linked
+C helper saved ten registers with zero locals; the new helper saves none.
+Model peak is two bytes for the nested SPI return, excluding its own entry
+return and SPI internals. Ten bytes are removed from this helper's call chain.
+World_PrepareHazardAnimationStep itself retains its 52-byte local frame and
+unchanged camera identity, row budget, exact-read budget, overflow/failure,
+row-count backpatching and partial-buffer behavior.
+
+The unchanged 22-byte World_SolidCacheInit worker also moves into early audio
+table alignment space. Together with the new batch worker this uses padding
+instead of additional ROM. Its exact instruction bytes match the previous ROM.
+
+PASS forced AVR GCC 7.3 build.
+PASS tools/verify_world_assembly.py --hazard-batch-only:
+  35,321 batch cases, plus three relocated cache-initializer cases.
+  All 256 type values, all byte-sized start positions, representative lengths,
+  every buffer slot, capacity and counter boundaries, preexisting overflow,
+  SRAM pointer carries, 16-bit write-address wrap, exact payload/SPI requests, full memory
+  comparison, ABI and zero-register preservation. A 505-call chain accepts all
+  497 permitted records, makes 62 full writes, retains the one-record partial
+  buffer and rejects later records without corrupting counters or payload.
+Report: default/assembly-hazard-batch-validation/hazard-batch.json
+Log: default/assembly-hazard-batch-validation/hazard-batch.log
+
+PASS relocated initializer byte comparison.
+Report: default/assembly-hazard-batch-validation/cache-init-layout.json
+
+PASS rebuilt host gameplay unit binary, including the 470-run hazard viewport,
+animation phases, terrain/wrapping, exit and gadget scenarios.
+Log: default/assembly-hazard-batch-validation/gameplay-unit-tests.log
+
+PASS linked age dispatcher: 592,047 cases; main remains frameless and the
+age dispatcher remains a stack-free leaf.
+Report: default/assembly-hazard-batch-validation/age.json
+
+PASS SPI cadence audit: 57 cases, >=18 clocks OUT-to-OUT and >=17 OUT-to-IN,
+including sequential caller widths and both raster paths.
+Report: default/assembly-hazard-batch-validation/spi-cadence.json
+
+No full-game emulator, full host structural suite, network match or fresh runtime
+headroom measurement repeated. Last full checkpoint remains Pass 101; its
+34/38 gameplay and 22-byte loading margins are historical. Next full check after
+another 1-3 substantial passes. Not republished to uzenet.us.

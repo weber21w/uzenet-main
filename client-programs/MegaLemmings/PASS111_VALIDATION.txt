@@ -1,0 +1,99 @@
+Pass111 - Walker assignment pause and obsolete-artifact cleanup
+2026-10-31
+
+Physics
+-------
+Lix Walker.onManualAssignment sets the existing Walker/Runner job's frame
+to -1 after turning. The next update advances to frame0, whose walking
+routine stands still. Lander likewise resets to -1 but retains the Lander
+job through frames0,1 before becoming Walker. The port previously changed
+all three to Walker and moved immediately.
+
+Walker/Runner assignments now reuse the packed Walker hold flag (also used
+for Shrugger2), with one held cycle for Walker or two for Runner, so the pause
+lasts exactly one phyu. Lander retains its compact state: work255 represents
+frame-1 and defined u8 increment wrap advances to frame0. It becomes Walker
+on the third update and walks on the fourth. Direction changes at assignment
+time. No new actor field, scratch buffer or SPI allocation.
+Worker/Blocker cancellation and Climber/Ascender assignment behavior are not
+claimed source-equivalent by this change.
+
+Replay evidence
+---------------
+Original Minimalism * replay, fixed source-clock offset-60, no event edits.
+Compared to the same archived pinned Lix0.10.36 verifier trace from Pass110.
+Source checkout reconfirmed at f1e805048fe439a4a0e9cc650c613713ababac8b.
+The reference executable did not need rebuilding: replay and source trace
+are unchanged. Trace comparison limits are documented in tools/LIX_ACCURACY.md.
+
+Before: first X difference at port tick113/source phyu173 (Walker assignment).
+After: first saved/active-set difference at tick125/phyu185 (exit scoring).
+First actor state/position/direction differences are now tick174/phyu234,
+during Batter action/flight. Both engines save10/10. Projected solid hashes
+match across the compared run. This is not complete Lix physics equivalence.
+Evidence: default/walker-accuracy-validation/comparison.json and raw compressed
+mega/lix JSONL. Replay/source-build provenance remains in Pass109/110 evidence.
+
+Focused checks
+--------------
+host/walker_assignment_probe.c:16 cases pass, covering Walker/Runner/Lander,
+both directions, repeated assignments, one-phyu Walker/Runner hold, retained
+Lander restart/duration and resumed normal speed.
+Build uses -Wall -Wextra -Werror.
+
+Only three embedded WATCH streams contain Walker assignment opcodes: indices
+36,58,65. All three still win unchanged. The remaining30 WATCH streams do not
+exercise this changed assignment branch and were last fully checked Pass110.
+DAT and solution pack are byte-for-byte unchanged. No proof withdrawal.
+No full host world sweep, paired network run or full game checkpoint this pass.
+
+Fresh forced AVR GCC7.3 build passes. Fresh linked SPI cadence model passes
+57 cases, OUT-to-OUT>=18 and OUT-to-IN>=17 clocks (instruction-start convention).
+
+Actual AVR through the public CUEX API
+------------------------------------
+Selected local October30 CUEX Windows build, emulator SHA256:
+7304377a9afd10a7c0b5d685d809ddbb77977e9ee4372b61b6df05baef81ae37
+tools/verify_current_cuex.py --emulator EXE --bootloader HEX --walker-assignments
+
+Normal Game_HandleInput selection/INPUT_A path assigns skill8, consumes one
+inventory item, writes the SPI actor, then runs normal linked physics with
+video interrupts. Three controlled supported-floor cases pass:
+ Walker: X60 after first tick,59 after second;
+ Runner: X60 after first tick,58 after second;
+ compact Lander: X60 after ticks1,2,3; X59 after tick4, retaining Lander
+                for ticks1,2 and becoming Walker on tick3.
+All turn right-to-left on assignment. No executable instructions patched.
+The complete61440-byte emulated application flash is checked against the
+selected ROM before fixtures, preventing a stale-image/symbol mismatch.
+
+The initial new fixture falsely rejected a breakpoint because it compared
+raw API PC values (e.g.0x162c7) to the physical AVR word address0x62c7.
+Masking comparisons to0x7fff, as the breakpoint map does, resolves the setup
+failure. No game stack failure was established. The harness now stops at
+linked caller-return PCs rather than depending on debugger frame unwinding.
+Evidence: default/walker-accuracy-validation/cuex-result.json.
+
+Cleanup
+-------
+51 obsolete paths archived: loose historical source backups, old UzeLem build
+outputs, obsolete host executables, and validation-folder ROM copies.
+Each compressed object is decompressed and SHA256-checked before removal of
+the original. Objects are deduplicated by hash; files.json maps original paths.
+257837816 loose bytes ->55225171 new archive bytes;202612645 reclaimed
+(193.2MiB at cleanup time; later tests recreate disposable current ROM copies).
+Restore round trip checked with host/replay_trace, then the restored redundant
+binary removed again. See default/archive/README.md and the restore helper.
+Active/published ROMs, current DAT, actual source, reports, screenshots,
+validation evidence, saves and EEPROM files remain. Historical tools that
+need archived before.uze files must restore them first.
+
+Build
+-----
+Flash61268/61440 bytes,172 free; static SRAM3887/4096: unchanged.
+96x64 gameplay and128KiB SPI layout unchanged. No new stack minimum claim.
+ROM8036626 bytes, SHA256:
+7b2fd07df2a9e1bb22f455a4db57e493ce81e368e7fe11838e613a9a86a26641
+DAT7974674 bytes, SHA256 (unchanged):
+e7bbbed098c0d50f88191f855bc83b021f7bde39eb69d8fc176104ba805360ae
+Not published. uzenet.us remains Pass108/development build2.

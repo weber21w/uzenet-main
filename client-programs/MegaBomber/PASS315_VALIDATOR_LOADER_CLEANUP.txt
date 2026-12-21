@@ -1,0 +1,8 @@
+PASS315
+- Fixed legacy loader cleanup so it removes Makefile.loader exactly instead of Makefile.load*.
+  The broad wildcard had been deleting Makefile.loadingtest before validate_pass312 ran.
+- Updated pass309 validator to reject only an active '-f Makefile.loader' build path, allowing
+  cleanup-only references to the obsolete filename.
+- Added pass315 regression validation for Makefile.loadingtest preservation.
+- bundle-adpcm4 and clean now remove literal stray [MB4MAP*.UZE] filenames.
+- Retains pass314 exact BBGGGRRR preview26/preview28 replacements.

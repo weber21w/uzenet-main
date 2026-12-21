@@ -1,0 +1,61 @@
+MegaLemmings Pass 45 validation
+=========================
+
+Per-level palette format
+------------------------
+- UZLP v14: 32-byte header, 256-byte entries, 470 total entries.
+- Entry bytes 144..239 remain the exact 96-byte Pass-39 preview.
+- Entry bytes 240..255 are the 16 BBGGGRRR palette bytes.
+- Fixed slots: 0,1,6,7,8,10,11,12,15.
+- Adaptive slots: 2,3,4,5,9,13,14.
+- 421/470 entries have unique palettes.
+- At least one bundled level uses all 16 palette indices.
+
+Source/physics preservation
+---------------------------
+- Rebuilding Pass-44 UZLP v13 from the retained LixD-master source archive
+  matched the existing Pass-44 level section byte-for-byte.
+- Pass45 vs Pass44: all 470 metadata cores and 96-byte previews are unchanged.
+- All 1,410 decompressed solid/steel/trigger+gadget streams are byte-identical.
+- Only the visual 4bpp streams and new 16-byte palette records intentionally change.
+
+Display quality
+---------------
+- 469/469 solo levels have lower weighted displayed-RGB squared error than the
+  corrected global Pass-44 palette.
+- Aggregate weighted error reduction: 68.9%.
+- Median new/old level error ratio: 0.3324.
+
+Video timing
+------------
+- Bitmap palette is a 16-byte-aligned SRAM `displayPalette`.
+- Every bitmap lookup is `LD` (2 clocks) + `NOP` (1 clock), replacing the old
+  three-clock LPM without changing pixel cadence.
+- HUD remains direct-DAC and never indexes the playfield palette.
+- Pass-19 96x64 13/14-clock timing verifier passes unchanged apart from the
+  palette-storage assertion.
+
+Selector/gameplay
+-----------------
+- Selector cache: 469 * 256 = 120,064 bytes; still fits the 128,000-byte
+  selector-only SPI capacity without touching the 3 KiB repeat framebuffer.
+- Palette is loaded before World_LoadLevel invalidates the selector cache.
+- World, song, collision, trigger, Pair14, and zero-gameplay-SD invariants pass.
+
+Automated checks
+----------------
+- host/run_tests.sh: PASS
+- verify_level_pack.py: PASS UZLP v14, 469 solo + link, 1880 streams
+- verify_music_pack.py: PASS, 19 songs
+- verify_pass19_video.py: PASS
+- verify_pass34_resident.py: PASS
+- verify_pass39_preview.py: PASS
+- verify_pass41_postpublish_spi.py: PASS
+- verify_pass42_selector_cache.py: PASS
+- verify_pass43_dual_palette.py: PASS
+- verify_pass44_palette.py: PASS
+- verify_pass45_level_palettes.py: PASS
+
+AVR link/size and physical-video output remain to be measured in the user's
+complete Uzebox tree. The aligned 16-byte SRAM palette may add linker padding;
+the hardware build's Data figure is authoritative.

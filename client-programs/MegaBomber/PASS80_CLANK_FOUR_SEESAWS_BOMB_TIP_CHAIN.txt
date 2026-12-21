@@ -1,0 +1,34 @@
+MegaBomber pass 80 - CLANK four seesaws + max-range bomb chain fix
+====================================================================
+
+CLANK CLANK / SEESAW
+--------------------
+- CLANK CLANK no longer uses the legacy single center seesaw.
+- MAP5 SEESAW and MAP9 CLANK CLANK now share the same four spaced quadrant
+  positions: renderer coordinates (4,5), (20,5), (4,15), (20,15).
+- MAP9's authored floor openings were changed so all four CLANK seesaws are
+  fully exposed instead of being covered by soft/hard map cells.
+- The CLANK level-select preview now shows four gray seesaws.
+- While checking the shared geometry, corrected MAP5's lower authored openings:
+  the pass-77 lower holes were one gameplay row below the actual y=15 overlay.
+  The map data now matches the four runtime seesaw coordinates.
+
+Bomb/fire chain reaction
+------------------------
+- Fixed the maximum-range fire-tip test globally. The old test only allowed a
+  tip to replace tile IDs below FIRE_START (or another tip). Bomb tiles are
+  numerically above FIRE_END, so a bomb exactly at the last blast cell could
+  remain drawn and never see fire, preventing the chain reaction.
+- All four blast directions now treat any tile outside the FIRE_START..FIRE_END
+  range as eligible for a tip. Existing non-tip fire is still preserved.
+- The normal aligned-bomb fire check then converts the struck bomb to EXPLODE,
+  so bombs exactly at blast range now chain correctly on every map.
+
+Validation
+----------
+- All tools/validate_*.py checks pass, including new validate_bomb_tip_chain.py.
+- check_graphics_sources.py passes.
+- PREVIEW9.DAT rebuilt: 11 unique preview tiles, 908 bytes.
+- make -n MAP=5 single and MAP=9 single resolve successfully.
+- avr-gcc is unavailable in this environment, so final AVR link/size must still
+  be checked with the local Uzebox toolchain.

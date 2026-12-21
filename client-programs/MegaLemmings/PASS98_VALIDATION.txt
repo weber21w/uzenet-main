@@ -1,0 +1,63 @@
+MegaLemmings Pass 98: assembly gadget spatial hash and record reuse
+
+ROM: default/MEGALEMM.uze
+SHA256: a26f2b362eaf7ea6061e81b471aa04142bf81a225fa27a01e4df9898ba4d3030
+Application flash: 60,536 / 61,440 bytes; 84 fewer than Pass 97.
+Static SRAM including network storage: 3,885 / 4,096 bytes, unchanged.
+
+World_FindTriggerHash reads three-byte entries directly into the caller's
+non-null result buffer and decodes their fields with byte operations.
+Empty slots and a full 256-probe cycle restore {255,255,0}. Slot arithmetic
+wraps at 256; second occurrence 63 decodes to the absent sentinel 255.
+The private AVR caller always passes &hit. The new helper defensively rejects
+null without SPI; the host reference retains its original optional-output API.
+Existing timed SPI routines are the only bus accesses; interrupts stay enabled.
+Compile-time guards check the hash layout, bank, address and slot count.
+
+The C handler now reads normal candidates directly into its two cached records.
+Overflow scans reuse the first cached record instead of allocating another.
+After validating the header, its dead magic bytes hold behavior data; counts
+in bytes 4..7 remain available for subsequent overflow occurrence reads.
+Source order, Muncher priority, vector sums, cooldown and state writes remain.
+
+Linked triggeredAtGadget locals: 48 -> 39 bytes; 18 saved registers unchanged.
+Hash helper: six saved bytes, no locals. Its model peak is eight bytes including
+the nested SPI return, excluding its own entry return and SPI internals.
+Relative to the previous inlined hash, the combined hash-read stack cost is
+one byte lower: nine caller bytes saved, eight added for helper entry/saves.
+Other calls from the handler retain the nine-byte smaller caller frame.
+These are static linked-code measurements, not a new runtime stack checkpoint.
+
+PASS forced AVR GCC 7.3 build.
+PASS tools/verify_world_assembly.py --hash-only: 13,019 linked-instruction cases.
+Every resident tile, every initial slot, all 64x64x2 result combinations,
+collision chains through slot wrap, a hit on probe 256, full-table misses,
+empty slots with nonzero metadata, whole-memory comparison, exact SPI traffic,
+callee-saved registers and zero-register restoration.
+Report: default/assembly-hash-validation/hash.json
+Log: default/assembly-hash-validation/hash.log
+
+PASS host gameplay unit binary rebuilt from host/test.c and current sources.
+Includes real level fixtures for isolated and overlapping Steam, v3 Muncher
+priority/cooldown and facing-relative Catapult relaunch; read counts unchanged.
+Log: default/assembly-hash-validation/gameplay-unit-tests.log
+
+PASS tools/verify_gadget_contacts.c: 13 explicit contact scenarios exercising
+three-way overflow, priority, closed gadgets, two-way cached reuse, a rejected
+first candidate followed by a valid second, relaunch and tick-wrap cooldowns.
+Compiled standalone with function/data sections and linker garbage collection;
+includes the host world implementation to seed private disposable SPI state.
+Log: default/assembly-hash-validation/gadget-contacts.log
+
+No full-game, full host structural suite, network match or runtime headroom
+measurement was repeated. Last full-game checkpoint remains Pass 97; next
+planned after another 2-4 substantial passes. Physical ESP/public Room and a
+dedicated actual-AVR v3 gadget scenario remain untested. Not republished.
+
+Additional linked SPI audit, 2026-10-30, unchanged ROM:
+PASS tools/verify_spiram_cadence.py, 57 focused timing cases. Matches Barbarian's
+recorded working rule: OUT-to-OUT >=18 clocks, OUT-to-IN >=17 clocks.
+Bulk reads measure 18/17; bulk writes 18. Sequential entries/callers and both
+active raster paths pass. Sequential callers are checked for absolute CALLs
+because their entry delays assume four clocks. No full-game test repeated.
+Report: default/assembly-hash-validation/spi-cadence.json

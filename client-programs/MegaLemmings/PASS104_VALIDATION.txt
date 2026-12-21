@@ -1,0 +1,60 @@
+MegaLemmings Pass 104: assembly trigger occupancy builder
+
+ROM: default/MEGALEMM.uze
+SHA256: aa2fa1b657254f2876205121dbdf256bd02bc31321f4707e2988afdfc5f997fd
+Application flash: 61,062 / 61,440 bytes; 74 fewer than Pass 103, 378 free.
+Static SRAM including network storage: 3,886 / 4,096 bytes, unchanged.
+SPI RAM allocation unchanged.
+
+World_BuildTriggerOccupancy in world_critical.s replaces the AVR level-loading
+occupancy builder. Host C retains the independent scalar implementation.
+The builder still reads both eight-byte halves of each of the 1,900 tiles,
+sets one occupancy bit for any nonzero trigger, and reports water/fire presence
+separately. Two-bit exit lanes (11) remain occupied without reporting hazards.
+The final occupancy byte contains four valid tile bits and four zero bits.
+There are exactly 3,800 eight-byte reads and 238 one-byte writes, in the same
+order and at the same addresses as before. All transfers use the existing timed
+SPI routines. Interrupts, SPI ownership and video scheduling are unchanged.
+
+The inner scan detects water/fire by XORing the two bits in each packed lane,
+masking with 0x55 and accumulating the result. This replaces four variable
+shift/extract checks per byte. The linked eight-byte scan takes 87 model clocks;
+this is an inner-loop measurement, not a measured level-load/frame speedup.
+
+The builder saves eight registers with no local frame. The previous linked C
+builder saved sixteen registers and allocated one local byte: nine fewer own
+stack bytes in this helper's call chain. The one-byte occupancy output briefly
+borrows loadChunk[0], restoring its previous value after the writer returns.
+The loader exclusively owns this buffer until it installs the world descriptor.
+No extra scratch SRAM or SPI RAM is allocated.
+
+PASS forced AVR GCC 7.3 build.
+PASS tools/verify_trigger_occupancy.py:
+  8,192 linked inner-scan cases: all 256 byte values at each of eight positions
+  against empty/exit backgrounds, plus 4,096 randomized chunks and accumulators.
+  38 complete 1,900-tile builds: empty, exit-only, all-water, all-fire, mixed
+  empty/exit, random, sparse water/fire/exit triggers, both read halves, tile-group
+  boundaries, address carries and the final partial occupancy byte.
+  Exact SPI request sequence and payloads, full SRAM comparison, final scratch
+  restoration, boolean result, ABI preservation and zero register checked.
+  Linked baseline/current frame structure checked. Peak own model stack is ten
+  bytes including a nested SPI return, excluding entry return and SPI internals.
+Report: default/assembly-occupancy-validation/occupancy.json
+Log: default/assembly-occupancy-validation/occupancy.log
+
+PASS hazard batching regression: 35,321 batch and three cache-init cases.
+Report: default/assembly-occupancy-validation/hazard-batch.json
+
+PASS rebuilt host gameplay unit binary, including hazard viewport/animation,
+terrain/wrapping, exit and gadget scenarios.
+Log: default/assembly-occupancy-validation/gameplay-unit-tests.log
+
+PASS SPI cadence audit: 57 cases; >=18 clocks OUT-to-OUT and >=17 OUT-to-IN,
+including sequential caller widths and both raster paths.
+Report: default/assembly-occupancy-validation/spi-cadence.json
+
+Main remains frameless in the linked build. No full-game emulator, full host
+structural suite, network match or fresh runtime headroom measurement repeated.
+Last full checkpoint remains Pass 101; its 34/38 gameplay and 22-byte loading
+margins are historical. Next full check after another 1-2 substantial passes,
+or earlier for timing/ownership changes or a failure. Not republished to uzenet.us.

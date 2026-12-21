@@ -1,0 +1,50 @@
+MegaLemmings Pass 60 - source-backed Miner steel reaction
+=========================================================
+
+Scope
+-----
+Pass 60 continues the replay-driven Lix physics audit from Pass 59. It fixes
+one source-backed worker/steel behavior without increasing the ordinary
+physics hot path: a Miner whose frame-2 deletion mask intersects steel turns
+around and becomes a Walker immediately.
+
+Lix source basis
+----------------
+Current LixD Miner::removeEarth() applies the mining deletion, tests the same
+mask with wouldHitSteel(), then turns and becomes Walker on a steel hit. The
+MegaLemmings deletion code already reads the steel tile in order to preserve
+steel, so Pass 60 exposes that information to the caller instead of issuing a
+second collision probe.
+
+Implementation
+--------------
+- Added World_EraseMaskChecked(..., u8 *hitSteel).
+- Normal World_EraseMask() remains API-compatible and delegates to the checked
+  form with no status pointer.
+- Wrapped-world deletion reports steel through the same checked path.
+- Miner aggregates steel-hit status across its 9x13 half-scale deletion mask.
+- On frame 2, a steel hit reverses direction and immediately enters Walker.
+- Host-only World_HostSetSteel() supports deterministic worker/steel tests.
+
+Basher note
+-----------
+Current Lix also has a distinct Basher steel reaction. A first implementation
+that treated any steel pixel under MegaLemmings' compact Basher deletion mask
+as a Lix steel hit caused the existing verified WATCH proof for level 401
+(Time Is Running Out 3) to fail. That change was not retained. Lix's
+wouldHitSteel()/mask semantics need a narrower source-level translation before
+changing Basher behavior.
+
+Regression / performance
+------------------------
+- Added a deterministic Miner-on-steel regression: frame-2 hit must turn and
+  become Walker.
+- Existing Faller guard: 60 fallers = 32 solid-tile reads.
+- Existing Platformer guards: first 9 ticks <=5 reads; first 26 <=9 reads.
+- All 32 UZRS WATCH proofs still reach GAME_WON.
+- All existing level-pack, palette, timer, hazard, link, SPI/video, HUD and
+  progress regressions pass.
+
+Data pack
+---------
+No MEGALEMM.DAT rebuild is required for Pass 60.

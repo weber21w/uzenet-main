@@ -1,0 +1,12 @@
+MegaBomber pass101 - SFX source directory
+Date: 2026-09-15
+
+Added data/sfx/ containing the 14 supplied WAV source effects:
+bell, poison, pickup, explode1, explode2, explode3, throw, bounce, kick,
+plant, pause, select, back, and cursor.
+
+The WAV files are preserved byte-for-byte from the uploads. The only filename
+normalization is kick(1).wav -> kick.wav. No resampling, trimming, gain changes,
+or ADPCM conversion are performed in this pass.
+
+All files were verified as valid 48 kHz stereo FLOAT WAV audio.

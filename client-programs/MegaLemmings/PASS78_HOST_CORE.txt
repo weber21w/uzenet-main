@@ -1,0 +1,6 @@
+pass71 trigger perf: isolated=1 occurrence read, two-way overlap=2 reads
+pass37 perf: 50 walkers solid-tile reads=1 trigger-occ reads=1 trigger-byte reads=0 blocker full-scans=0
+pass59 faller perf: 60 fallers solid-tile reads=32
+pass59 platformer perf: solid-tile reads 9ticks=5 26ticks=9
+PASS: pass43 independent HUD/playfield colors + pass42 SPI selector + resident 608x200 + adaptive Pair14 + 591 solos + zero gameplay SD
+first: Bashers / last: Invertislands

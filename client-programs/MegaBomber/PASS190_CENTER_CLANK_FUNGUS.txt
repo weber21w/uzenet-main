@@ -1,0 +1,6 @@
+MegaBomber pass190 - scanline centering, CLANK grid, ATOP FUNGUS layout
+
+- Removes the explicit CENTER_ADJUSTMENT=4 build option; active video now uses CENTER_ADJUSTMENT=0. HSYNC/audio timing is unchanged.
+- CLANK CLANK restores the complete odd/odd hardblock lattice.
+- Lower CLANK seesaws move from renderer Y=15 to Y=17 so all four seesaws occupy even metatile rows and no hardblock holes are required.
+- ATOP FUNGUS replaces the ordinary alternating grid with a 180-degree-symmetric tunnel/section hard-wall layout inspired by Super Bomberman 2 Matango Jump, widened to 15x11.

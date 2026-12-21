@@ -1,0 +1,622 @@
+diff -ruN mb241_audit/PASS242_CODE_COMPACTION.txt mb242/PASS242_CODE_COMPACTION.txt
+--- mb241_audit/PASS242_CODE_COMPACTION.txt	1970-01-01 00:00:00.000000000 +0000
++++ mb242/PASS242_CODE_COMPACTION.txt	2026-09-25 04:54:46.842817890 +0000
+@@ -0,0 +1,33 @@
++MegaBomber pass 242 - code-only ROM compaction
++
++Goal
++----
++Recover program flash without removing graphics, gameplay features, audio
++quality, or network functionality.
++
++Changes
++-------
++1. ExplodeBomb() now uses one shared cardinal-ray body instead of four almost
++   identical U/D/L/R copies.  It still processes UP, DOWN, LEFT, RIGHT at each
++   distance in that exact order, preserving block-destruction/prand order and
++   deterministic network behavior.  Block animation, cleanup, intersecting
++   fire, MAP15 rock pushes, tips, and range/boundary behavior are unchanged.
++
++2. Added MbU8Diff().  Gameplay coordinate differences no longer promote u8
++   operands to AVR 16-bit int through libc abs().  Bomb line-of-fire caches dx
++   and dy once rather than recomputing them several times.  Bot distance scoring
++   reuses the same helper instead of keeping a duplicate BotDiff().
++
++3. UzeNet's 4-bit network-seat mask is expanded into the packed two-bit
++   playerslots byte with two fixed SWAR spreads rather than four variable shifts.
++   Gameplay network/local-mask loops shift a temporary mask one bit per slot,
++   likewise avoiding variable 1<<slot code.
++
++No graphics or assets were changed. No SRAM allocation was added.
++
++Size expectation
++----------------
++An isolated AVR-clang -Os proxy for the MAP0 ExplodeBomb function alone shrank
++from 1288 to 722 .text bytes (-566). avr-gcc/LTO will differ, so the local
++Uzebox build remains authoritative, but this is intentionally a much larger
++code target than another graphics cut.
+diff -ruN mb241_audit/bot.h mb242/bot.h
+--- mb241_audit/bot.h	2026-09-22 17:05:36.000000000 +0000
++++ mb242/bot.h	2026-09-25 04:54:46.839847027 +0000
+@@ -216,10 +216,6 @@
+    return (u8)((bot_state[p]&BOT_STATE_ESCAPE_MASK)>>BOT_STATE_ESCAPE_SHIFT);
+ }
+ 
+-static inline u8 BotDiff(u8 a,u8 b){
+-   return (a>b)?(u8)(a-b):(u8)(b-a);
+-}
+-
+ static inline bool BotFieldValid(u8 cx,u8 cy){
+    return cx<ARENA_W && cy<ARENA_H;
+ }
+@@ -667,7 +663,7 @@
+ 
+    /* Range is bounded: Manhattan distance <=24, so this entire score fits in
+     * signed 8-bit (-54..30).  Avoid 16-bit math and saturation on AVR. */
+-   score=(int8_t)(-((int8_t)(BotDiff(bcx,tx)+BotDiff(bcy,ty))<<1)-BOT_KICK_BASE_PENALTY);
++   score=(int8_t)(-((int8_t)(MbU8Diff(bcx,tx)+MbU8Diff(bcy,ty))<<1)-BOT_KICK_BASE_PENALTY);
+    if(aligned) score=(int8_t)(score+BOT_KICK_ALIGNED_BONUS);
+    else if(toward) score=(int8_t)(score+BOT_KICK_TOWARD_BONUS);
+    else return -127;
+@@ -890,7 +886,7 @@
+             }else{
+                value=0;
+                if(tx!=255)
+-                  value=(int8_t)(-((int8_t)(BotDiff(x3,tx)+BotDiff(y3,ty))<<1));
++                  value=(int8_t)(-((int8_t)(MbU8Diff(x3,tx)+MbU8Diff(y3,ty))<<1));
+                /* One reachable powerup is enough: MegaBomber has no negative
+                 * pickups.  +104 keeps the entire signed-8-bit
+                 * score range safe while making any safe powerup route score
+@@ -983,17 +979,17 @@
+     * directly instead of keeping the old 3-byte stack array. */
+    cand=(u8)(11-ty);
+    if(cand>=11) cand=10;
+-   bestpos=cand; bestdist=BotDiff(pos,cand);
++   bestpos=cand; bestdist=MbU8Diff(pos,cand);
+ 
+    cand=(u8)(12+tx);
+    if(cand<=12) cand=13;
+    else if(cand>=26) cand=25;
+-   d=BotDiff(pos,cand);
++   d=MbU8Diff(pos,cand);
+    if(d<bestdist){ bestdist=d; bestpos=cand; }
+ 
+    cand=(u8)(27+ty);
+    if(cand<=27) cand=28;
+-   d=BotDiff(pos,cand);
++   d=MbU8Diff(pos,cand);
+    if(d<bestdist){ bestdist=d; bestpos=cand; }
+ 
+    if(pos<bestpos) padstate[p]=BTN_RIGHT;
+diff -ruN mb241_audit/gamedefines.h mb242/gamedefines.h
+--- mb241_audit/gamedefines.h	2026-09-24 02:08:04.000000000 +0000
++++ mb242/gamedefines.h	2026-09-25 04:54:46.839325008 +0000
+@@ -17,6 +17,13 @@
+ #endif
+ 
+ #define MAX_PLAYERS 4
++
++/* Unsigned coordinates dominate gameplay geometry.  Using libc abs() on an
++   expression such as (u8-u8) promotes both operands to 16-bit int on AVR.
++   Keep these common distance tests in 8 bits instead. */
++static inline u8 MbU8Diff(u8 a,u8 b){
++   return (a>b)?(u8)(a-b):(u8)(b-a);
++}
+ #define NUM_PLAYER_FRAMES 8
+ #define PLAYER_FRAME_TIME 8
+ 
+diff -ruN mb241_audit/gui.h mb242/gui.h
+--- mb241_audit/gui.h	2026-09-24 01:03:46.000000000 +0000
++++ mb242/gui.h	2026-09-25 04:54:46.840332860 +0000
+@@ -345,7 +345,7 @@
+                }
+                /* Online is always four active bombers. Room owns human seats;
+                   every other seat is a replaceable CPU. */
+-               for(u8 i=0;i<4;i++) SetSlot(i,(uzenet_network_mask&(u8)(1u<<i))?0:1);
++               playerslots=UzeNetSlotsFromMask(uzenet_network_mask);
+                guistate = GSETUPMENU;
+             }else{
+                guistate = GMAINMENU;
+diff -ruN mb241_audit/input.h mb242/input.h
+--- mb241_audit/input.h	2026-09-23 07:29:23.000000000 +0000
++++ mb242/input.h	2026-09-25 04:54:46.840427195 +0000
+@@ -104,10 +104,11 @@
+          authoritative network mask consume them; CPU slots remain available
+          to BotFrameTick(), and any accidental non-network MAN slot is neutral. */
+       u8 rp=0;
+-      for(u8 slot=0;slot<MAX_PLAYERS;slot++){
++      u8 nm=uzenet_network_mask;
++      for(u8 slot=0;slot<MAX_PLAYERS;slot++,nm>>=1){
+          u8 type=(playerslots>>(slot<<1))&3;
+          if(type==2) continue;
+-         if(uzenet_network_mask & (u8)(1u<<slot))
++         if(nm&1U)
+             padstate[rp]=UzeNetUnpackPad(uzenet_frame_pad[slot]);
+          else if(type==0)
+             padstate[rp]=0;
+diff -ruN mb241_audit/logic.h mb242/logic.h
+--- mb241_audit/logic.h	2026-09-25 04:36:25.000000000 +0000
++++ mb242/logic.h	2026-09-25 04:54:46.842332663 +0000
+@@ -3606,11 +3606,14 @@
+    u8 dist;
+    u8 t;
+ 
+-   if(abs(bx-px) < 2 && abs(by-py) < 2)
++   u8 dx=MbU8Diff(bx,px);
++   u8 dy=MbU8Diff(by,py);
++
++   if(dx < 2 && dy < 2)
+       return true;
+ 
+-   if(abs(bx-px) < 2){
+-      dist = abs(by-py);
++   if(dx < 2){
++      dist = dy;
+       if(dist > range)
+          return false;
+ 
+@@ -3630,8 +3633,8 @@
+       return true;
+    }
+ 
+-   if(abs(by-py) < 2){
+-      dist = abs(bx-px);
++   if(dy < 2){
++      dist = dx;
+       if(dist > range)
+          return false;
+ 
+@@ -3663,7 +3666,7 @@
+          continue;
+ 
+       if(BombHasLineToPlayer(i,p)){
+-         u8 dist = (u8)(abs(bomb_x[i]-player_x[p])+abs(bomb_y[i]-player_y[p]));
++         u8 dist = (u8)(MbU8Diff(bomb_x[i],player_x[p])+MbU8Diff(bomb_y[i],player_y[p]));
+          if(dist < closestdist){
+             closestdist = dist;
+             closest = i;
+@@ -3768,7 +3771,7 @@
+       if(bomb_state[i] & (MOVE|THROWN|EXPLODE|CARRIED))
+          continue;
+ 
+-      if(abs(bomb_x[i]-player_x[p]) < 2 && abs(bomb_y[i]-player_y[p]) < 2){//standing on the bomb
++      if(MbU8Diff(bomb_x[i],player_x[p]) < 2 && MbU8Diff(bomb_y[i],player_y[p]) < 2){//standing on the bomb
+          SetMapTile(bomb_x[i],bomb_y[i],FLOOR_START);
+          bomb_state[i] = CARRIED | dir;
+          bomb_offset[i] = p; /* carrier player */
+@@ -3969,183 +3972,81 @@
+ 
+ 
+ 
+-   bool u,d,l,r;
+-   u=d=l=r=true;
+-   bool tip = false;
+-   
++   /* One shared ray body replaces four near-identical U/D/L/R copies.  The
++      inner direction order remains UP,DOWN,LEFT,RIGHT for every distance, so
++      block destruction, prand() use, overlap drawing, and network-deterministic
++      gameplay happen in exactly the same order as before. */
++   u8 active=(UP|DOWN|LEFT|RIGHT);
++
+    fframe *= 28;
+ 
+    for(u8 i=2;i<=range;i+=2){
+-   if(i == range)
+-      tip = true;
+-
+-      if(i > (u8)(y-ARENA_START_Y))
+-         u = false;
+-      if((u8)(y+i) > ARENA_END_Y)
+-         d = false;
+-      if(i > (u8)(x-ARENA_START_X))
+-         l = false;
+-      if((u8)(x+i) > ARENA_END_X)
+-         r = false;
+-      
+-	  if(u){
+-         t = GetMapTile(x,y-i);
+-      if(IsSolidForFire(t)){
+-#if MAP == 15
+-            if(!end && IsWall(t) && !(bomb_throw_mid[b]&UP)){
+-               bomb_throw_mid[b]|=UP;
+-               Map14TryPushRock(x,y-i,UP);
+-            }
+-#endif
+-            if(!end){
+-		       if(IsBlock(t)){
+-                  SetMapTile(x,y-i,(BLOCK_START+4)+(bframe<<2));
+-		       }
+-		//	   else if(IsBomb(t))
+-		//	      TriggerBomb(x,y-i);
+-		    //   else
+-		      //    SetMapTile(x,y-i,FIRE_START);
+-		    }
+-		    else if(IsBlock(t))
+-		       DestroyBlock(x,y-i);//SetMapTile(x,y-i,0);
+-		
+-			
+-            u = false;
+-	     }
+-		 else{//not solid
+-            if(end)
+-		       RestoreMapTile(x,y-i);//DestroyBlock(x,y-i);
+-            else if(IsCenterFire(t)){
+-
+-			}
+-			else if(IsHorizontalFire(t))
+-			   SetMapTile(x,y-i,FIRE_CENTER+((fframe)*28));
+-			else if(!tip)
+-		       SetMapTile(x,y-i,FIRE_VERT+(fframe/**28*/));
+-            else if(t < FIRE_START || t > FIRE_END || IsTipFire(t))//don't draw a tip over another explosion(looks bad)
+-			   SetMapTile(x,y-i,FIRE_TOP_TIP+(fframe/**28*/));
+-		 }
+-	  }
++      bool tip=(i==range);
++      for(u8 dir=UP;dir<=RIGHT;dir<<=1){
++         if(!(active&dir))
++            continue;
+ 
+-	  if(d){
+-         t = GetMapTile(x,y+i);
+-         if(IsSolidForFire(t)){
+-#if MAP == 15
+-            if(!end && IsWall(t) && !(bomb_throw_mid[b]&DOWN)){
+-               bomb_throw_mid[b]|=DOWN;
+-               Map14TryPushRock(x,y+i,DOWN);
++         u8 tx=x,ty=y;
++         u8 linebase,tipbase;
++         bool vertical=(dir&(UP|DOWN))!=0;
++
++         if(vertical){
++            linebase=FIRE_VERT;
++            if(dir&UP){
++               if(i>(u8)(y-ARENA_START_Y)){ active&=(u8)~dir; continue; }
++               ty=(u8)(y-i);
++               tipbase=FIRE_TOP_TIP;
++            }else{
++               if((u8)(y+i)>ARENA_END_Y){ active&=(u8)~dir; continue; }
++               ty=(u8)(y+i);
++               tipbase=FIRE_BOTTOM_TIP;
+             }
+-#endif
+-            if(!end){
+-		       if(IsBlock(t)){
+-                  SetMapTile(x,y+i,(BLOCK_START+4)+(bframe<<2));
+-		       }
+-//			   else if(IsBomb(t))
+-//			      TriggerBomb(x,y+i);
+-		    //   else
+-		      //    SetMapTile(x,y-i,FIRE_START);
+-		    }
+-		    else if(IsBlock(t))
+-		       DestroyBlock(x,y+i);//SetMapTile(x,y+i,0);
+-		
+-			
+-            d = false;
+-	     }
+-		 else{
+-            if(end)
+-		       RestoreMapTile(x,y+i);//DestroyBlock(x,y+i);
+-            else if(IsCenterFire(t)){
+-
+-			}
+-            else if(IsHorizontalFire(t))
+-			   SetMapTile(x,y+i,FIRE_CENTER+((fframe)*28));
+-            else if(!tip)
+-		       SetMapTile(x,y+i,FIRE_VERT+(fframe/**28*/));
+-            else if(t < FIRE_START || t > FIRE_END || IsTipFire(t))
+-			   SetMapTile(x,y+i,FIRE_BOTTOM_TIP+(fframe/**28*/));
+-		 }
+-	  }
+-
+-	  if(l){
+-         t = GetMapTile(x-i,y);
+-         if(IsSolidForFire(t)){
+-#if MAP == 15
+-            if(!end && IsWall(t) && !(bomb_throw_mid[b]&LEFT)){
+-               bomb_throw_mid[b]|=LEFT;
+-               Map14TryPushRock(x-i,y,LEFT);
++         }else{
++            linebase=FIRE_HORZ;
++            if(dir&LEFT){
++               if(i>(u8)(x-ARENA_START_X)){ active&=(u8)~dir; continue; }
++               tx=(u8)(x-i);
++               tipbase=FIRE_LEFT_TIP;
++            }else{
++               if((u8)(x+i)>ARENA_END_X){ active&=(u8)~dir; continue; }
++               tx=(u8)(x+i);
++               tipbase=FIRE_RIGHT_TIP;
+             }
+-#endif
+-            if(!end){
+-		       if(IsBlock(t)){
+-                  SetMapTile(x-i,y,(BLOCK_START+4)+(bframe<<2));
+-		       }
+-//			   else if(IsBomb(t))
+-//			      TriggerBomb(x-i,y);
+-		    //   else
+-		      //    SetMapTile(x,y-i,FIRE_START);
+-		    }
+-		    else if(IsBlock(t))
+-		       DestroyBlock(x-i,y);//SetMapTile(x-i,y,0);
+-		
+-
+-            l = false;
+-	     }			
+-		 else{
+-            if(end)
+-		       RestoreMapTile(x-i,y);//DestroyBlock(x-i,y);
+-            else if(IsCenterFire(t)){
+-
+-			}
+-            else if(IsVerticalFire(t))
+-			   SetMapTile(x-i,y,FIRE_CENTER+((fframe)*28));
+-            else if(!tip)
+-		       SetMapTile(x-i,y,FIRE_HORZ+(fframe/**28*/));
+-            else if(t < FIRE_START || t > FIRE_END || IsTipFire(t))
+-			   SetMapTile(x-i,y,FIRE_LEFT_TIP+(fframe/**28*/));
+-		 }
+-	  }
++         }
+ 
+-	  if(r){
+-         t = GetMapTile(x+i,y);
++         t=GetMapTile(tx,ty);
+          if(IsSolidForFire(t)){
+ #if MAP == 15
+-            if(!end && IsWall(t) && !(bomb_throw_mid[b]&RIGHT)){
+-               bomb_throw_mid[b]|=RIGHT;
+-               Map14TryPushRock(x+i,y,RIGHT);
++            if(!end && IsWall(t) && !(bomb_throw_mid[b]&dir)){
++               bomb_throw_mid[b]|=dir;
++               Map14TryPushRock(tx,ty,dir);
+             }
+ #endif
+             if(!end){
+-		       if(IsBlock(t)){
+-                  SetMapTile(x+i,y,(BLOCK_START+4)+(bframe<<2));
+-		       }
+-//			   else if(IsBomb(t))
+-//			      TriggerBomb(x+i,y);
+-		    //   else
+-		      //    SetMapTile(x,y-i,FIRE_START);
+-		    }
+-		    else if(IsBlock(t))
+-		       DestroyBlock(x+i,y);//SetMapTile(x+i,y,0);
+-		
+-			
+-            r = false;
+-	     }
+-		 else{
+-            if(end)
+-		       RestoreMapTile(x+i,y);//DestroyBlock(x+i,y);
+-            else if(IsCenterFire(t)){
++               if(IsBlock(t))
++                  SetMapTile(tx,ty,(BLOCK_START+4)+(bframe<<2));
++            }else if(IsBlock(t))
++               DestroyBlock(tx,ty);
+ 
+-			}
+-            else if(IsVerticalFire(t))
+-			   SetMapTile(x+i,y,FIRE_CENTER+((fframe)*28));
+-            else if(!tip)
+-		       SetMapTile(x+i,y,FIRE_HORZ+(fframe/**28*/));
+-            else if(t < FIRE_START || t > FIRE_END || IsTipFire(t))
+-			   SetMapTile(x+i,y,FIRE_RIGHT_TIP+(fframe/**28*/));
++            active&=(u8)~dir;
++            continue;
+          }
+-	  }
+-
+-
+ 
++         if(end)
++            RestoreMapTile(tx,ty);
++         else if(IsCenterFire(t)){
++         }
++         else if(vertical ? IsHorizontalFire(t) : IsVerticalFire(t))
++            /* Preserve the historical overlap expression byte-for-byte in
++               meaning; this pass is code compaction, not a fire-art change. */
++            SetMapTile(tx,ty,FIRE_CENTER+((fframe)*28));
++         else if(!tip)
++            SetMapTile(tx,ty,linebase+fframe);
++         else if(t<FIRE_START || t>FIRE_END || IsTipFire(t))
++            SetMapTile(tx,ty,tipbase+fframe);
++      }
++      if(!active)
++         break;
+    }
+ 
+ }
+@@ -5046,7 +4947,7 @@
+       SetMapTile(ARENA_START_X+(block_x*2),ARENA_START_Y+(block_y*2),WALL_START);
+ 
+       for(u8 i=0;i<MAX_PLAYERS;i++)
+-	     if(!(player_state[i] == DYING) && !(player_attrb2[i] & GHOST) && abs(player_x[i]-(ARENA_START_X+(block_x*2))) < 2 && abs(player_y[i]-(ARENA_START_Y+(block_y*2))) < 2)
++	     if(!(player_state[i] == DYING) && !(player_attrb2[i] & GHOST) && MbU8Diff(player_x[i],(u8)(ARENA_START_X+(block_x*2))) < 2 && MbU8Diff(player_y[i],(u8)(ARENA_START_Y+(block_y*2))) < 2)
+ 		    KillPlayer(i);
+    }
+ 
+@@ -5267,7 +5168,7 @@
+                for(u8 k=0;k<MAX_PLAYERS;k++){
+                   if(player_x[k] == 255 || player_state[k] == DYING || (player_attrb2[k] & GHOST))
+                      continue;
+-                  if(abs(bomb_x[i]-player_x[k]) < 2 && abs(bomb_y[i]-player_y[k]) < 2){
++                  if(MbU8Diff(bomb_x[i],player_x[k]) < 2 && MbU8Diff(bomb_y[i],player_y[k]) < 2){
+                      StunPlayer(k);
+                   }
+                }
+diff -ruN mb241_audit/tools/validate_pass225_multilocal_device_masks.py mb242/tools/validate_pass225_multilocal_device_masks.py
+--- mb241_audit/tools/validate_pass225_multilocal_device_masks.py	2026-09-23 04:44:55.000000000 +0000
++++ mb242/tools/validate_pass225_multilocal_device_masks.py	2026-09-25 04:55:32.144360159 +0000
+@@ -10,14 +10,13 @@
+ assert 'UzeNetConnect(u8 local_count)' in u
+ assert 'u8 uzenet_frame_pad[4];' in u
+ assert 'UnPut(UN_CMD_PAD_DATA);' in u
+-assert 'for(u8 slot=0;slot<4;slot++)' in u
+-assert 'uzenet_local_mask & (u8)(1u<<slot)' in u
++assert 'for(u8 slot=0;slot<4;slot++,lm>>=1)' in u
++assert 'u8 lm=uzenet_local_mask;' in u and 'if(lm&1U)' in u
+ assert 'if(++rx_pos==5)' in u
+-assert 'playerslots=0x55U' in u
+-assert 'uzenet_network_mask&(u8)(1u<<i)' in u
++assert 'UzeNetSlotsFromMask' in u and 'playerslots=UzeNetSlotsFromMask(uzenet_network_mask);' in u
+ assert 'UzeNetLocalPlayersMenu' in g and 'maxlocals=DetectMultitap()?4:2' in g
+ assert 'if(!uzenet_active)' in g
+-assert 'uzenet_network_mask & (u8)(1u<<slot)' in i
++assert 'u8 nm=uzenet_network_mask;' in i and 'if(nm&1U)' in i
+ assert 'uzenet_frame_pad[slot]' in i
+ assert '#define MB_RESUME_VER  9U' in b and 'net_local_mask' in b
+ assert 'resume_net_local_mask' in e
+diff -ruN mb241_audit/tools/validate_pass227_completion_latejoin_fourscore.py mb242/tools/validate_pass227_completion_latejoin_fourscore.py
+--- mb241_audit/tools/validate_pass227_completion_latejoin_fourscore.py	2026-09-23 04:52:39.000000000 +0000
++++ mb242/tools/validate_pass227_completion_latejoin_fourscore.py	2026-09-25 04:55:38.996469671 +0000
+@@ -16,7 +16,7 @@
+ assert 'uzenet_room_state_ready' not in g and 'StartMapChoice(agreed,1)' in g
+ # Fixed-four gameplay parser remains unchanged by joins/local-player count.
+ assert 'u8 uzenet_frame_pad[4];' in u and 'if(++rx_pos==5)' in u
+-assert 'UnPut(UN_CMD_PAD_DATA);' in u and 'for(u8 slot=0;slot<4;slot++)' in u
++assert 'UnPut(UN_CMD_PAD_DATA);' in u and 'for(u8 slot=0;slot<4;slot++,lm>>=1)' in u
+ assert 'pad_fifo' not in u and 'frame_fifo' not in u and 'history[' not in u
+ # NES Four Score: P1/P3/$10 on port 1 and P2/P4/$20 on port 2.
+ assert 'for(u8 i=0;i<24;i++)' in i
+diff -ruN mb241_audit/tools/validate_pass242_code_compaction.py mb242/tools/validate_pass242_code_compaction.py
+--- mb241_audit/tools/validate_pass242_code_compaction.py	1970-01-01 00:00:00.000000000 +0000
++++ mb242/tools/validate_pass242_code_compaction.py	2026-09-25 04:56:12.542798677 +0000
+@@ -0,0 +1,91 @@
++#!/usr/bin/env python3
++from pathlib import Path
++R=Path(__file__).resolve().parents[1]
++g=(R/'gamedefines.h').read_text(); b=(R/'bot.h').read_text(); l=(R/'logic.h').read_text()
++u=(R/'uzenet.h').read_text(); i=(R/'input.h').read_text(); gui=(R/'gui.h').read_text()
++assert 'static inline u8 MbU8Diff' in g
++assert 'BotDiff(' not in b and 'MbU8Diff(' in b
++# Explosion work must be one shared body, visited in the original U,D,L,R order.
++e=l[l.index('void ExplodeBomb'):l.index('bool IsGhost')]
++assert 'bool u,d,l,r' not in e
++assert 'for(u8 dir=UP;dir<=RIGHT;dir<<=1)' in e
++assert 'u8 active=(UP|DOWN|LEFT|RIGHT);' in e
++assert e.count('IsSolidForFire(t)')==1
++assert e.count('DestroyBlock(tx,ty)')==1
++assert e.count('SetMapTile(tx,ty,(BLOCK_START+4)+(bframe<<2))')==1
++assert 'Map14TryPushRock(tx,ty,dir)' in e
++# Network seat expansion no longer uses four variable shifts/read-modify-writes.
++assert 'UzeNetSlotsFromMask' in u
++assert 'playerslots=UzeNetSlotsFromMask(uzenet_network_mask);' in u
++assert 'playerslots=UzeNetSlotsFromMask(uzenet_network_mask);' in gui
++assert 'u8 lm=uzenet_local_mask;' in u and 'if(lm&1U)' in u
++assert 'u8 nm=uzenet_network_mask;' in i and 'if(nm&1U)' in i
++print('PASS pass242: shared explosion ray body, 8-bit geometry differences, compact UzeNet seat masks')
++
++# Exhaustive semantics of the two arithmetic compactions.
++def d8(a,b): return a-b if a>b else b-a
++for a in range(256):
++    for bb in range(256):
++        assert d8(a,bb)==abs(a-bb)
++def slots_ref(m):
++    v=0x55
++    for n in range(4):
++        if m&(1<<n): v &= ~(3<<(n*2))
++    return v&0xff
++def slots_new(m):
++    m &= 0x0f
++    m=(m|(m<<2))&0x33
++    m=(m|(m<<1))&0x55
++    return 0x55 & (~m&0xff)
++for m in range(16): assert slots_new(m)==slots_ref(m)
++# Reference ordering for explosion rays: at each radius U,D,L,R, with a ray
++# disappearing only after its first solid cell.  The compact loop must preserve
++# that sequence because DestroyBlock() advances the shared PRNG.
++UP,DOWN,LEFT,RIGHT=1,2,4,8
++def old_order(x,y,rng,solid):
++    active={UP:1,DOWN:1,LEFT:1,RIGHT:1}; out=[]
++    for dist in range(2,rng+1,2):
++        if dist>y-2: active[UP]=0
++        if y+dist>23: active[DOWN]=0
++        if dist>x: active[LEFT]=0
++        if x+dist>29: active[RIGHT]=0
++        for d in (UP,DOWN,LEFT,RIGHT):
++            if not active[d]: continue
++            q=(x,y-dist) if d==UP else (x,y+dist) if d==DOWN else (x-dist,y) if d==LEFT else (x+dist,y)
++            out.append((dist,d,q,dist==rng))
++            if solid.get((d,dist),0): active[d]=0
++    return out
++def compact_order(x,y,rng,solid):
++    active=UP|DOWN|LEFT|RIGHT; out=[]
++    for dist in range(2,rng+1,2):
++        d=UP
++        while d<=RIGHT:
++            if active&d:
++                if d==UP:
++                    if dist>y-2: active&=~d; d<<=1; continue
++                    q=(x,y-dist)
++                elif d==DOWN:
++                    if y+dist>23: active&=~d; d<<=1; continue
++                    q=(x,y+dist)
++                elif d==LEFT:
++                    if dist>x: active&=~d; d<<=1; continue
++                    q=(x-dist,y)
++                else:
++                    if x+dist>29: active&=~d; d<<=1; continue
++                    q=(x+dist,y)
++                out.append((dist,d,q,dist==rng))
++                if solid.get((d,dist),0): active&=~d
++            d<<=1
++        if not active: break
++    return out
++for x in range(0,30,2):
++  for y in range(2,24,2):
++    for rng in range(2,28,2):
++      # deterministic representative stop distance for each ray, including no stop
++      for salt in range(5):
++        solid={}
++        for n,d in enumerate((UP,DOWN,LEFT,RIGHT)):
++          k=((x+y+rng+salt+n*3)//2)%(rng//2+1)
++          if k: solid[(d,k*2)]=1
++        assert compact_order(x,y,rng,solid)==old_order(x,y,rng,solid)
++print('PASS pass242 semantic equivalence: u8 diff, seat expansion, and explosion ray order')
+diff -ruN mb241_audit/uzenet.h mb242/uzenet.h
+--- mb241_audit/uzenet.h	2026-09-23 15:35:58.000000000 +0000
++++ mb242/uzenet.h	2026-09-25 04:54:46.840152987 +0000
+@@ -54,6 +54,16 @@
+ static void UnPut(u8 b){ while(!UartWriteChar(b)) WaitVsync(1); }
+ static int16_t UnGet(void){ return UartUnreadCount() ? (int16_t)UartReadChar() : -1; }
+ 
++/* Expand network seats 0..3 into playerslots' two-bit fields.  A network seat
++   is MAN=00; every unclaimed seat is CPU=01.  The two SWAR spreads replace
++   four variable shifts and four read/modify/writes. */
++static inline u8 UzeNetSlotsFromMask(u8 m){
++   m&=0x0fU;
++   m=(u8)((m|(m<<2))&0x33U);
++   m=(u8)((m|(m<<1))&0x55U);
++   return (u8)(0x55U&~m);
++}
++
+ /* Scan, do not assume byte alignment. Repeated !M beacons let a freshly
+    started AVR discard stale UART bytes and rediscover both human membership
+    and the seats physically owned by this certificate/device. */
+@@ -126,9 +136,7 @@
+    gameoptions=r[5]; playerteams=r[7]; cpu_difficulty=r[8];
+    /* Online MegaBomber is always four active bombers. Human ownership comes
+       from Room; every unclaimed seat is a replaceable deterministic CPU. */
+-   playerslots=0x55U; /* four CPU slots: 01 01 01 01 */
+-   for(u8 i=0;i<4;i++) if(uzenet_network_mask&(u8)(1u<<i))
+-      playerslots &= (u8)~(3u<<(i<<1));
++   playerslots=UzeNetSlotsFromMask(uzenet_network_mask);
+    if(out_map) *out_map=r[9];
+    /* Stop STATE repetition on this ROM. GAME_HANDOFF deliberately clears the
+       server-side ACK so a freshly flashed child can rediscover the same state. */
+@@ -246,10 +254,11 @@
+ 
+    MbReadControllers();
+    u8 li=0;
++   u8 lm=uzenet_local_mask;
+    UnPut(UN_CMD_PAD_DATA);
+-   for(u8 slot=0;slot<4;slot++){
++   for(u8 slot=0;slot<4;slot++,lm>>=1){
+       u8 p=0;
+-      if(uzenet_local_mask & (u8)(1u<<slot)) p=MbReadPackedPad(li++);
++      if(lm&1U) p=MbReadPackedPad(li++);
+       UnPut(p);
+    }
+ 

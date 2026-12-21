@@ -1,0 +1,33 @@
+diff -ruN '--exclude=PASS198_BUILD_FIX.txt' /mnt/data/mb197_orig/MegaBomber/gui.h /mnt/data/mb197_fix/MegaBomber/gui.h
+--- /mnt/data/mb197_orig/MegaBomber/gui.h	2026-09-21 15:06:14.000000000 +0000
++++ /mnt/data/mb197_fix/MegaBomber/gui.h	2026-09-21 22:10:45.087376314 +0000
+@@ -412,8 +412,6 @@
+       else if(BDown(0)){
+          EX_SFX(MB_SFX_BACK);
+          guistate = GMAINMENU;
+-         for(u8 i=0;i<MAX_PLAYERS;i++)
+-            botgoal[i] = (ptype[i] == 1);
+          WaitVsync(1);
+          FadeOut(1,true);
+          SetTileTable(MapTiles);
+diff -ruN '--exclude=PASS198_BUILD_FIX.txt' /mnt/data/mb197_orig/MegaBomber/tools/validate_fixed_budget_ai.py /mnt/data/mb197_fix/MegaBomber/tools/validate_fixed_budget_ai.py
+--- /mnt/data/mb197_orig/MegaBomber/tools/validate_fixed_budget_ai.py	2026-09-21 21:54:29.000000000 +0000
++++ /mnt/data/mb197_fix/MegaBomber/tools/validate_fixed_budget_ai.py	2026-09-21 22:10:45.087696224 +0000
+@@ -9,6 +9,9 @@
+ gdefs = (ROOT / "gamedefines.h").read_text()
+ logic = (ROOT / "logic.h").read_text()
+ layout = (ROOT / "arena_layout.h").read_text()
++gui = (ROOT / "gui.h").read_text()
++engine = (ROOT / "engine.h").read_text()
++
+ 
+ checks = {
+     "double 1-bit danger field": "u8 bot_danger[2][ARENA_BIT_BYTES]" in gdefs,
+@@ -58,6 +61,7 @@
+     "landed/stopped bombs queue danger work": logic.count("BotDangerQueueBomb(i);") >= 4,
+     "load compacts CPU slots into low mask bits": "bot_mask |= (u8)(1u<<numplayers)" in logic,
+     "legacy BFS fields removed": all(x not in gdefs for x in ("bot_visit", "bot_first", "bot_target", "botgoal", "bot_think_cooldown")),
++    "legacy AI references absent from live UI/engine": all(x not in (gui + engine + input_h + logic) for x in ("bot_visit", "bot_first", "bot_target", "botgoal", "bot_think_cooldown")),
+     "legacy BotFillPad removed": "BotFillPad" not in bot and "BotFillPad" not in input_h,
+     "1-bit arena size macro": "#define ARENA_BIT_BYTES ((ARENA_CELLS+7)/8)" in layout,
+     "phased bomb capacity is four slots per root": "BotCountBombQuarter(p,root);" in bot and "root<<2" in bot,

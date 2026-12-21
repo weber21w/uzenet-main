@@ -1,0 +1,50 @@
+{
+  "build": 6,
+  "version": "Quest gameplay development build 6",
+  "status": "local development; not published",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "a89d19bbd07d25e9aea38c91b27bb94c2e53aa941b45a0da83d8a6e0b0d54171",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 60010,
+    "flash_free": 1430,
+    "sram": 3648,
+    "stack_reserve": 448,
+    "assets": 346598,
+    "package_bytes": 408578,
+    "sha256": "a89d19bbd07d25e9aea38c91b27bb94c2e53aa941b45a0da83d8a6e0b0d54171"
+  },
+  "flash_saved_bytes": 1032,
+  "implemented": [
+    "Shared stone collision, destruction and black-ball consumption for rooms 1-9 through 1-13",
+    "Flash-resident map, collision and hole lookup tables",
+    "Shared patrol initialization from flash-resident position and direction data"
+  ],
+  "limitations": [
+    "Gameplay scope remains build 5: route ends at room 1-13",
+    "Remaining Level 1 rooms, boss, completion flow and saving unfinished",
+    "Original-game fidelity and VS gaps remain in GAMEPLAY_CHECKLIST.md"
+  ],
+  "validation_directory": "build/room-consolidation-validation",
+  "hardware_tested": false,
+  "validation": {
+    "trace_comparison": {
+      "passed": true,
+      "snapshots": 1079,
+      "identical_bytes": 13485342,
+      "trace_sha256": "a6ebdccf8c626aaa65517ee51030d0b4c23d9fcc0bdf138375ea5d6dac2c0d41",
+      "scope": "same controller fixtures and assets; scene, sprite descriptors, tile IDs, palettes and packed pixels identical"
+    },
+    "sanitizers": "AddressSanitizer and UndefinedBehaviorSanitizer",
+    "host_pixel_comparisons": 24860160,
+    "pixel_mismatches": 0,
+    "quest_avr_pixels": 230400,
+    "quest_missed_fields": 0,
+    "quest_worst_prepare_cycles": 198828,
+    "quest_stack_guard_bytes": 225,
+    "paired_vs_states": 961,
+    "paired_vs_missed_play_frames": 0,
+    "paired_vs_audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+    "aliases_verified": true
+  }
+}

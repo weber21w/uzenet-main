@@ -1,0 +1,9 @@
+MegaBomber pass 10 - stable level-select preload
+
+- Based on pass 8 (last pre-selector baseline).
+- WINNER label moved up one tile.
+- All PREVIEWn.DAT files are read from SD once at EngineInit and cached in SPI RAM slots at 0x2000 + n*0x400.
+- Level selection itself performs no SD/FAT operations. It only copies the selected preview from SPI RAM to ram_tiles[].
+- MUSIC.DAT loader now initializes SPI RAM before mounting/opening FAT and explicitly deselects the other SPI device before every SD/SPI-RAM phase.
+- previewstream.o is linked after main.o to minimize disturbance to the established pass-8 link/layout.
+- RAM_TILES_COUNT remains 36.

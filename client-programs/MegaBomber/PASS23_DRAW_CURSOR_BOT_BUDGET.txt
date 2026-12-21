@@ -1,0 +1,24 @@
+MegaBomber pass23 - draw result, cursor cleanup, bot frame-cost reduction
+
+Result screen
+- A zero-survivor round is now detected as a draw.
+- DRAW flashes for every participating player in the same result-label area used by WINNER.
+- Added only D and A to the existing W/I/N/E/R ROM result font; winnerfont.png remains the editable source.
+
+Menu cursor
+- DrawCursor() is a 2x2 map tile, but BlankCursor() previously cleared only the top-left row span supplied by callers.
+- BlankCursor() now clears the extra lower row, eliminating remnants at CPU/BLOCK and player/team cursor boundaries.
+
+Bot CPU work
+- Ordinary movement target selection no longer runs a 15x11 arena BFS every time a bot reaches a logical cell.
+- It now scores four first moves plus one step of lookahead: at most 20 target-cell evaluations.
+- Safety-critical bomb escape keeps BFS, but now stops on the first safe BFS depth instead of searching all 10 depths.
+- Escape layer scans are clipped to the reachable depth-radius box instead of scanning all 165 cells at every depth.
+- Packed BFS layer advancement transforms four 2-bit states per byte, replacing the old 165-cell state transition loop.
+- Low-probability bomb decisions perform their random rejection before paying for an escape BFS.
+- Danger/bomb safety rules themselves are unchanged.
+
+Validation
+- MAP=0..3 host syntax validation passes.
+- PNG graphics regeneration/source audit passes.
+- Chain-reaction bot validation passes.

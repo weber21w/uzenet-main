@@ -1,0 +1,1223 @@
+COMPLETED: entire SFA2 AVR runtime uses optimized assembly.
+No C runtime inputs remain. main.c and game.c are compile-only ABI checks.
+
+CURRENT VERIFIED CHECKPOINT
+build/assembly/fighter-runtime/SFA2.uze
+{
+  "status": "complete",
+  "checkpoint_passed": true,
+  "entire_game_assembly": true,
+  "artifact": "SFA2.uze",
+  "sha256": "2b3bad55c8a304b35095db57b51b6a221e698e57d58590a3fd7d59ef0414ab24",
+  "code_sha256": "7022980fb2fdb5b33c97990b2570a58154b2085749248426d039399de618998e",
+  "completed": [
+    "Stripped custom assembly kernel",
+    "Assembly haptics, table cache and UART adapters",
+    "Assembly audio producers and event scheduler",
+    "Assembly UzeNet orchestration",
+    "Assembly interruptible SD transport",
+    "Complete hand-written read-only FAT16/FAT32 module",
+    "Assembly command routing for Birdie, Akuma, Zangief and Dan",
+    "Regenerated final resident movie sectors",
+    "Assembly startup, all boot/fighter/stage/music/dialogue loading, loading bar and scene key",
+    "Assembly intro playback, packet/resident streaming and scanout publication",
+    "Assembly input capture with complete-pair head publication",
+    "Assembly frame snapshot, palette/window/parallax, effects/menu helpers and HUD drawing",
+    "Assembly actor priority, pose descriptors/bounds/clipping and dirty histories",
+    "Assembly front publication, pointer scan rows and time-window predicate",
+    "Assembly foreground batch/game/network/audio scheduling with complete-pair tail publication",
+    "Assembly native error text, load failures, network setup/name cards/cancel/timeout",
+    "Assembly asset-transition orchestration and persistent main loop",
+    "Assembly main-owned SRAM definitions, exact initializers and debugger aliases; no linked main.c",
+    "Assembly game-owned SRAM, all tracker aliases and canonical314-byte/48-range state table",
+    "Assembly lifecycle/menu/round resets, fighter selection and native game getters",
+    "Assembly voice arbitration/cues, state entry and super-pause tests",
+    "Assembly SPI presentation scripts with foreground scratch reuse",
+    "Explicit stripped-kernel data/BSS startup, verified with poisoned emulator SRAM",
+    "Assembly original/super motion parsers, independent RNG timeout sampling and meter-level/charge/circle/warp/chord helpers",
+    "Assembly original and retained14-roster move command recognition and routing",
+    "Exact32-byte original timeout table in flash, eliminating per-attempt SPI cache reads",
+    "Shared18-byte recognition frame, with unused standalone entry plumbing removed",
+    "Assembly sequence action/super/combat/projectile/interaction readers with unchanged SPI guards",
+    "Assembly move entry/finish, meter/air helpers, frame advancement, Head Press/teleports and projectile release",
+    "Exact interruptible reciprocal SourceX multiply, exhaustively matching every16-bit AVR C input",
+    "Assembly original normal/motion/air/reaction/projectile frame and impact readers, cancel tables and damage scaling",
+    "Assembly actor predicates, collision lift, sequence-current interpretation and actor shape selection",
+    "Assembly spark overlap/placement and normal/contact eligibility, reusing only disposable collision scratch",
+    "Corrected sequence fixture sparse archive identities and verified both slots against linked C and assembly",
+    "Assembly closed-form air initialization, reaction advance/bounce/animation and bounded lift fast path",
+    "Assembly normal/special/projectile Strike with exact guard, dizzy, meter, KO, recoil and contact state",
+    "Assembly two-pass melee impact/damage capture and subsequent trades",
+    "Assembly projectile motion/clash/contact resolution including Akuma and Dhalsim captured rules",
+    "Assembly buffered recovery/alpha counters/rolls and throw escapes",
+    "Assembly ordinary throws and complete throw-frame advance/release/tech damage",
+    "Assembly command-grab acquisition including alternate/range/fallback windows",
+    "Assembly public GamePose and idle script interpreter",
+    "Assembly TimeDecision, StepFighters and GameStep phase dispatch",
+    "Assembly GameTickPair pause/title/select/campaign progression and CPU scheduling",
+    "Assembly StepPrepare input sampling, prefight/timeout/KO/freeze and recovery/pushback phase",
+    "Assembly StepFinish animation/contact phase, camera/body separation and KO scheduling",
+    "Assembly complete StepFighter input and KO/fall/roll/air/super/motion/projectile phase",
+    "Assembly final SuperProfileAt reader and exhaustive bounded signed air-lift arithmetic",
+    "Removed game.c from runtime inputs; retained compile-only ABI checks",
+    "Removed compiler stack rewriting and shared GCC frame helpers from the default image",
+    "Full frozen-C GameStep replays with real parsers/handlers/physics/collisions and exact gameplay effects",
+    "Audited all53 own runtime assembly inputs and only five AVR arithmetic library members"
+  ],
+  "remaining_C_inputs": [],
+  "flash_bytes": 55778,
+  "flash_saved_vs_spi18": 5642,
+  "flash_saved_vs_disk": 5010,
+  "static_sram_bytes": 3856,
+  "minimum_stack_gap": 93,
+  "checks": [
+    "asm-compositor-checks.json",
+    "asset-loader-assembly-checks.json",
+    "audio-events-assembly-checks.json",
+    "audio-producer-assembly-checks.json",
+    "combat-damage-checks.json",
+    "combat-geometry-checks.json",
+    "combat-predicates-checks.json",
+    "combat-readers-checks.json",
+    "combat-support-fallback-build-checks.json",
+    "command-dispatch-assembly-checks.json",
+    "commands-engine-checks.json",
+    "commands-primitive-checks.json",
+    "compatibility-checks.json",
+    "dialogue-emulator-checks.json",
+    "ending-music-loop-checks.json",
+    "fat-file-assembly-checks.json",
+    "fat-mount-assembly-checks.json",
+    "fighter-fighter-checks.json",
+    "fighter-lift-checks.json",
+    "fmv-resident-checks.json",
+    "full-game-step-checks.json",
+    "game-core-assembly-checks.json",
+    "game-core-layout-checks.json",
+    "game-scheduler-fallback-build-checks.json",
+    "hit-melee-checks.json",
+    "hit-physics-checks.json",
+    "hit-projectiles-checks.json",
+    "hit-resolution-fallback-build-checks.json",
+    "hit-strike-checks.json",
+    "intro-natural-checks.json",
+    "intro-skip-checks.json",
+    "kernel-assembly-checks.json",
+    "link-layout-checks.json",
+    "main-abi-checks.json",
+    "main-assembly-checks.json",
+    "main-fallback-build-checks.json",
+    "network-game-checks.json",
+    "network-scanout-checks.json",
+    "network-session-assembly-checks.json",
+    "network-worst-case-checks.json",
+    "package-checks.json",
+    "presentation-assembly-checks.json",
+    "runtime-assembly-checks.json",
+    "scene-assembly-checks.json",
+    "scheduler-cpu-checks.json",
+    "scheduler-dispatch-checks.json",
+    "scheduler-menus-checks.json",
+    "sd-disk-assembly-checks.json",
+    "sequence-advance-checks.json",
+    "sequence-control-checks.json",
+    "sequence-fallback-build-checks.json",
+    "sequence-readers-checks.json",
+    "sequence-support-checks.json",
+    "simulation-finish-checks.json",
+    "simulation-prepare-checks.json",
+    "spi-17-foreground-audit.json",
+    "sram-init-checks.json",
+    "startup-reset-checks.json",
+    "step-fighter-fallback-build-checks.json",
+    "step-finish-fallback-build-checks.json",
+    "step-prepare-fallback-build-checks.json",
+    "table-cache-assembly-checks.json",
+    "three-mixer-checks.json",
+    "throw-advance-checks.json",
+    "throw-command-checks.json",
+    "throw-ordinary-checks.json",
+    "throw-pose-checks.json",
+    "throw-recovery-checks.json",
+    "throw-resolution-fallback-build-checks.json",
+    "transport-assembly-checks.json",
+    "voice-event-avr-checks.json"
+  ],
+  "evidence_sha256": {
+    "asm-compositor-checks.json": "4010302b8134cc0b6795866110efa8932b4a93efa8a94accbd8148b9cf7fc9ee",
+    "asset-loader-assembly-checks.json": "827848c9467f0de05f03622e34e78d983cef146be5cc285d57f578d533718350",
+    "audio-events-assembly-checks.json": "8f069e3eab068e6c28f8ab439a0607d8a42c7f156f4c2079be3a4c37d8ec03da",
+    "audio-producer-assembly-checks.json": "18cbf3377fced4882e53bae819305c8fb6bb53a0223c480af5ea2d774a2d74f5",
+    "combat-damage-checks.json": "d5f5106d1cb764fbebca3df8ea30b7ca0c5d68c8d1678df6ec26c0fc58e758d7",
+    "combat-geometry-checks.json": "70b7f72ebe1ee322eca9cdaf72cb3b749c6bd82d4d6c1cd467fceb3d091be953",
+    "combat-predicates-checks.json": "6b47ba4cb98b41fbf1470facc6b98f9632dd99c2565e0a707ff1da23f89daaf0",
+    "combat-readers-checks.json": "0102a0a5fc8a7703364caf1cd478bc945dbec04871f33eb4996e74aa28782fe8",
+    "combat-support-fallback-build-checks.json": "980a3127bf5328f115003a8fca2a82c6febf77f3478c77e0b0fe50fe50f2102f",
+    "command-dispatch-assembly-checks.json": "2c57b717a37e68c7ef5ea78080f8b95c3070992c1b636e66a344f11bbcb2491a",
+    "commands-engine-checks.json": "894b9ca3842f201ea44a0e082c810c82eba152579d24bf26c3851f47874fd653",
+    "commands-primitive-checks.json": "84b9165bff4a0828d48c50e47b33dda1001c4736fd7c29ee2083f9c92f652e23",
+    "compatibility-checks.json": "c36f2767e3dceed86bd9552d3e5e95122d53fca1db7694424dd47bbf1296ccf8",
+    "dialogue-emulator-checks.json": "11de2b31e89e777f811ab4450e5b60bbaa627e645557a6b44033d8f164cce2de",
+    "ending-music-loop-checks.json": "7a91f89daf673511344f64f9ee26931ebb289f258ed75caf8ea5927d0b484e9a",
+    "fat-file-assembly-checks.json": "bca8fa2f62af35937e935b3aa17d4c4d11bbdc3ea35efd761b6c532c874b2615",
+    "fat-mount-assembly-checks.json": "269834b0ab32a0d626533fd2b22bfcb4cfa4543c974d97f0fd9a797c8826960c",
+    "fighter-fighter-checks.json": "73b1c671aa6fbbdc67323a76c728eb2006c9db48c57b51ffa6b47203c8e398e7",
+    "fighter-lift-checks.json": "d392444eb0d4fc7423c504f4bac31682ec8e004d656ad83cd29d95035314b3f8",
+    "fmv-resident-checks.json": "ed7d87e4bbfdfed655d07eb12b8da5e99152451a5c52469b055526eee70d341f",
+    "full-game-step-checks.json": "42dad7280c5b6535a8546ef081d288fc0eb529bf04f8f109d28c0bdf00d7fb95",
+    "game-core-assembly-checks.json": "97bbe2dfeb950d47a4883329804e17743d519a4e0811344792992044a2e776bd",
+    "game-core-layout-checks.json": "fb11e21696380dc016d5299f2ed7c03cfb8de127e4927e0f925af3de0033813d",
+    "game-scheduler-fallback-build-checks.json": "29d9fd6701f96f284c6a1a4d768de733cfc6a28596a15b5dc0beb418f8ba6afa",
+    "hit-melee-checks.json": "754ecc3c754d8298d71d74f8fef9bfc8a7a66989240651ec78e80947bae824aa",
+    "hit-physics-checks.json": "b22e58d0497294f8de0f3d8662e45dfe3e87ca05cb6a4fc7cceec996dc50251a",
+    "hit-projectiles-checks.json": "e5602ac086488572ae7d8509113d11a1c1da6c6078042db6aba3b69578ec4555",
+    "hit-resolution-fallback-build-checks.json": "e63460d816dbb5b4bedb977b802c552290ebf6c3d9eec35bb18e3798694fb360",
+    "hit-strike-checks.json": "5570141fee8a359a449e929c9162373d5a22d512a6ecb2d9d0f13c248e175887",
+    "intro-natural-checks.json": "4bc0245fc6c67e6ce9150856ee085307bf5a7deb686382c65551860773b1d6d8",
+    "intro-skip-checks.json": "cb6bbbc9fb8b58a9ed1907afa4a0b269488b3fe885d55a882139cd1952cb2bdd",
+    "kernel-assembly-checks.json": "8e6ba302138b96e0fc1b57a82da9d21be4264da28afd0df3007511278f8ea61a",
+    "link-layout-checks.json": "398c4bacb580a1930c12e57d7ad0a1e3c411aa31fd5f4e822e4c5f2e9424dc38",
+    "main-abi-checks.json": "4c77260d255c02f66e8c823e70241f8100329cc7facd502dbc0c536d606b9570",
+    "main-assembly-checks.json": "59d372c345eca8b1e79a79c4fc928c8c41a912dd11478be1b4df59b900e3103e",
+    "main-fallback-build-checks.json": "6ebddbbdd04a7f61121a6072f2f43f416d63661c15e860f37caa74c646cebcdb",
+    "network-game-checks.json": "41a175618edea7c26ba301786628f7b98413635bb54c57edee137950d6ca3037",
+    "network-scanout-checks.json": "e5560573510804e342520a649aa9010a8eef3024361c0d01211d621ab75fe796",
+    "network-session-assembly-checks.json": "5c2c5d76b60a534047e479463bdd9ce7019c7b5fcec25030afbe2dd69cc85229",
+    "network-worst-case-checks.json": "a7a62565236c5e1e3d5ad81193557455e1895fe14a540a98271a1bfe96ec1fb4",
+    "package-checks.json": "a93accd510a3f8aeee2b0e91a4e2598e624f95eefb059bf476eb34df93ad991b",
+    "presentation-assembly-checks.json": "ffe4948c0f6dedcac0396bc884ab28b2fea24e28cf1a819d31fd3d6146df1d77",
+    "runtime-assembly-checks.json": "1ad08898d753d4b69d8755b5ad28cc90ce45e184dcb12ca663ae68927093608f",
+    "scene-assembly-checks.json": "6daaa7f2f4f18fe82b5ff0a97d90adef68bc9d1e8c76a31bc89151db7657473f",
+    "scheduler-cpu-checks.json": "f9e43b08b16b83c127c1a818d270280d390b69dd4044d4c8bd74cf2691dd3dc7",
+    "scheduler-dispatch-checks.json": "fe540dddbc3a2af26dfe37fd6fb05eb652752889bbb3fc644d7d318517bd38f0",
+    "scheduler-menus-checks.json": "1df2cdff8969fcc60aa53cff9ab48308c6dc61a224d5e332d88078dba093e66d",
+    "sd-disk-assembly-checks.json": "636df1fafcefae1cb136e4db867103daffd675891ca1a1b01b1113740de1dc20",
+    "sequence-advance-checks.json": "e76d66db527b3cd98a48e4e2b7fbec79e22c7ad16e6958bc8a16800221c0a7e8",
+    "sequence-control-checks.json": "932cf7341aab611fa4c1bb436f8098f4fb71bf7f474de698649b2ad6e6e6fdea",
+    "sequence-fallback-build-checks.json": "710a75740adf8692566178877f64046542d88cc39b30ea7fffa7b53ef69c6fcf",
+    "sequence-readers-checks.json": "82a5423911ab75336d183a9e2e2f3a4b7dd0edc630eed227ce01ec18b16e77c5",
+    "sequence-support-checks.json": "088b1e15aba9eb956cdf41da00d3db85cf954f62c8015256ea041c8221785748",
+    "simulation-finish-checks.json": "0a8ddc24cf197526e8bec86326ea6898f23e7902397bd89884ce3959e3cdeb05",
+    "simulation-prepare-checks.json": "66c1477186f8a958e31c95e095960ba75dac9f9af5fb43ce182fd46341cbba26",
+    "spi-17-foreground-audit.json": "48790684535b69ada6217e5705bec1a1a89c958348cf2d1ec68024501f198984",
+    "sram-init-checks.json": "f6a3d8023415defd39c9cfe38322cc7769deff1d8674f9203134ec3cc228d3cf",
+    "startup-reset-checks.json": "ea12866125edb90090b7c13c6531b6a4b28dec5ac84dd3fc466c011518163664",
+    "step-fighter-fallback-build-checks.json": "3807641513f668f69db5fe7498a98222e44738296139f6a13c706d1cd26d150a",
+    "step-finish-fallback-build-checks.json": "f6e47af43bd181b5592ea6f17e81d36f8e0d41f92caf687b30ae1108ec4e8319",
+    "step-prepare-fallback-build-checks.json": "53c7141912b04faac98462570f3e6c5fbdd62bdc7f85bc529083adb98bd5833c",
+    "table-cache-assembly-checks.json": "82dc0adfe39de4b3d90a34fe3e5fdfca3c8104c04b06593f2d70b5e4d4f6e753",
+    "three-mixer-checks.json": "f8a5d0733d3c82c6f62c96b1c61c2a641a384c2823239c41ed96f51527db5ccc",
+    "throw-advance-checks.json": "d42fd3810b75f54bb74aed4e3ed67d8fac0bf5309195a0719d6b1bede48acaab",
+    "throw-command-checks.json": "23d593e9c2cd1a12addd38082ee3c292af896e5b82b0238eec90ad2af0f03e91",
+    "throw-ordinary-checks.json": "a9c1d3d583035ab896b55c3afc53ae7d07a310b4c6389912db6807d1b0911325",
+    "throw-pose-checks.json": "b8871fee74858cfc73a4335f75a1395eb7508f6b3dab7e1054868bc64028a1c9",
+    "throw-recovery-checks.json": "ffd64fdbf4d4c218eb6cb01d7d6a5db34fbab54be622b590d3f02a5b2f83da8a",
+    "throw-resolution-fallback-build-checks.json": "7ac1653ed76b03261172863338c1b7647d7c0e359c79745b1fa6bb62bda56ff5",
+    "transport-assembly-checks.json": "40c9fd8825e1037dc331d7015222a492a2c38c4d5436fba75689ac40d3f5e2b3",
+    "voice-event-avr-checks.json": "1d796f34ef9785d22c33f4726f9fa4174d58ba31bf2a0f2d09188a0466957d03"
+  },
+  "sync_intervals_cycles": [
+    1820,
+    910
+  ],
+  "sync_widths_cycles": [
+    136,
+    68,
+    774
+  ],
+  "spi_write_spacing_cycles": 18,
+  "spi_read_latency_cycles": 17,
+  "roster_count": 14,
+  "excluded": [
+    "Gen",
+    "Rose",
+    "Sodom",
+    "Rolento"
+  ],
+  "hardware_tested": false,
+  "published": false,
+  "distribution": "Single padded .uze with embedded dependency=SFA2.DAT payload.",
+  "flash_change_vs_fat": -4822,
+  "stack_gaps": {
+    "network-worst-case": [
+      93,
+      93
+    ],
+    "network-game": [
+      93,
+      93
+    ],
+    "dialogue-emulator": [
+      93
+    ],
+    "intro-natural": [
+      130
+    ],
+    "intro-skip": [
+      130
+    ]
+  },
+  "flash_change_vs_loader": -4880,
+  "flash_change_vs_presentation": -4752,
+  "network_compatibility": [
+    87,
+    198,
+    217,
+    29
+  ],
+  "flash_change_vs_scene": -4350,
+  "flash_change_vs_main": -4356,
+  "all_C_game_SRAM_definitions_moved_to_ASM": true,
+  "explicit_assembly_data_bss_initialization": true,
+  "flash_change_vs_game_core": -3742,
+  "command_recognition_assembly": true,
+  "flash_change_vs_commands": -2852,
+  "sequence_execution_assembly": true,
+  "sequence_record_readers_assembly": true,
+  "sequence_c_comparisons": 434977,
+  "source_x_all_65536_inputs_exact": true,
+  "flash_change_vs_sequence": -2238,
+  "combat_support_assembly": true,
+  "combat_c_comparisons": 821297,
+  "corrected_sequence_fixture_sparse_archive_IDs": true,
+  "inline_division7_reference_cases": 65536,
+  "flash_change_vs_combat_support": -1868,
+  "hit_resolution_assembly": true,
+  "hit_c_comparisons": 282866,
+  "flash_change_vs_hit_resolution": -1350,
+  "throw_resolution_assembly": true,
+  "throw_c_comparisons": 140058,
+  "flash_change_vs_throws": -1014,
+  "game_scheduler_assembly": true,
+  "scheduler_c_comparisons": 72056,
+  "flash_change_vs_game_scheduler": -966,
+  "simulation_prepare_and_finish_assembly": true,
+  "simulation_c_comparisons": 67856,
+  "remaining_C_runtime_functions": [],
+  "flash_change_vs_simulation": -720,
+  "fighter_runtime_assembly": true,
+  "fighter_c_comparisons": 157824,
+  "full_game_step_comparisons": 8174,
+  "compiler_stack_rewrite_used": false,
+  "compile_only_C_checks": [
+    "main.c",
+    "game.c"
+  ]
+}
+
+IMPLEMENTATION
+fifo_display/kernel/{timing.S,startup.S,controllers.S,hardware.inc} replaces
+generic kernel C and patched stock assembly. Timer handlers preserve audited
+instructions; no EEPROM/mouse/tile/debug/optional callback APIs. Removed
+unused pre/post callback and mouse-high RAM; absent callback retains 8 clocks.
+Startup does not reset SP a second time. WaitVsync is signed-count compatible.
+fifo_display/haptics.S replaces AVR haptics.c; C stays a native oracle.
+fighter_tables.S owns a 16-byte SPI table cache. Six-byte callee save; copy
+loop inline. Publishes cache tag AFTER AudioRead. 1932 independent comparisons
+against previous C; >16-bit reference wrap and exact misses/ABI. 9% fewer
+aggregate instruction cycles in that workload (not a whole-game FPS claim).
+Cache functions occupy mixer alignment padding. MenuFrame/SceneKey moved
+back to ordinary text to make room; mixer lookup tables stay aligned.
+transport_uart.S owns UnUart(98 bytes), um_write, um_uart_read. Video still
+owns PA7/READY, RX producer and TX consumer. Head/tail stores are atomic bytes.
+Unused un_pad.c and un_uart_avr.c (including unused masking flow helper) are
+not AVR inputs. External library source stays untouched.
+bus.S owns audio_bus_waits; bus.c no longer an AVR input when ASM bus enabled.
+
+
+audio_stream.S replaces the producer portion of audio_stream.h (C remains an
+oracle). Shared music192/SFX96/SFX96 refill; physical SPI positions and music
+lengths are 24-bit, SFX pairs*2 deliberately wraps to 16 bits, exactly as C.
+Only six SFX descriptor bytes are read: the old decoder ignored both seeds.
+ISR owns tails/decoder; foreground publishes one-byte heads after SPI reads.
+AudioStart deactivates music before resetting tail/decoder and publishes active
+last. No interrupt masks. Reconstructs ring bases and restores Y before the
+nested refill to bound stack use. 3504 linked comparison cases, all public
+ring/control state and private normalized cursors exact, active consumer
+interleaving, 16-bit counter/length rollover, all tracks and effect IDs.
+Aggregate refill workload 2106084 -> 1761057 model cycles (~16% fewer).
+audio_events.S replaces the remainder of audio.c: all contact/haptic/voice
+requests, priority/TTL, charge cancellation, announcer queue/delay, stop and
+network hold. Two saved registers in collection, one in playback scheduling.
+19104 linked C/ASM cases with ABI-clobbering doubles; exact state/call order.
+Aggregate scheduler workload 5193721 -> 4061430 cycles (~22% fewer). Neither
+cycle figure is a whole-game FPS claim. Full actual AVR voice fixture includes
+Ryu super/throw, meter sound and both Zangief victories (second phrase live).
+Shared voice_event_ids.h numeric constants replace C-only enums. game.h
+statically asserts the scheduler's Fighter and Game field offsets.
+
+
+network_session.S replaces all remaining network.c orchestration. The C file
+remains an independent fallback/oracle; network.h now holds its shared layout
+and protocol static assertions, checked whenever main/game C compile.
+NetworkBegin resets UART/session storage, copies the 25-byte setup, preserves
+reusable-session behavior and 16-bit (vsync*17) clock wrap. NetworkRequest,
+Transaction, Repair, Settle, Fence, Next and Close are hand-written normal ABI.
+Fence restores request-only saved registers before pumping; Close disables
+UART and releases saved locals before foreground um_abort/PA7 teardown.
+Preserves TX-drain-before-buffer-reuse, four-tick replay suffix wrap, one-byte
+pause/cancel request, shutdown receiving, 210-field bounded cancel and two-field
+ESP reset fallback. All active-UART PA7/READY service stays with video ISR.
+11463 linked C/ASM comparisons: exact public state, transport buffers/CRC,
+callback order, ABI, GPIO ownership. Includes a separately linked original C
+NetworkBegin from the previous checkpoint because LTO had inlined its symbol.
+Per-workload aggregate cycles are in network-session-assembly-checks.json;
+all tested paths equal or faster, with smaller observed local stack peaks.
+No whole-game FPS claim. Two C inputs remain; do not claim full conversion.
+
+
+SD DRIVER AND STACK
+sd_disk.S replaces diskio.c: SD2 high/standard capacity, SD1 and MMC, byte/block
+addressing, bounded initialization, command response/token waits, raster-aware
+sector retries, CRC draining, forwarding and audio bus ownership. All SPI is
+interruptible with status/data flushes; startup also clears stale completion.
+Inline bulk byte loops recover CALL overhead. 1083 independent C/model cases
+cover exact card traffic, buffers, ports, errors and 18/17 timing. Local modeled
+stack peaks: init28->15, command14->9, read35->17 bytes. Aggregate read workload
+17602722->17442987 cycles; small command paths trade cycles for flash.
+command_dispatch.S routes identities9..12 to unchanged C NextCommand, releasing
+five saved bytes before tail entry. Other fighters use the C fallback. This
+removes nested saves from the observed worst stack chain. 14848 independent
+comparisons preserve move recognition/state/ABI. It is a partial gameplay
+conversion, not a claim that the remaining command logic is assembly.
+The separate desync test exposed a 29-byte stack gap before this routing fix;
+current minimum is48 bytes. Agreed-quit, scenes and natural intro also pass.
+
+RESIDENT MOVIE DATA
+The faster SD reader reached previously skipped tail sectors and exposed stale
+copies of three gameplay bytes. fmv_resident.py regenerates all resident chunks
+from final primary banks, including the final dialogue map. Movie pixels/audio
+are unchanged. Candidate owns its payload; older checkpoints and source asset
+export are untouched. Natural intro and held-Start skip verify exact packet
+bytes/scanout pointers, no dropped frames, final resident data and title entry.
+
+
+COMPLETE FAT MODULE
+fat_file.S replaces get_fat, clust2sect, pf_read and pf_lseek. Separate four-byte
+FAT entry scratch on the stack cannot overwrite a partially filled read buffer.
+Handles FAT16/32 entries, full32-bit sector arithmetic, fragmented cluster chains,
+partial sectors, NULL forwarding, EOF clipping, current-cluster reuse, errors
+and exact open-flag mutations. 7160 independent C/ASM comparisons check complete
+file state, bytes, guarded destinations, disk traces and callee ABI. Aggregate
+C/ASM cycles: clust2sect37506/24570, get_fat52272/48254, read1955601/1473432,
+seek1705905/1357320. Modeled local stack: sector6->0, FAT10->10, read26->24,
+seek26->24. These are component workloads, not whole-game FPS measurements.
+fat_mount.S replaces all remaining pff.c runtime: SD initialization/mount,
+FAT16/FAT32 recognition, first-partition/superfloppy BPB parsing, geometry and
+root lookup. Fixed SFA2.UZE name lives in flash. Fragmented FAT32 root lookup,
+FAT16 table bounds, volume/directory handling, file cluster/size extraction,
+partial filesystem state on failure and optional root-SFN entry retain C
+semantics. 3056 independent cases. Local stack peaks mount71->52, open90->63,
+optional root-SFN78->63. Aggregate mount1808297->2093505 cycles trades time for
+flash/stack; lookup7045081->6349445 cycles improves. Hand-written32/8 division
+preserves malformed-media behavior including division by zero. No IRQ masks,
+SP commits or shared scratch. fat_abi.h statically checks active configuration,
+FATFS offsets/types and enums from main's compilation. Complete FAT conversion
+saves188 flash bytes versus the preceding SD checkpoint, with static SRAM3856.
+Generated pff.c remains an independent fallback/oracle, no longer an AVR input.
+Only main.c and game.c remain C. Their included runtime headers also need
+conversion. Compiler stack rewriting is still required until those are gone.
+
+
+ASSEMBLY ASSET LOADER / INTRO
+asset_loader.S replaces CopyDiskBank, BootCopy, Load, LoadingBar, SceneKey and
+LoadFighterBanks, including title/select/versus/dialogue/ending, alternate
+fighter banks, stage pairs and music. Tail-dispatched private handlers do not
+hold a large common frame through every operation. Copy destination cursors
+retain24 bits: SpiRamWriteFrom accepts bank8/address16, making the discarded
+upper byte unobservable, even with full32-bit wrapping input. Disk offsets,
+lengths, metadata and hidden-prefix accounting remain full32. load_fraction is
+foreground-only and publishes once per completed chunk; pixel/bounds updates
+retain the same visible result. No new SRAM, interrupt masks or SP commits.
+ArchiveOpen owns shared fixed-name/size checks; the path pointer was unused by
+pf_open. No extra path-string storage. LoadingBar uses libgcc's existing AVR
+assembly32-bit divider, retaining uint16 truncation of bytes/160+1.
+intro_player.S replaces all intro_stream.h runtime: 32-frame queue,512-byte
+reads,20 image/audio sectors plus5 resident sectors, part20 skip/defer policy,
+506-byte resident limit, full16-bit clocks/counter wrapping, natural765-frame
+handoff, held Start, final frame854 and live title call21. Physical SPI cursors
+use24 bits; scanout queue bases have low byte0. IntroShow saves only their two
+nonzero address bytes, then publishes palette/119 addresses in the same guarded
+slot. Bounds overlay526 bytes is unchanged; member offsets and packet geometry
+are statically asserted in the C bridge. C remains a separate fallback/oracle.
+loader_constants.py resolves original numeric macros with a restricted AST
+into plain assembler constants; it neither compiles game logic nor emits code.
+
+3909 independent linked C/ASM cases: observable I/O/control calls, guarded data,
+all state, stack/ABI, seek/read/short-read failures, wrapping addresses/counts,
+all movie parts, hidden prefixes, menus, alternates, dialogue and endings.
+Pure FighterIdentity helper call counts may differ; their values and observable
+calls match. SceneKey return checks cover the full16-bit result. Old C fixture
+executes ordinary compiler stack commits in the isolated model only; those
+masks are never in the shipping file. Component cycle totals are not FPS.
+CopyDiskBank166411->122967 cycles; IntroPlay8031535->5694467; IntroShow18920->12960;
+LoadFighterBanks577380->577302. BootCopy29517->45611 is slower in this isolated
+fixture, including byte-wise interruptible frame allocation. Modeled local
+stack peaks: Copy22->14, Boot30->26, Show10->6, Write12->10, Sector20->18,
+Play14->10, FighterBanks35->23. StartupLoad8->8. Current whole-image flash cost
+is58 bytes above FAT checkpoint (60658 total), still762 below SPI18 baseline.
+
+DEBUGGER FIX
+The linker moved game_campaign to valid AVR physical address0x100e. The emulator
+API uses raw SRAM indices (AVR address &4095). Api.command previously masked
+only cross-boundary writes, leaving an ordinary write to that symbol rejected.
+emulator_api.py now normalizes every SRAM write, matching Api.memory reads.
+No emulator or game behavior was changed to accommodate the fixture. All318
+scene pages passed after correcting this host-side bug.
+
+
+ASSEMBLY PRESENTATION / INPUT
+presentation.S replaces DialoguePhase, DesiredMusic, SelectMusic, FrameWindow,
+UpdatePalette, CaptureInput, RowCamera, BackgroundAddress, SetEffect, MenuFrame,
+GameSnapshot, HudPixel, HudDigit and HudRow. C fallback remains independently
+available; new shipping bodies are hand-written, not compiler assembly dumps.
+Input capture still updates palette and haptics before checking network phase.
+The single ISR producer writes both16-bit controller words before one-byte head
+publication; foreground alone owns tail. Preserves modulo256 indices,8-entry
+full threshold,255 overrun saturation and peak behavior, including odd states.
+No SPI, interrupt masks, SP commits or new SRAM in capture. Two saved registers.
+Snapshot retains exact HUD phase/deferral/refresh rules, combo placement, banner
+sliding, camera rounding, pose IDs, preview/cursor placement, projectile/spark
+clipping and height scaling. Fixed14-character roster, Gen branch excluded.
+RowCamera preserves symmetric packed-pixel rounding for all256 cameras/128rows.
+Menu idle counts,19 scroll-tail bytes and original10 digit words are emitted as
+assembly data from the same assets; no replacement art/font was invented.
+HudPixel private convention preserves loop scratch; HudDigit needs no saved
+registers. HudRow releases all ten saved registers before tail-calling its final
+AudioWrite, bounding the interruptible SPI call chain. No extra row RAM.
+Original first/last-side writes, life/meter thresholds/dividers, clock digits,
+victory pixels and raw menu-background rows compare exactly. presentation_abi.h
+asserts queue, effects, Game/Fighter/Projectile layouts and active profile.
+
+138634 linked independent C/ASM cases cover1200 snapshots,468 HUD rows,
+2560 packed pixels,250 glyphs,131072 parallax cases,135 effect clips,288 input
+captures and all music/window/palette/menu helpers. Observable calls, all state,
+pixels and ABI match. Pure getter order is not compared. A linked store observer
+asserts that both complete mapped pad words exist before every head publication.
+704 additional controlled snapshots deliberately match the panel to exercise
+all four HUD phases, deferral, refresh, and separate HP/win/meter/flash/clock
+changes. Random states alone mostly take the full-refresh branch. These cases
+also pass (presentation-controlled-checks.json). Future full presentation gate
+includes those controls automatically. Current two reports total139338 cases.
+Component C/ASM cycles: snapshot2078148/1729920, HUD2142738/1878381,
+capture14508/9907, palette55222/33832, digits59600/35450. Not whole-game FPS.
+Local modeled stack peaks: snapshot40->16, HUD32->14, digits9->2; capture4->4.
+Current flash60530,128 bytes below loader checkpoint, static SRAM unchanged3856.
+
+MODEL SUPPORT
+runtime_avr_model.py shares physical stack/ABI service handling. The C HUD
+oracle exposed MULSU and a three-byte local frame (RCALL-next,PUSH r1,IN SP).
+audio_avr_model.py now models MULS/MULSU and proper C/Z multiply flags, N/S
+arithmetic/logical/shift flags and BRPL/BRMI. Allocation recognition accepts
+that exact odd-frame pattern but still distinguishes a real RCALL-next/RET
+delay. These changes affect host verification only. All previous component,
+SPI, scanout, audio and network gates were rerun and pass with the model.
+Old C fixture's compiler SP commits occur only inside the isolated oracle;
+shipping code remains free of CLI and has no paired SPH commits in stack probes.
+
+
+ASSEMBLY SCENE RENDERER
+scene_renderer.S replaces ActorPriority, TakingHit, DamageRows, Poses, ScanRows,
+Present and TimeForRow. Descriptor/bounds reads and caching remain exact.
+Preserves horizontal/vertical art, reversed bound rows, -128 SNES pivot bias,
+throw floor clipping and source advancement, Sagat resting exception, preview
+right alignment,14-character cursor grid, current rectangles, both histories,
+order-only invalidation, effect/spark damage and banner/combo bands.
+RenderDifferent shares a small byte-compare leaf. Only twelve registers remain
+saved through Poses; no local array or new SRAM. ActorPriority/TakingHit share
+a phase leaf (two local stack bytes versus C's inline phase lookup).
+Present uses no saved registers. Copies metadata and only changed bound histories
+before its existing blanking guard, leaving the previous front visible while
+waiting. Preserves BOTH volatile pulse reads per guard iteration. Palette
+read/busy/front swap/metadata/scan rows/window publication keep C ordering.
+Every actual pointer-table store is observed under walk_busy=1. No interrupt
+masks or SP commits. The checked128-row profile initializes only six actual HUD
+rows, rather than looping over the112 rows that immediately continue. ScanRows
+retains118 displayed addresses and leaves the119th guard entry untouched.
+TimeForRow retains signed16-bit window expressions and volatile pulse rereads,
+including unusual parameter values. scene_abi.h asserts all scene/frame/actor/
+reaction structures, offsets, state values and the fixed profile.
+
+11103 initial linked C/ASM cases used actual descriptor/bounds data, not invented
+sprites. Metadata distinguishes2387 frame records from4646 pose-library records.
+282 controlled cases cover clean double-buffer histories, each individual Rect/
+EffectSprite byte, order/camera changes and invisible effects. Current full gate
+includes those controls:11385 cases.400 extra geometry cases cover extreme
+signed origins, height0/128, width0/160, both flips, floor clipping, Sagat exception,
+u16 bounds-index wrap and graphics-address carry. scene-geometry-checks.json.
+Future full gate includes those geometry cases as well (11785 total).
+All bytes, state, read traces, ABI and guard pulse scripts match independent C.
+Model store observers enforce busy ownership and all336/354 pointer writes.
+A corrected FrameWindow service models both pointer and rendering parameters.
+Current full presentation gate139338 includes its704 controls; separate control
+report repeats those cases. Do not double-count them as extra unique cases.
+Component C/ASM cycles from initial renderer gate: Poses2339384/1780539,
+Present957113/769472, ScanRows227010/186620. Not whole-game FPS. Local modeled
+stack: Poses44->16, Present16->10, ScanRows8->8. No static SRAM growth.
+Whole-image flash60128,402 below presentation checkpoint,1292 below SPI18 base.
+
+SCENE CHECKPOINT BUILD / FALLBACK (HISTORICAL)
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/scene python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/scene
+SFA2_ASM_SCENE defaults to SFA2_ASM_PRESENTATION (both1 in shipping profile).
+Scene assembly requires presentation assembly; disabling presentation defaults
+both paths to C. C fallback build compiled successfully in scene-c-ui-reference
+and is recorded in scene-fallback-build-checks.json. Shared compositor objects
+export whenever any ASM row/span/presentation/scene path needs them.
+PackRom dependency=SFA2.DAT at61952; distribute ONLY SFA2.uze.
+First-party source snapshot: build/assembly/scene/source/.
+Compatibility identity206,127,109,169, checked against final payload using network_identity.py.
+
+ASSEMBLY MAIN CONTROL AND STATE
+main_control.S replaces Advance, LoadSelectedAssets and main. Keeps the bounded
+input batch, frame-budget mandatory refresh, dialogue button edges, network
+repair/settle/retry/TX drain, audio/music transitions and at-most-one publish per
+field. Both complete16-bit pad samples are read before the atomic tail store;
+the linked instruction observer checks all four reads at each publication.
+Retains all debugger checkpoints. Coarse sync_phase waits remain interruptible;
+there is no HSYNC-pulse spin, CLI, SP commit or foreground UART pin service.
+
+error_display.S keeps the exact existing native5x7 font and centering, uppercase,
+digits, flash/RAM strings and OR plotting. Load failure screens, network names,
+empty-name replies, malformed replies, SELECT and1800-field timeout paths match
+the frozen scene C source. The initial cancellation test preserves C's behavior
+when a ROOM reply arrives in that same iteration. Names are validated before
+plotting and network setup borrows only its existing exclusive input queue.
+
+main_state.S owns the previous C objects, initializers and aliases. cached_ids,
+bounds_ids, history_bg and hud_opponent now share one11-byte invalidation group.
+Bulk reset saves30 flash bytes at the cost of a few cycles during asset loading.
+No static SRAM increase. Unused nonplayable-animation variables are not emitted.
+main.c is entirely removed from runtime inputs; builder uses-fsyntax-only to
+retain all typed ABI assertions. main_abi.h adds control offsets, opcodes, pad
+bits and storage extents. main.c stays available as an independent C fallback.
+
+Independent frozen-C gate2167 cases:700 text images,6 flash-string calls,
+50 load errors,8 network errors,30 join/name/cancel/timeout/malformed cases,
+155 asset transitions/fatal failures,1200 input/game/network batches and18 bounded
+main/fatal runs. Exact initial data, aliases, bytes, observable call order and
+callee ABI. Main scheduler services reset line on Present and exercise pending
+poses, HUD rows, rendering and field limits. Termination is only at a bounded
+WaitVsync service boundary; these are not whole-frame speed measurements.
+Modeled local stack C/ASM: ErrorText8/4, LoadError10/6, NetworkError10/6,
+NetworkJoin17/11, LoadSelectedAssets13/11, Advance11/8, main12/10.
+Aggregate C/ASM cycles: ErrorText3525081/3349713, NetworkJoin931888/902516,
+Advance379562/377047, main227345/219523; LoadSelectedAssets394225/398606 includes
+the invalidation-loop flash tradeoff. No claim that every path became faster.
+Whole image60134 flash:6 more than scene,1286 less than SPI18 base. SRAM3856.
+
+MAIN CHECKPOINT BUILD / FALLBACK (HISTORICAL)
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/main python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/main
+SFA2_ASM_MAIN defaults to SFA2_ASM_SCENE (shipping profile1); requires the playable
+128-row ASM loader/presentation/scene/row, UzeNet and rollback profile. Set0 for
+the original C main. main-c-reference compiled successfully and is recorded in
+main-fallback-build-checks.json. Runtime manifest contains only game.c as C;
+main.c is a compile-only ABI check, without an object or data in the image.
+Single paddedUZE dependency=SFA2.DAT at61952,84941740 total bytes. Payload unchanged:
+dbcd351bf520c29e99f0e617d2ed9919a377bf27336f1a084ea70b973f953cd1.
+First-party snapshot build/assembly/main/source/, source-sha256.json.
+Network compatibility251,141,136,218 agrees with final source/profile/payload.
+
+CHECKS
+All31 reports in the current assembly-checkpoint.json pass on this exact image;
+all evidence is individually hashed.139338 presentation cases include704 controls;
+11785 scene cases include282 controlled-history and400 geometry cases. No need
+to repeat those controls as separate reports. All prior component/storage/cache/
+command/audio gates pass. No linked CLI; all238 functions word aligned.
+SPI audit's code hash label corrected from legacy rom_sha256 to code_sha256.
+155 SPI cases retain OUT->OUT18 / OUT->IN17 clocks.5123 scanout/UART cases and
+compositor/mixer/voice cases pass. Actual fully settled startup/title/select/VS/
+loading/gameplay/watchdog reset exact1820/910 intervals,136/68/774 widths.
+Worst network four-tick rollback/lost reply/burst/ack/agreed quit stack gaps61/63;
+actual desync/cancel/disconnect57/48. Overall observed minimum48 remains unchanged.
+Scene pages318 exact, gap93;1300 ending fields, no audio underruns. Natural and
+skipped intro packets/pointers/resident prefix exact, gap130(up8 from prior main).
+All stack probes show zero SPH pairs. Hardware untested; emulator/model evidence
+only. Not published. Distribute ONLY build/assembly/main/SFA2.uze.
+
+ASSEMBLY GAME CORE / PRESENTATION STATE
+26 lifecycle/support functions leave the AVR C path. game_core.S owns identity,
+sequenced/charged/age/shot-height getters, voice arbitration/cues, SuperKO, signed
+Clamp, event clearing, FighterSelect/Reload, Round, Reset, StartFight, BeginMatch,
+round banner, menu reset/open/title/select, State entry and SuperPause.
+game_presentation.S owns Next/Begin/Step. C bodies are retained behind the
+SFA2_GAME_CORE guard for independent native/reference builds. Active assembly
+uses the normal AVR ABI, without CLI, paired SP commits or pulse waits.
+
+FighterSelect reads the original22-byte registry into foreground scratch176..197,
+then copies the exact18 selected bytes, skipping frames/engine/voice fields.
+This scratch neither overlaps tick inputs160..171 nor selected banks200..235,
+nor table cache240..255. Presentation Next uses176..181; SequenceVoice uses176..179.
+They are mutually exclusive foreground phases. No extra SRAM is allocated.
+Existing art, voice IDs and script records are unchanged. Victory scripts loop
+by design; the gate covers their reachable prefixes and repeated cycles.
+
+All ordinary C game-owned SRAM definitions/initializers move to game_state.S,
+including game, round_trackers, presentation, voice, effect and throw/shot state.
+All16 tracker aliases keep exact offsets and extents. game_state.h retains the
+typed structure and game_core_abi.h asserts every alias/field/size/constant.
+Canonical net_state has the same48 ordered pointer/length ranges,314 bytes,
+without overlap or inclusion of CPU scheduling/wall-clock/UART/row cache data.
+Core gate compares the logical ranges independently of relocation addresses.
+Both FighterDefinition22 and SelectedFighter18 mappings are asserted and checked.
+No Gen/Rose/Sodom/Rolento runtime is enabled. Existing14-character roster stays.
+
+Optimized age lookup uses two fixed actor paths; voice priority folds directly
+into branches, and SuperPause/PresentationStep use explicit two-actor tests.
+GameClear uses an8-bit loop with no secondary helper frame. These improve hot
+paths while keeping reset/loading code small. Some C-comparison reset/bank/banner
+paths still trade cycles for flash/stack; do not claim every function is faster.
+Whole flash59520 is614 below main checkpoint,1900 below the original SPI18 base;
+static SRAM3856 unchanged,1920 flash bytes free,240 static stack headroom.
+Component C/ASM local stacks: FighterSelect38/3, GameReset40/5, GameStartFight42/7,
+PresentationBegin16/4, PresentationNext16/3, PresentationStep18/5, Voice7/4,
+SequenceVoice8/6. Those local fixtures exclude asynchronous nesting.
+Aggregate modeled C/ASM cycles: SequenceAge38912/13312, Voice207288/161286,
+State116700/89020, Clamp589455/458383, SuperPause39244/38212,
+PresentationStep1316520/1082394, Next127000/89000. Reset1784714/1937038 and
+FighterSelect283726/341326 preserve the flash/stack tradeoff. The isolated C
+fixture does not include the shipping image's post-link safe SP-commit rewrite;
+these aggregate counts are not whole-game FPS or hardware measurements.
+
+STARTUP DEPENDENCY FOUND AND FIXED
+Moving the final C SRAM definitions exposed an AVR-GCC startup dependency:
+without C data/BSS symbols it stopped referring to __do_copy_data/clear_bss.
+The first game-core image lacked both .init4 routines and __bss_end/__data_start.
+Instruction models synthesize initialized SRAM and did not expose that. Actual
+intro/stack gates failed on missing boundaries; watchdog reset had a1341-clock
+sync interval. That image is REJECTED, retained only in game-core-uninitialized.
+It was never promoted or published. Previous verified main checkpoint remains.
+
+The custom kernel now explicitly owns its38-byte .init4 fragment in startup.S.
+It copies .data from flash and clears .bss once, falling through before Timer1
+starts. Strong standard startup labels resolve any C-reference undefined names
+without pulling duplicate library fragments. No extra SP initialization, CLI,
+EEPROM API or runtime dependency is introduced. Both empty ranges are supported.
+check_sram_init_avr.py stops actual AVR execution before the fragment, poisons ALL
+static SRAM with A5/5A/FF/00, then checks every initialized byte and BSS byte after.
+All50 data bytes and3806 BSS bytes exact. Full watchdog/reset sync now passes.
+Do not replace this gate with the instruction model's synthetic data setup.
+
+GAME CORE CHECKPOINT BUILD / FALLBACK (HISTORICAL)
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/game-core python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/game-core
+SFA2_ASM_GAME_CORE defaults to SFA2_ASM_MAIN (shipping1); requires ASM main,
+playable14 roster, networking and rollback. SFA2_GAME_CORE is1 only for AVR+
+that flag; native C remains intact. C core / ASM main and C core / C main fallback
+builds both compile,59520 candidate versus60134/60128 reference flash,3856 SRAM.
+The only C runtime input is still game.c; its lifecycle/state/presentation bodies
+are disabled. Remaining combat/commands/menu loop/physics/profile readers are C.
+All first-party source is frozen at build/assembly/game-core/source/ and hashed
+in source-sha256.json. Compatibility251,202,238,84 matches current sources,
+profile and unchanged final payload. Only distribute SFA2.uze,84941740 bytes,
+PackRom dependency=SFA2.DAT at61952. Payload SHA remains
+dbcd351bf520c29e99f0e617d2ed9919a377bf27336f1a084ea70b973f953cd1.
+
+CHECKS
+All36 reports in the current assembly-checkpoint.json pass against this exact
+code/package and are individually hashed.128604 core C/ASM comparisons cover
+full initial state, observable read/call-time state,314-byte range stream,
+retained round fields, all65536 signed Clamp inputs, shots, voices, both actors,
+menus, byte/cursor/win wraps, all real scripts through256 ticks (prefixes + loops),
+and ABI. A separate compile-only core layout gate checks all actual alias sizes.
+Full139338 presentation,11785 scene,2167 main and all prior component/storage/
+network/cache/command/audio gates pass. No linked CLI;245 functions word aligned.
+SPI OUT->OUT18 and OUT->IN17,155 transfer cases,5123 scanout/UART cases exact.
+Startup through settled title/select/VS/loading/gameplay/watchdog reset exact
+1820/910 sync intervals and136/68/774 widths. Intro natural/skip exact packets,
+pointers/resident prefix, no drops/underruns, gaps130.318 scene pages exact,
+gap93;1300-field ending music no underruns. Worst4-tick rollback/retry/burst/ack/
+agreed quit gaps59/63; actual desync/cancel/disconnect58/58. Observed minimum58,
+up from48 in main checkpoint. All probes show zero SPH pairs. Hardware remains
+untested; all timing evidence is emulator/model. Not published.
+
+ASSEMBLY COMMAND RECOGNITION
+motion_parser.S replaces OriginalMotionStep, SuperMotionStep, MotionSample,
+SuperLevel, ChargeHold, WarpCommand and CircleStep. game_commands.S replaces
+HornCommand, Command, ChargeCommand, NextCommand, FinalCommand and the remaining
+SequenceCommandFallback. The previous assembly front dispatcher is preserved.
+No C recognition body is active in the shipping AVR profile. Header-native C
+versions remain for independent fixtures/reference builds. Source data constants
+buttons/half-path/chords and the two final-roster rows are assembly. No runtime
+Gen/Rose/Sodom/Rolento branch or extra roster entry is enabled.
+
+All public command entries share18 saved bytes and one internal frame. The
+four Next fighters retain the original front tail dispatch. Unused standalone
+Charge/Final wrappers and normalization branches were removed; their normalized
+internal entries are explicit debugger symbols. CommandsEnter sets slot/identity/
+direction/punch/kick/buttons/strength and Motion pointer once. Helper arguments
+use normal AVR ABI; a shared epilogue restores every saved register. No static
+scratch/SRAM increase, CLI, paired SP writes or pulse waits. Foreground branch
+range expansions affect only the few out-of-range branches. Timing kernel/mixer/
+scanout/SPI widths remain pinned.
+
+The original32 motion timeout bytes move to flash. Both the frozen native header
+and the actual candidate SPI payload are checked byte-for-byte against them.
+Normal/super expiry/continuation rules, direction codes, independent RNG109*x+89,
+seed advancement on progression or completed third step, consumed motions on
+failed eligibility and byte wraps stay exact. The old SPI cache reads are
+intentionally eliminated; the C/ASM gate compares canonical simulation state and
+command results, while allowing only those known timeout reads in its C service.
+It does not claim identical cache contents or bus call traces for this change.
+Other table/asset offsets and payload bytes stay unchanged. Circle uses a small
+encoded cardinal LUT; it remains somewhat slower than its isolated C leaf but
+shares a smaller module. Do not claim that every path became faster.
+
+Preserved original/CPU command priorities and packed return codes, horizontal/
+vertical charge state ordering, super meter thresholds, half circles, repeated
+kicks, Birdie charge/release chords (sample charge before increment; triples
+before pairs), both-direction punch/kick teleports, Akuma demon/air routes,
+Zangief circles/lariat, Adon finisher latch/decay and Dan's retained command row.
+Every source counter, timeout, level and release behavior matches C. This is
+conversion of the established game behavior; remaining move execution/physics
+and provisional source mechanics are not redefined by recognition conversion.
+
+239134 primitive comparisons:53760 original motions,23328 super motions,
+8192 charge holds,24576 circles,110592 RNG samples,5768 warps,4096 meter levels,
+8822 chord/release cases.102900 engine comparisons include45052 real dispatches,
+14000 fallback entries,2800 original commands,30248 charges,5600 Next and5200
+Final entries, all14 retained identities, both actors, signed facing/ties,
+random canonical state, real direction streams, meter/charge/latch boundaries.
+342034 comparisons total. All returns/canonical bytes/ABI match. The primitive
+report deliberately does not claim roster-route coverage; the engine report does.
+Charge/Final isolated tests construct the documented normalized register/frame
+context and execute actual linked internal entries. Full SequenceCommand tests
+verify real prologue, input mapping and routing. Private helper cycle figures
+exclude harness context setup and are not directly comparable with whole C
+functions; they are separated in the report. Do not use them for speed claims.
+
+Comparable aggregate C/ASM cycles: SequenceCommand28718978/23057645,
+Fallback7927367/6242057, Command1718462/1242611, Next2851676/2267523,
+MotionSample15977472/9538560, SuperLevel413696/126720, Horn4406640/2128310.
+Circle771556/874916 is a small flash/cycle tradeoff. Local stack C/ASM:
+SequenceCommand42/26, fallback42/26, Command39/24, Next24/26, Final21/22,
+MotionSample16/4, Warp7/6. ABI/context details matter; these are not whole-game FPS
+and the isolated C fixtures do not include shipping SP-commit rewriting.
+Old legacy dispatch comparison14848 cases still passes, cycles10804365/4561737,
+local stack48/26. Code58630,890 below game-core,2790 below SPI18 base; free2810.
+SRAM3856 unchanged. Macro/address setup can be reconsidered when the remaining
+sequence-control module is converted; first finish removing runtime C.
+
+CURRENT BUILD / FALLBACK
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/commands python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/commands
+SFA2_ASM_COMMANDS defaults to SFA2_ASM_GAME_CORE (shipping1); it requires game core
+and the existing assembly dispatcher. SFA2_COMMANDS is1 only for AVR+that flag.
+commands_abi.h asserts all state/track offsets and input/output encodings, checked
+by compilation and the extended game-core layout gate. C commands / ASM core
+reference builds at59520, and C core / C main at60128, both3856 SRAM. Only game.c
+remains a C runtime input; recognition/lifecycle/storage/presentation bodies
+inside it are disabled. First-party source is frozen and hashed in commands/source/.
+Compatibility113,0,89,136 agrees with final source/profile/payload. Single padded
+PackRom dependency=SFA2.DAT artifact84941740 bytes, payload at61952, unchanged SHA
+dbcd351bf520c29e99f0e617d2ed9919a377bf27336f1a084ea70b973f953cd1.
+Only distribute build/assembly/commands/SFA2.uze.
+
+CHECKS
+All38 reports in the current assembly-checkpoint.json pass on this exact code/
+package and are individually hashed. All prior core128604, presentation139338,
+scene11785, main2167 and component/storage/network/cache/audio gates pass again.
+No linked CLI; all258 functions word aligned. Explicit assembly .init4 still
+passes actual poisoned SRAM A5/5A/FF/00 data/BSS initialization. Settled startup,
+menus, VS/loading/gameplay and watchdog reset retain1820/910 intervals and
+136/68/774 pulse widths.155 SPI cases retain OUT->OUT18 / OUT->IN17;5123 scanout/
+UART cases, compositor/mixer/voice cases exact. Natural/skip intro packets,
+pointers and resident prefix exact, gaps130.318 scene pages exact, gap93;
+1300 ending fields with no audio underruns. Worst four-tick rollback/retry/burst/
+ack/agreed quit gaps64/51; separate actual desync/cancel/disconnect63/51. Overall
+observed minimum51 (previous58); interrupt overlap changes with instruction
+layout/cost, so smaller local frames do not establish a larger system minimum.
+All probes show zero SPH pairs. Hardware untested; emulator/model evidence only.
+Not published. Keep the full goal active; entire game assembly is still false.
+
+SEQUENCE EXECUTION CHECKPOINT — hand-written AVR, not complete-game assembly
+build/assembly/sequence/SFA2.uze
+
+SequenceActionAt/CombatRead, SuperFrameAt/CombatRead, SequenceShotRead/Word/Frame,
+InteractionRead/CommandRead/ThrowRead, profile/command-grab loads and pose readers
+are now assembly. SequenceControl/Finish and SuperAdvance preserve the existing
+jump/air-normal timelines, Akuma/Adon/Dan followups, Bison Head Press aim/rebound,
+Dhalsim teleport motion, combat refresh, voice, meter and projectile release.
+Ready/AttackButton/GainSuper/AirAdvance and SourceX are hand-written leaves.
+Existing sequence scratch176..190 is reused; selected banks and tick inputs are
+preserved. No new static SRAM, interrupt masking or SP writes. Retained roster14;
+Gen/Rose/Sodom/Rolento remain excluded. Renderer/audio optimizations retained.
+
+The reciprocal SourceX multiply preserves AVR16-bit wrap before signed divide25.
+For magnitude<=32768, floor(n*5243/2^17) is exact because5243*25=2^17+3 and
+3*32768<2^17. All65536 inputs match the immutable AVR C. Aggregate modeled cycles
+17069888 ->2883584, peak local stack4 ->0. Other measured cycles/stack and full
+comparison counts are recorded in the four sequence reports. Hardware untested.
+
+BUILD
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/sequence python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/sequence
+python3 tools/check_assembly_checkpoint.py --build build/assembly/sequence --workers 6
+SFA2_ASM_SEQUENCE_EXEC defaults to SFA2_ASM_COMMANDS (shipping1), and requires
+assembly commands and game core. sequence_exec_abi.h asserts layouts/constants;
+check_game_core_layout.py compiles those assertions on the actual selected path.
+C sequence reference remains58630 flash; C main/core reference60128. SRAM3856.
+Only game.c remains a linked C runtime input. First-party source frozen/hashed in
+sequence/source. All42 final reports are individually hashed in the checkpoint.
+The UZE remains a single padded PackRom dependency=SFA2.DAT file with embedded
+payload84879788 bytes, at61952, SHA256
+dbcd351bf520c29e99f0e617d2ed9919a377bf27336f1a084ea70b973f953cd1.
+Only distribute build/assembly/sequence/SFA2.uze. No publication performed.
+
+COMBAT SUPPORT CHECKPOINT — hand-written AVR, full goal remains active
+build/assembly/combat-support/SFA2.uze
+
+Thirty-nine combat support entry points now use hand-written assembly. This
+includes normal/motion/air/reaction/projectile frame and impact lookup, cancel
+windows, variance/defense/damage scaling, actor predicates, collision lift,
+SequenceCurrent/FighterShape, SparkOverlap and NormalConnect/Connect. Recovered
+records and exact call-time read ordering are retained. Scale damage covers all
+65536 base/defense pairs; signed special variance and guard rounding retain C
+byte wrapping. Reader fixtures include wrapped addresses, zero counts and byte
+counter rollover. Geometry fixtures cover every world-Y word, strict tangent
+edges, signed widths, contact identities/history and juggle/contact limits.
+
+NormalConnect reuses row scratch34..43 for two origins. Contact eligibility owns
+impact scratch44..56. All are disposable before melee/throw/row phases; typed
+assertions keep them below64. Tick inputs160..171, lookup scratch176..190,
+selected banks200..235 and table cache240..255 remain disjoint. No static SRAM
+was added. No interrupt masking or SP writes were introduced. Spark's unsigned
+height divide7 uses reciprocal9363/2^16 plus a one-step correction; all65536
+integer inputs are independently checked, and65536 Y-word contacts compare the
+actual instructions to frozen AVR C. Full per-function cycles/stack are in the
+four combat reports; representative local stack: Connect107->39,
+NormalConnect75->31, FighterShape52->22, CollisionLift37->10. This is modeled
+foreground cost; system interrupt overlap is measured separately in emulator.
+
+VERIFICATION FIXTURE CORRECTION
+The previous sequence test's setup used compact roster positions where the
+runtime uses sparse archive identities. Its comparisons did pass, but its claim
+of complete14-character identity coverage was not established by that setup.
+The live checker now uses the correct archive IDs and inverse opening-opponent
+permutation, and verifies both slots with the actual linked C AND assembly
+FighterIdentity. All four sequence groups pass again on this final code, with
+explicit14-ID evidence. No gameplay change was needed for this correction.
+The earlier frozen checkpoint is retained as history; this evidence supersedes
+its roster-coverage claim.
+
+BUILD
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/combat-support python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/combat-support
+python3 tools/check_assembly_checkpoint.py --build build/assembly/combat-support --workers 6
+SFA2_ASM_COMBAT_SUPPORT defaults to SFA2_ASM_SEQUENCE_EXEC (shipping1), requiring
+assembly sequence execution. combat_support_abi.h checks records/state/scratch;
+check_game_core_layout.py compiles it for the actual selected build. C combat
+reference58016, C sequence reference58630, C main/core reference60128; SRAM3856.
+The immutable C oracle is sequence/source. First-party sources for this stage
+are frozen and hashed in combat-support/source. All47 evidence reports are
+hashed in the current checkpoint. Retained roster14; Gen/Rose/Sodom/Rolento stay
+excluded. Renderer/audio and the stripped custom kernel remain intact.
+
+Only distribute build/assembly/combat-support/SFA2.uze: a single padded PackRom
+dependency=SFA2.DAT image. Embedded payload84879788 bytes at61952, unchanged SHA
+ dbcd351bf520c29e99f0e617d2ed9919a377bf27336f1a084ea70b973f953cd1.
+Hardware untested; all reported execution/sync results are emulator/model only.
+No publication performed. Entire game assembly is still false.
+
+HIT RESOLUTION CHECKPOINT — hand-written AVR, full conversion still active
+build/assembly/hit-resolution/SFA2.uze
+
+AirInit, ReactionAdvance/Bounce/Animation, StepReaction, Strike, ResolveMelee and
+StepProjectiles are now assembly. The closed-form jump seed uses modular16-bit
+height=n*vy0-30*n*(n-1), vy=vy0-60*n and the original directional VX/boost/face.
+All ages/directions/strength classes retain the C loop's16-bit wrapping. AirInit
+is a leaf with zero local stack. Reaction physics retains signed32-bit height,
+gravity precedence, unsigned fraction wrap and signed velocity. StepReaction
+uses a proved fast path when (height+255)>>8 fits16bits; x>=180 caps127 safely
+in that domain. Larger/signed-wrap values retain the full32-bit path and the
+original16-bit cast before capping. Explicit91750/91751 tests retain the odd
+but existing quotient-truncation boundary. No new physics rule was invented.
+
+Strike retains initial guard facing separately from recoil direction, air guard,
+chip/fall/dizzy, gain-before-damage, super KO/hurt voice order, wall displacement,
+recovery and all contact counters. The frozen C and linked assembly entry points
+for Strike/GainSuper/Voice/State/SuperKO/ReactionInit are observed at call time,
+including arguments and all simulation state. This caught and corrected a
+register collision in the chip helper's combo/guard arguments before release.
+
+ResolveMelee retains its two phases: cache both records, RNG draws, damage,
+chip and facing BEFORE applying either strike. The existing47-byte scratch is
+unchanged. Projectiles retain motion/life/deferred-spawn handling, high-speed
+crossing clashes, both contact decisions before damage, independent low-HP
+variance, pause/contact/launch gating, and the captured Akuma/Dhalsim rules.
+The37-byte projectile record stays intact; origins37..46 are disposable until
+that phase finishes. Lookup176..184 is reused only for the leaf air initializer.
+Typed assertions keep both below their ownership boundaries. No new SRAM, SP
+writes, interrupt masking or busy waiting for a pulse were introduced.
+
+CHECKS
+Four independent frozen-AVR-C groups compare all state, observable SPI reads,
+stateful helper order/arguments and AVR ABI. They include all14 archive IDs and
+both slots, word/height wrap, byte life underflow, fractional/vertical carry,
+strict clash heights, crossing beyond overlap radius, both-player hits/trades,
+blocked/unguarded KOs, contact limits and combined melee/projectile sequences.
+The C oracle is combat-support/source. Full source and52 individually hashed
+reports belong to this exact final code and single UZE. Hardware untested.
+Model foreground stack/cycles and real emulator system stack/sync are separate
+measurements; their complete figures are in the four hit reports and checkpoint.
+
+BUILD
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/hit-resolution python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/hit-resolution
+python3 tools/check_assembly_checkpoint.py --build build/assembly/hit-resolution --workers 6
+SFA2_ASM_HIT_RESOLUTION defaults to SFA2_ASM_COMBAT_SUPPORT (shipping1), requiring
+assembly combat support. hit_resolution_abi.h asserts records/state/scratch; the
+layout gate compiles it on this actual path. C hit reference57646, C combat58016,
+C sequence58630 and C main/core60128 compile; each remains3856 SRAM. Only game.c
+remains a C runtime input. The first-party source snapshot is hit-resolution/source.
+Keep14 roster; Gen/Rose/Sodom/Rolento remain excluded. Audio/renderer/kernel
+optimizations and the explicit poisoned-SRAM startup checks remain intact.
+
+Only distribute build/assembly/hit-resolution/SFA2.uze, the single padded PackRom
+dependency=SFA2.DAT image with84879788 embedded payload bytes at61952. Payload SHA
+ dbcd351bf520c29e99f0e617d2ed9919a377bf27336f1a084ea70b973f953cd1 is unchanged.
+Exact emulator sync1820/910 and136/68/774, SPI writes18/reads17 are checked again.
+Hardware remains untested; no publication performed. Entire game assembly false.
+
+THROWS AND POSE CHECKPOINT — hand-written AVR, full conversion still active
+build/assembly/throws/SFA2.uze
+
+RecoveryInput, BeginRecoveryRoll, RecoveryRolling, ThrowEscape, TryThrow,
+ThrowAdvance, CommandGrabAcquire, TryCommandGrab, GamePose and IdlePose now use
+hand-written AVR assembly. Existing recovery timer/byte wrapping, alpha-counter
+meter and eligibility, three roll lengths, launch/tech/KO, frame events, command
+windows and alternate/miss retry remain unchanged. Throw acquisition preserves
+the differing GamePose/throw_flags ordering of ordinary versus command throws.
+GamePose retains presentation override, selected-bank and legacy base rules,
+all state precedence and the original idle duration interpreter.
+
+The command record remains at64..78, separate from collision0..56 and tick160.
+The throw profile/frame use80..102 only for their foreground phase. Lookup176..199
+remains disposable. Typed assertions check profile/frame/grab offsets, round
+aliases, selected bank and state constants. The ISR never touches these ranges.
+Direct two-slot pointers remove helper calls from the new functions; RecoveryRolling
+is a leaf. No SRAM, SP writes, masking or sync waits were added.
+
+CHECKS
+Five frozen-AVR-C groups compare140058 cases over all14 sparse archive IDs,
+both slots, record boundaries, input/parser chains, raw signed/unsigned wrap,
+forced pause/recovery, throw escapes, high ages, tech/KO/release, exact command
+ranges, alternate starts, fallback retries and presentation/idle/pose states.
+They compare complete canonical and presentation state, selected records, ABI,
+SPI bytes/read order/call-time state and observed stateful helper entry order.
+The C oracle is hit-resolution/source. Model stack/cycle improvements are in
+throw-*-checks.json; emulator system stack/sync are measured separately.
+All58 reports are hashed for this exact code and single UZE. Hardware untested.
+
+BUILD
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/throws python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/throws
+python3 tools/check_assembly_checkpoint.py --build build/assembly/throws --workers 6
+SFA2_ASM_THROWS defaults to SFA2_ASM_HIT_RESOLUTION (shipping1) and requires it.
+Typed throw_resolution_abi.h is compiled on that actual profile by the layout
+check. Fallback C throws57128, C hits57646, C combat58016, C sequence58630 and
+C main/core60128 all compile with3856 SRAM. Only game.c remains linked C.
+The first-party source snapshot is throws/source. Keep the14-character roster;
+Gen, Rose, Sodom and Rolento remain excluded. Audio/renderer/kernel optimizations
+and real poisoned-SRAM startup/watchdog checks remain intact.
+
+Only distribute build/assembly/throws/SFA2.uze, the single padded PackRom
+ dependency=SFA2.DAT image with84879788 embedded payload bytes at61952. Payload SHA
+ dbcd351bf520c29e99f0e617d2ed9919a377bf27336f1a084ea70b973f953cd1 is unchanged.
+Exact emulator sync1820/910 and136/68/774, SPI writes18/reads17 are checked again.
+Hardware remains untested; no publication performed. Entire game assembly false.
+
+GAME SCHEDULER CHECKPOINT — hand-written AVR, full conversion still active
+build/assembly/game-scheduler/SFA2.uze
+
+TimeDecision, StepFighters, GameStep, GameTickPair and the unused compatibility
+GameTick wrapper now have hand-written AVR definitions. The original held-victim
+snapshot, throw dispatch, phase masks, timeout points/presentation and tail phase
+order are unchanged. Menus retain edge/pad ownership, pause owner/confirmation,
+title selection/difficulty wrap, two-player character picks and roster skips,
+versus/fight countdown, campaign rivalry and ending progression. CPU scheduling
+retains every distance comparison, random update, attack priority, held input,
+freeze/defer and sequence-specific shortcut rule. Full raw byte title/difficulty
+wraps, including256/257 sums, use an exact bounded multiply-based modulo3 helper.
+CPU direction registers reuse the now-dead menu-edge registers, saving two pushes.
+
+Three frozen-AVR-C groups compare72056 cases, including all14 archive identities,
+both slots, pause/menu simultaneous edges, select movement, campaign boundaries,
+CPU readiness, freeze/defer, distance thresholds and all random byte values.
+Phase helpers are observed at call time with exact arguments/input/state and
+isolated to verify dispatch; the full emulator subsequently runs the actual game.
+Disposable throw80..102 and lookup176..199 scratch are excluded; selected banks,
+tick inputs and all canonical/presentation state remain checked. Typed layout
+assertions compile on the actual scheduler-enabled shipping profile.
+
+CHECKS
+All62 reports are individually hashed for this exact code and single UZE. Model
+local stack/cycles and real emulator system stack/sync remain separate. Exact
+sync1820/910 and widths136/68/774, SPI write18/read17, poisoned SRAM initialization,
+startup, loading, scenes, network and watchdog reset all pass in the emulator.
+The startup test waits for foreground acknowledgments of controller releases and
+presses; loading can span an arbitrary number of video fields without sampling
+an input. It changes no game code. Hardware untested; no publication performed.
+
+BUILD
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/game-scheduler python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/game-scheduler
+python3 tools/check_assembly_checkpoint.py --build build/assembly/game-scheduler --workers 6
+SFA2_ASM_GAME_SCHEDULER defaults to SFA2_ASM_THROWS (shipping1), requiring assembly
+throws and core. Fallback C scheduler56792, C throws57128, C hits57646, C combat58016,
+C sequence58630 and C main/core60128 compile with3856 SRAM. Only game.c remains
+linked C. Its runtime is concentrated in StepPrepare, StepFighter and StepFinish.
+The source snapshot is game-scheduler/source. Gen/Rose/Sodom/Rolento remain out.
+Renderer/audio/kernel optimizations and all original asset data remain intact.
+
+Only distribute build/assembly/game-scheduler/SFA2.uze, the single padded PackRom
+ dependency=SFA2.DAT image with84879788 embedded payload bytes at61952. Payload SHA
+ dbcd351bf520c29e99f0e617d2ed9919a377bf27336f1a084ea70b973f953cd1 is unchanged.
+Entire game assembly is still false. No interrupt masks, pulse waits or foreground
+SP commits were added. The unused GameTick wrapper is garbage-collected in the
+shipping binary; compatibility source exists without wasting its flash.
+
+SIMULATION PREPARE/FINISH CHECKPOINT — full assembly conversion still active
+build/assembly/simulation/SFA2.uze
+
+StepPrepare and StepFinish now use hand-written AVR. Controller words/changed
+bits/press edges retain their tick-scratch addresses and sampling order before
+observable handlers. Prefight byte-period truncation differs deliberately from
+the full16-bit idle terminal comparison; count0/255/256/257/65535 and every age
+are compared. Presentation, network voice hold, timeout, super pause, throw/grab,
+KO divider, recovery inputs and buffered hitstop commands keep their exact order.
+The wake-up snapshot, dizzy buildup/recovery/duration, input-locked exit tick,
+contact clears and pushback fractions/wall reflection retain all byte/word wrap.
+
+StepFinish retains normal animation BEFORE melee/projectiles, the protected final
+wake-up pose, one-based anchor/teleport priority,128/112 camera limits, throw and
+rolling exceptions, strict ground pushboxes and side swapping, KO point/slowdown
+and double-KO handling. Signed coordinates, zero/terminal ages, raw lift/flags,
+wall corrections and contact-time changes are covered. No SRAM was added.
+
+Private pointer calls were replaced with four-instruction two-slot pointers;
+small Ready/IsNormal checks are inlined. The67,856 comparisons use frozen AVR C
+from game-scheduler/source, exact state, SPI bytes/read order/call-time state,
+handler order/arguments and AVR ABI. Stateful phase handlers are contract doubles;
+real full-game integration is run by the emulator. StepPrepare model cycles are
+28,707,058→26,363,546; StepFinish12,069,922→11,833,961. Model local stack peaks
+29→21 and21→15 are separate from real emulator system stack measurements.
+
+CHECKS
+All66 reports are individually hashed for this exact code and padded UZE.
+Typed simulation_abi.h checks sampled words, timing/recovery fields, frame/record
+returns and constants on both actual ASM paths. Exact emulator sync1820/910 and
+widths136/68/774, SPI write18/read17, poisoned SRAM initialization, menu/loading,
+gameplay, scenes, network and watchdog reset pass again. Hardware untested.
+Renderer/audio/kernel optimizations are retained; no publication was performed.
+
+BUILD
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/simulation python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/simulation
+python3 tools/check_assembly_checkpoint.py --build build/assembly/simulation --workers 6
+SFA2_ASM_STEP_PREPARE/FINISH default to SFA2_ASM_GAME_SCHEDULER (shipping1).
+C prepare56714, C finish56528, C scheduler56792, C throws57128, C hits57646,
+C combat58016, C sequence58630 and C main/core60128 compile with3856 SRAM.
+Only game.c remains linked C, concentrated in StepFighter and inline dependencies.
+The first-party source snapshot is simulation/source. Keep the14-character roster;
+Gen, Rose, Sodom and Rolento remain excluded. Original payload data is unchanged.
+
+Only distribute build/assembly/simulation/SFA2.uze: one padded PackRom image with
+ dependency=SFA2.DAT,84879788 payload bytes embedded at61952. Payload SHA
+ dbcd351bf520c29e99f0e617d2ed9919a377bf27336f1a084ea70b973f953cd1 is unchanged.
+Entire game assembly remains false. Foreground IRQs stay enabled; no pulse waits,
+masking or SP commits were introduced. The controller test waits for real
+foreground press/release acknowledgments through asynchronous loading.
+
+FINAL ASSEMBLY RUNTIME — implementation and local verification complete
+build/assembly/fighter-runtime/SFA2.uze
+
+All53 first-party/generated AVR runtime inputs are assembly. main.c and game.c
+are syntax-only ABI checks, producing no runtime object. The link map has no
+LTO C translation unit, C library, EEPROM, allocation or stdio. Only the five
+existing AVR libgcc arithmetic members remain: unsigned8/16/32 divide/remainder,
+signed32 divide/remainder and32-bit negate. The stripped custom kernel owns
+explicit SRAM initialization, timing/IRQ, controllers, audio, SPI and loader.
+No compiler stack-commit rewriting is used. __prologue_saves__, epilogue restores
+and SfaStackGrow/Shrink are absent. Only the reset CRT's initial SPH/SPL pair
+remains before SfaDataInit and Timer1 startup; live frames use PUSH/POP.
+
+StepFighter now has separate input and physics register lifetimes. Style is
+cached while the foreground-owned roster is fixed during one fighter update.
+Readiness/face/taunt, CPU button gating, legacy commands, buffered specials,
+air Tatsumaki/recoil boost, queues/chains, posture and sequence-control calls
+retain C ordering and behavior. The physics path retains KO bounce, falling and
+three buffered rolls, downed/rise transitions, super frame counts/hold, command
+grab exits, Ken roll timing/wrap, air landing, recoil, ordinary motion, projectile
+release, air attacks, stage/body constraints and guard cleanup/early returns.
+All14 retained sparse archive IDs and both actor slots are covered.
+
+SuperProfileAt is the final3-byte profile reader. Typed assertions distinguish
+its16-bit first/count layout from ProjectileProfile's BYTE offset at return24.
+The signed air-lift expression retains AVR int16 wrap before the arithmetic
+shift. Its numerator5*x+3 is bounded[-637,638]; absolute multiply37/256 with one
+q*7 correction gives exact signed truncation. All65,536 raw heights for BOTH
+slots are compared against the frozen C expression. No invented physics rule,
+roster expansion or original asset change was introduced.
+
+VERIFICATION
+All71 reports are individually hashed for this exact linked code and UZE.
+The fighter group compares26,752 complete updates, state, observable helper
+calls, table bytes/read order and ABI. The lift group covers131,072 cases.
+The earlier isolated input prototype compared40,848 cases; it is development
+evidence, not an additional shipping gate. The full-game gate compares14 actual
+GameReset calls and8,160 complete GameSteps, including continued two-player
+controller sequences across the roster,240 representative sequence scenarios,
+round/freeze/recovery/projectile/KO boundaries. Only AudioRead/SequenceRead/
+FighterTableRead data services are modeled; parsers, dispatch, handlers, physics,
+melee/projectiles and all phases execute their real linked implementations.
+Canonical/presentation/input/selected state and stateful event order/arguments
+match after every update. Immutable table lookups may be pruned; the C path
+performs eager/repeated window reads that the ASM removes. Logical read calls
+45,412→30,797; read bytes181,266→166,651. This is not a physical SPI benchmark.
+
+Modeled whole GameStep cycles52,596,355→40,367,236 (about23% lower), model local
+stack133→67. StepFighter16,714,864→11,062,314, stack102→31. The scalar lift wrapper
+and private linked-helper timings have different entry overhead; its proof is
+exact values and private ABI, not a hardware speed claim. Raw data-service
+latency is abstracted in these model figures. Real emulator system stack/sync
+and actual SPI OUT/IN intervals are separate gates and measurements.
+
+EMULATOR RESULTS
+Actual startup with poisoned SRAM patterns A5/5A/FF/00 initializes all50 data and
+3806 BSS bytes. Startup/title/select/loading/versus/gameplay/watchdog reset,
+intro natural/skip, dialogue/endings, normal and worst-case UzeNet, compositor,
+three-lane audio, UART request/ring/scanout and transfer checks pass again.
+Exact sync intervals1820/910 clocks and pulse widths136/68/774 are retained,
+including shorter VSYNC half-lines. SPI OUT→OUT>=18 and OUT→IN>=17 retain the
+hardware-derived protocol limits. No CLI/BCLR7, foreground IRQ masking, pulse
+waiting, live SP commit or compiler stack helper is present in the final image.
+Complete individual gate results and stack gaps are in the checkpoint JSON.
+
+HARDWARE RESULTS
+This new assembly image has not been run on hardware. Emulator results above
+are not hardware results. The18/17 SPI limits come from the previously measured
+hardware contract and are preserved; no new hardware validation is claimed.
+
+BUILD AND DISTRIBUTION
+SFA2_ASSET_BASE=$PWD/build/dialogue/assets SFA2_ROLLBACK_OUT=$PWD/build/assembly/fighter-runtime python3 tools/build_rollback.py
+python3 tools/package_assembly.py --build build/assembly/fighter-runtime
+python3 tools/check_assembly_checkpoint.py --build build/assembly/fighter-runtime --workers 6
+SFA2_ASM_STEP_FIGHTER defaults on when both prepare/finish ASM paths are on.
+Disabling any parent inherits a compatible C reference profile. C fighter56498,
+C prepare56714, C finish56528, C scheduler56792, C throws57128, C hits57646,
+C combat58016, C sequence58630 and C main/core60128 all compile with3856 SRAM.
+These are development references; no C reference code ships in the default ROM.
+First-party sources and host validation tools are frozen in fighter-runtime/source,
+with source-sha256.json and individually hashed report evidence. Historical
+stage narratives/source comments describe their conversion-time C boundaries;
+the final manifest, link map and runtime audit define the shipping ownership.
+
+Only distribute build/assembly/fighter-runtime/SFA2.uze. It is ONE padded PackRom
+ dependency=SFA2.DAT image,84,941,740 bytes total, with84,879,788 payload bytes
+embedded at61,952. No separate SD data file is required. Payload SHA
+ dbcd351bf520c29e99f0e617d2ed9919a377bf27336f1a084ea70b973f953cd1 is unchanged.
+Name remains Street Fighter Alpha 2. The14-character roster, original assets,
+renderer/audio optimizations and deliberate Gen/Rose/Sodom/Rolento omissions
+remain intact. No publication was performed during this conversion.

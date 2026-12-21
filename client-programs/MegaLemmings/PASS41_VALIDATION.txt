@@ -1,0 +1,27 @@
+Pass 41 validation
+==================
+
+Goal
+----
+Prevent SPI repeat scanout from contending with Game_AfterPublish() SPI-RAM
+traffic when physics occasionally crosses a video-field boundary.
+
+Implementation
+--------------
+main.c now brackets Game_AfterPublish() with:
+
+    displayFrameStartSpiBegin();
+    Game_AfterPublish();
+    displayFrameStartSpiEnd();
+
+The assembly renderer already latches displaySpiReserved once per active field.
+When asserted it uses the stable AVR SRAM framebuffer for every bitmap scanline.
+No cycle-critical assembly changes were required.
+
+Expected hardware behavior
+--------------------------
+A long post-publish physics update may cause a clean repeated frame, but must not
+produce SPI-contention streaks/partial horizontal lines.
+
+Persistent AVR SRAM added: 0 bytes.
+Gameplay/physics semantics changed: none.

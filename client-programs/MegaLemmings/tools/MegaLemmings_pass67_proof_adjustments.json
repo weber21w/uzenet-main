@@ -1,0 +1,23 @@
+[
+  {
+    "level": 168,
+    "event_index": 1,
+    "expected_tick": 101,
+    "new_tick": 224,
+    "reason": "Safety Nets: Platformer #1 timing for source-correct 13-phyu Digger cadence"
+  },
+  {
+    "level": 168,
+    "event_index": 2,
+    "expected_tick": 470,
+    "new_tick": 564,
+    "reason": "Safety Nets: Platformer #2 timing for source-correct 13-phyu Digger cadence"
+  },
+  {
+    "level": 417,
+    "event_index": 2,
+    "expected_tick": 513,
+    "new_tick": 514,
+    "reason": "One is still not Enough!: one-tick Platformer variation after 13-phyu Digger cadence"
+  }
+]

@@ -1,0 +1,39 @@
+MegaBomber pass245 - dedicated one-shot title + cart/jump SFX
+===============================================================
+
+Title
+-----
+- data/music/title.flac is now the dedicated title source.
+- It is encoded in full as a one-shot; it does not loop (LOOP_FROM=255).
+- Setup does not restart it: if it is still playing, it simply continues; if
+  it has already ended, the frontend remains silent rather than looping it.
+- ADPCM4 title length: 371856 samples = 24.496 s at 15180 Hz.
+
+New resident SFX
+----------------
+- cartmove.wav: trimmed 3504 samples (~231 ms), priority 2, 80 ms protect.
+- cartstop.wav: trimmed 1592 samples (~105 ms), priority 5, 100 ms protect.
+- jump.wav: trimmed 4016 samples (~265 ms), priority 6, 180 ms protect.
+- All three live in the common MENU/GAME aux prefix, so playback never needs SD.
+
+Triggering
+----------
+- MANIC MINECART and MYSTERY CART: JUMP when boarding.
+- Both carts: CARTMOVE retriggers whenever travel crosses an 8-pixel alignment.
+- Both carts: CARTSTOP when the cart stops and the rider begins jumping out.
+- ATOP FUNGUS: JUMP at hop takeoff.
+- Both seesaw maps: JUMP whenever a seesaw launches a bomb.
+
+SPI-RAM / format
+----------------
+- ADPCM4 resident MENU+GAME: 1,773,568 bytes.
+- With the audio cache beginning at 0x020000 in 2 MiB SPI RAM, 192,512 bytes
+  remain free after resident audio.
+- ADPCM4 asset/cache identity is bumped to format 5 / cache layout 16 because
+  offsets changed. The normal 2-bit cache layout is bumped to 13.
+
+Level analysis
+--------------
+- Existing master/gains remain 255, music 15/16, aux 7/8.
+- Offline worst independent music+aux envelope remains 11..254, so the new
+  assets do not require another volume reduction.

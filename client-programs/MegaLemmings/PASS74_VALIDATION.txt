@@ -1,0 +1,98 @@
+MegaLemmings Pass 74 validation
+================================
+
+Scope
+-----
+Pass 74 is a front-end/direct-UzeLink usability pass. It replaces the separate
+LINK CABLE P1 and LINK CABLE P2 title choices with one LINK CABLE entry and
+negotiates roles automatically before the hidden two-player level is loaded.
+No level, music, proof, physics, hazard, or flinger data is changed.
+
+Title/menu
+----------
+PASS  Title choice count: 4
+      SOLO LEVELS
+      UZENET
+      LINK CABLE
+      CONTROLS
+PASS  No player-facing LINK CABLE P1/P2 title choices remain.
+PASS  Joypad cursor/A-or-Start and mouse hover/click continue to use the same
+      visible menu entries.
+
+Cable auto-role protocol
+------------------------
+PASS  Player-facing cable startup uses Link_StartCableAuto().
+PASS  Each console advertises one of 16 discovery tokens.
+PASS  Lower token -> local P1; higher token -> local P2.
+PASS  Equal-token collision discards the match and chooses a fresh token.
+PASS  A matching acknowledgement is required before Link_MatchReady().
+PASS  Discovery continues through pre-game/tick-0 synchronization and stops
+      when the link reaches ACTIVE, allowing a later-entering peer to catch up.
+PASS  Cancel during FINDING PEER returns cleanly to title via Link_Stop().
+PASS  Link level I/O is not requested until automatic role negotiation matches.
+
+Wire compatibility / runtime cost
+---------------------------------
+Existing two-byte self-synchronizing raw-word map:
+  gameplay             0..13631
+  existing UzeNet ctl 13632..13663
+  cable beacon        13664..13679
+  cable ack           13680..13695
+
+PASS  Gameplay packet format is unchanged.
+PASS  Cable discovery/control words are pre-game only; no added gameplay link
+      bandwidth or 15 Hz scheduler work is introduced after ACTIVE.
+PASS  Existing fixed-role Link_StartCable(player) path remains available for
+      regression/source compatibility.
+
+SRAM
+----
+PASS  Packed LinkState source definition is byte-for-byte identical to Pass 73.
+PASS  No dedicated persistent AVR SRAM fields were added for auto-role state.
+      Cable mode reuses unJoinSent/unReadySent for local/remote token storage,
+      peerReady for acknowledgement state, and stableTicks for discovery pacing
+      before that byte resumes its normal active-link role.
+
+Host auto-role regression
+-------------------------
+PASS  local token 3 / remote 9 + ACK 3 -> local P1
+PASS  local token 12 / remote 2 + ACK 12 -> local P2
+PASS  equal token 5/5 does not match and deterministic host re-roll recovers
+PASS  matching role is not exposed before acknowledgement
+PASS  discovery packets remain emitted after BeginGameplay() while still
+      synchronizing tick 0
+
+Existing runtime/performance regressions
+----------------------------------------
+PASS  60 Fallers: 32 solid-tile reads
+PASS  Platformer: 5 solid reads through tick 9 / 9 through tick 26
+PASS  50 Walkers: 1 solid + 1 trigger-occ + 0 trigger-byte reads
+PASS  isolated flinger contact: 1 occurrence read
+PASS  two-way flinger overlap: 2 occurrence reads
+PASS  100 Ways to Die: 470 / 497 animated hazard runs
+PASS  gameplay remains zero-SD after level loading
+PASS  591 solo levels + hidden Invertislands validate
+PASS  41 WATCH solutions validate
+
+Dependency compatibility
+------------------------
+PASS  Pass-74 MEGALEMM.DAT is byte-for-byte identical to Pass 73.
+SHA-256:
+  0239b05cb31fc9de940416f5a534c85f1a476cdf175c8dace4d36dc05c6242e9
+
+Target/hardware status
+----------------------
+The current sandbox does not contain avr-gcc/the complete Uzebox target build
+environment, so this pass does not claim a new authoritative AVR flash-size
+measurement. Host code and structural/performance regressions are green.
+
+Still required before final release sign-off:
+  * compile/avr-size in the user's normal Uzebox tree
+  * two real Uzeboxes connected by UzeLink cable
+  * verify independent startup assigns opposite P1/P2 roles repeatedly
+  * deliberately enter LINK CABLE several seconds late on one console
+  * repeat/cancel/reconnect tests
+  * confirm attached ESP8266/UzeNet hardware remains electrically isolated in
+    direct cable mode exactly as in the existing cable implementation
+
+Full host output is saved in PASS74_HOST_TESTS.txt.

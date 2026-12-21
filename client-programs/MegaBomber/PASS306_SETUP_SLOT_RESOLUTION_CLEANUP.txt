@@ -1,0 +1,18 @@
+MegaBomber pass 306
+
+- Removed stale -DRESOLUTION_EXT=1 from gameplay builds. The bundled Mode 3
+  chooses 30-wide VRAM/screen solely from SCROLLING=0; RESOLUTION_EXT has no
+  references in this source tree.
+- Moved SETUP.DAT out of PREV17 padding into its own 2-sector (1024-byte)
+  low-SPI common-cache slot immediately after the 5-sector TROPHY.DAT slot.
+  SETUP.DAT uses 660 bytes.
+- PREV17 may once again use all 2544 bytes before its 16-byte stage-name tail.
+- Common assets now occupy 0x00000..0x14fff (86,016 bytes).
+- Moved persistent Bootloader/FAT state from global 0x14c00 to 0x15000 so it
+  remains immediately above the common asset cache without overlap.
+- ADPCM still begins at SPI bank 2 (0x20000); only its file-sector offset moves
+  by the two new common-asset sectors.
+- Regenerated PREV17.DAT from current preview17.png: 972 bytes.
+- Updated bundle/release validators and added pass306 regression validation.
+- validate-adpcm4 passes. An end-to-end synthetic bundle test confirms the
+  972-byte PREV17 packs and SETUP.DAT lands in the dedicated slot.

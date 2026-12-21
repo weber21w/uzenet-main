@@ -1,0 +1,18 @@
+PASS349 - SPI-expanded GUI font
+
+- Keeps data/graphics/font.png as the editable 32-glyph source (0-5, A-Z).
+- SETUP.DAT now contains:
+    660 bytes  precomputed 30x22 Battle Setup VRAM
+   2048 bytes  32 pre-expanded 8x8 8bpp font tiles
+   ----
+   2708 bytes used in a six-sector (3072-byte) slot.
+- Gameplay ROMs no longer include data/graphics/font.inc / FontTiles[].
+- RamifyFont() is now a direct SPI->ram_tiles[] copy.
+- Preview/result glyph generation copies one 64-byte expanded glyph from SPI.
+- Preview text dedup tracks compact glyph IDs rather than comparing 64 pixels
+  against a PROGMEM bitmap.
+- The common low asset cache grows from 0x15000 to 0x15800 bytes and still fits
+  in the existing 128 KiB minimum SPI RAM requirement.
+- The 23-byte Bootloader5 FAT cursor moved from logical 0x15000 to 0x16000 to
+  avoid the enlarged SETUP/font slot; the one-shot resume mailbox remains at
+  logical 0x1FFDD.

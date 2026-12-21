@@ -1,0 +1,286 @@
+{
+  "build": 9,
+  "version": "Quest gameplay development build 9",
+  "status": "local development; not published",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "1923817b65db718e3b8bcbc84ecdacdc47c8d060df71af5fc6c06139f9945e3f",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 61034,
+    "flash_free": 406,
+    "sram": 3689,
+    "stack_reserve": 407,
+    "assets": 368714,
+    "package_bytes": 430694,
+    "sha256": "1923817b65db718e3b8bcbc84ecdacdc47c8d060df71af5fc6c06139f9945e3f"
+  },
+  "implemented": [
+    "Room 1-15 connected to the east of room 1-13 with a west return passage",
+    "Two black balls, two cabbages, two independently breakable stones and five patrols",
+    "Original readable surface sign and automatic/repeatable underground boss advice",
+    "Cabbage and consumed-ball persistence, death reset and temporary Surrender bypass",
+    "Opacity-aware incremental surface compositing for room 1-15, with batched SPI descriptor transfers and restore-only cache eviction",
+    "Established full sprite rendering retained for VS and other scenes",
+    "Cycle-equivalent monochrome diagnostic decoder replaces its flash lookup table"
+  ],
+  "limitations": [
+    "Kangaroon, the north handoff to his arena, level completion and EEPROM saving remain unfinished",
+    "Deterministic full-room puzzle replay disables patrols; active patrols and combined movement are checked separately",
+    "Original-engine observations use relocation; uninterrupted original solution and exact enemy behavior remain unverified",
+    "Surrender in room 1-15 currently requires both stones untouched",
+    "Bonus AI and VS fidelity gaps remain in GAMEPLAY_CHECKLIST.md"
+  ],
+  "research": {
+    "grid_room": 7,
+    "black_balls": [
+      [
+        2,
+        1
+      ],
+      [
+        7,
+        1
+      ]
+    ],
+    "cabbages": [
+      [
+        1,
+        1
+      ],
+      [
+        8,
+        1
+      ]
+    ],
+    "stones": [
+      [
+        5,
+        1
+      ],
+      [
+        5,
+        4
+      ]
+    ],
+    "stone_ids": {
+      "closed": 68,
+      "open": 64
+    },
+    "stones_open_independently": true,
+    "north_grid_room": 3,
+    "west_grid_room": 6,
+    "surface_sign": [
+      4,
+      1
+    ],
+    "underground_advice": [
+      5,
+      1
+    ],
+    "scope": "Original-engine observations use player relocation; not a full puzzle playthrough.",
+    "enemy_count": 5,
+    "either_stone_first": true,
+    "patrols_disappear_only_after_both": true
+  },
+  "validation_directory": "build/room15-validation",
+  "hardware_tested": false,
+  "validation": {
+    "host_pixels": {
+      "snapshots": 1140,
+      "pixels": 26265600,
+      "mismatches": 0,
+      "scope": "actual native C game/compositor with host SPI/FAT stubs; linked assembly tested separately"
+    },
+    "sanitizers": "AddressSanitizer and UndefinedBehaviorSanitizer",
+    "sprite_geometry": {
+      "passed": true,
+      "baseline": {
+        "peak": 43,
+        "background_reads": 8029952,
+        "spi_read_bytes": 544303149,
+        "spi_write_bytes": 583066911
+      },
+      "optimized": {
+        "peak": 41,
+        "background_reads": 7995527,
+        "spi_read_bytes": 546916319,
+        "spi_write_bytes": 582123775
+      },
+      "coverage": {
+        "passed": true,
+        "cases": 105876,
+        "rectangle_cells": 348768,
+        "opaque_cells": 296041,
+        "ball_before": 9,
+        "ball_after": 4
+      }
+    },
+    "linked_instructions": {
+      "blit_cases": 204,
+      "flush_cases": 12,
+      "pixels_exact": true,
+      "spi_minimum_clocks": 16,
+      "diagnostic_scanlines": 144,
+      "diagnostic_pixel_cases": 23040,
+      "diagnostic_matches_spi_line_budget": true
+    },
+    "room15_avr": {
+      "passed": true,
+      "port": 42053,
+      "rom": "/dev/shm/mole-room15-batched-avr/MOLEMANI.UZE",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 42053,
+        "client": 0,
+        "max_clients": 16
+      },
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 86,
+        "live_updates": 87
+      },
+      "timing": [
+        {
+          "label": "room15-entry",
+          "frames": 10,
+          "worst_cycles": 117440
+        },
+        {
+          "label": "room15-five-patrols",
+          "frames": 90,
+          "worst_cycles": 119065
+        },
+        {
+          "label": "room15-player-ball-and-patrols",
+          "frames": 90,
+          "worst_cycles": 201942
+        }
+      ],
+      "room15": {
+        "five_patrols": true,
+        "sign_read": true,
+        "automatic_advice": true,
+        "isolated_lower_stone_floor": true,
+        "surrender_opens_both": true,
+        "return_and_temporary_reset": true
+      },
+      "stack_guard_untouched_bytes": 176,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "room15-five-patrols",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-moving-ball",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-sign",
+          "pixels": 23040,
+          "scene": 50
+        },
+        {
+          "name": "room15-boss-advice",
+          "pixels": 23040,
+          "scene": 51
+        },
+        {
+          "name": "room15-underground",
+          "pixels": 23040,
+          "scene": 49
+        },
+        {
+          "name": "room15-lower-stone-open",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-both-stones-open",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-return",
+          "pixels": 23040,
+          "scene": 34
+        },
+        {
+          "name": "room15-reentered",
+          "pixels": 23040,
+          "scene": 48
+        }
+      ],
+      "pixels_verified": 230400,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 41
+      }
+    },
+    "paired_uzenet": {
+      "passed": true,
+      "ticks": [
+        307,
+        307
+      ],
+      "paired_states": 995,
+      "rounds": 2,
+      "lost_reply_recovered": true,
+      "at_bootstrap": true,
+      "baud": 57600,
+      "checks": [
+        2,
+        3
+      ],
+      "uart_overruns": 0,
+      "missed_play_frames": 0,
+      "check_wait": true,
+      "cancel_rejoin": true,
+      "stack_gap": [
+        204,
+        204
+      ],
+      "vs_audio_peaks": [
+        [
+          23,
+          232
+        ],
+        [
+          21,
+          232
+        ]
+      ],
+      "audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+      "hardware_tested": false
+    },
+    "missing_spi_diagnostic": {
+      "passed": true,
+      "port": 54765,
+      "rom": "/dev/shm/mole-room15-diagnostic-retry/MOLEMANI.UZE",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 54765,
+        "client": 0,
+        "max_clients": 16
+      },
+      "fault": "no-spi",
+      "error": 2,
+      "white_pixels": 1169
+    },
+    "legacy_gameplay_passed": true,
+    "asset_checks_passed": true,
+    "aliases_verified": true
+  }
+}

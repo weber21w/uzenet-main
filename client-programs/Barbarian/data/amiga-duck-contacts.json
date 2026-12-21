@@ -1,0 +1,1398 @@
+{
+  "source_sha256": "65327dbe6f331df5087885d040f1515e20b096e2a9c55e0af57fedb97aa901da",
+  "executed_probe_cases": 256,
+  "executed_probe_sha256": "e520193c39f6d4e0418f31f287f173086d5cb3fdda13408577cb0c5125bc8842",
+  "targets": [
+    {
+      "name": "crouch_held",
+      "states": [
+        27,
+        30
+      ],
+      "picture": 10,
+      "selector": 58,
+      "reactions": {
+        "1": [
+          {
+            "victim_selector": 58,
+            "reaction": 19,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              1
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 1
+          }
+        ],
+        "2": [
+          {
+            "victim_selector": 58,
+            "reaction": 22,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              2
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 2
+          }
+        ],
+        "3": [
+          {
+            "victim_selector": 58,
+            "reaction": 26,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              3
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 3
+          }
+        ],
+        "4": [
+          {
+            "victim_selector": 58,
+            "reaction": 29,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              4
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 4
+          }
+        ],
+        "5": [],
+        "6": [
+          {
+            "victim_selector": 58,
+            "reaction": 10,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              7,
+              0,
+              0,
+              0,
+              125,
+              1,
+              0
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 7,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 0
+          }
+        ],
+        "7": [],
+        "8": [],
+        "12": []
+      }
+    },
+    {
+      "name": "knee_0",
+      "states": [
+        50,
+        51
+      ],
+      "picture": 24,
+      "selector": 10,
+      "reactions": {
+        "1": [
+          {
+            "victim_selector": 10,
+            "reaction": 19,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              1
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 1
+          }
+        ],
+        "2": [
+          {
+            "victim_selector": 10,
+            "reaction": 22,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              2
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 2
+          }
+        ],
+        "3": [
+          {
+            "victim_selector": 10,
+            "reaction": 26,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              3
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 3
+          }
+        ],
+        "4": [
+          {
+            "victim_selector": 10,
+            "reaction": 31,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              2,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              4
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              2
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 4
+          }
+        ],
+        "5": [],
+        "6": [
+          {
+            "victim_selector": 10,
+            "reaction": 10,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              7,
+              0,
+              0,
+              0,
+              125,
+              1,
+              0
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 7,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 0
+          }
+        ],
+        "7": [],
+        "8": [],
+        "12": []
+      }
+    },
+    {
+      "name": "knee_7",
+      "states": [
+        50,
+        51
+      ],
+      "picture": 10,
+      "selector": 11,
+      "reactions": {
+        "1": [
+          {
+            "victim_selector": 11,
+            "reaction": 19,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              1
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 1
+          }
+        ],
+        "2": [
+          {
+            "victim_selector": 11,
+            "reaction": 22,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              2
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 2
+          }
+        ],
+        "3": [
+          {
+            "victim_selector": 11,
+            "reaction": 26,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              3
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 3
+          }
+        ],
+        "4": [
+          {
+            "victim_selector": 11,
+            "reaction": 29,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              4
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 4
+          }
+        ],
+        "5": [],
+        "6": [
+          {
+            "victim_selector": 11,
+            "reaction": 10,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              7,
+              0,
+              0,
+              0,
+              125,
+              1,
+              0
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 7,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 0
+          }
+        ],
+        "7": [],
+        "8": [],
+        "12": []
+      }
+    },
+    {
+      "name": "knee_14",
+      "states": [
+        50,
+        51
+      ],
+      "picture": 25,
+      "selector": 12,
+      "reactions": {
+        "1": [],
+        "2": [],
+        "3": [
+          {
+            "victim_selector": 12,
+            "reaction": 6,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              3,
+              0,
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "next_state": 0,
+            "sound": 3,
+            "points": 0,
+            "health_mode": 0,
+            "blood_index": 0
+          }
+        ],
+        "4": [],
+        "5": [],
+        "6": [
+          {
+            "victim_selector": 12,
+            "reaction": 10,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              7,
+              0,
+              0,
+              0,
+              125,
+              1,
+              0
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 7,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 0
+          }
+        ],
+        "7": [],
+        "8": [],
+        "12": []
+      }
+    },
+    {
+      "name": "knee_21",
+      "states": [
+        50,
+        51
+      ],
+      "picture": 25,
+      "selector": 91,
+      "reactions": {
+        "1": [
+          {
+            "victim_selector": 91,
+            "reaction": 19,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              1
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 1
+          }
+        ],
+        "2": [
+          {
+            "victim_selector": 91,
+            "reaction": 24,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              2
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 2
+          }
+        ],
+        "3": [],
+        "4": [
+          {
+            "victim_selector": 91,
+            "reaction": 29,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              4
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 4
+          }
+        ],
+        "5": [],
+        "6": [
+          {
+            "victim_selector": 91,
+            "reaction": 10,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              7,
+              0,
+              0,
+              0,
+              125,
+              1,
+              0
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 7,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 0
+          }
+        ],
+        "7": [],
+        "8": [],
+        "12": []
+      }
+    },
+    {
+      "name": "knee_28",
+      "states": [
+        50,
+        51
+      ],
+      "picture": 10,
+      "selector": 57,
+      "reactions": {
+        "1": [
+          {
+            "victim_selector": 57,
+            "reaction": 19,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              1
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 1
+          }
+        ],
+        "2": [
+          {
+            "victim_selector": 57,
+            "reaction": 22,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              2
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 2
+          }
+        ],
+        "3": [
+          {
+            "victim_selector": 57,
+            "reaction": 6,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              3,
+              0,
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "next_state": 0,
+            "sound": 3,
+            "points": 0,
+            "health_mode": 0,
+            "blood_index": 0
+          }
+        ],
+        "4": [
+          {
+            "victim_selector": 57,
+            "reaction": 29,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              4
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 4
+          }
+        ],
+        "5": [],
+        "6": [
+          {
+            "victim_selector": 57,
+            "reaction": 10,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              7,
+              0,
+              0,
+              0,
+              125,
+              1,
+              0
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 7,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 0
+          }
+        ],
+        "7": [],
+        "8": [],
+        "12": []
+      }
+    },
+    {
+      "name": "crouch_entry",
+      "states": [
+        26,
+        29
+      ],
+      "picture": 9,
+      "selector": 13,
+      "reactions": {
+        "1": [
+          {
+            "victim_selector": 13,
+            "reaction": 19,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              1
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 1
+          }
+        ],
+        "2": [
+          {
+            "victim_selector": 13,
+            "reaction": 22,
+            "raw_reaction": [
+              0,
+              0,
+              0,
+              0,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              2
+            ],
+            "allowed_distances": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 2
+          }
+        ],
+        "3": [
+          {
+            "victim_selector": 13,
+            "reaction": 25,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              2,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              3
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              2
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 3
+          }
+        ],
+        "4": [
+          {
+            "victim_selector": 13,
+            "reaction": 29,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              4
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 4
+          }
+        ],
+        "5": [
+          {
+            "victim_selector": 13,
+            "reaction": 36,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              3,
+              14,
+              4,
+              0,
+              0,
+              0,
+              125,
+              1,
+              6
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 6
+          }
+        ],
+        "6": [
+          {
+            "victim_selector": 13,
+            "reaction": 12,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              7,
+              0,
+              0,
+              0,
+              125,
+              1,
+              0
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 26,
+            "sound": 7,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 0
+          }
+        ],
+        "7": [
+          {
+            "victim_selector": 13,
+            "reaction": 33,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              5,
+              0,
+              0,
+              0,
+              125,
+              1,
+              5
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 26,
+            "sound": 5,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 5
+          }
+        ],
+        "8": [],
+        "12": [
+          {
+            "victim_selector": 13,
+            "reaction": 37,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              2,
+              14,
+              4,
+              0,
+              0,
+              0,
+              125,
+              1,
+              6
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              2
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 6
+          }
+        ]
+      }
+    },
+    {
+      "name": "crouch_rise",
+      "states": [
+        28,
+        31
+      ],
+      "picture": 9,
+      "selector": 59,
+      "reactions": {
+        "1": [
+          {
+            "victim_selector": 59,
+            "reaction": 20,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              2,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              1
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              2
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 1
+          }
+        ],
+        "2": [
+          {
+            "victim_selector": 59,
+            "reaction": 23,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              2,
+              26,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              2
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              2
+            ],
+            "next_state": 26,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 2
+          }
+        ],
+        "3": [
+          {
+            "victim_selector": 59,
+            "reaction": 25,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              2,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              3
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              2
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 3
+          }
+        ],
+        "4": [
+          {
+            "victim_selector": 59,
+            "reaction": 29,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              14,
+              4,
+              0,
+              0,
+              0,
+              100,
+              1,
+              4
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 100,
+            "health_mode": 1,
+            "blood_index": 4
+          }
+        ],
+        "5": [
+          {
+            "victim_selector": 59,
+            "reaction": 36,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              3,
+              14,
+              4,
+              0,
+              0,
+              0,
+              125,
+              1,
+              6
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 6
+          }
+        ],
+        "6": [
+          {
+            "victim_selector": 59,
+            "reaction": 12,
+            "raw_reaction": [
+              0,
+              1,
+              1,
+              1,
+              26,
+              7,
+              0,
+              0,
+              0,
+              125,
+              1,
+              0
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "next_state": 26,
+            "sound": 7,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 0
+          }
+        ],
+        "7": [],
+        "8": [],
+        "12": [
+          {
+            "victim_selector": 59,
+            "reaction": 36,
+            "raw_reaction": [
+              0,
+              1,
+              2,
+              3,
+              14,
+              4,
+              0,
+              0,
+              0,
+              125,
+              1,
+              6
+            ],
+            "allowed_distances": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "next_state": 14,
+            "sound": 4,
+            "points": 125,
+            "health_mode": 1,
+            "blood_index": 6
+          }
+        ]
+      }
+    }
+  ],
+  "low_controls": "Frozen C behavior; not a full lower-attack fidelity claim"
+}

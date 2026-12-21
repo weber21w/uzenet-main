@@ -1,0 +1,40 @@
+MegaBomber pass 64 - seesaw player weight, fuse preservation, spawn safety
+==========================================================================
+
+Seesaw behavior
+---------------
+- MAP5 / SEESAW and MAP9 / CLANK CLANK now react to a fully aligned player on
+  either outer 16x16 end.
+- The occupied end is forced down using the same tilt path as a newly arrived
+  bomb.
+- If a stationary bomb is on the opposite end, it is launched outward:
+    right end -> right
+    left end  -> left
+- The center 16x16 pivot remains structurally solid.
+- Player weight is rechecked while occupied, so a bomb subsequently placed on
+  the opposite end is launched without requiring the player to step off/on.
+
+Thrown-bomb fuse fix
+--------------------
+- ThrowBomb() no longer aliases bomb_timer[] as arc-midpoint storage.
+- Added bomb_throw_mid[MAX_BOMBS] (16 bytes SRAM) for throw arc geometry.
+- DrawBombs() uses bomb_throw_mid[] for arc height.
+- The live fuse continues to count down while airborne and is not reset when
+  the bomb lands.
+- If the fuse reaches explosion time while airborne, explosion is deferred
+  until landing so ExplodeBomb() still operates on tile coordinates.
+
+CLANK CLANK spawn safety
+------------------------
+- Opened the outer turn cell beside each of the four corner starting areas.
+- Each spawn can now plant a bomb and escape around a perpendicular corner
+  without depending on another player to clear a route.
+
+Validation
+----------
+- All MAP0..MAP10 validators pass.
+- Graphics-source, preview-budget, powerup, bot-chain, video-mode, and new
+  thrown-fuse validators pass.
+- make -n MAP=5 single and MAP=9 single resolve successfully.
+- avr-gcc is unavailable in this environment, so final AVR link/size must be
+  checked locally.

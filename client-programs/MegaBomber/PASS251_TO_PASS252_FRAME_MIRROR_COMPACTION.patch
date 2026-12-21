@@ -1,0 +1,987 @@
+--- /mnt/data/mb251_original/data/graphics/frames.inc	2026-09-25 09:00:52.000000000 +0000
++++ data/graphics/frames.inc	2026-09-25 17:51:23.889439947 +0000
+@@ -1,5 +1,6 @@
+ /* Generated from sprites.png by tools/rebuild_sprites.py. */
+-/* Each physical frame is six 8x8 tile slots + one packed-mirror index. */
++/* Each physical frame is six 8x8 tile slots + one packed six-bit mirror mask. */
++/* FrameMap bit 7 horizontally mirrors a physical frame; low 7 bits index it. */
+ /* 0xFF means that 8x8 slot is empty. */
+ 
+ #define WALK_UP_STARTFRAME 0
+@@ -19,7 +20,7 @@
+ #define SHADOWSTARTFRAME 96
+ #define STATICSTARTFRAME 97
+ #define FIRSTSPECIALFRAME 98
+-#define SHARED_UNIQUE_FRAMES 68
++#define SHARED_UNIQUE_FRAMES 45
+ 
+ #define PICKUP_UP_FRAME    (PICKUPSTARTFRAME+0)
+ #define PICKUP_DOWN_FRAME  (PICKUPSTARTFRAME+1)
+@@ -31,16 +32,16 @@
+ #define THROW_RIGHT_FRAME  (THROWSTARTFRAME+3)
+ 
+ /* Every map uses the compact shared physical frame table.  Logical frame
+-   numbers remain stable through FrameMap; MAP1/2/4 append four minecart
+-   frames after the shared physical records. */
++   numbers remain stable through FrameMap; MAP4/20 append three physical minecart
++   records for four logical orientations after the shared physical records. */
+ const unsigned char FrameMap[] PROGMEM = {
+-  0,1,2,1,0,3,4,3,5,6,7,6,5,8,9,8,10,11,12,11,
+-  10,13,14,13,15,16,17,16,15,18,19,18,20,21,22,21,20,23,24,23,
+-  25,26,27,26,25,28,29,28,30,31,32,31,30,33,34,33,35,36,37,36,
+-  38,39,40,39,41,42,43,42,44,45,46,45,47,48,49,50,51,52,53,54,
+-  55,56,57,56,57,58,55,58,55,59,60,61,62,63,64,65,66,67,
++  0,1,2,1,0,129,130,129,3,4,5,4,3,132,133,132,6,7,8,7,
++  6,9,10,9,134,135,136,135,134,137,138,137,11,12,13,12,11,140,141,140,
++  14,15,16,15,14,143,144,143,17,18,19,18,17,146,147,146,20,21,22,21,
++  23,24,25,24,148,149,150,149,151,152,153,152,26,27,28,156,29,30,31,159,
++  32,33,34,33,34,35,32,35,32,36,37,38,39,40,41,42,43,44,
+ #if MAP == 4 || MAP == 20
+-  SHARED_UNIQUE_FRAMES+0,SHARED_UNIQUE_FRAMES+1,SHARED_UNIQUE_FRAMES+2,SHARED_UNIQUE_FRAMES+3,
++  SHARED_UNIQUE_FRAMES+0,SHARED_UNIQUE_FRAMES+1,SHARED_UNIQUE_FRAMES+2,0x80|(SHARED_UNIQUE_FRAMES+2),
+ #endif
+ };
+ const unsigned char FrameTable[] PROGMEM = {
+@@ -48,409 +49,271 @@
+   0,0,
+   1,1,
+   2,2,
+-  1,
++  0x2A,
+ 
+   /* frame 1: WALK_UP_1 */
+   3,4,
+   5,6,
+   7,8,
+-  0,
++  0x00,
+ 
+   /* frame 2: WALK_UP_2 */
+   9,10,
+   11,12,
+   13,14,
+-  0,
++  0x00,
+ 
+-  /* frame 3: WALK_UP_5 */
+-  4,3,
+-  6,5,
+-  8,7,
+-  2,
+-
+-  /* frame 4: WALK_UP_6 */
+-  10,9,
+-  12,11,
+-  14,13,
+-  2,
+-
+-  /* frame 5: WALK_DOWN_0 */
++  /* frame 3: WALK_DOWN_0 */
+   15,15,
+   16,16,
+   17,17,
+-  1,
++  0x2A,
+ 
+-  /* frame 6: WALK_DOWN_1 */
++  /* frame 4: WALK_DOWN_1 */
+   18,19,
+   20,21,
+   22,23,
+-  0,
++  0x00,
+ 
+-  /* frame 7: WALK_DOWN_2 */
++  /* frame 5: WALK_DOWN_2 */
+   24,25,
+   26,27,
+   28,29,
+-  0,
+-
+-  /* frame 8: WALK_DOWN_5 */
+-  19,18,
+-  21,20,
+-  23,22,
+-  2,
+-
+-  /* frame 9: WALK_DOWN_6 */
+-  25,24,
+-  27,26,
+-  29,28,
+-  2,
++  0x00,
+ 
+-  /* frame 10: WALK_LEFT_0 */
++  /* frame 6: WALK_LEFT_0 */
+   30,31,
+   32,33,
+   34,35,
+-  0,
++  0x00,
+ 
+-  /* frame 11: WALK_LEFT_1 */
++  /* frame 7: WALK_LEFT_1 */
+   36,37,
+   38,39,
+   40,41,
+-  0,
++  0x00,
+ 
+-  /* frame 12: WALK_LEFT_2 */
++  /* frame 8: WALK_LEFT_2 */
+   42,43,
+   44,45,
+   46,47,
+-  0,
++  0x00,
+ 
+-  /* frame 13: WALK_LEFT_5 */
++  /* frame 9: WALK_LEFT_5 */
+   48,49,
+   50,51,
+   52,53,
+-  0,
++  0x00,
+ 
+-  /* frame 14: WALK_LEFT_6 */
++  /* frame 10: WALK_LEFT_6 */
+   54,55,
+   56,57,
+   58,59,
+-  0,
+-
+-  /* frame 15: WALK_RIGHT_0 */
+-  31,30,
+-  33,32,
+-  35,34,
+-  2,
+-
+-  /* frame 16: WALK_RIGHT_1 */
+-  37,36,
+-  39,38,
+-  41,40,
+-  2,
+-
+-  /* frame 17: WALK_RIGHT_2 */
+-  43,42,
+-  45,44,
+-  47,46,
+-  2,
+-
+-  /* frame 18: WALK_RIGHT_5 */
+-  49,48,
+-  51,50,
+-  53,52,
+-  2,
+-
+-  /* frame 19: WALK_RIGHT_6 */
+-  55,54,
+-  57,56,
+-  59,58,
+-  2,
++  0x00,
+ 
+-  /* frame 20: STUNNED_0 */
++  /* frame 11: STUNNED_0 */
+   134,134,
+   141,141,
+   142,142,
+-  1,
++  0x2A,
+ 
+-  /* frame 21: STUNNED_1 */
++  /* frame 12: STUNNED_1 */
+   143,144,
+   145,146,
+   147,148,
+-  0,
++  0x00,
+ 
+-  /* frame 22: STUNNED_2 */
++  /* frame 13: STUNNED_2 */
+   149,150,
+   151,152,
+   153,154,
+-  0,
++  0x00,
+ 
+-  /* frame 23: STUNNED_5 */
+-  144,143,
+-  146,145,
+-  148,147,
+-  2,
+-
+-  /* frame 24: STUNNED_6 */
+-  150,149,
+-  152,151,
+-  154,153,
+-  2,
+-
+-  /* frame 25: CARRY_UP_0 */
++  /* frame 14: CARRY_UP_0 */
+   60,61,
+   62,62,
+   63,64,
+-  6,
++  0x08,
+ 
+-  /* frame 26: CARRY_UP_1 */
++  /* frame 15: CARRY_UP_1 */
+   3,4,
+   65,66,
+   67,68,
+-  0,
++  0x00,
+ 
+-  /* frame 27: CARRY_UP_2 */
++  /* frame 16: CARRY_UP_2 */
+   69,70,
+   71,72,
+   13,73,
+-  0,
+-
+-  /* frame 28: CARRY_UP_5 */
+-  4,3,
+-  66,65,
+-  68,67,
+-  2,
+-
+-  /* frame 29: CARRY_UP_6 */
+-  70,69,
+-  72,71,
+-  73,13,
+-  2,
++  0x00,
+ 
+-  /* frame 30: CARRY_DOWN_0 */
++  /* frame 17: CARRY_DOWN_0 */
+   74,74,
+   75,75,
+   63,64,
+-  9,
++  0x0A,
+ 
+-  /* frame 31: CARRY_DOWN_1 */
++  /* frame 18: CARRY_DOWN_1 */
+   76,77,
+   78,79,
+   80,81,
+-  0,
++  0x00,
+ 
+-  /* frame 32: CARRY_DOWN_2 */
++  /* frame 19: CARRY_DOWN_2 */
+   82,83,
+   84,85,
+   86,87,
+-  0,
+-
+-  /* frame 33: CARRY_DOWN_5 */
+-  77,76,
+-  79,78,
+-  81,80,
+-  2,
+-
+-  /* frame 34: CARRY_DOWN_6 */
+-  83,82,
+-  85,84,
+-  87,86,
+-  2,
++  0x00,
+ 
+-  /* frame 35: CARRY_LEFT_0 */
++  /* frame 20: CARRY_LEFT_0 */
+   88,89,
+   90,91,
+   92,93,
+-  0,
++  0x00,
+ 
+-  /* frame 36: CARRY_LEFT_1 */
++  /* frame 21: CARRY_LEFT_1 */
+   94,95,
+   96,97,
+   98,99,
+-  0,
++  0x00,
+ 
+-  /* frame 37: CARRY_LEFT_2 */
++  /* frame 22: CARRY_LEFT_2 */
+   100,101,
+   102,103,
+   104,105,
+-  0,
++  0x00,
+ 
+-  /* frame 38: CARRY_LEFT_4 */
++  /* frame 23: CARRY_LEFT_4 */
+   88,89,
+   90,91,
+   106,107,
+-  0,
++  0x00,
+ 
+-  /* frame 39: CARRY_LEFT_5 */
++  /* frame 24: CARRY_LEFT_5 */
+   108,109,
+   110,111,
+   112,113,
+-  0,
++  0x00,
+ 
+-  /* frame 40: CARRY_LEFT_6 */
++  /* frame 25: CARRY_LEFT_6 */
+   114,115,
+   116,117,
+   118,119,
+-  0,
++  0x00,
+ 
+-  /* frame 41: CARRY_RIGHT_0 */
+-  89,88,
+-  91,90,
+-  93,92,
+-  2,
+-
+-  /* frame 42: CARRY_RIGHT_1 */
+-  95,94,
+-  97,96,
+-  99,98,
+-  2,
+-
+-  /* frame 43: CARRY_RIGHT_2 */
+-  101,100,
+-  103,102,
+-  105,104,
+-  2,
+-
+-  /* frame 44: CARRY_RIGHT_4 */
+-  89,88,
+-  91,90,
+-  107,106,
+-  2,
+-
+-  /* frame 45: CARRY_RIGHT_5 */
+-  109,108,
+-  111,110,
+-  113,112,
+-  2,
+-
+-  /* frame 46: CARRY_RIGHT_6 */
+-  115,114,
+-  117,116,
+-  119,118,
+-  2,
+-
+-  /* frame 47: PICKUP_UP */
++  /* frame 26: PICKUP_UP */
+   120,120,
+   121,121,
+   122,122,
+-  1,
++  0x2A,
+ 
+-  /* frame 48: PICKUP_DOWN */
++  /* frame 27: PICKUP_DOWN */
+   123,123,
+   124,124,
+   125,125,
+-  1,
++  0x2A,
+ 
+-  /* frame 49: PICKUP_LEFT */
++  /* frame 28: PICKUP_LEFT */
+   126,127,
+   128,129,
+   130,131,
+-  0,
+-
+-  /* frame 50: PICKUP_RIGHT */
+-  127,126,
+-  129,128,
+-  131,130,
+-  2,
++  0x00,
+ 
+-  /* frame 51: THROW_UP */
++  /* frame 29: THROW_UP */
+   0,0,
+   132,132,
+   133,133,
+-  1,
++  0x2A,
+ 
+-  /* frame 52: THROW_DOWN */
++  /* frame 30: THROW_DOWN */
+   134,134,
+   75,75,
+   135,135,
+-  1,
++  0x2A,
+ 
+-  /* frame 53: THROW_LEFT */
++  /* frame 31: THROW_LEFT */
+   30,136,
+   137,138,
+   139,140,
+-  0,
+-
+-  /* frame 54: THROW_RIGHT */
+-  136,30,
+-  138,137,
+-  140,139,
+-  2,
++  0x00,
+ 
+-  /* frame 55: IDLE_0 */
++  /* frame 32: IDLE_0 */
+   155,155,
+   156,156,
+   157,157,
+-  1,
++  0x2A,
+ 
+-  /* frame 56: IDLE_1 */
++  /* frame 33: IDLE_1 */
+   155,155,
+   156,156,
+   158,157,
+-  1,
++  0x2A,
+ 
+-  /* frame 57: IDLE_2 */
++  /* frame 34: IDLE_2 */
+   155,155,
+   156,156,
+   159,157,
+-  1,
++  0x2A,
+ 
+-  /* frame 58: IDLE_5 */
++  /* frame 35: IDLE_5 */
+   155,155,
+   160,160,
+   157,157,
+-  1,
++  0x2A,
+ 
+-  /* frame 59: DEATH_0 */
++  /* frame 36: DEATH_0 */
+   164,164,
+   165,165,
+   166,166,
+-  1,
++  0x2A,
+ 
+-  /* frame 60: DEATH_1 */
++  /* frame 37: DEATH_1 */
+   167,167,
+   168,168,
+   169,169,
+-  1,
++  0x2A,
+ 
+-  /* frame 61: DEATH_2 */
++  /* frame 38: DEATH_2 */
+   170,170,
+   171,171,
+   172,172,
+-  1,
++  0x2A,
+ 
+-  /* frame 62: DEATH_3 */
++  /* frame 39: DEATH_3 */
+   173,173,
+   174,174,
+   175,175,
+-  1,
++  0x2A,
+ 
+-  /* frame 63: BOMB_0 */
++  /* frame 40: BOMB_0 */
+   0xFF,0xFF,
+   176,177,
+   178,179,
+-  0,
++  0x00,
+ 
+-  /* frame 64: BOMB_1 */
++  /* frame 41: BOMB_1 */
+   0xFF,0xFF,
+   180,181,
+   182,183,
+-  0,
++  0x00,
+ 
+-  /* frame 65: BOMB_2 */
++  /* frame 42: BOMB_2 */
+   0xFF,0xFF,
+   184,185,
+   186,187,
+-  0,
++  0x00,
+ 
+-  /* frame 66: SHADOW */
++  /* frame 43: SHADOW */
+   0xFF,0xFF,
+   0xFF,0xFF,
+   163,163,
+-  7,
++  0x20,
+ 
+-  /* frame 67: STATIC_DOWN */
++  /* frame 44: STATIC_DOWN */
+   161,161,
+   162,162,
+   157,157,
+-  1,
++  0x2A,
+ 
+ #if MAP == 4
+ #include "map4/specialframes.inc"
+@@ -459,19 +322,6 @@
+ #endif
+ };
+ 
+-const unsigned char MirrorTable[] PROGMEM = {
+-  0x00, // 0: slots 000000
+-  0x2A, // 1: slots 010101
+-  0x3F, // 2: slots 111111
+-  0x14, // 3: slots 001010
+-  0x0C, // 4: slots 001100
+-  0x38, // 5: slots 000111
+-  0x08, // 6: slots 000100
+-  0x20, // 7: slots 000001
+-  0x2F, // 8: slots 111101
+-  0x0A, // 9: slots 010100
+-};
+-
+ const char FireSequence[] PROGMEM = {0,1,2,1,0,0,};
+ 
+ 
+--- /mnt/data/mb251_original/data/graphics/map4/specialframes.inc	2026-09-15 08:02:28.000000000 +0000
++++ data/graphics/map4/specialframes.inc	2026-09-25 17:45:17.577437987 +0000
+@@ -1,23 +1,17 @@
+-//mine cart up
+-FIRSTSPECIALSPRITE+0,FIRSTSPECIALSPRITE+0,
+-FIRSTSPECIALSPRITE+1,FIRSTSPECIALSPRITE+1,
+-FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
+-1,
+-
+-//mine cart down
+-FIRSTSPECIALSPRITE+2,FIRSTSPECIALSPRITE+2,
+-FIRSTSPECIALSPRITE+3,FIRSTSPECIALSPRITE+3,
+-FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
+-1,
+-
+-//mine cart left
+-FIRSTSPECIALSPRITE+4,FIRSTSPECIALSPRITE+5,
+-FIRSTSPECIALSPRITE+6,FIRSTSPECIALSPRITE+7,
+-FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
+-7,
+-
+-//mine cart right
+-FIRSTSPECIALSPRITE+5,FIRSTSPECIALSPRITE+4,
+-FIRSTSPECIALSPRITE+7,FIRSTSPECIALSPRITE+6,
+-FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
+-8,
+\ No newline at end of file
++//mine cart up
++FIRSTSPECIALSPRITE+0,FIRSTSPECIALSPRITE+0,
++FIRSTSPECIALSPRITE+1,FIRSTSPECIALSPRITE+1,
++FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
++0x2A,
++
++//mine cart down
++FIRSTSPECIALSPRITE+2,FIRSTSPECIALSPRITE+2,
++FIRSTSPECIALSPRITE+3,FIRSTSPECIALSPRITE+3,
++FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
++0x2A,
++
++//mine cart left
++FIRSTSPECIALSPRITE+4,FIRSTSPECIALSPRITE+5,
++FIRSTSPECIALSPRITE+6,FIRSTSPECIALSPRITE+7,
++FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
++0x20,
+--- /mnt/data/mb251_original/data/graphics/map20/specialframes.inc	2026-09-15 08:02:28.000000000 +0000
++++ data/graphics/map20/specialframes.inc	2026-09-25 17:45:17.577497456 +0000
+@@ -1,23 +1,17 @@
+-//mine cart up
+-FIRSTSPECIALSPRITE+0,FIRSTSPECIALSPRITE+0,
+-FIRSTSPECIALSPRITE+1,FIRSTSPECIALSPRITE+1,
+-FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
+-1,
+-
+-//mine cart down
+-FIRSTSPECIALSPRITE+2,FIRSTSPECIALSPRITE+2,
+-FIRSTSPECIALSPRITE+3,FIRSTSPECIALSPRITE+3,
+-FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
+-1,
+-
+-//mine cart left
+-FIRSTSPECIALSPRITE+4,FIRSTSPECIALSPRITE+5,
+-FIRSTSPECIALSPRITE+6,FIRSTSPECIALSPRITE+7,
+-FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
+-7,
+-
+-//mine cart right
+-FIRSTSPECIALSPRITE+5,FIRSTSPECIALSPRITE+4,
+-FIRSTSPECIALSPRITE+7,FIRSTSPECIALSPRITE+6,
+-FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
+-8,
+\ No newline at end of file
++//mine cart up
++FIRSTSPECIALSPRITE+0,FIRSTSPECIALSPRITE+0,
++FIRSTSPECIALSPRITE+1,FIRSTSPECIALSPRITE+1,
++FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
++0x2A,
++
++//mine cart down
++FIRSTSPECIALSPRITE+2,FIRSTSPECIALSPRITE+2,
++FIRSTSPECIALSPRITE+3,FIRSTSPECIALSPRITE+3,
++FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
++0x2A,
++
++//mine cart left
++FIRSTSPECIALSPRITE+4,FIRSTSPECIALSPRITE+5,
++FIRSTSPECIALSPRITE+6,FIRSTSPECIALSPRITE+7,
++FIRSTSPECIALSPRITE+8,FIRSTSPECIALSPRITE+8,
++0x20,
+--- /mnt/data/mb251_original/rendermisc.h	2026-09-23 04:35:56.000000000 +0000
++++ rendermisc.h	2026-09-25 17:49:11.348597941 +0000
+@@ -273,16 +273,25 @@
+ 
+ void DrawSpriteTile(u8 x, u8 y, u8 f, u8 p, u8 offset, u8 overflow){
+    /* Logical frame numbers stay stable across all maps.  FrameMap folds the
+-      repeated shared poses onto one compact physical table and maps MAP0/1/3
+-      minecart frames onto the four records appended after that shared table. */
++      repeated/mirrored shared poses onto one compact physical table.
++      MAP4/20 append three cart records for four logical orientations. */
+    f=pgm_read_byte(&FrameMap[f]);
++   u8 xmirror=(u8)(f>>7);
++   f&=0x7fU;
+    u16 fo=(u16)f*7U;
+-   u8 mirrors=pgm_read_byte(&MirrorTable[pgm_read_byte(&FrameTable[fo+6])]);
++   u8 mirrors=pgm_read_byte(&FrameTable[fo+6]);
++   if(xmirror){
++      /* Whole-frame X mirror: swap each row's two mirror bits, then invert
++         them because every source tile is itself mirrored.  Tile indices use
++         to^1 below, so no duplicate right-facing FrameTable rows are needed. */
++      mirrors=(u8)(((mirrors&0x15U)<<1)|((mirrors&0x2aU)>>1));
++      mirrors^=0x3fU;
++   }
+    u8 to=0;
+ 
+    for(u8 j=0;j<3;j++){
+    for(u8 i=0;i<2;i++){
+-      u8 t=pgm_read_byte(&FrameTable[fo+to]);
++      u8 t=pgm_read_byte(&FrameTable[fo+(to^xmirror)]);
+       u8 m=mirrors&1;
+       mirrors>>=1;
+       if(t==255){
+--- /mnt/data/mb251_original/tools/rebuild_sprites.py	2026-09-25 09:00:49.000000000 +0000
++++ tools/rebuild_sprites.py	2026-09-25 17:49:11.347774881 +0000
+@@ -382,18 +382,42 @@
+ # keeps every logical frame number unchanged while saving ROM in larger stages.
+ shared_unique=[]
+ shared_lookup={}
++shared_xmirror_lookup={}
+ shared_frame_map=[]
++
++# FrameMap bit 7 means: draw this physical metasprite horizontally mirrored.
++# The sprite tile pack already deduplicates the underlying 8x8 art, but older
++# frames.inc still kept a second seven-byte FrameTable record for right-facing
++# poses and mirrored animation half-cycles.  Fold those records too: reverse
++# each 2-tile row and invert the per-slot horizontal mirror bits at draw time.
++def frame_key(refs, mi):
++    return (tuple(refs), tuple(MIRROR_PATTERNS[mi]))
++
++def xmirror_frame_key(refs, mi):
++    ptn=MIRROR_PATTERNS[mi]
++    mrefs=(refs[1],refs[0],refs[3],refs[2],refs[5],refs[4])
++    mptn=(1-ptn[1],1-ptn[0],1-ptn[3],1-ptn[2],1-ptn[5],1-ptn[4])
++    return (tuple(mrefs), tuple(mptn))
++
+ for name,refs,mi in frame_entries:
+-    key=(tuple(refs),mi)
+-    if key not in shared_lookup:
+-        shared_lookup[key]=len(shared_unique)
+-        shared_unique.append((name,refs,mi))
+-    shared_frame_map.append(shared_lookup[key])
++    key=frame_key(refs,mi)
++    if key in shared_lookup:
++        shared_frame_map.append(shared_lookup[key])
++        continue
++    if key in shared_xmirror_lookup:
++        shared_frame_map.append(0x80 | shared_xmirror_lookup[key])
++        continue
++    fi=len(shared_unique)
++    shared_lookup[key]=fi
++    shared_xmirror_lookup[xmirror_frame_key(refs,mi)]=fi
++    shared_unique.append((name,refs,mi))
++    shared_frame_map.append(fi)
+ SHARED_UNIQUE_FRAMES=len(shared_unique)
+ 
+ lines = [
+     "/* Generated from sprites.png by tools/rebuild_sprites.py. */",
+-    "/* Each physical frame is six 8x8 tile slots + one packed-mirror index. */",
++    "/* Each physical frame is six 8x8 tile slots + one packed six-bit mirror mask. */",
++    "/* FrameMap bit 7 horizontally mirrors a physical frame; low 7 bits index it. */",
+     "/* 0xFF means that 8x8 slot is empty. */",
+     "",
+     f"#define WALK_UP_STARTFRAME {WALK_UP_STARTFRAME}",
+@@ -434,20 +458,21 @@
+     lines.append(f"  {vfmt(refs[0])},{vfmt(refs[1])},")
+     lines.append(f"  {vfmt(refs[2])},{vfmt(refs[3])},")
+     lines.append(f"  {vfmt(refs[4])},{vfmt(refs[5])},")
+-    lines.append(f"  {mi},")
++    mask=sum((bit&1)<<n for n,bit in enumerate(MIRROR_PATTERNS[mi]))
++    lines.append(f"  0x{mask:02X},")
+     lines.append("")
+ 
+ lines += [
+     "/* Every map uses the compact shared physical frame table.  Logical frame",
+-    "   numbers remain stable through FrameMap; MAP1/2/4 append four minecart",
+-    "   frames after the shared physical records. */",
++    "   numbers remain stable through FrameMap; MAP4/20 append three physical minecart",
++    "   records for four logical orientations after the shared physical records. */",
+     "const unsigned char FrameMap[] PROGMEM = {",
+ ]
+ for i in range(0,len(shared_frame_map),20):
+     lines.append("  "+",".join(str(v) for v in shared_frame_map[i:i+20]) + ",")
+ lines += [
+     "#if MAP == 4 || MAP == 20",
+-    "  SHARED_UNIQUE_FRAMES+0,SHARED_UNIQUE_FRAMES+1,SHARED_UNIQUE_FRAMES+2,SHARED_UNIQUE_FRAMES+3,",
++    "  SHARED_UNIQUE_FRAMES+0,SHARED_UNIQUE_FRAMES+1,SHARED_UNIQUE_FRAMES+2,0x80|(SHARED_UNIQUE_FRAMES+2),",
+     "#endif",
+     "};",
+     "const unsigned char FrameTable[] PROGMEM = {",
+@@ -462,14 +487,6 @@
+     "#endif",
+     "};",
+     "",
+-    "const unsigned char MirrorTable[] PROGMEM = {",
+-]
+-for i, ptn in enumerate(MIRROR_PATTERNS):
+-    mask=sum((bit&1)<<n for n,bit in enumerate(ptn))
+-    lines.append(f"  0x{mask:02X}, // {i}: slots {''.join(str(x) for x in ptn)}")
+-lines += [
+-    "};",
+-    "",
+     "const char FireSequence[] PROGMEM = {0,1,2,1,0,0,};",
+     "",
+     "",
+--- /mnt/data/mb251_original/tools/optimize_map0_sprites.py	2026-09-25 07:36:18.000000000 +0000
++++ tools/optimize_map0_sprites.py	2026-09-25 17:52:09.597970689 +0000
+@@ -17,12 +17,11 @@
+ ROOT=Path(__file__).resolve().parents[1]
+ G=ROOT/'data'/'graphics'
+ 
+-# Full-bank tile indices which are referenced only by authored THROW/JUMP
+-# physical frames 51..54.  0,30,75 and 134 are shared with other poses.
++# Full-bank tile indices referenced only by authored THROW/JUMP poses.
++# 0,30,75 and 134 are shared with other poses.
+ DROP={132,133,135,136,137,138,139,140}
+ DROP_SORT=sorted(DROP)
+ FULL_PLAYER_TILES=164
+-THROW_PHYS={51,52,53,54}
+ 
+ 
+ def remap_tile(t):
+@@ -73,35 +72,38 @@
+         vals=[int(x,0) for x in re.findall(r'0x[0-9A-Fa-f]+|\b\d+\b',m.group(3))]
+         if len(vals)!=7: raise SystemExit(f'physical frame {m.group(1)} has {len(vals)} values')
+         frames.append((int(m.group(1)),m.group(2).strip(),vals))
+-    if len(frames)!=68 or [i for i,_,_ in frames]!=list(range(68)):
+-        raise SystemExit(f'expected 68 physical shared frames, found {len(frames)}')
++    if len(frames)!=45 or [i for i,_,_ in frames]!=list(range(45)):
++        raise SystemExit(f'expected 45 physical shared frames, found {len(frames)}')
+     return fmap,frames,table_start
+ 
+ 
+ def make_map0_frame_block(fmap,frames):
+     # THROW logical slots remain 76..79 but reuse PICKUP logical slots 72..75.
++    # The shared table now folds whole-frame X mirrors through FrameMap bit 7,
++    # so the four logical THROW poses occupy only three physical records.
++    throw_phys={fmap[76+i]&0x7f for i in range(4)}
+     for i in range(4):
+         fmap[76+i]=fmap[72+i]
+-    # Physical frames 51..54 were the four authored throw poses. Ensure nothing
+-    # else reaches them before removing the records.
+-    users={p:[] for p in THROW_PHYS}
+-    for li,p in enumerate(fmap):
++
++    users={p:[] for p in throw_phys}
++    for li,code in enumerate(fmap):
++        p=code&0x7f
+         if p in users: users[p].append(li)
+     if any(users[p] for p in users):
+         raise SystemExit(f'throw physical frames still reachable: {users}')
+ 
+     def rphys(p):
+-        return p-sum(1 for d in THROW_PHYS if d<p)
+-    fmap=[rphys(p) for p in fmap]
++        return p-sum(1 for d in throw_phys if d<p)
++    fmap=[(code&0x80)|rphys(code&0x7f) for code in fmap]
+ 
+     kept=[]
+     for oi,name,vals in frames:
+-        if oi in THROW_PHYS:
++        if oi in throw_phys:
+             continue
+         vals=vals[:]
+         vals[:6]=[remap_tile(v) for v in vals[:6]]
+         kept.append((rphys(oi),name,vals))
+-    if len(kept)!=64 or [i for i,_,_ in kept]!=list(range(64)):
++    if len(kept)!=42 or [i for i,_,_ in kept]!=list(range(42)):
+         raise SystemExit('bad compact physical frame table')
+ 
+     out=['/* MAP0 compact frame tables: THROW logical frames alias PICKUP. */',
+@@ -121,13 +123,13 @@
+ 
+ def wrap_frames(full):
+     fmap,frames,table_start=parse_frames(full)
+-    mirror=full.index('const unsigned char MirrorTable[] PROGMEM = {',table_start)
++    tail=full.index('const char FireSequence[] PROGMEM = {',table_start)
+     # Keep generated macro definitions before FrameMap. Replace only the two
+     # data arrays; preserve the non-MAP0 full block byte-for-byte.
+     fmap_start=full.index('const unsigned char FrameMap[] PROGMEM = {')
+-    full_arrays=full[fmap_start:mirror].rstrip()
++    full_arrays=full[fmap_start:tail].rstrip()
+     compact=make_map0_frame_block(fmap,frames)
+-    return full[:fmap_start]+'#if MAP == 0\n'+compact+'\n#else\n'+full_arrays+'\n#endif\n'+full[mirror:]
++    return full[:fmap_start]+'#if MAP == 0\n'+compact+'\n#else\n'+full_arrays+'\n#endif\n'+full[tail:]
+ 
+ 
+ def wrap_offsets(full):
+@@ -153,4 +155,4 @@
+ bomber.write_text('#if MAP == 0\n'+map0_bomber+'\n#else\n'+full_bomber.rstrip()+'\n#endif\n')
+ frames.write_text(wrap_frames(full_frames))
+ offsets.write_text(wrap_offsets(full_offsets))
+-print('MAP0 sprite compaction: 8 packed tiles (256 bytes) + 4 physical frame records (28 bytes) removed; THROW aliases PICKUP')
++print('MAP0 sprite compaction: 8 packed tiles (256 bytes) + 3 physical frame records (21 bytes) removed; THROW aliases PICKUP')
+--- /mnt/data/mb251_original/tools/validate_pass239_map0_sprite_compaction.py	2026-09-24 04:29:26.000000000 +0000
++++ tools/validate_pass239_map0_sprite_compaction.py	2026-09-25 17:46:39.711529692 +0000
+@@ -19,7 +19,7 @@
+ assert '#define FIRSTSPECIALSPRITE 183' in o
+ assert 'THROW logical frames alias PICKUP' in f
+ map0=f.split('#if MAP == 0',1)[1].split('#else',1)[0]
+-assert len(re.findall(r'/\* frame \d+:',map0))==64
++assert len(re.findall(r'/\* frame \d+:',map0))==42
+ assert 'optimize_map0_sprites.py' in mk
+ assert 'DROP={132,133,135,136,137,138,139,140}' in opt
+-print('PASS: MAP0 aliases THROW to PICKUP and removes 256 bytes of jump-only tiles plus 28 bytes of frame records')
++print('PASS: MAP0 aliases THROW to PICKUP and removes 256 bytes of jump-only tiles plus 21 bytes of frame records')
+--- /dev/null	2026-09-25 17:37:22.574486226 +0000
++++ tools/validate_pass252_frame_mirror_compaction.py	2026-09-25 17:51:23.085797541 +0000
+@@ -0,0 +1,110 @@
++#!/usr/bin/env python3
++"""Regression check for pass252 frame-metadata X-mirror compaction."""
++from pathlib import Path
++import hashlib
++import re
++
++R=Path(__file__).resolve().parents[1]
++FR=R/'data/graphics/frames.inc'
++RM=R/'rendermisc.h'
++EXPECTED_SHARED_HASH='fc9e7498252f27ed8ad4514b77891646e26c589c785d8d60e232c9c1c370a768'
++EXPECTED_CART_HASH='1587d40e911449cc2245c2ebbd05630d74d57a5b92d878237b5a0f38576a1ce0'
++
++
++def nums(s):
++    s=re.sub(r'/\*.*?\*/','',s,flags=re.S)
++    s=re.sub(r'//.*','',s)
++    return [int(x,0) for x in re.findall(r'0x[0-9A-Fa-f]+|\b\d+\b',s)]
++
++
++def expand(fmap,frames,n):
++    out=[]
++    for li in range(n):
++        code=fmap[li]
++        xm=(code>>7)&1
++        fi=code&0x7f
++        assert fi<len(frames), (li,code,len(frames))
++        rec=frames[fi]
++        mask=rec[6]
++        if xm:
++            mask=((mask&0x15)<<1)|((mask&0x2a)>>1)
++            mask^=0x3f
++        out.append(tuple((rec[slot^xm],(mask>>slot)&1) for slot in range(6)))
++    return out
++
++
++def sem_hash(frames):
++    b=bytearray()
++    for fr in frames:
++        for tile,mir in fr:
++            b.extend((tile,mir))
++    return hashlib.sha256(b).hexdigest()
++
++
++def parse_full_shared(text):
++    # optimize_map0_sprites.py may have wrapped the generated full arrays.
++    full=text.split('\n#else\n',1)[1] if '#if MAP == 0' in text else text
++    m=re.search(r'const unsigned char FrameMap\[\] PROGMEM = \{(.*?)\n#if MAP == 4 \|\| MAP == 20',full,re.S)
++    assert m
++    fmap=nums(m.group(1))
++    assert len(fmap)==98, len(fmap)
++    t0=full.index('const unsigned char FrameTable[] PROGMEM = {')
++    t0=full.index('{',t0)+1
++    t1=full.index('\n#if MAP == 4\n#include "map4/specialframes.inc"',t0)
++    body=full[t0:t1]
++    records=[]
++    for m in re.finditer(r'/\* frame (\d+):.*?\*/\s*(.*?)(?=/\* frame|\Z)',body,re.S):
++        v=nums(m.group(2))
++        assert len(v)==7, (m.group(1),v)
++        records.append(v)
++    assert len(records)==45, len(records)
++    return fmap,records
++
++
++def parse_special(path):
++    text=path.read_text()
++    text=re.sub(r'//.*','',text)
++    vals=[]
++    for tok in text.split(','):
++        tok=tok.strip()
++        if not tok:
++            continue
++        m=re.fullmatch(r'FIRSTSPECIALSPRITE\+(\d+)',tok)
++        vals.append(int(m.group(1)) if m else int(tok,0))
++    assert len(vals)==21, (path,len(vals))
++    return [vals[i:i+7] for i in range(0,21,7)]
++
++
++text=FR.read_text()
++rm=RM.read_text()
++assert '#define SHARED_UNIQUE_FRAMES 45' in text
++assert 'FrameMap bit 7 horizontally mirrors a physical frame' in text
++assert 'MirrorTable' not in text
++assert 'u8 xmirror=(u8)(f>>7);' in rm
++assert 'mirrors=pgm_read_byte(&FrameTable[fo+6]);' in rm
++assert 'to^xmirror' in rm
++
++fmap,records=parse_full_shared(text)
++assert any(v&0x80 for v in fmap)
++shared=expand(fmap,records,98)
++assert sem_hash(shared)==EXPECTED_SHARED_HASH
++
++# The right cart is a logical X-mirror of the left record, so only 3 physical
++# records are present but all four pass251 orientations remain byte-semantic.
++for mp in (4,20):
++    sp=parse_special(R/f'data/graphics/map{mp}/specialframes.inc')
++    assert sp[0][6]==0x2a and sp[1][6]==0x2a and sp[2][6]==0x20
++    sfmap=[0,1,2,0x80|2]
++    cart=expand(sfmap,sp,4)
++    assert sem_hash(cart)==EXPECTED_CART_HASH
++
++# When the MAP0 postprocessor has run, its prior throw-frame compaction must
++# still layer cleanly on top of pass252.  The source archive can also contain
++# the normal pre-postprocess generated form; Makefile runs the postprocessor.
++if '#if MAP == 0' in text:
++    map0=text.split('#if MAP == 0',1)[1].split('\n#else\n',1)[0]
++    assert len(re.findall(r'/\* frame \d+:',map0))==42
++else:
++    opt=(R/'tools/optimize_map0_sprites.py').read_text()
++    assert 'expected 45 physical shared frames' in opt and 'len(kept)!=42' in opt
++print('PASS: pass252 preserves all shared/cart frame semantics with 45 shared + 3 cart physical records and no MirrorTable')

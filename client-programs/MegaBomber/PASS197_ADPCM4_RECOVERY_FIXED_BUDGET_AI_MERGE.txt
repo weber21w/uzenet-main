@@ -1,0 +1,105 @@
+PASS 197 - ADPCM4 alternation/recovery + fixed-budget CPU AI merge
+
+BASE
+----
+This pass uses MegaBomber_pass192_adpcm4_alternation_recovery as the base.
+The pass192 ADPCM4 recovery/audio implementation is preserved. The old CPU
+player implementation in that branch is replaced by the validated pass196
+fixed-budget CPU AI.
+
+AUDIO PRESERVATION
+------------------
+The following ADPCM4 recovery files/data were preserved byte-for-byte from the
+uploaded audio branch during the merge:
+  adpcm4_audio.c
+  adpcm_audio.h
+  adpcm_cache_ids.h
+  bootfs.c
+  scanlineMixer/soundMixerSpiRamAdpcm4.s
+  tools/build_adpcm4_music.py
+  tools/validate_adpcm4_release.py
+  data/adpcm4_music.inc
+  data/MB4ADPCM.DAT
+
+Therefore this merge retains the pass192 ADPCM4 changes documented in
+PASS192_ADPCM4_ALTERNATION_RECOVERY.txt, including:
+  - both gameplay themes resident simultaneously;
+  - deterministic gameplay-theme alternation;
+  - 4-bit adaptive-state reset every 128 samples without resetting PCM center;
+  - explosion SFX cap plus temporary music ducking;
+  - 14-second critical loops;
+  - MB4ADPC3 / cache-layout-ID 14 format revision.
+
+CPU AI REPLACEMENT
+------------------
+The old CPU AI from the ADPCM branch was intentionally discarded. The following
+files were transformed by the clean pass191->pass196 CPU-only patch and now
+match pass196 exactly:
+  bot.h
+  gamedefines.h
+  input.h
+  logic.h
+  engine.h
+  arena_layout.h
+  tools/validate_fixed_budget_ai.py
+
+The CPU implementation is the pass196 fixed-budget design:
+  - AI writes directly to the existing padstate[] controller state;
+  - exactly two CPU service slots per frame;
+  - one root direction / nine depth-3 routes per service;
+  - <=13 route-cell expansions per serviced CPU;
+  - <=3 bounded deliberate-bomb utility cells per serviced CPU;
+  - exactly four bomb-owner checks per planning root;
+  - one danger ray per frame;
+  - double-buffered 1-bit danger map;
+  - queued new/stopped-bomb danger updates;
+  - deliberate Kick and Power Glove tactics;
+  - equal powerup desirability;
+  - no old BFS fields, separate AI pad state, or 16-bomb commit scan;
+  - 63 bytes persistent AI SRAM beyond existing controller storage.
+
+See PASS196_FIXED_BUDGET_CPU_AI.txt for the complete AI architecture, RAM layout,
+scheduler, danger-map behavior, difficulty handling, and optimization notes.
+
+MERGE METHOD
+------------
+PASS191_TO_PASS196_CPU_AI.patch from the pass196 release was dry-run against the
+ADPCM4 recovery branch and applied with zero conflicts. This was important:
+whole files were NOT copied over the audio branch indiscriminately. Only the CPU
+integration patch changed source files, while audio-specific files remained from
+the newer ADPCM4 recovery branch.
+
+VALIDATION
+----------
+The merged tree passed:
+  tools/validate_fixed_budget_ai.py
+  tools/validate_carry_bomb.py
+  tools/validate_throw_fuse.py
+  tools/validate_moving_bomb_alignment.py
+  tools/validate_no_poison.py
+  tools/validate_adpcm4_release.py
+  tools/validate_adpcm_release.py
+  tools/validate_adpcm_sfx.py
+
+validate_fixed_budget_ai.py reports:
+  old AI SRAM: 135 bytes
+  new AI SRAM: 63 bytes
+  saved: 72 bytes
+  normal planner ceiling per serviced bot: 13 route cells + <=3 bomb-ray cells
+  two-bot planner ceiling per frame: 26 route cells + <=6 bomb-ray cells
+
+The merge environment does not contain avr-gcc, so this merged tree was not
+linked here. The previous standalone pass196 AVR build produced 58274 bytes of
+program and 3713 bytes of static data for ADPCM4 MAP=0; the merged audio branch
+must be built locally because its newer ADPCM4 code/data can change those
+numbers.
+
+RECOMMENDED FIRST BUILD
+-----------------------
+From MegaBomber/default:
+  make clean-build && make ADPCM=1 ADPCM4=1 MAP=0 single
+
+Then test four CPUs under heavy bomb/fire/Kick/Glove conditions. For stack
+watermark testing:
+  make clean-build && make ADPCM=1 ADPCM4=1 MAP=0 STACK_DIAG=1 single
+

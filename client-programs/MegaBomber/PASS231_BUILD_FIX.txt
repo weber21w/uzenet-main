@@ -1,0 +1,27 @@
+PASS 231 - PASS230 BUILD FIX
+============================
+
+Fixes the bundle-adpcm4 compile failure introduced by Pass 230 preview-name
+metadata handling.
+
+1. gui.h / MapSelectLoad()
+   PreviewStageName() returns char * because its 16-byte SPI metadata scratch
+   buffer is intentionally erased after drawing. The local variable was
+   incorrectly declared const char *, causing:
+
+      error: assignment of read-only location
+
+   Changed the local declaration to char *.
+
+2. gui.h / SetupMenu()
+   setup_redraw is only referenced in child ROMs (MAP != 0). MAP0 compiles the
+   goto out, so the unconditional label produced -Wunused-label. The label is
+   now conditional on MAP != 0 as well.
+
+3. tools/validate_preview_budget.py
+   Removed the stale hard-coded 20-stage assertion. It now reads PREVIEW_COUNT
+   from previewstream.h, so the validator correctly accepts the current 22-map
+   set including MYSTERY CART and DECKED OUT.
+
+No gameplay, preview format, bundle offsets, SRAM usage, or generated assets
+were changed.

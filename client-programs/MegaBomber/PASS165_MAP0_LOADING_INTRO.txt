@@ -1,0 +1,20 @@
+PASS165: MAP0 loading acknowledgement intro
+
+MAP0 cold boot now displays the acknowledgement screen before the one-time
+persistent SD -> SPI-RAM preload.  The intro is not present in MAP1..MAP19.
+
+Cold MAP0 order:
+  ClearVram / compact intro font setup
+  FadeIn(3,false)
+  draw acknowledgement text
+  persistent common-assets + MENU/GAME ADPCM preload
+  FadeOut(3,true)
+  normal title startup
+
+The screen intentionally remains rendered during the preload.  The existing
+BootFsFastRenderBegin() only suppresses Mode 3 while DDRC is black; the intro
+FadeIn makes DDRC active before the bulk copies, so loading time doubles as the
+reading interval without a fixed extra hold.
+
+A chainloaded MAP0 resume skips the intro and goes directly to the selected
+arena, preserving the persistent-cache handoff behavior.

@@ -1,0 +1,138 @@
+###############################################################################
+# Dedicated Mode-1 BASE/title / cold-loader ROM shared by both MegaBomber editions.
+# MIDI preloads the 128K asset cache; EX additionally preloads the 4 MiB ADPCM image.
+# Built separately so gameplay MAP0 carries no cold SD/FAT/bulk-loader code.
+###############################################################################
+MCU = atmega644
+# GCC14-PORT: toolchain selection.  Leave AVR_BIN empty to use the avr-* tools
+# on PATH, or point it at another toolchain's bin directory (trailing slash),
+# e.g.  make AVR_BIN=/opt/avr-gcc-14.1.0-x64-linux/bin/
+AVR_BIN ?=
+CC = $(AVR_BIN)avr-gcc
+AVR_OBJCOPY = $(AVR_BIN)avr-objcopy
+AVR_OBJDUMP = $(AVR_BIN)avr-objdump
+AVR_SIZE = $(AVR_BIN)avr-size
+# Python size/budget tools read this; stock GNU binutils lacks Atmel's -C/--mcu
+# size format, so they use the portable -A listing instead.
+export AVR_SIZE
+UZEBIN_DIR ?= ../../../bin/
+KERNEL_DIR ?= ../kernel
+TARGET = MegaBomberIntro.elf
+HEX = MegaBomberIntro.hex
+ADPCM ?= 1
+ifeq ($(ADPCM),1)
+UZE = MB4INTRO.UZE
+INFO = ../gameinfo_adpcm4_map.properties
+EDITION_OPTIONS = -DMEGABOMBER_ADPCM=1 -DMEGABOMBER_ADPCM4=1 -DSOUND_MIXER=MIXER_TYPE_CUSTOM -DCUSTOM_SOUND_MIXER=1 -DNO_CHANNELS=1 -DEXTERNAL_MUSIC=1
+INTRO_DATA_DEPS = ../data/adpcm4_music.inc
+INTRO_AUDIO_OBJECTS = intro_soundMixerSpiRamAdpcm4.o intro_adpcm4_audio.o
+INTRO_AUDIO_HSYNC = 224
+else
+UZE = MBINTRO.UZE
+INFO = ../gameinfo_midi_map.properties
+EDITION_OPTIONS = -DMB_BELL_PITCH_CURVES=1 -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=1 -DEXTERNAL_MUSIC=1 -DENABLE_MIXER=1 -DINCLUDE_DEFAULT_WAVES=1
+INTRO_DATA_DEPS = ../data/music_stream.inc ../data/patches.inc ../data/midi_waves.inc
+INTRO_AUDIO_OBJECTS = intro_uzeboxSoundEngineCore.o intro_uzeboxSoundEngine.o intro_musicstream.o
+INTRO_AUDIO_HSYNC = 176
+endif
+
+COMMON = -mmcu=$(MCU)
+KERNEL_OPTIONS = -DVIDEO_MODE=1 -DTILE_WIDTH=8 -DTILE_HEIGHT=8 -DMODE1_FAST_VSYNC=1 -DINTRO_LOGO=0 -DCENTER_ADJUSTMENT=0
+KERNEL_OPTIONS += $(if $(filter 1,$(ADPCM)),-DENABLE_MIXER=0 -DINCLUDE_DEFAULT_WAVES=0) -DSCREEN_TILES_V=22 -DVRAM_TILES_V=22 -DFIRST_RENDER_LINE=55
+KERNEL_OPTIONS += -DAUDIO_OUT_HSYNC_CYCLES=$(INTRO_AUDIO_HSYNC) -DAUDIO_OUT_VSYNC_CYCLES=62
+KERNEL_OPTIONS += -DMAP=0 -DMEGABOMBER_BASE_PARENT=1 -DMEGABOMBER_INTRO=1 $(EDITION_OPTIONS) -DSTACK_DIAG=0 -DUART=0 -DCONTROLLERS_VSYNC_READ=0
+KERNEL_OPTIONS += -DNO_EEPROM=1 -DNO_PC_LOOP=1 -DNO_PC_SLIDE=0 -DNO_RAM_PATCH=1 -DNO_PC_NOTE_UP=1 -DNO_PC_NOTE_DOWN=1 -DNO_PC_NOTE_HOLD=1
+KERNEL_OPTIONS += -DMB_DRUM_ASM=1
+KERNEL_OPTIONS += -DNO_CHANNEL_ALLOC=1 -DNO_MIDI_VOLUME=1 -DNO_MIDI_EXPRESSION=1 -DNO_MIDI_TREMOLO_LEVEL=1
+KERNEL_OPTIONS += -DNO_PATCH_WAVE_STATE=1 -DNO_PCM_PATCHES=1 -DONE_BYTE_MUSIC_DELTAS=1 -DMB_NOTE_RUNNING_STATUS=1
+KERNEL_OPTIONS += -DNO_JOYPAD_DETECT=1 -DNO_SOFT_RESET=1 -DNO_BOOT_COLOR_ADJUST=1 -DNO_EXT_JOYPAD=1
+
+CFLAGS = $(COMMON) -Wall -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -mcall-prologues $(KERNEL_OPTIONS)
+# Size flags (see Makefile): linker relaxation for C only; asm stays cycle-exact.
+CFLAGS += -mrelax -mstrict-X
+ASMFLAGS = $(CFLAGS) -x assembler-with-cpp -Wa,-gdwarf2 -Wa,-mno-link-relax
+LDFLAGS = $(COMMON) -Wl,-Map=MegaBomberIntro.map -Wl,-gc-sections -mrelax
+# Retain the BASE identity marker used by verify_release_pair.py.
+LDFLAGS += -Wl,--undefined=mb_intro_signature
+INCLUDES = -I"$(KERNEL_DIR)" -I".."
+
+OBJECTS = intro_uzeboxVideoEngineCore.o intro_uzeboxCore.o intro_uzeboxVideoEngine.o \
+          $(INTRO_AUDIO_OBJECTS) \
+          intro_bootlib_min.o intro_sd_read_fast.o intro_spiram.o intro_bootfs.o intro_main.o
+
+.PHONY: all clean size
+all: $(UZE) size
+
+../data/intro_tiles.inc: ../tools/build_intro_tiles.py ../data/graphics/gui/titlelogo.png ../data/graphics/font.png
+	python3 ../tools/build_intro_tiles.py --logo ../data/graphics/gui/titlelogo.png --font ../data/graphics/font.png --output $@
+
+../data/title_mode1.inc: ../tools/build_title_mode1.py ../data/graphics/title.png
+	python3 ../tools/build_title_mode1.py ../data/graphics/title.png $@
+
+../data/loading_mode1.inc: ../tools/build_loading_mode1.py ../data/graphics/loading.png ../data/graphics/loadingbar.png
+	python3 ../tools/build_loading_mode1.py ../data/graphics/loading.png $@ --bar ../data/graphics/loadingbar.png
+
+../data/intro_anim.inc: ../tools/build_intro_anim.py ../data/graphics/gui/titlelogo.png ../data/graphics/intro_bomb.png ../data/graphics/intro_fall.png ../data/graphics/intro_jump.png ../data/graphics/intro_stunned.png
+	python3 ../tools/build_intro_anim.py --logo ../data/graphics/gui/titlelogo.png --bomb ../data/graphics/intro_bomb.png --fall ../data/graphics/intro_fall.png --jump ../data/graphics/intro_jump.png --stunned ../data/graphics/intro_stunned.png --output $@
+
+intro_uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+intro_uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+intro_uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c $(KERNEL_DIR)/videoMode1/videoMode1.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+intro_uzeboxSoundEngineCore.o: $(KERNEL_DIR)/uzeboxSoundEngineCore.s ../data/midi_waves.inc $(KERNEL_DIR)/midi_menu_tone.s.inc ../data/music/menu_title_tuning.inc $(KERNEL_DIR)/midi_bell_pitch.s.inc $(KERNEL_DIR)/midi_bell_pitch.h ../data/music/bell_pitch_curves.inc ../data/music/percussion_patches.inc
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+intro_uzeboxSoundEngine.o: $(KERNEL_DIR)/uzeboxSoundEngine.c ../data/music_stream.inc ../midi_music.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+intro_musicstream.o: ../musicstream.c ../musicstream.h ../data/music_stream.inc
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+ADPCM4_LUTS = ../scanlineMixer/generated/spiram_adpcm4_music_lut.inc ../scanlineMixer/generated/spiram_adpcm4_aux_lut.inc
+$(ADPCM4_LUTS): ../tools/build_adpcm4_luts.py ../tools/adpcm_codec.py
+	python3 ../tools/build_adpcm4_luts.py --out-dir ../scanlineMixer/generated
+
+intro_soundMixerSpiRamAdpcm4.o: ../scanlineMixer/soundMixerSpiRamAdpcm4.s $(ADPCM4_LUTS)
+	$(CC) $(INCLUDES) -I".." -I"../scanlineMixer" $(ASMFLAGS) -c $< -o $@
+
+intro_adpcm4_audio.o: ../adpcm4_audio.c ../adpcm_audio.h ../adpcm_song_ids.h ../adpcm_cache_ids.h ../adpcm_sfx_ids.h ../adpcm_voice_ids.h ../data/adpcm4_music.inc
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+intro_bootlib_min.o: $(KERNEL_DIR)/bootlib_min.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+intro_sd_read_fast.o: $(KERNEL_DIR)/sd_read_fast.c $(KERNEL_DIR)/bootlib_min.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+intro_spiram.o: $(KERNEL_DIR)/spiram.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+intro_bootfs.o: ../bootfs.c ../bootfs.h ../bundle.h $(INTRO_DATA_DEPS)
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+intro_main.o: ../intro_main.c ../bootfs.h $(INTRO_DATA_DEPS) ../data/intro_tiles.inc ../data/title_mode1.inc ../data/loading_mode1.inc ../data/intro_anim.inc
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+INTRO_ASM_OBJECTS = $(filter intro_uzeboxVideoEngineCore.o intro_bootlib_min.o intro_spiram.o intro_uzeboxSoundEngineCore.o intro_soundMixerSpiRamAdpcm4.o,$(OBJECTS))
+$(TARGET): $(OBJECTS) Makefile.intro
+	@python3 ../tools/verify_asm_norelax.py $(INTRO_ASM_OBJECTS)
+	$(CC) $(LDFLAGS) $(OBJECTS) -o $@
+
+$(HEX): $(TARGET)
+	$(AVR_OBJCOPY) -O ihex -R .eeprom $< $@
+
+$(UZE): $(TARGET) $(HEX) $(INFO)
+	python3 ../tools/verify_elf_budget.py $(TARGET)
+	$(UZEBIN_DIR)packrom $(HEX) $@ $(INFO)
+	python3 ../tools/verify_map_uze_size.py $@
+
+size: $(TARGET)
+	@$(AVR_SIZE) $(TARGET)
+
+clean:
+	-rm -f $(OBJECTS) $(TARGET) $(HEX) MegaBomberIntro.map MBINTRO.UZE MB4INTRO.UZE

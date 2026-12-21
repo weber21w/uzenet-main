@@ -1,0 +1,25 @@
+MegaLemmings Pass 8 validation
+========================
+
+Completed in this environment:
+- existing 874-level UZLP v2 dependency retained; no data-format rebuild required
+- selector 48x16 preview decoded directly from existing terrain stream: PASS
+- preview non-empty on Bashers and hatch/exit overlay path compiled: PASS
+- selector cursor hidden: PASS
+- hidden-selector mouse browsing via relative X motion: implemented
+- Start opens GAME_MENU instead of restarting level: PASS
+- Continue resumes exact game state: PASS
+- Quit returns to selector and rebuilds selector preview: PASS
+- mouse-only both-button menu chord, RMB toggle, LMB confirm: implemented
+- full scrolling level title retained in selector and pause menu: PASS
+- clearer READY / RESIZED / CROWD / MODIFIED / PARTIAL compatibility labels
+- complete host gameplay regression suite: PASS
+- changed production-side C files strict syntax checked with Uzebox/PFF stubs: PASS
+
+Static SRAM added by this pass:
+- selector preview: 96 bytes
+- menu/selector state: a few bytes
+
+Not completed here:
+- final avr-gcc link/size
+- CUzeBox/hardware timing test

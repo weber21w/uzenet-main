@@ -1,0 +1,24 @@
+MegaLemmings Pass 87 - title SD elimination + world-load diagnostics
+
+Hardware findings motivating this pass:
+- Pass 86 title is visually correct almost all the time, with one bad frame every
+  few seconds. Menu MIDI is still refilled from SD only when the 16-byte song
+  ring drains, matching that periodicity.
+- Level 0 still reports LEVEL STREAM even after Pass 86 reduced world stream
+  refills from 731 to 71. The title song lives at ~7.93 MB in the same dependency
+  and already seeks/streams on hardware, so another blind FAT-walker rewrite is
+  not justified yet.
+
+Changes:
+1. Preload the 10,451-byte title MIDI once at startup into disposable Bank-0
+   selector-cache space (0x0C00+). The existing 240-byte GameWork union is the
+   temporary transfer buffer. Normal title playback then performs SPI-RAM reads,
+   not periodic SD CMD17 refills.
+2. Add exact resident-world failure diagnostics. LOAD ERROR now distinguishes:
+   STREAM TABLE; VIS/SOLID/STEEL/TRIGGER SEEK; READ; or RLE.
+3. Levels_StreamRemaining() distinguishes an SD/refill failure (packed bytes
+   remain) from genuine premature end of the packed RLE stream.
+4. No persistent diagnostic tables were added; stream diagnostic IDs are derived
+   arithmetically.
+
+Host regression: PASS via `sh host/run_tests.sh`.

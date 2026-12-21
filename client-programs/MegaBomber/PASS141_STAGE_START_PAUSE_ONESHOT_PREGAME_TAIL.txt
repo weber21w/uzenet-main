@@ -1,0 +1,12 @@
+MegaBomber pass141
+
+- Move STAGE song start out of StartMatch() and arm it only after the post-load
+  WaitVsync and raster/fade restore in Logic(). This matches the timing of the
+  already-working pause/unpause restart and avoids arming the first GAME stream
+  on the loader transition boundary.
+- Pause now uses MB_SFX_PAUSE exactly once. The loop-tagged PAUSE music track is
+  no longer started by InGameMenu().
+- Fade only the final ~3 VSyncs of the non-looping PREGAME cue to remove the
+  terminal high-frequency click caused by its non-centered final predictor
+  value being cut directly to silence.
+- No ADPCM data, scanline timing, SPI layout, or SD loader format changed.

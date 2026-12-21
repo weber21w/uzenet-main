@@ -1,0 +1,50 @@
+MegaLemmings Pass 99: assembly sparse hazard pixels
+
+ROM: default/MEGALEMM.uze
+SHA256: 8a2e0c61e6a240e407efc8b9dda5e3e075e2391c49d36742a70b50fed9378887
+Application flash: 60,714 / 61,440 bytes; 178 more than Pass 98, 726 free.
+Static SRAM including network storage: 3,885 / 4,096 bytes, unchanged.
+
+World_AnimateHazardRuns paints a batch of up to eight packed water/fire runs
+into a framebuffer row. It computes phase offsets and colors once per batch,
+clips at 96 pixels, preserves dark-blue background nibbles and neighboring
+pixels, then advances four bytes between selected pixels of identical parity.
+No SPI access, external calls or interrupt masking occur inside the worker.
+The C caller retains cache validation, sequential SPI reads, row accounting,
+transaction closure and the original host pixel loop. Layout/color constants
+are compile-time checked. NULL rows and empty batches return without writes.
+
+PASS forced AVR GCC 7.3 build.
+PASS 55,298 focused linked-instruction cases against an independent scalar
+pixel oracle: all 256 packed pixel values, water/fire, all four phases and
+eight offsets, both nibbles, every byte-sized length at edge/interior/offscreen
+starts, mixed and overlapping batches of zero through eight records, null row,
+full-memory comparison, no SPI traffic and complete ABI preservation.
+Worker uses two saved registers (Y), no local frame. The caller's linked local
+frame remains 35 bytes. Worker entry plus saved Y adds four bytes to the former
+inlined pixel path; this is not a claim of reduced whole-game stack usage.
+Report: default/assembly-hazard-pixels-validation/hazard-pixels.json
+Log: default/assembly-hazard-pixels-validation/hazard-pixels.log
+
+PASS 480 isolated worker comparisons with separately compiled AVR C -Os code
+implementing the same pixel loop. Outputs agree for each case. Assembly saves
+154..318 clocks per tested batch: aggregate 258,304 -> 160,568 clocks, about
+37.8% fewer. This measures isolated workers, not old linked whole-scene code,
+SPI traffic, raster preemption or whole-frame speed. The 178-byte ROM increase
+is retained for the measured worker speed improvement.
+Reference: tools/hazard_pixel_reference.c
+Runner: tools/benchmark_hazard_pixels.py
+Report: default/assembly-hazard-pixels-validation/worker-benchmark.json
+
+PASS linked SPI audit, 57 cases: OUT-to-OUT >=18, OUT-to-IN >=17 clocks;
+both raster paths and sequential caller CALL widths remain valid.
+Report: default/assembly-hazard-pixels-validation/spi-cadence.json
+
+PASS rebuilt host gameplay unit binary from host/test.c and current sources,
+including the 470-run hazard viewport, animation phases, gadget fixtures,
+terrain/wrapping and gameplay regressions.
+Log: default/assembly-hazard-pixels-validation/gameplay-unit-tests.log
+
+No full-game emulator, full host structural suite, network match or runtime
+headroom measurement repeated. Last full checkpoint remains Pass 97; next
+planned after another 1-3 substantial passes. Not republished to uzenet.us.

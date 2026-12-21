@@ -1,0 +1,13 @@
+MegaBomber pass139 - VSync ADPCM service + black-load acceleration
+
+- Custom MixSound now invokes MbAdpcmVsyncService once per kernel VSync, so
+  segmented ADPCM housekeeping continues inside blocking fades/waits.
+- Removed ADPCM-only 6-frame pregame and 8-frame victory MIDI-release delays.
+- Preview payload uses two bulk SPI-RAM reads (header + tiles/map) and resumes
+  audio before CPU-side VRAM copying.
+- Restored SetRenderingParameters only as a safe 0/full render gate. While the
+  DAC is already black, BootFs bulk loads set render count to zero and skip
+  Mode 3 entirely. Normal geometry remains compile-time fixed; no partial raster
+  or runtime Mode-3 line count is used.
+- Re-enable is delayed until outside the display window to prevent mid-field
+  Mode-3 entry. Normal visible timing is compensated by three cycles.

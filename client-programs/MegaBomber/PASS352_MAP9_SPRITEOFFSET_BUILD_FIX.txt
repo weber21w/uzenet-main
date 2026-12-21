@@ -1,0 +1,5 @@
+Pass352 fixes the MAP9 compile failure introduced by front-layer thrown bombs.
+videoMode3.c now imports spriteoffsets.inc for MAP9 as well as MAP2/MAP27, so
+FIRSTBOMBSPRITE and FIRSTSPECIALSPRITE are available to ProcessSprites(). MAP9
+also omits the generic `tile` temporary/assignments which its dedicated aligned
+foreground path never reads, removing the -Wunused-but-set-variable warning.

@@ -1,0 +1,13 @@
+MegaBomber pass107 - ADPCM legacy FX identifier compile fix
+
+The EX build deliberately excludes data/patches.inc, but shared gameplay code
+still uses seven symbolic MIDI-era patch IDs when calling TriggerFx().  Pass106
+therefore failed compilation before linking.
+
+For MEGABOMBER_ADPCM builds, adpcm_audio.h now provides only those seven stable
+numeric event IDs (6..11).  No MIDI patch data is restored.  TriggerFx() keeps
+translating them to the corresponding ADPCM effects in adpcm_audio.c.
+
+Covered symbols:
+  VICTORY_FX, HURRY_FX, PLANT_BOMB_FX, HIT_FLOOR_FX, HIT_FLOOR_FX2,
+  PLAYER_DIE_FX, BLOCK_DROP_FX.

@@ -1,0 +1,16 @@
+[
+  {
+    "level": 45,
+    "title": "Donkey Maneuver",
+    "offset": 0,
+    "events": 3,
+    "replay": "candidate_replays/45_donkey_uzebox_pass67.txt",
+    "variant": "uzebox_digger13",
+    "note": "Pass 67 resident solution for source-correct 13-phyu Digger cadence. Same Digger + two Cubers and same target lix IDs as the source proof; timing-only variation saves 24/26, exceeding the 23/26 requirement.",
+    "source_events": [
+      [375, "ASSIGN=DIGGER", 0],
+      [565, "ASSIGN=CUBER", 2],
+      [808, "ASSIGN=CUBER", 4]
+    ]
+  }
+]

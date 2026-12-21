@@ -1,0 +1,55 @@
+MegaBomber pass115 - ADPCM audio exclusivity + EX ROM-size pass
+===============================================================
+
+Audio backend separation
+------------------------
+- ADPCM/EX builds now use an explicit ADPCM-only object list. They do not link
+  uzeboxSoundEngine.o, uzeboxSoundEngineCore.o, or musicstream.o.
+- INCLUDE_DEFAULT_WAVES=0 is forced for ADPCM builds as a second compile-time
+  guard against the stock wavetable being reintroduced.
+- verify-adpcm-objects and verify-adpcm-elf reject stock MIDI parser, patch,
+  mixer, step-table, track, and default-wave symbols if they ever leak back in.
+- ADPCM sdassets no longer builds MUSIC.DAT. EX song IDs are small local IDs;
+  adpcm_audio.c/.h no longer include data/music_stream.inc.
+
+EX code/data size work
+----------------------
+- The ADPCM runtime state is now one packed 41-byte SpiramAdpcmState shared with
+  the assembly mixer through fixed offsets. This lets clear/suspend/resume use
+  compact byte loops instead of dozens of absolute C load/store assignments.
+  The scanline assembly instruction paths themselves are unchanged.
+- Music SegmentDef records now store the 16-bit compressed pair count directly;
+  the unused 32-bit sample count and 32-bit packed length are no longer copied
+  into every runtime segment record.
+- SFX/voice ClipDef records now store 16-bit pair counts and frame-granular
+  protection counts. Protection was already serviced once per video frame, so
+  behavior is equivalent while metadata and foreground code are smaller.
+- Auxiliary volume scaling uses an exact rounded /255 identity rather than a C
+  16-bit division expression.
+- Removed the redundant gMusicSeg byte; gMusicNextSeg already identifies the
+  segment armed at a boundary.
+- All maps now use the compact logical->physical shared sprite FrameMap. MAP0,
+  MAP1 and MAP3 append only their four minecart records; MAP2 carries only the
+  shared unique frame records. This removes roughly 106-110 bytes of frame ROM
+  from each of MAP0-MAP3.
+
+Build guards
+------------
+- tools/verify_map_uze_size.py is run immediately after every map UZE is made.
+  It rejects a map whose program payload exceeds 61,440 bytes, whose UZE file
+  exceeds the normal 512-byte-header + 60K executable envelope, or which already
+  has a dependency appended.
+- The EX verifier now checks the linked ELF rather than trusting source guards.
+
+Validation in this environment
+------------------------------
+- All tools/validate_*.py checks pass.
+- tools/check_graphics_sources.py passes after regeneration.
+- The ADPCM dry-run final link line contains only:
+    uzeboxVideoEngineCore.o uzeboxCore.o uzeboxVideoEngine.o bootlib_min.o
+    spiram.o bootfs.o main.o previewstream.o soundMixerSpiRamAdpcm.o
+    adpcm_audio.o
+  There are no stock sound-engine or musicstream objects in the EX link.
+- This environment does not provide avr-gcc/avr-nm, so authoritative post-link
+  byte counts still have to come from the normal Uzebox AVR toolchain. The new
+  per-map size guard will make the first local rebuild report that immediately.

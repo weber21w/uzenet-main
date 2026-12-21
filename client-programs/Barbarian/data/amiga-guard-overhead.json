@@ -1,0 +1,164 @@
+{
+  "source_sha256": "65327dbe6f331df5087885d040f1515e20b096e2a9c55e0af57fedb97aa901da",
+  "executed_probe_cases": 140,
+  "executed_probe_sha256": "f282b432eb155e680cf5a4213eca07245d360962bcb613936abb0ca42385b595",
+  "attack_selector": 32,
+  "attack_profile": 7,
+  "targets": [
+    {
+      "selector": 80,
+      "reactions": [
+        {
+          "victim_selector": 80,
+          "reaction": 32,
+          "raw_reaction": [
+            0,
+            1,
+            2,
+            2,
+            26,
+            5,
+            0,
+            0,
+            0,
+            125,
+            1,
+            5
+          ],
+          "allowed_distances": [
+            0,
+            1,
+            2,
+            2
+          ],
+          "next_state": 26,
+          "sound": 5,
+          "points": 125,
+          "health_mode": 1,
+          "blood_index": 5
+        }
+      ]
+    },
+    {
+      "selector": 75,
+      "reactions": [
+        {
+          "victim_selector": 75,
+          "reaction": 16,
+          "raw_reaction": [
+            1,
+            2,
+            3,
+            3,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "allowed_distances": [
+            1,
+            2,
+            3,
+            3
+          ],
+          "next_state": 0,
+          "sound": 3,
+          "points": 0,
+          "health_mode": 0,
+          "blood_index": 0
+        }
+      ]
+    },
+    {
+      "selector": 81,
+      "reactions": [
+        {
+          "victim_selector": 81,
+          "reaction": 16,
+          "raw_reaction": [
+            1,
+            2,
+            3,
+            3,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "allowed_distances": [
+            1,
+            2,
+            3,
+            3
+          ],
+          "next_state": 0,
+          "sound": 3,
+          "points": 0,
+          "health_mode": 0,
+          "blood_index": 0
+        }
+      ]
+    },
+    {
+      "selector": 63,
+      "reactions": []
+    },
+    {
+      "selector": 24,
+      "reactions": [
+        {
+          "victim_selector": 24,
+          "reaction": 32,
+          "raw_reaction": [
+            0,
+            1,
+            2,
+            2,
+            26,
+            5,
+            0,
+            0,
+            0,
+            125,
+            1,
+            5
+          ],
+          "allowed_distances": [
+            0,
+            1,
+            2,
+            2
+          ],
+          "next_state": 26,
+          "sound": 5,
+          "points": 125,
+          "health_mode": 1,
+          "blood_index": 5
+        }
+      ]
+    },
+    {
+      "selector": 64,
+      "reactions": []
+    },
+    {
+      "selector": 65,
+      "reactions": []
+    }
+  ],
+  "port_high_guard_range": [
+    5,
+    6,
+    7
+  ],
+  "range_reference": "First high-guard headbutt maximum4 versus original0, with identical port guard body boxes; this is a local guard normalization, not a global coordinate claim.",
+  "scope": "Late high-guard preparation preserves phase when blocked; held high guard rejects the near gap; middle preparation/exit and neck windup evade overheads. First high-guard/held-middle overhead reach remains a separate boundary audit."
+}

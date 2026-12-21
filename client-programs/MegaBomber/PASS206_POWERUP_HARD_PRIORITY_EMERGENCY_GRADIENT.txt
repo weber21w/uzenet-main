@@ -1,0 +1,167 @@
+MegaBomber pass 206 - hard adjacent pickup + dangerous-origin escape gradient
+============================================================================
+
+Purpose
+-------
+Pass 206 follows real four-CPU testing of pass 205. Two remaining behaviors
+were observed:
+
+1. A safe CPU could still occasionally plant a bomb instead of taking a powerup
+   immediately in front of it, destroying that pickup. The route score bands
+   strongly preferred powerups, but an adjacent pickup is important enough to
+   make an explicit action rule rather than relying only on a multi-slice score.
+
+2. A CPU already inside bomb danger could stand still and die even though a
+   valid escape existed farther away. The normal planner sees only three steps.
+   With the 1-bit danger map, several depth-3 routes can all look equally bad
+   when every visible cell is still inside a long blast corridor.
+
+The pass keeps the 63-byte persistent AI SRAM footprint and does not add a
+dedicated escape state, per-bot target buffer, deeper BFS, or 2-bit danger map.
+
+Immediate bomb-center danger
+----------------------------
+BotDangerQueueBomb() still queues a newly planted/stopped/landed bomb for the
+fixed one-ray-per-tick urgent updater and still rewinds the background rebuild
+when necessary. In addition, it now marks the bomb's OWN logical cell in the
+active danger field immediately.
+
+This is one bounded bit-set at the gameplay event, not a ray traversal. Thus:
+
+  spawn/stop/land event:  bomb center becomes dangerous immediately
+  next fixed AI ticks:    four blast rays are added one at a time
+  background process:     all live bombs are periodically rebuilt into the
+                          inactive complete bank
+
+This is the useful part of the proposed "add bombs as they spawn, then refresh
+periodically" model without giving up the stable complete-bank rebuild or
+creating a variable ray-cast spike in PlaceBomb()/landing code.
+
+Adjacent safe powerup hard rule
+-------------------------------
+BotAdjacentSafePowerup() checks at most four neighboring logical cells when a
+READY decision is committed. The planner's preferred direction is checked
+first, then the remaining directions. A cell qualifies only if it is:
+
+  * walkable,
+  * a powerup, and
+  * not marked dangerous.
+
+If such a pickup exists, its direction directly replaces the ordinary planned
+direction for this one decision and power_route is forced true. This suppresses:
+
+  * ordinary bomb placement,
+  * Power Glove plant/pickup attacks, and
+  * the WAIT result.
+
+Therefore an exposed safe pickup one logical cell away can no longer be
+destroyed by a deliberate CPU bomb, regardless of route-score ties or timing.
+The existing +104 route bonus remains in place for pickups two/three steps away.
+
+Dangerous-origin escape gradient
+--------------------------------
+The normal search remains four root phases, each with the same 13 unique
+route-cell expansions (1 + 3 + 9). No deeper route tree is added.
+
+Only when the bot's CURRENT logical cell is already marked dangerous, each root
+phase performs a straight danger-bit probe for at most eight cells. The probe
+does not scan bombs or map objects. It asks: how soon does this first direction
+reach a cell that is no longer in the shared danger field?
+
+The root receives a small monotonic bonus:
+
+  safe after 1 cell   +8
+  safe after 2 cells  +7
+  ...
+  safe after 8 cells  +1
+  no safe cell seen    +0
+
+Continuing in the current travel/facing direction retains the existing +4
+continuation bonus. Thus, even if safety is still beyond the eight-cell probe, a
+bot that has already started moving outward tends to keep moving outward until
+the safe corner comes within view, instead of repeatedly tying and stopping.
+
+The same root bonus is applied to dangerous partial and dangerous complete
+routes only when the origin itself is dangerous. A safe-origin bot therefore
+keeps the pass-205 ordering and cannot be encouraged into blast danger.
+
+Score safety proof
+------------------
+The maximum dangerous-origin emergency bonus is:
+
+  +8 nearest-safe gradient +4 continuation = +12
+
+For the least-dangerous complete route:
+
+  -80 base -4 one dangerous step +12 gradient +7 max noise = -65
+
+A safe partial route is at least -60, so:
+
+  any safe partial route > any gradient-assisted dangerous route
+
+The emergency gradient resolves bad-route ties only after the bot is already in
+danger; it never outranks a genuinely safe route.
+
+Fixed-budget impact
+-------------------
+Persistent AI SRAM: unchanged at 63 bytes.
+
+Safe-origin BotService(): unchanged planner work
+  * <=13 route-cell expansions
+  * <=3 deliberate-bomb utility cells
+
+Dangerous-origin BotService(): additionally
+  * <=8 danger-bit probes for that one serviced root
+
+With exactly two serviced CPU slots per frame:
+  * <=16 additional danger-bit probes/frame in the all-danger worst case
+
+READY decision commit:
+  * <=4 adjacent-cell checks for the hard pickup rule
+
+Bomb spawn/stop/land event:
+  * one immediate danger bit-set for the bomb center
+  * no synchronous blast-ray scan
+
+No new persistent bytes, no extra controller state, no 16-bomb decision scan,
+and no full-map search were added.
+
+Files changed from pass 205
+---------------------------
+  bot.h
+  tools/validate_fixed_budget_ai.py
+  tools/validate_pass199_ai_behavior.py       (updated stale source assertion)
+  tools/validate_pass203_safe_wait.py         (updated WAIT source assertion)
+  tools/validate_pass205_powerup_pocket.py    (adjacent hard-rule assertion)
+  tools/validate_pass206_powerup_emergency_gradient.py  (new)
+
+Audio
+-----
+No ADPCM/ADPCM4 implementation or generated audio data changed. The recovered
+4-bit branch remains intact.
+
+Validation
+----------
+Pass 206 passes the current fixed-budget, midpoint movement, safe-WAIT, powerup,
+ghost, moving-bomb, powerup-residency, ADPCM, ADPCM4 and ADPCM-SFX validators.
+
+Recommended hardware tests
+--------------------------
+1. Place/expose a powerup directly beside a completely safe CPU. It should take
+   the pickup and must not plant or glove a bomb first.
+
+2. Test a pickup two or three logical cells away. The existing route-score
+   priority should still pull the CPU toward it when the path is safe.
+
+3. Create a long blast corridor where the CPU begins inside danger and the
+   nearest safe corner is beyond the ordinary depth-3 planner horizon. It should
+   continue running outward rather than stopping because every visible route is
+   dangerous.
+
+4. Re-test overlapping bombs/crossing blast lanes. If a safe route exists
+   inside the three-step search it must still beat all gradient-assisted danger
+   routes.
+
+5. Continue STACK_DIAG testing. No persistent SRAM was added, but the dangerous
+   root now performs a small additional loop and the commit path checks up to
+   four adjacent cells. The previous STK 41 result remains the comparison point.

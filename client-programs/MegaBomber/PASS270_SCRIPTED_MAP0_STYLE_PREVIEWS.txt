@@ -1,0 +1,40 @@
+PASS 270 - SCRIPTED MAP0-STYLE PREVIEWS
+
+The remaining generated previews are now deterministic resources, not AI images.
+
+New tool:
+  tools/build_map0_style_previews.py
+
+Default generated set:
+  preview9.png, preview12.png, preview14.png .. preview28.png
+
+Manual files are preserved by default:
+  preview0.png .. preview8.png, preview10.png, preview11.png, preview13.png
+
+The generator parses each map's 15x11 GameMaps[] and reduces it using the same
+7x7 structural sample embodied by hand-authored preview0:
+  source X = 0,1,4,7,10,13,14
+  source Y = 0,1,2,5,8,9,10
+
+Each sampled logical cell becomes one exact 16x16 gameplay metatile.  Pixels are
+read from the generated MapTiles[]/specialtiles.inc runtime BBGGGRRR bytes, not
+from generative imagery and not from an RGB approximation.  No resize,
+interpolation, palette conversion, or synthesized pixels are used.
+
+Only floor, softblock and hardblock graphics are used for the automatic mini
+representation.  Walkable gimmick cells reduce to floor.  Solid PIPE PANIC
+pipe cells reduce to hardblocks.  DECKED OUT's animated hardblock comes from its
+actual special tile bank.
+
+Current hand-authored updates included in this tree:
+  preview5  - user's revised SAND MAN
+  preview10 - user's update
+  preview11 - repaired to 26 unique 8x8 tiles using exact tiles from the image
+  preview13 - user's latest update (16 unique tiles)
+
+Validation performed:
+  python3 tools/validate_preview_budget.py
+  python3 tools/validate_pass268_manual_previews.py
+  every preview0..28 successfully packed through tools/build_preview.py
+
+The generated runtime DAT copies are also collected in generated_previews/.

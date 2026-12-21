@@ -1,0 +1,54 @@
+Bot escape after a blocked move - October 8, 2026
+================================================
+
+Reproduced failure
+------------------
+If a bot's escape move is blocked by fire while it remains on its bomb,
+BotService rejects the projected destination and falls back to its actual
+cell. The old fallback required that cell to be walkable. Bomb tiles are
+solid, so the service returns without planning. On subsequent frames the
+same current-cell check fails, even after the exit fire disappears. Kick
+boots also trigger an early kick guard against the bomb underfoot.
+
+Fix
+---
+Require walkability only for a projected origin different from the actual
+aligned player cell. A blocked destination cancels movement and resets the
+planner to the current cell without rejecting its bomb. Subsequent service
+slots retain planner progress, allowing all four root directions to finish.
+Route expansion and commit still reject fire/solid destination cells. The
+existing kick guard now applies only to a projected destination. No extra
+per-bot state, extra route expansions, or bomb scans were added.
+
+Validation
+----------
+tools/validate_bot_bomb_escape.py compiles the actual root planner, phase
+scheduler, boundary commit and service functions with host map/danger
+fixtures. Offensive targeting/glove/kick scoring are stubbed off; this is
+not a full gameplay/emulator or fuse-timing simulation.
+
+Before fix: FAIL resume escape from occupied bomb cell after fire clears.
+After fix: PASS for every CPU slot, with and without kick boots.
+Also checked: completion of four planner phases on a bomb, controller escape
+output, no movement into live fire or an adjacent bomb, waiting in a safe
+cell beside imminent danger, 8-pixel midpoint preservation, and retaining a
+fresh kick command against a projected bomb.
+
+Existing checks passed:
+- validate_pass206_powerup_emergency_gradient.py
+- validate_pass207_temporal_danger.py (updated two obsolete bomb-array names
+  in this validator to the existing mb_bm struct fields)
+- validate_pass302_bot_bounds_shared_base.py
+- validate_pass340_bot_service_outline.py
+
+Fresh MAP2/IGLOO builds with AVR GCC 7.3 and the existing release flags:
+- MIDI: 60104 program bytes, 1336 free; unchanged from this turn's baseline.
+  Static RAM remains 3718 bytes (.data + .bss).
+- ADPCM4: 57420 program bytes, 4020 free.
+Both pass verify_elf_budget.py and the assembly non-relaxation link guard.
+These are local GCC7 measurements, not the older GCC14 release sizes.
+
+Evidence: _bot_escape_check/bot.before.h, before-map2-midi.elf,
+after-map2-midi.elf and build logs; _bot_escape_adpcm/MegaBomber.elf and log.
+Existing release UZE bundles were not rebuilt or replaced. Emulator/hardware
+confirmation of the reported match scenario remains to be done.

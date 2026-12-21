@@ -1,0 +1,39 @@
+MegaBomber pass 79 - CONTRAPTION quadrant layout + preview palette
+===============================================================
+
+Fixed MAP13 / CONTRAPTION to match the supplied stage reference more closely.
+
+Layout
+------
+- Replaced the pass-67 interpretation of two stage-spanning horizontal belts
+  plus two stage-spanning vertical belts.
+- CONTRAPTION now has four independent quadrant conveyor runs.
+- Each quadrant uses the same L-shaped geometry visible in the source image:
+    top-left:     x=4 vertical to y=4, then y=4 left to edge
+    top-right:    x=10 vertical to y=4, then y=4 right to edge
+    bottom-left:  x=4 vertical to y=6, then y=6 left to edge
+    bottom-right: x=10 vertical to y=6, then y=6 right to edge
+  (coordinates are 16x16 arena-map cells.)
+- The original reference is 13 cells wide (verticals at 4/8). MegaBomber is
+  15 cells wide, so the right side is shifted to x=10. This preserves five-cell
+  quadrant legs and leaves a five-cell neutral center instead of stretching the
+  belts across it.
+- All belt legs now lie on even map coordinates and therefore do not run through
+  the standard permanent hard-wall lattice. Soft blocks can still temporarily
+  cover the conveyor and reveal it when destroyed.
+- Direction/animation is coherent through each inner corner: top legs move down,
+  lower legs move up, left horizontal legs move left, and right horizontal legs
+  move right.
+
+Preview
+-------
+- Rebuilt preview13.png from exact BBGGGRRR colors.
+- Removed the bad-palette/neon appearance from the old preview.
+- The preview now clearly shows four separated quadrant conveyor shapes with a
+  neutral center and uses the purple/green/blue visual family of the reference.
+- PREV13.DAT validates at 5 RAM tiles / 524 bytes when built by the Makefile.
+
+Validation
+----------
+- validate_map13_contraption.py updated for the quadrant geometry and preview
+  palette sanity checks.

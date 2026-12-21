@@ -1,0 +1,42 @@
+MegaBomber pass282 - integrate user-updated preview PNGs
+====================================================
+
+Replaced previews: preview7, preview9, preview12, preview13, preview14, preview15, preview18, preview19, preview20, preview21, preview23, preview24, preview26, preview28.
+Exact user-supplied PNGs were copied into data/previews.
+Files with non-exact RGB values were snapped to the nearest valid Uzebox
+BBGGGRRR palette colors so tools/build_preview.py could pack them into
+usable preview DAT resources. No scaling or layout changes were made.
+
+Preview DATs rebuilt in default/ and generated_previews/ with slot size 2560.
+
+Palette sanitization summary (bad source colors, changed pixels):
+  preview07: bad_colors=0, changed_pixels=0
+  preview09: bad_colors=0, changed_pixels=0
+  preview12: bad_colors=0, changed_pixels=0
+  preview13: bad_colors=0, changed_pixels=0
+  preview14: bad_colors=0, changed_pixels=0
+  preview15: bad_colors=0, changed_pixels=0
+  preview18: bad_colors=13, changed_pixels=734 top=(115, 113, 255):120, (99, 215, 49):106, (82, 158, 33):94, (24, 65, 0):92, (49, 48, 49):56
+  preview19: bad_colors=0, changed_pixels=0
+  preview20: bad_colors=14, changed_pixels=962 top=(90, 150, 24):168, (0, 73, 198):112, (99, 150, 231):112, (41, 8, 8):104, (198, 215, 255):104
+  preview21: bad_colors=0, changed_pixels=0
+  preview23: bad_colors=9, changed_pixels=724 top=(247, 166, 140):160, (189, 190, 189):136, (49, 48, 41):116, (214, 113, 140):104, (140, 142, 140):48
+  preview24: bad_colors=7, changed_pixels=1024 top=(247, 207, 82):208, (66, 0, 0):188, (214, 142, 0):164, (99, 24, 0):122, (148, 56, 0):122
+  preview26: bad_colors=8, changed_pixels=1065 top=(54, 54, 0):424, (154, 91, 0):320, (123, 54, 0):184, (207, 123, 0):56, (0, 0, 54):43
+  preview28: bad_colors=5, changed_pixels=512 top=(154, 154, 123):196, (207, 207, 181):110, (181, 181, 154):98, (123, 123, 91):90, (232, 232, 207):18
+
+Tile budget summary (art unique 8x8 + distinct stage-name glyphs):
+  preview07 Map7:  まがるぜゴー (magaru ze gō) — “Turn, then go!” / “Make the turn—go!”		Calling it: "Turn and Go": 16+39=55/36
+  preview09 Map9:  つうこうどめ (tsūkō-dome) — “Road closed / No thoroughfare”			Calling it: "Road Closed": 22+40=62/36
+  preview12 Map12: からくりべるこん (karakuri berukon) — “trick/contraption conveyors”		Calling it: "Contraption": 18+38=56/36
+  preview13 Map13: ふしぎなトロッコ — “Mysterious minecart”					Calling it: "Minecart": 16+33=49/36
+  preview14 ====Super Bomberman 4====: 20+13=33/36
+  preview15 Map1:  いつもの (itsumono) — “the usual / the regular one”				Calling it: "Per Usual": 16+32=48/36
+  preview18 Map4:  ぷしゅでぽこん — onomatopoeia like “pssh, then pop!” (a hiss → pop)		Calling it: "": 20+34=54/36
+  preview19 Map5:  しびれてぼん — “Get shocked and boom!” / “Shocking boom”			Calling it: "Shock and Boom": 24+36=60/36
+  preview20 Map6:  びっくりふろあ — “Surprise floor”						Calling it: "Surprise Floor": 24+31=55/36
+  preview21 Map7:  かくれんぼん — “Hide-and-seek (bon)”						Calling it: "Hide-Seek-Boom": 20+34=54/36
+  preview23 Map9:  ぎったんばっこん — onomatopoeia like "seesawing clank-clank"			Calling it: "See-Saw Panic"  : 20+30=50/36
+  preview24 Map10: なりきりこすぷれ — “cosplay / dress-up”					Calling it: "Dress Up": 24+36=60/36
+  preview26 Map1:  オヤジサン — “old man / dad (oyaji-san)”					Calling it: "Block Buster": 20+37=57/36
+  preview28 Map3:  ブクブクポン — “Bubbling pop!” / “Glug-glug—pop!”				Calling it: "Splish Splash": 15+31=46/36

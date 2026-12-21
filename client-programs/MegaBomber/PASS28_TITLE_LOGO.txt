@@ -1,0 +1,15 @@
+MegaBomber pass28: compact RAM-tile title logo
+
+- Removed the old "LEE WEBER 2011" vanity line.
+- Removed the plain "MEGA BOMBER" title text.
+- The title screen now uses only the nine unique font glyphs needed by LOCAL
+  and UZENET: A,C,E,L,N,O,T,U,Z in ram_tiles[0..8].
+- ram_tiles[9..35] hold a 9x3 (72x24) direct-color MEGABOMBER pixel logo.
+  The bomb graphic replaces the O in BOMBER.
+- The logo source is data/graphics/gui/titlelogo.png and uses exact Uzebox
+  BBGGGRRR palette colors.
+- Logo pixels are not stored in application flash. They are appended after the
+  trophy tiles in TROPHY.DAT and cached in SPI RAM at startup.
+- TROPHY.DAT layout: 512-byte trophy + 1728-byte logo = 2240 bytes total.
+- MainMenu reloads the logo into RAM tiles whenever returning to title.
+- Title menu uses all 36 RAM tiles exactly: 9 glyphs + 27 logo tiles.

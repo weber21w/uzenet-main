@@ -1,0 +1,7 @@
+MegaBomber pass125 - readable SPI capacity diagnostic / silent fallback
+
+- The pass124 colored row was diagnostic text rendered with MapTiles indices while GuiTiles was active.
+- MAP0 error screens now use the RAM font, so NEED 2MB SPI RAM and other faults are readable.
+- Capacity failure also prints the detected number of 64K banks (32 = 2 MiB).
+- LOCAL skips the blocking title fade while a startup diagnostic is active and continues silently, allowing menu/preview testing even on insufficient SPI RAM.
+- Normal successful EX startup keeps the logo and original fade/audio path.

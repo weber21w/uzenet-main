@@ -1,0 +1,8 @@
+MegaBomber pass 251
+
+- Restore Pre-Battle Preparations as a dedicated looping SETUP/MAP-SELECT track.
+- Keep title.flac title-only/one-shot; include TITLE in the terminal fade to avoid the end click.
+- Fix MAP4 two-frame hardblock animation (raw tile IDs are +4; XOR after RAM tile offset was incorrect).
+- Pack MAP20 portal geometry in TL/TR/BL/BR tile-major RAM order.
+- MAP20 rider exits in the same direction as the cart's final inbound motion, with the stopped cart visible throughout the jump.
+- MAP4/MAP20 defer victory while any player is still INCART, so the rider finishes jumping out before results.

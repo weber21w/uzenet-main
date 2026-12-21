@@ -1,0 +1,43 @@
+MegaLemmings Pass 24 validation
+=========================
+
+Scope
+-----
+Pass 24 expands the conservative solo UZLP v7 pack while leaving the Pass 23
+runtime architecture intact.
+
+Pack
+----
+Source candidates scanned: 874
+Conservative solo levels accepted: 94
+Rejected: 780
+Preserved Pass 23 solo levels: 25
+New solo levels appended: 69
+Hidden link entries: 1 (Invertislands 30+30)
+Total UZLP entries: 95
+Level streams: 380
+UZLP bytes before music: 897149
+Final MEGALEMM.DAT: 938181 bytes
+
+Compatibility preservation
+--------------------------
+PASS: original solo entries 1-25 retain order/sourceIndex.
+PASS: all four compressed streams for original solo entries 1-25 are byte-identical to Pass 23.
+PASS: all four Invertislands streams are byte-identical to Pass 23.
+PASS: all 19 UZMU song metadata/stream payloads are byte-identical apart from regenerated absolute offsets.
+
+Validation
+----------
+PASS: tools/verify_level_pack.py - 94 solo + hidden Invertislands; all streams fully decode.
+PASS: tools/verify_music_pack.py - 19 songs, 40788 stream bytes, max burst 11, 16-byte ring safe.
+PASS: tools/verify_pass19_video.py - 96x64, 13/14 clocks, +8 active clocks, aligned palette.
+PASS: host/run_tests.sh - 94-solo pack + 14 skills + deterministic 30+30 link.
+PASS: every packed level loads and produces a host viewport.
+PASS: real packed solo metadata contains all six extended assignable skills.
+
+Target note
+-----------
+The preceding Pass 23 hardware build reported Program 50060 bytes and Data 3906
+bytes. Pass 24 adds no persistent runtime level catalog/state; re-run avr-size on
+target to confirm the generated music-pack offset does not materially alter the
+compiled budget.

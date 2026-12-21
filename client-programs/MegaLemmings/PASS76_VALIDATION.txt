@@ -1,0 +1,77 @@
+MegaLemmings Pass 76 - Bootloader5 partial-sector flash recovery
+================================================================
+
+Reason for the pass
+-------------------
+Real avr-gcc 5.4.0 measurement of Pass 75:
+  Program: 65290 bytes (99.6% of ATmega644 flash)
+  Data:     3869 bytes (94.5% of SRAM)
+
+Pass 75 therefore links, but the standard 4 KiB Uzebox bootloader leaves a 61440-byte
+application ceiling. Another 3850 bytes must be removed before normal .UZE packaging.
+SRAM is also too tight to add a permanent 512-byte filesystem sector buffer.
+
+Pass 76 change
+--------------
+* Removed kernel Petit FatFs pff.o and diskio.o from KERNEL_OBJECTS.
+* Removed PF_USE_LSEEK from the build.
+* Added project-local bootstream.s / bootstream.h.
+* Requires Bootloader5 brown-interface ABI >= 5.0.06.
+* There is no local CMD0/ACMD41 SD initialization, no second FAT implementation,
+  no write path, and no old-loader fallback in the ROM.
+* Bootloader5 performs FAT init and the one-time exact 8.3 lookup of MEGALEMM.UZE.
+* Its temporary 512-byte sector buffer aliases displayBuffer before the first Game_Draw.
+  The pointer is cleared after startup; no resident 512-byte buffer exists.
+* Runtime DataFile seeks use a compact FAT16/FAT32 cluster walker. Only 2 bytes of a
+  FAT16 entry or 4 bytes of a FAT32 entry are read when crossing a cluster boundary.
+* File payload reads issue CMD17 and keep the same partial-sector semantics as the old
+  Petit FatFs disk_readp path: unwanted bytes and the two trailing CRC bytes are
+  clocked/discarded. The command phase uses Bootloader5's conservative SD clock; after
+  the 0xFE token the sector payload returns to F_CPU/2, preserving load throughput.
+* MEGALEMMINGS_DEPENDENCY_OFFSET remains 61952 = 121*512, so MEGALEMM.DAT begins on a
+  sector boundary and the dependency-start cluster/sector becomes the backwards-seek
+  checkpoint.
+
+Unchanged size/performance trims
+--------------------------------
+* NO_PC_LOOP=1 was already enabled before this pass.
+* NO_PC_TREMOLO=1, NO_PC_SLIDE=1, NO_CHAN_EXPRESSION=1 remain enabled.
+* NO_FADER=1 remains enabled.
+* exact three-page mixer wave bank remains enabled (1792 deterministic bytes saved).
+* duplicate gray zero-count HUD bank remains removed (1792 deterministic bytes saved).
+* -flto and -Wl,--relax remain enabled.
+* GetTrueRandomSeed / TRUE_RANDOM_GEN remain unnecessary.
+
+Regression
+----------
+Complete host/run_tests.sh: PASS
+Pass 76 structural verifier: PASS
+AVR assembly syntax check: PASS (Clang AVR target, assembler-with-cpp; real avr-gcc link still required)
+  bootstream code sections total about 458 bytes before linker relaxation in that syntax build
+  Petit FatFs/diskio absent from link
+  Bootloader5-only init/root lookup present
+  no local SD initialization fallback
+  FAT16 + FAT32 cluster traversal present
+  16-byte steady-state DataFile scratch retained
+
+Existing hot-path guards remain:
+  60 Fallers:             32 solid-tile reads
+  Platformer tick 9/26:   5 / 9 reads
+  50 Walkers:             1 solid + 1 occupancy + 0 trigger-plane reads
+  isolated flinger:       1 occurrence read
+  two-way flinger overlap:2 occurrence reads
+  100 Ways to Die:        470 / 497 animated hazard runs
+  WATCH:                  41 verified streams
+  solo pack:              591 levels
+  gameplay SD access:     zero after level load
+
+Dependency
+----------
+MEGALEMM.DAT is unchanged from Passes 71-75.
+SHA-256: 0239b05cb31fc9de940416f5a534c85f1a476cdf175c8dace4d36dc05c6242e9
+
+External validation still required
+----------------------------------
+This environment has no avr-gcc. The decisive next measurement is a clean real build
+with avr-gcc 5.4.0. The target is <= 61440 Program bytes; final Data should also be
+reported. Real hardware must use Bootloader5 >= 5.0.06.

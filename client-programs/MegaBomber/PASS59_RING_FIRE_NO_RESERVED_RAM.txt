@@ -1,0 +1,11 @@
+MegaBomber pass 59 - RING OF FIRE without reserved RAM tiles
+============================================================
+
+- Removed the pass58 custom-corner runtime decoder and its 16 reserved RAM tiles.
+- Burning ring corners now use the normal animated FIRE_CENTER 16x16 metatile.
+- Horizontal and vertical ring sections continue using shared FIRE_HORZ/FIRE_VERT.
+- The supplied custom corner frames remain in map10/leveltiles.png as source art,
+  but are not compiled into the ROM or copied into ram_tiles[].
+- Removed the pass58 Mode 3 reserved-background scratch-copy special case.
+- Full RAM_TILES_COUNT=36 is again available for normal Mode 3 sprite composition,
+  avoiding the severe player flicker expected with only 20 scratch tiles.

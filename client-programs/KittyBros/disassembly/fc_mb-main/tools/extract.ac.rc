@@ -1,0 +1,42 @@
+#!/bin/rc
+
+# dd positions of banks
+# iNES - skip=0     count=16
+# PRG0 - skip=16    count=32784
+# CHR0 - skip=16400 count=8192
+
+INFILE=$1
+
+if (~ $#INFILE 0) {
+	INFILE=/dev/zero
+}
+
+# Directory structure
+mkdir -p data/chr_obj data/chr_bg
+
+# CHR Common
+TILE_SIZE=16
+BG_BANK=256
+
+# CHR bank 00
+BANKBASE=32784
+BANKLEN=8192
+TILES=`{echo $BANKLEN/$TILE_SIZE | bc}
+
+I=0
+while (!{~ $I $BG_BANK} && !{~ $I $TILES}) {
+	TILENO=`{echo $I | awk '{ printf "%.2X", $0 }' }
+	TILESKIP=`{echo $I'*'$TILE_SIZE+$BANKBASE | bc}
+	dd -if $INFILE -of data/chr_obj/tile_$TILENO.bin -bs 1 -count $TILE_SIZE -skip $TILESKIP
+	I=`{echo $I+1 | bc}
+}
+
+while (!{~ $I $TILES}) {
+	J=`{echo $I-$BG_BANK | bc}
+	TILENO=`{echo $J | awk '{ printf "%.2X", $0 }' }
+	TILESKIP=`{echo $I'*'$TILE_SIZE+$BANKBASE | bc}
+	dd -if $INFILE -of data/chr_bg/tile_$TILENO.bin -bs 1 -count $TILE_SIZE -skip $TILESKIP
+	I=`{echo $I+1 | bc}
+}
+
+exit 0

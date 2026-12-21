@@ -1,0 +1,507 @@
+MegaBomber pass 192 - fixed-budget CPU battle AI
+=================================================
+
+Baseline
+--------
+This pass was made directly from:
+    MegaBomber_pass191_experimental_adpcm4.zip
+
+The purpose of this pass is to replace the previous CPU-player implementation,
+not evolve it.  The previous bot code was considered a performance dead end and
+has been removed.  The new design is based on the useful architectural ideas
+recovered from Super Bomberman 5 battle AI, but is deliberately simplified for
+ATmega644/Uzebox: shallow local planning, shared danger metadata, virtual-pad
+output, fixed scheduling, and no global BFS/A*.
+
+The overriding performance rule is:
+    PEAK AI WORK IN ANY ONE VIDEO FRAME MATTERS MORE THAN AVERAGE AI WORK.
+
+The implementation therefore spends a little more total work where necessary
+in order to make the expensive pieces fixed-size and spread them over frames.
+It is intended to be profiled on AVR later and have each state reduced until
+its worst-case cycle count is acceptable.
+
+Files changed
+-------------
+    arena_layout.h
+    bot.h                       (complete CPU AI replacement)
+    engine.h
+    gamedefines.h
+    gui.h
+    input.h
+    logic.h
+    tools/validate_bot_chain_reaction.py
+    tools/validate_fixed_budget_ai.py   (new)
+    PASS192_FIXED_BUDGET_CPU_AI.txt     (this file)
+
+The ADPCM4 implementation itself was intentionally not changed.  This should
+make the AI work reasonably transplantable onto a branch where the audio work
+has continued independently.
+
+1. Controller ownership: no duplicate AI pad state
+---------------------------------------------------
+MegaBomber already needs:
+    padstate[MAX_PLAYERS]
+    oldpadstate[MAX_PLAYERS]
+for four-controller/multitap gameplay.
+
+The new AI does NOT maintain another current-direction/current-button array.
+For a CPU slot, padstate[p] IS the bot controller state.
+
+Gameplay Input() now does this in order:
+
+    ReadControllers();
+    oldpadstate[p] = padstate[p] for all players;
+
+    for human players only:
+        padstate[p] = ReadJoypad(p);
+
+    BotFrameTick();
+        CPU players modify their existing padstate[p] directly.
+
+    normal MegaBomber input processing follows unchanged.
+
+This is important for both RAM and behavior.  Human and CPU players enter the
+same movement/bomb/kick/etc. controller pipeline after BotFrameTick().
+
+A/B actions from the AI are one-frame pulses.  oldpadstate[] is captured BEFORE
+the AI modifies padstate[], so the existing edge-trigger logic sees them in the
+same way it sees a physical controller button press.
+
+There is no BotFillPad() anymore.
+
+Menu/GUI input remains physical input.  CPU pad substitution happens only in
+gameplay Input().
+
+2. MegaBomber movement is used to reduce AI state
+--------------------------------------------------
+MegaBomber already commits movement through the next 8-pixel boundary.  The AI
+does not need to repeatedly decide or store "continue right" every frame.
+
+The current committed direction lives only in padstate[p].  While the player is
+in forced movement, that value remains available to the normal movement code.
+
+The planner is allowed to compute the NEXT logical-cell decision while the bot
+is still travelling.  This is why there is a small bot_origin[p] value: a
+finished plan is tagged to the 15x11 logical cell at which that result should
+become valid.
+
+At a logical-cell boundary:
+  * if a completed result belongs to this cell, it is committed to padstate[p];
+  * if no result is ready, the bot waits rather than accidentally allowing a
+    stale direction to launch another logical-cell traversal;
+  * if a READY result belongs to a different cell, it is discarded immediately
+    and planning restarts.  This protects dynamic stages from stranding a bot
+    in READY state after the map changed while the two planner slices ran.
+
+3. CPU membership is a bitmask
+------------------------------
+Legacy per-player CPU goal/target structures were removed.  During LoadLevel(),
+the compacted active gameplay player index is marked in:
+
+    u8 bot_mask;
+
+Bit p means active player p is CPU controlled.
+
+This follows player compaction, so the mask corresponds to gameplay player
+indices rather than the four setup-menu slots.
+
+4. Fixed two-slot AI scheduler
+------------------------------
+The scheduler deliberately services exactly two player-number slots per frame:
+
+    parity A: player 0 + player 2
+    parity B: player 1 + player 3
+
+It reuses the already-existing BLINK frame parity and therefore needs no extra
+scheduler/frame-counter byte.
+
+Conceptually:
+
+    frame N:     BotService(0), BotService(2)
+    frame N+1:   BotService(1), BotService(3)
+    frame N+2:   BotService(0), BotService(2)
+    frame N+3:   BotService(1), BotService(3)
+
+(Which parity is first after a state transition is not important.)
+
+A CPU therefore receives one expensive service slot every two video frames.
+The normal plan requires two service slices, so a complete decision normally
+finishes within about four video frames.  Since movement can be planned while a
+bot is already travelling, this is intended to hide most of the planning delay.
+
+BotBoundaryApply() is deliberately cheap and runs for all four potential CPU
+slots every frame.  It only handles controller/button cleanup and committing a
+finished result at a tile boundary.  It never runs a route search.
+
+Ghost CPU handling is also kept separate and cheap; it uses a direct perimeter
+projection toward the nearest living opponent instead of the normal arena
+planner.
+
+5. Two-phase depth-3 route planner
+----------------------------------
+The normal planner uses the useful SBM5 concept: a small local tactical search,
+not a whole-board pathfinder.
+
+It searches three logical cells ahead with no immediate U-turn:
+
+    first move:   4 possibilities
+    second move:  3 (straight / left / right)
+    third move:   3 (straight / left / right)
+
+Total complete depth-3 routes:
+    4 * 3 * 3 = 36
+
+The work is split evenly by first/root direction:
+
+    BOT_PHASE_A: roots UP + DOWN   = 18 routes
+    BOT_PHASE_B: roots LEFT + RIGHT = 18 routes
+
+The route implementation shares prefixes.  Therefore one phase has at most:
+
+    2 first-step expansions
+    6 second-step expansions
+    18 third-step expansions
+    -------------------------
+    26 unique route-cell expansions maximum
+
+rather than independently walking all 18 routes from their origins.
+
+There is no route queue, BFS field, visit field, or per-bot path array.
+The only thing ultimately needed from a route is its FIRST direction, so the
+best root direction is packed into bot_state[p].
+
+The state machine keeps only enough information to carry a two-frame decision:
+
+    u8 bot_state[MAX_PLAYERS]
+    int8_t bot_best[MAX_PLAYERS]
+    u8 bot_origin[MAX_PLAYERS]
+
+bot_state packs:
+    bits 7..6 : planner phase
+    bits 1..0 : best first direction
+    bits 3..2 : known self-bomb escape first direction
+    bit 4     : escape route exists
+    bit 5     : a useful bomb target was found
+
+No current controller direction is stored here.  That belongs only to
+padstate[].
+
+6. Route scoring
+----------------
+Scoring is intentionally much simpler than Super Bomberman 5.
+
+All MegaBomber powerups are beneficial, so there is no item desirability table.
+Any powerup is worth the same fixed bonus.  A route can receive the bonus for a
+powerup encountered at any of its three steps.
+
+The current route score uses:
+  * Manhattan pressure toward the nearest valid opponent;
+  * one equal bonus per powerup encountered;
+  * a penalty for each route cell present in the shared danger bitmap;
+  * a small bonus for continuing the already-committed direction;
+  * a small deterministic difficulty-dependent noise term on easier CPU levels.
+
+The score intentionally fits in signed 8-bit storage.
+
+Difficulty currently maps MegaBomber's existing 1..9 setting approximately as:
+  1..3 : largest decision noise, bomb danger vision limited to 2 cells
+  4..6 : smaller decision noise, bomb danger vision limited to 4 cells
+  7..9 : no route noise, full danger ray range
+
+This follows the useful SBM5 idea that weaker CPUs can be made weaker by giving
+them incomplete information rather than by running a fundamentally different
+or intentionally suicidal pathfinder.
+
+7. Opponent targeting
+---------------------
+There is no persistent bot_target[MAX_PLAYERS] array.
+
+When a planning slice runs, it scans the at-most-four gameplay players and
+selects the nearest living, non-ghost, non-teammate opponent by Manhattan
+distance.  With a maximum of four players, recomputing this is cheaper in RAM
+and simple enough in bounded CPU cost.
+
+8. Shared 1-bit danger map
+--------------------------
+The largest new RAM item is deliberately spent on a shared bomb-danger cache,
+because paying a small amount of RAM here prevents every route node from having
+to scan every bomb.
+
+Arena logical size:
+    15 * 11 = 165 cells
+
+One bit per logical cell:
+    ceil(165 / 8) = 21 bytes
+
+Two fields are used:
+    bot_danger[2][21] = 42 bytes
+
+One field is active/read-only for AI planning while the other is rebuilt.  The
+fields swap only after the inactive field is complete.  This prevents bots from
+seeing a half-cleared/half-rebuilt danger map.
+
+Danger is binary in this pass:
+    0 = no known stationary bomb blast
+    1 = threatened by a known stationary bomb blast
+
+Unlike SBM5, this initial MegaBomber implementation does not store fuse urgency.
+That saves RAM and makes tile lookup cheap.  If testing later shows that bots
+are too conservative around long-fuse bombs, a small timing refinement can be
+considered separately.
+
+9. Danger work is itself fixed into slices
+------------------------------------------
+MAX_BOMBS is 16.  Danger rebuilding does not rescan all 16 bombs in one frame.
+
+The rebuild now has five bounded phases:
+
+    phase 0: clear the 21-byte inactive bitmap ONLY
+    phase 1: process bombs 0..3
+    phase 2: process bombs 4..7
+    phase 3: process bombs 8..11
+    phase 4: process bombs 12..15, then atomically swap active bitmap
+
+The bitmap clear intentionally has its own frame rather than being added to the
+first four-bomb ray phase.  This increases worst-case danger-map age by one
+frame but lowers the peak work of the bomb-ray frames, which is the more
+important property for MegaBomber's inline-HSYNC cycle budget.
+
+Each active stationary/aligned bomb stamps:
+  * its own logical cell;
+  * up to four cardinal rays;
+  * stopping at existing fire-blocking terrain;
+  * limited to the CPU difficulty's current danger-vision distance.
+
+Thrown/carried bombs, expired/exploding bombs, and moving bombs that are not
+aligned to the logical map are not stamped by this initial cache.
+
+Danger therefore becomes a cheap O(1) bit lookup during route scoring rather
+than an O(number_of_bombs) calculation for every candidate cell.
+
+10. Bomb placement and self-trap proof
+--------------------------------------
+The AI does not place a bomb simply because a wall/enemy is adjacent.
+
+While the same 36 normal routes are already being enumerated, the planner also
+looks for a self-bomb escape route.  A route qualifies if:
+  * its known route cells are not marked dangerous; and
+  * its depth-3 endpoint is outside BOTH the bomb origin's row and column.
+
+This reproduces the useful SBM5 idea that a bot must prove it can turn a corner
+out of its own blast axis before committing to a bomb, without paying for a
+second BFS/escape search.
+
+The first qualifying route supplies the escape direction packed in bot_state.
+
+Bomb usefulness is also split with the two normal planner phases:
+
+    phase A: ray tests UP + DOWN
+    phase B: ray tests LEFT + RIGHT
+
+Each ray is bounded by the player's actual fire range and existing
+fire-blocking terrain.  A bomb is considered useful if a ray can hit:
+  * a destructible block, or
+  * an opponent.
+
+At commit time a bomb is placed only if all of these are true:
+  * a useful bomb target was found;
+  * a depth-3 corner-turn escape was found;
+  * the bot's present cell is not already marked dangerous;
+  * current bombs-out is less than the player's maximum bomb count.
+
+When a bomb is committed, the controller output is:
+    BTN_A | escape_direction
+
+so the bot attempts to place the bomb and begin the precomputed escape on the
+same gameplay input frame.  BTN_A is cleared on the next BotFrameTick(), making
+it a one-frame pulse.
+
+11. RAM accounting
+------------------
+This count EXCLUDES padstate[] and oldpadstate[] because MegaBomber already
+requires those for normal four-controller/multitap input.
+
+Old CPU AI persistent RAM removed:
+    botgoal[4]                         4
+    bot_target[4]                      4
+    bot_danger packed 2-bit field     42
+    bot_visit packed 2-bit field      42
+    bot_first packed 2-bit field      42
+    bot_think_cooldown                  1
+                                      ---
+                                      135 bytes
+
+New CPU AI persistent RAM:
+    bot_mask                            1
+    bot_state[4]                        4
+    bot_best[4]                         4
+    bot_origin[4]                       4
+    bot_danger[2][21]                  42
+    bot_danger_ctl                      1
+                                      ---
+                                       56 bytes
+
+Net SRAM reduction versus the removed bot implementation:
+    79 bytes
+
+The two danger buffers are the intentional RAM/cycle trade: spending the second
+21-byte bitmap allows the expensive planner to read a stable O(1) danger field
+while the other one is rebuilt incrementally.
+
+12. What was intentionally NOT carried over from the old CPU AI
+---------------------------------------------------------------
+The old bot path/search code is not retained as a fallback.  In particular the
+new implementation does not retain the old:
+    botgoal
+    bot_target
+    bot_visit
+    bot_first
+    bot_think_cooldown
+    BotFillPad
+or the legacy search/chain-reaction machinery that depended on them.
+
+The previous tools/validate_bot_chain_reaction.py filename is kept only as a
+compatibility entry point for local scripts.  It now executes the new fixed-
+budget validator rather than validating deleted legacy routines.
+
+13. Current known limitations / next AI passes
+----------------------------------------------
+These are deliberate omissions from the first replacement pass, not forgotten
+legacy features:
+
+A) Kick / Power Glove / Punch style deliberate tactics
+   The normal MegaBomber controller mechanics remain available, but this first
+   planner does not intentionally devise routes that enter a bomb cell to kick
+   it, nor does it explicitly plan B-button grab/throw attacks.  Bomb cells are
+   generally treated as obstacles by normal route solidity.  SBM5's special-
+   ability state machines should be adapted later only after this base planner
+   is cycle-profiled and stable.
+
+B) Stage-specific traversal tactics
+   Generic solidity and the normal gameplay mechanics are respected, but this
+   pass does not deliberately plan special actions such as entering a Manic
+   Minecart cart or pressing X for an Atop Fungus hop.  Stage machinery that
+   operates automatically on normal movement may still work normally.
+
+C) Moving/thrown-bomb danger
+   The shared danger cache is currently aimed at stable aligned bombs.  If
+   testing shows a meaningful weakness, the preferred fix is a very small
+   constant-time boundary/emergency check rather than making every depth-3
+   candidate scan dynamic bombs.
+
+D) Binary danger timing
+   Fuse urgency is not represented.  This is a RAM/cycle simplification.
+
+E) No separate deep emergency BFS
+   This is intentional.  SBM5 has a deeper emergency search, but MegaBomber's
+   target is a strict per-frame ceiling.  If danger reactions need improvement,
+   add a four-neighbor or otherwise tightly bounded emergency chooser rather
+   than an unbounded/full-board search.
+
+14. Validation performed in this pass
+-------------------------------------
+New validator:
+    python3 tools/validate_fixed_budget_ai.py
+
+It checks structural invariants including:
+  * two 1-bit danger fields;
+  * compact state/origin/score arrays;
+  * oldpad snapshot occurs before AI;
+  * only humans refresh physical padstate in gameplay;
+  * direct AI writes to padstate;
+  * exactly two fixed BotService slots/frame;
+  * A/B two-root planner split;
+  * 3x3 non-reversing depth continuation;
+  * escape proof shares the normal route enumeration;
+  * equal powerup scoring;
+  * four bombs per danger-ray slice;
+  * danger clear is isolated in its own phase;
+  * field swap occurs only after the fourth bomb slice;
+  * legacy large BFS fields are gone.
+
+Current validator result:
+    PASS fixed-budget AI invariants
+    AI SRAM old=135 bytes new=56 bytes saved=79 bytes
+
+A host-side behavioral harness was also used against bot.h with stubbed arena,
+players, bombs and map helpers.  Two essential flows were verified:
+  * open-field plan toward an opponent commits the expected direction;
+  * a useful destructible target produces a one-frame BTN_A pulse combined
+    with the precomputed escape direction.
+
+This environment does NOT contain avr-gcc, so this pass cannot truthfully claim
+an ATmega644 build result, linker size, or exact AVR cycle counts.  The source
+was therefore designed and validated around hard operation-count bounds.  The
+next local AVR step should be:
+  1. make clean && make for the desired build;
+  2. record Program/Data sizes;
+  3. inspect generated .lss for BotPlanRoots, BotBombUsefulPair,
+     BotDangerStampBomb and BotFrameTick;
+  4. measure/calculate the worst AI frame: two simultaneously expensive
+     BotService() calls plus one danger phase;
+  5. optimize the largest state only if it threatens the scanline/frame budget.
+
+15. Merge recipe for the independent ADPCM branch
+--------------------------------------------------
+This pass was intentionally kept almost entirely out of audio code.
+
+Recommended merge order:
+
+1. Bring over arena_layout.h
+   Adds ARENA_BIT_BYTES for the 1-bit logical danger field.
+
+2. Bring over gamedefines.h AI-global changes
+   Remove the legacy botgoal/bot_target/bot_danger(2-bit)/bot_visit/bot_first/
+   bot_think_cooldown declarations and add bot_mask, bot_state, bot_best,
+   bot_origin, double 1-bit bot_danger, and bot_danger_ctl.
+
+3. Replace bot.h wholesale
+   Do NOT try to merge individual old-bot functions.  pass192 bot.h is a clean
+   replacement and intentionally has no dependency on the previous algorithm.
+
+4. Merge engine.h
+   Preserve the pass192 include position for bot.h and the MB_DISABLE_AI stubs.
+
+5. Merge input.h carefully
+   This is the most important behavioral integration point:
+       ReadControllers once for the gameplay snapshot;
+       copy padstate -> oldpadstate for all four slots;
+       refresh padstate only for non-CPU players;
+       call BotFrameTick();
+       then execute the existing normal per-player input logic.
+   If the audio branch has changed Input(), preserve its unrelated changes but
+   retain this ordering exactly.
+
+6. Merge logic.h
+   BotResetAll() during ZeroState(); compact CPU setup slots into bot_mask when
+   LoadLevel() builds active gameplay players.  Preserve unrelated stage/audio
+   changes from the other branch.
+
+7. Merge gui.h
+   Remove the legacy botgoal assignment.  CPU setup selection itself remains in
+   the existing player-slot setup data and is consumed by LoadLevel().
+
+8. Bring over the two validator scripts and this note.
+
+There should be no need to copy any ADPCM4 source from pass192 if the other
+branch has newer audio work.  The expected merge conflicts are primarily
+input.h and logic.h because they are central gameplay headers, not audio files.
+
+16. Design invariants to preserve during future optimization
+-------------------------------------------------------------
+If this code is optimized or rewritten after AVR profiling, preserve these
+properties unless measurements justify changing them:
+
+  * AI output lives in existing padstate[], not a duplicate current-pad array.
+  * Expensive CPU work is scheduled by fixed player slots, never triggered for
+    all bots just because they happened to reach tile boundaries together.
+  * Normal planning has a fixed shallow maximum; no global BFS/A*.
+  * A normal decision is divided into bounded slices.
+  * A danger rebuild is divided into bounded slices.
+  * The planner reads a stable shared danger field in O(1) per candidate cell.
+  * Bomb placement is gated by a cheap self-escape proof.
+  * Peak cost of the single most expensive state/frame is the primary metric.
+  * SRAM savings must not be bought by reintroducing per-candidate bomb scans
+    or another data-dependent expensive worst case.
+

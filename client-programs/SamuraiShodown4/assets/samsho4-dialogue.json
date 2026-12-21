@@ -1,0 +1,3765 @@
+{
+  "amakusa": {
+    "battle": [
+      {
+        "source_sha256": "1057d9881675f2af61877b301f57de1e55589e3ec0fbffb0268b148c8a6828ee",
+        "text": "WELL,I REALLY DON'T FEEL LIKE LOSING TO A DWEEB LIKE YOUR PATHETIC SELF!",
+        "bounds": [
+          [
+            95,
+            23,
+            192,
+            16
+          ],
+          [
+            95,
+            39,
+            176,
+            16
+          ],
+          [
+            95,
+            55,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "ac8b9fe4eaa28a9f5fba86aac9f8f9c8c93b9740f5a7665832ce0c590f8e0944",
+        "text": "YOU LOOK REALLY WEAK. COME,I'LL BUTCH YOU UP!",
+        "bounds": [
+          [
+            99,
+            31,
+            168,
+            16
+          ],
+          [
+            99,
+            47,
+            184,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "531b05bd2daa32c5e20e6513abcb8980609497dcc0c0fa07c8b0f487ba894e88",
+        "text": "O,GENTLE TRAVELLER, DO YOU KNOW THE DEMON?",
+        "bounds": [
+          [
+            103,
+            31,
+            152,
+            16
+          ],
+          [
+            103,
+            47,
+            176,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "798208be07104861938b7c25f8d32424404bdfef575782191dc38bef7e8c1bb9",
+        "text": "YAWN...",
+        "bounds": [
+          [
+            163,
+            39,
+            56,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "81a12f493c933c555e762ffae1f634777e39f1b84d9e2d48785f40edfd35bc43",
+        "text": "BURN OH PEARL OF STRENGTH AND EVIL.BURN!BURN!BURN!",
+        "bounds": [
+          [
+            79,
+            31,
+            200,
+            16
+          ],
+          [
+            79,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "cbff3565829895b22c65b0512ae8bc544438a4900192f4534ff2ff97d1508a71",
+        "text": "FOOL.DO YOU THINK A MERE DEMON CAN DEFEAT ME?",
+        "bounds": [
+          [
+            31,
+            31,
+            192,
+            16
+          ],
+          [
+            31,
+            47,
+            160,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "c802a36c4a76ee4ccddeb47e0500945fbd6546ef7b80babec446a10508e663f5",
+        "text": "JUST LUCKY,I GUESS.",
+        "bounds": [
+          [
+            51,
+            39,
+            152,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "dbda44cc91172eb2dc188167a2ce1ec178a4212b764128c0c39a4f76e47d0c20",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "8798eeff38c67f5dc3d0c2851fed4352b7b4362b417be3ee4edc5242e2f8e982",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "fef34131113771ba428153c023c9637b770bafaa4de6e5a6b5d8dc572309e188",
+        "text": "IS IT REALLY OVER?",
+        "bounds": [
+          [
+            87,
+            23,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "8a8eee15171520ac286bdc773f93af0035049f99bfe7807acbf27104b221780c",
+        "text": "HMPH.",
+        "bounds": [
+          [
+            141,
+            23,
+            40,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "aceaa9f0a2f013d5d4b37d46084fcb52d778241cf13fa9cf5c344683eb02cf11",
+        "text": "I'M JUST SO SPIRIT IN TWO!",
+        "bounds": [
+          [
+            70,
+            23,
+            208,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "7663f973aac03dab17b0c4e2c25480b371499024b49385a16c46883a3b326b48",
+        "text": "AMAKUSA.DO YOU REMEMBER ME?",
+        "bounds": [
+          [
+            67,
+            23,
+            216,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "f31f93eda7a1534a3fad97a93a60fcc642bfadbcf7657bbbb7317f5cb68244da",
+        "text": "ALL OF THE EVIL YOU BROUGHT.",
+        "bounds": [
+          [
+            67,
+            23,
+            224,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "7f682f013e1bc7cbbacaca83025187f925a3d7b2ecbc210e24069a3e17b2d16d",
+        "text": "AND MY SON, TOO!",
+        "bounds": [
+          [
+            96,
+            23,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "7c17c81c694cf2d3bc9d81554d1a78bc3928f765fec22790a04ebe879ce6e8b8",
+        "text": "YOUR SON IS NOW...",
+        "bounds": [
+          [
+            87,
+            23,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "ae2ecf7826d7e312ec1c847bc118dbb7a9f55a2d4c726e35f17aff7a0a30140e",
+        "text": "OOOOH.WAAAAAAAAAAAAAH!",
+        "bounds": [
+          [
+            71,
+            23,
+            176,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "3703450e119e2a09671fcaa761f4917c976b2c37b0a206eabff6246d3b621af3",
+        "text": "GOOWAAAAAAAAAAAAAAAAH!",
+        "bounds": [
+          [
+            71,
+            23,
+            176,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "5d11da808648421ac7edc30cfb9f8162074acef7128b9ae046b935d13f8ca360",
+        "text": "...?!",
+        "bounds": []
+      },
+      {
+        "source_sha256": "89e0bc1295573ce0c4ef9f261ce48dcb63b59ceb934ec305a5566d8f29bb207c",
+        "text": "AMAKUSA!",
+        "bounds": [
+          [
+            127,
+            23,
+            64,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "a23ef50c787ee4453ba6ea5addf73fc86bd0f9d151f6503fd8c1b7283ad54b9f",
+        "text": "...A MASSIVE FORCE!...",
+        "bounds": [
+          [
+            71,
+            23,
+            176,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "c2dd323a145d0c19c63cbca1c071a8fdd52fc411a16b59b0757574422623a9a7",
+        "text": "A TERRIBLE POWER...",
+        "bounds": [
+          [
+            87,
+            23,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "56c6761d39dfb182ded50141ae73c75de5fbdc77310052255abd19b44ad4bca8",
+        "text": "",
+        "bounds": []
+      }
+    ]
+  },
+  "charlotte": {
+    "battle": [
+      {
+        "source_sha256": "0a017ecc685cddebc57c910ca266998b82684cae0d73f4f643f7ed9b4e2c61f7",
+        "text": "WELL,I REALLY DON'T FEEL LIKE LOSING TO A DWEEB LIKE YOUR PATHETIC SELF!",
+        "bounds": [
+          [
+            95,
+            23,
+            192,
+            16
+          ],
+          [
+            95,
+            39,
+            176,
+            16
+          ],
+          [
+            95,
+            55,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "4723f8724f4cc16654b00b677f05d774c05ad495c5b79019c305773f0cf2b0af",
+        "text": "YOU'RE BORING.DIE!",
+        "bounds": [
+          [
+            119,
+            39,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "af10964be9decab521c9c085ad3b12a2f62442046e2a832fce0a2fda3c7dd511",
+        "text": "I'M ON A MISSION FOR THE SHOGUN. NOW MOVE OR DIE!",
+        "bounds": [
+          [
+            111,
+            23,
+            160,
+            16
+          ],
+          [
+            111,
+            39,
+            88,
+            16
+          ],
+          [
+            111,
+            55,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "a1c3d24d8112bcf1a3e54212e66cb4bb869cae8ea807286f4088bbe1778a3358",
+        "text": "YAWN...",
+        "bounds": [
+          [
+            163,
+            39,
+            56,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "5d30a2abc4288db41f15de7a0b0d6db701138d4a98cb0684704f54c7f30aa4e2",
+        "text": "O,THE DESOLATION! A HEARTLESS WORLD INDEED!",
+        "bounds": [
+          [
+            91,
+            31,
+            136,
+            16
+          ],
+          [
+            91,
+            47,
+            200,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "06925c8e8f7e1b283eb74016cd401b5179eee91dfc6ea961454695c12da74a73",
+        "text": "AND THOSE WHO BETRAY ME WILL EARN A SWIFT DEATH,",
+        "bounds": [
+          [
+            87,
+            31,
+            184,
+            16
+          ],
+          [
+            87,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "b5c71afd21c12cf99c4ed86c37f3d218e823b84b9e43a34b4da4345356eaa941",
+        "text": "THE DEFEATED ARE A NUISANCE.",
+        "bounds": [
+          [
+            119,
+            31,
+            144,
+            16
+          ],
+          [
+            119,
+            47,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "a8625ee8bad95c78e589c26e67a41f03fda100f14ec79703acf3a010a18b4fd8",
+        "text": "I'VE BEEN LOOKING FOR SOMEONE LIKE YOU.",
+        "bounds": [
+          [
+            107,
+            31,
+            168,
+            16
+          ],
+          [
+            107,
+            47,
+            136,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "68231c58111d9583e3f3c8ccd79eb68ee80f6e37d3430eedf0a4fca867383ffc",
+        "text": "MY COUNTRY IS SAVED!",
+        "bounds": [
+          [
+            110,
+            23,
+            160,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "8ad2553e24e63538a57c9888c1f7d9b8b46eb40090f51936cefc9901ede0772b",
+        "text": "...BUT HAOUMARU...",
+        "bounds": [
+          [
+            118,
+            23,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "23a73cfb77f53288cb940dc337070fea2dbcf306cfe9d7028ea39dbf6c4fe0ee",
+        "text": "HAOUMARU,YOU'RE SAFE!",
+        "bounds": [
+          [
+            91,
+            23,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "ce77069aad1de305e4517473ea71df894387e04b34896c020c35d8f70c91047b",
+        "text": "WELL,KIND OF.",
+        "bounds": [
+          [
+            123,
+            23,
+            104,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "96455eb1365972f9dce024c6dc94ea402e3230ad73fd074edf0fb6ba451c2f1c",
+        "text": "................",
+        "bounds": []
+      },
+      {
+        "source_sha256": "090027c313fa43d2b4ab4ff5a84475399efc6ebdcf3dfd6c41593533f62c36c9",
+        "text": "YOU WARE WORRIED ABUOT ME?",
+        "bounds": [
+          [
+            86,
+            23,
+            208,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "33f6140842feec204677bcb48efde9bc23b5c026117477fe5c46e59b3cc9ead7",
+        "text": "WHAT,ME...?",
+        "bounds": [
+          [
+            132,
+            23,
+            88,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "6ecc895bd91087df540a933245e266ebcfa8da0a37b6c21dc63bc8a5bb6c4da1",
+        "text": "WHY SHOULD I WORRY ABUOT YOU?",
+        "bounds": [
+          [
+            103,
+            11,
+            144,
+            16
+          ],
+          [
+            103,
+            35,
+            80,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "11d70cb6059276838c225e50996b464ed8d4bbc168813e0d3199ed3dd632a809",
+        "text": "YOU JUST DON'T CHANGE,TOOTS!",
+        "bounds": [
+          [
+            80,
+            23,
+            224,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "5a876b93f6bc47adbe0fa593c7d17b389739f2fc351d0243d43d69d9e9c0f89e",
+        "text": "WHAT?WHY YOU...!",
+        "bounds": [
+          [
+            112,
+            23,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "864592622d28583007ad5c096ef86f947d4f3bc09914dc4d9790244c077c89fe",
+        "text": "WELL,THEY SAY ABSTINENCE IS BEST!",
+        "bounds": [
+          [
+            79,
+            11,
+            192,
+            16
+          ],
+          [
+            79,
+            35,
+            64,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "5372b058be728743268d69d3ee37a8c1a45d64ccf90e104203863eba36694999",
+        "text": "HUH? HAOUMARU!",
+        "bounds": [
+          [
+            120,
+            23,
+            112,
+            16
+          ]
+        ]
+      }
+    ]
+  },
+  "gaira": {
+    "battle": [
+      {
+        "source_sha256": "0c11e1e40666a0fdbaa7b61992116a46d693627d72e479283631ab722922492c",
+        "text": "O,THE DESOLATION! A HEARTLESS WORLD INDEED!",
+        "bounds": [
+          [
+            91,
+            31,
+            136,
+            16
+          ],
+          [
+            91,
+            47,
+            200,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "f486193f239f76b86c5782089ba9386f7b8fea85e2fa08e37c67426eee063e6a",
+        "text": "LET'S BLADE BOOGIE!",
+        "bounds": [
+          [
+            115,
+            39,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "e9b926006ba86717f5e70f59e5cf5cd68a2b046c0edf1d84e67a222d70047998",
+        "text": "I'M ON A MISSION FOR THE SHOGUN. NOW MOVE OR DIE!",
+        "bounds": [
+          [
+            111,
+            23,
+            160,
+            16
+          ],
+          [
+            111,
+            39,
+            88,
+            16
+          ],
+          [
+            111,
+            55,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "ad1b671a27636ff52964afe9e38fa0dad2e61fa445dc95b502168cf188a225f3",
+        "text": "AND THOSE WHO BETRAY ME WILL EARN A SWIFT DEATH,",
+        "bounds": [
+          [
+            87,
+            31,
+            184,
+            16
+          ],
+          [
+            87,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "29d35d564e9e17c342782f21f1291f2be2cec1229bf000d5864c18771bc4365b",
+        "text": "THE DEFEATED ARE A NUISANCE.",
+        "bounds": [
+          [
+            119,
+            31,
+            144,
+            16
+          ],
+          [
+            119,
+            47,
+            72,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "118efbac23c1b883b1ca692e9d7e6e2e0e96f204afa5353f1dc0e12a33f5bc0f",
+        "text": "...?!",
+        "bounds": []
+      },
+      {
+        "source_sha256": "aedc44c34e47ee0c2bf949b9b35dbda516f50db27fe02a6de7896597d740b977",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "3905ff2427c624ab34c9da94143e10008d5c22012895fab25f302e7bed5fe964",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "f6e26f7a92b473f010ef741064fb259b37d59b170a0ccac52e981563bfb63480",
+        "text": "WELL,THINGS ARE BACK IN ORDER.",
+        "bounds": [
+          [
+            116,
+            27,
+            184,
+            16
+          ],
+          [
+            116,
+            51,
+            48,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "24deb90b7b06ff49f97212d626838d06bb22a9617daa546f282ad0ec0ee5d3b3",
+        "text": "NOW TO CREAN THIS UP.",
+        "bounds": [
+          [
+            123,
+            39,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "664c9f06ba851ba6acdc5ceb99a3cb960d4721f9e304a9d7b785ebd2292c493e",
+        "text": "YOU OLD DEMON, YOU'RE OFF TO HEVEN!",
+        "bounds": [
+          [
+            127,
+            27,
+            112,
+            16
+          ],
+          [
+            127,
+            51,
+            160,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "a535176a1ec66199326b296cd0901919e57aa83352679ed4ec9beb2190b5a815",
+        "text": "LET'S GO HOME.",
+        "bounds": [
+          [
+            152,
+            39,
+            112,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "161ffab6dbd799c6f7de29dd22c11518ded6ef927d39dc0454bb14ac8e6253a3",
+        "text": "HEY, GRAMPS!",
+        "bounds": [
+          [
+            143,
+            39,
+            96,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "f71e80d08cd013c04052aa65f1db4fa79d9a0662766801301ea5b153969f1fe7",
+        "text": "EXORCISE THE BIG OLD DEMON?",
+        "bounds": [
+          [
+            99,
+            39,
+            216,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "bbabb166a11eb98c4fdc8c471cb0fee6977f3e4a11fd02da54861effb29ed570",
+        "text": "YUP!",
+        "bounds": [
+          [
+            176,
+            39,
+            32,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "0387afa84f77a0777f468a1fd48e6aac191dc5ab7084af2ebe6c17ae8fcdfe30",
+        "text": "WELL,WELL...",
+        "bounds": [
+          [
+            144,
+            39,
+            96,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "63044622df79d1d8419a334efe580729b6f40f6148e81cc1e54b4d787af969bf",
+        "text": "YES,IT'S BASARA. AND I'M BASARA.",
+        "bounds": [
+          [
+            126,
+            27,
+            128,
+            16
+          ],
+          [
+            126,
+            51,
+            120,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "3754bb1aca8426526e657b4fb6ef69b6d59c115e7be19ad90127b36f273cd146",
+        "text": "AAAH!",
+        "bounds": [
+          [
+            171,
+            39,
+            40,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "2e0da3af37ee4ea61b6dfd274e67dcf24a3352b9ae84f3cec0e7670287c82ec3",
+        "text": "YOU FOOL.WE MUST GO!",
+        "bounds": [
+          [
+            111,
+            39,
+            160,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "5c875a129df045123fb37c7f28e113846c7e630409d994bad5a8ca502a6537b2",
+        "text": "QUIET! YOU SILLY MONK! GO NOW?",
+        "bounds": [
+          [
+            103,
+            27,
+            176,
+            16
+          ],
+          [
+            103,
+            51,
+            56,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "9567ecd0ca946aac4a4774a8b3be5798cb6b0203ad32d3ec0395bf187bd00867",
+        "text": "YOU FOOL! IT'S EXCOMMUNICATION FOR YOU!",
+        "bounds": [
+          [
+            112,
+            23,
+            72,
+            16
+          ],
+          [
+            112,
+            39,
+            160,
+            16
+          ],
+          [
+            112,
+            55,
+            64,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "46dd5bdf269106d6f8add497ab2eec2b6d1eb8babbcbf5c2829c3b26fadd9f85",
+        "text": "YOU LOUD-MOUTHED GEEZER!",
+        "bounds": [
+          [
+            96,
+            39,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "c42f7c52a9449d33b061738dd0337aff8ac91bea3fb8c01cbd63c658104d7b43",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "fd7ac7deab7670a194c30594c0cd2557442c7aad8f8ee54152428a561f34c180",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "f154ff449c0af7c6e7325b996d9e93e159a650436b5c35249d6c341a84201dd1",
+        "text": "TO BE CONTINUE!!",
+        "bounds": [
+          [
+            191,
+            183,
+            128,
+            16
+          ]
+        ]
+      }
+    ]
+  },
+  "genjuro": {
+    "battle": [
+      {
+        "source_sha256": "ec82dc23735af2368de13ca293fb9c6118686319b9b5104d8fb7b15a22a794e6",
+        "text": "O,GENTLE TRAVELLER, DO YOU KNOW THE DEMON?",
+        "bounds": [
+          [
+            103,
+            31,
+            152,
+            16
+          ],
+          [
+            103,
+            47,
+            176,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "30f4d08d7c69251a35a41a0a421613daf94342ab65ce2a002bac0b5c6c11351f",
+        "text": "A BEAUTY PROUD AS THE ROSE. AM I HOT OR WHAT?!",
+        "bounds": [
+          [
+            119,
+            23,
+            112,
+            16
+          ],
+          [
+            119,
+            39,
+            96,
+            16
+          ],
+          [
+            119,
+            55,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "35f19884f429b30e88e06c3e2636ca3e89db36ce3390fcc816c5e24026fcb40f",
+        "text": "WELL,I REALLY DON'T FEEL LIKE LOSING TO A DWEEB LIKE YOUR PATHETIC SELF!",
+        "bounds": [
+          [
+            95,
+            23,
+            192,
+            16
+          ],
+          [
+            95,
+            39,
+            176,
+            16
+          ],
+          [
+            95,
+            55,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "57dff69609e0af093bbc2b7c4ed4539cf7e8fbdce625e1bad21df61844c3c40b",
+        "text": "YOU LOOK REALLY WEAK. COME,I'LL BUTCH YOU UP!",
+        "bounds": [
+          [
+            99,
+            31,
+            168,
+            16
+          ],
+          [
+            99,
+            47,
+            184,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "4ba94fac5ed49a44395e1c1826799c23ba02e436e3a5e269582853b8cc5c4f62",
+        "text": "AND THOSE WHO BETRAY ME WILL EARN A SWIFT DEATH,",
+        "bounds": [
+          [
+            87,
+            31,
+            184,
+            16
+          ],
+          [
+            87,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "f50d8088b736d8408f4b9ac01968dd2d3301e307b27624a22594ccb33c28f5e8",
+        "text": "THE DEFEATED ARE A NUISANCE.",
+        "bounds": [
+          [
+            119,
+            31,
+            144,
+            16
+          ],
+          [
+            119,
+            47,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "e4f0fdcee8385daaefced41445e68e9a7679fd488dad6270d3165e4b11533d6c",
+        "text": "BUT HOW ABOUT TRYING YOUR STRENGTH WITH ME?",
+        "bounds": [
+          [
+            103,
+            31,
+            160,
+            16
+          ],
+          [
+            103,
+            47,
+            176,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "3a819f0dd97ae7e9e505d66c43d586be1d5682780b2a3eb8e5ddab4e1945b197",
+        "text": "WOW...WAS HE WEAK!",
+        "bounds": [
+          [
+            55,
+            39,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "5ba090d3bf53bbcddea37bae6595c8bbbbe1f00fe56238545f87834e4ff3c1b4",
+        "text": "YAH,HAH,HAH! COME QUIETLY WITH US!",
+        "bounds": [
+          [
+            106,
+            27,
+            200,
+            16
+          ],
+          [
+            106,
+            51,
+            64,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "9885d38662f87234624e3691a6d61dc52197d4183d33d952b1e7561090de129c",
+        "text": "HE CALLS FOR YOU.",
+        "bounds": [
+          [
+            119,
+            39,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "f475e4fef37beaa12a79807f703f222f24bf1a39f0c19e1678184b5adc472c95",
+        "text": "NO ONE TELLS ME WHAT TO DO!",
+        "bounds": [
+          [
+            35,
+            39,
+            216,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "e97197597c0bc03a59232ef8b688b25f738d19f2f734c227cc96640a582dcfa7",
+        "text": "VELY WELL, WE'LL DRAG YOU AWAY!",
+        "bounds": [
+          [
+            112,
+            27,
+            80,
+            16
+          ],
+          [
+            112,
+            51,
+            160,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "440b7a672cca61423bca87292de144cc65259ef041fc4240ebc4eff88d7a8fd4",
+        "text": "TRY IT AND YOU'RE SASHIMI, PAL!",
+        "bounds": [
+          [
+            42,
+            27,
+            208,
+            16
+          ],
+          [
+            42,
+            51,
+            32,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "505b658306d3b7aa2860662a844aa9736a317cab3717b4c656967172cf54f369",
+        "text": "AAA...ZAAA...MEEEE!",
+        "bounds": [
+          [
+            116,
+            39,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "e8376bf2afd5fea4462671786a1649ade41664c67a021878b17ba983318d302e",
+        "text": "6 MONTHS LATER...",
+        "bounds": [
+          [
+            95,
+            103,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "26ca3fa8186c2b5059e8ce82fdb55bd53d4d0cf7cb41c857274737a837235a67",
+        "text": "YOU ARE W-E-A-K! IS NO ONE STRONGER?",
+        "bounds": [
+          [
+            39,
+            19,
+            128,
+            16
+          ],
+          [
+            39,
+            43,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "b369f73e8a4f26b4a85b621228f6eb97d4d9f08e13dec1cdcea6c5aba78ee6b6",
+        "text": "WHAT?!",
+        "bounds": [
+          [
+            102,
+            31,
+            48,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "df9c0513b83721edcaff8f5d7956d8b4baca053bff920e2f4d58c8d463b337fd",
+        "text": "LONG TIME,NO SEE,HAOHMARU!",
+        "bounds": [
+          [
+            55,
+            183,
+            208,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "840d94780679723e026a211e7613370cfdcd22e8598499c6a4e81fe6bb710a78",
+        "text": "FOUL FIEND OF HADES! YOU DON'T KNOW WHEN TO QUIT!",
+        "bounds": [
+          [
+            48,
+            176,
+            160,
+            16
+          ],
+          [
+            48,
+            200,
+            224,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "7010e762f10f7b0185ec19e9eefa9bbb9bc331e3f4a36674b545b21d1bfc2034",
+        "text": "THIS FIEND WILL HAVE YOUR BUTT!",
+        "bounds": [
+          [
+            80,
+            176,
+            160,
+            16
+          ],
+          [
+            80,
+            200,
+            80,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "8487ed880a7a8f870901287abeaae03d2976ba0a4a85c054d05fda8208e81127",
+        "text": "WE'LL SEE ABOUT THAT!",
+        "bounds": [
+          [
+            80,
+            184,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "eeae8b1c1ab77d5feea485e35a4141cd6f9cd5f1ca936d8f39e83795b7b30c9b",
+        "text": "VERY WELL, HAOHMARU! YOU'RE FINISHED!",
+        "bounds": [
+          [
+            80,
+            176,
+            160,
+            16
+          ],
+          [
+            80,
+            200,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "12f2949f62d97300b3509608f452fcb5c73efac448f626238c2d8aaab6709811",
+        "text": "",
+        "bounds": []
+      }
+    ]
+  },
+  "hanzo": {
+    "battle": [
+      {
+        "source_sha256": "8cb4031dc612716bcfceb21971171a4da415206cb59039771671f1d88f10dab6",
+        "text": "YAWN...",
+        "bounds": [
+          [
+            163,
+            39,
+            56,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "e8ff8b46800276a7bea5f522fce10969a88ecea5a558e6829bb25249927643b1",
+        "text": "HOW ABOUT A REHEARSAL BEFORE THE MAIN SHOW?",
+        "bounds": [
+          [
+            107,
+            31,
+            168,
+            16
+          ],
+          [
+            107,
+            47,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "10b9ca61fef5a8d73057f426f6927d1c14877c2fdf4f6762a37dd8654963b032",
+        "text": "YES? A WORTHY OPPONENT!",
+        "bounds": [
+          [
+            99,
+            39,
+            184,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "a2875240c0be1e364f39d0cdc207adbe0795359f0db30ccadd2e04079c90acfc",
+        "text": "I'M IN A RUSH. SO I'LL BE BRIEF.",
+        "bounds": [
+          [
+            123,
+            31,
+            112,
+            16
+          ],
+          [
+            123,
+            47,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "3cc6ecb5ad8307a75ddb42cd8bb21fe333da71767fe358260db6ffac46f5554d",
+        "text": "AND THOSE WHO BETRAY ME WILL EARN A SWIFT DEATH,",
+        "bounds": [
+          [
+            87,
+            31,
+            184,
+            16
+          ],
+          [
+            87,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "8f38b2e572f4ce364859bf02498be84b754fc7c50daf543a5f717010290f4e22",
+        "text": "THE DEFEATED ARE A NUISANCE.",
+        "bounds": [
+          [
+            119,
+            31,
+            144,
+            16
+          ],
+          [
+            119,
+            47,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "a29c335a6ef1f3ec5dd39228d196a36f41cb7c2610721831c4757c7034235182",
+        "text": "MY DEMON CRAVES STRONG OPPONENTS,LIKE YOU...",
+        "bounds": [
+          [
+            103,
+            31,
+            176,
+            16
+          ],
+          [
+            103,
+            47,
+            168,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "a8b11293e82d51085878584fb3ed40e0a3c82a079075999030be9b54a8feb59f",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "106f3e6fb0f63248cce9e4485867213f3ec03e8edbe2a43aaef4e3bf406e53a3",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "9494b478e4ad3f001c854e0beeb845064f59dc02e8d946361ea7c7080c370167",
+        "text": "ARE YOU OKAY,JUBEI?",
+        "bounds": [
+          [
+            48,
+            39,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "1c776df74ea453823144f3b7e2a9983f67ea8d1b31f2afe99fce6a3446d222b5",
+        "text": "BUT WHAT OF SHINZO?",
+        "bounds": [
+          [
+            48,
+            39,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "80663980a13a3befe5fdb8f051d92eeea183539f5b566ccc9c867c90d2683d0e",
+        "text": "OH! QUIET!",
+        "bounds": [
+          [
+            88,
+            39,
+            80,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "6640ae4c35114fe9d056001664f4c94d3fe287f404e078204d41135252c6f45c",
+        "text": "HIS SOUL IS SAVED, BY THIS MISSIN...",
+        "bounds": [
+          [
+            53,
+            27,
+            144,
+            16
+          ],
+          [
+            53,
+            51,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "4b4bf1a59308b973398be1428a5352822d6d8e78e0d062e3f5e481f263a39b8b",
+        "text": "FORGIVE ME...",
+        "bounds": [
+          [
+            79,
+            39,
+            104,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "220c809830d341c03ca746d196aa7cfd204cc73ce95132f82c5519c7caf9a714",
+        "text": "WHAT?",
+        "bounds": [
+          [
+            102,
+            39,
+            40,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "aa0a8a142e0f229027de341924eb82e35758dd141203dedde7af7850de07ff3a",
+        "text": "YOU MUST HURRY HOME,HANZO!",
+        "bounds": [
+          [
+            40,
+            39,
+            208,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "715eb55c278a5e37bcd56cc6e235abc42c233f226f1032f5c34995e5db72f639",
+        "text": "VERY WELL.I BID MY LEAVE!",
+        "bounds": [
+          [
+            40,
+            39,
+            200,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "39f542ce02fd2e49e3806b712af7408d952f4c547e9dea418ec0b832fdbda246",
+        "text": "RIGHT!",
+        "bounds": [
+          [
+            103,
+            39,
+            48,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "dacc30c2e092d98fb742fa181f8296d2cd91d3b72e4a86961d7036cc16e9549b",
+        "text": "A BLADE FOR A HEART... A SAD FELLOW!",
+        "bounds": [
+          [
+            42,
+            27,
+            176,
+            16
+          ],
+          [
+            42,
+            51,
+            104,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "4c8020c8cf527094599305513cd3b6f5ef00dc55b2d612663369a58905385e07",
+        "text": "THIS FATHER SHALL...",
+        "bounds": [
+          [
+            87,
+            183,
+            160,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "fd7ac7deab7670a194c30594c0cd2557442c7aad8f8ee54152428a561f34c180",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "7f581521829694c6f55a607e10974c31eaa58e0611e5971f5c3d62ec92f10dcd",
+        "text": "",
+        "bounds": [],
+        "native_text": [
+          56,
+          96,
+          208,
+          16
+        ]
+      }
+    ]
+  },
+  "haohmaru": {
+    "battle": [
+      {
+        "source_sha256": "af8a54bfb5cecebae98769e9f8cc369f76fd3d5345e3155d18681d0031eeb26d",
+        "text": "YAWN...",
+        "bounds": [
+          [
+            163,
+            39,
+            56,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "4f79429238eca65a95fad46edcd28983c36690d0391c2b2f70a278ff32336c1a",
+        "text": "O,THE DESOLATION! A HEARTLESS WORLD INDEED!",
+        "bounds": [
+          [
+            91,
+            31,
+            136,
+            16
+          ],
+          [
+            91,
+            47,
+            200,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "45206f79cda594deb8fc2d5470d2276c3f7663a9fd0f36c259deb2fa22391f37",
+        "text": "O,GENTLE TRAVELLER, DO YOU KNOW THE DEMON?",
+        "bounds": [
+          [
+            103,
+            31,
+            152,
+            16
+          ],
+          [
+            103,
+            47,
+            176,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "869f01d05b4923ce363a999521597c2bba4c600b1fefe238bf9e81999911957b",
+        "text": "I'M ON A MISSION FOR THE SHOGUN. NOW MOVE OR DIE!",
+        "bounds": [
+          [
+            111,
+            23,
+            160,
+            16
+          ],
+          [
+            111,
+            39,
+            88,
+            16
+          ],
+          [
+            111,
+            55,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "fdc65ededf01a57041e9c5842cf3ed8173c92e5a0a5c05f4efbfb78106c8ac18",
+        "text": "YOUR SOUR LOOK SPEAKS OF A SILLY SPAT AHEAD!",
+        "bounds": [
+          [
+            103,
+            31,
+            168,
+            16
+          ],
+          [
+            103,
+            47,
+            176,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "4db0bd04c86d77c481790d7ecfcdbc52b43077864bc9767c3e4672bbacfa477c",
+        "text": "WIMPS LIKE YOU SHOULD STAY HOME. WHAT A WASTE OF TIME!",
+        "bounds": [
+          [
+            107,
+            23,
+            112,
+            16
+          ],
+          [
+            107,
+            39,
+            136,
+            16
+          ],
+          [
+            107,
+            55,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "ba0f64759b643d0e6a72da3bd937816228d41bb5d94e36df6f95ad0580cd3cfa",
+        "text": "AND THOSE WHO BETRAY ME WILL EARN A SWIFT DEATH,",
+        "bounds": [
+          [
+            87,
+            31,
+            184,
+            16
+          ],
+          [
+            87,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "6bee889a6f9768676339ce3a1a7dbe77636b200a285c6137c080e6ea597b935a",
+        "text": "THE DEFEATED ARE A NUISANCE.",
+        "bounds": [
+          [
+            119,
+            31,
+            144,
+            16
+          ],
+          [
+            119,
+            47,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "601536873ad8ec16b4c8d5a4cec7321743faf692b348369a9d5505c54634f73e",
+        "text": "YOU'VE IMPROVED,BUT YOU'LL DIE ANY WAY.",
+        "bounds": [
+          [
+            115,
+            31,
+            152,
+            16
+          ],
+          [
+            115,
+            47,
+            152,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "ef0aaef9d90ead90f46cc9f7ae5b04e8cd7c3867e367a913a94230c37a0c0416",
+        "text": "IT'S OVER...",
+        "bounds": [
+          [
+            55,
+            39,
+            96,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "b62bd48190753ec5adeb4bbba68a25d559b4adfbd524e076142caa4fe8e5d399",
+        "text": "...AND I'M OFF!",
+        "bounds": [
+          [
+            55,
+            39,
+            120,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "a8814b54638f82337e9a762e9509fb982249ac423437ee1182ed391ba1c7b58d",
+        "text": "WITH AMAKUSA DEAD, PEACE RETURNS TO THE LAND ONCE MORE.",
+        "bounds": [
+          [
+            16,
+            96,
+            144,
+            16
+          ],
+          [
+            16,
+            120,
+            288,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "76e67c8c266419ec2a96256af204aa47b6d0f7876f527e175037cd1abf0abae9",
+        "text": "6 MONTHS LATER...",
+        "bounds": [
+          [
+            99,
+            96,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "6ba05206151855723daabea90c24ee59b1145147635edc319023142e68046320",
+        "text": "YOU ARE W-E-A-K! IS NO ONE STRONGER?",
+        "bounds": [
+          [
+            39,
+            19,
+            128,
+            16
+          ],
+          [
+            39,
+            43,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "2669085a6eafbd0c2c598a93187da2b99d11d35bd11012a5f231a1ee5a8599ec",
+        "text": "WHAT?!",
+        "bounds": [
+          [
+            102,
+            31,
+            48,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "df9c0513b83721edcaff8f5d7956d8b4baca053bff920e2f4d58c8d463b337fd",
+        "text": "LONG TIME,NO SEE,HAOHMARU!",
+        "bounds": [
+          [
+            55,
+            183,
+            208,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "e3fbd7cc632c0e5d0a58cc644ac9a223651c1599546c720c46e3ddbad43f5107",
+        "text": "FOUL FIEND OF HADES! YOU DON'T KNOW WHEN TO QUIT!",
+        "bounds": [
+          [
+            48,
+            176,
+            160,
+            16
+          ],
+          [
+            48,
+            200,
+            224,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "7010e762f10f7b0185ec19e9eefa9bbb9bc331e3f4a36674b545b21d1bfc2034",
+        "text": "THIS FIEND WILL HAVE YOUR BUTT!",
+        "bounds": [
+          [
+            80,
+            176,
+            160,
+            16
+          ],
+          [
+            80,
+            200,
+            80,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "8487ed880a7a8f870901287abeaae03d2976ba0a4a85c054d05fda8208e81127",
+        "text": "WE'LL SEE ABOUT THAT!",
+        "bounds": [
+          [
+            80,
+            184,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "eeae8b1c1ab77d5feea485e35a4141cd6f9cd5f1ca936d8f39e83795b7b30c9b",
+        "text": "VERY WELL, HAOHMARU! YOU'RE FINISHED!",
+        "bounds": [
+          [
+            80,
+            176,
+            160,
+            16
+          ],
+          [
+            80,
+            200,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "12f2949f62d97300b3509608f452fcb5c73efac448f626238c2d8aaab6709811",
+        "text": "",
+        "bounds": []
+      }
+    ]
+  },
+  "jubei": {
+    "battle": [
+      {
+        "source_sha256": "5fc32b526c7bef47616a7de14bb8da64a2908106edf306dc94cf16e5645eb88a",
+        "text": "TELL ME,WHERE DO REAL DEMONS EXIST?",
+        "bounds": [
+          [
+            107,
+            31,
+            104,
+            16
+          ],
+          [
+            107,
+            47,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "73017271fa3c69228835e549a939fceacc686ecc9e2f1a2884eaf1b19a596d70",
+        "text": "YAWN...",
+        "bounds": [
+          [
+            163,
+            39,
+            56,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "fabe6c9ec4722424f9e9760b84706d73f8f98022d78e362fecf1d6b2bcc989ef",
+        "text": "FOR THE GLORY OF MY BELOVED COUNTRY, TO VICTORY!",
+        "bounds": [
+          [
+            115,
+            23,
+            152,
+            16
+          ],
+          [
+            115,
+            39,
+            128,
+            16
+          ],
+          [
+            115,
+            55,
+            88,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "e1360051d5e308c86074ca767238d3f87eb82ae108700d666a7340cb61206709",
+        "text": "YES? A WORTHY OPPONENT!",
+        "bounds": [
+          [
+            99,
+            39,
+            184,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "5d7a1ad47935313c2fcd9886467f129cc27d6c3dd92bfe48a3ce21c39699af7c",
+        "text": "AND THOSE WHO BETRAY ME WILL EARN A SWIFT DEATH,",
+        "bounds": [
+          [
+            87,
+            31,
+            184,
+            16
+          ],
+          [
+            87,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "2ca7e535d7868e92e733a09594897d667b69d180c66cb11d3c9e4af6f3eee93e",
+        "text": "THE DEFEATED ARE A NUISANCE.",
+        "bounds": [
+          [
+            119,
+            31,
+            144,
+            16
+          ],
+          [
+            119,
+            47,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "3c75be211ea37e692e58e1fe8341e653bad480124d3473a24db2876759546ff1",
+        "text": "THEN HOW ABOUT HAVING SOME FUN,JUBEY-BOY?",
+        "bounds": [
+          [
+            107,
+            31,
+            168,
+            16
+          ],
+          [
+            107,
+            47,
+            152,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "6c65f6b336b45bbef20cbe70f3d9db7730bc35e7123cca3248678d8a4ccd9676",
+        "text": "IT'S ALL OVER...",
+        "bounds": [
+          [
+            127,
+            23,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "3fe819718a28c850a082a43e6145a080a5f9b849dfd84e9e46c6bded05002751",
+        "text": "WE WON'T BE HEARING FROM HIM SOON.",
+        "bounds": [
+          [
+            96,
+            11,
+            192,
+            16
+          ],
+          [
+            96,
+            35,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "23c316df703fde881730a3de3864e381e56423d2272eaef77ec64b776a4d7e28",
+        "text": "...?!",
+        "bounds": []
+      },
+      {
+        "source_sha256": "8415f3ff4a9af6f759b4c75a4bb3721bd45b1b71c6da541db693afb8ccbe5174",
+        "text": "AH! CHA CHA! HEAR I AM!",
+        "bounds": [
+          [
+            99,
+            23,
+            184,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "b609234d3e357bc6645c9458ced3e46ea3a45181f8ce5a74b8412d2ff0e1b0ec",
+        "text": "BUT WHAT OF SHINZO?",
+        "bounds": [
+          [
+            112,
+            23,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "26deb556f9c24c650df72fc7e2e7e5490ccbae95e829d1d0665c65fb8986704a",
+        "text": "HIS SOUL IS SAVED, BY THIS MISSIN...",
+        "bounds": [
+          [
+            117,
+            11,
+            144,
+            16
+          ],
+          [
+            117,
+            35,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "1e6eea280275d06a705b69d127bea8a94664832d16d15eeeb4849fcc927f6ca5",
+        "text": "FORGIVE ME...",
+        "bounds": [
+          [
+            143,
+            23,
+            104,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "02fddc0d7c34473f746d8f3ecff63077c8199e783a21a2548bfdcb66bc9b4524",
+        "text": "WHAT?",
+        "bounds": [
+          [
+            166,
+            23,
+            40,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "8d3ae1a3bc4f592b32b64bf1ae9b82068dfe73e9bd5070d57b30d9090ab7a1c5",
+        "text": "YOU MUST HURRY HOME,HANZO!",
+        "bounds": [
+          [
+            104,
+            23,
+            208,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "7fc046440ad2d471c2fd9a25e1df416be871281f5a78c20f85ef2d5313305f27",
+        "text": "VERY WELL.I BID MY LEAVE!",
+        "bounds": [
+          [
+            104,
+            23,
+            200,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "0b81dad7da1d865e36a407d97adc14e19ce5ea342100f54cdda79fbf3963b3ec",
+        "text": "RIGHT!",
+        "bounds": [
+          [
+            167,
+            23,
+            48,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "39b845023c1944fff920d0abb1ff1cc36d6e5de96b3037a76fce5a8cc1c886ef",
+        "text": "A BLADE FOR A HEART... A SAD FELLOW!",
+        "bounds": [
+          [
+            106,
+            11,
+            176,
+            16
+          ],
+          [
+            106,
+            35,
+            104,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "685ad998c9660bfb64522f9705a13a090bf7ce43bd3dccb4d94934bdf0f0fcd1",
+        "text": "NOW TO WEED OUT THE SOURCE OF EVIL!",
+        "bounds": [
+          [
+            103,
+            11,
+            208,
+            16
+          ],
+          [
+            103,
+            35,
+            64,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "568b506908c40cb9197fe08bec1bfce041b778e640d77bdc6480c65f4f215d25",
+        "text": "AND PUT THIS MATTER TO REST!",
+        "bounds": [
+          [
+            95,
+            23,
+            224,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "fc7dbb9951ecd29cd0071a6474ce1974acb509f60e2b2096fc5e6ee5b54f56e4",
+        "text": "BUT WHO KNEW 6 MONTHS LATER JUBEI WOULD FACE A GREAT EVIL?",
+        "bounds": [
+          [
+            42,
+            69,
+            216,
+            16
+          ],
+          [
+            42,
+            93,
+            240,
+            16
+          ]
+        ]
+      }
+    ]
+  },
+  "kazuki": {
+    "battle": [
+      {
+        "source_sha256": "84f0c27a42a7c89c052ebed142569ac808d10387ef0f18d40967c03be69228ba",
+        "text": "O,GENTLE TRAVELLER, DO YOU KNOW THE DEMON?",
+        "bounds": [
+          [
+            103,
+            31,
+            152,
+            16
+          ],
+          [
+            103,
+            47,
+            176,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "0aeeea8e88aa2b6dafe99ae3b3a559f3aa7c69b11a0cb9c7617cc94044197801",
+        "text": "YOUR SOUR LOOK SPEAKS OF A SILLY SPAT AHEAD!",
+        "bounds": [
+          [
+            103,
+            31,
+            168,
+            16
+          ],
+          [
+            103,
+            47,
+            176,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "9988577a344740f566dbcdbc1ffeef7a35778106686af02b43234d6e72fa190c",
+        "text": "LET'S BLADE BOOGIE!",
+        "bounds": [
+          [
+            115,
+            39,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "ca3340930e2fe1fd9382b13db2d5ddb718bad0b10eab8263799cb8db96941a1d",
+        "text": "AND THOSE WHO BETRAY ME WILL EARN A SWIFT DEATH,",
+        "bounds": [
+          [
+            87,
+            31,
+            184,
+            16
+          ],
+          [
+            87,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "cd94319f46cff6eea49bd6085cccbab23e870922424dd4b827d001629c33078a",
+        "text": "THE DEFEATED ARE A NUISANCE.",
+        "bounds": [
+          [
+            119,
+            31,
+            144,
+            16
+          ],
+          [
+            119,
+            47,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "c291eafd968b0b1ad504cead36bc7bc19c2632dca2b53be8b69c1848e31a8c06",
+        "text": "NOW YOU MUST PAY THE PENALTY OF NINJA EXILE!",
+        "bounds": [
+          [
+            99,
+            31,
+            160,
+            16
+          ],
+          [
+            99,
+            47,
+            184,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "adc83c00820213666dec474fb7f2181782dd307b07892f52ed6f351a2195a1b2",
+        "text": "THAT WAS A CLOSE ONE!",
+        "bounds": [
+          [
+            76,
+            39,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "cd97be30367b1a05ca83a5bd4c7ec9ee9dcc00f2c3a64b0634350db0fd16268f",
+        "text": "HEY,HAZUKI! PULL YOURSELF TOGETHER!",
+        "bounds": [
+          [
+            68,
+            27,
+            88,
+            16
+          ],
+          [
+            68,
+            51,
+            184,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "9ddec8df453e28df0e6592cd71707dde216e708d6b52b2fcdd468a9e206673c9",
+        "text": "YOU KNEW IT WAS ME?",
+        "bounds": [
+          [
+            84,
+            39,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "f5a90ea7425cf44c72084ea95c8de643e3a5308714940ff590d45f1f249e67b0",
+        "text": "YES,OF COURSE.",
+        "bounds": [
+          [
+            105,
+            39,
+            112,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "686e55272207f1b6ed26ccd9b4df22f1147c19e655db59603992a895cbbf50a9",
+        "text": "!",
+        "bounds": []
+      },
+      {
+        "source_sha256": "2a053384df3cd494bbc05cd0c5515bf9bf4ad95769bd1f0b97347bfca9a4f3fd",
+        "text": "HAZUKI,DON'T MOVE.",
+        "bounds": [
+          [
+            90,
+            39,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "13b891f10e84a1a95721dabe3d7a1af024ca7f26e44aca66ae3b10789bff43f9",
+        "text": "...OVER THERE,RIGHT?",
+        "bounds": [
+          [
+            76,
+            39,
+            160,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "fabac5ebeea769232f44ba299df520e728d3b4ec5f2f9fdf2260a5fb6cb671ec",
+        "text": "HMMPH.",
+        "bounds": [
+          [
+            137,
+            39,
+            48,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "3c7675520adf37977ff917ebae9e7b2019f38b05ea7609a465412f85fc0b50ac",
+        "text": "COME OUT, KAZUKI!",
+        "bounds": [
+          [
+            92,
+            39,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "b16df857045fe5adf931923a3e22fe4a2f425cd0565164b7f642fcf754364597",
+        "text": "I DON'T NEED THIS!",
+        "bounds": [
+          [
+            87,
+            39,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "01465987aa567ca11a153408018ee83ebce8f9051019be845834b4aad4476f70",
+        "text": "YOU KNOW THE PRICE OF LEAVING THE NINJA!",
+        "bounds": [
+          [
+            75,
+            27,
+            168,
+            16
+          ],
+          [
+            75,
+            51,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "024fbe05d9961940dae48825269e30dd77d1c1d650424eedb0b03ad177ffb6ad",
+        "text": "DO AS YOU WISH!",
+        "bounds": [
+          [
+            100,
+            39,
+            120,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "d104c381759c4c56147fb56ad0e35378bab7badf3f6f249bab800f1e72234c9c",
+        "text": "I DID AWAY WITH THE NINJA, LET'S GO HOME!",
+        "bounds": [
+          [
+            72,
+            27,
+            208,
+            16
+          ],
+          [
+            72,
+            51,
+            112,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "cc372b390435b5f97884d586ff1061029a7ff16068e6136c7fb49e40c8175a65",
+        "text": "YEAR.",
+        "bounds": [
+          [
+            143,
+            39,
+            40,
+            16
+          ]
+        ]
+      }
+    ]
+  },
+  "kyoshiro": {
+    "battle": [
+      {
+        "source_sha256": "c750fc728d5a5e393c5bbdb39b859aaa02727a4d16204615822781aff3146309",
+        "text": "A BEAUTY PROUD AS THE ROSE. AM I HOT OR WHAT?!",
+        "bounds": [
+          [
+            119,
+            23,
+            112,
+            16
+          ],
+          [
+            119,
+            39,
+            96,
+            16
+          ],
+          [
+            119,
+            55,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "af915b823241c2c08e6c69a964520da31b1caff8c110e2373401a44890de5c2e",
+        "text": "WELL,I REALLY DON'T FEEL LIKE LOSING TO A DWEEB LIKE YOUR PATHETIC SELF!",
+        "bounds": [
+          [
+            95,
+            23,
+            192,
+            16
+          ],
+          [
+            95,
+            39,
+            176,
+            16
+          ],
+          [
+            95,
+            55,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "8aa2445620ca75374ed152b97eb6f53c18b27097336140e6b83e75dc20e8a99f",
+        "text": "YOU'RE BORING.DIE!",
+        "bounds": [
+          [
+            119,
+            39,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "53f0b3e5909de1419fb8531a15275accdcf9b522018c037c0eb7d5e1f0322fc2",
+        "text": "I'M ON A MISSION FOR THE SHOGUN. NOW MOVE OR DIE!",
+        "bounds": [
+          [
+            111,
+            23,
+            160,
+            16
+          ],
+          [
+            111,
+            39,
+            88,
+            16
+          ],
+          [
+            111,
+            55,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "61ef3a1ad80081f261cac126d7aebf95addb0381e371d8aec3d4234572601150",
+        "text": "LET'S BLADE BOOGIE!",
+        "bounds": [
+          [
+            115,
+            39,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "7c27d4a1eecd375f44902878d80637300710a69bc0a321bb8b02eb724c2edd77",
+        "text": "AND THOSE WHO BETRAY ME WILL EARN A SWIFT DEATH,",
+        "bounds": [
+          [
+            87,
+            31,
+            184,
+            16
+          ],
+          [
+            87,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "673a7edef9fbbf90e2adbe198af93706305a25900dc144cd92f6001d5e00224c",
+        "text": "THE DEFEATED ARE A NUISANCE.",
+        "bounds": [
+          [
+            119,
+            31,
+            144,
+            16
+          ],
+          [
+            119,
+            47,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "6cae480e6fe3af5c4661da98ddcd46791cfd4f805248659cd2ae2080a80c6478",
+        "text": "BONES.BREAK. A FUTURE OF PAIN.",
+        "bounds": [
+          [
+            123,
+            31,
+            96,
+            16
+          ],
+          [
+            123,
+            47,
+            136,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "57603d95c742107aca2794be43d76f9c5c59fe91370e6ad8f0d3680818032cf8",
+        "text": "LA COMEDIA E FINITA!",
+        "bounds": [
+          [
+            48,
+            23,
+            160,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "155f310d293820c2f3f350a40f61f2833fa1c40c57ffc82ec67ddd31be9c2ed4",
+        "text": "NOW,BACK TO THE SMELL OF THE CROWD AND THE ROAR OF GREASEPAINT!",
+        "bounds": [
+          [
+            32,
+            7,
+            224,
+            16
+          ],
+          [
+            32,
+            23,
+            168,
+            16
+          ],
+          [
+            32,
+            39,
+            96,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "868502447acfdfd9f3bc736954c7951c011fc49432c32aa6fb065c930e4edd2a",
+        "text": "AFTER THE BATTLE,KYOSHIRO WENT ON TO GREATER SUCCESS. HE BECAME A NATIONAL SENSATION.",
+        "bounds": [
+          [
+            27,
+            16,
+            264,
+            16
+          ],
+          [
+            27,
+            40,
+            152,
+            16
+          ],
+          [
+            27,
+            64,
+            248,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "90e0cf49f1e8e5ed80aed8ca1205431feeca1362f8eead3e9fcfc6bcb2b51785",
+        "text": "AFTER THE BATTLE,KYOSHIRO WENT ON TO GREATER SUCCESS. HE BECAME A NATIONAL SENSATION. BUT WITH THE KYOSHIRO'S DEMON DANCE,A NEW EVIL WAS SUMMONED. BIG AND BAD,IT COMES LOOKING FOR KYOSHIRO!",
+        "bounds": [
+          [
+            27,
+            16,
+            264,
+            16
+          ],
+          [
+            27,
+            40,
+            152,
+            16
+          ],
+          [
+            27,
+            64,
+            248,
+            16
+          ],
+          [
+            27,
+            88,
+            232,
+            16
+          ],
+          [
+            27,
+            112,
+            240,
+            16
+          ],
+          [
+            27,
+            136,
+            256,
+            16
+          ],
+          [
+            27,
+            160,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "7f581521829694c6f55a607e10974c31eaa58e0611e5971f5c3d62ec92f10dcd",
+        "text": "",
+        "bounds": [],
+        "native_text": [
+          56,
+          96,
+          208,
+          16
+        ]
+      }
+    ]
+  },
+  "shizumaru": {
+    "battle": [
+      {
+        "source_sha256": "e24f725b6e1d1508bae7f31b7ac97cfab0f4bdd99172a7bcfe6d2c309e3bf470",
+        "text": "I'M ON A MISSION FOR THE SHOGUN. NOW MOVE OR DIE!",
+        "bounds": [
+          [
+            111,
+            23,
+            160,
+            16
+          ],
+          [
+            111,
+            39,
+            88,
+            16
+          ],
+          [
+            111,
+            55,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "0bb49f0cb9ae7432c8e47d2ce8a9bdbb536cf54cd117567211ea657f98283385",
+        "text": "YOU'RE BORING.DIE!",
+        "bounds": [
+          [
+            119,
+            39,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "41942b8d81a9f154c33df57725299c714069c3389290aeb8c5560c6dc5e22cbd",
+        "text": "WIMPS LIKE YOU SHOULD STAY HOME. WHAT A WASTE OF TIME!",
+        "bounds": [
+          [
+            107,
+            23,
+            112,
+            16
+          ],
+          [
+            107,
+            39,
+            136,
+            16
+          ],
+          [
+            107,
+            55,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "c13e9fc41ea7e823b29a6606b4a776ac2dc02f6f982a0a86418890c40611f421",
+        "text": "AND THOSE WHO BETRAY ME WILL EARN A SWIFT DEATH,",
+        "bounds": [
+          [
+            87,
+            31,
+            184,
+            16
+          ],
+          [
+            87,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "69e01951c15e27b4204534927210bcdf976f314c30174bf354c901ab3eb4e901",
+        "text": "THE DEFEATED ARE A NUISANCE.",
+        "bounds": [
+          [
+            119,
+            31,
+            144,
+            16
+          ],
+          [
+            119,
+            47,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "3966bf17be75b9afd036a2551fd76c191efebb81966d70819478d51b32eafed6",
+        "text": "HEY,JUNIOR. WHAT'S GOING ON?",
+        "bounds": [
+          [
+            127,
+            31,
+            88,
+            16
+          ],
+          [
+            127,
+            47,
+            128,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "975dfdf6fbde3d3ca1217b081b1825c8c89bae6c33cc18cf9d0cbb0b740db620",
+        "text": "IT'S OVER...BUT...",
+        "bounds": [
+          [
+            57,
+            39,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "1175af774030faad83b05a44e2cc3ce8820471b0f681a29cf273f0c0b7069a49",
+        "text": "OOOOH......",
+        "bounds": [
+          [
+            81,
+            39,
+            88,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "69027db469f4bf301b2bd5ce27760a28c77a5d335262d342ffe903659255639f",
+        "text": "AGAIN.SOMETHING RAMPAGES WITHIN ME!",
+        "bounds": [
+          [
+            31,
+            27,
+            192,
+            16
+          ],
+          [
+            31,
+            51,
+            80,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "0215f4f28d920d68da6e7cfc54b667143966843a58fc2fde52965a40cb5f21d8",
+        "text": "STOP...PLEASE,STOP!",
+        "bounds": [
+          [
+            54,
+            39,
+            152,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "e2c26c77f55eea9e751a5d76489b0bab20e31646fb9ae09bc75187991cbd8376",
+        "text": "I'M...I'M NOT A DEMON!",
+        "bounds": [
+          [
+            38,
+            39,
+            176,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "5eea6c5aa2d4b32ccaf8c5e5531cda3ced53e0d0cffc111e50642e50d3e45d0e",
+        "text": "GIVE ME A BREAK.A DEMON.",
+        "bounds": [
+          [
+            49,
+            39,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "5fd660ac660b5041019700844b3073f61261d26939653fc9f0de87fdd96ba7dc",
+        "text": "SIZUMARU. A DEMON EXISTS IN US ALL!",
+        "bounds": [
+          [
+            42,
+            27,
+            72,
+            16
+          ],
+          [
+            42,
+            51,
+            200,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "1245f1cd86448afa0dd553eb47e532659bc2b7a4a0260aefe1c904638baedeff",
+        "text": "YOU CA'NT ESCAPE YOUR DESTINY!",
+        "bounds": [
+          [
+            56,
+            27,
+            168,
+            16
+          ],
+          [
+            56,
+            51,
+            64,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "f4737f5b9eb278dc96f4daccda3bd57b4482366e425c3ae3684348a81f376f33",
+        "text": "TO BECOME A DEMON OR TO LIVE AS A HUMAN. IT'S YOUR CHOICE!",
+        "bounds": [
+          [
+            31,
+            23,
+            224,
+            16
+          ],
+          [
+            31,
+            39,
+            88,
+            16
+          ],
+          [
+            31,
+            55,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "4af0570e40754ccaf3ff77e168b56407fadf3cc8053043429adbf5fe9914a2a0",
+        "text": "I'VE BEEN DENYING MY DEMON, ESCAPING MYSELF! BUT I WAS WRONG!",
+        "bounds": [
+          [
+            36,
+            23,
+            216,
+            16
+          ],
+          [
+            36,
+            39,
+            128,
+            16
+          ],
+          [
+            36,
+            55,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "9e52feab24beff55c59e33a4f545fd3f902366687e0bc187c84238baff6c628b",
+        "text": "I'M A DEMON, AND I'M SIZUMARU HISAME!",
+        "bounds": [
+          [
+            49,
+            31,
+            96,
+            16
+          ],
+          [
+            49,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "bf5528515bb9f1b9d143a1a8171df47f45b2e79a15ae88354fdf9918f3b4666e",
+        "text": "MY MEMORY MEY BE GONE, BUT THIS I KNOW!",
+        "bounds": [
+          [
+            55,
+            27,
+            176,
+            16
+          ],
+          [
+            55,
+            51,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "144808f7e51691d14094eb0135a5a9ed14b59755b8118cb46cb23f0a883643c5",
+        "text": "I'M NOT LONELY!",
+        "bounds": [
+          [
+            79,
+            40,
+            120,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "c26b839fa6d6a9c2815c4a8948d1e44202dc93dfe3be9cee834905b9444faca6",
+        "text": "WITH NO RECORD OF A DEMON SIGHTING,SIZUMARU FOUND HIS TRUE DESTINY.",
+        "bounds": [
+          [
+            52,
+            79,
+            200,
+            16
+          ],
+          [
+            52,
+            103,
+            216,
+            16
+          ],
+          [
+            52,
+            127,
+            104,
+            16
+          ]
+        ]
+      }
+    ]
+  },
+  "sogetsu": {
+    "battle": [
+      {
+        "source_sha256": "5ffbf0f5d7cfa3697bfb40b310325226fb60eb4ca054c1097117acbad1443de8",
+        "text": "YAWN...",
+        "bounds": [
+          [
+            163,
+            39,
+            56,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "cedcd5c8f40ff5a3d0d9cb13eb446980842aa55e1b308768c8220c3daf335a4d",
+        "text": "O,HOW MANY MORE MUST I MERCILESSLY SLAY?",
+        "bounds": [
+          [
+            95,
+            31,
+            120,
+            16
+          ],
+          [
+            95,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "aa821a7cd77dec94ed78e2bbc6e4a1bd6d2f262ae932a68adc4f789c863495a0",
+        "text": "TELL ME,WHERE DO REAL DEMONS EXIST?",
+        "bounds": [
+          [
+            107,
+            31,
+            104,
+            16
+          ],
+          [
+            107,
+            47,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "09222409bb93f3dbf8c6e945423a6125d315608e250d1e2611f5258b33278579",
+        "text": "YOU...I HATE.DIE!",
+        "bounds": [
+          [
+            123,
+            39,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "e653bf2929d71e9a600ceaaa6594271f47f910f8eb6a659981f3d1a7c854d13b",
+        "text": "BURN OH PEARL OF STRENGTH AND EVIL.BURN!BURN!BURN!",
+        "bounds": [
+          [
+            79,
+            31,
+            200,
+            16
+          ],
+          [
+            79,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "f6abae42fa3e1585fa3b6aa826b692673b74f9805b61a22d8bd13cf555d15067",
+        "text": "FOOL. I JUST CAN'T LOSE!",
+        "bounds": [
+          [
+            55,
+            31,
+            40,
+            16
+          ],
+          [
+            55,
+            47,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "760b399f94a6bfcbf4ba3ad52076e1fb793fbc2519c4c668b1984dbe2e7159b5",
+        "text": "FOOL.YOU'RE GETTING TO BE A MAJOR PAIN!",
+        "bounds": [
+          [
+            51,
+            31,
+            152,
+            16
+          ],
+          [
+            51,
+            47,
+            152,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "6b81c976e3d29d04c3cfbee831fe9ff8a102b92a684bbe8e0b4fac5e181b75fe",
+        "text": "...?!",
+        "bounds": []
+      },
+      {
+        "source_sha256": "a6b388c98c5927076ff96310b76276f8c82720a61f40c3fadc37e4cadd73b69a",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "c039041869e2ef6a4d9fb3be0ff8e1865abab6e5294886b07359b3dc50f1518a",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "0b837d2f06fd523b671de611bcee9adcccb4d7d758d6fcfae7a90fdeb05feb76",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "5e137e2e84aa4ddc63e66f716c412b4e317dad9c024affc147c74f2322f9cc24",
+        "text": "...OVER THERE,RIGHT?",
+        "bounds": [
+          [
+            76,
+            39,
+            160,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "014047098d229fb41a60a4ed50a7d7f7400d2a42a312dbd9cb4aa77cf40b6a8d",
+        "text": "COME OUT, KAZUKI!",
+        "bounds": [
+          [
+            92,
+            39,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "c7bd83f7a3aaa2c5494983cace6ba985b9c9356777de9fca4b5d729496bf3e31",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "5dae57dee96498650f79a3615f877c37f96a92a73bbc2d084f1fc3fda8506ea3",
+        "text": "YOU KNOW THE PRICE OF LEAVING THE NINJA!",
+        "bounds": [
+          [
+            75,
+            27,
+            168,
+            16
+          ],
+          [
+            75,
+            51,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "4c79dae43f3f50993a5116aedba390bf378de44ef9555370bd6aa4fe40cdcff2",
+        "text": "DO AS YOU WISH!",
+        "bounds": [
+          [
+            100,
+            39,
+            120,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "d104c381759c4c56147fb56ad0e35378bab7badf3f6f249bab800f1e72234c9c",
+        "text": "I DID AWAY WITH THE NINJA, LET'S GO HOME!",
+        "bounds": [
+          [
+            72,
+            27,
+            208,
+            16
+          ],
+          [
+            72,
+            51,
+            112,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "cc372b390435b5f97884d586ff1061029a7ff16068e6136c7fb49e40c8175a65",
+        "text": "YEAR.",
+        "bounds": [
+          [
+            143,
+            39,
+            40,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "402b96c0b8f08c7adcd92d59cdd7a06f91b53129d015507173540faab53f27dc",
+        "text": "HEY! SOGETSU. DID YOU DO YOUR JOB?",
+        "bounds": [
+          [
+            80,
+            172,
+            104,
+            16
+          ],
+          [
+            80,
+            196,
+            160,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "db68e8f6f53a34fc5ac02b202e06de2b645563fa35d8861c9d3da304c1b2935b",
+        "text": "YES! IT'S OVER.",
+        "bounds": [
+          [
+            100,
+            183,
+            120,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "6e0edca062caba82216c38207be944b95d1ce8f09cc2ba4a3115f01d9ae78cee",
+        "text": "THAT WAS TOUGH. YOUR OWN BROTHER.",
+        "bounds": [
+          [
+            95,
+            172,
+            120,
+            16
+          ],
+          [
+            95,
+            196,
+            136,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "abea083c5293e69ea0ddcab85766d332d50dfe5ebdf7d39bcd5feaa82d2e001a",
+        "text": "BUT THE RURES OF THE NINJA ARE FULFILLED.",
+        "bounds": [
+          [
+            55,
+            172,
+            208,
+            16
+          ],
+          [
+            55,
+            196,
+            112,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "dd9a1c12f7e13186e52af2ac85efd485456ecde63f63649865d9ce160df565cb",
+        "text": "YOU HAVE MY THANKS, AND SYMPATHIES.",
+        "bounds": [
+          [
+            88,
+            172,
+            152,
+            16
+          ],
+          [
+            88,
+            196,
+            120,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "9b4cd54694c50ddbc50a58e53e2c68f3ff7aa5ce071e536a58ef036b2a1b461d",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "ec75ecae6d1acd9a1a8990d4fc041b9b01f4ca9bb23739ba07a350926207655c",
+        "text": "PIECE OF CAKE.",
+        "bounds": [
+          [
+            103,
+            183,
+            112,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "fd7ac7deab7670a194c30594c0cd2557442c7aad8f8ee54152428a561f34c180",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "7f581521829694c6f55a607e10974c31eaa58e0611e5971f5c3d62ec92f10dcd",
+        "text": "",
+        "bounds": [],
+        "native_text": [
+          56,
+          96,
+          208,
+          16
+        ]
+      },
+      {
+        "source_sha256": "873664febcdb7904485a26ac84a18b770328f70695ddacc4ca7c8a65b3f9e30d",
+        "text": "",
+        "bounds": []
+      },
+      {
+        "source_sha256": "748db2d479d2c8a7552845fdab2d105e7367cd6217f7b75289a9620eca36efeb",
+        "text": "WHAT?",
+        "bounds": [
+          [
+            139,
+            183,
+            40,
+            16
+          ]
+        ]
+      }
+    ]
+  },
+  "ukyo": {
+    "battle": [
+      {
+        "source_sha256": "eb305e25a1de5310b933e3da2f48d8fa426e2f6f6bc72ce20f39b358801f7588",
+        "text": "I'M ON A MISSION FOR THE SHOGUN. NOW MOVE OR DIE!",
+        "bounds": [
+          [
+            111,
+            23,
+            160,
+            16
+          ],
+          [
+            111,
+            39,
+            88,
+            16
+          ],
+          [
+            111,
+            55,
+            128,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "24fa59a7c29be1ee14c7c047c3e4beb7a47bbbf2817d866040627df56f27a03e",
+        "text": "YOU'RE BORING.DIE!",
+        "bounds": [
+          [
+            119,
+            39,
+            144,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "cdf966ca4a7f5ff8df8a06ee680812e8395da9051faf78c93585040d24c17e79",
+        "text": "WIMPS LIKE YOU SHOULD STAY HOME. WHAT A WASTE OF TIME!",
+        "bounds": [
+          [
+            107,
+            23,
+            112,
+            16
+          ],
+          [
+            107,
+            39,
+            136,
+            16
+          ],
+          [
+            107,
+            55,
+            168,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "76c92fbe469312253cff037f71f98d64c7070ef9c3e9c7b123a089ab7dce100c",
+        "text": "AND THOSE WHO BETRAY ME WILL EARN A SWIFT DEATH,",
+        "bounds": [
+          [
+            87,
+            31,
+            184,
+            16
+          ],
+          [
+            87,
+            47,
+            192,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "0ec1cd49db9a91b3269592a580bfd49e3e5a9b879374a62a5735ce8d2e368e91",
+        "text": "THE DEFEATED ARE A NUISANCE.",
+        "bounds": [
+          [
+            119,
+            31,
+            144,
+            16
+          ],
+          [
+            119,
+            47,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "02a81212af5f3af3c4ce360939eb54e89ee50ae27d4a384f551a42109bb6a133",
+        "text": "YOU DANCE LIKE AN ANGEL, WITH STEEL BOOTS.",
+        "bounds": [
+          [
+            95,
+            31,
+            192,
+            16
+          ],
+          [
+            95,
+            47,
+            136,
+            16
+          ]
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "source_sha256": "9bf5f2b36bc689139a9449e58fbcc0975d0d91612dfcb25b4cc850de77730fa5",
+        "text": "...ZOIKS! MY FIANCEE?!...",
+        "bounds": [
+          [
+            26,
+            23,
+            200,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "8b9289d00d6799901a9c3a92dbd332331e591857b9b82c72b5e7232ee4d18bea",
+        "text": "!",
+        "bounds": []
+      },
+      {
+        "source_sha256": "0b1e0f68921a3c2a4096d9a8d617ecff2d8023c1f9d7dfea3c5780335a2d6d8c",
+        "text": "WHY,WHAT BRINGS YOU HERE?",
+        "bounds": [
+          [
+            92,
+            23,
+            200,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "63641c11e3d0f1912ae7f8ecb26aaf0dab2e641948b2fc8d5d771acfb317006c",
+        "text": "KEI,MY DEAR...",
+        "bounds": [
+          [
+            80,
+            23,
+            112,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "42a7c9631eb659fe24688539f1644065436642b3755e1efbae62da87a6ac1543",
+        "text": "...I DIDN'T INTEND TO HURT YOU!",
+        "bounds": [
+          [
+            38,
+            11,
+            168,
+            16
+          ],
+          [
+            38,
+            35,
+            72,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "cd0e7a2341e0b79f5e61e3fdcaa4ae04f4c3dbb3645cab2e7d7e54a5274d01c7",
+        "text": "I'M SORRY.",
+        "bounds": [
+          [
+            87,
+            23,
+            80,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "08e327fd8434b23657bbd9c3446cb1020e7f87737332a0bc1540d9671c2d6fba",
+        "text": "UKYOOOOOOO!",
+        "bounds": [
+          [
+            80,
+            23,
+            88,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "d1311d9c053a2c95d48456d96d50d57fe43c102e283eacf3dc2677226acbfdd4",
+        "text": "...NOTHING IS LEFT IN ME.",
+        "bounds": [
+          [
+            64,
+            185,
+            200,
+            16
+          ]
+        ]
+      },
+      {
+        "source_sha256": "754fd04f1ca137fda1d9f07e684b66f8d9f1928cdf910b8a5d924af5a1359cd1",
+        "text": "KEI,MY DEAR...",
+        "bounds": [
+          [
+            104,
+            185,
+            112,
+            16
+          ]
+        ]
+      }
+    ]
+  }
+}

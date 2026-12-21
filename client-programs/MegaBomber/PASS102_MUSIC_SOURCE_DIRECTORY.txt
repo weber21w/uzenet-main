@@ -1,0 +1,18 @@
+MegaBomber pass102: canonical data/music source directory
+
+- Moved every soundtrack FLAC from data/ into data/music/.
+- Renamed the numbered soundtrack-rip filenames to stable role-based names:
+    04 Pre-Battle Preparations.flac -> prebattle.flac
+    05 Ready for Battle.flac        -> ready.flac
+    06 Bombing Melee.flac           -> battle0.flac
+    07 Bombing Melee (Critical).flac -> battle0-critical.flac
+    08 Extreme Chaos.flac           -> battle1.flac
+    09 Extreme Chaos (Critical).flac -> battle1-critical.flac
+    10 Bad Luck.flac                -> draw.flac
+    11 Trophy.flac                  -> trophy.flac
+    17 Get Ready!.flac              -> getready.flac
+    39 Blown Up!.flac               -> blownup.flac
+    45 Pause.flac                   -> pause.flac
+- Updated the ADPCM builder and Makefile dependencies to read data/music/.
+- Added data/music/README.txt and source_manifest.json.
+- The FLAC bytes are unchanged; no raw intermediates are committed.

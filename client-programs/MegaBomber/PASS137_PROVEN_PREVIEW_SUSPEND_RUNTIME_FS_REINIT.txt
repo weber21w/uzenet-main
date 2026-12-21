@@ -1,0 +1,11 @@
+Pass 137
+========
+
+1. Preview reads now use the exact MbAdpcmSuspendForSpi -> foreground SPI setup ->
+   SpiRamReadInto -> MbAdpcmResumeAfterSpi sequence proven by the pass136 EEPROM
+   live-refill probe. The permanent preview quiesce/restart-song path is removed.
+2. BootFsLoadAdpcmSet always rebuilds resident FAT state because BootFsState lives
+   at ram_tiles+512 and title/setup graphics overwrite it after startup. This is
+   the concrete cause targeted for GAME-set load/no-audio after entering a match.
+3. Debug EEPROM adds GAME load status at 0x7A0..0x7A3.
+4. Fixed decode_eeprom_trace.py pass-tag NameError.

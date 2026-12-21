@@ -1,0 +1,184 @@
+{
+  "build": 7,
+  "version": "Quest gameplay development build 7",
+  "status": "local development; not published",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "e9e10b2722697bc0caf35127e2e13fae3c9fb7fa4129dcd69fda154c6ac3203d",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 61034,
+    "flash_free": 406,
+    "sram": 3663,
+    "stack_reserve": 433,
+    "assets": 357227,
+    "package_bytes": 419207,
+    "sha256": "e9e10b2722697bc0caf35127e2e13fae3c9fb7fa4129dcd69fda154c6ac3203d"
+  },
+  "implemented": [
+    "Optional room 1-14 north of room 1-13: tunnels, stone and cabbage puzzle, readable sign and return passage",
+    "Playable Level 1 bonus: original arena layout, eight cabbages, 60-second deadline and provisional farmer AI",
+    "Bonus win/loss return preserves Quest state; session bonus award appears in pause menu"
+  ],
+  "limitations": [
+    "Farmer AI and original bonus fidelity remain provisional; full win against active farmer unverified",
+    "Main route east from room 1-13, remaining rooms, Kangaroon, level completion and saving unfinished",
+    "VS fidelity gaps remain in GAMEPLAY_CHECKLIST.md",
+    "406 flash bytes remain; further gameplay needs code compaction or storage changes"
+  ],
+  "validation_directory": "build/room14-validation",
+  "hardware_tested": false,
+  "validation": {
+    "host_snapshots": 1099,
+    "host_pixel_comparisons": 25320960,
+    "pixel_mismatches": 0,
+    "bonus_model_passed": true,
+    "vs_model_paired_ticks": 115232,
+    "linked_compositor_blit_cases": 204,
+    "asset_checks_passed": true,
+    "aliases_verified": true,
+    "room14_avr": {
+      "passed": true,
+      "port": 59333,
+      "rom": "/dev/shm/mole-room14-avr-final/MOLEMANI.UZE",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 59333,
+        "client": 0,
+        "max_clients": 16
+      },
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 5,
+        "live_updates": 6
+      },
+      "timing": [
+        {
+          "label": "bonus-underground",
+          "frames": 30,
+          "worst_cycles": 73926
+        },
+        {
+          "label": "bonus-surface",
+          "frames": 60,
+          "worst_cycles": 172263
+        }
+      ],
+      "bonus_audio_pwm_range": [
+        35,
+        200
+      ],
+      "room14": {
+        "sign_read": true,
+        "rules_cancel": true,
+        "bonus_playable": true,
+        "timed_loss": true,
+        "isolated_final_cabbage_win": true,
+        "quest_state_preserved": true
+      },
+      "stack_guard_untouched_bytes": 229,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "room14-entrance",
+          "pixels": 23040,
+          "scene": 44
+        },
+        {
+          "name": "room14-sign",
+          "pixels": 23040,
+          "scene": 46
+        },
+        {
+          "name": "room14-marker",
+          "pixels": 23040,
+          "scene": 44
+        },
+        {
+          "name": "bonus-rules",
+          "pixels": 23040,
+          "scene": 47
+        },
+        {
+          "name": "bonus-underground",
+          "pixels": 23040,
+          "scene": 81
+        },
+        {
+          "name": "bonus-surface",
+          "pixels": 23040,
+          "scene": 80
+        },
+        {
+          "name": "bonus-timeout",
+          "pixels": 23040,
+          "scene": 82
+        },
+        {
+          "name": "bonus-loss-return",
+          "pixels": 23040,
+          "scene": 44
+        },
+        {
+          "name": "bonus-cleared",
+          "pixels": 23040,
+          "scene": 82
+        },
+        {
+          "name": "bonus-award-menu",
+          "pixels": 23040,
+          "scene": 31
+        }
+      ],
+      "pixels_verified": 253440,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 15
+      }
+    },
+    "paired_uzenet": {
+      "passed": true,
+      "ticks": [
+        301,
+        301
+      ],
+      "paired_states": 961,
+      "rounds": 2,
+      "lost_reply_recovered": true,
+      "at_bootstrap": true,
+      "baud": 57600,
+      "checks": [
+        3,
+        2
+      ],
+      "uart_overruns": 0,
+      "missed_play_frames": 0,
+      "check_wait": true,
+      "cancel_rejoin": true,
+      "stack_gap": [
+        234,
+        229
+      ],
+      "vs_audio_peaks": [
+        [
+          36,
+          215
+        ],
+        [
+          38,
+          217
+        ]
+      ],
+      "audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+      "hardware_tested": false
+    }
+  }
+}

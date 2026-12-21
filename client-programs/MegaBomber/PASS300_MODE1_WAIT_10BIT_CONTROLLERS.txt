@@ -1,0 +1,9 @@
+MegaBomber pass 300 - Mode 1 WAIT macro + 10-bit SNES polling
+
+1. Restores the standard Uzebox WAIT assembler macro before VMODE_ASM_SOURCE
+   is included, fixing the dedicated Mode-1 INTRO assembly failure.
+2. Kernel ReadButtons() now clocks exactly 10 SNES bits (B/Y/SELECT/START,
+   D-pad, A/X). BTN_SL/BTN_SR and extension/mouse data are not clocked.
+3. MegaBomber's hot MbReadControllers() path also clocks exactly 10 bits on
+   both physical ports. The previous 24-clock NES Four Score auto-detect path
+   is removed; P3/P4 are CPU/network slots in this build.

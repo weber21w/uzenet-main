@@ -1,0 +1,49 @@
+Death-drop footprint protection - October 11, 2026
+=================================================
+
+Normal aligned flames were already rejected by PlacePowerUp: their top-left
+tile is greater than 3. DispersePowerups already tries a second random location
+on failure, then abandons that item if the second choice is also blocked.
+
+The placement check inspected only the top-left 8x8 tile, while SetMapTile
+overwrites the entire 2x2 footprint. It now requires all four logical tiles
+to be ordinary floor (0..3), protecting any partial fire/bomb/other occupancy.
+The retry count, random-selection policy and inventory counts are unchanged.
+No persistent RAM is added.
+
+This is not a confirmed reproduction of lingering fire in a running game.
+The normal moving-bomb path delays ignition until 16x16 alignment. A follow-up
+audit found two paths which bypass that invariant:
+- GrabBomb accepts a player less than two tiles away on either axis and stores
+  the player's unsnapped coordinates. The carried-fuse path calls
+  StartBombExplosion/ExplodeBomb directly at those coordinates.
+- Map4SandManDetonateBomb accepts moving ground bombs and calls
+  StartBombExplosion without an alignment check. Clearing MOVE there also
+  bypasses the later ordinary moving-fuse alignment gate.
+Host tests construct partial occupancy to prove the old placement function
+overwrites it and the new one preserves it; they do not simulate these paths.
+The extra three logical tile reads are short-circuited and occur only during
+death-drop placement attempts, not in a per-frame update or blast-ray loop.
+Also, powerups are not generally solid to blast traversal, so an overwritten
+tile alone does not establish that later ray cleanup would stop there.
+
+Separate cleanup candidate found during the audit, not changed here:
+outside maps 4/5, ExplodeBomb obtains range from GetPlayerRange(owner) on
+every update, including cleanup. Clearing the owner's upgrades during the
+death-to-ghost transition can shorten a still-active blast's cleanup reach.
+Maps 4/5 already preserve their original ray lengths. This needs a focused
+reproduction before claiming it explains an observed leftover flame.
+
+Validation:
+- tools/validate_death_drop_occupancy.py compiles the actual PlacePowerUp and
+  DispersePowerups routines with controlled logical tile and random fixtures.
+- Before: fails the complete-footprint check.
+- After: 1024 tile-value/position cases for each of MAP1, MAP12 and MAP24;
+  retry preserves a partial flame row, and two blocked choices skip the item
+  without changing any tile. This is not emulator/renderer validation.
+- Fresh GCC7.3 IGLOO builds pass the 61440-byte program budget:
+  MIDI 59984 bytes (1456 free), ADPCM4 57426 bytes (4014 free).
+- Assembly non-relaxation guards pass during both links.
+
+Original logic.h and build logs are saved in _death_drop_check.
+Existing release UZE bundles were not rebuilt or replaced.

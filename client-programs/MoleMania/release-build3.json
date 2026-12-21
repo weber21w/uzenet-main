@@ -1,0 +1,43 @@
+{
+  "build": 3,
+  "version": "Quest gameplay development build 3",
+  "status": "local development; not published",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "7fee87689e8da7730932a63038ade8fb3f5713cda0af793d5458b291b79817b8",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 58730,
+    "flash_free": 2710,
+    "sram": 3614,
+    "stack_reserve": 482,
+    "assets": 287102,
+    "package_bytes": 349082,
+    "sha256": "7fee87689e8da7730932a63038ade8fb3f5713cda0af793d5458b291b79817b8"
+  },
+  "implemented": [
+    "Four directional body animation cycles above and below ground",
+    "Both original first-room sign pages with modal state preservation"
+  ],
+  "limitations": [
+    "Later-room signs and dialogue missing",
+    "Action animation, detached dirt effects and original timing still incomplete",
+    "Quest route ends at room 1-11; boss, remaining Level 1 progression and saving missing",
+    "VS remains incomplete; see GAMEPLAY_CHECKLIST.md"
+  ],
+  "validation_directory": "build/quest-gameplay-validation",
+  "hardware_tested": false,
+  "validation": {
+    "host_pixel_comparisons": 23546880,
+    "host_snapshots": 1022,
+    "pixel_mismatches": 0,
+    "quest_avr_pixels": 161280,
+    "quest_missed_fields": 0,
+    "paired_vs_states": 961,
+    "paired_vs_ticks": [
+      301,
+      301
+    ],
+    "paired_vs_missed_play_frames": 0,
+    "paired_vs_audio_method": "AVR PWM writes; independent of paused SDL playback queue"
+  }
+}

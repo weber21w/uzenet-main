@@ -1,0 +1,15 @@
+PASS 309 - SINGLE BASE / COMPACT RUNTIME LOADER
+
+* Reverts the pass-308 loader/title split. One MBINTRO/MB4INTRO ROM now owns
+  both cold loading and the full title.
+* The ROM is still compiled with 30x22 Mode-1 VRAM, but cold boot temporarily
+  calls SetRenderingParameters(131,24) and displays only LOADING plus a
+  24-tile progress bar.
+* BootFsIntroLoadStep remains bounded to 16 sectors / 8 KiB per frame.
+* After loading, the same ROM fades out, restores FIRST_RENDER_LINE/FRAME_LINES,
+  and draws the normal 30x22 title. No loader->title chainload is required.
+* Warm gameplay returns skip the loader and immediately restore the full title.
+* The final release is again record 0 BASE/title + records 1..29 MAP0..28.
+* bundle-adpcm4 removes MB4INTRO.UZE and temporary MB4MAP*.UZE after creating
+  MGABMB4X.UZE. MIDI similarly removes MBINTRO.UZE after MGABMBER.UZE.
+* data/graphics/loading.png remains preserved for possible later use.

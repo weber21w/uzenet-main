@@ -1,0 +1,15 @@
+MegaBomber pass 88 - GRASS QUADRANT movable hard rocks
+
+- Rebuilt MAP14 grass, stump and hard-rock metatiles directly from the supplied
+  Grass Quadrant source strip.
+- Every round hard rock on MAP14 is a movable hard block.
+- When a bomb flame reaches a rock, the rock attempts to move one 16x16 cell
+  in the direction of flame travel. The flame still treats the rock as its
+  stopping obstacle for that update.
+- A rock cannot move outside the arena or into another rock, a soft block, bomb,
+  fire, powerup, or living player.
+- A single bomb may push at most one rock in each of its four blast directions;
+  the persistent explosion cannot walk the same rock repeatedly across the map.
+- No separate rock-slide spawner is used, so all four player starts remain
+  geometrically symmetric.
+- Added tools/validate_map14_grass_quadrant.py.

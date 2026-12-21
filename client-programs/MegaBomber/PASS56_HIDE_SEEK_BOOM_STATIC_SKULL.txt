@@ -1,0 +1,13 @@
+MegaBomber pass 56 - HIDE SEEK BOOM fixed skull layout
+=======================================================
+
+- MAP8 / HIDE SEEK BOOM no longer uses the normal 24-cell random soft-block opening pass.
+- The level now starts from a fixed authored skull-like layout.
+- Arrows are part of the authored map and are visible from the start.
+- Added two attached-foreground metatiles:
+  - solid hard-block foliage (foreground + solid)
+  - walkable foliage (foreground only)
+- Added an immutable MAP8 underlay restore path so bombs/fire clean back up to
+  arrows/foreground cells instead of generic floor.
+- Re-emits the MAP8 foreground overlay every frame via level-specific direct-color sprites.
+- Arrow bomb-redirection logic is still deferred; this pass is layout/restore/foreground only.

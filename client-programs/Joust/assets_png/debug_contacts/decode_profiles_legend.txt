@@ -1,0 +1,23 @@
+decode_profiles_contact layout
+==============================
+Rows: bird, pterry, rider, egg
+Columns repeat this 16-column block:
+  column 00: profile=pairs_msb orientation=normal reverse_pixels=0 yflip=0
+  column 01: profile=pairs_msb orientation=xrev reverse_pixels=1 yflip=0
+  column 02: profile=pairs_msb orientation=yflip reverse_pixels=0 yflip=1
+  column 03: profile=pairs_msb orientation=xyflip reverse_pixels=1 yflip=1
+  column 04: profile=pairs_lsb orientation=normal reverse_pixels=0 yflip=0
+  column 05: profile=pairs_lsb orientation=xrev reverse_pixels=1 yflip=0
+  column 06: profile=pairs_lsb orientation=yflip reverse_pixels=0 yflip=1
+  column 07: profile=pairs_lsb orientation=xyflip reverse_pixels=1 yflip=1
+  column 08: profile=planes_hi_lo orientation=normal reverse_pixels=0 yflip=0
+  column 09: profile=planes_hi_lo orientation=xrev reverse_pixels=1 yflip=0
+  column 10: profile=planes_hi_lo orientation=yflip reverse_pixels=0 yflip=1
+  column 11: profile=planes_hi_lo orientation=xyflip reverse_pixels=1 yflip=1
+  column 12: profile=planes_lo_hi orientation=normal reverse_pixels=0 yflip=0
+  column 13: profile=planes_lo_hi orientation=xrev reverse_pixels=1 yflip=0
+  column 14: profile=planes_lo_hi orientation=yflip reverse_pixels=0 yflip=1
+  column 15: profile=planes_lo_hi orientation=xyflip reverse_pixels=1 yflip=1
+
+Default source-sheet profile is pairs_msb/normal. Change with:
+  make rip-gfx GFX_DECODE_PROFILE=pairs_msb GFX_RIP_FLAGS='--reverse-pixels'

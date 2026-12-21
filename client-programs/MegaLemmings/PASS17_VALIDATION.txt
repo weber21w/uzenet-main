@@ -1,0 +1,30 @@
+MegaLemmings Pass 17 validation
+=========================
+
+Music source/runtime
+- 19 canonical SMF0 files under data/midi/: PASS
+- UZMU v1 appended after exact UZLP v6 level-pack end: PASS
+- generated STREAM bytes: 40,788
+- SONG_BUFFER_SIZE: 16 bytes (15 usable circular-buffer bytes)
+- maximum generated same-frame command burst: 11 bytes
+- producer-side S/E loop rollover simulation: PASS, no stalls
+- success/failure one-shot C2 padding simulation: PASS, no stalls
+
+Storage/timing architecture
+- shared DataFile mount/open/position for levels + music: PASS
+- music refill reuses existing 64-byte level I/O scratch: PASS (no second persistent transfer buffer)
+- normal music uses sequential read until another subsystem seeks: PASS by code path
+- Audio_FrameStart immediately follows waitDisplayBufferAvailable: PASS by inspection
+- no new per-scanline or SPI-RAM video work: PASS by diff
+- long level loads still use displayReserveSpi: PASS
+
+Regression
+- verify_level_pack.py: PASS (25 levels / 100 UZLP streams)
+- verify_music_pack.py: PASS (19 songs)
+- host/run_tests.sh: PASS
+- audio.c/datafile.c/levels.c strict target-side syntax with stubs: PASS
+
+Not available in this environment
+- final avr-gcc link / avr-size
+- CUzeBox audio audition
+- physical Uzebox SD latency / horizontal-line stability test

@@ -1,0 +1,19 @@
+MegaBomber pass285 - NONSTOP pushable softblocks
+================================================
+
+NONSTOP now includes its second stage gimmick: an intact softblock can be
+shoved exactly one 16x16 metatile by a player.
+
+Rules
+-----
+- The player must hit the block squarely; an 8-pixel corner graze keeps normal
+  corner-slide behavior.
+- Only the intact softblock frame is movable; a block already dissolving from
+  fire is not.
+- The destination 16x16 cell must be entirely floor and must not contain
+  another living bomber. Bombs/fire/powerups/hardblocks/softblocks all prevent
+  the push through their resident map tiles.
+- A block cannot be pushed off the arena edge.
+- On a successful push the block moves one full metatile and the player continues
+  into the vacated cell, so NONSTOP's slippery movement remains continuous.
+- Pass284's blocked-turn preflight treats a legal softblock push as a legal turn.

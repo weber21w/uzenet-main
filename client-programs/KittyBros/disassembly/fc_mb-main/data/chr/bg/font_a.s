@@ -1,0 +1,61 @@
+        .export chr_bg_font
+chr_bg_font:
+	.incbin	"../../chr_bg/tile_00.bin"
+	.incbin	"../../chr_bg/tile_01.bin"
+	.incbin	"../../chr_bg/tile_02.bin"
+	.incbin	"../../chr_bg/tile_03.bin"
+	.incbin	"../../chr_bg/tile_04.bin"
+	.incbin	"../../chr_bg/tile_05.bin"
+	.incbin	"../../chr_bg/tile_06.bin"
+	.incbin	"../../chr_bg/tile_07.bin"
+	.incbin	"../../chr_bg/tile_08.bin"
+	.incbin	"../../chr_bg/tile_09.bin"
+	.incbin	"../../chr_bg/tile_0A.bin"
+	.incbin	"../../chr_bg/tile_0B.bin"
+	.incbin	"../../chr_bg/tile_0C.bin"
+	.incbin	"../../chr_bg/tile_0D.bin"
+	.incbin	"../../chr_bg/tile_0E.bin"
+	.incbin	"../../chr_bg/tile_0F.bin"
+	.incbin	"../../chr_bg/tile_10.bin"
+	.incbin	"../../chr_bg/tile_11.bin"
+	.incbin	"../../chr_bg/tile_12.bin"
+	.incbin	"../../chr_bg/tile_13.bin"
+	.incbin	"../../chr_bg/tile_14.bin"
+	.incbin	"../../chr_bg/tile_15.bin"
+	.incbin	"../../chr_bg/tile_16.bin"
+	.incbin	"../../chr_bg/tile_17.bin"
+	.incbin	"../../chr_bg/tile_18.bin"
+	.incbin	"../../chr_bg/tile_19.bin"
+	.incbin	"../../chr_bg/tile_1A.bin"
+	.incbin	"../../chr_bg/tile_1B.bin"
+	.incbin	"../../chr_bg/tile_1C.bin"
+	.incbin	"../../chr_bg/tile_1D.bin"
+	.incbin	"../../chr_bg/tile_1E.bin"
+	.incbin	"../../chr_bg/tile_1F.bin"
+	.incbin	"../../chr_bg/tile_20.bin"
+	.incbin	"../../chr_bg/tile_21.bin"
+	.incbin	"../../chr_bg/tile_22.bin"
+	.incbin	"../../chr_bg/tile_23.bin"
+; ----------------
+	.export	chr_bg_blank
+chr_bg_blank:
+	.incbin	"../../chr_bg/tile_24.bin"
+; ----------------
+	.incbin	"../../chr_bg/tile_25.bin"
+	.incbin	"../../chr_bg/tile_26.bin"
+	.incbin	"../../chr_bg/tile_27.bin"
+; ----------------
+	.export	chr_bg_period_comma
+chr_bg_period_comma:
+	.incbin	"../../chr_bg/tile_28.bin"
+; ----------------------------------
+	.export	chr_bg_top
+chr_bg_top:
+	.incbin	"../../chr_bg/tile_29.bin"
+	.incbin	"../../chr_bg/tile_2A.bin"
+	.incbin	"../../chr_bg/tile_2B.bin"
+	.incbin	"../../chr_bg/tile_2C.bin"
+	.incbin	"../../chr_bg/tile_2D.bin"
+; ----------------------------------
+	.incbin	"../../chr_bg/tile_2E.bin"
+	.incbin	"../../chr_bg/tile_2F.bin"

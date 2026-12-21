@@ -1,0 +1,17 @@
+MegaBomber pass111 - Mode 3 HSync timing stub fix
+
+- Fixes the EX black-screen / bad-HSync regression introduced by the direct
+  scanline ADPCM conversion.
+- Mode 3 render_tile_line() requires update_sound_buffer_fast() to consume
+  24 callee cycles (27 including RCALL) while SYNC is low.
+- Pass109/110 accidentally reduced that timing-only compatibility entry point
+  to a bare RET (4 callee / 7 including RCALL), shortening the low pulse by
+  23 CPU cycles.
+- The scanline backend now supplies an exact 24-cycle timing-only body; no PCM
+  buffer or PCM read has been reintroduced.
+- Full 36 RAM tiles remain unchanged.
+- Legacy MBMAP0..14.UZE intermediates are deleted at the start of map builds
+  and by make clean.  Current families are MBRMAP* (MIDI) and MBXMAP* (EX).
+- Bare MBXMAPn.UZE files intentionally have no appended dependency payload;
+  use MGABMBEX.UZE for music/previews, or wrap a map UZE with MGBADPCM.DAT for
+  standalone dependency testing.

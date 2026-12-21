@@ -1,0 +1,32 @@
+MegaBomber pass 86 - IGLOO crash fix + TREETOPS separation
+
+IGLOO ARENA (MAP1)
+- Removed the pass81 per-pixel ForegroundMask compositor path from Mode3.
+  That path was unique to MAP1/2 and was the common regression introduced before
+  both stages began black-screening.
+- Kept the event-driven static igloo shell/underlay model, but foreground is now
+  much simpler: the ten authored partial fragments are direct-color overlay
+  sprites only when a player is near that specific 8x8 fragment or when a
+  bomb/fire/powerup temporarily occupies it. Idle igloos cost zero foreground
+  sprites.
+- Fully opaque roof fragments still use Mode3's inexpensive whole-component
+  occlusion, and thrown bombs retain the intentional front-layer bypass.
+- Removed the linked 80-byte MAP1 ForegroundMask table.
+
+TREETOPS (MAP2)
+- Removed all inherited IGLOO ARENA logic: no igloo shells, X/F/A collision,
+  underlay cache, thin ice, foreground mask, or thrown-bomb igloo special case.
+- Removed the copied 44-tile igloo/ice special bank from the editable MAP2 source
+  and build. MAP2 now compiles only its 139 standard tiles plus shared powerups.
+- Removed the ten copied igloo special sprites/masks and stale special metasprite
+  frames. TREETOPS is intentionally plain for now; its own foreground can be
+  added later without sharing MAP1 behavior.
+
+Validation
+- validate_map12_igloo.py now validates MAP1 only and explicitly rejects igloo/
+  ice assets or compile guards in MAP2.
+- All gameplay/map validators pass.
+- check_graphics_sources.py passes after a full PNG-backed rebuild.
+- MAP1 and MAP2 make -n single paths resolve.
+- avr-gcc is unavailable here, so final AVR link/size and hardware/Cuzebox run
+  still need verification on the normal toolchain.

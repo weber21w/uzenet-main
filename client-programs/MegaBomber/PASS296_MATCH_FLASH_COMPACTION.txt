@@ -1,0 +1,51 @@
+MegaBomber pass296 - match ceremony child-ROM flash compaction
+==============================================================
+
+Trigger
+-------
+The user's real avr-gcc MAP2 ADPCM4 build of pass295 linked to 62,304 bytes,
+864 bytes above the fixed 61,440-byte UZE program budget. MAP1 still fit at
+60,470 bytes and SRAM was 3,765 bytes, so this is a flash-only recovery pass.
+
+Changes
+-------
+1. Keep the pass294/295 match-victory behavior:
+   - sequential earned-trophy hops
+   - MATCH WIN label
+   - dedicated looping 10b-derived winner theme
+   - one-shot applause
+   - fireworks continue until a player presses START
+   - no automatic match-result timeout
+
+2. Compact the firework renderer:
+   - three generated raster firework phases are replaced by one reusable X/star
+     RAM glyph in the same phase-local scratch area.
+   - each burst flashes that sparkle at one of four positions and reuses the
+     existing explosion SFX.
+   - the former paired three-frame firework helper is removed.
+   - applause gets the first 90 frames; then a burst repeats every 90 frames.
+
+3. Replace the u16 result lifetime/modulo check with one u8 90-frame countdown.
+   This preserves indefinite celebration without pulling modulo code into the
+   nearly-full child ROM.
+
+4. Mark five cold result-screen helpers noinline/noclone. avr-gcc LTO had enough
+   constant call sites to clone/inflate these routines. They are GUI-only, so
+   forcing one shared body does not affect gameplay/render timing or scanline
+   assembly. No new persistent SRAM is allocated.
+
+Size proxy
+----------
+The available AVR clang -Os source proxy (MAP2, same feature defines) reports:
+  pass295 main.c + previewstream.c: 66,278 bytes of text/RO sections
+  pass296 main.c + previewstream.c: 65,177 bytes
+  proxy reduction:                  1,101 bytes
+
+This proxy is not the authoritative avr-gcc/LTO link, but the reduction exceeds
+the reported 864-byte deficit with some margin. The user's normal avr-gcc 5.4
+bundle build remains the final size check.
+
+Validation
+----------
+Pass296 adds validate_pass296_match_flash_compaction.py and updates pass294/295
+regression checks for the intentionally compact firework implementation.

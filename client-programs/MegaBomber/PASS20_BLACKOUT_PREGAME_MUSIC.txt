@@ -1,0 +1,51 @@
+MegaBomber pass20 - startup blackout + pregame music handoff
+
+Video
+-----
+- The bundled kernel now initializes DDRC=0 instead of DDRC=0xff.
+- The video DAC therefore stays black from the first application initialization
+  through SPI-resume detection, BootLib filesystem setup, SPI-RAM self-test,
+  MUSIC/PREVIEW/TROPHY caching, and resumed level construction.
+- Normal cold boot still uses EngineInit()'s existing FadeIn().
+- Cross-ROM resume remains black until STARTMATCH has loaded the arena and the
+  existing STARTMATCH FadeIn() begins.
+- This is earlier than the pass19 resume-only DDRC write and removes the window
+  where uninitialized VRAM could be visible during startup asset loading.
+
+Music flow
+----------
+- MUSIC.DAT is now a multi-song external stream:
+    PREGAME at offset 0, non-looping
+    STAGE at generated STAGE_SONG_OFFSET, existing stage bytes preserved exactly
+- tools/build_music.py generates data/MUSIC.DAT and data/music_stream.inc from
+  data/STAGE.DAT plus the compact pregame arrangement.
+- The pregame cue is a small 4-channel synth arrangement based on the supplied
+  "05 Ready for Battle.flac" reference. It ends with MIDI end-of-track and has
+  no S/E loop markers.
+- Choosing a level now stops the current menu/stage loop, plays the pregame cue
+  to completion while the selected preview remains visible, then fades out.
+- A different map then Bootld_Request()s its MBMAPn.UZE; the destination uses
+  the pass19 SPI-RAM resume record and goes directly to gameplay.
+- The stage theme starts from the beginning in StartMatch(), after the selected
+  level has been loaded. Same-map and cross-ROM paths use the same sequence.
+- If a cross-ROM request fails, map select restores the looping stage/menu music.
+
+Storage
+-------
+- Existing stage sequence: 5318 bytes, preserved byte-for-byte in data/STAGE.DAT.
+- Pregame sequence: 552 bytes.
+- Combined MUSIC.DAT: 5870 bytes.
+- This remains below PREVIEW_SPI_BASE 0x2000 (8192), so the SPI-RAM layout does
+  not overlap the preview cache.
+
+Validation
+----------
+- Generated offsets/lengths agree with MUSIC.DAT.
+- MUSIC.DAT[STAGE_SONG_OFFSET:] exactly equals STAGE.DAT.
+- Pregame parser reaches end-of-track at frame 270 and contains no loop marker.
+- Existing stage parser still contains its S/E loop markers and 1330 events.
+- main.c passes host syntax checks for MAP=0,1,2,3 with the project feature flags.
+- uzeboxSoundEngine.c and musicstream.c pass host syntax checks; only the usual
+  host-pointer-width warnings occur in sound-engine PROGMEM pointer casts.
+- Default Makefile dry-run still builds MBMAP0.UZE through MBMAP3.UZE and all
+  shared SD assets.

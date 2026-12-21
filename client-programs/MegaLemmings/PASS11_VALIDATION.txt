@@ -1,0 +1,22 @@
+MegaLemmings Pass 11 validation
+========================
+
+Completed in this environment:
+- UZLP v5 pack rebuilt from supplied Lix tree: 25 curated levels
+- all 100 compressed streams decode to exact raw sizes
+- BEHIND YOU tagged as Lix EXPLODER2/fling-ploder
+- Low Clearance tagged as non-flinging imploder
+- five-second bomber fuse
+- radius-11 steel-aware fling crater / radius-9 imploder crater
+- nearby lemming enters ballistic FLINGER state
+- FLINGER reuses existing LemState work/fallSpeed bytes (no per-lemming SRAM growth)
+- multiple hatches and exits decoded; Backslash verifies 2 hatches + 2 exits
+- multi-hatch release alternates entrances
+- four crowd color variants render distinctly
+- existing water/fire, steel, terrain edit, preview, HUD, mouse and pause tests pass
+- host build uses -Wall -Wextra -Werror
+
+Not completed here:
+- final avr-gcc link against the user's Uzebox tree
+- CUzeBox/hardware timing test
+- full human playthrough proof for every curated level

@@ -1,0 +1,86 @@
+MegaLemmings Pass 63 - solution-proof compatibility
+====================================================
+
+Verified proof baseline
+-----------------------
+- Embedded WATCH proofs: 38 (Pass 62: 37)
+- New verified level: 417, "One is still not Enough!"
+- Source replay offset: -70
+- Result: 15/16 saved, required 15
+- Replay events:
+    460 ASSIGN=BLOCKER 15
+    524 ASSIGN_RIGHT=DIGGER 14
+    583 ASSIGN_RIGHT=PLATFORMER 14
+    804 NUKE 0
+- UZRS payload: 1180 bytes
+- Largest proof stream: 108/808 bytes
+
+Pass 63 retained physics changes
+--------------------------------
+1. Platformer -> Exit transition
+   Lix processes goal encounters after the current job. Mega now permits the
+   replay-proven Platformer case to save directly without first becoming a
+   Walker. This is the change that unlocks level 417 (14/16 -> 15/16).
+
+2. Miner no-op deletion continuation
+   A frame-2 Miner swing no longer stops merely because the downsampled mask
+   changed zero resident pixels. Steel still turns/stops the Miner; otherwise
+   anti-shock/ground logic decides whether mining continues.
+
+3. Digger three-point support
+   Digger support is tested at resident x-1, x, x+1, the half-scale projection
+   of Lix's source x-2, x, x+2 support test, both before and after a stroke.
+
+4. Batter support and hit-zone fidelity
+   Unsupported Batters fall before swinging. The normal hit rectangle and the
+   special larger Blocker rectangle use the half-scale projection of current
+   Lix geometry.
+
+Regression/performance validation
+---------------------------------
+./host/run_tests.sh: PASS
+- All 38 WATCH proofs played to completion.
+- 60 fallers: 32 solid-tile reads.
+- Platformer: 5 solid-tile reads through tick 9; 9 through tick 26.
+- LemState remains 10 bytes.
+- 469 solo levels remain present.
+- Zero gameplay SD reads remains enforced by the host suite.
+
+python3 tools/verify_solution_pack.py default/MEGALEMM.DAT: PASS
+- UZRS v1: 38 WATCH levels, payload 1180 bytes, max 108/808.
+
+Rejected Pass 63 experiments
+----------------------------
+The following were tested and reverted because they regress the verified proof
+corpus or reduce measured compatibility. They are intentionally NOT in this
+package:
+- Full source-space busy-worker exit projection: over-triggered an existing
+  downsampled exit footprint.
+- Naive resident diagonal/Bresenham Flinger motion: regressed verified level
+  266 (Lixes in Arms).
+- Source-step projected Flinger path with a Y half-pixel phase: also regressed
+  level 266.
+- Exact/current-Lix Exploder radial fling formula and center: regressed verified
+  level 118 and reduced Safety Nets from its current best.
+- Digger 13-phyu post-stroke interval: source-timing-correct in isolation but
+  regressed verified level 418 under the resident timing calibration.
+- Deferred solo Batter ordering + full post-hit animation: all 38 proofs passed,
+  but the Batter-only diagnostic "Things can only get Batter" fell from the
+  sequential baseline best of 6/10 to 2/10. Deferred ordering with immediate
+  release scored 5/10, so neither version was retained.
+
+Diagnostics retained for future passes
+---------------------------------------
+- Things can only get Batter (111): Batter-only; sequential baseline best 6/10.
+- Safety Nets (168): accepted replay, current best 8/16 (requires 15).
+- Bumpy Humps (408): accepted replay, current best 29/60.
+- Donkey Maneuver (45): Digger + two Cubers; accepted replay, best 5 saved.
+- Circular Saw Conundrum (53): Miner/Batter/Exploder2/Miner; accepted replay,
+  best 1 saved in the current family of tests.
+
+AVR build note
+--------------
+As with Pass 62, the standalone archive does not contain the Uzebox kernel tree
+expected by default/Makefile (../../../kernel/uzeboxVideoEngineCore.s). Host
+validation is complete; an AVR make should be run after placing this directory
+under the normal uzebox/demos/ tree.

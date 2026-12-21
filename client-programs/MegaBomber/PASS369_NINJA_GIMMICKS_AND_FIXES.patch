@@ -1,0 +1,836 @@
+diff --git a/bot.h b/bot.h
+index a37d7fc..02d4ed2 100755
+--- a/bot.h
++++ b/bot.h
+@@ -1095,6 +1095,42 @@ static void BotGhostTick(u8 p){
+ 
+ /* Cheap every-frame boundary gate.  It never runs a search.  The expensive
+  * planner is serviced below on exactly two fixed player slots per frame. */
++#if MAP == 8
++/* PASS369: FUNGII JUMP CPUs use the X hop.  A hop arcs one metatile at a time
++ * in the facing direction and only lands on the first non-solid cell, exactly
++ * like Map8HopTryStart()/Map8HopTick().  The CPU hops when
++ *   - it is standing in danger and has no usable walking escape, or
++ *   - occasionally, to clear an obstacle (soft block, wall or bomb) when the
++ *     landing cell is safe.  Landing cells must be walkable and danger-free. */
++static bool BotHopLand(u8 *cx,u8 *cy,u8 dir,bool *over){
++   u8 nx,ny,x=*cx,y=*cy;
++   *over=false;
++   for(u8 n=0;n<16;n++){
++      if(!BotStep(x,y,dir,&nx,&ny)) return false;
++      x=nx; y=ny;
++      if(BotCellFlags(x,y)&BOT_CELL_WALKABLE){ *cx=x; *cy=y; return true; }
++      *over=true;
++   }
++   return false;
++}
++
++static bool BotTryHop(u8 p,u8 pcx,u8 pcy,bool escape){
++   u8 start=(u8)(prand()&3U);
++   for(u8 k=0;k<4;k++){
++      u8 d=(u8)((start+k)&3U);
++      u8 lx=pcx, ly=pcy;
++      bool over;
++      if(!BotHopLand(&lx,&ly,d,&over)) continue;
++      if(!escape && !over) continue;        /* opportunistic hops clear something */
++      if(BotDangerAt(lx,ly)) continue;
++      padstate[p]=(u16)(BotDirButton(d)|BTN_X);
++      BotResetPlanner(p);
++      return true;
++   }
++   return false;
++}
++#endif
++
+ static void BotBoundaryApply(u8 p){
+    u8 here;
+    u16 out;
+@@ -1134,6 +1170,17 @@ static void BotBoundaryApply(u8 p){
+       if(here==bot_origin[p]){
+          u8 dir=BotStateDir(p);
+          if(bot_best[p]==-127 && BotGloveDir(p)==BOT_AUX_GLOVE_NONE){
++#if MAP == 8
++            {
++               u8 hx=(u8)((mb_pl[p].x-ARENA_START_X)>>1);
++               u8 hy=(u8)((mb_pl[p].y-ARENA_START_Y)>>1);
++               /* No walking plan: hop out of danger, or sometimes hop out of
++                  a boxed-in pocket. */
++               if((BotDangerAt(hx,hy) || !(prand()&3U)) &&
++                  BotTryHop(p,hx,hy,BotDangerAt(hx,hy)))
++                  return;
++            }
++#endif
+             padstate[p]=0;
+             BotResetPlanner(p);
+             return;
+@@ -1170,6 +1217,10 @@ static void BotBoundaryApply(u8 p){
+             /* A four-root plan is several frames old at commit time. Recheck
+                actual fire/solid occupancy for every CPU slot before emitting
+                the direction; the later two-slot service pass may not see p. */
++#if MAP == 8
++            if(BotDangerAt(pcx,pcy) && BotTryHop(p,pcx,pcy,true))
++               return;
++#endif
+             padstate[p]=0;
+             BotResetPlanner(p);
+             return;
+@@ -1248,6 +1299,14 @@ static void BotBoundaryApply(u8 p){
+             BotResetPlanner(p);
+             return;
+          }
++#if MAP == 8
++         /* Occasional obstacle hop instead of waiting or walking the long way
++            round; never in place of a powerup grab or a planned bomb. */
++         if(!power_route && !bomb && !glove && !kicking &&
++            !(prand()&((bot_best[p]==BOT_ROUTE_WAIT_SCORE)?3U:15U)) &&
++            BotTryHop(p,pcx,pcy,false))
++            return;
++#endif
+          if(bot_best[p]==BOT_ROUTE_WAIT_SCORE && kx==BOT_DIR_NONE){
+             padstate[p]=0;
+             BotResetPlanner(p);
+diff --git a/data/graphics/map3/map.inc b/data/graphics/map3/map.inc
+index ee1242d..eb94e35 100755
+--- a/data/graphics/map3/map.inc
++++ b/data/graphics/map3/map.inc
+@@ -3,26 +3,28 @@
+ #define W 32
+ #define P 254
+ #define Q TRAPDOOR_CLOSED_START
+-#define T NINJA_TRAMPOLINE_START
++#define T TRAMPOLINE_START
+ 
+ #define FLOOR F
+ #define BARRIER B
+ #define WALL W
+ #define PLAYERSTART P
+ 
+-/* NINJA HOUSE: maximum-softblock template.  The stage is intentionally kept
+-   foreground-free, with four symmetric trapdoors and a center trampoline.
+-   Round setup uses the shared max-template -> random-removal pass. */
++/* NINJA HOUSE: maximum-softblock template with a centre trampoline (T, on
++   the old centre hard block) and four 2-frame trapdoors (Q) at metatiles
++   (4,2) (10,2) (4,8) (10,8).  The stage is intentionally kept
++   lightweight: no TREE TOPS foreground compositor or tree collision state is
++   retained.  Round setup uses the shared max-template -> random-removal pass. */
+ const char GameMaps[] PROGMEM = {
+ F,P,F,B,B,B,B,B,B,B,B,B,F,P,F,
+ F,W,B,W,B,W,B,W,B,W,B,W,B,W,F,
+-B,B,Q,B,B,B,B,B,B,B,B,B,Q,B,B,
++B,B,B,B,Q,B,B,B,B,B,Q,B,B,B,B,
+ B,W,B,W,B,W,B,W,B,W,B,W,B,W,B,
+ B,B,B,B,B,B,F,F,F,B,B,B,B,B,B,
+-B,W,B,W,B,W,F,T,F,W,B,W,B,W,B,
++B,W,B,W,B,W,B,T,B,W,B,W,B,W,B,
+ B,B,B,B,B,B,F,F,F,B,B,B,B,B,B,
+ B,W,B,W,B,W,B,W,B,W,B,W,B,W,B,
+-B,B,Q,B,B,B,B,B,B,B,B,B,Q,B,B,
++B,B,B,B,Q,B,B,B,B,B,Q,B,B,B,B,
+ F,W,B,W,B,W,B,W,B,W,B,W,B,W,F,
+ F,P,F,B,B,B,B,B,B,B,B,B,F,P,F,
+ };
+diff --git a/data/graphics/map3/specialtiles.inc b/data/graphics/map3/specialtiles.inc
+index 390fedd..b98401c 100755
+--- a/data/graphics/map3/specialtiles.inc
++++ b/data/graphics/map3/specialtiles.inc
+@@ -10,6 +10,17 @@
+ ///////////////////////////////////////////////////
+ /* tile 0 */
+ 
++  0x63,0x63,0x63,0x6C,0x63,0x00,0x00,0x00,
++  0x1A,0x1A,0x1A,0x00,0x48,0xE1,0xEB,0xEB,
++  0x63,0x5A,0x50,0xE1,0xD9,0x4B,0x4B,0x4B,
++  0x1A,0x91,0xE1,0xDA,0x53,0x9E,0x9E,0x9E,
++  0x5A,0x91,0xDA,0x54,0xE7,0xE7,0xE7,0xE7,
++  0x91,0xDA,0x54,0x9E,0xE7,0xE7,0xE7,0xE7,
++  0x9A,0xE3,0x54,0x9E,0xE7,0xE7,0xE7,0xE7,
++  0x9A,0xE3,0x54,0x9E,0xE7,0xE7,0xE7,0xE7,
++
++/* tile 1 */
++
+   0x00,0x00,0x00,0x6C,0x63,0x63,0x63,0x1A,
+   0xEB,0xEB,0xE1,0x48,0x11,0x6C,0x6C,0x63,
+   0x4B,0x4B,0x4B,0xD9,0xD9,0x00,0x63,0x1A,
+@@ -19,7 +30,7 @@
+   0xE7,0xE7,0xE7,0xE7,0x9E,0x4B,0xEB,0x00,
+   0xE7,0xE7,0xE7,0xE7,0x9E,0x4B,0xEB,0x00,
+ 
+-/* tile 1 */
++/* tile 2 */
+ 
+   0x9A,0xE3,0x54,0x9E,0xE7,0xE7,0xE7,0xE7,
+   0x9A,0xE3,0x54,0x9E,0xE7,0xE7,0xE7,0xE7,
+@@ -30,7 +41,7 @@
+   0x91,0xD9,0x00,0x00,0x00,0x00,0x00,0x00,
+   0x1A,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+ 
+-/* tile 2 */
++/* tile 3 */
+ 
+   0xE7,0xE7,0xE7,0xE7,0x9E,0x4B,0xEB,0x00,
+   0xE7,0xE7,0xE7,0xE7,0x9E,0x4B,0xEB,0x00,
+@@ -41,17 +52,6 @@
+   0x00,0x00,0x00,0x00,0x00,0x00,0xE1,0x00,
+   0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x63,
+ 
+-/* tile 3 */
+-
+-  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+-  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+-  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+-  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+-  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+-  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+-  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+-  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+-
+ /* tile 4 */
+ 
+   0x01,0x01,0x01,0x01,0x01,0x01,0x01,0x01,
+diff --git a/data/graphics/map3/tileoffsets.inc b/data/graphics/map3/tileoffsets.inc
+index 8ef4d4a..602c35d 100755
+--- a/data/graphics/map3/tileoffsets.inc
++++ b/data/graphics/map3/tileoffsets.inc
+@@ -23,13 +23,17 @@
+ #define POWERUP_END POWERUP_START+19
+ #define NUM_STANDARD_TILES POWERUP_END
+ 
++/* Trampoline (1 frame) + 2-frame trapdoor from source slots 143..146 and
++   148..155 (slot 147 is an unused black alignment tile). */
+ #define NUM_SPECIAL_TILES 12
+ #define SPECIAL_START POWERUP_END+1
+-#define SPECIAL_END SPECIAL_START+11
+-#define NINJA_TRAMPOLINE_START (SPECIAL_START+0)
++#define SPECIAL_END SPECIAL_START+NUM_SPECIAL_TILES-1
++#define TRAMPOLINE_START      (SPECIAL_START+0)
+ #define TRAPDOOR_CLOSED_START (SPECIAL_START+4)
+-#define TRAPDOOR_OPEN1_START (SPECIAL_START+8)
+-#define TRAPDOOR_OPEN2_START TRAPDOOR_OPEN1_START
++#define TRAPDOOR_OPEN1_START  (SPECIAL_START+8)
++/* Only two door frames: the TRAPDOOR state machine's second open frame
++   reuses the single open frame. */
++#define TRAPDOOR_OPEN2_START  TRAPDOOR_OPEN1_START
+ #define SPECIAL_SOLID_START 255
+ #define SPECIAL_SOLID_END 254
+ #define SPECIAL_FOREGROUND_START 255
+diff --git a/functiondefs.h b/functiondefs.h
+index 5899182..e7260bd 100755
+--- a/functiondefs.h
++++ b/functiondefs.h
+@@ -92,13 +92,17 @@ void ThrowBomb(u8 sx, u8 sy, u8 dir, u8 mag, u8 b);
+ #if MAP == 4
+ void MinecartReset(void);
+ #endif
+-#if MAP == 3 || MAP == 8
++#if MAP == 8
+ void Map8HopReset(void);
+ bool Map8HopActive(u8 p);
+ bool Map8HopTryStart(u8 p);
+ void Map8HopTick(u8 p);
+ void Map8HopRender(u8 p);
+ #endif
++#if MAP == 3
++bool NinjaTrampActive(u8 p);
++void NinjaTrampRender(u8 p);
++#endif
+ 
+ #if MAP == 15
+ bool Map15FallActive(u8 p);
+diff --git a/gui.h b/gui.h
+index b260c4c..6761963 100755
+--- a/gui.h
++++ b/gui.h
+@@ -1102,7 +1102,9 @@ void InGameMenu(){//This is running with the gamefield drawn...
+       ram_tiles[((u16)PAUSE_BLANK_RAM_TILE<<6)+i]=0;
+    LoadPauseFrameToRam();
+ 
+-   DrawMenuRaw(10,10,9,5,PAUSE_FRAME_RAM_FIRST,PAUSE_BLANK_RAM_TILE);
++   /* PASS369: no "PAUSED" title row; the frame hugs CONTINUE/QUIT (rows
++      12/13, unchanged). Rows 10..15 are still saved/restored above. */
++   DrawMenuRaw(10,11,9,3,PAUSE_FRAME_RAM_FIRST,PAUSE_BLANK_RAM_TILE);
+    WaitVsync(1);
+ 
+    blip=2;
+diff --git a/input.h b/input.h
+index 27873f7..310ee71 100755
+--- a/input.h
++++ b/input.h
+@@ -245,7 +245,7 @@ void Input(){
+ #elif MAP == 17
+       if(NonstopTunnelPlayerActive(i))
+          continue;
+-#elif MAP == 3 || MAP == 8
++#elif MAP == 8
+       /* FUNGII JUMP owns movement while a hop is airborne.  Controller input
+          was already sampled above, so START remains responsive during the arc. */
+       if(Map8HopActive(i))
+diff --git a/logic.h b/logic.h
+index 0c80dd0..514c02d 100755
+--- a/logic.h
++++ b/logic.h
+@@ -1119,7 +1119,7 @@ static bool Map4SandManStep(bool outward){
+ }
+ #endif
+ 
+-#if MAP == 3 || MAP == 7
++#if MAP == 7 || MAP == 3
+ /* TRAPDOOR uses four fixed walkable 2x2 portals at the same arena anchors as
+    Sand Man. The supplied source has exactly three door frames: closed, open A,
+    and open B. The first four source-side frames add a tiny direct-color swoop
+@@ -1143,11 +1143,14 @@ static bool Map4SandManStep(bool outward){
+ #define MAP6_TRAP_FRAME_OPEN1           1
+ #define MAP6_TRAP_FRAME_OPEN2           2
+ 
+-/* Four trapdoors on a 2x2 grid of gameplay cells (see Map6TrapIndexAt). */
+-#define MAP6_TRAP_CX0 2
++/* Four trapdoors on a 2x2 grid of gameplay cells (see Map6TrapIndexAt).
++   PASS369: NINJA HOUSE (MAP 3) reuses this state machine with its own
++   anchors and a 2-frame (closed/open) door. */
+ #if MAP == 3
+-#define MAP6_TRAP_CX1 12
++#define MAP6_TRAP_CX0 4
++#define MAP6_TRAP_CX1 10
+ #else
++#define MAP6_TRAP_CX0 2
+ #define MAP6_TRAP_CX1 10
+ #endif
+ #define MAP6_TRAP_CY0 2
+@@ -1227,10 +1230,10 @@ static inline bool Map6TrapContains(u8 x,u8 y){
+ 
+ static inline u8 Map6TrapFrameBase(u8 frame){
+ #if MAP == 3
+-   /* NINJA HOUSE supplies closed/open artwork, not three door frames. */
+-   if(frame) frame=1;
+-#endif
++   return frame?TRAPDOOR_OPEN1_START:TRAPDOOR_CLOSED_START;
++#else
+    return (u8)(TRAPDOOR_CLOSED_START+(frame<<2));
++#endif
+ }
+ 
+ static inline u8 Map6TrapFloorSubTile(u8 x,u8 y){
+@@ -1256,17 +1259,22 @@ static void Map6TrapDrawFrame(u8 idx,u8 frame){
+    }
+ }
+ 
++#if MAP == 3
++#define NINJA_TRAMP_X (ARENA_START_X+(7<<1))
++#define NINJA_TRAMP_Y (ARENA_START_Y+(5<<1))
++static inline bool NinjaTrampContains(u8 x,u8 y){
++   return (u8)(x-NINJA_TRAMP_X)<2U && (u8)(y-NINJA_TRAMP_Y)<2U;
++}
++#endif
++
+ static inline u8 Map6TrapUnderSubTile(u8 x,u8 y){
+    s8 si=Map6TrapIndexForSubTile(x,y);
+-   if(si<0){
+ #if MAP == 3
+-      if((u8)(x-(ARENA_START_X+14))<2U &&
+-         (u8)(y-(ARENA_START_Y+10))<2U)
+-         return NINJA_TRAMPOLINE_START+(x-(ARENA_START_X+14))+
+-                ((y-(ARENA_START_Y+10))<<1);
++   if(NinjaTrampContains(x,y))
++      return (u8)(TRAMPOLINE_START+(x-NINJA_TRAMP_X)+((y-NINJA_TRAMP_Y)<<1));
+ #endif
++   if(si<0)
+       return Map6TrapFloorSubTile(x,y);
+-   }
+    u8 i=(u8)si;
+    u8 px=Map6TrapCoordX(i), py=Map6TrapCoordY(i);
+    return (u8)(Map6TrapFrameBase(trapdoor_frame[i])+(x-px)+((y-py)<<1));
+@@ -1378,6 +1386,117 @@ static bool Map6TrapTickPlayer(u8 p){
+    mb_pl[p].ftime=0;
+    return true;
+ }
++
++#if MAP == 3
++/* NINJA HOUSE trampoline (PASS369).  Stepping onto the centre pad launches
++   the bomber straight up off the screen; they come down on a random open
++   floor metatile.  While airborne x/y hold the 255 sentinel exactly like the
++   trapdoor/fungus-hop travellers, so collision, fire and AI ignore them. */
++#define NINJA_TRAMP_UP_FRAMES   24U
++#define NINJA_TRAMP_TOTAL_FRAMES 48U
++static u8 tramp_mask, tramp_lock;
++static u8 tramp_t[MAX_PLAYERS], tramp_dx[MAX_PLAYERS], tramp_dy[MAX_PLAYERS];
++
++bool NinjaTrampActive(u8 p){ return (tramp_mask&(1u<<p))!=0; }
++
++static void NinjaTrampReset(void){ tramp_mask=0; tramp_lock=0; }
++
++static bool NinjaTrampCellFree(u8 x,u8 y,u8 p){
++   if(NinjaTrampContains(x,y) || Map6TrapContains(x,y))
++      return false;
++   if(GetMapTile(x,y)>FLOOR_END || GetMapTile(x+1,y)>FLOOR_END ||
++      GetMapTile(x,y+1)>FLOOR_END || GetMapTile(x+1,y+1)>FLOOR_END)
++      return false;
++   for(u8 q=0;q<MAX_PLAYERS;q++){
++      if(q==p) continue;
++      if(NinjaTrampActive(q) && tramp_t[q]>=NINJA_TRAMP_UP_FRAMES &&
++         tramp_dx[q]==x && tramp_dy[q]==y)
++         return false;
++      if(mb_pl[q].x==255 || mb_pl[q].state==DYING || (mb_pl[q].attrb2&GHOST))
++         continue;
++      if(MbU8Diff(mb_pl[q].x,x)<2 && MbU8Diff(mb_pl[q].y,y)<2)
++         return false;
++   }
++   return true;
++}
++
++static void NinjaTrampPickDest(u8 p){
++   u8 n=(u8)(prand()%(ARENA_W*ARENA_H));
++   for(u8 k=0;k<ARENA_W*ARENA_H;k++){
++      u8 cx=(u8)(n%ARENA_W), cy=(u8)(n/ARENA_W);
++      u8 x=(u8)(ARENA_START_X+(cx<<1)), y=(u8)(ARENA_START_Y+(cy<<1));
++      if(NinjaTrampCellFree(x,y,p)){ tramp_dx[p]=x; tramp_dy[p]=y; return; }
++      if(++n>=ARENA_W*ARENA_H) n=0;
++   }
++   /* Nowhere open: come back down on the pad itself. */
++   tramp_dx[p]=NINJA_TRAMP_X;
++   tramp_dy[p]=NINJA_TRAMP_Y;
++}
++
++static void NinjaTrampStart(u8 p){
++   tramp_mask|=(u8)(1u<<p);
++   tramp_lock|=(u8)(1u<<p);
++   tramp_t[p]=0;
++   tramp_dx[p]=NINJA_TRAMP_X;
++   tramp_dy[p]=NINJA_TRAMP_Y;
++   mb_pl[p].offset=0;
++   mb_pl[p].frame=0;
++   mb_pl[p].ftime=0;
++   mb_pl[p].x=255;
++   mb_pl[p].y=255;
++   EX_SFX(MB_SFX_JUMP);
++}
++
++static void NinjaTrampTick(u8 p){
++   u8 t=++tramp_t[p];
++   if(t==NINJA_TRAMP_UP_FRAMES){
++      NinjaTrampPickDest(p);
++      return;
++   }
++   if(t<NINJA_TRAMP_TOTAL_FRAMES)
++      return;
++   /* Re-validate: a bomb may have been planted on the chosen cell. */
++   if(!NinjaTrampCellFree(tramp_dx[p],tramp_dy[p],p))
++      NinjaTrampPickDest(p);
++   tramp_mask&=(u8)~(1u<<p);
++   mb_pl[p].x=tramp_dx[p];
++   mb_pl[p].y=tramp_dy[p];
++   mb_pl[p].offset=0;
++   mb_pl[p].state=DOWN;
++   mb_pl[p].frame=0;
++   mb_pl[p].ftime=0;
++#ifdef MEGABOMBER_ADPCM
++   MbAdpcmTriggerSfx(MB_SFX_BOUNCE,255,true);
++#else
++   TriggerFx(HIT_FLOOR_FX,255,true);
++#endif
++}
++
++void NinjaTrampRender(u8 p){
++   u8 t=tramp_t[p];
++   s16 x,y;
++   if(t<NINJA_TRAMP_UP_FRAMES){
++      x=(s16)NINJA_TRAMP_X<<3;
++      y=((s16)NINJA_TRAMP_Y<<3)-8-(s16)((u16)t*(u16)(t+8)>>2);
++   }else{
++      u8 r=(u8)(NINJA_TRAMP_TOTAL_FRAMES-t);
++      x=(s16)tramp_dx[p]<<3;
++      y=((s16)tramp_dy[p]<<3)-8-(s16)((u16)r*(u16)(r+8)>>2);
++   }
++   if(y < -24)
++      return;
++   u8 before=spritecount;
++   DrawSpriteTile((u8)x,(u8)y,THROWSTARTFRAME+DIR_FRAME_INDEX(DOWN),
++                  p*BOMBER_PALLET_ENTRIES,0,0);
++   if(y<0){
++      u8 out=before;
++      for(u8 si=before;si<spritecount;si++)
++         if(sprites[si].y < (SCREEN_TILES_V*8U))
++            sprites[out++]=sprites[si];
++      spritecount=out;
++   }
++}
++#endif
+ #endif
+ #if MAP == 26
+ /* ANCIENT CASTLE trapdoors deliberately use a much slower source cycle than
+@@ -2480,6 +2599,9 @@ static bool Map13ConveyorBombStepHitsPlayer(u8 b){
+ #define MAP15_FALL_STAR_FRAMES  8U
+ #define MAP15_FALL_TOTAL_FRAMES (MAP15_FALL_SLIDE_FRAMES+MAP15_FALL_SMALL_FRAMES+MAP15_FALL_STAR_FRAMES)
+ #define MAP15_PUNCH_FRAMES      8U
++/* PASS369: after the 8-frame punch pose the puncher stays locked (standing,
++   no move/bomb/punch) for another 22 frames: 30 frames = 0.5 s per punch. */
++#define MAP15_PUNCH_RECOVER_FRAMES 22U
+ 
+ bool Map15FallActive(u8 p){ return (mb_pl[p].attrb&FALLING)!=0; }
+ 
+@@ -2539,7 +2661,7 @@ bool Map15TryPunch(u8 p){
+    mb_pl[p].frame=0;
+    mb_pl[p].ftime=0;
+    mb_pl[p].anim=3;
+-   mb_pl[p].anim_timer=MAP15_PUNCH_FRAMES;
++   mb_pl[p].anim_timer=MAP15_PUNCH_FRAMES+MAP15_PUNCH_RECOVER_FRAMES;
+ 
+    for(u8 v=0;v<MAX_PLAYERS;v++){
+       if(v==p || mb_pl[v].x==255 || mb_pl[v].state==DYING ||
+@@ -2803,11 +2925,11 @@ void ZeroState(){
+       sand_portal_draw_y[i]=0;
+       sand_portal_dir0[i]=0;
+    }
+-#elif MAP == 3 || MAP == 7
+-   trapdoor_lock=0;
++#elif MAP == 7 || MAP == 3
+ #if MAP == 3
+-   Map8HopReset();
++   NinjaTrampReset();
+ #endif
++   trapdoor_lock=0;
+    for(u8 i=0;i<MAP6_TRAP_COUNT;i++)
+       trapdoor_frame[i]=MAP6_TRAP_FRAME_CLOSED;
+    for(u8 i=0;i<MAX_PLAYERS;i++){
+@@ -3034,7 +3156,7 @@ void LoadLevel(){
+       first; only then do we randomly remove softblocks.  Trap destinations
+       therefore reserve one guaranteed escape before random openings rather
+       than performing a second ad-hoc clearing pass afterwards. */
+-#if MAP == 3 || MAP == 7
++#if MAP == 7 || MAP == 3
+    for(u8 i=0;i<MAP6_TRAP_COUNT;i++)
+       Map6TrapEnsureEscape(i);
+ #elif MAP == 26
+@@ -3116,6 +3238,15 @@ void LoadLevel(){
+    Map10DrawRingStatic();
+ #elif MAP == 12
+    Map11DrawVisibleRoad();
++   /* PASS369: a ring of extra-bomb powerups on the innermost lane loop (the
++      eight metatiles around the centre hard block, x 6..8 / y 4..6).  They
++      replace any soft block left there; collecting one restores the lane. */
++   for(u8 my=4;my<=6;my++)
++   for(u8 mx=6;mx<=8;mx++){
++      if(mx==7 && my==5)
++         continue;
++      SetMapTile((u8)(ARENA_START_X+(mx<<1)),(u8)(ARENA_START_Y+(my<<1)),POWERUP_START+8);
++   }
+ #elif MAP == 14
+    Map13DrawVisibleConveyors();
+ #elif MAP == 16
+@@ -3463,7 +3594,7 @@ void RestoreMapTile(u8 x, u8 y){
+    Map4RestoreSubTile(x+1,y+0);
+    Map4RestoreSubTile(x+0,y+1);
+    Map4RestoreSubTile(x+1,y+1);
+-#elif MAP == 3 || MAP == 7
++#elif MAP == 7 || MAP == 3
+    SetTile(x+0,y+0,Map6TrapUnderSubTile(x+0,y+0));
+    SetTile(x+1,y+0,Map6TrapUnderSubTile(x+1,y+0));
+    SetTile(x+0,y+1,Map6TrapUnderSubTile(x+0,y+1));
+@@ -3563,7 +3694,7 @@ static void RestoreMapSubTile(u8 x,u8 y){
+    Map12RestoreSubTile(x,y);
+ #elif MAP == 5
+    Map4RestoreSubTile(x,y);
+-#elif MAP == 3 || MAP == 7
++#elif MAP == 7 || MAP == 3
+    SetTile(x,y,Map6TrapUnderSubTile(x,y));
+ #elif MAP == 6 || MAP == 10
+    Map5RestoreSubTile(x,y);
+@@ -4280,7 +4411,7 @@ static void MysteryRender(void){
+ }
+ #endif
+ 
+-#if MAP == 3 || MAP == 8
++#if MAP == 8
+ /* FUNGII JUMP hop.  The player is removed from ordinary collision/rendering
+    while airborne (player_x/y == 255), just like the existing portal special
+    cases.  Each arc advances one 16-pixel metatile.  A solid touchdown does not
+@@ -4335,13 +4466,6 @@ bool Map8HopTryStart(u8 p){
+    if(Map8HopActive(p) || mb_pl[p].x==255 || mb_pl[p].state==DYING ||
+       (mb_pl[p].attrb2&GHOST) || mb_pl[p].offset)
+       return false;
+-#if MAP == 3
+-   /* Automatic trampoline takeoff only while its resident art is exposed. */
+-   if(mb_pl[p].x!=ARENA_START_X+14 || mb_pl[p].y!=ARENA_START_Y+10 ||
+-      (u8)(vram[(u16)mb_pl[p].y*VRAM_TILES_H+mb_pl[p].x]-RAM_TILES_COUNT)
+-         !=NINJA_TRAMPOLINE_START)
+-      return false;
+-#endif
+    /* Hops are metatile-to-metatile.  Starting from an 8-pixel half-cell made
+       the 16x16 landing footprint drift off the authored gameplay grid. */
+    if((((u8)(mb_pl[p].x-ARENA_START_X)) |
+@@ -5425,14 +5549,14 @@ void UpdatePlayers(){
+          Map4PortalTickPlayer(i);
+          continue;
+       }
+-#elif MAP == 3 || MAP == 7
++#elif MAP == 7 || MAP == 3
+       if(Map6TrapPlayerActive(i)){
+          Map6TrapTickPlayer(i);
+          continue;
+       }
+ #if MAP == 3
+-      if(Map8HopActive(i)){
+-         Map8HopTick(i);
++      if(NinjaTrampActive(i)){
++         NinjaTrampTick(i);
+          continue;
+       }
+ #endif
+@@ -5634,7 +5758,7 @@ void UpdatePlayers(){
+       }else if(mb_pl[i].x!=255 && Map4PortalIndexAt(mb_pl[i].x,mb_pl[i].y)<0){
+          sand_portal_lock&=(u8)~(1<<i);
+       }
+-#elif MAP == 3 || MAP == 7
++#elif MAP == 7 || MAP == 3
+       if(!(trapdoor_lock&(1<<i)) && !mb_pl[i].offset && mb_pl[i].state!=DYING){
+          if(Map6TrapIndexAt(mb_pl[i].x,mb_pl[i].y)>=0){
+             Map6TrapStart(i);
+@@ -5644,8 +5768,15 @@ void UpdatePlayers(){
+          trapdoor_lock&=(u8)~(1<<i);
+       }
+ #if MAP == 3
+-      if(Map8HopTryStart(i))
+-         continue;
++      if(!(tramp_lock&(1<<i)) && !mb_pl[i].offset && mb_pl[i].state!=DYING &&
++         !(mb_pl[i].attrb2&GHOST)){
++         if(mb_pl[i].x==NINJA_TRAMP_X && mb_pl[i].y==NINJA_TRAMP_Y){
++            NinjaTrampStart(i);
++            continue;
++         }
++      }else if(mb_pl[i].x!=255 && !NinjaTrampContains(mb_pl[i].x,mb_pl[i].y)){
++         tramp_lock&=(u8)~(1<<i);
++      }
+ #endif
+ #elif MAP == 26
+       if(!AncientTrapPlayerActive(i)){
+@@ -6582,9 +6713,20 @@ void UpdateBombs(){
+ 
+       if(mb_bm[i].state & CARRIED){
+          u8 carrier=mb_bm[i].offset;
+-         if(carrier >= MAX_PLAYERS || mb_pl[carrier].x == 255 || mb_pl[carrier].state == DYING || (mb_pl[carrier].attrb2 & GHOST)){
++         if(carrier >= MAX_PLAYERS || mb_pl[carrier].x == 255 || mb_pl[carrier].state == DYING || (mb_pl[carrier].attrb2 & GHOST) ||
++            (mb_pl[carrier].state & STUNNED)){
+             /* If the carrier disappears/dies, drop the still-live bomb at the
+-               last valid carrier position and resume ordinary bomb handling. */
++               last valid carrier position and resume ordinary bomb handling.
++               PASS369: a stunned carrier also drops it underneath themselves;
++               once the stun ends they may pick it up again (B) or walk off it
++               like a freshly planted bomb. */
++            if(carrier < MAX_PLAYERS && (mb_pl[carrier].state & STUNNED)){
++               /* Same metatile snap a planted bomb uses: the carrier may be
++                  mid-cell, but the dropped bomb must sit on the 16x16 grid. */
++               u8 dx=mb_bm[i].x, dy=mb_bm[i].y;
++               AlignBombGrid(&dx,&dy,mb_pl[carrier].state);
++               mb_bm[i].x=dx; mb_bm[i].y=dy;
++            }
+             mb_bm[i].state = 0;
+             BotDangerQueueBomb(i);
+             SetMapTile(mb_bm[i].x, mb_bm[i].y, BOMB_START+(bomb_frame(i)<<2));
+@@ -6783,11 +6925,11 @@ static inline bool PlayerCountsAliveForRound(u8 p){
+ #if MAP == 5
+    if(Map4PortalPlayerActive(p))
+       return true;
+-#elif MAP == 3 || MAP == 7
++#elif MAP == 7 || MAP == 3
+    if(Map6TrapPlayerActive(p))
+       return true;
+ #if MAP == 3
+-   if(Map8HopActive(p))
++   if(NinjaTrampActive(p))
+       return true;
+ #endif
+ #elif MAP == 26
+@@ -6828,15 +6970,14 @@ bool RoundHasWinner(){
+    for(u8 p=0;p<MAX_PLAYERS;p++)
+       if(Map4PortalPlayerActive(p))
+          return false;
+-#elif MAP == 3 || MAP == 7
++#elif MAP == 7 || MAP == 3
+    for(u8 p=0;p<MAX_PLAYERS;p++)
+-      if(Map6TrapPlayerActive(p))
+-         return false;
++      if(Map6TrapPlayerActive(p)
+ #if MAP == 3
+-   for(u8 p=0;p<MAX_PLAYERS;p++)
+-      if(Map8HopActive(p))
+-         return false;
++         || NinjaTrampActive(p)
+ #endif
++        )
++         return false;
+ #elif MAP == 26
+    for(u8 p=0;p<MAX_PLAYERS;p++)
+       if(AncientTrapPlayerActive(p))
+diff --git a/previewstream.h b/previewstream.h
+index 8e04ead..014c824 100755
+--- a/previewstream.h
++++ b/previewstream.h
+@@ -10,7 +10,11 @@
+ #define PREVIEW_UI_TILES 10
+ #define PREVIEW_COUNT 29
+ #define PREVIEW_SPI_SLOT_SIZE 2560UL
+-#define PREVIEW_SPI_BASE 0x2000UL
++/* PASS369: follow the bundle layout.  This was a literal 0x2000 (the old
++   16-sector MUSIC slot); with the 72-sector MIDI music slot the previews,
++   stage names and TROPHY/title assets moved to 0x9000+, and the literal made
++   map select read MUSIC.DAT bytes instead (blank previews, wrong child ROM). */
++#define PREVIEW_SPI_BASE ((u32)MB_BUNDLE_PREVIEW_SPI_BASE)
+ #define PREVIEW_STAGE_META_BYTES 16UL
+ #define PREVIEW_STAGE_META_OFFSET (PREVIEW_SPI_SLOT_SIZE-PREVIEW_STAGE_META_BYTES)
+ 
+diff --git a/render.h b/render.h
+index e30b413..c5c763c 100755
+--- a/render.h
++++ b/render.h
+@@ -259,7 +259,7 @@ static void Map15Draw2x3(u8 x,u8 y,u8 base,bool flip,u8 pal){
+ }
+ 
+ static bool Map15PunchRender(u8 p){
+-   if(mb_pl[p].anim!=3 || !mb_pl[p].anim_timer) return false;
++   if(mb_pl[p].anim!=3 || mb_pl[p].anim_timer<=MAP15_PUNCH_RECOVER_FRAMES) return false;
+    u8 dir=BotFacingDir(mb_pl[p].state);
+    u8 base=(dir==BOT_DIR_UP)?MAP15_PUNCH_UP_TILE:
+            (dir==BOT_DIR_DOWN)?MAP15_PUNCH_DOWN_TILE:MAP15_PUNCH_LEFT_TILE;
+@@ -408,11 +408,16 @@ void Render(){
+          NonstopTunnelRender(t);
+          continue;
+       }
+-#elif MAP == 3 || MAP == 8
++#elif MAP == 8
+       if(Map8HopActive(t)){
+          Map8HopRender(t);
+          continue;
+       }
++#elif MAP == 3
++      if(NinjaTrampActive(t)){
++         NinjaTrampRender(t);
++         continue;
++      }
+ #elif MAP == 15
+       if(Map15FallActive(t)){
+          Map15FallRender(t);
+@@ -493,7 +498,11 @@ void Render(){
+ 
+ 	  if(state == DYING)    {poff = DEATH_PALLET;foff = DEATHSTARTFRAME;}
+ 	  else if(state & STUNNED){foff = STUNNEDSTARTFRAME;}
+-      else if(mb_pl[t].anim_timer){
++      else if(mb_pl[t].anim_timer
++#if MAP == 15
++              && mb_pl[t].anim!=3 /* punch recovery: plain standing pose */
++#endif
++             ){
+          if(mb_pl[t].anim == 1)
+             foff = PICKUPSTARTFRAME+DIR_FRAME_INDEX(state & (UP|DOWN|LEFT|RIGHT));
+          else
+diff --git a/rendermisc.h b/rendermisc.h
+index fa32a60..40ae692 100755
+--- a/rendermisc.h
++++ b/rendermisc.h
+@@ -122,13 +122,14 @@ inline u8 GetMapTile(u8 x, u8 y){
+       return WALL_START;
+    if(Map4PortalContains(x,y) && t>=MAP4_PORTAL0 && t<=MAP4_PORTAL_LAST)
+       return FLOOR_START+(x&1)+((((u8)(y-ARENA_START_Y))&1)<<1);
+-#elif MAP == 3 || MAP == 7
++#elif MAP == 7 || MAP == 3
+    /* Resident trapdoor art is logical floor. Dynamic bomb/fire/powerup tiles
+       placed over a trapdoor still report their real IDs. */
+    if(Map6TrapRawTile(t) && Map6TrapContains(x,y)) /* cheap tile test first */
+       return Map6TrapFloorSubTile(x,y);
+ #if MAP == 3
+-   if(t>=NINJA_TRAMPOLINE_START && t<NINJA_TRAMPOLINE_START+4)
++   /* The NINJA HOUSE trampoline pad is walkable floor too. */
++   if(t>=TRAMPOLINE_START && t<=TRAMPOLINE_START+3)
+       return Map6TrapFloorSubTile(x,y);
+ #endif
+ #elif MAP == 6 || MAP == 10
+diff --git a/tools/rebuild_graphics.py b/tools/rebuild_graphics.py
+index 5ec4039..4f6f8e1 100755
+--- a/tools/rebuild_graphics.py
++++ b/tools/rebuild_graphics.py
+@@ -273,8 +273,9 @@ v9lines += ["};", ""]
+ # compiled: runtime corners use shared FIRE_CENTER so all 36 RAM tiles remain
+ # available for sprite compositing.
+ 
+-# MAP3 / NINJA HOUSE retains its trampoline and two trapdoor frames from
+-# source slots 144..155. Slot 143 is source alignment, not gameplay artwork.
++# MAP3 / NINJA HOUSE: canonical gameplay bank with SIX block-dissolve frames
++# (143 tiles incl. the timer glyphs at 132..142), then the trampoline (143..146),
++# one unused black alignment tile (147) and a 2-frame trapdoor (148..155).
+ 
+ # MAP15 / CLIFF PUNCH is driven by the supplied 16x656 source strip.
+ # Slots 0..138 are the canonical gameplay sequence, slot 139 is the source
+@@ -294,13 +295,7 @@ grass_level.save(grass_dir / "leveltiles.png")
+ for sm, cfg in MANIFEST["maps"].items():
+     m = int(sm)
+     d = GFX / f"map{m}"
+-    if m == 3:
+-        raw = read_tiles(d / "leveltiles.png", 156)
+-        base = raw[:143]
+-        special = raw[144:156]
+-        ss = []
+-        fgtiles = []
+-    elif m == 2:
++    if m == 2:
+         # MAP2 / IGLOO ARENA keeps its canonical 44-tile special bank, but the
+         # 36 igloo visual slots are sourced explicitly from igloo_bg.png.  The
+         # full 48x48 foreground.png uses the same pink key as SOUTH POLE; only
+@@ -386,6 +381,14 @@ for sm, cfg in MANIFEST["maps"].items():
+         special = raw[140:140 + cfg["special_tiles"]]
+         ss = read_tiles(d / "specialsprites.png", cfg["special_sprites"], transparent_byte=0xFE) if cfg["special_sprites"] else [] if cfg["special_sprites"] else []
+         fgtiles = read_tiles(d / "foreground.png", cfg["foreground_masks"], transparent_byte=0x00) if cfg["foreground_masks"] else [] if cfg["foreground_masks"] else []
++    elif m == 3:
++        raw = read_tiles(d / "leveltiles.png", cfg["base_tiles"] + 13)
++        base = raw[:cfg["base_tiles"]]
++        special = raw[143:147] + raw[148:156]
++        if len(special) != cfg["special_tiles"]:
++            raise SystemExit('MAP3 special tile count mismatch')
++        ss = []
++        fgtiles = []
+     elif m == 15:
+         # CLIFF PUNCH: canonical gameplay slots 0..138 come directly from
+         # grass_source.png. Skip alignment slot 139; compile the six authored
+diff --git a/tools/validate_pass346_ninja_house.py b/tools/validate_pass346_ninja_house.py
+index 4790527..c848f14 100755
+--- a/tools/validate_pass346_ninja_house.py
++++ b/tools/validate_pass346_ninja_house.py
+@@ -37,7 +37,7 @@ for tok in ('Map2Tree','TreePos','TREE_TILE_START','TREE_PARTIAL_START','TREE_OC
+ 
+ # MAP3 retains its small gameplay gimmick bank, without tree foreground IDs.
+ off=(R/'data/graphics/map3/tileoffsets.inc').read_text()
+-assert '#define NUM_SPECIAL_TILES 12' in off
++assert '#define NUM_SPECIAL_TILES 12' in off and 'TRAMPOLINE_START' in off and 'TRAPDOOR_CLOSED_START' in off
+ assert '#define SPECIAL_FOREGROUND_START 255' in off
+ assert '#define SPECIAL_OCCLUSION_START 255' in off
+ 
+@@ -49,6 +49,7 @@ toks=[x.strip() for x in re.sub(r'/\*.*?\*/','',body,flags=re.S).replace('\n','
+ assert len(toks)==165
+ assert toks.count('B') >= 80
+ assert toks.count('P') == 4
++assert toks.count('Q') == 4 and toks.count('T') == 1
+ 
+ strings=(R/'data/strings.inc').read_text()
+ bundle=(R/'tools/build_uze_bundle.py').read_text()
+diff --git a/tools/validate_pass357_no_blank_gui_transitions.py b/tools/validate_pass357_no_blank_gui_transitions.py
+index f56cfc1..ead923d 100755
+--- a/tools/validate_pass357_no_blank_gui_transitions.py
++++ b/tools/validate_pass357_no_blank_gui_transitions.py
+@@ -5,7 +5,7 @@ g=(R/'gui.h').read_text()
+ # Pause: no VSync between hiding sprites and loading/saving/drawing pause assets.
+ pause=g.split('void InGameMenu()',1)[1].split('static void DrawWinnerLabel',1)[0]
+ assert 'ram_tiles_limit=0;\n   WaitVsync(1);' not in pause
+-assert pause.index('HideSprites(0,MAX_SPRITES);') < pause.index('restore_tiles[restorepos++]=vram') < pause.index('RamifyFont(0,PAUSE_FONT_RAM_TILES);') < pause.index('DrawMenuRaw(10,10,9,5')
++assert pause.index('HideSprites(0,MAX_SPRITES);') < pause.index('restore_tiles[restorepos++]=vram') < pause.index('RamifyFont(0,PAUSE_FONT_RAM_TILES);') < pause.index('DrawMenuRaw(10,11,9,3')
+ # Victory: persistent result RAM is prepared before blanking/switching the visible screen.
+ v=g.split('void VictoryMenu()',1)[1]
+ assert v.index('result_ok=ResultPrepareRam();') < v.index('SetTileTable(GuiTiles);') < v.index('FillScreen(BLANKT);') < v.index('DrawMenu(5,1,20,18);')
+diff --git a/tools/validate_pass358_arena_gimmick_y_grass_punch.py b/tools/validate_pass358_arena_gimmick_y_grass_punch.py
+index 7aa3c15..786ef73 100755
+--- a/tools/validate_pass358_arena_gimmick_y_grass_punch.py
++++ b/tools/validate_pass358_arena_gimmick_y_grass_punch.py
+@@ -48,7 +48,7 @@ assert spec==flat(raw[140:164]+[[0]*64]*4)
+ assert 'Map15PunchTouchesVictim' in logic and 'Map15VictimAtEdge' in logic
+ assert 'BotMapAligned(mb_pl[p].x,mb_pl[p].y)' not in logic.split('bool Map15TryPunch',1)[1].split('static void Map15FallTick',1)[0]
+ body=logic.split('bool Map15TryPunch',1)[1].split('static void Map15FallTick',1)[0]
+-assert 'mb_pl[p].anim=3;' in body and 'mb_pl[p].anim_timer=MAP15_PUNCH_FRAMES;' in body
++assert 'mb_pl[p].anim=3;' in body and 'mb_pl[p].anim_timer=MAP15_PUNCH_FRAMES+MAP15_PUNCH_RECOVER_FRAMES;' in body
+ assert 'return true;' in body
+ assert 'dx>=1 && dx<=2' in logic and 'dy>= 1 && dy<= 2' in logic
+ assert 'Map15PitTile(GetMapTile' in logic

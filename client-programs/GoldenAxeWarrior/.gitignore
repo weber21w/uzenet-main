@@ -1,0 +1,6 @@
+default/.build/
+default/*.UZE
+assets/*.bin
+assets/audio/*.psg
+__pycache__/
+*.pyc

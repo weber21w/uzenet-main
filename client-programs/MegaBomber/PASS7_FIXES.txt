@@ -1,0 +1,16 @@
+MegaBomber pass 7
+
+- Fix Mode 3 tile-offset include: use the selected MAP instead of always map1.
+- Reset foreground-mask source tile for every sprite/background overlap.
+  This prevents stale map tile IDs from masking unrelated RAM tiles.
+- Victory menu: live round winner(s) use the 2-frame victory animation;
+  losers use the existing 8-frame stunned loop. No extra shadow sprites.
+- Replace resident-Bootloader-only MUSIC.DAT loader with bundled Petit FatFs.
+  MUSIC.DAT is copied to SPI RAM once at startup using ram_tiles[] as the
+  temporary <=512-byte read buffer. Runtime cache remains exactly 16 bytes.
+- RAM_TILES_COUNT remains 36.
+- FIRST_RENDER_LINE remains 51; pass-5 inline mixer/HSYNC timing is untouched.
+
+CUzeBox: run the game from default/ so MUSIC.DAT is beside the .hex/.uze;
+CUzeBox builds its virtual SD card from files in that directory.
+Hardware: place MUSIC.DAT in the SD-card root for this pass.

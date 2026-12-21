@@ -1,0 +1,42 @@
+MegaBomber pass 97 - separate EX/ADPCM music backend
+
+What changed
+- MIDI release remains the default `make` / `make release` output: MGABMBER.UZE.
+- Added `make release-adpcm` for MGABMBEX.UZE.
+- EX uses a Tower-of-Rubble-style two-bank foreground PCM output buffer and
+  2-bit Precedent Scaling ADPCM music decoded from SPI RAM.
+- Added tools/build_adpcm_music.py and tools/adpcm_codec.py.
+- Added generated MBADPCM.DAT and data/adpcm_music.inc.
+- Seven existing song roles are mapped to soundtrack FLACs at 15,720 Hz:
+    TITLE/SETUP = 04 Pre-Battle Preparations (one shared compressed payload)
+    PREGAME     = 17 Get Ready!
+    STAGE       = 06 Bombing Melee
+    TROPHY      = 11 Trophy
+    DRAW        = 10 Bad Luck
+    PAUSE       = 45 Pause
+- Shared TITLE/SETUP audio is deduplicated. Current compressed payload is
+  1,120,589 bytes total.
+- ADPCM data is appended after the existing map/common-asset tail inside the
+  single MGABMBEX.UZE dependency and loaded into SPI RAM starting at bank 2.
+  Bank 0 remains the existing MUSIC/preview/trophy cache and bank 1 remains the
+  cross-ROM resume mailbox.
+- EX uses 30 RAM tiles instead of 36 to recover the 524-byte two-bank PCM ring
+  buffer without changing the MIDI edition's RAM-tile count.
+- All WaitVsync calls in the EX game translation unit are routed through
+  MbAdpcmWaitVsync(), which services the inactive PCM bank once per frame.
+
+Important current boundary
+- EX music backend is implemented, but TriggerFx is intentionally still a stub
+  in the EX build. The next pass is to render/package the existing gameplay
+  patch effects as 2-bit ADPCM and enable the second prioritized SFX voice.
+  MIDI MGABMBER.UZE retains all existing patch SFX unchanged.
+- avr-gcc is not installed in this environment, so final AVR assembly/link,
+  exact SRAM size, sync/audio timing, and hardware playback still require the
+  normal local Uzebox toolchain test.
+
+Validation
+- tools/validate_uze_bundle.py: PASS
+- tools/validate_adpcm_release.py: PASS
+- tools/check_graphics_sources.py: PASS
+- `make -n ADPCM=1 bundle-adpcm`: resolves the complete 15-map EX build and
+  final MGABMBEX.UZE packaging path.

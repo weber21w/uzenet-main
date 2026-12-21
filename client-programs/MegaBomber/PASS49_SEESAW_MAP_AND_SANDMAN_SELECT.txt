@@ -1,0 +1,57 @@
+MegaBomber pass 49 - SEESAW map + Sand Man selector wiring
+=============================================================
+
+Selector/release
+- MAP4 is no longer development-only. The level selector now cycles through
+  six chainload ROMs: MAP0..MAP5.
+- MAP4 display name: SAND MAN.
+- MAP5 display name: SEESAW.
+- PREVIEW4.DAT/PREVIEW5.DAT are cached along with the original four previews.
+- The trophy/title SPI-RAM cache was moved from fixed 0x3000 to immediately
+  after PREVIEW_COUNT slots, so six 1K preview slots cannot overlap it.
+- Default `make` release builds MBMAP0.UZE .. MBMAP5.UZE and PREVIEW0..5.DAT.
+
+MAP4 flash trim
+- Sand Man's 13 quicksand source slots remain exactly in map4/leveltiles.png,
+  but are not compiled yet because the warp-hole gimmick is not implemented.
+- This removes 13*64 = 832 bytes of unused MAP4 tile ROM while preserving the
+  editable source for the later quicksand pass.
+- Sand Man remains a deduplicated 6x6 mapped overlay: 72 source slots -> 38
+  unique tiles. MAP4 now uses 202 ROM tile IDs; max physical VRAM ID is 237
+  with 36 RAM tiles.
+
+MAP5 graphics
+- data/graphics/map5/leveltiles.png comes from the supplied SEESAW strip but
+  contains only the first 139 standard gameplay slots. The copied Sand Man
+  quicksand tail is absent. The unavoidable unused right half of the final
+  16-pixel row is explicitly black padding.
+- The supplied 48x32 seesaw image contains two 48x16 / 6x2 tile frames.
+- seesaw_source.png retains the supplied source. seesaw.png is the exact
+  BBGGGRRR build source.
+- rebuild_graphics.py deduplicates both frames into seesaw_tiles.inc and emits
+  two 6x2 maps in seesaw_map.inc. This particular art has 24 source slots and
+  all 24 are genuinely unique after quantization, so deduplication produces a
+  24-tile bank rather than reducing the count.
+- The bank is appended after standard tiles and BLACK_TILE. MAP5 uses 188 ROM
+  tile IDs total; max physical VRAM ID is 223 with 36 RAM tiles.
+
+Initial gameplay integration
+- A single 48x16 seesaw is centered at renderer tile (12,11), over three open
+  gameplay cells.
+- The seesaw is treated as walkable mapped terrain. Bombs/fire/powerups may
+  temporarily cover it; cleanup restores the correct seesaw subtile instead of
+  ordinary floor.
+- No launch/tilt gameplay rule is guessed in this pass. Frame 0 is static until
+  the desired seesaw behavior is specified.
+
+Validation
+- MAP0 conveyor validator: PASS.
+- MAP1/2 X/F/A + crack validator: PASS.
+- MAP3 minecart validator: PASS.
+- Bomb chain-reaction validator: PASS.
+- MAP4 Sand Man validator: PASS (202 ROM tile IDs).
+- MAP5 SEESAW validator: PASS (188 ROM tile IDs).
+- PNG -> generated graphics reproducibility check: PASS.
+- PREVIEW4: 10 unique RAM tiles; PREVIEW5: 9; both <= 12 available art slots.
+- Makefile dry-runs MAP4/MAP5 and the six-map release successfully.
+- AVR link/size was not run because avr-gcc is unavailable in this environment.

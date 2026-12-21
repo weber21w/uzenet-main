@@ -1,0 +1,91 @@
+MegaBomber Pass 235 - loading progress, result restore fix, ADPCM4 headroom
+===========================================================================
+
+1. MAP0 cold-load progress
+--------------------------
+The long first-run preload still keeps Mode 3 at zero rendered lines for almost
+all SD -> SPI-RAM work, but MAP0 now pulses one 8-scanline status row at 1/16
+progress intervals. The row shows LOADING plus a 16-cell horizontal progress
+bar, then immediately returns to zero rendered lines.
+
+The bar covers the normal cold sequence as one continuous preload:
+  common assets + MENU ADPCM + GAME ADPCM.
+For the current ADPCM4 image that is 3890 sectors total. The status code is
+compiled only into MAP0, so it cannot consume child-map flash budget.
+
+The loading glyphs reuse the already-linked compact RamifyFont()/CompPrint()
+code and ram_tiles[] sector buffer after a sector has reached SPI RAM; no
+persistent SRAM allocation or duplicate font bitmap is added.
+
+2. Victory-screen artifact root cause
+-------------------------------------
+Pass 234 restored the final gameplay background before repurposing ram_tiles[],
+but artifacts could still be drawn after that point. ProcessSprites() sets
+free_tile_index=ram_tiles_reserved and RestoreBackground() replays every restore
+entry below free_tile_index at each VSync.
+
+VictoryMenu had set:
+  ram_tiles_reserved = RAM_TILES_COUNT;
+  ram_tiles_limit    = RAM_TILES_COUNT;
+
+That made all 36 stale restore-table entries look valid and caused old gameplay
+fragments to be written around/over the static result panel every frame.
+
+VictoryMenu now uses:
+  ram_tiles_reserved = 0;
+  ram_tiles_limit    = 0;
+
+while the result GUI owns ram_tiles[]. This disables dynamic sprite allocation
+and makes ProcessSprites() restore zero entries. The one-shot
+RestoreBackground() on entry remains, so the last real gameplay composition is
+cleaned before result tiles are loaded.
+
+3. ADPCM4 fixed headroom policy
+-------------------------------
+Removed the explosion-only behavior:
+  - no explosion SFX cap at 192
+  - no 50% music duck while an explosion is active
+
+ADPCM4 now keeps the normal master volume/fade state at 128 but applies fixed
+output gains:
+  music:       7/8 -> 112 at NORMAL_VOL
+  SFX/voices:  3/4 ->  96 at NORMAL_VOL
+
+This keeps round-fade timing unchanged and gives all clips a consistent balance.
+The 2-bit ADPCM edition is unchanged.
+
+4. Offline level classifier
+---------------------------
+Added:
+  make analyze-adpcm4-levels
+
+The tool re-encodes/decodes the exact ADPCM4 music and 2-bit aux source slices,
+models the scanline mixer's integer gain equation, prints every track/SFX/voice
+min/max, and verifies the worst independent simultaneous music+aux envelope.
+It is host-only and consumes zero AVR flash/RAM.
+
+Current result:
+  music gain 112, aux gain 96: theoretical mixed envelope 74..184
+  headroom: 74 above 0, 71 below 255
+  former uniform 128/128:      theoretical mixed envelope 64..197
+
+Therefore the reported occasional static is not ordinary final-output numeric
+saturation. If it persists at the new levels, the next target should be the
+ADPCM4 decoder/refill/stream boundary path rather than lowering gain further.
+
+Validation
+----------
+PASS validate_pass235_loading_victory_audio.py
+PASS validate_adpcm4_release.py
+PASS validate_uart_buffers.py
+PASS validate_pass210_rom_recovery.py
+PASS validate_pass218_round_win_audio.py
+PASS validate_pass230_child_flash_optimization.py
+PASS validate_map20_mystery_cart.py
+PASS validate_preview_budget.py
+PASS validate_spiram_capacity.py
+PASS check_graphics_sources.py
+PASS make -n bundle-adpcm4
+
+avr-gcc is not installed in this environment, so the final AVR link/size must
+still be measured with the normal local Uzebox toolchain.

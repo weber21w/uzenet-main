@@ -1,0 +1,18 @@
+MegaBomber pass 176 - Sand Man fire layering + Factory Floor rename
+
+SAND MAN
+- Verified the existing movement test does not treat FIRE_START..FIRE_END as solid.
+  Soft blocks, hard blocks, and bombs remain the only tile obstacles.
+- Kept the existing opaque-overlay implementation: when Sand Man covers an
+  active fire tile, the fire tile remains in sandman_under[] and Sand Man is
+  drawn over it. If fire changes/expires while covered, Map4SetLogicalSubTile()
+  updates the cached underlay. The correct current tile is restored when Sand
+  Man moves away. No new render pass or sprite layer was added.
+- Extended validate_map5_sandman.py to lock in the non-blocking fire behavior
+  and the existing underlay/opaque draw order.
+
+STAGE NAME
+- Renamed CONVEYOR AREA to FACTORY FLOOR in the level selector. Both names are
+  13 characters, so the packed level-name offsets and centering table do not
+  change. Active source comments/validators were renamed as well; historical
+  pass notes were left untouched.

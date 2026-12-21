@@ -1,0 +1,12 @@
+MegaBomber pass189 - MANIC MINECART placement/density + IGLOO mask latch
+
+MANIC MINECART
+- Shifted the entire right five-metatile loop two metatiles inward: x=10..14 -> x=8..12.
+- Right cart route now maps x with 14-x, so its stations are x=12 and its long vertical is x=8.
+- Reduced MAP4 random soft-block openings from 24 to 16, retaining eight additional softblocks each round without another placement subsystem.
+
+IGLOO ARENA
+- Kept the authored foreground masks unchanged.
+- Fixed the Mode3 post-pass guard: the igloo-active result is latched before sprite composition and reused after it.
+- Previously a player overlapping the opaque guard tile ramified that VRAM cell, causing the post-pass to re-probe it, decide the igloo was inactive, and skip the foreground restore for that frame.
+- This now matches the robust guard strategy already used by HIDE SEEK BOOM.

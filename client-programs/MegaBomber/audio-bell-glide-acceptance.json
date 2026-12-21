@@ -1,0 +1,838 @@
+{
+  "passed": true,
+  "build": 23,
+  "package_sha256": "3d7dcb034a35f9121296ea6bf5d52b6ab7e97d6e11c14701e18b3b99ff001748",
+  "package_bytes": 2052608,
+  "single_deployment_file": "MGABMBER.UZE",
+  "assets": {
+    "passed": true,
+    "all_note_onsets_velocities_pitches_and_keyoffs_preserved": true,
+    "other_nine_packed_streams_byte_identical": true,
+    "all_wave_samples_and_runtime_bell_wave_preserved": true,
+    "preview_metadata_corrected_to_actual_runtime_wave": 1,
+    "all_existing_envelopes_preserved": true,
+    "shared_envelope_aliases": {
+      "58": 57,
+      "59": 57,
+      "60": 57
+    },
+    "no_extra_SRAM_or_voices": true,
+    "native_bell_notes": {
+      "STAGE": [
+        [
+          409,
+          57,
+          82,
+          50
+        ],
+        [
+          499,
+          57,
+          80,
+          50
+        ],
+        [
+          590,
+          57,
+          78,
+          50
+        ],
+        [
+          681,
+          57,
+          76,
+          50
+        ],
+        [
+          772,
+          57,
+          82,
+          50
+        ],
+        [
+          862,
+          57,
+          80,
+          50
+        ],
+        [
+          953,
+          57,
+          78,
+          50
+        ],
+        [
+          1044,
+          57,
+          76,
+          50
+        ],
+        [
+          1906,
+          58,
+          84,
+          38
+        ],
+        [
+          1917,
+          58,
+          80,
+          38
+        ],
+        [
+          1940,
+          58,
+          77,
+          38
+        ],
+        [
+          2087,
+          58,
+          84,
+          38
+        ],
+        [
+          2099,
+          58,
+          80,
+          38
+        ],
+        [
+          2121,
+          58,
+          77,
+          38
+        ],
+        [
+          2269,
+          58,
+          84,
+          38
+        ],
+        [
+          2280,
+          58,
+          80,
+          38
+        ],
+        [
+          2303,
+          58,
+          77,
+          38
+        ],
+        [
+          2450,
+          58,
+          84,
+          38
+        ],
+        [
+          2462,
+          58,
+          80,
+          38
+        ],
+        [
+          2484,
+          58,
+          77,
+          38
+        ]
+      ],
+      "STAGE_CRITICAL": [
+        [
+          708,
+          60,
+          84,
+          38
+        ],
+        [
+          718,
+          60,
+          80,
+          38
+        ],
+        [
+          737,
+          60,
+          77,
+          38
+        ],
+        [
+          865,
+          60,
+          84,
+          38
+        ],
+        [
+          875,
+          60,
+          80,
+          38
+        ],
+        [
+          895,
+          60,
+          77,
+          38
+        ],
+        [
+          1023,
+          60,
+          84,
+          38
+        ],
+        [
+          1032,
+          60,
+          80,
+          38
+        ],
+        [
+          1052,
+          60,
+          77,
+          38
+        ],
+        [
+          1180,
+          60,
+          84,
+          38
+        ],
+        [
+          1189,
+          60,
+          80,
+          38
+        ],
+        [
+          1209,
+          60,
+          77,
+          38
+        ],
+        [
+          3500,
+          59,
+          82,
+          50
+        ],
+        [
+          3578,
+          59,
+          80,
+          50
+        ],
+        [
+          3657,
+          59,
+          78,
+          50
+        ],
+        [
+          3736,
+          59,
+          76,
+          50
+        ]
+      ]
+    },
+    "music_bytes": 36442,
+    "music_cache_free_bytes": 422
+  },
+  "programs": {
+    "passed": true,
+    "linked_maps": 30,
+    "page_CRCs": 7200,
+    "immutable_prefix_identical_to_build22": true,
+    "minimum_program_free_bytes": 10,
+    "minimum_static_stack_bytes": 215,
+    "new_pitch_state_bytes": 0,
+    "package_sha256": "3d7dcb034a35f9121296ea6bf5d52b6ab7e97d6e11c14701e18b3b99ff001748",
+    "package_bytes": 2052608
+  },
+  "native_tuning": {
+    "passed": true,
+    "capture": "actual timestamped AVR DAC writes, isolated voice in private cache",
+    "settled_notes": [
+      {
+        "mode": "normal_long",
+        "source_frame": 409,
+        "SNES_settled_hz": 440.185546875,
+        "native_measured_hz": 440.3167359091112,
+        "error_cents": 0.5158849189576274
+      },
+      {
+        "mode": "normal_long",
+        "source_frame": 499,
+        "SNES_settled_hz": 392.08984375,
+        "native_measured_hz": 392.78246493025694,
+        "error_cents": 3.0555025788648082
+      },
+      {
+        "mode": "normal_long",
+        "source_frame": 590,
+        "SNES_settled_hz": 349.12109375,
+        "native_measured_hz": 349.5611580244301,
+        "error_cents": 2.180832143599927
+      },
+      {
+        "mode": "normal_long",
+        "source_frame": 681,
+        "SNES_settled_hz": 311.03515625,
+        "native_measured_hz": 310.90993141443676,
+        "error_cents": -0.6971467621347996
+      },
+      {
+        "mode": "normal_long",
+        "source_frame": 772,
+        "SNES_settled_hz": 440.185546875,
+        "native_measured_hz": 440.31436474396963,
+        "error_cents": 0.5065619644855127
+      },
+      {
+        "mode": "normal_long",
+        "source_frame": 862,
+        "SNES_settled_hz": 392.08984375,
+        "native_measured_hz": 392.77337742648905,
+        "error_cents": 3.0154478937708973
+      },
+      {
+        "mode": "normal_long",
+        "source_frame": 953,
+        "SNES_settled_hz": 349.12109375,
+        "native_measured_hz": 349.56806079024597,
+        "error_cents": 2.215018393843814
+      }
+    ],
+    "maximum_abs_cents": 3.0555025788648082
+  },
+  "alternate": {
+    "passed": true,
+    "tracks": {
+      "normal": {
+        "byte_identical_to_build22": true,
+        "sha256": "0c89a9ef9e84cba6ba9e92b4dd712403715127b91b12a954b57e37c0ea3145e1"
+      },
+      "fast": {
+        "byte_identical_to_build22": true,
+        "sha256": "839d814a22bb27f5b9630ef0abf474b8cfd2dee68e07aff1cf635585f421ea09"
+      }
+    }
+  },
+  "runtime": {
+    "passed": true,
+    "rom_sha256": "3d7dcb034a35f9121296ea6bf5d52b6ab7e97d6e11c14701e18b3b99ff001748",
+    "embedded_music_cache_matches": true,
+    "music_bytes": 36442,
+    "game_master_volume": 128,
+    "hurry_cue_without_blitz": 7,
+    "critical_theme_started": true,
+    "draw_cue_after_result_flash": 41,
+    "no_reset_or_full_boot_flash_after_title": true,
+    "native_track_size": 16,
+    "trophy_final_notes": [
+      {
+        "channel": 0,
+        "observed_final_note_frames": 3
+      },
+      {
+        "channel": 1,
+        "observed_final_note_frames": 3
+      },
+      {
+        "channel": 2,
+        "observed_final_note_frames": 3
+      },
+      {
+        "channel": 4,
+        "observed_final_note_frames": 3
+      }
+    ],
+    "trophy_stream_finished": true,
+    "alternate_normal_native_note_volumes": {
+      "note_volumes": {
+        "0": [
+          0,
+          136,
+          206
+        ],
+        "3": [
+          0,
+          28,
+          36,
+          44,
+          62
+        ]
+      },
+      "observed_slide_frames": 34
+    },
+    "alternate_fast_native_note_volumes": {
+      "note_volumes": {
+        "0": [
+          0,
+          124,
+          208
+        ],
+        "3": [
+          0,
+          28,
+          36,
+          44,
+          62
+        ]
+      },
+      "observed_slide_frames": 30
+    },
+    "native_bidirectional_slides": [
+      {
+        "patch": 43,
+        "note": 79,
+        "semitones": 2,
+        "target_note": 81,
+        "target_step": 3665,
+        "curve": [
+          3288,
+          3311,
+          3334,
+          3357,
+          3380,
+          3403,
+          3426,
+          3449,
+          3472,
+          3495,
+          3518,
+          3541,
+          3564,
+          3587,
+          3610,
+          3633,
+          3656,
+          3665,
+          3665,
+          3665,
+          3665,
+          3665,
+          3665,
+          3665
+        ]
+      },
+      {
+        "patch": 44,
+        "note": 79,
+        "semitones": -2,
+        "target_note": 77,
+        "target_step": 2909,
+        "curve": [
+          3245,
+          3225,
+          3205,
+          3185,
+          3165,
+          3145,
+          3125,
+          3105,
+          3085,
+          3065,
+          3045,
+          3025,
+          3005,
+          2985,
+          2965,
+          2945,
+          2925,
+          2909,
+          2909,
+          2909,
+          2909,
+          2909,
+          2909,
+          2909
+        ]
+      }
+    ],
+    "native_slide_table_bounds": [
+      {
+        "patch": 43,
+        "note": 126,
+        "semitones": 2,
+        "target_note": 126,
+        "target_step": 49315,
+        "curve": [
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315,
+          49315
+        ]
+      },
+      {
+        "patch": 44,
+        "note": 0,
+        "semitones": -2,
+        "target_note": 0,
+        "target_step": 34,
+        "curve": [
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34
+        ]
+      }
+    ],
+    "native_bell_pitch_curves": {
+      "curves": 24,
+      "exact_native_fixed_point_steps": true,
+      "tail_holds_target": true,
+      "excluded_states": [
+        [
+          55,
+          0,
+          100,
+          1
+        ],
+        [
+          57,
+          1,
+          100,
+          1
+        ],
+        [
+          57,
+          0,
+          0,
+          1
+        ],
+        [
+          57,
+          0,
+          100,
+          0
+        ]
+      ]
+    }
+  },
+  "network": {
+    "passed": true,
+    "rom_sha256": "3d7dcb034a35f9121296ea6bf5d52b6ab7e97d6e11c14701e18b3b99ff001748",
+    "edition": "midi",
+    "map": 2,
+    "full_map_flash_verified": true,
+    "realtime": true,
+    "warmup_seconds": 5.0,
+    "gameplay_hz": [
+      60.0,
+      60.0
+    ],
+    "before": [
+      {
+        "video_frames": 4549,
+        "round_ticks": 10489,
+        "bot_mask": 4
+      },
+      {
+        "video_frames": 4529,
+        "round_ticks": 10487,
+        "bot_mask": 8
+      }
+    ],
+    "after": [
+      {
+        "video_frames": 5162,
+        "round_ticks": 9876,
+        "bot_mask": 4
+      },
+      {
+        "video_frames": 5142,
+        "round_ticks": 9874,
+        "bot_mask": 8
+      }
+    ],
+    "states": [
+      {
+        "uzenet_active": 1,
+        "uzenet_network_mask": 3,
+        "uzenet_local_mask": 1,
+        "mb_net_error": 0,
+        "mb_net_frame": 167,
+        "guistate": 0,
+        "gamestate": 3,
+        "gameoptions": 219
+      },
+      {
+        "uzenet_active": 1,
+        "uzenet_network_mask": 3,
+        "uzenet_local_mask": 2,
+        "mb_net_error": 0,
+        "mb_net_frame": 175,
+        "guistate": 0,
+        "gamestate": 3,
+        "gameoptions": 219
+      }
+    ],
+    "three_victory_match": [
+      {
+        "victory": 1,
+        "remote_start_advanced_both": true,
+        "returned_to_setup": false,
+        "frontend_to_input_frames": [
+          102,
+          102
+        ]
+      },
+      {
+        "victory": 2,
+        "remote_start_advanced_both": true,
+        "returned_to_setup": false,
+        "frontend_to_input_frames": [
+          89,
+          89
+        ]
+      },
+      {
+        "victory": 3,
+        "remote_start_advanced_both": true,
+        "returned_to_setup": true,
+        "frontend_to_input_frames": [
+          88,
+          88
+        ]
+      }
+    ]
+  },
+  "native_recordings": {
+    "native": {
+      "passed": true,
+      "rom_sha256": "3d7dcb034a35f9121296ea6bf5d52b6ab7e97d6e11c14701e18b3b99ff001748",
+      "capture": "actual AVR OCR2A register writes",
+      "F_CPU": 28636360,
+      "output_rate": 44100,
+      "tracks": {
+        "STAGE": {
+          "DAC_writes": 1193907,
+          "captured_video_fields": 4719,
+          "seconds": 78.57863945578231,
+          "wav": "normal-avr-dac.wav",
+          "sha256": "82bc401229af4a7542fd078ba8c1bb6f0c9da3316ff6a12f55babd4fcc6dd1c2",
+          "rail_samples": 0,
+          "complete_loop": true
+        },
+        "STAGE_CRITICAL": {
+          "DAC_writes": 955075,
+          "captured_video_fields": 3775,
+          "seconds": 62.85956916099773,
+          "wav": "fast-avr-dac.wav",
+          "sha256": "3193e84f4b3c934fa7c866c3e24d6e1013c2652bb45978937e53d58fc8fdb7ed",
+          "rail_samples": 0,
+          "complete_loop": true
+        }
+      },
+      "embedded_music_cache_matches_ROM": true
+    },
+    "alternate-native": {
+      "passed": true,
+      "rom_sha256": "3d7dcb034a35f9121296ea6bf5d52b6ab7e97d6e11c14701e18b3b99ff001748",
+      "capture": "actual AVR OCR2A register writes",
+      "F_CPU": 28636360,
+      "output_rate": 44100,
+      "tracks": {
+        "STAGE_ALT": {
+          "DAC_writes": 947485,
+          "captured_video_fields": 3745,
+          "seconds": 62.360022675736964,
+          "wav": "normal-avr-dac.wav",
+          "sha256": "0c89a9ef9e84cba6ba9e92b4dd712403715127b91b12a954b57e37c0ea3145e1",
+          "rail_samples": 0,
+          "complete_loop": true
+        },
+        "STAGE_ALT_CRITICAL": {
+          "DAC_writes": 840719,
+          "captured_video_fields": 3323,
+          "seconds": 55.333061224489796,
+          "wav": "fast-avr-dac.wav",
+          "sha256": "839d814a22bb27f5b9630ef0abf474b8cfd2dee68e07aff1cf635585f421ea09",
+          "rail_samples": 0,
+          "complete_loop": true
+        }
+      },
+      "embedded_music_cache_matches_ROM": true
+    },
+    "backing-native": {
+      "passed": true,
+      "rom_sha256": "3d7dcb034a35f9121296ea6bf5d52b6ab7e97d6e11c14701e18b3b99ff001748",
+      "capture": "actual AVR OCR2A register writes",
+      "F_CPU": 28636360,
+      "output_rate": 44100,
+      "tracks": {
+        "STAGE": {
+          "DAC_writes": 273240,
+          "captured_video_fields": 1080,
+          "seconds": 17.98362811791383,
+          "wav": "normal-avr-dac.wav",
+          "sha256": "f79377759496d253f25e4852587b2e648d913e5e472cd4507699b3d062461688",
+          "rail_samples": 0,
+          "complete_loop": false
+        },
+        "STAGE_CRITICAL": {
+          "DAC_writes": 273240,
+          "captured_video_fields": 1080,
+          "seconds": 17.98362811791383,
+          "wav": "fast-avr-dac.wav",
+          "sha256": "212371b6b958671f871732a21dcd211254c84d8bd7e305f4ffc74b551bb5a467",
+          "rail_samples": 0,
+          "complete_loop": false
+        }
+      },
+      "embedded_music_cache_matches_ROM": true,
+      "private_fixture": {
+        "retained_channels": [
+          1
+        ],
+        "note_velocities_muted": 3952,
+        "percussion_bytes_unchanged": false,
+        "ROM_unchanged": true
+      }
+    }
+  },
+  "tightest_map_stack_guard": {
+    "passed": true,
+    "rom_sha256": "3d7dcb034a35f9121296ea6bf5d52b6ab7e97d6e11c14701e18b3b99ff001748",
+    "edition": "midi",
+    "map": 5,
+    "full_map_flash_verified": true,
+    "realtime": true,
+    "warmup_seconds": 5.0,
+    "gameplay_hz": [
+      60.0,
+      60.0
+    ],
+    "before": [
+      {
+        "video_frames": 4782,
+        "round_ticks": 10492,
+        "bot_mask": 4
+      },
+      {
+        "video_frames": 4768,
+        "round_ticks": 10490,
+        "bot_mask": 8
+      }
+    ],
+    "after": [
+      {
+        "video_frames": 5395,
+        "round_ticks": 9879,
+        "bot_mask": 4
+      },
+      {
+        "video_frames": 5381,
+        "round_ticks": 9877,
+        "bot_mask": 8
+      }
+    ],
+    "states": [
+      {
+        "uzenet_active": 1,
+        "uzenet_network_mask": 3,
+        "uzenet_local_mask": 1,
+        "mb_net_error": 0,
+        "mb_net_frame": 163,
+        "guistate": 0,
+        "gamestate": 3,
+        "gameoptions": 219
+      },
+      {
+        "uzenet_active": 1,
+        "uzenet_network_mask": 3,
+        "uzenet_local_mask": 2,
+        "mb_net_error": 0,
+        "mb_net_frame": 171,
+        "guistate": 0,
+        "gamestate": 3,
+        "gameoptions": 219
+      }
+    ],
+    "stack_guard_bytes": 16,
+    "stack_watch": [
+      {
+        "ok": 1,
+        "hit": 0,
+        "slot": 0,
+        "region": "SRAM",
+        "mode": "",
+        "addr": 0,
+        "value": 0,
+        "pc": 0,
+        "cleared": 0,
+        "cycle": 0,
+        "row": 0,
+        "beam_cycle": 0
+      },
+      {
+        "ok": 1,
+        "hit": 0,
+        "slot": 0,
+        "region": "SRAM",
+        "mode": "",
+        "addr": 0,
+        "value": 0,
+        "pc": 0,
+        "cleared": 0,
+        "cycle": 0,
+        "row": 0,
+        "beam_cycle": 0
+      }
+    ]
+  },
+  "publication": {
+    "passed": true,
+    "catalog_id": 20,
+    "build": 23,
+    "direct_download": "https://uzenet.us/downloads/megabomber-midi-bell-glide-build23/MGABMBER.UZE",
+    "both_public_hashes_match": true,
+    "EX_unchanged": true,
+    "source_and_audio_uploaded": false
+  }
+}

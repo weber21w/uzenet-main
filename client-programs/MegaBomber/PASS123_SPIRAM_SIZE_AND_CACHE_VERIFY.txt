@@ -1,0 +1,39 @@
+MegaBomber pass123 - SPI RAM size detection and external-cache verification
+
+Problem isolated from pass122 hardware symptoms:
+- title logo was garbage
+- ADPCM was static/unrecognizable
+- entering level select crashed when the preview was read
+
+All three consumers read the external SPI-RAM cache.  Previous EX startup used
+SpiRamInit(), which only proves that a 128 KiB three-byte-addressed device is
+present.  It did not determine whether the installed device was large enough
+for EX's high-address MENU/GAME ADPCM layout.  A smaller device can wrap the
+high address and overwrite bank 0, where title/previews live.
+
+Changes:
+- Cold startup now uses SpiRamInitGetSize() and records capacity in 64 KiB banks.
+- EX refuses ADPCM entirely unless the detected capacity can contain MENU and
+  GAME simultaneously.  Current generated data ends at 0x17A200 (1,548,800
+  bytes), so a standard 2 MiB / 16 Mbit device is required.
+- No high-address ADPCM transfer is attempted on an undersized chip, preventing
+  bank-0 title/preview corruption.
+- TROPHY.DAT carries an MBASSET4 signature in existing slot padding.  Startup
+  verifies preview 0, preview 14, and this tail signature after loading assets.
+- MENU and GAME use MBMENU4! / MBGAME4! signatures in existing ADPCM sector
+  padding.  Each set is verified after load and before trusting a mailbox cache
+  bit after chainload.
+- Resume mailbox upgraded to v4 and carries the detected SPI-RAM size so a
+  chainloaded map does not run a destructive size probe over a valid cache.
+- Main menu reports a controlled diagnostic instead of consuming known-bad
+  cache data: NEED 2MB SPI RAM, AUDIO LOAD ERROR, AUDIO VERIFY ERROR,
+  SPI RAM ERROR, or ASSET LOAD ERROR.
+- bootfs.c remains outside LTO; uzeboxCore.c remains outside LTO.
+- Pass122 horizontal thrown-bomb metatile-grid fix is retained.
+
+Validation:
+- all tools/validate_*.py pass
+- tools/check_graphics_sources.py passes
+- generated MBADPCM.DAT and TROPHY.DAT regenerate with the new signatures
+- AVR compiler is not installed in this environment, so final map byte counts
+  and hardware behavior must be checked with the normal local release build.

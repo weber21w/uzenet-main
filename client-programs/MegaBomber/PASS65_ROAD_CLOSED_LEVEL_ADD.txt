@@ -1,0 +1,44 @@
+MegaBomber pass 65 - ROAD CLOSED
+================================
+
+- Added MAP11 / ROAD CLOSED as the 12th selectable level.
+- Added MBMAP11.UZE, PREV11.DAT, preview11.png, and selector/chainload support.
+- Generalized the existing two-digit map/preview filename handling so MAP10 and
+  MAP11 share MBMAP1x.UZE / PREV1x.DAT templates instead of adding another
+  one-off filename branch.
+
+Graphics
+--------
+- Preserved the supplied strip as map11/road_closed_source.png.
+- Reordered the editable build sheet into canonical engine order:
+    139 standard gameplay tiles
+    24 road-line tiles (six 16x16 metatiles)
+    one blank padding slot
+- Six road-line metatiles are visual/walkable only:
+    horizontal, vertical, right+bottom, left+bottom, top+right, top+left.
+- Preserved the supplied gameplay screenshot as
+  originals/road_closed_layout_reference.png.
+
+Gameplay / underlay
+-------------------
+- ROAD CLOSED otherwise uses normal MegaBomber gameplay and normal randomized
+  soft-block opening.
+- Lane graphics are a separate immutable underlay, so soft blocks can cover
+  them and bombs/fire/powerup cleanup restores the correct line underneath.
+- The current RoadUnderlay is a provisional nested-loop dashed-line pattern
+  based on the obstructed screenshot. It is isolated from GameMaps[] so the
+  pattern can be replaced directly when a clean no-softblock reference arrives,
+  without changing collision, random soft blocks, or bomb behavior.
+
+Preview / budget
+----------------
+- preview11 uses 20 RAM tiles, under the 23-tile preview-art budget.
+- MAP11 uses 188 ROM tiles including powerups/special road art/black status tile;
+  highest physical VRAM tile with 36 RAM tiles is 223.
+
+Validation
+----------
+- Graphics regeneration/check passes.
+- MAP0..MAP11 / Mode3 / powerup / bot / preview validators pass.
+- make -n MAP=11 single resolves through MBMAP11.UZE.
+- Actual AVR link/size still requires avr-gcc in the user's build environment.

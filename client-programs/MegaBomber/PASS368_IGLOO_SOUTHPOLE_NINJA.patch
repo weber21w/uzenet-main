@@ -1,0 +1,510 @@
+diff --git a/data/graphics/graphics_manifest.json b/data/graphics/graphics_manifest.json
+index 94f0703..679656d 100755
+--- a/data/graphics/graphics_manifest.json
++++ b/data/graphics/graphics_manifest.json
+@@ -26,7 +26,7 @@
+       "foreground_masks": 24
+     },
+     "3": {
+-      "base_tiles": 139,
++      "base_tiles": 143,
+       "special_tiles": 0,
+       "special_sprites": 0,
+       "foreground_masks": 0
+diff --git a/data/graphics/map2/map.inc b/data/graphics/map2/map.inc
+index df57e7f..cebf01d 100755
+--- a/data/graphics/map2/map.inc
++++ b/data/graphics/map2/map.inc
+@@ -47,8 +47,8 @@ const char IcePos[] PROGMEM =
+ 
+ const char IglooPos[] PROGMEM = 
+ {
+-6,7,
+-18,11,
++6,6,
++18,10,
+ };
+ 
+ #define IG SPECIAL_START+8
+diff --git a/data/graphics/map27/igloo_defs.inc b/data/graphics/map27/igloo_defs.inc
+index c099667..f6c6936 100755
+--- a/data/graphics/map27/igloo_defs.inc
++++ b/data/graphics/map27/igloo_defs.inc
+@@ -2,7 +2,7 @@
+ #define MAP27_IGLOO_COUNT 2
+ #define MAP27_IGLOO_W 6
+ #define MAP27_IGLOO_H 8
+-#define MAP27_IGLOO1_DRAW_X 4
++#define MAP27_IGLOO1_DRAW_X 6
+ #define MAP27_IGLOO1_DRAW_Y 4
+-#define MAP27_IGLOO2_DRAW_X 20
++#define MAP27_IGLOO2_DRAW_X 18
+ #define MAP27_IGLOO2_DRAW_Y 10
+diff --git a/data/graphics/map3/map.inc b/data/graphics/map3/map.inc
+index 10c0d3b..3e469cf 100755
+--- a/data/graphics/map3/map.inc
++++ b/data/graphics/map3/map.inc
+@@ -1,6 +1,6 @@
+ #define F 0
+ #define B 4
+-#define W 28
++#define W 32
+ #define P 254
+ 
+ #define FLOOR F
+diff --git a/data/graphics/map3/tileoffsets.inc b/data/graphics/map3/tileoffsets.inc
+index 7a9f6ee..39ab717 100755
+--- a/data/graphics/map3/tileoffsets.inc
++++ b/data/graphics/map3/tileoffsets.inc
+@@ -1,7 +1,7 @@
+ #define FLOOR_START 0
+ #define FLOOR_END FLOOR_START+3
+ #define BLOCK_START FLOOR_END+1
+-#define BLOCK_END BLOCK_START+23
++#define BLOCK_END BLOCK_START+27
+ #define WALL_START BLOCK_END+1
+ #define WALL_END WALL_START+3
+ #define FIRE_START WALL_END+1
+diff --git a/data/graphics/map3/tiles.inc b/data/graphics/map3/tiles.inc
+index 742e27b..af06df4 100755
+--- a/data/graphics/map3/tiles.inc
++++ b/data/graphics/map3/tiles.inc
+@@ -1408,6 +1408,50 @@ const char MapTiles[] PROGMEM ={
+   0x49,0x49,0x01,0x01,0x63,0x63,0x62,0x63,
+   0x01,0x01,0x63,0x63,0x6C,0x6C,0x6C,0x6C,
+ 
++/* tile 128 */
++
++  0x6C,0x6C,0x6C,0x6C,0x62,0x01,0x01,0x01,
++  0x63,0x63,0x63,0x01,0x01,0x49,0x92,0x92,
++  0x6C,0x6C,0x01,0x49,0xA3,0xED,0xA3,0x92,
++  0x63,0x01,0x49,0xA3,0xFF,0xFF,0xED,0x92,
++  0x6C,0x01,0x92,0xA3,0xFF,0xFF,0xA3,0x92,
++  0x01,0x49,0x92,0xA3,0xED,0xED,0x92,0x92,
++  0x01,0x92,0x92,0x92,0xA3,0xA3,0x92,0x92,
++  0x01,0x92,0x92,0x92,0x92,0x92,0x92,0x92,
++
++/* tile 129 */
++
++  0x01,0x01,0x01,0x6C,0x63,0x63,0x01,0x1E,
++  0x49,0x49,0x01,0x01,0x01,0x01,0x66,0x2F,
++  0x92,0x01,0xA3,0xA3,0x01,0x66,0x5D,0x01,
++  0x01,0xA3,0xFF,0x01,0x66,0x5D,0x01,0x6C,
++  0x01,0xED,0xED,0xED,0x01,0x01,0x01,0x63,
++  0x01,0xA3,0xED,0xA3,0xA3,0x92,0x01,0x01,
++  0x92,0x01,0xA3,0xA3,0x92,0x01,0x49,0x01,
++  0x92,0x49,0x01,0x01,0x01,0x49,0x49,0x01,
++
++/* tile 130 */
++
++  0x01,0x49,0x92,0x92,0x92,0x92,0x92,0x92,
++  0x01,0x49,0x49,0x92,0x92,0x92,0x92,0x49,
++  0x01,0x49,0x49,0x49,0x49,0x49,0x49,0x49,
++  0x63,0x01,0x49,0x49,0x49,0x49,0x49,0x49,
++  0x6C,0x01,0x49,0x49,0x49,0x49,0x49,0x49,
++  0x63,0x63,0x01,0x49,0x49,0x49,0x49,0x49,
++  0x6C,0x6C,0x6C,0x01,0x01,0x49,0x49,0x49,
++  0x63,0x63,0x63,0x63,0x6C,0x01,0x01,0x01,
++
++/* tile 131 */
++
++  0x49,0x49,0x49,0x49,0x49,0x49,0x49,0x01,
++  0x49,0x49,0x49,0x49,0x49,0x49,0x49,0x01,
++  0x49,0x49,0x49,0x49,0x49,0x49,0x49,0x01,
++  0x49,0x49,0x49,0x49,0x49,0x49,0x01,0x6C,
++  0x49,0x49,0x49,0x49,0x49,0x49,0x01,0x62,
++  0x49,0x49,0x49,0x49,0x49,0x01,0x6C,0x6C,
++  0x49,0x49,0x49,0x01,0x01,0x63,0x62,0x63,
++  0x01,0x01,0x01,0x63,0x6C,0x6C,0x6C,0x6C,
++
+ #include "../powerups.inc"
+ #include "specialtiles.inc"
+ };
+diff --git a/kernel/videoMode3/videoMode3.c b/kernel/videoMode3/videoMode3.c
+index 5b21d09..2616eb0 100755
+--- a/kernel/videoMode3/videoMode3.c
++++ b/kernel/videoMode3/videoMode3.c
+@@ -145,6 +145,17 @@
+     }
+ #endif
+ 
++#if MAP == 9 || MAP == 27
++    /* PASS368: addr/30 without the ~200-cycle __udivmodhi4 call.  Exact for
++       every VRAM address (0..659): floor(a*2185/65536) == a/30 for a<700. */
++    #if VRAM_TILES_H != 30
++    #error VramRowOfAddr assumes VRAM_TILES_H == 30
++    #endif
++    static inline unsigned char VramRowOfAddr(unsigned int addr){
++        return (unsigned char)(((unsigned long)addr*2185U)>>16);
++    }
++#endif
++
+ #if MAP == 2
+     /* IGLOO uses a late, tile-aligned foreground pass.  The shell itself is
+        static background data.  Only a foreground cell temporarily replaced by
+@@ -175,7 +186,7 @@
+         /* Recover the shell tile a dynamic tile replaced: at most twelve row
+            compares, only for RAM tiles the prepare pass created. */
+         for(unsigned char g=0;g<2;g++){
+-            unsigned int a=(unsigned int)(g?11:7)*VRAM_TILES_H+(g?18:6);
++            unsigned int a=(unsigned int)(g?10:6)*VRAM_TILES_H+(g?18:6);
+             for(unsigned char ly=0;ly<6;ly++,a+=VRAM_TILES_H){
+                 if(addr>=a && addr<a+6U)
+                     return (unsigned char)pgm_read_byte(&IglooMap[ly*6U+(unsigned char)(addr-a)]);
+@@ -192,7 +203,7 @@
+             return;
+         for(unsigned char g=0;g<2;g++){
+             unsigned char bx=g?18:6;
+-            unsigned char by=g?11:7;
++            unsigned char by=g?10:6;
+             for(unsigned char f=0;f<sizeof(Map1FgPos);f++){
+                 unsigned char local=pgm_read_byte(&Map1FgPos[f]);
+                 unsigned char sx=(unsigned char)(bx+(local&15U));
+@@ -247,7 +258,7 @@
+ 
+ #if MAP == 27
+     static unsigned char Map27FgInfo(unsigned int addr,unsigned char *visual,unsigned char *mask){
+-        unsigned char sy=(unsigned char)(addr/VRAM_TILES_H);
++        unsigned char sy=VramRowOfAddr(addr);
+         unsigned char sx=(unsigned char)(addr-(unsigned int)sy*VRAM_TILES_H);
+         for(unsigned char g=0;g<MAP27_IGLOO_COUNT;g++){
+             unsigned char bx=g?MAP27_IGLOO2_DRAW_X:MAP27_IGLOO1_DRAW_X;
+@@ -324,7 +335,7 @@
+        resident background art and is restored as a late, tile-aligned mask
+        over any RAM tile touched by gameplay sprites or temporary map art. */
+     static unsigned char Map8ForegroundTileForAddr(unsigned int addr){
+-        unsigned char sy=(unsigned char)(addr/VRAM_TILES_H);
++        unsigned char sy=VramRowOfAddr(addr);
+         unsigned char sx=(unsigned char)(addr-(unsigned int)sy*VRAM_TILES_H);
+         if(sx<ARENA_START_X || sx>ARENA_END_X+1 ||
+            sy<ARENA_START_Y || sy>ARENA_END_Y+1)
+@@ -409,11 +420,17 @@
+        a heavy frame; if it sees a temporary index it can mistake that value for
+        the true background and preserve the RAM index. Reuse already-built RAM
+        tiles by searching the small restore list instead. */
+-    static inline unsigned char RamTileForAddr(unsigned int addr){
++    /* PASS368: hot path (one call per sprite 8x8 component).  Kept out of
++       line with a pointer walk so the counter and pointer stay in registers;
++       the inlined indexed form spilled the counter and recomputed r*3 every
++       iteration (~22 instructions/entry, now ~9). */
++    static unsigned char __attribute__((noinline)) RamTileForAddr(unsigned int addr){
+         unsigned char r=free_tile_index;
+-        while(r>ram_tiles_reserved){
+-            --r;
+-            if(ram_tiles_restore[r].addr==addr)
++        unsigned char lo=ram_tiles_reserved;
++        struct BgRestoreStruct *p=&ram_tiles_restore[r];
++        while(r>lo){
++            --r; --p;
++            if(p->addr==addr)
+                 return r;
+         }
+         return 255;
+diff --git a/logic.h b/logic.h
+index 4ced32e..45c43c3 100755
+--- a/logic.h
++++ b/logic.h
+@@ -5,29 +5,26 @@ static u8 MovingBombImpactPlayer(u8 b,u8 dir,u8 off,bool guard_only);
+ bool IsSolid(u8 t);
+ 
+ #if MAP == 2
+-/* MAP2 uses two copies of the same 3x3 16x16 foreground structure.
+-   The bomber's logical collision body is one 8x8 row above the graphic because
+-   the 16x24 player sprite extends upward from player_y. Keep that topology
+-   explicit for each structure:
++/* MAP2 uses two copies of the same 3x3 16x16 foreground structure:
+ 
+       X F X
+       F A F
+       X F X
+ 
+    X is solid background, F is walkable foreground, and A is walkable fully
+-   occluding foreground. The two structures are shifted one 16x16 metatile
+-   inward horizontally so their solid X cells align with the authored wall
+-   grid. The authored pyramid/shell graphics are also moved upward by one 8x8
+-   tile, which now places the visual and logical origins on the same row. */
++   occluding foreground. PASS368: both shells sit on even 8x8 rows, so every
++   cell of the structure is exactly one gameplay metatile and the X cells land
++   on the authored hard-wall grid (left shell metatiles 3..5 x 3..5, right
++   shell 9..11 x 5..7). Visual and logical origins are identical. */
+ #define MAP12_IGLOO_COUNT   2
+ #define MAP12_IGLOO1_DRAW_X 6
+-#define MAP12_IGLOO1_DRAW_Y 7
++#define MAP12_IGLOO1_DRAW_Y 6
+ #define MAP12_IGLOO1_LOGIC_X 6
+-#define MAP12_IGLOO1_LOGIC_Y 7
++#define MAP12_IGLOO1_LOGIC_Y 6
+ #define MAP12_IGLOO2_DRAW_X 18
+-#define MAP12_IGLOO2_DRAW_Y 11
++#define MAP12_IGLOO2_DRAW_Y 10
+ #define MAP12_IGLOO2_LOGIC_X 18
+-#define MAP12_IGLOO2_LOGIC_Y 11
++#define MAP12_IGLOO2_LOGIC_Y 10
+ /* Preserve the historic left-igloo names for older validators/documentation. */
+ #define MAP12_IGLOO_DRAW_X MAP12_IGLOO1_DRAW_X
+ #define MAP12_IGLOO_DRAW_Y MAP12_IGLOO1_DRAW_Y
+@@ -5150,7 +5147,9 @@ void ExplodeBomb(u8 b){
+       cheaply; the final frame naturally owns the last six explosion ticks. */
+    u8 bframe=(u8)((EXPLODETIME-1U-mb_bm[b].timer)>>2);
+    if(bframe>6U) bframe=6U;
+-#elif MAP == 17 || MAP == 18 || MAP == 19
++#elif MAP == 3 || MAP == 17 || MAP == 18 || MAP == 19
++   /* Six authored dissolve frames (NINJA HOUSE, NONSTOP family): five ticks
++      each across the 30-tick explosion. */
+    u8 bframe=(u8)((EXPLODETIME-1U-mb_bm[b].timer)/5U);
+    if(bframe>5U) bframe=5U;
+ #else
+diff --git a/render.h b/render.h
+index 335eac2..2688aac 100755
+--- a/render.h
++++ b/render.h
+@@ -571,27 +571,33 @@ void Render(){
+       blip = 2;
+ }
+ 
++#if MAP == 2 || MAP == 9 || MAP == 27
++/* PASS368: shared 1bpp-masked 8x8 copy (mask MSB = leftmost pixel) for the
++   three late-foreground stages.  Pointer walk instead of re-deriving offsets;
++   fully set rows are one memcpy_P and partial rows stop after the last set
++   bit.  This is the hottest per-RAM-tile cost on SOUTH POLE / HIDE SEEK. */
++static void MaskTileRows(u8 *dst,const char *src,const char *mask){
++   for(u8 y=0;y<8;y++,dst+=8,src+=8){
++      u8 m=pgm_read_byte(mask++);
++      if(!m) continue;
++      if(m==0xFFU){ memcpy_P(dst,src,8); continue; }
++      u8 *d=dst; const char *sp=src;
++      do{
++         if(m&0x80U) *d=pgm_read_byte(sp);
++         d++; sp++; m<<=1;
++      }while(m);
++   }
++}
++#endif
++
+ #if MAP == 27
+ void MaskSouthPoleRamTile(u8 r,u8 visual,u8 maskIndex){
+-   u16 roff=((u16)r<<6);
+-   u16 toff=((u16)visual<<6);
+-   u16 moff=(u16)maskIndex<<3;
+-   for(u8 y=0;y<8;y++){
+-      u8 mask=pgm_read_byte(&SouthForegroundMask[moff+y]);
+-      if(!mask){ roff+=8; toff+=8; continue; }
+-      for(u8 x=0;x<8;x++){
+-         if(mask&0x80)
+-            ram_tiles[roff+x]=pgm_read_byte(&MapTiles[toff+x]);
+-         mask<<=1;
+-      }
+-      roff+=8; toff+=8;
+-   }
++   MaskTileRows(&ram_tiles[(u16)r<<6],&MapTiles[(u16)visual<<6],
++                &SouthForegroundMask[(u16)maskIndex<<3]);
+ }
+ #endif
+ 
+ void MaskRamTile(u8 r, u8 t){
+-   u16 roff=((u16)r<<6);
+-   u16 toff=((u16)t<<6);
+ #if MAP == 2
+    /* IGLOO: the whole shell is foreground (igloo_fg.png alpha), aligned to
+       the tile grid.  t is the igloo tile the RAM tile was built from; masks
+@@ -601,40 +607,18 @@ void MaskRamTile(u8 r, u8 t){
+    u8 mi=pgm_read_byte(&IglooFgMaskIndex[(u8)(t-(SPECIAL_START+8))]);
+    if(mi==255U)
+       return;
+-   u16 moff=(u16)mi<<3;
+-   for(u8 y=0;y<8;y++){
+-      u8 mask=pgm_read_byte(&ForegroundMask[moff+y]);
+-      if(!mask){ roff+=8; toff+=8; continue; }
+-      if(mask==0xFFU){
+-         /* Solid shell row (most of the igloo): plain 8-byte copy. */
+-         memcpy_P(&ram_tiles[roff],&MapTiles[toff],8);
+-         roff+=8; toff+=8; continue;
+-      }
+-      for(u8 x=0;x<8;x++){
+-         if(mask&0x80)
+-            ram_tiles[roff+x]=pgm_read_byte(&MapTiles[toff+x]);
+-         mask<<=1;
+-      }
+-      roff+=8; toff+=8;
+-   }
++   MaskTileRows(&ram_tiles[(u16)r<<6],&MapTiles[(u16)t<<6],&ForegroundMask[(u16)mi<<3]);
+ #elif MAP == 9
+    /* HIDE SEEK BOOM has eight authored foliage fragments.  The generated
+       masks mark only green-dominant vegetation pixels as foreground. Brown or
+       gray ground details are transparent, so a player or bomb below them is
+       still visible instead of being covered by the entire 8x8 source tile. */
+-   u16 moff=(u16)(t-SPECIAL_FOREGROUND_START)<<3;
+-   for(u8 y=0;y<8;y++){
+-      u8 mask=pgm_read_byte(&ForegroundMask[moff+y]);
+-      if(!mask){ roff+=8; toff+=8; continue; }
+-      for(u8 x=0;x<8;x++){
+-         if(mask&0x80)
+-            ram_tiles[roff+x]=pgm_read_byte(&MapTiles[toff+x]);
+-         mask<<=1;
+-      }
+-      roff+=8; toff+=8;
+-   }
++   MaskTileRows(&ram_tiles[(u16)r<<6],&MapTiles[(u16)t<<6],
++                &ForegroundMask[(u16)(u8)(t-SPECIAL_FOREGROUND_START)<<3]);
+ #else
+    /* Legacy full-tile fallback for the remaining map-specific users. */
++   u16 roff=((u16)r<<6);
++   u16 toff=((u16)t<<6);
+    for(u8 i=0;i<64;i++)
+       ram_tiles[roff+i]=pgm_read_byte(&MapTiles[toff+i]);
+ #endif
+diff --git a/rendermisc.h b/rendermisc.h
+index f383c78..e1229b9 100755
+--- a/rendermisc.h
++++ b/rendermisc.h
+@@ -83,29 +83,26 @@ inline u8 GetMapTile(u8 x, u8 y){
+    u8 raw=vram[(y*30)+x];
+    u8 t=raw-RAM_TILES_COUNT;
+ #if MAP == 2
+-   u8 cell=Map12IglooCellType(x,y);
+-
+-   /* X collision is structural, not inferred from whichever 8x8 graphic
+-      fragment happens to occupy this coordinate. This also prevents planted,
+-      kicked or thrown bombs from ever treating an X cell as a landing space. */
+-   if(cell==MAP12_IGLOO_X)
+-      return WALL_START;
+-
+-   /* Fully opaque visual fragments retain the real bomb/fire/floor fragment
+-      in the per-structure underlay cache. */
+-   if(t >= SPECIAL_OCCLUSION_START && t <= SPECIAL_OCCLUSION_END){
+-      u8 idx=Map12OpaqueIndexAt(x,y);
+-      if(idx<MAP12_IGLOO_UNDER_COUNT)
+-         return igloo_under[idx];
+-   }
+-
+-   /* F and A are walkable. When their static shell graphic is resident, expose
+-      floor to gameplay rather than letting overlapping SPECIAL_SOLID IDs turn
+-      a foreground edge into an accidental wall. Dynamic bomb/fire/powerup
+-      tiles are returned normally. */
+-   if((cell==MAP12_IGLOO_F || cell==MAP12_IGLOO_A) &&
+-      t>=MAP12_IGLOO_TILE_START && t<=MAP12_IGLOO_TILE_END)
++   /* PASS368: both shells are metatile aligned, so every cell of the 3x3
++      structure is one whole gameplay metatile and the shell art itself tells
++      the cell type (igloo slot rel = t-MAP12_IGLOO_TILE_START):
++        rel  0..15  X corner cells (solid)
++        rel 24..31  fully opaque cells; gameplay state lives in igloo_under[]
++        other       walkable F/A shell art -> floor
++      Anything else (dynamic bomb/fire/powerup art in an F/A cell, or ordinary
++      arena tiles) is returned unchanged.  This replaces two per-call 6x6 range
++      tests that every bot/fire/collision probe used to pay. */
++   if(t>=MAP12_IGLOO_TILE_START && t<=MAP12_IGLOO_TILE_END){
++      u8 rel=(u8)(t-MAP12_IGLOO_TILE_START);
++      if(rel<16U)
++         return WALL_START;
++      if(rel>=24U && rel<=31U){
++         u8 idx=Map12OpaqueIndexAt(x,y);
++         if(idx<MAP12_IGLOO_UNDER_COUNT)
++            return igloo_under[idx];
++      }
+       return Map12FloorSubTile(x,y);
++   }
+ #elif MAP == 27
+    /* SOUTH POLE collision is structural. Resident igloo BG is logical floor
+       in O cells; dynamic bomb/fire/powerup tiles keep their normal identity. */
+diff --git a/tools/validate_map2_igloo.py b/tools/validate_map2_igloo.py
+index 823af57..77d62ba 100755
+--- a/tools/validate_map2_igloo.py
++++ b/tools/validate_map2_igloo.py
+@@ -18,16 +18,16 @@ assert body
+ ids=[int(x) for x in re.findall(r'IG\+(\d+)',body.group(1))]
+ assert len(ids)==36 and sorted(ids)==list(range(36))
+ for s in (
+-    '#define MAP12_IGLOO1_DRAW_X 6', '#define MAP12_IGLOO1_DRAW_Y 7', '#define MAP12_IGLOO1_LOGIC_X 6', '#define MAP12_IGLOO1_LOGIC_Y 7',
+-    '#define MAP12_IGLOO2_DRAW_X 18', '#define MAP12_IGLOO2_DRAW_Y 11', '#define MAP12_IGLOO2_LOGIC_X 18', '#define MAP12_IGLOO2_LOGIC_Y 11',
++    '#define MAP12_IGLOO1_DRAW_X 6', '#define MAP12_IGLOO1_DRAW_Y 6', '#define MAP12_IGLOO1_LOGIC_X 6', '#define MAP12_IGLOO1_LOGIC_Y 6',
++    '#define MAP12_IGLOO2_DRAW_X 18', '#define MAP12_IGLOO2_DRAW_Y 10', '#define MAP12_IGLOO2_LOGIC_X 18', '#define MAP12_IGLOO2_LOGIC_Y 10',
+     'static u8 igloo_under[MAP12_IGLOO_UNDER_COUNT]', 'Map12RestoreSubTile', 'Map12VisualTileAt',
+ ): assert s in l, s
+ for s in ('(1<<4)|2','(2<<4)|10','(8<<4)|2','(9<<4)|10','(5<<4)|7'):
+     assert s in m, s
+ assert 'BotFieldX((u8)(pos&15))' in l and 'BotFieldY((u8)(pos>>4))' in l
+-assert 'unsigned char bx=g?18:6;' in vm and 'unsigned char by=g?11:7;' in vm
++assert 'unsigned char bx=g?18:6;' in vm and 'unsigned char by=g?10:6;' in vm
+ assert 'static unsigned char foreground_gameplay_active;' in vm
+ assert 'if(!foreground_gameplay_active)' in vm
+ assert 'if(!foreground_gameplay_active)' in vm
+-assert 'if(cell==MAP12_IGLOO_X)' in rm and 'return WALL_START;' in rm
++assert 'if(rel<16U)' in rm and 'return WALL_START;' in rm
+ print('PASS: MAP2 IGLOO geometry, requested hardblocks, crack coordinates, collision and aligned foreground origins agree')
+diff --git a/tools/validate_map9_hideseek.py b/tools/validate_map9_hideseek.py
+index 2dd4a67..86a64c3 100755
+--- a/tools/validate_map9_hideseek.py
++++ b/tools/validate_map9_hideseek.py
+@@ -24,7 +24,7 @@ assert 'for(u8 sy=ARENA_START_Y; sy<=ARENA_END_Y+1; sy++)' not in logic
+ render=(ROOT/'render.h').read_text()
+ assert 'Map8RenderForeground' not in render
+ assert 'foliage is composited by Mode3 as an aligned late foreground' in render
+-assert '#elif MAP == 9' in render and 'ForegroundMask[moff+y]' in render
++assert '#elif MAP == 9' in render and 'MaskTileRows(' in render
+ vm=(ROOT/'kernel'/'videoMode3'/'videoMode3.c').read_text()
+ assert '#elif MAP == 9' in vm
+ assert 'Map8PrepareAlignedForeground' in vm and 'Map8OverlayAlignedForeground' in vm
+diff --git a/tools/validate_pass160_igloo_aligned_foreground.py b/tools/validate_pass160_igloo_aligned_foreground.py
+index 2544b25..17a520f 100755
+--- a/tools/validate_pass160_igloo_aligned_foreground.py
++++ b/tools/validate_pass160_igloo_aligned_foreground.py
+@@ -10,5 +10,5 @@ assert 'Map1FgPos[26]' in vm
+ assert 'Map1OverlayAlignedForeground' in vm
+ assert 'ram_tiles_restore[r].tileIndex' in vm
+ assert 'MaskRamTile(r,visual);' in vm
+-assert '#if MAP == 2' in render and 'ForegroundMask[moff+y]' in render
++assert '#if MAP == 2' in render and 'MaskTileRows(' in render
+ print('PASS: MAP1 igloo foreground uses aligned tile masks, not foreground sprites')
+diff --git a/tools/validate_pass169_no_intro_igloo_layout.py b/tools/validate_pass169_no_intro_igloo_layout.py
+index c76c6a7..ce687d5 100755
+--- a/tools/validate_pass169_no_intro_igloo_layout.py
++++ b/tools/validate_pass169_no_intro_igloo_layout.py
+@@ -5,10 +5,10 @@ m=(R/'data/graphics/map2/map.inc').read_text(); vm=(R/'kernel/videoMode3/videoMo
+ for s in ('IntroBegin','DrawIntroText','THANK YOU FORUM MEMBERS','LONG LIVE UZEBOX'):
+     assert s not in g+e, s
+ for s in (
+-    '#define MAP12_IGLOO1_DRAW_X 6', '#define MAP12_IGLOO1_DRAW_Y 7',
+-    '#define MAP12_IGLOO1_LOGIC_X 6', '#define MAP12_IGLOO1_LOGIC_Y 7',
+-    '#define MAP12_IGLOO2_DRAW_X 18', '#define MAP12_IGLOO2_DRAW_Y 11',
+-    '#define MAP12_IGLOO2_LOGIC_X 18', '#define MAP12_IGLOO2_LOGIC_Y 11',
++    '#define MAP12_IGLOO1_DRAW_X 6', '#define MAP12_IGLOO1_DRAW_Y 6',
++    '#define MAP12_IGLOO1_LOGIC_X 6', '#define MAP12_IGLOO1_LOGIC_Y 6',
++    '#define MAP12_IGLOO2_DRAW_X 18', '#define MAP12_IGLOO2_DRAW_Y 10',
++    '#define MAP12_IGLOO2_LOGIC_X 18', '#define MAP12_IGLOO2_LOGIC_Y 10',
+ ): assert s in l, s
+ for s in (
+     'ARENA_START_X+(2*2),  ARENA_START_Y+(1*2)',
+@@ -17,6 +17,6 @@ for s in (
+     'ARENA_START_X+(10*2), ARENA_START_Y+(9*2)',
+     'ARENA_START_X+(7*2),  ARENA_START_Y+(5*2)',
+ ): assert s in m, s
+-assert 'g?11:7' in vm and 'g?18:6' in vm
++assert 'g?10:6' in vm and 'g?18:6' in vm
+ assert '(8U*VRAM_TILES_H)+8U' in vm
+ print('PASS: no MAP0 intro; IGLOO shells and crack positions match pass169 geometry')
+diff --git a/tools/validate_pass177_hide_seek_keyed_foreground.py b/tools/validate_pass177_hide_seek_keyed_foreground.py
+index 70a045c..5e79608 100755
+--- a/tools/validate_pass177_hide_seek_keyed_foreground.py
++++ b/tools/validate_pass177_hide_seek_keyed_foreground.py
+@@ -11,7 +11,7 @@ assert (D/'specialsprites.inc').read_text().count('/* tile ')==0
+ assert '#include "map9/foreground.inc"' in (ROOT/'data'/'graphics'/'mapincludes.inc').read_text()
+ render=(ROOT/'render.h').read_text()
+ assert 'Map8RenderForeground' not in render
+-assert '#elif MAP == 9' in render and 'ForegroundMask[moff+y]' in render
++assert '#elif MAP == 9' in render and 'MaskTileRows(' in render
+ vm=(ROOT/'kernel'/'videoMode3'/'videoMode3.c').read_text()
+ for token in ('Map8PrepareAlignedForeground','Map8OverlayAlignedForeground','Map8ForegroundTileForAddr','foreground_gameplay_active'):
+     assert token in vm
+diff --git a/tools/validate_pass347_foreground_efficiency.py b/tools/validate_pass347_foreground_efficiency.py
+index d19e94e..fa3a6a3 100755
+--- a/tools/validate_pass347_foreground_efficiency.py
++++ b/tools/validate_pass347_foreground_efficiency.py
+@@ -80,7 +80,7 @@ assert 'Map10RingSubTileAddr' not in vm
+ 
+ # Pixel-mask inner loops now advance the mask with one shift per pixel instead
+ # of recomputing a variable 0x80>>x shift eight times per row.
+-assert render.count('mask<<=1;') >= 3
++assert 'static void MaskTileRows(' in render and render.count('m<<=1;') >= 1
+ assert '0x80>>x' not in render
+ 
+ print('PASS: foreground compositor scans only emitted gameplay sprites, shares compact thrown-bomb front priority across keyed foreground stages, prunes address probes, packs coordinates, and leaves RING OF FIRE foreground-free')

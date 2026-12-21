@@ -1,0 +1,72 @@
+#!/bin/rc
+
+# dd positions of files
+# iNES - skip=0     count=16
+# PRG0 - skip=16    count=32768
+# CHR0 - skip=32784 count=8192
+
+INFILE=$1
+
+if (~ $#INFILE 0) {
+	INFILE=/dev/zero
+}
+
+# Directory structure
+mkdir -p \
+	data/chr_obj \
+	data/chr_bg \
+	data/chr_obj_kt \
+	data/chr_obj_cls \
+	data/chr_bg_kt
+
+# CHR Common
+TILE_SIZE=16
+BG_BANK=256
+
+# CGE-MARI
+BANKBASE=32784
+BANKLEN=8192
+TILES=`{echo $BANKLEN/$TILE_SIZE | bc}
+
+I=0
+while (!{~ $I $BG_BANK} && !{~ $I $TILES}) {
+	DEST=chr_obj_kt
+	if ({test $I -lt 58}) {
+		DEST=chr_obj_cls
+	}
+	if ({test $I -ge 87} && {test $I -lt 90}) {
+		I=`{echo $I+1 | bc}
+		continue
+	}
+
+	TILENO=`{echo $I | awk '{ printf "%.2X", $0 }' }
+	TILESKIP=`{echo $I'*'$TILE_SIZE+$BANKBASE | bc}
+
+	dd -if $INFILE -of data/$DEST/tile_$TILENO.bin -bs 1 -count $TILE_SIZE -skip $TILESKIP
+	I=`{echo $I+1 | bc}
+}
+
+while (!{~ $I $TILES}) {
+	J=`{echo $I-$BG_BANK | bc}
+	DEST=chr_bg_kt
+	if ({test $J -lt 57}) {
+		DEST=chr_bg
+	}
+	if ({test $J -ge 100} && {test $J -lt 116}) {
+		DEST=chr_bg
+	}
+	if ({test $J -ge 118} && {test $J -lt 232}) {
+		DEST=chr_bg
+	}
+	if ({test $J -ge 250}) {
+		DEST=chr_bg
+	}
+
+	TILENO=`{echo $J | awk '{ printf "%.2X", $0 }' }
+	TILESKIP=`{echo $I'*'$TILE_SIZE+$BANKBASE | bc}
+
+	dd -if $INFILE -of data/$DEST/tile_$TILENO.bin -bs 1 -count $TILE_SIZE -skip $TILESKIP
+	I=`{echo $I+1 | bc}
+}
+
+exit 0

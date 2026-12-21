@@ -1,0 +1,20 @@
+MegaLemmings Pass 53
+====================
+
+Purpose: remove Pass 52 dense-crowd renderer optimization and restore the
+proven Pass 51 gameplay/render implementation.
+
+Kept:
+- UZLP v15 optional timers
+- Pass 51 incremental hazard-cache resume
+- static hazards while scrolling
+- animated hazards when stationary
+- all prior gameplay behavior
+
+Removed:
+- visible-lemming counting pass
+- exact walker draw deduplication
+- 8x8 dense-crowd draw caps
+- Pass 52 crowd scratch/renderer helpers
+
+The game.c source in this pass is byte-identical to Pass 51.

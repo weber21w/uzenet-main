@@ -1,0 +1,42 @@
+MegaBomber pass 208 - BotSameTeam link/build fix
+================================================
+
+Base: pass 207 temporal-danger full rebuild.
+
+Problem
+-------
+Pass 207 removed the obsolete incremental danger scheduler.  BotSameTeam()
+was located immediately after that scheduler block in bot.h and was
+accidentally deleted with it, while BotTargetValid() continued to call it.
+With avr-gcc/LTO this produced:
+
+    undefined reference to `BotSameTeam'
+
+Fix
+---
+Restored the compact team-aware helper:
+
+    static inline bool BotSameTeam(u8 a,u8 b){
+       return (gameoptions&USETEAM) &&
+              ((player_attrb[a]&TEAM2)==(player_attrb[b]&TEAM2));
+    }
+
+This preserves the existing gameplay representation where LoadLevel() copies
+the setup team bit into player_attrb[].TEAM2 for active player indices.
+
+No AI behavior, danger timing, ADPCM code, persistent RAM, planner depth, or
+cycle scheduling was changed.
+
+Validation
+----------
+- validate_fixed_budget_ai.py now explicitly requires BotSameTeam() and its
+  use from BotTargetValid(), preventing future danger-scheduler refactors from
+  deleting it silently.
+- Current fixed-budget AI, temporal-danger, carry/throw, moving-bomb, powerup,
+  ADPCM, ADPCM4 and ADPCM-SFX validators pass.
+
+Build command
+-------------
+    cd MegaBomber/default
+    make clean
+    make STACK_DIAG=1 release-adpcm4

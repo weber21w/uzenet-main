@@ -1,0 +1,16 @@
+Pass 108 - EX backend identity + title RAM-tile corruption fix
+
+* EX now selects an explicit MIXER_TYPE_CUSTOM / CUSTOM_SOUND_MIXER kernel path.
+* MIDI and EX map UZEs use separate MBRMAP*/MBXMAP* filenames, eliminating stale
+  cross-edition map products from the shared default build directory.
+* Plain make verifies the two finished UZEs structurally: distinct parent ROMs,
+  EX signature only in EX maps, zero MIDI slot in EX, and MBADPCM3 at the exact
+  appended dependency offset.
+* Fixed a serious EX-only SRAM overwrite: the title used 9 font + 27 logo RAM
+  tiles even though EX intentionally allocates only 30 RAM tiles. The final
+  seven logo tiles now live in EX-only flash GuiTiles; EX uses 10 title font
+  tiles (adding X for the backend marker) + 20 RAM logo tiles = exactly 30.
+* The title menu shows EX when the sampled MENU set loaded successfully, or NO
+  when the EX binary is running but the ADPCM set failed to load. MIDI shows no
+  backend marker. Moving the EX title cursor also plays cursor.wav, an immediate
+  sampled-audio check independent of the soundtrack similarity.

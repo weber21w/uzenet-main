@@ -1,0 +1,402 @@
+diff -ruN '--exclude=PASS199_AI_OPENING_GHOST_SAFETY.txt' mb198_orig/MegaBomber/bot.h mb198_work/MegaBomber/bot.h
+--- mb198_orig/MegaBomber/bot.h	2026-09-21 21:54:29.000000000 +0000
++++ mb198_work/MegaBomber/bot.h	2026-09-22 01:40:34.254315826 +0000
+@@ -70,7 +70,6 @@
+ #define BOT_DANGER_HOT_RAY_SHIFT 4
+ #define BOT_DANGER_HOT_BOMB_MASK 0x0F
+ 
+-#define BOT_ROUTE_DANGER_PENALTY 24
+ #define BOT_ROUTE_POWERUP_BONUS  32
+ #define BOT_ROUTE_CONTINUE_BONUS 4
+ #define BOT_KICK_ALIGNED_BONUS  36
+@@ -304,6 +303,16 @@
+    return bot_danger[(bot_danger_ctl&BOT_DANGER_BANK)?0:1];
+ }
+ 
++/* A newly placed/landed/stopped bomb is inserted into the active danger field
++ * one ray per frame.  Never let a normal planner start or commit while that
++ * field is only partially updated: a root scored before its bomb ray arrives
++ * can otherwise survive as the winning route and walk the CPU back into a
++ * fresh blast.  This is a global fixed-cost gate and uses no per-bot RAM. */
++static inline bool BotDangerUnstable(void){
++   return (bot_danger_hot&BOT_DANGER_HOT_ACTIVE) ||
++          bot_danger_pending[0] || bot_danger_pending[1];
++}
++
+ static inline bool BotDangerAt(u8 cx,u8 cy){
+    u8 idx=BotFieldIndex(cx,cy);
+    u8 *field=BotDangerCurrent();
+@@ -695,6 +704,36 @@
+       u8 d1=(f1&BOT_CELL_DANGER)?1:0;
+       u8 p1=(f1&BOT_CELL_POWERUP)?1:0;
+ 
++      /* A complete three-step route is still preferred, but do not require
++       * one merely to begin moving.  Corner starts and temporarily narrow
++       * pockets can have a legal first step without any depth-3 continuation;
++       * the old planner then left that CPU motionless forever.  Use a separate
++       * score band so safety is absolute with the 1-bit danger
++       * field: safe full (-48 or better) > safe partial (-60..-57) > dangerous
++       * full (about -92..-77) > dangerous partial (-126).  This adds no search
++       * nodes and only a few fixed operations per root. */
++      /* Reuse f1 as the tiny safe-fallback bonus accumulator rather than
++       * introducing another planner local; stack headroom is currently more
++       * valuable than keeping the original cell flags after d1/p1 are made. */
++      if(d1){
++         if(bot_best[p] < -126){
++            bot_best[p]=-126;
++            bot_state[p]=(u8)((bot_state[p]&~BOT_STATE_DIR_MASK)|root);
++         }
++      }else{
++         f1=p1;
++         if(root_bonus) f1++;
++         if(tx!=255 && ((root==BOT_DIR_UP && ty<ocy) ||
++                        (root==BOT_DIR_DOWN && ty>ocy) ||
++                        (root==BOT_DIR_LEFT && tx<ocx) ||
++                        (root==BOT_DIR_RIGHT && tx>ocx)))
++            f1++;
++         if((int8_t)(-60+(int8_t)f1)>bot_best[p]){
++            bot_best[p]=(int8_t)(-60+(int8_t)f1);
++            bot_state[p]=(u8)((bot_state[p]&~BOT_STATE_DIR_MASK)|root);
++         }
++      }
++
+       for(u8 a=0;a<3;a++){
+          u8 dir2=pgm_read_byte(&bot_turns[root*3+a]);
+          u8 x2,y2,i2,f2;
+@@ -710,6 +749,16 @@
+          u8 d2=(u8)(d1+((f2&BOT_CELL_DANGER)?1:0));
+          u8 p2=(u8)(p1+((f2&BOT_CELL_POWERUP)?1:0));
+ 
++         /* A two-step L is already a valid self-bomb escape because it has
++          * left both the bomb's row and column.  This is critical for standard
++          * corner spawns, where the next soft block often prevents any third
++          * walkable step even though the classic around-the-corner retreat is
++          * perfectly safe.  No additional route nodes are evaluated. */
++         if(!(bot_state[p]&BOT_STATE_ESCAPE_VALID) && !d2 && x2!=ocx && y2!=ocy){
++            bot_state[p]=(u8)((bot_state[p]&~BOT_STATE_ESCAPE_MASK)|
++                               (root<<BOT_STATE_ESCAPE_SHIFT)|BOT_STATE_ESCAPE_VALID);
++         }
++
+          for(u8 b=0;b<3;b++,noise_term=(u8)(noise_term+13u)){
+             u8 dir3=pgm_read_byte(&bot_turns[dir2*3+b]);
+             u8 x3,y3,i3,f3;
+@@ -725,16 +774,22 @@
+             danger=(u8)(d2+((f3&BOT_CELL_DANGER)?1:0));
+             power=(u8)(p2+((f3&BOT_CELL_POWERUP)?1:0));
+ 
+-            /* Exact score bounds are -120..107, so signed 8-bit is sufficient.
+-             * Pass195 used 16-bit math plus two saturation tests for every
+-             * complete route even though saturation could never occur. */
+-            value=0;
+-            if(tx!=255)
+-               value=(int8_t)(-((int8_t)(BotDiff(x3,tx)+BotDiff(y3,ty))<<1));
+-            value=(int8_t)(value+(int8_t)(power<<5));
+-            value=(int8_t)(value-(int8_t)(danger*BOT_ROUTE_DANGER_PENALTY));
+-            value=(int8_t)(value+root_bonus);
+-            value=(int8_t)(value+(int8_t)((noise_seed^noise_term)&noise_mask));
++            /* Safety gets its own score band because the compact danger map has
++             * no fuse-time urgency.  A route that crosses any known blast may
++             * still be used when trapped, but it can never beat even a short
++             * safe first step.  Safe complete routes retain the richer target,
++             * powerup, continuity and noise score and remain above -48. */
++            if(danger){
++               value=(int8_t)(-80-(int8_t)(danger<<2));
++               value=(int8_t)(value+(int8_t)((noise_seed^noise_term)&noise_mask));
++            }else{
++               value=0;
++               if(tx!=255)
++                  value=(int8_t)(-((int8_t)(BotDiff(x3,tx)+BotDiff(y3,ty))<<1));
++               value=(int8_t)(value+(int8_t)(power<<5));
++               value=(int8_t)(value+root_bonus);
++               value=(int8_t)(value+(int8_t)((noise_seed^noise_term)&noise_mask));
++            }
+ 
+             if(value>bot_best[p]){
+                bot_best[p]=value;
+@@ -798,24 +853,54 @@
+ 
+ static void BotGhostTick(u8 p){
+    u8 target=BotEnsureTarget(p);
+-   u8 pos,bestpos=255,bestdist=255;
+-   u8 candidates[3];
++   u8 pos,bestpos=255,bestdist=255,cand,d;
++   u8 tx,ty;
+ 
+    if(target==255){ padstate[p]=0; return; }
+ 
+-   candidates[0]=(u8)(11-(player_y[target]>>1));
+-   candidates[1]=(u8)(12+(player_x[target]>>1));
+-   candidates[2]=(u8)(27+(player_y[target]>>1));
+-   for(u8 i=0;i<3;i++){
+-      u8 d=BotDiff(player_x[p],candidates[i]);
+-      if(d<bestdist){ bestdist=d; bestpos=candidates[i]; }
+-   }
+    pos=player_x[p];
++   tx=(u8)(player_x[target]>>1);
++   ty=(u8)(player_y[target]>>1);
++
++   /* Only three arena sides are used by the existing ghost bomber.  Positions
++    * 11,12,26,27 are transition corners where UpdateGhostBomber deliberately
++    * refuses to throw.  Clamp an edge-aligned target to the neighboring legal
++    * firing position; that is only one logical cell off-axis and the resulting
++    * bomb blast still covers the edge/corner target.  Compute candidates
++    * directly instead of keeping the old 3-byte stack array. */
++   cand=(u8)(11-ty);
++   if(cand>=11) cand=10;
++   bestpos=cand; bestdist=BotDiff(pos,cand);
++
++   cand=(u8)(12+tx);
++   if(cand<=12) cand=13;
++   else if(cand>=26) cand=25;
++   d=BotDiff(pos,cand);
++   if(d<bestdist){ bestdist=d; bestpos=cand; }
++
++   cand=(u8)(27+ty);
++   if(cand<=27) cand=28;
++   d=BotDiff(pos,cand);
++   if(d<bestdist){ bestdist=d; bestpos=cand; }
++
+    if(pos<bestpos) padstate[p]=BTN_RIGHT;
+    else if(pos>bestpos) padstate[p]=BTN_LEFT;
+-   else padstate[p]=BTN_A;
++   else{
++      u8 n,q;
++      padstate[p]=BTN_A;
++
++      /* Do not camp on one victim forever.  Once a throw has been requested,
++       * rotate cyclically to the next valid opponent.  The cached target bits
++       * provide all required state, so this costs no additional SRAM. */
++      for(n=1;n<MAX_PLAYERS;n++){
++         q=(u8)((target+n)&3);
++         if(BotTargetValid(p,q)){ BotSetPlanTarget(p,q); return; }
++      }
++      BotSetPlanTarget(p,p);
++   }
+ }
+ 
++
+ /* Cheap every-frame boundary gate.  It never runs a search.  The expensive
+  * planner is serviced below on exactly two fixed player slots per frame. */
+ static void BotBoundaryApply(u8 p){
+@@ -836,6 +921,16 @@
+       return;
+ 
+    if(player_offset[p]) return;
++
++   /* Do not commit a route scored against a half-inserted new bomb.  Mid-cell
++    * movement is allowed to finish above; at the next logical boundary the
++    * bot waits while the one-ray danger updater catches up. */
++   if(BotDangerUnstable()){
++      padstate[p]=0;
++      BotResetPlanner(p);
++      return;
++   }
++
+    here=BotIndexFromMap(player_x[p],player_y[p]);
+    if(here==255) return; /* halfway through a 16x16 logical cell: keep going */
+ 
+@@ -927,6 +1022,12 @@
+       return;
+    }
+ 
++   /* Suspend normal root scoring until every newly queued bomb has all four
++    * rays in the active danger field.  This makes all four roots of a decision
++    * observe the same hazard set and actually lowers work on danger-heavy
++    * frames; ghost/glove state machines above remain responsive. */
++   if(BotDangerUnstable()) return;
++
+    if(BotReady(p)) return;
+ 
+    origin=BotPlannedOrigin(p,&cx,&cy);
+diff -ruN '--exclude=PASS199_AI_OPENING_GHOST_SAFETY.txt' mb198_orig/MegaBomber/logic.h mb198_work/MegaBomber/logic.h
+--- mb198_orig/MegaBomber/logic.h	2026-09-21 21:54:29.000000000 +0000
++++ mb198_work/MegaBomber/logic.h	2026-09-22 01:35:04.336870480 +0000
+@@ -3972,13 +3972,19 @@
+ 	  bomb_timer[b] = BOMBSTARTTIME;
+ 
+ 	  if(player_x[p] < 11){//left side
+-		 ThrowBomb(0,20-(player_x[p]*2),RIGHT,8,b);
++         /* Ghost perimeter position is the inverse of the death->ghost mapping:
++            pos=11-logical_y, so map_y=ARENA_START_Y+2*(11-pos).
++            The old 20-pos*2 expression predated the current 15x11 arena and
++            launched three tile rows too high. */
++		 ThrowBomb(ARENA_START_X,(u8)(ARENA_START_Y+((11-player_x[p])<<1)),RIGHT,8,b);
+ 	  }
+ 	  else if(player_x[p] > 12 && player_x[p] < 26){//top
+-         ThrowBomb((player_x[p]-12)*2,1,DOWN,6,b);
++         ThrowBomb((u8)((player_x[p]-12)<<1),ARENA_START_Y,DOWN,6,b);
+ 	  }
+ 	  else if(player_x[p] > 27){//right side
+-         ThrowBomb(28,(player_x[p]*2)-24,LEFT,8,b);
++         /* pos=27+logical_y.  The legacy pos*2-24 expression produced Y
++            coordinates 32..50 on today's 1..21 playfield. */
++         ThrowBomb(ARENA_END_X,(u8)(ARENA_START_Y+((player_x[p]-27)<<1)),LEFT,8,b);
+ 	  }
+ 
+ 	  
+diff -ruN '--exclude=PASS199_AI_OPENING_GHOST_SAFETY.txt' mb198_orig/MegaBomber/tools/validate_fixed_budget_ai.py mb198_work/MegaBomber/tools/validate_fixed_budget_ai.py
+--- mb198_orig/MegaBomber/tools/validate_fixed_budget_ai.py	2026-09-21 22:10:45.000000000 +0000
++++ mb198_work/MegaBomber/tools/validate_fixed_budget_ai.py	2026-09-22 01:40:34.254666773 +0000
+@@ -107,6 +107,26 @@
+ cell_start = bot.index("static inline u8 BotPlanCellFlags")
+ cell_end = bot.index("static inline u8 BotDangerVision", cell_start)
+ checks["planner cell flags do not recalculate danger bank"] = "BotDangerCurrent" not in bot[cell_start:cell_end]
++checks["partial root fallback prevents depth3-only stalls"] = (
++    "bot_best[p] < -126" in plan_root and
++    "-60+(int8_t)f1" in plan_root
++)
++checks["depth2 corner turn proves self-bomb escape"] = (
++    "!d2 && x2!=ocx && y2!=ocy" in plan_root
++)
++checks["normal planning waits for complete urgent danger"] = (
++    "static inline bool BotDangerUnstable" in bot and
++    bot.count("if(BotDangerUnstable())") >= 2
++)
++checks["dangerous complete routes cannot beat safe partial routes"] = (
++    "value=(int8_t)(-80-(int8_t)(danger<<2));" in plan_root and
++    "BOT_ROUTE_DANGER_PENALTY" not in bot
++)
++checks["ghost targeting has no candidate stack array"] = "u8 candidates[3]" not in bot
++checks["ghost rotates cached target after throw"] = (
++    "rotate cyclically to the next valid opponent" in bot and
++    "BotSetPlanTarget(p,q); return;" in bot
++)
+ 
+ failed = [name for name, ok in checks.items() if not ok]
+ for name, ok in checks.items():
+@@ -122,17 +142,29 @@
+ assert new_ram == 63
+ assert old_ram == 135
+ 
+-# Planner score proof: the old saturation branches were unreachable.
+-lo, hi = 999, -999
++# Planner score-band proof.  The 1-bit hazard field deliberately makes safety
++# lexicographic: full safe > partial safe > full dangerous > partial dangerous.
++safe_full_lo, safe_full_hi = 999, -999
+ for dist in range(25):
+     for power in range(4):
+-        for danger in range(4):
+-            for cont in (0, 4):
+-                for noise in range(8):
+-                    v = -(dist*2) + power*32 - danger*24 + cont + noise
+-                    lo, hi = min(lo, v), max(hi, v)
+-assert (lo, hi) == (-120, 107), (lo, hi)
+-print("PASS route score proven inside signed 8-bit: -120..107")
++        for cont in (0, 4):
++            for noise in range(8):
++                v = -(dist*2) + power*32 + cont + noise
++                safe_full_lo, safe_full_hi = min(safe_full_lo, v), max(safe_full_hi, v)
++assert (safe_full_lo, safe_full_hi) == (-48, 107)
++
++danger_full_lo, danger_full_hi = 999, -999
++for danger in range(1, 4):
++    for noise in range(8):
++        v = -80 - danger*4 + noise
++        danger_full_lo, danger_full_hi = min(danger_full_lo, v), max(danger_full_hi, v)
++assert (danger_full_lo, danger_full_hi) == (-92, -77)
++partial_safe = (-60, -57)
++partial_danger = -126
++assert safe_full_lo > partial_safe[1]
++assert partial_safe[0] > danger_full_hi
++assert danger_full_lo > partial_danger
++print("PASS route score bands: safe-full -48..107 > safe-partial -60..-57 > danger-full -92..-77 > danger-partial -126")
+ 
+ # Model danger cursor: clear + four rays for each of 16 bomb slots.
+ phase = 0
+diff -ruN '--exclude=PASS199_AI_OPENING_GHOST_SAFETY.txt' mb198_orig/MegaBomber/tools/validate_pass199_ai_behavior.py mb198_work/MegaBomber/tools/validate_pass199_ai_behavior.py
+--- mb198_orig/MegaBomber/tools/validate_pass199_ai_behavior.py	1970-01-01 00:00:00.000000000 +0000
++++ mb198_work/MegaBomber/tools/validate_pass199_ai_behavior.py	2026-09-22 01:40:34.254729107 +0000
+@@ -0,0 +1,93 @@
++#!/usr/bin/env python3
++from pathlib import Path
++
++root=Path(__file__).resolve().parents[1]
++bot=(root/'bot.h').read_text()
++logic=(root/'logic.h').read_text()
++
++# Canonical MAP0 before random soft-block removal. F/P are walkable, B/W blocked.
++rows=[
++'FPFBBBBBBBBBBPF',
++'FWBWBWBWBWBW BWF'.replace(' ',''),
++'BBBBBBBBBBBBBBB',
++'BWBWBWBWBWBWBWB',
++'BBBBBBFFFBBBBBB',
++'BWBWBWBWBWBWBWB',
++'BBBBBBFFFBBBBBB',
++'BWBWBWBWBWBWBWB',
++'BBBBBBBBBBBBBBB',
++'FWBWBWBWBWBWBWF',
++'FPFBBBBBBBBBBPF',
++]
++assert all(len(r)==15 for r in rows), [len(r) for r in rows]
++walk=lambda x,y: 0<=x<15 and 0<=y<11 and rows[y][x] in 'FP'
++turns={0:(0,2,3),1:(1,3,2),2:(2,1,0),3:(3,0,1)} # U,D,L,R -> straight,left,right
++step={0:(0,-1),1:(0,1),2:(-1,0),3:(1,0)}
++spawns=[(1,0),(13,0),(1,10),(13,10)]
++for sx,sy in spawns:
++    have_depth2_escape=False
++    have_depth3=False
++    for r in range(4):
++        dx,dy=step[r]; x1,y1=sx+dx,sy+dy
++        if not walk(x1,y1): continue
++        for d2 in turns[r]:
++            dx,dy=step[d2]; x2,y2=x1+dx,y1+dy
++            if not walk(x2,y2): continue
++            if x2!=sx and y2!=sy:
++                have_depth2_escape=True
++            for d3 in turns[d2]:
++                dx,dy=step[d3]; x3,y3=x2+dx,y2+dy
++                if walk(x3,y3): have_depth3=True
++    assert have_depth2_escape, (sx,sy,'no L escape')
++    assert not have_depth3, (sx,sy,'unexpected depth3 route in unmodified map0')
++print('PASS MAP0 all four untouched corner spawns have depth2 L escape but no depth3 route')
++
++assert '!d2 && x2!=ocx && y2!=ocy' in bot
++assert 'bot_best[p] < -126' in bot and '-60+(int8_t)f1' in bot
++print('PASS AI source accepts depth2 bomb escape and one-step fallback movement')
++
++# Ghost perimeter inverse geometry. Current arena: x 0..28, y 1..21.
++# Edge/corner targets are clamped one logical cell inward because the four
++# transition positions never throw; blast range still covers that one-cell error.
++for cy in range(11):
++    map_y=1+(cy<<1)
++    left=11-cy
++    if left>=11: left=10
++    right=27+cy
++    if right<=27: right=28
++    left_y=1+((11-left)<<1)
++    right_y=1+((right-27)<<1)
++    assert abs(left_y-map_y)<=2, ('left',cy,left,left_y,map_y)
++    assert abs(right_y-map_y)<=2, ('right',cy,right,right_y,map_y)
++    assert 0<=left<=10 and 28<=right<=38
++    for cx in range(15):
++        map_x=cx<<1
++        top=12+cx
++        if top<=12: top=13
++        elif top>=26: top=25
++        throw_x=(top-12)<<1
++        assert abs(throw_x-map_x)<=2, ('top',cx,top,throw_x,map_x)
++        assert 13<=top<=25
++print('PASS ghost firing positions match current arena exactly or within one blast cell at edges')
++
++assert '20-(player_x[p]*2)' not in logic
++assert '(player_x[p]*2)-24' not in logic
++assert 'ARENA_START_Y+((11-player_x[p])<<1)' in logic
++assert 'ARENA_START_Y+((player_x[p]-27)<<1)' in logic
++print('PASS stale legacy ghost left/right throw formulas removed')
++
++assert 'u8 candidates[3]' not in bot
++assert 'rotate cyclically to the next valid opponent' in bot
++print('PASS ghost target rotation uses cached target bits and no candidate stack array')
++
++# Score hierarchy proof used by the one-bit danger model.
++safe_full=(-48,107)
++safe_partial=(-60,-57)
++danger_full=(-92,-77)
++danger_partial=-126
++assert safe_full[0] > safe_partial[1] > danger_full[1] > danger_partial
++print('PASS safety score hierarchy is strict')
++
++# New-bomb consistency: both apply and service must gate on the partial danger map.
++assert bot.count('if(BotDangerUnstable())') >= 2
++print('PASS half-inserted bomb danger invalidates/pauses normal planning')

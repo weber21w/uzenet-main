@@ -1,0 +1,22 @@
+MegaBomber pass 218 - ROUND WIN bell completion before result transition
+
+Problem
+-------
+Pass 201 intentionally removed the old multi-second round-end delay, but it
+started the speed-2 video fade immediately on the first VICTORY frame.  The
+ADPCM bell.wav cue is about 2.87 seconds long while that video fade reaches
+black in roughly 0.6 seconds, so the result screen could replace the arena
+before the winning bell finished.
+
+Fix
+---
+For ADPCM/ADPCM4 builds RoundFade() now:
+  1. keeps the ROUND WIN arena fully visible while MbAdpcmSfxBusy() reports the
+     winning bell is still active;
+  2. after the bell completes, starts the existing speed-2 video fade;
+  3. simultaneously lowers masterVolume by 4 per frame (128 -> 0 in 32 frames,
+     about 0.53 s at 60 Hz);
+  4. enters VictoryMenu only after the video fade reaches black, as before.
+
+The audio fade therefore reaches silence just before the visual fade completes.
+No new SRAM/state byte is used.  Non-ADPCM timing is unchanged.

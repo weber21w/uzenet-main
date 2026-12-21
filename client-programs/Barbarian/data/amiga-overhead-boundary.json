@@ -1,0 +1,81 @@
+{
+  "comparisons": [
+    {
+      "selector": 80,
+      "attacker": 0,
+      "right": false,
+      "headbutt_max": 4,
+      "overhead_max": 6,
+      "original_extra_cells": 2,
+      "port_extra_cells": 2
+    },
+    {
+      "selector": 80,
+      "attacker": 0,
+      "right": true,
+      "headbutt_max": 4,
+      "overhead_max": 6,
+      "original_extra_cells": 2,
+      "port_extra_cells": 2
+    },
+    {
+      "selector": 80,
+      "attacker": 1,
+      "right": false,
+      "headbutt_max": 4,
+      "overhead_max": 6,
+      "original_extra_cells": 2,
+      "port_extra_cells": 2
+    },
+    {
+      "selector": 80,
+      "attacker": 1,
+      "right": true,
+      "headbutt_max": 4,
+      "overhead_max": 6,
+      "original_extra_cells": 2,
+      "port_extra_cells": 2
+    },
+    {
+      "selector": 24,
+      "attacker": 0,
+      "right": false,
+      "headbutt_max": 4,
+      "overhead_max": 6,
+      "original_extra_cells": 2,
+      "port_extra_cells": 2
+    },
+    {
+      "selector": 24,
+      "attacker": 0,
+      "right": true,
+      "headbutt_max": 4,
+      "overhead_max": 6,
+      "original_extra_cells": 2,
+      "port_extra_cells": 2
+    },
+    {
+      "selector": 24,
+      "attacker": 1,
+      "right": false,
+      "headbutt_max": 4,
+      "overhead_max": 6,
+      "original_extra_cells": 2,
+      "port_extra_cells": 2
+    },
+    {
+      "selector": 24,
+      "attacker": 1,
+      "right": true,
+      "headbutt_max": 4,
+      "overhead_max": 6,
+      "original_extra_cells": 2,
+      "port_extra_cells": 2
+    }
+  ],
+  "reference_hashes": {
+    "amiga-guard-contacts.json": "dc6b27aa1c898553c933419ac471198eff7f8974244fca93e958f798e0f091c8",
+    "amiga-guard-overhead.json": "90bc69ce268c639327f5111d4276d605915929122ccc1c95afc47c14a5a0cd0e"
+  },
+  "scope": "Relative overhead reach only for first-high and held-middle guards; no global coordinate mapping."
+}

@@ -1,0 +1,19 @@
+PASS304 - REDUCED SAND MAN + FLASH PORTALS
+
+- Adopted the user-approved reduced-detail 48x96 Sand Man source.
+- Deduplicated Sand Man art falls from 29 to 20 8x8 tiles (576 bytes saved).
+- Restored all three authored 16x16 portal frames as 12 ordinary flash MapTiles.
+- Removed portal_quadrants.inc, Map4PortalLoadFrame(), MAP4_PORTAL_RAM_BASE,
+  the four immutable portal RAM slots, pause-time portal reconstruction, and
+  the Mode3 clone-on-touch special case.
+- Portal sink/rise overlay sprites now alias the same flash portal frames.
+- Portal animation updates ordinary flash tile IDs. If a portal background is
+  temporarily RAMified for sprite composition, its restore record is advanced
+  instead of disturbing the current composited frame.
+- MAP5 now permits ram_tiles_limit=RAM_TILES_COUNT (all 36 tiles available to
+  normal sprite composition).
+- After the retired timer/status-row strip, MAP5 contains 180 ROM tiles and the
+  highest ROM-backed VRAM ID is 215 with RAM_TILES_COUNT=36.
+- Graphics data trade: old Sand Man (1856) + compact portal (195) = 2051 bytes;
+  new Sand Man (1280) + full portals (768) = 2048 bytes, a net 3-byte data win
+  before counting removal of the portal reconstruction/render special-case code.

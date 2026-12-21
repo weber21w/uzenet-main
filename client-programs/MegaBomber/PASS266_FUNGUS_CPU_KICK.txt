@@ -1,0 +1,32 @@
+MegaBomber pass266 - FUNGII JUMP / CPU tiers / kick-impact grace
+
+FUNGII JUMP (MAP8)
+------------------
+* Removed hardblocks at logical (6,4), (8,4), (6,6), (8,6).
+* Added hardblocks at (7,1) and (7,9).
+* The resulting 15x11 authored pattern remains 180-degree symmetric.
+* Hop rendering no longer clamps a negative signed sprite Y to zero. The frame
+  is emitted at its true signed height and any component rows that wrapped past
+  255 are removed from the sprite list before Mode3 sees them. This lets a hop
+  near the top continue naturally off-screen without wrapping head sprites to
+  the bottom of the display.
+
+CPU difficulty
+--------------
+* Setup now exposes levels 1..3 only; default is level 2.
+* The three values preserve the old broad tiers rather than simply deleting the
+  strong AI: 1=former low profile, 2=former middle/default profile, 3=former
+  strong profile. Kick tactics begin at 2 and deliberate glove attacks at 3.
+* Legacy resume values 4..6 map to 2 and 7..9 map to 3.
+* UzeNet STATE accepts only CPU values 1..3. Its map range check is also brought
+  current to MAP0..28 while touching the same validation line.
+
+Kicked-bomb player impact
+-------------------------
+* bomb_throw_mid reuses value 2 as KICK_GRACE_MARK for ordinary kicked bombs.
+* A fresh kick cannot stun a player until the bomb successfully completes one
+  physical 8-pixel tile of movement. An immediate collision still stops the
+  bomb, but the player is not stunned.
+* The marker is cleared after the first successful 8-pixel transfer or whenever
+  player impact stops the bomb. Conveyor marker value 1 remains independent.
+* No SRAM was added.

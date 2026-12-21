@@ -1,0 +1,46 @@
+MegaBomber pass 6: vertical position, bot stalls, victory screen, external music
+===============================================================================
+
+Video
+-----
+- Keeps pass-5 inline mixer and scanline/HSYNC timing byte-for-byte unchanged.
+- FIRST_RENDER_LINE is 51 instead of 60, shifting the 23-tile picture upward
+  nine scanlines without touching HSYNC timing.
+- RAM_TILES_COUNT remains 36.
+
+Bot performance
+---------------
+- Restored one 36-byte packed bot_first[] map.
+- BotChooseTarget() and BotFindBombEscape() now do one multi-source BFS instead
+  of repeating the full 13x11 BFS once for each of four possible first moves.
+- The BFS inner scan now walks x/y directly instead of repeatedly decoding a
+  linear cell index by subtraction.
+- Intended result: much smaller periodic CPU spikes, especially with 3 bots.
+
+Victory screen
+--------------
+- GuiMap[] is intentionally empty in the generated GUI data; calling DrawMap2()
+  on it read beyond the array. VictoryMenu() now explicitly selects GuiTiles
+  and fills the screen with BLANKT before drawing the menu/trophies.
+
+Flash / stage music
+-------------------
+- The 5109-byte StageSong PROGMEM array was removed from flash.
+- The exact active song bytes are data/MUSIC.DAT.
+- `make` copies it to default/MUSIC.DAT for placement in the SD root.
+- At EngineInit, MUSIC.DAT is read once through Bootloader 5.0.06+ FAT routines
+  using ram_tiles[] temporarily as the 512-byte sector buffer, then copied into
+  SPI RAM.
+- During play, the MIDI parser reads SPI RAM through exactly a 16-byte data
+  cache (plus a two-byte cache tag / readiness bookkeeping). No SD reads occur
+  during gameplay.
+- Requires Bootloader 5.0.06+ FAT entry points and SPI RAM. If the bootloader
+  signature is not present or MUSIC.DAT cannot be loaded, the game continues
+  silently instead of jumping into missing bootloader code.
+
+Build note
+----------
+- This environment does not contain avr-gcc, so the source was statically
+  checked but not AVR-linked here. No linker relaxation was enabled because
+  relaxing CALL/JMP instructions in timing-sensitive video/audio assembly could
+  change scanline cycle counts.

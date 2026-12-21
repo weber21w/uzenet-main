@@ -1,0 +1,72 @@
+MegaBomber pass292 - Mode-1 BASE ROM / full-screen title / direct setup
+=======================================================================
+
+ADPCM 4 MiB release architecture
+---------------------------------
+* Bundle record 0 is now the dedicated BASE/INTRO ROM and uses a custom,
+  no-sprite Uzebox Mode 1 renderer: 8x8 direct-color tiles, 30x22 cells,
+  240x176 visible pixels.
+* MAP0..MAP28 remain Mode 3 gameplay ROMs. MAP0 no longer owns the ADPCM title
+  screen and enters Setup directly after the BASE handoff.
+* MIDI remains the compatibility build: MAP0 is still record 0 and retains the
+  historical Mode-3 title/front-end path.
+
+Title
+-----
+* data/graphics/title.png is the supplied 240x176 authored title, quantized only
+  to exact Uzebox BBGGGRRR DAC levels (no scaling or layout change).
+* tools/build_title_mode1.py deterministically builds data/title_mode1.inc.
+* The title deduplicates to 351 unique 8x8 tiles and a 660-cell 16-bit Mode-1
+  map, intentionally exceeding the 256-tile limit that made Mode 3 unsuitable.
+* The authored 2x2 white bomber-head cursor is tiles x=9..10,y=16..17.
+  LOCAL/UZENET selection moves those exact four tiles down two rows to y=18..19.
+
+Boot/load behavior
+------------------
+* Cold ADPCM boot still performs the full 4 MiB hardware check, FAT/SD checks,
+  common asset load, and COMMON+MENU+GAME ADPCM preload in BASE before MAP0.
+* Loading/progress/error presentation runs in Mode 1.
+* Returning from gameplay to BASE carries the verified SPI cache handoff.
+  BASE adopts that cache and goes directly to the title instead of re-copying
+  the ~3.55 MiB audio image.
+* Selecting LOCAL or UZENET writes a SETUP handoff and chainloads MAP0 once.
+  The proven UzeNet UART/connect transaction remains in MAP0 for now; BASE only
+  carries the one-shot request. After connection MAP0 remains on Setup.
+
+Title removal from ADPCM MAP0
+-----------------------------
+* MainMenu() is MIDI-MAP0-only.
+* Legacy Mode-3 TitlePrepareRam/TitleDrawLogo/TitleDrawText helpers are excluded
+  from ADPCM MAP0.
+* Setup B on ADPCM MAP0, like child maps, explicitly asks RELOAD BASE ROM?
+  before flashing record zero.
+
+Soft reset
+----------
+* The kernel's ordinary SoftReset remains compiled out. MegaBomber detects the
+  same exact SNES B+Y+SELECT+START raw chord in its 24-clock controller reader.
+  On Four Score, the equivalent P1/P2 low-nibble chord is A+B+SELECT+START.
+* The custom handler leaves UzeNet, writes a warm-cache FRONTEND handoff, then
+  uses Bootloader5 to chainload record zero (BASE in ADPCM, MAP0 in MIDI).
+* If that chainload cannot start, it clears the mailbox and falls back to a
+  15 ms watchdog reset so the normal bootloader path still remains available.
+
+Mode-1 integration notes
+------------------------
+* The raster follows the stock Uzebox Mode-1 8-pixel path. MegaBomber's shared
+  render dispatcher adds a 3-cycle render_lines_count gate, so the Mode-1 entry
+  delay is compensated from 1347 to 1344 cycles to keep stock visible timing.
+* tile_table_lo/hi and SetTileTable are shared with MegaBomber's common video
+  core to avoid duplicate definitions; Mode 1 supplies its own 16-bit SetTile,
+  ClearVram, SetFont and SetFontTable implementation.
+* Mode 1 has no ram_tiles[] allocation, so BASE explicitly owns one 512-byte
+  ram_tiles[] sector staging buffer for BootFs SD->SPI-RAM transfers.
+
+Validation
+----------
+* make validate-adpcm4 passes, including pass292 checks for Mode-1 geometry,
+  exact title palette/source generation, cursor placement, setup handoff,
+  warm-cache return, MAP0 title exclusion, record-zero reload, and custom reset.
+* This environment does not contain avr-gcc, so final AVR link size and physical
+  Mode-1 raster/Bootloader5 chainload behavior still require the normal hardware
+  build/test.

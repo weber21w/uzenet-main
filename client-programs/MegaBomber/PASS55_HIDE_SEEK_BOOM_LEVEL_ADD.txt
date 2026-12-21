@@ -1,0 +1,24 @@
+MegaBomber pass 55 - HIDE SEEK BOOM level integration
+======================================================
+
+- Added MAP8 named HIDE SEEK BOOM.
+- Level select, preview cache, and release build now cover nine maps: MAP0..MAP8.
+- PREVIEW_COUNT increased from 8 to 9; trophy/title SPI-RAM placement continues to derive from PREVIEW_COUNT.
+- MBMAP8.UZE and PREVIEW8.DAT are part of the default release build.
+
+MAP8 graphics
+- Added data/graphics/map8 using the supplied 16x656 strip as leveltiles.png.
+- The supplied source was quantized to exact Uzebox BBGGGRRR palette for reproducible builds.
+- Preserved the unmodified strip as hide_seek_boom_source.png and the supplied layout screenshot as originals/hide_seek_boom_layout.png.
+- For this pass, MAP8 compiles only the first 139 shared gameplay slots.
+- The extra source-art tail for arrow redirects and attached foliage/foreground blocks is preserved intact for a later gimmick pass.
+- No level-specific sprite frames are introduced yet.
+
+Gameplay/layout
+- Initial MAP8 arena is a static playable layout inspired by the supplied screenshot.
+- Arrow redirect behavior and special solid/foreground foliage semantics are intentionally deferred until their tile ranges are wired cleanly.
+
+Previews/selector
+- Added preview8.png / PREVIEW8.DAT and the display name HIDE SEEK BOOM.
+- Selector wrap and chainload logic now span 0..8.
+- Bundled Mode 3 renderer include selector extended through MAP8.

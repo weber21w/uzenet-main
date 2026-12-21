@@ -1,0 +1,34 @@
+MegaBomber pass276 - MAP4 flash trim
+====================================
+
+Why
+---
+The ADPCM4 release now fits MAP0..3, but MAP4 (MANIC MINECART) is still
+61514 bytes: 74 bytes over the 61440-byte UZE program budget.
+
+Changes
+-------
+1. Minecart/resting-bomb collision no longer performs a four-sided 16-bit
+   pixel rectangle test every ride tick. Resting bombs are always aligned to
+   16x16 gameplay cells. The ride offset is advanced before this check, so any
+   positive movement overlaps the immediately adjacent route cell. The compact
+   implementation therefore checks that next aligned cell directly and keeps
+   the same trigger point for legal resting bombs.
+
+2. Decorative minecart hardblock animation no longer spends flash on a local
+   LFSR and range-folding logic. It still toggles exactly one of the 7x5
+   hardblocks per frame, but walks them deterministically with the same single
+   byte of state. This is visual-only and does not touch gameplay/network PRNG.
+
+No minecart speed, route, entry/exit timing, debris, bomb state transition,
+player collision, or track restoration behavior was removed.
+
+Expected result
+---------------
+These are MAP4-only code reductions aimed at recovering more than the 74 bytes
+needed by the ADPCM4 release. Exact linked savings require avr-gcc.
+
+Test:
+  make MAP=4 ADPCM=1 ADPCM4=1 clean-map single
+then:
+  make clean && make release-adpcm4

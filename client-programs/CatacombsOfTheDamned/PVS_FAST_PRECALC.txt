@@ -1,0 +1,25 @@
+Fast directional PVS precomputation
+===================================
+
+The four 90-degree runtime masks still occupy 4 x 24 bytes per source cell and
+63,360 bytes total in the SPI-RAM page. Runtime lookup/layout is unchanged.
+
+Level build optimization:
+- Build one full-resolution omnidirectional conservative reachability mask per
+  non-solid source cell instead of rebuilding the map propagation four times.
+- Compress that mask once to the existing 24-byte four-cells-per-bit form.
+- Derive all four conservative direction bins from the compressed mask.
+- Reuse Renderer_wBuffer after full-mask generation as the contiguous 96-byte
+  four-bin output record.
+- Write all four bins with one 96-byte sequential SPI transaction instead of
+  four separate 24-byte writes.
+
+The derived directional masks are a conservative superset of the previous
+per-direction generator. This can add a small amount of overdraw but cannot
+remove a cell that the previous PVS retained. Randomized regression maps showed
+about 0.8% more visible buckets on average.
+
+A host benchmark of Pvs_BeginLevel on the same randomized map measured roughly
+4.1x lower build time. AVR hardware will differ because the same 96 payload
+bytes per source cell still cross SPI, but map propagation work is reduced from
+four passes to one.

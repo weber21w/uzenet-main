@@ -1,0 +1,13 @@
+Pass 310: legacy split-loader cleanup
+
+- Pass 309 release path remains one BASE/INTRO parent + MAP0..28.
+- Added explicit cleanup for stale pass-308 split-loader artifacts that can survive when a newer ZIP is extracted over an existing tree:
+    MB4LOAD*.UZE / MBLOAD*.UZE
+    MegaBomberLoad*
+    loader_main.o
+    Makefile.load*
+- bundle-midi and bundle-adpcm4 scrub those names before building.
+- clean-build / clean scrub them as well.
+- Corrected stale Makefile comment from 23 to 29 temporary map UZEs.
+- No runtime/bundle layout changes.
+- make ADPCM=1 validate-adpcm4 passes.

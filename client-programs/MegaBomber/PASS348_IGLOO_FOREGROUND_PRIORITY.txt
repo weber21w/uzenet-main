@@ -1,0 +1,8 @@
+MegaBomber pass 348 - igloo foreground priority/source cleanup
+
+- RING OF FIRE no longer has any Mode-3 foreground compositor. Its oil/fire is ordinary background priority.
+- IGLOO now keeps a full 48x48 igloo_bg.png and full keyed foreground.png (pink 228,0,255 transparent) as editable authoritative source assets. The build derives the compact ten 1bpp foreground masks from foreground.png and sources the 36 visual igloo tile slots from igloo_bg.png.
+- SOUTH POLE retains its own 48x64 igloo_bg.png and now names the supplied keyed top layer foreground.png. Its generated mask tables are derived from that file.
+- Both igloo maps use the same priority rule: normal players/fire/ground bombs -> keyed igloo foreground -> airborne thrown bombs.
+- Both maps forbid Power Glove pickup while the player is anywhere beneath an igloo/pyramid footprint. A bomb already being carried may still be thrown from underneath.
+- CPU offensive-glove planning obeys the same no-pickup-under-igloo rule.

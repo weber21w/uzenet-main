@@ -1,0 +1,13 @@
+MegaBomber pass295 - match-victory audio/ceremony completion
+
+- Fixed pass294 setup_redraw compatibility remains in place for ADPCM MAP0.
+- The ordinary TROPHY cue still covers the round-result hold and final trophy entrance.
+- Smooth trophy movement remains 2 pixels per compositor step, but every fourth frame is held for one extra VSync (about 25% slower).
+- Match victory switches to a dedicated looping 4-bit ADPCM WINNER track only after the completed trophy set settles.
+- WINNER is derived from the supplied 10b The Winner!.mp3: the two strong pre-fade musical passes are retained and a short cyclic crossfade makes a 21.55 s loop.
+- A 1.65 s synthetic crowd-applause auxiliary SFX starts with the match theme. Fireworks wait for the applause before using the shared auxiliary channel.
+- The initial four firework pairs remain, then another pair cycles about every 1.5 s while the screen is held.
+- Match victory no longer auto-dismisses. A human match winner can press A/START; P1 is also accepted as a fallback so CPU-won matches cannot lock the screen.
+- Normal round victories retain their old behavior/music.
+- RAM_TILES_COUNT remains 36; the changes add no persistent result-screen RAM tiles.
+- ADPCM resident image: 3,717,632 bytes; SPI end 0x3ABA00; 345,600 bytes remain free in 4 MiB.

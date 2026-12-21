@@ -1,0 +1,15 @@
+MegaBomber pass243 - black cold load, restored child GUI, compact/bouncing trophies
+
+- Removed the MAP0 LOADING/progress heartbeat completely. Long cold SD->SPI-RAM
+  copies keep Mode 3 disabled and the DAC black for maximum preload speed.
+- Restored the original GuiTiles border and four-tile cursor to every child ROM.
+  The simplified Pass230 frame/X cursor path is removed; pause uses the original
+  decorative frame in children as well.
+- Result screen now uses 30 RAM tiles instead of 31: 16 player-head tiles, seven
+  non-black trophy tiles, and seven WINNER/DRAW glyphs. The all-black trophy
+  source tile remains in TROPHY.DAT to preserve fixed bundle/cache offsets but is
+  no longer copied into RAM; GuiTiles[0] supplies those two black trophy corners.
+- A round winner's newly-earned trophy is withheld from the initial static score,
+  enters from the lower-right, bounces along the bottom on the 8x8 grid, then
+  climbs to its final score slot. Team winners are animated sequentially and all
+  reuse the same seven RAM trophy tiles, so animation adds no persistent RAM tiles.

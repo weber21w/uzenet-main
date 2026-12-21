@@ -1,0 +1,17 @@
+MegaBomber pass 52 - Mode 3 MAP4..MAP7 build fix
+================================================
+
+Problem
+- The release Makefile and game-side map selector had been extended through MAP7,
+  but kernel/videoMode3/videoMode3.c still accepted only MAP0..MAP3.
+- As soon as the full `make maps` sequence reached MAP4 or later, the renderer
+  hit its Unsupported MAP #error and therefore never included that map's
+  SPECIAL_FOREGROUND_* / SPECIAL_OCCLUSION_* definitions.
+
+Fix
+- Extended the bundled Mode 3 tile-offset selector through MAP4, MAP5, MAP6,
+  and MAP7.
+- No sprite/rendering logic was changed; each build simply receives the same
+  per-map foreground/occlusion constants that MAP0..MAP3 already received.
+- Added tools/validate_video_mode_maps.py to catch this mismatch if more maps
+  are added later.

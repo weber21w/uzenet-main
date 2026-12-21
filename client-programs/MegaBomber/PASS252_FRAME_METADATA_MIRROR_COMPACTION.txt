@@ -1,0 +1,58 @@
+MegaBomber pass 252 - frame metadata mirror compaction
+======================================================
+
+Goal
+----
+Recover program flash without cutting graphics and without moving ordinary
+floor, warp, wall, or other arena tiles into ram_tiles[].
+
+Changes
+-------
+1. FrameMap bit 7 now means "draw this physical 16x24 metasprite X-mirrored".
+   The low seven bits remain the physical FrameTable index.
+2. tools/rebuild_sprites.py now folds whole-frame horizontal mirrors onto one
+   physical record.  Shared physical records fall from 68 to 45 while all 98
+   logical frame numbers remain unchanged.
+3. FrameTable's seventh byte now stores the six per-tile mirror bits directly.
+   The 10-byte runtime MirrorTable is removed, along with its extra PROGMEM
+   lookup.
+4. MAP4/MAP20 cart RIGHT is represented as the X-mirror of cart LEFT.  The
+   cart still has four logical orientations but uses three physical records.
+5. The existing MAP0 THROW/PICKUP compaction was updated for the new physical
+   frame numbering.  It now removes three unique THROW records (21 bytes)
+   because one of the four logical THROW poses is itself an X-mirror.
+6. A pass252 validator hashes the fully expanded tile+mirror semantics against
+   pass251.  All 98 shared logical frames and all four cart orientations match.
+
+Flash accounting
+----------------
+For MAP4/MAP20, static metadata before renderer code changes:
+  shared FrameTable: 68*7 -> 45*7        -161 bytes
+  MirrorTable:       10 -> 0              -10 bytes
+  cart records:       4*7 -> 3*7           -7 bytes
+                                             ---------
+  raw metadata reduction                    -178 bytes
+
+The added DrawSpriteTile X-mirror logic costs code.  A local Clang AVR object
+size proxy for MAP4/ADPCM4 changed from 56,319 to 56,183 text bytes, a net
+reduction of 136 bytes.  This is not the release number: avr-gcc/avr-LTO is not
+installed in this environment, so the exact Uzebox toolchain delta must be
+measured with the normal build.
+
+Graphics / RAM policy
+---------------------
+- No PNG/source graphics were changed.
+- No sprite pixel data was removed.
+- No normal arena/floor/warp graphics were moved to ram_tiles[].
+- No new SRAM buffers are used.
+- GameSprites tile pixels are unchanged; only frame metadata and renderer
+  interpretation changed.
+
+Validation performed
+--------------------
+- pass242 through pass252 focused source validators pass.
+- tools/check_graphics_sources.py passed after regeneration.
+- pass252 semantic hash comparison passed for all shared frames and cart poses.
+- The old tools/validate_adpcm_release.py has a pre-existing pass251-stale
+  SETUP_SONG_OFFSET assertion (it expects TITLE_SONG_OFFSET, while pass251
+  intentionally uses ID 6); pass251's dedicated regression validator passes.

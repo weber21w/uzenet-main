@@ -1,0 +1,13 @@
+MegaBomber pass153 - startup failure classification
+
+- Fixes pass150-152 hard gate incorrectly reporting SPI RAM INIT FAILED when
+  Bootloader5/FAT initialization failed before SpiRamInitGetSize() ran.
+- MBFS_Init now explicitly switches to the SD-safe SPI clock before resident
+  FAT_Init, then restores max SPI speed on return.
+- Missing Bootloader5 now records MB_BOOTFS_DIAG_FS_INIT instead of leaving the
+  diagnostic at OK with spi_banks==0.
+- EX startup has separate fatal screens for Bootloader/SD, asset load/verify,
+  true SPI init failure, and detected RAM smaller than 2 MiB.
+- No MAGNETRON/NONSTOP/SWIRLY gameplay or cache-layout behavior changed.
+- Added BootFsSpiProbeAttempted(): every map can now tell zero returned by
+  SpiRamInitGetSize() from a failure that occurred before the probe.

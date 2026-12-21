@@ -1,0 +1,25 @@
+MegaBomber pass362 - IGLOO mask/position correction + restore discipline
+=======================================================================
+
+IGLOO / MAP2
+- data/graphics/map2/igloo_bg.png is the latest supplied 48x48 IGLOO artwork.
+- data/graphics/map2/foreground.png is the latest supplied 48x48 pink-key mask.
+- Both IGLOO structures move down exactly one 8x8 tile: origins are now (6,8)
+  and (18,12), for both visual and logical/pickup/collision geometry.
+- The old ten-fragment foreground assumption is removed. The build derives all
+  36 local mask cells from foreground.png, deduplicating its 24 non-empty cells
+  into 15 unique 1bpp masks plus a 36-entry IglooFgMaskIndex table.
+- Runtime foreground compositing uses IglooMap for visual tiles and the generated
+  mask-index table, so the source PNG is now authoritative.
+
+SOUTH POLE / MAP27
+- Left igloo remains at Y=4.
+- Right igloo moves from Y=10 to Y=8 (up two 8x8 tiles / one metatile).
+- Its own artwork and foreground PNG are otherwise unchanged.
+
+Mode 3 RAM-tile discipline
+- Restores the intended blit-time vram[ramPtr]=free_tile_index publication so
+  multiple sprite overlaps reuse the same RAM tile during composition.
+- ProcessSprites() restores the background after composition.
+- main.c and MegaBomber.c retain the defensive RestoreBackground() at GAME_TOP,
+  guaranteeing restoration before Input/Gui/Logic starts a new logical frame.

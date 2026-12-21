@@ -1,0 +1,27 @@
+MegaBomber pass264 - hardware ADPCM verification diagnostics
+
+Problem
+-------
+Pass263 corrected the 4-bit tail signatures, but hardware still reports
+AUDIO VERIFY ERROR on MAP0.  The old diagnostic merged several distinct
+failures into one message, so a second guess would not be useful.
+
+Changes
+-------
+1. BootFsLoadAdpcmSet now validates the source sector buffer before writing:
+   - MENU/GAME first bytes (Bell clip prefix)
+   - MENU/GAME final 8-byte generation tag
+2. BootFsVerifyAdpcmSet separately validates those same head/tail bytes after
+   they have been written to SPI RAM.
+3. The MAP0 title error now distinguishes:
+   MENU SD HEAD / MENU SPI HEAD / MENU SD TAIL / MENU SPI TAIL
+   GAME SD HEAD / GAME SPI HEAD / GAME SD TAIL / GAME SPI TAIL
+   plus range/source errors.
+4. The title also displays the detected SPI RAM count in 64 KiB banks.
+   A valid 2 MiB device should display 32.
+5. release-adpcm and release-adpcm4 now verify that the final self-contained
+   UZE ends with the exact ADPCM DAT payload byte-for-byte before completing.
+
+No audio format, offsets, cache IDs, graphics, or gameplay data changed.
+This pass is intentionally diagnostic so the next hardware result identifies
+whether the failure originates in final-UZE/SD reads or SPI-RAM write/readback.

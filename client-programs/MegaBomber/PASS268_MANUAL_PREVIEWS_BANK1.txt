@@ -1,0 +1,33 @@
+PASS 268 - MANUAL LEVEL PREVIEWS / 24-BIT PREVIEW CACHE
+
+The hand-authored preview0.png..preview8.png replace the previous images directly.
+Their exact 8x8 unique-tile counts are:
+  10, 20, 16, 10, 24, 30, 22, 16, 12
+
+preview5.png (SAND MAN) is the one image above the generic 26-art-tile budget.
+It is intentionally preserved exactly: its stage name requires only five distinct
+font glyph tiles, so 30 art + 5 text = 35 of the 36 Mode-3 RAM tiles.
+
+Preview slots are now five 512-byte sectors (2560 bytes) instead of three.
+The common SPI cache therefore occupies global addresses 0x00000..0x14bff:
+  0x00000..0x01fff  MUSIC.DAT
+  0x02000..0x141ff  29 x 2560-byte preview slots
+  0x14200..0x14bff  TROPHY/title slot
+
+Preview 22 is the slot that straddles the 64K boundary. Preview reads now use a
+24-bit logical address, derive the physical SPI bank for every burst, and split
+reads at a bank boundary. The BootFS preload similarly writes sectors using a
+32-bit destination. The old 196-byte ram_tiles[] tilemap scratch was removed;
+tilemap rows stream directly into their final VRAM rows, so all RAM tile slots
+can be used by preview art/text rather than reserving a hidden map buffer.
+
+BootFS FAT state moved immediately above the common cache to bank 1 / 0x4c00
+(global 0x14c00). The resume mailbox remains bank 1 / 0xffdd. This leaves the
+base/MIDI build compatible with exactly 128 KiB SPI RAM (banks 0 and 1); ADPCM
+continues to start at global 0x20000 (bank 2) and retains its larger SPI-RAM
+requirement.
+
+Run:
+  python3 tools/validate_pass268_manual_previews.py
+  python3 tools/validate_preview_budget.py
+  python3 tools/validate_uze_bundle.py

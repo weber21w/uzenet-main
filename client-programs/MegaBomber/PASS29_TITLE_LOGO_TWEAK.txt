@@ -1,0 +1,5 @@
+PASS29 TITLE LOGO TWEAKS
+- shifted the lower BOMBER row 2 pixels right in data/graphics/gui/titlelogo.png
+- moved the on-screen title logo one tile higher (TitleDrawLogo y=8 -> y=7)
+- added convenience copy MegaBomber/titlelogo_source.png
+- rebuilt data/TROPHY.DAT and default/TROPHY.DAT from the source PNG

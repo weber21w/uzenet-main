@@ -1,0 +1,8 @@
+MegaBomber pass185 - MYSTERY CART
+
+Adds MAP20 MYSTERY CART from the supplied original screenshot and 16x784 BBGGGRRR object strip.
+- Four independent L-shaped track segments, each ending at an animated portal.
+- One autonomous minecart starts randomly on a segment, traverses it, kills overlapping players, sinks into the portal with portal-over-cart masking, disappears briefly, then restarts on a different segment.
+- Reuses MANIC MINECART cart sprites; no second rideable-cart system.
+- Uses three of the nine supplied portal frames to keep the Mode 3 ROM+RAM tile index safely below 256.
+- Bundle/preview/map-select count expanded from 20 to 21 maps.

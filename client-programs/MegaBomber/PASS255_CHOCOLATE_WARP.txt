@@ -1,0 +1,69 @@
+MegaBomber pass255 - CHOCOLATE WARP / stage-name update
+=======================================================
+
+Stage names
+-----------
+* MAP8 "ATOP FUNGUS" is now "FUNGII JUMP".
+* MAP22 "CURVEBALL" is now "CURVEBOMB".
+* MAP23 is the new "CHOCOLATE WARP" arena.
+
+MAP23 graphics
+--------------
+* data/graphics/map23/leveltiles.png is byte-for-byte the supplied 16x640 PNG.
+* SHA-256:
+  8a10b18bd535c118daff85ad1f8be877946317d6bef2cf535e8c6b00d45b4c10
+* Source cells 36..39 are retained as four ordinary flash metatiles:
+    36 red frame 0
+    37 red frame 1
+    38 blue frame 0
+    39 blue frame 1
+* The animation uses normal MapTiles[] in flash. MAP23 reserves no ram_tiles[]
+  for warp art.
+* tools/rebuild_extra_maps.py now regenerates MAP23 tiles.inc/specialtiles.inc
+  directly from leveltiles.png.
+
+MAP23 arena / warp behavior
+---------------------------
+* The four 16x16 warp anchors exactly match SAND MAN's warp positions.
+* Red pair: top-left <-> bottom-right.
+* Blue pair: top-right <-> bottom-left.
+* Each color alternates its two authored frames every 16 ticks.
+* A player aligned on a warp transfers immediately to the same-color mate.
+  There is no sink, hidden, rise, or blink state and the player is never moved
+  through the old x/y=255 hidden sentinel for this gimmick.
+* Direction/MOVE state is retained so held movement can continue after arrival.
+* A per-player lock suppresses immediate destination->source ping-pong while the
+  player remains on the destination pad; it clears as soon as the player steps
+  off.
+* Warp tiles are walkable/fire-passable ordinary terrain. Bomb/fire/pickup
+  cleanup restores the currently animated flash frame rather than RAM artwork.
+* Destination safety checks avoid depositing a player into a solid/occupied
+  destination cell.
+
+Frontend / bundle
+-----------------
+* Level count and preview count are now 24 (MAP0..MAP23).
+* Added data/previews/preview23.png and default/PREV23.DAT. The generated
+  preview is a 5-unique-tile schematic and may be replaced by a hand-authored
+  112x112 preview later.
+* The 24 preview slots expand the common SPI asset image to 47,616 bytes
+  (0xBA00). BootFS persistent state therefore moves to 0xC000.
+* Cache-layout IDs were bumped to 20 for ADPCM4 and 16 for the other build.
+
+Validation performed
+--------------------
+PASS tools/rebuild_extra_maps.py
+PASS tools/validate_pass255_chocolate_warp.py
+PASS tools/validate_pass254_curveball.py (updated for CURVEBOMB/current layout)
+PASS tools/validate_map8_fungus.py (updated for FUNGII JUMP/current layout)
+PASS tools/validate_map_png_sources.py
+PASS tools/validate_video_mode_maps.py
+PASS tools/validate_preview_budget.py
+PASS tools/validate_uze_bundle.py
+PASS tools/check_graphics_sources.py
+PASS make -n MAP=23 single
+PASS supplied PNG == packaged MAP23 leveltiles.png byte-for-byte
+
+The environment does not contain avr-gcc, so an actual AVR compile/link and
+final per-map flash-size measurement were not performed here. Run the normal
+Uzebox build on the project toolchain before hardware testing.

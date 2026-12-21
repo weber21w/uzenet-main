@@ -1,0 +1,20 @@
+MegaBomber pass145
+
+- Chainloaded EX maps now rebuild both MENU and GAME ADPCM sets once while the
+  startup display is still black.  Both fit simultaneously in the existing
+  2 MiB SPI RAM layout, so victory/quit/menu transitions no longer need a
+  later MENU SD reload.
+- In-game continue resumes the existing ADPCM stage stream instead of starting
+  STAGE_SONG_OFFSET from segment zero.
+- Quit fades fully to black before selecting MENU audio.  Any fallback SD load
+  can therefore use the shortened SetRenderingParameters() path, and the stale
+  gameplay frame is no longer visible during the transition.
+- Non-looping pregame/trophy/draw tracks receive a final mixer-volume taper
+  over the last 256 refill pairs (~135 ms).  This reaches true zero before the
+  terminal pair and suppresses the 2-bit ADPCM +/-1 predictor dither which a
+  source-only FLAC fade cannot encode as exact digital silence.
+- Kicks now validate the bomb's leading edge before changing MOVE state or
+  triggering KICK SFX.  A bomb pinned against a wall therefore does not enter
+  a one-frame move/stop loop or rapid-fire its kick sound.
+- 2 MiB capacity remains sufficient: MENU+GAME audio end at 1,548,800 bytes,
+  leaving 548,352 bytes above them.  4 MiB is not required by this layout.

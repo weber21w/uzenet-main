@@ -1,0 +1,53 @@
+MegaBomber pass81 - IGLOO foreground optimization + STRANGE LOOP wall cleanup
+
+STRANGE LOOP (MAP12)
+- Corrected the bad red/orange/yellow pixels on the bottom scanline of the
+  normal hard-wall frame in data/graphics/map12/leveltiles.png.
+- Regenerated tiles.inc from the PNG source. The normal frame and all three
+  alternate hard-wall frames now have a clean bottom edge.
+
+IGLOO ARENA / shared MAP1-MAP2 structure renderer
+- Shifted both 48x48 structures down one complete 16x16 gameplay tile while
+  preserving the established one-8x8-row visual-vs-collision-body offset:
+    left:  draw (4,8),  logical X/F/A base (4,7)
+    right: draw (20,12), logical X/F/A base (20,11)
+- Removed the per-frame 72-cell shell repair scan.
+- Removed the unconditional 20 foreground-sprite emissions per frame.
+- Added event-driven Map12RestoreSubTile(): when bombs/fire/powerups clear,
+  the exact authored static shell fragment is restored immediately.
+- Re-enabled the real per-pixel ForegroundMask path for MAP1/MAP2. A player
+  only pays foreground-mask cost on the 8x8 RAM tile(s) it actually overlaps.
+- If multiple sprites overlap the same ramified foreground tile in one frame,
+  Mode3 now recovers the original ROM tile ID from ram_tiles_restore[] and
+  reapplies the mask after each ordinary sprite.
+- Only foreground fragments whose background is temporarily replaced by a
+  bomb/fire/powerup are emitted as direct-color foreground sprites. With no
+  player overlap and no doorway overlay, the igloos consume zero sprites.
+- Thrown bombs are a deliberate front layer on MAP1/MAP2. They bypass the
+  fully-opaque component cull and foreground mask, so they can pass visually
+  over the four solid corner metatiles. Ordinary sprites still respect both
+  partial foreground masks and full occlusion.
+- MAP1/MAP2 draw moving/thrown bombs after the conditional doorway foreground
+  so thrown bombs remain visually on top.
+- ram_tiles_reserved is initialized once at round reset instead of rewritten
+  every LevelSpecial() call.
+
+Expected sprite-pressure improvement
+- Pass80 idle cost: 20 igloo foreground sprites every frame before players,
+  bombs, blocks, etc. With MAX_SPRITES=31, two 6-component players alone could
+  already push the frame to 32 components.
+- Pass81 idle cost: 0 igloo foreground sprites. Foreground masks are applied
+  only to actual player overlap. Dynamic doorway overlays normally cost only
+  the one/few 8x8 fragments actually obscuring a bomb/fire/powerup.
+
+Validation
+- validate_map12_igloo.py: PASS (shifted X/F/A topology, event-driven restore,
+  true partial masks, repeated-overlap mask recovery, front-layer bombs).
+- validate_map12_strange_loop.py: PASS, including clean normal-wall bottom row.
+- validate_video_mode_maps.py: PASS.
+- validate_powerup_residency.py: PASS.
+- validate_preview_budget.py: PASS.
+- validate_throw_fuse.py: PASS.
+- PNG-backed graphics regeneration: PASS.
+- avr-gcc is not installed in this environment, so final AVR link/size testing
+  still needs to be run on the normal Uzebox toolchain.

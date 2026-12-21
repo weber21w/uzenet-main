@@ -1,0 +1,20 @@
+/* ABI bridge while event scheduling is converted. The producer is assembly;
+ * audio_stream.h's C branch remains the independent native/AVR oracle. */
+extern volatile u8 audio_music_ring[192],audio_sfx_ring[2][96];
+extern volatile u8 audio_music_head,audio_music_tail,audio_sfx_head[2],audio_sfx_tail[2];
+extern volatile u8 audio_music_underruns,audio_sfx_underruns[2];
+extern volatile u8 audio_music_eof,audio_sfx_eof[2],audio_music_reset_at,audio_music_reset_pending;
+extern volatile u8 spiram_adpcm_music_active,spiram_adpcm_music_volume,spiram_adpcm_music_loop;
+extern volatile u8 spiram_adpcm_music_accumulator,spiram_adpcm_music_adpcm_state,spiram_adpcm_music_boundary_pending;
+extern volatile u8 spiram_adpcm_sfx_active[2],spiram_adpcm_sfx_volume[2],spiram_adpcm_sfx_pending_volume[2];
+extern volatile u8 spiram_adpcm_sfx_accumulator[2],spiram_adpcm_sfx_adpcm_state[2],audio_sfx_packed1;
+extern volatile u16 audio_boundaries,audio_effects;
+extern volatile u8 audio_sfx_last,audio_sfx_lane,audio_sfx_current[2],audio_sfx_request;
+void AudioSelectTrack(u8 track);
+void AudioRefill(void);
+void AudioCancel(u8 lane);
+void AudioStreamsStop(void);
+void AudioStart(void);
+void MbAdpcmVsyncService(void);
+u8 AudioEffectOn(u8 lane,u8 effect);
+u8 AudioEffect(u8 effect);

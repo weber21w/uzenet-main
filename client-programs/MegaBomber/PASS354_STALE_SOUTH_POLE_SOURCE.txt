@@ -1,0 +1,1 @@
+Pass354 treats old map27/igloo_fg.png exactly like the retired TREE TOPS source: an overlaid working tree may retain the obsolete file, but no active build script, Makefile dependency, or validator may require it. SOUTH POLE uses map27/foreground.png as its sole foreground source.

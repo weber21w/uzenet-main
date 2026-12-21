@@ -1,0 +1,64 @@
+{
+  "format": "joust-contrast-palette-v1",
+  "rgb332": [
+    0,
+    123,
+    108,
+    253,
+    169,
+    182,
+    43,
+    32,
+    72,
+    217,
+    245,
+    96,
+    255,
+    158,
+    180
+  ],
+  "method": "Exact nearest-RGB DAC background/lava inks; contrast-aware shared actor inks",
+  "weighted_error": 0.38605253068487766,
+  "representative_ramps": {
+    "platform": [
+      9,
+      7,
+      2
+    ],
+    "lava": [
+      0,
+      10,
+      11
+    ],
+    "player0": [
+      2,
+      1,
+      6
+    ],
+    "player1": [
+      12,
+      3,
+      4
+    ],
+    "bounder": [
+      2,
+      8,
+      14
+    ],
+    "player_rider": [
+      3,
+      13,
+      0
+    ],
+    "enemy_rider": [
+      4,
+      5,
+      6
+    ],
+    "egg": [
+      10,
+      12,
+      11
+    ]
+  }
+}

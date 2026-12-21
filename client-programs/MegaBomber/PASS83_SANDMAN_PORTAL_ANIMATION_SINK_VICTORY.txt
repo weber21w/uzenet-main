@@ -1,0 +1,40 @@
+MegaBomber pass 83 - SANDMAN portal animation / sink / victory fix
+
+MAP4 SANDMAN
+- Restored all three authored 16x16 portal/quicksand animation frames.
+- Portal art cycles every 8 game frames.
+- Flash-conscious representation stores one 8x8 quadrant per frame plus the
+  single non-mirrored lower-right correction pixel: 195 bytes total for all
+  three exact frames, versus 256 bytes for pass 82's one static 16x16 frame.
+- Four immutable RAM tiles (slots 32..35) hold the current portal frame and are
+  shared by all four portals. MAP4 dynamic sprite RAM is limited to slots 0..31.
+- Sprite overlap clones a portal background into a normal dynamic RAM tile
+  before compositing, so players never modify the shared animated source.
+- Returning from the pause menu rebuilds the current portal frame because the
+  pause UI temporarily uses the high RAM-tile slots.
+
+Portal player animation
+- Sink/rise still lasts 20 frames with the existing spinning facing effect.
+- At 8 pixels of sink the bottom 2 player sprite tiles stop drawing.
+- At 16 pixels of sink the middle 2 stop drawing, leaving only the top 2.
+- Rise naturally reverses those thresholds.
+- The portal foreground is drawn after the player, removing the previous feet
+  and body-over-hole artifact.
+
+Round state
+- A player travelling through a MAP4 portal now still counts as alive even
+  though its normal map coordinates are temporarily hidden with x/y=255.
+- The same protection is applied to MAP6 trapdoor travel, which used the same
+  hidden-coordinate technique and had the same latent round-state hazard.
+- Free-for-all live-player count, team winner detection, and post-round scoring
+  now use the common travel-aware alive test.
+
+Validation
+- MAP4 portal validator checks exact reconstruction of all three source frames,
+  shared RAM-tile installation, animation, sink clipping, and travel-aware
+  round state.
+- MAP6 validator checks its travel state participates in the alive test.
+- Graphics-source reproducibility and all project validators pass.
+- MAP4 and MAP6 make dry-runs pass.
+- avr-gcc is not available in the build environment, so final AVR compile/link
+  and the <=61440-byte .uze size must still be checked on the normal toolchain.

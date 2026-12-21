@@ -1,0 +1,49 @@
+MegaLemmings Pass 80 validation
+================================
+
+Scope
+-----
+Real-hardware I/O scheduling and transient SD-read robustness only.
+
+Observed Pass-79 hardware pattern
+---------------------------------
+- First title frame: correct stable blue.
+- Music-active title/menu frames: background chroma intermittently unstable.
+- LOADING LEVELS while music is stopped and SPI is reserved: consistently stable blue.
+- Level count/header succeeds (591), but the bulk selector cache eventually reports LEVEL LIST CACHE.
+
+Changes
+-------
+1. Audio_FrameStart() moved from before input/draw to the protected post-publish phase.
+   Menu/title SD refill therefore cannot postpone construction of the next frame. If it
+   crosses an active field, displaySpiReserved forces scanout from the already-published
+   immutable SRAM frame instead of the SPI repeat buffer. Title music remains enabled.
+2. MlBoot_ReadPart() preserves its transformed sector address and retries CMD17 / data-token
+   acquisition up to three times. Failed attempts call BL_SD_Release before retry.
+3. Pass-79 fixes remain: exact HUD -10 phase compensation, conservative SD payload rate,
+   and two DataFile_Read calls per 258-byte selector directory entry.
+
+Static validation
+-----------------
+PASS: tools/verify_pass78_bootstream_bool.py
+PASS: tools/verify_pass79_hwfix.py
+PASS: tools/verify_pass80_hw_io.py
+PASS: complete host/run_tests.sh suite.
+PASS: 591 solos + hidden link level; MEGALEMM.DAT unchanged.
+PASS: all 41 WATCH solutions unchanged.
+PASS: hot-path guards unchanged (60 Fallers=32, Platformer=5/9, isolated flinger=1, overlap=2).
+
+Memory/performance
+------------------
+- No persistent AVR SRAM added.
+- MlBoot_ReadPart transient stack grows by 5 bytes while reading SD.
+- Normal gameplay remains zero-SD and keeps the existing SPI-resident song path.
+- Menu music still uses SD but only after a new SRAM frame has been published.
+- AVR Program/Data must be remeasured; Pass-79/77 hardware baseline was 61038 / 3838 bytes.
+
+Hardware acceptance
+-------------------
+1. Title should remain stable blue while title music plays continuously.
+2. SOLO LEVELS should show LOADING LEVELS and then enter the first preview.
+3. If selector cache still fails, do not increase retries further: instrument/verify CRC or
+   switch loading to Bootloader5's full sector reader.

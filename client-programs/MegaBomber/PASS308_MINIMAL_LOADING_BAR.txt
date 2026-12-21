@@ -1,0 +1,9 @@
+MegaBomber pass 308 - minimal visible cold-loader raster
+
+- Splits cold loading from the full title ROM.
+- Record 0 / top-level UZE is a 30x3 (240x24) Mode-1 loader showing only LOADING and a 24-tile progress bar.
+- Loader advances at most 16 sectors / 8 KiB per frame, so the bar visibly advances while all common + ADPCM data is copied.
+- On completion it writes the cache handoff and chainloads record 1, the normal 30x22 Mode-1 title ROM.
+- MAP0..28 move to records 2..30.
+- Gameplay returns/reset go directly to record 1 (title), bypassing the cold loader because the cache is already resident.
+- Final release packaging deletes temporary MB[4]LOADER.UZE and MB[4]TITLE.UZE files.

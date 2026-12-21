@@ -1,0 +1,705 @@
+{
+  "schema": 1,
+  "source_build": 18,
+  "reference": "Original SNES USA ROM",
+  "source_rom_sha256": "910a29f834199c63c22beddc749baba746da9922196a553255deade59f4fc127",
+  "scope": "Initial checked gap register plus roster/profile coverage. A complete move-by-move original-game comparison is still open.",
+  "source_sha256": {
+    "assets/custom-combo-moves.bin": "7cbe4e0188f78e027c07757d9220a740640742eadb29fd75af4b00da9102eea3",
+    "assets/custom-combo-moves.json": "a6b8ba4ce8b1872b167a98af3a1338040a4ce3cf0055f1e0956a178684a1a6aa",
+    "assets/custom-combos.json": "59a4f06f410a34eeaf9ba4f6096f5a9c340673269949fb6c2e0f86bfee002eb4",
+    "assets/gen-actions.json": "6d1e926798b9088a76e10b271c6f0b882254f3387c3fa8e1343a056790586435",
+    "assets/gen-countdown.json": "ed683d934cf6eea824f45113d5487cd0810bb9301aaea0802e5b6d4020432f55",
+    "assets/guy-actions.json": "a4ad6f7221b0a0d3496eeba6c2e18491fc5a80a0c287b67d195f349a4c83fcad",
+    "fifo_display/audio.c": "e59cf45ea3dec6abe1de1f7f6f9e0bafc3edddde35f75f857c4bce0382688cac",
+    "fifo_display/game.c": "78b3933e53bc3a913e1ab64fdb1a167a081762b31d43a134fb2178c9d04df259",
+    "fifo_display/game.h": "8d11414422422dd408861e77ed56f81c5ec2a6d837f1e23617d6f64a5a6042bc",
+    "fifo_display/network.c": "194954a867914bdbfa49c5dbf7da462685b323c9afb95fc6d7742dafc9d901e7",
+    "fifo_display/normal_moves.h": "a4c1a7c8bbf12ccc9cfdd7b3ea79c9a779c1211128924bb2b1c124d51a4d327a",
+    "fifo_display/roster_config.h": "f5eb14dd23fb1cb72a3e25aa50fd0858326b1612697a973ee41432ee6b86b23e",
+    "tools/check_cpu_control_equivalence.py": "ae9b83c5a9854a27d699c5eee21b53bdfdd735d4c2b8a064e0184612e0049699",
+    "tools/check_network_game.py": "4f9252ea6af6e7ceec2551f28c2747f05ba7c568e805c84a04655eef9e31e885",
+    "tools/export_impacts.py": "7b363ec1b524a4f81ebc9d9043678df50ab92fe879c316f8dbb7699a1b7c2b1c",
+    "tools/recover_custom_combos.py": "2b95f9d4929e9a5f60f7dc7d30a2e2e93da30399d0c5bb3764a7aeda3fcc551e",
+    "tools/recover_custom_moves.py": "ec21aef80089b2e0ef0971419074088901cb190c0c7dff7f279557159aa0b276",
+    "tools/recover_gen_countdown_contract.py": "40fc93eb67d5e0188c70783e910a570673fcdd7410082035d76c728df9427db6",
+    "tools/recover_remaining_move_rules.py": "7a18fc766df51e661a0ef3eaab048723043a0741e6890757729cdc681055089d",
+    "tools/test_airguard_meter.c": "60106b46860a3d0e189000e448623c6bfba03e588980890d736ca7f432df9be4",
+    "tools/test_alpha_counters.c": "763b0b7458c38459f80935b68d01db58871e5436cdb3c0914a9ce8e4e4017ebe",
+    "tools/test_production_controls.c": "ca4211aaf3077adb4fda70d9541a6b0d5fe36f4daab20960c3d0a7eea05aeb72",
+    "tools/test_round_end.c": "1810707af85e46f3ba79c3f1703d10253cbda2bf3d6ffa64e594dfefbaefe19b",
+    "tools/test_round_timer.c": "21dcf7de0cbb363cefa3f645f0d7cdf74caafa46c289fb88547e2bb59272e656"
+  },
+  "systems": [
+    {
+      "id": "human-controls",
+      "status": "source-and-emulator-tested",
+      "name": "Human/CPU control separation",
+      "finding": "Human SELECT remains a physical taunt/menu button; special shortcuts use a reserved CPU-only flag rejected by GameTickPair. Music no longer mutes on SELECT.",
+      "evidence": [
+        "fifo_display/game.c",
+        "fifo_display/audio.c",
+        "tools/test_production_controls.c",
+        "tools/check_cpu_control_equivalence.py"
+      ],
+      "validation": {
+        "human_input_cases": 648,
+        "cpu_comparison_ticks": 129600,
+        "physical_pad_cases": 12,
+        "reports": [
+          "build\\control18-release\\production-control-avr-checks.json",
+          "build\\cpu-control-equivalence-checks.json"
+        ]
+      }
+    },
+    {
+      "id": "custom-combos",
+      "status": "recovered-not-integrated",
+      "name": "Custom Combo mode",
+      "finding": "Original activation/timer/interruption, 18 Ryu/Ken ground-special timelines and targeted cancel/expiry rules have checked ROM traces. Custom damage/victim physics, other fighters and runtime/rollback integration remain open; the runtime has no Custom Combo mode.",
+      "evidence": [
+        "fifo_display/game.h",
+        "fifo_display/game.c",
+        "assets/custom-combos.json",
+        "assets/custom-combo-moves.json",
+        "assets/custom-combo-moves.bin",
+        "tools/recover_custom_combos.py",
+        "tools/recover_custom_moves.py"
+      ],
+      "validation": {
+        "passed": true,
+        "controller_cases": 153,
+        "video_fields": 91800,
+        "matched_routine_calls": {
+          "C1C1B0": 56563,
+          "C1C388": 56047
+        },
+        "active_routine_calls": {
+          "C1C1B0": 3600,
+          "C1C388": 3571
+        },
+        "active_contact_pause_calls": {
+          "C1C1B0": 67,
+          "C1C388": 66
+        },
+        "matched_initializers": 29,
+        "matched_recognizers": 9391,
+        "move_recovery": {
+          "passed": true,
+          "controller_cases": 116,
+          "profile_cases": 36,
+          "cancel_cases": 80,
+          "matched_baseline_profile_frames": 958,
+          "custom_profile_updates": 705,
+          "expiry_cases": 8,
+          "matched_post_expiry_cancels": 2,
+          "observed_actor_updates": 69052,
+          "matched_cancel_gates": {
+            "c10e37:0": 19,
+            "c10e37:1": 60,
+            "c1108c:0": 1537,
+            "c1108c:1": 13
+          }
+        }
+      }
+    },
+    {
+      "id": "gen-crane",
+      "status": "missing",
+      "name": "Gen second style",
+      "finding": "Current dispatch exposes Hyakurenko/Gekiro and Zanei/Shitenshu only. Stance switching, second-style normals, Jasen/Ouga and second-style supers need recovery/import.",
+      "evidence": [
+        "fifo_display/game.c",
+        "assets/gen-actions.json"
+      ]
+    },
+    {
+      "id": "gen-countdown",
+      "status": "recovered-not-integrated",
+      "name": "Gen Shitenshu status",
+      "finding": "Countdown routine is recovered and replayed against entry/exit traces; runtime state, cancellation, low-health and alternate-victim behavior remain open.",
+      "evidence": [
+        "assets/gen-countdown.json",
+        "tools/recover_gen_countdown_contract.py"
+      ]
+    },
+    {
+      "id": "command-normals",
+      "status": "missing-or-incomplete",
+      "name": "Command/proximity normals",
+      "finding": "Legacy Ryu/Ken dispatch selects normal by button/crouch only. Audit their forward-command normals and near/far variants across the full roster.",
+      "evidence": [
+        "fifo_display/game.c",
+        "fifo_display/normal_moves.h"
+      ]
+    },
+    {
+      "id": "ken-roll",
+      "status": "implemented-provisional",
+      "name": "Ken forward roll",
+      "finding": "QCB+punch selects one of three captured roll durations and invulnerability windows. The port scales movement into its arena coordinates. Original close-range interaction and cancel behavior still need targeted comparisons.",
+      "evidence": [
+        "fifo_display/game.c",
+        "tools/test_ken_roll.c",
+        "build/move-reference/ken/steps.csv"
+      ]
+    },
+    {
+      "id": "guy-followups",
+      "status": "missing-or-incomplete",
+      "name": "Guy follow-ups and chains",
+      "finding": "QCF special timelines exist, but no Guy-specific extra-button/run branch or Izuna victim-acquisition path is present. CommandGrabAcquire rejects identities below 9. Audit target chains as well.",
+      "evidence": [
+        "fifo_display/game.c",
+        "assets/guy-actions.json"
+      ]
+    },
+    {
+      "id": "bison-warp",
+      "status": "implemented-provisional",
+      "name": "Bison warp",
+      "finding": "Forward and backward dragon-punch motions accept punch and kick chords for four captured, opponent-relative destinations. Stage-edge and collision details still need original-game comparisons.",
+      "evidence": [
+        "fifo_display/game.c",
+        "assets/bison-warps.json",
+        "tools/test_bison_warps.c"
+      ]
+    },
+    {
+      "id": "air-throws",
+      "status": "missing",
+      "name": "Ordinary air throws",
+      "finding": "TryThrow rejects either fighter being airborne. Existing dedicated airborne command grabs are a separate implemented path.",
+      "evidence": [
+        "fifo_display/game.c"
+      ]
+    },
+    {
+      "id": "alpha-counters",
+      "status": "implemented-provisional",
+      "name": "Alpha Counters",
+      "finding": "Recovered profiles 96/97 are playable. Input uses press edges and a fixed step window; original parser details and CPU selection need further checks.",
+      "evidence": [
+        "fifo_display/game.c",
+        "tools/test_alpha_counters.c"
+      ]
+    },
+    {
+      "id": "recovery-roll",
+      "status": "implemented-provisional",
+      "name": "Recovery roll",
+      "finding": "Original roll poses/velocity are used. Strength-dependent duration and 12-update landing buffer remain provisional.",
+      "evidence": [
+        "fifo_display/game.c"
+      ]
+    },
+    {
+      "id": "reaction-math",
+      "status": "partly-source-tested",
+      "name": "Reaction/damage/meter parity",
+      "finding": "Many recovered fixtures pass. Audit exceptions, low-health/chip KO thresholds, counter modifiers, dizzy/mash recovery and all-character combo scaling.",
+      "evidence": [
+        "fifo_display/game.c",
+        "tools/export_impacts.py",
+        "tools/test_airguard_meter.c"
+      ]
+    },
+    {
+      "id": "trades-hitstop",
+      "status": "implemented-provisional",
+      "name": "Trades and hitstop",
+      "finding": "Both melee contacts are computed before resolution. A global hitstop counter still needs parity checks for asymmetric trades and projectile freezing.",
+      "evidence": [
+        "fifo_display/game.c",
+        "tools/export_impacts.py"
+      ]
+    },
+    {
+      "id": "projectile-clashes",
+      "status": "implemented-provisional",
+      "name": "Projectile clashes",
+      "finding": "Hit counts are subtracted, including normal versus super shots. Clash distances/cooldowns and all character-specific projectile rules need original comparisons.",
+      "evidence": [
+        "fifo_display/game.c"
+      ]
+    },
+    {
+      "id": "taunts",
+      "status": "partial",
+      "name": "Taunts",
+      "finding": "SELECT triggers a voice only; no dedicated animation state or once-per-round limit is implemented.",
+      "evidence": [
+        "fifo_display/game.c",
+        "fifo_display/game.h"
+      ]
+    },
+    {
+      "id": "round-rules",
+      "status": "partly-source-tested",
+      "name": "Round decisions",
+      "finding": "Basic timeout, tie and KO fixtures exist. Verify simultaneous KO, repeated/final draws, state carryover and end-of-round input boundaries.",
+      "evidence": [
+        "fifo_display/game.c",
+        "tools/test_round_timer.c",
+        "tools/test_round_end.c"
+      ]
+    },
+    {
+      "id": "cpu-ai",
+      "status": "port-specific",
+      "name": "CPU behavior",
+      "finding": "Difficulty/reaction schedules are port heuristics. Validate fairness and useful actions; original SNES AI parity is not claimed.",
+      "evidence": [
+        "fifo_display/game.c"
+      ]
+    },
+    {
+      "id": "optional-fighters",
+      "status": "incomplete-and-omitted",
+      "name": "Rose/Sodom/Rolento",
+      "finding": "Default omits all three. Rose Reflect/Illusion and Sodom special recovery/failed-counter behavior remain incomplete. Optional code does not currently fit the application budget.",
+      "evidence": [
+        "fifo_display/roster_config.h",
+        "tools/recover_remaining_move_rules.py"
+      ]
+    },
+    {
+      "id": "timing-network",
+      "status": "partly-source-tested",
+      "name": "Timing under dropped rendering/rollback",
+      "finding": "Input queues, bounded catch-up and bundled rollback have regression coverage. Continue outcome comparisons for move additions; hardware/physical Wi-Fi validation remains separate.",
+      "evidence": [
+        "fifo_display/game.c",
+        "fifo_display/network.c",
+        "tools/check_network_game.py"
+      ]
+    }
+  ],
+  "fighters": [
+    {
+      "id": 0,
+      "name": "Ryu",
+      "default_enabled": true,
+      "engine": "legacy",
+      "complete_move_parity_verified": false,
+      "known_findings": [
+        "command-normals"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "Ken",
+      "default_enabled": true,
+      "engine": "legacy",
+      "complete_move_parity_verified": false,
+      "known_findings": [
+        "ken-roll",
+        "command-normals"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Sagat",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 72,
+      "capture_unsupported_slots": [],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 3,
+      "name": "Charlie",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 72,
+      "capture_unsupported_slots": [],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 4,
+      "name": "Chun-Li",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 72,
+      "capture_unsupported_slots": [],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 5,
+      "name": "Gen",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 72,
+      "capture_unsupported_slots": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        48,
+        49,
+        50
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": [
+        "gen-crane",
+        "gen-countdown"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Guy",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 72,
+      "capture_unsupported_slots": [
+        48,
+        49,
+        50
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": [
+        "guy-followups"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Dan",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 72,
+      "capture_unsupported_slots": [
+        39,
+        40,
+        41,
+        48,
+        49,
+        50
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 8,
+      "name": "M Bison",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 72,
+      "capture_unsupported_slots": [
+        48,
+        49,
+        50
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": [
+        "bison-warp"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Birdie",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 96,
+      "capture_unsupported_slots": [
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 10,
+      "name": "Akuma",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 96,
+      "capture_unsupported_slots": [
+        83
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 11,
+      "name": "Zangief",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 96,
+      "capture_unsupported_slots": [
+        48,
+        49,
+        50,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 12,
+      "name": "Dhalsim",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 96,
+      "capture_unsupported_slots": [
+        39,
+        40,
+        41,
+        48,
+        49,
+        50,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 13,
+      "name": "Adon",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 96,
+      "capture_unsupported_slots": [
+        39,
+        40,
+        41,
+        48,
+        49,
+        50,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 14,
+      "name": "Rose",
+      "default_enabled": false,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 96,
+      "capture_unsupported_slots": [
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 15,
+      "name": "Sakura",
+      "default_enabled": true,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 96,
+      "capture_unsupported_slots": [
+        33,
+        34,
+        35,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 16,
+      "name": "Sodom",
+      "default_enabled": false,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 96,
+      "capture_unsupported_slots": [
+        48,
+        49,
+        50,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    },
+    {
+      "id": 17,
+      "name": "Rolento",
+      "default_enabled": false,
+      "engine": "sequence",
+      "complete_move_parity_verified": false,
+      "recovered_profile_slots": 96,
+      "capture_unsupported_slots": [
+        48,
+        49,
+        50,
+        93,
+        94,
+        95
+      ],
+      "slot_note": "Fixed profile slots are not a canonical original move list; unused slots do not by themselves prove a missing move.",
+      "known_findings": []
+    }
+  ],
+  "priorities": [
+    "Custom Combo mechanics",
+    "Gen complete move set/status behavior",
+    "Command normals, air throws and follow-ups",
+    "Defense/reversal/input timing",
+    "Combat math and round-rule edge cases"
+  ]
+}

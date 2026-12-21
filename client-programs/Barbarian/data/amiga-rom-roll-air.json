@@ -1,0 +1,624 @@
+{
+  "original_function": "0x2e5c6 (profile/selector/distance dispatch)",
+  "original_reaction": "0x2dca2",
+  "original_matrix_cases": 240,
+  "original_matrix_sha256": "a8b33dadf93be540af1aa0e00ba2ebe4595b299ce58b2ddedf54c4cfeca4851f",
+  "jump_selector": 56,
+  "port_jump_phase_ticks": [
+    14,
+    20
+  ],
+  "hurt_roll_selectors": [
+    36,
+    38
+  ],
+  "trip_roll_selector": 37,
+  "hurt_max_distance": 2,
+  "trip_max_distance": 1,
+  "hurt_points": 100,
+  "hurt_health_delta": -1,
+  "trip_points": 0,
+  "trip_health_delta": 0,
+  "cases": [
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 26,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 26,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": false,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 26,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 26,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 0,
+      "right": true,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 26,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 26,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": false,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 36,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 26,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 26,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 37,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 0,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 1,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 2,
+      "victim_state": 14,
+      "health": 11,
+      "score": 100
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 3,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    },
+    {
+      "attacker": 1,
+      "right": true,
+      "selector": 38,
+      "victim_selector": 56,
+      "gap": 4,
+      "victim_state": 5,
+      "health": 12,
+      "score": 0
+    }
+  ]
+}

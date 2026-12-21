@@ -1,0 +1,26 @@
+MegaLemmings Pass 18 validation
+=========================
+
+Completed in this environment:
+- host build with -Wall -Wextra -Werror
+- host gameplay regression suite
+- framebuffer constants: 92x64 / 2944 bytes
+- camera/cursor logic uses UL_SCREEN_WIDTH rather than hardcoded 80/79/40
+- selector is silent; selector -> title restores title scene
+- music scene is cleared before a requested full world load
+- non-priority hard music cut compiles against target-style Uzebox Track fields
+- 16-byte STREAM-RAM music configuration retained
+- Pass 17a frame-start SD/SPI arbitration retained
+- 25 curated UZLP v6 level entries verified
+- all 100 level streams decode to exact sizes
+- UZMU v1 / all 19 music streams verified
+- MEGALEMM.DAT byte-for-byte unchanged from Pass 17a
+- Pass 18 video invariant checker passes:
+  92 pixels, 14 clocks/pixel, 1288 active clocks, +8 vs old active span,
+  palette 16-byte alignment and adjusted line-tail constants
+
+Not completed here:
+- final avr-gcc/avr-as link and actual static SRAM result
+- hardware/CUzeBox horizontal timing confirmation
+- hardware measured new-frame FPS comparison against Pass 17a
+- hardware stack-margin stress test during explosions/terrain mutation

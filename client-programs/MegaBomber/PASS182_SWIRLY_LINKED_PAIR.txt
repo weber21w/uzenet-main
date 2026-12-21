@@ -1,0 +1,20 @@
+MegaBomber pass182 - SWIRLY CANDY linked sphere pairs
+
+- The two green spheres around each blue hub now behave as one rigid bar.
+  Tangentially pushing either sphere chooses clockwise/counter-clockwise motion
+  for the pair; its opposite sphere makes the corresponding sympathetic turn.
+- Both halves use synchronized four-step 8x8 corner motion and always remain
+  diametrically opposite around the hub.
+- Rotation is atomic. Before it starts, the complete swept path for both
+  spheres is checked. If either half is blocked by terrain, a softblock, bomb,
+  player, or another sphere, neither sphere moves.
+- Softblocks are intentionally legal in rotation paths. The two permanent
+  hardblocks in the upper-right hub's annulus were changed to destructible
+  softblocks so that hub can be buried initially but eventually freed.
+- Shared movement state was simplified from six bytes to four bytes
+  (moving sphere, step, rotation sense, timer); no per-sphere velocity/state
+  array was added.
+- validate_pass182_swirly_linked_pair.py and the updated
+  validate_map17_nonstop_swirly.py pass. `make -n MAP=18 single` resolves from
+  default/. avr-gcc is not installed in this environment for the final AVR
+  compile/link.

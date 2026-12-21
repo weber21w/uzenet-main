@@ -1,0 +1,152 @@
+MegaBomber pass 201 - committed self-bomb escape + fast ADPCM round transition
+=============================================================================
+
+Base
+----
+Pass 200 (ADPCM4 recovery + fixed-budget CPU AI + 16x16 midpoint commit fix).
+
+Why pass 200 still killed bots
+------------------------------
+The midpoint fix only guaranteed that a direction survived the intermediate
+8-pixel boundary. It did not preserve the larger tactical obligation created
+when a bot planted a bomb.
+
+After planting, pass 200 immediately discarded the bomb-escape proof and reset
+the ordinary planner. Two failure modes followed:
+
+1. At the first full 16x16 cell away from the bomb, the ordinary boundary code
+   could stop while the new bomb's danger rays were still being inserted.
+2. A bot that successfully rounded the corner could immediately replan and walk
+   back onto the planted bomb's row/column before the bomb exploded.
+
+The visible result matched hardware testing: bots moved a small distance, often
+ended on an 8-pixel intermediate coordinate, or rounded the corner and then
+returned into their own blast.
+
+Pass-201 self-bomb escape state
+-------------------------------
+A deliberate bomb placement now enters a committed escape substate. No new RAM
+was allocated. Planner storage is temporarily repurposed while normal planning
+is suspended:
+
+  bot_plan_aux low 3 bits = BOT_AUX_ESCAPE_LOCK (5)
+  bot_origin[p]           = planted bomb logical X
+  bot_best[p]             = planted bomb logical Y
+  bot_state bits 0..1     = planner-proven first escape direction
+
+The cached opponent remains in bot_plan_aux bits 6..7.
+
+At each TRUE 16x16 boundary:
+
+- If still on the bomb cell, continue the planner-proven first escape direction.
+- If still on the bomb row, force a legal UP/DOWN turn.
+- If still on the bomb column, force a legal LEFT/RIGHT turn.
+- Once X and Y both differ from the bomb origin, stop on that safe corner cell.
+- Stay there until the source tile is no longer a bomb or fire.
+- Then clear the escape substate and resume ordinary fixed-budget planning.
+
+At an intervening 8-pixel midpoint, padstate is left unchanged exactly as in
+pass 200, so the current 16-pixel movement commitment completes.
+
+Critically, the committed escape handler runs BEFORE BotDangerUnstable(). It
+therefore never waits for the asynchronous one-ray-per-frame danger insertion
+to finish before making the required L turn. The bot already knows the exact
+hazard it created, so using the global danger field for this mandatory retreat
+was unnecessary and was the source of the stall.
+
+The escape driver does not run a path search or a MAX_BOMBS scan. It performs
+at most a few adjacent terrain checks at a logical boundary. Normal planner
+limits are unchanged:
+
+  exactly two scheduled bot service slots per frame
+  <= 13 route-cell expansions per serviced bot
+  <= 3 deliberate-bomb probe cells per serviced bot
+  one danger ray per video frame
+
+Persistent AI SRAM remains 63 bytes.
+
+Dynamic obstruction behavior
+----------------------------
+If the preferred perpendicular escape direction becomes blocked, the driver
+tries the opposite perpendicular direction. If neither is available, it tries
+to continue away from the source bomb along the current blast axis rather than
+reverse toward the bomb. This is a defensive fallback for dynamic maps.
+
+Round-to-round delay
+--------------------
+The reported ~8 second round transition was not an ADPCM loading delay.
+MENU and GAME ADPCM4 sets are already resident in persistent SPI RAM.
+
+The old RoundFade() deliberately did the following before the result screen:
+
+  - decrement masterVolume by 96 at only BLINK cadence (~30 Hz): ~3.2 seconds
+  - then run FadeOut(10), approximately another ~2.2 seconds
+
+That is roughly 5.4 seconds before the result transition itself.
+
+For MEGABOMBER_ADPCM builds pass 201 now starts FadeOut(2) immediately. The
+legacy slow volume/fade behavior is retained for non-ADPCM builds.
+
+The ADPCM result-screen fade-out after START and the next-round fade-in are also
+speed 2 instead of speed 6. Both audio sets remain resident; these were visual
+transition delays, not data transfers.
+
+The result screen itself is unchanged: for a non-final round the player still
+presses START to proceed. Match-complete automatic result timing is unchanged.
+
+Files changed from pass 200
+---------------------------
+  bot.h
+    committed self-bomb escape state and boundary driver
+
+  gamedefines.h
+    comments updated to document planner-byte reuse (no storage change)
+
+  logic.h
+    short immediate ADPCM round-end fade
+
+  gui.h
+    short ADPCM result -> next-round fades
+
+  tools/validate_pass201_escape_round_delay.py
+    regression checks for escape-state ordering, safe-corner hold, untouched
+    MAP0 corner geometry, and removal of the legacy ADPCM round countdown
+
+No ADPCM4 codec, mixer, generated audio, cache layout, or music/SFX data file was
+changed.
+
+Validation
+----------
+PASS validate_pass201_escape_round_delay.py
+PASS validate_fixed_budget_ai.py
+PASS validate_pass199_ai_behavior.py
+PASS validate_pass200_metatile_commit.py
+PASS validate_adpcm4_release.py
+PASS validate_adpcm_release.py
+PASS validate_adpcm_sfx.py
+PASS validate_carry_bomb.py
+PASS validate_throw_fuse.py
+PASS validate_moving_bomb_alignment.py
+
+validate_map6_seesaw.py is already stale/failing in the pass-200 base and is not
+a pass-201 regression.
+
+Hardware test requested
+-----------------------
+Build:
+
+  cd MegaBomber/default
+  make clean
+  make STACK_DIAG=1 release-adpcm4
+
+First test PER USUAL with four CPUs. A bot that plants in a corner should:
+
+  1. complete the first full 16-pixel logical-cell move,
+  2. make the perpendicular full 16-pixel move,
+  3. stop outside both bomb axes,
+  4. remain there until its bomb/fire is gone,
+  5. only then resume ordinary movement/planning.
+
+Please record the lowest STK value again. Pass 201 adds no persistent RAM, but
+STK 41 is tight enough that every behavioral change should still be checked on
+the real avr-gcc build.

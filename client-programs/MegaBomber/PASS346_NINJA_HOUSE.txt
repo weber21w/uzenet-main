@@ -1,0 +1,14 @@
+PASS346 - TREE TOPS -> NINJA HOUSE
+
+- Replaces MAP3/TREE TOPS in-place; map count and bundle indices do not change.
+- Uses the supplied 16x576 NINJA HOUSE leveltiles.png as the editable source.
+- Compiles only the canonical gameplay bank (source slots 0..138). Source slot
+  139 plus slots 140..143 remain in the PNG for later stage-specific work and
+  cost no AVR flash in this pass.
+- Removes the 64x64 TREE TOPS source/tree bank, tree collision helpers,
+  foreground preparation/overlay passes, tree-specific restore logic, and
+  front-layer throw exception that existed only for TREE TOPS.
+- MAP3 now follows the shared maximum-softblock-template -> random-removal
+  construction model with no map-specific foreground work.
+- Replaces the stage metadata name with NINJA HOUSE and regenerates preview3
+  from the exact runtime floor/block/wall tiles.

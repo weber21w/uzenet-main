@@ -1,0 +1,17 @@
+{
+  "file": "vs.mid",
+  "frames": 1767,
+  "seconds": 29.45,
+  "loopStartFrame": 487,
+  "loopEndFrame": 1767,
+  "loopDetected": true,
+  "noteEvents": {
+    "pulse1": 204,
+    "pulse2": 187,
+    "wave": 327,
+    "noise": 0
+  },
+  "captureSha256": "ce8d69548761acfaf8da9c0b93ce7defe126f81943156e2e53edb3d7958d6036",
+  "loopMatchFrames": 240,
+  "noisePolicy": "gameplay effects handled separately"
+}

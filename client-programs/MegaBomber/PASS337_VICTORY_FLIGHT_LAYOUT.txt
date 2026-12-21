@@ -1,0 +1,18 @@
+MegaBomber pass337 - victory layout guard row + continuous spinning trophy flight
+
+- Shifted result player rows (heads, score trophies, and round labels) down one tile.
+- Kept MATCH WIN on its dedicated earlier label row. Match trophies now rest two
+  rows below that label; their one-tile silent lift occupies the guard row and can
+  no longer overwrite MATCH WIN.
+- Replaced the round-award trophy's waypoint chain with a continuous leftward
+  flight. X advances on every displayed frame from the right edge to the exact
+  destination; there is no vertical-only pause at an intermediate X coordinate.
+- The vertical path accelerates to a low contact point, then makes one large
+  player-aware rebound toward the winner's row. Lower player rows start a few
+  pixels lower but still enter from the top-right area.
+- Added an eight-phase horizontal squash/mirror spin derived from the existing
+  16x24 trophy art. Three turns complete during flight and land on the normal
+  full-width phase. The phase remap is a small PROGMEM table, avoiding per-pixel
+  division in the result compositor.
+- Normal match-victory looping trophy bumps remain silent and normal round audio
+  cues are unchanged.

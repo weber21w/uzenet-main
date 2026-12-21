@@ -1,0 +1,108 @@
+MegaBomber pass 210 - ROM recovery / compact result screen
+===========================================================
+
+Baseline used for this pass
+---------------------------
+Pass 209 Map 2 user AVR build:
+  Program: 61194 / 61440 bytes (246 free)
+  Data:     3771 / 4096 bytes
+
+This pass deliberately targets flash without adding persistent gameplay RAM or
+another UpdatePlayers call frame.  The authoritative AVR size still has to be
+measured with the user's avr-gcc 5.4.0 build.
+
+1. Compact result / victory screen
+----------------------------------
+The result screen no longer composites four full animated player metasprites.
+It now uses background RAM tiles only:
+  ram_tiles  0..15 : four 16x16 player heads (4 tiles/player)
+  ram_tiles 16..23 : eight trophy tiles
+  ram_tiles 24..30 : W/I/N/E/R/D/A result-label glyphs
+  ram_tiles 31..35 : free
+
+A single white 16x16 head template is extracted from sprites.png and stored in
+TROPHY.DAT. ResultPrepareRam() loads it once and recolors three copies from the
+normal four Bomberman palettes. No temporary SRAM buffer is allocated.
+
+WINNER/DRAW is generated from compact FontTiles[] into ram_tiles[] on result
+entry. The previous seven 8x8 direct-color winner-font tiles are no longer
+compiled into GuiTiles, guaranteeing 7*64 = 448 bytes of AVR-flash recovery.
+
+The result screen keeps trophies and the same match/round flow and music/fades.
+The pre-result arena interval now freezes surviving players in their standing
+pose; the dedicated two-frame victory jump animation was removed.
+
+2. SPI result asset slot
+------------------------
+TROPHY.DAT layout is now:
+  0x0000..0x01ff : 8 trophy tiles (512 bytes)
+  0x0200..0x02ff : 16x16 head template (256 bytes)
+  0x0300..0x09bf : title logo (1728 bytes)
+  0x09c0..0x09c7 : signature "MBASSET5"
+  total          : 2504 bytes
+
+The existing five-sector 2560-byte slot still fits, with 56 bytes spare.
+This does not change persistent SRAM consumption.
+
+3. Shared sprite bank reduction
+-------------------------------
+The two dedicated victory logical frames were removed from the generated sprite
+layout. Their now-unused packed source tiles are omitted, and frame indices after
+the victory range were compacted. The generator/checked-in INC files remain the
+authority so the layout is reproducible from sprites.png.
+
+4. UpdatePlayers ROM reduction
+------------------------------
+The four nearly duplicated UP/DOWN/LEFT/RIGHT movement-boundary blocks were
+folded into one shared in-function directional path. It retains:
+  - map boundary checks
+  - map 1/14 moving-conveyor-bomb guard
+  - map 18 push hook
+  - the four direction-specific bomb-face exceptions
+  - Kick behavior, including the historical DOWN bottom-edge guard
+  - the historical asymmetric UP-left corner nudge
+  - DOWN/LEFT/RIGHT corner-slide clearance rules
+
+This intentionally remains inside UpdatePlayers. A separate helper was rejected
+because the earlier real-hardware diagnostic reached STK 41 and another call
+frame is not an acceptable flash/stack trade.
+
+5. AI source deduplication
+--------------------------
+BotPlanPhase's root-zero and origin-change initialization used identical planner
+seed logic. They now share one initialization path. AI behavior, two service
+slots/frame, temporal danger, powerup priority, and 59-byte persistent AI state
+are unchanged.
+
+6. Graphics/source cleanup
+--------------------------
+GuiTiles now contains only the 13 normal GUI/frame tiles. winnerfont.inc is no
+longer generated or linked. winnerfont.png is retained only as historical source.
+Gameplay MapTiles/GameSprites remain AVR-resident; no gameplay tile bank was
+moved to SPI RAM.
+
+Validation
+----------
+Pass 210 validator checks result RAM use (31/36), MBASSET5/2504-byte asset slot,
+removal of victory frames/winner font, shared movement gate, shared bot planner
+seed, and unchanged UART defaults (9600, RX32, TX8).
+Current fixed-budget AI, ADPCM4, UART and graphics-source validators pass in the
+assistant environment. avr-gcc is not installed there, so real AVR program/data
+and STK numbers must come from the user's build.
+
+Recommended Map 2 measurement
+-----------------------------
+  cd MegaBomber/default
+  make clean-build
+  make STACK_DIAG=1 ADPCM=1 ADPCM4=1 MAP=2 single
+  avr-nm -S --size-sort MegaBomber.elf | tail -n 80
+
+Compare against pass 209 Map 2:
+  Program 61194 bytes
+  Data    3771 bytes
+
+Expected structural indicators:
+  GuiTiles should be 448 bytes smaller.
+  GameSprites/FrameTable should shrink from removal of victory-only frames/data.
+  UpdatePlayers should shrink from the shared directional movement path.
+  No intentional persistent SRAM has been added.

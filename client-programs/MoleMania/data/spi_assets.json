@@ -1,0 +1,935 @@
+{
+  "format": "MMSPI01",
+  "version": 3,
+  "external_metadata_bytes": 1563,
+  "sprite_record_bytes": 42,
+  "empty_variants": 8,
+  "bytes": 416864,
+  "object_colors": [
+    1,
+    6,
+    36,
+    44,
+    84,
+    94,
+    155,
+    161,
+    190,
+    214,
+    224,
+    255
+  ],
+  "sprites": 235,
+  "sprite_offset": 375821,
+  "scenes": [
+    {
+      "name": "mode_select_map",
+      "bank": "frontend_select_tiles",
+      "tiles": 66,
+      "palettes": 1,
+      "bytes": 2666,
+      "sha256": "3e99e272f5d40166d9a5fa01396e78da3ae7a469b64726129389200aa9d5ad1c",
+      "offset": 1648
+    },
+    {
+      "name": "file_select_map",
+      "bank": "frontend_select_tiles",
+      "tiles": 66,
+      "palettes": 1,
+      "bytes": 2666,
+      "sha256": "f7c9016a12be4821cf96b8f1e1be7eca57e9905eb68daf27dc56d6ce70066c43",
+      "offset": 4314
+    },
+    {
+      "name": "intro_map",
+      "bank": "frontend_story_tiles",
+      "tiles": 182,
+      "palettes": 2,
+      "bytes": 6494,
+      "sha256": "43bcd9e25402387b66d5c84ee7b7e8fed400fed288db070c06a12c59e3022910",
+      "offset": 6980
+    },
+    {
+      "name": "pause_map",
+      "bank": "frontend_story_tiles",
+      "tiles": 182,
+      "palettes": 2,
+      "bytes": 6494,
+      "sha256": "7112c9ddc0332201e5514f8dee2666458fd521c62eb791e18ce352291fe3ee7c",
+      "offset": 13474
+    },
+    {
+      "name": "first_room_above_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 2,
+      "bytes": 6362,
+      "sha256": "16b478c345a86c9607eada19675dce42b2808dd9a90c28841946dc48ef541e24",
+      "offset": 19968
+    },
+    {
+      "name": "first_room_underground_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 3,
+      "bytes": 6362,
+      "sha256": "4d09b516af77aea86771d174dbcd7634ad760b322e892eac3cb0f87706052c73",
+      "offset": 26330
+    },
+    {
+      "name": "level1_room2_above_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 4,
+      "bytes": 6362,
+      "sha256": "f0abbb95672e0e3adbf9de07e3427979ba823f8cfbceac2b8ab80731b5718efd",
+      "offset": 32692
+    },
+    {
+      "name": "level1_room2_underground_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 4,
+      "bytes": 6362,
+      "sha256": "6c9365ee381173cb4834a2a7cb9b66878894ffce8601c4497dec1f05ed40a20e",
+      "offset": 39054
+    },
+    {
+      "name": "level1_room3_above_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 2,
+      "bytes": 6362,
+      "sha256": "4eaff95d73db3a52a8c3c5330d274eeabc49d78a9edae20e239d46bdd8520b00",
+      "offset": 45416
+    },
+    {
+      "name": "level1_room3_underground_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 4,
+      "bytes": 6362,
+      "sha256": "57e0269577f68e3d8d6ac7ea318da8c61e146544e462d7dfa083d2e5b1300fab",
+      "offset": 51778
+    },
+    {
+      "name": "room4_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 3,
+      "bytes": 6362,
+      "sha256": "c79831380d9e1595bfd2d59f84794c71708de8ced8158595795ca9828f6a7d7b",
+      "offset": 58140
+    },
+    {
+      "name": "room4_underground_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 3,
+      "bytes": 6362,
+      "sha256": "711eda219d91573a2f753510eaae1320094e87fe7a4d88c7e50f8efaf9bb4ed6",
+      "offset": 64502
+    },
+    {
+      "name": "room5_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 3,
+      "bytes": 6362,
+      "sha256": "a3add8f5620ad5f4919975d1389fcb76dc3420670a3298d5db109b1b68279287",
+      "offset": 70864
+    },
+    {
+      "name": "room5_underground_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 4,
+      "bytes": 6362,
+      "sha256": "502290d5397f929a865ee72279aa5f6991125eb5aa95defe2dd221e1257f2409",
+      "offset": 77226
+    },
+    {
+      "name": "room6_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 3,
+      "bytes": 6362,
+      "sha256": "64ee2c3af2ad2cf3ac6a1d49529a5ff50fcc9be203ef6ed502f6dcf49357bc6c",
+      "offset": 83588
+    },
+    {
+      "name": "room6_underground_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 5,
+      "bytes": 6362,
+      "sha256": "5c59a2bac8899e2b6ef32cdbffbcac901e227b4498c451f9ee4c0b948b046eec",
+      "offset": 89950
+    },
+    {
+      "name": "room7_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 3,
+      "bytes": 6362,
+      "sha256": "665b6618d5425d0c25061192cedfe03577cf12524c2b937aedcd539190e7eae0",
+      "offset": 96312
+    },
+    {
+      "name": "room7_underground_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 4,
+      "bytes": 6362,
+      "sha256": "c7d091ed863a2d783cbbb9705903c9b1e48acdd1f86f5d342068c6938d209169",
+      "offset": 102674
+    },
+    {
+      "name": "room8_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 6,
+      "bytes": 6362,
+      "sha256": "bf1c4560f9004c6dec9fa2385f93ba0e6b19fa5f680f02ffa2534e6600dcf25c",
+      "offset": 109036
+    },
+    {
+      "name": "room9_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 3,
+      "bytes": 6362,
+      "sha256": "c1bcb7bccd61d16da0d323a437f7006fa700d86bd9c64b3e4863a2098efef565",
+      "offset": 115398
+    },
+    {
+      "name": "room9_underground_map",
+      "bank": "room9_shared_tiles",
+      "tiles": 178,
+      "palettes": 3,
+      "bytes": 6362,
+      "sha256": "47a4c74e736b46283361e95b582fb651d45c324f02e97484f10ca2242459e3ba",
+      "offset": 121760
+    },
+    {
+      "name": "room10_map",
+      "bank": "room10_tiles",
+      "tiles": 108,
+      "palettes": 2,
+      "bytes": 4052,
+      "sha256": "d366e54995e70074984c4b350500ff352e6d9292e7b2dedb79eac4bce15dc782",
+      "offset": 128122
+    },
+    {
+      "name": "room10_underground_map",
+      "bank": "room10_tiles",
+      "tiles": 108,
+      "palettes": 6,
+      "bytes": 4052,
+      "sha256": "fe2031c4b5874370bf457c1f14cd7270a83b1235568b1f20d02df2f468fac0a1",
+      "offset": 132174
+    },
+    {
+      "name": "room11_map",
+      "bank": "room11_tiles",
+      "tiles": 81,
+      "palettes": 3,
+      "bytes": 3161,
+      "sha256": "0eaa4b239ba244da1863690856e3e6b1f31ada5e32e329076ea058bf196e3821",
+      "offset": 136226
+    },
+    {
+      "name": "room11_underground_map",
+      "bank": "room11_tiles",
+      "tiles": 81,
+      "palettes": 3,
+      "bytes": 3161,
+      "sha256": "887ead7fdb0712c7f8d58fb2314d4e1c66444e91c2d42f5753fc8c6ca117986b",
+      "offset": 139387
+    },
+    {
+      "name": "room12_map",
+      "bank": "room12_tiles",
+      "tiles": 97,
+      "palettes": 3,
+      "bytes": 3689,
+      "sha256": "28414ca4d65f388820c4843455931b5af3984bbe16d94bb6bfcdb8af600e792a",
+      "offset": 142548
+    },
+    {
+      "name": "room12_underground_map",
+      "bank": "room12_tiles",
+      "tiles": 97,
+      "palettes": 6,
+      "bytes": 3689,
+      "sha256": "a23054a032f3a2c5e980c5d85fb04115a2f46d404f6174bc1e76531f4c2e6ff8",
+      "offset": 146237
+    },
+    {
+      "name": "room12_recovery_hint_map",
+      "bank": "room12_recovery_hint_tiles",
+      "tiles": 46,
+      "palettes": 1,
+      "bytes": 2006,
+      "sha256": "787c0b1129ac720e2e61eed8557b523d6672be98e7ec6c626220f70a2044a689",
+      "offset": 149926
+    },
+    {
+      "name": "room12_pause_recovery_map",
+      "bank": "room12_pause_recovery_tiles",
+      "tiles": 92,
+      "palettes": 1,
+      "bytes": 3524,
+      "sha256": "e96a6708270a9469c5b9af7cce92c2ffa708e555db0e43fe701f6dd5c0fb2747",
+      "offset": 151932
+    },
+    {
+      "name": "room12_pause_selected_map",
+      "bank": "room12_pause_selected_tiles",
+      "tiles": 92,
+      "palettes": 1,
+      "bytes": 3524,
+      "sha256": "b2458436c89da69281e3d0039b54a677756f01b038cbbc5bc691283dd71d7837",
+      "offset": 155456
+    },
+    {
+      "name": "room12_pause_empty_map",
+      "bank": "room12_pause_empty_tiles",
+      "tiles": 88,
+      "palettes": 1,
+      "bytes": 3392,
+      "sha256": "4970e83910a8c6cf017c396433fabff95a6787cc274adf7bfb7046604e1a00f0",
+      "offset": 158980
+    },
+    {
+      "name": "room12_recovery_yes_map",
+      "bank": "room12_recovery_yes_tiles",
+      "tiles": 83,
+      "palettes": 1,
+      "bytes": 3227,
+      "sha256": "c63af5480860c2377fd7c0af85086ccca69f64a02e689f70cb796b60ad18389e",
+      "offset": 162372
+    },
+    {
+      "name": "room12_recovery_no_map",
+      "bank": "room12_recovery_no_tiles",
+      "tiles": 83,
+      "palettes": 1,
+      "bytes": 3227,
+      "sha256": "c4c6862bdb02b625b5ce342023187ca9df6296209ff2695a33a8b11f4f1babf2",
+      "offset": 165599
+    },
+    {
+      "name": "room13_map",
+      "bank": "room13_tiles",
+      "tiles": 95,
+      "palettes": 3,
+      "bytes": 3623,
+      "sha256": "a0a1c065fa16510947862e01dc9b942c265bb954a8ab6f33d9c3082c150ac850",
+      "offset": 168826
+    },
+    {
+      "name": "room13_underground_map",
+      "bank": "room13_tiles",
+      "tiles": 95,
+      "palettes": 6,
+      "bytes": 3623,
+      "sha256": "27f0249be9a31288e54d1e85eef92ae539feaf19f4b61cbb4827efef9aad47fd",
+      "offset": 172449
+    },
+    {
+      "name": "room13_surrender_hint_map",
+      "bank": "room13_surrender_hint_tiles",
+      "tiles": 52,
+      "palettes": 1,
+      "bytes": 2204,
+      "sha256": "5f222909231d87e678386732dc45cd358aeb22ccc3cbfb5f3e76890f8018d6d4",
+      "offset": 176072
+    },
+    {
+      "name": "room13_surrender_yes_map",
+      "bank": "room13_surrender_yes_tiles",
+      "tiles": 78,
+      "palettes": 2,
+      "bytes": 3062,
+      "sha256": "e46514e4ee9319aef141fc1edcffdbba2ed86800bbf46942d275b02e917042f7",
+      "offset": 178276
+    },
+    {
+      "name": "room13_surrender_no_map",
+      "bank": "room13_surrender_no_tiles",
+      "tiles": 78,
+      "palettes": 2,
+      "bytes": 3062,
+      "sha256": "94e595251272a98b88632045c4cf3a924773b93f3328cf8a964bef7025e6848b",
+      "offset": 181338
+    },
+    {
+      "name": "room13_menu_0_0_map",
+      "bank": "room13_menu_0_0_tiles",
+      "tiles": 88,
+      "palettes": 1,
+      "bytes": 3392,
+      "sha256": "667539942263dc2f5f2d1c535144d3633aab7889c08da937a6ccbb03d67ddff0",
+      "offset": 184400
+    },
+    {
+      "name": "room13_menu_0_2_map",
+      "bank": "room13_menu_0_2_tiles",
+      "tiles": 88,
+      "palettes": 1,
+      "bytes": 3392,
+      "sha256": "ecc02159b5efb1ad00cbb6057986c3f930379dd2ecc819d4d3d633503953ef2b",
+      "offset": 187792
+    },
+    {
+      "name": "room13_menu_1_0_map",
+      "bank": "room13_menu_1_0_tiles",
+      "tiles": 92,
+      "palettes": 1,
+      "bytes": 3524,
+      "sha256": "53a8ff425039d5138c9f2e319a323062d1f3e6877db756d5e33814f8032a97ce",
+      "offset": 191184
+    },
+    {
+      "name": "room13_menu_1_1_map",
+      "bank": "room13_menu_1_1_tiles",
+      "tiles": 92,
+      "palettes": 1,
+      "bytes": 3524,
+      "sha256": "10492346feb4bf271ccfd14657c27e4e8f1e079fcbcd456aaf62653ddb4e668f",
+      "offset": 194708
+    },
+    {
+      "name": "room13_menu_1_2_map",
+      "bank": "room13_menu_1_2_tiles",
+      "tiles": 92,
+      "palettes": 1,
+      "bytes": 3524,
+      "sha256": "6e37ebc260ba4d031cc364c11d56b38475d5ac6a6824bfaaeb16abb0b0e2acd1",
+      "offset": 198232
+    },
+    {
+      "name": "room14_map",
+      "bank": "room14_tiles",
+      "tiles": 80,
+      "palettes": 3,
+      "bytes": 3128,
+      "sha256": "8fa42834207af1908331d56bf1e35a37c40dfc0d919ba298d7ab92e847940282",
+      "offset": 201756
+    },
+    {
+      "name": "room14_underground_map",
+      "bank": "room14_tiles",
+      "tiles": 80,
+      "palettes": 5,
+      "bytes": 3128,
+      "sha256": "e7d9b8062b190d6f3eabb94dd97d2076f6ba42055ab810cfdc37da715b140195",
+      "offset": 204884
+    },
+    {
+      "name": "room14_hint_map",
+      "bank": "room14_hint_tiles",
+      "tiles": 57,
+      "palettes": 1,
+      "bytes": 2369,
+      "sha256": "8be2e31778cc755dddaea1898378b6069d0163bad7673d0dd9d94d5bb551aac0",
+      "offset": 208012
+    },
+    {
+      "name": "room14_bonus_rules_map",
+      "bank": "room14_bonus_rules_tiles",
+      "tiles": 44,
+      "palettes": 1,
+      "bytes": 1940,
+      "sha256": "9cc7ab94784ce9aa70b360ba32a111915ace14d6abcdd790829b37abd5863d2d",
+      "offset": 210381
+    },
+    {
+      "name": "room15_map",
+      "bank": "room15_tiles",
+      "tiles": 91,
+      "palettes": 4,
+      "bytes": 3491,
+      "sha256": "423d98ad7822b6684570bb1e2e649852c833d2ea773a134258802996b1d4c847",
+      "offset": 212321
+    },
+    {
+      "name": "room15_underground_map",
+      "bank": "room15_tiles",
+      "tiles": 91,
+      "palettes": 4,
+      "bytes": 3491,
+      "sha256": "fd6a3420b0bfad9b2ddc5d4a0c3f8201f2a46c0c4a6358966308c941b672b24a",
+      "offset": 215812
+    },
+    {
+      "name": "room15_hint_map",
+      "bank": "room15_hint_tiles",
+      "tiles": 56,
+      "palettes": 1,
+      "bytes": 2336,
+      "sha256": "f3a7217a0cd0eb779e424c25620732a2e2deff6496cbd5d9a4adeda5415ec52d",
+      "offset": 219303
+    },
+    {
+      "name": "room15_boss_advice_map",
+      "bank": "room15_boss_advice_tiles",
+      "tiles": 49,
+      "palettes": 1,
+      "bytes": 2105,
+      "sha256": "c5ee38a5aad3bb209d872208cce8eca99d75fd46bf1e8e06390370fcfd1897f6",
+      "offset": 221639
+    },
+    {
+      "name": "boss_map",
+      "bank": "boss_tiles",
+      "tiles": 32,
+      "palettes": 3,
+      "bytes": 1544,
+      "sha256": "9a68ec166f8a0b931c8b93a81e8ba2325cc14de5dfb11703ce65c1bf62d3dae8",
+      "offset": 223744
+    },
+    {
+      "name": "quest_welcome_map",
+      "bank": "quest_welcome_tiles",
+      "tiles": 61,
+      "palettes": 1,
+      "bytes": 2501,
+      "sha256": "2869401bd482f302305d15a98d8742ea957828c04422a5b902b90bbc6e12ebf7",
+      "offset": 225288
+    },
+    {
+      "name": "quest_kangaroon_map",
+      "bank": "quest_kangaroon_tiles",
+      "tiles": 64,
+      "palettes": 1,
+      "bytes": 2600,
+      "sha256": "f8b1d99088bb3a63413265a49062c919d447fa8d41d982815dc8f0f483c3d64b",
+      "offset": 227789
+    },
+    {
+      "name": "tutorial_sign_8_8_0_map",
+      "bank": "tutorial_sign_8_8_0_tiles",
+      "tiles": 60,
+      "palettes": 1,
+      "bytes": 2468,
+      "sha256": "b64a78073e1bd801ac12812efb228fa69a0e41645a5cde5c98c7e8dbc343cf40",
+      "offset": 230389
+    },
+    {
+      "name": "tutorial_sign_8_3_4_map",
+      "bank": "tutorial_sign_8_3_4_tiles",
+      "tiles": 64,
+      "palettes": 1,
+      "bytes": 2600,
+      "sha256": "5970962f8e58b157d90f16ea59d2bb3e7fa9aee17898ebdaed877954e1756766",
+      "offset": 232857
+    },
+    {
+      "name": "tutorial_sign_0_2_2_map",
+      "bank": "tutorial_sign_0_2_2_tiles",
+      "tiles": 64,
+      "palettes": 1,
+      "bytes": 2600,
+      "sha256": "1146105daca0003648dadf8f55342f4d9cdb6ed6bf2aa7a366a4297f34e08dea",
+      "offset": 235457
+    },
+    {
+      "name": "tutorial_sign_0_7_6_map",
+      "bank": "tutorial_sign_0_7_6_tiles",
+      "tiles": 61,
+      "palettes": 1,
+      "bytes": 2501,
+      "sha256": "f81100bb14a41c5236b0881ad2a9c4cf37faca99c0f3f15a62a57a0c5ad81236",
+      "offset": 238057
+    },
+    {
+      "name": "tutorial_sign_1_6_6_map",
+      "bank": "tutorial_sign_1_6_6_tiles",
+      "tiles": 60,
+      "palettes": 1,
+      "bytes": 2468,
+      "sha256": "904f5e5ae236322219de06ae901ac689d9946a709558dfada441bbb40aba807d",
+      "offset": 240558
+    },
+    {
+      "name": "tutorial_sign_5_2_0_map",
+      "bank": "tutorial_sign_5_2_0_tiles",
+      "tiles": 69,
+      "palettes": 1,
+      "bytes": 2765,
+      "sha256": "06375783eacd5534fbdaf480e4ecb9d5d141cf875605799d253e095ae4cdd307",
+      "offset": 243026
+    },
+    {
+      "name": "tutorial_sign_9_1_0_map",
+      "bank": "tutorial_sign_9_1_0_tiles",
+      "tiles": 65,
+      "palettes": 1,
+      "bytes": 2633,
+      "sha256": "7ae380eb61cf01968c4b518d86ffe5653b886a59adda181c89187ee5ace1deae",
+      "offset": 245791
+    },
+    {
+      "name": "tutorial_sign_9_5_0_map",
+      "bank": "tutorial_sign_9_5_0_tiles",
+      "tiles": 54,
+      "palettes": 1,
+      "bytes": 2270,
+      "sha256": "81b251737730b02eb5a4be3b0dedd048c22bce625cb2582afd7f99db4d50bd52",
+      "offset": 248424
+    },
+    {
+      "name": "tutorial_sign_9_6_0_map",
+      "bank": "tutorial_sign_9_6_0_tiles",
+      "tiles": 49,
+      "palettes": 1,
+      "bytes": 2105,
+      "sha256": "c389acc4c5dc87959080665598af56da769a9e5e4c3048a55d9a4516647a24ac",
+      "offset": 250694
+    },
+    {
+      "name": "tutorial_sign_9_7_0_map",
+      "bank": "tutorial_sign_9_7_0_tiles",
+      "tiles": 66,
+      "palettes": 1,
+      "bytes": 2666,
+      "sha256": "504c31c46ab214a95d4e62cbd231565833f549a8a7047a69673057b61192f37c",
+      "offset": 252799
+    },
+    {
+      "name": "tutorial_sign_9_8_0_map",
+      "bank": "tutorial_sign_9_8_0_tiles",
+      "tiles": 47,
+      "palettes": 1,
+      "bytes": 2039,
+      "sha256": "d9c5f346d6a4166683742013d04e0205d4b8e12e3336f47bb6335e06c773c18f",
+      "offset": 255465
+    },
+    {
+      "name": "tutorial_sign_14_6_3_map",
+      "bank": "tutorial_sign_14_6_3_tiles",
+      "tiles": 58,
+      "palettes": 1,
+      "bytes": 2402,
+      "sha256": "667898952bad3921ac6258ab3f6c222d7ac9f56377205ef96e9da97896bd317f",
+      "offset": 257504
+    },
+    {
+      "name": "tutorial_sign_14_1_6_map",
+      "bank": "tutorial_sign_14_1_6_tiles",
+      "tiles": 54,
+      "palettes": 1,
+      "bytes": 2270,
+      "sha256": "077cb3cda280c113127880cd66fb246da4911471525bf42dfe056058e027172d",
+      "offset": 259906
+    },
+    {
+      "name": "tutorial_sign_15_7_1_map",
+      "bank": "tutorial_sign_15_7_1_tiles",
+      "tiles": 64,
+      "palettes": 1,
+      "bytes": 2600,
+      "sha256": "ac95605370ba4b57dd12ca1c251ed44284971d90f12acc85689b18ed53b597b2",
+      "offset": 262176
+    },
+    {
+      "name": "vs01_surface_map",
+      "bank": "vs01_surface_tiles",
+      "tiles": 90,
+      "palettes": 4,
+      "bytes": 3458,
+      "sha256": "19a5733fddf0cb2934120d270e38f850159d32d6aad5f3779a95ba2703217ee2",
+      "offset": 264776
+    },
+    {
+      "name": "vs01_underground_map",
+      "bank": "vs01_underground_tiles",
+      "tiles": 84,
+      "palettes": 3,
+      "bytes": 3260,
+      "sha256": "eff83a04cb6835a5701ecf35ffc219d2a81d66e0631c7f44e2fcbacf803ae27d",
+      "offset": 268234
+    },
+    {
+      "name": "vs02_surface_map",
+      "bank": "vs02_surface_tiles",
+      "tiles": 86,
+      "palettes": 4,
+      "bytes": 3326,
+      "sha256": "e3c2b7c95f3c5ec766e4fa3f48d443548215c52bf69d9b91a04e897eeb205f40",
+      "offset": 271494
+    },
+    {
+      "name": "vs02_underground_map",
+      "bank": "vs02_underground_tiles",
+      "tiles": 84,
+      "palettes": 3,
+      "bytes": 3260,
+      "sha256": "bd0d53157bdd2a8394c85cf7b1959ec8a8d9f84c56bfd3c3fca4e58ce3e425d9",
+      "offset": 274820
+    },
+    {
+      "name": "vs03_surface_map",
+      "bank": "vs03_surface_tiles",
+      "tiles": 86,
+      "palettes": 4,
+      "bytes": 3326,
+      "sha256": "c44cf839678c65f22969e3c7ff3e0c3bdbea7c36fc3771bdda105fcaed6d938e",
+      "offset": 278080
+    },
+    {
+      "name": "vs03_underground_map",
+      "bank": "vs03_underground_tiles",
+      "tiles": 84,
+      "palettes": 3,
+      "bytes": 3260,
+      "sha256": "a9b0051fb3f6a12f2dce44019e52d1c5856e7fb41a73bc5c4607a140596b8f7d",
+      "offset": 281406
+    },
+    {
+      "name": "vs04_surface_map",
+      "bank": "vs04_surface_tiles",
+      "tiles": 93,
+      "palettes": 4,
+      "bytes": 3557,
+      "sha256": "8946cc6e0f21bf5870b7d89870d41916dedaa090333469ab4270463da9905647",
+      "offset": 284666
+    },
+    {
+      "name": "vs04_underground_map",
+      "bank": "vs04_underground_tiles",
+      "tiles": 88,
+      "palettes": 3,
+      "bytes": 3392,
+      "sha256": "267156b3f4a585e116abe1f562609de7cb3f25d14e29b770c1cd75befbedff40",
+      "offset": 288223
+    },
+    {
+      "name": "vs05_surface_map",
+      "bank": "vs05_surface_tiles",
+      "tiles": 90,
+      "palettes": 4,
+      "bytes": 3458,
+      "sha256": "bde57b1bbfcaa6a2425c7855d4da4ef65f952986a1d1e19ebc01a27ce16f606f",
+      "offset": 291615
+    },
+    {
+      "name": "vs05_underground_map",
+      "bank": "vs05_underground_tiles",
+      "tiles": 88,
+      "palettes": 3,
+      "bytes": 3392,
+      "sha256": "c28e8597b71587ec077223bd80527b00966079eb1cda0b4fa97117dc7365d4b5",
+      "offset": 295073
+    },
+    {
+      "name": "vs06_surface_map",
+      "bank": "vs06_surface_tiles",
+      "tiles": 90,
+      "palettes": 4,
+      "bytes": 3458,
+      "sha256": "081bc4c8fd2491090940c5fe5b47efed3cacac36b0a82c281a039b4b938a720b",
+      "offset": 298465
+    },
+    {
+      "name": "vs06_underground_map",
+      "bank": "vs06_underground_tiles",
+      "tiles": 88,
+      "palettes": 3,
+      "bytes": 3392,
+      "sha256": "275f5787348305108f61ace64c81c6729a036c79ce3b9db2d048959051565bf9",
+      "offset": 301923
+    },
+    {
+      "name": "vs07_surface_map",
+      "bank": "vs07_surface_tiles",
+      "tiles": 94,
+      "palettes": 4,
+      "bytes": 3590,
+      "sha256": "9558aac64a502b6ee22ea93dccd093dbe394d1142dfafd9f9ca22f8323b229c0",
+      "offset": 305315
+    },
+    {
+      "name": "vs07_underground_map",
+      "bank": "vs07_underground_tiles",
+      "tiles": 84,
+      "palettes": 3,
+      "bytes": 3260,
+      "sha256": "a3a68dad33d7c4c3e942580e02a7eb531ed10a81547a8c854ebf3e7aa2561c78",
+      "offset": 308905
+    },
+    {
+      "name": "vs08_surface_map",
+      "bank": "vs08_surface_tiles",
+      "tiles": 94,
+      "palettes": 4,
+      "bytes": 3590,
+      "sha256": "84524894f2c83888db57fc24ed4e7588c72e19bb95124453066234f5aa53698a",
+      "offset": 312165
+    },
+    {
+      "name": "vs08_underground_map",
+      "bank": "vs08_underground_tiles",
+      "tiles": 88,
+      "palettes": 3,
+      "bytes": 3392,
+      "sha256": "59a4d9bd486f50add3ce629a70e5115980c43b0393aab12681ce07aec5838657",
+      "offset": 315755
+    },
+    {
+      "name": "vs09_surface_map",
+      "bank": "vs09_surface_tiles",
+      "tiles": 94,
+      "palettes": 4,
+      "bytes": 3590,
+      "sha256": "6dc0557d166b713f746dcfa15743c95e0f63eaa9ef4a5e7944408e4503b259ee",
+      "offset": 319147
+    },
+    {
+      "name": "vs09_underground_map",
+      "bank": "vs09_underground_tiles",
+      "tiles": 88,
+      "palettes": 3,
+      "bytes": 3392,
+      "sha256": "34a80a855971d723516fb09bb77ebfc419fb99bcd2bb197ff34f24920a1394b4",
+      "offset": 322737
+    },
+    {
+      "name": "vs10_surface_map",
+      "bank": "vs10_surface_tiles",
+      "tiles": 105,
+      "palettes": 4,
+      "bytes": 3953,
+      "sha256": "210fe10317d19c9be034c64dc759277d2832738c1f9bdab3058d1f8048fe57e8",
+      "offset": 326129
+    },
+    {
+      "name": "vs10_underground_map",
+      "bank": "vs10_underground_tiles",
+      "tiles": 88,
+      "palettes": 3,
+      "bytes": 3392,
+      "sha256": "9037bd4c30ae595a469d347ae22e6a51d50bf2290dddbbb40e2410c78102b883",
+      "offset": 330082
+    },
+    {
+      "name": "vs11_surface_map",
+      "bank": "vs11_surface_tiles",
+      "tiles": 90,
+      "palettes": 4,
+      "bytes": 3458,
+      "sha256": "013fe53fe11b663ea2911e533e77bdcd8e0f3925c84469dc2c98d50e7a545743",
+      "offset": 333474
+    },
+    {
+      "name": "vs11_underground_map",
+      "bank": "vs11_underground_tiles",
+      "tiles": 84,
+      "palettes": 3,
+      "bytes": 3260,
+      "sha256": "be283e7e5fe73ca815a94c1ec33edc864cd8afa52bc1be022243048d97de85d5",
+      "offset": 336932
+    },
+    {
+      "name": "vs12_surface_map",
+      "bank": "vs12_surface_tiles",
+      "tiles": 90,
+      "palettes": 4,
+      "bytes": 3458,
+      "sha256": "dd8c0224fcba9183ac367ef67998c3fe53c7775f4fcfc6c9a38f8397845c9579",
+      "offset": 340192
+    },
+    {
+      "name": "vs12_underground_map",
+      "bank": "vs12_underground_tiles",
+      "tiles": 84,
+      "palettes": 3,
+      "bytes": 3260,
+      "sha256": "bfa0eb97ec287b69066e0396384e53d02d73dafa67dff781054ecb9fa5d35d29",
+      "offset": 343650
+    },
+    {
+      "name": "vs13_surface_map",
+      "bank": "vs13_surface_tiles",
+      "tiles": 90,
+      "palettes": 4,
+      "bytes": 3458,
+      "sha256": "56d807f10be601f710f71b486cb347a3c88a0bdc28ad36e682ddf0611cc35d02",
+      "offset": 346910
+    },
+    {
+      "name": "vs13_underground_map",
+      "bank": "vs13_underground_tiles",
+      "tiles": 86,
+      "palettes": 3,
+      "bytes": 3326,
+      "sha256": "7086f0dacb77bbe8d5f55cb724de1acd00fcf02f3e413d6f5b9eff7f52580d4b",
+      "offset": 350368
+    },
+    {
+      "name": "vs14_surface_map",
+      "bank": "vs14_surface_tiles",
+      "tiles": 94,
+      "palettes": 4,
+      "bytes": 3590,
+      "sha256": "79a15c8c3f50ebb5f8d1dcd0ff6e9325e76b0d55959099dd1cd2cf8c4d536119",
+      "offset": 353694
+    },
+    {
+      "name": "vs14_underground_map",
+      "bank": "vs14_underground_tiles",
+      "tiles": 78,
+      "palettes": 3,
+      "bytes": 3062,
+      "sha256": "86f50a2b1de5bfb59fa061eb0ed791bcb0df6dca490a6597f105c05ab2283ad6",
+      "offset": 357284
+    },
+    {
+      "name": "vs15_surface_map",
+      "bank": "vs15_surface_tiles",
+      "tiles": 90,
+      "palettes": 4,
+      "bytes": 3458,
+      "sha256": "a97f3d33361c8044b9e40805abf3dc8f1dd1c0cb9c07d7ac213ef51f825829ff",
+      "offset": 360346
+    },
+    {
+      "name": "vs15_underground_map",
+      "bank": "vs15_underground_tiles",
+      "tiles": 84,
+      "palettes": 3,
+      "bytes": 3260,
+      "sha256": "9661e230e9fa97e4acdde0551d80c997d4ea91ead2a90d9d6c126d873e5380b5",
+      "offset": 363804
+    },
+    {
+      "name": "vs16_surface_map",
+      "bank": "vs16_surface_tiles",
+      "tiles": 102,
+      "palettes": 4,
+      "bytes": 3854,
+      "sha256": "fbf312a2b96d40a0aa766ac8b2402f3cb24a8ed7d3a4e3b836d18d794e5cdd8e",
+      "offset": 367064
+    },
+    {
+      "name": "vs16_underground_map",
+      "bank": "vs16_underground_tiles",
+      "tiles": 76,
+      "palettes": 3,
+      "bytes": 2996,
+      "sha256": "9bbfd05a8450208041b86bbc5ee40495b737673871829ff2efbda75bf49b0e5a",
+      "offset": 370918
+    },
+    {
+      "name": "vs_ui_map",
+      "bank": "vs_ui_tiles",
+      "tiles": 43,
+      "palettes": 1,
+      "bytes": 1907,
+      "sha256": "be5a12ea30da5315b3c88c84b1a5e2d4784b501b13445adb495a92e1070b170e",
+      "offset": 373914
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+MegaBomber pass 73 - moving-bomb explosion alignment
+=====================================================
+
+- Added BombExplosionAligned(), using the real gameplay metatile origin:
+    x aligned when (bomb_x-ARENA_START_X) is even
+    y aligned when (bomb_y-ARENA_START_Y) is even
+    bomb_offset must also be zero
+- If a MOVE bomb's fuse reaches explosion time while it is between 8x8 steps
+  or on the half-metatile position, the fuse is held at EXPLODETIME-1 and the
+  bomb continues moving until the next full 16x16 cell.
+- Once aligned, explosion begins from the normal first explosion tick rather
+  than skipping animation frames.
+- This is shared by ordinary kicked bombs and both conveyor implementations
+  (MAP0 and MAP13); there is no conveyor-only exception.
+- Fire-triggered chain reactions now use the same alignment predicate, so a
+  moving bomb cannot be detonated by overlapping fire while visually between
+  metatile cells.
+- Stationary bombs, carried bombs, and throw/landing handling are otherwise
+  unchanged.

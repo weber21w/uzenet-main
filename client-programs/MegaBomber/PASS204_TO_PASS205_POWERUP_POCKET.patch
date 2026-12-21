@@ -1,0 +1,381 @@
+--- a/MegaBomber/bot.h
++++ b/MegaBomber/bot.h
+@@ -74,7 +74,8 @@
+ #define BOT_DANGER_HOT_RAY_SHIFT 4
+ #define BOT_DANGER_HOT_BOMB_MASK 0x0F
+ 
+-#define BOT_ROUTE_POWERUP_BONUS  32
++#define BOT_ROUTE_POWERUP_BONUS  104
++#define BOT_ROUTE_POWERUP_FLOOR  31
+ #define BOT_ROUTE_CONTINUE_BONUS 4
+ #define BOT_ROUTE_WAIT_SCORE     -70
+ #define BOT_ROUTE_REVERSE_HAZARD_PENALTY 24
+@@ -327,6 +328,23 @@
+    return (field[idx>>3]&BotBitMask(idx))!=0;
+ }
+ 
++/* Once a bot has turned out of a blast lane, the danger it escaped is
++ * normally directly behind its current travel direction.  Probe only that
++ * corridor at commit time.  This is enough to stop A/B/A/B safe-pocket pacing
++ * while keeping the hard ceiling to <=3 danger-bit reads rather than scanning
++ * all four directions, and it needs no remembered escape state. */
++static inline bool BotDangerBehind(u8 p,u8 cx,u8 cy){
++   u8 *field=BotDangerCurrent();
++   u8 idx=BotFieldIndex(cx,cy);
++   u8 dir=(u8)(BotFacingDir(player_state[p])^1u);
++   for(u8 n=0;n<BOT_BOMB_TACTICAL_RANGE;n++){
++      if(!BotStep(cx,cy,dir,&cx,&cy)) break;
++      idx=BotIndexStep(idx,dir);
++      if(field[idx>>3]&BotBitMask(idx)) return true;
++   }
++   return false;
++}
++
+ static inline void BotDangerSetIndex(u8 *field,u8 idx){
+    field[idx>>3]|=BotBitMask(idx);
+ }
+@@ -756,15 +774,23 @@
+             bot_state[p]=(u8)((bot_state[p]&~BOT_STATE_DIR_MASK)|root);
+          }
+       }else{
+-         f1=p1;
++         int8_t partial;
++         f1=0;
+          if(root_bonus>0) f1++;
+          if(tx!=255 && ((root==BOT_DIR_UP && ty<ocy) ||
+                         (root==BOT_DIR_DOWN && ty>ocy) ||
+                         (root==BOT_DIR_LEFT && tx<ocx) ||
+                         (root==BOT_DIR_RIGHT && tx>ocx)))
+             f1++;
+-         if((int8_t)(-60+(int8_t)f1+((root_bonus<0)?root_bonus:0))>bot_best[p]){
+-            bot_best[p]=(int8_t)(-60+(int8_t)f1+((root_bonus<0)?root_bonus:0));
++         /* All MegaBomber pickups are beneficial.  A safe pickup one step
++          * away therefore outranks every safe no-powerup full route (whose
++          * absolute maximum is +11).  This also gives commit code a cheap
++          * score threshold that means "the chosen route contains a pickup"
++          * without allocating another per-bot flag. */
++         if(p1) partial=(int8_t)(BOT_ROUTE_POWERUP_FLOOR+(int8_t)f1);
++         else partial=(int8_t)(-60+(int8_t)f1+((root_bonus<0)?root_bonus:0));
++         if(partial>bot_best[p]){
++            bot_best[p]=partial;
+             bot_state[p]=(u8)((bot_state[p]&~BOT_STATE_DIR_MASK)|root);
+          }
+       }
+@@ -821,7 +847,13 @@
+                value=0;
+                if(tx!=255)
+                   value=(int8_t)(-((int8_t)(BotDiff(x3,tx)+BotDiff(y3,ty))<<1));
+-               value=(int8_t)(value+(int8_t)(power<<5));
++               /* One reachable powerup is enough: MegaBomber has no negative
++                * pickups.  +104 keeps the entire signed-8-bit
++                * score range safe while making any safe powerup route score
++                * at least +32: above every no-pickup route and the maximum
++                * deliberate Kick score (+30), even with the -24 hazard
++                * reversal penalty. */
++               if(power) value=(int8_t)(value+BOT_ROUTE_POWERUP_BONUS);
+                value=(int8_t)(value+root_bonus);
+                value=(int8_t)(value+(int8_t)((noise_seed^noise_term)&noise_mask));
+                /* While sheltered, never U-turn back toward an active blast
+@@ -1011,11 +1043,32 @@
+          bool glove_plan=BotGloveDir(p)!=BOT_AUX_GLOVE_NONE;
+          bool bomb_plan=(bot_state[p]&BOT_STATE_BOMB_USEFUL) &&
+                         (bot_state[p]&BOT_STATE_ESCAPE_VALID);
++         bool power_route=bot_best[p]>=BOT_ROUTE_POWERUP_FLOOR;
+          bool canbomb=false;
+          bool glove=false,bomb=false;
+ 
++         /* A bot that has already reached a safe pocket beside an active
++          * blast behind it should behave like a person waiting out the fuse,
++          * not pace through a line of equivalent safe cells.  Re-plan normally each
++          * decision, but hold this cell while danger remains nearby.  A real
++          * pickup is the deliberate exception: all MegaBomber powerups are
++          * beneficial, so taking one may justify leaving the pocket. */
++         if(!BotDangerAt(pcx,pcy) && !IsFire(BotTile(pcx,pcy)) &&
++            BotDangerBehind(p,pcx,pcy) && !power_route){
++            padstate[p]=0;
++            BotResetPlanner(p);
++            return;
++         }
++
+          /* Bomb capacity was counted four slots at a time during the planner
+-          * phases, so commit never performs a 16-slot bomb-array scan. */
++          * phases, so commit never performs a 16-slot bomb-array scan.  A
++          * winning powerup route always takes precedence over planting or an
++          * offensive glove sequence; otherwise an exposed pickup can be
++          * destroyed by the very bomb the CPU chose instead of collecting it. */
++         if(power_route){
++            glove_plan=false;
++            bomb_plan=false;
++         }
+          if(!kicking && (glove_plan || bomb_plan) && !BotDangerAt(pcx,pcy)){
+             canbomb=BotPlanBombCount(p)<player_max_bombs(p);
+             glove=canbomb && glove_plan;
+--- a/MegaBomber/tools/validate_fixed_budget_ai.py
++++ b/MegaBomber/tools/validate_fixed_budget_ai.py
+@@ -45,6 +45,8 @@
+     "nine routes per phase": "for(u8 a=0;a<3;a++)" in bot and "for(u8 b=0;b<3;b++,noise_term=(u8)(noise_term+13u))" in bot,
+     "bomb proof shares route search": "BOT_STATE_ESCAPE_VALID" in bot and "x3!=ocx && y3!=ocy" in bot,
+     "equal powerup scoring": "BOT_ROUTE_POWERUP_BONUS" in bot and "POWERUP_START" in bot and "POWERUP_END" in bot,
++    "safe pocket hold is bounded commit work": "static inline bool BotDangerBehind" in bot and "n<BOT_BOMB_TACTICAL_RANGE" in bot and "BotDangerBehind(p,pcx,pcy)" in bot,
++    "powerup route suppresses bomb and glove": "bool power_route=bot_best[p]>=BOT_ROUTE_POWERUP_FLOOR;" in bot and "if(power_route)" in bot and "bomb_plan=false" in bot and "glove_plan=false" in bot,
+     "route score is signed 8-bit only": "int16_t score" not in bot and "score>127" not in bot and "score<-126" not in bot,
+     "danger mask can encode phases 0..16": "#define BOT_DANGER_PHASE_MASK    0x1F" in bot,
+     "ordinary danger rebuild is one bomb ray": "BotDangerStampRay(field,(u8)(phase-1),ray);" in bot,
+@@ -150,19 +152,28 @@
+ assert new_ram == 63
+ assert old_ram == 135
+ 
+-# Planner score-band proof.  The 1-bit hazard field deliberately makes safety
+-# Baseline lexicographic ordering remains full safe > partial safe > WAIT >
+-# full dangerous > partial dangerous.  Pass 204 adds a conditional hysteresis
+-# exception: an immediate U-turn toward known danger is clamped below WAIT
+-# unless the safe route contains a real powerup.
+-safe_full_lo, safe_full_hi = 999, -999
++# Planner score-band proof.  Survival remains lexicographic, while every SAFE
++# powerup route is deliberately placed above both no-powerup movement and the
++# deliberate Kick ceiling.  This gives commit code a zero-RAM powerup flag: a
++# winning score >= BOT_ROUTE_POWERUP_FLOOR can only be a pickup route.
++no_power_lo, no_power_hi = 999, -999
+ for dist in range(25):
+-    for power in range(4):
+-        for cont in (0, 4):
+-            for noise in range(8):
+-                v = -(dist*2) + power*32 + cont + noise
+-                safe_full_lo, safe_full_hi = min(safe_full_lo, v), max(safe_full_hi, v)
+-assert (safe_full_lo, safe_full_hi) == (-48, 107)
++    for cont in (0, 4):
++        for noise in range(8):
++            v = -(dist*2) + cont + noise
++            no_power_lo, no_power_hi = min(no_power_lo, v), max(no_power_hi, v)
++assert (no_power_lo, no_power_hi) == (-48, 11)
++
++power_lo, power_hi = 999, -999
++for dist in range(25):
++    for root_bonus in (-24, 0, 4):
++        for noise in range(8):
++            v = -(dist*2) + 104 + root_bonus + noise
++            power_lo, power_hi = min(power_lo, v), max(power_hi, v)
++assert (power_lo, power_hi) == (32, 115)
++assert power_lo > 30  # documented maximum BotKickValue()
++assert '#define BOT_ROUTE_POWERUP_BONUS  104' in bot
++assert '#define BOT_ROUTE_POWERUP_FLOOR  31' in bot
+ 
+ danger_full_lo, danger_full_hi = 999, -999
+ for danger in range(1, 4):
+@@ -170,16 +181,18 @@
+         v = -80 - danger*4 + noise
+         danger_full_lo, danger_full_hi = min(danger_full_lo, v), max(danger_full_hi, v)
+ assert (danger_full_lo, danger_full_hi) == (-92, -77)
+-partial_safe = (-60, -57)
++partial_safe = (-60, -58)
++power_partial = (31, 33)
+ wait_score = -70
+ partial_danger = -126
+-assert safe_full_lo > partial_safe[1]
++assert no_power_lo > partial_safe[1]
+ assert partial_safe[0] > wait_score
+ assert wait_score > danger_full_hi
+ assert danger_full_lo > partial_danger
+-assert "#define BOT_ROUTE_WAIT_SCORE     -70" in bot
+-assert "if(bot_best[p]==BOT_ROUTE_WAIT_SCORE)" in bot
+-print("PASS route score bands: safe-full -48..107 > safe-partial -60..-57 > WAIT -70 > danger-full -92..-77 > danger-partial -126")
++assert power_partial[0] > no_power_hi
++assert '#define BOT_ROUTE_WAIT_SCORE     -70' in bot
++assert 'if(bot_best[p]==BOT_ROUTE_WAIT_SCORE)' in bot
++print('PASS route score bands: safe powerup 32..115 / partial 31..33 > safe no-power -48..11 > safe-partial -60..-58 > WAIT -70 > danger-full -92..-77 > danger-partial -126')
+ 
+ # Model danger cursor: clear + four rays for each of 16 bomb slots.
+ phase = 0
+--- /dev/null
++++ b/MegaBomber/tools/validate_pass205_powerup_pocket.py
+@@ -0,0 +1,45 @@
++#!/usr/bin/env python3
++from pathlib import Path
++
++ROOT=Path(__file__).resolve().parents[1]
++s=(ROOT/'bot.h').read_text()
++
++# Safe-pocket persistence: only the corridor directly behind the bot is probed,
++# bounded to the same three-cell tactical radius.  This is a commit-time hold,
++# not a new persistent state machine.
++assert 'static inline bool BotDangerBehind' in s
++assert 'BotFacingDir(player_state[p])^1u' in s
++assert 'n<BOT_BOMB_TACTICAL_RANGE' in s
++assert 'BotDangerBehind(p,pcx,pcy) && !power_route' in s
++assert 'bot_hide' not in s.lower()
++print('PASS safe-pocket persistence is zero-RAM and <=3 danger probes at commit')
++
++# Powerups are lexicographically preferred among safe actions.  With maximum
++# target distance 24, hazard reversal -24, and no noise, the minimum safe
++# powerup score is +32.  No-power movement tops out at +11 and Kick at +30.
++POWER=104
++min_power=-(24*2)+POWER-24
++max_no_power=0+4+7
++max_kick=30
++assert min_power==32
++assert max_no_power==11
++assert min_power>max_kick>max_no_power
++assert '#define BOT_ROUTE_POWERUP_BONUS  104' in s
++assert '#define BOT_ROUTE_POWERUP_FLOOR  31' in s
++assert 'if(power) value=(int8_t)(value+BOT_ROUTE_POWERUP_BONUS);' in s
++print('PASS any safe depth3 powerup route outranks no-power movement and deliberate Kick')
++
++# One-step safe pickups also cross the score threshold, so a narrow pocket does
++# not need a complete three-step route before a visible pickup can be chosen.
++assert 'if(p1) partial=(int8_t)(BOT_ROUTE_POWERUP_FLOOR+(int8_t)f1);' in s
++print('PASS immediate safe powerup works through partial-route fallback')
++
++# Commit recognizes the score band as an implicit no-RAM powerup flag and does
++# not plant/Glove instead of taking the exposed pickup.
++assert 'bool power_route=bot_best[p]>=BOT_ROUTE_POWERUP_FLOOR;' in s
++power_block=s[s.index('if(power_route){'):s.index('if(!kicking &&',s.index('if(power_route){'))]
++assert 'glove_plan=false;' in power_block
++assert 'bomb_plan=false;' in power_block
++print('PASS winning pickup route suppresses ordinary bomb and Power Glove actions')
++
++print('PASS pass205 powerup priority / safe-pocket persistence')
+--- /dev/null
++++ b/MegaBomber/PASS205_POWERUP_PRIORITY_SAFE_POCKET.txt
+@@ -0,0 +1,142 @@
++MegaBomber pass 205 - powerup priority + safe-pocket persistence
++=================================================================
++
++Purpose
++-------
++Pass 205 addresses two behaviors observed in real four-CPU testing of pass 204:
++
++1. After escaping a bomb into a line containing several safe cells, a CPU could
++   continue along the safe corridor and later reverse back toward the bomb.
++   The pass-204 one-root reversal penalty reduced the obvious A/B oscillation
++   but did not make the bot behave like a player who has already found a safe
++   place and simply waits out the fuse.
++
++2. A completely safe CPU could ignore an exposed powerup a few cells along its
++   chosen route, plant a bomb instead, evade the bomb, and destroy the pickup.
++   Route scoring liked powerups, but the later bomb decision was independent of
++   the route that had actually won.
++
++No new persistent AI state is added.  The AI remains 63 bytes beyond the
++existing controller arrays.
++
++Safe-pocket persistence
++-----------------------
++The planner remains unchanged in depth and node count.  At commit time only,
++BotDangerBehind() examines up to three logical cells opposite the player's
++current facing/travel direction.  This is the direction from which a bot has
++normally just escaped after making the classic L-turn around a bomb.
++
++If:
++  * the current logical cell is safe,
++  * known bomb danger is still present within those <=3 cells behind, and
++  * the winning route is not a powerup route,
++
++then the bot writes padstate=0 and waits in the current safe cell.  It continues
++to re-plan normally, so the moment the danger field no longer shows the blast
++behind it, ordinary movement resumes.  There is no timer, hide state, escape
++state, or remembered safe-square byte.
++
++This is deliberately narrower than scanning all four directions.  The added
++worst-case commit work is <=3 danger-bit probes, and it specifically models the
++post-escape corridor case that caused the observed pacing.
++
++Powerup priority
++----------------
++MegaBomber has no negative pickups, so all powerup types share one desirability.
++Pass 205 makes the priority lexicographic among SAFE actions rather than merely
++a modest +32 preference.
++
++The new full-route score is:
++
++    base target score:  -48 .. 0
++    powerup bonus:      +104 once if the route contains >=1 pickup
++    hysteresis bonus:   -24 / 0 / +4
++    noise:               0 .. +7
++
++Therefore every safe full route containing a powerup scores at least +32 and at
++most +115.  A safe route without a pickup can score at most +11, and deliberate
++Kick has a documented maximum score of +30.  Thus:
++
++    safe powerup route  > deliberate Kick
++    safe powerup route  > every safe no-powerup route
++
++Dangerous routes never receive the powerup bonus, so survival remains first.
++The bonus is applied once regardless of how many pickups happen to lie on the
++three-step route; all pickup types are equally desirable.
++
++A safe one-step partial route whose first cell is a pickup is placed in a
++separate +31..+33 band, so a visible pickup does not require a complete depth-3
++continuation before the bot may choose it.
++
++Bomb/Glove suppression
++----------------------
++The score bands let bot_best[] double as a zero-RAM route-content flag:
++
++    bot_best >= 31  => winning route is a safe powerup route
++
++No safe no-powerup route and no Kick candidate can reach that score.
++At decision commit, a winning powerup route clears both the normal deliberate
++bomb plan and the offensive Power Glove plant/pickup plan for that decision.
++The CPU therefore moves toward the exposed pickup instead of planting the bomb
++that would destroy it.
++
++Fixed-budget impact
++-------------------
++Unchanged:
++  * 63 bytes persistent AI SRAM
++  * exactly two BotService() slots per gameplay frame
++  * four root phases per decision
++  * <=13 route-cell expansions per serviced bot
++  * <=3 deliberate-bomb ray cells per serviced bot
++  * one danger ray per frame
++  * no arena-wide BFS/A*
++  * no 16-bomb commit scan
++
++Added worst-case work:
++  * <=3 danger-bit probes when a READY plan is committed at a true 16x16 cell
++    boundary.
++
++The pickup change adds no search, scan, persistent RAM, or controller buffer.
++
++Files changed from pass 204
++---------------------------
++  bot.h
++  tools/validate_fixed_budget_ai.py
++  tools/validate_pass205_powerup_pocket.py   (new)
++
++Audio
++-----
++No ADPCM/ADPCM4 file is changed.  The pass-197 recovery audio branch remains
++intact.
++
++Validation
++----------
++Pass 205 passes:
++  * tools/validate_fixed_budget_ai.py
++  * tools/validate_pass205_powerup_pocket.py
++  * tools/validate_pass199_ai_behavior.py
++  * tools/validate_pass203_safe_wait.py
++  * tools/validate_adpcm4_release.py
++  * tools/validate_adpcm_release.py
++  * tools/validate_adpcm_sfx.py
++  * tools/validate_moving_bomb_alignment.py
++  * tools/validate_no_poison.py
++  * carried-bomb validation
++  * thrown-fuse validation
++
++Recommended hardware test
++-------------------------
++1. Let a CPU plant a bomb in a corner/pocket with several safe cells available.
++   After it turns out of the blast line it should stop in the first safe pocket
++   rather than walking farther and then returning toward the bomb.
++
++2. Put an exposed powerup one to three logical cells along a safe route in front
++   of a CPU.  The CPU should walk to the pickup and must not choose an ordinary
++   bomb or Power Glove attack instead.
++
++3. Confirm CPUs still flee if their CURRENT cell is dangerous.  The safe-pocket
++   hold is only applied when the current cell is already safe.
++
++4. Continue monitoring STACK_DIAG.  This pass adds no persistent SRAM and no
++   new planner state; the commit-time helper is bounded and small, but STK 41
++   remains the practical margin to watch.

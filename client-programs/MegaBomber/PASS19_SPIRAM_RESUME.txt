@@ -1,0 +1,14 @@
+MegaBomber pass19 - SPI RAM cross-ROM resume
+
+- Reserves bank 1, address 0xFFF0..0xFFF9 for a 10-byte cross-ROM mailbox.
+- Before Bootld_Request(), map select stores target map + committed gameoptions,
+  playerslots and playerteams in external SPI RAM.
+- Destination ROM reads/validates/consumes the mailbox before BootFsInit(),
+  because normal SpiRamInit() performs a destructive sparse addressing test.
+- Resume startup skips title/setup/map-select and enters STARTMATCH directly.
+- Transient gameplay state is not persisted; LoadLevel()/StartMatch() rebuild it.
+- The application DAC is blanked after mailbox detection; existing STARTMATCH
+  logic fades in only after the destination arena is loaded.
+- Failed chainload requests invalidate the mailbox before returning to map select.
+- The mailbox uses magic + version + target-map match + XOR checksum, and is
+  invalidated immediately after a successful read so normal reset returns to title.

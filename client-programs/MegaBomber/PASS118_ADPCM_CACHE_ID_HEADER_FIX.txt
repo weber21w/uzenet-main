@@ -1,0 +1,8 @@
+MegaBomber pass118 - ADPCM cache ID compile fix
+
+- Fixed pass117 compile failure in adpcm_audio.c.
+- MB_ADPCM_CACHE_MENU and MB_ADPCM_CACHE_GAME now live in neutral adpcm_cache_ids.h.
+- Both adpcm_audio.c and adpcm_audio.h include the neutral header.
+- adpcm_audio.c still intentionally avoids adpcm_audio.h so the public WaitVsync remap cannot affect the backend implementation.
+- Updated Makefile dependencies and validation to catch a recurrence.
+- No MIDI/stock-wave audio objects or data were reintroduced.

@@ -1,0 +1,52 @@
+MegaBomber PASS 232 - MAP20 portal sprite alias / 60K ROM fix
+============================================================
+
+Problem
+-------
+The ADPCM4 all-map build reached MAP20 at 61,994 program bytes, 554 bytes over
+the fixed 61,440-byte UZE executable budget.
+
+Cause / opportunity
+-------------------
+MYSTERY CART stored nine 8bpp cart sprite tiles plus twelve 8bpp portal-overlay
+sprite tiles in SpecialSprites[]. The twelve overlay tiles were byte-for-byte
+copies of the first twelve MAP20 special background tiles: the same three 2x2
+MYSTERY_PORTAL frames already resident in MapTiles[]. That duplicate cost was
+12 * 64 = 768 flash bytes in MAP20.
+
+Change
+------
+- data/graphics/map20/specialsprites.inc now contains only the nine cart tiles.
+- Virtual MAP20 direct-color sprite indices 9..20 are retained, so logic.h and
+  all sink/rise draw behavior are unchanged.
+- Mode 3's direct-color BlitSprite path has a MAP20-only source selector:
+    indices 0..8  -> SpecialSprites[] cart bank
+    indices 9..20 -> MapTiles[MYSTERY_PORTAL0..MYSTERY_PORTAL0+11]
+- The portal bytes are therefore read from their existing ROM copy rather than
+  duplicated. No RAM tiles, SPI RAM, SRAM, sprite slots, or extra per-frame
+  copying are introduced.
+- Portal-over-cart masking remains pixel-identical because the aliased source
+  bytes are the same generated portal tiles that the removed sprite copy used.
+
+Budget
+------
+Raw data saving: 768 bytes.
+The MAP20-only source-selection branch adds approximately 12 AVR instruction
+bytes relative to the old direct-color source setup, for an expected net
+recovery of about 756 bytes. Against the reported 61,994-byte MAP20 build this
+should place the image near 61,238 bytes, roughly 202 bytes below the 60K UZE
+limit. The exact linked result must still be taken from avr-gcc/verify_elf_budget.
+
+Source-of-truth / validation
+----------------------------
+- tools/rebuild_mystery_cart.py now regenerates only the nine cart sprite tiles.
+- tools/validate_map20_mystery_cart.py understands the MapTiles alias.
+- tools/validate_pass232_map20_portal_alias.py proves the 9-tile bank and the
+  MAP20 blitter alias wiring.
+- PNG/generated graphics audit remains green.
+
+Build
+-----
+  cd default
+  make clean
+  make bundle-adpcm4

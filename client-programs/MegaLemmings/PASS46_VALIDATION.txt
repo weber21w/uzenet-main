@@ -1,0 +1,13 @@
+PASS 46 VALIDATION
+
+- UZLP upgraded to v15, 32-byte header / 258-byte directory entries.
+- Bytes 256..257 of each entry store little-endian seconds; zero is unlimited.
+- 469 current-Lix solo entries verify as unlimited.
+- Hidden Invertislands verifies at 60 seconds.
+- 469-entry selector cache = 121,002 bytes, within 128,000-byte capacity.
+- Timer state reuses titleScrollClock and high physicsPhase bits: no persistent AVR SRAM added.
+- Countdown advances once per 15 deterministic physics ticks; pause freezes it and 4x advances it at 4x.
+- Timed HUD displays MM:SS; untimed HUD keeps L###.
+- Host regression suite passes.
+- UZLP verifier decodes all 1,880 resident streams.
+- UZMU verifier passes all 19 songs with the shifted level-pack boundary.

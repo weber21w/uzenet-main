@@ -1,0 +1,6 @@
+PASS36 MANIC MINECART TUNING
+- minecart speed reduced from 2 px/frame to 1 px/frame
+- boarding/exiting animation length doubled from 16 to 32 frames (~0.53 sec at 60 Hz)
+- boarding/exiting horizontal travel remains exactly one 16-pixel metatile
+- jump apex increased from 4 pixels to 8 pixels
+- no route/state behavior changes

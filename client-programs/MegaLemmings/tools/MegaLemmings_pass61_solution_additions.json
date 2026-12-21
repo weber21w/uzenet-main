@@ -1,0 +1,37 @@
+[
+  {
+    "level": 37,
+    "title": "One Direction",
+    "offset": -76,
+    "events": 2,
+    "replay": "geoo/flowy/onedirection-geoo-2024-01-24-175229.txt",
+    "source_events": [
+      [325, "ASSIGN_RIGHT=MINER", 9],
+      [710, "ASSIGN_RIGHT=MINER", 9]
+    ]
+  },
+  {
+    "level": 40,
+    "title": "A Real-World Application",
+    "offset": -61,
+    "events": 4,
+    "replay": "geoo/loony/arealworldapplication-geoo-2024-01-27-103847.txt",
+    "source_events": [
+      [79, "ASSIGN=CUBER", 0],
+      [100, "ASSIGN=EXPLODER", 4],
+      [140, "ASSIGN_RIGHT=PLATFORMER", 2],
+      [335, "ASSIGN_RIGHT=PLATFORMER", 14]
+    ]
+  },
+  {
+    "level": 52,
+    "title": "Yet Another Diode",
+    "offset": -61,
+    "events": 2,
+    "replay": "geoo/loony/yetanotherdiode-geoo-2024-01-27-103907.txt",
+    "source_events": [
+      [136, "ASSIGN=CUBER", 1],
+      [142, "ASSIGN_RIGHT=MINER", 0]
+    ]
+  }
+]

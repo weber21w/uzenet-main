@@ -1,0 +1,577 @@
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.map' '--exclude=__pycache__' /mnt/data/mb221_orig/MegaBomber/PASS223_STATELESS_UZENET_FIXED4.txt /mnt/data/MegaBomber_pass223_work/PASS223_STATELESS_UZENET_FIXED4.txt
+--- /mnt/data/mb221_orig/MegaBomber/PASS223_STATELESS_UZENET_FIXED4.txt	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/MegaBomber_pass223_work/PASS223_STATELESS_UZENET_FIXED4.txt	2026-09-23 00:27:42.998272186 +0000
+@@ -0,0 +1,107 @@
++MegaBomber pass 223 - stateless UzeNet / fixed four-slot input stream
++2026-09-22
++
++Goal
++----
++Keep AVR networking as small and recoverable as possible by moving session,
++matchmaking, seat ownership, buffering, and state repetition into Room.
++
++Bootstrap / seat ownership
++--------------------------
++* ESP is expected to keep saved Wi-Fi/TLS connected independently of the AVR.
++* After TLS certificate authentication, Room advertises !0 while no game seat
++  exists for this ROM session.
++* MegaBomber identifies as MEGABMBR once, using the existing compact probe
++  envelope. Room then advertises !1..!4 for the authenticated RSVP seat.
++* MegaBomber stores only the zero-based local seat; it does not store an RSVP id.
++* Existing UID reservation is preferred by Room, so a reconnect/reload reclaims
++  the same seat before random matchmaking is considered.
++
++Fixed input format
++------------------
++MegaBomber declares once/idempotently:
++    input_bytes = 1
++    max_players = 4
++    frame_mode  = FIXED_SLOTS
++
++Upstream per video frame:
++    [PAD_DATA][pad8]
++
++pad8 carries exactly D-pad, A, B, X, and START. Exhaustive validation of all
++4096 SNES states confirms pack/unpack preserves exactly those controls.
++
++Downstream per deterministic frame:
++    [FRAME_DATA][P1][P2][P3][P4]
++
++The record is always five bytes. Non-network slots are zero filled. The
++network ownership mask is part of STATE, not inferred from zero input, so a
++connected player may legitimately have pad=0.
++
++STATE instead of request/reply substates
++----------------------------------------
++Room pushes a fixed STATE snapshot and repeats it outside gameplay until the
++client ACKs the epoch. STATE contains:
++    epoch
++    network mask
++    input width
++    max players
++    common seed
++    game options
++    player-slot setup bits
++    teams
++    CPU difficulty
++    map
++
++There is no RSVP-number parser, LINK_PING/PONG login probe, READY polling, or
++GAME_GO wait in MegaBomber. GAME_LOADED itself is the barrier: Room does not
++emit FRAME_DATA until every current network seat is loaded and has supplied
++one PAD_DATA sample.
++
++Before GAME_LOADED the AVR flushes any already-queued repeated !N/STATE bytes,
++so gameplay begins on a clean fixed-frame byte stream.
++
++ROM chainload
++-------------
++Before a same-game arena flash, MegaBomber sends GAME_HANDOFF(epoch). Room
++keeps the TLS connection, UID, RSVP, and seat but returns that client to the
++loading phase and resumes !N + STATE repetition. The new child ROM flushes
++UART, reacquires !N/STATE, ACKs it, then sends GAME_LOADED.
++
++Synchronization / future late join
++----------------------------------
++At a legal membership-change point MegaBomber sends:
++    [SYNC][flags][len_lo][len_hi][optional data]
++
++MegaBomber currently sends ALLOW_JOIN with length zero. Room waits for all
++current participants to reach the barrier, increments the epoch, and pushes a
++new STATE snapshot. The generic 16-bit payload path is present so another game
++(or a future MegaBomber live-join implementation) can contribute world state
++without changing the PAD_DATA/FRAME_DATA hot path.
++
++Pass 223 does not insert a new random player into a round already in progress;
++that admission policy remains server-side future work. Match/round-boundary
++membership changes are now represented by the protocol without changing frame
++shape.
++
++Runtime player mapping
++----------------------
++MegaBomber compresses OFF setup slots when building runtime bomber indices.
++Network input therefore maps authoritative wire seat -> active bomber index;
++it does not assume RSVP seat number equals the compressed runtime index.
++
++Validation
++----------
++PASS validate_pass223_stateless_uzenet.py
++PASS exhaustive 4096-state pad8 pack/unpack
++PASS host gcc -std=gnu99 -Wall -Wextra -Werror syntax check of uzenet.h
++PASS pass212 ROM compaction
++PASS pass214 flash-wear navigation
++PASS pass216 stun/kicked-bomb behavior
++PASS pass217 arena behavior fixes
++PASS pass218 round-win bell/fade
++PASS pass219 ring-danger propagation
++PASS moving-bomb alignment and current map4/map6/map11/map13/map16/map17/map20 checks
++PASS make -n for ADPCM4 MAP0 and MAP2
++
++avr-gcc is not installed in this environment, so exact AVR flash/SRAM sizes
++still need a normal local Uzebox build.
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.map' '--exclude=__pycache__' /mnt/data/mb221_orig/MegaBomber/engine.h /mnt/data/MegaBomber_pass223_work/engine.h
+--- /mnt/data/mb221_orig/MegaBomber/engine.h	2026-09-22 20:41:08.000000000 +0000
++++ /mnt/data/MegaBomber_pass223_work/engine.h	2026-09-23 00:14:02.035586879 +0000
+@@ -152,10 +152,15 @@
+       uzenet_active=resume_net_active;
+       uzenet_slot=resume_net_slot;
+       uzenet_seed=resume_net_seed;
++      uzenet_network_mask=uzenet_active?(u8)(1u<<uzenet_slot):0;
++      uzenet_epoch=0;
+ 
+       if(resume==MB_RESUME_GAME){
+          selected_map=MAP;
+          score=0;
++         /* Room is authoritative after a ROM flash: discard stale UART bytes,
++            rediscover !N, and reacquire the fixed STATE snapshot. */
++         if(uzenet_active && !UzeNetResume()){ uzenet_active=0; FatalLoadBaseRom(); }
+          prng=uzenet_active?uzenet_seed:7;
+          if(uzenet_active && !UzeNetGameLoaded()){ uzenet_active=0; FatalLoadBaseRom(); }
+          guistate=0;
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.map' '--exclude=__pycache__' /mnt/data/mb221_orig/MegaBomber/gui.h /mnt/data/MegaBomber_pass223_work/gui.h
+--- /mnt/data/mb221_orig/MegaBomber/gui.h	2026-09-22 20:41:56.000000000 +0000
++++ /mnt/data/MegaBomber_pass223_work/gui.h	2026-09-23 00:19:32.446775342 +0000
+@@ -264,7 +264,7 @@
+             if(UzeNetConnect()){
+                /* Matchmaking is already attached; reuse the normal compact
+                   setup/map-select UI. The server makes seat 0 authoritative. */
+-               SetSlot(0,0); SetSlot(1,0);
++               SetSlot(uzenet_slot,0);
+                guistate = GSETUPMENU;
+             }else{
+                guistate = GMAINMENU;
+@@ -351,7 +351,10 @@
+       ptype[i] = GetSlot(i);
+       teams[i] = (playerteams>>i)&1;
+    }
+-   if(uzenet_active){ ptype[0]=0; ptype[1]=0; }
++   u8 locked_net_mask=uzenet_active ?
++      (uzenet_network_mask ? uzenet_network_mask : (u8)(1u<<uzenet_slot)) : 0;
++   if(uzenet_active)
++      for(u8 i=0;i<4;i++) if(locked_net_mask&(u8)(1u<<i)) ptype[i]=0;
+ 
+ setup_redraw:
+    SetTileTable(GuiTiles);
+@@ -418,8 +421,9 @@
+             teams[cursorpos-10] = !teams[cursorpos-10];
+          }
+          else if(cursorpos >= 6){
+-            if(!uzenet_active || cursorpos>=8)
+-               if(ptype[cursorpos-6] > 0){ptype[cursorpos-6]--;}
++            u8 pi=(u8)(cursorpos-6);
++            if(!uzenet_active || !(locked_net_mask&(u8)(1u<<pi)))
++               if(ptype[pi] > 0){ptype[pi]--;}
+          }
+          else if(cursorpos == 0){
+             if(difficulty > 1) difficulty--;
+@@ -446,8 +450,9 @@
+             teams[cursorpos-10] = !teams[cursorpos-10];
+          }
+          else if(cursorpos >= 6){
+-            if(!uzenet_active || cursorpos>=8)
+-               if(ptype[cursorpos-6] < 2){ptype[cursorpos-6]++;}
++            u8 pi=(u8)(cursorpos-6);
++            if(!uzenet_active || !(locked_net_mask&(u8)(1u<<pi)))
++               if(ptype[pi] < 2){ptype[pi]++;}
+          }
+          else if(cursorpos == 0){
+             if(difficulty < 9) difficulty++;
+@@ -636,9 +641,9 @@
+ 
+          if(uzenet_active){
+             u8 agreed=choice;
+-            /* Both peers remain in MAP0/child UI until Room has both READYs.
+-               Seat zero's complete five-byte descriptor wins; MATCH_START_EX
+-               gives the identical map/options/seed back to both consoles. */
++            /* Room waits for every currently seated network player, then
++               pushes one fixed STATE snapshot. P1's five-byte setup descriptor
++               is authoritative; the snapshot also carries network membership. */
+             if(!UzeNetReady(choice,&agreed)){
+                uzenet_active=0; guistate=GSETUPMENU; return;
+             }
+@@ -646,6 +651,7 @@
+          }
+ 
+          if(choice != MAP){
++            if(uzenet_active) UzeNetHandoff();
+             FadeOut(1,true);
+             /* The cold boot has already populated the complete persistent
+                SPI-RAM cache. Carry both ADPCM residency bits together with
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.map' '--exclude=__pycache__' /mnt/data/mb221_orig/MegaBomber/input.h /mnt/data/MegaBomber_pass223_work/input.h
+--- /mnt/data/mb221_orig/MegaBomber/input.h	2026-09-22 21:01:05.000000000 +0000
++++ /mnt/data/MegaBomber_pass223_work/input.h	2026-09-23 00:19:11.585906795 +0000
+@@ -44,11 +44,19 @@
+       oldpadstate[i]=padstate[i];
+ 
+    if(uzenet_active){
+-      /* Room already paired this deterministic frame. Physical P1 was sampled
+-         by UzeNetFrameStep(); players 0/1 receive the identical network pads
+-         on both consoles. */
+-      padstate[0]=UzeNetUnpackPad(uzenet_frame_pad[0]);
+-      padstate[1]=UzeNetUnpackPad(uzenet_frame_pad[1]);
++      /* Fixed-slot Room frames always contain P1..P4. Only slots in the
++         authoritative network mask consume them; CPU slots remain available
++         to BotFrameTick(), and any accidental non-network MAN slot is neutral. */
++      u8 rp=0;
++      for(u8 slot=0;slot<MAX_PLAYERS;slot++){
++         u8 type=(playerslots>>(slot<<1))&3;
++         if(type==2) continue;
++         if(uzenet_network_mask & (u8)(1u<<slot))
++            padstate[rp]=UzeNetUnpackPad(uzenet_frame_pad[slot]);
++         else if(type==0)
++            padstate[rp]=0;
++         rp++;
++      }
+    }else{
+       ReadControllers();
+       for(u8 i=0;i<numplayers;i++)
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.map' '--exclude=__pycache__' /mnt/data/mb221_orig/MegaBomber/tools/validate_pass223_stateless_uzenet.py /mnt/data/MegaBomber_pass223_work/tools/validate_pass223_stateless_uzenet.py
+--- /mnt/data/mb221_orig/MegaBomber/tools/validate_pass223_stateless_uzenet.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/MegaBomber_pass223_work/tools/validate_pass223_stateless_uzenet.py	2026-09-23 00:27:49.040611946 +0000
+@@ -0,0 +1,40 @@
++from pathlib import Path
++r=Path(__file__).resolve().parents[1]
++u=(r/'uzenet.h').read_text(); i=(r/'input.h').read_text(); g=(r/'gui.h').read_text(); e=(r/'engine.h').read_text()
++# Passive seat bootstrap and no RSVP/ping state on AVR.
++assert "UnWaitSeat(1,&dummy,1800)" in u
++assert "UN_PROBE_MEGABOMBER      0xbb" in u
++assert "UnWaitSeat(0,&uzenet_slot,600)" in u
++assert "uzenet_rsvp" not in u
++assert "UN_CMD_LINK_PING" not in u and "UN_EVT_LINK_PONG" not in u
++# Negotiated once: one-byte pad, four fixed output slots.
++assert "UnPut(1);                         /* input_bytes */" in u
++assert "UnPut(4);                         /* max_players */" in u
++assert "u8 uzenet_frame_pad[4];" in u
++assert "u8 uzenet_network_mask;" in u
++assert "if(++rx_pos==5)" in u
++# Fixed STATE snapshot, ACK/repeat recovery, and no GAME_GO wait.
++assert "UzeNetReadState" in u and "UN_CMD_STATE_ACK" in u
++assert "UzeNetHandoff" in u and "UzeNetResume" in u
++assert "UN_EVT_GAME_GO" not in u
++assert "UnPut(UN_CMD_GAME_LOADED); UnPut(uzenet_epoch);" in u
++assert "Discard any duplicate snapshot/beacon bytes" in u and "UnFlushRx();" in u
++# Sync has explicit flags + 16-bit length but MB contributes zero payload.
++assert "UN_CMD_SYNC" in u and "UN_SYNC_ALLOW_JOIN" in u
++assert "UnPut(0); UnPut(0);" in u
++# Network controller ownership is mask-based across all four bomber slots.
++assert "uzenet_network_mask & (u8)(1u<<slot)" in i
++assert "uzenet_frame_pad[slot]" in i
++assert "u8 locked_net_mask=uzenet_active" in g
++assert "!(locked_net_mask&(u8)(1u<<pi))" in g
++# Same-game ROM chainload tells Room to restate seat/state; child reacquires it.
++assert "if(uzenet_active) UzeNetHandoff();" in g
++assert "if(uzenet_active && !UzeNetResume())" in e
++print('PASS: stateless !N/STATE UzeNet client, fixed four-slot pad frames, sync barrier')
++BTN_B=0x001; BTN_START=0x008; BTN_UP=0x010; BTN_DOWN=0x020
++BTN_LEFT=0x040; BTN_RIGHT=0x080; BTN_A=0x100; BTN_X=0x200
++MASK=BTN_B|BTN_START|BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT|BTN_A|BTN_X
++def pack(p): return (p & 0xf9) | ((p>>7)&0x06)
++def unpack(p): return (p&0xf9) | ((p&0x06)<<7)
++for p in range(0x1000): assert unpack(pack(p)) == (p&MASK)
++print('PASS: all 4096 SNES states preserve exactly MegaBomber online controls in pad8')
+diff -ruN '--exclude=*.o' '--exclude=*.elf' '--exclude=*.hex' '--exclude=*.map' '--exclude=__pycache__' /mnt/data/mb221_orig/MegaBomber/uzenet.h /mnt/data/MegaBomber_pass223_work/uzenet.h
+--- /mnt/data/mb221_orig/MegaBomber/uzenet.h	2026-09-22 21:01:05.000000000 +0000
++++ /mnt/data/MegaBomber_pass223_work/uzenet.h	2026-09-23 00:25:27.910013691 +0000
+@@ -1,8 +1,12 @@
+ #ifndef MEGABOMBER_UZENET_H
+ #define MEGABOMBER_UZENET_H
+ 
+-/* MegaBomber's UzeNet path is intentionally tiny.  ESPSETUP owns Wi-Fi/TLS;
+-   the game talks only to the already-open raw Room stream at 9600 baud. */
++/* Pass 223 tiny-client contract:
++ * - ESP owns saved Wi-Fi/TLS and certificate login.
++ * - Room advertises !0 while authenticated but unseated, !1..!4 after seating.
++ * - MegaBomber declares one input byte and four fixed slots once per session.
++ * - STATE is a fixed snapshot; gameplay is PAD_DATA up / four pads down.
++ * - No RSVP id, login ping, GAME_GO wait, or gameplay FIFO exists on AVR. */
+ #define UN_ROM0 'M'
+ #define UN_ROM1 'E'
+ #define UN_ROM2 'G'
+@@ -13,37 +17,61 @@
+ #define UN_ROM7 'R'
+ 
+ #define UN_CMD_ROM_IDENTIFY      0x20
++#define UN_CMD_SET_AUTO_FILTER   0x26
+ #define UN_CMD_MATCH_READY_EX    0x28
++#define UN_CMD_SET_INPUT_FORMAT  0x29
++#define UN_CMD_GAME_HANDOFF      0x2a
++#define UN_CMD_STATE_ACK         0x2b
+ #define UN_CMD_LEAVE_ROOM        0x32
+-#define UN_CMD_MATCH_DONE        0x33
+ #define UN_CMD_CHECK_RSVP        0x35
+-#define UN_EVT_RSVP_RESULT       0x36
+-#define UN_CMD_LINK_PING         0x37
+-#define UN_EVT_LINK_PONG         0x38
+-#define UN_CMD_FRAME_INPUT       0x3e
++#define UN_CMD_PAD_DATA          0x3e
+ #define UN_CMD_GAME_LOADED       0x3f
+-#define UN_EVT_MATCH_START_EX    0x43
+-#define UN_EVT_GAME_GO           0x44
+-#define UN_EVT_FRAME_PAIR        0x45
+-#define UN_EVT_ROOM_RETURN       0x42
++#define UN_EVT_STATE             0x43
++#define UN_EVT_FRAME_DATA        0x45
++#define UN_CMD_SYNC              0x46
+ #define UN_EVT_ROOM_LEFT         0x80
+-#define UN_CMD_SET_AUTO_FILTER   0x26
+-#define UN_PROBE_JOIN2_TCP       0xab
++
++#define UN_FRAME_FIXED_SLOTS     0
++#define UN_SYNC_ALLOW_JOIN       0x01
++/* net wanted + min 2 + max 4 + TCP gameplay + create public if missing */
++#define UN_PROBE_MEGABOMBER      0xbb
+ 
+ u8 uzenet_active;
+-u8 uzenet_slot;
+-u8 uzenet_rsvp;
++u8 uzenet_slot;          /* zero based; Room advertises it as ASCII '1'..'4' */
+ u8 uzenet_seed;
+-u8 uzenet_frame_pad[2];
++u8 uzenet_network_mask;
++u8 uzenet_epoch;
++u8 uzenet_frame_pad[4];
+ 
+ #if UART
+ static void UnFlushRx(void){ while(UartUnreadCount()) (void)UartReadChar(); }
+ static void UnPut(u8 b){ while(!UartWriteChar(b)) WaitVsync(1); }
+ static int16_t UnGet(void){ return UartUnreadCount() ? (int16_t)UartReadChar() : -1; }
+-static bool UnWaitByte(u8 wanted,u16 frames){
+-   while(frames--){ int16_t c; while((c=UnGet())>=0) if((u8)c==wanted) return true; WaitVsync(1); }
++
++/* Scan, do not assume byte alignment. Repeated !N beacons let a freshly
++   started AVR discard stale UART bytes and rediscover its server-owned seat. */
++static bool UnWaitSeat(u8 want_zero,u8 *slot,u16 frames){
++   u8 bang=0;
++   while(frames--){
++      int16_t c;
++      while((c=UnGet())>=0){
++         u8 b=(u8)c;
++         if(b==UN_EVT_ROOM_LEFT){ uzenet_active=0; return false; }
++         if(bang){
++            bang=0;
++            if(want_zero){ if(b=='0') return true; }
++            else if(b>='1' && b<='4'){
++               *slot=(u8)(b-'1');
++               return true;
++            }
++            if(b=='!') bang=1;
++         }else if(b=='!') bang=1;
++      }
++      WaitVsync(1);
++   }
+    return false;
+ }
++
+ static bool UnReadNAfter(u8 event,u8 *dst,u8 n,u16 frames){
+    while(frames--){
+       int16_t c;
+@@ -53,7 +81,7 @@
+          if(b!=event) continue;
+          for(u8 i=0;i<n;i++){
+             u16 left=120;
+-            while(!UartUnreadCount() && left--){ WaitVsync(1); }
++            while(!UartUnreadCount() && left--) WaitVsync(1);
+             if(!UartUnreadCount()) return false;
+             dst[i]=UartReadChar();
+          }
+@@ -64,54 +92,102 @@
+    return false;
+ }
+ 
++static void UzeNetSendFormat(void){
++   UnPut(UN_CMD_SET_INPUT_FORMAT);
++   UnPut(1);                         /* input_bytes */
++   UnPut(4);                         /* max_players */
++   UnPut(UN_FRAME_FIXED_SLOTS);
++}
++
++/* STATE payload: epoch, network mask, input bytes, max players, seed,
++   options, player slots, teams, CPU difficulty, map. */
++static bool UzeNetReadState(u8 *out_map,u16 frames){
++   u8 r[10];
++   if(!UnReadNAfter(UN_EVT_STATE,r,10,frames)) return false;
++   if(r[2]!=1 || r[3]!=4 || r[9]>21) return false;
++   if(!(r[1] & (u8)(1u<<uzenet_slot))) return false;
++   uzenet_epoch=r[0];
++   uzenet_network_mask=(u8)(r[1]&0x0fU);
++   uzenet_seed=r[4]?r[4]:1;
++   gameoptions=r[5]; playerslots=r[6]; playerteams=r[7]; cpu_difficulty=r[8];
++   for(u8 i=0;i<4;i++) if(uzenet_network_mask&(u8)(1u<<i))
++      playerslots &= (u8)~(3u<<(i<<1));
++   if(out_map) *out_map=r[9];
++   /* Stop STATE repetition on this ROM. GAME_HANDOFF deliberately clears the
++      server-side ACK so a freshly flashed child can rediscover the same state. */
++   UnPut(UN_CMD_STATE_ACK); UnPut(uzenet_epoch);
++   return true;
++}
++
+ bool UzeNetConnect(void){
+    static const u8 rid[8]={UN_ROM0,UN_ROM1,UN_ROM2,UN_ROM3,UN_ROM4,UN_ROM5,UN_ROM6,UN_ROM7};
+-   u8 r[2];
+-   uzenet_active=0; uzenet_slot=0; uzenet_rsvp=0;
++   u8 dummy=0;
++   uzenet_active=0; uzenet_slot=0; uzenet_seed=1; uzenet_epoch=0; uzenet_network_mask=0;
+    UnFlushRx();
+-   /* Saved TLS may still be reconnecting. Retry the one-byte authenticated ping. */
+-   for(u8 tries=0;tries<5;tries++){
+-      UnPut(UN_CMD_LINK_PING);
+-      if(UnWaitByte(UN_EVT_LINK_PONG,60)) break;
+-      if(tries==4) return false;
+-   }
++
++   /* !0 means Wi-Fi/TLS/certificate/Identity/Room are already ready.  Room
++      repeats it, so AVR boot can happen long after the ESP connected. */
++   if(!UnWaitSeat(1,&dummy,1800)) return false;
++
++   /* Existing probe envelope is retained for compatibility with Room's other
++      transports; MegaBomber itself never receives or stores the RSVP number. */
+    UnPut(UN_CMD_ROM_IDENTIFY);
+    for(u8 i=0;i<8;i++) UnPut(rid[i]);
+    UnPut(UN_CMD_SET_AUTO_FILTER); UnPut(0); UnPut(0);
+-   UnPut(UN_CMD_CHECK_RSVP); UnPut(UN_PROBE_JOIN2_TCP);
+-   if(!UnReadNAfter(UN_EVT_RSVP_RESULT,r,2,300) || !r[0] || r[1]>1) return false;
+-   uzenet_rsvp=r[0]; uzenet_slot=r[1]; uzenet_active=1;
++   UnPut(UN_CMD_CHECK_RSVP); UnPut(UN_PROBE_MEGABOMBER);
++   if(!UnWaitSeat(0,&uzenet_slot,600)) return false;
++
++   uzenet_network_mask=(u8)(1u<<uzenet_slot);
++   uzenet_active=1;
++   UzeNetSendFormat();
+    return true;
+ }
+ 
+-/* Seat zero's descriptor is authoritative. The server returns the same compact
+-   descriptor to both peers, so the AVR never needs a lobby/settings parser. */
+ bool UzeNetReady(u8 map,u8 *out_map){
+-   u8 r[8];
++   if(!uzenet_active) return false;
++   /* Setup may have accumulated harmless !N beacons. Flush them immediately
++      before an idempotent format/READY transaction. */
++   UnFlushRx();
++   UzeNetSendFormat();
+    UnPut(UN_CMD_MATCH_READY_EX);
+    UnPut(gameoptions); UnPut(playerslots); UnPut(playerteams); UnPut(cpu_difficulty); UnPut(map);
+-   if(!UnReadNAfter(UN_EVT_MATCH_START_EX,r,8,3600)) return false;
+-   /* slot_count is r[0]; this lean profile requires exactly two humans. */
+-   if(r[0]!=2 || r[1]>1 || r[7]>21) return false;
+-   uzenet_slot=r[1]; uzenet_seed=r[2] ? r[2] : 1;
+-   gameoptions=r[3]; playerslots=r[4]; playerteams=r[5]; cpu_difficulty=r[6];
+-   *out_map=r[7];
+-   /* Human network seats are always players 0 and 1. */
+-   playerslots &= (u8)~0x0fU;
+-   return true;
++   return UzeNetReadState(out_map,3600);
++}
++
++/* Parent ROM announces a same-game chainload. Room preserves UID/seat/RSVP and
++   resumes !N + STATE advertising while the AVR flash is being rewritten. */
++void UzeNetHandoff(void){
++   if(!uzenet_active) return;
++   UnPut(UN_CMD_GAME_HANDOFF); UnPut(uzenet_epoch);
+ }
+ 
++/* A child ROM does not trust stale SRAM-era network metadata. It flushes UART
++   and reconstructs seat + authoritative state from Room. */
++bool UzeNetResume(void){
++   u8 map;
++   if(!uzenet_active) return true;
++   UnFlushRx();
++   if(!UnWaitSeat(0,&uzenet_slot,1800)) return false;
++   UzeNetSendFormat();
++   if(!UzeNetReadState(&map,1800)) return false;
++   return map==MAP;
++}
++
++/* No GAME_GO wait. The client may begin presenting PAD_DATA immediately; Room
++   emits a frame only after every current network seat has loaded and supplied
++   one input, so the first gameplay frame is itself the barrier. */
+ bool UzeNetGameLoaded(void){
+    if(!uzenet_active) return true;
++   /* STATE is repeated until ACK. Discard any duplicate snapshot/beacon bytes
++      already queued before declaring this ROM gameplay-ready; Room cannot send
++      FRAME_DATA until it receives GAME_LOADED. */
+    UnFlushRx();
+-   UnPut(UN_CMD_GAME_LOADED);
+-   return UnWaitByte(UN_EVT_GAME_GO,1800);
++   UnPut(UN_CMD_GAME_LOADED); UnPut(uzenet_epoch);
++   return true;
+ }
+ 
+-/* MegaBomber uses only D-pad, A, B, X and START in gameplay.  SNES maps
+-   D-pad/B/START into the low byte already; remap A/X from bits 8/9 into the
+-   otherwise-unused wire bits 1/2.  This makes the network pad exactly one byte
+-   while preserving every control the game actually consumes. */
++/* MegaBomber consumes D-pad, A, B, X and START. D-pad/B/START are already in
++   the low SNES byte; remap A/X from bits 8/9 into unused Y/SELECT wire bits. */
+ static inline u8 UzeNetPackPad(u16 p){
+    return (u8)(((u8)p & 0xf9U) | ((u8)(p>>7) & 0x06U));
+ }
+@@ -119,48 +195,47 @@
+    return (u16)((u16)(p & 0xf9U) | ((u16)(p & 0x06U)<<7));
+ }
+ 
+-/* One 2-byte command/sample per display frame. Room pairs the ordered one-byte
+-   samples and returns a 3-byte deterministic simulation frame.  There is no
+-   AVR gameplay FIFO: only the current two-byte pair and two bytes of parser
+-   state live in SRAM.  The kernel UART ring is transport ingress only and is
+-   drained immediately.  If a future latency/jitter queue is added, it belongs
+-   in SPI RAM rather than AVR SRAM. */
++/* Upstream is always [PAD_DATA,pad8]. Downstream is always
++   [FRAME_DATA,P1,P2,P3,P4], zero-filled for non-network slots. */
+ bool UzeNetFrameStep(void){
+-   static u8 rx_state;
+-   static u8 rx_p0;
++   static u8 rx_pos;
+    if(!uzenet_active) return true;
+ 
+    ReadControllers();
+-   UnPut(UN_CMD_FRAME_INPUT);
++   UnPut(UN_CMD_PAD_DATA);
+    UnPut(UzeNetPackPad(ReadJoypad(0)));
+ 
+    while(UartUnreadCount()){
+       u8 b=UartReadChar();
+-      if(!rx_state){
+-         if(b==UN_EVT_FRAME_PAIR) rx_state=1;
+-         else if(b==UN_EVT_ROOM_LEFT || b==UN_EVT_ROOM_RETURN){ uzenet_active=0; return false; }
+-      }else if(rx_state==1){
+-         rx_p0=b; rx_state=2;
++      if(!rx_pos){
++         if(b==UN_EVT_FRAME_DATA) rx_pos=1;
++         else if(b==UN_EVT_ROOM_LEFT){ uzenet_active=0; return false; }
+       }else{
+-         uzenet_frame_pad[0]=rx_p0;
+-         uzenet_frame_pad[1]=b;
+-         rx_state=0;
+-         return true;
++         uzenet_frame_pad[rx_pos-1]=b;
++         if(++rx_pos==5){ rx_pos=0; return true; }
+       }
+    }
+    return false;
+ }
+ 
++/* A synchronization barrier is explicitly allowed to carry arbitrary data,
++   but MegaBomber needs none: all volatile world state is discarded when the
++   match returns to setup. ALLOW_JOIN tells Room this is a legal membership
++   change point for future late-join support. */
+ bool UzeNetMatchDoneWait(void){
++   u8 map;
+    if(!uzenet_active) return true;
+-   UnPut(UN_CMD_MATCH_DONE);
+-   return UnWaitByte(UN_EVT_ROOM_RETURN,3600);
++   UnPut(UN_CMD_SYNC); UnPut(UN_SYNC_ALLOW_JOIN); UnPut(0); UnPut(0);
++   if(!UzeNetReadState(&map,3600)) return false;
++   return true;
+ }
+-void UzeNetMatchDone(void){ if(uzenet_active) UnPut(UN_CMD_MATCH_DONE); }
++void UzeNetMatchDone(void){ (void)UzeNetMatchDoneWait(); }
+ void UzeNetLeave(void){ if(uzenet_active){ UnPut(UN_CMD_LEAVE_ROOM); uzenet_active=0; } }
+ #else
+ bool UzeNetConnect(void){ return false; }
+ bool UzeNetReady(u8 map,u8 *out_map){ (void)map; (void)out_map; return false; }
++void UzeNetHandoff(void){}
++bool UzeNetResume(void){ return false; }
+ bool UzeNetGameLoaded(void){ return false; }
+ bool UzeNetFrameStep(void){ return true; }
+ bool UzeNetMatchDoneWait(void){ return true; }

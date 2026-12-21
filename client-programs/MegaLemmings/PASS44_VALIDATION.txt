@@ -1,0 +1,18 @@
+Pass 44 - corrected playfield DAC palette
+=========================================
+
+Problem
+-------
+The source-art quantizer uses the intended 16-color RGB palette from
+tools/lix_source.py, but videoModeBumblecore.s used incorrectly packed DAC
+bytes. Uzebox video bytes are BBGGGRRR, so the wrong table dramatically
+permuted hue (for example the intended dark-blue sky became brown).
+
+Fix
+---
+Only the 16-byte bumble_palette lookup is changed. The new bytes are:
+00 49 4B 60 55 53 AD FF 47 27 37 70 E9 9C 9F B7
+
+No MEGALEMM.DAT rebuild is required: stored 4bpp indices were already selected
+against the intended RGB palette. HUD colors remain the independent direct-DAC
+Pass 43 set. Video timing and scanline code are otherwise unchanged.

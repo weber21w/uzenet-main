@@ -1,0 +1,56 @@
+MegaBomber pass26 - title/setup/draw music split + precomputed match-victory zoom
+
+Music flow
+----------
+- TITLE_SONG: distinct looping title cue (compact synth arrangement inspired by
+  the supplied 17 Get Ready!.flac).
+- SETUP_SONG: the existing looping pre-battle arrangement based on
+  04 Pre-Battle Preparations.flac. It begins when LOCAL is selected and
+  continues without restarting through BATTLE SETUP and SELECT LEVEL.
+- PREGAME_SONG: unchanged non-looping Ready for Battle cue.
+- STAGE_SONG: unchanged byte-for-byte STAGE.DAT and starts at each round.
+- TROPHY_SONG: unchanged non-looping winner/trophy fanfare.
+- DRAW_SONG: new non-looping draw cue based on 10 Bad Luck.flac.
+- Returning from setup to the title restores TITLE_SONG.
+- A failed map chainload restores SETUP_SONG, not the title tune.
+- Completing a full match returns to TITLE_SONG after the giant-winner screen.
+
+MUSIC.DAT layout
+----------------
+TITLE     356 bytes
+SETUP     932 bytes
+PREGAME   552 bytes
+TROPHY    292 bytes
+DRAW      188 bytes
+STAGE    5318 bytes
+TOTAL    7638 bytes
+
+The music cache still ends below PREVIEW_SPI_BASE 0x2000, with 554 bytes of
+headroom. STAGE.DAT remains byte-for-byte unchanged in the combined stream.
+
+Precomputed match-victory zoom
+------------------------------
+- Removed AVR-side VICTORY_0 pixel decoding and per-frame interpolation.
+- tools/build_match_victory.py generates the exact eight former interpolation
+  results as 30x23 tile maps from data/graphics/sprites.png.
+- tools/build_results.py packs those 5520 bytes immediately after the 512-byte
+  trophy graphics in TROPHY.DAT. TROPHY.DAT is therefore now a 6032-byte
+  result asset pack cached at SPI RAM 0x3000.
+- Runtime still fills nine solid-color RAM tiles from the winning player's
+  palette, then each zoom step is a sequential SPI-RAM -> VRAM map copy.
+- This costs no extra permanent RAM state; trophy_ready is shared by both
+  trophy graphics and zoom maps.
+- Host -Os object-size proxy shows main.o+previewstream.o about 91 text bytes
+  smaller than pass25 despite the additional title/setup/draw transition code.
+  Actual AVR savings must be measured with avr-gcc.
+
+Validation
+----------
+- MAP=0..3 host syntax checks pass.
+- previewstream.c host syntax check passes.
+- PNG source regeneration check passes, including combined TROPHY.DAT.
+- Bot chain-reaction tests pass.
+- TITLE/SETUP loop markers present; PREGAME/TROPHY/DRAW terminate normally.
+- MUSIC.DAT[STAGE_SONG_OFFSET:] exactly equals STAGE.DAT.
+- Default release Makefile still builds all four MBMAPn.UZE files and all
+  shared SD assets; TROPHY.DAT now contains the precomputed zoom maps.

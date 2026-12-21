@@ -1,0 +1,53 @@
+MegaLemmings Pass 15 validation
+=========================
+
+Audio architecture
+------------------
+- Existing MIXER_TYPE_INLINE configuration retained.
+- MUSIC_ENGINE=STREAM, STREAM_MUSIC_RAM=0.
+- Three original looping flash-stream songs: menu, gameplay A, gameplay B.
+- Two music wave voices are used; channel 0 remains the lead.
+- Wave SFX use the kernel voice-stealing path; noise SFX use channel 3.
+- SOUND_CHANNEL_5_ENABLE remains 0; no PCM dependency was added.
+- No runtime SPI-RAM or SD reads were added for audio.
+- UZLP remains v6; default/MEGALEMM.DAT is unchanged from Pass 14a.
+
+SFX events
+----------
+- menu move / confirm / back
+- skill cycle / successful skill assignment
+- rescue at an exit
+- explosion
+- drowning / burning
+- win / fail
+- pause / in-game menu
+
+Menu
+----
+- Added AUDIO BOTH / SFX / OFF to the in-game menu.
+- Default is BOTH.
+- Audio mode is intentionally volatile (not an EEPROM-format change).
+
+Automated validation
+--------------------
+- host/run_tests.sh: PASS with -Wall -Wextra -Werror.
+- Host tests cover audio mode cycling/muting, menu/game/result scene changes,
+  drowning/burning/assignment/explosion/win SFX hooks, and all previous gameplay
+  regressions.
+- tools/verify_level_pack.py: PASS, UZLP v6 curated, 25 levels, 247056 bytes.
+- Target-side audio.c parsed with strict GNU99 warnings against a minimal Uzebox
+  API stub.
+- A byte-level audio validator decoded all 15 patch streams and all 3 STREAM songs
+  through their loop markers without malformed commands.
+
+Not available in this environment
+---------------------------------
+- avr-gcc final link/flash/SRAM size.
+- CUzeBox audio audition.
+- physical Uzebox timing/audio test.
+
+Hardware note
+-------------
+Pass 14a's no-extra-SPI-per-frame rule is preserved. Music/SFX do add the normal
+small ProcessMusic/patch-command workload to the already-enabled sound engine, so
+hardware should still be checked for speed and sync before adding further polish.

@@ -1,0 +1,19 @@
+MegaBomber inline mixer pass 5
+
+Fixes two timing bugs in pass 4:
+
+1. PRE-EQ/EQ/POST-EQ timing
+   Pass 4 replaced update_sound_buffer_2 with a ~28-cycle local delay.
+   The original call slot is 66 cycles including CALL, so the vertical
+   sync pulses were much too short.  A 62-cycle timing-only stub now
+   restores the original CALL slot exactly.
+
+2. Active Mode 3 scanline phase
+   update_sound raises HSYNC at the correct 136-cycle point, but performs
+   about 15 cycles of final sample processing before returning.  The old
+   video core was written for a buffered audio fetch that was effectively
+   finished at the sync edge.  The no-scrolling Mode 3 entry delay is
+   shortened by 15 cycles, and the per-line post-hsync wait by 18 cycles,
+   preserving the old pixel/render phase and total scanline cadence.
+
+RAM_TILES_COUNT remains 36.

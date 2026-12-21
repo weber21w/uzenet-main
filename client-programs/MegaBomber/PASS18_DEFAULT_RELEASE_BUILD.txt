@@ -1,0 +1,18 @@
+MegaBomber pass18 - default full release build
+
+Changes from pass17:
+- Plain `make` now builds the complete runtime set, not just MegaBomber.hex.
+- Default build produces MBMAP0.UZE, MBMAP1.UZE, MBMAP2.UZE, MBMAP3.UZE.
+- Default build also produces MUSIC.DAT, TROPHY.DAT, PREVIEW0.DAT..PREVIEW3.DAT,
+  and preview0.png..preview3.png in default/.
+- UZE output extension is now explicitly uppercase to match the chainloader names.
+- Added `single` target for a one-map development build: `make MAP=3 single`.
+- Added clean-build / clean-map separation so recursive map builds can rebuild
+  objects for each compile-time MAP without deleting already-completed map ROMs.
+- Plain `make clean` now removes all four MBMAPn.UZE files.
+
+Release build:
+    make clean && make
+
+Single-map development build:
+    make MAP=3 single

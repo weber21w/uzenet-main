@@ -1,0 +1,6 @@
+MegaBomber pass120
+
+- Keeps the ADPCM size-saving LTO pass for the EX build, but compiles kernel/uzeboxCore.c without -flto.
+- uzeboxCore.c owns the naked .init3/.init8 startup functions wdt_init() and Initialize(); whole-program LTO of this TU correlated exactly with the pass119 immediate bad-HSYNC regression.
+- Individual MBXMAPn.UZE records are embedded-map executables and intentionally do not carry the final bundle dependency, so offloaded title/preview/audio data is unavailable when they are launched alone. They should nevertheless retain stable sync.
+- release-adpcm now explicitly checks/prints the final MGABMBEX.UZE dependency and lists the resulting file.

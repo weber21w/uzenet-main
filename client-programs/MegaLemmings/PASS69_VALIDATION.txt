@@ -1,0 +1,65 @@
+MegaLemmings Pass 69 validation
+================================
+
+Purpose
+-------
+Pass 69 pauses source-proof tuning and focuses on release usability. No physics,
+world, level-pack, replay format, music pack, SPI layout, or LemState changes are
+made. MEGALEMM.DAT is byte-for-byte identical to Pass 68.
+
+Player profile
+--------------
+- Adds EEPROM block $4C59 beside the four existing completion blocks.
+- Stores a versioned last-solo-level bookmark and audio mode.
+- Invalid/missing profile data falls back to level 1 and BOTH audio.
+- Unchanged values do not rewrite EEPROM.
+- Cable/UzeNet levels never overwrite the solo bookmark.
+- Game_Init restores the bookmark and audio setting before entering the title.
+- No new persistent AVR SRAM.
+
+Release usability
+-----------------
+- Title now advertises A SOLO LEVELS and B CONTROLS.
+- B/right-click opens a built-in controls reference; A/B/START closes it.
+- L/R pages the 469-level selector by ten entries while D-pad still moves the
+  shared pointer and all six pointer targets remain available.
+- Solo pause menu gains a visible NUKE entry. It uses the existing deterministic
+  replayNuke() operation, accounts any not-yet-spawned population as lost, marks
+  spawning complete, removes active lemmings, and returns to normal play so the
+  ordinary win/fail accounting can always terminate.
+- Audio mode changes from the pause menu are persisted immediately.
+
+Host regression
+---------------
+cd host && ./run_tests.sh
+PASS
+- release-profile defaults/read/write/startup restore
+- title controls page enter/exit
+- selector L/R +/-10 page navigation
+- PLAY persists the last solo level
+- pause-menu audio persists
+- pause-menu NUKE clears an active lemming
+- 41/41 WATCH proofs
+- UZRS payload 1240 bytes, max stream 108/808
+- 60 Fallers: 32 solid-tile reads
+- Platformer: 5 reads through tick 9 / 9 through tick 26
+- LemState remains 10 bytes
+- zero-gameplay-SD and post-publish SPI/video guards pass
+
+Pack validation
+---------------
+python3 tools/verify_level_pack.py default/MEGALEMM.DAT
+PASS: UZLP v15, 469 solo + 1 link, 1880 streams decode
+
+python3 tools/verify_music_pack.py default/MEGALEMM.DAT
+PASS: UZMU v1, 19 songs, 40788 stream bytes, max burst 11
+
+Pass 68 / Pass 69 MEGALEMM.DAT SHA-256:
+627688a7fde73aef07f86d67aa1750abd6a2a10d03a4b93d9ad0dbe062d5159d
+
+Target build
+------------
+The archive requires installation under uzebox/demos/ so default/Makefile can
+reach ../../../kernel. This sandbox does not contain the Uzebox kernel or AVR
+toolchain, so the final avr-gcc Program/Data report and real-hardware validation
+remain to be run in the user's normal tree.

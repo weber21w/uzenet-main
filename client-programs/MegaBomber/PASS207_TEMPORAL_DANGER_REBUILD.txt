@@ -1,0 +1,221 @@
+MegaBomber pass 207 - coherent temporal danger rebuild
+=======================================================
+
+Purpose
+-------
+Pass 207 replaces the incremental/double-buffered binary bomb danger scheduler
+with a coherent per-frame danger snapshot. The goal is better tactical timing:
+a fresh bomb is much less dangerous than a bomb about to explode, stale danger
+vanishes immediately after a bomb is gone, overlapping bombs remain correct,
+and bots already inside a blast corridor get a stronger gradient toward safety.
+
+RAM layout
+----------
+The previous danger system used 42 bytes as two 21-byte binary buffers plus
+4 bytes of scheduler metadata:
+  bot_danger[2][21] = 42
+  bot_danger_ctl     = 1
+  bot_danger_pending = 2
+  bot_danger_hot     = 1
+
+Pass 207 reuses the same 42-byte array as two independent bitplanes:
+  bot_danger[0] = ANY eventual blast
+  bot_danger[1] = URGENT/high-priority blast
+
+The scheduler metadata is deleted. Persistent AI SRAM therefore drops from
+63 bytes to 59 bytes (old pre-pass192 AI was about 135 bytes).
+
+Danger resolution
+-----------------
+The two bitplanes represent three useful states per logical arena cell:
+  00 SAFE    - no live bomb currently projects fire here
+  01 FUTURE  - a live bomb can eventually hit this cell
+  11 URGENT  - high-priority/imminent blast area
+
+All live aligned bombs stamp their complete real fire range into ANY; the old
+difficulty-based danger-range clipping is removed from the map itself.
+
+Fuse-sensitive urgency
+----------------------
+BOMBSTARTTIME is 240 and EXPLODETIME is 30.
+
+  timer > 150:
+      complete blast = FUTURE only
+
+  timer 91..150:
+      complete blast = FUTURE
+      bomb center + first 2 cells of each ray = URGENT
+
+  timer 30..90:
+      complete blast = URGENT
+
+Timer 30 deliberately remains dangerous. UpdateBombs() detonates it later in
+that same gameplay frame; dropping danger at <=EXPLODETIME would create a
+one-frame blind spot immediately before detonation. Once bomb_state actually
+enters EXPLODE, fire tiles themselves are already non-walkable to the planner.
+
+Carried bombs are included while their logical location is aligned. THROWN
+bombs are omitted while airborne because bomb_x/y are sprite-pixel coordinates
+until landing. Moving bombs are included whenever their current logical bomb
+cell is aligned.
+
+Per-frame rebuild
+-----------------
+At the beginning of BotFrameTick(), before BoundaryApply() or BotService():
+
+  clear both 21-byte planes
+  for bomb slots 0..15:
+      if live/relevant/aligned:
+          stamp center
+          walk all four fire rays once
+          set ANY for every projected cell
+          set URGENT according to fuse/ray distance
+
+There is no pending queue, hot-ray cursor, inactive bank, swap, or
+BotDangerUnstable() state. Newly planted/stopped/landed bomb event hooks remain
+as zero-work BotDangerQueueBomb() calls so gameplay integration points remain
+explicit, but the next frame rebuild sees the current bomb array before any CPU
+planner runs.
+
+Cleanup and overlap
+-------------------
+No bomb ever clears danger bits directly. Instead the next frame starts from
+zero and restamps every bomb still alive. Therefore:
+  - exploded/removed bombs disappear automatically next frame;
+  - moving bombs move their danger footprint automatically;
+  - overlapping bombs are correct because surviving bombs restamp shared cells;
+  - there is no reference-count/ownership map and no stale danger waiting for a
+    background bank swap.
+
+Worst-case rebuild work
+-----------------------
+The logical arena is 15x11. From any bomb center the total arena-edge distance
+across both horizontal rays is at most 14 cells and across both vertical rays
+at most 10 cells. Thus a bomb can visit at most 24 ray cells, regardless of its
+fire pickup count.
+
+Absolute geometry ceiling with all 16 slots live and unobstructed:
+  16 * 24 = 384 ray-cell visits/frame
+  + <=16 center stamps
+  + clear 42 bytes
+
+Normal soft/hard blocks terminate rays early, so real work is usually lower.
+Unlike pass 206, this work is performed every frame; it must be measured with
+the real avr-gcc build and four-bot/high-bomb stress test. Sequential danger
+calls do not intentionally add persistent stack state, but STK must be checked
+because the previously observed floor was only 41 bytes.
+
+Planner semantics
+-----------------
+BotPlanCellFlags() now exposes both BOT_CELL_DANGER (ANY) and BOT_CELL_URGENT.
+The route danger state is packed into one byte:
+  bit0 = route crosses ANY danger
+  bit1 = route crosses URGENT danger
+
+This avoids another per-route local/count.
+
+The intended order is:
+  SAFE routes
+  FUTURE routes
+  URGENT routes
+
+A fresh FUTURE blast can therefore be crossed when useful instead of making the
+entire bomb corridor forbidden for ~3.5 seconds. URGENT routes remain a last
+resort.
+
+Approximate score invariants for no-power routes:
+  SAFE full:       -48 .. +11 (normal target/continuation/noise scoring)
+  SAFE partial:    about -60 .. -58
+  FUTURE full:     base -76; best dangerous-origin gradient/noise <= -61
+  WAIT:            -70
+  URGENT full:     base -96; best urgent-origin gradient/noise <= -73
+  URGENT partial:  about -120 plus emergency gradient
+
+For a SAFE bot, a complete fresh FUTURE route may narrowly beat WAIT (-69 max
+without origin gradient), which is deliberate: a young bomb should not freeze
+navigation. A SAFE partial route still beats the best normal FUTURE route.
+URGENT movement cannot beat WAIT for an already safe bot.
+
+Temporal escape gradient
+------------------------
+When the current cell is URGENT, each root may probe up to 8 cells straight:
+  - first cell that is no longer URGENT gets a strong nearer-is-better bonus;
+  - if that cell is fully SAFE rather than merely FUTURE, add +4.
+
+When the current cell is FUTURE but not urgent, the same 8-cell probe rewards
+the first fully SAFE cell at half strength.
+
+This lets a depth-3 tactical planner run toward a corner beyond its normal
+horizon. The mid-fuse two-cell urgent core also creates a spatial tendency to
+move away from the bomb center before the complete blast becomes imminent.
+
+Cross-frame root consistency
+----------------------------
+One complete decision still spans four scheduled root phases, so the danger
+snapshot can become more urgent between early and late roots. Rather than keep
+a per-bot 42-byte snapshot, BoundaryApply() performs a cheap final guard:
+  if the bot itself is not URGENT but the selected next cell is URGENT now,
+  discard the stale completed plan and wait/replan.
+Kick is exempt because the adjacent bomb cell is not actually entered.
+
+Powerups / existing behavior
+----------------------------
+Pass 206's adjacent-safe-powerup hard action is retained. Safe powerup routes
+remain above normal movement/Kick and suppress deliberate bomb/Glove actions.
+Safe-pocket waiting/hysteresis remains based on ANY danger, preventing a bot
+from pacing back through a bomb's eventual blast while waiting it out.
+
+Scheduler
+---------
+BotFrameTick() now performs:
+  1. full temporal danger rebuild (only when at least one CPU exists)
+  2. BoundaryApply() for all four players
+  3. exactly two scheduled BotService() slots (P0/P2 or P1/P3)
+
+The four-root planner itself remains unchanged in depth/work:
+  <=13 route-cell expansions per serviced bot
+  two service slots per frame
+  <=3-cell deliberate bomb usefulness probe
+  <=8 extra bit probes only for a threatened-origin gradient
+
+Validation performed in this environment
+----------------------------------------
+PASS current fixed-budget AI static invariants
+PASS pass199 opening/ghost behavior
+PASS pass200 midpoint commit
+PASS pass202 unified movement/danger integration (updated for coherent rebuild)
+PASS pass203 WAIT
+PASS pass204 hysteresis
+PASS pass205 powerup priority
+PASS pass206 powerup/emergency gradient (updated temporal form)
+PASS pass207 temporal danger validator
+PASS carry-bomb validator
+PASS thrown-fuse validator
+PASS moving-bomb alignment validator
+PASS ADPCM4 release validator
+PASS ADPCM release validator
+PASS ADPCM SFX validator
+PASS host gcc -Wall -Wextra -Werror syntax check of bot.h with stubs
+PASS host temporal-danger behavior harness:
+     fresh bomb -> ANY only
+     mid fuse -> 2-cell urgent core
+     imminent -> full urgent blast
+     timer==EXPLODETIME remains urgent
+     EXPLODE state removes projected bomb danger
+     overlapping bomb removal preserves surviving bomb footprint
+
+This container does not have avr-gcc, so the required hardware/build follow-up
+is to build release-adpcm4 with STACK_DIAG=1 and record Program/Data and minimum
+STK under four CPUs with many long-range bombs. If frame timing regresses, the
+first tuning knob should be rebuild scheduling/assembly optimization, not a
+return to stale double buffering.
+
+Tuning constants
+----------------
+In bot.h:
+  BOT_DANGER_FULL_URGENT_AT = EXPLODETIME + SEC
+  BOT_DANGER_NEAR_URGENT_AT = EXPLODETIME + 2*SEC
+  BOT_DANGER_NEAR_RANGE     = 2
+
+These are intentionally compile-time constants. They can be adjusted after
+hardware observation without changing the map format or RAM layout.

@@ -1,0 +1,65 @@
+MegaBomber pass117 - SPI-RAM cache + fast black loading + ADPCM state rollback
+=============================================================================
+
+This pass addresses the pass115/116 EX symptoms where the SPI-resident title
+art could appear as static, ADPCM playback was unrecognizable, the parent EX
+could reset, and startup/level switching repeatedly reloaded large data sets.
+
+1. ADPCM scanline state rollback
+--------------------------------
+The pass115 packed 41-byte shared C/assembly state block has been removed.
+The scanline mixer again imports direct spiram_adpcm_* symbols, matching the
+stable pre-pass115 ownership model. The ROM-saving compact track/clip metadata,
+logical EX song IDs, and ADPCM-only link separation remain.
+
+2. MENU and GAME ADPCM coexist in 2 MiB SPI RAM
+-----------------------------------------------
+ADPCM now has fixed non-overlapping bases:
+  MENU: 0x020000, 317440 bytes
+  GAME: immediately after MENU, 1110528 bytes
+  combined end: 0x17CA00
+  free through 0x1FFFFF: 538112 bytes
+
+Once loaded, changing between menu and game audio is only a base/metadata
+switch. The old GAME->MENU->GAME reload between rounds is eliminated.
+
+3. Mailbox v3 preserves cached data across map chainloads
+---------------------------------------------------------
+The bank-1 mailbox now carries cache bits for MENU, GAME, and common bank-0 UI
+assets. A valid mailbox proves SPI RAM survived the chainload, so the target ROM
+skips SpiRamInit()'s destructive low-bank addressing test and adopts the cache.
+This lets already-loaded ADPCM and preview/trophy/title assets survive map ROM
+changes.
+
+4. One-scanline rendering while black and doing long SD/SPI copies
+------------------------------------------------------------------
+Runtime first_render_line/render_lines_count support was backported to the
+bundled kernel. While DDRC==0, long BootFS transfers temporarily use one Mode-3
+scanline. The normal FRAME_LINES window is restored only outside the active
+render interval, avoiding a partial full-frame render.
+
+The Mode-3 entry delay was shortened by exactly the 11 cycles added by the new
+runtime render-window test, preserving the normal visible-line phase.
+
+5. Faster cold EX startup
+-------------------------
+Cold EX startup now walks the outer UZE once to load both the 33792-byte common
+bank-0 asset image and the 317440-byte MENU ADPCM payload. Previously it reopened
+and walked the large outer file a second time for MENU. The combined transfer
+runs under the one-scanline black render mode.
+
+6. Build hygiene
+----------------
+The stale default/MBADPCM.DAT copy is no longer carried in the source tree and
+clean/bundle-adpcm removes it before regenerating it from data/MBADPCM.DAT.
+ADPCM OBJECTS remain:
+  uzeboxVideoEngineCore.o uzeboxCore.o uzeboxVideoEngine.o bootlib_min.o
+  spiram.o bootfs.o main.o previewstream.o soundMixerSpiRamAdpcm.o adpcm_audio.o
+No stock MIDI parser, stock mixer, steptable, patch table, or default wave-bank
+object is linked into EX.
+
+Validation
+----------
+All tools/validate_*.py checks pass in the development environment. An AVR GCC
+toolchain is not installed there, so final AVR program sizes and hardware
+behavior still require the normal local build/test.

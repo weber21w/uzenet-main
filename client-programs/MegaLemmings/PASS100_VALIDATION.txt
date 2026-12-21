@@ -1,0 +1,48 @@
+MegaLemmings Pass 100: assembly wrapped exit lookup
+
+ROM: default/MEGALEMM.uze
+SHA256: 36a42d498ebe57b2c3d9f53a89273162b1001cd05781733a1f6a098d51817df0
+Application flash: 60,730 / 61,440 bytes; 16 more than Pass 99, 710 free.
+Static SRAM including network storage: 3,885 / 4,096 bytes, unchanged.
+
+World_ExitFromHeader replaces AVR exitAtFromHeader. It reads exit coordinates
+through the existing timed SPI routine, applies the same signed single-wrap
+adjustment, checks the inclusive [-3,4] / [-4,8] contact rectangle, and returns
+the first matching exit: 1/2 for the first two, 3 for subsequent exits.
+An X miss skips Y arithmetic without changing SPI traffic or lookup ordering.
+Interrupts remain enabled; no bus-ownership or timing changes were introduced.
+
+All three private callers have already validated the mutable header. The
+assembly uses its dead magic bytes h[0..3] as the four-byte SPI read buffer.
+Counts/version h[4..7] remain intact for later trap/occurrence/behavior reads.
+World_ExitAt retains its legacy-format fallback; gadget priority stays in C.
+The host exit reader remains unchanged as a scalar reference.
+
+Linked exit helper own stack: 17 -> 9 bytes (old: 13 saved registers + four
+locals; new: nine saved registers, no locals). Entry/nested return widths are
+unchanged. Model maximum including nested SPI return is 11 bytes, excluding
+the entry return and SPI internals. triggeredAtGadget's locals remain 39.
+This is a static routine comparison, not a new whole-game headroom measurement.
+
+PASS forced AVR GCC 7.3 build.
+PASS tools/verify_world_assembly.py --exit-only: 14,330 linked-instruction cases.
+Odd/even/tiny spans, both wrap axes, signed coordinate overflow, half-span ties,
+every rectangle edge, empty/zero-span worlds, random descriptor flag bits,
+0..255 exit-count edges, hatch offsets, bank-address wrap, first-match priority,
+index-3 saturation, null header, exact SPI traffic, whole-memory preservation
+except the declared four scratch bytes, ABI and zero-register preservation.
+Report: default/assembly-exit-validation/exit.json
+Log: default/assembly-exit-validation/exit.log
+
+PASS linked SPI cadence audit, 57 cases: >=18 clocks OUT-to-OUT and >=17
+OUT-to-IN, including sequential entry/call widths and both raster paths.
+Report: default/assembly-exit-validation/spi-cadence.json
+
+PASS rebuilt host gameplay unit binary, including exit/rescue/wrapping,
+v3 Steam/Muncher/Catapult behavior, terrain, hazard viewport and gameplay cases.
+Log: default/assembly-exit-validation/gameplay-unit-tests.log
+
+No full-game emulator, full host structural suite, network match or runtime
+stack checkpoint repeated. Last full checkpoint remains Pass 97; next planned
+after Pass 101 or 102. Physical ESP/public Room and a dedicated actual-AVR
+v3 gadget scenario remain untested. Not republished to uzenet.us.

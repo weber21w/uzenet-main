@@ -1,0 +1,9 @@
+MegaBomber pass 250 - MAP20 compaction + retained map PNG sources
+
+- MAP20 soft-block bank reduced from 143 to 139 base tiles by removing one padded duplicate dissolve metatile (256 bytes).
+- MAP20 cart/debris sprites retain exact pixels but are packed 4bpp in GameSprites with two exact local palettes; portal pseudo-sprites remain RAM-backed.
+- MAP20 route helpers are outlined and update phases consolidated to avoid repeated route/coordinate code.
+- MAP20 background restore folds portal detection into GameMaps lookup instead of scanning four portal coordinates.
+- MAP4 revised dissolve bank now repeats its final logical frame in blockframelist rather than indexing removed wall-adjacent art.
+- MAP17 NONSTOP, MAP18 SWIRLY CANDY, and MAP19 MOVE N GROVE retained object PNGs now live inside their map directories.
+- Added validate_map_png_sources.py: every MAP0..21 directory must contain at least one PNG.

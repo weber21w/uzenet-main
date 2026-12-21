@@ -1,0 +1,70 @@
+{
+  "nominal_sample_rate": 15720,
+  "source_sha256": "c4eb468aa466b34de46dedbb166a0941b10adb3f20809f7cce670ab878071e6a",
+  "bytes": 1257659,
+  "file_offset": 324054,
+  "spi_ring_bytes": 5074,
+  "tracks": [
+    {
+      "song": 1,
+      "seconds": 375.9417938931298,
+      "samples": 5909805,
+      "bytes": 418709,
+      "begin": 0,
+      "end": 418709,
+      "loop": 34,
+      "loop_frame": 9,
+      "waveforms": [
+        0,
+        16,
+        32,
+        64
+      ]
+    },
+    {
+      "song": 2,
+      "seconds": 375.9417938931298,
+      "samples": 5909805,
+      "bytes": 419023,
+      "begin": 418709,
+      "end": 837732,
+      "loop": 418743,
+      "loop_frame": 9,
+      "waveforms": [
+        0,
+        16,
+        32,
+        64
+      ]
+    },
+    {
+      "song": 3,
+      "seconds": 377.44980916030534,
+      "samples": 5933511,
+      "bytes": 419927,
+      "begin": 837732,
+      "end": 1257659,
+      "loop": 839152,
+      "loop_frame": 612,
+      "waveforms": [
+        0,
+        16,
+        32,
+        64
+      ]
+    }
+  ],
+  "loop_detection": "Original score positions/durations/repeat counters; excludes free-running CIA/PWM phase",
+  "c64_effect_subsongs": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "effects": "Existing Amiga ADPCM effects retained"
+}

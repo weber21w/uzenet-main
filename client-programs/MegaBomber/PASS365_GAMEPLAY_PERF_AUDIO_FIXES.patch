@@ -1,0 +1,475 @@
+diff --git a/adpcm4_audio.c b/adpcm4_audio.c
+index 038932f..095c684 100755
+--- a/adpcm4_audio.c
++++ b/adpcm4_audio.c
+@@ -247,11 +247,17 @@ static void prepare_foreground_spiram(void){
+ }
+ static void restore_spiram_bus(void){SpiRamSeqReadStart((u8)(adpcm_spi_base>>16),(u16)adpcm_spi_base);(void)SpiRamSeqReadU8();SpiRamSeqReadEnd();}
+ void MbAdpcmSuspendForSpi(void){MixerGuard g;if(!gAudioReady){++gSuspendDepth;return;}if(gSuspendDepth++)return;g=lock_mixer_quiescent();snapshot_state();spiram_adpcm_spi_enabled=0;clear_mixer_state();prepare_foreground_spiram();SREG=g.sreg;}
+-void MbAdpcmResumeAfterSpi(void){u8 s;if(!gSuspendDepth)return;if(--gSuspendDepth)return;if(!gAudioReady)return;restore_spiram_bus();s=SREG;cli();restore_state();
++/* Keep gSuspendDepth non-zero until the snapshot is back in place.  The
++   VSync service treats depth 0 as "mixer state is live"; previously depth hit
++   0 before restore_spiram_bus()/restore_state(), so a VSync landing in that
++   window saw the cleared state (music_active==0), dropped playSong and left
++   the rest of a one-shot cue (e.g. TROPHY, while the WINNER glyphs load)
++   permanently muted. */
++void MbAdpcmResumeAfterSpi(void){u8 s;if(!gSuspendDepth)return;if(gSuspendDepth>1u){--gSuspendDepth;return;}if(!gAudioReady){gSuspendDepth=0;return;}restore_spiram_bus();s=SREG;cli();restore_state();
+ #ifdef __AVR__
+  PORTA|=_BV(PA4);
+ #endif
+- SREG=s;}
++ gSuspendDepth=0;SREG=s;}
+ 
+ static u8 next_segment_index(u8 cur){if(cur+1u<gMusicTrack.count)return (u8)(cur+1u);return gMusicTrack.loop_from;}
+ static void arm_following_segment_locked(u8 cur){SegmentDef n;u8 ni=next_segment_index(cur);gMusicNextSeg=ni;if(ni==NO_SEGMENT){spiram_adpcm_music_loop=0;put24(spiram_adpcm_music_stream_start,0);spiram_adpcm_music_total_pairs=0;return;}get_segment(&gMusicTrack,ni,&n);spiram_adpcm_music_loop=1;put24(spiram_adpcm_music_stream_start,adpcm_spi_base+n.offset);spiram_adpcm_music_total_pairs=n.quads;}
+diff --git a/data/graphics/map1/map.inc b/data/graphics/map1/map.inc
+index 98fae05..8567469 100755
+--- a/data/graphics/map1/map.inc
++++ b/data/graphics/map1/map.inc
+@@ -14,13 +14,13 @@ const char GameMaps[] PROGMEM = {
+ F,P,F,B,B,B,B,B,B,B,B,B,F,P,F,
+ F,W,B,W,B,W,B,W,B,W,B,W,B,W,F,
+ B,B,B,B,B,B,B,B,B,B,B,B,B,B,B,
+-B,W,B,W,B,B,B,B,B,B,B,W,B,W,B,
++B,W,B,W,B,W,B,W,B,W,B,W,B,W,B,
+ B,B,B,B,B,B,F,F,F,B,B,B,B,B,B,
+ B,W,B,W,B,W,B,W,B,W,B,W,B,W,B,
+ B,B,B,B,B,B,F,F,F,B,B,B,B,B,B,
+ B,W,B,W,B,W,B,W,B,W,B,W,B,W,B,
+ B,B,B,B,B,B,B,B,B,B,B,B,B,B,B,
+-F,W,B,W,B,B,B,B,B,B,B,W,B,W,F,
++F,W,B,W,B,W,B,W,B,W,B,W,B,W,F,
+ F,P,F,B,B,B,B,B,B,B,B,B,F,P,F,
+ 
+ };
+diff --git a/gamedefines.h b/gamedefines.h
+index ca52d8c..7cd4fe6 100755
+--- a/gamedefines.h
++++ b/gamedefines.h
+@@ -277,13 +277,15 @@ u8 pyramid_rain_y;
+ #define DYING   255
+ 
+ #if MAP == 1
+-/* Closed FACTORY FLOOR loop.  The 16x16 belt art occupies two tile rows/
++/* Closed FACTORY FLOOR loop on metatile rows 2 and 8 (CONV_T/CONV_B are
++   8x8-tile rows; pass364 moved it up one metatile from rows 3/9, restoring
++   the original pre-arena-origin-zero layout).  The 16x16 belt art occupies two tile rows/
+    columns, while bomb/player movement follows its top-left 8-pixel path just
+    like the existing kicked-bomb movement code. */
+ #define CONV_L 8
+ #define CONV_R 20
+-#define CONV_T 6
+-#define CONV_B 18
++#define CONV_T 4
++#define CONV_B 16
+ static inline u8 Map0ConveyorDir(u8 x,u8 y){
+    if(y==CONV_T && x>=CONV_L && x<=CONV_R)
+       return (x==CONV_R)?DOWN:RIGHT;
+diff --git a/gui.h b/gui.h
+index 461368e..3736567 100755
+--- a/gui.h
++++ b/gui.h
+@@ -1431,7 +1431,11 @@ static void MatchVictoryCeremony(void){
+ #ifdef MEGABOMBER_ADPCM
+    /* The ordinary TROPHY cue owns the award entrance. Only after the completed
+       trophy set settles do we switch to the dedicated looping championship
+-      theme and one-shot applause. */
++      theme and one-shot applause.  Let the one-shot TROPHY cue finish first:
++      switching immediately cut its last ~0.5 s off on every match win.  The
++      cap only guards against a stream that never reports completion. */
++   for(u8 w=120U;playSong && w;w--)
++      WaitVsync(1);
+    StartSong(MATCHWIN_SONG_OFFSET);
+    MbAdpcmTriggerSfx(MB_SFX_APPLAUSE,255,true);
+ #endif
+@@ -1446,6 +1450,7 @@ void VictoryMenu(){
+    bool round_draw = true;
+    u8 trophy_loop_wait = 12U;
+    u8 trophy_loop_index = 0U;
++   u8 trophy_delay = 0U;
+    u8 result_ok;
+ 
+    for(u8 i=0;i<MAX_PLAYERS;i++){
+@@ -1487,7 +1492,14 @@ void VictoryMenu(){
+          DrawResultHead(7,4+(y*4),y);
+          /* The score was already incremented before VictoryMenu().  Leave the
+             newest winner trophy out initially so it can enter from the right. */
+-         if(!round_draw && RoundWinner(y) && s) s--;
++         if(!round_draw && RoundWinner(y) && s){
++            s--;
++            /* The flight is 2 px/field from x=224 to the slot, so slot 0 takes
++               68 fields and slots 1/2 take 52/36.  Hold the shorter flights
++               back (16 fields per slot) so every trophy lands on the same beat
++               of the TROPHY cue, regardless of the winner's existing score. */
++            trophy_delay=(u8)((s>2U)?32U:(s<<4));
++         }
+          for(u8 x=0;x<s;x++)
+             DrawTrophyRam(11+(x*4),4+(y*4));
+       }
+@@ -1501,9 +1513,10 @@ void VictoryMenu(){
+       prevents the trophy from crossing the screen underneath the fade-in. */
+    {
+       u8 intro_hold=0;
+-      while(intro_hold<RESULT_TROPHY_INTRO_FRAMES || fadeActive){
++      trophy_delay=(u8)(trophy_delay+RESULT_TROPHY_INTRO_FRAMES);
++      while(intro_hold<trophy_delay || fadeActive){
+          WaitVsync(1);
+-         if(intro_hold<RESULT_TROPHY_INTRO_FRAMES)
++         if(intro_hold<trophy_delay)
+             intro_hold++;
+       }
+    }
+@@ -1511,7 +1524,9 @@ void VictoryMenu(){
+    if(result_ok && !round_draw){
+       for(u8 y=0;y<numplayers;y++) if(RoundWinner(y)){
+          u8 s=GetScore(y);
+-         if(s) AnimateResultTrophy((u8)(11U+((s-1U)*4U)),(u8)(4U+(y*4U)));
++         if(s){
++            AnimateResultTrophy((u8)(11U+((s-1U)*4U)),(u8)(4U+(y*4U)));
++         }
+       }
+    }
+    if(result_ok){
+diff --git a/logic.h b/logic.h
+index 5ea8281..19b10ef 100755
+--- a/logic.h
++++ b/logic.h
+@@ -1153,11 +1153,20 @@ static bool Map4SandManStep(bool outward){
+ #define MAP6_TRAP_FRAME_OPEN1           1
+ #define MAP6_TRAP_FRAME_OPEN2           2
+ 
++/* Four trapdoors on a 2x2 grid of gameplay cells (see Map6TrapIndexAt). */
++#define MAP6_TRAP_CX0 2
++#define MAP6_TRAP_CX1 10
++#define MAP6_TRAP_CY0 2
++#define MAP6_TRAP_CY1 8
++#define MAP6_TRAP_X0 (ARENA_START_X+(MAP6_TRAP_CX0<<1))
++#define MAP6_TRAP_X1 (ARENA_START_X+(MAP6_TRAP_CX1<<1))
++#define MAP6_TRAP_Y0 (ARENA_START_Y+(MAP6_TRAP_CY0<<1))
++#define MAP6_TRAP_Y1 (ARENA_START_Y+(MAP6_TRAP_CY1<<1))
+ static const u8 Map6TrapPos[MAP6_TRAP_COUNT*2] PROGMEM = {
+-   2,2,
+-   10,2,
+-   2,8,
+-   10,8,
++   MAP6_TRAP_CX0,MAP6_TRAP_CY0,
++   MAP6_TRAP_CX1,MAP6_TRAP_CY0,
++   MAP6_TRAP_CX0,MAP6_TRAP_CY1,
++   MAP6_TRAP_CX1,MAP6_TRAP_CY1,
+ };
+ 
+ static u8 trapdoor_phase[MAX_PLAYERS];
+@@ -1199,20 +1208,23 @@ static void Map6TrapEnsureEscape(u8 i){
+       RestoreMapTile(bx,by);
+ }
+ 
+-static s8 Map6TrapIndexAt(u8 x,u8 y){
+-   for(u8 i=0;i<MAP6_TRAP_COUNT;i++)
+-      if(x==Map6TrapCoordX(i) && y==Map6TrapCoordY(i))
+-         return (s8)i;
++/* O(1) lookups: GetMapTile() calls Map6TrapContains() for every tile read
++   on TRAPDOOR, so the old 4-entry PROGMEM scans cost ~5K instructions per
++   frame and caused 2-frame ticks. */
++static s8 Map6TrapIndexForSubTile(u8 x,u8 y){
++   u8 i;
++   if((u8)(y-MAP6_TRAP_Y0)<2U) i=0;
++   else if((u8)(y-MAP6_TRAP_Y1)<2U) i=2;
++   else return -1;
++   if((u8)(x-MAP6_TRAP_X0)<2U) return (s8)i;
++   if((u8)(x-MAP6_TRAP_X1)<2U) return (s8)(i+1);
+    return -1;
+ }
+ 
+-static s8 Map6TrapIndexForSubTile(u8 x,u8 y){
+-   for(u8 i=0;i<MAP6_TRAP_COUNT;i++){
+-      u8 px=Map6TrapCoordX(i), py=Map6TrapCoordY(i);
+-      if(x>=px && x<px+2 && y>=py && y<py+2)
+-         return (s8)i;
+-   }
+-   return -1;
++static s8 Map6TrapIndexAt(u8 x,u8 y){
++   /* Exact metatile origin only. */
++   if(((u8)(x-ARENA_START_X)|(u8)(y-ARENA_START_Y))&1U) return -1;
++   return Map6TrapIndexForSubTile(x,y);
+ }
+ 
+ static inline bool Map6TrapContains(u8 x,u8 y){
+@@ -1626,13 +1638,18 @@ static bool AncientTrapTickPlayer(u8 p){
+    always structurally solid. Frame 0 has the left end down, frame 1 the right.
+    Both SEESAW and CLANK CLANK use the same four spaced quadrant positions. */
+ #define MAP5_SEESAW_COUNT 4
++/* Arena Y now begins at renderer row 0.  These mechanisms are authored on
++   gameplay rows 2/8, so their 8x8 renderer Y positions are 4/16.  The four
++   see-saws form a 2x2 grid; Map5SeeSawIndexAt() relies on that layout. */
++#define MAP5_SEESAW_X0 4
++#define MAP5_SEESAW_X1 20
++#define MAP5_SEESAW_Y0 4
++#define MAP5_SEESAW_Y1 16
+ static const u8 Map5SeeSawPos[MAP5_SEESAW_COUNT*2] PROGMEM = {
+-   /* Arena Y now begins at renderer row 0.  These mechanisms are authored on
+-      gameplay rows 2/8, so their 8x8 renderer Y positions are 4/16. */
+-   4,4,
+-   20,4,
+-   4,16,
+-   20,16,
++   MAP5_SEESAW_X0,MAP5_SEESAW_Y0,
++   MAP5_SEESAW_X1,MAP5_SEESAW_Y0,
++   MAP5_SEESAW_X0,MAP5_SEESAW_Y1,
++   MAP5_SEESAW_X1,MAP5_SEESAW_Y1,
+ };
+ static u8 seesaw_frame[MAP5_SEESAW_COUNT];
+ 
+@@ -1646,12 +1663,16 @@ static inline u8 Map5SeeSawLeftX(u8 i){ return Map5SeeSawStartX(i); }
+ static inline u8 Map5SeeSawCenterX(u8 i){ return (u8)(Map5SeeSawStartX(i)+2); }
+ static inline u8 Map5SeeSawRightX(u8 i){ return (u8)(Map5SeeSawStartX(i)+4); }
+ 
++/* GetMapTile() asks this for EVERY tile read on SEESAW/CLANK CLANK (bots,
++   fire, collision), so it must be O(1): the old 4-entry PROGMEM scan cost
++   ~6-7K instructions per frame and pushed these maps into 2-frame ticks. */
+ static s8 Map5SeeSawIndexAt(u8 x,u8 y){
+-   for(u8 i=0;i<MAP5_SEESAW_COUNT;i++){
+-      u8 sx=Map5SeeSawStartX(i), sy=Map5SeeSawStartY(i);
+-      if(x>=sx && x<sx+SEESAW_W && y>=sy && y<sy+SEESAW_H)
+-         return (s8)i;
+-   }
++   u8 i;
++   if((u8)(y-MAP5_SEESAW_Y0)<SEESAW_H) i=0;
++   else if((u8)(y-MAP5_SEESAW_Y1)<SEESAW_H) i=2;
++   else return -1;
++   if((u8)(x-MAP5_SEESAW_X0)<SEESAW_W) return (s8)i;
++   if((u8)(x-MAP5_SEESAW_X1)<SEESAW_W) return (s8)(i+1);
+    return -1;
+ }
+ 
+@@ -5269,6 +5290,23 @@ bool IsGhost(u8 i){
+    return mb_pl[i].attrb2 & GHOST;
+ }
+ 
++/* Ghost perimeter helpers: edge 0=left,1=top,2=right,3=bottom and the
++   row/column index on that edge (row for left/right, column for top/bottom).
++   Positions 11 and 27 are same-cell duplicates of 10 and 28 that exist only
++   so a ghost can turn a corner. */
++static __attribute__((noinline)) u8 GhostEdge(u8 pos){
++   if(pos<12U) return 0;
++   if(pos<27U) return 1;
++   if(pos<39U) return 2;
++   return 3;
++}
++static __attribute__((noinline)) u8 GhostCell(u8 pos){
++   if(pos<12U) return (pos>10U)?10U:pos;
++   if(pos<27U) return (u8)(pos-12U);
++   if(pos<39U) return (u8)(((pos<28U)?28U:pos)-28U);
++   return (u8)(GHOST_PERIMETER_LAST-pos);
++}
++
+ void UpdateGhostBomber(u8 p){
+ /* player_x is a compact clockwise perimeter coordinate:
+      0..11  left edge (bottom -> top transition)
+@@ -5293,11 +5331,11 @@ void UpdateGhostBomber(u8 p){
+             else ++mb_pl[p].x;
+          }
+ 
+-         /* Each corner has two orientation-specific positions.  Carry MOVE
+-            across both so the ghost turns the corner without a one-frame stop. */
+-         if(mb_pl[p].x==0 || mb_pl[p].x==11 || mb_pl[p].x==12 ||
+-            mb_pl[p].x==26 || mb_pl[p].x==27 || mb_pl[p].x==38 ||
+-            mb_pl[p].x==39 || mb_pl[p].x==GHOST_PERIMETER_LAST){
++         /* Only the two same-cell duplicates (11 = row 0 left, 27 = row 0
++            right) are pass-through.  Previously every corner position forced
++            MOVE, so a ghost could never stop - and therefore never throw - on
++            row 10 or columns 0/14. */
++         if(mb_pl[p].x==11 || mb_pl[p].x==27){
+             mb_pl[p].state |= MOVE;
+             return;
+          }
+diff --git a/render.h b/render.h
+index 51942e0..5e88648 100755
+--- a/render.h
++++ b/render.h
+@@ -446,24 +446,37 @@ void Render(){
+             continue;
+ 
+          state=(u8)(pgm_read_byte(&bombframelist[mb_pl[t].frame])*4U);
+-         if(mb_pl[t].x < 12){ /* left: right 8 pixels overlap the arena */
+-            yoff=(mb_pl[t].state&LEFT)?mb_pl[t].offset:-mb_pl[t].offset;
+-            PutSprite(0,(20*8)-(mb_pl[t].x*16)+8+yoff,(FIRSTBOMBSPRITE+1)+state,false,BOMB_PALLET);
+-            PutSprite(0,(20*8)-(mb_pl[t].x*16)+16+yoff,(FIRSTBOMBSPRITE+3)+state,false,BOMB_PALLET);
+-         }else if(mb_pl[t].x < 27){ /* top: only bottom half overlaps the arena */
+-            xoff=(mb_pl[t].state&RIGHT)?mb_pl[t].offset:-mb_pl[t].offset;
+-            u8 gx=(u8)(((mb_pl[t].x-12U)*16U)+xoff);
+-            PutSprite(gx,0,(FIRSTBOMBSPRITE+2)+state,false,BOMB_PALLET);
+-            PutSprite((u8)(gx+8),0,(FIRSTBOMBSPRITE+3)+state,false,BOMB_PALLET);
+-         }else if(mb_pl[t].x < 39){ /* right: left 8 pixels overlap arena */
+-            yoff=(mb_pl[t].state&RIGHT)?mb_pl[t].offset:-mb_pl[t].offset;
+-            PutSprite(29*8,((mb_pl[t].x-27)*16)-8+yoff,(FIRSTBOMBSPRITE+1)+state,true,BOMB_PALLET);
+-            PutSprite(29*8,((mb_pl[t].x-27)*16)+0+yoff,(FIRSTBOMBSPRITE+3)+state,true,BOMB_PALLET);
+-         }else{ /* bottom: only the top 8 pixels are on-screen */
+-            xoff=(mb_pl[t].state&RIGHT)?-mb_pl[t].offset:mb_pl[t].offset;
+-            u8 gx=(u8)(((GHOST_PERIMETER_LAST-mb_pl[t].x)*16U)+xoff);
+-            PutSprite(gx,(SCREEN_TILES_V*8)-8,(FIRSTBOMBSPRITE+0)+state,false,BOMB_PALLET);
+-            PutSprite((u8)(gx+8),(SCREEN_TILES_V*8)-8,(FIRSTBOMBSPRITE+1)+state,false,BOMB_PALLET);
++         {
++            /* Perimeter layout (see UpdateGhostBomber): left 0..10 = rows
++               10..0 (+11 duplicate of row 0), top 12..26 = cols 0..14, right
++               28..38 = rows 0..10 (+27 duplicate of row 0), bottom 39..53 =
++               cols 14..0.  The walk offset is applied only when the next
++               perimeter step stays on the same edge AND changes cell, so the
++               duplicate/corner hand-offs never slide the sprite off-cell. */
++            u8 gpos=mb_pl[t].x,gnext,gcell,goff=mb_pl[t].offset;
++            bool cw=(mb_pl[t].state&LEFT)==0;
++            if(cw) gnext=(gpos>=GHOST_PERIMETER_LAST)?0:(u8)(gpos+1U);
++            else   gnext=gpos?(u8)(gpos-1U):GHOST_PERIMETER_LAST;
++            gcell=GhostCell(gpos);
++            u8 e=GhostEdge(gpos);
++            if(e!=GhostEdge(gnext) || GhostCell(gnext)==gcell)
++               goff=0;
++            {
++               /* Left/bottom cells count against screen X/Y, so clockwise
++                  motion moves the sprite toward smaller coordinates there. */
++               u8 base=(u8)(gcell<<4);
++               u8 dl=(((e==0U)||(e==3U))==cw)?(u8)(-goff):goff;
++               u8 gx,gy,dx=0,dy=0;
++               if(e&1U){ /* top/bottom: one 8-pixel strip of the bomb */
++                  gx=(u8)(base+dl); gy=(e==1U)?0U:(u8)((SCREEN_TILES_V*8)-8); dx=8;
++               }else{    /* left/right: 8-pixel column overlapping the arena */
++                  gx=(e==0U)?0U:(u8)(29*8);
++                  gy=(u8)(((e==0U)?(u8)(160U-base):base)+dl); dy=8;
++               }
++               u8 t1=(e==1U)?2U:((e==3U)?0U:1U);
++               PutSprite(gx,gy,(FIRSTBOMBSPRITE+t1)+state,e==2U,BOMB_PALLET);
++               PutSprite((u8)(gx+dx),(u8)(gy+dy),(FIRSTBOMBSPRITE+t1+((e&1U)?1U:2U))+state,e==2U,BOMB_PALLET);
++            }
+          }
+          continue;
+       }
+diff --git a/rendermisc.h b/rendermisc.h
+index ca9c748..f383c78 100755
+--- a/rendermisc.h
++++ b/rendermisc.h
+@@ -128,16 +128,22 @@ inline u8 GetMapTile(u8 x, u8 y){
+ #elif MAP == 7
+    /* Resident trapdoor art is logical floor. Dynamic bomb/fire/powerup tiles
+       placed over a trapdoor still report their real IDs. */
+-   if(Map6TrapContains(x,y) && Map6TrapRawTile(t))
++   if(Map6TrapRawTile(t) && Map6TrapContains(x,y)) /* cheap tile test first */
+       return Map6TrapFloorSubTile(x,y);
+ #elif MAP == 6 || MAP == 10
+    /* The pivot is structural collision independent of artwork. The two ends
+       are walkable; resident mapped art reads as floor while dynamic overlays
+       such as bombs/fire/powerups remain visible to gameplay. */
+-   if(Map5SeeSawCenterContains(x,y))
+-      return WALL_START;
+-   if(Map5SeeSawContains(x,y) && t>=SEESAW_TILE_START && t<=SEESAW_TILE_END)
+-      return Map5FloorSubTile(x,y);
++   {
++      s8 si=Map5SeeSawIndexAt(x,y);   /* one O(1) lookup for both tests */
++      if(si>=0){
++         u8 cx=Map5SeeSawCenterX((u8)si);
++         if(x>=cx && x<cx+2)
++            return WALL_START;
++         if(t>=SEESAW_TILE_START && t<=SEESAW_TILE_END)
++            return Map5FloorSubTile(x,y);
++      }
++   }
+ #endif
+    return t;//return (vram[122+(y*30)+x]-RAM_TILES_COUNT);
+ }
+diff --git a/tools/validate_map1_conveyor.py b/tools/validate_map1_conveyor.py
+index 335f699..49fe719 100755
+--- a/tools/validate_map1_conveyor.py
++++ b/tools/validate_map1_conveyor.py
+@@ -3,7 +3,7 @@
+ from pathlib import Path
+ import re
+ UP,DOWN,LEFT,RIGHT=1,2,4,8
+-L,R,T,B=8,20,6,18
++L,R,T,B=8,20,4,16
+ 
+ def d(x,y):
+     if y==T and L<=x<=R: return DOWN if x==R else RIGHT
+diff --git a/tools/validate_pass279_map1_timer_trophy.py b/tools/validate_pass279_map1_timer_trophy.py
+index 0d22d9c..6301529 100755
+--- a/tools/validate_pass279_map1_timer_trophy.py
++++ b/tools/validate_pass279_map1_timer_trophy.py
+@@ -6,7 +6,7 @@ img=Image.open(R/'data/graphics/map1/leveltiles.png')
+ assert img.size==(16,624), img.size
+ g=(R/'gui.h').read_text()
+ assert '#define RESULT_TROPHY_INTRO_FRAMES 66U' in g
+-assert 'while(intro_hold<RESULT_TROPHY_INTRO_FRAMES || fadeActive)' in g
++assert 'trophy_delay=(u8)(trophy_delay+RESULT_TROPHY_INTRO_FRAMES);' in g and 'while(intro_hold<trophy_delay || fadeActive)' in g  # pass364: per-slot landing sync
+ # The later result compositor remains pixel-positioned and presents one motion
+ # frame per VSync; pass337 replaces waypoint stepping with continuous flight.
+ assert 'ResultTrophyPixelFrame' in g
+diff --git a/tools/validate_pass288_timer_row_budget.py b/tools/validate_pass288_timer_row_budget.py
+index 59f3181..e47ffed 100755
+--- a/tools/validate_pass288_timer_row_budget.py
++++ b/tools/validate_pass288_timer_row_budget.py
+@@ -16,9 +16,10 @@ assert 'mb_skip_status_row' not in core and 'Gameplay and GUI both' in core
+ assert 'wy=(unsigned char)(by+y);' in vm
+ assert 'u8 ty=(u8)(y>>3);' in rm
+ # Top-edge ghosts use only the lower two 8x8 bomb quadrants.
+-top=ren[ren.index('/* top: only bottom half'):ren.index('}else if(mb_pl[t].x < 39)')]
+-assert top.count('PutSprite(')==2
+-assert 'FIRSTBOMBSPRITE+2' in top and 'FIRSTBOMBSPRITE+3' in top
++# pass364: the four edge cases share one PutSprite pair; edge 1 (top) selects
++# quadrant 2 then +1 = quadrant 3.
++assert "u8 t1=(e==1U)?2U:((e==3U)?0U:1U);" in ren
++assert "(FIRSTBOMBSPRITE+t1+((e&1U)?1U:2U))" in ren
+ assert '(SCREEN_TILES_V*8)-8' in ren
+ for m in range(29):
+     off=(R/f'data/graphics/map{m}/tileoffsets.inc').read_text()
+diff --git a/tools/validate_pass355_factory_floor_y.py b/tools/validate_pass355_factory_floor_y.py
+index 4bdefa5..70bfd79 100755
+--- a/tools/validate_pass355_factory_floor_y.py
++++ b/tools/validate_pass355_factory_floor_y.py
+@@ -3,7 +3,7 @@ from pathlib import Path
+ R=Path(__file__).resolve().parents[1]
+ g=(R/'gamedefines.h').read_text()
+ assert '#define CONV_L 8' in g and '#define CONV_R 20' in g
+-assert '#define CONV_T 6' in g and '#define CONV_B 18' in g
++assert '#define CONV_T 4' in g and '#define CONV_B 16' in g  # pass364: up one metatile
+ assert '#define CONV_T 5' not in g and '#define CONV_B 17' not in g
+ logic=(R/'logic.h').read_text()
+ for tok in ('SetMapTile(x,CONV_T,SPECIAL_START+8)',
+@@ -12,6 +12,6 @@ for tok in ('SetMapTile(x,CONV_T,SPECIAL_START+8)',
+             'Map0ConveyorSubTile'):
+     assert tok in logic
+ val=(R/'tools/validate_map1_conveyor.py').read_text()
+-assert 'L,R,T,B=8,20,6,18' in val
++assert 'L,R,T,B=8,20,4,16' in val
+ assert 'x0=sx*2; y0=sy*2' in val
+-print('PASS: FACTORY FLOOR conveyor shifted down one 8x8 tile to Y=6..18 and aligned to arena-origin-zero metatile rows')
++print('PASS: FACTORY FLOOR conveyor at Y=4..16 (pass364) and aligned to arena-origin-zero metatile rows')
+diff --git a/tools/validate_pass356_conveyor_shift.py b/tools/validate_pass356_conveyor_shift.py
+index 7b48a3b..5821c1c 100755
+--- a/tools/validate_pass356_conveyor_shift.py
++++ b/tools/validate_pass356_conveyor_shift.py
+@@ -2,11 +2,11 @@
+ from pathlib import Path
+ R=Path(__file__).resolve().parents[1]
+ g=(R/'gamedefines.h').read_text()
+-assert '#define CONV_T 6' in g and '#define CONV_B 18' in g
++assert '#define CONV_T 4' in g and '#define CONV_B 16' in g  # pass364: up one metatile
+ logic=(R/'logic.h').read_text()
+ for token in ('SetMapTile(x,CONV_T','SetMapTile(x,CONV_B','Map0ConveyorSubTile','Map0ConveyorDir'):
+     assert token in logic or token in g
+ v=(R/'tools/validate_map1_conveyor.py').read_text()
+-assert 'L,R,T,B=8,20,6,18' in v
++assert 'L,R,T,B=8,20,4,16' in v
+ assert 'y0=sy*2' in v
+-print('PASS: MAP1 FACTORY FLOOR conveyor shifted down exactly one 8x8 tile; render, movement, bomb carry, restore, and validation share CONV_T=6 / CONV_B=18')
++print('PASS: MAP1 FACTORY FLOOR conveyor shifted down exactly one 8x8 tile; render, movement, bomb carry, restore, and validation share CONV_T=4 / CONV_B=16')
+diff --git a/tools/validate_pass358_arena_gimmick_y_grass_punch.py b/tools/validate_pass358_arena_gimmick_y_grass_punch.py
+index a65aad6..7aa3c15 100755
+--- a/tools/validate_pass358_arena_gimmick_y_grass_punch.py
++++ b/tools/validate_pass358_arena_gimmick_y_grass_punch.py
+@@ -11,7 +11,8 @@ m10=(R/'data/graphics/map10/map.inc').read_text()
+ logic=(R/'logic.h').read_text(); render=(R/'render.h').read_text()
+ assert '#define SANDMAN_START_Y 8' in m5
+ assert '#define SEESAW_START_Y 10' in m6 and '#define SEESAW_START_Y 10' in m10
+-for q in ('4,4,','20,4,','4,16,','20,16,'): assert q in logic
++# pass364: positions are named macros (O(1) lookup); values unchanged.
++for q in ('#define MAP5_SEESAW_X0 4','#define MAP5_SEESAW_X1 20','#define MAP5_SEESAW_Y0 4','#define MAP5_SEESAW_Y1 16'): assert q in logic
+ for q in ('4,5,','20,5,','4,17,','20,17,'): assert q not in logic
+ 
+ # CLIFF PUNCH still uses the exact original supplied tile strip.

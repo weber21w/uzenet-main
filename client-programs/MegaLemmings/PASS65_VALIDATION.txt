@@ -1,0 +1,90 @@
+MegaLemmings Pass 65 validation
+===============================
+
+Policy / architecture
+---------------------
+- Preserve the current fast resident 2x2 collision projection.
+- Exact source replay timestamps are diagnostic, not a requirement when a
+  small Uzebox-specific solution variation produces equivalent gameplay.
+- The exact-Y second solid bitplane experiment is not retained. It would add
+  SPI-RAM storage/traffic without a demonstrated normal-play benefit.
+
+Retained code correction
+------------------------
+- LemState.flags is a four-bit packed field.
+- LEM_FLAG_SHRUGGER2 previously used 0x10 and therefore could not persist.
+- Pass 59 made legacy Basher-pending state obsolete; Pass 65 reuses bit 0x08
+  for Shrugger2 and removes the obsolete Basher-pending render marker.
+- Added host regression: force Platformer into natural stand-up, verify
+  state=Walker + Shrugger2 flag + work=15, then verify the next tick remains
+  stationary and decrements work to 14.
+- No LemState growth, no new SRAM arrays, no new collision probes.
+
+Adjusted solution proof
+-----------------------
+Safety Nets (level 168), source proof:
+  ! 66   ASSIGN=DIGGER             0
+  ! 157  ASSIGN_LEFT=PLATFORMER    1
+  ! 433  ASSIGN_RIGHT=PLATFORMER   5
+  ! 746  ASSIGN_LEFT=PLATFORMER    2
+  ! 1054 ASSIGN=EXPLODER2          0
+
+Uzebox resident-physics variant:
+  ! 66   ASSIGN=DIGGER             0
+  ! 157  ASSIGN_LEFT=PLATFORMER    1
+  ! 526  ASSIGN_RIGHT=PLATFORMER   5
+  ! 746  ASSIGN_LEFT=PLATFORMER    2
+  ! 1068 ASSIGN=EXPLODER2          0
+
+At offset -56 the adjusted variant reaches GAME_WON with 15 saved / 1 dead.
+The skill sequence and target lix IDs are unchanged.
+
+Proof / pack validation
+-----------------------
+./host/run_tests.sh: PASS
+- 40/40 embedded WATCH proofs complete successfully.
+- 60 Fallers: 32 solid-tile reads.
+- Platformer: 5 solid-tile reads through tick 9; 9 through tick 26.
+- LemState remains 10 bytes.
+- 469 solo levels remain present.
+- Zero gameplay SD reads remains enforced.
+
+python3 tools/verify_level_pack.py default/MEGALEMM.DAT: PASS
+- UZLP v15: 469 solo + hidden link entry; 1880 streams decode.
+
+python3 tools/verify_music_pack.py default/MEGALEMM.DAT: PASS
+- UZMU v1: 19 songs, 40,788 stream bytes, 16-byte ring safe.
+
+python3 tools/verify_solution_pack.py default/MEGALEMM.DAT: PASS
+- UZRS v1: 40 WATCH levels, payload 1224 bytes, max stream 108/808.
+
+Remaining solution diagnostics
+------------------------------
+Things can only get Batter (111)
+- Source-style offset sweep best: 6/10.
+- Moving only the final Batter about 28..34 source ticks earlier improves to
+  7/10 with 0 deaths.
+- A 12,000-candidate combined timing search did not exceed 7/10.
+- No Batter physics changes are retained; normal gameplay should decide whether
+  further work is needed.
+
+Donkey Maneuver (45)
+- Requires 23/26.
+- Broad timing phase reaches 18/26.
+- Retiming the Digger relative to that phase reaches 21/26.
+- Cuber timing/target sweeps did not exceed 21/26.
+- No Digger/Cuber physics changes are retained solely for this proof.
+
+Circular Saw Conundrum (53)
+- Requires 9/10.
+- Broad replay-offset sweep remains at best 1 saved.
+- Treat as a source-proof incompatibility / future solution-design target, not
+  grounds for making Miner/Batter/Exploder hot paths more expensive by itself.
+
+AVR build note
+--------------
+The isolated archive cannot run default/Makefile's AVR build because verify-tree
+requires the project at uzebox/demos/ with ../../../kernel and the packaging
+environment does not contain that kernel tree. The changed C compiles in the
+host build and all host/pack validation above passes. Drop the directory under
+uzebox/demos/ to perform the normal avr-gcc build.

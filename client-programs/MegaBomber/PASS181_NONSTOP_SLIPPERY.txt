@@ -1,0 +1,29 @@
+MegaBomber pass181 - NONSTOP slippery movement
+
+NONSTOP
+-------
+- MAP17 now implements the intended very-slippery ice gimmick.
+- A player remains stationary at spawn until a direction is deliberately pressed.
+- Once movement has started, releasing the d-pad keeps the previous direction active.
+- Pressing another direction replaces the slide direction at the next normal 8-pixel
+  movement boundary; there is no separate velocity, acceleration, or route state machine.
+- If terrain blocks the current direction, the player stays stopped against it until a
+  different direction is selected.
+- Passive neutral sliding uses the standing directional frame instead of cycling the
+  walking animation. Held directional input retains the normal walk animation.
+- Death clears that player's slide latch so a respawn/ghost does not inherit the old life's
+  travel direction.
+
+Cost / implementation
+---------------------
+- One MAP17-only byte (nonstop_slide_mask), using one bit per player.
+- Existing player_state direction bits, player_offset, speed, collision and bomb interaction
+  are reused unchanged.
+- No changes to any other map's movement path.
+
+Validation
+----------
+- tools/validate_nonstop_slippery.py passes.
+- make -n MAP=17 single resolves the full build graph.
+- avr-gcc is not installed in this environment, so the final AVR compile/link must still be
+  checked with the normal Uzebox toolchain.

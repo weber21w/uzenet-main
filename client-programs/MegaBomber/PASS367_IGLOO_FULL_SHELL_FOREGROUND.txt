@@ -1,0 +1,57 @@
+PASS367 - IGLOO foreground is the whole shell, from igloo_fg.png
+================================================================
+
+What was wrong
+  IGLOO compiled its foreground from the old pink-keyed foreground.png. That
+  file only covered 10 hand-picked cells (door frames, top cap, a few leg
+  pixels). Everything else drew sprites, bombs and fire over the shell.
+
+What it does now
+  data/graphics/map2/igloo_fg.png (your 48x48 RGBA file) is the foreground
+  source.
+  - Any pixel with alpha > 0 is foreground and is drawn over sprites exactly
+    as shown in the file.
+  - Transparent pixels let whatever is behind show through.
+  - rebuild_graphics.py checks that every opaque FG pixel equals igloo_bg.png
+    and stops the build if one doesn't.
+  - foreground.png in map2 is no longer used. You can delete it.
+
+  The masks are deduplicated: 34 shell cells use 24 unique 8x8 masks, plus a
+  36-byte IglooFgMaskIndex[] that maps each igloo slot to its mask (255 = none).
+
+Runtime (MAP 2 only)
+  - MaskRamTile(): looks up the mask through IglooFgMaskIndex. Fully solid mask
+    rows are copied with memcpy_P.
+  - videoMode3.c late overlay: masks every RAM tile built from any igloo tile,
+    not just the old 10.
+  - Prepare pass: covers the 26 shell cells that have FG pixels and are not
+    occlusion cells (was 10).
+    Why: the 16x16 gameplay grid sits one 8x8 row off the shell, so fire from a
+    blast through the igloo's middle also writes into the solid leg cells.
+    Those cells are now masked too.
+  - Address recovery: reads IglooMap directly (12 row compares max) instead of
+    a position table.
+  - The eight occlusion cells keep their existing skip and the igloo_under
+    cache.
+  - Thrown (airborne) bombs still draw above the shell on purpose.
+
+Emulator checks (seeded, headless)
+  - Shell pixels: on every gameplay frame, every opaque igloo_fg.png pixel on
+    both igloos matched the shell art. The exceptions:
+      - airborne thrown bombs (intended);
+      - a few single frames during big blasts through the igloo, where
+        ProcessSprites finishes after the beam has passed that row. This is the
+        same frame-overrun behavior as before. Before this pass that fire was
+        never masked at all.
+  - Walk test: P1 walked through igloo 1 (in at the top, out through the door,
+    left/right in the doorway). The body is hidden by the dome, the head is
+    behind the shell, and the legs show in the doorway's transparent area.
+    Zero shell-pixel errors.
+  - Every map other than 2 builds byte-identical in both editions.
+
+Flash, map 2 only: ADPCM 56,040 -> 56,224 (+184). MIDI 51,522 -> 51,796 (+274).
+
+Validators updated: pass347, pass348, pass354 (only the map27 igloo_fg.png is
+obsolete now), pass160.
+Not touched, and already failing before this pass (none are in the Makefile):
+validate_pass362, validate_map12_igloo, validate_pass248, validate_pass316.

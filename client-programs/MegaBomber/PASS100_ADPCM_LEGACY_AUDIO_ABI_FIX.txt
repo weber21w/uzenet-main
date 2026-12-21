@@ -1,0 +1,11 @@
+MegaBomber pass100 - ADPCM legacy audio ABI/link fix
+
+Fixes the ADPCM link failure caused by excluding the stock Uzebox sound engine while shared MegaBomber code still references its public globals.
+
+- adpcm_audio.c now defines unsigned char masterVolume and bool playSong for the EX build.
+- SetMasterVolume() updates the shared masterVolume variable.
+- The ADPCM refill reads masterVolume dynamically, so RoundFade() direct decrements still fade audio.
+- StartSong/StopSong/ResumeSong maintain playSong compatibility.
+- Non-looping ADPCM streams clear playSong when they finish, preserving MapSelectPregameJingle()'s finite wait.
+- Added regression assertions to validate_adpcm_release.py.
+- MIDI MGABMBER.UZE path is unchanged; the stock sound engine still owns these symbols in ADPCM=0 builds.

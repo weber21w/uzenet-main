@@ -1,0 +1,159 @@
+{
+  "tile_size": 64,
+  "max_rom_tiles": 220,
+  "original_background_bytes": 44992,
+  "compact_background_bytes": 25216,
+  "saved_bytes": 19776,
+  "banks": {
+    "frontend_select_tiles": 66,
+    "frontend_story_tiles": 182,
+    "level1_room_tiles": 146
+  },
+  "maps": {
+    "mode_select_map": {
+      "bank": "frontend_select_tiles",
+      "entries": 360,
+      "sha256": "92fbe60fe0731e9fb8b78abf4ee589f9a267293ff8ed62ea41f436b242447809"
+    },
+    "file_select_map": {
+      "bank": "frontend_select_tiles",
+      "entries": 360,
+      "sha256": "e830d4b520939116a5d6c37886cb868bd06a0b7c115daff5c6b8d49a4dd7e120"
+    },
+    "intro_map": {
+      "bank": "frontend_story_tiles",
+      "entries": 360,
+      "sha256": "0b56ea7c2b3d3e0affd69976e9e3242cd12858a7a5f4410a8177bde1063597b7"
+    },
+    "pause_map": {
+      "bank": "frontend_story_tiles",
+      "entries": 360,
+      "sha256": "61f2d184b77993e16d4978d66705154dc53870ca3ddea5226c9aa3cf1c7eb155"
+    },
+    "first_room_above_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "f84fca93274898d7975c78219d9dc94f8e0e6b276a7b57515475c6e6a769cb91"
+    },
+    "first_room_underground_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "9e13211270e01a005e05f6381ea6c271fa5b15e4d3661b07aa77c3b767841ea6"
+    },
+    "first_room_hole_map": {
+      "bank": "level1_room_tiles",
+      "entries": 4,
+      "sha256": "6386e54a70c3d369b0b82ddfe2af358c376d7efd420cca44843467969d7534cb"
+    },
+    "level1_room2_above_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "b6dd8b8fdbb719f97b3678a6920711bb1b60c090adec996596c5e014e29661a1"
+    },
+    "level1_room2_underground_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "3aa6170d0cbc36403f4f0e41c10fdbd2bf681043bc1c1c29d51ba2b7cde2183a"
+    },
+    "level1_room2_hole_map": {
+      "bank": "level1_room_tiles",
+      "entries": 4,
+      "sha256": "6386e54a70c3d369b0b82ddfe2af358c376d7efd420cca44843467969d7534cb"
+    },
+    "level1_room3_above_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "af08a94dcb73027bf528c689c35f45bea2bd347dfa924e3f310cd1dead400771"
+    },
+    "level1_room3_underground_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "7ebbee5e26875ec7338384a3f3ad81cba38cb215cda20c8ecb1feb5e582e6c49"
+    },
+    "level1_room3_hole_map": {
+      "bank": "level1_room_tiles",
+      "entries": 4,
+      "sha256": "6386e54a70c3d369b0b82ddfe2af358c376d7efd420cca44843467969d7534cb"
+    },
+    "room4_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "6dfd02eff7993b2f4eb47be4a3210dd47bc1eed1615549834771422abd706196"
+    },
+    "room4_underground_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "fc50ca2de5ccecb69bf9d4ca20bdedc6fc9008356c0173c46d21467d2ef5562f"
+    },
+    "room4_hole_map": {
+      "bank": "level1_room_tiles",
+      "entries": 4,
+      "sha256": "6386e54a70c3d369b0b82ddfe2af358c376d7efd420cca44843467969d7534cb"
+    },
+    "room5_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "1a7a4401e765c399847d64046d15ab6ae72d4f1b346f68312c601d015017ca7d"
+    },
+    "room5_underground_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "9c8154a790a1075f8728666cc927106772bb7c8fc7062fa50ce22df041141415"
+    },
+    "room5_hole_map": {
+      "bank": "level1_room_tiles",
+      "entries": 4,
+      "sha256": "6386e54a70c3d369b0b82ddfe2af358c376d7efd420cca44843467969d7534cb"
+    },
+    "room6_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "c049786891c61ead0cc1541d9f3608ee76756a75a3cf21ceb76928bf4b16db61"
+    },
+    "room6_underground_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "e0ee1cf663ca72d533663bc787dc927bb5deab9ea15555c1107637dadf9f3a34"
+    },
+    "room6_hole_map": {
+      "bank": "level1_room_tiles",
+      "entries": 4,
+      "sha256": "6386e54a70c3d369b0b82ddfe2af358c376d7efd420cca44843467969d7534cb"
+    },
+    "room6_ball_map": {
+      "bank": "level1_room_tiles",
+      "entries": 4,
+      "sha256": "db16f68d31913fb26b3d0dc39e0176ee0af2239c3f68f26950b3ceed38f2f587"
+    },
+    "room7_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "19dabd1be4ff50abeea606d8001f86fd610dbfc3754f1da198e2fe1ad3bfd314"
+    },
+    "room7_underground_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "bdf2934edc6cb08b5ba69f81d7316bf4c3028c4eec0d0deeba9ab88cfee35aba"
+    },
+    "room7_hole_map": {
+      "bank": "level1_room_tiles",
+      "entries": 4,
+      "sha256": "6386e54a70c3d369b0b82ddfe2af358c376d7efd420cca44843467969d7534cb"
+    },
+    "room7_door_floor_maps": {
+      "bank": "level1_room_tiles",
+      "entries": 8,
+      "sha256": "0ea9189da08d0da067152e2a4e8a7acb07bd01e9bd97a9e95da3ca8a10cc586c"
+    },
+    "room8_map": {
+      "bank": "level1_room_tiles",
+      "entries": 360,
+      "sha256": "c397b69df917c605809f630e67bda7df51109826d4ee158d8dd9068f8fef77d2"
+    },
+    "room8_hole_map": {
+      "bank": "level1_room_tiles",
+      "entries": 4,
+      "sha256": "6386e54a70c3d369b0b82ddfe2af358c376d7efd420cca44843467969d7534cb"
+    }
+  }
+}

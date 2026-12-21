@@ -1,0 +1,48 @@
+MegaLemmings Pass 90 - UzeNet UART v4 lockstep
+Validated 2026-10-27
+
+ROM: default/MEGALEMM.uze
+SHA256: 6ebd2b31675254e953e95f7adb1fc070463953a9bfcad120c2d3afd5384d89d2
+AVR GCC 7.3.0, clean forced build with default/Makefile flags.
+Application flash: 61,232 / 61,440 bytes, including initialized data.
+Static SRAM including network .noinit: 3,885 / 4,096 bytes.
+Online _end: 0x102d; offline BSS end: 0x0fd9.
+
+PASS sh host/run_tests.sh
+Gameplay, level pack, cable scheduling, collision/terrain, UI, SPI ownership,
+and existing structural regressions. Log: default/network-validation/host-tests.log
+
+PASS python3 tools/verify_network_scanout.py
+25,600 cases against linked AVR instructions. UART body fixed at 88 cycles,
+91 including RCALL. Persistent renderer registers preserved.
+Report: default/network-validation/scanout-results.json
+
+PASS python3 tools/verify_network_game.py --steps 900 --finish
+Two actual AVR games, strict SPI emulator, real shared ESP endpoint/services.
+347 matched simulation ticks until the natural results screen; no unauthorized
+or duplicate simulation grants, UART overruns, or compared-state differences.
+Both peers returned to title through session cancellation.
+Includes 90-field slower peer loading, a dropped response/retry, maximally
+escaped notification, separate camera movement, blocker/builder/miner actions
+and shared release-rate changes. Canonical game/lemming state compared every
+tick; terrain/world pixels every 64 ticks.
+Minimum measured online stack margin: 19 bytes on both peers during gameplay;
+31 bytes through startup/first load stage, 59-60 in remaining load stages.
+Report: default/network-validation/game-results.json
+Log: default/network-validation/full-match.log
+
+PASS python3 tools/verify_network_game.py --steps 100 --disconnect
+100 matched ticks, endpoint failure detected on both peers, error UI retained,
+both sessions closed and returned to title.
+Report: default/network-validation/disconnect-results.json
+
+PASS native Windows CUzeboxEX title/selector/solo smoke check
+Dependency loaded under strict SPI, entered solo gameplay, screenshots reviewed.
+Report/images: default/network-validation/visual/
+
+Limits: The integration fixture connects real ESP endpoint cores with an
+in-process peer link and timed UART/PA7 transport. Physical ESP/Wi-Fi and public
+Room/direct/relay deployment were not exercised. Stack numbers are observed
+for these scenarios, not an exhaustive hardware stack bound; headroom remains
+tight. Periodic runtime state checksums and rollback are not implemented.
+Current custom UzeNet firmware and a provisioned Room connection are required.

@@ -1,0 +1,299 @@
+{
+  "build": 12,
+  "version": "Quest gameplay development build 12",
+  "status": "local development; not published",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "f7d7fbbde6cff73a1ab999d0313941f9bc50876cb2533373250e10b3a22c60bb",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 61144,
+    "flash_free": 296,
+    "sram": 3708,
+    "stack_reserve": 388,
+    "assets": 407909,
+    "package_bytes": 469889,
+    "sha256": "f7d7fbbde6cff73a1ab999d0313941f9bc50876cb2533373250e10b3a22c60bb"
+  },
+  "implemented": [
+    "North handoff from room 1-15 to the Kangaroon arena",
+    "Two movable pins, marked jump landings, apples and player damage",
+    "Four-hit defeat, brief hit recovery, death reset and session victory persistence",
+    "South return, including safe placement after a Surrender bypass",
+    "Tile-aligned jump poses to reduce simultaneous boss/pin compositing cost"
+  ],
+  "limitations": [
+    "Original attack timing, health, apple behavior and defeat sequence remain unverified; combat rules are provisional",
+    "One captured boss pose with adapted colors; native shadow and apple graphics",
+    "Level completion and saving are still missing",
+    "Remaining Quest, bonus and VS fidelity gaps are tracked in GAMEPLAY_CHECKLIST.md",
+    "Full controller-only victory is verified in the native harness; AVR combat checks isolate scenarios"
+  ],
+  "validation_directory": "build/boss-validation",
+  "validation": {
+    "host_pixels": {
+      "snapshots": 1262,
+      "pixels": 29076480,
+      "mismatches": 0,
+      "scope": "actual native C game/compositor with host SPI/FAT stubs; linked assembly tested separately"
+    },
+    "avr_boss": {
+      "passed": true,
+      "port": 37881,
+      "rom": "/dev/shm/mole-boss-avr-final2/MOLEMANI.UZE",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 37881,
+        "client": 0,
+        "max_clients": 16
+      },
+      "boot_cycles": 709263777,
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 112,
+        "live_updates": 113
+      },
+      "timing": [
+        {
+          "label": "boss-full-attack-cycle",
+          "frames": 340,
+          "worst_cycles": 184921
+        },
+        {
+          "label": "boss-pin-landing",
+          "frames": 220,
+          "worst_cycles": 169089
+        }
+      ],
+      "boss": {
+        "controller_pin_pull": true,
+        "landing_damage": true,
+        "defeat": true,
+        "safe_return": true,
+        "full_unassisted_win": false
+      },
+      "stack_guard_untouched_bytes": 166,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "boss-entry",
+          "pixels": 23040,
+          "scene": 52
+        },
+        {
+          "name": "boss-after-landing",
+          "pixels": 23040,
+          "scene": 52
+        },
+        {
+          "name": "boss-pin-on-shadow",
+          "pixels": 23040,
+          "scene": 52
+        },
+        {
+          "name": "boss-hit",
+          "pixels": 23040,
+          "scene": 52
+        },
+        {
+          "name": "boss-defeated",
+          "pixels": 23040,
+          "scene": 52
+        },
+        {
+          "name": "boss-safe-return",
+          "pixels": 23040,
+          "scene": 48
+        }
+      ],
+      "pixels_verified": 161280,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 35
+      }
+    },
+    "network_avr": {
+      "passed": true,
+      "ticks": [
+        307,
+        307
+      ],
+      "paired_states": 870,
+      "rounds": 2,
+      "lost_reply_recovered": true,
+      "at_bootstrap": true,
+      "baud": 57600,
+      "checks": [
+        3,
+        2
+      ],
+      "uart_overruns": 0,
+      "missed_play_frames": 0,
+      "check_wait": true,
+      "cancel_rejoin": true,
+      "stack_gap": [
+        169,
+        169
+      ],
+      "vs_audio_peaks": [
+        [
+          30,
+          227
+        ],
+        [
+          24,
+          223
+        ]
+      ],
+      "audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+      "hardware_tested": false
+    },
+    "instructions": {
+      "blit_cases": 204,
+      "flush_cases": 12,
+      "pixels_exact": true,
+      "spi_minimum_clocks": 16,
+      "diagnostic_scanlines": 144,
+      "diagnostic_pixel_cases": 23040,
+      "diagnostic_matches_spi_line_budget": true
+    },
+    "transitions": {
+      "passed": true,
+      "cases": {
+        "legacy": 12960,
+        "spi": 21596
+      },
+      "total": 34556,
+      "scope": "existing room routes excluding newly added boss north exits; four directions, both exit states and layers"
+    },
+    "cache": {
+      "peak": 41,
+      "background_reads": 8021306,
+      "spi_read_bytes": 548669393,
+      "spi_write_bytes": 583970179
+    },
+    "approach_room_avr": {
+      "passed": true,
+      "port": 47231,
+      "rom": "/dev/shm/mole-boss-room15/MOLEMANI.UZE",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 47231,
+        "client": 0,
+        "max_clients": 16
+      },
+      "boot_cycles": 709263777,
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 112,
+        "live_updates": 113
+      },
+      "timing": [
+        {
+          "label": "room15-entry",
+          "frames": 10,
+          "worst_cycles": 119485
+        },
+        {
+          "label": "room15-five-patrols",
+          "frames": 90,
+          "worst_cycles": 121120
+        },
+        {
+          "label": "room15-player-ball-and-patrols",
+          "frames": 90,
+          "worst_cycles": 206214
+        }
+      ],
+      "room15": {
+        "five_patrols": true,
+        "sign_read": true,
+        "automatic_advice": true,
+        "isolated_lower_stone_floor": true,
+        "surrender_opens_both": true,
+        "return_and_temporary_reset": true
+      },
+      "stack_guard_untouched_bytes": 165,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "room15-five-patrols",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-moving-ball",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-sign",
+          "pixels": 23040,
+          "scene": 50
+        },
+        {
+          "name": "room15-boss-advice",
+          "pixels": 23040,
+          "scene": 51
+        },
+        {
+          "name": "room15-underground",
+          "pixels": 23040,
+          "scene": 49
+        },
+        {
+          "name": "room15-lower-stone-open",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-both-stones-open",
+          "pixels": 23040,
+          "scene": 48
+        },
+        {
+          "name": "room15-return",
+          "pixels": 23040,
+          "scene": 34
+        },
+        {
+          "name": "room15-reentered",
+          "pixels": 23040,
+          "scene": 48
+        }
+      ],
+      "pixels_verified": 230400,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 41
+      },
+      "tested_rom_sha256": "998159bfc4e0702d861ba260d530acfa425f32cae9c4bb516519f3787123becd",
+      "scope": "Before the boss-only jump-rendering adjustment; approach-room code unchanged."
+    },
+    "controller_win": {
+      "passed": true,
+      "gameplay_ticks": 2017,
+      "scope": "Native C gameplay; controller-only after arena entry, with active attacks and no health, timer, pin or actor edits during the fight.",
+      "transcript": "build/boss-validation/controller-win.txt"
+    }
+  },
+  "hardware_tested": false,
+  "public_catalog_build": 10
+}

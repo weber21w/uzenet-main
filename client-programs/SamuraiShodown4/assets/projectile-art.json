@@ -1,0 +1,44 @@
+{
+  "build/ryu/005432": [
+    "build/ryu/005432",
+    "build/ryu/005434"
+  ],
+  "build/reference-timing/sagat-shot-art/009640": [
+    "build/reference-timing/sagat-shot-art/009640",
+    "build/reference-timing/sagat-shot-art/009641"
+  ],
+  "build/reference-timing/charlie-charge/002547": [
+    "build/reference-timing/charlie-charge/002547",
+    "build/reference-timing/charlie-charge/002566"
+  ],
+  "build/reference-timing/chun-li-long/013349": [
+    "build/reference-timing/chun-li-long/013349",
+    "build/reference-timing/chun-li-long/013347"
+  ],
+  "build/reference-timing/dan-expanded/013341": [
+    "build/reference-timing/dan-expanded/013341",
+    "build/reference-timing/dan-expanded/013341"
+  ],
+  "build/reference-timing/m-bison-expanded/013346": [
+    "build/reference-timing/m-bison-expanded/013346",
+    "build/reference-timing/m-bison-expanded/013349"
+  ],
+  "build/reference-timing/dhalsim-projectile-art/002550": [
+    "build/reference-timing/dhalsim-projectile-art/002550",
+    "build/reference-timing/dhalsim-projectile-art/002552"
+  ],
+  "build/reference-timing/rolento-projectile-art/002595": [
+    "build/reference-timing/rolento-projectile-art/002595",
+    "build/reference-timing/rolento-projectile-art/002605",
+    "build/reference-timing/rolento-knife-art/002550",
+    "build/reference-timing/rolento-knife-art/002570"
+  ],
+  "build/reference-timing/rose-projectile-art/002565": [
+    "build/reference-timing/rose-projectile-art/002565",
+    "build/reference-timing/rose-projectile-art/002585"
+  ],
+  "build/reference-timing/sakura-projectile-art/002555": [
+    "build/reference-timing/sakura-projectile-art/002555",
+    "build/reference-timing/sakura-projectile-art/002560"
+  ]
+}

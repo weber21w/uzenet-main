@@ -1,0 +1,78 @@
+{
+  "sourceFormat": "SMF-0",
+  "nativeFormat": "Uzebox STREAM C arrays",
+  "gridFrames": 3,
+  "gridRateHz": 20.0,
+  "mconvertFilter": 15,
+  "noteOffEncoding": "Note On velocity zero; no MIDI 0x80 events",
+  "fixedPrograms": {
+    "0": 0,
+    "1": 1,
+    "2": 3
+  },
+  "noisePatchRemap": {
+    "36": 4,
+    "38": 5,
+    "40": 6,
+    "42": 7,
+    "44": 8,
+    "46": 9
+  },
+  "songs": [
+    {
+      "source": "mode_select.mid",
+      "gridFrames": 3,
+      "loopStartFrame": 8,
+      "loopEndFrame": 2352,
+      "melodicNoteOns": [
+        54,
+        53,
+        90
+      ],
+      "melodicRestEvents": [
+        42,
+        41,
+        90
+      ],
+      "noiseTriggers": 160,
+      "nativeStreamBytes": 1525
+    },
+    {
+      "source": "opening_story.mid",
+      "gridFrames": 3,
+      "loopStartFrame": 1062,
+      "loopEndFrame": 5459,
+      "melodicNoteOns": [
+        92,
+        269,
+        272
+      ],
+      "melodicRestEvents": [
+        4,
+        20,
+        39
+      ],
+      "noiseTriggers": 307,
+      "nativeStreamBytes": 2826
+    },
+    {
+      "source": "level1.mid",
+      "gridFrames": 3,
+      "loopStartFrame": 262,
+      "loopEndFrame": 6289,
+      "melodicNoteOns": [
+        187,
+        374,
+        172
+      ],
+      "melodicRestEvents": [
+        11,
+        8,
+        7
+      ],
+      "noiseTriggers": 265,
+      "nativeStreamBytes": 3090
+    }
+  ],
+  "totalNativeStreamBytes": 7441
+}

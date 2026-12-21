@@ -1,0 +1,11 @@
+MegaBomber pass126 - correct packrom SPI RAM metadata units
+
+packrom gameinfo `spiram=` is in 128 KiB banks, while SpiRamInitGetSize()
+returns 64 KiB units. Therefore a 2 MiB part is represented as:
+
+  gameinfo*.properties: spiram=16
+  runtime spi_banks:    32
+
+Corrected gameinfo.properties, gameinfo_adpcm.properties and
+gameinfo_midi.properties. Runtime capacity checks remain >=32 because they are
+correctly expressed in 64 KiB units.

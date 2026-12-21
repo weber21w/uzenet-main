@@ -1,0 +1,90 @@
+MegaBomber pass258 - ANCIENT CASTLE / MAP26
+===========================================
+
+Stage / source graphics
+-----------------------
+* Added MAP26 as the 27th selectable stage: ANCIENT CASTLE.
+* data/graphics/map26/leveltiles.png is the exact user-supplied 16x640 PNG.
+* SHA-256: e95777cfa2118b6963e1d3614d95c0692681fa646b4b604405b2e7ca24c425a2
+* Source object order is:
+    cell 0       floor
+    cell 1       intact soft block
+    cells 2..8   seven soft-block dissolve frames
+    cell 9       hard wall
+    cells 10..30 fire
+    cells 31..33 bomb
+    cells 34..36 timer/numeral alignment art
+    cell 37      closed trapdoor
+    cell 38      partially-open trapdoor
+    cell 39      fully-open trapdoor
+* All three trapdoor frames are ordinary flash MapTiles. MAP26 reserves no
+  ram_tiles[] for the gimmick.
+
+Arena
+-----
+* ANCIENT CASTLE uses the classic hard-wall lattice and ordinary randomized
+  soft blocks.
+* Four trapdoors are placed symmetrically across the widened 15x11 arena at
+  logical cells (2,2), (12,2), (2,8), and (12,8).
+* After the normal random soft-block openings, each door is checked for an
+  escape path. If all four cardinal neighbors are solid, exactly one adjacent
+  soft block is cleared so a teleported player can never be sealed in.
+
+Trapdoor sequence
+-----------------
+* Stepping onto a closed door begins the source sequence and hides the player:
+      PARTIAL  4 frames
+      OPEN    24 frames
+      PARTIAL  4 frames
+      CLOSED  16 frames
+* Only after the full 16-frame closed hold does the player transfer.
+* A random destination is selected from the other three trapdoors. A door is
+  rejected while occupied/reserved by another travelling player or while its
+  2x2 footprint contains a bomb or live fire. If all destinations are busy,
+  the hidden player remains behind the closed source and retries next frame.
+* The player appears immediately on the destination at the first partial-open
+  frame. The destination sequence is:
+      PARTIAL  4 frames
+      OPEN    24 frames
+      PARTIAL  4 frames
+      CLOSED
+* Unlike the hidden source half, the destination half does not hide or freeze
+  the player: the player is drawn and may move while the 4/24/4 door animation
+  continues underneath. The per-player lock prevents retriggering until that
+  destination animation has completed and the player has stepped off a door.
+* Victory detection treats hidden trapdoor travellers as alive and does not
+  latch a round win in the middle of the transfer.
+* Door artwork is positionally restored after bombs/fire/powerups; frame
+  changes never overwrite a temporary gameplay overlay.
+
+Soft-block animation
+--------------------
+* All seven supplied dissolve frames are used.
+* MAP26 uses a cheap 4-tick cadence for frames 0..5; the final dissolve frame
+  owns the remaining six ticks of the 30-tick explosion lifetime.
+
+Frontend / bundle
+-----------------
+* Added preview26.png / PREV26.DAT. The generated placeholder uses 16 unique
+  preview RAM tiles and fits the existing 1536-byte preview slot (1228 bytes).
+* Map/preview counts are now 27.
+* The 27-preview common SPI asset image occupies 0x0000..0xCBFF, so persistent
+  BootFS state moves from 0xC600 to 0xCC00.
+* Cache layout IDs are bumped to 23 (ADPCM4) / 19 (other) so stale 26-map
+  handoffs cannot be accepted.
+
+Validation performed
+--------------------
+PASS tools/validate_pass258_ancient_castle.py
+PASS tools/validate_map_png_sources.py
+PASS tools/validate_video_mode_maps.py
+PASS tools/check_graphics_sources.py
+PASS tools/validate_uze_bundle.py
+PASS tools/validate_pass257_forest_maze.py after current-roster assertions
+PASS tools/validate_pass256_pipe_panic.py after current-roster assertions
+PASS tools/validate_pass255_chocolate_warp.py after current-roster assertions
+PASS tools/validate_pass254_curveball.py after current-roster assertions
+PASS make -n MAP=26 single
+
+The execution environment does not contain avr-gcc, so MAP26 still needs a real
+AVR link/flash/RAM size check in the normal Uzebox toolchain.

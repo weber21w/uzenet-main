@@ -1,0 +1,92 @@
+Pass 109 - Lix replay divergence tracing and landing correction
+2026-10-31
+
+Outcome
+-------
+Faller's packed two-bit frame previously wrapped to 0/1 during a long fall.
+The short-fall decision then skipped Lix's Lander pause. Ordinary Faller now
+saturates at 3: the landing logic needs only 0, 1, 2 and >=3 distinctions.
+Lander duration is corrected from three updates to two (source frames 0,1).
+No actor field, production buffer, resolution or SPI allocation was added.
+
+Reference
+---------
+Lix 0.10.36: f1e805048fe439a4a0e9cc650c613713ababac8b
+lemforum-replays: 6c1773851cf711441c8cafaf99dbf82856d18c82
+Portable LDC 1.43.0; isolated Ubuntu Allegro 5.2.7 libraries.
+Build/trace workflow: tools/LIX_ACCURACY.md.
+Instrumentation observes the verifier after each update. It changes no Lix
+physics. Ubuntu library aliases/explicit link dependencies are build-only.
+Compiler, binary hash, verifier hash and D dependency selections are archived
+in default/lix-accuracy-validation/reference-build.json.
+
+Measured replay
+---------------
+Level index 36, Minimalism *, original geoo 2024-02-03 replay, requiring
+Lix >=0.10.18. Original commands use only the known -60 hatch-startup offset;
+no offset sweep or event retiming. Both engines save 10/10 before and after.
+
+Before: first normalized actor state difference at port tick 9/source phyu69;
+port Walker versus source Lander. First X difference follows at tick 10.
+After: first X/direction difference at port tick62/source phyu122; blocker
+turns actor2 a tick early. The landing discrepancy is gone. Solid-plane
+hashes match across the compared run. Other differences remain later in the
+run; this is not full Lix compatibility or proof of source-pixel equivalence.
+
+Trace compares actor ID, projected position, direction, mapped activity,
+saved count, active set and full 2x2-OR projected solid occupancy. Raw job
+frames are recorded but not compared to the port's packed animation phase.
+Steel/trigger/visual planes and terminal-state lifetimes are not equivalent
+by this test. See tools/LIX_ACCURACY.md for these comparison limits.
+
+Evidence: before/after-comparison.json, compressed raw before/after/reference
+JSONL, original minimalism2-replay.txt, and reference-build.json in
+default/lix-accuracy-validation/. Before trace repeats were byte-identical.
+
+WATCH curation
+--------------
+Tested all 41 previous embedded streams with corrected gameplay physics.
+31 still win byte-for-byte. Two failed streams are replaced by original
+replays at -60, both also verified to win in the pinned source engine:
+  index220 Diamond Dash; index415 Off the Grid.
+Eight failed WATCH entries are withdrawn, with their levels still playable:
+  index20 The Bottomless Closet; index119 Two bridges, too far;
+  index168 Safety Nets; index265 Leap of the Locust;
+  index287 Lix on the Cliff; index406 3 Lix 1 Miner;
+  index408 Bumpy Humps; index417 One is still not Enough!
+
+The resulting 33 actual embedded WATCH streams all win under the same normal
+gameplay engine. The audit stores all previous streams as hex for recovery
+and later investigation. No original replay timestamps were modified to make
+a replacement win. Existing winning adjusted/custom streams remain as such;
+33 WATCH wins does not mean 33 original replay equivalence proofs.
+
+Every byte before UZRS except each level's WATCH flag is unchanged, verified
+against the previous DAT. Thus geometry, steel, triggers, music and visual
+assets are untouched. Refreshed UZRS payload988 bytes, max108/808-byte cache.
+32 source-provenance records remain in MegaLemmings_verified_solutions.json;
+the retained custom Donkey Maneuver proof is additionally in DAT and audit.
+
+Checks
+------
+Host probe builds with -Wall -Wextra -Werror.
+Host gameplay suite passes, including the long-fall/Lander regression,
+33/33 embedded WATCH wins, and all 592 complete world decodes.
+Faller crowd collision read budget remains32; Platformer remains5/9 reads.
+Level/music/solution pack structural checks pass.
+Fresh forced AVR GCC7.3 build passes.
+Fresh linked SPI cadence model: 57 cases pass, OUT-to-OUT >=18 clocks and
+OUT-to-IN >=17 clocks (instruction-start convention includes OUT's clock).
+No full paired AVR/network checkpoint or physical hardware test this pass.
+No publication; uzenet.us still serves Pass108/development build2.
+
+Build
+-----
+Program61268/61440 bytes,172 free (unchanged).
+Static SRAM3887/4096 bytes (unchanged); no new runtime stack measurement.
+SPI RAM remains within the same two 64KiB banks /128KiB allocation.
+DAT7974674 bytes, ROM8036626 bytes.
+DAT SHA256 e7bbbed098c0d50f88191f855bc83b021f7bde39eb69d8fc176104ba805360ae
+ROM SHA256 e665dbb69a771c5bf82cf9e8181a89301fe9add8b5e34c461430d19ab34e978f
+
+Next measured target: blocker force-field sampling/update order at tick62.

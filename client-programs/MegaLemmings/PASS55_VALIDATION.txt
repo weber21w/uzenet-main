@@ -1,0 +1,45 @@
+MegaLemmings Pass 55 - destructive-skill timing
+
+Goal
+----
+Slow the three destructive movement skills from the old simplified 15 pixels/s
+cadence to a closer half-resolution Lix/classic feel without adding SRAM or
+changing the normal 15 Hz simulation clock.
+
+Runtime cadence
+---------------
+- Digger: 1 terrain/movement action every 2 physics ticks = 7.5 px/s vertical.
+- Miner:  1 terrain/movement action every 2 physics ticks = 7.5 px/s diagonal.
+- Basher: 2 terrain/movement actions every 3 physics ticks = 10 px/s horizontal.
+
+State cost
+----------
+- Digger/Miner use the existing 2-bit LemState.frame parity.
+- Basher uses bits 6..7 of the existing physicsPhase byte as a 0..2 global
+  simulation cadence phase.
+- Persistent AVR SRAM added: 0 bytes.
+- UZLP/UZMU data formats and dependency data are unchanged.
+
+Behavior details
+----------------
+- Destructive skills still act immediately on an eligible first cadence tick.
+- Skipped Digger/Miner ticks advance animation frame only; Digger still checks
+  support first so it does not remain suspended over newly-open air.
+- Skipped Basher ticks advance animation frame only.
+- Basher cadence is advanced once per completed simulation tick, so ordinary,
+  4x, and deterministic link simulation all observe the same 2-of-3 pattern.
+
+Validation
+----------
+- host/run_tests.sh passes.
+- Added synthetic host cadence regression:
+    * Digger moves 2 pixels in 4 physics ticks.
+    * Miner moves (+2,+2) in 4 physics ticks.
+    * Basher moves 4 pixels in 6 physics ticks.
+- Existing forgiving armed-Basher regression still passes.
+- Pass 54 HUD verifier passes: 99 tiles / 6336 bytes.
+- UZLP v15 verifier passes: 469 solo + link, all 1880 streams decode.
+- UZMU v1 verifier passes: 19 songs, 16-byte ring safe.
+
+Physical Uzebox testing is still required for feel and final AVR size because
+the archive references the external Uzebox kernel tree.

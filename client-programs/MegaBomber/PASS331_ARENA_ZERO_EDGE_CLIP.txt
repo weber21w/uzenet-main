@@ -1,0 +1,10 @@
+PASS331 - ARENA Y=0 EDGE CLEANUP
+
+- Mode 3 now clips 8x8 sprite components that cross the top screen edge by 1..7 pixels.
+  PutSprite keeps wrapped u8 coordinates 249..255 (-7..-1), while exact -8 (248) and ordinary
+  right/bottom offscreen coordinates are still rejected.
+- Removed the dead HURRY-UP 2bpp blitter and its fixed 16*23 timer-era assumption.
+- Hardened both MAP20 underlay restore paths so wrapped/out-of-arena coordinates return without
+  writing VRAM. This matters now that ARENA_START_Y is zero and u8 y-1 wraps to 255.
+- Ghost AI target conversion now subtracts ARENA_START_X/Y before field conversion.
+- Updated stale BotMapAligned comments that still described a nonzero Y origin.

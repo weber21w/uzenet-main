@@ -1,0 +1,14 @@
+MegaBomber pass172 - IGLOOS hardblocks + narrower MANIC MINECART tracks
+
+IGLOOS
+- Restored permanent hardblocks at authored metatile coordinates (1,1), (3,1), and (1,3).
+- Added regression checks to validate_map2_igloo.py.
+
+MANIC MINECART
+- Narrowed each C-shaped route from six to five metatiles.
+- Left long vertical moved from x=7 to x=6.
+- Right mirrored long vertical moved from x=9 to x=10 (two 8x8 tiles / one metatile to the right).
+- The center gap is now x=7..9.
+- All normal odd/odd hardblocks are retained; rail no longer replaces permanent walls.
+- Route table reduced from 19 to 17 cells per cart to match the geometry.
+- BH/BV remain only destructible soft-block-over-rail markers.

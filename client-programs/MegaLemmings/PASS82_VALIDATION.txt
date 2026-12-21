@@ -1,0 +1,71 @@
+MegaLemmings Pass 82 validation
+===============================
+
+Scope
+-----
+Real-ATmega SPI timing only. No level data, physics, gameplay hot path, selector
+format, music format, or persistent SRAM layout is changed.
+
+Hardware evidence leading to this pass
+--------------------------------------
+- Title flicker remained even with MEGALEMMINGS_TITLE_CROWD=0.
+- First/fresh title frame could be correct blue while repeat frames flickered.
+- LOADING LEVELS remained consistently blue because displayReserveSpi() forces
+  the SRAM/no-SPI renderer.
+- The 591-level header read succeeded, but LEVEL LIST CACHE failed after bulk
+  selector construction.
+
+Root cause 1: custom repeat renderer
+------------------------------------
+The repeat renderer wrote SPDR as:
+    OUT -> WAIT 16 -> OUT
+which starts the next SPDR write 17 clocks after the previous one. The stock
+Uzebox SPI-RAM library deliberately schedules real-hardware SPDR writes on the
+18th clock. CUzeBox does not reproduce the marginal peripheral behavior.
+
+Pass 82 changes the four command/address write gaps to WAIT 17. The four added
+clocks are subtracted from DISPLAY_HCENTER_CYCLES, preserving the established
+first-pixel phase and complete scanline cadence. The 27-clock framebuffer byte
+loop is unchanged.
+
+Root cause 2: --relax versus kernel/spiram.s
+--------------------------------------------
+Pass 75 enabled -Wl,--relax for flash recovery. Stock kernel/spiram.s uses the
+4-cycle absolute instruction:
+    call spiram_address
+as part of its documented SPDR timing. The linker may relax this to 3-cycle
+RCALL when the target is in range. SpiRamSeqWriteStart similarly uses NOP+JMP
+for a four-cycle entry delay, and JMP can be relaxed to RJMP.
+
+The Pass-82 Makefile generates obj/spiram_relax_safe.s from the user's installed
+kernel source. Only those timing-sensitive transfers change:
+    CALL                  -> NOP + RCALL   (2 words -> 2 words, 4 cycles)
+    NOP + JMP tail-call   -> NOP + NOP + RJMP (3 words -> 3 words, 4 cycles)
+Thus global linker relaxation remains enabled without changing SPI-RAM timing or
+object size at these sites.
+
+Why this may also fix LEVEL LIST CACHE
+--------------------------------------
+Levels_CacheSelector() writes every compact selector entry through
+SpiRamWriteFrom(). If spiram_address begins one clock too early, the selector
+SPI-RAM address transaction can be corrupted while the C function still has no
+error result to report. The later metadata refresh then sees invalid cached data
+and reports LEVEL LIST CACHE. Pass 82 makes that kernel path timing-safe.
+
+Validation
+----------
+PASS: tools/verify_pass82_spi_timing.py
+PASS: host gameplay binary and pass41..pass79 checks completed.
+PASS: tools/verify_pass80_hw_io.py run separately.
+PASS: tools/verify_pass82_spi_timing.py run separately.
+PASS: 591-level MEGALEMM.DAT unchanged.
+
+Real-hardware acceptance
+------------------------
+1. Build and re-check Program/Data; the timing substitutions are word-count
+   neutral in spiram.s, while the repeat WAIT change should be negligible.
+2. Leave title running with music. Bitmap background/chroma should remain stable.
+3. Enter SOLO. LOADING LEVELS should complete and reach the first preview.
+4. If title is stable but selector still fails, do not alter video again; then
+   instrument DataFile sector/cluster progress or switch selector loading to the
+   full Bootloader5 sector reader.

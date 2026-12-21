@@ -1,0 +1,16 @@
+MegaBomber pass 220 - lean deterministic UzeNet
+
+- NETWORK on MAP0 now uses the saved ESPSETUP TLS passthrough at 9600 baud.
+- ROM identity on the Room wire is MEGABMBR.
+- The two authenticated UzeNet seats are gameplay players 0 and 1; slots 2/3 may remain CPU/OFF.
+- Match settings/map are synchronized by a 5-byte seat-0 descriptor in MATCH_READY_EX/MATCH_START_EX.
+- Per-arena chainloads preserve UzeNet active/slot/seed in BootFs resume v8. The ESP/TLS socket is not deliberately reconnected.
+- After chainload, both children send GAME_LOADED; Room sends GAME_GO only after both are ready.
+- Gameplay is deterministic paired input: 3 bytes/client/frame upstream and 5 bytes/client/frame downstream. At 60 Hz this is 180 B/s TX and 300 B/s RX per console, comfortably below 9600 8N1 capacity.
+- No rollback history or network gameplay FIFO is allocated in AVR SRAM. uzenet_frame_pad[2] is 4 bytes; the existing 32-byte UART RX ring is the jitter buffer.
+- Room owns a 64-sample FIFO per seat to absorb timing/jitter without spending AVR RAM.
+- In-game local pause is disabled while network play is active because pausing one deterministic peer would desynchronize the match.
+- Completed matches send MATCH_DONE and wait for ROOM_RETURN, then remain in local setup without AVR reflashing.
+- Setup->title leaves the room; child ROMs retain the existing explicit RELOAD BASE ROM? flash-wear confirmation.
+
+Server additions are backward-compatible with the old compact async protocol.

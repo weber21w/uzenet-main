@@ -1,0 +1,35 @@
+pass71 trigger perf: isolated=1 occurrence read, two-way overlap=2 reads
+pass37 perf: 50 walkers solid-tile reads=1 trigger-occ reads=1 trigger-byte reads=0 blocker full-scans=0
+pass59 faller perf: 60 fallers solid-tile reads=32
+pass59 platformer perf: solid-tile reads 9ticks=5 26ticks=9
+PASS: pass43 independent HUD/playfield colors + pass42 SPI selector + resident 608x200 + adaptive Pair14 + 591 solos + zero gameplay SD
+first: Bashers / last: Invertislands
+PASS: link rescue score increments exactly once
+PASS: Pass 41 post-publish SPI guard forces overlapping fields to stable SRAM scanout
+PASS: Pass 42/70/72 compact selector directory+completion tail is SPI-resident, bank-split safe, short-reserved, and invalidated before gameplay
+PASS: Pass 72 selector completion tail + incomplete navigation + recoverable specific load errors
+  591 levels: 124184/128000 selector bytes
+  609 levels: 127967/128000 selector bytes
+PASS: Pass 73 presentation retained with cursor menu, dynamic count, 2x logo, and procedural 9-lemming crowd
+PASS: Pass 74 single LINK CABLE menu auto-negotiates P1/P2 with SRAM-neutral token+ACK discovery
+PASS: independent direct HUD (7 active colors from 8-color set) + full 16-color playfield palette; no transition scanline
+PASS UZLP v15 resident + optional timer: 591 solo + link; 2368 streams decode; torus=45; muncher levels=99, munchers=248; flinger levels=30, flingers=166 (steam=139, catapult=27); max hatch=30 (Minefield), max exit=7 (Cross the Red Line); level bytes=7930274
+PASS: optional UZLP timer metadata: 591 solo unlimited, Invertislands 60 seconds
+PASS UZMU v1: 19 songs, 40788 stream bytes, max burst 11, 16-byte ring safe
+PASS: exact visible hazard-run maximum 470/497: 100 Ways to Die at camera (162,66)
+PASS: hazard overlay uses one sequential SPI transaction; compact 497-run row stream
+PASS: Pass 48 hazard preparation is framebuffer-safe and deferred during camera motion
+PASS: Pass 49 hazard rebuild occurs only in protected post-publish phase
+PASS: Pass 51 skips exit-only levels and slices stop-scroll hazard rebuild across bounded post-publish fields
+PASS: UZRS v1 solution pack: 41 verified WATCH levels, payload=1240 bytes, max=108/808
+PASS75 flash recovery: no TRUE_RANDOM_GEN dependency; exact 3-wave bank; LTO + linker relax enabled
+  stock wave pages: 10 x 256 = 2560 bytes
+  compact pages:    3 x 256 = 768 bytes (1792-byte deterministic saving)
+  wave sha256: 6fd80f438e38e7d1f154d2eaf9dca44a286712d190ffb4a4e5d55c68d8e3b355
+PASS75 HUD: 71 tiles / 4544 bytes; zero-count skills reuse normal icons
+PASS75 flash recovery: no TRUE_RANDOM_GEN dependency; exact 3-wave bank; LTO + linker relax enabled
+  stock wave pages: 10 x 256 = 2560 bytes
+  compact pages:    3 x 256 = 768 bytes (1792-byte deterministic saving)
+  HUD bank:        99 -> 71 tiles, 6336 -> 4544 bytes (1792-byte deterministic saving)
+  deterministic static-data saving: 3584 bytes before LTO/relax/fader
+  wave sha256: 6fd80f438e38e7d1f154d2eaf9dca44a286712d190ffb4a4e5d55c68d8e3b355

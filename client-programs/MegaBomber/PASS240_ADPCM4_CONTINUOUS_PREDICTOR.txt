@@ -1,0 +1,14 @@
+MegaBomber pass 240 - ADPCM4 continuous predictor
+
+- Removes the Pass-192 adaptive-state reset every 128 music samples.
+- The 4-bit predictor/state now runs continuously for the complete encoded
+  segment. Only a real segment start/transition resets accumulator to 0x80
+  and adaptive state to zero, matching the independent segment encoder.
+- The former 13-cycle scanline reset worker is replaced with a fixed 13-cycle
+  timing pad, preserving the proven HSync/mixer schedule exactly.
+- Removes the AVR periodic-reset counter from live state and suspend/resume
+  snapshots.
+- ADPCM4 format is bumped to 4 and cache layout to 15. MENU/GAME tail tags
+  are also changed so Pass-239 streams cannot be accepted by the new decoder.
+- Full-range master and fixed headroom remain unchanged: music 15/16 (240 at
+  master 255), SFX/voices 7/8 (224), no explosion-only duck/cap.

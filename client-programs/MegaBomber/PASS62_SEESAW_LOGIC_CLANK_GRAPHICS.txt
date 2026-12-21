@@ -1,0 +1,43 @@
+MegaBomber pass 62 - seesaw gameplay + CLANK CLANK graphics correction
+=======================================================================
+
+SEESAW / CLANK CLANK seesaw gameplay
+------------------------------------
+- The 48x16 seesaw is treated as three 16x16 gameplay cells.
+- The center/pivot cell is structurally solid for players, bombs, bots, fire,
+  powerup placement, and thrown-bomb landing checks.
+- The left and right cells remain walkable and can hold bombs.
+- Planting a bomb on the left end selects frame 0 (left down/right up).
+- Planting a bomb on the right end selects frame 1 (right down/left up).
+- A bomb that lands from a throw on either end triggers the same tilt logic.
+- If the opposite end already contains a stationary bomb, that bomb is erased
+  from the tilemap and launched outward using the existing ThrowBomb() arc:
+    right-side bomb -> RIGHT; left-side bomb -> LEFT; magnitude 6.
+- Seesaw frame changes avoid overwriting active bomb/fire/powerup overlays.
+- Kicked bombs do not trigger the seesaw; the requested triggers are planted
+  bombs and bombs completing a throw.
+
+CLANK CLANK graphics correction
+-------------------------------
+- The supplied strip does not use the normal standard ordering at WALL_START.
+  Source 32..35 is metal hard-block frame A and 36..39 is frame B; fire begins
+  at source 40.
+- MAP9 is now repacked so compiled WALL_START is the correct frame A and the
+  standard FIRE/BOMB/digit arithmetic IDs stay unchanged.
+- Only frame B is appended as a four-tile special bank.
+- All hard walls, including sudden-death dropped walls, alternate A/B every
+  16 frames. The seesaw center is excluded from this wall-animation scan.
+- CLANK CLANK now uses its own gray seesaw art reconstructed from source tiles
+  148..171 instead of MAP5's green seesaw.
+- preview9.png was updated to show the correct gray metal wall/seesaw theme;
+  it uses 17 preview RAM tiles and fits the 1536-byte SPI slot.
+
+Validation
+----------
+- PNG graphics regeneration/check passes.
+- MAP0, MAP1/2, MAP3, MAP4, MAP5, MAP6, MAP7, MAP8, MAP9, MAP10 validators pass.
+- Bot chain, powerup residency, Mode 3 map support, and preview-budget checks pass.
+- PREVIEW9.DAT packs successfully: 17 unique tiles, 1292 bytes.
+- make -n MAP=5 single and make -n MAP=9 single both resolve.
+- avr-gcc is unavailable in this container, so final AVR linking/size still
+  requires the local Uzebox toolchain.

@@ -1,0 +1,4 @@
+Pass355 shifts FACTORY FLOOR's entire conveyor loop down one physical 8x8 tile.
+CONV_T/CONV_B move from 5/17 to 6/18 while X remains 8..20. This fixes the
+remaining pre-arena-origin-zero odd-Y placement and keeps rendering, conveyor
+direction, bomb transport, restoration, and animation on the same shared bounds.

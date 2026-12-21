@@ -1,0 +1,16 @@
+MegaBomber pass122
+===================
+
+- Restores the pre-pass117 fixed Mode 3 raster timing. Runtime SetRenderingParameters()
+  and the one-scanline black-load experiment are removed for now.
+- Restores the proven two-stage cold startup: load common title/preview/trophy assets
+  first, then independently load the MENU ADPCM set.
+- Removes the pass117 combined startup asset+ADPCM transfer.
+- Compiles bootfs.c without LTO so Bootloader5 FAT and SPI-RAM assembly calls retain
+  the ordinary AVR ABI. Other EX code keeps LTO for ROM-size savings; uzeboxCore.c
+  remains non-LTO as in pass120/121.
+- Persistent MENU/GAME SPI-RAM regions and the resume mailbox/cache are retained.
+- Bomb placement and throwing now share AlignBombGrid(). A carried bomb is snapped to
+  the legal 16x16 metatile grid before its throw arc is built, fixing horizontal throws
+  landing one 8x8 tile off-grid. The old vertical landing +1/-1 hacks are removed.
+- All validate_*.py checks pass.

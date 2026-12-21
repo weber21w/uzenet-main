@@ -1,0 +1,13 @@
+MegaBomber pass261 - temporary MYSTERY CART gimmick disable
+
+MAP20 only:
+- MYSTERY_CART_GIMMICK is currently 0 in data/graphics/map20/defines.inc.
+- The ride/teleport/cart state machine, cart/debris rendering, special frames,
+  packed cart/debris sprite tiles, and MAP20 direct-color portal sprite blitter
+  are compiled out.
+- The authored map remains playable as an ordinary arena. Rails and frame-0
+  portal tiles remain visible and restore correctly after fire/bombs/powerups.
+- No cart can be boarded and portals do not animate/teleport while disabled.
+- Flip MYSTERY_CART_GIMMICK to 1 later to restore the existing gimmick code.
+
+This is intentionally a temporary size-relief switch, not a redesign.

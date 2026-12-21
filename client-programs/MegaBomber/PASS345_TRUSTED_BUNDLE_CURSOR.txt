@@ -1,0 +1,10 @@
+MegaBomber pass345 - trusted bundle cursor / child attach trim
+
+- The title is the only ROM that scans the FAT root directory for the outer bundle filename.
+- Once BootFsOpenBundle() finds it, the selected 23-byte FAT cursor is persisted in SPI RAM.
+- Child ROMs restore that cursor directly and skip only the fixed number of sectors to the requested ROM record.
+- Child builds no longer compile BootFsOpen83P()/bundle filename matching into BootFsBootRecord().
+- Common bundle assets are a compile-time invariant in child builds; bundle_assets_ready remains title-only state.
+- Removed redundant child PreviewStreamInit()/MbAdpcmReady() fatal rechecks after a valid trusted handoff.
+- Gameplay handoffs now set MB_RESUME_CACHE_ASSETS directly rather than querying a runtime ready byte.
+- No foreground compositor behavior is changed in this pass. The pass342 manual Render -> LevelSpecial -> ProcessSprites -> WaitFreshVsync schedule remains the baseline for foreground testing.

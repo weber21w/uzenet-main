@@ -1,0 +1,19 @@
+MegaBomber pass342 - manual Mode-3 sprite scheduling / fresh-VSync recovery
+
+- Normal gameplay no longer waits until VideoModeVsync() to begin ProcessSprites().
+- After Logic() returns, main claims manual sprite ownership, runs Render(), then
+  LevelSpecial(), then ProcessSprites() immediately with no WaitVsync between them.
+- WaitFreshVsync() first clears any VSync flag that may have arrived while sprite
+  composition was still running, then waits for a genuinely new boundary.  A rare
+  overrun therefore drops one frame and resynchronizes instead of starting the next
+  frame already late.
+- Automatic VideoModeVsync() sprite composition remains enabled for menus and legacy
+  blocking GUI/Logic waits.  The manual ownership byte is reset at GAME_TOP and is
+  asserted only after Logic() returns, so LoadLevel()/round-transition WaitVsync calls
+  retain their existing behavior.
+- While manual composition is active, VideoModeVsync() skips ProcessSprites(), so an
+  overrun can never re-enter the compositor from VSync.
+- The old tick_tracker/TICK_ENDED/TICK_MISSED state was dead (the user-code recovery
+  block had long been commented out) and is removed.  STACK_DIAG builds now count a
+  stale flag observed by WaitFreshVsync() as the missed-frame diagnostic instead.
+- The sprite compositor itself is otherwise unchanged in this pass.

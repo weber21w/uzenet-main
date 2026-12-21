@@ -1,0 +1,87 @@
+MegaBomber pass15 - project-specific kernel / sound trim
+========================================================
+
+Base: pass14 borderless 15x11 arena.
+
+Goal
+----
+Remove kernel and sound features this game does not use, with NO_EEPROM / NO_PC_* style build flags where applicable, without changing gameplay or the semantic stage-music event stream.
+
+Build-profile cuts
+------------------
+- NO_EEPROM=1
+  * EEPROM assembly entry points are no longer emitted.
+  * .eep is no longer part of the normal build/clean output path.
+  * Note: pass13 linker GC had already discarded ReadEeprom/WriteEeprom, so this is mostly structural rather than a large linked-flash win.
+- NO_PC_LOOP=1 / NO_PC_SLIDE=1
+  * Kept as explicit profile flags. This bundled older kernel never implemented these commands, so they cost no linked flash already.
+- CONTROLLERS_VSYNC_READ=0
+  * Safe because MegaBomber explicitly calls ReadControllers() from its input path.
+- NO_JOYPAD_DETECT=1
+  * Drops unused controller-presence probing/state.
+- NO_EXT_JOYPAD=1
+  * Drops the unused high/extended joypad words and ReadJoypadExt path (SNES mouse is not used).
+- NO_SOFT_RESET=1
+  * Removes the kernel Start+Select+Y+B watchdog-reset chord and SoftReset().
+- NO_BOOT_COLOR_ADJUST=1
+  * Removes the boot-time hold-B color-burst adjustment shortcut and SetColorBurstOffset() entry point.
+
+Sound-engine cuts
+-----------------
+- NO_RAM_PATCH=1: ROM patches only.
+- NO_PC_NOTE_UP=1, NO_PC_NOTE_DOWN=1, NO_PC_NOTE_HOLD=1: active patch streams do not use these commands.
+- NO_CHANNEL_ALLOC=1: fixed four-channel use; allocation field/checks removed.
+- NO_MIDI_VOLUME=1 / NO_MIDI_EXPRESSION=1 / NO_MIDI_TREMOLO_LEVEL=1:
+  current MUSIC.DAT never sends these controllers. CC100 tremolo-rate support is retained because the stream does use it.
+- NO_PATCH_WAVE_STATE=1: patch-wave state was always zero for this build.
+- NO_PCM_PATCHES=1: channel 4 is noise-only; unused PCM fields are removed from PatchStruct.
+- NO_MIDI_RUNNING_STATUS=1: MUSIC.DAT is normalized to explicit status bytes.
+- ONE_BYTE_MUSIC_DELTAS=1: all current music deltas are <=97, eliminating the generic VLQ decoder.
+- Removed permanent channelCount variable; CHANNELS is compile-time constant.
+
+Music normalization
+-------------------
+Pass14 MUSIC.DAT: 5109 bytes
+Pass15 MUSIC.DAT: 5318 bytes (external SD/SPI data, not AVR flash)
+
+Validation against pass14:
+- 1330 semantic music events identical.
+- 209 running-status events expanded to explicit status bytes.
+- Maximum delta time = 97, so every delta is one byte.
+- Only CC100 (tremolo rate) is present: 7 events, all value 0.
+- Program changes: ch3=0, ch2=2, ch1=1, ch0=0.
+- Percussion note/patch IDs: 12, 14, 18, 22.
+
+Patch/data cleanup
+------------------
+- Unused patch IDs 4, 13, 15, 16, 17, 19, 20, 21 share a single 2-byte empty command stream.
+- With NO_PCM_PATCHES, each 23-entry PatchStruct drops unused PCM pointer/loop fields (about 138 bytes of table flash on AVR).
+- Removed confirmed-unreferenced fireframelist, StaticFrameTable, map0 OcclusionLayer, and obsolete UI strings.
+- Sprite generator no longer regenerates StaticFrameTable.
+
+Expected SRAM effect
+--------------------
+Compared with pass14, approximately 39 bytes of persistent SRAM are removed:
+- ~24 bytes from unused per-track fields
+- 9 bytes from obsolete music globals/state
+- 1 byte joypad detect state
+- 4 bytes extended joypad words
+- 1 byte channelCount
+
+Pass14 itself enlarged the AI arena state relative to pass13, so compare the actual avr-size result rather than subtracting directly from the old pass13 Data=3804 figure.
+
+Validation performed
+--------------------
+- main.c host syntax/preprocessor check: MAP=0,1,2,3 PASS.
+- uzeboxCore.c, uzeboxSoundEngine.c, musicstream.c, previewstream.c host syntax PASS.
+- Assembly preprocessing confirms disabled EEPROM, extended-joypad and color-adjust symbols are absent.
+- PNG/source graphics check PASS: 28 generated .inc files + TROPHY.DAT match their PNG sources.
+- MUSIC.DAT semantic-equivalence check PASS.
+- Stale .o/.elf/.hex/.eep/.lss/.map build products removed from default/.
+- default/MUSIC.DAT synchronized to the new 5318-byte source stream.
+
+No avr-gcc is installed in the current execution environment, so final Program/Data byte counts must be measured on the Uzebox AVR toolchain with:
+
+    cd MegaBomber/default
+    make clean && make MAP=3
+

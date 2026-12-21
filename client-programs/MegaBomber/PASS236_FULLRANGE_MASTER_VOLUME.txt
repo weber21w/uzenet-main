@@ -1,0 +1,24 @@
+MegaBomber pass 236 - full-range ADPCM4 master volume
+
+Rationale
+---------
+NORMAL_VOL=128 globally halved every decoded sample before the final mix. Because
+the scanline mixer uses an 8x8 multiply followed by the high byte, that throws
+away roughly one bit of post-decode amplitude resolution. The 4-bit music is
+already lossy, so there is no reason to add a full extra bit of attenuation at
+the master stage when the actual assets have substantial source headroom.
+
+Changes
+-------
+- ADPCM4 only: NORMAL_VOL is now 255. Other editions remain at 128.
+- ADPCM4 music gain is 15/16 of master: 240 at full volume.
+- ADPCM4 SFX/voice gain is 7/8 of master: 224 at full volume.
+- The measured independent worst-case decoded music+aux envelope is 10..254,
+  so the normal fixed assets do not reach either saturation rail.
+- The round-win audio taper uses ROUND_AUDIO_FADE_STEP: 8 for ADPCM4/255 and 4
+  for the existing 128-volume editions, preserving the approximately 32-frame
+  fade duration.
+- Explosion-specific ducking/capping remains removed.
+
+The saturating output clamp remains as a safety net for corrupted decoder state,
+but ordinary playback should not invoke it.

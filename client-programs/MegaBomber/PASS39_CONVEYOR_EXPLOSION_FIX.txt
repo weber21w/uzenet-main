@@ -1,0 +1,6 @@
+PASS39 CONVEYOR / EXPLOSION FIX
+- CONVEYOR AREA now starts with the complete conveyor loop exposed; map-authored soft blocks on belt cells are cleared before the normal 24 random block removals
+- ordinary soft-block destruction explicitly restores ordinary walkable floor on Map 0; conveyors are no longer treated as a hidden underlay for soft blocks
+- live bombs now enter ExplodeBomb() immediately after fuse decrement, before conveyor/kick movement can take a blocked/player-collision early-continue path
+- fixes conveyor bombs freezing forever on their final bomb frame when the fuse expires
+- explosion cleanup continues to use RestoreMapTile(), so fire on a conveyor restores the conveyor metatile afterward

@@ -1,0 +1,18 @@
+{
+  "source": "reference/amiga-remake/barbarian.c",
+  "rom_timing_overrides": "data/amiga-rom-attack-timing.json",
+  "source_sha256": "f0e300ac7616c4d5cf0eb2deedd7da30ced92f015b65d1fd290609898654a80a",
+  "logical_fighter_state_slots": 166,
+  "source_blocks": 114,
+  "shared_movement_jump_crouch_slots": 56,
+  "source_round_reset_assignments": 84,
+  "source_reset_unmodeled_fields": [
+    "sensimageA",
+    "sensimageB",
+    "xSPRt2",
+    "sonrigole",
+    "gnomerigole",
+    "Finishedderigoler"
+  ],
+  "coverage_limit": "Original-disk attack/walk cadence overrides the remake timing; fighter states 0..82 and modeled round reset; legacy input, AI, collision and match flow still require source comparison."
+}

@@ -1,0 +1,32 @@
+{
+  "description": "SNES source instrument tuning on the native AVR scanline clock; Q0.8 oscillator-step scales.",
+  "tracks": {
+    "TITLE": {
+      "bell": 254,
+      "sine": 242,
+      "titlebass": 254,
+      "titlelead": 253,
+      "titlechord": 253
+    },
+    "SETUP": {
+      "sine": 242,
+      "bass": 240,
+      "setup": 253,
+      "setup_pluck": 242
+    }
+  },
+  "patch_scales": {
+    "27": 242,
+    "28": 240,
+    "31": 254,
+    "35": 253,
+    "36": 254,
+    "37": 253,
+    "38": 253,
+    "55": 242,
+    "61": 242
+  },
+  "default_scale": 247,
+  "cpu_hz": 28636360,
+  "scanline_cycles": 1820
+}

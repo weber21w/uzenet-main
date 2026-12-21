@@ -1,0 +1,19 @@
+MegaBomber pass27 - pause/throw cleanup
+
+- Removed the precomputed giant match-victory zoom. Final matches now leave the
+  trophy/result panel directly for the title; this avoids a team-victory special
+  case. TROPHY.DAT is back to the 512-byte trophy tile asset only.
+- Added a compact non-looping pause cue based on data/45 Pause.flac.
+- Entering pause stops the stage song and starts the pause cue. The menu is
+  silent after the cue ends. CONTINUE restarts the stage theme; QUIT starts the
+  title theme instead.
+- Pause now calls RestoreBackground() before reusing ram_tiles[], fixing sprite
+  blitter RAM-tile references that could turn into font digits with several
+  players/bots on screen.
+- Pause menu uses the normal eight GuiTiles frame tiles copied into RAM slots
+  28..35. Slots 0..26 hold the needed font subset and slot 27 is black.
+  DrawMenuRaw() is shared by ROM-backed normal menus and RAM-backed pause menus.
+- Testing profile starts every active bomber with GLOVE/throw ability.
+- B is independent of direction input, allowing B+direction throws.
+- Existing ThrowBomb() is shared by players, bots, and ghost bombers; bot throw
+  decision code was already present and is exercised by the test profile.

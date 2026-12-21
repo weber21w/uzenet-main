@@ -1,0 +1,13 @@
+PASS 299 - IsBombFace include-order compile fix
+
+input.h::Map17CanStartMoveNow() calls IsBombFace() before logic.h is included.
+Under gnu99 that produced an implicit external declaration, which then conflicted
+with logic.h's later static inline definition.
+
+engine.h now forward-declares the exact static-inline signature immediately before
+including input.h:
+
+    static inline bool IsBombFace(u8 t,u8 dir);
+
+The implementation remains in logic.h, so behavior and generated release code are
+unchanged; this only makes the intended linkage/type visible at first use.

@@ -1,0 +1,8 @@
+MegaLemmings Pass 88 - revert title SPI-cache experiment, retain world-load diagnostics
+
+Hardware intent:
+- Restore Pass 86 title/menu audio behavior. Title MIDI remains SD-backed and Audio_FrameStart()
+  executes only inside displayFrameStartSpiBegin()/End() no-SPI reservation.
+- Remove Audio_PreloadTitleSong and all title reads from selector-cache SPI RAM.
+- Retain Pass 87 stage-specific world load diagnostics (TABLE/VIS/SOLID/STEEL/TRIGGER,
+  SEEK/READ/RLE) so the next hardware failure identifies the actual layer.

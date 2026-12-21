@@ -1,0 +1,92 @@
+MegaLemmings Pass 107: large flashing skill-selection card
+
+ROM: default/MEGALEMM.uze
+SHA256: daf45be2b3e21e0f14284a7ecd17c3bb6eefda2556f027f46417de7395e93bd3
+Application flash: 61,056 / 61,440 bytes; 44 more than Pass 106, 384 free.
+Static SRAM including network storage: 3,887 / 4,096 bytes; one byte added.
+SPI RAM allocation unchanged.
+
+Selection feedback
+Cycling skills with B/right-click displays a 36x24 gameplay card for 120 actual
+VSYNC fields (about two seconds at 60 Hz). Repeating the selection refreshes it,
+including a level with only one available skill. It does not appear constantly
+or at initial level load. No skill is assigned by showing the card.
+
+The card occupies the lower left or right corner opposite the cursor's half of
+the screen. Its native five-column tool icon is enlarged to 10x16 framebuffer
+pixels; the icon and top accent alternate white/yellow every eight fields,
+while the action label stays white. The cursor is drawn afterward. Labels:
+CLIMB, FLOAT, EXPLODE, BLOCK, STAIRS, DIG SIDE, DIG DIAG, DIG DOWN, TURN, JUMP,
+RUN, BRIDGE, BAT, CUBE. There is no card in menu/result backdrop draws.
+
+A dedicated one-byte local UI timer counts down in the existing noinline
+Game_DisplayFieldsElapsed leaf. It saturates at zero, including skipped/large
+field intervals, and cannot resurrect at 8-bit wrap. It does not share replay,
+rate notice, network command, physics or visual-prediction state. Selecting
+and displaying it remain local in connected play.
+
+Game_DrawSkillGlyph in game_critical.s enlarges existing flash artwork directly
+into the writable framebuffer, with no new sprite bank, saved registers, local
+stack, SPI accesses or interrupt masking. The private caller guarantees even X,
+valid bounds, stride 48 and color 0..15; compile-time checks fix those layouts.
+Each nonzero source pixel emits two packed bytes on adjacent scanlines.
+
+To fit the feature, status digits now consistently use bright white with the
+existing explicit colon separator. The duplicate green status-numeral bank is
+removed; colored skill icons and stable yellow HUD selection remain. This
+reduces HUD data from 69 to 59 tiles (400 bytes), offsetting the new drawing and
+label code. Initial all-C attempts exceeded the flash limit; the final bounded
+assembly painter and shared status digits produce the size shown above.
+HUD scanout size, source-column schedule and video timing are unchanged.
+
+Verification
+PASS forced AVR GCC 7.3 build; no new game warnings.
+PASS tools/verify_skill_notice.c: 56 direct renders covering fourteen skills,
+both corners and both flash phases. Checks exact enlarged pixel coverage,
+visible labels, unchanged pixels outside the card, complete 128 KiB SPI world,
+actors, render records, level metadata and simulation tick. Expired and menu
+cards draw nothing. Selection/reselection, 119+1 field expiry and large elapsed
+intervals pass. Host reference uses the actual generated icon bank.
+Log: default/skill-notice-validation/notice-test.log
+
+PASS tools/verify_skill_glyph.py: 5,184 linked assembly cases, all forty source
+positions, all sixteen colors, shipped icons, randomized nonzero DAC bytes and
+pointer carries. Full memory/flash comparison, ABI/r1 preservation, zero own
+stack. Model worker cycles 496..734, excluding caller entry and interrupts.
+Report: default/skill-notice-validation/glyph.json
+
+PASS tools/verify_preview_age.py: 594,863 linked elapsed-field cases. All uint16
+elapsed values for preview ages 0..8, invalid-age boundaries, every byte-sized
+notice timer and expiry boundaries. Only the two local UI age bytes may change.
+Both dispatcher and main remain stack-free/frameless as previously required.
+Report: default/skill-notice-validation/age.json
+
+PASS actual AVR Game_Draw: fourteen skills x two phases = 28 full draws, real
+SPI and scanline interrupts. Existing HUD tool/marker/count layouts remain
+correct with zero and clamped counts. The complete 128 KiB SPI image remains
+unchanged during each draw; published HUD stays immutable. Card top accent and
+white label are present in the correct opposite corner. Observed draw-only
+stack margin minimum: 86 bytes; this is not an online/all-path margin.
+Report: default/skill-notice-validation/hud-game.json
+Frames: default/skill-notice-validation/notice-frames.bin
+
+PASS visual review of actual AVR framebuffer captures, including all fourteen
+cards and both white/yellow phases, rendered with the captured display palette.
+These are framebuffer renders, not CRT photographs or hardware TV validation.
+Images: default/skill-notice-validation/skill-card-preview.png
+        default/skill-notice-validation/skill-card-flash.png
+        default/skill-notice-validation/all-skill-cards.png
+Report: default/skill-notice-validation/visual.json
+
+PASS rebuilt host gameplay unit suite.
+PASS 459 focused network visual-prediction cases and lifecycle assertions.
+PASS focused HUD bank/column/palette independence checks, updated to 59 tiles.
+PASS 57 SPI cadence cases: OUT-to-OUT >=18 and OUT-to-IN >=17 clocks.
+PASS 25,600 linked UART cases: 88-clock body, 91-clock RCALL slot.
+Logs/reports: default/skill-notice-validation/
+
+No full paired-game or broad world-model suite repeated. Last full checkpoint
+is Pass 105; its 42/46 online and 30-byte loading margins are historical and
+do not measure this ROM's added UI byte/path. Next full check after another
+1-3 substantial passes, sooner for timing/ownership changes or failure.
+No physical ESP/Wi-Fi/public Room or real-TV test. Not republished to uzenet.us.

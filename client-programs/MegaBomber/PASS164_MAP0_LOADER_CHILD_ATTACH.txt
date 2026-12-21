@@ -1,0 +1,33 @@
+MegaBomber pass164 - MAP0 owns persistent media loading
+
+Goal
+----
+Use PER USUAL / MAP0 as the only cold-loader ROM.  SPI RAM survives the
+Bootloader5 reflash on the target path, so MAP1..MAP19 no longer carry recovery
+code that can repopulate a damaged cache.  If inherited state is invalid the
+user reloads the base ROM.
+
+MAP0 only
+---------
+- Bootloader5 signature check and FAT_Init.
+- CUzeBox ACMD41 timeout recovery.
+- SpiRamInitGetSize() / 2 MiB capacity probe.
+- FAT-state creation/repair.
+- Common asset / preview / trophy SD -> SPI-RAM preload.
+- MENU and GAME ADPCM SD -> SPI-RAM preload / verification.
+- Detailed SD/FAT/SPI/audio startup diagnostics.
+
+MAP1..MAP19
+-----------
+- Read and checksum the cross-ROM resume mailbox before cache use.
+- Validate common assets plus both ADPCM regions from immediate parent probes.
+- Inherit MAP0's 32-bank (2 MiB) capacity result.
+- Attach to the persistent preview/audio image; never call FAT_Init or reload a
+  missing region.
+- On missing/stale/corrupt state, show only "LOAD BASE ROM" and stop.
+- Retain only FAT sector traversal plus Bootld_Request so a child can still
+  select and chainload another arena directly from the persistent FAT geometry.
+
+The handoff version is bumped to 7 and cache-layout ID to 11 so old handoffs
+cannot be adopted accidentally.  MIDI handoffs now probe the common asset
+region too instead of writing zero probe bytes.

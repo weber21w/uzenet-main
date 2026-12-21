@@ -1,0 +1,61 @@
+MegaBomber pass216 - SWIRLY grid + stun/kick collision + MAGNETRON animation
+
+SWIRLY CANDY (MAP18)
+--------------------
+- Rebuilt the arena around the normal Bomberman hardblock lattice. Ordinary
+  hardblocks now exist only at odd/odd logical cells.
+- The four blue hubs occupy four normal hardblock positions: (3,3), (9,3),
+  (3,7), and (9,7). They remain solid and therefore preserve the grid.
+- Only the eight initial sphere cells are forced to floor. Other nearby cells
+  retain destructible soft blocks, so a rigid sphere pair can still be blocked
+  until the player clears its path.
+- No changes were made to the linked-pair rotation state machine or its bounded
+  swept-path checks.
+
+STUN / KICKED-BOMB COLLISION
+----------------------------
+- STUNLENGTH changed from 255 frames (~4.25 s) to 2*SEC (120 frames / 2.0 s).
+- StunPlayer() is now edge-triggered: hitting an already-stunned player does
+  not restart player_wait, player_frame, player_ftime, or the stuck voice.
+- Kicked bombs no longer sample player collision only at grid-aligned bomb
+  coordinates. Every normal kicked-bomb movement step tests the prospective
+  bomb rectangle against each player's actual pixel position, including a
+  player currently between 8x8 tile positions.
+- On impact the bomb is returned to the last legal 16x16 gameplay cell before
+  it is stopped. This avoids leaving a resting bomb on an odd 8x8 half-cell.
+- A stopped bomb cannot immediately be re-kicked into an already-stunned
+  adjacent player. A one-frame STUN_RECOVERY_GUARD also spans the frame where
+  UpdatePlayers() clears STUNNED after Input() has already run, guaranteeing
+  the player reaches one real input frame before that same adjacent bomb can
+  be kicked into them again. No new SRAM is used; player_wait[] carries the
+  marker only during that handoff frame.
+- The guard is applied at the player/CPU kick entry points (and MAGNETRON's
+  automatic bomb kick), not in MovingBombBlocked(), so normal moving bombs do
+  not pay a second four-player scan at each aligned cell.
+- Conveyor-driven bombs retain their existing non-stun collision path.
+
+MAGNETRON (MAP16)
+-----------------
+- Restored both authored animation frames for the left magnet and both for the
+  right magnet from data/graphics/map16/magnetron_specials.png. The existing
+  phase logic now visibly alternates the magnet on the side applying the pull.
+- The full special bank grows from 56 to 64 tiles.
+- To remain within Mode 3's 8-bit VRAM index with RAM_TILES_COUNT=36, MAP16
+  stores four soft-block dissolve metatiles instead of five. The explosion
+  sequence maps its final logical dissolve stage to the fourth stored frame.
+- MAP16 therefore contains exactly 220 flash tiles (0..219); after the 36-tile
+  RAM offset the highest Mode 3 tile ID is exactly 255. No RAM tiles were lost.
+
+VALIDATION
+----------
+- validate_pass216_stun_kick.py passes.
+- validate_map16_magnetron.py passes and verifies the 64-tile special bank and
+  exact 219+36=255 Mode 3 ceiling.
+- validate_map17_nonstop_swirly.py passes and verifies all SWIRLY ordinary
+  hardblocks are grid aligned.
+- Fixed-budget AI, moving-bomb alignment, carry/throw, CONTRAPTION conveyors,
+  MOVE N GROVE, MYSTERY CART, SWIRLY linked-pair, midpoint/danger, pass210 ROM
+  recovery, pass212 compaction, and pass214 flash-wear validators pass.
+- `make -n MAP=16 single` and `make -n MAP=18 single` both resolve. avr-gcc is
+  not installed in this environment, so final AVR flash/SRAM sizes still need
+  the normal Uzebox toolchain.

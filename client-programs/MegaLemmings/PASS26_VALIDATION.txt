@@ -1,0 +1,85 @@
+MegaLemmings Pass 26 validation
+=========================
+
+Architecture
+------------
+Visible framebuffer: 96x64 4bpp / 3072 AVR bytes (unchanged)
+Max lemmings: 60 (unchanged)
+Compact render pool: 60 x 4 bytes = 240 AVR bytes (unchanged)
+Compact coordinate envelope: X 0..2047 (11 bits), Y 0..1023 (10 bits)
+Visual cache: 256x128 4bpp = 16384 SPI-RAM bytes
+Mutable solid world: exact-size 8x8-tiled 1bpp, bank 1 then bank-0 spill
+Steel: sparse resident 8x8 tile records
+Hazards: resident per-tile lookup + sparse 2bpp/visual records
+Visual source art: random-access PackBits 64x64 chunks on SD
+Physics collision: 10-byte local 8x8 solid-tile probe; no full-height columns
+
+SRAM intent
+-----------
+LevelMeta v8 repacking keeps the previous logical footprint while adding 16-bit
+height and high gadget-Y bits. Camera Y grows by one byte, reclaimed by unioning
+the selector-only mouse accumulator with link-only result score bytes. No new
+persistent gameplay SRAM is intended relative to Pass 25. The removal of
+full-height collision-column locals substantially reduces worst-case stack use.
+Target avr-gcc/avr-size is not installed in this validation environment.
+
+Level scan/pack
+---------------
+Source tutorial/single candidates: 874
+Accepted conservative solo: 532
+Rejected for remaining gameplay semantics: 342
+Hidden link entries: 1 (Invertislands 30+30)
+Total UZLP v8 entries: 533
+Total level streams validated: 2132
+Final MEGALEMM.DAT bytes: 10344806
+UZMU offset: 10303774
+
+Accepted-set geometry:
+  widest:  Brute Fours                         1280x200
+  tallest: feLIX Baumgartner saves the day!    320x1000
+  largest: Run Forrest!                        650x970 = 630500 pixels
+  wider than Pass-25 608: 76
+  taller than Pass-25 200: 68
+  60-lemming solos: 23
+
+No source level is rejected for map dimensions. The complete bundled source
+dimension envelope fits the Pass-26 coordinate/storage architecture. The worst
+8x8-tiled solid plane is Run Forrest! at 80032 bytes.
+
+Remaining rejection reasons (overlap):
+  triggered/trap gadget: 181
+  population >60:         89
+  torus topology:         61
+  gadget representation: 44
+  source timer:           35
+
+Single-reason rejections:
+  triggered/trap: 138
+  population:       52
+  torus:            44
+  gadget:           20
+  timer:            29
+
+Compatibility/order
+-------------------
+PASS: selector positions/source IDs 1-396 match Pass 25
+PASS: all 19 music stream payloads, loop offsets and flags match Pass 25
+PASS: hidden link map remains final and excluded from solo count
+PASS: extended skill counts survive v8 metadata
+
+Validation commands
+-------------------
+PASS: ./host/run_tests.sh (strict -Wall -Wextra -Werror)
+PASS: host loads all 533 worlds and fills a visual cache around each hatch
+PASS: slot 59 compact-render regression at world X=1176 (>1023 old path)
+PASS: slot 59 compact-render regression at world Y=920 (>255 old path)
+PASS: python3 tools/verify_level_pack.py default/MEGALEMM.DAT
+PASS: all 533 x 4 UZLP v8 streams structurally decoded/validated
+PASS: python3 tools/verify_music_pack.py default/MEGALEMM.DAT
+PASS: python3 tools/verify_pass19_video.py
+
+Hardware check
+--------------
+Run `make clean && make` in default/ on the Uzebox tree and inspect Program/Data.
+Pass 25 was reported on target at Program 50060 bytes / Data 3906 bytes. Pass 26
+adds cache/streaming code in flash but intentionally holds persistent SRAM flat.

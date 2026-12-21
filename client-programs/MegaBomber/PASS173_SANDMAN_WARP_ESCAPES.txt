@@ -1,0 +1,13 @@
+MegaBomber pass 173 - SANDMAN warp escape spaces
+
+Changes
+- Removed the hardblocks at SANDMAN metatile coordinates (7,3) and (7,7).
+- Guaranteed a permanent empty metatile touching every quicksand/warp:
+  - warp (2,2)  -> floor (3,2)
+  - warp (10,2) -> floor (9,2)
+  - warp (2,8)  -> floor (3,8)
+  - warp (10,8) -> floor (9,8)
+- These are authored FLOOR cells, not destructible barriers, so a player arriving
+  through a warp can always step off and back onto it without first using a bomb.
+- Extended validate_map5_sandman.py to lock the two opened center cells, exact
+  warp anchors, and the adjacent-floor invariant.

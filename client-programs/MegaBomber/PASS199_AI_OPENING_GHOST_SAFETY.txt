@@ -1,0 +1,150 @@
+MegaBomber pass 199 - opening reliability, danger consistency, ghost targeting
+==========================================================================
+Base: pass198_adpcm4_recovery_fixed_budget_ai_buildfix
+Date: 2026-09-21
+
+Purpose
+-------
+This is a behavior/safety correction to the fixed-budget CPU AI.  It does not
+replace or alter the pass198 ADPCM4 recovery implementation.  Persistent AI
+SRAM remains 63 bytes and the search/scheduler ceilings are unchanged.
+
+Observed hardware behavior that motivated this pass
+----------------------------------------------------
+- Stack diagnostic reached STK 41.  No new persistent AI RAM is added and the
+  fallback movement logic deliberately reuses an existing planner temporary.
+- Some CPU players remained stationary at round start while others acted.
+- CPUs that did act could plant an opening bomb and subsequently walk back into
+  its danger.
+- Ghost bombers could repeatedly target one player/position instead of changing
+  victims and repositioning.
+
+Root cause: standard-corner opening
+-----------------------------------
+The normal planner previously selected a direction only from a complete
+three-step route.  On untouched MAP0, all four conventional corner spawns have
+a legal two-step L-shaped escape but NO legal depth-3 route before the next soft
+block.  Random block removal therefore made CPU activation appear inconsistent:
+a player whose nearby blocks happened to open a depth-3 path acted, while one
+whose corner stayed conventional could remain still.
+
+Fixes
+-----
+1. Partial-route movement fallback
+   - Every walkable root gets a very-low-band one-step score even if it has no
+     depth-3 continuation.
+   - No extra route cells are expanded.
+   - Safe full routes still always beat safe partial routes.
+   - Existing f1 storage is reused for the tiny fallback bonus so no new
+     planner local/persistent byte is required.
+
+2. Depth-2 self-bomb escape proof
+   - A safe two-step route that has left BOTH the bomb's row and column is now
+     sufficient to prove an escape.
+   - This exactly matches the normal corner opening: e.g. left then down around
+     the corner is safe even when a third step is blocked by a soft block.
+   - No additional search nodes are evaluated.
+
+3. Strict danger score bands
+   The 1-bit danger field has no fuse-time urgency, so safety is made
+   lexicographic instead of allowing target/powerup bonuses to overwhelm it:
+       safe complete route     -48 .. 107
+       safe partial route      -60 .. -57
+       dangerous complete      -92 .. -77
+       dangerous partial       -126
+   Thus even a short safe step beats a longer route through a known blast.
+
+4. Do not plan/commit against a half-inserted bomb
+   New/landed/stopped bombs are still inserted one ray per frame.  Normal route
+   planning and boundary commits are now paused while bot_danger_hot or either
+   pending-bomb bitmap is nonzero.  This prevents an early root from winning a
+   four-slice decision before the new bomb's corresponding ray has reached the
+   active danger field.  Existing mid-cell movement finishes normally.
+
+   This does not increase worst-frame AI cost; danger-heavy frames perform less
+   normal planning while the fixed one-ray updater catches up.
+
+5. Ghost bomber target rotation
+   - A ghost still travels to the nearest useful perimeter firing position.
+   - After requesting one throw it cyclically switches to the next valid live
+     opponent rather than camping on the same cached victim indefinitely.
+   - It reuses the existing two cached target bits; no new SRAM.
+   - Removed the old local candidates[3] array to be stack-conscious.
+
+6. Ghost throw geometry corrected for current 15x11 arena
+   UpdateGhostBomber() still contained legacy left/right coordinate equations.
+   Top throws were correct, but:
+   - left-side throws were displaced three tile rows;
+   - right-side throws could be created at Y=32..50, outside the current
+     Y=1..21 playfield.
+
+   The throw origin is now the exact inverse of the existing death->ghost
+   perimeter mapping:
+       left:  y = ARENA_START_Y + 2*(11-pos)
+       top:   x = 2*(pos-12), y = ARENA_START_Y
+       right: y = ARENA_START_Y + 2*(pos-27)
+
+   Perimeter transition positions 11,12,26,27 never throw.  Edge/corner targets
+   are clamped to the neighboring legal firing position, at most one logical
+   cell off-axis, so the bomb blast still covers them.
+
+Fixed-budget invariants retained
+--------------------------------
+- exactly two CPU service slots per gameplay frame;
+- one root phase per serviced normal CPU;
+- <=13 route-cell expansions per root;
+- <=3 deliberate-bomb utility cells per root;
+- exactly four bomb-owner checks per root;
+- <=1 bomb danger ray per frame;
+- no full-map BFS/A*;
+- no 16-slot bomb count scan at commit;
+- controller output remains padstate[];
+- persistent AI RAM remains 63 bytes.
+
+Changed files
+-------------
+- bot.h
+  partial fallback, depth-2 escape, danger-stability gate, safety score bands,
+  ghost target rotation/perimeter candidate cleanup.
+- logic.h
+  corrected ghost left/top/right throw origins for current arena geometry.
+- tools/validate_fixed_budget_ai.py
+  updated score proof and pass199 fixed-budget invariants.
+- tools/validate_pass199_ai_behavior.py
+  new opening/ghost/danger regression model.
+
+ADPCM4
+------
+No ADPCM4 codec, mixer, resident-audio data, cache layout, generated sound data,
+or audio validator files were changed in this pass.
+
+Validation
+----------
+PASS tools/validate_fixed_budget_ai.py
+PASS tools/validate_pass199_ai_behavior.py
+PASS tools/validate_carry_bomb.py
+PASS tools/validate_throw_fuse.py
+PASS tools/validate_moving_bomb_alignment.py
+PASS tools/validate_no_poison.py
+PASS tools/validate_adpcm4_release.py
+PASS tools/validate_adpcm_release.py
+PASS tools/validate_adpcm_sfx.py
+PASS tools/validate_map21_decked_out.py
+
+The pass199 behavior validator explicitly proves that all four untouched MAP0
+corner starts have a valid depth-2 L escape and no depth-3 route, reproducing
+the pass198 startup-stall condition before checking the new source invariant.
+
+Hardware test priority
+----------------------
+Build all maps with:
+    make clean
+    make STACK_DIAG=1 release-adpcm4
+
+Test four CPUs on PER USUAL first with no manual intervention.  Confirm:
+- all four begin acting regardless of random block removal;
+- opening bombs are followed by a corner escape rather than a return into the
+  blast line;
+- STK does not fall below the pass198 observed 41 (report the new minimum);
+- after deaths, CPU ghosts change victims after throws and use left/top/right
+  firing positions that actually line up with the current arena.

@@ -1,0 +1,435 @@
+--- a/main.c
++++ b/main.c
+@@ -11,7 +11,11 @@
+ #include "data/graphics/font.inc"
+ #include "data/graphics/mapincludes.inc"
+ #include "data/graphics/spriteoffsets.inc"
++#if MAP == 0
+ #include "data/graphics/gui/guitiles.inc"
++#else
++#include "data/graphics/gui/guitiles_child.inc"
++#endif
+ #include "data/graphics/sprites.inc"
+ #include "data/graphics/frames.inc"
+ #include <uzebox.h>
+--- a/MegaBomber.c
++++ b/MegaBomber.c
+@@ -11,7 +11,11 @@
+ #include "data/graphics/font.inc"
+ #include "data/graphics/mapincludes.inc"
+ #include "data/graphics/spriteoffsets.inc"
++#if MAP == 0
+ #include "data/graphics/gui/guitiles.inc"
++#else
++#include "data/graphics/gui/guitiles_child.inc"
++#endif
+ #include "data/graphics/sprites.inc"
+ #include "data/graphics/frames.inc"
+ #include <uzebox.h>
+--- a/gui.h
++++ b/gui.h
+@@ -7,26 +7,29 @@
+    for(u8 y=0;y<VRAM_TILES_V;y+=2)
+    for(u8 x=0;x<VRAM_TILES_H;x+=2){
+       SetMapTile(x  ,y  ,0);
+-	  if(x<14){SetMapTile(x+1,y  ,1);}
+-	  if(y<11){SetMapTile(x  ,y+1,2);}
++      if(x<14){SetMapTile(x+1,y  ,1);}
++      if(y<11){SetMapTile(x  ,y+1,2);}
+       if(x<14 && y<11){SetMapTile(x+1,y+1,3);}
+    }
+ }
+ */
+ void BlankCursor(u8 x, u8 y, u8 w, u8 h){
+-   /* DrawCursor() writes a 2x2 map tile. Cursor-clear call sites historically
+-      described only the top-left row span, which left the lower cursor row
+-      behind at the bottom of a menu range. Clear one extra row so the full
+-      2x2 cursor is always erased before it is redrawn. */
+    for(u8 j=0;j<=h;j++)
+    for(u8 i=0;i<w;i++)
+       SetTile(x+i,y+j,BLANKT);
+ }
+ 
+ void DrawCursor(u8 x, u8 y){
++#if MAP == 0
+    SetMapTile(x,y,CURSORSTART);
++#else
++   /* Child ROMs omit the four 2x2 cursor tiles.  Setup screens already have
++      the compact font in RAM; X (tile 29) is an adequate one-tile selector. */
++   vram[((u16)y*VRAM_TILES_H)+x]=29U;
++#endif
+ }
+ 
++#if MAP == 0
+ static void DrawMenuRaw(u8 x,u8 y,u8 w,u8 h,u8 frame,u8 blank){
+    /* frame/blank are already VRAM tile indices. Normal menus pass ROM-backed
+       indices; the in-game pause menu passes RAM-backed indices. */
+@@ -58,6 +61,31 @@
+    DrawMenuRaw(x,y,w,h,(u8)(RAM_TILES_COUNT+MENUSTART),
+       (u8)(RAM_TILES_COUNT+BLANKT));
+ }
++#else
++#define CHILD_GUI_FRAME_RAM_TILE 35U
++
++static void DrawMenuSimpleRaw(u8 x,u8 y,u8 w,u8 h,u8 frame,u8 blank){
++   for(u8 xx=x;xx<=x+w;xx++){
++      vram[((u16)y*VRAM_TILES_H)+xx]=frame;
++      vram[((u16)(y+h)*VRAM_TILES_H)+xx]=frame;
++   }
++   for(u8 yy=y+1;yy<y+h;yy++){
++      u16 o=(u16)yy*VRAM_TILES_H;
++      vram[o+x]=frame;
++      vram[o+x+w]=frame;
++      for(u8 xx=x+1;xx<x+w;xx++) vram[o+xx]=blank;
++   }
++}
++
++void DrawMenu(u8 x,u8 y,u8 w,u8 h){
++   /* Child frontends favor flash over decoration: one generated RAM tile
++      replaces GuiTiles 1..12 (eight frame tiles + four cursor tiles). */
++   u16 o=(u16)CHILD_GUI_FRAME_RAM_TILE*64U;
++   for(u8 i=0;i<64;i++) ram_tiles[o+i]=0x12U;
++   DrawMenuSimpleRaw(x,y,w,h,CHILD_GUI_FRAME_RAM_TILE,
++                     (u8)(RAM_TILES_COUNT+BLANKT));
++}
++#endif
+ 
+ void DrawOpeningMenu(u8 x, u8 y, u8 w, u8 h, int speed){
+    u8 mt;
+@@ -732,8 +760,12 @@
+       return 0;
+ 
+    u8 textBase=count;
+-   name=&levelNames[pgm_read_byte(&levelNameOffset[choice])];
+-   PreviewDrawText(pgm_read_byte(&levelNameX[choice]),19,name,textBase,count);
++   name=PreviewStageName();
++   u8 len=0; while(name[len] && len<(PREVIEW_STAGE_META_BYTES-1U)) len++;
++   PreviewDrawText((u8)((30U-len)>>1),19,name,textBase,count);
++   /* Metadata scratch lives in the otherwise blank bottom VRAM row; erase it
++      before the next visible frame so raw ASCII can never become tile IDs. */
++   for(u8 i=0;i<PREVIEW_STAGE_META_BYTES;i++) name[i]=(char)(RAM_TILES_COUNT+BLANKT);
+    return 1;
+ }
+ 
+@@ -1054,14 +1086,19 @@
+ #define PAUSE_FRAME_RAM_FIRST 28U
+ 
+ static void LoadPauseFrameToRam(void){
+-   /* GuiTiles 1..8 are the normal frame. During gameplay MapTiles must remain
+-      selected, so copy the same eight tiles into RAM slots 28..35. */
++#if MAP == 0
++   /* MAP0 keeps the decorative eight-tile GUI frame. */
+    for(u8 t=0;t<8;t++){
+       u16 src=((u16)(MENUSTART+t))<<6;
+       u16 dst=((u16)(PAUSE_FRAME_RAM_FIRST+t))<<6;
+       for(u8 i=0;i<64;i++)
+          ram_tiles[dst+i]=pgm_read_byte(&GuiTiles[src+i]);
+    }
++#else
++   /* Child ROMs keep only GuiTiles[0]. One solid RAM frame is sufficient. */
++   u16 dst=((u16)PAUSE_FRAME_RAM_FIRST)<<6;
++   for(u8 i=0;i<64;i++) ram_tiles[dst+i]=0x12U;
++#endif
+ }
+ 
+ void InGameMenu(){//This is running with the gamefield drawn...
+@@ -1097,7 +1134,11 @@
+       for(u8 x=10;x<20;x++)
+          restore_tiles[restorepos++]=vram[x+((u16)y*VRAM_TILES_H)];
+ 
++#if MAP == 0
+    DrawMenuRaw(10,10,9,5,PAUSE_FRAME_RAM_FIRST,PAUSE_BLANK_RAM_TILE);
++#else
++   DrawMenuSimpleRaw(10,10,9,5,PAUSE_FRAME_RAM_FIRST,PAUSE_BLANK_RAM_TILE);
++#endif
+    CompPrint(12,11,PSTR("PAUSED"));
+    WaitVsync(1);
+ 
+--- a/previewstream.c
++++ b/previewstream.c
+@@ -134,6 +134,14 @@
+ }
+ 
+ 
++
++char *PreviewStageName(void){
++    /* Borrow 16 bytes from the bottom VRAM row only during the blocking preview
++       update.  Keeping the string out of ram_tiles[] is important: stage-name
++       glyph generation itself consumes the reserved preview UI RAM tiles. */
++    return (char *)(vram+((u16)(VRAM_TILES_V-1U)*VRAM_TILES_H));
++}
++
+ u8 PreviewLoad(u8 index,u8 x,u8 y){
+     MbDbgWrite(8,0x80);
+     MbDbgWrite(9,index);
+@@ -187,6 +195,12 @@
+            vram[((u16)(y+yy)*VRAM_TILES_H)+x+xx]=tmp[((u16)yy*PREVIEW_W)+xx];
+         MbDbgWrite(24,yy);
+      }}
++    /* Pass 230 stores the NUL-terminated stage name in padding at the end of
++       each fixed preview slot. This removes the name/offset/X tables from all
++       map ROMs without changing preview tile/map offsets. */
++    PreviewSpiRead((u16)(base+PREVIEW_STAGE_META_OFFSET),
++                   PreviewStageName(),PREVIEW_STAGE_META_BYTES);
++    PreviewStageName()[PREVIEW_STAGE_META_BYTES-1]=0;
+     MbDbgWrite(25,0x85);
+     return count;
+ 
+@@ -215,7 +229,7 @@
+ 
+ u8 PreviewDrawText(u8 x,u8 y,const char *text,u8 textBase,u8 nextTile){
+     char c;
+-    while((c=pgm_read_byte(text++))!=0){
++    while((c=*text++)!=0){
+         if(c==' '){
+             vram[((u16)y*VRAM_TILES_H)+x++]=RAM_TILES_COUNT;
+             continue;
+--- a/previewstream.h
++++ b/previewstream.h
+@@ -9,6 +9,8 @@
+ #define PREVIEW_COUNT 22
+ #define PREVIEW_SPI_SLOT_SIZE 1536U
+ #define PREVIEW_SPI_BASE 0x2000U
++#define PREVIEW_STAGE_META_BYTES 16U
++#define PREVIEW_STAGE_META_OFFSET (PREVIEW_SPI_SLOT_SIZE-PREVIEW_STAGE_META_BYTES)
+ 
+ /* Result/title assets share the former TROPHY.DAT slot.  Victory no longer
+    composites full player sprites: one white 16x16 head template is cached in
+@@ -42,6 +44,7 @@
+ u8 PreviewStreamInit(void);
+ u8 PreviewLoad(u8 index,u8 x,u8 y);
+ u8 PreviewDrawText(u8 x,u8 y,const char *text,u8 textBase,u8 nextTile);
++char *PreviewStageName(void);
+ u8 ResultPrepareRam(void);
+ u8 TitlePrepareRam(void);
+ void TitleDrawLogo(u8 x,u8 y);
+--- a/uzenet.h
++++ b/uzenet.h
+@@ -57,7 +57,7 @@
+ /* Scan, do not assume byte alignment. Repeated !M beacons let a freshly
+    started AVR discard stale UART bytes and rediscover both human membership
+    and the seats physically owned by this certificate/device. */
+-static bool UnWaitMask(u8 want_local,u8 *network,u8 *local,u16 frames){
++static __attribute__((noinline)) bool UnWaitMask(u8 want_local,u8 *network,u8 *local,u16 frames){
+    u8 state=0,nm=0;
+    while(frames--){
+       int16_t c;
+@@ -102,7 +102,7 @@
+    return false;
+ }
+ 
+-static void UzeNetSendFormat(void){
++static __attribute__((noinline)) void UzeNetSendFormat(void){
+    UnPut(UN_CMD_SET_INPUT_FORMAT);
+    UnPut(1);                         /* input_bytes */
+    UnPut(4);                         /* max_players */
+@@ -111,7 +111,7 @@
+ 
+ /* STATE payload: epoch, network mask, input bytes, max players, seed,
+    options, player slots, teams, CPU difficulty, map. */
+-static bool UzeNetReadState(u8 *out_map,u16 frames){
++static __attribute__((noinline)) bool UzeNetReadState(u8 *out_map,u16 frames){
+    u8 r[10];
+    if(!UnReadNAfter(UN_EVT_STATE,r,10,frames)) return false;
+    if(r[2]!=1 || r[3]!=4 || r[9]>21) return false;
+--- a/data/strings.inc
++++ b/data/strings.inc
+@@ -30,7 +30,10 @@
+ 
+ 
+ 
+-/* Select-level names use one packed NUL-separated pool. */
++/* Select-level names now live in the 16-byte padding tail of each preview
++   slot. Keep the historical table source available only for diagnostics/tools;
++   release ROMs deliberately do not compile it. */
++#ifdef MB_EMBED_STAGE_NAMES
+ const char levelNames[] PROGMEM =
+    "PER USUAL\0"
+    "FACTORY FLOOR\0"
+@@ -57,3 +60,4 @@
+ ;
+ const unsigned char levelNameOffset[22] PROGMEM = {0,10,24,36,45,60,69,76,85,97,112,124,137,149,162,174,189,199,207,220,233,246};
+ const unsigned char levelNameX[22] PROGMEM = {10,8,9,11,8,11,12,11,9,8,9,9,9,9,9,8,10,11,9,9,9,9};
++#endif
+--- a/tools/build_uze_bundle.py
++++ b/tools/build_uze_bundle.py
+@@ -20,6 +20,17 @@
+ TROPHY_SLOT = 5 * SECTOR
+ ASSET_BYTES = MUSIC_SLOT + PREVIEW_COUNT * PREVIEW_SLOT + TROPHY_SLOT
+ 
++LEVEL_NAMES = [
++    "PER USUAL", "FACTORY FLOOR", "IGLOO ARENA", "TREETOPS",
++    "MANIC MINECART", "SAND MAN", "SEESAW", "TRAPDOOR",
++    "ATOP FUNGUS", "HIDE SEEK BOOM", "CLANK CLANK", "RING OF FIRE",
++    "ROAD CLOSED", "STRANGE LOOP", "CONTRAPTION", "GRASS QUADRANT",
++    "MAGNETRON", "NONSTOP", "SWIRLY CANDY", "MOVE N GROVE",
++    "MYSTERY CART", "DECKED OUT",
++]
++PREVIEW_META_BYTES = 16
++
++
+ 
+ def read_uze(path: Path) -> bytes:
+     b = path.read_bytes()
+@@ -44,6 +55,22 @@
+     return b + bytes([pad]) * (size - len(b))
+ 
+ 
++def fit_preview(path: Path, index: int) -> bytes:
++    # The last 16 bytes of every fixed 1536-byte preview slot were padding.
++    # Store the NUL-terminated stage name there so child ROMs do not each carry
++    # the flash name/offset/X tables.  The preview image format itself is
++    # unchanged and existing tile/map offsets stay valid.
++    raw = path.read_bytes()
++    if len(raw) > PREVIEW_SLOT-PREVIEW_META_BYTES:
++        raise SystemExit(f'{path}: preview {index} uses reserved metadata tail ({len(raw)} bytes)')
++    b = bytearray(raw + bytes(PREVIEW_SLOT-len(raw)))
++    name = LEVEL_NAMES[index].encode('ascii')
++    if len(name) >= PREVIEW_META_BYTES:
++        raise SystemExit(f'preview {index} name too long: {LEVEL_NAMES[index]!r}')
++    b[-PREVIEW_META_BYTES:] = name + bytes(PREVIEW_META_BYTES-len(name))
++    return bytes(b)
++
++
+ def main():
+     ap = argparse.ArgumentParser()
+     ap.add_argument('--output', type=Path, required=True)
+@@ -69,7 +96,7 @@
+         out += fit(a.music, MUSIC_SLOT, 'MUSIC.DAT slot')
+     for n in range(PREVIEW_COUNT):
+         name = f'PREVIEW{n}.DAT' if n < 10 else f'PREV{n}.DAT'
+-        out += fit(a.previews_dir / name, PREVIEW_SLOT, f'preview {n} slot')
++        out += fit_preview(a.previews_dir / name, n)
+     out += fit(a.trophy, TROPHY_SLOT, 'TROPHY.DAT slot')
+ 
+     if a.adpcm:
+--- a/data/graphics/gui/guitiles_child.inc
++++ b/data/graphics/gui/guitiles_child.inc
+@@ -0,0 +1,11 @@
++/* Pass 230 child GUI: only the blank flash tile is retained. */
++const char GuiTiles[] PROGMEM = {
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
++};
+--- a/tools/validate_pass230_child_flash_optimization.py
++++ b/tools/validate_pass230_child_flash_optimization.py
+@@ -0,0 +1,56 @@
++#!/usr/bin/env python3
++from pathlib import Path
++import importlib.util, tempfile
++
++r=Path(__file__).resolve().parents[1]
++main=(r/'main.c').read_text()
++gui=(r/'gui.h').read_text()
++preview=(r/'previewstream.c').read_text()
++ph=(r/'previewstream.h').read_text()
++strings=(r/'data/strings.inc').read_text()
++child=(r/'data/graphics/gui/guitiles_child.inc').read_text()
++uze=(r/'uzenet.h').read_text()
++
++assert '#if MAP == 0\n#include "data/graphics/gui/guitiles.inc"\n#else\n#include "data/graphics/gui/guitiles_child.inc"' in main
++assert child.count('0x') == 64, 'child GuiTiles must retain only one blank tile'
++assert 'CHILD_GUI_FRAME_RAM_TILE 35U' in gui
++assert 'DrawMenuSimpleRaw' in gui
++assert 'vram[((u16)y*VRAM_TILES_H)+x]=29U;' in gui
++assert '#ifdef MB_EMBED_STAGE_NAMES' in strings
++assert 'name=PreviewStageName();' in gui
++assert 'PREVIEW_STAGE_META_BYTES 16U' in ph
++assert 'base+PREVIEW_STAGE_META_OFFSET' in preview
++assert 'while((c=*text++)!=0)' in preview
++assert 'noinline)) bool UnWaitMask' in uze
++assert 'noinline)) void UzeNetSendFormat' in uze
++assert 'noinline)) bool UzeNetReadState' in uze
++
++# Historical linked child data replaced by this pass: 12 GUI tiles plus
++# packed stage-name pool/offset/X arrays.
++old_gui=13*64
++new_gui=64
++names=[
++    'PER USUAL','FACTORY FLOOR','IGLOO ARENA','TREETOPS','MANIC MINECART',
++    'SAND MAN','SEESAW','TRAPDOOR','ATOP FUNGUS','HIDE SEEK BOOM','CLANK CLANK',
++    'RING OF FIRE','ROAD CLOSED','STRANGE LOOP','CONTRAPTION','GRASS QUADRANT',
++    'MAGNETRON','NONSTOP','SWIRLY CANDY','MOVE N GROVE','MYSTERY CART','DECKED OUT']
++old_names=sum(len(x)+1 for x in names[:-1])+len(names[-1])+22+22
++saved=(old_gui-new_gui)+old_names
++assert old_names==300
++assert saved==1068
++
++# Exercise the bundle helper to prove metadata stays inside the fixed preview
++# slot and is NUL terminated without moving any following asset offset.
++spec=importlib.util.spec_from_file_location('build_uze_bundle',r/'tools/build_uze_bundle.py')
++m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
++assert len(m.LEVEL_NAMES)==22 and m.PREVIEW_META_BYTES==16
++with tempfile.TemporaryDirectory() as td:
++    p=Path(td)/'PREVIEW0.DAT'; p.write_bytes(b'X'*100)
++    b=m.fit_preview(p,0)
++    assert len(b)==1536
++    assert b[-16:].split(b'\0',1)[0]==b'PER USUAL'
++    assert b[:100]==b'X'*100
++
++print(f'PASS pass230: child flash data reduced by {saved} bytes before code-size effects')
++print('PASS pass230: preview names use existing 16-byte slot padding; bundle offsets unchanged')
++print('PASS pass230: child GUI keeps only blank flash tile and generates frame/cursor from RAM')
+--- a/PASS230_CHILD_FLASH_OPTIMIZATION.txt
++++ b/PASS230_CHILD_FLASH_OPTIMIZATION.txt
+@@ -0,0 +1,54 @@
++MegaBomber Pass 230 - child-ROM flash optimization
++===================================================
++
++Problem
++-------
++MAP2 ADPCM4 linked at 62,228 bytes, 788 bytes over the fixed 60 KiB
++(61,440-byte) program payload used by every composite map record.
++
++Changes
++-------
++1. Child MAP1..21 builds no longer embed the 12 decorative GuiTiles after the
++   blank tile. MAP0 keeps the original 13-tile GUI. Child setup/result screens
++   generate one simple menu-frame tile in ram_tiles[] and use the compact-font
++   X glyph as the cursor. The pause menu likewise generates one RAM frame tile.
++   Guaranteed child flash-data reduction: 12 * 64 = 768 bytes.
++
++2. The packed level-name pool plus offset/X tables are no longer compiled into
++   release ROMs. build_uze_bundle.py writes each NUL-terminated stage name into
++   the last 16 bytes of that stage's already-fixed 1536-byte preview slot.
++   PreviewLoad() fetches those 16 bytes into temporary bottom-row VRAM scratch
++   and MapSelectLoad() centers/draws the RAM string before clearing the scratch.
++   Bundle sector offsets and preview tile/map offsets are unchanged.
++   Guaranteed flash-data reduction: 300 bytes.
++
++3. Large UzeNet helpers used at multiple cold-path call sites are forced
++   out-of-line under LTO (UnWaitMask, UzeNetSendFormat, UzeNetReadState). This
++   is intended to prevent repeated inlining in the nearly-full child ROMs.
++
++Deterministic data reduction before code-size effects: 1,068 bytes.
++Starting from the reported MAP2 size of 62,228 bytes, data alone projects to
++61,160 bytes, 280 bytes below the 61,440-byte ceiling. The simpler child menu
++renderer and out-of-line networking should provide additional margin, but the
++exact AVR result must be measured with the local avr-gcc toolchain.
++
++No SRAM allocation was added. The stage-name scratch borrows 16 bytes of the
++bottom VRAM row during the blocking preview update and is erased before the
++next visible frame.
++
++Validation
++----------
++- all map-specific validators pass
++- pass216/217/218/219 gameplay regressions pass
++- pass227 Four Score/late join regression passes
++- pass228 fixed 121-sector composite layout regression passes
++- pass229 linker regression passes
++- pass230 flash/layout regression passes
++- make -n bundle-adpcm4 resolves
++
++Recommended build:
++  cd default
++  make clean
++  make bundle-adpcm4
++
++If MAP2 is still the largest map, report its avr-size line after this pass.

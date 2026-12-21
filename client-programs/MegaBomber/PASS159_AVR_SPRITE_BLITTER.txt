@@ -1,0 +1,20 @@
+MegaBomber pass159 - AVR sprite compositor recovery
+
+- Replaces C PalletBlitSprite() with BlitSprite4bpp in Mode3 AVR assembly.
+- Packed shared graphics remain 4bpp (32 bytes/tile); no ~6K flash regression to 8bpp.
+- Transparent nibble 0 is skipped; palette/flip semantics match the former C path.
+- Flash-resident direct-color level sprites (including MAP1 IGLOO foreground) use
+  the existing AVR 8bpp blitter pointed at SpecialSprites[] instead of a C pixel loop.
+- MAP2 keeps its tree-mask-specialized path; MAP4 keeps its RAM-backed portal path.
+- Dynamic sprite RAM tile limit is clamped to RAM_TILES_COUNT. When all 36 slots are
+  consumed, overlaps requiring a new tile are clipped rather than overrunning the
+  restore table; overlaps on already-ramified tiles may still composite.
+- pass158 IGLOO inverted-font-color leveltiles source is retained.
+- default/cuzebox.exe remains removed.
+
+Validation in OpenAI environment:
+- New 4bpp AVR routine assembles with clang's AVR integrated assembler.
+- Direct 8bpp AVR routine with SpecialSprites[] assembles for MAP1.
+- Packed-blitter, IGLOO, and ADPCM release validators pass.
+- MAP1 ADPCM make -n graph resolves.
+- avr-gcc is unavailable here, so final GNU AVR link/size/hardware timing remains local.

@@ -1,0 +1,104 @@
+Pass112 - Source-sized exit triggers
+2026-11-01
+
+Behavior and source evidence
+----------------------------
+Pinned Lix0.10.36 f1e805048fe439a4a0e9cc650c613713ababac8b:
+src/tile/gadtile.d defines a centered12x12 source goal rectangle.
+src/physics/lixxie/perform.d checks the foot against the goal's rectangle
+after the current job, using exclusive right/bottom boundaries.
+All22 goal graphic types used by source-backed bundled levels have12x12
+dimensions after definitions are applied; goal-dimensions.json records them.
+
+The old port accepted [-3,5)x[-4,9) resident pixels (8x13). C and assembly now
+use [-3,3)x[-3,3), the nominal6x6 half-scale box. The broad code-3 trigger
+plane still serves as a fast prefilter. World_ExitAt now requires an actual
+exit-center match for every valid GR34 version, including trap-free v1.
+Previously v1 fell back to treating an unmatched code-3 pixel as an exit,
+which would have bypassed any tightened rectangle.
+
+No terrain, steel, trigger plane, world dimensions or visual assets rewritten.
+Existing rounded goal centers remain: source half-pixel/odd-coordinate phase
+losses are not fixed by this nominal rectangle. New goal assets with other
+source sizes would need corresponding converter/runtime support.
+
+Replay result
+-------------
+Same original Minimalism * replay and fixed-60 hatch startup offset. No event
+retiming. Compared with the unchanged pinned verifier trace from Pass109/110.
+Before: first source scoring/active-set difference at tick125/source phyu185.
+After: first observed source difference at tick174/phyu234 during Batter
+action/flight; first scoring/active-set difference is later at tick188.
+First save now occurs at tick127 in both engines. Both save10/10. Projected
+solid hashes match throughout the compared run. Comparison normalization
+limits remain as described in tools/LIX_ACCURACY.md; not full Lix equivalence.
+
+WATCH proof repair
+------------------
+All33 existing proofs still won with narrower exits, but a progress-isolation
+check exposed playback cancellation in the old custom Donkey Maneuver proof.
+It contained Digger0@375, Cuber2@565 and Cuber4@808. The old game ended before
+the third command ran. Delayed termination now reached that invalid/unneeded
+command, cancelled WATCH, and eventually credited progress as normal gameplay.
+
+Remove only that trailing custom Cuber command. The first two commands keep
+their timestamps and still save24/26 (requirement23/26), ending at tick810.
+Original source Donkey replay was tested at fixed-60 and is still incompatible;
+the retained solution is explicitly an Uzebox custom proof, not an original
+source-equivalence claim. No event timing was changed to make it win.
+The repair audit stores old/new stream bytes and DAT hashes. All DAT bytes
+before UZRS are identical. Remaining streams are byte-identical; the compact
+replay directory shifts subsequent offsets by4 bytes. All33 now pass the full
+WATCH win/no-progress-unlock guard. No proof or level withdrawn.
+
+Checks
+------
+Full host gameplay suite passes:33/33 WATCH wins, no WATCH progress unlock,
+all592 complete world decodes. Existing Faller crowd32 and Platformer5/9
+collision-read guards remain unchanged. This broader host check follows the
+focused Pass111 checks; no repeated full paired-network test this pass.
+
+73740 independent source-rectangle host contacts pass across GR34 v1/v2/v3,
+both torus seams, owner mapping, overlap priority and valid empty headers.
+14330 linked actual-instruction exit cases pass, checking result, SPI traffic,
+scratch writes and callee-saved registers. Fresh linked SPI cadence57 cases
+pass: OUT-to-OUT>=18 clocks and OUT-to-IN>=17 (instruction-start convention).
+Fresh forced AVR GCC7.3 build and level/music/solution structure checks pass.
+
+Complete actual-AVR WATCH via public CUEX API
+------------------------------------------
+Local October30 build, same selected binary as Pass110/111:
+7304377a9afd10a7c0b5d685d809ddbb77977e9ee4372b61b6df05baef81ae37
+tools/verify_current_cuex.py --emulator EXE --bootloader HEX --watch-level 36
+ --watch-trace HOST_JSONL --output default/exit-accuracy-validation/cuex
+
+Boots resident Bootloader5 with the ROM's NORMAL SD hint. The entire61440-byte
+application flash matches the selected ROM. Normal selector navigation loads
+level36 and launches WATCH. Only selector index/cursor seed data is written;
+no actors, terrain, replay commands or executable instructions patched.
+
+All256 physics ticks match host counts (mode, spawned, saved, dead) and every
+active actor field (ID, X/Y, direction, state, frame, flags, fall speed/distance,
+timer, work). WATCH remains active to natural10/10 victory at tick255.
+Score samples: ticks124/125/126 saved0; tick127 saved1; ticks173/174 saved4.
+This is a real solo replay checkpoint with SPI and scanline interrupts, not
+a native paired-network/public-Room or physical-hardware test.
+
+Evidence is in default/exit-accuracy-validation/: host-tests.log,
+goal-dimensions.json, comparison.json, compressed host/reference traces,
+watch-update.json, donkey-custom-events.txt, exit-contacts.log, exit-model.json,
+spi-cadence.json, build.log and cuex/result.json. The before-trim watch audit
+is preserved separately as watch-before-trim.json and intentionally reports
+the rejected old custom stream.
+
+Build
+-----
+Flash61268/61440 bytes (172 free), static SRAM3887/4096, SPI128KiB allocation:
+unchanged. No new stack-minimum claim. Gameplay96x64 unchanged.
+ROM8036622 bytes, SHA256:
+fae5078bc360256f98b2e57f6c0b40e6c55eab139383f14aeb766ecd6c78c8ee
+DAT7974670 bytes, SHA256:
+43b52fd084a588c09d488b2c03da2eeb80cf5f1ab9afc86d268ab8a9048df2af
+Not published. uzenet.us remains Pass108/development build2.
+
+Next measured target: Batter action/flight mismatch at tick174.

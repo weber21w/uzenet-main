@@ -1,0 +1,35 @@
+{
+  "source": "vs.mid",
+  "gridFrames": 3,
+  "loopStartFrame": 487,
+  "loopEndFrame": 1767,
+  "melodicNoteOns": [
+    100,
+    155,
+    163
+  ],
+  "melodicRestEvents": [
+    26,
+    63,
+    3
+  ],
+  "noiseTriggers": 0,
+  "nativeStreamBytes": 1406,
+  "effects": [
+    {
+      "name": "hoe_swing",
+      "frames": 56,
+      "commands": 24
+    },
+    {
+      "name": "hoe_throw",
+      "frames": 57,
+      "commands": 49
+    },
+    {
+      "name": "hoe_land",
+      "frames": 35,
+      "commands": 22
+    }
+  ]
+}

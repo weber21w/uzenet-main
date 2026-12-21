@@ -1,0 +1,22 @@
+PASS48 MAP3 FLASH TRIM
+
+Goal
+- Recover comfortable .UZE headroom specifically for MAP=3.
+- The reported 61226-byte build was MAP 3; Sand Man is MAP 4 and its code is
+  compile-time excluded from MAP 3.
+
+Changes
+- Removed MAP 3's 12 alternate animated hard-wall 8x8 tiles from MapTiles[].
+  These were purely decorative and cost 768 bytes of flash by themselves.
+- MAP 3 now uses the normal static 2x2 hard-wall metatile.
+- Removed the low-frequency full-arena wall-animation scan and its frame state.
+- SPECIAL_START moves down by 12 IDs, from 175 to 163; all map-specific rail/
+  cart IDs are expressed relative to SPECIAL_START, so their semantics remain
+  unchanged. Shared powerup IDs stay unchanged.
+- Minecart route, boarding, movement, collisions, track restoration, bombs,
+  powerups, and all other gameplay are unchanged.
+
+Expected savings
+- 768 bytes tile ROM, plus the deleted animation code/state.
+- From a 61226-byte MAP 3 baseline this should put the AVR result comfortably
+  below the 61440-byte .UZE ceiling; the local avr-gcc build is authoritative.

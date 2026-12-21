@@ -1,0 +1,14 @@
+MegaBomber pass 248 - MAP4 compact strip + asset-bank audit
+
+- MANIC MINECART source updated to the supplied 16x656 strip.
+- One softblock dissolve metatile and two hardblock animation metatiles removed:
+  MAP4 base bank 151 -> 139 8x8 tiles (768 bytes less flash data).
+- Exactly one known-grid hardblock still changes per frame; with two authored
+  wall frames the selected cell simply toggles frame.
+- Audited generated foreground banks: only MAP2 and MAP9 compile ForegroundMask.
+  MAP3 retains its independent TreeForegroundMask pipeline.
+- Audited direct-color special sprite banks: manifest maps only MAP4 and MAP7
+  compile them; MAP20 retains its separately generated 12-tile cart/debris bank.
+- Removed stale MAP1/MAP2 minecart sprite/frame banks and transparent one-tile
+  placeholder banks from MAP10..14. Source PNGs may remain as editable history,
+  but generated/linkable banks are empty.

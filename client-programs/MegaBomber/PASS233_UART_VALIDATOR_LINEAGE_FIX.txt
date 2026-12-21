@@ -1,0 +1,42 @@
+PASS 233 - UART validator lineage fix
+=====================================
+
+Problem
+-------
+`make bundle-adpcm4` stopped in validate-adpcm4 with:
+
+    FAIL: ADPCM4 defaults UART enabled
+
+Cause
+-----
+The build configuration was already correct. Pass 220 deliberately broadened
+UART's default from the ADPCM4-only build to the whole ADPCM family:
+
+    old: UART ?= $(ADPCM4)
+    new: UART ?= $(ADPCM)
+
+Because ADPCM4 sets ADPCM := 1, UART remains enabled for ADPCM4. The newer
+setting also gives the normal 2-bit ADPCM build the same UzeNet transport.
+`tools/validate_uart_buffers.py` had retained/reacquired the obsolete pre-Pass-
+220 literal check and therefore rejected the current Makefile.
+
+Fix
+---
+Updated only the stale validator assertion to require:
+
+    UART ?= $(ADPCM)
+
+and renamed its diagnostic to `ADPCM family defaults UART enabled`.
+
+Validation
+----------
+The exact failing validation target now passes:
+
+    make ADPCM=1 ADPCM4=1 validate-adpcm4
+
+This includes the Pass-192 ADPCM4 layout/reset/theme/clipping validation plus
+all fixed-cycle UART RX/TX phase checks and the 32-byte RX / 8-byte TX SRAM
+budget check.
+
+No runtime code, Makefile behavior, mixer timing, UART buffers, audio data, or
+ROM content was changed by this pass.

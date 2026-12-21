@@ -1,0 +1,42 @@
+MegaLemmings Pass 89 - strict SPI flags and complete application image
+
+Reference comparison:
+- SFA2/tools/scanout_kernel.py streams one packed byte every 18 CPU clocks.
+- MegaLemmings' existing repeat and SRAM-write loops stream every 27 clocks.
+- CUzeboxEX cu_avr_spi.h models 16 clocks at F_CPU/2 and retains SPIF until
+  an SPSR read followed by SPDR access. An arbitrary SPDR write does not clear it.
+- Existing make_spiram_relax_safe.py guards the kernel command/address timing.
+  No scanline/pixel timing changes were necessary.
+
+Fix:
+- mlboot_spi_sd reads SPSR then SPDR to retire a completed timed RAM transfer
+  before Bootloader5's polled SD transaction. MlBoot_Init also uses this handoff.
+- mlboot_rx reads SPSR before OUT SPDR. The write then clears an observed old
+  completion so polling waits for the newly started byte.
+- The linker text region is limited to 61440 bytes, reserving Bootloader5's 4 KiB.
+
+Actual AVR probe on the stricter native Windows emulator from SFA2/default:
+  tools/verify_spi_timing.py --cc <AVR GCC 7.3 bin>/avr-gcc.exe --port 24719
+  stale_handoff mutation: result 1 (old completion survives handoff)
+  stale_receive mutation: result 2, receive returns in 18 clocks (byte needs 64)
+  fixed source: result 0xA5, receive returns in 83 clocks including call overhead
+  Probe links the actual bootstream routines with interrupts disabled and
+  measures the receive using Timer1. Both mutations are disposable copies.
+  Evidence: default/spi-validation/spi-probe-results.json
+
+Build and integration:
+- Existing pre-change ELF: AVR GCC 5.4.0, 61618 flash bytes. Its packaged UZE
+  silently omitted 178 bytes at the top of the application, including required
+  SPI helper code. It did not reach the title in the strict emulator.
+- Final: AVR GCC 7.3.0, -Os, existing LTO/relax options; 61382 flash bytes,
+  3855 static SRAM bytes (241 bytes remaining for stack).
+- make -C default succeeds with AVR GCC 7.3.0 on PATH; full dependency packaged.
+- A deliberate oversized AVR fixture is rejected by the new linker limit.
+- sh host/run_tests.sh: PASS, including existing SPI ownership/timing checks,
+  gameplay tests and all 591-level pack checks. NumPy is needed by hazard checks.
+- Strict emulator with resident Bootloader5: title after 600 fields, SOLO
+  selector after another 240; first level loads and runs for 900 more fields.
+  Selector PLAY was activated after moving the test cursor onto its button.
+- Native screenshots: default/spi-validation/after/{title,selector,gameplay}.png
+
+No physical console test was performed.

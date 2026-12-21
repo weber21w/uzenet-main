@@ -1,0 +1,9 @@
+PASS38 CONVEYOR / POWERUP FIX
+- moved the Map0 conveyor loop to x=8..20, y=7..19
+- top/bottom are one tile lower than pass37
+- both vertical sides move inward off the indestructible-wall columns
+- six hard-wall cells under the new horizontal runs are ordinary soft blocks instead, so the conveyor loop remains continuous underneath them
+- Map0 RestoreMapTile/RestoreMapSubTile now restore conveyor art under soft blocks, powerups, fire, and moving bombs
+- powerup blinking is now render-only: hide before WaitVsync, restore immediately after WaitVsync
+- no gameplay/gimmick code ever sees a temporarily hidden powerup
+- blinking restores the real map underlay (floor, conveyor, mine track, etc.) rather than blindly drawing floor

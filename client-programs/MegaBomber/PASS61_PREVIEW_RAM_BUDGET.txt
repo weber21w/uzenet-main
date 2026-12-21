@@ -1,0 +1,12 @@
+MegaBomber pass 61 - level preview RAM budget
+==============================================
+
+- Level-select gameplay sprites are hidden, so preview art and UI text may use
+  the full 36 RAM-tile pool.
+- Replaced one-RAM-tile-per-character preview text with duplicate-glyph reuse.
+- Current SELECT LEVEL + stage names need at most 13 unique glyph tiles.
+- Preview art budget therefore increases from 12 to 23 RAM tiles.
+- preview9.png uses 20 unique tiles and now fits.
+- Increased each cached preview SPI-RAM slot from 1024 to 1536 bytes.
+  preview9 packs to 1484 bytes; the extra cache space is SPI RAM, not AVR SRAM.
+- No gameplay RAM tiles are reserved or removed. Gameplay still has all 36.

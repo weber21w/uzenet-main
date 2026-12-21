@@ -1,0 +1,6 @@
+Pass351 fixes a C99 include-order build error introduced by the shared igloo
+bomb-pickup guard. engine.h includes bot.h before logic.h, while bot.h calls
+Map12UnderIgloo()/Map27UnderIgloo() and their inline definitions live in
+logic.h. Exact static-inline forward declarations now precede bot.h for the
+relevant MAP build. There is no duplicate implementation and no gameplay or
+runtime change.

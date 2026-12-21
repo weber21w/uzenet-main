@@ -1,0 +1,8 @@
+MegaBomber pass341: ghost edge throws + calmer trophy spin
+
+- Result trophy spin now advances one phase per four displayed fields (one four-phase rotation per 16 fields), derived from remaining X distance so landing is always the full-width phase.
+- CPU ghost bomber firing coordinates now cover all four perimeter sides.
+- Exact arena edge rows/columns are no longer clamped one cell inward.
+- Bottom-side ghost firing is now considered by BotGhostTick.
+- UpdateGhostBomber accepts every compact perimeter coordinate 0..53. The two orientation-transition corner copies map to the same legal corner instead of allocating a bomb without launching it.
+- ThrowBomb still snaps to the 16x16 bomb grid before flight. Ghost throw magnitudes preserve that alignment; solid landings intentionally bounce one metatile farther in the same direction.

@@ -1,0 +1,466 @@
+diff -ruN mb200/MegaBomber/PASS201_COMMITTED_BOMB_ESCAPE_FAST_ROUND_TRANSITION.txt mb201_work/MegaBomber/PASS201_COMMITTED_BOMB_ESCAPE_FAST_ROUND_TRANSITION.txt
+--- mb200/MegaBomber/PASS201_COMMITTED_BOMB_ESCAPE_FAST_ROUND_TRANSITION.txt	1970-01-01 00:00:00.000000000 +0000
++++ mb201_work/MegaBomber/PASS201_COMMITTED_BOMB_ESCAPE_FAST_ROUND_TRANSITION.txt	2026-09-22 02:26:08.096572078 +0000
+@@ -0,0 +1,152 @@
++MegaBomber pass 201 - committed self-bomb escape + fast ADPCM round transition
++=============================================================================
++
++Base
++----
++Pass 200 (ADPCM4 recovery + fixed-budget CPU AI + 16x16 midpoint commit fix).
++
++Why pass 200 still killed bots
++------------------------------
++The midpoint fix only guaranteed that a direction survived the intermediate
++8-pixel boundary. It did not preserve the larger tactical obligation created
++when a bot planted a bomb.
++
++After planting, pass 200 immediately discarded the bomb-escape proof and reset
++the ordinary planner. Two failure modes followed:
++
++1. At the first full 16x16 cell away from the bomb, the ordinary boundary code
++   could stop while the new bomb's danger rays were still being inserted.
++2. A bot that successfully rounded the corner could immediately replan and walk
++   back onto the planted bomb's row/column before the bomb exploded.
++
++The visible result matched hardware testing: bots moved a small distance, often
++ended on an 8-pixel intermediate coordinate, or rounded the corner and then
++returned into their own blast.
++
++Pass-201 self-bomb escape state
++-------------------------------
++A deliberate bomb placement now enters a committed escape substate. No new RAM
++was allocated. Planner storage is temporarily repurposed while normal planning
++is suspended:
++
++  bot_plan_aux low 3 bits = BOT_AUX_ESCAPE_LOCK (5)
++  bot_origin[p]           = planted bomb logical X
++  bot_best[p]             = planted bomb logical Y
++  bot_state bits 0..1     = planner-proven first escape direction
++
++The cached opponent remains in bot_plan_aux bits 6..7.
++
++At each TRUE 16x16 boundary:
++
++- If still on the bomb cell, continue the planner-proven first escape direction.
++- If still on the bomb row, force a legal UP/DOWN turn.
++- If still on the bomb column, force a legal LEFT/RIGHT turn.
++- Once X and Y both differ from the bomb origin, stop on that safe corner cell.
++- Stay there until the source tile is no longer a bomb or fire.
++- Then clear the escape substate and resume ordinary fixed-budget planning.
++
++At an intervening 8-pixel midpoint, padstate is left unchanged exactly as in
++pass 200, so the current 16-pixel movement commitment completes.
++
++Critically, the committed escape handler runs BEFORE BotDangerUnstable(). It
++therefore never waits for the asynchronous one-ray-per-frame danger insertion
++to finish before making the required L turn. The bot already knows the exact
++hazard it created, so using the global danger field for this mandatory retreat
++was unnecessary and was the source of the stall.
++
++The escape driver does not run a path search or a MAX_BOMBS scan. It performs
++at most a few adjacent terrain checks at a logical boundary. Normal planner
++limits are unchanged:
++
++  exactly two scheduled bot service slots per frame
++  <= 13 route-cell expansions per serviced bot
++  <= 3 deliberate-bomb probe cells per serviced bot
++  one danger ray per video frame
++
++Persistent AI SRAM remains 63 bytes.
++
++Dynamic obstruction behavior
++----------------------------
++If the preferred perpendicular escape direction becomes blocked, the driver
++tries the opposite perpendicular direction. If neither is available, it tries
++to continue away from the source bomb along the current blast axis rather than
++reverse toward the bomb. This is a defensive fallback for dynamic maps.
++
++Round-to-round delay
++--------------------
++The reported ~8 second round transition was not an ADPCM loading delay.
++MENU and GAME ADPCM4 sets are already resident in persistent SPI RAM.
++
++The old RoundFade() deliberately did the following before the result screen:
++
++  - decrement masterVolume by 96 at only BLINK cadence (~30 Hz): ~3.2 seconds
++  - then run FadeOut(10), approximately another ~2.2 seconds
++
++That is roughly 5.4 seconds before the result transition itself.
++
++For MEGABOMBER_ADPCM builds pass 201 now starts FadeOut(2) immediately. The
++legacy slow volume/fade behavior is retained for non-ADPCM builds.
++
++The ADPCM result-screen fade-out after START and the next-round fade-in are also
++speed 2 instead of speed 6. Both audio sets remain resident; these were visual
++transition delays, not data transfers.
++
++The result screen itself is unchanged: for a non-final round the player still
++presses START to proceed. Match-complete automatic result timing is unchanged.
++
++Files changed from pass 200
++---------------------------
++  bot.h
++    committed self-bomb escape state and boundary driver
++
++  gamedefines.h
++    comments updated to document planner-byte reuse (no storage change)
++
++  logic.h
++    short immediate ADPCM round-end fade
++
++  gui.h
++    short ADPCM result -> next-round fades
++
++  tools/validate_pass201_escape_round_delay.py
++    regression checks for escape-state ordering, safe-corner hold, untouched
++    MAP0 corner geometry, and removal of the legacy ADPCM round countdown
++
++No ADPCM4 codec, mixer, generated audio, cache layout, or music/SFX data file was
++changed.
++
++Validation
++----------
++PASS validate_pass201_escape_round_delay.py
++PASS validate_fixed_budget_ai.py
++PASS validate_pass199_ai_behavior.py
++PASS validate_pass200_metatile_commit.py
++PASS validate_adpcm4_release.py
++PASS validate_adpcm_release.py
++PASS validate_adpcm_sfx.py
++PASS validate_carry_bomb.py
++PASS validate_throw_fuse.py
++PASS validate_moving_bomb_alignment.py
++
++validate_map6_seesaw.py is already stale/failing in the pass-200 base and is not
++a pass-201 regression.
++
++Hardware test requested
++-----------------------
++Build:
++
++  cd MegaBomber/default
++  make clean
++  make STACK_DIAG=1 release-adpcm4
++
++First test PER USUAL with four CPUs. A bot that plants in a corner should:
++
++  1. complete the first full 16-pixel logical-cell move,
++  2. make the perpendicular full 16-pixel move,
++  3. stop outside both bomb axes,
++  4. remain there until its bomb/fire is gone,
++  5. only then resume ordinary movement/planning.
++
++Please record the lowest STK value again. Pass 201 adds no persistent RAM, but
++STK 41 is tight enough that every behavioral change should still be checked on
++the real avr-gcc build.
+diff -ruN mb200/MegaBomber/bot.h mb201_work/MegaBomber/bot.h
+--- mb200/MegaBomber/bot.h	2026-09-22 01:59:14.000000000 +0000
++++ mb201_work/MegaBomber/bot.h	2026-09-22 02:24:19.931762715 +0000
+@@ -21,6 +21,9 @@
+  *     normal and urgent rebuild work is capped at one bomb ray per frame, while
+  *     newly placed/stopped bombs are queued and rewind the inactive rebuild if
+  *     its slot/ray had already been passed;
++ *   - self-bomb escape becomes a committed zero-RAM substate: planner bytes
++ *     temporarily retain the planted bomb origin until the bot has turned off
++ *     both blast axes and the source bomb/fire is gone;
+  *   - per-bot persistent work is state + best score + planned origin + one
+  *     packed auxiliary byte; READY shares the upper nibble of bot_mask.
+  *
+@@ -56,6 +59,7 @@
+  * no-target sentinel because a CPU can never legitimately target itself. */
+ #define BOT_AUX_GLOVE_MASK       0x07
+ #define BOT_AUX_GLOVE_NONE       0x04
++#define BOT_AUX_ESCAPE_LOCK      0x05 /* runtime self-bomb escape; reuses glove field */
+ #define BOT_AUX_BOMBS_SHIFT      3
+ #define BOT_AUX_BOMBS_MASK       0x38
+ #define BOT_AUX_TARGET_SHIFT     6
+@@ -153,6 +157,23 @@
+    bot_plan_aux[p]=(u8)((bot_plan_aux[p]&~BOT_AUX_GLOVE_MASK)|dir);
+ }
+ 
++static void BotResetPlanner(u8 p);
++
++static inline bool BotBombEscapeActive(u8 p){
++   return BotGloveDir(p)==BOT_AUX_ESCAPE_LOCK;
++}
++
++/* Once a bot commits a bomb, planner storage is idle until that bomb/fire is
++ * gone. Reuse bot_origin[] for the bomb logical X and bot_best[] for logical Y.
++ * This keeps the escape lock at zero additional SRAM. */
++static inline void BotBeginBombEscape(u8 p,u8 bx,u8 by,u8 dir){
++   BotClearReady(p);
++   bot_origin[p]=bx;
++   bot_best[p]=(int8_t)by;
++   bot_state[p]=(u8)(dir&BOT_STATE_DIR_MASK);
++   bot_plan_aux[p]=(u8)((bot_plan_aux[p]&BOT_AUX_TARGET_MASK)|BOT_AUX_ESCAPE_LOCK);
++}
++
+ static inline u8 BotPlanBombCount(u8 p){
+    return (u8)((bot_plan_aux[p]&BOT_AUX_BOMBS_MASK)>>BOT_AUX_BOMBS_SHIFT);
+ }
+@@ -279,6 +300,79 @@
+    return 255;
+ }
+ 
++/* Self-bomb escape intentionally ignores the asynchronous danger bitmap: the
++ * bot already knows the exact bomb it just planted, and waiting for all four
++ * rays is what previously stranded it one cell away. Only terrain/fire and
++ * the active Blitz drop cell matter while making the mandatory corner turn. */
++static inline bool BotEscapeCellOpen(u8 cx,u8 cy){
++   u8 t;
++   if(!BotFieldValid(cx,cy)) return false;
++   if(BotFieldIndex(cx,cy)==BotDropIndex()) return false;
++   t=BotTile(cx,cy);
++   return !IsSolid(t) && !IsFire(t);
++}
++
++static inline bool BotEscapeThreatAt(u8 bx,u8 by){
++   u8 t=BotTile(bx,by);
++   return IsBomb(t) || IsFire(t);
++}
++
++/* Drive an already-committed self-bomb escape at true 16x16 boundaries.
++ * - while still on the bomb axis, force the first legal perpendicular turn;
++ * - once off both row and column, stop and wait there until the bomb/fire is
++ *   gone, so ordinary pursuit cannot immediately walk back into the blast.
++ * The initial direction is retained in bot_state[] and all other planner state
++ * remains free; no route search or bomb-array scan occurs here. */
++static inline __attribute__((always_inline)) void BotBombEscapeBoundary(u8 p,u8 cx,u8 cy){
++   u8 bx=bot_origin[p],by=(u8)bot_best[p];
++   u8 nx,ny,dir=BotStateDir(p);
++
++   if(!BotFieldValid(bx,by) || !BotEscapeThreatAt(bx,by)){
++      padstate[p]=0;
++      BotResetPlanner(p);
++      return;
++   }
++
++   /* Fully around the corner: hold the safe cell until the source bomb/fire
++    * disappears. This deliberately favors survival over continuous motion. */
++   if(cx!=bx && cy!=by){
++      padstate[p]=0;
++      return;
++   }
++
++   /* On the bomb cell itself, keep the planner-proven first escape direction
++    * if it is still legal. Dynamic stages may invalidate it, so fall through
++    * to the fixed four-direction rescue order if necessary. */
++   if(cx==bx && cy==by && BotStep(cx,cy,dir,&nx,&ny) && BotEscapeCellOpen(nx,ny)){
++      padstate[p]=BotDirButton(dir);
++      return;
++   }
++
++   /* One or more cells along a blast axis: the next move must leave that axis.
++    * Player parity breaks ties without RNG or persistent state. */
++   if(cy==by){
++      u8 a=(p&1)?BOT_DIR_DOWN:BOT_DIR_UP;
++      u8 b=(p&1)?BOT_DIR_UP:BOT_DIR_DOWN;
++      if(BotStep(cx,cy,a,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(a); return; }
++      if(BotStep(cx,cy,b,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(b); return; }
++   }else if(cx==bx){
++      u8 a=(p&1)?BOT_DIR_RIGHT:BOT_DIR_LEFT;
++      u8 b=(p&1)?BOT_DIR_LEFT:BOT_DIR_RIGHT;
++      if(BotStep(cx,cy,a,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(a); return; }
++      if(BotStep(cx,cy,b,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(b); return; }
++   }
++
++   /* Defensive fallback for a dynamic obstruction: continue away from the
++    * bomb along the current axis rather than reversing toward it. */
++   if(cx!=bx){ dir=(cx>bx)?BOT_DIR_RIGHT:BOT_DIR_LEFT; }
++   else if(cy!=by){ dir=(cy>by)?BOT_DIR_DOWN:BOT_DIR_UP; }
++   if(BotStep(cx,cy,dir,&nx,&ny) && BotEscapeCellOpen(nx,ny)){
++      padstate[p]=BotDirButton(dir);
++      return;
++   }
++   padstate[p]=0;
++}
++
+ /* Generic cell query used by low-frequency service/boundary code. */
+ static inline u8 BotCellFlags(u8 cx,u8 cy){
+    u8 t,flags=BOT_CELL_WALKABLE;
+@@ -930,6 +1024,15 @@
+    here=BotIndexFromMap(player_x[p],player_y[p]);
+    if(here==255) return; /* halfway through a 16x16 logical cell: keep going */
+ 
++   /* A self-bomb escape is stronger than the global danger-update gate.  It
++    * must be able to make the perpendicular second move while the newly planted
++    * bomb's remaining rays are still being inserted. */
++   if(BotBombEscapeActive(p)){
++      BotBombEscapeBoundary(p,(u8)((player_x[p]-ARENA_START_X)>>1),
++                              (u8)((player_y[p]-ARENA_START_Y)>>1));
++      return;
++   }
++
+    /* Do not commit a NEW route scored against a half-inserted bomb.  This is
+     * now reached only at a true 16x16 decision boundary; an in-progress
+     * metatile crossing above always completes first. */
+@@ -979,9 +1082,16 @@
+             return;
+          }
+ 
+-         if(bomb) dir=BotStateEscapeDir(p);
++         if(bomb){
++            dir=BotStateEscapeDir(p);
++            out=(u16)(BotDirButton(dir)|BTN_A);
++            padstate[p]=out;
++            /* Do not discard the fact that this bot just created the hazard.
++             * Lock the complete L-shaped retreat until its bomb/fire is gone. */
++            BotBeginBombEscape(p,pcx,pcy,dir);
++            return;
++         }
+          out=BotDirButton(dir);
+-         if(bomb) out|=BTN_A;
+          padstate[p]=out;
+          BotResetPlanner(p);
+          return;
+@@ -1003,6 +1113,7 @@
+ 
+    if(!BotIsCpu(p) || player_state[p]==DYING || player_x[p]==255) return;
+    if(player_attrb2[p]&GHOST){ BotGhostTick(p); return; }
++   if(BotBombEscapeActive(p)) return; /* boundary driver owns committed escape */
+ 
+    /* Power Glove is a tiny scheduled state machine stored in bot_origin[].
+     * The pickup itself is confirmed by the existing animation, avoiding an
+diff -ruN mb200/MegaBomber/gamedefines.h mb201_work/MegaBomber/gamedefines.h
+--- mb200/MegaBomber/gamedefines.h	2026-09-21 21:54:29.000000000 +0000
++++ mb201_work/MegaBomber/gamedefines.h	2026-09-22 02:24:19.931673111 +0000
+@@ -189,9 +189,9 @@
+    a partially-cleared map to the planner. */
+ u8 bot_mask;                         /* bits0..3 CPU membership; bits4..7 READY */
+ u8 bot_state[MAX_PLAYERS];           /* root phase + pending/escape dirs + flags */
+-int8_t bot_best[MAX_PLAYERS];         /* best route score across four root phases */
+-u8 bot_origin[MAX_PLAYERS];          /* logical cell / glove carry sentinel */
+-u8 bot_plan_aux[MAX_PLAYERS];        /* low3 glove; bits3..5 bomb count; bits6..7 cached target */
++int8_t bot_best[MAX_PLAYERS];         /* route score; escape bomb Y while escape-locked */
++u8 bot_origin[MAX_PLAYERS];          /* plan origin / glove sentinel / escape bomb X */
++u8 bot_plan_aux[MAX_PLAYERS];        /* low3 glove/escape state; bits3..5 bombs; high2 target */
+ u8 bot_danger[2][ARENA_BIT_BYTES];   /* 2 * 21 bytes for the 15x11 arena */
+ u8 bot_danger_ctl;                   /* bank + bomb slot phase + ray 0..3 */
+ u8 bot_danger_pending[2];            /* newly placed/stopped bomb bits 0..15 */
+diff -ruN mb200/MegaBomber/gui.h mb201_work/MegaBomber/gui.h
+--- mb200/MegaBomber/gui.h	2026-09-21 22:10:45.000000000 +0000
++++ mb201_work/MegaBomber/gui.h	2026-09-22 02:24:19.931525812 +0000
+@@ -1008,7 +1008,14 @@
+       if((StartDown(0) || (matchdone && result_time >= 360U)) &&
+          fadeStep == FADER_STEPS+1){
+          if(StartDown(0)) EX_SFX(MB_SFX_SELECT);
++#ifdef MEGABOMBER_ADPCM
++         /* Both audio sets are already resident; keep the between-round result
++            transition short instead of spending another ~1.4 s in a speed-6
++            video fade after the player has already requested the next round. */
++         FadeOut(2,false);
++#else
+          FadeOut(6,false);
++#endif
+       }
+ 
+       spritecount = 0;
+@@ -1086,7 +1093,11 @@
+             FadeIn(2,false);
+          }
+          else{
++#ifdef MEGABOMBER_ADPCM
++            FadeIn(2,false);
++#else
+             FadeIn(6,false);
++#endif
+             SetTileSet();
+             gamestate = STARTMATCH;
+             guistate = 0;
+diff -ruN mb200/MegaBomber/logic.h mb201_work/MegaBomber/logic.h
+--- mb200/MegaBomber/logic.h	2026-09-22 01:35:04.000000000 +0000
++++ mb201_work/MegaBomber/logic.h	2026-09-22 02:19:52.247941655 +0000
+@@ -4986,11 +4986,20 @@
+ 
+ void RoundFade(){
+     //roundtime++;//undo what timer is about to do(freeze time in logic loop);rolls over for 65535/infinite
++#ifdef MEGABOMBER_ADPCM
++   /* MENU and GAME ADPCM sets are already resident in SPI RAM.  The former
++      ~3.2 second master-volume countdown plus speed-10 video fade was a legacy
++      transition, not loading.  Start a short visual fade immediately; when it
++      reaches black Logic() enters the result screen exactly as before. */
++   if(!fadeActive && fadeStep)
++      FadeOut(2,false);
++#else
+    if(masterVolume == NORMAL_VOL-96)
+       FadeOut(10,false);
+ 
+    if((gamestate & BLINK) && masterVolume)
+       masterVolume--;
++#endif
+ }
+ 
+ 
+diff -ruN mb200/MegaBomber/tools/validate_pass201_escape_round_delay.py mb201_work/MegaBomber/tools/validate_pass201_escape_round_delay.py
+--- mb200/MegaBomber/tools/validate_pass201_escape_round_delay.py	1970-01-01 00:00:00.000000000 +0000
++++ mb201_work/MegaBomber/tools/validate_pass201_escape_round_delay.py	2026-09-22 02:24:19.931839910 +0000
+@@ -0,0 +1,68 @@
++#!/usr/bin/env python3
++from pathlib import Path
++root=Path(__file__).resolve().parents[1]
++bot=(root/'bot.h').read_text()
++logic=(root/'logic.h').read_text()
++gui=(root/'gui.h').read_text()
++
++assert '#define BOT_AUX_ESCAPE_LOCK      0x05' in bot
++assert 'BotBeginBombEscape(p,pcx,pcy,dir);' in bot
++assert 'if(BotBombEscapeActive(p)) return;' in bot
++print('PASS self-bomb escape has a zero-RAM dedicated runtime state')
++
++bs=bot.index('static void BotBoundaryApply(u8 p)')
++be=bot.index('static void BotService(u8 p)',bs)
++boundary=bot[bs:be]
++assert boundary.index('if(here==255) return;') < boundary.index('if(BotBombEscapeActive(p))') < boundary.index('if(BotDangerUnstable())')
++print('PASS committed escape survives both 8px midpoint and partial danger rebuild')
++
++es=bot.index('void BotBombEscapeBoundary')
++ee=bot.index('/* Generic cell query',es)
++escape=bot[es:ee]
++assert 'if(cx!=bx && cy!=by)' in escape and 'padstate[p]=0;' in escape
++assert 'return IsBomb(t) || IsFire(t);' in bot
++assert 'if(cy==by)' in escape and 'else if(cx==bx)' in escape
++print('PASS bot must turn off both bomb axes, then holds until bomb/fire is gone')
++
++# Canonical untouched MAP0. Verify each corner has a first legal step and from
++# every such one-step position at least one perpendicular open cell, exactly the
++# geometry the runtime escape driver requires.
++rows=[
++'FPFBBBBBBBBBBPF',
++'FWBWBWBWBWBWBWF',
++'BBBBBBBBBBBBBBB',
++'BWBWBWBWBWBWBWB',
++'BBBBBBFFFBBBBBB',
++'BWBWBWBWBWBWBWB',
++'BBBBBBFFFBBBBBB',
++'BWBWBWBWBWBWBWB',
++'BBBBBBBBBBBBBBB',
++'FWBWBWBWBWBWBWF',
++'FPFBBBBBBBBBBPF',
++]
++walk=lambda x,y: 0<=x<15 and 0<=y<11 and rows[y][x] in 'FP'
++step=[(0,-1),(0,1),(-1,0),(1,0)]
++spawns=[(1,0),(13,0),(1,10),(13,10)]
++for sx,sy in spawns:
++    good=False
++    for d,(dx,dy) in enumerate(step):
++        x1,y1=sx+dx,sy+dy
++        if not walk(x1,y1): continue
++        if y1==sy:
++            good |= walk(x1,y1-1) or walk(x1,y1+1)
++        elif x1==sx:
++            good |= walk(x1-1,y1) or walk(x1+1,y1)
++    assert good,(sx,sy)
++print('PASS all four untouched MAP0 spawns satisfy committed L-escape geometry')
++
++rs=logic.index('void RoundFade()')
++re=logic.index('u8 CalculateVictor()',rs)
++rf=logic[rs:re]
++assert '#ifdef MEGABOMBER_ADPCM' in rf
++assert 'if(!fadeActive && fadeStep)' in rf and 'FadeOut(2,false);' in rf
++assert 'masterVolume == NORMAL_VOL-96' in rf and '#else' in rf
++print('PASS ADPCM round end no longer waits through the legacy 96-step volume countdown')
++assert 'FadeOut(2,false);' in gui and 'FadeIn(2,false);' in gui
++assert 'Both audio sets are already resident' in gui
++print('PASS ADPCM result-to-next-round fades use the short transition path')
++print('PASS pass201 committed escape + round-transition invariants')

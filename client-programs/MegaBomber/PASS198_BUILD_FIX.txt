@@ -1,0 +1,38 @@
+MegaBomber pass 198 - merged ADPCM4 recovery + fixed-budget AI build fix
+======================================================================
+
+Base:
+  MegaBomber_pass197_adpcm4_recovery_fixed_budget_ai.zip
+
+Problem fixed:
+  gui.h SetupMenu() still contained a branch-specific legacy assignment:
+
+      botgoal[i] = (ptype[i] == 1);
+
+  botgoal[] belonged to the discarded pre-pass192 CPU implementation and is
+  intentionally absent from the fixed-budget AI.  This caused the all-map
+  ADPCM4 build to fail while compiling main.c through gui.h.
+
+Fix:
+  - Removed the obsolete botgoal[] assignment from SetupMenu().
+  - Preserved the ADPCM4 recovery branch's MbAdpcmPreloadMatch() behavior.
+  - Strengthened tools/validate_fixed_budget_ai.py to reject legacy AI
+    references in live GUI/engine/input/logic integration code, not only in
+    gamedefines.h.
+
+Audit:
+  No other live botgoal, bot_visit, bot_first, bot_target, or
+  bot_think_cooldown references remain.
+
+Validated:
+  validate_fixed_budget_ai.py
+  validate_adpcm4_release.py
+  validate_adpcm_release.py
+  validate_adpcm_sfx.py
+  validate_carry_bomb.py
+  validate_throw_fuse.py
+  validate_moving_bomb_alignment.py
+  validate_no_poison.py
+
+No ADPCM/ADPCM4 implementation files were changed in pass 198.
+No fixed-budget AI behavior or RAM layout was changed in pass 198.

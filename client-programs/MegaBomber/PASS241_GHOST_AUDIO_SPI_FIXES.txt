@@ -1,0 +1,17 @@
+MegaBomber pass 241 - ghost perimeter / death audio / SPI ownership
+
+- Ghost perimeter now wraps through the bottom edge for a complete loop.
+- Top ghosts render a full 16x16 bomb across HUD/playfield; side ghosts keep
+  the historical 8-pixel overlap; bottom ghosts show only the top 8 pixels.
+- Left/right ghost bomb launch coordinates are corrected by one 16-pixel cell;
+  bottom ghosts throw upward into the arena.
+- Death->ghost placement selects the nearest of all four arena edges.
+- SMB5 rule: if a ghost kill already caused VICTORY (e.g. two living players
+  remained), that ghost does not replace the victim. With 3+ living players,
+  ordinary ghost replacement can still occur because VICTORY was not latched.
+- ADPCM death voice is priority 15 and owns the aux channel instead of first
+  launching a competing explosion clip.
+- Fixed SpiRamAdpcmWaitQuiescentBoundary(): scheduler epoch 4/0, not 3/7, is
+  the actual post-phase-3/post-phase-7 closed-SPI boundary.
+- MAP0 loading heartbeat now shows one progress frame then one rendered black
+  frame before returning to the zero-raster fast loader.

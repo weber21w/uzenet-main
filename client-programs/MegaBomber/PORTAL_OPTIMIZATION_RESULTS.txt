@@ -1,0 +1,62 @@
+Portal renderer optimization - October 8, 2026
+=============================================
+
+Change
+------
+Prevent LTO from inlining SlowBlitSprite into ProcessSprites on MAP5 and on
+MAP20 when MYSTERY_CART_GIMMICK is enabled. The pixel algorithm is unchanged.
+Other maps retain their inlineable assembly-blitter wrappers. No globals,
+interrupt behavior, cycle-counted assembly, or asset data were changed.
+
+Measured with locally available AVR GCC 7.3.0, existing -Os/LTO flags:
+
+Map  Edition   Program before  Program after  Static RAM before/after
+ 5   MIDI           60394          60394           3759 / 3759
+ 5   ADPCM4         57672          57596           3810 / 3810
+20   MIDI           57386          57386           3696 / 3696
+20   ADPCM4         54644          54644           3747 / 3747
+
+Program = .text + .data; static RAM = .data + .bss, excluding stack.
+All four final programs pass the 61440-byte budget guard.
+MAP20 currently has MYSTERY_CART_GIMMICK=0; before/after flash images are
+byte-for-byte identical for both editions.
+
+MAP5 ProcessSprites local stack allocation: 25 -> 5 bytes in both editions.
+This is not a whole-call-chain stack high-water measurement. The outlined
+renderer has its own register saves and call overhead. No frame-time or
+emulator improvement is claimed. Prior GCC14 release figures are not directly
+comparable with these GCC7 measurements. Existing release UZEs were preserved.
+
+Validation
+----------
+python3 tools/validate_portal_blit.py: PASS, 524288 cases across MAP5/MAP20.
+The test extracts and compiles the actual C pixel routine, comparing all
+clipping offsets/quadrants and flip combinations against a coordinate-based
+oracle. It checks transparency and guard tiles surrounding the destination;
+MAP20's portal code is explicitly enabled in the host harness.
+Host tests do not model AVR interrupt timing or flash-access timing.
+
+PASS: validate_pass159_sprite_blitter.py
+PASS: validate_pass342_manual_sprite_schedule.py
+PASS: validate_pass343_sprite_budget_trim.py
+PASS: validate_pass360_magnetron_restore_barrier.py
+PASS: assembly non-relaxation guards during each AVR link.
+
+Pre-existing unrelated validator failures, left unchanged:
+- validate_map20_mystery_cart.py line 6 expects "valid: 0..21" in the
+  unchanged mapincludes.inc; current supported range is 0..28.
+- validate_map4_sandman.py line 45 expects an unchanged level PNG of
+  16x608; the current image is 16x656.
+
+Artifacts and reproducibility
+-----------------------------
+_opt_portal/videoMode3.before.c preserves the original source.
+_opt_portal/baseline5-midi.elf and outlined5-midi.elf are MIDI MAP5 evidence.
+_opt_portal/compare.py builds the remaining before/after configurations in
+_opt_portal_<map>_<audio>_<variant>, with their own build.log and ELF.
+_opt_portal/comparison.log records their sizes and renderer symbol sizes.
+The baseline kernel snapshot is _opt_kernel_baseline.
+
+Rejected experiment: selecting a signed source stride outside the pixel loop
+raised the MAP5 caller's local frame to 28 bytes with no linked MIDI size
+reduction. That change was reverted before retaining the outline attribute.

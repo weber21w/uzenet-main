@@ -1,0 +1,51 @@
+MegaLemmings Pass 51 validation
+===============================
+
+Problem isolated
+----------------
+A one-scanline artifact could still appear on the first stationary frame after
+scrolling. The key observation was that Level 1 reproduced it only when its
+animated exit was visible. The exit drawing itself performs no SPI I/O. Its
+trigger rectangle, however, marks resident trigger tiles occupied, so the
+Pass-49/50 one-shot hazard-cache preparation performed extra exact trigger-plane
+SPI reads there even though the level contains no water or fire. Hazard levels
+such as Level 82 exercised the same preparation path directly.
+
+Implemented
+-----------
+- Level-load trigger scan now records a resident has-water/fire flag in an unused
+  descriptor bit; no persistent SRAM was added.
+- Exit-only levels therefore skip hazard preparation and hazard overlay entirely.
+- Runtime hazard preparation is incremental rather than a full 96x64 scan in one
+  post-publish phase.
+- One preparation slice processes at most 8 visible rows and stops after roughly
+  20 exact occupied-trigger tile reads.
+- A partially-built cache carries a non-drawable BUILD marker; only a complete
+  camera-matching cache can be composited.
+- Static baked hazards remain visible while scrolling and while the short cache
+  rebuild is in progress. Animation resumes when the cache completes.
+- Pass 50's one-transaction sequential hazard overlay remains unchanged.
+- UZLP remains v15; no level-pack rebuild is required.
+
+Validation
+----------
+- Full C host regression suite passes.
+- Host regression proves Bashers/Level 1 is not flagged as water/fire despite
+  retaining its exit trigger.
+- Host regression proves Blockers is flagged as a hazard level.
+- Incremental preparation requires multiple slices and leaves all 3072 live
+  framebuffer bytes untouched.
+- Exact viewport analysis still reports 244/256 maximum visible runs.
+- UZLP v15 verifier passes all 470 entries / 1880 streams.
+- Music pack verifier passes all 19 streams.
+- Python tools compile successfully.
+
+Hardware expectation
+--------------------
+Stopping on an exit-only Level-1 viewport should no longer launch any hazard SPI
+cache work, so the prior one-line artifact should disappear there. On levels
+with water/fire, animation may resume a fraction of a second after scrolling
+stops because preparation is intentionally spread across safe non-physics
+fields. If a line still appears on Level 1 with this pass, the remaining cause
+is independent of hazard preparation and the next target should be the direct
+SRAM publish/backing-copy handoff around the procedural exit draw.

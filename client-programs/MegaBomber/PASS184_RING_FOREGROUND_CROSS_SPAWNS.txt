@@ -1,0 +1,17 @@
+MegaBomber pass 184 - RING OF FIRE foreground/crossing/layout
+===============================================================
+
+RING OF FIRE
+- Lit oil-ring flame pixels are restored after Mode 3 sprite composition, so
+  airborne/thrown bombs cannot draw over the active ring. Black pixels in the
+  fire art remain transparent in this late pass, avoiding an opaque 8x8 mask.
+- Horizontal ring fire crossing existing vertical blast fire, and vertical
+  ring fire crossing existing horizontal blast fire, uses FIRE_CENTER (the
+  same four-way frame used at the four ring corners).
+- Map geometry moved to map11/defines.inc so gameplay and Mode 3 share one ring
+  footprint definition.
+- Fixed authored layout now has 56 softblocks (previously 32).
+- All four starts are strictly inside the ring at metatile coordinates
+  (5,3), (9,3), (5,7), (9,7), with at least two authored open exits each.
+
+No ring RAM tiles or new gameplay-state bytes were added.

@@ -1,0 +1,70 @@
+MegaLemmings Pass 28 validation
+=========================
+
+Catalog / format
+----------------
+UZLP version: 10
+Solo levels: 629
+Hidden link levels: 1 (Invertislands)
+Total entries: 630
+Total level streams: 2520
+Final MEGALEMM.DAT bytes: 12283116
+UZMU music offset: 12242084
+
+Gadget limits exercised
+-----------------------
+Maximum accepted hatches: 44 (We all jump across)
+Maximum accepted exits: 12 (The Turnaround Compendium)
+The full bundled source extreme of 21 exits belongs to >60-population maps and
+is not currently admitted, but the v10 metadata supports up to 31 exits.
+Hatch metadata supports up to 63, covering the source maximum of 44.
+
+SRAM / LevelMeta
+----------------
+PASS: sizeof(LevelMeta) is 111 bytes in Pass 27 and Pass 28.
+The new full gadget lists do not add persistent AVR arrays.
+
+World storage
+-------------
+PASS: all 630 entries fit the 128K SPI layout.
+Worst resident world-data use after the solid-primary bank:
+  Run Forrest!: 42135 bytes
+Available bank-0 world-data capacity before visual cache:
+  45480 bytes
+Headroom in the worst case: 3345 bytes
+
+Compatibility preservation
+--------------------------
+PASS: first 605 solo sourceIndex positions are unchanged from Pass 27.
+PASS: existing visual, solid, and steel payloads are byte-identical.
+PASS: existing hazard type/visual records are byte-identical inside the new v10
+      variable sparse trigger records; exit pixels share the same O(1) lookup.
+PASS: hidden Invertislands is preserved.
+PASS: all 19 music payloads, loop offsets, and flags are byte-identical.
+
+Runtime validation
+------------------
+PASS: strict host C build (-Wall -Wextra -Werror).
+PASS: host gameplay/link suite across all packed worlds.
+PASS: hatch 43 (44th hatch) fetched from resident SPI data.
+PASS: sparse exit trigger lookup on a 12-exit level.
+PASS: all 2520 UZLP streams structurally decode.
+PASS: Pass 19 video invariants: 96x64, 13/14 clocks, +8 active clocks.
+PASS: UZMU v1: 19 songs, 40788 stream bytes, max burst 11, 16-byte ring safe.
+
+Remaining compatibility blockers
+--------------------------------
+629 accepted / 245 rejected from 874 source candidates.
+Rejected reason counts (overlapping):
+  triggered traps/flingers: 181
+  population >60:           89
+Single-reason counts:
+  triggered traps/flingers: 156
+  population >60:           64
+Both:                        25
+
+Target AVR build
+----------------
+This environment does not contain avr-gcc. The user's Pass 23-era measured
+baseline was Program 50060 / Data 3906. Pass 28 does not enlarge LevelMeta or
+add persistent gadget arrays; final avr-size must be checked on the user's tree.

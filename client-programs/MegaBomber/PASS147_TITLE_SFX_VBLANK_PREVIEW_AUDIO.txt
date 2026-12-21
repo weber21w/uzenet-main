@@ -1,0 +1,16 @@
+Pass 147
+========
+
+1. Title LOCAL selection now fades fully to black before changing songs/screens,
+   waits for the active ADPCM SFX/voice channel to finish, then starts setup
+   music and fades the setup screen in. This prevents SETUP/TITLE music from
+   masking or truncating the SELECT one-shot.
+2. Preview/title SPI-RAM reads no longer suspend the scanline ADPCM mixer for
+   an entire foreground transfer. They are split into 32-byte ownership windows
+   with exact decoder-state restore after every burst.
+3. PreviewLoad begins immediately after VSync, so all bursts for the largest
+   current preview fit within vertical blank while the visible preview is not
+   being rendered. This removes the continuous ~0.3-1.5K SPI mute that caused
+   the short music pause when changing levels.
+4. Added MbAdpcmSfxBusy() so GUI transitions can wait on the actual shared
+   SFX/voice channel rather than guessing a fixed delay.

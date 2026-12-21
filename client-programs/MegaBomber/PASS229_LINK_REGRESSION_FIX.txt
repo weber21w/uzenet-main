@@ -1,0 +1,17 @@
+MegaBomber Pass 229 - linker regression fix
+
+Fixes two link errors introduced by the networking/Four Score completion work:
+
+1. FatalLoadBaseRom
+   EngineInit can call FatalLoadBaseRom while MAP0 itself resumes an online
+   game.  The routine previously existed only in child-map builds.  MAP0 now
+   supplies a compact UZENET RESUME ERROR fatal screen, while child maps keep
+   their existing LOAD BASE ROM recovery screen.
+
+2. Wait200ns
+   Wait200ns is a private macro in kernel/uzeboxCore.c and cannot be referenced
+   from input.h.  The Four Score reader now carries the same two-LPM delay as a
+   local MB_WAIT_200NS macro, eliminating the accidental external symbol.
+
+No protocol, composite bundle layout, controller mapping, or gameplay logic is
+changed.

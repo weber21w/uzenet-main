@@ -1,0 +1,12 @@
+{
+  "description": "Restore the menu's non-looping pitched pluck, with its primary voice ahead of delayed copies. Reuse the existing SNES-derived guitar wave to fit the arena flash budget.",
+  "source_song": "04 Pre-Battle Preparations",
+  "source_sample": 0,
+  "source_period": 42,
+  "primary_source_voice": 4,
+  "source_sample_length": 4928,
+  "patch_waves": {"61": 16},
+  "patches": {
+    "61": [0, [[0, "PC_WAVE", 16], [0, "PC_ENV_VOL", 232], [0, "PC_ENV_SPEED", -30], [4, "PC_ENV_SPEED", -12], [10, "PC_ENV_SPEED", -4]], 24]
+  }
+}

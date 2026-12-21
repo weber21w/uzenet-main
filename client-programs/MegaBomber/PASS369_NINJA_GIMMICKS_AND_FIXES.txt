@@ -1,0 +1,70 @@
+PASS369 - NINJA HOUSE gimmicks, stun drop, CLIFF PUNCH recovery, pause,
+          FUNGII JUMP AI hops, ROAD CLOSED bomb ring
+=========================================================================
+
+1) NINJA HOUSE (MAP 3)
+   Tiles (your new leveltiles.png, 16x624):
+     0..142    standard bank (6 dissolve frames; timer digits at 132..142,
+               which the build strips like every other map)
+     143..146  trampoline
+     147       black spacer (not compiled)
+     148..151  trapdoor closed
+     152..155  trapdoor open
+   rebuild_graphics.py has a MAP 3 branch (12 special tiles). New
+   tileoffsets defines: TRAMPOLINE_START, TRAPDOOR_CLOSED_START,
+   TRAPDOOR_OPEN1_START (OPEN2 aliases OPEN1).
+
+   Trapdoors: metatiles (4,2) (10,2) (4,8) (10,8), the symmetric layout you
+   picked. They use the TRAPDOOR state machine: step on one, drop in, pop out
+   of a random other door. MAP 3 uses the 2-frame door (closed/open). The
+   swoop streak sprites stay TRAPDOOR-only. One escape is guaranteed next to
+   each door, the same as TRAPDOOR.
+
+   Trampoline: the centre metatile (7,5), where the hard block used to be.
+   Step on it and you bounce straight up off screen for 24 frames, then come
+   down over 24 frames on a random open floor metatile. That cell must be
+   open on all four 8x8 tiles and must not be a trapdoor, the pad itself, or
+   another player's spot. It is re-checked at touchdown in case a bomb was
+   planted there. While airborne the player is untouchable and counts as
+   alive, so no false round win. Bombs/fire on the pad restore the pad art.
+   preview3.png is your current file, untouched.
+
+   Emulator: CPUs used the trapdoors (6 trips in one match). A scripted P1
+   bounced off the trampoline and landed on open floor. In my test runs the
+   CPUs never stepped on the trampoline on their own.
+
+2) Stunned while carrying a bomb
+   The carried bomb is dropped under the player the moment the stun lands.
+   It is snapped to the 16x16 grid exactly like a planted bomb, and its fuse
+   keeps running. After the stun the player can pick it up again with B or
+   walk off it. CPU glove plans see the drop and fall back to normal planning,
+   so they walk away from their own bomb instead of trying to throw it.
+
+3) CLIFF PUNCH
+   After the 8-frame punch pose the puncher stays locked for another 22 frames
+   in a plain standing pose: 30 frames = 0.5 s per punch, during which they
+   cannot move, bomb or punch. Change MAP15_PUNCH_RECOVER_FRAMES in logic.h to
+   tune it.
+
+4) Pause menu
+   "PAUSED" is gone. The frame now wraps only CONTINUE / QUIT, which stay on
+   the same rows as before.
+
+5) FUNGII JUMP CPUs hop (X)
+   - In danger with no safe walking escape: hop to a safe landing.
+   - No walking plan at all: 1-in-4 chance to hop out of the pocket.
+   - Otherwise: an occasional hop over a soft block, wall or bomb (1 in 4
+     while waiting, 1 in 16 while walking), never instead of a powerup grab
+     or a planned bomb.
+   The landing is checked with the same metatile-by-metatile rule the game
+   uses, and it must be walkable and outside any bomb's blast zone.
+   Emulator: 19 CPU hops in one 4-CPU match (~2 minutes).
+
+6) ROAD CLOSED
+   Every round, the eight metatiles of the innermost lane loop (x 6..8,
+   y 4..6, around the centre cone) get an extra-bomb powerup. Any soft block
+   there is replaced. Picking one up restores the lane marking underneath.
+
+Validators updated: pass346 (NINJA HOUSE tiles/tokens), pass357 (pause
+frame), pass358 (punch timer). All others that passed before still pass.
+Flash: largest ROM is ADPCM map 5 at 56,550 B. NINJA HOUSE ADPCM is ~55.0 KB.

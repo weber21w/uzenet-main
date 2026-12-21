@@ -1,0 +1,24 @@
+MegaBomber pass 177 - HIDE SEEK BOOM keyed aligned foreground
+
+- Removed MAP9's eight vegetation overlay sprites. Vegetation no longer consumes
+  sprite slots and cannot alias/collide with ordinary bomber animation frames.
+- Added eight 8x8 foreground masks generated from the two authored foliage
+  metatiles (hard foliage + walkable foliage). Green-dominant vegetation pixels
+  are foreground; brown/gray source pixels are keyed transparent.
+- Mode3 now pre-ramifies only foliage cells whose resident tile has temporarily
+  been replaced by bomb/fire/powerup art. Ordinary untouched vegetation remains
+  ROM background and costs no RAM tile.
+- After all gameplay sprites are composited, Mode3 performs one tile-aligned
+  foreground restore over every touched foliage RAM tile. This covers players
+  and bombs with the green vegetation pixels while leaving the non-green gaps
+  visible through to the object underneath.
+- The previous per-sprite/full-8x8 MAP9 restore path is disabled; MAP9 now uses
+  the same late-composite idea as newer foreground maps without adding a second
+  render architecture.
+
+Validation:
+- tools/validate_map9_hideseek.py
+- tools/validate_pass177_hide_seek_keyed_foreground.py
+- tools/check_graphics_sources.py
+- make -n MAP=9 single
+- Full AVR compile/link unavailable in this environment (avr-gcc absent).

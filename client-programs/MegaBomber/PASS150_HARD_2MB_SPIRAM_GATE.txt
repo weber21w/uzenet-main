@@ -1,0 +1,8 @@
+MegaBomber pass150 - hard 2 MiB SPI-RAM prerequisite
+
+- EX now treats SPI-RAM initialization/capacity as a boot prerequisite in every map ROM.
+- After PreviewStreamInit() establishes the detected capacity, EngineInit() checks the runtime
+  size before MbAdpcmInit(), title/setup/game state, or resume gameplay can continue.
+- 0 banks displays "SPI RAM INIT FAILED"; 1..31 banks display "NEED 2MB SPI RAM".
+- The fatal screen is deliberately non-dismissible and can only be retried by reset.
+- This prevents a smaller/wrapped SPI device from corrupting the high-address MENU/GAME cache.

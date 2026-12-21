@@ -1,0 +1,12 @@
+{
+  "published": true,
+  "id": 34,
+  "room_rom_id": "MOLENET1",
+  "build": 1,
+  "sha256": "c226430d737bb8d2c6aa6fc63d84f6117a0276f03bc89d331574f21cd1fd2374",
+  "bytes": 332549,
+  "download_url": "https://uzenet.us/api/roms/34/download",
+  "source_url": "https://uzenet.us/downloads/molemania-vs-build1/source.tar.gz",
+  "hardware_tested": false,
+  "browser_gameplay_verified": false
+}

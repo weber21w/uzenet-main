@@ -1,0 +1,290 @@
+--- /mnt/data/mb213/MegaBomber/gui.h	2026-09-22 13:17:20.000000000 +0000
++++ gui.h	2026-09-22 13:57:23.040653910 +0000
+@@ -151,11 +151,12 @@
+    for(;;) WaitVsync(1);
+ }
+ 
+-/* Child map ROMs no longer carry the complete title/setup/map-select frontend.
+-   Return to MAP0 with the validated cache/FAT state intact.  The target-map
+-   high bit tells MAP0 to enter its frontend instead of immediately resuming a
+-   match. */
+-static void ReturnToBaseMenu(void){
++/* Child map ROMs omit only the title/main menu. Setup and map select stay
++   resident so normal post-match/quit navigation does not rewrite AVR flash.
++   This helper is therefore used only after the player explicitly confirms
++   "RELOAD BASE ROM?" from a child setup screen. The target-map high bit
++   tells MAP0 to enter its title frontend instead of immediately resuming play. */
++static void ReturnToBaseTitle(void){
+    u8 cache=(BootFsBundleAssetsReady()?MB_RESUME_CACHE_ASSETS:0);
+ #ifdef MEGABOMBER_ADPCM
+    cache|=MbAdpcmCacheMask();
+@@ -290,6 +291,43 @@
+ 	  WaitVsync(1);
+    }
+ }
++#endif /* MAP == 0 title/main menu */
++
++#if MAP != 0
++static u8 ConfirmReloadBaseRom(void){
++   u8 yes=0; /* default NO: an accidental A/START must not rewrite flash */
++
++   SetTileTable(GuiTiles);
++   HideSprites(0,MAX_SPRITES);
++   FillScreen(BLANKT);
++   RamifyFont(0,RAM_TILES_COUNT);
++   DrawMenu(5,7,20,7);
++   CompPrint(7,9,PSTR("RELOAD BASE ROM?"));
++   CompPrint(10,12,PSTR("YES"));
++   CompPrint(18,12,PSTR("NO"));
++   FadeIn(1,false);
++
++   while(true){
++      FillPad();
++      if(LeftDown(0) || RightDown(0) || UpDown(0) || DownDown(0)){
++         yes=!yes;
++         EX_SFX(MB_SFX_CURSOR);
++      }else if(BDown(0)){
++         EX_SFX(MB_SFX_BACK);
++         return 0;
++      }else if(ADown(0) || StartDown(0)){
++         EX_SFX(MB_SFX_SELECT);
++         return yes;
++      }
++
++      BlankCursor(8,12,2,1);
++      BlankCursor(16,12,2,1);
++      DrawCursor(yes?8:16,12);
++      DoHideSprites();
++      WaitVsync(1);
++   }
++}
++#endif
+ 
+ void SetupMenu(){
+    unsigned char cursorpos = 0;
+@@ -302,17 +340,18 @@
+    bool useghosts = (gameoptions & USEGHOST)?true:false;
+    bool useblitz = (gameoptions & USEBLITZ)?true:false;
+ 
++   for(u8 i=0;i<4;i++){
++      ptype[i] = GetSlot(i);
++      teams[i] = (playerteams>>i)&1;
++   }
++
++setup_redraw:
+    SetTileTable(GuiTiles);
+    HideSprites(0,MAX_SPRITES);
+    FillScreen(BLANKT);
+    RamifyFont(0,RAM_TILES_COUNT);
+    WaitVsync(1);
+ 
+-   for(u8 i=0;i<4;i++){
+-      ptype[i] = GetSlot(i);
+-      teams[i] = (playerteams>>i)&1;
+-   }
+-
+    DrawMenu(4,2,21,20);
+    FadeIn(1,false);
+    /* Keep the heading outside the panel, using the old MEGA BOMBER title row. */
+@@ -420,6 +459,9 @@
+          }
+       }
+       else if(BDown(0)){
++#if MAP == 0
++         /* MAP0 already contains the title, so this transition performs no
++            flash rewrite and needs no destructive-write warning. */
+          EX_SFX(MB_SFX_BACK);
+          guistate = GMAINMENU;
+          WaitVsync(1);
+@@ -428,6 +470,19 @@
+          StartSong(TITLE_SONG_OFFSET);
+          FadeIn(1,false);
+          return;
++#else
++         /* Child ROMs intentionally have no title. Keep setup/map-select local
++            unless the player explicitly agrees to reflash MAP0. */
++         EX_SFX(MB_SFX_BACK);
++         FadeOut(1,true);
++         if(ConfirmReloadBaseRom()){
++            FadeOut(1,true);
++            ReturnToBaseTitle();
++            return;
++         }
++         FadeOut(1,true);
++         goto setup_redraw;
++#endif
+       }
+ 
+       CompPrintNum(19,4,difficulty);
+@@ -613,7 +668,6 @@
+    }
+ }
+ 
+-#endif /* MAP == 0 frontend */
+ 
+ void UzeNetMenu(){/*
+    unsigned char cursorpos = 0;
+@@ -894,16 +948,14 @@
+                are selected.  Once DDRC reaches black, BootFs can also shorten
+                the raster during any fallback SD transfer. */
+             FadeOut(1,true);
+-#if MAP == 0
+-            guistate=GMAINMENU;
++            /* QUIT returns to the setup screen in the current ROM. This is
++               deliberately local on child maps so quitting never rewrites
++               AVR flash. Setup/map-select remain resident in every map ROM. */
++            guistate=GSETUPMENU;
+ #ifdef MEGABOMBER_ADPCM
+             MbAdpcmPrepareMenu();
+ #endif
+-            StartSong(TITLE_SONG_OFFSET);
+-            FadeIn(1,false);
+-#else
+-            ReturnToBaseMenu();
+-#endif
++            StartSong(SETUP_SONG_OFFSET);
+          }else{
+ #ifdef MEGABOMBER_ADPCM
+             /* StopSong() mutes the existing stream without destroying it.
+@@ -1076,13 +1128,10 @@
+          if(matchdone){
+             score = 0;
+             gamestate = 0;
+-#if MAP == 0
+-            guistate = GMAINMENU;
+-            StartSong(TITLE_SONG_OFFSET);
+-            FadeIn(2,false);
+-#else
+-            ReturnToBaseMenu();
+-#endif
++            /* Finished matches return to setup in-place. No child -> MAP0
++               chainload means no unnecessary AVR flash erase/program cycle. */
++            guistate = GSETUPMENU;
++            StartSong(SETUP_SONG_OFFSET);
+          }
+          else{
+ #ifdef MEGABOMBER_ADPCM
+@@ -1127,12 +1176,24 @@
+       return;
+    }
+ #else
+-   if(guistate==GVICTORYMENU){
++   switch(guistate){
++   case 0:
++      return;
++   case GSETUPMENU:
++      SetupMenu();
++      return;
++   case GMAPSELECTMENU:
++      MapSelectMenu();
++      return;
++   case GVICTORYMENU:
+       VictoryMenu();
+       return;
++   default:
++      /* A child has no title/main menu. Never turn an unexpected GUI state
++         into an unconfirmed flash rewrite; fall back to local setup instead. */
++      guistate=GSETUPMENU;
++      return;
+    }
+-   ReturnToBaseMenu();
+-   return;
+ #endif
+    }
+ }
+--- /mnt/data/mb213/MegaBomber/tools/validate_pass213_map0_frontend.py	2026-09-22 13:17:30.000000000 +0000
++++ tools/validate_pass213_map0_frontend.py	2026-09-22 13:59:11.149290751 +0000
+@@ -20,17 +20,24 @@
+ assert 'if(resume!=MB_RESUME_FRONTEND)' in e
+ assert 'selected_map=resume_source_map;' in e
+ 
+-# MAP0 owns the complete frontend; child maps keep only gameplay/pause/results
+-# and chainload back to MAP0 on frontend transitions.
++# PASS214 deliberately retains only the title/main-menu portion of this split:
++# the cache-preserving frontend marker remains valid, while setup/map-select are
++# restored to child ROMs to avoid routine flash rewrites. Accept both the
++# original PASS213 layout and the superseding PASS214 layout.
+ front_start=g.index('#if MAP == 0\nvoid MainMenu(){')
+-front_end=g.index('#endif /* MAP == 0 frontend */')
+-for sym in ('void MainMenu(){','void SetupMenu(){','void MapSelectMenu(){'):
+-    assert front_start <= g.index(sym) < front_end
+-assert 'static void ReturnToBaseMenu(void)' in g
++if '#endif /* MAP == 0 frontend */' in g:
++    front_end=g.index('#endif /* MAP == 0 frontend */')
++    for sym in ('void MainMenu(){','void SetupMenu(){','void MapSelectMenu(){'):
++        assert front_start <= g.index(sym) < front_end
++    assert 'static void ReturnToBaseMenu(void)' in g
++    assert g.count('ReturnToBaseMenu();') >= 3
++    print('PASS pass213: original complete MAP0 frontend split')
++else:
++    front_end=g.index('#endif /* MAP == 0 title/main menu */')
++    assert front_start <= g.index('void MainMenu(){') < front_end
++    assert g.index('void SetupMenu(){') > front_end
++    assert g.index('void MapSelectMenu(){') > front_end
++    assert 'static void ReturnToBaseTitle(void)' in g
++    print('PASS pass213 retained: MAP0-only title + cache-preserving frontend handoff (PASS214 restores local setup/map-select)')
+ assert 'BootFsResumeWrite((u8)(MB_RESUME_TARGET_FRONTEND|MAP),gameoptions,playerslots,' in g
+ assert 'if(BootFsBootBundle(0))' in g
+-assert g.count('ReturnToBaseMenu();') >= 3  # pause quit, match complete, child GUI fallback
+-assert '#if MAP == 0\n            guistate=GMAINMENU;' in g
+-assert '#if MAP == 0\n            guistate = GMAINMENU;' in g
+-
+-print('PASS pass213: MAP0 owns title/setup/map-select; child quit/match-end returns through cache-preserving frontend handoff')
+--- /dev/null	2026-09-22 13:09:34.689696904 +0000
++++ tools/validate_pass214_flash_wear.py	2026-09-22 13:58:16.275487994 +0000
+@@ -0,0 +1,55 @@
++#!/usr/bin/env python3
++from pathlib import Path
++
++root=Path(__file__).resolve().parents[1]
++g=(root/'gui.h').read_text()
++bh=(root/'bootfs.h').read_text()
++b=(root/'bootfs.c').read_text()
++e=(root/'engine.h').read_text()
++
++# PASS213 cache-preserving frontend marker remains the mechanism for the one
++# explicitly-approved child -> MAP0 title reload.
++assert '#define MB_RESUME_TARGET_FRONTEND 0x80U' in bh
++assert 'return (r[5]&MB_RESUME_TARGET_FRONTEND)?MB_RESUME_FRONTEND:MB_RESUME_GAME;' in b
++assert 'selected_map=resume_source_map;' in e
++assert 'static void ReturnToBaseTitle(void)' in g
++assert 'BootFsResumeWrite((u8)(MB_RESUME_TARGET_FRONTEND|MAP),gameoptions,playerslots,' in g
++assert 'if(BootFsBootBundle(0))' in g
++
++# Main/title is MAP0-only, but setup + map select must exist in child builds.
++main_guard=g.index('#if MAP == 0\nvoid MainMenu(){')
++main_end=g.index('#endif /* MAP == 0 title/main menu */')
++assert main_guard < g.index('void MainMenu(){') < main_end
++assert g.index('void SetupMenu(){') > main_end
++assert g.index('void MapSelectMenu(){') > main_end
++
++# Confirmation is child-only and defaults to NO.
++assert '#if MAP != 0\nstatic u8 ConfirmReloadBaseRom(void)' in g
++assert 'u8 yes=0; /* default NO:' in g
++assert 'PSTR("RELOAD BASE ROM?")' in g
++assert 'PSTR("YES")' in g and 'PSTR("NO")' in g
++assert 'if(ConfirmReloadBaseRom()){' in g
++# The title reload helper has exactly one caller: confirmed setup->title.
++assert g.count('ReturnToBaseTitle();') == 1
++
++# QUIT and completed matches remain local and go to setup.
++assert 'QUIT returns to the setup screen in the current ROM' in g
++assert 'guistate=GSETUPMENU;' in g
++assert 'Finished matches return to setup in-place' in g
++assert 'guistate = GSETUPMENU;' in g
++assert 'StartSong(SETUP_SONG_OFFSET);' in g
++
++# Child Gui supports setup/map-select locally and never auto-reflashes on an
++# unexpected state.
++child=g[g.index('#else\n   switch(guistate){',g.index('void Gui(){')):]
++assert 'case GSETUPMENU:' in child and 'SetupMenu();' in child
++assert 'case GMAPSELECTMENU:' in child and 'MapSelectMenu();' in child
++assert 'case GVICTORYMENU:' in child and 'VictoryMenu();' in child
++assert 'guistate=GSETUPMENU;' in child
++assert 'ReturnToBaseTitle();' not in child
++
++# The only ROM loads exposed by gui.h are confirmed base-title reload and
++# explicit different-map selection.
++assert g.count('BootFsBootBundle(') == 2
++
++print('PASS pass214: quit/match-end stay in local setup; child setup->title requires explicit RELOAD BASE ROM confirmation')

@@ -1,0 +1,18 @@
+Pass 113 - packrom lowercase patch-input fix
+
+Root cause
+----------
+Uzebox packrom selects UZE patch mode using a case-sensitive strstr(input, ".uze").
+The release rules passed MBRMAP0.UZE / MBXMAP0.UZE, so packrom treated those binary
+UZE files as HEX input and produced a final parent header with progSize=0 / crc=0.
+
+Fix
+---
+Before the final packrom patch step, copy MAP0 to a temporary lowercase-extension input with a distinct basename:
+  MBRMAP0.UZE -> mbrmap0_patch.uze
+  MBXMAP0.UZE -> mbxmap0_patch.uze
+Then patch that lowercase input into MGABMBER.UZE / MGABMBEX.UZE. The temporary
+files are deleted afterward and by make clean.
+
+The bundle identity verifier remains in place and now becomes a useful hard proof
+that the final parent executable exactly matches the intended MAP0 backend.

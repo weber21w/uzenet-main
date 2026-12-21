@@ -1,0 +1,28 @@
+MegaBomber pass21 - victory screen + title menu tune
+
+Victory screen
+--------------
+- Move flashing WINNER label three tiles left: x=13 -> x=10.
+- Replace the winner's rapid fixed-position two-frame toggle with a 64-frame
+  physical jump cycle:
+    16 frames grounded
+    16-frame rise
+    16-frame fall
+    16 frames grounded
+- Maximum vertical lift is 7 pixels.
+- Ground uses VICTORY_0 and the airborne portion uses VICTORY_1.
+- Losers retain the existing eight-frame stunned/dizzy cadence.
+
+Title screen
+------------
+- Main menu now contains only LOCAL and UZENET.
+- NETWORK string renamed to UZENET.
+- Removed the third OPTIONS row and reduced the opening menu box/cursor range.
+- Removed the unreachable OptionMenu() implementation and strOptions string.
+
+Validation
+----------
+- main.c host syntax validation passes for MAP=0,1,2,3 with the pass20 feature
+  flags.
+- PNG-backed graphics source audit passes.
+- Default Makefile dry-run still produces four MBMAPn.UZE packrom operations.

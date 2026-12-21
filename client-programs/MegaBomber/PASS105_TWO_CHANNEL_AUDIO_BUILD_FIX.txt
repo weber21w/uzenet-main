@@ -1,0 +1,19 @@
+MegaBomber pass 105 - two-channel ADPCM arbitration and generator fix
+
+Changes from pass 104:
+  * Removed data/sfx/throw.wav. Bomb throws use throwvoice.wav only.
+  * Reduced EX runtime from three possible decoded streams to two total:
+      1. music
+      2. one auxiliary stream shared by SFX and voices
+  * SFX and voices now compete through one global priority/protected-window
+    state. A protected high-priority voice therefore cannot be covered by a
+    lower-priority effect until its important opening has played, and the same
+    rule works in the opposite direction.
+  * The scanline assembly is unchanged; all ADPCM decode/SPI work remains in
+    the foreground inactive-bank refill.
+  * Fixed ADPCM asset generation in the Makefile by using MBADPCM.DAT as the
+    single primary generated target. adpcm_music.inc depends on it instead of
+    sharing a legacy multi-target recipe.
+  * build_adpcm_music.py now also derives data/sfx and data/voice from the
+    parent of --data-dir when those two options are omitted. This makes older
+    partial invocations fail-safe instead of exiting from argparse.

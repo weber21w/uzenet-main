@@ -1,0 +1,38 @@
+MegaBomber pass334 - match-victory trophy loop
+================================================
+
+Scope
+-----
+Only the completed-match victory presentation changes. A normal single-round
+victory remains on the existing TROPHY cue, smooth award entrance, flashing
+WINNER label, and existing dismissal path.
+
+Match victory
+-------------
+- Removed the generated firework/sparkle effect and its repeating explosion SFX.
+- Removed the firework scratch glyph; MATCH WIN now generates only its eight
+  required glyph tiles.
+- The initial left-to-right lift of the completed trophy set remains, but trophy
+  lifts are now silent.
+- The supplied match-won music is retained as data/music/winner.flac, derived
+  from 10b The Winner!.mp3. The ADPCM runtime continues to route it through
+  MATCHWIN_SONG_OFFSET as a looping track.
+- While that match-win theme plays, one earned trophy is silently lifted one
+  tile and settled at a time. The animation cycles left-to-right across all
+  trophies owned by match winners and wraps indefinitely until START dismisses
+  the screen.
+- The one-shot applause at the start of the match-win theme is retained.
+
+Timing
+------
+A new 12-field countdown schedules each continuous trophy bump. The bump itself
+keeps the existing 3-field raised / 2-field settle presentation, giving a steady
+loop without tying animation to audio SFX.
+
+Validation
+----------
+validate_pass294_match_ceremony.py, validate_pass295_match_audio_loop.py, and
+validate_pass296_match_flash_compaction.py are rolled forward to the new no-
+fireworks behavior. validate_pass334_match_trophy_loop.py checks the dedicated
+winner-loop asset, silent trophy motion, indefinite match-only bump loop, and
+unchanged normal-round branch.

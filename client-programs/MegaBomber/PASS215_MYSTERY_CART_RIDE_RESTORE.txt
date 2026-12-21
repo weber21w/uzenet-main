@@ -1,0 +1,36 @@
+MegaBomber pass215 - MYSTERY CART ride/restore correction
+
+Corrects three independent MAP20 problems found in pass214:
+
+1. Cart behavior
+- The MYSTERY CART no longer moves autonomously at round start.
+- It starts parked at the outside endpoint of one randomly selected track.
+- A player boards only by deliberately moving toward the parked cart from an adjacent aligned metatile.
+- Boarding uses the same 32-frame jump style as MANIC MINECART.
+- The occupied cart travels to that track's portal, sinks, disappears briefly, selects a different route, rises from the destination portal, traverses that route in reverse, and stops at its outside endpoint.
+- The rider exits onto route position 1 and the cart remains parked at position 0 for another rider.
+- INCART now suppresses normal player input/update/rendering on MAP20 just as it does on MANIC MINECART.
+- A moving occupied cart can still hit other players; it never kills its rider.
+
+2. Track/portal restoration
+- MAP20 now has a coordinate-based immutable visual underlay.
+- Bomb/fire cleanup restores H/V rails, all four corner orientations, walls, and the currently animated portal frame instead of generic floor.
+- RestoreMapTile() and RestoreMapSubTile() both use the MAP20 underlay, so odd-coordinate moving-bomb blast cleanup is covered.
+- Authored soft-block cells deliberately restore to floor after they are opened/destroyed; they are not reconstructed from GameMaps.
+
+3. Corrupted cart graphics
+- The shared sprite generator previously generated data/graphics/map20/specialsprites.inc but never selected it into SpecialSprites[] for MAP20.
+- It also never appended MAP20's four minecart metasprite frame records to FrameMap/FrameTable.
+- MAP20 is now included in both generated tables.
+- MAP20 only imports the nine cart direct-color tiles actually referenced by the four cart frames. MANIC MINECART's three debris tiles are omitted, saving 192 bytes versus copying the full MAP4 bank.
+- The twelve portal overlay tiles follow immediately at FIRSTSPECIALSPRITE+9.
+
+Validation
+- tools/validate_map20_mystery_cart.py updated for parked/rideable behavior, underlay restore, sprite-bank inclusion, route continuity, and 21-tile direct-color bank.
+- MAP20 implementation block passes a host C99 -Wall/-Wextra syntax harness.
+- Existing ADPCM, carry/throw, moving-bomb, safe-WAIT, midpoint danger, MANIC MINECART, CLANK CLANK, NONSTOP/SWIRLY, DECKED OUT, and graphics-source validators remain green.
+
+Build MAP20 on the AVR toolchain with, for example:
+  cd MegaBomber/default
+  make clean-build
+  make STACK_DIAG=1 ADPCM=1 ADPCM4=1 MAP=20 single

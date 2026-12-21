@@ -1,0 +1,9 @@
+MegaBomber pass142 - source-level pregame taper
+
+- Removed the pass141 runtime volume taper from MbAdpcmVsyncService().
+- Applied the ~50 ms terminal fade directly to data/music/ready.flac, ending at
+  the original audible endpoint (~3.7666 s); the remainder of the FLAC is
+  digital silence.
+- Regenerated MBADPCM.DAT and adpcm_music.inc from that source.
+- This keeps the scanline/runtime mixer generic and makes the click fix part of
+  the actual pregame asset instead of special-case C code.

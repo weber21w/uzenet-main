@@ -1,0 +1,60 @@
+MegaLemmings Pass 92 - shared AVR mask worker
+Validated 2026-10-27
+
+ROM: default/MEGALEMM.uze
+SHA256: f2bddd2811e964cd76f23a7da9b9e6716792c122791fb1c47af06c1fc550f3b5
+AVR GCC 7.3.0, forced rebuild with default/Makefile flags.
+Application flash: 60,908 / 61,440 bytes.
+50 bytes smaller than Pass 91; 324 smaller than Pass 90.
+Static SRAM including network .noinit: 3,885 / 4,096 bytes, unchanged.
+
+World_ApplyMaskTile in world_critical.s handles tile-local source projection,
+mirroring, authored width, partial destination tiles, solid additions, protected
+steel erasures, changed-row masks, changed-pixel counts and steel-hit reporting.
+It makes no calls, uses no stack and leaves interrupts enabled. The C parent
+retains wrap fallback and SPI batching. Host builds retain the original loops.
+
+Linked C local-frame allocations (excluding saved registers):
+World_EraseMaskChecked: 32 -> 14 bytes.
+World_AddMask: 26 -> 12 bytes.
+No SPI or scanline timing routine changed.
+
+PASS tools/verify_world_assembly.py
+9,216 painter, 30,406 collision-cache, 2 cache-initialization and 5,376 mask
+worker cases against linked instructions and independent scalar semantics.
+Mask cases cover every byte pattern, all width/height combinations 1..8,
+mirroring, addition/erasure, steel, signed alignment, partial destination tiles,
+changed-pixel counts, untouched steel bytes and adjacent-memory canaries.
+Callee-saved registers/r1-zero are checked. Mask-worker own stack usage is zero.
+Report: default/assembly-mask-validation/world-assembly.json
+
+PASS sh host/run_tests.sh
+Gameplay, terrain, wrapping, cable, level pack and structural regressions.
+Log: default/assembly-mask-validation/host-tests.log
+
+PASS tools/verify_network_scanout.py
+25,600 linked UART cases, unchanged 88-cycle body/91-cycle call slot.
+Log: default/assembly-mask-validation/scanout.log
+
+PASS two actual AVR games with the real shared ESP endpoint fixture
+347 matched ticks to natural results and successful session cancellation.
+Includes blocker/builder/miner assignments, rate changes, separate camera,
+slow loader, dropped reply/retry and escaped notification burst.
+Observed minimum gameplay stack margins: 44 and 49 bytes (Pass 91: 28 and 42;
+Pass 90 minimum: 19). Startup/loading minimum remains 31 bytes.
+Report: default/network-validation/mask-game-results.json
+Log: default/assembly-mask-validation/full-match.log
+
+PASS 100-tick paired AVR disconnect/cancellation regression
+Both peers detect endpoint failure and return to title.
+Report: default/network-validation/mask-disconnect-results.json
+
+PASS native Windows CUzeboxEX title/selector/solo smoke check
+Report: default/assembly-mask-validation/visual-results.json
+
+The native visual test's first 900-field batch exceeded its wall-clock timeout
+while other validation was running. Repeating in nine bounded 100-field batches
+passed against the same ROM hash; the report is initialized to failed before run.
+
+Physical ESP/Wi-Fi and public Room gameplay remain untested. Stack figures are
+observations for these scenarios, not an exhaustive hardware stack bound.

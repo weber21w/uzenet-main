@@ -1,0 +1,142 @@
+MegaBomber pass 205 - powerup priority + safe-pocket persistence
+=================================================================
+
+Purpose
+-------
+Pass 205 addresses two behaviors observed in real four-CPU testing of pass 204:
+
+1. After escaping a bomb into a line containing several safe cells, a CPU could
+   continue along the safe corridor and later reverse back toward the bomb.
+   The pass-204 one-root reversal penalty reduced the obvious A/B oscillation
+   but did not make the bot behave like a player who has already found a safe
+   place and simply waits out the fuse.
+
+2. A completely safe CPU could ignore an exposed powerup a few cells along its
+   chosen route, plant a bomb instead, evade the bomb, and destroy the pickup.
+   Route scoring liked powerups, but the later bomb decision was independent of
+   the route that had actually won.
+
+No new persistent AI state is added.  The AI remains 63 bytes beyond the
+existing controller arrays.
+
+Safe-pocket persistence
+-----------------------
+The planner remains unchanged in depth and node count.  At commit time only,
+BotDangerBehind() examines up to three logical cells opposite the player's
+current facing/travel direction.  This is the direction from which a bot has
+normally just escaped after making the classic L-turn around a bomb.
+
+If:
+  * the current logical cell is safe,
+  * known bomb danger is still present within those <=3 cells behind, and
+  * the winning route is not a powerup route,
+
+then the bot writes padstate=0 and waits in the current safe cell.  It continues
+to re-plan normally, so the moment the danger field no longer shows the blast
+behind it, ordinary movement resumes.  There is no timer, hide state, escape
+state, or remembered safe-square byte.
+
+This is deliberately narrower than scanning all four directions.  The added
+worst-case commit work is <=3 danger-bit probes, and it specifically models the
+post-escape corridor case that caused the observed pacing.
+
+Powerup priority
+----------------
+MegaBomber has no negative pickups, so all powerup types share one desirability.
+Pass 205 makes the priority lexicographic among SAFE actions rather than merely
+a modest +32 preference.
+
+The new full-route score is:
+
+    base target score:  -48 .. 0
+    powerup bonus:      +104 once if the route contains >=1 pickup
+    hysteresis bonus:   -24 / 0 / +4
+    noise:               0 .. +7
+
+Therefore every safe full route containing a powerup scores at least +32 and at
+most +115.  A safe route without a pickup can score at most +11, and deliberate
+Kick has a documented maximum score of +30.  Thus:
+
+    safe powerup route  > deliberate Kick
+    safe powerup route  > every safe no-powerup route
+
+Dangerous routes never receive the powerup bonus, so survival remains first.
+The bonus is applied once regardless of how many pickups happen to lie on the
+three-step route; all pickup types are equally desirable.
+
+A safe one-step partial route whose first cell is a pickup is placed in a
+separate +31..+33 band, so a visible pickup does not require a complete depth-3
+continuation before the bot may choose it.
+
+Bomb/Glove suppression
+----------------------
+The score bands let bot_best[] double as a zero-RAM route-content flag:
+
+    bot_best >= 31  => winning route is a safe powerup route
+
+No safe no-powerup route and no Kick candidate can reach that score.
+At decision commit, a winning powerup route clears both the normal deliberate
+bomb plan and the offensive Power Glove plant/pickup plan for that decision.
+The CPU therefore moves toward the exposed pickup instead of planting the bomb
+that would destroy it.
+
+Fixed-budget impact
+-------------------
+Unchanged:
+  * 63 bytes persistent AI SRAM
+  * exactly two BotService() slots per gameplay frame
+  * four root phases per decision
+  * <=13 route-cell expansions per serviced bot
+  * <=3 deliberate-bomb ray cells per serviced bot
+  * one danger ray per frame
+  * no arena-wide BFS/A*
+  * no 16-bomb commit scan
+
+Added worst-case work:
+  * <=3 danger-bit probes when a READY plan is committed at a true 16x16 cell
+    boundary.
+
+The pickup change adds no search, scan, persistent RAM, or controller buffer.
+
+Files changed from pass 204
+---------------------------
+  bot.h
+  tools/validate_fixed_budget_ai.py
+  tools/validate_pass205_powerup_pocket.py   (new)
+
+Audio
+-----
+No ADPCM/ADPCM4 file is changed.  The pass-197 recovery audio branch remains
+intact.
+
+Validation
+----------
+Pass 205 passes:
+  * tools/validate_fixed_budget_ai.py
+  * tools/validate_pass205_powerup_pocket.py
+  * tools/validate_pass199_ai_behavior.py
+  * tools/validate_pass203_safe_wait.py
+  * tools/validate_adpcm4_release.py
+  * tools/validate_adpcm_release.py
+  * tools/validate_adpcm_sfx.py
+  * tools/validate_moving_bomb_alignment.py
+  * tools/validate_no_poison.py
+  * carried-bomb validation
+  * thrown-fuse validation
+
+Recommended hardware test
+-------------------------
+1. Let a CPU plant a bomb in a corner/pocket with several safe cells available.
+   After it turns out of the blast line it should stop in the first safe pocket
+   rather than walking farther and then returning toward the bomb.
+
+2. Put an exposed powerup one to three logical cells along a safe route in front
+   of a CPU.  The CPU should walk to the pickup and must not choose an ordinary
+   bomb or Power Glove attack instead.
+
+3. Confirm CPUs still flee if their CURRENT cell is dangerous.  The safe-pocket
+   hold is only applied when the current cell is already safe.
+
+4. Continue monitoring STACK_DIAG.  This pass adds no persistent SRAM and no
+   new planner state; the commit-time helper is bounded and small, but STK 41
+   remains the practical margin to watch.

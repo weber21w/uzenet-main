@@ -1,0 +1,23 @@
+diff --git a/logic.h b/logic.h
+index 19b10ef..14f42cc 100755
+--- a/logic.h
++++ b/logic.h
+@@ -5456,6 +5456,18 @@ void UpdatePlayers(){
+ 					 mb_pl[t].ftime = 0;
+ 					 /* Ghost state discarded every pickup, including the base speed bit. */
+ 					 mb_pl[t].attrb2 = (u8)(1U|INVULN_FULL);
++#if MAP == 21
++					 /* DECKED OUT is a fully-powered stage rule, not pickup
++					    progression: a revived ghost gets the same loadout as
++					    the round start (max fire/bombs, throw and kick). */
++					 mb_pl[t].attrb|=(u8)(GLOVE|BOOT|0x07);
++					 mb_pl[t].attrb2|=(u8)(PLAYER_BOMB_BONUS_MAX<<PLAYER_BOMB_SHIFT);
++#elif MAP == 22
++					 mb_pl[t].attrb|=BOOT;     /* CURVEBOMB: everyone has kick */
++#elif MAP == 12
++					 /* ROAD CLOSED: everyone runs at max speed (no speed pickups) */
++					 mb_pl[t].attrb2=(u8)(PLAYER_SPEED_MAX|INVULN_FULL);
++#endif
+ 			      }
+ 			   }
+ 			   DispersePowerups(i);//disperse his powerups around the map

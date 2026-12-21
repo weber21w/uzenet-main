@@ -1,0 +1,16 @@
+MegaBomber pass 163 - PER USUAL / map renumber
+
+- Added PER USUAL as the new MAP0.  It is a conventional arena with no map gimmick.
+- Shifted every previous gameplay arena up exactly one index:
+    old MAP0..MAP18 -> new MAP1..MAP19.
+- Kept MAP0 as the parent/master ROM for BootFs, cache diagnostics, menus and bundle creation.
+  Only gameplay-map conditionals were shifted; parent-ROM compile guards remain MAP0.
+- Shifted the complete stage-name, preview, build, UZE bundle and chainload ordering with the maps.
+- Expanded bundle/preview counts to 20.
+- Moved the persistent FAT-state record to SPI RAM 0xA400 because the twentieth preview
+  extends the common asset cache through 0xA1FF; bumped the cache layout ID to 10.
+- Rebuilt all preview DAT payloads from their renumbered PNG sources.
+- default/cuzebox.exe remains excluded.
+
+The new MAP0 has no map-specific special graphics or gimmick runtime code.  A final linked-ROM
+size comparison still requires the AVR toolchain; the parent/master infrastructure remains in MAP0.

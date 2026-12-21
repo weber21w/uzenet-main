@@ -1,0 +1,107 @@
+MegaBomber pass 223 - stateless UzeNet / fixed four-slot input stream
+2026-09-22
+
+Goal
+----
+Keep AVR networking as small and recoverable as possible by moving session,
+matchmaking, seat ownership, buffering, and state repetition into Room.
+
+Bootstrap / seat ownership
+--------------------------
+* ESP is expected to keep saved Wi-Fi/TLS connected independently of the AVR.
+* After TLS certificate authentication, Room advertises !0 while no game seat
+  exists for this ROM session.
+* MegaBomber identifies as MEGABMBR once, using the existing compact probe
+  envelope. Room then advertises !1..!4 for the authenticated RSVP seat.
+* MegaBomber stores only the zero-based local seat; it does not store an RSVP id.
+* Existing UID reservation is preferred by Room, so a reconnect/reload reclaims
+  the same seat before random matchmaking is considered.
+
+Fixed input format
+------------------
+MegaBomber declares once/idempotently:
+    input_bytes = 1
+    max_players = 4
+    frame_mode  = FIXED_SLOTS
+
+Upstream per video frame:
+    [PAD_DATA][pad8]
+
+pad8 carries exactly D-pad, A, B, X, and START. Exhaustive validation of all
+4096 SNES states confirms pack/unpack preserves exactly those controls.
+
+Downstream per deterministic frame:
+    [FRAME_DATA][P1][P2][P3][P4]
+
+The record is always five bytes. Non-network slots are zero filled. The
+network ownership mask is part of STATE, not inferred from zero input, so a
+connected player may legitimately have pad=0.
+
+STATE instead of request/reply substates
+----------------------------------------
+Room pushes a fixed STATE snapshot and repeats it outside gameplay until the
+client ACKs the epoch. STATE contains:
+    epoch
+    network mask
+    input width
+    max players
+    common seed
+    game options
+    player-slot setup bits
+    teams
+    CPU difficulty
+    map
+
+There is no RSVP-number parser, LINK_PING/PONG login probe, READY polling, or
+GAME_GO wait in MegaBomber. GAME_LOADED itself is the barrier: Room does not
+emit FRAME_DATA until every current network seat is loaded and has supplied
+one PAD_DATA sample.
+
+Before GAME_LOADED the AVR flushes any already-queued repeated !N/STATE bytes,
+so gameplay begins on a clean fixed-frame byte stream.
+
+ROM chainload
+-------------
+Before a same-game arena flash, MegaBomber sends GAME_HANDOFF(epoch). Room
+keeps the TLS connection, UID, RSVP, and seat but returns that client to the
+loading phase and resumes !N + STATE repetition. The new child ROM flushes
+UART, reacquires !N/STATE, ACKs it, then sends GAME_LOADED.
+
+Synchronization / future late join
+----------------------------------
+At a legal membership-change point MegaBomber sends:
+    [SYNC][flags][len_lo][len_hi][optional data]
+
+MegaBomber currently sends ALLOW_JOIN with length zero. Room waits for all
+current participants to reach the barrier, increments the epoch, and pushes a
+new STATE snapshot. The generic 16-bit payload path is present so another game
+(or a future MegaBomber live-join implementation) can contribute world state
+without changing the PAD_DATA/FRAME_DATA hot path.
+
+Pass 223 does not insert a new random player into a round already in progress;
+that admission policy remains server-side future work. Match/round-boundary
+membership changes are now represented by the protocol without changing frame
+shape.
+
+Runtime player mapping
+----------------------
+MegaBomber compresses OFF setup slots when building runtime bomber indices.
+Network input therefore maps authoritative wire seat -> active bomber index;
+it does not assume RSVP seat number equals the compressed runtime index.
+
+Validation
+----------
+PASS validate_pass223_stateless_uzenet.py
+PASS exhaustive 4096-state pad8 pack/unpack
+PASS host gcc -std=gnu99 -Wall -Wextra -Werror syntax check of uzenet.h
+PASS pass212 ROM compaction
+PASS pass214 flash-wear navigation
+PASS pass216 stun/kicked-bomb behavior
+PASS pass217 arena behavior fixes
+PASS pass218 round-win bell/fade
+PASS pass219 ring-danger propagation
+PASS moving-bomb alignment and current map4/map6/map11/map13/map16/map17/map20 checks
+PASS make -n for ADPCM4 MAP0 and MAP2
+
+avr-gcc is not installed in this environment, so exact AVR flash/SRAM sizes
+still need a normal local Uzebox build.

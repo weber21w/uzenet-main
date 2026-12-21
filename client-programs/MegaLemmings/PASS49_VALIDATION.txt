@@ -1,0 +1,25 @@
+MegaLemmings Pass 49 - post-publish hazard rebuild
+==================================================
+
+Hardware symptom addressed
+---------------------------
+Pass 48 correctly stopped rebuilding animated-hazard data while the camera was
+moving, but the first stable Game_Draw() rebuilt the camera-local trigger/run
+cache immediately before World_ReadViewport(). On hardware this could consume
+most of the pre-draw blanking interval; the subsequent ordinary SPI viewport
+work could then overlap active scanout for roughly one small row.
+
+Pass 49 scheduling
+------------------
+* Game_Draw() performs no hazard-cache construction.
+* Scrolling and the first stable display frame therefore use the baked/static
+  hazard artwork only.
+* Game_AfterPublish() detects that the camera has remained unchanged for a full
+  field and, on a non-physics field, builds the hazard cache.
+* main.c already wraps all of Game_AfterPublish() in displayFrameStartSpiBegin()
+  / displayFrameStartSpiEnd(). At this point displayBuffer is a completed,
+  immutable published frame, so if the cache build crosses active scanout the
+  renderer may safely repeat that SRAM frame without SPI contention.
+* The completed cache is first consumed by the following Game_Draw().
+* 4x and link play still retain static hazards.
+* UZLP remains v15; no pack rebuild is required.

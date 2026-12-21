@@ -1,0 +1,19 @@
+MegaBomber pass 175 - ATOP FUNGUS victory-latch fix
+===================================================
+
+Problem
+- ATOP FUNGUS hides an airborne player by setting player_x/player_y to 255.
+- Round accounting did not recognize the MAP8 hop state, so that player could
+  be counted as dead for the airborne frames.
+- In a two-player/team situation this could make RoundHasWinner() return true
+  for one frame and latch gamestate VICTORY.
+- After the hopper landed, RoundHasWinner() became false again, so the victory
+  transition did not finish, but UpdatePlayers() had already converted every
+  survivor to the victory-jump state and input stayed locked.
+
+Fix
+- PlayerCountsAliveForRound() now counts Map8HopActive() players as alive.
+- RoundHasWinner() now refuses to evaluate a winner while any MAP8 fungus hop
+  owns a player, matching the existing portal/trapdoor transition safeguard.
+- Normal victory evaluation resumes immediately after touchdown.
+- No hop timing, bounce collision, rendering, controls, or map data changed.

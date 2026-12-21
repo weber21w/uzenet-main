@@ -1,0 +1,36 @@
+MegaLemmings Pass 81 - title crowd workload diagnostic
+=======================================================
+
+Purpose
+-------
+Isolate the hardware-only title flicker by reducing foreground drawing cost
+without changing scanline timing, SD code, music behavior, or gameplay.
+
+Changes
+-------
+- MEGALEMMINGS_TITLE_CROWD is a build-time option, valid 0..9.
+- Default is 3 instead of Pass 80's 9 procedural walkers.
+- The title ground line remains unchanged.
+- No Uzebox hardware sprite allocation is involved; these walkers are drawn
+  directly into the 96x64 framebuffer.
+- No persistent SRAM is added.
+- MEGALEMM.DAT is unchanged.
+
+Hardware A/B procedure
+----------------------
+1. Build/test default (3 walkers).
+2. If flicker remains, build with MEGALEMMINGS_TITLE_CROWD=0.
+3. Optionally rebuild with =9 to reproduce Pass 80 workload.
+
+Interpretation
+--------------
+- 0 stable / 9 unstable: title draw/publish budget is the likely cause.
+- 0 also unstable: crowd drawing is not the root cause; continue with repeat
+  renderer / frame-publish / music-SD interaction.
+
+Regression
+----------
+The long Pass 80 host suite was rerun after this isolated source change and
+reached the complete core gameplay/performance, selector, link, pack, music,
+hazard, and WATCH validation sections before the environment command timeout.
+The Pass-73 title verifier was updated to recognize the configurable crowd.

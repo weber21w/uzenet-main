@@ -1,0 +1,24 @@
+MegaBomber pass279 - MAP1 timer graphic + later/slower trophy award
+================================================================
+
+MAP1 / CLANK CLANK
+------------------
+The user supplied a corrected data/graphics/map1/leveltiles.png.  It replaces
+the prior source so the timer digits use the intended background.
+
+VICTORY TROPHY TIMING
+---------------------
+The trophy animation was ending too early relative to the result fanfare.
+This pass retunes the result-screen award motion by changing:
+
+  RESULT_TROPHY_INTRO_FRAMES: 30 -> 66
+  RESULT_TROPHY_STEP_FRAMES :  2 ->  4
+
+So the award starts later and each bounce/step stays on-screen longer.  The
+result panel still waits for FadeIn completion before the trophy moves.
+
+Rationale
+---------
+The trophy cue is roughly 2.6 seconds long.  With the new timing the trophy
+finishes around 0.7-1.0 seconds before the music ends depending on the winning
+player row, which is much closer to the requested ~0.75 second target.

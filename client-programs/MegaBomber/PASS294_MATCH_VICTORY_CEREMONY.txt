@@ -1,0 +1,20 @@
+MegaBomber pass294 - setup redraw build fix + match victory ceremony
+
+Build fix
+- SetupMenu() now emits setup_redraw for child ROMs AND ADPCM MAP0.
+- This fixes the pass293 ADPCM MAP0 compile error where the BASE-reload cancel path
+  could goto setup_redraw even though MAP==0 had preprocessed the label away.
+
+Match victory ceremony
+- Ordinary round wins are unchanged.
+- On the match-winning result only, after the final smooth trophy lands:
+  1. Every trophy belonging to each match winner hops once from left to right.
+  2. The winner row changes from WINNER to MATCH WIN.
+  3. The winning mugshot pulses while four pairs of small generated fireworks
+     burst around the result panel, with rotating explosion SFX in ADPCM builds.
+  4. The final MATCH WIN display holds about four seconds (or Start skips it)
+     before returning to setup.
+- No RAM_TILES_COUNT increase: still 36. The match label uses 8 scratch tiles and
+  the fireworks use 3 more, all in the same 14 phase-local slots formerly used
+  by the moving trophy compositor.
+- No new permanent .bss state and no new bitmap assets.

@@ -1,0 +1,34 @@
+MegaBomber pass131 - EEPROM preview/audio trace build
+
+Temporary diagnostic build only. Build with:
+  make clean && make release-adpcm-debug
+
+EEPROM trace area: 0x700..0x71f
+AI decision code is compiled out to recover enough flash for raw WriteEeprom()/ReadEeprom().
+CPU slots therefore remain stationary in this diagnostic build.
+
+Checkpoint map:
+  700 E0 EngineInit entered
+  701 E1 before PreviewStreamInit
+  702 E2 after PreviewStreamInit
+  703 E3 after MbAdpcmInit
+  704 40 MapSelectLoad entered
+  705 choice
+  706 41 before audio quiesce
+  707 42 after audio quiesce
+  708 80 PreviewLoad entered
+  709 preview index
+  70A 81 after MbAdpcmSuspendForSpi
+  70B/70C preview SPI base low/high
+  70D 82 header SPI read returned
+  70E 83 header validated
+  70F 84 RAM-tile payload read returned
+  710..717 raw 8-byte MBPV header
+  718 last preview row read (0..13)
+  719 85 before audio resume
+  71A 86 after audio resume
+  71B PreviewLoad return count
+  71C 43 before setup StartSong
+  71D 44 after setup StartSong
+  71E A0 MbAdpcmQuiesceForPreview entered
+  71F A1 MbAdpcmQuiesceForPreview returned

@@ -1,0 +1,216 @@
+{
+  "schema": 1,
+  "source_rom_sha256": "910a29f834199c63c22beddc749baba746da9922196a553255deade59f4fc127",
+  "status": "recovered reference; not integrated",
+  "fixture": {
+    "attacker": "Gen",
+    "original_id": 17,
+    "victim": "Ryu",
+    "victim_id": 0,
+    "initial_distance": 16,
+    "speed_byte": 0,
+    "fields_per_case": 1800
+  },
+  "observed": {
+    "pulses": 9,
+    "video_fields_between_pulses": [
+      60,
+      61
+    ],
+    "damage_per_pulse_by_level": [
+      1,
+      2,
+      3
+    ],
+    "blocked_attempt_starts_countdown": false,
+    "countdown_voice_command": 31,
+    "countdown_source": "assets/sfx/Gen/PL11.PAC_00014.wav",
+    "countdown_source_sha256": "32ddf538a474b5c671b75fa7c15aa747c1ada86810d3be1c70773b9040572d74"
+  },
+  "levels": [
+    {
+      "level": 1,
+      "profile": 45,
+      "startup_voice_fields": [
+        151
+      ],
+      "late_voice_fields": [
+        266
+      ],
+      "countdown_voice_fields": [
+        350,
+        410,
+        470,
+        530,
+        590,
+        650,
+        710,
+        771,
+        831
+      ],
+      "hp_before_countdown": 122,
+      "hp_after_each_pulse": [
+        121,
+        120,
+        119,
+        118,
+        117,
+        116,
+        115,
+        114,
+        113
+      ],
+      "forced_reaction_field": 864,
+      "dizzy_action_entry_field": 965,
+      "return_to_idle_field": 997,
+      "block_control": {
+        "final_hp": 141,
+        "late_voice_fields": [],
+        "countdown_voice_fields": []
+      }
+    },
+    {
+      "level": 2,
+      "profile": 46,
+      "startup_voice_fields": [
+        151
+      ],
+      "late_voice_fields": [
+        280
+      ],
+      "countdown_voice_fields": [
+        363,
+        423,
+        483,
+        543,
+        603,
+        663,
+        723,
+        784,
+        844
+      ],
+      "hp_before_countdown": 109,
+      "hp_after_each_pulse": [
+        107,
+        105,
+        103,
+        101,
+        99,
+        97,
+        95,
+        93,
+        91
+      ],
+      "forced_reaction_field": 877,
+      "dizzy_action_entry_field": 978,
+      "return_to_idle_field": 1040,
+      "block_control": {
+        "final_hp": 139,
+        "late_voice_fields": [],
+        "countdown_voice_fields": []
+      }
+    },
+    {
+      "level": 3,
+      "profile": 47,
+      "startup_voice_fields": [
+        151
+      ],
+      "late_voice_fields": [
+        274
+      ],
+      "countdown_voice_fields": [
+        359,
+        419,
+        479,
+        539,
+        599,
+        659,
+        719,
+        780,
+        840
+      ],
+      "hp_before_countdown": 106,
+      "hp_after_each_pulse": [
+        103,
+        100,
+        97,
+        94,
+        91,
+        88,
+        85,
+        82,
+        79
+      ],
+      "forced_reaction_field": 872,
+      "dizzy_action_entry_field": 973,
+      "return_to_idle_field": 1004,
+      "block_control": {
+        "final_hp": 138,
+        "late_voice_fields": [],
+        "countdown_voice_fields": []
+      }
+    }
+  ],
+  "source_sha256": {
+    "build/voice-states/gen/countdown-hit/plan.json": "03b042628e3e0b1db7c2f9cd9929520773a94bc391ccc0793b1f8bfb6bba4ce8",
+    "build/voice-states/gen/countdown-hit/inputs.txt": "1bf2f4d8113d856ae95a98d4ccddfab9157b534e1e7eb88f001df62ebb718ad1",
+    "build/voice-states/gen/countdown-hit/steps.csv": "3b865f90f4df4c9bdf544ef6efff3b6966403854bc174488345df006cde2221f",
+    "build/voice-states/gen/countdown-hit/events.csv": "3a9de5d1e55015742f60e8b2744a7bd3dbe2bb268bb092c74fc9f99528c77499",
+    "build/voice-states/gen/countdown-hit/commands.csv": "ea7fa5d6a5a829ebf1a2e0fb21602208b95137c5c36f4aefe391671c8effdea7",
+    "build/voice-states/gen/countdown-block/plan.json": "5ad5916373ef1ac2dd6ef1707649aff6533f8df82df89d0d085e41d05f81703c",
+    "build/voice-states/gen/countdown-block/inputs.txt": "d64a4b727495f25bc3e5e6db5acf62a6aeb250abd159d4d653eabfc3bc381009",
+    "build/voice-states/gen/countdown-block/steps.csv": "9f17e3afebd7351db0dd57dc98f9339f3b40db988635b243fadc08dc53b526f4",
+    "build/voice-states/gen/countdown-block/events.csv": "627ba08b8af6096a62184e26bba3f3c48979c284ba53dce58ca16dde794088d5",
+    "build/voice-states/gen/countdown-block/commands.csv": "c4eacce4a8c1d33e64648e83b42333681b18e8b95883e84e6862843502003875"
+  },
+  "limitations": [
+    "Only the tested Ryu hit/block fixtures at full initial health; cancellation, low-health and other victims are not recovered.",
+    "Field spacing has one-field scheduler quantization. Do not silently treat absolute capture field numbers as simulation ages.",
+    "The final reaction precedes original action 18 (dizzy); the observed action-18 duration varies and is not a fixed 100-tick dizzy timer.",
+    "The port has no countdown state or cancellation path. Adding periodic audio alone would be incorrect."
+  ],
+  "routine_contract": {
+    "passed": true,
+    "source_rom_sha256": "910a29f834199c63c22beddc749baba746da9922196a553255deade59f4fc127",
+    "matched_routine_calls": 20460,
+    "eligible_updates": 1692,
+    "pulse_calls": 27,
+    "forced_reactions": 3,
+    "rules": {
+      "damage_word_offset": 368,
+      "remaining_offset": 371,
+      "timer_offset": 372,
+      "period_offset": 373,
+      "flash_timer_offset": 378,
+      "initial_remaining": 10,
+      "period_updates": 60,
+      "last_remaining": 1,
+      "final_delay_updates": 24,
+      "pulse_command": 31,
+      "forced_reaction_command": 1,
+      "flash_updates": 30,
+      "freeze_gates": [
+        "$1B87",
+        "$1AAB",
+        "$1AB0",
+        "$1D7F",
+        "actor+$D2"
+      ],
+      "excluded_mode_words": [
+        1538,
+        1026
+      ],
+      "negative_hp_clears_status": true
+    },
+    "source_sha256": {
+      "build/voice-states/gen/countdown-state-hit/status-calls.csv": "994dfc0cf99cdbd70ae0c1b72a9a0c145911d91b6f42076e059697e0e306e3f3",
+      "build/voice-states/gen/countdown-state-block/status-calls.csv": "389ae1958852000a625022c394f94b271015a6cec907e63282a16d5da04b0260"
+    },
+    "limitations": [
+      "Entry/exit replay covers these normal-health hit/block cases. KO branch, cancellation and other victims need targeted fixtures.",
+      "Countdown counts routine-eligible actor updates. These are not interchangeable with elapsed video fields or a fixed wall-clock timer.",
+      "Palette flash underflows when initially zero in the original routine; no such cosmetic behavior is enabled in the port."
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+MegaBomber pass 91 - TREETOPS tree foreground/collision
+
+Source/art
+- Added the supplied 64x64 tree as originals/treetop_tree_raw.png.
+- Added the supplied original-game layout reference as
+  originals/treetop_layout_reference.png.
+- data/graphics/map2/tree_source.png is the editable exact-BBGGGRRR version.
+- The generated tree bank is 54 unique 8x8 tiles: 24 partial canopy tiles and
+  30 fully opaque tiles. It ends at ROM tile 217 / VRAM ID 253 with 36 RAM
+  tiles, so it remains inside the 8-bit Mode3 tile-ID ceiling.
+- Partial-canopy alpha is stored as a 192-byte 1bpp mask. Dynamic tree overlays
+  reuse the same MapTiles pixels; there is no duplicate direct-color tree
+  sprite bank in flash.
+
+Layout
+- Six trees use the original game's staggered pattern, adapted to MegaBomber's
+  8x8 screen-tile grid:
+    (-2,5), (14,-3), (14,5), (6,9), (22,9), (6,17)
+  The negative origins intentionally crop the left/top trees at the arena edge.
+- preview2.png was rebuilt around the tree layout and packs to 19 RAM tiles /
+  1420 bytes.
+
+Collision/gameplay
+- Every visible 4x4 metatile tree footprint is forced to floor before the
+  normal random soft-block opening pass. Thus no soft block or hidden normal
+  hard block can exist beneath any part of a tree.
+- The two bottom outer metatile cells are structural solid roots/trunks.
+- The rest of the canopy footprint is walkable, like the foreground/occlusion
+  portions of IGLOO ARENA.
+- Partial canopy uses Mode3's foreground mask when a player crosses beneath it.
+- Fully opaque canopy uses SPECIAL_OCCLUSION so covered sprite components are
+  rejected without extra foreground sprites.
+- Bomb/fire/powerup tiles can temporarily occupy walkable canopy cells; a sparse
+  dynamic overlay redraws the tree above them and cleanup restores the correct
+  tree/floor tile.
+- Thrown bombs retain the front-layer behavior and render over the canopy.
+
+Validation
+- tools/validate_map2_treetops.py covers source palette/dimensions, tile budget,
+  layout, footprint clearing, collision, foreground/occlusion, dynamic restore,
+  thrown-bomb front layer, and preview budget.
+- All existing map validators pass.
+- tools/check_graphics_sources.py passes.
+- make -n MAP=2 single resolves correctly.
+- avr-gcc is not installed in this environment, so final AVR compile/link/size
+  must still be verified locally.

@@ -1,0 +1,33 @@
+MegaLemmings Pass 21 validation
+=========================
+
+Crowd/state architecture
+------------------------
+- UL_MAX_LEMS = 60.
+- LemRender is exactly 4 bytes; 60 entries remain exactly 240 static bytes.
+- Persistent full LemState records use SPI bank 0 at 0xD000.
+- Hazard map ends at 0xD000, and compile-time checks enforce no overlap/bank overflow.
+- Physics streams one active 10-byte state record at a time after publication.
+- No framebuffer-as-physics-scratch lifetime is introduced.
+- Cursor selection, blocker tests, and terminal blocker counting use compact render state.
+- Flinger range filtering avoids full-state reads for distant lemmings.
+
+Host regressions
+----------------
+- Full Pass-20 gameplay/input/hazard/progress/audio regressions pass.
+- 96x64 framebuffer regressions pass.
+- Slot 59 renders correctly.
+- Compact global X keeps the ninth coordinate bit (tested with world X=300).
+- X fast-forward still executes physics immediately after publish.
+
+Data/tooling
+------------
+- Existing MEGALEMM.DAT is unchanged.
+- build_level_pack.py population cap raised from 24 to 60.
+- convert_lix_levels.py population cap raised from 24 to 60.
+
+Environment limitation
+----------------------
+- avr-gcc/avr-size are not installed in this environment. Final ATmega644 flash
+  size, static SRAM report, stack margin, and hardware timing require the user's
+  normal Uzebox toolchain/hardware build.

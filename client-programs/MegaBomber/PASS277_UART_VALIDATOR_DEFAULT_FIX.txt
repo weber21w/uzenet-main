@@ -1,0 +1,27 @@
+MegaBomber pass277 - UART/UzeNet validator alignment
+======================================================
+
+Pass275 intentionally changed the product default from:
+
+    UART ?= $(ADPCM)
+
+to:
+
+    UART ?= 1
+
+so MIDI, 2-bit ADPCM, and 4-bit ADPCM all retain UzeNet.
+
+The runtime/build setting was correct, but two regression validators still
+encoded the old ADPCM-only default and therefore rejected the new release
+configuration.
+
+Fixed validators
+----------------
+- validate_uart_buffers.py now requires UART ?= 1 and labels the check as an
+  all-release-backends requirement.
+- validate_pass274_midi_uzenet_helpers.py still verifies that the three small
+  pack/unpack helpers live outside #if UART (useful for explicit UART=0
+  diagnostics), but now also requires the current UART ?= 1 release default.
+
+No gameplay, mixer, network transport, RAM allocation, or timing code changed
+in this pass.

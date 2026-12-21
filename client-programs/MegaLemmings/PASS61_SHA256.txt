@@ -1,0 +1,3 @@
+7a30984d07d7b39e3b07ed46dc2d912b17a7745084a0f28118125c8a62f69c69  default/MEGALEMM.DAT
+60b90bdc3e63e7efd6f4be80d166d4e1b7b8c0c90eda84284ee8e3dd455d403c  game.c
+3c0cbac5971099c54ef9aea352a4d59cbf7f32a5771391fa0cffadcc590f7fd9  tools/MegaLemmings_verified_solutions.json

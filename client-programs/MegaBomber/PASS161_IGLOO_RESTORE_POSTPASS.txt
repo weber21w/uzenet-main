@@ -1,0 +1,18 @@
+MegaBomber pass 161 - IGLOO restore-table foreground post-pass
+
+MAP1 no longer reapplies partial igloo foreground masks after each sprite overlap.
+The VSync compositor now uses this order:
+
+  1. Pre-ramify only dynamic bomb/fire/powerup cells that currently occupy one
+     of the twenty aligned partial-foreground locations.
+  2. Composite ordinary sprites with the packed AVR 4bpp blitter.
+  3. Walk ram_tiles_restore[] once. If the restored ROM tile is in the MAP1
+     foreground range, use it directly; dynamic cells fall back to their fixed
+     aligned screen position. Overlay the corresponding igloo pixels once.
+  4. Composite SPR_FRONT_LAYER thrown bombs after the foreground pass.
+  5. Restore VRAM background IDs as normal.
+
+A fixed opaque igloo tile gates the MAP1 pre/post work so menus and interstitial
+screens do not pay for arena-specific foreground handling.
+
+This keeps the 36-RAM-tile guard and the packed AVR sprite blitter from pass159.

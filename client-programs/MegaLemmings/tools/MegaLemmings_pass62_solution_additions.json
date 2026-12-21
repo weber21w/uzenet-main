@@ -1,0 +1,36 @@
+[
+  {
+    "level": 406,
+    "title": "3 Lix 1 Miner",
+    "offset": -59,
+    "events": 1,
+    "replay": "geoo/wrappy/3lix1miner-geoo-2023-09-19-233609.txt",
+    "note": "Public replay's tick-1000 Builder is an intentionally impossible verifier-timeout dummy and is excluded.",
+    "source_events": [
+      [
+        90,
+        "ASSIGN_RIGHT=MINER",
+        1
+      ]
+    ]
+  },
+  {
+    "level": 415,
+    "title": "Off the Grid",
+    "offset": -65,
+    "events": 2,
+    "replay": "geoo/wrappy/offthegrid-geoo-2024-02-10-150944.txt",
+    "source_events": [
+      [
+        538,
+        "ASSIGN=CUBER",
+        11
+      ],
+      [
+        576,
+        "ASSIGN=EXPLODER",
+        14
+      ]
+    ]
+  }
+]

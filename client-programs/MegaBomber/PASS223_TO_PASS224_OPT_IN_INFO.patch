@@ -1,0 +1,48 @@
+diff -ruN mb223_orig/MegaBomber/PASS224_OPT_IN_ROOM_INFO.txt mb224_work/MegaBomber/PASS224_OPT_IN_ROOM_INFO.txt
+--- mb223_orig/MegaBomber/PASS224_OPT_IN_ROOM_INFO.txt	1970-01-01 00:00:00.000000000 +0000
++++ mb224_work/MegaBomber/PASS224_OPT_IN_ROOM_INFO.txt	2026-09-23 00:54:07.874766322 +0000
+@@ -0,0 +1,13 @@
++PASS 224 - OPT-IN ROOM INFO / TINY CLIENT PRESERVED
++
++Room's generic connection metadata is now strictly opt-in. The server's only
++automatic readiness/seat traffic is the two-byte !N beacon. MegaBomber does not
++send the generic INFO command and does not contain a !I parser. This guarantees
++that optional future Room metadata cannot fill MegaBomber's small UART ring or
++force a multi-frame skip state.
++
++MegaBomber's actual protocol is unchanged from pass 223:
++  !N -> fixed STATE -> PAD_DATA/FRAME_DATA -> SYNC.
++
++The matching pass-224 Room server adds the one-shot INFO/!I facility for future
++clients that explicitly request it.
+diff -ruN mb223_orig/MegaBomber/tools/validate_pass224_optin_info.py mb224_work/MegaBomber/tools/validate_pass224_optin_info.py
+--- mb223_orig/MegaBomber/tools/validate_pass224_optin_info.py	1970-01-01 00:00:00.000000000 +0000
++++ mb224_work/MegaBomber/tools/validate_pass224_optin_info.py	2026-09-23 00:55:13.135162569 +0000
+@@ -0,0 +1,9 @@
++#!/usr/bin/env python3
++from pathlib import Path
++u=Path(__file__).resolve().parents[1]/'uzenet.h'
++s=u.read_text()
++assert '#define UN_CMD_INFO' not in s
++assert "b=='I'" not in s and "b == 'I'" not in s
++assert 'never requests INFO' in s
++assert 'UN_CMD_PAD_DATA' in s and 'UN_EVT_FRAME_DATA' in s
++print('PASS: MegaBomber keeps the tiny !N/STATE client and has no INFO/!I parser')
+diff -ruN mb223_orig/MegaBomber/uzenet.h mb224_work/MegaBomber/uzenet.h
+--- mb223_orig/MegaBomber/uzenet.h	2026-09-23 00:25:27.000000000 +0000
++++ mb224_work/MegaBomber/uzenet.h	2026-09-23 00:54:07.742602438 +0000
+@@ -1,11 +1,13 @@
+ #ifndef MEGABOMBER_UZENET_H
+ #define MEGABOMBER_UZENET_H
+ 
+-/* Pass 223 tiny-client contract:
++/* Pass 224 tiny-client contract:
+  * - ESP owns saved Wi-Fi/TLS and certificate login.
+  * - Room advertises !0 while authenticated but unseated, !1..!4 after seating.
+  * - MegaBomber declares one input byte and four fixed slots once per session.
+  * - STATE is a fixed snapshot; gameplay is PAD_DATA up / four pads down.
++ * - Room may answer an explicit generic INFO request with !I, but MegaBomber
++ *   never requests INFO and therefore needs no !I parser or skip state.
+  * - No RSVP id, login ping, GAME_GO wait, or gameplay FIFO exists on AVR. */
+ #define UN_ROM0 'M'
+ #define UN_ROM1 'E'

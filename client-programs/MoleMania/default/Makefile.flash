@@ -1,0 +1,156 @@
+###############################################################################
+# Makefile for Mole Mania Uzebox
+###############################################################################
+
+PROJECT = MoleMania
+GAME = MoleMania
+MCU = atmega644
+TARGET = $(GAME).elf
+CC = avr-gcc
+INFO = ../gameinfo.properties
+UZEBIN_DIR ?= ../../../bin/
+PACKROM ?= $(UZEBIN_DIR)packrom
+
+KERNEL_DIR = ../../../kernel
+MODE14_DIR = ../videoMode14
+MODE14_INSTALLER = ../tools/install_video_mode14.py
+MODE14_FILES = $(MODE14_DIR)/videoMode14.c $(MODE14_DIR)/videoMode14.def.h
+MODE14_FILES += $(MODE14_DIR)/videoMode14.h $(MODE14_DIR)/videoMode14core.s
+MODE14_FILES += $(MODE14_DIR)/uzeboxlogo_8x8.map.inc
+MODE14_FILES += $(MODE14_DIR)/uzeboxlogo_8x8.pic.inc
+
+KERNEL_OPTIONS  = -DVIDEO_MODE=14 -DINTRO_LOGO=0 -DSCROLLING=1
+KERNEL_OPTIONS += -DSCREEN_TILES_H=20 -DSCREEN_TILES_V=18 -DVRAM_TILES_V=24
+KERNEL_OPTIONS += -DMAX_SPRITES=32 -DRAM_TILES_COUNT=36
+KERNEL_OPTIONS += -DSOUND_MIXER=1
+KERNEL_OPTIONS += -DMUSIC_ENGINE=STREAM -DSTREAM_MUSIC_RAM=0
+
+COMMON = -mmcu=$(MCU)
+CFLAGS = $(COMMON)
+CFLAGS += -Wall -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os
+CFLAGS += -fsigned-char -ffunction-sections -fdata-sections
+CFLAGS += -flto
+CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
+CFLAGS += $(KERNEL_OPTIONS)
+
+ASMFLAGS = $(COMMON)
+ASMFLAGS += $(CFLAGS)
+ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
+
+LDFLAGS = $(COMMON)
+LDFLAGS += -flto
+LDFLAGS += -Wl,-Map=$(GAME).map
+LDFLAGS += -Wl,-gc-sections
+LDFLAGS += -Wl,--section-start,.noinit=0x800100
+LDFLAGS += -Wl,--section-start,.data=0x800400
+
+HEX_FLASH_FLAGS = -R .eeprom
+HEX_EEPROM_FLAGS = -j .eeprom
+HEX_EEPROM_FLAGS += --set-section-flags=.eeprom="alloc,load"
+HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
+
+OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o
+OBJECTS += uzeboxSoundEngineCore.o uzeboxVideoEngine.o
+OBJECTS += $(GAME).o
+LINKONLYOBJECTS =
+INCLUDES = -I"$(KERNEL_DIR)"
+
+all: validate-mode14 validate-compact-assets validate-packed-maps validate-native-music prepare-mode14 $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
+
+.PHONY: validate-packed-maps
+validate-packed-maps:
+	python3 ../tools/pack_screen_maps.py --check
+	python3 ../tools/pack_room_solids.py --check
+	python3 ../tools/validate_room9_assets.py
+	python3 ../tools/pack_sprite_tiles.py --check
+
+$(GAME).o: ../data/packed_screen_maps.inc ../data/packed_room_solids.inc ../data/packed_sprite_tiles.inc ../data/room9_assets.inc
+
+.PHONY: test
+test: validate-mode14 validate-compact-assets validate-packed-maps validate-native-music
+	python3 ../tools/test_packed_screen_maps.py
+	python3 ../tools/test_gameplay.py
+
+.PHONY: validate-mode14
+validate-mode14: ../tools/validate_mode14_target.py
+	python3 ../tools/validate_mode14_target.py
+
+.PHONY: validate-compact-assets
+validate-compact-assets: ../tools/validate_compact_tile_banks.py ../data/compact_tile_banks.inc ../data/compact_tile_banks_manifest.json
+	python3 ../tools/validate_compact_tile_banks.py
+
+
+.PHONY: validate-native-music
+validate-native-music: ../tools/build_native_flash_music.py ../tools/validate_native_flash_music.py ../audio/native_music_report.json ../data/mole_music_arrays.inc
+	python3 ../tools/validate_native_flash_music.py ..
+
+# Rebuild the checked-in native arrays with the self-contained Python converter.
+.PHONY: music-python
+music-python:
+	python3 ../tools/build_native_flash_music.py ..
+	python3 ../tools/validate_native_flash_music.py ..
+
+# Rebuild via the official Uzebox tools.  The Python step first regenerates the
+# compact format-0 MIDI handoff files; midiconv and mconvert then produce the
+# same bufferless STREAM arrays consumed by the kernel.
+MIDICONV ?= $(UZEBIN_DIR)midiconv
+MCONVERT ?= $(UZEBIN_DIR)mconvert
+.PHONY: music
+music:
+	python3 ../tools/build_native_flash_music.py ..
+	$(MIDICONV) --varname=mm_song_frontend ../audio/midi/native/mode_select.mid ../audio/midiconv/mm_song_frontend.inc
+	$(MIDICONV) --varname=mm_song_opening_story ../audio/midi/native/opening_story.mid ../audio/midiconv/mm_song_opening_story.inc
+	$(MIDICONV) --varname=mm_song_level1 ../audio/midi/native/level1.mid ../audio/midiconv/mm_song_level1.inc
+	$(MCONVERT) ../audio/mconvert_flash.cfg
+	python3 ../tools/validate_native_flash_music.py ..
+
+.PHONY: prepare-mode14
+prepare-mode14: $(MODE14_INSTALLER) $(MODE14_FILES)
+	python3 $(MODE14_INSTALLER) --kernel $(KERNEL_DIR) --mode $(MODE14_DIR)
+
+$(OBJECTS): | prepare-mode14
+
+uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $<
+
+uzeboxSoundEngineCore.o: $(KERNEL_DIR)/uzeboxSoundEngineCore.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $<
+
+uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $<
+
+uzeboxSoundEngine.o: $(KERNEL_DIR)/uzeboxSoundEngine.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $<
+
+uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $<
+
+$(GAME).o: ../MoleMania.c ../data/compact_tile_banks.inc ../data/screen_assets.inc ../data/first_room_assets.inc ../data/level1_rooms_assets.inc ../data/room4_assets.inc ../data/room5_assets.inc ../data/room6_assets.inc ../data/room7_assets.inc ../data/room8_assets.inc ../data/mole_audio_patches.inc ../data/mole_music_flash.inc ../data/mole_music_arrays.inc
+	$(CC) $(INCLUDES) $(CFLAGS) -c $<
+
+$(TARGET): $(OBJECTS)
+	$(CC) $(LDFLAGS) $(OBJECTS) $(LINKONLYOBJECTS) $(LIBDIRS) $(LIBS) -o $(TARGET)
+
+%.hex: $(TARGET)
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+
+%.eep: $(TARGET)
+	-avr-objcopy $(HEX_EEPROM_FLAGS) -O ihex $< $@ || exit 0
+
+%.lss: $(TARGET)
+	avr-objdump -h -S $< > $@
+
+%.uze: %.hex $(INFO) ../tools/validate_uze.py
+	python3 ../tools/validate_uze.py $(GAME).hex
+	$(PACKROM) $(GAME).hex $@ $(INFO)
+	python3 ../tools/validate_uze.py $(GAME).hex $@
+
+size: $(TARGET)
+	@echo
+	@avr-size -C --mcu=$(MCU) $(TARGET)
+
+.PHONY: clean
+clean:
+	-rm -rf $(OBJECTS) $(GAME).* dep/* *.uze
+
+-include $(shell mkdir dep 2>/dev/null) $(wildcard dep/*)

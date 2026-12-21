@@ -1,0 +1,52 @@
+.ifndef	LOADING_I
+LOADING_I	= 1
+
+.include	"sys/ppu.i"
+.include	"sys/fds.i"
+
+LOADING_OBJ_SIZE		= <(load_screen_obj_0_end-load_screen_objs)
+
+OAM_PTR_LOAD_A_START		= (OBJ_SIZE*12)
+OAM_PTR_LOAD_A_STAR		= OAM_PTR_LOAD_A_START
+OAM_PTR_LOAD_A_STAR_SIZE	= <(oam_kt_load_a_star_data_end-oam_kt_load_a_star_data)
+OAM_PTR_LOAD_A_OBJS		= OAM_PTR_LOAD_A_STAR+OAM_PTR_LOAD_A_STAR_SIZE
+OAM_PTR_LOAD_A_END		= (OBJ_SIZE*51)
+
+OAM_PTR_LOAD_B_DUST		= (OBJ_SIZE*24)
+OAM_PTR_LOAD_B_DUST_END		= (OBJ_SIZE*(24+<(load_screen_b_dust_pos_y_odd_end-load_screen_b_dust_pos_y_odd)))
+OAM_PTR_LOAD_B_DUST_SIZE	= (OAM_PTR_LOAD_B_DUST_END-OAM_PTR_LOAD_B_DUST)
+
+OAM_PTR_LOAD_C_BALL_SIZE	= (OBJ_SIZE*4)
+OAM_PTR_LOAD_C_BALL		= (OBJ_SIZE*12)
+
+LOAD_A_EDGE_SCANLINE		= OAM_INIT_SCANLINE-4
+LOAD_A_IRQ_TIMER_BASE		= 25346
+LOAD_A_IRQ_TIMER_SPEC		= 25580
+LOAD_B_IRQ_TIMER_BASE		= 25346
+LOAD_C_IRQ_TIMER_BASE		= 23532
+LOAD_C_IRQ_TIMER_SPEC		= 23755
+
+LOAD_ANI_SCRIPT_END		= $80
+LOAD_ANI_SCRIPT_TIMER_INC	= $81
+LOAD_ANI_SCRIPT_NOP		= $82
+
+LOAD_OBJ_SCRIPT_JMP		= $80
+LOAD_OBJ_SCRIPT_MOVE		= $81
+LOAD_OBJ_SCRIPT_CMD		= $82
+	LOAD_OBJ_SCRIPT_CMD_H_FLIP	= SIGN_BIT
+	LOAD_OBJ_SCRIPT_CMD_SFX_WAVE	= $FB
+	LOAD_OBJ_SCRIPT_CMD_SFX_PULSE_1	= $FC
+	LOAD_OBJ_SCRIPT_CMD_OAM_ASSIGN	= $FD
+	LOAD_OBJ_SCRIPT_CMD_PRIO_FLIP	= $FE
+	LOAD_OBJ_SCRIPT_CMD_STATE_FLIP	= $FF
+LOAD_OBJ_SCRIPT_POS		= $83
+
+
+	.enum	fds_obj_ext
+		script		= (fds_obj_load_ptr_end+0)
+		base_frame	= (fds_obj_load_ptr_end+3)
+		timer_move	= (fds_obj_load_ptr_end+4)
+		veloc		= (fds_obj_load_ptr_end+5)
+	.endenum
+
+.endif	; LOADING_I

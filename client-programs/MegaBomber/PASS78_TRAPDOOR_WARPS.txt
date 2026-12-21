@@ -1,0 +1,36 @@
+PASS 78 – TRAPDOOR four-portal warp behavior
+
+- MAP6 now has four walkable trapdoors at the same arena anchors as SANDMAN:
+    (2,2), (10,2), (2,8), (10,8) in arena metatile coordinates.
+- All three authored trapdoor frames from leveltiles.png source slots 140..151
+  are compiled: closed, open A, and open B. Slot 139 remains alignment only.
+- Added the missing source-side swoop streaks as two tiny direct-color 8x8
+  sprites. They are drawn for exactly four frames over open A; the player is
+  already hidden, so there is no sink/mask effect.
+- Exact travel sequence:
+    source:      swoop/open A 4 -> open A 4 -> closed
+    destination: open A 4 -> open B 8 -> open A 4 -> closed + player appears
+- Destination is a randomly selected different trapdoor, using the same basic
+  behavior as the Sand Man portals and avoiding an occupied destination when
+  possible.
+- Trapdoor artwork is positional walkable floor. Bombs/fire/powerups may cover
+  it normally; cleanup restores whichever trapdoor animation frame is current.
+- A per-player lock prevents immediately re-entering the destination trapdoor;
+  the lock clears after the player walks off it.
+- Fixed a latent Sand Man portal bug at the same time: MAP4 portal travel now
+  ticks before the generic player_x==255 special-object skip, so its hidden
+  travel state can actually advance.
+- Updated rebuild_graphics.py/graphics_manifest.json so MAP4 pass-76 portal
+  assets and the new MAP6 assets are reproducible from PNG on a clean rebuild.
+- Re-synced map5/seesaw.png to the already-compiled pass-77 seesaw tiles so a
+  clean graphics rebuild preserves the pass-77 seesaw artwork byte-for-byte.
+
+Validation:
+- python3 tools/rebuild_graphics.py: PASS
+- python3 tools/validate_map6_trapdoor.py: PASS
+- MAP4/MAP5/video/graphics-source regression validators: PASS
+- tools/validate_map9_clank.py still fails its old single-seesaw ThrowBomb
+  string assertion; the same failure occurs in the untouched pass-77 input,
+  so this is a pre-existing stale validator rather than a PASS78 regression.
+- avr-gcc is not installed in this workspace, so final AVR link/size still
+  needs to be checked on the normal Uzebox toolchain.

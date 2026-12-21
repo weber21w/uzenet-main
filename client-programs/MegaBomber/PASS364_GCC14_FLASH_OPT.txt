@@ -1,0 +1,101 @@
+PASS364 - avr-gcc 14 port + flash optimizations
+================================================
+
+Result (avr-gcc 14.1, all 29 maps built):
+  ADPCM4 worst map: 58,434 -> 56,504 bytes (map 5), 4,936 bytes free.
+                    Saved 1.9-2.6 KB per map.
+  MIDI worst map:   53,180 -> 52,080 bytes (map 5), 9,360 bytes free.
+                    Saved 0.9-1.8 KB per map.
+  (These deltas are on top of what gcc 14 itself saves over the old gcc 5.4
+   build: map 28 ADPCM went from 57,136 bytes on 5.4 to 55,740 on 14.)
+
+1) GCC 14 PORT
+   Kernel - candidates for upstream; every edit is tagged "GCC14-PORT":
+   - kernel/uzeboxVideoEngineCore.s, kernel/uzeboxSoundEngineCore.s,
+     kernel/videoMode3/videoMode3core.s, kernel/mmc.s:
+     In .bss, '.byte 1' becomes '.space 1' and '.word 1' becomes '.space 2'.
+     binutils >= 2.38 rejects data values in .bss. Old gas reserved the same
+     bytes and threw away the value, so the RAM layout is identical.
+   Build:
+   - default/Makefile, Makefile.intro, Makefile.loadingtest: new AVR_BIN
+     variable picks the toolchain (empty = avr-* on PATH). Example:
+       make AVR_BIN=/opt/avr-gcc-14.1.0-x64-linux/bin/
+   - Stock GNU avr-size has no Atmel '-C --mcu' option. The new
+     tools/avr_elf_size.py computes Program/Data from 'avr-size -A';
+     verify_elf_budget.py, compare_ai_size.py and compare_backend_size.py use
+     it. The Makefiles export AVR_SIZE for these scripts.
+   - logic.h Map18Clockwise/CounterClockwise: split one-line if-chains to
+     silence gcc 14's -Wmisleading-indentation. No code change.
+   - tools/validate_pass311...: now expects '.space 1'.
+
+   Installing gcc 14 under WSL (the same build used for all testing here):
+     wget https://github.com/ZakKemble/avr-gcc-build/releases/download/v14.1.0-1/avr-gcc-14.1.0-x64-linux.tar.bz2
+     sudo tar xjf avr-gcc-14.1.0-x64-linux.tar.bz2 -C /opt
+     cd default && make AVR_BIN=/opt/avr-gcc-14.1.0-x64-linux/bin/
+   The sources still build with gcc 5.4. Nothing in this pass needs 14.
+
+2) SIZE FLAGS  (-mrelax -mstrict-X)
+   -mrelax lets the linker turn CALL/JMP into RCALL/RJMP. Those take one
+   cycle less, which would break the cycle-counted assembly. So:
+   - ASMFLAGS adds -Wa,-mno-link-relax, which stops gas from marking .s
+     objects as relaxable. Only C code gets relaxed.
+   - New guard, tools/verify_asm_norelax.py, runs before every link (main and
+     intro). It refuses to link if any kernel or mixer asm object has the ELF
+     LINKRELAX flag set.
+   - Checked on all 58 map ELFs and both intros: every asm object's code is
+     opcode-identical with and without -mrelax. With the guard flag removed,
+     the linker WOULD shrink uzeboxVideoEngineCore and spiram, so the guard
+     is needed.
+
+3) ADPCM4 MIXER STATE AS ONE STRUCT  (-788 bytes on every ADPCM ROM)
+   - New scanlineMixer/spiRamAdpcmLayout.h: one table of offsets shared by
+     C and asm.
+   - adpcm4_audio.c: the ~40 separate volatile variables are now one
+     'volatile MbMix mb_mix'. The old spiram_adpcm_* names are #define
+     aliases, so the rest of the file reads the same. Every field offset is
+     static-asserted against the layout header.
+     snapshot_state, restore_state and clear_mixer_state are now
+     memcpy/memset over exactly the same bytes as before.
+   - soundMixerSpiRamAdpcm4.s: each old name is '.set name, mb_mix+OFFSET'.
+     No instruction changed. All 238 LDS/STS in the mixer were checked to
+     resolve to the same variable+offset as before.
+
+4) PLAYER / BOMB ARRAYS -> ARRAY OF STRUCTS  (~1.2 KB per map)
+   - gamedefines.h: MbPlayer mb_pl[MAX_PLAYERS] and MbBomb mb_bm[MAX_BOMBS].
+     player_x[i] became mb_pl[i].x, bomb_state[b] became mb_bm[b].state, and
+     so on. About 1,200 references were rewritten mechanically with a
+     bracket-matching script; no hand edits.
+   - Same SRAM size. Nothing used memset, sizeof or pointer math on the old
+     arrays.
+   - The source-text validators that grep for old snippets were updated with
+     the same rewrite (pass 278, 280, 281, 287, 288, 330, 331, 341, 348, 358).
+
+VERIFICATION (emulator A/B, cycle-accurate CUzeBox core, headless)
+   - Full bundles built for each step and booted through Bootloader5: title,
+     loading, setup, map select, then a 4-CPU match.
+   - For game-logic equivalence, the complete logical game state was traced
+     at every UpdatePlayers() call: players, bombs, vram, prng, roundtime,
+     bot state, every map gimmick variable, about 1,000 bytes. Each build's
+     addresses were mapped by symbol name, so the different layouts compare
+     directly. The prng was reseeded at STARTMATCH in both test builds so
+     menu timing could not change level generation; that hook is test-only
+     and is not in this patch.
+   - The struct changes (3+4) vs the flags build: logical state IDENTICAL on
+     all 29 ADPCM maps and on the MIDI maps tested, over 1,000-9,600 logic
+     ticks each. The only differences were VSync-driven variables (fade, MIDI
+     player) on the frames where the new code no longer overran.
+   - Flags (2) vs plain gcc 14: identical on the maps tested.
+   - Side effect: the faster code drops fewer frames. For example, map 5
+     went from 28 to 13 two-frame ticks over the same match.
+
+NOT DONE
+   - Removing duplicate map tiles. The limiting map (5) has only 2 duplicate
+     tiles (128 B), so it does not raise the ceiling. Map 16 (17 duplicates,
+     1,088 B) could be done later if map 16 alone ever needs room.
+
+OBSERVED, NOT CHANGED
+   - SEESAW maps 6 and 10: about 45% of logic ticks take two frames in the
+     emulator. That is a visible slowdown and worth a look.
+   - validate_pass316_mode1_release_raster.py fails on the untouched baseline
+     too. In the Makefile it sits inside a target-variable line, so it never
+     actually runs.

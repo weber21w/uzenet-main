@@ -1,0 +1,60 @@
+MegaBomber pass289 - 4 MiB ADPCM, full critical tracks, shared aux cache
+=======================================================================
+
+Release editions
+----------------
+Only two release backends remain:
+- MIDI: 128 KiB SPI RAM minimum (2 x 64 KiB banks)
+- ADPCM: 4 MiB SPI RAM minimum (64 x 64 KiB banks)
+
+The old all-2-bit ADPCM release/runtime backend and its build products were
+removed. `make` now builds MIDI + the 4-bit ADPCM edition.
+
+ADPCM4 asset layout
+-------------------
+Format bumped to MB4ADPC8 and the resident SPI layout is now:
+
+  0x020000  COMMON  49,152 bytes  (SFX + voices, stored once)
+  0x02C000  MENU   513,536 bytes  (frontend music only)
+  0x0A9600  GAME 2,985,472 bytes  (both normal + full critical themes)
+  end      0x382400
+
+Total resident audio: 3,548,160 bytes
+Free space inside 4 MiB SPI RAM: 515,072 bytes
+
+The former layout stored the same SFX/voice prefix at the front of MENU and
+GAME. COMMON now exists once and all SFX/voice playback addresses that fixed
+COMMON base regardless of which music set is active.
+
+Critical tracks
+---------------
+The old 14-second critical excerpts are gone. The complete trimmed source files
+are encoded and split only for the mixer's <=30-second segment-count limit:
+
+- battle0-critical: 131.91 seconds
+- battle1-critical: 114.28 seconds
+
+Each complete critical arrangement loops from segment 0. No mixer change was
+needed for a special intro-only loop. battle1-critical's drum pickup therefore
+repeats only if the entire ~114-second arrangement wraps, which is later than a
+normal critical phase.
+
+Loading behavior
+----------------
+Cold startup no longer loads GAME. COMMON+MENU are contiguous in both the
+bundle and SPI RAM and are copied in one operation:
+
+  cold frontend copy: 562,688 bytes
+
+The prior cold startup copied 1,939,968 bytes (MENU+GAME), so initial audio
+loading is reduced by 1,377,280 bytes (~71%).
+
+GAME is loaded only after a stage is selected. The pregame cue finishes, the
+screen fades fully to black, and then the 2,985,472-byte GAME cache is loaded.
+It remains resident across map chainloads and subsequent matches.
+
+Validation
+----------
+`make validate-adpcm4` rebuilds MB4ADPCM.DAT from source and passes the current
+release/gameplay validation suite. Exact AVR flash sizes still require the
+user's avr-gcc toolchain.

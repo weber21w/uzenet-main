@@ -1,0 +1,135 @@
+MegaBomber PASS 212 - ROM compaction checkpoint
+===============================================
+
+Base
+----
+PASS 211 (unused Initialize() i warning fix), including:
+- PASS 207 coherent temporal danger rebuild
+- PASS 209 UART 32-byte RX / 8-byte TX @ 9600 default
+- PASS 210 result-screen SPI heads and first ROM-recovery pass
+
+Goal
+----
+Recover AVR flash without removing gameplay features, changing the ADPCM4
+quality/settings, adding persistent SRAM, or increasing gameplay call depth.
+MAP 2 remains the hard flash ceiling.  PASS 210's measured MAP 2 baseline was:
+  Program: 59890 / 61440 bytes (1550 free)
+  Data:     3771 / 4096 bytes
+
+PASS 212 changes
+----------------
+
+1. Compact controller direction mapping
+   - BOT_DIR_UP/DOWN/LEFT/RIGHT are 0..3.
+   - Uzebox BTN_UP/DOWN/LEFT/RIGHT are consecutive powers of two.
+   - BotDirButton() is therefore BTN_UP << dir instead of a four-way branch.
+   - Carry aim and normal pad-to-player direction use the same 0..3 encoding.
+
+2. Compact BotPlannedOrigin()
+   - Removed duplicated four-way state decoders.
+   - Midpoint projection still moves one 8-pixel tile toward the next logical
+     16x16 boundary.
+   - Aligned movement uses the existing BotStep() logical-cell helper.
+   - PASS 200/202 midpoint invariants remain validated.
+
+3. Compact Kick / Power Glove direction tests
+   - BotGloveRootCandidate(), BotKickCellClear(), and BotKickValue() now pair
+     vertical/horizontal logic using the BOT_DIR bit layout.
+   - No persistent state or additional planner work was added.
+
+4. Remove redundant planner alignment test
+   - BotService() already proves true logical alignment at entry; a later
+     duplicate BotMapAligned() test in dynamic-map invalidation was removed.
+
+5. One shared button-edge routine
+   - Replaced seven nearly identical StartDown/UpDown/DownDown/LeftDown/
+     RightDown/ADown/BDown function bodies with MbButtonDown(i, mask).
+   - Existing names remain macros, so call sites are unchanged.
+   - MbButtonDown is noinline/noclone to prevent AVR LTO from regenerating
+     seven const-propagated copies.
+   - Call depth is not increased versus the old real helper calls.
+
+6. FillPad() specialized for GUI player 0
+   - Every live GUI caller used FillPad(0).
+   - Removed the unused index argument and constant-index array arithmetic.
+
+7. One arithmetic bomb-face test
+   - Removed IsBombTop(), IsBombBottom(), IsBombLeftSide(), IsBombRightSide().
+   - New IsBombFace(tile, dir) exploits the TL/TR/BL/BR modulo-4 bomb subtile
+     layout.
+   - Shared UpdatePlayers movement gate now uses BOT_DIR 0..3 internally.
+   - TryKickBombAt() / map push helpers still receive the original one-hot
+     UP/DOWN/LEFT/RIGHT state bit.
+
+8. Compact UpdatePlayers movement-speed ladder
+   - Speeds 4..7 all had the same pre-increment behavior in the old code.
+   - Rewritten as three skip predicates plus one speed!=3 pre-increment.
+   - Exhaustively compared old/new results for speeds 0..7, blip 0..2,
+     BLINK 0/1, and offsets 0..7: no behavioral differences.
+
+9. MAP 2 thin-ice coordinate packing
+   - Five x/y pairs (10 PROGMEM bytes) are now five packed x|y<<4 bytes.
+   - The 15x11 logical arena fits in nibbles.
+   - Each lookup now uses one pgm_read_byte() instead of two.
+   - Guaranteed table saving: 5 bytes, with possible additional code savings.
+
+10. Validator updates
+   - Added tools/validate_pass212_rom_compaction.py.
+   - Updated affected carry, ADPCM, pass210 and MAP2 validators to recognize
+     the compact direction/ice representations.
+
+RAM / stack
+-----------
+No new persistent SRAM was added.
+AI persistent state remains 59 bytes.
+UART remains 44 bytes (32 RX + 8 TX + four one-byte indices).
+No new helper-call layer was added to UpdatePlayers; PASS 210's stack-conscious
+shared in-function movement path remains intact.
+
+Validation
+----------
+PASS on source-level checks for:
+- fixed-budget AI
+- temporal danger
+- safe WAIT / powerup priority / emergency gradient
+- midpoint movement and unified danger
+- pass210 ROM recovery
+- pass212 ROM compaction (including exhaustive speed-ladder equivalence)
+- ADPCM / ADPCM4 / SFX
+- carry/throw and moving-bomb alignment
+- no-poison
+- MAP2 IGLOO / packed ice positions
+- UART buffers/timing structure
+- SPI-RAM capacity and UZE bundle
+- PNG/generated graphics-source consistency
+
+AVR measurement required
+------------------------
+This environment does not contain avr-gcc, so do not infer an exact byte saving
+from source diff size.  Measure MAP 2 with:
+
+  cd MegaBomber/default
+  make clean-build
+  make STACK_DIAG=1 ADPCM=1 ADPCM4=1 MAP=2 single
+  avr-nm -S --size-sort MegaBomber.elf | tail -n 80
+
+Compare against PASS 210/211 MAP 2:
+  Program 59890 bytes
+  Data    3771 bytes
+  free    1550 bytes
+
+Useful symbols to report after the build:
+  BotService
+  UpdatePlayers
+  main
+  GuiTiles
+  GameSprites
+
+Next likely ROM target
+----------------------
+If PASS 212 is stable and the AVR size result is favorable, the next large
+candidate is GUI-only graphics offload.  Gameplay MapTiles/GameSprites must
+remain direct-render flash assets, but GUI frame/cursor/font usage can be
+restructured around SPI-backed RAM tiles on screens that do not need gameplay
+sprites.  That should be handled as a separate pass because it changes screen
+RAM-tile allocation and the result/title asset bundle layout.

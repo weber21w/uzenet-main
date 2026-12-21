@@ -1,0 +1,66 @@
+PASS365 - SEESAW/TRAPDOOR slowdown, ghost edges, trophy/music sync,
+          ADPCM resume race, FACTORY FLOOR conveyor
+==================================================================
+
+1) SEESAW / CLANK CLANK / TRAPDOOR slowdown + flicker
+   Cause: GetMapTile() (called for every tile read by bots, fire and
+   collision) runs the gimmick lookups Map5SeeSawIndexAt() and
+   Map6TrapIndexForSubTile(). Each was a 4-entry PROGMEM scan, and SEESAW
+   ran it twice per read. That cost ~5-7K instructions per frame and pushed
+   these maps over the frame budget.
+   Fix (logic.h, rendermisc.h):
+   - Both lookups are O(1), using the 2x2 grid layout. The positions are now
+     named macros (MAP5_SEESAW_X0/X1/Y0/Y1, MAP6_TRAP_CX0/CX1/CY0/CY1), and
+     the PROGMEM tables are built from those macros.
+   - GetMapTile does a single see-saw lookup for both the pivot test and the
+     art test, and checks the cheap trapdoor tile test before the position
+     lookup.
+   Measured in the emulator (4-CPU match, logic ticks that needed 2 frames):
+     SEESAW       1871 -> ~30 (the rest are round transitions)
+     TRAPDOOR     1340 -> 2
+     CLANK CLANK  1924 -> ~38
+   The flicker came from those 2-frame ticks.
+   Still heavy, not changed here: HIDE SEEK BOOM (~16% 2-frame ticks) and
+   SOUTH POLE (~5%). The time goes to the kernel foreground masking
+   (MaskRamTile / RamTileForAddr linear search in videoMode3.c).
+
+2) Ghost bombers
+   a) Drawn 8 px (one tile) too low on the left and right edges: the
+      side-edge sprites had a +8 / -8 Y bias. The ghost now sits exactly on
+      its metatile row.
+   b) Could not stop, and so could not throw, at perimeter positions
+      0/12/26/38/39/53, i.e. row 10 and columns 0/14. UpdateGhostBomber forced
+      MOVE at every corner position. Now only the two same-cell duplicates
+      (11 = row 0 left, 27 = row 0 right) pass through.
+   c) Rendering uses GhostEdge()/GhostCell() helpers. The walk offset is only
+      applied when the next step stays on the same edge and changes cell, so
+      corner hand-offs no longer slide the sprite off-cell. All four edges
+      share one PutSprite pair.
+   Emulator check: every drawn ghost sprite lands on (cell*16) for its edge.
+
+3) Victory audio
+   a) MATCH WIN cut the TROPHY cue short: StartSong(MATCHWIN) fired right
+      after the trophy bounces, about 116 of the 150 cue frames in. The
+      ceremony now waits for the one-shot to finish (120-frame cap).
+   b) Round wins could go silent at the trophy landing. This was a real race
+      in MbAdpcmResumeAfterSpi(): gSuspendDepth hit 0 BEFORE the snapshot was
+      restored, so a VSync landing in that window saw the cleared mixer
+      (music_active==0) and dropped playSong for good. Depth now stays
+      non-zero until restore_state() completes. The same race could mute
+      menu/preview music at random.
+   c) Every trophy now lands at the same point in the TROPHY cue: shorter
+      flights (slots 1/2) are held back 16 frames per slot during the intro
+      hold.
+   Emulator check: all 4 TROPHY cues of a full match play 150/150 frames, and
+   WINNER starts right after the last one. Before this pass, the match-win
+   cue was cut at frame 116.
+
+4) FACTORY FLOOR conveyor up one metatile
+   CONV_T/CONV_B 6/18 -> 4/16 (metatile rows 2 and 8). This is the original
+   layout; pass355 shifted it the wrong way when the arena origin moved. In
+   map1/map.inc, rows 3 and 9 get back their hard walls at x=5/7/9. Their
+   walls had only been removed because the belt used to run on those rows.
+
+Validators updated to the new text: pass279, 288, 355, 356, 358, map1_conveyor.
+Flash: about +150..300 B per map (ghost rendering and helpers). Worst map is
+still ADPCM map 5 at 56,682 B (gcc 14), 4.7 KB free.

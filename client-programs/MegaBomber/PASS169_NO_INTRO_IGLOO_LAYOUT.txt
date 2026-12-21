@@ -1,0 +1,17 @@
+MegaBomber pass169 - black cold preload + IGLOO geometry correction
+
+MAP0
+- Removed the cold-load acknowledgement/intro screen entirely.
+- Cold persistent SD->SPI preload is black again, allowing the established
+  fast-render suppression path to cover the bulk transfer.
+
+MAP2 IGLOO ARENA
+- Left shell/logic origin shifted one 16x16 metatile inward: X 4 -> 6.
+- Right shell/logic origin shifted one 16x16 metatile inward: X 20 -> 18.
+- Both 6x6 visual shells shifted upward exactly one 8x8 tile:
+  left Y 8 -> 7, right Y 12 -> 11.
+- Mode3 aligned foreground post-pass coordinates moved with the visual shells.
+- Five thin-ice cells are now authored from arena metatile coordinates:
+  (2,1), (10,2), (2,8), (10,9), (7,5).
+  In 8x8 arena coordinates these resolve to:
+  (4,3), (20,5), (4,17), (20,19), (14,11).

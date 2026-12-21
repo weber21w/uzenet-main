@@ -1,0 +1,175 @@
+{
+  "rate": 15720,
+  "codec": "ADPCM2 with prefix codes 2=0,1=10,0=110,3=111; LSB first",
+  "bytes": 49392,
+  "clips": [
+    {
+      "name": "bell",
+      "start": 0,
+      "stored": 3760,
+      "decoded": 4394,
+      "samples": 17576
+    },
+    {
+      "name": "block1",
+      "start": 3760,
+      "stored": 1827,
+      "decoded": 1943,
+      "samples": 7772
+    },
+    {
+      "name": "block2",
+      "start": 5587,
+      "stored": 1385,
+      "decoded": 1440,
+      "samples": 5760
+    },
+    {
+      "name": "block3",
+      "start": 6972,
+      "stored": 1778,
+      "decoded": 1700,
+      "samples": 6800
+    },
+    {
+      "name": "deathfall",
+      "start": 8750,
+      "stored": 4391,
+      "decoded": 4696,
+      "samples": 18784
+    },
+    {
+      "name": "decapitated",
+      "start": 13141,
+      "stored": 508,
+      "decoded": 512,
+      "samples": 2048
+    },
+    {
+      "name": "fall",
+      "start": 13649,
+      "stored": 1043,
+      "decoded": 1129,
+      "samples": 4516
+    },
+    {
+      "name": "fire",
+      "start": 14692,
+      "stored": 996,
+      "decoded": 987,
+      "samples": 3948
+    },
+    {
+      "name": "footcut",
+      "start": 15688,
+      "stored": 851,
+      "decoded": 927,
+      "samples": 3708
+    },
+    {
+      "name": "guard",
+      "start": 16539,
+      "stored": 475,
+      "decoded": 539,
+      "samples": 2156
+    },
+    {
+      "name": "head1",
+      "start": 17014,
+      "stored": 943,
+      "decoded": 1044,
+      "samples": 4176
+    },
+    {
+      "name": "head2",
+      "start": 17957,
+      "stored": 209,
+      "decoded": 215,
+      "samples": 860
+    },
+    {
+      "name": "headhit",
+      "start": 18166,
+      "stored": 1179,
+      "decoded": 1193,
+      "samples": 4772
+    },
+    {
+      "name": "hit1",
+      "start": 19345,
+      "stored": 2565,
+      "decoded": 2778,
+      "samples": 11112
+    },
+    {
+      "name": "hit2",
+      "start": 21910,
+      "stored": 1473,
+      "decoded": 1564,
+      "samples": 6256
+    },
+    {
+      "name": "hit3",
+      "start": 23383,
+      "stored": 2176,
+      "decoded": 2336,
+      "samples": 9344
+    },
+    {
+      "name": "laugh",
+      "start": 25559,
+      "stored": 11091,
+      "decoded": 11701,
+      "samples": 46804
+    },
+    {
+      "name": "miss",
+      "start": 36650,
+      "stored": 560,
+      "decoded": 633,
+      "samples": 2532
+    },
+    {
+      "name": "neckswing",
+      "start": 37210,
+      "stored": 1544,
+      "decoded": 1550,
+      "samples": 6200
+    },
+    {
+      "name": "pain1",
+      "start": 38754,
+      "stored": 744,
+      "decoded": 788,
+      "samples": 3152
+    },
+    {
+      "name": "pain2",
+      "start": 39498,
+      "stored": 686,
+      "decoded": 729,
+      "samples": 2916
+    },
+    {
+      "name": "prepare",
+      "start": 40184,
+      "stored": 6555,
+      "decoded": 6803,
+      "samples": 27212
+    },
+    {
+      "name": "roll",
+      "start": 46739,
+      "stored": 1226,
+      "decoded": 1296,
+      "samples": 5184
+    },
+    {
+      "name": "wait",
+      "start": 47965,
+      "stored": 1427,
+      "decoded": 1523,
+      "samples": 6092
+    }
+  ]
+}

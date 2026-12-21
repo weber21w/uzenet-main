@@ -1,0 +1,32 @@
+MegaBomber pass 58 - RING OF FIRE
+==================================
+
+- Added MAP10 / RING OF FIRE as the 11th selectable level.
+- Fixed authored board: MAP10 skips the normal 24-cell random soft-block opening.
+- Oil ring footprint: gameplay cells x=3..11 and y=2..8, matching the supplied
+  rectangular ring reference.
+- Any standard explosion metatile whose 2x2 footprint overlaps the oil ring
+  ignites the entire ring, including explosions from odd-tile moving bombs.
+- Lit horizontal/vertical ring sections use the normal FIRE_HORZ/FIRE_VERT
+  animation frames.
+- Four custom corner frames are used in supplied order TL,TR,BL,BR for each of
+  the three animation frames.
+
+Tile-budget handling
+--------------------
+- Six static oil metatiles consume 24 ROM tile IDs.
+- The 12 custom fire-corner metatiles would consume another 48 IDs and overflow
+  Mode3's 8-bit VRAM tile namespace with RAM_TILES_COUNT=36.
+- Their eight-color pixels are therefore packed 4bpp (1536 bytes) in flash and
+  decoded only when needed into 16 reserved RAM tiles.
+- Mode3 now copies a reserved RAM background tile to scratch before compositing
+  a sprite over it, so players/bombs do not corrupt the shared corner graphics.
+
+11-map / 8.3 plumbing
+---------------------
+- Added MBMAP10.UZE and level name RING OF FIRE.
+- Added preview10.png; SD asset is PREV10.DAT because PREVIEW10.DAT exceeds FAT
+  8.3's eight-character filename stem.
+- Preview ready mask widened to u16 so indices 8..10 work.
+- Map chainloading handles MBMAP10.UZE with a dedicated 8.3 filename instead of
+  the old single-digit filename substitution.

@@ -1,0 +1,380 @@
+{
+  "build": 13,
+  "version": "VS gameplay development build 13",
+  "status": "Local development baseline; not published; VS incomplete",
+  "rom": "build/vs-build13-baseline/default/MOLEMANI.UZE",
+  "sha256": "88eaff6c3105a53699a770b9a8a6a06fe3bf0257095f5fae732d047ab4accf62",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 59864,
+    "flash_free": 1576,
+    "sram": 3716,
+    "stack_reserve": 380,
+    "assets": 416864,
+    "package_bytes": 478844,
+    "sha256": "88eaff6c3105a53699a770b9a8a6a06fe3bf0257095f5fae732d047ab4accf62"
+  },
+  "implemented": [
+    "Directional surface walking and Jinbe action poses from original linked captures",
+    "Original-derived fractional movement, 600-tick boots, aligned collection and no random boot respawn",
+    "Original-derived Maggie visit timing and animated body",
+    "Exact terrain and HUD retention, batched stamps, compact fonts, packed arena flags and external pose metadata"
+  ],
+  "limitations": [
+    "Remaining Muddy action poses, audio and original collision/interaction fidelity",
+    "Full browser match still fails: final build recorded one missed video frame around simulation tick 681",
+    "Physical consoles and Wi-Fi unverified"
+  ],
+  "validation": {
+    "native_pixels": {
+      "snapshots": 1698,
+      "pixels": 39121920,
+      "mismatches": 0,
+      "scope": "actual native C game/compositor with host SPI/FAT stubs; linked assembly tested separately"
+    },
+    "avr_video": {
+      "passed": true,
+      "port": 37613,
+      "rom": "/dev/shm/mole-vs13-video13/MOLEMANI.UZE",
+      "rom_sha256": "88eaff6c3105a53699a770b9a8a6a06fe3bf0257095f5fae732d047ab4accf62",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 37613,
+        "client": 0,
+        "max_clients": 16
+      },
+      "boot_cycles": 733593018,
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 112,
+        "live_updates": 113
+      },
+      "timing": [
+        {
+          "label": "vs-dir0-hoe0",
+          "frames": 16,
+          "worst_cycles": 98448
+        },
+        {
+          "label": "vs-dir0-hoe1",
+          "frames": 16,
+          "worst_cycles": 114420
+        },
+        {
+          "label": "vs-dir0-hoe2",
+          "frames": 16,
+          "worst_cycles": 142300
+        },
+        {
+          "label": "vs-dir0-hoe5",
+          "frames": 16,
+          "worst_cycles": 100127
+        },
+        {
+          "label": "vs-dir1-hoe0",
+          "frames": 16,
+          "worst_cycles": 117695
+        },
+        {
+          "label": "vs-dir1-hoe1",
+          "frames": 16,
+          "worst_cycles": 107188
+        },
+        {
+          "label": "vs-dir1-hoe2",
+          "frames": 16,
+          "worst_cycles": 142384
+        },
+        {
+          "label": "vs-dir1-hoe5",
+          "frames": 16,
+          "worst_cycles": 103827
+        },
+        {
+          "label": "vs-dir2-hoe0",
+          "frames": 16,
+          "worst_cycles": 103044
+        },
+        {
+          "label": "vs-dir2-hoe1",
+          "frames": 16,
+          "worst_cycles": 139268
+        },
+        {
+          "label": "vs-dir2-hoe2",
+          "frames": 16,
+          "worst_cycles": 142480
+        },
+        {
+          "label": "vs-dir2-hoe5",
+          "frames": 16,
+          "worst_cycles": 104599
+        },
+        {
+          "label": "vs-dir3-hoe0",
+          "frames": 16,
+          "worst_cycles": 104810
+        },
+        {
+          "label": "vs-dir3-hoe1",
+          "frames": 16,
+          "worst_cycles": 115784
+        },
+        {
+          "label": "vs-dir3-hoe2",
+          "frames": 16,
+          "worst_cycles": 154475
+        },
+        {
+          "label": "vs-dir3-hoe5",
+          "frames": 16,
+          "worst_cycles": 106533
+        },
+        {
+          "label": "vs-maggie-full-visit",
+          "frames": 420,
+          "worst_cycles": 186415
+        }
+      ],
+      "vs": {
+        "directional_actions": 16,
+        "maggie_visit": true,
+        "scope": "Actual VS game/view code through the shared bonus driver; isolated state setup. Paired network tested separately."
+      },
+      "stack_guard_untouched_bytes": 152,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "vs-dir0-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir0-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir0-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir0-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-maggie-hole",
+          "pixels": 23040,
+          "scene": 69
+        }
+      ],
+      "pixels_verified": 414720,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 18
+      }
+    },
+    "avr_network": {
+      "passed": true,
+      "ticks": [
+        304,
+        304
+      ],
+      "paired_states": 1005,
+      "rounds": 2,
+      "lost_reply_recovered": true,
+      "at_bootstrap": true,
+      "baud": 57600,
+      "checks": [
+        2,
+        3
+      ],
+      "uart_overruns": 0,
+      "missed_play_frames": 0,
+      "check_wait": true,
+      "cancel_rejoin": true,
+      "stack_gap": [
+        159,
+        158
+      ],
+      "vs_audio_peaks": [
+        [
+          21,
+          223
+        ],
+        [
+          16,
+          230
+        ]
+      ],
+      "audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+      "hardware_tested": false,
+      "rom_sha256": "88eaff6c3105a53699a770b9a8a6a06fe3bf0257095f5fae732d047ab4accf62"
+    },
+    "native_rules_paired_ticks": 115232,
+    "native_network_faults": {
+      "passed": true,
+      "paired_states": 1290,
+      "scope": "Observed before prediction and checksum changes; baseline host fault test"
+    },
+    "avr_boss_prior_build": {
+      "passed": true,
+      "port": 53509,
+      "rom": "/dev/shm/mole-vs13-boss12/MOLEMANI.UZE",
+      "rom_sha256": "96938262e7732d0f6f9a48941c5100b6d1d91188aa76aaabecaf10f04b5b43e6",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 53509,
+        "client": 0,
+        "max_clients": 16
+      },
+      "boot_cycles": 729299632,
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 112,
+        "live_updates": 113
+      },
+      "timing": [
+        {
+          "label": "boss-full-attack-cycle",
+          "frames": 340,
+          "worst_cycles": 184437
+        },
+        {
+          "label": "boss-pin-landing",
+          "frames": 220,
+          "worst_cycles": 168140
+        }
+      ],
+      "boss": {
+        "controller_pin_pull": true,
+        "landing_damage": true,
+        "defeat": true,
+        "safe_return": true,
+        "full_unassisted_win": false
+      },
+      "stack_guard_untouched_bytes": 154,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "boss-entry",
+          "pixels": 23040,
+          "scene": 52
+        },
+        {
+          "name": "boss-after-landing",
+          "pixels": 23040,
+          "scene": 52
+        },
+        {
+          "name": "boss-pin-on-shadow",
+          "pixels": 23040,
+          "scene": 52
+        },
+        {
+          "name": "boss-hit",
+          "pixels": 23040,
+          "scene": 52
+        },
+        {
+          "name": "boss-defeated",
+          "pixels": 23040,
+          "scene": 52
+        },
+        {
+          "name": "boss-safe-return",
+          "pixels": 23040,
+          "scene": 48
+        }
+      ],
+      "pixels_verified": 161280,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 35
+      }
+    },
+    "browser_full": "build/vs-fidelity-validation/browser-full/verification.json"
+  },
+  "hardware_tested": false,
+  "public_catalog_build": 10
+}

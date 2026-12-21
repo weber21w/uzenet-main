@@ -1,0 +1,34 @@
+MegaBomber pass 239 - MAP0 jump/throw sprite compaction
+
+Problem
+-------
+MAP0 ADPCM4 is 68 bytes over the fixed 60 KiB UZE program budget.
+
+Observation
+-----------
+MAP0 has no level mechanic which puts a player through an airborne jump arc.
+The authored THROW/JUMP poses are shared by glove throwing, so deleting the
+logical frames outright would break the throw animation.
+
+Change
+------
+- MAP0 keeps logical THROW frames 76..79, but aliases them to the existing
+  directional PICKUP poses 72..75. Glove throwing therefore remains visibly
+  animated.
+- The eight packed 4bpp player tiles used only by the authored THROW/JUMP
+  poses are omitted from MAP0 GameSprites: 8 * 32 = 256 bytes saved.
+- The four now-unreachable physical frame records are omitted from MAP0's
+  compact FrameTable: 4 * 7 = 28 bytes saved.
+- Non-MAP0 builds retain the original authored THROW/JUMP poses byte-for-byte.
+- Sprite offsets are generated separately under MAP==0 so death, bomb, block,
+  shadow, and special-sprite thresholds remain correct.
+
+Deterministic MAP0 flash-data saving: 284 bytes.
+From the reported 61,508-byte image this projects to about 61,224 bytes,
+roughly 216 bytes below the 61,440-byte UZE payload limit before any secondary
+compiler/LTO effects.
+
+Generation
+----------
+optimize_map0_sprites.py runs immediately after rebuild_sprites.py in the
+graphics stamp and source-consistency validator.

@@ -1,0 +1,17 @@
+{
+  "build": 2,
+  "published": false,
+  "sha256": "f79f21ec3d00782eb77921ee525857645658fd15572139c98f8f308f30eac41a",
+  "coverage_cases": 84456,
+  "pixel_comparisons": 19445760,
+  "cache_peak_before": 43,
+  "cache_peak_after": 39,
+  "cache_capacity": 48,
+  "flash": 57450,
+  "static_sram": 3614,
+  "assets": 276089,
+  "avr_worst_preparation_cycles": 168101,
+  "uart_overruns": 0,
+  "missed_play_frames": 0,
+  "minimum_measured_stack_gap": 276
+}

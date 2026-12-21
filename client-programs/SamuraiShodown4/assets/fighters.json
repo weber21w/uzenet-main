@@ -1,0 +1,184 @@
+[
+  {
+    "name": "Ryu",
+    "engine": 0,
+    "voice": 0,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "projectile_source": "build/ryu/005432"
+  },
+  {
+    "name": "Ken",
+    "engine": 0,
+    "voice": 1,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "projectile_source": "build/ryu/005432"
+  },
+  {
+    "name": "Sagat",
+    "engine": 1,
+    "voice": 2,
+    "high_shot_height": 70,
+    "low_shot_height": 36,
+    "sequence": "sagat",
+    "projectile_source": "build/reference-timing/sagat-shot-art/009640"
+  },
+  {
+    "name": "Charlie",
+    "engine": 1,
+    "voice": 3,
+    "high_shot_height": 58,
+    "low_shot_height": 58,
+    "sequence": "charlie",
+    "projectile_source": "build/reference-timing/charlie-charge/002547"
+  },
+  {
+    "name": "Chun-Li",
+    "engine": 1,
+    "voice": 4,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "chun-li",
+    "projectile_source": "build/reference-timing/chun-li-long/013349"
+  },
+  {
+    "name": "Gen",
+    "key": "gen",
+    "engine": 1,
+    "voice": 5,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "gen",
+    "projectile_source": "build/ryu/005432"
+  },
+  {
+    "name": "Guy",
+    "key": "guy",
+    "engine": 1,
+    "voice": 6,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "guy",
+    "projectile_source": "build/ryu/005432"
+  },
+  {
+    "name": "Dan",
+    "key": "dan",
+    "engine": 1,
+    "voice": 7,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "dan",
+    "projectile_source": "build/reference-timing/dan-expanded/013341"
+  },
+  {
+    "name": "M Bison",
+    "key": "m-bison",
+    "engine": 1,
+    "voice": 8,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "m-bison",
+    "projectile_source": "build/reference-timing/m-bison-expanded/013346"
+  },
+  {
+    "name": "Birdie",
+    "key": "birdie",
+    "engine": 1,
+    "voice": 9,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "birdie",
+    "projectile_source": "build/ryu/005432",
+    "voice_optional": true
+  },
+  {
+    "name": "Akuma",
+    "key": "akuma",
+    "engine": 1,
+    "voice": 10,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "akuma",
+    "projectile_source": "build/ryu/005432",
+    "voice_optional": false
+  },
+  {
+    "name": "Zangief",
+    "key": "zangief",
+    "engine": 1,
+    "voice": 11,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "zangief",
+    "projectile_source": "build/ryu/005432",
+    "voice_optional": false
+  },
+  {
+    "name": "Dhalsim",
+    "key": "dhalsim",
+    "engine": 1,
+    "voice": 12,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "dhalsim",
+    "projectile_source": "build/reference-timing/dhalsim-projectile-art/002550",
+    "voice_optional": true
+  },
+  {
+    "name": "Adon",
+    "key": "adon",
+    "engine": 1,
+    "voice": 13,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "adon",
+    "projectile_source": "build/ryu/005432",
+    "voice_optional": true
+  },
+  {
+    "name": "Rose",
+    "key": "rose",
+    "engine": 1,
+    "voice": 14,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "rose",
+    "projectile_source": "build/reference-timing/rose-projectile-art/002565",
+    "voice_optional": true
+  },
+  {
+    "name": "Sakura",
+    "key": "sakura",
+    "engine": 1,
+    "voice": 15,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "sakura",
+    "projectile_source": "build/reference-timing/sakura-projectile-art/002555",
+    "voice_optional": true
+  },
+  {
+    "name": "Sodom",
+    "key": "sodom",
+    "engine": 1,
+    "voice": 16,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "sodom",
+    "projectile_source": "build/ryu/005432",
+    "voice_optional": true
+  },
+  {
+    "name": "Rolento",
+    "key": "rolento",
+    "engine": 1,
+    "voice": 17,
+    "high_shot_height": 48,
+    "low_shot_height": 48,
+    "sequence": "rolento",
+    "projectile_source": "build/reference-timing/rolento-projectile-art/002595",
+    "voice_optional": true
+  }
+]

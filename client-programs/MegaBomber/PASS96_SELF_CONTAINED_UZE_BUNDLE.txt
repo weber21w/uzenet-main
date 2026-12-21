@@ -1,0 +1,43 @@
+MegaBomber pass 96 - self-contained UZE bundle infrastructure
+
+Release layout
+- MIDI edition filename: MGABMBER.UZE
+- Future ADPCM edition filename: MGABMBEX.UZE
+- MAP0 is the outer/top-level UZE program.
+- MAP1..MAP14 are appended as fourteen fixed 121-sector UZE records inside the
+  outer UZE dependency.
+- Each UZE record is 512-byte header + padded 60K program = 61952 bytes.
+
+Bundled assets
+- MUSIC.DAT occupies an 8K/16-sector slot.
+- PREVIEW0..14 occupy fifteen 1536-byte/3-sector slots.
+- TROPHY.DAT/title assets occupy a 2560-byte/5-sector slot.
+- Those 33792 asset bytes are laid out exactly like SPI-RAM bank 0 and are
+  loaded with one sequential SD pass at startup instead of separate file opens.
+
+Runtime
+- Map selection now reopens MGABMBER.UZE (or MGABMBEX.UZE for the future ADPCM
+  build), seeks target_map*121 sectors, and asks Bootloader5 to boot the UZE
+  record found there.
+- The SPI-RAM resume mailbox remains unchanged.
+- No MUSIC.DAT, PREVIEW*.DAT, TROPHY.DAT, or MBMAP*.UZE sidecars are required
+  by the final bundled release file; they remain build intermediates.
+
+Build
+- `make` / `make release` currently produces the MIDI edition MGABMBER.UZE.
+- tools/build_uze_bundle.py constructs MGBMIDI.DAT and validates every embedded
+  UZE before packrom appends it as the parent UZE dependency.
+- gameinfo_adpcm.properties and the MEGABOMBER_ADPCM filename switch reserve
+  MGABMBEX.UZE for the later Tower-of-Rubble-style ADPCM backend.
+
+Current calculated size
+- dependency: 901120 bytes / 1760 sectors
+- complete MGABMBER.UZE: 963072 bytes / 1881 sectors
+
+Validation
+- tools/validate_uze_bundle.py passes.
+- all existing validate_*.py tests pass.
+- tools/check_graphics_sources.py passes.
+- Makefile bundle-midi dry-run resolves.
+- avr-gcc is unavailable in this environment, so the final AVR compile/link and
+  real packrom creation must still be run locally.

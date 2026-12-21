@@ -1,0 +1,16 @@
+MegaBomber pass132 - EEPROM SPI stage probes
+
+Temporary release-adpcm-debug build only. Keeps AI compiled out and raw EEPROM
+tracing enabled. It now snapshots preview 14, preview 0, the MBASSET4 tail
+signature, detected SPI-RAM size, and known MENU/title ADPCM bytes both before
+and after the high-address ADPCM load.
+
+Use:
+  make clean && make release-adpcm-debug
+  python3 ../tools/decode_eeprom_trace.py eeprom.bin
+
+The previous pass131 EEPROM proved PreviewLoad reached the SPI read for preview
+14 at bank0:0x7400 and received eight zero bytes instead of MBPV 01 0E 0E 05.
+Pass132 identifies exactly whether those bytes were already wrong after the
+asset load or were destroyed by the subsequent MENU ADPCM load, while also
+checking the actual audio bytes resident in SPI RAM.

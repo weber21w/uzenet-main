@@ -1,0 +1,11 @@
+[
+  {
+    "level": 287,
+    "title": "Lix on the Cliff",
+    "event_index": 5,
+    "action": "ASSIGN_LEFT=BASHER",
+    "expected_tick": 596,
+    "new_tick": 592,
+    "reason": "Pass 64 fresh Walker->Faller phase removes four accumulated bogus short-drop Lander pauses before this source-proof Basher assignment."
+  }
+]

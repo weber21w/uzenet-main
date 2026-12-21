@@ -1,0 +1,9 @@
+MegaBomber pass149: direct chainload cache handoff
+
+- Replaces the cold-boot persistent cache manifest with a v6 resume mailbox.
+- The parent samples 16 SPI-RAM probe bytes immediately before Bootloader5 chainload and embeds them in the checksummed handoff record.
+- The child compares ASSETS (4 probes), MENU ADPCM (4), and GAME ADPCM (8) independently. Intact regions remain resident; only a region that actually differs is reloaded.
+- The mailbox occupies bank 1 at 0xFFE0..0xFFFD; audio still begins at global 0x020000.
+- Exceptional fallback loads now call SetRenderingParameters(FIRST_RENDER_LINE,0) before FAT initialization / bundle seeking, not only during the payload copy. Common-asset fallback uses the same black-screen fast-render path.
+- The 2 MiB cache layout itself is unchanged: peak 0x17A200, leaving 548352 bytes free.
+- On a resumed game ROM only GAME ADPCM is required before play. If MENU alone failed validation it is repaired later, while already black, when returning to the GUI.

@@ -1,0 +1,27 @@
+MegaBomber pass265 - arena geometry / MAGNETRON / result presentation fixes
+
+ANCIENT CASTLE (MAP26)
+- Restored the missing permanent hardblock at logical cell (7,5).
+
+PYRAMID PANIC (MAP28)
+- The widened conversion left a long two-metatile-wide fighting corridor.
+- Extended the three long right-hand wall runs one cell toward the center at
+  (10,3), (10,5), and (10,7), preserving the original-style maze while making
+  that passage one cell wide.
+
+DECKED OUT (MAP21)
+- Removed erroneous hardblocks at (4,4), (4,6), (10,4), and (10,6).
+
+MAGNETRON (MAP16)
+- Fixed the hardblock token: MAP16 still had the old literal tile 28 after its
+  block bank was compacted. WALL_START is now 24 and tile 28 is FIRE_START,
+  which is why every authored hardblock rendered as fire.
+- Corrected the stale map16 NUMSPECIALTILES metadata from 56 to 64 so it matches
+  the full empty/blue/red directional gate bank plus both magnet frames.
+- Gate source ordering remains the exact authored TOP/BOTTOM/LEFT/RIGHT groups;
+  the repaired wall base prevents fire tiles from contaminating the gate scene.
+
+RESULT / TROPHY
+- Result panel now remains stationary for at least 30 fields and also waits for
+  the nonblocking FadeIn to finish before any trophy motion starts.
+- Each trophy bounce/climb position is held for two fields instead of one.

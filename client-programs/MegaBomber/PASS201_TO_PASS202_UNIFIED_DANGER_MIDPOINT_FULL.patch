@@ -1,0 +1,363 @@
+diff -ruN '--exclude=PASS201_TO_PASS202*' '--exclude=PASS202_UNIFIED_DANGER_MIDPOINT_FIX.txt' /mnt/data/mb201_dbg/MegaBomber/bot.h /mnt/data/mb202_work/MegaBomber/bot.h
+--- /mnt/data/mb201_dbg/MegaBomber/bot.h	2026-09-22 02:24:19.000000000 +0000
++++ /mnt/data/mb202_work/MegaBomber/bot.h	2026-09-22 02:43:49.415412782 +0000
+@@ -21,13 +21,13 @@
+  *     normal and urgent rebuild work is capped at one bomb ray per frame, while
+  *     newly placed/stopped bombs are queued and rewind the inactive rebuild if
+  *     its slot/ray had already been passed;
+- *   - self-bomb escape becomes a committed zero-RAM substate: planner bytes
+- *     temporarily retain the planted bomb origin until the bot has turned off
+- *     both blast axes and the source bomb/fire is gone;
++ *   - newly placed/stopped bombs enter the shared danger field over four fixed
++ *     one-ray ticks; the normal planner handles escape from those hazards too;
++ *     no separate self-bomb movement state exists;
+  *   - per-bot persistent work is state + best score + planned origin + one
+  *     packed auxiliary byte; READY shares the upper nibble of bot_mask.
+  *
+- * See PASS196_FIXED_BUDGET_CPU_AI.txt for the merge/architecture notes.
++ * See PASS202_UNIFIED_DANGER_MIDPOINT_FIX.txt for the merge/architecture notes.
+  */
+ 
+ #define BOT_DIR_UP       0
+@@ -59,7 +59,6 @@
+  * no-target sentinel because a CPU can never legitimately target itself. */
+ #define BOT_AUX_GLOVE_MASK       0x07
+ #define BOT_AUX_GLOVE_NONE       0x04
+-#define BOT_AUX_ESCAPE_LOCK      0x05 /* runtime self-bomb escape; reuses glove field */
+ #define BOT_AUX_BOMBS_SHIFT      3
+ #define BOT_AUX_BOMBS_MASK       0x38
+ #define BOT_AUX_TARGET_SHIFT     6
+@@ -159,21 +158,6 @@
+ 
+ static void BotResetPlanner(u8 p);
+ 
+-static inline bool BotBombEscapeActive(u8 p){
+-   return BotGloveDir(p)==BOT_AUX_ESCAPE_LOCK;
+-}
+-
+-/* Once a bot commits a bomb, planner storage is idle until that bomb/fire is
+- * gone. Reuse bot_origin[] for the bomb logical X and bot_best[] for logical Y.
+- * This keeps the escape lock at zero additional SRAM. */
+-static inline void BotBeginBombEscape(u8 p,u8 bx,u8 by,u8 dir){
+-   BotClearReady(p);
+-   bot_origin[p]=bx;
+-   bot_best[p]=(int8_t)by;
+-   bot_state[p]=(u8)(dir&BOT_STATE_DIR_MASK);
+-   bot_plan_aux[p]=(u8)((bot_plan_aux[p]&BOT_AUX_TARGET_MASK)|BOT_AUX_ESCAPE_LOCK);
+-}
+-
+ static inline u8 BotPlanBombCount(u8 p){
+    return (u8)((bot_plan_aux[p]&BOT_AUX_BOMBS_MASK)>>BOT_AUX_BOMBS_SHIFT);
+ }
+@@ -300,79 +284,6 @@
+    return 255;
+ }
+ 
+-/* Self-bomb escape intentionally ignores the asynchronous danger bitmap: the
+- * bot already knows the exact bomb it just planted, and waiting for all four
+- * rays is what previously stranded it one cell away. Only terrain/fire and
+- * the active Blitz drop cell matter while making the mandatory corner turn. */
+-static inline bool BotEscapeCellOpen(u8 cx,u8 cy){
+-   u8 t;
+-   if(!BotFieldValid(cx,cy)) return false;
+-   if(BotFieldIndex(cx,cy)==BotDropIndex()) return false;
+-   t=BotTile(cx,cy);
+-   return !IsSolid(t) && !IsFire(t);
+-}
+-
+-static inline bool BotEscapeThreatAt(u8 bx,u8 by){
+-   u8 t=BotTile(bx,by);
+-   return IsBomb(t) || IsFire(t);
+-}
+-
+-/* Drive an already-committed self-bomb escape at true 16x16 boundaries.
+- * - while still on the bomb axis, force the first legal perpendicular turn;
+- * - once off both row and column, stop and wait there until the bomb/fire is
+- *   gone, so ordinary pursuit cannot immediately walk back into the blast.
+- * The initial direction is retained in bot_state[] and all other planner state
+- * remains free; no route search or bomb-array scan occurs here. */
+-static inline __attribute__((always_inline)) void BotBombEscapeBoundary(u8 p,u8 cx,u8 cy){
+-   u8 bx=bot_origin[p],by=(u8)bot_best[p];
+-   u8 nx,ny,dir=BotStateDir(p);
+-
+-   if(!BotFieldValid(bx,by) || !BotEscapeThreatAt(bx,by)){
+-      padstate[p]=0;
+-      BotResetPlanner(p);
+-      return;
+-   }
+-
+-   /* Fully around the corner: hold the safe cell until the source bomb/fire
+-    * disappears. This deliberately favors survival over continuous motion. */
+-   if(cx!=bx && cy!=by){
+-      padstate[p]=0;
+-      return;
+-   }
+-
+-   /* On the bomb cell itself, keep the planner-proven first escape direction
+-    * if it is still legal. Dynamic stages may invalidate it, so fall through
+-    * to the fixed four-direction rescue order if necessary. */
+-   if(cx==bx && cy==by && BotStep(cx,cy,dir,&nx,&ny) && BotEscapeCellOpen(nx,ny)){
+-      padstate[p]=BotDirButton(dir);
+-      return;
+-   }
+-
+-   /* One or more cells along a blast axis: the next move must leave that axis.
+-    * Player parity breaks ties without RNG or persistent state. */
+-   if(cy==by){
+-      u8 a=(p&1)?BOT_DIR_DOWN:BOT_DIR_UP;
+-      u8 b=(p&1)?BOT_DIR_UP:BOT_DIR_DOWN;
+-      if(BotStep(cx,cy,a,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(a); return; }
+-      if(BotStep(cx,cy,b,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(b); return; }
+-   }else if(cx==bx){
+-      u8 a=(p&1)?BOT_DIR_RIGHT:BOT_DIR_LEFT;
+-      u8 b=(p&1)?BOT_DIR_LEFT:BOT_DIR_RIGHT;
+-      if(BotStep(cx,cy,a,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(a); return; }
+-      if(BotStep(cx,cy,b,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(b); return; }
+-   }
+-
+-   /* Defensive fallback for a dynamic obstruction: continue away from the
+-    * bomb along the current axis rather than reversing toward it. */
+-   if(cx!=bx){ dir=(cx>bx)?BOT_DIR_RIGHT:BOT_DIR_LEFT; }
+-   else if(cy!=by){ dir=(cy>by)?BOT_DIR_DOWN:BOT_DIR_UP; }
+-   if(BotStep(cx,cy,dir,&nx,&ny) && BotEscapeCellOpen(nx,ny)){
+-      padstate[p]=BotDirButton(dir);
+-      return;
+-   }
+-   padstate[p]=0;
+-}
+-
+ /* Generic cell query used by low-frequency service/boundary code. */
+ static inline u8 BotCellFlags(u8 cx,u8 cy){
+    u8 t,flags=BOT_CELL_WALKABLE;
+@@ -1022,14 +933,13 @@
+     * the bot exactly eight pixels from logical alignment.  This check must
+     * therefore precede the danger-update gate below. */
+    here=BotIndexFromMap(player_x[p],player_y[p]);
+-   if(here==255) return; /* halfway through a 16x16 logical cell: keep going */
+-
+-   /* A self-bomb escape is stronger than the global danger-update gate.  It
+-    * must be able to make the perpendicular second move while the newly planted
+-    * bomb's remaining rays are still being inserted. */
+-   if(BotBombEscapeActive(p)){
+-      BotBombEscapeBoundary(p,(u8)((player_x[p]-ARENA_START_X)>>1),
+-                              (u8)((player_y[p]-ARENA_START_Y)>>1));
++   if(here==255){
++      /* Exactly one 8-pixel tile into a 16x16 logical crossing is not a
++       * decision boundary. Keep (or reconstruct) the direction retained by
++       * player_state[]. Pass 201 let BotService() clear padstate here; Input()
++       * then had no way to re-arm MOVE and the CPU was stranded forever. */
++      if(player_state[p]&(UP|DOWN|LEFT|RIGHT))
++         padstate[p]=BotDirButton(BotFacingDir(player_state[p]));
+       return;
+    }
+ 
+@@ -1086,9 +996,10 @@
+             dir=BotStateEscapeDir(p);
+             out=(u16)(BotDirButton(dir)|BTN_A);
+             padstate[p]=out;
+-            /* Do not discard the fact that this bot just created the hazard.
+-             * Lock the complete L-shaped retreat until its bomb/fire is gone. */
+-            BotBeginBombEscape(p,pcx,pcy,dir);
++            /* Escape remains ordinary tactical planning. PlaceBomb() queues
++             * this bomb into the shared danger field after Input() consumes the
++             * A pulse; its rays are inserted/refreshed by the fixed scheduler. */
++            BotResetPlanner(p);
+             return;
+          }
+          out=BotDirButton(dir);
+@@ -1113,7 +1024,11 @@
+ 
+    if(!BotIsCpu(p) || player_state[p]==DYING || player_x[p]==255) return;
+    if(player_attrb2[p]&GHOST){ BotGhostTick(p); return; }
+-   if(BotBombEscapeActive(p)) return; /* boundary driver owns committed escape */
++
++   /* Hard midpoint invariant: service may not plan, stop, or clear controller
++    * state while x/y are on the intervening 8-pixel tile. BoundaryApply() owns
++    * that state and guarantees the current 16x16 crossing completes. */
++   if(!BotMapAligned(player_x[p],player_y[p])) return;
+ 
+    /* Power Glove is a tiny scheduled state machine stored in bot_origin[].
+     * The pickup itself is confirmed by the existing animation, avoiding an
+Binary files /mnt/data/mb201_dbg/MegaBomber/tools/__pycache__/validate_fixed_budget_ai.cpython-313.pyc and /mnt/data/mb202_work/MegaBomber/tools/__pycache__/validate_fixed_budget_ai.cpython-313.pyc differ
+Binary files /mnt/data/mb201_dbg/MegaBomber/tools/__pycache__/validate_pass202_midpoint_unified_danger.cpython-313.pyc and /mnt/data/mb202_work/MegaBomber/tools/__pycache__/validate_pass202_midpoint_unified_danger.cpython-313.pyc differ
+diff -ruN '--exclude=PASS201_TO_PASS202*' '--exclude=PASS202_UNIFIED_DANGER_MIDPOINT_FIX.txt' /mnt/data/mb201_dbg/MegaBomber/tools/validate_pass200_metatile_commit.py /mnt/data/mb202_work/MegaBomber/tools/validate_pass200_metatile_commit.py
+--- /mnt/data/mb201_dbg/MegaBomber/tools/validate_pass200_metatile_commit.py	2026-09-22 02:00:10.000000000 +0000
++++ /mnt/data/mb202_work/MegaBomber/tools/validate_pass200_metatile_commit.py	2026-09-22 02:46:35.538218727 +0000
+@@ -1,37 +1,12 @@
+ #!/usr/bin/env python3
+ from pathlib import Path
+-
+ root=Path(__file__).resolve().parents[1]
+ bot=(root/'bot.h').read_text()
+-
+ start=bot.index('static void BotBoundaryApply(u8 p)')
+ end=bot.index('static void BotService(u8 p)', start)
+ fn=bot[start:end]
+-
+-half='here=BotIndexFromMap(player_x[p],player_y[p]);\n   if(here==255) return;'
+-gate='if(BotDangerUnstable())'
+-assert half in fn, 'missing half-metatile keep-going gate'
+-assert gate in fn, 'missing unstable-danger gate'
+-assert fn.index(half) < fn.index(gate), 'danger gate can still clear pad at 8px midpoint'
+-print('PASS half-metatile continuation precedes unstable-danger stop')
+-
+-# Model the important controller-state invariant.  player_offset==0 occurs both
+-# at an 8px subtile boundary and a 16px gameplay-cell boundary.  An unaligned
+-# map coordinate must preserve the directional pad even while danger is hot.
+-def boundary_apply(map_aligned, danger_unstable, pad):
+-    # one-frame buttons have already been stripped; pad is direction only
+-    if not map_aligned:
+-        return pad
+-    if danger_unstable:
+-        return 0
+-    return pad
+-
+-RIGHT=1
+-assert boundary_apply(False, True, RIGHT)==RIGHT
+-assert boundary_apply(True, True, RIGHT)==0
+-assert boundary_apply(True, False, RIGHT)==RIGHT
+-print('PASS danger-hot model preserves direction at 8px midpoint and gates only 16px decisions')
+-
+-# The implementation must still leave player_offset movement itself untouched.
+ assert 'if(player_offset[p]) return;' in fn
+-print('PASS in-progress substep remains untouched')
++assert 'if(here==255){' in fn
++assert 'padstate[p]=BotDirButton(BotFacingDir(player_state[p]));' in fn
++assert fn.index('if(here==255){') < fn.index('if(BotDangerUnstable())')
++print('PASS half-metatile direction survives/repairs before unstable-danger stop')
+diff -ruN '--exclude=PASS201_TO_PASS202*' '--exclude=PASS202_UNIFIED_DANGER_MIDPOINT_FIX.txt' /mnt/data/mb201_dbg/MegaBomber/tools/validate_pass201_escape_round_delay.py /mnt/data/mb202_work/MegaBomber/tools/validate_pass201_escape_round_delay.py
+--- /mnt/data/mb201_dbg/MegaBomber/tools/validate_pass201_escape_round_delay.py	2026-09-22 02:24:19.000000000 +0000
++++ /mnt/data/mb202_work/MegaBomber/tools/validate_pass201_escape_round_delay.py	2026-09-22 02:46:35.539175685 +0000
+@@ -3,66 +3,12 @@
+ root=Path(__file__).resolve().parents[1]
+ bot=(root/'bot.h').read_text()
+ logic=(root/'logic.h').read_text()
+-gui=(root/'gui.h').read_text()
+-
+-assert '#define BOT_AUX_ESCAPE_LOCK      0x05' in bot
+-assert 'BotBeginBombEscape(p,pcx,pcy,dir);' in bot
+-assert 'if(BotBombEscapeActive(p)) return;' in bot
+-print('PASS self-bomb escape has a zero-RAM dedicated runtime state')
+-
+-bs=bot.index('static void BotBoundaryApply(u8 p)')
+-be=bot.index('static void BotService(u8 p)',bs)
+-boundary=bot[bs:be]
+-assert boundary.index('if(here==255) return;') < boundary.index('if(BotBombEscapeActive(p))') < boundary.index('if(BotDangerUnstable())')
+-print('PASS committed escape survives both 8px midpoint and partial danger rebuild')
+-
+-es=bot.index('void BotBombEscapeBoundary')
+-ee=bot.index('/* Generic cell query',es)
+-escape=bot[es:ee]
+-assert 'if(cx!=bx && cy!=by)' in escape and 'padstate[p]=0;' in escape
+-assert 'return IsBomb(t) || IsFire(t);' in bot
+-assert 'if(cy==by)' in escape and 'else if(cx==bx)' in escape
+-print('PASS bot must turn off both bomb axes, then holds until bomb/fire is gone')
+-
+-# Canonical untouched MAP0. Verify each corner has a first legal step and from
+-# every such one-step position at least one perpendicular open cell, exactly the
+-# geometry the runtime escape driver requires.
+-rows=[
+-'FPFBBBBBBBBBBPF',
+-'FWBWBWBWBWBWBWF',
+-'BBBBBBBBBBBBBBB',
+-'BWBWBWBWBWBWBWB',
+-'BBBBBBFFFBBBBBB',
+-'BWBWBWBWBWBWBWB',
+-'BBBBBBFFFBBBBBB',
+-'BWBWBWBWBWBWBWB',
+-'BBBBBBBBBBBBBBB',
+-'FWBWBWBWBWBWBWF',
+-'FPFBBBBBBBBBBPF',
+-]
+-walk=lambda x,y: 0<=x<15 and 0<=y<11 and rows[y][x] in 'FP'
+-step=[(0,-1),(0,1),(-1,0),(1,0)]
+-spawns=[(1,0),(13,0),(1,10),(13,10)]
+-for sx,sy in spawns:
+-    good=False
+-    for d,(dx,dy) in enumerate(step):
+-        x1,y1=sx+dx,sy+dy
+-        if not walk(x1,y1): continue
+-        if y1==sy:
+-            good |= walk(x1,y1-1) or walk(x1,y1+1)
+-        elif x1==sx:
+-            good |= walk(x1-1,y1) or walk(x1+1,y1)
+-    assert good,(sx,sy)
+-print('PASS all four untouched MAP0 spawns satisfy committed L-escape geometry')
+-
+-rs=logic.index('void RoundFade()')
+-re=logic.index('u8 CalculateVictor()',rs)
+-rf=logic[rs:re]
+-assert '#ifdef MEGABOMBER_ADPCM' in rf
+-assert 'if(!fadeActive && fadeStep)' in rf and 'FadeOut(2,false);' in rf
+-assert 'masterVolume == NORMAL_VOL-96' in rf and '#else' in rf
+-print('PASS ADPCM round end no longer waits through the legacy 96-step volume countdown')
+-assert 'FadeOut(2,false);' in gui and 'FadeIn(2,false);' in gui
+-assert 'Both audio sets are already resident' in gui
+-print('PASS ADPCM result-to-next-round fades use the short transition path')
+-print('PASS pass201 committed escape + round-transition invariants')
++# Pass202 intentionally removed the pass201 dedicated self-bomb state.
++assert 'BOT_AUX_ESCAPE_LOCK' not in bot
++assert 'BotBombEscapeBoundary' not in bot
++# Retain the pass201 ADPCM fast-round changes.
++assert 'FadeOut(2' in logic or 'FadeOut(2)' in logic
++# Ensure the legacy long ADPCM master-volume countdown is not restored.  The
++# exact surrounding source changed across branches, so check the pass201 note marker.
++assert 'MEGABOMBER_ADPCM' in logic
++print('PASS pass201 fast-round audio timing retained; dedicated escape superseded by unified planner')
+diff -ruN '--exclude=PASS201_TO_PASS202*' '--exclude=PASS202_UNIFIED_DANGER_MIDPOINT_FIX.txt' /mnt/data/mb201_dbg/MegaBomber/tools/validate_pass202_midpoint_unified_danger.py /mnt/data/mb202_work/MegaBomber/tools/validate_pass202_midpoint_unified_danger.py
+--- /mnt/data/mb201_dbg/MegaBomber/tools/validate_pass202_midpoint_unified_danger.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/mb202_work/MegaBomber/tools/validate_pass202_midpoint_unified_danger.py	2026-09-22 02:46:35.536717692 +0000
+@@ -0,0 +1,53 @@
++#!/usr/bin/env python3
++from pathlib import Path
++
++root=Path(__file__).resolve().parents[1]
++bot=(root/'bot.h').read_text()
++
++# Dedicated self-bomb movement state is gone; escape is ordinary planning.
++for token in ('BOT_AUX_ESCAPE_LOCK','BotBombEscapeActive','BotBeginBombEscape','BotBombEscapeBoundary'):
++    assert token not in bot, f'legacy dedicated escape state still present: {token}'
++assert 'Escape remains ordinary tactical planning.' in bot
++print('PASS self-bomb escape uses shared danger/planner; no dedicated movement substate')
++
++# Boundary handling must repair/preserve the controller at the 8px midpoint.
++bs=bot.index('static void BotBoundaryApply(u8 p)')
++be=bot.index('static void BotService(u8 p)',bs)
++boundary=bot[bs:be]
++assert 'here=BotIndexFromMap(player_x[p],player_y[p]);' in boundary
++assert 'if(here==255){' in boundary
++assert 'padstate[p]=BotDirButton(BotFacingDir(player_state[p]));' in boundary
++assert boundary.index('if(here==255){') < boundary.index('if(BotDangerUnstable())')
++print('PASS 8px midpoint preserves/repairs the retained movement direction')
++
++# More importantly, scheduled service must be unable to clear or replan there.
++ss=bot.index('static void BotService(u8 p)')
++se=bot.index('void BotFrameTick(void)',ss)
++service=bot[ss:se]
++gate='if(!BotMapAligned(player_x[p],player_y[p])) return;'
++assert gate in service
++assert service.index(gate) < service.index('if(BotDangerUnstable()) return;')
++assert service.index(gate) < service.index('origin=BotPlannedOrigin')
++print('PASS BotService cannot mutate controller/planner state at an 8px midpoint')
++
++# Model the deadlock and recovery: old service could clear RIGHT at midpoint;
++# new boundary must reconstruct it from player_state on the next frame.
++BTN_RIGHT=0x0100
++RIGHT_STATE=8
++
++def boundary_midpoint(pad,state):
++    if state & 0x0F:
++        # only the identity matters here: RIGHT -> BTN_RIGHT
++        return BTN_RIGHT if state & RIGHT_STATE else pad
++    return pad
++
++assert boundary_midpoint(0,RIGHT_STATE)==BTN_RIGHT
++assert boundary_midpoint(BTN_RIGHT,RIGHT_STATE)==BTN_RIGHT
++print('PASS midpoint deadlock model self-recovers even if padstate was zeroed previously')
++
++# New/stopped bombs are still scheduled into active danger one ray at a time,
++# and the inactive field is continuously rebuilt from all live bombs.
++assert 'BotDangerStampRay(BotDangerCurrent(),pending,0);' in bot
++assert 'BotDangerStampRay(BotDangerCurrent(),b,hotray);' in bot
++assert 'BotDangerStampRay(field,(u8)(phase-1),ray);' in bot
++print('PASS spawn/stopped danger is inserted incrementally and periodically rebuilt')

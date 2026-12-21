@@ -1,0 +1,33 @@
+MegaLemmings Pass 16 validation
+=========================
+
+MIDI source processing
+----------------------
+PASS: 19 supplied MIDI files canonicalized under data/midi/.
+PASS: every output is Standard MIDI File type 0 with exactly one track.
+PASS: every output has exactly one S marker and one E marker.
+PASS: only set_tempo, marker and end_of_track meta events remain.
+PASS: only MIDI channels 1-4 remain.
+PASS: tonal program numbers are restricted to MegaLemmings patches 0, 1 and 2.
+PASS: channel 4 has no program changes; note-on note numbers are noise patches 3-16.
+PASS: note-offs are encoded as NoteOn velocity 0 for compact SMF running status.
+PASS: authored level-song End markers truncate the duplicated second musical pass.
+PASS: prepare_midi.py deterministically regenerates byte-identical MIDI files and manifest.
+
+Source size total: 183948 bytes
+Canonical MIDI total: 109412 bytes (59.5% of source set)
+
+Code regression
+---------------
+PASS: host/run_tests.sh
+  PASS: pass15 music/SFX hooks, armed Basher, progress, cursor/rate/fast-forward
+PASS: target-side audio.c GNU99 syntax check against Uzebox/AVR compatibility stubs.
+
+Notes
+-----
+- MEGALEMM.DAT is unchanged from Pass 15.
+- No video-mode, framebuffer, level-pack or runtime SPI access path was changed.
+- The canonical MIDI files are source assets only in this pass; runtime music still uses
+  the compact flash STREAM placeholder songs until the next conversion/integration step.
+- No avr-gcc executable is available in this environment, so the final AVR link/size
+  remains a user-side check.

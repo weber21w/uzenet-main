@@ -1,0 +1,48 @@
+MegaBomber pass179 - HURRY UP / ROAD CLOSED / CONTRAPTION fixes
+================================================================
+
+HURRY UP falling hardblocks
+---------------------------
+- Fixed the falling 16x16 block sprite landing target.
+- block_z is a screen-pixel Y coordinate, while the arena starts one 8x8 tile
+  below the status row. The old target `(block_y+1)*16` was therefore 8 pixels
+  below the top of the hardblock that was actually installed.
+- The drop now stops at `ARENA_START_Y*8 + block_y*16`, exactly matching the
+  final hardblock metatile.
+
+ROAD CLOSED powerups
+--------------------
+- ROAD CLOSED continues to start every player at maximum speed.
+- Speed pickups can no longer be generated from destroyed softblocks.
+- The former speed probability band (8/256) is split evenly over the four useful
+  alternatives: fire, extra bomb, kick, and glove (+2/256 each).
+- Stage-forced max speed is not treated as collected speed during death-item
+  dispersal, preventing six synthetic speed pickups from being scattered when a
+  player dies.
+- Overall softblock item probability is unchanged.
+
+CONTRAPTION conveyors
+---------------------
+- Corrected the visual animation direction. The canonical V/H source sequences
+  advance visually UP/LEFT, so only logical DOWN/RIGHT runs reverse the four
+  animation frames.
+- Gameplay conveyor directions are unchanged.
+- Conveyor bomb claiming now matches FACTORY FLOOR behavior: a resting bomb or
+  a bomb that has just landed from a throw is immediately claimed by an exposed
+  conveyor; a marked conveyor bomb is re-steered through L corners.
+- Kicked bombs clear the conveyor marker, so intentional kick motion continues
+  to override the belt until the kick stops.
+
+Validation
+----------
+- validate_pass179_hurry_road_contraption.py: PASS
+- validate_map12_road_closed.py: PASS
+- validate_map14_contraption.py: PASS
+- validate_throw_fuse.py: PASS
+- validate_moving_bomb_alignment.py: PASS
+- validate_powerup_residency.py: PASS
+- validate_video_mode_maps.py: PASS
+- make -n MAP=12 single: resolves
+- make -n MAP=14 single: resolves
+- avr-gcc is unavailable in this environment, so no final AVR compile/link was
+  performed here.

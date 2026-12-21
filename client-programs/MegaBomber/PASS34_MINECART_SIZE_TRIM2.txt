@@ -1,0 +1,26 @@
+PASS34 MINECART SIZE TRIM 2
+
+Goal: recover the final ~100 AVR flash bytes required for a <=61440-byte .UZE
+without removing the Manic Minecart feature.
+
+Changes:
+- GameMaps[] is the immutable Map 3 underlay source.
+- Four covered straight-track cells use BH/BV markers; corners and stations are
+  never covered and remain literal C1/C2/C3/CT/V/H map entries.
+- Removed coordinate-heavy Map3UnderTile route decoding.
+- Minecart motion now follows a compact 16-byte ordered route table and a
+  forward/reverse flag instead of explicit corner-position state logic.
+- MinecartTryEnter is force-inlined at its only call site so the compiler can
+  eliminate redundant context checks/call overhead.
+- MinecartUpdate and MinecartRender are force-inlined at their single call
+  sites for the same reason.
+- Removed redundant entry-state resets; exit still restores normal player
+  animation state.
+- Kept minecart-vs-player collision behavior.
+- Kept the 1/4-second entry/exit arcs and all four directional cart frames.
+
+Host -Os comparison versus pass33:
+  main.o text: 36388 -> 36002 bytes (-386)
+  route table: +16 bytes PROGMEM
+  approximate net source/object reduction: ~370 bytes
+The actual AVR linker result is authoritative.

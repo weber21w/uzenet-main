@@ -1,0 +1,49 @@
+MegaBomber pass293 - 2x3 small trophy / smooth result entrance
+===============================================================
+
+Result RAM layout
+-----------------
+* Replaced the old 3x3 result trophy with the supplied 16x24 trophy-small.png.
+  It occupies exactly six RAM tiles instead of seven.
+* Four recolored 16x16 mugshots still occupy 16 tiles, so the persistent result
+  artwork during the entrance is only 22 tiles total.
+* RAM_TILES_COUNT stays at 36. No extra 67-byte Mode-3 RAM/restore allocation
+  is required.
+
+Phase reuse
+-----------
+* WINNER/DRAW glyphs are no longer generated before the trophy animation.
+  During motion, tiles 22..35 are all scratch: 14 temporary tiles are free.
+* A misaligned 16x24 trophy can overlap at most 3x4 = 12 background tiles, so
+  the existing 36-tile budget is sufficient with two spare scratch tiles.
+* After all trophy motion finishes, the same scratch area is reused for text:
+  WINNER needs only five unique glyph tiles (W/I/N/E/R), while DRAW needs four.
+  The full word WINNER is retained; shortening it to WIN is unnecessary.
+
+Animation
+---------
+* The trophy now uses a result-only pixel compositor rather than whole-tile
+  jumps. It follows the established lower-right bounce path in two-pixel steps
+  and waits one field per step.
+* Each frame copies only the touched result-panel background tiles into scratch
+  RAM, overlays non-black trophy pixels, presents one VSync, then restores the
+  original VRAM indices. The six persistent trophy tiles are also the animation
+  source, so no duplicate sprite art is added to AVR flash.
+* Once the trophy reaches the score row it is committed as the ordinary six
+  stationary RAM tiles used by prior victories.
+
+Asset layout
+------------
+* TROPHY.DAT remains 2504 bytes. Its first 512-byte slot is now six authored
+  trophy tiles (384 bytes) followed by 128 zero padding bytes. The existing
+  portrait and title-logo offsets therefore do not move.
+* tools/build_trophy.py, graphics dependency tracking, and source verification
+  now use data/graphics/gui/trophy-small.png.
+
+Validation
+----------
+* tools/check_graphics_sources.py passes after rebuilding TROPHY.DAT.
+* tools/validate_pass293_small_trophy.py passes.
+* avr-gcc is not installed in this environment, so final linked Program/Data
+  sizes and real-hardware animation/audio timing still require the normal AVR
+  build/test environment.

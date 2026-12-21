@@ -1,0 +1,135 @@
+MegaBomber pass 202 - unified danger planner + 8px midpoint deadlock fix
+=======================================================================
+
+Purpose
+-------
+Pass 201 proved that the opening bomb route itself was generally correct, but
+hardware testing exposed a deeper movement integration bug: CPUs could become
+permanently stranded one 8-pixel tile away from a 16x16 logical-cell boundary.
+Once stranded, even a new bomb beside them could not make them move.
+
+Root cause
+----------
+MegaBomber movement advances in 8-pixel tile steps, while the tactical AI plans
+on the 16x16 arena-metatile grid. player_offset returns to zero after EACH
+8-pixel step. At the intervening midpoint:
+
+  * BotBoundaryApply() correctly refused to make a new 16x16 decision.
+  * BotService() was still allowed to run.
+  * BotService() could decide its projected destination was temporarily
+    unusable and clear padstate[p].
+  * Input() then saw no held direction and therefore could not start the second
+    8-pixel half of the crossing.
+  * Because the player never reached a 16x16 boundary, BotBoundaryApply() would
+    never apply a future READY result. The CPU was deadlocked permanently.
+
+This explains all of the observed symptoms at once: CPUs ending up off the
+16x16 grid, never moving afterward, and ignoring later bombs placed beside
+those stuck players.
+
+Pass 202 movement invariant
+---------------------------
+An 8-pixel midpoint is now owned exclusively by the already-committed movement.
+
+BotBoundaryApply():
+  * identifies an unaligned x/y as the midpoint;
+  * reconstructs the held direction from player_state[] if needed;
+  * returns without performing a tactical decision.
+
+BotService():
+  * immediately returns whenever player_x/player_y are not on the 16x16 AI
+    grid;
+  * therefore cannot clear padstate, reset a plan, or score a new route at the
+    midpoint.
+
+This is stronger than pass 200's original boundary-only fix because scheduled
+service can no longer undo the boundary guarantee later in the same frame.
+
+Self-bomb escape simplification
+-------------------------------
+The pass-201 dedicated escape substate has been removed. It was compensating
+for the movement bug and created a second movement policy beside the normal
+tactical planner.
+
+Bomb placement still requires the existing shallow-search escape proof. When a
+bomb is committed, the AI immediately outputs that planner-proven first escape
+direction together with A. After that, ordinary danger-aware planning owns all
+movement.
+
+The removed symbols are:
+  BOT_AUX_ESCAPE_LOCK
+  BotBombEscapeActive()
+  BotBeginBombEscape()
+  BotBombEscapeBoundary()
+
+No replacement SRAM is required.
+
+Danger-map model
+----------------
+The shared danger map already implements the desired incremental model:
+
+  1. PlaceBomb(), a thrown-bomb landing, or a moving bomb stopping calls
+     BotDangerQueueBomb().
+  2. On the following AI tick, before CPU service, BotDangerTick() inserts the
+     bomb center/first blast ray into the ACTIVE danger map.
+  3. The next three danger ticks insert the remaining three rays.
+  4. Independently, the inactive 1-bit danger bank is continuously rebuilt from
+     every live bomb: clear + 16 bombs x 4 rays, one ray per frame.
+  5. When complete, the rebuilt bank becomes active.
+
+This keeps the hard danger-work ceiling at one bomb ray per video frame. A bomb
+cannot be acted on by AI in the same gameplay frame it is planted anyway,
+because PlaceBomb() executes after BotFrameTick(); therefore first-ray insertion
+at the beginning of the next frame is effectively immediate from the AI's
+point of view.
+
+The map remains 1 bit/tile for now. Fuse/urgency levels can be considered later,
+but they are not required to fix correctness and would either increase SRAM or
+complicate the fixed-cost update path.
+
+Danger stability
+----------------
+The existing BotDangerUnstable() gate remains at TRUE 16x16 decision boundaries
+and in normal planning. CPUs may pause on an aligned logical cell briefly while
+a just-created bomb's remaining rays are inserted, but they can never be
+stopped between logical cells. This preserves conservative safety while keeping
+the one-ray/frame ceiling.
+
+RAM / cycle budget
+------------------
+Persistent AI SRAM remains 63 bytes beyond the already-required controller
+arrays. No search depth, route count, danger-ray count, or scheduler frequency
+was increased.
+
+The new midpoint check is cheaper than allowing BotService() to enter the
+planner. Removing the dedicated pass-201 escape code should also reduce ROM.
+
+Validation
+----------
+Pass 202 adds tools/validate_pass202_midpoint_unified_danger.py, which checks:
+  * dedicated self-bomb escape state is absent;
+  * midpoint BoundaryApply repairs/preserves direction;
+  * BotService returns before danger/planner work on unaligned positions;
+  * a previously zeroed midpoint pad can be reconstructed from player_state;
+  * newly queued danger still uses one-ray active insertion and periodic rebuild.
+
+The fixed-budget AI, pass199 behavior, pass200 midpoint, pass201 fast-round,
+ADPCM4, normal ADPCM, thrown-bomb fuse, moving-bomb alignment, no-poison, and
+powerup-residency validators all pass in this source tree.
+
+Hardware test
+-------------
+Build:
+
+  cd MegaBomber/default
+  make clean
+  make STACK_DIAG=1 release-adpcm4
+
+First test four CPUs on PER USUAL. Watch specifically for:
+  * no player ever remaining on odd X/even Y (the intervening 8px position)
+    after movement has visibly stopped;
+  * initial bomb escape begins with the planner-proven direction;
+  * after that first move, normal danger-aware planning chooses the turn;
+  * after fire disappears, bots resume ordinary movement instead of freezing;
+  * a bomb planted beside a stationary bot causes a later danger-aware decision;
+  * lowest STK value compared with the prior observed 41.

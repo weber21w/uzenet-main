@@ -1,0 +1,32 @@
+MegaLemmings Pass 10 validation
+=========================
+
+Level pack
+- scanned 874 supplied single-player/tutorial Lix candidates
+- curated policy retained 20 and rejected 854
+- supported permanent .W and .F hazards; .T remains excluded
+- UZLP v4: 4bpp visual + 1bpp solid + 1bpp steel + 2bpp hazard
+- generated dependency: 200,304 bytes
+- verifier fully decoded all 80 compressed streams: PASS
+- Blockers contains water cells; Turnabout Sisters contains fire cells: PASS
+
+Runtime
+- hazard map uses bank 0 0x7000..0xCFFF (24 KiB), no AVR SRAM allocation
+- water enters Drowner; fire enters Burner; visible death delay then dead count
+- falling checks hazards on each vertical substep to avoid tunneling through thin triggers
+- static frame-0 hazard artwork is included in the 4bpp world
+
+Host functional checks
+- strict -Wall -Wextra -Werror host build: PASS
+- 20 curated metadata entries and all level loads: PASS
+- water and fire trigger/state/death tests: PASS
+- existing preview, menu, skills, steel, terrain mutation, camera and HUD tests: PASS
+
+Target-source checks
+- all production .c files parse under gnu99 Uzebox/AVR compatibility stubs: PASS
+- only expected const-discard warnings remain at the kernel SpiRamWriteFrom(void *) API
+
+Still target-side
+- final avr-gcc link
+- CUzeBox/hardware timing
+- SD/SPI-RAM behavior on physical Uzebox

@@ -1,0 +1,19 @@
+MegaBomber pass167 - ATOP FUNGUS hop gimmick
+
+MAP8 ATOP FUNGUS:
+- BTN_X starts a hop in the player's facing direction. BTN_A remains bomb placement;
+  BTN_B remains glove pickup/throw.
+- Holding a direction and pressing X updates facing and hops that direction.
+- Each hop segment travels one 16-pixel metatile over 32 frames using the same
+  triangular 32-pixel jump arc as MANIC MINECART entry/exit.
+- If the 16x16 landing footprint is solid (wall, soft block, ground bomb), the
+  player rebounds forward another metatile and continues until clear ground.
+- Hop start is rejected if no clear in-bounds landing exists ahead.
+- Airborne players use the existing x/y=255 special-object sentinel, so normal
+  movement/collision/rendering cannot partially process them during the arc.
+- Bounce SFX is used on solid touchdowns.
+- Landing directly on a powerup collects it normally.
+- No new map-specific graphics are required; the shared throw-direction pose is
+  reused for the airborne player.
+
+All pass166 MAP0 loader/intro behavior is retained.

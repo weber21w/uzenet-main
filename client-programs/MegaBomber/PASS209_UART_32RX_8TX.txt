@@ -1,0 +1,61 @@
+MegaBomber pass209 - fixed-cycle UART, 32-byte RX / 8-byte TX
+
+BASE
+----
+Pass 208 temporal-danger build-fix branch.  No AI or ADPCM codec behavior is intentionally changed.
+
+CONFIGURATION
+-------------
+ADPCM4 builds now default to:
+  UART=1
+  UART_RX_BUFFER_SIZE=32
+  UART_TX_BUFFER_SIZE=8
+  UART_BAUD_RATE=9600
+
+The defaults are Makefile variables.  A high-speed test build can use:
+  make STACK_DIAG=1 UART_BAUD_RATE=115200 release-adpcm4
+
+MIDI and ordinary 2-bit builds do not pay the UART RAM cost by default.  The 2-bit scanline mixer was nevertheless updated to the same monotonic ring ABI, so it can be enabled explicitly with UART=1 later.
+
+RAM
+---
+UART reserves exactly 44 persistent bytes:
+  32  uart_rx_buf[]
+   8  uart_tx_buf[]
+   1  uart_rx_head
+   1  uart_rx_tail
+   1  uart_tx_head
+   1  uart_tx_tail
+  --
+  44 bytes
+
+The counters are monotonic uint8_t producer/consumer positions; only the array index is masked.  This means all 32 RX bytes and all 8 TX bytes are usable rather than sacrificing one slot to distinguish full from empty.  If RX falls behind by more than 32 bytes, foreground read/count code advances the tail to retain the newest complete 32-byte window.
+
+TIMING
+------
+No USART interrupts are enabled.  UART polling is inserted into fixed-cycle padding/work slots in the scanline ADPCM mixers, preserving the HSync edge.
+
+ADPCM4 RX is sampled on phases 0,2,4,6 (phase 0 is skipped only during the rare music-transition worker).  The RX service remains 26 cycles including RCALL.
+
+ADPCM4 TX uses existing 30-cycle idle work slots: the no-SFX-read phase-3 path and the common phase-6 prearm-idle paths.  It never extends a phase.
+
+The 2-bit mixer UART service was changed to the same monotonic full-capacity ring indexing without changing its original 26-cycle RX / 30-cycle TX contracts.
+
+BAUD
+----
+USART0 is asynchronous 8N1, U2X double-speed, polling only.  Default startup baud is 9600.  UART_BAUD_RATE can be overridden at build time; 115200 is supported as a build setting for later UzeNet work.
+
+API
+---
+kernel/uart_ring.h exposes:
+  UartInit()
+  UartUnreadCount()
+  UartReadChar()
+  UartTxFree()
+  UartWriteChar()
+
+VALIDATION
+----------
+tools/validate_uart_buffers.py verifies configuration, exact ring allocation, fixed scanline service placement, monotonic-index semantics, and absence of the old ADPCM4 UART=0 rejection.  It is run by the ADPCM4 validation target.
+
+The container does not have avr-gcc, so the authoritative post-change Program/Data/STK numbers must come from the user's normal Uzebox build.  Static Data should increase by exactly 44 bytes from the UART buffers/indices, aside from any unrelated branch/compiler-layout changes.

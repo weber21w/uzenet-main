@@ -1,0 +1,60 @@
+{
+  "sakura": {
+    "intro": [
+      {
+        "tick": 21,
+        "event": 10,
+        "original_pose": 23,
+        "note": "Original intro CPU command 0x1C at the terminal tick of pose 23; uses verified PL0D.PAC_00005.wav"
+      }
+    ]
+  },
+  "adon": {
+    "intro": [
+      {
+        "tick": 62,
+        "event": 10,
+        "original_pose": 29,
+        "note": "Original intro command 0x18 at entry to pose 29; PL05.PAC_00006.wav confirmed against Ryu and Ken controls"
+      }
+    ]
+  },
+  "chun-li": {
+    "victory": [
+      {
+        "tick": 72,
+        "event": 11,
+        "original_pose": 24,
+        "note": "SNES USA KO victory capture queues command 3 at pose 24, 72 animation updates after victory sequence begins."
+      }
+    ]
+  },
+  "zangief": {
+    "intro": [
+      {
+        "tick": 11,
+        "event": 10,
+        "original_pose": 65,
+        "note": "Original intro CPU command 0x1A at field 1813, terminal update of original pose 65."
+      }
+    ]
+  },
+  "birdie": {
+    "victory": [
+      {
+        "tick": 8,
+        "event": 11,
+        "original_pose": 31
+      }
+    ]
+  },
+  "dhalsim": {
+    "intro": [
+      {
+        "tick": 2,
+        "event": 10,
+        "original_pose": 123
+      }
+    ]
+  }
+}

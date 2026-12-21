@@ -1,0 +1,11 @@
+PASS33 MINECART SIZE TRIM
+- removed MapRestore[] entirely
+- fixed MAP3 route geometry now derives H/V/C1/C2/C3 underlay from coordinates
+- start/end stations and all corners are guaranteed not to contain soft blocks
+- exactly four straight rail cells begin covered by destructible blocks
+- map3_track_blocks starts at 4 and RestoreMapTile() decrements it when a rail-covering block is actually removed
+- minecart boarding route-clear test is now constant-time
+- removed duplicated minecart idle/entry-direction state
+- combined entry/exit render paths
+- compacted directional frame selection and endpoint/reversal handling
+- host -Os comparison versus pass32: 461 bytes smaller for MAP3 main translation unit

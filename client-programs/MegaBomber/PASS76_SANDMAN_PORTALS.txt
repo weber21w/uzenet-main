@@ -1,0 +1,22 @@
+PASS 76 – Sand Man portals + solid-body cleanup
+
+Changes in this pass:
+- Kept Sand Man fully solid for both soft and hard-block movement checks.
+- Treated every Sand Man tile as structural collision so players can no longer
+  walk underneath the top of the head/body.
+- Added four fixed MAP4 portals to the authored arena layout.
+- Compiled the retained Sand Man portal graphic as a 2x2 walkable special.
+- Added portal-aware underlay restore so bombs/fire/powerups reveal the portal
+  again instead of generic floor.
+- Added scripted player portal travel:
+  * 20-frame sink while cycling through standing facings
+  * 24 hidden frames
+  * 20-frame rise at a different portal
+- Added a simple direct-color portal foreground overlay sprite so the portal can
+  cover the lower part of the player during the sink/rise effect.
+- Added validation coverage in tools/validate_map4_sandman.py.
+
+Notes:
+- This workspace does not have avr-gcc installed, so I validated the source and
+  graphics changes with the Python validator but could not produce a compiled
+  .uze build here.

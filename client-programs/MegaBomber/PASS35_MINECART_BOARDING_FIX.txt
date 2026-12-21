@@ -1,0 +1,7 @@
+PASS35 MINECART BOARDING FIX
+- removed the map3_track_blocks boarding gate that stopped player movement without entering
+- minecart can now be boarded immediately by pressing toward the parked cart
+- removed map3_track_blocks state/counter entirely
+- when the moving cart reaches a soft block on its rail, it destroys the block and restores the encoded H/V track underneath
+- fixed-route underlay, corners, stations, entry/exit arcs, and reverse trips remain unchanged
+- MAP3 route validator, bot chain tests, and graphics source audit pass

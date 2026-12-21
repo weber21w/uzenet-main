@@ -1,0 +1,15 @@
+MegaBomber pass249 - MAP4 code recovery
+
+MAP4 was 54 bytes over the fixed 60 KiB UZE payload after pass248.
+This pass recovers code only; no graphics or behavior are removed.
+
+- MinecartRouteXY() and MinecartTravelDir() are outlined instead of forced
+  always-inline. Travel direction is used by bomb overlap, cart movement and
+  rendering, so outlining prevents duplicated route decode code.
+- Travel direction compares the packed X/Y route nibbles directly.
+- The two hardblock frames differ by +4 physical tile IDs. Since hardblocks
+  are immutable, the one-wall-per-frame visual animation toggles the four
+  resident VRAM fragments with ^=4 rather than generic GetMapTile/SetMapTile.
+- Cart exit first restores the rider to the cart coordinate and adjusts only
+  the travel axis.
+- Removed the dead debris d>8 clamp; while rendered, d is provably 1..8.

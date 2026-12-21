@@ -1,0 +1,80 @@
+PASS191 - EXPERIMENTAL 4-BIT ADPCM EDITION
+
+This adds a third, opt-in MegaBomber release without replacing either existing
+edition:
+
+  make release           -> MGABMBER.UZE  (MIDI)
+  make release-adpcm     -> MGABMBEX.UZE  (existing 2-bit ADPCM)
+  make release-adpcm4    -> MGABMB4X.UZE  (experimental hybrid ADPCM4)
+
+The default `make` / release-both remains MIDI + the existing 2-bit EX build.
+The new edition is never built unless release-adpcm4/bundle-adpcm4 or
+ADPCM4=1 is requested.
+
+AUDIO FORMAT
+------------
+Music is 4-bit adaptive ADPCM at the normal 15,180 Hz scanline sample rate.
+SFX and voices deliberately retain the existing 2-bit precedent-scaling codec.
+This gives music twice the compressed bandwidth/precision without doubling the
+SFX channel's SPI load.
+
+The first prototype used a 66-state exact 4-bit precedent-scaling machine and
+needed a 2,112-byte music decoder LUT. Pass191 replaces that with a compact
+16-state adaptive codec whose exact LUT is only 512 bytes. The existing 2-bit
+SFX decoder is Mealy-minimized from 195 reachable concrete states to 90 states
+(720 bytes) without changing its decoded output.
+
+The two scanline decoders still take 30 cycles each. The eight-scanline refill
+schedule consumes four music bytes plus two auxiliary bytes:
+
+  phase 0/1: music bytes 0..1
+  phase 2/3: SFX/voice bytes 0..1
+  phase 4/5: music bytes 2..3
+  phase 6:   next-segment pre-arm
+  phase 7:   music-quad / SFX-pair boundary handling
+
+Every normal path retains the existing 224-cycle HSync contract. The hybrid
+mixer assembles under Clang's AVR assembler; its text+program-data footprint is
+3,872 bytes versus 3,964 bytes for the current 2-bit mixer, because the smaller
+LUT more than pays for the extra 4-bit scheduling code.
+
+SPI-RAM / ASSET LAYOUT
+----------------------
+The 4-bit source asset is MB4ADPCM.DAT (format magic MB4ADPC2). It contains:
+
+  MENU set:              529,408 bytes
+  BOMB game slot:      1,186,816 bytes
+  EXTREME game slot:   1,186,816 bytes
+
+Only MENU + one selected GAME slot are resident simultaneously. Resident audio
+is therefore 1,716,224 bytes (1,676 KiB), beginning at SPI bank 2 / 0x20000 and
+ending at 0x1C3000. This fits the existing 2 MiB SPI-RAM target with roughly
+244 KiB remaining above the audio cache.
+
+Both GAME slot images begin with byte-identical 2-bit SFX/voice data. MAP0
+chooses and caches one battle theme before chainloading; the resume mailbox
+carries the selected theme identity to the child map. ADPCM4 uses cache layout
+ID 13 so it cannot adopt a cache produced by the normal 2-bit build (layout 12).
+
+The final self-contained release names are:
+
+  MGABMB4X.UZE
+  dependency: MGB4ADPC.DAT
+  map images: MB4MAP0.UZE .. MB4MAP21.UZE
+  ELF/build signature: MB4BITEX
+
+VALIDATION
+----------
+`tools/validate_adpcm4_release.py` validates the binary/header offsets, all
+three cache signatures, identical common SFX/voice prefixes, 2 MiB residency,
+LUT dimensions and exact 4-bit transition table, separate cache-layout IDs,
+build-target separation, and continued presence of the normal 2-bit asset.
+
+The normal `tools/validate_adpcm_release.py` was updated only to understand the
+new nested Makefile dependency expression and continues to validate the 2-bit
+build independently.
+
+This environment has no avr-gcc toolchain, so a complete final AVR link and
+hardware listening test still must be performed on the normal Uzebox build
+system. C backend paths were syntax-checked with Clang AVR headers, and the
+cycle-counted mixer was assembled with Clang's AVR assembler.

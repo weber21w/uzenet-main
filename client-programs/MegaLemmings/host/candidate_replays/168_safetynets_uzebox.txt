@@ -1,0 +1,8 @@
+$FILENAME single/geoo/sketchy/safetynets.txt
+# Uzebox resident-physics solution variant: same skills/targets as source proof,
+# with the second Platformer and Exploder2 retimed for the 2x2 collision world.
+! 66 0 ASSIGN=DIGGER 0
+! 157 0 ASSIGN_LEFT=PLATFORMER 1
+! 526 0 ASSIGN_RIGHT=PLATFORMER 5
+! 746 0 ASSIGN_LEFT=PLATFORMER 2
+! 1068 0 ASSIGN=EXPLODER2 0

@@ -1,0 +1,49 @@
+MegaLemmings Pass 67 validation
+================================
+
+Retained gameplay change
+------------------------
+- Digger first stroke: unchanged at source frame 16.
+- Repeated Digger stroke interval: 12 -> 13 physics updates.
+- Reason: Lix loops source frames 4..16 inclusive after each stroke.
+- No new state, bytes, terrain probes, or SPI transactions.
+
+Solution variants caused by the cadence correction
+--------------------------------------------------
+Safety Nets (level 168)
+- same skills and target lix
+- Platformer #1: resident tick 101 -> 224
+- Platformer #2: resident tick 470 -> 564
+- result: 15/16 saved
+
+One is still not Enough! (level 417)
+- same skills and target lix
+- Platformer: resident tick 513 -> 514
+- result: 15 saved, 0 dead
+
+New embedded proof
+------------------
+Donkey Maneuver (level 45)
+- requirement: 23/26
+- Digger lix 0 @ 375
+- Cuber lix 2 @ 565
+- Cuber lix 4 @ 808
+- result: 24/26 saved, 2 dead
+- same three skills and same target lix IDs as the source proof
+
+Validation
+----------
+cd host && ./run_tests.sh
+PASS
+- 41/41 WATCH proofs
+- UZRS payload 1240 bytes, max stream 108/808
+- 60 Fallers: 32 solid-tile reads
+- Platformer: 5 reads through tick 9, 9 through tick 26
+- explicit Digger regression: no repeat through +12 phyus, stroke at +13
+- LemState remains 10 bytes
+- zero-gameplay-SD checks pass
+- post-publish SPI/video arbitration checks pass
+
+python3 tools/verify_solution_pack.py default/MEGALEMM.DAT
+PASS: UZRS v1 solution pack: 41 verified WATCH levels, payload=1240 bytes,
+max=108/808

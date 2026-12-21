@@ -1,0 +1,16 @@
+[
+  {
+    "level": 408,
+    "title": "Bumpy Humps",
+    "offset": -56,
+    "events": 4,
+    "replay": "candidate_replays/408_bumpyhumps.txt",
+    "note": "Pass 64 physics unlock: fresh Walker->Faller phase removes the inherited-frame landing tick and makes the original four-event proof rescue all 60 lix.",
+    "source_events": [
+      [318, "ASSIGN_LEFT=BASHER", 30],
+      [496, "ASSIGN_LEFT=PLATFORMER", 59],
+      [548, "ASSIGN_LEFT=PLATFORMER", 59],
+      [704, "ASSIGN_RIGHT=MINER", 36]
+    ]
+  }
+]

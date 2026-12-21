@@ -1,0 +1,68 @@
+{
+  "regions": [
+    {
+      "name": "front",
+      "address": 0,
+      "bytes": 13696
+    },
+    {
+      "name": "back",
+      "address": 13696,
+      "bytes": 13696
+    },
+    {
+      "name": "background",
+      "address": 27392,
+      "bytes": 13696
+    },
+    {
+      "name": "runtime",
+      "address": 41088,
+      "bytes": 11948
+    },
+    {
+      "name": "sprites0",
+      "address": 53036,
+      "bytes": 12337
+    },
+    {
+      "name": "music_ahead",
+      "address": 65408,
+      "bytes": 128
+    },
+    {
+      "name": "effects",
+      "address": 65536,
+      "bytes": 49392
+    },
+    {
+      "name": "sprites1",
+      "address": 114928,
+      "bytes": 6142
+    },
+    {
+      "name": "music",
+      "address": 121072,
+      "bytes": 5074
+    },
+    {
+      "name": "blood_ground_backup",
+      "address": 126146,
+      "bytes": 856
+    },
+    {
+      "name": "frontend",
+      "address": 127002,
+      "bytes": 384
+    },
+    {
+      "name": "rollback",
+      "address": 129024,
+      "bytes": 2048
+    }
+  ],
+  "reserved": 129397,
+  "free": 1675,
+  "sprite_cache_bytes": 502,
+  "work_buffer_bytes": 512
+}

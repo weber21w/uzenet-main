@@ -1,0 +1,22 @@
+MegaBomber pass103 - ADPCM SFX integration and priority windows
+Date: 2026-09-15
+
+- Wired all 14 data/sfx WAV masters into the EX edition.
+- Build-time conversion: 48 kHz stereo FLOAT -> 15,720 Hz mono u8 -> trimmed
+  2-bit Precedent Scaling ADPCM. Canonical WAVs remain unchanged.
+- The common encoded SFX block is 42,829 bytes and is placed at offset zero in
+  both MENU and GAME SPI-RAM sets, so no effect trigger performs an SD read.
+- Added a dedicated second ADPCM voice for SFX; music and SFX are mixed in the
+  foreground inactive-bank refill. HSync/scanline assembly is unchanged.
+- Added per-effect priority and protected-attack time. Lower priority cannot
+  steal the voice until the current protected period expires; high priority can
+  interrupt immediately. Equal priority can force retrigger when requested.
+- GAME set is 1,096,192 bytes padded. Banks 2..31 provide 1,966,080 bytes on a
+  2 MiB module, leaving 869,888 bytes free. spiram=32 remains sufficient.
+- Semantic wiring:
+  bell=victory/hurry, poison=poison pickup, pickup=normal pickup,
+  explode1/2/3=bomb blasts, explode3=player-death override,
+  throw=glove throw, bounce=landing/ricochet/block impact, kick=boot kick,
+  plant=bomb placement, pause/select/back/cursor=UI.
+- MIDI edition keeps its original patch engine; new WAV-specific UI hooks are
+  compiled away when MEGABOMBER_ADPCM is not defined.

@@ -1,0 +1,83 @@
+MegaBomber pass256 - PIPE PANIC / MAP24
+=======================================
+
+Stage / graphics
+----------------
+* Added MAP24 as the 25th selectable stage: PIPE PANIC.
+* data/graphics/map24/leveltiles.png is the exact supplied 16x656 PNG
+  (SHA-256 bf30ec52ffbce08cc9de3c8218bc81b48d5ebb76b266d0fb5b0d7ad4066b997b).
+* The common gameplay bank is rebuilt from source cells 0..35. Source cells
+  36..40 provide 20 flash-backed pipe tiles: two vertical-section halves, two
+  horizontal-section halves, and the junction source.
+* Pipes reserve zero ram_tiles[]. T junctions reuse the four-way source and
+  replace the closed side's two 8x8 quadrants with the matching straight-pipe
+  source, so no extra graphics are duplicated.
+
+Authored layout
+---------------
+* 29 permanent pipe cells are arranged into three disconnected networks:
+    - central 19-cell network with six exposed ends, one 4-way and two T joins;
+    - upper-left 5-cell T network with three exposed ends;
+    - lower-right 5-cell T network with three exposed ends.
+* There are 12 exposed pipe ends total. Pipe connectivity is authored and does
+  not randomize between rounds; normal soft-block openings remain randomized.
+* Pipes are solid to players, resting/moving/thrown bombs, pickups, and sudden-
+  death wall placement.
+
+Fire routing
+------------
+* Fire can enter only through an exposed end whose orientation faces the ray.
+  A horizontal blast therefore cannot enter a vertical-only side, etc.
+* Pipe cells themselves never display fire.
+* Entering a network consumes zero remaining blast range. If two cells of
+  range remain at the entrance, two cells continue beyond each output.
+* At T/4-way branches the blast fans through the connected network and emerges
+  from every other exposed end of that component.
+* The authored networks intentionally do not aim an output directly into a
+  valid entrance of another network, bounding route expansion to one branch
+  fan-out and keeping the runtime predictable.
+
+Bot cost / awareness
+--------------------
+* Bot danger stamping uses the same pipe semantics as real explosions.
+* Endpoint recognition is an O(1) PROGMEM cell lookup, not a graph search.
+* A routed blast scans only the small list of exits in its component and then
+  performs the ordinary bounded ray checks. No extra SRAM danger map or BFS is
+  allocated; the existing two 1-bit danger planes are reused.
+
+Powerups
+--------
+* PIPE PANIC shifts half of the normal speed-drop band to fire:
+    normal: fire 26/256, speed 8/256
+    MAP24:  fire 30/256, speed 4/256
+  The total pickup probability is unchanged.
+* One fire pickup immediately sets the player to the maximum normal collected
+  fire bonus (low range bits = 7), rather than incrementing range by one.
+* Because one icon represents the entire fire upgrade on MAP24, a defeated
+  powered player drops at most one fire icon rather than seven.
+
+Frontend / bundle
+-----------------
+* Added preview24.png / PREV24.DAT (10 unique preview RAM tiles).
+* Expanded map/preview counts from 24 to 25 and added PIPE PANIC to stage names.
+* Bundle asset cache is now exactly 0xC000 bytes in SPI bank 0. The existing
+  BootFS persistent state already starts at 0xC000, immediately after the
+  asset image, so no further state move is required.
+* Cache-layout IDs bumped to 21 (ADPCM4) / 17 (other) so stale 24-map cache
+  handoffs cannot be accepted.
+
+Validation performed
+--------------------
+PASS tools/validate_pass256_pipe_panic.py
+PASS tools/validate_map_png_sources.py
+PASS tools/check_graphics_sources.py
+PASS tools/validate_uze_bundle.py
+PASS tools/validate_video_mode_maps.py
+PASS tools/validate_pass254_curveball.py
+PASS tools/validate_pass255_chocolate_warp.py after current-roster assertions
+PASS tools/validate_map8_fungus.py
+PASS make -n MAP=24 single
+
+The execution environment does not contain avr-gcc, so pass256 has not been
+linked with the real AVR toolchain here. MAP24's exact flash/RAM totals still
+need the normal Uzebox build.

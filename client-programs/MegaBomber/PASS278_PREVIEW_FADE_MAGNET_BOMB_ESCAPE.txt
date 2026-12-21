@@ -1,0 +1,19 @@
+MegaBomber pass278 - hidden preview swaps + MAGNETRON planter escape
+=====================================================================
+
+LEVEL SELECT
+------------
+Changing previews now performs FadeOut(1,true), then MapSelectLoad(next), then
+FadeIn(1,false). The screen is fully black while ram_tiles[] is replaced and
+the bottom VRAM row is borrowed for stage-name metadata.
+
+MAGNETRON
+---------
+Magnet-started bombs now use MAGNET_GRACE_MARK. Until the bomb reaches the next
+full 16x16 gameplay cell, its owner is ignored by moving-bomb collision so the
+bomb visibly slides out from under the planter instead of immediately stopping
+and repeatedly stunning them. Other players and terrain remain normal impacts.
+The marker clears at the next aligned cell. Ordinary kick/conveyor markers are
+left distinct.
+
+No minecart/kicked-bomb tuning was changed in this pass.

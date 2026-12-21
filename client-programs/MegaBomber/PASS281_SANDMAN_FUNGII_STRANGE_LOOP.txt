@@ -1,0 +1,25 @@
+MegaBomber pass281 - SANDMAN / FUNGII JUMP / STRANGE LOOP
+=========================================================
+
+SANDMAN
+-------
+- Display name changed from SAND MAN to SANDMAN.
+- Sandman still moves at the existing 8 fields per 8x8 tile.
+- A direction is now usable when the first 16x16 metatile of travel is clear.
+- If the second 16x16 metatile is also fully clear, the same excursion extends
+  two metatiles before returning to center.
+- No extra SRAM byte is used: bit 2 of sandman_dir records the long excursion.
+
+FUNGII JUMP
+-----------
+- X can start a jump only when the bomber is aligned to the 16x16 gameplay
+  metatile grid.
+- Initial takeoff remains the existing 32-field tall jump.
+- If a solid landing causes another hop, subsequent rebounds use an 8-field
+  short bomb-like arc. player_frame is reused as the rebound flag, so there is
+  no additional per-player SRAM.
+
+STRANGE LOOP
+------------
+- data/graphics/map13/leveltiles.png replaced with the user-supplied 16x656
+  corrected source. PNG-backed graphics were regenerated from it.

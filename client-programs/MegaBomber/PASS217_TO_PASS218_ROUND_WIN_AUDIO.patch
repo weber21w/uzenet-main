@@ -1,0 +1,77 @@
+--- mb217_orig/MegaBomber/logic.h	2026-09-22 14:52:16.000000000 +0000
++++ /mnt/data/mb217_work/MegaBomber/logic.h	2026-09-22 15:04:15.235823794 +0000
+@@ -5123,12 +5123,23 @@
+ void RoundFade(){
+     //roundtime++;//undo what timer is about to do(freeze time in logic loop);rolls over for 65535/infinite
+ #ifdef MEGABOMBER_ADPCM
+-   /* MENU and GAME ADPCM sets are already resident in SPI RAM.  The former
+-      ~3.2 second master-volume countdown plus speed-10 video fade was a legacy
+-      transition, not loading.  Start a short visual fade immediately; when it
+-      reaches black Logic() enters the result screen exactly as before. */
++   /* Keep the ROUND WIN arena visible until the winning bell has actually
++      finished.  The bell source is ~2.87 s long; pass 201's immediate speed-2
++      video fade reached black in roughly 0.6 s and cut the cue off visually.
++
++      Once the auxiliary channel is idle, taper GAME audio from NORMAL_VOL to
++      silence over 32 frames while the short video fade runs in parallel.
++      The visual fade is slightly longer, so audio reaches zero before Logic()
++      enters VictoryMenu().  No timer or persistent SRAM is needed: the mixer
++      busy flag and existing masterVolume/fade state are the state machine. */
++   if(MbAdpcmSfxBusy())
++      return;
++
+    if(!fadeActive && fadeStep)
+       FadeOut(2,false);
++
++   if(masterVolume)
++      SetMasterVolume(masterVolume > 4u ? (u8)(masterVolume-4u) : 0u);
+ #else
+    if(masterVolume == NORMAL_VOL-96)
+       FadeOut(10,false);
+--- /dev/null	2026-09-22 13:09:34.689696904 +0000
++++ /mnt/data/mb217_work/MegaBomber/PASS218_ROUND_WIN_BELL_COMPLETION.txt	2026-09-22 15:04:15.236478202 +0000
+@@ -0,0 +1,22 @@
++MegaBomber pass 218 - ROUND WIN bell completion before result transition
++
++Problem
++-------
++Pass 201 intentionally removed the old multi-second round-end delay, but it
++started the speed-2 video fade immediately on the first VICTORY frame.  The
++ADPCM bell.wav cue is about 2.87 seconds long while that video fade reaches
++black in roughly 0.6 seconds, so the result screen could replace the arena
++before the winning bell finished.
++
++Fix
++---
++For ADPCM/ADPCM4 builds RoundFade() now:
++  1. keeps the ROUND WIN arena fully visible while MbAdpcmSfxBusy() reports the
++     winning bell is still active;
++  2. after the bell completes, starts the existing speed-2 video fade;
++  3. simultaneously lowers masterVolume by 4 per frame (128 -> 0 in 32 frames,
++     about 0.53 s at 60 Hz);
++  4. enters VictoryMenu only after the video fade reaches black, as before.
++
++The audio fade therefore reaches silence just before the visual fade completes.
++No new SRAM/state byte is used.  Non-ADPCM timing is unchanged.
+--- /dev/null	2026-09-22 13:09:34.689696904 +0000
++++ /mnt/data/mb217_work/MegaBomber/tools/validate_pass218_round_win_audio.py	2026-09-22 15:04:15.236587759 +0000
+@@ -0,0 +1,19 @@
++#!/usr/bin/env python3
++from pathlib import Path
++root=Path(__file__).resolve().parents[1]
++logic=(root/'logic.h').read_text()
++start=logic.index('void RoundFade()')
++end=logic.index('u8 CalculateVictor()',start)
++rf=logic[start:end]
++assert '#ifdef MEGABOMBER_ADPCM' in rf
++assert 'if(MbAdpcmSfxBusy())' in rf and 'return;' in rf
++assert 'FadeOut(2,false);' in rf
++assert 'SetMasterVolume(masterVolume > 4u ? (u8)(masterVolume-4u) : 0u);' in rf
++assert rf.index('if(MbAdpcmSfxBusy())') < rf.index('FadeOut(2,false);')
++assert rf.index('FadeOut(2,false);') < rf.index('SetMasterVolume(')
++# Result transition must still wait for the kernel video fade to reach black.
++logic_main=logic[logic.index('void Logic()'):]
++assert 'RoundFade();' in logic_main
++assert 'if(fadeStep == 0)' in logic_main
++assert logic_main.index('RoundFade();') < logic_main.index('if(fadeStep == 0)')
++print('PASS pass218: ROUND WIN waits for SFX completion, then audio/video fade before results')

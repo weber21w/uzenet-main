@@ -1,0 +1,25 @@
+PASS 273 - COMMON LTO / BACKEND SIZE MEASUREMENT
+
+All three MegaBomber audio backends now compile/link with -flto so MIDI, 2-bit
+ADPCM and 4-bit ADPCM are optimized on equal terms. The two known ABI/timing
+exceptions remain non-LTO: uzeboxCore.o and bootfs.o explicitly filter -flto.
+
+New measurement target:
+  cd default
+  make MAP=0 backend-size
+
+It builds release-equivalent MAP0 ELFs for MIDI, ADPCM2 and ADPCM4 and prints
+program bytes, free bytes under the 60 KiB UZE limit, SRAM data bytes and the
+flash delta versus MIDI. It links ELFs directly, so measurement still completes
+when one backend is over the packrom budget.
+
+Convenience target for the front end plus the presently tight MAP4 child:
+  make backend-size-critical
+
+This runs backend-size for MAP0 and MAP4 sequentially. The target removes its
+three temporary comparison ELFs and leaves normal release artifacts untouched.
+
+Hardware note: MIDI has not previously used LTO in this project. uzeboxCore.c
+remains outside LTO because whole-program optimization of that translation unit
+was previously observed to cause bad-HSYNC startup. MIDI playback should still
+receive a hardware smoke test after this change.

@@ -1,0 +1,10 @@
+MegaBomber pass358
+
+- Sand Man renderer origin moves Y 9 -> 8.
+- SEESAW and CLANK CLANK mechanism rows move Y 5/17 -> 4/16.
+- GRASS QUADRANT source SHA-256 is locked to the exact supplied 16x656 strip.
+- X always plays the punch animation; no exact metatile alignment is required.
+- A victim one or two 8x8 cells ahead (adjacent or 8px overlap), with up to one
+  tile of perpendicular overlap, falls when their leading edge faces a cliff,
+  hole, or outer arena edge.
+- Mid-step punch rendering honors player_offset so the pose does not snap.

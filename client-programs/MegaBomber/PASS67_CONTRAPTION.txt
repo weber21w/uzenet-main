@@ -1,0 +1,55 @@
+MegaBomber pass 67 - CONTRAPTION
+================================
+
+Added MAP13 / CONTRAPTION.
+
+Graphics
+--------
+- Preserved the supplied strip as data/graphics/map13/contraption_source.png.
+- Quantized the compiled PNG to exact Uzebox BBGGGRRR.
+- Reordered the conveyor tail into canonical runtime order so rebuild_graphics.py
+  does not need a MAP13 source-splice special case:
+    139..146: V0 L/R, V1 L/R, V2 L/R, V3 L/R
+    147..154: H0 top/bottom, H1 top/bottom, H2 top/bottom, H3 top/bottom
+    155: blank padding
+- Vertical 16x16 metatiles repeat each 16x8 source row vertically.
+- Horizontal 16x16 metatiles repeat each 8x16 source column horizontally.
+
+Layout / gameplay
+-----------------
+- Interpreted the reference as four straight conveyors over the normal 15x11
+  Bomberman arena: two vertical strips and two horizontal strips.
+- For the 15-column MegaBomber arena they are centered at gameplay columns 5/9
+  and rows 4/6. Horizontal strips own the four crossings.
+- Normal hard-wall lattice and random softblocks remain. Softblocks may cover
+  conveyors; clearing them reveals the animated belt underneath.
+- Directions currently use opposing pairs:
+    top horizontal: RIGHT
+    bottom horizontal: LEFT
+    left vertical: DOWN
+    right vertical: UP
+- Conveyor animation has four frames, changing every 8 game frames.
+- Passive player carry averages 1 pixel/frame.
+- Passive bombs stay tile-aligned and advance one 8-pixel tile on each conveyor
+  animation change; they do not stun players and wait if the destination is
+  occupied, matching the corrected CONVEYOR AREA behavior.
+- Deliberate player input overrides passive carry.
+- Kicked bombs clear the conveyor marker and retain ordinary kick behavior.
+- Bomb/fire/powerup cleanup restores the current conveyor animation frame.
+
+Release integration
+-------------------
+- Added selectable level name CONTRAPTION.
+- Added MBMAP13.UZE and PREV13.DAT release wiring.
+- PREVIEW_COUNT is now 14; existing two-digit 8.3 preview/ROM naming covers 13.
+- preview13 uses 16 preview-art RAM tiles and packs to 1228 bytes.
+- Bundled Mode 3 and generated sprite/frame selectors now cover MAP0..MAP13.
+
+Validation
+----------
+- All existing MAP4..MAP12 validators pass after the 14-map selector update.
+- New validate_map13_contraption.py passes.
+- check_graphics_sources, powerup residency, Mode 3, and bot-chain validators pass.
+- make -n MAP=13 single resolves the full AVR build command sequence.
+- avr-gcc is unavailable in this environment, so final AVR compile/size remains
+  for the local Uzebox toolchain.

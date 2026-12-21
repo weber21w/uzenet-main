@@ -1,0 +1,78 @@
+MegaLemmings Pass 77 - compact fixed-timing HUD flash recovery
+================================================================
+
+Reason for the pass
+-------------------
+Real avr-gcc 5.4.0 measurement of Pass 76:
+  Program: 62830 bytes (95.9% of ATmega644 flash)
+  Data:     3838 bytes (93.7% of SRAM)
+
+The standard Uzebox 4 KiB bootloader leaves a 61440-byte application ceiling,
+so Pass 76 was still 1390 bytes above the normal .UZE payload limit. Static SRAM
+had only 258 bytes left and should not be traded for flash recovery.
+
+Pass 77 change
+--------------
+* HUD remains 224x16 physical pixels: 28 tiles x 8 output pixels, 16 scanlines.
+* HUD output remains one direct-DAC pixel every exactly six AVR clocks.
+* Each 8-pixel tile row now stores five direct-color source pixels instead of 8.
+* Fixed expansion is: source 0,0,1,2,3,4,4,4.
+* The repeated edge output cells hide all next-tile flash prefetch/address work.
+* Active HUD scanout remains ROM-only: no SPI access and no data-dependent branch.
+* First-pixel phase is compensated by 11 clocks so horizontal placement remains
+  at the established Pass-19/Pass-76 phase.
+* No AVR SRAM is added. The same hudVram double buffer and scanline registers are used.
+
+Flash accounting
+----------------
+Pass 76 HUD bank:  71 * 64 = 4544 bytes
+Pass 77 HUD bank:  71 * 40 = 2840 bytes
+Deterministic table saving:   1704 bytes
+
+If renderer code size were unchanged, the measured Pass-76 Program size would become:
+  62830 - 1704 = 61126 bytes
+which is 314 bytes below the 61440-byte .UZE application ceiling. The new HUD loop
+has essentially the same instruction count and one fewer WAIT macro, but the real
+avr-gcc 5.4.0 link remains authoritative.
+
+Visual fidelity
+---------------
+The generator merges only the two horizontal edge groups [0,1] and [5,6,7]; the
+middle source columns 2,3,4 remain one-for-one. Majority direct-DAC values are used
+for merged groups, with an inward-pixel tie break on the two-pixel left group.
+Compared with the Pass-76 full 8-column HUD bank after re-expansion:
+  changed output pixels: 252 / 4544 = 5.55%
+  pixel-identical tiles: 27 / 71
+  worst tile: 10 changed pixels out of 64
+  active color set: unchanged (0x00, 0x6f, 0xb2, 0xc1, 0xe8, 0xf8, 0xff)
+
+Regression
+----------
+Complete host/run_tests.sh: PASS
+Pass 77 structural/cadence verifier: PASS
+Isolated AVR instruction syntax test for the new HUD loop: PASS
+HUD generator idempotence: PASS
+MEGALEMM.DAT byte comparison versus Pass 76: IDENTICAL
+
+Existing measured gameplay guards remain unchanged:
+  60 Fallers:              32 solid-tile reads
+  Platformer tick 9/26:    5 / 9 reads
+  50 Walkers:              1 solid + 1 occupancy + 0 trigger-plane reads
+  isolated flinger:        1 occurrence read
+  two-way flinger overlap: 2 occurrence reads
+  100 Ways to Die:         470 / 497 animated hazard runs
+  WATCH:                   41 verified streams
+  solo pack:               591 levels
+  gameplay SD access:      zero after level load
+
+Dependency
+----------
+MEGALEMM.DAT is unchanged from Pass 76.
+SHA-256: 0239b05cb31fc9de940416f5a534c85f1a476cdf175c8dace4d36dc05c6242e9
+
+External validation still required
+----------------------------------
+Run a clean avr-gcc 5.4.0 build. The decisive target is Program <= 61440 bytes.
+Data should remain near Pass 76 because Pass 77 adds no resident SRAM. The HUD
+horizontal phase/timing is cycle-balanced by construction, but real Uzebox video
+should still be checked for the expected centered 224x16 status strip.

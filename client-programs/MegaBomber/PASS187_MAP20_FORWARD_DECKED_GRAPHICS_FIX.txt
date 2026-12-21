@@ -1,0 +1,6 @@
+PASS187
+- Adds MAP20-local MysteryReset() forward declaration before LoadLevel(), fixing the static-after-implicit-declaration AVR error.
+- Corrects DECKED OUT source interpretation: metatile 0 is floor; metatiles 1..4 are the four animated hardblock frames.
+- Uses the supplied DECKED OUT strip as the authoritative compact tile source and removes the copied MAP0 floor/base graphics.
+- Animated hardblocks occupy the normal WALL range so generic collision, thrown-bomb collision and HURRY UP reuse existing wall behavior.
+- Restores all previous level-name X positions and appends DECKED OUT without shifting older names.

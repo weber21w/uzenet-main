@@ -1,0 +1,98 @@
+MegaBomber pass 227 - completion / late join / Four Score
+==========================================================
+
+Goal
+----
+Close the remaining functional gaps found in the pass225 completeness audit
+before shifting development effort to UzeSpy.  This pass deliberately does not
+add new arena gameplay features.
+
+UzeNet late join
+----------------
+* Random online play may start with one human plus three deterministic bots.
+* A client may connect to that public MegaBomber RSVP while a match is running.
+* Room can reserve bot/open seats for that device without changing the running
+  network_mask.  The joining client sees local_mask bits that are not yet in
+  network_mask and remains on a WAITING FOR SYNC screen.
+* Current players keep exactly the same fixed FRAME_DATA shape and membership
+  for the entire round/match.
+* At MegaBomber's legal post-match SYNC + ALLOW_JOIN barrier, Room admits the
+  pending seats and advances STATE.  MegaBomber detects the new seats by
+  comparing the old/new network masks; there is no asynchronous join event in
+  gameplay.
+* Newly admitted clients never consume STATE from the old simulation.
+* A client that joins while everyone is already in setup is also detected on
+  the next authoritative setup STATE, so the join popup is not limited to the
+  post-match barrier instant.
+
+Join notification
+-----------------
+* After a sync STATE adds one or more network seats, every client requests the
+  bounded registered name only for those new seats.
+* It shows:
+
+      PLAYERNAME
+      JOINED
+      AS P3
+
+  (one popup per newly admitted seat), then returns to the normal setup flow.
+* Names are normalized only for MegaBomber's compact uppercase font; the server
+  account/display name is not modified.
+* PLAYER_NAME remains opt-in and is never parsed during FRAME_DATA gameplay.
+
+Authoritative online setup
+--------------------------
+* The console owning the lowest current network seat is setup/map authority.
+* Non-authority clients show WAITING FOR HOST / SELECTING RULES, send READY,
+  consume the authoritative STATE, and launch the exact agreed map directly.
+* This removes misleading independently-editable setup/map screens and avoids
+  last-writer timing races.
+* Multi-local consoles are authoritative whenever one of their local seats owns
+  the lowest network bit.
+
+Four-player local / couch-online input
+--------------------------------------
+* Added the historical MegaBomber NES Four Score path.
+* The reader clocks 24 bits on both Uzebox controller ports every poll.
+* Four Score is auto-detected by the $10/$20 signatures:
+    port 1: P1, P3, $10
+    port 2: P2, P4, $20
+* With ordinary SNES pads the first 16 bits remain compatible and P3/P4 are 0.
+* Only MegaBomber's eight used controls are retained in mb_hwpad[4], matching
+  the 8-bit UzeNet pad representation.  NES Select maps to MegaBomber X so ATOP
+  FUNGUS hop remains available.
+* UzeNet LOCAL PLAYERS now offers 1..2 with ordinary pads and 1..4 when Four
+  Score is detected.
+* PAD_DATA and FRAME_DATA remain fixed P1/P2/P3/P4 records regardless of how
+  many local players a certificate owns.
+
+RAM discipline
+--------------
+* Four compact physical-pad bytes were added for Four Score input.
+* One byte uzenet_join_mask is retained until the post-sync popup.
+* No gameplay FIFO/history was added.
+* A separate pending flag was intentionally removed; pending is derived from
+  local_mask & ~network_mask.
+* A separate non-host map-ready flag was also removed; non-host setup launches
+  the authoritative map directly.
+* Exact final .data/.bss and flash size still require avr-gcc/avr-size on the
+  normal Uzebox build host.
+
+Validator cleanup
+-----------------
+* Historical pass220/pass221/pass223/pass225 UzeNet validators were changed to
+  validate their surviving protocol invariants instead of obsolete exact packet
+  names/counts.
+* Added tools/validate_pass227_completion_latejoin_fourscore.py.
+* All map-specific validators pass.
+* Recent stun/kick, arena fixes, round-win audio, RING OF FIRE, moving-bomb
+  alignment and temporal-danger validators pass.
+* MAP0 and MAP2 ADPCM4 make command graphs resolve with make -n.
+
+Server pairing
+--------------
+Use the matching uzenet-master pass227 server.  Its running public MegaBomber
+RSVP path reserves pending seats without altering tcp_network_mask, admits them
+only after ALLOW_JOIN, keeps ARMED/UzeSpy RSVPs protected from unrelated random
+joins, and treats the lowest currently connected network seat as descriptor
+/setup authority.

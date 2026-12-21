@@ -1,0 +1,34 @@
+MegaLemmings Pass 96: packed triggered-gadget record decoder
+
+ROM: default/MEGALEMM.uze
+SHA256: 8ca53b70061a70f1d1e0c5c1f06b9310842240ba2c53452f6e450386e135740a
+Application flash: 60,676 / 61,440 bytes (.text 60,644 + .data 32).
+Static SRAM including network storage: 3,885 / 4,096 bytes, unchanged.
+
+World_ReadOccurrence replaces the AVR C record reader. It validates output,
+version and index before SPI, reads five packed bytes into the seven-byte
+output, then expands fields using byte shifts. Existing timed SPI remains
+the only bus access; interrupts remain enabled. The original host C reader
+and its read counter remain unchanged. Compile-time checks guard record size
+and gadget bank/address.
+
+The old linked C entry allocates five locals and saves eight registers.
+The assembly entry has no locals and saves two registers: 11 fewer bytes
+of own stack. Focused model maximum is four bytes including nested SPI call
+return, excluding SPI internals and the entry return address. This does not
+establish a new whole-game runtime stack minimum.
+
+Decoder code shrinks from 212 to 156 bytes. Whole-ROM flash increases 156
+bytes: alignment padding before the audio waveform table absorbs the C-code
+saving, while the new assembly section follows that table. This is a
+deliberate stack-for-flash tradeoff, leaving 764 application flash bytes.
+
+Forced AVR GCC 7.3 build passes. Linked-instruction focused tests pass 5,377
+cases: all byte values in each packed lane, mixed bit backgrounds, metadata,
+header counts and versions, index boundaries, null output, address wrapping,
+kind rejection, complete output memory, exact SPI traffic, ABI preservation
+and zero-register restoration. Report: default/assembly-validation/occurrence.json.
+
+No full-game, host-suite, network match, or runtime stack checkpoint was run
+for this pass. Last completed full-game checkpoint remains Pass 93; plan the
+next after Pass 97, following the requested batched cadence. Not republished.

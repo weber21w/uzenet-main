@@ -1,0 +1,12 @@
+MegaBomber pass 178 - preview title blank + eight-space seesaw throws + wrapped bombs
+
+- Level select blanks the complete stage-name row before PreviewLoad() overwrites ram_tiles[].
+  EX uses PreviewLoad()'s existing VSync boundary; MIDI waits one frame explicitly.
+- SEESAW/CLANK seesaw launches now travel 8 gameplay metatiles (16 renderer tiles).
+- Airborne bomb_offset now stores remaining pixel distance instead of an absolute destination.
+  This uses the same byte as before, adds no SRAM, keeps the existing arc midpoint byte, and
+  allows original-style edge wrapping without reflection or a seesaw-only state machine.
+- Horizontal wraps over the 240-pixel playfield width. Vertical wraps over the 176-pixel
+  11-metatile arena only, so a thrown bomb never wraps into the HUD.
+- Solid landing still invokes the existing 1-metatile bounce, and the live fuse continues
+  unchanged while airborne.

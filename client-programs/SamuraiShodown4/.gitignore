@@ -1,0 +1,22 @@
+# Generated assets, captures and ROM images stay local.
+/build/
+/assets/arcade-rom/
+/snap/
+__pycache__/
+*.pyc
+*.uze
+*.UZE
+*.zip
+*.dll
+*.bin
+*.pkl
+/default/cuzebox
+/default/cheats/
+/default/video/
+/default/savestates/
+/default/profiles/
+/assets/music/
+/tools/vendor/
+*.sfc
+*.wav
+*.flac

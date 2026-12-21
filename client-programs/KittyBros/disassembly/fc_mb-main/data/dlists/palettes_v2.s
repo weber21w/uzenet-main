@@ -1,0 +1,75 @@
+.include	"sys/ppu.i"
+.include	"sys/palette.i"
+
+.include	"const.i"
+
+; ----------------------------------------------------------------------
+	.export	dlist_palette_title
+dlist_palette_title:
+	.dbyt	PPU_VRAM_COLOR
+	.byte	(:++)-(:+)
+	: .byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_CYAN2, PPU_COLOR_BLUE1
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_YGREEN2, PPU_COLOR_YGREEN0
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_ORANGE2, PPU_COLOR_YELLOW1
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_RED2, PPU_COLOR_RED0
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_RED1, PPU_COLOR_RED3, PPU_COLOR_BLUE1
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_ORANGE2, PPU_COLOR_GREEN1
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3 ,PPU_COLOR_ORANGE2, PPU_COLOR_RED1
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_AZURE3, PPU_COLOR_BLUE2
+	:
+
+	.byte	NMI_LIST_END
+
+	.export	dlist_palette_game
+dlist_palette_game:
+	.dbyt	PPU_VRAM_COLOR
+	.byte	(:++)-(:+)
+	: .byte	PPU_COLOR_EMPTY, PPU_COLOR_RED1, PPU_COLOR_RED1, PPU_COLOR_RED1
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_ORANGE2, PPU_COLOR_ORANGE2, PPU_COLOR_ORANGE2
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_CYAN2, PPU_COLOR_BLUE1
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_YGREEN2, PPU_COLOR_YGREEN1
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_ROSE3 ,PPU_COLOR_ROSE3, PPU_COLOR_ROSE3
+.if	!.defined(CLS)
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_ORANGE2, PPU_COLOR_GREEN1
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_ORANGE2, PPU_COLOR_RED1
+	.byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY3, PPU_COLOR_AZURE3, PPU_COLOR_BLUE2
+.endif	; CLS
+	:
+
+	.byte	NMI_LIST_END
+
+	.export	dlist_palette_v2_a
+dlist_palette_v2_a:
+	.dbyt	PPU_VRAM_COLOR+8
+	.byte	(:++)-(:+)
+	: .byte	PPU_COLOR_EMPTY, PPU_COLOR_EMPTY, PPU_COLOR_EMPTY, PPU_COLOR_EMPTY
+	:
+
+	.byte	NMI_LIST_END
+
+	.export	dlist_palette_v2_b
+dlist_palette_v2_b:
+	.dbyt	PPU_VRAM_COLOR+8
+	.byte	(:++)-(:+)
+	: .byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY0, PPU_COLOR_ORANGE0, PPU_COLOR_EMPTY
+	:
+
+	.byte	NMI_LIST_END
+
+	.export	dlist_palette_v2_c
+dlist_palette_v2_c:
+	.dbyt	PPU_VRAM_COLOR+8
+	.byte	(:++)-(:+)
+	: .byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY1, PPU_COLOR_YELLOW0, PPU_COLOR_ORANGE0
+	:
+
+	.byte	NMI_LIST_END
+
+	.export	dlist_palette_v2_d
+dlist_palette_v2_d:
+	.dbyt	PPU_VRAM_COLOR+8
+	.byte	(:++)-(:+)
+	: .byte	PPU_COLOR_EMPTY, PPU_COLOR_GREY2, PPU_COLOR_YELLOW1, PPU_COLOR_YELLOW0
+	:
+
+	.byte	NMI_LIST_END

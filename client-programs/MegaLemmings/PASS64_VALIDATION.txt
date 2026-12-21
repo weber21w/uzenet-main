@@ -1,0 +1,99 @@
+MegaLemmings Pass 64 - fresh Faller phase / solution-proof compatibility
+=======================================================================
+
+Verified proof baseline
+-----------------------
+- Embedded WATCH proofs: 39 (Pass 63: 38)
+- Newly verified level: 408, "Bumpy Humps"
+- Source replay offset: -56
+- Result: 60/60 saved, required 59
+- Replay events:
+    318 ASSIGN_LEFT=BASHER 30
+    496 ASSIGN_LEFT=PLATFORMER 59
+    548 ASSIGN_LEFT=PLATFORMER 59
+    704 ASSIGN_RIGHT=MINER 36
+- UZRS payload: 1200 bytes
+- Largest proof stream: 108/808 bytes
+
+Pass 64 retained physics change
+-------------------------------
+Walker -> Faller now starts a fresh Faller animation phase (frame 0).
+
+Previously startFalling() inherited the Walker's packed 2-bit animation frame.
+That frame is semantically unrelated to the new Faller job, but the landing
+logic uses Faller.frame to choose immediate Walker vs Lander timing.  If a
+Walker happened to leave a ledge on frame 2 or 3, Mega could therefore invent
+extra/shortened landing animation purely from the old Walker phase.
+
+Current Lix constructs a fresh Faller job when walking begins a true fall, so
+its Faller frame begins independently.  The Pass 64 host regression walks a
+frame-3 Walker off a synthetic ledge and requires the resulting Faller frame
+to be 0.
+
+Bumpy Humps result
+------------------
+This fixes the previously isolated one-tick Miner-origin error without changing
+the replay.  Lemming 36 had been one resident pixel too far right when the
+final Miner was assigned.  Its first divergence was a later Walker->Faller
+transition: inherited Walker frame 3 shortened the landing phase by one phyu.
+With a fresh frame-0 Faller, the replay reaches the intended Miner origin and
+saves all 60 lix.
+
+Existing-proof recalibration
+----------------------------
+One old WATCH stream, level 287 "Lix on the Cliff", had been calibrated around
+the inherited-frame bug.  The corrected short-drop behavior makes its Basher
+reach the assignment point earlier.  Only that Basher event is adjusted:
+
+    resident tick 596 -> 592
+
+The corrected proof result is 40/40 saved, 0 dead.  The adjustment is recorded
+in tools/MegaLemmings_pass64_proof_adjustments.json and can be applied with
+tools/patch_solution_events.py.
+
+Regression/performance validation
+---------------------------------
+./host/run_tests.sh: PASS
+- All 39 WATCH proofs played to completion.
+- Pass 64 Walker->Faller fresh-frame regression passes.
+- 60 fallers: 32 solid-tile reads.
+- Platformer: 5 solid-tile reads through tick 9; 9 through tick 26.
+- LemState remains 10 bytes.
+- 469 solo levels remain present.
+- Zero gameplay SD reads remains enforced by the host suite.
+
+python3 tools/verify_solution_pack.py default/MEGALEMM.DAT: PASS
+- UZRS v1: 39 WATCH levels, payload 1200 bytes, max 108/808.
+
+Remaining diagnostic proofs
+---------------------------
+- Things can only get Batter (111): best remains 6/10.
+- Safety Nets (168): raw translated replay best is 7/16 after the corrected
+  Faller phase (Pass 63 best was 8/16).  Event-isolation shows the second
+  Platformer dominates the remaining mismatch: moving only that assignment
+  about 32 ticks earlier reaches 12/16; combining a later third Platformer
+  reaches 14/16.  This points to Platformer/path cadence as the next target.
+- Donkey Maneuver (45): broader sweep confirms best 6 saved; no Pass 64 loss.
+- Circular Saw Conundrum (53): best remains 1 saved.
+
+Rejected / not retained during Pass 64
+--------------------------------------
+- Hatch-only Faller phase proxies: could make Bumpy pass but broke existing
+  proofs and aliased source frame 4 into the packed 2-bit frame incorrectly.
+- Semantic steady-Faller marker experiments: over-broad and broke existing
+  proof paths.
+- Multi-hatch-only phase adjustment: broke a verified multi-hatch proof and did
+  not isolate the real Bumpy divergence.
+- Source-pixel Miner anti-shock carry: all 38 prior proofs passed but Bumpy did
+  not improve, so it was reverted.
+- Platformer assignment first-frame advance: source-like in isolation but gave
+  no diagnostic compatibility gain and violated the existing collision-probe
+  budget test, so it was not retained in this pass.
+
+AVR build note
+--------------
+The standalone archive does not contain the Uzebox kernel tree required by
+`default/Makefile`.  Running make here stops at the intentional verify-tree
+check ("place MegaLemmings under uzebox/demos/").  Host validation is complete;
+run the AVR build after placing this directory under the normal uzebox/demos/
+tree.

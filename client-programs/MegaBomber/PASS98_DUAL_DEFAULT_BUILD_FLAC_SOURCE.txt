@@ -1,0 +1,26 @@
+MegaBomber pass 98 - dual default release build + canonical FLAC ADPCM sources
+
+Build behavior
+- Plain `make` now builds both final release images, sequentially:
+    MGABMBER.UZE  MIDI edition
+    MGABMBEX.UZE  2-bit ADPCM edition
+- The two editions intentionally build sequentially because they reuse the same
+  MBMAP0.UZE..MBMAP14.UZE and object filenames with different compile options.
+  This avoids a parallel-build race if the caller uses `make -j`.
+- `make release` and `make release-adpcm` remain available for building only one
+  edition.
+
+ADPCM source policy
+- The existing FLAC soundtrack files remain the canonical editable/source
+  assets. No checked-in .raw files are required.
+- tools/build_adpcm_music.py uses ffmpeg to decode each FLAC directly to a
+  temporary unsigned 8-bit mono 15,720 Hz stream, then encodes that stream as
+  2-bit Precedent Scaling ADPCM. The temporary raw file is discarded.
+- Supplying persistent .raw files would only duplicate derived data and creates
+  a risk of stale FLAC/raw pairs, so the build intentionally does not require
+  them.
+
+Correction
+- PREGAME now uses `05 Ready for Battle.flac`, matching MegaBomber's established
+  pre-match cue and the existing MIDI music-flow notes. Pass97 had accidentally
+  mapped this role to `17 Get Ready!.flac`.

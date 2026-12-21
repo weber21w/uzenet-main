@@ -1,0 +1,6 @@
+const {chromium}=require('playwright'),fs=require('fs');
+(async()=>{let b=await chromium.launch({channel:'msedge',headless:true});try{let p=await b.newPage();await p.goto('https://uzenet.us/try/');await p.waitForFunction(()=>Module.ready);await p.locator('#rom').setInputFiles('default/MOLEMANI.UZE');await p.waitForTimeout(5000);console.log(await p.evaluate(()=>({files:Module.FS.readdir('/user'),hooks:Object.keys(Module).filter(k=>/input|pad|controller|key|sram/.test(k))})));
+let sym={};for(let l of fs.readFileSync('default/spi/MoleMania.sym','utf8').split('\n')){let v=l.trim().split(/\s+/);if(v.length===3)sym[v[2].replace(/\.lto_priv\.\d+$/,'')]=parseInt(v[0],16)&4095;}
+await p.evaluate(s=>{window.s=s;window.ev=[];document.addEventListener('keydown',e=>ev.push({key:e.key,code:e.code,target:e.target.id}));},sym);
+for(let k of ['ArrowDown','Enter','s']){await p.locator('canvas').click();await p.keyboard.down(k);await p.waitForTimeout(1200);console.log(k,await p.evaluate(()=>({ev,vals:Object.fromEntries(['joypad1_status_lo','joypad1_status_hi','joypad2_status_lo','joypad2_status_hi','mode_select_choice','screen','live_frames','live_updates','live_busy','live_enabled'].map(k=>[k,[Module._web_read_sram(s[k]),Module._web_read_sram(s[k]+1)]]))})));await p.keyboard.up(k);await p.waitForTimeout(500);}
+}catch(e){console.error(e);}finally{await b.close();}})();

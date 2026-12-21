@@ -1,0 +1,45 @@
+MegaBomber pass288 - remove gameplay timer row for CPU/flash headroom
+=================================================================
+
+The in-game 8-pixel timer HUD is removed. roundtime itself remains unchanged for
+round expiry, HURRY UP logic, blitz rules and AI danger timing.
+
+VIDEO
+-----
+- SCREEN_TILES_V: 23 -> 22 (184 -> 176 rendered scanlines)
+- VRAM_TILES_V remains 23. Row 0 is retained as off-screen scratch/menu VRAM.
+- In gameplay (guistate==0) Mode3 starts scanout at VRAM row 1, preserving every
+  existing arena/player/map Y coordinate and all 16x24 bomber alignment.
+- GUI screens still start at VRAM row 0. The active Battle Setup frame moved
+  from y=2 to y=1 so its bottom border remains visible on the 22-row scanout.
+- FIRST_RENDER_LINE is 55 to keep the shorter raster approximately centered.
+- ProcessSprites and foreground-occlusion lookup add the same one-row gameplay
+  VRAM bias so sprite composition/restoration still targets the scanned arena.
+
+The non-scrolling Mode3 pointer selection is constant-cycle for GUI/gameplay.
+The pre-render wait loop was shortened by one 21-cycle iteration and padded so
+the original first-line phase is preserved despite the new 7-cycle selector.
+
+FLASH
+-----
+The editable leveltiles.png files still retain their historical numeral cells,
+but generated MapTiles[] strips them after regeneration:
+- 11 timer glyphs: digits 0..9 + ':' = 704 bytes
+- 1 dedicated black/status-space tile = 64 bytes
+- total: 12 tiles / 768 bytes recovered in every map ROM
+
+Powerup and special tile IDs are shifted down through tileoffsets.inc formulas.
+Post-special Tree/Sandman/SeeSaw banks now begin directly at SPECIAL_END+1.
+
+GHOSTS
+------
+Top-edge ghost bombers now emit only the lower 8-pixel half (2 sprite entries)
+instead of all four quadrants. Bottom ghosts use SCREEN_TILES_V for their visible
+edge, so they remain on the new 176-line raster.
+
+CPU BUDGET
+----------
+Eight fewer NTSC scanlines is about 14.6K raw AVR clocks/frame at 28.63636 MHz
+(roughly 1,820 clocks/scanline). Usable game-side headroom will be somewhat less
+because HSYNC/audio service remains, but this is the intended large margin for
+AI, foreground work, and UART bursts.

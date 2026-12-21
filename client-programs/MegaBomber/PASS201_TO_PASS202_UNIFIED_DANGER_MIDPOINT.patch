@@ -1,0 +1,179 @@
+--- /tmp/bot201.h	2026-09-22 02:43:48.940256644 +0000
++++ bot.h	2026-09-22 02:43:49.415412782 +0000
+@@ -21,13 +21,13 @@
+  *     normal and urgent rebuild work is capped at one bomb ray per frame, while
+  *     newly placed/stopped bombs are queued and rewind the inactive rebuild if
+  *     its slot/ray had already been passed;
+- *   - self-bomb escape becomes a committed zero-RAM substate: planner bytes
+- *     temporarily retain the planted bomb origin until the bot has turned off
+- *     both blast axes and the source bomb/fire is gone;
++ *   - newly placed/stopped bombs enter the shared danger field over four fixed
++ *     one-ray ticks; the normal planner handles escape from those hazards too;
++ *     no separate self-bomb movement state exists;
+  *   - per-bot persistent work is state + best score + planned origin + one
+  *     packed auxiliary byte; READY shares the upper nibble of bot_mask.
+  *
+- * See PASS196_FIXED_BUDGET_CPU_AI.txt for the merge/architecture notes.
++ * See PASS202_UNIFIED_DANGER_MIDPOINT_FIX.txt for the merge/architecture notes.
+  */
+ 
+ #define BOT_DIR_UP       0
+@@ -59,7 +59,6 @@
+  * no-target sentinel because a CPU can never legitimately target itself. */
+ #define BOT_AUX_GLOVE_MASK       0x07
+ #define BOT_AUX_GLOVE_NONE       0x04
+-#define BOT_AUX_ESCAPE_LOCK      0x05 /* runtime self-bomb escape; reuses glove field */
+ #define BOT_AUX_BOMBS_SHIFT      3
+ #define BOT_AUX_BOMBS_MASK       0x38
+ #define BOT_AUX_TARGET_SHIFT     6
+@@ -159,21 +158,6 @@
+ 
+ static void BotResetPlanner(u8 p);
+ 
+-static inline bool BotBombEscapeActive(u8 p){
+-   return BotGloveDir(p)==BOT_AUX_ESCAPE_LOCK;
+-}
+-
+-/* Once a bot commits a bomb, planner storage is idle until that bomb/fire is
+- * gone. Reuse bot_origin[] for the bomb logical X and bot_best[] for logical Y.
+- * This keeps the escape lock at zero additional SRAM. */
+-static inline void BotBeginBombEscape(u8 p,u8 bx,u8 by,u8 dir){
+-   BotClearReady(p);
+-   bot_origin[p]=bx;
+-   bot_best[p]=(int8_t)by;
+-   bot_state[p]=(u8)(dir&BOT_STATE_DIR_MASK);
+-   bot_plan_aux[p]=(u8)((bot_plan_aux[p]&BOT_AUX_TARGET_MASK)|BOT_AUX_ESCAPE_LOCK);
+-}
+-
+ static inline u8 BotPlanBombCount(u8 p){
+    return (u8)((bot_plan_aux[p]&BOT_AUX_BOMBS_MASK)>>BOT_AUX_BOMBS_SHIFT);
+ }
+@@ -300,79 +284,6 @@
+    return 255;
+ }
+ 
+-/* Self-bomb escape intentionally ignores the asynchronous danger bitmap: the
+- * bot already knows the exact bomb it just planted, and waiting for all four
+- * rays is what previously stranded it one cell away. Only terrain/fire and
+- * the active Blitz drop cell matter while making the mandatory corner turn. */
+-static inline bool BotEscapeCellOpen(u8 cx,u8 cy){
+-   u8 t;
+-   if(!BotFieldValid(cx,cy)) return false;
+-   if(BotFieldIndex(cx,cy)==BotDropIndex()) return false;
+-   t=BotTile(cx,cy);
+-   return !IsSolid(t) && !IsFire(t);
+-}
+-
+-static inline bool BotEscapeThreatAt(u8 bx,u8 by){
+-   u8 t=BotTile(bx,by);
+-   return IsBomb(t) || IsFire(t);
+-}
+-
+-/* Drive an already-committed self-bomb escape at true 16x16 boundaries.
+- * - while still on the bomb axis, force the first legal perpendicular turn;
+- * - once off both row and column, stop and wait there until the bomb/fire is
+- *   gone, so ordinary pursuit cannot immediately walk back into the blast.
+- * The initial direction is retained in bot_state[] and all other planner state
+- * remains free; no route search or bomb-array scan occurs here. */
+-static inline __attribute__((always_inline)) void BotBombEscapeBoundary(u8 p,u8 cx,u8 cy){
+-   u8 bx=bot_origin[p],by=(u8)bot_best[p];
+-   u8 nx,ny,dir=BotStateDir(p);
+-
+-   if(!BotFieldValid(bx,by) || !BotEscapeThreatAt(bx,by)){
+-      padstate[p]=0;
+-      BotResetPlanner(p);
+-      return;
+-   }
+-
+-   /* Fully around the corner: hold the safe cell until the source bomb/fire
+-    * disappears. This deliberately favors survival over continuous motion. */
+-   if(cx!=bx && cy!=by){
+-      padstate[p]=0;
+-      return;
+-   }
+-
+-   /* On the bomb cell itself, keep the planner-proven first escape direction
+-    * if it is still legal. Dynamic stages may invalidate it, so fall through
+-    * to the fixed four-direction rescue order if necessary. */
+-   if(cx==bx && cy==by && BotStep(cx,cy,dir,&nx,&ny) && BotEscapeCellOpen(nx,ny)){
+-      padstate[p]=BotDirButton(dir);
+-      return;
+-   }
+-
+-   /* One or more cells along a blast axis: the next move must leave that axis.
+-    * Player parity breaks ties without RNG or persistent state. */
+-   if(cy==by){
+-      u8 a=(p&1)?BOT_DIR_DOWN:BOT_DIR_UP;
+-      u8 b=(p&1)?BOT_DIR_UP:BOT_DIR_DOWN;
+-      if(BotStep(cx,cy,a,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(a); return; }
+-      if(BotStep(cx,cy,b,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(b); return; }
+-   }else if(cx==bx){
+-      u8 a=(p&1)?BOT_DIR_RIGHT:BOT_DIR_LEFT;
+-      u8 b=(p&1)?BOT_DIR_LEFT:BOT_DIR_RIGHT;
+-      if(BotStep(cx,cy,a,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(a); return; }
+-      if(BotStep(cx,cy,b,&nx,&ny) && BotEscapeCellOpen(nx,ny)){ padstate[p]=BotDirButton(b); return; }
+-   }
+-
+-   /* Defensive fallback for a dynamic obstruction: continue away from the
+-    * bomb along the current axis rather than reversing toward it. */
+-   if(cx!=bx){ dir=(cx>bx)?BOT_DIR_RIGHT:BOT_DIR_LEFT; }
+-   else if(cy!=by){ dir=(cy>by)?BOT_DIR_DOWN:BOT_DIR_UP; }
+-   if(BotStep(cx,cy,dir,&nx,&ny) && BotEscapeCellOpen(nx,ny)){
+-      padstate[p]=BotDirButton(dir);
+-      return;
+-   }
+-   padstate[p]=0;
+-}
+-
+ /* Generic cell query used by low-frequency service/boundary code. */
+ static inline u8 BotCellFlags(u8 cx,u8 cy){
+    u8 t,flags=BOT_CELL_WALKABLE;
+@@ -1022,14 +933,13 @@
+     * the bot exactly eight pixels from logical alignment.  This check must
+     * therefore precede the danger-update gate below. */
+    here=BotIndexFromMap(player_x[p],player_y[p]);
+-   if(here==255) return; /* halfway through a 16x16 logical cell: keep going */
+-
+-   /* A self-bomb escape is stronger than the global danger-update gate.  It
+-    * must be able to make the perpendicular second move while the newly planted
+-    * bomb's remaining rays are still being inserted. */
+-   if(BotBombEscapeActive(p)){
+-      BotBombEscapeBoundary(p,(u8)((player_x[p]-ARENA_START_X)>>1),
+-                              (u8)((player_y[p]-ARENA_START_Y)>>1));
++   if(here==255){
++      /* Exactly one 8-pixel tile into a 16x16 logical crossing is not a
++       * decision boundary. Keep (or reconstruct) the direction retained by
++       * player_state[]. Pass 201 let BotService() clear padstate here; Input()
++       * then had no way to re-arm MOVE and the CPU was stranded forever. */
++      if(player_state[p]&(UP|DOWN|LEFT|RIGHT))
++         padstate[p]=BotDirButton(BotFacingDir(player_state[p]));
+       return;
+    }
+ 
+@@ -1086,9 +996,10 @@
+             dir=BotStateEscapeDir(p);
+             out=(u16)(BotDirButton(dir)|BTN_A);
+             padstate[p]=out;
+-            /* Do not discard the fact that this bot just created the hazard.
+-             * Lock the complete L-shaped retreat until its bomb/fire is gone. */
+-            BotBeginBombEscape(p,pcx,pcy,dir);
++            /* Escape remains ordinary tactical planning. PlaceBomb() queues
++             * this bomb into the shared danger field after Input() consumes the
++             * A pulse; its rays are inserted/refreshed by the fixed scheduler. */
++            BotResetPlanner(p);
+             return;
+          }
+          out=BotDirButton(dir);
+@@ -1113,7 +1024,11 @@
+ 
+    if(!BotIsCpu(p) || player_state[p]==DYING || player_x[p]==255) return;
+    if(player_attrb2[p]&GHOST){ BotGhostTick(p); return; }
+-   if(BotBombEscapeActive(p)) return; /* boundary driver owns committed escape */
++
++   /* Hard midpoint invariant: service may not plan, stop, or clear controller
++    * state while x/y are on the intervening 8-pixel tile. BoundaryApply() owns
++    * that state and guarantees the current 16x16 crossing completes. */
++   if(!BotMapAligned(player_x[p],player_y[p])) return;
+ 
+    /* Power Glove is a tiny scheduled state machine stored in bot_origin[].
+     * The pickup itself is confirmed by the existing animation, avoiding an

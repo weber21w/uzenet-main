@@ -1,0 +1,78 @@
+MegaLemmings Pass 57 - Lix-scaled skill physics audit
+=====================================================
+
+Core scaling rule
+-----------------
+Lix gameplay runs at 15 physics updates (phyus) per second. MegaLemmings also
+runs gameplay at 15 Hz. Timing therefore stays in Lix phyus; source distances
+and masks are reduced to the resident 1/2 coordinate scale. Passes 55/56 used
+an incorrect 60-Hz-physics premise and are superseded by this pass.
+
+Implemented skill behavior
+--------------------------
+Walker       : half-scale step-up ceiling 6 px; step-down 3 px.
+Runner       : two Walker cycles/phyu only while the first cycle did not turn.
+Faller       : source speed 4..8 carried with 1-bit half-pixel remainder;
+               first five resident moves are 2,2,3,4,4 px. Safe fall = 63.
+Floater      : opens after 30 resident fall pixels; source opening speed
+               6,6,2,0,0,2,4 becomes 3,3,1,0,0,1,2 resident px/phyu.
+Climber      : source onBecome frame 3, loop 4..12; frame 9/10/11 movement
+               becomes 1/2/1 resident pixels. Ceiling probe is -8 px.
+Blocker      : directional force field |dx|<7, -4<dy<8 at resident scale;
+               walkers moving away are not turned.
+Digger       : first stroke on source frame 16, then source 4..16 cadence;
+               exact 9-pixel half-scale tunnel, 2-row stroke, first upstroke.
+Basher       : source onBecome frame 2; swing frame 7; stop check frame 10;
+               five +1 resident moves on frames 11..15; 8x9 downsampled mask.
+Miner        : erase frame 2; movement frames 7,8,10,11; +4 X / +2 Y nominal
+               per cycle; exact 9x13 downsampled source deletion footprint.
+Builder      : source start frame 6; build frame 8; collision frame 12; move
+               frames 13/14. Brick 6x1, +2 X / -1 Y per brick, 12 bricks.
+               Reassignment queues another 12 bricks without phase reset.
+Platformer   : source first 0..25 cycle then 10..25 loop; long brick frame 2,
+               first rise/move frames 7/8, short brick frame 18, movement
+               frames 22..24. Reassignment queues another 12 bricks.
+Jumper       : normal launch 3,-4; Runner-Jumper 4,-6 resident px/phyu;
+               horizontal speed remains constant and gravity is +1 resident.
+Batter       : source frame-2 hit timing represented by 3-phyu windup; target
+               launch is 5,-6 resident px/phyu.
+Cuber        : 8x8 final cube; staged growth on source frames 2,3,4,5;
+               left-facing source alignment is balanced by +1 resident X.
+Bomber       : solo assignment explodes on the next simulation update; link
+               play keeps the 75-phyu / 5-second fuse.
+
+Deliberate approximations
+-------------------------
+* The 4-bit state field is fully occupied. Ascender, Lander, Stunner and
+  Shrugger are not separate persistent states; short transitions collapse to
+  existing Walker/Faller/Climber behavior.
+* Lix performs jobs in explicit per-phyu update-order classes. MegaLemmings
+  retains its compact slot-order physics loop; ordinary single-lix skill
+  geometry/timing matches, but rare simultaneous interactions can differ.
+* Builder/Platformer collision planning is reduced to low-resolution probes.
+* Miner anti-shock/future-ground bookkeeping and Basher half-pixel downward
+  accumulator are approximated with bounded resident-pixel ground following.
+* Steel-specific visual debris and some source mask 'ignore steel' semantics
+  are not reproduced. Steel itself remains indestructible.
+
+Regression coverage
+-------------------
+Host tests verify:
+* LemState remains 10 bytes.
+* Level 7 is Tribute to Sliding and supplies exactly two Builders.
+* Digger first-stroke frame/depth, Basher five movement frames, Miner four
+  movement frames, Builder frame/brick/slope/queue behavior.
+* Blocker range and no-turn-while-escaping behavior.
+* Runner, Climber frame cadence, Jumper and Runner-Jumper velocities.
+* Platformer first cycle, Batter velocity, staged Cuber growth.
+* Exact half-scale Faller cumulative movement and Floater opening sequence.
+* Solo immediate Bomber behavior.
+* All prior timer, hazard-animation, SPI/video arbitration, link, palette and
+  selector regressions.
+
+Pack verification
+-----------------
+UZLP v15: 469 solo + Invertislands; 1,880 streams decode.
+UZMU v1: 19 songs; 40,788 stream bytes.
+Pass 54 HUD: 99 tiles / 6,336 bytes.
+No data-pack rebuild is required for Pass 57.

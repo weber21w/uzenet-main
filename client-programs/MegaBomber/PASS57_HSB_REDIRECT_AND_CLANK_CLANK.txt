@@ -1,0 +1,50 @@
+MegaBomber pass 57 – HIDE SEEK BOOM redirect + CLANK CLANK
+==========================================================
+
+Implemented
+-----------
+- MAP8 / HIDE SEEK BOOM arrow redirect:
+  - kicked/moving bombs now sample the authored underlay after each tile step
+    and change travel direction to match U/D/L/R arrow cells.
+  - arrows remain part of the fixed authored MAP8 layout and restore correctly
+    after bomb/fire overlays clear.
+
+- MAP9 / CLANK CLANK added:
+  - selectable as the 10th map in level select.
+  - added PREVIEW9.DAT / preview9.png and MBMAP9.UZE wiring.
+  - reuses the mapped 48x16 seesaw overlay logic from MAP5.
+  - adds two extra hard-block animation frames sourced from the supplied tile
+    strip and animates authored wall cells by alternating between them.
+
+Asset / build plumbing
+----------------------
+- Extended compile-time include selectors, preview count, strings, and release
+  Makefile from MAP0..MAP8 to MAP0..MAP9.
+- Added data/graphics/map9/ and rebuild_graphics.py handling for the CLANK
+  CLANK strip layout: keep the shared 139 gameplay slots, use shared powerups,
+  and compile the trailing 8 source tiles as special animated-wall art.
+- rebuild_sprites.py / sprites.inc / frames.inc now handle MAP6..MAP9
+  special include selectors correctly.
+- Corrected map8/defines.inc to NUMSPECIALTILES=24 so SPECIAL_END matches the
+  authored HIDE SEEK BOOM special-tile bank.
+
+Validation
+----------
+- PNG-backed graphics regenerated successfully.
+- Validators pass for:
+  - check_graphics_sources
+  - validate_powerup_residency
+  - validate_video_mode_maps
+  - validate_map4_sandman
+  - validate_map5_seesaw
+  - validate_map6_trapdoor
+  - validate_map7_fungus
+  - validate_map8_hideseek
+  - validate_map9_clank
+
+Notes
+-----
+- CLANK CLANK currently has a fresh authored gameplay layout based on the new
+  theme/tiles plus the existing seesaw overlay behavior. If you want it to
+  match a specific original board layout, send that board reference next.
+- AVR compile not run in-container because avr-gcc is unavailable here.

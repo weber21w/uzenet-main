@@ -1,0 +1,103 @@
+MegaBomber PASS 214 - flash-wear-safe local setup return
+=========================================================
+
+Base
+----
+PASS 213 MAP0 frontend / child-ROM split.
+
+Goal
+----
+Keep the title/main menu out of child map ROMs, but avoid unnecessary AVR flash
+rewrite cycles after a match or when the player quits gameplay.
+
+PASS 214 changes
+----------------
+
+1. Child ROMs keep setup + map select, but still omit the title
+   - MainMenu() remains MAP0-only.
+   - SetupMenu(), MapSelectPregameJingle(), MapSelectLoad(), and MapSelectMenu()
+     are again compiled into MAP1..21.
+   - This intentionally gives back part of PASS 213's flash saving in exchange
+     for avoiding a child -> MAP0 reflash during ordinary post-match navigation.
+   - Exact AVR flash impact still requires avr-gcc measurement.
+
+2. QUIT returns locally to BATTLE SETUP
+   - InGameMenu() no longer chainloads MAP0 on QUIT.
+   - It fades to black, prepares MENU audio, starts the setup/menu music and sets
+     guistate=GSETUPMENU inside the already-running ROM.
+   - Therefore QUIT performs zero AVR flash erase/program cycles.
+
+3. Completed matches return locally to BATTLE SETUP
+   - VictoryMenu() no longer chainloads MAP0 when the match is complete.
+   - The score is cleared and GSETUPMENU is entered in the current ROM.
+   - Therefore normal repeated matches on the same map can run indefinitely
+     without rewriting AVR flash.
+
+4. Setup -> title is explicit on child ROMs
+   - B from SetupMenu() in MAP1..21 now displays:
+
+         RELOAD BASE ROM?
+              YES     NO
+
+   - NO is selected by default to protect against accidental writes.
+   - B cancels the prompt.
+   - A/START accepts the currently selected choice.
+   - YES performs the cache-preserving MAP0 chainload from PASS 213.
+   - NO/cancel redraws setup without losing the user's in-progress setup edits.
+
+5. MAP0 setup -> title remains direct
+   - If MAP0 is already resident, B from setup goes directly to its title.
+   - No warning is shown because no flash rewrite occurs in that case.
+
+6. No implicit child -> MAP0 rewrite
+   - Unexpected child GUI states now fall back to GSETUPMENU rather than
+     automatically chainloading MAP0.
+   - The only optional child -> MAP0 title reload is the explicit YES path in
+     the confirmation dialog.
+
+7. Map changes remain explicit/necessary rewrites
+   - Choosing the currently-loaded arena starts locally and performs no reflash.
+   - Choosing a different arena still chainloads that map ROM, because changing
+     the arena requires loading that ROM.
+   - Selecting MAP0 as the arena is a gameplay handoff, not a title reload.
+
+Resume/cache semantics
+----------------------
+MB_RESUME_TARGET_FRONTEND is retained. It is now used for the confirmed
+child-setup -> MAP0-title transition. MAP0 adopts the existing persistent
+asset/audio/FAT handoff and enters MainMenu() rather than gameplay.
+
+RAM / stack
+-----------
+No persistent SRAM was added. The confirmation dialog uses only local state.
+The existing AI/UART allocations are unchanged.
+
+Runtime checks
+--------------
+1. Cold boot MAP0 -> LOCAL -> setup -> MAP2 -> start.
+2. Pause MAP2 -> QUIT. It must return directly to BATTLE SETUP without a ROM
+   load/flash cycle.
+3. From that setup screen press B. It must show RELOAD BASE ROM? with NO selected.
+4. Press A immediately. It must cancel/no-reload and return to setup.
+5. Press B again, select YES, then A. It should chainload MAP0 and show the title.
+6. From MAP0 title -> LOCAL/setup, press B. It should return directly to title
+   without the reload prompt because MAP0 is already resident.
+7. Finish a complete match on MAP2. It must return directly to setup without
+   loading MAP0.
+8. From child setup -> map select, choose MAP2 again. It must start locally.
+9. From child setup -> map select, choose a different map. It should perform the
+   expected single map-ROM chainload.
+10. Repeat with MIDI, 2-bit ADPCM and 4-bit ADPCM builds.
+
+Measurement
+-----------
+Build MAP2 and compare to PASS 212 and PASS 213:
+
+  cd MegaBomber/default
+  make clean-build
+  make STACK_DIAG=1 ADPCM=1 ADPCM4=1 MAP=2 single
+  avr-nm -S --size-sort MegaBomber.elf | tail -n 80
+
+PASS 214 intentionally keeps more frontend code than PASS 213, so MAP2 will be
+larger than PASS 213. The important comparison is whether title-only removal
+still leaves enough headroom while satisfying the flash-endurance requirement.

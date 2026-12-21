@@ -1,0 +1,18 @@
+MegaLemmings Pass 14a validation
+==========================
+
+Hardware-regression fix relative to Pass 14:
+- REMOVED all per-frame hazard-animation SPI-RAM reads.
+- Returned level dependency format to UZLP v6 / Pass 13 data layout.
+- No row-major hazard-animation mask is loaded or accessed at runtime.
+- Kept hatch/exit animation because those are framebuffer-only overlays.
+
+Reason:
+Pass 14 World_AnimateHazardsViewport() performed one SpiRamReadInto() per
+visible bitmap row (64 SPI transactions/frame), after the normal viewport
+read. On the timing-sensitive full-frame video path this reduced foreground
+headroom and could interfere with scanout/copy timing, matching the observed
+slowdown and occasional bad horizontal lines on hardware.
+
+Expected runtime SPI traffic is therefore restored to Pass 13 for ordinary
+frame rendering.

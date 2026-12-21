@@ -1,0 +1,2 @@
+Inline mixer timing is the pass-5 known-good timing and is intentionally
+unchanged in pass 6. See PASS6_NOTES.txt for the current changes.

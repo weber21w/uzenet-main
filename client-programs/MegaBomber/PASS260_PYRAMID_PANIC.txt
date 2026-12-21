@@ -1,0 +1,68 @@
+MegaBomber pass260 - PYRAMID PANIC / MAP28
+
+MAP28 / PYRAMID PANIC
+---------------------
+* Added the 29th selectable arena (compile-time MAP=28), named PYRAMID PANIC.
+* data/graphics/map28/leveltiles.png is the user's corrected 16x632 source
+  byte-for-byte (SHA-256 8bbb77bf76abbae3967602c982638961f3028fc81d4d66e364ce053a2166bfa4).
+* The source contains floor, one intact block + seven dissolve frames, a compact
+  wall seed, the complete fire bank, bombs, numeral/alignment art, the no-bomb
+  tile, and six final 8x8 wall fragments.
+
+Original maze adaptation
+------------------------
+* The attached Bomberman '94 Coliseum/Pyramid playfield is 13x11 logical cells.
+* Its solid-maze / no-bomb topology is retained. MegaBomber's two extra columns
+  are inserted at mirrored boundaries. Only an existing horizontal wall run is
+  extended across an inserted cell; otherwise the inserted cell is floor.
+* Eight original no-bomb cells are retained.
+* Hard walls are assembled from ten reusable 8x8 source pieces. No ram_tiles[]
+  are reserved and the walls never need underlay restoration because they are
+  permanently solid.
+* One U+R corner in the capture used a visibly corrupted near-duplicate tile.
+  The cleaned source intentionally reuses the nearest authored quadrant instead
+  of restoring the discarded corruption.
+
+No-bomb tile
+------------
+* The stone-pattern no-bomb metatile is walkable and fire-passable.
+* Human and CPU players cannot plant a bomb while aligned to one of these cells.
+* Moving, thrown, carried and environmental bombs are otherwise allowed to pass
+  over / occupy it; cleanup restores the authored no-bomb tile beneath them.
+
+Falling bomb hazard
+-------------------
+* The stage has a 30-second grace period so players can dig out.
+* After that, one environmental bomb is scheduled every 3-7 seconds.
+* Placement uses at most 32 random probes and only chooses an empty floor or
+  no-bomb metatile; the selection scan also excludes existing players/bombs.
+* The chosen bomb is rendered falling straight down from the top of the screen.
+* On impact it enters the normal bomb array with the normal four-second fuse but
+  a fixed explosion range of exactly 1, even if it is subsequently kicked,
+  carried or thrown.
+* Environmental bombs never consume a player's bomb allowance and never award
+  kill credit.
+* CPU danger maps mark the falling destination urgent before impact, then use
+  the ordinary coherent bomb danger map after landing. This adds only one cell
+  stamp per frame while a stage bomb is airborne.
+
+Frontend / bundle
+-----------------
+* Expanded to 29 maps and 29 fixed 1536-byte preview slots.
+* Added preview28 / PREV28.DAT and PYRAMID PANIC stage-name metadata.
+* Common SPI asset image is now 55296 bytes and ends at 0xD7FF.
+* BootFS persistent FAT state moves from 0xD200 to 0xD800.
+* Cache layout IDs bump to 25 (ADPCM4) / 21 (other editions).
+
+Validation
+----------
+PASS tools/validate_pass260_pyramid_panic.py
+PASS tools/validate_map_png_sources.py
+PASS tools/validate_video_mode_maps.py
+PASS tools/check_graphics_sources.py
+PASS tools/validate_uze_bundle.py
+PASS make -n MAP=28 single
+PASS preview28: 3 unique 8x8 preview tiles, 396 bytes
+
+avr-gcc is not installed in this environment, so final AVR link/flash/RAM size
+must still be checked with the normal Uzebox toolchain.

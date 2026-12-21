@@ -1,0 +1,39 @@
+MegaBomber pass 69 - canonical wall/fire/bomb tile order
+========================================================
+
+Problem
+-------
+RING OF FIRE (MAP10) and ROAD CLOSED (MAP11) both retained one extra 16x16
+terminal soft-block/destruction frame ahead of the actual hardblock in their
+supplied source strips. The engine expects WALL_START=28, FIRE_START=32,
+BOMB_START=116 and numerals at 128..138. Compiling the source order directly
+shifted the real wall/fire/bomb/numeral art by four 8x8 tiles.
+
+Fix
+---
+- Physically canonicalized map10/leveltiles.png and map11/leveltiles.png.
+- MAP10 canonical order now uses:
+    0..27   floor + softblock sequence
+    28..31  real hardblock
+    32..115 fire frames
+    116..127 bomb frames
+    128..138 numeral bank
+    139..162 oil-ring special source bank
+  The supplied custom corner-fire art remains after the compiled bank as
+  retained source/reference art.
+- Removed the MAP10 source-splicing exception from rebuild_graphics.py; it now
+  uses the normal base_tiles/special_tiles path.
+- MAP11 uses the same canonical standard bank. Its road specials are rebuilt as
+  H,V,RB,LB,TR plus a synthesized TL corner mirrored from TR.
+- The untouched supplied strips remain in ring_of_fire_source.png and
+  road_closed_source.png.
+
+Validation
+----------
+- MAP10 and MAP11 validators now compare their canonical banks against the
+  preserved supplied source ranges so this +4 regression cannot recur.
+- All MAP0..MAP13 validators pass.
+- graphics regeneration/source checks pass.
+- Mode 3, preview budget, powerup residency, throw-fuse and bot-chain validators pass.
+- make -n MAP=10 single and MAP=11 single resolve successfully.
+- Actual AVR linking was not run because avr-gcc is unavailable in this environment.

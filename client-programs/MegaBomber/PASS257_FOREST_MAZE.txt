@@ -1,0 +1,82 @@
+MegaBomber pass257 - FOREST MAZE / MAP25
+=========================================
+
+Stage / source graphics
+-----------------------
+* Added MAP25 as the 26th selectable stage: FOREST MAZE.
+* map25/leveltiles.png is the exact 16x688 pixel-art strip assembled in-chat:
+    - the user's 16x640 FOREST source is unchanged;
+    - the final 48 pixels are twelve true 8x8 rock parts, packed 2 across x 6 rows;
+    - no scaling, interpolation, redraw, or image-generation output is used.
+* SHA-256: 419e035670196bf1319b937b929a8c27736961025d191045689a5e80ed42f0b9
+
+Bomberman '94 rock-maze adaptation
+----------------------------------
+* The user's 176x144 reference contains an exact 11x9 logical hard-rock
+  occupancy pattern. That interior pattern is preserved topologically.
+* MegaBomber's arena is 15x11. A clear one-cell outer ring supplies the four
+  corner starts, and the 11-wide interior is widened to 13 cells by inserting
+  two symmetric columns.
+* An inserted cell becomes rock only when it subdivides an existing horizontal
+  rock-to-rock edge. This lengthens existing runs rather than changing maze
+  connectivity or introducing new branches.
+* Final hard-rock occupancy (# = hard rock):
+      ...............
+      .#.####.#..###.
+      ........#......
+      .###..#.####.#.
+      .#.........#...
+      .#.#..#.#..#.#.
+      ...#.........#.
+      .#.####.#..###.
+      ......#........
+      .###..#.####.#.
+      ...............
+
+Rock graphics / flash efficiency
+--------------------------------
+* The source reference uses sixteen unique rock 8x8 parts.
+* Four are already the isolated hardblock's TL/TR/BL/BR tiles.
+* Only the twelve missing parts are appended to leveltiles.png.
+* rebuild_extra_maps.py packs the four existing + twelve appended parts as one
+  contiguous WALL_START..WALL_END range. No hardblock quadrant is duplicated.
+* A 32-byte packed PROGMEM shape table selects the four 8x8 quadrants from the
+  N/D/L/R neighbor mask during LoadLevel(). No ram_tiles[] are used.
+* The authored layout deliberately contains no T or 4-way rock junctions,
+  because those shapes were not present in the reference art.
+* Hard rocks are permanent collision. Bombs/fire/powerups never occupy their
+  cells, so MAP25 needs no hard-rock underlay/restore path.
+
+Soft-block animation
+--------------------
+* FOREST MAZE keeps all ten supplied flower dissolve frames.
+* EXPLODETIME is 30 ticks, so MAP25 maps the dissolve animation at exactly
+  3 ticks per frame: 10 x 3 = 30. No fractional cadence is required.
+* BLOCK_START contains the intact flower plus all ten 16x16 dissolve frames.
+
+Frontend / bundle
+-----------------
+* Added preview25.png / PREV25.DAT. The generated schematic preview uses only
+  three unique RAM tiles and shows the authored rock-maze topology.
+* Map/preview counts are now 26.
+* The 26-preview common SPI asset image ends exactly at 0xC600, so persistent
+  BootFS state moves from 0xC000 to 0xC600.
+* Cache layout IDs are bumped to 22 (ADPCM4) / 18 (other) to reject stale
+  25-map cache handoffs.
+
+Validation performed
+--------------------
+PASS tools/validate_pass257_forest_maze.py
+PASS tools/validate_map_png_sources.py
+PASS tools/validate_video_mode_maps.py
+PASS tools/validate_preview_budget.py
+PASS tools/check_graphics_sources.py
+PASS tools/validate_uze_bundle.py
+PASS tools/validate_pass256_pipe_panic.py after current-roster assertions
+PASS tools/validate_pass255_chocolate_warp.py after current-roster assertions
+PASS tools/validate_pass254_curveball.py after current-roster assertions
+PASS tools/validate_map8_fungus.py
+PASS make -n MAP=25 single
+
+The execution environment does not contain avr-gcc, so MAP25 still needs a real
+AVR link/size check in the normal Uzebox toolchain.

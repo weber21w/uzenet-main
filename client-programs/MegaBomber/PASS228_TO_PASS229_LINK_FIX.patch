@@ -1,0 +1,67 @@
+--- mb228_orig/input.h	2026-09-23 04:41:13.000000000 +0000
++++ mb229_fix/input.h	2026-09-23 07:29:23.231324529 +0000
+@@ -30,22 +30,27 @@
+    return (u8)((p&0xfcU) | ((p&1U)<<1) | ((p&2U)>>1));
+ }
+ 
++/* The kernel's Wait200ns() helper is private to uzeboxCore.c, so controller
++   code cannot call it as a C symbol. Keep the exact two-LPM delay locally;
++   this is the same delay sequence used by the bundled kernel joypad reader. */
++#define MB_WAIT_200NS() __asm__ __volatile__("lpm\n\tlpm\n\t")
++
+ void MbReadControllers(void){
+    u8 a0=0,a1=0,as=0,b0=0,b1=0,bs=0;
+    JOYPAD_OUT_PORT|=_BV(JOYPAD_LATCH_PIN);
+-   Wait200ns();
++   MB_WAIT_200NS();
+    JOYPAD_OUT_PORT&=~(_BV(JOYPAD_LATCH_PIN));
+ 
+    for(u8 i=0;i<24;i++){
+       JOYPAD_OUT_PORT&=~(_BV(JOYPAD_CLOCK_PIN));
+-      Wait200ns();
++      MB_WAIT_200NS();
+       u8 pa=(JOYPAD_IN_PORT&(1<<JOYPAD_DATA1_PIN))==0;
+       u8 pb=(JOYPAD_IN_PORT&(1<<JOYPAD_DATA2_PIN))==0;
+       if(i<8){ if(pa) a0|=(u8)(1u<<i); if(pb) b0|=(u8)(1u<<i); }
+       else if(i<16){ u8 bit=(u8)(1u<<(i-8)); if(pa) a1|=bit; if(pb) b1|=bit; }
+       else{ u8 bit=(u8)(1u<<(i-16)); if(pa) as|=bit; if(pb) bs|=bit; }
+       JOYPAD_OUT_PORT|=_BV(JOYPAD_CLOCK_PIN);
+-      Wait200ns();
++      MB_WAIT_200NS();
+    }
+ 
+    if(as==0x10U && bs==0x20U){
+@@ -59,6 +64,7 @@
+       mb_hwpad[2]=0; mb_hwpad[3]=0;
+    }
+ }
++#undef MB_WAIT_200NS
+ 
+ u8 MbReadPackedPad(u8 i){ return i<MAX_PLAYERS?mb_hwpad[i]:0; }
+ u16 MbReadJoypad(u8 i){
+--- mb228_orig/gui.h	2026-09-23 04:54:33.000000000 +0000
++++ mb229_fix/gui.h	2026-09-23 07:28:42.227164502 +0000
+@@ -136,6 +136,23 @@
+    FadeIn(1,false);
+    for(;;) WaitVsync(1);
+ }
++
++/* MAP0 can itself be the selected gameplay ROM. If an online MAP0 resume
++   loses Room state, EngineInit() must have a real recovery target just like
++   child maps do. Historically FatalLoadBaseRom() existed only in children,
++   which made MAP0 fail at link time once UzeNet resume calls were added. */
++void FatalLoadBaseRom(void){
++   SetTileTable(GuiTiles);
++   HideSprites(0,MAX_SPRITES);
++   FillScreen(BLANKT);
++   RamifyFont(0,32);
++   DrawMenu(4,8,21,6);
++   CompPrint(6,10,PSTR("UZENET RESUME ERROR"));
++   CompPrint(8,12,PSTR("RESET TO RETRY"));
++   WaitVsync(1);
++   FadeIn(1,false);
++   for(;;) WaitVsync(1);
++}
+ #else
+ /* Child ROMs deliberately contain no SD/FAT recovery or detailed error text.
+    A stale/missing persistent image is repaired only by loading the base ROM. */

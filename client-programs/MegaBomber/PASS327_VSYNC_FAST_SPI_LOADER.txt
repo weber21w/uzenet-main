@@ -1,0 +1,6 @@
+Pass 327
+- Loading image on/off cadence is now driven by UserPostVsyncCallback every actual frame (30 Hz visible cadence), independent of foreground copy burst duration.
+- Removed explicit WaitVsync between bulk load steps; video continues via interrupts while foreground BootFS copies.
+- Optimistic cold-load SD/FAT sector reads now run at AVR max hardware SPI F_CPU/2.
+- Existing end-region verification and error handling restart the bundle from the beginning using conservative F_CPU/8 wrappers if the fast path is unreliable.
+- SPI RAM side remains F_CPU/2 with its existing cycle-paced sequential writer.

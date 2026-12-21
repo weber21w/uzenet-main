@@ -1,0 +1,36 @@
+MegaLemmings source-replay probe (Pass 61)
+===========================================
+
+Purpose
+-------
+Test a Lix source proof directly against MegaLemmings physics without first
+embedding it into MEGALEMM.DAT.  This turns proof compatibility into a fast
+host regression target instead of a pack/rebuild/manual-WATCH cycle.
+
+Build
+-----
+  cd host
+  ./build_replay_probe.sh
+
+Run
+---
+  ./replay_probe LEVEL_INDEX TICK_OFFSET REPLAY_FILE [MAX_TICKS] [dump]
+
+Example (Pass 61's newly compatible One Direction proof):
+  ./replay_probe 37 -76 candidate_replays/37_onedirection.txt 8000
+
+Exit status 0 means the normal MegaLemmings physics reached GAME_WON.  The
+single-line report includes spawned/saved/dead counts and whether an assignment
+failed.  Add the literal final argument "dump" to print the remaining active
+LemState records for physics diagnosis.
+
+Replay timing
+-------------
+Lix replay ticks need a synchronization offset because the compact MegaLemmings
+level/spawn timeline does not start at the same source phyu.  Existing verified
+proofs cluster around -60, but the probe intentionally allows an arbitrary
+offset so a candidate can be searched before it is embedded.
+
+The files under candidate_replays/ are development extracts containing the
+source replay event lines needed by the probe.  They are not target assets and
+are never compiled into the AVR build.

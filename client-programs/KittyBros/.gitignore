@@ -1,0 +1,12 @@
+build/
+default/*.o
+default/*.d
+default/*.su
+default/*.elf
+default/*.hex
+default/*.eep
+default/*.lss
+default/*.map
+default/*.uze
+default/mode13-memory.json
+__pycache__/

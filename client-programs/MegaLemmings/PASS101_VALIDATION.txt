@@ -1,0 +1,98 @@
+MegaLemmings Pass 101: bounded visual prediction and flash packing
+
+ROM: default/MEGALEMM.uze
+SHA256: 4ffa11cd47fdcf286fdcaa941354d8771c15fee22f06b7df629bf5f6e38b0266
+AVR GCC 7.3.0, forced rebuild.
+Application flash: 61,158 / 61,440 bytes; 282 free.
+Static SRAM including network storage: 3,886 / 4,096 bytes; one byte added.
+SPI RAM allocation is unchanged; no snapshots or prediction history allocated.
+
+Presentation-only network preview
+---------------------------------
+Both transports retain confirmed lockstep for all gameplay. A fresh temporary
+draw copy of each visible ordinary Walker may move one pixel and one walking
+pose ahead on flat, confirmed terrain. These are shared lemmings, so the preview
+applies to both streams rather than a privately owned avatar. Cursor/camera and
+skill selection keep their existing immediate local response. Skill assignment,
+release rate, actor state, terrain, deaths, exits, gadget cooldowns, scores,
+timers and audio still require confirmed input/physics. This does not predict
+the success of a skill or implement rollback.
+
+Preview is allowed at ages 2..7 video fields after a confirmed physics step.
+The main loop supplies elapsed VSYNC fields, including skipped fields; age
+saturates at eight and cannot wrap back into eligibility during a long stall.
+Each confirmed tick resets age. Rendering always starts from the confirmed
+compact render record; the draw copy is never committed to GameWork or SPI.
+At normal video rate the expiry threshold is about 133 ms. A completely stalled
+CPU/video publication can of course repeat its last completed image.
+
+The initial preview deliberately excludes falls, jumps, flingers, terrain work,
+runners, bombers, held/shrugging walkers, map seams, missing support, and any
+solid pixel in the candidate's five-row body column. It is disabled outside
+active connected gameplay, when paused, and after expiry. Actor collisions and
+future interactions are not predicted, so a one-pixel visual correction or
+brief overlap remains possible. Predicted positions do not affect hit testing.
+The existing spare render bit now carries confirmed Walker hold state; render
+records and full actor records keep their existing four-/ten-byte sizes.
+
+Further optimization
+--------------------
+The unchanged circle and occurrence-contact workers now live in world_early.s,
+linked before the page-aligned audio tables. This packs otherwise-unused
+alignment space. Same-object diagnostic relinking measures 61,242 bytes without
+packing versus 61,158 with packing: 84 bytes recovered in the final layout.
+Worker instruction comparisons allow only the expected loadChunk SRAM address
+relocation caused by the extra byte of static state; logic is unchanged.
+Overall ROM growth versus Pass 100 is 428 bytes, including the preview and its
+elapsed-field dispatcher. This is not a frame-rate performance claim.
+Reports: default/prediction-validation/layout-comparison.json
+         default/prediction-validation/early-workers.json
+
+Verification
+------------
+PASS tools/verify_network_preview.c: 459 guard/geometry/elapsed-field cases,
+plus repeated-draw, render-hold, stall and confirmation lifecycle assertions.
+Every direct preview checks the complete 128 KiB SPI image, all actors, render
+records, level metadata, skills, scores, counts, audio counters and tick state
+remain unchanged. Actual framebuffer output differs when preview is enabled,
+stays stable on repeated rebased drawing, and held walkers remain unshifted.
+Log: default/prediction-validation/preview-test.log
+
+PASS sh host/run_tests.sh: gameplay, cable scheduling, level/solution/music
+packs, hazard cases and structural/SPI-ownership regressions.
+Log: default/prediction-validation/host-tests.log
+
+PASS tools/verify_world_assembly.py: 181,354 linked-instruction cases across all
+terrain/cache, trigger/hash, geometry, exit and hazard-pixel workers, exact SPI
+test-double traffic and ABI/zero-register preservation on this exact ROM.
+Report: default/prediction-validation/world-assembly.json
+
+PASS tools/verify_spiram_cadence.py: 57 cases, OUT-to-OUT >=18 clocks and
+OUT-to-IN >=17, including sequential callers and both raster paths.
+PASS tools/verify_network_scanout.py: 25,600 linked UART cases, 88-clock body
+and 91-clock RCALL slot unchanged.
+Reports: default/prediction-validation/spi-cadence.json
+         default/prediction-validation/scanout-results.json
+
+PASS paired actual AVR games against real ESP endpoint cores and timed UART:
+347 compared ticks / 3,169 video fields, through natural results and successful
+session closure. Both consoles hit the successful preview path; confirmed
+state/terrain/pixels compare equal before and after returning to the draw
+caller. Cross-console confirmed state, actors and terrain remain equal through
+the match, including slow load, dropped reply, escaped burst, skill assignments,
+rate change and independent camera movement. No UART overruns.
+Observed online gameplay stack margins: 34 / 38 bytes.
+Minimum observed startup/loading margin: 22 bytes.
+These are lower than Pass 97's 47/49 and 31; stack space remains tight. They are
+observations for exercised paths, not an exhaustive hardware stack bound.
+Report: default/prediction-validation/network-results.json
+Log: default/prediction-validation/full-match.log
+
+The initial debugger STEP_OUT probe could not follow GCC's shared epilogue.
+The final check breaks at the linked caller return address instead. An earlier
+successful match predates the elapsed-field refinement and is not the final
+proof. Hash-bearing final reports identify the SHA256 at the top of this file;
+the plain-text host/UART logs were generated against that same final build.
+
+Physical ESP/Wi-Fi/public Room gameplay and a dedicated actual-AVR v3 gadget
+scenario remain untested. Not republished to uzenet.us.

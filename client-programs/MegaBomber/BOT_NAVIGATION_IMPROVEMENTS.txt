@@ -1,0 +1,102 @@
+Bot opportunities and corridor pacing - October 8, 2026
+======================================================
+
+Observed causes
+---------------
+- The planner already looked for pickups, but a commit-time shelter rule
+  cancelled non-pickup movement whenever danger existed behind the CPU.
+- A pickup two cells away was not scored unless there was a legal third
+  step. A short dead-end pickup therefore did not get pickup priority.
+- Safe one-step routes had a flat score near -60, far below complete routes.
+  T-junction branches with fewer than three cells could be ignored forever.
+- Planning can begin immediately after committing movement, before Input
+  changes the facing bits. The first root could use the previous heading,
+  while later roots used the new heading, encouraging immediate reversals.
+- Per-route random scoring gave a direction with many complete routes more
+  chances to win than a useful short branch.
+- The WAIT check reused kx after the destination check had overwritten it,
+  losing its original meaning as the adjacent-pickup result.
+
+Changes
+-------
+1. Remove the blanket shelter veto and its up-to-three-cell commit scan.
+   Normal safety scoring, actual fire/solid checks, urgency rechecks, and
+   the stronger penalty for reversing toward nearby danger remain.
+2. Score safe short prefixes by progress toward the target, in the same
+   range as complete routes. Add priority for safe two-step pickups using
+   the already-expanded cells.
+3. Apply a modest ordinary reversal cost only at safe origins. Dead-end
+   retreats remain legal; pickups retain their priority; threatened bots
+   retain unrestricted escape-direction scoring.
+4. Use a just-committed controller direction for arrival heading; fall back
+   to the player's retained facing at stopped boundaries.
+5. Calculate one random preference per direction, shared by short and
+   complete routes. Remove per-route XOR/mask calculations and noise-stride
+   updates. Difficulty still controls the same 0/3/7 noise ranges.
+6. Commit WAIT using power_route instead of the overwritten coordinate.
+   Also check the origin is safe: an escape score numerically equal to -70
+   must not turn into WAIT while standing in danger.
+
+Budget
+------
+No new persistent bot bytes or search cells. AI state remains 59 bytes.
+Two CPU service slots per frame, four phases per decision, nine depth-3
+routes / thirteen cell expansions per root are unchanged.
+
+AVR GCC 7.3.0 with existing release flags, .text + .data program bytes:
+
+Map      Edition     Before     After     Change     Free of 61440
+IGLOO    MIDI         60104     59984       -120          1456
+IGLOO    ADPCM4       57420     57382        -38          4058
+SANDMAN  MIDI             -     60104          -          1336
+SANDMAN  ADPCM4           -     57514          -          3926
+
+IGLOO static RAM is unchanged: MIDI 3718 bytes; ADPCM4 3769 bytes.
+All four final ELFs pass flash-budget and assembly non-relaxation guards.
+No emulator cycle-time or frame-rate improvement is claimed.
+
+Validation
+----------
+python3 tools/validate_bot_bomb_escape.py
+- Previously fixed bomb escape remains correct for all four CPU slots,
+  with and without kick boots; actual fire/solid restrictions, midpoint
+  handling and fresh-kick preservation remain correct.
+- Safe movement from shelter, two-step dead-end pickups, blocked pickup
+  routes, ordinary dead-end retreat, adjacent pickup override, real WAIT,
+  and escape-score/WAIT collisions are covered.
+- 3456 navigation fixtures, each up to 32 logical moves: T and cross
+  junctions, upward/downward branches of lengths 1..4, nine target columns,
+  three difficulty settings, and eight deterministic noise seeds.
+- Tests use the actual C root planner, phase service and boundary commit.
+  Movement, target choice, occupancy and danger are host fixtures; offensive
+  glove/kick/bomb scoring is stubbed off. This is not a full game simulation.
+- Deterministic strong-tier fixtures must visit the branch. Noisy tiers
+  must visit it when the target is aligned with it; other noisy fixtures
+  check movement legality and reject persistent two-cell reversals without
+  requiring every detour to an unreachable opponent within 32 moves.
+
+Saved pre-change source fails the shelter-opportunity regression. Exploratory
+pre-change traces also reproduce horizontal pacing that ignores short vertical
+branches. New traces take those branches and retreat normally from dead ends.
+
+Additional passing validators:
+validate_pass203_safe_wait.py
+validate_pass204_hazard_hysteresis.py
+validate_pass205_powerup_pocket.py
+validate_pass206_powerup_emergency_gradient.py
+validate_pass207_temporal_danger.py
+validate_fixed_budget_ai.py
+
+The changed invariant validators were updated for the new intended behavior;
+old bomb/player array spellings and a comment-only geometry assertion in the
+fixed-budget validator were also updated to the current source representation.
+
+Limits and evidence
+-------------------
+The search is still depth three, not a maze solver. CPUs can still patrol or
+revisit cells with an unreachable target. Full emulator/hardware gameplay
+confirmation remains outstanding. Existing release UZE bundles are unchanged.
+
+_bot_behavior_check contains the starting bot.h, exact patch, before/after
+IGLOO ELFs, build logs and navigation traces. Final SANDMAN ELFs/logs are in
+_bot_behavior_map5_midi and _bot_behavior_map5_adpcm.

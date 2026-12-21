@@ -1,0 +1,160 @@
+MegaLemmings Pass 71 validation
+===============================
+
+Scope
+-----
+Pass 71 adds source-backed Catapult/Steam triggered flingers, expands the solo
+catalogue from 561 to 591 levels, and replaces the old dense-hazard static-art
+fallback with a general compact animation cache. The 608x200 fully resident
+world, 10-byte LemState, zero-gameplay-SD policy, and all 561 Pass-70 selector
+positions are preserved.
+
+Source corpus
+-------------
+Supplied archive: LixD-master(2).zip
+SHA-256: fb2364f5a2a5f33177aaf8037f1f829b819da44578fd1a8aaea0dbfc7f2ffbe0
+
+The source tree contains 874 solo candidates. Pass 71 accepts 591 and rejects
+283. The release grows from 561 to 591 solo levels (+30) plus hidden 30+30
+Invertislands.
+
+Final triggered-gadget population:
+- 30 flinger-bearing levels
+- 166 flinger occurrences: 139 Steam + 27 Catapults
+- 99 Muncher-bearing levels
+- 248 Muncher occurrences
+
+Remaining rejection counts overlap:
+- size: 226 total; 194 size-only
+- population: 89 total; 56 population-only
+- gadget-space: 1 total (Downpour), also population-limited
+
+Triggered flinger implementation
+--------------------------------
+- Gadget trailer v3 stores exact half-scale trigger rectangles up to 32x32.
+- Occurrence records remain compact at 5 bytes each.
+- Reused per-level behavior records store source X/Y launch, facing-relative X,
+  and cooldown.
+- Muncher and Catapult mutable rearm ticks remain in the existing 256-byte
+  resident gadget trailer in SPI RAM.
+- Steam has no cooldown; Catapult rearm follows its source definition.
+- Munchers are evaluated before flingers at a shared contact.
+- Multiple open flinger vectors at one contact are summed.
+- Facing-relative Catapult X velocity changes sign with lemming direction.
+- Ballistic work/fallSpeed store source-pixel velocities. The existing two frame
+  bits carry half-pixel X/Y remainder, preserving odd source speeds without
+  growing LemState.
+- LemState remains exactly 10 bytes.
+
+Spatial lookup / frame-time policy
+----------------------------------
+The normal lemming hot path does not scan all triggered gadgets.
+
+Bank 1 reserves a 256-slot / 768-byte spatial hash. Each 3-byte slot packs:
+- 11-bit resident trigger-tile key
+- first 6-bit occurrence index
+- optional second 6-bit occurrence index
+- one overflow bit for the rare >2-overlap tile
+
+Measured direct host fixtures:
+- Land of Rainbows and Unicorns: 40 total flingers; isolated Steam contact =
+  exactly 1 occurrence-record read.
+- Origami Master: two overlapping Steam triggers = exactly 2 occurrence-record
+  reads and combined source launch (+4,+4).
+- Inside Your Router: Catapult source launch (+3,-24), facing-relative -3 X when
+  approached from the opposite direction, and six-phyu cooldown all pass.
+- Origami Master also verifies that a v3 level containing both Munchers and
+  flingers does not misclassify an isolated Muncher or Steam contact.
+
+Only a trigger tile touched by more than two occurrences uses the fallback scan.
+Across the shipped pack, 730 hashed tiles have one occurrence, 38 have two, and
+4 have four; no shipped tile has three or more than four.
+
+General dense-hazard cache
+--------------------------
+Pass 71 removes the old 256-run static-art overflow path rather than special
+casing 100 Ways to Die.
+
+The cache format is now:
+- 7-byte camera/header
+- one run-count byte for each of 64 screen rows
+- 2-byte {x/type,length} records with Y implicit from the row
+
+The cache still draws through one sequential SPI transaction. With the 768-byte
+flinger hash occupying the same Bank-1 tail, 497 hazard runs fit. Exhaustive
+viewport analysis of the 591-level pack finds the exact worst case:
+- 100 Ways to Die
+- camera (162,66)
+- 470 / 497 runs
+
+The direct host regression builds all 470 runs and verifies that the overlay
+changes the framebuffer normally. Its complete sequential cache read is 1,011
+bytes (7 header + 64 row counts + 940 run bytes), about 0.565 ms of raw wire time
+at 14.318 MHz SPI before CPU overlay work. Ordinary viewports transfer only their
+own run count.
+
+Pack/order compatibility
+------------------------
+Pass 71 freezes all 561 Pass-70 source IDs in the same selector positions and
+appends the 30 new flinger levels afterward.
+
+Comparison against the Pass-70 dependency verifies for levels 0..560:
+- normalized 258-byte directory metadata identical after removing relocated
+  stream offsets
+- all 2,244 compressed gameplay streams byte-for-byte identical
+- all existing WATCH streams byte-for-byte identical
+- all 19 music streams and loop metadata identical after relocation
+
+All 41 verified WATCH streams remain at their existing indices. New levels start
+without WATCH data.
+
+Selector-cache capacity
+-----------------------
+The compact selector remains 210 bytes per solo level in a 128,000-byte SPI
+allocation:
+- 591 * 210 = 124,110 bytes used
+- 3,890 bytes remain
+- hard capacity = 609 solo levels
+
+Performance regressions
+-----------------------
+Complete host/run_tests.sh suite: PASS.
+
+Hot-path guards remain unchanged:
+- 60 Fallers: 32 solid-tile reads
+- Platformer: 5 solid-tile reads through tick 9; 9 through tick 26
+- 50 Walkers: 1 solid-tile read + 1 trigger-occupancy read + 0 trigger-plane
+  reads; no blocker full scan
+- gameplay remains zero-SD after level/song loading
+
+Other final verification:
+PASS: UZLP v15 resident: 591 solo + link; 2,368 streams decode; torus=45;
+      Munchers=248; flingers=166 (Steam=139, Catapult=27).
+PASS: UZMU v1: 19 songs; 40,788 stream bytes; max burst 11; 16-byte ring safe.
+PASS: UZRS v1: 41 verified WATCH levels; payload=1,240 bytes; max=108/808.
+PASS: optional timers: all 591 solo levels unlimited; Invertislands=60 seconds.
+PASS: compact selector SPI/bank-split/gameplay-invalidation guards.
+PASS: hazard rebuild remains post-publish/incremental and scroll-safe.
+PASS: clean source rebuild is byte-for-byte identical to the packaged dependency.
+
+Final dependency
+----------------
+default/MEGALEMM.DAT
+Bytes: 7,974,926
+SHA-256: 0239b05cb31fc9de940416f5a534c85f1a476cdf175c8dace4d36dc05c6242e9
+Contains UZLP v15 + UZMU v1 + expanded UZRS v1.
+
+Known visual limitation
+-----------------------
+Triggered gadget gameplay is implemented, but Muncher/Catapult/Steam artwork is
+still resident/static rather than playing the complete source activation
+animation. This is visual polish, not a trigger/launch/rearm limitation.
+
+Target-build limitation
+-----------------------
+This sandbox does not contain the user's Uzebox kernel tree or avr-gcc toolchain
+at the project's expected ../../../kernel path. No authoritative Pass-71 AVR
+Program/Data byte delta or hardware frame-time measurement is claimed. The
+host-side structural/performance counters establish that the existing lemming
+hot-path read budgets are unchanged; final real-Uzebox compile/avr-size and
+hardware burn-in remain release gates.

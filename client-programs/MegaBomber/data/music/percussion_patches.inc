@@ -1,0 +1,25 @@
+/* Generated music-only percussion; packed before the aligned wave bank. */
+.global patch47
+patch47:
+   .byte 0,PC_NOISE_PARAMS,0,0,PC_ENV_VOL,200,0,PC_ENV_SPEED,-20,1,PC_NOISE_PARAMS,2,9,PATCH_END
+.global patch48
+patch48:
+   .byte 0,PC_NOISE_PARAMS,9,0,PC_ENV_VOL,205,0,PC_ENV_SPEED,-27,2,PC_NOISE_PARAMS,3,6,PATCH_END
+.global patch49
+patch49:
+   .byte 0,PC_NOISE_PARAMS,1,0,PC_ENV_VOL,115,0,PC_ENV_SPEED,-40,3,PATCH_END
+.global patch50
+patch50:
+   .byte 0,PC_NOISE_PARAMS,1,0,PC_ENV_VOL,145,0,PC_ENV_SPEED,-9,3,PC_NOISE_PARAMS,3,5,PC_ENV_VOL,55,7,PATCH_END
+.global patch51
+patch51:
+   .byte 0,PC_NOISE_PARAMS,0,0,PC_ENV_VOL,200,0,PC_ENV_SPEED,-24,2,PC_NOISE_PARAMS,9,0,PC_ENV_VOL,200,0,PC_ENV_SPEED,-30,7,PATCH_END
+.global patch52
+patch52:
+   .byte 0,PC_ENV_VOL,220,0,PC_ENV_SPEED,-24,10,PATCH_END
+.global patch53
+patch53:
+   .byte 0,PC_NOISE_PARAMS,9,0,PC_ENV_VOL,160,2,PC_NOISE_PARAMS,1,0,PC_ENV_SPEED,-8,20,PATCH_END
+.global patch54
+patch54:
+   .byte 0,PC_ENV_VOL,220,0,PC_ENV_SPEED,-28,4,PC_ENV_SPEED,-1,108,PATCH_END

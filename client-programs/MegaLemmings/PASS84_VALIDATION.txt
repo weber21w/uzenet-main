@@ -1,0 +1,60 @@
+MegaLemmings Pass 84 - hardware title budget + direct selector
+=============================================================
+
+Hardware evidence
+-----------------
+Pass 83 still showed alternating-line title background on real hardware, while
+the LOAD ERROR screen remained chroma-stable. SOLO still ended at LEVEL LIST
+CACHE. This rules out title walkers and shows that retrying the long selector
+cache before fallback is not a safe hardware recovery path.
+
+Title/display fix
+-----------------
+Ordinary newly-published frames now use the existing cycle-matched SRAM+SPI
+renderer: pixels are emitted from immutable AVR SRAM while the same packed bytes
+refresh the 3072-byte SPI repeat buffer during active scanout. The normal
+foreground path therefore no longer spends a full 3 KiB SPI copy before every
+title/menu draw. This recovers roughly the entire copy transaction from the
+post-active drawing budget, making it far less likely that a title frame reaches
+the next active region unpublished and exposes the problematic SPI repeat path.
+
+The restored SRAM+SPI path no longer uses its old private command/address write
+startup. It calls the kernel SpiRamSeqWriteStart() routine produced by the
+existing relax-safe spiram build and adds an 18-clock compensation, preserving
+the legacy first-pixel phase. Its final scanline clears displayBackingDirty in
+assembly and borrows those two added clocks from the tail, preserving the
+1820-clock scanline cadence.
+
+A 3072-byte foreground backing repair still exists, but only for the exceptional
+case where displaySpiReserved forced a published frame through the no-SPI
+renderer. displayFrameStartSpiEnd() and displayReleaseSpi() repair such a retired
+frame while reservation is still asserted, so that work does not spill into the
+next title drawing interval. No persistent SRAM byte was added: the existing
+displayBackingDirty byte was merely made visible to assembly.
+
+Selector fix
+------------
+On AVR, Game_LoadSelectorCache() no longer attempts the 591-entry bulk selector
+cache at all. That cache required over one thousand raw partial-sector reads; a
+read failure left Pass 83 trying its direct fallback through the same already
+faulted SD session. Hardware now invalidates the optional cache and immediately
+loads only the selected level's metadata, title/author and preview through the
+short direct path. Menu music remains stopped while this uncached selector uses
+SD. Host builds retain and test the bulk cache implementation.
+
+Validation
+----------
+PASS: host/run_tests.sh
+PASS: tools/verify_pass84_hardware_paths.py
+PASS: all existing Pass 41..83 structural/data/audio/link/hazard regressions
+AVR binary not rebuilt in this environment because avr-gcc is unavailable.
+
+Hardware acceptance
+-------------------
+1. Build with `make clean && make`.
+2. Leave the title on screen with title music active. Background blue should be
+   identical on both physical scanlines of every doubled logical row.
+3. Enter SOLO LEVELS. It should bypass the long LEVEL LIST CACHE operation and
+   reach the first preview directly.
+4. Navigate several levels in both directions. Direct selector reads are slower
+   than the former RAM cache by design, but should remain functional.

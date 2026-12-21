@@ -1,0 +1,22 @@
+MegaBomber Pass 237 - MAP0 progress ROM recovery
+
+Problem
+-------
+Pass 236 MAP0 linked at 61,512 bytes, 72 bytes above the fixed 60 KiB UZE
+payload. Child maps were not the problem.
+
+Changes
+-------
+- Kept the requested MAP0-only 8-line LOADING heartbeat and 16-cell progress
+  bar, but render it from the already-linked MAP0 ROM font and wall tile.
+  The loader no longer regenerates 32 compact glyph tiles plus a custom 8bpp
+  progress tile into ram_tiles[] on every pulse.
+- Replaced the absolute 16-bit done/next progress pair plus active byte with a
+  single 8-bit relative sector counter; the 1/16 interval is 244 sectors in the
+  ADPCM4 bundle and fits in one byte. The fill byte doubles as the inactive
+  sentinel.
+- Shared the safe raster-boundary wait between heartbeat pulses and the final
+  full-raster restore rather than keeping two copies of the scanout test.
+
+No gameplay, audio gains, ADPCM data, child-ROM code, bundle layout, or SPI-RAM
+layout changes. Progress still spans common assets + MENU audio + GAME audio.

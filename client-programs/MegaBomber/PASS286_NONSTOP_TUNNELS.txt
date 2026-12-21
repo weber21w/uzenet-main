@@ -1,0 +1,25 @@
+MegaBomber pass286 - NONSTOP tunnel network
+===========================================
+
+Graphics/layout
+---------------
+- Replaced MAP17 leveltiles.png with the supplied 16x704 source.
+- Source semantics are now: floor, softblock, six dissolve frames, hard wall,
+  common fire/bomb/digit cells, then eight tunnel metatiles.
+- Added the supplied tunnel_layout.png and rebuilt map.inc from it exactly.
+- Eight tunnel metatiles: entrance/exit, vertical, horizontal, 4-way, UR, UL,
+  DR, DL.
+- A compact tunnel underlay table restores tunnel art after fire/bombs or after
+  a pushable softblock is moved/destroyed on top of a tunnel piece.
+
+Tunnel travel
+-------------
+- Six entrance/exits are at map cells (2,2), (6,2), (12,2), (2,8), (8,8),
+  (12,8).
+- Entering a clear entrance performs a 32-frame minecart-style jump.
+- The player disappears briefly, then randomly selects a different usable exit.
+- Top exits jump one metatile upward; bottom exits jump one metatile downward.
+- An exit is eligible only when both the entrance and its landing metatile are
+  clear; initially placed/pushed softblocks can therefore cover tunnel access.
+- Tunnel travel counts as alive and blocks premature round-victory latching.
+- Tunnel state adds 4 bytes of SRAM; its timer reuses player_anim_timer[].

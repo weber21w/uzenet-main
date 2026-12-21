@@ -1,0 +1,60 @@
+MegaBomber pass253 - canonical leveltiles.png + MAP20 flash warp
+================================================================
+
+Source cleanup
+--------------
+* Every level directory map0 through map21 now contains the canonical
+  data/graphics/mapN/leveltiles.png source file.
+* Maps 16, 17, 18, 19 and 21 were filename-only conversions from their
+  previous per-map source names; their source pixels were not altered.
+* MAP20 leveltiles.png is the supplied cut-down 16x704 image, copied byte-for-byte.
+  Its three warp frames are cells 34..36; track/cart cells follow at 37..43.
+* Rebuild scripts, Makefile dependencies, source audits and per-map validators now
+  refer to leveltiles.png rather than the old alternate source names.
+
+MAP20 warp change
+-----------------
+* Removed the five-frame packed/palette portal reconstruction path.
+* Removed portal_anim.inc and the MAP20 MYSTERY_PORTAL_RAM_BASE reservation.
+* The three authored warp frames are ordinary flash MapTiles, four 8x8 tiles per
+  frame (12 flash tiles total).
+* Background warp animation writes the current flash frame into the map normally.
+* The cart-over-warp compositor does not duplicate those pixels into another sprite
+  bank: its pseudo-sprites alias the same 12 flash tiles directly from MapTiles[].
+* MAP20 therefore has no permanently reserved portal ram_tiles; ram_tiles_limit is
+  RAM_TILES_COUNT again, leaving all 36 RAM tiles available to the normal dynamic
+  sprite compositor.
+
+Space note
+----------
+Compared with pass252's five-frame packed-RAM portal representation, the static
+MAP20 graphic payload grows by 610 raw bytes: +768 bytes for 12 direct-color flash
+tiles, offset by deleting the old 128-byte packed image plus 30-byte palette.
+There is also code removal from the reconstruction/reserved-RAM path, so the final
+linked flash delta is smaller than the raw-data delta. This environment has no
+avr-gcc installation, so the exact normal-toolchain linked size was not asserted.
+
+Generated-source consistency
+----------------------------
+The graphics generators and audits were rerun. This also refreshes previously stale
+MAP0 compact shared-sprite generated metadata so the checked-in generated files once
+again match the existing generator pipeline; it does not change the authored PNGs.
+
+Validation
+----------
+Passed:
+* tools/validate_pass253_leveltiles_flash_warp.py
+* tools/validate_map_png_sources.py
+* tools/validate_map20_mystery_cart.py
+* tools/validate_pass232_map20_portal_alias.py
+* tools/validate_pass239_map0_sprite_compaction.py
+* tools/validate_pass244_cart_art_wall_animation.py
+* tools/validate_pass248_asset_bank_audit.py
+* tools/validate_pass250_map20_compaction.py
+* tools/validate_pass251_regressions.py
+* tools/validate_pass252_frame_mirror_compaction.py
+* tools/validate_nonstop_source.py
+* tools/validate_swirly_candy_source.py
+* tools/validate_map19_move_n_grove.py
+* tools/validate_map21_decked_out.py
+* tools/check_graphics_sources.py

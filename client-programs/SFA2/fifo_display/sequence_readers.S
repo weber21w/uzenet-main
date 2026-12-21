@@ -1,0 +1,371 @@
+/* GPL-3.0-or-later. Hand-written sequence/super/projectile/interaction reads.
+ * SPI operations retain AudioRead's per-transfer video/audio guards.
+ * Scratch [176,191) is disposable only within a completed lookup. */
+#include <avr/io.h>
+#include "loader_runtime.inc"
+#include "loader_macros.inc"
+#include "combat_scratch.h"
+.macro FUNC name
+.section .text.\name,"ax",@progbits
+.global \name
+.type \name,@function
+\name:
+.endm
+.macro SELECTED slot
+    ldi r18,COMBAT_SELECTED_BYTES
+    mul \slot,r18
+    movw r30,r0
+    clr r1
+    subi r30,lo8(-(walk_cache+COMBAT_SELECTED_OFFSET))
+    sbci r31,hi8(-(walk_cache+COMBAT_SELECTED_OFFSET))
+.endm
+.macro RETURN_FRAME
+    ldi r30,lo8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r31,hi8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ld r18,Z+
+    ld r19,Z+
+    ld r20,Z+
+    ld r21,Z+
+    ld r22,Z
+.endm
+FUNC SequenceActionAt
+    SELECTED r24
+    ldd r26,Z+10
+    ldd r27,Z+11
+    ldi r18,6
+    mul r22,r18
+    movw r22,r0
+    clr r1
+    add r22,r26
+    adc r23,r27
+    ldi r20,lo8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r21,hi8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r18,6
+    call SequenceRead
+    RETURN_FRAME
+    ldd r23,Z+1
+    ret
+FUNC SequenceCombatRead
+    ldi r30,lo8(sequence_move)
+    ldi r31,hi8(sequence_move)
+    add r30,r24
+    adc r31,r1
+    ld r26,Z
+    cpi r26,98
+    brne 1f
+    jmp TauntCombatRead
+1:
+    lds r19,walk_cache+COMBAT_FRAME_CONTEXT
+    dec r19
+    cp r19,r24
+    brne .Lcombat_ordinary_bank
+    jmp CustomCombatRead
+.Lcombat_ordinary_bank:
+    mov r19,r18
+    SELECTED r24
+    ldd r26,Z+6
+    ldd r27,Z+7
+    ldi r18,31
+    mul r22,r18
+    movw r22,r0
+    clr r1
+    add r22,r26
+    adc r23,r27
+    mov r18,r19
+    jmp SequenceRead
+FUNC SuperFrameAt
+    push r16
+    mov r16,r20
+    ldi r18,6
+    mul r24,r18
+    movw r26,r0
+    clr r1
+    add r26,r22
+    adc r27,r1
+    movw r22,r26
+    lsl r26
+    rol r27
+    add r22,r26
+    adc r23,r27
+    subi r22,lo8(-(L_FT_super_profiles))
+    sbci r23,hi8(-(L_FT_super_profiles))
+    ldi r24,lo8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r25,hi8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r20,3
+    call FighterTableRead
+    lds r26,walk_cache+COMBAT_SEQUENCE_OFFSET
+    lds r27,walk_cache+COMBAT_SEQUENCE_OFFSET+1
+    lds r18,walk_cache+COMBAT_SEQUENCE_OFFSET+2
+    tst r16
+    breq 1f
+    dec r16
+1:  cp r16,r18
+    brlo 1f
+    mov r16,r18
+    dec r16
+1:  add r26,r16
+    adc r27,r1
+    movw r22,r26
+    clr r24
+    clr r25
+    lsl r22
+    rol r23
+    rol r24
+    rol r25
+    lsl r22
+    rol r23
+    rol r24
+    rol r25
+    call CombatShared4
+    ADDI32 r22,r23,r24,r25,L_SUPER_FRAMES_OFFSET
+    ldi r20,lo8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r21,hi8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r18,5
+    clr r19
+    call AudioRead
+    RETURN_FRAME
+    pop r16
+    ret
+FUNC SuperCombatRead
+    mov r26,r22
+    clr r27
+    ldi r19,31
+    mul r24,r19
+    movw r22,r0
+    clr r1
+    add r22,r26
+    adc r23,r27
+    clr r24
+    clr r25
+    ADDI32 r22,r23,r24,r25,L_SUPER_COMBAT_OFFSET
+    clr r19
+    jmp AudioRead
+FUNC SequenceShotRead
+    push r13
+    push r14
+    push r15
+    push r17
+    push r28
+    push r29
+    mov r13,r24
+    mov r14,r20
+    mov r15,r16
+    mov r17,r22
+    movw r28,r18
+    call FighterIdentity
+    mov r19,r24
+    SELECTED r13
+    ldd r22,Z+8
+    ldd r23,Z+9
+    cpi r19,12
+    breq .Lshot_indirect
+    ldi r18,23
+    mul r17,r18
+    add r22,r0
+    adc r23,r1
+    clr r1
+    rjmp .Lshot_final
+.Lshot_indirect:
+    ldi r18,5
+    mul r13,r18
+    movw r30,r0
+    clr r1
+    subi r30,lo8(-(game+33))
+    sbci r31,hi8(-(game+33))
+    ld r18,Z
+    clr r24
+    cpi r18,255
+    breq 1f
+    ldi r24,254
+    sub r24,r18
+1:  clr r25
+    lsl r24
+    rol r25
+    add r22,r24
+    adc r23,r25
+    mov r18,r17
+    lsl r18
+    add r23,r18
+    mov r24,r13
+    ldi r20,lo8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r21,hi8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r18,2
+    call SequenceRead
+    lds r22,walk_cache+COMBAT_SEQUENCE_OFFSET
+    lds r23,walk_cache+COMBAT_SEQUENCE_OFFSET+1
+.Lshot_final:
+    add r22,r14
+    adc r23,r1
+    mov r24,r13
+    movw r20,r28
+    mov r18,r15
+    pop r29
+    pop r28
+    pop r17
+    pop r15
+    pop r14
+    pop r13
+    jmp SequenceRead
+FUNC SequenceShotWord
+    push r16
+    ldi r18,lo8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r19,hi8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r16,2
+    call SequenceShotRead
+    lds r24,walk_cache+COMBAT_SEQUENCE_OFFSET
+    lds r25,walk_cache+COMBAT_SEQUENCE_OFFSET+1
+    pop r16
+    ret
+FUNC SequenceShotFrame
+    push r16
+    ldi r20,13
+    ldi r18,lo8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r19,hi8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r16,4
+    call SequenceShotRead
+    clr r18
+    lds r19,walk_cache+COMBAT_SEQUENCE_OFFSET
+    lds r20,walk_cache+COMBAT_SEQUENCE_OFFSET+1
+    lds r21,walk_cache+COMBAT_SEQUENCE_OFFSET+2
+    lds r22,walk_cache+COMBAT_SEQUENCE_OFFSET+3
+    pop r16
+    ret
+
+/* offset24, destination22, byte count20. */
+FUNC InteractionRead
+    mov r18,r20
+    clr r19
+    movw r20,r22
+    movw r26,r24
+    LI32 r22,r23,r24,r25,L_INTERACTION_OFFSET
+    rjmp .Linteraction_address
+FUNC CommandRead
+    mov r18,r20
+    clr r19
+    movw r20,r22
+    movw r26,r24
+    LI32 r22,r23,r24,r25,L_INTERACTION_OFFSET+L_COMMAND_GRAB_BANK
+.Linteraction_address:
+    call CombatShared4
+    jmp AudioRead
+FUNC ThrowRead
+    lds r18,game+144
+    sbrc r18,7
+    jmp CommandRead
+    jmp InteractionRead
+FUNC DefaultInteractionLoad
+    push r28
+    push r29
+    movw r28,r22
+    call FighterIdentity
+    ldi r18,15
+    mul r24,r18
+    movw r24,r0
+    clr r1
+    movw r22,r28
+    ldi r20,15
+    pop r29
+    pop r28
+    jmp InteractionRead
+FUNC InteractionLoad
+    lds r18,game+144
+    sbrs r18,7
+    rjmp .Linteraction_default
+    lds r24,command_throw_profile
+    lds r25,command_throw_profile+1
+    ldi r20,15
+    jmp CommandRead
+.Linteraction_default:
+    sbrs r18,1
+    jmp DefaultInteractionLoad
+    push r28
+    push r29
+    movw r28,r22
+    call FighterIdentity
+    cpi r24,2
+    breq .Linteraction_sagat
+    ldi r18,15
+    mul r24,r18
+    movw r24,r0
+    clr r1
+    rjmp 1f
+.Linteraction_sagat:
+    ldi r24,lo8(L_SAGAT_TECH_PROFILE)
+    ldi r25,hi8(L_SAGAT_TECH_PROFILE)
+1:  movw r22,r28
+    ldi r20,15
+    pop r29
+    pop r28
+    jmp InteractionRead
+FUNC CommandGrabLoad
+    push r16
+    push r28
+    push r29
+    mov r16,r22
+    movw r28,r20
+    call FighterIdentity
+    ldi r18,96
+    mul r24,r18
+    movw r24,r0
+    clr r1
+    subi r24,lo8(9*96-L_COMMAND_GRAB_DIRECTORY)
+    sbci r25,hi8(9*96-L_COMMAND_GRAB_DIRECTORY)
+    add r24,r16
+    adc r25,r1
+    push r1
+    in r22,_SFR_IO_ADDR(SPL)
+    in r23,_SFR_IO_ADDR(SPH)
+    subi r22,255
+    sbci r23,255
+    ldi r20,1
+    call CommandRead
+    pop r24
+    ldi r18,15
+    mul r24,r18
+    movw r24,r0
+    clr r1
+    subi r24,lo8(-(L_COMMAND_GRAB_RECORDS))
+    sbci r25,hi8(-(L_COMMAND_GRAB_RECORDS))
+    movw r22,r28
+    ldi r20,15
+    pop r29
+    pop r28
+    pop r16
+    jmp CommandRead
+FUNC DizzyPose
+    push r16
+    push r28
+    push r29
+    mov r16,r22
+    ldi r22,lo8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r23,hi8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    call DefaultInteractionLoad
+    lds r28,walk_cache+COMBAT_SEQUENCE_OFFSET+2
+    lds r29,walk_cache+COMBAT_SEQUENCE_OFFSET+3
+    mov r24,r16
+    lds r22,walk_cache+COMBAT_SEQUENCE_OFFSET+12
+    call __udivmodqi4
+    mov r24,r25
+    clr r25
+    add r24,r28
+    adc r25,r29
+    rjmp .Lpose_read
+FUNC ThrownPose
+    push r16
+    push r28
+    push r29
+    mov r16,r22
+    ldi r22,lo8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r23,hi8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    call DefaultInteractionLoad
+    lds r24,walk_cache+COMBAT_SEQUENCE_OFFSET+4
+    lds r25,walk_cache+COMBAT_SEQUENCE_OFFSET+5
+    add r24,r16
+    adc r25,r1
+.Lpose_read:
+    ldi r22,lo8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r23,hi8(walk_cache+COMBAT_SEQUENCE_OFFSET)
+    ldi r20,1
+    call InteractionRead
+    lds r24,walk_cache+COMBAT_SEQUENCE_OFFSET
+    jmp CombatRestore4

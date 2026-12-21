@@ -1,0 +1,104 @@
+MegaLemmings Pass 70 validation
+===============================
+
+Scope
+-----
+Pass 70 adds source-backed triggered Munchers and expands the release pack while
+preserving the fast 608x200 fully resident gameplay model, 10-byte LemState, and
+all 469 Pass-69 selector positions. No proof-driven physics retiming is included.
+
+Source corpus
+-------------
+Supplied archive: LixD-master(2).zip
+SHA-256: fb2364f5a2a5f33177aaf8037f1f829b819da44578fd1a8aaea0dbfc7f2ffbe0
+
+The source tree contains 874 solo candidates. Pass 70 accepts 561 and rejects
+313. The release grows from 469 to 561 solo levels (+92) plus hidden 30+30
+Invertislands.
+
+All 92 newly admitted levels contain supported Munchers. The final pack contains:
+- 92 Muncher-bearing levels
+- 212 Muncher occurrences
+- 43 torus levels
+- 277 water/fire hazard levels
+
+Remaining rejection counts overlap:
+- size: 226 total; 189 size-only
+- population: 89 total; 53 population-only
+- unsupported triggered .T flinger: 43 total; 30 flinger-only
+
+Muncher implementation
+----------------------
+- Plain Lix .T gadgets are treated as Munchers.
+- Authored/default trigger rectangles are converted at half scale.
+- Reflected placements reflect trigger geometry.
+- Code-3 trigger-plane pixels are disambiguated against explicit exit records;
+  exits retain priority.
+- Each Muncher stores center, cooldown length, and mutable last-fed tick in the
+  existing 256-byte resident gadget area in SPI RAM.
+- Cooldown length follows the source eating-animation frame count.
+- Non-trigger contacts do not scan the Muncher records.
+- .T definitions containing #FLING_* remain rejected as Catapult/Steam gadgets.
+- Muncher artwork remains on the resident first frame; activation animation is a
+  visual limitation of Pass 70, not a trigger/rearm limitation.
+
+Pack/order compatibility
+------------------------
+Pass 70 freezes all 469 Pass-69 source IDs in the same selector positions and
+appends all 92 new levels afterward. This preserves EEPROM completion-bit and
+last-selected-level meaning.
+
+A decoded comparison against the Pass-69 dependency verifies for all first 469
+levels:
+- source index/order identical
+- authored metadata identical
+- preview identical
+- 16-color per-level palette identical
+- timer/proof flags identical after UZRS migration
+- decompressed visual plane identical
+- decompressed solid plane identical
+- decompressed steel plane identical
+- decompressed trigger/gadget plane identical
+
+All 41 Pass-69 WATCH streams are copied byte-for-byte into the expanded 561-level
+UZRS directory. New levels begin without WATCH data.
+
+Selector-cache capacity
+-----------------------
+Pass 70 caches only the 210 selector bytes actually needed from each 258-byte disk
+entry. Capacity remains 128,000 bytes in SPI RAM:
+- 561 * 210 = 117,810 bytes used
+- 10,190 bytes remain
+- hard capacity = 609 solo levels
+
+Final dependency
+----------------
+default/MEGALEMM.DAT
+SHA-256: a38a2e3e5ca1d2161414d30c65521a596eb6034a9d6b4a71b7ee184b3d4ef31f
+Bytes: 7,617,733
+Contains UZLP v15 + UZMU v1 + expanded UZRS v1.
+
+Verification results
+--------------------
+PASS: UZLP v15 resident + optional timer: 561 solo + link; 2248 streams decode;
+      torus=43; trap levels=92; traps=212; max hatch=30; max exit=7.
+PASS: UZMU v1: 19 songs; 40,788 stream bytes; max burst 11; 16-byte ring safe.
+PASS: UZRS v1: 41 verified WATCH levels; payload=1,240 bytes; max=108/808.
+PASS: Pass 70 synthetic Muncher geometry/cooldown/flinger/v1 compatibility test.
+PASS: complete host/run_tests.sh suite.
+PASS: 60 Faller performance guard remains 32 solid-tile reads.
+PASS: Platformer performance guard remains 5 reads through tick 9 / 9 through 26.
+PASS: compact selector cache / SPI bank split / gameplay invalidation guards.
+PASS: prebuilt selector previews: 556/562 nonblank.
+PASS: per-level palettes: 507/562 unique; worst level uses all 16 indices.
+PASS: hazard run cache capacity: 609 runs; current worst torus visible bound 560.
+PASS: optional timers: all 561 solo levels unlimited; Invertislands = 60 seconds.
+PASS: HUD tile/layout regression.
+
+Target-build limitation
+-----------------------
+This sandbox does not contain the user's Uzebox kernel tree at the relative
+../../../kernel path, so Pass 70 was not rebuilt with avr-gcc here and no new
+authoritative Program/Data avr-size numbers are claimed. The code changes retain
+the same LemState size and avoid a new AVR-resident trap array; real-tree compile
+and hardware regression remain the next release gate.

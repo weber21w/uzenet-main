@@ -1,0 +1,34 @@
+MegaBomber pass 70 - MANIC MINECART wider/faster/jump tuning
+================================================================
+
+MAP3 route geometry
+- Shifted the upper/lower station and left side of the route one gameplay
+  metatile left: logical x 5 -> x 4.
+- Extended the right side three gameplay metatiles farther right: logical
+  x 9 -> x 12.
+- Horizontal track span is therefore x=4..12 (9 cells), four metatiles wider
+  than the previous x=5..9 span.
+- Route table expanded from 16 to 24 positions.
+- The four hidden-straight-track soft-block markers remain supported by the
+  immutable GameMaps underlay. Start/corner/end cells remain permanently
+  visible and both station exit cells are guaranteed floor.
+
+Cart speed
+- Replaced integer 1 px/frame movement with half-pixel fixed point.
+- CART_STEP_HALFPIXELS=3 over a 2-half-pixel pixel gives exactly 1.5 px/frame,
+  a 50% increase over the previous speed.
+- Residual half-pixel travel carries across track-cell boundaries so the speed
+  does not lose time at each 16-pixel step.
+
+Enter/exit jump
+- Kept the 32-frame transfer duration but doubled the vertical jump apex from
+  8 pixels to 16 pixels.
+- This makes an UP-facing exit visibly arc above its 16-pixel directional move
+  rather than visually collapsing into a nearly flat upward transfer.
+
+Validation
+- validate_map3_minecart.py checks the new 15x11 authored route, 24-position
+  path, fixed-point 1.5 px/frame speed, clear station exits, and 16-pixel jump.
+- Full graphics regeneration/source checks and Mode3 MAP0..MAP13 validation pass.
+- make -n MAP=3 single resolves correctly.
+- Actual AVR link/size still requires the user's local avr-gcc toolchain.

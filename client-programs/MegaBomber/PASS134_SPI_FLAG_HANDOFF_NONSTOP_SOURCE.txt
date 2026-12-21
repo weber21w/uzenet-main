@@ -1,0 +1,33 @@
+MegaBomber pass134 - SPI status handoff fix + NONSTOP source staging
+
+Preview/SPI fix
+---------------
+The direct scanline mixer intentionally does not poll SPIF; it spaces SPI bytes
+by fixed CPU cycles. AVR SPIF/WCOL are not cleared merely by reading SPDR: the
+required clear sequence is SPSR read followed by SPDR access. A stale SPIF from
+scanline audio can therefore make the first subsequently-polled SpiRamReadInto
+byte appear complete too early.
+
+Before foreground preview SPI ownership, pass134 now consumes SPSR and SPDR,
+then restores the normal fosc/2 master SPI configuration and inactive RAM CS.
+The same clear is repeated in MbAdpcmPrepareForegroundSpi(). No mixer decode,
+ADPCM data, bundle offsets, or preview format changed.
+
+NONSTOP
+-------
+The supplied 16x640 strip is retained verbatim as:
+  data/graphics/nonstop_objects.png
+It contains 40 16x16 source cells.
+
+The future map-specific mechanics are intentionally staged without adding ROM
+code to the current 60K-constrained maps:
+- first movement establishes a persistent forced travel direction;
+- releasing the direction retains normal movement speed but displays a static
+  pose (passive slide appearance, not a walk cycle);
+- a newly pressed valid direction replaces the forced direction;
+- collision/blockage cancels forced travel;
+- hole entry switches the player into an off-board route-follow state;
+- horizontal/vertical/intersection route tiles carry the hidden player to a
+  different hole, where the jump-out sequence restores normal play.
+Intersection routing will be finalized with the remaining gimmick details/map
+layout rather than guessing a branch rule now.

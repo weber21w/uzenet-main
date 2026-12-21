@@ -1,0 +1,7 @@
+Pass 335 - low-duty-cycle cold loading display
+
+- Replaced the old every-other-field 50/50 loader blink with a one-second, VSync-driven cadence.
+- loading.png is rendered for 15 fields (about 1/4 second at NTSC field rate), then rendering is disabled for 45 fields (about 3/4 second).
+- The cycle repeats while the cold SD->SPI preload is still running.
+- The existing final full-progress handoff and title raster restore are unchanged.
+- Rolled pass309/pass311/pass324/pass332 validators forward so they check VSync ownership/cadence rather than the obsolete 30 Hz toggle expression.

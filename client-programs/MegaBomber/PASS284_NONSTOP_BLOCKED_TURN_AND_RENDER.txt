@@ -1,0 +1,20 @@
+MegaBomber pass284 - NONSTOP blocked-turn slide fix + exact NONSTOP render
+=======================================================================
+
+NONSTOP (MAP17)
+----------------
+Previously, while already sliding, holding an opposite/perpendicular direction
+would immediately replace the current slide direction at the next tile boundary.
+If that newly requested step was blocked, UpdatePlayers() cancelled MOVE, so the
+player stopped sliding even though the held turn could not actually be made.
+
+Input() now asks Map17CanStartMoveNow() before replacing the current slide
+vector. A held direction interrupts the slide only if a new step can begin
+right now (open space, legal bomb-face exit, or a kickable bomb with BOOT).
+Otherwise the existing slide continues.
+
+Assets
+------
+- Stored the user-approved GRASS QUADRANT layout as
+  generated_maps/grass_quadrant_layout_reference.png
+- Generated an exact 1:1 NONSTOP map image with tools/render_map_image.py

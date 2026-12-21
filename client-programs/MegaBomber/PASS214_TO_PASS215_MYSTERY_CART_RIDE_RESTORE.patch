@@ -1,0 +1,827 @@
+diff -ruN '--exclude=PASS214_TO_PASS215_MYSTERY_CART_RIDE_RESTORE.patch' /mnt/data/mb214/MegaBomber/PASS215_MYSTERY_CART_RIDE_RESTORE.txt /mnt/data/mb215/PASS215_MYSTERY_CART_RIDE_RESTORE.txt
+--- /mnt/data/mb214/MegaBomber/PASS215_MYSTERY_CART_RIDE_RESTORE.txt	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/mb215/PASS215_MYSTERY_CART_RIDE_RESTORE.txt	2026-09-22 14:17:37.783325805 +0000
+@@ -0,0 +1,36 @@
++MegaBomber pass215 - MYSTERY CART ride/restore correction
++
++Corrects three independent MAP20 problems found in pass214:
++
++1. Cart behavior
++- The MYSTERY CART no longer moves autonomously at round start.
++- It starts parked at the outside endpoint of one randomly selected track.
++- A player boards only by deliberately moving toward the parked cart from an adjacent aligned metatile.
++- Boarding uses the same 32-frame jump style as MANIC MINECART.
++- The occupied cart travels to that track's portal, sinks, disappears briefly, selects a different route, rises from the destination portal, traverses that route in reverse, and stops at its outside endpoint.
++- The rider exits onto route position 1 and the cart remains parked at position 0 for another rider.
++- INCART now suppresses normal player input/update/rendering on MAP20 just as it does on MANIC MINECART.
++- A moving occupied cart can still hit other players; it never kills its rider.
++
++2. Track/portal restoration
++- MAP20 now has a coordinate-based immutable visual underlay.
++- Bomb/fire cleanup restores H/V rails, all four corner orientations, walls, and the currently animated portal frame instead of generic floor.
++- RestoreMapTile() and RestoreMapSubTile() both use the MAP20 underlay, so odd-coordinate moving-bomb blast cleanup is covered.
++- Authored soft-block cells deliberately restore to floor after they are opened/destroyed; they are not reconstructed from GameMaps.
++
++3. Corrupted cart graphics
++- The shared sprite generator previously generated data/graphics/map20/specialsprites.inc but never selected it into SpecialSprites[] for MAP20.
++- It also never appended MAP20's four minecart metasprite frame records to FrameMap/FrameTable.
++- MAP20 is now included in both generated tables.
++- MAP20 only imports the nine cart direct-color tiles actually referenced by the four cart frames. MANIC MINECART's three debris tiles are omitted, saving 192 bytes versus copying the full MAP4 bank.
++- The twelve portal overlay tiles follow immediately at FIRSTSPECIALSPRITE+9.
++
++Validation
++- tools/validate_map20_mystery_cart.py updated for parked/rideable behavior, underlay restore, sprite-bank inclusion, route continuity, and 21-tile direct-color bank.
++- MAP20 implementation block passes a host C99 -Wall/-Wextra syntax harness.
++- Existing ADPCM, carry/throw, moving-bomb, safe-WAIT, midpoint danger, MANIC MINECART, CLANK CLANK, NONSTOP/SWIRLY, DECKED OUT, and graphics-source validators remain green.
++
++Build MAP20 on the AVR toolchain with, for example:
++  cd MegaBomber/default
++  make clean-build
++  make STACK_DIAG=1 ADPCM=1 ADPCM4=1 MAP=20 single
+diff -ruN '--exclude=PASS214_TO_PASS215_MYSTERY_CART_RIDE_RESTORE.patch' /mnt/data/mb214/MegaBomber/data/graphics/frames.inc /mnt/data/mb215/data/graphics/frames.inc
+--- /mnt/data/mb214/MegaBomber/data/graphics/frames.inc	2026-09-22 12:16:34.000000000 +0000
++++ /mnt/data/mb215/data/graphics/frames.inc	2026-09-22 14:16:12.078757083 +0000
+@@ -39,7 +39,7 @@
+   25,26,27,26,25,28,29,28,30,31,32,31,30,33,34,33,35,36,37,36,
+   38,39,40,39,41,42,43,42,44,45,46,45,47,48,49,50,51,52,53,54,
+   55,56,57,56,57,58,55,58,55,59,60,61,62,63,64,65,66,67,
+-#if MAP == 1 || MAP == 2 || MAP == 4
++#if MAP == 1 || MAP == 2 || MAP == 4 || MAP == 20
+   SHARED_UNIQUE_FRAMES+0,SHARED_UNIQUE_FRAMES+1,SHARED_UNIQUE_FRAMES+2,SHARED_UNIQUE_FRAMES+3,
+ #endif
+ };
+@@ -460,6 +460,8 @@
+ #include "map3/specialframes.inc"
+ #elif MAP == 4
+ #include "map4/specialframes.inc"
++#elif MAP == 20
++#include "map20/specialframes.inc"
+ #endif
+ };
+ 
+diff -ruN '--exclude=PASS214_TO_PASS215_MYSTERY_CART_RIDE_RESTORE.patch' /mnt/data/mb214/MegaBomber/data/graphics/map20/specialsprites.inc /mnt/data/mb215/data/graphics/map20/specialsprites.inc
+--- /mnt/data/mb214/MegaBomber/data/graphics/map20/specialsprites.inc	2026-09-21 05:11:48.000000000 +0000
++++ /mnt/data/mb215/data/graphics/map20/specialsprites.inc	2026-09-22 14:15:59.616405039 +0000
+@@ -1,7 +1,5 @@
+-/* Generated cart + portal overlay bank. */
+-/* Generated from specialsprites.png by tools/rebuild_graphics.py; 0xFE is transparent. */
++/* Generated 9 cart + 12 portal overlay tiles. */
+ /* tile 0 */
+-
+   0xFE,0xFE,0xFE,0xFE,0xFE,0x01,0x01,0x01,
+   0xFE,0xFE,0xFE,0x01,0x01,0xAC,0x01,0x5F,
+   0xFE,0xFE,0x01,0xAC,0xFF,0xFF,0x01,0x5F,
+@@ -12,7 +10,6 @@
+   0xFE,0x01,0xAC,0xFF,0xFF,0xFF,0xFF,0xFF,
+ 
+ /* tile 1 */
+-
+   0xFE,0x01,0x8A,0xAC,0xFF,0xFF,0xFF,0xFF,
+   0x09,0xEC,0x01,0xAC,0xAC,0xAC,0xFF,0xFF,
+   0x09,0xF6,0x01,0x01,0x8A,0xAC,0xAC,0xAC,
+@@ -23,7 +20,6 @@
+   0x09,0xE2,0xE2,0xE2,0xE2,0xE2,0xE2,0xE2,
+ 
+ /* tile 2 */
+-
+   0xFE,0xFE,0xFE,0xFE,0xFE,0x00,0x00,0x00,
+   0xFE,0xFE,0xFE,0x00,0x00,0xAC,0xFF,0xFF,
+   0xFE,0xFE,0x00,0x8A,0xFF,0xFF,0xFF,0xFF,
+@@ -34,7 +30,6 @@
+   0xFE,0x00,0xAC,0x0F,0x77,0x00,0x77,0x77,
+ 
+ /* tile 3 */
+-
+   0xFE,0x00,0x8A,0x0F,0x77,0x00,0x77,0x77,
+   0x09,0xEC,0x00,0xAC,0x0F,0x0F,0x0F,0x0F,
+   0x09,0xF6,0x90,0x00,0x8A,0xAC,0xAC,0xFF,
+@@ -45,7 +40,6 @@
+   0x09,0xE2,0x00,0x00,0x00,0xE2,0xE2,0xE2,
+ 
+ /* tile 4 */
+-
+   0xFE,0xFE,0xFE,0xFE,0xFE,0x01,0x01,0x01,
+   0xFE,0xFE,0xFE,0x01,0x01,0xAC,0xFF,0xFF,
+   0xFE,0xFE,0x01,0xAC,0xFF,0xFF,0xFF,0xFF,
+@@ -56,7 +50,6 @@
+   0xFE,0x01,0x77,0x77,0x01,0x77,0x0F,0xFF,
+ 
+ /* tile 5 */
+-
+   0x01,0x01,0x01,0xFE,0xFE,0xFE,0xFE,0xFE,
+   0xAC,0xAC,0x8A,0x01,0xFE,0x01,0x01,0xFE,
+   0xFF,0xFF,0xAC,0xAC,0x01,0x0F,0x5F,0x01,
+@@ -67,7 +60,6 @@
+   0xFF,0xFF,0xAC,0xAC,0xAC,0x01,0xFE,0xFE,
+ 
+ /* tile 6 */
+-
+   0xFE,0x01,0x77,0x77,0x01,0x77,0x0F,0xFF,
+   0x09,0x01,0x0F,0x0F,0x0F,0x0F,0xFF,0xFF,
+   0x09,0x01,0x01,0x8A,0xAC,0xAC,0xAC,0xAC,
+@@ -78,7 +70,6 @@
+   0x09,0x01,0x01,0xE2,0xE2,0xE2,0xE2,0xE2,
+ 
+ /* tile 7 */
+-
+   0xFF,0xFF,0xAC,0xAC,0x8A,0x01,0x09,0xFE,
+   0xFF,0xAC,0xAC,0x8A,0x01,0xF6,0xEC,0x09,
+   0xAC,0x8A,0x01,0x01,0xE2,0x90,0xF6,0x09,
+@@ -89,7 +80,6 @@
+   0xE2,0xE2,0xE2,0xE2,0xE2,0xE2,0xE2,0x09,
+ 
+ /* tile 8 */
+-
+   0x09,0xE2,0xEC,0xEC,0xEC,0xEC,0xE2,0x90,
+   0xFE,0x09,0xEC,0xEC,0xEC,0xEC,0xEC,0xE2,
+   0xFE,0x09,0xE2,0xEC,0xEC,0xEC,0xEC,0xEC,
+@@ -100,39 +90,6 @@
+   0xFE,0xFE,0xFE,0xFE,0x09,0x09,0xFE,0xFE,
+ 
+ /* tile 9 */
+-
+-  0xFE,0xFE,0xFE,0x09,0x09,0x09,0xFE,0xFE,
+-  0xFE,0x09,0x09,0xAD,0xF6,0xF6,0x09,0xFE,
+-  0xFE,0x09,0x5B,0xAD,0xAD,0xF6,0xAD,0x09,
+-  0xFE,0x09,0x52,0x5B,0xAD,0xAD,0xAD,0x09,
+-  0xFE,0x09,0x52,0x52,0x52,0x5B,0x5B,0x09,
+-  0xFE,0xFE,0x09,0x52,0x52,0x5B,0x52,0x09,
+-  0xFE,0xFE,0xFE,0x09,0x52,0x52,0x09,0xFE,
+-  0xFE,0xFE,0xFE,0xFE,0x09,0x09,0xFE,0xFE,
+-
+-/* tile 10 */
+-
+-  0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,
+-  0xFE,0xFE,0xFE,0x09,0x09,0x09,0xFE,0xFE,
+-  0xFE,0xFE,0x09,0xAD,0xF6,0xAD,0x09,0xFE,
+-  0xFE,0xFE,0x09,0x5B,0xAD,0x5B,0x09,0xFE,
+-  0xFE,0xFE,0x09,0x52,0x5B,0x5B,0x09,0xFE,
+-  0xFE,0xFE,0x09,0x52,0x52,0x09,0xFE,0xFE,
+-  0xFE,0xFE,0xFE,0x09,0x09,0xFE,0xFE,0xFE,
+-  0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,
+-
+-/* tile 11 */
+-
+-  0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,
+-  0xFE,0xFE,0xFE,0x09,0x09,0x09,0xFE,0xFE,
+-  0xFE,0xFE,0x09,0x5B,0xAD,0xF6,0x09,0xFE,
+-  0xFE,0xFE,0x09,0x52,0x5B,0xAD,0x09,0xFE,
+-  0xFE,0xFE,0x09,0x52,0x5B,0x09,0xFE,0xFE,
+-  0xFE,0xFE,0xFE,0x09,0x09,0xFE,0xFE,0xFE,
+-  0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,
+-  0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,
+-
+-/* tile 0 */
+   0x63,0x63,0x63,0x63,0x6C,0xFF,0xFF,0xFF,
+   0x63,0x63,0x63,0xFF,0xFF,0xEC,0xEC,0xEC,
+   0x63,0x63,0xFF,0xEC,0xEC,0xEC,0x99,0x99,
+@@ -142,7 +99,7 @@
+   0xFF,0x99,0xEC,0xEC,0xEC,0xEC,0xEC,0x99,
+   0xFF,0x99,0x99,0x99,0xEC,0xEC,0xEC,0xEC,
+ 
+-/* tile 1 */
++/* tile 10 */
+   0xFF,0xFF,0xFF,0x6C,0x63,0x63,0x63,0x63,
+   0x99,0x99,0xEC,0xFF,0xFF,0x63,0x63,0x63,
+   0x99,0xEC,0xEC,0xEC,0xEC,0xFF,0x63,0x63,
+@@ -152,7 +109,7 @@
+   0xEC,0xEC,0x99,0x99,0x99,0x99,0xEC,0xFF,
+   0xEC,0x99,0x99,0x99,0x99,0x99,0xEC,0xFF,
+ 
+-/* tile 2 */
++/* tile 11 */
+   0xFF,0xEC,0x99,0x99,0x99,0x99,0x99,0xEC,
+   0xFF,0xEC,0x99,0x99,0x99,0x99,0xEC,0xEC,
+   0xFF,0xEC,0xEC,0x99,0xEC,0xEC,0xEC,0xEC,
+@@ -162,7 +119,7 @@
+   0x63,0x63,0x63,0xFF,0xFF,0xEC,0x99,0x99,
+   0x63,0x63,0x63,0x63,0x6C,0xFF,0xFF,0xFF,
+ 
+-/* tile 3 */
++/* tile 12 */
+   0xEC,0xEC,0xEC,0xEC,0x99,0x99,0x99,0xFF,
+   0x99,0xEC,0xEC,0xEC,0xEC,0xEC,0x99,0xFF,
+   0x99,0x99,0xEC,0xEC,0xEC,0xEC,0xEC,0xFF,
+@@ -172,7 +129,7 @@
+   0xEC,0xEC,0xEC,0xFF,0xFF,0x63,0x63,0x63,
+   0xFF,0xFF,0xFF,0x6C,0x63,0x63,0x63,0x63,
+ 
+-/* tile 4 */
++/* tile 13 */
+   0x63,0x63,0x63,0x63,0x6C,0xFF,0xFF,0xFF,
+   0x63,0x63,0x63,0xFF,0xFF,0xDA,0xDA,0xDA,
+   0x63,0x63,0xFF,0xDA,0xDA,0xDA,0xED,0xED,
+@@ -182,7 +139,7 @@
+   0xFF,0xED,0xDA,0xDA,0xDA,0xDA,0xDA,0xED,
+   0xFF,0xED,0xED,0xED,0xDA,0xDA,0xDA,0xDA,
+ 
+-/* tile 5 */
++/* tile 14 */
+   0xFF,0xFF,0xFF,0x6C,0x63,0x63,0x63,0x63,
+   0xED,0xED,0xDA,0xFF,0xFF,0x63,0x63,0x63,
+   0xED,0xDA,0xDA,0xDA,0xDA,0xFF,0x63,0x63,
+@@ -192,7 +149,7 @@
+   0xDA,0xDA,0xED,0xED,0xED,0xED,0xDA,0xFF,
+   0xDA,0xED,0xED,0xED,0xED,0xED,0xDA,0xFF,
+ 
+-/* tile 6 */
++/* tile 15 */
+   0xFF,0xDA,0xED,0xED,0xED,0xED,0xED,0xDA,
+   0xFF,0xDA,0xED,0xED,0xED,0xED,0xDA,0xDA,
+   0xFF,0xDA,0xDA,0xED,0xDA,0xDA,0xDA,0xDA,
+@@ -202,7 +159,7 @@
+   0x63,0x63,0x63,0xFF,0xFF,0xDA,0xED,0xED,
+   0x63,0x63,0x63,0x63,0x6C,0xFF,0xFF,0xFF,
+ 
+-/* tile 7 */
++/* tile 16 */
+   0xDA,0xDA,0xDA,0xDA,0xED,0xED,0xED,0xFF,
+   0xED,0xDA,0xDA,0xDA,0xDA,0xDA,0xED,0xFF,
+   0xED,0xED,0xDA,0xDA,0xDA,0xDA,0xDA,0xFF,
+@@ -212,7 +169,7 @@
+   0xDA,0xDA,0xDA,0xFF,0xFF,0x63,0x63,0x63,
+   0xFF,0xFF,0xFF,0x6C,0x63,0x63,0x63,0x63,
+ 
+-/* tile 8 */
++/* tile 17 */
+   0x63,0x63,0x63,0x63,0x6C,0xFF,0xFF,0xFF,
+   0x63,0x63,0x63,0xFF,0xFF,0xF5,0xF5,0xF5,
+   0x63,0x63,0xFF,0xE3,0xF5,0xF5,0x90,0x90,
+@@ -222,7 +179,7 @@
+   0xFF,0x90,0xE3,0xE3,0xE3,0xE3,0xF5,0x90,
+   0xFF,0x90,0x90,0x90,0xE3,0xE3,0xE3,0xF5,
+ 
+-/* tile 9 */
++/* tile 18 */
+   0xFF,0xFF,0xFF,0x6C,0x63,0x63,0x63,0x63,
+   0x90,0x90,0xE3,0xFF,0xFF,0x63,0x63,0x63,
+   0x90,0xE3,0xE3,0xE3,0xE3,0xFF,0x63,0x63,
+@@ -232,7 +189,7 @@
+   0xE3,0xF5,0x90,0x90,0x90,0x90,0xF5,0xFF,
+   0xF5,0x90,0x90,0x90,0x90,0x90,0xF5,0xFF,
+ 
+-/* tile 10 */
++/* tile 19 */
+   0xFF,0xF5,0x90,0x90,0x90,0x90,0x90,0xF5,
+   0xFF,0xF5,0x90,0x90,0x90,0x90,0xF5,0xE3,
+   0xFF,0xF5,0xF5,0x90,0xF5,0xF5,0xE3,0xE3,
+@@ -242,7 +199,7 @@
+   0x63,0x63,0x63,0xFF,0xFF,0xE3,0x90,0x90,
+   0x63,0x63,0x63,0x63,0x6C,0xFF,0xFF,0xFF,
+ 
+-/* tile 11 */
++/* tile 20 */
+   0xF5,0xE3,0xE3,0xE3,0x90,0x90,0x90,0xFF,
+   0x90,0xF5,0xE3,0xE3,0xE3,0xE3,0x90,0xFF,
+   0x90,0x90,0xF5,0xF5,0xE3,0xE3,0xE3,0xFF,
+diff -ruN '--exclude=PASS214_TO_PASS215_MYSTERY_CART_RIDE_RESTORE.patch' /mnt/data/mb214/MegaBomber/data/graphics/sprites.inc /mnt/data/mb215/data/graphics/sprites.inc
+--- /mnt/data/mb214/MegaBomber/data/graphics/sprites.inc	2026-09-22 12:16:34.000000000 +0000
++++ /mnt/data/mb215/data/graphics/sprites.inc	2026-09-22 14:16:12.078267233 +0000
+@@ -39,6 +39,8 @@
+ #include "map13/specialsprites.inc"
+ #elif MAP == 14
+ #include "map14/specialsprites.inc"
++#elif MAP == 20
++#include "map20/specialsprites.inc"
+ #endif
+ };
+ #endif
+diff -ruN '--exclude=PASS214_TO_PASS215_MYSTERY_CART_RIDE_RESTORE.patch' /mnt/data/mb214/MegaBomber/input.h /mnt/data/mb215/input.h
+--- /mnt/data/mb214/MegaBomber/input.h	2026-09-22 12:07:33.000000000 +0000
++++ /mnt/data/mb215/input.h	2026-09-22 14:12:37.748067603 +0000
+@@ -57,7 +57,7 @@
+ 
+       if(player_state[i] == DYING)
+ 	     continue;
+-#if MAP == 4
++#if MAP == 4 || MAP == 20
+       /* Minecart entry/ride/exit owns movement while this bit is set.  The
+          controller snapshot still ran above, so player 1 can pause normally. */
+       if(player_attrb[i] & INCART)
+diff -ruN '--exclude=PASS214_TO_PASS215_MYSTERY_CART_RIDE_RESTORE.patch' /mnt/data/mb214/MegaBomber/logic.h /mnt/data/mb215/logic.h
+--- /mnt/data/mb214/MegaBomber/logic.h	2026-09-22 12:08:34.000000000 +0000
++++ /mnt/data/mb215/logic.h	2026-09-22 14:16:58.482360063 +0000
+@@ -1929,10 +1929,11 @@
+ #endif
+ 
+ #if MAP == 20
+-/* LoadLevel() initializes MYSTERY CART before the MAP20 implementation block
+-   later in this header.  Keep the implementation grouped with the rest of the
+-   map logic, but declare the local reset entry point before its first call. */
++/* LoadLevel()/restore paths reference MYSTERY CART before the implementation
++   block later in this header. */
+ static void MysteryReset(void);
++static u8 Map20UnderSubTile(u8 x,u8 y);
++static inline void Map20RestoreSubTile(u8 x,u8 y);
+ #endif
+ 
+ void ZeroState(){
+@@ -2648,6 +2649,11 @@
+    Map18RestoreSubTile(x+1,y+0);
+    Map18RestoreSubTile(x+0,y+1);
+    Map18RestoreSubTile(x+1,y+1);
++#elif MAP == 20
++   Map20RestoreSubTile(x+0,y+0);
++   Map20RestoreSubTile(x+1,y+0);
++   Map20RestoreSubTile(x+0,y+1);
++   Map20RestoreSubTile(x+1,y+1);
+ #else
+    SetMapTile(x,y,FLOOR_START);
+ #endif
+@@ -2688,6 +2694,8 @@
+    Map17RestoreSubTile(x,y);
+ #elif MAP == 19
+    Map18RestoreSubTile(x,y);
++#elif MAP == 20
++   Map20RestoreSubTile(x,y);
+ #else
+    SetTile(x,y,FLOOR_START+(x&1)+((((u8)(y-ARENA_START_Y))&1)<<1));
+ #endif
+@@ -2976,21 +2984,29 @@
+ 
+ 
+ #if MAP == 20
+-/* MYSTERY CART: one autonomous minecart traverses one of four independent
+-   track segments. At a portal it sinks completely, vanishes briefly, then
+-   restarts from a different segment. The routes are short fixed tables, so no
+-   general pathfinder or second minecart subsystem is required. */
++/* MYSTERY CART: one rideable cart is parked at the outside end of one of four
++   portal-ended tracks. A player deliberately boards it from an adjacent cell;
++   the cart then runs to the portal, sinks, teleports to a different portal,
++   rises, traverses that route in reverse, and stops at its outside endpoint.
++   This keeps the cart stationary whenever it is unoccupied and makes the
++   portal gimmick a player-controlled transport instead of an autonomous hazard. */
+ #define MYSTERY_SEGMENTS 4
+ #define MYSTERY_ROUTE_MAX 9
+-#define MYSTERY_PHASE_RIDE 0
+-#define MYSTERY_PHASE_SINK 1
+-#define MYSTERY_PHASE_HIDE 2
++#define MYSTERY_PHASE_PARKED   0
++#define MYSTERY_PHASE_ENTER    1
++#define MYSTERY_PHASE_OUTBOUND 2
++#define MYSTERY_PHASE_SINK     3
++#define MYSTERY_PHASE_HIDE     4
++#define MYSTERY_PHASE_RISE     5
++#define MYSTERY_PHASE_INBOUND  6
++#define MYSTERY_PHASE_EXIT     7
+ #define MYSTERY_STEP_HALFPIXELS 2
+ #define MYSTERY_TILE_HALFPIXELS 32
++#define MYSTERY_JUMP_FRAMES 32
+ #define MYSTERY_SINK_FRAMES 24
+ #define MYSTERY_HIDE_FRAMES 18
+ #define MYSTERY_PORTAL_FRAME_TICKS 12
+-#define MYSTERY_PORTAL_SPRITE_BASE (FIRSTSPECIALSPRITE+12)
++#define MYSTERY_PORTAL_SPRITE_BASE (FIRSTSPECIALSPRITE+9)
+ static const u8 mystery_route_len[MYSTERY_SEGMENTS] PROGMEM={8,6,9,7};
+ static const u8 mystery_route[MYSTERY_SEGMENTS][MYSTERY_ROUTE_MAX] PROGMEM={
+    {0x42,0x52,0x62,0x72,0x82,0x83,0x84,0x94,0x94},
+@@ -2998,18 +3014,26 @@
+    {0x98,0x88,0x78,0x68,0x58,0x48,0x47,0x46,0x56},
+    {0xC3,0xC4,0xC5,0xC6,0xB6,0xA6,0x96,0x96,0x96},
+ };
+-typedef struct { u8 segment,pos,offset,phase,timer,portal_frame,portal_timer; } MysteryCartState;
++typedef struct { u8 owner,segment,pos,offset,phase,timer,portal_frame,portal_timer; } MysteryCartState;
+ static MysteryCartState mystery_cart;
+ static inline u8 MysteryXY(u8 seg,u8 pos){ return pgm_read_byte(&mystery_route[seg][pos]); }
+-static inline u8 MysteryDir(u8 seg,u8 pos){
+-   u8 len=pgm_read_byte(&mystery_route_len[seg]);
+-   if(pos>=len-1) return DOWN;
+-   u8 a=MysteryXY(seg,pos), b=MysteryXY(seg,pos+1);
++static inline u8 MysteryDirBetween(u8 seg,u8 from,u8 to){
++   u8 a=MysteryXY(seg,from), b=MysteryXY(seg,to);
+    if((b>>4)>(a>>4)) return RIGHT;
+    if((b>>4)<(a>>4)) return LEFT;
+    if((b&15)>(a&15)) return DOWN;
+    return UP;
+ }
++static inline u8 MysteryDir(u8 seg,u8 pos){
++   u8 len=pgm_read_byte(&mystery_route_len[seg]);
++   if(pos>=len-1) pos=(u8)(len-2);
++   return MysteryDirBetween(seg,pos,(u8)(pos+1));
++}
++static inline void MysteryTileXY(u8 seg,u8 pos,u8 *x,u8 *y){
++   u8 q=MysteryXY(seg,pos);
++   *x=(u8)(ARENA_START_X+((q>>4)<<1));
++   *y=(u8)(ARENA_START_Y+((q&15)<<1));
++}
+ static inline void MysteryPortalCoord(u8 i,u8 *x,u8 *y){
+    static const u8 pxy[4] PROGMEM={0x94,0x54,0x56,0x96};
+    u8 q=pgm_read_byte(&pxy[i]); *x=ARENA_START_X+((q>>4)<<1); *y=ARENA_START_Y+((q&15)<<1);
+@@ -3022,25 +3046,114 @@
+       if(t>=MYSTERY_PORTAL0 && t<=MYSTERY_PORTAL2+3) SetMapTile(x,y,base);
+    }
+ }
++/* Return the immutable MAP20 art for one physical 8x8 cell. Unlike the old
++   generic floor restore, this reconstructs H/V/corners and the current portal
++   animation frame after bomb/fire cleanup, including odd-coordinate blast
++   footprints. */
++static u8 Map20UnderSubTile(u8 x,u8 y){
++   if(y<ARENA_START_Y)
++      return (u8)(FLOOR_START+(x&1)+((y&1)<<1));
++   u8 rx=x, ry=(u8)(y-ARENA_START_Y);
++   u8 mx=rx>>1, my=ry>>1;
++   if(mx>=ARENA_W || my>=ARENA_H)
++      return (u8)(FLOOR_START+(rx&1)+((ry&1)<<1));
++   u8 base=pgm_read_byte(&GameMaps[(u16)my*ARENA_W+mx]);
++   /* Soft blocks are consumable. Once opened/destroyed they restore to floor,
++      while the authored track/portal/wall art is permanent. */
++   if(base==PLAYERSTART || base==BLOCK_START) base=FLOOR_START;
++   else if(base==MYSTERY_PORTAL0)
++      base=(u8)(MYSTERY_PORTAL0+(mystery_cart.portal_frame<<2));
++   return (u8)(base+(rx&1)+((ry&1)<<1));
++}
++static inline void Map20RestoreSubTile(u8 x,u8 y){ SetTile(x,y,Map20UnderSubTile(x,y)); }
++
+ static void MysteryReset(void){
+-   mystery_cart.segment=(u8)(prand()&3); mystery_cart.pos=0; mystery_cart.offset=0;
+-   mystery_cart.phase=MYSTERY_PHASE_RIDE; mystery_cart.timer=0;
+-   mystery_cart.portal_frame=0; mystery_cart.portal_timer=MYSTERY_PORTAL_FRAME_TICKS;
++   mystery_cart.owner=255;
++   mystery_cart.segment=(u8)(prand()&3);
++   mystery_cart.pos=0;
++   mystery_cart.offset=0;
++   mystery_cart.phase=MYSTERY_PHASE_PARKED;
++   mystery_cart.timer=0;
++   mystery_cart.portal_frame=0;
++   mystery_cart.portal_timer=MYSTERY_PORTAL_FRAME_TICKS;
+    MysteryDrawPortals(0);
+ }
++static inline bool MysteryTryEnter(u8 p,u8 dir){
++   if(mystery_cart.owner!=255 || mystery_cart.phase!=MYSTERY_PHASE_PARKED)
++      return false;
++   u8 tx=player_x[p], ty=player_y[p], cx,cy;
++   if(dir==UP) ty-=2;
++   else if(dir==DOWN) ty+=2;
++   else if(dir==LEFT) tx-=2;
++   else if(dir==RIGHT) tx+=2;
++   else return false;
++   MysteryTileXY(mystery_cart.segment,0,&cx,&cy);
++   if(tx!=cx || ty!=cy) return false;
++   mystery_cart.owner=p;
++   mystery_cart.phase=MYSTERY_PHASE_ENTER;
++   mystery_cart.offset=0;
++   player_attrb[p]|=INCART;
++   player_state[p]=dir;
++   player_offset[p]=0;
++   return true;
++}
+ static inline void MysteryKillPlayersAtPixel(s16 px,s16 py){
+    for(u8 p=0;p<MAX_PLAYERS;p++){
+-      if(player_x[p]==255 || player_state[p]==DYING || (player_attrb2[p]&GHOST)) continue;
++      if(p==mystery_cart.owner || player_x[p]==255 || player_state[p]==DYING || (player_attrb2[p]&GHOST)) continue;
+       s16 qx=(s16)player_x[p]<<3, qy=(s16)player_y[p]<<3;
+       if(px<qx+16 && px+16>qx && py<qy+16 && py+16>qy) KillPlayer(p);
+    }
+ }
++static inline void MysteryStepRide(bool inbound){
++   u8 len=pgm_read_byte(&mystery_route_len[mystery_cart.segment]);
++   if((!inbound && mystery_cart.pos>=len-1) || (inbound && mystery_cart.pos==0)) return;
++   u8 from=mystery_cart.pos;
++   u8 to=inbound?(u8)(from-1):(u8)(from+1);
++   u8 dir=MysteryDirBetween(mystery_cart.segment,from,to);
++   mystery_cart.offset=(u8)(mystery_cart.offset+MYSTERY_STEP_HALFPIXELS);
++   if(mystery_cart.offset>=MYSTERY_TILE_HALFPIXELS){
++      mystery_cart.offset=(u8)(mystery_cart.offset-MYSTERY_TILE_HALFPIXELS);
++      mystery_cart.pos=to;
++      from=to;
++   }
++   u8 a=MysteryXY(mystery_cart.segment,from);
++   s16 px=(s16)(ARENA_START_X+((a>>4)<<1))<<3;
++   s16 py=(s16)(ARENA_START_Y+((a&15)<<1))<<3;
++   u8 mv=mystery_cart.offset>>1;
++   if(dir==RIGHT) px+=mv; else if(dir==LEFT) px-=mv; else if(dir==DOWN) py+=mv; else py-=mv;
++   MysteryKillPlayersAtPixel(px,py);
++   if(mystery_cart.owner!=255){
++      player_x[mystery_cart.owner]=(u8)(px>>3);
++      player_y[mystery_cart.owner]=(u8)(py>>3);
++   }
++}
+ static inline void MysteryUpdate(void){
+    if(--mystery_cart.portal_timer==0){
+       mystery_cart.portal_timer=MYSTERY_PORTAL_FRAME_TICKS;
+       mystery_cart.portal_frame=(u8)((mystery_cart.portal_frame+1)%3);
+       MysteryDrawPortals(mystery_cart.portal_frame);
+    }
++   if(mystery_cart.phase==MYSTERY_PHASE_PARKED) return;
++   if(mystery_cart.owner==255){ mystery_cart.phase=MYSTERY_PHASE_PARKED; mystery_cart.pos=0; mystery_cart.offset=0; return; }
++   u8 p=mystery_cart.owner;
++   if(mystery_cart.phase==MYSTERY_PHASE_ENTER){
++      if(++mystery_cart.offset<MYSTERY_JUMP_FRAMES) return;
++      mystery_cart.offset=0;
++      MysteryTileXY(mystery_cart.segment,0,&player_x[p],&player_y[p]);
++      mystery_cart.phase=MYSTERY_PHASE_OUTBOUND;
++      return;
++   }
++   if(mystery_cart.phase==MYSTERY_PHASE_OUTBOUND){
++      MysteryStepRide(false);
++      u8 len=pgm_read_byte(&mystery_route_len[mystery_cart.segment]);
++      if(mystery_cart.pos>=len-1){
++         mystery_cart.offset=0;
++         mystery_cart.phase=MYSTERY_PHASE_SINK;
++         mystery_cart.timer=MYSTERY_SINK_FRAMES;
++         EX_SFX_NR(MB_SFX_TELEPORT);
++      }
++      return;
++   }
+    if(mystery_cart.phase==MYSTERY_PHASE_SINK){
+       if(mystery_cart.timer) --mystery_cart.timer;
+       if(!mystery_cart.timer){ mystery_cart.phase=MYSTERY_PHASE_HIDE; mystery_cart.timer=MYSTERY_HIDE_FRAMES; }
+@@ -3051,53 +3164,101 @@
+       if(!mystery_cart.timer){
+          u8 old=mystery_cart.segment, next=(u8)(prand()&3);
+          if(next==old) next=(u8)((next+1+(prand()&1))&3);
+-         mystery_cart.segment=next; mystery_cart.pos=0; mystery_cart.offset=0; mystery_cart.phase=MYSTERY_PHASE_RIDE;
++         mystery_cart.segment=next;
++         mystery_cart.pos=(u8)(pgm_read_byte(&mystery_route_len[next])-1);
++         mystery_cart.offset=0;
++         mystery_cart.phase=MYSTERY_PHASE_RISE;
++         mystery_cart.timer=MYSTERY_SINK_FRAMES;
++         MysteryTileXY(next,mystery_cart.pos,&player_x[p],&player_y[p]);
+       }
+       return;
+    }
+-   u8 route_len=pgm_read_byte(&mystery_route_len[mystery_cart.segment]);
+-   if(mystery_cart.pos>=route_len-1){
+-      mystery_cart.phase=MYSTERY_PHASE_SINK; mystery_cart.timer=MYSTERY_SINK_FRAMES; mystery_cart.offset=0; EX_SFX_NR(MB_SFX_TELEPORT); return;
++   if(mystery_cart.phase==MYSTERY_PHASE_RISE){
++      if(mystery_cart.timer) --mystery_cart.timer;
++      if(!mystery_cart.timer){ mystery_cart.phase=MYSTERY_PHASE_INBOUND; mystery_cart.offset=0; }
++      return;
++   }
++   if(mystery_cart.phase==MYSTERY_PHASE_INBOUND){
++      MysteryStepRide(true);
++      if(!mystery_cart.pos){
++         mystery_cart.offset=0;
++         mystery_cart.phase=MYSTERY_PHASE_EXIT;
++         player_state[p]=MysteryDir(mystery_cart.segment,0);
++      }
++      return;
+    }
+-   mystery_cart.offset=(u8)(mystery_cart.offset+MYSTERY_STEP_HALFPIXELS);
+-   if(mystery_cart.offset>=MYSTERY_TILE_HALFPIXELS){ mystery_cart.offset=(u8)(mystery_cart.offset-MYSTERY_TILE_HALFPIXELS); ++mystery_cart.pos; }
+-   u8 a=MysteryXY(mystery_cart.segment,mystery_cart.pos);
+-   u8 dir=MysteryDir(mystery_cart.segment,mystery_cart.pos);
+-   s16 px=(s16)(ARENA_START_X+((a>>4)<<1))<<3;
+-   s16 py=(s16)(ARENA_START_Y+((a&15)<<1))<<3;
+-   u8 mv=mystery_cart.offset>>1;
+-   if(dir==RIGHT) px+=mv; else if(dir==LEFT) px-=mv; else if(dir==DOWN) py+=mv; else py-=mv;
+-   MysteryKillPlayersAtPixel(px,py);
++   /* EXIT: jump back onto the first clear track cell, leaving the cart parked
++      at route position zero and ready for the next rider. */
++   if(++mystery_cart.offset<MYSTERY_JUMP_FRAMES) return;
++   mystery_cart.offset=0;
++   MysteryTileXY(mystery_cart.segment,1,&player_x[p],&player_y[p]);
++   player_attrb[p]&=(u8)~INCART;
++   player_offset[p]=0;
++   player_frame[p]=0;
++   player_ftime[p]=0;
++   mystery_cart.owner=255;
++   mystery_cart.pos=0;
++   mystery_cart.phase=MYSTERY_PHASE_PARKED;
+ }
+ static inline void MysteryPortalOverlay(u8 x,u8 y){
+    u8 base=(u8)(MYSTERY_PORTAL_SPRITE_BASE+(mystery_cart.portal_frame<<2));
+    for(u8 q=0;q<4;q++) PutSprite((u8)(x+((q&1)<<3)),(u8)(y+((q>>1)<<3)),(u8)(base+q),false,0);
+ }
+-static inline void MysteryRender(void){
+-   if(mystery_cart.phase==MYSTERY_PHASE_HIDE) return;
+-   u8 a=MysteryXY(mystery_cart.segment,mystery_cart.pos);
+-   u8 route_len=pgm_read_byte(&mystery_route_len[mystery_cart.segment]);
+-   u8 dir=(mystery_cart.pos<route_len-1)?MysteryDir(mystery_cart.segment,mystery_cart.pos):MysteryDir(mystery_cart.segment,(u8)(route_len-2));
++static inline void MysteryRenderRide(bool inbound){
++   u8 from=mystery_cart.pos;
++   u8 to=inbound?(u8)(from-1):(u8)(from+1);
++   u8 dir=MysteryDirBetween(mystery_cart.segment,from,to);
++   u8 a=MysteryXY(mystery_cart.segment,from);
+    s16 x=(s16)(ARENA_START_X+((a>>4)<<1))<<3;
+    s16 y=((s16)(ARENA_START_Y+((a&15)<<1))<<3)-8;
+-   if(mystery_cart.phase==MYSTERY_PHASE_RIDE){
+-      u8 mv=mystery_cart.offset>>1;
+-      if(dir==RIGHT) x+=mv; else if(dir==LEFT) x-=mv; else if(dir==DOWN) y+=mv; else y-=mv;
+-      DrawSpriteTile((u8)x,(u8)y,FIRSTSPECIALFRAME+DIR_FRAME_INDEX(dir),0,0,0);
+-      return;
+-   }
+-   /* Lower the 16x24 cart into the portal and clip complete 8-pixel rows,
+-      then redraw the current portal frame over it. */
+-   u8 prog=(u8)(MYSTERY_SINK_FRAMES-mystery_cart.timer);
+-   y+=prog;
++   u8 mv=mystery_cart.offset>>1;
++   if(dir==RIGHT) x+=mv; else if(dir==LEFT) x-=mv; else if(dir==DOWN) y+=mv; else y-=mv;
++   DrawSpriteTile((u8)x,(u8)y,FIRSTSPECIALFRAME+DIR_FRAME_INDEX(dir),0,0,0);
++}
++static inline void MysteryRenderPortal(bool rising){
++   u8 len=pgm_read_byte(&mystery_route_len[mystery_cart.segment]);
++   u8 pos=(u8)(len-1);
++   u8 a=MysteryXY(mystery_cart.segment,pos);
++   u8 dir=rising?MysteryDirBetween(mystery_cart.segment,pos,(u8)(pos-1)):
++                 MysteryDirBetween(mystery_cart.segment,(u8)(pos-1),pos);
++   s16 x=(s16)(ARENA_START_X+((a>>4)<<1))<<3;
++   s16 y=((s16)(ARENA_START_Y+((a&15)<<1))<<3)-8;
++   u8 depth=rising?mystery_cart.timer:(u8)(MYSTERY_SINK_FRAMES-mystery_cart.timer);
++   y+=depth;
+    u8 before=spritecount;
+    DrawSpriteTile((u8)x,(u8)y,FIRSTSPECIALFRAME+DIR_FRAME_INDEX(dir),0,0,0);
+    if((u8)(spritecount-before)==6){
+-      if(prog>=17) spritecount=before;
+-      else if(prog>=9) spritecount=(u8)(before+2);
+-      else if(prog>=1) spritecount=(u8)(before+4);
++      if(depth>=17) spritecount=before;
++      else if(depth>=9) spritecount=(u8)(before+2);
++      else if(depth>=1) spritecount=(u8)(before+4);
++   }
++   MysteryPortalOverlay((u8)x,(u8)(y-depth+8));
++}
++static inline void MysteryRender(void){
++   u8 phase=mystery_cart.phase;
++   if(phase==MYSTERY_PHASE_HIDE) return;
++   if(phase==MYSTERY_PHASE_PARKED){
++      u8 x,y; MysteryTileXY(mystery_cart.segment,0,&x,&y);
++      DrawSpriteTile((u8)(x<<3),(u8)((y<<3)-8),FIRSTSPECIALFRAME+DIR_FRAME_INDEX(MysteryDir(mystery_cart.segment,0)),0,0,0);
++      return;
++   }
++   if(phase==MYSTERY_PHASE_ENTER || phase==MYSTERY_PHASE_EXIT){
++      u8 p=mystery_cart.owner;
++      if(p==255) return;
++      u8 dir=player_state[p]&(UP|DOWN|LEFT|RIGHT);
++      s16 x,y;
++      if(phase==MYSTERY_PHASE_ENTER){ x=(s16)player_x[p]<<3; y=((s16)player_y[p]<<3)-8; }
++      else { u8 cx,cy; MysteryTileXY(mystery_cart.segment,0,&cx,&cy); x=(s16)cx<<3; y=((s16)cy<<3)-8; }
++      u8 move=mystery_cart.offset>>1;
++      if(dir==UP) y-=move; else if(dir==DOWN) y+=move; else if(dir==LEFT) x-=move; else x+=move;
++      u8 arc=(mystery_cart.offset<=16)?(u8)(mystery_cart.offset<<1):(u8)((32-mystery_cart.offset)<<1);
++      y-=arc;
++      DrawSpriteTile((u8)x,(u8)y,THROWSTARTFRAME+DIR_FRAME_INDEX(dir),p*BOMBER_PALLET_ENTRIES,0,0);
++      return;
+    }
+-   MysteryPortalOverlay((u8)x,(u8)(y-prog+8));
++   if(phase==MYSTERY_PHASE_OUTBOUND){ MysteryRenderRide(false); return; }
++   if(phase==MYSTERY_PHASE_INBOUND){ MysteryRenderRide(true); return; }
++   MysteryRenderPortal(phase==MYSTERY_PHASE_RISE);
+ }
+ #endif
+ 
+@@ -4048,7 +4209,7 @@
+          }
+ 		 continue;
+ 	  }
+-#if MAP == 4
++#if MAP == 4 || MAP == 20
+       /* The special-level state machine owns cart riders completely. */
+       if(player_attrb[i] & INCART)
+          continue;
+@@ -4117,6 +4278,10 @@
+          adjacent aligned cell.  The CT metatile remains solid otherwise. */
+       if((state & MOVE) && !player_offset[i] && MinecartTryEnter(i,state & (UP|DOWN|LEFT|RIGHT)))
+          continue;
++#elif MAP == 20
++      /* MYSTERY CART is likewise inert until a player deliberately boards it. */
++      if((state & MOVE) && !player_offset[i] && MysteryTryEnter(i,state & (UP|DOWN|LEFT|RIGHT)))
++         continue;
+ #endif
+ 
+ 	  if(state & BOMB){
+diff -ruN '--exclude=PASS214_TO_PASS215_MYSTERY_CART_RIDE_RESTORE.patch' /mnt/data/mb214/MegaBomber/render.h /mnt/data/mb215/render.h
+--- /mnt/data/mb214/MegaBomber/render.h	2026-09-22 11:05:04.000000000 +0000
++++ /mnt/data/mb215/render.h	2026-09-22 14:13:47.174050281 +0000
+@@ -385,7 +385,7 @@
+       
+ 	  if(blip && player_attrb2[t] & INVULN_MASK)//invulnerable
+ 	     continue;
+-#if MAP == 4
++#if MAP == 4 || MAP == 20
+       if(player_attrb[t] & INCART)
+          continue;
+ #endif
+@@ -496,7 +496,7 @@
+       DrawBombs();
+ #endif
+ #if MAP == 20
+-   /* Keep the autonomous cart and its sink-mask portal above ground bombs on
++   /* Keep the MYSTERY CART and its sink-mask portal above ground bombs on
+       both BLINK phases; this avoids alternating bomb/cart priority. */
+    MysteryRender();
+ #endif
+diff -ruN '--exclude=PASS214_TO_PASS215_MYSTERY_CART_RIDE_RESTORE.patch' /mnt/data/mb214/MegaBomber/tools/rebuild_mystery_cart.py /mnt/data/mb215/tools/rebuild_mystery_cart.py
+--- /mnt/data/mb214/MegaBomber/tools/rebuild_mystery_cart.py	2026-09-21 05:10:08.000000000 +0000
++++ /mnt/data/mb215/tools/rebuild_mystery_cart.py	2026-09-22 14:15:57.533813186 +0000
+@@ -45,9 +45,26 @@
+ black=[[0]*64]
+ (D/'tiles.inc').write_text('/* Generated by tools/rebuild_mystery_cart.py */\nconst char MapTiles[] PROGMEM ={\n'+frag(base)+'\n#include "../powerups.inc"\n#include "specialtiles.inc"\n/* Shared all-black status-row tile. */\n'+frag(black)+'\n};\n')
+ (D/'specialtiles.inc').write_text('/* Three portal frames followed by V/H and four rail corners. */\n'+frag(special)+'\n')
+-# Reuse exact MANIC MINECART cart/debris bank; append the same three portal
+-# frames as direct-color sprite overlays for the sink mask.
+-cart=(ROOT/'data'/'graphics'/'map4'/'specialsprites.inc').read_text()
++# Reuse only the nine MANIC MINECART cart tiles (0..8). MAP20 has no debris,
++# so omitting tiles 9..11 saves 192 bytes of flash. Append the three 2x2
++# portal frames as direct-color sprite overlays for the sink/rise mask.
++def sprite_tiles(path,count):
++    src=Image.open(path).convert('RGBA')
++    if src.width!=16 or src.height%8: raise SystemExit(f'{path}: invalid sprite sheet size {src.size}')
++    data=[]
++    for p in src.getdata():
++        if p[3]==0: data.append(0xFE); continue
++        c=p[:3]
++        if c not in EX: raise SystemExit(f'{path}: non-BBGGGRRR color {c}')
++        data.append(EX[c])
++    out=[]
++    for ti in range(count):
++        tx=(ti&1)*8; ty=(ti>>1)*8; t=[]
++        for y in range(8):
++            a=(ty+y)*src.width+tx; t.extend(data[a:a+8])
++        out.append(t)
++    return out
++cart=sprite_tiles(ROOT/'data'/'graphics'/'map4'/'specialsprites.png',9)
+ portal=sum((cell(i) for i in (34,38,42)),[])
+-(D/'specialsprites.inc').write_text('/* Generated cart + portal overlay bank. */\n'+cart+'\n'+frag(portal)+'\n')
++(D/'specialsprites.inc').write_text('/* Generated 9 cart + 12 portal overlay tiles. */\n'+frag(cart+portal)+'\n')
+ print('Generated MAP20 MYSTERY CART graphics')
+diff -ruN '--exclude=PASS214_TO_PASS215_MYSTERY_CART_RIDE_RESTORE.patch' /mnt/data/mb214/MegaBomber/tools/rebuild_sprites.py /mnt/data/mb215/tools/rebuild_sprites.py
+--- /mnt/data/mb214/MegaBomber/tools/rebuild_sprites.py	2026-09-22 11:05:04.000000000 +0000
++++ /mnt/data/mb215/tools/rebuild_sprites.py	2026-09-22 14:10:48.467465201 +0000
+@@ -388,6 +388,8 @@
+ #include "map13/specialsprites.inc"
+ #elif MAP == 14
+ #include "map14/specialsprites.inc"
++#elif MAP == 20
++#include "map20/specialsprites.inc"
+ #endif
+ };
+ #endif
+@@ -396,8 +398,8 @@
+ # pallet.inc is generated from palettes.png by tools/rebuild_graphics.py.
+ 
+ # Frame table writer.
+-# Renumbered MAP1/MAP2/MAP4 retain the historical minecart metasprite frames.
+-# Other maps use the compact shared physical table, so collapse
++# Renumbered MAP1/MAP2/MAP4 plus MYSTERY CART MAP20 retain the historical
++# minecart metasprite frames. Other maps use the compact shared physical table, so collapse
+ # repeated shared logical poses into a physical table plus a 1-byte map. This
+ # keeps every logical frame number unchanged while saving ROM in larger stages.
+ shared_unique=[]
+@@ -466,7 +468,7 @@
+ for i in range(0,len(shared_frame_map),20):
+     lines.append("  "+",".join(str(v) for v in shared_frame_map[i:i+20]) + ",")
+ lines += [
+-    "#if MAP == 1 || MAP == 2 || MAP == 4",
++    "#if MAP == 1 || MAP == 2 || MAP == 4 || MAP == 20",
+     "  SHARED_UNIQUE_FRAMES+0,SHARED_UNIQUE_FRAMES+1,SHARED_UNIQUE_FRAMES+2,SHARED_UNIQUE_FRAMES+3,",
+     "#endif",
+     "};",
+@@ -483,6 +485,8 @@
+     '#include "map3/specialframes.inc"',
+     "#elif MAP == 4",
+     '#include "map4/specialframes.inc"',
++    "#elif MAP == 20",
++    '#include "map20/specialframes.inc"',
+     "#endif",
+     "};",
+     "",
+diff -ruN '--exclude=PASS214_TO_PASS215_MYSTERY_CART_RIDE_RESTORE.patch' /mnt/data/mb214/MegaBomber/tools/validate_map20_mystery_cart.py /mnt/data/mb215/tools/validate_map20_mystery_cart.py
+--- /mnt/data/mb214/MegaBomber/tools/validate_map20_mystery_cart.py	2026-09-21 06:49:16.000000000 +0000
++++ /mnt/data/mb215/tools/validate_map20_mystery_cart.py	2026-09-22 14:15:57.536937192 +0000
+@@ -5,10 +5,42 @@
+ st=(r/'data/strings.inc').read_text(); assert 'MYSTERY CART' in st and 'levelNameOffset[22]' in st
+ bu=(r/'bundle.h').read_text(); assert 'MB_BUNDLE_MAP_COUNT          22U' in bu and 'MB_BUNDLE_PREVIEW_COUNT      22U' in bu
+ lo=(r/'logic.h').read_text(); assert lo.index('static void MysteryReset(void);') < lo.index('void LoadLevel()') < lo.index('static void MysteryReset(void){')
+-for q in ['MYSTERY_SEGMENTS 4','MYSTERY_PHASE_SINK','MYSTERY_PORTAL_SPRITE_BASE','next==old','MysteryKillPlayersAtPixel','MysteryPortalOverlay']:
+-    assert q in lo,q
++for q in [
++    'MYSTERY_SEGMENTS 4','MYSTERY_PHASE_PARKED','MYSTERY_PHASE_ENTER',
++    'MYSTERY_PHASE_OUTBOUND','MYSTERY_PHASE_SINK','MYSTERY_PHASE_HIDE',
++    'MYSTERY_PHASE_RISE','MYSTERY_PHASE_INBOUND','MYSTERY_PHASE_EXIT',
++    'MysteryTryEnter','mystery_cart.owner=255','mystery_cart.phase=MYSTERY_PHASE_PARKED',
++    'MysteryPortalOverlay','Map20UnderSubTile','Map20RestoreSubTile','base==PLAYERSTART || base==BLOCK_START',
++    '#elif MAP == 20\n   Map20RestoreSubTile(x+0,y+0);',
++    '#elif MAP == 20\n   Map20RestoreSubTile(x,y);',
++]: assert q in lo,q
++# The autonomous pass185 behavior must not come back.
++assert 'mystery_cart.phase=MYSTERY_PHASE_RIDE' not in lo
++assert 'one autonomous minecart' not in lo
++# Normal input/render/update must leave an occupied cart rider to the special state machine.
++assert '#if MAP == 4 || MAP == 20' in (r/'input.h').read_text()
++assert '#if MAP == 4 || MAP == 20' in (r/'render.h').read_text()
++# MAP20 must actually compile its generated direct-color cart/portal bank and four minecart metasprite frames.
++sp=(r/'data/graphics/sprites.inc').read_text(); assert '#elif MAP == 20\n#include "map20/specialsprites.inc"' in sp
++fr=(r/'data/graphics/frames.inc').read_text(); assert '#if MAP == 1 || MAP == 2 || MAP == 4 || MAP == 20' in fr
++assert '#elif MAP == 20\n#include "map20/specialframes.inc"' in fr
++gen=(r/'tools/rebuild_sprites.py').read_text(); assert 'MAP == 20' in gen and 'map20/specialsprites.inc' in gen and 'map20/specialframes.inc' in gen
++# 9 cart + 12 portal overlay direct-color tiles; MAP20 omits MANIC's 3 debris tiles.
++ss=(r/'data/graphics/map20/specialsprites.inc').read_text(); assert ss.count('/* tile ')==21
++assert 'MYSTERY_PORTAL_SPRITE_BASE (FIRSTSPECIALSPRITE+9)' in lo
+ mp=(r/'data/graphics/map20/map.inc').read_text(); assert mp.count('MYSTERY_PORTAL0')>=1
++# Every route is orthogonally contiguous, starts on track, and ends at one of the four portal cells.
++routes=[
++    [(4,2),(5,2),(6,2),(7,2),(8,2),(8,3),(8,4),(9,4)],
++    [(2,2),(2,3),(2,4),(3,4),(4,4),(5,4)],
++    [(9,8),(8,8),(7,8),(6,8),(5,8),(4,8),(4,7),(4,6),(5,6)],
++    [(12,3),(12,4),(12,5),(12,6),(11,6),(10,6),(9,6)],
++]
++portals={(9,4),(5,4),(5,6),(9,6)}
++for route in routes:
++    assert route[-1] in portals
++    for a,b in zip(route,route[1:]): assert abs(a[0]-b[0])+abs(a[1]-b[1])==1
+ # Tile ceiling: black raw VRAM index must remain <=255 with 36 RAM tiles.
+ off=(r/'data/graphics/map20/tileoffsets.inc').read_text(); assert 'NUM_SPECIAL_TILES 36' in off
+ assert (r/'data/previews/preview20.png').exists()
+-print('PASS: MAP20 MYSTERY CART has four independent portal-ended routes, autonomous random-segment cart, masked sink, 22-map bundle/menu wiring, and safe tile-bank size')
++print('PASS: MAP20 MYSTERY CART is parked/rideable, teleports the rider between routes, restores authored track/portal art, and compiles its cart/portal sprite bank')

@@ -1,0 +1,21 @@
+MegaBomber pass 50 - TRAPDOOR level integration
+================================================
+
+- Added MAP6 named TRAPDOOR.
+- Level select, preview cache, and release build now cover seven maps: MAP0..MAP6.
+- PREVIEW_COUNT increased from 6 to 7; trophy/title SPI-RAM base remains computed from PREVIEW_COUNT.
+- MBMAP6.UZE and PREVIEW6.DAT are part of the default release build.
+
+MAP6 graphics
+- Added data/graphics/map6 using the supplied 16x608 trapdoor strip as leveltiles.png.
+- For this pass, MAP6 compiles only the first 139 shared gameplay slots, matching the conservative approach used before gimmick logic exists.
+- The extra source-art tail at the bottom of the strip is preserved intact in leveltiles.png and trapdoor_source.png for a later trapdoor-mechanic pass.
+- No level-specific sprite frames are introduced yet.
+
+Gameplay/layout
+- Initial MAP6 arena is a static playable layout with the center three gameplay cells left open for a future trapdoor gimmick.
+- No trapdoor logic is guessed in this pass.
+
+Previews/selector
+- Added preview6.png / PREVIEW6.DAT and the display name TRAPDOOR.
+- Selector wrap and chainload logic now span 0..6.

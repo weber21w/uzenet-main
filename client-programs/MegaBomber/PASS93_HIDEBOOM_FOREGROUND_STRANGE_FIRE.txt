@@ -1,0 +1,33 @@
+MegaBomber pass 93 - HIDE SEEK BOOM foreground optimization + STRANGE LOOP fire seam
+
+HIDE SEEK BOOM / MAP8
+- Removed the unconditional full-arena foreground-sprite pass. The authored map
+  contains 27 H/G foliage metatiles = 108 8x8 foreground fragments, so the old
+  path could immediately saturate MAX_SPRITES=31 even with no CPU players.
+- Resident H/G tiles now use Mode3's existing foreground restoration only when
+  an actual sprite overlaps them. These authored foreground fragments are fully
+  opaque 8x8 tiles and exactly match their resident background counterparts.
+- Added a compact 27-byte packed metatile position list. Each frame checks only
+  those 27 authored H/G metatiles, and emits a foreground sprite only when a
+  bomb/fire/powerup has temporarily replaced that particular 8x8 background
+  fragment. Normal untouched gameplay therefore emits zero MAP8 foreground
+  sprites.
+- Mode3 now recovers the original ROM tile identity when multiple sprites touch
+  the same MAP8 ramified tile in one frame, so the foreground restore remains
+  correct for overlapping sprites.
+
+STRANGE LOOP / MAP12
+- The editable source strip had a bad bottom scanline in all three FIRE_VERT
+  animation metatiles. This produced the visible horizontal seam when vertical
+  fire segments repeated.
+- Corrected the bottom scanline of all three vertical-fire frames in both
+  strange_loop_source.png and the canonical leveltiles.png by restoring the
+  preceding continuous fire row.
+- Horizontal repeated FIRE_HORZ edges were checked and did not have the same
+  missing-edge problem.
+
+Validation
+- All tools/validate_*.py validators pass.
+- tools/check_graphics_sources.py passes after regeneration.
+- make -n MAP=8 single and make -n MAP=12 single resolve correctly.
+- Final AVR compile/link/size was not run because avr-gcc is unavailable here.

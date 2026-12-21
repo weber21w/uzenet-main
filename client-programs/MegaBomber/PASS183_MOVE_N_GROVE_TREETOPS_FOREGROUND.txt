@@ -1,0 +1,7 @@
+Pass 183
+
+- MOVE N GROVE arrows only redirect kicked bombs once the bomb is fully aligned to the 16x16 arrow metatile.
+- Powerup odds: kick 18/256, glove/throw 9/256; total item probability unchanged.
+- TREE TOPS: all six trees shifted right one 8x8 renderer tile (8 px), aligning the opaque root pairs with gameplay metatiles.
+- TREE TOPS vegetation no longer uses dynamic foreground sprites. Mode 3 does one aligned late foreground restore over players and temporary bomb/fire/powerup tiles, with partial alpha masks and full opaque-tree restores.
+- Thrown bombs remain a front layer above the canopy.

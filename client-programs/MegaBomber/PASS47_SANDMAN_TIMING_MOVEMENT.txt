@@ -1,0 +1,35 @@
+MegaBomber pass 47 - Sand Man timing and tile-map movement
+
+Warning cadence
+- Sand Man starts in the regular-eye frame for 132 video frames.
+- It then flashes exactly:
+    7 yellow, 7 regular,
+    7 yellow, 7 regular,
+    7 yellow, 7 regular,
+    7 yellow,
+    16 regular.
+- Only the four 8x8 map cells that differ between the two deduplicated frames
+  are rewritten during eye flashes. The full 6x6 overlay is not redrawn for
+  every blink.
+
+Movement
+- After the final 16 regular-eye frames, choose UP/DOWN/LEFT/RIGHT with
+  prand()&3.
+- Keep the regular-eye frame during travel.
+- Move one 8x8 renderer tile every 8 frames. This is the tile-map equivalent
+  of the original 1 pixel/frame motion: 8 pixels per 8 frames.
+- Travel exactly two 8x8 tiles (16 pixels) from center, then reverse and return
+  to the exact start position at the same rate.
+- After returning to center, restart the 132-frame idle period and repeat.
+- Movement uses Map4SandManPlace(), so the 36-byte logical underlay is restored
+  and recaptured at every tile step. No sprite/metasprite implementation or
+  bomb-system redesign was added.
+
+Tuning
+- SANDMAN_MOVE_FRAMES is intentionally a single constant (8). If hardware play
+  shows the trap should be slightly faster, 7 is the next clean setting.
+
+Validation
+- MAP4 deduplicated art budget remains 215 ROM tile IDs / max physical VRAM ID
+  250 with RAM_TILES_COUNT=36.
+- Timing validator checks 132 + 7/7/7/7/7/7/7 + 16 and the 2-out/2-back motion.

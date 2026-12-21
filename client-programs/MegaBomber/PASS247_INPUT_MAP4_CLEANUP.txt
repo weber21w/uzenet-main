@@ -1,0 +1,12 @@
+MegaBomber pass247 - input edge compaction + MAP4 foreground cleanup
+
+- Six live GUI loops compute padstate & ~oldpadstate once per iteration instead
+  of issuing repeated noinline LeftDown/RightDown/UpDown/DownDown calls.
+- Opposite pairs are treated as mechanically impossible on supported physical
+  controllers. Diagonals remain supported; each menu keeps its historical
+  action/vertical/horizontal precedence.
+- MANIC MINECART has no foreground layer. graphics_manifest now declares zero
+  MAP4 foreground masks, rebuild_graphics no longer reads map4/foreground.png,
+  the misleading leftover PNG is removed, and foreground.inc is a one-line
+  no-mask marker. MAP4 never linked that bank, so this is source/build cleanup
+  rather than a claimed 80-byte AVR flash saving.

@@ -1,0 +1,26 @@
+MegaBomber pass 82b - IGLOO underlay bounds/timing fix
+
+Problem:
+- Old AVR-GCC reported array-bounds warnings around igloo_under[].
+- On IGLOO ARENA the level could black-screen / lose sync, consistent with RAM
+  corruption or excessive foreground masking work.
+
+Changes:
+- Replaced opaque underlay indexing derived from SPECIAL_OCCLUSION tile IDs with
+  a coordinate-derived 0..15 slot mapping (8 slots per igloo).
+- Every igloo_under[] access now has an explicit idx < MAP12_IGLOO_UNDER_COUNT
+  bound check; no t-SPECIAL_OCCLUSION_START or t2-SPECIAL_OCCLUSION_START array
+  indexing remains.
+- Initial underlay setup uses the same coordinate helper, so loading the level
+  cannot derive an underlay index from arbitrary tile data.
+- Kept the cache at 16 bytes: no additional SRAM use.
+- Unrolled the 8-pixel foreground-mask inner loop. This preserves the exact
+  partial mask while reducing AVR work when a player crosses an igloo edge.
+- MAP1/MAP2 foreground.inc remains linked explicitly.
+- Updated validate_map12_igloo.py to reject unsafe tile-ID underlay indexing.
+
+Validation:
+- All map/gameplay validators pass.
+- MAP1, MAP2 and MAP4 dry-run build command generation passes.
+- avr-gcc is unavailable in this environment, so final AVR compile/size must be
+  checked on the normal Uzebox toolchain.

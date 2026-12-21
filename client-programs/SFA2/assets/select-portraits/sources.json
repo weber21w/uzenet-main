@@ -1,0 +1,279 @@
+{
+  "Ryu": {
+    "frame": 1200,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "0e218315f899b5e92bb452fb012beedc1a8b80872b639743bda8d0a237c9d4c8",
+      "cgram": "0ac1242456ac0235f05b0c0f1fed32533d09d5664190d07cea7ac1e130f5e2c9",
+      "json": "9d4ca32bb175c557b1f4ec91029ed4ad6b211383085b937db1eb427022e820b6"
+    }
+  },
+  "Ken": {
+    "frame": 1740,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "de6de4896cf7455df8812d307c07e0e61b255655191e8617173fada3074fadff",
+      "cgram": "e88308cc4b85756155fd7b06530531f24ae07869ec3fce186cf979a92c696191",
+      "json": "141b0cc4cd2f7ba35f5d60a6ab12d37c0a68127b544ee74dc1ba295ded9a25aa"
+    }
+  },
+  "Sagat": {
+    "frame": 2580,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "e8d971028206ecbea98221b7b0676bc5f31290c2cfcc69316b69546ec5414867",
+      "cgram": "20d314d377c9e035f12615a2a32d002adcf20c040709788c92201593131c5ea1",
+      "json": "97f04da57fcbb743e5c3d45be342ac2984643ad4f98d0d991a1a5359f944ca8a"
+    }
+  },
+  "Charlie": {
+    "frame": 2100,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "28f3d8928123e8c20035c6c6354e6517221f63da16792fa94bbe8fe63a91677c",
+      "cgram": "c39d0b93d02ad1d7e5caf94307de68be6fea7a0a3a4a81d37f2bbfb956bb5e15",
+      "json": "aef7b240864a0e9c4e2c222dba665e588e3c89606f044961288503920f99818a"
+    }
+  },
+  "Chun-Li": {
+    "frame": 1470,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "5b9d75c4602d3c46f8b9445ea9069b583132091ff434859f112591f787174356",
+      "cgram": "fba4c86af84d101501710211334cea959f7e4aef7f83a2d3cb4908b0e89de48c",
+      "json": "87be8f95cc8d7ab2116044deb9d6f1ca872d8351e8a9c146f86543ba4a3c0cee"
+    }
+  },
+  "M Bison": {
+    "frame": 3480,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "e6900a8ba5279c93b1d21fcdcb0baf2e4b66e6b05fa9cdb0d03b48b721154b6e",
+      "cgram": "3d323d0fed761765cc61a9ed2aada7f653a300dfba07eac105220c7df9760b7f",
+      "json": "337c5a68fa7ee0936d9d239f8bae98f99ad84ae9b273cd461c76dd6b9a069d77"
+    }
+  },
+  "Guy": {
+    "frame": 1680,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "6e439fdfe9f0f78b392543e8397634d0cddd70c42e0d12e79ba2002d957c70af",
+      "cgram": "a8cf3731a05606a28f0cf19b9a36c0e490304ea0557e5baa61ebce96b3bb1d9d",
+      "json": "3665f644df8f4c69223a2f2a9e862092265bcb80cede7a4b76b4bdcf96bb3037"
+    }
+  },
+  "Gen": {
+    "frame": 3060,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "0f246ead0f2e739c01eb4ff0c278480feaa6d74bf6e0a50b8f3794289250770a",
+      "cgram": "910f34864b4f8793a2e5e60597570cecb200c17529bd74b974ff3dbdd0f83f0f",
+      "json": "97d5164f8f5c178c42c4af07f9e043763c61d67298ff5fcf4f263bb5ca79ab5f"
+    }
+  },
+  "Dan": {
+    "frame": 3540,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "2ea4935d96e87548d047f6e3dd355e5d9d720dbe503eafe1996e7e8fcc93fad4",
+      "cgram": "7ffb5f1833055ce2333bd800b1d1d5dfead7a4a043491f6384625c103e5eb6dc",
+      "json": "8c134883fe78e837fef0173e54f997021c41904f5cdb711b55a9025c1f3c34c0"
+    }
+  },
+  "Birdie": {
+    "frame": 2220,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "9a2f89938c826a7c4133574662c7dad6970edd7a2adbb15cdea17197ad87e1a8",
+      "cgram": "78780185b1443adcb2dada8be9c1c731a251aa2f01fda4277aac992707794a81",
+      "json": "e36874bce35f617ddd84aeeb116e6cf347063677af710422c418819197a2b01c"
+    }
+  },
+  "Akuma": {
+    "frame": 3300,
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "36733b54e95bc49da17ed73549b3231a26d509dd2a99c4d7cb0714b9cdaf3219",
+      "cgram": "56b89aef60e2e698feaa9e7e3ce7a59bba57ac9e075f6b3f31e4157be03842be",
+      "json": "49a95711d6a918af57f6b70839fbccea697155730527b59942bee67daaed5f56"
+    }
+  },
+  "Zangief": {
+    "frame": 2010,
+    "source": "build\\zangief-menu-capture\\002010",
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "1e983182cb8b6d430ebd96c657c7a66bd7bab44cde2d859830df795fde4e4f0e",
+      "cgram": "67f8118c3a7f08bdfd476b29ec4c2190bcb6cf237483390fe89fa8e84c59fae5",
+      "json": "77de00363c5ae4ee83e63a64829da9b46905a1e3f67c6a18740efd3a359e224d"
+    }
+  },
+  "Dhalsim": {
+    "frame": 1980,
+    "source": "build\\menu-capture\\001980",
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "ba5df892fc01c30c139f999cff6e8b47a02ee8db482878810c0d06fedb860970",
+      "cgram": "3c2d4c6e904f312d54d2964245554f2bd56c8b6eff3ad2c746eb054acae43f1c",
+      "json": "3661c126d1d44f76779737185dec993b770d50013211dcfcf8e3661c73183a05"
+    }
+  },
+  "Adon": {
+    "frame": 1380,
+    "source": "build\\menu-capture\\001380",
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "8b869c7b39055f5bba4253903ae55725ad2a695a698c4c1fa65fd0fb4f668c84",
+      "cgram": "45f49d261769dfac5ebd5c1bccc0162648ea3287d41880df49f847f384860551",
+      "json": "04f16234a1bd96ef140454cd646e49a607321c519e1a11a5f78731c436a93f67"
+    }
+  },
+  "Rose": {
+    "frame": 2340,
+    "source": "build\\menu-capture\\002340",
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "6f8dd358b09bd9c18f5c801faa2f59c1916e6313b1c63089a546c0d14c35acbc",
+      "cgram": "294a4a3bc512d2a1a09c11e8446cbe82923a5a8f74aeb02e7a03a7164d50dccd",
+      "json": "3d7f9def917301eb09c4f8a5cf59661cc249ce01e2ff9500e2dab6081db1d78c"
+    }
+  },
+  "Sakura": {
+    "frame": 2940,
+    "source": "build\\menu-capture\\002940",
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "dbf024c2b6b9886298bd98b83c1c4fb6dcd16ea2933921c239addcd937863227",
+      "cgram": "8a5b9fa99d951d9f7272e50d383064d58b84cb920352562c533b7d1953deeff7",
+      "json": "3464c735538fe72c68b67d5f1e29c09ee2f5189d2f1c3abc21eeb72203f2379b"
+    }
+  },
+  "Sodom": {
+    "frame": 2460,
+    "source": "build\\menu-capture\\002460",
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "c6857662f46a13fa940870f560cf1669ce52d6c7ff0ad01a12004612f1c801ca",
+      "cgram": "f04cb8730779cc4193430b2327c8fa075db8359e22ee3585681c9770a893bdfd",
+      "json": "965cab91542497920d7608c9f0e130f4666b6c865cac330f25df02ca551e7900"
+    }
+  },
+  "Rolento": {
+    "frame": 2820,
+    "source": "build\\menu-capture\\002820",
+    "layer": 0,
+    "crop": [
+      0,
+      24,
+      72,
+      120
+    ],
+    "sha256": {
+      "vram": "e4bfbddb498cb55fb39eab3f7d2ddd51110f91350a90d0eab528c99c703ae456",
+      "cgram": "d842b505397355c744ee10f363f24bfe14c67ba16d637248a9507a3b2b413942",
+      "json": "c8edbc5453f460d5bd3b584b7b0c270a17d5cdd2ea2de8772135f3ed9ec55abe"
+    }
+  }
+}

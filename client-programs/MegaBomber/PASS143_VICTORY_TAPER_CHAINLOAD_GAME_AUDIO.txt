@@ -1,0 +1,13 @@
+MegaBomber pass143 - victory taper + chainload GAME audio residency
+
+- Applied a ~50 ms terminal fade directly to data/music/trophy.flac, mirroring
+  the pass142 source-level Ready/Pre-Game fix. The rest of the FLAC after the
+  cue remains digital silence; no trophy-specific mixer/runtime fade was added.
+- Regenerated data/MBADPCM.DAT and data/adpcm_music.inc from the tapered source.
+- Before chainloading a different map, MAP0 now loads the GAME ADPCM set into
+  its fixed SPI-RAM region and only then writes the resume mailbox.
+- This makes MB_ADPCM_CACHE_GAME part of the handoff. The destination ROM's
+  MbAdpcmPrepareMatch() therefore re-arms the resident GAME data instead of
+  depending on a fresh 1.1 MB SD/FAT load after Bootloader5 reset.
+- The existing child fallback is retained: if the parent preload failed and the
+  GAME cache bit is absent, the child may still attempt its normal load.

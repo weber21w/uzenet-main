@@ -1,0 +1,67 @@
+MegaLemmings Pass 27 validation
+=========================
+
+Scope
+-----
+Pass 27 continues from Pass 26 without adding persistent AVR state. It corrects
+current-Lix single-player #SECONDS handling and implements exact TORUS_X/TORUS_Y
+world topology in UZLP v9.
+
+Pack / compatibility
+--------------------
+Source scan: 874 tutorial + single-player Lix levels from the same LixD archive.
+Accepted solo levels: 605 (Pass 26: 532; +73).
+  +29: positive #SECONDS was the only prior blocker; current Lix ignores this
+       field in single-player.
+  +44: torus levels now supported.
+Torus split: 24 X-only, 10 Y-only, 10 X+Y.
+Hidden link entry: Invertislands, final directory entry 606.
+Total UZLP v9 streams: 606 * 4 = 2424.
+Remaining rejected candidates: 269.
+  triggered traps/flingers: 181 (147 single-reason)
+  population >60:          89  (59 single-reason)
+  current gadget metadata: 44  (24 single-reason)
+Reasons overlap.
+
+Compatibility preservation
+--------------------------
+PASS: first 532 solo selector positions preserve Pass 26 sourceIndex/title.
+PASS: all four compressed streams for those 532 levels are byte-identical.
+PASS: hidden Invertislands four streams are byte-identical.
+PASS: all 19 music stream payloads, loop offsets and flags are byte-identical;
+      only absolute UZMU directory offsets move.
+
+Torus representation
+--------------------
+UZLP directory byte 72:
+  bit 0 ploder type
+  bit 1 TORUS_X
+  bit 2 TORUS_Y
+The new flags unpack into existing LevelMeta.metaReserved bits, so LevelMeta does
+not grow.
+
+The visual builder emits virtual 64x64 overhang chunks for wrapped axes, sampled
+modulo exact authored dimensions. This handles seams on non-64-aligned maps.
+Physics/camera/proximity/exit/flinger/batter/hazard movement use wrapped
+coordinates and shortest wrapped deltas. Normal terrain edits keep the Pass 26
+fast tile path; only masks that cross a torus seam take the wrapped per-pixel
+path.
+
+Validation executed
+-------------------
+PASS: strict host C build (-Wall -Wextra -Werror).
+PASS: host gameplay/link suite, including torus metadata, seam-crossing camera
+      cache, wrapped render position, and walker right-edge -> X=0 transition.
+PASS: every one of 606 packed worlds loads and fills a visual cache.
+PASS: all 2424 UZLP streams structurally decode.
+PASS: 44 accepted torus solo maps have the expected v9 overhang chunk geometry.
+PASS: UZMU v1: 19 songs, 40788 bytes, max burst 11, 16-byte ring simulation.
+PASS: Pass 19 hardware video invariants: 96x64, 13/14 clocks, +8 active clocks.
+
+Target build
+------------
+The previous user-reported Pass 23/25-era target measurement was:
+  Program: 50060 bytes (76.4%)
+  Data:     3906 bytes (95.4%)
+Pass 27 intentionally adds no persistent AVR object/array. Final avr-gcc/avr-size
+must still be checked in the user's Uzebox tree; this environment lacks avr-gcc.

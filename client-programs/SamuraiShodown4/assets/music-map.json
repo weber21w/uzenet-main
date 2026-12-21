@@ -1,0 +1,23 @@
+{
+  "status": "Provisional character-order mapping; awaiting listening confirmation",
+  "tracks": {
+    "Ryu": "01",
+    "Ken": "02",
+    "Sagat": "0C",
+    "Charlie": "04",
+    "Chun-Li": "05",
+    "Gen": "12",
+    "Guy": "08",
+    "M Bison": "0B",
+    "Dan": "0D",
+    "Birdie": "09",
+    "Akuma": "03",
+    "Zangief": "11",
+    "Dhalsim": "10",
+    "Adon": "06",
+    "Rose": "0A",
+    "Sakura": "0E",
+    "Sodom": "07",
+    "Rolento": "0F"
+  }
+}

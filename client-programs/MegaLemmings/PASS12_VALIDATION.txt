@@ -1,0 +1,26 @@
+MegaLemmings Pass 12 validation
+=========================
+
+Implemented:
+- cursor visibility timeout removed; pointer intentionally remains visible on every UI/game screen
+- joypad D-pad moves the shared pointer even when a mouse is present
+- A/LMB remain primary assign/activate
+- B/RMB cycle only currently available skills during gameplay
+- gameplay L/R adjust release flow without going slower than the authored interval
+- SNES X hold performs 4x simulation by running one normal physics tick per display field
+- pause menu expanded to CONTINUE / RESTART / RATE / SPEED / QUIT
+- mouse-only RATE and persistent SPEED changes remain accessible with two buttons
+
+Validation completed here:
+- host -std=c99 -Wall -Wextra -Werror suite: PASS
+- all 25 curated UZLP v5 levels and 100 streams still decode: PASS
+- permanent cursor on selector and pause menu: PASS
+- joypad cursor motion while mouse-present flag is set: PASS
+- release-rate monotonic increase/decrease: PASS
+- X fast-forward immediate physics tick: PASS
+- pause-menu persistent 4x toggle: PASS
+- target-side input.c/game.c GNU99 syntax parse with AVR/Uzebox compatibility stubs: PASS
+
+Not completed here:
+- final avr-gcc link against the user's Uzebox kernel
+- CUzeBox/hardware timing test

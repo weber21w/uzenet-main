@@ -1,0 +1,19 @@
+MegaBomber pass130 - release size micro-trim
+
+Pass129 fixed the ADPCM startup predictor and preview SPI quiesce but MAP1
+linked four bytes over the 60K .uze program limit.  This pass recovers common
+flash without changing the new audio or preview behavior:
+
+- ADPCM map-select failure paths no longer call the legacy stock-audio beep().
+  They already emit the corresponding EX ADPCM SFX.  The beep remains in the
+  normal/MIDI build.
+- The failed-chainload recovery no longer calls StartSong(SETUP_SONG_OFFSET)
+  twice: MapSelectLoad() already restarts the EX setup loop after the preview
+  read.
+- Stationary bomb-carry aiming writes the facing state directly instead of
+  building a temporary masked direction plus an unreachable fallback.
+- GetCarriedBomb() drops a redundant owner!=255 test; CARRIED is only created
+  on allocated bombs and is cleared/replaced before release.
+
+These are deliberately small, behavior-preserving changes intended to clear
+the MAP1 61444-byte result while leaving pass129's runtime fixes intact.

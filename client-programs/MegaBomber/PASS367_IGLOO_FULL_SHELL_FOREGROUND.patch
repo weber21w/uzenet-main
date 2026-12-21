@@ -1,0 +1,600 @@
+diff --git a/data/graphics/graphics_manifest.json b/data/graphics/graphics_manifest.json
+index 02f9836..94f0703 100755
+--- a/data/graphics/graphics_manifest.json
++++ b/data/graphics/graphics_manifest.json
+@@ -23,7 +23,7 @@
+       "base_tiles": 139,
+       "special_tiles": 44,
+       "special_sprites": 0,
+-      "foreground_masks": 10
++      "foreground_masks": 24
+     },
+     "3": {
+       "base_tiles": 139,
+diff --git a/data/graphics/map2/foreground.inc b/data/graphics/map2/foreground.inc
+index ffcf89a..9e0db92 100755
+--- a/data/graphics/map2/foreground.inc
++++ b/data/graphics/map2/foreground.inc
+@@ -1,25 +1,25 @@
+-/* Generated from foreground.png by tools/rebuild_graphics.py */
++/* Generated from igloo_fg.png by tools/rebuild_graphics.py */
+ const char ForegroundMask[] PROGMEM =
+ {
+   /* mask 0 */
+-  0b00111111,
+-  0b01111111,
+-  0b01111111,
+-  0b00000111,
+-  0b00000111,
+-  0b00000111,
+-  0b00000111,
+-  0b00000111,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000001,
++  0b00000011,
+ 
+   /* mask 1 */
+-  0b11111100,
+-  0b11111110,
+-  0b11111110,
+-  0b11100000,
+-  0b11100000,
+-  0b11100000,
+-  0b11100000,
+-  0b11100000,
++  0b00000000,
++  0b00000000,
++  0b00000111,
++  0b00011111,
++  0b00111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
+ 
+   /* mask 2 */
+   0b00001111,
+@@ -42,26 +42,96 @@ const char ForegroundMask[] PROGMEM =
+   0b11111111,
+ 
+   /* mask 4 */
++  0b00000000,
++  0b00000000,
++  0b11100000,
++  0b11111000,
++  0b11111100,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++
++  /* mask 5 */
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b10000000,
++  0b11000000,
++
++  /* mask 6 */
+   0b00000111,
+   0b00000111,
+-  0b00000111,
+-  0b00000111,
+-  0b00000111,
++  0b00001111,
++  0b00011111,
+   0b00011111,
+   0b00111111,
++  0b00111111,
+   0b01111111,
+ 
+-  /* mask 5 */
++  /* mask 7 */
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11000111,
++  0b00000111,
++
++  /* mask 8 */
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++
++  /* mask 9 */
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11100011,
++  0b11100000,
++
++  /* mask 10 */
++  0b11100000,
++  0b11100000,
++  0b11110000,
++  0b11111000,
++  0b11111000,
++  0b11111100,
++  0b11111100,
++  0b11111110,
++
++  /* mask 11 */
++  0b01111110,
++  0b01111110,
++  0b01111110,
+   0b00000000,
+-  0b00000001,
+-  0b00000011,
+-  0b00000011,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++
++  /* mask 12 */
+   0b00000111,
+   0b00000111,
+-  0b00001111,
+-  0b00001111,
++  0b00000111,
++  0b00000111,
++  0b00000111,
++  0b00011111,
++  0b00111111,
++  0b01111111,
+ 
+-  /* mask 6 */
++  /* mask 13 */
+   0b11100000,
+   0b11100000,
+   0b11100000,
+@@ -71,7 +141,17 @@ const char ForegroundMask[] PROGMEM =
+   0b11111100,
+   0b11111110,
+ 
+-  /* mask 7 */
++  /* mask 14 */
++  0b00000000,
++  0b00000001,
++  0b00000011,
++  0b00000011,
++  0b00000111,
++  0b00000111,
++  0b00001111,
++  0b00001111,
++
++  /* mask 15 */
+   0b00000000,
+   0b10000000,
+   0b11000000,
+@@ -81,7 +161,17 @@ const char ForegroundMask[] PROGMEM =
+   0b11110000,
+   0b11110000,
+ 
+-  /* mask 8 */
++  /* mask 16 */
++  0b00011111,
++  0b00011111,
++  0b00011111,
++  0b00011111,
++  0b00001111,
++  0b00001111,
++  0b00000111,
++  0b00000111,
++
++  /* mask 17 */
+   0b11100000,
+   0b10000000,
+   0b10000000,
+@@ -91,7 +181,7 @@ const char ForegroundMask[] PROGMEM =
+   0b00000000,
+   0b00000000,
+ 
+-  /* mask 9 */
++  /* mask 18 */
+   0b00000111,
+   0b00000001,
+   0b00000001,
+@@ -101,4 +191,60 @@ const char ForegroundMask[] PROGMEM =
+   0b00000000,
+   0b00000000,
+ 
++  /* mask 19 */
++  0b11111000,
++  0b11111000,
++  0b11111000,
++  0b11111000,
++  0b11110000,
++  0b11110000,
++  0b11100000,
++  0b11100000,
++
++  /* mask 20 */
++  0b00000011,
++  0b00000001,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++
++  /* mask 21 */
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b01111111,
++  0b00011111,
++  0b00000111,
++  0b00000000,
++  0b00000000,
++
++  /* mask 22 */
++  0b11111111,
++  0b11111111,
++  0b11111111,
++  0b11111110,
++  0b11111000,
++  0b11100000,
++  0b00000000,
++  0b00000000,
++
++  /* mask 23 */
++  0b11000000,
++  0b10000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++  0b00000000,
++
++};
++
++/* Mask number per igloo special slot (slot-8); 255 = no foreground. */
++const unsigned char IglooFgMaskIndex[36] PROGMEM =
++{
++  0,1,6,4,5,10,16,8,20,21,8,19,22,23,7,9,2,3,12,14,13,15,17,18,8,8,8,8,8,8,8,8,255,255,11,11
+ };
+diff --git a/default/Makefile b/default/Makefile
+index 8648d8d..050a0bd 100755
+--- a/default/Makefile
++++ b/default/Makefile
+@@ -570,7 +570,7 @@ GRAPHICS_SOURCE_PNGS = \
+ 	../data/graphics/gui/titlelogo.png \
+ 	../data/graphics/map0/leveltiles.png \
+ 	../data/graphics/map1/leveltiles.png \
+-	../data/graphics/map2/leveltiles.png ../data/graphics/map2/igloo_bg.png ../data/graphics/map2/foreground.png \
++	../data/graphics/map2/leveltiles.png ../data/graphics/map2/igloo_bg.png ../data/graphics/map2/igloo_fg.png \
+ 	../data/graphics/map3/leveltiles.png \
+ 	../data/graphics/map4/leveltiles.png ../data/graphics/map4/specialsprites.png ../data/graphics/map4/minecart_corner_tl.png \
+ 	../data/graphics/map5/leveltiles.png ../data/graphics/map5/sandman.png \
+diff --git a/kernel/videoMode3/videoMode3.c b/kernel/videoMode3/videoMode3.c
+index fed9438..5b21d09 100755
+--- a/kernel/videoMode3/videoMode3.c
++++ b/kernel/videoMode3/videoMode3.c
+@@ -152,24 +152,33 @@
+        until after the normal sprite pass.  This mirrors the old fast Mode 3
+        scheme: composite sprites first, then walk ram_tiles_restore[] once and
+        put the aligned foreground back over the finished RAM tile. */
+-    /* Packed y:x coordinates for the ten partial foreground cells.  The old
+-       local=y*6+x form required /6 and %6 in both the prepare and fallback
+-       paths; nibbles keep the same 10-byte table with only shifts/masks. */
+-    static const unsigned char Map1FgPos[10] PROGMEM={
+-        0x11,0x14,0x02,0x03,0x21,0x30,0x24,0x35,0x42,0x43
++    /* PASS367: the whole igloo shell is foreground (igloo_fg.png alpha).
++       Every RAM tile built from an igloo shell tile is re-masked after sprite
++       composition.  Bomb/fire/powerup art can also replace a shell cell in
++       VRAM (including the solid X legs, since the 16x16 gameplay grid is one
++       8x8 row offset from the shell), so the prepare pass ramifies any of the
++       26 shell cells that carry foreground pixels and are not one of the
++       eight occlusion cells (those keep their art resident and cache gameplay
++       state in igloo_under[]).  Packed y:x, generated order-free. */
++    #define MAP1_IGLOO_TILE_START (SPECIAL_START+8)
++    #define MAP1_IGLOO_TILE_END   (MAP1_IGLOO_TILE_START+35)
++    extern const char IglooMap[];
++    static const unsigned char Map1FgPos[26] PROGMEM={
++        0x00,0x01,0x02,0x03,0x04,0x05,
++        0x10,0x11,0x14,0x15,
++        0x20,0x21,0x24,0x25,
++        0x30,0x35,
++        0x40,0x41,0x42,0x43,0x44,0x45,
++        0x50,0x51,0x54,0x55
+     };
+     static unsigned char Map1ForegroundTileForAddr(unsigned int addr){
+-        /* Fast path for dynamic gameplay tiles that replaced an aligned shell
+-           cell.  There are only twenty candidate addresses (ten per igloo),
+-           and this fallback is only needed when the restore tile itself is no
+-           longer in SPECIAL_FOREGROUND_START..END. */
++        /* Recover the shell tile a dynamic tile replaced: at most twelve row
++           compares, only for RAM tiles the prepare pass created. */
+         for(unsigned char g=0;g<2;g++){
+-            unsigned int base=(unsigned int)(g?11:7)*VRAM_TILES_H+(g?18:6);
+-            for(unsigned char f=0;f<10;f++){
+-                unsigned char local=pgm_read_byte(&Map1FgPos[f]);
+-                unsigned int a=base+(unsigned int)(local>>4)*VRAM_TILES_H+(local&15U);
+-                if(a==addr)
+-                    return (unsigned char)(SPECIAL_FOREGROUND_START+f);
++            unsigned int a=(unsigned int)(g?11:7)*VRAM_TILES_H+(g?18:6);
++            for(unsigned char ly=0;ly<6;ly++,a+=VRAM_TILES_H){
++                if(addr>=a && addr<a+6U)
++                    return (unsigned char)pgm_read_byte(&IglooMap[ly*6U+(unsigned char)(addr-a)]);
+             }
+         }
+         return 255;
+@@ -184,22 +193,25 @@
+         for(unsigned char g=0;g<2;g++){
+             unsigned char bx=g?18:6;
+             unsigned char by=g?11:7;
+-            for(unsigned char f=0;f<10;f++){
++            for(unsigned char f=0;f<sizeof(Map1FgPos);f++){
+                 unsigned char local=pgm_read_byte(&Map1FgPos[f]);
+                 unsigned char sx=(unsigned char)(bx+(local&15U));
+                 unsigned char sy=(unsigned char)(by+(local>>4));
+                 unsigned int addr=(unsigned int)sy*VRAM_TILES_H+sx;
+-                unsigned char visual=(unsigned char)(SPECIAL_FOREGROUND_START+f);
+                 unsigned char bt=vram[addr];
+ 
+-                /* Static authored foreground needs no RAM tile unless a sprite
+-                   touches it later.  Dynamic gameplay art at this coordinate
+-                   must be ramified now so the late foreground pass can cover
+-                   it even when no sprite overlaps the cell. */
+-                if(bt==(unsigned char)(visual+RAM_TILES_COUNT) || bt<RAM_TILES_COUNT)
++                /* Resident shell art needs no RAM tile unless a sprite touches
++                   it later.  Dynamic gameplay art in a shell cell must be
++                   ramified now so the late foreground pass can cover it even
++                   when no sprite overlaps the cell. */
++                if(bt<RAM_TILES_COUNT)
++                    continue;
++                bt=(unsigned char)(bt-RAM_TILES_COUNT);
++                if(bt>=MAP1_IGLOO_TILE_START && bt<=MAP1_IGLOO_TILE_END)
+                     continue;
+                 if(free_tile_index>=tile_limit)
+                     return;
++                bt=(unsigned char)(bt+RAM_TILES_COUNT);
+                 ram_tiles_restore[free_tile_index].addr=addr;
+                 ram_tiles_restore[free_tile_index].tileIndex=bt;
+                 CopyTileToRam(bt,free_tile_index);
+@@ -218,7 +230,7 @@
+             unsigned char original=ram_tiles_restore[r].tileIndex;
+             if(original>=RAM_TILES_COUNT){
+                 unsigned char t=(unsigned char)(original-RAM_TILES_COUNT);
+-                if(t>=SPECIAL_FOREGROUND_START && t<=SPECIAL_FOREGROUND_END)
++                if(t>=MAP1_IGLOO_TILE_START && t<=MAP1_IGLOO_TILE_END)
+                     visual=t;
+             }
+             /* A non-foreground restore tile can only need address recovery
+diff --git a/logic.h b/logic.h
+index 14f42cc..4ced32e 100755
+--- a/logic.h
++++ b/logic.h
+@@ -127,13 +127,6 @@ static inline u8 Map12OpaqueIndexAt(u8 x,u8 y){
+    return 255;
+ }
+ 
+-/* Local 6x6 slots for SPECIAL_FOREGROUND_START..+9. Keeping this compact list
+-   means the render path only checks the twenty possible foreground fragments
+-   (ten per structure), and normally emits no foreground sprites at all. */
+-static const u8 Map12ForegroundPos[10] PROGMEM = {
+-   7,10,2,3,13,18,16,23,26,27
+-};
+-
+ /* Fully opaque 8x8 graphic fragments stay resident in VRAM. Their gameplay
+    state is cached separately so bombs/fire can exist beneath them. */
+ static u8 igloo_under[MAP12_IGLOO_UNDER_COUNT];
+diff --git a/render.h b/render.h
+index 5e88648..335eac2 100755
+--- a/render.h
++++ b/render.h
+@@ -593,13 +593,23 @@ void MaskRamTile(u8 r, u8 t){
+    u16 roff=((u16)r<<6);
+    u16 toff=((u16)t<<6);
+ #if MAP == 2
+-   /* IGLOO's ten partial foreground fragments are permanently aligned to the
+-      tile grid.  Mode 3 calls this only from its late ram_tiles_restore[] pass,
+-      after ordinary sprite composition and before front-layer thrown bombs. */
+-   u16 moff=(u16)(t-SPECIAL_FOREGROUND_START)<<3;
++   /* IGLOO: the whole shell is foreground (igloo_fg.png alpha), aligned to
++      the tile grid.  t is the igloo tile the RAM tile was built from; masks
++      are deduplicated through IglooFgMaskIndex.  Mode 3 calls this only from
++      its late ram_tiles_restore[] pass, after ordinary sprite composition and
++      before front-layer thrown bombs. */
++   u8 mi=pgm_read_byte(&IglooFgMaskIndex[(u8)(t-(SPECIAL_START+8))]);
++   if(mi==255U)
++      return;
++   u16 moff=(u16)mi<<3;
+    for(u8 y=0;y<8;y++){
+       u8 mask=pgm_read_byte(&ForegroundMask[moff+y]);
+       if(!mask){ roff+=8; toff+=8; continue; }
++      if(mask==0xFFU){
++         /* Solid shell row (most of the igloo): plain 8-byte copy. */
++         memcpy_P(&ram_tiles[roff],&MapTiles[toff],8);
++         roff+=8; toff+=8; continue;
++      }
+       for(u8 x=0;x<8;x++){
+          if(mask&0x80)
+             ram_tiles[roff+x]=pgm_read_byte(&MapTiles[toff+x]);
+diff --git a/tools/rebuild_graphics.py b/tools/rebuild_graphics.py
+index 08db0d2..d4859ee 100755
+--- a/tools/rebuild_graphics.py
++++ b/tools/rebuild_graphics.py
+@@ -312,28 +312,38 @@ for sm, cfg in MANIFEST["maps"].items():
+             special[8 + rel] = igtiles[n]
+         ss = []
+ 
+-        KEY = (228,0,255)
+-        fgi = Image.open(d / "foreground.png").convert("RGB")
++        # PASS367: the IGLOO foreground is the whole shell, authored as
++        # igloo_fg.png (48x48 RGBA, same layout as igloo_bg.png).  Any pixel
++        # with alpha>0 is foreground and must equal igloo_bg.png; transparent
++        # pixels let sprites show.  Masks are deduplicated and addressed by
++        # IglooFgMaskIndex[rel] (rel = special slot - 8, 255 = no foreground).
++        fgi = Image.open(d / "igloo_fg.png").convert("RGBA")
+         bgi = Image.open(d / "igloo_bg.png").convert("RGB")
+         if fgi.size != (48,48):
+-            raise SystemExit(f"{d/'foreground.png'}: expected 48x48, got {fgi.size}")
+-        fg_pos = [7,10,2,3,13,18,16,23,26,27]
++            raise SystemExit(f"{d/'igloo_fg.png'}: expected 48x48, got {fgi.size}")
+         fgtiles = []
+-        for local in fg_pos:
+-            tx, ty = local % 6, local // 6
++        uniq = {}
++        igloo_fg_index = [255]*36
++        for n, rel in enumerate(ig_rel):
++            tx, ty = n % 6, n // 6
+             t = []
+             for y in range(8):
+                 for x in range(8):
+                     px = fgi.getpixel((tx*8+x,ty*8+y))
+-                    if px == KEY:
++                    if px[3] == 0:
+                         t.append(0)
+                     else:
+-                        if px != bgi.getpixel((tx*8+x,ty*8+y)):
+-                            raise SystemExit('MAP2 foreground non-key pixel differs from igloo_bg.png')
++                        if px[:3] != bgi.getpixel((tx*8+x,ty*8+y)):
++                            raise SystemExit('MAP2 igloo_fg.png opaque pixel differs from igloo_bg.png')
+                         t.append(1)
+-            fgtiles.append(t)
++            if any(t):
++                key = tuple(t)
++                if key not in uniq:
++                    uniq[key] = len(fgtiles)
++                    fgtiles.append(t)
++                igloo_fg_index[rel] = uniq[key]
+         if len(fgtiles) != cfg["foreground_masks"]:
+-            raise SystemExit('MAP2 foreground mask count mismatch')
++            raise SystemExit(f'MAP2 foreground mask count mismatch: {len(fgtiles)} unique masks, manifest says {cfg["foreground_masks"]}')
+     elif m == 9:
+         # MAP9 / HIDE SEEK BOOM keeps the shared 0..138 gameplay sequence, then
+         # repacks six authored 16x16 gimmick metatiles from source slots 140..163.
+@@ -433,6 +443,11 @@ for sm, cfg in MANIFEST["maps"].items():
+             flines += [f"  0b{v:08b}," for v in rows[i*8:(i+1)*8]]
+             flines.append("")
+         flines += ["};", ""]
++        if m == 2:
++            flines[0] = "/* Generated from igloo_fg.png by tools/rebuild_graphics.py */"
++            flines += ["/* Mask number per igloo special slot (slot-8); 255 = no foreground. */",
++                       "const unsigned char IglooFgMaskIndex[36] PROGMEM =", "{",
++                       "  " + ",".join(str(v) for v in igloo_fg_index), "};", ""]
+         (d / "foreground.inc").write_text("\n".join(flines))
+     else:
+         (d / "foreground.inc").write_text(f"/* MAP{m} has no foreground mask bank. */\n")
+diff --git a/tools/validate_pass160_igloo_aligned_foreground.py b/tools/validate_pass160_igloo_aligned_foreground.py
+index 310a465..2544b25 100755
+--- a/tools/validate_pass160_igloo_aligned_foreground.py
++++ b/tools/validate_pass160_igloo_aligned_foreground.py
+@@ -6,7 +6,7 @@ vm=(R/'kernel/videoMode3/videoMode3.c').read_text()
+ assert 'Map1RenderForeground' not in render
+ assert 'PutSprite(sx<<3,sy<<3,FIRSTSPECIALSPRITE+f' not in render
+ assert 'Map1PrepareAlignedForeground' in vm
+-assert 'Map1FgPos[10]' in vm
++assert 'Map1FgPos[26]' in vm
+ assert 'Map1OverlayAlignedForeground' in vm
+ assert 'ram_tiles_restore[r].tileIndex' in vm
+ assert 'MaskRamTile(r,visual);' in vm
+diff --git a/tools/validate_pass347_foreground_efficiency.py b/tools/validate_pass347_foreground_efficiency.py
+index 5021adf..d19e94e 100755
+--- a/tools/validate_pass347_foreground_efficiency.py
++++ b/tools/validate_pass347_foreground_efficiency.py
+@@ -37,12 +37,18 @@ assert 'visual==255 && r<prepared_end' in vm
+ assert vm.count('prepared_end') >= 8
+ assert 'if(r>=prepared_end)' in vm
+ 
+-# MAP1 kept the same ten authored cells but stores y:x nibbles so /6 and %6 are
+-# gone from the hot prepare/fallback paths.
+-m=re.search(r'Map1FgPos\[10\].*?=\{(.*?)\};',vm,re.S); assert m
++# PASS367: IGLOO's whole shell is foreground.  The prepare list (packed y:x
++# nibbles, no /6 or %6) is exactly the shell cells that carry foreground pixels
++# and are not one of the eight occlusion cells (rel 24..31).
++m=re.search(r'Map1FgPos\[26\].*?=\{(.*?)\};',vm,re.S); assert m
+ vals=[int(x,0) for x in re.findall(r'0x[0-9a-fA-F]+|\b\d+\b',m.group(1))]
+-assert vals==[0x11,0x14,0x02,0x03,0x21,0x30,0x24,0x35,0x42,0x43]
+-assert [(v>>4)*6+(v&15) for v in vals]==[7,10,2,3,13,18,16,23,26,27]
++ig_rel=[0,1,16,17,3,4, 2,14,24,25,15,5, 34,18,26,27,20,35,
++        19,30,28,29,31,21, 6,7,22,23,10,11, 8,9,32,33,12,13]
++inc2=(R/'data/graphics/map2/foreground.inc').read_text()
++mi2=re.search(r'IglooFgMaskIndex\[36\].*?=\s*\{(.*?)\};',inc2,re.S); assert mi2
++fgidx=[int(x) for x in re.findall(r'\b\d+\b',mi2.group(1))]
++want=[(n//6)*16+(n%6) for n in range(36) if fgidx[ig_rel[n]]!=255 and not 24<=ig_rel[n]<=31]
++assert sorted(vals)==sorted(want) and len(vals)==26,(vals,want)
+ 
+ # SOUTH POLE's prepare list is exactly the walkable foreground-bearing subset
+ # of the generated 6x8 mask map, packed as y:x nibbles.
+diff --git a/tools/validate_pass348_igloo_foreground_priority.py b/tools/validate_pass348_igloo_foreground_priority.py
+index 1ed25b4..89f42ff 100755
+--- a/tools/validate_pass348_igloo_foreground_priority.py
++++ b/tools/validate_pass348_igloo_foreground_priority.py
+@@ -12,21 +12,22 @@ assert 'Map10RingSubTileAddr' not in vm
+ assert 'Map10MaskRingFire' not in vm
+ assert 'ring_fire_active' not in vm
+ 
+-# IGLOO keeps explicit editable BG + keyed foreground art. The foreground source
+-# is a full image, not the old packed black/white mask strip.
++# IGLOO keeps explicit editable BG + foreground art. PASS367: the foreground
++# source is igloo_fg.png (RGBA, alpha>0 = foreground), and every opaque pixel
++# must equal the BG art.
+ d2=R/'data/graphics/map2'
+ bg2=Image.open(d2/'igloo_bg.png').convert('RGB')
+-fg2=Image.open(d2/'foreground.png').convert('RGB')
++fg2=Image.open(d2/'igloo_fg.png').convert('RGBA')
+ assert bg2.size==(48,48) and fg2.size==(48,48)
+-assert KEY in set(fg2.getdata())
+ for y in range(48):
+     for x in range(48):
+         p=fg2.getpixel((x,y))
+-        assert p==KEY or p==bg2.getpixel((x,y))
+-assert 'const char ForegroundMask[] PROGMEM' in (d2/'foreground.inc').read_text()
++        assert p[3]==0 or p[:3]==bg2.getpixel((x,y))
++inc2=(d2/'foreground.inc').read_text()
++assert 'const char ForegroundMask[] PROGMEM' in inc2 and 'IglooFgMaskIndex[36]' in inc2
+ rg=(R/'tools/rebuild_graphics.py').read_text()
+ assert 'MAP2 / IGLOO ARENA' in rg and 'special[8 + rel] = igtiles[n]' in rg
+-assert 'fgi = Image.open(d / "foreground.png").convert("RGB")' in rg
++assert 'fgi = Image.open(d / "igloo_fg.png").convert("RGBA")' in rg
+ 
+ # SOUTH POLE keeps its own, separate artwork but uses the same pink-key source
+ # convention and the same runtime foreground priority.
+@@ -73,8 +74,8 @@ assert 'if(Map12UnderIgloo(BotFieldX(pcx),BotFieldY(pcy)))' in bot
+ assert 'if(Map27UnderIgloo(BotFieldX(pcx),BotFieldY(pcy)))' in bot
+ 
+ mk=(R/'default/Makefile').read_text()
+-assert 'igloo_fg.png' not in mk
+-assert '../data/graphics/map2/igloo_bg.png ../data/graphics/map2/foreground.png' in mk
++assert 'map27/igloo_fg.png' not in mk
++assert '../data/graphics/map2/igloo_bg.png ../data/graphics/map2/igloo_fg.png' in mk
+ assert '../data/graphics/map27/igloo_bg.png ../data/graphics/map27/foreground.png' in mk
+ assert 'validate_pass348_igloo_foreground_priority.py' in mk
+ print('PASS: RING OF FIRE is foreground-free; IGLOO and SOUTH POLE keep separate keyed foreground PNGs, share thrown-bomb-over-foreground priority, and forbid glove pickup beneath either pyramid')
+diff --git a/tools/validate_pass354_stale_south_pole_source.py b/tools/validate_pass354_stale_south_pole_source.py
+index 041db1f..7828698 100755
+--- a/tools/validate_pass354_stale_south_pole_source.py
++++ b/tools/validate_pass354_stale_south_pole_source.py
+@@ -3,7 +3,9 @@ from pathlib import Path
+ R=Path(__file__).resolve().parents[1]
+ mk=(R/'default/Makefile').read_text()
+ extra=(R/'tools/rebuild_extra_maps.py').read_text()
+-assert 'igloo_fg.png' not in mk
++# PASS367: map2/igloo_fg.png is IGLOO's live foreground source; only the
++# SOUTH POLE copy is obsolete.
++assert 'map27/igloo_fg.png' not in mk
+ assert 'igloo_fg.png' not in extra
+ assert '../data/graphics/map27/igloo_bg.png ../data/graphics/map27/foreground.png' in mk
+ assert "GFX/'map27'/'foreground.png'" in extra

@@ -1,0 +1,20 @@
+MegaBomber pass129 - neutral ADPCM startup + preview SPI quiesce
+
+Audio:
+- Corrects the scanline ADPCM startup sequence to the later Tower/Vexed
+  hardware-tested form: packed 0x66 at phase 0. Four low-bit-first symbols
+  return the predictor exactly to state 0 / accumulator 128 before the first
+  real stream byte. The old zero-byte / phase-3 start permanently biased the
+  decoder and could make otherwise-correct data sound badly distorted.
+
+Preview stability:
+- Level previews are blocking foreground SPI-RAM reads. EX now atomically
+  disables the scanline SPI producer and discards the current setup stream
+  before PreviewLoad(), rather than requiring a live audio stream to survive
+  the handoff.
+- After a successful preview load, the setup loop is restarted cleanly.
+- If preview still fails with the producer disabled, the remaining bug is in
+  preview/video/cache handling rather than scanline-audio SPI arbitration.
+
+No ADPCM payload offsets, bundle layout, throw-grid behavior, or carry behavior
+were changed.

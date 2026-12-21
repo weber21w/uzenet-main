@@ -1,0 +1,99 @@
+====Super Bomberman 5====
+Map1:  いつもの (itsumono) — “the usual / the regular one”				Calling it: "Per Usual"
+Map2:  べるこんだい (beru-kon-dai) — “conveyor(-belt) platform/area”		Calling it: "Factory Floor"
+Map3:  やねでかくれんぼ (yane de kakurenbo) — “Rooftop hide-and-seek"		Calling it: "Hide-and-Seek" or "Hide-and-Boom"
+Map4:  ライトが2つ — “Two lights” / “There are two lights”				Calling it: "Two Lights"
+Map5:  すばやくはしるぜ (subayaku hashiru ze) — “Run fast!” / “Let’s run quickly!	Calling it: "Racing Fire"
+Map6:  ゆきだこおりだ！ — “It’s snow, it’s ice!” (i.e., “Snow and ice!”)		Calling it: "Igloo Arena"
+Map7:  まがるぜゴー (magaru ze gō) — “Turn, then go!” / “Make the turn—go!”		Calling it: "Turn and Go"
+Map8:  トロッコにのろう — “Let’s ride the minecart!” / “Hop on the minecart”		Calling it: "Manic Minecart"
+Map9:  つうこうどめ (tsūkō-dome) — “Road closed / No thoroughfare”			Calling it: "Road Closed"
+Map10: おどれファイアー — “Dance, Fire!” (i.e., “Dancing Fire”)			Calling it: "Fire Dance"
+Map11: へんなるーぷ — “Strange loop” / “Weird loop”					Calling it: "Strange Loop"
+Map12: からくりべるこん (karakuri berukon) — “trick/contraption conveyors”		Calling it: "Contraption"
+Map13: ふしぎなトロッコ — “Mysterious minecart”					Calling it: "Minecart"
+
+====Super Bomberman 4====
+Map1:  いつもの (itsumono) — “the usual / the regular one”				Calling it: "Per Usual"
+Map2:  のろのろびゅーん — “Slow… whoosh!” (i.e., “slow, then zoom!”)			Calling it: ""
+Map3:  すげだまごろごろ — “orbs rolling around” (i.e., “Rolling orbs”)		Calling it: "Rolling Orbs"
+Map4:  ぷしゅでぽこん — onomatopoeia like “pssh, then pop!” (a hiss → pop)		Calling it: ""
+Map5:  しびれてぼん — “Get shocked and boom!” / “Shocking boom”			Calling it: "Shock and Boom"
+Map6:  びっくりふろあ — “Surprise floor”						Calling it: "Surprise Floor"
+Map7:  かくれんぼん — “Hide-and-seek (bon)”						Calling it: "Hide-Seek-Boom"
+Map8:  ぐるぐるすろっと — “Spinning slot” (like a slot machine)			Calling it: "Spinning Slots"
+Map9:  ぎったんばっこん — onomatopoeia like "seesawing clank-clank"			Calling it: "See-Saw Panic"  
+Map10: なりきりこすぷれ — “cosplay / dress-up”					Calling it: "Dress Up"
+
+====Super Bomberman 3====
+Map1:  オヤジサン — “old man / dad (oyaji-san)”					Calling it: "Block Buster"
+Map2:  クルクルキャンディ — “Swirly Candy”						Calling it: "Merry Go Round"
+Map3:  ブクブクポン — “Bubbling pop!” / “Glug-glug—pop!”				Calling it: "Splish Splash"
+Map4:  コロコロギン — “Rolling Silver” (korokoro = rolling; gin = silver).		Calling it: "Peekaboo"
+Map5:  ツルツルポン — “Slippery pop!” (slippery/icy “pon”)				Calling it: "Slip n' Slide"
+Map6:  マガッポン — “Turn and pon!” (i.e., “turn-and-pop/boom”).			Calling it: "Move n' Grove"
+Map7:  サラサラワープ — “Sandy warp” (dry/grainy sara-sara + warp/teleport)		Calling it: "Sandman"
+Map8:  ゴーゴートロッコ — “Go-Go Minecart!” (fast/zooming minecart)			Calling it: "Spitfire"
+Map9:  シーソーシーソー — “Seesaw, seesaw”						Calling it: "Seesaw"
+Map10: ジャングルトンネル — “Jungle Tunnel”						Calling it: "Swamp Tunnel"
+Map11:										Calling it: "Superstar"
+Map12: 										Calling it: "Happy Happy"
+
+====Super Bomberman 2====
+Map1:  
+Map2:  
+Map3:  
+Map4:  										Calling it: "Ring of Fire"
+Map5:  
+Map6:  
+Map7:  
+Map8:  
+Map9:  
+Map10: 
+
+====Super Bomberman====
+Map1:  Normal Zone
+Map2:  Western Zone
+Map3:  Bomb Zone
+Map4:  Jump Zone
+Map5:  Belt Zone
+Map6:  Tunnel Zone
+Map7:  Duel Zone
+Map8:  Flower Zone
+Map9:  Light Zone
+Map10: Power Zone
+Map11: Warp Zone
+Map12: Speed Zone
+
+====Mega Bomber====
+Same as Bomberman 94....just worse graphics and sound
+
+====Bomberman 94====
+
+
+====Bomberman 93====
+Unique graphics, but not higher quality than SBM5, gimmicks are covered in other games in the series
+
+
+====Uzebox Roster====
+Map01: Manic Minecart(Map8 from SMB5), traps: minecart
+Map02: Igloo Arena(Map6 from SMB5), traps: boulder
+Map03: Sandman(Map7 from SBM3), traps: sandman
+Map04: Grass Quadrant(Map4 from SBM4), traps: bridges, see-saw
+Map05: Ring of Fire(Map4 from SBM2), traps: fire trench
+Map06: Slot Machine(Map8 from SBM2), traps: slot machine
+Map07: (Map3 from SBM2), traps: tunnels, solid bomber
+Map08: Fast Lane(Map7 from SBM2), traps: speed
+Map09: Portal ?(Map6 from SBM2), traps: portals
+Map10: Swamp Tunnel(Map10 from SBM3), traps: curtains, tunnels
+Map11: Road Closed(Map9 from SBM5), tarps: gates
+Map12: Loose Cannon(Custom), traps: bridges, cannons
+Map23: CURVEBOMB (custom fixed arrow field), traps: 40 bomb redirect arrows; all players start with kick
+Map24: CHOCOLATE WARP (custom), traps: paired instant red/blue warps
+Map25: PIPE PANIC (custom), traps: fire-routing pipe networks
+Map26: FOREST MAZE (Bomberman '94 Forest adaptation), traps: none; custom connected hard-rock maze
+Map27: ANCIENT CASTLE (custom), traps: four random-destination animated trapdoors
+
+Map28: SOUTH POLE (custom), traps: two 3x4 walk-through foreground igloos
+
+Map29: PYRAMID PANIC (Bomberman 94 Coliseum/Pyramid), traps: no-bomb floor + delayed falling range-1 bombs

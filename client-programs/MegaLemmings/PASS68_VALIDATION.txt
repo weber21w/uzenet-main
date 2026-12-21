@@ -1,0 +1,49 @@
+MegaLemmings Pass 68 validation
+================================
+
+Retained gameplay corrections
+-----------------------------
+1. Miner anti-shock half-source-pixel accounting
+   - Miner vertical half-phase is already stored in fallen bit 4.
+   - When anti-shock moves one or more resident rows while this half-phase is
+     set, the first resident row contributes only one new Lix source pixel of
+     movedDownSinceSwing debt, not two.
+   - The half-phase is consumed when the Miner lands on the new resident row.
+   - No new state, bytes, terrain probes, or SPI transactions.
+
+2. Miner future-ground Y projection
+   - Lix probes source Y 3+j+max(movedDownSinceSwing-j,0).
+   - Effective source Miner Y is 2*residentY + halfPhase.
+   - Mega now projects that exact row with floor((sourceOffset+halfPhase)/2)
+     instead of always rounding as though halfPhase were one.
+   - Same four future-ground probes; no extra reads.
+
+Regression coverage
+-------------------
+- Added a host regression that enters Miner with half-phase set and verifies
+  a one-resident-row anti-shock correction adds one source pixel of debt and
+  consumes the phase.
+- Existing Miner frame/movement/steel regressions remain active.
+
+Validation
+----------
+cd host && ./run_tests.sh
+PASS
+- 41/41 WATCH proofs
+- UZRS payload 1240 bytes, max stream 108/808
+- 60 Fallers: 32 solid-tile reads
+- Platformer: 5 reads through tick 9 / 9 through tick 26
+- LemState remains 10 bytes
+- zero-gameplay-SD and post-publish SPI/video guards pass
+
+Circular Saw Conundrum diagnostic
+---------------------------------
+- Broad source-offset result remains 1/10.
+- Extending Batter post-swing recovery through 14 additional frames did not
+  improve the 1/10 ceiling; that experiment was rejected.
+- At the best -72 offset, the fifth source event fails only because lix 6 is
+  facing right while the source replay demands ASSIGN_LEFT=MINER.
+- Recording the honest resident variant as ASSIGN_RIGHT makes all five events
+  execute, but the result is still 1/10. Retiming the final Miner into later
+  left-facing windows also remains 1/10.
+- Therefore no Batter recovery or proof-specific physics change is retained.

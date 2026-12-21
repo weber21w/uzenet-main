@@ -1,0 +1,22 @@
+MegaBomber pass 51 - ATOP FUNGUS level integration
+==================================================
+
+- Added MAP7 named ATOP FUNGUS.
+- Level select, preview cache, and release build now cover eight maps: MAP0..MAP7.
+- PREVIEW_COUNT increased from 7 to 8; trophy/title SPI-RAM placement continues to derive from PREVIEW_COUNT.
+- MBMAP7.UZE and PREVIEW7.DAT are part of the default release build.
+
+MAP7 graphics
+- Added data/graphics/map7 using the supplied 16x624 fungus strip as leveltiles.png.
+- The supplied source was quantized to exact Uzebox BBGGGRRR palette for reproducible builds.
+- For this pass, MAP7 compiles only the first 139 shared gameplay slots.
+- The extra source-art tail, including the mushroom-regrowth animation rows, is preserved intact in leveltiles.png and fungus_source.png for a later gimmick pass.
+- No level-specific sprite frames are introduced yet.
+
+Gameplay/layout
+- Initial MAP7 arena is a static playable layout with the center area left open for future jump/bounce and regrowing-mushroom behavior.
+- No jump/bounce or regrowth logic is guessed in this pass.
+
+Previews/selector
+- Added preview7.png / PREVIEW7.DAT and the display name ATOP FUNGUS.
+- Selector wrap and chainload logic now span 0..7.

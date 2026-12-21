@@ -1,0 +1,10 @@
+MegaBomber pass22
+
+- BATTLE SETUP moved above/outside setup window, replacing MEGA BOMBER there.
+- Added CPU LEVEL 1-9, default 5; level 5 preserves pass21 AI behavior.
+- Difficulty is included in SPI-RAM cross-ROM resume state.
+- SELECT LEVEL moved above/outside the preview window.
+- Preview window interior is exactly 14x14 tiles.
+- Level name is displayed below the preview from a four-entry PROGMEM list:
+  CONVEYOR AREA / IGLOO ARENA / TREETOPS / MANIC MINECART.
+- Preview packer reserves enough RAM tiles for SELECT LEVEL + longest map name.

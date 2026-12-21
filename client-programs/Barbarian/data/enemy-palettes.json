@@ -1,0 +1,154 @@
+[
+  {
+    "level": 0,
+    "source": "spritesB/spritesB0/debout.gif",
+    "sha256": "3813fdff57aad99b55fd86d736548f5402fc134f40fcea299e48e4d099dd0241",
+    "skin": [
+      208,
+      128,
+      0
+    ],
+    "clothing": [
+      160,
+      48,
+      16
+    ],
+    "dac": [
+      38,
+      13
+    ]
+  },
+  {
+    "level": 1,
+    "source": "spritesB/spritesB1/debout.gif",
+    "sha256": "0a8e0d22937e9b3878167d7bbdfd94def449a8dd08ab099930644348351071ef",
+    "skin": [
+      208,
+      128,
+      0
+    ],
+    "clothing": [
+      80,
+      128,
+      48
+    ],
+    "dac": [
+      38,
+      34
+    ]
+  },
+  {
+    "level": 2,
+    "source": "spritesB/spritesB2/debout.gif",
+    "sha256": "1afd2bbee68e94e7bf419081f2ad14d79dff0f00d1e8e98dd178ec631277b949",
+    "skin": [
+      144,
+      80,
+      32
+    ],
+    "clothing": [
+      176,
+      144,
+      0
+    ],
+    "dac": [
+      20,
+      37
+    ]
+  },
+  {
+    "level": 3,
+    "source": "spritesB/spritesB3/debout.gif",
+    "sha256": "e3ec30d53f23d79b6ef8572c9198938b2907960684f61079c8df14e6a5e87e31",
+    "skin": [
+      208,
+      128,
+      0
+    ],
+    "clothing": [
+      96,
+      96,
+      96
+    ],
+    "dac": [
+      38,
+      91
+    ]
+  },
+  {
+    "level": 4,
+    "source": "spritesB/spritesB4/debout.gif",
+    "sha256": "cf8db02a92f781293140e73cb0217c993c9eeff0eaedcfa000ae86ac54c8ba9d",
+    "skin": [
+      144,
+      80,
+      32
+    ],
+    "clothing": [
+      192,
+      0,
+      0
+    ],
+    "dac": [
+      20,
+      6
+    ]
+  },
+  {
+    "level": 5,
+    "source": "spritesB/spritesB5/debout.gif",
+    "sha256": "c8414639aa225398b6068d77adf0549e6b004b778556c2fba719882f2d59db99",
+    "skin": [
+      144,
+      80,
+      32
+    ],
+    "clothing": [
+      0,
+      144,
+      176
+    ],
+    "dac": [
+      20,
+      160
+    ]
+  },
+  {
+    "level": 6,
+    "source": "spritesB/spritesB6/debout.gif",
+    "sha256": "ec8dc1661711eb9b219e36c3f8b9a0a656903e37cfaef6d86f5e0cb31af06cac",
+    "skin": [
+      208,
+      128,
+      0
+    ],
+    "clothing": [
+      0,
+      0,
+      0
+    ],
+    "dac": [
+      38,
+      0
+    ]
+  },
+  {
+    "level": 7,
+    "source": "spritesB/spritesB7/debout.gif",
+    "sha256": "3db6b2a05434a4898f5d7bbdcefe5d8ce3a5606ee1563a1b71c5e8042ca9a872",
+    "skin": [
+      144,
+      80,
+      32
+    ],
+    "clothing": [
+      160,
+      80,
+      0
+    ],
+    "dac": [
+      20,
+      21
+    ]
+  }
+]

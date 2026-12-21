@@ -1,0 +1,52 @@
+{
+  "build": 5,
+  "version": "Quest gameplay development build 5",
+  "status": "local development; not published",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "213935855c348d09690ec55401c65f3d8cea2cc29b34010aeb7c635a651eb5ca",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 61042,
+    "flash_free": 398,
+    "sram": 3648,
+    "stack_reserve": 448,
+    "assets": 346598,
+    "package_bytes": 408578,
+    "sha256": "213935855c348d09690ec55401c65f3d8cea2cc29b34010aeb7c635a651eb5ca"
+  },
+  "implemented": [
+    "Room 1-13 connection and return path, ball/cabbage layout, fixed holes, four patrols and interior stone block",
+    "Surrender pickup, readable hint, inventory selection and Yes/No confirmation",
+    "One-use temporary bypass in rooms 1-9 through 1-13, with unsolved state restored on departure or death",
+    "Combined Recovery/Surrender inventory with live cabbage count"
+  ],
+  "limitations": [
+    "Route ends at room 1-13; remaining Level 1 rooms, boss, bonus/completion and saving missing",
+    "Original-game puzzle replay and exact enemy timing still need comparison",
+    "Native full-puzzle fixture disables enemies; active patrols tested separately",
+    "Pulling into a hole beneath the player remains blocked and needs original comparison",
+    "Surrender before room 1-9 and other pause commands remain unfinished",
+    "Only 398 flash bytes remain; further content requires consolidation",
+    "VS remains incomplete; see GAMEPLAY_CHECKLIST.md"
+  ],
+  "validation_directory": "build/room13-validation",
+  "hardware_tested": false,
+  "validation": {
+    "full_native_puzzle_replay": true,
+    "sanitizers": "AddressSanitizer and UndefinedBehaviorSanitizer",
+    "host_snapshots": 1079,
+    "host_pixel_comparisons": 24860160,
+    "pixel_mismatches": 0,
+    "quest_avr_pixels": 230400,
+    "quest_missed_fields": 0,
+    "quest_stack_guard_bytes": 230,
+    "paired_vs_states": 961,
+    "paired_vs_ticks": [
+      301,
+      301
+    ],
+    "paired_vs_missed_play_frames": 0,
+    "paired_vs_audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+    "aliases_verified": true
+  }
+}

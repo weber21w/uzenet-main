@@ -1,0 +1,33 @@
+MegaBomber pass24 - clean status row, borderless wall lattice, bounded powerup blink
+
+Gameplay top row
+- LoadLevel() now explicitly initializes VRAM row 0 after switching back to MapTiles.
+- Previously that non-arena row retained menu/preview VRAM indices; once the tile table changed those stale values rendered as random map graphics until individually overwritten.
+- The row is filled with the map floor pair and DrawTimer() then overlays the timer normally.
+
+Borderless indestructible wall lattice
+- Standard fixed-wall rows now use logical columns 1,3,5,7,9,11,13 rather than 2,4,6,8,10,12.
+- This moves the first fixed block one 16x16 metatile left and adds the new rightmost fixed block made possible by the 15-cell-wide field.
+- Map 1 keeps its intentional upper-left open area.
+- Map 3 keeps minecart/special cells where they replace normal wall positions.
+
+Powerup graphics/layout
+- powerups.png contains six 16x16 metatiles (speed, fire, bomb, kick, glove, poison); there is no blank animation frame in the current source.
+- The shared powerup tile range is now canonical across all four ROMs: POWERUP_START=139 and POWERUP_END=162.
+- Map 3's 12 extra animated wall tiles were the only reason its powerup IDs differed. The generator now places those extra wall frames after the shared powerups, before map-specific specials. SPECIAL_START remains unchanged at 175 for map 3.
+
+Powerup blink
+- No SPI RAM powerup map and no additional blank graphics are used.
+- Each frame only 1/8 of the 165 logical cells (maximum 21 cells) is inspected.
+- Powerups in that slice are temporarily replaced with floor after all gameplay/level-special logic, then restored before the next gameplay logic tick.
+- A packed 4-bit cache records only the six powerup types for the currently hidden slice: 11 bytes plus two state bytes in SRAM.
+- Cell walking increments x/y directly; it does not perform division/modulo for every inspected cell.
+- Each powerup therefore flashes off for one rendered frame out of every eight, spreading the VRAM work evenly across frames.
+
+Validation
+- MAP=0..3 host syntax validation passes.
+- Bot chain-reaction validator passes.
+- PNG graphics regeneration/source audit passes.
+- All map arrays are 15x11.
+- Powerup slice coverage is exactly 165/165 cells and all six type encodings round-trip.
+- Default Makefile still targets MBMAP0.UZE through MBMAP3.UZE.

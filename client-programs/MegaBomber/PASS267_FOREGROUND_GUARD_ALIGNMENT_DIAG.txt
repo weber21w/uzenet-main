@@ -1,0 +1,92 @@
+MegaBomber pass267 - foreground gameplay guard / moving-bomb alignment / diagnostics
+
+Purpose
+-------
+This pass addresses the foreground/AI-corruption investigation without yet
+changing the AI search architecture. It implements the first diagnostic/safety
+steps so hardware testing can distinguish a foreground-state bug from true
+stack/frame-budget exhaustion.
+
+Moving bombs
+------------
+* A moving ground bomb may now stop only on a 16x16 gameplay-metatile origin.
+  MovingBombBlocked() deliberately skips wall-stop checks while bomb_x/y are on
+  the odd 8x8 half-step. The next aligned cell is reached before another stop
+  decision is allowed.
+* StopMovingBombAtPlayer() restores the exposed leading 8x8 edge before snapping
+  an odd-position bomb back to its previous aligned metatile. This prevents a
+  stale bomb subtile from being left in VRAM.
+* KICK_GRACE_MARK now survives the first 8-pixel advance and clears only when
+  the bomb reaches the next full 16x16 metatile. Thus an immediately contacted
+  player is not stunned; the kick must travel one complete gameplay metatile
+  before player-impact stun becomes active.
+
+Foreground renderer state
+-------------------------
+Affected late-foreground maps are MAP2 IGLOO ARENA, MAP3 TREE TOPS,
+MAP9 HIDE SEEK BOOM, and MAP27 SOUTH POLE.
+
+* Mode 3 now has one explicit foreground_gameplay_active latch. It is true only
+  when guistate==0 and gamestate contains PLAYING.
+* The old map-specific anchor tests are retained only as structural sanity
+  checks after that explicit gameplay test. They can no longer make a setup,
+  result, or other GUI screen enter a map-specific foreground path merely
+  because unrelated GUI tiles happen to have matching tile IDs.
+* SOUTH POLE therefore no longer scans/applies igloo foreground over GUI VRAM
+  after a match.
+* Special-occlusion tile-ID handling is also gated to gameplay. Outside the
+  arena those numerical tile ranges have no special meaning.
+* MAP2/MAP3/MAP27 run only one sprite-composition pass outside active gameplay;
+  the second pass for front-layer thrown bombs exists only while the foreground
+  arena is active.
+* TREE TOPS foreground activity is latched before sprite composition instead of
+  re-checking an anchor after a sprite may already have ramified it.
+* The foreground activity byte is static/BSS, not another ProcessSprites() local,
+  to avoid adding to the VSync interrupt stack frame.
+
+STACK_DIAG instrumentation
+--------------------------
+Build a foreground map with e.g.:
+
+    make clean-build && make STACK_DIAG=1 ADPCM=1 ADPCM4=1 MAP=27 single
+
+At each StartMatch(), the stack watermark and video counters are reset so the
+numbers describe the battle rather than title/setup/loading code.
+
+The pause menu shows:
+
+    STK  minimum unused stack watermark bytes (existing diagnostic)
+    Rxx  peak free_tile_index reached by Mode 3 this battle (0..36)
+    Mxx  missed gameplay VSync count, saturated at 99
+
+R=36 means the sprite/foreground compositor exhausted every dynamic RAM tile.
+M increasing means gameplay logic did not finish before VSync. A very small STK
+value at the same time is evidence for the suspected AI + VSync foreground stack
+interaction.
+
+AI scheduling
+-------------
+The AI planner itself is intentionally unchanged in pass267. The next step is to
+use the new STK/R/M measurements on IGLOO ARENA, TREE TOPS, HIDE SEEK BOOM and
+SOUTH POLE with several CPUs. If M/STK confirm the timing/stack interaction, the
+planner can then be split below the current one-root BotPlanRoot() slice and fed
+from spare WaitVsync time with a VSync check between microsteps.
+
+Validation
+----------
+PASS tools/validate_pass267_foreground_alignment.py
+PASS tools/validate_pass266_fungus_cpu_kick.py
+PASS tools/validate_map2_igloo.py
+PASS tools/validate_pass160_igloo_aligned_foreground.py
+PASS tools/validate_pass161_igloo_postpass.py
+PASS tools/validate_pass183_mng_treetops.py
+PASS tools/validate_map9_hideseek.py
+PASS tools/validate_pass177_hide_seek_keyed_foreground.py
+PASS tools/validate_pass259_south_pole.py
+PASS tools/validate_video_mode_maps.py
+PASS tools/validate_adpcm4_release.py
+PASS tools/validate_pass261_mystery_cart_disabled.py
+PASS make -n STACK_DIAG=1 MAP=2/3/8/9/27 single
+
+No AVR compiler is installed in this environment, so a real avr-gcc link and
+hardware STK/R/M readings still need the normal Uzebox toolchain/hardware.

@@ -1,0 +1,10 @@
+MegaBomber pass363 - SOUTH POLE foreground mask replacement
+
+- Replaced data/graphics/map27/foreground.png with the latest supplied 48x64
+  pink-key mask. Pink (228,0,255) remains transparent.
+- Every non-pink foreground pixel exactly matches igloo_bg.png.
+- The new mask has 26 non-empty 8x8 cells, of which 22 are walkable/front-layer
+  positions; that is the same compact Map27WalkFgPos set already used by the
+  compositor, so no runtime coordinate-list change is needed.
+- The new 26-cell mask deduplicates to 19 unique 1-bpp masks (previously 25).
+- SOUTH POLE igloo positions are unchanged from pass362: left Y=4, right Y=8.

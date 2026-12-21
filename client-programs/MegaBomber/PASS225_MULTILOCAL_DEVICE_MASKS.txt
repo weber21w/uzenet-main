@@ -1,0 +1,49 @@
+MegaBomber pass225 - UzeNet multi-local/device masks
+2026-09-22
+
+Client wire changes
+-------------------
+- Replaces the singular !N player/seat beacon with one fixed automatic record:
+    ! M network_mask local_mask
+  Before ROM identification Room repeats !M 00 00.  After seating, network_mask
+  identifies connected network-human seats and local_mask identifies the seats
+  physically controlled by this certificate/Uzebox.
+- Adds SET_LOCAL_COUNT (0x2c) before ROM identification.  Omitting it means one
+  local player.  MegaBomber currently offers 1 or 2 because the current kernel
+  exposes the two ordinary controller ports; Room/wire format supports 1..4 so
+  a later multitap reader needs no protocol revision.
+- Online MegaBomber is always four active bomber slots.  Network-mask seats are
+  human; every other seat is a deterministic CPU and can later be replaced at a
+  legal synchronization point.
+- Fixed hot path in BOTH directions:
+    client -> Room: PAD_DATA P1 P2 P3 P4
+    Room   -> client: FRAME_DATA P1 P2 P3 P4
+  The client zero-fills unowned upload seats.  Room ignores those bytes.
+- MegaBomber still does not request INFO, names, ratings, or any other optional
+  metadata.  No variable metadata parser or gameplay FIFO was added to AVR.
+
+Physical-device / reconnect state
+---------------------------------
+- One ESP/Uzebox is expected to have one TLS certificate.  Multiple device
+  certificates may belong to the same UzeNet account.
+- BootFS resume format is version 9; byte 14 now carries local_mask rather than
+  a singular seat.  Same-game ROM chainloads rediscover !M + STATE from Room.
+- AVR network state swaps the old one-byte uzenet_slot for one-byte
+  uzenet_local_mask, so this change itself has no persistent SRAM growth.
+
+UI
+--
+- Selecting UZENET on MAP0 now asks LOCAL PLAYERS: 1 or 2, then connects.
+- In online setup, the four MAN/CPU/OFF selectors are no longer user-editable:
+  Room-controlled seats are MAN and all remaining seats are CPU.  Game rules,
+  teams, CPU difficulty, map, etc. remain configurable.
+
+Validation
+----------
+- tools/validate_pass225_multilocal_device_masks.py passes, including exhaustive
+  4096-state 8-bit pad pack/unpack equivalence.
+- pass210/pass212/pass214/pass216/pass217/pass218/pass219 gameplay regressions
+  remain clean.
+- MAP0 and MAP2 4-bit ADPCM AVR build command graphs resolve with make -n.
+  avr-gcc is not installed in this environment, so exact flash/SRAM size still
+  needs the normal Uzebox toolchain.

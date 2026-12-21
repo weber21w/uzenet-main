@@ -1,0 +1,11 @@
+MegaBomber pass162 - MOVE N GROVE
+
+- Adds MAP18 MOVE N GROVE from the supplied 16x704 BBGGGRRR source strip.
+- Uses six authored soft-block dissolve frames (map-specific, like MAP16/17).
+- Fixed arrow tiles redirect any kicked/moving bomb that overlaps them.
+- Four center circle arrows rotate one at a time every second: TL, TR, BL, BR.
+- Top pair rotate clockwise; bottom pair rotate counter-clockwise.
+- Layout is widened from the supplied 13x11 reference to the 15x11 MegaBomber arena.
+- Bundle/preview count is now 19; common asset tail ends at 0x9c00, so saved FAT state moves to 0xa000.
+- Persistent cache layout ID increments to 9 so an older 18-preview cache cannot be adopted.
+- Retains pass161 sprite/IGLOO and pass157 audio/startup behavior.

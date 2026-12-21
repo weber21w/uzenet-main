@@ -1,0 +1,69 @@
+MegaBomber pass109 - Tower-style direct scanline ADPCM
+
+Architecture
+------------
+- Restores RAM_TILES_COUNT=36 for both MGABMBER.UZE and MGABMBEX.UZE.
+- Deletes the pass97-pass108 decoded PCM frame-bank mixer.  There is no 524-byte
+  mix_buf/inactive-bank refill in the EX backend.
+- EX uses the Tower-of-Rubble-derived 2-bit scanline mixer: one music voice plus
+  one prioritized auxiliary SFX/voice channel.
+- Only four persistent compressed FIFO bytes are required by the two voices
+  (two music bytes and two auxiliary bytes), plus decoder/scheduler state.
+- SOUND_MIXER=MIXER_TYPE_CUSTOM and CUSTOM_SOUND_MIXER=1 keep the stock mixer
+  allocation/initialization out of the EX build.
+
+MegaBomber timing
+-----------------
+- The direct mixer runs on MegaBomber's 253 normal audio-producing scanlines.
+- MBADPCM4 is therefore generated at exactly 253*60 = 15,180 samples/second.
+- The 18 double-rate vertical-sync half-lines retain MegaBomber's exact 62-cycle
+  timing-only stub; they do not advance the decoder.
+- The normal Tower-derived HSync mixer uses its fixed 224-cycle contract.
+- MegaBomber Mode 3 compensates for the longer post-HSync return by removing 80
+  cycles from existing dead-time waits.  The HSync rising edge is not moved.
+
+Long music
+----------
+- Tower's proven 16-bit two-byte-pair counter is retained.
+- Long tracks are independently encoded in <=30-second segments (each safely
+  below the 131,070 packed-byte counter limit).
+- The following segment is pre-armed with Tower's existing target/prefetch path.
+  A cycle-neutral boundary flag lets foreground bookkeeping arm the next target.
+- Recovered intro/loop semantics are preserved: Bombing Melee has an intro then
+  a segmented loop, Extreme Chaos loops its segmented body, and both Critical
+  arrangements remain exactly 60.000 seconds.
+
+SPI-RAM / bus ownership
+-----------------------
+- Banks 0-1 remain reserved by MegaBomber; EX active audio occupies banks 2-31.
+- GAME set padded size: 1,110,528 bytes.
+- Capacity in banks 2-31 of a 2 MiB module: 1,966,080 bytes.
+- Remaining capacity during gameplay: 855,552 bytes.
+- MENU/GAME set swaps gate the scanline scheduler before BootFS copies data.
+- Preview/title/trophy, chainload/resume, and other foreground SPI operations use
+  the guarded quiescent-boundary suspend/resume handoff.
+
+Assets and channels
+-------------------
+- Source FLAC masters remain under data/music/.
+- Source SFX WAVs remain under data/sfx/.  throw.wav is intentionally absent.
+- Five voice masters remain under data/voice/; throwvoice is the throw sound.
+- SFX and voices share one auxiliary channel with priority + protected-time
+  arbitration; therefore the EX backend never has three simultaneous decoders.
+
+Release separation
+------------------
+- MIDI maps use MBRMAP0..14.UZE.
+- EX maps use MBXMAP0..14.UZE and carry the MBEXADPC signature.
+- The EX outer bundle uses --no-midi and carries MBADPCM4.
+- Plain make builds MIDI then EX sequentially and runs verify_release_pair.py.
+
+Validation boundary
+-------------------
+- All project validate_*.py checks pass in the OpenAI environment.
+- The scanline mixer assembles with Clang's AVR assembler target and MAP=0..14
+  C translation units pass AVR-target syntax checking.
+- This environment does not provide the project's authoritative avr-gcc/GNU-as
+  link or real Uzebox/CUzeBox hardware timing test.  The user's local avr-gcc
+  build and hardware playback remain authoritative for final flash/SRAM size and
+  raster/audio timing.

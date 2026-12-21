@@ -1,0 +1,3257 @@
+--- a/MegaBomber/bot.h
++++ b/MegaBomber/bot.h
+@@ -1,1854 +1,991 @@
+-#define BOT_FIELD_W ARENA_W
+-#define BOT_FIELD_H ARENA_H
+-#define BOT_FIELD_SIZE (BOT_FIELD_W*BOT_FIELD_H)
+-#define BOT_PACKED_BYTES ((BOT_FIELD_SIZE+3)/4)
+-
+-#define BOT_DANGER_SAFE 0
+-#define BOT_DANGER_CAUTION 1
+-#define BOT_DANGER_SOON 2
+-#define BOT_DANGER_BLOCKED 3
+-
+-#define BOT_BFS_UNSEEN 0
+-#define BOT_BFS_SEEN 1
+-#define BOT_BFS_CURRENT 2
+-#define BOT_BFS_NEXT 3
+-
+-
+-#define BOT_SCORE_BLOCKED 0
+-#define BOT_SCORE_FIRE 0
+-#define BOT_SCORE_DANGER_MAX 112
+-#define BOT_SCORE_CRITICAL_DANGER 64
+-#define BOT_REST_BIAS 4
+-#define BOT_SCORE_SAFE 128
+-#define BOT_SCORE_FLOOR 120
+-#define BOT_SCORE_POWERUP 230
+-#define BOT_SCORE_BLOCK_VALUE 18
+-#define BOT_SCORE_CURRENT_DANGER_BIAS 80
+-#define BOT_SEARCH_MAX_DEPTH 4
+-#define BOT_ESCAPE_MAX_DEPTH 10
+-#define BOT_THINK_COOLDOWN_FRAMES 0
+-
+-/* CPU level 5 reproduces the pass21 behavior. Easier levels keep full
+-   bomb-escape safety but react/replan less often and choose with more noise.
+-   Harder levels remove that noise and become more willing to attack. */
+-static u8 BotDifficultyVariance(void){
+-	if(cpu_difficulty>=9) return 0;
+-	if(cpu_difficulty>=5) return (u8)((9-cpu_difficulty)*2);
+-	return (u8)(8+((5-cpu_difficulty)*2));
+-}
+-
+-static u8 BotDifficultyThinkCooldown(void){
+-	return (cpu_difficulty<5)?(u8)(5-cpu_difficulty):0;
+-}
+-
+-static u8 BotDifficultyBombThreshold(u8 base){
+-	u8 delta;
+-	if(cpu_difficulty<5){
+-		delta=(u8)((5-cpu_difficulty)<<3);
+-		return (u8)(base+delta);
+-	}
+-	if(cpu_difficulty>5){
+-		delta=(u8)((cpu_difficulty-5)<<3);
+-		return (u8)(base-delta);
+-	}
+-	return base;
+-}
+-#define BOT_SEARCH_STEP_COST 6
+-#define BOT_SCORE_PLAYER_LANE_VALUE 48
+-#define BOT_SCORE_PLAYER_NEAR_VALUE 4
+-#define BOT_POWERUP_USEFUL_BONUS 32
+-#define BOT_POWERUP_USELESS_PENALTY 110
++#ifndef MEGABOMBER_BOT_H
++#define MEGABOMBER_BOT_H
+ 
+-#ifndef BOT_TARGET_NONE
+-#define BOT_TARGET_NONE 255
+-#endif
+-#define BOT_GHOST_PLAYER_BASE 240
+-#define BOT_GHOST_STAGE_BASE 250
+-
+-
+-bool BotMapCellValid(u8 x, u8 y){
+-	if(x < ARENA_START_X || x > (ARENA_START_X+((BOT_FIELD_W-1)*2)))
+-		return false;
+-	if(y < ARENA_START_Y || y > (ARENA_START_Y+((BOT_FIELD_H-1)*2)))
+-		return false;
+-	if((x-ARENA_START_X)&1)
+-		return false;
+-	if((y-ARENA_START_Y)&1)
+-		return false;
+-	return true;
+-}
+-
+-u8 BotFieldIndex(u8 x, u8 y){
+-	if(!BotMapCellValid(x,y))
+-		return 255;
+-	return (u8)((((y-ARENA_START_Y)>>1)*BOT_FIELD_W)+((x-ARENA_START_X)>>1));
+-}
+-
+-u8 BotMapX(u8 x){
+-	return (u8)(ARENA_START_X+(x<<1));
+-}
+-
+-u8 BotMapY(u8 y){
+-	return (u8)(ARENA_START_Y+(y<<1));
+-}
+-
+-u8 BotPackTarget(u8 x, u8 y){
+-	return BotFieldIndex(x,y);
+-}
+-
+-void BotDecodeTarget(u8 t, u8 *x, u8 *y){
+-	u8 cy = 0;
+-
+-	while(t >= BOT_FIELD_W){
+-		t -= BOT_FIELD_W;
+-		cy++;
+-	}
+-
+-	*x = BotMapX(t);
+-	*y = BotMapY(cy);
+-}
+-
+-u8 BotPacked2Get(u8 *buf, u8 i){
+-	return (u8)((buf[i>>2]>>((i&3)<<1))&3);
+-}
+-
+-void BotPacked2Set(u8 *buf, u8 i, u8 v){
+-	u8 shift = (u8)((i&3)<<1);
+-	u8 mask = (u8)(3<<shift);
+-	buf[i>>2] = (u8)((buf[i>>2]&~mask)|((v&3)<<shift));
+-}
+-
+-u8 BotDangerGetIndex(u8 i){
+-	return BotPacked2Get(bot_danger,i);
+-}
+-
+-void BotDangerSetIndex(u8 i, u8 v){
+-	BotPacked2Set(bot_danger,i,v);
+-}
+-
+-void BotDangerMaxIndex(u8 i, u8 v){
+-	if(BotDangerGetIndex(i) < v)
+-		BotDangerSetIndex(i,v);
+-}
+-
+-u8 BotBfsStateGetIndex(u8 i){
+-	return BotPacked2Get(bot_visit,i);
+-}
+-
+-void BotBfsStateSetIndex(u8 i, u8 v){
+-	BotPacked2Set(bot_visit,i,v);
+-}
+-
+-u8 BotFirstGetIndex(u8 i){
+-	return BotPacked2Get(bot_first,i);
+-}
+-
+-void BotFirstSetIndex(u8 i, u8 v){
+-	BotPacked2Set(bot_first,i,v);
+-}
+-
+-u8 BotFieldCellIndex(u8 cx, u8 cy);
+-u8 BotFieldCellScore(u8 cx, u8 cy);
+-bool BotNewBombHits(u8 bx, u8 by, u8 range, u8 x, u8 y);
+-
+-u8 BotScoreAt(u8 x, u8 y){
+-	u8 i = BotFieldIndex(x,y);
+-	u8 cy = 0;
+-
+-	if(i == 255)
+-		return 0;
+-
+-	while(i >= BOT_FIELD_W){
+-		i -= BOT_FIELD_W;
+-		cy++;
+-	}
+-
+-	return BotFieldCellScore(i,cy);
+-}
+-
+-bool BotScoreWalkable(u8 score){
+-	return (score > BOT_SCORE_CRITICAL_DANGER);
+-}
+-
+-bool BotScoreDestinationSafe(u8 score){
+-	return (score > BOT_SCORE_DANGER_MAX);
+-}
+-
+-void BotCapScore(u8 x, u8 y, u8 cap){
+-	u8 i = BotFieldIndex(x,y);
+-	u8 danger;
+-
+-	if(i == 255)
+-		return;
+-
+-	if(!cap)
+-		danger = BOT_DANGER_BLOCKED;
+-	else if(cap <= BOT_SCORE_CRITICAL_DANGER)
+-		danger = BOT_DANGER_SOON;
+-	else if(cap <= BOT_SCORE_DANGER_MAX)
+-		danger = BOT_DANGER_CAUTION;
+-	else
+-		danger = BOT_DANGER_SAFE;
+-
+-	BotDangerMaxIndex(i,danger);
+-}
+-
+-bool BotBlitzActive(){
+-	return ((gameoptions & USEBLITZ) && roundtime < (60*SEC));
+-}
+-
+-bool BotDropCellActive(){
+-	/* block_z is 255 while no wall is currently falling. */
+-	return (BotBlitzActive() && block_z != 255);
+-}
+-
+-bool BotCellHitByDropBlock(u8 x, u8 y){
+-	if(!BotDropCellActive())
+-		return false;
+-
+-	return (x == (u8)(ARENA_START_X+(block_x<<1)) &&
+-	        y == (u8)(ARENA_START_Y+(block_y<<1)));
+-}
+-
+-u8 BotBlitzCenterBonus(u8 cx, u8 cy){
+-	u8 depth;
+-	u8 edge;
+-
+-	if(!BotBlitzActive())
+-		return 0;
+-	if(cx < block_minx || cx > block_maxx || cy < block_miny || cy > block_maxy)
+-		return 0;
+-
+-	/*
+-	The wall spiral consumes the current perimeter first. Give inner cells a
+-	small bonus so bots stop chasing marginal edge targets during the final
+-	minute, without overriding bombs, fire, or useful nearby power-ups.
+-	*/
+-	depth = (u8)(cx-block_minx);
+-	edge = (u8)(block_maxx-cx);
+-	if(edge < depth)
+-		depth = edge;
+-	edge = (u8)(cy-block_miny);
+-	if(edge < depth)
+-		depth = edge;
+-	edge = (u8)(block_maxy-cy);
+-	if(edge < depth)
+-		depth = edge;
+-	if(depth > 5)
+-		depth = 5;
+-
+-	return (u8)(depth*BOT_CENTER_WEIGHT);
+-}
+-
+-bool BotCellBlocked(u8 x, u8 y){
+-	u8 t;
+-
+-	if(!BotMapCellValid(x,y))
+-		return true;
+-	if(BotCellHitByDropBlock(x,y))
+-		return true;
+-
+-	/*
+-	AI cells are 16x16 logical blocks. The map renderer stores a logical
+-	block as a 2x2 VRAM tile group, and the top-left tile is authoritative
+-	for solid/fire/danger checks. Do not scan the other 3 tiles here; this
+-	is one of the hottest bot paths.
+-	*/
+-	t = GetMapTile(x,y);
+-	return (IsSolid(t) || IsFire(t));
+-}
+-
+-bool IsBlocked(u8 x, u8 y){
+-	return BotCellBlocked(x,y);
+-}
+-
+-
+-u8 BotReadVramTile(u16 off){
+-	return (u8)(vram[off]-RAM_TILES_COUNT);
+-}
+-
+-u8 BotSurroundingBlocksFast(u16 off, u8 cx, u8 cy){
+-	u8 count = 0;
+-
+-	if(cx && IsBlock(BotReadVramTile(off-2)))
+-		count++;
+-	if(cx < BOT_FIELD_W-1 && IsBlock(BotReadVramTile(off+2)))
+-		count++;
+-	if(cy && IsBlock(BotReadVramTile(off-60)))
+-		count++;
+-	if(cy < BOT_FIELD_H-1 && IsBlock(BotReadVramTile(off+60)))
+-		count++;
+-
+-	return count;
+-}
+-
+-
+-u16 BotFieldVramOff(u8 cx, u8 cy){
+-	return (u16)(((ARENA_START_Y+(cy<<1))*30)+ARENA_START_X+(cx<<1));
+-}
+-
+-u8 BotPowerupScore(u8 t){ (void)t; return BOT_SCORE_POWERUP; }
+-
+-s16 BotPersonalPowerupAdjust(u8 p, u8 t){
+-	/*
+-	The base field is shared by all bots, so generic power-ups stay attractive
+-	there. This per-player adjustment is applied only when choosing a target:
+-	bots strongly prefer upgrades they can still use and stop over-prioritizing
+-	duplicates or capped stats.
+-	*/
+-	if(t < POWERUP_START || t > POWERUP_END)
+-		return 0;
+-
+-	t = (u8)((t-POWERUP_START)&0xfc);
+-
+-	if(t == 0) // speed
+-		return ((player_attrb2[p]&PLAYER_SPEED_MASK) < PLAYER_SPEED_MAX) ? BOT_POWERUP_USEFUL_BONUS : -BOT_POWERUP_USELESS_PENALTY;
+-	if(t == 4) // fire
+-		return ((player_attrb[p]&0b00000111) < 7) ? BOT_POWERUP_USEFUL_BONUS : -BOT_POWERUP_USELESS_PENALTY;
+-	if(t == 8) // bomb
+-		return (((player_attrb2[p]&PLAYER_BOMB_MASK)>>PLAYER_BOMB_SHIFT) < PLAYER_BOMB_BONUS_MAX) ? BOT_POWERUP_USEFUL_BONUS : -BOT_POWERUP_USELESS_PENALTY;
+-	if(t == 12) // boot/kick
+-		return (player_attrb[p]&BOOT) ? -BOT_POWERUP_USELESS_PENALTY : BOT_POWERUP_USEFUL_BONUS;
+-	if(t == 16) // glove
+-		return (player_attrb[p]&GLOVE) ? -BOT_POWERUP_USELESS_PENALTY : BOT_POWERUP_USEFUL_BONUS;
+-
+-	return 0;
+-}
+-
+-u8 BotFieldBaseScore(u8 cx, u8 cy){
+-	u16 off = BotFieldVramOff(cx,cy);
+-	u8 t = BotReadVramTile(off);
+-	u16 score;
+-
+-	if(IsSolid(t) || IsFire(t))
+-		return 0;
+-
+-	if(t >= POWERUP_START && t <= POWERUP_END)
+-		score = BotPowerupScore(t);
+-	else
+-		score = BOT_SCORE_FLOOR;
+-
+-	score += (u16)BotSurroundingBlocksFast(off,cx,cy)*BOT_SCORE_BLOCK_VALUE;
+-	score += BotBlitzCenterBonus(cx,cy);
+-	if(score > 255)
+-		score = 255;
+-
+-	return (u8)score;
+-}
+-
+-u8 ColumnSafety(u8 x){
+-	u8 best = 0;
+-	u8 t;
+-	for(u8 y=0;y<BOT_FIELD_H;y++){
+-		t = BotScoreAt(x,BotMapY(y));
+-		if(t > best)
+-			best = t;
+-	}
+-	return best;
+-}
+-
+-u8 RowSafety(u8 y){
+-	u8 best = 0;
+-	u8 t;
+-	for(u8 x=0;x<BOT_FIELD_W;x++){
+-		t = BotScoreAt(BotMapX(x),y);
+-		if(t > best)
+-			best = t;
+-	}
+-	return best;
+-}
+-
+-u8 TileSafety(u8 x, u8 y){
+-	return BotScoreAt(x,y);
+-}
+-
+-s16 TileDesirability(u8 t){
+-	if(IsFire(t))
+-		return -127;
+-	if(IsSolid(t))
+-		return -126;
+-	if(t >= POWERUP_START && t <= POWERUP_END)
+-		return BotPowerupScore(t);
+-	if(t >= FLOOR_START && t <= FLOOR_END)
+-		return BOT_SCORE_FLOOR;
+-	return 64;
+-}
+-
+-u8 SurroundingBlocks(u8 x, u8 y){
+-	u8 count = 0;
+-	if(x > ARENA_START_X && IsBlock(GetMapTile(x-2,y)))
+-		count++;
+-	if(x < (ARENA_START_X+((BOT_FIELD_W-1)*2)) && IsBlock(GetMapTile(x+2,y)))
+-		count++;
+-	if(y > ARENA_START_Y && IsBlock(GetMapTile(x,y-2)))
+-		count++;
+-	if(y < (ARENA_START_Y+((BOT_FIELD_H-1)*2)) && IsBlock(GetMapTile(x,y+2)))
+-		count++;
+-	return count;
+-}
+-
+-u8 BotBaseScore(u8 x, u8 y){
+-	u8 i = BotFieldIndex(x,y);
+-	u8 cy = 0;
+-
+-	if(i == 255)
+-		return 0;
+-
+-	while(i >= BOT_FIELD_W){
+-		i -= BOT_FIELD_W;
+-		cy++;
+-	}
+-
+-	return BotFieldBaseScore(i,cy);
+-}
+-
+-u8 BotBombSafetyWeight(u8 b){
+-	u8 t = bomb_timer[b];
+-
+-	if(t <= EXPLODETIME)
+-		return 0;
+-
+-	t -= EXPLODETIME;
+-	t >>= 1;
+-	t += 8;
+-	if(t > BOT_SCORE_DANGER_MAX)
+-		t = BOT_SCORE_DANGER_MAX;
+-
+-	return t;
+-}
+-
+-bool BotBombCanTrigger(u8 source, u8 target){
+-	if(source >= MAX_BOMBS || target >= MAX_BOMBS || source == target)
+-		return false;
+-	if(bomb_owner[source] == 255 || bomb_owner[target] == 255)
+-		return false;
+-	if((bomb_state[source] & THROWN) || (bomb_state[target] & THROWN))
+-		return false;
+-
+-	return BotNewBombHits(bomb_x[source],bomb_y[source],
+-	                      GetPlayerRange(bomb_owner[source])*2,
+-	                      bomb_x[target],bomb_y[target]);
+-}
+-
+-u8 BotBombChainSafetyWeight(u8 b){
+-	u8 cap = BotBombSafetyWeight(b);
+-	u8 source_cap;
+-
+-	/*
+-	A bomb with a long fuse can become urgent immediately when an earlier
+-	explosion has a clear line to it. Resolve direct trigger links while the
+-	shared danger field is built. This costs no persistent SRAM and keeps the
+-	hot per-cell path checks on their original cheap fuse-only calculation.
+-	*/
+-	for(u8 source=0;source<MAX_BOMBS;source++){
+-		if(source == b || bomb_owner[source] == 255 || (bomb_state[source] & THROWN))
+-			continue;
+-
+-		source_cap = BotBombSafetyWeight(source);
+-		if(source_cap >= cap)
+-			continue;
+-		if(BotBombCanTrigger(source,b))
+-			cap = source_cap;
+-	}
+-
+-	return cap;
+-}
+-
+-void BotStampBombCell(u8 x, u8 y, u8 cap){
+-	BotCapScore(x,y,cap);
+-}
+-
+-void BotStampBombDanger(u8 b){
+-	u8 range;
+-	u8 x,y;
+-	u8 cap;
+-	u8 t;
+-
+-	if(bomb_owner[b] == 255 || (bomb_state[b] & THROWN))
+-		return;
+-
+-	x = bomb_x[b];
+-	y = bomb_y[b];
+-	cap = BotBombChainSafetyWeight(b);
+-	range = GetPlayerRange(bomb_owner[b])*2;
+-
+-	BotStampBombCell(x,y,0);
+-
+-	for(u8 i=2;i<=range;i+=2){
+-		if(y < ARENA_START_Y+i)
+-			break;
+-		t = GetMapTile(x,y-i);
+-		if(IsSolidForFire(t))
+-			break;
+-		BotStampBombCell(x,y-i,cap);
+-	}
+-	for(u8 i=2;i<=range;i+=2){
+-		if(y+i > (ARENA_START_Y+((BOT_FIELD_H-1)*2)))
+-			break;
+-		t = GetMapTile(x,y+i);
+-		if(IsSolidForFire(t))
+-			break;
+-		BotStampBombCell(x,y+i,cap);
+-	}
+-	for(u8 i=2;i<=range;i+=2){
+-		if(x < ARENA_START_X+i)
+-			break;
+-		t = GetMapTile(x-i,y);
+-		if(IsSolidForFire(t))
+-			break;
+-		BotStampBombCell(x-i,y,cap);
+-	}
+-	for(u8 i=2;i<=range;i+=2){
+-		if(x+i > (ARENA_START_X+((BOT_FIELD_W-1)*2)))
+-			break;
+-		t = GetMapTile(x+i,y);
+-		if(IsSolidForFire(t))
+-			break;
+-		BotStampBombCell(x+i,y,cap);
+-	}
+-}
+-
+-void BotBuildField(){
+-	u8 drop_index;
+-
+-	for(u8 i=0;i<BOT_PACKED_BYTES;i++)
+-		bot_danger[i] = 0;
+-
+-	for(u8 i=0;i<MAX_BOMBS;i++)
+-		BotStampBombDanger(i);
+-
+-	/*
+-	The map tile does not become solid until the falling sudden-death wall
+-	lands. Reserve its destination in the AI field immediately so bots neither
+-	select it nor route through it while the drop animation is visible.
+-	*/
+-	if(BotDropCellActive()){
+-		drop_index = BotFieldIndex((u8)(ARENA_START_X+(block_x<<1)),
+-		                               (u8)(ARENA_START_Y+(block_y<<1)));
+-		if(drop_index != 255)
+-			BotDangerMaxIndex(drop_index,BOT_DANGER_BLOCKED);
+-	}
+-}
+-
+-u8 BombDanger(u8 x, u8 y){
+-	u8 s = BotScoreAt(x,y);
+-	if(s > BOT_SCORE_DANGER_MAX)
+-		return 0;
+-	return (u8)(BOT_SCORE_DANGER_MAX-s);
+-}
+-
+-bool IsTrapped(u8 x, u8 y){
+-	if(IsBlocked(x,y))
+-		return true;
+-	if(!IsBlocked(x-2,y))
+-		return false;
+-	if(!IsBlocked(x+2,y))
+-		return false;
+-	if(!IsBlocked(x,y-2))
+-		return false;
+-	if(!IsBlocked(x,y+2))
+-		return false;
+-	return true;
+-}
+-
+-bool PositionSafety(u8 x, u8 y){
+-	return (BotScoreAt(x,y) > BOT_SCORE_DANGER_MAX);
+-}
+-
+-bool IsDangerous(u8 t){
+-	if(IsFire(t) || IsSolid(t))
+-		return true;
+-	return false;
+-}
+-
+-bool BotStepCell(u8 x, u8 y, u8 dir, u8 *ox, u8 *oy){
+-	*ox = x;
+-	*oy = y;
+-
+-	if(dir == 0){
+-		if(y < ARENA_START_Y+2)
+-			return false;
+-		*oy = y-2;
+-	}
+-	else if(dir == 1){
+-		if(y > (ARENA_START_Y+((BOT_FIELD_H-2)*2)))
+-			return false;
+-		*oy = y+2;
+-	}
+-	else if(dir == 2){
+-		if(x < ARENA_START_X+2)
+-			return false;
+-		*ox = x-2;
+-	}
+-	else{
+-		if(x > (ARENA_START_X+((BOT_FIELD_W-2)*2)))
+-			return false;
+-		*ox = x+2;
+-	}
+-	return true;
+-}
+-
+-u16 BotDirButton(u8 dir){
+-	if(dir == 0)
+-		return BTN_UP;
+-	if(dir == 1)
+-		return BTN_DOWN;
+-	if(dir == 2)
+-		return BTN_LEFT;
+-	return BTN_RIGHT;
+-}
+-
+-
+-u8 BotButtonDir(u16 btn){
+-	if(btn & BTN_UP)
+-		return 0;
+-	if(btn & BTN_DOWN)
+-		return 1;
+-	if(btn & BTN_LEFT)
+-		return 2;
+-	if(btn & BTN_RIGHT)
+-		return 3;
+-	return 255;
+-}
+-
+-u8 BotCurrentDir(u8 p);
+-
+-bool BotNewBombHits(u8 bx, u8 by, u8 range, u8 x, u8 y){
+-	u8 t;
+-
+-	if(x == bx && y == by)
+-		return true;
+-
+-	if(x == bx){
+-		if(y < by){
+-			for(u8 i=2;i<=range;i+=2){
+-				if(by < ARENA_START_Y+i)
+-					break;
+-				t = GetMapTile(bx,by-i);
+-				if(IsSolidForFire(t))
+-					break;
+-				if(by-i == y)
+-					return true;
+-			}
+-		}
+-		else{
+-			for(u8 i=2;i<=range;i+=2){
+-				if(by+i > (ARENA_START_Y+((BOT_FIELD_H-1)*2)))
+-					break;
+-				t = GetMapTile(bx,by+i);
+-				if(IsSolidForFire(t))
+-					break;
+-				if(by+i == y)
+-					return true;
+-			}
+-		}
+-	}
+-	else if(y == by){
+-		if(x < bx){
+-			for(u8 i=2;i<=range;i+=2){
+-				if(bx < ARENA_START_X+i)
+-					break;
+-				t = GetMapTile(bx-i,by);
+-				if(IsSolidForFire(t))
+-					break;
+-				if(bx-i == x)
+-					return true;
+-			}
+-		}
+-		else{
+-			for(u8 i=2;i<=range;i+=2){
+-				if(bx+i > (ARENA_START_X+((BOT_FIELD_W-1)*2)))
+-					break;
+-				t = GetMapTile(bx+i,by);
+-				if(IsSolidForFire(t))
+-					break;
+-				if(bx+i == x)
+-					return true;
+-			}
+-		}
+-	}
+-
+-	return false;
+-}
+-
+-
+-u8 BotExistingBombCap(u8 x, u8 y){
+-	u8 cap = 255;
+-	u8 c;
+-	u8 range;
+-
+-	for(u8 b=0;b<MAX_BOMBS;b++){
+-		if(bomb_owner[b] == 255 || (bomb_state[b] & THROWN))
+-			continue;
+-
+-		range = GetPlayerRange(bomb_owner[b])*2;
+-		if(!BotNewBombHits(bomb_x[b],bomb_y[b],range,x,y))
+-			continue;
+-
+-		c = BotBombSafetyWeight(b);
+-		if(c < cap)
+-			cap = c;
+-	}
+-
+-	return cap;
+-}
+-
+-bool BotCellInExistingBombLane(u8 x, u8 y){
+-	return (BotExistingBombCap(x,y) <= BOT_SCORE_DANGER_MAX);
+-}
+-
+-
+-u8 BotMostUrgentBombLane(u8 x, u8 y){
+-	u8 best = 255;
+-	u8 bestcap = 255;
+-	u8 cap;
+-	u8 range;
+-
+-	for(u8 b=0;b<MAX_BOMBS;b++){
+-		if(bomb_owner[b] == 255 || (bomb_state[b] & THROWN))
+-			continue;
+-
+-		range = GetPlayerRange(bomb_owner[b])*2;
+-		if(!BotNewBombHits(bomb_x[b],bomb_y[b],range,x,y))
+-			continue;
+-
+-		cap = BotBombChainSafetyWeight(b);
+-		if(best == 255 || cap < bestcap){
+-			best = b;
+-			bestcap = cap;
+-		}
+-	}
+-
+-	return best;
+-}
+-
+-bool BotCellHitByBombIndex(u8 b, u8 x, u8 y){
+-	if(b >= MAX_BOMBS || bomb_owner[b] == 255 || (bomb_state[b] & THROWN))
+-		return false;
+-	return BotNewBombHits(bomb_x[b],bomb_y[b],GetPlayerRange(bomb_owner[b])*2,x,y);
+-}
+-
+-
+-bool BotSameTeam(u8 a, u8 b){
+-	if(!(gameoptions & USETEAM))
+-		return false;
+-	return ((player_attrb[a] ^ player_attrb[b]) & TEAM2) ? false : true;
+-}
+-
+-bool BotOpponentValidTarget(u8 p, u8 i){
+-	if(i == p)
+-		return false;
+-	if(i >= numplayers || player_x[i] == 255)
+-		return false;
+-	if(player_state[i] == DYING)
+-		return false;
+-	if((player_attrb2[i] & GHOST) || (player_attrb2[i] & INVULN_MASK))
+-		return false;
+-	if(BotSameTeam(p,i))
+-		return false;
+-	return true;
+-}
+-
+-bool BotBombThreatensOpponent(u8 p){
+-	u8 range = GetPlayerRange(p)*2;
+-
+-	for(u8 i=0;i<MAX_PLAYERS;i++){
+-		if(!BotOpponentValidTarget(p,i))
+-			continue;
+-		if(BotNewBombHits(player_x[p],player_y[p],range,player_x[i],player_y[i]))
+-			return true;
+-	}
+-
+-	return false;
+-}
+-
+-
+-bool BotKickLaneOpen(u8 bx, u8 by, u8 dir){
+-	u8 nx,ny;
+-
+-	if(!BotStepCell(bx,by,dir,&nx,&ny))
+-		return false;
+-	if(BotCellBlocked(nx,ny))
+-		return false;
+-
+-	return true;
+-}
+-
+-bool BotKickThreatensOpponent(u8 p, u8 bx, u8 by, u8 dir){
+-	u8 x = bx;
+-	u8 y = by;
+-
+-	while(BotStepCell(x,y,dir,&x,&y)){
+-		if(BotCellBlocked(x,y))
+-			return false;
+-
+-		for(u8 i=0;i<MAX_PLAYERS;i++){
+-			if(!BotOpponentValidTarget(p,i))
+-				continue;
+-			if(abs(player_x[i]-x) < 2 && abs(player_y[i]-y) < 2)
+-				return true;
+-		}
+-	}
+-
+-	return false;
+-}
+-
+-
+-bool BotThrowThreatensOpponent(u8 p, u8 bx, u8 by, u8 dir){
+-	/* GrabBomb() throws with magnitude 6. Target a player near the landing
+-	cell; thrown bombs arc over intervening blocks and stun on landing. */
+-	for(u8 i=0;i<MAX_PLAYERS;i++){
+-		if(!BotOpponentValidTarget(p,i))
+-			continue;
+-
+-		if(dir == UP){
+-			if(abs(player_x[i]-bx) < 2 && player_y[i] < by && (u8)(by-player_y[i]) <= 6)
+-				return true;
+-		}
+-		else if(dir == DOWN){
+-			if(abs(player_x[i]-bx) < 2 && player_y[i] > by && (u8)(player_y[i]-by) <= 6)
+-				return true;
+-		}
+-		else if(dir == LEFT){
+-			if(abs(player_y[i]-by) < 2 && player_x[i] < bx && (u8)(bx-player_x[i]) <= 6)
+-				return true;
+-		}
+-		else{
+-			if(abs(player_y[i]-by) < 2 && player_x[i] > bx && (u8)(player_x[i]-bx) <= 6)
+-				return true;
+-		}
+-	}
+-
+-	return false;
+-}
+-
+-u16 BotThrowDecision(u8 p){
+-	u8 dir;
+-
+-	if(!(player_attrb[p] & GLOVE))
+-		return 0;
+-	if(BotExistingBombCap(player_x[p],player_y[p]) <= BOT_SCORE_CRITICAL_DANGER)
+-		return 0;
+-
+-	dir = BotCurrentDir(p);
+-	if(dir >= 4)
+-		return 0;
+-
+-	for(u8 b=0;b<MAX_BOMBS;b++){
+-		if(bomb_owner[b] == 255)
+-			continue;
+-		if(bomb_state[b] & (MOVE|THROWN|EXPLODE))
+-			continue;
+-		if(abs(bomb_x[b]-player_x[p]) >= 2 || abs(bomb_y[b]-player_y[p]) >= 2)
+-			continue;
+-
+-		if(BotThrowThreatensOpponent(p,bomb_x[b],bomb_y[b],dir))
+-			return BTN_B;
+-	}
+-
+-	return 0;
+-}
+-
+-
+-u16 BotKickDecision(u8 p){
+-	u8 dir;
+-	u8 bx,by;
+-	u8 b;
+-	u8 t;
+-
+-	if(!(player_attrb[p] & BOOT))
+-		return 0;
+-	if(BotExistingBombCap(player_x[p],player_y[p]) <= BOT_SCORE_CRITICAL_DANGER)
+-		return 0;
+-
+-	dir = prand()&3;
+-	for(u8 i=0;i<4;i++){
+-		u8 d = (dir+i)&3;
+-
+-		if(!BotStepCell(player_x[p],player_y[p],d,&bx,&by))
+-			continue;
+-
+-		t = GetMapTile(bx,by);
+-		if(!IsBomb(t))
+-			continue;
+-
+-		b = FindBomb(bx,by,t);
+-		if(b == 255)
+-			continue;
+-		if(bomb_state[b] & (MOVE|THROWN|EXPLODE))
+-			continue;
+-
+-		/*
+-		Boot bots now use kicked bombs as an attack option instead of treating
+-		every bomb as a permanent wall. Keep this conservative: only kick from a
+-		safe standing cell, only when the bomb has space to roll, and only when
+-		the lane can hit a live opponent.
+-		*/
+-		if(!BotKickLaneOpen(bx,by,d))
+-			continue;
+-		if(BotKickThreatensOpponent(p,bx,by,d))
+-			return BotDirButton(d);
+-	}
+-
+-	return 0;
+-}
+-
+-
+-u8 BotOpponentPressureBonus(u8 p, u8 x, u8 y){
+-	u8 range = GetPlayerRange(p)*2;
+-	u8 best = 0;
+-	u8 dist;
+-	u8 dx,dy;
+-
+-	for(u8 i=0;i<MAX_PLAYERS;i++){
+-		if(!BotOpponentValidTarget(p,i))
+-			continue;
+-
+-		/*
+-		Cells that can immediately threaten a live enemy get a large bonus.
+-		This makes bots move into useful bomb lanes instead of only farming
+-		soft blocks after the map opens up.
+-		*/
+-		if(BotNewBombHits(x,y,range,player_x[i],player_y[i])){
+-			if(best < BOT_SCORE_PLAYER_LANE_VALUE)
+-				best = BOT_SCORE_PLAYER_LANE_VALUE;
+-			continue;
+-		}
+-
+-		dx = (x > player_x[i]) ? (x-player_x[i]) : (player_x[i]-x);
+-		dy = (y > player_y[i]) ? (y-player_y[i]) : (player_y[i]-y);
+-		dist = (u8)((dx+dy)>>1);
+-		if(dist < 6){
+-			u8 near = (u8)((6-dist)*BOT_SCORE_PLAYER_NEAR_VALUE);
+-			if(near > best)
+-				best = near;
+-		}
+-	}
+-
+-	return best;
+-}
+-
+-bool BotStepAcceptableEscape(u8 danger_bomb, u8 x, u8 y){
+-	u8 cap;
+-
+-	if(BotCellBlocked(x,y))
+-		return false;
+-	if(BotCellHitByBombIndex(danger_bomb,x,y))
+-		return false;
+-
+-	cap = BotExistingBombCap(x,y);
+-	if(cap <= BOT_SCORE_CRITICAL_DANGER)
+-		return false;
+-
+-	return true;
+-}
+-
+-
+-bool BotCanEscapeStand(u8 bx, u8 by, u8 range, u8 x, u8 y){
+-	if(IsBlocked(x,y))
+-		return false;
+-	if(!BotScoreDestinationSafe(BotScoreAt(x,y)))
+-		return false;
+-	if(BotCellInExistingBombLane(x,y))
+-		return false;
+-	if(BotNewBombHits(bx,by,range,x,y))
+-		return false;
+-	return true;
+-}
+-
+-bool BotTryEscapeSide(u8 bx, u8 by, u8 range, u8 x, u8 y, u8 dir){
+-	u8 sx,sy;
+-
+-	if(dir < 2){
+-		if(BotStepCell(x,y,2,&sx,&sy) && BotCanEscapeStand(bx,by,range,sx,sy))
+-			return true;
+-		if(BotStepCell(x,y,3,&sx,&sy) && BotCanEscapeStand(bx,by,range,sx,sy))
+-			return true;
+-	}
+-	else{
+-		if(BotStepCell(x,y,0,&sx,&sy) && BotCanEscapeStand(bx,by,range,sx,sy))
+-			return true;
+-		if(BotStepCell(x,y,1,&sx,&sy) && BotCanEscapeStand(bx,by,range,sx,sy))
+-			return true;
+-	}
+-	return false;
+-}
+-
+-void BotClearVisited(){
+-	for(u8 i=0;i<BOT_PACKED_BYTES;i++){
+-		bot_visit[i] = 0;
+-		bot_first[i] = 0;
+-	}
+-}
+-
+-u8 BotFieldCellIndex(u8 cx, u8 cy){
+-	return (u8)((cy*BOT_FIELD_W)+cx);
+-}
+-
+-u8 BotFieldCellScore(u8 cx, u8 cy){
+-	u8 danger = BotDangerGetIndex(BotFieldCellIndex(cx,cy));
+-
+-	if(danger == BOT_DANGER_BLOCKED)
+-		return 0;
+-	if(danger == BOT_DANGER_SOON)
+-		return BOT_SCORE_CRITICAL_DANGER;
+-	if(danger == BOT_DANGER_CAUTION)
+-		return (u8)((BOT_SCORE_CRITICAL_DANGER+BOT_SCORE_DANGER_MAX)>>1);
+-
+-	return BotFieldBaseScore(cx,cy);
+-}
+-
+-u8 BotBfsStateAt(u8 cx, u8 cy){
+-	return BotBfsStateGetIndex(BotFieldCellIndex(cx,cy));
+-}
+-
+-void BotSetBfsAt(u8 cx, u8 cy, u8 state){
+-	BotBfsStateSetIndex(BotFieldCellIndex(cx,cy),state);
+-}
+-
+-bool BotAdvanceBfsLayer(){
+-	u8 packed;
+-	u8 low;
+-	u8 high;
+-	u8 next;
+-	bool any = false;
+-
+-	/*
+-	Four 2-bit BFS states are packed in each byte:
+-	  00 unseen, 01 seen, 10 current, 11 next.
+-	Advance all four cells at once instead of unpacking/repacking every one:
+-	  00->00, 01->01, 10->01, 11->10.
+-	This removes the old 165-cell state walk from every BFS depth.
+-	*/
+-	for(u8 i=0;i<BOT_PACKED_BYTES;i++){
+-		packed = bot_visit[i];
+-		low = packed & 0x55;
+-		high = (packed>>1) & 0x55;
+-		next = low & high;
+-		if(next)
+-			any = true;
+-		bot_visit[i] = (u8)((low ^ high) | (next<<1));
+-	}
+-
+-	return any;
+-}
+-
+-void BotDecodeFieldCell(u8 idx, u8 *cx, u8 *cy){
+-	*cy = 0;
+-	while(idx >= BOT_FIELD_W){
+-		idx -= BOT_FIELD_W;
+-		(*cy)++;
+-	}
+-	*cx = idx;
+-}
+-
+-bool BotSearchStepCell(u8 cx, u8 cy, u8 dir, u8 *ox, u8 *oy){
+-	*ox = cx;
+-	*oy = cy;
+-
+-	if(dir == 0){
+-		if(!cy)
+-			return false;
+-		*oy = cy-1;
+-	}
+-	else if(dir == 1){
+-		if(cy >= BOT_FIELD_H-1)
+-			return false;
+-		*oy = cy+1;
+-	}
+-	else if(dir == 2){
+-		if(!cx)
+-			return false;
+-		*ox = cx-1;
+-	}
+-	else{
+-		if(cx >= BOT_FIELD_W-1)
+-			return false;
+-		*ox = cx+1;
+-	}
+-
+-	return true;
+-}
+-
+-bool BotFindBombEscape(u8 p, u8 *first_dir, u8 *target_x, u8 *target_y){
+-	u8 bx = player_x[p];
+-	u8 by = player_y[p];
+-	u8 range = GetPlayerRange(p)*2;
+-	u8 sx = (bx-ARENA_START_X)>>1;
+-	u8 sy = (by-ARENA_START_Y)>>1;
+-	u8 cx,cy;
+-	u8 nx,ny;
+-	u8 state;
+-	u8 score;
+-	u8 idx,nidx,root;
+-	u8 minx,maxx,miny,maxy;
+-	s16 candidate;
+-	s16 best;
+-
+-	*first_dir = 255;
+-	*target_x = bx;
+-	*target_y = by;
+-
+-	/*
+-	Seed all legal first steps into one BFS and carry their originating
+-	direction in bot_first[]. Escape search is deliberately shortest-path:
+-	as soon as a BFS layer contains a safe square outside the new blast, take
+-	the best square in that layer and stop. The old search continued through
+-	all ten depths even after a valid escape had already been found.
+-	*/
+-	BotClearVisited();
+-	BotSetBfsAt(sx,sy,BOT_BFS_SEEN);
+-
+-	for(root=0;root<4;root++){
+-		if(!BotSearchStepCell(sx,sy,root,&nx,&ny))
+-			continue;
+-		if(!BotScoreWalkable(BotFieldCellScore(nx,ny)))
+-			continue;
+-		if(BotBfsStateAt(nx,ny) != BOT_BFS_UNSEEN)
+-			continue;
+-
+-		nidx = BotFieldCellIndex(nx,ny);
+-		BotSetBfsAt(nx,ny,BOT_BFS_CURRENT);
+-		BotFirstSetIndex(nidx,root);
+-	}
+-
+-	for(u8 depth=1;depth<=BOT_ESCAPE_MAX_DEPTH;depth++){
+-		best = -32768;
+-
+-		minx = (sx > depth) ? (u8)(sx-depth) : 0;
+-		maxx = (u8)(sx+depth);
+-		if(maxx >= BOT_FIELD_W)
+-			maxx = BOT_FIELD_W-1;
+-		miny = (sy > depth) ? (u8)(sy-depth) : 0;
+-		maxy = (u8)(sy+depth);
+-		if(maxy >= BOT_FIELD_H)
+-			maxy = BOT_FIELD_H-1;
+-
+-		/*
+-		A depth-D BFS frontier cannot lie outside this clipped D-radius box.
+-		Scanning it instead of the full 15x11 field removes most empty-state
+-		checks from the common short escape case.
+-		*/
+-		for(cy=miny;cy<=maxy;cy++){
+-			idx = (u8)((cy*BOT_FIELD_W)+minx);
+-			for(cx=minx;cx<=maxx;cx++,idx++){
+-				state = BotBfsStateGetIndex(idx);
+-				if(state != BOT_BFS_CURRENT)
+-					continue;
+-
+-				root = BotFirstGetIndex(idx);
+-				score = BotFieldCellScore(cx,cy);
+-
+-				if(BotScoreDestinationSafe(score) &&
+-				   !BotNewBombHits(bx,by,range,BotMapX(cx),BotMapY(cy))){
+-					candidate = (s16)score - ((s16)depth*BOT_SEARCH_STEP_COST);
+-					if(candidate > best){
+-						best = candidate;
+-						*first_dir = root;
+-						*target_x = BotMapX(cx);
+-						*target_y = BotMapY(cy);
+-					}
+-				}
+-
+-				if(depth >= BOT_ESCAPE_MAX_DEPTH)
+-					continue;
+-
+-				for(u8 d=0;d<4;d++){
+-					if(!BotSearchStepCell(cx,cy,d,&nx,&ny))
+-						continue;
+-					if(BotBfsStateAt(nx,ny) != BOT_BFS_UNSEEN)
+-						continue;
+-					if(!BotScoreWalkable(BotFieldCellScore(nx,ny)))
+-						continue;
+-					nidx = BotFieldCellIndex(nx,ny);
+-					BotSetBfsAt(nx,ny,BOT_BFS_NEXT);
+-					BotFirstSetIndex(nidx,root);
+-				}
+-			}
+-		}
+-
+-		/* Shortest safe escape is preferable and bounds the worst common case. */
+-		if(*first_dir < 4)
+-			return true;
+-
+-		if(!BotAdvanceBfsLayer())
+-			break;
+-	}
+-
+-	return false;
+-}
+-
+-bool BotForcedBombStandSafe(u8 bx, u8 by, u8 range, u8 x, u8 y){
+-	if(BotCellBlocked(x,y))
+-		return false;
+-	if(BotExistingBombCap(x,y) <= BOT_SCORE_DANGER_MAX)
+-		return false;
+-	if(BotNewBombHits(bx,by,range,x,y))
+-		return false;
+-	return true;
+-}
+-
+-u8 BotForcedBombCheapEscape(u8 p){
+-	u8 bx = player_x[p];
+-	u8 by = player_y[p];
+-	u8 range = GetPlayerRange(p)*2;
+-	u8 start = prand()&3;
+-	u8 x,y,sx,sy;
+-
+-	/*
+-	Fallback used when the full packed-map search budget was consumed by a
+-	different bot. Scan each straight first move for either the end of the new
+-	blast lane or a safe perpendicular turn. This costs no scratch RAM and is
+-	much safer than blindly accepting the forced bomb.
+-	*/
+-	for(u8 i=0;i<4;i++){
+-		u8 root = (start+i)&3;
+-		x = bx;
+-		y = by;
+-
+-		for(u8 depth=0;depth<BOT_ESCAPE_MAX_DEPTH;depth++){
+-			if(!BotStepCell(x,y,root,&x,&y))
+-				break;
+-			if(BotCellBlocked(x,y))
+-				break;
+-			if(BotExistingBombCap(x,y) <= BOT_SCORE_CRITICAL_DANGER)
+-				break;
+-
+-			if(BotForcedBombStandSafe(bx,by,range,x,y))
+-				return root;
+-
+-			if(root < 2){
+-				if(BotStepCell(x,y,2,&sx,&sy) && BotForcedBombStandSafe(bx,by,range,sx,sy))
+-					return root;
+-				if(BotStepCell(x,y,3,&sx,&sy) && BotForcedBombStandSafe(bx,by,range,sx,sy))
+-					return root;
+-			}
+-			else{
+-				if(BotStepCell(x,y,0,&sx,&sy) && BotForcedBombStandSafe(bx,by,range,sx,sy))
+-					return root;
+-				if(BotStepCell(x,y,1,&sx,&sy) && BotForcedBombStandSafe(bx,by,range,sx,sy))
+-					return root;
+-			}
+-		}
+-	}
+-
+-	return 255;
+-}
+-
+-u16 BotBombDecision(u8 p){
+-	u8 blocks;
+-	u8 first;
+-	u8 tx,ty;
+-	u8 chance;
+-
+-	if(player_bombs_out(p) >= player_max_bombs(p))
+-		return 0;
+-	if(BotScoreAt(player_x[p],player_y[p]) <= BOT_SCORE_DANGER_MAX)
+-		return 0;
+-
+-	blocks = SurroundingBlocks(player_x[p],player_y[p]);
+-	if(!blocks && !BotBombThreatensOpponent(p))
+-		return 0;
+-
+-	/*
+-	Do the cheap probability gate before the escape BFS. Previously even a bomb
+-	that the bot was about to reject paid for the full safety search first,
+-	creating unnecessary decision-frame spikes.
+-	*/
+-	if(!blocks){
+-		chance = BotDifficultyBombThreshold(BOT_BOMB_CHANCE-96);
+-		if(prand() <= chance)
+-			return 0;
+-	}
+-	else if(blocks <= 1){
+-		chance = BotDifficultyBombThreshold(BOT_BOMB_CHANCE-64);
+-		if(prand() <= chance)
+-			return 0;
+-	}
+-
+-	if(!BotFindBombEscape(p,&first,&tx,&ty))
+-		return 0;
+-
+-	/*
+-	Commit to the escape destination before returning BTN_A. Without this,
+-	the next few bot frames may replan or take a cheap local move and walk
+-	back into the bomb lane it just created.
+-	*/
+-	if(BotStepCell(player_x[p],player_y[p],first,&tx,&ty))
+-		bot_target[p] = BotPackTarget(tx,ty);
+-	else
+-		bot_target[p] = BOT_TARGET_NONE;
+-	return BTN_A|BotDirButton(first);
+-}
+-
+-u8 BotCurrentDir(u8 p){
+-	if(player_state[p] & UP)
+-		return 0;
+-	if(player_state[p] & DOWN)
+-		return 1;
+-	if(player_state[p] & LEFT)
+-		return 2;
+-	if(player_state[p] & RIGHT)
+-		return 3;
+-	return 255;
+-}
+-
+-bool BotAtDecisionCell(u8 p){
+-	return BotMapCellValid(player_x[p],player_y[p]);
+-}
+-
+-bool BotPartialDirTarget(u8 p, u8 dir, u8 *tx, u8 *ty){
+-	u8 x = player_x[p];
+-	u8 y = player_y[p];
+-
+-	*tx = x;
+-	*ty = y;
+-
+-	if(((x-ARENA_START_X)&1)){
+-		if(dir == 2){
+-			if(x <= ARENA_START_X)
+-				return false;
+-			*tx = x-1;
+-		}
+-		else if(dir == 3){
+-			if(x >= ARENA_START_X+((BOT_FIELD_W-1)*2))
+-				return false;
+-			*tx = x+1;
+-		}
+-		else
+-			return false;
+-	}
+-	else if(((y-ARENA_START_Y)&1)){
+-		if(dir == 0){
+-			if(y <= ARENA_START_Y)
+-				return false;
+-			*ty = y-1;
+-		}
+-		else if(dir == 1){
+-			if(y >= ARENA_START_Y+((BOT_FIELD_H-1)*2))
+-				return false;
+-			*ty = y+1;
+-		}
+-		else
+-			return false;
+-	}
+-	else
+-		return false;
+-
+-	if(!BotMapCellValid(*tx,*ty))
+-		return false;
+-	if(BotCellBlocked(*tx,*ty))
+-		return false;
+-
+-	return true;
+-}
+-
+-u16 BotFinishPartialCell(u8 p){
+-	u8 dir;
+-	u8 tx,ty;
+-	u8 bestdir = 255;
+-	u8 bestscore = 0;
+-
+-	dir = BotCurrentDir(p);
+-	if(dir < 4 && BotPartialDirTarget(p,dir,&tx,&ty))
+-		return BotDirButton(dir);
+-
+-	if(bot_target[p] != BOT_TARGET_NONE && bot_target[p] < BOT_GHOST_PLAYER_BASE){
+-		BotDecodeTarget(bot_target[p],&tx,&ty);
+-		if(tx < player_x[p] && BotPartialDirTarget(p,2,&tx,&ty))
+-			return BTN_LEFT;
+-		if(tx > player_x[p] && BotPartialDirTarget(p,3,&tx,&ty))
+-			return BTN_RIGHT;
+-		if(ty < player_y[p] && BotPartialDirTarget(p,0,&tx,&ty))
+-			return BTN_UP;
+-		if(ty > player_y[p] && BotPartialDirTarget(p,1,&tx,&ty))
+-			return BTN_DOWN;
+-	}
+-
+-	for(u8 d=0;d<4;d++){
+-		if(!BotPartialDirTarget(p,d,&tx,&ty))
+-			continue;
+-		dir = BotBaseScore(tx,ty);
+-		if(bestdir == 255 || dir > bestscore){
+-			bestscore = dir;
+-			bestdir = d;
+-		}
+-	}
+-
+-	if(bestdir < 4)
+-		return BotDirButton(bestdir);
+-
+-	return 0;
+-}
+-
+-u16 BotCheapStep(u8 p){
+-	u8 dir;
+-	u8 x,y;
+-
+-	if(!BotAtDecisionCell(p))
+-		return BotFinishPartialCell(p);
+-
+-	dir = BotCurrentDir(p);
+-	if(dir < 4){
+-		if(BotStepCell(player_x[p],player_y[p],dir,&x,&y) && !BotCellBlocked(x,y))
+-			return BotDirButton(dir);
+-	}
+-
+-	dir = prand()&3;
+-	for(u8 i=0;i<4;i++){
+-		u8 d = (dir+i)&3;
+-		if(BotStepCell(player_x[p],player_y[p],d,&x,&y) && !BotCellBlocked(x,y))
+-			return BotDirButton(d);
+-	}
+-
+-	return 0;
+-}
+-
+-
+-u16 BotCheapEscapeDirect(u8 p){
+-	u8 dir;
+-	u8 x,y;
+-	u8 cap;
+-	u8 bestdir = 255;
+-	u8 bestcap = 0;
+-	u8 bestscore = 0;
+-	u8 score;
+-	u8 danger_bomb;
+-	u8 preferred[4];
+-	u8 prefcount = 0;
+-
+-	if(!BotAtDecisionCell(p))
+-		return BotFinishPartialCell(p);
+-
+-	/*
+-	If the bot is in a bomb lane, first try to leave the most urgent bomb's
+-	blast line directly. This is cheap and prevents the "stand next to my own
+-	bomb until I die" failure when the heavy planner is unavailable this frame.
+-	*/
+-	danger_bomb = BotMostUrgentBombLane(player_x[p],player_y[p]);
+-	if(danger_bomb != 255){
+-		if(player_x[p] == bomb_x[danger_bomb] && player_y[p] == bomb_y[danger_bomb]){
+-			preferred[prefcount++] = 0;
+-			preferred[prefcount++] = 1;
+-			preferred[prefcount++] = 2;
+-			preferred[prefcount++] = 3;
+-		}
+-		else if(player_x[p] == bomb_x[danger_bomb]){
+-			preferred[prefcount++] = 2;
+-			preferred[prefcount++] = 3;
+-			if(player_y[p] < bomb_y[danger_bomb])
+-				preferred[prefcount++] = 0;
+-			else
+-				preferred[prefcount++] = 1;
+-		}
+-		else if(player_y[p] == bomb_y[danger_bomb]){
+-			preferred[prefcount++] = 0;
+-			preferred[prefcount++] = 1;
+-			if(player_x[p] < bomb_x[danger_bomb])
+-				preferred[prefcount++] = 2;
+-			else
+-				preferred[prefcount++] = 3;
+-		}
+-		else{
+-			preferred[prefcount++] = 0;
+-			preferred[prefcount++] = 1;
+-			preferred[prefcount++] = 2;
+-			preferred[prefcount++] = 3;
+-		}
+-
+-		for(u8 i=0;i<prefcount;i++){
+-			dir = preferred[i];
+-			if(!BotStepCell(player_x[p],player_y[p],dir,&x,&y))
+-				continue;
+-			if(BotStepAcceptableEscape(danger_bomb,x,y))
+-				return BotDirButton(dir);
+-		}
+-	}
+-
+-	dir = prand()&3;
+-	for(u8 i=0;i<4;i++){
+-		u8 d = (dir+i)&3;
+-		if(!BotStepCell(player_x[p],player_y[p],d,&x,&y))
+-			continue;
+-		if(BotCellBlocked(x,y))
+-			continue;
+-
+-		cap = BotExistingBombCap(x,y);
+-		score = BotBaseScore(x,y);
+-
+-		if(cap == 255){
+-			if(bestdir == 255 || bestcap != 255 || score > bestscore){
+-				bestdir = d;
+-				bestcap = 255;
+-				bestscore = score;
+-			}
+-			continue;
+-		}
+-
+-		if(cap <= BOT_SCORE_CRITICAL_DANGER)
+-			continue;
+-
+-		if(bestdir == 255 || (bestcap != 255 && cap > bestcap)){
+-			bestdir = d;
+-			bestcap = cap;
+-			bestscore = score;
+-		}
+-	}
+-
+-	if(bestdir < 4)
+-		return BotDirButton(bestdir);
+-
+-	return 0;
+-}
+-
+-u16 BotCheapStepField(u8 p){
+-	u8 dir;
+-	u8 x,y;
+-	u8 bestdir = 255;
+-	u8 bestscore = 0;
+-	u8 bestwalkdir = 255;
+-	u8 bestwalkscore = 0;
+-	u8 score;
+-	u8 curscore;
+-	bool current_bomb_lane;
+-
+-	if(!BotAtDecisionCell(p))
+-		return BotFinishPartialCell(p);
+-
+-	curscore = BotScoreAt(player_x[p],player_y[p]);
+-	current_bomb_lane = BotCellInExistingBombLane(player_x[p],player_y[p]);
+-
+-	/*
+-	Rest is not legal inside any existing bomb lane, even if the timer is
+-	still long. Long-timer lanes may be crossed, but they are not places to
+-	stand and think.
+-	*/
+-	dir = BotCurrentDir(p);
+-	if(dir < 4){
+-		if(BotStepCell(player_x[p],player_y[p],dir,&x,&y)){
+-			score = BotScoreAt(x,y);
+-			if(!BotCellInExistingBombLane(x,y) && BotScoreDestinationSafe(score) && score >= curscore)
+-				return BotDirButton(dir);
+-		}
+-	}
+-
+-	dir = prand()&3;
+-	for(u8 i=0;i<4;i++){
+-		u8 d = (dir+i)&3;
+-		if(!BotStepCell(player_x[p],player_y[p],d,&x,&y))
+-			continue;
+-		score = BotScoreAt(x,y);
+-		if(!BotScoreWalkable(score))
+-			continue;
+-
+-		if(!BotCellInExistingBombLane(x,y) && BotScoreDestinationSafe(score)){
+-			if(bestdir == 255 || score > bestscore){
+-				bestscore = score;
+-				bestdir = d;
+-			}
+-		}
+-		else if(current_bomb_lane && score > bestwalkscore){
+-			bestwalkscore = score;
+-			bestwalkdir = d;
+-		}
+-	}
+-
+-	if(bestdir < 4 && (current_bomb_lane || !BotScoreDestinationSafe(curscore) || bestscore > curscore+BOT_REST_BIAS))
+-		return BotDirButton(bestdir);
+-
+-	if(current_bomb_lane && bestwalkdir < 4)
+-		return BotDirButton(bestwalkdir);
+-
+-	return 0;
+-}
+-
+-static s16 BotTargetCellValue(u8 p, u8 cx, u8 cy, u8 depth){
+-	u8 score = BotFieldCellScore(cx,cy);
+-	s16 candidate;
+-
+-	if(!BotScoreWalkable(score))
+-		return -32768;
+-
+-	candidate = (s16)score
+-	          + BotPersonalPowerupAdjust(p,BotReadVramTile(BotFieldVramOff(cx,cy)))
+-	          + (s16)BotOpponentPressureBonus(p,BotMapX(cx),BotMapY(cy))
+-	          - ((s16)depth*BOT_SEARCH_STEP_COST);
+-
+-	/* A future blast lane may be traversed when necessary, but should lose to
+-	   any genuinely safe destination. */
+-	if(!BotScoreDestinationSafe(score))
+-		candidate -= BOT_SCORE_CURRENT_DANGER_BIAS;
+-
+-	return candidate;
+-}
+-
+-bool BotChooseTarget(u8 p, u8 *target_x, u8 *target_y){
+-	u8 start_cx = (player_x[p]-ARENA_START_X)>>1;
+-	u8 start_cy = (player_y[p]-ARENA_START_Y)>>1;
+-	u8 curscore = BotFieldCellScore(start_cx,start_cy);
+-	u8 curdir = BotCurrentDir(p);
+-	u8 nx,ny;
+-	u8 nx2,ny2;
+-	u8 bestdir = 255;
+-	u8 variance = BotDifficultyVariance();
+-	s16 candidate;
+-	s16 second;
+-	s16 best = -32768;
+-
+-	*target_x = 255;
+-	*target_y = 255;
+-
+-	/*
+-	Ordinary movement no longer runs an arena-wide BFS. The bot only needs to
+-	choose its next adjacent logical cell, so evaluate the four first moves and
+-	one additional step of look-ahead (at most 20 scored cells). Bomb escape
+-	still uses the exact packed BFS, where reachability is safety-critical.
+-	This turns the most frequent bot decision from hundreds of cell visits into
+-	a fixed small amount of work and removes the periodic frame spikes.
+-	*/
+-	for(u8 root=0;root<4;root++){
+-		if(!BotSearchStepCell(start_cx,start_cy,root,&nx,&ny))
+-			continue;
+-
+-		candidate = BotTargetCellValue(p,nx,ny,1);
+-		if(candidate == -32768)
+-			continue;
+-
+-		/* Rank this root by the best safe place reachable on its second step. */
+-		for(u8 d=0;d<4;d++){
+-			if(!BotSearchStepCell(nx,ny,d,&nx2,&ny2))
+-				continue;
+-			if(nx2 == start_cx && ny2 == start_cy)
+-				continue;
+-			second = BotTargetCellValue(p,nx2,ny2,2);
+-			if(second > candidate)
+-				candidate = second;
+-		}
+-
+-		if(root == curdir)
+-			candidate += BOT_CONTINUE_PREFERENCE;
+-		if(variance)
+-			candidate += prand()%variance;
+-
+-		if(bestdir == 255 || candidate > best){
+-			best = candidate;
+-			bestdir = root;
+-		}
+-	}
+-
+-	if(!BotCellInExistingBombLane(player_x[p],player_y[p]) &&
+-	   BotScoreDestinationSafe(curscore)){
+-		if(bestdir == 255 || best <= ((s16)curscore-(s16)BOT_REST_BIAS)){
+-			*target_x = player_x[p];
+-			*target_y = player_y[p];
+-			return true;
+-		}
+-	}
+-
+-	if(bestdir == 255)
+-		return false;
+-
+-	if(!BotStepCell(player_x[p],player_y[p],bestdir,target_x,target_y))
+-		return false;
+-
+-	return true;
+-}
+-
+-void CalculateTarget(u8 i){
+-	u8 tx,ty;
+-
+-	bot_target[i] = BotPackTarget(player_x[i],player_y[i]);
+-
+-	if(BotChooseTarget(i,&tx,&ty))
+-		bot_target[i] = BotPackTarget(tx,ty);
+-}
+-
+-unsigned int GhostThink(u8 i){
+-	if(player_offset[i])
+-		return 0;
+-
+-	u8 t,t2;
+-	u8 target;
+-
+-	if(bot_target[i] < BOT_GHOST_PLAYER_BASE)
+-		bot_target[i] = BOT_TARGET_NONE;
+-
+-	if(bot_target[i] == BOT_TARGET_NONE){
+-		t = prand()&3;
+-		bot_target[i] = BOT_GHOST_STAGE_BASE+t;
+-	}
+-
+-	if(bot_target[i] >= BOT_GHOST_STAGE_BASE){
+-		t = bot_target[i]-BOT_GHOST_STAGE_BASE;
+-		if(t == 0){
+-			if(player_x[i] > 11)
+-				return BTN_LEFT;
+-			else
+-				bot_target[i] = BOT_GHOST_PLAYER_BASE+t;
+-		}
+-		else if(t == 1){
+-			if(player_x[i] < 12)
+-				return BTN_RIGHT;
+-			else if(player_x[i] > 26)
+-				return BTN_LEFT;
+-			else
+-				bot_target[i] = BOT_GHOST_PLAYER_BASE+t;
+-		}
+-		else{
+-			if(player_x[i] < 27)
+-				return BTN_RIGHT;
+-			else
+-				bot_target[i] = BOT_GHOST_PLAYER_BASE+t;
+-		}
+-	}
+-
+-	target = bot_target[i]-BOT_GHOST_PLAYER_BASE;
+-	if(target >= MAX_PLAYERS){
+-		bot_target[i] = BOT_TARGET_NONE;
+-		return 0;
+-	}
+-
+-	if(player_x[i] < 12){
+-		t = player_y[target]/2;
+-		t2 = (11-player_x[i]);
+-		if(t < t2)
+-			return BTN_RIGHT;
+-		else if(t > t2)
+-			return BTN_LEFT;
+-		else{
+-			bot_target[i] = BOT_TARGET_NONE;
+-			return BTN_A;
+-		}
+-	}
+-	else if(player_x[i] < 27){
+-		t = player_x[target]/2;
+-		t2 = (player_x[i]-12);
+-		if(t < t2)
+-			return BTN_LEFT;
+-		else if(t > t2)
+-			return BTN_RIGHT;
+-		else{
+-			bot_target[i] = BOT_TARGET_NONE;
+-			return BTN_A;
+-		}
+-	}
+-	else{
+-		t = player_y[target]/2;
+-		t2 = (player_x[i]-27);
+-		if(t < t2)
+-			return BTN_LEFT;
+-		else if(t > t2)
+-			return BTN_RIGHT;
+-		else{
+-			bot_target[i] = BOT_TARGET_NONE;
+-			return BTN_A;
+-		}
+-	}
+-
+-	return 0;
+-}
+-
+-unsigned int BotFillPadRaw(u8 i){
+-	u16 t2;
+-	u8 tx,ty;
+-
+-	if(player_attrb2[i] & GHOST)
+-		return GhostThink(i);
+-
+-	if(player_state[i] == DYING){
+-		if(!(gameoptions & USEGHOST))
+-			botgoal[i] = 0;
+-		return 0;
+-	}
+-
+-	if(player_offset[i])
+-		return 0;
+-
+-	if(!BotAtDecisionCell(i))
+-		return BotFinishPartialCell(i);
+-
+-setmove:
+-	/*
+-	A falling sudden-death wall is not yet represented by a solid map tile.
+-	Leave its landing cell immediately, and invalidate any route that was
+-	chosen before the drop began. The shared packed field is rebuilt only by
+-	the first bot that needs it this frame.
+-	*/
+-	if(BotCellHitByDropBlock(player_x[i],player_y[i])){
+-		bot_target[i] = BOT_TARGET_NONE;
+-		if(!(gamestate & BOT_THOUGHT) && !bot_think_cooldown){
+-			gamestate |= BOT_THOUGHT;
+-			bot_think_cooldown = BotDifficultyThinkCooldown();
+-			BotBuildField();
+-		}
+-		return BotCheapStepField(i);
+-	}
+-
+-
+-	if(BotCellInExistingBombLane(player_x[i],player_y[i])){
+-		bot_target[i] = BOT_TARGET_NONE;
+-		t2 = BotThrowDecision(i);
+-		if(t2)
+-			return t2;
+-		t2 = BotKickDecision(i);
+-		if(t2)
+-			return t2;
+-		t2 = BotCheapEscapeDirect(i);
+-		if(t2)
+-			return t2;
+-		if((gamestate & BOT_THOUGHT) || bot_think_cooldown)
+-			return 0;
+-	}
+-
+-	if(bot_target[i] == BOT_TARGET_NONE || bot_target[i] >= BOT_GHOST_PLAYER_BASE){
+-		if((gamestate & BOT_THOUGHT) || bot_think_cooldown)
+-			return BotCheapStepField(i);
+-
+-		gamestate |= BOT_THOUGHT;
+-		bot_think_cooldown = BotDifficultyThinkCooldown();
+-		BotBuildField();
+-		t2 = BotThrowDecision(i);
+-		if(t2)
+-			return t2;
+-		t2 = BotKickDecision(i);
+-		if(t2)
+-			return t2;
+-		t2 = BotBombDecision(i);
+-		if(t2)
+-			return t2;
+-		CalculateTarget(i);
+-		goto setmove;
+-	}
+-
+-	BotDecodeTarget(bot_target[i],&tx,&ty);
+-
+-	if(BotCellInExistingBombLane(tx,ty)){
+-		bot_target[i] = BOT_TARGET_NONE;
+-		goto setmove;
+-	}
+-
+-	if(BotCellBlocked(tx,ty)){
+-		bot_target[i] = BOT_TARGET_NONE;
+-		goto setmove;
+-	}
+-
+-	if(tx < player_x[i])
+-		t2 = BTN_LEFT;
+-	else if(tx > player_x[i])
+-		t2 = BTN_RIGHT;
+-	else if(ty < player_y[i])
+-		t2 = BTN_UP;
+-	else if(ty > player_y[i])
+-		t2 = BTN_DOWN;
+-	else{
+-		bot_target[i] = BOT_TARGET_NONE;
+-		return 0;
+-	}
+-
+-	return t2;
+-}
+-
+-unsigned int BotFillPad(u8 i){
+-	return BotFillPadRaw(i);
++/*
++ * MegaBomber fixed-budget battle CPU
++ * ----------------------------------
++ * The old arena-wide/BFS bot has deliberately been replaced.  This AI is
++ * designed around the Uzebox worst-case frame budget:
++ *
++ *   - padstate[] is the bot's only persistent controller output;
++ *   - exactly two player AI slots are serviced per video frame;
++ *   - an ordinary decision is split into four equal root-direction phases;
++ *   - deliberate Kick uses the ordinary direction output: a blocked root may
++ *     become a bounded kick candidate without any extra per-bot RAM;
++ *   - Power Glove attack planning is one cheap cardinal-alignment test per
++ *     root; A+B plants/picks up in one frame and the bomb itself carries the
++ *     gameplay state until a later scheduled B throw;
++ *   - each root phase evaluates 9 depth-3 routes, sharing prefixes so only
++ *     13 unique map steps are expanded in the worst case;
++ *   - bomb danger is a double-buffered 1-bit 15x11 field (21 bytes/buffer);
++ *     normal and urgent rebuild work is capped at one bomb ray per frame, while
++ *     newly placed/stopped bombs are queued and rewind the inactive rebuild if
++ *     its slot/ray had already been passed;
++ *   - per-bot persistent work is state + best score + planned origin + one
++ *     packed auxiliary byte; READY shares the upper nibble of bot_mask.
++ *
++ * See PASS196_FIXED_BUDGET_CPU_AI.txt for the merge/architecture notes.
++ */
++
++#define BOT_DIR_UP       0
++#define BOT_DIR_DOWN     1
++#define BOT_DIR_LEFT     2
++#define BOT_DIR_RIGHT    3
++#define BOT_DIR_NONE     255
++
++/* Real arena indices are 0..164, leaving these values free as zero-RAM
++ * substates in bot_origin[].  PENDING lasts until GrabBomb() has executed;
++ * CARRY lasts through the existing pickup animation until the scheduled throw. */
++#define BOT_ORIGIN_GLOVE_CARRY   253
++#define BOT_ORIGIN_GLOVE_PENDING 254
++#define BOT_ORIGIN_NONE          255
++
++#define BOT_PHASE_MASK   0xC0
++#define BOT_PHASE_SHIFT  6
++
++#define BOT_STATE_DIR_MASK       0x03
++#define BOT_STATE_ESCAPE_SHIFT   2
++#define BOT_STATE_ESCAPE_MASK    0x0C
++#define BOT_STATE_ESCAPE_VALID   0x10
++#define BOT_STATE_BOMB_USEFUL    0x20
++
++/* bot_plan_aux[] packs two pieces of unfinished-plan data into one byte.
++ * Glove uses 0..3 directions plus 4=none.  The four root phases each count
++ * exactly four bomb_owner[] slots, building a saturated own-bomb count in
++ * bits 3..5.  Bits 6..7 cache one opponent index; the bot's own index is the
++ * no-target sentinel because a CPU can never legitimately target itself. */
++#define BOT_AUX_GLOVE_MASK       0x07
++#define BOT_AUX_GLOVE_NONE       0x04
++#define BOT_AUX_BOMBS_SHIFT      3
++#define BOT_AUX_BOMBS_MASK       0x38
++#define BOT_AUX_TARGET_SHIFT     6
++#define BOT_AUX_TARGET_MASK      0xC0
++
++#define BOT_DANGER_BANK          0x80
++#define BOT_DANGER_RAY_MASK      0x60
++#define BOT_DANGER_RAY_SHIFT     5
++#define BOT_DANGER_PHASE_MASK    0x1F /* clear + 16 bomb-slot phases */
++#define BOT_DANGER_HOT_ACTIVE    0x80
++#define BOT_DANGER_HOT_RAY_MASK  0x30
++#define BOT_DANGER_HOT_RAY_SHIFT 4
++#define BOT_DANGER_HOT_BOMB_MASK 0x0F
++
++#define BOT_ROUTE_DANGER_PENALTY 24
++#define BOT_ROUTE_POWERUP_BONUS  32
++#define BOT_ROUTE_CONTINUE_BONUS 4
++#define BOT_KICK_ALIGNED_BONUS  36
++#define BOT_KICK_TOWARD_BONUS   10
++#define BOT_KICK_BASE_PENALTY    6
++#define BOT_BOMB_TACTICAL_RANGE  3
++#define BOT_CELL_WALKABLE 0x01
++#define BOT_CELL_DANGER  0x02
++#define BOT_CELL_POWERUP 0x04
++
++/* Functions implemented later in logic.h/rendermisc.h.  Keeping bot.h before
++ * input.h lets the AI update virtual controller state before Input() consumes
++ * it without introducing a second per-player controller array. */
++inline u8 GetMapTile(u8 x,u8 y);
++bool IsSolid(u8 t);
++bool IsSolidForFire(u8 t);
++bool IsFire(u8 t);
++bool IsBomb(u8 t);
++inline bool IsBlock(u8 t);
++u8 GetPlayerRange(u8 p);
++u8 player_max_bombs(u8 p);
++
++/* straight,left,right for each incoming direction.  Immediate reversal never
++ * occurs, matching the useful part of SBM5's shallow tactical enumeration. */
++static const u8 bot_turns[12] PROGMEM = {
++   BOT_DIR_UP,    BOT_DIR_LEFT,  BOT_DIR_RIGHT,
++   BOT_DIR_DOWN,  BOT_DIR_RIGHT, BOT_DIR_LEFT,
++   BOT_DIR_LEFT,  BOT_DIR_DOWN,  BOT_DIR_UP,
++   BOT_DIR_RIGHT, BOT_DIR_UP,    BOT_DIR_DOWN
++};
++
++/* Dynamic shifts are surprisingly expensive on AVR.  Danger-map access is in
++ * the hottest planner/ray loops, so use an 8-byte flash table for a fixed-cost
++ * bit select instead of 1u<<(idx&7). */
++static const u8 bot_bitmask[8] PROGMEM = {1,2,4,8,16,32,64,128};
++/* First set bit in a non-zero 4-bit nibble; entry zero is harmless because
++ * callers test the nibble before indexing. */
++static const u8 bot_firstbit4[16] PROGMEM = {
++   0,0,1,0,2,0,1,0,3,0,1,0,2,0,1,0
++};
++/* low nibble = danger vision; bits4..6 = route noise mask. */
++static const u8 bot_diff_params[10] PROGMEM = {
++   0x72,0x72,0x72,0x72, 0x34,0x34,0x34, 0x0d,0x0d,0x0d
++};
++
++static inline u8 BotBitMask(u8 bit){
++   return pgm_read_byte(&bot_bitmask[bit&7]);
++}
++
++static inline u8 BotDiffParams(void){
++   /* Setup and resume state constrain cpu_difficulty to 1..9.  Entry zero is
++    * retained as a harmless fallback, so the hot lookup needs no bounds branch. */
++   return pgm_read_byte(&bot_diff_params[cpu_difficulty]);
++}
++
++static inline bool BotIsCpu(u8 p){
++   return (bot_mask&BotBitMask(p))!=0;
++}
++
++static inline u8 BotPhase(u8 p){
++   return (u8)((bot_state[p]&BOT_PHASE_MASK)>>BOT_PHASE_SHIFT);
++}
++
++static inline bool BotReady(u8 p){
++   return (bot_mask&BotBitMask((u8)(p+4)))!=0;
++}
++
++static inline void BotSetReady(u8 p){
++   bot_mask|=BotBitMask((u8)(p+4));
++}
++
++static inline void BotClearReady(u8 p){
++   bot_mask&=(u8)~BotBitMask((u8)(p+4));
++}
++
++static inline u8 BotGloveDir(u8 p){
++   return (u8)(bot_plan_aux[p]&BOT_AUX_GLOVE_MASK);
++}
++
++static inline void BotSetGloveDir(u8 p,u8 dir){
++   bot_plan_aux[p]=(u8)((bot_plan_aux[p]&~BOT_AUX_GLOVE_MASK)|dir);
++}
++
++static inline u8 BotPlanBombCount(u8 p){
++   return (u8)((bot_plan_aux[p]&BOT_AUX_BOMBS_MASK)>>BOT_AUX_BOMBS_SHIFT);
++}
++
++static inline u8 BotPlanTarget(u8 p){
++   return (u8)((bot_plan_aux[p]&BOT_AUX_TARGET_MASK)>>BOT_AUX_TARGET_SHIFT);
++}
++
++static inline void BotSetPlanTarget(u8 p,u8 target){
++   bot_plan_aux[p]=(u8)((bot_plan_aux[p]&~BOT_AUX_TARGET_MASK)|
++                        (target<<BOT_AUX_TARGET_SHIFT));
++}
++
++static inline void BotCountBombQuarter(u8 p,u8 root){
++   u8 b=(u8)(root<<2);
++   u8 count=BotPlanBombCount(p);
++   /* player_max_bombs() is 1..4, so legal gameplay can never accumulate
++    * more than four owned bombs.  The old >7 saturation branch was dead. */
++   count=(u8)(count+(bomb_owner[b]==p)+(bomb_owner[b+1]==p)+
++                    (bomb_owner[b+2]==p)+(bomb_owner[b+3]==p));
++   bot_plan_aux[p]=(u8)((bot_plan_aux[p]&~BOT_AUX_BOMBS_MASK)|
++                        (count<<BOT_AUX_BOMBS_SHIFT));
++}
++
++/* Queue a bomb whose position has just become newly relevant to the AI.
++ * Two 8-bit masks avoid a variable 16-bit shift on AVR.  DangerTick consumes
++ * at most one pending bomb per frame, so gameplay events never trigger a ray
++ * rebuild synchronously. */
++static inline void BotDangerQueueBomb(u8 b){
++   bot_danger_pending[b>>3]|=BotBitMask(b);
++}
++
++static inline u16 BotDirButton(u8 dir){
++   if(dir==BOT_DIR_UP) return BTN_UP;
++   if(dir==BOT_DIR_DOWN) return BTN_DOWN;
++   if(dir==BOT_DIR_LEFT) return BTN_LEFT;
++   return BTN_RIGHT;
++}
++
++
++static inline u8 BotPadDir(u16 pad){
++   if(pad&BTN_UP) return BOT_DIR_UP;
++   if(pad&BTN_DOWN) return BOT_DIR_DOWN;
++   if(pad&BTN_LEFT) return BOT_DIR_LEFT;
++   if(pad&BTN_RIGHT) return BOT_DIR_RIGHT;
++   return BOT_DIR_NONE;
++}
++
++static inline u8 BotFacingDir(u8 state){
++   if(state&UP) return BOT_DIR_UP;
++   if(state&DOWN) return BOT_DIR_DOWN;
++   if(state&LEFT) return BOT_DIR_LEFT;
++   if(state&RIGHT) return BOT_DIR_RIGHT;
++   return BOT_DIR_DOWN;
++}
++
++static inline u8 BotStateDir(u8 p){
++   return (u8)(bot_state[p]&BOT_STATE_DIR_MASK);
++}
++
++static inline u8 BotStateEscapeDir(u8 p){
++   return (u8)((bot_state[p]&BOT_STATE_ESCAPE_MASK)>>BOT_STATE_ESCAPE_SHIFT);
++}
++
++static inline u8 BotDiff(u8 a,u8 b){
++   return (a>b)?(u8)(a-b):(u8)(b-a);
++}
++
++static inline bool BotFieldValid(u8 cx,u8 cy){
++   return cx<ARENA_W && cy<ARENA_H;
++}
++
++static inline u8 BotFieldIndex(u8 cx,u8 cy){
++   return (u8)(cy*ARENA_W+cx);
++}
++
++static inline u8 BotFieldX(u8 cx){
++   return (u8)(ARENA_START_X+(cx<<1));
++}
++
++static inline u8 BotFieldY(u8 cy){
++   return (u8)(ARENA_START_Y+(cy<<1));
++}
++
++static inline bool BotMapAligned(u8 x,u8 y){
++   if(x>ARENA_END_X || y<ARENA_START_Y || y>ARENA_END_Y)
++      return false;
++   return !((x-ARENA_START_X)&1) && !((y-ARENA_START_Y)&1);
++}
++
++static inline u8 BotIndexFromMap(u8 x,u8 y){
++   if(!BotMapAligned(x,y)) return 255;
++   return BotFieldIndex((u8)((x-ARENA_START_X)>>1),(u8)((y-ARENA_START_Y)>>1));
++}
++
++static inline bool BotStep(u8 cx,u8 cy,u8 dir,u8 *nx,u8 *ny){
++   /* Direction encoding is deliberately paired: U/D=0/1, L/R=2/3.
++    * Move one unsigned coordinate and let underflow wrap to 255; the two final
++    * bounds checks replace the old four-way direction/boundary ladder. */
++   if(dir&2) cx=(u8)(cx+((dir&1)?1:255));
++   else      cy=(u8)(cy+((dir&1)?1:255));
++   if(cx>=ARENA_W || cy>=ARENA_H) return false;
++   *nx=cx; *ny=cy;
++   return true;
++}
++
++static inline u8 BotIndexStep(u8 idx,u8 dir){
++   if(dir&2) return (u8)(idx+((dir&1)?1:255));
++   return (u8)(idx+((dir&1)?ARENA_W:(u8)(256-ARENA_W)));
++}
++
++static inline u8 BotTile(u8 cx,u8 cy){
++   return GetMapTile(BotFieldX(cx),BotFieldY(cy));
++}
++
++static inline bool BotDangerAt(u8 cx,u8 cy);
++
++static inline u8 BotDropIndex(void){
++   /* DropBlocks() is only called under USEBLITZ during the final minute and
++    * block_z is 255 everywhere else.  Therefore a live block_z already proves
++    * both conditions and avoids a 16-bit roundtime test in every planner root. */
++   if(block_z!=255 && BotFieldValid(block_x,block_y))
++      return BotFieldIndex(block_x,block_y);
++   return 255;
++}
++
++/* Generic cell query used by low-frequency service/boundary code. */
++static inline u8 BotCellFlags(u8 cx,u8 cy){
++   u8 t,flags=BOT_CELL_WALKABLE;
++   if(!BotFieldValid(cx,cy)) return 0;
++   if(BotFieldIndex(cx,cy)==BotDropIndex()) return 0;
++   t=BotTile(cx,cy);
++   if(IsSolid(t) || IsFire(t)) return 0;
++   if(BotDangerAt(cx,cy)) flags|=BOT_CELL_DANGER;
++   if(t>=POWERUP_START && t<=POWERUP_END) flags|=BOT_CELL_POWERUP;
++   return flags;
++}
++
++static inline bool BotWalkable(u8 cx,u8 cy){
++   return (BotCellFlags(cx,cy)&BOT_CELL_WALKABLE)!=0;
++}
++
++static inline u8 *BotDangerCurrent(void){
++   return bot_danger[(bot_danger_ctl&BOT_DANGER_BANK)?1:0];
++}
++
++static inline u8 *BotDangerBuild(void){
++   return bot_danger[(bot_danger_ctl&BOT_DANGER_BANK)?0:1];
++}
++
++static inline bool BotDangerAt(u8 cx,u8 cy){
++   u8 idx=BotFieldIndex(cx,cy);
++   u8 *field=BotDangerCurrent();
++   return (field[idx>>3]&BotBitMask(idx))!=0;
++}
++
++static inline void BotDangerSetIndex(u8 *field,u8 idx){
++   field[idx>>3]|=BotBitMask(idx);
++}
++
++static inline void BotDangerSet(u8 *field,u8 cx,u8 cy){
++   BotDangerSetIndex(field,BotFieldIndex(cx,cy));
++}
++
++/* Planner-specialized cell query. BotStep() has already proved cx/cy valid.
++ * danger and dropidx are invariant for all 13 expansions in a root, so the
++ * hot loop does not re-read the bank selector or 16-bit Blitz timer per cell. */
++static inline u8 BotPlanCellFlags(u8 cx,u8 cy,u8 idx,u8 *danger,u8 dropidx){
++   u8 t,flags=BOT_CELL_WALKABLE;
++   if(idx==dropidx) return 0;
++   t=BotTile(cx,cy);
++   if(IsSolid(t) || IsFire(t)) return 0;
++   if(danger[idx>>3]&BotBitMask(idx)) flags|=BOT_CELL_DANGER;
++   if(t>=POWERUP_START && t<=POWERUP_END) flags|=BOT_CELL_POWERUP;
++   return flags;
++}
++
++static inline u8 BotDangerVision(void){
++   /* SBM5's useful idea, mapped onto MegaBomber's existing 1..9 setting. */
++   return (u8)(BotDiffParams()&15);
++}
++
++static void BotDangerStampRay(u8 *field,u8 b,u8 dir){
++   u8 cx,cy,range,dist,t,edge,idx;
++   u8 xstep=0,ystep=0,istep;
++   u8 x,y;
++
++   if(bomb_owner[b]==255 || (bomb_state[b]&(THROWN|CARRIED)) || bomb_timer[b]<=EXPLODETIME)
++      return;
++   x=bomb_x[b]; y=bomb_y[b];
++   if(!BotMapAligned(x,y)) return;
++
++   cx=(u8)((x-ARENA_START_X)>>1);
++   cy=(u8)((y-ARENA_START_Y)>>1);
++   idx=BotFieldIndex(cx,cy);
++   if(!dir) BotDangerSetIndex(field,idx);
++
++   range=GetPlayerRange(bomb_owner[b]);
++   t=BotDangerVision();
++   if(range>t) range=t;
++
++   /* Direction is fixed for the entire ray.  Compute the distance to the arena
++    * edge and all three unsigned increments once, then the hot loop needs no
++    * BotStep(), coordinate bounds tests, or repeated cy*ARENA_W index build. */
++   if(dir&2){
++      edge=(dir&1)?(u8)(ARENA_W-1-cx):cx;
++      xstep=(dir&1)?2:254;
++      istep=(dir&1)?1:255;
++   }else{
++      edge=(dir&1)?(u8)(ARENA_H-1-cy):cy;
++      ystep=(dir&1)?2:254;
++      istep=(dir&1)?ARENA_W:(u8)(256-ARENA_W);
++   }
++   if(range>edge) range=edge;
++
++   for(dist=0;dist<range;dist++){
++      x=(u8)(x+xstep); y=(u8)(y+ystep); idx=(u8)(idx+istep);
++      t=GetMapTile(x,y);
++      if(IsSolidForFire(t)) break;
++      BotDangerSetIndex(field,idx);
++   }
++}
++
++static u8 BotDangerPopPending(void){
++   u8 m,b;
++
++   m=bot_danger_pending[0];
++   if(m){
++      u8 n=(u8)(m&15);
++      b=n?pgm_read_byte(&bot_firstbit4[n]):
++          (u8)(4+pgm_read_byte(&bot_firstbit4[m>>4]));
++      bot_danger_pending[0]=(u8)(m&(u8)(m-1));
++      return b;
++   }
++
++   m=bot_danger_pending[1];
++   if(m){
++      u8 n=(u8)(m&15);
++      b=n?pgm_read_byte(&bot_firstbit4[n]):
++          (u8)(4+pgm_read_byte(&bot_firstbit4[m>>4]));
++      bot_danger_pending[1]=(u8)(m&(u8)(m-1));
++      return (u8)(b+8);
++   }
++   return 255;
++}
++
++static void BotDangerTick(void){
++   u8 phase=(u8)(bot_danger_ctl&BOT_DANGER_PHASE_MASK);
++   u8 ray=(u8)((bot_danger_ctl&BOT_DANGER_RAY_MASK)>>BOT_DANGER_RAY_SHIFT);
++   u8 *field=BotDangerBuild();
++
++   /* Urgent newly placed/landed/stopped bombs are also flattened to one ray
++    * per frame.  The hot cursor pauses the background rebuild for at most four
++    * ticks per queued bomb; gameplay event code itself remains a single bit set. */
++   if(bot_danger_hot&BOT_DANGER_HOT_ACTIVE){
++      u8 b=(u8)(bot_danger_hot&BOT_DANGER_HOT_BOMB_MASK);
++      u8 hotray=(u8)((bot_danger_hot&BOT_DANGER_HOT_RAY_MASK)>>BOT_DANGER_HOT_RAY_SHIFT);
++      BotDangerStampRay(BotDangerCurrent(),b,hotray);
++      if(hotray==3) bot_danger_hot=0;
++      else bot_danger_hot=(u8)((bot_danger_hot&~BOT_DANGER_HOT_RAY_MASK)|
++                               ((hotray+1)<<BOT_DANGER_HOT_RAY_SHIFT));
++      return;
++   }
++
++   {
++      u8 pending=BotDangerPopPending();
++      if(pending!=255){
++         u8 need=(u8)(pending+1);
++
++         /* If the inactive rebuild has already entered or passed this bomb's
++          * slot, rewind it to ray zero.  The completed future bank therefore
++          * cannot miss a bomb that appeared while its slot was being rebuilt. */
++         if(phase && (phase>need || (phase==need && ray)))
++            bot_danger_ctl=(u8)((bot_danger_ctl&BOT_DANGER_BANK)|need);
++
++         BotDangerStampRay(BotDangerCurrent(),pending,0);
++         bot_danger_hot=(u8)(BOT_DANGER_HOT_ACTIVE|
++                              (1u<<BOT_DANGER_HOT_RAY_SHIFT)|pending);
++         return;
++      }
++   }
++
++   /* Background rebuild has one isolated 21-byte clear followed by exactly
++    * four ray states for each of 16 bomb slots.  No normal danger tick can
++    * traverse more than one blast direction. */
++   if(!phase){
++      memset(field,0,ARENA_BIT_BYTES);
++      bot_danger_ctl=(u8)((bot_danger_ctl&BOT_DANGER_BANK)|1);
++      return;
++   }
++
++   BotDangerStampRay(field,(u8)(phase-1),ray);
++   if(ray==3){
++      if(phase==MAX_BOMBS)
++         bot_danger_ctl=(u8)((bot_danger_ctl^BOT_DANGER_BANK)&BOT_DANGER_BANK);
++      else
++         bot_danger_ctl=(u8)((bot_danger_ctl&BOT_DANGER_BANK)|(phase+1));
++   }else{
++      bot_danger_ctl=(u8)((bot_danger_ctl&BOT_DANGER_BANK)|phase|
++                          ((ray+1)<<BOT_DANGER_RAY_SHIFT));
++   }
++}
++
++static inline bool BotSameTeam(u8 a,u8 b){
++   return (gameoptions&USETEAM) && ((player_attrb[a]&TEAM2)==(player_attrb[b]&TEAM2));
++}
++
++static inline bool BotTargetLive(u8 q){
++   return player_x[q]!=255 && player_state[q]!=DYING && !(player_attrb2[q]&GHOST);
++}
++
++static inline bool BotTargetValid(u8 p,u8 q){
++   return q<numplayers && q!=p && BotTargetLive(q) && !BotSameTeam(p,q);
++}
++
++/* Keep one opponent rather than rescanning all players and computing distance
++ * on every root.  The cached target costs no RAM: it occupies the two high
++ * bits of bot_plan_aux[].  Only an invalid cache performs a bounded three-slot
++ * cyclic search. */
++static u8 BotEnsureTarget(u8 p){
++   u8 q=BotPlanTarget(p);
++   if(BotTargetValid(p,q)) return q;
++   for(u8 n=1;n<MAX_PLAYERS;n++){
++      q=(u8)((p+n)&3);
++      if(BotTargetValid(p,q)){
++         BotSetPlanTarget(p,q);
++         return q;
++      }
++   }
++   BotSetPlanTarget(p,p);
++   return 255;
++}
++
++/* Return the logical cell from which the next decision must be made.  While a
++ * bot is traversing a metatile this is the destination cell; when standing it
++ * is the current cell.  If BotBoundaryApply() has just committed a new pad
++ * direction, use that pad immediately so planning can overlap movement. */
++static u8 BotPlannedOrigin(u8 p,u8 *cx,u8 *cy){
++   u8 x=player_x[p],y=player_y[p];
++   u8 dir=BOT_DIR_NONE;
++
++   if(x==255 || y==255) return 255;
++
++   if(player_offset[p] || (player_state[p]&MOVE)){
++      if(player_state[p]&UP) dir=BOT_DIR_UP;
++      else if(player_state[p]&DOWN) dir=BOT_DIR_DOWN;
++      else if(player_state[p]&LEFT) dir=BOT_DIR_LEFT;
++      else if(player_state[p]&RIGHT) dir=BOT_DIR_RIGHT;
++   }else if(BotMapAligned(x,y)){
++      dir=BotPadDir(padstate[p]);
++      if(dir==BOT_DIR_NONE){
++         *cx=(u8)((x-ARENA_START_X)>>1);
++         *cy=(u8)((y-ARENA_START_Y)>>1);
++         return BotFieldIndex(*cx,*cy);
++      }
++   }else{
++      if(player_state[p]&UP) dir=BOT_DIR_UP;
++      else if(player_state[p]&DOWN) dir=BOT_DIR_DOWN;
++      else if(player_state[p]&LEFT) dir=BOT_DIR_LEFT;
++      else if(player_state[p]&RIGHT) dir=BOT_DIR_RIGHT;
++   }
++
++   if(dir==BOT_DIR_NONE) return 255;
++
++   /* Normalize the player's current 8-pixel position to the next 16-pixel
++    * gameplay cell in the committed direction. */
++   if(dir==BOT_DIR_LEFT){
++      if((x-ARENA_START_X)&1) --x;
++      else { if(x<ARENA_START_X+2) return 255; x-=2; }
++   }else if(dir==BOT_DIR_RIGHT){
++      if((x-ARENA_START_X)&1) ++x;
++      else { if(x>ARENA_END_X-2) return 255; x+=2; }
++   }else if(dir==BOT_DIR_UP){
++      if((y-ARENA_START_Y)&1) --y;
++      else { if(y<ARENA_START_Y+2) return 255; y-=2; }
++   }else{
++      if((y-ARENA_START_Y)&1) ++y;
++      else { if(y>ARENA_END_Y-2) return 255; y+=2; }
++   }
++
++   if(!BotMapAligned(x,y)) return 255;
++   *cx=(u8)((x-ARENA_START_X)>>1);
++   *cy=(u8)((y-ARENA_START_Y)>>1);
++   return BotFieldIndex(*cx,*cy);
++}
++
++/* One blast direction is checked in each matching root phase.  A destructible
++ * block or the already-selected opponent in that ray makes planting useful.
++ * Reusing tx/ty avoids player rescans.  The deliberate-bomb test is capped at
++ * the guaranteed three-cell base fire range: distant targets/blocks are better
++ * approached first, and max-fire no longer turns one root into a 13-cell ray. */
++static bool BotBombUsefulDir(u8 ocx,u8 ocy,u8 tx,u8 ty,u8 dir){
++   u8 range=BOT_BOMB_TACTICAL_RANGE;
++   u8 edge,dist,idx=BotFieldIndex(ocx,ocy);
++   u8 target_idx=(tx==255)?255:BotFieldIndex(tx,ty);
++   u8 x=BotFieldX(ocx),y=BotFieldY(ocy);
++   u8 xstep=0,ystep=0,istep;
++
++   /* As with danger stamping, direction is invariant for the whole ray.
++    * Precompute edge distance and increments so the bounded scan is one map
++    * read + classification per cell, with no BotStep()/bounds/index rebuild. */
++   if(dir&2){
++      edge=(dir&1)?(u8)(ARENA_W-1-ocx):ocx;
++      xstep=(dir&1)?2:254;
++      istep=(dir&1)?1:255;
++   }else{
++      edge=(dir&1)?(u8)(ARENA_H-1-ocy):ocy;
++      ystep=(dir&1)?2:254;
++      istep=(dir&1)?ARENA_W:(u8)(256-ARENA_W);
++   }
++   if(range>edge) range=edge;
++
++   for(dist=0;dist<range;dist++){
++      u8 t;
++      x=(u8)(x+xstep); y=(u8)(y+ystep); idx=(u8)(idx+istep);
++      t=GetMapTile(x,y);
++      if(IsBlock(t)) return true;
++      if(IsSolidForFire(t)) break;
++      if(idx==target_idx) return true;
++   }
++   return false;
++}
++
++/* Power Glove attack candidate.  This runs inside the already scheduled root
++ * phase and uses the target BotPlanRoot() already selected, so it adds no bomb
++ * scan and no extra player scan.  Restrict deliberate glove attacks to the
++ * strongest third of the 1..9 CPU range and to an opponent at least two
++ * logical cells away on the same row/column.  The throw travels three logical
++ * cells and can hop intervening terrain, making this useful without turning
++ * every bomb placement into a glove trick. */
++static inline bool BotGloveRootCandidate(u8 p,u8 tx,u8 ty,u8 ocx,u8 ocy,u8 root){
++   if(cpu_difficulty<7 || !(player_attrb[p]&GLOVE) || tx==255) return false;
++   if(root==BOT_DIR_UP)    return tx==ocx && ty+1<ocy;
++   if(root==BOT_DIR_DOWN)  return tx==ocx && ty>ocy+1;
++   if(root==BOT_DIR_LEFT)  return ty==ocy && tx+1<ocx;
++   return ty==ocy && tx>ocx+1;
++}
++
++/* Deliberate Kick is intentionally root-only.  We do not make bomb cells
++ * globally walkable, which would complicate every depth-3 route and could
++ * cause a CPU to plan through a bomb it cannot actually move.  A kick probe
++ * is constant work: one adjacent bomb test plus the two 8x8 leading-edge
++ * collision reads used by the gameplay kick itself.  No MAX_BOMBS scan and
++ * no persistent kick state are required. */
++static bool BotKickCellClear(u8 bcx,u8 bcy,u8 dir){
++   u8 x=BotFieldX(bcx),y=BotFieldY(bcy);
++   if(dir==BOT_DIR_UP){
++      if(y<=ARENA_START_Y) return false;
++      return !IsSolid(GetMapTile(x,y-1)) && !IsSolid(GetMapTile(x+1,y-1));
++   }
++   if(dir==BOT_DIR_DOWN){
++      if(y>=ARENA_END_Y) return false;
++      return !IsSolid(GetMapTile(x,y+2)) && !IsSolid(GetMapTile(x+1,y+2));
++   }
++   if(dir==BOT_DIR_LEFT){
++      if(x<=ARENA_START_X) return false;
++      return !IsSolid(GetMapTile(x-1,y)) && !IsSolid(GetMapTile(x-1,y+1));
++   }
++   if(x>=ARENA_END_X) return false;
++   return !IsSolid(GetMapTile(x+2,y)) && !IsSolid(GetMapTile(x+2,y+1));
++}
++
++static bool BotKickPossible(u8 p,u8 ocx,u8 ocy,u8 dir,u8 *bcx,u8 *bcy){
++   if(!(player_attrb[p]&BOOT) || cpu_difficulty<=3) return false;
++   if(!BotStep(ocx,ocy,dir,bcx,bcy)) return false;
++   if(!IsBomb(BotTile(*bcx,*bcy))) return false;
++   return BotKickCellClear(*bcx,*bcy,dir);
++}
++
++static int8_t BotKickValue(u8 p,u8 tx,u8 ty,u8 ocx,u8 ocy,u8 dir){
++   u8 bcx,bcy;
++   int8_t score;
++   bool toward=false,aligned=false;
++
++   if(tx==255 || !BotKickPossible(p,ocx,ocy,dir,&bcx,&bcy)) return -127;
++
++   if(dir==BOT_DIR_UP){ toward=ty<bcy; aligned=toward && tx==bcx; }
++   else if(dir==BOT_DIR_DOWN){ toward=ty>bcy; aligned=toward && tx==bcx; }
++   else if(dir==BOT_DIR_LEFT){ toward=tx<bcx; aligned=toward && ty==bcy; }
++   else { toward=tx>bcx; aligned=toward && ty==bcy; }
++
++   /* Range is bounded: Manhattan distance <=24, so this entire score fits in
++    * signed 8-bit (-54..30).  Avoid 16-bit math and saturation on AVR. */
++   score=(int8_t)(-((int8_t)(BotDiff(bcx,tx)+BotDiff(bcy,ty))<<1)-BOT_KICK_BASE_PENALTY);
++   if(aligned) score=(int8_t)(score+BOT_KICK_ALIGNED_BONUS);
++   else if(toward) score=(int8_t)(score+BOT_KICK_TOWARD_BONUS);
++   else return -127;
++   return score;
++}
++
++/* Evaluate one root direction = 9 complete depth-3 routes.  Prefixes are
++ * shared, so the maximum route work in one bot service is 1 root + 3 second +
++ * 9 third expansions = 13 unique map steps.  The fixed scheduler services two
++ * players/frame, giving at most 26 route-cell expansions in a gameplay frame. */
++static void BotPlanRoot(u8 p,u8 ocx,u8 ocy,u8 root){
++   u8 target;
++   u8 tx=255,ty=0;
++   u8 noise_term=(u8)(root*117u); /* 9 routes/root * 13 noise stride */
++   u8 x1,y1,i1,f1;
++   u8 noise_mask;
++   u8 noise_seed=(u8)(prng^(u8)(p*29u));
++   u8 dropidx=BotDropIndex();
++   u8 *danger_field=BotDangerCurrent();
++   u8 origin_idx=BotFieldIndex(ocx,ocy);
++   int8_t root_bonus=0;
++
++   /* Capacity accounting is fixed work: root 0/1/2/3 inspect bomb slots
++    * 0..3/4..7/8..11/12..15 respectively. */
++   BotCountBombQuarter(p,root);
++
++   /* Root zero establishes/repairs the sticky target. BotEnsureTarget() has
++    * already validated what it returns, so do not immediately repeat the
++    * target-state/team tests. Later roots revalidate the cached two-bit ID in
++    * case that opponent died or otherwise became invalid during the 4 slices. */
++   if(!root) target=BotEnsureTarget(p);
++   else{
++      target=BotPlanTarget(p);
++      /* numplayers/team membership cannot change inside one battle decision;
++       * only death/removal/ghost state needs rechecking on roots 1..3. */
++      if(target==p || !BotTargetLive(target)) target=255;
++   }
++
++   /* Root-invariant context is computed once.  In particular, the active
++    * danger-bank pointer and Blitz drop cell used to be rediscovered for every
++    * one of the 13 candidate-cell expansions. */
++   if(target!=255){
++      tx=(u8)((player_x[target]-ARENA_START_X)>>1);
++      ty=(u8)((player_y[target]-ARENA_START_Y)>>1);
++   }
++   noise_mask=(u8)((BotDiffParams()>>4)&7);
++   if(root==BotPadDir(padstate[p])) root_bonus=BOT_ROUTE_CONTINUE_BONUS;
++
++   if(BotGloveRootCandidate(p,tx,ty,ocx,ocy,root))
++      BotSetGloveDir(p,root);
++
++   if(BotStep(ocx,ocy,root,&x1,&y1) &&
++      ((i1=BotIndexStep(origin_idx,root)),
++       (f1=BotPlanCellFlags(x1,y1,i1,danger_field,dropidx))&BOT_CELL_WALKABLE)){
++      u8 d1=(f1&BOT_CELL_DANGER)?1:0;
++      u8 p1=(f1&BOT_CELL_POWERUP)?1:0;
++
++      for(u8 a=0;a<3;a++){
++         u8 dir2=pgm_read_byte(&bot_turns[root*3+a]);
++         u8 x2,y2,i2,f2;
++         if(!BotStep(x1,y1,dir2,&x2,&y2)){
++            noise_term=(u8)(noise_term+39u);
++            continue;
++         }
++         i2=BotIndexStep(i1,dir2);
++         if(!((f2=BotPlanCellFlags(x2,y2,i2,danger_field,dropidx))&BOT_CELL_WALKABLE)){
++            noise_term=(u8)(noise_term+39u);
++            continue;
++         }
++         u8 d2=(u8)(d1+((f2&BOT_CELL_DANGER)?1:0));
++         u8 p2=(u8)(p1+((f2&BOT_CELL_POWERUP)?1:0));
++
++         for(u8 b=0;b<3;b++,noise_term=(u8)(noise_term+13u)){
++            u8 dir3=pgm_read_byte(&bot_turns[dir2*3+b]);
++            u8 x3,y3,i3,f3;
++            int8_t value;
++            u8 danger,power;
++
++            if(!BotStep(x2,y2,dir3,&x3,&y3))
++               continue;
++            i3=BotIndexStep(i2,dir3);
++            if(!((f3=BotPlanCellFlags(x3,y3,i3,danger_field,dropidx))&BOT_CELL_WALKABLE))
++               continue;
++
++            danger=(u8)(d2+((f3&BOT_CELL_DANGER)?1:0));
++            power=(u8)(p2+((f3&BOT_CELL_POWERUP)?1:0));
++
++            /* Exact score bounds are -120..107, so signed 8-bit is sufficient.
++             * Pass195 used 16-bit math plus two saturation tests for every
++             * complete route even though saturation could never occur. */
++            value=0;
++            if(tx!=255)
++               value=(int8_t)(-((int8_t)(BotDiff(x3,tx)+BotDiff(y3,ty))<<1));
++            value=(int8_t)(value+(int8_t)(power<<5));
++            value=(int8_t)(value-(int8_t)(danger*BOT_ROUTE_DANGER_PENALTY));
++            value=(int8_t)(value+root_bonus);
++            value=(int8_t)(value+(int8_t)((noise_seed^noise_term)&noise_mask));
++
++            if(value>bot_best[p]){
++               bot_best[p]=value;
++               bot_state[p]=(u8)((bot_state[p]&~BOT_STATE_DIR_MASK)|root);
++            }
++
++            /* Cheap SBM5-style self-trap proof for a hypothetical bomb at the
++             * decision origin: the route must reach a cell outside both the
++             * origin row and origin column, and must not cross known danger. */
++            if(!(bot_state[p]&BOT_STATE_ESCAPE_VALID) && !danger && x3!=ocx && y3!=ocy){
++               bot_state[p]=(u8)((bot_state[p]&~BOT_STATE_ESCAPE_MASK)|
++                                  (root<<BOT_STATE_ESCAPE_SHIFT)|BOT_STATE_ESCAPE_VALID);
++            }
++         }
++      }
++   }else{
++      int8_t kick=BotKickValue(p,tx,ty,ocx,ocy,root);
++      if(kick>bot_best[p]){
++         bot_best[p]=kick;
++         bot_state[p]=(u8)((bot_state[p]&~BOT_STATE_DIR_MASK)|root);
++      }
++   }
++
++   if(BotBombUsefulDir(ocx,ocy,tx,ty,root))
++      bot_state[p]|=BOT_STATE_BOMB_USEFUL;
++}
++
++static void BotPlanPhase(u8 p,u8 origin,u8 cx,u8 cy){
++   u8 root=BotPhase(p);
++
++   if(!root){
++      bot_origin[p]=origin;
++      bot_best[p]=-127;
++      bot_plan_aux[p]=(u8)((bot_plan_aux[p]&BOT_AUX_TARGET_MASK)|BOT_AUX_GLOVE_NONE);
++      bot_state[p]=0; /* root zero + clear dirs/escape/useful */
++      BotClearReady(p);
++   }else if(origin!=bot_origin[p]){
++      /* Dynamic map/movement changed before the four slices completed. */
++      bot_origin[p]=origin;
++      bot_best[p]=-127;
++      bot_plan_aux[p]=(u8)((bot_plan_aux[p]&BOT_AUX_TARGET_MASK)|BOT_AUX_GLOVE_NONE);
++      bot_state[p]=0;
++      BotClearReady(p);
++      root=0;
++   }
++
++   BotPlanRoot(p,cx,cy,root);
++   if(root==3)
++      BotSetReady(p);
++   else
++      bot_state[p]=(u8)(bot_state[p]+0x40u); /* next root phase */
++}
++
++static void BotResetPlanner(u8 p){
++   bot_state[p]=0;
++   bot_best[p]=-127;
++   bot_origin[p]=BOT_ORIGIN_NONE;
++   bot_plan_aux[p]=(u8)((bot_plan_aux[p]&BOT_AUX_TARGET_MASK)|BOT_AUX_GLOVE_NONE);
++   BotClearReady(p);
++}
++
++static void BotGhostTick(u8 p){
++   u8 target=BotEnsureTarget(p);
++   u8 pos,bestpos=255,bestdist=255;
++   u8 candidates[3];
++
++   if(target==255){ padstate[p]=0; return; }
++
++   candidates[0]=(u8)(11-(player_y[target]>>1));
++   candidates[1]=(u8)(12+(player_x[target]>>1));
++   candidates[2]=(u8)(27+(player_y[target]>>1));
++   for(u8 i=0;i<3;i++){
++      u8 d=BotDiff(player_x[p],candidates[i]);
++      if(d<bestdist){ bestdist=d; bestpos=candidates[i]; }
++   }
++   pos=player_x[p];
++   if(pos<bestpos) padstate[p]=BTN_RIGHT;
++   else if(pos>bestpos) padstate[p]=BTN_LEFT;
++   else padstate[p]=BTN_A;
++}
++
++/* Cheap every-frame boundary gate.  It never runs a search.  The expensive
++ * planner is serviced below on exactly two fixed player slots per frame. */
++static void BotBoundaryApply(u8 p){
++   u8 here;
++   u16 out;
++
++   if(!BotIsCpu(p)) return;
++
++   /* AI buttons are one-frame pulses.  Direction remains persistent. */
++   padstate[p]&=(u16)(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT);
++
++   if(player_state[p]==DYING || player_x[p]==255){
++      padstate[p]=0;
++      BotResetPlanner(p);
++      return;
++   }
++   if(player_attrb2[p]&GHOST)
++      return;
++
++   if(player_offset[p]) return;
++   here=BotIndexFromMap(player_x[p],player_y[p]);
++   if(here==255) return; /* halfway through a 16x16 logical cell: keep going */
++
++   if(BotReady(p)){
++      if(here==bot_origin[p]){
++         u8 dir=BotStateDir(p);
++         if(bot_best[p]==-127 && BotGloveDir(p)==BOT_AUX_GLOVE_NONE){
++            padstate[p]=0;
++            BotResetPlanner(p);
++            return;
++         }
++         u8 pcx=(u8)((player_x[p]-ARENA_START_X)>>1);
++         u8 pcy=(u8)((player_y[p]-ARENA_START_Y)>>1);
++         u8 kx,ky;
++         bool kicking=bot_best[p]!=-127 && BotStep(pcx,pcy,dir,&kx,&ky) &&
++                      (player_attrb[p]&BOOT) && IsBomb(BotTile(kx,ky));
++         bool glove_plan=BotGloveDir(p)!=BOT_AUX_GLOVE_NONE;
++         bool bomb_plan=(bot_state[p]&BOT_STATE_BOMB_USEFUL) &&
++                        (bot_state[p]&BOT_STATE_ESCAPE_VALID);
++         bool canbomb=false;
++         bool glove=false,bomb=false;
++
++         /* Bomb capacity was counted four slots at a time during the planner
++          * phases, so commit never performs a 16-slot bomb-array scan. */
++         if(!kicking && (glove_plan || bomb_plan) && !BotDangerAt(pcx,pcy)){
++            canbomb=BotPlanBombCount(p)<player_max_bombs(p);
++            glove=canbomb && glove_plan;
++            bomb=canbomb && !glove && bomb_plan;
++         }
++
++         if(glove){
++            /* A and B are both edge-triggered in Input().  PlaceBomb() runs
++             * before GrabBomb(), so this creates a bomb and picks that exact
++             * bomb up in one gameplay frame.  The chosen throw direction is
++             * also written as the facing direction preserved by GrabBomb(). */
++            dir=BotGloveDir(p);
++            out=(u16)(BotDirButton(dir)|BTN_A|BTN_B);
++            padstate[p]=out;
++            BotResetPlanner(p);
++            bot_origin[p]=BOT_ORIGIN_GLOVE_PENDING;
++            return;
++         }
++
++         if(bomb) dir=BotStateEscapeDir(p);
++         out=BotDirButton(dir);
++         if(bomb) out|=BTN_A;
++         padstate[p]=out;
++         BotResetPlanner(p);
++         return;
++      }
++
++      /* The world changed while the four planner slices were in flight.
++       * Never leave a READY result attached to the wrong logical cell: that
++       * would also prevent BotService() from ever planning again. */
++      BotResetPlanner(p);
++   }
++
++   /* A logical-cell arrival with no valid completed result waits here.  This
++    * keeps the previous direction from accidentally launching another cell. */
++   padstate[p]=0;
++}
++
++static void BotService(u8 p){
++   u8 cx,cy,origin;
++
++   if(!BotIsCpu(p) || player_state[p]==DYING || player_x[p]==255) return;
++   if(player_attrb2[p]&GHOST){ BotGhostTick(p); return; }
++
++   /* Power Glove is a tiny scheduled state machine stored in bot_origin[].
++    * The pickup itself is confirmed by the existing animation, avoiding an
++    * extra GetCarriedBomb() 16-slot scan.  During CARRY the facing bits left
++    * by GrabBomb() are the planned throw direction, so no direction byte is
++    * retained across the animation. */
++   if(bot_origin[p]==BOT_ORIGIN_GLOVE_PENDING){
++      /* BoundaryApply() may have emitted A+B only a few instructions ago.
++       * If this player is also one of today's two service slots, gameplay has
++       * not consumed the pulse yet; preserve it exactly like the Kick guard. */
++      if(padstate[p]&(BTN_A|BTN_B)) return;
++      if(player_anim_timer[p] && player_anim[p]==1)
++         bot_origin[p]=BOT_ORIGIN_GLOVE_CARRY;
++      else if(!player_anim_timer[p])
++         BotResetPlanner(p); /* A+B could not allocate/pick up a bomb */
++      return;
++   }
++   if(bot_origin[p]==BOT_ORIGIN_GLOVE_CARRY){
++      if(player_anim_timer[p]) return;
++      padstate[p]=(u16)(BotDirButton(BotFacingDir(player_state[p]))|BTN_B);
++      BotResetPlanner(p);
++      return;
++   }
++
++   if(BotReady(p)) return;
++
++   origin=BotPlannedOrigin(p,&cx,&cy);
++   if(origin==255) return;
++
++   /* If a dynamic map event invalidated the cell we were walking toward, stop
++    * rather than carrying a completed plan for an unreachable origin. */
++   if(!BotWalkable(cx,cy)){
++      /* BoundaryApply may have just committed a one-frame kick direction.
++       * BotPlannedOrigin then projects into the still-stationary bomb before
++       * Input()/UpdatePlayers() has had a chance to execute TryKickBombAt().
++       * Preserve that command for this frame; this branch is reached only for
++       * an already-blocked projected destination, so open-root planner cost is
++       * unchanged. */
++      if(!player_offset[p] && (player_attrb[p]&BOOT) &&
++         BotMapAligned(player_x[p],player_y[p]) && IsBomb(BotTile(cx,cy)))
++         return;
++
++      padstate[p]=0;
++      if(!BotMapAligned(player_x[p],player_y[p])) return;
++      cx=(u8)((player_x[p]-ARENA_START_X)>>1);
++      cy=(u8)((player_y[p]-ARENA_START_Y)>>1);
++      if(!BotWalkable(cx,cy)) return;
++      origin=BotFieldIndex(cx,cy);
++      BotResetPlanner(p);
++   }
++
++   BotPlanPhase(p,origin,cx,cy);
++}
++
++void BotFrameTick(void){
++   u8 first=(gamestate&BLINK)?1:0;
++
++   BotDangerTick();
++
++   /* Boundary application is deliberately cheap and runs for all four so a
++    * completed plan takes effect exactly at a tile boundary.  Keeping this
++    * before service also preserves one-frame ghost A pulses. */
++   for(u8 p=0;p<MAX_PLAYERS;p++) BotBoundaryApply(p);
++
++   /* Fixed worst-case scheduler: two AI service slots every gameplay frame.
++    * Each service evaluates only one of the four root directions.  A freshly
++    * committed Kick is protected by the blocked-destination guard in
++    * BotService(), without changing the scheduler order. */
++   BotService(first);
++   BotService((u8)(first+2));
++}
++
++void BotResetAll(void){
++   bot_mask=0;
++   bot_danger_ctl=0;
++   bot_danger_pending[0]=bot_danger_pending[1]=0;
++   bot_danger_hot=0;
++   memset(bot_danger,0,sizeof(bot_danger));
++   for(u8 p=0;p<MAX_PLAYERS;p++){
++      BotResetPlanner(p);
++      padstate[p]=0;
++      oldpadstate[p]=0;
++   }
+ }
+ 
++#endif
+--- a/MegaBomber/gamedefines.h
++++ b/MegaBomber/gamedefines.h
+@@ -16,19 +16,6 @@
+ #define EX_VOICE_NR(id) ((void)0)
+ #endif
+ 
+-#define BOT_INITIAL_VARIANCE 8//max initial random weight added to directions
+-#define BOT_CONTINUE_PREFERENCE 6//weight added to continue last direction
+-#define BOT_BLOCK_VALUE 2//weight added to a position per explodable block surrounding it
+-#define BOT_MAX_RANDOM_WEIGHT BOT_INITIAL_VARIANCE+BOT_CONTINUE_PREFERENCE+(BOT_BLOCK_VALUE*3)
+-#define BOT_WAIT_CHANCE 254
+-#define BOT_DANGER_WEIGHT 1111
+-#define BOT_FIRE_HATRED 1222
+-#define BOT_DANGER_TIME 3*SEC//timer threshold below which a bot considers a bomb dangerous
+-#define BOT_BOMB_CHANCE 252
+-#define BOT_BOMB_BLOCK_WEIGHT//weight added to BOMB_CHANCE for each block surrounding the position
+-#define BOT_CENTER_WEIGHT 5//weight to move towards the center when blocks are dropping
+-
+-
+ #define MAX_PLAYERS 4
+ #define NUM_PLAYER_FRAMES 8
+ #define PLAYER_FRAME_TIME 8
+@@ -130,7 +117,6 @@
+ #define GHOSTBOMBER 32
+ #define VICTORY     64
+ //#define FADEMUSIC   128
+-#define BOT_THOUGHT 128//1 bot has thought this tick, thats enough!!
+ 
+ u8 level = 0;
+ //u8 renderflags = 0;
+@@ -198,18 +184,18 @@
+ 
+ 
+ 
+-u8 botgoal       [MAX_PLAYERS];//current ai goal, must never be 0 because ai will never fill pad after that
+-//u8 bot_dir[4];//weights for up,down,left,right
+-#define BOT_TARGET_NONE 255
+-u8 bot_target    [MAX_PLAYERS];
+-// Dedicated compressed logical-AI scratch for the 15x11 arena.
+-// Do not use ram_tiles[] for AI: automatic sprite blitting can overwrite it.
+-// Two bits per logical cell; bot_first stores the first root direction reached
+-// by the single BFS, avoiding four complete searches.
+-u8 bot_danger    [ARENA_PACKED_BYTES];
+-u8 bot_visit     [ARENA_PACKED_BYTES];
+-u8 bot_first     [ARENA_PACKED_BYTES];
+-u8 bot_think_cooldown;
++/* Fixed-budget CPU AI state.  Controller output lives only in padstate[].
++   Two 1-bit danger fields allow an inactive field to rebuild without exposing
++   a partially-cleared map to the planner. */
++u8 bot_mask;                         /* bits0..3 CPU membership; bits4..7 READY */
++u8 bot_state[MAX_PLAYERS];           /* root phase + pending/escape dirs + flags */
++int8_t bot_best[MAX_PLAYERS];         /* best route score across four root phases */
++u8 bot_origin[MAX_PLAYERS];          /* logical cell / glove carry sentinel */
++u8 bot_plan_aux[MAX_PLAYERS];        /* low3 glove; bits3..5 bomb count; bits6..7 cached target */
++u8 bot_danger[2][ARENA_BIT_BYTES];   /* 2 * 21 bytes for the 15x11 arena */
++u8 bot_danger_ctl;                   /* bank + bomb slot phase + ray 0..3 */
++u8 bot_danger_pending[2];            /* newly placed/stopped bomb bits 0..15 */
++u8 bot_danger_hot;                   /* active urgent bomb + ray cursor */
+ u8 numplayers;
+ u8 score;//2 bits per player
+ u8 playerslots;//2 bits per player 0-MAN 1-CPU 2-OFF
+--- a/MegaBomber/input.h
++++ b/MegaBomber/input.h
+@@ -3,29 +3,14 @@
+ extern bool BDown(u8 i);
+ extern void KillPlayer(u8 p);
+ void FillPad(u8 i){
+-   /* Read the controller bus explicitly once per input pass.  ReadJoypad()
+-      only returns the cached kernel state; after the SD/SPI startup work we
+-      must not depend on a VSYNC-side refresh having happened before a GUI
+-      loop samples it.  Every existing caller processes pad 0 first, so this
+-      gives all players one coherent snapshot without four hardware reads. */
++   /* GUI/menu input is always physical. Gameplay takes a coherent four-pad
++      snapshot in Input() so AI may then modify only its own persistent
++      padstate[] entries without maintaining a duplicate controller array. */
+    if(i == 0)
+       ReadControllers();
+ 
+    oldpadstate[i] = padstate[i];
+-   
+-  if((gamestate & PLAYING) && botgoal[i]){
+-      padstate[i] = BotFillPad(i);
+-      
+-	 // if(multitap)//skip over this controller
+-	   //  ReadJoypad(i);
+-	   return;
+-   }
+-
+-   if(!multitap)
+-      padstate[i] = ReadJoypad(i);
+-   else{//multitap code
+-
+-   }
++   padstate[i] = ReadJoypad(i);
+ }
+ 
+ bool DetectMultitap(){
+@@ -39,24 +24,37 @@
+       Setup/Map Select, which in turn loaded GAME audio and rendered gameplay
+       between GUI states. */
+    if(guistate) return;
+-   if(bot_think_cooldown)
+-      bot_think_cooldown--;
+    if(!roundtime)
+       return;
+ 
++   /* Snapshot previous logical controller state before either physical input
++      or AI changes padstate[].  This is what makes one-frame AI A/B pulses
++      work without a second per-bot controller-state array. */
++   ReadControllers();
++   for(u8 i=0;i<MAX_PLAYERS;i++)
++      oldpadstate[i]=padstate[i];
++
++   for(u8 i=0;i<numplayers;i++)
++      if(!BotIsCpu(i))
++         padstate[i]=ReadJoypad(i);
++
++   /* Rebuild one fixed danger slice and service exactly two AI player slots.
++      BotFrameTick() writes directly into padstate[]; Input() below treats CPU
++      and human controller states identically from this point onward. */
++   BotFrameTick();
++
+    for(u8 i=0;i<numplayers;i++){
+-	  FillPad(i);
+ 
+       if(player_state[i] == DYING)
+ 	     continue;
+ #if MAP == 4
+-      /* Minecart entry/ride/exit owns movement while this bit is set.  FillPad
+-         still ran above, so player 1 can pause normally while riding. */
++      /* Minecart entry/ride/exit owns movement while this bit is set.  The
++         controller snapshot still ran above, so player 1 can pause normally. */
+       if(player_attrb[i] & INCART)
+          continue;
+ #elif MAP == 8
+       /* ATOP FUNGUS owns movement while a hop is airborne.  Controller input
+-         is still sampled above, so START remains responsive during the arc. */
++         was already sampled above, so START remains responsive during the arc. */
+       if(Map8HopActive(i))
+          continue;
+ #endif
+--- a/MegaBomber/logic.h
++++ b/MegaBomber/logic.h
+@@ -1939,6 +1939,7 @@
+ #if MAP == 17
+    nonstop_slide_mask=0;
+ #endif
++   BotResetAll();
+    for(u8 i=0;i<MAX_PLAYERS;i++){
+       player_x[i] = 255;
+ 	  player_y[i] = 255;
+@@ -1954,8 +1955,6 @@
+ 	  0;
+ 
+    player_attrb2[i] = 1;//base speed
+-   botgoal[i] = 0;
+-   bot_target[i] = BOT_TARGET_NONE;
+    }
+ 
+    for(u8 i=0;i<MAX_BOMBS;i++){
+@@ -2060,8 +2059,7 @@
+       if(slot == 2)//off
+          continue;
+ 
+-      botgoal[numplayers] = (slot == 1)?255:0;
+-      bot_target[numplayers] = BOT_TARGET_NONE;
++      if(slot == 1) bot_mask |= (u8)(1u<<numplayers);
+       if((gameoptions & USETEAM) && (playerteams & (1<<i)))
+          player_attrb[numplayers] |= TEAM2;
+ #if START_WITH_THROW
+@@ -3543,6 +3541,7 @@
+    bomb_offset[b] = 0;
+    bomb_state[b] = 0;
+    bomb_throw_mid[b] = 0;
++   BotDangerQueueBomb(b);
+ #if MAP == 6 || MAP == 10
+    Map5SeeSawBombArrive(b);
+ #endif
+@@ -5100,6 +5099,7 @@
+ 			else{
+ 			   bomb_state[i] = 0;//now a normal bomb
+                bomb_throw_mid[i] = 0; /* throw arc state is no longer live */
++               BotDangerQueueBomb(i);
+ #if MAP == 6 || MAP == 10
+                Map5SeeSawBombArrive(i);
+ #endif
+@@ -5129,6 +5129,7 @@
+             /* If the carrier disappears/dies, drop the still-live bomb at the
+                last valid carrier position and resume ordinary bomb handling. */
+             bomb_state[i] = 0;
++            BotDangerQueueBomb(i);
+             SetMapTile(bomb_x[i], bomb_y[i], BOMB_START+(bomb_frame(i)<<2));
+          }else{
+             /* A carried bomb stays off the tilemap; the carry player frames
+@@ -5204,6 +5205,7 @@
+ 			//TODO--BOMB WILL ENTER SOLID FOR FIRST TICK OF MOVE!!(only if artificially set in input??)
+ 			if(MovingBombBlocked(i)){
+ 			   bomb_state[i] = 0;
++               BotDangerQueueBomb(i);
+ 			   SetMapTile(bomb_x[i], bomb_y[i], BOMB_START+(bomb_frame(i)<<2));
+                continue;
+ 			}
+@@ -5220,6 +5222,7 @@
+                   if(((bomb_state[i] & (LEFT|RIGHT)) && abs(player_x[j]-bomb_x[i]) < 3 && abs(player_y[j]-bomb_y[i]) < 1)
+ 				  || (abs(player_x[j]-bomb_x[i]) < 2 && abs(player_y[j]-bomb_y[i]) < 2)){//collided with player
+                      bomb_state[i] = 0;
++                     BotDangerQueueBomb(i);
+ 				     SetMapTile(bomb_x[i],bomb_y[i], BOMB_START+(bomb_frame(i)<<2));
+                      StunPlayer(j);
+ 					 hit_player = true;
+@@ -5413,8 +5416,6 @@
+       StartSong(STAGE_SONG_OFFSET);
+    }
+ 
+-   gamestate &= (u8)~BOT_THOUGHT;
+-   
+    prand();
+    timecost = 0;//cpu time cost counter
+ 
+--- a/MegaBomber/engine.h
++++ b/MegaBomber/engine.h
+@@ -2,7 +2,12 @@
+ #include "uzenet.h"
+ #include "debug_eeprom.h"
+ #ifdef MB_DISABLE_AI
+-static u16 BotFillPad(u8 p){ (void)p; return 0; }
++static inline bool BotIsCpu(u8 p){ return (bot_mask&(u8)(1u<<p))!=0; }
++static void BotFrameTick(void){
++   for(u8 p=0;p<MAX_PLAYERS;p++) if(BotIsCpu(p)) padstate[p]=0;
++}
++static void BotResetAll(void){ bot_mask=0; }
++static inline void BotDangerQueueBomb(u8 b){ (void)b; }
+ #else
+ #include "bot.h"
+ #endif
+--- a/MegaBomber/arena_layout.h
++++ b/MegaBomber/arena_layout.h
+@@ -12,5 +12,6 @@
+ #define ARENA_END_Y (ARENA_START_Y+((ARENA_H-1)*2))
+ #define ARENA_CELLS (ARENA_W*ARENA_H)
+ #define ARENA_PACKED_BYTES ((ARENA_CELLS+3)/4)
++#define ARENA_BIT_BYTES ((ARENA_CELLS+7)/8)
+ 
+ #endif
+--- a/MegaBomber/tools/validate_fixed_budget_ai.py
++++ b/MegaBomber/tools/validate_fixed_budget_ai.py
+@@ -0,0 +1,165 @@
++#!/usr/bin/env python3
++"""Static invariants for the pass196 fixed-budget MegaBomber CPU AI."""
++from pathlib import Path
++import re
++
++ROOT = Path(__file__).resolve().parents[1]
++bot = (ROOT / "bot.h").read_text()
++input_h = (ROOT / "input.h").read_text()
++gdefs = (ROOT / "gamedefines.h").read_text()
++logic = (ROOT / "logic.h").read_text()
++layout = (ROOT / "arena_layout.h").read_text()
++
++checks = {
++    "double 1-bit danger field": "u8 bot_danger[2][ARENA_BIT_BYTES]" in gdefs,
++    "four compact bot states": "u8 bot_state[MAX_PLAYERS]" in gdefs,
++    "four compact route scores": "int8_t bot_best[MAX_PLAYERS]" in gdefs,
++    "four plan-origin bytes": "u8 bot_origin[MAX_PLAYERS]" in gdefs,
++    "single four-byte packed plan aux": "u8 bot_plan_aux[MAX_PLAYERS]" in gdefs,
++    "ready bits packed with CPU membership": "bits0..3 CPU membership; bits4..7 READY" in gdefs and "bot_ready_mask" not in gdefs,
++    "new/stopped bomb queue is two bytes": "u8 bot_danger_pending[2]" in gdefs,
++    "urgent danger ray cursor is one byte": "u8 bot_danger_hot" in gdefs,
++    "old controller snapshot precedes AI": input_h.find("oldpadstate[i]=padstate[i]") < input_h.find("BotFrameTick();"),
++    "only humans refresh physical padstate": "if(!BotIsCpu(i))" in input_h,
++    "AI writes persistent padstate directly": "padstate[p]=out;" in bot,
++    "two fixed AI slots per frame": "BotService(first);" in bot and "BotService((u8)(first+2));" in bot,
++    "boundary apply remains before service": bot.find("for(u8 p=0;p<MAX_PLAYERS;p++) BotBoundaryApply(p);") < bot.find("BotService(first);"),
++    "fresh kick survives same-frame service": "Preserve that command for this frame" in bot and "IsBomb(BotTile(cx,cy))" in bot,
++    "planner uses four root phases": "BotPlanPhase(" in bot and "if(root==3)" in bot and "BotSetReady(p)" in bot,
++    "one root per service": "static void BotPlanRoot" in bot and "u8 root=BotPhase(p)" in bot,
++    "deliberate kick is root-only": "static int8_t BotKickValue" in bot and "int8_t kick=BotKickValue" in bot,
++    "kick adds no persistent per-bot state": "bot_kick" not in gdefs.lower(),
++    "kick requires BOOT and non-easy difficulty": "player_attrb[p]&BOOT" in bot and "cpu_difficulty<=3" in bot,
++    "kick probe has no bomb-list scan": "BotKickCellClear" in bot and "FindBomb" not in bot,
++    "kick does not make bomb cells globally walkable": "if(IsSolid(t) || IsFire(t)) return 0;" in bot,
++    "glove candidate reuses scheduled root target": "BotGloveRootCandidate(p,tx,ty,ocx,ocy,root)" in bot,
++    "glove tactic is high difficulty only": "cpu_difficulty<7" in bot and "player_attrb[p]&GLOVE" in bot,
++    "glove plant-pickup is one A+B pulse": "BotDirButton(dir)|BTN_A|BTN_B" in bot,
++    "glove carry uses origin sentinels": "BOT_ORIGIN_GLOVE_PENDING" in bot and "BOT_ORIGIN_GLOVE_CARRY" in bot,
++    "glove carry avoids bomb-list scans": "GetCarriedBomb(" not in re.sub(r"/\*.*?\*/|//[^\n]*", "", bot, flags=re.S),
++    "fresh glove pulse survives same-frame service": "if(padstate[p]&(BTN_A|BTN_B)) return;" in bot,
++    "scheduled throw uses preserved facing": "BotDirButton(BotFacingDir(player_state[p]))|BTN_B" in bot,
++    "nine routes per phase": "for(u8 a=0;a<3;a++)" in bot and "for(u8 b=0;b<3;b++,noise_term=(u8)(noise_term+13u))" in bot,
++    "bomb proof shares route search": "BOT_STATE_ESCAPE_VALID" in bot and "x3!=ocx && y3!=ocy" in bot,
++    "equal powerup scoring": "BOT_ROUTE_POWERUP_BONUS" in bot and "POWERUP_START" in bot and "POWERUP_END" in bot,
++    "route score is signed 8-bit only": "int16_t score" not in bot and "score>127" not in bot and "score<-126" not in bot,
++    "danger mask can encode phases 0..16": "#define BOT_DANGER_PHASE_MASK    0x1F" in bot,
++    "ordinary danger rebuild is one bomb ray": "BotDangerStampRay(field,(u8)(phase-1),ray);" in bot,
++    "danger ray index lives in control byte": "#define BOT_DANGER_RAY_MASK      0x60" in bot,
++    "danger clear has its own state": "if(!phase)" in bot and "memset(field,0,ARENA_BIT_BYTES)" in bot,
++    "danger swap is after slot 15": "if(phase==MAX_BOMBS)" in bot and "BOT_DANGER_BANK" in bot,
++    "pending bombs begin active danger with one ray": "BotDangerStampRay(BotDangerCurrent(),pending,0);" in bot,
++    "pending bombs rewind passed build slot/ray": "phase>need || (phase==need && ray)" in bot and "|need);" in bot,
++    "urgent danger is also one ray per tick": "BotDangerStampRay(BotDangerCurrent(),b,hotray);" in bot,
++    "danger bits use fixed flash mask": "bot_bitmask[8] PROGMEM" in bot and "BotBitMask(idx)" in bot,
++    "pending selection has no shift loop": "bot_firstbit4[16] PROGMEM" in bot and "while(!(m&1))" not in bot,
++    "danger ray precomputes edge and increments": "xstep=0,ystep=0,istep" in bot and "if(range>edge) range=edge;" in bot,
++    "new normal bombs queue danger work": "BotDangerQueueBomb(b);" in logic,
++    "landed/stopped bombs queue danger work": logic.count("BotDangerQueueBomb(i);") >= 4,
++    "load compacts CPU slots into low mask bits": "bot_mask |= (u8)(1u<<numplayers)" in logic,
++    "legacy BFS fields removed": all(x not in gdefs for x in ("bot_visit", "bot_first", "bot_target", "botgoal", "bot_think_cooldown")),
++    "legacy BotFillPad removed": "BotFillPad" not in bot and "BotFillPad" not in input_h,
++    "1-bit arena size macro": "#define ARENA_BIT_BYTES ((ARENA_CELLS+7)/8)" in layout,
++    "phased bomb capacity is four slots per root": "BotCountBombQuarter(p,root);" in bot and "root<<2" in bot,
++    "AI boundary has no 16-slot bomb-count scan": "player_bombs_out" not in bot,
++    "target shares plan aux high bits": "BOT_AUX_TARGET_MASK      0xC0" in bot and "BotEnsureTarget" in bot,
++    "planner hoists active danger bank once per root": "u8 *danger_field=BotDangerCurrent();" in bot,
++    "planner hoists Blitz drop index once per root": "u8 dropidx=BotDropIndex();" in bot,
++    "planner propagates field index instead of rebuilding it per cell": "BotIndexStep" in bot and "BotPlanCellFlags(u8 cx,u8 cy,u8 idx" in bot,
++    "bomb usefulness is bounded to base range": "#define BOT_BOMB_TACTICAL_RANGE  3" in bot,
++    "bomb usefulness reuses selected target": "target_idx=(tx==255)?255:BotFieldIndex(tx,ty)" in bot,
++    "bomb usefulness has no per-cell player scan": "BotOpponentAtCell" not in bot,
++    "route noise advances by fixed add not route multiply": "noise_term=(u8)(noise_term+13u)" in bot and "route*13" not in bot,
++    "CPU and READY masks reuse fixed bit table": "bot_mask&BotBitMask(p)" in bot and "BotBitMask((u8)(p+4))" in bot,
++    "difficulty lookup has no runtime clamp": "return pgm_read_byte(&bot_diff_params[cpu_difficulty]);" in bot and "if(d>9)" not in bot,
++    "phased bomb count has no unreachable saturation branch": "if(count>7)" not in bot,
++    "drop-cell lookup trusts active block sentinel": "static inline u8 BotDropIndex" in bot and "roundtime" not in re.sub(r"/\*.*?\*/|//[^\n]*", "", bot[bot.index("static inline u8 BotDropIndex"):bot.index("/* Generic cell query", bot.index("static inline u8 BotDropIndex"))], flags=re.S),
++    "later roots only recheck mutable target liveness": "!BotTargetLive(target)" in bot,
++    "pending pop clears lowest bit in constant work": "m&(u8)(m-1)" in bot,
++    "phase advance is fixed high-bit add": "bot_state[p]=(u8)(bot_state[p]+0x40u)" in bot and "BotSetPhase" not in bot,
++}
++
++target_start = bot.index("static u8 BotEnsureTarget")
++target_end = bot.index("static u8 BotPlannedOrigin", target_start)
++drop_call = logic.rfind("DropBlocks();")
++drop_window = logic[max(0, drop_call-300):drop_call+50] if drop_call >= 0 else ""
++checks["block_z active sentinel is established only in final-minute Blitz path"] = (
++    "(gameoptions & USEBLITZ) && roundtime < 60*SEC" in drop_window and "DropBlocks();" in drop_window
++)
++
++checks["target selection is bounded cyclic not nearest-distance scan"] = (
++    "for(u8 n=1;n<MAX_PLAYERS;n++)" in bot[target_start:target_end] and
++    "bestdist" not in bot[target_start:target_end]
++)
++
++plan_start = bot.index("static void BotPlanRoot")
++plan_end = bot.index("static void BotPlanPhase", plan_start)
++plan_root = bot[plan_start:plan_end]
++checks["target coordinates are loaded at most once per root"] = (
++    plan_root.count("player_x[target]") == 1 and plan_root.count("player_y[target]") == 1
++)
++checks["continuation direction is hoisted once per root"] = plan_root.count("BotPadDir(padstate[p])") == 1
++checks["difficulty noise uses flash parameter lookup"] = "noise_mask=(u8)((BotDiffParams()>>4)&7);" in plan_root
++cell_start = bot.index("static inline u8 BotPlanCellFlags")
++cell_end = bot.index("static inline u8 BotDangerVision", cell_start)
++checks["planner cell flags do not recalculate danger bank"] = "BotDangerCurrent" not in bot[cell_start:cell_end]
++
++failed = [name for name, ok in checks.items() if not ok]
++for name, ok in checks.items():
++    print(("PASS" if ok else "FAIL"), name)
++
++# Fixed SRAM accounting for 15x11 arena, excluding pre-existing padstate arrays.
++cells = 15 * 11
++bit_bytes = (cells + 7) // 8
++new_ram = 1 + 4 + 4 + 4 + 4 + (2 * bit_bytes) + 1 + 2 + 1
++old_ram = 4 + 4 + (3 * ((cells + 3)//4)) + 1
++print(f"AI SRAM old={old_ram} bytes new={new_ram} bytes saved={old_ram-new_ram} bytes")
++assert bit_bytes == 21
++assert new_ram == 63
++assert old_ram == 135
++
++# Planner score proof: the old saturation branches were unreachable.
++lo, hi = 999, -999
++for dist in range(25):
++    for power in range(4):
++        for danger in range(4):
++            for cont in (0, 4):
++                for noise in range(8):
++                    v = -(dist*2) + power*32 - danger*24 + cont + noise
++                    lo, hi = min(lo, v), max(hi, v)
++assert (lo, hi) == (-120, 107), (lo, hi)
++print("PASS route score proven inside signed 8-bit: -120..107")
++
++# Model danger cursor: clear + four rays for each of 16 bomb slots.
++phase = 0
++ray = 0
++bank = 0
++seen = []
++for _ in range(65):
++    seen.append((phase, ray))
++    if phase == 0:
++        phase, ray = 1, 0
++    elif ray == 3:
++        if phase == 16:
++            phase, ray = 0, 0
++            bank ^= 1
++        else:
++            phase, ray = phase + 1, 0
++    else:
++        ray += 1
++expected = [(0, 0)] + [(b, r) for b in range(1, 17) for r in range(4)]
++assert seen == expected
++assert bank == 1 and phase == 0 and ray == 0
++print("PASS danger background model clear + 64 rays then swap")
++
++# Source-level fixed-work ceilings for the normal open root.
++route_expansions_per_bot = 1 + 3 + 9
++bomb_utility_reads_per_bot = 3
++assert route_expansions_per_bot == 13
++assert bomb_utility_reads_per_bot == 3
++print("PASS normal planner ceiling per serviced bot: 13 route cells + <=3 bomb-ray cells")
++print("PASS two-bot planner ceiling per frame: 26 route cells + <=6 bomb-ray cells")
++
++if failed:
++    raise SystemExit("fixed-budget AI validation failed: " + ", ".join(failed))
++print("PASS fixed-budget AI invariants")

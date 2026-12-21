@@ -1,0 +1,8 @@
+PASS116 ADPCM SONG-ID HEADER FIX
+
+- Fixed pass115 ADPCM compile failure: adpcm_audio.c intentionally avoids adpcm_audio.h because that public header remaps WaitVsync, but the new compact song IDs had been defined only there.
+- Added adpcm_song_ids.h as a neutral shared definition file. Both adpcm_audio.c and adpcm_audio.h include it.
+- Compact EX IDs remain TITLE=0, PREGAME=1, TROPHY=2, DRAW=3, PAUSE=4, STAGE=5, NO_SONG=0xff.
+- No MIDI stream offsets/data/player code are reintroduced.
+- Updated Makefile dependencies and validate_adpcm_release.py.
+- All project validate_*.py checks pass.

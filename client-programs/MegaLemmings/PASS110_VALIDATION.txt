@@ -1,0 +1,88 @@
+Pass110 - Blocker timing and current CUEX public-API validation
+2026-10-31
+
+Behavior
+--------
+Lix Blocker samples the other lix's current foot before its walking job.
+The old port sampled the proposed next X, turned a tick early, and consumed
+that tick without moving. The port now tests current X, turns first and
+performs normal movement in the new direction. Runner captures direction
+after that force and retains both steps. Blocker occupancy is built after
+replay assignments, so a newly assigned Blocker acts on the same tick.
+The existing half-scale field bounds/dead zone and occupancy-map fast path
+remain. No new actor fields, scratch bytes or collision probes.
+
+Source evidence and trace
+-------------------------
+Same pinned Lix0.10.36 source/replay commits as Pass109.
+physics/job/blocker.d samples li.ex,li.ey and sets direction before the
+peaceful job pass. Walker.perform moves in that direction; Runner.perform
+captures oldDir after the force and performs two cycles unless its own
+walking changed activity/direction.
+
+Original Minimalism * replay with fixed startup offset-60:
+  before this pass: first normalized actor difference at tick62/phyu122;
+  after: first X difference at tick113/phyu173, a Walker assignment whose
+         frame-0 pause the port omits. Other later differences remain.
+Both engines save10/10. Full projected solid hashes match throughout the
+compared run. Trace observation/normalization limits are those documented
+in tools/LIX_ACCURACY.md; this is not complete source physics equivalence.
+Evidence: default/blocker-accuracy-validation/comparison.json and compressed
+raw mega/lix traces. Source versions/hashes are included in the report.
+
+Focused verification
+--------------------
+Host gameplay suite passes, including mirrored exclusive field boundaries,
+turn-then-move behavior, escaping walkers, Runner's second step and a replay
+assignment creating a field on the current phyu. Existing collision budgets
+remain: 60-faller crowd32 reads, Platformer5/9 reads. All33 actual embedded
+WATCH streams win; all592 worlds decode. DAT/proof streams are unchanged.
+Fresh forced AVR GCC7.3 build passes. Fresh linked SPI cadence model passes
+57 cases: OUT-to-OUT>=18 clocks, OUT-to-IN>=17 clocks, instruction-start
+convention includes the OUT instruction's own clock.
+
+CUEX debugging API
+------------------
+Earlier integration scripts defaulted to SFA2's private October24 Linux
+NET_PROBE/STACK_PROBE build. Focused AVR checks now explicitly select:
+ C:/cuzebox-dev-green-led/cuzebox-ex-main/cuzebox.exe
+ Local build timestamp: October30,2026 06:30
+ SHA256:7304377a9afd10a7c0b5d685d809ddbb77977e9ee4372b61b6df05baef81ae37
+This identifies the newer available local binary; no claim is made that this
+unversioned local executable equals the latest upstream Git commit.
+
+Harness: tools/verify_current_cuex.py --emulator EXE --bootloader HEX --blockers
+Uses --headless --paused --unthrottled and public API. Records HELP capability
+list, hello, emulator/ROM hashes, registers, SD status and fixture results in
+default/current-cuex-validation/result.json. No custom NET_PROBE/STACK_PROBE
+commands are used by this harness. Native startup reaches dataReady=1 after
+300 fields with the ROM's NORMAL SD timing hint and resident Bootloader5.
+
+Seven actual-AVR physics fixtures pass without executable patching:
+ left exclusive boundary; left inside turn-and-move;
+ right exclusive boundary; right inside turn-and-move;
+ escaping walker; blocker center dead zone; Runner inside field.
+Each runs the normal linked physics routine with SPI access and video
+interrupts, then checks stored position/direction/state. Only the isolated
+emulator's fixture SRAM/SPI data is modified.
+
+Initial smoke checks used the normal ROM directory and remained in the
+resident bootloader because that directory's saved EEPROM selected MENU.
+Copying the ROM into the harness's own directory uses its GAME preference
+and boots correctly. No change to game code, SD timing or SPI timing was
+needed to resolve that harness setup issue.
+
+No full paired network run or physical hardware test this pass. The existing
+older private Linux network fixture has not been migrated to the new public
+serial/diagnostics APIs. No publication: uzenet.us remains Pass108/build2.
+
+Build
+-----
+Program61268/61440 (172 free); static SRAM3887/4096: both unchanged.
+Display96x64 and128KiB SPI layout unchanged. No new stack-minimum claim.
+ROM8036626 bytes, SHA256:
+ 9e31f30560b7b46795791e129fad323185e8859328cafa9bd96e0d0f4051dd09
+DAT7974674 bytes, SHA256 (unchanged):
+ e7bbbed098c0d50f88191f855bc83b021f7bde39eb69d8fc176104ba805360ae
+
+Next measured target: Walker assignment frame-0 pause at tick113.

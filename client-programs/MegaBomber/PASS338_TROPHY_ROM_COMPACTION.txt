@@ -1,0 +1,11 @@
+PASS 338 - TROPHY FLIGHT ROM COMPACTION
+
+The pass337 trophy animation exceeded the 60 KiB per-map UZE program budget on MAP4.
+Pass338 keeps the requested continuous horizontal motion, player-aware rebound and
+continuous spin, but removes the quadratic 32-bit multiply/divide trajectory and the
+128-byte eight-phase remap table.
+
+The replacement uses a 1/8-pixel signed fixed-point Y integrator, a 12-byte tuned
+bounce-velocity table, power-of-two gravity by trophy slot, two-pixel horizontal motion
+on every displayed field, and four procedural spin phases. All legal score-slot flights
+land on spin phase zero and finish within four pixels of the exact static trophy slot.

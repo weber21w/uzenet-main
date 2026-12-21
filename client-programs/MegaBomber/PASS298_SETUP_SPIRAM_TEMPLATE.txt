@@ -1,0 +1,31 @@
+MegaBomber pass298 - setup VRAM template in SPI RAM
+===================================================
+
+Trigger
+-------
+The user's real pass297 ADPCM4 MAP4 link is 61,506 bytes, only 66 bytes above
+the fixed 61,440-byte UZE program budget.
+
+Change
+------
+The editable Battle Setup screen no longer constructs its fixed panel/labels
+from AVR flash. A build-time tool precomputes the exact 30x23 Mode-3 VRAM image
+(690 bytes). The bundle builder embeds that image at offset 512 in the otherwise
+unused padding of preview slot 17. PREV17's authored preview is only 396 bytes,
+so the bundle builder now enforces a <=512-byte raw preview boundary there.
+
+At runtime SetupPrepareVram() copies the template into vram[] using the existing
+short PreviewSpiRead() ownership windows. RamifyFont() remains because the
+option values and cursor overlays still use the compact RAM font. SetupMenu()
+then draws only changing values: CPU level, team state, time, rounds, ghost,
+block, player types/team numbers, and the cursor.
+
+This consumes no new bundle sectors and no additional SPI-RAM address space.
+The static-only setup strings are removed from program flash.
+
+Size proxy
+----------
+An isolated AVR-Clang -Os call/data proxy for the replaced setup construction
+shows about 186 bytes net recovered after accounting for the new 22-byte
+SetupPrepareVram() wrapper. This is not the authoritative avr-gcc/LTO result,
+but it is comfortably above the observed 66-byte MAP4 deficit.

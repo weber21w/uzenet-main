@@ -1,0 +1,45 @@
+MegaLemmings Pass 52 validation
+===============================
+
+Goal
+----
+Hardware is already stable in ordinary scenes. The remaining reproducible
+edge case is a very dense pile of roughly 30-40 walkers repeatedly overdrawing
+the same few framebuffer pixels (for example Laser Deathroom (Part 2)). This
+pass deliberately optimizes only that renderer worst case; physics, collision,
+selection, and ordinary sparse drawing are unchanged.
+
+Implemented
+-----------
+- Under 28 visible lemmings: original renderer path, unchanged.
+- 28..35 visible: an 8-entry exact recent-key cache suppresses only truly
+  redundant plain-walker draws with matching screen X/Y, pose, and displayed
+  color class.
+- 36+ visible: plain walkers are limited to three draws per 8x8 screen bin using
+  a 24-byte, 2-bit-per-bin local counter array.
+- Selected lemmings, bombers, bash-pending walkers, runners, floaters whose
+  canopy is open, every non-walker action/death state, and all physics remain
+  unsuppressed.
+- The crowd scratch is stack-local and in out-of-line functions: normal render
+  stack usage is not increased by the 32-byte exact-key or 24-byte dense-bin
+  arrays.
+- No persistent AVR SRAM is added.
+- UZLP remains v15 and MEGALEMM.DAT is unchanged.
+
+Host regression
+---------------
+A synthetic same-position crowd on a >=50-lemming resident level verifies:
+- 20 stacked ordinary walkers -> 20 draw-state builds (normal path untouched)
+- 30 stacked ordinary walkers -> 4 draw-state builds (four solo color variants)
+- 40 stacked ordinary walkers -> 3 draw-state builds (dense 8x8-bin cap)
+
+The complete host suite also passes all prior Pass 41-51 SPI/video/hazard,
+selector-cache, timer, palette, physics, level-pack, and music checks.
+
+Hardware target
+---------------
+Retest the dense pit in level 265, Laser Deathroom (Part 2), with 30-40 walkers
+on top of one another. Sparse and normal scenes should look exactly as before.
+In the extreme pile, some visually redundant ordinary walkers may not be drawn,
+but all still exist and simulate normally. Selected/special lemmings are always
+visible.

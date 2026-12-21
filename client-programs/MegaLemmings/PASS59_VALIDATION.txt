@@ -1,0 +1,94 @@
+MegaLemmings Pass 59 - replay-driven Lix physics + WATCH solutions
+=================================================================
+
+Scope
+-----
+Pass 59 continues the Pass 57 Lix-physics audit using known solving Lix replays
+as compatibility proofs. The priority is source-backed behavior without adding
+materially more work to the normal 15 Hz hot path.
+
+Physics corrections retained
+----------------------------
+- Lix-exact release countdown semantics: an authored N-phyu spawn interval is
+  N physics updates from hatch to hatch (not N+1).
+- Solo spawn slots are permanent IDs (spawn 0 -> slot 0, etc.), required for
+  deterministic replay target mapping. Link slots remain 0..29 / 30..59.
+- Left-facing hatches apply the half-scale source X offset.
+- Faller keeps source-pixel velocity/distance (4..8 px/phyu) and a one-bit
+  half-resolution carry, preserving cumulative half-scale motion.
+- Compact Lander behavior is encoded as Faller+speed0; no new state byte.
+- Floater opening uses the source 6,6,2,0,0,2,4 speed sequence.
+- State ID 15 is now Ascender, preserving Climber->hoist timing without growing
+  the packed 4-bit state field or the 10-byte LemState.
+- Walker->Faller transition no longer executes an entire extra Faller update in
+  the same phyu.
+- Active worker jobs may be replaced by a different worker skill, as in Lix.
+- Manual Builder/Basher/Miner/Platformer assignments start at source-compatible
+  pre-perform phases. Basher begins immediately; the old pending-wall convenience
+  behavior is no longer used.
+- WATCH wins do not write progress/unlock levels.
+
+Performance policy / measured guardrails
+-----------------------------------------
+No source-correct Platformer collision rewrite was merged in this pass. A more
+literal translation required several extra local solidity probes on multiple
+action frames and collided with the half-scale Platformer's own brick in the
+synthetic regression. The existing bounded Platformer collision path is kept.
+
+Measured current Platformer cost:
+- first 9 physics ticks: 5 solid-tile SPI reads
+- first 26 physics ticks: 9 solid-tile SPI reads
+The host suite fails if those budgets increase.
+
+The source-pixel Faller precision adds local collision probes only while a lix
+is falling. A 60-faller synthetic stress case reads exactly 32 solid tiles,
+identical to Pass 57 in the same test. Common Walker processing is not enlarged
+by this precision change.
+
+Replay / WATCH system
+---------------------
+- UZRS v1 appended to MEGALEMM.DAT.
+- UZLP v15 timer high bit marks a verified solution; low 15 bits remain timer.
+- Selector shows PLAY and WATCH; WATCH is gray unless a proof is embedded.
+- Runtime events are 4 bytes: u16 physics tick, u8 opcode, u8 lix/argument.
+- Supported replay commands: ASSIGN, ASSIGN_LEFT, ASSIGN_RIGHT, SPAWNINT, NUKE.
+- Playback runs the real physics engine. It is not a movie.
+- Pause and 4X remain available. A gameplay mutation cancels WATCH and hands
+  control to the player.
+- Solution stream is loaded during the level loading reservation; gameplay
+  performs zero SD reads for replay playback.
+- Replay cache uses the existing 808-byte Bank-0 gap between gadget data and
+  resident LemState storage.
+- Persistent AVR SRAM cost: 2 bytes (u16 replay physics clock). Event index
+  reuses rateNoticeFields; stream length reuses Levels' completed stream count.
+
+Verified embedded solution pack
+-------------------------------
+- 32 verified WATCH levels.
+- 242 replay actions.
+- 1096 bytes total solution payload including stream terminators.
+- Largest individual solution: 108 / 808 bytes.
+- Every embedded solution is rerun through the normal host physics engine and
+  must reach GAME_WON. WATCH completion is additionally verified not to write
+  EEPROM progress.
+
+Pack validation
+---------------
+- UZLP v15: 469 solo levels + Invertislands link level.
+- All 1880 resident level streams decode.
+- UZMU v1: 19 songs / 40788 stream bytes.
+- Optional timers: all current-Lix solo levels remain unlimited; Invertislands
+  remains 60 seconds.
+- Existing Pass 41/42/43 and Pass 48-51 SPI/video/hazard regressions pass.
+- Exact hazard visible-run maximum remains 244/256.
+
+Host suite output includes:
+  pass59 faller perf: 60 fallers solid-tile reads=32
+  pass59 platformer perf: solid-tile reads 9ticks=5 26ticks=9
+  PASS: UZRS v1 solution pack: 32 verified WATCH levels, payload=1096 bytes,
+        max=108/808
+
+AVR note
+--------
+The archive still references the external Uzebox kernel tree, so the final AVR
+Program/Data link numbers must be measured in the user's normal build tree.

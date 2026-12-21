@@ -1,0 +1,244 @@
+{
+  "build": 8,
+  "version": "Quest gameplay development build 8",
+  "status": "local development; not published",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "4b98d8f9ff7367d481def4d9decc111b294ad1e3349752f0fadc34a0087912e0",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 60010,
+    "flash_free": 1430,
+    "sram": 3663,
+    "stack_reserve": 433,
+    "assets": 357227,
+    "package_bytes": 419207,
+    "sha256": "4b98d8f9ff7367d481def4d9decc111b294ad1e3349752f0fadc34a0087912e0"
+  },
+  "flash_saved_bytes": 1024,
+  "implemented": [
+    "Shared metatile writer for holes, stationary objects and restored floors",
+    "Flash-resident object, starting-position and opened-stone floor lookup tables"
+  ],
+  "research": {
+    "capture_tool": "tools/capture_room15_reference.js",
+    "observations": {
+      "grid_room": 7,
+      "black_balls": [
+        [
+          2,
+          1
+        ],
+        [
+          7,
+          1
+        ]
+      ],
+      "cabbages": [
+        [
+          1,
+          1
+        ],
+        [
+          8,
+          1
+        ]
+      ],
+      "stones": [
+        [
+          5,
+          1
+        ],
+        [
+          5,
+          4
+        ]
+      ],
+      "stone_ids": {
+        "closed": 68,
+        "open": 64
+      },
+      "stones_open_independently": true,
+      "north_grid_room": 3,
+      "west_grid_room": 6,
+      "surface_sign": [
+        4,
+        1
+      ],
+      "underground_advice": [
+        5,
+        1
+      ],
+      "scope": "Original-engine observations use player relocation; not a full puzzle playthrough."
+    }
+  },
+  "limitations": [
+    "Gameplay scope remains build 7; the next main-route room is not connected",
+    "Remaining rooms, Kangaroon, level completion and saving unfinished",
+    "Bonus AI and original-game fidelity remain provisional; VS gaps remain in GAMEPLAY_CHECKLIST.md"
+  ],
+  "validation_directory": "build/room-expansion-validation",
+  "hardware_tested": false,
+  "validation": {
+    "trace_comparison": {
+      "passed": true,
+      "snapshots": 1099,
+      "identical_bytes": 13735302,
+      "trace_sha256": "dd01bf9b021f99e7a3ea038ba005b4410ab301846893373aa49d3aa368281559",
+      "scope": "same controller fixtures and assets; scene, sprite descriptors, tile IDs, palettes and packed pixels identical"
+    },
+    "host_pixels": {
+      "snapshots": 1099,
+      "pixels": 25320960,
+      "mismatches": 0,
+      "scope": "actual native C game/compositor with host SPI/FAT stubs; linked assembly tested separately"
+    },
+    "sanitizers": "AddressSanitizer and UndefinedBehaviorSanitizer",
+    "room14_avr": {
+      "passed": true,
+      "port": 43451,
+      "rom": "/dev/shm/mole-expansion-avr/MOLEMANI.UZE",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 43451,
+        "client": 0,
+        "max_clients": 16
+      },
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 5,
+        "live_updates": 6
+      },
+      "timing": [
+        {
+          "label": "bonus-underground",
+          "frames": 30,
+          "worst_cycles": 73926
+        },
+        {
+          "label": "bonus-surface",
+          "frames": 60,
+          "worst_cycles": 172263
+        }
+      ],
+      "bonus_audio_pwm_range": [
+        35,
+        200
+      ],
+      "room14": {
+        "sign_read": true,
+        "rules_cancel": true,
+        "bonus_playable": true,
+        "timed_loss": true,
+        "isolated_final_cabbage_win": true,
+        "quest_state_preserved": true
+      },
+      "stack_guard_untouched_bytes": 229,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "room14-entrance",
+          "pixels": 23040,
+          "scene": 44
+        },
+        {
+          "name": "room14-sign",
+          "pixels": 23040,
+          "scene": 46
+        },
+        {
+          "name": "room14-marker",
+          "pixels": 23040,
+          "scene": 44
+        },
+        {
+          "name": "bonus-rules",
+          "pixels": 23040,
+          "scene": 47
+        },
+        {
+          "name": "bonus-underground",
+          "pixels": 23040,
+          "scene": 81
+        },
+        {
+          "name": "bonus-surface",
+          "pixels": 23040,
+          "scene": 80
+        },
+        {
+          "name": "bonus-timeout",
+          "pixels": 23040,
+          "scene": 82
+        },
+        {
+          "name": "bonus-loss-return",
+          "pixels": 23040,
+          "scene": 44
+        },
+        {
+          "name": "bonus-cleared",
+          "pixels": 23040,
+          "scene": 82
+        },
+        {
+          "name": "bonus-award-menu",
+          "pixels": 23040,
+          "scene": 31
+        }
+      ],
+      "pixels_verified": 253440,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 15
+      }
+    },
+    "paired_uzenet": {
+      "passed": true,
+      "ticks": [
+        301,
+        301
+      ],
+      "paired_states": 961,
+      "rounds": 2,
+      "lost_reply_recovered": true,
+      "at_bootstrap": true,
+      "baud": 57600,
+      "checks": [
+        3,
+        2
+      ],
+      "uart_overruns": 0,
+      "missed_play_frames": 0,
+      "check_wait": true,
+      "cancel_rejoin": true,
+      "stack_gap": [
+        234,
+        229
+      ],
+      "vs_audio_peaks": [
+        [
+          36,
+          215
+        ],
+        [
+          38,
+          217
+        ]
+      ],
+      "audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+      "hardware_tested": false
+    },
+    "legacy_gameplay_passed": true,
+    "asset_checks_passed": true,
+    "aliases_verified": true
+  }
+}

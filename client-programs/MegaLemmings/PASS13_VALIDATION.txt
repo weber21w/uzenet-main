@@ -1,0 +1,37 @@
+MegaLemmings Pass 13 validation
+=========================
+
+Behavior fixed
+--------------
+- Early Basher assignment arms the walking lemming instead of entering/leaving Basher immediately.
+- Armed Basher survives the level-1-style small ramp/step and starts at the first unstepable wall.
+- Re-arming the same lemming does not consume another Basher.
+- Pending Basher is cancelled by falling, blocker/world-edge reversal, hazard death, or another exclusive work skill.
+
+Persistent completion
+---------------------
+- UZLP pack version bumped to v6.
+- Every curated entry stores a stable sourceIndex from the complete 874-level source ordering.
+- Four EEPROM blocks hold 960 completion bits with no static completion bitset in AVR SRAM.
+- Completion lookup is cached when selector metadata changes; draw code does not read EEPROM every frame.
+- Already-complete levels are not rewritten.
+- Selector displays DONE for a completed entry.
+
+Automated checks
+----------------
+- host/run_tests.sh: PASS
+  - synthetic early-Basher/ramp/wall regression
+  - persistent completion isolation between source IDs
+  - all prior cursor/rate/fast-forward, skills, hazards, multi-hatch/exit, and level tests
+- tools/verify_level_pack.py default/MEGALEMM.DAT: PASS
+  - UZLP v6
+  - 25 curated levels
+  - 100 compressed streams
+  - unique stable source IDs under 960
+- modified target-side C syntax under AVR/Uzebox/PFF compatibility stubs: PASS
+
+Not executed here
+-----------------
+- final avr-gcc link against the user's Uzebox tree
+- CUzeBox run
+- physical Uzebox EEPROM persistence test

@@ -1,0 +1,16 @@
+MegaBomber pass41 - conveyor bomb redraw / cadence / position
+
+- MAP 0 conveyor loop moved upward by two 8x8 tiles: x=8..20, y=5..17.
+- Restored the six checkerboard hard-wall cells that pass38 had converted to
+  soft blocks for the old y=7/y=19 horizontal belt rows; the new horizontal
+  rows at y=5/y=17 contain no hard walls.
+- Conveyor-carried bombs no longer accumulate a per-frame pixel offset.
+  They stay tile-aligned and advance exactly one 8-pixel tile on each conveyor
+  animation change (once every 30 frames), matching the belt's visible cadence.
+- LevelSpecial() now verifies all four conveyor subtiles before redrawing a
+  16x16 belt metatile. This prevents a conveyor animation update from replacing
+  half of a bomb when the bomb straddles two adjacent metatiles.
+- Mixed conveyor animation subtiles left by a bomb's trailing-edge restore are
+  accepted and normalized on the next belt frame change.
+- The conveyor overlap scan now runs only on the 30-frame animation change,
+  rather than every frame, to keep the extra redraw protection inexpensive.

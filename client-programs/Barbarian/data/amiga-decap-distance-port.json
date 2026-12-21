@@ -1,0 +1,68 @@
+{
+  "original_evidence_sha256": "d2e0a0d6fa06dcb7d6ccf128d97dae0de2100c2db54887b952281259510e8824",
+  "port_normalization": "Original headbutt gap0 maps to port actor gap4 for these shared guard body origins",
+  "scope": "Seven probed guard/neck poses; no changes to other attack classes",
+  "targets": [
+    {
+      "target": "high_first",
+      "original_selector": 80,
+      "maximum_port_reaction_gap": 5,
+      "outer_sound_gap": [],
+      "ordinary": false
+    },
+    {
+      "target": "high_late",
+      "original_selector": 75,
+      "maximum_port_reaction_gap": 5,
+      "outer_sound_gap": [
+        6,
+        7
+      ],
+      "ordinary": false
+    },
+    {
+      "target": "high_held",
+      "original_selector": 81,
+      "maximum_port_reaction_gap": 6,
+      "outer_sound_gap": [],
+      "ordinary": false
+    },
+    {
+      "target": "middle_prep",
+      "original_selector": 63,
+      "maximum_port_reaction_gap": 5,
+      "outer_sound_gap": [
+        6,
+        7
+      ],
+      "ordinary": false
+    },
+    {
+      "target": "middle_held",
+      "original_selector": 24,
+      "maximum_port_reaction_gap": 7,
+      "outer_sound_gap": [],
+      "ordinary": true
+    },
+    {
+      "target": "middle_exit",
+      "original_selector": 64,
+      "maximum_port_reaction_gap": 5,
+      "outer_sound_gap": [
+        6,
+        7
+      ],
+      "ordinary": false
+    },
+    {
+      "target": "neck_windup",
+      "original_selector": 65,
+      "maximum_port_reaction_gap": 5,
+      "outer_sound_gap": [
+        6,
+        7
+      ],
+      "ordinary": false
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+MegaBomber pass 94 - powerup bitfield fix, ROAD CLOSED speed rules, selector cleanup, low-risk optimization pass
+
+Gameplay correctness
+- Fixed player_attrb2 bit overlap: speed is bits 2..0; bomb bonus is bits 4..3.
+  The previous bomb mask incorrectly included speed bit 2, so an extra-bomb pickup
+  could change movement speed and a later bomb pickup could change it back.
+- Extra-bomb capacity is now the intended 1..4 bombs/player (2-bit bonus), matching
+  the original player_attrb2 layout and the 16-bomb global pool.
+- Bot pickup evaluation uses the corrected fields too.
+- START_WITH_THROW is disabled for the release profile; glove/throw is acquired
+  from the normal powerup instead of being silently granted to everyone.
+
+Powerup distribution (of all destroyed soft blocks)
+- no item: 179/256 = 69.9%
+- fire:     26/256 = 10.2%
+- speed:     8/256 = 3.1%   (was 17/256 = 6.6%)
+- bomb:     16/256 = 6.25%
+- kick:     12/256 = 4.7%
+- glove:    12/256 = 4.7%   (was 1/256 = 0.39%)
+- poison:    3/256 = 1.17%
+Overall item frequency remains essentially unchanged.
+
+ROAD CLOSED
+- Every active player starts at speed 7 (maximum).
+- Speed pickups never spawn on MAP11. Its speed-drop probability becomes an
+  extra-bomb drop instead, so item density is not reduced.
+
+Level selector
+- Removed redundant SELECT LEVEL caption.
+- Preview UI glyph reservation drops from 13 RAM tiles to 10, the exact maximum
+  unique-letter requirement among the 15 stage names. This gives preview artwork
+  three additional RAM-tile slots and avoids drawing the caption on every change.
+
+Low-risk optimization audit
+- MAP14 no longer allocates map14_rock_push_mask[MAX_BOMBS]. During explosion,
+  bomb_xtra is dead on GRASS QUADRANT and is reused as the four-direction rock
+  push mask: 16 bytes SRAM saved on MAP14 with less reset bookkeeping.
+- The old rtoverflow global was unused. It is repurposed as last_spritecount.
+  DoHideSprites now hides only sprite slots that were visible last frame but were
+  dropped this frame, instead of writing spritecount..MAX_SPRITES every frame.
+  This adds no SRAM and removes up to 31 needless sprite-x stores per frame when
+  the visible sprite count is stable.
+- The packed bot danger/visit/first fields are already 2 bits/cell and were left
+  alone; further packing there would add code/cycle cost for little or no SRAM gain.
+- player_anim/player_anim_timer could theoretically save four bytes if packed,
+  but that was deliberately not changed because it adds hot-path masking code.
+
+Validation
+- All tools/validate_*.py pass.
+- tools/check_graphics_sources.py passes.
+- MAP11 and MAP14 Makefile dry-runs resolve.
+- Final avr-gcc compile/link/size still needs the local AVR toolchain.

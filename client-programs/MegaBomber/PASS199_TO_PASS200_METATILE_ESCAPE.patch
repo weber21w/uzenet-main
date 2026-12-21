@@ -1,0 +1,72 @@
+--- mb198_work/MegaBomber/bot.h	2026-09-22 01:40:34.254315826 +0000
++++ mb200_work/MegaBomber/bot.h	2026-09-22 01:59:14.409478651 +0000
+@@ -922,18 +922,23 @@
+ 
+    if(player_offset[p]) return;
+ 
+-   /* Do not commit a route scored against a half-inserted new bomb.  Mid-cell
+-    * movement is allowed to finish above; at the next logical boundary the
+-    * bot waits while the one-ray danger updater catches up. */
++   /* player_offset reaches zero after EACH 8-pixel movement step, but AI
++    * decisions are on the 16x16 gameplay grid.  At the halfway point the
++    * held direction must survive unconditionally: clearing it here strands
++    * the bot exactly eight pixels from logical alignment.  This check must
++    * therefore precede the danger-update gate below. */
++   here=BotIndexFromMap(player_x[p],player_y[p]);
++   if(here==255) return; /* halfway through a 16x16 logical cell: keep going */
++
++   /* Do not commit a NEW route scored against a half-inserted bomb.  This is
++    * now reached only at a true 16x16 decision boundary; an in-progress
++    * metatile crossing above always completes first. */
+    if(BotDangerUnstable()){
+       padstate[p]=0;
+       BotResetPlanner(p);
+       return;
+    }
+ 
+-   here=BotIndexFromMap(player_x[p],player_y[p]);
+-   if(here==255) return; /* halfway through a 16x16 logical cell: keep going */
+-
+    if(BotReady(p)){
+       if(here==bot_origin[p]){
+          u8 dir=BotStateDir(p);
+--- /dev/null	2026-09-22 01:29:27.376900676 +0000
++++ mb200_work/MegaBomber/tools/validate_pass200_metatile_commit.py	2026-09-22 02:00:10.527336979 +0000
+@@ -0,0 +1,37 @@
++#!/usr/bin/env python3
++from pathlib import Path
++
++root=Path(__file__).resolve().parents[1]
++bot=(root/'bot.h').read_text()
++
++start=bot.index('static void BotBoundaryApply(u8 p)')
++end=bot.index('static void BotService(u8 p)', start)
++fn=bot[start:end]
++
++half='here=BotIndexFromMap(player_x[p],player_y[p]);\n   if(here==255) return;'
++gate='if(BotDangerUnstable())'
++assert half in fn, 'missing half-metatile keep-going gate'
++assert gate in fn, 'missing unstable-danger gate'
++assert fn.index(half) < fn.index(gate), 'danger gate can still clear pad at 8px midpoint'
++print('PASS half-metatile continuation precedes unstable-danger stop')
++
++# Model the important controller-state invariant.  player_offset==0 occurs both
++# at an 8px subtile boundary and a 16px gameplay-cell boundary.  An unaligned
++# map coordinate must preserve the directional pad even while danger is hot.
++def boundary_apply(map_aligned, danger_unstable, pad):
++    # one-frame buttons have already been stripped; pad is direction only
++    if not map_aligned:
++        return pad
++    if danger_unstable:
++        return 0
++    return pad
++
++RIGHT=1
++assert boundary_apply(False, True, RIGHT)==RIGHT
++assert boundary_apply(True, True, RIGHT)==0
++assert boundary_apply(True, False, RIGHT)==RIGHT
++print('PASS danger-hot model preserves direction at 8px midpoint and gates only 16px decisions')
++
++# The implementation must still leave player_offset movement itself untouched.
++assert 'if(player_offset[p]) return;' in fn
++print('PASS in-progress substep remains untouched')

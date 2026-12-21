@@ -1,0 +1,5 @@
+MegaBomber pass343 - manual sprite ROM-budget trim
+
+MAP4 was only 10 bytes above the 60 KiB UZE payload after pass342.  Gameplay map ROMs never own the cold loader raster-off path: MB_BOOTFS_COLD_OWNER is true only for the separate MEGABOMBER_INTRO build.
+
+Therefore the manual gameplay ProcessSprites() call and the gameplay VideoModeVsync() fallback no longer test render_lines_count.  The manual_sprite_processing ownership guard remains unchanged, including stale-VSync recovery.  The intro build still owns all zero-line raster suppression.

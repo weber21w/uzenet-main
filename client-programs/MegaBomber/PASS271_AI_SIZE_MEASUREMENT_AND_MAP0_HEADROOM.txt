@@ -1,0 +1,35 @@
+PASS 271 - EXACT AI SIZE MEASUREMENT / MAP0 RELEASE HEADROOM
+
+This pass adds a release-equivalent NO_AI build switch without enabling EEPROM
+tracing.  It therefore measures the CPU AI in isolation rather than comparing
+against the older EEPROM diagnostic build, which changed several unrelated
+features at the same time.
+
+New commands:
+
+  make MAP=0 ADPCM=1 ADPCM4=1 NO_AI=1 clean-map single
+
+builds MAP0 with the CPU AI disabled, while:
+
+  make ai-size-adpcm4
+
+builds two MAP0 ADPCM4 ELFs back-to-back (NO_AI=0 and NO_AI=1) and reports the
+exact linked Program/Data byte deltas with tools/compare_ai_size.py.  The target
+links the ELFs directly and does not invoke packrom, so it still works when the
+normal release candidate is a few bytes over the 60 KiB UZE limit.
+
+When NO_AI is selected, the 58 AI-only bytes after bot_mask are omitted as well:
+  bot_state[4] + bot_best[4] + bot_origin[4] + bot_plan_aux[4]
+  + bot_danger[2][21] = 58 bytes.
+bot_mask remains because ordinary setup/game code uses CPU-slot membership.
+
+The actual release AI is unchanged.
+
+MAP0 was only two program bytes over the 60 KiB limit in the supplied ADPCM4
+build log (61442 vs 61440).  To recover deterministic headroom without touching
+gameplay or AI behavior, nine MAP0 fatal-error strings now use "FAIL" instead of
+"FAILED".  This removes two literal characters from each affected diagnostic;
+actual linked savings may be affected by compiler string pooling, but should be
+comfortably larger than the two-byte overage.
+
+No timing-sensitive assembly or scanline mixer code was changed.

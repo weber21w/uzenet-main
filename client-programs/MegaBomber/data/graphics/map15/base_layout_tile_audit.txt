@@ -1,0 +1,31 @@
+CLIFF PUNCH / MAP15 base_layout.png tile audit
+================================================
+layout: 240x176 (30x22 8x8 tiles)
+leveltiles.png: 16x672 (168 8x8 source slots)
+8x8 placements not found in leveltiles.png: 36
+unique missing 8x8 pixel patterns: 17
+16x16 layout cells not equal to any complete 16x16 source cell: 16
+
+Missing 8x8 positions (tile coordinates x,y; origin top-left):
+  missing#00: (12,0), (12,18)
+  missing#01: (13,0), (13,18)
+  missing#02: (14,0), (14,18)
+  missing#03: (15,0), (15,18)
+  missing#04: (12,1), (12,19)
+  missing#05: (13,1), (13,19)
+  missing#06: (14,1), (14,19)
+  missing#07: (15,1), (15,19)
+  missing#08: (12,2), (12,20)
+  missing#09: (13,2), (13,20)
+  missing#10: (14,2), (14,20)
+  missing#11: (15,2), (15,20)
+  missing#12: (17,2), (7,10), (29,10), (17,20)
+  missing#13: (12,3), (12,21)
+  missing#14: (13,3), (13,21)
+  missing#15: (14,3), (14,21)
+  missing#16: (15,3), (15,21)
+
+Missing 16x16 cell positions:
+  (6,0), (7,0), (6,1), (7,1), (8,1), (1,4), (12,4), (2,5), (3,5), (13,5), (14,5), (6,9), (7,9), (6,10), (7,10), (8,10)
+
+Result: ordinary grass/boulder/rock artwork is present; the unmatched pixels are confined to the revised brown cliff structures. The current leveltiles.png does not yet contain every 8x8 cliff variant visible in base_layout.png.

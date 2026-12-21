@@ -1,0 +1,11 @@
+.ifndef CTRL_I
+CTRL_I = 1
+
+CTRL	= $4016
+CTRL0	= (CTRL+0)
+CTRL1	= (CTRL+1)
+CTRL_COUNT	= 2
+
+CTRL_BIT_COUNT	= 8
+
+.endif	; CTRL_I

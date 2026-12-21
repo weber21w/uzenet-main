@@ -1,0 +1,34 @@
+{
+  "pass": 62,
+  "verified_embedded": 37,
+  "new_verified": [
+    {
+      "level": 406,
+      "title": "3 Lix 1 Miner",
+      "offset": -59,
+      "saved": 3,
+      "required": 3,
+      "events": 1,
+      "status": "WIN",
+      "note": "Public replay's later Builder command is explicitly a verifier-timeout dummy; the level has no Builder skill and the non-gameplay dummy is omitted. Also solves in pristine Pass61."
+    },
+    {
+      "level": 415,
+      "title": "Off the Grid",
+      "offset": -65,
+      "saved": 18,
+      "required": 18,
+      "events": 2,
+      "status": "WIN",
+      "note": "Also solves in pristine Pass61; newly discovered proof rather than a Pass62 physics unlock."
+    }
+  ],
+  "diagnostic_replays": [
+    {"level": 53, "title": "Circular Saw Conundrum", "status": "accepted_but_unsolved", "saved": 0, "initial": 10, "focus": "Batter/Exploder fling"},
+    {"level": 168, "title": "Safety Nets", "status": "accepted_but_unsolved", "pass61_saved": 7, "pass62_saved": 8, "initial": 16, "required": 15, "focus": "Platformer plus Exploder2"},
+    {"level": 408, "title": "Bumpy Humps", "status": "accepted_but_unsolved", "pass61_saved": 28, "pass62_saved": 29, "initial": 60, "focus": "Platformer/Basher/Miner"},
+    {"level": 413, "title": "Just Mine", "status": "accepted_but_unsolved", "saved": 6, "initial": 32, "focus": "Miner on torus"},
+    {"level": 422, "title": "Solid Effort", "status": "accepted_but_unsolved", "saved": 0, "initial": 15, "focus": "Climber/Builder/Digger/Jumper/Platformer/Floater"},
+    {"level": 423, "title": "Traffic Regulation", "status": "accepted_but_unsolved", "saved": 0, "initial": 60, "focus": "Miner/Builder on torus"}
+  ]
+}

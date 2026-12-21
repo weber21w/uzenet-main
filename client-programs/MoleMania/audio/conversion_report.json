@@ -1,0 +1,163 @@
+{
+  "source": "deterministic Game Boy APU register/state observations",
+  "frameRate": 60,
+  "midiFormat": 0,
+  "midiTracksPerFile": 1,
+  "ticksPerQuarter": 480,
+  "ticksPerFrame": 16,
+  "nativeMusicStreams": {
+    "mode_select": 1525,
+    "opening_story": 2826,
+    "level1": 3090
+  },
+  "nativeMusicStorage": {
+    "file": "data/mole_music_arrays.inc",
+    "bytes": 7441,
+    "transport": "bufferless PROGMEM via kernel STREAM player",
+    "streamMusicRam": 0,
+    "source": "optimized SMF-0 -> midiconv -> mconvert C arrays"
+  },
+  "music": [
+    {
+      "file": "mode_select.mid",
+      "frames": 2352,
+      "seconds": 39.2,
+      "loopStartFrame": 8,
+      "loopEndFrame": 2352,
+      "loopDetected": true,
+      "noteEvents": {
+        "pulse1": 109,
+        "pulse2": 108,
+        "wave": 180,
+        "noise": 160
+      },
+      "nativeStreamBytes": 1525
+    },
+    {
+      "file": "file_select.mid",
+      "frames": 2344,
+      "seconds": 39.067,
+      "loopStartFrame": 0,
+      "loopEndFrame": 2344,
+      "loopDetected": true,
+      "noteEvents": {
+        "pulse1": 108,
+        "pulse2": 108,
+        "wave": 180,
+        "noise": 160
+      }
+    },
+    {
+      "file": "opening_story.mid",
+      "frames": 5459,
+      "seconds": 90.983,
+      "loopStartFrame": 1062,
+      "loopEndFrame": 5459,
+      "loopDetected": true,
+      "noteEvents": {
+        "pulse1": 334,
+        "pulse2": 572,
+        "wave": 409,
+        "noise": 336
+      },
+      "nativeStreamBytes": 2826
+    },
+    {
+      "file": "level1.mid",
+      "frames": 6289,
+      "seconds": 104.817,
+      "loopStartFrame": 262,
+      "loopEndFrame": 6289,
+      "loopDetected": true,
+      "noteEvents": {
+        "pulse1": 564,
+        "pulse2": 993,
+        "wave": 390,
+        "noise": 272
+      },
+      "nativeStreamBytes": 3090
+    }
+  ],
+  "effects": [
+    {
+      "name": "dig",
+      "patch": "MM_PATCH_DIG",
+      "sourceChannel": "noise",
+      "sourceStartFrame": 102,
+      "sourceEndFrame": 164,
+      "durationFrames": 62,
+      "commandCount": 19,
+      "patchType": "noise"
+    },
+    {
+      "name": "peek",
+      "patch": "MM_PATCH_PEEK",
+      "sourceChannel": "pulse2",
+      "sourceStartFrame": 2,
+      "sourceEndFrame": 23,
+      "durationFrames": 21,
+      "commandCount": 19,
+      "patchType": "wavetable"
+    },
+    {
+      "name": "resurface",
+      "patch": "MM_PATCH_RESURFACE",
+      "sourceChannel": "pulse1",
+      "sourceStartFrame": 5,
+      "sourceEndFrame": 180,
+      "durationFrames": 175,
+      "commandCount": 36,
+      "patchType": "wavetable"
+    },
+    {
+      "name": "ball_push",
+      "patch": "MM_PATCH_BALL_PUSH",
+      "sourceChannel": "pulse2",
+      "sourceStartFrame": 1,
+      "sourceEndFrame": 30,
+      "durationFrames": 29,
+      "commandCount": 22,
+      "patchType": "wavetable"
+    },
+    {
+      "name": "ball_grab_charge",
+      "patch": "MM_PATCH_BALL_GRAB_CHARGE",
+      "sourceChannel": "pulse2",
+      "sourceStartFrame": 1,
+      "sourceEndFrame": 180,
+      "durationFrames": 179,
+      "commandCount": 112,
+      "patchType": "wavetable"
+    },
+    {
+      "name": "ball_throw",
+      "patch": "MM_PATCH_BALL_THROW",
+      "sourceChannel": "pulse2",
+      "sourceStartFrame": 36,
+      "sourceEndFrame": 122,
+      "durationFrames": 86,
+      "commandCount": 22,
+      "patchType": "wavetable"
+    },
+    {
+      "name": "ball_sink",
+      "patch": "MM_PATCH_BALL_SINK",
+      "sourceChannel": "pulse2",
+      "sourceStartFrame": 205,
+      "sourceEndFrame": 234,
+      "durationFrames": 29,
+      "commandCount": 23,
+      "patchType": "wavetable"
+    },
+    {
+      "name": "enemy_hit",
+      "patch": "MM_PATCH_ENEMY_HIT",
+      "sourceChannel": "pulse2",
+      "sourceStartFrame": 91,
+      "sourceEndFrame": 141,
+      "durationFrames": 50,
+      "commandCount": 37,
+      "patchType": "wavetable"
+    }
+  ]
+}

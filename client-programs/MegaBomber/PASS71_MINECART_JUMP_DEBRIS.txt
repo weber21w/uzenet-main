@@ -1,0 +1,11 @@
+MegaBomber pass 71 - MANIC MINECART taller jump + block debris
+================================================================
+
+- Raised minecart enter/exit jump arc from 16 pixels to 32 pixels.
+- Added three supplied 8x8 debris sprites to MAP3 specialsprites.png.
+- When the cart destroys a soft block covering rail, it spawns three particles:
+  - left chunk starts at the block top-left and rises/spreads 0..8 px left
+  - right chunk starts at the block top-right and rises/spreads 0..8 px right
+  - center chunk rises vertically from the middle
+- Debris lasts 9 render phases (0..8 pixels) and uses only 3 bytes of runtime state.
+- The raw supplied 24x8 particle strip is preserved as map3/minecart_debris_source.png.

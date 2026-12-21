@@ -1,0 +1,61 @@
+MegaLemmings Pass 91 - AVR terrain and collision assembly
+Validated 2026-10-27
+
+ROM: default/MEGALEMM.uze
+SHA256: e0c43e03390d11570ae148ec90ac8a05c5235d485d4a3130f945812e37002b29
+AVR GCC 7.3.0, forced clean build with default/Makefile flags.
+Application flash: 60,958 / 61,440 bytes (274 fewer than Pass 90).
+Static SRAM including network .noinit: 3,885 / 4,096 bytes (unchanged).
+
+Moved to world_critical.s:
+- World_PaintChangedTile: packed 4bpp visual updates, clipped changed masks,
+  batched 2bpp trigger preservation, existing timed SPI kernel calls.
+  Twelve saved bytes, no local stack allocation. The previous C implementation
+  saved eighteen registers and allocated five local bytes.
+- World_CacheSolid: bounds checks, four-entry direct-mapped lookup, resident
+  SPI tile refill on misses. Hits save no registers; misses save four bytes.
+- World_SolidCacheInit: invalidate the four keys without touching cached rows.
+
+The host C implementations remain semantic references. Compile-time layout
+guards cover the fixed resident map/cache dimensions and scratch layout.
+AVR-GCC callee-saved registers and r1-zero convention are preserved. Interrupts
+remain enabled; no SPI or video wait interval was shortened.
+
+PASS python3 tools/verify_world_assembly.py
+9,216 terrain painting cases, including all masks/colors, preservation on/off,
+multi-row/sparse edits, edge tiles and high color bits.
+30,406 cache cases across every tile, bit/row offsets, hits, misses and invalid
+coordinates/pointers; 2 cache-initialization cases.
+Tests execute linked instructions with independent scalar expected results and
+deliberately clobber caller-saved registers at simulated SPI/HUD calls.
+Maximum own saved bytes plus nested return address: painter 14, cache miss 6,
+initializer 0. These exclude the external SPI/HUD callee's own stack.
+Report: default/assembly-validation/world-assembly.json
+
+PASS sh host/run_tests.sh
+Gameplay, terrain, cable, level pack and existing structural regressions.
+Log: default/assembly-validation/host-tests.log
+
+PASS python3 tools/verify_network_scanout.py
+25,600 linked UART cases retain the same 88-cycle body/91-cycle call slot.
+Log: default/assembly-validation/scanout.log
+
+PASS two actual AVR games against the shared ESP endpoint fixture
+347 matched ticks through a complete natural match and session cancellation.
+Blocker/builder/miner edits, rate changes, separate camera movement, slow peer
+loading, dropped reply/retry and escaped burst all retained.
+Observed gameplay stack margins: 28 and 42 bytes (Pass 90 minimum: 19 bytes).
+Minimum loading/startup margin: 31 bytes. No UART overruns or compared-state
+differences. Real timed SPI and scanline interrupts execute in this test.
+Report: default/network-validation/assembly-game-results.json
+Log: default/assembly-validation/full-match.log
+
+PASS 100-tick paired AVR disconnect/cancellation regression
+Both peers detect endpoint failure and return to title.
+Report: default/network-validation/assembly-disconnect-results.json
+
+PASS native Windows CUzeboxEX title/selector/solo smoke check
+Report: default/assembly-validation/visual-results.json
+
+Physical ESP/Wi-Fi and public Room gameplay remain untested. Observed stack
+margins cover these scenarios; they are not an exhaustive hardware stack bound.

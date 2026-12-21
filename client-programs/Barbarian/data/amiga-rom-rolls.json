@@ -1,0 +1,96 @@
+{
+  "phase_ticks": 7,
+  "duration": 35,
+  "forward": {
+    "original_states": [
+      18,
+      25
+    ],
+    "selectors": [
+      35,
+      36,
+      37,
+      38,
+      40
+    ],
+    "port_poses": [
+      11,
+      12,
+      13,
+      14,
+      16
+    ],
+    "world_dx": [
+      1,
+      4,
+      2,
+      4,
+      1
+    ],
+    "contact_phases": [
+      1,
+      2,
+      3
+    ],
+    "attack_profiles": [
+      0,
+      9,
+      10,
+      11,
+      0
+    ]
+  },
+  "backward": {
+    "original_state": 19,
+    "selectors": [
+      41,
+      43,
+      44,
+      45,
+      46
+    ],
+    "port_poses": [
+      16,
+      14,
+      13,
+      12,
+      11
+    ],
+    "world_dx": [
+      -1,
+      -5,
+      -2,
+      -2,
+      0
+    ],
+    "contact_phases": []
+  },
+  "sound_phase": 2,
+  "evidence": [
+    "build/amiga-other/original-tables.json",
+    "build/amiga-roll-fix/forward/trace.json",
+    "build/amiga-roll-fix/back/trace.json"
+  ],
+  "tables_sha256": "65327dbe6f331df5087885d040f1515e20b096e2a9c55e0af57fedb97aa901da",
+  "standing_trip": {
+    "reaction_indices": [
+      17,
+      18
+    ],
+    "next_original_state": 26,
+    "points": 0,
+    "health_mode": 0
+  },
+  "airborne_exception": {
+    "victim_selector": 56,
+    "attack_profiles": [
+      9,
+      11
+    ],
+    "reaction_index": 1,
+    "next_original_state": 14,
+    "points": 100,
+    "health_mode": 1,
+    "correction": "docs/amiga-roll-air.md"
+  }
+}

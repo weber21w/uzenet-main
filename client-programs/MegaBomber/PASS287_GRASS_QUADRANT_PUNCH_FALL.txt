@@ -1,0 +1,14 @@
+MegaBomber pass287 - GRASS QUADRANT X-punch + fall gimmick
+==========================================================
+
+- Uses X, the same action button as FUNGII JUMP.
+- Corrected the supplied 16x104 source: accidental RGB(36,36,72) pixels are
+  replaced by the existing player outline RGB(36,0,0). No palette entry added.
+- 24 8x8 tiles are packed 4bpp (768 bytes) and linked only into MAP15.
+- No new SRAM byte: player_attrb bit 3, previously unused, is the FALLING flag.
+- Successful punches require attacker/victim metatile alignment, victim one
+  metatile ahead, and a GRASS QUADRANT special cliff/hole immediately beyond.
+- Victim slides 16 pixels over the pit with the 16x16 fall frame, shrinks to
+  8x8, becomes the 8x8 star, then enters the normal KillPlayer() path.
+- player_ftime temporarily holds the puncher id, so kill/ghost-replacement
+  credit is preserved without another array.

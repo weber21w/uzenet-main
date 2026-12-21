@@ -1,0 +1,81 @@
+// Generated Uzebox patch data.
+#ifndef COTD_MUSIC_PATCHES_INC
+#define COTD_MUSIC_PATCHES_INC
+
+const char game_instrument1[] PROGMEM ={
+0,PC_TREMOLO_LEVEL,244,     
+0,PC_TREMOLO_RATE,180, 
+0,PC_WAVE,3,
+0,PC_ENV_VOL,32,
+60,PC_ENV_SPEED,-1,
+0,PATCH_END
+  };
+
+const char game_instrument2[] PROGMEM ={
+0,PC_TREMOLO_LEVEL,233,     
+0,PC_TREMOLO_RATE,222, 
+0,PC_WAVE,4,
+0,PC_ENV_VOL,36,
+2,PC_ENV_SPEED,-16,
+8,PATCH_END
+};
+
+const char game_instrument3[] PROGMEM ={
+0,PC_TREMOLO_LEVEL,180,     
+0,PC_TREMOLO_RATE,90, 
+0,PC_WAVE,2,
+0,PC_ENV_VOL,30,
+1,PC_ENV_SPEED,-16,
+8,PC_NOTE_CUT,0,
+0,PATCH_END
+};
+
+const char game_precussion1[] PROGMEM ={
+0,PC_NOISE_PARAMS,5,
+0,PC_ENV_VOL,59,
+0,PC_ENV_SPEED,-30,
+1,PC_ENV_SPEED,-15,
+1,PC_ENV_SPEED,-8,  
+1,PC_NOTE_CUT,0,
+0,PATCH_END
+  };
+
+
+const char game_precussion2[] PROGMEM ={
+0,PC_NOISE_PARAMS,8,
+0,PC_ENV_VOL,60,
+0,PC_ENV_SPEED,-30,
+1,PC_ENV_SPEED,-15,
+1,PC_ENV_SPEED,-8, 
+2,PC_NOTE_CUT,0,
+0,PATCH_END
+  };
+
+
+const char game_precussion3[] PROGMEM ={
+0,PC_NOISE_PARAMS,1,
+0,PC_ENV_VOL,0x60,
+0,PC_ENV_SPEED,-30, 
+8,PC_NOTE_CUT,0,
+0,PATCH_END
+};
+
+const char game_precussion4[] PROGMEM ={
+0,PC_NOISE_PARAMS,11,
+0,PC_ENV_VOL,40,
+0,PC_ENV_SPEED,-15, 
+8,PC_NOTE_CUT,0,
+0,PATCH_END
+};
+
+
+const char game_precussion5[] PROGMEM ={
+0,PC_NOISE_PARAMS,112,
+0,PC_ENV_VOL,40,
+0,PC_ENV_SPEED,-20, 
+8,PC_NOTE_CUT,0,
+0,PATCH_END
+};
+
+
+#endif

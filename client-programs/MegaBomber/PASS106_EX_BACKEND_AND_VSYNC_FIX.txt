@@ -1,0 +1,7 @@
+MegaBomber pass106
+
+- Corrected EX VSYNC half-line audio cadence: 18 double-rate pulses now advance exactly 9 PCM samples.
+- update_sound_buffer_2 is exactly 62 cycles on both hold and advance paths (excluding CALL).
+- EX dependency zero-fills the legacy MUSIC.DAT slot; MGABMBEX.UZE carries no MIDI song stream.
+- EX excludes the patch table and InitMusicPlayer(patches) call.
+- Added MBEXADPC linked signature and avr-nm backend guard: ADPCM symbols required, MIDI parser/mixer symbols forbidden.

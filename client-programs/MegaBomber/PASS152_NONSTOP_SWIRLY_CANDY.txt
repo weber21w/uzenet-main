@@ -1,0 +1,48 @@
+MegaBomber pass152 - NONSTOP + SWIRLY CANDY
+
+Level roster
+------------
+- MAP15 MAGNETRON retained and its special graphics were repaired to proper
+  16x16 metatiles (64 8x8 special tiles for 16 authored frames).
+- MAP16 NONSTOP is now selectable and uses its staged themed object strip.
+  Forced travel / hole routing is intentionally NOT implemented yet.
+- MAP17 SWIRLY CANDY is now selectable and uses the staged Swirly Candy strip.
+- Selector, previews, bundle records and Mode3 tile-offset dispatch now cover
+  MAP0..MAP17 (18 maps total).
+
+SWIRLY CANDY
+------------
+- Four blue solid hubs use the placement recovered from the supplied screenshot:
+    logical cells (3,3), (9,3), (3,7), (9,7)
+- Eight green spheres are installed at two per hub. Initial orientations match
+  the reference: L/R on the upper-left hub, U/D on the other three.
+- Green spheres are solid to players and fire.
+- A tangential player push requests a 90-degree rotation. Radial pushes do not.
+- Before movement starts, all four 8x8 positions of the quarter-turn are checked
+  for clear floor plus players, bombs and the other spheres.
+- Animation uses four 8x8 steps around the outside corner of the hub. Example:
+  bottom sphere + LEFT = LEFT, LEFT, UP, UP. This avoids clipping the 16x16 hub.
+- One sphere animates at a time; the animation uses one shared state cursor to
+  keep AVR SRAM cost down.
+- MAP16/17 object strips retain their sixth destruction frame. Their map-local
+  tile layout has seven block metatiles total (intact + six destruction stages),
+  with the 30-tick blast divided into six 5-tick visual stages.
+
+SPI/cache layout fix
+--------------------
+- 18 preview slots move the trophy/common asset tail to 0x9600.
+- The saved Bootloader5 FAT state was relocated from 0x8400 to 0x9800 so it no
+  longer overlaps preview/trophy data. Cache layout ID bumped to 8.
+- preview_ready_mask widened from u16 to u32; maps 16/17 could otherwise never
+  be marked resident.
+- ADPCM layout remains unchanged; audio still ends at 0x17A200 in 2 MiB RAM.
+
+Build/source
+------------
+- Added tools/rebuild_extra_maps.py for reproducible MAP15..17 graphics.
+- preview15 was replaced with a valid exact-BBGGGRRR low-tile-count preview;
+  preview16/preview17 added likewise.
+- All 44 validate_*.py checks pass, plus check_graphics_sources.py.
+- make -n ADPCM=1 MAP=17 single resolves the complete build graph.
+- avr-gcc is not installed in this environment, so final AVR link/flash/SRAM
+  size remains to be checked on the normal Uzebox toolchain.

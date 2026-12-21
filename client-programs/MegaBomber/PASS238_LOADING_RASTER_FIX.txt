@@ -1,0 +1,24 @@
+MegaBomber Pass 238 - loading raster fix
+
+The Pass 237 heartbeat exposed two invalid assumptions:
+
+1. This kernel intentionally supports only render_lines_count == 0 or the normal
+   fixed FRAME_LINES geometry. Any nonzero value enters Mode 3, whose assembly
+   still renders the complete frame. Asking for 8 therefore rendered 184 lines.
+2. MapTiles does not contain the compact GUI alphabet at the legacy ALPHASTART
+   indices; using print() against MapTiles produced gameplay graphics instead of
+   LOADING text.
+
+Fix:
+- Each progress pulse rebuilds the already-linked compact FontTiles into RAM,
+  selects GuiTiles, clears the entire VRAM to GuiTiles[0] (black), draws LOADING
+  with CompPrint(), and uses an existing GUI edge tile for the filled bar.
+- The pulse enables the normal fixed FRAME_LINES raster for exactly one frame.
+  Only row zero contains visible graphics, so the result is visually an 8-pixel
+  status strip on black without changing timing-sensitive Mode 3 assembly.
+- Between pulses the raster returns to zero lines, preserving the fast preload.
+- Because RamifyFont() overwrites ram_tiles[] (also the SD 512-byte sector
+  buffer), progress pulses now occur only after MBFS_Next_Sector() has consumed
+  the current filesystem buffer.
+
+No child-ROM behavior is changed.

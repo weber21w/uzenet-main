@@ -1,0 +1,31 @@
+PASS347 - FOREGROUND COMPOSITOR EFFICIENCY
+
+This pass keeps the established foreground visuals and RAM-tile model, but cuts
+work that became visible after moving ProcessSprites() into foreground time.
+
+* Manual gameplay ProcessSprites() scans only spritecount emitted slots. The
+  automatic menu/VSync fallback retains MAX_SPRITES compatibility.
+* MAP2/IGLOO keeps its required front-layer airborne bombs, but the second pass
+  is skipped when no front bomb exists and otherwise scans only the observed
+  contiguous front-sprite range.
+* MAP27/SOUTH POLE no longer performs a dead second sprite pass. No MAP27 code
+  emits SPR_FRONT_LAYER, so one normal sprite pass plus the aligned overlay is
+  behaviorally identical.
+* MAP1/MAP8 removed redundant per-frame static anchor probes; guistate/gamestate
+  is already the authoritative gameplay gate.
+* Foreground overlay fallbacks use the prepared RAM-tile boundary so expensive
+  address-to-foreground recovery is not attempted for ordinary sprite RAM tiles.
+* SOUTH POLE prepares only its 22 walkable foreground-bearing cells per shell,
+  using packed y:x coordinates instead of scanning all 48 cells and testing the
+  mask/solid state every frame.
+* MAP1's ten aligned foreground positions are also stored as packed y:x values,
+  removing /6 and %6 from its hot prepare/fallback paths without growing the table.
+* Foreground prepare exits immediately when the dynamic RAM-tile limit is full.
+* RING OF FIRE samples whether the ring is lit before sprite ramification and
+  skips its complete post-pass while static. During fire, non-fire RAM tiles are
+  rejected before the coordinate division/modulo test.
+* Pixel masks advance the row mask byte with mask <<= 1 instead of recomputing
+  (0x80 >> x) for every pixel.
+
+No foreground art, priority rule, collision rule, RAM tile count, sprite format,
+or gameplay mechanic is intentionally changed.

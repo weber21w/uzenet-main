@@ -1,0 +1,440 @@
+--- a/bootfs.h
++++ b/bootfs.h
+@@ -6,6 +6,15 @@
+ 
+ #define MB_RESUME_CACHE_ASSETS 0x80U
+ 
++/* r[5] stores the destination map.  The high bit is free because map IDs are
++ * 0..21; use it to distinguish a normal gameplay chainload from a return to
++ * MAP0's frontend while preserving the already-populated SPI-RAM caches. */
++#define MB_RESUME_TARGET_FRONTEND 0x80U
++#define MB_RESUME_TARGET_MAP_MASK 0x7fU
++#define MB_RESUME_NONE            0U
++#define MB_RESUME_GAME            1U
++#define MB_RESUME_FRONTEND        2U
++
+ #define MB_BOOTFS_DIAG_OK              0U
+ #define MB_BOOTFS_DIAG_FS_INIT         1U
+ #define MB_BOOTFS_DIAG_SPIRAM          2U
+@@ -57,10 +66,11 @@
+ 
+ /* Cross-ROM handoff mailbox in the second 64K SPI-RAM bank.  The destination
+  * ROM reads this before any cache consumer starts. Version 7 carries the
+- * MAP0-detected SPI-RAM size, cache flags, and immediate pre-chainload probes.
++ * MAP0-detected SPI-RAM size, cache flags, immediate pre-chainload probes, and
++ * uses the target-map high bit to request MAP0 frontend entry instead of play.
+  * Child maps are attach-only: they validate common assets, MENU and GAME and
+  * never initialize SD/FAT or repopulate a missing region. */
+-u8 BootFsResumeRead(u8 expected_map,u8 *gameopts,u8 *slots,u8 *teams,u8 *difficulty,u8 *adpcm_cache);
++u8 BootFsResumeRead(u8 expected_map,u8 *gameopts,u8 *slots,u8 *teams,u8 *difficulty,u8 *adpcm_cache,u8 *source_map);
+ void BootFsResumeWrite(u8 target_map,u8 gameopts,u8 slots,u8 teams,u8 difficulty,u8 adpcm_cache);
+ void BootFsResumeClear(void);
+ 
+--- a/bootfs.c
++++ b/bootfs.c
+@@ -295,15 +295,20 @@
+     MB_AUDIO_SPI_END();
+ }
+ 
+-u8 BootFsResumeRead(u8 expected_map,u8 *gameopts,u8 *slots,u8 *teams,u8 *difficulty,u8 *adpcm_cache){
++u8 BootFsResumeRead(u8 expected_map,u8 *gameopts,u8 *slots,u8 *teams,u8 *difficulty,u8 *adpcm_cache,u8 *source_map){
+     u8 r[MB_RESUME_LEN];
+ 
+     BootFsSpiRamEarlySetup();
+     SpiRamReadInto(MB_RESUME_BANK,MB_RESUME_ADDR,r,MB_RESUME_LEN);
+ 
+-    if(r[0]!='M' || r[1]!='B' || r[2]!='R' || r[3]!='S' ||
+-       r[4]!=MB_RESUME_VER || r[5]!=expected_map || r[12]!=MB_CACHE_LAYOUT_ID || !BootFsResumeCheck(r))
+-        return 0;
++    {u8 frontend=(u8)(r[5]&MB_RESUME_TARGET_FRONTEND);
++     u8 map=(u8)(r[5]&MB_RESUME_TARGET_MAP_MASK);
++     if(r[0]!='M' || r[1]!='B' || r[2]!='R' || r[3]!='S' ||
++        r[4]!=MB_RESUME_VER || (!frontend && map!=expected_map) ||
++        (frontend && expected_map!=0U) || map>=MB_BUNDLE_MAP_COUNT ||
++        r[12]!=MB_CACHE_LAYOUT_ID || !BootFsResumeCheck(r))
++         return MB_RESUME_NONE;
++     *source_map=map;}
+ 
+     /* Consume before doing anything else. A later reset must return to the
+      * title instead of replaying the stale handoff. */
+@@ -315,7 +320,7 @@
+     spi_banks=r[11];
+     *adpcm_cache=BootFsValidateResumeCache(r[10],&r[13]);
+     if(*adpcm_cache!=r[10]) MB_DIAG_SET(MB_BOOTFS_DIAG_CACHE_MANIFEST);
+-    return 1;
++    return (r[5]&MB_RESUME_TARGET_FRONTEND)?MB_RESUME_FRONTEND:MB_RESUME_GAME;
+ }
+ 
+ /* The 512-byte sector buffer may freely use ram_tiles[].  The FAT state itself
+--- a/engine.h
++++ b/engine.h
+@@ -44,7 +44,8 @@
+    u8 resume_teams=0;
+    u8 resume_difficulty=5;
+    u8 resume_adpcm_cache=0;
+-   u8 resume=BootFsResumeRead(MAP,&resume_options,&resume_slots,&resume_teams,&resume_difficulty,&resume_adpcm_cache);
++   u8 resume_source_map=MAP;
++   u8 resume=BootFsResumeRead(MAP,&resume_options,&resume_slots,&resume_teams,&resume_difficulty,&resume_adpcm_cache,&resume_source_map);
+    if(resume) resume_adpcm_cache=BootFsAdoptResumeCache(resume_adpcm_cache);
+ 
+ #if MAP != 0
+@@ -98,7 +99,7 @@
+    if(!preview_init_ok) FatalLoadBaseRom();
+ #endif
+    MbDbgWrite(2,0xE2);
+-   MbAdpcmInit(resume_adpcm_cache,resume);
++   MbAdpcmInit(resume_adpcm_cache,(u8)(resume==MB_RESUME_GAME));
+ #if MAP != 0
+    if(!MbAdpcmReady()) FatalLoadBaseRom();
+ #endif
+@@ -146,24 +147,34 @@
+       playerslots=resume_slots;
+       playerteams=resume_teams;
+       cpu_difficulty=resume_difficulty;
+-      selected_map=MAP;
+-      score=0;
+-      prng=7;
+-      guistate=0;
+-      gamestate=STARTMATCH;
+-
+-      /* Kernel startup already left the DAC black before any resume/SD loading.
+-         Keep fade state fully black until STARTMATCH has built the arena. */
+-      fadeStep=0;
+-      fadeActive=false;
+-      return;
++
++      if(resume==MB_RESUME_GAME){
++         selected_map=MAP;
++         score=0;
++         prng=7;
++         guistate=0;
++         gamestate=STARTMATCH;
++
++         /* Kernel startup already left the DAC black before any gameplay
++            resume/SD loading. Keep fade state black until STARTMATCH builds
++            the arena. */
++         fadeStep=0;
++         fadeActive=false;
++         return;
++      }
++      /* MB_RESUME_FRONTEND is a child-ROM return to MAP0.  The cache/FAT
++         handoff above is retained, but normal title initialization continues.
++         Keep the arena selection where the completed/abandoned match left it. */
++      selected_map=resume_source_map;
+    }
+ 
+-   numplayers = 3;
+-   SetSlot(0,0);
+-   SetSlot(1,1);
+-   SetSlot(2,1);
+-   SetSlot(3,1);
++   if(resume!=MB_RESUME_FRONTEND){
++      numplayers = 3;
++      SetSlot(0,0);
++      SetSlot(1,1);
++      SetSlot(2,1);
++      SetSlot(3,1);
++   }
+ 
+    FadeIn(1,false);
+    //Intro();
+--- a/gui.h
++++ b/gui.h
+@@ -150,8 +150,26 @@
+    FadeIn(1,false);
+    for(;;) WaitVsync(1);
+ }
++
++/* Child map ROMs no longer carry the complete title/setup/map-select frontend.
++   Return to MAP0 with the validated cache/FAT state intact.  The target-map
++   high bit tells MAP0 to enter its frontend instead of immediately resuming a
++   match. */
++static void ReturnToBaseMenu(void){
++   u8 cache=(BootFsBundleAssetsReady()?MB_RESUME_CACHE_ASSETS:0);
++#ifdef MEGABOMBER_ADPCM
++   cache|=MbAdpcmCacheMask();
++#endif
++   BootFsResumeWrite((u8)(MB_RESUME_TARGET_FRONTEND|MAP),gameoptions,playerslots,
++                     playerteams,cpu_difficulty,cache);
++   if(BootFsBootBundle(0))
++      return; /* successful Bootloader5 chainload never returns */
++   BootFsResumeClear();
++   FatalLoadBaseRom();
++}
+ #endif
+ 
++#if MAP == 0
+ void MainMenu(){
+    u8 cursorpos = 0;
+ #if defined(MEGABOMBER_ADPCM) && MAP == 0
+@@ -595,6 +613,8 @@
+    }
+ }
+ 
++#endif /* MAP == 0 frontend */
++
+ void UzeNetMenu(){/*
+    unsigned char cursorpos = 0;
+ //   int pings[8];
+@@ -869,18 +889,21 @@
+ #endif
+          if(cursorpos){
+             StopSong();
+-            guistate=GMAINMENU;
+             gamestate=0;
+             /* Do not leave the live arena on screen while MENU audio/assets
+                are selected.  Once DDRC reaches black, BootFs can also shorten
+-               the raster with SetRenderingParameters() during any fallback
+-               SD transfer. */
++               the raster during any fallback SD transfer. */
+             FadeOut(1,true);
++#if MAP == 0
++            guistate=GMAINMENU;
+ #ifdef MEGABOMBER_ADPCM
+             MbAdpcmPrepareMenu();
+ #endif
+             StartSong(TITLE_SONG_OFFSET);
+             FadeIn(1,false);
++#else
++            ReturnToBaseMenu();
++#endif
+          }else{
+ #ifdef MEGABOMBER_ADPCM
+             /* StopSong() mutes the existing stream without destroying it.
+@@ -1053,9 +1076,13 @@
+          if(matchdone){
+             score = 0;
+             gamestate = 0;
++#if MAP == 0
+             guistate = GMAINMENU;
+             StartSong(TITLE_SONG_OFFSET);
+             FadeIn(2,false);
++#else
++            ReturnToBaseMenu();
++#endif
+          }
+          else{
+ #ifdef MEGABOMBER_ADPCM
+@@ -1082,20 +1109,30 @@
+ 
+ void Gui(){
+    while(guistate){
++#if MAP == 0
+    switch(guistate){
+    case 0:
+-   return;
++      return;
+    case GSETUPMENU:
+-   SetupMenu();
+-   return;
++      SetupMenu();
++      return;
+    case GMAPSELECTMENU:
+-   MapSelectMenu();
+-   return;
++      MapSelectMenu();
++      return;
+    case GVICTORYMENU:
+-   VictoryMenu();
+-   return;
++      VictoryMenu();
++      return;
+    default:
+-   MainMenu();
+-   };
++      MainMenu();
++      return;
++   }
++#else
++   if(guistate==GVICTORYMENU){
++      VictoryMenu();
++      return;
++   }
++   ReturnToBaseMenu();
++   return;
++#endif
+    }
+ }
+--- a/tools/validate_pass150_hard_spiram_gate.py
++++ b/tools/validate_pass150_hard_spiram_gate.py
+@@ -8,7 +8,7 @@
+ assert 'u8 BootFsSpiRamBanks(void);' in bfh
+ assert 'u8 BootFsSpiRamBanks(void)' in bfc and 'return spi_banks;' in bfc
+ assert 'if(spi_capacity<32U) FatalSpiRamRequirement(spi_capacity);' in eng
+-assert eng.index('if(spi_capacity<32U) FatalSpiRamRequirement(spi_capacity);') < eng.index('MbAdpcmInit(resume_adpcm_cache,resume);')
++assert eng.index('if(spi_capacity<32U) FatalSpiRamRequirement(spi_capacity);') < eng.index('MbAdpcmInit(resume_adpcm_cache,(u8)(resume==MB_RESUME_GAME));')
+ assert 'void FatalSpiRamRequirement(u8 detected_banks)' in gui
+ fn=gui.split('void FatalSpiRamRequirement(u8 detected_banks)',1)[1].split('void MainMenu()',1)[0]
+ assert 'SPI RAM INIT FAILED' in fn and 'NEED 2MB SPI RAM' in fn
+--- a/tools/validate_adpcm_release.py
++++ b/tools/validate_adpcm_release.py
+@@ -120,7 +120,7 @@
+ assert 'r[11]=spi_banks;' in bf and 'spi_banks=r[11];' in bf
+ assert 'MbAdpcmCacheMask()' in gui and 'resume_adpcm_cache' in eng
+ assert 'BootFsBundleAssetsReady()?MB_RESUME_CACHE_ASSETS:0' in gui and 'MbAdpcmCacheMask()' in gui
+-assert 'PreviewStreamInit();' in eng and 'MbAdpcmInit(resume_adpcm_cache,resume);' in eng
++assert 'PreviewStreamInit();' in eng and 'MbAdpcmInit(resume_adpcm_cache,(u8)(resume==MB_RESUME_GAME));' in eng
+ assert 'MB_RESUME_CACHE_ASSETS' in bh and 'resume_adpcm_cache=BootFsAdoptResumeCache(resume_adpcm_cache)' in eng
+ assert 'preserve_spiram' in bf and 'if(preserve_spiram)' in bf
+ assert 'SpiRamInitGetSize()' in bf and 'spi_banks=SpiRamInitGetSize();' in bf
+--- a/tools/validate_pass213_map0_frontend.py
++++ b/tools/validate_pass213_map0_frontend.py
+@@ -0,0 +1,36 @@
++#!/usr/bin/env python3
++from pathlib import Path
++
++root=Path(__file__).resolve().parents[1]
++bh=(root/'bootfs.h').read_text()
++b=(root/'bootfs.c').read_text()
++e=(root/'engine.h').read_text()
++g=(root/'gui.h').read_text()
++
++assert '#define MB_RESUME_TARGET_FRONTEND 0x80U' in bh
++assert '#define MB_RESUME_TARGET_MAP_MASK 0x7fU' in bh
++assert '#define MB_RESUME_GAME            1U' in bh
++assert '#define MB_RESUME_FRONTEND        2U' in bh
++assert '(!frontend && map!=expected_map)' in b
++assert '(frontend && expected_map!=0U)' in b
++assert '*source_map=map;' in b
++assert 'return (r[5]&MB_RESUME_TARGET_FRONTEND)?MB_RESUME_FRONTEND:MB_RESUME_GAME;' in b
++assert 'MbAdpcmInit(resume_adpcm_cache,(u8)(resume==MB_RESUME_GAME));' in e
++assert 'if(resume==MB_RESUME_GAME)' in e
++assert 'if(resume!=MB_RESUME_FRONTEND)' in e
++assert 'selected_map=resume_source_map;' in e
++
++# MAP0 owns the complete frontend; child maps keep only gameplay/pause/results
++# and chainload back to MAP0 on frontend transitions.
++front_start=g.index('#if MAP == 0\nvoid MainMenu(){')
++front_end=g.index('#endif /* MAP == 0 frontend */')
++for sym in ('void MainMenu(){','void SetupMenu(){','void MapSelectMenu(){'):
++    assert front_start <= g.index(sym) < front_end
++assert 'static void ReturnToBaseMenu(void)' in g
++assert 'BootFsResumeWrite((u8)(MB_RESUME_TARGET_FRONTEND|MAP),gameoptions,playerslots,' in g
++assert 'if(BootFsBootBundle(0))' in g
++assert g.count('ReturnToBaseMenu();') >= 3  # pause quit, match complete, child GUI fallback
++assert '#if MAP == 0\n            guistate=GMAINMENU;' in g
++assert '#if MAP == 0\n            guistate = GMAINMENU;' in g
++
++print('PASS pass213: MAP0 owns title/setup/map-select; child quit/match-end returns through cache-preserving frontend handoff')
+--- a/PASS213_MAP0_FRONTEND_ROM_SPLIT.txt
++++ b/PASS213_MAP0_FRONTEND_ROM_SPLIT.txt
+@@ -0,0 +1,119 @@
++MegaBomber PASS 213 - MAP0 frontend / child-ROM split
++=====================================================
++
++Base
++----
++PASS 212 ROM compaction.
++
++Goal
++----
++Recover a larger amount of flash from MAP1..21, especially MAP2, without
++removing gameplay, changing AI state/RAM use, changing ADPCM quality/settings,
++or disturbing the persistent SPI-RAM cache.
++
++PASS 213 changes
++----------------
++
++1. MAP0 is now the sole full frontend ROM
++   - MainMenu(), SetupMenu(), MapSelectPregameJingle(), MapSelectLoad(), and
++     MapSelectMenu() are compiled only when MAP == 0.
++   - Child map ROMs retain gameplay, pause, VictoryMenu(), minimal failure UI,
++     and the existing chainloader/cache handoff.
++   - This removes roughly half of gui.h's preprocessed child source:
++       PASS 212 MAP2: 589 lines / 15,709 bytes preprocessed text
++       PASS 213 MAP2: 291 lines /  7,657 bytes preprocessed text
++     This is source-level evidence only; AVR flash bytes still require avr-gcc.
++
++2. Cache-preserving child -> MAP0 frontend return
++   - Added MB_RESUME_TARGET_FRONTEND in the existing resume target byte.
++   - Normal MAP0 -> child handoffs still enter gameplay immediately.
++   - A child -> MAP0 frontend handoff validates/adopts the same common asset,
++     MENU/GAME ADPCM and FAT-state cache, but MAP0 continues to its title
++     instead of entering STARTMATCH.
++   - No resume-mailbox size increase and no new persistent SRAM.
++
++3. Preserve the previously selected arena
++   - On a frontend return, the low seven bits of the resume target byte carry
++     the source child MAP number.
++   - MAP0 restores selected_map from that value, so returning from MAP2 and
++     entering setup/map select again still starts from MAP2 instead of map 0.
++   - Normal gameplay handoffs continue to validate the destination map exactly.
++
++4. Child quit path
++   - QUIT from InGameMenu() fades to black and chainloads MAP0.
++   - MAP0 reuses the resident cache and displays the normal title/menu.
++   - If the chainload fails, the child falls back to the existing LOAD BASE ROM
++     fatal screen rather than trying to carry the full frontend.
++
++5. Child completed-match path
++   - When the match is finished, a child result screen now returns to MAP0
++     instead of locally entering MainMenu().
++   - Round-to-round play on the same map is unchanged; only match completion
++     returns to MAP0.
++
++6. ADPCM startup semantics
++   - MbAdpcmInit() now receives true only for MB_RESUME_GAME.
++   - MB_RESUME_FRONTEND therefore activates the MENU set on MAP0 rather than
++     incorrectly treating a frontend return as a gameplay resume.
++
++RAM / stack
++-----------
++No new persistent SRAM.
++The existing 59-byte AI state and 44-byte UART allocation are unchanged.
++EngineInit() uses one additional temporary stack byte (resume_source_map) only
++while startup is running.
++
++Validation
++----------
++PASS on:
++- pass213 MAP0/frontend split and child return semantics
++- pass212 ROM compaction and exhaustive speed-ladder equivalence
++- v7 direct cache handoff / independent cache-region validation
++- hard 2 MiB SPI-RAM gate
++- MAP0-only loader / child attach model
++- persistent complete cache sizing
++- ADPCM release and voice wiring
++- fixed-budget AI / temporal danger / safe WAIT
++- carry/throw and moving-bomb alignment
++- MAP2 igloo geometry
++- CLANK CLANK
++- NONSTOP / SWIRLY CANDY
++- DECKED OUT
++- pass210 result/title RAM recovery
++
++AVR measurement required
++------------------------
++This environment still has no avr-gcc, so exact flash size is intentionally not
++guessed.  MAP2 remains the measurement target:
++
++  cd MegaBomber/default
++  make clean-build
++  make STACK_DIAG=1 ADPCM=1 ADPCM4=1 MAP=2 single
++  avr-nm -S --size-sort MegaBomber.elf | tail -n 80
++
++PASS 210/211 baseline before the PASS 212/213 work:
++  Program: 59890 / 61440 bytes
++  Data:     3771 / 4096 bytes
++  free:     1550 bytes
++
++Also build MAP0 because the complete frontend remains there:
++
++  make clean-build
++  make STACK_DIAG=1 ADPCM=1 ADPCM4=1 MAP=0 single
++
++Runtime checks
++--------------
++1. Boot MAP0 -> LOCAL -> setup -> select MAP2 -> start.
++2. Pause MAP2 -> QUIT.  It should fade/chainload to the MAP0 title.
++3. Re-enter LOCAL/setup/map select.  Selection should still be MAP2.
++4. Finish a non-final round on MAP2.  It must start the next round locally,
++   without chainloading MAP0.
++5. Finish the match on MAP2.  After the result screen, it should return to the
++   MAP0 title.
++6. Verify title/menu audio after both return paths in 2-bit and 4-bit builds.
++
++Next step
++---------
++Measure MAP2 and MAP0.  If more common flash is still needed, the next pass can
++make additional frontend-only code/data explicitly MAP0-only.  UzeNet itself
++should also be kept MAP0-only so its code does not re-inflate every child ROM.

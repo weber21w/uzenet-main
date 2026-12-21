@@ -1,0 +1,25 @@
+diff --git a/gfx.cpp b/gfx.cpp
+index 98f9941..51ad340 100644
+--- a/gfx.cpp
++++ b/gfx.cpp
+@@ -154,6 +154,8 @@ void S9xBuildDirectColourMaps (void)
+ 
+ void S9xStartScreenRefresh (void)
+ {
++    extern void sfa_capture_begin_cpp();
++    sfa_capture_begin_cpp();
+ 	if (GFX.DoInterlace)
+ 		GFX.DoInterlace--;
+ 
+diff --git a/cpuexec.cpp b/cpuexec.cpp
+--- a/cpuexec.cpp
++++ b/cpuexec.cpp
+@@ -137,6 +137,8 @@ void S9xMainLoop (void)
+ 		}
+ 
+ 		uint8				Op;
++        extern void sfa_instruction_cpp();
++        sfa_instruction_cpp();
+ 		struct	SOpcodes	*Opcodes;
+ 
+ 		if (CPU.PCBase)

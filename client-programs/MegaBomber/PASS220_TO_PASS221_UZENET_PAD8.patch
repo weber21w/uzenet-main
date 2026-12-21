@@ -1,0 +1,138 @@
+--- a/MegaBomber/uzenet.h
++++ b/MegaBomber/uzenet.h
+@@ -34,7 +34,7 @@
+ u8 uzenet_slot;
+ u8 uzenet_rsvp;
+ u8 uzenet_seed;
+-u16 uzenet_frame_pad[2];
++u8 uzenet_frame_pad[2];
+ 
+ #if UART
+ static void UnFlushRx(void){ while(UartUnreadCount()) (void)UartReadChar(); }
+@@ -108,32 +108,44 @@
+    return UnWaitByte(UN_EVT_GAME_GO,1800);
+ }
+ 
+-/* One 3-byte sample per display frame. Room pairs the ordered samples from the
+-   two authenticated seats and returns one 5-byte deterministic simulation frame.
+-   The UART's existing 32-byte RX ring is the jitter buffer: no gameplay FIFO is
+-   allocated in AVR SRAM. */
++/* MegaBomber uses only D-pad, A, B, X and START in gameplay.  SNES maps
++   D-pad/B/START into the low byte already; remap A/X from bits 8/9 into the
++   otherwise-unused wire bits 1/2.  This makes the network pad exactly one byte
++   while preserving every control the game actually consumes. */
++static inline u8 UzeNetPackPad(u16 p){
++   return (u8)(((u8)p & 0xf9U) | ((u8)(p>>7) & 0x06U));
++}
++static inline u16 UzeNetUnpackPad(u8 p){
++   return (u16)((u16)(p & 0xf9U) | ((u16)(p & 0x06U)<<7));
++}
++
++/* One 2-byte command/sample per display frame. Room pairs the ordered one-byte
++   samples and returns a 3-byte deterministic simulation frame.  There is no
++   AVR gameplay FIFO: only the current two-byte pair and two bytes of parser
++   state live in SRAM.  The kernel UART ring is transport ingress only and is
++   drained immediately.  If a future latency/jitter queue is added, it belongs
++   in SPI RAM rather than AVR SRAM. */
+ bool UzeNetFrameStep(void){
+    static u8 rx_state;
+-   static u8 rx_pos;
+-   static u8 rx[4];
++   static u8 rx_p0;
+    if(!uzenet_active) return true;
+ 
+    ReadControllers();
+-   { u16 p=ReadJoypad(0); UnPut(UN_CMD_FRAME_INPUT); UnPut((u8)(p>>8)); UnPut((u8)p); }
++   UnPut(UN_CMD_FRAME_INPUT);
++   UnPut(UzeNetPackPad(ReadJoypad(0)));
+ 
+    while(UartUnreadCount()){
+       u8 b=UartReadChar();
+       if(!rx_state){
+-         if(b==UN_EVT_FRAME_PAIR){ rx_state=1; rx_pos=0; }
++         if(b==UN_EVT_FRAME_PAIR) rx_state=1;
+          else if(b==UN_EVT_ROOM_LEFT || b==UN_EVT_ROOM_RETURN){ uzenet_active=0; return false; }
++      }else if(rx_state==1){
++         rx_p0=b; rx_state=2;
+       }else{
+-         rx[rx_pos++]=b;
+-         if(rx_pos==4){
+-            uzenet_frame_pad[0]=(u16)((u16)rx[0]<<8)|rx[1];
+-            uzenet_frame_pad[1]=(u16)((u16)rx[2]<<8)|rx[3];
+-            rx_state=0; rx_pos=0;
+-            return true;
+-         }
++         uzenet_frame_pad[0]=rx_p0;
++         uzenet_frame_pad[1]=b;
++         rx_state=0;
++         return true;
+       }
+    }
+    return false;
+--- a/MegaBomber/input.h
++++ b/MegaBomber/input.h
+@@ -47,8 +47,8 @@
+       /* Room already paired this deterministic frame. Physical P1 was sampled
+          by UzeNetFrameStep(); players 0/1 receive the identical network pads
+          on both consoles. */
+-      padstate[0]=uzenet_frame_pad[0];
+-      padstate[1]=uzenet_frame_pad[1];
++      padstate[0]=UzeNetUnpackPad(uzenet_frame_pad[0]);
++      padstate[1]=UzeNetUnpackPad(uzenet_frame_pad[1]);
+    }else{
+       ReadControllers();
+       for(u8 i=0;i<numplayers;i++)
+--- a/MegaBomber/tools/validate_pass220_lean_uzenet.py
++++ b/MegaBomber/tools/validate_pass220_lean_uzenet.py
+@@ -4,10 +4,11 @@
+ assert "UN_ROM0 'M'" in u and "UN_ROM7 'R'" in u
+ assert '#define UN_CMD_MATCH_READY_EX    0x28' in u
+ assert '#define UN_EVT_FRAME_PAIR        0x45' in u
+-assert 'u16 uzenet_frame_pad[2];' in u
++assert ('u16 uzenet_frame_pad[2];' in u) or ('u8 uzenet_frame_pad[2];' in u)
+ assert 'UnPut(UN_CMD_FRAME_INPUT)' in u and 'ReadJoypad(0)' in u
+ assert 'if(uzenet_active && !guistate && gamestate' in m
+-assert 'padstate[0]=uzenet_frame_pad[0]' in i and 'padstate[1]=uzenet_frame_pad[1]' in i
++assert ('padstate[0]=uzenet_frame_pad[0]' in i or 'padstate[0]=UzeNetUnpackPad(uzenet_frame_pad[0])' in i)
++assert ('padstate[1]=uzenet_frame_pad[1]' in i or 'padstate[1]=UzeNetUnpackPad(uzenet_frame_pad[1])' in i)
+ assert '!uzenet_active && padstate[0] & BTN_START' in i
+ assert '#define MB_RESUME_LEN  33U' in b and '#define MB_RESUME_ADDR 0xFFDDU' in b
+ assert 'r[13]=net_active?1U:0U;' in b and 'BootFsCacheProbes(&r[16])' in b
+--- /dev/null
++++ b/MegaBomber/tools/validate_pass221_uzenet_pad8.py
+@@ -0,0 +1,20 @@
++from pathlib import Path
++r=Path(__file__).resolve().parents[1]
++u=(r/'uzenet.h').read_text(); i=(r/'input.h').read_text()
++assert 'u8 uzenet_frame_pad[2];' in u
++assert 'static inline u8 UzeNetPackPad(u16 p)' in u
++assert 'static inline u16 UzeNetUnpackPad(u8 p)' in u
++assert '((u8)p & 0xf9U)' in u and '((u8)(p>>7) & 0x06U)' in u
++assert 'UnPut(UzeNetPackPad(ReadJoypad(0)))' in u
++assert 'static u8 rx_p0;' in u and 'static u8 rx_pos' not in u and 'static u8 rx[4]' not in u
++assert 'padstate[0]=UzeNetUnpackPad(uzenet_frame_pad[0])' in i
++assert 'padstate[1]=UzeNetUnpackPad(uzenet_frame_pad[1])' in i
++# Exhaustively prove pack/unpack preserves the only online controls MegaBomber consumes.
++BTN_B=0x001; BTN_START=0x008; BTN_UP=0x010; BTN_DOWN=0x020
++BTN_LEFT=0x040; BTN_RIGHT=0x080; BTN_A=0x100; BTN_X=0x200
++MASK=BTN_B|BTN_START|BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT|BTN_A|BTN_X
++def pack(p): return (p & 0xf9) | ((p>>7)&0x06)
++def unpack(p): return (p&0xf9) | ((p&0x06)<<7)
++for p in range(0x1000):
++    assert unpack(pack(p)) == (p&MASK)
++print('pass221 UzeNet 8-bit pad validation: PASS')
+--- /dev/null
++++ b/MegaBomber/PASS221_UZENET_8BIT_INPUT.txt
+@@ -0,0 +1,12 @@
++MegaBomber pass 221 - 8-bit UzeNet input transport
++
++- Network joypad state is now one byte instead of 16 bits.
++- Wire bits preserve B, START and D-pad in their native SNES low-byte positions.
++- A and X are remapped from SNES bits 8/9 into wire bits 1/2 (the Y/SELECT positions, unused by MegaBomber online gameplay).
++- The packed byte therefore carries every input MegaBomber currently consumes online: U/D/L/R, A, B, X, START.
++- FRAME_INPUT shrinks from 3 bytes to 2 bytes total (command + pad): 120 bytes/sec at 60 Hz.
++- FRAME_PAIR shrinks from 5 bytes to 3 bytes total (event + P1 + P2): 180 bytes/sec at 60 Hz per client.
++- uzenet_frame_pad[] shrinks from 4 SRAM bytes to 2. The receive parser shrinks from state+pos+4-byte array to state+one-byte P1 staging.
++- No gameplay/jitter FIFO is allocated in AVR SRAM. The kernel UART ring is only transport ingress and is drained immediately.
++- If a future client-side latency/jitter queue is required, it must be backed by SPI RAM; only queue indices/current-frame state should remain in AVR SRAM.
++- Room still owns the larger input FIFO, now as uint8_t entries instead of uint16_t entries.

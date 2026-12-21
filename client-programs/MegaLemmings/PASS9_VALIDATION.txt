@@ -1,0 +1,35 @@
+MegaLemmings Pass 9 validation
+========================
+
+Pack / importer
+- scanned 874 supplied single-player/tutorial Lix source levels
+- curated policy retained 13 and rejected 861 with manifest reasons
+- fixed Lix unlimited-skill (-1) handling: unlimited classic -> 99;
+  unlimited non-classic -> unsupported
+- old Cubers tutorial is now rejected for Cuber skill, hazard, multiple hatches,
+  and population reduction; Jumpers is rejected for unlimited Jumper
+- UZLP format v3 stores row-major 4bpp visual artwork + column solid + column steel
+- pack verifier fully decoded all 39 compressed streams: PASS
+- generated dependency size: 118,173 bytes
+
+Runtime / SRAM
+- selector preview aliases the lemming array through GameWork union
+- 96-byte Pass-8 standalone preview allocation removed
+- unused adaptation/color fields removed from runtime LevelMeta
+- metadata read scratch c[] reduced from 14 to 7 bytes
+- 4bpp visual stream decompresses directly to SPI RAM
+
+Host functional checks
+- strict -Wall -Wextra -Werror build: PASS
+- 13 curated metadata entries: PASS
+- 4bpp source-color diversity: PASS (Bashers uses >= 8 palette indices)
+- 4bpp-derived selector preview: PASS
+- hidden selector cursor and menu flow: PASS
+- limited skill consumption: PASS
+- steel immunity and live visual/collision mutation: PASS
+- camera clamp, HUD, RMB skill cycling: PASS
+- every curated level fully loads and renders a viewport: PASS
+
+Not available here
+- final avr-gcc link against the user's Uzebox kernel
+- CUzeBox/hardware timing and SD/SPI-RAM testing

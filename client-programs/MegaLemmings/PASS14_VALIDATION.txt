@@ -1,0 +1,33 @@
+MegaLemmings Pass 14 validation
+========================
+
+Implemented
+-----------
+- Four-frame hatch opening overlay plus pulsing hatch lamp.
+- Four-phase rising exit portal overlay.
+- Permanent hazard artwork palette animation masked by actual Lix trigger coverage.
+- UZLP v7 fifth stream: row-major 512x192 1bpp hazard animation mask.
+- Mask occupies SPI bank 0 0xD000..0xFFFF (12 KiB), previously unused.
+- Existing column-major 2bpp hazard physics map remains unchanged.
+- No new hazard viewport SRAM buffer; World reuses its existing 64-byte load/transfer chunk.
+- One byte of persistent game state added for the display animation clock.
+
+Host validation
+---------------
+- UZLP v7 verifier: 25 curated levels, five streams each, exact decoded sizes.
+- Row-major hazard occupancy agrees with the 2bpp physics map at checked coordinates.
+- All 25 levels load with visual/solid/steel/hazard/hazard-animation streams.
+- Water/fire hazard physics regressions still pass.
+- Masked hazard artwork changes color on animated phases.
+- Hatch rendering differs between closed and open phases.
+- Exit rendering differs between portal phases.
+- Pass 13 armed-Basher, EEPROM progress, permanent cursor, joypad cursor emulation,
+  release-rate, fast-forward, multi-hatch/exit, ploder, terrain and HUD tests pass.
+
+Production-side checks
+----------------------
+- Modified C parses as GNU99 with strict -Wall -Wextra -Werror against AVR/Uzebox
+  compatibility stubs.
+- Python pack/verification tools py_compile successfully.
+- Final avr-gcc link, size report, CUzeBox run, and hardware timing remain to be run
+  in the user's Uzebox tree because avr-gcc is unavailable in this environment.

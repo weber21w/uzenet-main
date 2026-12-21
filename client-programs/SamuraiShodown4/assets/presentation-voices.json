@@ -1,0 +1,22 @@
+{
+  "sakura": {
+    "intro": [
+      {
+        "tick": 21,
+        "event": 10,
+        "original_pose": 23,
+        "note": "Original intro CPU command 0x1C at the terminal tick of pose 23; uses verified PL0D.PAC_00005.wav"
+      }
+    ]
+  },
+  "adon": {
+    "intro": [
+      {
+        "tick": 62,
+        "event": 10,
+        "original_pose": 29,
+        "note": "Original intro command 0x18 at entry to pose 29; PL05.PAC_00006.wav confirmed against Ryu and Ken controls"
+      }
+    ]
+  }
+}

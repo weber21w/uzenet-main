@@ -1,0 +1,25 @@
+MegaBomber pass 54 - Sand Man opacity/path + powerup stability
+=============================================================
+
+Powerups
+- Removed the global render-only powerup blinking system. It temporarily rewrote live
+  gameplay metatiles around VSYNC and had already proven unsafe on MAP0; the same
+  corruption was now visible on multiple maps.
+- Powerups remain resident until collected/destroyed. This also removes the blink cache
+  SRAM and associated code.
+
+Sand Man rendering
+- MAP4 now explicitly declares no SPECIAL_FOREGROUND range. Sand Man is a fully opaque
+  mapped background overlay only.
+- Mode3's opaque-occlusion test is now controlled by SPECIAL_OCCLUSION_START rather than
+  being incorrectly conditional on the existence of foreground-mask tiles.
+- MAP5-7 no-special ranges use explicit 255/254 sentinels as well.
+
+Sand Man movement
+- Before leaving center, Sand Man checks the full two-8x8-tile sweep of each candidate
+  direction for soft-block tile fragments.
+- The random direction is selected only from directions whose sweep contains no soft
+  blocks. Permanent arena walls do not reject a direction; this matches the requested
+  rule that soft blocks must be cleared before Sand Man can move there.
+- If every direction is still blocked, Sand Man stays centered and begins another idle /
+  warning cycle instead of moving through a block.

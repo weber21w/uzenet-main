@@ -1,0 +1,18 @@
+{
+  "description": "Quieter title drums, sharper title note attacks, and naturally decaying menu instruments.",
+  "title_percussion_percent": 65,
+  "tonal_velocity_percent": {"TITLE":120,"SETUP":125},
+  "setup_percussion_percent": 80,
+  "program_velocity_percent": {"SETUP":{"28":108}},
+  "setup_program_map": {"27": 55},
+  "setup_gap_repeat": {
+    "channel": 4, "patch": 61, "delay_frames": 18,
+    "velocity_percent": 40, "duration_frames": 24, "minimum_frames": 9
+  },
+  "patches": {
+    "35": [0, [[0, "PC_WAVE", 21], [0, "PC_ENV_VOL", 224], [0, "PC_ENV_SPEED", -10], [6, "PC_ENV_SPEED", -4], [28, "PC_ENV_SPEED", -6]], 44],
+    "36": [0, [[0, "PC_WAVE", 22], [0, "PC_ENV_VOL", 232], [0, "PC_ENV_SPEED", -18], [4, "PC_ENV_SPEED", -7], [20, "PC_ENV_SPEED", -4]], 36],
+    "37": [0, [[0, "PC_WAVE", 23], [0, "PC_ENV_VOL", 232], [0, "PC_ENV_SPEED", -14], [5, "PC_ENV_SPEED", -4], [24, "PC_ENV_SPEED", -1], [70, "PC_ENV_SPEED", -2]], 96],
+    "38": [0, [[0, "PC_WAVE", 24], [0, "PC_ENV_VOL", 224], [0, "PC_ENV_SPEED", -14], [5, "PC_ENV_SPEED", -4], [22, "PC_ENV_SPEED", -2], [48, "PC_ENV_SPEED", -3]], 64]
+  }
+}

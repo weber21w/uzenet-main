@@ -1,0 +1,15 @@
+PASS 339 - MAXIMUM SOFTBLOCK TEMPLATE + INLINE AUDIT
+
+Level construction now has one explicit ordering rule: GameMaps[] is the maximum
+15x11 softblock template; deterministic gimmick and safety carve-outs happen first;
+then one shared random-opening pass removes RANDOM_OPENINGS ordinary softblocks.
+
+Most maps use 24 openings. MANIC MINECART uses 16, HIDE SEEK BOOM now uses 16,
+RING OF FIRE now uses 12, and DECKED OUT uses zero because that stage deliberately
+contains no softblocks. Trapdoor and Ancient Castle guaranteed-egress carving was
+moved before the random pass so there is no second post-random placement algorithm.
+
+For ROM pressure, BotStep() is now explicitly outlined: it has many source call sites
+and does not need to be duplicated by inline expansion. MAP4's large minecart helpers
+also no longer use always_inline; -Os/LTO is free to choose the smaller representation.
+No cart track or music content was removed.

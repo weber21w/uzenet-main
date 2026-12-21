@@ -1,0 +1,12 @@
+MegaBomber pass 92 - Strange Loop full-edge portals
+
+Changes
+- Added three portals on the top edge and three on the bottom edge of MAP12,
+  bringing the total to twelve edge portals.
+- Cleared the cell immediately inside every portal so a soft block cannot spawn
+  in front of a portal and trap an arriving player.
+- Updated preview12 to reflect the extra top/bottom portal openings.
+
+Validation
+- tools/validate_map12_strange_loop.py passes.
+- Final AVR compile/link was not run here because avr-gcc is unavailable.

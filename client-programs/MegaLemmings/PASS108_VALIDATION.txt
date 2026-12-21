@@ -1,0 +1,97 @@
+MegaLemmings Pass 108: temporary seven-line skill description
+
+ROM: default/MEGALEMM.uze
+SHA256: 4f85a6c83e2e5a296cf43642eec4d2f42a8f20c955210a08614a97a8c67b84c0
+Application flash: 61,268 / 61,440 bytes; 172 free.
+Static SRAM including network storage: 3,887 / 4,096 bytes, unchanged.
+SPI RAM allocation unchanged; still fits 128 KiB.
+
+The large icon/card is replaced by a text-only strip spanning the top seven
+logical gameplay scanlines, directly beneath the HUD. Five-row text sits between
+one-row top/bottom padding on black, alternating white/yellow every eight fields.
+Descriptions explain all fourteen skills, including CLIMB VERTICAL WALLS,
+BLOCK AND TURN WALKERS, DIG DIAGONALLY DOWN and BUILD A FLAT BRIDGE. All fit
+within the 96-pixel width. There are no large icon sprites or bottom-corner card.
+
+B/right-click replaces the previous description immediately and resets its
+120-actual-field timeout (about two seconds at 60 Hz). After expiry, the next
+normal world redraw restores those rows. Skipped/large field intervals saturate
+the existing local timer at zero. There is no extra SRAM/SPI RAM or network
+command/state. The HUD itself and all gameplay geometry remain unchanged.
+
+RATE, connection WAIT and 4X notices move below the description while it is
+visible, returning to their original row after timeout. Menu/result backdrop
+draws do not show the strip. The obsolete large-glyph assembly worker, build
+rule and its feature-specific verifier are removed; Pass 107 proofs remain
+archived with that ROM. Longer descriptions increase flash by 212 bytes versus
+Pass 107. Game_Draw retains its four-byte local frame and saved-register set.
+
+PASS forced AVR GCC 7.3 build.
+PASS 56 direct host description renders: fourteen skills, both cursor positions
+and both flash phases. Text bounds, exact seven-row footprint, no changes to
+the complete 128 KiB SPI image, actors, render records, metadata or tick state.
+Immediate skill replacement, expiry/retrigger, world restoration and RATE,
+4X and cable-WAIT coexistence checks pass.
+Log: default/skill-strip-validation/notice-test.log
+
+PASS rebuilt host gameplay unit suite.
+Log: default/skill-strip-validation/gameplay-unit-tests.log
+
+PASS 28 actual-AVR full draws: every skill at both phases, real SPI and scanline
+interrupts. Full 128 KiB world image unchanged; published HUD remains immutable.
+All descriptions contain only the intended flash color/black within seven
+rows, and HUD icons, selection, counts and sentinel remain correct. Four extra
+native draws check shifted RATE/4X status and exact restoration after expiry.
+Observed draw-only stack margin minimum: 88 bytes; not an online/all-path bound.
+Report: default/skill-strip-validation/hud-game.json
+
+PASS visual review of all descriptions and both phases from actual AVR
+framebuffers, combined with captured HUD tilemaps and palette. Presentation
+approximates physical pixel aspect; these are not real-TV photographs.
+Images: default/skill-strip-validation/skill-strip-preview.png
+        default/skill-strip-validation/skill-strip-flash.png
+        default/skill-strip-validation/all-skill-descriptions.png
+Report: default/skill-strip-validation/visual.json
+
+PASS 594,863 linked elapsed-field cases: preview age and local notice expiry,
+only those bytes written, ABI preserved, dispatcher stack-free/main frameless.
+Report: default/skill-strip-validation/age.json
+PASS 459 focused visual-prediction cases and lifecycle assertions.
+Log: default/skill-strip-validation/preview-test.log
+PASS 57 linked SPI cadence cases: >=18 OUT-to-OUT, >=17 OUT-to-IN clocks.
+Report: default/skill-strip-validation/spi-cadence.json
+
+Publication checkpoint on this exact ROM
+PASS 25,600 linked UART receive cases: 88-clock body, 91-clock RCALL slot.
+Report: default/skill-strip-validation/scanout-results.json
+PASS paired actual AVR games against the shared real ESP endpoint cores:
+347 matched ticks / 3,178 fields, natural results and successful session close.
+Both players exercised immutable visual prediction. Slow loading, dropped
+reply, escaped burst, blocker/builder/miner actions, rate and camera changes
+pass with equal canonical state/terrain and no UART overruns. Observed gameplay
+stack margins 45/47 bytes; startup/loading minimum 29 bytes. These observations
+cover exercised paths, not an exhaustive hardware bound.
+Report: default/skill-strip-validation/network-results.json
+Log: default/skill-strip-validation/full-match.log
+PASS separate 100-tick disconnect run: peer failure detected on both consoles,
+error/result UI retained and both sessions closed back to title.
+Report: default/skill-strip-validation/disconnect-results.json
+Log: default/skill-strip-validation/disconnect.log
+
+Broad world-model checks last ran at Pass 105. Physical ESP, public Room and
+real-TV readability remain untested.
+
+Published to uzenet.us as development build 2 (2026-10-30), catalog entry 30,
+Room ROM ID MEGALEM1. Previous build 1 / Pass 90 remains in release history;
+the catalog update used the existing AccountStore audit/history transaction
+and a server-side database backup. The old stored ROM was not overwritten.
+The ROM has no UZROMID1 marker (legacy format), which the service validator
+accepts; the catalog release number is 2. Match compatibility remains the
+source/dependency-derived checksum already embedded in the game.
+Public download: https://uzenet.us/api/roms/30/download
+Fetched the public endpoint after publication: all 8,036,878 bytes and SHA256
+exactly match the validated local ROM and complete embedded DAT pack.
+Manifest, server receipt and HTTP download proof:
+  default/publication-20261030-build2/manifest.json
+  default/publication-20261030-build2/publication.json
+  default/publication-20261030-build2/download-verification.json

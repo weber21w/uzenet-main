@@ -1,0 +1,25 @@
+MegaBomber pass112 - Mode 3 / scanline ADPCM register ownership + bundle identity
+
+Root cause found after MBXMAP*.UZE still failed at runtime:
+- MegaBomber Mode 3 stores its active tile-table pointer in GPIOR1:GPIOR2.
+- The Tower-derived scanline mixer had been using GPIOR1 as the SFX packed-byte
+  latch and GPIOR2 as its scheduler epoch.
+- Every audio scanline therefore corrupted the renderer's tile-table address.
+
+Fix:
+- GPIOR1/GPIOR2 remain exclusively owned by Mode 3.
+- GPIOR0 is the scanline mixer epoch/phase register.
+- Because MegaBomber EX already builds with NO_EEPROM=1, EEARL and EEARH are
+  repurposed as one-cycle music/SFX packed-byte latches.  They have the same
+  IN/OUT timing as the former GPIOR latches, so the 224-cycle mixer timing and
+  HSync edge are unchanged.
+- The mixer now hard-errors at assembly time if NO_EEPROM is not defined.
+
+Release identity hardening:
+- bundle targets delete the previous output before rebuilding it;
+- verify_bundle_identity.py proves MGABMBEX.UZE's executable bytes/CRC are
+  exactly MBXMAP0.UZE's executable bytes/CRC after packrom's header repatch;
+- MAP1..14 records in the appended dependency must byte-match MBXMAP1..14.UZE;
+- the same exact-identity check is also applied to the MIDI release.
+
+No PCM frame buffer was reintroduced. RAM_TILES_COUNT remains 36.

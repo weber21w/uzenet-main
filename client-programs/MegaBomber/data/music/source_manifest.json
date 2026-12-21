@@ -1,0 +1,123 @@
+[
+  {
+    "file": "prebattle.flac",
+    "source_name": "04 Pre-Battle Preparations.flac",
+    "title": "Pre-Battle Preparations",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 99.984,
+    "size_bytes": 5705771,
+    "sha256": "ec9906607cd4f90c133d4d5990525a4c2b5bbf576c62d4e2a9308b05029b351a"
+  },
+  {
+    "file": "ready.flac",
+    "source_name": "05 Ready for Battle.flac",
+    "title": "Ready for Battle",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 6.896,
+    "size_bytes": 318486,
+    "sha256": "a878d06c118f5f6cf9ca0039da60d5ab4196a9efa7f0865dc1f330669785d46c"
+  },
+  {
+    "file": "battle0.flac",
+    "source_name": "06 Bombing Melee.flac",
+    "title": "Bombing Melee",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 162.976,
+    "size_bytes": 14326747,
+    "sha256": "0c16d127a2e3d1daba4895886a352a072d551b95a1d1c5a58312013b24ccbf14"
+  },
+  {
+    "file": "battle0-critical.flac",
+    "source_name": "07 Bombing Melee (Critical).flac",
+    "title": "Bombing Melee (Critical)",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 136.0,
+    "size_bytes": 11968503,
+    "sha256": "694f940cb4fce6eab4ea63e8f5d1dd6cca7ff3d197db50b4b5e588034d0aeadc"
+  },
+  {
+    "file": "battle1.flac",
+    "source_name": "08 Extreme Chaos.flac",
+    "title": "Extreme Chaos",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 130.976,
+    "size_bytes": 11154168,
+    "sha256": "61ecc10581d2d523722db0d15455289b1d3d970afa74db7bce907b4af64ece22"
+  },
+  {
+    "file": "battle1-critical.flac",
+    "source_name": "09 Extreme Chaos (Critical).flac",
+    "title": "Extreme Chaos (Critical)",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 116.976,
+    "size_bytes": 9959371,
+    "sha256": "0d051950689a84eb467b07316f86b3bc764aed79993b57a70f2599d8f1b46b5d"
+  },
+  {
+    "file": "draw.flac",
+    "source_name": "10 Bad Luck.flac",
+    "title": "Bad Luck",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 6.672,
+    "size_bytes": 308268,
+    "sha256": "fff58f067216cb9e14e6544e08abb75aa2491ac72a35c076c645817bea87e5a4"
+  },
+  {
+    "file": "trophy.flac",
+    "source_name": "11 Trophy.flac",
+    "title": "Trophy",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 5.76,
+    "size_bytes": 279391,
+    "sha256": "c4f1843b3d35689cd4a49f14b09a201bc2d9f407ccce9e3c9658537f9e553f89"
+  },
+  {
+    "file": "getready.flac",
+    "source_name": "17 Get Ready!.flac",
+    "title": "Get Ready!",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 5.856,
+    "size_bytes": 275123,
+    "sha256": "0f7a9f495cda0b26ac4ff9540d2b49f6f3cae086f61196ea58f85a76f1f96090"
+  },
+  {
+    "file": "blownup.flac",
+    "source_name": "39 Blown Up!.flac",
+    "title": "Blown Up!",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 6.016,
+    "size_bytes": 291389,
+    "sha256": "010f697a21c26845472730ddc3faafbbbf0f6e27fd0bc741f03782462d57788a"
+  },
+  {
+    "file": "pause.flac",
+    "source_name": "45 Pause.flac",
+    "title": "Pause",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "duration_seconds": 3.856,
+    "size_bytes": 130337,
+    "sha256": "eb413eee9cf093e50b9474dc295d7c794af6b4c39995165d231b53b078a1f3b3"
+  },
+  {
+    "file": "winner.flac",
+    "source_name": "10b The Winner!.mp3",
+    "title": "The Winner! (match loop)",
+    "sample_rate_hz": 44100,
+    "channels": 1,
+    "duration_seconds": 21.55,
+    "size_bytes": 945500,
+    "sha256": "534d43c86fd6a01967ec9baa5189af175acb5dfa2d6d57fe81d7470ccf2c0815",
+    "derived": "Pass295: retained pre-fade music and applied 100 ms cyclic crossfade for looping"
+  }
+]

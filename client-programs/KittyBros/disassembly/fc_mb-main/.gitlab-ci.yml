@@ -1,0 +1,227 @@
+variables:
+  CKSUM_BASE_ZERO: 1643855687
+  CKSUM_BASE_9P_ZERO: 3368003a
+  CKSUM_PAL_ZERO: 152825761
+  CKSUM_PAL_9P_ZERO: 284dcfad
+  CKSUM_PR_SIDEA_ZERO: 1859457848
+  CKSUM_PR_SIDEA_9P_ZERO: 8b38fe90
+  CKSUM_OIWAI_1_ZERO: 729346249
+  CKSUM_OIWAI_1_9P_ZERO: 7eeb0a68
+  CKSUM_OWARI_2_ZERO: 2908829410
+  CKSUM_OWARI_2_9P_ZERO: 07943fbd
+  CKSUM_AC_ZERO: 2739111451
+  CKSUM_AC_9P_ZERO: 458036db
+  CKSUM_ER_ZERO: 3903646495
+  CKSUM_ER_9P_ZERO: 82520bfe
+  CKSUM_CLS_ZERO: 552954992
+  CKSUM_CLS_9P_ZERO: cbb64a98
+
+image: alpine:latest
+
+before_script:
+  - echo "@testing https://dl-cdn.alpinelinux.org/alpine/edge/testing" >>/etc/apk/repositories
+  - apk add --no-cache make
+  - apk add --no-cache plan9port
+  - apk add --no-cache --allow-untrusted cc65@testing
+
+build_base:
+  stage: build
+  needs: []
+  script:
+    - ./tools/extract.fc.sh
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFC -DCONS" make base
+  artifacts:
+    untracked: true
+
+test_base:
+  stage: test
+  needs: ["build_base"]
+  script:
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFC -DCONS" CKSUM="$CKSUM_BASE_ZERO" make check_base
+
+build_base_9p:
+  stage: build
+  needs: []
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - rc ./tools/extract.fc.rc
+    - mk base 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFC -DCONS'
+  artifacts:
+    untracked: true
+
+test_base_9p:
+  stage: test
+  needs: ["build_base_9p"]
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - mk check_base 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFC -DCONS' 'CKSUM=$CKSUM_BASE_9P_ZERO'
+
+build_pal:
+  stage: build
+  needs: []
+  script:
+    - ./tools/extract.fc.sh
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFC -DCONS -DPAL" make pal
+  artifacts:
+    untracked: true
+
+test_pal:
+  stage: test
+  needs: ["build_pal"]
+  script:
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFC -DCONS -DPAL" CKSUM_PAL="$CKSUM_PAL_ZERO" make check_pal
+
+build_pal_9p:
+  stage: build
+  needs: []
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - rc ./tools/extract.fc.rc
+    - mk pal 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFC -DCONS -DPAL'
+  artifacts:
+    untracked: true
+
+test_pal_9p:
+  stage: test
+  needs: ["build_pal_9p"]
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - mk check_pal 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFC -DCONS -DPAL' 'CKSUM_PAL=$CKSUM_PAL_9P_ZERO'
+
+build_kt:
+  stage: build
+  needs: []
+  script:
+    - ./tools/extract.kt.sh
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFDS -DCONS -DKT -DV2" make kt
+  artifacts:
+    untracked: true
+
+test_kt:
+  stage: test
+  needs: ["build_kt"]
+  script:
+    - >
+      ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFDS -DCONS -DKT -DV2"
+      CKSUM_PR_SIDEA="$CKSUM_PR_SIDEA_ZERO"
+      CKSUM_OIWAI_1="$CKSUM_OIWAI_1_ZERO"
+      CKSUM_OWARI_2="$CKSUM_OWARI_2_ZERO"
+      make check_kt
+
+build_kt_9p:
+  stage: build
+  needs: []
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - rc ./tools/extract.kt.rc
+    - mk kt 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFDS -DCONS -DKT -DV2'
+  artifacts:
+    untracked: true
+
+test_kt_9p:
+  stage: test
+  needs: ["build_kt_9p"]
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - >
+      mk check_kt
+      'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFDS -DCONS -DKT -DV2'
+      'CKSUM_PR_SIDEA=$CKSUM_PR_SIDEA_9P_ZERO'
+      'CKSUM_OIWAI_1=$CKSUM_OIWAI_1_9P_ZERO'
+      'CKSUM_OWARI_2=$CKSUM_OWARI_2_9P_ZERO'
+
+build_ac:
+  stage: build
+  needs: []
+  script:
+    - ./tools/extract.ac.sh
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFC -DCONS -DAC" make ac
+  artifacts:
+    untracked: true
+
+test_ac:
+  stage: test
+  needs: ["build_ac"]
+  script:
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFC -DCONS -DAC" CKSUM_AC="$CKSUM_AC_ZERO" make check_ac
+
+build_ac_9p:
+  stage: build
+  needs: []
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - rc ./tools/extract.ac.rc
+    - mk ac 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFC -DCONS -DAC'
+  artifacts:
+    untracked: true
+
+test_ac_9p:
+  stage: test
+  needs: ["build_ac_9p"]
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - mk check_ac 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFC -DCONS -DAC' 'CKSUM_AC=$CKSUM_AC_9P_ZERO'
+
+build_er:
+  stage: build
+  needs: []
+  script:
+    - ./tools/extract.fc.sh
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFC -DCONS -DER" make er
+  artifacts:
+    untracked: true
+
+test_er:
+  stage: test
+  needs: ["build_er"]
+  script:
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFC -DCONS -DER" CKSUM_ER="$CKSUM_ER_ZERO" make check_er
+
+build_er_9p:
+  stage: build
+  needs: []
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - rc ./tools/extract.fc.rc
+    - mk er 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFC -DCONS -DER'
+  artifacts:
+    untracked: true
+
+test_er_9p:
+  stage: test
+  needs: ["build_er_9p"]
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - mk check_er 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFC -DCONS -DER' 'CKSUM_ER=$CKSUM_ER_9P_ZERO'
+
+build_cls:
+  stage: build
+  needs: []
+  script:
+    - ./tools/extract.cls.sh
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFC -DCONS -DCLS -DV2 -DPAL -DPAL_APU -DPAL_V2" make cls
+  artifacts:
+    untracked: true
+
+test_cls:
+  stage: test
+  needs: ["build_cls"]
+  script:
+    - ASFLAGS_TGT="-DOG_PAD -DOG_FALL -DFC -DCONS -DCLS -DV2 -DPAL -DPAL_APU -DPAL_V2" CKSUM_CLS="$CKSUM_CLS_ZERO" make check_cls
+
+build_cls_9p:
+  stage: build
+  needs: []
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - rc ./tools/extract.cls.rc
+    - mk cls 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFC -DCONS -DCLS -DV2 -DPAL -DPAL_APU -DPAL_V2'
+  artifacts:
+    untracked: true
+
+test_cls_9p:
+  stage: test
+  needs: ["build_cls_9p"]
+  script:
+    - export PATH=/usr/lib/plan9/bin:$PATH
+    - mk check_cls 'ASFLAGS_TGT=-DOG_PAD -DOG_FALL -DFC -DCONS -DCLS -DV2 -DPAL -DPAL_APU -DPAL_V2' 'CKSUM_CLS=$CKSUM_CLS_9P_ZERO'

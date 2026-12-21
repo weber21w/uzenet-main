@@ -1,0 +1,13 @@
+PASS188 fixes the 22-map asset layout after MAP21 was added.
+
+Root cause of ASSET VERIFY FAILED:
+- bundle.h/runtime expected 22 preview slots.
+- build_uze_bundle.py still packed only 21 preview slots.
+- TROPHY.DAT (including MBASSET4 at offset 2240) therefore landed 1536 bytes too early.
+
+Additional required fixes:
+- PREVIEW_COUNT is now 22 in previewstream.h.
+- level select wraps across maps 0..21.
+- FAT-state persistence moved from SPI 0xA400 to 0xB000 because the 22-preview asset tail now occupies 0x0000..0xADFF.
+- cache layout ID bumped from 11 to 12 so stale pre-MAP21 cache handoffs cannot be adopted.
+- release/bundle validators updated to the 44544-byte asset tail and 22 previews.

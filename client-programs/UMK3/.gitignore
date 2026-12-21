@@ -1,0 +1,16 @@
+/assets/
+/build/
+/default/*.UZE
+__pycache__/
+
+# Disc images and generated binaries, wherever they end up
+*.bin
+*.cue
+*.7z
+*.UZE
+*.DAT
+*.ALL
+*.elf
+*.hex
+*.o
+*.pyc

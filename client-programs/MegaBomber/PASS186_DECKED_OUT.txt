@@ -1,0 +1,8 @@
+DECKED OUT (MAP21) adds a no-softblock arena with animated hardblocks and fully powered spawns.
+
+Implementation notes:
+- Reused the normal base gameplay tiles and retained the supplied DECKED OUT strip as an editable source.
+- Promoted the first four metatiles of the supplied strip into a four-frame animated hardblock in SPECIAL_START..SPECIAL_START+15.
+- The board contains no BLOCK_START softblocks, so random opening is skipped for MAP21.
+- All players start with max fire, max bombs, throw and kick.
+- Bundle/menu/preview/build wiring expanded from 21 to 22 maps.

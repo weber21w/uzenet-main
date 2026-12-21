@@ -1,0 +1,16 @@
+PASS 328 - VSync intro animation during cold preload
+
+- Added authored intro source assets:
+  data/graphics/intro_bomb.png (3 x 16x16 bomb frames)
+  data/graphics/intro_fall.png (3 x 16x24 falling/landing frames)
+  data/graphics/intro_jump.png (first 16x24 pose used as surprise, second as jump)
+- Added tools/build_intro_anim.py and generated data/intro_anim.inc.
+- Intro sequence: Uzebox logo fade-in, Bomberman fall/land, bomb drop/fuse,
+  surprise, jump, white explosion transition.
+- Animation is advanced by UserPostVsyncCallback so it remains frame-locked
+  while the foreground BootFS loader continues fast SD->SPI bursts.
+- Cold preload begins underneath the intro. If preload finishes first, the intro
+  completes and goes directly to title. If intro finishes first, the normal
+  loading.png + progress bar takes over at the current percentage.
+- Existing pass327 F_CPU/2 verified fast path and F_CPU/8 fallback are retained.
+- Full ADPCM validation suite passes.

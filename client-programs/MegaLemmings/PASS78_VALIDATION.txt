@@ -1,0 +1,75 @@
+MegaLemmings Pass 78 - Bootstream Boolean Fix
+==============================================
+
+Observed Pass 77 hardware/emulator failure
+------------------------------------------
+- Real Uzebox with resident Bootloader5: title/solo data path unusable.
+- Emulator with resident Bootloader5: same behavior.
+- User observed zero/invalid level count and SOLO -> LOAD ERROR / LEVEL LIST CACHE.
+
+Root cause
+----------
+The AVR-only MlBoot_ReadPart() API had an inverted return convention.
+
+Pass 77 assembly:
+  success -> r24 = 0
+  failure -> r24 = 1
+
+But both C callers use ordinary Boolean semantics:
+  if(!MlBoot_ReadPart(...)) return failure;
+
+Therefore a successful sector read was rejected, while a failed sector read could
+be treated as success and leave invalid data in the destination buffer. Host tests
+could not expose this because MEGALEMMINGS_HOST uses stdio fread() and never links
+or executes bootstream.s.
+
+Pass 78 fix
+-----------
+MlBoot_ReadPart now returns:
+  1 = success
+  0 = failure
+
+Only the success/failure return instructions change. The SD protocol, FAT traversal,
+selector cache, HUD renderer, physics, link code, music, and data pack are untouched.
+
+Validation
+----------
+PASS: tools/verify_pass78_bootstream_bool.py
+  - checks success path returns 1
+  - checks failure path returns 0
+  - checks C callers reject !MlBoot_ReadPart(...)
+
+PASS: compiled host core regression
+  - isolated flinger: 1 occurrence read
+  - two-way overlap: 2 occurrence reads
+  - 50 walkers: 1 solid + 1 occupancy + 0 trigger-plane reads
+  - 60 Fallers: 32 solid reads
+  - Platformer: 5 reads at tick 9 / 9 at tick 26
+  - 591 solo levels + link level
+  - zero gameplay SD after load
+
+The broader unchanged regression sequence also passed selector/link/pack/timer/music
+checks before the long hazard/proof analysis exceeded the execution window here.
+Pass 78 itself changes only the AVR-only Boolean return convention.
+
+Dependency
+----------
+MEGALEMM.DAT SHA-256:
+0239b05cb31fc9de940416f5a534c85f1a476cdf175c8dace4d36dc05c6242e9
+
+Expected AVR size
+-----------------
+Pass 77 measured by the user:
+  Program: 61038 bytes
+  Data:    3838 bytes
+
+Pass 78 swaps CLR/LDI meanings on the two return paths and should therefore be
+size-neutral or effectively so. A clean avr-gcc 5.4.0 build remains authoritative.
+
+Required external verification
+------------------------------
+1. make clean && make
+2. Confirm Program remains <= 61440 bytes.
+3. Boot on hardware/resident-Bootloader emulator.
+4. Title should report 591 PUZZLES.
+5. SOLO LEVELS should build the selector cache instead of reporting LEVEL LIST CACHE.

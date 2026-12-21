@@ -1,0 +1,51 @@
+MegaBomber pass 9 - SD-backed level select
+===========================================
+
+Victory screen
+--------------
+- Moves flashing WINNER label one tile upward, per requested layout adjustment.
+
+Level select
+------------
+- SetupMenu now commits match options and transitions to GMAPSELECTMENU.
+- MapSelectMenu is a dedicated 14x14 preview screen inside a ROM GuiTiles window.
+- Left/right selects preview0..preview3. B returns to setup.
+- A/Start launches when the selected preview matches the MAP compiled into the
+  current ROM. Selecting another MAP is retained and beeps for now; that branch
+  is the explicit hook for the next SD .UZE chainloader pass.
+
+Preview authoring/storage
+-------------------------
+- data/previews/preview0.png ... preview3.png are 112x112 indexed PNGs using the
+  exact Uzebox BBGGGRRR palette.
+- tools/build_preview.py deduplicates their 8x8 tiles and emits PREVIEW0.DAT ...
+  PREVIEW3.DAT.
+- The Makefile copies both the source PNGs and runtime DATs beside the build so
+  they can be included in the SD image/root.
+
+PREVIEWn.DAT format
+-------------------
+  bytes 0..3   "MBPV"
+  byte  4      version 1
+  byte  5      width 14
+  byte  6      height 14
+  byte  7      number of unique RAM tiles
+  then         unique_count * 64 bytes of direct BBGGGRRR 8x8 tiles
+  then         196 bytes of RAM-tile indices for the 14x14 map
+
+The map bytes are written directly to VRAM without RAM_TILES_COUNT, so they
+refer to ram_tiles[] and consume no level-preview flash graphics.
+
+RAM budget
+----------
+- 17 RAM tiles are temporarily reserved for SELECT LEVEL + LEVEL n text.
+- With RAM_TILES_COUNT=36, preview art may use up to 19 unique tiles.
+- Current generated previews use 3, 3, 3, and 9 unique tiles respectively.
+- Map-selection text is expanded from the existing compact FontTiles[] into
+  the remaining RAM tiles; no new GUI font graphics are added to flash.
+
+SPI/music interaction
+---------------------
+- PreviewLoad() temporarily pauses song event parsing while Petit FatFs owns the
+  shared SPI bus, then restores the SPI-RAM bus without calling destructive
+  SpiRamInit(). MUSIC.DAT in SPI RAM is preserved.

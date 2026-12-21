@@ -1,0 +1,13 @@
+PASS 224 - OPT-IN ROOM INFO / TINY CLIENT PRESERVED
+
+Room's generic connection metadata is now strictly opt-in. The server's only
+automatic readiness/seat traffic is the two-byte !N beacon. MegaBomber does not
+send the generic INFO command and does not contain a !I parser. This guarantees
+that optional future Room metadata cannot fill MegaBomber's small UART ring or
+force a multi-frame skip state.
+
+MegaBomber's actual protocol is unchanged from pass 223:
+  !N -> fixed STATE -> PAD_DATA/FRAME_DATA -> SYNC.
+
+The matching pass-224 Room server adds the one-shot INFO/!I facility for future
+clients that explicitly request it.

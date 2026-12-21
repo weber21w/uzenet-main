@@ -1,0 +1,22 @@
+MegaBomber pass138 - SPI-backed FAT state and GUI/gameplay isolation
+
+1. FAT state
+- The 23-byte Bootloader5 mb_sdc_t state no longer lives at ram_tiles+512.
+- A clean initialized snapshot is stored in SPI RAM bank 0 at 0x8400.
+- The snapshot has FS magic plus an XOR checksum.
+- ram_tiles[0..511] remains only the transient sector buffer.
+- Runtime MENU/GAME ADPCM loads and bundle chainloads restore the saved state instead of rerunning MBFS_Init each time.
+- Chainloaded maps can inherit the same snapshot without touching cached assets/audio.
+
+2. Menu/game state separation
+- Input() immediately returns while guistate is active; GUI loops own controller reads.
+- main.c skips Logic/Render when Gui() transitions to another nonzero GUI state.
+- This prevents START in Setup/Map Select from opening InGameMenu underneath the GUI.
+- It also prevents hidden StartMatch()/GAME-audio loads and gameplay renders between Main -> Setup -> Map Select.
+
+3. Audio/preview
+- Keeps the pass135/136 proven ADPCM first-refill-byte fix unchanged.
+- Keeps pass137 PreviewLoad foreground audio suspend/resume path unchanged.
+- Debug EEPROM tag is D8.
+
+Use: make clean && make release-adpcm-debug

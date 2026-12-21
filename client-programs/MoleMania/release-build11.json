@@ -1,0 +1,246 @@
+{
+  "build": 11,
+  "version": "Quest gameplay development build 11",
+  "status": "local development; not published",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "b80715a0d24a652615001a32ce863547d8b7f8da154455a04e2d1ec6d98a58d7",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 60778,
+    "flash_free": 662,
+    "sram": 3689,
+    "stack_reserve": 407,
+    "assets": 403325,
+    "package_bytes": 465305,
+    "sha256": "b80715a0d24a652615001a32ce863547d8b7f8da154455a04e2d1ec6d98a58d7"
+  },
+  "implemented": [
+    "Fourteen original tutorial message boards across seven existing rooms",
+    "B to read with A/B/Start close; correct layer/facing/action guards and modal state preservation",
+    "Compact lookup retains the seven existing board/adviser messages",
+    "AVR fixture waits for actual game-loop entry before recording scanout"
+  ],
+  "limitations": [
+    "Original grid 9 board at cell (4,3) still lacks a verified message capture",
+    "Kangaroon, north handoff, level completion and saving remain unfinished",
+    "Original map/saving tutorial text is preserved but those systems remain incomplete",
+    "Boss control probes are exploratory; pushpin handling, damage and attacks remain unverified",
+    "Existing bonus AI and VS fidelity gaps remain in GAMEPLAY_CHECKLIST.md"
+  ],
+  "validation_directory": "build/tutorial-signs-validation",
+  "validation": {
+    "host_pixels": {
+      "snapshots": 1182,
+      "pixels": 27233280,
+      "mismatches": 0,
+      "scope": "actual native C game/compositor with host SPI/FAT stubs; linked assembly tested separately"
+    },
+    "avr_signs": {
+      "passed": true,
+      "port": 34099,
+      "rom": "/dev/shm/mole-signs-avr-ready/MOLEMANI.UZE",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 34099,
+        "client": 0,
+        "max_clients": 16
+      },
+      "boot_cycles": 697337595,
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 112,
+        "live_updates": 113
+      },
+      "tutorial_signs": {
+        "count": 14,
+        "modal_freeze": true,
+        "close_buttons": [
+          "A",
+          "B",
+          "Start"
+        ],
+        "isolated_enemies": true
+      },
+      "stack_guard_untouched_bytes": 204,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "tutorial_sign_8_8_0",
+          "pixels": 23040,
+          "scene": 54
+        },
+        {
+          "name": "tutorial_sign_8_8_0-closed",
+          "pixels": 23040,
+          "scene": 7
+        },
+        {
+          "name": "tutorial_sign_8_3_4",
+          "pixels": 23040,
+          "scene": 55
+        },
+        {
+          "name": "tutorial_sign_0_2_2",
+          "pixels": 23040,
+          "scene": 56
+        },
+        {
+          "name": "tutorial_sign_0_7_6",
+          "pixels": 23040,
+          "scene": 57
+        },
+        {
+          "name": "tutorial_sign_1_6_6",
+          "pixels": 23040,
+          "scene": 58
+        },
+        {
+          "name": "tutorial_sign_5_2_0",
+          "pixels": 23040,
+          "scene": 59
+        },
+        {
+          "name": "tutorial_sign_9_1_0",
+          "pixels": 23040,
+          "scene": 60
+        },
+        {
+          "name": "tutorial_sign_9_5_0",
+          "pixels": 23040,
+          "scene": 61
+        },
+        {
+          "name": "tutorial_sign_9_6_0",
+          "pixels": 23040,
+          "scene": 62
+        },
+        {
+          "name": "tutorial_sign_9_7_0",
+          "pixels": 23040,
+          "scene": 63
+        },
+        {
+          "name": "tutorial_sign_9_8_0",
+          "pixels": 23040,
+          "scene": 64
+        },
+        {
+          "name": "tutorial_sign_14_6_3",
+          "pixels": 23040,
+          "scene": 65
+        },
+        {
+          "name": "tutorial_sign_14_1_6",
+          "pixels": 23040,
+          "scene": 66
+        },
+        {
+          "name": "tutorial_sign_15_7_1",
+          "pixels": 23040,
+          "scene": 67
+        },
+        {
+          "name": "tutorial_sign_15_7_1-closed",
+          "pixels": 23040,
+          "scene": 22
+        }
+      ],
+      "pixels_verified": 391680,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 13
+      }
+    },
+    "network_avr": {
+      "passed": true,
+      "ticks": [
+        306,
+        306
+      ],
+      "paired_states": 992,
+      "rounds": 2,
+      "lost_reply_recovered": true,
+      "at_bootstrap": true,
+      "baud": 57600,
+      "checks": [
+        2,
+        3
+      ],
+      "uart_overruns": 0,
+      "missed_play_frames": 0,
+      "check_wait": true,
+      "cancel_rejoin": true,
+      "stack_gap": [
+        204,
+        200
+      ],
+      "vs_audio_peaks": [
+        [
+          23,
+          232
+        ],
+        [
+          21,
+          232
+        ]
+      ],
+      "audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+      "hardware_tested": false
+    },
+    "instructions": {
+      "blit_cases": 204,
+      "flush_cases": 12,
+      "pixels_exact": true,
+      "spi_minimum_clocks": 16,
+      "diagnostic_scanlines": 144,
+      "diagnostic_pixel_cases": 23040,
+      "diagnostic_matches_spi_line_budget": true
+    },
+    "transitions": {
+      "passed": true,
+      "cases": {
+        "legacy": 12960,
+        "spi": 21600
+      },
+      "total": 34560,
+      "scope": "all room cells, four directions, both exit predicate states and both layers; build 9 differential dispatch"
+    },
+    "cache": {
+      "peak": 41,
+      "background_reads": 8017473,
+      "spi_read_bytes": 548381167,
+      "spi_write_bytes": 583722189
+    }
+  },
+  "reference_scope": {
+    "candidate_boards": 15,
+    "implemented_boards": 14,
+    "excluded": {
+      "grid_room": 9,
+      "cell": [
+        4,
+        3
+      ],
+      "reason": "No verified message page; interaction captures still show gameplay."
+    },
+    "capture_scope": "Original-engine B interactions use player relocation; not an uninterrupted level replay.",
+    "boss_probes": "Exploratory only; pin handling, damage, attacks and defeat remain unverified."
+  },
+  "hardware_tested": false,
+  "public_catalog_build": 10,
+  "additional_checks": [
+    "Legacy native gameplay passed",
+    "100 scene assets verified",
+    "2700 packed collision cells verified",
+    "All three ROM aliases have the recorded SHA-256"
+  ]
+}

@@ -1,0 +1,12 @@
+MegaBomber pass 12 - result-screen trophy offload
+
+- Removed the 8 trophy tiles (512 bytes) from GuiTiles/flash.
+- trophytiles.png remains the editable source and builds TROPHY.DAT (512 bytes).
+- PreviewStreamInit caches TROPHY.DAT at SPI RAM 0x3000 during startup.
+- VictoryMenu copies it once into ram_tiles[28..35].
+- Added ram_tiles_limit: sprite compositing is capped at 28 during VictoryMenu,
+  leaving the top 8 RAM tiles immutable for the trophy.
+- Aligned result-screen players use at most 26 dynamic RAM tiles in the
+  1-winner/3-loser worst case, leaving two spare.
+- Trophies are always drawn while WINNER flashes one tile above their row.
+- On leaving VictoryMenu, ram_tiles_limit returns to RAM_TILES_COUNT (36).

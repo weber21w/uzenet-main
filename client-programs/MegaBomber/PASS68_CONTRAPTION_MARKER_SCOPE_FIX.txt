@@ -1,0 +1,8 @@
+MegaBomber pass 68 - CONTRAPTION conveyor marker scope fix
+=========================================================
+
+- Fixed MAP13 build failure: CONVEYOR_BOMB_MARK had remained inside #if MAP == 0.
+- The marker is now an unconditional compile-time constant because both MAP0 and MAP13
+  use the same bomb_xtra[] marker convention. This costs no RAM or flash data.
+- Kicked bombs on MAP13 still clear the marker, while passive conveyor bombs set it.
+- Added a MAP13 validator assertion so the marker cannot regress back to MAP0-only scope.

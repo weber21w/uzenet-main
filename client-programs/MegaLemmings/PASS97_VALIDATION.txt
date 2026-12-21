@@ -1,0 +1,51 @@
+MegaLemmings Pass 97: stack-free triggered-gadget contact geometry
+
+ROM: default/MEGALEMM.uze
+SHA256: 1120fff55e2c6f5d37b787b9f8c4a56ce81532b973540c50ed85bfd5bc69da82
+Application flash: 60,620 / 61,440 bytes; 56 fewer than Pass 96.
+Static SRAM including network storage: 3,885 / 4,096 bytes, unchanged.
+
+World_OccurrenceContains replaces AVR v3Contains. The leaf assembly routine
+uses no stack, compared with eight saved registers in the old linked C entry.
+It keeps normal wrapped contacts to at most one subtraction per axis and uses
+a bounded restoring remainder for general unsigned 16-bit coordinates.
+This preserves the C expression's unsigned overflow before modulo, including
+occurrence coordinates outside resident bounds. Zero wrapping spans reject
+contacts instead of dividing by zero. Host C remains the reference path.
+No SPI/video timing, interrupt masking, gadget priority or cooldown changes.
+
+PASS focused linked-instruction contact tests: 15,618 cases.
+Dimensions 1..608 by 1..200, both wrapping flags, field and contact boundaries,
+outside-world occurrences, all coordinate bits, random high descriptor flags,
+empty spans, whole-memory preservation, no SPI traffic, ABI and zero register.
+Model maximum own stack: zero. Model cycles: 19..450 across these cases.
+Report: default/assembly-contact-validation/contact.json
+
+PASS host/run_tests.sh: gameplay, wrapping, cable, level-pack and structural
+regressions. Log: default/assembly-contact-validation/host-tests.log
+
+PASS tools/verify_network_scanout.py: 25,600 linked UART receive cases.
+Body remains 88 cycles / 91 including RCALL. Registers preserved.
+Report: default/assembly-contact-validation/scanout-results.json
+
+PASS paired actual AVR games using the real shared ESP endpoint fixture:
+347 matched ticks / 3,187 video fields through natural results and successful
+session closure. Includes builder/miner/blocker actions, rate and camera
+changes, slow loading, dropped reply recovery and escaped notification burst.
+Compared game state and terrain agree; no UART overruns.
+Observed online gameplay stack margins: 47 / 49 bytes (Pass 93: 44 / 49).
+Minimum observed startup/loading margin: 31 bytes, unchanged.
+Report: default/network-validation/pass97-network-results.json
+Log: default/assembly-contact-validation/full-match.log
+
+PASS tools/verify_world_assembly.py: 98,707 linked-instruction cases across
+terrain painting, caches, mask/circle workers, trigger lookup, collision
+wrapping, packed occurrence decoding and contact geometry. All preserve ABI
+and match independent scalar semantics on this exact ROM.
+Report: default/assembly-contact-validation/world-assembly.json
+Log: default/assembly-contact-validation/world-assembly.log
+
+Physical ESP/Wi-Fi and public Room gameplay remain untested. Runtime stack
+observations apply to the exercised match, not an exhaustive hardware bound.
+This checkpoint does not claim a dedicated actual-AVR v3 gadget scenario.
+Not republished to uzenet.us.

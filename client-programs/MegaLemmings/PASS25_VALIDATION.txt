@@ -1,0 +1,53 @@
+MegaLemmings Pass 25 validation
+========================
+
+World/storage
+-------------
+Maximum canvas: 608x200
+Visible framebuffer: 96x64 4bpp / 3072 bytes (unchanged)
+Max lemmings: 60 (unchanged)
+Compact render state: 4 bytes x 60 = 240 AVR bytes (unchanged)
+Compact X: 10 bits via existing pose X8 + spare visual X9
+
+SPI RAM bank 0:
+  repeat framebuffer  3072 bytes
+  solid              15200 bytes
+  steel              15200 bytes
+  hazards            30400 bytes
+  free gap            1064 bytes
+  full LemState        600 bytes
+SPI RAM bank 1:
+  visual world       60800 bytes
+  free                4736 bytes
+
+Level scan/pack
+---------------
+Source candidates: 874
+Accepted solo: 396
+Rejected: 478
+New vs Pass 24: 302
+Pass 24 selector positions preserved: 94
+Hidden link entries: 1 (Invertislands, 30+30)
+Total UZLP entries: 397
+Level streams decoded by verifier: 1588
+Accepted >512 wide: 32
+Accepted >192 tall: 296
+Maximum accepted dimensions: 600x200
+Accepted 60-lemming solos: 15
+Final dependency bytes: 6051846
+UZMU music offset: 6010814
+
+Validation commands
+-------------------
+PASS: python3 tools/verify_level_pack.py default/MEGALEMM.DAT
+PASS: python3 tools/verify_music_pack.py default/MEGALEMM.DAT
+PASS: python3 tools/verify_pass19_video.py
+PASS: ./host/run_tests.sh (strict -Wall -Wextra -Werror host build)
+PASS: wide-map render regression exercises slot 59 at world X=540
+PASS: gameplay HUD regression displays level 396 with a hundreds digit
+
+Target AVR compiler is not installed in the validation environment. Re-run
+`make clean && make` and inspect Program/Data on the Uzebox tree. Pass 25 adds
+no intended persistent AVR SRAM allocation; HUD growth is flash-only.
+PASS: all 94 Pass 24 solo source IDs retain their selector positions
+PASS: all 19 UZMU song payloads and loop metadata match Pass 24

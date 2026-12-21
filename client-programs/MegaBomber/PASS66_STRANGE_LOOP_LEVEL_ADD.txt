@@ -1,0 +1,32 @@
+MegaBomber pass 66 - STRANGE LOOP
+==================================
+
+- Added MAP12 / STRANGE LOOP and extended selector/release/preview plumbing to 13 maps.
+- Corrected levelNameX[] length while extending the level-name table.
+
+Arena layout
+- Uses the normal Bomberman hard-wall lattice shifted one gameplay cell inward.
+- Adds a complete solid hard-wall perimeter around that lattice.
+- Six walkable portal cells replace left/right perimeter wall cells at three corridor rows.
+- Normal soft-block randomization remains enabled inside the arena.
+
+Portals
+- Three 16x16 portal animation frames cycle every 8 frames.
+- Walking fully onto a portal immediately teleports to a randomly selected different clear portal.
+- A per-player portal lock prevents instant re-teleport while standing on the destination portal; moving off rearms it.
+- Player movement state is preserved, so held movement continues immediately after teleport.
+- Teleported players blink visually for 24 frames (three short blink phases) without receiving invulnerability or being frozen.
+- Bomb/fire cleanup restores the animated portal underneath.
+
+Hard walls
+- Canonicalized the supplied graphics rather than special-casing runtime arithmetic:
+  source extra seventh soft-block animation metatile is omitted from the compiled sequence,
+  the normal hard wall is moved to WALL_START, and the three alternate hard-wall frames are appended.
+- Hard-wall frames are intentionally unsynchronized. Each frame, only two random arena cells are sampled; if a sampled cell is a wall it advances one frame and loops. No full-screen animation scan is required.
+- Alternate hard-wall frames retain solid/fire-blocking semantics.
+
+Preview/build
+- Added preview12.png / PREV12.DAT and MBMAP12.UZE wiring.
+- preview12 uses 16 RAM tiles (1228-byte packed payload), within the 23-tile/1536-byte preview budget.
+- All MAP0..MAP12 validators, graphics-source checks, preview-budget checks, powerup checks, bot-chain checks, and Mode 3 selectors pass.
+- make -n MAP=12 single resolves correctly; avr-gcc is unavailable in-container for final linking.

@@ -1,0 +1,30 @@
+MegaLemmings Pass 40 validation
+=========================
+
+UI changes
+----------
+- Removed the selector conversion/status line ("CURATED PORT").
+- Active skill now pulses from black to the ordinary green icon; skill count stays visible.
+- Removed the 14 alternate-color selected HUD icon tiles (896 flash bytes of generated tile data).
+- Loading screens retain the shared cursor coordinates but do not draw the cursor.
+- On selector levels 100+, the slash and total-level number move one pixel right.
+
+Validation
+----------
+- ./host/run_tests.sh
+  PASS: pass40 UI polish + prebuilt selector previews + resident 608x200 + adaptive Pair14 + 469 solos + zero gameplay SD
+  PASS: link rescue score increments exactly once
+- python3 tools/verify_level_pack.py default/MEGALEMM.DAT
+  PASS UZLP v13 resident: 469 solo + link; 1880 streams decode; torus=39; max hatch=30; max exit=5
+- python3 tools/verify_music_pack.py default/MEGALEMM.DAT
+  PASS UZMU v1: 19 songs, 40788 stream bytes, max burst 11, 16-byte ring safe
+- python3 tools/verify_pass19_video.py
+  PASS
+- python3 tools/verify_pass34_resident.py
+  PASS
+- python3 tools/verify_pass39_preview.py default/MEGALEMM.DAT
+  PASS: Pass 39 prebuilt 96-byte selector previews; 464/470 nonblank; no runtime visual decompression
+- MEGALEMM.DAT SHA-256 is unchanged from Pass 39:
+  221006df2082e0d30410ed105ec40e45eb0027b9da84afde80c9bb72ee65122c
+
+AVR link/size was not run in this environment; hardware-tree make/avr-size remains authoritative.

@@ -1,0 +1,39 @@
+MegaBomber chat handoff - pass 96
+Date: 2026-09-14
+
+LATEST IMPLEMENTED SOURCE STATE
+- Pass 96: self-contained UZE bundle infrastructure.
+- Intended release files:
+  * MGABMBER.UZE = existing MIDI/inline mixer edition.
+  * MGABMBEX.UZE = future 2-bit ADPCM music + 2-bit ADPCM SFX edition.
+- Both editions should share the same bundled 15-map ROM/container loader.
+- MAP0 is the outer UZE; MAP1..MAP14 are embedded fixed-size UZE records.
+- Each embedded map record is 61,952 bytes = 512-byte UZE header + 60K padded program area = 121 SD sectors.
+- Common assets are stored in the outer UZE dependency area and loaded sequentially to SPI RAM.
+
+LATEST GAMEPLAY/FIX PASSES ALREADY INCLUDED
+- pass89: CLANK CLANK staggered hard-block grid cleanup; SANDMAN stronger sink/rise clipping.
+- pass90: GRASS QUADRANT corrected X-shaped permanent terrain, six distinct soft-block dissolve frames, movable hard rocks.
+- pass91: TREETOPS tree foreground/collision implementation with no soft blocks beneath trees.
+- pass92: STRANGE LOOP adds top/bottom portals, 12 total, and clears the cell immediately inside each portal.
+- pass93: HIDE SEEK BOOM foreground optimization; STRANGE LOOP vertical-fire source-art scanline fix.
+- pass94: fixed bomb/speed bitfield overlap; ROAD CLOSED starts at max speed and cannot spawn speed pickups; glove more common/speed less common; removed SELECT LEVEL; minor SRAM/speed optimizations.
+- pass95: removed bomb_xtra[] entirely, saving 16 SRAM bytes on all maps.
+- pass96: self-contained UZE bundle/container infrastructure.
+
+ADPCM DIRECTION DISCUSSED AFTER PASS96 (NOT YET IMPLEMENTED)
+Reference archive supplied by user: TowerOfRubble(4).zip
+- The proven Tower of Rubble ADPCM path is the double-buffered frame mixer, not the experimental scanline SPI FIFO mixer.
+- Stable design uses 2 x 262-sample SRAM banks (524-byte output ring) filled after WaitVsync().
+- One 2-bit ADPCM BGM voice + one 2-bit ADPCM SFX voice.
+- No SPI transaction in HSync; HSync consumes decoded SRAM samples.
+- Target EX build should remove MIDI engine and replace it with Tower-style ADPCM backend while keeping the normal MIDI build intact.
+- Keep game-side StartSong/TriggerFx style APIs and map them to edition-specific backends rather than scattering conditionals through game logic.
+- SFX backend should add descriptor/priority handling because MegaBomber can trigger many effects rapidly.
+- 512K SPI RAM is considered the practical minimum for useful BGM; 128K is too restrictive. 2MB would be more comfortable.
+- Need to compile/measure SRAM before deciding whether MGABMBEX must reduce Mode3 RAM_TILE_COUNT from the current 36. Each tile saved is 64 SRAM bytes.
+
+IMPORTANT BUILD LIMITS
+- atmega644.
+- Program must fit the Uzebox 60K payload limit (61,440 program bytes).
+- Final AVR compile/link was not available in the prior ChatGPT environment because avr-gcc was not installed; validators and Makefile dry-runs were used instead.

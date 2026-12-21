@@ -1,0 +1,71 @@
+MegaBomber pass 204 - hazard-direction hysteresis
+=================================================
+
+Purpose
+-------
+Pass 203 made WAIT a legal tactical action, which stopped CPUs from being
+forced into a known-danger square.  However, when two or more safe cells were
+available beside a live bomb, a CPU could still alternate A -> B -> A -> B.
+That is safe but visibly mechanical and unlike the stronger SBM5 battle CPUs.
+
+Root cause
+----------
+At each true 16x16 decision boundary BotBoundaryApply() clears padstate while
+four planning slices are assembled.  BotPlanRoot() previously used padstate to
+award BOT_ROUTE_CONTINUE_BONUS, so the previous travel direction had already
+been erased.  Equivalent safe routes therefore had almost no hysteresis.
+
+Implementation
+--------------
+1. Direction continuity now comes from BotFacingDir(player_state[p]).
+   player_state retains the direction of the completed movement and therefore
+   costs no new RAM.
+
+2. Only the root which is the exact reverse of the previous travel direction
+   performs an additional hazard probe.  It checks at most three logical cells
+   in that reverse direction in the already-built 1-bit danger field.
+
+3. If known danger lies behind the bot, that reverse root receives a signed
+   -24 root adjustment.  A non-powerup reverse route is additionally clamped
+   to BOT_ROUTE_WAIT_SCORE-1 so WAIT wins rather than allowing a target-distance
+   improvement to make the bot pace back toward the bomb.
+
+4. A route containing a real powerup is deliberately exempt from the final
+   WAIT clamp.  This keeps opportunistic item collection possible.
+
+5. If the current cell itself is dangerous, no reverse penalty is applied.
+   Escape safety always overrides hysteresis.
+
+6. At an ordinary dead end with no danger behind, reversal remains legal.
+   This avoids turning anti-oscillation into a general no-U-turn rule.
+
+Cycle/RAM properties
+--------------------
+Persistent AI SRAM remains exactly 63 bytes.
+
+No new planner local is introduced.  The probe reuses x1/y1/i1/f1, which are
+already BotPlanRoot() temporaries, because measured stack headroom was only
+STK 41 in the diagnostic build.
+
+The extra work exists on only one of four roots and is bounded to three danger
+bit tests.  It performs no bomb-array scan, no map-tile lookup, and no deeper
+route search.  The normal 13 route-cell expansion ceiling is unchanged.
+
+Behavioral ordering while sheltered near danger
+-----------------------------------------------
+  safe forward/side route   preferred normally
+  safe reverse toward bomb  loses to WAIT unless a powerup justifies it
+  WAIT                      preferred over hazardous U-turn
+  dangerous routes          remain below WAIT
+
+When the danger bits disappear, the reverse probe no longer finds a hazard and
+normal target pursuit/backtracking resumes immediately.
+
+Files changed from pass 203
+---------------------------
+  bot.h
+  tools/validate_fixed_budget_ai.py
+  tools/validate_pass204_hazard_hysteresis.py   (new)
+  PASS204_HAZARD_HYSTERESIS.txt                 (new)
+
+Audio/ADPCM4 code is unchanged.

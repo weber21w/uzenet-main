@@ -1,0 +1,12 @@
+MegaBomber pass 221 - 8-bit UzeNet input transport
+
+- Network joypad state is now one byte instead of 16 bits.
+- Wire bits preserve B, START and D-pad in their native SNES low-byte positions.
+- A and X are remapped from SNES bits 8/9 into wire bits 1/2 (the Y/SELECT positions, unused by MegaBomber online gameplay).
+- The packed byte therefore carries every input MegaBomber currently consumes online: U/D/L/R, A, B, X, START.
+- FRAME_INPUT shrinks from 3 bytes to 2 bytes total (command + pad): 120 bytes/sec at 60 Hz.
+- FRAME_PAIR shrinks from 5 bytes to 3 bytes total (event + P1 + P2): 180 bytes/sec at 60 Hz per client.
+- uzenet_frame_pad[] shrinks from 4 SRAM bytes to 2. The receive parser shrinks from state+pos+4-byte array to state+one-byte P1 staging.
+- No gameplay/jitter FIFO is allocated in AVR SRAM. The kernel UART ring is only transport ingress and is drained immediately.
+- If a future client-side latency/jitter queue is required, it must be backed by SPI RAM; only queue indices/current-frame state should remain in AVR SRAM.
+- Room still owns the larger input FIFO, now as uint8_t entries instead of uint16_t entries.

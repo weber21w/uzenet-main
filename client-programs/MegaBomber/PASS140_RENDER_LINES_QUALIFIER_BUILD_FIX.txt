@@ -1,0 +1,8 @@
+Pass 140 - render_lines_count qualifier build fix
+
+Pass 139 added render_lines_count to kernel/uzebox.h as volatile, but uzeboxCore.c
+still carried its older local non-volatile extern declaration. avr-gcc correctly
+rejected the conflicting qualifiers.
+
+uzeboxCore.c already includes uzebox.h, so the redundant local declaration has
+been removed. No runtime, audio, preview, loader, or rendering behavior changes.

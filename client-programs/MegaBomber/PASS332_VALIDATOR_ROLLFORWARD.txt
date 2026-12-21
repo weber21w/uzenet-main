@@ -1,0 +1,32 @@
+PASS 332 - LOADER VALIDATOR ROLL-FORWARD
+
+Problem
+-------
+The ADPCM4 release validation chain still contained historical loader assertions
+that were correct when introduced but were superseded by later loader artwork
+and raster changes.  In particular:
+
+- pass307 still required the old 96x40 loading.png even though pass330 uses the
+  deliberate 128x24 asset.
+- pass309 still required a 48-line loader and progress bar on row 5.
+- pass317 still required the standalone diagnostic to be 30x6.
+- pass324 coupled its VSync-driven loader check to the obsolete 48-line height.
+
+Fix
+---
+- pass307 now verifies that loading.png is present/readable; later validators
+  own the exact current dimensions.
+- pass309 retains the single-BASE, VSync-driven, title-restore invariants but no
+  longer freezes superseded bar/raster dimensions.
+- pass317 now validates the current fixed 30x3 diagnostic.
+- pass324 validates the VSync mechanism via LOADER_RENDER_LINES rather than an
+  obsolete numeric line count.
+- Makefile.loadingtest comments now match the current 128x24 / 30x3 / 24-line
+  diagnostic.
+- validate-adpcm4 now also runs the pass330, pass331 and pass332 validators so
+  the newest loader and arena fixes are covered by normal release validation.
+
+Validation
+----------
+make validate-adpcm4 completes successfully in the supplied source tree.
+The actual AVR compile remains dependent on the user's AVR toolchain.

@@ -1,0 +1,13 @@
+MegaBomber pass16 - gameplay fade restore
+
+Fixes the map-select -> gameplay transition remaining black after its blocking
+FadeOut(). STARTMATCH now begins FadeIn(1,false) after LoadLevel() only when the
+screen is fully faded out (fadeStep == 0 and fadeActive == false).
+
+This conditional preserves the existing VictoryMenu -> next-round fade, because
+that path already has a FadeIn() active when STARTMATCH runs.
+
+Validation:
+- MAP=0..3 preprocess successfully with the pass15 trim flags.
+- PNG-backed graphics source audit passes unchanged.
+- data/MUSIC.DAT and default/MUSIC.DAT match.

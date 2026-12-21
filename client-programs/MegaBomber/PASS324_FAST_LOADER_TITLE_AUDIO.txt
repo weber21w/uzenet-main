@@ -1,0 +1,6 @@
+Pass 324
+- BASE now links the 4-bit SPI-ADPCM mixer and starts title music from the already-resident MENU cache.
+- Title cursor movement plays MB_SFX_CURSOR; no title audio is reloaded from SD.
+- Cold preload starts with 128-sector/64 KiB bursts. COMMON/MENU/GAME are verified at both start and 8-byte tail markers.
+- Any fast-path read/verification failure reopens the bundle and retries once with 16-sector/8 KiB bursts.
+- Mode 1 renders only the 48-line loading image/bar between bursts and is disabled during each copy burst.

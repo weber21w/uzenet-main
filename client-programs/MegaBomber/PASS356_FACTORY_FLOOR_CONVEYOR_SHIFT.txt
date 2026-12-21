@@ -1,0 +1,4 @@
+MAP1 / FACTORY FLOOR conveyor geometry moved down one 8x8 tile.
+The shared logical/render coordinates are now CONV_T=6 and CONV_B=18.
+All conveyor drawing, animation, player/bomb movement, restoration, and collision
+continue to derive from those constants, so the whole mechanism moves together.

@@ -1,0 +1,21 @@
+MegaBomber pass110 - direct ADPCM release map verifier fix
+
+Problem
+-------
+`make bundle-adpcm` / `make release-adpcm` could successfully build the EX maps
+as MBXMAP0.UZE..MBXMAP14.UZE, then fail in the post-build signature loop while
+looking for MBRMAP0.UZE.  MAP_UZES was selected from ADPCM at expansion time in
+the outer make; direct ADPCM release targets begin with the default ADPCM=0 even
+though their recursive map build explicitly uses ADPCM=1.
+
+Fix
+---
+- Added explicit MIDI_MAP_UZES and ADPCM_MAP_UZES lists.
+- The EX signature verifier always iterates ADPCM_MAP_UZES, independent of the
+  invoking make's inherited/default ADPCM value.
+- `release`/`bundle-midi` now have target-specific ADPCM=0.
+- `release-adpcm`/`bundle-adpcm` now have target-specific ADPCM=1.
+- ALL_MAP_UZES is formed from the two explicit lists.
+
+This does not alter the pass109 Tower scanline audio implementation, assets,
+RAM-tile count, or UZE bundle layout.

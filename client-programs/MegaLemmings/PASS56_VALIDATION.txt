@@ -1,0 +1,52 @@
+MegaLemmings Pass 56 - Builder geometry and cadence
+
+Problem
+-------
+Level 7, "Tribute to Sliding", exposes a long-standing simplified Builder
+implementation. The resident level is a half-scale conversion of the 640x320
+Lix source and supplies exactly two Builders, so staircase geometry matters.
+
+Previous MegaLemmings Builder
+-----------------------------
+- brick: 5x1 pixels
+- movement per brick: 2 forward, 1 up
+- cadence: one brick every 15-Hz physics tick (15 bricks/s)
+- Builder could not be assigned to an already-building lemming
+
+Pass 56 Builder
+---------------
+- brick: 6x1 pixels (half of Lix's 12x2 Builder brick)
+- movement per brick: 1 forward, 1 up (half of Lix's +2/-2 cycle movement)
+- cadence: one brick every four 15-Hz ticks (~3.75 bricks/s), matching one
+  16-frame cycle at Lix's 60-Hz physics rate
+- 12 bricks therefore make a 12-pixel rise / 12-pixel advance staircase
+- a second Builder may be assigned while already building; it extends the
+  uninterrupted staircase by another 12 bricks
+
+Memory/performance
+------------------
+- No LemState fields were added; sizeof(LemState) remains 10 bytes.
+- Builder cadence uses the existing 2-bit frame field as a modulo-4 divider.
+- Persistent AVR SRAM added: 0 bytes.
+- Terrain-add SPI work is reduced from every physics tick to one in four while
+  a Builder is active.
+- UZLP/UZMU data formats and MEGALEMM.DAT are unchanged.
+
+Validation
+----------
+- host/run_tests.sh passes, including all Pass 41-51 video/SPI regressions.
+- New Builder regression verifies:
+    * level 7 is "Tribute to Sliding" and has exactly two Builders;
+    * first brick is exactly 6x1;
+    * first action moves (+1,-1);
+    * no second action occurs during the following three physics ticks;
+    * a complete 12-brick Builder finishes at (+12,-12);
+    * assigning Builder to Builder extends work from 12 to 24 and consumes
+      the second inventory item.
+- Pass 54 HUD verifier passes: 99 tiles / 6336 bytes.
+- UZLP v15 verifier passes: 469 solo + link, all 1880 streams decode.
+- UZMU v1 verifier passes: 19 songs, 16-byte ring safe.
+
+Hardware play-testing of Level 7 is still required. The implementation now
+matches the source-scale staircase geometry/cadence rather than the old
+simplified geometry, but this test suite is not an automated puzzle solver.

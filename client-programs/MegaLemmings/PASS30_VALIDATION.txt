@@ -1,0 +1,15 @@
+MegaLemmings Pass 30 validation
+
+- Base: Pass 28 gameplay/data architecture; UZLP v10 dependency unchanged.
+- Solo levels: 629 + hidden Invertislands link level.
+- Resident LevelMeta: 55 bytes (was 111).
+- DataFile scratch: 16 bytes (was 32).
+- Expected static AVR Data reduction vs measured Pass 28: 72 bytes.
+- Host stack model: World_EnsureViewport 256 -> 208 bytes.
+- Host stack model: physicsTickCore 208 -> 160 bytes.
+- Current full LemState and visual-fill scratch borrow unscanned HUD back page.
+- Hatch opening overlay replaced by stable final frame.
+- Host regression: PASS.
+- UZLP v10 verify: PASS, 629 solo + Invertislands / 2520 streams.
+- UZMU verify: PASS, 19 songs.
+- Pass 19 video timing invariants: PASS.

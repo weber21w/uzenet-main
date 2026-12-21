@@ -1,0 +1,667 @@
+{
+  "build": 14,
+  "version": "VS local prediction development build 14",
+  "status": "Local development build; not published; VS incomplete",
+  "rom": "default/MOLEMANI.UZE",
+  "sha256": "90111541befd7e338f188e20430464a6ad5511fa514ae66580804702c494a968",
+  "memory": {
+    "backend": "SPI 160x144",
+    "flash": 60894,
+    "flash_free": 546,
+    "sram": 3728,
+    "stack_reserve": 368,
+    "assets": 416864,
+    "package_bytes": 478844,
+    "sha256": "90111541befd7e338f188e20430464a6ad5511fa514ae66580804702c494a968"
+  },
+  "published": false,
+  "public_build": 10,
+  "hardware_tested": false,
+  "prediction": {
+    "correction_smoothing": false,
+    "canonical_lockstep": true,
+    "type": "Display-only local actor movement",
+    "stale_video_fields": 8,
+    "fixed_input_delay": 3,
+    "maximum_steps": 3
+  },
+  "implemented": [
+    "Immutable preview FIFO across retries and neutral startup grants",
+    "Confirmed-state rebasing and action, collision, pickup, hole-entry and stall guards",
+    "Retained background rows with delta writes",
+    "Paired 16-bit canonical checksum sums; matching build required",
+    "Non-inlined terrain helpers reduce the draw frame from 49 to 3 bytes; measured stack headroom 138 bytes"
+  ],
+  "validation": {
+    "native_rules": {
+      "canonical_state_immutable": true,
+      "preview_cases": 8064,
+      "passed": true,
+      "paired_ticks": 115232
+    },
+    "native_pixels": {
+      "snapshots": 1700,
+      "pixels": 39168000,
+      "mismatches": 0,
+      "scope": "actual native C game/compositor with host SPI/FAT stubs; linked assembly tested separately"
+    },
+    "native_network_faults": {
+      "passed": true,
+      "exit_barrier": true,
+      "paired_states": 1289,
+      "lost_reply": true,
+      "corrupt_crc": true,
+      "tag_wrap": true,
+      "check_wait": true,
+      "peer_timeout": true,
+      "malformed_run": true,
+      "checksum_divergence": true
+    },
+    "paired_avr": {
+      "passed": true,
+      "ticks": [
+        304,
+        304
+      ],
+      "paired_states": 1004,
+      "rounds": 2,
+      "lost_reply_recovered": true,
+      "at_bootstrap": true,
+      "baud": 57600,
+      "checks": [
+        2,
+        3
+      ],
+      "uart_overruns": 0,
+      "missed_play_frames": 0,
+      "check_wait": true,
+      "cancel_rejoin": true,
+      "stack_gap": [
+        92,
+        92
+      ],
+      "vs_audio_peaks": [
+        [
+          21,
+          232
+        ],
+        [
+          21,
+          232
+        ]
+      ],
+      "audio_method": "AVR PWM writes; independent of paused SDL playback queue",
+      "hardware_tested": false,
+      "rom_sha256": "b277b1975236c1af58952062b288fb2cc4fb2b719de6c0283d5bc9a185e97927"
+    },
+    "browser_full": {
+      "failure": "Both clients recorded a missed video frame by canonical frames 881/882; match incomplete",
+      "passed": false,
+      "report": "build/vs-stack-fix-validation/browser-full/verification.json",
+      "rom_sha256": "90111541befd7e338f188e20430464a6ad5511fa514ae66580804702c494a968"
+    },
+    "avr_video": {
+      "passed": false,
+      "port": 40161,
+      "rom": "/dev/shm/mole-vs14-final-video/MOLEMANI.UZE",
+      "rom_sha256": "b277b1975236c1af58952062b288fb2cc4fb2b719de6c0283d5bc9a185e97927",
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 40161,
+        "client": 0,
+        "max_clients": 16
+      },
+      "boot_cycles": 733593103,
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 112,
+        "live_updates": 113
+      },
+      "timing": [
+        {
+          "label": "vs-dir0-hoe0",
+          "frames": 16,
+          "worst_cycles": 85588
+        },
+        {
+          "label": "vs-dir0-hoe1",
+          "frames": 16,
+          "worst_cycles": 101783
+        },
+        {
+          "label": "vs-dir0-hoe2",
+          "frames": 16,
+          "worst_cycles": 129037
+        },
+        {
+          "label": "vs-dir0-hoe5",
+          "frames": 16,
+          "worst_cycles": 87249
+        },
+        {
+          "label": "vs-dir1-hoe0",
+          "frames": 16,
+          "worst_cycles": 104920
+        },
+        {
+          "label": "vs-dir1-hoe1",
+          "frames": 16,
+          "worst_cycles": 94043
+        },
+        {
+          "label": "vs-dir1-hoe2",
+          "frames": 16,
+          "worst_cycles": 129117
+        },
+        {
+          "label": "vs-dir1-hoe5",
+          "frames": 16,
+          "worst_cycles": 90752
+        },
+        {
+          "label": "vs-dir2-hoe0",
+          "frames": 16,
+          "worst_cycles": 90791
+        },
+        {
+          "label": "vs-dir2-hoe1",
+          "frames": 16,
+          "worst_cycles": 126253
+        },
+        {
+          "label": "vs-dir2-hoe2",
+          "frames": 16,
+          "worst_cycles": 129230
+        },
+        {
+          "label": "vs-dir2-hoe5",
+          "frames": 16,
+          "worst_cycles": 92062
+        },
+        {
+          "label": "vs-dir3-hoe0",
+          "frames": 16,
+          "worst_cycles": 92213
+        },
+        {
+          "label": "vs-dir3-hoe1",
+          "frames": 16,
+          "worst_cycles": 103713
+        },
+        {
+          "label": "vs-dir3-hoe2",
+          "frames": 16,
+          "worst_cycles": 142280
+        },
+        {
+          "label": "vs-dir3-hoe5",
+          "frames": 16,
+          "worst_cycles": 93944
+        },
+        {
+          "label": "vs-maggie-full-visit",
+          "frames": 420,
+          "worst_cycles": 175897
+        }
+      ],
+      "vs": {
+        "directional_actions": 16,
+        "maggie_visit": true,
+        "scope": "Actual VS game/view code through the shared bonus driver; isolated state setup. Paired network tested separately."
+      }
+    },
+    "cuex_headless": {
+      "passed": true,
+      "port": 42904,
+      "rom": "C:\\uzebox-master\\demos\\MoleMania\\build\\vs-stack-fix-validation\\MOLEMANI.UZE",
+      "rom_sha256": "90111541befd7e338f188e20430464a6ad5511fa514ae66580804702c494a968",
+      "emulator": {
+        "path": "C:\\cuzebox-dev-green-led\\cuzebox-ex-main\\cuzebox.exe",
+        "sha256": "1594c9af8ede9c83b27523b14f7342e5501aba7f902e63e3559a450f67941e68",
+        "headless": true
+      },
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 42904,
+        "client": 0,
+        "max_clients": 16
+      },
+      "boot_cycles": 810166402,
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 112,
+        "live_updates": 113
+      },
+      "timing": [
+        {
+          "label": "vs-dir0-hoe0",
+          "frames": 16,
+          "worst_cycles": 86086
+        },
+        {
+          "label": "vs-dir0-hoe1",
+          "frames": 16,
+          "worst_cycles": 102286
+        },
+        {
+          "label": "vs-dir0-hoe2",
+          "frames": 16,
+          "worst_cycles": 129646
+        },
+        {
+          "label": "vs-dir0-hoe5",
+          "frames": 16,
+          "worst_cycles": 87760
+        },
+        {
+          "label": "vs-dir1-hoe0",
+          "frames": 16,
+          "worst_cycles": 105739
+        },
+        {
+          "label": "vs-dir1-hoe1",
+          "frames": 16,
+          "worst_cycles": 94854
+        },
+        {
+          "label": "vs-dir1-hoe2",
+          "frames": 16,
+          "worst_cycles": 129723
+        },
+        {
+          "label": "vs-dir1-hoe5",
+          "frames": 16,
+          "worst_cycles": 91258
+        },
+        {
+          "label": "vs-dir2-hoe0",
+          "frames": 16,
+          "worst_cycles": 91296
+        },
+        {
+          "label": "vs-dir2-hoe1",
+          "frames": 16,
+          "worst_cycles": 126761
+        },
+        {
+          "label": "vs-dir2-hoe2",
+          "frames": 16,
+          "worst_cycles": 129836
+        },
+        {
+          "label": "vs-dir2-hoe5",
+          "frames": 16,
+          "worst_cycles": 92886
+        },
+        {
+          "label": "vs-dir3-hoe0",
+          "frames": 16,
+          "worst_cycles": 93024
+        },
+        {
+          "label": "vs-dir3-hoe1",
+          "frames": 16,
+          "worst_cycles": 104207
+        },
+        {
+          "label": "vs-dir3-hoe2",
+          "frames": 16,
+          "worst_cycles": 142772
+        },
+        {
+          "label": "vs-dir3-hoe5",
+          "frames": 16,
+          "worst_cycles": 94754
+        },
+        {
+          "label": "vs-maggie-full-visit",
+          "frames": 420,
+          "worst_cycles": 176708
+        }
+      ],
+      "vs": {
+        "directional_actions": 16,
+        "maggie_visit": true,
+        "scope": "Actual VS game/view code through the shared bonus driver; isolated state setup. Paired network tested separately."
+      },
+      "stack_guard_untouched_bytes": 138,
+      "stack_guard_required_bytes": 96,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "vs-dir0-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir0-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir0-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir0-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-maggie-hole",
+          "pixels": 23040,
+          "scene": 69
+        }
+      ],
+      "pixels_verified": 414720,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 18
+      }
+    },
+    "cuex_unaligned": {
+      "passed": true,
+      "port": 31879,
+      "rom": "C:\\uzebox-master\\demos\\MoleMania\\build\\vs-unaligned-validation\\MOLEMANI.UZE",
+      "rom_sha256": "90111541befd7e338f188e20430464a6ad5511fa514ae66580804702c494a968",
+      "emulator": {
+        "path": "C:\\cuzebox-dev-green-led\\cuzebox-ex-main\\cuzebox.exe",
+        "sha256": "1594c9af8ede9c83b27523b14f7342e5501aba7f902e63e3559a450f67941e68",
+        "headless": true
+      },
+      "hello": {
+        "ok": 1,
+        "hello": "CUzeBox API",
+        "port": 31879,
+        "client": 0,
+        "max_clients": 16
+      },
+      "boot_cycles": 810166402,
+      "startup": {
+        "live_enabled": 1,
+        "live_busy": 0,
+        "live_error": 0,
+        "live_missed": 0,
+        "live_frames": 112,
+        "live_updates": 113
+      },
+      "timing": [
+        {
+          "label": "vs-dir0-hoe0",
+          "frames": 16,
+          "worst_cycles": 159335
+        },
+        {
+          "label": "vs-dir0-hoe1",
+          "frames": 16,
+          "worst_cycles": 153649
+        },
+        {
+          "label": "vs-dir0-hoe2",
+          "frames": 16,
+          "worst_cycles": 173222
+        },
+        {
+          "label": "vs-dir0-hoe5",
+          "frames": 16,
+          "worst_cycles": 96434
+        },
+        {
+          "label": "vs-dir1-hoe0",
+          "frames": 16,
+          "worst_cycles": 140048
+        },
+        {
+          "label": "vs-dir1-hoe1",
+          "frames": 16,
+          "worst_cycles": 134063
+        },
+        {
+          "label": "vs-dir1-hoe2",
+          "frames": 16,
+          "worst_cycles": 175512
+        },
+        {
+          "label": "vs-dir1-hoe5",
+          "frames": 16,
+          "worst_cycles": 96429
+        },
+        {
+          "label": "vs-dir2-hoe0",
+          "frames": 16,
+          "worst_cycles": 141093
+        },
+        {
+          "label": "vs-dir2-hoe1",
+          "frames": 16,
+          "worst_cycles": 137652
+        },
+        {
+          "label": "vs-dir2-hoe2",
+          "frames": 16,
+          "worst_cycles": 173668
+        },
+        {
+          "label": "vs-dir2-hoe5",
+          "frames": 16,
+          "worst_cycles": 98434
+        },
+        {
+          "label": "vs-dir3-hoe0",
+          "frames": 16,
+          "worst_cycles": 151677
+        },
+        {
+          "label": "vs-dir3-hoe1",
+          "frames": 16,
+          "worst_cycles": 142677
+        },
+        {
+          "label": "vs-dir3-hoe2",
+          "frames": 16,
+          "worst_cycles": 171549
+        },
+        {
+          "label": "vs-dir3-hoe5",
+          "frames": 16,
+          "worst_cycles": 95517
+        }
+      ],
+      "vs": {
+        "directional_actions": 16,
+        "maggie_visit": false,
+        "unaligned": true,
+        "scope": "Actual VS game/view code through the shared bonus driver; isolated state setup. Paired network tested separately."
+      },
+      "stack_guard_untouched_bytes": 138,
+      "stack_guard_required_bytes": 96,
+      "pictures": [
+        {
+          "name": "mode-select",
+          "pixels": 23040,
+          "scene": 1
+        },
+        {
+          "name": "vs-dir0-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir0-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir0-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir0-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir1-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir2-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe0",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe1",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe2",
+          "pixels": 23040,
+          "scene": 69
+        },
+        {
+          "name": "vs-dir3-hoe5",
+          "pixels": 23040,
+          "scene": 69
+        }
+      ],
+      "pixels_verified": 391680,
+      "final": {
+        "live_error": 0,
+        "live_missed": 0,
+        "live_peak": 18
+      }
+    },
+    "browser_first_miss_diagnostics": {
+      "passed": false,
+      "first_miss_captured": false,
+      "attempts": [
+        {
+          "report": "build/vs-first-miss-validation/verification.json",
+          "outcome": "Guest connection timeout before gameplay"
+        },
+        {
+          "report": "build/vs-first-miss-validation-retry/verification.json",
+          "outcome": "Relay E3 match unavailable/ended at frames 345/347; no video misses before exit"
+        }
+      ],
+      "rom_sha256": "90111541befd7e338f188e20430464a6ad5511fa514ae66580804702c494a968"
+    }
+  },
+  "limitations": [
+    "Long live-relay browser match video timing remains a release blocker",
+    "Remaining Muddy action poses, audio and original interaction fidelity",
+    "Physical consoles and Wi-Fi unverified"
+  ]
+}

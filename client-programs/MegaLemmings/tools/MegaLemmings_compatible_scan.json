@@ -1,0 +1,2871 @@
+{
+  "magic": "UZLP",
+  "version": 10,
+  "policy": "pass28-spi-gadgets",
+  "count": 629,
+  "source_candidates": 874,
+  "curated_exclude_mask": 3169,
+  "accepted_source_indices": [
+    0,
+    2,
+    4,
+    6,
+    8,
+    9,
+    10,
+    11,
+    13,
+    14,
+    17,
+    19,
+    20,
+    21,
+    22,
+    23,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    35,
+    36,
+    37,
+    38,
+    39,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    49,
+    50,
+    51,
+    54,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    66,
+    67,
+    68,
+    69,
+    71,
+    73,
+    74,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    86,
+    87,
+    88,
+    89,
+    91,
+    92,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    106,
+    107,
+    108,
+    109,
+    112,
+    114,
+    115,
+    116,
+    117,
+    118,
+    120,
+    122,
+    123,
+    124,
+    126,
+    127,
+    128,
+    129,
+    130,
+    131,
+    132,
+    133,
+    134,
+    139,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    151,
+    156,
+    157,
+    159,
+    161,
+    164,
+    168,
+    174,
+    175,
+    176,
+    179,
+    180,
+    181,
+    182,
+    184,
+    186,
+    187,
+    188,
+    189,
+    194,
+    195,
+    197,
+    198,
+    200,
+    203,
+    204,
+    205,
+    208,
+    209,
+    210,
+    213,
+    214,
+    215,
+    216,
+    217,
+    218,
+    220,
+    221,
+    222,
+    223,
+    224,
+    225,
+    226,
+    228,
+    229,
+    230,
+    231,
+    232,
+    234,
+    235,
+    236,
+    238,
+    239,
+    241,
+    242,
+    243,
+    245,
+    246,
+    247,
+    248,
+    249,
+    250,
+    251,
+    252,
+    253,
+    255,
+    256,
+    257,
+    259,
+    260,
+    262,
+    263,
+    264,
+    265,
+    267,
+    268,
+    269,
+    270,
+    271,
+    275,
+    276,
+    277,
+    278,
+    279,
+    280,
+    281,
+    282,
+    288,
+    289,
+    290,
+    291,
+    293,
+    296,
+    297,
+    299,
+    300,
+    301,
+    304,
+    305,
+    306,
+    307,
+    308,
+    309,
+    310,
+    311,
+    312,
+    313,
+    316,
+    318,
+    319,
+    320,
+    321,
+    322,
+    323,
+    324,
+    325,
+    326,
+    328,
+    329,
+    330,
+    331,
+    334,
+    336,
+    337,
+    338,
+    339,
+    340,
+    344,
+    346,
+    348,
+    350,
+    352,
+    355,
+    356,
+    357,
+    358,
+    359,
+    361,
+    362,
+    363,
+    364,
+    366,
+    367,
+    368,
+    369,
+    370,
+    371,
+    372,
+    374,
+    375,
+    377,
+    378,
+    380,
+    381,
+    382,
+    383,
+    384,
+    385,
+    386,
+    387,
+    388,
+    389,
+    391,
+    392,
+    393,
+    394,
+    396,
+    399,
+    400,
+    401,
+    403,
+    406,
+    408,
+    410,
+    411,
+    412,
+    413,
+    414,
+    415,
+    418,
+    419,
+    421,
+    422,
+    423,
+    426,
+    427,
+    429,
+    430,
+    432,
+    433,
+    435,
+    436,
+    437,
+    440,
+    441,
+    443,
+    444,
+    445,
+    446,
+    447,
+    448,
+    449,
+    450,
+    451,
+    453,
+    454,
+    455,
+    456,
+    457,
+    458,
+    459,
+    461,
+    462,
+    464,
+    465,
+    466,
+    469,
+    470,
+    471,
+    472,
+    473,
+    475,
+    476,
+    477,
+    478,
+    480,
+    484,
+    486,
+    487,
+    488,
+    489,
+    490,
+    492,
+    493,
+    495,
+    496,
+    497,
+    499,
+    500,
+    501,
+    503,
+    505,
+    506,
+    508,
+    511,
+    512,
+    513,
+    514,
+    515,
+    516,
+    519,
+    520,
+    521,
+    522,
+    523,
+    524,
+    525,
+    526,
+    527,
+    531,
+    534,
+    536,
+    537,
+    539,
+    540,
+    541,
+    542,
+    543,
+    544,
+    545,
+    546,
+    547,
+    548,
+    549,
+    550,
+    551,
+    553,
+    554,
+    555,
+    556,
+    557,
+    559,
+    560,
+    562,
+    563,
+    564,
+    566,
+    567,
+    568,
+    569,
+    570,
+    571,
+    572,
+    574,
+    575,
+    576,
+    578,
+    579,
+    580,
+    581,
+    583,
+    586,
+    594,
+    600,
+    603,
+    606,
+    607,
+    608,
+    609,
+    610,
+    611,
+    612,
+    614,
+    615,
+    616,
+    617,
+    621,
+    622,
+    623,
+    625,
+    626,
+    627,
+    628,
+    629,
+    630,
+    632,
+    635,
+    636,
+    637,
+    639,
+    644,
+    645,
+    646,
+    647,
+    648,
+    650,
+    652,
+    653,
+    654,
+    655,
+    656,
+    658,
+    659,
+    660,
+    662,
+    663,
+    664,
+    666,
+    668,
+    669,
+    670,
+    672,
+    674,
+    675,
+    676,
+    677,
+    678,
+    680,
+    681,
+    682,
+    683,
+    685,
+    686,
+    688,
+    689,
+    690,
+    691,
+    693,
+    695,
+    696,
+    697,
+    698,
+    700,
+    701,
+    702,
+    703,
+    705,
+    706,
+    707,
+    708,
+    710,
+    711,
+    712,
+    713,
+    714,
+    715,
+    716,
+    717,
+    718,
+    719,
+    720,
+    721,
+    723,
+    724,
+    725,
+    726,
+    727,
+    730,
+    731,
+    732,
+    733,
+    734,
+    735,
+    736,
+    739,
+    741,
+    742,
+    743,
+    745,
+    746,
+    747,
+    749,
+    750,
+    751,
+    752,
+    753,
+    754,
+    759,
+    761,
+    762,
+    763,
+    764,
+    765,
+    766,
+    767,
+    768,
+    769,
+    770,
+    772,
+    773,
+    774,
+    775,
+    776,
+    777,
+    778,
+    779,
+    780,
+    781,
+    782,
+    783,
+    784,
+    785,
+    786,
+    787,
+    788,
+    789,
+    790,
+    791,
+    792,
+    793,
+    794,
+    795,
+    796,
+    797,
+    799,
+    800,
+    802,
+    803,
+    804,
+    805,
+    806,
+    807,
+    809,
+    810,
+    811,
+    812,
+    815,
+    816,
+    817,
+    819,
+    820,
+    821,
+    822,
+    823,
+    824,
+    826,
+    828,
+    829,
+    830,
+    831,
+    833,
+    834,
+    835,
+    838,
+    839,
+    840,
+    841,
+    842,
+    843,
+    844,
+    845,
+    846,
+    847,
+    848,
+    849,
+    850,
+    851,
+    852,
+    853,
+    854,
+    855,
+    856,
+    859,
+    860,
+    861,
+    863,
+    865,
+    866,
+    867,
+    868,
+    869,
+    870,
+    871,
+    872
+  ],
+  "skipped": [
+    {
+      "source_index": 1,
+      "title": "Builders",
+      "source": "levels/tutorial/basic/builders.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 3,
+      "title": "Batters and Directional Force",
+      "source": "levels/tutorial/basic/batters.txt",
+      "flags": 38,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 5,
+      "title": "Cubers",
+      "source": "levels/tutorial/basic/cubers.txt",
+      "flags": 38,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 7,
+      "title": "Exploders",
+      "source": "levels/tutorial/basic/exploders.txt",
+      "flags": 160,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 12,
+      "title": "Runners",
+      "source": "levels/tutorial/basic/runners.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 15,
+      "title": "Beaten into shape",
+      "source": "levels/single/clam/Arcane/beaten-into-shape.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 16,
+      "title": "Box of Tricks",
+      "source": "levels/single/clam/Arcane/box-of-tricks.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 18,
+      "title": "Compression Method Infinity",
+      "source": "levels/single/clam/Arcane/compression-method-infinity.txt",
+      "flags": 2070,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 24,
+      "title": "Lazy Clowns",
+      "source": "levels/single/clam/Arcane/lazy-clowns.txt",
+      "flags": 2086,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 25,
+      "title": "LixBot Lab",
+      "source": "levels/single/clam/Arcane/lixbot-lab.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 34,
+      "title": "Send in the Square Squad",
+      "source": "levels/single/clam/Arcane/send-in-the-square-squad.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 40,
+      "title": "Another Pick in the Wall",
+      "source": "levels/single/clam/Flingsane/another-pick-in-the-wall.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 48,
+      "title": "Globe of Death",
+      "source": "levels/single/clam/Flingsane/globe-of-death.txt",
+      "flags": 48,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 52,
+      "title": "Skyline Skydiving",
+      "source": "levels/single/clam/Flingsane/skyline-skydiving.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 53,
+      "title": "The Great Wall of Lix",
+      "source": "levels/single/clam/Flingsane/the-great-wall-of-lix.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 55,
+      "title": "War of Attrition",
+      "source": "levels/single/clam/Flingsane/war-of-attrition.txt",
+      "flags": 2082,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 65,
+      "title": "Flotilla",
+      "source": "levels/single/clam/Humane/flotilla.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 70,
+      "title": "Pachinkube",
+      "source": "levels/single/clam/Humane/pachinkube.txt",
+      "flags": 36,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 72,
+      "title": "Play Bridge",
+      "source": "levels/single/clam/Humane/play-bridge.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 75,
+      "title": "The endless steps",
+      "source": "levels/single/clam/Humane/the-endless-steps.txt",
+      "flags": 36,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 85,
+      "title": "Dig This!",
+      "source": "levels/single/clam/Insane/dig-this.txt",
+      "flags": 38,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 90,
+      "title": "House of Horrors",
+      "source": "levels/single/clam/Insane/house-of-horrors.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 93,
+      "title": "Lix Recycling Plant",
+      "source": "levels/single/clam/Insane/lix-recycling-plant.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 105,
+      "title": "Wrap your head around this one!",
+      "source": "levels/single/clam/Insane/wrap-your-head-around-this-one.txt",
+      "flags": 2066,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 110,
+      "title": "Big Bang",
+      "source": "levels/single/clam/Outtakes/big-bang.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 111,
+      "title": "Called in the Wrong Squad?",
+      "source": "levels/single/clam/Outtakes/called-in-the-wrong-squad.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 113,
+      "title": "Chaos Theory",
+      "source": "levels/single/clam/Outtakes/chaos-theory.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 119,
+      "title": "Hidden Springs",
+      "source": "levels/single/clam/Outtakes/hidden-springs.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 121,
+      "title": "Interval Training",
+      "source": "levels/single/clam/Outtakes/interval-training.txt",
+      "flags": 48,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 125,
+      "title": "Little Bang",
+      "source": "levels/single/clam/Outtakes/little-bang.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 135,
+      "title": "Construction Site Conundrum",
+      "source": "levels/single/geoo/classy/constructionsiteconundrum.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 136,
+      "title": "Dangerous Goods",
+      "source": "levels/single/geoo/classy/dangerousgoods.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 137,
+      "title": "Day-care Center",
+      "source": "levels/single/geoo/classy/daycarecenter.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 138,
+      "title": "Fast Food Forest",
+      "source": "levels/single/geoo/classy/fastfoodforest.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 140,
+      "title": "Frog Clog",
+      "source": "levels/single/geoo/classy/frogclog.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 150,
+      "title": "This Level Socks!",
+      "source": "levels/single/geoo/classy/thislevelsocks.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 152,
+      "title": "Bricklayers",
+      "source": "levels/single/geoo/flowy/bricklayers.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 153,
+      "title": "Conga Line",
+      "source": "levels/single/geoo/flowy/congaline.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 154,
+      "title": "Cultist Congregation",
+      "source": "levels/single/geoo/flowy/cultistcongregation.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 155,
+      "title": "Downward Reduction Solitaire",
+      "source": "levels/single/geoo/flowy/downwardreductionsolitaire.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 158,
+      "title": "Merge Sort *",
+      "source": "levels/single/geoo/flowy/mergesort.txt",
+      "flags": 2210,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 160,
+      "title": "Octomerge",
+      "source": "levels/single/geoo/flowy/octomerge.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 162,
+      "title": "Orange Blues",
+      "source": "levels/single/geoo/flowy/orangeblues.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 163,
+      "title": "Origami Apprentice",
+      "source": "levels/single/geoo/flowy/origamiapprentice.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 165,
+      "title": "Origami Master",
+      "source": "levels/single/geoo/flowy/origamimaster.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 166,
+      "title": "Origami Novice",
+      "source": "levels/single/geoo/flowy/origaminovice.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 167,
+      "title": "Pair Dance",
+      "source": "levels/single/geoo/flowy/pairdance.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 169,
+      "title": "Recycling Plant *",
+      "source": "levels/single/geoo/flowy/recyclingplant.txt",
+      "flags": 2210,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 170,
+      "title": "Roots of Life",
+      "source": "levels/single/geoo/flowy/rootsoflife.txt",
+      "flags": 36,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 171,
+      "title": "Sparsification",
+      "source": "levels/single/geoo/flowy/sparsification.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 172,
+      "title": "Striking News at Ten *",
+      "source": "levels/single/geoo/flowy/strikingnewsatten.txt",
+      "flags": 2210,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 173,
+      "title": "Threefold",
+      "source": "levels/single/geoo/flowy/threefold.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 177,
+      "title": "Cluster Bomb",
+      "source": "levels/single/geoo/loony/clusterbomb.txt",
+      "flags": 2058,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 178,
+      "title": "Decompression Method (Part 2)",
+      "source": "levels/single/geoo/loony/decompressionmethod2.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 183,
+      "title": "Filter, Map, Fold",
+      "source": "levels/single/geoo/loony/filtermapfold.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 185,
+      "title": "Kick Them When They're Down",
+      "source": "levels/single/geoo/loony/kickthemwhentheyredown.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 190,
+      "title": "Out of the Box",
+      "source": "levels/single/geoo/loony/outofthebox.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 191,
+      "title": "Pick Me Up",
+      "source": "levels/single/geoo/loony/pickmeup.txt",
+      "flags": 2186,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 192,
+      "title": "Rush Job",
+      "source": "levels/single/geoo/loony/rushjob.txt",
+      "flags": 2070,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 193,
+      "title": "Six Pack",
+      "source": "levels/single/geoo/loony/sixpack.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 196,
+      "title": "Three Little Men",
+      "source": "levels/single/geoo/loony/threelittle.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 199,
+      "title": "Die Raupe",
+      "source": "levels/single/geoo/sketchy/dieraupe.txt",
+      "flags": 2066,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 201,
+      "title": "Hare and Tortoise (Part 1)",
+      "source": "levels/single/geoo/sketchy/hareandtortoise.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 202,
+      "title": "Hare and Tortoise (Part 2)",
+      "source": "levels/single/geoo/sketchy/hareandtortoise2.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 206,
+      "title": "Lowest Common Multiple",
+      "source": "levels/single/geoo/sketchy/lowestcommonmultiple.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 207,
+      "title": "Marching Band",
+      "source": "levels/single/geoo/sketchy/marchingband.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 211,
+      "title": "Temple Escape",
+      "source": "levels/single/geoo/sketchy/templeescape.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 212,
+      "title": "The Last Shall Be First",
+      "source": "levels/single/geoo/sketchy/thelastshallbefirst.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 219,
+      "title": "Homotopy Theory",
+      "source": "levels/single/geoo/wrappy/homotopytheory.txt",
+      "flags": 50,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 227,
+      "title": "Playground Hazard",
+      "source": "levels/single/geoo/wrappy/playgroundhazard.txt",
+      "flags": 2066,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 233,
+      "title": "Three Lane Highway",
+      "source": "levels/single/geoo/wrappy/threelanehighway.txt",
+      "flags": 2102,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 237,
+      "title": "A Completely Ridiculous Level",
+      "source": "levels/single/lemforum/Cunning/acompletelyridiculous.txt",
+      "flags": 2066,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 240,
+      "title": "Babylon Fading",
+      "source": "levels/single/lemforum/Cunning/babylonfading.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 244,
+      "title": "Compression Method 2",
+      "source": "levels/single/lemforum/Cunning/compressionmethod2.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 254,
+      "title": "Labyrinth of Persia",
+      "source": "levels/single/lemforum/Cunning/labyrinth.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 258,
+      "title": "Mental Process",
+      "source": "levels/single/lemforum/Cunning/mentalprocess.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 261,
+      "title": "Once You Pop, You Can't Stop!",
+      "source": "levels/single/lemforum/Cunning/onceyoupop.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 266,
+      "title": "Some Like to Run",
+      "source": "levels/single/lemforum/Cunning/someliketorun.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 272,
+      "title": "Vignette",
+      "source": "levels/single/lemforum/Cunning/vignette.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 273,
+      "title": "Walk the Plank",
+      "source": "levels/single/lemforum/Cunning/walktheplank.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 274,
+      "title": "Watch Ye Step!",
+      "source": "levels/single/lemforum/Cunning/watchyestep.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 283,
+      "title": "Death or Glory",
+      "source": "levels/single/lemforum/Daunting/deathorglory.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 284,
+      "title": "Derailed Level",
+      "source": "levels/single/lemforum/Daunting/derailedlevel.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 285,
+      "title": "Duality",
+      "source": "levels/single/lemforum/Daunting/duality.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 286,
+      "title": "Feel the Pressure",
+      "source": "levels/single/lemforum/Daunting/feelthepressure.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 287,
+      "title": "Gomen ne sunao ja nakute",
+      "source": "levels/single/lemforum/Daunting/gomenne.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 292,
+      "title": "Just Stop the Bleeding",
+      "source": "levels/single/lemforum/Daunting/juststop.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 294,
+      "title": "Lix Ferenda",
+      "source": "levels/single/lemforum/Daunting/lixferenda.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 295,
+      "title": "Merge Sort",
+      "source": "levels/single/lemforum/Daunting/mergesort.txt",
+      "flags": 2210,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 298,
+      "title": "Railroad Plot",
+      "source": "levels/single/lemforum/Daunting/offtherails.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 302,
+      "title": "Rhapsody--",
+      "source": "levels/single/lemforum/Daunting/rhapsody.txt",
+      "flags": 2082,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 303,
+      "title": "Round Trip",
+      "source": "levels/single/lemforum/Daunting/roundtrip.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 314,
+      "title": "Tribute to Benny Hill",
+      "source": "levels/single/lemforum/Daunting/tributetobennyhill.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 315,
+      "title": "Two for His Heels",
+      "source": "levels/single/lemforum/Daunting/twoforhisheels.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 317,
+      "title": "Ascending and Descending",
+      "source": "levels/single/lemforum/Hopeless/ascending.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 327,
+      "title": "Empty Space is Hardly a Waste",
+      "source": "levels/single/lemforum/Hopeless/emptyspace.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 332,
+      "title": "Las Ranas Hermanas",
+      "source": "levels/single/lemforum/Hopeless/lasranas.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 333,
+      "title": "Love is Over",
+      "source": "levels/single/lemforum/Hopeless/loveisover.txt",
+      "flags": 36,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 335,
+      "title": "No More Heroes",
+      "source": "levels/single/lemforum/Hopeless/nomoreheroes.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 341,
+      "title": "Recycling Plant",
+      "source": "levels/single/lemforum/Hopeless/recyclingplant.txt",
+      "flags": 2210,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 342,
+      "title": "Rhapsody in Blue",
+      "source": "levels/single/lemforum/Hopeless/rhapsodyinblue.txt",
+      "flags": 2082,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 343,
+      "title": "Striking News at Ten",
+      "source": "levels/single/lemforum/Hopeless/strikingnewsatten.txt",
+      "flags": 2210,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 345,
+      "title": "Systematic Separation",
+      "source": "levels/single/lemforum/Hopeless/systematicsep.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 347,
+      "title": "The Hotel in Hell",
+      "source": "levels/single/lemforum/Hopeless/thehotelinhell.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 349,
+      "title": "The Mile High Club",
+      "source": "levels/single/lemforum/Hopeless/themilehighclub.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 351,
+      "title": "Think Inside the Box",
+      "source": "levels/single/lemforum/Hopeless/thinkinside.txt",
+      "flags": 2094,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 353,
+      "title": "We're in This One Together",
+      "source": "levels/single/lemforum/Hopeless/wereinthisonetog.txt",
+      "flags": 2214,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 354,
+      "title": "Won't Get Fooled Again",
+      "source": "levels/single/lemforum/Hopeless/wontgetfooledagain.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 360,
+      "title": "Any Way You Want",
+      "source": "levels/single/lemforum/Lovely/anyway.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 365,
+      "title": "Charge of the Lix Brigade",
+      "source": "levels/single/lemforum/Lovely/chargeofthelix.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 373,
+      "title": "Goblin City",
+      "source": "levels/single/lemforum/Lovely/goblincity.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 376,
+      "title": "Let's Block and Blow?",
+      "source": "levels/single/lemforum/Lovely/letsblockandblow.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 379,
+      "title": "Lix Potion Number Nine",
+      "source": "levels/single/lemforum/Lovely/lixpotion.txt",
+      "flags": 2082,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 390,
+      "title": "The Road Goes Ever On",
+      "source": "levels/single/lemforum/Lovely/theroadgoeseveron.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 395,
+      "title": "Walk Them Golden Stairs",
+      "source": "levels/single/lemforum/Lovely/walkthem.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 397,
+      "title": "100 Ways to Die",
+      "source": "levels/single/lemforum/Quirky/100waystodie.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 398,
+      "title": "Alien Abduction",
+      "source": "levels/single/lemforum/Quirky/alienabduction.txt",
+      "flags": 2058,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 402,
+      "title": "Box Set",
+      "source": "levels/single/lemforum/Quirky/boxset.txt",
+      "flags": 2094,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 404,
+      "title": "Cubic Interpolation",
+      "source": "levels/single/lemforum/Quirky/cubicinterpolation.txt",
+      "flags": 46,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 405,
+      "title": "Decompression Method",
+      "source": "levels/single/lemforum/Quirky/decompression.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 407,
+      "title": "Downpour",
+      "source": "levels/single/lemforum/Quirky/downpour.txt",
+      "flags": 2110,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 409,
+      "title": "Exit, Stage Right",
+      "source": "levels/single/lemforum/Quirky/exitstageright.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 416,
+      "title": "Infrastructure Budget Cut",
+      "source": "levels/single/lemforum/Quirky/infrastructure.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 417,
+      "title": "Land of Rainbows and Unicorns",
+      "source": "levels/single/lemforum/Quirky/landofrainbows.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 420,
+      "title": "Lix Lata",
+      "source": "levels/single/lemforum/Quirky/lixlata.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 424,
+      "title": "Ramen Masterchef",
+      "source": "levels/single/lemforum/Quirky/ramenmaster.txt",
+      "flags": 174,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 425,
+      "title": "Roundabout",
+      "source": "levels/single/lemforum/Quirky/roundabout.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 428,
+      "title": "The Adventure Playground",
+      "source": "levels/single/lemforum/Quirky/theadventureplaygr.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 431,
+      "title": "The Rainbow Road",
+      "source": "levels/single/lemforum/Quirky/therainbowroad.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 434,
+      "title": "Tribute to Flagpole Sitting",
+      "source": "levels/single/lemforum/Quirky/tributetoflagpole.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 438,
+      "title": "3.1.1.1",
+      "source": "levels/single/lemforum/Vicious/3111.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 439,
+      "title": "Alien Invasion",
+      "source": "levels/single/lemforum/Vicious/alieninvasion.txt",
+      "flags": 38,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 442,
+      "title": "Betcha Can't Save Just One!",
+      "source": "levels/single/lemforum/Vicious/betchacantsave.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 452,
+      "title": "Endeavor",
+      "source": "levels/single/lemforum/Vicious/endeavor.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 460,
+      "title": "Lixster Quadrille",
+      "source": "levels/single/lemforum/Vicious/lixsterquadrille.txt",
+      "flags": 36,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 463,
+      "title": "One-Lix Showdown",
+      "source": "levels/single/lemforum/Vicious/onelixshowdown.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 467,
+      "title": "The Last Laugh",
+      "source": "levels/single/lemforum/Vicious/thelastlaugh.txt",
+      "flags": 2058,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 468,
+      "title": "Theresa Falls Up the Stairs",
+      "source": "levels/single/lemforum/Vicious/theresa.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 474,
+      "title": "Triangle Inequality",
+      "source": "levels/single/lemforum/Vicious/triangleineq.txt",
+      "flags": 2086,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 479,
+      "title": "Inside Your Router",
+      "source": "levels/single/misc/contests/2023/insideyourrouter.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 481,
+      "title": "Rhizome",
+      "source": "levels/single/misc/contests/2023/rhizome.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 482,
+      "title": "The Last Shall Be First",
+      "source": "levels/single/misc/contests/2023/thelastshallbefirst.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 483,
+      "title": "Cycle Decomposition",
+      "source": "levels/single/misc/contests/cycledecomposition.txt",
+      "flags": 2066,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 485,
+      "title": "Amethyst Nightmare Shrine",
+      "source": "levels/single/misc/contests/double2014/amethystnightmareshrine.txt",
+      "flags": 2086,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 491,
+      "title": "Temple to the Frog Gods",
+      "source": "levels/single/misc/contests/double2014/templetothefroggods.txt",
+      "flags": 2086,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 494,
+      "title": "Flying Squirrels",
+      "source": "levels/single/misc/contests/flyingsquirrles.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 498,
+      "title": "Marching Band",
+      "source": "levels/single/misc/contests/marchingband.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 502,
+      "title": "Palmtree Pile-up",
+      "source": "levels/single/misc/contests/palmtreepileup.txt",
+      "flags": 38,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 504,
+      "title": "The New Compression Method",
+      "source": "levels/single/misc/contests/thenewcompressionmethod.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 507,
+      "title": "Waiting For The Answer",
+      "source": "levels/single/misc/contests/waitingfortheanswer.txt",
+      "flags": 38,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 509,
+      "title": "Bulldozer",
+      "source": "levels/single/misc/lemforum-outtakes/bulldozer.txt",
+      "flags": 38,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 510,
+      "title": "Castles in the Sky",
+      "source": "levels/single/misc/lemforum-outtakes/castlesinthesky.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 517,
+      "title": "Get Down from There!",
+      "source": "levels/single/misc/lemforum-outtakes/getdown.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 518,
+      "title": "Heavenly skies",
+      "source": "levels/single/misc/lemforum-outtakes/heavenly.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 528,
+      "title": "Three Days of the Condor",
+      "source": "levels/single/misc/lemforum-outtakes/threedaysofthecondor.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 529,
+      "title": "Top Gear",
+      "source": "levels/single/misc/lemforum-outtakes/topgear.txt",
+      "flags": 42,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 530,
+      "title": "When the Levee Breaks",
+      "source": "levels/single/misc/lemforum-outtakes/whentheleveebreaks.txt",
+      "flags": 38,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 532,
+      "title": "African Wigwam",
+      "source": "levels/single/misc/miniatures/africanwigwam.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 533,
+      "title": "At the Pond",
+      "source": "levels/single/misc/miniatures/atthepond.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 535,
+      "title": "Centipede",
+      "source": "levels/single/misc/miniatures/centipede.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 538,
+      "title": "Frog Fractions",
+      "source": "levels/single/misc/miniatures/frogfractions.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 552,
+      "title": "Ascension",
+      "source": "levels/single/misc/mobius/ascension.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 558,
+      "title": "Now Use Builders and Blockers",
+      "source": "levels/single/misc/mobius/nowusebuildersandblockers.txt",
+      "flags": 38,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 561,
+      "title": "Short Hand Operation",
+      "source": "levels/single/misc/mobius/shorthandoperation.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 565,
+      "title": "This Time Do It with Cubers",
+      "source": "levels/single/misc/mobius/thistimedoitwithcubers.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 573,
+      "title": "Ten Survivors",
+      "source": "levels/single/misc/nessy/tensurvivors.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 577,
+      "title": "Crab Nightmare",
+      "source": "levels/single/misc/simon/crabnightmare.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 582,
+      "title": "Advent Calendar",
+      "source": "levels/single/misc/xmas2018/adventcalendar.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 584,
+      "title": "Climb to Christmas",
+      "source": "levels/single/misc/xmas2018/climbtochristmas.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 585,
+      "title": "Decorate the Tree",
+      "source": "levels/single/misc/xmas2018/decoratethetree.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 587,
+      "title": "Escaping the Present",
+      "source": "levels/single/misc/xmas2018/escapingthepresent.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 588,
+      "title": "Gifts in the Yard",
+      "source": "levels/single/misc/xmas2018/giftsintheyard.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 589,
+      "title": "Happy 2019",
+      "source": "levels/single/misc/xmas2018/happy2019.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 590,
+      "title": "Happy Holidays 2017!",
+      "source": "levels/single/misc/xmas2018/happyholidays2017.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 591,
+      "title": "Home Time for Santa",
+      "source": "levels/single/misc/xmas2018/hometimeforsanta.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 592,
+      "title": "Japanese Winter",
+      "source": "levels/single/misc/xmas2018/japanesewinter.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 593,
+      "title": "Look Who Is Waiting up There",
+      "source": "levels/single/misc/xmas2018/lookwhoiswaitingupthere.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 595,
+      "title": "Past the Xmas Tree",
+      "source": "levels/single/misc/xmas2018/pastthexmastree.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 596,
+      "title": "Porcupine Burrow",
+      "source": "levels/single/misc/xmas2018/porcupineburrow.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 597,
+      "title": "Presents and Porcupine",
+      "source": "levels/single/misc/xmas2018/presentsandporcupine.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 598,
+      "title": "Stockpile of Presents",
+      "source": "levels/single/misc/xmas2018/presentstockpile.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 599,
+      "title": "Ride the Snow Cat",
+      "source": "levels/single/misc/xmas2018/ridethesnowcat.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 601,
+      "title": "Snow Cat Love",
+      "source": "levels/single/misc/xmas2018/snowcatlove.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 602,
+      "title": "Tea or Mulled Wine?",
+      "source": "levels/single/misc/xmas2018/teaormulledwine.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 604,
+      "title": "Three Wise Visitors",
+      "source": "levels/single/misc/xmas2018/threewisevisitors.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 605,
+      "title": "Trapped in Present Valley",
+      "source": "levels/single/misc/xmas2018/trappedinpresentvalley.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 613,
+      "title": "For the Fun of it!",
+      "source": "levels/single/nepster/5-of-all/08_ForTheFun.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 618,
+      "title": "Lots of Small Tasks",
+      "source": "levels/single/nepster/5-of-all/13_LotsSmallTasks.txt",
+      "flags": 2222,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 619,
+      "title": "Ninjas in the Attic",
+      "source": "levels/single/nepster/5-of-all/14_Ninjas.txt",
+      "flags": 2086,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 620,
+      "title": "Paradise or Hell?",
+      "source": "levels/single/nepster/5-of-all/15_ParadiseHell.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 624,
+      "title": "A Bowl of Pillars",
+      "source": "levels/single/nepster/Black Hole/04_BowlOfPillars.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 631,
+      "title": "Cross the Red Line",
+      "source": "levels/single/nepster/Black Hole/11_CrossRedLine.txt",
+      "flags": 2058,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 633,
+      "title": "HangLix",
+      "source": "levels/single/nepster/Black Hole/13_HangLix.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 634,
+      "title": "Another Generic Title",
+      "source": "levels/single/nepster/Black Hole/14_GenericTitle.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 638,
+      "title": "The Deadly Rooms of Lix",
+      "source": "levels/single/nepster/Black Hole/18_DeadlyRoomsOfLix.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 640,
+      "title": "House of the Mad Trickster",
+      "source": "levels/single/nepster/Black Hole/20_Trickster.txt",
+      "flags": 2210,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 641,
+      "title": "Final Frustration",
+      "source": "levels/single/nepster/Final/FinalFrustration.txt",
+      "flags": 2214,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 642,
+      "title": "Introducing Miners",
+      "source": "levels/single/nepster/Moon/01_IntroducingMiners.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 643,
+      "title": "Introducing Climbers",
+      "source": "levels/single/nepster/Moon/02_IntroducingClimbers.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 649,
+      "title": "You need Blockers this time",
+      "source": "levels/single/nepster/Moon/08_NeedBlockers.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 651,
+      "title": "Jump in the Ring!",
+      "source": "levels/single/nepster/Moon/10_JumpInTheRing.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 657,
+      "title": "Don't feed the frogs!",
+      "source": "levels/single/nepster/Moon/16_DontFeedFrogs.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 661,
+      "title": "Many Thanks to...",
+      "source": "levels/single/nepster/Moon/20_ManyThanksTo.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 665,
+      "title": "Poor Wee Creatures-Twin Edition",
+      "source": "levels/single/nepster/Outtakes/04_PoorWeeCreatures.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 667,
+      "title": "Just a quickie - 30sec",
+      "source": "levels/single/nepster/Outtakes/06_Quickie.txt",
+      "flags": 2314,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 671,
+      "title": "Lots of Small Tasks - The Challenge",
+      "source": "levels/single/nepster/Outtakes/10_LotsSmallTasks_Challenge.txt",
+      "flags": 2222,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 673,
+      "title": "Fourtissimo",
+      "source": "levels/single/nepster/Planet/01_Fourtissimo.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 679,
+      "title": "Tomb Raider",
+      "source": "levels/single/nepster/Planet/07_TombRaider.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 684,
+      "title": "Death of a Working Lix",
+      "source": "levels/single/nepster/Planet/12_DeathWorkingLix.txt",
+      "flags": 2062,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 687,
+      "title": "No matter what I try...",
+      "source": "levels/single/nepster/Planet/15_NoMatter.txt",
+      "flags": 2182,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 692,
+      "title": "Empty Walls",
+      "source": "levels/single/nepster/Planet/20_EmptyWalls.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 694,
+      "title": "The Icy Smell of Steel",
+      "source": "levels/single/nepster/Sun/02_IcySmellSteel.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 699,
+      "title": "Divide and Conquer",
+      "source": "levels/single/nepster/Sun/07_DivideConquer.txt",
+      "flags": 2190,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 704,
+      "title": "Thin Layers",
+      "source": "levels/single/nepster/Sun/12_ThinLayers.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 709,
+      "title": "On Magic Wings",
+      "source": "levels/single/nepster/Sun/17_MagicWings.txt",
+      "flags": 2178,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 722,
+      "title": "Safety in Numbers",
+      "source": "levels/single/rubix/Extras/Collab/safetyinnumbers2.txt",
+      "flags": 50,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 728,
+      "title": "Build me up buttercup.",
+      "source": "levels/single/rubix/Nightmare/buildmeupbutterc.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 729,
+      "title": "Can you handle the heat?",
+      "source": "levels/single/rubix/Nightmare/canyouhandletheh.txt",
+      "flags": 162,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 737,
+      "title": "Golden flow",
+      "source": "levels/single/rubix/Nightmare/goldenflow.txt",
+      "flags": 36,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 738,
+      "title": "\"Hate leads to suffering\"",
+      "source": "levels/single/rubix/Nightmare/hateleadstosuffe.txt",
+      "flags": 292,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 740,
+      "title": "Heat Wave",
+      "source": "levels/single/rubix/Nightmare/heatwave.txt",
+      "flags": 42,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 744,
+      "title": "It Doe___sn't seem to fit!",
+      "source": "levels/single/rubix/Nightmare/itdoesntseemtofit.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 748,
+      "title": "Method revoked",
+      "source": "levels/single/rubix/Nightmare/methodrevoked.txt",
+      "flags": 2086,
+      "reasons": [
+        "population",
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 755,
+      "title": "The Stockade",
+      "source": "levels/single/rubix/Nightmare/thestockade.txt",
+      "flags": 44,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 756,
+      "title": "The Torture Chamber",
+      "source": "levels/single/rubix/Nightmare/thetorturechamber.txt",
+      "flags": 302,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 757,
+      "title": "The water tank",
+      "source": "levels/single/rubix/Nightmare/thewatertank.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 758,
+      "title": "Tower tension",
+      "source": "levels/single/rubix/Nightmare/towertension.txt",
+      "flags": 40,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 760,
+      "title": "Twos Complement",
+      "source": "levels/single/rubix/Nightmare/twoscomplement.txt",
+      "flags": 2054,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 771,
+      "title": "Dolly Dimple far from simple.",
+      "source": "levels/single/rubix/Perplexing/dollydimplefarfr.txt",
+      "flags": 36,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 798,
+      "title": "The clairvoyant",
+      "source": "levels/single/rubix/Perplexing/theclairvoyant.txt",
+      "flags": 290,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 801,
+      "title": "Tunnel terror",
+      "source": "levels/single/rubix/Perplexing/tunnelterror.txt",
+      "flags": 36,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 808,
+      "title": "Chiller Thriller",
+      "source": "levels/single/rubix/Pleasant/chillerthriller.txt",
+      "flags": 36,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 813,
+      "title": "Getting ahead of the game",
+      "source": "levels/single/rubix/Pleasant/gettingaheadofth.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 814,
+      "title": "Ground control to...",
+      "source": "levels/single/rubix/Pleasant/groundcontrolto.txt",
+      "flags": 38,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 818,
+      "title": "Lost underground",
+      "source": "levels/single/rubix/Pleasant/lostunderground.txt",
+      "flags": 36,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 825,
+      "title": "Start thinking strategically",
+      "source": "levels/single/rubix/Pleasant/startthinkingstr.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 827,
+      "title": "The garden",
+      "source": "levels/single/rubix/Pleasant/thegarden.txt",
+      "flags": 42,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 832,
+      "title": "Walking in a Winter Wonderland",
+      "source": "levels/single/rubix/Pleasant/walkinginawinter.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 836,
+      "title": "Abstract painting at the beach",
+      "source": "levels/single/rubix/Sinister/abstractpainting.txt",
+      "flags": 2050,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 837,
+      "title": "A factory Full Of Fools!",
+      "source": "levels/single/rubix/Sinister/afactoryfulloffo.txt",
+      "flags": 2306,
+      "reasons": [
+        "triggered-trap"
+      ]
+    },
+    {
+      "source_index": 857,
+      "title": "Movement denied",
+      "source": "levels/single/rubix/Sinister/movementdenied.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 858,
+      "title": "Postcards arrived, colorized.",
+      "source": "levels/single/rubix/Sinister/postcardsarrived.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 862,
+      "title": "Scaling the heights",
+      "source": "levels/single/rubix/Sinister/scalingtheheights.txt",
+      "flags": 288,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 864,
+      "title": "Slow approach",
+      "source": "levels/single/rubix/Sinister/slowapproach.txt",
+      "flags": 34,
+      "reasons": [
+        "population"
+      ]
+    },
+    {
+      "source_index": 873,
+      "title": "World 2-24",
+      "source": "levels/single/rubix/Sinister/world224.txt",
+      "flags": 32,
+      "reasons": [
+        "population"
+      ]
+    }
+  ]
+}

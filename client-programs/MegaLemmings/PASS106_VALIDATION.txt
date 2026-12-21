@@ -1,0 +1,78 @@
+MegaLemmings Pass 106: readable native-width HUD
+
+ROM: default/MEGALEMM.uze
+SHA256: 3699820871284ab612ee0f9577790988e8ed09b77ab1a13d828b794cb82a2df8
+Application flash: 61,012 / 61,440 bytes; 256 fewer than Pass 105, 428 free.
+Static SRAM including network storage: 3,886 / 4,096 bytes, unchanged.
+SPI RAM allocation unchanged.
+
+The HUD artwork is now authored directly at the renderer's stored five-column
+width. The previous generator reduced eight-column pictures with a majority
+filter, discarding thin strokes, especially digits' right edges. The renderer
+still expands columns 0,0,1,2,3,4,4,4; the new glyphs deliberately fit that
+format. Skill counters retain 14-pixel-tall digits, now using intact native
+four-column forms plus spacing. Status numerals grow from five to seven rows.
+
+Fourteen distinct tool/motion symbols share a white worker lower half. The
+selected worker has a steady yellow underline on its formerly blank last row.
+No icon or counter disappears during either former blink phase. Zero-count
+skills remain visible with an explicit 00. Sliding eight-slot skill windows and
+count clamping remain unchanged. Native DAC colors now use red bits 0..2,
+green bits 3..5 and blue bits 6..7, correcting the old mislabeled channel values.
+
+Paired status values gain a white colon: SAVED:REQUIRED, P1:P2, and MM:SS.
+The separator is part of the left ones digit's tile, with a blank source column
+between it and the numeral. Paused time retains its P marker, and untimed solo
+retains L plus the three-digit level number. No HUD height/playfield space is
+taken away and no renderer instructions or scheduling are changed.
+
+Sharing the worker body reduces the tile bank from 71 x 40 = 2,840 bytes to
+69 x 40 = 2,760 bytes, including the new separator bank. The final linked ROM
+saves 256 bytes overall. Six bright direct-DAC colors remain independent of
+the per-level bitmap palette.
+
+Verification
+PASS forced AVR GCC 7.3 build.
+PASS rebuilt host gameplay unit suite, including selected Walker/Cuber sliding
+windows, stable selected Basher icon/counts, level number and timed MM:SS.
+Log: default/hud-readability-validation/gameplay-unit-tests.log
+
+PASS actual AVR HUD layouts: all fourteen skills at both former blink phases,
+28 total captures, with zero/single/two-digit and clamped 100/255 inventories.
+Every displayed tool, body/selection marker and both count digits are checked.
+Published front HUD page stays immutable during Game_Draw; sentinel stays blank.
+Real SPI and scanline interrupts remain enabled. Both phases' complete tilemaps
+are identical. No executable code or return stack is patched by the harness.
+Report: default/hud-readability-validation/hud-game.json
+Captured tilemaps: default/hud-readability-validation/native-tilemaps.bin
+
+PASS rendered comparison of six before/after C tilemaps: solo, previous blink
+phase, timed solo, versus, extended skills and paused timer. Images use actual
+tile bytes, fixed source-column expansion and native DAC colors. Visually
+reviewed comparison; these are deterministic HUD renders, not CRT photographs.
+Image: default/hud-readability-validation/hud-comparison.png
+Report: default/hud-readability-validation/visual.json
+
+PASS linked HUD renderer comparison: all 178 instruction bytes from
+bumble_hud_line to bumble_dispatch_from_hud are exactly identical to Pass 105.
+Output remains 224 x 16, six clocks per output pixel, with no new SPI accesses.
+Report: default/hud-readability-validation/scanout.json
+
+PASS focused HUD bank/flash/column schedule and palette independence checks.
+Updated historical assertions to check the intended new 69-tile bank and six
+active DAC colors rather than requiring the superseded artwork's counts.
+Log: default/hud-readability-validation/hud-structural.log
+
+PASS 57 SPI cadence cases: OUT-to-OUT >=18 and OUT-to-IN >=17 clocks.
+Report: default/hud-readability-validation/spi-cadence.json
+
+No full paired-game or broad world-model suite repeated; last full checkpoint
+remains Pass 105. Its 42/46 online and 30-byte loading margins are historical,
+not newly measured for this ROM. Continue focused checks and batch full-game
+validation after another 2-4 substantial passes or a timing/ownership change.
+Physical CRT readability and public-network hardware play remain untested.
+Not republished to uzenet.us.
+
+The Windows drive filled during a disposable emulator ROM copy. That incomplete
+copy was removed, and the final passing native check ran in a Linux temporary
+directory. The completed production ROM retains the SHA256 shown above.

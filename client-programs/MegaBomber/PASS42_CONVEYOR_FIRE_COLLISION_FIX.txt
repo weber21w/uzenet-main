@@ -1,0 +1,20 @@
+MegaBomber pass42 - conveyor fire underlay / non-stun bomb collision
+
+- MAP 0 fire cleanup now restores all four physical 8x8 underlay tiles
+  independently instead of restoring one logical 16x16 metatile from its
+  top-left coordinate. Conveyor bombs/fire may occupy odd x/y tile positions,
+  so this preserves the conveyor after an explosion at every point on the loop.
+- Conveyor-carried bombs are excluded from the legacy kicked-bomb stun path.
+  Passive belt motion no longer stuns players.
+- Players now treat conveyor-carried bombs as solid moving obstacles before the
+  old bomb-face/step-off exceptions are considered, preventing walking through
+  a bomb from any side.
+- Before each 8-pixel belt transfer, a conveyor bomb tests its destination
+  against each player's interpolated 16x16 position. If occupied, the bomb
+  remains on its current belt tile and retries on the next conveyor animation
+  tick; no stun is applied.
+- Kicked/thrown bomb collision and stun behavior is unchanged.
+- Existing Map 0 conveyor, Map 3 minecart, and bomb chain-reaction validators
+  pass. A geometry check also confirms all 48 conveyor bomb positions restore
+  four conveyor subtiles, including odd x/y positions.
+- AVR build was not run because avr-gcc is not installed in this environment.

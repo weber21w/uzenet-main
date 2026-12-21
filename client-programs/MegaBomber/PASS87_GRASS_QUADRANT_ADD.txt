@@ -1,0 +1,14 @@
+MegaBomber pass 87 - GRASS QUADRANT selectable stage
+
+Changes
+- Added MAP14 / GRASS QUADRANT as a fifteenth selectable arena and ROM target
+  (MBMAP14.UZE).
+- Added data/graphics/map14/ with initial art/setup and a new preview14.png.
+- Updated preview streaming and level-select tables from 14 to 15 stages.
+- Added GRASS QUADRANT to the level-name pool.
+- Updated default/Makefile so release builds include MBMAP14.UZE and PREV14.DAT.
+
+Notes
+- This is a first-pass implementation focused on getting the stage into the game
+  cleanly. It uses a simplified static layout and does not add new Grass
+  Quadrant-specific gimmick logic yet.

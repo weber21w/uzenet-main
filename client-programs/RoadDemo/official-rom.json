@@ -1,0 +1,12 @@
+{
+  "room_rom_id": "ROADDEM1",
+  "title": "RoadDemo",
+  "file_name": "ROADDEMO.UZE",
+  "build": 1,
+  "version": "2026-12-18 build 1",
+  "description": "An old-school pseudo 3D road at 30 fps: curves, hills and crests, roadside trees and signs, scrolling mountains and a generated engine sound through four gears. Drawn in a new run-length video mode with no frame buffer.",
+  "release_notes": "First release. B/Up accelerates, Y/Down brakes, Left/Right steer. Tested in CUzeBox: full laps at 29.7 fps with every row checked; physical hardware unqualified.",
+  "sha256": "e0576776cc03e5e0934518ecf69ff2462d17aab7aa65cff27d6a331628da8bae",
+  "file_size": 20342,
+  "release_url": "https://uzenet.us/downloads/roaddemo-20261218/"
+}

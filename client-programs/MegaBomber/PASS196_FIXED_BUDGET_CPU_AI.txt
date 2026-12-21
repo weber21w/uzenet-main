@@ -1,0 +1,1052 @@
+MegaBomber pass 196 - fixed-budget CPU AI optimization pass
+=============================================================
+
+Purpose
+-------
+Pass 196 continues the clean CPU-player replacement from passes 192-195.
+The priority order remains deliberately Uzebox-specific:
+
+    1. hard upper bound on work done in any one video frame
+    2. modest SRAM use
+    3. good Bomberman behavior
+    4. average-case efficiency
+
+An occasional large CPU spike is more dangerous to MegaBomber than a slightly
+larger amount of total AI work spread over predictable states.  The inline
+video/audio workload therefore drives the AI architecture.
+
+This file is also the merge document for the independently evolving ADPCM /
+ADPCM4 branch.  It describes the whole current CPU architecture, not only the
+pass-196 delta.
+
+
+1. Controller ownership
+-----------------------
+There is no duplicate AI controller-state array.
+
+The existing gameplay controller words are authoritative:
+
+    padstate[0..3]
+    oldpadstate[0..3]
+
+At the start of Input():
+
+    ReadControllers()
+    oldpadstate[i] = padstate[i]
+
+Only human slots then refresh padstate[] from the multitap:
+
+    if(!BotIsCpu(i))
+        padstate[i] = ReadJoypad(i)
+
+BotFrameTick() writes directly into the CPU players' existing padstate[] words.
+The rest of gameplay processes human and CPU inputs identically.
+
+This has several consequences:
+
+    no ai_direction[4]
+    no ai_buttons[4]
+    no duplicated held-input state
+    normal oldpadstate[] edge detection also handles AI A/B pulses
+
+A CPU direction persists only as the normal controller value.  A and B are
+one-frame pulses.
+
+
+2. Tile-boundary decision model
+-------------------------------
+MegaBomber already forces a committed move through the current 8-pixel step.
+The AI therefore does not spend cycles repeatedly saying "keep moving".
+
+While a player is travelling, BotPlannedOrigin() projects the player's current
+committed movement to the next 16x16 logical arena cell.  The planner works on
+that destination while movement is still in progress.
+
+At a logical-cell boundary:
+
+    READY result for that origin -> commit controller direction/action
+    no READY result             -> padstate becomes neutral and wait
+
+An old direction is never allowed to accidentally launch another logical cell
+because the next planner result was late.
+
+
+3. Fixed per-frame scheduler
+----------------------------
+BotFrameTick() ordering is:
+
+    1. BotDangerTick()
+    2. BotBoundaryApply() for all four player slots
+    3. BotService(first fixed player slot)
+    4. BotService(second fixed player slot)
+
+The two expensive player slots alternate using the existing BLINK bit:
+
+    one frame: P0 + P2
+    next frame: P1 + P3
+
+There are never four planner services in one frame.
+
+BotBoundaryApply() is intentionally cheap and may inspect all four players so a
+completed plan is applied at the exact tile boundary.  Search work remains in
+the two scheduled BotService() calls.
+
+
+4. Persistent AI SRAM after pass 196
+------------------------------------
+
+The current persistent CPU-only state is:
+
+    u8 bot_mask;                       1 byte
+        bits 0..3 = CPU membership
+        bits 4..7 = READY bits
+
+    u8 bot_state[4];                   4 bytes
+    int8_t bot_best[4];                4 bytes
+    u8 bot_origin[4];                  4 bytes
+    u8 bot_plan_aux[4];                4 bytes
+    u8 bot_danger[2][21];             42 bytes
+    u8 bot_danger_ctl;                 1 byte
+    u8 bot_danger_pending[2];          2 bytes
+    u8 bot_danger_hot;                 1 byte
+                                      --------
+                                       63 bytes
+
+The existing padstate[] and oldpadstate[] arrays are not counted. They are
+already required for four-player multitap input.
+
+The retired CPU system used approximately 135 bytes, so the current AI saves:
+
+    135 - 63 = 72 bytes SRAM
+
+Pass 196 actually removes one byte from pass 195 by packing READY into the
+upper nibble of bot_mask. No extra persistent bytes were required for the new
+cycle optimizations, phased bomb-capacity count, or target cache.
+
+
+5. Packed bot_state[] / bot_plan_aux[] layout
+---------------------------------------------
+
+Each bot_state[p] byte contains:
+
+    bits 7..6   planner root phase 0..3
+    bit  5      hypothetical own bomb has a useful normal blast target
+    bit  4      a safe self-bomb escape route has been found
+    bits 3..2   first direction of that escape route
+    bits 1..0   best ordinary movement/Kick root found so far
+
+READY is not a second byte anymore. bot_mask packs:
+
+    bits 0..3   CPU membership P0..P3
+    bits 4..7   READY P0..P3
+
+bot_plan_aux[p] is another deliberately packed byte:
+
+    bits 2..0   Power Glove direction 0..3, or 4 = none
+    bits 5..3   phased own-bomb count (legal gameplay range 0..4)
+    bits 7..6   cached target player index 0..3
+
+The bot's own player index acts as the no-target sentinel, because a CPU can
+never legitimately target itself. This fits target caching into two bits.
+
+The own-bomb count is accumulated as exactly four bomb_owner[] tests in each
+of the four root phases. Therefore the commit path no longer performs a
+variable 16-slot player_bombs_out() scan.  MegaBomber caps player bomb
+capacity at four, so the old defensive >7 saturation branch was also removed
+from this hot path.
+
+
+6. Normal tactical search
+-------------------------
+The normal planner is a simplified shallow tactical search derived from the
+useful structure found in Super Bomberman 5.
+
+Search depth is exactly three logical moves.
+
+Immediate reversal is omitted.  After a direction is chosen the next choices
+are only:
+
+    straight
+    left
+    right
+
+For one first/root direction there are:
+
+    3 second choices * 3 third choices = 9 complete routes
+
+The four roots are split across four separate scheduled visits:
+
+    phase 0: UP
+    phase 1: DOWN
+    phase 2: LEFT
+    phase 3: RIGHT
+
+Prefixes are shared.  An open root performs at most:
+
+    1 first-cell expansion
+    3 second-cell expansions
+    9 third-cell expansions
+    ------------------------
+    13 unique route-cell expansions
+
+With exactly two bot service slots per video frame, the normal route expansion
+ceiling remains:
+
+    2 * 13 = 26 route cells/frame
+
+There is no route stack, no saved depth-3 path, no BFS queue, and no A* data.
+Only the best FIRST direction survives.
+
+
+7. Pass-196 worst-state planner optimizations
+---------------------------------------------
+
+Pass 196 concentrates on the cost of the heaviest scheduled root, not average
+work. The following operations are now hoisted or made fixed-cost:
+
+    active danger-bank pointer        once per root
+    Blitz falling-block logical index once per root
+    target logical X/Y                once per root
+    route-noise mask                  once per root via flash parameter table
+    continuation-direction bonus      once per root
+    player/route noise seed           once per root
+
+The planner-specialized BotPlanCellFlags() receives the already-selected
+active danger field and the precomputed falling-block index. It no longer:
+
+    re-selects the danger bank for every candidate cell
+    re-reads the 16-bit roundtime Blitz condition for every candidate cell
+    rebuilds cy*ARENA_W+cx for every candidate cell
+
+Logical arena indices are propagated from the parent route node with
+BotIndexStep().
+
+Danger-map bit access uses an 8-byte flash mask table instead of variable
+1<<bit shifts. Pending-bomb selection uses a 16-entry first-set-bit nibble table
+instead of a 0..7 iteration shift loop.
+
+Route score arithmetic is now signed 8-bit throughout. Exhaustive bounds are:
+
+    minimum -120
+    maximum +107
+
+so the old 16-bit score and saturation checks could never affect a result and
+were removed.
+
+BotStep() also exploits the direction encoding U/D=0/1, L/R=2/3 and performs
+one axis update followed by two unsigned arena bounds checks instead of the old
+four-way direction/boundary ladder.
+
+
+8. Route scoring
+----------------
+
+Each complete depth-3 route scores:
+
+    distance from final cell to the cached valid opponent
+    beneficial powerups encountered
+    known bomb danger encountered
+    small continue-current-direction preference
+    difficulty-dependent deterministic noise
+
+All MegaBomber powerups are beneficial. There is no poison/bad-item table.
+Every powerup uses the same bonus.
+
+Difficulty parameters are held in a 10-byte flash table. The low nibble gives
+danger vision and bits 4..6 give route noise:
+
+    CPU 1..3 : danger 2 cells, noise mask 7
+    CPU 4..6 : danger 4 cells, noise mask 3
+    CPU 7..9 : full danger range, no route noise
+
+The table removes repeated threshold branches from the hot planner/danger
+paths.
+
+
+9. Opponent selection and caching
+---------------------------------
+
+Pass 196 no longer recomputes the nearest opponent by Manhattan distance on
+every root phase.
+
+bot_plan_aux[p] bits 7..6 cache one target player. BotTargetValid() rejects:
+
+    self
+    slots outside numplayers
+    dead/removed players
+    ghosts
+    same-team players when team mode is active
+
+BotEnsureTarget() first tests the cached target. Only when it has become
+invalid does it perform a bounded cyclic search through at most the other
+three player slots.
+
+This is cheaper and closer to the useful SBM5 behavior of maintaining a target
+rather than solving a new global opponent-selection problem every tactical
+slice. The depth-3 planner still receives only a distance bias toward that
+cached target; there is no global path.
+
+
+10. Binary danger field
+-----------------------
+The arena is 15 x 11 logical cells:
+
+    165 cells
+    ceil(165 / 8) = 21 bytes
+
+Danger is one bit per logical cell.
+
+Two 21-byte banks are used:
+
+    active bank   = complete/stable field used by planners
+    build bank    = rebuilt incrementally
+
+The binary field intentionally stores only:
+
+    safe
+    threatened by a stationary/aligned bomb ray
+
+It does not yet encode fuse urgency.
+
+Difficulty limits how much blast range the CPU is allowed to see:
+
+    CPU 1..3 : 2 cells
+    CPU 4..6 : 4 cells
+    CPU 7..9 : full range
+
+This preserves an SBM5-style difficulty trick: weaker CPUs can use the same
+planner but receive less complete danger information.
+
+
+11. Pass-195 one-ray danger scheduler
+-------------------------------------
+Pass 194 capped normal danger work at one BOMB per frame, but one bomb could
+still scan four full rays in a single BotDangerTick().  With maximum fire range
+that could be much larger than a normal planner root.
+
+Pass 195 changes the hard unit of danger work to:
+
+    exactly one bomb ray
+
+bot_danger_ctl now packs:
+
+    bit 7      active bank
+    bits 6..5  ray 0..3
+    bits 4..0  rebuild phase / bomb slot 0..16
+
+Background progression is:
+
+    state 0:
+        clear inactive 21-byte bank
+
+    bomb slot 0:
+        ray UP
+        ray DOWN
+        ray LEFT
+        ray RIGHT
+
+    bomb slot 1:
+        four rays
+
+    ...
+
+    bomb slot 15:
+        four rays
+        swap banks
+
+Therefore one complete no-interruption rebuild is:
+
+    1 clear state + 16 * 4 ray states = 65 danger ticks
+
+No normal danger tick traverses more than one blast direction.
+
+This intentionally trades longer total refresh latency for a much flatter
+per-frame ceiling.
+
+
+12. Urgent newly placed/stopped bombs
+-------------------------------------
+Gameplay event code remains cheap.
+
+When a bomb becomes newly relevant to stationary danger, gameplay only does:
+
+    BotDangerQueueBomb(b)
+
+This sets one bit in bot_danger_pending[2].
+
+It does NOT ray-cast from PlaceBomb(), thrown-bomb landing, kicked-bomb stop,
+etc.
+
+bot_danger_hot is the one-byte urgent cursor.  It contains:
+
+    active flag
+    bomb slot 0..15
+    ray 0..3
+
+On the first danger tick for a queued bomb:
+
+    stamp ray 0 into the ACTIVE bank
+    create the hot cursor at ray 1
+
+The next three danger ticks stamp rays 1, 2 and 3.
+
+Thus an urgent bomb also obeys the one-ray-per-tick ceiling.
+
+While an urgent bomb is active, the background rebuild pauses.  This keeps the
+per-frame cost stable rather than doing one urgent ray plus one background ray.
+
+If the inactive background rebuild has already entered/passed that bomb slot,
+its slot/ray cursor is rewound to that bomb's ray 0.  The future completed bank
+therefore cannot omit the new bomb.
+
+Old danger bits may remain conservative until a clean bank rebuild removes
+them.  This is a deliberate cycle/RAM tradeoff.
+
+
+13. Bomb placement and self-trap proof
+--------------------------------------
+
+Normal bomb placement reuses work already done by the depth-3 planner.
+
+Across the four roots the bot accumulates:
+
+    normal useful blast target exists
+    safe escape route exists
+
+A normal useful target is:
+
+    destructible block
+    cached opponent in the tested blast direction
+
+The deliberate-bomb usefulness probe is capped at exactly three cells, the
+minimum/base MegaBomber fire range. This is intentional. A block or opponent
+farther away should be approached before the CPU decides to plant, and a
+MAXFIRE stage can no longer turn one root into a 13-cell utility scan.
+
+Thus one open root has at most:
+
+    13 route-cell expansions
+    3 bomb-utility map cells
+
+A safe escape route must:
+
+    contain no known danger
+    end outside the bomb origin row
+    end outside the bomb origin column
+
+This is the cheap SBM5-style "turn the corner" proof.
+
+At commit time a normal bomb action is:
+
+    escape direction | BTN_A
+
+Bomb capacity has already been counted four bomb slots per planner phase, so
+commit does not scan all 16 bombs. There is no second bomb-escape BFS.
+
+
+14. Deliberate Kick
+-------------------
+Kick remains the pass-194 bounded root-only action.
+
+Bomb cells are still NON-WALKABLE to ordinary depth-3 routes.
+
+Only a blocked FIRST/root direction may become a deliberate Kick candidate.
+The candidate performs bounded work:
+
+    player owns BOOT
+    CPU difficulty > 3
+    adjacent root cell is a bomb
+    the two leading 8x8 cells are clear
+    opponent is beyond the bomb
+    small alignment/toward score
+
+There is no FindBomb()/MAX_BOMBS scan in BotKickValue().
+
+The selected controller direction itself is the kick command.  Normal movement
+collision calls TryKickBombAt().  No AI-specific Kick gameplay function exists.
+
+If a fresh Kick is committed immediately before the same player's scheduled
+BotService(), the existing blocked-destination guard preserves that controller
+direction until Input() consumes it.
+
+
+15. Power Glove candidate
+-------------------------
+
+Power Glove remains deliberately narrow and predictable.
+
+A tactical glove attack is considered only when:
+
+    CPU difficulty is 7..9
+    player owns GLOVE
+    a valid cached enemy target exists
+    enemy is on the same logical row or column
+    enemy is at least two logical cells away
+
+The test is one constant-size cardinal comparison inside BotPlanRoot(). It uses
+the same cached target and already-hoisted target X/Y as route scoring.
+There is:
+
+    no extra player scan
+    no bomb scan
+    no map ray
+    no throw trajectory search
+
+The candidate direction occupies bot_plan_aux[p] bits 0..2 only while the four
+root slices are being computed.
+
+
+16. Power Glove plant + pickup
+------------------------------
+At a tile boundary, a valid glove attack may take precedence over an ordinary
+bomb placement.
+
+The CPU emits in ONE frame:
+
+    throw direction | BTN_A | BTN_B
+
+This relies on existing gameplay ordering.
+
+Input() maps:
+
+    B edge -> GRAB
+    A edge -> BOMB
+
+UpdatePlayers() then executes:
+
+    if(state & BOMB) PlaceBomb(i);
+    if(state & GRAB) GrabBomb(i);
+
+Therefore the same controller pulse does:
+
+    1. plant a new bomb on the CPU's current aligned cell
+    2. immediately pick that exact bomb up with the Power Glove
+
+GrabBomb() clears MOVE and preserves the selected facing direction.
+
+No separate "AI carried bomb" pointer is created.
+
+
+17. Power Glove carry state without a bomb scan
+-----------------------------------------------
+The arena has only 165 real logical indices (0..164), so bot_origin[] has free
+sentinel values:
+
+    253 = BOT_ORIGIN_GLOVE_CARRY
+    254 = BOT_ORIGIN_GLOVE_PENDING
+    255 = BOT_ORIGIN_NONE
+
+After the A+B pulse, BotBoundaryApply() resets the normal planner and writes:
+
+    bot_origin[p] = BOT_ORIGIN_GLOVE_PENDING
+
+If this player is also one of the two scheduled service slots in that SAME
+frame, BotService() sees A/B still present in padstate[] and simply returns.
+This prevents the scheduler from cancelling the pulse before Input() consumes
+it.
+
+On a later scheduled service:
+
+    player_anim == 1 and player_anim_timer != 0
+        -> pickup succeeded
+        -> change sentinel to BOT_ORIGIN_GLOVE_CARRY
+
+If no pickup animation appears, the attempted A+B allocation/pickup failed and
+the planner is reset normally.
+
+This confirmation deliberately avoids GetCarriedBomb().
+The AI does NOT add another 16-bomb scan.
+
+
+18. Scheduled throw
+-------------------
+GrabBomb() already preserved the planned cardinal direction in player_state[].
+That ordinary player-facing state carries the throw direction through the
+pickup animation.
+
+While:
+
+    bot_origin[p] == BOT_ORIGIN_GLOVE_CARRY
+    player_anim_timer[p] != 0
+
+BotService() does no throw work.
+
+When the existing pickup animation finishes, the next scheduled service emits:
+
+    preserved facing direction | BTN_B
+
+and immediately resets the planner.
+
+Input() is now in its normal "carried bomb" path, sees the B edge, and
+GrabBomb() calls the existing ThrowBomb(..., magnitude=6, ...).
+
+The bomb's own CARRIED state is therefore the real gameplay state.  The AI
+sentinel exists only to schedule the B pulse without scanning the bomb array.
+
+
+19. Power Glove / auxiliary SRAM decisions
+------------------------------------------
+
+Pass 196 does not reserve a dedicated four-byte bot_glove_dir[] array anymore.
+The same four bot_plan_aux[] bytes simultaneously hold:
+
+    glove candidate direction
+    phased own-bomb count
+    cached opponent index
+
+This packing does not add per-route packing work: each field is read/written at
+phase boundaries or action commit, while the inner 9-route scoring loop never
+unpacks the byte.
+
+Carry substates still use existing bot_origin[] sentinel values.
+Throw direction still uses existing player_state[] facing bits.
+Controller output still uses existing padstate[].
+The carried bomb remains the existing bomb object.
+
+The AI never calls GetCarriedBomb().
+
+
+20. Worst-case source-level work after pass 196
+-----------------------------------------------
+
+Every gameplay frame has:
+
+    one danger state
+    exactly two scheduled bot-service states
+    four cheap boundary checks
+
+A worst open normal bot root contains at most:
+
+    one cached-target validity check
+      (only an invalid cache performs <=3 candidate checks)
+    four fixed bomb_owner[] capacity checks
+    one constant glove alignment test
+    13 route-cell expansions
+    <=3 bomb-usefulness map cells
+
+Therefore the normal two-bot planner ceiling is:
+
+    2 * 13 = 26 route-cell expansions/frame
+    2 *  3 =  6 bomb-utility map cells/frame
+
+The danger state is independently capped at one bomb ray. On CPU 7..9 that
+ray can still traverse at most 13 cells, so the source-level worst combination
+is approximately:
+
+    <=13 danger-ray map cells
+    <=26 route candidate cells
+    <= 6 bomb-utility cells
+
+before the small fixed boundary/scheduler bookkeeping.
+
+Kick root:
+
+    no depth-3 route expansion when root is bomb-blocked
+    constant leading-edge/toward test
+    <=3 bomb-utility cells
+
+Glove pending/carry state:
+
+    no path search
+    no player scan
+    no bomb scan
+    only animation/sentinel tests and eventual B pulse
+
+A precise ATmega644 instruction-cycle number still requires the real avr-gcc /
+avr-objdump build. This environment does not contain that toolchain, so no
+cycle number is fabricated here.
+
+
+21. Important danger-latency tradeoff
+-------------------------------------
+One-ray scheduling increases full background refresh time from pass 194's
+17 states to pass 195's 65 states.
+
+At 60 Hz with no urgent interruptions, that is about 1.08 seconds for an entire
+bank cycle.
+
+New bombs do NOT wait for that cycle: they enter the active map one ray per
+frame through the urgent cursor.
+
+However, stale conservative danger from removed/moved bombs can remain until a
+clean bank replaces it.
+
+If hardware profiling later shows significant cycle headroom, a controlled
+future option is to run TWO fixed danger-ray states per video frame.  That would
+approximately halve stale-field latency while still preserving a strict fixed
+ceiling.  Do not make this change before measuring the real .lss/hardware load.
+
+
+22. Current deliberate limitations
+-----------------------------------
+The CPU still intentionally does NOT have:
+
+    arena-wide BFS/A*
+    per-bot route arrays
+    fuse-urgency danger values
+    predictive kicked/thrown-bomb trajectories
+    arbitrary walking through bomb cells
+    Power Glove pickup of arbitrary existing bombs as a search goal
+    diagonal/off-axis calculated throws
+    variable work triggered directly by a gameplay event
+
+Pass-195 Glove attacks specifically plant/pick up the CPU's own new bomb and
+throw on a simple cardinal enemy alignment.
+
+This is a controlled first behavior, not a full throw-physics strategist.
+
+
+23. Files changed from pass 195
+-------------------------------
+
+bot.h
+
+    fixed-cost flash bit masks for danger bitmap access
+    fixed-cost nibble first-set-bit lookup for pending danger queue
+    paired-direction BotStep() simplification
+    propagated logical indices with BotIndexStep()
+    root-hoisted danger bank and Blitz drop index
+    planner-specific BotPlanCellFlags()
+    direct increment-based danger ray traversal
+    direct increment-based bomb-usefulness ray traversal
+    bomb-usefulness ray capped to 3 cells
+    removed per-ray all-player opponent scans
+    signed 8-bit route/Kick score arithmetic
+    flash difficulty parameter table
+    phased four-bomb capacity count in each root
+    cached target in bot_plan_aux high bits
+    no commit-time player_bombs_out() scan
+    READY bits packed into bot_mask upper nibble
+    route-noise sequence changed from repeated route*13 multiplies to +13 adds
+    CPU/READY tests reuse the existing fixed flash bitmask table
+    pending-danger pop clears the selected bit with m&(m-1)
+    root phase advances with one +0x40 operation
+    removed the runtime cpu_difficulty >9 clamp from hot lookups; setup/resume
+        state is already constrained to the documented 1..9 range
+    removed the unreachable own-bomb-count saturation branch (max is four)
+    BotDropIndex() now trusts block_z!=255 as the active sudden-death sentinel,
+        removing repeated gameoptions + 16-bit roundtime tests from every root
+    roots 1..3 recheck only mutable target liveness; numplayers/team membership
+        cannot change during the four-slice decision
+
+
+gamedefines.h
+
+    bot_mask now packs CPU + READY bits
+    bot_glove_dir[4] renamed/replaced by packed bot_plan_aux[4]
+    removed bot_ready_mask
+    net AI SRAM reduced from 64 to 63 bytes
+
+
+tools/validate_fixed_budget_ai.py
+
+    updated SRAM accounting to 63 bytes
+    proves route score is within signed 8-bit
+    validates phased four-slot capacity count
+    validates cached target packing/search
+    validates fixed flash bit-mask/first-bit tables
+    validates root context hoists/index propagation
+    validates 3-cell bomb-utility ceiling
+    retains danger-scheduler and behavior invariants
+
+
+PASS196_FIXED_BUDGET_CPU_AI.txt
+
+    this complete architecture and merge document
+
+PASS191_TO_PASS196_CPU_AI.patch
+
+    focused CPU-only unified patch against the original pass-191 ADPCM4 tree;
+    includes bot.h plus the controller/danger hooks needed by a branch that
+    split before the fixed-budget replacement
+
+PASS195_TO_PASS196_CPU_OPT.patch
+
+    smaller optimization-only unified patch for a destination that already has
+    pass 195 CPU behavior
+
+No input.h, logic.h, engine.h, ADPCM/ADPCM4 codec, stream, LUT, music, SFX,
+voice, graphics, map data, throw physics, or Kick gameplay code was changed by
+pass 196.
+
+
+24. Validation performed
+------------------------
+
+The fixed-budget validator passes and reports:
+
+    AI SRAM old=135 bytes
+    AI SRAM new=63 bytes
+    saved=72 bytes
+
+It additionally proves/checks:
+
+    exactly two scheduled player slots
+    four root phases / nine complete routes per root
+    13 maximum route-cell expansions per serviced bot
+    <=3 deliberate-bomb utility cells per serviced bot
+    phased bomb capacity = exactly four bomb slots per root
+    no AI commit-time player_bombs_out() scan
+    CPU/READY coexist in one byte
+    target cache occupies bot_plan_aux high bits
+    target reselection is bounded to <=3 candidates
+    roots 1..3 only recheck mutable target liveness
+    cpu_difficulty lookup has no per-call bounds branch
+    own-bomb accumulation has no impossible saturation branch
+    active falling-block lookup has no 16-bit roundtime comparison
+    planner cell flags reuse one danger pointer and one Blitz index
+    danger bitmap bit selection has fixed lookup cost
+    pending danger dequeue has no variable shift loop
+    pending danger dequeue clears the low bit with m&(m-1)
+    route-noise progression uses fixed +13 rather than route multiplication
+    planner phase advance is fixed +0x40
+    route score stays in -120..107 and needs no 16-bit saturation
+    one danger ray per background/urgent state
+    65-state background bank progression
+
+A host C harness compiles bot.h with:
+
+    gcc -std=gnu99 -Wall -Wextra -Werror
+
+and verifies:
+
+    optimized BotStep()/BotIndexStep() for every cell/direction
+    CPU/READY packed-mask independence
+    four-phase own-bomb capacity accumulation
+    cached-target invalidation/reselection
+    three-cell bomb-utility read ceiling
+    Power Glove A+B -> carry -> B throw state machine
+    same-frame glove pulse survival
+    urgent danger one-ray progression
+    pending danger rewind
+    complete 65-state danger-bank swap
+
+Existing project validators also pass:
+
+    tools/validate_carry_bomb.py
+    tools/validate_throw_fuse.py
+    tools/validate_moving_bomb_alignment.py
+    tools/validate_adpcm4_release.py
+    tools/validate_adpcm_release.py
+    tools/validate_no_poison.py
+
+As a compile-only sanity/proxy check, Clang 17's AVR backend was also run with:
+
+    --target=avr -mmcu=atmega644 -Os
+
+against a minimal bot interface harness.  This is NOT a substitute for the
+project's real avr-gcc/LTO build and is not used as a cycle claim, but it is
+useful for detecting accidental AVR code-size/stack regressions.  Relative to
+pass 195 in that same harness:
+
+    function                 pass195     pass196
+    BotPlanRoot              0x0A1A      0x08F4   (-294 bytes)
+    BotFrameTick             0x0576      0x04DE   (-152 bytes)
+    BotDangerStampRay        0x0168      0x01E6   (+126 bytes)
+    ---------------------------------------------------------
+    combined                 4344        4024      (-320 bytes, -7.4%)
+
+The larger danger-ray routine is intentional: setup is moved out of the
+per-cell loop so the one permitted ray/frame does less repeated work.  The
+compile-only stack report also showed the dominant planner call path dropping
+from approximately 94 to 84 bytes in this harness (return-address overhead not
+counted), while BotPlanRoot itself remained 49 bytes.
+
+The environment still has no avr-gcc/avr-objdump, so Program/Data bytes and
+true ATmega644 cycle counts must be measured on the normal Uzebox build host.
+
+
+25. Merge instructions - destination already has pass 195
+---------------------------------------------------------
+
+This is the simplest merge path for the separate ADPCM branch if it already
+contains the pass-195 CPU work.
+
+Take ONLY these pass-196 CPU files/changes:
+
+    bot.h
+
+    gamedefines.h:
+        replace bot_glove_dir[4] with bot_plan_aux[4]
+        remove bot_ready_mask
+        change bot_mask comment/ownership to CPU low nibble + READY high nibble
+
+    tools/validate_fixed_budget_ai.py
+    PASS196_FIXED_BUDGET_CPU_AI.txt
+
+For review/application, PASS195_TO_PASS196_CPU_OPT.patch contains exactly the
+pass-195 -> pass-196 CPU optimization delta for those code files.
+
+No pass-196 changes are required in:
+
+    input.h
+    logic.h
+    engine.h
+
+Preserve every newer ADPCM/ADPCM4 file from the destination branch. Do not copy
+old audio files merely because they exist in this archive.
+
+
+26. Merge instructions - destination is the separate audio branch from pass 191
+-------------------------------------------------------------------------------
+
+If the independently edited ADPCM/ADPCM4 branch split before the fixed-budget
+CPU replacement, do NOT wholesale-copy this archive over it.
+
+Merge the CPU work while preserving all newer audio files.
+
+PASS191_TO_PASS196_CPU_AI.patch is provided as a focused review/apply aid.
+Because the independent audio branch may also have edited engine.h or logic.h,
+inspect conflicts rather than blindly forcing the patch.  The manual ownership
+list below remains authoritative.
+
+Required fixed-budget baseline pieces from passes 192-195 are:
+
+    bot.h
+        replace the old CPU implementation completely
+
+    gamedefines.h
+        replace old BFS/CPU globals with the compact fixed-budget globals
+
+    input.h
+        snapshot oldpadstate[] first
+        refresh physical padstate[] only for !BotIsCpu(i)
+        run BotFrameTick() before normal gameplay consumes controller state
+
+    logic.h
+        preserve BotDangerQueueBomb() hooks at:
+            normal PlaceBomb()
+            thrown-bomb landing
+            moving/kicked bomb stop/realignment paths
+            carried bomb drop/re-entry paths
+        preserve compact bot_mask setup when gameplay slots are built
+        remove obsolete BOT_THOUGHT/BFS frame state
+
+    engine.h
+        include the new bot.h
+        retain MB_DISABLE_AI stubs including BotDangerQueueBomb()
+
+Then apply the pass-196 bot.h/gamedefines.h refinements from section 25.
+
+Audio merge rule:
+
+    KEEP destination branch versions of ADPCM/ADPCM4 mixer/source/data files
+    KEEP any newer audio-related Makefile changes
+    KEEP newer generated audio IDs/LUT/data
+    MERGE only the CPU-related portions listed above
+
+The pass-196 archive is based on the experimental ADPCM4 tree, but none of the
+pass-196 optimization work itself changes audio.
+
+
+27. Merge instructions - destination has passes 192-194 only
+------------------------------------------------------------
+
+If the destination already has an earlier fixed-budget CPU pass, use the
+architecture notes for the missing intermediate behavior and then apply the
+current files:
+
+    pass 192 -> base fixed scheduler/danger/controller ownership
+    pass 193 -> flatter four-root planner and corrected danger scheduler
+    pass 194 -> deliberate root-only Kick
+    pass 195 -> Power Glove + one-ray danger cursor
+    pass 196 -> this optimization pass
+
+In practice bot.h is intentionally self-contained enough that replacing the
+older fixed-budget bot.h with pass 196 is preferable, provided the destination
+already has the required input.h/logic.h/engine.h hooks described in section
+26.
+
+
+28. Invariants for future CPU work
+----------------------------------
+
+Do not break these without measurement:
+
+    padstate[p] is the only persistent current CPU controller output
+
+    movement decisions commit at logical tile boundaries
+
+    exactly two player AI service slots occur per frame
+
+    one player service evaluates at most one root direction
+
+    normal open root is capped at 13 unique route-cell expansions
+
+    deliberate-bomb usefulness is capped at 3 map cells/root
+
+    each root performs exactly four own-bomb capacity checks
+
+    player bomb capacity remains <=4; do not restore dead saturation work
+
+    commit must not restore a 16-slot player_bombs_out() scan
+
+    active danger pointer / Blitz drop index stay outside candidate-cell loop
+
+    block_z==255 remains the inactive falling-block sentinel; if that invariant
+    changes, BotDropIndex() must be revisited
+
+    logical arena index is propagated; do not rebuild it for every route cell
+
+    route score remains signed 8-bit unless scoring constants change enough to
+    invalidate the documented -120..107 proof
+
+    bomb cells remain non-walkable to normal depth-3 routes
+
+    special bomb mechanics are root/action choices, not general path semantics
+
+    self-bomb escape proof reuses ordinary route work
+
+    gameplay events queue danger work; they do not perform danger rays
+
+    one BotDangerTick performs at most one bomb ray
+
+    bot_mask high nibble remains READY; low nibble remains CPU membership
+
+    bot_plan_aux packing remains glove / bomb-count / cached-target
+
+    maximum single-state/frame cost matters more than average AI efficiency
+
+
+
+29. Recommended next measurements/work
+--------------------------------------
+Build pass 196 with the real AVR toolchain and record:
+
+    Program bytes
+    Data bytes
+    MegaBomber.lss
+
+Inspect especially:
+
+    BotPlanRoot
+    BotPlanCellFlags
+    BotBombUsefulDir
+    BotCountBombQuarter
+    BotKickValue
+    BotBoundaryApply
+    BotService
+    BotDangerStampRay
+    BotDangerTick
+    BotFrameTick
+
+The important heaviest-frame question is now approximately:
+
+    one maximum-range danger ray
+    + two open roots (13 route cells + <=3 utility cells each)
+    + fixed four-bomb capacity checks/root
+    + boundary application
+
+If that frame has comfortable headroom, the first optimization to consider is
+TWO fixed danger rays/frame to reduce stale-danger latency. Do not add arbitrary
+variable work simply because average profiling looks cheap.
+
+If cycles are still tight, the next candidate reductions are behavioral but
+safe:
+
+    reduce CPU 7..9 danger vision from 13 to a smaller fixed horizon
+    reduce normal depth from 3 only on the weakest difficulty
+    defer/disable advanced Glove logic on lower CPU tiers (already high-tier)
+
+Do not reintroduce arena-wide BFS/A*, per-bot route arrays, event-driven ray
+casts, or a second CPU controller-state array.
