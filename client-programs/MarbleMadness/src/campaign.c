@@ -113,6 +113,8 @@ uint8_t MmCampaignNetworkInit(uint16_t now){
 uint8_t MmCampaignNetworkExit(void){
     memset(packet,0,sizeof *packet);packet->magic=CARRY_MAGIC;packet->players=2;
     if(!save())return 0;
-    direct_online=0;return 1;
+    /* CANCEL keeps UART-v4 mode ready. The next application loses that
+       transport state, so return the module to a fresh GPIO-entry state. */
+    NetResetModule();direct_online=0;return 1;
 }
 #endif

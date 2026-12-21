@@ -76,7 +76,12 @@ static void Accept(uint8_t n, uint16_t now) {
         return;
     }
     if(n==11 && p[0]==0x80) return; /* transport validated ENTERED */
-    if(n<3 || p[0]!=UM_REPLY || (p[2]&UM_ERROR)) { NetStop(n==4?p[3]:1); return; }
+    if(n<3 || p[0]!=UM_REPLY || (p[2]&UM_ERROR)) {
+        /* Saved TLS may still be opening after ENTERED. A fresh START tag
+           retries UE_NOT_READY; the existing30s activity deadline bounds it. */
+        if(n==4 && p[0]==UM_REPLY && p[3]==3 && op==UM_START){net_phase=NET_ENTER;return;}
+        NetStop(n==4?p[3]:1);return;
+    }
     activity_at=now;
     if(p[2]&UM_REPAIR) { NetStop(2);return; }
     if(!(p[2]&UM_OK)) {

@@ -1,0 +1,94 @@
+{
+  "passed": true,
+  "rom_sha256": "9c132d18efe8670c21b00ff5fa69635a7cb98ec1c2be949246cba3d4e96b8864",
+  "single_uze": true,
+  "bytes": 1006592,
+  "consecutive_controller_campaign": true,
+  "campaign_updates": 10086,
+  "ending_and_restart": true,
+  "dense_two_player_updates": 1683,
+  "missed_fields": 0,
+  "actual_peripheral_room_emulation": true,
+  "actual_cancel_and_rejoin": true,
+  "network_emulator_instrumented": true,
+  "clean_emulator_rejoin_passed": false,
+  "digital_pwm_tested": true,
+  "physical_hardware_tested": false,
+  "physical_audio_tested": false,
+  "production_uzenet_tested": false,
+  "full_game_complete": false,
+  "course_heights": [
+    160,
+    160,
+    160,
+    140,
+    160,
+    160
+  ],
+  "ram_tiles": [
+    39,
+    39,
+    46,
+    51,
+    39,
+    39
+  ],
+  "source_zip_sha256": "236f8dbafdbcf6c6d63d2ae1fd4200651d4826faea5ccf55917c2e0b7c988c0e",
+  "documented_source_application_equivalence": [
+    {
+      "image": "manager",
+      "hex_sha256": "5fb4fbbcf3db496380b5aabc5bdb4971d5d7287fd9570a18a8997f23f22c48dd",
+      "uze_sha256": "dd89797a64c82b80221fb98c3c8d53385c5d309bf235ae4324f7f2b99739aeb7"
+    },
+    {
+      "image": "course-0",
+      "hex_sha256": "1bbab3c44ad95f2c7085b56b4261e4366755e91384b334bd38063d2018c7857c",
+      "uze_sha256": "d6723d374a19c8e507f80d6c91ad79e4015ae9d459aa913c8a82b4fc9c76f7ce"
+    },
+    {
+      "image": "course-1",
+      "hex_sha256": "333e9070fd6dbb79280306b262086346f861921f157aabda41a840ff410edc9e",
+      "uze_sha256": "d1ebb5e72c8819994a69ca40d23926d797a21b4d7eda44ef40c9941d8eb03b5f"
+    },
+    {
+      "image": "course-2",
+      "hex_sha256": "4a62fbfdd9ae746488f1e4de2f572ac0ae5d7010f7c5f2a8893890ddce3a6606",
+      "uze_sha256": "c72875c171695e05db66d7eecf76bb6db6d6985398d3cc9505bd72aa09ce2653"
+    },
+    {
+      "image": "course-3",
+      "hex_sha256": "2a4f2292a1adb19dc3b66be5a7bea1bcd613aaf40f57679b449067f1a1c990b6",
+      "uze_sha256": "1772b9b31a53736fe93ebe261d8f7e4e0b7869fd18a4e79b153f1ff59d16502f"
+    },
+    {
+      "image": "course-4",
+      "hex_sha256": "ebb31018de70ada5219cfcc0f597ef5491faff6e7b35bd6428c2cf6b6b582e45",
+      "uze_sha256": "6a37603061c531ebf2ac1cfa35688481e2c5ebffded2782671f9809ad50b68d4"
+    },
+    {
+      "image": "course-5",
+      "hex_sha256": "f5534c6860617dbe32d6513be1e934964233d3b29e7d3bb75766b3c4de10cfd9",
+      "uze_sha256": "6396dfa89139843351d76290f0ff3702d4743bd1c1ea985fb657b48aba62eebc"
+    }
+  ],
+  "campaign_scope": "Six consecutive races and ending pass; original harness expected automatic restart. Actual player-menu restart passes in separate Ultimate controller test.",
+  "report_sha256": {
+    "campaign.json": "d357ba2e78587d5abae45f96f8a44f4da7606f0d07d7200763e0b153970696b4",
+    "room.json": "47d3bfd71f3be05322c280bbc8d9c10150f6544e32bb6134c6a709ff988911db",
+    "pwm.json": "ced722d030764079895c0864065ba67973d6d0b60c0a0a2e9f7263d15275183c",
+    "aerial-2p.json": "14f2ea3304902474d17c4db311a1ae636ba2a80cd481de38e6cb0c0e66e71eef",
+    "ending-restart.json": "4eeffc89fd0669ec4be72e86441f5ab01e117f289f0d7515e2720673a5a4f329",
+    "clean-emulator-rejoin-failure.json": "1fa43fd8149cc46211acf409695f7bb6c83579baff07fc7015947f46a03b6703",
+    "instrumented-rejoin-failure.json": "1a59b9ffffaffd6911ecb74654133abcb1c9ece8192b002fe0f467af3959d406",
+    "network-context.json": "4692c05530ecdf8b439eb622f4fa5d6a001370d38a3824dac15635b5531859e4",
+    "source-build.json": "a30c262585cab68d1e5109e87645177e410e65e9cdeaa77d43f836ceceef81d9",
+    "package-build.json": "4d24dc26124efe906bab1f5c5148234c4dc0f0b5269fd2c380aa30f38e7e04e3",
+    "git-source-rebuild.json": "aa91bebd04d48988d3923646106b8ad83b1f05779e2ed0ad06202c3373a2ff4d"
+  },
+  "remaining_work": [
+    "Rejoin is intermittent: the diagnostic run passes while other clean/instrumented runs time out",
+    "Physical Uzebox/SPI RAM and analog audio",
+    "Two physical consoles on production Uzenet",
+    "A controller route where both players finish Ultimate"
+  ]
+}

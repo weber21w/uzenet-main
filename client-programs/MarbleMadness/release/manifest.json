@@ -1,8 +1,8 @@
 {
-  "sha256": "bdcaa4485eef442ff1eb4f1eebac244bfd0b3ece8231bff1d61c928b01660109",
+  "sha256": "9c132d18efe8670c21b00ff5fa69635a7cb98ec1c2be949246cba3d4e96b8864",
   "bytes": 1006592,
   "single_uze": true,
-  "width": 224,
+  "qualification": "emulation-20261220/validation.json",
   "course_heights": [
     160,
     160,
@@ -10,30 +10,6 @@
     140,
     160,
     160
-  ],
-  "local_players": 2,
-  "online_implemented": true,
-  "online_software_fixture_tested": true,
-  "full_game_complete": false,
-  "physical_hardware_tested": false,
-  "physical_audio_tested": false,
-  "live_uzenet_tested": false,
-  "source_zip_sha256": "363c85ce34d8eba8e86c79056380b069135cfd01069aa721cfc48c3197c6ff19",
-  "program_bytes": [
-    54126,
-    60510,
-    61304,
-    61366,
-    61258,
-    61006
-  ],
-  "static_sram_bytes": [
-    3695,
-    3690,
-    3690,
-    3721,
-    3738,
-    3690
   ],
   "ram_tile_slots": [
     39,
@@ -43,11 +19,12 @@
     39,
     39
   ],
-  "qualification": "multiplayer-20261220/validation.json",
+  "full_game_complete": false,
+  "physical_hardware_tested": false,
   "remaining_work": [
-    "Physical Uzebox/SPI RAM and audio listening",
-    "Two physical consoles on the live Uzenet service",
-    "One consecutive legal controller-driven six-course campaign",
-    "An Ultimate two-player route where both seats finish"
+    "Rejoin is intermittent: the diagnostic run passes while other clean/instrumented runs time out",
+    "Physical Uzebox/SPI RAM and analog audio",
+    "Two physical consoles on production Uzenet",
+    "A controller route where both players finish Ultimate"
   ]
 }

@@ -1,0 +1,30 @@
+{
+  "sha256": "9c132d18efe8670c21b00ff5fa69635a7cb98ec1c2be949246cba3d4e96b8864",
+  "bytes": 1006592,
+  "single_uze": true,
+  "qualification": "emulation-20261220/validation.json",
+  "course_heights": [
+    160,
+    160,
+    160,
+    140,
+    160,
+    160
+  ],
+  "ram_tile_slots": [
+    39,
+    39,
+    46,
+    51,
+    39,
+    39
+  ],
+  "full_game_complete": false,
+  "physical_hardware_tested": false,
+  "remaining_work": [
+    "Rejoin is intermittent: the diagnostic run passes while other clean/instrumented runs time out",
+    "Physical Uzebox/SPI RAM and analog audio",
+    "Two physical consoles on production Uzenet",
+    "A controller route where both players finish Ultimate"
+  ]
+}

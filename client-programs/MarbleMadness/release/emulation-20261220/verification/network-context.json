@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "scope": "Observed emulation context; rejoin remains intermittent across configurations.",
+  "emulator_sha256": "1406745d3d7525d3247efc6fdf2c6a9f29fee6de4e8c7bd3e392d1dd06f7eebc",
+  "emulator_base_commit": "224e1de43f2aa5326add6ba8b3987fe3ec83f655",
+  "instrumentation_files": [
+    "cu_esp_uzenet_net.inc"
+  ],
+  "emulator_instrumented_source_sha256": "da7ff60b2cf6840ed747df37bd7d146444d77ee4a98b992d2793b507533477f2",
+  "private_room_source_sha256": "ee37261b3bef7eb3fa7fd7cf76761dd0be478faea57d64176f689112847d93e3",
+  "private_room_binary_sha256": "40b58840592a2cabcfe7b3ec5a303aa8e5f92acab14fd523a0c03b72a990c8cb",
+  "private_identity_binary_sha256": "688a285e8c8d1492d5a55fd91b223bd903120785cf093197cbe6d7dfcab48f99",
+  "private_server_changes": [
+    "loopback binding",
+    "failure logging",
+    "control-opcode metadata logging"
+  ],
+  "temporary_accounts": true,
+  "credentials_excluded": true
+}

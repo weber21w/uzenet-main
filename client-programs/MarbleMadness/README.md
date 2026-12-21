@@ -8,12 +8,13 @@ Identical Aerial composites share storage and copy before overlapping writes.
 Original tile IDs fit in the unused map tail, preserving all 128 color-pair slots.
 Aerial retains full-size artwork; Silly keeps its centered 8x8 NPC adaptation.
 
-This is a development preview. Exact-ROM software qualification is recorded in
-`RELEASE.md` and the release verification reports. Physical Uzebox/SPI RAM,
-audio listening, two-console live Uzenet and a consecutive controller campaign
-still need acceptance testing. A complete Ultimate match is verified with blue
-finishing and red timing out; a route where both finish remains unqualified.
-See `HARDWARE_TEST.md` for the physical check.
+This is a development preview. Exact-ROM campaign, digital PWM audio and
+network emulation qualification is recorded in `RELEASE.md` and the verification
+reports. Online startup retries a not-ready saved connection within the existing
+timeout; returning to the menu resets module entry state for a fresh session.
+Physical Uzebox/SPI RAM, analog audio and two physical consoles on production
+Uzenet still need acceptance testing. A route where both players finish Ultimate
+remains unqualified. See `HARDWARE_TEST.md` for the physical check.
 
 ## Build and install
 

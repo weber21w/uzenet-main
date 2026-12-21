@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "error": null,
+  "scope": "Capture current-ROM AVR PWM through intro, live play, pause/resume and exit.\n\nActual controller/UI path only; no audio registers or game state are injected.\nDigital PWM checks do not establish analog output quality on physical hardware.\n",
+  "rom_sha256": "9c132d18efe8670c21b00ff5fa69635a7cb98ec1c2be949246cba3d4e96b8864",
+  "emulator_sha256": "c07331b16c6abcfeaee2a835871d905456aae441deda579acb5c62b0e0fb7989",
+  "state_injected": false,
+  "audio_injected": false,
+  "actual_controller_input": true,
+  "physical_audio_tested": false,
+  "single_uze": true,
+  "pwm_events": 117566,
+  "checks": [
+    "get-ready intro before physics",
+    "live course music with active scanout",
+    "controller 1 pause freezes sequencer and outputs midpoint; resume advances",
+    "controller 2 pause freezes sequencer and outputs midpoint; resume advances",
+    "menu exit mutes all voices before SD programming"
+  ],
+  "artifacts": {
+    "pwm-events.bin": "8ba1be475148dfbdf231a3f87e3c45d26962547c7cb9b718ae4f1f0f7a01a7c2",
+    "marble-emulator-audio.wav": "6a01fe8a16f064e07f82a0254c604c8244cd6fee37b482cac720a032bbd96b37"
+  }
+}

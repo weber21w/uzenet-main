@@ -1,53 +1,64 @@
-# Marble Madness multiplayer preview, 2026-12-20
+# Marble Madness emulation preview, 2026-12-20
 
-Download: https://uzenet.us/downloads/marble-madness-multiplayer-preview-20261220/MarbleMadness.uze
+Download: https://uzenet.us/downloads/marble-madness-emulation-preview-20261220/MarbleMadness.uze
 
-Copy only `MarbleMadness.uze` to the SD-card root. All six course applications
-and assets are embedded through packrom `dependency=`. Requires Bootloader
-5.0.06+ and 128 KiB SPI RAM; online needs compatible UART-v4 Uzenet firmware.
+Copy only `MarbleMadness.uze` to the SD-card root. The single padded UZE embeds
+all six applications and their assets through packrom `dependency=`. Requires
+Bootloader 5.0.06+, 128 KiB SPI RAM; online requires compatible UART-v4 firmware.
+Aerial uses 224x140 with 51 RAM tiles; other courses 224x160 (Intermediate 46 tiles,
+others 39). Seven HUD lines and full-size Aerial artwork remain.
 
-Aerial uses 224x140 pixels; the other five courses retain 224x160. All retain
-seven HUD lines. This preview prioritizes the measured frame budget in dense
-two-player Aerial scenes. Intermediate has 46 composite tiles and Aerial 51;
-other courses have 39. Aerial retains full-size art and the full color-pair
-palette. Bounded RGB tile sharing, copy-on-write and retained map backgrounds
-avoid the old preview's two-player tile overflow. Silly retains its centered
-8x8 NPC adaptation. The old 160-line sources and release remain available.
+This build retries module-not-ready START responses within the existing 30-second
+deadline. Exiting online resets module entry state before the manager replaces
+application RAM, allowing a fresh GPIO/UART handshake on the next match.
 
-Eleven independent controller races/matches cover all six courses in local
-two-player play, plus five solo routes: 18,087 updates, zero missed fields or
-tile overflows, exact canonical state/composite pixels every update and sampled
-actual raster checks. Both players finish all two-player routes except Ultimate:
-blue finishes and red times out. Ultimate with both finishing remains unqualified.
-Intermediate peaks at all 46 slots; Aerial peaks at all 51. Minimum untouched
-stack across controller replays is 71 bytes.
+The actual AVR ROM completes a consecutive solo six-course campaign: 10,086
+controller updates, all five real SD handoffs carrying clocks/scores/deaths/RNG,
+and ending music. A separate complete Ultimate controller replay checks the
+correct results-to-player-menu path and a fresh Practice start. Every update checks
+the 352-byte native state, deadline/capacity/error flags and a 64-byte stack guard.
+Composite and actual raster pictures are sampled every 120 updates. Finishes,
+continues and restart use controllers; no terminal or canonical state is injected.
 
-The changed Aerial application passes fresh solo (1,304 updates) and two-player
-(1,683 updates) replays on this exact ROM. The manager and the complete five
-other course images, including embedded dependencies, are byte-identical to
-their tested baselines. `validation.json` records each report's original ROM
-hash and application-equivalence proof. These are independent native-start
-course routes, not a consecutive campaign with carried player state.
+Fresh dense Aerial2P also passes 1,683 updates with both players finishing, exact
+state/composite pixels, sampled raster, no missed fields or tile overflow.
+Prior independent match reports remain in the older release folders; their
+different ROM hashes are historical evidence, not new exact-ROM qualifications.
 
-The paired AVR fixture passes 1,229 fields, all six real SD
-handoffs, final restart, cancel/rejoin and dropped/corrupted replies. Terminal
-states, GPIO entry and UART delivery are explicit fixtures. This does not
-establish physical networking or a controller-driven campaign. Minimum stack
-is 76 bytes. All six SD boots and returns also pass.
+Two emulated consoles use the actual ESP/GPIO/UART path, private real Room and
+Identity services, temporary accounts, TLS and authenticated UDP. They match,
+run 256 synchronized gameplay updates, cancel to the SD manager, then rejoin
+and run 128 more in the successful diagnostic test. No UART replies, GPIO, game or terminal states are injected.
+The private server changes only loopback binding and metadata logging. This
+does not establish production-service or physical-module interoperability.
+The passing network run includes metadata-only module/socket stderr diagnostics
+and private-server control-opcode logging. The clean build and an emulator-only diagnostic run timed out on rejoin.
+The run with additional server-opcode metadata logging passed,
+so cancellation/rejoin remains intermittent rather than fully accepted.
+That transport discrepancy remains unresolved. Its failure report
+is retained beside the instrumented pass, rather than treating it as a clean
+network acceptance result.
 
-Linked AVR component checks cover 16 sharing/restoration scenarios, including
-repeated compaction, RGB aliases, full palettes and shared-source writes; 68
-palette sizes; 512 clipped blits; 6,120 mask spans; 24 map cases; 1,152 packed
-hammer descriptors; 26,880 pose/flag combinations; and 36 hidden/re-entry patch
-cases. Injected dense-state model checks are separate from controller timing.
-The source ZIP and isolated repository source rebuild the exact delivered UZE.
-Reports and controller inputs are under `verification/`; hashes define scope.
+Actual AVR PWM passes 117,566 output events covering get-ready, live music,
+both controllers' pause/resume (sequencer freeze and silent midpoint 128), and
+voice mute before menu/SD loading. `verification/marble-emulator-audio.wav` is
+digital emulator output. It does not establish analog hardware audio quality.
 
-Full-game completion remains false. Physical Uzebox/SPI RAM, audio listening,
-two-console live Uzenet, a consecutive legal controller campaign and both seats
-finishing Ultimate still need acceptance testing. See `HARDWARE_TEST.md`.
+The original campaign harness assumed final results automatically loaded
+Practice. It instead reached the real player menu and timed out waiting for
+the wrong label, after all six races and the ending had passed. That raw
+failure is preserved. The independent Ultimate/ending/restart controller test
+verifies the actual menu-selection path; no failed report is relabeled passed.
 
-Runtime SHA-256: `bdcaa4485eef442ff1eb4f1eebac244bfd0b3ece8231bff1d61c928b01660109`
+The source archive and isolated Git source rebuild this exact ROM; all seven
+documented HEX/dependency-bearing UZE images equal the tested freeze. Reports,
+controller inputs and verifier source are under `verification/`. Test scripts
+reference the original development reference assets; those are not runtime SD
+dependencies. Private test credentials are excluded.
 
-`make verify` builds the package. `source.zip` is optional developer source;
-it is not an SD dependency. The public runtime directory contains only the UZE.
+Still unqualified: physical Uzebox/SPI RAM/analog audio, two physical consoles
+on production Uzenet, and a controller route where both players finish Ultimate.
+The previous Ultimate two-player match has blue finishing and red timing out.
+Full-game completion remains false. See `HARDWARE_TEST.md` for acceptance checks.
+
+SHA-256: `9c132d18efe8670c21b00ff5fa69635a7cb98ec1c2be949246cba3d4e96b8864`
