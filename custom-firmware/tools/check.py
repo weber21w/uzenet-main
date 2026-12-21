@@ -123,3 +123,30 @@ print(run(sys.executable, ROOT/'tools/check_diagnostics.py').strip())
 
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_scores.c','tests/test_scores.c','-o',OUT/'test_scores')
 print(run(OUT/'test_scores').strip())
+
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
+    'tests/test_coproc.c','-o',OUT/'test_coproc')
+print(run(OUT/'test_coproc').strip())
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
+    'tests/test_coproc_client.c','-o',OUT/'test_coproc_client')
+print(run(OUT/'test_coproc_client').strip())
+run('avr-gcc','-std=c99','-mmcu=atmega644','-Os','-Wall','-Wextra','-Werror','-flto','-ffunction-sections','-fdata-sections',
+    '-Wl,--gc-sections','tests/avr_coproc_probe.c','-o',OUT/'avr_coproc_probe.elf')
+print(run('avr-size',OUT/'avr_coproc_probe.elf').strip())
+run('avr-gcc','-std=c99','-mmcu=atmega644','-Os','-Wall','-Wextra','-Werror','-flto','-ffunction-sections','-fdata-sections',
+    '-Wl,--gc-sections','tests/avr_coproc_smoke.c','-o',OUT/'avr_coproc_smoke.elf')
+print(run('avr-size',OUT/'avr_coproc_smoke.elf').strip())
+print('PASS: coprocessor AVR client helpers & smoke ROM compile for ATmega644')
+
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_relay.c','src/un_client.c',
+    'src/un_direct.c','src/un_pace.c','src/un_oob.c','src/un_services.c','src/un_room_core.c',
+    'tests/relay_crypto.c','tests/test_room_core.c','-lcrypto','-o',OUT/'test_room_core')
+print(run(OUT/'test_room_core').strip())
+
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_boot6_host.c',
+    'tests/test_boot6_host.c','-o',OUT/'test_boot6_host')
+print(run(OUT/'test_boot6_host').strip())
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','-Itests/stubs','-pthread',
+    'src/un_wire.c','src/un_session.c','src/un_boot6_host.c','tests/test_boot6_bridge.c',
+    '-o',OUT/'test_boot6_bridge')
+print(run(OUT/'test_boot6_bridge').strip())

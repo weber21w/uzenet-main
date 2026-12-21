@@ -58,6 +58,10 @@ static void un_radio_pace_connection_reset(void);
 #include "un_net.inc"
 #include "un_boot.inc"
 #include "un_lan.inc"
+#include "un_coproc.inc"
+#include "un_lan_room.inc"
+#include "un_mux.inc"
+#include "un_boot6.inc"
 #ifdef CONFIG_UN_DEFERRED_LINK
 #include "un_saved_link.inc"
 #ifdef CONFIG_IDF_TARGET_ESP8266
@@ -143,6 +147,9 @@ static void un_receive_byte(uint8_t byte){
 #ifdef CONFIG_UN_RELAY
     if(un_client_ready())un_client.metrics.uart_rx++;
 #endif
+#ifdef CONFIG_UN_COPROC
+    if(ucp_mux_byte(byte))return;
+#endif
     if(!un_full_duplex()){un_exiting=un_session_byte(&un_session,byte)!=0;return;}
     uint8_t n=un_receive(&un_session.rx,byte);
     if(!n)return;
@@ -160,6 +167,13 @@ static int32_t un_at_read(uint8_t *buf,int32_t n) {
 #ifdef CONFIG_UN_LAN_TERMINAL
     if(ul_fenced)return 0;
     if(ul_active)return ul_read(buf,n);
+#endif
+#ifdef CONFIG_UN_COPROC
+    if(ucp_active)return 0;
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+    if(un_boot6_owned())return 0;
+    if(un_boot6_at_available()>0)return un_boot6_at_read(buf,n);
 #endif
     int32_t result;
     if(un_uart_direct())return at_port_read_data(buf,n);
@@ -192,6 +206,13 @@ static int32_t un_at_available(void) {
     if(ul_fenced)return 0;
     if(ul_active)return ul_available();
 #endif
+#ifdef CONFIG_UN_COPROC
+    if(ucp_active)return 0;
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+    if(un_boot6_owned())return 0;
+    if(un_boot6_at_available()>0)return un_boot6_at_available();
+#endif
     int32_t result;
     if(un_uart_direct())return at_port_get_data_length();
     if(!un_rx_lock) return at_port_get_data_length();
@@ -215,6 +236,12 @@ static int32_t un_at_write(uint8_t *data,int32_t n) {
 #ifdef CONFIG_UN_LAN_TERMINAL
     if(ul_fenced)return -1;
     if(ul_active)return ul_write(data,n);
+#endif
+#ifdef CONFIG_UN_COPROC
+    if(ucp_active)return -1;
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+    if(un_boot6_owned())return -1;
 #endif
     int32_t done=0;
     uint32_t stream_at=un_stream_write_begin();
@@ -381,6 +408,12 @@ static bool un_at_wait(int32_t timeout) {
 static bool un_uart_notify(int32_t n,uint32_t timeout) {
 #ifdef CONFIG_UN_LAN_TERMINAL
     if(ul_active||ul_fenced){xTaskNotifyGive(un_task_handle);return true;}
+#endif
+#ifdef CONFIG_UN_COPROC
+    if(ucp_active){xTaskNotifyGive(un_task_handle);return true;}
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+    if(un_boot6_owned() || un_boot6_eligible()){xTaskNotifyGive(un_task_handle);return true;}
 #endif
     bool active=false;
     if(un_uart_direct())return esp_at_port_recv_data_notify(n,timeout);
@@ -565,7 +598,14 @@ static void un_service(void) {
             if(un_boot_released){un_boot_released=false;exit=true;}
             un_profile_end(&un_profile.boot,profile_at);
 #endif
+#ifdef CONFIG_UN_BOOT6_HOST
+            un_boot6_service();
+            if(un_boot6_released){un_boot6_released=false;exit=true;}
+#endif
             UN_RT_STAGE(UN_RT_WORKER,5);un_net_poll();
+#ifdef CONFIG_UN_COPROC
+            if(un_session.active && ucp_ctx && ucp_ctx->pa7_mode!=COPROC_PA7_FLOW)ucp_pa7_poll_locked();
+#endif
 #ifdef CONFIG_UN_RELAY
             profile_at=un_profile_start();
             if(un_session.active && !un_ack_low && !un_exiting && !un_io_failed &&
@@ -585,6 +625,9 @@ static void un_service(void) {
 #ifdef CONFIG_UN_BOOT_STREAM
             if(un_boot_mode!=UNB_RESTORE)internal_pending+=un_boot_up_count;
 #endif
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+            internal_pending+=un_boot6_at_available();
 #endif
             uint32_t work=(uint32_t)un_diag_time_us()-service_start;
             if(work>un_diagnostics.service_work)un_diagnostics.service_work=work;
@@ -619,12 +662,29 @@ static void un_worker(void *unused) {
 #ifdef CONFIG_UN_LAN_TERMINAL
         if(ul_tick()){vTaskDelay(1);continue;}
 #endif
+#ifdef CONFIG_UN_COPROC
+        if(ucp_tick()){
+#ifdef CONFIG_UN_MUX
+            un_mux_tick();
+#endif
+            vTaskDelay(1);continue;
+        }
+#ifdef CONFIG_UN_LAN_ROOM
+        un_lan_room_tick();
+#endif
+#endif
+#ifdef CONFIG_UN_MUX
+        un_mux_tick();
+#endif
         un_service();
         /* A 1 ms active receive/pump cadence; stock mode keeps the old idle
          * budget. UART notifications still wake immediately. */
         TickType_t delay=pdMS_TO_TICKS((un_session.active
 #ifdef CONFIG_UN_BOOT_STREAM
             || un_boot_owned()
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+            || un_boot6_owned()
 #endif
             )?UN_PA7_SERVICE_MS:5);
         ulTaskNotifyTake(pdTRUE,delay?delay:1);
@@ -701,6 +761,15 @@ static esp_at_cmd_struct un_identity_command[]={
 #endif
 #ifdef CONFIG_UN_LAN_TERMINAL
     {"+UNLAN",NULL,NULL,un_setup_lan,NULL},
+#endif
+#ifdef CONFIG_UN_COPROC
+    {"+COPROC",NULL,un_query_coproc,un_setup_coproc,NULL},
+#endif
+#ifdef CONFIG_UN_LAN_ROOM
+    {"+UNROOM",NULL,un_query_unroom,un_setup_unroom,NULL},
+#endif
+#ifdef CONFIG_UN_MUX
+    {"+UNMUX",NULL,un_query_unmux,un_setup_unmux,NULL},
 #endif
     {"+UNDIAG",NULL,un_query_diagnostics,NULL,NULL}
 #ifdef CONFIG_UN_DEFERRED_LINK

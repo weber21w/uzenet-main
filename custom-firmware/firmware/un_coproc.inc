@@ -1,0 +1,334 @@
+/* Opt-in Uzenet coprocessor mode (AT+COPROC=<mode>[,<baud>[,<arena_bytes>]]).
+ * Zero static arena/framebuffer/RX DRAM while inactive: all large buffers are
+ * lazily allocated on entry (or on first 0xA5 frame during PA7 mode) and freed
+ * on COPROC_CMD_EXIT.
+ * Reuses existing UzeNet PA7 networking via idle-boundary 0x7E/0xA5 UART muxing
+ * (no duplicate raw UDP stack). */
+#ifdef CONFIG_UN_COPROC
+#include "uzenet_coproc.h"
+#include <stdlib.h>
+
+#ifndef UN_COPROC_ARENA_BYTES
+#define UN_COPROC_ARENA_BYTES 16384u
+#endif
+#ifndef UN_COPROC_ONLINE_ARENA_BYTES
+#define UN_COPROC_ONLINE_ARENA_BYTES 8192u
+#endif
+
+static volatile bool ucp_active;   /* true only in standalone AT+COPROC mode */
+static coproc_ctx_t *ucp_ctx;
+static coproc_rx_t  *ucp_rx;
+static uint32_t      ucp_saved_baud;
+static uint8_t       ucp_reply_flags;
+static int           ucp_pa7_prev = 1;
+static bool          ucp_pa7_driving_low;
+static bool          ucp_borrowed_client;
+
+static uint32_t ucp_trng(void *user) {
+    (void)user;
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    return *(volatile uint32_t *)0x3FF20E44u;
+#else
+    return esp_random();
+#endif
+}
+
+static void ucp_send_raw(const uint8_t *bytes, uint16_t len) {
+    while (len) {
+        int32_t n = at_port_write_data((uint8_t *)bytes, len);
+        if (n <= 0) break;
+        bytes += n;
+        len = (uint16_t)(len - (uint16_t)n);
+    }
+}
+
+static void ucp_send_frame(void *user, uint8_t opcode, uint8_t seq,
+                           const void *data, uint16_t len) {
+    (void)user;
+    if (ucp_rx && ucp_rx->hdr.magic == COPROC_SYNC_SHORT && len <= 255u) {
+        uint8_t shdr[COPROC_SHORT_HDR_SIZE];
+        shdr[0] = COPROC_SYNC_SHORT;
+        shdr[1] = opcode;
+        shdr[2] = (uint8_t)len;
+        ucp_send_raw(shdr, sizeof(shdr));
+        if (len && data) ucp_send_raw((const uint8_t *)data, len);
+        return;
+    }
+    uint8_t flags = (uint8_t)(ucp_reply_flags & COPROC_FLAG_NO_CRC);
+    uint8_t hdr[COPROC_HDR_SIZE];
+    hdr[0] = COPROC_SYNC_MAGIC;
+    hdr[1] = opcode;
+    hdr[2] = seq;
+    hdr[3] = flags;
+    hdr[4] = (uint8_t)(len & 0xFFu);
+    hdr[5] = (uint8_t)(len >> 8);
+    if (flags & COPROC_FLAG_NO_CRC) {
+        ucp_send_raw(hdr, sizeof(hdr));
+        if (len && data) ucp_send_raw((const uint8_t *)data, len);
+        return;
+    }
+    uint8_t crc = coproc_crc8(hdr, sizeof(hdr));
+    if (len && data) {
+        const uint8_t *p = (const uint8_t *)data;
+        for (uint16_t i = 0; i < len; i++) crc = coproc_crc8_update(crc, p[i]);
+    }
+    ucp_send_raw(hdr, sizeof(hdr));
+    if (len && data) ucp_send_raw((const uint8_t *)data, len);
+    ucp_send_raw(&crc, 1);
+}
+
+static int ucp_set_baud(void *user, uint32_t baud) {
+    (void)user;
+    /* Wait briefly for ACK bytes to leave the UART TX FIFO before flipping. */
+    uart_wait_tx_done(esp_at_uart_port, pdMS_TO_TICKS(10));
+    if (baud == 0) {
+        if (ucp_saved_baud) {
+            uart_set_baudrate(esp_at_uart_port, ucp_saved_baud);
+            ucp_saved_baud = 0;
+        }
+        return 0;
+    }
+    if (!ucp_saved_baud) {
+        uint32_t cur = 0;
+        if (uart_get_baudrate(esp_at_uart_port, &cur) == ESP_OK) ucp_saved_baud = cur;
+    }
+    return uart_set_baudrate(esp_at_uart_port, baud) == ESP_OK ? 0 : -1;
+}
+
+#ifdef CONFIG_UN_MUX
+static int un_mux_bridge_io(const coproc_cmd_umx_io_t *cmd,
+                            const uint8_t *data, uint16_t data_len,
+                            coproc_rsp_umx_io_t *out, uint8_t *out_data,
+                            uint16_t out_cap, uint16_t *out_len);
+
+static int ucp_umx_io(void *user, const coproc_cmd_umx_io_t *cmd,
+                      const uint8_t *data, uint16_t data_len,
+                      coproc_rsp_umx_io_t *out, uint8_t *out_data,
+                      uint16_t out_cap, uint16_t *out_len) {
+    (void)user;
+    return un_mux_bridge_io(cmd, data, data_len, out, out_data, out_cap, out_len);
+}
+#endif
+
+static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, bool borrow_net) {
+    if (ucp_ctx && ucp_rx) return true;
+    coproc_ctx_t *ctx = (coproc_ctx_t *)calloc(1, sizeof(*ctx));
+    coproc_rx_t  *rx  = (coproc_rx_t *)calloc(1, sizeof(*rx));
+    uint8_t *arena = NULL;
+    uint8_t owns_arena = 1;
+#ifndef CONFIG_UN_LAZY_CLIENT
+    if (borrow_net && !un_session.active) {
+        memset(&un_client, 0, sizeof(un_client));
+        arena = (uint8_t *)&un_client;
+        arena_bytes = (uint32_t)sizeof(un_client);
+        owns_arena = 0;
+        ucp_borrowed_client = true;
+    } else
+#else
+    (void)borrow_net;
+#endif
+    {
+        if (arena_bytes < 1024u) arena_bytes = 1024u;
+        if (arena_bytes > 32768u) arena_bytes = 32768u;
+        arena = (uint8_t *)malloc(arena_bytes);
+    }
+    if (!ctx || !rx || !arena) {
+        if (ucp_borrowed_client) {
+#ifndef CONFIG_UN_LAZY_CLIENT
+            uc_reset(&un_client);
+#endif
+            ucp_borrowed_client = false;
+        } else {
+            free(arena);
+        }
+        free(ctx); free(rx);
+        return false;
+    }
+    coproc_platform_t plat;
+    memset(&plat, 0, sizeof(plat));
+    plat.trng_fn = ucp_trng;
+    plat.set_baud_fn = ucp_set_baud;
+#ifdef CONFIG_UN_MUX
+    plat.umx_io_fn = ucp_umx_io;
+#endif
+#ifdef CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ
+    plat.cpu_mhz = (uint16_t)CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ;
+#elif defined(CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ)
+    plat.cpu_mhz = (uint16_t)CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+#endif
+    coproc_ctx_init(ctx, &plat, arena, arena_bytes);
+    ctx->owns_arena = owns_arena;
+    ctx->xport_mode = mode;
+    coproc_rx_reset(rx);
+    ucp_ctx = ctx;
+    ucp_rx = rx;
+    return true;
+}
+
+static void ucp_send_raw_cb(void *user, const uint8_t *bytes, uint16_t len) {
+    (void)user;
+    ucp_send_raw(bytes, len);
+}
+
+static void ucp_pa7_release(void) {
+    if (ucp_pa7_driving_low) {
+        gpio_set_direction(UN_ENTRY_GPIO, GPIO_MODE_INPUT);
+        ucp_pa7_driving_low = false;
+    }
+}
+
+static void ucp_pa7_poll_locked(void) {
+    if (!ucp_ctx || ucp_ctx->pa7_mode == COPROC_PA7_FLOW) {
+        ucp_pa7_release();
+        return;
+    }
+    if (ucp_ctx->pa7_mode == COPROC_PA7_IRQ_OUT) {
+        if (ucp_ctx->pa7_irq_low && !ucp_pa7_driving_low) {
+            gpio_set_level(UN_ENTRY_GPIO, 0);
+            gpio_set_direction(UN_ENTRY_GPIO, GPIO_MODE_OUTPUT_OD);
+            ucp_pa7_driving_low = true;
+        } else if (!ucp_ctx->pa7_irq_low) {
+            ucp_pa7_release();
+        }
+        return;
+    }
+    ucp_pa7_release();
+    int cur = gpio_get_level(UN_ENTRY_GPIO);
+    if (cur != ucp_pa7_prev) {
+        int rising = (cur != 0);
+        ucp_pa7_prev = cur;
+        (void)coproc_pa7_edge(ucp_ctx, rising, ucp_send_raw_cb);
+    }
+}
+
+static void ucp_exit_locked(void) {
+    ucp_pa7_release();
+    if (ucp_ctx) {
+        coproc_ctx_free(ucp_ctx);
+        free(ucp_ctx);
+        ucp_ctx = NULL;
+    }
+    if (ucp_borrowed_client) {
+#ifndef CONFIG_UN_LAZY_CLIENT
+        uc_reset(&un_client);
+#endif
+        ucp_borrowed_client = false;
+    }
+    if (ucp_rx) {
+        free(ucp_rx);
+        ucp_rx = NULL;
+    }
+    ucp_active = false;
+    ucp_pa7_prev = 1;
+    if (ucp_saved_baud) {
+        uart_wait_tx_done(esp_at_uart_port, pdMS_TO_TICKS(20));
+        uart_set_baudrate(esp_at_uart_port, ucp_saved_baud);
+        ucp_saved_baud = 0;
+    }
+}
+
+/* Idle-boundary 0x7E/0xA5 mux hook called from un_receive_byte in PA7 mode. */
+static bool ucp_mux_byte(uint8_t byte) {
+    if (ucp_rx && ucp_rx->pos > 0) {
+        if (coproc_rx_feed(ucp_rx, byte)) {
+            ucp_reply_flags = ucp_rx->hdr.flags;
+            coproc_handle_packet(ucp_ctx, &ucp_rx->hdr,
+                                 ucp_rx->buf + COPROC_HDR_SIZE, ucp_send_frame);
+            if (ucp_ctx && ucp_ctx->exit_requested) ucp_exit_locked();
+        }
+        return true;
+    }
+    if ((byte == COPROC_SYNC_MAGIC || byte == COPROC_SYNC_SHORT) &&
+        un_session.rx.count == 0 && !(un_session.rx.flags & 2u)) {
+        if (!ucp_ensure_ctx(UN_COPROC_ONLINE_ARENA_BYTES, COPROC_XPORT_UART, false)) return false;
+        (void)coproc_rx_feed(ucp_rx, byte);
+        return true;
+    }
+    return false;
+}
+
+static bool ucp_tick(void) {
+    if (!ucp_active || !un_rx_lock || !un_tx_lock) return false;
+    xSemaphoreTake(un_rx_lock, portMAX_DELAY);
+    xSemaphoreTake(un_tx_lock, portMAX_DELAY);
+    if (!ucp_active || !ucp_ctx || !ucp_rx) {
+        xSemaphoreGive(un_tx_lock);
+        xSemaphoreGive(un_rx_lock);
+        return false;
+    }
+    uint8_t byte;
+    unsigned budget = 256;
+    if (ucp_ctx && ucp_rx && ucp_ctx->pa7_mode != COPROC_PA7_FLOW) ucp_pa7_poll_locked();
+    while (ucp_active && budget-- && at_port_get_data_length() > 0) {
+        if (at_port_read_data(&byte, 1) != 1) break;
+        if (coproc_rx_feed(ucp_rx, byte)) {
+            ucp_reply_flags = ucp_rx->hdr.flags;
+            coproc_handle_packet(ucp_ctx, &ucp_rx->hdr,
+                                 ucp_rx->buf + COPROC_HDR_SIZE, ucp_send_frame);
+            if (ucp_ctx->exit_requested) {
+                ucp_exit_locked();
+                break;
+            }
+        }
+    }
+    bool still_active = ucp_active;
+    xSemaphoreGive(un_tx_lock);
+    xSemaphoreGive(un_rx_lock);
+    if (!still_active) {
+        int32_t pending = at_port_get_data_length();
+        if (pending > 0) esp_at_port_recv_data_notify(pending, portMAX_DELAY);
+    }
+    return still_active;
+}
+
+static uint8_t un_query_coproc(uint8_t *cmd_name) {
+    (void)cmd_name;
+    static const uint8_t reply[] = "+COPROC:1,1\r\n";
+    if (!un_ready) return ESP_AT_RESULT_CODE_ERROR;
+    esp_at_port_write_data((uint8_t *)reply, sizeof(reply) - 1);
+    return ESP_AT_RESULT_CODE_OK;
+}
+
+static uint8_t un_setup_coproc(uint8_t para_num) {
+    int32_t mode = 0, param = 0, arena_req = UN_COPROC_ARENA_BYTES, borrow_net = 0;
+    if (!un_ready || para_num < 1 || para_num > 4) return ESP_AT_RESULT_CODE_ERROR;
+    if (esp_at_get_para_as_digit(0, &mode) != ESP_AT_PARA_PARSE_RESULT_OK)
+        return ESP_AT_RESULT_CODE_ERROR;
+    if (para_num >= 2 && esp_at_get_para_as_digit(1, &param) != ESP_AT_PARA_PARSE_RESULT_OK)
+        return ESP_AT_RESULT_CODE_ERROR;
+    if (para_num >= 3 && esp_at_get_para_as_digit(2, &arena_req) != ESP_AT_PARA_PARSE_RESULT_OK)
+        return ESP_AT_RESULT_CODE_ERROR;
+    if (para_num >= 4 && esp_at_get_para_as_digit(3, &borrow_net) != ESP_AT_PARA_PARSE_RESULT_OK)
+        return ESP_AT_RESULT_CODE_ERROR;
+    if (mode == 0) {
+        xSemaphoreTake(un_rx_lock, portMAX_DELAY);
+        xSemaphoreTake(un_tx_lock, portMAX_DELAY);
+        ucp_exit_locked();
+        xSemaphoreGive(un_tx_lock);
+        xSemaphoreGive(un_rx_lock);
+        return ESP_AT_RESULT_CODE_OK;
+    }
+    if (mode != COPROC_XPORT_UART) return ESP_AT_RESULT_CODE_ERROR;
+    if (un_session.active || ucp_active) return ESP_AT_RESULT_CODE_ERROR;
+    if (arena_req < 1024) arena_req = 1024;
+    if (arena_req > 32768) arena_req = 32768;
+    xSemaphoreTake(un_rx_lock, portMAX_DELAY);
+    xSemaphoreTake(un_tx_lock, portMAX_DELAY);
+    bool ok = ucp_ensure_ctx((uint32_t)arena_req, (uint8_t)mode, borrow_net != 0);
+    if (ok) {
+        ucp_send_raw((const uint8_t *)"\r\nOK\r\n", 6u);
+        ucp_active = true;
+    }
+    xSemaphoreGive(un_tx_lock);
+    xSemaphoreGive(un_rx_lock);
+    if (!ok) return ESP_AT_RESULT_CODE_ERROR;
+    if (param > 0) {
+        uint32_t cur = 0;
+        uart_wait_tx_done(esp_at_uart_port, pdMS_TO_TICKS(20));
+        if (uart_get_baudrate(esp_at_uart_port, &cur) == ESP_OK) ucp_saved_baud = cur;
+        uart_set_baudrate(esp_at_uart_port, (uint32_t)param);
+    }
+    if (un_task_handle) xTaskNotifyGive(un_task_handle);
+    return ESP_AT_RESULT_CODE_PROCESS_DONE;
+}
+#endif

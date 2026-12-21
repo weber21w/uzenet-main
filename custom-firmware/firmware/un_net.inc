@@ -229,8 +229,27 @@ uint8_t ue_scores(const uint8_t *p,uint8_t n,uint32_t now,uint8_t out[22]){
     return uscores_command(&un_scores,p,n,now,out);
 }
 
+#ifdef CONFIG_UN_LAN_ROOM
+static uint8_t un_lan_room_mode(void);
+static bool    un_lan_room_bind_config(const uint8_t cfg[UR_CONFIG]);
+static int     un_lan_room_open(const uint8_t req[UR_REQUEST], uint8_t reply[UR_TICKET]);
+#endif
+
 uint8_t ue_start(const uint8_t p[19],uint32_t now) {
     if(!un_client_ready())return UE_BACKEND;
+#ifdef CONFIG_UN_LAN_ROOM
+    if(un_lan_room_mode()!=0){
+        if(un_client.state!=UC_IDLE)return UE_NOT_READY;
+        if(!un_lan_room_bind_config(p))return UE_NOT_READY;
+        uint32_t nonce=esp_random();
+        if(!uc_begin(&un_client,p,(uint8_t*)&nonce,now,un_inject))return UE_BAD_REQUEST;
+        if(!un_power_begin()){uc_note_failure(&un_client,5,UE_BACKEND,0);uc_restart(&un_client);return UE_BACKEND;}
+        uint8_t tkt[UR_TICKET];
+        if(un_lan_room_open(un_inject,tkt)!=0 || !uc_ticket(&un_client,tkt,now)){uc_restart(&un_client);return UE_BACKEND;}
+        un_score_mode=false;un_cancelling=0;ug_reset(&un_game);un_inject_pos=0;un_inject_count=0;
+        un_capture=un_ticket_pending=false;un_peer_query_at=now;un_peer_query=0;return 0;
+    }
+#endif
     if(!un_transparent || (un_capture && !un_score_mode) || un_control_used || un_inject_count || un_client.state!=UC_IDLE)return UE_NOT_READY;
     uint32_t nonce=esp_random();
     if(!uc_begin(&un_client,p,(uint8_t*)&nonce,now,un_inject))return UE_BAD_REQUEST;

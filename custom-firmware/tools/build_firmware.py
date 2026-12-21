@@ -44,6 +44,11 @@ boot=ap.add_mutually_exclusive_group()
 boot.add_argument('--boot-grants',action='store_true',default=None,help='Enable BL6 service and package separately (already enabled in the standard build)')
 boot.add_argument('--no-boot-grants',dest='boot_grants',action='store_false',help='Build a separate compatibility package without BL6 service')
 ap.add_argument('--single-slot-1m',action='store_true',help='Build a separate 1 MiB checkout without OTA')
+ap.add_argument('--coproc',action='store_true',help='Enable opt-in Uzenet coprocessor (CONFIG_UN_COPROC=y)')
+ap.add_argument('--lan-room',action='store_true',help='Enable opt-in SoftAP local LAN room (CONFIG_UN_LAN_ROOM=y)')
+ap.add_argument('--unmux',action='store_true',help='Enable opt-in UMX1 multiplexed UDP tunnel (CONFIG_UN_MUX=y)')
+ap.add_argument('--boot6',action='store_true',help='Enable opt-in Bootloader 6 thin-client host (CONFIG_UN_BOOT6_HOST=y)')
+ap.add_argument('--no-ipv6',action='store_true',help='Disable LwIP IPv6 (~15.9 KiB flash saved; opt-in so AT-only programs keep IPv6 by default)')
 ap.add_argument('--lan-terminal',action='store_true',help='Isolated opt-in LAN UART terminal candidate; requires --output')
 services=ap.add_mutually_exclusive_group()
 services.add_argument('--nano',dest='nano',action='store_true',default=True,help='Shared reduced AT services (default); no TLS or UzeNet feature cuts')
@@ -176,6 +181,20 @@ lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_MAC_BENCH'
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_MAC_BENCH=y' if args.mac_bench else '# CONFIG_UN_MAC_BENCH is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_SMALL_ALLOC' not in line]
 config.write_text('\n'.join(lines)+'\nCONFIG_UN_SMALL_ALLOC=y\n')
+lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_COPROC' not in line]
+config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_COPROC=y' if args.coproc else '# CONFIG_UN_COPROC is not set')+'\n')
+lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_LAN_ROOM' not in line]
+config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_LAN_ROOM=y' if args.lan_room else '# CONFIG_UN_LAN_ROOM is not set')+'\n')
+lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_MUX' not in line]
+config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_MUX=y' if args.unmux else '# CONFIG_UN_MUX is not set')+'\n')
+lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_BOOT6_HOST' not in line]
+config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_BOOT6_HOST=y' if args.boot6 else '# CONFIG_UN_BOOT6_HOST is not set')+'\n')
+if args.no_ipv6:
+    lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6') or line.startswith('# CONFIG_LWIP_IPV6'))]
+    config.write_text('\n'.join(lines)+'\n# CONFIG_LWIP_IPV6 is not set\n')
+elif '# CONFIG_LWIP_IPV6 is not set' in config.read_text():
+    lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6') or line.startswith('# CONFIG_LWIP_IPV6'))]
+    config.write_text('\n'.join(lines)+'\nCONFIG_LWIP_IPV6=y\n')
 if args.single_slot_1m:
     lines=[line for line in config.read_text().splitlines() if 'CONFIG_AT_OTA_SUPPORT' not in line]
     config.write_text('\n'.join(lines)+'\n# CONFIG_AT_OTA_SUPPORT is not set\n')

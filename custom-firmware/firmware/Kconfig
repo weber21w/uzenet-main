@@ -238,3 +238,59 @@ config UN_LAN_TERMINAL
     depends on UN_ENABLE && IDF_TARGET_ESP8266
     help
         Small HTTP terminal, enabled explicitly by UNTool; local approval required.
+
+config UN_COPROC
+    bool "Opt-in Uzenet coprocessor mode (AT+COPROC)"
+    default n
+    depends on UN_ENABLE && (IDF_TARGET_ESP8266 || IDF_TARGET_ESP32C3)
+    help
+        Enables binary 0xA5-framed coprocessor commands (arena, geometry, raycast,
+        pathfind, LZ4, hash/TRNG, framebuffer/HAM4/RLE, VM/fibers, 6502/Z80).
+        All large buffers are lazily allocated on entry and freed on EXIT.
+
+config UN_LAN_ROOM
+    bool "Opt-in SoftAP local LAN room host/join (AT+UNROOM)"
+    default n
+    depends on UN_ENABLE && (IDF_TARGET_ESP8266 || IDF_TARGET_ESP32C3)
+    help
+        Hosts or auto-joins a 1-room SoftAP UzeNet relay (un_room_core.c) so
+        ATmega644 games reuse the exact same UnEndpoint protocol offline using
+        RAM-only Wi-Fi changes and SSID/PSK derived from UE_START config[19].
+
+config UN_MUX
+    bool "Opt-in UMX1 multiplexed reliable UDP tunnel (AT+UNMUX)"
+    default n
+    depends on UN_ENABLE && (IDF_TARGET_ESP8266 || IDF_TARGET_ESP32C3)
+    help
+        Multiplexes up to 16 authenticated streams over one UDP socket
+        (un_mux_core.c) so OS clients can close mbedTLS after login to reclaim
+        ~24-32 KiB heap. Default UzeNet auto-connect/TLS is unchanged.
+
+config UN_BOOT6_HOST
+    bool "Opt-in Bootloader 6 thin-client host (BL6-RPC v1)"
+    default n
+    depends on UN_ENABLE && (IDF_TARGET_ESP8266 || IDF_TARGET_ESP32C3)
+    help
+        Drives the thin-client Bootloader 6 AVR slave over VBLANK-synchronized
+        BL6-RPC v1 (9600-baud probe 1B 'B' 'L' '6' -> 1.79 Mbaud). Lazily
+        allocates UnBoot6Host only while in bootloader mode (0 B static DRAM).
+
+config UN_BOOT6_HTTP
+    bool "Enable HTTP RUCAT3 updater client in Bootloader 6 host"
+    default y
+    depends on UN_BOOT6_HOST
+    help
+        Enables persistent sequential HTTP streaming of catalog.rum (RUCAT3)
+        and public ROM files via esp_http_client inside the Bootloader 6
+        thin-client host for direct-flash and SD auto-updates. Plain HTTP is
+        used by default for public unauthenticated ROM downloads to avoid
+        ~20-32 KiB mbedTLS heap and handshake overhead on ESP8266.
+
+config UN_BOOT6_UPDATER_URL
+    string "Bootloader 6 RUCAT3 updater base URL"
+    default "http://uzenet.us/api/roms/updater/"
+    depends on UN_BOOT6_HTTP
+    help
+        Base URL (trailing slash) serving catalog.rum and staged .UZE files.
+        Supports http:// (default, lowest RAM and fastest on ESP8266) or
+        https:// if TLS is desired.

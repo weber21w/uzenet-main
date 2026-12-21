@@ -101,6 +101,10 @@ copies={
  'include/un_boot_pace.h':'main/un/un_boot_pace.h',
  'src/un_boot_pace.c':'main/un/un_boot_pace.c',
  'firmware/un_esp.inc':'main/interface/uart/un_esp.inc',
+ 'firmware/un_coproc.inc':'main/interface/uart/un_coproc.inc',
+ 'firmware/un_lan_room.inc':'main/interface/uart/un_lan_room.inc',
+ 'firmware/un_mux.inc':'main/interface/uart/un_mux.inc',
+ 'firmware/un_boot6.inc':'main/interface/uart/un_boot6.inc',
  'firmware/un_lan.inc':'main/interface/uart/un_lan.inc',
  'firmware/un_lan_page.h':'main/interface/uart/un_lan_page.h',
  'firmware/un_net.inc':'main/interface/uart/un_net.inc',
@@ -129,6 +133,10 @@ copies={
  'include/un_jnb_arena.h':'main/un/un_jnb_arena.h',
  'include/un_recovery.h':'main/un/un_recovery.h',
  'include/un_pace.h':'main/un/un_pace.h',
+ 'include/uzenet_coproc.h':'main/un/uzenet_coproc.h',
+ 'include/un_room_core.h':'main/un/un_room_core.h',
+ 'include/un_mux_core.h':'main/un/un_mux_core.h',
+ 'include/un_boot6_host.h':'main/un/un_boot6_host.h',
  'src/un_wire.c':'main/un/un_wire.c',
  'src/un_session.c':'main/un/un_session.c',
  'src/un_relay.c':'main/un/un_relay.c',
@@ -139,7 +147,12 @@ copies={
  'src/un_scores.c':'main/un/un_scores.c',
  'src/un_oob.c':'main/un/un_oob.c',
  'src/un_pace.c':'main/un/un_pace.c',
- 'src/un_direct.c':'main/un/un_direct.c'}
+ 'src/un_direct.c':'main/un/un_direct.c',
+ 'src/uzenet_coproc.c':'main/un/uzenet_coproc.c',
+ 'src/uzenet_coproc_cpu.c':'main/un/uzenet_coproc_cpu.c',
+ 'src/un_room_core.c':'main/un/un_room_core.c',
+ 'src/un_mux_core.c':'main/un/un_mux_core.c',
+ 'src/un_boot6_host.c':'main/un/un_boot6_host.c'}
 generated=[]
 manifest=tree/'.uzenet-overlay.json'
 previous=json.loads(manifest.read_text()) if manifest.exists() else {}

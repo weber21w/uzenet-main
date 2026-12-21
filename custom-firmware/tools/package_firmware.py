@@ -236,7 +236,7 @@ def main():
     prototypes = {'un_round.h', 'un_round.c', 'un_browser.h'}
     installed = {p: tree/'main/un'/p.name for folder in ('include','src')
                  for p in (ROOT/folder).glob('*') if p.is_file() and p.name not in prototypes}
-    installed.update({ROOT/'firmware'/name: tree/'main/interface/uart'/name for name in ('un_esp.inc','un_lan.inc','un_lan_page.h','un_net.inc','un_boot.inc','un_boot_browser.inc','un_rx_filter.inc','un_network_bench.inc','un_beacon_trace.inc','un_link_liveness.inc','un_saved_link.inc','un_crash.inc')})
+    installed.update({ROOT/'firmware'/name: tree/'main/interface/uart'/name for name in ('un_esp.inc','un_coproc.inc','un_lan_room.inc','un_lan.inc','un_lan_page.h','un_net.inc','un_boot.inc','un_boot_browser.inc','un_rx_filter.inc','un_network_bench.inc','un_beacon_trace.inc','un_link_liveness.inc','un_saved_link.inc','un_crash.inc')})
     installed[ROOT/'firmware/un_uart_handoff.c']=tree/'main/un/un_uart_handoff.c'
     installed[ROOT/'firmware/un_uart_path_trace.c']=tree/'main/un/un_uart_path_trace.c'
     installed[ROOT/'firmware/un_radio_generator.c']=tree/'main/un/un_radio_generator.c'
@@ -286,6 +286,8 @@ def main():
                   experimental_boot_grants=config.get('CONFIG_UN_BOOT_STREAM')=='y',
                   bootloader_service_enabled=config.get('CONFIG_UN_BOOT_STREAM')=='y',
                   relay_enabled=config.get('CONFIG_UN_RELAY')=='y',
+                  coproc_enabled=config.get('CONFIG_UN_COPROC')=='y',
+                  lan_room_enabled=config.get('CONFIG_UN_LAN_ROOM')=='y',
                   deferred_saved_link=deferred,
                   radio_baseline=args.radio_baseline,
                   uart_direct_comparison=args.uart_direct,
