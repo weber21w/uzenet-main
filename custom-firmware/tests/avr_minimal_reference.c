@@ -6,6 +6,7 @@
 #define um_snapshot ref_snapshot
 #define um_datagram ref_datagram
 #define um_cancel ref_cancel
+#define um_set_baud ref_set_baud
 #define um_retry ref_retry
 #define um_poll ref_poll
 #define um_byte ref_byte

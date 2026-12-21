@@ -52,7 +52,7 @@ def linker(network=False,midi=False):
     text+='ASSERT(__resident_bss_end <= 0x800e10, "resident SRAM overflow");\n'
     if network:
         text=text.replace('0x800e10','0x800e24')
-        text=text.replace('    __resident_flash_end = .;', '    KEEP(*(.mbresident.uart))\n    un_minimal_avr.o(.text.um_abort .text.um_start .text.um_flow .text.um_crc8 .text.um_request .text.um_retry .text.um_cancel)\n    __resident_flash_end = .;')
+        text=text.replace('    __resident_flash_end = .;', '    KEEP(*(.mbresident.uart))\n    un_minimal_avr.o(.text.um_abort .text.um_start .text.um_flow .text.um_crc8 .text.um_request .text.um_retry .text.um_cancel .text.um_set_baud)\n    __resident_flash_end = .;')
     if midi:
         text=text.replace('soundMixerSpiRamAdpcm4.o(.text .text.* .progmem*)','KEEP(*(.mbresident.midi))')
         text=text.replace('soundMixerSpiRamAdpcm4.o(.bss)','uzeboxSoundEngineCore.o(.bss)')

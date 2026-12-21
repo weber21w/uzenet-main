@@ -46,51 +46,50 @@ static void MbNetFail(u8 code){
    mb_net_error=code?code:255;
    um_flow(&mb_net,0);
 }
-/* Stock Uzenet boots at 9600 in saved TLS passthrough. Escape only during
- * startup, temporarily change UART_CUR, then resume that same connection.
- * ESP-AT acknowledges UART_CUR at the OLD rate and drains TX before switching
- * (upstream esp-at/main/interface/uart/at_uart_task.c). Never write UART_DEF. */
-static void MbNetAtSend(const char *p){
-   u8 b;
-   while((b=pgm_read_byte(p++))){
-      while(!UartWriteChar(b)) WaitVsync(1);
-   }
-   while(uart_tx_head!=uart_tx_tail) WaitVsync(1);
-   /* Ring empty can precede the last stop bit by two hardware bytes. */
-   WaitVsync(2);
-}
-static bool MbNetAt(const char *cmd,const char *reply){
-   while(UartUnreadCount()) (void)UartReadChar();
-   MbNetAtSend(cmd);
-   u8 pos=0;
-   for(u8 ticks=0;ticks<120;ticks++){
+/* Enter binary PA7 session at 9600, switch live baud via UN_SET_BAUD (0x09)
+ * to 115200 without touching saved UART_DEF/Wi-Fi/TLS settings, and leave
+ * mb_net in UM_READY at 115200. */
+static bool MbNetSetGameBaud(void){
+   u8 previous_sprites=manual_sprite_processing;
+   manual_sprite_processing=1;
+   um_abort(&mb_net);
+   UartInit();        /* U2X=1, UBRR=372: nominal 9600, 8N1. */
+   u16 started=MbNetTicks(),sent=0;
+   u8 step=0;
+   bool ok=false;
+   um_start(&mb_net,MbNetNow(),13,2);
+   while((u16)(MbNetTicks()-started)<240u){
+      u16 now=MbNetNow();
+      u8 used=(u8)(uart_rx_head-uart_rx_tail);
+      if(used>UART_RX_BUFFER_SIZE) break;
+      um_flow(&mb_net,(u8)(UART_RX_BUFFER_SIZE-used));
+      um_poll(&mb_net,now,8);
+      if(mb_net.phase==UM_FAULT) break;
       while(UartUnreadCount()){
-         u8 b=UartReadChar();
-         if(b==pgm_read_byte(reply+pos)) pos++;
-         else pos=(b==pgm_read_byte(reply));
-         if(!pgm_read_byte(reply+pos)) return true;
+         u8 n=um_byte(&mb_net,UartReadChar());
+         if(n && step==1u){
+            if(n==6u && mb_net.rx.data[0]==UN_SET_BAUD_REPLY){
+               um_flow(&mb_net,0);
+               WaitVsync(2);
+               UCSR0B=0;
+               UBRR0H=0; UBRR0L=30; /* 115200 game rate; preserve U2X and 8N1. */
+               uart_rx_tail=uart_rx_head;
+               UCSR0B=_BV(RXEN0)|_BV(TXEN0);
+               ok=true;
+            }
+            goto done;
+         }
+      }
+      if(step==0u && mb_net.phase==UM_READY && !mb_net.length){
+         if(um_set_baud(&mb_net,mb_net_request,115200UL)){ step=1u; sent=now; }
+      }else if(step==1u && mb_net.pending && (u16)(now-sent)>=250u){
+         if(um_retry(&mb_net)) sent=now;
       }
       WaitVsync(1);
    }
-   return false;
-}
-static bool MbNetSetGameBaud(void){
-   um_abort(&mb_net); /* Release GPIO0 before touching stock AT mode. */
-   UartInit();        /* U2X=1, UBRR=372: nominal 9600, 8N1. */
-   WaitVsync(90);     /* Transparent-mode escape guard, no UART writes. */
-   MbNetAtSend(PSTR("+++"));
-   WaitVsync(90);
-   MbNetAtSend(PSTR("\r\n")); /* Also tolerate already being in command mode. */
-   if(!MbNetAt(PSTR("AT\r\n"),PSTR("\r\nOK\r\n"))) return false;
-   if(!MbNetAt(PSTR("AT+UART_CUR=115200,8,1,0,0\r\n"),PSTR("\r\nOK\r\n"))) return false;
-   UCSR0B=0;
-   UBRR0H=0; UBRR0L=30; /* SFA2 game rate; preserve U2X and 8N1. */
-   uart_rx_tail=uart_rx_head;
-   UCSR0B=_BV(RXEN0)|_BV(TXEN0);
-   WaitVsync(2);
-   if(!MbNetAt(PSTR("AT\r\n"),PSTR("\r\nOK\r\n"))) return false;
-   /* Preserve CIPMODE, the saved endpoint, TLS credentials and connection. */
-   return MbNetAt(PSTR("AT+CIPSEND\r\n"),PSTR(">"));
+done:
+   manual_sprite_processing=previous_sprites;
+   return ok;
 }
 /* Return one validated reply, preserving rx.data until the caller reads it.
  * A retry retains the exact tag and pad sample. Never resample on WAIT.
@@ -172,12 +171,13 @@ bool UzeNetConnect(u8 local_count){
    SetUserPreVsyncCallback(MbNetTick);
    uzenet_join_mask=0;
    memset(uzenet_frame_pad,0,sizeof uzenet_frame_pad);
-   if(!um_session_reusable && !MbNetSetGameBaud()){
+   if(um_session_reusable){
+      UCSR0B=0; UBRR0H=0; UBRR0L=30;
+      um_reconnect(&mb_net,MbNetNow(),13,2);
+      UCSR0B=_BV(RXEN0)|_BV(TXEN0);
+   }else if(!MbNetSetGameBaud()){
       MbNetFail(250); MbNetFaultScreen(); return false;
    }
-   UCSR0B=0;
-   um_reconnect(&mb_net,MbNetNow(),13,2);
-   if(mb_net.phase==UM_READY)UCSR0B=_BV(RXEN0)|_BV(TXEN0);
    while(mb_net.phase!=UM_READY && !mb_net_error){
       if(mb_net.phase>=UM_ENTRY) UCSR0B=_BV(RXEN0)|_BV(TXEN0);
       MbNetPump();

@@ -27,11 +27,11 @@ static void network_baud_detail(char *dst,const char *speed_P)
     strcpy_P(dst,speed_P);
     const char *stage=PSTR("UART TX");
     switch(RadioBootFailureStage(&network_boot)){
-    case RADIO_BOOT_STAGE_ESCAPE:stage=PSTR("ESCAPE AT");break;
+    case RADIO_BOOT_STAGE_ESCAPE:stage=PSTR("PA7 ENTRY");break;
     case RADIO_BOOT_STAGE_UART:stage=PSTR("SET UART");break;
-    case RADIO_BOOT_STAGE_VERIFY:stage=PSTR("NEW SPEED AT");break;
+    case RADIO_BOOT_STAGE_VERIFY:stage=PSTR("NEW SPEED");break;
     case RADIO_BOOT_STAGE_FEATURES:stage=PSTR("ESP FEATURE FLAGS");break;
-    case RADIO_BOOT_STAGE_SEND:stage=PSTR("CIPSEND");break;
+    case RADIO_BOOT_STAGE_SEND:stage=PSTR("PA7 EXIT");break;
     case RADIO_BOOT_STAGE_LINK:stage=PSTR("SSL RESPONSE");break;
     case RADIO_BOOT_STAGE_ID:stage=PSTR("ROM IDENTIFY");break;
     case RADIO_BOOT_STAGE_DRAIN:stage=PSTR("RX QUIET");break;

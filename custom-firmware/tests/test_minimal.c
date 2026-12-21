@@ -85,6 +85,15 @@ int main(void){
     assert(deliver(&s,UN_CANCEL_REPLY,&done,1)==2 && !s.pending && !s.tag);
     assert(!um_request(&s,body,2));while(s.length){capacity=1;um_poll(&s,200,1);}
     assert(um_request(&s,body,2) && s.tag==1);
+    start(&s,0);uint8_t baud_body[6];assert(um_set_baud(&s,baud_body,115200UL));
+    assert(s.pending==3 && !um_set_baud(&s,baud_body,57600UL));
+    tx_n=0;while(s.length){capacity=1;um_poll(&s,200,1);}
+    { uint8_t req[4]={0x00,0xc2,0x01,0x00}; used=0;un_send(UN_SET_BAUD,req,4); assert(tx_n==used && !memcmp(tx,wire,tx_n)); }
+    { uint8_t rep[5]={0x00,0xc2,0x01,0x00,20}; assert(deliver(&s,UN_SET_BAUD_REPLY,rep,5)==6 && !s.pending && s.tail==21 && s.reserve==23); }
+    assert(um_set_baud(&s,baud_body,57600UL));while(s.length){capacity=1;um_poll(&s,200,1);}
+    { uint8_t err[2]={UN_SET_BAUD,1}; assert(deliver(&s,UN_ERROR,err,2)==3 && !s.pending); }
+    assert(um_set_baud(&s,baud_body,57600UL));while(s.length){capacity=1;um_poll(&s,200,1);}
+    { uint8_t bad[5]={0x00,0xe1,0x00,0x00,55}; assert(!deliver(&s,UN_SET_BAUD_REPLY,bad,5) && s.phase==UM_FAULT); }
     start(&s,0);um_flow(&s,17);assert(s.ready);um_flow(&s,15);assert(!s.ready);
     um_flow(&s,16);assert(!s.ready);um_flow(&s,17);assert(s.ready);
     uint8_t restart[10]={'U','N',4,2,255,2,0,13,12,40};deliver(&s,0x80,restart,10);assert(s.phase==UM_FAULT && !low);

@@ -177,6 +177,7 @@ SECTIONS
     *un_minimal_avr.o(.text.um_flow)
     *un_minimal_avr.o(.text.um_crc8)
     *un_minimal_avr.o(.text.um_request)
+    *un_minimal_avr.o(.text.um_set_baud)
     *un_minimal_avr.o(.text.um_poll)
     *un_minimal_avr.o(.text.um_byte)
     *requests.o(.text.SendOperation)

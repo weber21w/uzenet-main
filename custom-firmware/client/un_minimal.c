@@ -23,6 +23,12 @@ uint8_t um_cancel(UnMinimal *s,uint8_t body[2]){
     if(s->phase!=UM_READY || s->length)return 0;
     body[0]=UN_CANCEL;body[1]=0x1b;s->tx=body;s->length=2;s->pos=0;s->pending=2;return 1;
 }
+uint8_t um_set_baud(UnMinimal *s,uint8_t body[6],uint32_t baud){
+    if(s->phase!=UM_READY || s->pending || s->length)return 0;
+    body[0]=UN_SET_BAUD;body[1]=baud;body[2]=baud>>8;body[3]=baud>>16;body[4]=baud>>24;
+    uint8_t crc=0;for(uint8_t i=0;i<5;i++)crc=un_crc8(crc,body[i]);
+    body[5]=crc;s->tx=body;s->length=6;s->pos=0;s->pending=3;return 1;
+}
 uint8_t um_retry(UnMinimal *s){
     if(s->phase!=UM_READY || !s->pending || s->length)return 0;
     s->length=s->pos-1;s->pos=0;return 1;
@@ -72,6 +78,13 @@ uint8_t um_byte(UnMinimal *s,uint8_t b){
         else s->phase=UM_READY;
     }else if(s->phase==UM_READY && s->pending==2 && n==2 && p[0]==UN_CANCEL_REPLY && p[1]<=2){
         if(p[1]==1){s->pending=0;s->tag=0;}return n;
+    }else if(s->phase==UM_READY && s->pending==3 && n==6 && p[0]==UN_SET_BAUD_REPLY){
+        uint8_t nt=p[5]+1;
+        if(!p[5] || p[5]>54 || (unsigned)nt+(s->reserve-s->tail)>253){um_abort(s);return 0;}
+        if(nt>s->tail){s->reserve=(uint8_t)(nt+(s->reserve-s->tail));s->tail=nt;}
+        s->pending=0;return n;
+    }else if(s->phase==UM_READY && s->pending==3 && n==3 && p[0]==UN_ERROR && p[1]==UN_SET_BAUD){
+        s->pending=0;return n;
     }else if(s->phase==UM_READY && p[0]==UN_FRAME && n>=5)return n;
     else if(s->phase==UM_READY && p[0]==UN_SNAPSHOT_FRAME &&
             (n==3 || n==4 || n==14 || n==17 || n==25))return n;

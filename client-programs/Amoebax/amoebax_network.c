@@ -39,61 +39,13 @@ static u8 request(u8 op,const u8 *args,u8 count) {
 }
 void AX_NetworkBegin(void) {
     memset(&net,0,sizeof(net));
-    AX_UartSet9600();
     net.phase=AX_NETWORK_ENTER;
-    net.op=1;net.sent_at=now();
-    /* Retain the startup request through its response and UART retries. */
-    u8 *p=net.request;
-    p[2]=UM_START;memcpy(p+3,"AMOENET1",8);
-    u32 compat=AX_NET_COMPAT;
-    memcpy(p+11,&compat,4);memset(p+15,0,4);
-    p[19]=1;p[20]=2;p[21]=4;p[22]=0;p[23]=0;
-    if(um_session_reusable){AX_UartSet57600();net.op=0;um_reconnect(&net.serial,now(),13u,2u);}
-}
-/* Nonblocking AT bootstrap with bounded command and response offsets.
- * UART_CUR leaves the saved boot baud at 9600.
- * Escape the provisioned transparent link, then restore it before PA7 entry. */
-static void bootstrap(u16 time) {
-    const char *text=0;
-    u16 age=(u16)(time-net.sent_at);
-    if(age>5000u) { fail();return; }
-    while(!IsUartRxBufferEmpty()) {
-        s16 b=UartReadChar();
-        if(b<0) break;
-        if(net.op==8u && b=='>') net.ready=1;
-        if(net.op==4u || net.op==7u) {
-            u8 expected=pgm_read_byte(PSTR("\r\nOK\r\n")+net.uploaded);
-            net.uploaded=(b==expected)?(u8)(net.uploaded+1u):(b=='\r'?1u:0u);
-            if(net.uploaded==6u) { net.ready=1;net.uploaded=0; }
-        }
+    net.sent_at=now();
+    if(um_session_reusable){
+        AX_UartSet57600();net.op=0;um_reconnect(&net.serial,net.sent_at,13u,2u);
+    }else{
+        AX_UartSet9600();net.op=1;um_start(&net.serial,net.sent_at,13u,2u);
     }
-    if(net.op==1u) { if(age<51u) return;text=PSTR("+++"); }
-    else if(net.op==2u) {
-        if(!AX_UartTxIdle()) return;
-        net.op=3;net.sent_at=time;return;
-    } else if(net.op==3u) { if(age<1105u) return;text=PSTR("AT\r\n"); }
-    else if(net.op==4u) { if(!net.ready) return;text=PSTR("AT+UART_CUR=57600,8,1,0,0\r\n"); }
-    else if(net.op==5u) {
-        if(!AX_UartTxIdle()) return;
-        if(!net.ready) { net.ready=1;net.last_peer=time; }
-        if((u16)(time-net.last_peer)<102u) return;
-        AX_UartSet57600();net.ready=0;net.op=6;net.sent_at=time;return;
-    } else if(net.op==6u) { text=PSTR("AT\r\n"); }
-    else if(net.op==7u) { if(!net.ready) return;text=PSTR("AT+CIPSEND\r\n"); }
-    else if(net.op==8u) {
-        if(!net.ready || !AX_UartTxIdle()) return;
-        AX_UartFlush();net.op=net.upload=net.uploaded=net.ready=0;
-        um_reconnect(&net.serial,time,13u,2u);return;
-    }
-    if(!text) return;
-    u8 b;
-    while((b=pgm_read_byte(text+net.upload))!=0) {
-        if(UartSendChar(b)!=0) return;
-        ++net.upload;
-    }
-    net.upload=net.uploaded=net.ready=0;
-    /* +++ -> drain, AT -> OK, UART_CUR -> drain, AT -> OK, CIPSEND -> prompt. */
-    ++net.op;net.sent_at=time;
 }
 u8 AX_NetworkPhase(void) { return net.phase; }
 u8 AX_NetworkWaiting(void) { return (u8)(net.play.stage_count==AX_NET_QUEUE); }
@@ -104,6 +56,12 @@ const char *AX_NetworkName(u8 seat) { return (const char *)net.play.rx+seat*13u;
 void AX_NetworkLoaded(void) { net.phase=AX_NETWORK_FENCE; }
 static void accept(u8 length) {
     u8 *v=net.serial.rx.data, status=v[2];
+    if(net.phase==AX_NETWORK_ENTER && net.op==2u) {
+        if(v[0]==UN_SET_BAUD_REPLY && length==6u) {
+            net.op=3u;net.sent_at=now();um_flow(&net.serial,0);return;
+        }
+        fail();return;
+    }
     if(v[0]!=UM_REPLY || length<3u || (status&(UM_ERROR|UM_REPAIR))) { fail();return; }
     if(!(status&UM_OK)) {
         if(status) fail(); /* Empty WAIT is polled with a new tag. */
@@ -140,7 +98,13 @@ static void accept(u8 length) {
 void AX_NetworkPoll(void) {
     if(!net.phase || net.phase==AX_NETWORK_ERROR) return;
     u16 time=now();
-    if(net.phase==AX_NETWORK_ENTER && net.op) { bootstrap(time);return; }
+    if(net.phase==AX_NETWORK_ENTER && net.op==3u) {
+        um_flow(&net.serial,0);
+        if((u16)(time-net.sent_at)>=34u) {
+            AX_UartSet57600();AX_UartFlush();net.op=0;
+        }
+        return;
+    }
     um_flow(&net.serial,(u8)(63u-UartUnreadCount()));
     um_poll(&net.serial,time,32u);
     if(net.serial.phase==UM_FAULT) { fail();return; }
@@ -152,7 +116,7 @@ void AX_NetworkPoll(void) {
         if(length) accept(length);
         if(net.phase==AX_NETWORK_ERROR) return;
     }
-    um_flow(&net.serial,(u8)(63u-UartUnreadCount()));
+    um_flow(&net.serial,(u8)(net.phase==AX_NETWORK_ENTER && net.op==3u ? 0u : (63u-UartUnreadCount())));
     /* Reply processing may cross a VSync and refresh last_peer. */
     time=now();
     if(net.serial.pending) {
@@ -162,6 +126,17 @@ void AX_NetworkPoll(void) {
     }
     if(net.serial.length || net.serial.phase!=UM_READY) return;
     if(net.phase==AX_NETWORK_ENTER) {
+        if(net.op==1u) {
+            if(um_set_baud(&net.serial,net.request,57600UL)) {
+                net.op=2u;net.sent_at=net.serial.since=time;
+            }
+            return;
+        }
+        u8 *p=net.request;
+        p[2]=UM_START;memcpy(p+3,"AMOENET1",8);
+        u32 compat=AX_NET_COMPAT;
+        memcpy(p+11,&compat,4);memset(p+15,0,4);
+        p[19]=1;p[20]=2;p[21]=4;p[22]=0;p[23]=0;
         if(um_request(&net.serial,net.request,21u)) {
             net.op=UM_START;net.sent_at=net.serial.since=time;net.phase=AX_NETWORK_MATCH;
         }

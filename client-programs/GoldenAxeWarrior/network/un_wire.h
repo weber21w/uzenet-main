@@ -10,6 +10,18 @@
 #define UN_PROTOCOL_VERSION 4
 #define UN_CANCEL 5
 #define UN_CANCEL_REPLY 0x85
+#define UN_DIAGNOSTIC 6
+#define UN_DIAGNOSTIC_REPLY 0x86
+#define UN_FAULT_CONFIG 7 /* test firmware only */
+#define UN_FAULT_REPLY 0x87
+#define UN_ECHO 8
+#define UN_ECHO_REPLY 0x88
+#define UN_SET_BAUD 9
+#define UN_SET_BAUD_REPLY 0x89
+#define UN_SET_FEATURES 10
+#define UN_SET_FEATURES_REPLY 0x8a
+#define UN_LINK_CTRL 11
+#define UN_LINK_CTRL_REPLY 0x8b
 /* Opt-in full-duplex compact snapshots. Independent of request/reply tags. */
 #define UN_SNAPSHOT_WRITE 0x31
 #define UN_SNAPSHOT_FRAME 0xb2

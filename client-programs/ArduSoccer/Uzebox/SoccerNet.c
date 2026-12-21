@@ -25,11 +25,6 @@ UZENET_ROM_IDENTITY_DEFINE(soccer_net_identity,"ARDUSOC1",SOCCER_ROM_BUILD);
 #endif
 #define SOCCER_UART_TAIL (SOCCER_UART_BAUD == 115200 ? 13 : 7)
 #define SOCCER_UART_DIVIDER (28636360UL/(8UL*SOCCER_UART_BAUD)-1)
-#if SOCCER_UART_BAUD == 115200
-#define SOCCER_UART_AT "AT+UART_CUR=115200,8,1,0,0\r\n"
-#else
-#define SOCCER_UART_AT "AT+UART_CUR=57600,8,1,0,0\r\n"
-#endif
 /* Kernel hooks also supplied by the host test's simulated UART/video clock. */
 extern uint16_t GetVsyncCounter(void);
 extern void WaitVsync(int count);
@@ -92,6 +87,17 @@ static bool request(uint8_t op,uint8_t count){
     return true;
 }
 
+static void prepare_start_request(void){
+    memcpy(net.request+3,"ARDUSOC1",8);
+    uint32_t compat=SOCCER_NET_COMPAT;memcpy(net.request+11,&compat,4);
+    memcpy(net.request+15,"FOUR",4);net.request[19]=1;net.request[20]=4;
+    /* Four required humans, two bytes per seat, confirmed input only. */
+    net.request[21]=2u|UM_DEFER;
+    /* Streaming owns explicit frame numbers and a two-tick local capture
+     * horizon. The endpoint must have neither EXCHANGE delay nor prediction. */
+    net.request[22]=net.request[23]=0;
+}
+
 void SoccerNet_Start(void){
 #ifdef __AVR__
     /* Direct LINK GAME holds PD3 low. Its reset invalidates an earlier
@@ -110,14 +116,7 @@ void SoccerNet_Start(void){
 #endif
     net.status=SOCCER_NET_CONNECTING;
     um_reconnect(&net.serial,now(),SOCCER_UART_TAIL,2);
-    memcpy(net.request+3,"ARDUSOC1",8);
-    uint32_t compat=SOCCER_NET_COMPAT;memcpy(net.request+11,&compat,4);
-    memcpy(net.request+15,"FOUR",4);net.request[19]=1;net.request[20]=4;
-    /* Four required humans, two bytes per seat, confirmed input only. */
-    net.request[21]=2u|UM_DEFER;
-    /* Streaming owns explicit frame numbers and a two-tick local capture
-     * horizon. The endpoint must have neither EXCHANGE delay nor prediction. */
-    net.request[22]=net.request[23]=0;
+    prepare_start_request();
 }
 
 void SoccerNet_Stop(void){
@@ -136,20 +135,16 @@ void SoccerNet_Stop(void){
     net.status=SOCCER_NET_OFF;
 }
 
-/* A provisioned module may boot at its saved 9600 baud. First try the
- * already-running UART-v4 session (also used by emulators), then perform the
- * COTD temporary-baud bootstrap once. Never rewrite saved Wi-Fi/TLS settings. */
+/* A provisioned module boots at its saved 9600 baud. First try the
+ * already-running UART-v4 session (also used by emulators), then perform a
+ * binary PA7 UN_SET_BAUD bootstrap once without touching saved settings. */
 #ifdef __AVR__
-enum { BOOT_NONE, BOOT_RESET, BOOT_WAIT, BOOT_ESCAPE, BOOT_ESCAPE_DRAIN,
-    BOOT_ESCAPE_WAIT, BOOT_AT, BOOT_AT_OK, BOOT_BAUD, BOOT_BAUD_DRAIN,
-    BOOT_FAST_AT, BOOT_FAST_OK, BOOT_RESUME, BOOT_PROMPT };
-extern bool IsUartTxBufferEmpty(void);
+enum { BOOT_NONE, BOOT_RESET, BOOT_WAIT, BOOT_ENTER, BOOT_BAUD_WAIT, BOOT_BAUD_SETTLE };
 static void boot_uart(uint16_t divider){
     uart_stop();UCSR0A=_BV(U2X0)|_BV(TXC0);
     UBRR0H=divider>>8;UBRR0L=divider;
     UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);UCSR0B=_BV(RXEN0)|_BV(TXEN0);
 }
-static bool boot_idle(void){return IsUartTxBufferEmpty() && (UCSR0A&_BV(TXC0));}
 static void boot_state(uint8_t state){
     net.boot_phase=state;net.boot_since=now();
     net.boot_position=net.boot_matched=net.boot_ready=0;
@@ -162,45 +157,47 @@ static void boot_begin(void){
     boot_uart(372);boot_state(BOOT_RESET);
 }
 static void bootstrap(uint16_t time){
-    const char* text=0;uint16_t age=time-net.boot_since;
+    uint16_t age=time-net.boot_since;
     if(age>5000u){fail(SOCCER_NET_ERR_MODULE);return;}
-    for(uint8_t budget=32;budget-- && UartUnreadCount();){
-        int16_t b=UartReadChar();if(b<0)break;
-        if(net.boot_phase==BOOT_PROMPT && b=='>')net.boot_ready=1;
-        if(net.boot_phase==BOOT_AT_OK || net.boot_phase==BOOT_FAST_OK){
-            uint8_t expected=pgm_read_byte(PSTR("\r\nOK\r\n")+net.boot_matched);
-            net.boot_matched=b==expected?net.boot_matched+1:(b=='\r'?1:0);
-            if(net.boot_matched==6){net.boot_ready=1;net.boot_matched=0;}
-        }
-    }
-    switch(net.boot_phase){
-    case BOOT_RESET:
+    if(net.boot_phase==BOOT_RESET){
         if(age<34)return;
         PORTA|=_BV(PA6);DDRD&=(uint8_t)~_BV(PD3);boot_state(BOOT_WAIT);return;
-    case BOOT_WAIT:if(age>=2000)boot_state(BOOT_ESCAPE);return;
-    case BOOT_ESCAPE:text=PSTR("+++");break;
-    case BOOT_ESCAPE_DRAIN:if(boot_idle())boot_state(BOOT_ESCAPE_WAIT);return;
-    case BOOT_ESCAPE_WAIT:if(age>=1105)boot_state(BOOT_AT);return;
-    case BOOT_AT:case BOOT_FAST_AT:text=PSTR("AT\r\n");break;
-    case BOOT_AT_OK:if(net.boot_ready)boot_state(BOOT_BAUD);return;
-    case BOOT_BAUD:text=PSTR(SOCCER_UART_AT);break;
-    case BOOT_BAUD_DRAIN:
-        if(!boot_idle())return;
-        if(!net.boot_ready){net.boot_ready=1;net.boot_sent=time;}
-        if((uint16_t)(time-net.boot_sent)<102)return;
-        boot_uart(SOCCER_UART_DIVIDER);boot_state(BOOT_FAST_AT);return;
-    case BOOT_FAST_OK:if(net.boot_ready)boot_state(BOOT_RESUME);return;
-    case BOOT_RESUME:text=PSTR("AT+CIPSEND\r\n");break;
-    case BOOT_PROMPT:
-        if(!net.boot_ready || !boot_idle())return;
-        InitUartRxBuffer();um_start(&net.serial,time,SOCCER_UART_TAIL,2);net.boot_phase=0;return;
-    default:return;
     }
-    uint8_t byte;
-    while((byte=pgm_read_byte(text+net.boot_position))!=0){
-        if(!um_write(byte))return;net.boot_position++;
+    if(net.boot_phase==BOOT_WAIT){
+        if(age<1500)return;
+        InitUartRxBuffer();um_start(&net.serial,time,SOCCER_UART_TAIL,2);
+        boot_state(BOOT_ENTER);return;
     }
-    boot_state(net.boot_phase+1);
+    if(net.boot_phase==BOOT_BAUD_SETTLE){
+        um_flow(&net.serial,0);
+        if(age<34)return;
+        boot_uart(SOCCER_UART_DIVIDER);
+        prepare_start_request();
+        net.boot_phase=BOOT_NONE;return;
+    }
+    um_flow(&net.serial,free_bytes());um_poll(&net.serial,time,16);
+    if(net.serial.phase==UM_FAULT){fail(SOCCER_NET_ERR_MODULE);return;}
+    for(uint8_t budget=32;budget-- && UartUnreadCount();){
+        int16_t b=UartReadChar();if(b<0)break;
+        uint8_t n=um_byte(&net.serial,(uint8_t)b);
+        if(!n)continue;
+        if(net.boot_phase==BOOT_BAUD_WAIT){
+            if(net.serial.rx.data[0]==UN_SET_BAUD_REPLY && n==6u){
+                um_flow(&net.serial,0);boot_state(BOOT_BAUD_SETTLE);return;
+            }
+            fail(SOCCER_NET_ERR_MODULE);return;
+        }
+    }
+    um_flow(&net.serial,free_bytes());
+    if(net.serial.pending){
+        if((uint16_t)(time-net.serial.since)>=250u && um_retry(&net.serial))net.serial.since=time;
+        return;
+    }
+    if(net.boot_phase==BOOT_ENTER && net.serial.phase==UM_READY && !net.serial.length){
+        if(um_set_baud(&net.serial,net.request,SOCCER_UART_BAUD)){
+            net.serial.since=time;boot_state(BOOT_BAUD_WAIT);
+        }
+    }
 }
 #endif
 

@@ -91,7 +91,7 @@ static bool held_once,failed;
 void un_put(u8 b){assert(out_head-out_tail<sizeof output);output[out_head++%sizeof output]=b;}
 void um_drive(u8 drive){
    if(low && !drive && !entered && mb_net.phase==UM_LOW_ACK){
-      assert(at_stage==4 && esp_divisor==30 && !at_mode);
+      assert(esp_divisor==372);
       ack=1;ack_until=steps+40;
    }
    low=drive;
@@ -104,6 +104,19 @@ static void respond(void){
    assert(out_head-begin<=2*(unsigned)(cache_n+2)+2);
 }
 static void command(u8 *p,u8 n){
+   if(p[0]==UN_SET_BAUD){
+      assert(n==5 && esp_divisor==372);
+      assert(p[1]==0x00 && p[2]==0xc2 && p[3]==0x01 && p[4]==0x00);
+      if(fail_baud){
+         u8 err[2]={UN_SET_BAUD,1};
+         assert(un_send(UN_ERROR,err,2));
+         return;
+      }
+      at_stage=4;baud_pending=true;
+      u8 rep[5]={0x00,0xc2,0x01,0x00,12};
+      assert(un_send(UN_SET_BAUD_REPLY,rep,5));
+      return;
+   }
    assert(p[0]==UM_REQUEST);
    if(last_n && p[1]==last_tag){
       assert(n==last_n && !memcmp(last_body,p,n));++retries;
@@ -198,48 +211,20 @@ static void command(u8 *p,u8 n){
    }
    respond();
 }
-static void at_byte(u8 b){
-   static char line[40];static unsigned n,pluses,last_plus;
-   if(b=='+'){
-      if(!n && ++pluses==3){
-         assert(steps>=1500);at_mode=true;last_plus=steps;pluses=0;
-         return;
-      }
-      if(!n) return;
-   }
-   assert(at_mode && steps-last_plus>=1500);
-   assert(n<sizeof line-1);line[n++]=b;line[n]=0;
-   if(b!='\n') return;
-   if(!strcmp(line,"\r\n")){ n=0;return; }
-   assert(!strstr(line,"UART_DEF"));
-   if(!strcmp(line,"AT\r\n")){
-      assert(at_stage==0 || at_stage==2);
-      assert(esp_divisor==(at_stage?30:372));++at_stage;
-   }else if(!strcmp(line,"AT+UART_CUR=115200,8,1,0,0\r\n")){
-      assert(at_stage==1 && esp_divisor==372);++at_stage;
-      if(fail_baud){n=0;return;}
-      baud_pending=true;
-   }else{
-      assert(!strcmp(line,"AT+CIPSEND\r\n") && at_stage==3 && esp_divisor==30);
-      ++at_stage;at_mode=false;un_put('>');n=0;return;
-   }
-   const char *reply="\r\nOK\r\n";while(*reply)un_put(*reply++);
-   n=0;
-}
 static void board_step(void){
    if(entered && mb_net.pending) assert(manual_sprite_processing==1);
    assert(++steps<1000000);
    if(steps%17==0 && tick_callback)tick_callback();
    if(ack && steps>=ack_until){
       ack=0;entered=1;
-      u8 entry[10]={'U','N',4,2,255,1,0,13,12,40};
+      u8 entry[10]={'U','N',4,2,255,1,0,2,1,40};
       assert(un_send(0x80,entry,10));
    }
    if(out_head==out_tail && uart_tx_head!=uart_tx_tail){
       assert((((unsigned)UBRR0H<<8)|UBRR0L)==esp_divisor);
       u8 b=uart_tx_buf[uart_tx_tail++&7];
-      if(entered){u8 n=un_receive(&esp_rx,b);if(n)command(esp_rx.data,n);}
-      else at_byte(b);
+      assert(entered);
+      {u8 n=un_receive(&esp_rx,b);if(n)command(esp_rx.data,n);}
    }
    if((low || !entered) && steps>=release_at && out_head!=out_tail){
       assert((((unsigned)UBRR0H<<8)|UBRR0L)==esp_divisor);
@@ -261,8 +246,8 @@ int main(int argc,char **argv){
    if(argc>2 && !strncmp(argv[2],"bad",3))bad_room=(unsigned)(argv[2][3]-'0');
    if(setjmp(fault)){
       if(bad_room){assert(mb_net_error==246);puts("PASS: incompatible START seat/mask/width rejected");return 0;}
-      assert(fail_baud && mb_net_error==250 && !entered && esp_divisor==372);
-      puts("PASS: missing baud acknowledgement stops startup at 9600 before custom entry");return 0;
+      assert(fail_baud && mb_net_error==250 && esp_divisor==372);
+      puts("PASS: rejected UN_SET_BAUD stops startup cleanly at 9600");return 0;
    }
    assert(UzeNetConnect(1));
 #if MB_NET_PIPELINE

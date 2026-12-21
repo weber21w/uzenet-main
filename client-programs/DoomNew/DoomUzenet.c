@@ -19,46 +19,44 @@ static const uint8_t config[25] PROGMEM={
 typedef char net_uart_layout[(sizeof(UnUart)==98 && offsetof(UnUart,rx)==46 &&
     offsetof(UnUart,tx)==78 && offsetof(UnUart,serial.phase)==34)?1:-1];
 static void fail(void){phase=NET_FAILED;um_flow(&un_uart.serial,0);}
-/* Stock Uzenet starts at 9600 in saved TLS passthrough. UART_CUR's OK is
- * transmitted at the old baud before ESP-AT drains TX and switches. Keep
- * UART_DEF and the saved TLS/Wi-Fi settings intact. */
-static void at_send(const char *p){
-    uint8_t b;
-    while((b=pgm_read_byte(p++)))while(!um_write(b))WaitVsync(1);
-    while(un_uart.tx_head!=un_uart.tx_tail)WaitVsync(1);
-    WaitVsync(2); /* Include the final hardware-buffer/shifter stop bits. */
-}
-static bool at_command(const char *cmd,const char *reply){
-    un_uart.rx_tail=un_uart.rx_head;
-    at_send(cmd);
-    uint8_t pos=0;
-    for(uint8_t ticks=0;ticks<120;ticks++){
-        while(un_uart.rx_tail!=un_uart.rx_head){
-            uint8_t tail=un_uart.rx_tail,b=un_uart.rx[tail];
-            un_uart.rx_tail=(tail+1u)&31u;
-            if(b==pgm_read_byte(reply+pos))pos++;
-            else pos=(b==pgm_read_byte(reply));
-            if(!pgm_read_byte(reply+pos))return true;
-        }
-        WaitVsync(1);
-    }
-    return false;
-}
+/* Enter binary PA7 session at 9600, switch live baud via UN_SET_BAUD (0x09)
+ * to 115200 without touching saved UART_DEF/Wi-Fi/TLS settings, and leave
+ * un_uart.serial in UM_READY at 115200. */
 static bool game_baud(void){
     UCSR0A=_BV(U2X0);UBRR0H=1;UBRR0L=116; /* 372: 9600 at 28.63636 MHz. */
     UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
     UCSR0B=_BV(RXEN0)|_BV(TXEN0);
-    WaitVsync(90);at_send(PSTR("+++"));WaitVsync(90);
-    at_send(PSTR("\r\n"));
-    if(!at_command(PSTR("AT\r\n"),PSTR("\r\nOK\r\n")))return false;
-    /* The baud command's echo plus OK would exceed the 31-byte RX capacity. */
-    if(!at_command(PSTR("ATE0\r\n"),PSTR("\r\nOK\r\n")))return false;
-    if(!at_command(PSTR("AT+UART_CUR=115200,8,1,0,0\r\n"),PSTR("\r\nOK\r\n")))return false;
-    UCSR0B=0;UBRR0H=0;UBRR0L=30;
-    un_uart.rx_tail=un_uart.rx_head;
-    UCSR0B=_BV(RXEN0)|_BV(TXEN0);WaitVsync(2);
-    if(!at_command(PSTR("AT\r\n"),PSTR("\r\nOK\r\n")))return false;
-    return at_command(PSTR("AT+CIPSEND\r\n"),PSTR(">"));
+    uint16_t start=GetVsyncCounter(),sent=0;
+    uint8_t step=0;
+    um_start(&un_uart.serial,start*17u,13,2);
+    while((uint16_t)(GetVsyncCounter()-start)<240u){
+        uint16_t t=GetVsyncCounter()*17u;
+        um_uart_flow();
+        um_poll(&un_uart.serial,t,7);
+        if(un_uart.serial.phase==UM_FAULT)return false;
+        while(un_uart.rx_tail!=un_uart.rx_head){
+            uint8_t n=um_uart_read();
+            if(n && step==1u){
+                if(n==6u && un_uart.serial.rx.data[0]==UN_SET_BAUD_REPLY){
+                    um_flow(&un_uart.serial,0);
+                    WaitVsync(2);
+                    UCSR0B=0;UBRR0H=0;UBRR0L=30;
+                    un_uart.rx_tail=un_uart.rx_head;
+                    UCSR0B=_BV(RXEN0)|_BV(TXEN0);
+                    return true;
+                }
+                return false;
+            }
+        }
+        um_uart_flow();
+        if(step==0u && un_uart.serial.phase==UM_READY && !un_uart.serial.length){
+            if(um_set_baud(&un_uart.serial,un_uart.request,115200UL)){step=1u;sent=t;}
+        }else if(step==1u && un_uart.serial.pending && (uint16_t)(t-sent)>=250u){
+            if(um_retry(&un_uart.serial))sent=t;
+        }
+        WaitVsync(1);
+    }
+    return false;
 }
 
 void DoomNetBegin(uint8_t limit){
@@ -67,11 +65,12 @@ void DoomNetBegin(uint8_t limit){
     memcpy_P(setup,config,sizeof setup);
     setup[11]^=DOOM_CHAIN_RECORD;setup[12]^=limit;
     PORTD&=~_BV(PD3);DDRD&=~_BV(PD3);
-    if(um_session_reusable){UCSR0A=_BV(U2X0);UBRR0H=0;UBRR0L=30;UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);}
-    else if(!game_baud()){fail();return;}
     memset(names,0,sizeof names);name_tried=0;
-    UCSR0B=0;reply=mask=0;progress=GetVsyncCounter();phase=NET_ENTRY;
-    um_reconnect(&un_uart.serial,progress*17u,13,2);
+    reply=mask=0;progress=GetVsyncCounter();phase=NET_ENTRY;
+    if(um_session_reusable){
+        UCSR0A=_BV(U2X0);UBRR0H=0;UBRR0L=30;UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
+        um_reconnect(&un_uart.serial,progress*17u,13,2);
+    }else if(!game_baud()){fail();return;}
 }
 uint8_t DoomNetPoll(void){
     uint16_t now=GetVsyncCounter();

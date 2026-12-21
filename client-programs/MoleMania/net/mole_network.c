@@ -43,51 +43,13 @@ void MoleNetBegin(void) {
 #ifdef __AVR__
     UZENET_ROM_IDENTITY_KEEP(mole_identity);
 #endif
-    memset(&net,0,sizeof(net));MoleUartSet9600();
-    net.phase=MOLE_NET_ENTER;net.op=1;net.sent_at=now();net.preview_prefix=3;
-    if(um_session_reusable) {MoleUartSet57600();net.op=0;um_reconnect(&net.serial,now(),13,2);}
-}
-static void bootstrap(uint16_t time) {
-    const char *text=0;
-    uint16_t age=(uint16_t)(time-net.sent_at);
-    if(age>5000u) { fail();return; }
-    while(!IsUartRxBufferEmpty()) {
-        int16_t b=UartReadChar();
-        if(b<0) break;
-        if(net.op==8u && b=='>') net.ready=1;
-        if(net.op==4u || net.op==7u) {
-            uint8_t expected=pgm_read_byte(PSTR("\r\nOK\r\n")+net.uploaded);
-            net.uploaded=(b==expected)?(uint8_t)(net.uploaded+1u):(b=='\r'?1u:0u);
-            if(net.uploaded==6u) { net.ready=1;net.uploaded=0; }
-        }
+    memset(&net,0,sizeof(net));
+    net.phase=MOLE_NET_ENTER;net.sent_at=now();net.preview_prefix=3;
+    if(um_session_reusable) {
+        MoleUartSet57600();net.op=0;um_reconnect(&net.serial,net.sent_at,13,2);
+    } else {
+        MoleUartSet9600();net.op=1;um_start(&net.serial,net.sent_at,13,2);
     }
-    if(net.op==1u) { if(age<51u) return;text=PSTR("+++"); }
-    else if(net.op==2u) {
-        if(!MoleUartTxIdle()) return;
-        net.op=3;net.sent_at=time;return;
-    } else if(net.op==3u) { if(age<1105u) return;text=PSTR("AT\r\n"); }
-    else if(net.op==4u) { if(!net.ready) return;text=PSTR("AT+UART_CUR=57600,8,1,0,0\r\n"); }
-    else if(net.op==5u) {
-        if(!MoleUartTxIdle()) return;
-        if(!net.ready) { net.ready=1;net.last_peer=time; }
-        if((uint16_t)(time-net.last_peer)<102u) return;
-        MoleUartSet57600();net.ready=0;net.op=6;net.sent_at=time;return;
-    } else if(net.op==6u) { text=PSTR("AT\r\n"); }
-    else if(net.op==7u) { if(!net.ready) return;text=PSTR("AT+CIPSEND\r\n"); }
-    else if(net.op==8u) {
-        if(!net.ready || !MoleUartTxIdle()) return;
-        MoleUartFlush();net.op=net.upload=net.uploaded=net.ready=0;
-        um_reconnect(&net.serial,time,13u,2u);return;
-    }
-    if(!text) return;
-    uint8_t b;
-    while((b=pgm_read_byte(text+net.upload))!=0) {
-        if(UartSendChar(b)!=0) return;
-        ++net.upload;
-    }
-    net.upload=net.uploaded=net.ready=0;
-    /* +++ -> drain, AT -> OK, UART_CUR -> drain, AT -> OK, CIPSEND -> prompt. */
-    ++net.op;net.sent_at=time;
 }
 
 uint8_t MoleNetPhase(void) { return net.phase; }
@@ -97,6 +59,12 @@ uint8_t MoleNetPreviewCount(void) { return net.preview_count; }
 uint16_t MoleNetPreviewInput(uint8_t index) { return net.preview[index]; }
 static void accept(uint8_t length) {
     const uint8_t *v=net.serial.rx.data;
+    if(net.phase==MOLE_NET_ENTER && net.op==2u) {
+        if(v[0]==UN_SET_BAUD_REPLY && length==6u) {
+            net.op=3u;net.sent_at=now();um_flow(&net.serial,0);return;
+        }
+        fail();return;
+    }
     /* The peer may finish END while our exit barrier reply is still pending.
      * Protocol error 9 means acknowledged, normal session termination. */
     if(net.phase==MOLE_NET_ENDING && length==4 && v[0]==UM_REPLY && v[2]==UM_ERROR && v[3]==9){
@@ -123,7 +91,13 @@ static void accept(uint8_t length) {
 void MoleNetPoll(void) {
     if(!net.phase || net.phase==MOLE_NET_ERROR) return;
     uint16_t time=now();
-    if(net.phase==MOLE_NET_ENTER && net.op) {bootstrap(time);return;}
+    if(net.phase==MOLE_NET_ENTER && net.op==3u) {
+        um_flow(&net.serial,0);
+        if((uint16_t)(time-net.sent_at)>=34u) {
+            MoleUartSet57600();MoleUartFlush();net.op=0;
+        }
+        return;
+    }
     um_flow(&net.serial,(uint8_t)(63u-UartUnreadCount()));um_poll(&net.serial,time,32);
     if(net.serial.phase==UM_FAULT) {fail();return;}
     uint8_t budget=64;
@@ -132,7 +106,7 @@ void MoleNetPoll(void) {
         uint8_t n=um_byte(&net.serial,(uint8_t)b);if(n) accept(n);
         if(net.phase==MOLE_NET_ERROR) return;
     }
-    um_flow(&net.serial,(uint8_t)(63u-UartUnreadCount()));
+    um_flow(&net.serial,(uint8_t)(net.phase==MOLE_NET_ENTER && net.op==3u ? 0u : (63u-UartUnreadCount())));
     if(net.serial.pending) {
         /* Matching may wait indefinitely; gameplay never advances on a lost peer. */
         if(net.phase!=MOLE_NET_MATCH && (uint16_t)(time-net.sent_at)>5000u) {fail();return;}
@@ -141,6 +115,12 @@ void MoleNetPoll(void) {
     }
     if(net.serial.length || net.serial.phase!=UM_READY)return;
     if(net.phase==MOLE_NET_ENTER) {
+        if(net.op==1u) {
+            if(um_set_baud(&net.serial,net.request,57600UL)) {
+                net.op=2u;net.sent_at=net.serial.since=time;
+            }
+            return;
+        }
         uint8_t *p=net.request;
         p[2]=UM_START;memcpy(p+3,"MOLENET1",8);
         uint32_t compat=MOLE_VS_COMPAT;memcpy(p+11,&compat,4);memset(p+15,0,4);

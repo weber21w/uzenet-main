@@ -16,6 +16,7 @@
 
 KittyTransport kittyTransport;
 uint8_t kittyTransportMode;
+static uint8_t *kn_boot_setup;
 #define net kittyTransport.online
 static uint16_t now(void) { return (uint16_t)(GetVsyncCounter()*17u); }
 static void statusRaster(uint8_t compact) {
@@ -45,13 +46,6 @@ static void baud(uint16_t divider) {
 #endif
     InitUartRxBuffer(); InitUartTxBuffer();
 }
-static uint8_t tx_idle(void) {
-#ifdef __AVR__
-    return IsUartTxBufferEmpty() && (UCSR0A&_BV(TXC0));
-#else
-    return IsUartTxBufferEmpty();
-#endif
-}
 void kn_begin(uint8_t setup[25],uint8_t local,uint8_t total) {
     uint8_t dropin=!total;
     if(dropin) total=4;
@@ -63,7 +57,7 @@ void kn_begin(uint8_t setup[25],uint8_t local,uint8_t total) {
     uint32_t compat=KITTY_NET_COMPAT;
     for(uint8_t i=0;i<4;i++) setup[11+i]=(uint8_t)(compat>>(i*8));
     setup[19]=dropin?1:local; setup[20]=total; setup[21]=dropin?0x11:1; setup[22]=dropin?2:UM_AUTO_DELAY|4;
-    net.serial.tx=setup; net.pad.phase=UMP_ENTER; net.pad.local_bytes=dropin?local:0;
+    kn_boot_setup=setup; net.pad.phase=UMP_ENTER; net.pad.local_bytes=dropin?local:0;
     if((local!=1 && local!=2) || (total!=2 && total!=4) || local>total) { fail(); return; }
     net.boot=1; net.stage_at=net.last_reply=now();
 #ifdef __AVR__
@@ -72,65 +66,52 @@ void kn_begin(uint8_t setup[25],uint8_t local,uint8_t total) {
     DDRA|=_BV(PA6); /* Standard Uzenet module enable, as in 8266Tool. */
 #endif
     baud(372); /* Saved ESP boot baud: 9600, 8N1. */
+    um_start(&net.serial,net.stage_at,7,2);
 }
 static void bootstrap(uint16_t time) {
     uint16_t age=(uint16_t)(time-net.stage_at);
-    if(age>(net.boot==8?30000:5000)) { fail(); return; }
-    while(!IsUartRxBufferEmpty()) {
-        int16_t b=UartReadChar(); if(b<0) break;
-        if(net.boot==8 && b=='>') net.ready=1;
-        if(net.boot==4 || net.boot==7) {
-            uint8_t expected=pgm_read_byte(PSTR("\r\nOK\r\n")+net.matched);
-            net.matched=b==expected?net.matched+1:(b=='\r'?1:0);
-            if(net.matched==6) { net.ready=1; net.matched=0; }
+    if(age>5000u) { fail(); return; }
+    if(net.boot==3u) {
+        um_flow(&net.serial,0);
+        if(age<34u) return;
+        uint8_t *setup=kn_boot_setup;
+        uint8_t locals=net.pad.local_bytes;
+        baud(61);
+        if(setup[21]&0x10) {
+            kd_enter(setup,locals,time);
+            kittyTransport.drop.serial.phase=UM_READY;
+            return;
         }
-    }
-    const char *s=0;
-    uint8_t next=net.boot+1;
-    if(net.boot==1) { if(age<1105) return; s=PSTR("+++"); }
-    else if(net.boot==2) {
-        if(!tx_idle()) return;
-        net.boot=3; net.stage_at=time; return;
-    } else if(net.boot==3) { if(age<1105) return; s=PSTR("AT\r\n"); }
-    else if(net.boot==4) {
-        if(!net.ready) {
-            if((uint16_t)(time-net.last_reply)<510) return;
-            s=PSTR("AT\r\n"); next=4;
-        } else s=PSTR("AT+UART_CUR=57600,8,1,0,0\r\n");
-    }
-    else if(net.boot==5) {
-        if(!tx_idle()) return;
-        if(!net.ready) { net.ready=1; net.last_reply=time; }
-        if((uint16_t)(time-net.last_reply)<102) return;
-        baud(61); net.boot=6; net.ready=0; net.stage_at=time; return;
-    } else if(net.boot==6) s=PSTR("AT\r\n");
-    else if(net.boot==7) {
-        if(!net.ready) {
-            if((uint16_t)(time-net.last_reply)<510) return;
-            s=PSTR("AT\r\n"); next=7;
-        } else s=PSTR("AT+CIPSEND\r\n");
-    }
-    else if(net.boot==8) {
-        if(!net.ready) {
-            if((uint16_t)(time-net.last_reply)<1020) return;
-            s=PSTR("AT+CIPSEND\r\n"); next=8;
-        } else {
-        if(!tx_idle()) return;
-        uint8_t *setup=net.serial.tx;
-        InitUartRxBuffer(); InitUartTxBuffer();
-        if(setup[21]&0x10) { kd_enter(setup,net.pad.local_bytes,time); return; }
         ump_begin(&net.serial,&net.pad,setup,time,7,2);
-        net.boot=net.ready=0; net.last_reply=time; return;
+        net.serial.phase=UM_READY;
+        net.boot=net.ready=0; net.last_reply=time;
+        return;
+    }
+    um_flow(&net.serial,(uint8_t)(UART_RX_BUFFER_SIZE-1-UartUnreadCount()));
+    um_poll(&net.serial,time,32);
+    if(net.serial.phase==UM_FAULT) { fail(); return; }
+    uint8_t budget=64;
+    while(budget-- && !IsUartRxBufferEmpty()) {
+        int16_t b=UartReadChar(); if(b<0) break;
+        uint8_t n=um_byte(&net.serial,(uint8_t)b);
+        if(!n) continue;
+        if(net.boot==2u) {
+            if(net.serial.rx.data[0]==UN_SET_BAUD_REPLY && n==6u) {
+                um_flow(&net.serial,0); net.boot=3u; net.stage_at=time; return;
+            }
+            fail(); return;
         }
     }
-    if(!s) return;
-    uint8_t b;
-    while((b=pgm_read_byte(s+net.sent))!=0) {
-        if(UartSendChar(b)!=0) return;
-        net.sent++;
+    um_flow(&net.serial,(uint8_t)(UART_RX_BUFFER_SIZE-1-UartUnreadCount()));
+    if(net.serial.pending) {
+        if((uint16_t)(time-net.serial.since)>=250u && um_retry(&net.serial)) net.serial.since=time;
+        return;
     }
-    net.sent=net.matched=net.ready=0; net.last_reply=time;
-    if(next!=net.boot) { net.boot=next; net.stage_at=time; }
+    if(net.boot==1u && net.serial.phase==UM_READY && !net.serial.length) {
+        if(um_set_baud(&net.serial,net.request,57600UL)) {
+            net.boot=2u; net.stage_at=net.serial.since=time;
+        }
+    }
 }
 uint8_t kn_phase(void) {
     if(kittyTransportMode==KT_ROSTER)return KN_LOBBY;

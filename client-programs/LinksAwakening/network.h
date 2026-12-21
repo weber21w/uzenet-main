@@ -21,7 +21,6 @@ u8 um_write(u8 b){
     link_tx[head]=b;net_tx_head=next;link_tx_count=1;return 1;
 }
 static u16 NetNow(void){return GetVsyncCounter()*17U;}
-static u8 NetIdle(void){return !link_tx_count && (UCSR0A&(1<<TXC0));}
 static void NetBaud(u16 divider){
     UCSR0B=0;UCSR0A=(1<<U2X0);UBRR0H=divider>>8;UBRR0L=divider;
     UCSR0C=(1<<UCSZ01)|(1<<UCSZ00);UCSR0B=(1<<RXEN0)|(1<<TXEN0);
@@ -42,11 +41,14 @@ static void NetClose(void){
 }
 static void NetBegin(void){
     memset(&net,0,sizeof(net));memset(&net_serial,0,sizeof(net_serial));
-    net.peer=255;net_phase=1;net.boot=1;net.sent=NetNow();
+    net.peer=255;net.sent=NetNow();
     net_flow=0;assist_nonce=assist_pending=0;
     DDRA&=~(1<<PA7);PORTA&=~(1<<PA7);
-    if(um_session_reusable){NetBaud(61);um_reconnect(&net_serial,NetNow(),13,2);net_phase=2;net.boot=0;}
-    else NetBaud(372);
+    if(um_session_reusable){
+        NetBaud(61);um_reconnect(&net_serial,net.sent,13,2);net_phase=2;net.boot=0;
+    }else{
+        NetBaud(372);um_start(&net_serial,net.sent,13,2);net_phase=1;net.boot=1;
+    }
 }
 static void NetFail(void){
     um_flow(&net_serial,0);net_flow=0;net_phase=7;
@@ -57,41 +59,6 @@ static u8 NetRequest(u8 op,const u8 *args,u8 n){
     net.request[2]=op;if(n)memcpy(net.request+3,args,n);
     if(!um_request(&net_serial,net.request,n))return 0;
     net.op=op;net.sent=net_serial.since=NetNow();return 1;
-}
-static void NetBootstrap(u16 time){
-    u16 age=time-net.sent;const char *text=0;
-    if(age>5000){NetFail();return;}
-    while(link_rx_tail!=link_rx_head){
-        u8 b=link_rx[link_rx_tail];link_rx_tail=(link_rx_tail+1)&31;
-        if(net.boot==8 && b=='>')net.ok=1;
-        if(net.boot==4 || net.boot==7){
-            u8 expected=pgm_read_byte(PSTR("\r\nOK\r\n")+net.offset);
-            net.offset=b==expected?net.offset+1:b=='\r'?1:0;
-            if(net.offset==6){net.ok=1;net.offset=0;}
-        }
-    }
-    if(net.boot==1){if(age<51)return;text=PSTR("+++");}
-    else if(net.boot==2){if(!NetIdle())return;net.boot=3;net.sent=time;return;}
-    else if(net.boot==3){if(age<1105)return;text=PSTR("AT\r\n");}
-    else if(net.boot==4){if(!net.ok)return;text=PSTR("AT+UART_CUR=57600,8,1,0,0\r\n");}
-    else if(net.boot==5){
-        if(!NetIdle() || age<102)return;
-        NetBaud(61);net.boot=6;net.ok=0;net.sent=time;return;
-    }else if(net.boot==6)text=PSTR("AT\r\n");
-    else if(net.boot==7){if(!net.ok)return;text=PSTR("AT+CIPSEND\r\n");}
-    else if(net.boot==8){
-        if(!net.ok || !NetIdle())return;
-        link_rx_tail=link_rx_head;net_phase=2;net.op=0;
-        /* Keep the proven 115200-baud tail reserve even at 57600. */
-        um_start(&net_serial,time,13,2);return;
-    }
-    if(!text)return;
-    u8 b;
-    while((b=pgm_read_byte(text+net.offset))!=0){
-        if(!um_write(b))return;
-        ++net.offset;
-    }
-    net.offset=net.ok=0;++net.boot;net.sent=time;
 }
 static u8 PeerHere(void){
     return link_ready && link_peer_age<90 && screen==4 && !scroll_state &&
@@ -126,6 +93,12 @@ static void NetRecord(u8 key,u8 *v){
 }
 static void NetAccept(u8 length){
     u8 *v=net_serial.rx.data,status=v[2];
+    if(net_phase==1 && net.boot==2){
+        if(v[0]==UN_SET_BAUD_REPLY && length==6){
+            net.boot=3;net.sent=NetNow();um_flow(&net_serial,0);net_flow=0;return;
+        }
+        NetFail();return;
+    }
     if(length<3 || v[0]!=UM_REPLY || (status&(UM_ERROR|UM_REPAIR))){NetFail();return;}
     u8 op=net.op;net.op=0;
     if(op==UM_LIVE){
@@ -188,13 +161,18 @@ static void NetPoll(void){
         net.attacking=!!attack;
     }
     if(link_overflow){NetFail();return;}
-    if(net_phase==1){NetBootstrap(time);return;}
+    if(net_phase==1 && net.boot==3){
+        net_flow=0;um_flow(&net_serial,0);
+        if((u16)(time-net.sent)>=34){NetBaud(61);net.boot=0;net_phase=2;}
+        return;
+    }
     net_flow=net_serial.phase>=UM_LOW_ACK && net_serial.phase<=UM_READY;
     NetFlow();um_poll(&net_serial,time,8);
     for(u8 n=0;n<16 && link_rx_tail!=link_rx_head;++n){
         u8 b=link_rx[link_rx_tail];link_rx_tail=(link_rx_tail+1)&31;
         u8 length=um_byte(&net_serial,b);if(length){NetAccept(length);break;}
     }
+    if(net_phase==1 && net.boot==3)return;
     NetFlow();
     if(net_serial.phase==UM_FAULT){NetFail();return;}
     if(net_serial.pending){
@@ -203,6 +181,10 @@ static void NetPoll(void){
         return;
     }
     if(net_serial.length || net_serial.phase!=UM_READY)return;
+    if(net_phase==1 && net.boot==1){
+        if(um_set_baud(&net_serial,net.request,57600UL)){net.boot=2;net.sent=net_serial.since=time;}
+        return;
+    }
     if(net_phase==2){NetRequest(UM_SERVICE_INFO,0,0);return;}
     if(net_phase==3){
         u8 *p=net.request;p[2]=UM_START;memcpy_P(p+3,PSTR("LADXCO01"),8);

@@ -13,6 +13,7 @@ uint8_t ref_request(UnMinimal *,uint8_t *,uint8_t);
 uint8_t ref_snapshot(UnMinimal *,uint8_t *,uint8_t,uint16_t);
 uint8_t ref_datagram(UnMinimal *,uint8_t *,uint8_t);
 uint8_t ref_cancel(UnMinimal *,uint8_t *);
+uint8_t ref_set_baud(UnMinimal *,uint8_t *,uint32_t);
 uint8_t ref_retry(UnMinimal *);
 void ref_poll(UnMinimal *,uint16_t,uint8_t);
 uint8_t ref_byte(UnMinimal *,uint8_t);
@@ -52,6 +53,7 @@ static uint8_t byte(uint8_t b){before();uint8_t r=um_byte(&a.s,b);between();uint
 static uint8_t request(uint8_t n){before();uint8_t r=um_request(&a.s,ab,n);between();uint8_t q=ref_request(&c.s,cb,n);after();CHECK(r==q);return r;}
 static uint8_t datagram(uint8_t n){before();uint8_t r=um_datagram(&a.s,ab,n);between();uint8_t q=ref_datagram(&c.s,cb,n);after();CHECK(r==q);return r;}
 static uint8_t cancel(void){before();uint8_t r=um_cancel(&a.s,ab);between();uint8_t q=ref_cancel(&c.s,cb);after();CHECK(r==q);return r;}
+static uint8_t set_baud(uint32_t baud){before();uint8_t r=um_set_baud(&a.s,ab,baud);between();uint8_t q=ref_set_baud(&c.s,cb,baud);after();CHECK(r==q);return r;}
 static uint8_t snapshot(uint8_t n,uint16_t epoch){before();uint8_t r=um_snapshot(&a.s,ab,n,epoch);between();uint8_t q=ref_snapshot(&c.s,cb,n,epoch);after();CHECK(r==q);return r;}
 static uint8_t retry(void){before();uint8_t r=um_retry(&a.s);between();uint8_t q=ref_retry(&c.s);after();CHECK(r==q);return r;}
 static void abort_session(void){before();um_abort(&a.s);between();ref_abort(&c.s);after();}
@@ -117,6 +119,15 @@ int main(void){
     CHECK(deliver(UN_INPUT_FRAME,events,10)==11 && a.s.pending==2);
     events[0]=0;CHECK(deliver(UN_CANCEL_REPLY,events,1)==2 && a.s.pending==2);
     events[0]=1;CHECK(deliver(UN_CANCEL_REPLY,events,1)==2 && !a.s.pending && !a.s.tag);
+    /* In-session UN_SET_BAUD command, reply tail/reserve update, error & invalid batch fault. */
+    CHECK(set_baud(115200UL));CHECK(!set_baud(57600UL));
+    { uint8_t req[4]={0x00,0xc2,0x01,0x00}; used=0;CHECK(un_send(UN_SET_BAUD,req,4)); }
+    an=cn=0;drain(1,1);CHECK(an==used && !memcmp(aw,wire,used) && a.s.pending==3);
+    { uint8_t rep[5]={0x00,0xc2,0x01,0x00,20}; CHECK(deliver(UN_SET_BAUD_REPLY,rep,5)==6 && !a.s.pending && a.s.tail==21 && a.s.reserve==23); }
+    CHECK(set_baud(57600UL));an=cn=0;drain(4,4);
+    { uint8_t err[2]={UN_SET_BAUD,1}; CHECK(deliver(UN_ERROR,err,2)==3 && !a.s.pending); }
+    CHECK(set_baud(57600UL));an=cn=0;drain(4,4);
+    { uint8_t bad[5]={0x00,0xe1,0x00,0x00,0}; CHECK(!deliver(UN_SET_BAUD_REPLY,bad,5) && a.s.phase==UM_FAULT); }
     /* All tail/hardware combinations; overflow must fail, never wrap. */
     for(uint16_t tail=0;tail<256;tail++)for(uint16_t hw=0;hw<256;hw++)start(65535,tail,hw);
     /* Every free-space threshold and phase; unrelated pins must survive. */

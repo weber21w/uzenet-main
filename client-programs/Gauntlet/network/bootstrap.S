@@ -14,153 +14,143 @@ Bootstrap:
     ldi r29,hi8(serial)
     call Now
     movw r14,r24
-    movw r16,r24
-    ldd r24,Y+32
-    ldd r25,Y+33
-    sub r16,r24
-    sbc r17,r25
-    cpi r16,lo8(5001)
-    ldi r24,hi8(5001)
-    cpc r17,r24
-    brlo .Lboot_receive
+    /* Overall 5000 ms timeout against gn_last_reply (s240_workspace+1885). */
+    lds r16,s240_workspace+1885
+    lds r17,s240_workspace+1886
+    movw r24,r14
+    sub r24,r16
+    sbc r25,r17
+    cpi r24,lo8(5001)
+    ldi r18,hi8(5001)
+    cpc r25,r18
+    brlo .Lboot_dispatch
+.Lboot_fail:
     ldi r24,1
     call Fail
     rjmp .Lboot_done
-.Lboot_receive:
-    ldi r24,32
-    mov r13,r24
-.Lboot_rx:
-    call GnUartRead
-    sbrc r25,7
-    rjmp .Lboot_stage
-    ldd r19,Y+38
-    cpi r19,5
-    brne 1f
-    cpi r24,62
-    brne 1f
-    ldi r18,1
-    std Y+35,r18
-1:  cpi r19,2
-    breq .Lboot_ok
-    cpi r19,4
-    brne .Lboot_rx_next
-.Lboot_ok:
-    ldd r18,Y+26
-    ldi r30,lo8(.Lboot_reply)
-    ldi r31,hi8(.Lboot_reply)
-    add r30,r18
-    adc r31,r1
-    lpm r19,Z
-    cp r24,r19
-    breq 2f
-    clr r18
-    cpi r24,79
-    brne 3f
-2:  inc r18
-3:  cpi r18,4
-    brne 4f
-    ldi r19,1
-    std Y+35,r19
-    clr r18
-4:  std Y+26,r18
-.Lboot_rx_next:
-    dec r13
-    brne .Lboot_rx
-.Lboot_stage:
-    ldd r24,Y+38
-    tst r24
+.Lboot_dispatch:
+    ldd r18,Y+38                /* net_boot = serial.tag */
+    tst r18
     brne .Lboot_nonzero
-    cpi r16,lo8(1105)
-    ldi r24,hi8(1105)
-    cpc r17,r24
-    brlo .Lboot_early_done
-    rjmp .Lboot_text
-.Lboot_nonzero:
-    cpi r24,1
-    breq .Lboot_guard
-    cpi r24,3
-    breq .Lboot_guard
-    ldd r25,Y+35
-    tst r25
-    breq .Lboot_early_done
-    cpi r24,5
-    brlo .Lboot_text
-    call GnUartTxIdle
-    tst r24
-    breq .Lboot_early_done
-    ldi r24,30
-    clr r25
-    call Baud
+    /* Stage 0: wait 1000 ms after reset release, then start PA7 entry at 9600. */
+    ldd r16,Y+32                /* net_since = serial.since */
+    ldd r17,Y+33
+    movw r24,r14
+    sub r24,r16
+    sbc r25,r17
+    cpi r24,lo8(1000)
+    ldi r18,hi8(1000)
+    cpc r25,r18
+    brlo .Lboot_done
     movw r24,r28
     movw r22,r14
     ldi r20,13
     ldi r18,2
     call um_start
-    ldi r24,2
-    sts s240_workspace+1117,r24
-    sts s240_workspace+1885,r14
-    sts s240_workspace+1886,r15
-.Lboot_early_done:
+    ldi r18,1
+    std Y+38,r18
     rjmp .Lboot_done
-.Lboot_guard:
-    call GnUartTxIdle
-    tst r24
-    breq .Lboot_early_done
-    ldd r24,Y+35
-    tst r24
-    brne 1f
-    inc r24
-    std Y+35,r24
-    rjmp .Lboot_since
-1:  ldd r24,Y+38
-    cpi r24,1
-    brne 2f
-    cpi r16,lo8(1105)
-    ldi r24,hi8(1105)
-    cpc r17,r24
-    brlo .Lboot_early_done
-    rjmp .Lboot_text
-2:  cpi r16,102
-    cpc r17,r1
-    brlo .Lboot_early_done
-    ldd r24,Y+41
-    tst r24
-    brne .Lboot_text
+.Lboot_nonzero:
+    cpi r18,3
+    brne .Lboot_pump
+    /* Stage 3: hold flow paused for 34 ms, switch UART to 115200, enter N_ENTRY. */
+    movw r24,r28
+    clr r22
+    call um_flow
+    ldd r16,Y+32
+    ldd r17,Y+33
+    movw r24,r14
+    sub r24,r16
+    sbc r25,r17
+    cpi r24,34
+    cpc r25,r1
+    brlo .Lboot_done
     ldi r24,30
     clr r25
     call Baud
-.Lboot_text:
-    ldd r24,Y+38
-    lsl r24
-    ldi r30,lo8(.Lboot_commands)
-    ldi r31,hi8(.Lboot_commands)
-    add r30,r24
-    adc r31,r1
-    lpm r16,Z+
-    lpm r17,Z
-.Lboot_tx:
-    ldd r18,Y+41
-    movw r30,r16
-    add r30,r18
-    adc r31,r1
-    lpm r24,Z
+    std Y+38,r1                 /* serial.tag = 0 */
+    ldi r24,2                   /* N_ENTRY */
+    sts s240_workspace+1117,r24
+    sts s240_workspace+1885,r14
+    sts s240_workspace+1886,r15
+    rjmp .Lboot_done
+.Lboot_pump:
+    ldi r16,32
+.Lboot_loop:
+    movw r24,r28
+    call GnUartFlow
+    movw r24,r28
+    movw r22,r14
+    ldi r20,8
+    call um_poll
+    ldd r24,Y+34                /* serial.phase */
+    cpi r24,7                   /* UM_FAULT */
+    breq .Lboot_fail
+    call GnUartRead
+    sbrc r25,7
+    rjmp .Lboot_next
+    mov r22,r24
+    movw r24,r28
+    call um_byte
     tst r24
-    breq .Lboot_advance
-    call um_write
+    breq .Lboot_next
+    ldd r18,Y+38
+    cpi r18,2
+    brne .Lboot_next
+    cpi r24,6
+    brne .Lboot_fail
+    ld r18,Y                    /* serial.rx.data[0] */
+    cpi r18,0x89                /* UN_SET_BAUD_REPLY */
+    brne .Lboot_fail
+    movw r24,r28
+    clr r22
+    call um_flow
+    ldi r18,3
+    std Y+38,r18
+    std Y+32,r14
+    std Y+33,r15
+    rjmp .Lboot_done
+.Lboot_next:
+    dec r16
+    brne .Lboot_loop
+    ldd r18,Y+39                /* serial.pending */
+    tst r18
+    breq .Lboot_check_ready
+    ldd r18,Y+40                /* serial.length */
+    tst r18
+    brne .Lboot_done
+    ldd r16,Y+32
+    ldd r17,Y+33
+    movw r24,r14
+    sub r24,r16
+    sbc r25,r17
+    cpi r24,250
+    cpc r25,r1
+    brlo .Lboot_done
+    std Y+39,r1                 /* clear pending before re-sending */
+    rjmp .Lboot_send_baud
+.Lboot_check_ready:
+    ldd r18,Y+38
+    cpi r18,1
+    brne .Lboot_done
+    ldd r18,Y+34                /* serial.phase */
+    cpi r18,6                   /* UM_READY */
+    brne .Lboot_done
+    ldd r18,Y+40                /* serial.length */
+    tst r18
+    brne .Lboot_done
+.Lboot_send_baud:
+    movw r24,r28                /* s = &serial */
+    movw r22,r28                /* body = serial.rx.data */
+    ldi r18,0x00                /* 115200 = 0x0001c200 */
+    ldi r19,0xc2
+    ldi r20,0x01
+    clr r21
+    call um_set_baud
     tst r24
     breq .Lboot_done
-    ldd r24,Y+41
-    inc r24
-    std Y+41,r24
-    rjmp .Lboot_tx
-.Lboot_advance:
-    std Y+41,r1
-    std Y+26,r1
-    std Y+35,r1
-    ldd r24,Y+38
-    inc r24
-    std Y+38,r24
-.Lboot_since:
+    ldi r18,2
+    std Y+38,r18
     std Y+32,r14
     std Y+33,r15
 .Lboot_done:
@@ -168,12 +158,5 @@ Bootstrap:
     in r29,_SFR_IO_ADDR(SPH)
     ldi r30,7
     jmp __epilogue_restores__+22
-.Lboot_commands: .word .Lboot_escape,.Lboot_at,.Lboot_baud,.Lboot_at,.Lboot_send
-.Lboot_escape: .asciz "+++"
-.Lboot_at: .asciz "AT\r\n"
-.Lboot_baud: .asciz "AT+UART_CUR=115200,8,1,0,0\r\n"
-.Lboot_send: .asciz "AT+CIPSEND\r\n"
-.Lboot_reply: .ascii "OK\r\n"
-.balign 2
 .size Bootstrap,.-Bootstrap
 #endif

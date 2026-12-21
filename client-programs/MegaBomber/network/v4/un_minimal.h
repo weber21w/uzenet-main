@@ -1,6 +1,9 @@
 #ifndef UN_MINIMAL_H
 #define UN_MINIMAL_H
 #include "un_wire.h"
+#ifndef UN_MINIMAL_STREAM_EXTENSIONS
+#define UN_MINIMAL_STREAM_EXTENSIONS 0
+#endif
 /* ESP service opcodes; no network headers needed on the AVR. */
 #define UM_REQUEST 0x30
 #define UM_REPLY 0xb1
@@ -11,7 +14,7 @@ enum { UM_START=1,UM_POLL,UM_EXCHANGE,UM_CHAT_BEGIN,UM_CHAT_WRITE,
        UM_BARRIER,UM_END,UM_LOBBY,UM_SNAPSHOT,UM_JOIN,UM_SETTLE,
        UM_NAME_FORMAT,UM_NAME_MAP,UM_DISPLAY_NAME,UM_COMPACT_STATUS,
        UM_INPUT_SEND,UM_INPUT_READ,UM_LIVE,UM_LAST_FAILURE,UM_BURST,UM_BURST_ACK,
-       UM_SNAPSHOT_STREAM };
+       UM_SNAPSHOT_STREAM,UM_PERFORMANCE,UM_INPUT_STREAM,UM_CAPTURE_TIME, UM_SCORES };
 enum { UM_BURST_REPLAY=1,UM_BURST_INPUT,UM_BURST_LIVE,UM_BURST_SNAPSHOT };
 #define UM_NAME_ASCII 0
 #define UM_NAME_UPPERCASE 1
@@ -67,8 +70,14 @@ uint8_t um_request(UnMinimal *s,uint8_t *body,uint8_t n);
 /* After enabling UM_SNAPSHOT_STREAM: body[3..] holds 11/22 compact state
  * bytes. Borrow n+4 bytes only until TX finishes. No pending reply or tag. */
 uint8_t um_snapshot(UnMinimal *s,uint8_t *body,uint8_t n,uint16_t epoch);
+/* Optional input/timed-state upload. body[0] is UN_INPUT_WRITE or
+ * UN_TIMED_WRITE; body[1..n] is payload. Borrow n+2 bytes until TX finishes. */
+uint8_t um_datagram(UnMinimal *s,uint8_t *body,uint8_t n);
 uint8_t um_retry(UnMinimal *s);
 uint8_t um_cancel(UnMinimal *s,uint8_t body[2]);
+/* Switch in-session UART baud (0 restores entry baud). Borrow body[6] until
+ * reply (UN_SET_BAUD_REPLY, n==6, or UN_ERROR, n==3) AND TX complete. */
+uint8_t um_set_baud(UnMinimal *s,uint8_t body[6],uint32_t baud);
 /* Positive = validated response length; payload status is rx.data[2].
  * A new request is refused until an in-flight retry finishes encoding. */
 uint8_t um_byte(UnMinimal *s,uint8_t byte);

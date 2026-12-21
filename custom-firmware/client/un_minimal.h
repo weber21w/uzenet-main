@@ -75,6 +75,9 @@ uint8_t um_snapshot(UnMinimal *s,uint8_t *body,uint8_t n,uint16_t epoch);
 uint8_t um_datagram(UnMinimal *s,uint8_t *body,uint8_t n);
 uint8_t um_retry(UnMinimal *s);
 uint8_t um_cancel(UnMinimal *s,uint8_t body[2]);
+/* Switch in-session UART baud (0 restores entry baud). Borrow body[6] until
+ * reply (UN_SET_BAUD_REPLY, n==6, or UN_ERROR, n==3) AND TX complete. */
+uint8_t um_set_baud(UnMinimal *s,uint8_t body[6],uint32_t baud);
 /* Positive = validated response length; payload status is rx.data[2].
  * A new request is refused until an in-flight retry finishes encoding. */
 uint8_t um_byte(UnMinimal *s,uint8_t byte);

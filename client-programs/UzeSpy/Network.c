@@ -149,123 +149,59 @@ volatile u8  uzenet_step = UN_STEP_RESET;
 volatile u8  uzenet_error = 0;
 
 /* -------------------------------
-	Generic PROGMEM substring matcher
+	Binary PA7 UN session helpers (no AT)
 ------------------------------- */
-typedef struct{
-	const char *pat_p; /* PROGMEM */
-	u8 len;
-	u8 pos;
-}pmatch_t;
+static void UnPa7Drive(u8 low){
+	PORTA &= (u8)~_BV(PA7);
+	if(low) DDRA |= _BV(PA7); else DDRA &= (u8)~_BV(PA7);
+}
+static u8 UnPa7High(void){ return (PINA & _BV(PA7)) ? 1u : 0u; }
 
-static void PmatchInit(pmatch_t *m, const char *pat_p, u8 len){
-	m->pat_p = pat_p;
-	m->len = len;
-	m->pos = 0;
+static u8 un_bin_crc8(u8 crc, u8 b){
+	crc ^= b;
+	for(u8 i = 0; i < 8u; ++i)
+		crc = (u8)((crc & 0x80u) ? (((unsigned)crc << 1) ^ 0x07u) : ((unsigned)crc << 1));
+	return crc;
 }
 
-static u8 PmatchFeed(pmatch_t *m, u8 b){
-	u8 want = (u8)pgm_read_byte(&m->pat_p[m->pos]);
+static struct{
+	u8 buf[16];
+	u8 flags, len;
+	u8 last_type, last_len;
+}unbin;
 
-	if(b == want){
-		m->pos++;
-		if(m->pos >= m->len){
-			m->pos = 0;
-			return 1;
-		}
-	}else{
-		u8 first = (u8)pgm_read_byte(&m->pat_p[0]);
-		m->pos = (b == first) ? 1 : 0;
-	}
-	return 0;
+static void UnBinReset(void){
+	unbin.flags = 0u;
+	unbin.len = 0u;
+	unbin.last_type = 0u;
+	unbin.last_len = 0u;
 }
 
-
-/* -------------------------------
-	Matchers (boot/AT text)
-------------------------------- */
-static const char P_OK[]      PROGMEM = "OK\r\n";
-static const char P_GOTIP[]   PROGMEM = "GOT IP";
-static const char P_STAIP[]   PROGMEM = "STAIP,\"";
-static const char P_CONNECT[] PROGMEM = "CONNECT";
-static const char P_CLOSED[]  PROGMEM = "CLOSED";
-static const char P_ERROR[]   PROGMEM = "ERROR";
-
-static pmatch_t m_ok, m_gotip, m_staip, m_connect, m_closed, m_error;
-
-/* STAIP,"x...  => latch wifi if x != '0' */
-static u8 staip_next = 0;
-static u8 probe_send_rejected = 0u;
-
-static void MatchersReset(void){
-	PmatchInit(&m_ok,      P_OK,      (u8)(sizeof("OK\r\n")-1));
-	PmatchInit(&m_gotip,   P_GOTIP,   (u8)(sizeof("GOT IP")-1));
-	PmatchInit(&m_staip,   P_STAIP,   (u8)(sizeof("STAIP,\"")-1));
-	PmatchInit(&m_connect, P_CONNECT, (u8)(sizeof("CONNECT")-1));
-	PmatchInit(&m_closed,  P_CLOSED,  (u8)(sizeof("CLOSED")-1));
-	PmatchInit(&m_error,   P_ERROR,   (u8)(sizeof("ERROR")-1));
-	staip_next = 0;
-}
-
-/* Feed matchers only on NON-IPD text (boot/AT responses) */
-static void FeedTextMatchers(u8 b){
-	/* OK latch */
-	if(!(uzenet_state & UN_STATE_ESP_OK)){
-		if(PmatchFeed(&m_ok, b)){
-			uzenet_state |= UN_STATE_ESP_OK;
-		}
-	}else{
-		(void)PmatchFeed(&m_ok, b);
-	}
-
-	/* WiFi latch: GOT IP banner OR STAIP,"x... */
-	if(!(uzenet_state & UN_STATE_WIFI_GOT_IP)){
-		if(PmatchFeed(&m_gotip, b)){
-			uzenet_state |= UN_STATE_WIFI_GOT_IP;
-		}
-	}
-
-	if(staip_next){
-		staip_next = 0;
-		if(b != '0'){
-			uzenet_state |= UN_STATE_WIFI_GOT_IP;
-		}
-	}else{
-		if(PmatchFeed(&m_staip, b)){
-			staip_next = 1;
-		}
-	}
-
-	/* CONNECT latch */
-	if(!(uzenet_state & UN_STATE_SSL_CONNECTED)){
-		if(PmatchFeed(&m_connect, b)){
-			uzenet_state |= UN_STATE_SSL_CONNECTED;
-		}
-	}else{
-		(void)PmatchFeed(&m_connect, b);
-	}
-
-	/*
-		Only treat ERROR/CLOSED as fatal once we have at least one OK (so boot junk can't kill us).
-		This also makes an auto-link CIPSEND rejection visible to the state machine.
-	*/
-	if(uzenet_state & UN_STATE_ESP_OK){
-		if(PmatchFeed(&m_error, b)){
-			if(uzenet_step == UN_STEP_PROBE_SEND)
-				probe_send_rejected = 1u;
-			else{
-				uzenet_error |= UN_ERROR_AT_ERROR;
-				UN_FAIL();
+static void UnBinFeed(u8 b){
+	if(b == 0x7eu){
+		if(unbin.flags == 1u && unbin.len >= 2u){
+			u8 crc = 0u;
+			for(u8 i = 0; i < unbin.len; ++i) crc = un_bin_crc8(crc, unbin.buf[i]);
+			if(!crc){
+				unbin.last_type = unbin.buf[0];
+				unbin.last_len = (u8)(unbin.len - 1u);
 			}
 		}
-
-		if(PmatchFeed(&m_closed, b)){
-			uzenet_error |= UN_ERROR_AT_CLOSED;
-			UN_FAIL();
-		}
-	}else{
-		(void)PmatchFeed(&m_error, b);
-		(void)PmatchFeed(&m_closed, b);
+		unbin.flags = 1u;
+		unbin.len = 0u;
+		return;
 	}
+	if(!(unbin.flags & 1u) || (unbin.flags & 4u)) return;
+	if(unbin.flags & 2u){
+		unbin.flags &= (u8)~2u;
+		if(b != 0x5du && b != 0x5eu){ unbin.flags |= 4u; return; }
+		b ^= 0x20u;
+	}else if(b == 0x7du){
+		unbin.flags |= 2u;
+		return;
+	}
+	if(unbin.len >= sizeof(unbin.buf)){ unbin.flags |= 4u; return; }
+	unbin.buf[unbin.len++] = b;
 }
 
 /* -------------------------------
@@ -310,10 +246,22 @@ static void AtB(u8 b){
 	at_len++;
 }
 
-static void AtP(const char *p){
-	char c;
-	while((c = (char)pgm_read_byte(p++)) != 0)
-		AtB((u8)c);
+static void UnBinPutEsc(u8 b){
+	if(b == 0x7eu || b == 0x7du){ AtB(0x7du); AtB((u8)(b ^ 0x20u)); }
+	else AtB(b);
+}
+
+static void UnBinSend(u8 type, const u8 *payload, u8 plen){
+	u8 crc = un_bin_crc8(0u, type);
+	AtFlush();
+	AtB(0x7eu);
+	UnBinPutEsc(type);
+	for(u8 i = 0; i < plen; ++i){
+		crc = un_bin_crc8(crc, payload[i]);
+		UnBinPutEsc(payload[i]);
+	}
+	UnBinPutEsc(crc);
+	AtB(0x7eu);
 }
 
 
@@ -486,46 +434,6 @@ static s16 RxSeqReadByte(void){
 }
 
 /* -------------------------------
-	+IPD parser (CIPDINFO=0)
-	Accept both current CIPMUX=0: +IPD,<len>:<data>
-	and old/debug CIPMUX=1:     +IPD,<id>,<len>:<data>
-------------------------------- */
-static struct{
-	u8 match;
-	u8 st;          /* 0 find, 1 first number, 2 second length, 3 data */
-	u8 id;
-	u16 first;
-	u16 len;
-	u16 got;
-}ipd;
-
-static void IpdReset(void){
-	ipd.match = 0;
-	ipd.st = 0;
-	ipd.id = 0;
-	ipd.first = 0xFFFFu;
-	ipd.len = 0;
-	ipd.got = 0;
-}
-
-static void IpdMatchByte(u8 b){
-	static const char pat[5] = { '+','I','P','D',',' };
-	if(b == (u8)pat[ipd.match]){
-		ipd.match++;
-		if(ipd.match == 5){
-			ipd.match = 0;
-			ipd.st = 1;
-			ipd.id = 0;
-			ipd.first = 0xFFFFu;
-			ipd.len = 0;
-			ipd.got = 0;
-		}
-	}else{
-		ipd.match = (b == (u8)pat[0]) ? 1 : 0;
-	}
-}
-
-/* -------------------------------
 	UzeSpy tunnel RX parser
 ------------------------------- */
 static struct{
@@ -673,152 +581,25 @@ static void UsRxFeedByte(u8 b){
 	RX parse loop
 ------------------------------- */
 static void ParseRxFifo(u8 max_steps){
-	if(transparent){
-		/* Each protocol byte may touch SPI RAM; never nest FIFO reads. */
-		for(u8 n = 0; n < 64u; ++n){
-			RxSeqBegin();
-			s16 c = RxSeqReadByte();
-			RxSeqEnd();
-			if(c < 0) return;
-			if(uzenet_step == UN_STEP_WAIT_WIFI){
-				if(server_ping_sent && c == 0x38) uzenet_state |= UN_STATE_ESP_OK | UN_STATE_SSL_CONNECTED;
-			}else if(uzenet_step >= UN_STEP_PROBE_SEND) UsRxFeedByte((u8)c);
-		}
-		return;
-	}
-	while(max_steps-- && !(uzenet_state & UN_STATE_ERROR)){
+	(void)max_steps;
+	for(u8 n = 0; n < 64u; ++n){
 		RxSeqBegin();
-		if(!rx_seq_active) return;
-
-		/* non-IPD text */
-		while(ipd.st != 3){
-			s16 c = RxSeqReadByte();
-			if(c < 0){
-				RxSeqEnd();
-				return;
-			}
-			u8 b = (u8)c;
-
-			/* '>' prompt */
-			if((uzenet_state & UN_STATE_TX_WAIT_PROMPT) && b == '>'){
-				uzenet_state &= (u16)~UN_STATE_TX_WAIT_PROMPT;
-				uzenet_state |= UN_STATE_TX_SEND_PAYLOAD;
-			}
-
-			FeedTextMatchers(b);
-
-			/* +IPD scanning */
-			if(ipd.st == 0){
-				IpdMatchByte(b);
-				continue;
-			}
-
-			if(ipd.st == 1){
-				if(b >= '0' && b <= '9'){
-					u16 d = (u16)(b - '0');
-					if(ipd.first == 0xFFFFu) ipd.first = d;
-					else ipd.first = (u16)(ipd.first * 10u + d);
-					continue;
-				}
-				if(b == ',' && ipd.first != 0xFFFFu && ipd.first <= 9u){
-					ipd.id = (u8)ipd.first;
-					ipd.len = 0xFFFFu;
-					ipd.st = 2;
-					continue;
-				}
-				if(b == ':' && ipd.first != 0xFFFFu){
-					ipd.id = 0u;
-					ipd.len = ipd.first;
-					ipd.st = 3;
-					ipd.got = 0u;
-					break;
-				}
-				IpdReset();
-				break;
-			}
-
-			if(ipd.st == 2){
-				if(b >= '0' && b <= '9'){
-					u16 d = (u16)(b - '0');
-					if(ipd.len == 0xFFFFu) ipd.len = d;
-					else ipd.len = (u16)(ipd.len * 10u + d);
-					continue;
-				}
-				if(b == ':' && ipd.len != 0xFFFFu){
-					ipd.st = 3;
-					ipd.got = 0u;
-					break;
-				}
-				IpdReset();
-				break;
-			}
-		}
-
-		if(ipd.st != 3){
-			RxSeqEnd();
-			continue;
-		}
-
-		/* IPD payload */
-		while(ipd.got < ipd.len && !(uzenet_state & UN_STATE_ERROR)){
-			s16 c = RxSeqReadByte();
-			if(c < 0){
-				RxSeqEnd();
-				return;
-			}
-			u8 b = (u8)c;
-			ipd.got++;
-
-			if(ipd.id == 0u){
-				/* UsRxFeedByte() writes/copies through SPI RAM and tunnel callbacks
-				 * may do the same.  Close the FIFO sequential read first: the
-				 * SPI-RAM random access functions toggle CS and cannot be nested
-				 * inside SpiRamSeqReadStart()/End(). */
-				RxSeqEnd();
-				UsRxFeedByte(b);
-				if(ipd.got < ipd.len) RxSeqBegin();
-			}
-		}
-
-		if(ipd.got >= ipd.len)
-			IpdReset();
-
+		s16 c = RxSeqReadByte();
 		RxSeqEnd();
+		if(c < 0) return;
+		if(!transparent){
+			UnBinFeed((u8)c);
+		}else if(uzenet_step == UN_STEP_WAIT_WIFI){
+			if(server_ping_sent && c == 0x38) uzenet_state |= UN_STATE_ESP_OK | UN_STATE_SSL_CONNECTED;
+		}else if(uzenet_step >= UN_STEP_PROBE_SEND){
+			UsRxFeedByte((u8)c);
+		}
 	}
 }
 
 /* -------------------------------
-	AT build helpers
+	Transparent payload TX helpers
 ------------------------------- */
-static void AtU16Dec(u16 v){
-	u8 buf[5];
-	u8 n = 0;
-
-	if(v == 0){
-		AtB('0');
-		return;
-	}
-
-	while(v && n < 5){
-		buf[n++] = (u8)('0' + (u8)(v % 10));
-		v = (u16)(v / 10);
-	}
-	while(n--)
-		AtB(buf[n]);
-}
-
-static void BuildAt_ATPing(void){
-	if(TxBusy()) return;
-	AtFlush();
-	AtP(PSTR("AT\r\n"));
-}
-
-static void BuildAt_Set115200(void){
-	if(TxBusy()) return;
-	AtFlush();
-	AtP(PSTR("AT+UART_CUR=115200,8,1,0,0\r\n"));
-}
-
 static void BuildProbePayload(void){
 	PayFlush();
 
@@ -835,22 +616,10 @@ static void BuildProbePayload(void){
 }
 
 static void BuildAt_CipSend_SSL_Dyn(u16 total){
+	(void)total;
 	if(TxBusy()) return;
-	if(transparent){
-		pay_sent = 0;
-		uzenet_state |= UN_STATE_TX_SEND_PAYLOAD;
-		return;
-	}
-
-	AtFlush();
-
-	AtP(PSTR("AT+CIPSEND="));
-	AtU16Dec(total);
-	AtP(PSTR("\r\n"));
-
-	uzenet_state |= UN_STATE_TX_WAIT_PROMPT;
 	pay_sent = 0;
-	uzenet_state &= (u16)~UN_STATE_TX_SEND_PAYLOAD;
+	uzenet_state |= UN_STATE_TX_SEND_PAYLOAD;
 }
 
 static void BuildAt_CipSend_Probe(void){
@@ -1009,9 +778,9 @@ void Uzenet_Init(void){
 	rx_head = rx_tail = 0;
 	rx_seq_active = 0;
 
-	IpdReset();
+	UnBinReset();
 	UsRxReset();
-	MatchersReset();
+	UnPa7Drive(0u);
 
 	AtFlush();
 	PayFlush();
@@ -1024,18 +793,17 @@ void Uzenet_Init(void){
 
 	step_timer = 0;
 	baud_phase = 0;
-	probe_send_rejected = 0u;
 }
 
 void Uzenet_Retry(void){
 	TxAbort();
+	UnPa7Drive(0u);
 	EspDisable();
 	uzenet_error = 0;
 	uzenet_state &= (u16)~UN_STATE_ERROR;
 	uzenet_step = UN_STEP_RESET;
 	step_timer = 0;
 	baud_phase = 0;
-	probe_send_rejected = 0u;
 }
 
 void Uzenet_Update(void){
@@ -1047,6 +815,7 @@ void Uzenet_Update(void){
 
 	if(uzenet_state & UN_STATE_ERROR){
 		TxAbort();
+		UnPa7Drive(0u);
 		EspDisable();
 		uzenet_step = UN_STEP_IDLE_DISABLED;
 		return;
@@ -1058,6 +827,7 @@ void Uzenet_Update(void){
 			server_ping_sent = 0u;
 			transparent = 1u;
 			TxAbort();
+			UnPa7Drive(0u);
 			EspDisable();
 			/* Any prior session may have raised only the live UART to 115200.
 			 * Resetting the ESP restores its persistent 9600 default, so realign the
@@ -1067,9 +837,8 @@ void Uzenet_Update(void){
 			InitUartTxBuffer();
 
 			rx_head = rx_tail = 0;
-			IpdReset();
+			UnBinReset();
 			UsRxReset();
-			MatchersReset();
 
 			uzenet_state &= (u16)~(UN_STATE_HAVE_RSVP | UN_STATE_RSVP_DONE |
 				UN_STATE_HAVE_TOKEN | UN_STATE_MATCH_STARTED);
@@ -1079,18 +848,17 @@ void Uzenet_Update(void){
 
 			step_timer = 0;
 			baud_phase = 0;
-			probe_send_rejected = 0u;
 			uzenet_step = UN_STEP_START;
 		break;
 
 		case UN_STEP_START:
 			TxAbort();
+			UnPa7Drive(0u);
 			EspEnable();
 
 			rx_head = rx_tail = 0;
-			IpdReset();
+			UnBinReset();
 			UsRxReset();
-			MatchersReset();
 
 			uzenet_state &= (u16)~(UN_STATE_HAVE_RSVP | UN_STATE_RSVP_DONE |
 				UN_STATE_HAVE_TOKEN | UN_STATE_MATCH_STARTED);
@@ -1100,23 +868,26 @@ void Uzenet_Update(void){
 
 			step_timer = 0;
 			baud_phase = 0;
-			probe_send_rejected = 0u;
 			uzenet_step = UN_STEP_WAIT_WIFI;
 		break;
 
 		case UN_STEP_WAIT_WIFI:
 			/* Prove the saved transparent server connection at its boot baud.
-			 * UNTool owns the preferred server, certificate and persistent UART. */
+			 * Pulse PA7 for 200 ms periodically to start a deferred saved link. */
 			if(!(uzenet_state & UN_STATE_ESP_OK)){
+				u8 lp = (u8)(step_timer % 90u);
+				UnPa7Drive(step_timer >= UN_BOOT_QUIET_FRAMES && lp >= 30u && lp < 42u);
 				if(step_timer >= UN_BOOT_QUIET_FRAMES &&
 				   ((step_timer - UN_BOOT_QUIET_FRAMES) % UN_AT_PING_INTERVAL) == 0 && !TxBusy()){
 					AtFlush(); AtB(0x37); server_ping_sent = 1u;
 				}
 				if(step_timer >= UN_WAIT_SSL_TIMEOUT){
+					UnPa7Drive(0u);
 					uzenet_error |= UN_ERROR_SSL_TIMEOUT; UN_FAIL();
 				}else step_timer++;
 				break;
 			}
+			UnPa7Drive(0u);
 			if(TxBusy()) break;
 			BuildProbePayload();
 			BuildAt_CipSend_Probe();
@@ -1125,15 +896,6 @@ void Uzenet_Update(void){
 		break;
 
 		case UN_STEP_PROBE_SEND:
-			if(probe_send_rejected){
-				probe_send_rejected = 0u;
-				TxAbort();
-				BuildProbePayload();
-				BuildAt_CipSend_Probe();
-			}
-			/* CONNECT may have been emitted before the AVR started.  The CIPSEND
-			 * prompt is the authoritative proof that the auto-opened SSL link is
-			 * ready.  A rejected send is retried without host/TLS recovery logic. */
 			if(uzenet_state & UN_STATE_RSVP_DONE){
 				step_timer = 0;
 				uzenet_step = UN_STEP_PROBE_WAIT;
@@ -1155,6 +917,9 @@ void Uzenet_Update(void){
 			if(uzenet_state & UN_STATE_RSVP_DONE){
 				/* RSVP zero means connected without a reserved game, valid for UzeSpy. */
 				if(TxBusy()) break;
+				UnPa7Drive(0u);
+				transparent = 0u;
+				UnBinReset();
 				baud_phase = 1u;
 				step_timer = 0u;
 				uzenet_step = UN_STEP_BAUD_SWITCH;
@@ -1164,47 +929,79 @@ void Uzenet_Update(void){
 		break;
 
 		case UN_STEP_BAUD_SWITCH:
+			/* Binary PA7 session: UN_SET_BAUD (0x09) + UN_EXIT (0x03, 0x01) passthrough. */
 			if(baud_phase == 1u){
-				/* A full second of UART silence before and after the escape. */
-				if(step_timer++ < 80u || TxBusy()) break;
-				AtFlush(); AtP(PSTR("+++"));
-				transparent = 0u;
+				if(!UnPa7High()){ step_timer = 0u; break; }
+				if(++step_timer < 7u || TxBusy()) break;
+				UnPa7Drive(1u);
 				baud_phase = 2u; step_timer = 0u;
 				break;
 			}
 			if(baud_phase == 2u){
-				if(step_timer++ < 80u || TxBusy()) break;
-				BuildAt_Set115200();
+				if(++step_timer < 2u) break;
+				UnPa7Drive(0u);
 				baud_phase = 3u; step_timer = 0u;
 				break;
 			}
 			if(baud_phase == 3u){
-				if(step_timer++ < 4u) break;
-				TxAbort(); RxSeqEnd(); rx_head = rx_tail = 0;
-				IpdReset(); MatchersReset();
-				UartSet115200();
-				uzenet_state &= (u16)~UN_STATE_ESP_OK;
-				baud_phase = 4u; step_timer = 0u;
-				BuildAt_ATPing();
+				if(!UnPa7High()){ baud_phase = 4u; step_timer = 0u; break; }
+				if(++step_timer >= 120u){ uzenet_error |= UN_ERROR_NO_ESP; UN_FAIL(); }
 				break;
 			}
 			if(baud_phase == 4u){
-				if(!(uzenet_state & UN_STATE_ESP_OK)){
-					if((step_timer % 20u) == 0u) BuildAt_ATPing();
-					if(step_timer++ >= 90u){ uzenet_error |= UN_ERROR_NO_ESP; UN_FAIL(); }
+				if(UnPa7High()){
+					RxSeqEnd(); rx_head = rx_tail = 0;
+					UnBinReset();
+					UnPa7Drive(1u); /* AVR READY for UN_ENTERED */
+					baud_phase = 5u; step_timer = 0u;
 					break;
 				}
-				if(TxBusy()) break;
-				AtFlush(); PayFlush();
-				AtP(PSTR("AT+CIPSEND\r\n"));
-				uzenet_state |= UN_STATE_TX_WAIT_PROMPT;
-				baud_phase = 5u; step_timer = 0u;
+				if(++step_timer >= 30u){ uzenet_error |= UN_ERROR_NO_ESP; UN_FAIL(); }
 				break;
 			}
-			if(uzenet_state & UN_STATE_TX_WAIT_PROMPT){
-				if(step_timer++ >= 90u){ uzenet_error |= UN_ERROR_SSL_TIMEOUT; UN_FAIL(); }
+			if(baud_phase == 5u){
+				if(unbin.last_type == 0x80u && unbin.last_len == 11u){
+					static const u8 p[4] = { 0x00u, 0xc2u, 0x01u, 0x00u }; /* 115200 LE */
+					unbin.last_type = 0u;
+					UnBinSend(0x09u, p, 4u);
+					baud_phase = 6u; step_timer = 0u;
+					break;
+				}
+				if(++step_timer >= 120u){ UnPa7Drive(0u); uzenet_error |= UN_ERROR_NO_ESP; UN_FAIL(); }
 				break;
 			}
+			if(baud_phase == 6u){
+				if(unbin.last_type == 0x89u && unbin.last_len == 6u){
+					unbin.last_type = 0u;
+					baud_phase = 7u; step_timer = 0u;
+					break;
+				}
+				if(unbin.last_type == 0x7fu || ++step_timer >= 120u){
+					UnPa7Drive(0u); uzenet_error |= UN_ERROR_NO_ESP; UN_FAIL();
+				}
+				break;
+			}
+			if(baud_phase == 7u){
+				if(++step_timer < 3u) break;
+				TxAbort(); RxSeqEnd(); rx_head = rx_tail = 0;
+				UnBinReset();
+				UartSet115200();
+				{ u8 mode = 1u; UnBinSend(0x03u, &mode, 1u); }
+				baud_phase = 8u; step_timer = 0u;
+				break;
+			}
+			if(baud_phase == 8u){
+				if(unbin.last_type == 0x83u && unbin.last_len == 1u){
+					unbin.last_type = 0u;
+					baud_phase = 9u; step_timer = 0u;
+					break;
+				}
+				if(++step_timer >= 120u){ UnPa7Drive(0u); uzenet_error |= UN_ERROR_SSL_TIMEOUT; UN_FAIL(); }
+				break;
+			}
+			/* Hold PA7 low for 1 frame so ESP completes un_exit_locked(). */
+			UnPa7Drive(0u);
+			RxSeqEnd(); rx_head = rx_tail = 0;
 			transparent = 1u;
 			last_server_frame = GetVsyncCounter();
 			step_timer = last_server_frame;

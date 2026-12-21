@@ -7,17 +7,14 @@ typedef struct {
     uint16_t since, limit, ping, started;
     uint32_t baud;
     uint8_t state, operation, next, length, position, retry, result;
-    uint8_t ok, error, fail, received;
+    uint8_t rx_flags, rx_len, received, exit_result;
     uint8_t failed_state, rejected, rx_count;
-    uint8_t verify_retry, rx_tail_pos, rx_tail_count, rx_tail[16];
-    /* Resume diagnosis: STATUS digit and +CIPMODE digit, 0 = not yet asked,
-     * '?' = asked without a usable answer. */
+    uint8_t rx_tail_pos, rx_tail_count, rx_tail[16];
+    /* Resume diagnosis from UN_LINK_CTRL (0x0B): '2' = Wi-Fi OK / '5' = no IP,
+     * '1' = saved link present / '0' = not configured. */
     uint8_t link_status, link_mode;
-#if defined(RADIO_SSL_ENDPOINT_PROBE) && RADIO_SSL_ENDPOINT_PROBE
-    uint8_t bytes[48];
-#else
-    uint8_t bytes[34];
-#endif
+    uint8_t rx_buf[16];
+    uint8_t bytes[24];
 } radio_boot_task_t;
 
 enum { RADIO_BOOT_LINK, RADIO_BOOT_IDENTIFY, RADIO_BOOT_RESUME, RADIO_BOOT_BAUD };

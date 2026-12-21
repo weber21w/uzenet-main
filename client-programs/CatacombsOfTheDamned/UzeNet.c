@@ -19,9 +19,8 @@
 #endif
 
 enum {
-    CNET_OFF, CNET_RESET, CNET_BOOT, CNET_ESCAPE, CNET_ESCAPE_DRAIN, CNET_ESCAPE_WAIT,
-    CNET_AT, CNET_AT_OK, CNET_BAUD, CNET_BAUD_DRAIN, CNET_FAST_AT, CNET_FAST_OK,
-    CNET_RESUME, CNET_PROMPT, CNET_ENTER, CNET_POLICY, CNET_START, CNET_MATCH,
+    CNET_OFF, CNET_RESET, CNET_BOOT, CNET_ENTER, CNET_BAUD_WAIT, CNET_BAUD_SETTLE,
+    CNET_POLICY, CNET_START, CNET_MATCH,
     CNET_NAME, CNET_NAME_WAIT, CNET_ROOM, CNET_DELAY, CNET_DELAY_WAIT,
     CNET_BARRIER, CNET_BARRIER_WAIT, CNET_PLAY, CNET_INPUT, CNET_RUN,
     CNET_JOIN_SEND, CNET_JOIN_WAIT, CNET_JOIN_HOLD, CNET_ERROR
@@ -66,9 +65,6 @@ static void UzeNet_Uart(uint16_t divider){
     InitUartRxBuffer(); InitUartTxBuffer();
     UCSR0B = _BV(RXEN0) | _BV(TXEN0);
 }
-static bool UzeNet_TxIdle(void){
-    return IsUartTxBufferEmpty() && (UCSR0A & _BV(TXC0));
-}
 static void UzeNet_State(uint8_t state){
     net.state = state; net.since = UzeNet_Now();
     net.position = net.matched = net.ready = 0;
@@ -85,72 +81,28 @@ void UzeNet_Stop(void){
 }
 void UzeNet_Start(void){
     UzeNet_Stop();
-    if(um_session_reusable){UzeNet_Uart(61);um_reconnect(&net.serial,UzeNet_Now(),7,2);UzeNet_State(CNET_ENTER);return;}
+    if(um_session_reusable){UzeNet_Uart(61);um_reconnect(&net.serial,UzeNet_Now(),7,2);UzeNet_State(CNET_START);return;}
     UzeNet_Uart(372); // Saved boot rate: 9600, 8N1.
     UzeNet_State(CNET_RESET);
 }
 
-// Temporary UART_CUR only. Saved Wi-Fi, TLS, hostname and boot baud remain
-// owned by provisioning. Mode 23's half-duplex mixer uses 57600 baud.
+// Binary PA7 entry after ESP reset; in-session UN_SET_BAUD switches to 57600
+// without touching saved Wi-Fi, TLS, hostname, or persistent boot baud.
 static void UzeNet_Bootstrap(uint16_t now){
-    const char *text = NULL;
     uint16_t age = now - net.since;
-    if(age > 5000U){ UzeNet_Fail(UZENET_ERROR_NO_ESP); return; }
-    uint8_t budget = 32;
-    while(budget-- && UartUnreadCount()){
-        int16_t b = UartReadChar();
-        if(b < 0) break;
-        if(net.state == CNET_PROMPT && b == '>') net.ready = 1;
-        if(net.state == CNET_AT_OK || net.state == CNET_FAST_OK){
-            uint8_t expected = pgm_read_byte(PSTR("\r\nOK\r\n") + net.matched);
-            net.matched = b == expected ? net.matched + 1 : (b == '\r' ? 1 : 0);
-            if(net.matched == 6){ net.ready = 1; net.matched = 0; }
-        }
-    }
-    switch(net.state){
-    case CNET_RESET:
+    if(net.state == CNET_RESET){
         if(age < 34) return;
         PORTA |= _BV(PA6);
         DDRD &= (uint8_t)~_BV(PD3); // ESP-side reset pull-up.
         UzeNet_State(CNET_BOOT); return;
-    case CNET_BOOT:
-        if(age < 2000) return;
-        UzeNet_State(CNET_ESCAPE); return;
-    case CNET_ESCAPE: text = PSTR("+++"); break;
-    case CNET_ESCAPE_DRAIN:
-        if(UzeNet_TxIdle()) UzeNet_State(CNET_ESCAPE_WAIT);
-        return;
-    case CNET_ESCAPE_WAIT:
-        if(age >= 1105) UzeNet_State(CNET_AT);
-        return;
-    case CNET_AT: case CNET_FAST_AT: text = PSTR("AT\r\n"); break;
-    case CNET_AT_OK:
-        if(net.ready) UzeNet_State(CNET_BAUD);
-        return;
-    case CNET_BAUD: text = PSTR("AT+UART_CUR=57600,8,1,0,0\r\n"); break;
-    case CNET_BAUD_DRAIN:
-        if(!UzeNet_TxIdle()) return;
-        if(!net.ready){ net.ready = 1; net.sent = now; }
-        if((uint16_t)(now - net.sent) < 102) return;
-        UzeNet_Uart(61); UzeNet_State(CNET_FAST_AT); return;
-    case CNET_FAST_OK:
-        if(net.ready) UzeNet_State(CNET_RESUME);
-        return;
-    case CNET_RESUME: text = PSTR("AT+CIPSEND\r\n"); break;
-    case CNET_PROMPT:
-        if(!net.ready || !UzeNet_TxIdle()) return;
+    }
+    if(net.state == CNET_BOOT){
+        if(age < 1500) return;
         InitUartRxBuffer();
         // Six-byte firmware batch + one trailing byte + hardware reserve.
         um_start(&net.serial, now, 7, 2);
-        UzeNet_State(CNET_ENTER); return;
-    default: return;
+        UzeNet_State(CNET_ENTER);
     }
-    uint8_t b;
-    while((b = pgm_read_byte(text + net.position)) != 0){
-        if(!um_write(b)) return;
-        net.position++;
-    }
-    UzeNet_State(net.state + 1);
 }
 static bool UzeNet_Request(uint8_t op, uint8_t count, uint8_t state){
     if(net.serial.pending || net.serial.length) return false;
@@ -161,6 +113,12 @@ static bool UzeNet_Request(uint8_t op, uint8_t count, uint8_t state){
 }
 static void UzeNet_Accept(uint8_t length){
     const uint8_t *v = net.serial.rx.data;
+    if(net.state == CNET_BAUD_WAIT){
+        if(v[0] == UN_SET_BAUD_REPLY && length == 6){
+            um_flow(&net.serial, 0); UzeNet_State(CNET_BAUD_SETTLE); return;
+        }
+        UzeNet_Fail(UZENET_ERROR_NO_ESP); return;
+    }
     if(v[0] == UM_REPLY && net.state == CNET_INPUT && length == 4 &&
        v[2] == UM_JOINING && v[3] == (net.slot ? 2 : 1)){
         // The ESP discarded the old input timeline at this frozen boundary.
@@ -238,6 +196,11 @@ void UzeNet_Pump(void){
     uint16_t now = UzeNet_Now();
     if(net.state == CNET_OFF || net.state == CNET_ERROR) return;
     if(net.state < CNET_ENTER){ UzeNet_Bootstrap(now); return; }
+    if(net.state == CNET_BAUD_SETTLE){
+        um_flow(&net.serial, 0);
+        if((uint16_t)(now - net.since) >= 34U){ UzeNet_Uart(61); UzeNet_State(CNET_START); }
+        return;
+    }
     // No CREDIT/push traffic: one bounded reply plus a cached retry fits the
     // 64-byte kernel ring. Stop further RX via PA7 while a RUN is held.
     um_flow(&net.serial, net.state == CNET_RUN ? 0 : (63U - UartUnreadCount()));
@@ -251,7 +214,7 @@ void UzeNet_Pump(void){
         if(n) UzeNet_Accept(n);
         if(net.state == CNET_ERROR) return;
     }
-    um_flow(&net.serial, net.state == CNET_RUN ? 0 : (63U - UartUnreadCount()));
+    um_flow(&net.serial, (net.state == CNET_RUN || net.state == CNET_BAUD_SETTLE) ? 0 : (63U - UartUnreadCount()));
     if(net.serial.pending){
         uint16_t limit = (net.state == CNET_MATCH || net.state == CNET_BARRIER_WAIT ||
             (net.ready & CNET_JOINING)) ? 60000U : 5000U;
@@ -261,7 +224,12 @@ void UzeNet_Pump(void){
         return;
     }
     if(net.serial.length || net.serial.phase != UM_READY) return;
-    if(net.state == CNET_ENTER) net.state = CNET_START;
+    if(net.state == CNET_ENTER){
+        if(um_set_baud(&net.serial, net.request, 57600UL)){
+            net.sent = net.serial.since = now; UzeNet_State(CNET_BAUD_WAIT);
+        }
+        return;
+    }
     if(net.state == CNET_START){
         memcpy_P(net.request + 3, PSTR("CATACMB1"), 8);
         uint32_t compat = CATACOMBS_NET_COMPAT;

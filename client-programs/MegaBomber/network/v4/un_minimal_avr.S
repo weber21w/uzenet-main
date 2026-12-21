@@ -1,11 +1,3 @@
-/* Resident links split handshake/CRC from the overlay UART pump. */
-#ifdef MB_RESIDENT_PROTOTYPE
-#define UM_FAR_JMP jmp
-#define UM_FAR_CALL call
-#else
-#define UM_FAR_JMP rjmp
-#define UM_FAR_CALL rcall
-#endif
 /* UART v4 transport for classic AVR with PA7 wired to ESP GPIO0.
  * Same state/API as un_minimal.c; compile exactly one implementation.
  * PA7 is always open drain. No interrupt masking, polling waits or extra
@@ -13,6 +5,18 @@
  * r1 remains zero; the only call into C preserves all live call-saved regs.
  * Layout is checked by un_minimal.h for every AVR C translation unit. */
 #include <avr/io.h>
+#ifndef UN_MINIMAL_STREAM_EXTENSIONS
+#define UN_MINIMAL_STREAM_EXTENSIONS 0
+#endif
+#ifndef UN_MINIMAL_BRANCH_GUARDS
+#define UN_MINIMAL_BRANCH_GUARDS 0
+#endif
+#if UN_MINIMAL_STREAM_EXTENSIONS || UN_MINIMAL_BRANCH_GUARDS
+#define UM_RETRY_ZERO .Lretry_zero
+#else
+#define UM_RETRY_ZERO .Lrequest_zero
+#endif
+#define UM_REPLY_ZERO .Lreply_zero
 #define COUNT 26
 #define FLAGS 27
 #define TX 28
@@ -98,7 +102,7 @@ um_flow:
     sbi _SFR_IO_ADDR(DDRA),7
     ret
 2:  std Z+READY,r1
-    UM_FAR_JMP .Lrelease
+    rjmp .Lrelease
 .size um_flow,.-um_flow
 
 /* Internal CRC: r24 accumulator, r22 byte; clobbers only r20/r21.
@@ -154,7 +158,7 @@ um_request:
     std Z+POS,r1
     ldi r18,1
     std Z+PENDING,r18
-    UM_FAR_CALL .Lcrc_span
+    rcall .Lcrc_span
     st X,r24
 .Lrequest_success:
     ldi r24,1
@@ -194,7 +198,7 @@ um_snapshot:
     std Z+LENGTH,r19
     dec r19
     std Z+POS,r1
-    UM_FAR_CALL .Lcrc_span
+    rcall .Lcrc_span
     st X,r24
     ldi r24,1
     ret
@@ -202,6 +206,41 @@ um_snapshot:
     clr r24
     ret
 .size um_snapshot,.-um_snapshot
+
+.section .text.um_datagram,"ax",@progbits
+.global um_datagram
+.type um_datagram,@function
+um_datagram:
+    movw r30,r24
+    ldd r24,Z+PHASE
+    cpi r24,6
+    brne .Ldatagram_zero
+    ldd r24,Z+PENDING
+    ldd r25,Z+LENGTH
+    or r24,r25
+    brne .Ldatagram_zero
+    cpi r20,25
+    brsh .Ldatagram_zero
+    movw r26,r22
+    ld r24,X
+    subi r24,0x32
+    cpi r24,2
+    brsh .Ldatagram_zero
+    std Z+TX,r22
+    std Z+TX+1,r23
+    mov r19,r20
+    subi r19,-2
+    std Z+LENGTH,r19
+    dec r19
+    std Z+POS,r1
+    rcall .Lcrc_span
+    st X,r24
+    ldi r24,1
+    ret
+.Ldatagram_zero:
+    clr r24
+    ret
+.size um_datagram,.-um_datagram
 
 .section .text.um_cancel,"ax",@progbits
 .global um_cancel
@@ -232,6 +271,44 @@ um_cancel:
     ret
 .size um_cancel,.-um_cancel
 
+.section .text.um_set_baud,"ax",@progbits
+.global um_set_baud
+.type um_set_baud,@function
+/* s=r24:r25, body=r22:r23, baud=r18:r19:r20:r21. */
+um_set_baud:
+    movw r30,r24
+    ldd r24,Z+PHASE
+    cpi r24,6
+    brne .Lset_baud_zero
+    ldd r24,Z+PENDING
+    ldd r25,Z+LENGTH
+    or r24,r25
+    brne .Lset_baud_zero
+    std Z+TX,r22
+    std Z+TX+1,r23
+    movw r26,r22
+    ldi r24,9
+    st X+,r24
+    st X+,r18
+    st X+,r19
+    st X+,r20
+    st X,r21
+    movw r26,r22
+    ldi r19,5
+    rcall .Lcrc_span
+    st X,r24
+    ldi r24,6
+    std Z+LENGTH,r24
+    ldi r24,3
+    std Z+PENDING,r24
+    std Z+POS,r1
+    ldi r24,1
+    ret
+.Lset_baud_zero:
+    clr r24
+    ret
+.size um_set_baud,.-um_set_baud
+
 .section .text.um_retry,"ax",@progbits
 .global um_retry
 .type um_retry,@function
@@ -239,18 +316,23 @@ um_retry:
     movw r30,r24
     ldd r18,Z+PHASE
     cpi r18,6
-    brne .Lrequest_zero
+    brne UM_RETRY_ZERO
     ldd r18,Z+PENDING
     tst r18
-    breq .Lrequest_zero
+    breq UM_RETRY_ZERO
     ldd r18,Z+LENGTH
     tst r18
-    brne .Lrequest_zero
+    brne UM_RETRY_ZERO
     ldd r18,Z+POS
     dec r18
     std Z+LENGTH,r18
     std Z+POS,r1
     rjmp .Lrequest_success
+#if UN_MINIMAL_STREAM_EXTENSIONS || UN_MINIMAL_BRANCH_GUARDS
+.Lretry_zero:
+    clr r24
+    ret
+#endif
 .size um_retry,.-um_retry
 
 .section .text.um_poll,"ax",@progbits
@@ -273,7 +355,7 @@ um_poll:
     subi r24,lo8(2000)
     sbci r25,hi8(2000)
     brlo 1f
-    UM_FAR_JMP .Lfault
+    rjmp .Lfault
 1:  cpi r18,3
     brlo .Ltimed
     breq .Lack_low
@@ -318,8 +400,8 @@ um_poll:
     brsh 1f
     ldi r18,3
     std Z+PHASE,r18
-    UM_FAR_JMP .Lrelease
-1:  UM_FAR_JMP .Lfault
+    rjmp .Lrelease
+1:  rjmp .Lfault
 
 .Ltransmit:
     push r16
@@ -448,13 +530,15 @@ um_byte:
     brlo .Lrx_zero
     movw r26,r30
     mov r19,r18
-    UM_FAR_CALL .Lcrc_span
+    rcall .Lcrc_span
     tst r24
     brne .Lrx_zero
     dec r18                 /* length excluding CRC */
     ld r19,Z
     cpi r19,0x80
-    breq .Lentered
+    brne .Lnot_entered
+    rjmp .Lentered
+.Lnot_entered:
     ldd r24,Z+PHASE
     cpi r24,6
     brne .Lrx_zero
@@ -474,6 +558,26 @@ um_byte:
     std Z+TAG,r1
     rjmp .Lrx_result
 .Lnot_cancel_reply:
+#if UN_MINIMAL_STREAM_EXTENSIONS
+    cpi r19,0xb3
+    brne .Lnot_input_event
+    cpi r18,3
+    breq .Lrx_result
+    cpi r18,11
+    brsh .Lrx_result
+    rjmp .Lrx_zero
+.Lnot_input_event:
+    cpi r19,0xb4
+    brne .Lnot_timed_event
+    cpi r18,3
+    breq .Lrx_result
+    cpi r18,4
+    breq .Lrx_result
+    cpi r18,20
+    breq .Lrx_result
+    rjmp .Lrx_zero
+.Lnot_timed_event:
+#endif
     cpi r19,0xb0
     brne 2f
     cpi r18,5
@@ -484,26 +588,71 @@ um_byte:
     breq .Lrx_result
     cpi r18,4
     breq .Lrx_result
+    cpi r18,17
+    breq .Lrx_result
     cpi r18,14
     breq .Lrx_result
     cpi r18,25
     breq .Lrx_result
     rjmp .Lrx_zero
 3:  cpi r19,0xb1
-    brne .Lrx_zero
+    brne .Lcheck_baud
     cpi r18,3
-    brlo .Lrx_zero
+    brlo UM_REPLY_ZERO
     ldd r24,Z+PENDING
     cpi r24,1
-    brne .Lrx_zero
+    brne UM_REPLY_ZERO
     ldd r24,Z+TAG
     ldd r19,Z+1
     cp r24,r19
-    brne .Lrx_zero
+    brne UM_REPLY_ZERO
     std Z+PENDING,r1
 .Lrx_result:
     mov r24,r18
     ret
+.Lreply_zero:
+    rjmp .Lrx_zero
+.Lcheck_baud:
+    cpi r19,0x89
+    brne .Lcheck_baud_err
+    cpi r18,6
+    brne .Lreply_zero
+    ldd r24,Z+PENDING
+    cpi r24,3
+    brne .Lreply_zero
+    ldd r24,Z+5
+    subi r24,1
+    cpi r24,54
+    brsh .Lbaud_fault
+    subi r24,-2
+    ldd r19,Z+TAIL
+    ldd r25,Z+RESERVE
+    sub r25,r19
+    add r25,r24
+    brcs .Lbaud_fault
+    cpi r25,254
+    brsh .Lbaud_fault
+    cp r19,r24
+    brsh 1f
+    std Z+TAIL,r24
+    std Z+RESERVE,r25
+1:  std Z+PENDING,r1
+    rjmp .Lrx_result
+.Lbaud_fault:
+    rjmp .Lfault
+.Lcheck_baud_err:
+    cpi r19,127
+    brne .Lreply_zero
+    cpi r18,3
+    brne .Lreply_zero
+    ldd r24,Z+PENDING
+    cpi r24,3
+    brne .Lreply_zero
+    ldd r24,Z+1
+    cpi r24,9
+    brne .Lreply_zero
+    std Z+PENDING,r1
+    rjmp .Lrx_result
 .Lentered:
     ldd r24,Z+PHASE
     cpi r24,5
@@ -544,5 +693,5 @@ um_byte:
     std Z+PHASE,r24
     rjmp .Lrx_zero
 .Lentry_fault:
-    UM_FAR_JMP .Lfault
+    rjmp .Lfault
 .size um_byte,.-um_byte
