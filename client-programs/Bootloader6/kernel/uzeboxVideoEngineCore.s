@@ -51,7 +51,7 @@
 	nop
 .endif
 .elseif ((\clocks) % 768) == 8
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 	rcall joypad_wait_ret
 	nop
 #else
@@ -60,7 +60,7 @@
 	rjmp  .
 #endif
 .elseif ((\clocks) % 768) == 7
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 	rcall joypad_wait_ret ; RCALL + the shared RET is exactly seven cycles
 #else
 	lpm   \reg,    Z
@@ -87,7 +87,7 @@
 
 
 
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 ; Reuse the controller's DEC/BRNE/RET loop for constant waits. This is
 ; smaller for these call sites while retaining their exact cycle counts.
 .macro WAIT_ZL clocks
@@ -95,6 +95,8 @@
 	rcall joypad_wait_loop
 	WAIT ZL, ((\clocks) - 7) % 3
 .endm
+#endif
+#ifdef FAST_RX
 ; Reuse the bar's exact-delay routine for sync waits. LDI + RCALL + RET
 ; overhead is 14 cycles; each logical step adds ten cycles. The routine
 ; polls UART every five steps. VSYNC saves r18 once around all its waits.
@@ -122,6 +124,9 @@
 .global ClearRAM
 .global ReadJoypad
 .global ReadJoypadExt
+#ifdef THIN_CLIENT
+.global ReadJoypad32
+#endif
 .global ReadEeprom_Head
 .global ReadEeprom
 .global WaitUs
@@ -154,7 +159,7 @@
 	; build-time constants; FAST_RX keeps its line counter in GPIOR2.
 	; 0x10FF contains the sound sample. VSYNC uses GPIOR0 bit 6.
 
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 .equ	sync_pulse, _SFR_MEM_ADDR(GPIOR2)
 #else
 .equ	sync_pulse, RAM_RESERVED + 0 ; Scanline counter
@@ -167,6 +172,7 @@
 .equ	first_render_line_tmp,  RAM_RESERVED + 4
 .equ	render_lines_count_tmp, RAM_RESERVED + 5
 
+#ifndef THIN_CLIENT
 	; Last read results of joypads
 
 	joypad1_status_lo:        .space 2
@@ -178,6 +184,7 @@
 
 #if TRUE_RANDOM_GEN == 1
 	random_value:             .space 2
+#endif
 #endif
 
 .section .text
@@ -241,7 +248,7 @@ TIMER1_COMPA_vect:
 	; here (to discard the rise interrupt request).
 
 	in    ZL,      _SFR_IO_ADDR(SREG)
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 	push  ZL
 	nop                    ; Preserve the falling sync edge before saving ZH
 	cbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
@@ -258,7 +265,7 @@ TIMER1_COMPA_vect:
 	; Normal 136 cycle wide pulses: count them, call video mode where
 	; appropriate, transition to vsync on the end running vsync tasks.
 
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 	; update_sound returned the decremented counter and its Z flag.
 	rjmp  .                ; Keep all dispatch and VSYNC-entry cycles unchanged
 #else
@@ -271,12 +278,17 @@ TIMER1_COMPA_vect:
 #ifdef FAST_RX
 	sbic _SFR_IO_ADDR(GPIOR0), 7
 	rjmp Loading_Line
+#elif defined(THIN_CLIENT)
+	sbic _SFR_IO_ADDR(GPIOR0), 7
+	rjmp Thin_Blank_Line
 #endif
 	ldi   ZH,      (SYNC_HSYNC_PULSES - 1 - FIRST_RENDER_LINE)
+#ifndef THIN_CLIENT
 	nop                    ; Preserve rasterizer entry cycle
+#endif
 	sub   ZL,      ZH
 	breq  sync_vmode
-#ifndef FAST_RX
+#if !defined(FAST_RX) && !defined(THIN_CLIENT)
 	brcc  sync_ctrl
 #endif
 
@@ -292,6 +304,8 @@ sync_vmode:
 
 #ifdef FAST_RX
 	WAIT_ZL 242 - AUDIO_OUT_HSYNC_CYCLES ; loading dispatch adds two cycles
+#elif defined(THIN_CLIENT)
+	WAIT_ZL 243 - (AUDIO_OUT_HSYNC_CYCLES) ; sbic GPIOR0.7 adds one cycle over nop
 #else
 	WAIT  ZH,      244 - (AUDIO_OUT_HSYNC_CYCLES) ; RCALL below saves one cycle
 #endif
@@ -375,6 +389,39 @@ sync_vsync_next:
 	sbi _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
 	pop r19
 	pop r18
+#elif defined(THIN_CLIENT)
+	; Compact 18-halfline VSYNC generator (6 eq + 6 broad + 6 eq + 136cy HSYNC).
+	; Saves ~100 bytes over sync_vsync_mix_* with exact 910-cycle half-lines.
+	push  r18
+	push  r19
+	ldi   r19,     18
+	rcall joypad_delay              ; 775 cycles (including rcall)
+	rcall joypad_delay              ; 775 cycles (1550 total)
+	WAIT_ZL 120                     ; 1670 + 5 push/ldi = 1675 -> exact 1820 cy from prev edge
+thin_vsync_halfline:
+	cbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
+	mov   r18,     r19
+	subi  r18,     7
+	cpi   r18,     6
+	brlo  thin_vsync_broad
+	WAIT_ZL 62                      ; 68 cy LOW (cbi + 4 + 62)
+	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
+	rcall joypad_delay              ; 775 cycles
+	WAIT_ZL 60                      ; 842 cy HIGH -> 910 total
+	rjmp  thin_vsync_next
+thin_vsync_broad:
+	WAIT_ZL 767                     ; 774 cy LOW (cbi + 5 + 767)
+	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
+	WAIT_ZL 131                     ; 136 cy HIGH -> 910 total
+thin_vsync_next:
+	dec   r19
+	brne  thin_vsync_halfline
+	nop
+	cbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
+	WAIT_ZL 134                     ; 136 cy normal HSYNC pulse
+	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
+	pop   r19
+	pop   r18
 #else
 	WAIT ZL, 1026 - AUDIO_OUT_HSYNC_CYCLES
 	WAIT ZL, 768
@@ -394,8 +441,15 @@ sync_vsync_next:
 #endif
 
 	; Rendering bounds never change in the bootloader.
+#ifdef THIN_CLIENT
+	; Mirror ui_ctrl.video_flags bit 0 into GPIOR0.7 at VSYNC boundary.
+	lds   ZL,      ui_ctrl + 4
+	cbi   _SFR_IO_ADDR(GPIOR0), 7
+	sbrc  ZL,      0
+	sbi   _SFR_IO_ADDR(GPIOR0), 7
+#endif
 	ldi   ZL, (SYNC_HSYNC_PULSES - 1)
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 	out   _SFR_IO_ADDR(GPIOR2), ZL
 #else
 	sts   sync_pulse, ZL
@@ -412,7 +466,7 @@ sync_vsync_next:
 
 
 
-#ifndef FAST_RX
+#if !defined(FAST_RX) && !defined(THIN_CLIENT)
 sync_ctrl:
 
 	; Lines before display: Read the controllers
@@ -482,7 +536,7 @@ sync_ctrl_rd2c:
 	lpm   ZL,      Z
 	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
 
-#endif /* !FAST_RX controller polling */
+#endif /* !FAST_RX && !THIN_CLIENT controller polling */
 sync_ret:
 
 	pop   r1
@@ -491,7 +545,7 @@ sync_ret:
 sync_vmode_ret:
 
 	pop   ZH
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 	pop   ZL
 #else
 	in    ZL,      _SFR_IO_ADDR(GPIOR2)
@@ -569,7 +623,53 @@ Loading_Delay:
 	ret
 #endif
 
-#ifndef FAST_RX
+#ifdef THIN_CLIENT
+; Blank / 8-line progress-bar mode when ui_ctrl.video_flags bit 0 is set.
+; Leaves ~90% of CPU time free for foreground bulk UART/SD/SPM transfers while
+; maintaining full NTSC sync and a bold 8-scanline progress bar on y=152..159.
+Thin_Blank_Line:
+	mov   ZH,      ZL
+	subi  ZH,      SYNC_HSYNC_PULSES - 1 - FIRST_RENDER_LINE - 159
+	cpi   ZH,      8
+	brlo  Thin_Progress_Bar
+	cpi   ZL,      SYNC_HSYNC_PULSES - 1 - FIRST_RENDER_LINE - FRAME_LINES
+	brne  1f
+	sbi   _SFR_IO_ADDR(GPIOR0), 6
+1:
+	rjmp  sync_ret
+
+Thin_Progress_Bar:
+	push  r24
+	push  r25
+	WAIT_ZL 202
+	lds   r24,     pal_fg + 2       ; Active theme accent fill (fallback 0x38 green)
+	tst   r24
+	brne  1f
+	ldi   r24,     0x38
+1:
+	lds   r25,     pal_fg           ; Active theme track color (fallback 0xFF white)
+	tst   r25
+	brne  2f
+	ldi   r25,     0xFF
+2:
+	lds   r0,      ui_ctrl + 5      ; progress_px (0..255); ZL/ZH/r0/r1 already saved!
+	clr   ZH
+3:
+	mov   ZL,      r25              ; Theme track
+	cp    ZH,      r0
+	brsh  4f
+	mov   ZL,      r24              ; Theme accent fill
+4:
+	out   VIDEO_PORT, ZL
+	subi  ZH,      -2               ; 128 steps x 8 cy = 1,024 cy (0..254 px)
+	brne  3b
+	out   VIDEO_PORT, r1            ; Black
+	pop   r25
+	pop   r24
+	rjmp  sync_ret
+#endif
+
+#if !defined(FAST_RX) && !defined(THIN_CLIENT)
 sync_vsync_mix:
 	cbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
 	lpm   ZL,      Z
@@ -614,11 +714,11 @@ hsync_pulse:
 	cbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
 	rjmp  .
 	rjmp  .
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 	rjmp  .                ; update_sound's leading wait is two cycles shorter
 #endif
 	rcall update_sound
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 	; update_sound already consumed this line, after emitting the sync edge.
 	rjmp  .                ; Preserve the rasterizer's 154-cycle call duration
 #else
@@ -664,6 +764,12 @@ ClearVsyncFlag:
 ;*****************************
 .section .text.WaitVsync
 WaitVsync_One:
+#ifdef THIN_CLIENT
+	sbis  _SFR_IO_ADDR(GPIOR0), 6
+	rjmp  WaitVsync_One
+	cbi   _SFR_IO_ADDR(GPIOR0), 6
+	ret
+#else
 	ldi   r24, 1
 WaitVsync:
 	sbis  _SFR_IO_ADDR(GPIOR0), 6
@@ -672,6 +778,7 @@ WaitVsync:
 	dec   r24
 	brne  WaitVsync
 	ret
+#endif
 
 
 ;*****************************
@@ -715,8 +822,11 @@ ClearRAM_l:
 ;*****************************
 .section .text.ReadJoypad
 ReadJoypad:
+#ifdef THIN_CLIENT
+ReadJoypad32:
+#endif
 
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 	; Foreground-only polling replaces the sixteen interrupt-side shifts.
 	; Interrupts stay enabled; a video interrupt can only lengthen a pulse.
 	; One common ~27 us delay exceeds both latch and clock setup times.
@@ -725,6 +835,34 @@ ReadJoypad:
 	cbi _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
 	ldi r18, 16
 joypad_bit:
+#ifdef THIN_CLIENT
+	rcall joypad_clk_bit
+	ror r25
+	ror r24
+	dec r18
+	brne joypad_bit
+	; If bit 15 is set (SNES mouse), shift extended 16-bit movement into r23:r22.
+	clr   r22
+	clr   r23
+	sbrs  r25,     7
+	ret
+	ldi   r18,     16
+joypad32_bit:
+	rcall joypad_clk_bit            ; Carry = active-low data bit
+	rol   r22
+	rol   r23
+	dec   r18
+	brne  joypad32_bit
+	ret
+joypad_clk_bit:
+	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
+	rcall joypad_delay
+	sec
+	sbic  _SFR_IO_ADDR(JOYPAD_IN_PORT), JOYPAD_DATA1_PIN
+	clc
+	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
+	rjmp  joypad_delay
+#else
 	cbi _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
 	rcall joypad_delay
 	sec
@@ -737,6 +875,8 @@ joypad_bit:
 	dec r18
 	brne joypad_bit
 	ret
+#endif
+.global joypad_delay
 joypad_delay:
 	ldi ZL, 0
 .global joypad_wait_loop
@@ -770,7 +910,7 @@ rj_p2:
 #endif
 
 
-#endif /* FAST_RX */
+#endif /* FAST_RX || THIN_CLIENT */
 
 ;****************************
 ; Wait for n microseconds
@@ -798,13 +938,20 @@ WaitUs:
 .section .text.ReadEeprom
 ReadEeprom_Head:
 	ldi   r24, 0x16
+#ifdef THIN_CLIENT
+	clr   r25
+#endif
 ReadEeprom:
 
 	; Wait for completion of previous write
 	sbic  _SFR_IO_ADDR(EECR), EEPE
 	rjmp  ReadEeprom
 	; Set up address (r25:r24) in address register
+#ifdef THIN_CLIENT
+	out   _SFR_IO_ADDR(EEARH), r25
+#else
 	out   _SFR_IO_ADDR(EEARH), r1 ; Private calls only: raw preference at 0x16
+#endif
 	out   _SFR_IO_ADDR(EEARL), r24
 	; No interrupt path touches EEPROM; leave the caller's I/T flags intact.
 	; Start eeprom read by writing EERE

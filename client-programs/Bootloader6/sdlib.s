@@ -492,6 +492,7 @@ SD_Init_CommOCRRel:
  * SD-compatible SPI speed before calling; r1=0. Preserves r1:r19, X and Y.
  * No FAT or fixed bootlib API changes. The generic test writer shares finish.
  */
+#ifndef THIN_CLIENT
 .global SD_Write_Packet, sdwrite_finish
 SD_Write_Packet:
 	cbi   CS_P, SD_CS
@@ -531,6 +532,9 @@ sdwrite_abort:
 	rcall sdwrite_wait_ready
 	pop   r24
 	rjmp  sdlib_ret_fl_c
+#else
+.global sdwrite_finish
+#endif
 sdwrite_finish:
 	rcall sdlib_wait_spi
 	rcall sdlib_wait_spi_with_FF
@@ -595,10 +599,12 @@ sdlib_ret_fl_04:
 */
 ; Private loader entries use the fixed structure; the public entry follows.
 .global Res_FAT_Read_Sector
+#ifndef THIN_CLIENT
 .global Res_FAT_Read_Cluster_list
 ; Select a cached file and read its header for the list or selected details.
 Res_FAT_Read_Cluster_list:
 	rcall Res_FAT_Select_Cluster_list
+#endif
 Res_FAT_Read_Sector:
 
 	rcall Res_sd_struct_r25_r24
@@ -660,23 +666,8 @@ SD_Read_Sector_Rt:
 .global SD_Read_Sector
 SD_Read_Sector:
 
-	; Load parameters
-
-	movw  ZL,      r24
-	ld    r25,     Z       ; Flags
-	rcall sdlib_get_secbuf_Z
-
-	; Check flags
-
-	sbrc  r25,     1       ; SDSC card?
-	rjmp  SD_Read_Sector_fce
-	mov   r23,     r22
-	mov   r22,     r21
-	mov   r21,     r20
-	ldi   r20,     0x00
-	lsl   r21
-	rol   r22
-	rol   r23              ; SDSC cards use byte address
+	; Load parameters and convert SDSC byte address
+	rcall sdlib_prep_lba
 SD_Read_Sector_fce:
 ; Private raw-command entry: Z=512-byte buffer, r23:r20=card argument.
 ; Public SD_Read_Sector above retains its original interface/conversion.
@@ -739,6 +730,22 @@ SD_Read_Sector_l:
 ** Clobbers:
 ** r0
 */
+.global sdlib_prep_lba
+sdlib_prep_lba:
+	movw  ZL,      r24
+	ld    r25,     Z       ; Flags
+	rcall sdlib_get_secbuf_Z
+	sbrc  r25,     1       ; SDSC card?
+	ret
+	mov   r23,     r22
+	mov   r22,     r21
+	mov   r21,     r20
+	ldi   r20,     0x00
+	lsl   r21
+	rol   r22
+	rol   r23              ; SDSC cards use byte address
+	ret
+
 sdlib_get_secbuf:
 	movw  ZL,      r10
 sdlib_get_secbuf_Z:
@@ -1319,6 +1326,7 @@ FAT_Select_Root_Z:
 ** r0, r20
 ** ZH: ZL:  =Input(r25:r24)
 */
+#ifndef THIN_CLIENT
 ; Private loader entry: r20 selects a cluster from the sixteen-entry cache.
 .global Res_FAT_Select_Cluster_list
 Res_FAT_Select_Cluster_list:
@@ -1332,6 +1340,7 @@ Res_FAT_Select_Cluster_list:
 	ld    r21,     Z+
 	ld    r22,     Z+
 	ld    r23,     Z+      ; Fall through to Res_FAT_Select_Cluster
+#endif
 
 
 

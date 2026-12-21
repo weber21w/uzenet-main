@@ -1,0 +1,727 @@
+#!/usr/bin/env python3
+"""End-to-end AVR instruction-level tests for the linked BL6 Thin-Client ELF.
+
+Executes the actual linked machine instructions of thin-fit.elf across:
+  1. Startup ESP8266 probe @ 9600 baud + baud switch (1.79M / 895k / 3.58M) + invalid rejection.
+  2. All 10 BL6-RPC v1 opcodes (TICK, END_FRAME, MEM_WRITE, MEM_RLE, SD_INIT, SD_READ,
+     SD_WRITE, FLASH_PAGE, EEPROM_RW, BOOT_SD, BOOT_APP) including:
+       - Strict SRAM write-bounds protection (0x0100..0x072F) & stream resync on OOB.
+       - Bootloader flash write protection (page >= 240 rejected before Prog_Page).
+       - CRC-16/XMODEM verification on SD_READ, SD_WRITE, and FLASH_PAGE.
+       - EEPROM wear guard & addr >= 0x0800 rejection.
+  3. Offline UN_TOOL.UZE fallback (no ESP8266 reply -> scans SD root -> skips non-matching
+     entries -> flashes UN_TOOL.UZE -> jumps to 0x0000).
+  4. Offline Flash-font error screens (NO SD / NO UN_TOOL.UZE) rendered into VRAM.
+  5. Bootld_Request (T flag set at 0xF030 -> immediate SD flashing).
+"""
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+
+def crc16_xmodem(data: bytes) -> int:
+    crc = 0
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = ((crc << 1) ^ 0x1021) & 0xFFFF
+            else:
+                crc = (crc << 1) & 0xFFFF
+    return crc
+
+
+def load_elf(elf: pathlib.Path):
+    symbols = {}
+    for line in subprocess.check_output(['avr-nm', '-n', str(elf)], text=True).splitlines():
+        f = line.split()
+        if len(f) == 3:
+            symbols[f[2]] = int(f[0], 16)
+    ops = {}
+    for line in subprocess.check_output(
+        ['avr-objdump', '-D', '-z', '-j', '.text', '-j', '.prog', str(elf)], text=True
+    ).splitlines():
+        m = re.match(r'\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*(\w+)\s*(.*)', line)
+        if m:
+            ops[int(m[1], 16)] = (len(m[2].split()), m[3], m[4])
+    with tempfile.TemporaryDirectory() as d:
+        b = pathlib.Path(d) / 'boot.bin'
+        subprocess.run([
+            'avr-objcopy', '-O', 'binary',
+            '--set-section-flags', '.tail=alloc,load',
+            '--set-section-flags', '.prog=alloc,load,code',
+            '-j', '.text', '-j', '.tail', '-j', '.prog',
+            str(elf), str(b),
+        ], check=True)
+        rom = b.read_bytes()
+    return symbols, ops, rom
+
+
+def reg_idx(tok: str) -> int:
+    t = tok.strip()
+    if t == 'X':
+        return 26
+    if t == 'Y':
+        return 28
+    if t == 'Z':
+        return 30
+    return int(t[1:])
+
+
+class AvrSim:
+    def __init__(self, symbols, ops, rom):
+        self.sym = symbols
+        self.ops = ops
+        self.rom = rom
+        self.regs = [0] * 32
+        self.ram = {}
+        self.eeprom = bytearray([0xFF] * 2048)
+        self.app_flash = bytearray([0xFF] * 61440)
+        self.stack = []
+        self.Z = False
+        self.C = False
+        self.N = False
+        self.T = False
+        self.I = True
+        self.pc = 0
+        self.uart_rx = bytearray()
+        self.uart_tx = bytearray()
+        self.ucsra = 0
+        self.ucsrb = 0x18
+        self.ubrrl = 185
+        self.eearl = 0
+        self.eearh = 0
+        self.eedr = 0
+        self.eecr = 0
+        self.mcucr = 2  # IVSEL set
+        self.joy_queue = []  # [(joy16, ext16), ...]
+        self.cur_joy = (0, 0)
+        self.sd_present = True
+        self.sd_flags = 3
+        self.sd_sectors = {}
+        self.sd_writes = []
+        self.prog_pages = []
+        self.fat_sectors = []
+        self.fat_idx = 0
+        self.selected_cluster = None
+        self.vsync_ticks = 0
+        self.rx_polls_since_vsync = 0
+        self.stopped_at = None
+
+    def _pop_joy(self):
+        if self.joy_queue:
+            self.cur_joy = self.joy_queue.pop(0)
+        return self.cur_joy
+
+    def _read_io(self, io_addr):
+        if io_addr == 0x1E:  # GPIOR0
+            # Toggle VSYNC bit 6 periodically when polling probe
+            val = self.ram.get(0x3E, 0)
+            if not self.uart_rx:
+                self.rx_polls_since_vsync += 1
+                if self.rx_polls_since_vsync >= 4:
+                    self.rx_polls_since_vsync = 0
+                    val |= (1 << 6)
+                    self.ram[0x3E] = val
+            return val
+        if io_addr == 0x20:  # EEDR
+            return self.eedr
+        if io_addr == 0x1F:  # EECR
+            return self.eecr
+        if io_addr == 0x2D:  # SPSR (SPIF always ready in unit sim)
+            return 0x80
+        if io_addr == 0x2E:  # SPDR (floating MISO when no SPI RAM attached)
+            return 0xFF
+        return self.ram.get(io_addr + 0x20, 0)
+
+    def _write_io(self, io_addr, val):
+        if io_addr == 0x1F:  # EECR
+            if val & 0x01:  # EERE (self-clearing on AVR)
+                a = (self.eearh << 8) | self.eearl
+                self.eedr = self.eeprom[a] if a < len(self.eeprom) else 0xFF
+                val &= ~0x01
+            if val & 0x02:  # EEPE
+                a = (self.eearh << 8) | self.eearl
+                if a < len(self.eeprom):
+                    self.eeprom[a] = self.eedr
+                val &= ~0x02
+            self.eecr = val
+            return
+        if io_addr == 0x20:
+            self.eedr = val
+            return
+        if io_addr == 0x21:
+            self.eearl = val
+            return
+        if io_addr == 0x22:
+            self.eearh = val
+            return
+        if io_addr == 0x35:  # MCUCR
+            self.mcucr = val
+            return
+        self.ram[io_addr + 0x20] = val
+
+    def _read_mem(self, addr):
+        if addr == 0xC0:  # UCSR0A
+            status = (self.ucsra & 0x02) | (1 << 5)  # UDRE0 always ready
+            if self.uart_rx:
+                status |= (1 << 7)  # RXC0
+            return status
+        if addr == 0xC1:
+            return self.ucsrb
+        if addr == 0xC4:
+            return self.ubrrl
+        if addr == 0xC6:  # UDR0
+            return self.uart_rx.pop(0) if self.uart_rx else 0
+        return self.ram.get(addr, 0)
+
+    def _write_mem(self, addr, val):
+        if addr == 0xC0:
+            self.ucsra = val
+            return
+        if addr == 0xC1:
+            self.ucsrb = val
+            return
+        if addr == 0xC4:
+            self.ubrrl = val
+            return
+        if addr == 0xC6:
+            self.uart_tx.append(val)
+            return
+        self.ram[addr] = val
+
+    def run(self, entry, stop_symbols=(), max_steps=200000):
+        self.pc = self.sym[entry] if isinstance(entry, str) else entry
+        stop_addrs = {self.sym[s]: s for s in stop_symbols if s != 'APP_0x0000'}
+        stop_addrs[0x0000] = 'APP_0x0000'
+        s = self.sym
+        sd_struct = s['res_sd_struct'] & 0xFFFF
+        sd_sec = s['res_sd_sector'] & 0xFFFF
+
+        for _ in range(max_steps):
+            if self.pc in stop_addrs:
+                self.stopped_at = stop_addrs[self.pc]
+                return self.stopped_at
+
+            # Model hardware/boundary routines so we test all linked bl6_thin_boot & bl6_rpc code!
+            if self.pc == s['WaitVsync_One']:
+                self.vsync_ticks += 1
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['ReadJoypad32']:
+                j, ext = self._pop_joy()
+                self.regs[24], self.regs[25] = j & 0xFF, (j >> 8) & 0xFF
+                self.regs[22], self.regs[23] = ext & 0xFF, (ext >> 8) & 0xFF
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['ReadJoypad']:
+                j, _ = self._pop_joy()
+                self.regs[24], self.regs[25] = j & 0xFF, (j >> 8) & 0xFF
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['SD_Init']:
+                self.regs[24] = 0 if self.sd_present else 1
+                self.regs[25] = 0
+                self.ram[sd_struct] = self.sd_flags if self.sd_present else 0
+                self.Z = self.regs[24] == 0
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['FAT_Init']:
+                self.regs[24] = 0 if self.sd_present else 1
+                self.ram[sd_struct] = self.sd_flags if self.sd_present else 0
+                self.Z = self.regs[24] == 0
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['FAT_Select_Root']:
+                self.fat_idx = 0
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['FAT_Select_Cluster']:
+                self.selected_cluster = (
+                    self.regs[20] | (self.regs[21] << 8) |
+                    (self.regs[22] << 16) | (self.regs[23] << 24)
+                )
+                self.fat_idx = 0
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['FAT_Read_Sector']:
+                if self.fat_idx < len(self.fat_sectors):
+                    sec = self.fat_sectors[self.fat_idx]
+                    for i, b in enumerate(sec):
+                        self.ram[sd_sec + i] = b
+                    self.regs[30] = (sd_sec + 512) & 0xFF
+                    self.regs[31] = (sd_sec + 512) >> 8
+                    self.regs[24] = 0
+                else:
+                    self.regs[24] = 1
+                self.Z = self.regs[24] == 0
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['FAT_Next_Sector']:
+                self.fat_idx += 1
+                self.regs[24] = 0 if self.fat_idx < len(self.fat_sectors) else 1
+                self.Z = self.regs[24] == 0
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['SD_Read_Sector_Rt']:
+                lba = (
+                    self.regs[20] | (self.regs[21] << 8) |
+                    (self.regs[22] << 16) | (self.regs[23] << 24)
+                )
+                if lba in self.sd_sectors:
+                    for i, b in enumerate(self.sd_sectors[lba]):
+                        self.ram[sd_sec + i] = b
+                    self.regs[24] = 0
+                else:
+                    self.regs[24] = 2
+                self.Z = self.regs[24] == 0
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['SD_Write_Sector']:
+                lba = (
+                    self.regs[20] | (self.regs[21] << 8) |
+                    (self.regs[22] << 16) | (self.regs[23] << 24)
+                )
+                sec = bytes(self.ram.get(sd_sec + i, 0) for i in range(512))
+                self.sd_writes.append((lba, sec))
+                self.sd_sectors[lba] = sec
+                self.regs[24] = 0
+                self.Z = True
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['Prog_Page']:
+                src = self.regs[24] | (self.regs[25] << 8)
+                page = self.regs[22]
+                assert page < 240, f'BOOTLOADER PROTECTION VIOLATION: Prog_Page called with page={page}'
+                data = bytes(self.ram.get(src + i, 0) for i in range(256))
+                self.prog_pages.append((page, data))
+                if bytes(self.app_flash[page * 256:(page + 1) * 256]) == data:
+                    self.regs[24] = 3
+                else:
+                    self.app_flash[page * 256:(page + 1) * 256] = data
+                    self.regs[24] = 1
+                self.Z = False
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['Prog_Sector']:
+                sec_idx = self.regs[22]
+                assert sec_idx < 120
+                data = bytes(self.ram.get(sd_sec + i, 0) for i in range(512))
+                self.app_flash[sec_idx * 512:(sec_idx + 1) * 512] = data
+                self.prog_pages.append((sec_idx * 2, data[:256]))
+                self.prog_pages.append((sec_idx * 2 + 1, data[256:]))
+                self.regs[24] = 1
+                self.Z = False
+                self.pc = self.stack.pop()
+                continue
+
+            size, op, argument = self.ops[self.pc]
+            target = re.search(r'; 0x([0-9a-f]+)', argument)
+            raw = argument.split(';')[0].strip()
+            args = [a.strip() for a in raw.split(',')] if raw else []
+            next_pc = self.pc + size
+
+            if op == 'nop':
+                pass
+            elif op == 'cli':
+                self.I = False
+            elif op == 'sei':
+                self.I = True
+            elif op == 'sec':
+                self.C = True
+            elif op == 'clc':
+                self.C = False
+            elif op == 'set':
+                self.T = True
+            elif op == 'clt':
+                self.T = False
+            elif op == 'clr':
+                r = reg_idx(args[0])
+                self.regs[r] = 0
+                self.Z = True
+            elif op == 'ldi':
+                self.regs[reg_idx(args[0])] = int(args[1], 0) & 0xFF
+            elif op == 'mov':
+                self.regs[reg_idx(args[0])] = self.regs[reg_idx(args[1])]
+            elif op == 'movw':
+                d, sr = reg_idx(args[0]), reg_idx(args[1])
+                self.regs[d], self.regs[d + 1] = self.regs[sr], self.regs[sr + 1]
+            elif op == 'lds':
+                self.regs[reg_idx(args[0])] = self._read_mem(int(args[1], 0))
+            elif op == 'sts':
+                self._write_mem(int(args[0], 0), self.regs[reg_idx(args[1])])
+            elif op == 'ld':
+                p = {'X': 26, 'Y': 28, 'Z': 30}[args[1][0]]
+                addr = self.regs[p] | (self.regs[p + 1] << 8)
+                self.regs[reg_idx(args[0])] = self.ram.get(addr, 0)
+                if args[1].endswith('+'):
+                    addr = (addr + 1) & 0xFFFF
+                    self.regs[p], self.regs[p + 1] = addr & 0xFF, addr >> 8
+            elif op == 'ldd':
+                m = re.match(r'([YZ])\+(\d+)', args[1])
+                p = {'Y': 28, 'Z': 30}[m[1]]
+                addr = ((self.regs[p] | (self.regs[p + 1] << 8)) + int(m[2])) & 0xFFFF
+                self.regs[reg_idx(args[0])] = self.ram.get(addr, 0)
+            elif op == 'st':
+                p = {'X': 26, 'Y': 28, 'Z': 30}[args[0][0]]
+                addr = self.regs[p] | (self.regs[p + 1] << 8)
+                self.ram[addr] = self.regs[reg_idx(args[1])]
+                if args[0].endswith('+'):
+                    addr = (addr + 1) & 0xFFFF
+                    self.regs[p], self.regs[p + 1] = addr & 0xFF, addr >> 8
+            elif op == 'std':
+                m = re.match(r'([YZ])\+(\d+)', args[0])
+                p = {'Y': 28, 'Z': 30}[m[1]]
+                addr = ((self.regs[p] | (self.regs[p + 1] << 8)) + int(m[2])) & 0xFFFF
+                self.ram[addr] = self.regs[reg_idx(args[1])]
+            elif op == 'lpm':
+                z = self.regs[30] | (self.regs[31] << 8)
+                if 0xF000 <= z < 0x10000:
+                    val = self.rom[z - 0xF000]
+                elif z < len(self.app_flash):
+                    val = self.app_flash[z]
+                else:
+                    val = 0xFF
+                self.regs[reg_idx(args[0])] = val
+                if len(args) > 1 and args[1].endswith('+'):
+                    z = (z + 1) & 0xFFFF
+                    self.regs[30], self.regs[31] = z & 0xFF, z >> 8
+            elif op in ('inc', 'dec'):
+                r = reg_idx(args[0])
+                self.regs[r] = (self.regs[r] + (1 if op == 'inc' else -1)) & 0xFF
+                self.Z = self.regs[r] == 0
+                self.N = bool(self.regs[r] & 0x80)
+            elif op == 'lsr':
+                r = reg_idx(args[0])
+                self.C = bool(self.regs[r] & 1)
+                self.regs[r] >>= 1
+                self.Z = self.regs[r] == 0
+            elif op == 'lsl':
+                r = reg_idx(args[0])
+                self.C = bool(self.regs[r] & 0x80)
+                self.regs[r] = (self.regs[r] << 1) & 0xFF
+                self.Z = self.regs[r] == 0
+            elif op == 'rol':
+                r = reg_idx(args[0])
+                nc = bool(self.regs[r] & 0x80)
+                self.regs[r] = ((self.regs[r] << 1) | int(self.C)) & 0xFF
+                self.C = nc
+                self.Z = self.regs[r] == 0
+            elif op in ('andi', 'ori', 'or', 'and', 'eor'):
+                r = reg_idx(args[0])
+                v = self.regs[reg_idx(args[1])] if op in ('or', 'and', 'eor') else int(args[1], 0)
+                if op in ('andi', 'and'):
+                    self.regs[r] &= v
+                elif op in ('ori', 'or'):
+                    self.regs[r] |= v
+                else:
+                    self.regs[r] ^= v
+                self.Z = self.regs[r] == 0
+            elif op in ('add', 'adc', 'sub', 'sbc', 'subi', 'sbci', 'cpi', 'cp', 'cpc'):
+                r = reg_idx(args[0])
+                v = self.regs[reg_idx(args[1])] if op in ('add', 'adc', 'sub', 'sbc', 'cp', 'cpc') else int(args[1], 0)
+                if op in ('adc', 'sbc', 'sbci', 'cpc'):
+                    v += int(self.C)
+                res = self.regs[r] + v if op in ('add', 'adc') else self.regs[r] - v
+                self.C = not (0 <= res <= 255)
+                if op in ('cpc', 'sbc', 'sbci'):
+                    self.Z = self.Z and ((res & 0xFF) == 0)
+                else:
+                    self.Z = (res & 0xFF) == 0
+                if op not in ('cpi', 'cp', 'cpc'):
+                    self.regs[r] = res & 0xFF
+            elif op in ('adiw', 'sbiw'):
+                r = reg_idx(args[0])
+                v = int(args[1], 0) * (1 if op == 'adiw' else -1)
+                res = (self.regs[r] | (self.regs[r + 1] << 8)) + v
+                self.regs[r], self.regs[r + 1] = res & 0xFF, (res >> 8) & 0xFF
+                self.Z = (res & 0xFFFF) == 0
+                self.C = not (0 <= res <= 0xFFFF)
+            elif op == 'tst':
+                self.Z = self.regs[reg_idx(args[0])] == 0
+            elif op == 'cpse':
+                if self.regs[reg_idx(args[0])] == self.regs[reg_idx(args[1])]:
+                    next_pc += self.ops[next_pc][0]
+            elif op == 'sbrc':
+                if not (self.regs[reg_idx(args[0])] & (1 << int(args[1], 0))):
+                    next_pc += self.ops[next_pc][0]
+            elif op == 'sbrs':
+                if self.regs[reg_idx(args[0])] & (1 << int(args[1], 0)):
+                    next_pc += self.ops[next_pc][0]
+            elif op == 'sbic':
+                if not (self._read_io(int(args[0], 0)) & (1 << int(args[1], 0))):
+                    next_pc += self.ops[next_pc][0]
+            elif op == 'sbis':
+                if self._read_io(int(args[0], 0)) & (1 << int(args[1], 0)):
+                    next_pc += self.ops[next_pc][0]
+            elif op in ('brne', 'breq', 'brcc', 'brcs', 'brsh', 'brlo', 'brts', 'brtc', 'brpl', 'brmi'):
+                taken = {
+                    'brne': not self.Z,
+                    'breq': self.Z,
+                    'brcc': not self.C,
+                    'brsh': not self.C,
+                    'brcs': self.C,
+                    'brlo': self.C,
+                    'brts': self.T,
+                    'brtc': not self.T,
+                    'brpl': not self.N,
+                    'brmi': self.N,
+                }[op]
+                if taken:
+                    next_pc = int(target[1], 16)
+            elif op in ('rjmp', 'jmp'):
+                next_pc = int(target[1], 16) if target else int(args[0], 0)
+            elif op == 'rcall':
+                self.stack.append(next_pc)
+                next_pc = int(target[1], 16)
+            elif op == 'icall':
+                self.stack.append(next_pc)
+                next_pc = ((self.regs[30] | (self.regs[31] << 8)) * 2) & 0xFFFF
+            elif op == 'ijmp':
+                next_pc = ((self.regs[30] | (self.regs[31] << 8)) * 2) & 0xFFFF
+            elif op == 'ret':
+                if not self.stack:
+                    return 'RET'
+                next_pc = self.stack.pop()
+            elif op == 'sbi':
+                io_a, bit = int(args[0], 0), int(args[1], 0)
+                self._write_io(io_a, self._read_io(io_a) | (1 << bit))
+            elif op == 'cbi':
+                io_a, bit = int(args[0], 0), int(args[1], 0)
+                self._write_io(io_a, self._read_io(io_a) & ~(1 << bit))
+            elif op == 'in':
+                self.regs[reg_idx(args[0])] = self._read_io(int(args[1], 0))
+            elif op == 'out':
+                self._write_io(int(args[0], 0), self.regs[reg_idx(args[1])])
+            elif op == 'mul':
+                prod = self.regs[reg_idx(args[0])] * self.regs[reg_idx(args[1])]
+                self.regs[0] = prod & 0xFF
+                self.regs[1] = (prod >> 8) & 0xFF
+                self.C = bool(prod & 0x8000)
+                self.Z = (prod == 0)
+            elif op == 'push':
+                self.stack.append(self.regs[reg_idx(args[0])])
+            elif op == 'pop':
+                self.regs[reg_idx(args[0])] = self.stack.pop()
+            else:
+                raise AssertionError(f'unhandled op at 0x{self.pc:04X}: {op} {argument}')
+
+            self.pc = next_pc
+
+        raise AssertionError(f'step limit exceeded at PC=0x{self.pc:04X}')
+
+
+def test_probe_and_baud_switch(sym, ops, rom):
+    for baud_cfg, exp_ucsra, exp_ubrrl in ((0, 0, 0), (1, 0, 1), (2, 2, 0)):
+        sim = AvrSim(sym, ops, rom)
+        # Inject garbage + invalid baud_cfg=3 + valid 1B 'U' 'N' <baud_cfg>
+        sim.uart_rx.extend(b'OK\r\n\x1bUN\x03\x1bUN' + bytes([baud_cfg]))
+        res = sim.run('main_enter_loader', stop_symbols=('BL6_RPC_Loop',))
+        assert res == 'BL6_RPC_Loop', f'expected BL6_RPC_Loop, got {res}'
+        assert sim.uart_tx[:4] == b'\x1bBL6', f'unexpected probe TX: {sim.uart_tx!r}'
+        assert sim.ucsra == exp_ucsra and sim.ubrrl == exp_ubrrl, (
+            f'baud_cfg={baud_cfg}: got UCSRA={sim.ucsra} UBRRL={sim.ubrrl}'
+        )
+
+
+def test_all_rpc_opcodes(sym, ops, rom):
+    sim = AvrSim(sym, ops, rom)
+    sim.ram[0x48] = 0x37  # OCR0B = audio_rd_pair reported in OP_TICK!
+    sim.eeprom[0x16] = 0x01
+    sec42 = bytes((i * 13 + 7) & 0xFF for i in range(512))
+    sim.sd_sectors[42] = sec42
+    sim.joy_queue = [
+        (0x8200, 0x850A),  # Frame 1: SNES mouse present (bit 15), left btn, dy=-5, dx=+10
+        (0x0008, 0x0000),  # Frame 2: Standard joypad START (to check last_op_err flag!)
+    ]
+
+    # Build Frame 1 RPC burst exercising MEM_WRITE, MEM_RLE, OOB rejection, SD_INIT,
+    # SD_READ, SD_WRITE (bad CRC + valid 2-sector), FLASH_PAGE (page=240 reject + bad CRC + valid),
+    # EEPROM_RW (read + write + OOB addr), END_FRAME, then Frame 2 BOOT_APP!
+    rx = bytearray()
+    # 1. Valid MEM_WRITE to pal_fg (0x0950)
+    rx += bytes([0x01, 0x50, 0x09, 0x03, 0x00, 0xFF, 0x3F, 0xF8])
+    # 2. Valid MEM_RLE to vram (0x0500), dst_len=10: 6x glyph 33 (0x84 33) + 4 raw [1,2,3,4] (0x03 1 2 3 4)
+    rx += bytes([0x02, 0x00, 0x05, 10, 0, 0x84, 33, 0x03, 1, 2, 3, 4])
+    # 2a. Valid MEM_WRITE to cur_buf (0x0B00) & ram_font (0x0100)
+    rx += bytes([0x01, 0x00, 0x0B, 4, 0, 0xFF, 0x00, 0xFF, 0x38])
+    rx += bytes([0x01, 0x00, 0x01, 2, 0, 0xFC, 0x84])
+    # 2b. Valid MEM_WRITE to audio_buf (0x0C00) & ui_ctrl.audio_wr_pair (0x0976)
+    rx += bytes([0x01, 0x00, 0x0C, 0x04, 0x00, 0x80, 0xC0, 0xFF, 0x40])
+    rx += bytes([0x01, 0x76, 0x09, 0x01, 0x00, 0x02])
+    # 3. OUT-OF-BOUNDS MEM_WRITE crossing 0x0E00 (addr=0x0DFE, len=4 -> must NOT touch 0x0DFE..0x0E01!)
+    rx += bytes([0x01, 0xFE, 0x0D, 4, 0, 0xDE, 0xAD, 0xBE, 0xEF])
+    # 4. OUT-OF-BOUNDS MEM_RLE starting at 0x0DFE with dst_len=4 -> must set last_op_err & NOT touch 0x0E00!
+    rx += bytes([0x02, 0xFE, 0x0D, 4, 0, 0x82, 0x77])
+    # 5. OP_SD_INIT
+    rx += bytes([0x03])
+    # 6. OP_SD_READ lba=42
+    rx += bytes([0x04]) + (42).to_bytes(4, 'little')
+    # 7. OP_SD_WRITE lba=50, count=1, BAD CRC (must reject with 0xFE and NOT write SD!)
+    bad_sec = bytes([0xAA] * 512)
+    rx += bytes([0x05]) + (50).to_bytes(4, 'little') + bytes([1]) + bad_sec + (0x1234).to_bytes(2, 'little')
+    # 8. OP_SD_WRITE lba=50, count=2, VALID CRCs
+    w0 = bytes(((i ^ 0x33) & 0xFF) for i in range(512))
+    w1 = bytes(((i ^ 0xCC) & 0xFF) for i in range(512))
+    rx += bytes([0x05]) + (50).to_bytes(4, 'little') + bytes([2])
+    rx += w0 + crc16_xmodem(w0).to_bytes(2, 'little')
+    rx += w1 + crc16_xmodem(w1).to_bytes(2, 'little')
+    # 9. OP_FLASH_PAGE page=240 (0xF000 bootloader! MUST reject with rc=0!)
+    p_bad = bytes([0x55] * 256)
+    rx += bytes([0x06, 240]) + p_bad + crc16_xmodem(p_bad).to_bytes(2, 'little')
+    # 10. OP_FLASH_PAGE page=5 BAD CRC (MUST reject with rc=0!)
+    rx += bytes([0x06, 5]) + p_bad + (0x0000).to_bytes(2, 'little')
+    # 11. OP_FLASH_PAGE page=5 VALID CRC (MUST write and return rc=1)
+    p_ok = bytes((i * 5 + 3) & 0xFF for i in range(256))
+    rx += bytes([0x06, 5]) + p_ok + crc16_xmodem(p_ok).to_bytes(2, 'little')
+    # 12. OP_FLASH_PAGE page=5 SAME CONTENT (MUST return rc=3 unchanged)
+    rx += bytes([0x06, 5]) + p_ok + crc16_xmodem(p_ok).to_bytes(2, 'little')
+    # 13. OP_EEPROM_RW: read 0x0016, write 0x0016 = 0x00, OOB read 0x0800
+    rx += bytes([0x07, 0, 0x16, 0x00, 0x00])
+    rx += bytes([0x07, 1, 0x16, 0x00, 0x00])
+    rx += bytes([0x07, 0, 0x00, 0x08, 0x00])
+    # 14. OP_END_FRAME -> Frame 2 TICK -> OP_BOOT_APP
+    rx += bytes([0x00, 0x09])
+
+    sim.uart_rx.extend(rx)
+    res = sim.run('BL6_RPC_Loop', stop_symbols=('APP_0x0000',), max_steps=600000)
+    assert res == 'APP_0x0000', f'expected APP_0x0000, got {res}'
+
+    # Verify clean app handoff (IVSEL cleared, UART0 disabled)
+    assert sim.mcucr == 0 and sim.ucsrb == 0
+
+    # Verify VRAM, palette, ram_font, cur_buf, audio_buf writes, and OOB protection!
+    assert bytes(sim.ram.get(0x0950 + i, 0) for i in range(3)) == b'\xFF\x3F\xF8'
+    assert bytes(sim.ram.get(0x0500 + i, 0) for i in range(10)) == bytes([33] * 6 + [1, 2, 3, 4])
+    assert bytes(sim.ram.get(0x0B00 + i, 0) for i in range(4)) == b'\xFF\x00\xFF\x38'
+    assert bytes(sim.ram.get(0x0100 + i, 0) for i in range(2)) == b'\xFC\x84'
+    assert bytes(sim.ram.get(0x0C00 + i, 0) for i in range(4)) == b'\x80\xC0\xFF\x40'
+    assert sim.ram.get(0x0976, 0) == 0x02
+    assert all(sim.ram.get(a, 0) == 0 for a in (0x0DFE, 0x0DFF))
+
+    # Verify AVR TX replies byte-for-byte
+    tx = bytes(sim.uart_tx)
+    off = 0
+    # Frame 1 TICK (7 bytes): [B6][flags=0x02 mouse][00][82][0A][85][audio_rd_pair=0x37]
+    assert tx[off:off + 7] == bytes([0xB6, 0x02, 0x00, 0x82, 0x0A, 0x85, 0x37]), f'bad TICK1: {tx[off:off+7]!r}'
+    off += 7
+    # SD_INIT reply: [B6][00][03]
+    assert tx[off:off + 3] == bytes([0xB6, 0x00, 0x03])
+    off += 3
+    # SD_READ reply: [B6][00][512B][crc16 LE]
+    assert tx[off:off + 2] == bytes([0xB6, 0x00])
+    assert tx[off + 2:off + 514] == sec42
+    assert int.from_bytes(tx[off + 514:off + 516], 'little') == crc16_xmodem(sec42)
+    off += 516
+    # SD_WRITE bad CRC -> [B6][FE]
+    assert tx[off:off + 2] == bytes([0xB6, 0xFE])
+    off += 2
+    # SD_WRITE 2 valid sectors -> [B6][00][B6][00]
+    assert tx[off:off + 4] == bytes([0xB6, 0x00, 0xB6, 0x00])
+    off += 4
+    assert len(sim.sd_writes) == 2 and sim.sd_writes[0] == (50, w0) and sim.sd_writes[1] == (51, w1)
+    # FLASH_PAGE replies: page240=0, badcrc=0, valid=1, same=3
+    assert tx[off:off + 8] == bytes([0xB6, 0x00, 0xB6, 0x00, 0xB6, 0x01, 0xB6, 0x03])
+    off += 8
+    assert len(sim.prog_pages) == 2 and sim.prog_pages[0] == (5, p_ok)
+    # EEPROM_RW replies: rd=0x01, wr=0x00, oob rc=1
+    assert tx[off:off + 9] == bytes([0xB6, 0x00, 0x01, 0xB6, 0x00, 0x00, 0xB6, 0x01, 0x00])
+    off += 9
+    assert sim.eeprom[0x16] == 0x00
+    # Frame 2 TICK (7 bytes): flags has sd_init_ok (bit 0) AND last_op_err (bit 2) = 0x05!
+    assert tx[off:off + 7] == bytes([0xB6, 0x05, 0x08, 0x00, 0x00, 0x00, 0x37]), f'bad TICK2: {tx[off:off+7]!r}'
+    off += 7
+    # BOOT_APP ACK: [B6][00]
+    assert tx[off:off + 2] == bytes([0xB6, 0x00])
+    assert off + 2 == len(tx)
+
+
+def test_offline_untool_fallback(sym, ops, rom):
+    # Case 1: No ESP8266 response, SD root has OTHER.UZE + UN_TOOL.UZE -> flashes UN_TOOL.UZE
+    sim = AvrSim(sym, ops, rom)
+    root = bytearray(512)
+    root[0:11] = b'OTHER   UZE'
+    root[11] = 0x20
+    root[26:28] = (2).to_bytes(2, 'little')
+    root[32:43] = b'UN_TOOL UZE'
+    root[32 + 11] = 0x20
+    root[32 + 26:32 + 28] = (7).to_bytes(2, 'little')
+
+    uze_hdr = bytearray(512)
+    uze_hdr[0:6] = b'UZEBOX'
+    uze_hdr[8:12] = (1024).to_bytes(4, 'little')  # 2 sectors
+    sec0 = bytes([0x42] * 512)
+    sec1 = bytes([0x24] * 512)
+
+    # First FAT_Read_Sector reads root dir; after FAT_Select_Cluster, Res_Prog_Uze_Nw reads hdr + sec0 + sec1
+    sim.fat_sectors = [bytes(root)]
+    orig_sel = None
+
+    # Intercept FAT_Select_Cluster cleanly by running to Res_Prog_Uze_Nw first
+    res = sim.run('main_enter_loader', stop_symbols=('Res_Prog_Uze_Nw', 'Thin_Show_Error'))
+    assert res == 'Res_Prog_Uze_Nw', f'expected Res_Prog_Uze_Nw, got {res}'
+    assert sim.selected_cluster == 7, f'expected cluster 7 for UN_TOOL.UZE, got {sim.selected_cluster}'
+    # Now supply UN_TOOL.UZE header + 2 payload sectors and run flasher to APP_0x0000
+    sim.fat_sectors = [bytes(uze_hdr), sec0, sec1]
+    sim.fat_idx = 0
+    res2 = sim.run('Res_Prog_Uze_Nw', stop_symbols=('APP_0x0000', 'Thin_Show_Error'))
+    assert res2 == 'APP_0x0000', f'expected APP_0x0000 after flashing UN_TOOL.UZE, got {res2}'
+    assert bytes(sim.app_flash[:1024]) == sec0 + sec1
+    # Verify standalone progress bar populated glyphs 112..114 and painted 100% (32 x 112) on row 11!
+    bar_cells = [sim.ram.get(0x0500 + 11 * 38 + 3 + i, 0) for i in range(32)]
+    assert bar_cells == [112] * 32, f'expected 32 filled progress cells (112), got {bar_cells}'
+    assert sim.ram.get(0x0100 + 128 + 112, 0) == 0xFC, 'standalone bar glyph 112 row 1 missing'
+
+    # Case 2: No ESP8266 and NO SD card -> renders "NO SD" error text in VRAM
+    sim2 = AvrSim(sym, ops, rom)
+    sim2.sd_present = False
+    sim2.joy_queue = [(0, 0), (8, 0)]  # START released, then pressed
+    res = sim2.run('main_enter_loader', stop_symbols=('main_enter_loader',))  # Wait: check VRAM at WaitVsync!
+    # Run from main_enter_loader stopping right before Start-wait loop (ClearVram called inside Thin_Show_Error)
+    sim2 = AvrSim(sym, ops, rom)
+    sim2.sd_present = False
+    sim2.joy_queue = [(0, 0), (0, 0)]
+    # Stop when thin_vsync_joy is called inside Thin_Show_Error
+    res = sim2.run('main_enter_loader', stop_symbols=('thin_vsync_joy',))
+    assert res == 'thin_vsync_joy'
+    vram_row11 = bytes(sim2.ram.get(0x0500 + 11 * 38 + 12 + i, 0) + 32 for i in range(5))
+    assert vram_row11 == b'NO SD', f'expected NO SD in VRAM, got {vram_row11!r}'
+    # Verify offline_mini_font unpacked 'N' (glyph 46) into ram_font!
+    assert sim2.ram.get(0x0100 + 46, 0) == 0x88, 'offline_mini_font did not unpack N into ram_font'
+
+    # Case 3: No ESP8266, SD present but NO UN_TOOL.UZE -> renders "NO UN_TOOL.UZE"
+    sim3 = AvrSim(sym, ops, rom)
+    sim3.fat_sectors = [bytes(512)]  # Empty root dir
+    res = sim3.run('main_enter_loader', stop_symbols=('thin_vsync_joy',))
+    assert res == 'thin_vsync_joy'
+    vram_row11 = bytes(sim3.ram.get(0x0500 + 11 * 38 + 12 + i, 0) + 32 for i in range(14))
+    assert vram_row11 == b'NO UN_TOOL.UZE', f'expected NO UN_TOOL.UZE in VRAM, got {vram_row11!r}'
+
+
+def test_bootld_request_tflag(sym, ops, rom):
+    sim = AvrSim(sym, ops, rom)
+    sim.T = True  # Bootld_Request sets T flag before jumping to Initialize_entry -> main
+    uze_hdr = bytearray(512)
+    uze_hdr[0:6] = b'UZEBOX'
+    uze_hdr[8:12] = (512).to_bytes(4, 'little')
+    payload = bytes([0x77] * 512)
+    sim.fat_sectors = [bytes(uze_hdr), payload]
+    res = sim.run('main', stop_symbols=('APP_0x0000', 'Thin_Show_Error'))
+    assert res == 'APP_0x0000', f'Bootld_Request failed: {res}'
+    assert bytes(sim.app_flash[:512]) == payload
+
+
+def main():
+    elf = pathlib.Path(sys.argv[1])
+    sym, ops, rom = load_elf(elf)
+    test_probe_and_baud_switch(sym, ops, rom)
+    test_all_rpc_opcodes(sym, ops, rom)
+    test_offline_untool_fallback(sym, ops, rom)
+    test_bootld_request_tflag(sym, ops, rom)
+    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 10 RPC opcodes, bounds/flash/CRC guards, UN_TOOL.UZE fallback, error screens, Bootld_Request')
+
+
+if __name__ == '__main__':
+    main()

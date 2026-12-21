@@ -23,9 +23,15 @@ DIRS    = $(OBJDIR) $(DEPDIR)
 KERNEL_DIR = ../kernel
 KERNEL_OPTIONS  = -DVIDEO_MODE=0
 KERNEL_OPTIONS += -DINTRO_LOGO=0
+ifeq ($(THIN_CLIENT),1)
+KERNEL_OPTIONS += -DTHIN_CLIENT=1
+KERNEL_OPTIONS += -DVRAM_TILES_H=38
+KERNEL_OPTIONS += -DVRAM_TILES_V=24
+else
 KERNEL_OPTIONS += -DTILESET_SIZE=95
 KERNEL_OPTIONS += -DVRAM_TILES_H=38
 KERNEL_OPTIONS += -DVRAM_TILES_V=24
+endif
 KERNEL_OPTIONS += -DP2_DISABLE=1
 
 
@@ -68,7 +74,16 @@ endif
 CFLAGS += -DGRANT_RX=1
 endif
 
-.PHONY: measure-fast fit-fast check-fast fit-grant
+.PHONY: measure-fast fit-fast check-fast fit-grant fit-thin check-thin
+fit-thin:
+	$(MAKE) THIN_CLIENT=1 OBJDIR=obj-thin-fit DEPDIR=dep-thin-fit TARGET=thin-fit.elf thin-fit.hex thin-fit.lss
+	avr-size -A thin-fit.elf
+
+check-thin: fit-thin
+	python3 ../tools/check_thin_layout.py thin-fit.elf
+	python3 ../tools/check_thin_video.py thin-fit.elf
+	python3 ../tools/test_thin_avr.py thin-fit.elf
+
 fit-grant:
 	$(MAKE) FAST_RX=1 GRANT_RX=1 PAGE_STATUS=1 OBJDIR=obj-grant-fit DEPDIR=dep-grant-fit TARGET=grant-fit.elf LDFLAGS='$(subst -Map=$(GAME).map,-Map=grant-fit.map,$(LDFLAGS))' grant-fit.hex grant-fit.lss
 	avr-size -A grant-fit.elf
@@ -118,6 +133,29 @@ ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
 
 ## Linker flags
 LDFLAGS  = $(COMMON)
+ifeq ($(THIN_CLIENT),1)
+LDFLAGS += -Wl,-Map=thin-fit.map
+LDFLAGS += -Wl,-gc-sections
+LDFLAGS += -Wl,--section-start=.text=0xF000
+LDFLAGS += -Wl,--section-start=.tail=0xFF80
+LDFLAGS += -Wl,--section-start=.prog=0xFF90
+LDFLAGS += -nostdlib
+
+## Intel Hex file production flags
+HEX_FLASH_FLAGS  = -R .eeprom
+HEX_FLASH_FLAGS += --set-section-flags .tail=alloc,load
+HEX_FLASH_FLAGS += --set-section-flags .prog=alloc,load,code
+
+## Objects for ESP8266 Thin-Client Bootloader 6 (zero SPI RAM, zero HSYNC UART ISR, 38x24 RAM font)
+OBJECTS  = $(OBJDIR)/uzeboxVideoEngineCore.o
+OBJECTS += $(OBJDIR)/uzeboxCore.o
+OBJECTS += $(OBJDIR)/uzeboxSoundEngineCore.o
+OBJECTS += $(OBJDIR)/sdlib.o
+OBJECTS += $(OBJDIR)/sdwrite.o
+OBJECTS += $(OBJDIR)/bl6_thin_boot.o
+OBJECTS += $(OBJDIR)/bl6_rpc.o
+OBJECTS += $(OBJDIR)/prog.o
+else
 LDFLAGS += -Wl,-Map=$(GAME).map
 LDFLAGS += -Wl,-gc-sections
 LDFLAGS += -Wl,--section-start=.text=0xF000
@@ -153,13 +191,14 @@ OBJECTS += $(OBJDIR)/boot.o
 OBJECTS += $(OBJDIR)/game.o
 OBJECTS += $(OBJDIR)/tileset.o
 OBJECTS += $(OBJDIR)/prog.o
+endif
 
 # Switching MCU/UART or a feature in an existing build directory must not
 # silently reuse objects compiled for the previous hardware configuration.
 .PHONY: FORCE
 FORCE:
 $(OBJDIR)/build-options.txt: FORCE | $(OBJDIR)
-	@printf '%s\n' '$(MCU) UART=$(UART) VERSION=$(VERSION) PAGE_STATUS=$(PAGE_STATUS) FAST_RX=$(FAST_RX) GRANT_RX=$(GRANT_RX) TEXTURED_BAR=$(TEXTURED_BAR) $(KERNEL_OPTIONS)' > $@.tmp
+	@printf '%s\n' '$(MCU) UART=$(UART) VERSION=$(VERSION) THIN_CLIENT=$(THIN_CLIENT) PAGE_STATUS=$(PAGE_STATUS) FAST_RX=$(FAST_RX) GRANT_RX=$(GRANT_RX) TEXTURED_BAR=$(TEXTURED_BAR) $(KERNEL_OPTIONS)' > $@.tmp
 	@cmp -s $@.tmp $@ || cp $@.tmp $@
 	@rm $@.tmp
 $(OBJECTS): $(OBJDIR)/build-options.txt Makefile ../kernel/uart.h
@@ -216,7 +255,11 @@ check-handoff: $(TARGET)
 
 .PHONY: check-layout
 check-layout: $(TARGET)
+ifeq ($(THIN_CLIENT),1)
+	python3 ../tools/check_thin_layout.py $(TARGET)
+else
 	python3 ../tools/check_layout.py $(TARGET)
+endif
 
 .PHONY: check-uart
 check-uart: $(TARGET)
@@ -372,6 +415,18 @@ $(OBJDIR)/tileset.o: ../tileset.s $(DIRS)
 $(OBJDIR)/prog.o: ../prog.s $(DIRS)
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
 
+../flash_font_128.s: ../assets/font-columns.txt ../tools/gen_flash_font.py
+	python3 ../tools/gen_flash_font.py
+
+$(OBJDIR)/flash_font_128.o: ../flash_font_128.s $(DIRS)
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+$(OBJDIR)/bl6_thin_boot.o: ../bl6_thin_boot.s $(DIRS)
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+$(OBJDIR)/bl6_rpc.o: ../bl6_rpc.s $(DIRS)
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
 
 ##Link
 $(TARGET): $(OBJECTS) $(DIRS)
@@ -406,4 +461,6 @@ clean:
 	-rm -f bar-candidate.elf bar-candidate.map
 	-rm -rf obj-status dep-status
 	-rm -f status-candidate.elf status-candidate.map
+	-rm -rf obj-thin-fit dep-thin-fit
+	-rm -f thin-fit.elf thin-fit.hex thin-fit.lss thin-fit.map
 

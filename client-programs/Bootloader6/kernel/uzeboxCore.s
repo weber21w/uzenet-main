@@ -122,10 +122,17 @@ io_table:
 
 	.byte _SFR_MEM_ADDR(TCCR0B), (1 << CS00) ; Enable timer, no pre-scaler
 
+#ifdef THIN_CLIENT
+	; 8-bit Fast PWM audio on OC2A (PD7) driven at HSYNC rate (15.7 kHz).
+	.byte _SFR_MEM_ADDR(TCCR2A), (1 << COM2A1) | (1 << WGM21) | (1 << WGM20)
+	.byte _SFR_MEM_ADDR(TCCR2B), (1 << CS20)
+	.byte _SFR_MEM_ADDR(OCR0B),  0   ; Audio ring read pair index
+#else
 	; No sound mixer: detach PWM and stop Timer2; PORTD already holds audio low.
 	.byte _SFR_MEM_ADDR(TCCR2A), 0
 	.byte _SFR_MEM_ADDR(TCCR2B), 0
 	.byte _SFR_MEM_ADDR(GPIOR1), 0   ; UART tail lives outside cleared SRAM
+#endif
 
 	.byte _SFR_MEM_ADDR(DDRB),   (1 << SYNC_PIN) | (1 << VIDEOCE_PIN) | (1 << PB3) | (1 << PB7) | (1 << PB5) ; 4FSC, SCK, MOSI
 	.byte _SFR_MEM_ADDR(PORTB),  (1 << SYNC_PIN) | (1 << VIDEOCE_PIN) | (1 << PB6) | (1 << PB2) | (1 << PB1) ; Set sync & chip enable line to hi, MISO and unused pins pull-up
@@ -215,7 +222,7 @@ Initialize_ioloop_end:
 	; Keep video disabled until RAM and USART initialization are complete.
 
 	ldi   r24, 6
-#ifdef FAST_RX
+#if defined(FAST_RX) || defined(THIN_CLIENT)
 	out   _SFR_IO_ADDR(GPIOR2), r24
 #else
 	sts   sync_pulse, r24
@@ -228,7 +235,9 @@ Initialize_ioloop_end:
 	ldi   r24,     0x00
 	ldi   r25,     0x0F    ; Length: 0x0F00 (omit top 256 bytes)
 	rcall ClearRAM
+#ifndef THIN_CLIENT
 	out   _SFR_IO_ADDR(OCR0B), r1 ; UART errors use the otherwise idle compare B register
+#endif
 	ldi   r24,     (1 << BL_RXEN) | (1 << BL_TXEN)
 	sts   _SFR_MEM_ADDR(BL_UCSRB), r24
 

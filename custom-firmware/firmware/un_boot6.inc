@@ -171,6 +171,44 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
 }
 #endif
 
+#if !defined(UN_NET_HOST_TEST)
+#include "nvs.h"
+
+static bool un_boot6_nvs_load_prefs(void *ctx, UnBoot6Prefs *out)
+{
+    (void)ctx;
+    if (!out) {
+        return false;
+    }
+    nvs_handle_t nh = 0;
+    if (nvs_open("un_boot6", NVS_READONLY, &nh) != ESP_OK) {
+        return false;
+    }
+    size_t sz = sizeof(*out);
+    esp_err_t err = nvs_get_blob(nh, "prefs", out, &sz);
+    nvs_close(nh);
+    return (err == ESP_OK && sz == sizeof(*out));
+}
+
+static bool un_boot6_nvs_save_prefs(void *ctx, const UnBoot6Prefs *in)
+{
+    (void)ctx;
+    if (!in) {
+        return false;
+    }
+    nvs_handle_t nh = 0;
+    if (nvs_open("un_boot6", NVS_READWRITE, &nh) != ESP_OK) {
+        return false;
+    }
+    esp_err_t err = nvs_set_blob(nh, "prefs", in, sizeof(*in));
+    if (err == ESP_OK) {
+        err = nvs_commit(nh);
+    }
+    nvs_close(nh);
+    return (err == ESP_OK);
+}
+#endif
+
 static bool un_boot6_owned(void)
 {
     return un_boot6_ctx != NULL && un_boot6_ctx->state != BL6_STATE_RELEASED;
@@ -254,6 +292,10 @@ static void un_boot6_probe_byte(uint8_t b)
 #endif
             io.tunnel5_send = un_boot6_t5_send_hook;
             io.tunnel5_recv = un_boot6_t5_recv_hook;
+#if !defined(UN_NET_HOST_TEST)
+            io.load_prefs = un_boot6_nvs_load_prefs;
+            io.save_prefs = un_boot6_nvs_save_prefs;
+#endif
             io.ctx = un_boot6_net_ctx;
             un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_1790K);
             un_boot6_feed(un_boot6_ctx, k_probe, sizeof(k_probe));

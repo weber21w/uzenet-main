@@ -15,21 +15,9 @@
 ; Preserves r1:r19, X and Y. Clobbers r0, r20:r25, Z and arithmetic flags.
 ; Caller sets SD-compatible SPI speed and deselects other SPI devices.
 SD_Write_Sector:
-	movw  ZL, r24
-	ld    r25, Z
+	rcall sdlib_prep_lba
 	sbrs  r25, 0
 	rjmp  sdlib_ret_fl_01
-	rcall sdlib_get_secbuf_Z
-	; Same SDSC byte-address conversion used by BL5's reader.
-	sbrc  r25, 1
-	rjmp  sdwrite_command
-	mov   r23, r22
-	mov   r22, r21
-	mov   r21, r20
-	ldi   r20, 0
-	lsl   r21
-	rol   r22
-	rol   r23
 sdwrite_command:
 	ldi   r24, 24
 	rcall SD_Command

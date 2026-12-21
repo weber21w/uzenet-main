@@ -369,7 +369,7 @@ static void test_fat16_ui_navigation_and_boot_sd(void)
     env.sd_img = build_fat16_image(&env.sd_sectors);
     env.eeprom[BL6_EEPROM_BOOT_ADDR] = 1u;
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
 
     /* Send noisy prefix then 1B 'B' 'L' '6' probe */
@@ -392,7 +392,8 @@ static void test_fat16_ui_navigation_and_boot_sd(void)
     assert(env.host.boot_pref_val == 1u);
     /* Initial selection (3D Billiards) has no icon; highlight at row 2 (y=16) */
     assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_HL_LINE] == 16u);
-    assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_ICON_Y] == 0xFFu);
+    assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_ICON_Y] == BL6_CUR_HIDDEN);
+    assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_CUR_Y] == BL6_CUR_HIDDEN);
 
     /* Verify 15.18 kHz 8-bit PCM boot chime was streamed into audio_buf (0x0800..0x09FF) */
     uint8_t wr_after_boot = env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_AUDIO_WR_PAIR];
@@ -406,10 +407,17 @@ static void test_fat16_ui_navigation_and_boot_sd(void)
     }
     assert(non_center);
 
-    /* Press SELECT -> toggles EEPROM[0x16] from 1 to 0 */
+    /* Press SELECT -> opens Settings window, press A -> toggles Auto-Boot EEPROM[0x16] 1->0, press B -> closes Settings */
     sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_SELECT, 0u);
+    assert(env.host.view_mode == BL6_VIEW_SETTINGS);
+    assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_HL_LINE] == 40u); /* row 5 * 8 */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
     assert(env.eeprom[BL6_EEPROM_BOOT_ADDR] == 0u);
     assert(env.host.boot_pref_val == 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_B, 0u);
+    assert(env.host.view_mode == BL6_VIEW_SD);
 
     /* Release buttons, then press DOWN -> selects UzeNet Radio (row 3 -> hl_line=24) & dynamically loads 16x16 icon! */
     sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
@@ -436,7 +444,7 @@ static void test_fat32_and_snes_mouse(void)
     memset(&env, 0, sizeof(env));
     env.sd_img = build_fat32_image(&env.sd_sectors);
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_3580K);
 
     const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
@@ -454,7 +462,15 @@ static void test_fat32_and_snes_mouse(void)
     sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, ext);
     assert(env.host.mouse_active == 1u);
     assert(env.host.mouse_y == 16); /* 96 - 80 = 16 -> row 2 */
-    assert(env.host.mouse_x == 155);
+    assert(env.host.mouse_x == 134); /* 114 + 20 = 134 */
+    /* Verify 1-pixel-accurate RGB332 cursor sprite written to AVR cur_buf (0x0B00) & ui_ctrl */
+    assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_CUR_Y] == 16u);
+    assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_CUR_COL_P1] == (uint8_t)(134u / 6u + 1u)); /* col 22 + 1 = 23 */
+    /* sub_x = 134 - 22*6 = 2: row 0 tip (outline 0x00) at px 2; row 2 white fill (0xFF) at px 3 */
+    assert(env.sram[BL6_ADDR_CUR_BUF + 0u * 18u + 2u] == 0x00u);
+    assert(env.sram[BL6_ADDR_CUR_BUF + 2u * 18u + 2u] == 0x00u);
+    assert(env.sram[BL6_ADDR_CUR_BUF + 2u * 18u + 3u] == 0xFFu);
+    assert(env.sram[BL6_ADDR_CUR_BUF + 2u * 18u + 4u] == 0x00u);
 
     /* Right-click boots currently flashed app via OP_BOOT_APP */
     sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_R, 0u);
@@ -478,7 +494,7 @@ static void test_direct_flash_60k_and_sd_write(void)
     }
     memcpy(env.flash, env.src_rom, 100u * 256u);
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_895K);
     const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
     un_boot6_feed(&env.host, probe, sizeof(probe));
@@ -808,6 +824,309 @@ static void test_online_rucat3_and_tunnel5(void)
     }
 }
 
+static void test_uzenet_theme_and_settings_window(void)
+{
+    /* Build FAT16 SD image containing a real 0xF600 (62,976 B) UZENET.UZE theme file!
+     * spc=2 -> 123 sectors = 62 clusters (clusters 2..63 -> sectors 0..122, s121 in clus 62, s122 in clus 63).
+     * This specifically exercises crossing a cluster boundary between theme sector 121 and 122! */
+    const size_t nsec = 200;
+    uint8_t *img = (uint8_t *)calloc(nsec, 512);
+    assert(img != NULL);
+
+    /* LBA 0: FAT16 VBR: rsvd=1, nfats=1, fatsz=1, root_ents=16 (1 sec), spc=2 -> fat=1, root=2, data=3 */
+    wr16(img + 11, 512u);
+    img[13] = 2u;
+    wr16(img + 14, 1u);
+    img[16] = 1u;
+    wr16(img + 17, 16u);
+    wr16(img + 22, 1u);
+    wr16(img + 510, 0xAA55u);
+
+    /* FAT16 chain for clusters 2..63 (with cluster 63 = EOF) */
+    uint8_t *fat = img + 512;
+    wr16(fat + 0, 0xFFF8u);
+    wr16(fat + 2, 0xFFFFu);
+    for (uint16_t c = 2u; c < 63u; ++c) {
+        wr16(fat + (size_t)c * 2u, (uint16_t)(c + 1u));
+    }
+    wr16(fat + 63u * 2u, 0xFFFFu);
+
+    /* Root dir at LBA 2: UZENET.UZE (size 0xF600, cluster 2) */
+    uint8_t *root = img + 2u * 512u;
+    memcpy(root, "UZENET  UZE", 11u);
+    root[11] = 0x20u;
+    wr16(root + 26u, 2u);
+    wr32(root + 28u, 0xF600u);
+
+    /* Sector 0 of UZENET.UZE (cluster 2 -> LBA 3): valid .UZE header */
+    make_uze_header(img + 3u * 512u, "UzeNet Theme Ed", "Uzebox", 2026, 61440u, false);
+
+    /* Sectors 121 and 122 of UZENET.UZE:
+     * sector 121 = clus 2 + 60 = clus 62, offset 1 -> LBA 3 + (62-2)*2 + 1 = 124
+     * sector 122 = clus 63, offset 0 -> LBA 3 + (63-2)*2 + 0 = 125 */
+    uint8_t theme[1024];
+    memset(theme, 0, sizeof(theme));
+    for (uint8_t g = 0u; g < 95u; ++g) {
+        for (uint8_t r = 0u; r < 8u; ++r) {
+            theme[(size_t)g * 8u + r] = (uint8_t)(((g * 13u + r * 29u + 0x54u) & 0xFCu));
+        }
+    }
+    for (uint8_t i = 0u; i < 16u; ++i) {
+        theme[760u + i] = (uint8_t)(0xE0u - i * 4u); /* Custom FG palette */
+        theme[776u + i] = (uint8_t)(0x04u + i * 2u); /* Custom BG palette */
+    }
+    for (uint16_t y = 0u; y < 192u; ++y) {
+        theme[792u + y] = (uint8_t)(((y & 0x0Fu) << 4) | ((y >> 4) & 0x0Fu));
+    }
+    memcpy(img + 124u * 512u, theme, 512u);
+    memcpy(img + 125u * 512u, theme + 512u, 512u);
+
+    SimEnv env;
+    memset(&env, 0, sizeof(env));
+    env.sd_img = img;
+    env.sd_sectors = nsec;
+
+    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, &env };
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+
+    const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+
+    /* Run 6 ticks so all 4 ram_font pages + theme + VRAM finish streaming */
+    for (int t = 0; t < 6; ++t) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    }
+
+    assert(env.host.sd_theme_found == 1u);
+    assert(env.host.theme_preset == BL6_THEME_DEFAULT);
+    /* Verify exact 1:1 UZENET.UZE glyph-major -> row-interleaved transpose in AVR ram_font! */
+    for (uint8_t g = 0u; g < 95u; ++g) {
+        for (uint8_t r = 0u; r < 8u; ++r) {
+            assert(env.sram[BL6_ADDR_RAM_FONT + (size_t)r * 128u + g] == theme[(size_t)g * 8u + r]);
+        }
+    }
+    /* Verify seamless 6x8 box-drawing glyphs (95..100) are preserved alongside custom UZENET.UZE font! */
+    assert(env.sram[BL6_ADDR_RAM_FONT + 3u * 128u + BL6_GLYPH_BOX_H] == 0xFCu);
+    assert(env.sram[BL6_ADDR_RAM_FONT + 7u * 128u + BL6_GLYPH_BOX_V] == 0x20u);
+    /* Verify custom palette & 192-byte linecol in AVR SRAM */
+    assert(memcmp(env.sram + BL6_ADDR_PAL_FG, theme + 760u, 16u) == 0);
+    assert(memcmp(env.sram + BL6_ADDR_PAL_BG, theme + 776u, 16u) == 0);
+    assert(memcmp(env.sram + BL6_ADDR_LINECOL, theme + 792u, 192u) == 0);
+
+    /* Open Settings window via mouse click on [SET] tab (col 26 = x=156, y=4) */
+    env.host.mouse_x = 156;
+    env.host.mouse_y = 4;
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_L, 0u);
+    assert(env.host.view_mode == BL6_VIEW_SETTINGS);
+    /* Release mouse, click Theme row (row 7 -> y=58, x=60) -> switches UZENET.UZE -> UZENET BLUE -> CUEX BOOTLOADER! */
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+    env.host.mouse_x = 60;
+    env.host.mouse_y = 58;
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_L, 0u);
+    assert(env.host.theme_preset == BL6_THEME_BLUE);
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_L, 0u);
+    assert(env.host.theme_preset == BL6_THEME_BOOTLOADER);
+    for (int t = 0; t < 5; ++t) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+    }
+    assert(env.sram[BL6_ADDR_PAL_FG + 0] == 0xBFu); /* CUEX Bootloader warm cream fg[0] */
+
+    /* Click UI Sound row (row 8 -> y=66) -> mutes SFX */
+    env.host.mouse_y = 66;
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_L, 0u);
+    assert(env.host.sfx_enabled == 0u);
+    un_boot6_play_sfx(&env.host, BL6_SFX_CONFIRM);
+    assert(env.host.audio_rem == 0u);
+
+    /* Right-click closes Settings window back to SD view */
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_R, 0u);
+    assert(env.host.view_mode == BL6_VIEW_SD && env.released == 0u);
+
+    free(img);
+}
+
+typedef struct {
+    SimEnv       *env;
+    UnBoot6Prefs  saved;
+    uint8_t       has_saved;
+} PrefsEnv;
+
+static void psim_tx(void *ctx, const uint8_t *d, size_t n) { sim_tx(((PrefsEnv *)ctx)->env, d, n); }
+static void psim_baud(void *ctx, uint32_t b) { sim_set_baud(((PrefsEnv *)ctx)->env, b); }
+static void psim_rel(void *ctx, uint8_t r) { sim_on_release(((PrefsEnv *)ctx)->env, r); }
+static bool psim_load(void *ctx, UnBoot6Prefs *out)
+{
+    PrefsEnv *pe = (PrefsEnv *)ctx;
+    if (!pe->has_saved) return false;
+    *out = pe->saved;
+    return true;
+}
+static bool psim_save(void *ctx, const UnBoot6Prefs *in)
+{
+    PrefsEnv *pe = (PrefsEnv *)ctx;
+    pe->saved = *in;
+    pe->has_saved = 1u;
+    return true;
+}
+
+static void test_bl5_parity_and_advanced_features(void)
+{
+    /* Build FAT16 image with:
+     *  - _MACOS.UZE (macOS dotfile -> MUST be skipped!)
+     *  - GAMES/ subdirectory (cluster 6 -> contains SUBGAME.UZE at cluster 7 + ".." entry)
+     *  - HERO.UZE with 2-line BL5 description at 0x153..0x192! */
+    const size_t nsec = 64;
+    uint8_t *img = (uint8_t *)calloc(nsec, 512);
+    assert(img != NULL);
+
+    wr16(img + 11, 512u);
+    img[13] = 2u;
+    wr16(img + 14, 1u);
+    img[16] = 1u;
+    wr16(img + 17, 16u);
+    wr16(img + 22, 1u);
+    wr16(img + 510, 0xAA55u);
+
+    uint8_t *fat = img + 512;
+    wr16(fat + 0, 0xFFF8u);
+    for (uint16_t c = 1u; c < 10u; ++c) wr16(fat + c * 2u, 0xFFFFu);
+
+    /* Root dir @ LBA 2, data_lba = 3 (clus c -> LBA 3 + (c-2)*2) */
+    uint8_t *root = img + 2u * 512u;
+    memcpy(root + 0, "_MACOS  UZE", 11u);
+    root[11] = 0x20u;
+    wr16(root + 26u, 3u);
+
+    memcpy(root + 32, "HERO    UZE", 11u);
+    root[32 + 11] = 0x20u;
+    wr16(root + 32 + 26u, 4u); /* LBA 7 */
+
+    memcpy(root + 64, "GAMES      ", 11u);
+    root[64 + 11] = 0x10u; /* Subdirectory */
+    wr16(root + 64 + 26u, 6u); /* LBA 11 */
+
+    uint8_t *hero = img + 7u * 512u;
+    make_uze_header(hero, "Hero Quest", "UzeDev", 2026, 32768u, false);
+    memcpy(hero + 0x153u, "Classic action adventure on", 27u);
+    memcpy(hero + 0x173u, "Uzebox with BL5 description!", 28u);
+
+    /* Subdirectory GAMES @ cluster 6 (LBA 11): ".", "..", "SUBGAME.UZE" (cluster 7 -> LBA 13) */
+    uint8_t *sub = img + 11u * 512u;
+    memcpy(sub + 0, ".          ", 11u); sub[11] = 0x10u; wr16(sub + 26u, 6u);
+    memcpy(sub + 32, "..         ", 11u); sub[32 + 11] = 0x10u; wr16(sub + 32 + 26u, 0u);
+    memcpy(sub + 64, "SUBGAME UZE", 11u); sub[64 + 11] = 0x20u; wr16(sub + 64 + 26u, 7u);
+    make_uze_header(img + 13u * 512u, "Sub Folder Game", "UzeDev", 2026, 16384u, false);
+
+    /* 1. Test SD hot-swap auto-retry: start with NO SD card, plug in, tick 60 frames -> auto-loads! */
+    SimEnv env;
+    PrefsEnv pe;
+    memset(&env, 0, sizeof(env));
+    memset(&pe, 0, sizeof(pe));
+    pe.env = &env;
+
+    UnBoot6Io io;
+    memset(&io, 0, sizeof(io));
+    io.tx = psim_tx;
+    io.set_baud = psim_baud;
+    io.on_release = psim_rel;
+    io.load_prefs = psim_load;
+    io.save_prefs = psim_save;
+    io.ctx = &pe;
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+
+    const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+
+    sim_send_tick(&env, 0u, 0u, 0u);
+    assert(env.host.sd_ok == 0u && env.host.rom_count == 0u);
+
+    /* Insert SD card and advance 60 idle ticks -> automatic hot-swap detection! */
+    env.sd_img = img;
+    env.sd_sectors = nsec;
+    for (int t = 0; t < 61; ++t) {
+        sim_send_tick(&env, 0u, 0u, 0u);
+    }
+    assert(env.host.sd_ok == 1u);
+    /* _MACOS.UZE filtered out -> only GAMES/ (idx 0, dir) and Hero Quest (idx 1) */
+    assert(env.host.rom_count == 2u);
+    assert(env.host.roms[0].is_dir == 1u && strcmp(env.host.roms[0].name, "GAMES") == 0);
+    assert(env.host.roms[1].is_dir == 0u && strcmp(env.host.roms[1].name, "Hero Quest") == 0);
+
+    /* 2. Press A on GAMES/ -> enters subdirectory and lists ".." + "Sub Folder Game", press B -> returns! */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+    assert(env.host.dir_depth == 1u && env.host.rom_count == 2u);
+    assert(strcmp(env.host.roms[0].name, "..") == 0 && strcmp(env.host.roms[1].name, "Sub Folder Game") == 0);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_B, 0u);
+    assert(env.host.dir_depth == 0u && env.host.rom_count == 2u);
+
+    /* 3. Move DOWN to Hero Quest -> verifies BL5 2-line description loaded into sel_desc1/sel_desc2! */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
+    assert(env.host.sel_idx == 1u);
+    assert(strcmp(env.host.sel_desc1, "Classic action adventure on") == 0);
+    assert(strcmp(env.host.sel_desc2, "Uzebox with BL5 description!") == 0);
+
+    /* 4. Press X -> stars Hero Quest as favorite & persists prefs; press Y -> filters to [FAV]! */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_X, 0u);
+    assert(env.host.roms[1].is_fav == 1u && pe.has_saved == 1u && pe.saved.fav_count == 1u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_Y, 0u);
+    assert(env.host.sd_filter == BL6_FILTER_FAV);
+
+    /* 5. Open Settings -> enable SFX+MUSIC (row 3: SFX -> OFF -> SFX+MUSIC) -> verify ambient music streams! */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_SELECT, 0u);
+    for (int k = 0; k < 3; ++k) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
+    }
+    assert(env.host.settings_sel == 3u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u); /* SFX -> OFF */
+    assert(env.host.sfx_mode == BL6_SFX_MODE_OFF);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u); /* OFF -> SFX+MUSIC */
+    assert(env.host.sfx_mode == BL6_SFX_MODE_MUSIC);
+    env.host.audio_rem = 0u; /* Clear confirm SFX; ambient music must still advance audio_wr_pair! */
+    uint8_t wr0 = env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_AUDIO_WR_PAIR];
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_AUDIO_WR_PAIR] != wr0);
+
+    /* 6. Open Custom RGB Color Tweaker (settings_sel 4) -> adjust Text Red -> switches to CUSTOM & persists! */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
+    assert(env.host.settings_sel == 4u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+    assert(env.host.view_mode == BL6_VIEW_COLORS && env.host.theme_preset == BL6_THEME_CUSTOM);
+    uint8_t fg_before = env.host.custom_fg;
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_LEFT, 0u);
+    assert(env.host.custom_fg != fg_before && pe.saved.custom_fg == env.host.custom_fg);
+
+    /* 7. Reboot host with saved prefs + auto_flash_single=1 -> verifies prefs load & BL5 single-ROM auto-flash! */
+    pe.saved.auto_flash_single = 1u;
+    memset(&env, 0, sizeof(env));
+    env.sd_img = img;
+    env.sd_sectors = nsec;
+    pe.env = &env;
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+    assert(env.host.theme_preset == BL6_THEME_CUSTOM && env.host.sfx_mode == BL6_SFX_MODE_MUSIC);
+    assert(env.host.auto_flash_single == 1u && env.host.fav_count == 1u);
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+    sim_send_tick(&env, 0u, 0u, 0u);
+    /* Single bootable game HERO.UZE (cluster 4) must auto-flash & release! */
+    assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD && env.boot_sd_cluster == 4u);
+
+    free(img);
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -815,7 +1134,9 @@ int main(void)
     test_fat32_and_snes_mouse();
     test_direct_flash_60k_and_sd_write();
     test_online_rucat3_and_tunnel5();
-    printf("PASS: un_boot6_host (CRC16/CRC32, RLE, handshake, FAT16/FAT32, 15.18kHz PCM, RUCAT3 HTTPS, Room Tunnel 5, auto-update, SD install, direct flash; sizeof=%zu B)\n",
+    test_uzenet_theme_and_settings_window();
+    test_bl5_parity_and_advanced_features();
+    printf("PASS: un_boot6_host (BL6 v6.0: BL5 parity, 2-line desc, subdirs, favorites, hot-swap SD, 1-ROM auto-flash, CUEX/UZENET/Custom RGB themes, chiptune music, prefs persistence; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }

@@ -29,7 +29,11 @@
 #pragma once
 
 
+#ifdef THIN_CLIENT
+#define VMODE_ASM_SOURCE    "videoMode0/videoMode0_thin.s"
+#else
 #define VMODE_ASM_SOURCE    "videoMode0/videoMode0.s"
+#endif
 #define VMODE_C_SOURCE      "videoMode0/videoMode0.c"
 #define VMODE_C_PROTOTYPES  "videoMode0/videoMode0.h"
 #define VMODE_FUNC          sub_video_mode0

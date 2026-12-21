@@ -6,9 +6,9 @@ KERNEL_DIR ?= ../kernel
 # V5: Bootloader5 5.0.13, kept in the repo with the browser emulator.
 BOOTLOADER_DIR ?= ../../../uzenet-browser/bootloader5/default
 PAYLOAD ?= $(BOOTLOADER_DIR)/Bootloader5.hex
-# V6: the UzeNet game loader (demos/BootloaderUzenet), built on Bootloader5.
+# V6: the UzeNet BL6 ESP8266 thin-client bootloader (38x24 RAM-font + BootLib ABI).
 BOOTLOADER6_DIR ?= ../../Bootloader6/default
-PAYLOAD6 ?= $(BOOTLOADER6_DIR)/Bootloader5.hex
+PAYLOAD6 ?= $(BOOTLOADER6_DIR)/thin-fit.hex
 EXEEXT :=
 ifeq ($(OS),Windows_NT)
 EXEEXT := .exe
@@ -49,9 +49,9 @@ payload6.c: payload6_meta.h
 $(BOOTLOADER_DIR)/Bootloader5.hex:
 	$(MAKE) -C "$(BOOTLOADER_DIR)" Bootloader5.hex
 	@test -f "$@" || { echo "ERROR: Bootloader5.hex is missing after building Bootloader5."; exit 1; }
-$(BOOTLOADER6_DIR)/Bootloader5.hex:
-	$(MAKE) -C "$(BOOTLOADER6_DIR)" Bootloader5.hex
-	@test -f "$@" || { echo "ERROR: Bootloader5.hex is missing after building Bootloader6."; exit 1; }
+$(BOOTLOADER6_DIR)/thin-fit.hex: FORCE
+	$(MAKE) -C "$(BOOTLOADER6_DIR)" fit-thin
+	@test -f "$@" || { echo "ERROR: thin-fit.hex is missing after building Bootloader6."; exit 1; }
 ifneq ($(PAYLOAD),$(BOOTLOADER_DIR)/Bootloader5.hex)
 $(PAYLOAD):
 	@echo "ERROR: payload $@ is missing; build it first or select an existing HEX."

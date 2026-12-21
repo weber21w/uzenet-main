@@ -19,7 +19,7 @@ p.add_argument('--api-tools', type=Path, required=True)
 p.add_argument('--bootjacker', type=Path, default=ROOT / 'default/BJTEST.UZE',
                help='make emulator-test: skips the chip ID checks emulators cannot answer')
 p.add_argument('--bl5', type=Path, default=ROOT / '../../uzenet-browser/bootloader5/default/Bootloader5.hex')
-p.add_argument('--bl6', type=Path, default=ROOT / '../Bootloader6/default/Bootloader5.hex')
+p.add_argument('--bl6', type=Path, default=ROOT / '../Bootloader6/default/thin-fit.hex')
 p.add_argument('--untool', type=Path, help='UN_TOOL.UZE for the return test')
 p.add_argument('--output', type=Path, default=Path(tempfile.gettempdir()) / 'bootjacker-emulator')
 a = p.parse_args()

@@ -34,6 +34,7 @@
 
 
 
+#ifndef THIN_CLIENT
 .section .bss
 
 ; 64-byte alignment allows base + index without a carry into ZH.
@@ -47,6 +48,7 @@ uart_rx_head:   .space 1
 ; Timer0 compare B is unused: COM0B and its interrupt are disabled, and
 ; OCR0A remains the CTC TOP for the video clock. OCR0B is private scratch.
 .equ uart_rx_errors, _SFR_MEM_ADDR(OCR0B)
+#endif
 
 
 
@@ -66,6 +68,56 @@ uart_rx_head:   .space 1
 ;****************************
 
 update_sound:
+
+#ifdef THIN_CLIENT
+	; 15.7 kHz 8-bit unsigned PCM ring buffer (512 bytes @ audio_buf 0x0800..0x09FF).
+	; OCR0B = rd_pair (0..255), GPIOR0.3 = odd/even byte in pair, ui_ctrl[6] = atomic wr_pair.
+	; Exact 134 cycles total (125 before sbi SYNC, +2 sbi, +3 GPIOR2 dec, +4 ret) on ALL paths!
+	in    ZL,      _SFR_IO_ADDR(OCR0B)  ; 1 cy (rd_pair)
+	lds   r0,      ui_ctrl + 6          ; 2 cy (atomic wr_pair)
+	cp    ZL,      r0                   ; 1 cy
+	breq  audio_empty                   ; 1/2 cy (data: 5, empty: 6)
+
+	; Non-empty path (5 cy):
+	ldi   ZH,      hi8(audio_buf)       ; 1 cy (6)
+	lsl   ZL                            ; 1 cy (bit 7 -> Carry) (7)
+	clr   r1                            ; 1 cy (guarantee r1 == 0 even if FAT mul interrupted) (8)
+	adc   ZH,      r1                   ; 1 cy (ZH = 0x08 or 0x09) (9)
+	sbic  _SFR_IO_ADDR(GPIOR0), 3       ; 1/2 cy (even: 11, odd: 10)
+	rjmp  audio_odd                     ; 2 cy -> odd at 12
+
+	; Even sample (11 cy):
+	sbi   _SFR_IO_ADDR(GPIOR0), 3       ; 2 cy (13)
+	ld    r0,      Z                    ; 2 cy (15)
+	rjmp  .                             ; 2 cy (17)
+	rjmp  audio_out                     ; 2 cy -> audio_out at 19!
+
+audio_odd:                              ; 12 cy
+	cbi   _SFR_IO_ADDR(GPIOR0), 3       ; 2 cy (14)
+	ldd   r0,      Z + 1                ; 2 cy (16)
+	in    ZL,      _SFR_IO_ADDR(OCR0B)  ; 1 cy (17)
+	inc   ZL                            ; 1 cy (18)
+	out   _SFR_IO_ADDR(OCR0B), ZL       ; 1 cy -> audio_out at 19!
+
+audio_out:                              ; 19 cy
+	sts   _SFR_MEM_ADDR(OCR2A), r0      ; 2 cy (21)
+	ldi   ZL,      32                   ; 1 + 3 + 95 + 4 + 1 = 104 cy -> 125 cy EXACT!
+	rcall joypad_wait_loop
+	nop
+	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN ; 2 cy (127)
+	in    ZL,      _SFR_IO_ADDR(GPIOR2) ; 1 cy (128)
+	dec   ZL                            ; 1 cy (129)
+	out   _SFR_IO_ADDR(GPIOR2), ZL      ; 1 cy (130)
+	ret                                 ; 4 cy (134)
+
+audio_empty:                            ; 6 cy
+	ldi   ZH,      0x80                 ; 1 cy (DC mid-rail silence) (7)
+	mov   r0,      ZH                   ; 1 cy (8)
+	clr   r1                            ; 1 cy (9)
+	WAIT  ZL,      8                    ; 8 cy (17)
+	rjmp  audio_out                     ; 2 cy -> audio_out at 19!
+
+#else
 
 #ifdef FAST_RX
 	; VSYNC now generates its own edges. This helper only emits ordinary
@@ -147,6 +199,7 @@ uart_rx_slot_end:
 	; Done
 
 	ret
+#endif /* THIN_CLIENT */
 
 #ifdef FAST_RX
 ; Fixed 34 cycles including RET. r18 is preserved; no flag result.
@@ -228,6 +281,7 @@ Uart_Lock:
 	ret
 #endif
 
+#ifndef THIN_CLIENT
 ; Nonblocking foreground consumer. C set: r24 is a byte; C clear: empty.
 ; Clobbers r25, Z (also r0 in FAST_RX loading mode). Foreground calls
 ; have IRQs enabled. Check uart_rx_errors before accepting a staged image.
@@ -257,3 +311,4 @@ Uart_Read_Buffered:
 uart_read_empty:
 	; Empty: equality in CP cleared carry. Received byte: SEC set it.
 	ret
+#endif
