@@ -4,6 +4,7 @@ import os, re
 
 root = Path(__file__).resolve().parents[1]
 font_candidates = [
+    root / 'tools/font-8x8-full.inc',
     root.parent / 'tutorial/data/font-8x8-full.inc',
     Path(os.environ.get('UZEBOX_ROOT', '')) / 'demos/tutorial/data/font-8x8-full.inc',
     Path.home() / 'dev/uzebox-master/demos/tutorial/data/font-8x8-full.inc',
