@@ -12,6 +12,10 @@
 #include "un_boot6_host.h"
 
 static UnBoot6Host *un_boot6_ctx;
+#ifdef __XTENSA__
+static UnBoot6RomEntry *un_boot6_roms;
+static UnBoot6OnlineEntry *un_boot6_online;
+#endif
 static uint8_t un_boot6_probe_match;
 static uint8_t un_boot6_pass[4];
 static uint8_t un_boot6_pass_len, un_boot6_pass_pos;
@@ -58,6 +62,14 @@ static void un_boot6_esp_http_close(bool free_handle)
 
 static bool un_boot6_esp_http_open_at(const char *path, uint32_t offset, uint32_t *out_total)
 {
+    tcpip_adapter_ip_info_t ip;
+    memset(&ip, 0, sizeof(ip));
+    if (tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA, &ip) != ESP_OK || ip.ip.addr == 0u) {
+        return false;
+    }
+    if (!un_boot6_http_cl && esp_get_free_heap_size() < 6144u) {
+        return false;
+    }
     char url[192];
     const char *base = CONFIG_UN_BOOT6_UPDATER_URL;
     size_t blen = strlen(base);
@@ -631,9 +643,13 @@ static void un_boot6_io_tx(void *ctx, const uint8_t *data, size_t len)
 static void un_boot6_io_set_baud(void *ctx, uint32_t baud)
 {
     (void)ctx;
+    uint32_t prev = 0;
+    (void)uart_get_baudrate(esp_at_uart_port, &prev);
     (void)at_port_wait_write_complete(250);
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
-    ets_delay_us(50);
+    /* uart_wait_tx_done returns when TX FIFO empties while the final byte is
+     * still in the hardware shift register (~1.04 ms @ 9600, ~100 us @ 99.4k). */
+    ets_delay_us((prev <= 19200u) ? 2000u : 250u);
 #endif
     (void)uart_set_baudrate(esp_at_uart_port, baud);
 }
@@ -645,6 +661,16 @@ static void un_boot6_release_locked(void)
 #endif
 #if !defined(UN_NET_HOST_TEST)
     un_boot6_lan_close_all();
+#endif
+#ifdef __XTENSA__
+    if (un_boot6_online) {
+        free(un_boot6_online);
+        un_boot6_online = NULL;
+    }
+    if (un_boot6_roms) {
+        free(un_boot6_roms);
+        un_boot6_roms = NULL;
+    }
 #endif
     if (un_boot6_ctx) {
         free(un_boot6_ctx);
@@ -675,6 +701,28 @@ static void un_boot6_probe_byte(uint8_t b)
             if (!un_boot6_ctx) {
                 return;
             }
+#ifdef __XTENSA__
+            uint8_t rom_cap = BL6_MAX_ROMS;
+            un_boot6_roms = (UnBoot6RomEntry *)calloc(rom_cap, sizeof(UnBoot6RomEntry));
+            if (!un_boot6_roms) {
+                rom_cap = 16u;
+                un_boot6_roms = (UnBoot6RomEntry *)calloc(rom_cap, sizeof(UnBoot6RomEntry));
+            }
+            if (!un_boot6_roms) {
+                rom_cap = 8u;
+                un_boot6_roms = (UnBoot6RomEntry *)calloc(rom_cap, sizeof(UnBoot6RomEntry));
+            }
+            if (!un_boot6_roms) {
+                free(un_boot6_ctx);
+                un_boot6_ctx = NULL;
+                return;
+            }
+            uint8_t online_cap = BL6_MAX_ONLINE;
+            un_boot6_online = (UnBoot6OnlineEntry *)calloc(online_cap, sizeof(UnBoot6OnlineEntry));
+            if (!un_boot6_online) {
+                online_cap = 0u;
+            }
+#endif
             UnBoot6Io io;
             memset(&io, 0, sizeof(io));
             io.tx = un_boot6_io_tx;
@@ -700,6 +748,9 @@ static void un_boot6_probe_byte(uint8_t b)
             un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_99K);
 #else
             un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_1790K);
+#endif
+#ifdef __XTENSA__
+            un_boot6_set_storage(un_boot6_ctx, un_boot6_roms, rom_cap, un_boot6_online, online_cap);
 #endif
 #if !defined(UN_NET_HOST_TEST)
             un_boot6_lan_refresh_ip(un_boot6_ctx);

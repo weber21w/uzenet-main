@@ -297,6 +297,15 @@ static int32_t un_at_write(uint8_t *data,int32_t n) {
 #endif
         xSemaphoreTake(un_tx_lock,portMAX_DELAY);
         UN_RT_STAGE(UN_RT_WRITE,2);
+#ifdef CONFIG_UN_BOOT6_HOST
+        if(un_boot6_owned()){
+            xSemaphoreGive(un_tx_lock);
+#ifdef CONFIG_UN_BOOT_STREAM
+            xSemaphoreGive(un_rx_lock);
+#endif
+            break;
+        }
+#endif
         deferred=un_session.active!=0;
 #ifdef CONFIG_UN_BOOT_STREAM
         if(deferred || un_capture || !un_transparent)un_boot_match=0;
@@ -441,7 +450,10 @@ static bool un_uart_notify(int32_t n,uint32_t timeout) {
     if(ucp_active){xTaskNotifyGive(un_task_handle);return true;}
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
-    if(un_boot6_owned() || un_boot6_eligible()){xTaskNotifyGive(un_task_handle);return true;}
+    if(un_ready && un_task_handle && (un_boot6_owned() || un_boot6_eligible())){
+        xTaskNotifyGive(un_task_handle);
+        return true;
+    }
 #endif
     bool active=false;
     if(un_uart_direct())return esp_at_port_recv_data_notify(n,timeout);
