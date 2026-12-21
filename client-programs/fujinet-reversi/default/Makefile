@@ -5,7 +5,7 @@ PYTHON ?= python3
 PACKROM ?= $(UZEBOX_ROOT)/bin/packrom
 ROM_BUILD := $(shell $(PYTHON) ../../UzenetRadio/tools/uzenet_rom_metadata.py ../official-rom.json --field build)
 CFLAGS = -DREVERSI_BUILD=$(ROM_BUILD)UL -mmcu=atmega644 -DF_CPU=28636360UL -Os -std=gnu99 -Wall -ffunction-sections -fdata-sections -I$(KERNEL_DIR) -I../../UzenetRadio
-CFLAGS += -DSOUND_MIXER=3 -DNO_CHANNELS=1 -DCUSTOM_MIXER_FILE='"$(abspath ../../UzenetRadio/radioMixer/soundMixerRadio.s)"' -DAUDIO_OUT_HSYNC_CYCLES=135 -DAUDIO_OUT_VSYNC_CYCLES=68 -DVIDEO_MODE=5 -DINTRO_LOGO=0 -DSCREEN_TILES_V=28 -DUART=1 -DUART_RX_BUFFER_SIZE=256 -DUART_TX_BUFFER_SIZE=2
+CFLAGS += -DSOUND_MIXER=3 -DNO_CHANNELS=1 -DCUSTOM_MIXER_FILE='"$(abspath ../../fujinet-common/soundMixerFujinetUart1.s)"' -DAUDIO_OUT_HSYNC_CYCLES=135 -DAUDIO_OUT_VSYNC_CYCLES=68 -DVIDEO_MODE=5 -DINTRO_LOGO=0 -DSCREEN_TILES_V=28 -DUART=1 -DUART_RX_BUFFER_SIZE=256 -DUART_TX_BUFFER_SIZE=2
 OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o reversi.o uzenet_boot_client.o
 .PHONY: all
 all: FN_REVRS.UZE
@@ -27,4 +27,4 @@ FN_REVRS.UZE: reversi.hex ../gameinfo.properties
 	$(PACKROM) $< $@ ../gameinfo.properties
 
 
-uzeboxSoundEngineCore.o: ../../UzenetRadio/radioMixer/soundMixerRadio.s
+uzeboxSoundEngineCore.o: ../../fujinet-common/soundMixerFujinetUart1.s

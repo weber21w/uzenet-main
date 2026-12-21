@@ -6,9 +6,9 @@ KERNEL_DIR = $(UZEBOX_ROOT)/kernel
 PYTHON ?= python3
 CC = avr-gcc
 ROM_BUILD := $(shell $(PYTHON) $(RADIO_DIR)/tools/uzenet_rom_metadata.py ../official-rom.json --field build)
-MIXER = $(abspath $(RADIO_DIR)/radioMixer/soundMixerRadio.s)
+MIXER = $(abspath ../../fujinet-common/soundMixerFujinetRadioUart.s)
 CFLAGS = -DBRIDGE_BUILD=$(ROM_BUILD)UL -mmcu=atmega644 -DF_CPU=28636360UL -Os -std=gnu99 -Wall -ffunction-sections -fdata-sections -gdwarf-2 -I$(KERNEL_DIR) -I$(RADIO_DIR) -I$(UZENET_ROOT)/uzenet-uzebox-client
-CFLAGS += -DSOUND_MIXER=3 -DNO_CHANNELS=1 -DCUSTOM_MIXER_FILE='"$(MIXER)"' -DAUDIO_OUT_HSYNC_CYCLES=135 -DAUDIO_OUT_VSYNC_CYCLES=68 -DVIDEO_MODE=5 -DINTRO_LOGO=0 -DSCREEN_TILES_V=28 -DFIRST_RENDER_LINE=20 -DUART=1 -DUART_RX_BUFFER_SIZE=256 -DUART_TX_BUFFER_SIZE=2
+CFLAGS += -DRADIO_RX_BYTES=704 -DSOUND_MIXER=3 -DNO_CHANNELS=1 -DCUSTOM_MIXER_FILE='"$(MIXER)"' -DAUDIO_OUT_HSYNC_CYCLES=135 -DAUDIO_OUT_VSYNC_CYCLES=68 -DVIDEO_MODE=5 -DINTRO_LOGO=0 -DSCREEN_TILES_V=28 -DFIRST_RENDER_LINE=20 -DUART=1 -DUART_RX_BUFFER_SIZE=256 -DUART_TX_BUFFER_SIZE=2
 OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o bridge.o uzenet_boot_client.o radio_uart.o
 ifeq ($(OS),Windows_NT)
 PACKROM ?= $(UZEBOX_ROOT)/tools/packrom/packrom.exe
@@ -35,4 +35,4 @@ bridge.hex: bridge.elf
 	avr-objcopy -O ihex -R .eeprom $< $@
 FN_BRIDG.UZE: bridge.hex ../gameinfo.properties
 	$(PACKROM) $< $@ ../gameinfo.properties
-uzeboxSoundEngineCore.o: $(RADIO_DIR)/radioMixer/soundMixerRadio.s
+uzeboxSoundEngineCore.o: ../../fujinet-common/soundMixerFujinetRadioUart.s

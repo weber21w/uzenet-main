@@ -8,6 +8,16 @@
   ],
   "programs": [
     {
+      "name": "Amoebax",
+      "title": "Amoebax",
+      "tag": "amoebax-latest",
+      "asset": "Amoebax.uze",
+      "cwd": "default",
+      "toolchain": "avr-gcc-7.3",
+      "cmd": "make -o ../data/amoebax_audio.bin -o ../data/amoebax_audio.h -o ../data/score1_pcm.c -o ../data/score1_pcm.h UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/Amoebax.uze"
+    },
+    {
       "name": "ArduBaseball",
       "title": "ArduBaseball",
       "tag": "ardubaseball-latest",
@@ -53,6 +63,16 @@
       "output": "default/Backgammon.uze"
     },
     {
+      "name": "BlockAttack",
+      "title": "Block Attack Net",
+      "tag": "blockattack-latest",
+      "asset": "BlockAttackNet.uze",
+      "cwd": ".",
+      "toolchain": "avr-gcc-7.3",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/BlockAttackNet.uze"
+    },
+    {
       "name": "BootJacker",
       "title": "BootJacker",
       "tag": "bootjacker-latest",
@@ -60,6 +80,24 @@
       "cwd": "default",
       "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
       "output": "default/BJTOV5.UZE"
+    },
+    {
+      "name": "CatacombsOfTheDamned",
+      "title": "Catacombs Of The Damned",
+      "tag": "catacombsofthedamned-latest",
+      "asset": "CATACMBS.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/CATACMBS.UZE"
+    },
+    {
+      "name": "ColumnsUzenet",
+      "title": "Columns UzeNet",
+      "tag": "columnsuzenet-latest",
+      "asset": "COLUNET.UZE",
+      "cwd": ".",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/COLUNET.UZE"
     },
     {
       "name": "Contra",
@@ -89,6 +127,195 @@
       "output": "default/FRGFEAST.uze"
     },
     {
+      "name": "fujinet-5cardstud",
+      "title": "FujiNet 5 Card Stud",
+      "tag": "fujinet-5cardstud-latest",
+      "asset": "FN_5CARD.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_5CARD.UZE"
+    },
+    {
+      "name": "fujinet-battleship",
+      "title": "FujiNet Battleships",
+      "tag": "fujinet-battleship-latest",
+      "asset": "FNBATTLE.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FNBATTLE.UZE"
+    },
+    {
+      "name": "fujinet-blokus",
+      "title": "FujiNet Blokus",
+      "tag": "fujinet-blokus-latest",
+      "asset": "FN_BLOKU.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_BLOKU.UZE"
+    },
+    {
+      "name": "fujinet-bridge",
+      "title": "FujiNet Bridge",
+      "tag": "fujinet-bridge-latest",
+      "asset": "FN_BRIDG.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_BRIDG.UZE"
+    },
+    {
+      "name": "fujinet-checkers",
+      "title": "FujiNet Checkers",
+      "tag": "fujinet-checkers-latest",
+      "asset": "FN_CHECK.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_CHECK.UZE"
+    },
+    {
+      "name": "fujinet-chinese-checkers",
+      "title": "FujiNet Chinese Checkers",
+      "tag": "fujinet-chinese-checkers-latest",
+      "asset": "FN_CHNCK.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_CHNCK.UZE"
+    },
+    {
+      "name": "fujinet-connect-four",
+      "title": "FujiNet Connect Four",
+      "tag": "fujinet-connect-four-latest",
+      "asset": "FN_CONN4.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_CONN4.UZE"
+    },
+    {
+      "name": "fujinet-crazy-eights",
+      "title": "FujiNet Crazy Eights",
+      "tag": "fujinet-crazy-eights-latest",
+      "asset": "FN_CRAZY.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_CRAZY.UZE"
+    },
+    {
+      "name": "fujinet-cribbage",
+      "title": "FujiNet Cribbage",
+      "tag": "fujinet-cribbage-latest",
+      "asset": "FN_CRIBB.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_CRIBB.UZE"
+    },
+    {
+      "name": "fujinet-dominoes",
+      "title": "FujiNet Dominoes",
+      "tag": "fujinet-dominoes-latest",
+      "asset": "FN_DOMIN.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_DOMIN.UZE"
+    },
+    {
+      "name": "fujinet-fujirkle",
+      "title": "Fujirkle",
+      "tag": "fujinet-fujirkle-latest",
+      "asset": "FN_FARKL.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_FARKL.UZE"
+    },
+    {
+      "name": "fujinet-fujitzee",
+      "title": "Fujitzee",
+      "tag": "fujinet-fujitzee-latest",
+      "asset": "FUJITZEE.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FUJITZEE.UZE"
+    },
+    {
+      "name": "fujinet-hearts",
+      "title": "FujiNet Hearts",
+      "tag": "fujinet-hearts-latest",
+      "asset": "FN_HEART.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_HEART.UZE"
+    },
+    {
+      "name": "fujinet-holdem",
+      "title": "FujiNet Texas Holdem",
+      "tag": "fujinet-holdem-latest",
+      "asset": "FN_HOLDM.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_HOLDM.UZE"
+    },
+    {
+      "name": "fujinet-morris",
+      "title": "FujiNet Nine Mens Morris",
+      "tag": "fujinet-morris-latest",
+      "asset": "FN_MORRI.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_MORRI.UZE"
+    },
+    {
+      "name": "fujinet-quoridor",
+      "title": "FujiNet Quoridor",
+      "tag": "fujinet-quoridor-latest",
+      "asset": "FN_QUORI.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_QUORI.UZE"
+    },
+    {
+      "name": "fujinet-reversi",
+      "title": "FujiNet Reversi",
+      "tag": "fujinet-reversi-latest",
+      "asset": "FN_REVRS.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_REVRS.UZE"
+    },
+    {
+      "name": "fujinet-rts",
+      "title": "FujiNet RTS",
+      "tag": "fujinet-rts-latest",
+      "asset": "FN_RTS.UZE",
+      "cwd": "uzebox/default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "uzebox/default/FN_RTS.UZE"
+    },
+    {
+      "name": "fujinet-spades",
+      "title": "FujiNet Spades",
+      "tag": "fujinet-spades-latest",
+      "asset": "FN_SPADE.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_SPADE.UZE"
+    },
+    {
+      "name": "fujinet-stratego",
+      "title": "FujiNet Stratego",
+      "tag": "fujinet-stratego-latest",
+      "asset": "FN_STRAT.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FN_STRAT.UZE"
+    },
+    {
+      "name": "Gauntlet",
+      "title": "Gauntlet 128K",
+      "tag": "gauntlet-latest",
+      "asset": "GAUNT128.UZE",
+      "cwd": ".",
+      "cmd": "python3 tools/build_release.py",
+      "output": "default/GAUNT128.UZE"
+    },
+    {
       "name": "JumpnBump",
       "title": "Jump 'n Bump",
       "tag": "jumpnbump-latest",
@@ -96,6 +323,15 @@
       "cwd": "default",
       "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
       "output": "default/JUMPNBMP.UZE"
+    },
+    {
+      "name": "KittyBros",
+      "title": "KittyBros",
+      "tag": "kittybros-latest",
+      "asset": "KittyBros.uze",
+      "cwd": ".",
+      "cmd": "make PYTHON=python3 UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/KittyBros.uze"
     },
     {
       "name": "Lichess",
@@ -125,6 +361,16 @@
       "output": "build/MarbleMadness.uze"
     },
     {
+      "name": "Megatris",
+      "title": "Megatris UzeNet",
+      "tag": "megatris-latest",
+      "asset": "MEGATRIS.UZE",
+      "cwd": ".",
+      "toolchain": "avr-gcc-7.3",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/MEGATRIS.UZE"
+    },
+    {
       "name": "MoleMania",
       "title": "Mole Mania",
       "tag": "molemania-latest",
@@ -150,6 +396,15 @@
       "cwd": "default",
       "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
       "output": "default/RoadDemo.uze"
+    },
+    {
+      "name": "RomUpdater",
+      "title": "UzeNet ROM Updater",
+      "tag": "romupdater-latest",
+      "asset": "RomUpdater.uze",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/RomUpdater.uze"
     },
     {
       "name": "UfoRace",

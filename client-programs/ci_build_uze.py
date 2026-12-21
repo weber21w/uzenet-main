@@ -53,7 +53,9 @@ def detect_targets(base_sha, head_sha, requested):
     hits = set()
     for f in changed_files:
         parts = Path(f).parts
-        if len(parts) >= 2 and parts[0] == "client-programs" and parts[1] in by_name:
+        if len(parts) >= 2 and parts[0] == "client-programs" and parts[1] == "fujinet-common":
+            hits.update(k for k in by_name if k.startswith("fujinet-"))
+        elif len(parts) >= 2 and parts[0] == "client-programs" and parts[1] in by_name:
             hits.add(parts[1])
         elif parts and parts[0] in ("custom-firmware", "uzenet-uzebox-client"):
             # Shared firmware/client headers can affect UzeNet games.

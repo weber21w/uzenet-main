@@ -27,7 +27,7 @@ def main():
             raise SystemExit('Missing committed build input: default/' + name)
     command = ['make', '-C', str(ROOT / 'default'), '-j', str(args.jobs),
                'PYTHON=' + sys.executable,
-               'UZENET_FW=' + str(ROOT / 'vendor/uzenet-firmware')]
+               'UZENET_FW=' + str(ROOT.parent.parent / 'custom-firmware')]
     # Asset regeneration is a separate workflow requiring external NES captures.
     # -o also skips those rules' capture prerequisites in a clean checkout.
     for name in frozen:

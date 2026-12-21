@@ -14,7 +14,7 @@ KERNEL_DIR ?= ../../../kernel
 PACKROM ?= ../../../tools/packrom/packrom
 INFO = ../gameinfo.properties
 UZENET_FIRMWARE ?= ../../../custom-firmware
-PYTHON ?= python
+PYTHON ?= python3
 SPRITE_PARITY_ONLY ?= 0
 
 KERNEL_OPTIONS = -DVIDEO_MODE=13 -DINTRO_LOGO=0 -DSOUND_MIXER=1 -DMUSIC_VSYNC_PROCESS=0 -DSOUND_CHANNEL_5_ENABLE=1

@@ -78,7 +78,7 @@ jobs:
       contents: write
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 8
       matrix:
         program: ${{ fromJson(needs.detect.outputs.targets) }}
     steps:
@@ -103,7 +103,7 @@ jobs:
             tar -xjf "$RUNNER_TEMP/avr.tar.bz2" --strip-components=1 -C "$RUNNER_TEMP/avr"
             echo "$RUNNER_TEMP/avr/bin" >> "$GITHUB_PATH"
           fi
-      - name: Fetch verified Uzebox kernel and build packrom
+      - name: Fetch verified Uzebox kernel and build tools
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/uzebox-inputs.tar.gz"
@@ -114,6 +114,14 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" uzebox
           mkdir -p "$RUNNER_TEMP/uzebox/bin"
           make -C "$RUNNER_TEMP/uzebox/tools/packrom" release DEST_DIR=../../bin
+          git clone --depth 1 https://github.com/Uzebox/uzebox.git "$RUNNER_TEMP/uzebox-upstream"
+          cp -n "$RUNNER_TEMP/uzebox-upstream/kernel/uzebox_linkscript.x" "$RUNNER_TEMP/uzebox/kernel/uzebox_linkscript.x"
+          make -C "$RUNNER_TEMP/uzebox-upstream/tools/gconvert" release -j2 DEST_DIR="$RUNNER_TEMP/uzebox/bin"
+          make -C "$RUNNER_TEMP/uzebox-upstream/tools/mconvert" BIN_DIR="$RUNNER_TEMP/uzebox/bin"
+          mkdir -p "$RUNNER_TEMP/uzebox-upstream/bin"
+          make -C "$RUNNER_TEMP/uzebox-upstream/tools/midiconv" library -j2
+          make -C "$RUNNER_TEMP/uzebox-upstream/tools/midiconv" programs
+          cp "$RUNNER_TEMP/uzebox-upstream/bin/midiconv" "$RUNNER_TEMP/uzebox/bin/midiconv"
       - name: Build and verify ${{ matrix.program }} UZE
         env:
           SOURCE_COMMIT: ${{ github.sha }}

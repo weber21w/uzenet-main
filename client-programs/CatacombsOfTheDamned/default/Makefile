@@ -251,6 +251,7 @@ $(SOUND_PATCHES): ../Tools/ArduboySounds.c ../Tools/arduboy_tones_to_uzebox_patc
 	$(PYTHON) ../Tools/arduboy_tones_to_uzebox_patches.py $< $@
 
 ../Generated/music-uncompressed/game_mus.inc: ../Generated/game.mid
+	@mkdir -p ../Generated/music-uncompressed
 	$(UZEBIN_DIR)/midiconv -f16 ../Generated/game.mid ../Generated/music-uncompressed/game_mus.inc -vgame_mus
 
 MIDI_UNCOMPRESSED_LIST = ../Generated/music-uncompressed/game_mus.inc
