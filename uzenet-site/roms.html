@@ -263,12 +263,12 @@
 
   <section class="card pageCard" id="uzenet-tool">
     <h2>UzeNet Tool</h2>
-    <p>Uzebox / ESP8266 &middot; v1.2 &middot; 2026-12-20 build 2026122007 &middot; 8.12 MiB</p>
-    <p>Bundles the new Bootloader 6 v6.0 ESP8266 thin-client in BootJacker (V5/V6 installer) alongside matching 1 MiB and 2/4 MiB ESP8266 UzeNet firmware with the BL6 v6.0 host enabled. BL6 v6.0 adds a 38x24 seamless 6x8 RAM-font UI, 9 CUEX themes plus 1:1 UZENET.UZE/.THM themes and live Custom RGB332 palette editor, 16x16 ROM icons, 2-line descriptions, SD subdirectories, favorites and filters, 1-ROM auto-boot, SNES mouse cursor, 15.18 kHz PCM UI audio/music, NVS settings persistence, themed flashing progress bars, and full BootLib/MegaBomber chainload + SPI RAM custom bar mailbox (0x1FF00) support. Retains all v1.2 ESP flash/backup/restore tools and deferred-link support. Update older UzeNet firmware with Tools &gt; Update UzeNet FW, which keeps your WiFi settings and certificate.</p>
+    <p>Uzebox / ESP8266 &middot; v1.2 &middot; 2026-12-21 build 2026122107 &middot; 8.12 MiB</p>
+    <p>Bundled ESP8266 firmware separates the UzeNet-only saved SSL link from stock AT+SAVETRANSLINK so non-UzeNet programs keep their own settings unchanged, defaults to 9600 bps, and adds binary UN session controls (UN_SET_BAUD, UN_SET_FEATURES, UN_LINK_CTRL, and UN_EXIT mode). UNTool probes 9600 bps first with a longer AT boot window, verifies and settles the flasher stub baud switch with retries and failure diagnostics, and retains Bootloader 6 v6.0 and all v1.2 ESP flash/backup/restore tools. Update older UzeNet firmware with Tools &gt; Update UzeNet FW, which keeps your WiFi settings and certificate.</p>
     <div class="downloadActions"><a class="btn primary" href="/api/roms/37/download" download="UN_TOOL.UZE">Download UN_TOOL.UZE</a></div>
     <p>Copy only <code>UN_TOOL.UZE</code> to your SD card root and keep its filename. All required data is embedded.</p>
     <p>First time? Follow <a href="/getstarted.html#uzebox">Get started</a> for the five setup steps.</p>
-    <p>SHA-256: <code>618b5c20be861559d02c821f5773a49b9726e8aeca7f4e296c203caf197f13a2</code></p>
+    <p>SHA-256: <code>f023c76a9194e24433d6cfdef1fc61e6200c8f66a7b873b6849392c743db80b5</code></p>
     <p><a href="/downloads/untool-2026122007/README.txt">Release notes</a> &middot; <a href="/downloads/untool-2026122007/SHA256SUMS.txt">Checksums</a> &middot; <a href="/downloads/untool-2026122007/source.tar.gz">Source and verification</a></p>
   </section>
   <section class="card pageCard" id="sfa2">
