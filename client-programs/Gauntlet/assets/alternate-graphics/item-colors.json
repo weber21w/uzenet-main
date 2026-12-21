@@ -1,0 +1,24 @@
+{
+  "description": "Richer colors inside the level-9 NES item and generator silhouettes; existing floor pixels and native pattern IDs are retained.",
+  "palette": {
+    "black": 0, "red": 5, "brown": 19, "amber": 31,
+    "gold": 63, "tan": 103, "blue_shadow": 136,
+    "blue": 216, "cyan": 232, "white": 255,
+    "bone": 246, "red_shadow": 12
+  },
+  "objects": {
+    "14": "steel-door",
+    "16": "exit-sign",
+    "28": "bone-pile",
+    "29": "bone-pile",
+    "30": "bone-pile",
+    "35": "skull-generator",
+    "36": "skull-generator",
+    "46": "treasure-chest",
+    "49": "food-jug",
+    "50": "porridge",
+    "52": "potion",
+    "53": "key",
+    "56": "health-crate"
+  }
+}

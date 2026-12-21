@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "id": 28,
+  "build": 7,
+  "version": "2026-12-20 development build 7",
+  "file_size": 657920,
+  "sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a",
+  "downloads": [
+    {
+      "url": "https://uzenet.us/api/roms/28/download",
+      "file_size": 657920,
+      "sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a",
+      "content_disposition": "attachment; filename=\"GAUNT128.UZE\""
+    },
+    {
+      "url": "https://uzenet.us/downloads/gauntlet-development-build7/GAUNT128.UZE",
+      "file_size": 657920,
+      "sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a",
+      "content_disposition": ""
+    }
+  ],
+  "download_url": "https://uzenet.us/api/roms/28/download",
+  "static_url": "https://uzenet.us/downloads/gauntlet-development-build7/GAUNT128.UZE",
+  "catalog_visible": true,
+  "public_manifest_verified": true,
+  "previous_build_retained": true,
+  "browser_gameplay_tested": false,
+  "other_catalog_entries_unchanged": 57,
+  "browser_url": "https://uzenet.us/try/",
+  "server_staging": "/home/ubuntu/releases/gauntlet-build7-20261220/",
+  "public_release_instructions_verified": true,
+  "all_payloads_match_build6": true
+}

@@ -1,0 +1,375 @@
+{
+  "passed": true,
+  "rom": "default/GAUNT128.UZE",
+  "binary_sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a",
+  "compatibility": "0x5f7a86e7",
+  "memory": {
+    "profile": "Gauntlet",
+    "flash": 61440,
+    "sram": 3903,
+    "application_flash_budget": 61440,
+    "flash_remaining": 0,
+    "sram_remaining_for_stack": 193
+  },
+  "packaging": {
+    "assets": 11,
+    "bytes": 657920,
+    "pause_bytes": 11520,
+    "single_padded_uze": true,
+    "packrom_dependency": true,
+    "payloads_unchanged": true,
+    "blank_slots": true
+  },
+  "uart_entry": {
+    "passed": true,
+    "flag_phase_capacity_cases": 65536,
+    "beacon_timings": 35,
+    "old_missed_entries": 16,
+    "new_missed_entries": 0,
+    "processor_flags_preserved": true,
+    "actual_module_detector": true
+  },
+  "paired_startups": [
+    {
+      "passed": true,
+      "public_server": false,
+      "hardware": false,
+      "rom_sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a",
+      "emulator_sha256": "81d09a5fac6dd99b28d444e690f61dcefd19842d2069bf550d7caef7b21161d6",
+      "checkpoint": {
+        "level": 3,
+        "profile_seats": [
+          0,
+          1
+        ],
+        "waiting_world_frozen": true,
+        "initial_tick": 0
+      },
+      "main_frame_pointers": [
+        4345,
+        4345
+      ],
+      "host_updates_before_join": 0,
+      "compressed_bytes": 256,
+      "inputs": [
+        "right",
+        "down"
+      ],
+      "matched_updates": 12,
+      "elapsed_seconds": 55.28,
+      "join_seconds": 18.13,
+      "join_fields": 439,
+      "join_emulated_seconds": 7.32,
+      "phases": [
+        [
+          1,
+          2,
+          7,
+          8,
+          11,
+          12,
+          13,
+          16,
+          17,
+          18
+        ],
+        [
+          1,
+          2,
+          4,
+          7,
+          8,
+          10,
+          12,
+          15,
+          16,
+          17
+        ]
+      ],
+      "last_states": [
+        {
+          "phase": 8,
+          "state": 3,
+          "error": 0
+        },
+        {
+          "phase": 8,
+          "state": 3,
+          "error": 0
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "public_server": false,
+      "hardware": false,
+      "rom_sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a",
+      "emulator_sha256": "81d09a5fac6dd99b28d444e690f61dcefd19842d2069bf550d7caef7b21161d6",
+      "checkpoint": {
+        "level": 3,
+        "profile_seats": [
+          0,
+          1
+        ],
+        "waiting_world_frozen": true,
+        "initial_tick": 0
+      },
+      "main_frame_pointers": [
+        4345,
+        4345
+      ],
+      "host_updates_before_join": 0,
+      "snapshot_tick": 0,
+      "compressed_bytes": 256,
+      "first_gameplay_seconds": 1.26,
+      "inputs": [
+        "right",
+        "down"
+      ],
+      "matched_updates": 8,
+      "elapsed_seconds": 53.48,
+      "join_seconds": 18.83,
+      "join_fields": 404,
+      "join_emulated_seconds": 6.73,
+      "phases": [
+        [
+          1,
+          2,
+          6,
+          7,
+          8,
+          10,
+          11,
+          12,
+          16,
+          17,
+          18
+        ],
+        [
+          1,
+          7,
+          8,
+          9,
+          10,
+          12,
+          15,
+          16,
+          17
+        ]
+      ],
+      "last_states": [
+        {
+          "phase": 8,
+          "state": 3,
+          "error": 0
+        },
+        {
+          "phase": 8,
+          "state": 3,
+          "error": 0
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "public_server": false,
+      "hardware": false,
+      "rom_sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a",
+      "emulator_sha256": "81d09a5fac6dd99b28d444e690f61dcefd19842d2069bf550d7caef7b21161d6",
+      "checkpoint": {
+        "level": 3,
+        "profile_seats": [
+          0,
+          1
+        ],
+        "waiting_world_frozen": true,
+        "initial_tick": 0
+      },
+      "main_frame_pointers": [
+        4345,
+        4345
+      ],
+      "host_updates_before_join": 0,
+      "snapshot_tick": 0,
+      "compressed_bytes": 256,
+      "first_gameplay_seconds": 1.25,
+      "inputs": [
+        "right",
+        "down"
+      ],
+      "matched_updates": 8,
+      "elapsed_seconds": 45.95,
+      "join_seconds": 18.48,
+      "join_fields": 444,
+      "join_emulated_seconds": 7.4,
+      "phases": [
+        [
+          1,
+          2,
+          3,
+          7,
+          8,
+          11,
+          12,
+          16,
+          17,
+          18
+        ],
+        [
+          1,
+          2,
+          6,
+          7,
+          8,
+          10,
+          12,
+          15,
+          16,
+          17
+        ]
+      ],
+      "last_states": [
+        {
+          "phase": 8,
+          "state": 3,
+          "error": 0
+        },
+        {
+          "phase": 8,
+          "state": 3,
+          "error": 0
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "public_server": false,
+      "hardware": false,
+      "rom_sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a",
+      "emulator_sha256": "81d09a5fac6dd99b28d444e690f61dcefd19842d2069bf550d7caef7b21161d6",
+      "checkpoint": {
+        "level": 3,
+        "profile_seats": [
+          1,
+          0
+        ],
+        "waiting_world_frozen": true,
+        "initial_tick": 0
+      },
+      "main_frame_pointers": [
+        4345,
+        4345
+      ],
+      "host_updates_before_join": 0,
+      "snapshot_tick": 0,
+      "compressed_bytes": 256,
+      "first_gameplay_seconds": 2.0,
+      "inputs": [
+        "right",
+        "down"
+      ],
+      "matched_updates": 8,
+      "elapsed_seconds": 52.54,
+      "join_seconds": 19.29,
+      "join_fields": 414,
+      "join_emulated_seconds": 6.9,
+      "phases": [
+        [
+          1,
+          2,
+          6,
+          7,
+          8,
+          11,
+          12,
+          16,
+          17,
+          18
+        ],
+        [
+          1,
+          6,
+          7,
+          8,
+          10,
+          12,
+          15,
+          16,
+          17
+        ]
+      ],
+      "last_states": [
+        {
+          "phase": 8,
+          "state": 3,
+          "error": 0
+        },
+        {
+          "phase": 8,
+          "state": 3,
+          "error": 0
+        }
+      ]
+    }
+  ],
+  "offline": {
+    "passed": true,
+    "updates": 120,
+    "gameplay_states_equal": true,
+    "complete_spi_snapshots_equal": true,
+    "spi_snapshots": 3,
+    "binary_sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a"
+  },
+  "visible_network_failure": {
+    "passed": true,
+    "real_bootstrap_timeout": true,
+    "visible_error": true,
+    "no_silent_solo": true,
+    "start_returns_to_title": true,
+    "stack_guard": 94,
+    "binary_sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a"
+  },
+  "shared_checkpoint": {
+    "passed": true,
+    "real_host_save": true,
+    "guest_menu_blocked": true,
+    "both_profiles_restored": true,
+    "waiting_does_not_advance_world": true,
+    "waiting_banner_pixels_verified": true,
+    "start_cancels_wait": true,
+    "host_snapshot_preserves_partner": true,
+    "client_snapshot_restores_checkpoint_marker": true,
+    "guest_choice_does_not_reset_saved_hero": true,
+    "barrier_releases_confirmed_update": true,
+    "only_save_extent_changed": true,
+    "compressed_bytes": 256,
+    "binary_sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a"
+  },
+  "endpoint_modes": 12,
+  "avr_policy_cases": 8192,
+  "avr_request_cases": 69632,
+  "avr_bootstrap_cases": 8192,
+  "protected_raster_bytes": 16166,
+  "c_reference_syntax_passed": true,
+  "published": false,
+  "public_browser_tested": false,
+  "hardware_tested": false,
+  "limitations": [
+    "The prior isolated snapshot-integrity rejection has not recurred in four startups; its cause is not established.",
+    "No application flash remains; another code addition requires size recovery.",
+    "Paired timing includes debugger/API overhead and is not a gameplay performance benchmark."
+  ],
+  "source_sha256": {
+    "network/uart.c": "dcffa8055e5fc9d3acb72fa6a289169ea2d1af413feb5940f6c0a4af0d4a9201",
+    "normal-asm/uart.S": "6066cf271dd297746fcaed0f21706f8aa4d12deb98d932c2e112490a912653b2",
+    "normal-asm/link.S": "d6b809c6100140a0549dfdb45d4aa70934fb909cddda7ebc00a2bef11e096060",
+    "normal-asm/contract.json": "11130f9aaf5b8ea11e813dde382ace6061a86b281603c14df77f6a2f9f5ebb2f",
+    "kernel/uzeboxVideoEngineCore.s": "92e7eb523d647218c126250a1080af693995ea1cd0dcf5c51011ab390e761a59",
+    "tools/check_online_room.py": "af559ceb98d2a1ac0fd433b296f5a6994b3bcb984df32b1d92ca5e614a05bb06",
+    "tools/check_shared_checkpoint_emulator.py": "9f4d039e851a4acecd9b6f11a170db14b1f0c9212214621a6a08ac7897718a0f",
+    "tools/check_uart_entry_avr.py": "49ee69f85cbc55be50cab7d81df709dee24e5bf44f1a7229c4f19dda63c67f58",
+    "tests/uart_entry_test.c": "e18d720e388f4ba2eaae8853850becde0d9dc720a1e4f8d1e67827c6b241237b",
+    "tests/reference/uart_flow_before.S": "ea7a7c0ed1be16d2251ec2c5d6f510d6c11cebac39d1484996c96c878a7d894a"
+  },
+  "kind": "online-checkpoint-startup"
+}

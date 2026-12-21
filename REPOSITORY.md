@@ -98,3 +98,9 @@ repository state is retained in Git history and in a backup branch.
 3dBilliards source is in `client-programs/3dBilliards`. Its independent
 `3dbilliards-latest` download contains one padded `3DBILLRD.UZE`; Uze8Ball
 retains `uze8ball-latest/UZE8BALL.UZE`. Both power-r1 builds share gameplay.
+
+Gauntlet source is in `client-programs/Gauntlet`, including the normal 128K
+assembly runtime, frozen build inputs and release verification metadata.
+See `client-programs/Gauntlet/SOURCE_BUILD.md` for its clean build and the
+checksum-pinned single-file build 7 download. Its separate 256K experiments
+are retained as research, not a published release.

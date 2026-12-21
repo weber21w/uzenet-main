@@ -1,0 +1,20 @@
+{
+  "name": "interlocking-stone",
+  "description": "Stepped stone pavers cross the storage-tile boundaries, with quiet face grain and sparse warm flecks; no wall shadows or transition tiles.",
+  "reference": "https://www.atarilegend.com/games/gauntlet",
+  "colors": {"g": 19, "s": 164, "i": 19, "h": 103},
+  "interlocking": true,
+  "floor": [
+    "gggggggg",
+    "ssghssss",
+    "ssgsssss",
+    "sigsssss",
+    "gggsssgg",
+    "ssssssgs",
+    "sssshsgs",
+    "ssisssgs"
+  ],
+  "wall_grain_color": 232,
+  "wall_grain_period": 7,
+  "wall_grain_phases": [1, 2]
+}

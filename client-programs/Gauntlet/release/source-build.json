@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "checked_at": "2026-12-21T00:28:41.690698+00:00",
+  "compiler": "avr-gcc (GCC) 5.4.0",
+  "binary_sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a",
+  "bytes": 657920,
+  "flash": 61440,
+  "sram": 3903,
+  "assets": 11,
+  "single_padded_uze": true,
+  "packrom_dependency": true,
+  "published_build_reproduced": true,
+  "all_recorded_release_source_hashes_preserved": true,
+  "external_captures_required": false,
+  "external_firmware_required": false,
+  "command": "python3 tools/build_release.py --verify-published",
+  "git_index_only_build_reproduced": true
+}

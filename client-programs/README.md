@@ -1,5 +1,11 @@
 # Local client development
 
+`Gauntlet/` contains the NES Gauntlet port, its maintained 128K assembly
+runtime, local co-op, Uzenet and three save slots. Development build 7 adds
+shared online checkpoints and join/startup fixes. Its clean source build
+reproduces the published single padded GAUNT128.UZE; see
+[Gauntlet/SOURCE_BUILD.md](Gauntlet/SOURCE_BUILD.md) for build and download steps.
+
 `UNOS/` is the active UzenetOS client project, moved from the Uzebox demos
 tree. Its default build uses the four-color renderer and remote terminal;
 the kernel is bundled. See [UNOS/README.md](UNOS/README.md) for build paths

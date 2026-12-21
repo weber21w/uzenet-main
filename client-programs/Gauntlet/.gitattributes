@@ -1,0 +1,2 @@
+# Preserve the tested source bytes, mixed line endings, and legacy encoding.
+* -text

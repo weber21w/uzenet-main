@@ -1,0 +1,21 @@
+{
+  "source": "C:/uzebox-master/kernel",
+  "copied": "2026-10-28",
+  "files": {
+    "uzeboxCore.c": "01ab2ed100583c2f6d20f43b48a2d4b88d6f9f8ca149decc78a587c94af4dc6d",
+    "uzeboxVideoEngineCore.s": "20416a1f161916eade788c0c85cf48ae668348701f8ca505408b665b8c0ce517",
+    "uzeboxVideoEngine.c": "8f7309437d9fa9d7cb8543a0f26ad43e4ee921443ddf33206996a8fd063fdda3",
+    "defines.h": "4b39e30371a91e08231df1785dd71dc4369b296d9ad95a4e043f1512e67bc71a",
+    "kernel.h": "0aafdfb264de045a91cdd1947d3a2a2e2c8d76f6eed3b3f96246841c1fc58d45",
+    "uzebox.h": "7334aa16b1674d9c58545a46cb841fc16e3cada56bb829bce4bfc198464f1149",
+    "intro.h": "f29de12ebfd118de6ba489577ef0bec8705bb38b4d7062ccb170a55da333f0e4",
+    "spiram.s": "785d9a4654b424faae7ac7af702f577aac16938143d827b3126398dcbb01a42b",
+    "spiram.h": "416f0b61bee8ee4b18099c479165e35d222260bdc8966871cd3a50d845bfbfd6",
+    "petitfatfs/pff.c": "f7f6ab16acad17bff9ad2a93763fc8cb3459b7030096ee6ae79f12a746d88145",
+    "petitfatfs/pff.h": "b166df465db58f84189775d277201723cb281967916b94ef4df2a496d6daab45",
+    "petitfatfs/pffconf.h": "c670ff51b058670a002bf8a2fec0672ebe68db3395bb909307c5e1be9782fef1",
+    "petitfatfs/diskio.h": "5903ae830410aab51f172dff8eb56ab7d90231ec9a060b17fc23b35db4a846b7",
+    "petitfatfs/00readme.txt": "bd9b6bbca3f2c1cc9103133cdd704563f609be4b6e93a2e38a94aea814caecba",
+    "bootlib.h": "4b8613383021888bffabb953b9e935f12b14b5e848579051b9c0f10a75d48121"
+  }
+}

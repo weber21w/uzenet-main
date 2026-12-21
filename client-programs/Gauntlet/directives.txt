@@ -1,0 +1,4 @@
+use the same video mode and 2A03 mixer as ../SpiRamTiles/ except omit the ADPCM channel if it isn't needed.
+utilize SPI RAM, ideally being compatible with the 128K, but if larger is needed then so be it.
+under /assets/ there is the original ROM along with a TAS. The goal is for the uzebox version to match state when fed with the same inputs as the emulated NES version.
+it is acceptable for SD access during transition(blacked out, between levels, etc) to run longer delays than the NES, we just need to adjust/account for that with TAS playback versus original.

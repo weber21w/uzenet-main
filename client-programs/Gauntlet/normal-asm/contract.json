@@ -1,0 +1,101 @@
+{
+  "initial_cartridge_sha256": "141b343d573a90522a584f3409809e8cf6dfe840ea28e924147c2c94ec5c790e",
+  "compiler": "avr-gcc (GCC) 5.4.0",
+  "units": {
+    "Gauntlet": {
+      "reference": "Gauntlet.c",
+      "assembly": "normal-asm/Gauntlet.S",
+      "reference_sha256": "e0704d38b1b1af78985747abdf85f589c27e280efaed370ebb19bc9046bba646"
+    },
+    "monsters": {
+      "reference": "monsters.c",
+      "assembly": "normal-asm/monsters.S",
+      "reference_sha256": "af8ae656c0cce61ad3d67f9a6ccacc7a072d1e18f4475bc8c391ff4c99eeab2c"
+    },
+    "link": {
+      "reference": "link.c",
+      "assembly": "normal-asm/link.S",
+      "reference_sha256": "5181b82d9916ce9b1bbc17460a6ce900ab9c350eac5c0c8dda64bb72aeb68881"
+    },
+    "bootfs": {
+      "reference": "bootfs.c",
+      "assembly": "normal-asm/bootfs.S",
+      "reference_sha256": "2efcbabe06169dd7247571d067ace95273bb04c7274aa59d745aac757537ad6b"
+    },
+    "uzeboxCore": {
+      "reference": "kernel/uzeboxCore.c",
+      "assembly": "normal-asm/uzeboxCore.S",
+      "reference_sha256": "22d98b2a5c2900b13162bc585e6cf398c6bee364db4da0cf665d58e34597d251"
+    },
+    "2a03": {
+      "reference": "audio/2a03.c",
+      "assembly": "normal-asm/2a03.S",
+      "reference_sha256": "1ec64ed25d43c8f53d8c8a620a103fad5fe4a801ac7fdb45908636fac3984c0d"
+    },
+    "game_audio": {
+      "reference": "audio/game_audio.c",
+      "assembly": "normal-asm/game_audio.S",
+      "reference_sha256": "1a284ab26ebf5c388166bc8fd27cdb6c67ac422b2111248d850ffcc41a882b23"
+    },
+    "speech": {
+      "reference": "audio/speech.c",
+      "assembly": "normal-asm/speech.S",
+      "reference_sha256": "80a8b5e3e45e0eeb9853438c88e21f82cd3616dd8562bbd38127f669f8f954c8"
+    },
+    "uart": {
+      "reference": "network/uart.c",
+      "assembly": "normal-asm/uart.S",
+      "reference_sha256": "9eb2149ecaeb9284e22f14ae17a83b535376c66d4a67cae7bb946495a18ea416"
+    },
+    "preview": {
+      "reference": "preview.c",
+      "assembly": "normal-asm/preview.S",
+      "reference_sha256": "4bfcf6db0f1336421f47b4f6fc024fca396e50bec572090c957b208fb55fabed"
+    }
+  },
+  "headers": {
+    "kernel/uzebox.h": "18cd11dda8e3b843443620a2529c4f993c07c2773d193eebed9e6522f0ef11cd",
+    "kernel/defines.h": "8a67f9ce238c872c892c9a441d819b5ae06234ab2fa6ac8c54dc02b9b03aeb01",
+    "videoMode14/videoMode.def.h": "71d5236f0265e6540997f35b39eb2600702a0f19bfa5b935607cf45136263cfb",
+    "videoMode14/videoMode14.def.h": "5398e0bd11146301c5f9c287017ecb5d4f87ca07b8f4fd59ca9f0eefc46eb426",
+    "kernel/kernel.h": "8d7d8a9c381cc0f6dad403d180a8a3a3a8d85e10c04a24b3759d2a1d0be31dc3",
+    "videoMode14/videoMode14.h": "43273e5946b7477dc03003741c50c5a0eecdbd6f995d535c9550b3c36115c45d",
+    "spi-small.h": "4a0e1f76bff50bf2d805f14f70e27fcba7473833b5574e5ccf87f6cf565d39fb",
+    "kernel/spiram.h": "416f0b61bee8ee4b18099c479165e35d222260bdc8966871cd3a50d845bfbfd6",
+    "bootfs.h": "2c6110884399a08796d58df52523d52d0936440f92ba716a8831fb8bcfbfa985",
+    "asset-catalog.h": "1f9240238fa51b74187d7f09216e017d5b5062ff92bfb84df5ee9c15ddb20c7b",
+    "assets.def": "ae0475c5c72247fcedbfbc385893942b2c127b9805064897029dc0247def6a47",
+    "kernel/bootlib.h": "4b8613383021888bffabb953b9e935f12b14b5e848579051b9c0f10a75d48121",
+    "audio/2a03.h": "71b72d06ea3a2f03e2ec5606d0df96abbf840b4739f9df1f7fbd7113afbc31de",
+    "audio/game_audio.h": "012210ab45393c0e39e7154b017f78afa8144be19656620be3e437edfffc9392",
+    "audio/nes_music.h": "c69239c5aa1208aa2a408c89239dd0baca3db9a5d15bfa30e340bd127bc101d7",
+    "audio/speech.h": "f5aa7a93cd526c06c4925d4884efaea0ffa17793f43629c827b30b9d85246319",
+    "monsters.h": "6317b108a41929071a359eca00eb6d4f5ce235c82429ccbb503d17f5b042509f",
+    "link.h": "05534d02eb56ee8603182bc29849950353e569a4af9f028a7f39097227a24ebb",
+    "link-config.h": "4ea0e7c4df9a1770cee9a0e45c0d5427129a769e6e5b8604107c5a9b87edb5f5",
+    "preview.h": "1fa122901b55a072c0fac5542934f1495437aefe82a4013d66c5516a79b2618f",
+    "monster-animation.h": "8c2e2708f791bfecd58904b5d29ae945daf29a91ef2243d9e36f901c74f78f8f",
+    "special-art.h": "15588cc535fe531aca82d975b0e22fe2e037484c8b8d29f9f5c5f148b0aa914f",
+    "default/level.h": "c26cba179f419dff96b2e094c031475457240980eaed027a42bb41d851a2cf8f",
+    "player_codec.h": "6c87d1021245b2beab8bc788cf40b87f252a553f53370d92b5eed67eea0e199f",
+    "characters.h": "98f8da4e2950504ee35564c4f43e5666f0ed93f325ed35325377cf32ff83ea1d",
+    "wall_data.h": "6bdaf0949ca0aaa808c0696987a95a1f99a61ef078b2e798e770b1b70c915ed7",
+    "dragon_presentation.h": "7296a7b5a31ecf4cf3b9775be7abe198f84b14f8dc489830846f25d08c81dd60",
+    "frontend_data.h": "786d8deaabfb64609ad04beff0e8cc8e2bc8f83c052dd6210ec5953edbbab556",
+    "saves.h": "393b6359298cb49cd298160c9471bf7a1abe9ecfd7dc20787e83b6e84516cc94",
+    "pause_data.h": "5ff6cb750bb970f23bfddacf6c83c540ed8ed0213c288bc6df3c85f2225c9ec6",
+    "ending_data.h": "fdfd58b0a7110f9af5959323e409ebd009b3bf773afed1ebf41adb441a5295b1",
+    "nes-cache.h": "2b49d5ab284543a93aea154e13a7b8d94290ca13ca80f4ed6f7cd5e5ff8ab40b",
+    "lobber-tables.h": "f54c190ccf9745eb9c9e1899c68bc381b520bd1e09bb87c57629f2e3f94dd945",
+    "actor_scan.h": "bc28d6c2bbd63bf9475b5409c3dc5fc3dd7cff5f14bc932b6b27fc946e1c9307",
+    "network/uart.h": "017a892191ec6f784e8b30cc0f34753a7929b70fe467cd6d111b2ca9adb389eb",
+    "$UZENET_FW/client/un_minimal.h": "cd17aeb8c9dd42a456531bac0850d4a672584f57ec14e5c59fd6cc11779f5a95",
+    "$UZENET_FW/include/un_wire.h": "8b95891842d264ac44ab8fb07ae6d901ec08c1347d5cd99afdaeb20a53e5ac0e",
+    "network/snapshot.h": "8146013ecedc46d3c13bec8a05f3a85649ea4659a26f2e5480a0510b018f3746",
+    "$UZENET_FW/include/un_flow.h": "e4cfcfbe1fe7e1708da05764e9340c15c5814015170c33eae03c6f4b3b1730c7",
+    "audio/nes_audio.h": "68970273ff0c6484915c304e149b313c66a74aeff63fb1bd490196905f9f2cd8",
+    "audio/speech_data.h": "fce69d68a0ed5d7aeab7eb7dab1f28253317fbf87630ffc7a2d7f817e4497c9a",
+    "audio/speech_buffer.h": "f0e0dc1629338cae78441ff22586138637c61901d0b8aad741083ceafd58583a",
+    "$UZENET_FW/client/un_minimal_avr.S": "018b9cff74e342e2ed402d3b2bb395a781b6f56aa6c7ee2bccf2c2fbf8dab3cd"
+  }
+}

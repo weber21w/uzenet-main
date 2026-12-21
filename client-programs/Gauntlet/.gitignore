@@ -1,0 +1,34 @@
+# Captures, tool binaries, local ROM inputs and generated build products.
+/build/
+/.codex-remote-attachments/
+/assets/*
+!/assets/alternate-graphics/
+__pycache__/
+*.pyc
+*.o
+*.d
+*.exe
+*.dll
+*.elf
+*.hex
+*.sym
+*.map
+*.log
+/default/*
+!/default/Makefile
+!/default/*.ld
+!/default/level.h
+# Keep the current packed assets so the baseline cartridge is reproducible.
+!/default/DEMO.DAT
+!/default/ENDING.DAT
+!/default/FRNTALL.DAT
+!/default/GUI.DAT
+!/default/HEROES.DAT
+!/default/LVLCMP.DAT
+!/default/MUSCMP.DAT
+!/default/PAUSE.DAT
+!/default/ROUTCMP.DAT
+!/default/SPEECH.DAT
+
+# Frozen renderer assembly is a source input for clean checkout builds.
+!/default/scroll240sprites/
