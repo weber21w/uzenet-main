@@ -62,6 +62,15 @@
       "output": "default/BJTOV5.UZE"
     },
     {
+      "name": "Contra",
+      "title": "Contra",
+      "tag": "contra-latest",
+      "asset": "CONTRA.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/CONTRA.UZE"
+    },
+    {
       "name": "FireFighter",
       "title": "FireFighter",
       "tag": "firefighter-latest",
@@ -114,6 +123,15 @@
       "cwd": ".",
       "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
       "output": "build/MarbleMadness.uze"
+    },
+    {
+      "name": "MoleMania",
+      "title": "Mole Mania",
+      "tag": "molemania-latest",
+      "asset": "MOLEMANI.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/MOLEMANI.UZE"
     },
     {
       "name": "QuadraPong",

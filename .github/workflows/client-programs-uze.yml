@@ -142,8 +142,10 @@ jobs:
           set -euo pipefail
           head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
           if [[ "$head" != "$SOURCE_COMMIT" ]]; then
-            echo "A newer push superseded this build."
-            exit 0
+            if gh api "repos/$GH_REPO/compare/$SOURCE_COMMIT...$head" --jq '.files[].filename' | grep -Eq "^(client-programs/${{ matrix.program }}/|custom-firmware/|uzenet-uzebox-client/|\.github/workflows/client-programs-uze\.yml$|client-programs/ci-uze-manifest\.json$|client-programs/ci_build_uze\.py$)"; then
+              echo "A newer push superseded ${{ matrix.program }}."
+              exit 0
+            fi
           fi
           cd "$RUNNER_TEMP/dist/${{ matrix.program }}"
           sha256sum --check SHA256SUMS.txt
