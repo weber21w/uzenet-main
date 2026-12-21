@@ -19,6 +19,9 @@
 #if UOS_REMOTE && UOS_GUI
 #include "remote/radio.h"
 #endif
+#if UOS_COPROC
+extern void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples);
+#endif
 #include "audio/generated/battle0_adpcm2.inc"
 
 typedef uint8_t u8;
@@ -267,8 +270,8 @@ void UosAudioInit(void){
     uos_audio_underruns=0u;
     audio_wait_armed=0u;
     center_all();
-#if UOS_REMOTE
-    /* Remote scrollback owns bank 1 onward. Do not decode the proof's fixed
+#if UOS_REMOTE || UOS_COPROC
+    /* Remote/coprocessor builds own bank 1 onward. Do not decode the proof's fixed
      * bank-1 stress sample in this build; retain the exact PCM timing. */
     UosAdpcmStop(&music_stream);
     audio_enabled=0;
@@ -322,6 +325,12 @@ void UosAudioService(void){
 #if UOS_REMOTE && UOS_GUI
     if(uos_audio_bank_ready)return;
     UosRadioRender(inactive_bank(),UOS_AUDIO_BANK_SAMPLES);
+    uos_audio_bank_ready=1u;
+    ++audio_stats.fills;
+    return;
+#elif UOS_COPROC
+    if(uos_audio_bank_ready)return;
+    UosCoprocAudioRender(inactive_bank(),UOS_AUDIO_BANK_SAMPLES);
     uos_audio_bank_ready=1u;
     ++audio_stats.fills;
     return;

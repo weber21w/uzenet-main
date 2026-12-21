@@ -10,9 +10,12 @@ UOS_REMOTE ?= 1
 UOS_REMOTE_BAUD ?= 223722
 # Remote desktop uses four colors; the legacy local VM keeps its original ABI.
 UOS_BPP ?= $(if $(filter 1,$(UOS_REMOTE)),2,1)
+UOS_COLOR5 ?= 0
+UOS_COPROC ?= 0
+UOS_SCREEN_H ?=
 UOS_VIDEO_TEST ?= 0
 UOS_GUI ?= $(if $(filter 1:2,$(UOS_REMOTE):$(UOS_BPP)),1,0)
-ifeq ($(UOS_REMOTE):$(UOS_BPP),0:2)
+ifeq ($(UOS_REMOTE):$(UOS_BPP):$(UOS_COPROC),0:2:0)
 $(error The legacy local VM requires UOS_BPP=1)
 endif
 # Sibling Uzebox SDK supplies packrom; the UNOS kernel is bundled below.
@@ -23,7 +26,10 @@ KERNEL_DIR ?= ../kernel
 
 COMMON = -mmcu=$(MCU)
 KERNEL_OPTIONS = -DUOS_REMOTE=$(UOS_REMOTE) -DUOS_REMOTE_BAUD=$(UOS_REMOTE_BAUD)UL
-KERNEL_OPTIONS += -DUZEOS_BPP=$(UOS_BPP) -DUOS_VIDEO_TEST=$(UOS_VIDEO_TEST)
+KERNEL_OPTIONS += -DUZEOS_BPP=$(UOS_BPP) -DUZEOS_COLOR5=$(UOS_COLOR5) -DUOS_COPROC=$(UOS_COPROC) -DUOS_VIDEO_TEST=$(UOS_VIDEO_TEST)
+ifneq ($(strip $(UOS_SCREEN_H)),)
+KERNEL_OPTIONS += -DUZEOS_SCREEN_H=$(UOS_SCREEN_H)
+endif
 KERNEL_OPTIONS += -DUOS_GUI=$(UOS_GUI)
 KERNEL_OPTIONS += -DVIDEO_MODE=0 -DINTRO_LOGO=0 -DCENTER_ADJUSTMENT=0
 KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_VSYNC -DCUSTOM_SOUND_MIXER=1
@@ -45,7 +51,11 @@ OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxVideoEngine.o \
           bootlib_min.o spiram.o soundMixerUOSBuffered.o \
           audio_buffered.o uos_spi.o uos_vm.o uos_gfx.o uos_input.o cursor.o desktop.o window_server.o uos_vfs.o main.o
 
-ifeq ($(UOS_REMOTE),1)
+ifeq ($(UOS_COPROC),1)
+OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxVideoEngine.o bootlib_min.o spiram.o soundMixerUOSBuffered.o audio_buffered.o uos_spi.o uos_gfx.o uos_input.o uos_ps2.o remote_radio_codec.o cursor.o main.o
+else ifeq ($(UOS_VIDEO_TEST),1)
+OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxVideoEngine.o bootlib_min.o spiram.o soundMixerUOSBuffered.o audio_buffered.o uos_spi.o uos_gfx.o uos_input.o cursor.o remote_uart.o remote_blank.o main.o
+else ifeq ($(UOS_REMOTE),1)
 OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxVideoEngine.o bootlib_min.o spiram.o soundMixerUOSBuffered.o audio_buffered.o uos_spi.o uos_gfx.o uos_input.o cursor.o remote_uart.o remote_blank.o remote_memory.o remote_protocol.o remote_terminal.o remote_link.o main.o
 endif
 
@@ -61,11 +71,11 @@ remote_terminal.o: ../remote/terminal.c ../remote/terminal.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 remote_link.o: ../remote/link.c ../remote/link.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+remote_radio_codec.o: ../remote/radio_client_protocol.c ../remote/radio_client_protocol.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 ifeq ($(UOS_GUI),1)
 OBJECTS += remote_desktop.o remote_stream.o remote_shell.o remote_radio.o remote_radio_codec.o
 remote_radio.o: ../remote/radio.c ../remote/radio.h
-	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-remote_radio_codec.o: ../remote/radio_client_protocol.c ../remote/radio_client_protocol.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 remote_shell.o: ../remote/shell.c ../remote/shell.h ../remote/apps.inc
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
@@ -80,6 +90,7 @@ all: check UNOS.UZE size
 check:
 	python3 ../tools/gen_mono_scanline.py
 	python3 ../tools/gen_color_scanline.py
+	python3 ../tools/gen_color5_scanline.py
 	python3 ../tools/compile_vm_benchmark.py
 	python3 ../tools/compile_vm_calculator.py
 	python3 ../tools/compile_vm_minesweeper.py
@@ -94,7 +105,7 @@ check:
 	python3 ../tools/check_window_server.py
 	python3 ../tools/check_vfs.py
 
-uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s ../videoModeUzeOS/videoModeUzeOS.s ../videoModeUzeOS/mono_scanline.inc ../videoModeUzeOS/color_scanline.inc
+uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s ../videoModeUzeOS/videoModeUzeOS.s ../videoModeUzeOS/mono_scanline.inc ../videoModeUzeOS/color_scanline.inc ../videoModeUzeOS/color5_scanline.inc
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
 
 # Keep startup C outside LTO; this mirrors the current MegaBomber kernel rule.
@@ -126,7 +137,10 @@ uos_gfx.o: ../gfx/uos_gfx.c ../gfx/uos_gfx.h ../uos_display.h ../videoModeUzeOS/
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 
-uos_input.o: ../input/uos_input.c ../input/uos_input.h
+uos_input.o: ../input/uos_input.c ../input/uos_input.h ../input/uos_ps2.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+uos_ps2.o: ../input/uos_ps2.c ../input/uos_ps2.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 cursor.o: ../cursor.c ../cursor.h ../input/uos_input.h ../uos_display.h ../uos_spi.h
@@ -192,5 +206,5 @@ check-remote:
 # Switching the app profile must rebuild shared kernel and startup objects.
 .PHONY: force-config
 .uos-config: force-config
-	@python3 ../tools/build_config.py --output $@ --value $(UOS_REMOTE):$(UOS_REMOTE_BAUD):$(UOS_BPP):$(UOS_VIDEO_TEST):$(UOS_GUI)
+	@python3 ../tools/build_config.py --output $@ --value $(UOS_REMOTE):$(UOS_REMOTE_BAUD):$(UOS_BPP):$(UOS_COLOR5):$(UOS_COPROC):$(UOS_SCREEN_H):$(UOS_VIDEO_TEST):$(UOS_GUI)
 $(OBJECTS): .uos-config

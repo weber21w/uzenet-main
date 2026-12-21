@@ -16,6 +16,13 @@ extern volatile uint8_t uzos_video_prearm_enable;
 extern uint8_t uzos_palette_lut[256];
 extern uint8_t uzos_palette[4];
 uint8_t UosVideoSetPalette(uint8_t index,uint8_t port_color);
+#if UZEOS_COLOR5
+extern uint8_t uzos_palette_lut_lo[256];
+extern uint8_t uzos_palette_tb_lut[256];
+extern uint8_t uzos_palette_tb_lut_lo[256];
+extern uint8_t uzos_palette_tb[4];
+uint8_t UosVideoSetPaletteBank(uint8_t bank,uint8_t index,uint8_t port_color);
+#endif
 #endif
 void InitializeVideoMode(void);
 void VideoModeVsync(void);

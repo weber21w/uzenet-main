@@ -1,5 +1,7 @@
 #if UOS_VIDEO_TEST
 #include "videoModeUzeOS/test_main.c"
+#elif UOS_COPROC
+#include "coproc_desktop.c"
 #elif UOS_REMOTE
 #include "remote/main.c"
 #else

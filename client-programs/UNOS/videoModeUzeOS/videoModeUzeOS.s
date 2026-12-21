@@ -28,6 +28,11 @@
 .global uzos_palette_lut
 .global uzos_color_scanline_begin
 .global uzos_color_scanline_end
+#if UZEOS_COLOR5
+.global uzos_palette_lut_lo
+.global uzos_palette_tb_lut
+.global uzos_palette_tb_lut_lo
+#endif
 #endif
 .extern uos_spi_video_request
 .extern uos_spi_video_active
@@ -38,6 +43,7 @@
 .equ UZEOS_SPDR,   _SFR_IO_ADDR(SPDR)
 .equ UZEOS_CS_IO,  _SFR_IO_ADDR(PORTA)
 .equ UZEOS_CS_BIT, PA4
+.equ UZEOS_PAL_Z_IO, _SFR_IO_ADDR(GPIOR0)
 
 .section .bss
 #if UZEOS_BPP == 2
@@ -45,6 +51,19 @@
 .balign 256
 uzos_palette_lut:
     .space 256
+#if UZEOS_COLOR5
+/* Dual-LUT 5-clock/pixel tables (bits 7..6 in YH, bits 5..4 in ZH)
+ * plus Enterprise-128 style 4+4 taskbar split bank. */
+.balign 256
+uzos_palette_lut_lo:
+    .space 256
+.balign 256
+uzos_palette_tb_lut:
+    .space 256
+.balign 256
+uzos_palette_tb_lut_lo:
+    .space 256
+#endif
 #endif
 .align 1
 vram:
@@ -110,6 +129,54 @@ uzos_video_prearm_enable:
         out  UZEOS_PIXOUT,r18
         nop
     .endr
+.endm
+
+/* Four 2bpp pixels in exactly 20 clocks (5,5,5,5) using dual 256B LUT pages:
+ * YH maps bits 7..6, ZH maps bits 5..4, with one SWAP mid-byte.
+ * Launch at byte clock 18 -> read at next byte clock 17 = 19 clocks,
+ * safely beyond the proven 17-clock F_CPU/2 SPDR requirement. */
+.macro UZEOS_COLOR5_BYTE_STREAM CUR,NEXT
+    mov  YL,\CUR
+    ld   r18,Y
+    mov  ZL,\CUR
+    out  UZEOS_PIXOUT,r18
+
+    ld   r18,Z
+    swap \CUR
+    mov  YL,\CUR
+    out  UZEOS_PIXOUT,r18
+
+    ld   r18,Y
+    mov  ZL,\CUR
+    nop
+    out  UZEOS_PIXOUT,r18
+
+    ld   r18,Z
+    in   \NEXT,UZEOS_SPDR
+    out  UZEOS_SPDR,r26
+    out  UZEOS_PIXOUT,r18
+.endm
+
+.macro UZEOS_COLOR5_BYTE_LAST CUR
+    mov  YL,\CUR
+    ld   r18,Y
+    mov  ZL,\CUR
+    out  UZEOS_PIXOUT,r18
+
+    ld   r18,Z
+    swap \CUR
+    mov  YL,\CUR
+    out  UZEOS_PIXOUT,r18
+
+    ld   r18,Y
+    mov  ZL,\CUR
+    nop
+    out  UZEOS_PIXOUT,r18
+
+    ld   r18,Z
+    nop
+    nop
+    out  UZEOS_PIXOUT,r18
 .endm
 
 /* Four 2bpp pixels in 24 clocks, with one SRAM palette lookup per pixel.
@@ -189,6 +256,10 @@ sub_video_mode_uzos:
 
 #if UZEOS_BPP == 2
     ldi  YH,hi8(uzos_palette_lut)
+#if UZEOS_COLOR5
+    ldi  r18,hi8(uzos_palette_lut_lo)
+    out  UZEOS_PAL_Z_IO,r18
+#endif
 #endif
     UZEOS_SYNC_FIRST_LINE
 
@@ -212,6 +283,52 @@ sub_video_mode_uzos:
     .endr
 #endif
 
+#if UZEOS_BPP == 2 && UZEOS_COLOR5
+    /* Restore ZH palette page (1 clk) and center 1440-clk raster at clk 299. */
+    in   ZH,UZEOS_PAL_Z_IO
+    .rept 23
+    nop
+    .endr
+uzos_color_scanline_begin:
+#include "../videoModeUzeOS/color5_scanline.inc"
+uzos_color_scanline_end:
+    /* Pixel 287 emitted at byte-71 clk 19; hold 5 clks -> black at clk 24. */
+    sbi  UZEOS_CS_IO,UZEOS_CS_BIT
+    nop
+    clr  r18
+    out  UZEOS_PIXOUT,r18
+
+    /* Advance one packed row: 72 bytes. */
+    subi r22,lo8(-(UZEOS_FB_STRIDE))
+    sbci r23,hi8(-(UZEOS_FB_STRIDE))
+    sbci r24,hh8(-(UZEOS_FB_STRIDE))
+
+    dec  r27
+
+    /* Balanced 6-clock Enterprise-128 style 4+4 taskbar palette split. */
+    cpi  r27,UZEOS_TASKBAR_H
+    breq .Luzos_pal_tb
+    nop
+    nop
+    rjmp .Luzos_pal_done
+.Luzos_pal_tb:
+    ldi  YH,hi8(uzos_palette_tb_lut)
+    ldi  r18,hi8(uzos_palette_tb_lut_lo)
+    out  UZEOS_PAL_Z_IO,r18
+.Luzos_pal_done:
+    tst  r27
+
+    /* Exact falling-edge -> falling-edge scanline audit (5-clk 288px):
+     *   167 update_sound + 16 hsync wrapper + 88 UART porch + 1 in ZH
+     *  + 23 center pad + 1440 (288*5) raster + 5 CS/black + 3 addr
+     *  +  1 dec + 6 balanced palette split + 1 tst + 61 tail + 8 loop/sync
+     *  = 1820 clocks. */
+    .rept 61
+    nop
+    .endr
+    breq .Luzos_frame_done
+    rjmp .Luzos_line
+#else
 #if UZEOS_BPP == 2
 uzos_color_scanline_begin:
 #include "../videoModeUzeOS/color_scanline.inc"
@@ -259,6 +376,7 @@ uzos_color_scanline_end:
     .endr
     breq .Luzos_frame_done
     rjmp .Luzos_line
+#endif
 
 .Luzos_frame_done:
     /* Continuing path has BREQ(1)+RJMP(2); final taken BREQ is 2. One NOP

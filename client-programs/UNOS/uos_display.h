@@ -13,12 +13,29 @@
 #ifndef UZEOS_BPP
 #define UZEOS_BPP 1
 #endif
-#if UZEOS_BPP == 2
+#ifndef UZEOS_COLOR5
+#define UZEOS_COLOR5 0
+#endif
+#if UZEOS_BPP == 2 && UZEOS_COLOR5
+#define UZEOS_SCREEN_W          288
+#define UZEOS_FB_STRIDE          72
+#define UZEOS_FB_VISIBLE_BYTES   72
+#define UZEOS_PIXEL_CYCLES        5
+#define UZEOS_PIXELS_PER_BYTE     4
+#ifndef UZEOS_SCREEN_H
+#define UZEOS_SCREEN_H          216
+#endif
+#ifndef UZEOS_TASKBAR_H
+#define UZEOS_TASKBAR_H          16
+#endif
+#define UZEOS_TASKBAR_Y         (UZEOS_SCREEN_H - UZEOS_TASKBAR_H)
+#elif UZEOS_BPP == 2
 #define UZEOS_SCREEN_W          248
 #define UZEOS_FB_STRIDE          62
 #define UZEOS_FB_VISIBLE_BYTES   62
 #define UZEOS_PIXEL_CYCLES        6
 #define UZEOS_PIXELS_PER_BYTE     4
+#define UZEOS_SCREEN_H          160
 #else
 #if UZEOS_BPP != 1
 #error UZEOS_BPP must be 1 or 2
@@ -28,8 +45,8 @@
 #define UZEOS_FB_VISIBLE_BYTES   47
 #define UZEOS_PIXEL_CYCLES        4
 #define UZEOS_PIXELS_PER_BYTE     8
-#endif
 #define UZEOS_SCREEN_H          160
+#endif
 #define UZEOS_FB_SIZE           (UZEOS_FB_STRIDE * UZEOS_SCREEN_H)
 #define UZEOS_FB_BANK             0
 #define UZEOS_FB_ADDR        0x0000
