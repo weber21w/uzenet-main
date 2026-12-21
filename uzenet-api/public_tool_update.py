@@ -157,17 +157,18 @@ def serve(sock, line: str, database: str, root: Path) -> None:
                              bytes((11, len(label))) + b"UN_TOOL.UZE" + label)
                     packet(sock, entry)
                     packet(sock, b"L\x01\x00")
-                elif command[0] == 3 and len(command) == 25:
+                elif command[0] in (3, 4) and len(command) == 25:
                     build, offset, length, rate = struct.unpack_from("<IIII", command, 9)
                     if (command[1:9] != tool_id.encode("ascii") or build != row[0] or
                             not 0 < length <= 65536 or offset >= ACTIVE or
-                            length > ACTIVE-offset or not 0 < rate <= 6000):
+                            length > ACTIVE-offset or not 0 < rate <= 24000):
                         raise ValueError("invalid download range")
+                    chunk = 240 if command[0] == 4 else 64
                     image.seek(offset)
                     start = time.monotonic()
-                    for done in range(0, length, 64):
-                        data = image.read(min(64, length-done))
-                        if len(data) != min(64, length-done):
+                    for done in range(0, length, chunk):
+                        data = image.read(min(chunk, length-done))
+                        if len(data) != min(chunk, length-done):
                             raise ValueError("truncated release")
                         packet(sock, b"D" + struct.pack("<I", offset+done) + bytes((len(data),)) + data)
                         transferred += len(data)

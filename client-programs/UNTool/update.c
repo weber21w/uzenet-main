@@ -24,7 +24,7 @@
 #define JOURNAL ESP_FW_JOURNAL_OFFSET
 #define TOTAL ESP_FW_TOTAL_UZE_BYTES
 #define TARGET "UN_TOOL.UZE"
-#define WINDOW 16384u
+#define WINDOW 32768u
 static u8 *sector, *frame;
 static u32 build, expected;
 static u8 linked,held,touched;
@@ -153,8 +153,8 @@ static u8 receive(void){
   if(c==0xff){held=1;continue;}if(c==0xfe){held=0;continue;}if(c==0x38)continue;
   if(c<0xf0||c>0xfd)return failed(PSTR("Unexpected UART byte"));
   u8 channel=(u8)c; s16 n=byte(start,600);if(n<0)return failed(PSTR("UART frame timeout"));
-  for(u16 i=0;i<(u16)n;i++){c=byte(start,600);if(c<0)return failed(PSTR("UART frame timeout"));if(channel==0xf5 && i<80)frame[i]=(u8)c;}
-  if(channel==0xf5)return n<=80?(u8)n:failed(PSTR("UART frame too large"));
+  for(u16 i=0;i<(u16)n;i++){c=byte(start,600);if(c<0)return failed(PSTR("UART frame timeout"));if(channel==0xf5)frame[i]=(u8)c;}
+  if(channel==0xf5)return (u8)n;
  }
 }
 /* connect() runs in steps with their own frames, so the AT result, the CA
@@ -188,8 +188,8 @@ static u8 __attribute__((noinline)) connect_names(const char* host){
 /* After the TLS connect: raise the UART rate and open the tool channel. */
 static u8 __attribute__((noinline)) connect_finish(void){
  EspAtResult r;
- EspUartWrite_P(PSTR("AT+UART_CUR=115200,8,1,0,0\r\n"));if(!EspUartDrain(120))return 0;
- WaitVsync(10);EspUartReopen(115200);g_cfg.at_baud=115200;
+ EspUartWrite_P(PSTR("AT+UART_CUR=223460,8,1,0,0\r\n"));if(!EspUartDrain(120))return 0;
+ WaitVsync(10);EspUartReopen(223460);g_cfg.at_baud=223460;
  if(!EspAtRun_P(PSTR("AT"),120,&r))return 0;
  EspUartFlushRx();EspUartWrite_P(PSTR("AT+CIPSEND\r\n"));if(!EspUartDrain(120)||!wait_byte('>',120))return 0;
  EspUartWrite_P(PSTR("UZTOOL1 " ESP_UPDATE_ID "\n"));
@@ -243,15 +243,15 @@ static u8 download(void){
  u32 offset=0,crc=~(u32)0;received_bytes=written_bytes=0;
  while(offset<IMAGE){
   u16 window=IMAGE-offset>WINDOW?WINDOW:(u16)(IMAGE-offset),got=0;
-  frame[0]=3;memcpy_P(frame+1,PSTR(ESP_UPDATE_ID),8);wr32(frame+9,build);wr32(frame+13,offset);
-  wr32(frame+17,window);wr32(frame+21,6000);if(!send(25))return failed(PSTR("GET send failed"));
+  frame[0]=4;memcpy_P(frame+1,PSTR(ESP_UPDATE_ID),8);wr32(frame+9,build);wr32(frame+13,offset);
+  wr32(frame+17,window);wr32(frame+21,18000);if(!send(25))return failed(PSTR("GET send failed"));
   u16 started=update_ticks();
   for(;;){
    if((u16)(update_ticks()-started)>=1800)return failed(PSTR("Download window timeout"));
    u8 n=receive();if(!n)return 0;
    if(frame[0]=='D'){
     if(n<6)return failed(PSTR("Short data frame"));
-    u8 count=frame[5];if(!count||count>64||n!=6+count||rd32(frame+1)!=offset+got||count>window-got)return failed(PSTR("Data offset/length mismatch"));
+    u8 count=frame[5];if(!count||count>240||n!=6+count||rd32(frame+1)!=offset+got||count>window-got)return failed(PSTR("Data offset/length mismatch"));
     SpiRamWriteFrom(0,got,frame+6,count);crc=crc_add(crc,frame+6,count);got+=count;received_bytes+=count;
    }else if(frame[0]=='W'){
     if(n!=5||got!=window||rd32(frame+1)!=offset+got||offset+got>IMAGE)return failed(PSTR("Window end mismatch"));

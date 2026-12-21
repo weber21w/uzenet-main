@@ -123,6 +123,23 @@ def run(root, enroll_server=API / "uzenet-enroll-server.py", ipv6=False):
                             received.extend(frame[6:])
                         assert received == image[offset:offset+count]
                 assert sleeps and all(delay > 0 for delay in sleeps)
+                # Fast cmd=4: 32 KiB window, 240-byte chunks, 18000 B/s.
+                sleeps.clear()
+                with patch.object(update.time, "sleep", sleeps.append):
+                    request(sock, b"\x04UNTOOL00" + struct.pack("<IIII", 7, 0, 32768, 18000))
+                    received = bytearray()
+                    max_chunk = 0
+                    while True:
+                        frame = response(sock)
+                        if frame[:1] == b"W":
+                            assert struct.unpack_from("<I", frame, 1)[0] == 32768
+                            break
+                        assert frame[:1] == b"D" and len(frame) == frame[5]+6 and 0 < frame[5] <= 240
+                        max_chunk = max(max_chunk, frame[5])
+                        assert struct.unpack_from("<I", frame, 1)[0] == len(received)
+                        received.extend(frame[6:])
+                    assert received == image[:32768] and max_chunk == 240
+                assert sleeps and all(delay > 0 for delay in sleeps)
                 with store.connect() as db:
                     db.execute("UPDATE official_roms SET published=0 WHERE room_rom_id='UNTOOL00'")
                 assert not manifest()
@@ -138,7 +155,7 @@ def run(root, enroll_server=API / "uzenet-enroll-server.py", ipv6=False):
                    b"\x03UNTOOL00"+struct.pack("<IIII", 7, update.ACTIVE, 64, 6000),
                    b"\x03UNTOOL00"+struct.pack("<IIII", 7, update.ACTIVE-1, 64, 6000),
                    b"\x03UNTOOL00"+struct.pack("<IIII", 7, 0, 65537, 6000),
-                   b"\x03UNTOOL00"+struct.pack("<IIII", 7, 0, 64, 6001), b"\x01"]
+                   b"\x03UNTOOL00"+struct.pack("<IIII", 7, 0, 64, 24001), b"\x01"]
             for command in bad:
                 with connect() as sock:
                     request(sock, command)

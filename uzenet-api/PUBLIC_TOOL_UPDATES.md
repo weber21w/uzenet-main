@@ -15,7 +15,8 @@ The official filenames are UN_TOOL.UZE for UNTOOL00 and UN_TLC3.UZE for
 UNTOOLC3; the wire catalog advertises UN_TOOL.UZE for the local updater.
 
 GET ranges cover only the active 4,256,768-byte bundle region. Windows are
-limited to 64 KiB and payload rate to 6,000 bytes/sec. Published staging/journal
+limited to 64 KiB and payload rate to 24,000 bytes/sec (legacy `cmd=3` sends
+64-byte chunks; opt-in `cmd=4` sends 240-byte chunks). Published staging/journal
 bytes must be erased; the client reconstructs them for its full-file CRC.
 Four public sessions can run concurrently, with a 45-second idle timeout and
 30-minute session deadline. Withdrawal/replacement applies on the next request.

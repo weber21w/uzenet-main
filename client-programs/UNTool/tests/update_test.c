@@ -10,7 +10,7 @@
 
 static u8 target[TOTAL],image_data[TOTAL],ram[WINDOW],workspace[1024];
 static u8 *stage=target+STAGE;
-static u8 rx[20000],tx[256];
+static u8 rx[40000],tx[256];
 static unsigned rp,rn,tn,target_writes,writes,fail_write,fail_read,reads,wire_error,catalog_old,bad_readback;
 static u32 cursor;
 static u16 clock_values[12];static u8 clock_count,clock_pos;
@@ -79,7 +79,7 @@ u8 EspAtConnectTls(const char* host,u16 port,u16 frames){
  return EspAtRun(cmd,frames,&r);
 }
 u8 EspAtRun_P(PGM_P cmd,u16 timeout,EspAtResult *result){return EspAtRun(cmd,timeout,result);}
-void EspUartReopen(u32 baud){assert(baud==115200||baud==9600);}
+void EspUartReopen(u32 baud){assert(baud==223460||baud==115200||baud==9600);}
 void EspUartFlushRx(void){rp=rn=0;}
 void EspUartWrite_P(PGM_P text){while(*text)EspUartPut(*text++);}
 static void packet(const u8 *data,u8 count){assert(rn+count+2<sizeof(rx));rx[rn++]=0xf5;rx[rn++]=count;memcpy(rx+rn,data,count);rn+=count;}
@@ -92,7 +92,7 @@ u8 EspUartDrain(u16 timeout){
   rp=rn=0;
   if(!memcmp(tx,"UZTOOL1 ",8)){assert(tn==17&&!memcmp(tx,"UZTOOL1 " ESP_UPDATE_ID "\n",17));memcpy(rx,public_ready?"UZTOOL1 OK\n":"UZTOOL1 NO\n",11);rn=11;}
   else if(tn==12&&!memcmp(tx,"AT+CIPSEND\r\n",12))rx[rn++]='>';
-  else assert(!memcmp(tx,"AT+UART_CUR=115200,8,1,0,0\r\n",tn)||!memcmp(tx,"AT+RST\r\n",tn));
+  else assert(!memcmp(tx,"AT+UART_CUR=223460,8,1,0,0\r\n",tn)||!memcmp(tx,"AT+RST\r\n",tn));
   tn=0;return 1;
  }
  assert(tx[0]==0xf5 && tn==tx[1]+2u);rp=rn=0;
@@ -103,14 +103,15 @@ u8 EspUartDrain(u16 timeout){
   packet(p,base+39);p[0]='L';p[1]=1;p[2]=0;packet(p,3);
  }else{
 #ifdef SERVER_PROTOCOL_CHECK
-  u8 encoded[25];assert(uzenet_roms_encode_get(encoded,"UNTOOL00",build,rd32(tx+15),rd32(tx+19),6000)==25);
+  u8 encoded[25];assert(uzenet_roms_encode_get(encoded,"UNTOOL00",build,rd32(tx+15),rd32(tx+19),18000)==25);
+  encoded[0]=4;
   assert(!memcmp(encoded,tx+2,25));
 #endif
-  assert(tx[1]==25&&!memcmp(tx+3,"UNTOOL00",8)&&rd32(tx+11)==build&&rd32(tx+23)==6000);
-  u32 offset=rd32(tx+15),count=rd32(tx+19);u8 p[70];
-  for(u32 pos=0;pos<count;pos+=64){
-   u8 n=count-pos<64?count-pos:64;p[0]='D';wr32(p+1,offset+pos+(wire_error==1));p[5]=n;
-   memcpy(p+6,image_data+offset+pos,n);if(wire_error==2 || (wire_error==5&&offset+pos==1024))p[6]^=1;packet(p,wire_error==3?2:n+6);
+  assert(tx[1]==25&&tx[2]==4&&!memcmp(tx+3,"UNTOOL00",8)&&rd32(tx+11)==build&&rd32(tx+23)==18000);
+  u32 offset=rd32(tx+15),count=rd32(tx+19);u8 p[256];
+  for(u32 pos=0;pos<count;pos+=240){
+   u8 n=count-pos<240?count-pos:240;p[0]='D';wr32(p+1,offset+pos+(wire_error==1));p[5]=n;
+   memcpy(p+6,image_data+offset+pos,n);if(wire_error==2 || (wire_error==5&&offset+pos==960))p[6]^=1;packet(p,wire_error==3?2:n+6);
   }
   assert(offset+count<=IMAGE);
   p[0]='W';wr32(p+1,offset+count);packet(p,5);
@@ -138,7 +139,7 @@ int main(int argc,char **argv){
  wr32(image_data+8,60000);wr32(image_data+0x195,ESP_FW_APPENDED_BYTES);
  wr32(image_data+0x14e,reference_crc(image_data+512,60000));
  reset();assert(crc_add(UINT32_MAX,(const u8*)"123456789",9)==~0xcbf43926u);
- assert(connect()&&linked&&g_cfg.at_baud==115200&&at_commands==9);
+ assert(connect()&&linked&&g_cfg.at_baud==223460&&at_commands==9);
  assert(restore_link()&&!linked&&g_cfg.at_baud==9600);
  ca_valid=0;assert(!connect()&&!linked);ca_valid=1;
  ca_install=0;assert(!connect()&&!linked);ca_install=1;
