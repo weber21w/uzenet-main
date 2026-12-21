@@ -6,6 +6,8 @@
 #include "freertos/semphr.h"
 #include "freertos/timers.h"
 #include "un_session.h"
+#include "un_rx_filter.h"
+#include "tcpip_adapter.h"
 #ifdef CONFIG_IDF_TARGET_ESP32C3
 #define UN_ENTRY_GPIO GPIO_NUM_9
 #define UN_WORKER_STACK 4096
@@ -96,12 +98,43 @@ static inline bool un_uart_direct(void) {
 #include "un_radio_pace.inc"
 #endif
 static uint32_t un_saved_baud,un_pending_baud;
+static uint16_t un_saved_features;
+static uint8_t un_saved_features_valid,un_exit_mode;
 uint8_t un_session_set_baud(uint32_t baud,uint32_t *actual){
     uint32_t target=baud?baud:un_saved_baud;
     if(target<9600u || target>2000000u)return 0;
     if(actual)*actual=target;
     un_pending_baud=target;
     return 1;
+}
+uint8_t un_session_set_features(uint16_t mask,uint16_t *actual){
+    if(!un_rx_filter_set_mask(mask))return 0;
+    if(actual)*actual=(uint16_t)un_rx_filter_get_mask();
+    return 1;
+}
+uint8_t un_session_link_ctrl(uint8_t action,uint8_t out[8]){
+    uint32_t build=UN_BUILD_ID;
+    tcpip_adapter_ip_info_t ip;
+    memset(out,0,8);
+#ifdef CONFIG_UN_DEFERRED_LINK
+    if(action==1u && un_link_state==UNSL_HELD && un_link_saved){
+        un_link_requested=true;
+        if(un_task_handle)xTaskNotifyGive(un_task_handle);
+    }
+    out[0]=un_link_saved?1u:0u;
+    out[1]=(uint8_t)un_link_state;
+#else
+    (void)action;
+    out[0]=0u;out[1]=0u;
+#endif
+    out[2]=(tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA,&ip)==ESP_OK && ip.ip.addr!=0u)?1u:0u;
+    out[3]=un_transparent?1u:0u;
+    out[4]=(uint8_t)build;out[5]=(uint8_t)(build>>8);
+    out[6]=(uint8_t)(build>>16);out[7]=(uint8_t)(build>>24);
+    return 1;
+}
+void un_session_set_exit_mode(uint8_t mode){
+    un_exit_mode=mode?1u:0u;
 }
 uint8_t un_session_extension(uint8_t type,const uint8_t *p,uint8_t n){
     if(un_diag_control(type,p,n))return 1;
@@ -525,7 +558,9 @@ static bool un_enter(void) {
         un_tx_used=un_tx_pos=un_rx_pending_n=0;un_io_failed=un_exiting=false;
         /* Sample once per entry, before ENTERED. No baud negotiation, extra
          * wakeups or calculation in the pump; stock AT owns baud changes. */
-        un_saved_baud=baud;un_pending_baud=0;
+        un_saved_baud=baud;un_pending_baud=0;un_exit_mode=0;
+        un_saved_features=(uint16_t)un_rx_filter_get_mask();
+        un_saved_features_valid=1u;
         un_session.tx_batch=UN_PA7_TX_BATCH_FOR_BAUD(baud);
         un_session_enter(&un_session);
         un_ack_low=true;
@@ -557,14 +592,21 @@ static void un_exit_locked(void) {
     uint8_t chunk[32],n;
     un_net_close();
     un_pending_baud=0;
-    if(un_saved_baud){
-        uint32_t cur=0;
-        if(uart_get_baudrate(esp_at_uart_port,&cur)==ESP_OK && cur!=un_saved_baud){
-            (void)uart_wait_tx_done(esp_at_uart_port,pdMS_TO_TICKS(20));
-            (void)uart_set_baudrate(esp_at_uart_port,un_saved_baud);
+    if(!un_exit_mode){
+        if(un_saved_baud){
+            uint32_t cur=0;
+            if(uart_get_baudrate(esp_at_uart_port,&cur)==ESP_OK && cur!=un_saved_baud){
+                (void)uart_wait_tx_done(esp_at_uart_port,pdMS_TO_TICKS(20));
+                (void)uart_set_baudrate(esp_at_uart_port,un_saved_baud);
+            }
         }
-        un_saved_baud=0;
+        if(un_saved_features_valid)(void)un_rx_filter_set_mask(un_saved_features);
+    }else{
+#ifdef CONFIG_UN_DEFERRED_LINK
+        if(un_link_state==UNSL_HELD && un_link_saved)un_link_requested=true;
+#endif
     }
+    un_saved_baud=0;un_saved_features_valid=0;un_exit_mode=0;
     /* Caller holds RX and TX locks; custom EXIT ACK has left the FIFO.
      * EXIT explicitly commits the AVR to receiving the unpaced stock stream.
      * Existing writer calls remain blocked until this old output is drained. */
