@@ -27,16 +27,16 @@ KERNEL_OPTIONS += -DCONTROLLERS_VSYNC_READ=0 -DUZEOS_SPI_ARBITER=1
 INCLUDES = -I"$(KERNEL_DIR)" -I".." -I"../scanlineMixer" -I"../input"
 
 CFLAGS = $(COMMON) -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL
-CFLAGS += -Os -fsigned-char -ffunction-sections -fdata-sections -MD -MP
+CFLAGS += -Os -fsigned-char -ffunction-sections -fdata-sections -flto -MD -MP
 CFLAGS += $(KERNEL_OPTIONS) -mcall-prologues
 
 ASMFLAGS = $(CFLAGS) -x assembler-with-cpp -Wa,-gdwarf2
-LDFLAGS = $(COMMON) -Wl,-Map=$(PROJECT).map -Wl,-gc-sections
+LDFLAGS = $(COMMON) -Os -flto -mcall-prologues -Wl,-Map=$(PROJECT).map -Wl,-gc-sections
 HEX_FLASH_FLAGS = -R .eeprom
 
 OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxVideoEngine.o \
 	bootlib_min.o spiram.o soundMixerUOSBuffered.o audio_buffered.o \
-	uos_spi.o uos_gfx.o uos_input.o uos_ps2.o radio_adpcm.o cursor.o main.o
+	uos_spi.o uos_gfx.o uos_input.o uos_ps2.o cursor.o main.o
 
 all: $(TARGET) $(PROJECT).hex $(PROJECT).UZE size
 
@@ -47,7 +47,7 @@ uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s ../videoModeUzeOS
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $(KERNEL_DIR)/uzeboxVideoEngineCore.s -o $@
 
 uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c
-	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+	$(CC) $(INCLUDES) $(CFLAGS) -fno-lto -c $< -o $@
 
 uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c ../videoModeUzeOS/videoModeUzeOS.c
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
@@ -82,7 +82,7 @@ radio_adpcm.o: ../audio/radio_adpcm.c ../audio/radio_adpcm.h
 cursor.o: ../cursor.c ../cursor.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
-main.o: ../main.c ../coproc_apps.inc ../uos_spi.h ../uos_audio.h ../gfx/uos_gfx.h ../input/uos_input.h ../input/uos_ps2.h ../cursor.h
+main.o: ../main.c ../coproc_apps.inc ../unos_storage.inc ../unos_paint.inc ../unos_extras.inc ../unos_uapp.inc ../unos_fs.inc ../unos_net.inc ../uos_spi.h ../uos_audio.h ../gfx/uos_gfx.h ../input/uos_input.h ../input/uos_ps2.h ../cursor.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 $(TARGET): $(OBJECTS)
