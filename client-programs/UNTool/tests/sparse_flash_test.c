@@ -20,6 +20,10 @@ u8 EspSdOpen(const char *path){(void)path;pos=0;return 1;}
 u8 EspSdHasExactSize(u32 size){return size==ESP_FW_TOTAL_UZE_BYTES;}
 u8 EspSdSeek(u32 p){pos=p;return p<=ESP_FW_TOTAL_UZE_BYTES;}
 u16 EspSdRead(void *p,u16 n){if(pos+n>ESP_FW_TOTAL_UZE_BYTES)return 0;memcpy(p,file+pos,n);pos+=n;return n;}
+u8 EspFlashBeginWait(u32 address,u32 size,u16 frames){
+    assert(frames>=7200);
+    return EspFlashBegin(address,size);
+}
 u8 EspFlashBegin(u32 address,u32 size){
     EspRecoveryMutation(1);begins++;
     if(fail_begin==begins)return 0;

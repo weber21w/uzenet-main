@@ -325,7 +325,7 @@ def test_offline_fallback(cuzebox: pathlib.Path, hex_path: pathlib.Path, include
         cli = None
         try:
             cli = CuzeboxClient(port)
-            cli.run_frames(160)
+            cli.run_frames(300)
             if include_untool:
                 marker = cli.read_sram(0x0200, 1)[0]
                 assert marker == 0x7E, f'offline UN_TOOL.UZE did not boot: SRAM[0x0200]=0x{marker:02X}'

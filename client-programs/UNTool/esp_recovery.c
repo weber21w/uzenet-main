@@ -85,7 +85,9 @@ EspRecoveryResult __attribute__((noinline)) EspFlashFirmwareConfirmedWithRetry(E
     blocks=(u16)((info.image_size+(ESP_BLOCK_SIZE-1UL))/ESP_BLOCK_SIZE);
     progress_P(progress,PSTR("Erase 000000"),0,blocks);
     esp_recovery_report.stage=ESP_REC_STAGE_ERASE;
-    if(!EspFlashBegin(0,info.image_size)) return ESP_REC_FLASH_BEGIN_FAIL;
+    /* Stub ERASE_REGION takes ~15-20 s for 2 MiB (up to ~40 s for 4 MiB);
+     * match Restore's 240 s timeout instead of the 10 s single-sector wait. */
+    if(!EspFlashBeginWait(0,info.image_size,14400)) return ESP_REC_FLASH_BEGIN_FAIL;
     esp_recovery_report.erase_acked=1;esp_recovery_report.erase_pending=0;
     while(left){
         u16 sector=file_offset>>12;

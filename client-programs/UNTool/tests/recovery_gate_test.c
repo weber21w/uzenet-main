@@ -32,6 +32,7 @@ EspFwCheckResult EspValidateFirmwareEx(EspFirmwareInfo *info,const EspFlashLayou
  info->image_size=1500; info->image_offset=ESP_FW_IMAGE_OFFSET+(layout->bytes==0x100000UL?0x200000UL:0); checks++; return validation;
 }
 u8 EspSdOpen(const char *p){(void)p;return 1;}
+u8 EspFlashBeginWait(u32 a,u32 n,u16 frames){assert(frames>=7200);return EspFlashBegin(a,n);}
 u8 EspFlashBegin(u32 a,u32 n){assert(a==0 && n==1500);EspRecoveryMutation(1);writes++;return begin_ok;}
 u8 EspFlashBlockFromSd(u32 a,u16 n,u16 seq,u8* block){assert(block==expected_block);assert(a==ESP_FW_IMAGE_OFFSET+(id==0x1440ef?0x200000UL:0)+(u32)seq*1024);assert(n==(seq?476:1024));EspRecoveryMutation(0);writes++;blocks++;return block_ok;}
 u8 EspFlashEnd(u8 reboot){(void)reboot;ends++;return 0; /* Simulate the reported missing FLASH_END reply. */}

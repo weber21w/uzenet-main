@@ -33,10 +33,11 @@ main:
 	cbi   _SFR_IO_ADDR(DDRD), PD3
 #endif
 
-	; 45-frame button check (~0.75 s)
+	; 45-frame button check (~0.75 s); mask out bits 12..15 (SNES mouse signature)
 	ldi   r16,     45
 main_cread_loop:
 	rcall thin_vsync_joy
+	andi  r25,     0x0F
 	or    r24,     r25
 	brne  main_enter_loader
 	dec   r16
@@ -56,9 +57,9 @@ main_cread_loop:
 
 main_enter_loader:
 	; UART0 is already configured @ 9600 baud 8N1 by io_table.
-	; Probe ESP8266 @ 9600 baud: 12 attempts x 4 frames (~800 ms max; <1 frame if ready)
+	; Probe ESP8266 @ 9600 baud: 45 attempts x 4 frames (~3.0 s max for cold ESP boot; <1 frame if ready)
 	; TX: 1B 'B' 'L' '6'   RX: 1B 'U' 'N' <baud_cfg 0..2>
-	ldi   r16,     12
+	ldi   r16,     45
 	ldi   ZL,      lo8(str_probe_rx)
 probe_attempt:
 	push  ZL
