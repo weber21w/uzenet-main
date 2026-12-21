@@ -9,7 +9,7 @@
 #include "uzenettube_config.h"
 #include "snes_pad.h"
 
-#define UI_COLS         40  /* 160 px / 4 px per char */
+#define UI_COLS         48  /* 192 px / 4 px per char */
 #define UI_ROWS         18  /* 144 px / 8 px per char */
 #define UI_MAX_RESULTS  7
 #define UI_MAX_QUERY    24

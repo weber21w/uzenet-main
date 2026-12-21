@@ -1,19 +1,19 @@
 /*
- * main.c - Complete ATmega644 UzenetTube 160x88 HD console client.
+ * main.c - Complete ATmega644 UzenetTube Dual-Mode HD console client (Build 7).
  *
- * Cycle-exact 160x88 4x4 CCC engine @ 8.000 cycles/px with:
- *   - TCNT1L interrupt-jitter compensation (zero HSYNC / edge wobble!)
- *   - Simultaneous SPI RAM prefetch inside video_ccc.S (3,520 B FB in SPI RAM,
- *     only 320 B ping-pong row buffer in internal SRAM!)
- *   - 40x11 on-TV browser, QWERTY keyboard, live thumbnails, and 30fps video!
+ * Cycle-exact Dual-Mode CCC engine (exact 1,344 active cycles = 46.93 us):
+ *   - Mode 0 (Color 4x4 CCC):   192x144 (48x36 blocks @ 7 cyc/px, 192 B/row, 6,912 B FB)
+ *   - Mode 1 (Hi-Res 8x4 CCC):  224x144 (28x36 blocks @ 6 cyc/px, 168 B/row, 6,048 B FB)
+ *   - Naked ASM TIMER1_COMPA_vect fast path in video_ccc.S (0-px edge spread!)
+ *   - 48x18 on-TV browser, QWERTY keyboard, live thumbnails, and 30fps video!
  *
  * Proper 240p NTSC Sync Timing (262 scanlines @ 1,820 cycles = 60.054 Hz):
  *   Lines   0..  8 : Equalizing + VSYNC serration pulses (zero-jitter)
  *   Lines   9.. 39 : Top letterbox (31 clean blank lines)
- *   Lines  40.. 42 : SPI RAM Row-0 prefetch (60 + 60 + 40 = 160 B -> ccc_row_buf[0])
- *   Lines  43..218 : 176 active 160x88 CCC scanlines (22 block-rows x 8 lines)
- *   Lines 220..221 : Compact 64-px x 2-line OSD SPI RAM gauge (1 px == 2 KiB)
- *   Lines 222..261 : Bottom letterbox (40 clean blank lines -> VBLANK!)
+ *   Lines  40.. 45 : SPI RAM Row-0 prefetch (192 B Mode 0 / 168 B Mode 1 -> ccc_row_buf[0])
+ *   Lines  46..189 : 144 active 1:1 native scanlines (36 block-rows x 4 lines)
+ *   Lines 190..191 : Compact 64-px x 2-line OSD SPI RAM gauge (1 px == 2 KiB)
+ *   Lines 192..261 : Bottom letterbox (70 clean blank lines -> VBLANK!)
  */
 
 #include <avr/io.h>
@@ -42,13 +42,11 @@ static const UzenetRomIdentityMarker g_uzenet_rom_id PROGMEM __attribute__((used
 };
 
 extern void sync_wait_jitter(uint8_t delta);
-extern void ccc_render_scanline_even(const uint8_t *fg_bg, const uint8_t *pat, uint8_t *spi_dst);
-extern void ccc_render_scanline_odd (const uint8_t *fg_bg, const uint8_t *pat, uint8_t *spi_dst);
 extern void ccc_render_osd_bar(uint8_t fill_px, uint8_t fill_col, uint8_t track_col);
 
 #define NTSC_CYCLES_PER_LINE  1820
-#define PREFETCH_ROW0_START   41
-#define PREFETCH_ROW0_LINES   5   /* 5 x 32 B = 160 B (lines 41..45, ~950 cyc/line << 1820!) */
+#define PREFETCH_ROW0_START   40
+#define PREFETCH_ROW0_LINES   6   /* 6 x 32 B = 192 B (Mode 0) or 5x32+8 = 168 B (Mode 1) */
 #define ACTIVE_START_LINE     46
 #define ACTIVE_END_LINE       (ACTIVE_START_LINE + 144) /* 190 */
 #define OSD_START_LINE        190
@@ -62,16 +60,18 @@ extern void ccc_render_osd_bar(uint8_t fill_px, uint8_t fill_col, uint8_t track_
 #define COL_BUF_PAUSED        0xF8
 #define COL_BUF_LOW_ERR       0x07
 
+/* Shared with naked ASM TIMER1_COMPA_vect in video_ccc.S */
 volatile uint16_t g_scanline = 0;
+volatile uint8_t  g_video_spi_enable = 0;
+volatile uint8_t  g_video_mode = 0;      /* 0 = 192x144 4x4 CCC, 1 = 224x144 8x4 Hi-Res */
+volatile uint8_t  g_in_stream_mode = 0;
+uint8_t           g_jitter_base = 255;
+uint8_t           g_spi_trash[48];
+
 static volatile uint8_t  g_vblank_flag = 0;
-static volatile uint8_t  g_video_spi_enable = 0;
 static volatile uint8_t  g_osd_visible = 1;
 static volatile uint8_t  g_osd_fill_px = 0;
 static volatile uint8_t  g_osd_color   = COL_BUF_BUFFERING;
-static volatile uint8_t  g_in_stream_mode = 0;
-static uint8_t           g_jitter_base = 255;
-static uint8_t           g_spi_trash[40];
-static const uint8_t     g_spi_row_off[4] = { 0, 40, 80, 120 };
 
 static SpiRamRing     g_spiram_ring;
 static UartBurstState g_burst;
@@ -107,21 +107,20 @@ static void wait_vblank(void) {
 }
 
 static void __attribute__((noinline)) isr_vsync_line(uint16_t line) {
+    /* NOTE: video_ccc.S already dropped SYNC_PORT low ~46 cycles ago at exact HSYNC phase! */
     if (line < 3 || (line >= 6 && line < 9)) {
-        SYNC_PORT &= ~(1 << SYNC_PIN_BIT);
-        delay_loops8(20);
+        delay_loops8(7);           /* 46 + 22 = ~68 cyc low -> exact 1,752-cyc VSYNC entry! */
         SYNC_PORT |= (1 << SYNC_PIN_BIT);
-        delay_loops16(208);
+        delay_loops16(209);        /* ~836 cyc high -> 2nd eq falls at +904 cyc */
         SYNC_PORT &= ~(1 << SYNC_PIN_BIT);
-        delay_loops8(20);
+        delay_loops8(22);          /* ~68 cyc low -> exact 978-cyc VSYNC exit! */
         SYNC_PORT |= (1 << SYNC_PIN_BIT);
     } else {
-        SYNC_PORT &= ~(1 << SYNC_PIN_BIT);
-        delay_loops16(191);
+        delay_loops16(180);        /* 51 + 720 = ~771 cyc low (target 774) */
         SYNC_PORT |= (1 << SYNC_PIN_BIT);
-        delay_loops8(43);
+        delay_loops8(45);          /* ~136 cyc high */
         SYNC_PORT &= ~(1 << SYNC_PIN_BIT);
-        delay_loops16(191);
+        delay_loops16(193);        /* ~774 cyc low */
         SYNC_PORT |= (1 << SYNC_PIN_BIT);
     }
 }
@@ -131,7 +130,9 @@ static void __attribute__((noinline)) isr_prefetch_row0(uint8_t chunk) {
         spiram_seq_read_begin(SPIRAM_FB_BASE);
     }
     uint8_t *dst = &ccc_row_buf[0][(uint8_t)(chunk << 5)];
-    for (uint8_t i = 0; i < 32; i++) {
+    /* Mode 0 (192 B): 6 x 32 B; Mode 1 (168 B): 5 x 32 B + 8 B on chunk 5! */
+    uint8_t n = (g_video_mode && chunk == 5u) ? 8u : 32u;
+    for (uint8_t i = 0; i < n; i++) {
         *dst++ = spiram_read_byte_fast();
     }
 }
@@ -153,68 +154,22 @@ static inline void feed_audio_pwm(void) {
 }
 
 /*
- * Timer1 Compare Match A ISR — fires every 1,820 cycles (exact NTSC 15,734.26 Hz).
- * Zero-jitter TCNT1L compensation eliminates all 0..3 cycle edge wobble!
+ * Blank / VSYNC / Prefetch / OSD scanline handler called from naked ASM
+ * TIMER1_COMPA_vect in video_ccc.S (HSYNC for lines 9..261 and active lines
+ * 46..189 run entirely in ASM with identical HSYNC phase!).
  */
-ISR(TIMER1_COMPA_vect) {
-    /* 0. Eliminate 0..3 cycle AVR interrupt latency jitter BEFORE touching SYNC_PORT! */
-    uint8_t tnow = TCNT1L;
-    if (tnow < g_jitter_base) g_jitter_base = tnow;
-    sync_wait_jitter((uint8_t)(tnow - g_jitter_base));
-
+void isr_blank_line_c(void) {
     uint16_t line = g_scanline;
 
-    /* 1. Spec-compliant 240p NTSC composite sync on PB0 */
     if (line < 9u) {
         isr_vsync_line(line);
         feed_audio_pwm();
     } else {
-        /* Standard HSYNC pulse (~4.71 us = 135 cycles).
-         * On blank lines (zero impact on active lines 46..189), catch 1 UART RX byte at
-         * HSYNC midpoint so 3.58 Mbaud (80 cyc/byte, 160 cyc 2-byte FIFO) never hits DOR0! */
-        SYNC_PORT &= ~(1 << SYNC_PIN_BIT);
-        if (g_uart_isr_catch_en && (line >= OSD_END_LINE || line < PREFETCH_ROW0_START)) {
-            delay_loops8(19);
-            if (UCSR0A & (1 << RXC0)) {
-                g_uart_isr_q[g_uart_isr_qh++ & 7u] = UDR0;
-            }
-            delay_loops8(19);
-        } else {
-            delay_loops8(39);
-        }
-        SYNC_PORT |= (1 << SYNC_PIN_BIT);
-
-        /* 2. Feed 15,734.26 Hz audio PWM inside the NTSC back porch! */
+        /* HSYNC + optional blank-line UART RX catch already executed in video_ccc.S */
         feed_audio_pwm();
 
         if (g_video_spi_enable) {
-            if (line >= ACTIVE_START_LINE && line < ACTIVE_END_LINE) {
-                /* Kick SPI byte 0 for next row NOW (completes well before Pixel 0) */
-                SPDR = 0xFF;
-
-                /* Compute active-line pointers inside the required NTSC back porch! */
-                uint8_t rel = (uint8_t)(line - ACTIVE_START_LINE);
-                uint8_t by  = rel >> 2;
-                uint8_t sub = rel & 3u;
-                uint8_t cur = by & 1u;
-                const uint8_t *fg_bg = ccc_row_buf[cur];
-                const uint8_t *pat   = (sub < 2u) ? &ccc_row_buf[cur][2u * BLOCKS_X]
-                                                  : &ccc_row_buf[cur][3u * BLOCKS_X];
-                uint8_t *spi_dst     = (by < (BLOCKS_Y - 1u))
-                                     ? &ccc_row_buf[cur ^ 1u][g_spi_row_off[sub]]
-                                     : g_spi_trash;
-                void (*fn)(const uint8_t *, const uint8_t *, uint8_t *) =
-                    (sub & 1u) ? ccc_render_scanline_odd : ccc_render_scanline_even;
-
-                /* Center 160 px (1,280 cyc) dead-center inside NTSC active window with +0 cyc jitter! */
-                while (TCNT1 < 392u) { }
-                sync_wait_jitter((uint8_t)(TCNT1L - (uint8_t)(392u & 0xFFu)));
-                fn(fg_bg, pat, spi_dst);
-
-                if (line == (ACTIVE_END_LINE - 1u)) {
-                    spiram_seq_end();
-                }
-            } else if (line >= PREFETCH_ROW0_START && line < ACTIVE_START_LINE) {
+            if (line >= PREFETCH_ROW0_START && line < ACTIVE_START_LINE) {
                 isr_prefetch_row0((uint8_t)(line - PREFETCH_ROW0_START));
             } else if (g_in_stream_mode &&
                        (g_osd_visible || g_player.state != PLAYER_PLAYING) &&
@@ -308,7 +263,8 @@ static void do_search_request(void) {
 
 static void do_thumb_request(void) {
     if (g_ui.selected_idx >= g_ui.result_count) return;
-    ui_set_status_P(&g_ui, PSTR("LOADING 160X144 THUMBNAIL..."));
+    g_video_mode = 0;
+    ui_set_status_P(&g_ui, PSTR("LOADING 192X144 THUMBNAIL..."));
     wait_vblank();
     g_ui.screen = UI_SCREEN_RESULTS;
     ui_redraw(&g_ui);
@@ -397,6 +353,7 @@ static void start_video_stream(void) {
     }
 
     wait_vblank();
+    g_video_mode = 0;
     spiram_ring_reset(&g_spiram_ring);
     uart_burst_reset(&g_burst);
     stream_player_init(&g_player);
@@ -414,11 +371,13 @@ static void start_video_stream(void) {
 static void exit_video_stream(void) {
     uart_burst_vblank_poll(&g_burst, &g_spiram_ring, CMD_STOP);
     g_in_stream_mode = 0;
+    wait_vblank();
+    g_video_mode = 0;
     coproc_exit_stream_mode();
     g_ui.screen = UI_SCREEN_RESULTS;
     ui_set_status_P(&g_ui, coproc_is_turbo()
-        ? PSTR("READY - 160X144 HD 3.58M")
-        : PSTR("READY - 160X144 HD 1.79M"));
+        ? PSTR("READY - 192/224X144 HD 3.58M")
+        : PSTR("READY - 192/224X144 HD 1.79M"));
 }
 
 static void do_seek_stream(int16_t delta_sec) {
@@ -518,8 +477,8 @@ static void hardware_init(void) {
 
     coproc_init();
     ui_set_status_P(&g_ui, coproc_is_turbo()
-        ? PSTR("READY - 160X144 HD 3.58M")
-        : PSTR("READY - 160X144 HD 1.79M"));
+        ? PSTR("READY - 192/224X144 HD 3.58M")
+        : PSTR("READY - 192/224X144 HD 1.79M"));
 
     /* Seed pad state after boot so keys held at launch never fire on frame 1 */
     snes_pad_poll(&g_pad);

@@ -50,24 +50,13 @@ static const char KB_ROWS[4][10] PROGMEM = {
     { 'Z','X','C','V','B','N','M',' ','<','>' }
 };
 
-/* Staging buffer for 1 text row = 2 CCC block-rows (352 B SRAM) */
+/* Staging buffer for 1 text row = 2 CCC block-rows (384 B SRAM) */
 static uint8_t g_ui_trow[2][ROW_BYTES];
 
-/* Reverse low nibble (odd subrows use `lsr` in 176x144 1:1 kernel) */
-static const uint8_t REV4[16] PROGMEM = {
-    0x0, 0x8, 0x4, 0xC, 0x2, 0xA, 0x6, 0xE,
-    0x1, 0x9, 0x5, 0xD, 0x3, 0xB, 0x7, 0xF
-};
-
-static inline uint8_t wire_pat(uint8_t raw_pat) {
-    return (uint8_t)((raw_pat & 0xF0u) | pgm_read_byte(&REV4[raw_pat & 0x0Fu]));
-}
-
 static void trow_fill(uint8_t fg_col, uint8_t bg_col) {
-    uint8_t diff = (uint8_t)(fg_col ^ bg_col);
     for (uint8_t half = 0; half < 2; half++) {
         for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
-            g_ui_trow[half][bx * 2u + 0] = diff;
+            g_ui_trow[half][bx * 2u + 0] = fg_col;
             g_ui_trow[half][bx * 2u + 1] = bg_col;
         }
         memset(&g_ui_trow[half][2u * BLOCKS_X], 0, 2u * BLOCKS_X);
@@ -78,17 +67,16 @@ static void trow_char(uint8_t col, char ch, uint8_t fg_col, uint8_t bg_col) {
     if (col >= UI_COLS) return;
     if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
     uint8_t idx = (ch >= 0x20 && ch <= 0x5F) ? (uint8_t)(ch - 0x20) : 0;
-    uint8_t diff = (uint8_t)(fg_col ^ bg_col);
 
-    g_ui_trow[0][col * 2u + 0]         = diff;
-    g_ui_trow[0][col * 2u + 1]         = bg_col;
-    g_ui_trow[0][2u * BLOCKS_X + col]  = wire_pat(pgm_read_byte(&FONT_4X8[idx][0]));
-    g_ui_trow[0][3u * BLOCKS_X + col]  = wire_pat(pgm_read_byte(&FONT_4X8[idx][1]));
+    g_ui_trow[0][col * 2u + 0]        = fg_col;
+    g_ui_trow[0][col * 2u + 1]        = bg_col;
+    g_ui_trow[0][2u * BLOCKS_X + col] = pgm_read_byte(&FONT_4X8[idx][0]);
+    g_ui_trow[0][3u * BLOCKS_X + col] = pgm_read_byte(&FONT_4X8[idx][1]);
 
-    g_ui_trow[1][col * 2u + 0]         = diff;
-    g_ui_trow[1][col * 2u + 1]         = bg_col;
-    g_ui_trow[1][2u * BLOCKS_X + col]  = wire_pat(pgm_read_byte(&FONT_4X8[idx][2]));
-    g_ui_trow[1][3u * BLOCKS_X + col]  = wire_pat(pgm_read_byte(&FONT_4X8[idx][3]));
+    g_ui_trow[1][col * 2u + 0]        = fg_col;
+    g_ui_trow[1][col * 2u + 1]        = bg_col;
+    g_ui_trow[1][2u * BLOCKS_X + col] = pgm_read_byte(&FONT_4X8[idx][2]);
+    g_ui_trow[1][3u * BLOCKS_X + col] = pgm_read_byte(&FONT_4X8[idx][3]);
 }
 
 static void trow_text(uint8_t col, const char *str, uint8_t fg_col, uint8_t bg_col) {
@@ -124,13 +112,12 @@ void ui_draw_char(uint8_t col, uint8_t row, char ch, uint8_t fg_col, uint8_t bg_
     if (col >= UI_COLS || row >= UI_ROWS) return;
     if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
     uint8_t idx = (ch >= 0x20 && ch <= 0x5F) ? (uint8_t)(ch - 0x20) : 0;
-    uint8_t diff = (uint8_t)(fg_col ^ bg_col);
-    fb_set_block(col, (uint8_t)(row * 2u),     diff, bg_col,
-                 wire_pat(pgm_read_byte(&FONT_4X8[idx][0])),
-                 wire_pat(pgm_read_byte(&FONT_4X8[idx][1])));
-    fb_set_block(col, (uint8_t)(row * 2u + 1), diff, bg_col,
-                 wire_pat(pgm_read_byte(&FONT_4X8[idx][2])),
-                 wire_pat(pgm_read_byte(&FONT_4X8[idx][3])));
+    fb_set_block(col, (uint8_t)(row * 2u),     fg_col, bg_col,
+                 pgm_read_byte(&FONT_4X8[idx][0]),
+                 pgm_read_byte(&FONT_4X8[idx][1]));
+    fb_set_block(col, (uint8_t)(row * 2u + 1), fg_col, bg_col,
+                 pgm_read_byte(&FONT_4X8[idx][2]),
+                 pgm_read_byte(&FONT_4X8[idx][3]));
 }
 
 void ui_draw_text(uint8_t col, uint8_t row, const char *str, uint8_t fg_col, uint8_t bg_col) {
@@ -192,7 +179,7 @@ void ui_init(UiState *ui) {
     ui->dirty = 1;
     strcpy_P(ui->query, PSTR("GAME SACK"));
     ui->query_len = 9;
-    strcpy_P(ui->status_msg, PSTR("READY - 160X144 HD MODE"));
+    strcpy_P(ui->status_msg, PSTR("READY - 192/224X144 HD MODE"));
 
     ui->result_count = 6;
     for (uint8_t i = 0; i < 6; i++) {
@@ -212,32 +199,31 @@ void ui_set_status_P(UiState *ui, const char *pmsg) {
 
 static void trow_flush_cursor(uint8_t row, const UiState *ui) {
     if (ui->mouse_active && ui->mouse_row == row && ui->mouse_col < UI_COLS) {
-        /* Crisp inverted pointer highlight right inside the 352 B staging buffer (0 extra SPI!) */
+        /* Crisp inverted pointer highlight right inside the 384 B staging buffer (0 extra SPI!) */
         uint8_t c = ui->mouse_col;
-        uint8_t diff = (uint8_t)(COL_HDR_FG ^ COL_BRAND_FG);
-        g_ui_trow[0][c * 2u + 0] = diff;
+        g_ui_trow[0][c * 2u + 0] = COL_HDR_FG;
         g_ui_trow[0][c * 2u + 1] = COL_BRAND_FG;
-        g_ui_trow[1][c * 2u + 0] = diff;
+        g_ui_trow[1][c * 2u + 0] = COL_HDR_FG;
         g_ui_trow[1][c * 2u + 1] = COL_BRAND_FG;
     }
     trow_flush(row);
 }
 
 static void redraw_results(const UiState *ui) {
-    /* Row 0: Branded header (40 cols) */
+    /* Row 0: Branded header (48 cols) */
     trow_fill(COL_HDR_FG, COL_HDR_BG);
-    trow_text_P(0, PSTR("UZENET"), COL_HDR_FG, COL_HDR_BG);
-    trow_text_P(6, PSTR("TUBE"), COL_BRAND_FG, COL_HDR_BG);
-    trow_text_P(11, PSTR("144P"), COL_KEY_SEL_BG, COL_HDR_BG);
-    trow_text_P(16, PSTR("Q:"), COL_DIM_FG, COL_HDR_BG);
-    trow_text(18, ui->query, COL_ACCENT_FG, COL_HDR_BG);
+    trow_text_P(1,  PSTR("UZENET"), COL_HDR_FG, COL_HDR_BG);
+    trow_text_P(7,  PSTR("TUBE"), COL_BRAND_FG, COL_HDR_BG);
+    trow_text_P(12, PSTR("HD224"), COL_KEY_SEL_BG, COL_HDR_BG);
+    trow_text_P(19, PSTR("Q:"), COL_DIM_FG, COL_HDR_BG);
+    trow_text(21, ui->query, COL_ACCENT_FG, COL_HDR_BG);
     trow_flush_cursor(0, ui);
 
     /* Row 1: blank spacer */
     trow_fill(COL_TEXT_FG, COL_BG_DARK);
     trow_flush_cursor(1, ui);
 
-    /* Rows 2..8: Video list (31-char title + 5-char MM:SS across 44 cols!) */
+    /* Rows 2..8: Video list (31-char title + 5-char MM:SS cleanly spaced across 48 cols!) */
     for (uint8_t i = 0; i < UI_MAX_RESULTS; i++) {
         uint8_t row = (uint8_t)(2 + i);
         if (i < ui->result_count) {
@@ -245,15 +231,15 @@ static void redraw_results(const UiState *ui) {
             uint8_t fg = sel ? COL_SEL_FG : COL_TEXT_FG;
             uint8_t bg = sel ? COL_SEL_BG : COL_BG_DARK;
             trow_fill(fg, bg);
-            trow_char(0, sel ? '>' : ' ', fg, bg);
+            trow_char(1, sel ? '>' : ' ', fg, bg);
 
             const char *t = ui->results[i].title;
             for (uint8_t c = 0; c < 31 && t[c]; c++) {
-                trow_char((uint8_t)(1 + c), t[c], fg, bg);
+                trow_char((uint8_t)(3 + c), t[c], fg, bg);
             }
             char dur[6];
             format_duration(ui->results[i].duration_sec, dur);
-            trow_text(34, dur, sel ? COL_SEL_FG : COL_DIM_FG, bg);
+            trow_text(42, dur, sel ? COL_SEL_FG : COL_DIM_FG, bg);
         } else {
             trow_fill(COL_TEXT_FG, COL_BG_DARK);
         }
@@ -268,7 +254,7 @@ static void redraw_results(const UiState *ui) {
 
     /* Row 15: Live status line */
     trow_fill(COL_KEY_SEL_BG, COL_BG_DARK);
-    trow_text(1, ui->status_msg, COL_KEY_SEL_BG, COL_BG_DARK);
+    trow_text(2, ui->status_msg, COL_KEY_SEL_BG, COL_BG_DARK);
     trow_flush_cursor(15, ui);
 
     /* Row 16: spacer */
@@ -277,15 +263,15 @@ static void redraw_results(const UiState *ui) {
 
     /* Row 17: Footer key hints */
     trow_fill(COL_FOOTER_FG, COL_FOOTER_BG);
-    trow_text_P(1, PSTR("A:PLAY   X:THUMB   Y:SEARCH YOUTUBE"), COL_FOOTER_FG, COL_FOOTER_BG);
+    trow_text_P(2, PSTR("A:PLAY    X:THUMB    Y:SEARCH YOUTUBE"), COL_FOOTER_FG, COL_FOOTER_BG);
     trow_flush_cursor(17, ui);
 }
 
 static void redraw_keyboard(const UiState *ui) {
     /* Row 0: Header */
     trow_fill(COL_HDR_FG, COL_HDR_BG);
-    trow_text_P(1, PSTR("SEARCH YOUTUBE"), COL_HDR_FG, COL_HDR_BG);
-    trow_text_P(29, PSTR("START:GO"), COL_ACCENT_FG, COL_HDR_BG);
+    trow_text_P(2, PSTR("SEARCH YOUTUBE"), COL_HDR_FG, COL_HDR_BG);
+    trow_text_P(38, PSTR("START:GO"), COL_ACCENT_FG, COL_HDR_BG);
     trow_flush_cursor(0, ui);
 
     /* Row 1: spacer */
@@ -305,13 +291,13 @@ static void redraw_keyboard(const UiState *ui) {
     trow_flush_cursor(3, ui);
     trow_flush_cursor(4, ui);
 
-    /* Rows 5..8: 4x10 QWERTY grid cleanly spaced across 44 columns */
+    /* Rows 5..8: 4x10 QWERTY grid centered across 48 columns */
     for (uint8_t r = 0; r < 4; r++) {
         uint8_t screen_row = (uint8_t)(5 + r);
         uint8_t row_bg = (r & 1) ? COL_KEY_BG : COL_BG_DARK;
         trow_fill(COL_TEXT_FG, row_bg);
         for (uint8_t c = 0; c < 10; c++) {
-            uint8_t col = (uint8_t)(2 + c * 3 + (c >= 5 ? 2 : 0));
+            uint8_t col = (uint8_t)(6 + c * 3 + (c >= 5 ? 2 : 0));
             uint8_t sel = (r == ui->kb_row && c == ui->kb_col);
             uint8_t fg = sel ? COL_KEY_SEL_FG : COL_TEXT_FG;
             uint8_t bg = sel ? COL_KEY_SEL_BG : row_bg;
@@ -338,42 +324,42 @@ static void redraw_keyboard(const UiState *ui) {
 
     /* Row 17: Footer */
     trow_fill(COL_FOOTER_FG, COL_FOOTER_BG);
-    trow_text_P(1, PSTR("A:TYPE  B:DEL  START:GO  SEL:CANCEL"), COL_FOOTER_FG, COL_FOOTER_BG);
+    trow_text_P(2, PSTR("A:TYPE   B:DEL   START:GO   SEL:CANCEL"), COL_FOOTER_FG, COL_FOOTER_BG);
     trow_flush_cursor(17, ui);
 }
 
 static void redraw_thumb_overlay(const UiState *ui) {
-    /* Stamp crisp bottom overlay on row 17 while keeping 160x136 thumbnail intact above */
+    /* Stamp crisp bottom overlay on row 17 while keeping 192x136 thumbnail intact above */
     trow_fill(COL_FOOTER_FG, COL_FOOTER_BG);
     if (ui->selected_idx < ui->result_count) {
         const char *t = ui->results[ui->selected_idx].title;
-        for (uint8_t c = 0; c < 25 && t[c]; c++) {
-            trow_char(c, t[c], COL_HDR_FG, COL_FOOTER_BG);
+        for (uint8_t c = 0; c < 31 && t[c]; c++) {
+            trow_char((uint8_t)(1 + c), t[c], COL_HDR_FG, COL_FOOTER_BG);
         }
     }
-    trow_text_P(27, PSTR("A:PLAY  B:BK"), COL_ACCENT_FG, COL_FOOTER_BG);
+    trow_text_P(34, PSTR("A:PLAY  B:BK"), COL_ACCENT_FG, COL_FOOTER_BG);
     trow_flush(17);
 }
 
 void ui_draw_buffering_screen(const UiState *ui) {
     trow_fill(COL_HDR_FG, COL_HDR_BG);
-    trow_text_P(0, PSTR("UZENET"), COL_HDR_FG, COL_HDR_BG);
-    trow_text_P(6, PSTR("TUBE"), COL_BRAND_FG, COL_HDR_BG);
-    trow_text_P(12, PSTR("160X144 1:1 HD"), COL_ACCENT_FG, COL_HDR_BG);
+    trow_text_P(1,  PSTR("UZENET"), COL_HDR_FG, COL_HDR_BG);
+    trow_text_P(7,  PSTR("TUBE"), COL_BRAND_FG, COL_HDR_BG);
+    trow_text_P(13, PSTR("192/224X144 ADAPTIVE HD"), COL_ACCENT_FG, COL_HDR_BG);
     trow_flush(0);
 
     for (uint8_t r = 1; r < 17; r++) {
         trow_fill(COL_TEXT_FG, COL_BG_DARK);
         if (r == 7) {
-            trow_text_P(10, PSTR("BUFFERING STREAM..."), COL_KEY_SEL_BG, COL_BG_DARK);
+            trow_text_P(14, PSTR("BUFFERING STREAM..."), COL_KEY_SEL_BG, COL_BG_DARK);
         } else if (r == 9 && ui->selected_idx < ui->result_count) {
-            trow_text(4, ui->results[ui->selected_idx].title, COL_TEXT_FG, COL_BG_DARK);
+            trow_text(8, ui->results[ui->selected_idx].title, COL_TEXT_FG, COL_BG_DARK);
         }
         trow_flush(r);
     }
 
     trow_fill(COL_FOOTER_FG, COL_FOOTER_BG);
-    trow_text_P(1, PSTR("SEL:STOP  START:PAUSE  L/R:SEEK  Y:OSD"), COL_FOOTER_FG, COL_FOOTER_BG);
+    trow_text_P(2, PSTR("SEL:STOP   START:PAUSE   L/R:SEEK   Y:OSD"), COL_FOOTER_FG, COL_FOOTER_BG);
     trow_flush(17);
 }
 
@@ -390,9 +376,9 @@ void ui_redraw(UiState *ui) {
 }
 
 static uint8_t kb_col_from_cell_x(uint8_t cx) {
-    if (cx < 2) return 0;
-    uint8_t adj = (cx >= 18) ? (uint8_t)(cx - 2) : cx;
-    uint8_t k = (uint8_t)((adj - 2) / 3);
+    if (cx < 6) return 0;
+    uint8_t adj = (cx >= 22) ? (uint8_t)(cx - 2) : cx;
+    uint8_t k = (uint8_t)((adj - 6) / 3);
     return (k > 9) ? 9 : k;
 }
 
@@ -431,7 +417,7 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
     if (ui->screen == UI_SCREEN_RESULTS) {
         /* Mouse clicks on Results screen */
         if (mb & MOUSE_BTN_LEFT) {
-            if (ui->mouse_row == 0 && ui->mouse_col >= 16) {
+            if (ui->mouse_row == 0 && ui->mouse_col >= 19) {
                 ui->screen = UI_SCREEN_KEYBOARD;
                 ui->dirty = 1;
                 return UI_ACTION_NONE;
@@ -442,12 +428,12 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
                 return UI_ACTION_PLAY;
             }
             if (ui->mouse_row == 17) {
-                if (ui->mouse_col >= 21) {
+                if (ui->mouse_col >= 23) {
                     ui->screen = UI_SCREEN_KEYBOARD;
                     ui->dirty = 1;
                     return UI_ACTION_NONE;
                 }
-                if (ui->mouse_col >= 10 && ui->result_count > 0) {
+                if (ui->mouse_col >= 12 && ui->result_count > 0) {
                     ui->screen = UI_SCREEN_THUMB;
                     ui->dirty = 1;
                     return UI_ACTION_FETCH_THUMB;
@@ -545,23 +531,23 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
             return UI_ACTION_NONE;
         }
         if (mb & MOUSE_BTN_LEFT) {
-            if (ui->mouse_row == 0 && ui->mouse_col >= 28) {
+            if (ui->mouse_row == 0 && ui->mouse_col >= 37) {
                 ui->screen = UI_SCREEN_RESULTS;
                 ui->dirty = 1;
                 return UI_ACTION_SEARCH;
             }
             if (ui->mouse_row == 17) {
-                if (ui->mouse_col >= 26) {
+                if (ui->mouse_col >= 30) {
                     ui->screen = UI_SCREEN_RESULTS;
                     ui->dirty = 1;
                     return UI_ACTION_NONE;
                 }
-                if (ui->mouse_col >= 16) {
+                if (ui->mouse_col >= 19) {
                     ui->screen = UI_SCREEN_RESULTS;
                     ui->dirty = 1;
                     return UI_ACTION_SEARCH;
                 }
-                if (ui->mouse_col >= 9) {
+                if (ui->mouse_col >= 10) {
                     if (ui->query_len > 0) { ui->query[--ui->query_len] = '\0'; ui->dirty = 1; }
                     return UI_ACTION_NONE;
                 }

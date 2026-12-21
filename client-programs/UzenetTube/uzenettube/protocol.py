@@ -6,16 +6,28 @@ import struct
 from dataclasses import dataclass
 import numpy as np
 
-# Video geometry (160x144 native 1:1 widescreen 4x4 CCC, pre-XOR diff + lsr odd nibbles)
-VIDEO_W = 160
+# Dual-mode video geometry (exact 1,344 active AVR cycles = 46.93 us in BOTH modes!)
+#   Mode 0 (Color 4x4 CCC):   192x144 (48x36 = 1,728 blocks @ 7 cyc/px, 192 B/row, 6,912 B FB)
+#   Mode 1 (Hi-Res 8x4 CCC):  224x144 (28x36 = 1,008 blocks @ 6 cyc/px, 168 B/row, 6,048 B FB)
+VIDEO_SRC_W = 224
+VIDEO_SRC_H = 144
+
+VIDEO_W = 192
 VIDEO_H = 144
 BLOCK_SIZE = 4
-BLOCKS_X = VIDEO_W // BLOCK_SIZE  # 40
+BLOCKS_X = VIDEO_W // BLOCK_SIZE  # 48
 BLOCKS_Y = VIDEO_H // BLOCK_SIZE  # 36
-NUM_BLOCKS = BLOCKS_X * BLOCKS_Y  # 1440
-MASK_BYTES = NUM_BLOCKS // 8      # 180
-KEYFRAME_BYTES = NUM_BLOCKS * 4   # 5760
-ROW_BYTES = BLOCKS_X * 4          # 160 (80B diff/bg interleaved + 40B pat_hi + 40B pat_lo)
+NUM_BLOCKS = BLOCKS_X * BLOCKS_Y  # 1728
+MASK_BYTES = NUM_BLOCKS // 8      # 216
+KEYFRAME_BYTES = NUM_BLOCKS * 4   # 6912
+ROW_BYTES = BLOCKS_X * 4          # 192 (96B fg/bg interleaved + 48B pat_hi + 48B pat_lo)
+
+HIRES_W = 224
+HIRES_BLOCKS_X = HIRES_W // 8            # 28
+HIRES_NUM_BLOCKS = HIRES_BLOCKS_X * BLOCKS_Y  # 1008
+HIRES_MASK_BYTES = HIRES_NUM_BLOCKS // 8      # 126
+HIRES_ROW_BYTES = HIRES_BLOCKS_X * 6          # 168 (56B fg/bg + 4x28B pat_r0..3)
+HIRES_KEYFRAME_BYTES = HIRES_NUM_BLOCKS * 6   # 6048
 
 # NTSC timing (ATmega644 @ 28.636363 MHz, 1820 cycles/line, 262 lines/field)
 NTSC_LINE_RATE = 28_636_363.0 / 1820.0   # 15734.265 Hz
@@ -53,6 +65,7 @@ ATYPE_ADPCM4_15734 = 0x02
 ATYPE_SILENCE = 0x03
 
 FLAG_ADPCM_SYNC = 0x10  # Audio payload starts with 3-byte [int16_le pred, uint8 idx]
+FLAG_MODE_HIRES = 0x20  # 0 = 192x144 4x4 CCC, 1 = 224x144 8x4 Hi-Res CCC
 FLAG_EOS = 0x80         # End of stream
 
 # UART burst protocol constants (AVR <-> ESP8266)
@@ -69,7 +82,6 @@ CMD_SEEK_BACK = 0x13
 CMD_STOP = 0xFF
 
 # TLS multiplexed binary control & stream opcodes (ESP8266 <-> Server Helper)
-# Outer frame: <BH (msg_type: uint8, length: uint16_le) + payload (3 + len <= 1536 B)
 TLS_MAX_WRITE = 1536  # Safely <= 2048 B BearSSL RX buffer
 TLS_HDR_FMT = "<BH"
 TLS_HDR_SIZE = struct.calcsize(TLS_HDR_FMT)
@@ -77,22 +89,22 @@ TLS_MAX_PAYLOAD = TLS_MAX_WRITE - TLS_HDR_SIZE  # 1533 B
 PROTO_VERSION = 1
 
 # Client -> Server opcodes (0x01..0x0F)
-MSG_PING       = 0x01  # payload: empty
-MSG_SEARCH     = 0x02  # payload: uint8 max_results, uint8 qlen, ascii query[qlen]
-MSG_THUMB      = 0x03  # payload: uint8 id_len, ascii video_id_or_source[id_len]
-MSG_PLAY       = 0x04  # payload: uint8 target_kbps, uint8 dither_u8, uint16 start_sec, uint8 id_len, ascii id[id_len]
-MSG_SEEK       = 0x05  # payload: int16 delta_sec
-MSG_STOP       = 0x06  # payload: empty
-MSG_QUIT       = 0x07  # payload: empty
+MSG_PING       = 0x01
+MSG_SEARCH     = 0x02
+MSG_THUMB      = 0x03
+MSG_PLAY       = 0x04
+MSG_SEEK       = 0x05
+MSG_STOP       = 0x06
+MSG_QUIT       = 0x07
 
 # Server -> Client opcodes (0x81..0x8F, 0xFF)
-MSG_PONG       = 0x81  # payload: uint8 ver, uint8 flags, uint16 tls_max_write, uint16 audio_sr (6 B)
-MSG_SEARCH_RES = 0x82  # payload: uint8 count + count * 48-byte fixed SearchEntry records
-MSG_THUMB_DATA = 0x83  # payload: uint16 byte_offset + raw CCC keyframe slice (<= 1531 B)
-MSG_PLAY_ACK   = 0x84  # payload: uint8 status (0=OK), uint8 audio_type, uint16 duration_sec (4 B)
-MSG_STREAM     = 0x85  # payload: raw AvTick stream bytes (<= 1533 B)
-MSG_EOS        = 0x86  # payload: empty
-MSG_ERR        = 0xFF  # payload: uint8 err_code, ascii message
+MSG_PONG       = 0x81
+MSG_SEARCH_RES = 0x82
+MSG_THUMB_DATA = 0x83
+MSG_PLAY_ACK   = 0x84
+MSG_STREAM     = 0x85
+MSG_EOS        = 0x86
+MSG_ERR        = 0xFF
 
 SEARCH_ENTRY_FMT = "<12s32sHH"  # id[12], title[32], duration_sec, reserved = 48 B
 SEARCH_ENTRY_SIZE = struct.calcsize(SEARCH_ENTRY_FMT)
@@ -117,7 +129,6 @@ def unpack_play_req(payload: bytes) -> tuple[int, float, int, str]:
 
 def pack_search_entry(video_id: str, title: str, duration_sec: int) -> bytes:
     id_b = video_id.encode("ascii", "ignore")[:11].ljust(12, b"\x00")
-    # Clean printable ASCII for Uzebox tile font
     clean_title = "".join(c if 32 <= ord(c) < 127 else " " for c in title)
     title_b = clean_title.encode("ascii")[:31].ljust(32, b"\x00")
     return struct.pack(SEARCH_ENTRY_FMT, id_b, title_b, min(65535, max(0, int(duration_sec))), 0)
@@ -180,6 +191,10 @@ class AvTick:
         return bool(self.flags & FLAG_ADPCM_SYNC)
 
     @property
+    def is_hires(self) -> bool:
+        return bool(self.flags & FLAG_MODE_HIRES)
+
+    @property
     def is_eos(self) -> bool:
         return bool(self.flags & FLAG_EOS)
 
@@ -198,7 +213,6 @@ def unpack_ticks(stream_bytes: bytes) -> list[AvTick]:
     """Unpack all AvTick packets from a raw stream (or .uzv file body)."""
     offset = 0
     if stream_bytes.startswith(UZV_FILE_MAGIC):
-        # 16-byte .uzv header: magic(4), w(2), h(2), fps_x100(2), sr(2), reserved(4)
         offset = 16
     ticks: list[AvTick] = []
     n = len(stream_bytes)

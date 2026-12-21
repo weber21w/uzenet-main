@@ -46,11 +46,8 @@ _QUANT_STEPS = np.array([255.0 / 7.0, 255.0 / 7.0, 255.0 / 3.0], dtype=np.float3
 # Perceptual weights (2*R + 4*G + 1*B)
 _WEIGHTS = np.array([2.0, 4.0, 1.0], dtype=np.float32)
 
-# Bit weights for packing 4 pixels per row into nibbles:
-#   even rows (0, 2): MSB = leftmost pixel (shifted via `lsl` on AVR)
-#   odd  rows (1, 3): LSB = leftmost pixel (shifted via `lsr` on AVR, eliminating `swap`!)
-_ROW_BIT_WEIGHTS_EVEN = np.array([8, 4, 2, 1], dtype=np.uint8)
-_ROW_BIT_WEIGHTS_ODD  = np.array([1, 2, 4, 8], dtype=np.uint8)
+# Bit weights for packing 4 pixels per row into nibbles (plain MSB-first left-to-right for all 4 rows!)
+_ROW_BIT_WEIGHTS = np.array([8, 4, 2, 1], dtype=np.uint8)
 
 
 @dataclass
@@ -60,6 +57,7 @@ class EncodeFrameStats:
     video_bytes: int
     psnr_db: float
     bucket_bytes: float
+    mode_hires: int = 0
 
 
 def _blocks_from_frame(frame_rgb24: np.ndarray) -> np.ndarray:
@@ -148,12 +146,12 @@ def quantize_ccc_frame(
     if np.any(same):
         final_mask[same] = 0
 
-    # Pack 16 bits into pat_hi (row 0 MSB-first, row 1 LSB-first) and pat_lo (row 2 MSB, row 3 LSB)
+    # Pack 16 bits into pat_hi (row 0, row 1 MSB-first) and pat_lo (row 2, row 3 MSB-first)
     rows = final_mask.reshape(NUM_BLOCKS, 4, 4)
-    nib_r0 = (rows[:, 0, :] * _ROW_BIT_WEIGHTS_EVEN[None, :]).sum(axis=1).astype(np.uint8)
-    nib_r1 = (rows[:, 1, :] * _ROW_BIT_WEIGHTS_ODD[None, :]).sum(axis=1).astype(np.uint8)
-    nib_r2 = (rows[:, 2, :] * _ROW_BIT_WEIGHTS_EVEN[None, :]).sum(axis=1).astype(np.uint8)
-    nib_r3 = (rows[:, 3, :] * _ROW_BIT_WEIGHTS_ODD[None, :]).sum(axis=1).astype(np.uint8)
+    nib_r0 = (rows[:, 0, :] * _ROW_BIT_WEIGHTS[None, :]).sum(axis=1).astype(np.uint8)
+    nib_r1 = (rows[:, 1, :] * _ROW_BIT_WEIGHTS[None, :]).sum(axis=1).astype(np.uint8)
+    nib_r2 = (rows[:, 2, :] * _ROW_BIT_WEIGHTS[None, :]).sum(axis=1).astype(np.uint8)
+    nib_r3 = (rows[:, 3, :] * _ROW_BIT_WEIGHTS[None, :]).sum(axis=1).astype(np.uint8)
     pat_hi = ((nib_r0 << 4) | nib_r1).astype(np.uint8)
     pat_lo = ((nib_r2 << 4) | nib_r3).astype(np.uint8)
 
@@ -164,9 +162,8 @@ def quantize_ccc_frame(
         UZEBOX_PALETTE[bg_332][:, None, :],
     )
 
-    # Wire byte 0 is pre-XORed diff = fg ^ bg so AVR scanline kernel skips `eor`
-    diff_332 = np.bitwise_xor(fg_332, bg_332)
-    return diff_332, bg_332, pat_hi, pat_lo, recon_blocks
+    # Build 7 sbrc kernel uses plain fg, bg, MSB-first pat (no XOR, no bit-reversal!)
+    return fg_332, bg_332, pat_hi, pat_lo, recon_blocks
 
 
 def _pack_keyframe_rows(fg: np.ndarray, bg: np.ndarray, pat_hi: np.ndarray, pat_lo: np.ndarray) -> bytes:
@@ -434,17 +431,11 @@ class CccDeltaDecoder:
 
     def render_rgb24(self) -> np.ndarray:
         """Render current CCC framebuffer to (VIDEO_H, VIDEO_W, 3) uint8 RGB24 image."""
-        # Unpack pat_hi (row 0 MSB-first, row 1 LSB-first) and pat_lo (row 2 MSB, row 3 LSB)
         bits_hi = np.unpackbits(self.pat_hi[:, None], axis=1, bitorder="big")
         bits_lo = np.unpackbits(self.pat_lo[:, None], axis=1, bitorder="big")
-        r0 = bits_hi[:, 0:4]
-        r1 = bits_hi[:, 7:3:-1]
-        r2 = bits_lo[:, 0:4]
-        r3 = bits_lo[:, 7:3:-1]
-        bits = np.concatenate([r0, r1, r2, r3], axis=1).astype(bool)
+        bits = np.concatenate([bits_hi, bits_lo], axis=1).astype(bool)
 
-        fg_332 = np.bitwise_xor(self.fg, self.bg)  # self.fg stores pre-XORed diff
-        fg_rgb = UZEBOX_PALETTE[fg_332][:, None, :]
+        fg_rgb = UZEBOX_PALETTE[self.fg][:, None, :]
         bg_rgb = UZEBOX_PALETTE[self.bg][:, None, :]
         blocks = np.where(bits[..., None], fg_rgb, bg_rgb)
         return _frame_from_blocks(blocks)

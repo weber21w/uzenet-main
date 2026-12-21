@@ -8,14 +8,14 @@
 #include <avr/interrupt.h>
 extern volatile uint16_t g_scanline;
 
-/* Main-loop SPI bus guard: never touch SPI RAM during ISR video window (lines 14..199) */
+/* Main-loop SPI bus guard: never touch SPI RAM during ISR video window (lines 36..191) */
 static inline void spiram_wait_main_safe(void) {
     for (;;) {
         uint8_t sreg = SREG;
         cli();
         uint16_t sl = g_scanline;
         SREG = sreg;
-        if (sl < 14u || sl >= 200u) return;
+        if (sl < 36u || sl >= 192u) return;
     }
 }
 #else

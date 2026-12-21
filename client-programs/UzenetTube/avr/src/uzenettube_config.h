@@ -50,20 +50,29 @@
 #define UZENETTUBE_TURBO_UBRR   UBRR_3580K
 #define UZENETTUBE_TURBO_BAUD   3579545UL
 
-/* ==================== Video Geometry (160x144 1:1 4x4 CCC in SPI RAM) ==================== */
-#define VIDEO_W         160
+/* ==================== Dual-Mode Video Geometry (1:1 Native, 1,344 active cyc) ==================== */
+/* Mode 0 (Color 4x4 CCC):   192x144 (48x36 = 1,728 blocks @ 7 cyc/px, 192 B/row, 6,912 B FB)
+ * Mode 1 (Hi-Res 8x4 CCC):  224x144 (28x36 = 1,008 blocks @ 6 cyc/px, 168 B/row, 6,048 B FB) */
+#define VIDEO_W         192
 #define VIDEO_H         144
-#define BLOCKS_X        40
+#define BLOCKS_X        48
 #define BLOCKS_Y        36
-#define NUM_BLOCKS      1440
-#define MASK_BYTES      180
-#define ROW_BYTES       160  /* 80B diff/bg interleaved + 40B pat_hi + 40B pat_lo */
-#define KEYFRAME_BYTES  5760
+#define NUM_BLOCKS      1728
+#define MASK_BYTES      216
+#define ROW_BYTES       192  /* Mode 0: 96B fg/bg + 48B pat_hi + 48B pat_lo */
+#define KEYFRAME_BYTES  6912
+
+#define HIRES_W              224
+#define HIRES_BLOCKS_X       28
+#define HIRES_NUM_BLOCKS     1008
+#define HIRES_MASK_BYTES     126
+#define HIRES_ROW_BYTES      168  /* Mode 1: 56B fg/bg + 4x28B pat_r0..3 */
+#define HIRES_KEYFRAME_BYTES 6048
 
 /* ==================== 128 KiB SPI RAM Split (120 KiB Ring + 8 KiB FB) ==================== */
 #define SPIRAM_TOTAL_SIZE       131072UL
 #define SPIRAM_SIZE             122880UL     /* 120 KiB stream ring: 0x00000 .. 0x1DFFF */
-#define SPIRAM_FB_BASE          0x0001E000UL /* 8 KiB CCC FB region: 0x1E000 .. 0x1F67F (5,760 B) */
+#define SPIRAM_FB_BASE          0x0001E000UL /* 8 KiB CCC FB region: 0x1E000 .. 0x1FAFF (<=6,912 B) */
 #define SPIRAM_FB_ADDR16        0xE000u
 #define SPIRAM_PREBUFFER_READY  (56UL * 1024UL)
 #define SPIRAM_HIGH_WATERMARK   (112UL * 1024UL)
@@ -96,6 +105,7 @@
 #define ATYPE_SILENCE           0x03
 
 #define FLAG_ADPCM_SYNC         0x10
+#define FLAG_MODE_HIRES         0x20  /* 0 = 192x144 4x4 CCC, 1 = 224x144 8x4 Hi-Res CCC */
 #define FLAG_EOS                0x80
 
 /* AVR <-> ESP8266 VBLANK Burst Protocol */
@@ -161,7 +171,7 @@ typedef struct {
 
 /* Official UzeNet ROM Identity (UZROMID1 + 8-byte ASCII ID + uint32_le build) */
 #define UZENETTUBE_ROM_ID       "UZTUBE01"
-#define UZENETTUBE_BUILD_NUM    6UL
+#define UZENETTUBE_BUILD_NUM    7UL
 
 /* Default UMX1 server endpoint (override via CFLAGS for local testing) */
 #ifndef UZENETTUBE_UMX_HOST

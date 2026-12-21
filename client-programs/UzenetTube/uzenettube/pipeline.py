@@ -28,8 +28,11 @@ from uzenettube.protocol import (
     AvTick,
     FLAG_ADPCM_SYNC,
     FLAG_EOS,
+    FLAG_MODE_HIRES,
     TICK_FPS,
     VIDEO_H,
+    VIDEO_SRC_H,
+    VIDEO_SRC_W,
     VIDEO_W,
 )
 
@@ -245,6 +248,7 @@ def stream_encode_media(
     adpcm_sync_interval: int = 30,
     use_c_core: bool = True,
     target_kbps_ref: list[float] | None = None,
+    force_mode: int = -1,
 ) -> Iterator[EncodedTickResult]:
     """Transcode a local file or URL using a SINGLE ffmpeg process -> live AvTick stream."""
     media_inputs = [source]
@@ -257,13 +261,16 @@ def stream_encode_media(
     target_video_bps = max(3000.0, active_kbps * 1000.0 - audio_bps - header_bps)
     target_vbytes_per_tick = target_video_bps / TICK_FPS
 
-    if use_c_core and HAS_C_CORE:
+    using_c = bool(use_c_core and HAS_C_CORE)
+    if using_c:
         encoder = FastCccDeltaEncoder(
             target_video_bytes_per_tick=target_vbytes_per_tick,
             dither_strength=dither_strength,
             hysteresis_threshold=hysteresis,
+            force_mode=force_mode,
         )
         adpcm = FastImaAdpcmEncoder()
+        in_w, in_h = VIDEO_SRC_W, VIDEO_SRC_H
     else:
         encoder = CccDeltaEncoder(
             target_video_bytes_per_tick=target_vbytes_per_tick,
@@ -271,12 +278,15 @@ def stream_encode_media(
             hysteresis_threshold=hysteresis,
         )
         adpcm = ImaAdpcmEncoder()
+        in_w, in_h = VIDEO_W, VIDEO_H
 
     vf = (
         f"setpts=PTS-STARTPTS,"
         f"fps={TICK_FPS:.6f},"
-        f"scale={VIDEO_W}:{VIDEO_H}:force_original_aspect_ratio=increase:flags=lanczos,"
-        f"crop={VIDEO_W}:{VIDEO_H}"
+        f"scale={in_w}:{in_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+        f"crop={in_w}:{in_h},"
+        f"unsharp=3:3:0.55:3:3:0.0,"
+        f"eq=saturation=1.12:contrast=1.04"
     )
     af = (
         "asetpts=PTS-STARTPTS,"
@@ -318,7 +328,7 @@ def stream_encode_media(
         "-ac", "1", "-af", af, "-f", "s16le", f"pipe:{a_w}",
     ]
 
-    frame_bytes = VIDEO_W * VIDEO_H * 3
+    frame_bytes = in_w * in_h * 3
     audio_pcm_bytes = AUDIO_SAMPLES_PER_TICK * 2
 
     proc = subprocess.Popen(
@@ -373,7 +383,7 @@ def stream_encode_media(
             else:
                 raw_a = zero_audio
 
-            frame_rgb = np.frombuffer(raw_v, dtype=np.uint8).reshape(VIDEO_H, VIDEO_W, 3)
+            frame_rgb = np.frombuffer(raw_v, dtype=np.uint8).reshape(in_h, in_w, 3)
             pcm_i16 = np.frombuffer(raw_a, dtype="<i2")
 
             if target_kbps_ref is not None:
@@ -390,6 +400,8 @@ def stream_encode_media(
             flags = vtype | (ATYPE_ADPCM4_15734 << ATYPE_SHIFT)
             if sync_adpcm:
                 flags |= FLAG_ADPCM_SYNC
+            if stats.mode_hires:
+                flags |= FLAG_MODE_HIRES
 
             tick = AvTick(flags=flags, audio=apayload, video=vpayload)
             yield EncodedTickResult(

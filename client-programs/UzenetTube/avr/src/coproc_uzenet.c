@@ -18,6 +18,7 @@
 #include <avr/pgmspace.h>
 #include <util/delay.h>
 extern volatile uint16_t g_scanline;
+extern volatile uint8_t  g_video_spi_enable;
 
 static inline uint16_t read_scanline_atomic(void) {
     uint8_t sreg = SREG;
@@ -25,6 +26,16 @@ static inline uint16_t read_scanline_atomic(void) {
     uint16_t sl = g_scanline;
     SREG = sreg;
     return sl;
+}
+
+/* Wait for a clean blank-line window before sending/polling a 3.58 Mbaud UCP packet
+ * so a 1,750-cycle active scanline ISR NEVER fires mid-packet and drops UDR0 bytes! */
+static void wait_uart_safe_window(void) {
+    if (!g_video_spi_enable) return;
+    for (;;) {
+        uint16_t sl = read_scanline_atomic();
+        if ((sl >= 192u && sl <= 254u) || (sl >= 9u && sl <= 32u)) return;
+    }
 }
 
 static uint8_t g_ucp_ready = 0;
@@ -136,6 +147,7 @@ static void ucp_send_short(uint8_t opcode, const uint8_t *payload, uint8_t len) 
 }
 
 static void ucp_umx_send(uint8_t stream_id, const uint8_t *data, uint8_t len) {
+    wait_uart_safe_window();
     tx_u8(UCP_SYNC_SHORT);
     tx_u8(UCP_CMD_UMX_IO);
     tx_u8((uint8_t)(4 + len));
@@ -260,6 +272,7 @@ static uint8_t s0_next_byte(uint8_t *out, uint16_t timeout_ms) {
     uint8_t pull_cooldown = 0;
     while (g_s0_pos >= g_s0_len) {
         if (timeout_ms == 0) return 0;
+        wait_uart_safe_window();
         (void)ucp_umx_poll_one(0, 0);
         if (g_s0_pos < g_s0_len) break;
         /* Only send 0x21 pull AFTER chunk 0 has arrived (server auto-sends chunk 0
@@ -451,7 +464,7 @@ void coproc_exit_stream_mode(void) {
 void coproc_set_stream_rate(uint8_t kbps) {
     if (!g_ucp_ready) return;
     uint16_t sl = read_scanline_atomic();
-    if ((sl >= 192u && sl <= 259u) || (sl >= 9u && sl <= 37u)) {
+    if ((sl >= 192u && sl <= 259u) || (sl >= 9u && sl <= 36u)) {
         uint8_t pkt[2] = { UCP_UMX_CTRL_RATE, kbps };
         ucp_umx_send(0, pkt, 2);
     }
@@ -562,7 +575,7 @@ uint16_t uart_burst_vblank_poll(
             if (sl > 259u || sl < 9u) {
                 while (sl > 259u || sl < 9u) sl = read_scanline_atomic();
             }
-            if ((sl >= 192u && sl <= 259u) || (sl >= 9u && sl <= 37u)) {
+            if ((sl >= 192u && sl <= 259u) || (sl >= 9u && sl <= 36u)) {
                 uint8_t cred[2] = { UCP_UMX_CTRL_CREDIT, ask };
                 ucp_umx_send(0, cred, 2);
                 g_umx_inflight = (uint8_t)(in_pipe + ask);

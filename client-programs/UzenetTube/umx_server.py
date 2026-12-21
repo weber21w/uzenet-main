@@ -369,8 +369,12 @@ class TubeSession:
             self._emit_data(1, part)
 
     def _build_thumbnail_keyframe(self, raw_src: str) -> bytes:
-        m = _YT_ID_RE.fullmatch(raw_src)
-        if not m:
+        is_local_demo = raw_src.strip() == "demo_source" or (
+            self.demo_catalog.demo_dir is not None
+            and any((self.demo_catalog.demo_dir / f"{raw_src.strip()}{ext}").is_file() for ext in (".mp4", ".webm", ".mkv"))
+        )
+        m = None if is_local_demo else _YT_ID_RE.fullmatch(raw_src)
+        if not m and not is_local_demo:
             m = re.search(r"[?&]v=([A-Za-z0-9_-]{11})", raw_src)
         if m:
             vid = m.group(1) if m.lastindex else m.group(0)
@@ -402,7 +406,7 @@ class TubeSession:
                 print(f"[{self.label}] Fast YouTube thumb fetch failed ({exc}); falling back...")
         try:
             src = self.demo_catalog.resolve(raw_src, allow_local_paths=self.allow_local_paths)
-            for item in stream_encode_media(src, start_sec=2.0, max_duration=2.0):
+            for item in stream_encode_media(src, start_sec=2.0, max_duration=2.0, force_mode=0):
                 if not item.tick.is_eos and len(item.tick.video) == KEYFRAME_BYTES:
                     return item.tick.video
         except Exception as exc:

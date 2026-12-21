@@ -1,4 +1,4 @@
-"""ctypes bindings to uzenettube/libuzenettube.so (fast C99 CCC + IMA-ADPCM encoder)."""
+"""ctypes bindings to uzenettube/libuzenettube.so (fast C99 Dual-Mode CCC + IMA-ADPCM encoder)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import os
 import numpy as np
 
 from uzenettube.ccc import EncodeFrameStats
-from uzenettube.protocol import KEYFRAME_BYTES, VIDEO_H, VIDEO_W
+from uzenettube.protocol import KEYFRAME_BYTES, VIDEO_SRC_H, VIDEO_SRC_W
 
 _LIB_PATH = os.path.join(os.path.dirname(__file__), "libuzenettube.so")
 
@@ -19,6 +19,7 @@ class _CccFrameResult(ctypes.Structure):
         ("video_bytes", ctypes.c_int),
         ("psnr_db", ctypes.c_float),
         ("bucket_bytes", ctypes.c_float),
+        ("mode_hires", ctypes.c_int),
     ]
 
 
@@ -45,6 +46,10 @@ def _load_lib() -> ctypes.CDLL | None:
     if hasattr(lib, "ccc_set_target_vbytes"):
         lib.ccc_set_target_vbytes.argtypes = [ctypes.c_void_p, ctypes.c_float]
         lib.ccc_set_target_vbytes.restype = None
+
+    if hasattr(lib, "ccc_set_mode_override"):
+        lib.ccc_set_mode_override.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.ccc_set_mode_override.restype = None
 
     lib.ccc_encode_frame.argtypes = [
         ctypes.c_void_p,
@@ -81,7 +86,7 @@ HAS_C_CORE = _LIB is not None
 
 
 class FastCccDeltaEncoder:
-    """Drop-in C99 replacement for CccDeltaEncoder."""
+    """Drop-in C99 dual-mode CCC encoder accepting (144, 224, 3) RGB24 frames."""
 
     def __init__(
         self,
@@ -90,6 +95,7 @@ class FastCccDeltaEncoder:
         hysteresis_threshold: float = 1800.0,
         keyframe_interval: int = 0,
         bucket_capacity: float = 32_768.0,
+        force_mode: int = -1,
     ) -> None:
         if _LIB is None:
             raise RuntimeError("libuzenettube.so not built; run `make` first.")
@@ -103,6 +109,8 @@ class FastCccDeltaEncoder:
         )
         if not self._ptr:
             raise MemoryError("ccc_create failed")
+        if force_mode != -1 and hasattr(self._lib, "ccc_set_mode_override"):
+            self._lib.ccc_set_mode_override(self._ptr, int(force_mode))
         self._out_buf = (ctypes.c_uint8 * KEYFRAME_BYTES)()
         self._res = _CccFrameResult()
         self.bucket = float(bucket_capacity) * 0.5
@@ -120,14 +128,18 @@ class FastCccDeltaEncoder:
         if hasattr(self._lib, "ccc_set_target_vbytes"):
             self._lib.ccc_set_target_vbytes(self._ptr, float(target_vbytes))
 
+    def set_mode_override(self, mode: int) -> None:
+        if hasattr(self._lib, "ccc_set_mode_override"):
+            self._lib.ccc_set_mode_override(self._ptr, int(mode))
+
     def encode_frame(
         self,
         frame_rgb24: np.ndarray,
         force_keyframe: bool = False,
     ) -> tuple[int, bytes, EncodeFrameStats]:
         arr = np.ascontiguousarray(frame_rgb24, dtype=np.uint8)
-        if arr.shape != (VIDEO_H, VIDEO_W, 3):
-            raise ValueError(f"Expected ({VIDEO_H}, {VIDEO_W}, 3), got {arr.shape}")
+        if arr.shape != (VIDEO_SRC_H, VIDEO_SRC_W, 3):
+            raise ValueError(f"Expected ({VIDEO_SRC_H}, {VIDEO_SRC_W}, 3), got {arr.shape}")
         nbytes = self._lib.ccc_encode_frame(
             self._ptr,
             arr.ctypes.data,
@@ -143,6 +155,7 @@ class FastCccDeltaEncoder:
             video_bytes=int(self._res.video_bytes),
             psnr_db=float(self._res.psnr_db),
             bucket_bytes=float(self._res.bucket_bytes),
+            mode_hires=int(self._res.mode_hires),
         )
         return stats.vtype, payload, stats
 
