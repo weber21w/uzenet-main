@@ -431,6 +431,13 @@ int ccc_encode_frame(
         else if (max_bytes > MASK_BYTES) max_blocks = (max_bytes - MASK_BYTES) / 4;
         else                             max_blocks = (max_bytes > 2) ? (max_bytes - 2) / 6 : 0;
         if (max_blocks > NUM_BLOCKS) max_blocks = NUM_BLOCKS;
+        /* Cap single-tick delta frames to 450 blocks so AVR SPI RAM writes always fit inside
+         * 1 VBLANK (never slipping audio phase); true full-screen scene cuts (>900 blocks) still
+         * promote to a 2-field split VTYPE_KEYFRAME when bucket allows! */
+        int allow_scene_kf = (ncands > 900 && max_bytes >= KEYFRAME_BYTES);
+        if (!allow_scene_kf && max_blocks > 450) {
+            max_blocks = 450;
+        }
 
         int dirty_idx[NUM_BLOCKS];
         if (ncands > max_blocks) {
@@ -449,7 +456,7 @@ int ccc_encode_frame(
         if (dirty_count == 0) {
             vtype = VTYPE_SKIP;
             vbytes = 0;
-        } else if (dirty_count > (NUM_BLOCKS - 50)) {
+        } else if (allow_scene_kf || dirty_count > (NUM_BLOCKS - 50)) {
             vtype = VTYPE_KEYFRAME;
             vbytes = KEYFRAME_BYTES;
             dirty_count = NUM_BLOCKS;

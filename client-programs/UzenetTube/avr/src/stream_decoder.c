@@ -232,8 +232,8 @@ static void apply_video_from_spiram(StreamPlayer *pl, SpiRamRing *ring, uint8_t 
             spiram_ring_read(ring, g_blk_tmp, nbytes);
             consumed += nbytes;
 
-            if (row_dirty >= 20) {
-                /* SPI-byte crossover: 20 blocks x 16 SPI B == 320 B (160 read + 160 write)! */
+            if (row_dirty >= 14) {
+                /* Faster sequential row RMW above 14 blocks (2 CS cycles vs 42+) */
                 fb_read_row(by, g_row_tmp);
                 uint8_t src_off = 0;
                 uint8_t bx = 0;
@@ -405,8 +405,37 @@ uint8_t stream_player_f0_prep_spi(StreamPlayer *pl, SpiRamRing *ring) {
     return (g_f0_staged_bytes > 0) ? 1 : 0;
 }
 
+static void guard_audio_ring_phase(void) {
+#ifdef __AVR__
+    uint8_t sreg = SREG;
+    cli();
+    uint16_t rp = g_audio_rpos;
+    SREG = sreg;
+#else
+    uint16_t rp = g_audio_rpos;
+#endif
+    uint16_t wp = g_audio_wpos;
+    uint16_t lead = (wp - rp) & AUDIO_RING_MASK;
+    /* Keep write pointer safely 200..760 samples ahead inside 1,024-sample ring.
+     * Prevents audio from ever getting stuck in a crackling read/write overlap rut! */
+    if (lead < 200u || lead > 760u) {
+        uint8_t last = g_audio_ring[(wp - 1u) & AUDIO_RING_MASK];
+        uint16_t target_wp = (rp + 512u) & AUDIO_RING_MASK;
+        if (lead < 200u) {
+            while (wp != target_wp) {
+                g_audio_ring[wp] = last;
+                wp = (wp + 1u) & AUDIO_RING_MASK;
+            }
+        } else {
+            wp = target_wp;
+        }
+        g_audio_wpos = wp;
+    }
+}
+
 void stream_player_f0_decode_sram(StreamPlayer *pl) {
     if (g_f0_staged_bytes == 0) return;
+    guard_audio_ring_phase();
     adpcm_avr_decode_from_mem(
         &pl->adpcm, g_blk_tmp, g_f0_staged_bytes, g_f0_staged_sync, g_audio_ring, &g_audio_wpos
     );
@@ -484,6 +513,7 @@ void stream_player_vblank_step(StreamPlayer *pl, SpiRamRing *ring) {
         uint16_t second_half = audio_data_bytes - first_half;
 
         /* Field 0: decode first half of audio (sync header + 131 B -> 262 samples) */
+        guard_audio_ring_phase();
         adpcm_avr_decode_from_spiram(
             &pl->adpcm, ring, first_half + sync_hdr, has_sync, g_audio_ring, &g_audio_wpos
         );
