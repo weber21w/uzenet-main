@@ -95,6 +95,14 @@ static inline bool un_uart_direct(void) {
 #ifdef CONFIG_UN_RADIO_PACING
 #include "un_radio_pace.inc"
 #endif
+static uint32_t un_saved_baud,un_pending_baud;
+uint8_t un_session_set_baud(uint32_t baud,uint32_t *actual){
+    uint32_t target=baud?baud:un_saved_baud;
+    if(target<9600u || target>2000000u)return 0;
+    if(actual)*actual=target;
+    un_pending_baud=target;
+    return 1;
+}
 uint8_t un_session_extension(uint8_t type,const uint8_t *p,uint8_t n){
     if(un_diag_control(type,p,n))return 1;
 #ifdef CONFIG_UN_RELAY
@@ -517,6 +525,7 @@ static bool un_enter(void) {
         un_tx_used=un_tx_pos=un_rx_pending_n=0;un_io_failed=un_exiting=false;
         /* Sample once per entry, before ENTERED. No baud negotiation, extra
          * wakeups or calculation in the pump; stock AT owns baud changes. */
+        un_saved_baud=baud;un_pending_baud=0;
         un_session.tx_batch=UN_PA7_TX_BATCH_FOR_BAUD(baud);
         un_session_enter(&un_session);
         un_ack_low=true;
@@ -547,6 +556,15 @@ static void un_gpio_sample(TimerHandle_t timer) {
 static void un_exit_locked(void) {
     uint8_t chunk[32],n;
     un_net_close();
+    un_pending_baud=0;
+    if(un_saved_baud){
+        uint32_t cur=0;
+        if(uart_get_baudrate(esp_at_uart_port,&cur)==ESP_OK && cur!=un_saved_baud){
+            (void)uart_wait_tx_done(esp_at_uart_port,pdMS_TO_TICKS(20));
+            (void)uart_set_baudrate(esp_at_uart_port,un_saved_baud);
+        }
+        un_saved_baud=0;
+    }
     /* Caller holds RX and TX locks; custom EXIT ACK has left the FIFO.
      * EXIT explicitly commits the AVR to receiving the unpaced stock stream.
      * Existing writer calls remain blocked until this old output is drained. */
@@ -621,6 +639,13 @@ static void un_service(void) {
                     un_last_rx=now;
                     un_receive_byte(byte);
                     un_flush_reply();
+                }
+                if(un_pending_baud && !un_tx_used && !un_io_failed &&
+                   !((READ_PERI_REG(UART_STATUS(esp_at_uart_port))>>UART_TXFIFO_CNT_S)&UART_TXFIFO_CNT)){
+                    uint32_t target=un_pending_baud;un_pending_baud=0;
+                    (void)uart_wait_tx_done(esp_at_uart_port,pdMS_TO_TICKS(20));
+                    if(uart_set_baudrate(esp_at_uart_port,target)==ESP_OK)
+                        un_session.tx_batch=UN_PA7_TX_BATCH_FOR_BAUD(target);
                 }
                 if(un_exiting && !un_tx_used && !un_io_failed &&
                    !((READ_PERI_REG(UART_STATUS(esp_at_uart_port))>>UART_TXFIFO_CNT_S)&UART_TXFIFO_CNT) &&

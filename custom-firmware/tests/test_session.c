@@ -48,6 +48,8 @@ int main(void) {
     assert(reply.data[0]==0x84 && reply.data[1]==2 && reply.data[2]==13 &&
            reply.data[3]==12 && reply.data[4]==40);
     assert(!request(&s,0x10,0,0));assert(response(&reply)==3 && reply.data[0]==UN_ERROR);
+    {uint8_t b115[4]={0x00,0xc2,0x01,0x00};
+     assert(!request(&s,UN_SET_BAUD,b115,4));assert(response(&reply)==3 && reply.data[0]==UN_ERROR && reply.data[1]==UN_SET_BAUD);}
     for(i=0;i<sizeof(data);i++)data[i]=(uint8_t)i;
     assert(un_defer(&s,data,sizeof(data))==UN_DEFERRED_BYTES);
     assert(un_defer(&s,data,1)==0); /* full ring: caller must backpressure */
