@@ -101,6 +101,11 @@ uzenet-*/tests/test_*
 # This reviewed bootloader HEX is a browser build input.
 !uzenet-browser/bootloader5/default/Bootloader5.hex
 
+# Active /try/ web emulator WASM, GPL source archive, and UzenetTube ROM
+!uzenet-site/try/cuzebox-unmux-20261221.wasm
+!uzenet-site/try/source-unmux-20261221.tar.gz
+!client-programs/UzenetTube/UZETUBE.UZE
+
 # Keep runtime exclusions after test-source exceptions.
 *.log
 *.jsonl
