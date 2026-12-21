@@ -10,7 +10,9 @@
  *   2. start the socket task's "reconnect" timer. The task starts it itself
  *      only at its own start, if passthrough was already set; the timer waits
  *      for an IP and connects, and re-arms after drops.
- * With the setting off (the default) both hooks pass straight through.
+ * With the setting off (AT+UNLINK=0) both hooks pass straight through.
+ * Default when unset is held (1), so legacy software that never sends +++
+ * sees plain AT command mode at boot.
  *
  * Symbols are from the pinned libesp8266_at_core.a, whose hash the overlay
  * checks: at_trans_client_init is defined in at_ipCmd.c.obj and called from
@@ -44,11 +46,11 @@ static volatile bool un_link_requested;
 static uint8_t un_link_record[UN_LINK_RECORD_BYTES] __attribute__((aligned(4)));
 
 static uint8_t un_link_defer_read(void){
-    UnLinkNvs handle;uint8_t value=0;
-    if(nvs_open("uzenet",NVS_READONLY,&handle)!=ESP_OK)return 0;
-    if(nvs_get_u8(handle,"linkdefer",&value)!=ESP_OK)value=0;
+    UnLinkNvs handle;uint8_t value=1;
+    if(nvs_open("uzenet",NVS_READONLY,&handle)!=ESP_OK)return 1;
+    if(nvs_get_u8(handle,"linkdefer",&value)!=ESP_OK)value=1;
     nvs_close(handle);
-    return value==1;
+    return value!=0;
 }
 static bool un_link_defer_write(uint8_t value){
     UnLinkNvs handle;

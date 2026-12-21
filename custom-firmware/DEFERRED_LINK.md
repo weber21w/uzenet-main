@@ -10,8 +10,8 @@ Implemented as `CONFIG_UN_DEFERRED_LINK` (`tools/build_firmware.py
     AT+UNLINK?       +UNLINK:<deferral 0|1>,<state>
                      state 0 none saved, 1 held, 2 started, 3 start failed,
                      4 started at boot (deferral off), 5 starting
-    AT+UNLINK=1      hold the saved link from the next boot (NVS uzenet/linkdefer)
-    AT+UNLINK=0      start it at boot again, as stock esp-at does (default)
+    AT+UNLINK=1      hold the saved link from the next boot (NVS uzenet/linkdefer, default)
+    AT+UNLINK=0      start it at boot again, as stock esp-at does
     AT+UNLINK        start the held link now: OK, then "\r\n>" and passthrough
     PA7 start pulse  low 150..400 ms after 100 ms high: same as AT+UNLINK
 

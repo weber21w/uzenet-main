@@ -177,11 +177,12 @@ config UN_DEFERRED_LINK
     depends on UN_ENABLE && IDF_TARGET_ESP8266
     default n
     help
-        Adds AT+UNLINK. With AT+UNLINK=1 stored, an ESP with a saved link
-        (AT+SAVETRANSLINK) boots in AT command mode, so software that never
-        sends +++ works, and keeps the saved server. A 150..400 ms PA7 low
-        pulse after 100 ms high, or AT+UNLINK, then starts the link exactly as
-        boot would have. With AT+UNLINK=0 (the default) boot is unchanged.
+        Adds AT+UNLINK. By default (when unset or AT+UNLINK=1), an ESP with a
+        saved link (AT+SAVETRANSLINK) boots in AT command mode, so software
+        that never sends +++ works, and keeps the saved server. A 150..400 ms
+        PA7 low pulse after 100 ms high, or AT+UNLINK, then starts the link
+        exactly as boot would have. With AT+UNLINK=0, boot auto-starts the
+        saved link as on stock esp-at.
         Wraps at_trans_client_init and xTimerCreate in the pinned
         libesp8266_at_core.a. See DEFERRED_LINK.md.
 config UN_STARTUP_TRACE
