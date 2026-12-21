@@ -1,0 +1,152 @@
+name: UzeNet Radio UZE build and latest download
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'client-programs/UzenetRadio/**'
+      - 'uzenet-radio/uzenet-radio-protocol.c'
+      - 'uzenet-radio/uzenet-radio-protocol.h'
+      - '.github/workflows/uzenetradio.yml'
+  pull_request:
+    paths:
+      - 'client-programs/UzenetRadio/**'
+      - 'uzenet-radio/uzenet-radio-protocol.c'
+      - 'uzenet-radio/uzenet-radio-protocol.h'
+      - '.github/workflows/uzenetradio.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uzenetradio-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install AVR and host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gcc-avr binutils-avr avr-libc python3 curl
+      - name: Fetch verified Uzebox kernel and build packrom
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/uzebox-inputs.tar.gz"
+          curl --fail --location --retry 3 \
+            https://uzenet.us/downloads/untool-build-inputs/eafa46a022deb695b053b524a6af7b6f8e72f0616284f3debbe6f08b25a85049/inputs.tar.gz \
+            -o "$archive"
+          echo "eafa46a022deb695b053b524a6af7b6f8e72f0616284f3debbe6f08b25a85049  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" uzebox
+          mkdir -p "$RUNNER_TEMP/uzebox/bin"
+          make -C "$RUNNER_TEMP/uzebox/tools/packrom" release DEST_DIR=../../bin
+      - name: Build UN_RADIO.UZE and run AVR timing and host tests
+        working-directory: client-programs/UzenetRadio/default
+        run: |
+          set -euo pipefail
+          make UZEBOX_ROOT="$RUNNER_TEMP/uzebox" -j2 all
+          make UZEBOX_ROOT="$RUNNER_TEMP/uzebox" host-test test-uart-cycles test-stack-interrupts test-controller-cycles
+      - name: Stage release files
+        working-directory: client-programs/UzenetRadio
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/ci-release
+          cp -f default/UN_RADIO.UZE build/ci-release/UN_RADIO.UZE
+          (cd build/ci-release && sha256sum UN_RADIO.UZE > SHA256SUMS.txt)
+          python3 - <<'PY'
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+
+          meta = json.loads(Path('official-rom.json').read_text())
+          rom = Path('build/ci-release/UN_RADIO.UZE').read_bytes()
+          compiler = subprocess.check_output(['avr-gcc', '--version']).decode().splitlines()[0]
+          info = {
+              'room_rom_id': meta['room_rom_id'],
+              'title': meta['title'],
+              'file_name': meta['file_name'],
+              'build': meta['build'],
+              'size_bytes': len(rom),
+              'rom_sha256': hashlib.sha256(rom).hexdigest(),
+              'source_commit': os.environ['SOURCE_COMMIT'],
+              'source_repository': os.environ['SOURCE_REPOSITORY'],
+              'compiler': compiler,
+          }
+          Path('build/ci-release/build.json').write_text(json.dumps(info, indent=2) + '\n')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: uzenetradio-${{ github.sha }}
+          path: client-programs/UzenetRadio/build/ci-release/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: uzenetradio-${{ github.sha }}
+          path: release
+      - name: Publish rolling UzeNet Radio download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" != "$SOURCE_COMMIT" ]]; then
+            echo "A newer push superseded this build."
+            exit 0
+          fi
+          cd release
+          sha256sum --check SHA256SUMS.txt
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+
+          info = json.loads(Path('build.json').read_text())
+          assert info['source_commit'] == os.environ['SOURCE_COMMIT']
+          assert info['rom_sha256'] == hashlib.sha256(Path('UN_RADIO.UZE').read_bytes()).hexdigest()
+          notes = (
+              'Automatically built from main after UzeNet Radio SRAM, AVR cycle/interrupt timing, and host regression checks passed.\n\n'
+              'Copy only `UN_RADIO.UZE` to your SD card root. Requires 128 KiB SPI RAM and current UzeNet ESP8266 firmware (UN_TOOL 2026121901 or later).\n\n'
+              f"ROM build: {info['build']} (`{info['room_rom_id']}`)\n\n"
+              f"Source commit: `{info['source_commit']}`\n\n"
+              f"SHA-256: `{info['rom_sha256']}`\n\n"
+              'Permanent always-latest download URL:\n'
+              f"https://github.com/{info['source_repository']}/releases/download/uzenetradio-latest/UN_RADIO.UZE\n"
+          )
+          Path('notes.md').write_text(notes)
+          PY
+          tag=uzenetradio-latest
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$SOURCE_COMMIT" -F force=true >/dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SOURCE_COMMIT" >/dev/null
+          fi
+          if gh release view "$tag" --json id >/dev/null 2>&1; then
+            gh release upload "$tag" UN_RADIO.UZE SHA256SUMS.txt build.json --clobber
+            gh release edit "$tag" --title 'UzeNet Radio latest successful main build' --notes-file notes.md --latest=false
+          else
+            gh release create "$tag" UN_RADIO.UZE SHA256SUMS.txt build.json --verify-tag \
+              --title 'UzeNet Radio latest successful main build' --notes-file notes.md --prerelease --latest=false
+          fi
+          echo '### UzeNet Radio download' >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download UN_RADIO.UZE](https://github.com/$GH_REPO/releases/download/$tag/UN_RADIO.UZE)" >> "$GITHUB_STEP_SUMMARY"
