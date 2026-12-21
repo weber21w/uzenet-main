@@ -69,11 +69,13 @@ jobs:
             echo "has_targets=true" >> "$GITHUB_OUTPUT"
           fi
 
-  build:
+  build-and-publish:
     needs: detect
     if: needs.detect.outputs.has_targets == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 20
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -128,26 +130,8 @@ jobs:
           path: ${{ runner.temp }}/dist/${{ matrix.program }}/
           if-no-files-found: error
           retention-days: 30
-
-  publish:
-    needs: [detect, build]
-    if: always() && needs.detect.outputs.has_targets == 'true' && needs.build.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      actions: read
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        program: ${{ fromJson(needs.detect.outputs.targets) }}
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: uze-${{ matrix.program }}-${{ github.sha }}
-          path: release
       - name: Publish rolling latest download for ${{ matrix.program }}
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -160,7 +144,7 @@ jobs:
             echo "A newer push superseded this build."
             exit 0
           fi
-          cd release
+          cd "$RUNNER_TEMP/dist/${{ matrix.program }}"
           sha256sum --check SHA256SUMS.txt
           python3 - <<'PY'
           import hashlib, json, os

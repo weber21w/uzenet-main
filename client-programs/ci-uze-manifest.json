@@ -194,6 +194,7 @@
       "tag": "zombienator-latest",
       "asset": "ZOMBNET.UZE",
       "cwd": ".",
+      "toolchain": "avr-gcc-7.3",
       "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
       "output": "default/ZOMBNET.UZE"
     }
