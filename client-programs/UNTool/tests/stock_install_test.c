@@ -77,6 +77,7 @@ int main(int argc,char** argv){
 
 /* Flash reader unavailable: ROM-loader writes, nothing to sync. */
 u8 EspFlashSync(void){return 1;}
+u8 EspStubFlashBegin(u32 a,u32 s){(void)a;(void)s;assert(0);return 0;}
 /* The flash reader never answers MEM_BEGIN: EspStubFastWrite must reset into
  * the ROM loader and the install continues with ROM writes. */
 static int quiet_resets,stub_mode_on;

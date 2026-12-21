@@ -124,18 +124,22 @@ u8 EspStubFlashMd5(u32 address,u32 bytes,u8 digest[16]){
     return 1;
 }
 
+static u8 try_stub_baud(u8* ws,u32 baud){
+    u32 magic=0;
+    return EspExtrasLoad(ws+512) && EspStubStart(ws+512,ws) && EspStubChangeBaud(baud) &&
+           EspRomReadReg(0x40001000UL,&magic) && magic==0xFFF0C101UL;
+}
 /* ROM mode, before the first flash write: hand writes to the stub at
- * ESP_STUB_FAST_BAUD. Any failure resets the ESP into the ROM loader at
- * 115200, so the caller writes through ROM exactly as before. Reopens the
- * SD file: callers open their source afterwards. ws: 1024 bytes. */
+ * ESP_STUB_WRITE_BAUD, falling back to ESP_STUB_FAST_BAUD, and finally to the
+ * ROM loader at 115200. Reopens the SD file: callers open their source
+ * afterwards. ws: 1024 bytes. */
 u8 __attribute__((noinline)) EspStubFastWrite(u8* ws){
 #ifndef UNTOOL_ESP32C3
-    u32 magic=0;
-    if(EspExtrasLoad(ws+512) && EspStubStart(ws+512,ws) && EspStubChangeBaud(ESP_STUB_FAST_BAUD) &&
-       EspRomReadReg(0x40001000UL,&magic) && magic==0xFFF0C101UL){
-        EspRomStubMode(1);return 1;
+    if(try_stub_baud(ws,ESP_STUB_WRITE_BAUD)){EspRomStubMode(1);return 1;}
+    if(EspBootFlashQuiet()){
+        if(try_stub_baud(ws,ESP_STUB_FAST_BAUD)){EspRomStubMode(1);return 1;}
+        (void)EspBootFlashQuiet();
     }
-    (void)EspBootFlashQuiet();
 #else
     (void)ws;
 #endif

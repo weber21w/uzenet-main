@@ -449,6 +449,22 @@ u8 EspFlashBeginWait(u32 addr,u32 size,u16 frames){
 	return 1;
 }
 
+u8 EspStubFlashBegin(u32 addr,u32 size){
+	u8 data[16];
+	u32 blocks=(size+(ESP_BLOCK_SIZE-1UL))/ESP_BLOCK_SIZE;
+	if(!EspFlashSync())return 0;
+	EspUartFlushRx();
+	wr32(&data[0],size);
+	wr32(&data[4],blocks);
+	wr32(&data[8],ESP_BLOCK_SIZE);
+	wr32(&data[12],addr);
+	if(size && EspRecoveryMutation)EspRecoveryMutation(1);
+	send_cmd(ESP_FLASH_BEGIN,data,sizeof(data),0x00);
+	if(!wait_reply(ESP_FLASH_BEGIN,14400,0))return 0;
+	if(size)g_chipVerified|=ROM_STUB_OPEN;
+	return 1;
+}
+
 u8 EspFlashBlock(const u8* data,u16 len,u16 seq){
 	u8 header[16];
 	/* ROM FLASH_BEGIN declares fixed-size 0x400-byte packets. The final

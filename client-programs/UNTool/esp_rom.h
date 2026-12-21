@@ -47,6 +47,8 @@ u32 EspRomEraseSize(u32 addr,u32 size);
 u8 EspFlashBegin(u32 addr,u32 size);
 /* As EspFlashBegin, with a caller timeout for large (whole-chip) erases. */
 u8 EspFlashBeginWait(u32 addr,u32 size,u16 frames);
+/* Stub mode: begin a single pipelined write of size bytes using 1 KiB blocks. */
+u8 EspStubFlashBegin(u32 addr,u32 size);
 void EspRomSend(u8 cmd,const u8* prefix,u16 prefix_len,const u8* payload,u16 payload_len,u8 chk);
 u8 EspRomWait(u8 cmd,u16 frames);
 u8 EspRomFrame(u8* dst,u16 max,u16* len,u16 frames);

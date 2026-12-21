@@ -155,3 +155,4 @@ void EspRomStubMode(u8 on){assert(!on);}
 u8 EspRomStubActive(void){return 0;}
 void EspUartReopen(u32 b){(void)b;assert(0);}
 u8 EspFlashSync(void){return 1;}
+u8 EspStubFlashBegin(u32 a,u32 s){(void)a;(void)s;assert(0);return 0;}

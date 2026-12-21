@@ -65,25 +65,37 @@ u8 EspAppUpdateFromBundle(EspProgressFn progress,u8* block){
     if(!EspSdOpen(ESP_FW_UZE_PATH))return 2;
     /* The complete package, exact known device layout and boot selector have
      * all passed before the first nonzero FLASH_BEGIN. Keep OTA selection. */
-    for(u32 done=0;done<size;done+=4096){
-        u16 n=size-done>4096?4096:(u16)(size-done);
-        u8 attempt;
-        app_fail_offset=target+done;
-        for(attempt=0;attempt<3;attempt++){
-            if(EspFlashBegin(target+done,n))break;
-            WaitVsync(10);
+    if(EspRomStubActive()){
+        app_fail_offset=target;
+        if(!EspStubFlashBegin(target,size))return 6;
+        for(u32 done=0;done<size;done+=1024){
+            u16 bytes=size-done>1024?1024:(u16)(size-done);
+            app_fail_offset=target+done;
+            if(!EspFlashBlockFromSd(offset+done,bytes,(u16)(done>>10),block))return 7;
+            if(progress && !(done&3072UL))progress("Write app KiB",(done+bytes+1023)>>10,(size+1023)>>10);
         }
-        if(attempt==3)return 6;
-        for(u16 off=0;off<n;off+=1024){
-            u16 bytes=n-off>1024?1024:n-off;
-            app_fail_offset=target+done+off;
+        if(progress)progress("Write app KiB",(size+1023)>>10,(size+1023)>>10);
+    }else{
+        for(u32 done=0;done<size;done+=4096){
+            u16 n=size-done>4096?4096:(u16)(size-done);
+            u8 attempt;
+            app_fail_offset=target+done;
             for(attempt=0;attempt<3;attempt++){
-                if(EspFlashBlockFromSd(offset+done+off,bytes,off/1024,block))break;
+                if(EspFlashBegin(target+done,n))break;
                 WaitVsync(10);
             }
-            if(attempt==3)return 7;
+            if(attempt==3)return 6;
+            for(u16 off=0;off<n;off+=1024){
+                u16 bytes=n-off>1024?1024:n-off;
+                app_fail_offset=target+done+off;
+                for(attempt=0;attempt<3;attempt++){
+                    if(EspFlashBlockFromSd(offset+done+off,bytes,off/1024,block))break;
+                    WaitVsync(10);
+                }
+                if(attempt==3)return 7;
+            }
+            if(progress)progress("Write app KiB",(done+n+1023)>>10,(size+1023)>>10);
         }
-        if(progress)progress("Write app KiB",(done+n+1023)>>10,(size+1023)>>10);
     }
     if(!EspFlashSync())return 7;
     /* The ROM loader has no MD5; the stub checks what was written. */
