@@ -69,9 +69,18 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
     (so single-process ffmpeg can ingest ultra-light 144p/240p video + low-bitrate audio!).
     Results are cached for 5 minutes so thumbnails, playback, and seeks are instant.
     """
+    cookies_file = os.environ.get("UZENETTUBE_COOKIES", "").strip()
+    cookie_mtime = 0.0
+    if cookies_file and os.path.isfile(cookies_file):
+        try:
+            cookie_mtime = os.path.getmtime(cookies_file)
+        except OSError:
+            cookie_mtime = 0.0
+    cache_key = f"{url}|{cookie_mtime}"
+
     now = time.monotonic()
     with _YT_URL_CACHE_LOCK:
-        cached = _YT_URL_CACHE.get(url)
+        cached = _YT_URL_CACHE.get(cache_key)
         if cached and (now - cached[0]) < _YT_URL_CACHE_TTL_SEC:
             return list(cached[1]), cached[2]
 
@@ -81,7 +90,6 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
             "yt-dlp is not installed. Install it with `pipx install yt-dlp` or "
             "`pip3 install --user yt-dlp` to stream YouTube URLs directly."
         )
-    cookies_file = os.environ.get("UZENETTUBE_COOKIES", "").strip()
     tmp_cookie_path: str | None = None
     cookie_args: list[str] = []
     if cookies_file and os.path.isfile(cookies_file) and os.path.getsize(cookies_file) > 0:
@@ -150,7 +158,7 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
         raise RuntimeError(f"No media URL returned by yt-dlp for {url!r}")
     urls = urls[:2]
     with _YT_URL_CACHE_LOCK:
-        _YT_URL_CACHE[url] = (time.monotonic(), list(urls), title)
+        _YT_URL_CACHE[cache_key] = (time.monotonic(), list(urls), title)
     return urls, title
 
 
@@ -203,18 +211,26 @@ def generate_demo_video(output_path: str, duration_sec: float = 45.0) -> str:
     return output_path
 
 
-def _audio_reader_worker(audio_fd: int, chunk_bytes: int, out_q: queue.Queue[bytes | None]) -> None:
-    """Drain audio pipe in exact tick-sized PCM chunks so single-process ffmpeg never deadlocks."""
+def _pipe_reader_worker(fd_or_file, chunk_bytes: int, out_q: queue.Queue[bytes | None], pad_tail: bool) -> None:
+    """Drain a raw ffmpeg pipe in fixed-size chunks so dual-pipe ffmpeg NEVER deadlocks."""
+    f = os.fdopen(fd_or_file, "rb", buffering=0) if isinstance(fd_or_file, int) else fd_or_file
     try:
-        with os.fdopen(audio_fd, "rb", buffering=0) as af:
-            while True:
-                chunk = _read_exact(af, chunk_bytes)
-                if not chunk:
+        while True:
+            chunk = _read_exact(f, chunk_bytes)
+            if not chunk:
+                break
+            if len(chunk) < chunk_bytes:
+                if not pad_tail:
                     break
-                if len(chunk) < chunk_bytes:
-                    chunk = chunk + bytes(chunk_bytes - len(chunk))
-                out_q.put(chunk)
+                chunk = chunk + bytes(chunk_bytes - len(chunk))
+            out_q.put(chunk)
+    except Exception:
+        pass
     finally:
+        try:
+            f.close()
+        except Exception:
+            pass
         out_q.put(None)
 
 
@@ -314,12 +330,21 @@ def stream_encode_media(
     # Parent closes write end of audio pipe so reader sees EOF when ffmpeg exits
     os.close(a_w)
 
-    audio_q: queue.Queue[bytes | None] = queue.Queue(maxsize=64)
-    a_thread = threading.Thread(
-        target=_audio_reader_worker,
-        args=(a_r, audio_pcm_bytes, audio_q),
+    # Dedicated reader threads for BOTH pipes prevent AB-BA pipe deadlocks at 160x88
+    # (42,240 B/frame > half of Linux's 64 KiB pipe buffer) on interleaved MP4s.
+    video_q: queue.Queue[bytes | None] = queue.Queue(maxsize=128)
+    audio_q: queue.Queue[bytes | None] = queue.Queue(maxsize=1024)
+    v_thread = threading.Thread(
+        target=_pipe_reader_worker,
+        args=(proc.stdout, frame_bytes, video_q, False),
         daemon=True,
     )
+    a_thread = threading.Thread(
+        target=_pipe_reader_worker,
+        args=(a_r, audio_pcm_bytes, audio_q, True),
+        daemon=True,
+    )
+    v_thread.start()
     a_thread.start()
 
     tick_idx = 0
@@ -327,14 +352,17 @@ def stream_encode_media(
     zero_audio = bytes(audio_pcm_bytes)
 
     try:
-        assert proc.stdout is not None
         while True:
-            raw_v = _read_exact(proc.stdout, frame_bytes)
-            if len(raw_v) < frame_bytes:
-                if tick_idx == 0 and proc.stderr:
-                    err_txt = proc.stderr.read().decode("utf-8", "replace").strip()
-                    if err_txt:
-                        print(f"[PIPELINE] ffmpeg exited with 0 frames: {err_txt[-400:]}")
+            raw_v = video_q.get()
+            if raw_v is None:
+                if tick_idx == 0:
+                    with _YT_URL_CACHE_LOCK:
+                        for k in [k for k in _YT_URL_CACHE if k.startswith(f"{source}|")]:
+                            _YT_URL_CACHE.pop(k, None)
+                    if proc.stderr:
+                        err_txt = proc.stderr.read().decode("utf-8", "replace").strip()
+                        if err_txt:
+                            print(f"[PIPELINE] ffmpeg exited with 0 frames: {err_txt[-400:]}")
                 break
 
             if not audio_eof:
@@ -390,22 +418,25 @@ def stream_encode_media(
             source_rgb=None,
         )
     finally:
-        if proc.stdout:
-            proc.stdout.close()
-        if proc.stderr:
-            proc.stderr.close()
         if proc.poll() is None:
             proc.terminate()
             try:
                 proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
                 proc.kill()
-        # Drain queue in case worker is blocked on put()
-        while not audio_q.empty():
+        if proc.stderr:
             try:
-                audio_q.get_nowait()
-            except queue.Empty:
-                break
+                proc.stderr.close()
+            except Exception:
+                pass
+        # Drain queues in case reader workers are blocked on put()
+        for q in (video_q, audio_q):
+            while not q.empty():
+                try:
+                    q.get_nowait()
+                except queue.Empty:
+                    break
+        v_thread.join(timeout=1.0)
         a_thread.join(timeout=1.0)
 
 

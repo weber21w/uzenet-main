@@ -332,23 +332,20 @@ class TubeSession:
         count = max(1, min(cap, count))
         parts: list[bytes] = []
         with self.stream_cond:
+            self.pending_credits = min(cap, self.pending_credits + count)
             deadline = time.monotonic() + 0.005
             while len(self.stream_buf) < self.max_chunk and not self.stream_eof:
                 rem = deadline - time.monotonic()
                 if rem <= 0:
                     break
                 self.stream_cond.wait(timeout=rem)
-            for _ in range(count):
-                if not self.stream_buf:
-                    break
+            while self.pending_credits > 0 and self.stream_buf:
                 if len(self.stream_buf) < self.max_chunk and not self.stream_eof:
                     break
                 parts.append(bytes(self.stream_buf[: self.max_chunk]))
                 del self.stream_buf[: self.max_chunk]
-            shortfall = count - len(parts)
-            if shortfall > 0 and not self.stream_eof:
-                self.pending_credits = min(cap, self.pending_credits + shortfall)
-            else:
+                self.pending_credits -= 1
+            if self.stream_eof and not self.stream_buf:
                 self.pending_credits = 0
             if parts:
                 self.stream_cond.notify_all()
