@@ -987,13 +987,15 @@ static void launch_uze_entry(uint8_t idx) {
         uos_coproc_uze_status = 1u;
         (void)coproc_send_and_ack(COPROC_CMD_EXIT, NULL, 0);
         if (uze_return_en) {
-            /* Restore AT baud and arm Bootloader 6 AT+UNRETURN="UNOS.UZE" */
+            /* Restore AT baud and arm Bootloader 6 AT+UNRETURN="UNOS.UZE" + EEPROM[0x16]=2 */
             if (uart_at_is_9600) uart_set_9600();
             else uart_set_115200();
             spin_wait(200u);
             uart_flush_rx();
             uart_puts_P(PSTR("AT+UNRETURN=\"UNOS.UZE\"\r\n"));
-            (void)uart_wait_sub_P(PSTR("OK\r\n"), 200000ul);
+            if (uart_wait_sub_P(PSTR("OK\r\n"), 200000ul)) {
+                eeprom_update_byte((uint8_t *)0x16u, 2u);
+            }
         }
         SetRenderingParameters(FIRST_RENDER_LINE, 0);
         cli();
