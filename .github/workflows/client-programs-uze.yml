@@ -1,0 +1,204 @@
+name: Client Programs UZE builds and latest downloads
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'client-programs/**'
+      - 'custom-firmware/**'
+      - 'uzenet-uzebox-client/**'
+      - '.github/workflows/client-programs-uze.yml'
+  pull_request:
+    paths:
+      - 'client-programs/**'
+      - 'custom-firmware/**'
+      - 'uzenet-uzebox-client/**'
+      - '.github/workflows/client-programs-uze.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Programs to build: "all", "changed", or comma-separated directory names (e.g. UNOS,Lichess)'
+        required: false
+        default: 'all'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-programs-uze-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      targets: ${{ steps.pick.outputs.targets }}
+      has_targets: ${{ steps.pick.outputs.has_targets }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: pick
+        name: Detect client programs to rebuild
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TARGET: ${{ inputs.target }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            req="${INPUT_TARGET:-all}"
+            base=""
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
+            req="changed"
+            base="$PR_BASE"
+          else
+            req="changed"
+            base="$PUSH_BEFORE"
+          fi
+          targets=$(python3 client-programs/ci_build_uze.py detect --base "$base" --head "$HEAD_SHA" --target "$req")
+          echo "Selected targets: $targets"
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          if [[ "$targets" == "[]" ]]; then
+            echo "has_targets=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_targets=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: detect
+    if: needs.detect.outputs.has_targets == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        program: ${{ fromJson(needs.detect.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install AVR and host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gcc-avr binutils-avr avr-libc python3 python3-pil curl
+      - name: Install pinned AVR-GCC 7.3 when required by manifest
+        run: |
+          set -euo pipefail
+          tc=$(python3 client-programs/ci_build_uze.py toolchain --name "${{ matrix.program }}")
+          if [[ "$tc" == "avr-gcc-7.3" ]]; then
+            curl --fail --location --retry 3 \
+              https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu.tar.bz2 \
+              -o "$RUNNER_TEMP/avr.tar.bz2"
+            echo "bd8c37f6952a2130ac9ee32c53f6a660feb79bee8353c8e289eb60fdcefed91e  $RUNNER_TEMP/avr.tar.bz2" | sha256sum --check
+            mkdir -p "$RUNNER_TEMP/avr"
+            tar -xjf "$RUNNER_TEMP/avr.tar.bz2" --strip-components=1 -C "$RUNNER_TEMP/avr"
+            echo "$RUNNER_TEMP/avr/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Fetch verified Uzebox kernel and build packrom
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/uzebox-inputs.tar.gz"
+          curl --fail --location --retry 3 \
+            https://uzenet.us/downloads/untool-build-inputs/eafa46a022deb695b053b524a6af7b6f8e72f0616284f3debbe6f08b25a85049/inputs.tar.gz \
+            -o "$archive"
+          echo "eafa46a022deb695b053b524a6af7b6f8e72f0616284f3debbe6f08b25a85049  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" uzebox
+          mkdir -p "$RUNNER_TEMP/uzebox/bin"
+          make -C "$RUNNER_TEMP/uzebox/tools/packrom" release DEST_DIR=../../bin
+      - name: Build and verify ${{ matrix.program }} UZE
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 client-programs/ci_build_uze.py build \
+            --name "${{ matrix.program }}" \
+            --uzebox "$RUNNER_TEMP/uzebox" \
+            --out "$RUNNER_TEMP/dist/${{ matrix.program }}" \
+            --commit "$SOURCE_COMMIT" \
+            --repo "$SOURCE_REPOSITORY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: uze-${{ matrix.program }}-${{ github.sha }}
+          path: ${{ runner.temp }}/dist/${{ matrix.program }}/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: [detect, build]
+    if: always() && needs.detect.outputs.has_targets == 'true' && needs.build.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        program: ${{ fromJson(needs.detect.outputs.targets) }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: uze-${{ matrix.program }}-${{ github.sha }}
+          path: release
+      - name: Publish rolling latest download for ${{ matrix.program }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" != "$SOURCE_COMMIT" ]]; then
+            echo "A newer push superseded this build."
+            exit 0
+          fi
+          cd release
+          sha256sum --check SHA256SUMS.txt
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+
+          info = json.loads(Path('build.json').read_text())
+          assert info['source_commit'] == os.environ['SOURCE_COMMIT']
+          asset = info['asset']
+          assert info['rom_sha256'] == hashlib.sha256(Path(asset).read_bytes()).hexdigest()
+          notes = (
+              f"Automatically built from `main` for **{info['title']}** (`client-programs/{info['name']}`).\n\n"
+              f"Copy `{asset}` to your SD card root.\n\n"
+              f"- Source commit: `{info['source_commit']}`\n"
+              f"- Size: `{info['size_bytes']}` bytes\n"
+              f"- SHA-256: `{info['rom_sha256']}`\n"
+              f"- Permanent always-latest download URL:\n"
+              f"  {info['download_url']}\n"
+          )
+          Path('notes.md').write_text(notes)
+          Path('tag.txt').write_text(info['tag'])
+          Path('asset.txt').write_text(asset)
+          Path('title.txt').write_text(f"{info['title']} latest successful main build")
+          Path('url.txt').write_text(info['download_url'])
+          PY
+          tag=$(cat tag.txt)
+          asset=$(cat asset.txt)
+          title=$(cat title.txt)
+          url=$(cat url.txt)
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$SOURCE_COMMIT" -F force=true >/dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SOURCE_COMMIT" >/dev/null
+          fi
+          if gh release view "$tag" --json id >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" SHA256SUMS.txt build.json --clobber
+            gh release edit "$tag" --title "$title" --notes-file notes.md --latest=false
+          else
+            gh release create "$tag" "$asset" SHA256SUMS.txt build.json --verify-tag \
+              --title "$title" --notes-file notes.md --prerelease --latest=false
+          fi
+          echo "- **${{ matrix.program }}**: [Download $asset]($url)" >> "$GITHUB_STEP_SUMMARY"

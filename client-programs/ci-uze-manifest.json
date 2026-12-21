@@ -1,0 +1,201 @@
+{
+  "dedicated_workflows": [
+    "3dBilliards",
+    "BoneShakers",
+    "MiniGolf",
+    "Uze8Ball",
+    "UzenetRadio"
+  ],
+  "programs": [
+    {
+      "name": "ArduBaseball",
+      "title": "ArduBaseball",
+      "tag": "ardubaseball-latest",
+      "asset": "ArduBaseball.uze",
+      "cwd": ".",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "dist/ArduBaseball.uze"
+    },
+    {
+      "name": "ArduGolf",
+      "title": "ArduGolf",
+      "tag": "ardugolf-latest",
+      "asset": "ARDUGOLF.UZE",
+      "cwd": ".",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "build/ARDUGOLF.UZE"
+    },
+    {
+      "name": "ArduHockey",
+      "title": "ArduHockey",
+      "tag": "arduhockey-latest",
+      "asset": "ArduHockey.uze",
+      "cwd": ".",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "dist/ArduHockey.uze"
+    },
+    {
+      "name": "ArduSoccer",
+      "title": "ArduSoccer",
+      "tag": "ardusoccer-latest",
+      "asset": "ArduSoccer.uze",
+      "cwd": ".",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "dist/ArduSoccer.uze"
+    },
+    {
+      "name": "Backgammon",
+      "title": "Backgammon",
+      "tag": "backgammon-latest",
+      "asset": "FNBACKGM.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/Backgammon.uze"
+    },
+    {
+      "name": "BootJacker",
+      "title": "BootJacker",
+      "tag": "bootjacker-latest",
+      "asset": "BJTOV5.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/BJTOV5.UZE"
+    },
+    {
+      "name": "FireFighter",
+      "title": "FireFighter",
+      "tag": "firefighter-latest",
+      "asset": "FireFighter.uze",
+      "cwd": ".",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FireFighter.uze"
+    },
+    {
+      "name": "FrogFeast",
+      "title": "FrogFeast",
+      "tag": "frogfeast-latest",
+      "asset": "FRGFEAST.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/FRGFEAST.uze"
+    },
+    {
+      "name": "JumpnBump",
+      "title": "Jump 'n Bump",
+      "tag": "jumpnbump-latest",
+      "asset": "JUMPNBMP.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/JUMPNBMP.UZE"
+    },
+    {
+      "name": "Lichess",
+      "title": "Lichess for Uzebox",
+      "tag": "lichess-latest",
+      "asset": "LICHESS.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/Lichess.uze"
+    },
+    {
+      "name": "LinksAwakening",
+      "title": "Link's Awakening",
+      "tag": "linksawakening-latest",
+      "asset": "LinksAwakening.uze",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/LinksAwakening.uze"
+    },
+    {
+      "name": "MarbleMadness",
+      "title": "Marble Madness",
+      "tag": "marblemadness-latest",
+      "asset": "MarbleMadness.uze",
+      "cwd": ".",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "build/MarbleMadness.uze"
+    },
+    {
+      "name": "QuadraPong",
+      "title": "QuadraPong",
+      "tag": "quadrapong-latest",
+      "asset": "QUADPONG.UZE",
+      "cwd": ".",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/QuadraPong.uze"
+    },
+    {
+      "name": "RoadDemo",
+      "title": "RoadDemo",
+      "tag": "roaddemo-latest",
+      "asset": "RoadDemo.uze",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/RoadDemo.uze"
+    },
+    {
+      "name": "UfoRace",
+      "title": "UFO Race",
+      "tag": "uforace-latest",
+      "asset": "UFORACE.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/UfoRace.uze"
+    },
+    {
+      "name": "UNOS",
+      "title": "UzenetOS (UNOS)",
+      "tag": "unos-latest",
+      "asset": "UNOS.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\" && python3 ../tools/check_color5_video.py",
+      "output": "default/UNOS.UZE"
+    },
+    {
+      "name": "UNTool",
+      "title": "UzeNet Tool",
+      "tag": "untool-latest",
+      "asset": "UN_TOOL.UZE",
+      "cwd": ".",
+      "toolchain": "avr-gcc-7.3",
+      "cmd": "python3 tools/fetch_release_inputs.py && mkdir -p build/uzebox/bin && make -C build/uzebox/tools/packrom release DEST_DIR=../../bin && make -C default -j2 LAN_TERMINAL=0 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox",
+      "output": "default/UN_TOOL.UZE"
+    },
+    {
+      "name": "UzenetTube",
+      "title": "UzenetTube",
+      "tag": "uzenettube-latest",
+      "asset": "UZETUBE.UZE",
+      "cwd": "avr",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "avr/uzenettube.uze"
+    },
+    {
+      "name": "UzeSpy",
+      "title": "UzeSpy",
+      "tag": "uzespy-latest",
+      "asset": "UZESPY.UZE",
+      "cwd": "default",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/UzeSpy.uze"
+    },
+    {
+      "name": "Uzesweeper",
+      "title": "Uzesweeper",
+      "tag": "uzesweeper-latest",
+      "asset": "uzesweeper.uze",
+      "cwd": ".",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/uzesweeper.uze"
+    },
+    {
+      "name": "Zombienator",
+      "title": "Zombienator",
+      "tag": "zombienator-latest",
+      "asset": "ZOMBNET.UZE",
+      "cwd": ".",
+      "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
+      "output": "default/ZOMBNET.UZE"
+    }
+  ]
+}
