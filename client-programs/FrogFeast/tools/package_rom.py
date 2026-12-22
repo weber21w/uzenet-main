@@ -66,10 +66,10 @@ def main():
         }, sort_keys=True, indent=2) + "\n")
         properties = folder / "gameinfo.properties"
         properties.write_text(args.info.read_text().rstrip() +
-                              "\ndependency=" + str(payload) + "\n")
+                              "\ndependency=build.json\n")
         packaged = folder / "FRGFEAST.uze"
         subprocess.run([str(packrom), str(args.hex.resolve()), str(packaged),
-                        str(properties)], check=True)
+                        str(properties)], cwd=folder, check=True)
         verify(packaged)
         packaged.replace(output)
     print(f"Verified single-file release: {output.name} ({output.stat().st_size} bytes)")

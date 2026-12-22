@@ -41,15 +41,15 @@ void FrogRestore(uint16_t frame){
     SpiRamReadInto(0,(frame&7u)*64u,&game,sizeof game);
 }
 uint32_t FrogNetworkHash(uint16_t frame){
-    uint32_t hash=2166136261UL;
+    uint16_t s1=1,s2=0;
     SpiRamSeqReadStart(0,(frame&7u)*64u);
     for(uint8_t i=0;i<64;i++){
         uint8_t v=SpiRamSeqReadU8();
         if(i==62)v&=0xe0; /* Local music/sound preferences are not game state. */
-        hash=(hash^v)*16777619UL;
+        s1+=v;s2+=s1;
     }
     SpiRamSeqReadEnd();
-    return hash;
+    return ((uint32_t)s2<<16)|s1;
 }
 static uint8_t FrogSpi(uint8_t v){
     (void)SPSR;(void)SPDR;
@@ -132,15 +132,17 @@ static void FrogDraw(void){
         if(!round_menu)return; /* Scores must finish before drawing votes. */
         if(round_menu==128){
             HideSprites();
-            rtl_RamifyFont(0,PSTR("ACDEILNOPQRSTUVWXY"),MENU_FILL_COLOR,0xFF);
+            rtl_RamifyFont(0,(const int8_t *)PSTR("ACDEILNOPQRSTUVWXY"),MENU_FILL_COLOR,0xFF);
             RamifyMenuTiles();DrawMenu(1,6,27,13);
-            rtl_Print(10,8,PSTR("ROUND OVER"));
+            static const char round_txt[] PROGMEM =
+                "\x0a\x08ROUND OVER\0"
+                "\x04\x0c" "CONTINUE\0"
+                "\x04\x0eQUIT\0"
+                "\x13\x0c" "CONTINUE\0"
+                "\x13\x0eQUIT\0"
+                "\x05\x12UP DOWN   A SELECT\0";
+            rtl_PrintList(round_txt);
             __asm__ __volatile__(".global frog_round_menu\nfrog_round_menu:" ::: "memory");
-            for(uint8_t i=0;i<2;i++){
-                uint8_t x=4+15*i;
-                rtl_Print(x,12,PSTR("CONTINUE"));rtl_Print(x,14,PSTR("QUIT"));
-            }
-            rtl_Print(5,18,PSTR("UP DOWN   A SELECT"));
             DDRC=255;
         }
         uint8_t state=129|(Frogs[0].AIState<<1)|(Frogs[1].AIState<<2)|

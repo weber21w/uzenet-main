@@ -33,6 +33,8 @@ UzeNetPhase UzeNet_GetPhase(void);
 uint8_t UzeNet_GetLocalSlot(void);
 uint16_t UzeNet_GetSeed(void);
 uint8_t UzeNet_GetError(void);
+const char *UzeNet_StatusText(void);
+uint8_t UzeNet_StatusRev(void);
 void UzeNet_BeginRound(void);
 bool UzeNet_ScoreReady(void);
 void UzeNet_ResumeRound(void);
@@ -58,6 +60,8 @@ bool UzeNet_ExchangeInputs(uint16_t rawLocalInput,
 #define UzeNet_GetLocalSlot() 0u
 #define UzeNet_GetSeed() 0xace1u
 #define UzeNet_GetError() 0u
+#define UzeNet_StatusText() ((const char *)0)
+#define UzeNet_StatusRev() 0u
 #define UzeNet_BeginRound() do{}while(0)
 #define UzeNet_CompleteFrame() do{}while(0)
 #define UzeNet_EndRound() do{}while(0)

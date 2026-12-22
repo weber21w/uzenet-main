@@ -55,10 +55,7 @@ KERNEL_OPTIONS += -DMIXER_WAVES=\"$(MIX_PATH_ESC)\"
 
 ## Options common to compile, link and assembly rules
 COMMON = -mmcu=$(MCU) -mrelax
-# AVR-GCC 5.4 (common in Uzebox toolchains) can produce very large/broken
-# links for this kernel with LTO. Keep the known-good non-LTO path default.
-# LTO remains available as an explicit experiment: `make LTO=1`.
-LTO ?= 0
+LTO ?= 1
 LTO_FLAGS =
 ifneq ($(LTO),0)
 LTO_FLAGS += -flto
@@ -66,15 +63,16 @@ endif
 
 ## Linker flags
 LDFLAGS = $(COMMON) $(LTO_FLAGS)
+ifneq ($(LTO),0)
+LDFLAGS += -Os -ffunction-sections -fdata-sections -mcall-prologues
+endif
 LDFLAGS += -Wl,-Map=$(GAME).map 
 LDFLAGS += -Wl,-gc-sections
 
 ## Compile options common for all C compilation units.
 CFLAGS = $(COMMON) $(LTO_FLAGS)
-CFLAGS += -Wall -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fno-toplevel-reorder
-CFLAGS += -fdata-sections -ffreestanding -fomit-frame-pointer -fmerge-all-constants -mcall-prologues
-# Keep AVR-GCC 5.4's loop/dominator transforms from growing this near-full ROM.
-CFLAGS += -fno-move-loop-invariants -fno-tree-dominator-opts -maccumulate-args
+CFLAGS += -Wall -gdwarf-2 -std=gnu99 -fgnu89-inline -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections
+CFLAGS += -fdata-sections -fomit-frame-pointer -fmerge-all-constants -mcall-prologues
 CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d 
 CFLAGS += $(KERNEL_OPTIONS)
 
@@ -99,7 +97,11 @@ ifeq ($(WITH_UZENET),1)
 NETWORK_OBJECTS += uzenet_pipe.o un_minimal.o spiram.o
 endif
 # Keep the wave-table alignment padding small; link order affects AVR relaxation.
-OBJECTS = uzeboxSoundEngineCore.o uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o uzeboxVideoEngine.o frog_input.o $(NETWORK_OBJECTS) $(GAME).o
+ifeq ($(WITH_UZENET),1)
+OBJECTS = spiram.o uzeboxSoundEngineCore.o un_minimal.o uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o uzeboxVideoEngine.o frog_input.o uzenet_pipe.o $(GAME).o
+else
+OBJECTS = uzeboxSoundEngineCore.o uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o uzeboxVideoEngine.o frog_input.o $(GAME).o
+endif
 
 ## Objects explicitly added by the user
 LINKONLYOBJECTS = 
