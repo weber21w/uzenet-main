@@ -1038,3 +1038,94 @@ unqualified. Missing-RAM fallback can be tested if the chip is absent.
 Game-side shorter stalls, streaming chat, multiple physical consoles, startup
 Wi-Fi and CUEX W1C/worker-clock follow-ups remain open. Service85 is still
 next free; existing recovery reservations remain unused.
+
+## 2026-12-21 Cold-Boot & Room-Join Hardware Fixes (`f8ef9a5c`)
+
+Verified end-to-end on real Uzebox + ESP8266 hardware running `UN_TOOL.UZE`
+v1.2 build `2026122111` (2 MiB app `24a99a32...`, 1 MiB app `c3e24d34...`,
+`UZENET4.DEP` `b57d08f8...`) and `BARBARIN.UZE` (`b18db877...`, CRC32
+`0x6eec07d3`), connecting over `9600` -> PA7 -> `UN_SET_BAUD(115200)` ->
+`UM_START` -> `UR_OPEN` -> `UNCT` ticket -> UDP `34567` `UR_HELLO`/`UR_CONFIRM`
+-> `UC_WAITING` -> `UR_PEER_INFO` on the **first cold boot** with zero retries.
+
+Four independent ESP8266 firmware bugs were uncovered and fixed (every one
+affected all UzeNet games using the unified binary PA7 `UN_SET_BAUD` protocol
+on `--boot6 --deferred-link` builds):
+
+1. **Baud-switch shift-register clipping (`0x7E -> 0xFE` on `UN_SET_BAUD(115200)`)**
+   - `uart_wait_tx_done()` returns when the ESP8266 TX FIFO empties while the
+     final byte is still in the hardware shift register (~1.04 ms at 9600 bps,
+     ~100 us at 115200 bps). Flipping baud immediately truncated the closing
+     `0x7E` frame delimiter into `0xFE`.
+   - Fix (`custom-firmware/firmware/un_esp.inc`): added `un_uart_switch_baud()`
+     to wait `ets_delay_us((prev <= 19200u) ? 2000u : 250u)` after
+     `uart_wait_tx_done()` before calling `uart_set_baudrate()`.
+   - Follow-up: `un_coproc.inc` (lines 83-86, 224-225, 327-329) still calls
+     `uart_wait_tx_done()` + `uart_set_baudrate()` without this drain delay.
+
+2. **Dangling `else` across `#ifdef CONFIG_UN_BOOT6_HOST` blocking `UR_OPEN`**
+   - In both `un_at_read()` and `un_at_available()` (`un_esp.inc`), the `else`
+     after `if (un_inject_count && un_transparent)` inside
+     `#ifdef CONFIG_UN_RELAY` attached only to the first `if` inside
+     `#ifdef CONFIG_UN_BOOT6_HOST`. Both functions fell through and returned
+     `0` on every `--boot6` build, so `UR_OPEN` was never sent (`010A0100`).
+   - One-shot diagnostics returned `3F19F05F` (`un_inject_count=25`,
+     `un_d_avails=15`, `un_d_reads=0`) and `FF000000` (`s_pdata - s_pbuffer=0`),
+     confirmed in Xtensa disassembly.
+   - Fix (`custom-firmware/firmware/un_esp.inc`): unlock `un_rx_lock` and
+     return `un_inject` directly inside `#ifdef CONFIG_UN_RELAY` in both
+     functions (disassembly re-verified).
+
+3. **Cold-boot `E1 03` (`UM_LOW_ACK` timeout) from dropped `un_pin_requested`**
+   - `un_service()` cleared `un_pin_requested = false` unconditionally before
+     calling `un_enter()` and discarded its return value, violating
+     `un_enter()`'s retry contract. Right after `un_link_go()` entered
+     passthrough, `at_task` was often still printing `"\r\n>"` at 9600 bps
+     (`un_legacy_writer == true`), causing `un_enter()` to fail once and drop
+     the pulse forever while `uzenet-room` logged a fresh TLS connection at
+     that exact second.
+   - Fix (`custom-firmware/firmware/un_esp.inc`): keep `un_pin_requested` armed
+     and retry `un_enter()` every `1 ms` (`un_worker` polls at `1 ms` when
+     `un_pin_requested` is set) for up to `1500 ms` (`UN_PIN_RETRY_MS`), using
+     `un_pin_link_ready` so `unsl_entry()` is not re-entered once ready. On
+     timeout expiry, log `un_diag_fault(0x06000300u | un_enter_fail_mask)`.
+
+4. **Cold-boot `E4 04` / `010A0100` from `trans_config_reinit()` transmit-fn race**
+   - One-shot diagnostic `diag4` returned `17001119` (`un_transparent=1`,
+     `un_capture=1`, `un_ticket_pending=1`, `un_d_n_ok=1`, `un_d_avails=1`,
+     `un_d_reads=1`, `un_d_last_avail=25`, `un_inject_count=0`), while
+     `uzenet-room` received zero bytes of `UR_OPEN`.
+   - Disassembly of `libesp8266_at_core.a` `trans_config_reinit()` (`0x40239250`)
+     showed it posts `ESP_AT_STATUS_TRANSMIT` (`un_transparent = 1`) **before**
+     calling `at_port_print("\r\n>")` and `at_transparent_transmit_set_func()`.
+     When `un_at_read()` returned `UR_OPEN` in that window,
+     `at_transparent_transmit()` (`0x40232e5c`) silently dropped it (returning
+     `0` when `s_at_transparent_transmit_fn == NULL`, or `-1` before
+     `link_id >= 0` / `mode & 1`).
+   - Fix (`custom-firmware/firmware/un_net.inc`): retain the exact 25-byte
+     `UR_OPEN` frame (`un_open_req`) and resend it with the same nonce after
+     `1000 ms` (up to `4` retries) if `un_client.state == UC_TICKET` and
+     `!un_inject_count && !un_control_used`. Idempotent on `uzenet-room`
+     (`un_room.inc:318`).
+
+### Why Emulation Missed These Bugs & CUEX Parity Alignment
+
+- `cuzebox-ex` (`cu_esp_uzenet.c` / `cu_esp_uzenet_net.inc`) switches baud rate
+  instantaneously without a shift-register drain delay, injects `UR_OPEN`
+  directly via `cu_esp_net_send()` rather than ESP-AT's `un_at_available` /
+  `un_at_read` / `at_transparent_transmit` callback chain, and previously
+  dropped `un_entry_pending` after `250 ms` or on the first busy check instead
+  of mirroring `unsl_entry()` + `un_pin_requested`'s `1 ms` / `1500 ms` retry.
+- Updated `cuzebox-ex` (`cu_esp_uzenet.c`, `cu_esp_uzenet_net.inc`) to mirror
+  `unsl_entry()` deferral, the `1 ms` / `1500 ms` `UN_ENTRY_RETRY_MS` loop,
+  shift-register/UDR-empty gating before `UN_SET_BAUD` switches, and the `1 s`
+  idempotent `UR_OPEN` retry (up to `4` retries).
+
+### Real-Hardware Evidence (`uzenet-room`)
+
+- `2026-12-22 02:12:32 UTC`, `63.231.161.142:55893` (TLS):
+  `bytes_received: 3233`, `data_segs_in: 57` (`UR_OPEN` + ~50 `UR_PEER_INFO`
+  queries), `bytes_sent: 8757`, `data_segs_out: 89`.
+- Cold boot skipped `E1 03` and `E4 04` completely and sat in the live
+  `BARBNET1` waiting room for the full 30 s wait (`E3 02` / `CONNECTION TIMEOUT`
+  is Barbarian's label for `UMP_CONNECT` expiring when no second player joins).
