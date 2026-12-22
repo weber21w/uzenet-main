@@ -44,7 +44,7 @@
 #include <openssl/rand.h>
 
 #define PHONE_DB_PATH_DEFAULT       "/var/lib/uzenet/accounts.db"
-#define PHONE_ROOM_SOCK_DEFAULT     "/run/uzenet/room-svc.sock"
+#define PHONE_ROOM_SOCK_DEFAULT     "/run/uzenet/room.sock"
 #define ROOM_HEADER_BYTES           5u
 #define ROOM_MAX_PAYLOAD            512u
 #define MAX_ACTIVE_CALLS            16

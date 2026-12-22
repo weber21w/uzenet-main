@@ -4,7 +4,7 @@
 
 ## Architecture
 
-- **Control plane (`TUNNEL_PHONE = 12`):** Runs over the console's existing authenticated TLS `uzenet-room` connection (`uzenet-room` ↔ `/run/uzenet/room-svc.sock` ↔ `uzenet-phone-server`). No separate login or local bridge required.
+- **Control plane (`TUNNEL_PHONE = 12`):** Runs over the console's existing authenticated TLS `uzenet-room` connection (`uzenet-room` ↔ `/run/uzenet/room.sock` ↔ `uzenet-phone-server`). No separate login or local bridge required.
 - **Media plane (UDP port `57431`):** Accepts UzeNet Voice `'U','V'` datagrams (`UN_VOICE_CODEC_ULAW8`, `ADPCM4`, or `PCM8`) keyed by a CSPRNG 32-bit `session_token` issued over Tunnel 12, resamples `7,867 Hz ↔ 8,000 Hz`, and bridges directly to SIP **RTP PCMU (G.711 µ-law, PT 0)** + **RFC 4733 DTMF (PT 101)**.
 - **Zero external SIP library dependencies:** Pure C RFC 3261 SIP UAC (with MD5/SHA-256 Digest auth), SDP, RTP, G.711 µ-law, IMA-ADPCM4, and integer linear resampler — depends only on `libsqlite3`, `libcrypto`, and `pthread`.
 
