@@ -18,6 +18,7 @@ PYTHON ?= python3
 ## Kernel settings
 KERNEL_OPTIONS  = -DVIDEO_MODE=1 -DINTRO_LOGO=0 -DMODE1_FAST_VSYNC=1
 KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=0
+KERNEL_OPTIONS += -DNO_CHAN_EXPRESSION=1 -DNO_PC_TREMOLO=1 -DNO_PC_SLIDE=1 -DNO_PC_LOOP=1
 ## 26 tile rows instead of 28: 16 fewer lines to draw leaves more CPU time per frame.
 ## The first line moves down 8 to keep the picture centered
 KERNEL_OPTIONS += -DSCREEN_TILES_V=26 -DVRAM_TILES_V=26 -DFIRST_RENDER_LINE=28
@@ -37,13 +38,13 @@ CFLAGS += $(KERNEL_OPTIONS)
 
 ASMFLAGS = $(COMMON) $(CFLAGS) -x assembler-with-cpp -Wa,-gdwarf2
 
-LDFLAGS = $(COMMON) -Wl,-Map=$(GAME).map -Wl,-gc-sections
+LDFLAGS = $(COMMON) -Wl,-Map=$(GAME).map -Wl,-gc-sections -Wl,--relax
 
 HEX_FLASH_FLAGS = -R .eeprom
 HEX_EEPROM_FLAGS = -j .eeprom --set-section-flags=.eeprom="alloc,load"
 HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
 
-OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAME).o un_minimal.o un_pad.o
+OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAME).o un_minimal.o
 INCLUDES = -I"$(KERNEL_DIR)" -I"$(NETWORK_VENDOR)"
 
 ## Generated assets(they are kept in data/, so Python and Pillow are only needed after changing the art or levels)
@@ -83,9 +84,6 @@ uzeboxSoundEngineCore.o: $(NETWORK_MIXER)
 ## Uzenet client(vendored, see ../network/vendor/provenance.json)
 un_minimal.o: $(NETWORK_VENDOR)/un_minimal_avr.S
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
-
-un_pad.o: $(NETWORK_VENDOR)/un_pad.c
-	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 ## Game
 $(GAME).o: ../$(GAME).c ../network/firefighter_net.inc $(GRAPHICS)
