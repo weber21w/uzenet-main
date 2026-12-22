@@ -2093,7 +2093,126 @@ int main(void) {
         assert(ctx.pager.bank_rules[0].cur_bank == 1u);
     }
 
+    /* 29. Generic Virtual Beam Clock, Stamped Event Tape, Lazy Timer & SYNC_VIDEO Barrier */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 46, 0, NULL, 0);
+        uint8_t mem[1024]; memset(mem, 0, sizeof(mem));
+        /* Program @ $0100:
+         *   LDA #$01 ; STA $0296 (RIOT TIM64T=1 -> 128 cyc span)
+         *   LDA #$AA ; STA $0009 (event 0 on line 0)
+         *   STA $0002            (WSYNC -> snaps to line 1 dot 0; event 1)
+         *   LDA #$BB ; STA $0009 (event 2 on line 1 dot 2 -> triggers TAPE_FULL on 12B slot!)
+         *   LDA $0000            (read-barrier -> SYNC_VIDEO; host sets mem[0]=0xC0)
+         *   TAX                  (save collision byte in X via mem[0x10])
+         *   STA $0010
+         *   LDA $0285            (TIMINT read after >=128 cyc; wait: snap another WSYNC first!)
+         *   STA $0002            (line 2 dot 0 = 152 cyc >= 128 cyc!)
+         *   LDA $0285            (TIMINT == 0x80, clears on read!)
+         *   STA $0011
+         *   LDA $0285            (TIMINT == 0x00 after clear!)
+         *   STA $0012
+         *   LDA $0010            (restore collision byte 0xC0 to A)
+         *   JAM ($02)
+         */
+        const uint8_t prog[] = {
+            0xA9, 0x01, 0x8D, 0x96, 0x02,       /* LDA #1; STA $0296 */
+            0xA9, 0xAA, 0x8D, 0x09, 0x00,       /* LDA #$AA; STA $0009 */
+            0x8D, 0x02, 0x00,                   /* STA $0002 (WSYNC) */
+            0xA9, 0xBB, 0x8D, 0x09, 0x00,       /* LDA #$BB; STA $0009 */
+            0xAD, 0x00, 0x00,                   /* LDA $0000 (barrier) */
+            0x8D, 0x10, 0x00,                   /* STA $0010 */
+            0x8D, 0x02, 0x00,                   /* STA $0002 (WSYNC -> line 2, 152 cyc) */
+            0xAD, 0x85, 0x02,                   /* LDA $0285 (TIMINT -> 0x80, clears) */
+            0x8D, 0x11, 0x00,                   /* STA $0011 */
+            0xAD, 0x85, 0x02,                   /* LDA $0285 (TIMINT -> 0x00) */
+            0x8D, 0x12, 0x00,                   /* STA $0012 */
+            0xAD, 0x10, 0x00,                   /* LDA $0010 */
+            0x02                                /* HALT */
+        };
+        memcpy(mem + 0x100, prog, sizeof(prog));
+        load_slot(&ctx, &env, 0, COPROC_BUF_CPU_MEM, mem, sizeof(mem));
+        /* 12-byte tape slot = 4B header + capacity for exactly 2 events! */
+        uint8_t tape[12]; memset(tape, 0, sizeof(tape));
+        load_slot(&ctx, &env, 1, COPROC_BUF_RAW, tape, sizeof(tape));
+
+        coproc_cmd_cpu_config_t cc; memset(&cc, 0, sizeof(cc));
+        cc.cpu_kind = COPROC_CPU_6502; cc.mem_slot = 0; cc.flags = COPROC_CPU_CFG_RESET;
+        cc.init_pc = 0x0100; cc.init_sp = 0xFD;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 47, 0, &cc, sizeof(cc));
+
+        struct { coproc_cmd_cpu_beam_t h; coproc_beam_timer_cfg_t t; } bcfg;
+        memset(&bcfg, 0, sizeof(bcfg));
+        bcfg.h.flags = COPROC_BEAM_FLAG_ENABLE | COPROC_BEAM_FLAG_HALT_EOL |
+                       COPROC_BEAM_FLAG_TAPE_ENABLE | COPROC_BEAM_FLAG_BARRIER_EN |
+                       COPROC_BEAM_FLAG_BARRIER_VBL | COPROC_BEAM_FLAG_RESET_BEAM;
+        bcfg.h.tape_slot = 1; bcfg.h.cyc_per_line = 76; bcfg.h.lines_per_frame = 262;
+        bcfg.h.vblank_line = 192; bcfg.h.halt_eol_addr = 0x0002;
+        bcfg.h.tape_lo = 0x0000; bcfg.h.tape_hi = 0x003F;
+        bcfg.h.barrier_lo = 0x0000; bcfg.h.barrier_hi = 0x0007;
+        bcfg.h.timer_count = 1;
+        bcfg.t.flags = COPROC_BTMR_FLAG_ENABLE | COPROC_BTMR_FLAG_RIOT_UNDER |
+                       COPROC_BTMR_FLAG_CLR_ON_RD | COPROC_BTMR_FLAG_LOAD_RANGE;
+        bcfg.t.stat_mask = 0x80;
+        bcfg.t.val_addr = 0x0284; bcfg.t.stat_addr = 0x0285;
+        bcfg.t.ctrl_addr = 0xFFFF;
+        bcfg.t.load_lo = 0x0294; bcfg.t.load_hi = 0x0297;
+        bcfg.t.prescale_tab[0] = 1; bcfg.t.prescale_tab[1] = 8;
+        bcfg.t.prescale_tab[2] = 64; bcfg.t.prescale_tab[3] = 1024;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_BEAM, 48, 0, &bcfg, sizeof(bcfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Step 1: should hit TAPE_FULL on the 3rd write (STA $0009 #$BB) */
+        coproc_cmd_cpu_step_t cs = { 200, 0x10, 4 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 49, 0, &cs, sizeof(cs));
+        assert(env.last_op == COPROC_RSP_CPU_RESULT);
+        coproc_rsp_cpu_result_t cr; memcpy(&cr, env.last_data, sizeof(cr));
+        assert(cr.status == COPROC_CPU_STATUS_TAPE_FULL);
+        const uint8_t *tp = ctx.arena + ctx.slots[1].offset;
+        uint16_t ecnt = 0, eline = 0;
+        memcpy(&ecnt, tp, 2); memcpy(&eline, tp + 2, 2);
+        assert(ecnt == 2u && eline == 1u); /* WSYNC snapped to line 1! */
+        coproc_beam_event_t ev0, ev1;
+        memcpy(&ev0, tp + 4, 4); memcpy(&ev1, tp + 8, 4);
+        assert(ev0.reg == 0x09 && ev0.val == 0xAA);
+        assert(ev1.reg == 0x02 && (ev1.line_dot >> 7) == 1u && (ev1.line_dot & 0x7Fu) == 0u);
+
+        /* Reset tape (keep beam_cyc!) and resume -> should hit SYNC_VIDEO on LDA $0000 */
+        bcfg.h.flags = COPROC_BEAM_FLAG_ENABLE | COPROC_BEAM_FLAG_HALT_EOL |
+                       COPROC_BEAM_FLAG_TAPE_ENABLE | COPROC_BEAM_FLAG_BARRIER_EN |
+                       COPROC_BEAM_FLAG_BARRIER_VBL | COPROC_BEAM_FLAG_TAPE_RESET;
+        bcfg.h.timer_count = 0;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_BEAM, 50, 0, &bcfg.h, sizeof(bcfg.h));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 51, 0, &cs, sizeof(cs));
+        memcpy(&cr, env.last_data, sizeof(cr));
+        assert(cr.status == COPROC_CPU_STATUS_SYNC_VIDEO);
+        /* Verify the replayed 3rd write ($BB) landed cleanly as event #0! */
+        memcpy(&ecnt, tp, 2);
+        assert(ecnt == 1u);
+        memcpy(&ev0, tp + 4, 4);
+        assert(ev0.reg == 0x09 && ev0.val == 0xBB && (ev0.line_dot >> 7) == 1u);
+
+        /* Publish simulated collision latch byte 0xC0 to mem[0] and drain TAPE_FULL until HALT */
+        uint8_t *mp = ctx.arena + ctx.slots[0].offset;
+        mp[0] = 0xC0;
+        int drains = 0;
+        for (;;) {
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, (uint8_t)(52 + drains), 0, &cs, sizeof(cs));
+            memcpy(&cr, env.last_data, sizeof(cr));
+            if (cr.status == COPROC_CPU_STATUS_TAPE_FULL) {
+                drains++;
+                assert(drains <= 4);
+                dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_BEAM, (uint8_t)(60 + drains), 0, &bcfg.h, sizeof(bcfg.h));
+                continue;
+            }
+            break;
+        }
+        assert(drains == 2); /* $0010+$0002, then $0011+$0012 */
+        assert(cr.status == COPROC_CPU_STATUS_HALTED && cr.a == 0xC0);
+        const uint8_t *outb = env.last_data + sizeof(cr);
+        assert(outb[0] == 0xC0 && outb[1] == 0x80 && outb[2] == 0x00); /* TIMINT set then cleared! */
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 28 suites passed\n");
+    printf("test_coproc: all 29 suites passed\n");
     return 0;
 }
