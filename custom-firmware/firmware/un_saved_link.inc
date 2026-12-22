@@ -13,11 +13,14 @@
  *   "uzenet/link" and cleared from stock AT+SAVETRANSLINK.
  *
  * Symbols are from the pinned libesp8266_at_core.a:
- *   at_trans_client_init, xTimerCreate (wrapped with --wrap),
+ *   at_trans_client_init, xTimerCreate, at_nvm_restore (wrapped with --wrap),
  *   at_nvm_trans_config_get/set, at_ssl_client_config_set,
  *   at_set_transmit_reconnect_interval, at_ipv6_set, g_at_ipmux,
  *   esp_at_transmit_terminal, at_socket_client_cleanup_all_task. */
 #include "nvs.h"
+#ifndef CONFIG_IDF_TARGET_ESP32C3
+#include "nvs_flash.h"
+#endif
 #include "esp_system.h"
 #include "un_saved_link.h"
 #ifdef CONFIG_IDF_TARGET_ESP32C3
@@ -131,6 +134,31 @@ TimerHandle_t __wrap_xTimerCreate(const char *const name,const TickType_t period
     if(timer && !un_link_reconnect && name && !strcmp(name,"reconnect"))un_link_reconnect=timer;
     return timer;
 }
+
+#ifndef CONFIG_IDF_TARGET_ESP32C3
+void __real_at_nvm_restore(void);
+/* Preserve UzeNet's separate "uzenet"/"link" record across AT+RESTORE.
+ * Stock Wi-Fi, baud, SAVETRANSLINK, and all other NVS keys are wiped as
+ * stock ESP-AT expects. Static storage avoids growing the AT task stack. */
+static UnLinkRecord un_link_restore_buf;
+void __wrap_at_nvm_restore(void){
+    bool had=un_link_nvs_load(&un_link_restore_buf);
+    __real_at_nvm_restore();
+    if(!had)return;
+    (void)nvs_flash_deinit();
+    if(nvs_flash_init()!=ESP_OK){
+        memset(&un_link_restore_buf,0,sizeof un_link_restore_buf);
+        return;
+    }
+    (void)un_link_nvs_store(&un_link_restore_buf);
+    UnLinkNvs handle;
+    if(nvs_open("uzenet",NVS_READWRITE,&handle)==ESP_OK){
+        if(nvs_set_u8(handle,"linkmig",1u)==ESP_OK)(void)nvs_commit(handle);
+        nvs_close(handle);
+    }
+    memset(&un_link_restore_buf,0,sizeof un_link_restore_buf);
+}
+#endif
 
 /* Claim the held UzeNet link for one start request and reload its record. */
 static bool un_link_claim(void){

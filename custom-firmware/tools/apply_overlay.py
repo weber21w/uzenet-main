@@ -213,8 +213,9 @@ if not c3:
     for name in ('at_trans_client_init','xTimerCreate'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
     # un_crash.inc (ESP8266 only): the SDK panic handler and esp_restart.
+    # un_saved_link.inc (ESP8266 only): preserve uzenet/link across AT+RESTORE.
     cchanged+='if(CONFIG_IDF_TARGET_ESP8266)\n'
-    for name in ('panicHandler','esp_restart'):
+    for name in ('panicHandler','esp_restart','at_nvm_restore'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
     cchanged+='endif()\nendif()\n'
     cchanged+='if(CONFIG_UN_BEACON_TRACE)\n'

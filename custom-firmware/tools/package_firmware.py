@@ -224,7 +224,7 @@ def main():
         raise SystemExit('MAC benchmark scheduler hook does not match configuration')
     deferred=config.get('CONFIG_UN_DEFERRED_LINK')=='y'
     # Both boot and timer hooks must be linked, or neither (stock boot path).
-    for symbol in ('__wrap_at_trans_client_init','__wrap_xTimerCreate','un_link_go','__wrap_panicHandler','__wrap_esp_restart'):
+    for symbol in ('__wrap_at_trans_client_init','__wrap_xTimerCreate','un_link_go','__wrap_panicHandler','__wrap_esp_restart','__wrap_at_nvm_restore'):
         if (symbol in names)!=deferred:
             raise SystemExit('Deferred saved-link hook does not match configuration: '+symbol)
     if config.get('CONFIG_UN_BOOT_STREAM')=='y':
