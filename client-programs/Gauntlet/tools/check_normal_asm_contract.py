@@ -14,7 +14,8 @@ def main():
     changed = []
     for name,expected in contract['headers'].items():
         path = (args.uzenet_fw/name[len('$UZENET_FW/'):]) if name.startswith('$UZENET_FW/') else ROOT/name
-        if not path.is_file() or hashlib.sha256(path.read_bytes().replace(b'\r\n',b'\n')).hexdigest()!=expected:
+        allowed = expected if isinstance(expected, list) else [expected]
+        if not path.is_file() or hashlib.sha256(path.read_bytes().replace(b'\r\n',b'\n')).hexdigest() not in allowed:
             changed.append(name)
     if changed:
         raise SystemExit('Normal assembly layout/data contract changed: '+', '.join(changed)+

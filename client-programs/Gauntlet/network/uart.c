@@ -9,12 +9,14 @@ volatile uint8_t link_tx[1],link_tx_left;
 static uint8_t tail;
 
 void GnUartInit(uint16_t divider){
+    PORTD|=_BV(PD1);DDRD|=_BV(PD1);
     UCSR0B=0;DDRA&=(uint8_t)~_BV(PA7);PORTA&=(uint8_t)~_BV(PA7);
     link_rx_head=tail=link_rx_large=link_tx_left=0;
     UCSR0A=_BV(U2X0);UBRR0H=divider>>8;UBRR0L=divider;
     UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);UCSR0B=_BV(RXEN0)|_BV(TXEN0);
 }
 void GnUartStop(void){
+    PORTD|=_BV(PD1);DDRD|=_BV(PD1);
     UCSR0B=0;DDRA&=(uint8_t)~_BV(PA7);PORTA&=(uint8_t)~_BV(PA7);
     link_tx_left=0;
 }

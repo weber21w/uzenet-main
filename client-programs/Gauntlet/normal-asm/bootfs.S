@@ -154,7 +154,6 @@ pf_mount:
 .L3:
 	cpi r24,lo8(-27)	 ;  D.2262,
 	breq .L4	 ; ,
-	movw r30,r14	 ; , entry
 	ldd r17,Z+11	 ;  MEM[(uint8_t *)entry_26 + 11B], MEM[(uint8_t *)entry_26 + 11B]
 	andi r17,lo8(24)	 ;  D.2261,
 	brne .L4	 ; ,
@@ -230,11 +229,10 @@ BootFsOpen:
 	lds r29,FatFs+1	 ;  fs, FatFs
 	std Y+39,__zero_reg__	 ;  fs_6->valid,
 	std Y+40,__zero_reg__	 ;  fs_6->opened,
-	ldi r25,lo8(-1)	 ;  D.2270,
-	add r25,r24	 ;  D.2270, index
-	cpi r25,lo8(11)	 ;  D.2270,
-	brsh .L23	 ; ,
 	mov r15,r24	 ;  index, index
+	dec r24	 ;  D.2270,
+	cpi r24,lo8(11)	 ;  D.2270,
+	brsh .L23	 ; ,
 	ldi r24,lo8(19)	 ; ,
 	call BootFsInvoke	 ; 
 	std Y+36,__zero_reg__	 ;  fs_6->sector,
@@ -456,23 +454,16 @@ pf_read:
 	ldd r25,Y+32	 ;  D.2289, fs_12->fptr
 	ldd r26,Y+33	 ;  D.2289, fs_12->fptr
 	ldd r27,Y+34	 ;  D.2289, fs_12->fptr
-	movw r4,r16	 ;  D.2289, count
-	mov r6,__zero_reg__	 ;  D.2289
-	mov r7,__zero_reg__	 ;  D.2289
-	movw r8,r20	 ;  D.2289, D.2289
-	movw r10,r22	 ;  D.2289, D.2289
-	sub r8,r24	 ;  D.2289, D.2289
-	sbc r9,r25	 ;  D.2289, D.2289
-	sbc r10,r26	 ;  D.2289, D.2289
-	sbc r11,r27	 ;  D.2289, D.2289
-	cp r8,r4	 ;  D.2289, D.2289
-	cpc r9,r5	 ;  D.2289, D.2289
-	cpc r10,r6	 ;  D.2289, D.2289
-	cpc r11,r7	 ;  D.2289, D.2289
+	sub r20,r24	 ;  rem = fsize - fptr
+	sbc r21,r25
+	sbc r22,r26
+	sbc r23,r27
+	cp r20,r16	 ;  rem vs count
+	cpc r21,r17
+	cpc r22,__zero_reg__
+	cpc r23,__zero_reg__
 	brsh .L50	 ; ,
-	movw r16,r20	 ;  count,
-	sub r16,r24	 ;  count, D.2289
-	sbc r17,r25	 ;  count, D.2289
+	movw r16,r20	 ;  count = rem
 	rjmp .L50	 ; 
 .L52:
 	call Advance	 ; 
@@ -484,9 +475,8 @@ pf_read:
 	cp r18,r14	 ;  fs_12->sector, sector
 	cpc r19,r15	 ;  fs_12->sector, sector
 	brlo .L52	 ; ,
-	ldd r22,Y+31	 ;  fs_12->fptr, fs_12->fptr
-	ldd r23,Y+32	 ;  fs_12->fptr, fs_12->fptr
-	movw r10,r22	 ;  offset, fs_12->fptr
+	ldd r10,Y+31	 ;  offset, fs_12->fptr
+	ldd r11,Y+32	 ;  offset, fs_12->fptr
 	ldi r31,1	 ; ,
 	and r11,r31	 ;  offset,
 	ldi r24,0	 ;  tmp84
@@ -528,18 +518,14 @@ pf_read:
 	cp r16,__zero_reg__	 ;  count
 	cpc r17,__zero_reg__	 ;  count
 	breq .L63	 ; ,
-	ldd r24,Y+31	 ;  fs_12->fptr, fs_12->fptr
-	ldd r25,Y+32	 ;  fs_12->fptr, fs_12->fptr
-	ldd r26,Y+33	 ;  fs_12->fptr, fs_12->fptr
-	ldd r27,Y+34	 ;  fs_12->fptr, fs_12->fptr
-	ldi r18,9	 ; ,
-	1:
-	lsr r27	 ;  D.2289
-	ror r26	 ;  D.2289
-	ror r25	 ;  D.2289
-	ror r24	 ;  D.2289
-	dec r18	 ; 
-	brne 1b
+	ldd r25,Y+32	 ;  fs_12->fptr >> 8
+	ldd r26,Y+33
+	ldd r27,Y+34
+	lsr r27	 ;  >> 9
+	ror r26
+	ror r25
+	mov r24,r25
+	mov r25,r26
 	ldd r14,Y+27	 ;  fs_12->base, fs_12->base
 	ldd r15,Y+28	 ;  fs_12->base, fs_12->base
 	add r14,r24	 ;  sector, D.2289
@@ -550,12 +536,12 @@ pf_read:
 	rjmp .L48	 ; 
 .L62:
 	ldd r24,Y+39	 ;  fs_12->valid, fs_12->valid
-	cpse r24,__zero_reg__	 ;  fs_12->valid,
-	rjmp .L55	 ; 
+	tst r24	 ;  fs_12->valid,
+	brne .L55	 ; 
 	ldi r24,lo8(16)	 ; ,
 	call BootFsInvoke	 ; 
-	cpse r24,__zero_reg__	 ; ,
-	rjmp .L56	 ; 
+	tst r24	 ; ,
+	brne .L56	 ; 
 	ldi r24,lo8(1)	 ;  tmp86,
 	std Y+39,r24	 ;  fs_12->valid, tmp86
 .L55:
@@ -633,14 +619,11 @@ pf_lseek:
 	sbc r26,__zero_reg__	 ;  D.2300
 	sbc r27,__zero_reg__	 ;  D.2300
 .L67:
-	ldi r18,9	 ; ,
-	1:
-	lsr r27	 ;  D.2300
-	ror r26	 ;  D.2300
-	ror r25	 ;  D.2300
-	ror r24	 ;  D.2300
-	dec r18	 ; 
-	brne 1b
+	lsr r27	 ;  D.2300 >> 9
+	ror r26
+	ror r25
+	mov r24,r25
+	mov r25,r26
 	movw r16,r24	 ;  sector, D.2297
 	add r16,r20	 ;  sector, D.2299
 	adc r17,r21	 ;  sector, D.2299

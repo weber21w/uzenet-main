@@ -189,8 +189,7 @@ Baud:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	call GnUartInit	 ; 
-	ret
+	jmp GnUartInit	 ; 
 	.size	Baud, .-Baud
 	.section	.text.Pump,"ax",@progbits
 	.type	Pump, @function
@@ -205,12 +204,12 @@ Pump:
     brne 2f
 .Lpump_empty:
     ret
-2:  push r14
-    push r15
-    push r16
-    push r17
-    push r28
-    push r29
+2:  clr r26
+    clr r27
+    ldi r30,lo8(pm(.Lpump_body))
+    ldi r31,hi8(pm(.Lpump_body))
+    jmp __prologue_saves__+24
+.Lpump_body:
     ldi r28,lo8(serial)
     ldi r29,hi8(serial)
     call Now
@@ -305,13 +304,10 @@ Pump:
 .Lpump_fail:
     call Fail
 .Lpump_exit:
-    pop r29
-    pop r28
-    pop r17
-    pop r16
-    pop r15
-    pop r14
-    ret
+    in r28,__SP_L__
+    in r29,__SP_H__
+    ldi r30,lo8(6)
+    jmp __epilogue_restores__+24
 	.size	Pump, .-Pump
 	.section	.text.Blank,"ax",@progbits
 	.type	Blank, @function
@@ -333,6 +329,9 @@ Blank:
 JoinStreamRead:
     tst r20
     breq .LJoinStreamRead_empty
+    rcall .LJoinStreamAddr
+    jmp SpiReadSmall
+.LJoinStreamAddr:
     mov r18,r20
     movw r20,r22
     subi r24,lo8(-46976)
@@ -341,7 +340,6 @@ JoinStreamRead:
     sbci r19,0
     movw r22,r24
     mov r24,r19
-    jmp SpiReadSmall
 .LJoinStreamRead_empty:
     ret
 	.size	JoinStreamRead, .-JoinStreamRead
@@ -350,14 +348,7 @@ JoinStreamRead:
 JoinStreamWrite:
     tst r20
     breq .LJoinStreamWrite_empty
-    mov r18,r20
-    movw r20,r22
-    subi r24,lo8(-46976)
-    sbci r25,hi8(-46976)
-    ldi r19,1
-    sbci r19,0
-    movw r22,r24
-    mov r24,r19
+    call .LJoinStreamAddr
     jmp SpiWriteSmall
 .LJoinStreamWrite_empty:
     ret
@@ -407,9 +398,8 @@ JoinBaseline:
 	rjmp .L66	 ; 
 .L64:
 	ldi r24,lo8(-128)	 ;  tmp52,
-	ldi r30,lo8(s240_workspace+41)	 ;  tmp51,
-	ldi r31,hi8(s240_workspace+41)	 ; ,
-	movw r26,r30	 ; , tmp51
+	ldi r26,lo8(s240_workspace+41)	 ;  tmp51,
+	ldi r27,hi8(s240_workspace+41)	 ; ,
 	0:
 	st X+,__zero_reg__	 ; 
 	dec r24	 ;  tmp52
@@ -483,17 +473,21 @@ JoinRead:
 	ldi r24,0	 ;  D.3239
 	rjmp .L77	 ; 
 .L76:
-	lds r28,serial+7	 ;  D.3242, MEM[(u8 *)&serial + 7B]
+	ldi r30,lo8(serial)	 ;  &serial
+	ldi r31,hi8(serial)	 ; 
+	ldd r28,Z+7	 ;  D.3242, MEM[(u8 *)&serial + 7B]
 	cpi r28,lo8(101)	 ;  D.3242,
 	brsh .L78	 ; ,
-	lds r24,serial+10	 ;  D.3240, MEM[(u8 *)&serial + 10B]
-	lds r25,serial+10+1	 ;  D.3240, MEM[(u8 *)&serial + 10B]
-	sts local_input+4+1,r25	 ;  local_input, D.3240
-	sts local_input+4,r24	 ;  local_input, D.3240
-	lds r18,serial+12	 ;  D.3240, MEM[(u8 *)&serial + 12B]
-	lds r19,serial+12+1	 ;  D.3240, MEM[(u8 *)&serial + 12B]
-	sts local_input+2+1,r19	 ;  local_input, D.3240
-	sts local_input+2,r18	 ;  local_input, D.3240
+	ldd r24,Z+10	 ;  D.3240, MEM[(u8 *)&serial + 10B]
+	ldd r25,Z+11	 ;  D.3240, MEM[(u8 *)&serial + 11B]
+	ldd r18,Z+12	 ;  D.3240, MEM[(u8 *)&serial + 12B]
+	ldd r19,Z+13	 ;  D.3240, MEM[(u8 *)&serial + 13B]
+	ldi r26,lo8(local_input+2)	 ;  &local_input[1]
+	ldi r27,hi8(local_input+2)	 ; 
+	st X+,r18	 ;  local_input[1]
+	st X+,r19	 ; 
+	st X+,r24	 ;  local_input[2]
+	st X,r25	 ; 
 	movw r18,r24	 ;  D.3240, D.3240
 	subi r18,32	 ;  D.3240,
 	sbc r19,__zero_reg__	 ;  D.3240
@@ -501,11 +495,9 @@ JoinRead:
 	sbci r19,126	 ;  D.3240,
 	brsh .L78	 ; ,
 	andi r24,15	 ;  D.3240,
-	clr r25	 ;  D.3240
-	or r24,r25	 ;  D.3240
 	brne .L78	 ; ,
-	lds r16,serial+8	 ;  crc, MEM[(u8 *)&serial + 8B]
-	lds r17,serial+8+1	 ;  crc, MEM[(u8 *)&serial + 8B]
+	ldd r16,Z+8	 ;  crc, MEM[(u8 *)&serial + 8B]
+	ldd r17,Z+9	 ;  crc, MEM[(u8 *)&serial + 9B]
 	call Blank	 ; 
 	movw r22,r16	 ; , crc
 	mov r24,r28	 ; , D.3242
@@ -543,8 +535,7 @@ JoinWrite:
 	ldi r23,hi8(serial+5)	 ; ,
 	lds r24,s240_workspace+1629	 ; , MEM[(u16 *)&s240_workspace + 1629B]
 	lds r25,s240_workspace+1629+1	 ; , MEM[(u16 *)&s240_workspace + 1629B]
-	call JoinStreamRead	 ; 
-	ret
+	jmp JoinStreamRead	 ; 
 	.size	JoinWrite, .-JoinWrite
 	.section	.text.JoinAdvance,"ax",@progbits
 	.type	JoinAdvance, @function
@@ -604,14 +595,16 @@ DropSample:
 	breq .L90	 ; ,
 	subi r24,lo8(-(-1))	 ;  D.3255,
 	sts input_latched,r24	 ;  input_latched, D.3255
-	lds r24,local_input+2	 ;  D.3256, local_input
-	lds r25,local_input+2+1	 ;  D.3256, local_input
-	sts local_input+1,r25	 ;  local_input, D.3256
-	sts local_input,r24	 ;  local_input, D.3256
-	lds r24,local_input+4	 ;  D.3256, local_input
-	lds r25,local_input+4+1	 ;  D.3256, local_input
-	sts local_input+2+1,r25	 ;  local_input, D.3256
-	sts local_input+2,r24	 ;  local_input, D.3256
+	ldi r30,lo8(local_input)	 ;  &local_input[0]
+	ldi r31,hi8(local_input)	 ; 
+	ldd r24,Z+2	 ;  local_input[1]
+	ldd r25,Z+3	 ; 
+	std Z+0,r24	 ;  local_input[0]
+	std Z+1,r25	 ; 
+	ldd r24,Z+4	 ;  local_input[2]
+	ldd r25,Z+5	 ; 
+	std Z+2,r24	 ;  local_input[1]
+	std Z+3,r25	 ; 
 .L90:
 	ret
 	.size	DropSample, .-DropSample
@@ -674,9 +667,8 @@ LinkService:
 	lds r24,s240_workspace+1117	 ;  D.3267, s240_workspace
 	cpi r24,lo8(18)	 ;  D.3267,
 	brne .L100	 ; ,
-	ldi r24,lo8(-1)	 ;  tmp55,
-	ldi r25,lo8(-1)	 ; ,
-	sts local_input+4+1,r25	 ;  local_input, tmp55
+	ser r24	 ;  tmp55,
+	sts local_input+4+1,r24	 ;  local_input, tmp55
 	sts local_input+4,r24	 ;  local_input, tmp55
 	lds r24,view_player	 ;  D.3267, view_player
 	cpse r24,__zero_reg__	 ;  D.3267,
@@ -705,8 +697,7 @@ LinkService:
 	brne .L128	 ; ,
 .L104:
 	ldi r24,lo8(3)	 ; ,
-	call Fail	 ; 
-	ret
+	jmp Fail	 ; 
 .L128:
 	call LinkJoinScreen	 ; 
 	rjmp .L108	 ; 
@@ -723,8 +714,7 @@ LinkService:
 	tst r24	 ; 
 	breq .L104	 ; ,
 	ldi r24,lo8(16)	 ;  tmp62,
-	ldi r25,0	 ; 
-	sts s240_workspace+1629+1,r25	 ;  MEM[(u16 *)&s240_workspace + 1629B], tmp62
+	sts s240_workspace+1629+1,__zero_reg__	 ;  MEM[(u16 *)&s240_workspace + 1629B],
 	sts s240_workspace+1629,r24	 ;  MEM[(u16 *)&s240_workspace + 1629B], tmp62
 	ldi r24,lo8(10)	 ;  tmp65,
 .L129:
@@ -762,15 +752,14 @@ LinkService:
 	call Blank	 ; 
 	call LinkVideoRestore	 ; 
 	tst r24	 ; 
-	brne .+2	 ; 
-	rjmp .L104	 ; 
+	breq .L104	 ; ,
 	ldi r24,lo8(12)	 ;  tmp73,
 	sts s240_workspace+1117,r24	 ;  s240_workspace, tmp73
 	sts s240_workspace+1374,__zero_reg__	 ;  s240_workspace,
 	ldi r24,lo8(99)	 ; ,
 	call LinkJoinProgress	 ; 
 .L109:
-	call LinkResume	 ; 
+	jmp LinkResume	 ; 
 .L99:
 	ret
 	.size	LinkService, .-LinkService

@@ -140,26 +140,18 @@ Initialize:
 	cli
  ;  0 "" 2
 /* #NOAPP */
-	ldi r18,0	 ;  j
+	ldi r20,lo8(io_table)	 ;  ptr
+	ldi r21,hi8(io_table)
+	ldi r18,lo8(25)	 ;  count
 .L3:
-	mov r30,r18	 ;  D.2508, j
-	ldi r31,0	 ;  D.2508
-	lsl r30	 ;  tmp52
-	rol r31	 ;  tmp52
-	subi r30,lo8(-(io_table))	 ;  __addr16,
-	sbci r31,hi8(-(io_table))	 ;  __addr16,
-/* #APP */
- ;  200 "../kernel/uzeboxCore.c" 1
-	lpm r24, Z+	 ;  val
-	lpm r25, Z	 ;  val
-	
- ;  0 "" 2
-/* #NOAPP */
-	movw r30,r24	 ;  D.2510, val
-	clr r31	 ;  D.2510
+	movw r30,r20
+	lpm r24,Z+	 ;  addr
+	lpm r25,Z+	 ;  val
+	movw r20,r30
+	mov r30,r24
+	clr r31
 	st Z,r25	 ;  *ptr_11, val
-	subi r18,lo8(-(1))	 ;  j,
-	cpi r18,lo8(25)	 ;  j,
+	dec r18
 	brne .L3	 ; ,
 	sts sync_phase,__zero_reg__	 ;  sync_phase,
 	sts sync_flags,__zero_reg__	 ;  sync_flags,

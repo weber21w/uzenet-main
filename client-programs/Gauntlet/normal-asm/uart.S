@@ -121,23 +121,20 @@ GnUartInit:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	ldi r30,lo8(-63)	 ;  tmp50,
-	ldi r31,0	 ; 
-	st Z,__zero_reg__	 ;  MEM[(volatile uint8_t *)193B],
-	cbi 0x1,7	 ; ,
-	cbi 0x2,7	 ; ,
-	sts link_tx_left,__zero_reg__	 ;  link_tx_left,
+	call GnUartStop	 ;  PD1 idle-high, UCSR0B=0, release PA7, link_tx_left=0
 	sts link_rx_large,__zero_reg__	 ;  link_rx_large,
 	sts tail,__zero_reg__	 ;  tail,
 	sts link_rx_head,__zero_reg__	 ;  link_rx_head,
-	ldi r18,lo8(2)	 ;  tmp56,
-	sts 192,r18	 ;  MEM[(volatile uint8_t *)192B], tmp56
-	sts 197,r25	 ;  MEM[(volatile uint8_t *)197B], divider
-	sts 196,r24	 ;  MEM[(volatile uint8_t *)196B], divider
-	ldi r24,lo8(6)	 ;  tmp61,
-	sts 194,r24	 ;  MEM[(volatile uint8_t *)194B], tmp61
-	ldi r24,lo8(24)	 ;  tmp63,
-	st Z,r24	 ;  MEM[(volatile uint8_t *)193B], tmp63
+	ldi r30,lo8(192)	 ;  UCSR0A base (0xC0)
+	ldi r31,0	 ; 
+	ldi r18,lo8(2)	 ;  U2X0
+	std Z+0,r18	 ;  UCSR0A = U2X0
+	std Z+5,r25	 ;  UBRR0H = divider >> 8
+	std Z+4,r24	 ;  UBRR0L = divider
+	ldi r24,lo8(6)	 ;  UCSZ01|UCSZ00
+	std Z+2,r24	 ;  UCSR0C
+	ldi r24,lo8(24)	 ;  RXEN0|TXEN0
+	std Z+1,r24	 ;  UCSR0B
 	ret
 	.size	GnUartInit, .-GnUartInit
 	.section	.text.GnUartStop,"ax",@progbits
@@ -148,6 +145,8 @@ GnUartStop:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
+	sbi 0xb,1	 ;  PORTD |= _BV(PD1) idle-high guard
+	sbi 0xa,1	 ;  DDRD |= _BV(PD1)
 	sts 193,__zero_reg__	 ;  MEM[(volatile uint8_t *)193B],
 	cbi 0x1,7	 ; ,
 	cbi 0x2,7	 ; ,
@@ -210,6 +209,7 @@ GnUartRead:
 	cli
  ;  0 "" 2
 /* #NOAPP */
+	clr r25	 ;  byte high = 0
 	lds r18,tail	 ;  D.1910, tail
 	lds r24,link_rx_head	 ;  D.1910, link_rx_head
 	cp r18,r24	 ;  D.1910, D.1910
@@ -219,7 +219,6 @@ GnUartRead:
 	subi r30,lo8(-(link_rx))	 ;  tmp58,
 	sbci r31,hi8(-(link_rx))	 ;  tmp58,
 	ld r24,Z	 ;  D.1910, link_rx
-	ldi r25,0	 ;  byte
 	subi r18,lo8(-(1))	 ;  D.1912,
 	andi r18,lo8(31)	 ;  D.1910,
 	sts tail,r18	 ;  tail, D.1910
@@ -229,7 +228,6 @@ GnUartRead:
 	sbrs r24,7	 ;  D.1910,
 	rjmp .L13	 ; 
 	lds r24,198	 ;  D.1910, MEM[(volatile uint8_t *)198B]
-	ldi r25,0	 ;  byte
 	cbi 0x1,7	 ; ,
 	rjmp .L12	 ; 
 .L13:

@@ -66,7 +66,7 @@ def main():
    rom=folder/'GAUNT128.UZE';rom.write_bytes(transfer(args.checkpoint.read_bytes(),rom.read_bytes()))
   cfg=folder/'config.cfg';text=cfg.read_text()
   with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-  cfg.write_text(text+f'\nApiServer=1\nApiServerPort={port}\nSystemMessages=0\nFrameRateLimiter=1\nFrameMerge=0\nSpiRamPagesMode=3\nAudioMasterVolume=0\n')
+  cfg.write_text(text+f'\nApiServer=1\nApiServerPort={port}\nResidentBootloaderVersion=5\nSystemMessages=0\nFrameRateLimiter=1\nFrameMerge=0\nSpiRamPagesMode=3\nAudioMasterVolume=0\n')
   output=(folder/'emulator.log').open('w');logs.append(output)
   proc=subprocess.Popen([emulator_host.executable(),'--headless','--config',str(cfg),str(folder/'GAUNT128.UZE')],cwd=folder,env=dict(os.environ,CUZEBOX_UZENET_TRACE="1"),stdout=output,stderr=output);processes.append(proc)
   em.OUT=folder

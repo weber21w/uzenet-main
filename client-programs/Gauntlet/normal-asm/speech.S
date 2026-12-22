@@ -163,8 +163,7 @@ SpeechStart:
 	sts SpeechLast,__zero_reg__	 ;  SpeechLast,
 	sts SpeechPacked,__zero_reg__	 ;  SpeechPacked,
 	sts SpeechRead,__zero_reg__	 ;  SpeechRead,
-	lds r22,SpeechPosition	 ;  D.2371, SpeechPosition
-	lds r23,SpeechPosition+1	 ;  D.2371, SpeechPosition
+	movw r22,r24	 ;  D.2371, SpeechPosition
 	ldi r18,lo8(37)	 ; ,
 	ldi r19,0	 ; 
 	ldi r20,lo8(SpeechBuffer)	 ; ,

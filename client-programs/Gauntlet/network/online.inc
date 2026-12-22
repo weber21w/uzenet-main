@@ -89,41 +89,54 @@ static void Baud(u16 rate){GnUartInit(rate);}
 #if !defined(__AVR__) || GAUNTLET_C_REFERENCE
 static void Bootstrap(void){
     u16 now=Now();
-    if((u16)(now-gn_last_reply)>5000){Fail(1);return;}
+    if((u16)(now-gn_last_reply)>=14336U){Fail(1);return;}
     if(!net_boot){
-        if((u16)(now-net_since)<1000)return;
+        if((u16)(now-net_since)<1024U)return;
         um_start(&serial,now,13,2);
-        net_boot=1;return;
+        net_boot=1;
+        return;
     }
-    if(net_boot==3){
+    if(net_boot==3 || net_boot==5){
         um_flow(&serial,0);
-        if((u16)(now-net_since)<34)return;
-        Baud(30);serial.tag=0;gn_phase=N_ENTRY;gn_last_reply=now;return;
+        if((u16)(now-net_since)<34U)return;
+        Baud(net_boot==3?23:30);serial.tag=0;gn_phase=N_ENTRY;gn_last_reply=now;return;
     }
     for(u8 count=0;count<32;++count){
         GnUartFlow(&serial);um_poll(&serial,now,8);
-        if(serial.phase==UM_FAULT){Fail(1);return;}
+        if(serial.phase==UM_FAULT){
+            if((net_boot&7)==1 && net_boot<0x50){
+                u8 next=net_boot+0x10;
+                Baud(372);
+                um_start(&serial,now,13,2);
+                net_boot=next;
+                return;
+            }
+            Fail(1);return;
+        }
         s16 b=GnUartRead();
         if(b>=0){
             u8 n=um_byte(&serial,(u8)b);
-            if(n && net_boot==2){
+            if(n && (net_boot==2 || net_boot==4)){
                 if(n==6 && serial.rx.data[0]==UN_SET_BAUD_REPLY){
-                    um_flow(&serial,0);net_boot=3;net_since=now;return;
+                    um_flow(&serial,0);net_boot++;net_since=now;return;
+                }
+                if(net_boot==2 && n==3 && serial.rx.data[0]==UN_ERROR && serial.rx.data[1]==UN_SET_BAUD){
+                    net_boot=4;
+                    if(um_set_baud_cap(&serial,net_body,115200UL,0))net_since=now;
+                    return;
                 }
                 Fail(1);return;
             }
         }
     }
+    if(serial.length)return;
     if(serial.pending){
-        if(!serial.length && (u16)(now-net_since)>=250){
-            serial.pending=0;
-            if(um_set_baud(&serial,net_body,115200UL))net_since=now;
-        }
-        return;
-    }
-    if(net_boot==1 && serial.phase==UM_READY && !serial.length){
-        if(um_set_baud(&serial,net_body,115200UL)){net_boot=2;net_since=now;}
-    }
+        if((u16)(now-net_since)<256U)return;
+        serial.pending=0;
+    }else if(serial.phase!=UM_READY)return;
+    if(net_boot==4){
+        if(um_set_baud_cap(&serial,net_body,115200UL,0)){net_boot=4;net_since=now;}
+    }else if(um_set_baud_cap(&serial,net_body,149148UL,12)){net_boot=2;net_since=now;}
 }
 #else
 extern void Bootstrap(void);
