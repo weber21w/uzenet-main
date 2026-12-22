@@ -122,7 +122,8 @@ int ur_mac(const uint8_t key[32],uint8_t domain,const uint8_t *body,size_t bytes
 #elif defined(CONFIG_IDF_TARGET_ESP8266)
     int ok=un_mac_sha256(key,domain,body,bytes,tag);
 #else
-    uint8_t input[UR_PACKET_MAX-15],output[32];const mbedtls_md_info_t *md=mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+    uint8_t input[320],output[32];const mbedtls_md_info_t *md=mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+    if(bytes+1>sizeof(input))return 0;
     input[0]=domain;memcpy(input+1,body,bytes);
     int ok=md && !mbedtls_md_hmac(md,key,32,input,bytes+1,output);
     if(ok)memcpy(tag,output,16);

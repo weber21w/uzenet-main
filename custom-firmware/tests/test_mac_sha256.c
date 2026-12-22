@@ -26,7 +26,7 @@ int __wrap_mbedtls_sha256_finish(mbedtls_sha256_context *c,unsigned char *p){
 }
 static void check(const unsigned char key[32],const unsigned char *message,size_t n,const char *hex){
     unsigned char fast[16],reference[32],openssl[32];unsigned olen=0;
-    assert(n && n<=UR_PACKET_MAX-15);
+    assert(n && n<=UN_MAC_MAX_BODY+1);
     allocations=frees=0;call=fail_at=0;
     assert(un_mac_sha256(key,message[0],message+1,n-1,fast));
     assert(!allocations && !frees);
@@ -57,7 +57,12 @@ int main(void){
     }
     puts("PASS: all256 domains and body lengths0..56 match SDK HMAC and OpenSSL; zero heap allocations vs2 per reference call");
     unsigned char tag[16];memset(tag,0xa5,16);call=0;fail_at=0;
-    assert(!un_mac_sha256(key,0,message,UR_PACKET_MAX-15,tag) && !call);
+    unsigned char big[UN_MAC_MAX_BODY+2];
+    for(unsigned i=0;i<sizeof(big);i++)big[i]=(uint8_t)(i*17+3);
+    check(key,big,271,NULL);
+    check(key,big,UN_MAC_MAX_BODY+1,NULL);
+    memset(tag,0xa5,16);call=0;fail_at=0;
+    assert(!un_mac_sha256(key,0,big,UN_MAC_MAX_BODY+1,tag) && !call);
     for(unsigned i=0;i<16;i++)assert(tag[i]==0xa5);
     for(unsigned error=1;error<=9;error++){
         memset(tag,0xa5,16);call=0;fail_at=error;

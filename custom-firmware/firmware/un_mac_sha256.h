@@ -11,12 +11,15 @@
 #include "mbedtls/sha256.h"
 #include "mbedtls/platform_util.h"
 
+#ifndef UN_MAC_MAX_BODY
+#define UN_MAC_MAX_BODY 319u
+#endif
 static int un_mac_sha256(const uint8_t key[32],uint8_t domain,
                          const uint8_t *body,size_t bytes,uint8_t tag[16]){
     mbedtls_sha256_context ctx;
     uint8_t pad[64],digest[32];
     int ok=0;
-    if(bytes>UR_PACKET_MAX-16)return 0;
+    if(bytes>UN_MAC_MAX_BODY)return 0;
     mbedtls_sha256_init(&ctx);
     memset(pad,0x36,sizeof pad);
     for(unsigned i=0;i<32;i++)pad[i]^=key[i];
