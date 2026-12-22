@@ -2212,7 +2212,196 @@ int main(void) {
         assert(outb[0] == 0xC0 && outb[1] == 0x80 && outb[2] == 0x00); /* TIMINT set then cleared! */
     }
 
+    /* 30. BBC Micro Video ULA Bit-Interleaved 2bpp & 4bpp (COPROC_BM_FLAG_INTERLEAVE) */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 65, 0, NULL, 0);
+        coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
+        fbc.width = 8; fbc.height = 8; fbc.out_fmt = COPROC_FMT_8BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 66, 0, &fbc, sizeof(fbc));
+
+        /* 2bpp byte 0x35 = 0011_0101 -> p0={0,0}=0, p1={0,1}=1, p2={1,0}=2, p3={1,1}=3 */
+        /* 4bpp byte 0xB2 = 1011_0010 -> p0={b7,b5,b3,b1}={1,1,0,1}=13, p1={b6,b4,b2,b0}={0,1,0,0}=4 */
+        uint8_t vram[32]; memset(vram, 0, sizeof(vram));
+        vram[0] = 0x35;
+        vram[16] = 0xB2;
+        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, vram, sizeof(vram));
+
+        coproc_cmd_fb_blit_bitmap_t bm; memset(&bm, 0, sizeof(bm));
+        bm.mem_slot = 0; bm.fmt = COPROC_BM_2BPP; bm.layout = COPROC_BM_LAYOUT_CELL8;
+        bm.flags = COPROC_BM_FLAG_INTERLEAVE | COPROC_BM_FLAG_CLEAR_FIRST;
+        bm.width = 4; bm.height = 8; bm.src_off = 0;
+        for (int i = 0; i < 16; i++) bm.pal[i] = (uint8_t)(0x40u + i);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 67, 0, &bm, sizeof(bm));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.fb_pixels[0] == 0x40 && ctx.fb_pixels[1] == 0x41 &&
+               ctx.fb_pixels[2] == 0x42 && ctx.fb_pixels[3] == 0x43);
+
+        bm.fmt = COPROC_BM_4BPP; bm.width = 2; bm.src_off = 16;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 68, 0, &bm, sizeof(bm));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.fb_pixels[0] == (0x40 + 13) && ctx.fb_pixels[1] == (0x40 + 4));
+    }
+
+    /* 31. BILLBOARD_Z (0x12), PAL_REMAP (0x13), FB_READ_HALF_X, BITPLANE, VM SYS_RAND/MATH */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 69, 0, NULL, 0);
+        coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
+        fbc.width = 16; fbc.height = 8; fbc.out_fmt = COPROC_FMT_8BPP;
+        fbc.flags = COPROC_FB_FLAG_ZBUFFER;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 70, 0, &fbc, sizeof(fbc));
+        coproc_fb_op_clear_t clr = { COPROC_FB_OP_CLEAR, 0x01 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 71, 0, &clr, sizeof(clr));
+
+        /* 31a. BILLBOARD_Z: 2x2 sprite scaled to 4x4 with KEY_TRANS, FLIP_X, ZTEST/ZWRITE */
+        uint8_t spr[4] = { 0x00, 0x05, 0x07, 0x09 }; /* key=0x00; FLIP_X top row -> [0x05, 0x00] */
+        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, spr, sizeof(spr));
+        /* Put a closer pixel at (2, 2) with z=30 */
+        ctx.fb_zbuf[2 * 16 + 2] = 30; ctx.fb_pixels[2 * 16 + 2] = 0xEE;
+        coproc_fb_op_billboard_z_t bb; memset(&bb, 0, sizeof(bb));
+        bb.op = COPROC_FB_OP_BILLBOARD_Z; bb.sheet_slot = 0;
+        bb.src_w = 2; bb.src_h = 2; bb.sheet_stride = 2;
+        bb.dst_x = 2; bb.dst_y = 2; bb.dst_w = 4; bb.dst_h = 4;
+        bb.depth = 50; bb.key_color = 0x00;
+        bb.flags = COPROC_BB_FLAG_KEY_TRANS | COPROC_BB_FLAG_FLIP_X |
+                   COPROC_BB_FLAG_ZTEST | COPROC_BB_FLAG_ZWRITE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 72, 0, &bb, sizeof(bb));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.fb_pixels[2 * 16 + 2] == 0xEE); /* occluded by z=30 wall */
+        assert(ctx.fb_pixels[2 * 16 + 3] == 0x05 && ctx.fb_zbuf[2 * 16 + 3] == 50); /* FLIP_X drawn + z written */
+        assert(ctx.fb_pixels[2 * 16 + 4] == 0x01); /* key_color skipped */
+
+        /* 31b. PAL_REMAP band [y=2, h=1] remapping 0x05 -> 0xA5 (row 0 untouched) */
+        uint8_t lut[16]; for (int i = 0; i < 16; i++) lut[i] = (uint8_t)i;
+        lut[5] = 0xA5;
+        load_slot(&ctx, &env, 1, COPROC_BUF_RAW, lut, sizeof(lut));
+        ctx.fb_pixels[0 * 16 + 3] = 0x05;
+        coproc_fb_op_pal_remap_t pr = { COPROC_FB_OP_PAL_REMAP, 1, 0, 16, 0, 2, 0, 1 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 73, 0, &pr, sizeof(pr));
+        assert(ctx.fb_pixels[2 * 16 + 3] == 0xA5);
+        assert(ctx.fb_pixels[0 * 16 + 3] == 0x05);
+
+        /* 31c. FB_READ_HALF_X (16 -> 8 pixels) */
+        for (int x = 0; x < 16; x++) ctx.fb_pixels[x] = (uint8_t)(0x10 + x);
+        coproc_cmd_fb_read_lines_t rl = { 0, 1, COPROC_FB_PACK_RAW, COPROC_FB_READ_HALF_X };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 74, 0, &rl, sizeof(rl));
+        assert(env.last_op == COPROC_RSP_FB_LINES);
+        coproc_rsp_fb_lines_t rsp; memcpy(&rsp, env.last_data, sizeof(rsp));
+        assert(rsp.raw_stride == 8u && rsp.line_count == 1u);
+        const uint8_t *rp = env.last_data + sizeof(rsp);
+        assert(rp[0] == 0x10 && rp[1] == 0x12 && rp[2] == 0x14 && rp[7] == 0x1E);
+
+        /* 31d. BITPLANE 2bpp stacked planes (p0=0xAA, p1=0xCC -> 2,3,0,1,2,3,0,1) */
+        uint8_t bp[4] = { 0xAA, 0x00, 0xCC, 0x00 }; /* plane_stride = 2 */
+        load_slot(&ctx, &env, 2, COPROC_BUF_RAW, bp, sizeof(bp));
+        coproc_cmd_fb_blit_bitmap_t bm; memset(&bm, 0, sizeof(bm));
+        bm.mem_slot = 2; bm.fmt = COPROC_BM_2BPP; bm.layout = COPROC_BM_LAYOUT_BITPLANE;
+        bm.width = 8; bm.height = 1; bm.src_stride = 1; bm.color_off = 2;
+        bm.pal[0] = 0xB0; bm.pal[1] = 0xB1; bm.pal[2] = 0xB2; bm.pal[3] = 0xB3;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 75, 0, &bm, sizeof(bm));
+        assert(ctx.fb_pixels[0] == 0xB3 && ctx.fb_pixels[1] == 0xB2 &&
+               ctx.fb_pixels[2] == 0xB1 && ctx.fb_pixels[3] == 0xB0);
+
+        /* 31e. VM SYS_RAND & SYS_MATH (isqrt(144)=12, hypot(3,4)=5, sin_q14(16384)=16384) */
+        uint8_t vdata[64]; memset(vdata, 0, sizeof(vdata));
+        load_slot(&ctx, &env, 3, COPROC_BUF_VM_DATA, vdata, sizeof(vdata));
+        uint16_t vcode[] = {
+            /* isqrt(144) -> vdata[0] */
+            vm_insi(COPROC_VM_OP_LDI8, 1, 2),
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LDI32, 0, 2), 144, 0,
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MATH),
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), 0,
+            /* hypot(3, 4) -> vdata[4] */
+            vm_insi(COPROC_VM_OP_LDI8, 1, 3),
+            vm_insi(COPROC_VM_OP_LDI8, 2, 3),
+            vm_insi(COPROC_VM_OP_LDI8, 3, 4),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MATH),
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), 4,
+            /* sin_q14(16384) -> vdata[8] */
+            vm_insi(COPROC_VM_OP_LDI8, 1, 0),
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LDI32, 0, 2), 16384, 0,
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MATH),
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), 8,
+            /* SYS_RAND -> vdata[12] */
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_RAND),
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), 12,
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT)
+        };
+        load_slot(&ctx, &env, 4, COPROC_BUF_VM_CODE, vcode, sizeof(vcode));
+        coproc_cmd_vm_config_t vc = { 4, 3, 0, 60, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 76, 0, &vc, sizeof(vc));
+        coproc_cmd_vm_step_t vs = { 100, 0, 0, 0, 16, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 77, 0, &vs, sizeof(vs));
+        coproc_rsp_vm_result_t vr; memcpy(&vr, env.last_data, sizeof(vr));
+        assert(vr.status == COPROC_VM_STATUS_HALTED);
+        int32_t mres[4]; memcpy(mres, env.last_data + sizeof(vr), sizeof(mres));
+        assert(mres[0] == 12 && mres[1] == 5 && mres[2] == 16384);
+    }
+
+    /* 32. TRI_TEX (0x14), GRAD_RECT (0x15), and VM SYS_MATH atan2 (op=4) */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 78, 0, NULL, 0);
+        coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
+        fbc.width = 16; fbc.height = 16; fbc.out_fmt = COPROC_FMT_8BPP;
+        fbc.flags = COPROC_FB_FLAG_ZBUFFER;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 79, 0, &fbc, sizeof(fbc));
+        coproc_fb_op_clear_t clr = { COPROC_FB_OP_CLEAR, 0x00 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 80, 0, &clr, sizeof(clr));
+
+        /* 32a. TRI_TEX: 4x4 checkerboard texture mapped onto triangle with ZTEST/ZWRITE */
+        uint8_t tex[16];
+        for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 4; x++)
+                tex[y * 4 + x] = (uint8_t)(((x + y) & 1) ? 0xA5 : 0x5A);
+        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, tex, sizeof(tex));
+        coproc_fb_op_tri_tex_t tt; memset(&tt, 0, sizeof(tt));
+        tt.op = COPROC_FB_OP_TRI_TEX; tt.tex_slot = 0;
+        tt.tex_w = 4; tt.tex_h = 4; tt.tex_stride = 4; tt.depth = 40;
+        tt.flags = COPROC_TRITEX_FLAG_ZTEST | COPROC_TRITEX_FLAG_ZWRITE;
+        tt.x0 = 0; tt.y0 = 0; tt.u0 = 0; tt.v0 = 0;
+        tt.x1 = 8; tt.y1 = 0; tt.u1 = 3; tt.v1 = 0;
+        tt.x2 = 0; tt.y2 = 8; tt.u2 = 0; tt.v2 = 3;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 81, 0, &tt, sizeof(tt));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.fb_pixels[0] == 0x5A && ctx.fb_zbuf[0] == 40);
+        assert(ctx.fb_pixels[2 * 16 + 2] == 0x5A || ctx.fb_pixels[2 * 16 + 2] == 0xA5);
+        assert(ctx.fb_pixels[7 * 16 + 7] == 0x00); /* outside triangle */
+
+        /* 32b. GRAD_RECT: smooth red ramp 0x00 -> 0x07 over [8,0,8,8] + dithered [8,8,8,8] */
+        coproc_fb_op_grad_rect_t gr = { COPROC_FB_OP_GRAD_RECT, 0, 8, 0, 8, 8, 0x00, 0x07 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 82, 0, &gr, sizeof(gr));
+        assert(ctx.fb_pixels[0 * 16 + 8] == 0x00 && ctx.fb_pixels[7 * 16 + 8] == 0x07);
+        assert(ctx.fb_pixels[3 * 16 + 8] >= 0x02 && ctx.fb_pixels[3 * 16 + 8] <= 0x04);
+        coproc_fb_op_grad_rect_t gd = { COPROC_FB_OP_GRAD_RECT, COPROC_GRAD_FLAG_DITHER, 8, 8, 8, 8, 0x10, 0xE0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 83, 0, &gd, sizeof(gd));
+        assert(ctx.fb_pixels[8 * 16 + 8] == 0x10 && ctx.fb_pixels[15 * 16 + 8] == 0xE0);
+
+        /* 32c. VM SYS_MATH op=4 (atan2_q16): (10,10)=8192, (0,-10)=32768, (-10,0)=49152 */
+        uint8_t vdata[32]; memset(vdata, 0, sizeof(vdata));
+        load_slot(&ctx, &env, 1, COPROC_BUF_VM_DATA, vdata, sizeof(vdata));
+        uint16_t vcode[] = {
+            vm_insi(COPROC_VM_OP_LDI8, 1, 4), vm_insi(COPROC_VM_OP_LDI8, 2, 10), vm_insi(COPROC_VM_OP_LDI8, 3, 10),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MATH),
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), 0,
+            vm_insi(COPROC_VM_OP_LDI8, 1, 4), vm_insi(COPROC_VM_OP_LDI8, 2, 0), vm_insi(COPROC_VM_OP_LDI8, 3, -10),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MATH),
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), 4,
+            vm_insi(COPROC_VM_OP_LDI8, 1, 4), vm_insi(COPROC_VM_OP_LDI8, 2, -10), vm_insi(COPROC_VM_OP_LDI8, 3, 0),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MATH),
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), 8,
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT)
+        };
+        load_slot(&ctx, &env, 2, COPROC_BUF_VM_CODE, vcode, sizeof(vcode));
+        coproc_cmd_vm_config_t vc = { 2, 1, 0, 28, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 84, 0, &vc, sizeof(vc));
+        coproc_cmd_vm_step_t vs = { 100, 0, 0, 0, 12, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 85, 0, &vs, sizeof(vs));
+        coproc_rsp_vm_result_t vr; memcpy(&vr, env.last_data, sizeof(vr));
+        assert(vr.status == COPROC_VM_STATUS_HALTED);
+        int32_t ares[3]; memcpy(ares, env.last_data + sizeof(vr), sizeof(ares));
+        assert(ares[0] == 8192 && ares[1] == 32768 && ares[2] == 49152);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 29 suites passed\n");
+    printf("test_coproc: all 32 suites passed\n");
     return 0;
 }
