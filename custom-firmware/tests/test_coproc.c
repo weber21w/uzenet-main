@@ -1725,6 +1725,40 @@ int main(void) {
             for (int i = 0; i < 32; i++) if (env.last_data[sizeof(pr) + i] != 0u) nz++;
             assert(nz > 0);
         }
+        /* Verify dynamic 28-voice Genesis-sized pool + silent FM modulators + mod_src2 */
+        coproc_cmd_apu_config_t gcfg = ac;
+        gcfg.num_voices = 28u; /* 24 YM2612 ops + 4 PSG */
+        gcfg.filt_mode = COPROC_APU_FILT_OFF;
+        gcfg.oversample = 1u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 249, 0, &gcfg, sizeof(gcfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+        /* v24 = silent FM mod1, v25 = silent FM mod2, v26 = carrier using mod_src=24 + mod_src2=25 */
+        coproc_apu_op_trigger_t gt[3];
+        memset(gt, 0, sizeof(gt));
+        for (int i = 0; i < 3; i++) {
+            gt[i].op = COPROC_APU_W_TRIGGER; gt[i].voice = (uint8_t)(24 + i);
+            gt[i].src_mode = COPROC_APU_SRC_SINE; gt[i].duty_shape = 0;
+            gt[i].vol = 200; gt[i].pan = 0;
+            gt[i].phase_inc = (uint32_t)(0x04000000u * (uint32_t)(i + 1));
+            gt[i].gate_flags = COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV;
+        }
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 250, 0, gt, sizeof(gt));
+        coproc_apu_op_param_t gm_mute[3] = {
+            { COPROC_APU_W_PARAM, 24, COPROC_APU_P_MUTE_OUT, 1u },
+            { COPROC_APU_W_PARAM, 25, COPROC_APU_P_MUTE_OUT, 1u },
+            { COPROC_APU_W_PARAM, 26, COPROC_APU_P_MOD_SRC2, 25u }
+        };
+        coproc_apu_op_mod_t gmod = { COPROC_APU_W_MOD, 26, 24, COPROC_APU_MOD_PHASE_MOD, 80u, 0 };
+        uint8_t gbuf[sizeof(gm_mute) + sizeof(gmod)];
+        memcpy(gbuf, gm_mute, sizeof(gm_mute));
+        memcpy(gbuf + sizeof(gm_mute), &gmod, sizeof(gmod));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 251, 0, gbuf, sizeof(gbuf));
+        coproc_cmd_apu_render_t gr = { 64u, COPROC_APU_OUT_MONO_S8, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 252, 0, &gr, sizeof(gr));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        int gnz = 0;
+        for (int i = 0; i < 64; i++) if (env.last_data[sizeof(pr) + i] != 0u) gnz++;
+        assert(gnz > 10);
         /* Verify FREE releases APU completely */
         coproc_cmd_apu_config_t af;
         memset(&af, 0, sizeof(af));
