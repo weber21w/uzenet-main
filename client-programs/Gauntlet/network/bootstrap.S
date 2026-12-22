@@ -74,6 +74,7 @@ Bootstrap:
     ldi r24,30                  /* 115200 bps legacy fallback */
 1:  clr r25
     call Baud
+.Lboot_enter_ready:
     std Y+38,r1                 /* serial.tag = 0 */
     ldi r24,2                   /* N_ENTRY */
     sts s240_workspace+1117,r24
@@ -101,6 +102,7 @@ Bootstrap:
     tst r24
     breq .Lboot_next
     ldd r18,Y+38
+    andi r18,7
     cpi r18,2
     breq .Lboot_rx_baud
     cpi r18,4
@@ -113,6 +115,7 @@ Bootstrap:
     brne .Lboot_fail
     rcall .Lboot_pause
     ldd r18,Y+38
+    andi r18,7
     inc r18                     /* 2->3 (149148), 4->5 (115200) */
 .Lboot_mark:
     std Y+38,r18
@@ -152,8 +155,9 @@ Bootstrap:
     rjmp .Lboot_done
 .Lboot_next:
     dec r16
-    brne .Lboot_loop
-    ldd r18,Y+40                /* serial.length */
+    breq 1f
+    rjmp .Lboot_loop
+1:  ldd r18,Y+40                /* serial.length */
     tst r18
     brne .Lboot_done_far
     ldd r18,Y+39                /* serial.pending */
@@ -163,6 +167,12 @@ Bootstrap:
     tst r25
     breq .Lboot_done_far        /* ~256 ms retry interval */
     std Y+39,r1
+    ldd r17,Y+38
+    cpi r17,0x30                /* 3 timeouts with no UN_SET_BAUD reply -> stay at current baud */
+    brlo 1f
+    rjmp .Lboot_enter_ready
+1:  subi r17,lo8(-16)
+    std Y+38,r17
     rjmp .Lboot_send_baud
 .Lboot_done_far:
     rjmp .Lboot_done
@@ -170,17 +180,20 @@ Bootstrap:
     ldd r18,Y+34                /* serial.phase */
     cpi r18,6                   /* UM_READY */
     brne .Lboot_done_far
+    ldi r17,2
+    std Y+38,r17
 .Lboot_send_baud:
     movw r24,r28                /* s = &serial */
     movw r22,r28                /* body = serial.rx.data */
     ldd r17,Y+38
-    cpi r17,4
+    mov r19,r17
+    andi r19,7
+    cpi r19,4
     breq .Lboot_115
     ldi r18,0x9c                /* 149148 = 0x0002469c */
     ldi r19,0x46
     ldi r20,0x02
     ldi r16,12                  /* max_batch = 12 */
-    ldi r17,2
     rjmp .Lboot_tx_baud
 .Lboot_115:
     clr r18                     /* 115200 = 0x0001c200 */

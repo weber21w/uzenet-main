@@ -209,9 +209,9 @@ s240_render:
      * refill interval can consume 253 samples (seven samples per byte). */
     call SpeechRefill
 #if GAUNTLET_WRAP_RENDERER
-    WAIT r16,1489-(SPEECH_REFILL_CYCLES+4)-12
+    WAIT r16,1285-(SPEECH_REFILL_CYCLES+4)-12
 #else
-    WAIT r16,1489-(SPEECH_REFILL_CYCLES+4)
+    WAIT r16,1285-(SPEECH_REFILL_CYCLES+4)
 #endif
 #endif
     clr r2
@@ -390,9 +390,9 @@ s240_prefetch_ready:
 #endif
     ldi r16,(1<<OCF1B)+(1<<OCF1A)+(1<<TOV1)
     sts _SFR_MEM_ADDR(TIFR1),r16
-    ldi r16,hi8(65536-1461)
+    ldi r16,hi8(65536-1460)
     sts _SFR_MEM_ADDR(TCNT1H),r16
-    ldi r16,lo8(65536-1461)
+    ldi r16,lo8(65536-1460)
     sts _SFR_MEM_ADDR(TCNT1L),r16
     sei
     ijmp
@@ -440,9 +440,9 @@ s240_wrap_line:
     nop
     ldi r16,(1<<OCF1B)+(1<<OCF1A)+(1<<TOV1)
     sts _SFR_MEM_ADDR(TIFR1),r16
-    ldi r16,hi8(65536-1461)
+    ldi r16,hi8(65536-1460)
     sts _SFR_MEM_ADDR(TCNT1H),r16
-    ldi r16,lo8(65536-1461)
+    ldi r16,lo8(65536-1460)
     sts _SFR_MEM_ADDR(TCNT1L),r16
     sei
     ijmp
@@ -461,7 +461,7 @@ s240_overflow:
     pop r0
     pop r0
     lds r16,_SFR_MEM_ADDR(TCNT1L)
-    sbrc r16,0
+    sbrs r16,0
     rjmp .
     cli
     /* No pending SPI transfer may be interrupted by deasserting CS. */
@@ -508,9 +508,9 @@ s240_overflow:
     breq 8f
     tst r14
     breq 9f
-    WAIT r25,3
+    WAIT r25,5
     rjmp 7f
-8:  WAIT r25,5
+8:  WAIT r25,6
     rjmp 7f
 9:  lds r14,s240_yfine
     ldi r16,8
@@ -551,7 +551,7 @@ s240_end:
 .global s240_blank
 s240_blank:
     WAIT r16,800
-    WAIT r16,740
+    WAIT r16,553
     lds r16,render_lines_count
     mov r8,r16
     clr r1
@@ -574,7 +574,7 @@ s240_blank_end:
 s240_error_render:
     WAIT r16,800
 #if !GAUNTLET_TAS_COMPAT
-    WAIT r16,737
+    WAIT r16,550
 #else
     WAIT r16,743
 #endif

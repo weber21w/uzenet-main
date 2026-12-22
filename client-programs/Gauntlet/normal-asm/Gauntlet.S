@@ -4828,6 +4828,7 @@ gauntlet_level_loaded:
 gauntlet_checkpoint_waiting:
 	call SaveWait
 .Lcheckpoint_no_wait:
+	ldi r24,lo8(1)	 ;  ScreenFade(1)
 	call ScreenFade	 ; 
 	call LinkResume	 ; 
 .L229:

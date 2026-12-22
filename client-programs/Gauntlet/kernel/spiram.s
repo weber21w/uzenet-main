@@ -549,9 +549,9 @@ spiramwf_loop:
 	sbci  r19,     0       ; ( 2)
 	nop                    ; ( 3)
 	brne  spiramwf_loop    ; ( 4 /  5)
-	ldi   r25,     4       ; ( 6)
+	ldi   r25,     5       ; ( 6)
 	dec   r25
-	brne  .-4              ; (17) Data certainly clocked out
+	brne  .-4              ; (20) Data certainly clocked out
 	sbi   SR_PORT, SR_PIN  ; Deselect SPI RAM
 	ret
 
