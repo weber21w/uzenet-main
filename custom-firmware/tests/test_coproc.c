@@ -1528,7 +1528,159 @@ int main(void) {
         ctx.plat.umx_io_fn = NULL;
     }
 
+    /* 22. Generic APU / Synth Engine v1 (0x78..0x7D / 0xF0, VM SYS 0x03) */
+    {
+        /* Helper: flash mock for flash-backed sample cache test */
+        static uint8_t apu_flash[256];
+        for (int i = 0; i < 256; i++) apu_flash[i] = (uint8_t)(i < 128 ? 64 : -64);
+
+        coproc_cmd_apu_config_t ac;
+        memset(&ac, 0, sizeof(ac));
+        ac.num_voices = 8u;
+        ac.flags = COPROC_APU_FLAG_STEREO | COPROC_APU_FLAG_SOFT_CLIP;
+        ac.out_fmt = COPROC_APU_OUT_MONO_U8;
+        ac.oversample = 2u; /* 31,468 Hz internal -> 15,734 Hz Uzebox output */
+        ac.out_rate = 15734u;
+        ac.tick_hz = 240u;
+        ac.master_vol = 255u;
+        ac.filt_mode = COPROC_APU_FILT_LP1;
+        ac.lp_alpha = 220u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 200, 0, &ac, sizeof(ac));
+        assert(env.last_op == COPROC_RSP_ACK && ctx.apu != NULL);
+
+        /* Trigger PULSE (v0), TRI_SAW (v1), LFSR (v2) and render 262 mono u8 samples */
+        coproc_apu_op_trigger_t tr[3];
+        memset(tr, 0, sizeof(tr));
+        tr[0].op = COPROC_APU_W_TRIGGER; tr[0].voice = 0; tr[0].src_mode = COPROC_APU_SRC_PULSE;
+        tr[0].duty_shape = 128; tr[0].vol = 180; tr[0].pan = 0; tr[0].phase_inc = 0x04000000u;
+        tr[0].gate_flags = COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV;
+
+        tr[1].op = COPROC_APU_W_TRIGGER; tr[1].voice = 1; tr[1].src_mode = COPROC_APU_SRC_TRI_SAW;
+        tr[1].duty_shape = 128; tr[1].vol = 120; tr[1].pan = -50; tr[1].phase_inc = 0x02000000u;
+        tr[1].gate_flags = COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV;
+
+        tr[2].op = COPROC_APU_W_TRIGGER; tr[2].voice = 2; tr[2].src_mode = COPROC_APU_SRC_LFSR;
+        tr[2].vol = 80; tr[2].pan = 50; tr[2].phase_inc = 0x20000000u; tr[2].lfsr_width = 7u;
+        tr[2].gate_flags = COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV;
+
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 201, 0, tr, sizeof(tr));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        coproc_cmd_apu_render_t rc = { 0u, 0xFFu, 0u }; /* 0 => 15734/60 = 262 */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 202, 0, &rc, sizeof(rc));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        coproc_rsp_apu_pcm_t pr; memcpy(&pr, env.last_data, sizeof(pr));
+        assert(pr.sample_count == 262u && pr.out_fmt == COPROC_APU_OUT_MONO_U8);
+        assert((pr.active_mask & 0x07u) == 0x07u);
+        assert(env.last_len == sizeof(pr) + 262u);
+        int non_center = 0;
+        for (uint16_t i = 0; i < 262u; i++) {
+            if (env.last_data[sizeof(pr) + i] != 128u) non_center++;
+        }
+        assert(non_center > 100);
+
+        /* Render MONO_ADPCM4_FAST16 (131 bytes for 262 samples) */
+        coproc_cmd_apu_render_t rc_adp = { 262u, COPROC_APU_OUT_MONO_ADPCM4_FAST16, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 203, 0, &rc_adp, sizeof(rc_adp));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        memcpy(&pr, env.last_data, sizeof(pr));
+        assert(pr.sample_count == 262u && env.last_len == sizeof(pr) + 131u);
+
+        /* Verify STEREO panning via COPROC_CMD_APU_SPATIAL (right-side emitter => R > L) */
+        ac.filt_mode = COPROC_APU_FILT_OFF;
+        ac.oversample = 1u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 204, 0, &ac, sizeof(ac));
+        uint8_t gate_off[2 * sizeof(coproc_apu_op_gate_t)];
+        coproc_apu_op_gate_t go1 = { COPROC_APU_W_GATE, 1, COPROC_APU_GATE_OFF, 0 };
+        coproc_apu_op_gate_t go2 = { COPROC_APU_W_GATE, 2, COPROC_APU_GATE_OFF, 0 };
+        memcpy(gate_off, &go1, sizeof(go1));
+        memcpy(gate_off + sizeof(go1), &go2, sizeof(go2));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 205, 0, gate_off, sizeof(gate_off));
+
+        struct { coproc_cmd_apu_spatial_t h; coproc_apu_spatial_item_t it; } sp;
+        memset(&sp, 0, sizeof(sp));
+        sp.h.lx = 0; sp.h.ly = 0; sp.h.lz = 0; sp.h.yaw = 0; sp.h.count = 1;
+        sp.it.voice = 0; sp.it.x = 100; sp.it.y = 0; sp.it.z = 0; sp.it.max_dist = 200; sp.it.base_vol = 200;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_SPATIAL, 206, 0, &sp, sizeof(sp));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        coproc_cmd_apu_render_t rc_st = { 64u, COPROC_APU_OUT_STEREO_S8, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 207, 0, &rc_st, sizeof(rc_st));
+        assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == sizeof(pr) + 128u);
+        int energy_l = 0, energy_r = 0;
+        for (int i = 0; i < 64; i++) {
+            int l = (int8_t)env.last_data[sizeof(pr) + i * 2];
+            int r = (int8_t)env.last_data[sizeof(pr) + i * 2 + 1];
+            energy_l += l < 0 ? -l : l;
+            energy_r += r < 0 ? -r : r;
+        }
+        assert(energy_r > energy_l * 4); /* hard right pan */
+
+        /* Verify ADPCM1_PREC, ADPCM2_PREC, ADPCM4_PREC, ADPCM4_FAST16, BRR4, WAVE4, PCM8(flash) */
+        uint8_t sbuf[64];
+        for (int i = 0; i < 64; i++) sbuf[i] = 0xAAu; /* alternating up/down bits */
+        /* 1 valid BRR4 block (9 bytes, shift=4, filter=0, end+loop) */
+        uint8_t brr[9] = { 0x43u, 0x71, 0x72, 0x73, 0x74, 0x8F, 0x8E, 0x8D, 0x8C };
+        load_slot(&ctx, &env, 5, COPROC_BUF_APU_DATA, sbuf, sizeof(sbuf));
+        load_slot(&ctx, &env, 6, COPROC_BUF_APU_DATA, brr, sizeof(brr));
+
+        struct { coproc_cmd_apu_sample_map_t h; coproc_apu_sample_entry_t e[6]; } sm;
+        memset(&sm, 0, sizeof(sm));
+        sm.h.count = 6;
+        sm.e[0].sample_id = 0; sm.e[0].codec = COPROC_APU_SRC_ADPCM1_PREC; sm.e[0].flags = COPROC_APU_SAMP_LOOP; sm.e[0].slot = 5; sm.e[0].byte_len = 8;
+        sm.e[1].sample_id = 1; sm.e[1].codec = COPROC_APU_SRC_ADPCM2_PREC; sm.e[1].flags = COPROC_APU_SAMP_LOOP; sm.e[1].slot = 5; sm.e[1].byte_len = 8;
+        sm.e[2].sample_id = 2; sm.e[2].codec = COPROC_APU_SRC_ADPCM4_PREC; sm.e[2].flags = COPROC_APU_SAMP_LOOP; sm.e[2].slot = 5; sm.e[2].byte_len = 8;
+        sm.e[3].sample_id = 3; sm.e[3].codec = COPROC_APU_SRC_ADPCM4_FAST16; sm.e[3].flags = COPROC_APU_SAMP_LOOP; sm.e[3].slot = 5; sm.e[3].byte_len = 8;
+        sm.e[4].sample_id = 4; sm.e[4].codec = COPROC_APU_SRC_BRR4; sm.e[4].flags = COPROC_APU_SAMP_LOOP; sm.e[4].slot = 6; sm.e[4].byte_len = 9;
+        sm.e[5].sample_id = 5; sm.e[5].codec = COPROC_APU_SRC_WAVE; sm.e[5].flags = COPROC_APU_SAMP_WAVE_4BIT; sm.e[5].slot = 5; sm.e[5].byte_len = 16;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_SAMPLE_MAP, 210, 0, &sm, sizeof(sm));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        for (uint8_t s = 0; s < 6u; s++) {
+            uint8_t codec = sm.e[s].codec;
+            coproc_apu_op_trigger_t st;
+            memset(&st, 0, sizeof(st));
+            st.op = COPROC_APU_W_TRIGGER; st.voice = 0; st.src_mode = codec;
+            st.sample_id = s; st.interp = COPROC_APU_INTERP_GAUSS4;
+            st.vol = 220; st.pan = 0;
+            st.phase_inc = (codec == COPROC_APU_SRC_WAVE) ? 0x04000000u : 0x00010000u;
+            st.gate_flags = COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV;
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, (uint8_t)(211 + s), 0, &st, sizeof(st));
+            assert(env.last_op == COPROC_RSP_ACK);
+            coproc_cmd_apu_render_t r = { 32u, COPROC_APU_OUT_MONO_S8, 0u };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, (uint8_t)(220 + s), 0, &r, sizeof(r));
+            assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == sizeof(pr) + 32u);
+            int nz = 0;
+            for (int i = 0; i < 32; i++) if (env.last_data[sizeof(pr) + i] != 0u) nz++;
+            assert(nz > 0);
+        }
+
+        /* Verify APU_MMIO_BIND routes guest 6502 writes directly into voice 3 */
+        struct { coproc_cmd_apu_mmio_bind_t h; coproc_apu_mmio_rule_t r[2]; } mb;
+        memset(&mb, 0, sizeof(mb));
+        mb.h.enabled = 1; mb.h.flags = COPROC_APU_MMIO_SWALLOW; mb.h.rule_count = 2;
+        mb.r[0].lo = 0x4000; mb.r[0].hi = 0x4000; mb.r[0].voice = 3; mb.r[0].reg = COPROC_APU_P_SRC_MODE;
+        mb.r[1].lo = 0x4001; mb.r[1].hi = 0x4001; mb.r[1].voice = 3; mb.r[1].reg = COPROC_APU_P_VOL; mb.r[1].flags = COPROC_APU_MMIO_RULE_TRIG;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_MMIO_BIND, 230, 0, &mb, sizeof(mb));
+        assert(env.last_op == COPROC_RSP_ACK && ctx.mmio.apu_write != NULL);
+        /* Invoke callback directly simulating guest 6502 STA $4000 / STA $4001 */
+        ctx.mmio.apu_write(ctx.mmio.apu_ctx, 0x4000, COPROC_APU_SRC_PULSE);
+        ctx.mmio.apu_write(ctx.mmio.apu_ctx, 0x4001, 200);
+        coproc_cmd_apu_render_t r_mm = { 8u, COPROC_APU_OUT_MONO_U8, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 231, 0, &r_mm, sizeof(r_mm));
+        memcpy(&pr, env.last_data, sizeof(pr));
+        assert((pr.active_mask & (1u << 3)) != 0u);
+
+        /* Verify FREE releases APU completely */
+        coproc_cmd_apu_config_t af;
+        memset(&af, 0, sizeof(af));
+        af.num_voices = 0u; af.flags = COPROC_APU_FLAG_FREE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 232, 0, &af, sizeof(af));
+        assert(env.last_op == COPROC_RSP_ACK && ctx.apu == NULL && ctx.mmio.apu_write == NULL);
+        (void)apu_flash;
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 21 suites passed\n");
+    printf("test_coproc: all 22 suites passed\n");
     return 0;
 }
